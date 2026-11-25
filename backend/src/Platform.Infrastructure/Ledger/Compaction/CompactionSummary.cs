@@ -20,7 +20,11 @@ public enum CompactionVerdict
 }
 
 /// <summary>A business day rolled up into report.player_day (or one that would be, in a dry run).</summary>
-public sealed record RolledUpDay(DateOnly Day, DateTimeOffset From, DateTimeOffset Until, int? Rows);
+public sealed record RolledUpDay(DateOnly Day, DateTimeOffset From, DateTimeOffset Until, int? Rows)
+{
+    /// <summary>The rows of its table-stack rounds, added in the transaction that rolled it up (V505).</summary>
+    public int? TableStackRows { get; init; }
+}
 
 /// <summary>What a run compacted of one kind of round (or would, in a dry run: no batch, no rows).</summary>
 /// <param name="SlowestBatch">The longest one batch took, its database transaction from call to commit (zero without a batch).</param>
@@ -57,4 +61,10 @@ public sealed record CompactionSummary(
     TimeSpan Elapsed)
 {
     public int OrphanEscrowsSwept { get; init; }
+
+    /// <summary>
+    /// Days rolled up before without their table-stack rounds — by the release before V505 — supplemented first (rows null in a dry
+    /// run: what would be).
+    /// </summary>
+    public IReadOnlyList<SupplementedDay> Supplemented { get; init; } = [];
 }

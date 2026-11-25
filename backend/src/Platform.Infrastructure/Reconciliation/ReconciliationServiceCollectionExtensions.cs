@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using Platform.Infrastructure.Ledger.Compaction;
 using Platform.Infrastructure.Outbox;
 using Platform.Infrastructure.Persistence;
 
@@ -16,7 +17,8 @@ public static class ReconciliationServiceCollectionExtensions
 
     /// <summary>
     /// Registers the ledger reconciler, on a pool of its own (<see cref="ReconciliationConnectionString"/>), and the hosted job that
-    /// runs it at startup and periodically (settings from the <c>Reconciliation</c> section). Requires <c>AddPlatformDatabase</c> and a
+    /// runs it at startup and periodically (settings from the <c>Reconciliation</c> section) — its first run after the statistics'
+    /// supplement of the worker's start (<see cref="StatisticsSupplementAtStart"/>, on the platform's pool). Requires <c>AddPlatformDatabase</c> and a
     /// <see cref="TimeProvider"/>. A missing connection string stops the host at startup.
     /// </summary>
     public static IServiceCollection AddLedgerReconciliation(this IServiceCollection services, IConfiguration configuration)
@@ -37,6 +39,9 @@ public static class ReconciliationServiceCollectionExtensions
             provider.GetRequiredService<ILogger<LedgerReconciler>>(),
             provider.GetRequiredService<TimeProvider>()));
         services.AddSingleton<ReconcileRunStore>();
+        // The periodic job runs it before its first run: every rolled-up day read with its table-stack rounds, those the release
+        // before V505 rolled up included.
+        services.AddSingleton<StatisticsSupplementAtStart>();
         services.AddHostedService<ReconciliationService>();
         return services;
     }

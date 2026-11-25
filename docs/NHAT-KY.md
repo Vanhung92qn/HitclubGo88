@@ -3,6 +3,108 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-25 — Làn vòng đời dữ liệu, bước 12 phần (a): ván ví bàn vào `report.player_day` (V505); chờ lead gộp
+
+**Việc:** chủ duyệt bước 12 (qua lead, `THIET-KE-P7B-BAN-BAI.md` §12). Q3 = **đưa ván ví bàn (Liêng 5, Poker 6, Xì Tố 7) vào thống kê**
+(P&L bot, lãi lỗ trọn đời của admin, VIP về sau). Phần này phải lên prod và bổ sung xong các ngày đã kết TRƯỚC lượt nén bàn đầu tiên
+(phần (b)). Lead duyệt đề xuất 1–3, 5, 6; riêng mục 4 đổi: **không kết lại trong migration** (cùng dạng lỗi bước 5: worker mã cũ chạy tới
+lúc đổi màu). Thay vào đó là một bước idempotent của mã mới: mỗi ngày một giao dịch, khoá theo ngày, chạy lúc worker khởi động và cùng mỗi
+lần kết ngày.
+
+**Tệp chính:**
+- `Sql/V505_table_stack_statistics.sql` + `Migrations/20261125105000_TableStackStatistics` — CHỈ thêm cấu trúc. `round_positions`,
+  `round_contributions`, `roll_up_day` giữ nguyên ⇒ worker cũ trong cửa sổ deploy vẫn kết ngày như cũ, và đối soát cũ của nó đọc đúng thứ
+  nó luôn đọc. Riêng `player_lifetime` đổi ngay, có chủ ý.
+  - `report.stack_round_positions` / `stack_round_contributions` (tham chiếu 9; staked = chip lúc chia, doanh số = `table_stake`). Tách khỏi
+    `round_positions` có chủ ý: N3 buộc ván mô hình giữ vào ví chính, còn ván ví bàn chỉ chuyển giữa các ví bàn.
+  - `report.rollup_supplement` (PK ngày, FK `rollup_day`, số dòng đã thêm) và `report.supplement_day`:
+    - `SECURITY DEFINER`, chủ `ledger_compactor`, `search_path` ghim; khoá tư vấn `SUPP` + ngày;
+    - ngày đã có dòng ⇒ trả NULL; ngày chưa kết ⇒ LDG07; ngày kết đầu tiên mà có ván ví bàn kết trước nó ⇒ LDG07.
+  - `report.uncounted_stack_positions`: ván ví bàn `player_day` chưa đếm (từ mốc kết trở đi + ngày chưa bổ sung). Phần "ngày chưa bổ sung"
+    nằm sau một phép thử một lần (InitPlan), nên khi mọi ngày đã đủ thì không đọc gì. `report.player_lifetime` cộng nó vào.
+- `Ledger/Compaction/StatisticsSupplement.cs`: quét ngày thiếu, cũ nhất trước, mỗi ngày một giao dịch, dừng ở ngày lỗi đầu tiên.
+- `StatisticsSupplementAtStart.cs`: `ReconciliationService` gọi nó trước lượt đối soát đầu, không chặn worker lên hay health; lỗi chỉ ghi log.
+- `LedgerCompactor`:
+  - kết ngày = MỘT giao dịch { `roll_up_day`; `supplement_day` };
+  - đầu lượt (trước lần đối soát "trước") bổ sung các ngày còn thiếu;
+  - dry run liệt kê ngày sẽ bổ sung và không tính `RolledUpDayHasItsTableStacks` vào phán quyết;
+  - tóm tắt và dòng JSON có thêm `supplemented`, `table_stack_rows`.
+- Đối soát (`LedgerReconciler.Compaction.cs`):
+  - N2 so cả dòng ví bàn của ngày đã bổ sung, đếm `positions + dòng bổ sung`;
+  - N3 lấy ván ví bàn "còn đó" trên các ngày đã bổ sung; game mô hình 2 so RÒNG (ví chính credited − debited = won − lost);
+  - kiểm mới `RolledUpDayHasItsTableStacks` và `CompactedTableStacksNetToZero` (thuộc sổ sách, chặn nén).
+- `Reporting/BotReportQuery.cs`: doanh số cộng `uncounted_stack_positions`.
+
+**Phía admin đổi (lead báo chủ):**
+- báo cáo bot có thêm doanh số Liêng/Poker/Xì Tố;
+- `pnl` trọn đời trên các bảng admin (Tài Xỉu, Rồng Hổ, Sicbo, Chắn, Cờ Úp, Xì Hoàng Gia, Bắn Cá, Keno…) cộng thêm ba game này;
+- **tài khoản thử e2e chỉ chơi ví bàn không đánh dấu thử được nữa** khi ngày của nó đã có dòng thống kê (`TestAccountMark.cs:77` đòi không có
+  dòng `player_day` nào).
+
+Người chơi không thấy gì đổi.
+
+**Prod (chỉ đọc, 25/11 15:34–16:20 VN):**
+- 31 ngày đã kết (25/10–24/11, 67.873 dòng); một lượt nén (tới hết 25/10).
+- Bổ sung sẽ thêm **28.127 dòng** cho 28 ngày (28/10 trở đi; từ 05/11 ~1.340 dòng/ngày); 25–27/10 có dòng bổ sung 0 hàng.
+- Chưa có dòng nào của game 5/6/7; không ván ví bàn nào kết trước ngày đầu; game 5/6/7 chỉ có ván mô hình 2.
+- Chi phí đối soát thêm (câu tương đương, EXPLAIN ANALYZE): N3 ~0,47 s, N2 ~0,82 s mỗi lượt — còn tăng theo ngày cho tới khi (b) giữ 30 ngày.
+- `player_lifetime` của người nặng nhất (1.299 ghế bài) đo trong trạng thái xấu nhất (mọi ngày chưa bổ sung): 22,9 ms / 14.329 buffer. Khi
+  mọi ngày đã đủ, phần thêm chỉ còn một lần thử.
+- `ledger.compaction_account`: 6 dòng.
+
+**Kiểm (PostgreSQL thật, vai runtime; build `--no-incremental`):**
+- `TableStackStatisticsTests` (11):
+  - ngày do câu kết CŨ (`RollUpBeforeV505`, chép nguyên văn từ `LedgerCompactor` ở `6e3663d7`) kết sau migration được bổ sung đúng dòng của
+    Ann/Bob đúng một lần; trước đó đối soát chỉ báo các ngày ấy; trọn đời bằng nhau suốt; chạy lại và gọi trực tiếp đều không ghi gì; dry run
+    ra `Planned`;
+  - ngày mã mới kết có ván ví bàn trong CÙNG giao dịch (cùng `xmin`);
+  - lượt nén bổ sung trước khi đối soát;
+  - host thật dựng như worker: bổ sung trước lượt đối soát đầu (`report.reconcile_run` không có `RolledUpDayHasItsTableStacks`);
+  - DB không tới được ⇒ chỉ ghi log;
+  - hai lần bổ sung cùng ngày cùng lúc ⇒ một bên chờ khoá, dòng thêm đúng một lần;
+  - ván ví bàn trước ngày đầu ⇒ LDG07, không ghi gì;
+  - N2 đếm dòng ví bàn; kiểm ngày thiếu; N3 so ròng và ví bàn tổng 0 trên một lần nén giả lập;
+  - chủ sở hữu / definer / `search_path` / quyền của hàm;
+  - chốt một lần của phần "ngày chưa bổ sung" (đọc nút `One-Time Filter` trong EXPLAIN ANALYZE: có ngày thiếu thì cây dưới chạy, đủ hết thì
+    không chạy).
+- `BotReportQueryTests` (thêm 1): doanh số bot ở bàn ví bàn = mức cược, ở cả ba trạng thái (chưa kết, mã cũ đã kết, đã bổ sung).
+- `LedgerCompactionTests`: vai runtime không ghi được `report.rollup_supplement`; helper kết ngày "như compactor làm" giờ bổ sung cùng giao
+  dịch.
+- `LiveMigrationTests` có V505.
+- Bộ bị ảnh hưởng (nén mọi game, đối soát, báo cáo bot, quyền admin, ví bàn, `LiveMigrationTests`), build `--no-incremental`: **450/451**.
+  Bài đỏ duy nhất là `Cc30SlotCompactionTests…cannot_read_its_state`, đã đỏ từ trước (xem Cạm bẫy).
+- **Đột biến: 23/23 ĐỎ** trên mã cuối (`scratchpad/mutate12a.py`; khôi phục bằng ghi lại tệp, mtime mới; mỗi phép làm đỏ đúng bài nhắm tới):
+  - `supplement_day`: không chèn dòng (9 bài) · bỏ "có dòng ⇒ NULL" (2) · bỏ khoá theo ngày (đua) · bỏ luật ngày đầu · bỏ `search_path`
+    (bài quyền);
+  - nhánh ví bàn chỉ ván đã kết (bỏ ván huỷ: 5 bài);
+  - `uncounted_stack_positions` bỏ phần ngày chưa bổ sung (3) · bỏ chốt một lần (bài kế hoạch);
+  - `player_lifetime` bỏ ví bàn (3);
+  - worker: kết ngày không bổ sung (3) · lượt nén không bổ sung trước đối soát · dry run không gác · khởi động không bổ sung · bổ sung SAU
+    lượt đối soát đầu · job không được giao bước bổ sung (bài host thật);
+  - đối soát: N2 đếm không cộng bổ sung (6) · N2 đòi dòng ví bàn của ngày chưa bổ sung · N2 bỏ phần ví bàn (6) · N3 "còn đó" bỏ ví bàn (5)
+    · N3 dùng đồng nhất mô hình giữ cho ví bàn · bỏ kiểm ngày thiếu (3) · kiểm "ví bàn tổng 0" đọc ví chính;
+  - báo cáo bot bỏ ví bàn.
+
+**Soát đối kháng:**
+- Vòng 1 (làn) đọc lại cửa sổ deploy và phát hiện việc quay lại mã cũ sau khi đã bổ sung sẽ làm N2/N3 cũ báo đỏ — ghi vào `VAN-HANH.md` §18.
+- Vòng 2 (agent độc lập, chỉ đọc diff): lõi đúng (không đếm hai lần, không mất ván, quyền ổn, không báo đỏ giả trên dữ liệu prod). Đã sửa:
+  - `LiveMigrationTests` thiếu V505;
+  - dry run nói "refused" khi lượt thật sẽ tự lành;
+  - hai phép đếm ngày đỏ mỗi đêm 00:00–00:15 VN;
+  - bước bổ sung lúc khởi động chặn Kestrel/health tới 2 phút ⇒ chuyển vào `ReconciliationService`;
+  - phần "ngày chưa bổ sung" của `player_lifetime` quét cả lịch sử ghế mỗi lần gọi ⇒ thêm chốt một lần;
+  - tài liệu: mã thoát 3, cách quay lại chỉ an toàn trước (b), cách gỡ ngày kẹt, khoảng hở N3 với ngày đã nén.
+
+**Cạm bẫy:**
+- Lead đặt bài "kết một ngày bằng câu CŨ sau migration". Ở đây câu cũ (`SELECT report.roll_up_day(...)`) và hàm của nó không đổi, nên "câu cũ
+  nguyên văn" là gọi riêng hàm đó; đó cũng chính là cách một ngày bị kết thiếu trong cửa sổ deploy.
+- Bài kế hoạch: phần "từ mốc kết" có thể đi từ `card_round` (0 ván sau mốc) mà không chạm `card_round_seat` — đếm lần quét ghế là đo sai.
+  Phải đo đúng cây dưới nút gác.
+- **Quay lại mã cũ sau khi bổ sung đã chạy:** đối soát mã cũ báo N2 và N3, lượt nén mã cũ bị từ chối — tiền không sao. Cách xử lý ở
+  `VAN-HANH.md` §18 (chỉ trước (b)).
+- `Cc30SlotCompactionTests.The_roles_that_read_a_session_for_the_statistics_cannot_read_its_state` đã ĐỎ từ trước, không do bước này: V474
+  cố ý cấp `state` cho `admin_board_reader` (`V474_slot_admin_operations.sql:185`). Báo lead, không sửa.
+
 ## 2026-11-25 — Lead: gộp + deploy lô `6e3663d7` (V492 link /start + email; vòng đời dữ liệu bước 7, 9, mục 3, 8c, V504)
 
 **Gộp:**

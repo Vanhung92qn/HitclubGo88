@@ -811,7 +811,10 @@ CHẠY (bước 4 kèm một bản sao lưu, theo chủ đổi ý — §7.5); b�
 11. Sửa "trọn đời" Chắn / Cờ Úp đọc `player_lifetime`; chữ "quá 30 ngày" cho 1007 và trang admin; giới hạn ô chọn ngày admin về 30 → verify:
     số trọn đời trước/sau nén bằng nhau + đột biến: đọc dòng thô ⇒ ĐỎ. Chữ người chơi thấy ⇒ chủ duyệt.
 12. **P7b mở rộng**: bài ví bàn (RK 9, 10, ghế + `card_buy_in`, bàn đã đóng), Poker AOF (RK 27, 31) → thiết kế riêng như `THIET-KE-P7B.md`
-    (cân lô, kiểm theo người chơi, bia mộ), một vòng soát đối kháng, diễn tập + đột biến tiền (~10).
+    (cân lô, kiểm theo người chơi, bia mộ), một vòng soát đối kháng, diễn tập + đột biến tiền (~10). **CHỦ DUYỆT 25/11**
+    (`THIET-KE-P7B-BAN-BAI.md` §12): đơn vị = bàn đã đóng quá 30 ngày, giữ bàn còn lần ngồi cuối của ai đó; gồm cả ghế/bàn đã đóng của mô
+    hình giữ; Poker AOF để sau (23 ván). Hai phần theo thứ tự: **(a)** ván ví bàn vào `report.player_day` (V505, bổ sung từng ngày ở
+    worker, không kết lại trong migration) — mã xong (`1ce77698`), chờ lead gộp; lên prod và đối soát sạch trước; **(b)** nén bàn — sau (a).
 13. Autovacuum theo bảng (§6.6) sau 1–2 tuần nén → verify: `n_dead_tup` / `n_live_tup` < 5%.
 14. Bảo trì định kỳ (timer 04:00 VN: `buildx prune`, dọn container chụp có nhãn, báo cáo một dòng JSON + ngưỡng; chưa có sao lưu theo
     quyết định của chủ) và cập nhật `docs/VAN-HANH.md` (lịch, cách tắt, chạy tay, đọc báo cáo) → verify: `--dry-run` in đúng việc sẽ làm; giả

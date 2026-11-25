@@ -1,20 +1,23 @@
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Platform.Infrastructure.Ledger.Compaction;
 
 namespace Platform.Infrastructure.Reconciliation;
 
 /// <summary>
 /// Runs <see cref="LedgerReconciler"/> when the host starts, then every <see cref="ReconciliationOptions.Interval"/>; and, given
 /// <paramref name="runs"/>, keeps each run for the admin's page (<see cref="ReconcileRunStore"/>) — after the run, its own loss
-/// alone if it cannot be kept.
+/// alone if it cannot be kept. Given <paramref name="statistics"/>, it first adds their table-stack rounds to the days the release
+/// before V505 rolled up without them (<see cref="StatisticsSupplementAtStart"/>), so that its first run reads every day whole.
 /// </summary>
 public sealed partial class ReconciliationService(
     LedgerReconciler reconciler,
     IOptions<ReconciliationOptions> options,
     TimeProvider timeProvider,
     ILogger<ReconciliationService> logger,
-    ReconcileRunStore? runs = null) : BackgroundService
+    ReconcileRunStore? runs = null,
+    StatisticsSupplementAtStart? statistics = null) : BackgroundService
 {
     private readonly TimeSpan _interval = ValidatedInterval(options);
 
@@ -23,6 +26,12 @@ public sealed partial class ReconciliationService(
         using var timer = new PeriodicTimer(_interval, timeProvider);
         try
         {
+            // Here, not in a start of its own: nothing but this job's first run waits for it. It never throws but when stopping.
+            if (statistics is not null)
+            {
+                await statistics.RunAsync(stoppingToken).ConfigureAwait(false);
+            }
+
             do
             {
                 try

@@ -113,6 +113,7 @@ cầu, bias chia bài) **đều ĐƯỢC PHÉP** — xu ảo, admin = người c
 | `THIET-KE-P6.md` | Khung bàn bài + Tiến Lên — nền cho các game sau |
 | `THIET-KE-P7.md` | Bot P7a — ⚠️ mô hình bot Tài Xỉu đã bị `THIET-KE-BOT-CHUNG.md` THAY (giữ làm nguồn gốc quyết định) |
 | `THIET-KE-P7B.md` | Nén sổ cái (vẫn đang mở rộng khi thêm game) |
+| `THIET-KE-P7B-BAN-BAI.md` | **Đề xuất 25/11, chờ duyệt:** nén bàn bài theo BÀN ĐÃ ĐÓNG — mô hình ví bàn (tham chiếu 9, 10, `card_buy_in`) và ghế/bàn đã đóng của mô hình giữ; giữ bàn còn lần ngồi cuối của ai đó; số đo prod |
 | `THIET-KE-P7C.md` | Tầng đám đông ảo Tài Xỉu (cơ chế `crowd_*` còn dùng) |
 
 ## 5. 🗄️ Lưu-trữ (hết vai trò — chỉ tra khi cần, KHÔNG phải nguồn hiện hành)

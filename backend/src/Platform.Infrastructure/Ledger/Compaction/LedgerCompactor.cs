@@ -12,7 +12,8 @@ using Platform.Infrastructure.Reconciliation;
 namespace Platform.Infrastructure.Ledger.Compaction;
 
 /// <summary>
-/// One compaction run (docs/THIET-KE-P7B.md §8): rolls up every business day that is over into report.player_day, then
+/// One compaction run (docs/THIET-KE-P7B.md §8): rolls up every business day that is over into report.player_day — its
+/// table-stack rounds in the same transaction (V505, <see cref="StatisticsSupplement"/>) — then
 /// compacts — whole rounds, with every ledger transaction that references them — every round that ended before the start
 /// of the business day <see cref="DetailDays"/> days back, in batches, each one database transaction. The database decides
 /// and refuses (V016: ledger.compact_rounds and report.roll_up_day check every rule again); this class only asks, in order.
@@ -74,6 +75,9 @@ public sealed partial class LedgerCompactor(
         (LedgerReferenceKind.LiveRound, "live"),
     ];
 
+    /// <summary>What a run heals before its first reconciliation: the rolled-up days without their table-stack rounds (V505).</summary>
+    private static readonly ReconciliationCheck[] SupplementedFirst = [ReconciliationCheck.RolledUpDayHasItsTableStacks];
+
     /// <summary>Candidates a batch is cut from, in the order they ended.</summary>
     private const int Candidates = 2_000;
 
@@ -108,11 +112,21 @@ public sealed partial class LedgerCompactor(
             // First, so that the reconciliation below need not report them: the empty escrows a request sent again after
             // its round was compacted opened. Nothing of money: an escrow with a coin or an entry is never swept.
             var swept = dryRun ? 0 : await SweepOrphanEscrowsAsync(cancellationToken).ConfigureAwait(false);
-            var before = await ReconcileAsync(cancellationToken).ConfigureAwait(false);
+            // Then, before the reconciliation too: the days rolled up without their table-stack rounds — by the release before this
+            // one, up to the deploy that replaced it (V505). One left so is a violation of the books, and would refuse the run.
+            IReadOnlyList<SupplementedDay> supplemented = dryRun
+                ? [.. (await StatisticsSupplement.MissingDaysAsync(dataSource, cancellationToken).ConfigureAwait(false)).Select(day => new SupplementedDay(day, null))]
+                : await StatisticsSupplement.RunAsync(dataSource, by, logger, cancellationToken).ConfigureAwait(false);
+            // A dry run writes nothing: the days it lists are still without their mark, which a real run would not see.
+            var before = await ReconcileAsync(dryRun && supplemented.Count > 0 ? SupplementedFirst : [], cancellationToken).ConfigureAwait(false);
             if (!before.BooksClean)
             {
                 return Refused(
-                    $"the books do not reconcile ({before.BooksViolations} violations): nothing is compacted over them", before, clock) with { OrphanEscrowsSwept = swept };
+                    $"the books do not reconcile ({before.BooksViolations} violations): nothing is compacted over them", before, clock) with
+                {
+                    OrphanEscrowsSwept = swept,
+                    Supplemented = supplemented,
+                };
             }
 
             var now = await DatabaseNowAsync(cancellationToken).ConfigureAwait(false);
@@ -121,15 +135,18 @@ public sealed partial class LedgerCompactor(
             if (dryRun)
             {
                 var planned = await PlanAsync(cutoff, days.Count > 0 ? days[^1].Until : null, cancellationToken).ConfigureAwait(false);
-                return new CompactionSummary(CompactionVerdict.Planned, null, days, cutoff, null, null, planned, before, null, clock.Elapsed);
+                return new CompactionSummary(CompactionVerdict.Planned, null, days, cutoff, null, null, planned, before, null, clock.Elapsed)
+                {
+                    Supplemented = supplemented,
+                };
             }
 
             var rolled = new List<RolledUpDay>(days.Count);
             foreach (var day in days)
             {
-                var rows = await RollUpAsync(day, by, cancellationToken).ConfigureAwait(false);
-                rolled.Add(day with { Rows = rows });
-                Log.RolledUp(logger, day.Day, rows);
+                var (rows, tableStackRows) = await RollUpAsync(day, by, cancellationToken).ConfigureAwait(false);
+                rolled.Add(day with { Rows = rows, TableStackRows = tableStackRows });
+                Log.RolledUp(logger, day.Day, rows, tableStackRows);
             }
 
             long? run = null;
@@ -146,11 +163,12 @@ public sealed partial class LedgerCompactor(
                 compactedUntil = await FinishAsync(run.Value, cancellationToken).ConfigureAwait(false);
             }
 
-            var after = await ReconcileAsync(cancellationToken).ConfigureAwait(false);
+            var after = await ReconcileAsync([], cancellationToken).ConfigureAwait(false);
             var verdict = after.BooksClean ? CompactionVerdict.Done : CompactionVerdict.DoneNotClean;
             return new CompactionSummary(verdict, null, rolled, cutoff, run, compactedUntil, compacted, before, after, clock.Elapsed)
             {
                 OrphanEscrowsSwept = swept,
+                Supplemented = supplemented,
             };
         }
         finally
@@ -192,11 +210,15 @@ public sealed partial class LedgerCompactor(
         }
     }
 
-    private async Task<CompactionReconciliation> ReconcileAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// A reconciliation around the run: its violations of the books are every check's but those of the running of the games, and
+    /// but <paramref name="setAside"/> — what the run heals before it reconciles, which a dry run, writing nothing, still finds.
+    /// </summary>
+    private async Task<CompactionReconciliation> ReconcileAsync(IReadOnlyCollection<ReconciliationCheck> setAside, CancellationToken cancellationToken)
     {
         var clock = Stopwatch.StartNew();
         var report = await reconciler.RunAsync(cancellationToken).ConfigureAwait(false);
-        var books = report.Violations.Where(v => !ReconciliationChecks.IsOperational(v.Check)).ToList();
+        var books = report.Violations.Where(v => !ReconciliationChecks.IsOperational(v.Check) && !setAside.Contains(v.Check)).ToList();
         return new CompactionReconciliation(
             report.Violations.Count,
             books.Count,
@@ -288,16 +310,29 @@ public sealed partial class LedgerCompactor(
         return days;
     }
 
-    private async Task<int> RollUpAsync(RolledUpDay day, string by, CancellationToken cancellationToken)
+    /// <summary>
+    /// Rolls up a day and adds its table-stack rounds (V505) in ONE transaction: a day this release rolls up is never without them.
+    /// The rows each wrote — 0 for what a run that died after it had written already, with these bounds.
+    /// </summary>
+    private async Task<(int Rows, int TableStackRows)> RollUpAsync(RolledUpDay day, string by, CancellationToken cancellationToken)
     {
-        await using var command = dataSource.CreateCommand("SELECT report.roll_up_day($1, $2, $3, $4)");
-        command.CommandTimeout = BatchCommandTimeoutSeconds;
-        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = day.Day });
-        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = day.From });
-        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = day.Until });
-        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = by.Trim() });
-        // NULL: rolled up already, with these bounds (a run that died after it): nothing written now.
-        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is int rows ? rows : 0;
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        int rows;
+        await using (var command = new NpgsqlCommand("SELECT report.roll_up_day($1, $2, $3, $4)", connection, transaction))
+        {
+            command.CommandTimeout = BatchCommandTimeoutSeconds;
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = day.Day });
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = day.From });
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = day.Until });
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = by.Trim() });
+            // NULL: rolled up already, with these bounds (a run that died after it): nothing written now.
+            rows = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is int written ? written : 0;
+        }
+
+        var tableStackRows = await StatisticsSupplement.SupplementAsync(connection, transaction, day.Day, by, cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return (rows, tableStackRows ?? 0);
     }
 
     private async Task<bool> AnyCompactableAsync(DateTimeOffset cutoff, CancellationToken cancellationToken)
@@ -464,8 +499,8 @@ public sealed partial class LedgerCompactor(
 
     private static partial class Log
     {
-        [LoggerMessage(Level = LogLevel.Information, Message = "Compaction: day {Day} rolled up into {Rows} statistics rows")]
-        public static partial void RolledUp(ILogger logger, DateOnly day, int rows);
+        [LoggerMessage(Level = LogLevel.Information, Message = "Compaction: day {Day} rolled up into {Rows} statistics rows and {TableStackRows} of the table stack's")]
+        public static partial void RolledUp(ILogger logger, DateOnly day, int rows, int tableStackRows);
 
         [LoggerMessage(Level = LogLevel.Information,
             Message = "Compaction: batch {Batch} removed {Rounds} {Game} rounds, {Transactions} ledger transactions and {Entries} entries")]

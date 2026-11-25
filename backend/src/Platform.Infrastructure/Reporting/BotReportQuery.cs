@@ -55,7 +55,8 @@ public static class BotReportQuery
 {
     // What each player wagered over its whole history, one row per player and game (THIET-KE-P7B §6.3): at a card table the
     // table's stake of each round played (table_stake — `staked` is the HOLD there, what a seat may lose at most, and it
-    // comes back), elsewhere the bets less what voids and balancing gave back.
+    // comes back), elsewhere the bets less what voids and balancing gave back. The table stack's rounds (V505) are in the
+    // statistics once their day is supplemented, the rest in report.uncounted_stack_positions.
     private const string Wagered =
         """
         wagered AS (
@@ -66,7 +67,10 @@ public static class BotReportQuery
                     UNION ALL
                     SELECT c.player_id, c.game_id, c.staked, c.voided, c.refunded, c.table_stake
                       FROM report.horizon() AS h
-                     CROSS JOIN LATERAL report.round_contributions(coalesce(h.rolled_up_until, '-infinity'::timestamptz), 'infinity'::timestamptz) AS c) AS w)
+                     CROSS JOIN LATERAL report.round_contributions(coalesce(h.rolled_up_until, '-infinity'::timestamptz), 'infinity'::timestamptz) AS c
+                    UNION ALL
+                    SELECT u.player_id, u.game_id, u.staked, u.voided, u.refunded, u.table_stake
+                      FROM report.uncounted_stack_positions() AS u) AS w)
         """;
 
     // One row of totals. Each slice counts ONLY kind = 2 (humans are excluded): issued is the coin_issue credits to bots'

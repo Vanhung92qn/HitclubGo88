@@ -2869,14 +2869,34 @@ docker exec platform-worker-1 dotnet Platform.Worker.dll ledger-compact --by <t�
 docker exec platform-worker-1 dotnet Platform.Worker.dll ledger-compact --by <tên>
 ```
 
-- Dòng JSON: `outcome` (`done` · `done, NOT clean` · `refused` · `planned`), `orphan_escrows_swept`, `rolled_up` (ngày + số dòng
-  thống kê), `cutoff`, `run`, `compacted_until`, `compacted` (mỗi game: `batches`, `rounds`, `transactions`, `entries`,
+- Dòng JSON: `outcome` (`done` · `done, NOT clean` · `refused` · `planned`), `orphan_escrows_swept`, `supplemented` (ngày đã kết
+  thiếu ván ví bàn được bổ sung trước, V505), `rolled_up` (ngày + số dòng thống kê + `table_stack_rows`), `cutoff`, `run`,
+  `compacted_until`, `compacted` (mỗi game: `batches`, `rounds`, `transactions`, `entries`,
   `rows_deleted`, `slowest_batch_seconds`),
   `reconciliation_before` / `reconciliation_after` (`violations`, `books_violations`, `seconds`, vài vi phạm đầu), `seconds`.
 - Mã thoát: **0** xong (sổ khớp sau đó) · **1** xong nhưng đối soát SAU KHI nén thấy vi phạm về sổ — xem ngay (stderr liệt kê)
-  · **3** từ chối, không đổi gì (đang có lần nén khác; hoặc sổ không khớp từ trước) · **4** không chạy được tới cùng (lô đã
-  commit thì giữ nguyên, trọn vẹn — chạy lại để đi tiếp).
+  · **3** từ chối, không nén gì (đang có lần nén khác; hoặc sổ không khớp từ trước — trước đó nó có thể đã bổ sung ván ví bàn cho
+  ngày còn thiếu, V505) · **4** không chạy được tới cùng (lô đã commit thì giữ nguyên, trọn vẹn — chạy lại để đi tiếp).
 - Chạy lại lúc nào cũng an toàn: ngày đã kết thì bỏ qua, ván đã nén thì không còn để nén.
+- **Ván ví bàn (Liêng 5, Poker 6, Xì Tố 7) trong thống kê (V505).** `report.roll_up_day` (không đổi) chỉ kết ván mô hình giữ và các game
+  khác; ván ví bàn vào `report.player_day` qua `report.supplement_day`, đánh dấu ngày ở `report.rollup_supplement`. Worker kết ngày mới và
+  bổ sung nó trong MỘT giao dịch; ngày thiếu dấu (do bản trước V505 kết, kể cả trong cửa sổ deploy) được bổ sung lúc worker khởi động
+  (trước lượt đối soát đầu) và đầu mỗi lượt nén. Log: `Statistics: day … table-stack rounds added …`. Còn ngày thiếu ⇒ đối soát báo
+  `RolledUpDayHasItsTableStacks` (sổ sách: lượt nén bị từ chối) — xem log lỗi `Statistics: the table-stack rounds could not be added …`.
+  Bước bổ sung lúc khởi động chạy trong việc đối soát định kỳ, trước lượt đầu (không chặn worker lên, không chặn health). Dry run
+  không bổ sung: nó liệt kê ngày sẽ bổ sung (`supplemented`, `rows` null) và không coi chúng là lỗi sổ.
+  Kiểm sau deploy V505 (chỉ đọc): `SELECT count(*), sum(positions) FROM report.rollup_supplement` = số ngày trong `report.rollup_day` và
+  tổng dòng ví bàn đã thêm (25/11 đo trước: 31 ngày, 28.127 dòng cho tới 24/11).
+  **Một ngày bổ sung không được** (log lỗi; `ledger-compact` thoát 4, lịch nén báo lỗi mỗi ngày — mọi game ngừng nén, đóng chặt có chủ ý):
+  - `LDG07 … table-stack rounds ended before it, the first day rolled up`: có ván ví bàn kết trước ngày kết thống kê đầu tiên — dữ liệu sai
+    hình (prod 25/11: không có). Báo lead; không sửa tay.
+  - lỗi khoá chính `player_day_pkey`: đã có dòng của (người, game 5/6/7, ngày) — một game đổi mô hình tiền hoặc ai đó ghi tay. Báo lead.
+  - Trong lúc chờ: tắt lịch nén (`LEDGER_COMPACTION_SCHEDULE_ENABLED`) như khi một lô bị từ chối.
+  **Quay lại mã trước V505 sau khi bổ sung đã chạy:** đối soát của mã cũ không biết dòng ví bàn — `StatisticsMatchRoundRows` (ngày có
+  nhiều dòng hơn `positions`) và `StatisticsMatchCompactedLedger` (game 5/6/7) báo đỏ, lượt nén của mã cũ bị từ chối. Dữ liệu tiền không
+  sao. Đi tiếp bằng bản mới (khuyến nghị); nếu buộc phải chạy mã cũ lâu, người vận hành (chủ sở hữu DB) xoá dòng game mô hình 2 của
+  `report.player_day` cùng `report.rollup_supplement` trong MỘT giao dịch — bản mới bổ sung lại khi lên. **Chỉ an toàn trước khi phần (b)
+  nén bàn đầu tiên**: ván đã nén không dựng lại được dòng thống kê.
 - Trước đối soát, mỗi lần chạy **dọn** ký quỹ rỗng (chưa từng có bút toán) của ván đã nén mà một lô cược gửi lại muộn đã mở lại
   (`orphan_escrows_swept`). Ký quỹ mồ côi có tiền hoặc có bút toán thì KHÔNG dọn — đối soát báo lỗi
   `NoRoundTransactionOutlivesItsRound`, lần nén bị từ chối tới khi có người xem.

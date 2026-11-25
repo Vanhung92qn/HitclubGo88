@@ -933,6 +933,10 @@ public sealed partial class LedgerReconciler(
                 .ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.StatisticsMatchCompactedLedger, StatisticsLedgerSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.RolledUpDayHasItsTableStacks, RolledUpDayTableStacksSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.CompactedTableStacksNetToZero, CompactedTableStacksSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.NoRoundTransactionOutlivesItsRound, RoundOrphansSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.CompactionHorizonHolds, CompactionHorizonSql, violations, clock, cancellationToken)
