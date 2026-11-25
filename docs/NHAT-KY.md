@@ -3,6 +3,45 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-25 — Lead: deploy bước 6 + bước 8 (5d) làn vòng đời dữ liệu: `pg_stat_statements` bật trên prod (Postgres tạo lại một lần)
+
+**Gộp, rồi deploy:**
+- Gộp main `13fbc8ec`: `6523fde2` (V503 + cờ Postgres trong compose) và docs `8123e2b4` của làn.
+- Trước khi gộp, lead chạy thử `postgres:18` tạm trên máy làm việc với đúng 18 cờ của compose (đổi riêng `shared_buffers` cho nhẹ). Kết
+  quả: khởi động OK, `CREATE EXTENSION` được, view có dòng. Mục đích là loại trường hợp một cờ sai làm prod không khởi động được.
+- Build 0 cảnh báo; LiveMigration + StatementStatistics 13/13; DeployConsistency 13/13.
+- Chủ duyệt "cả hai, sau gói client". Deploy `--without-ci` ngay sau khi làn SĐT phát hành `594955fd771aee36`.
+
+**Kết quả deploy:**
+- `postgres` Recreate → Healthy, rồi migrator. Probe PASS 60 game ngay lần đầu.
+- Postgres vẫn 18.6 (ảnh có sẵn trên VPS, không kéo bản mới).
+- Hiện vật:
+  - `shared_preload_libraries = pg_stat_statements`, `track_utility off`, `track_io_timing on`, `log_temp_files 64MB`,
+    `log_lock_waits on`;
+  - extension 1.12;
+  - `shared_buffers` 1536MB như cũ.
+
+**Quãng DB đứt (03:18:05Z):**
+- Host cũ ghi 1 lỗi (`57P03` ở đám đông Tài Xỉu ván #39845: ván kết bình thường, đám đông chỉ cược 7 cục thay vì ~40) và ~160 cảnh
+  báo nối lại.
+- Ghế 543366 mà bộ ghi sổ ghế "không có trả lời" đã đóng lúc 03:18:05.
+- Host mới, worker, api: 0 lỗi.
+- Đối soát 03:19:17 (sau khi khởi động lại) sạch.
+
+**Số đo đầu tiên từ `pg_stat_statements`** (~3 phút sau khởi động; cho bước 7 và việc kế):
+- Phép thăm của game-probe (`game_switch` + LATERAL 18 bảng ván): 335 ms, ~645.000 buffer mỗi lần, 61 lần. Chỉ chạy lúc deploy, ~20 s
+  DB mỗi lần deploy.
+- Gỡ lỗ bot (bước 6):
+
+  | | Mỗi lần | Buffer |
+  |---|---|---|
+  | Câu cũ (host cũ trước khi tắt) | 89,7 ms | 132.863 |
+  | Câu mới | 16,4 ms | 37.822 |
+
+- Ứng viên kế:
+  - quét ví bàn mắc kẹt (`stranded.sitting … ledger.account`): ~200 ms, ~220.000 buffer, mỗi ~15 s;
+  - câu đọc bàn Live (`dealer AS …`): 5 ms × ~13 lần/s.
+
 ## 2026-11-25 — Làn SĐT: build + phát hành gói client batch-8 (#60i, #61, #62, #63, #63b), release `594955fd771aee36`
 
 **Việc:** chủ dự án bảo trong chat: "build client và deploy". Làn build một lần từ client `main` `f5a9c3f3` và phát hành
