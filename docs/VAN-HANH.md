@@ -2683,6 +2683,39 @@ docker exec platform-worker-1 dotnet Platform.Worker.dll outbox-prune
 Kèm số giờ (`outbox-prune 48`) để giữ lâu hơn lần đó. Dung lượng đĩa chỉ trả lại hệ điều hành sau `VACUUM FULL` (khoá bảng) —
 không cần: chỗ trống được bảng dùng lại cho tin mới.
 
+### Dọn dữ liệu không tiền (V504, làn vòng đời dữ liệu 2026-11-25)
+
+Thiết kế: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §5.3, §6.1. Hạn do chủ chốt 25/11.
+
+- **Xoá gì:**
+  - chat Tài Xỉu (`game.chat_message`) quá **7 ngày**;
+  - gương ván Dealer (`game.live_round`) quá **30 ngày**, TRỪ:
+    - ván còn được nhắc tới: ván ta chưa bị P7b nén (`live_bet_round`), lần nổ (`live_jackpot_pop`), lời Sunwin (`live_sunwin_pop`),
+      kết quả lệch (`live_round_conflict`), khách chờ quyết nổ (`live_guest_close`);
+    - 200 ván có kết quả mới nhất của mỗi game: cầu bàn đọc đúng chúng (`LiveTables.ResultsKept`);
+  - nhật ký đọc trang kết quả Lô Đề (`game.lode_sheet_fetch`) quá **30 ngày**.
+- **Cách:**
+  - Vai trò runtime không DELETE được ba bảng này. Nó chỉ gọi hàm SECURITY DEFINER của vai trò `retention_pruner`:
+    `game.prune_chat_message`, `game.prune_live_round`, `game.prune_lode_sheet_fetch`.
+  - Hàm từ chối mốc nằm trong hạn và lô ngoài 1–5.000. Hỏi đếm (`--dry-run`) thì đếm bằng đúng vị từ của lần xoá.
+  - Lô 5.000 dòng, mỗi lô một giao dịch (`lock_timeout` 2 s, `statement_timeout` 30 s), nghỉ 150 ms giữa hai lô.
+  - Một lượt một lúc (khoá tư vấn `RETAIN01`); bảng đầu tiên lỗi dừng cả lượt, bảng sau không được hỏi.
+- **Lịch:** 05:15 giờ VN, cách lượt nén P7b (04:30). **TẮT mặc định** (`DATA_RETENTION_SCHEDULE_ENABLED`).
+- **Lần đầu (lead), rồi mới bật lịch:**
+  ```bash
+  docker exec platform-worker-1 dotnet Platform.Worker.dll data-retention --by <tên> --dry-run
+  docker exec platform-worker-1 dotnet Platform.Worker.dll data-retention --by <tên>
+  ```
+  - Mỗi lệnh in một dòng JSON: `outcome` (`done` · `busy` · `failed`) và từng bảng `rows`, `batches`, `failed`.
+  - Mã thoát: 0 xong (hoặc đã đếm), 1 một bảng lỗi và dừng lượt, 3 lượt khác đang chạy (không làm gì), 4 không chạy được.
+  - Số của dry-run = số lần chạy thật xoá, nếu giữa hai lần dữ liệu không đổi. Mỗi lần đọc giờ DB riêng nên dòng vừa qua hạn trong
+    khoảng đó cũng đi; P7b nén ván ta thì có thêm ván Dealer được xoá.
+  - Bật lịch: `DATA_RETENTION_SCHEDULE_ENABLED=true` trong `/opt/platform-env/.env`, rồi tạo lại riêng worker.
+- **Đọc lại:** mỗi lượt một dòng mỗi bảng trong `report.retention_run` (dry-run hay không, mốc, số dòng, số lô, ai chạy, lỗi gì):
+  `SELECT * FROM report.retention_run ORDER BY id DESC LIMIT 6;`
+- **Tắt:** đặt lại `false` (hoặc bỏ dòng) và tạo lại worker. Lệnh tay vẫn chạy được.
+- **Chỗ trống:** `DELETE` không trả chỗ cho hệ điều hành; autovacuum đánh dấu để bảng dùng lại.
+
 ### Bàn ảo Bầu Cua (gid 16, chủ dự án duyệt 2026-10-15/16)
 
 Thiết kế: `docs/THIET-KE-BAU-CUA.md` §4.11 (hình dạng theo số đo live §11) và mẫu chung `docs/THIET-KE-BOT-CHUNG.md` §3.1 (loại 1,

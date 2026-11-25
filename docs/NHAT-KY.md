@@ -3,6 +3,78 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-25 — Làn vòng đời dữ liệu, bước 9: dọn dữ liệu không tiền (chat Tài Xỉu 7 ngày, gương ván Dealer 30 ngày, nhật ký đọc nguồn Lô Đề 30 ngày); lịch TẮT, chờ lead gộp
+
+- **Làm** (commit `aac0e4bc`, V504, EF `20261125104000_DataRetention`; hạn do chủ chốt):
+  - Ba hàm `SECURITY DEFINER`, chủ là vai trò `NOLOGIN` `retention_pruner` (khuôn `outbox.prune_delivered`, V015):
+    `game.prune_chat_message`, `game.prune_live_round`, `game.prune_lode_sheet_fetch`. Vai trò runtime vẫn không `DELETE` được ba bảng.
+  - Mỗi hàm:
+    - từ chối mốc nằm trong hạn (chat 7 ngày, hai bảng kia 30 ngày) và lô ngoài 1–5.000;
+    - xoá dòng cũ nhất trước, `LIMIT` ≤ 5.000, mỗi lần gọi một giao dịch ngắn;
+    - `p_count_only` (dry-run): đếm bằng đúng vị từ của lần xoá, không xoá gì.
+  - `live_round`: ván Dealer ở lại khi còn thứ nhắc tới nó (điều kiện 🔴 của lead):
+    - ván ta (`live_bet_round`), tới khi P7b nén nó. V357 xoá ván ta nhưng giữ ván Dealer, nên sau đó ván Dealer mới được dọn;
+    - lần nổ (`live_jackpot_pop`), lời Sunwin (`live_sunwin_pop`), kết quả lệch (`live_round_conflict`): có FK, DB cũng chặn;
+    - khách chờ quyết nổ (`live_guest_close`): không FK, lọc bằng `NOT EXISTS`;
+    - 200 ván có kết quả mới nhất mỗi game, bất kể tuổi — đúng cầu bàn đọc (`LiveTables.ResultsKept`). Game chưa đủ 200 ván không mất ván
+      nào.
+  - `DataRetention` (worker):
+    - một lượt một lúc (khoá tư vấn `RETAIN01`);
+    - mỗi lô một giao dịch (`lock_timeout` 2 s, `statement_timeout` 30 s), nghỉ 150 ms giữa hai lô;
+    - bảng đầu tiên lỗi dừng lượt; các lô trước đó giữ nguyên;
+    - mỗi bảng một dòng `report.retention_run`: dry-run hay thật, mốc, số dòng, số lô, ai chạy, mã lỗi (không bao giờ lời lỗi).
+  - Lệnh `data-retention --by <tên> [--dry-run]`. Mã thoát: 0 xong · 1 lỗi · 3 bận · 4 không chạy được.
+  - Lịch 05:15 giờ VN (sau P7b 04:30), **TẮT** trừ khi `DATA_RETENTION_SCHEDULE_ENABLED=true`.
+- **Soát mọi chỗ đọc `live_round`** (grep `FROM`/`JOIN game.live_round`):
+  - cầu đọc 200 ván, monitor 40 ván, đối soát hũ Sunwin cửa sổ 7 ngày;
+  - mọi chỗ còn lại đi từ ván ta, lần nổ, kết quả lệch, hoặc đọc ván mới nhất;
+  - không chỗ nào đọc một ván Dealer cũ mà không còn ai nhắc tới.
+  - Đối soát `LivestreamRoundSettledOnTheDealersResult` / `PaidAsItsResultSays` đi từ ván ta ⇒ ván Dealer của nó còn tới khi P7b nén ván ta.
+- **Kế hoạch trên prod** (EXPLAIN thường, không ANALYZE, chỉ đọc):
+  - chat: đi khoá chính theo id, dừng sau 5.000. Lần đầu ước ~447 nghìn dòng tới hạn ⇒ ~90 lô.
+  - `live_round`: hôm nay gần như 0 dòng tới hạn — feed từ ~12/11, dòng đầu tới hạn ~12/12. Mỗi lô quét tuần tự cả bảng (61 MB).
+  - `lode_sheet_fetch`: 7 nghìn dòng, nhỏ.
+- **Test** (`DataRetentionTests`, PG thật, 13 bài):
+  - hàm từ chối mốc trong hạn, lô sai, `p_count_only` NULL;
+  - hạn trong C# khớp hạn trong SQL;
+  - vai trò:
+    - runtime không `DELETE` được (42501);
+    - `retention_pruner` đúng cờ, không thành viên cả hai chiều, chỉ đúng quyền;
+  - dry-run = số xoá thật, và dòng `report.retention_run` đúng:
+    - chat 7 / 7 qua 3 lô;
+    - ván Dealer 55 / 55 qua 3 lô;
+    - Lô Đề 4 / 4;
+  - biên mốc và trần lô;
+  - ván Dealer cũ hơn 30 ngày còn khi có ván ta chưa nén, lần nổ, lời Sunwin, kết quả lệch, khách chờ nổ; cầu vẫn đọc đủ 200 ván;
+  - lượt khác đang chạy ⇒ `Busy`, không xoá gì;
+  - một bảng lỗi (bị khoá `ACCESS EXCLUSIVE`) ⇒ dừng lượt, ghi `55P03`, bảng sau không được hỏi;
+  - lệnh worker: dòng JSON, mã thoát, đối số sai; mặc định của tuỳ chọn;
+  - `DeployConsistencyTests`: compose có `Retention__ScheduleEnabled` mặc định `false`, `.env.example` có dòng tắt.
+- **Đột biến** (ĐỎ rồi khôi phục bằng ghi tệp mới):
+  - mốc chat `<` → `<=`: bài biên;
+  - bỏ sàn cầu: bài ván Dealer (xoá 265, không phải 55);
+  - bỏ `LIMIT` của chat: bài lượt chat và bài trần lô;
+  - bỏ `NOT EXISTS` ván ta: bài ván Dealer (dry-run 56, không phải 55);
+  - bỏ câu từ chối hạn trong hàm chat: bài từ chối và bài hạn;
+  - bộ chạy đi tiếp sau lỗi: bài dừng;
+  - hạn chat trong C# 6 ngày: 5 bài.
+- **Xanh** trên bản `--no-incremental`, 0 cảnh báo:
+  - ledger 31/31 (Retention 13, LiveMigration 12, OutboxPruner 6);
+  - architecture 79/79.
+- **Lần đầu trên prod (lead):**
+  1. `data-retention --by <tên> --dry-run`, đọc số;
+  2. chạy thật, đọc `report.retention_run`;
+  3. mới bật `DATA_RETENTION_SCHEDULE_ENABLED=true` và tạo lại worker.
+  - V504 chỉ thêm vai trò, bảng, hàm: không khởi động lại Postgres.
+  - Cách chạy, đọc, tắt: `VAN-HANH.md` "Dọn dữ liệu không tiền".
+- **Cạm bẫy:**
+  - `live_jackpot_sighting` không phải bảng: V388 thêm cột hũ vào chính `live_round`, nên không có gì phải giữ riêng theo tên đó.
+  - `live_tip.dealer_session_id` chỉ được ghi, không ai nối về `live_round`, nên không giữ ván Dealer theo nó.
+  - Câu có CTE ghi (`DELETE` trong `WITH`) không bao giờ chạy song song. EXPLAIN riêng phần `SELECT` cho ra `Parallel Seq Scan`, nhưng hàm
+    không chạy kế hoạch đó.
+- **Đánh đổi:** dry-run đếm một lần, theo giờ DB lúc đếm. Lần chạy thật sau đó đọc giờ của nó, nên có thể xoá thêm dòng vừa qua hạn ở
+  giữa hai lần.
+
 ## 2026-11-25 — Làn vòng đời dữ liệu, bước 7: giao dịch đối soát có bộ nhớ sort/hash riêng (256 MB), tắt JIT, bể 2 kết nối; chờ lead gộp
 
 - **Đo trên prod** (sau bước 8, chỉ đọc, ngoài giờ cao điểm; `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §8 #3, #12; chủ chọn "đo rồi mới chọn"):
