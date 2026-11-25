@@ -3,6 +3,55 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-25 — Lead: gộp + deploy bước 5 làn vòng đời dữ liệu (V500–V502: phòng/bàn nhớ ván mới nhất); gộp bước 6 (chưa deploy)
+
+**Việc:**
+- Blackjack, Xì Dách, Poker AOF trước đây tìm ván mới nhất bằng LATERAL dò bảng ván. Câu nhìn phòng Blackjack chiếm ~1,8 nhân Postgres.
+- Nay `blackjack_room.latest_round_id`, `xidach_table.latest_round_id`, `poker_table.latest_hand_id` (V500–V502, cột nullable +
+  backfill) được ghi cùng câu mở ván / chia bài.
+- Câu nhìn đọc ván sống trước (qua chỉ mục ván sống duy nhất), rồi mới tới id đã nhớ.
+- Tệp chính: `BlackjackRoundStore{,.Play}.cs`, `XiDachRoundStore*.cs`, `PokerTableStore*.cs`, ba driver (`TakeLeaseAsync`).
+
+**Lead soát vòng 1 bắt lỗi chuyển tiếp lúc deploy:**
+- Migrator backfill trong khi host cũ vẫn lái và mở ván bằng mã không ghi id. Host mới đọc id cũ, tưởng phòng trống, nên câu mở bị
+  chặn (chỉ mục "một ván sống mỗi phòng"). Ván mồ côi đứng mãi, tiền cược nằm trong ký quỹ.
+- Làn sửa (`aaaf0808`):
+  - Khi giành lease, driver bắt kịp trước khi lái: khoá phòng/bàn theo id tăng dần, rồi ghi `max(id)` nếu mới hơn. Mã cũ cũng khoá dòng
+    phòng/bàn trước khi INSERT và kiểm `HeldBy` (lead đọc lại mã cũ trên main để chắc), nên lần mở đang dở buộc phải được thấy.
+  - Câu nhìn đọc ván sống trước. Bắt buộc cho Xì Dách vì "Ván mới" (`OpenNextSoloAsync`) mở không cần lease.
+  - Test kịch bản cho từng game và đột biến: xem commit.
+- Gộp phần 1 (`3e031d0e`, gồm `1f0293c2`: `LiveMigrationTests` biết V477–V491, trước đó 3 bài đỏ sẵn trên main).
+- Lead chạy lại trên PG thử: câu nhìn + LiveMigration 28/28, driver 8/8. Build 0 cảnh báo.
+
+**Deploy** (chủ duyệt, `--without-ci`, ảnh `aaaf0808`): game-probe PASS 60 game ngay lần đầu.
+- Lỗi chuyển tiếp xảy ra thật đúng lần này. Log host mới:
+  - `Blackjack's driver holds the lease, epoch 80; 1 rooms named their newest round again`;
+  - Xì Dách `1 tables`; Poker `0`.
+  - Không có bản sửa thì phòng 0 Blackjack và một bàn Xì Dách đã đứng.
+- Hiện vật sau deploy:
+  - mọi phòng/bàn: id đã nhớ = `max(id)`;
+  - Blackjack phòng 0 chạy (ván #171106 lúc probe → #171113);
+  - không ván Xì Dách sống quá 3 phút.
+- Số đo:
+  - CPU Postgres 180 % → 18–21 %;
+  - EXPLAIN câu nhìn Blackjack trên prod: 55 buffer cả 12 phòng, phần tìm ván 0,25 ms (trước ~44.000 buffer, ~615 ms).
+
+**Bước 6 đã gộp, chưa deploy** (`fca7ed63` = cherry-pick `545deb42`, không migration):
+- `CardDealLeverStore.NetsSinceAsync` (gỡ lỗ bot, mỗi 2 s) đọc mốc "ván đầu của ngày" từ các ván kết từ mốc, sau `OFFSET 0`. Trước đó
+  planner dò khoá chính qua mọi ván cũ (113.640 buffer, 233 ms trên prod).
+- Ngữ nghĩa không đổi.
+- `CardRecoveryNetsTests` 4/4 trên main.
+- Xung đột `CLAUDE.md`: chỉ giữ dòng thuật ngữ bước 6; dòng 5d vào cùng 5d.
+
+**Còn chờ:**
+- 5d (V503 `pg_stat_statements` + cờ chẩn đoán Postgres trong compose) tạo lại Postgres ⇒ chủ duyệt riêng, giờ thấp điểm. Bước 7
+  (`work_mem` đối soát) đo sau 5d.
+- Lỗi có sẵn trên main, chưa sửa: `Platform.Identity.Tests` `CardDealLeversTests.The_admin_sets_a_bias_only_for_a_card_game_and_a_hand_only_from_its_games_list`
+  đòi bias của game 1, 2, 4, 5, 8; danh sách nay có thêm 6, 7 (bài cũ chưa cập nhật).
+
+**Bài học (lead):** cột "nhớ cái mới nhất" thêm bằng backfill trong migration luôn hở trong khoảng migrator → đổi màu host, vì host cũ
+vẫn ghi theo mã cũ. Soát mọi backfill kiểu này. Cách vá chuẩn: bắt kịp lúc giành lease, dưới khoá cùng hàng với lần ghi của mã cũ.
+
 ## 2026-11-25 — Lead: bật nén sổ cái P7b trên prod (lượt đầu + lịch hằng ngày), sao lưu một lần, dọn log và rác VPS
 
 Làn vòng đời dữ liệu (`ops/data-lifecycle`, Pha 0 ở `docs/THIET-KE-VONG-DOI-DU-LIEU.md`) phát hiện: P7b chưa từng chạy, VPS không có
