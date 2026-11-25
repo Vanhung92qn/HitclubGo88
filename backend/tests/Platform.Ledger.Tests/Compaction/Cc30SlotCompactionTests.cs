@@ -101,9 +101,13 @@ public sealed class Cc30SlotCompactionTests(PostgresFixture fixture)
 
         foreach (var role in new[] { "ledger_compactor", "admin_board_reader" })
         {
-            Assert.False(await db.ScalarAsync<bool>($"SELECT has_column_privilege('{role}', 'game.cc30_slot_session', 'state', 'SELECT')"), role);
+            // The board's reader owns the admin's slot section (the owner's P8): its steps' shown for the replay (V470,
+            // game.slot_admin_seen leaves out what an open session still holds) and a session's state for game.slot_admin_ahead (V474).
+            // The backoffice reaches both only through those SECURITY DEFINER functions. The compactor reads neither.
+            var reader = role == "admin_board_reader";
+            Assert.Equal(reader, await db.ScalarAsync<bool>($"SELECT has_column_privilege('{role}', 'game.cc30_slot_session', 'state', 'SELECT')"));
             Assert.True(await db.ScalarAsync<bool>($"SELECT has_column_privilege('{role}', 'game.cc30_slot_session', 'won', 'SELECT')"), role);
-            Assert.False(await db.ScalarAsync<bool>($"SELECT has_column_privilege('{role}', 'game.cc30_slot_step', 'shown', 'SELECT')"), role);
+            Assert.Equal(reader, await db.ScalarAsync<bool>($"SELECT has_column_privilege('{role}', 'game.cc30_slot_step', 'shown', 'SELECT')"));
         }
     }
 
