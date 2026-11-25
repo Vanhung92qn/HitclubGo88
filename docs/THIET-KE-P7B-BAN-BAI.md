@@ -2,9 +2,10 @@
 
 Ngày: 2026-11-25 · Trạng thái: **CHỦ DUYỆT 25/11** (qua lead: Q1–Q4; lead: Q5–Q7, §12). Làm HAI phần, theo thứ tự bắt buộc:
 **(a) thống kê ván ví bàn** (§6, V505) — lên prod, đối soát sạch, lead kiểm số dòng bổ sung trên prod; **rồi (b) nén bàn** (§2–§5,
-§7–§10). (a): LIVE prod 25/11 (31 ngày / 28.127 dòng bổ sung, đối soát sạch). (b): mã xong (V506–V508), chờ lead gộp — lead duyệt 25/11
-hai chỗ sửa so với bản đầu: quy tắc 15 phút thay khoá dòng bàn (§7), lô trượt kiểm ⇒ từ chối cả lô, họ bàn trượt không chặn họ khác (§2);
-và (sau soát vòng 2) hai chỉ mục `table_id` dựng CONCURRENTLY (V507, V508) cùng phanh "chưa sẵn sàng" (§5).
+§7–§10). (a): LIVE prod 25/11 (31 ngày / 28.127 dòng bổ sung, đối soát sạch). (b): LIVE prod 25/11 (main `f688e969`, V506–V508;
+lượt đầu 1 bàn, đối soát sạch; lịch 04:30 nén tiếp từ đêm 28/11) — lead duyệt 25/11 hai chỗ sửa so với bản đầu: quy tắc 15 phút thay
+khoá dòng bàn (§7), lô trượt kiểm ⇒ từ chối cả lô, họ bàn trượt không chặn họ khác (§2); và (sau soát vòng 2) hai chỉ mục `table_id` dựng
+CONCURRENTLY (V507, V508) cùng phanh "chưa sẵn sàng" (§5).
 Nối tiếp:
 - `docs/THIET-KE-P7B.md` — P7b gốc: đơn vị "một ván + mọi giao dịch trỏ vào nó", `ledger.compaction_*`, số dư = Σ đã nén + Σ còn lại.
 - `docs/THIET-KE-VI-BAN.md` — mô hình ví bàn: T1–T4, B1–B3, đối soát R1–R4 (§9), câu Q-F "lịch sử và nén làm sau" (§11).

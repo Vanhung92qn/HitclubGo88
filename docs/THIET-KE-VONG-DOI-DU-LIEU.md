@@ -7,8 +7,9 @@ chính sách lưu giữ theo tầng, bảo trì VPS, soát hiệu năng, cache.
   yếu rác game, nén dữ liệu game").
 - Lead đã chạy trên prod ngày 25/11: P7b bật (lượt đầu sạch, lịch 04:30 VN), một bản sao lưu, journald/apt/logrotate, dọn khe CI và
   container chụp (§12, `NHAT-KY.md` `d8e2f737`).
-- Pha mã (§12): bước 5, 6, 8 LIVE 25/11 (CPU Postgres 180 % → ~20 %; `pg_stat_statements` có trên prod); bước 7 (đối soát: bộ nhớ
-  sort/hash, JIT, bể 2 kết nối) đo xong, đã làm trong nhánh, chờ lead gộp.
+- Pha mã (§12), LIVE prod 25/11: bước 5, 6, 8 (CPU Postgres 180 % → ~20 %; `pg_stat_statements` có trên prod); 7 (đối soát: bộ nhớ
+  sort/hash, JIT, bể 2 kết nối), 8b, 8c, 9 (dọn không-tiền, lịch 05:15 VN bật); 12 (P7b bàn bài: (a) ván ví bàn vào thống kê, (b) nén
+  bàn đã đóng — lịch 04:30 nén tiếp từ đêm 28/11). Còn: bước 10, 11, 13–15.
 
 Làn: worktree `H:\game-data-lifecycle`, nhánh `ops/data-lifecycle` (cắt từ `b33e0505`; `origin/main` vẫn là `b33e0505` lúc viết). Số
 giữ: SQL V500–V519, mốc EF `20261125100000` trở đi. Pha 0 không tạo AccountKind / RefKind.
@@ -753,7 +754,7 @@ CHẠY (bước 4 kèm một bản sao lưu, theo chủ đổi ý — §7.5); b�
      dần vẫn là đường sau nếu `pg_stat_statements` (bước 8) cho thấy cần.
 7. Đối soát: `work_mem` của phiên + bể 2 kết nối (#3b, #12) → verify: tệp tạm mỗi lượt (bộ đếm `pg_stat_database`) giảm, thời gian lượt giảm +
    đột biến: không có (cấu hình) — đo trước/sau. **Chủ chọn 25/11: chờ bước 8 (cờ `log_temp_files`) lên prod, đo tệp tạm thật rồi mới chọn
-   `work_mem`.** **Đã đo trên prod 25/11 sau bước 8; ĐÃ GỘP main `4621701f`, chưa deploy** (đi cùng lần deploy server của làn SĐT;
+   `work_mem`.** **Đã đo trên prod 25/11 sau bước 8; LIVE prod 25/11** (gộp main `4621701f`, deploy trong lô `6e3663d7` cùng làn SĐT;
    `NHAT-KY.md`):
    - Đo: mỗi lượt ~62 s, ~970 MB tệp tạm (68 tệp), JIT ~4,5 s; không kiểm tra nào chạy song song lớn.
    - Chọn: `SET LOCAL work_mem = '256MB'` + `SET LOCAL jit = off` trong giao dịch đối soát; bể đối soát tối đa 2 kết nối.
@@ -768,7 +769,7 @@ CHẠY (bước 4 kèm một bản sao lưu, theo chủ đổi ý — §7.5); b�
    của migrator) và `log_temp_files=64MB` (không phải 10 MB: đối soát tạo ~68 tệp tạm mỗi lượt).
 8b. Quét ví bàn mắc kẹt (lead gọi là "mục 3"; đường tiền) → verify: câu mới trả ĐÚNG tập (ghế ngồi, người) như văn bản cũ, ở câu trang và
    câu đếm, mọi phạm vi; bài buffer < 5.000 với 60 bot ngồi có chip + đột biến bỏ `OFFSET 0` ⇒ ĐỎ; bước 5 của lượt quét slot đếm ví mắc
-   kẹt chưa trả được, không đếm ví bị ván giữ. **ĐÃ GỘP main `21ae03c7` (25/11), chưa deploy** — đi cùng bước 7 + 9 (`NHAT-KY.md`):
+   kẹt chưa trả được, không đếm ví bị ván giữ. **LIVE prod 25/11** (gộp main `21ae03c7`, deploy cùng bước 7 + 9 trong lô `6e3663d7`; `NHAT-KY.md`):
    - Đo trên prod (`pg_stat_statements` 75 phút): lượt quét 15 s một lần, ~182 ms và ~248.000 buffer mỗi câu ≈ 2,4 % một nhân.
      EXPLAIN ANALYZE một câu đếm: 153.492 buffer, 132 ms, cho 0 ví mắc kẹt.
    - Nguyên nhân: planner tưởng chỉ có ~8 ví > 0 (thật là 172; 95 % tài khoản là ký quỹ ván ở 0), nên hỏi "ván giữ" (`HeldByARound`,
@@ -779,8 +780,8 @@ CHẠY (bước 4 kèm một bản sao lưu, theo chủ đổi ý — §7.5); b�
    - Sau deploy kiểm: `pg_stat_statements` của câu trang và câu đếm.
 8c. Đối soát R1 (`CardStackIsExplained`) + R4 (`CardTableStackHoldsItsLiveHolds`): mỗi câu đọc lần ngồi cuối của TỪNG người, không còn
    của mọi người → verify: văn bản cũ nguyên văn trong test, câu mới cho đúng các dòng (subject, detail) và số đếm trên đủ ca; bài buffer:
-   câu cũ > ngưỡng, câu mới < ngưỡng trên cùng dữ liệu + đột biến lấy lần ngồi ĐẦU ⇒ R1 bỏ sót vi phạm ⇒ ĐỎ. **ĐÃ LÀM trong nhánh 25/11,
-   chờ lead gộp** (`NHAT-KY.md`):
+   câu cũ > ngưỡng, câu mới < ngưỡng trên cùng dữ liệu + đột biến lấy lần ngồi ĐẦU ⇒ R1 bỏ sót vi phạm ⇒ ĐỎ. **LIVE prod 25/11**
+   (gộp main `3cba457c`, deploy trong lô `6e3663d7`; `NHAT-KY.md`):
    - Đo prod (EXPLAIN ANALYZE): R1 2,78 s / 1,74 triệu buffer, R4 1,77 s / 1,14 triệu. Hai câu cùng dựng CTE `last` = `DISTINCT ON` trên cả
      547.311 dòng `card_seat` để giữ 454 dòng (1,14 triệu buffer, ~2 s mỗi câu).
    - Lead chọn A (không migration): helper `LastSittingOf(player)` tra `ix_card_seat_player_sittings` (player_id, id DESC), viết chặn hai
@@ -796,8 +797,8 @@ CHẠY (bước 4 kèm một bản sao lưu, theo chủ đổi ý — §7.5); b�
 
 9. Dọn không-tiền: chat Tài Xỉu 7 ngày, `live_round` 30 ngày (giữ ván mới nhất + ván ta chưa xong), `lode_sheet_fetch` 30 ngày, nhật ký
    `report.retention_run` → verify: hàm từ chối mốc mới hơn hạn; dry-run = số xoá thật; ván mới nhất còn; bàn Live vẫn vẽ cầu + đột biến: `<` →
-   `<=`, bỏ giữ ván mới nhất, bỏ `LIMIT`. **ĐÃ GỘP main `f69b9593` (25/11), chưa deploy** — đi cùng lần deploy server của làn SĐT,
-   cùng bước 7; lượt dọn tay đầu tiên lead xin chủ duyệt riêng (xoá không lùi được). V504, `NHAT-KY.md`; cách chạy ở `VAN-HANH.md`
+   `<=`, bỏ giữ ván mới nhất, bỏ `LIMIT`. **LIVE prod 25/11** (gộp main `f69b9593`, deploy trong lô `6e3663d7`). Lượt tay
+   đầu, chủ duyệt: dry-run rồi chạy thật, xoá 452.286 dòng chat; rồi lịch 05:15 VN bật. V504, `NHAT-KY.md`; cách chạy ở `VAN-HANH.md`
    "Dọn dữ liệu không tiền":
    - Ván Dealer còn được nhắc thì ở lại: ván ta chưa nén, lần nổ, lời Sunwin, kết quả lệch, khách chờ nổ.
    - "Ván mới nhất" thành 200 ván có kết quả mới nhất mỗi game — đúng thứ cầu bàn đọc.
@@ -816,8 +817,9 @@ CHẠY (bước 4 kèm một bản sao lưu, theo chủ đổi ý — §7.5); b�
     hình giữ; Poker AOF để sau (23 ván). Hai phần theo thứ tự: **(a)** ván ví bàn vào `report.player_day` (V505, bổ sung từng ngày ở
     worker, không kết lại trong migration) — LIVE prod 25/11 (31 ngày, 28.127 dòng, đối soát sạch); **(b)** nén bàn (V506: trọn bàn đã đóng,
     quy tắc 15 phút cho lần ngồi sau, lô trượt kiểm ⇒ từ chối cả lô, họ bàn chạy cuối và trượt không chặn họ khác; V507/V508: hai chỉ mục
-    `table_id` dựng CONCURRENTLY — hai migration ngoài giao dịch đầu tiên — và phanh khi chúng chưa sẵn sàng) — mã xong, chờ lead gộp;
-    lần chạy đầu trên prod: sao lưu → dry-run → thật (lead xin chủ).
+    `table_id` dựng CONCURRENTLY — hai migration ngoài giao dịch đầu tiên — và phanh khi chúng chưa sẵn sàng) — LIVE prod
+    25/11 (gộp main `f688e969`; hai chỉ mục valid + ready). Lượt đầu, chủ duyệt: sao lưu → dry-run → chạy thật, 1 bàn, đối soát sạch;
+    lịch 04:30 nén tiếp từ đêm 28/11 (`NHAT-KY.md`).
 13. Autovacuum theo bảng (§6.6) sau 1–2 tuần nén → verify: `n_dead_tup` / `n_live_tup` < 5%.
 14. Bảo trì định kỳ (timer 04:00 VN: `buildx prune`, dọn container chụp có nhãn, báo cáo một dòng JSON + ngưỡng; chưa có sao lưu theo
     quyết định của chủ) và cập nhật `docs/VAN-HANH.md` (lịch, cách tắt, chạy tay, đọc báo cáo) → verify: `--dry-run` in đúng việc sẽ làm; giả
