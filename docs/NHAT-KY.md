@@ -3,6 +3,86 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-25 — Làn vòng đời dữ liệu, mục 3: lượt quét ví bàn mắc kẹt hỏi "ván giữ" sau cùng (điều kiện rẻ trong truy vấn con có `OFFSET 0`); chờ lead gộp
+
+- **Làm** (commit `7b8ab766`; không migration, chỉ câu đọc chọn ứng viên):
+  - `StrandedSql` (`CardTableStore.Stack.cs`): các điều kiện rẻ nằm trong một bảng dẫn xuất kết thúc bằng `OFFSET 0`:
+    ví > 0, lần ngồi cuối ở bàn ví bàn, phạm vi slot, không còn ghế mở, lần trả chưa áp.
+  - `NOT HeldByARound` chỉ áp lên những ví còn lại. Mọi điều kiện y như cũ. Chỉ chỗ của "ván giữ" là cố định (sau cùng); các điều kiện
+    rẻ planner vẫn tự xếp. Không bao giờ `LIMIT` trong truy vấn con: sẽ cắt ứng viên trước khi hỏi "ván giữ" (bài học L1).
+  - Câu trang và câu đếm thành hằng `StrandedPageSql` / `StrandedCountSql`. Bước 5 của lượt quét slot (`CardTableStore.Slots.cs`) dùng
+    chung câu đếm; văn bản gửi đi giống hệt trước.
+  - Không đổi: `HeldByARound`, `EndSittingSql`, `EndedSittingSql`, `BuyInCheckSql`, `StackDealCheckSql` (cách A — viết lại `HeldByARound`
+    + chỉ mục V505 — để sau, nếu cần). Mỗi lần trả vẫn kiểm lại mọi điều kiện trong giao dịch tiền của nó, dưới khoá ví người chơi.
+- **Vì sao** (đo prod 25/11, chỉ đọc):
+  - `pg_stat_statements` 75 phút: lượt quét 15 s một lần, ~182 ms và ~248.000 buffer mỗi câu ≈ 2,4 % một nhân.
+  - EXPLAIN ANALYZE một câu đếm: 153.492 buffer, 132 ms, cho 0 ví mắc kẹt.
+  - Planner ước 8 ví > 0, thật là 172: 95 % tài khoản là ký quỹ ván (loại 20), và 98,2 % số dư cả cột là 0. Nó hỏi "ván giữ" TRƯỚC
+    "còn ghế mở": 106 ví đi qua 34.368 ghế đã chia (~1.100 mỗi bot) và 137.524 lần dò khoá chính `card_round`, rồi mới bị loại vì bot
+    còn ngồi.
+- **Test** (PG thật, vai runtime):
+  - `StrandedStacksBeforeOffsetZero`: hai câu như store gửi ở `f69b9593`, nguyên văn. Một phép so tạm (đã xoá) chứng minh chúng khớp từng
+    ký tự với `StrandedPageSql` / `StrandedCountSql` trước khi sửa `StrandedSql`.
+  - `CardStrandedStacksTests` — tương đương: mỗi điều kiện một người chơi riêng:
+    - mắc kẹt; còn ngồi; ván đang chơi giữ; ván cách ly giữ;
+    - ván đã quyết toán; ván đã huỷ; lần trả đã áp rồi bị cộng (R1); ví 0;
+    - lần ngồi cuối ở bàn mô hình giữ; ghế mở cũ hơn lần ngồi cuối; slot 2; epoch mới của slot 1;
+    - `rex`: tạo đầu tiên, ngồi sau cùng — chỉ `ORDER BY` của câu trang xếp đúng nó.
+    Năm phạm vi. Câu trang (từ đầu, và sau một ghế) và câu đếm (tất cả, và trừ ghế giao người) được so với câu cũ VÀ với tập biết trước.
+    (`stack.asset = 1` không dựng được ca thử: `ck_account_asset` cấm tài sản khác.)
+  - `CardStrandedStacksTests` — buffer: 60 bot ngồi có chip, mỗi bot 1.000 ghế đã chia, 40.000 ký quỹ ở 0, một ví mắc kẹt.
+    - Câu trang và câu đếm < 5.000 buffer ở cả hai phạm vi (đo được 1.107–1.123), và nêu đúng ví đó.
+    - Hai câu cũ trên cùng dữ liệu phải VƯỢT 5.000 (đo được ~35.500): bằng chứng dữ liệu dẫn planner hỏi "ván giữ" trước, như prod.
+  - `CardTableStackTests` — bước 5 của lượt quét slot:
+    - Lần trả của ví mắc kẹt bị giết sau khi biết bút toán ⇒ đếm = 1 ⇒ cửa không mở.
+    - Hai ví do ván cách ly giữ: KHÔNG đếm, không chuyển.
+    - Lượt sau trả xong ⇒ 0, `MarkSwept` true; ván vẫn cách ly, hai ví nguyên.
+- **Đột biến** (mỗi cái ĐỎ; khôi phục bằng ghi tệp mới):
+
+  | Đột biến | Đỏ ở đâu |
+  |---|---|
+  | bỏ "còn ghế mở" | bob, hal… được nêu; buffer 35.683 |
+  | bỏ `NOT HeldByARound` ở vỏ ngoài | cho, eve, fay được nêu; bước 5 đếm 3 |
+  | đảo thành "chỉ ví bị giữ" | cả bốn bài |
+  | bỏ "lần trả đã áp" | kim |
+  | `<` → `<=` ở phạm vi slot | quinn |
+  | bỏ mô hình tiền | nat |
+  | bỏ "ví > 0" | mia |
+  | bỏ `OFFSET 0` | chỉ bài buffer: 35.544–35.563 (ngữ nghĩa không đổi, đúng ý) |
+  | `HeldByARound` bỏ trạng thái 4 | eve, fay; bước 5 TRẢ về hai ví ván cách ly còn giữ (`StacksCashedOut` 2) — câu kiểm trong giao dịch tiền dùng chung hàm này |
+  | bước 5 đếm `SELECT 0` | bài bước 5 |
+  | câu trang bỏ `ORDER BY` | `rex` đứng đầu trang |
+  | bài buffer không có 40.000 ký quỹ | chốt mới kêu: câu cũ chỉ 14 buffer — "bài không đo được gì" |
+
+- **Xanh:**
+  - Build `--no-incremental`, 0 cảnh báo; sau các sửa của soát vòng 2 chạy lại: 44/44.
+  - `CardStrandedStacksTests` + `CardTableStackTests` + `CardTableSweepTests`: 44/44.
+  - GameHost `RoomTileTests` + `TableHostTests`: 89/89.
+  - Cả không gian `Platform.Ledger.Tests.Tables`: 209/210. Bài đỏ còn lại là
+    `CardTableSchemaTests.The_migration_leaves_game_1_closed_two_slots_stopped_and_the_ledger_with_one_more_transaction_kind`: đỏ sẵn trên
+    main (danh sách loại tài khoản thiếu 74, 91 của làn Live tip và làn nạp/rút), không liên quan.
+- **Soát đối kháng:**
+  - Vòng 1 (làn): ngữ nghĩa, khởi tạo tĩnh, đánh đổi chi phí (dưới đây).
+  - Vòng 2 (agent độc lập, đọc bản chụp mã): không có lỗi chặn. Câu mới cho đúng các dòng như câu cũ trong mọi trường hợp; tiền và
+    quyết định mở cửa không đổi; khởi tạo tĩnh an toàn. Đã sửa theo soát:
+    - Bài buffer đo cả hai câu cũ và đòi chúng vượt ngưỡng. Nếu planner đổi cách hoà phiếu (mẫu ANALYZE, bản PostgreSQL), bài kêu
+      thay vì xanh suông.
+    - Thêm `rex`, để bỏ `ORDER BY` của câu trang thì bài tương đương đỏ.
+    - "Rào" (`Fence`) đã có nghĩa trong lớp này (rào slot/epoch), nên đổi tên lớp chuẩn thành `StrandedStacksBeforeOffsetZero`.
+    - Sửa câu chú thích nói quá (chỉ chỗ của "ván giữ" là cố định) và ghi thêm "không bao giờ `LIMIT` trong truy vấn con".
+    - Cùng dạng ở đối soát R1 (`CardStackStrandedSql`): việc kế, plan gửi lead trước.
+- **Cạm bẫy:**
+  - Huỷ ván mô hình ví bàn không đi qua khoá sổ cái (`VoidStackAsync`). Chiếm khoá `tx:card-void:` không làm ván bị cách ly — ván bị
+    huỷ luôn. Bài bước 5 cách ly ván bằng `QuarantineAsync`.
+  - Dữ liệu test phải dựng lại thống kê lệch như prod. Không có 40.000 ký quỹ ở 0 thì planner tự chọn đúng thứ tự (câu cũ chỉ 14 buffer),
+    và đột biến bỏ `OFFSET 0` sẽ xanh. Vì vậy bài buffer đo cả câu cũ trên cùng dữ liệu và đòi nó vượt ngưỡng (soát vòng 2).
+  - Mẫu đột biến khớp theo chuỗi con: dòng 18 dấu cách nằm trong dòng 25 dấu cách của `EndedSittingSql` ⇒ "2 matches"; phải kéo dài mẫu.
+- **Đánh đổi:**
+  - Khi thống kê đúng, cách mới đắt hơn kế hoạch planner tự chọn một chút (test: 648 so với 14 buffer).
+  - Đổi lại chi phí bị chặn: ~1.100–2.000 buffer, cộng một lần hỏi "ván giữ" cho mỗi ví mắc kẹt — thay vì "mọi bot có chip × cả lịch sử".
+- **Sau deploy kiểm:** `pg_stat_statements` của câu trang và câu đếm (kỳ vọng ~2.000 buffer, vài ms).
+- **Việc kế:** đối soát R1 `CardStackStrandedSql` (1,9 s, 1,69 triệu buffer mỗi lượt) — plan gửi lead trước.
+
 ## 2026-11-25 — Làn vòng đời dữ liệu, bước 9: dọn dữ liệu không tiền (chat Tài Xỉu 7 ngày, gương ván Dealer 30 ngày, nhật ký đọc nguồn Lô Đề 30 ngày); lịch TẮT, chờ lead gộp
 
 - **Làm** (commit `aac0e4bc`, V504, EF `20261125104000_DataRetention`; hạn do chủ chốt):

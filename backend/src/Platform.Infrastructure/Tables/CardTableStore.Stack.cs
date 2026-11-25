@@ -1248,7 +1248,7 @@ public sealed partial class CardTableStore
     /// </summary>
     private Task<StoreAnswer<ImmutableArray<(long Sitting, long Player)>>> StrandedSittingsAsync(int? slot, long? epoch, long after, CancellationToken cancellationToken) =>
         AskAsync(
-            $"SELECT stranded.sitting, stranded.player FROM ({StrandedSql("$1", "$2")}) AS stranded WHERE stranded.sitting > $3 ORDER BY stranded.sitting LIMIT {StackSweepPage}",
+            StrandedPageSql,
             Read,
             parameters =>
             {
@@ -1270,7 +1270,7 @@ public sealed partial class CardTableStore
     /// <summary>The stranded stacks the predicate still names, but those handed to a person (<paramref name="handed"/>).</summary>
     private Task<StoreAnswer<long>> CountStrandedAsync(int? slot, long? epoch, ImmutableArray<long> handed, CancellationToken cancellationToken) =>
         AskAsync(
-            $"SELECT count(*) FROM ({StrandedSql("$1", "$2")}) AS stranded WHERE stranded.sitting <> ALL($3)",
+            StrandedCountSql,
             Read,
             parameters =>
             {
@@ -1325,6 +1325,20 @@ public sealed partial class CardTableStore
         return (cashedOut, forAPerson.ToImmutable());
     }
 
+    /// <summary>
+    /// The page of the stranded sittings a pass asks for: $1 slot · $2 epoch (both NULL: every slot) · $3 the last sitting of
+    /// the page before (0: the first page). The very text the store sends, for the tests that plan and compare it.
+    /// </summary>
+    internal static readonly string StrandedPageSql =
+        $"SELECT stranded.sitting, stranded.player FROM ({StrandedSql("$1", "$2")}) AS stranded WHERE stranded.sitting > $3 ORDER BY stranded.sitting LIMIT {StackSweepPage}";
+
+    /// <summary>
+    /// How many stranded sittings are left: $1 slot · $2 epoch (both NULL: every slot) · $3 the sittings a pass handed to a
+    /// person. The count a pass of the cash-out answers with, and the one a slot's sweep opens its door on (step 5).
+    /// </summary>
+    internal static readonly string StrandedCountSql =
+        $"SELECT count(*) FROM ({StrandedSql("$1", "$2")}) AS stranded WHERE stranded.sitting <> ALL($3)";
+
     private static void AddStrandedScope(NpgsqlParameterCollection parameters, int? slot, long? epoch)
     {
         parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Smallint, Value = slot is { } s ? checked((short)s) : DBNull.Value });
@@ -1338,21 +1352,33 @@ public sealed partial class CardTableStore
     /// person's (R1), never this sweep's to move or to wait for (review rs-vb1, M2). <paramref name="slot"/> and
     /// <paramref name="epoch"/> (both NULL: every slot): only sittings at that slot's tables of the epochs before it.
     /// </summary>
+    /// <remarks>
+    /// B2's round is asked LAST, only of the stacks every other condition leaves — none, as a rule: its walk goes over every
+    /// seat the player was ever dealt, and the planner, which expects almost no stack above 0 (95 % of the accounts are
+    /// settled escrows at 0), asked it first, of every bot sitting with chips: 153,492 buffers for one count on production
+    /// (2026-11-25), for not one stranded stack. <c>OFFSET 0</c> keeps the cheap conditions in a subquery of their own: the
+    /// planner may neither pull it up into the outer query nor push B2's round down into it. The conditions are the very
+    /// ones they were (<c>StrandedStacksBeforeOffsetZero</c> in the tests holds the statements before, word for word); the
+    /// planner still orders the cheap ones, and only B2's place is fixed. Never a LIMIT in that subquery: it would cut the
+    /// candidates before B2 is asked, and stacks behind a page of held ones would never be named (review round 2, L1).
+    /// </remarks>
     private static string StrandedSql(string slot, string epoch) => $"""
-        SELECT last.id AS sitting, stack.owner_id AS player
-          FROM ledger.account AS stack
-         CROSS JOIN LATERAL (SELECT s.id, s.table_id
-                               FROM game.card_seat AS s
-                              WHERE s.player_id = stack.owner_id
-                              ORDER BY s.id DESC
-                              LIMIT 1) AS last
-          JOIN game.card_table AS t ON t.id = last.table_id
-          JOIN game.card_game AS g ON g.game_id = t.game_id AND g.money_model = {(short)CardMoneyModel.TableStack}
-         WHERE stack.kind = {(short)AccountKind.PlayerTableStack} AND stack.asset = 1 AND stack.balance > 0
-           AND ({slot}::smallint IS NULL OR (t.host_slot = {slot} AND t.host_epoch < {EarlierThan(slot, epoch)}))
-           AND NOT EXISTS (SELECT 1 FROM game.card_seat AS seated WHERE seated.player_id = stack.owner_id AND seated.left_at IS NULL)
-           AND NOT {HeldByARound("stack.owner_id")}
-           AND NOT EXISTS (SELECT 1 FROM ledger.transaction AS cashed WHERE cashed.idempotency_key = 'tx:card-cashout:' || last.id)
+        SELECT candidate.sitting, candidate.player
+          FROM (SELECT last.id AS sitting, stack.owner_id AS player
+                  FROM ledger.account AS stack
+                 CROSS JOIN LATERAL (SELECT s.id, s.table_id
+                                       FROM game.card_seat AS s
+                                      WHERE s.player_id = stack.owner_id
+                                      ORDER BY s.id DESC
+                                      LIMIT 1) AS last
+                  JOIN game.card_table AS t ON t.id = last.table_id
+                  JOIN game.card_game AS g ON g.game_id = t.game_id AND g.money_model = {(short)CardMoneyModel.TableStack}
+                 WHERE stack.kind = {(short)AccountKind.PlayerTableStack} AND stack.asset = 1 AND stack.balance > 0
+                   AND ({slot}::smallint IS NULL OR (t.host_slot = {slot} AND t.host_epoch < {EarlierThan(slot, epoch)}))
+                   AND NOT EXISTS (SELECT 1 FROM game.card_seat AS seated WHERE seated.player_id = stack.owner_id AND seated.left_at IS NULL)
+                   AND NOT EXISTS (SELECT 1 FROM ledger.transaction AS cashed WHERE cashed.idempotency_key = 'tx:card-cashout:' || last.id)
+                OFFSET 0) AS candidate
+         WHERE NOT {HeldByARound("candidate.player")}
         """;
 
     // ---------------------------------------------------------------------------------------------------------------------
