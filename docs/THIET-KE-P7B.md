@@ -77,6 +77,9 @@ nén "một nửa ván", không bao giờ nén một giao dịch sổ lẻ.
 - `game.card_hold_answer` của ván bị nén — giữ làm **bia mộ** cho mã ván (§3). `game.card_table`, `game.card_host_switch`
   (nhật ký ai chuyển máy), `game.card_report` ("báo quây" — bằng chứng), `identity.*` — giữ.
 - Thống kê (`report.*`) và bản ghi nén (`ledger.compaction_*`) — giữ mãi, chỉ ghi thêm.
+- Lần nổ hũ của slot, slot cc30, Bắn Cá (V509, 2026-11-26): lô nén loại 15 / 25 / 30 chép chúng vào `game.slot_pop_kept` /
+  `game.cc30_slot_pop_kept` / `game.banca_pop_kept` trong chính giao dịch của lô, trước khi xoá dòng thô; lịch sử hũ đọc cả hai
+  trong một câu (`docs/THIET-KE-VONG-DOI-DU-LIEU.md` §5.5).
 
 **Dọn không-phải-tiền** — ~~đề xuất (Q3)~~ **KHÔNG làm ở bước này** (trả lời Q3, §14.1): chat, thông báo đã hiện, chỗ ngồi đã rời
 là lịch sử người chơi thấy, chủ dự án quyết riêng. P7b chỉ nén ván, giao dịch sổ của ván, dòng game của ván và ký quỹ của ván.

@@ -22,7 +22,7 @@ internal static class BanCaRest
     /// <summary>The longest page answered: the popup asks 5.</summary>
     private const int MostSize = 50;
 
-    /// <summary>The furthest a page may start: past what a compaction keeps (30 days) there is nothing anyway.</summary>
+    /// <summary>The furthest a page may start: pops are few — a compaction keeps them (game.banca_pop_kept, V509) — far fewer than this.</summary>
     private const int MostFrom = 100_000;
 
     /// <summary>

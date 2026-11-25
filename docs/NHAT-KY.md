@@ -3,6 +3,82 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-26 — Vòng đời dữ liệu bước 10: lần nổ hũ của slot, slot cc30, Bắn Cá giữ lại khi P7b nén (V509)
+
+**Vì sao.** P7b xoá dòng của ván quá 30 ngày; ba lịch sử hũ đọc đúng các dòng đó (`THIET-KE-VONG-DOI-DU-LIEU.md` §5.5) nên sẽ co về
+30 ngày: Mini Slot + slot lớn (`game.slot_spin`), slot cc30 (`game.cc30_slot_step`), Bắn Cá (`game.banca_pop`).
+
+**Đo prod 25/11 (chỉ đọc, 5 s mỗi câu):**
+- Run 1 (24/11 22:57Z) và run 2 (25/11 16:39Z) cùng mốc 25/10 17:00Z; `ledger.compaction_batch` loại 15 / 25 / 30: **0 lô** ⇒ chưa mất
+  lần nổ nào. Dòng cũ nhất: `slot_spin` 03/11, phiên cc30 xong 06/11, phiên Bắn Cá đóng 07/11 — đều sau mốc.
+- 49 lần nổ: slot 13 (cả 13 do admin ép, `outcome_from` 2), cc30 33, Bắn Cá 3.
+- Lượt 04:30 đầu tiên chạm lần nổ: slot 06/12, Bắn Cá 09/12, cc30 13/12 ⇒ phải LIVE trước 05/12 21:30Z. Không cần khôi phục từ sao lưu.
+
+**Quét mọi lịch sử hũ (điều kiện 2 của lead), 19 chỗ:**
+- Ngoài ba họ trên, chỉ bảng quay Trên Dưới (`fetchSpinBoard`, `trenduoi_session`) đọc dòng P7b xoá. Ngoài phạm vi (lead, khớp lựa
+  chọn 30 ngày của chủ); nó là chỗ duy nhất liệt kê lần nổ Trên Dưới — lead báo chủ.
+- Keno, Aviator, Sun Rồng, Kỳ Lân chỉ nhắc bảng ván trong `NOT EXISTS` ⇒ không mất. Lead kiểm: ván đã nổ không bao giờ bị huỷ.
+
+**Làm (phương án A, lead duyệt 26/11):**
+- `V509_kept_jackpot_pops.sql` (EF `20261125109000_KeptJackpotPops`):
+  - câu đầu `SELECT pg_advisory_xact_lock(4850180330788967473)` — khoá của bộ nén (`LedgerCompactor.LockKey`, "COMPACT1"; soát vòng 1);
+  - ba bảng giữ mãi, khoá chính theo lần nổ: `game.slot_pop_kept` (spin_id), `game.cc30_slot_pop_kept` (session_id, version),
+    `game.banca_pop_kept` (pop_id); mỗi hàng `batch_id` → `ledger.compaction_batch`; chỉ mục theo thứ tự popup; CHECK số ≤ 2^53−1;
+  - quyền: `platform_app` chỉ SELECT; `ledger_compactor` INSERT, cộng SELECT `cc30_slot_step.created_at` và các cột popup của `banca_pop`;
+  - `ledger.compact_rounds`: bản V357 nguyên văn + khối `-- pops kept (V509)` ngay sau khi ghi `compaction_batch`, trước các lệnh xoá.
+    Khối chép lần nổ của lô bằng đúng điều kiện popup chọn lần nổ (slot `jackpot_won > 0`, cc30 `jackpot_tier IS NOT NULL`, Bắn Cá
+    mọi dòng của phiên), với giờ của dòng nguồn. Không backfill.
+- Ba store — `SlotHistoryStore.ReadRealPopsAsync`, `Cc30SlotHistoryStore.PopsAsync`, `BanCaSessionStore.ReadPopPageAsync`: một câu
+  UNION ALL dòng thô + hàng giữ, ORDER BY và phân trang như cũ; câu đếm cũng một câu. Khung REST và tên ô không đổi. cc30: dòng thô
+  thêm `jackpot_tier IS NOT NULL` để cùng biểu thức với điều kiện chép.
+- Chú thích cũ "quá 30 ngày thì không còn gì" sửa ở `BanCaRest.cs`, `Cc30SlotRest.cs`, `Cc30SlotHistoryStore.cs`.
+
+**Test (pg-test thật, vai runtime; build `--no-incremental`, 0 cảnh báo):**
+- `KeptJackpotPopTests` (6):
+  - trước nén = sau nén cho ba popup — mọi trang (cỡ 1–2 để có trang vắt qua mép nén), tổng, thứ tự, từng ô, giờ;
+  - dữ liệu: thua, đôi Q, thùng phá sảnh không J (thắng lớn không nổ), lượt bot, lần nổ admin ép, lần nổ rút (không lệnh nào);
+  - xen kẽ hai chiều: slot có hàng giữ nằm giữa hai dòng thô; cc30 và Bắn Cá có dòng thô nằm giữa hai hàng giữ;
+  - lịch sử ảo bật (slot); phòng rồng và phòng cóc (Bắn Cá);
+  - chép hai lần ⇒ `slot_pop_kept_pkey`, cả lô lùi; vai runtime không ghi được ba bảng;
+  - hàm của V509 = định nghĩa đứng trước nó theo thứ tự EF áp (V357, `20261112172000`), trừ khối.
+- `LiveMigrationTests`: V509 nhường khi COMPACT1 bị giữ (55P03, không gì được tạo hay ghi), áp sau khi nhả; 5 danh sách migration thêm V509.
+- Mã cuối: 22/22 (`KeptJackpotPopTests` + `LiveMigrationTests`), Architecture 79/79.
+- Bộ ảnh hưởng (mã sau vòng 1; vòng 2 chỉ đổi test, chú thích SQL, tài liệu): Ledger — nén mọi game, migration, slot, cc30, Bắn Cá —
+  394/395; GameHost (BanCa|Cc30) 189/189; Api (Slot) 18/18.
+- Bài đỏ **có sẵn trên main**, không liên quan: `BigSlotSpinStoreTests.A_bots_terms_on_a_big_slot_are_refused_and_nothing_is_written`.
+  Test sửa lần cuối 06/11 (`424f1965`); luật "bot quay cả slot lớn" đổi 08/11 (`ec8ccc16`); nhánh này không chạm file nào của nó.
+
+**Đột biến (mã cuối; mỗi phép khôi phục bằng ghi tệp mới, build hỏng thì phép không tính):** 30/30 ĐỎ, mỗi phép đúng bài nhắm:
+  - không chép, chép hai lần, chép giờ hiện tại thay giờ nguồn — mỗi phép cho từng họ;
+  - chép lượt không nổ, lô khác, chỉ lần nổ admin ép (slot, cc30), chỉ phòng rồng (Bắn Cá);
+  - bỏ khoá COMPACT1 (đỏ sau 4 s, lời khẳng định nói rõ);
+  - popup bỏ phần giữ, đọc phần giữ hai lần, nối thay vì trộn — mỗi phép cho từng họ; số đếm slot quên phần giữ;
+  - hàm khác V357 ngoài khối; một migration sau V509 định nghĩa lại hàm;
+  - vai runtime được INSERT; bộ nén được DELETE.
+
+**Soát đối kháng (agent độc lập, chỉ đưa mã):**
+- Vòng 1: không lỗi cao hay trung bình. Đã vá:
+  - lô đang chạy lúc V509 commit vẫn chạy thân hàm cũ tới hết ⇒ xoá lần nổ mà không chép → khoá COMPACT1, kèm bài và đột biến;
+  - test yếu: slot không xen kẽ, toàn lần nổ admin ép, thiếu phòng cóc;
+  - chú thích cũ.
+- Vòng 2 (soi bản vá): không lỗi cao hay trung bình. Đã vá:
+  - deploy trùng lượt nén ⇒ migrator nhường hết ~90 s rồi hỏng, và lời báo trỏ `pg_stat_activity` — câu đó không thấy phiên giữ khoá,
+    lại hiện giao dịch của đối soát → `VAN-HANH.md` §18: deploy ngoài 04:30–05:00 giờ VN, câu `pg_locks` tìm đúng phiên;
+  - lần nổ "rút" trong test vẫn còn lệnh admin trỏ vào → gỡ lệnh;
+  - đột biến bỏ khoá chỉ đỏ nhờ hết giờ → bài đua với lần nghỉ đầu, đỏ ngay kèm lời nói rõ;
+  - regex bài so hàm thêm IgnoreCase và tên có ngoặc kép, có lời nhắn khi đỏ; chú thích V509 cũ.
+- Để lại, tuỳ lead: phanh chạy-thật "bộ nén từ chối loại 15/25/30 nếu `pg_get_functiondef` thiếu khối". Nó chặn một migration sau này
+  định nghĩa lại hàm mà bỏ khối; hiện rào là bài so hàm + soát mốc EF lúc gộp.
+
+**Cạm bẫy:**
+- Một lời gọi hàm plpgsql đã bắt đầu thì chạy hết thân cũ dù `CREATE OR REPLACE` commit giữa chừng ⇒ đổi hàm đường nén phải chặn bằng
+  khoá của bộ nén. `lock_timeout` áp cả cho chờ khoá tư vấn (bài nhường chứng minh).
+- Già hoá dữ liệu lần hai sau một lượt nén dời giao dịch vào ngày đã kết sổ ⇒ đối soát trước lượt thấy lệch, lượt bị từ chối mà
+  không ném lỗi. Bài "chép hai lần" phải tạo xung đột trước lượt duy nhất (hàng giữ giả, khoá ngoại tắt).
+
+**Trên prod sau deploy:** không lệnh tay nào. Lượt 04:30 tự chép khi tới hạn; lead kiểm sáng 06/12: `game.slot_pop_kept` có 3 dòng
+(199/202/219), popup giống hôm trước.
+
 ## 2026-11-25 — Lead: gộp + deploy bước 12 (b) (nén bàn bài theo bàn đã đóng, V506–V508); lượt nén bàn đầu tiên trên prod
 
 **Gộp:** `f688e969` (merge `091a69f2` của làn). Soát đối kháng theo 7 điều kiện lead đặt cho phương án A (chỉ mục CONCURRENTLY): đạt cả 7.

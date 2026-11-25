@@ -29,8 +29,8 @@ public sealed record Cc30PopPage(long Total, IReadOnlyList<Cc30PopLine> Lines);
 
 /// <summary>
 /// What the cc30 slot family's history calls read (docs/HOP-DONG-SLOT-CC30.md §13): a player's finished sessions, one of them with its
-/// steps, and a game's pops. Reads only, as the runtime role; what a compaction took (sessions over 30 days, V281) is gone from here
-/// too.
+/// steps, and a game's pops. Reads only, as the runtime role. What a compaction took (sessions over 30 days, V281) is gone from a
+/// player's sessions; its pops stay in the game's (game.cc30_slot_pop_kept, V509).
 /// </summary>
 public sealed class Cc30SlotHistoryStore(NpgsqlDataSource dataSource)
 {
@@ -132,7 +132,11 @@ public sealed class Cc30SlotHistoryStore(NpgsqlDataSource dataSource)
         return steps.Count == 0 ? null : new Cc30SessionRecord(publicId, gameId, session.TotalBet, session.Won, session.Finished, steps);
     }
 
-    /// <summary>The game's pops of these tiers, newest first: <paramref name="size"/> of them after the first <paramref name="from"/>.</summary>
+    /// <summary>
+    /// The game's pops of these tiers, newest first: <paramref name="size"/> of them after the first <paramref name="from"/>. The steps
+    /// P7b took left their pops in game.cc30_slot_pop_kept (V509), picked by the same condition as here (a jackpot tier): each
+    /// statement reads both as one, so a pop the compaction moves between them is counted and shown exactly once.
+    /// </summary>
     public async Task<Cc30PopPage> PopsAsync(short gameId, IReadOnlyCollection<JackpotTier> tiers, int from, int size, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(tiers);
@@ -141,12 +145,17 @@ public sealed class Cc30SlotHistoryStore(NpgsqlDataSource dataSource)
         var wanted = tiers.Select(tier => (short)tier).Distinct().ToArray();
         await using var command = dataSource.CreateCommand(
             """
-            SELECT t.created_at, p.display_name, s.total_bet, t.jackpot_won + t.boost, t.jackpot_tier, count(*) OVER ()
-              FROM game.cc30_slot_step AS t
-              JOIN game.cc30_slot_session AS s ON s.id = t.session_id
-              JOIN identity.player AS p ON p.id = s.player_id
-             WHERE s.game_id = $1 AND t.jackpot_tier = ANY ($2)
-             ORDER BY t.created_at DESC, t.session_id DESC, t.version DESC
+            SELECT pop.created_at, p.display_name, pop.total_bet, pop.jackpot_won + pop.boost, pop.jackpot_tier, count(*) OVER ()
+              FROM (SELECT t.created_at, t.session_id, t.version, s.player_id, s.total_bet, t.jackpot_won, t.boost, t.jackpot_tier
+                      FROM game.cc30_slot_step AS t
+                      JOIN game.cc30_slot_session AS s ON s.id = t.session_id
+                     WHERE s.game_id = $1 AND t.jackpot_tier IS NOT NULL AND t.jackpot_tier = ANY ($2)
+                    UNION ALL
+                    SELECT k.created_at, k.session_id, k.version, k.player_id, k.total_bet, k.jackpot_won, k.boost, k.jackpot_tier
+                      FROM game.cc30_slot_pop_kept AS k
+                     WHERE k.game_id = $1 AND k.jackpot_tier = ANY ($2)) AS pop
+              JOIN identity.player AS p ON p.id = pop.player_id
+             ORDER BY pop.created_at DESC, pop.session_id DESC, pop.version DESC
              OFFSET $3 LIMIT $4
             """,
             Quick);
@@ -169,8 +178,9 @@ public sealed class Cc30SlotHistoryStore(NpgsqlDataSource dataSource)
         {
             total = await CountAsync(
                 """
-                SELECT count(*) FROM game.cc30_slot_step AS t JOIN game.cc30_slot_session AS s ON s.id = t.session_id
-                 WHERE s.game_id = $1 AND t.jackpot_tier = ANY ($2)
+                SELECT (SELECT count(*) FROM game.cc30_slot_step AS t JOIN game.cc30_slot_session AS s ON s.id = t.session_id
+                         WHERE s.game_id = $1 AND t.jackpot_tier IS NOT NULL AND t.jackpot_tier = ANY ($2))
+                     + (SELECT count(*) FROM game.cc30_slot_pop_kept AS k WHERE k.game_id = $1 AND k.jackpot_tier = ANY ($2))
                 """,
                 cancellationToken,
                 Smallint(gameId),

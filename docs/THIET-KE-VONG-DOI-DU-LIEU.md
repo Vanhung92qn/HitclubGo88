@@ -9,7 +9,7 @@ chính sách lưu giữ theo tầng, bảo trì VPS, soát hiệu năng, cache.
   container chụp (§12, `NHAT-KY.md` `d8e2f737`).
 - Pha mã (§12), LIVE prod 25/11: bước 5, 6, 8 (CPU Postgres 180 % → ~20 %; `pg_stat_statements` có trên prod); 7 (đối soát: bộ nhớ
   sort/hash, JIT, bể 2 kết nối), 8b, 8c, 9 (dọn không-tiền, lịch 05:15 VN bật); 12 (P7b bàn bài: (a) ván ví bàn vào thống kê, (b) nén
-  bàn đã đóng — lịch 04:30 nén tiếp từ đêm 28/11). Còn: bước 10, 11, 13–15.
+  bàn đã đóng — lịch 04:30 nén tiếp từ đêm 28/11). Bước 10 (giữ lần nổ khi nén, V509) làm xong 26/11, chờ gộp. Còn: 11, 13–15.
 
 Làn: worktree `H:\game-data-lifecycle`, nhánh `ops/data-lifecycle` (cắt từ `b33e0505`; `origin/main` vẫn là `b33e0505` lúc viết). Số
 giữ: SQL V500–V519, mốc EF `20261125100000` trở đi. Pha 0 không tạo AccountKind / RefKind.
@@ -383,11 +383,17 @@ có 30 ngày.
   `GH/Games/TaiXiu/TaiXiuQueries.cs:14`). Muốn báo "Phiên quá 30 ngày, không còn chi tiết" phải vá client (`CLAUDE.md` §7).
 - **Lô Đề thường /history và bảng thắng**: client tự chọn từ–đến, tối đa 400 ngày (`LoDeHistoryStore.cs:50, 421`; `LoDeClassicRest.cs:315`).
   Ngày quá 30 sẽ rỗng. Bảng giải `lode_sheet` thì giữ mãi.
-- **Top và lịch sử hũ dựng từ dòng thô — sẽ co về 30 ngày** (người chơi thấy khác):
-  - top "60 lần thắng lớn nhất" của Mini Slot (`SlotHistoryStore.cs:75/112`) và bảng quay Trên Dưới (`TrenDuoiHistoryStore.cs:80`);
-  - lịch sử nổ hũ Mini Slot (`SlotHistoryStore.cs:160`), slot cc30 (`Cc30SlotHistoryStore.cs:136`) và Bắn Cá (`BanCaSessionStore.cs:422`).
-    P7b xoá `slot_spin`, `cc30_slot_step`, `banca_pop` cùng ván.
-  - Đề xuất: khi nén, chép một dòng "lần nổ" vào bảng giữ mãi, như `game.jackpot_pop` của các game khác (§12 bước 6).
+- **Top dựng từ dòng thô — co về 30 ngày** (người chơi thấy khác; khớp lựa chọn 30 ngày của chủ, lead xác nhận 26/11: không giữ):
+  - top "60 lần thắng lớn nhất" của Mini Slot (`SlotHistoryStore.cs:75/112`);
+  - bảng quay Trên Dưới (`TrenDuoiHistoryStore.cs:80`). Đây cũng là chỗ DUY NHẤT Trên Dưới liệt kê lần nổ (dòng "Nổ hũ") ⇒ quá 30 ngày
+    người chơi không còn thấy lần nổ cũ của Trên Dưới. Chủ muốn giữ thì giao riêng.
+- **Lịch sử nổ hũ đọc dòng thô — ĐÃ GIỮ (bước 10, V509):** Mini Slot + slot lớn (`SlotHistoryStore`, `game.slot_spin`), slot cc30
+  (`Cc30SlotHistoryStore`, `game.cc30_slot_step`), Bắn Cá (`BanCaSessionStore.ReadPopPageAsync`, `game.banca_pop`).
+  - Lô nén chép lần nổ của nó vào `game.slot_pop_kept` / `game.cc30_slot_pop_kept` / `game.banca_pop_kept`, trong chính giao dịch
+    của lô, trước khi xoá. Điều kiện chép đúng bằng điều kiện popup chọn lần nổ trong dòng thô; hàng giữ mang đúng giờ của dòng nguồn.
+  - Popup đọc dòng thô và hàng giữ trong MỘT câu (UNION ALL), thứ tự và phân trang như cũ ⇒ mỗi lần nổ đúng một dòng ở mép nén.
+  - Quét mọi lịch sử hũ (26/11, 19 chỗ): ngoài ba họ trên và bảng quay Trên Dưới, không lịch sử nào đọc dòng mà P7b xoá. Keno,
+    Aviator, Sun Rồng, Kỳ Lân chỉ nhắc bảng ván trong `NOT EXISTS` ⇒ ván bị nén thì lần nổ vẫn hiện đủ.
 - **Không ảnh hưởng**:
   - top ngày và bảng vàng (chỉ hôm nay, hôm qua);
   - lịch sử hũ đọc bảng giữ mãi (`JackpotStore.cs:174`, Aviator, Kỳ Lân, Sun Rồng, Keno, Live);
@@ -808,7 +814,15 @@ CHẠY (bước 4 kèm một bản sao lưu, theo chủ đổi ý — §7.5); b�
      này: Xóc Đĩa có bảng riêng `game.xocdia_chat` (`V025_xocdia_chat.sql:6`; prod 2 dòng — chưa cần dọn); chat Lô Đề nằm trong bộ nhớ
      host + `BotChatTails` (`LoDeChatRoom.cs:22`).
 10. Chép "lần nổ" của Mini Slot / cc30 / Bắn Cá sang bảng giữ mãi trước khi P7b xoá (§5.5) → verify: lịch sử hũ trước/sau nén giống hệt +
-    đột biến: nén không chép ⇒ test ĐỎ.
+    đột biến: nén không chép ⇒ test ĐỎ. **ĐÃ LÀM 26/11 (V509), chờ lead gộp** (`NHAT-KY.md`):
+    - Đo prod 25/11 (chỉ đọc): chưa lô nén nào thuộc loại 15/25/30 ⇒ chưa mất lần nổ nào (slot từ 03/11, cc30 từ 06/11, Bắn Cá từ 07/11
+      — đều sau mốc 25/10); 49 lần nổ (slot 13, cc30 33, Bắn Cá 3). Lượt 04:30 đầu tiên chạm lần nổ: slot 06/12, Bắn Cá 09/12, cc30
+      13/12 ⇒ phải LIVE trước 05/12 21:30Z. Không cần khôi phục từ sao lưu.
+    - Lead chọn A: V509 định nghĩa lại `ledger.compact_rounds` (bản V357 nguyên văn + khối "pops kept"), không backfill trong migration.
+    - Soát vòng 1: một lô đang chạy lúc V509 commit vẫn chạy thân hàm cũ tới hết ⇒ xoá lần nổ không chép. Vá: câu đầu V509 lấy khoá tư
+      vấn của bộ nén (`COMPACT1`); có lượt nén thì V509 nhường. ⇒ **Deploy V509 ngoài 04:30–05:00 giờ VN và khi không có
+      `ledger-compact` nào chạy** (ngân sách nhường của migrator ~90 s; cách tìm phiên giữ khoá: `VAN-HANH.md` §18).
+    - Sau deploy (lead kiểm): lượt 06/12 ⇒ `game.slot_pop_kept` có 3 dòng (199/202/219), popup giống hôm trước.
 11. Sửa "trọn đời" Chắn / Cờ Úp đọc `player_lifetime`; chữ "quá 30 ngày" cho 1007 và trang admin; giới hạn ô chọn ngày admin về 30 → verify:
     số trọn đời trước/sau nén bằng nhau + đột biến: đọc dòng thô ⇒ ĐỎ. Chữ người chơi thấy ⇒ chủ duyệt.
 12. **P7b mở rộng**: bài ví bàn (RK 9, 10, ghế + `card_buy_in`, bàn đã đóng), Poker AOF (RK 27, 31) → thiết kế riêng như `THIET-KE-P7B.md`
