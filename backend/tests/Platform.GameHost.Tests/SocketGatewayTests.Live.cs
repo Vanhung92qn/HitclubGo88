@@ -56,6 +56,9 @@ public sealed partial class SocketGatewayTests
             ["subi"] = true,
         }));
         Assert.Equal("""[1,true]""", (await page.ReceiveAsync()).ToJsonString());
+        // A live page is told its SET_USER_INFO (cmd 100) right after its LogIn (SocketProtocolTests.Live; the owner, 2026-11-16): read
+        // here, or it stands where the desk's answer is awaited.
+        Assert.Equal(100L, (await page.ReceiveAsync())[1]!["cmd"]!.GetValue<long>());
         await page.SendAsync(Frame(6, LiveWire.Zone, LiveWire.TaiXiuPlugin, new JsonObject { ["cmd"] = DeskBet, ["gate"] = (int)LiveWorld.A, ["amount"] = 10_000 }));
         Assert.Equal($$"""[5,{"cmd":9001,"fate":"Taken","round":{{round}},"gid":305}]""", (await page.ReceiveAsync()).ToJsonString());
         Assert.Equal(Grant - 10_000, await MainBalanceAsync(host, "live001"));
