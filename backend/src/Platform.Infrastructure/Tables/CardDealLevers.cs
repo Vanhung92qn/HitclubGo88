@@ -116,6 +116,30 @@ public sealed class CardDealLeverStore(NpgsqlDataSource dataSource) : ICardDealL
         return labels;
     }
 
+    /// <summary>
+    /// The nets of <c>$1</c>'s settled rounds since <c>$2</c>. The first round that ended since then — the smallest id among them, not
+    /// the first to end: a round opened earlier can end later — bounds each player's walk down its own rounds (ix_card_round_seat_player)
+    /// to the day's. That bound is read from the rounds that ended since <c>$2</c> alone (ix_card_round_ended), behind OFFSET 0: written as
+    /// a plain <c>min(id)</c>, the planner took it as "the first by the primary key whose end is late enough" and, those being the newest
+    /// ids, walked every older round first — 113,640 buffers and 233 ms of a 254 ms read on production, every 2 s of a bot's recovery
+    /// (docs/THIET-KE-VONG-DOI-DU-LIEU.md §8 #4). A settled seat always has its net (ck_card_round_seat_net), and a NULL one fails the
+    /// read. A round counts when a seat of it is not a bot's (identity.player.kind 2): a person was dealt in.
+    /// </summary>
+    internal const string NetsSinceSql =
+        """
+        WITH day AS (SELECT min(t.id) AS first
+                       FROM (SELECT id FROM game.card_round WHERE status IN (2, 3) AND ended_at >= $2 OFFSET 0) AS t)
+        SELECT s.player_id, s.net
+          FROM day, game.card_round_seat AS s
+          JOIN game.card_round AS r ON r.id = s.round_id
+         WHERE s.player_id = ANY ($1) AND s.round_id >= day.first AND r.status = 2 AND r.ended_at >= $2
+           AND EXISTS (SELECT 1
+                         FROM game.card_round_seat AS o
+                         JOIN identity.player AS p ON p.id = o.player_id
+                        WHERE o.round_id = r.id AND p.kind <> 2)
+         ORDER BY s.player_id, r.ended_at, r.id
+        """;
+
     public async Task<IReadOnlyDictionary<long, IReadOnlyList<long>>> NetsSinceAsync(
         IReadOnlyCollection<long> players, DateTimeOffset since, CancellationToken cancellationToken)
     {
@@ -126,24 +150,8 @@ public sealed class CardDealLeverStore(NpgsqlDataSource dataSource) : ICardDealL
             return nets;
         }
 
-        // The first round that ended since then bounds each player's walk down its own rounds (ix_card_round_seat_player)
-        // to the day's; a settled seat always has its net (ck_card_round_seat_net), and a NULL one fails the read. A round
-        // counts when a seat of it is not a bot's (identity.player.kind 2): a person was dealt in.
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using var command = new NpgsqlCommand(
-            """
-            WITH day AS (SELECT min(id) AS first FROM game.card_round WHERE status IN (2, 3) AND ended_at >= $2)
-            SELECT s.player_id, s.net
-              FROM day, game.card_round_seat AS s
-              JOIN game.card_round AS r ON r.id = s.round_id
-             WHERE s.player_id = ANY ($1) AND s.round_id >= day.first AND r.status = 2 AND r.ended_at >= $2
-               AND EXISTS (SELECT 1
-                             FROM game.card_round_seat AS o
-                             JOIN identity.player AS p ON p.id = o.player_id
-                            WHERE o.round_id = r.id AND p.kind <> 2)
-             ORDER BY s.player_id, r.ended_at, r.id
-            """,
-            connection);
+        await using var command = new NpgsqlCommand(NetsSinceSql, connection);
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint, Value = players.ToArray() });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = since.ToUniversalTime() });
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
