@@ -60,10 +60,12 @@ public sealed partial class PhoneEndpointContractTests(PostgresFixture fixture)
         await using var w = await World.CreateAsync(fixture);
         var access = await w.SignUpAsync("phoneapi03");
 
-        // KichHoatSDTPopup.ts:75-81: status 0 opens the OTP popup with data.message.
+        // KichHoatSDTPopup.ts:75-81: status 0 opens the OTP popup with data.message; data.telegramStart is the request's start code
+        // (client patch #64), kept only as its hash.
+        var start = StartIn(await w.GetAsync("getOTPCode&type=1&phone=0912345678", access));
         Assert.Equal(
-            Answer(PhoneMessages.Requested(BotName)),
-            await w.GetAsync("getOTPCode&type=1&phone=0912345678", access));
+            Convert.ToHexString(PhoneStarts.HashOf(start)!),
+            await w.Db.ScalarAsync<string>("SELECT upper(encode(start_hash, 'hex')) FROM identity.phone_request"));
 
         // The bot gives the number's owner a code (the worker's part); the player types it.
         var code = await w.IssueLinkCodeAsync(Number);
@@ -94,7 +96,7 @@ public sealed partial class PhoneEndpointContractTests(PostgresFixture fixture)
         await using var w = await World.CreateAsync(fixture);
         var access = await w.SignUpAsync("phoneapi04");
 
-        Assert.Equal(Answer(PhoneMessages.Requested(BotName)), await w.GetAsync($"getOTPCode&type=1&phone={typed}", access));
+        StartIn(await w.GetAsync($"getOTPCode&type=1&phone={typed}", access));
         Assert.Equal(Number, await w.Db.ScalarAsync<string>("SELECT phone FROM identity.phone_request"));
     }
 
@@ -139,7 +141,7 @@ public sealed partial class PhoneEndpointContractTests(PostgresFixture fixture)
 
         for (var i = 0; i < 5; i++)
         {
-            Assert.Equal(Answer(PhoneMessages.Requested(BotName)), await w.GetAsync("getOTPCode&type=1&phone=0912345678", access));
+            StartIn(await w.GetAsync("getOTPCode&type=1&phone=0912345678", access));
         }
 
         Assert.Equal(Refused(IdentityMessages.TooManyRequests), await w.GetAsync("getOTPCode&type=1&phone=0912345678", access));
@@ -162,7 +164,7 @@ public sealed partial class PhoneEndpointContractTests(PostgresFixture fixture)
         var logs = new CapturedLogs();
         await using var w = await World.CreateAsync(fixture, logs: logs);
         var access = await w.SignUpAsync("phoneapi08");
-        await w.GetAsync("getOTPCode&type=1&phone=0912345678", access);
+        var start = StartIn(await w.GetAsync("getOTPCode&type=1&phone=0912345678", access));
         var code = await w.IssueLinkCodeAsync(Number);
         await w.GetAsync($"activePhone&otp={code}", access);
         await w.GetAsync("getOTPCode&type=2", access);
@@ -175,6 +177,7 @@ public sealed partial class PhoneEndpointContractTests(PostgresFixture fixture)
         Assert.Contains(logs.Messages, m => m.Contains("sendMessage", StringComparison.Ordinal)); // the logs were seen
         Assert.DoesNotContain(logs.Messages, m => m.Contains(Secret, StringComparison.Ordinal) || m.Contains("bot123456789", StringComparison.Ordinal));
         Assert.DoesNotContain(logs.Messages, m => m.Contains(code, StringComparison.Ordinal) || m.Contains(unlink, StringComparison.Ordinal));
+        Assert.DoesNotContain(logs.Messages, m => m.Contains(start, StringComparison.Ordinal));
         Assert.DoesNotContain(logs.Messages, m => m.Contains("0912345678", StringComparison.Ordinal) || m.Contains(Number, StringComparison.Ordinal));
     }
 
@@ -228,6 +231,18 @@ public sealed partial class PhoneEndpointContractTests(PostgresFixture fixture)
     private static string Answer(string message) => "{\"status\":0,\"data\":{\"message\":" + JsonSerializer.Serialize(message) + "}}";
 
     private static string Refused(string message) => "{\"status\":1,\"data\":{\"message\":" + JsonSerializer.Serialize(message) + "}}";
+
+    /// <summary>getOTPCode type 1's status 0, byte for byte: data.message, then data.telegramStart (32 base64url characters); the start code.</summary>
+    private static string StartIn(string answer)
+    {
+        var prefix = "{\"status\":0,\"data\":{\"message\":" + JsonSerializer.Serialize(PhoneMessages.Requested(BotName)) + ",\"telegramStart\":\"";
+        Assert.StartsWith(prefix, answer, StringComparison.Ordinal);
+        Assert.EndsWith("\"}}", answer, StringComparison.Ordinal);
+        var start = answer[prefix.Length..^3];
+        Assert.Matches("^[A-Za-z0-9_-]{32}$", start);
+        Assert.NotNull(PhoneStarts.HashOf(start));
+        return start;
+    }
 
     private static string UnlinkCodeIn(string text) =>
         UnlinkPattern().Match(text) is { Success: true } m ? m.Groups[1].Value : throw new InvalidOperationException(text);

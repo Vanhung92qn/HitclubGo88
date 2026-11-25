@@ -146,6 +146,25 @@ public static partial class IdentityEndpoints
                 await identity.SignOutAsync(request.RefreshToken, http.Request.Headers.Authorization.ToString(), ct);
                 return new IdReply<EmptyData>(0, new EmptyData());
 
+            case "registerEmail":
+                // ActiveEmailPopup.ts:44-57: {command, email}, the access token in Authorization (GameHTTPNetwork.sendPOST); status 0 toasts
+                // data.message. Kept as typed, no code (the owner, 2026-11-25): client patch #64 skips the email OTP popup on status 0
+                // and shows StringUtils.maskEmail of it. verifyEmail / sendEmailOTP stay unsupported. The address is never logged.
+                if (EmailAddresses.Normalize(request.Email) is not { } email)
+                {
+                    return Error(IdentityMessages.InvalidEmail);
+                }
+
+                var owner = await identity.AuthenticateAccessTokenAsync(http.Request.Headers.Authorization.ToString(), ct);
+                if (owner is null)
+                {
+                    return Error(IdentityMessages.EmailNeedsLogin);
+                }
+
+                return await identity.SetEmailAsync(owner.PlayerId, email, ct)
+                    ? new IdReply<MessageData>(0, new MessageData(IdentityMessages.EmailSaved))
+                    : Error(IdentityMessages.Unsupported);
+
             default:
                 return Error(IdentityMessages.Unsupported);
         }

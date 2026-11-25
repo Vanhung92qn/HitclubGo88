@@ -412,7 +412,7 @@ public sealed partial class TelegramPlayerBotTests(PostgresFixture fixture)
         public async Task<long> LinkedAsync(string name, string phone, long chat)
         {
             var player = (await H.SignUpAsync(name, name + "x")).PlayerId;
-            Assert.Equal(PhoneRequestFate.Requested, await Phones.RequestLinkAsync(player, phone, Ct));
+            Assert.Equal(PhoneRequestFate.Requested, (await Phones.RequestLinkAsync(player, phone, Ct)).Fate);
             var code = (await Phones.IssueLinkCodeAsync(new PhoneShare(BotId, ++_update, phone, chat, chat), Ct)).Code!;
             Assert.Equal(LinkFate.Linked, (await Phones.LinkAsync(player, code, Ct)).Fate);
             return player;

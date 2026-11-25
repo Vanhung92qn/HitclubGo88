@@ -47,6 +47,13 @@ public interface IIdentityService
     /// </summary>
     Task<bool> SetAvatarAsync(long playerId, short avatarId, CancellationToken cancellationToken) => Task.FromResult(false);
 
+    /// <summary>
+    /// Keeps <paramref name="email"/> (already in <see cref="EmailAddresses.Normalize"/>'s form) as <paramref name="playerId"/>'s address,
+    /// replacing one it had (registerEmail; no code — the owner, 2026-11-25). Returns whether a person's account took it: a bot's or a
+    /// crowd name's never does. The next cmd 100 of its logins carries the masked address. A test double inherits this no-op.
+    /// </summary>
+    Task<bool> SetEmailAsync(long playerId, string email, CancellationToken cancellationToken) => Task.FromResult(false);
+
     /// <summary>The session of the signature a WebSocket presents in its LogIn frame, or null.</summary>
     Task<Session?> AuthenticateSocketAsync(string signature, CancellationToken cancellationToken);
 
@@ -182,6 +189,12 @@ public sealed record Session(long PlayerId, long LoginId, string Username, strin
     /// or unlinked since shows at the next one. Never sent whole: cmd 100 carries <see cref="PhoneNumbers.Wire"/>.
     /// </summary>
     public string? Phone { get; init; }
+
+    /// <summary>
+    /// The player's email (V492 identity.player_email, <see cref="EmailAddresses"/>), or null — read at each socket LogIn as the number is.
+    /// Never sent whole: cmd 100 carries <see cref="EmailAddresses.Wire"/>.
+    /// </summary>
+    public string? Email { get; init; }
 }
 
 public enum IdentityFailure

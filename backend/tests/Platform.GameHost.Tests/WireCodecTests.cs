@@ -29,16 +29,17 @@ public sealed class WireCodecTests
         var frame = ServerFrames.UserInfo(7, "abcdef", 10_000_000, 0, Avatars.UrlFor(7));
 
         Assert.Equal(
-            """[5,{"cmd":100,"As":{"gold":10000000,"safe":0},"id":7,"dn":"abcdef","uid":"7","ph":"","a":"/rs/static/avatar/avatar_08.png","vba":0}]""",
+            """[5,{"cmd":100,"As":{"gold":10000000,"safe":0},"id":7,"dn":"abcdef","uid":"7","ph":"","em":"","a":"/rs/static/avatar/avatar_08.png","vba":0}]""",
             Encoding.UTF8.GetString(WireCodec.EncodeJson(frame)));
         Assert.Equal(
-            "92-05-88-"
+            "92-05-89-"
             + "A3-63-6D-64-64-"                                   // "cmd": 100
             + "A2-41-73-82-A4-67-6F-6C-64-CE-00-98-96-80-A4-73-61-66-65-00-" // "As": {"gold": 10000000 (uint32), "safe": 0}
             + "A2-69-64-07-"                                      // "id": 7
             + "A2-64-6E-A6-61-62-63-64-65-66-"                    // "dn": "abcdef"
             + "A3-75-69-64-A1-37-"                                // "uid": "7"
             + "A2-70-68-A0-"                                      // "ph": ""
+            + "A2-65-6D-A0-"                                      // "em": "" (client patch #64)
             + "A1-61-BF-" + Hex(Encoding.UTF8.GetBytes("/rs/static/avatar/avatar_08.png")) + "-" // "a": str (31 bytes, fixstr)
             + "A3-76-62-61-00",                                   // "vba": 0
             Hex(frame));

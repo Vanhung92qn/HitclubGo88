@@ -7,9 +7,11 @@ namespace Platform.Infrastructure.Identity;
 /// What the players' bot does with one update (docs/THIET-KE-XAC-MINH-SDT.md §3, §4.3, §6.2). Only private chats with a person are
 /// answered. A shared contact is taken only when it is the sharer's own number (<c>contact.user_id == from.id</c>, which Telegram
 /// verified) and Vietnamese: the number gets a link code, which any account that asked for it may use — only the number's owner sees
-/// it. Every other message gets the welcome and the share button. The bot never tells anything about a number but the sharer's own,
-/// so it cannot be used to find out which numbers are registered. Each update is claimed in the database before it is answered, so
-/// one Telegram sends again is answered once; the answer goes out after the claim committed.
+/// it. A /start carrying the game's link of one request (client patch #64, §2.8) greets that account by name and the number it typed;
+/// a sharer that came through it shares for that request (another number gets no code). Every other message gets the welcome and the
+/// share button. The bot never tells anything about a number but the sharer's own, so it cannot be used to find out which numbers are
+/// registered. Each update is claimed in the database before it is answered, so one Telegram sends again is answered once; the answer
+/// goes out after the claim committed. No text of an update is logged: a /start's code stays out of every log.
 /// </summary>
 public sealed partial class TelegramPlayerBot(PhoneStore phones, TelegramBotApi api, TimeProvider time, ILogger<TelegramPlayerBot> logger, string? domain)
 {
@@ -29,6 +31,29 @@ public sealed partial class TelegramPlayerBot(PhoneStore phones, TelegramBotApi 
 
         if (message.Contact is not { } contact)
         {
+            // The game's link: /start <code>. A bare /start, the old fixed "otp" (a client without #64) and any other text get the welcome.
+            if (PhoneStarts.PayloadOf(message.Text) is { } payload && payload != PhoneStarts.Plain)
+            {
+                var opening = await phones.OpenStartAsync(botId, update.UpdateId, payload, from.Id, cancellationToken).ConfigureAwait(false);
+                switch (opening.Fate)
+                {
+                    case StartFate.Greeted:
+                        await ReplyAsync(
+                            token, message.Chat.Id, PhoneBotWords.Greeting(opening.DisplayName!, PhoneNumbers.Hinted(opening.Phone!)),
+                            cancellationToken).ConfigureAwait(false);
+                        break;
+                    case StartFate.Spent:
+                        await ReplyAsync(token, message.Chat.Id, PhoneBotWords.StartSpent, cancellationToken).ConfigureAwait(false);
+                        break;
+                    case StartFate.AlreadyHandled:
+                        break;
+                    default:
+                        throw new InvalidOperationException($"A /start came to {opening.Fate}, which no answer is written for.");
+                }
+
+                return;
+            }
+
             if (await phones.ClaimUpdateAsync(botId, update.UpdateId, cancellationToken).ConfigureAwait(false))
             {
                 await ReplyAsync(token, message.Chat.Id, PhoneBotWords.Welcome(domain), cancellationToken).ConfigureAwait(false);
@@ -58,7 +83,8 @@ public sealed partial class TelegramPlayerBot(PhoneStore phones, TelegramBotApi 
             case LinkCodeFate.Issued:
             {
                 var failure = await ReplyAsync(
-                    token, message.Chat.Id, PhoneBotWords.LinkCode(issue.Code!, PhoneNumbers.Hinted(phone)), cancellationToken).ConfigureAwait(false);
+                    token, message.Chat.Id, PhoneBotWords.LinkCode(issue.Code!, PhoneNumbers.Hinted(phone), issue.DisplayName),
+                    cancellationToken).ConfigureAwait(false);
 
                 // Telegram surely did not deliver it: the code dies and does not hold the next one back. When it may have delivered it
                 // (no answer, a 5xx), the code stays: the user may well be holding it.
@@ -69,6 +95,11 @@ public sealed partial class TelegramPlayerBot(PhoneStore phones, TelegramBotApi 
 
                 break;
             }
+            case LinkCodeFate.WrongNumber:
+                await ReplyAsync(
+                    token, message.Chat.Id, PhoneBotWords.WrongNumber(PhoneNumbers.Hinted(phone), PhoneNumbers.Hinted(issue.Asked!)),
+                    cancellationToken).ConfigureAwait(false);
+                break;
             case LinkCodeFate.LinkedElsewhere:
                 await ReplyAsync(token, message.Chat.Id, PhoneBotWords.LinkedElsewhere, cancellationToken).ConfigureAwait(false);
                 break;

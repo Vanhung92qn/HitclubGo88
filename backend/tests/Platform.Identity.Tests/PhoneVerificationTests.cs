@@ -31,7 +31,7 @@ public sealed class PhoneVerificationTests(PostgresFixture fixture)
         var store = Store(h);
         var player = (await h.SignUpAsync("phoneaa01", "phoneshow01")).PlayerId;
 
-        Assert.Equal(PhoneRequestFate.Requested, await store.RequestLinkAsync(player, Number, Ct));
+        Assert.Equal(PhoneRequestFate.Requested, (await store.RequestLinkAsync(player, Number, Ct)).Fate);
         var code = await IssueAsync(store, Number);
 
         Assert.Equal(new LinkResult(LinkFate.Linked, Number), await store.LinkAsync(player, code, Ct));
@@ -47,7 +47,7 @@ public sealed class PhoneVerificationTests(PostgresFixture fixture)
         Assert.Equal(new LinkResult(LinkFate.AlreadyLinked), await store.LinkAsync(player, Other(code), Ct));
 
         // Owner's Q1: an account with a number asks for another only after unlinking.
-        Assert.Equal(PhoneRequestFate.AlreadyLinked, await store.RequestLinkAsync(player, OtherNumber, Ct));
+        Assert.Equal(PhoneRequestFate.AlreadyLinked, (await store.RequestLinkAsync(player, OtherNumber, Ct)).Fate);
     }
 
     [Fact]
@@ -126,7 +126,7 @@ public sealed class PhoneVerificationTests(PostgresFixture fixture)
         var code = await IssueAsync(store, Number);
         Assert.Equal(LinkFate.WrongCode, (await store.LinkAsync(player, Other(code), Ct)).Fate);
 
-        Assert.Equal(PhoneRequestFate.Requested, await store.RequestLinkAsync(player, Number, Ct));
+        Assert.Equal(PhoneRequestFate.Requested, (await store.RequestLinkAsync(player, Number, Ct)).Fate);
         Assert.Equal(1L, await h.Db.ScalarAsync<long>($"SELECT count(*) FROM identity.phone_request WHERE player_id = {player}"));
         Assert.Equal(LinkFate.Linked, (await store.LinkAsync(player, code, Ct)).Fate);
     }
@@ -246,11 +246,11 @@ public sealed class PhoneVerificationTests(PostgresFixture fixture)
         }
 
         Assert.Equal(LinkFate.Locked, (await store.LinkAsync(player, "000000", Ct)).Fate);
-        Assert.Equal(PhoneRequestFate.Locked, await store.RequestLinkAsync(player, Number, Ct));
+        Assert.Equal(PhoneRequestFate.Locked, (await store.RequestLinkAsync(player, Number, Ct)).Fate);
         Assert.Equal(10L, await h.Db.ScalarAsync<long>($"SELECT count(*) FROM identity.phone_miss WHERE player_id = {player}")); // a refusal is not a miss
 
         h.Clock.Advance(PhonePolicy.MissWindow);
-        Assert.Equal(PhoneRequestFate.Requested, await store.RequestLinkAsync(player, Number, Ct));
+        Assert.Equal(PhoneRequestFate.Requested, (await store.RequestLinkAsync(player, Number, Ct)).Fate);
     }
 
     [Fact]
@@ -372,7 +372,7 @@ public sealed class PhoneVerificationTests(PostgresFixture fixture)
         await ExecuteAsync(h.Db.Admin, $"UPDATE identity.player SET kind = 2 WHERE id = {bot}");
         await ExecuteAsync(h.Db.Admin, $"UPDATE identity.player SET kind = 3 WHERE id = {crowd}");
 
-        Assert.Equal(PhoneRequestFate.NotAPerson, await store.RequestLinkAsync(bot, Number, Ct));
+        Assert.Equal(PhoneRequestFate.NotAPerson, (await store.RequestLinkAsync(bot, Number, Ct)).Fate);
         Assert.Equal(LinkFate.NotAPerson, (await store.LinkAsync(crowd, "123456", Ct)).Fate);
 
         foreach (var (player, kind) in new[] { (bot, 2), (crowd, 3), (bot, 1) })
@@ -501,7 +501,7 @@ public sealed class PhoneVerificationTests(PostgresFixture fixture)
 
     private async Task LinkAsync(PhoneStore store, long player, string phone)
     {
-        Assert.Equal(PhoneRequestFate.Requested, await store.RequestLinkAsync(player, phone, Ct));
+        Assert.Equal(PhoneRequestFate.Requested, (await store.RequestLinkAsync(player, phone, Ct)).Fate);
         Assert.Equal(LinkFate.Linked, (await store.LinkAsync(player, await IssueAsync(store, phone), Ct)).Fate);
     }
 

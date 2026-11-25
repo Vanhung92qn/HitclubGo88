@@ -1849,11 +1849,53 @@ song song.
   - `SLOT=phone tools/vps.sh e2e` (bài khởi động P2): PASS 21/21, 0 vi phạm CSP, 0 lỗi trang; artifacts trên VPS ở
     `/home/deploy/e2e-artifacts/20261125T031338Z`.
   - Không chạy `e2e/phone-flow.mjs` và `e2e/naprut-flow.mjs` trên prod: hai bộ đó chạy cục bộ với DB riêng (`*-local.mjs`; phone cần thêm
-    Bot API giả). `phone-flow` đạt 79/79 trên bản build cục bộ `f5a9c3f3` (cùng commit với bản phát hành; `NHAT-KY.md` 25/11). `naprut-flow`
+    Bot API giả). `phone-flow` đạt 67/67 trên bản build cục bộ `f5a9c3f3` (cùng commit với bản phát hành; `NHAT-KY.md` 25/11, mục lời bot HTML; sửa
+    25/11: bản trước ghi nhầm 79/79 — đó là lượt Pha 2, chạy trên bản client phát hành cũ). `naprut-flow`
     CHƯA chạy trên bản build nào có #61 + #62.
 - 🔴 **Còn chờ chủ dự án:** thử #63 và #63b trên iPhone (Safari) và Android (Chrome). Cần xác nhận: `window.open` sang `t.me` trong lần bấm;
   popup OTP còn mở sau khi quay lại từ Telegram; nút "MỞ TELEGRAM" nằm cạnh OK.
 - Client `main` đã ở đúng commit phát hành, `f5a9c3f3`.
+
+## Xác minh SĐT + email — vá client #64: "LẤY MÃ OTP" chỉ gửi số, "MỞ TELEGRAM" mở link riêng của yêu cầu; email lưu không mã (2026-11-25, nhánh `account/client-64` từ Client `main` `f5a9c3f3`, commit `1794eebc`; lead cấp số)
+
+**CHỜ GÓI: chưa build/phát hành.** Server (V492) phải lên TRƯỚC: client cũ bỏ qua ô mới, còn client #64 trên server cũ thì `registerEmail`
+vẫn "chưa hỗ trợ" và nút mở `?start=otp`. Chủ dự án thử gói `594955fd771aee36` rồi chốt 25/11:
+- "LẤY MÃ OTP" chỉ mở popup Xác thực OTP; chỉ nút "MỞ TELEGRAM" mới sang Telegram, và bot chào đúng tài khoản; tự vào bot thì như cũ;
+- "Thêm email": game ghi nhận luôn, không xác thực.
+
+Thiết kế: `THIET-KE-XAC-MINH-SDT.md` §2.8, §2.9; hợp đồng: `HOP-DONG-TAI-KHOAN-SANH.md` §4.2c, §4.5.
+
+- **Thay đổi** (gốc `assets/`):
+  - `base-popup/_restored_scripts/r000/KichHoatSDTPopup.ts`:
+    - bỏ lần mở Telegram trong lần bấm (#63) và hàm `openTelegramBot` của nó (`:44-45` là ghi chú thay chỗ);
+    - `:79-81` `activateCallback` giữ `data.telegramStart` vào `GameConfigManager.telegramStart`, chỉ khi đúng dạng 32 ký tự
+      `[A-Za-z0-9_-]`, còn không thì `""`;
+    - `:98-100` câu mặc định "Nhập SĐT rồi bấm Lấy mã OTP. Mã gửi qua bot Telegram." (chữ nút "LẤY MÃ OTP" giữ nguyên).
+  - `base/_restored_scripts/r000/GameConfigManager.ts:236-239`: `static telegramStart = ""`.
+  - `base-popup/_restored_scripts/r000/OTPPopup.ts:149-158` `openTelegramBot`: Kích hoạt mở `?start=` + `encodeURIComponent(telegramStart || "otp")`;
+    Hủy SĐT vẫn mở chat trơn.
+  - `base-popup/_restored_scripts/r000/ActiveEmailPopup.ts:58-60`: `registerEmail` status 0 ⇒ toast, `GameConfigManager.email =
+    StringUtils.maskEmail(email)`, đóng popup, gọi callback; KHÔNG mở `OTPMailPopup` (server không có `verifyEmail`).
+  - `lobby/_restored_scripts/r002/LobbyViewController.ts:2219-2220` (USER_INFO): `GameConfigManager.email = em` khi `em` là chuỗi. Client gốc
+    chỉ lấy email từ JWT, mà `wsToken` không phải JWT ⇒ trước vá hồ sơ không bao giờ hiện email sau khi đăng nhập lại.
+  - Không prefab, uuid, `@property`, tên hàm prefab gọi nào đổi. `ProfilesPopup` đã có sẵn `lbl_email` / `btn_kichhoat_email` (PP:439-443).
+- **Không làm (người chơi thấy khác ⇒ chủ chọn sau):** nút "Đổi email" (`btn_change_email` bản gốc luôn ẩn, PP:444, 462).
+- **Build thử cục bộ** (chỉ để chạy e2e, không phát hành): worktree `H:\client-64`, cache `library/` chép từ `C:\SourceCode\Client`.
+  - Lệnh: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\build-web.ps1`. Kết quả: 1.986 s; `build-info.json` ghi `1794eebc`,
+    `dirty: false`. Editor ghi lại `cards.plist.meta` (Xì Hoàng Gia) ⇒ đã trả bằng `git checkout --`.
+  - Nhật ký builder có 2 dòng lỗi "Get Serialized JSON of {asset(url)} failed" ở vật liệu `cc-common/cc30-fishbase` (Bắn Cá). Lỗi do cache
+    `library/` chép sang, không thuộc vá này: build phát hành từ `C:\SourceCode\Client` sáng 25/11 có 0 dòng lỗi.
+- **Grep bản build** (đã kiểm trên bản thử: 8/8; bản phát hành `594955fd771aee36`: 3/8):
+  - `telegramStart` có trong `base/index.*.js` và `base-popup/index.*.js`;
+  - `Mã gửi qua bot Telegram.` có, `Telegram sẽ mở bot để gửi mã cho bạn.` không còn, trong `base-popup`;
+  - `?start=` và `maskEmail(` có trong `base-popup`;
+  - `.em&&` có trong `lobby/index.*.js`.
+- **Kiểm:** e2e `e2e/phone-local.mjs` trên bản thử (`E2E_CLIENT_ROOT=H:\client-64\build\web-mobile`): xem `NHAT-KY.md` 25/11.
+  - Bài tự nhận bản có #64 (`GameConfigManager.telegramStart` là chuỗi).
+  - Có #64: "LẤY MÃ OTP" không mở cửa sổ; "MỞ TELEGRAM" (nhấn chuột thật) mở `?start=<mã>` của câu trả lời; bot giả nhận `/start <mã>` ⇒
+    chào bằng tên; mã gửi kèm "👤 Tài khoản"; email lưu không mã, hiện `N***A@gmail.com` sau khi tải lại trang.
+  - 🔴 **Chủ thử trên iPhone + Android** khi gói phát hành: nút "MỞ TELEGRAM" mở đúng bot, bot chào đúng tên; thêm email rồi tải lại trang
+    vẫn thấy email.
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 

@@ -3,6 +3,66 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-25 — Làn SĐT: link riêng của bot cho mỗi lần lấy mã + email lưu không mã (V492, vá client #64)
+
+**Việc:** chủ thử gói client `594955fd771aee36` và chốt (AskUserQuestion 25/11):
+- "LẤY MÃ OTP" chỉ mở popup Xác thực OTP; chỉ nút "MỞ TELEGRAM" mới sang Telegram, mở bằng link riêng ⇒ bot chào tên tài khoản. Tự vào bot thì
+  như cũ: hỗ trợ cả hai đường.
+- "Thêm email": game ghi nhận luôn, không xác thực mã.
+
+Lead cấp vá #64, V492 + mốc EF `20261124120000`, và đặt điều kiện soát (mã chỉ lưu băm, khớp qua chỉ mục UNIQUE, không vào log; rào /start
+là UPDATE có điều kiện; người khác mở link; email kiểm cả C# và CHECK, chỉ dạng che trên dây; server lên trước).
+
+**Tệp chính** (server, nhánh `account/phone-deeplink` từ `8376dc94`):
+- `Sql/V492_phone_start_and_email.sql` + `Migrations/20261124120000_PhoneStartAndEmail`:
+  - `phone_request.start_hash` (SHA-256, UNIQUE khi NOT NULL) và `telegram_user_id`;
+  - bảng `identity.player_email`, FK `(player_id, kind=1)`, CHECK `ck_player_email_form`.
+- Luật thuần: `PhoneStarts` (24 byte RNG ⇒ base64url 32 ký tự; `HashOf`, `PayloadOf`), `EmailAddresses` (`Normalize`, `Masked`, `Wire`);
+  lời bot `Greeting`, `StartSpent`, `WrongNumber`, `LinkCode(…, displayName)`; `PhoneMessages.Requested` nói "Bấm MỞ TELEGRAM".
+- `PhoneStore`:
+  - `RequestLinkAsync` trả `PhoneRequest(Fate, Start)`, mã mới mỗi lần;
+  - `OpenStartAsync`: một UPDATE có điều kiện, cùng giao dịch với việc nhận update;
+  - `IssueLinkCodeAsync`: người đã mở link mà chia sẻ số khác ⇒ `WrongNumber`; mã phát qua link ⇒ `start_hash = NULL`.
+- `TelegramPlayerBot` (`/start <mã>`), `PhoneCommands` (`data.telegramStart`), `/id registerEmail`, `Session.Email` (đọc cùng câu LogIn với số),
+  cmd 100 `em`.
+- Client (`account/client-64`, `1794eebc`): VA-CLIENT #64.
+
+**Đánh đổi đã chọn:**
+- Người mở link sau cùng thắng; link KHÔNG bị người khác "đốt". Lead hỏi điều này, và đây là chủ ý: gắn người mở chỉ để chọn lời bot. Mã vẫn
+  chỉ phát cho chủ số (`contact.user_id == from.id`). Người cầm link của người khác thấy tên hiển thị và số đã che mà chủ link đã nhập — game chỉ
+  đưa link cho trang của chủ tài khoản.
+- Link hết mở khi đã phát mã qua nó. Yêu cầu vẫn mở cho mã; chia sẻ lại không cần link.
+- Email: không mã, không duy nhất; nhập lại thì thay. Nút "Đổi email" của hồ sơ để chủ chọn sau (bản gốc ẩn nó).
+
+**Kiểm:**
+- PG thật, sau đột biến, build `--no-incremental`: Identity 187/187 (`PhoneRulesTests`, `EmailEndpointTests`, `TelegramPlayerBotTests`,
+  `PhoneEndpointContractTests`, `PhoneVerificationTests`, `PhoneAdminTests`, `IdEndpointContractTests`, `AvatarEndpointTests`); GameHost
+  (`RoomLogInTests` có `em` ở JSON và MessagePack, `WireCodecTests`, `TableFramesTests`, `SocketGatewayTests`); `LiveMigrationTests`.
+- Đột biến ĐỎ 6/6 (`scratchpad/mutate_dl.py`, khôi phục bằng `copyfile` = mtime mới, so từng byte):
+  - M1: `/start` bỏ điều kiện hết hạn;
+  - M2: người mở đầu giữ link (`telegram_user_id IS NULL OR = $2`);
+  - M3: link dùng lại sau khi đã cho mã;
+  - M4: contact khác số vẫn nhận mã;
+  - M5: bỏ CHECK email (4 bài);
+  - M6: `em` thành `Em` (2 bài, hai bộ mã hoá).
+- e2e client thật (`e2e/phone-local.mjs`, `E2E_CLIENT_ROOT=H:\client-64\build\web-mobile`, build thử `1794eebc`): **PASS 94/94**.
+  - "LẤY MÃ OTP" không mở cửa sổ; nhấn chuột thật "MỞ TELEGRAM" mở `?start=<mã>`; bot giả nhận `/start` ⇒ "Xin chào <tên>!"; mã ghi
+    "👤 Tài khoản"; link hết mở.
+  - Email lưu `NguyenVanA@gmail.com`, hiện `N***A@Gmail.COM` ngay, rồi `N***A@gmail.com` sau khi tải lại trang (từ `em`).
+  - Log 4 host: 0 token, 0 số, 0 mã link, 0 email; đối soát sạch.
+
+**Cạm bẫy:**
+- Bộ đột biến từng báo "đỏ" khi KHÔNG bài nào chạy: lọc phương thức trượt ⇒ `dotnet test` vẫn exit ≠ 0. Lần đó bài `em` chưa hề có trong tệp
+  (một lần sửa bị từ chối mà không thấy). Nay bộ đột biến chỉ tính "đỏ" khi có bài thật sự fail; "0 bài" là "NO TEST RAN".
+- Thêm ô `em` vào cmd 100 đổi bố cục byte của khung ⇒ ba bài so khung cố định (`WireCodecTests`, `TableFramesTests`, `SocketGatewayTests`)
+  phải sửa, kể cả cỡ map MessagePack (`88`→`89`, `89`→`8A`).
+- Build client trên worktree có `library/` chép sang: nhật ký builder có 2 dòng lỗi ở vật liệu Bắn Cá (`cc30-fishbase`), do cache chép. Bản
+  phát hành phải build từ `C:\SourceCode\Client`.
+- `VA-CLIENT.md` (mục phát hành batch-8) đã ghi nhầm "phone-flow 79/79 trên bản build cục bộ `f5a9c3f3`". Đúng là 67/67 (79/79 là lượt Pha 2,
+  chạy trên bản client phát hành cũ). Đã sửa.
+
+**Lên prod:** server (V492) trước — client cũ bỏ qua ô mới. Sau đó build + phát hành gói client có #64. #64 CHỜ GÓI.
+
 ## 2026-11-25 — Làn vòng đời dữ liệu, bước 8c: đối soát R1 + R4 đọc lần ngồi cuối của TỪNG người; chờ lead gộp
 
 - **Làm** (commit `8cd1202b`; không migration; lead chọn cách A, không chỉ mục):

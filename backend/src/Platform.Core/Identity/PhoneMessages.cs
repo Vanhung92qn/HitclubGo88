@@ -43,9 +43,12 @@ public static class PhoneMessages
 
     public const string Unlinked = "Hủy SĐT thành công.";
 
-    /// <summary>getOTPCode type 1 accepted: the words above the OTP box (the same before and after client patch #63).</summary>
+    /// <summary>
+    /// getOTPCode type 1 accepted: the words above the OTP box, beside its "MỞ TELEGRAM" (client patch #63b; #64 opens the request's own
+    /// link with it). Two lines at most: the bot is named for a player who opens Telegram by hand.
+    /// </summary>
     public static string Requested(string botUsername) =>
-        $"Mở bot @{botUsername} trên Telegram, bấm Chia sẻ số điện thoại rồi nhập mã 6 số bot gửi vào đây.";
+        $"Bấm MỞ TELEGRAM (bot @{botUsername}), chia sẻ số điện thoại rồi nhập mã 6 số bot gửi vào đây.";
 
     /// <summary>Telegram refused the unlink code (the player blocked or deleted the bot, or never started the current one).</summary>
     public static string UnlinkBlocked(string botUsername) =>

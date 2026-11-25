@@ -135,6 +135,15 @@ public static class IdentityMessages
     /// <summary>A command this server does not offer (yet): said plainly instead of failing silently.</summary>
     public const string Unsupported = "Chức năng này chưa được hỗ trợ.";
 
+    /// <summary>registerEmail with what is not an address (EmailAddresses.Normalize): the client's own words for it (ActiveEmailPopup).</summary>
+    public const string InvalidEmail = "Địa chỉ email không hợp lệ!";
+
+    /// <summary>registerEmail kept the address (no code: the owner, 2026-11-25). A toast; the profile shows the masked address.</summary>
+    public const string EmailSaved = "Đã lưu email của bạn.";
+
+    /// <summary>registerEmail without a live login (the access token expired or was revoked).</summary>
+    public const string EmailNeedsLogin = "Phiên đăng nhập đã hết, vui lòng đăng nhập lại.";
+
     /// <summary>Public sign-up is closed (the sandbox is private to the owner). Shown as a toast (status 1).</summary>
     public const string RegistrationClosed = "Đăng ký hiện đang tạm đóng.";
 

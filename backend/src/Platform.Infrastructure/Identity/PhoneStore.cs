@@ -37,6 +37,25 @@ public enum LinkCodeFate
 
     /// <summary>The update was handled before (Telegram sent it again): nothing is done or said.</summary>
     AlreadyHandled,
+
+    /// <summary>
+    /// The sharer came through the game's link of a request for another number (<see cref="LinkCodeIssue.Asked"/>): no code, which that
+    /// request could not use. Told only to the sharer, whose link it is.
+    /// </summary>
+    WrongNumber,
+}
+
+/// <summary>What became of a /start with the game's link (client patch #64, V492).</summary>
+public enum StartFate
+{
+    /// <summary>The request is open: the bot greets the account by name; its sharer now gets the request's words.</summary>
+    Greeted,
+
+    /// <summary>No open, unexpired request has this code (expired, done, replaced, a code already given through it, or not a code).</summary>
+    Spent,
+
+    /// <summary>The update was handled before (Telegram sent it again): nothing is done or said.</summary>
+    AlreadyHandled,
 }
 
 /// <summary>What became of activePhone.</summary>
@@ -88,7 +107,15 @@ public sealed record PhoneShare(long BotId, long UpdateId, string Phone, long Te
 
 /// <param name="Code">The code to send — only when <see cref="Fate"/> is Issued; never logged.</param>
 /// <param name="CodeId">The code's row: <see cref="PhoneStore.DropUndeliveredAsync"/> takes it back when Telegram did not take it.</param>
-public sealed record LinkCodeIssue(LinkCodeFate Fate, string? Code = null, long CodeId = 0);
+/// <param name="DisplayName">The asking account's name when the sharer came through its link (Issued), for the code's words.</param>
+/// <param name="Asked">The number the sharer's link asked for, in the stored form (WrongNumber).</param>
+public sealed record LinkCodeIssue(LinkCodeFate Fate, string? Code = null, long CodeId = 0, string? DisplayName = null, string? Asked = null);
+
+/// <summary>getOTPCode type 1's outcome; <paramref name="Start"/> is the request's start code when Requested — for the game's answer only.</summary>
+public sealed record PhoneRequest(PhoneRequestFate Fate, string? Start = null);
+
+/// <summary>A /start with the game's link: the asking account's name and the number it typed (stored form) when Greeted.</summary>
+public sealed record StartOpening(StartFate Fate, string? DisplayName = null, string? Phone = null);
 
 /// <param name="Phone">The stored form of the account's number when Linked.</param>
 public sealed record LinkResult(LinkFate Fate, string? Phone = null);
@@ -144,8 +171,11 @@ public sealed class PhoneStore(NpgsqlDataSource dataSource, TimeProvider time)
 
     public static readonly TimeSpan UpdateRetention = TimeSpan.FromDays(2);
 
-    /// <summary>getOTPCode type 1 with a number already in the stored form (<see cref="PhoneNumbers.Normalize"/>).</summary>
-    public async Task<PhoneRequestFate> RequestLinkAsync(long playerId, string phone, CancellationToken cancellationToken)
+    /// <summary>
+    /// getOTPCode type 1 with a number already in the stored form (<see cref="PhoneNumbers.Normalize"/>). A request that is open gets a new
+    /// start code each time (V492): the latest answer's link is the one that opens, and nobody has opened it yet.
+    /// </summary>
+    public async Task<PhoneRequest> RequestLinkAsync(long playerId, string phone, CancellationToken cancellationToken)
     {
         CheckStored(phone);
         var now = time.GetUtcNow();
@@ -154,18 +184,20 @@ public sealed class PhoneStore(NpgsqlDataSource dataSource, TimeProvider time)
 
         if (await LockPersonAsync(connection, transaction, playerId, cancellationToken).ConfigureAwait(false) is not true)
         {
-            return PhoneRequestFate.NotAPerson;
+            return new PhoneRequest(PhoneRequestFate.NotAPerson);
         }
 
         if (await ReadLinkAsync(connection, transaction, playerId, cancellationToken).ConfigureAwait(false) is not null)
         {
-            return PhoneRequestFate.AlreadyLinked;
+            return new PhoneRequest(PhoneRequestFate.AlreadyLinked);
         }
 
         if (await IsLockedAsync(connection, transaction, playerId, now, cancellationToken).ConfigureAwait(false))
         {
-            return PhoneRequestFate.Locked;
+            return new PhoneRequest(PhoneRequestFate.Locked);
         }
+
+        var (start, startHash) = PhoneStarts.New();
 
         await using (var open = Command(
             connection, transaction, "SELECT id, phone, expires_at FROM identity.phone_request WHERE player_id = $1 AND state = $2 FOR UPDATE",
@@ -183,8 +215,15 @@ public sealed class PhoneStore(NpgsqlDataSource dataSource, TimeProvider time)
                 // and so the live code its owner already holds.
                 if (samePhone && alive)
                 {
+                    await ExpectOneAsync(
+                        Command(
+                            connection, transaction,
+                            "UPDATE identity.phone_request SET start_hash = $2, telegram_user_id = NULL WHERE id = $1 AND state = $3",
+                            Bigint(id), Bytes(startHash), Smallint(RequestOpen)),
+                        "give the kept request a new start code",
+                        cancellationToken).ConfigureAwait(false);
                     await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-                    return PhoneRequestFate.Requested;
+                    return new PhoneRequest(PhoneRequestFate.Requested, start);
                 }
 
                 await ExpectOneAsync(
@@ -198,18 +237,66 @@ public sealed class PhoneStore(NpgsqlDataSource dataSource, TimeProvider time)
         await ExpectOneAsync(
             Command(
                 connection, transaction,
-                "INSERT INTO identity.phone_request (player_id, phone, created_at, expires_at) VALUES ($1, $2, $3, $4)",
-                Bigint(playerId), Text(phone), Time(now), Time(now + PhonePolicy.RequestLife)),
+                "INSERT INTO identity.phone_request (player_id, phone, created_at, expires_at, start_hash) VALUES ($1, $2, $3, $4, $5)",
+                Bigint(playerId), Text(phone), Time(now), Time(now + PhonePolicy.RequestLife), Bytes(startHash)),
             "open a request",
             cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-        return PhoneRequestFate.Requested;
+        return new PhoneRequest(PhoneRequestFate.Requested, start);
+    }
+
+    /// <summary>
+    /// A /start with the game's link (client patch #64): the request whose start code it carries — open and unexpired — now names this
+    /// Telegram user as the one that opened it last, in one conditional UPDATE whose row count says the fate (rule 18). The code is
+    /// matched by its hash through uq_phone_request_start. The latest opener wins: a link someone else opened is not burnt for the
+    /// account's owner, who only opens it again; opening it gives no code for the number — that stays its owner's (§2.8). The update is
+    /// claimed in the same transaction.
+    /// </summary>
+    public async Task<StartOpening> OpenStartAsync(long botId, long updateId, string? start, long telegramUserId, CancellationToken cancellationToken)
+    {
+        var hash = PhoneStarts.HashOf(start);
+        var now = time.GetUtcNow();
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+
+        if (!await ClaimAsync(connection, transaction, botId, updateId, now, cancellationToken).ConfigureAwait(false))
+        {
+            return new StartOpening(StartFate.AlreadyHandled);
+        }
+
+        StartOpening opening = new(StartFate.Spent);
+        if (hash is not null)
+        {
+            await using var open = Command(
+                connection, transaction,
+                """
+                UPDATE identity.phone_request AS r
+                   SET telegram_user_id = $2
+                  FROM identity.player AS p
+                 WHERE r.start_hash = $1 AND r.state = $3 AND r.expires_at > $4 AND p.id = r.player_id
+                RETURNING p.display_name, r.phone
+                """,
+                Bytes(hash), Bigint(telegramUserId), Smallint(RequestOpen), Time(now));
+            await using var reader = await open.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                opening = new StartOpening(StartFate.Greeted, reader.GetString(0), reader.GetString(1));
+                if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    throw new InvalidOperationException("A start code opened more than one request.");
+                }
+            }
+        }
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return opening;
     }
 
     /// <summary>
     /// A number its owner shared with the bot: a link code for it (any account that asked for this number may use it — only the owner
     /// sees it), unless the number is some account's already or the limits say no. The update is claimed in the same transaction, so an
-    /// update Telegram sends again is handled once.
+    /// update Telegram sends again is handled once. A sharer that opened a request's link last (V492) shares for that request: another
+    /// number gets no code (WrongNumber), and the code given through the link spends it (start_hash NULL: the same link opens no more).
     /// </summary>
     public async Task<LinkCodeIssue> IssueLinkCodeAsync(PhoneShare share, CancellationToken cancellationToken)
     {
@@ -222,6 +309,38 @@ public sealed class PhoneStore(NpgsqlDataSource dataSource, TimeProvider time)
         if (!await ClaimAsync(connection, transaction, share.BotId, share.UpdateId, now, cancellationToken).ConfigureAwait(false))
         {
             return new LinkCodeIssue(LinkCodeFate.AlreadyHandled);
+        }
+
+        // The request this sharer opened the link of last, if it is still open (locked: request before codes, as activePhone does).
+        long? through = null;
+        string? displayName = null;
+        await using (var opened = Command(
+            connection, transaction,
+            """
+            SELECT r.id, r.phone, p.display_name
+              FROM identity.phone_request AS r
+              JOIN identity.player AS p ON p.id = r.player_id
+             WHERE r.telegram_user_id = $1 AND r.state = $2 AND r.expires_at > $3
+             ORDER BY r.id DESC
+             LIMIT 1
+               FOR UPDATE OF r
+            """,
+            Bigint(share.TelegramUserId), Smallint(RequestOpen), Time(now)))
+        await using (var reader = await opened.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+        {
+            if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                var asked = reader.GetString(1);
+                if (asked != share.Phone)
+                {
+                    await reader.CloseAsync().ConfigureAwait(false);
+                    await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+                    return new LinkCodeIssue(LinkCodeFate.WrongNumber, Asked: asked);
+                }
+
+                through = reader.GetInt64(0);
+                displayName = reader.GetString(2);
+            }
         }
 
         LinkCodeFate? refusal;
@@ -274,8 +393,18 @@ public sealed class PhoneStore(NpgsqlDataSource dataSource, TimeProvider time)
             id = (long)(await insert.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
         }
 
+        if (through is { } requestId)
+        {
+            // The link gave its code: it opens no more (the request stays open for the code; its sharer shares again without it).
+            await ExpectOneAsync(
+                Command(connection, transaction, "UPDATE identity.phone_request SET start_hash = NULL WHERE id = $1 AND state = $2",
+                    Bigint(requestId), Smallint(RequestOpen)),
+                "spend the request's start code",
+                cancellationToken).ConfigureAwait(false);
+        }
+
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-        return new LinkCodeIssue(LinkCodeFate.Issued, code, id);
+        return new LinkCodeIssue(LinkCodeFate.Issued, code, id, displayName);
     }
 
     /// <summary>Any other update of the bot (a /start, a text): true the first time, false when Telegram sent it again.</summary>

@@ -45,7 +45,7 @@ public sealed partial class SocketGatewayTests(PostgresFixture fixture)
         Assert.Equal("""[1,true]""", (await lobby.ReceiveAsync()).ToJsonString());
         var userInfo = await lobby.ReceiveAsync();
         Assert.Equal(
-            $$"""[5,{"cmd":100,"As":{"gold":{{Grant}},"safe":0},"id":{{player.PlayerId}},"dn":"socketshow1","uid":"{{player.PlayerId}}","ph":"","a":"{{Avatars.UrlFor(player.PlayerId)}}","vba":0}]""",
+            $$"""[5,{"cmd":100,"As":{"gold":{{Grant}},"safe":0},"id":{{player.PlayerId}},"dn":"socketshow1","uid":"{{player.PlayerId}}","ph":"","em":"","a":"{{Avatars.UrlFor(player.PlayerId)}}","vba":0}]""",
             userInfo.ToJsonString());
         Assert.Equal("""[5,{"cmd":104,"ur":0,"bcm":[],"na":0}]""", (await lobby.ReceiveAsync()).ToJsonString());
     }

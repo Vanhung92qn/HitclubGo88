@@ -169,6 +169,9 @@ public sealed class PhoneRulesTests
             PhoneBotWords.Welcome(null), PhoneBotWords.Welcome("game.test"),
             PhoneBotWords.LinkCode("012345", PhoneNumbers.Hinted("84912345678")), PhoneBotWords.UnlinkCode("012345"),
             PhoneBotWords.AdminUnlinked(PhoneNumbers.Hinted("84912345678")),
+            PhoneBotWords.Greeting("botshow21", PhoneNumbers.Hinted("84912345678")), PhoneBotWords.StartSpent,
+            PhoneBotWords.WrongNumber(PhoneNumbers.Hinted("84987654321"), PhoneNumbers.Hinted("84912345678")),
+            PhoneBotWords.LinkCode("012345", PhoneNumbers.Hinted("84912345678"), "botshow21"),
         ];
 
         Assert.All(messages, m => Assert.Null(TelegramHtml.Problem(m)));
@@ -177,6 +180,78 @@ public sealed class PhoneRulesTests
         Assert.Contains("<b>09•••••678</b>", PhoneBotWords.LinkCode("012345", "09•••••678"), StringComparison.Ordinal);
         Assert.Contains("<b>GAME.TEST</b>", PhoneBotWords.Welcome("game.test"), StringComparison.Ordinal);
         Assert.Equal("HTML", PhoneBotWords.ParseMode);
+    }
+
+    /// <summary>A start code: 32 base64url characters of 24 random bytes, its hash the one a /start of it finds; anything else is no code.</summary>
+    [Fact]
+    public void A_start_code_is_random_its_hash_is_what_is_kept_and_nothing_else_is_a_code()
+    {
+        var (code, hash) = PhoneStarts.New();
+        Assert.Matches("^[A-Za-z0-9_-]{32}$", code);
+        Assert.Equal(32, hash.Length);
+        Assert.Equal(hash, PhoneStarts.HashOf(code));
+        Assert.NotEqual(code, PhoneStarts.New().Code);
+
+        Assert.Null(PhoneStarts.HashOf(null));
+        Assert.Null(PhoneStarts.HashOf(PhoneStarts.Plain));
+        Assert.Null(PhoneStarts.HashOf(code[..31]));
+        Assert.Null(PhoneStarts.HashOf(code + "A"));
+        Assert.Null(PhoneStarts.HashOf("!" + code[1..]));
+        Assert.Null(PhoneStarts.HashOf("+" + code[1..])); // base64 but not base64url
+
+        Assert.Equal(code, PhoneStarts.PayloadOf("/start " + code));
+        Assert.Equal("otp", PhoneStarts.PayloadOf("/start otp"));
+        Assert.Null(PhoneStarts.PayloadOf("/start"));
+        Assert.Null(PhoneStarts.PayloadOf("/start   "));
+        Assert.Null(PhoneStarts.PayloadOf("/startotp"));
+        Assert.Null(PhoneStarts.PayloadOf("alo"));
+        Assert.Null(PhoneStarts.PayloadOf(null));
+    }
+
+    /// <summary>The stored form of an email (trimmed, the domain in lower case) and the client's StringUtils.maskEmail.</summary>
+    [Theory]
+    [InlineData("NguyenVanA@Gmail.COM", "NguyenVanA@gmail.com", "N***A@gmail.com")]
+    [InlineData("  ab@mail.vn ", "ab@mail.vn", "a***@mail.vn")]
+    [InlineData("a@mail.vn", "a@mail.vn", "a***@mail.vn")]
+    [InlineData("abc@mail.vn", "abc@mail.vn", "a***c@mail.vn")]
+    [InlineData("first.last+tag@sub.mail-x.com.vn", "first.last+tag@sub.mail-x.com.vn", "f***g@sub.mail-x.com.vn")]
+    public void An_email_is_kept_in_one_form_and_shown_masked(string typed, string stored, string shown)
+    {
+        Assert.Equal(stored, EmailAddresses.Normalize(typed));
+        Assert.Equal(shown, EmailAddresses.Wire(stored));
+        Assert.Equal(EmailAddresses.Normalize(stored), stored); // the stored form is its own form
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("abc")]
+    [InlineData("@mail.com")]
+    [InlineData("a@")]
+    [InlineData("a@b")]
+    [InlineData("a@.com")]
+    [InlineData("a@b..com")]
+    [InlineData("a@b.c")]
+    [InlineData("a b@mail.com")]
+    [InlineData("a@mail\ncom")]
+    [InlineData("<b>@mail.com")]
+    [InlineData("ạ@mail.com")]
+    public void What_is_not_an_address_has_no_stored_form(string? typed)
+    {
+        Assert.Null(EmailAddresses.Normalize(typed));
+    }
+
+    [Fact]
+    public void An_address_is_at_most_254_characters_and_64_before_the_at()
+    {
+        var local64 = new string('a', 64);
+        Assert.NotNull(EmailAddresses.Normalize(local64 + "@mail.com"));
+        Assert.Null(EmailAddresses.Normalize(local64 + "a@mail.com"));
+        var longest = local64 + "@" + string.Join('.', Enumerable.Repeat(new string('b', 60), 3)) + ".commmm";
+        Assert.Equal(254, longest.Length);
+        Assert.NotNull(EmailAddresses.Normalize(longest));
+        Assert.Null(EmailAddresses.Normalize(longest + "m"));
+        Assert.Equal(string.Empty, EmailAddresses.Wire(null));
     }
 
     /// <summary>Whatever goes into a message is escaped — the domain, the masked number, the code — even what "cannot" hold markup.</summary>
@@ -190,6 +265,9 @@ public sealed class PhoneRulesTests
         Assert.Null(TelegramHtml.Problem(PhoneBotWords.LinkCode(Hostile, Hostile)));
         Assert.Null(TelegramHtml.Problem(PhoneBotWords.UnlinkCode(Hostile)));
         Assert.Null(TelegramHtml.Problem(PhoneBotWords.AdminUnlinked(Hostile)));
+        Assert.Null(TelegramHtml.Problem(PhoneBotWords.Greeting(Hostile, Hostile)));
+        Assert.Null(TelegramHtml.Problem(PhoneBotWords.WrongNumber(Hostile, Hostile)));
+        Assert.Null(TelegramHtml.Problem(PhoneBotWords.LinkCode(Hostile, Hostile, Hostile)));
         Assert.NotNull(TelegramHtml.Problem("<b>" + Hostile + "</b>")); // the check sees what escaping prevents
     }
 
