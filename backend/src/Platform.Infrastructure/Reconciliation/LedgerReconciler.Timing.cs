@@ -20,15 +20,35 @@ public sealed partial class LedgerReconciler
     /// </summary>
     public static readonly TimeSpan StatementTimeout = TimeSpan.FromMinutes(2);
 
+    /// <summary>
+    /// What one sort or hash of the run may hold in memory before it writes to disk — in the run's transaction alone (SET LOCAL): the
+    /// server's 16 MB holds for every other statement. At 16 MB a run wrote ~970 MB of temporary files, 68 files (production, after the
+    /// statement statistics went in, 2026-11-25; docs/THIET-KE-VONG-DOI-DU-LIEU.md §8 #3): "every transaction sums to zero per asset"
+    /// alone spilled 480 MB in 17 batches (4.9 s), and holds in one at this size (368 MB, 3.7 s). No check of the run spilled more. The
+    /// run is one statement at a time on one connection; the few checks planned with parallel workers (each worker its own allowance)
+    /// sort and hash little. What it adds to the server's memory at its peak is about that largest hash, against Postgres's 6 GB
+    /// (1.9 GB in use, 2026-11-25).
+    /// </summary>
+    public const string WorkMem = "256MB";
+
+    /// <summary>
+    /// No JIT compilation in the run's transaction (SET LOCAL). Its checks are long reads planned once a run: compiling them cost
+    /// ~4.5 s of a ~62 s run on production (2026-11-25), 2.2 s of a 3.5 s check alone, and saved nothing measurable on the rest.
+    /// </summary>
+    public const string Jit = "off";
+
     /// <summary>How many of the slowest checks the run's last timing line names.</summary>
     public const int SlowestNamed = 5;
 
-    // SET takes no parameter: the number is this class's own constant, in milliseconds.
-    private static readonly string StatementTimeoutSql = string.Create(
+    // SET takes no parameter: the numbers are this class's own constants (the timeout in milliseconds).
+    private static readonly string TransactionSettingsSql = string.Create(
         CultureInfo.InvariantCulture,
-        $"SET LOCAL statement_timeout = {(long)StatementTimeout.TotalMilliseconds}");
+        $"SET LOCAL statement_timeout = {(long)StatementTimeout.TotalMilliseconds}; SET LOCAL work_mem = '{WorkMem}'; SET LOCAL jit = {Jit}");
 
     private const string CountsLabel = "counts";
+
+    /// <summary>What the server says the run's transaction runs under: its statement_timeout, its work_mem, and jit.</summary>
+    private readonly record struct ServerSettings(string StatementTimeout, string WorkMem, string Jit);
 
     /// <summary>One line a check, then the run's: what it took, its slowest checks, and what its statements were allowed.</summary>
     private void LogTimings(CheckClock clock)
@@ -43,7 +63,7 @@ public sealed partial class LedgerReconciler
             Log.CheckTook(logger, check.Check, check.Milliseconds, check.Rows);
         }
 
-        Log.RunTook(logger, clock.Milliseconds, clock.Checks.Count, clock.Slowest, clock.CommandTimeout, clock.StatementTimeout);
+        Log.RunTook(logger, clock.Milliseconds, clock.Checks.Count, clock.Slowest, clock.CommandTimeout, clock.StatementTimeout, clock.WorkMem, clock.Jit);
     }
 
     /// <summary>The lines of the checks that ended, then where the run stopped.</summary>
@@ -105,10 +125,16 @@ public sealed partial class LedgerReconciler
         /// <summary>The statement_timeout the run's transaction ran under, as the server says it.</summary>
         public string StatementTimeout { get; private set; } = "unknown";
 
-        public void Allowed(int commandTimeout, string statementTimeout)
+        /// <summary>The work_mem the run's transaction ran under, as the server says it.</summary>
+        public string WorkMem { get; private set; } = "unknown";
+
+        /// <summary>Whether the run's transaction could JIT-compile, as the server says it.</summary>
+        public string Jit { get; private set; } = "unknown";
+
+        public void Allowed(int commandTimeout, ServerSettings server)
         {
             CommandTimeout = commandTimeout;
-            StatementTimeout = statementTimeout;
+            (StatementTimeout, WorkMem, Jit) = (server.StatementTimeout, server.WorkMem, server.Jit);
         }
 
         public Lap Start(string check)
@@ -156,8 +182,8 @@ public sealed partial class LedgerReconciler
         public static partial void CheckTook(ILogger logger, string check, long milliseconds, long rows);
 
         [LoggerMessage(Level = LogLevel.Information,
-            Message = "Reconciliation timing: the run took {Milliseconds} ms over {Checks} checks, the slowest {Slowest}; a statement may run {CommandTimeout} s on its connection and {StatementTimeout} on the server")]
-        public static partial void RunTook(ILogger logger, long milliseconds, int checks, string slowest, int commandTimeout, string statementTimeout);
+            Message = "Reconciliation timing: the run took {Milliseconds} ms over {Checks} checks, the slowest {Slowest}; a statement may run {CommandTimeout} s on its connection and {StatementTimeout} on the server, with {WorkMem} to sort or hash and JIT {Jit}")]
+        public static partial void RunTook(ILogger logger, long milliseconds, int checks, string slowest, int commandTimeout, string statementTimeout, string workMem, string jit);
 
         [LoggerMessage(Level = LogLevel.Information,
             Message = "Reconciliation timing: the run stopped in {Check}, {CheckMilliseconds} ms into it and {Milliseconds} ms into the run, after {Checks} checks; the slowest {Slowest}")]

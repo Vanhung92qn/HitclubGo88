@@ -49,7 +49,9 @@ public sealed partial class LedgerReconciler(
                (SELECT count(*) FROM ledger.transaction),
                (SELECT count(*) FROM ledger.entry),
                EXISTS (SELECT 1 FROM ledger.account AS a WHERE a.kind = $1 AND a.owner_id IS NULL),
-               current_setting('statement_timeout')
+               current_setting('statement_timeout'),
+               current_setting('work_mem'),
+               current_setting('jit')
         """;
 
     // Every check returns (subject, detail, total number of violations), at most $1 rows.
@@ -433,17 +435,18 @@ public sealed partial class LedgerReconciler(
                 await readOnly.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }
 
-            // On the server too, its statements may run StatementTimeout: in this transaction alone (the role's thirty seconds hold elsewhere).
-            await using (var patient = new NpgsqlCommand(StatementTimeoutSql, connection, transaction))
+            // On the server too, its statements may run StatementTimeout, sort and hash in WorkMem, and are not JIT-compiled: in this
+            // transaction alone (the role's thirty seconds and the server's 16 MB hold elsewhere).
+            await using (var settings = new NpgsqlCommand(TransactionSettingsSql, connection, transaction))
             {
-                await patient.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+                await settings.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }
 
             bool ledgerVisible;
-            string statementTimeout;
-            (accounts, transactions, entries, ledgerVisible, statementTimeout) =
+            ServerSettings server;
+            (accounts, transactions, entries, ledgerVisible, server) =
                 await CountAsync(connection, transaction, clock, cancellationToken).ConfigureAwait(false);
-            clock.Allowed(connection.CommandTimeout, statementTimeout);
+            clock.Allowed(connection.CommandTimeout, server);
             if (!ledgerVisible)
             {
                 violations.Add(new ReconciliationViolation(
@@ -1005,7 +1008,7 @@ public sealed partial class LedgerReconciler(
             report.Outbox.OldestPendingAge);
     }
 
-    private static async Task<(long Accounts, long Transactions, long Entries, bool LedgerVisible, string StatementTimeout)> CountAsync(
+    private static async Task<(long Accounts, long Transactions, long Entries, bool LedgerVisible, ServerSettings Server)> CountAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         CheckClock clock,
@@ -1025,7 +1028,8 @@ public sealed partial class LedgerReconciler(
             throw new InvalidOperationException("The reconciliation count query returned no row.");
         }
 
-        var counted = (reader.GetInt64(0), reader.GetInt64(1), reader.GetInt64(2), reader.GetBoolean(3), reader.GetString(4));
+        var counted = (reader.GetInt64(0), reader.GetInt64(1), reader.GetInt64(2), reader.GetBoolean(3),
+                       new ServerSettings(reader.GetString(4), reader.GetString(5), reader.GetString(6)));
         clock.Stop(started, 1);
         return counted;
     }

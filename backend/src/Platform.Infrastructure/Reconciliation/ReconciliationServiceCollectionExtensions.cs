@@ -44,15 +44,23 @@ public static class ReconciliationServiceCollectionExtensions
     /// <summary>
     /// The connection string of the reconciliation's own pool: the platform's
     /// (<see cref="DatabaseServiceCollectionExtensions.WithPlatformDefaults"/>), with <see cref="LedgerReconciler.StatementTimeout"/>
-    /// for its command timeout in place of Npgsql's thirty seconds — which every other pool keeps. One connection at a time, a run every
-    /// few minutes: nothing else borrows from it.
+    /// for its command timeout in place of Npgsql's thirty seconds — which every other pool keeps — and at most
+    /// <see cref="MostConnections"/> connections. One connection at a time, a run every few minutes: nothing else borrows from it.
     /// </summary>
     public static string ReconciliationConnectionString(string connectionString)
     {
         var builder = new NpgsqlConnectionStringBuilder(DatabaseServiceCollectionExtensions.WithPlatformDefaults(connectionString))
         {
             CommandTimeout = checked((int)LedgerReconciler.StatementTimeout.TotalSeconds),
+            MaxPoolSize = MostConnections,
         };
         return builder.ConnectionString;
     }
+
+    /// <summary>
+    /// The reconciliation's pool holds no more than this: a run takes one connection at a time. Inheriting the platform's 40, it counted
+    /// for 40 of the runtime role's 180 connections on paper (docs/THIET-KE-VONG-DOI-DU-LIEU.md §8 #12) — during a deploy's change of
+    /// colour, every pool together came to 224.
+    /// </summary>
+    public const int MostConnections = 2;
 }

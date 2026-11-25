@@ -23,7 +23,8 @@ public sealed partial class ReconciliationTimingTests(PostgresFixture fixture)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <summary>What the run times besides its checks: the counts it opens with, and the notices it ends with.</summary>
-    private static readonly string[] NotChecks = ["counts", "ClosedSwitchSql", "OrphanEscrowNoticeSql", "Cc30SlotWaitingNoticeSql", "BanCaIdleNoticeSql"];
+    private static readonly string[] NotChecks = ["counts", "ClosedSwitchSql", "OrphanEscrowNoticeSql", "Cc30SlotWaitingNoticeSql", "SlotDayMissingNoticeSql", "BanCaIdleNoticeSql",
+                                                     "MoneyAdjustmentWaitingNoticeSql", "CollectSunwinAndTheRulesApartAsync", "CollectJackpotNotStartedAsync"];
 
     [Fact]
     public async Task A_run_times_each_check_once_then_names_its_slowest_and_what_its_statements_were_allowed()
@@ -50,8 +51,11 @@ public sealed partial class ReconciliationTimingTests(PostgresFixture fixture)
         Assert.Equal(LedgerReconciler.SlowestNamed, said.Groups["slowest"].Value.Split(", ").Length);
         Assert.True(long.Parse(said.Groups["ms"].Value, System.Globalization.CultureInfo.InvariantCulture) >= lines.Max(m => long.Parse(m.Groups["ms"].Value, System.Globalization.CultureInfo.InvariantCulture)));
         // The test's own pool keeps Npgsql's thirty seconds; the server's limit is the run's transaction's own (the runtime role has
-        // thirty seconds), as the server reads it back.
+        // thirty seconds), as the server reads it back — and so are its memory to sort or hash and its JIT (the server's defaults are
+        // 4 MB and on).
         Assert.Equal(("30", "2min"), (said.Groups["command"].Value, said.Groups["server"].Value));
+        Assert.Equal((LedgerReconciler.WorkMem, LedgerReconciler.Jit), (said.Groups["workmem"].Value, said.Groups["jit"].Value));
+        Assert.Equal(("256MB", "off"), (LedgerReconciler.WorkMem, LedgerReconciler.Jit));
         // The timing comes before the verdict, which stays the run's last line.
         Assert.StartsWith("Reconciliation clean", log.Records[^1].Message, StringComparison.Ordinal);
     }
@@ -74,9 +78,19 @@ public sealed partial class ReconciliationTimingTests(PostgresFixture fixture)
         await services.GetRequiredService<LedgerReconciler>().RunAsync(Ct);
 
         var said = RunLine().Match(Assert.Single(log.Records, r => RunLine().IsMatch(r.Message)).Message);
-        Assert.Equal(("120", "2min"), (said.Groups["command"].Value, said.Groups["server"].Value));
-        Assert.Equal(120, new NpgsqlConnectionStringBuilder(services.GetRequiredKeyedService<NpgsqlDataSource>(ReconciliationServiceCollectionExtensions.PoolKey).ConnectionString).CommandTimeout);
-        Assert.Equal(30, new NpgsqlConnectionStringBuilder(services.GetRequiredService<NpgsqlDataSource>().ConnectionString).CommandTimeout);
+        Assert.Equal(("120", "2min", "256MB", "off"), (said.Groups["command"].Value, said.Groups["server"].Value, said.Groups["workmem"].Value, said.Groups["jit"].Value));
+        var own = new NpgsqlConnectionStringBuilder(services.GetRequiredKeyedService<NpgsqlDataSource>(ReconciliationServiceCollectionExtensions.PoolKey).ConnectionString);
+        var platforms = new NpgsqlConnectionStringBuilder(services.GetRequiredService<NpgsqlDataSource>().ConnectionString);
+        Assert.Equal((120, 2), (own.CommandTimeout, own.MaxPoolSize));
+        Assert.Equal((30, new NpgsqlConnectionStringBuilder(db.AppConnectionString).MaxPoolSize), (platforms.CommandTimeout, platforms.MaxPoolSize));
+
+        // The server's settings outside the run are the server's own: the run's are its transaction's alone.
+        await using var after = await services.GetRequiredService<NpgsqlDataSource>().OpenConnectionAsync(Ct);
+        await using var read = new NpgsqlCommand("SELECT current_setting('work_mem'), current_setting('jit')", after);
+        await using var reader = await read.ExecuteReaderAsync(Ct);
+        Assert.True(await reader.ReadAsync(Ct));
+        Assert.NotEqual(LedgerReconciler.WorkMem, reader.GetString(0));
+        Assert.Equal("on", reader.GetString(1));
     }
 
     [Fact]
@@ -89,8 +103,12 @@ public sealed partial class ReconciliationTimingTests(PostgresFixture fixture)
 
         Assert.Equal(TimeSpan.FromMinutes(2), LedgerReconciler.StatementTimeout);
         Assert.Equal((120, 30), (own.CommandTimeout, platforms.CommandTimeout));
-        // Nothing else moves: the same server, role, pool size and connect timeout.
+        // One run, one connection: two at most (docs/THIET-KE-VONG-DOI-DU-LIEU.md §8 #12), where the platform's pools keep forty.
+        Assert.Equal((2, 40), (own.MaxPoolSize, platforms.MaxPoolSize));
+        // Nothing else moves: the same server, role and connect timeout.
         Assert.True(own.Remove("Command Timeout"));
+        Assert.True(own.Remove("Maximum Pool Size"));
+        Assert.True(platforms.Remove("Maximum Pool Size"));
         Assert.True(own.EquivalentTo(platforms), $"{own} against {platforms}");
     }
 
@@ -123,6 +141,6 @@ public sealed partial class ReconciliationTimingTests(PostgresFixture fixture)
     [GeneratedRegex(@"^Reconciliation timing: (?<check>\S+) took (?<ms>\d+) ms, (?<rows>\d+) rows$")]
     private static partial Regex CheckLine();
 
-    [GeneratedRegex(@"^Reconciliation timing: the run took (?<ms>\d+) ms over (?<checks>\d+) checks, the slowest (?<slowest>.+); a statement may run (?<command>\d+) s on its connection and (?<server>\S+) on the server$")]
+    [GeneratedRegex(@"^Reconciliation timing: the run took (?<ms>\d+) ms over (?<checks>\d+) checks, the slowest (?<slowest>.+); a statement may run (?<command>\d+) s on its connection and (?<server>\S+) on the server, with (?<workmem>\S+) to sort or hash and JIT (?<jit>\S+)$")]
     private static partial Regex RunLine();
 }

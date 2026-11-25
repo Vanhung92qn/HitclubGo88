@@ -7,8 +7,8 @@ chính sách lưu giữ theo tầng, bảo trì VPS, soát hiệu năng, cache.
   yếu rác game, nén dữ liệu game").
 - Lead đã chạy trên prod ngày 25/11: P7b bật (lượt đầu sạch, lịch 04:30 VN), một bản sao lưu, journald/apt/logrotate, dọn khe CI và
   container chụp (§12, `NHAT-KY.md` `d8e2f737`).
-- Pha mã (§12): bước 5 LIVE 25/11 (CPU Postgres 180 % → ~20 %); bước 6 đã gộp main, chưa deploy; bước 8 (5d, tạo lại `postgres`) chờ
-  chủ duyệt; bước 7 chờ bước 8 lên prod.
+- Pha mã (§12): bước 5, 6, 8 LIVE 25/11 (CPU Postgres 180 % → ~20 %; `pg_stat_statements` có trên prod); bước 7 (đối soát: bộ nhớ
+  sort/hash, JIT, bể 2 kết nối) đo xong, đã làm trong nhánh, chờ lead gộp.
 
 Làn: worktree `H:\game-data-lifecycle`, nhánh `ops/data-lifecycle` (cắt từ `b33e0505`; `origin/main` vẫn là `b33e0505` lúc viết). Số
 giữ: SQL V500–V519, mốc EF `20261125100000` trở đi. Pha 0 không tạo AccountKind / RefKind.
@@ -744,7 +744,8 @@ CHẠY (bước 4 kèm một bản sao lưu, theo chủ đổi ý — §7.5); b�
      của Xì Dách không cần lease nên có thể tới sau lần bắt kịp. Lần deploy thật đã bắt kịp 1 phòng Blackjack và 1 bàn Xì Dách.
 6. `DealLevers` đọc tăng dần (#4) → verify: số net bằng cách đọc cũ trên cùng dữ liệu (test so hai cách), qua ngày đọc lại; prod: chỉ số dò
    `card_round_pkey` / phút giảm > 90% + đột biến: bỏ đọc lại khi qua ngày ⇒ test qua nửa đêm ĐỎ.
-   **Chủ chọn 25/11: sửa câu tìm mốc thay vì đọc tăng dần. ĐÃ GỘP main 25/11, chưa deploy** (`fca7ed63` = `545deb42`; `NHAT-KY.md`):
+   **Chủ chọn 25/11: sửa câu tìm mốc thay vì đọc tăng dần. LIVE prod 25/11** (`fca7ed63` = `545deb42`; `NHAT-KY.md`; trên prod câu cũ
+   89,7 ms / 132.863 buffer → câu mới 16,4 ms / 37.822):
    - mốc "ván đầu tiên của ngày" đọc từ chính các ván kết trong ngày (`ix_card_round_ended`, sau `OFFSET 0`), không dò khoá chính qua mọi
      ván cũ. Trên prod phần này là 113.640 / 142.774 buffer và 233 / 254 ms.
    - Bài: 374 buffer trên 200.000 ván cũ; bỏ `OFFSET 0` ⇒ 4.657, ĐỎ.
@@ -752,10 +753,17 @@ CHẠY (bước 4 kèm một bản sao lưu, theo chủ đổi ý — §7.5); b�
      dần vẫn là đường sau nếu `pg_stat_statements` (bước 8) cho thấy cần.
 7. Đối soát: `work_mem` của phiên + bể 2 kết nối (#3b, #12) → verify: tệp tạm mỗi lượt (bộ đếm `pg_stat_database`) giảm, thời gian lượt giảm +
    đột biến: không có (cấu hình) — đo trước/sau. **Chủ chọn 25/11: chờ bước 8 (cờ `log_temp_files`) lên prod, đo tệp tạm thật rồi mới chọn
-   `work_mem`.**
+   `work_mem`.** **Đã đo trên prod 25/11 sau bước 8; ĐÃ LÀM trong nhánh, chờ lead gộp** (`NHAT-KY.md`):
+   - Đo: mỗi lượt ~62 s, ~970 MB tệp tạm (68 tệp), JIT ~4,5 s; không kiểm tra nào chạy song song lớn.
+   - Chọn: `SET LOCAL work_mem = '256MB'` + `SET LOCAL jit = off` trong giao dịch đối soát; bể đối soát tối đa 2 kết nối.
+   - Từng câu trên prod (EXPLAIN ANALYZE):
+     - "giao dịch cộng 0 theo tài sản": 480 MB tạm / 4,9 s → 0 / 3,7 s (băm 368 MB trong bộ nhớ);
+     - thống kê sau nén: 3,9 s → 1,6 s khi tắt JIT.
+   - Sau deploy kiểm: dòng log lượt đối soát có "with 256MB to sort or hash and JIT off"; thời gian lượt; tệp tạm mỗi lượt
+     (`VAN-HANH.md` §6.1); `docker stats` Postgres.
 8. `pg_stat_statements` + cờ log (#10, #11), gộp một lần khởi động lại → verify: `SELECT … FROM pg_stat_statements ORDER BY total_exec_time DESC`
-   có dữ liệu; `SHOW track_io_timing` on. **ĐÃ LÀM trong nhánh, rebase lên main 25/11** (`6523fde2`: V503 + `compose.yml`,
-   `VAN-HANH.md` §6.1): deploy tạo lại `postgres` ⇒ lead xin chủ duyệt riêng, chạy lúc thấp điểm. Thêm `pg_stat_statements.track_utility=off` (không giữ `ALTER ROLE … PASSWORD`
+   có dữ liệu; `SHOW track_io_timing` on. **LIVE prod 25/11** (lead gộp `13fbc8ec`, Postgres tạo lại một lần; `6523fde2`: V503 +
+   `compose.yml`, `VAN-HANH.md` §6.1). Thêm `pg_stat_statements.track_utility=off` (không giữ `ALTER ROLE … PASSWORD`
    của migrator) và `log_temp_files=64MB` (không phải 10 MB: đối soát tạo ~68 tệp tạm mỗi lượt).
 
 **Mã — dài:**

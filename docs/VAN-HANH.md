@@ -473,6 +473,17 @@ Thiết kế và lý do: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §8 #10–#11. Ch�
   Đặt lại số đếm (vd. trước một phép đo): `SELECT pg_stat_statements_reset();`.
 - **Lùi:** bỏ các cờ khỏi `compose.yml` và deploy (Postgres tạo lại lần nữa). Extension ở lại vô hại: đọc view của nó khi thư viện không
   nạp chỉ báo lỗi "must be loaded via shared_preload_libraries".
+- **Đối soát: bộ nhớ, JIT, tệp tạm mỗi lượt** (bước 7 của làn vòng đời dữ liệu). Giao dịch đối soát đặt `work_mem` 256 MB và tắt JIT cho
+  riêng nó (`SET LOCAL`); máy chủ vẫn 16 MB, JIT bật.
+  - Dòng cuối mỗi lượt trong log worker nói lượt chạy dưới gì:
+    `docker logs --since 30m platform-worker-1 2>&1 | grep "the run took"` ⇒ "… with 256MB to sort or hash and JIT off", và thời gian lượt.
+  - Tệp tạm của các câu đối soát (cùng dạng `count(*) OVER ()`), tính từ lần đặt lại số đếm — chia cho số lượt (5 phút một lượt):
+    ```sql
+    SELECT sum(calls) AS calls, pg_size_pretty(sum(temp_blks_written) * 8192) AS temp,
+           round(sum(jit_generation_time + jit_inlining_time + jit_optimization_time + jit_emission_time)) AS jit_ms
+      FROM pg_stat_statements WHERE query LIKE '%count(*) OVER ()%';
+    ```
+    Trước bước 7 (2026-11-25): ~970 MB tệp tạm và ~4,5 s JIT mỗi lượt. Tệp ≥ 64 MB còn được ghi vào log Postgres (`log_temp_files`).
 
 ## 7. Sinh mã trên Windows
 

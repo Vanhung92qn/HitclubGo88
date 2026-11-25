@@ -3,6 +3,49 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-25 — Làn vòng đời dữ liệu, bước 7: giao dịch đối soát có bộ nhớ sort/hash riêng (256 MB), tắt JIT, bể 2 kết nối; chờ lead gộp
+
+- **Đo trên prod** (sau bước 8, chỉ đọc, ngoài giờ cao điểm; `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §8 #3, #12; chủ chọn "đo rồi mới chọn"):
+  - Mỗi lượt 61–64 s qua 217 kiểm tra, ~970 MB tệp tạm (68 tệp) ở `work_mem` 16 MB. JIT ~4,5 s mỗi lượt (`pg_stat_statements`:
+    11,5 s cho ~2,5 lượt).
+  - Câu tràn đĩa mỗi lượt:
+    - "mỗi giao dịch cộng 0 theo tài sản" (`TransactionSumsToZeroSql`): 480 MB;
+    - `SafeMovesSql`: 167 MB;
+    - `WITH tx …`: 145 MB;
+    - đám đông `WITH recent …`: 114 MB;
+    - còn lại ≤ 35 MB.
+  - EXPLAIN ANALYZE trên prod:
+    - `TransactionSumsToZeroSql`: 16 MB 4,87 s (17 batch, 480 MB tạm) → 128 MB 4,24 s (185 MB) → 256 MB 3,67 s (1 batch, 368 MB trong
+      bộ nhớ, 0 tạm);
+    - `SafeMovesSql`: 3,93 s → 3,89 s ở 128 MB (thời gian nằm ở 2,4 triệu lượt dò, không ở phần tràn);
+    - thống kê sau nén (`StatisticsRowsSql`, JIT 2,2 s mỗi lần): 3,94 s → 1,56 s khi tắt JIT.
+  - Không câu tràn lớn nào có kế hoạch song song; vài câu khác có worker song song nhưng sort/hash ít. Postgres dùng 1,9 / 6 GiB.
+- **Làm** (commit `a970bb3a`):
+  - Giao dịch đối soát: `SET LOCAL statement_timeout …; SET LOCAL work_mem = '256MB'; SET LOCAL jit = off` (`LedgerReconciler.WorkMem`,
+    `Jit`). Máy chủ vẫn 16 MB và JIT bật cho mọi câu khác.
+  - Câu đếm đầu lượt đọc lại cả ba từ máy chủ; dòng log cuối lượt nói "with 256MB to sort or hash and JIT off".
+  - Bể đối soát `Maximum Pool Size=2` (`MostConnections`; §8 #12: trước kia 40 kết nối trên giấy). Một lượt dùng đúng một kết nối; sổ
+    lượt và hộp thư đi dùng bể chung.
+- **Test** (`ReconciliationTimingTests`, PG thật): lượt chạy dưới đúng 256MB / off như máy chủ đọc lại; ngoài lượt máy chủ giữ mặc định;
+  bể đối soát 2, bể chung không đổi.
+- **Lỗi có sẵn sửa kèm** (commit `de3830bf`, chỉ test): bài đầu của `ReconciliationTimingTests` đỏ trên main vì bốn thông báo các làn khác
+  thêm không có trong danh sách `NotChecks`. Bài dừng ở đó, trước mọi khẳng định về giới hạn của lượt — nên khẳng định mới của bước này
+  sẽ không bao giờ chạy nếu không sửa. 4/4 trên main sau khi sửa.
+- **Đột biến** (ĐỎ rồi khôi phục bằng ghi tệp mới):
+  - bỏ `work_mem`: 2 bài đỏ ("4MB");
+  - bỏ `jit = off`: 2 bài đỏ ("on");
+  - bỏ trần bể: 2 bài đỏ (40 / 20).
+- **Xanh** trên bản `--no-incremental`: toàn bộ `Platform.Ledger.Tests.Reconciliation` 273/273.
+- **Cạm bẫy đọc log:** dòng `temporary file` (≥ 64 MB) ghi kèm câu ĐANG chạy lúc tệp bị xoá. Tệp của một câu chỉ xoá khi câu sau Bind
+  (cổng không tên của giao thức mở rộng). Vì thế log gán 254 MB cho câu "≥ 2 bút toán", trong khi `pg_stat_statements` cho câu đó 0 khối
+  tạm; tệp thật là của `TransactionSumsToZeroSql` chạy ngay trước. Đối chiếu bằng `pg_stat_statements`, đừng tin câu đi kèm trong log.
+- **Sau deploy kiểm** (`VAN-HANH.md` §6.1):
+  - dòng log cuối lượt;
+  - thời gian lượt (mong ~55 s);
+  - tệp tạm + JIT mỗi lượt từ `pg_stat_statements` (mong gần 0 cả hai);
+  - `docker stats` Postgres (đỉnh thêm ~0,4 GB).
+- **Không làm ở đây:** (c) của §8 #3 — tách nhịp kiểm tra toàn lịch sử. Nó đổi lưới an toàn tiền, cần thiết kế riêng.
+
 ## 2026-11-25 — Lead: deploy bước 6 + bước 8 (5d) làn vòng đời dữ liệu: `pg_stat_statements` bật trên prod (Postgres tạo lại một lần)
 
 **Gộp, rồi deploy:**
