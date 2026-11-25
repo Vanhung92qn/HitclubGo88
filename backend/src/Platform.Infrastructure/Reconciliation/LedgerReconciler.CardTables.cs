@@ -22,16 +22,22 @@ public sealed partial class LedgerReconciler
     /// </summary>
     public static readonly TimeSpan CardRoundInDoubtAfter = CardTableStore.DoubtGrace + TimeSpan.FromSeconds(30);
 
-    // The CTE <name> of the model each player's table stack is of: that of its LAST sitting's game (none: the hold model),
-    // with that sitting's id, its table, its beginning and its end.
-    private static string LastSittingSql(string name) => $$"""
-        {{name}} AS (
-            SELECT DISTINCT ON (s.player_id) s.player_id, s.id AS sitting, s.table_id, s.seated_at, s.left_at, coalesce(g.money_model, 1) AS model
-              FROM game.card_seat AS s
-              JOIN game.card_table AS t ON t.id = s.table_id
-              LEFT JOIN game.card_game AS g ON g.game_id = t.game_id
-             ORDER BY s.player_id, s.id DESC
-        )
+    // The LAST sitting of player <player>, and the model its table stack is of: that of the sitting's game (none: the hold
+    // model) — with the sitting's id, its table, its beginning and its end. Read for that one player along
+    // ix_card_seat_player_sittings (player_id, id DESC): the last sittings of EVERY player, read to keep a few hundred, cost
+    // 1.14 million buffers a check on production, in two checks a run (R1 and R4, 2026-11-25; docs/THIET-KE-VONG-DOI-DU-
+    // LIEU.md §12, step 8c). The player is bounded from both sides, not equated, and the order names both columns: equated,
+    // the player drops out of the order, and the planner may walk the primary key backward filtering on the player — every
+    // newer sitting of everyone read to reach a stack stranded long ago (100,000 for one probe in the tests; production picks
+    // the index today, on an estimate that can turn). Bounded, only that index gives the order without a sort.
+    private static string LastSittingOf(string player) => $$"""
+        SELECT s.id AS sitting, s.table_id, s.seated_at, s.left_at, coalesce(g.money_model, 1) AS model
+          FROM game.card_seat AS s
+          JOIN game.card_table AS t ON t.id = s.table_id
+          LEFT JOIN game.card_game AS g ON g.game_id = t.game_id
+         WHERE s.player_id >= {{player}} AND s.player_id <= {{player}}
+         ORDER BY s.player_id, s.id DESC
+         LIMIT 1
         """;
 
     /// <summary>
@@ -45,8 +51,7 @@ public sealed partial class LedgerReconciler
     // or quarantined — both ways: money in a stack that no such round explains, and such a round whose hold is not in the
     // stack. "At least" is the brake's word inside a transaction; here it is "exactly" (the money a fault buried shows here
     // first). A stack whose player last sat at a table of the table stack is R1's.
-    private static readonly string CardTableStackSql = $$"""
-        WITH {{LastSittingSql("last")}}
+    internal static readonly string CardTableStackSql = $$"""
         SELECT coalesce(a.owner_id, h.player_id),
                format('player %s: the table stack holds %s, and the rounds playing or quarantined hold %s of theirs (%s)',
                       coalesce(a.owner_id, h.player_id), coalesce(a.balance, 0), coalesce(h.held, 0), coalesce(h.rounds, 'no round')),
@@ -60,8 +65,8 @@ public sealed partial class LedgerReconciler
                       GROUP BY seat.player_id) AS h
                  ON h.player_id = a.owner_id
          WHERE coalesce(a.balance, 0) <> coalesce(h.held, 0)
-           AND NOT EXISTS (SELECT 1 FROM last
-                            WHERE last.player_id = coalesce(a.owner_id, h.player_id) AND last.model = {{(short)CardMoneyModel.TableStack}})
+           AND NOT EXISTS (SELECT 1 FROM ({{LastSittingOf("coalesce(a.owner_id, h.player_id)")}}) AS last
+                            WHERE last.model = {{(short)CardMoneyModel.TableStack}})
          ORDER BY 1
          LIMIT $1
         """;
@@ -71,9 +76,15 @@ public sealed partial class LedgerReconciler
     // settlement commit their rows and their entries together, so every snapshot sees it whole (review round 2, L5). Its
     // last sitting ENDED, the stack above 0: a round playing or quarantined holds the player, or that sitting — or the last
     // of the player's rounds of the model — ended less than CardStackStrandedAfter ago (the cash-out of stacks nobody uses
-    // is on its way). Otherwise its chips are stranded: a cash-out that never ran, or chips put there after it ran.
-    private static readonly string CardStackStrandedSql = $$"""
-        WITH {{LastSittingSql("last")}}
+    // is on its way). Otherwise its chips are stranded: a cash-out that never ran, or chips put there after it ran. The last
+    // sittings read are those of the table stacks' owners — no other player is joined, in either part — one row a player,
+    // whatever stacks the player owns, as when the last sitting of every player was read.
+    internal static readonly string CardStackStrandedSql = $$"""
+        WITH last AS (
+            SELECT stacked.owner_id AS player_id, l.sitting, l.table_id, l.seated_at, l.left_at, l.model
+              FROM (SELECT DISTINCT a.owner_id FROM ledger.account AS a WHERE a.kind = {{(short)AccountKind.PlayerTableStack}}) AS stacked
+             CROSS JOIN LATERAL ({{LastSittingOf("stacked.owner_id")}}) AS l
+        )
         SELECT v.subject, v.detail, count(*) OVER ()
           FROM (
             SELECT a.owner_id,
