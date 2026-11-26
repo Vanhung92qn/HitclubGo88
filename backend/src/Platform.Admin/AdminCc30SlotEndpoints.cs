@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Games.Slots.Cc30;
+using Platform.Core.Time;
 using Platform.Infrastructure.Backoffice;
 
 namespace Platform.Admin;
@@ -16,9 +17,6 @@ public static class AdminCc30SlotEndpoints
     public const string BoardPath = "/api/admin/cc30-slots/{id:int}/board";
     public const string AutoLosePath = "/api/admin/cc30-slots/{id:int}/auto-lose";
     public const string OrderPath = "/api/admin/cc30-slots/{id:int}/order";
-
-    /// <summary>The widest span of business days a board reads: a quarter.</summary>
-    private const int BoardMostDays = 92;
 
     public static WebApplication MapAdminCc30SlotEndpoints(this WebApplication app)
     {
@@ -37,7 +35,8 @@ public static class AdminCc30SlotEndpoints
             ? AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated")
             : Results.Ok(Cc30Slots.All.Select(slot => new GameLine(slot.GameId, slot.ServiceId)).ToList());
 
-    private static async Task<IResult> GetBoardAsync(int id, HttpContext http, BackofficeAuth auth, Cc30SlotAdmin slots, TimeProvider time, CancellationToken ct)
+    private static async Task<IResult> GetBoardAsync(
+        int id, HttpContext http, BackofficeAuth auth, Cc30SlotAdmin slots, BusinessCalendar calendar, TimeProvider time, CancellationToken ct)
     {
         if (await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false) is null)
         {
@@ -51,8 +50,7 @@ public static class AdminCc30SlotEndpoints
 
         if (!DateOnly.TryParseExact(http.Request.Query["from"], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var from)
             || !DateOnly.TryParseExact(http.Request.Query["to"], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var to)
-            || to < from
-            || to.DayNumber - from.DayNumber >= BoardMostDays)
+            || !AdminDays.Answers(from, to, AdminDays.Today(calendar, time)))
         {
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }

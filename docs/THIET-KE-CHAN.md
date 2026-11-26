@@ -366,7 +366,8 @@ chíu, nhả ván cho người (`Give`) — đề xuất riêng nếu cần.
 Chủ dự án: trang bản 1 "lộn xộn, đơn sơ" ⇒ làm lại mang chất Chắn, hiện đại, có hiệu ứng, đủ thông tin, dễ dùng, dùng ảnh của client.
 Cần gạt và đường tiền **không đổi** (chỉ thêm hàm đọc); không có ô auto thua trên trang (chỉ ở mục Auto thua — chủ chốt 2026-11-08).
 - **V324 `20261111101000_ChanAdminBoardV2`** (chỉ đọc): `game.chan_admin_players` (người đang ngồi: nhãn, ví, ví + két, IP, lãi lỗ Chắn
-  trọn đời, mọi game); `game.chan_admin_table` cùng chữ ký — thêm `players`, `last` (ván vừa kết thúc ở bàn, trong 2 phút), `createdAt`,
+  trọn đời, mọi game — từ V510 `20261125110000_ChanCoUpAdminLifetime`, `chanNet`/`chanRounds` đọc `report.player_lifetime` theo game nên
+  P7b nén ván cũ không làm chúng co lại; `THIET-KE-VONG-DOI-DU-LIEU.md` §5.5); `game.chan_admin_table` cùng chữ ký — thêm `players`, `last` (ván vừa kết thúc ở bàn, trong 2 phút), `createdAt`,
   lệnh thêm `username`/`label`, lịch sử thêm nhãn, loại, tiền giữ, lúc bắt đầu, lời xướng, số nước; **bỏ `autoLosePercent`**;
   `game.chan_admin_day(gid, since)` (tổng, tiền: phế · người · bot · tiền giữ, mọi ván đã kết của ngày, người chơi). `ChanAdmin`: phát lại
   `round` và `last` (mọi lá), `DayAsync` thêm cước đã xướng của ngày, `RoundAsync` thêm **vị trí mọi lá sau từng nước** (`lines[].state`)

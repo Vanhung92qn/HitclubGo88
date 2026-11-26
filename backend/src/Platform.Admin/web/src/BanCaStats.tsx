@@ -1,14 +1,14 @@
 import { useCallback, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import * as api from './api'
-import { FishTable, Hero, Kpi, Net, POT_NAMES, ROOMS, RangeBar, RoomTag, Title, compact, fmt, percent, usePolled, vietnamDay } from './BanCaParts'
+import { FishTable, Hero, Kpi, Net, POT_NAMES, ROOMS, RangeBar, RoomTag, Title, compact, fmt, percent, stillWhole, usePolled, vietnamDay } from './BanCaParts'
 
 // Bắn Cá's statistics (docs/THIET-KE-BAN-CA.md §11.2, V349): the business days picked, by the sessions opened then — by day and room, the
 // fish caught by kind, the catches by bullet level, the pops. A session's day is its opening's (BusinessCalendar at the open).
 
 export default function BanCaStats({ onExpired }: { onExpired: () => void }): ReactNode {
   const [range, setRange] = useState({ from: vietnamDay(-6), to: vietnamDay(0) })
-  const load = useCallback(() => api.getBanCaStats(range), [range])
+  const load = useCallback(() => api.getBanCaStats(stillWhole(range)), [range])
   const { data, error } = usePolled(load, 60_000, `${range.from}|${range.to}`, onExpired)
 
   const totals = useMemo(() => {

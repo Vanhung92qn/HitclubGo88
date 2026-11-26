@@ -2,8 +2,8 @@ import { useCallback, useState } from 'react'
 import type { ReactNode } from 'react'
 import * as api from './api'
 import {
-  AWARDS, CAUSES, Drawer, FishIcon, FishTable, Hero, Kpi, Net, ROOMS, RangeBar, RoomTag, VIAS, Who, fishName, fmt, lengthText, usePolled,
-  vietnamDay, whenText, timeText,
+  AWARDS, CAUSES, Drawer, FishIcon, FishTable, Hero, Kpi, Net, ROOMS, RangeBar, RoomTag, VIAS, Who, fishName, fmt, lengthText, stillWhole,
+  usePolled, vietnamDay, whenText, timeText,
 } from './BanCaParts'
 
 // Bắn Cá's sessions (docs/THIET-KE-BAN-CA.md §11.2, V348): every sit of a real player at a desk, of the business days picked — its money
@@ -142,7 +142,7 @@ export default function BanCaSessions({ onExpired, initialSearch }: { onExpired:
   const [offset, setOffset] = useState(0)
   const [open, setOpen] = useState<number | null>(null)
   const key = `${range.from}|${range.to}|${room ?? ''}|${search}|${offset}`
-  const load = useCallback(() => api.getBanCaSessions(range, room, search, offset, PAGE), [range, room, search, offset])
+  const load = useCallback(() => api.getBanCaSessions(stillWhole(range), room, search, offset, PAGE), [range, room, search, offset])
   const { data, error } = usePolled(load, 15_000, key, onExpired)
 
   return (

@@ -311,7 +311,7 @@ Xe 491 · Mã 419 · Tượng 368 · Tốt 278 · Sĩ 228 (`ArrangementLevers.Ea
   chiếu đỏ rực; ván vừa kết thúc hiện "Thắng" / "Hòa" với tia sáng, dấu "Bí" / "Ép", dải tiền (30 s); bàn chờ hiện "VS". Tất cả tắt khi máy xin ít
   chuyển động.
 - **Thông tin:** thẻ bàn (hai người đối mặt, mức, nước, cần gạt); hai ghế (ảnh trong khung client, vòng đếm lượt, quỹ giờ + lượt + hệ số phạt,
-  bên, nhãn, IP, ví, ví + két, Cờ Úp trọn đời + tỉ lệ thắng, mọi game, cần gạt của người, lệnh chờ, quân đã ăn và tiền của chúng); ván (nước,
+  bên, nhãn, IP, ví, ví + két, Cờ Úp trọn đời + tỉ lệ thắng 30 ngày, mọi game, cần gạt của người, lệnh chờ, quân đã ăn và tiền của chúng); ván (nước,
   thời gian, ký quỹ, tiền ăn quân tạm theo luật LC4, đếm 60 nước không ăn quân, sức thế xếp, mọi nước có lật / ăn / chiếu); thanh **quân thật trên
   bàn**; công tắc **"Mắt admin · quân thật" / "Như người chơi thấy"** (nhớ theo người xem).
 - **Thao tác:** soạn lệnh trong hộp thoại (người chọn bằng ảnh; nguyên văn: bàn soạn với sức thế xếp tính ngay, bộ quân mỗi bên, mẫu "Như cờ
@@ -325,6 +325,10 @@ Xe 491 · Mã 419 · Tượng 368 · Tốt 278 · Sĩ 228 (`ArrangementLevers.Ea
   `coup_admin_round_body` thêm tài khoản và loại người · `coup_admin_table` cùng chữ ký, thêm `players` và `last` (ván kết thúc trong 2 phút) ·
   `game.coup_admin_day` (definer, `backoffice_app` gọi). `CoUpAdmin` phát lại cả `last`, mỗi nước thêm `kind`, `flipped`, `movedAs`, `captured`,
   `capturedHidden`, `status`; ván đang chơi mang tới 200 nước. Không bảng nào đổi, không tiền nào đi.
+- **V510 (EF `20261125110000_ChanCoUpAdminLifetime`, vòng đời dữ liệu bước 11, 2026-11-26):** `coupNet` và `coupRounds` đọc
+  `report.player_lifetime` theo game, nên P7b nén ván cũ không làm chúng co lại. Thống kê không có cột "thắng", nên tỉ lệ thắng đếm trên các
+  ván còn dòng thô (30 ngày P7b giữ): `coupWins` / `coupRounds30` (khoá mới). Trang ghi "thắng X% (30 ngày)".
+  (`THIET-KE-VONG-DOI-DU-LIEU.md` §5.5.)
 
 ## 12. Đối soát, P7b, vận hành
 

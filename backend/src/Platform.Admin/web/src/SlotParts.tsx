@@ -463,12 +463,14 @@ export function spanDays(span: Span, today: string, custom: { from: string; to: 
   }
 }
 
-export function SpanPicker({ span, custom, onSpan, onCustom, spans = SPANS }: {
+// min: the oldest day a custom span may start on — a page of raw rows gives the oldest the compaction leaves whole (30 days back).
+export function SpanPicker({ span, custom, onSpan, onCustom, spans = SPANS, min }: {
   span: Span
   custom: { from: string; to: string }
   onSpan: (span: Span) => void
   onCustom: (custom: { from: string; to: string }) => void
   spans?: ReadonlyArray<{ span: Span; name: string }>
+  min?: string
 }): ReactNode {
   return (
     <div className="sl-spans">
@@ -479,9 +481,9 @@ export function SpanPicker({ span, custom, onSpan, onCustom, spans = SPANS }: {
       ))}
       {span === 'custom' ? (
         <span className="sl-custom">
-          <input type="date" value={custom.from} onChange={(e) => onCustom({ ...custom, from: e.target.value })} />
+          <input type="date" min={min} value={custom.from} onChange={(e) => onCustom({ ...custom, from: e.target.value })} />
           <span>→</span>
-          <input type="date" value={custom.to} onChange={(e) => onCustom({ ...custom, to: e.target.value })} />
+          <input type="date" min={min} value={custom.to} onChange={(e) => onCustom({ ...custom, to: e.target.value })} />
         </span>
       ) : null}
     </div>

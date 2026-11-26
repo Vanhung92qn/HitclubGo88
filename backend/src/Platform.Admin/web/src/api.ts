@@ -4625,7 +4625,10 @@ export interface CoUpPlayer {
   wallet: number
   balance: number
   pnl: number
+  // coupRounds and coupNet over the player's whole life (report.player_lifetime, V510); the win rate over the rounds P7b keeps
+  // (the last 30 days): coupWins of coupRounds30.
   coupRounds: number
+  coupRounds30: number
   coupWins: number
   coupNet: number
   ip: string | null

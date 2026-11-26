@@ -114,7 +114,7 @@ export default function CardStats({ onExpired }: { onExpired: () => void }): Rea
       } else if (r.status === 401) {
         onExpired()
       } else {
-        setError(r.status === 400 ? 'Khoảng ngày không hợp lệ (tối đa 92 ngày, "Đến" không trước "Từ").' : 'Không tải được thống kê.')
+        setError(r.status === 400 ? 'Khoảng ngày không hợp lệ: chỉ xem được 30 ngày gần nhất, "Đến" không trước "Từ".' : 'Không tải được thống kê.')
       }
     })
     return () => {

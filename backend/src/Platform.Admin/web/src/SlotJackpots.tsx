@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import type { ReactNode } from 'react'
 import * as api from './api'
 import {
-  FRAMES, Hero, Kpi, SOURCE_NAMES, ScopePicker, SlotBadge, SpanPicker, clock, compact, inScope, money, slotGame, spanDays, usePolled, vietnamToday,
+  FRAMES, Hero, Kpi, SOURCE_NAMES, ScopePicker, SlotBadge, SpanPicker, addDays, clock, compact, inScope, money, slotGame, spanDays, usePolled, vietnamToday,
 } from './SlotParts'
 import type { Scope, Span } from './SlotParts'
 import { SlotReplay } from './SlotReplay'
@@ -31,7 +31,12 @@ export default function SlotJackpots({ onExpired }: { onExpired: () => void }): 
   const [scope, setScope] = useState<Scope>({ kind: 'all' })
   const [open, setOpen] = useState<ReplayTarget | null>(null)
   const { from, to } = spanDays(span, today, custom)
-  const load = useCallback(() => api.getSlotJackpots(from, to), [from, to])
+  // A custom range picked days ago asks from the oldest day the compaction leaves whole (30 before today) at the earliest — the server
+  // answers no day before it — so the page keeps reading when left open; the quick spans move with today already.
+  const load = useCallback(() => {
+    const oldest = addDays(vietnamToday(), -30)
+    return api.getSlotJackpots(from < oldest ? oldest : from, to)
+  }, [from, to])
   const { data, error } = usePolled(load, POLL_MS, `${from}:${to}`, onExpired)
 
   const j = data?.jackpots
@@ -50,7 +55,7 @@ export default function SlotJackpots({ onExpired }: { onExpired: () => void }): 
       <Hero kicker={`Hũ thật của 17 game · nổ hũ ${from} → ${to}`} title="Hũ">
         <ScopePicker scope={scope} onPick={setScope} />
       </Hero>
-      <SpanPicker span={span} custom={custom} onSpan={setSpan} onCustom={setCustom} spans={SHORT} />
+      <SpanPicker span={span} custom={custom} onSpan={setSpan} onCustom={setCustom} spans={SHORT} min={addDays(today, -30)} />
       {error ? <p className="sl-error">{error}</p> : null}
 
       <div className="sl-kpis">

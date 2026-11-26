@@ -715,7 +715,8 @@ function SeatCard({
   const levers = round ? round.rigging.filter((r) => r.playerId === who.playerId).map((r) => r.lever) : []
   const pending = orders.filter((o) => o.status === 1 && o.playerId === who.playerId)
   const p = who.player
-  const winRate = p && p.coupRounds > 0 ? Math.round((p.coupWins / p.coupRounds) * 100) : null
+  // The win rate over the rounds still in detail (the last 30 days): a win is no column of the lifetime statistics (V510).
+  const winRate = p && p.coupRounds30 > 0 ? Math.round((p.coupWins / p.coupRounds30) * 100) : null
   const cls = ['cu-seat', side === 1 ? 'red' : side === 2 ? 'black' : 'neutral', toMove ? 'turn' : '', result ? result : ''].filter(Boolean).join(' ')
   return (
     <div className={cls}>
@@ -777,7 +778,7 @@ function SeatCard({
         <div>
           <span>Cờ Úp trọn đời</span>
           <b>{p ? <Net value={p.coupNet} /> : '—'}</b>
-          <small>{p ? `${fmt(p.coupRounds)} ván${winRate !== null ? ` · thắng ${winRate}%` : ''}` : ''}</small>
+          <small>{p ? `${fmt(p.coupRounds)} ván${winRate !== null ? ` · thắng ${winRate}% (30 ngày)` : ''}` : ''}</small>
         </div>
         <div>
           <span>Mọi game</span>

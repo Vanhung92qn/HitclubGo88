@@ -3,6 +3,102 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-26 — Vòng đời dữ liệu bước 11: "trọn đời" Chắn / Cờ Úp đọc thống kê, trang admin dòng thô chỉ nhận 30 ngày (V510)
+
+**Vì sao** (`THIET-KE-VONG-DOI-DU-LIEU.md` §5.5). P7b xoá dòng thô của ván quá 30 ngày:
+- "Chắn trọn đời" và "Cờ Úp trọn đời" của trang admin đếm trên dòng thô ⇒ sẽ co lặng lẽ về 30 ngày.
+- 13 trang admin theo khoảng ngày đọc dòng thô nhưng nhận 31–92 ngày ⇒ phần đã nén hiện 0 mà không báo.
+
+**Quyết định (lead 26/11, chuyển lời chủ):**
+- 11.1 chọn A: trọn đời đọc `report.player_lifetime` theo game; tỉ lệ thắng Cờ Úp tính trên 30 ngày dòng thô (`coupRounds30`), chữ trang
+  "thắng X% (30 ngày)".
+- 11.2 duyệt: một hàm chung chặn ngày bắt đầu, khớp đúng ngày cũ nhất còn nguyên sau lượt nén (`DetailDays`); "hôm nay" qua
+  `BusinessCalendar` + `TimeProvider`; trang đọc tổng hợp giữ nguyên; bài endpoint từng nhóm (−30 nhận, −31 trả 400); build SPA.
+- **11.3 — chủ chốt: "30 ngày người chơi coi như mất, không cần hiện".** Không vá client, không thêm chữ nào, server không thêm ô mới
+  vào khung 1007.
+- 11.4 (mở một ván đã nén ghi "đã quá 30 ngày", chỉ admin thấy): không làm ở bước này. Lead ghi vào hàng việc; chủ hỏi thì làm sau.
+
+**Prod (chỉ đọc):**
+- Lead: lượt nén tự động 04:30 hôm nay (run 3, mốc 26/10 17:00Z) chạy 23 s, nén 21 lô với 35.401 ván cũ (tham chiếu 2 Tài Xỉu, 5 Sicbo,
+  6 Xóc Đĩa, 7 Bầu Cua). Chưa có bàn bài; ba bảng giữ lần nổ rỗng; đối soát sạch.
+- Đo 26/11 09:20 VN (5 s mỗi câu): Chắn 1 ván đã kết (07/11), Cờ Úp 5 ván (07/11–12/11); chưa lô nén nào thuộc loại 28/29 ⇒ chưa co.
+  Lượt đầu chạm Cờ Úp: 04:30 VN 08/12 (ván mới nhất của mỗi game luôn ở lại, nên ván Chắn duy nhất chưa bị nén).
+- Không có hạn chót: V510 đọc `player_day` (giữ mãi), nên lên prod lúc nào cũng ra đúng số, kể cả sau khi ván đã bị nén.
+
+**Làm:**
+- `V510_chan_coup_admin_lifetime.sql` (EF `20261125110000_ChanCoUpAdminLifetime`): `CREATE OR REPLACE` hai hàm, cùng chữ ký, chủ
+  `admin_board_reader` và quyền giữ nguyên:
+  - `game.chan_admin_players`: `chanNet`, `chanRounds` = won − lost và số ván của game trong `report.player_lifetime(p.id)`; `pnl`
+    (mọi game) lấy cùng một lần đọc.
+  - `game.coup_admin_players`: `coupNet`, `coupRounds` như trên; `coupWins` / `coupRounds30` (khoá mới) đếm các ván đã kết còn dòng thô.
+  - Host bản cũ vẫn đọc đủ mọi khoá nó đọc (kể cả `coupWins`) ⇒ deploy dần an toàn. Không bảng nào đổi.
+- `AdminDays` (`INF/Backoffice/AdminDays.cs`): `Today(calendar, time)`; `OldestWhole(today)` = hôm nay − `LedgerCompactor.DetailDays`;
+  `Answers(from, to, today)` — đúng thứ tự, "từ" ≥ ngày cũ nhất, tối đa `MostDays` = 31 ngày tính cả hôm nay.
+- `Platform.Admin`: mọi trang khoảng ngày đọc dòng thô qua `AdminDays.Answers`:
+  - Bắn Cá phiên · thống kê · người chơi (`RangeOf`); game bài `card-stats` · `card-players`; bảng cc30; bảng Lô Đề 302 / 303; bảng
+    Mini Slot;
+  - mục Slot: lượt · người chơi · một người · lần nổ qua `RawRangeOf`.
+  - Bỏ các hằng tầm riêng cũ (62 / 92 / 31). Trang đọc tổng hợp giữ tầm: Sicbo theo kỳ, Trên Dưới theo kỳ, Mini Slot theo dõi (≤ 92),
+    thống kê Slot (≤ 367).
+- SPA: ô chọn ngày có `min` = hôm nay − 30 giờ VN; chữ lỗi "chỉ xem được 30 ngày gần nhất"; trang tự làm mới (Lô Đề 302 / 303, Bắn
+  Cá phiên · thống kê · người chơi, lần nổ mục Slot) nâng "từ" lên ngày cũ nhất lúc gửi (`stillWhole`); Cờ Úp "thắng X% (30 ngày)",
+  chia cho `coupRounds30`. `npm run build` sạch.
+- Tài liệu: thiết kế §5.5 + §12 bước 11; `THIET-KE-CHAN.md` §15.9; `THIET-KE-CO-UP.md` (trang bản 2); `HUONG-DAN-THU-CO-UP.md` bước 36;
+  `README.md`; bảng thuật ngữ `CLAUDE.md`.
+
+**Test (pg-test thật):**
+- `AdminLifetimeTests` (Ledger, 2):
+  - trước nén = công thức dòng thô cũ, từng người; có một ván huỷ (người của nó: 0 ván, 0 thắng) và một ván slot thua (`chanNet` /
+    `coupNet` ≠ `pnl`);
+  - già 40 ngày, nén (Chắn 2 ván, Cờ Úp 2 ván, ván mới nhất ở lại) ⇒ trọn đời y như trước; `coupRounds30`, `coupWins` về 0; đối soát sạch.
+- `AdminDaysTests` (Ledger, 3): −30 nhận, −31 từ chối (cả một ngày lẻ), thứ tự, tầm 31 ngày; qua nửa đêm VN (16:59:59Z → 17:00Z, cùng
+  ngày UTC); ngày cũ nhất = mốc cắt của lượt nén dry-run, so theo đồng hồ DB đọc trước và sau lượt.
+- `AdminDaysEndpointTests` (dự án mới `Platform.Admin.Tests`, 3) — host admin thật (`Program.cs`) trên DB test, vai `backoffice_app`, tạo
+  admin rồi đăng nhập thật qua `/api/admin/login` bằng mã TOTP; đồng hồ của host là `FakeTimeProvider` đứng ở 23:59:59 VN 26/11:
+  - 13 trang dòng thô (Bắn Cá ×3, game bài ×2, bảng cc30, bảng Lô Đề 302 / 303, bảng Mini Slot, mục Slot ×4): từ hôm nay − 30 tới hôm
+    nay ⇒ 200 (trang một người: 404 không có người); một ngày lẻ hôm nay − 31 ⇒ 400; từ hôm nay − 31 tới hôm nay ⇒ 400;
+  - qua nửa đêm VN (cùng ngày UTC): một ngày lẻ hôm nay mới − 30 ⇒ nhận; hôm nay cũ − 30 ⇒ 400 — mọi nhóm đổi ngày theo lịch nghiệp vụ;
+  - 4 trang thống kê (Sicbo kỳ, Trên Dưới kỳ, Mini Slot theo dõi, thống kê Slot): từ hôm nay − 60 ⇒ 200.
+- `AdminDaysWiringTests` (Architecture): mỗi tệp trang dòng thô gọi luật đúng số lần; chỉ 4 tệp còn phép tầm riêng; thân `RawRangeOf`.
+- `LiveMigrationTests`: năm danh sách migration thêm V510.
+- Kết quả cuối (build `Platform.slnx --no-incremental`: 0 cảnh báo): Ledger — `AdminDays`, `AdminLifetime`, `ChanAdmin`, `CoUpAdmin`,
+  nén Chắn, nén Cờ Úp, `LiveMigration`, `Security` — 150/150; `Platform.Admin.Tests` 3/3; Architecture 80/80; SPA `npm run build` sạch.
+
+**Đột biến** (mỗi phép khôi phục bằng ghi tệp mới; build hỏng thì phép không tính):
+- Qua Ledger + Architecture — V510: `chanNet` / `chanRounds` đọc lại dòng thô; bỏ lọc game (Chắn, Cờ Úp); `coupNet` / `coupRounds` đọc
+  dòng thô; `coupRounds30` = trọn đời; thắng = mọi ván; đếm cả ván huỷ (Chắn, Cờ Úp, tỉ lệ thắng) ⇒ `AdminLifetimeTests` ĐỎ.
+  `AdminDays`: bỏ sàn; sàn lùi một ngày (đỏ cả bài mốc cắt); hôm nay theo UTC; bỏ tầm ⇒ `AdminDaysTests` ĐỎ. Gỡ luật ở từng tệp trang
+  (Bắn Cá, game bài, cc30, Lô Đề, bảng Mini Slot), một lời gọi mục Slot về `RangeOf`, `RawRangeOf` bỏ luật ⇒ `AdminDaysWiringTests` ĐỎ.
+- Qua bài endpoint: gỡ luật từng nhóm (6), `RawRangeOf` bỏ luật, bỏ sàn, sàn lùi một ngày ⇒ hai bài trang dòng thô ĐỎ; hôm nay theo UTC ở
+  `AdminDays` · ở `RangeOf` của game bài · ở `BanCaAdmin.Today` · ở `SlotSectionAdmin.Today` ⇒ bài nửa đêm ĐỎ; trang thống kê mục Slot bị
+  giới hạn như trang dòng thô ⇒ bài thống kê ĐỎ. Bỏ tầm vẫn xanh ở đây (từ ≥ sàn và tới ≤ hôm nay thì tầm luôn ≤ 31) — bài đơn vị bắt.
+- Số: 26 phép, cả 26 ĐỎ ở bài nhắm (V510 11, `AdminDays` 4, nối luật 7, "hôm nay" theo UTC ở từng nhóm + trang thống kê bị giới hạn 4).
+  Phép V510 và `AdminDays` chạy lại trên mã cuối sau lượt soát (15/15); phép nối luật và phép endpoint chạy trên mã cuối trừ hai chú thích
+  sửa sau đó.
+
+**Soát đối kháng** (agent độc lập, chỉ đưa mã; một vòng theo lead): không lỗi cao hay trung bình. Đã vá:
+- Trang tự làm mới giữ khoảng ngày lúc chọn ⇒ để mở qua hai lần nửa đêm với "30 ngày" thì 400; ở Lô Đề 302 / 303 (trang chỉnh cầu 303)
+  phần kỳ đang quay đứng theo. Nay Lô Đề, ba trang Bắn Cá, lần nổ mục Slot (khoảng tuỳ chọn) nâng "từ" lên ngày cũ nhất lúc gửi (ngày
+  trước đó không còn gì); các khoảng nhanh của mục Slot và bảng cc30 vốn tính lại theo hôm nay.
+- Bài mốc cắt đọc `TimeProvider.System` sau lượt ⇒ đỏ nếu nửa đêm VN rơi giữa hai lần đọc → đọc đồng hồ DB trước và sau.
+- Bài trọn đời không có ván huỷ → thêm, kèm ba phép đột biến.
+- Chưa có bài HTTP cho 400 → dự án `Platform.Admin.Tests`.
+- Chú thích cũ ("92 at most", "the day").
+- Để lại, báo lead:
+  - nhãn "(30 ngày)": SQL đếm dòng thô còn lại, không lọc ngày — trên prod (lịch nén bật) là 30–31 ngày; lịch tắt hay lượt nén bị từ
+    chối thì nhiều hơn. Lọc đúng theo lịch phải truyền mốc từ C# (đổi chữ ký ⇒ host cũ gãy lúc deploy).
+  - lúc deploy dần, SPA cũ chia `coupWins` cho `coupRounds` (nay là trọn đời) ⇒ tỉ lệ thấp hơn thật, chỉ khi ván Cờ Úp đã bị nén (sớm
+    nhất 08/12) và trang chưa tải lại.
+  - chữ "chỉ xem được 30 ngày gần nhất" trong khi nhận 31 ngày tính cả hôm nay — giữ, khớp cách nói "30 ngày" của chủ.
+
+**Cạm bẫy:**
+- Dò "−31" bằng khoảng từ hôm nay − 31 tới hôm nay không phân biệt được sàn với trần tầm: khoảng đó dài 32 ngày, trần tầm tự từ chối.
+  "Bỏ sàn", "sàn lùi một ngày", "một trang về phép tầm cũ" vẫn xanh cho tới khi bài hỏi MỘT ngày lẻ (từ = tới = hôm nay − 31) — và lúc
+  nửa đêm, một ngày lẻ hôm nay cũ − 30.
+- Trang tự làm mới giữ khoảng ngày nó được cho; sàn của server dời lúc nửa đêm ⇒ trang để mở thành 400. Nâng "từ" lúc gửi, không lúc chọn.
+- Phiên admin hết hạn theo đồng hồ tiêm vào (không theo `now()` của DB) ⇒ host thử với `FakeTimeProvider` đứng yên ở một ngày cố định
+  đăng nhập TOTP được bất kể ngày chạy bài.
+
 ## 2026-11-26 — Lead: gộp + deploy bước 10 (giữ lần nổ hũ khi P7b nén, V509)
 
 **Soát lúc gộp** (commit làn `141e412d`, gộp `0f6ef0ea`):

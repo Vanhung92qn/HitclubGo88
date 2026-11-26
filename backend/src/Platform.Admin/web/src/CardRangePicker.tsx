@@ -33,11 +33,11 @@ export default function CardRangePicker({ value, onChange, children }: { value: 
     <form className="card card-pad reveal d1" style={{ marginBottom: '1rem', display: 'flex', gap: '.75rem', flexWrap: 'wrap', alignItems: 'center' }} onSubmit={apply}>
       <label className="row-confirm">
         Từ
-        <input className="input" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+        <input className="input" type="date" min={vietnamDay(-30)} value={from} onChange={(e) => setFrom(e.target.value)} />
       </label>
       <label className="row-confirm">
         Đến
-        <input className="input" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+        <input className="input" type="date" min={vietnamDay(-30)} value={to} onChange={(e) => setTo(e.target.value)} />
       </label>
       <label className="row-confirm">
         Game

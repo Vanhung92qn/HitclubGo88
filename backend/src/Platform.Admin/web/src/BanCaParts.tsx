@@ -127,6 +127,13 @@ export function vietnamDay(offsetDays: number): string {
   return `${part('year')}-${part('month')}-${part('day')}`
 }
 
+// A range as a polled page asks it now: from the oldest day the compaction leaves whole (30 before today) at the earliest — the server
+// answers no day before it — so a page left open across midnights keeps reading; the days before it hold nothing.
+export function stillWhole(range: { from: string; to: string }): { from: string; to: string } {
+  const oldest = vietnamDay(-30)
+  return range.from < oldest ? { from: oldest, to: range.to } : range
+}
+
 // CSS custom properties, set through the style object (the CSSOM: the admin CSP has no 'unsafe-inline', and this is no attribute).
 export function vars(values: Record<string, string | number>): CSSProperties {
   return values as CSSProperties
@@ -215,7 +222,7 @@ export function usePolled<T>(load: () => Promise<Result<T>>, ms: number, key: st
       } else if (r.status === 401) {
         onExpired()
       } else {
-        setError(r.status === 400 ? 'Khoảng ngày không hợp lệ (tối đa 62 ngày).' : 'Không tải được dữ liệu.')
+        setError(r.status === 400 ? 'Khoảng ngày không hợp lệ: chỉ xem được 30 ngày gần nhất.' : 'Không tải được dữ liệu.')
       }
     })
     const timer = ms > 0 ? setTimeout(() => setTick((x) => x + 1), ms) : undefined
@@ -403,11 +410,11 @@ export function RangeBar({ value, onChange, children }: { value: { from: string;
     <form className="bca-card bca-filters" onSubmit={apply}>
       <label>
         Từ
-        <input className="input" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+        <input className="input" type="date" min={vietnamDay(-30)} value={from} onChange={(e) => setFrom(e.target.value)} />
       </label>
       <label>
         Đến
-        <input className="input" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+        <input className="input" type="date" min={vietnamDay(-30)} value={to} onChange={(e) => setTo(e.target.value)} />
       </label>
       {children}
       <button type="submit" className="btn sm primary">Xem</button>
