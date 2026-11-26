@@ -1,5 +1,6 @@
 using System.Data;
 using Npgsql;
+using Platform.Infrastructure.Ledger.Compaction;
 using Platform.Infrastructure.Maintenance;
 using Platform.Infrastructure.Retention;
 
@@ -27,6 +28,22 @@ public sealed record HostCheckLine(
 /// <summary>The ledger compaction's newest run (ledger.compaction_run, V016): not finished while <see cref="FinishedAt"/> is null.</summary>
 public sealed record CompactionRunGlance(long Id, DateTimeOffset StartedAt, string StartedBy, DateTimeOffset Cutoff, DateTimeOffset? FinishedAt, DateTimeOffset? CompactedUntil);
 
+/// <summary>
+/// One attempt of the compaction (report.compaction_attempt, V514): when it ended, how long it took, who asked, whether it was a dry run,
+/// its verdict (done, done_not_clean, refused, done_partly, planned, failed), why it was refused (lock_held, books_not_clean), what it
+/// said, and its run (null when it compacted nothing).
+/// </summary>
+public sealed record CompactionAttemptLine(
+    long Id,
+    DateTimeOffset EndedAt,
+    long TookMs,
+    string AskedBy,
+    bool DryRun,
+    string Verdict,
+    string? Refusal,
+    string? Why,
+    long? RunId);
+
 /// <summary>The reconciliation's newest run (report.reconcile_run, V212): how many violations and notices it said.</summary>
 public sealed record ReconcileRunGlance(long Id, DateTimeOffset RanAt, bool Clean, int Violations, int Notices, string? Failed);
 
@@ -39,8 +56,10 @@ public sealed record MaintenanceAlertLine(string Level, string Kind, string? Sub
 /// <summary>
 /// Hệ thống › Bảo trì as the page reads it (docs/THIET-KE-VONG-DOI-DU-LIEU.md §7.7, step 15): the database's clock and size, the newest
 /// night's report (a dry run is not a night: <see cref="Host"/> is the newest one that is not) and the newest reports of any kind, the
-/// newest compaction and reconciliation, the newest real pass of each retention table (<see cref="RetentionFamilies"/>: the tables it
-/// keeps), the thresholds, and what <see cref="MaintenanceVerdict.OfPage"/> warns of.
+/// newest compaction run, the newest attempts of any kind (<see cref="Attempts"/>, V514) and the newest one the page judges
+/// (<see cref="LastJudged"/>: real, not refused for the lock), whether a session holds the compaction's lock (<see cref="CompactionLockHeld"/>),
+/// the newest reconciliation, the newest real pass of each retention table
+/// (<see cref="RetentionFamilies"/>: the tables it keeps), the thresholds, and what <see cref="MaintenanceVerdict.OfPage"/> warns of.
 /// </summary>
 public sealed record MaintenanceView(
     DateTimeOffset Now,
@@ -49,6 +68,9 @@ public sealed record MaintenanceView(
     long DbBytes,
     long? DbGrowthPerDay,
     CompactionRunGlance? Compaction,
+    IReadOnlyList<CompactionAttemptLine> Attempts,
+    CompactionAttemptLine? LastJudged,
+    bool CompactionLockHeld,
     ReconcileRunGlance? Reconcile,
     IReadOnlyList<RetentionRunGlance> Retention,
     IReadOnlyList<string> RetentionFamilies,
@@ -57,18 +79,49 @@ public sealed record MaintenanceView(
 
 /// <summary>
 /// The admin's page "Bảo trì" (step 15): read as backoffice_app — report.host_check (V512), report.reconcile_run (V212),
-/// report.retention_run and ledger.compaction_run (V513) — in one snapshot, every age told from the database's own clock, as every row
-/// of these tables was stamped by it. A dry run — of the maintenance or of a retention pass — is shown, never judged: it neither restarts
-/// a clock nor hides a failure (the review of step 15).
+/// report.retention_run, ledger.compaction_run (V513) and report.compaction_attempt (V514) — in one snapshot, every age told from the
+/// database's own clock, as every row of these tables was stamped by it. A dry run — of the maintenance, of a retention pass, of the
+/// compaction — is shown, never judged: it neither restarts a clock nor hides a failure (the review of step 15). Whether a session holds
+/// the compaction's advisory lock is read from pg_locks BEFORE the snapshot: a run releases it only after its finish has committed, so a
+/// run the snapshot shows not finished while the lock was free before it had stopped mid-way (§14).
 /// </summary>
 public sealed class MaintenanceAdmin(NpgsqlDataSource dataSource)
 {
     /// <summary>The host reports the page shows: two weeks of nights.</summary>
     public const int ReportsShown = 14;
 
+    /// <summary>The compaction's attempts the page shows, of any kind: two weeks of nights, and the dry and manual ones among them.</summary>
+    public const int AttemptsShown = 14;
+
+    /// <summary>
+    /// Whether a session holds the compaction's session advisory lock (<see cref="LedgerCompactor.LockKey"/>): a bigint key is kept in
+    /// pg_locks as its high half (classid), its low half (objid) and objsubid 1, in its database.
+    /// </summary>
+    internal const string CompactionLockHeldSql = """
+        SELECT EXISTS (
+            SELECT 1
+              FROM pg_catalog.pg_locks AS l
+             WHERE l.locktype = 'advisory'
+               AND l.database = (SELECT d.oid FROM pg_catalog.pg_database AS d WHERE d.datname = current_database())
+               AND l.classid::bigint = ($1 >> 32)
+               AND l.objid::bigint = ($1 & 4294967295)
+               AND l.objsubid = 1
+               AND l.granted)
+        """;
+
     public async Task<MaintenanceView> ReadAsync(CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+
+        // Before the snapshot (§14): a run that has finished released the lock after its finish committed, so the snapshot taken after
+        // this sees that finish — a run it shows not finished, with the lock free here, had stopped.
+        bool lockHeld;
+        await using (var locks = new NpgsqlCommand(CompactionLockHeldSql, connection))
+        {
+            locks.Parameters.Add(new NpgsqlParameter<long> { TypedValue = LedgerCompactor.LockKey });
+            lockHeld = (bool)(await locks.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+        }
+
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken).ConfigureAwait(false);
 
         DateTimeOffset now;
@@ -123,6 +176,36 @@ public sealed class MaintenanceAdmin(NpgsqlDataSource dataSource)
                 NullableAt(reader, 4), NullableAt(reader, 5)),
             cancellationToken).ConfigureAwait(false)).FirstOrDefault();
 
+        var attempts = await ReadAsync(
+            connection, transaction,
+            """
+            SELECT a.id, a.ended_at, a.took_ms, a.asked_by, a.dry_run, a.verdict, a.refusal, a.why, a.run_id
+              FROM report.compaction_attempt AS a
+             ORDER BY a.id DESC
+             LIMIT $1
+            """,
+            command => command.Parameters.Add(new NpgsqlParameter<int> { TypedValue = AttemptsShown }),
+            AttemptOf,
+            cancellationToken).ConfigureAwait(false);
+
+        // What the compaction last did: the two newest real attempts not refused for the lock — a dry run, or a run that met another,
+        // says nothing of it (§14).
+        var telling = await ReadAsync(
+            connection, transaction,
+            """
+            SELECT a.id, a.ended_at, a.took_ms, a.asked_by, a.dry_run, a.verdict, a.refusal, a.why, a.run_id
+              FROM report.compaction_attempt AS a
+             WHERE NOT a.dry_run
+               AND a.refusal IS DISTINCT FROM $1
+             ORDER BY a.id DESC
+             LIMIT 2
+            """,
+            command => command.Parameters.Add(new NpgsqlParameter<short> { TypedValue = CompactionAttempts.LockHeld }),
+            reader => (Line: AttemptOf(reader), Judged: new MaintenanceAttempt(
+                reader.GetFieldValue<DateTimeOffset>(1), reader.GetInt16(5), reader.IsDBNull(6) ? null : reader.GetInt16(6),
+                reader.IsDBNull(7) ? null : reader.GetString(7))),
+            cancellationToken).ConfigureAwait(false);
+
         var reconcile = (await ReadAsync(
             connection, transaction,
             """
@@ -162,10 +245,13 @@ public sealed class MaintenanceAdmin(NpgsqlDataSource dataSource)
             compaction is null ? null : new MaintenanceCompaction(compaction.StartedAt, compaction.FinishedAt),
             reconcile is null ? null : new MaintenanceReconcile(reconcile.RanAt, reconcile.Clean, reconcile.Violations, reconcile.Failed),
             [.. retention.Select(r => new MaintenanceRetention(r.Family, r.StartedAt, r.Failed))],
-            growth));
+            growth,
+            [.. telling.Select(t => t.Judged)],
+            lockHeld));
         // Two decimals: 85.04 % is past 85, and reads so (the review of step 15).
         return new MaintenanceView(
-            now, host, hosts, dbBytes, growth, compaction, reconcile, retention, [.. DataRetention.Families.Select(f => f.Name)],
+            now, host, hosts, dbBytes, growth, compaction, attempts, telling.Count > 0 ? telling[0].Line : null, lockHeld, reconcile, retention,
+            [.. DataRetention.Families.Select(f => f.Name)],
             MaintenanceVerdict.Thresholds,
             [.. alerts.Select(a => new MaintenanceAlertLine(a.Level == AlertLevel.Urgent ? "urgent" : "warning", a.Kind, a.Subject,
                 a.Percent is { } p ? Math.Round(p, 2) : null, a.Amount is { } amount ? Math.Round(amount, 2) : null, a.Words))]);
@@ -180,6 +266,11 @@ public sealed class MaintenanceAdmin(NpgsqlDataSource dataSource)
             reader.IsDBNull(14) ? null : reader.GetString(14), null);
         return line with { DiskPercent = MaintenanceVerdict.DiskPercent(DiskOf(line), DockerOf(line)) is { } percent ? Math.Round(percent, 2) : null };
     }
+
+    private static CompactionAttemptLine AttemptOf(NpgsqlDataReader reader) => new(
+        reader.GetInt64(0), reader.GetFieldValue<DateTimeOffset>(1), reader.GetInt64(2), reader.GetString(3), reader.GetBoolean(4),
+        CompactionAttempts.WordOf(reader.GetInt16(5)), CompactionAttempts.RefusalWordOf(reader.IsDBNull(6) ? null : reader.GetInt16(6)),
+        reader.IsDBNull(7) ? null : reader.GetString(7), reader.IsDBNull(8) ? null : reader.GetInt64(8));
 
     private static HostDisk? DiskOf(HostCheckLine line) =>
         line is { DiskBytes: { } total, DiskUsedBytes: { } used, DiskFreeBytes: { } free } ? new HostDisk(total, used, free) : null;

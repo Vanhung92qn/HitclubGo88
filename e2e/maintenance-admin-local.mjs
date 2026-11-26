@@ -2,7 +2,8 @@
 // Runs e2e/maintenance-admin.mjs on this machine (docs/THIET-KE-VONG-DOI-DU-LIEU.md §7.7, step 15; nothing leaves it): a database of its own on
 // the test cluster, migrated by the real migrator (V512, V513); two nights of host reports written by the worker's own host-report — the
 // one JSON object deploy/scripts/maintenance.sh hands it, production's numbers of 26/11 — the older moved back a day; a compaction, a
-// reconciliation and a pass of each retention table on time; and the admin host behind an https origin of its own (its cookies are
+// reconciliation and a pass of each retention table on time; two attempts of the compaction by the worker's own ledger-compact (V514, §14:
+// a dry run, then a real one with nothing due); and the admin host behind an https origin of its own (its cookies are
 // __Host-), its SPA from backend/src/Platform.Admin/web/dist (npm run build first), an admin bootstrapped with a password and a TOTP made
 // for the run. The shape of e2e/bot-admin-local.mjs, without a game host.
 //
@@ -105,6 +106,19 @@ function report(night) {
   return JSON.parse(line);
 }
 
+// The compaction's attempts (V514, §14) by the worker's own command, as a person runs it on the VPS (docker exec): its one JSON line.
+function compact(...args) {
+  const ran = spawnSync('dotnet', [dll('Platform.Worker'), 'ledger-compact', ...args], {
+    encoding: 'utf8', maxBuffer: HOST_OUTPUT_LIMIT, cwd: path.dirname(dll('Platform.Worker')), env: appEnv,
+  });
+  const line = (ran.stdout ?? '').trim();
+  if (ran.status !== 0 || !line.startsWith('{"outcome"')) {
+    throw new Error(`the worker's ledger-compact failed (${ran.status}): ${(ran.stderr ?? '').slice(-1500)} ${line.slice(0, 500)}`);
+  }
+  console.log(`ledger-compact: ${line.slice(0, 200)}`);
+  return JSON.parse(line);
+}
+
 async function ready(port, pathname) {
   for (let i = 0; i < 240; i++) {
     const answered = await new Promise((resolve) => {
@@ -154,6 +168,14 @@ try {
   if (first.alerts.length !== 0 || second.alerts.length !== 0) throw new Error('production\'s numbers of 26/11 warn of something');
   // The first night a day before, and the database 10 MB smaller then: growth well under the threshold.
   sql(DATABASE, `UPDATE report.host_check SET checked_at = clock_timestamp() - interval '25 hours', db_bytes = greatest(1, db_bytes - 10000000) WHERE id = ${first.id}`);
+
+  // ---- Two attempts of the compaction, each one row: a dry run, then a real run with nothing due — done, and no run opened. Before the
+  // run seeded below: one compacted past the statistics' horizon is a violation of the books, and refuses a real compaction (it did).
+  const planned = compact('--by', 'e2e', '--dry-run');
+  const nothing = compact('--by', 'e2e');
+  if (planned.outcome !== 'planned' || nothing.outcome !== 'done') throw new Error(`ledger-compact said ${planned.outcome} then ${nothing.outcome}`);
+  const attempts = sql(DATABASE, "SELECT string_agg(format('%s %s %s %s', asked_by, dry_run::text, verdict, coalesce(run_id::text, '-')), ', ' ORDER BY id) FROM report.compaction_attempt");
+  if (attempts !== 'e2e true 5 -, e2e false 1 -') throw new Error(`the attempts written: ${attempts}`);
 
   // ---- The runs, on time: a compaction that finished last night, a clean reconciliation now, a pass of each retention table.
   sql(DATABASE, `INSERT INTO ledger.compaction_run (started_at, started_by, cutoff, finished_at, compacted_until)

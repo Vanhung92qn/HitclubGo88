@@ -5565,10 +5565,12 @@ export interface HostCheckLine {
   diskPercent: number | null
 }
 
-/** What the maintenance warns of: level, kind (disk, disk_raw, unmeasured, no_report, stale_report, compaction_stuck, compaction_stale,
- * reconcile_dirty, reconcile_failed, reconcile_stale, retention_failed, retention_stale, db_growth), what it is of (subject: a group not
- * measured — disk, docker, containers —, a table, a failure), the number it is told from (percent, amount: hours, a count, bytes a day),
- * and the server's own English words. */
+/** What the maintenance warns of: level, kind (disk, disk_raw, unmeasured, no_report, stale_report, compaction_stuck, compaction_died,
+ * compaction_stale, compaction_not_clean, compaction_refused, compaction_failed, compaction_partly, reconcile_dirty, reconcile_failed,
+ * reconcile_stale, retention_failed, retention_stale, db_growth), what it is of (subject: a group not measured — disk, docker, containers —,
+ * a table, a failure, what a compaction attempt said; for compaction_stale what it is told from, 'attempts' or — before the first —
+ * 'runs'), the number it is told from (percent, amount: hours, a count, bytes a day; for compaction_died minutes, for compaction_partly
+ * how many attempts in a row, 1 or 2), and the server's own English words. */
 export interface MaintenanceAlert {
   level: 'warning' | 'urgent'
   kind: string
@@ -5590,10 +5592,28 @@ export interface MaintenanceThresholds {
   retentionStaleHours: number
   dbGrowthWarningBytesPerDay: number
   growthLeastHours: number
+  compactionDeadAfterMinutes: number
 }
 
-/** host: the newest night that was not a dry run (what is judged); hosts: the newest reports of any kind; retention: the newest real pass
- * of each table (a dry run is never judged); retentionFamilies: every table the retention keeps. */
+/** One attempt of the ledger's compaction (report.compaction_attempt, V514; docs/THIET-KE-VONG-DOI-DU-LIEU.md §14): every attempt ends
+ * with one, run or not. refusal: why it was refused (verdict 'refused' only); why: what it said (a failure's kind, never its message);
+ * runId: its run in ledger.compaction_run, null when it compacted nothing. */
+export interface CompactionAttemptLine {
+  id: number
+  endedAt: string
+  tookMs: number
+  askedBy: string
+  dryRun: boolean
+  verdict: 'done' | 'done_not_clean' | 'refused' | 'done_partly' | 'planned' | 'failed'
+  refusal: 'lock_held' | 'books_not_clean' | null
+  why: string | null
+  runId: number | null
+}
+
+/** host: the newest night that was not a dry run (what is judged); hosts: the newest reports of any kind; compaction: the newest run;
+ * attempts: the compaction's newest attempts of any kind (a dry run, or one refused for the lock, is shown, not judged); lastJudged: the
+ * newest attempt the page judges, however far back; compactionLockHeld: whether a session holds the compaction's lock, read before the
+ * rest; retention: the newest real pass of each table (a dry run is never judged); retentionFamilies: every table the retention keeps. */
 export interface MaintenanceView {
   now: string
   host: HostCheckLine | null
@@ -5601,6 +5621,9 @@ export interface MaintenanceView {
   dbBytes: number
   dbGrowthPerDay: number | null
   compaction: { id: number; startedAt: string; startedBy: string; cutoff: string; finishedAt: string | null; compactedUntil: string | null } | null
+  attempts: CompactionAttemptLine[]
+  lastJudged: CompactionAttemptLine | null
+  compactionLockHeld: boolean
   reconcile: { id: number; ranAt: string; clean: boolean; violations: number; notices: number; failed: string | null } | null
   retention: { family: string; dryRun: boolean; rows: number; startedAt: string; finishedAt: string; ranBy: string; failed: string | null }[]
   retentionFamilies: string[]

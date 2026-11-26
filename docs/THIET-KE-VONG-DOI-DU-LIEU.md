@@ -1041,6 +1041,131 @@ lớn lên, planner có thể lật sang bắt đầu từ tài khoản như Tà
   khác (cược…) thì `t.reference_kind + 0 = <kind>` (§13.1); chỉ có đúng những giao dịch câu đọc thì bút toán qua `LATERAL … OFFSET 0` (§13.2).
 ---
 
+## 14. Kết cục lượt nén trên trang Bảo trì (V514, 26/11)
+
+Lead duyệt 26/11: A (bảng lần thử, V514) · DonePartly vàng, hai lần thử thật liền nhau thì đỏ · trang đọc `pg_locks`, không làm nhịp tim
+trong giao dịch nén.
+
+### 14.1 Vì sao
+
+- Trước V514, `LedgerCompactor.RunAsync` chỉ ghi `ledger.compaction_run` khi **có ván để nén**. Verdict (Done · DoneNotClean · DonePartly
+  · Refused · Planned) chỉ trả về cho bên gọi, nằm trong log và mã thoát của lệnh tay.
+- Trang Bảo trì (bước 15) chỉ đọc lượt mới nhất, nên:
+  - đêm không có gì để nén thành "không có lượt nén trong 26 giờ";
+  - lượt chết giữa chừng trông như đang chạy;
+  - DonePartly, DoneNotClean, Refused và lượt ném lỗi không thấy trên trang.
+
+### 14.2 Lần thử: `report.compaction_attempt`
+
+- **Mỗi lần gọi `RunAsync` kết thúc bằng ĐÚNG MỘT dòng**, đường nào cũng vậy: chạy thử, xong (có hay không có gì để nén), bị từ chối,
+  xong một phần, xong mà sổ không sạch, hỏng.
+- Cột:
+  - `ended_at`: đồng hồ của DB;
+  - `took_ms`;
+  - `asked_by`: lịch, hoặc `--by` của lệnh tay;
+  - `dry_run`;
+  - `verdict` và `refusal`, mã theo bảng dưới;
+  - `why`: tối đa 500 ký tự, không bao giờ cắt đôi một ký tự (cặp surrogate). Theo kết cục:
+    - `failed`: chỉ **loại lỗi + SQLSTATE** (`PostgresException 42501`), không bao giờ lời của lỗi;
+    - `done_partly`: lô dừng, lý do và các bàn — như log và dòng JSON của `ledger-compact` (lý do có SQLSTATE và lời của DB);
+    - `done_not_clean`: số vi phạm và vài vi phạm đầu;
+    - `refused`: lý do từ chối;
+  - `run_id`: lượt nó mở. NULL khi không nén gì.
+
+| `verdict` | Nghĩa | `refusal` |
+|---|---|---|
+| 1 `done` | nén hết phần đến hạn — hoặc không có gì đến hạn (khi đó không có `run_id`) | — |
+| 2 `done_not_clean` | đã nén, nhưng đối soát SAU nén thấy vi phạm sổ | — |
+| 3 `refused` | không đổi gì | 1 `lock_held`: lượt khác đang giữ COMPACT1 · 2 `books_not_clean`: sổ không khớp từ trước |
+| 4 `done_partly` | mọi loại ván đã nén, họ bàn bài dừng (`why` nêu lô và các bàn) | — |
+| 5 `planned` | chạy thử (chỉ khi `dry_run`) | — |
+| 6 `failed` | ném lỗi (`run_id` = lượt đã mở, nếu có) | — |
+
+- **Ghi khi nào, ở đâu** (điều kiện của lead, đường P7b):
+  - trong `finally` của `RunAsync`, sau mọi commit của lô, trước khi nhả khoá;
+  - trên **chính kết nối đang giữ khoá COMPACT1**. Không xin kết nối thứ hai khi đang giữ kết nối nén (bài học P1);
+  - một câu lệnh riêng (giao dịch riêng). Không có gì của dòng này nằm trong giao dịch nén nào;
+  - hàm `compact_rounds`, `compact_card_tables` và luồng xoá không đổi.
+- **Ghi hỏng thì chỉ log** Error `Compaction: the attempt (<verdict>) could not be written …`:
+  - không đổi verdict, không đổi mã thoát của `ledger-compact`;
+  - không che ngoại lệ gốc: `catch` giữ ngoại lệ rồi ném lại nguyên vẹn, `finally` ghi xong để nó bay tiếp; lỗi khi ghi dòng (loại nào cũng
+    vậy) chỉ vào log, không bao giờ thay ngoại lệ gốc.
+- **Không có dòng** khi:
+  - lần gọi không mở được kết nối đầu tiên: không có kết nối để ghi, lỗi bay ra như cũ;
+  - kết nối giữ khoá mất giữa lượt (DB khởi động lại, mạng): không còn kết nối để ghi (log Error);
+  - một lô hỏng mà backend của nó còn chạy trên server (client bỏ cuộc vì quá hạn, mất mạng): lô giữ dòng lượt `FOR UPDATE`, khoá ngoại
+    của dòng lần thử chờ `FOR KEY SHARE` trên đúng dòng đó tới hết `lock_timeout` của vai, rồi bỏ (log Error);
+  - mọi trường hợp trên: `CompactionSummary.AttemptRecorded` = false. Ở lịch, log Error nói lý do; **lệnh tay** không có log (stdout chỉ
+    mang dòng JSON) nên in một dòng stderr `…its row of report.compaction_attempt could not be written…` — kết quả và mã thoát không đổi.
+- **Bị huỷ** (worker dừng giữa lượt, ví dụ deploy lúc 04:30): ghi `failed` với `OperationCanceledException` (hay `TaskCanceledException` nếu
+  đang nghỉ giữa hai lô) — dòng vẫn được ghi dù token của lần thử đã huỷ. Trang đỏ tới lần thật sau, kèm `compaction_died` nếu lượt đã mở.
+  VAN-HANH đã dặn không deploy trong 04:30–05:00.
+- **Vai `compaction_reporter`:**
+  - NOLOGIN, hạ quyền tường minh; kiểm thành viên hai chiều (có thì migration dừng, không tự gỡ);
+  - chỉ có INSERT các cột của lần thử và SELECT `id`, không quyền nào trên `ledger.*`. Khoá ngoại tới `ledger.compaction_run` được kiểm
+    bằng quyền của chủ bảng được tham chiếu, không bằng quyền vai này;
+  - không có cả USAGE trên schema `ledger`: một hàm ledger mà PUBLIC chạy được cũng ngoài tầm của nó;
+  - hàm `report.record_compaction_attempt`: SECURITY DEFINER, `search_path` cố định, REVOKE PUBLIC, EXECUTE chỉ cho `platform_app` (vai
+    worker chạy nén). `platform_app` cũng là vai của API và game host, như với `report.record_host_check` (V512): tách ra cần một vai đăng
+    nhập riêng cho worker — chưa làm. `backoffice_app` chỉ SELECT bảng.
+
+### 14.3 Trang xét gì
+
+- **Lần thử được xét** = lần thật (không `dry_run`) và không bị từ chối vì khoá. Trang đọc hai lần được xét mới nhất (lần mới nhất cũng
+  được trả về trang: `lastJudged`, dù nó cũ hơn 14 dòng đang hiện).
+  - Lần chạy thử và lần bị từ chối vì khoá được liệt kê ("không xét"), không đỏ, không vàng.
+  - Chúng cũng không được tính là "nén đã chạy": nếu một lần chạy thử, hay một lượt treo trước khi mở lượt, giữ khoá chặn lịch thì sau 26
+    giờ trang vẫn đỏ.
+
+| Kind | Mức | Khi nào |
+|---|---|---|
+| `compaction_not_clean` | đỏ | lần được xét mới nhất `done_not_clean` |
+| `compaction_refused` | đỏ | lần được xét mới nhất bị từ chối vì sổ không khớp |
+| `compaction_failed` | đỏ | lần được xét mới nhất `failed` |
+| `compaction_partly` | vàng — đỏ khi lần được xét trước nó cũng `done_partly` | lần được xét mới nhất `done_partly` |
+| `compaction_stale` | đỏ | lần được xét mới nhất cũ hơn 26 giờ (`subject` `attempts`). Trước lần được xét đầu tiên: lượt (`compaction_run`) mới nhất bắt đầu quá 26 giờ, như bước 15 (`subject` `runs`) |
+| `compaction_died` | đỏ | lượt mới nhất chưa xong, không phiên nào giữ COMPACT1, bắt đầu quá 2 phút |
+| `compaction_stuck` | đỏ | lượt mới nhất chưa xong, có phiên giữ COMPACT1, quá 1 giờ |
+
+- **Khoá COMPACT1** (`pg_locks`: advisory, `classid` = nửa cao, `objid` = nửa thấp của khoá bigint, `objsubid` 1, đúng DB, `granted`):
+  - đọc **TRƯỚC** snapshot của trang: lượt xong commit `finish` rồi mới nhả khoá, nên lượt vừa xong không bao giờ bị đọc nhầm là "đã chết";
+  - lượt mở sau lần đọc khoá trẻ hơn 2 phút, được biên `CompactionDeadAfter` che.
+- **Lượt chết giữa chừng:** dòng `compaction_run` mãi `finished_at` NULL. Cảnh báo hết khi lượt sau mở lượt mới (trên prod đêm nào cũng có
+  ván để nén).
+- **Mã:**
+  - ghi: `CompactionAttempts` (mã và lời);
+  - lý do từ chối: `CompactionRefusalKind` (`CompactionSummary.RefusedFor`);
+  - xét: `MaintenanceVerdict.OfCompaction`;
+  - đọc: `MaintenanceAdmin` (`Attempts`, `CompactionLockHeld`, `CompactionLockHeldSql`);
+  - trang: `Maintenance.tsx` (thẻ "Các lần nén gần đây"; lần không xét hiện màu mờ, kể cả chạy thử hỏng).
+
+### 14.4 Kiểm chứng
+
+- **PG thật:**
+  - `CompactionAttemptTests`:
+    - mỗi đường một dòng đúng: chạy thử, xong có lượt, xong không có gì, từ chối vì khoá (cả thật lẫn chạy thử), từ chối vì sổ, xong một
+      phần;
+    - ném giữa chừng ⇒ một dòng `failed` (`PostgresException 42501`, `run_id`) VÀ lời gọi ném đúng ngoại lệ cũ, khoá đã nhả;
+    - bên gọi huỷ sau lô đầu ⇒ một dòng `failed`, ngoại lệ huỷ bay ra, khoá đã nhả;
+    - trigger riêng của bài: dòng của đường thành công, đường hỏng và đường huỷ đều do **phiên đang giữ COMPACT1** ghi;
+    - thứ trình điều khiển không chịu gửi (một nửa cặp surrogate trong `--by`: lỗi bộ mã hoá, không phải lỗi DB) ⇒ log, kết quả đứng
+      nguyên — bài của catch-all;
+    - khối kiểm thành viên của V514 chạy lại trong giao dịch có cấp quyền một chiều rồi rollback: từ chối cả hai chiều;
+    - mỗi nửa CHECK có một dòng chỉ nó từ chối;
+    - ghi hỏng ⇒ verdict và mã thoát giữ nguyên (0 rồi 3), log Error. Ném + ghi hỏng ⇒ vẫn ném ngoại lệ gốc;
+    - vai: cờ, thành viên, quyền ledger, hàm, CHECK, khoá ngoại;
+  - `MaintenanceVerdictTests`: từng ngưỡng ở mép;
+  - `MaintenanceEndpointTests`: host admin thật, `backoffice_app` đọc `pg_locks`:
+    - một phiên ở DB khác của cụm giữ COMPACT1 suốt bài: trang chỉ xét khoá của DB mình;
+    - lượt xong (commit `finish`, rồi nhả khoá) trong lúc trang bị giữ sau snapshot: trang nói đúng điều nó thấy — chưa xong, khoá đang
+      giữ — không báo "đã chết". Đọc khoá sau snapshot thì bài này đỏ.
+- **e2e trang thật** (`e2e/maintenance-admin-local.mjs`):
+  - hai lần `ledger-compact` thật của worker (chạy thử, không có gì để nén) được liệt kê;
+  - một lượt chưa xong: còn phiên psql giữ khoá thì "đang có phiên giữ", phiên bị kết thúc thì đỏ "đã chết giữa chừng".
+- **Đột biến:** ghi ở `docs/NHAT-KY.md` (26/11).
+
+---
+
 ## Phụ lục A. Lệnh đo (chạy lại được, chỉ đọc)
 
 ```bash

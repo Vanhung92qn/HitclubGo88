@@ -3,6 +3,101 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-26 — Vòng đời dữ liệu: kết cục mỗi lần nén P7b thấy được trên trang Bảo trì (`report.compaction_attempt`, V514)
+
+**Việc:** trước V514 trang "Bảo trì" chỉ thấy lượt nén có ván để nén (`ledger.compaction_run`). Hệ quả:
+- đêm không có gì để nén thành "không có lượt nén trong 26 giờ";
+- lượt chết giữa chừng trông như đang chạy;
+- DonePartly, DoneNotClean, Refused và lượt ném lỗi chỉ có trong log.
+
+Lead duyệt A (bảng lần thử): DonePartly vàng, hai lần thật liền nhau thì đỏ; trang đọc `pg_locks`; không nhịp tim trong giao dịch nén. Thiết
+kế: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §14.
+
+**Tệp:**
+- `V514_compaction_attempt.sql` (EF `20261125114000_CompactionAttempt`): vai NOLOGIN `compaction_reporter`, bảng `report.compaction_attempt`,
+  hàm `report.record_compaction_attempt`.
+- `LedgerCompactor.RunAsync`: `finally` ghi dòng trên kết nối giữ khoá (thân cũ chuyển sang `RunLockedAsync`, không đổi gì khác);
+  `CompactionAttempts.cs` (mã, lời); `CompactionSummary.RefusedFor`.
+- `MaintenanceVerdict.OfCompaction`; `MaintenanceAdmin` (lần thử, khoá đọc trước snapshot); `Maintenance.tsx` (thẻ "Các lần nén gần
+  đây"), `api.ts`, `maintenance.css`.
+- Bài: `CompactionAttemptTests` (mới), `MaintenanceVerdictTests`, `MaintenanceEndpointTests`, `LiveMigrationTests`; e2e
+  `maintenance-admin*.mjs`.
+
+**Nghiệp vụ đổi gì:**
+- Mỗi lần gọi nén ghi đúng một dòng: chạy thử, xong (có/không có gì để nén), từ chối (khoá / sổ), xong một phần, xong mà sổ không sạch,
+  hỏng.
+- Trang xét lần thật không bị từ chối vì khoá. Đỏ: hỏng · từ chối vì sổ · sổ không sạch sau nén · hai lần liền xong một phần · không lần
+  nào trong 26 giờ · lượt chưa xong mà không ai giữ khoá quá 2 phút. Vàng: xong một phần.
+- Hàm nén, luồng xoá, mã thoát `ledger-compact`: không đổi.
+
+**Cạm bẫy và đánh đổi:**
+- Ghi trong `finally` mà không che ngoại lệ gốc: `catch` giữ rồi `throw;`. Lỗi khi ghi (mọi loại) chỉ vào log — `catch` bắt hết, có lý do,
+  vì ném trong `finally` sẽ thay ngoại lệ gốc.
+- Khoá đọc TRƯỚC snapshot của trang: lượt xong commit `finish` rồi mới nhả khoá ⇒ không đọc nhầm "đã chết".
+- Lần bị từ chối vì khoá không đỏ, nhưng cũng không tính là "nén đã chạy": nếu một lần chạy thử, hay một lượt treo trước khi mở lượt, giữ
+  khoá chặn lịch thì sau 26 giờ trang vẫn đỏ.
+- Lệnh tay không có log provider (stdout chỉ mang dòng JSON): ghi hỏng ở lệnh tay báo bằng một dòng stderr (vòng 2, dưới).
+- e2e: lượt nén giả seed sẵn (nén vượt mốc thống kê) làm sổ không khớp ⇒ `ledger-compact` thật bị từ chối — đúng hành vi; bộ chạy nén
+  thật trước khi seed.
+- e2e: backend đang `pg_sleep` không biết client đã đi ⇒ khoá chỉ nhả khi phiên bị kết thúc từ phía server (`pg_terminate_backend`).
+- Phép kiểm "không quyền trên ledger": planner không giữ thứ tự `WHERE` ⇒ `has_sequence_privilege` từng bị gọi trên một bảng. Mỗi hàm
+  quyền đặt trong `CASE` theo loại quan hệ.
+
+**Soát đối kháng vòng 1** (agent đọc diff, không chạy gì): 7 điều kiện của lead đạt về mã; 1 lỗi bài, 2 rủi ro, 6 điểm nhỏ.
+- LỖI (bài + e2e): câu kiểm COMPACT1 không lọc theo DB. Các lớp bài nén chạy song song ở DB khác ⇒ `Assert.False(LockHeldAsync)` đỏ chập
+  chờn. Tệ hơn: e2e `pg_terminate_backend` giết phiên giữ COMPACT1 ở MỌI DB của cụm test dùng chung ⇒ lọc theo DB hiện tại, ở cả hai.
+- Khoảng trống bài:
+  - không bài nào huỷ giữa lượt (ghi bằng token đã huỷ thì mất dòng mà vẫn xanh) ⇒ thêm bài huỷ sau lô đầu;
+  - trigger "phiên giữ khoá" chỉ phủ đường thành công ⇒ phủ cả đường hỏng và đường huỷ;
+  - vai: hàm ledger có EXECUTE mặc định của PUBLIC không lộ qua `aclexplode` ⇒ thêm "không có USAGE trên schema ledger".
+- SPA:
+  - "lần thật gần nhất" lấy từ 14 dòng đang hiện ⇒ server trả `lastJudged`;
+  - lần không xét (chạy thử hỏng) vẫn hiện đỏ ⇒ màu mờ;
+  - lời "cũ" không tách nhánh trước/sau V514 ⇒ `Subject` `attempts` / `runs`.
+- `Cut` có thể tách đôi cặp surrogate (UTF-8 hỏng ⇒ mất dòng) ⇒ sửa, có bài.
+- Tài liệu: trường hợp không có dòng (khoá ngoại chờ `FOR KEY SHARE` trên dòng lượt một lô treo còn giữ `FOR UPDATE`, hết
+  `lock_timeout`); `why` của `done_partly` mang lời của DB như log; `TaskCanceledException`; `platform_app` dùng chung với API/host như V512.
+- Giữ, chuyển lead: (a) sau một lần bị từ chối vì khoá, cảnh báo "cũ" vẫn bật 26 giờ sau lần thật trước (chạy thử hay lượt treo giữ khoá
+  lúc 04:30); (b) huỷ giữa lượt (deploy lúc 04:30) ghi `failed`, đỏ tới lần sau.
+
+**Soát đối kháng vòng 2** (agent mới, soi chính bản vá vòng 1): bản vá đúng; không lỗi chặn; 5 khoảng trống bài, 1 rủi ro, 3 điểm nhỏ.
+- Thêm bài (mỗi bài có đột biến chứng minh nó đỏ):
+  - bộ lọc DB của `CompactionLockHeldSql`: một phiên ở DB khác của cụm giữ COMPACT1 suốt bài;
+  - khối kiểm thành viên hai chiều của V514: chạy lại trong giao dịch có cấp quyền rồi rollback, như bài V491;
+  - đọc khoá TRƯỚC snapshot: trang bị giữ sau snapshot (khoá `report.retention_run`), lượt xong rồi nhả khoá — trang không báo "đã
+    chết";
+  - mỗi nửa CHECK có một dòng chỉ nó từ chối (chạy thử xong · chạy thử xong một phần · từ chối mà có lượt);
+  - catch-all: `--by` mang nửa cặp surrogate ⇒ Npgsql ném lỗi bộ mã hoá (không phải `NpgsqlException`) ⇒ log, kết quả đứng nguyên.
+- RỦI RO sửa: lệnh tay không có log provider ⇒ ghi hỏng thì im lặng hoàn toàn ⇒ `CompactionSummary.AttemptRecorded`, lệnh in một dòng
+  stderr. `RunAsync` giữ kết quả trong biến, trả sau `finally`; kết quả, mã thoát và ngoại lệ không đổi.
+- Điểm nhỏ: lời V514 ("không khoá gì") ⇒ khoá ngoại giữ SHARE ROW EXCLUSIVE một thoáng trên `ledger.compaction_run` (deploy ngoài
+  04:30–05:00); thêm "mất kết nối giữ khoá" vào danh sách không có dòng; mục NHAT-KY này.
+
+**Kiểm (mã cuối):**
+- build `--no-incremental` cả solution: 0 cảnh báo;
+- Ledger 178/178: mọi lớp `Compaction*` (vì `RunAsync` đổi) + `MaintenanceVerdictTests`, `LiveMigrationTests`, `HostCheckTests`;
+- Admin 16/16 · Architecture 80/80 · SPA build;
+- e2e trang thật 19/19: hai `ledger-compact` thật (chạy thử; thật, không có gì để nén) được liệt kê; một lượt chưa xong — phiên psql giữ
+  khoá thì "đang có phiên giữ", phiên bị kết thúc thì đỏ "đã chết giữa chừng".
+
+**Đột biến trên mã cuối** (mỗi tệp khôi phục bằng ghi mới; lượt xanh cuối build `--no-incremental`), 33/33 đỏ:
+- ghi dòng (bài `CompactionAttemptTests`):
+  - bỏ ghi ở đường bị từ chối · ghi bằng kết nối thứ hai của bể · nhả khoá trước rồi mới ghi ⇒ bài trigger "phiên giữ khoá" đỏ ở cả ba
+    đường;
+  - bọc ngoại lệ gốc · quên ngoại lệ gốc · hàm ghi ném lại lỗi · catch chỉ bắt lỗi Npgsql (như bản đầu) ⇒ bài ném giữa chừng, bài huỷ,
+    bài "trình điều khiển không chịu gửi" đỏ;
+  - không ghi lần bị huỷ · `AttemptRecorded` luôn true · DonePartly ghi thành Done · từ chối vì sổ ghi thành vì khoá · cắt tách cặp
+    surrogate.
+- trang (bài `MaintenanceVerdictTests` + `MaintenanceEndpointTests`):
+  - bỏ cảnh báo DonePartly · không bao giờ "hai lần liền" · từ chối vì sổ im lặng · bỏ kiểm khoá · bỏ "cũ" theo lần thử · chủ thể "cũ"
+    sai nhánh;
+  - xét cả chạy thử · xét cả lần bị từ chối vì khoá · khoá không bao giờ giữ (`objsubid` 2) · `lastJudged` rỗng · khoá của mọi DB ·
+    đọc khoá sau snapshot.
+- V514 (bài vai, hàm, CHECK):
+  - bỏ REVOKE PUBLIC · SELECT cả bảng · cấp một quyền ledger · LOGIN · bỏ nửa CHECK chạy thử · bỏ nửa CHECK từ chối · CHECK lượt nhận
+    mọi kết cục;
+  - hàm INVOKER (9 bài đỏ) · kiểm thành viên một chiều.
+
 ## 2026-11-26 — Đối soát: CardSittingPaysBackItsChips (R3) đọc bút toán theo từng buy-in/cash-out — rào `LATERAL … OFFSET 0`
 
 **Việc:** kiểm tra R3 của ví bàn (lần ngồi đã kết trả lại đúng chip đã mua và đã thắng) tốn 3,5–8,7 s mỗi lượt trên prod, vế `transfers`

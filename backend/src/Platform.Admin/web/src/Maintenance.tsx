@@ -3,8 +3,9 @@ import * as api from './api'
 import './maintenance.css'
 
 // Hệ thống › Bảo trì (docs/THIET-KE-VONG-DOI-DU-LIEU.md §7.7, §7.8, step 15; the owner chose this page as the alert channel, Q9): what the
-// VPS's nightly maintenance saw (deploy/scripts/maintenance.sh → report.host_check), the database's size, and the newest runs of the
-// ledger's compaction (P7b), the reconciliation and the data retention — with what they warn of. The thresholds, like the verdict, are the
+// VPS's nightly maintenance saw (deploy/scripts/maintenance.sh → report.host_check), the database's size, the ledger's compaction (P7b:
+// its newest run and its attempts, report.compaction_attempt — §14), and the newest runs of the reconciliation and the data retention —
+// with what they warn of. The thresholds, like the verdict, are the
 // server's (MaintenanceVerdict, handed over in the view): the page draws and words them, it never holds its own. Times in Vietnam's, as
 // the schedules are told. Read again every minute; a read that fails says so above everything. Classes all mt-prefixed: the SPA's CSS is
 // global.
@@ -54,6 +55,38 @@ function minutes(from: string, to: string | null): string {
 
 const dockerMeasured = (host: api.HostCheckLine | null): boolean => host !== null && !host.unmeasured.includes('docker')
 
+function took(ms: number): string {
+  const seconds = Math.round(ms / 1000)
+  return seconds < 120 ? `${seconds} giây` : `${Math.round(seconds / 60)} phút`
+}
+
+// An attempt the page judges (§14): a dry run, or one refused because another held the lock, is shown, not judged.
+const judged = (a: api.CompactionAttemptLine): boolean => !a.dryRun && a.refusal !== 'lock_held'
+
+type VerdictTone = 'ok' | 'warning' | 'urgent' | 'muted'
+
+// What an attempt ended with, in the page's words, and how loud it is (as the server judges it: done partly is a warning).
+function verdictOf(a: api.CompactionAttemptLine): { words: string; tone: VerdictTone } {
+  switch (a.verdict) {
+    case 'done':
+      return { words: a.runId === null ? 'xong — không có gì để nén' : 'xong', tone: 'ok' }
+    case 'done_not_clean':
+      return { words: 'xong, sổ không sạch sau đó', tone: 'urgent' }
+    case 'refused':
+      return a.refusal === 'lock_held'
+        ? { words: 'từ chối — lượt khác đang giữ khoá', tone: 'muted' }
+        : { words: 'từ chối — sổ không sạch trước đó', tone: 'urgent' }
+    case 'done_partly':
+      return { words: 'xong một phần — họ bàn bài dừng', tone: 'warning' }
+    case 'planned':
+      return { words: 'chạy thử', tone: 'muted' }
+    case 'failed':
+      return { words: 'hỏng', tone: 'urgent' }
+    default:
+      return { words: a.verdict, tone: 'muted' }
+  }
+}
+
 // What an alert says, in the page's words: the server says which (kind, subject), the number it is told from (percent, amount), and the
 // thresholds; the page only words them.
 function alertWords(alert: api.MaintenanceAlert, view: api.MaintenanceView): string {
@@ -74,9 +107,26 @@ function alertWords(alert: api.MaintenanceAlert, view: api.MaintenanceView): str
     case 'stale_report':
       return `Báo cáo máy gần nhất đã ${decimal(amount)} giờ (quá ${decimal(t.reportStaleHours)} giờ; không tính lượt chạy thử): xem cron của user deploy và worker.`
     case 'compaction_stuck':
-      return `Lượt nén sổ cái (P7b) gần nhất đã chạy ${decimal(amount)} giờ mà chưa xong (đang chạy, hoặc đã chết giữa chừng).`
+      return `Lượt nén sổ cái (P7b) gần nhất đã chạy ${decimal(amount)} giờ mà chưa xong, và vẫn có phiên giữ khoá nén: đang chạy, hoặc treo.`
+    case 'compaction_died':
+      // amount: minutes (it is told from 2 minutes on).
+      return `Lượt nén sổ cái (P7b) gần nhất bắt đầu ${amount < 90 ? `${decimal(amount, 0)} phút` : `${decimal(amount / 60, 1)} giờ`} trước, chưa xong, và không phiên nào giữ khoá nén: đã chết giữa chừng. Xem log worker; lượt nén sau mở lượt mới.`
     case 'compaction_stale':
-      return `Không có lượt nén sổ cái (P7b) nào bắt đầu trong ${decimal(t.compactionStaleHours)} giờ qua (lịch 04:30; đêm không có gì để nén cũng không ghi lượt).`
+      if (alert.amount === null) return 'Nén sổ cái (P7b) chưa chạy lần nào.'
+      // Before the first real attempt is written (V514), the server tells the age from the runs, as step 15 did.
+      return alert.subject === 'runs'
+        ? `Không có lượt nén sổ cái (P7b) nào bắt đầu trong ${decimal(t.compactionStaleHours)} giờ qua (đã ${decimal(amount)} giờ; lịch 04:30). Chưa có lần nén thật nào được ghi: đêm không có gì để nén cũng không mở lượt.`
+        : `Không có lần nén sổ cái (P7b) thật nào trong ${decimal(t.compactionStaleHours)} giờ qua (đã ${decimal(amount)} giờ; lịch 04:30). Lần chạy thử và lần bị từ chối vì lượt khác đang giữ khoá không tính.`
+    case 'compaction_not_clean':
+      return `Lần nén gần nhất xong, nhưng đối soát sau nó không sạch: xem ngay mục đối soát và log worker (${alert.subject ?? '—'}).`
+    case 'compaction_refused':
+      return `Lần nén gần nhất bị từ chối vì sổ không sạch trước khi nén (không nén gì): xem mục đối soát (${alert.subject ?? '—'}).`
+    case 'compaction_failed':
+      return `Lần nén gần nhất hỏng (${alert.subject ?? 'lỗi'}): xem log worker.`
+    case 'compaction_partly':
+      return amount >= 2
+        ? `Hai lần nén thật gần nhất đều chỉ xong một phần: họ bàn bài dừng cả hai lần (${alert.subject ?? '—'}).`
+        : `Lần nén gần nhất chỉ xong một phần: họ bàn bài dừng (${alert.subject ?? '—'}). Lần thật sau cũng vậy thì thành cần xử lý ngay.`
     case 'reconcile_dirty':
       return `Lượt đối soát gần nhất không sạch: ${amount} vi phạm.`
     case 'reconcile_failed':
@@ -214,10 +264,21 @@ function DatabaseCard({ view }: { view: api.MaintenanceView }) {
   )
 }
 
+const COMPACTION_KINDS = [
+  'compaction_stuck',
+  'compaction_died',
+  'compaction_stale',
+  'compaction_not_clean',
+  'compaction_refused',
+  'compaction_failed',
+  'compaction_partly',
+]
+
 function RunsCard({ view }: { view: api.MaintenanceView }) {
   const c = view.compaction
   const r = view.reconcile
-  const level = levelOf(view.alerts, ['compaction_stuck', 'compaction_stale', 'reconcile_dirty', 'reconcile_failed', 'reconcile_stale'])
+  const last = view.lastJudged
+  const level = levelOf(view.alerts, [...COMPACTION_KINDS, 'reconcile_dirty', 'reconcile_failed', 'reconcile_stale'])
   return (
     <section className={`mt-card ${level === 'ok' ? '' : level}`}>
       <h3 className="mt-h3">
@@ -225,15 +286,63 @@ function RunsCard({ view }: { view: api.MaintenanceView }) {
         <Level level={level} />
       </h3>
       <dl className="mt-facts">
-        <div><dt>Nén P7b gần nhất</dt><dd>{c ? ago(c.startedAt, view.now) : 'chưa lần nào'}</dd></div>
+        <div><dt>Lần nén thật gần nhất</dt><dd>{last ? `${verdictOf(last).words} · ${ago(last.endedAt, view.now)}` : 'chưa lần nào'}</dd></div>
+        <div><dt>Lượt nén gần nhất</dt><dd>{c ? ago(c.startedAt, view.now) : 'chưa lần nào'}</dd></div>
         <div><dt>Thời gian</dt><dd>{c ? minutes(c.startedAt, c.finishedAt) : '—'}</dd></div>
         <div><dt>Mốc nén</dt><dd>{c ? when(c.cutoff) : '—'}</dd></div>
-        <div><dt>Người chạy</dt><dd className="mt-mono">{c ? c.startedBy : '—'}</dd></div>
+        <div><dt>Khoá nén</dt><dd>{view.compactionLockHeld ? 'đang có phiên giữ' : 'không ai giữ'}</dd></div>
         <div><dt>Đối soát gần nhất</dt><dd>{r ? ago(r.ranAt, view.now) : 'chưa lần nào'}</dd></div>
         <div><dt>Kết quả</dt><dd>{r ? (r.failed ? `không chạy được (${r.failed})` : r.clean ? 'sạch' : `${r.violations} vi phạm`) : '—'}</dd></div>
         <div><dt>Thông báo</dt><dd>{r ? r.notices : '—'}</dd></div>
       </dl>
-      <p className="mt-hint">Lượt nén chỉ xong một phần (họ bàn bài dừng) chỉ có trong log của worker, chưa hiện ở đây.</p>
+      <p className="mt-hint">
+        Một lượt chỉ mở khi có gì để nén; mọi lần nén — kể cả đêm không có gì để nén, lần bị từ chối, lần hỏng — đều ghi một lần thử (bảng
+        bên dưới).
+      </p>
+    </section>
+  )
+}
+
+function AttemptsCard({ view }: { view: api.MaintenanceView }) {
+  return (
+    <section className="mt-card">
+      <h3 className="mt-h3">Các lần nén gần đây ({view.attempts.length} lần mới nhất, kể cả chạy thử và chạy tay)</h3>
+      {view.attempts.length === 0 ? (
+        <p className="mt-dim">Chưa có lần nén nào được ghi (bảng có từ V514).</p>
+      ) : (
+        <div className="mt-scroll">
+          <table className="mt-table">
+            <thead>
+              <tr>
+                <th>Kết thúc</th>
+                <th>Kết cục</th>
+                <th className="num">Thời gian</th>
+                <th>Người chạy</th>
+                <th className="num">Lượt</th>
+                <th>Ghi chú</th>
+              </tr>
+            </thead>
+            <tbody>
+              {view.attempts.map((a) => {
+                const verdict = verdictOf(a)
+                // One the page does not judge is never coloured as if it were: a dry run that failed is not red.
+                const tone: VerdictTone = judged(a) ? verdict.tone : 'muted'
+                const note = [a.dryRun ? 'chạy thử' : '', judged(a) ? '' : 'không xét', a.why ?? ''].filter(Boolean).join(' · ')
+                return (
+                  <tr key={a.id}>
+                    <td>{when(a.endedAt)}</td>
+                    <td><span className={`mt-verdict ${tone}`}>{verdict.words}</span></td>
+                    <td className="num">{took(a.tookMs)}</td>
+                    <td className="mt-mono">{a.askedBy}</td>
+                    <td className="num">{a.runId ?? '—'}</td>
+                    <td className="mt-dim mt-why" title={a.why ?? undefined}>{note || '—'}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
   )
 }
@@ -399,9 +508,12 @@ export default function MaintenancePage({ onExpired }: { onExpired: () => void }
             Bảo trì chạy mỗi đêm 04:00 (giờ VN) trên máy chủ: đo ổ và Docker, dọn container chụp có nhãn platform.scratch=1 quá 7 ngày (tối
             đa 10 mỗi đêm), không đụng build cache và ảnh. Cần xử lý ngay: ổ (trừ build cache lấy lại được) quá {decimal(t.diskUrgentPercent)} %
             hay ổ thật quá {decimal(t.diskRawUrgentPercent)} %; báo cáo máy cũ hơn {decimal(t.reportStaleHours)} giờ; lượt nén chưa xong sau{' '}
-            {decimal(t.compactionStuckHours)} giờ hay không có lượt nào trong {decimal(t.compactionStaleHours)} giờ; đối soát bẩn hay cũ hơn{' '}
-            {decimal(t.reconcileStaleMinutes)} phút. Cần xem: ổ quá {decimal(t.diskWarningPercent)} %; một lượt dọn hỏng hay cũ hơn{' '}
-            {decimal(t.retentionStaleHours)} giờ; CSDL tăng quá {gb(t.dbGrowthWarningBytesPerDay)}/ngày. Lượt chạy thử được liệt kê, không được xét.
+            {decimal(t.compactionStuckHours)} giờ, hay đã chết (chưa xong, không ai giữ khoá nén, quá {decimal(t.compactionDeadAfterMinutes)}{' '}
+            phút); lần nén thật gần nhất hỏng, bị từ chối vì sổ bẩn, hay xong mà sổ không sạch; hai lần nén thật liền nhau chỉ xong một phần;
+            không có lần nén thật nào trong {decimal(t.compactionStaleHours)} giờ; đối soát bẩn hay cũ hơn {decimal(t.reconcileStaleMinutes)}{' '}
+            phút. Cần xem: ổ quá {decimal(t.diskWarningPercent)} %; lần nén thật gần nhất chỉ xong một phần (họ bàn bài dừng); một lượt dọn
+            hỏng hay cũ hơn {decimal(t.retentionStaleHours)} giờ; CSDL tăng quá {gb(t.dbGrowthWarningBytesPerDay)}/ngày. Lượt chạy thử, và lần
+            nén bị từ chối vì một lượt khác đang giữ khoá, được liệt kê, không được xét.
           </p>
         )}
       </section>
@@ -413,6 +525,7 @@ export default function MaintenancePage({ onExpired }: { onExpired: () => void }
             <RunsCard view={view} />
             <RetentionCard view={view} />
           </div>
+          <AttemptsCard view={view} />
           <HostsCard view={view} />
         </>
       )}

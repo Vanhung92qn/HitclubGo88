@@ -1,4 +1,5 @@
 using System.Globalization;
+using Platform.Infrastructure.Ledger.Compaction;
 using Platform.Infrastructure.Retention;
 
 namespace Platform.Infrastructure.Maintenance;
@@ -19,20 +20,28 @@ public enum AlertLevel
 public sealed record MaintenanceAlert(AlertLevel Level, string Kind, string Words, double? Percent = null, string? Subject = null, double? Amount = null);
 
 /// <summary>What the page's alerts are told from (<see cref="MaintenanceVerdict.OfPage"/>): the database's clock — every row they read was
-/// stamped by it —, the newest host report, the newest runs, and how fast the database grows.</summary>
+/// stamped by it —, the newest host report, the newest runs, and how fast the database grows. Of the compaction (§14): the two newest real
+/// attempts that were not refused for the lock (<see cref="TellingAttempts"/>, newest first: what the compaction last did — a dry run is not
+/// one, and two runs that met say nothing of it), and whether a session holds its advisory lock (<see cref="CompactionLockHeld"/>: read
+/// before the rest, null when not known).</summary>
 public sealed record MaintenanceFacts(
     DateTimeOffset Now,
     MaintenanceHost? Host,
     MaintenanceCompaction? Compaction,
     MaintenanceReconcile? Reconcile,
     IReadOnlyList<MaintenanceRetention> Retention,
-    long? DbGrowthPerDay);
+    long? DbGrowthPerDay,
+    IReadOnlyList<MaintenanceAttempt>? TellingAttempts = null,
+    bool? CompactionLockHeld = null);
 
 /// <summary>The newest host report: when, what it measured, and whether the labelled containers could be listed.</summary>
 public sealed record MaintenanceHost(DateTimeOffset CheckedAt, HostDisk? Disk, HostDocker? Docker, bool ContainersListed = true);
 
 /// <summary>The ledger compaction's newest run: not finished while <see cref="FinishedAt"/> is null.</summary>
 public sealed record MaintenanceCompaction(DateTimeOffset StartedAt, DateTimeOffset? FinishedAt);
+
+/// <summary>One attempt of the compaction as report.compaction_attempt keeps it (V514; codes: <see cref="Ledger.Compaction.CompactionAttempts"/>).</summary>
+public sealed record MaintenanceAttempt(DateTimeOffset EndedAt, short Verdict, short? Refusal, string? Why);
 
 /// <summary>The reconciliation's newest run.</summary>
 public sealed record MaintenanceReconcile(DateTimeOffset RanAt, bool Clean, int Violations, string? Failed);
@@ -52,7 +61,8 @@ public sealed record MaintenanceThresholds(
     double ReconcileStaleMinutes,
     double RetentionStaleHours,
     long DbGrowthWarningBytesPerDay,
-    double GrowthLeastHours);
+    double GrowthLeastHours,
+    double CompactionDeadAfterMinutes);
 
 /// <summary>
 /// The thresholds of the maintenance (docs/THIET-KE-VONG-DOI-DU-LIEU.md §7.7) — in one place, for the worker's <c>host-report</c> (what it
@@ -165,8 +175,15 @@ public static class MaintenanceVerdict
     /// <summary>A compaction run started longer ago than this and not finished: stuck (a night's run takes minutes).</summary>
     public static readonly TimeSpan CompactionStuck = TimeSpan.FromHours(1);
 
-    /// <summary>No compaction run started within this: the 04:30 schedule did not run.</summary>
+    /// <summary>No real compaction attempt that ran within this — not a dry run, not one refused for the lock (before the first: no run started
+/// within it): the 04:30 schedule did not run, or did not get to.</summary>
     public static readonly TimeSpan CompactionStale = TimeSpan.FromHours(26);
+
+    /// <summary>
+    /// A run not finished, started longer ago than this, and no session holds the advisory lock COMPACT1: it stopped mid-way. A run takes
+    /// the lock before it opens its row, so a run just opened is no younger than its lock — the margin is for the page's two reads.
+    /// </summary>
+    public static readonly TimeSpan CompactionDeadAfter = TimeSpan.FromMinutes(2);
 
     /// <summary>No reconciliation within this: it runs every 5 minutes, so two have been missed.</summary>
     public static readonly TimeSpan ReconcileStale = TimeSpan.FromMinutes(15);
@@ -183,7 +200,18 @@ public static class MaintenanceVerdict
     public const string NoReportKind = "no_report";
     public const string StaleReportKind = "stale_report";
     public const string CompactionStuckKind = "compaction_stuck";
+
+    /// <summary>What a <see cref="CompactionStaleKind"/> is told from: the attempts that tell (V514), or — before the first — the runs.</summary>
+    public const string StaleByAttempts = "attempts";
+
+    /// <summary>See <see cref="StaleByAttempts"/>.</summary>
+    public const string StaleByRuns = "runs";
     public const string CompactionStaleKind = "compaction_stale";
+    public const string CompactionDiedKind = "compaction_died";
+    public const string CompactionNotCleanKind = "compaction_not_clean";
+    public const string CompactionRefusedKind = "compaction_refused";
+    public const string CompactionFailedKind = "compaction_failed";
+    public const string CompactionPartlyKind = "compaction_partly";
     public const string ReconcileFailedKind = "reconcile_failed";
     public const string ReconcileDirtyKind = "reconcile_dirty";
     public const string ReconcileStaleKind = "reconcile_stale";
@@ -194,7 +222,88 @@ public static class MaintenanceVerdict
     /// <summary>The thresholds above, as a page is handed them.</summary>
     public static MaintenanceThresholds Thresholds { get; } = new(
         DiskWarningPercent, DiskUrgentPercent, DiskRawUrgentPercent, ReportStale.TotalHours, CompactionStuck.TotalHours, CompactionStale.TotalHours,
-        ReconcileStale.TotalMinutes, RetentionStale.TotalHours, DbGrowthWarningBytesPerDay, GrowthLeast.TotalHours);
+        ReconcileStale.TotalMinutes, RetentionStale.TotalHours, DbGrowthWarningBytesPerDay, GrowthLeast.TotalHours, CompactionDeadAfter.TotalMinutes);
+
+    /// <summary>
+    /// The compaction (docs/THIET-KE-VONG-DOI-DU-LIEU.md §14), judged by its attempts (V514) that tell of it: real ones (a dry run is shown,
+    /// not judged) not refused for the lock (two runs that met say nothing of the compaction — the one that held the lock writes its own).
+    /// The newest of them done but not clean, refused because the books did not reconcile, or failed: urgent; done partly: a warning, urgent
+    /// when the one before it was too. The newest of them older than <see cref="CompactionStale"/> — before the first, the newest run
+    /// started longer ago, as step 15 judged — urgent: a night with nothing to compact writes one too, so only a night that did not run
+    /// says nothing, and a dry run or a run stuck while holding the lock does not hide it. And its newest run, not finished: stopped mid-way
+    /// when no session holds the lock COMPACT1 (after <see cref="CompactionDeadAfter"/>), still running when one does (after
+    /// <see cref="CompactionStuck"/>); a later run clears it.
+    /// </summary>
+    private static IEnumerable<MaintenanceAlert> OfCompaction(MaintenanceFacts facts)
+    {
+        var now = facts.Now;
+        var run = facts.Compaction;
+        var telling = facts.TellingAttempts ?? [];
+        if (telling.Count > 0)
+        {
+            var last = telling[0];
+            if (now - last.EndedAt > CompactionStale)
+            {
+                var hours = Math.Round((now - last.EndedAt).TotalHours, 1);
+                yield return new MaintenanceAlert(AlertLevel.Urgent, CompactionStaleKind,
+                    string.Create(CultureInfo.InvariantCulture,
+                        $"no compaction attempt that ran in the last {CompactionStale.TotalHours} h ({hours} h): a dry run, or one refused because another held the lock, is not one"),
+                    Subject: StaleByAttempts, Amount: hours);
+            }
+
+            switch (last.Verdict)
+            {
+                case CompactionAttempts.DoneNotClean:
+                    yield return new MaintenanceAlert(AlertLevel.Urgent, CompactionNotCleanKind,
+                        $"the newest compaction is done, but the books did not reconcile after it: {last.Why}", Subject: last.Why);
+                    break;
+                case CompactionAttempts.Refused when last.Refusal == CompactionAttempts.BooksNotClean:
+                    yield return new MaintenanceAlert(AlertLevel.Urgent, CompactionRefusedKind,
+                        $"the newest compaction was refused, the books did not reconcile before it: {last.Why}", Subject: last.Why);
+                    break;
+                case CompactionAttempts.Failed:
+                    yield return new MaintenanceAlert(AlertLevel.Urgent, CompactionFailedKind, $"the newest compaction failed: {last.Why}", Subject: last.Why);
+                    break;
+                case CompactionAttempts.DonePartly:
+                    var twice = telling.Count > 1 && telling[1].Verdict == CompactionAttempts.DonePartly;
+                    yield return new MaintenanceAlert(twice ? AlertLevel.Urgent : AlertLevel.Warning, CompactionPartlyKind,
+                        twice
+                            ? $"the two newest compactions were done partly, the card tables stopped both times: {last.Why}"
+                            : $"the newest compaction was done partly, the card tables stopped: {last.Why}",
+                        Subject: last.Why, Amount: twice ? 2 : 1);
+                    break;
+            }
+        }
+        else if (run is null)
+        {
+            yield return new MaintenanceAlert(AlertLevel.Urgent, CompactionStaleKind, "the ledger's compaction has never run");
+        }
+        else if (now - run.StartedAt > CompactionStale)
+        {
+            var hours = Math.Round((now - run.StartedAt).TotalHours, 1);
+            yield return new MaintenanceAlert(AlertLevel.Urgent, CompactionStaleKind,
+                string.Create(CultureInfo.InvariantCulture, $"no compaction run started in the last {CompactionStale.TotalHours} h ({hours} h)"),
+                Subject: StaleByRuns, Amount: hours);
+        }
+
+        if (run is { FinishedAt: null })
+        {
+            if (facts.CompactionLockHeld == false && now - run.StartedAt > CompactionDeadAfter)
+            {
+                // In minutes: it is told from 2 minutes on.
+                var minutes = Math.Round((now - run.StartedAt).TotalMinutes);
+                yield return new MaintenanceAlert(AlertLevel.Urgent, CompactionDiedKind,
+                    string.Create(CultureInfo.InvariantCulture, $"the newest compaction run started {minutes} min ago, has not finished, and no session holds its lock: it stopped mid-way"),
+                    Amount: minutes);
+            }
+            else if (now - run.StartedAt > CompactionStuck)
+            {
+                var hours = Math.Round((now - run.StartedAt).TotalHours, 1);
+                yield return new MaintenanceAlert(AlertLevel.Urgent, CompactionStuckKind,
+                    string.Create(CultureInfo.InvariantCulture, $"the newest compaction run started {hours} h ago and has not finished"), Amount: hours);
+            }
+        }
+    }
 
     /// <summary>
     /// How fast the database grows, in bytes a day: the newest report against the NEWEST one given that is at least <see cref="GrowthLeast"/>
@@ -222,8 +331,9 @@ public static class MaintenanceVerdict
 
     /// <summary>
     /// What the page warns of, the most urgent first: the newest host report missing or older than <see cref="ReportStale"/> (and what its
-    /// numbers say: <see cref="OfHost"/>); the compaction stuck or not run within a day; the reconciliation failed, not clean, or not run
-    /// within 15 minutes; a retention table failed or not passed within a day; the database growing past 500 MB a day.
+    /// numbers say: <see cref="OfHost"/>); the compaction as its attempts and its newest run tell (<see cref="OfCompaction"/>); the
+    /// reconciliation failed, not clean, or not run within 15 minutes; a retention table failed or not passed within a day; the database
+    /// growing past 500 MB a day.
     /// </summary>
     public static IReadOnlyList<MaintenanceAlert> OfPage(MaintenanceFacts facts)
     {
@@ -247,25 +357,7 @@ public static class MaintenanceVerdict
             alerts.AddRange(OfHost(host.Disk, host.Docker, host.ContainersListed));
         }
 
-        if (facts.Compaction is not { } compaction)
-        {
-            alerts.Add(new MaintenanceAlert(AlertLevel.Urgent, CompactionStaleKind, "the ledger's compaction has never run"));
-        }
-        else
-        {
-            var hours = Math.Round((now - compaction.StartedAt).TotalHours, 1);
-            if (compaction.FinishedAt is null && now - compaction.StartedAt > CompactionStuck)
-            {
-                alerts.Add(new MaintenanceAlert(AlertLevel.Urgent, CompactionStuckKind,
-                    string.Create(CultureInfo.InvariantCulture, $"the newest compaction run started {hours} h ago and has not finished"), Amount: hours));
-            }
-
-            if (now - compaction.StartedAt > CompactionStale)
-            {
-                alerts.Add(new MaintenanceAlert(AlertLevel.Urgent, CompactionStaleKind,
-                    string.Create(CultureInfo.InvariantCulture, $"no compaction run started in the last {CompactionStale.TotalHours} h ({hours} h)"), Amount: hours));
-            }
-        }
+        alerts.AddRange(OfCompaction(facts));
 
         if (facts.Reconcile is not { } reconcile)
         {
