@@ -1,7 +1,7 @@
 """The one-shot commands of Platform.Worker — reconcile, e2e-transfer, e2e-mark-test-account, game-switch, game-status,
-tables-switch, tables-list, tables-void, tables-collect-rake, create-account, create-bots, rename-bots, create-crowd,
-create-crowd-pools, crowd-settings, bot-report, outbox-prune, ledger-compact, lobby-mail, lobby-news, jackpot-pop,
-jackpot-status —
+tables-switch, tables-list, tables-void, chan-void, live-fake-round, live-void, tables-collect-rake, create-account, create-bots,
+rename-bots, create-crowd, create-crowd-pools, crowd-settings, bot-report, outbox-prune, ledger-compact, data-retention, lobby-mail,
+lobby-news, jackpot-pop, jackpot-status —
 are named in four places that no compiler holds to each other (review P5.6, C-10):
 
   the worker's own table        backend/src/Platform.Worker/Program.cs, and the Name of each command's class
@@ -9,9 +9,10 @@ are named in four places that no compiler holds to each other (review P5.6, C-10
   what the harness asks it      e2e/run.sh: only a command the image lists (worker_has), run by `docker exec`
   what the load tooling asks    deploy/scripts/*.sh: `docker exec <worker> dotnet Platform.Worker.dll <command>`
   what an operator is told      docs/VAN-HANH.md: the same line, for the commands a PERSON runs (game-switch, game-status,
-                                tables-switch, tables-list, tables-void, tables-collect-rake, create-account, create-bots,
-                                rename-bots, create-crowd, create-crowd-pools, crowd-settings, bot-report, outbox-prune,
-                                ledger-compact, lobby-mail, lobby-news, jackpot-pop, jackpot-status)
+                                tables-switch, tables-list, tables-void, chan-void, live-fake-round, live-void,
+                                tables-collect-rake, create-account, create-bots, rename-bots, create-crowd, create-crowd-pools,
+                                crowd-settings, bot-report, outbox-prune, ledger-compact, data-retention, lobby-mail, lobby-news,
+                                jackpot-pop, jackpot-status)
 
 A worker of before C-10 took any first word it did not know for "start the worker" — a second worker in production's
 container. The label is how a caller knows what it may ask; a label that names a command the worker has not, or misses
@@ -28,7 +29,7 @@ ASKED = re.compile(r"dotnet Platform\.Worker\.dll\s+(\S+)")
 # probe (game-probe.sh) and the switch drill (switch-drill.sh), two scripts do.
 OPERATOR = {"game-switch", "game-status", "tables-switch", "tables-list", "tables-void", "tables-collect-rake", "create-account", "create-bots", "bot-report",
             "rename-bots", "create-crowd", "create-crowd-pools", "crowd-settings", "outbox-prune", "ledger-compact", "lobby-mail", "lobby-news", "jackpot-pop",
-            "jackpot-status", "chan-void"}
+            "jackpot-status", "chan-void", "live-fake-round", "live-void", "data-retention"}
 # The ONE word a script asks a worker for on purpose that no worker has: the switch drill's proof — on staging, of the
 # worker of the checkout it runs on — that a word that is no command is refused and starts nothing (C-10). Named here
 # with the script that may ask it; any other word that is no command, or this one anywhere else, fails below.
@@ -72,16 +73,16 @@ class WorkerCommandsTests(unittest.TestCase):
         for name in listed:
             self.assertRegex(name, r"^[a-z0-9]+(-[a-z0-9]+)*$")
         self.assertEqual(["bot-report", "chan-void", "create-account", "create-bots", "create-crowd", "create-crowd-pools", "crowd-settings",
-                          "e2e-mark-test-account", "e2e-transfer", "game-status", "game-switch", "jackpot-pop", "jackpot-status",
-                          "ledger-compact", "lobby-mail", "lobby-news", "outbox-prune", "reconcile", "rename-bots", "tables-collect-rake", "tables-list",
-                          "tables-switch", "tables-void"],
+                          "data-retention", "e2e-mark-test-account", "e2e-transfer", "game-status", "game-switch", "jackpot-pop", "jackpot-status",
+                          "ledger-compact", "live-fake-round", "live-void", "lobby-mail", "lobby-news", "outbox-prune", "reconcile", "rename-bots",
+                          "tables-collect-rake", "tables-list", "tables-switch", "tables-void"],
                          sorted(listed))
 
     def test_every_command_class_of_the_worker_is_in_its_table(self):
         # A command written and never entered would be refused as unknown by the worker that carries it.
         classes = sorted(path.stem for path in WORKER.glob("*Command.cs"))
         self.assertEqual(classes, sorted(worker_table().values()))
-        self.assertEqual(23, len(classes))
+        self.assertEqual(26, len(classes))
 
     def test_a_word_the_worker_does_not_know_is_refused_before_the_host_is_built(self):
         # Program.cs: the refusal returns before WebApplication.CreateBuilder — the host — is reached.

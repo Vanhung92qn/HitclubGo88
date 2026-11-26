@@ -3,6 +3,31 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-26 — Vòng đời dữ liệu, nhánh 14 + 15, bước 0: bảng lệnh của worker khớp lại với nhãn ảnh và bài
+
+**Vì sao.** `tools/test_worker_commands.py` (CI chạy qua `ci.sh`) đỏ trên main:
+- bài ghi cứng 23 lệnh, nhãn `platform.worker.commands` của ảnh worker (`backend/Dockerfile`) cũng 23, trong khi worker có 26 lớp lệnh;
+- `live-void`, `live-fake-round` (làn Live, `197ff94f`) chưa vào nhãn và bài;
+- `data-retention` (bước 9) ghi tên bằng `= RetentionCommand.Name;` nên bài không đọc ra tên.
+
+Bước 14 thêm lệnh `host-report`, và bài này là thứ chứng minh lệnh có trong nhãn ⇒ sửa trước, commit đầu nhánh (lead duyệt 26/11).
+
+**Làm:**
+- `DataRetentionCommand.Name` ghi bằng chuỗi `"data-retention"` — cùng chữ với `RetentionCommand.Name`, chữ trong lời của lượt dọn.
+- Nhãn ảnh worker thêm `live-fake-round`, `live-void`, `data-retention`: `e2e/run.sh` (`worker_has`) giờ hỏi được ba lệnh này.
+- Bài: danh sách 26 lệnh, đếm 26 lớp, `OPERATOR` thêm ba lệnh (người chạy, theo dòng trong sổ tay), docstring theo.
+- `VAN-HANH.md` §16, sau Chắn: dòng chạy tay cho `live-void` (huỷ-hoàn ván Live kẹt — `--round` là số ván của ta, khoá
+  `live:operator-void:<ván>`, mã 0 / 3 / 4) và `live-fake-round` (chỉ khi `Live:Fake:Allowed` được đặt VÀ feed không chạy; trên
+  production luôn bị từ chối). Cách dùng đọc từ `LiveVoidCommand.cs`, `LiveFakeRoundCommand.cs`.
+
+**Test:** `unittest discover -s tools -p test_worker_commands.py` (WSL) 5/5; worker build sạch. Đột biến (khôi phục bằng ghi mới), 5/5 đỏ:
+nhãn thiếu `live-void` · nhãn thiếu `data-retention` · tên lại là `RetentionCommand.Name` · sổ tay thiếu dòng `live-void` · thiếu dòng
+`live-fake-round`. Soát đối kháng: gộp vào vòng soát của bước 14 (cùng nhánh).
+
+**Cạm bẫy:** chạy bài bằng `-m tools.test_worker_commands` lỗi import — dùng `discover -s tools -p test_worker_commands.py`. Dòng trong
+sổ tay phải có khoảng trắng ngay sau tên lệnh: bài đọc `dotnet Platform.Worker.dll (\S+)` và với sổ tay không cắt dấu nào (với script
+chỉ cắt `"`, `'`, `,`).
+
 ## 2026-11-26 — Lead: gộp + deploy game-probe theo nhịp bàn Live (§8 #14)
 
 **Soát lúc gộp** (commit làn `c0ca26f5`, gộp `be9af87a`; không migration):

@@ -93,7 +93,7 @@ FROM runtime AS worker
 # The one-shot commands this worker has (src/Platform.Worker/Program.cs), space-separated. The end-to-end harness asks a
 # worker only for a command its image lists (e2e/run.sh: worker_has) — an image without the label lists none, and an
 # older worker took any word it did not know for "start the worker". tools/test_worker_commands.py holds it to the code.
-LABEL platform.worker.commands="e2e-transfer reconcile e2e-mark-test-account game-switch game-status tables-switch tables-list tables-void chan-void tables-collect-rake create-account create-bots rename-bots create-crowd create-crowd-pools crowd-settings bot-report outbox-prune ledger-compact lobby-mail lobby-news jackpot-pop jackpot-status"
+LABEL platform.worker.commands="e2e-transfer reconcile e2e-mark-test-account game-switch game-status tables-switch tables-list tables-void chan-void live-fake-round live-void tables-collect-rake create-account create-bots rename-bots create-crowd create-crowd-pools crowd-settings bot-report outbox-prune ledger-compact data-retention lobby-mail lobby-news jackpot-pop jackpot-status"
 COPY --from=build /out/worker .
 ENTRYPOINT ["dotnet", "Platform.Worker.dll"]
 

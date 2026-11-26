@@ -2345,6 +2345,28 @@ rõ kết cục, chạy lại đúng lệnh đó. `--by` / `--note` chỉ in ra 
 docker exec platform-worker-1 dotnet Platform.Worker.dll chan-void --round 812 --by hung --note "nước 37 không phát lại sau bản mới"
 ```
 
+**Game Live — huỷ-hoàn một ván kẹt** (`live-void`; một dòng JSON): ván của ta (`game.live_bet_round`, lớp tiền Live chung) đang mở, đã
+khoá hay đóng băng chờ hoàn mà không gì kết thúc được — quyết toán hay hoàn của chính nó hỏng mọi lần. `--round` là số ván của ta
+(`live_bet_round.id`), không phải số ván Dealer. Mọi cược về ví từ ký quỹ ván trong MỘT giao dịch, khoá `live:operator-void:<ván>`, lý do
+huỷ 4 (`Operator`): chạy lại không trả hai lần. `--by` ghi vào giao dịch; `--note` chỉ in ra stdout. Mã 0 đã huỷ · 3 ván không còn trong
+cuộc (đã quyết toán, đã hoàn, không có), hoặc ký quỹ không giữ đủ cược của nó (phanh: xem sổ cái trước) · 4 đối số sai, không tới được
+DB, người chơi của ván đổi trong lúc đọc, hoặc chưa rõ kết cục — chạy lại đúng lệnh đó (cùng khoá).
+
+```bash
+docker exec platform-worker-1 dotnet Platform.Worker.dll live-void --round 294098 --by hung --note "kết quả Dealer không đọc được"
+```
+
+**Game Live — một ván Dealer giả** (`live-fake-round`; CHỈ nơi không có feed thật, vd. stack cục bộ của e2e): ghi một ván Dealer giả vào
+bảng gương như feed — mở ngay, nhận cược `--bet-seconds` giây (1–600, mặc định 30), lộ `--result` sau `--reveal-after` giây kể từ lúc
+khoá (0–600, mặc định 5); bàn có hệ số thêm `--lightning k=v,…`. Số ván ≥ 9·10¹⁵ nên không bao giờ trùng ván thật. **Bị từ chối (mã 3)
+trừ khi `Live:Fake:Allowed` được đặt VÀ feed không chạy (`Live:Enabled` tắt)**: không tệp compose nào đặt cái đầu, và worker production
+chạy feed — trên production lệnh này luôn bị từ chối. Chỉ đặt `Live:Fake:Allowed` cho đúng tiến trình đó, như các bộ chạy
+`e2e/*live*-local.mjs`, với chuỗi kết nối của worker cục bộ. Mã 0 đã lộ kết quả · 4 đối số sai, không tới được DB.
+
+```bash
+Live__Fake__Allowed=true dotnet Platform.Worker.dll live-fake-round 323 --result chicken-chicken-crab --bet-seconds 30 --reveal-after 5
+```
+
 `--by` / `--note` của `tables-void` được ghi trên chính dòng ván (`voided_by`, `void_note`; lý do 5) — chỉ lần huỷ bằng tay
 ghi được, và không gì sửa được sau đó. `worker` còn tự chạy **bộ gỡ ván còn ngờ** mỗi 15 s (bên cạnh lượt của từng host; hai
 lượt cùng lúc là an toàn: mỗi ván huỷ dưới khoá của chính nó, trạng thái đổi trên dòng ván đúng một lần). **Đối soát** (`reconcile`) kiểm tiền

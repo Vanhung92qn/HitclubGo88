@@ -12,7 +12,9 @@ namespace Platform.Worker;
 /// </summary>
 internal static class DataRetentionCommand
 {
-    public const string Name = RetentionCommand.Name;
+    // Written out, as every command's Name is (tools/test_worker_commands.py reads it from here): the same word as RetentionCommand.Name,
+    // which words the pass's own messages.
+    public const string Name = "data-retention";
 
     /// <summary>A first pass on a table never pruned deletes weeks at once, a batch at a time: minutes, not hours.</summary>
     private static readonly TimeSpan Patience = TimeSpan.FromHours(2);
