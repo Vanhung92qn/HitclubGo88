@@ -3,6 +3,62 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-26 — Đối soát: RoundPaidEachPlayerItsOutcome (Tài Xỉu) bắt đầu từ giao dịch của ván — rào `+ 0` cho planner
+
+**Việc:** kiểm tra chậm nhất của đối soát, `RoundPaidEachPlayerItsOutcome` (8,5 s, 13,8 triệu buffer mỗi lượt trên prod), đọc lại đúng
+phần nó cần. Lead duyệt 26/11: Tài Xỉu (A), bản `+ 0` (bỏ C2); sau đó gộp thêm `CardSittingPaysBackItsChips` vào làn — commit kế, riêng.
+Thiết kế, số đo, các bản đã thử: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §13.
+
+**Tệp:**
+- `Reconciliation/LedgerReconciler.cs` (`RoundPaidSql`, nay `internal`): `t.reference_kind + 0 = 2`, chú thích rào ngay cạnh;
+- bài: `Reconciliation/RoundPaidCheckTests.cs`, `Reconciliation/RoundPaidBeforeTheFence.cs` (câu cũ nguyên văn tại `ea587dd3`, kiểm bằng
+  dựng lại từ `git show`), `Infrastructure/ExplainedPlan.cs` (kế hoạch chạy dưới thiết lập của lượt đối soát + chi phí planner của prod);
+- docs: THIET-KE §13 (mới), VAN-HANH §6.1 (dấu hiệu và tên 18 câu cùng hình), bảng thuật ngữ.
+
+**Nghiệp vụ:** không đổi. Cùng các dòng, cùng lời, cùng số đếm; vẫn xét toàn bộ lịch sử còn lại mỗi lượt (không cửa sổ, không đổi nhịp).
+
+**Nguyên nhân** (EXPLAIN trên prod): planner bắt đầu từ 468 ví chính và đọc mọi bút toán của chúng — mọi game, phần lớn là cược của đám
+đông — dò `transaction_pkey` từng cái, rồi mới lọc 39.948 settle của Tài Xỉu. Hai ước lượng sai: các settle ước 238.706 (reference kind 2 còn
+giữ ~42 giao dịch cược mỗi ván, và nó nhân hai điều kiện lọc như độc lập); bút toán mỗi ví chính ước ~600, thật hàng nghìn. Với
+`reference_kind + 0`, nó không có chỉ mục lẫn thống kê cho điều kiện đó: coi settle là ít và bắt đầu từ chúng. Prod (EXPLAIN ANALYZE, chỉ
+đọc): 420 ms, 275 nghìn buffer.
+
+**Soát đối kháng (1 vòng, agent đọc diff + tệp đầy đủ, không chạy gì) — 7 điểm, đã sửa:**
+1. Đột biến chưa chạy (chưa có hiện vật) ⇒ chạy trên mã cuối, ghi dưới.
+2. Dữ liệu bài kế hoạch làm câu cũ lật vì lý do KHÁC prod: bút toán ghi theo thứ tự tài khoản; cụm test `random_page_cost` 4 (prod 1,1);
+   ước lượng settle bị ước thiếu (prod ước thừa 6×); câu cũ đi seq scan `entry`. ⇒ id theo thời gian, bút toán ghi theo giao dịch, settle
+   của game khác (kind 21) để ước lượng vượt (8.337 so với 2.000), chi phí planner của prod bằng `SET LOCAL` (`ExplainedPlan`, cụm không đổi).
+   Câu cũ giờ đi đúng đường của prod. Ở 10× nó hash bảng transaction còn nhỏ thay vì dò, buffer chỉ ×1,7 (bút toán đọc ×6,8) ⇒ lead duyệt
+   đổi điều bài đòi (bỏ "buffer câu cũ ×4 ở 10×"): xem THIET-KE §13.1, bốn điều.
+3. `+ 0` làm ước lượng vế đã trả sụp (~1 dòng): một nested loop quét lại nó cho từng vị thế (bậc hai) không thêm buffer nào ⇒ bài đòi mọi
+   Aggregate/Materialize chạy đúng 1 lần.
+4. Chữ ký "xác nhận" chỉ nêu chỉ mục của prod ⇒ khoá vào `transaction_pkey` dò từng bút toán, dù bút toán đọc cách nào.
+5. Danh sách theo dõi chỉ là một mẫu chữ ⇒ dấu hiệu là BẤT KỲ kiểm tra nào > 1 s (dòng cuối lượt nêu 5 câu chậm nhất).
+6. Docs: lời duyệt lệch nhau; "không lớn theo bút toán" — đúng, nhưng câu mới seq scan MỌI giao dịch, kể cả loại không bao giờ nén (chuyển két,
+   reference kind 8): lớn theo sổ cái; chú thích C# chỉ nêu một nguyên nhân; 39.948 × 3,5 ≠ 139.900. ⇒ sửa.
+7. Commit chỉ gồm tệp của Tài Xỉu (phần bàn bài là commit kế).
+
+**Cạm bẫy và đánh đổi:**
+- C2 (bút toán qua `LATERAL … OFFSET 0`, plan đã gửi) không giữ phẳng: trên dữ liệu test ×10 (bản đầu) planner chuyển sang
+  `ix_transaction_reference` (buffer ×1,7); trên prod đường đó đọc ~1,7 triệu giao dịch cược. Thêm `LATERAL` vào `+ 0` không đổi gì, nên
+  không đột biến nào chứng minh được nó ⇒ bỏ.
+- Câu mới vẫn đọc một lượt `ledger.transaction` (prod ~50 nghìn trang): lượt đó lớn theo sổ cái (P7b nén ván sau 30 ngày; vài loại không
+  bao giờ nén), không lớn theo bút toán trên ví chính.
+- Dữ liệu bài kế hoạch phải tái tạo ĐƯỜNG của prod chứ không chỉ "câu cũ đắt": cùng thứ tự ghi, cùng chi phí planner, cùng chiều ước lượng
+  sai. Bài tự kiểm đường đó từ EXPLAIN JSON và đỏ với "the data no longer reproduces production" nếu planner của cụm test đổi.
+- 17 câu cùng hình (bảng §13.3): `CardSittingPaysBackItsChips` đã vượt 1 s — commit kế của làn. 16 câu còn lại 0–45 ms, để theo dõi.
+
+**Kiểm (mã cuối của nhánh):** build `--no-incremental` cả solution 0 cảnh báo · mọi bài đối soát của bộ Ledger (`.Reconciliation.`)
+279/279, gồm `RoundReconciliationTests` (64) và hai bài mới · Architecture 80/80. Bài kế hoạch (vai runtime, `ExplainedPlan.ReconcilerSettings`):
+câu cũ 230.987 buffer, 62.000 bút toán, đi đường của prod → 10×: 368.261 buffer, 422.000 bút toán; câu mới 20.564 buffer, 4.000 bút toán →
+10×: 8.595 buffer, 4.000 bút toán.
+
+**Đột biến trên mã cuối** (mỗi tệp khôi phục bằng ghi mới, lượt xanh cuối build `--no-incremental`), 7/7 đỏ:
+- bỏ `+ 0` ⇒ bài kế hoạch đỏ ở điều 3 (cả hai cỡ) và điều 4;
+- câu mới đọc cả giao dịch reference kind 9 (`+ 0 IN (2, 9)`) ⇒ điều 4 đỏ (đọc 44.198 rồi 406.000 bút toán), điều 3 vẫn đạt;
+- dữ liệu chỉ 3 tài khoản khác ⇒ đỏ với "the data no longer reproduces production" (điều 1);
+- bỏ `a.kind = 1` · bỏ `t.kind IN (21, 22)` (bài kế hoạch cũng đỏ) · nhánh void không xét · bỏ `coalesce` ⇒ bài tương đương đỏ.
+
 ## 2026-11-26 — Lead: gộp + deploy bước 14 + 15 (bảo trì VPS hằng đêm, trang Hệ thống › Bảo trì; V512, V513); cài cron
 
 **Soát lúc gộp** (6 commit làn, gộp `65030dbb`):

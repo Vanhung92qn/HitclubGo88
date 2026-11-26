@@ -256,7 +256,19 @@ public sealed partial class LedgerReconciler(
     // an escrow's owner is a round), against that player's position. Both kinds together: a round has one of them, and
     // one that was paid AND refunded is found by the same comparison. A loser is credited nothing, and has no entry: a
     // zero credit is not posted (PostingRules.Normalize).
-    private static readonly string RoundPaidSql = $$"""
+    //
+    // The paid side starts from the rounds' own settle and void transactions: one pass over ledger.transaction, each one's
+    // entries by uq_entry_transaction_account. The "+ 0" in its WHERE is what makes it start there — a fence for the
+    // planner (docs/THIET-KE-VONG-DOI-DU-LIEU.md §13.1). Without it the planner misjudged both sides: reference kind 2 also
+    // holds every round's bets (~42 a round on production), and multiplying the two filters as if they were unrelated it
+    // took the 39,948 settlements for 238,706; it took a player main's entries for some 600, where the crowd's bets alone
+    // are thousands. So it started from the 468 player mains — every entry of every game on them, a transaction_pkey probe
+    // each: 8.5 s and 13.8 million buffers a run on production (2026-11-26), and growing with every entry on the mains.
+    // Given an expression, it has neither ix_transaction_reference (about 1.7 million rows under kind 2, nearly all bets)
+    // nor statistics for the settlements: it takes them for few and starts from them — 0.4 s and 275 thousand buffers. It
+    // still reads every transaction once: a pass that grows with the ledger, not with the entries on the mains. The rows
+    // are the same either way. RoundPaidCheckTests holds the fence: without it, its plan test turns red.
+    internal static readonly string RoundPaidSql = $$"""
         SELECT r.id,
                format('round %s (session %s, status %s): %s players were not paid what their position says, the first is player %s',
                       r.id, r.sid, r.status, count(*), min(p.player_id)),
@@ -267,7 +279,9 @@ public sealed partial class LedgerReconciler(
                        FROM ledger.transaction AS t
                        JOIN ledger.entry AS e ON e.transaction_id = t.id
                        JOIN ledger.account AS a ON a.id = e.account_id
-                      WHERE t.reference_kind = {{(short)LedgerReferenceKind.GameRound}}
+                      -- "+ 0" is a fence for the planner, not a slip (the comment above): written "= 2", this check reads
+                      -- every entry of every player main again — 8.5 s and 13.8 million buffers a run on production.
+                      WHERE t.reference_kind + 0 = {{(short)LedgerReferenceKind.GameRound}}
                         AND t.kind IN ({{(short)TransactionKind.Settle}}, {{(short)TransactionKind.VoidRefund}})
                         AND a.kind = {{(short)AccountKind.PlayerMain}}
                       GROUP BY t.reference_id, a.owner_id) AS paid
