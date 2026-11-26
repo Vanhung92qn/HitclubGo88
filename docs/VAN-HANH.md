@@ -531,6 +531,31 @@ Thiết kế và lý do: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §8 #10–#11. Ch�
       FROM pg_stat_statements WHERE query LIKE '%count(*) OVER ()%';
     ```
     Trước bước 7 (2026-11-25): ~970 MB tệp tạm và ~4,5 s JIT mỗi lượt. Tệp ≥ 64 MB còn được ghi vào log Postgres (`log_temp_files`).
+- **Đối soát: một kiểm tra "đã trả" lật kế hoạch** (làn vòng đời dữ liệu 26/11; thiết kế và số đo: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §13).
+  18 câu có cùng vế "đã trả" (`… JOIN ledger.account AS a … GROUP BY t.reference_id, a.owner_id`). Khi một game lớn lên, planner có thể chuyển
+  sang bắt đầu từ các tài khoản: đọc mọi bút toán của chúng, mọi game, rồi mới lọc — như Tài Xỉu (8,5 s mỗi lượt) và bàn bài.
+  - **Dấu hiệu:** BẤT KỲ kiểm tra nào vượt **1.000 ms** (5 phút một lượt). Dòng cuối mỗi lượt nêu 5 kiểm tra chậm nhất; dòng của từng
+    kiểm tra cho số của nó:
+    ```bash
+    ssh varder4-deploy 'docker logs --since 6m platform-worker-1 2>&1 | grep -oE "Reconciliation timing: (the run took [^,]+, the slowest [^;]+|[A-Za-z0-9]+ took [0-9]+ ms)"' </dev/null
+    ```
+    hoặc `pg_stat_statements` của câu đó trung bình > 1 s. Các câu nêu dưới đây là những câu đã biết có cùng vế "đã trả"; kiểm tra khác vượt
+    1 s thì xác nhận như dưới.
+  - **Đã sửa:** `RoundPaidEachPlayerItsOutcome` (Tài Xỉu; rào `t.reference_kind + 0 = 2`) · `CardSittingPaysBackItsChips` (vế transfers;
+    bút toán qua `LATERAL … OFFSET 0`). Sau deploy cả kiểm tra này vẫn ~2,5–3,5 s, trên mốc 1 s: vế rounds (~1,2 s) chưa sửa — đã biết.
+    Rào còn chạy ⇔ `EXPLAIN` không còn `transaction_pkey` dò từng bút toán.
+  - **Theo dõi** (26/11: 0–45 ms): `LivestreamRoundPaidEachPlayerItsReturn` · `QilinRoundPaidEachPlayerItsReturn` ·
+    `AviatorRoundPaidEachPlayerItsBets` · `SicboRoundPaidEachPlayerItsReturn` · `BaccaratRoundPaidEachPlayerItsReturn` ·
+    `BauCuaRoundPaidEachPlayerItsReturn` · `ChanRoundPaidEachSeatItsNet` · `KenoRoundPaidEachPlayerItsReturn` ·
+    `LoDeDrawPaidEachBuyerItsReturn` · `RongHoRoundPaidEachPlayerItsReturn` · `RouletteRoundPaidEachPlayerItsReturn` ·
+    `SunRongRoundPaidEachPlayerItsReturn` · `XengRoundPaidEachPlayerItsReturn` · `XiDachRoundPaidEachPlayerItsNet` ·
+    `XocDiaRoundPaidEachPlayerItsReturn` · `BlackjackRoundMoneyIsWhatItsRowsSay`.
+  - **Xác nhận** (chỉ đọc): `EXPLAIN` của câu đó, không ANALYZE, có một `Index Scan using transaction_pkey on transaction … Filter: (…
+    reference_kind = …)` chạy cho TỪNG bút toán (số lần lớn hơn hẳn số giao dịch của game) — dù bút toán đọc qua `uq_account_owner` →
+    `uq_entry_account_seq` (như prod) hay bằng seq scan `entry`.
+  - **Sửa:** một rào cho planner — `+ 0` khi dưới reference kind còn giao dịch khác (như cược), `LATERAL … OFFSET 0` cho bút toán khi chỉ có
+    đúng những giao dịch câu đọc (THIET-KE §13.2) — chú thích ngay cạnh, bài tương đương (câu cũ nguyên văn, vi phạm thật) và bài kế hoạch
+    (câu cũ đi đường của prod; bỏ rào ⇒ đỏ) — `RoundPaidCheckTests` là mẫu. Một việc riêng, lead duyệt.
 
 ## 7. Sinh mã trên Windows
 
