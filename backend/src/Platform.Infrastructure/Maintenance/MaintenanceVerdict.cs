@@ -1,4 +1,5 @@
 using System.Globalization;
+using Platform.Infrastructure.Retention;
 
 namespace Platform.Infrastructure.Maintenance;
 
@@ -11,10 +12,33 @@ public enum AlertLevel
 
 /// <summary>
 /// One thing the nightly maintenance warns of (docs/THIET-KE-VONG-DOI-DU-LIEU.md §7.7): its level, what it is about (<see cref="Kind"/>, a
-/// word a page renders in its own language), the percentage it is told from when it has one, and the same said in English for the night's
-/// log.
+/// word a page renders in its own language) and of what (<see cref="Subject"/>: a group not measured, a retention table, a failure's kind),
+/// the number it is told from (<see cref="Percent"/>; <see cref="Amount"/>: hours, minutes, a count, bytes a day), and the same said in
+/// English for the night's log.
 /// </summary>
-public sealed record MaintenanceAlert(AlertLevel Level, string Kind, string Words, double? Percent = null);
+public sealed record MaintenanceAlert(AlertLevel Level, string Kind, string Words, double? Percent = null, string? Subject = null, double? Amount = null);
+
+/// <summary>What the page's alerts are told from (<see cref="MaintenanceVerdict.OfPage"/>): the database's clock — every row they read was
+/// stamped by it —, the newest host report, the newest runs, and how fast the database grows.</summary>
+public sealed record MaintenanceFacts(
+    DateTimeOffset Now,
+    MaintenanceHost? Host,
+    MaintenanceCompaction? Compaction,
+    MaintenanceReconcile? Reconcile,
+    IReadOnlyList<MaintenanceRetention> Retention,
+    long? DbGrowthPerDay);
+
+/// <summary>The newest host report: when, and what it measured.</summary>
+public sealed record MaintenanceHost(DateTimeOffset CheckedAt, HostDisk? Disk, HostDocker? Docker);
+
+/// <summary>The ledger compaction's newest run: not finished while <see cref="FinishedAt"/> is null.</summary>
+public sealed record MaintenanceCompaction(DateTimeOffset StartedAt, DateTimeOffset? FinishedAt);
+
+/// <summary>The reconciliation's newest run.</summary>
+public sealed record MaintenanceReconcile(DateTimeOffset RanAt, bool Clean, int Violations, string? Failed);
+
+/// <summary>The data retention's newest pass of one table (its name as DataRetention.Families has it).</summary>
+public sealed record MaintenanceRetention(string Family, DateTimeOffset StartedAt, string? Failed);
 
 /// <summary>
 /// The thresholds of the maintenance (docs/THIET-KE-VONG-DOI-DU-LIEU.md §7.7) — in one place, for the worker's <c>host-report</c> (what it
@@ -77,14 +101,176 @@ public static class MaintenanceVerdict
 
         if (disk is null)
         {
-            alerts.Add(new MaintenanceAlert(AlertLevel.Warning, UnmeasuredKind, "the disk could not be measured: how full it is is not known"));
+            alerts.Add(new MaintenanceAlert(AlertLevel.Warning, UnmeasuredKind, "the disk could not be measured: how full it is is not known",
+                Subject: HostReports.DiskGroup));
         }
 
         if (docker is null)
         {
-            alerts.Add(new MaintenanceAlert(AlertLevel.Warning, UnmeasuredKind, "docker system df could not be measured: images, volumes and the build cache are not known"));
+            alerts.Add(new MaintenanceAlert(AlertLevel.Warning, UnmeasuredKind,
+                "docker system df could not be measured: images, volumes and the build cache are not known", Subject: HostReports.DockerGroup));
         }
 
         return alerts;
+    }
+
+    // ----- the admin's page "Bảo trì" (step 15) -----
+
+    /// <summary>No host report younger than this: the night's maintenance did not run, or its report was not written.</summary>
+    public static readonly TimeSpan ReportStale = TimeSpan.FromHours(26);
+
+    /// <summary>A compaction run started longer ago than this and not finished: stuck (a night's run takes minutes).</summary>
+    public static readonly TimeSpan CompactionStuck = TimeSpan.FromHours(1);
+
+    /// <summary>No compaction run started within this: the 04:30 schedule did not run.</summary>
+    public static readonly TimeSpan CompactionStale = TimeSpan.FromHours(26);
+
+    /// <summary>No reconciliation within this: it runs every 5 minutes, so two have been missed.</summary>
+    public static readonly TimeSpan ReconcileStale = TimeSpan.FromMinutes(15);
+
+    /// <summary>No pass of a retention table within this: the 05:15 schedule did not run.</summary>
+    public static readonly TimeSpan RetentionStale = TimeSpan.FromHours(26);
+
+    /// <summary>The database growing faster than this a day is worth a look (§7.7).</summary>
+    public const long DbGrowthWarningBytesPerDay = 500_000_000;
+
+    /// <summary>The growth is told over at least this long: two reports of one night say nothing of a day.</summary>
+    public static readonly TimeSpan GrowthLeast = TimeSpan.FromHours(20);
+
+    public const string NoReportKind = "no_report";
+    public const string StaleReportKind = "stale_report";
+    public const string CompactionStuckKind = "compaction_stuck";
+    public const string CompactionStaleKind = "compaction_stale";
+    public const string ReconcileFailedKind = "reconcile_failed";
+    public const string ReconcileDirtyKind = "reconcile_dirty";
+    public const string ReconcileStaleKind = "reconcile_stale";
+    public const string RetentionFailedKind = "retention_failed";
+    public const string RetentionStaleKind = "retention_stale";
+    public const string DbGrowthKind = "db_growth";
+
+    /// <summary>
+    /// How fast the database grows, in bytes a day: the newest report against the oldest one given that is at least
+    /// <see cref="GrowthLeast"/> older. Null when none is. <paramref name="newestFirst"/>: the reports, newest first.
+    /// </summary>
+    public static long? GrowthPerDay(IReadOnlyList<(DateTimeOffset At, long Bytes)> newestFirst)
+    {
+        ArgumentNullException.ThrowIfNull(newestFirst);
+        if (newestFirst.Count < 2)
+        {
+            return null;
+        }
+
+        var newest = newestFirst[0];
+        var older = newestFirst.Skip(1).Where(r => newest.At - r.At >= GrowthLeast).ToList();
+        if (older.Count == 0)
+        {
+            return null;
+        }
+
+        var oldest = older[^1];
+        return (long)Math.Round((newest.Bytes - oldest.Bytes) / (newest.At - oldest.At).TotalDays);
+    }
+
+    /// <summary>
+    /// What the page warns of, the most urgent first: the newest host report missing or older than <see cref="ReportStale"/> (and what its
+    /// numbers say: <see cref="OfHost"/>); the compaction stuck or not run within a day; the reconciliation failed, not clean, or not run
+    /// within 15 minutes; a retention table failed or not passed within a day; the database growing past 500 MB a day.
+    /// </summary>
+    public static IReadOnlyList<MaintenanceAlert> OfPage(MaintenanceFacts facts)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+        var alerts = new List<MaintenanceAlert>();
+        var now = facts.Now;
+
+        if (facts.Host is not { } host)
+        {
+            alerts.Add(new MaintenanceAlert(AlertLevel.Urgent, NoReportKind, "no host report at all: maintenance.sh has not run"));
+        }
+        else
+        {
+            if (now - host.CheckedAt > ReportStale)
+            {
+                var hours = Math.Round((now - host.CheckedAt).TotalHours, 1);
+                alerts.Add(new MaintenanceAlert(AlertLevel.Urgent, StaleReportKind,
+                    string.Create(CultureInfo.InvariantCulture, $"the newest host report is {hours} h old (more than {ReportStale.TotalHours} h)"), Amount: hours));
+            }
+
+            alerts.AddRange(OfHost(host.Disk, host.Docker));
+        }
+
+        if (facts.Compaction is not { } compaction)
+        {
+            alerts.Add(new MaintenanceAlert(AlertLevel.Urgent, CompactionStaleKind, "the ledger's compaction has never run"));
+        }
+        else
+        {
+            var hours = Math.Round((now - compaction.StartedAt).TotalHours, 1);
+            if (compaction.FinishedAt is null && now - compaction.StartedAt > CompactionStuck)
+            {
+                alerts.Add(new MaintenanceAlert(AlertLevel.Urgent, CompactionStuckKind,
+                    string.Create(CultureInfo.InvariantCulture, $"the newest compaction run started {hours} h ago and has not finished"), Amount: hours));
+            }
+
+            if (now - compaction.StartedAt > CompactionStale)
+            {
+                alerts.Add(new MaintenanceAlert(AlertLevel.Urgent, CompactionStaleKind,
+                    string.Create(CultureInfo.InvariantCulture, $"no compaction run started in the last {CompactionStale.TotalHours} h ({hours} h)"), Amount: hours));
+            }
+        }
+
+        if (facts.Reconcile is not { } reconcile)
+        {
+            alerts.Add(new MaintenanceAlert(AlertLevel.Urgent, ReconcileStaleKind, "the reconciliation has never run"));
+        }
+        else
+        {
+            if (reconcile.Failed is { } failed)
+            {
+                alerts.Add(new MaintenanceAlert(AlertLevel.Urgent, ReconcileFailedKind, $"the newest reconciliation could not run ({failed})", Subject: failed));
+            }
+            else if (!reconcile.Clean)
+            {
+                alerts.Add(new MaintenanceAlert(AlertLevel.Urgent, ReconcileDirtyKind,
+                    string.Create(CultureInfo.InvariantCulture, $"the newest reconciliation is not clean: {reconcile.Violations} violation(s)"), Amount: reconcile.Violations));
+            }
+
+            if (now - reconcile.RanAt > ReconcileStale)
+            {
+                var minutes = Math.Round((now - reconcile.RanAt).TotalMinutes, 1);
+                alerts.Add(new MaintenanceAlert(AlertLevel.Urgent, ReconcileStaleKind,
+                    string.Create(CultureInfo.InvariantCulture, $"no reconciliation in the last {ReconcileStale.TotalMinutes} minutes ({minutes})"), Amount: minutes));
+            }
+        }
+
+        foreach (var family in DataRetention.Families)
+        {
+            var pass = facts.Retention.FirstOrDefault(r => r.Family == family.Name);
+            if (pass is null)
+            {
+                alerts.Add(new MaintenanceAlert(AlertLevel.Warning, RetentionStaleKind, $"{family.Name} has never been passed", Subject: family.Name));
+                continue;
+            }
+
+            if (pass.Failed is { } failed)
+            {
+                alerts.Add(new MaintenanceAlert(AlertLevel.Warning, RetentionFailedKind, $"the newest pass of {family.Name} failed ({failed})", Subject: family.Name));
+            }
+
+            if (now - pass.StartedAt > RetentionStale)
+            {
+                var hours = Math.Round((now - pass.StartedAt).TotalHours, 1);
+                alerts.Add(new MaintenanceAlert(AlertLevel.Warning, RetentionStaleKind,
+                    string.Create(CultureInfo.InvariantCulture, $"no pass of {family.Name} in the last {RetentionStale.TotalHours} h ({hours} h)"), Subject: family.Name, Amount: hours));
+            }
+        }
+
+        if (facts.DbGrowthPerDay is { } growth && growth > DbGrowthWarningBytesPerDay)
+        {
+            alerts.Add(new MaintenanceAlert(AlertLevel.Warning, DbGrowthKind,
+                string.Create(CultureInfo.InvariantCulture, $"the database grows {growth / 1e9:0.00} GB a day (a warning above {DbGrowthWarningBytesPerDay / 1e9:0.0} GB)"), Amount: growth));
+        }
+
+        // The most urgent first; within a level, in the order above (OrderBy is stable).
+        return [.. alerts.OrderByDescending(a => a.Level)];
     }
 }

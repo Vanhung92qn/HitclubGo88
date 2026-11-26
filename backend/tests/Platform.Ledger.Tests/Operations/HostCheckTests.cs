@@ -299,7 +299,7 @@ public sealed class HostCheckTests(PostgresFixture fixture)
         Assert.Equal(AlertLevel.Warning, Assert.Single(MaintenanceVerdict.OfHost(Disk(701), Docker(0))).Level);
         Assert.Equal(AlertLevel.Warning, Assert.Single(MaintenanceVerdict.OfHost(Disk(850), Docker(0))).Level);
         Assert.Equal(AlertLevel.Urgent, Assert.Single(MaintenanceVerdict.OfHost(Disk(851), Docker(0))).Level);
-        // Production on 2026-11-26: 79.7 % by df, 44.5 % once the 32.6 GB BuildKit can give back are not counted.
+        // Production on 2026-11-26: 79.8 % by df's numbers (it prints 80 %), 44.5 % once the 32.6 GB BuildKit can give back are not counted.
         Assert.Empty(MaintenanceVerdict.OfHost(new HostDisk(92487929856, 73748566016, 18722586624), new HostDocker(0, 0, 0, 39970000000, 32600000000)));
         Assert.Equal(44.5, Math.Round(MaintenanceVerdict.DiskPercent(new HostDisk(92487929856, 73748566016, 18722586624), new HostDocker(0, 0, 0, 39970000000, 32600000000))!.Value, 1));
         Assert.Equal(AlertLevel.Urgent, Assert.Single(MaintenanceVerdict.OfHost(Disk(951), Docker(100))).Level);

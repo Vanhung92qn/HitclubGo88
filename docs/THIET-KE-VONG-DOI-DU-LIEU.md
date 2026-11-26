@@ -12,8 +12,8 @@ chính sách lưu giữ theo tầng, bảo trì VPS, soát hiệu năng, cache.
   bàn đã đóng — lịch 04:30 nén tiếp từ đêm 28/11). Bước 10 (giữ lần nổ khi nén, V509) LIVE prod 26/11. Bước 11 (trọn đời Chắn / Cờ Úp
   đọc thống kê, trang admin chỉ nhận 30 ngày, V510) LIVE prod 26/11. Bước 13 (autovacuum 2 % cho 9 bảng P7b xoá mỗi đêm, V511) LIVE
   prod 26/11. §8 #14 (ngưỡng game-probe theo nhịp từng bàn Live + chờ worker vừa khởi động) LIVE prod 26/11. Bước 14 (bảo trì định kỳ:
-  `maintenance.sh` + lệnh worker `host-report`, V512) làm xong 26/11 trong nhánh `ops/data-lifecycle-maint`, chờ gộp. Còn: 15 (11.4 lead
-  xếp hàng việc).
+  `maintenance.sh` + lệnh worker `host-report`, V512) và 15 (trang admin "Hệ thống › Bảo trì", V513) làm xong 26/11 trong nhánh
+  `ops/data-lifecycle-maint`, chờ gộp. Còn: 11.4 (lead xếp hàng việc); hàng việc: §8 #5, #9, nén Poker AOF.
 
 Làn: worktree `H:\game-data-lifecycle`, nhánh `ops/data-lifecycle` (cắt từ `b33e0505`; `origin/main` vẫn là `b33e0505` lúc viết). Số
 giữ: SQL V500–V519, mốc EF `20261125100000` trở đi. Pha 0 không tạo AccountKind / RefKind.
@@ -879,6 +879,9 @@ CHẠY (bước 4 kèm một bản sao lưu, theo chủ đổi ý — §7.5); b�
       bằng biến môi trường của script; lời cảnh báo do C# tính, bài C# đòi nó (`NHAT-KY.md`).
 15. Trang admin "Bảo trì" — kênh cảnh báo chủ chọn (Q9): dung lượng, lần nén/dọn gần nhất, ngưỡng → verify: e2e trang thật đọc đúng số của
     báo cáo + đột biến: báo cáo cũ hơn 26 h ⇒ trang báo đỏ.
+    - **ĐÃ LÀM (26/11):** `GET /api/admin/maintenance` (`MaintenanceAdmin`, đọc bằng `backoffice_app`; V513 cấp SELECT hai nhật ký lượt
+      chạy) + `Maintenance.tsx` (mẫu Sun Rồng bản 2). Ngưỡng của §7.7 ở `MaintenanceVerdict.OfPage`, thêm: nén kẹt sau 1 h, lượt dọn hỏng
+      hay im 26 h. e2e trang thật cục bộ đọc đúng số của báo cáo do `host-report` thật ghi; báo cáo dời về 27 h ⇒ trang đỏ (`NHAT-KY.md`).
 
 Ước lượng thô:
 - việc nhanh 1–4: nửa ngày tới 1 ngày, kể cả chờ lead;

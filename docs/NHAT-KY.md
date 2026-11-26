@@ -3,6 +3,57 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-26 — Vòng đời dữ liệu bước 15: trang admin "Hệ thống › Bảo trì" (V513)
+
+**Vì sao** (`THIET-KE-VONG-DOI-DU-LIEU.md` §7.7, §7.8, §12). Chủ chọn trang admin làm kênh cảnh báo (Q9): ổ, cơ sở dữ liệu, lần nén / đối
+soát / dọn gần nhất, và ngưỡng — đọc bằng mắt, thay cho việc ssh vào máy. Bước 14 ghi báo cáo máy mỗi đêm; trang này đọc nó.
+
+**Làm:**
+- V513 (EF `20261125113000_MaintenancePage`): `GRANT SELECT` cho `backoffice_app` trên `ledger.compaction_run`, `report.retention_run`
+  (như V212 với `report.reconcile_run`; `backoffice_app` đã có USAGE hai schema từ V034, V212). Không bảng, không hàm mới.
+- `MaintenanceAdmin` (Infrastructure/Backoffice): một ảnh chụp REPEATABLE READ — đồng hồ và cỡ DB, 14 báo cáo máy mới nhất, lượt nén,
+  lượt đối soát (số vi phạm, thông báo), lượt dọn mới nhất của mỗi bảng. `AdminMaintenanceEndpoints`: `GET /api/admin/maintenance`
+  (cần phiên; không ghi gì).
+- `MaintenanceVerdict.OfPage` + `GrowthPerDay` (cùng tệp với ngưỡng ổ của bước 14): báo cáo máy thiếu / cũ hơn 26 h; nén kẹt sau 1 h hay
+  không chạy 26 h; đối soát hỏng / bẩn / im 15 phút (nó chạy 5 phút một lần); lượt dọn hỏng hay im 26 h; DB tăng > 500 MB/ngày (đo qua ít
+  nhất 20 h). Cảnh báo mang `Kind`, `Subject`, `Amount`; gấp đứng trước. Mọi tuổi tính bằng đồng hồ DB — mọi dòng được đọc đều do nó đóng dấu.
+- SPA `Maintenance.tsx` + `maintenance.css` (tiền tố `mt-`): theo mẫu Sun Rồng bản 2 như trang Bot Telegram — thẻ đầu với pill trạng thái
+  và danh sách cảnh báo bằng chữ Việt (dựng từ `kind` + số), thẻ ổ (thanh đo có vạch 70 / 85 %), thẻ CSDL (đường cỡ 14 đêm), thẻ nén + đối
+  soát, thẻ dọn dữ liệu, bảng báo cáo gần đây; menu "Hệ thống › Bảo trì"; tự làm mới 60 s. Chủ duyệt giao diện khi thử.
+- `e2e/maintenance-admin-local.mjs` + `maintenance-admin.mjs`: DB riêng trên cụm test, migrator thật, hai đêm ghi bằng lệnh worker
+  `host-report` thật (đêm đầu dời về 25 h trước), host admin sau origin https, admin bootstrap với TOTP, Chrome mở trang thật.
+- `VAN-HANH.md`, mục "Bảo trì định kỳ của VPS": trang, ngưỡng, cách thử.
+
+**Test:**
+- `MaintenanceVerdictTests` (7): mỗi ngưỡng ở đúng mép — 26 h / 26 h 1 phút, nén 59 / 61 phút, 26 h / 26 h 1 phút, đối soát 15 phút /
+  15 phút 1 giây, dọn 26 h / 26 h 1 phút, tăng 500 000 000 / 500 000 001 byte; báo cáo cũ vẫn nói số của nó; gấp đứng trước.
+- `Platform.Admin.Tests` `MaintenanceEndpointTests` (5, host admin thật trên DB test, đăng nhập TOTP thật): không phiên ⇒ 401; một đêm đúng
+  giờ ⇒ không cảnh báo, đúng số đã ghi (44,5 %, `sport-cap`, tăng ~180 MB/ngày); báo cáo 25 h 59 ⇒ không, 26 h 1 phút ⇒ một cảnh báo đỏ
+  `stale_report`; ổ 90 % + đối soát 2 vi phạm ⇒ đúng hai cảnh báo đỏ; DB không có lượt nào ⇒ đủ sáu cảnh báo theo đúng thứ tự.
+- e2e trang thật (cục bộ): 13/13 — đăng nhập, trang "Ổn định", 44,5 % / 79,8 %, hai đêm, cỡ DB, ba bảng dọn "xong"; dời báo cáo mới nhất về
+  27 h trước ⇒ thẻ đầu đỏ "Cần xử lý ngay" + câu "Báo cáo máy gần nhất đã 27,0 giờ"; 400 px không tràn; không lỗi CSP, không lỗi trang, không 5xx.
+- Kết quả: Ledger (`MaintenanceVerdictTests`, `HostCheckTests`, `LiveMigrationTests`) 50/50, `Platform.Admin.Tests` 9/9 (pg-test); SPA
+  `npm run build` (tsc + vite) sạch; e2e trang thật 13/13. Lượt build `--no-incremental` cuối của cả nhánh: ở mục bản vá sau soát.
+
+**Đột biến** (khôi phục bằng ghi mới), 10/10 đỏ: báo cáo không bao giờ cũ (26 h → 2600 h) · đọc báo cáo cũ nhất thay mới nhất · bỏ qua
+đối soát bẩn · nén kẹt sau 10 h · bỏ qua lượt dọn hỏng · mức tăng đo qua mọi quãng · đối soát im 60 phút · bỏ GRANT của V513 · bỏ sắp
+"gấp trước" · trang luôn "Ổn định" (qua e2e). Hai phép phải làm lại:
+- "bỏ sắp gấp trước" lần đầu SỐNG: ở cả hai bài, thứ tự trong mã đã là gấp trước. Bài thứ tự nay đặt một cảnh báo vàng (ổ 75 %) trước một
+  cảnh báo đỏ (đối soát bẩn) theo thứ tự trong mã ⇒ đỏ;
+- "trang luôn ổn" lần đầu INVALID: `return` sớm làm mã sau nó không tới được, TypeScript không build ⇒ viết lại thành một nhánh trả
+  "ổn" ⇒ e2e đỏ ở bước "báo cáo 27 h làm trang đỏ".
+
+**Soát đối kháng:** chạy trên commit này, kết quả và bản vá ở mục kế (bản vá sau soát bước 0 + 14 + 15).
+
+**Cạm bẫy:**
+- **Chạy `dotnet test --no-build` ngay sau một lượt đột biến đã build chính project đó là chạy lại DLL đột biến**: Ledger.Tests vẫn mang
+  `HostReport.cs` của phép đột biến cuối (`cs_counts_added`) nên bài tràn số đỏ dù mã nguồn và commit đều đúng; bài mới (`MaintenanceVerdictTests`)
+  thì không có trong DLL — 43 bài chạy thay vì 50 là dấu hiệu. Sau đột biến: build lại project test trước khi tin kết quả; lượt cuối build
+  `--no-incremental` cả solution.
+- Tôi đã ghi sai "79,7 %" ở bước 14 (73 748 566 016 / 92 471 152 640 = 79,75 %): số đúng là 79,8 % (`df` in 80 %); sửa ở VAN-HANH, NHAT-KY
+  bước 14 và chú thích bài. Bài e2e đọc đúng số trang in ra mới thấy.
+- Hai lần `clock_timestamp()` trong một câu INSERT cách nhau vài micro giây: mức tăng gieo "đúng 180 MB/ngày" ra 179 999 998 — bài so có dung sai.
+
 ## 2026-11-26 — Vòng đời dữ liệu bước 14: bảo trì định kỳ của VPS (`maintenance.sh`, `host-report`, V512)
 
 **Vì sao** (`THIET-KE-VONG-DOI-DU-LIEU.md` §7.7, §12). Không ai nhìn ổ, Docker và kết quả các lượt dọn mỗi ngày; container chụp một lần nằm
@@ -18,7 +69,7 @@ lại hàng tuần. Chủ chốt kênh cảnh báo là trang admin "Bảo trì" 
 **Đo prod 26/11 (chỉ đọc):**
 - VPS đồng hồ UTC (`Etc/UTC`); crontab của user `deploy` rỗng; Docker 29.9.2 (API 1.56).
 - `docker system df` chạy 0,7 s, kích thước là chữ SI tròn 4 chữ số ("10.41GB", "40.96kB", "0B"); build cache 39,97 GB, lấy lại được 32,6 GB.
-- `df -B1` của `DockerRootDir`: 92,49 GB, dùng 73,75 GB, trống 18,72 GB ⇒ 79,7 % theo df, 44,5 % khi trừ phần build cache lấy lại được.
+- `df -B1` của `DockerRootDir`: 92,49 GB, dùng 73,75 GB, trống 18,72 GB ⇒ 79,8 % (df tự làm tròn lên 80 %), 44,5 % khi trừ phần build cache lấy lại được.
 - Trong container postgres, socket và 127.0.0.1 là `trust` (pg_hba dòng 117–121; từ mạng là scram); `datacl` của DB `platform` là NULL
   (PUBLIC có CONNECT, TEMPORARY).
 

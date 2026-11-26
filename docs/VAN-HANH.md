@@ -2812,7 +2812,7 @@ Thiết kế: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §7.7, §12 bước 14. Lead d
 - **Đọc:**
   - stdout: `maintenance: written #<id> at <giờ DB>: the database <byte> bytes; removed N container(s)[; not measured: disk, docker]`;
   - mỗi cảnh báo một dòng stderr: `maintenance: ALERT <urgent|warning> <disk|unmeasured>: …`. Ngưỡng ổ, đã trừ phần build cache BuildKit
-    lấy lại được: > 70 % cảnh báo, > 85 % gấp (`MaintenanceVerdict`, cùng chỗ với trang admin). Prod 26/11: `df` 79,7 %, trừ cache 44,5 %;
+    lấy lại được: > 70 % cảnh báo, > 85 % gấp (`MaintenanceVerdict`, cùng chỗ với trang admin). Prod 26/11: 79,8 % (`df` in 80 %), trừ cache 44,5 %;
   - trong DB: `SELECT * FROM report.host_check ORDER BY id DESC LIMIT 7;` — trang admin "Bảo trì" (bước 15) đọc bảng này.
 - **Mã thoát:** 0 đã ghi, có cảnh báo hay không; 1 bỏ đêm vì khoá, hoặc không ghi được (worker không chạy, DB lỗi, câu trả lời lạ).
   Không có báo cáo thì trang "Bảo trì" đỏ sau 26 h.
@@ -2821,6 +2821,16 @@ Thiết kế: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §7.7, §12 bước 14. Lead d
 - **Lệnh worker** (script gọi; gọi tay khi cần): `docker exec -i platform-worker-1 dotnet Platform.Worker.dll host-report < report.json`.
   Mã 0 đã ghi (một dòng JSON: `id`, `checked_at`, `db_bytes`, `alerts`); 4 không ghi gì — stdin rỗng (thiếu `-i`), JSON có trường lạ hay
   thiếu trường, DB lỗi.
+- **Trang admin "Hệ thống › Bảo trì"** (bước 15, V513; kênh cảnh báo chủ chọn): `GET /api/admin/maintenance`, chỉ đọc bằng
+  `backoffice_app`, tự làm mới mỗi phút. Hiện: báo cáo máy mới nhất (ổ trừ cache và theo `df`, build cache, ảnh, volume), 14 đêm gần nhất,
+  cỡ DB và mức tăng mỗi ngày, lượt P7b, đối soát và dọn dữ liệu gần nhất. Mọi "cũ bao lâu" tính theo đồng hồ của DB. Cảnh báo
+  (`MaintenanceVerdict.OfPage`, đỏ = cần xử lý ngay, vàng = cần xem):
+  - đỏ: không có báo cáo máy, hay báo cáo mới nhất cũ hơn **26 giờ** (cron, worker) · ổ trừ cache > 85 % · lượt nén P7b chưa xong sau
+    1 giờ, hay không có lượt nào bắt đầu trong 26 giờ · đối soát không chạy được, không sạch, hay không có lượt nào trong **15 phút**;
+  - vàng: ổ trừ cache > 70 % · một nhóm không đo được · lượt dọn một bảng hỏng, hay không có lượt nào trong 26 giờ · DB tăng > 500 MB/ngày
+    (báo cáo mới nhất so với báo cáo cũ nhất trong 14 đêm cách nó ít nhất 20 giờ).
+  - Thử trên máy viết code: `npm run build` trong `backend/src/Platform.Admin/web`, rồi `node e2e/maintenance-admin-local.mjs` (DB riêng
+    trên cụm test, migrator thật, hai đêm ghi bằng `host-report` thật, Chrome mở trang thật; biến môi trường ở đầu tệp).
 
 ### Bàn ảo Bầu Cua (gid 16, chủ dự án duyệt 2026-10-15/16)
 
