@@ -3,6 +3,45 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-26 — Lead: gộp + deploy bước 11 (trọn đời Chắn/Cờ Úp từ thống kê, ô ngày admin 30 ngày; V510)
+
+**Quyết định lúc duyệt plan:**
+- Lead chọn A ở 11.1: tỉ lệ thắng Cờ Úp tính trên 30 ngày.
+- Lead bỏ 11.4 (mở ván đã nén theo số), để hàng việc.
+- Chủ chốt 11.3: "30 ngày người chơi coi như mất, không cần hiện" — không vá client, không chữ, không ô mới trong 1007.
+
+**Soát lúc gộp** (commit làn `5f7c315c`, gộp `21e09a11`):
+- V510 thay `game.chan_admin_players` + `game.coup_admin_players`, cùng thuộc tính như V324/V337: LANGUAGE sql STABLE, không SECURITY DEFINER,
+  chủ `admin_board_reader` giữ qua CREATE OR REPLACE.
+- `coupWins` đếm đúng như V337 (status = 3, `winner = side`), trên cùng tập ván với `coupRounds30`.
+- `AdminDays`: hôm nay qua `BusinessCalendar` + `TimeProvider`; sàn = hôm nay − `DetailDays`; tối đa 31 ngày.
+  6 tệp endpoint dòng thô đi qua nó; 4 trang đọc tổng hợp giữ tầm cũ.
+- Phần làn thêm ngoài đề: trang để mở qua nửa đêm tự nâng "từ" lên ngày cũ nhất (`stillWhole`, Lô Đề, Bắn Cá, lần nổ mục Slot).
+  Lead nhận: chỉ admin thấy, tránh 400 giả.
+- Dự án test mới `Platform.Admin.Tests` dùng chung `PostgresFixture` (khoá tư vấn lúc dựng DB mẫu, như GameHost.Tests và
+  Identity.Tests) ⇒ chạy song song không migrate đè nhau. Gói đã ghim sẵn ở `Directory.Packages.props`.
+
+**Test lúc gộp:**
+- build `--no-incremental`: 0 cảnh báo.
+- Ledger (AdminDays, AdminLifetime, LiveMigration, ChanAdmin, CoUpAdmin): 26/26.
+- `Platform.Admin.Tests`: 3/3.
+- Architecture: 80/80.
+
+**Deploy** (chủ duyệt "Deploy ngay", `--without-staging --without-ci`):
+- V510 áp 03:49Z. Mọi container chạy `5f7c315c` (cùng cây với commit gộp). Dò qua, mã thoát 0.
+
+**Kiểm prod (hiện vật):**
+- Chụp hai hàm trước và sau deploy cho mọi người đã chơi: 2 người Chắn, 4 người Cờ Úp.
+  `chanNet`, `chanRounds`, `coupNet`, `coupRounds`, `coupWins`, `pnl` giống hệt.
+  Chỉ ví của một người đổi 6.000 do đang cược trong lúc đo.
+- `coupRounds30` = `coupRounds`: chưa ván Cờ Úp nào bị nén; sớm nhất 04:30 VN 08/12.
+- Chủ hàm `admin_board_reader`.
+- Đối soát 03:50Z: sạch.
+- Ô chọn ngày qua HTTP thật không kiểm trên prod (cần TOTP của chủ); bài HTTP của làn phủ phần này.
+
+**Còn lại:** khi ván Cờ Úp đầu tiên bị nén (sau 08/12), SPA cũ chưa tải lại sẽ chia cho số ván trọn đời ⇒ tỉ lệ thấp hơn thật.
+Tải lại trang là hết.
+
 ## 2026-11-26 — Vòng đời dữ liệu bước 11: "trọn đời" Chắn / Cờ Úp đọc thống kê, trang admin dòng thô chỉ nhận 30 ngày (V510)
 
 **Vì sao** (`THIET-KE-VONG-DOI-DU-LIEU.md` §5.5). P7b xoá dòng thô của ván quá 30 ngày:
