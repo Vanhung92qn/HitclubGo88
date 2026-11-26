@@ -3,6 +3,39 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-27 — Lead: gộp + deploy V514 (kết cục mỗi lần nén) và rào thứ hai của R3 (`sitting AS NOT MATERIALIZED`)
+
+**V514** (commit làn `43818a52`, gộp `5fd4814f`):
+- Soát:
+  - `RunAsync` ghi một dòng trong `finally`, trên `lockConnection`, sau khi mọi lô đã đóng kết nối của mình; không xin kết nối thứ hai.
+  - Ngoại lệ gốc giữ bằng `catch { failure = thrown; throw; }`. Ghi hỏng chỉ log; lệnh ghi hạn 10 s, `CancellationToken.None`.
+  - Thân cũ chuyển nguyên sang `RunLockedAsync`, chỉ thêm `attempt.Run = run`.
+  - Vai `compaction_reporter`: NOLOGIN, kiểm hai chiều, không USAGE trên `ledger`; EXECUTE chỉ `platform_app`.
+- NHAT-KY xung đột lúc gộp (mục lead và mục làn cùng chèn lên đầu): giữ cả hai.
+- Lead chốt:
+  - từ chối vì khoá không đỏ, nhưng không tính là "nén đã chạy";
+  - worker dừng giữa lượt thì đỏ "đã chết".
+- Test: build 0 cảnh báo; CompactionAttempt, MaintenanceVerdict, LiveMigration, CardTableCompaction, KeptJackpotPop 73/73; Admin 16/16; Architecture 80/80.
+- Deploy (chủ duyệt "Deploy ngay"):
+  - V514 áp 17:59Z; mọi container `43818a52`; dò PASS 60.
+  - Prod: bảng rỗng; `compaction_reporter` không LOGIN, không USAGE `ledger`; `platform_app` EXECUTE có, INSERT thẳng không; `backoffice_app` chỉ SELECT.
+  - Đối soát 18:00Z: sạch.
+- Còn: sau 04:30 VN 27/11 kiểm `report.compaction_attempt` có một dòng verdict 1 của lịch, `run_id` có số.
+
+**R3 NOT MATERIALIZED** (commit làn `d6e8b296`, gộp `5cada469`; không migration):
+- Đổi một từ khoá; chú thích rào có số đo prod. Gốc: `game.card_game` (7 dòng) chưa từng VACUUM/ANALYZE, nên CTE bị ước 2.944 dòng trong khi thật 246.075.
+- Test: build 0 cảnh báo; CardSittingPaidBackCheck 5/5, CardStackReconciliation + CardTableCompaction 36/36; Architecture 80/80.
+- Deploy (chủ duyệt "Deploy ngay"): mọi container `d6e8b296`; dò PASS 60.
+- Prod, bốn lượt 20:10–20:25Z:
+
+  | Kiểm tra | Trước | Sau | `pg_stat_statements` |
+  |---|---|---|---|
+  | R3 `CardSittingPaysBackItsChips` | 4,0–4,7 s | 2.877 / 2.692 / 2.601 / 2.856 ms | TB 2.754 ms |
+  | `RoundPaidEachPlayerItsOutcome` | (0,4 s từ 26/11) | 443 / 428 / 421 / 400 ms | |
+
+- Đối soát cả bốn lượt: sạch.
+- Từ đầu ngày 26/11, hai kiểm tra đi từ ~9 s + ~9 s xuống 0,4 s + 2,8 s. Vế transfers của R3 (~1,8 s, LATERAL) là giá đã chọn.
+
 ## 2026-11-27 — Đối soát: R3 (`CardSittingPaysBackItsChips`) inline lần ngồi — rào `sitting AS NOT MATERIALIZED`
 
 **Việc:** sau deploy β (26/11) R3 vẫn ~4,0 s mỗi lượt (4.846 / 4.097 / 4.012 / 4.016 ms), chạm ngưỡng 4 s lead đặt. Lead nhờ đo phần chênh
