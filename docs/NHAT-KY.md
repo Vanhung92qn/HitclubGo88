@@ -61,7 +61,9 @@ bao giờ ra ở dòng trả lời của `host-report`. Bài mới đỏ ngay l�
 sạch · `tools` (WSL, `unittest discover`) 794 bài, chỉ một ERROR của môi trường (`test_protected_paths`: git trong WSL không đọc được
 worktree Windows) — `test_worker_commands` nay xanh · e2e trang thật 15/15.
 
-**Đột biến trên mã cuối** (cả hai bộ chạy lại sau bản vá; mỗi tệp khôi phục bằng ghi mới), 41/41 đỏ:
+**Đột biến trên mã cuối** (cả hai bộ chạy lại sau bản vá; mỗi tệp khôi phục bằng ghi mới), 43/43 đỏ:
+- bài tên lệnh viết hai nơi (`test_worker_commands.py`, mới trong bản vá; chạy sau commit `15319e55`): 2/2 — `RetentionCommand.Name` khác
+  `DataRetentionCommand.Name` · `HostReporting.Name` khác `HostReportCommand.Name`; khôi phục xong 6/6 xanh;
 - bước 14: 27/27 — 20 phép của commit bước 14, cộng: `docker rm` thiếu `-v` · bỏ trần 10 một đêm · liệt kê hỏng mà vẫn ghi `listed` · ngưỡng
   ổ thật 90 → 100 · `host-report` không truyền cờ liệt kê · lỗi bị DB từ chối gọi là "không rõ" · CHECK cho `containers` đi cùng tên đã xoá;
 - bước 15: 14/14 — 10 phép của commit bước 15, cộng: lượt dọn chạy thử được xét · đêm chạy thử được xét · mức tăng lại chia cho hai tuần ·
