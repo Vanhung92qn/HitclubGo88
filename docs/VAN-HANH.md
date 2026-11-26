@@ -541,9 +541,11 @@ Thiết kế và lý do: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §8 #10–#11. Ch�
     ```
     hoặc `pg_stat_statements` của câu đó trung bình > 1 s. Các câu nêu dưới đây là những câu đã biết có cùng vế "đã trả"; kiểm tra khác vượt
     1 s thì xác nhận như dưới.
-  - **Đã sửa:** `RoundPaidEachPlayerItsOutcome` (Tài Xỉu; rào `t.reference_kind + 0 = 2`) · `CardSittingPaysBackItsChips` (vế transfers;
-    bút toán qua `LATERAL … OFFSET 0`). Sau deploy cả kiểm tra này vẫn ~2,5–3,5 s, trên mốc 1 s: vế rounds (~1,2 s) chưa sửa — đã biết.
-    Rào còn chạy ⇔ `EXPLAIN` không còn `transaction_pkey` dò từng bút toán.
+  - **Đã sửa:** `RoundPaidEachPlayerItsOutcome` (Tài Xỉu; rào `t.reference_kind + 0 = 2`) · `CardSittingPaysBackItsChips` (vế transfers:
+    bút toán qua `LATERAL … OFFSET 0`; vế rounds: `sitting AS NOT MATERIALIZED`). Sau deploy cả kiểm tra này ~3 s, vẫn trên mốc 1 s: vế
+    transfers ~1,8 s là giá đã chọn — đã biết, không phải lật mới.
+    Rào còn chạy ⇔ `EXPLAIN` của câu: Tài Xỉu và vế transfers của R3 không còn `transaction_pkey` dò từng bút toán; vế rounds của R3 không
+    có `CTE Scan on sitting` và không dò `card_round` theo từng lần ngồi.
   - **Theo dõi** (26/11: 0–45 ms): `LivestreamRoundPaidEachPlayerItsReturn` · `QilinRoundPaidEachPlayerItsReturn` ·
     `AviatorRoundPaidEachPlayerItsBets` · `SicboRoundPaidEachPlayerItsReturn` · `BaccaratRoundPaidEachPlayerItsReturn` ·
     `BauCuaRoundPaidEachPlayerItsReturn` · `ChanRoundPaidEachSeatItsNet` · `KenoRoundPaidEachPlayerItsReturn` ·

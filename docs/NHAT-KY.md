@@ -3,6 +3,58 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-27 — Đối soát: R3 (`CardSittingPaysBackItsChips`) inline lần ngồi — rào `sitting AS NOT MATERIALIZED`
+
+**Việc:** sau deploy β (26/11) R3 vẫn ~4,0 s mỗi lượt (4.846 / 4.097 / 4.012 / 4.016 ms), chạm ngưỡng 4 s lead đặt. Lead nhờ đo phần chênh
+(chỉ đọc), rồi duyệt (d) `NOT MATERIALIZED` thay chỉ mục `card_seat` (a). Thiết kế, số đo: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §13.2.
+
+**Tệp:**
+- `LedgerReconciler.CardTables.cs`: `WITH sitting AS NOT MATERIALIZED (`, chú thích rào ngay cạnh, có số đo prod.
+- Bài: `CardSittingPaidBackBeforeInlining.cs` (câu tại `5fd4814f`, nguyên văn, kể cả hai dòng chú thích SQL);
+  `CardSittingPaidBackCheckTests` (bài tương đương thêm câu này; bài kế hoạch mới cho vế rounds).
+- Docs: THIET-KE §13.2–13.3, VAN-HANH (dòng "đã sửa"), CLAUDE.md (thuật ngữ).
+
+**Nguyên nhân** (EXPLAIN ANALYZE prod, cùng thiết lập của lượt đối soát):
+- cả câu 4.183 ms: transfers ~1,8 s (như ước), rounds ~2,1 s (ước 1,2 s);
+- CTE `sitting` dùng hai lần ⇒ materialize ⇒ lập kế hoạch theo ước lượng của nó: `card_game` chưa từng ANALYZE ⇒ ước 2.944 lần ngồi, thật
+  246.075 ⇒ dò `card_round` theo bàn cho TỪNG lần ngồi (4,23 triệu buffer, một tiến trình);
+- đo riêng (CTE dùng một lần ⇒ inline) planner đi từ 33.570 bàn, có worker song song: 1.047 ms;
+- chỉ mục `card_seat` (a) sẽ không được kế hoạch của cả câu dùng ⇒ làn không đề xuất (a).
+
+**Sau sửa (prod, chỉ đọc, cùng thiết lập):** 2.882 ms (−1,3 s). Vẫn > 1 s: vế transfers β là giá đã chọn.
+
+**Cạm bẫy và đánh đổi:**
+- Materialize của CTE dùng hai lần là CHẮC (PostgreSQL), còn việc dò theo từng lần ngồi tuỳ ước lượng: bài phải giữ `card_game` không
+  thống kê như prod, và đòi điều đó (không thì "the data no longer reproduces production").
+- Dữ liệu mẫu ban đầu cho hai lần ngồi cùng phiên trùng giờ ⇒ planner chèn Memoize, lấy từ cache ⇒ số lần dò thấp hơn số lần ngồi. Prod
+  không có Memoize (mỗi lần ngồi một giờ riêng) ⇒ mỗi lần ngồi một khoảng giờ riêng.
+- Giá: phép nối lần ngồi chạy cho từng chỗ dùng (~290 nghìn buffer trên prod).
+- Lần đo biến thể đầu trên prod bị lỗi phía làn: Python biến `\timing` thành TAB ⇒ `BEGIN` không chạy, `SET LOCAL` không hiệu lực (số
+  3.868 ms dưới JIT + 16 MB) ⇒ bỏ, đo lại.
+- Bộ chạy đột biến bản đầu làm RỖNG tệp nguồn: Python Windows không mở được đường dẫn `/c/...` nằm trong chuỗi `-c`, mà lệnh mở tệp đích
+  để ghi chạy TRƯỚC lệnh đọc bản sao lưu; rồi `rm` xoá bản sao lưu. Khôi phục bằng `git checkout` + áp lại bản vá. Bản chạy mới: đường dẫn
+  Windows; đọc bản sao lưu trước khi ghi; chỉ xoá nó khi tệp đã về đúng từng byte.
+
+**Soát đối kháng (1 vòng, agent độc lập, chỉ đọc):** không lỗi trong thay đổi — ngữ nghĩa không đổi (CTE là phép nối thuần, không hàm
+volatile/stable; hai lần mở rộng cùng một snapshot; khoá chính nên mỗi lần ngồi một dòng), câu cũ nguyên văn (diff rỗng với `git show`),
+dữ liệu và CHECK đúng. Sáu điểm, sửa hết:
+- giới hạn số ván đọc của bài không chừa chỗ cho phép làm tròn của EXPLAIN (trung bình mỗi vòng giữ 2 chữ số thập phân) ⇒ chừa một phần
+  trăm dòng mỗi vòng; số trong tài liệu ghi số thật (380.800 / 11.200), không phải số làm tròn;
+- nguyên nhân chính xác: `card_game` chưa từng VACUUM hay ANALYZE (`reltuples` −1 ⇒ planner coi như 2.550 game); lần VACUUM chống
+  wraparound sẽ đổi ước lượng — rào vẫn đúng. Lời của chú thích, điều kiện tiên quyết của bài, tài liệu sửa theo;
+- hai dấu hiệu "rào còn chạy" (transfers, rounds) ghi đủ ở cả THIET-KE lẫn VAN-HANH;
+- chú thích nêu số không đo trực tiếp (vế rounds 2,1 s là theo hiệu; "a tenth of a second") ⇒ ghi đúng nguồn từng số;
+- bài tương đương chưa chạm `live`, `ended` ⇒ thêm Hal (ván còn đang chơi) và Jon (ván kết sau khi rời), có đột biến chứng minh;
+- tệp mới phải `git add`; mục NHAT-KY này.
+
+**Kiểm (mã cuối):** build `--no-incremental` cả solution 0 cảnh báo · mọi bài đối soát của bộ Ledger 280/280 (thêm bài kế hoạch vế
+rounds) · Architecture 80/80.
+
+**Đột biến trên mã cuối** (khôi phục bằng ghi mới, lượt xanh cuối build `--no-incremental`), 4/4 đỏ:
+- bỏ `NOT MATERIALIZED` · đổi thành `MATERIALIZED` ⇒ bài kế hoạch đỏ ở cả ba điều (câu mới quét CTE · dò `card_round` 24.600 lần > 3.400
+  bàn · đọc ~380 nghìn ván > 11.200);
+- bỏ lọc `live` ⇒ Hal hiện ra · bỏ `ended` khỏi `greatest` ⇒ Jon hiện ra ⇒ bài tương đương đỏ.
+
 ## 2026-11-26 — Vòng đời dữ liệu: kết cục mỗi lần nén P7b thấy được trên trang Bảo trì (`report.compaction_attempt`, V514)
 
 **Việc:** trước V514 trang "Bảo trì" chỉ thấy lượt nén có ván để nén (`ledger.compaction_run`). Hệ quả:

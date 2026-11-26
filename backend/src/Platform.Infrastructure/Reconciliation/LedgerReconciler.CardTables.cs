@@ -208,8 +208,20 @@ public sealed partial class LedgerReconciler
     // the second, and "+ 0" alone leaves the planner free to read every entry with a scan once the tables grow. Tài Xỉu's
     // check takes "+ 0" (LedgerReconciler.RoundPaidSql): under its reference kind sit every round's bets, under this one
     // (CardSeat) only buy-ins and cash-outs.
+    //
+    // The sittings are NOT MATERIALIZED: a fence for the planner too (§13.2). Named twice — by the rounds and by the money — a CTE is
+    // computed once, and planned from what is guessed of it: card_game (seven rows) has never been vacuumed nor analyzed on production
+    // (reltuples −1: the planner takes it for 2,550 games, 13 of them the table stack's), and its 246,075 ended sittings were guessed at
+    // 2,944 (2026-11-26). So the rounds were read from every sitting — a probe of card_round by its table each, some 16 rounds read for
+    // one kept, 4.2 million buffers, in one process: the whole check 4.2 s by EXPLAIN ANALYZE under the run's own settings, about 2.1 s
+    // of it the rounds (by difference: 1.0 s run alone, inlined). Inlined, each use is planned on its own: the rounds come from the
+    // 33,570 tables of the table stack, a parallel worker with them — the whole check 2.9 s. The price: the sittings' join runs for
+    // each use (some 290,000 buffers). Once card_game is vacuumed (its anti-wraparound vacuum will come), the guess changes; the fence
+    // stays right either way: each use planned on its own.
     internal static readonly string CardSittingPaidBackSql = $$"""
-        WITH sitting AS (
+        -- NOT MATERIALIZED is a fence for the planner, not a slip (the comment above): computed once, the sittings were guessed at
+        -- 2,944 for 246,075, and the rounds read from every one of them — the whole check 4.2 s on production, 2.9 s inlined.
+        WITH sitting AS NOT MATERIALIZED (
             SELECT s.id, s.player_id, s.table_id, s.seated_at, s.left_at
               FROM game.card_seat AS s
               JOIN game.card_table AS t ON t.id = s.table_id
