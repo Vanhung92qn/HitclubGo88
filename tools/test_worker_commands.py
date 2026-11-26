@@ -1,13 +1,14 @@
 """The one-shot commands of Platform.Worker — reconcile, e2e-transfer, e2e-mark-test-account, game-switch, game-status,
 tables-switch, tables-list, tables-void, chan-void, live-fake-round, live-void, tables-collect-rake, create-account, create-bots,
-rename-bots, create-crowd, create-crowd-pools, crowd-settings, bot-report, outbox-prune, ledger-compact, data-retention, lobby-mail,
-lobby-news, jackpot-pop, jackpot-status —
+rename-bots, create-crowd, create-crowd-pools, crowd-settings, bot-report, outbox-prune, ledger-compact, data-retention, host-report,
+lobby-mail, lobby-news, jackpot-pop, jackpot-status —
 are named in four places that no compiler holds to each other (review P5.6, C-10):
 
   the worker's own table        backend/src/Platform.Worker/Program.cs, and the Name of each command's class
   what its image says it has    backend/Dockerfile, the worker stage: LABEL platform.worker.commands="..."
   what the harness asks it      e2e/run.sh: only a command the image lists (worker_has), run by `docker exec`
-  what the load tooling asks    deploy/scripts/*.sh: `docker exec <worker> dotnet Platform.Worker.dll <command>`
+  what the scripts ask          deploy/scripts/*.sh: `docker exec <worker> dotnet Platform.Worker.dll <command>` (the load
+                                tooling, the rollout's probe, the nightly maintenance's host-report)
   what an operator is told      docs/VAN-HANH.md: the same line, for the commands a PERSON runs (game-switch, game-status,
                                 tables-switch, tables-list, tables-void, chan-void, live-fake-round, live-void,
                                 tables-collect-rake, create-account, create-bots, rename-bots, create-crowd, create-crowd-pools,
@@ -73,7 +74,8 @@ class WorkerCommandsTests(unittest.TestCase):
         for name in listed:
             self.assertRegex(name, r"^[a-z0-9]+(-[a-z0-9]+)*$")
         self.assertEqual(["bot-report", "chan-void", "create-account", "create-bots", "create-crowd", "create-crowd-pools", "crowd-settings",
-                          "data-retention", "e2e-mark-test-account", "e2e-transfer", "game-status", "game-switch", "jackpot-pop", "jackpot-status",
+                          "data-retention", "e2e-mark-test-account", "e2e-transfer", "game-status", "game-switch", "host-report", "jackpot-pop",
+                          "jackpot-status",
                           "ledger-compact", "live-fake-round", "live-void", "lobby-mail", "lobby-news", "outbox-prune", "reconcile", "rename-bots",
                           "tables-collect-rake", "tables-list", "tables-switch", "tables-void"],
                          sorted(listed))
@@ -82,7 +84,7 @@ class WorkerCommandsTests(unittest.TestCase):
         # A command written and never entered would be refused as unknown by the worker that carries it.
         classes = sorted(path.stem for path in WORKER.glob("*Command.cs"))
         self.assertEqual(classes, sorted(worker_table().values()))
-        self.assertEqual(26, len(classes))
+        self.assertEqual(27, len(classes))
 
     def test_a_word_the_worker_does_not_know_is_refused_before_the_host_is_built(self):
         # Program.cs: the refusal returns before WebApplication.CreateBuilder — the host — is reached.

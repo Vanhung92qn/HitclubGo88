@@ -3,6 +3,78 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-26 — Vòng đời dữ liệu bước 14: bảo trì định kỳ của VPS (`maintenance.sh`, `host-report`, V512)
+
+**Vì sao** (`THIET-KE-VONG-DOI-DU-LIEU.md` §7.7, §12). Không ai nhìn ổ, Docker và kết quả các lượt dọn mỗi ngày; container chụp một lần nằm
+lại hàng tuần. Chủ chốt kênh cảnh báo là trang admin "Bảo trì" (bước 15) — trang đó cần một báo cáo máy mỗi đêm để đọc.
+
+**Quyết định (lead 26/11):**
+- Cách A: script không nối DB. Nó đưa một JSON qua stdin cho lệnh worker mới `host-report`; worker ghi bằng `platform_app` qua hàm
+  definer của vai NOLOGIN `host_reporter`. Kiểm thêm: hàm gọi được `pg_database_size()` (CONNECT cho `host_reporter`), có bài `db_bytes > 0`.
+- Khoá deploy đang giữ ⇒ bỏ đêm đó, nói rõ, mã 1.
+- Chỉ xoá container có nhãn `platform.scratch=1`; không prune build cache, không xoá ảnh; mọi phép đo có hạn; đo không được thì ghi "không
+  đo được", không ghi 0. Cron 21:00 UTC: lead cài lúc deploy, sau khi xin chủ.
+
+**Đo prod 26/11 (chỉ đọc):**
+- VPS đồng hồ UTC (`Etc/UTC`); crontab của user `deploy` rỗng; Docker 29.9.2 (API 1.56).
+- `docker system df` chạy 0,7 s, kích thước là chữ SI tròn 4 chữ số ("10.41GB", "40.96kB", "0B"); build cache 39,97 GB, lấy lại được 32,6 GB.
+- `df -B1` của `DockerRootDir`: 92,49 GB, dùng 73,75 GB, trống 18,72 GB ⇒ 79,7 % theo df, 44,5 % khi trừ phần build cache lấy lại được.
+- Trong container postgres, socket và 127.0.0.1 là `trust` (pg_hba dòng 117–121; từ mạng là scram); `datacl` của DB `platform` là NULL
+  (PUBLIC có CONNECT, TEMPORARY).
+
+**Làm:**
+- V512 (EF `20261125112000_HostCheck`):
+  - vai `host_reporter` NOLOGIN, hạ quyền tường minh, kiểm thành viên hai chiều (như V504), CONNECT trên DB;
+  - `report.host_check`: giờ của DB, dry run, ổ (3 số), Docker (5 số), `db_bytes`, `removed`, `unmeasured`, `revision`. CHECK: mỗi nhóm NULL
+    trọn hoặc đo trọn; cái gì NULL thì có tên trong `unmeasured`, mỗi tên một lần;
+  - `report.record_host_check(...)`: tham số có kiểu (không phải jsonb như plan viết: không cần kiểm khoá JSON trong SQL), `db_bytes` =
+    `pg_database_size()` đọc trong hàm. `host_reporter` chỉ có INSERT các cột trừ `id`, `checked_at`. EXECUTE chỉ cho `platform_app`;
+    `backoffice_app` SELECT bảng (cho bước 15).
+- C# (`Platform.Infrastructure/Maintenance`):
+  - `HostReports.Read`: đọc JSON chặt — đủ trường, không trường lạ, không trùng; số nguyên ≥ 0; "dùng + trống ≤ tổng" so mà không cộng
+    (không tràn); tên container, commit theo mẫu;
+  - `HostCheckStore`, `HostReporting` (lệnh `host-report`: không đối số; stdin rỗng ⇒ từ chối; ≤ 64 KiB; một dòng JSON trả lời: id, giờ, cỡ
+    DB, cảnh báo); `MaintenanceVerdict` (ngưỡng ổ 70 / 85 %, trừ build cache lấy lại được; nhóm không đo được là cảnh báo), dùng chung với
+    trang bước 15;
+  - worker: `HostReportCommand` (vỏ), bảng lệnh, nhãn ảnh, `test_worker_commands` (27 lệnh).
+- `deploy/scripts/maintenance.sh` + `maintenance.py`: khoá không chờ; đo (`docker info`, `df`, `docker system df`, mỗi lệnh có `timeout`);
+  xoá container đã thoát có nhãn, quá 7 ngày — nhãn và trạng thái đọc lại từ `docker inspect` của từng cái (không chỉ tin bộ lọc
+  `docker ps`), xoá theo id, không `-f`; đưa báo cáo cho `host-report`, in câu trả lời, mỗi cảnh báo một dòng stderr.
+- `VAN-HANH.md`, mục "Bảo trì định kỳ của VPS" (ngay sau "Dọn dữ liệu không tiền"): làm gì, lịch, chạy tay, dry-run, đọc, mã thoát, quy
+  ước nhãn, lệnh worker.
+
+**Test:**
+- `HostCheckTests` (pg-test): ghi bằng giờ và cỡ của DB; đêm không đo được ghi là không đo được; vai runtime không ghi đường nào khác,
+  `host_reporter` không làm được gì khác, PUBLIC không EXECUTE (đọc `proacl` bằng `aclexplode`); CHECK từ chối nhóm đo một nửa, số không
+  khớp, tên lặp, nhóm lạ, Docker một nửa, trả lại hơn đang giữ, commit sai, tên NULL, dry run NULL — không dòng nào được ghi; `host-report`
+  đầu–cuối (đêm ổ 90 % ⇒ một cảnh báo gấp 90,0); stdin rỗng / JSON thiếu trường / mảng ⇒ mã 4, không ghi gì; đọc chặt từng luật; ngưỡng
+  70 / 70,1 / 85 / 85,1, prod 44,5 %; CONNECT của chính `host_reporter` (xem cạm bẫy).
+- `tools/test_maintenance.py` (WSL, 17 bài, docker/df/timeout/git đóng thế): chỉ container có nhãn, đã thoát, quá 7 ngày bị xoá; dry run
+  không xoá; container không nhãn không bao giờ bị xoá kể cả khi `docker ps` trả nó; đo không được ⇒ `null`, không 0; mọi lệnh có
+  `timeout` ≤ 120 s; ổ 90 % đi qua đúng số, cảnh báo của worker thành dòng stderr; worker không ghi / trả lời lạ ⇒ mã 1; khoá bị giữ ⇒ bỏ
+  đêm, không hỏi docker gì; đối số sai ⇒ từ chối trước khi hỏi gì; không lệnh nào mang mật khẩu, script không đọc `.env`; helper đọc chữ
+  Docker chính xác.
+- Kết quả: `HostCheckTests` 27/27, `LiveMigrationTests` 16/16 (pg-test); `tools` (WSL) `test_maintenance` 17/17, `test_worker_commands` 5/5;
+  worker và Ledger.Tests build sạch (cảnh báo là lỗi). Lượt build `--no-incremental` cuối chạy cho cả nhánh, ghi ở mục bước 15.
+
+**Đột biến** (trên mã của commit này; mỗi tệp khôi phục bằng ghi mới), 20/20 đỏ:
+- SQL (`HostCheckTests`): cỡ DB không đọc (ghi 1) · bỏ GRANT CONNECT (bài migrate DB mới đỏ) · bỏ REVOKE của PUBLIC · bỏ các `IS NOT NULL`
+  (ổ đo một nửa qua) · `checked_at` ghi được · `host_reporter` LOGIN.
+- C# (`HostCheckTests`): ngưỡng gấp 95 % · không trừ build cache · stdin rỗng thành một đêm "không đo được" · trường lạ được nhận ·
+  "dùng + trống ≤ tổng" tính bằng phép cộng (tràn `long`).
+- Script và helper (`test_maintenance`): bỏ lọc nhãn ở `docker ps` · helper không xét nhãn · không xét trạng thái · tuần thành 0 · dry
+  run vẫn xoá · đo không được ghi thành số · `docker system df` không `timeout` · bỏ khoá · `docker exec` thiếu `-i`.
+
+**Soát đối kháng:** chạy trên commit này (bước 0 + 14), kết quả và bản vá ở mục bước 15.
+
+**Cạm bẫy:**
+- **CHECK của PostgreSQL cho qua khi biểu thức là NULL.** Bản đầu viết nhánh "đã đo" là `disk_bytes > 0 AND disk_used_bytes >= 0 …`:
+  `used` NULL ⇒ cả nhánh NULL ⇒ CHECK qua ⇒ ổ đo một nửa được ghi. Bài bắt được ngay lần chạy đầu; sửa bằng `IS NOT NULL` tường minh.
+- **`CREATE DATABASE … TEMPLATE` không chép quyền trên database** (`datacl`): DB thử nhân bản từ template không có GRANT CONNECT của V512.
+  Bài CONNECT vì vậy migrate một DB mới (`MigrateThroughAsync`), gỡ CONNECT của PUBLIC trước V512, rồi gọi hàm bằng vai runtime. Cũng
+  nghĩa là quyền trên database không đi theo bản sao lưu của từng DB: trên prod PUBLIC có CONNECT nên hàm không phụ thuộc vào nó hôm nay.
+- `{{` trong chuỗi raw nội suy C# một `$` không phải ký tự thoát.
+
 ## 2026-11-26 — Vòng đời dữ liệu, nhánh 14 + 15, bước 0: bảng lệnh của worker khớp lại với nhãn ảnh và bài
 
 **Vì sao.** `tools/test_worker_commands.py` (CI chạy qua `ci.sh`) đỏ trên main:

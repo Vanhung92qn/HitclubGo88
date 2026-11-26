@@ -64,6 +64,9 @@ Dictionary<string, Func<string[], Task<int>>> commands = new(StringComparer.Ordi
     // The rows that hold no money past their hold — the Tài Xỉu chat, the Dealers' rounds, the result-page reads — deleted, or a dry
     // run counted (docs/THIET-KE-VONG-DOI-DU-LIEU.md §6.1) — by a person, first by hand; the daily pass is the hosted service below.
     [DataRetentionCommand.Name] = DataRetentionCommand.RunAsync,
+    // What the VPS's nightly maintenance saw — its disk, Docker's images, volumes and build cache — written to report.host_check
+    // (docs/THIET-KE-VONG-DOI-DU-LIEU.md §7.7) — by deploy/scripts/maintenance.sh, its one JSON object on stdin.
+    [HostReportCommand.Name] = HostReportCommand.RunAsync,
     // A mail to one player, and the lobby's news published, retracted or listed (docs/HOP-DONG-TAI-KHOAN-SANH.md §3) — by a
     // person, from docs/VAN-HANH.md; later the admin panel, through the same services.
     [LobbyMailCommand.Name] = LobbyMailCommand.RunAsync,

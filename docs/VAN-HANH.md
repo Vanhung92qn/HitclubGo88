@@ -2786,6 +2786,42 @@ Thiết kế: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §5.3, §6.1. Hạn do chủ c
 - **Tắt:** đặt lại `false` (hoặc bỏ dòng) và tạo lại worker. Lệnh tay vẫn chạy được.
 - **Chỗ trống:** `DELETE` không trả chỗ cho hệ điều hành; autovacuum đánh dấu để bảng dùng lại.
 
+### Bảo trì định kỳ của VPS (`maintenance.sh`, V512, làn vòng đời dữ liệu 2026-11-26)
+
+Thiết kế: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §7.7, §12 bước 14. Lead duyệt 26/11 (cách A).
+
+- **Mỗi đêm, trên máy, từ checkout `/opt/platform`** (`deploy/scripts/maintenance.sh <project> [--dry-run]`):
+  1. lấy khoá của stack, không chờ (`~/deploy-state/production.lock`; staging `~/staging/.lock`). Deploy, rollback, switch hay đổi client
+     đang giữ ⇒ bỏ đêm đó, in `maintenance: skipped: …`, mã 1;
+  2. đo thứ chỉ máy thấy: ổ chứa dữ liệu Docker (`df -B1` trên `DockerRootDir`) và `docker system df` (ảnh, lớp ghi của container,
+     volume, build cache, và phần build cache BuildKit lấy lại được — số tròn 4 chữ số của chính Docker). Mỗi lệnh có hạn (`timeout`
+     10–120 s). Đo không được ⇒ ghi "không đo được", không bao giờ ghi 0;
+  3. xoá container **đã thoát, có nhãn `platform.scratch=1`, kết thúc quá 7 ngày**. Nhãn và trạng thái được đọc lại từ `docker inspect` của
+     từng container, không chỉ tin bộ lọc của `docker ps`. **Không** đụng container không nhãn (màu blue/green đã dừng, giữ để đọc log;
+     `hit-keeper`, `hit-vnc`, `b52-vnc` đang Created). **Không** xoá ảnh, **không** prune build cache (chủ chốt 25/11);
+  4. đưa MỘT JSON qua stdin cho lệnh worker `host-report`. Worker ghi `report.host_check` bằng vai runtime, qua hàm
+     `report.record_host_check` (chủ hàm là vai NOLOGIN `host_reporter`, chỉ được INSERT vào bảng đó). **Script không nối DB, không đọc
+     mật khẩu nào**; giờ và cỡ DB của dòng do chính DB lấy.
+- **Lịch** — lead cài lúc deploy, sau khi xin chủ; crontab của user `deploy`. Đồng hồ VPS là UTC: 21:00 UTC = 04:00 VN, trước P7b 04:30.
+  ```
+  0 21 * * * cd /opt/platform && bash deploy/scripts/maintenance.sh platform >> /home/deploy/deploy-state/maintenance.log 2>&1
+  ```
+  Vài dòng mỗi đêm: không cần xoay log. **Tắt:** xoá dòng cron.
+- **Chạy tay, thử trước:** `cd /opt/platform && bash deploy/scripts/maintenance.sh platform --dry-run` — không xoá gì, in `would remove
+  <tên>`, vẫn ghi một dòng (`dry_run`).
+- **Đọc:**
+  - stdout: `maintenance: written #<id> at <giờ DB>: the database <byte> bytes; removed N container(s)[; not measured: disk, docker]`;
+  - mỗi cảnh báo một dòng stderr: `maintenance: ALERT <urgent|warning> <disk|unmeasured>: …`. Ngưỡng ổ, đã trừ phần build cache BuildKit
+    lấy lại được: > 70 % cảnh báo, > 85 % gấp (`MaintenanceVerdict`, cùng chỗ với trang admin). Prod 26/11: `df` 79,7 %, trừ cache 44,5 %;
+  - trong DB: `SELECT * FROM report.host_check ORDER BY id DESC LIMIT 7;` — trang admin "Bảo trì" (bước 15) đọc bảng này.
+- **Mã thoát:** 0 đã ghi, có cảnh báo hay không; 1 bỏ đêm vì khoá, hoặc không ghi được (worker không chạy, DB lỗi, câu trả lời lạ).
+  Không có báo cáo thì trang "Bảo trì" đỏ sau 26 h.
+- **Quy ước nhãn:** container chụp hay thử một lần (`docker run`) thêm `--label platform.scratch=1`; nó tự đi sau 7 ngày kể từ lúc thoát.
+  Container không nhãn thì dọn bằng tay.
+- **Lệnh worker** (script gọi; gọi tay khi cần): `docker exec -i platform-worker-1 dotnet Platform.Worker.dll host-report < report.json`.
+  Mã 0 đã ghi (một dòng JSON: `id`, `checked_at`, `db_bytes`, `alerts`); 4 không ghi gì — stdin rỗng (thiếu `-i`), JSON có trường lạ hay
+  thiếu trường, DB lỗi.
+
 ### Bàn ảo Bầu Cua (gid 16, chủ dự án duyệt 2026-10-15/16)
 
 Thiết kế: `docs/THIET-KE-BAU-CUA.md` §4.11 (hình dạng theo số đo live §11) và mẫu chung `docs/THIET-KE-BOT-CHUNG.md` §3.1 (loại 1,
