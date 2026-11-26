@@ -20,6 +20,9 @@ public sealed record GameSwitchRow(short GameId, bool Open, DateTimeOffset Chang
 /// <param name="SwitchChangedSecondsAgo">Since the switch last changed.</param>
 public sealed record GameStatus(DateTimeOffset At, GameSwitchRow Switch, GameStatusLease? Lease, GameStatusRound? Round, double SwitchChangedSecondsAgo)
 {
+    /// <summary>A live game's rhythm (its rounds in game.live_bet_round); null for every other game, and before its first round.</summary>
+    public GameStatusCadence? Cadence { get; init; }
+
     /// <summary>What a driver's turn may add to the schedule before the round it opens is there to be read.</summary>
     private const double DriverTurnSeconds = 2;
 
@@ -95,6 +98,15 @@ public sealed record GameStatusLease(string? HolderHost, long Epoch, bool Held, 
 /// </param>
 public sealed record GameStatusRound(
     long Sid, short Status, double AgeSeconds, double ClosesInSeconds, bool OpenedAfterSwitchChanged, double NextMayOpenInSeconds);
+
+/// <summary>
+/// How long a live game's round usually waits, over its newest 200 rounds (docs/VAN-HANH.md, the deploy's game probe): its
+/// threshold for "no round has followed" is the rhythm of its own Dealer, not one number for every table.
+/// </summary>
+/// <param name="Rounds">The settled rounds among them — what the two waits are read from (a voided round has neither).</param>
+/// <param name="ClosedSeconds">The 95th percentile of closed → settled: the wait for the Dealer's result. Null without a settled round.</param>
+/// <param name="SettledSeconds">The 95th percentile of settled → the next round's opening. Null without a settled round that has a next.</param>
+public sealed record GameStatusCadence(int Rounds, double? ClosedSeconds, double? SettledSeconds);
 
 /// <summary>What a game's host asks of its switch: may this game open a round.</summary>
 public interface IGameSwitches
@@ -272,6 +284,9 @@ public sealed class GameSwitchStore(NpgsqlDataSource dataSource) : IGameSwitches
     // (docs/THIET-KE-LIVE.md §5.6).
     // A game with a round table of its own is read
     // here, or it does not move for the probe (GameStatusCoverageTests).
+    // A live game's rhythm, c (the probe's threshold, docs/VAN-HANH.md): over its newest 200 rounds — the only table read for it, so a game
+    // whose rounds are not the live ones has no row of c — the 95th percentile of closed → settled (the Dealer's result) and of settled →
+    // the next round's opening; a voided round has neither wait, and the newest has no next.
     internal const string StatusSql = $"""
         WITH clock AS (SELECT clock_timestamp() AS at)
         SELECT {Columns}, clock.at,
@@ -287,7 +302,8 @@ public sealed class GameSwitchStore(NpgsqlDataSource dataSource) : IGameSwitches
                     WHEN 5 THEN 0
                     ELSE extract(epoch FROM r.next_at - clock.at)::float8
                END,
-               extract(epoch FROM clock.at - s.changed_at)::float8
+               extract(epoch FROM clock.at - s.changed_at)::float8,
+               c.rounds, c.closed_wait, c.settled_wait
           FROM clock
          CROSS JOIN game.game_switch AS s
           LEFT JOIN game.lease AS l ON l.game_id = s.game_id
@@ -354,6 +370,15 @@ public sealed class GameSwitchStore(NpgsqlDataSource dataSource) : IGameSwitches
                             CASE WHEN n.status = 1 THEN n.closes_at ELSE n.closes_at + interval '10 minutes' END
                        FROM game.live_bet_round AS n WHERE n.game_id = s.game_id ORDER BY n.id DESC LIMIT 1)
                     LIMIT 1) AS r ON true
+          LEFT JOIN LATERAL (
+                    SELECT count(w.closed_wait)::int AS rounds,
+                           percentile_cont(0.95) WITHIN GROUP (ORDER BY w.closed_wait) AS closed_wait,
+                           percentile_cont(0.95) WITHIN GROUP (ORDER BY w.settled_wait) AS settled_wait
+                      FROM (SELECT extract(epoch FROM x.settled_at - x.closed_at)::float8 AS closed_wait,
+                                   extract(epoch FROM lead(x.opens_at) OVER (ORDER BY x.id) - x.settled_at)::float8 AS settled_wait
+                              FROM (SELECT b.id, b.opens_at, b.closed_at, b.settled_at
+                                      FROM game.live_bet_round AS b WHERE b.game_id = s.game_id ORDER BY b.id DESC LIMIT 200) AS x) AS w
+                    HAVING count(*) > 0) AS c ON true
          WHERE s.game_id = $1
         """;
 
@@ -375,7 +400,10 @@ public sealed class GameSwitchStore(NpgsqlDataSource dataSource) : IGameSwitches
             ? null
             : new GameStatusRound(
                 reader.GetInt64(13), reader.GetInt16(14), reader.GetDouble(15), reader.GetDouble(16), reader.GetBoolean(17), reader.GetDouble(18));
-        return new GameStatus(reader.GetFieldValue<DateTimeOffset>(5), ReadSwitch(reader, 0), lease, round, reader.GetDouble(19));
+        return new GameStatus(reader.GetFieldValue<DateTimeOffset>(5), ReadSwitch(reader, 0), lease, round, reader.GetDouble(19))
+        {
+            Cadence = reader.IsDBNull(20) ? null : new GameStatusCadence(reader.GetInt32(20), Seconds(21), Seconds(22)),
+        };
     }
 
     private static GameSwitchRow ReadSwitch(NpgsqlDataReader reader, int first) => new(

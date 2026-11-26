@@ -147,6 +147,15 @@ public static class GameCommands
                     ["closes_in_seconds"] = Seconds(round.ClosesInSeconds),
                 }
                 : null,
+            // A live game's rhythm, for the deploy's probe (docs/VAN-HANH.md): null for every other game.
+            ["cadence"] = status.Cadence is { } cadence
+                ? new JsonObject
+                {
+                    ["rounds"] = cadence.Rounds,
+                    ["closed_seconds"] = Seconds(cadence.ClosedSeconds),
+                    ["settled_seconds"] = Seconds(cadence.SettledSeconds),
+                }
+                : null,
         };
         Tell(line, status);
         await output.WriteLineAsync(line.ToJsonString(Compact)).ConfigureAwait(false);

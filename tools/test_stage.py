@@ -147,9 +147,15 @@ case "$1" in
 esac
 """
 # docker, for what the real rollout and its probe ask beside what stage.sh does: the migrator's exit code, the games that
-# have a switch (one: 100), and that game's status — the line the test wrote into $GAME_STATUS. Everything else: DOCKER.
+# have a switch (one: 100), that game's status — the line the test wrote into $GAME_STATUS — and the worker as the probe
+# inspects it (running, never restarted, started long ago). Everything else: DOCKER.
 PROBED_DOCKER = """#!/usr/bin/env bash
 if [ "$1" = wait ]; then echo "docker $*" >> "$DOCKER_LOG"; echo 0; exit 0; fi
+if [ "$1" = inspect ] && [ "${2:-}" = -f ] && [ "${3:-}" = '{{.State.Status}} {{.RestartCount}} {{.State.StartedAt}}' ]; then
+  echo "docker $*" >> "$DOCKER_LOG"
+  echo "running 0 2026-10-10T08:00:00.000000000Z"
+  exit 0
+fi
 if [ "$1" = exec ] && [ "${3:-}" = psql ]; then
   echo "docker $*" >> "$DOCKER_LOG"
   case "$*" in *"FROM game.game_switch"*) echo 100 ;; esac

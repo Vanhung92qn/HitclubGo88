@@ -178,6 +178,25 @@ xoá bằng **`docker rm -f -v`**. Image `postgres` khai báo `VOLUME`; xoá thi
   - `game-status` trả lời (mã 0); **có người lái**: `lease` khác null, `held`, **không** `offered`, `epoch ≥ 1`;
   - game **mở** thì phải **đang chạy**: ván mới nhất đang nhận cược, hoặc vừa đổi trạng thái chưa quá **30 s**
     (Tài Xỉu: quyết toán 9 s sau khi đóng, ván kế mở sau 15 s);
+    - **game Live** (ván ở `game.live_bet_round`: `game-status` trả trường `cadence` — từ 2026-11-26, chỉ game Live có) giữ theo nhịp
+      của chính bàn: chưa quá **max(30 s, 2 × p95** thời gian ván ở đúng trạng thái đó, trong 200 ván gần nhất**)** — "đóng" là chờ kết
+      quả Dealer, "có kết quả"/"huỷ" là chờ ván kế. Dưới **20** ván đã quyết toán, hoặc worker cũ không có `cadence` ⇒ 30 s. Ví dụ đo
+      26/11: Roulette C5 (435) "đóng" p95 58,4 s ⇒ ngưỡng 116,8 s (30 s cũ đã báo nhầm lúc deploy bước 10); "có kết quả" p95 10 s ⇒ 30 s.
+    - **Worker vừa khởi động** (feed Live chạy trong worker; sau khi khởi động, một socket được tới 180 s mới bị bỏ —
+      `GameSilence.FirstLimit`): ván **Live** đứng quá ngưỡng khi worker chưa đủ **240 s** tuổi (đồng hồ của câu trả lời trừ
+      `StartedAt`) thì **CHỜ**, không tính là lần hỏng; hết 240 s mà vẫn đứng ⇒ nhìn lại 10 lần như thường rồi **HỎNG**. Chỉ game
+      Live; worker đã từng **tự** khởi động lại (`RestartCount` > 0) thì không được chờ;
+  - **worker** (`docker inspect`, một lần mỗi lượt nhìn và một lần sau lần nhìn cuối, mỗi lần tối đa 30 s:
+    `{{.State.Status}} {{.RestartCount}} {{.State.StartedAt}}`) **không chạy**, **không còn** (docker: "No such object"), hoặc
+    **khởi động lại trong lúc probe nhìn** (`RestartCount` hay `StartedAt` khác lần đầu biết được) ⇒ **HỎNG NGAY** mọi game còn
+    chờ — lần xem sau cùng thấy khởi động lại thì hỏng cả lượt probe dù mọi game đã đạt. Không cửa sổ nào che được một worker
+    khởi động lại liên tục. `inspect` lỗi vì lý do khác (daemon không trả lời kịp…) = "unknown": không nói gì về worker — không
+    hỏng ngay, không so, **không mở cửa sổ**;
+  - **trần**: không game nào được nhìn từ **300 s** sau câu trả lời đầu tiên của lượt probe (đồng hồ DB trong câu trả lời) trở đi,
+    hay quá **330 lần nhìn** (khi đồng hồ không nói gì mới); và cả bước tối đa **360 s** thời gian thật của chính script (kể cả lần
+    nhìn hết giờ không có câu trả lời). Tới trần: game đóng còn "chưa nói được" (dưới đây) ⇒ **ĐẠT** kèm `CANNOT TELL YET`, như khi
+    hết thời gian chờ nó xin; mọi game khác chưa có lời cuối ⇒ **HỎNG** ("the probe's wait ran out" / "the probe's 360 s ran
+    out"). Bước probe vì vậy không bao giờ quá ~6 phút;
   - game **đóng** là **tạm dừng có chủ đích** ⇒ **ĐẠT**, trừ đúng một trường hợp: `switch_unknown_to_driver` = **`true`**
     (có ván mở SAU khi công tắc đóng — host đang lái không biết công tắc) ⇒ **HỎNG**. `false` ⇒ đạt. **`null`, hoặc không có
     trường đó** (worker cũ) = "chưa nói được", **không bao giờ coi là `false`**: bước này **chờ**, tối đa bằng đúng con số
@@ -195,6 +214,13 @@ xoá bằng **`docker rm -f -v`**. Image `postgres` khai báo `VOLUME`; xoá thi
   `nobody drives it: it has no lease` · `… the lease of <host> is not held` · `… its lease was never taken (epoch 0)` ·
   `its lease is on offer by <host> and nobody has taken it: a hand-over that has not finished` · `open and driven by …, and
   it has no round` · `open and driven by …, and its newest round #… settled for 45.0 s: no round has followed in 30 s` ·
+  `open and driven by …, and its newest round #… closed for 200.0 s: no round has followed in 116.8 s (a live game: twice its
+  198 settled rounds' 95th percentile closed, 58.4 s)` · `the worker restarted while the probe looked (RestartCount 0 then 1,
+  started at … then …) — at look N, which saw: …` · `the worker's container is not running (docker inspect says exited) — at look
+  N …` · `the worker's container is not there (docker inspect: no such container) — at look N …` (ba lời này hỏng ngay, không đợi
+  11 lần) · `… — the probe's wait ran out 300 s after its first answer, by the database's clock, its word not final` · `… — the
+  probe's 360 s ran out, its word not final` · và một dòng cho cả lượt: `game-probe: FAIL <project>: the worker restarted while the
+  probe looked (…) — at the probe's last look at it, after its games` ·
   `closed by … at …, and round #… open for … s: a round opened AFTER the switch was closed — the host that drives it (…)
   does not know the switch` · `game-status exited 4 (the worker could not run the command: …); it said: <dòng đầu stderr
   của lệnh>` (cũng vậy cho mã 1 — `docker exec` không vào được container; 2 — worker không có lệnh; 3 — game không có công

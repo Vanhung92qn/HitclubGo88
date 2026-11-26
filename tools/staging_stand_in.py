@@ -22,11 +22,15 @@ the calls read and change:
               repeated: a JSON object is printed as the command's one line, exit 0; {"exit": N, "error": line, "out":
               text} exits N with that line on its error stream (and that text printed, if any). A game not named is the
               worker's "no such game" (its exit code from deploy/scripts/game_status.py). Each call is counted in
-              "asked" {id: n}
+              "asked" {id: n}, and is the event "game-status" (below)
+  containers[name]["started_at"]  what the game probe's `docker inspect -f '{{.State.Status}} {{.RestartCount}}
+              {{.State.StartedAt}}'` says the container started at (long before the scripted answers, unless said); a
+              container that is not there is docker's "No such object" on that call's error stream
   on          {event: {"answers": ..., "containers": ..., "reconcile": ..., "migrator": ..., "on": ..., "seconds": ...}} — applied once,
               when the event comes: "kill" (kill -9 from the host's PID namespace), "stop NAME", "start NAME", "up
               SERVICE" (a colour started), "look KIND" (a statement of that kind was answered: what it changes holds
-              from the next call on). Its own "on" is what later events change: {"kill": {"on": {"look lease": ...}}} is
+              from the next call on), "game-status" (the worker's command was asked: a container changed between two of
+              the game probe's looks). Its own "on" is what later events change: {"kill": {"on": {"look lease": ...}}} is
               the first look at the lease AFTER the kill — for what must come of the script under test looking then, and
               not later. "seconds": the call that set the event off lasts that long (a container's drain)
   reconcile   {"exit", "line", "errors"} — the worker's one-shot reconciliation
@@ -282,8 +286,10 @@ def psql(state, arguments):
 
 
 def game_status(state, game):
-    """The worker's `game-status <game>`: the next answer the test scripted for it."""
+    """The worker's `game-status <game>`: the next answer the test scripted for it. Each call is the event "game-status"
+    (what the test scripted on it holds from the next call on: a worker restarted between two looks)."""
     state.setdefault("asked", {})[game] = state.setdefault("asked", {}).get(game, 0) + 1
+    event(state, "game-status")
     queue = state.get("games", {}).get(game)
     if not queue:
         sys.stderr.write("game-status: game %s has no switch — it is not a game this database knows\n" % game)
@@ -315,12 +321,19 @@ def inspect(state, arguments):
         template, name = None, arguments[0]
     container = state["containers"].get(name)
     if container is None:
+        if template is not None and "State.StartedAt" in template:
+            # What docker answers the game probe's look at a container that is not there.
+            sys.stderr.write("Error: No such object: %s\n" % name)
         return 1, ""
     if template is None:
         return 0, "[]\n"
     health = "healthy" if container["running"] else "unhealthy"
     if "RestartCount" in template and "Health" in template:
         return 0, "%d %s\n" % (container.get("restarts", 0), health)
+    if "State.StartedAt" in template:
+        # The game probe's look at the worker: its status, its RestartCount and when it started (long ago, unless said).
+        status = "running" if container["running"] else container.get("status", "exited")
+        return 0, "%s %d %s\n" % (status, container.get("restarts", 0), container.get("started_at", "2026-10-10T08:00:00.123456789Z"))
     for marker, value in (
             ("HostConfig.CpusetCpus", container.get("cpuset", "")),
             ("State.Running", "true" if container["running"] else "false"),

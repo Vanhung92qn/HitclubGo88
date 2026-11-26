@@ -3,6 +3,112 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-26 — Vòng đời dữ liệu §8 #14: game-probe theo nhịp từng bàn Live, chờ worker vừa khởi động, có trần
+
+**Vì sao.** Bước cuối của mọi lần deploy (`game-probe.sh`) đòi ván mới nhất của mọi game "không mở" chưa quá 30 s — nhịp Tài Xỉu.
+Deploy bước 10 sáng 26/11 trả mã 1 chỉ vì 435 (Roulette C5): ván #294098 đóng 41 s, chờ kết quả Dealer; `game-status` ngay sau đó thấy ván
+kế đã mở. 25/11 thì 305: feed câm tới 180 s sau khi worker khởi động lại. Lần sau báo nhầm là lệnh deploy nói sai.
+
+**Đo prod 26/11 (chỉ đọc, 200 ván gần nhất mỗi bàn Live):** "đóng → có kết quả" p95 22–86 s (435 58,4 s · 313 71,4 s · 325 86,4 s ·
+322–328 36–43 s · 305/306/320/321/329 22–29 s); "có kết quả → ván kế" p95 5–14 s, max tới 162 s (305, lần worker khởi động lại).
+
+**Quyết định (lead 26/11):** A + B.
+- A: ngưỡng max(30 s, 2 × p95 của đúng trạng thái); dưới 20 ván hoặc thiếu `cadence` ⇒ 30 s; nhận diện game Live theo bảng ván, không gid.
+- B: cửa sổ 240 s chỉ cho game có ván ở `game.live_bet_round`; game khác hỏng như cũ. Worker khởi động lại liên tục không được ẩn sau
+  cửa sổ: đọc `StartedAt` + `RestartCount` (docker inspect); tăng trong lúc probe chạy, hoặc container không chạy ⇒ hỏng ngay, nói rõ.
+- Tổng thời gian chờ có trần, ghi vào `VAN-HANH.md`.
+
+**Làm:**
+- `GameSwitches.StatusSql`: thêm một LATERAL `c` chỉ đọc `game.live_bet_round` (200 ván gần nhất theo `ix_live_bet_round_game`): số ván
+  đã quyết toán, p95 `settled_at − closed_at`, p95 `opens_at` ván kế − `settled_at` (`percentile_cont`, ván huỷ không có cả hai). Game
+  khác không có dòng `c` ⇒ `GameStatus.Cadence` null. `game-status` in `"cadence":{"rounds","closed_seconds","settled_seconds"}` hoặc
+  `null`, đặt trước `switch_unknown_to_driver` (dòng vẫn kết thúc như cũ). Chỉ hai lệnh `game-status` / `game-switch` đọc câu này.
+- `game-probe.py`:
+  - kiểu nhìn mới `STALE` (ván đứng quá ngưỡng): như BAD, trừ game Live khi worker còn trẻ;
+  - `stale_limit`: ngưỡng theo trạng thái (đóng ⇒ `closed_seconds`; có kết quả, huỷ ⇒ `settled_seconds`), lời báo nói rõ ngưỡng lấy từ
+    đâu và in đúng số đem so (`threshold`: "116.8 s", không làm tròn lên);
+  - `feed_age` (cửa sổ 240 s: worker đang chạy, có `cadence`, `RestartCount` = 0, tuổi worker = `at` của câu trả lời − `StartedAt`,
+    0 ≤ tuổi < 240; nói một lần);
+  - `worker_trouble`: không chạy (nói docker báo gì), không có container (`gone`), `RestartCount` hay `StartedAt` khác lần nhìn đầu biết
+    được worker ⇒ hỏng ngay ở lần nhìn đó. Docker không trả lời trong hạn hay lỗi khác (`unknown`) ⇒ không kết luận gì về worker: không hỏng,
+    không mở cửa sổ. `RestartCount` > 0 ngay lần nhìn đầu (worker sập giữa `up --wait` và probe) ⇒ không có cửa sổ;
+  - `ran_out`: trần 300 s theo đồng hồ của câu trả lời (từ câu trả lời đầu của lượt), 330 lần nhìn khi đồng hồ không nói gì mới. Tới trần,
+    game còn "chưa nói được" (dừng có chủ đích, chờ `tell_after`) qua như khi hết ngân sách chờ cũ, kèm "CANNOT TELL YET … xem lại bằng
+    tay"; game còn chờ vì lý do khác hỏng;
+  - `verdict` đọc dòng `#worker` (lần xem worker sau lần nhìn cuối): worker khởi động lại sau lần nhìn cuối vẫn hỏng, cả khi mọi game đã
+    chạy; `at_the_end` phán các game còn chờ khi trần thời gian của chính script hết (360 s, `MOST_WALL_SECONDS`).
+- `game-probe.sh`: mỗi lượt nhìn một lần `timeout … docker inspect -f '{{.State.Status}} {{.RestartCount}} {{.State.StartedAt}}'` của
+  worker (không có container ⇒ `gone - -`; lỗi khác, hết hạn ⇒ `unknown - -`), ghi thành trường thứ 6 của mỗi dòng nhìn, và một lần sau
+  lượt cuối (dòng `#worker`); vòng dừng khi `SECONDS` ≥ 360 (`game-probe.py most`), rồi `verdict … out`.
+- `tools/staging_stand_in.py`: trả lời mẫu inspect đó (không có container ⇒ "No such object" ra stderr); mỗi `game-status` là sự kiện
+  `game-status` (bài đổi được worker giữa hai lần nhìn). `tools/test_stage.py`: docker giả của bài stage trả lời mẫu đó.
+- `VAN-HANH.md` mục game-probe: luật mới, cửa sổ, hỏng ngay, trần, lời báo.
+
+**Test:**
+- `LiveCadenceStatusTests` (pg-test): 198 ván đã quyết toán có nhịp biết trước + một ván huỷ + ván mới nhất đang mở, sau 20 ván cũ chờ
+  5.000 s (ngoài 200 ván) ⇒ `rounds` 198, hai p95 đúng bằng `percentile_cont` tính tay; Tài Xỉu ⇒ `cadence` null; dòng `game-status`
+  mang đúng số (làm tròn 0,1 s). `GameSwitchTests` thêm khoá `cadence` vào bốn danh sách khoá; `CardTableSchemaTests` đòi tiền tố dòng
+  có `"cadence":null`.
+- `tools/test_game_probe.py` (WSL Ubuntu, Python 3.12):
+  - luật: 435 đóng 41 s ⇒ chạy; 116,7 s chạy, 116,9 s đứng (ngưỡng 116,8 s); có kết quả / huỷ ⇒ 30 s; 19 ván ⇒ 30 s; không `cadence` ⇒
+    như cũ;
+  - cửa sổ: chờ suốt 240 s, nói một lần, rồi 11 lần nhìn ⇒ hỏng; game không Live và worker tự khởi động lại ⇒ không chờ;
+  - worker khởi động lại, tạo mới (`StartedAt` khác), dừng, mất ⇒ hỏng ngay ở lần nhìn đó; docker không trả lời ⇒ không hỏng vì worker;
+  - trần: 300 s theo đồng hồ câu trả lời, 330 lần nhìn khi đồng hồ đứng; tới trần game "chưa nói được" qua kèm lời, game BAD hỏng; trần
+    của script (`verdict … out`) phán như vậy;
+  - dòng nhìn mang worker, dòng `#worker` cuối được đọc;
+  - script thật với docker đóng thế: 435 đóng 41 s qua, đóng 200 s hỏng; worker trẻ ⇒ 14 lần chờ + 11 lần nhìn rồi hỏng; worker khởi động
+    lại giữa hai lượt ⇒ hỏng ở lần nhìn 2; sau lần nhìn cuối ⇒ hỏng dù game đã chạy; worker không chạy / không có ⇒ hỏng ở lần nhìn 1;
+    inspect có hạn như lần nhìn.
+- `tools/test_stage.py`: bài stage chạy `rollout.sh` + `game-probe.sh` thật vẫn qua (docker giả trả lời inspect).
+- Kết quả (mã cuối, build `--no-incremental` 0 cảnh báo): Ledger (`LiveCadenceStatusTests`, `GameStatusCoverageTests`, `GameSwitchTests`,
+  `*GameStatusTests`, `BoundedStatementsTests`, `CardTableSchemaTests`, `CardTableServingTests`, `HostArgumentsTests`) 94/94 · GameHost
+  `LiveRoundDriverTests` 13/13 · Architecture 80/80 · `tools` (WSL, `unittest discover`) 774 bài: `test_game_probe` 66/66,
+  `test_stage` 32/32; đỏ còn lại có từ trước, không thuộc thay đổi này — `test_worker_commands` 2 (xem cạm bẫy) và `test_protected_paths`
+  1 (git trong WSL không đọc được worktree Windows).
+
+**Đột biến** (trên mã cuối; mỗi tệp khôi phục bằng ghi mới; lượt xanh cuối trên build `--no-incremental`):
+- SQL (`LiveCadenceStatusTests`, 3/3 đỏ): bỏ `LIMIT 200` · p95 thành max (`percentile_cont(1.0)`) · tính cả ván huỷ
+  (`coalesce(settled_at, voided_at)`).
+- Luật và script (`tools/test_game_probe.py`, 16/16 đỏ, số trong ngoặc là số bài đỏ):
+  - 2 × thành 20 × (11, có bài script "435 đóng 200 s ⇒ hỏng" — bàn Live đứng thật quá nhịp của nó) · bỏ sàn 20 ván (2);
+  - cửa sổ cho mọi game (1) · cho worker tự khởi động lại (1) · cửa sổ không bao giờ hết (2);
+  - **bỏ kiểm `RestartCount`** (5, có hai bài script) · chỉ so `RestartCount`, không so `StartedAt` (1: worker tạo mới) · bỏ kiểm "không
+    chạy" (3) · container mất mà vẫn qua (3) · `unknown` thành lỗi (2);
+  - bỏ trần (1) · tới trần game "chưa nói được" hỏng (1) · trần của script hỏng game "chưa nói được" (1) · bỏ lần xem `#worker` cuối (2);
+  - `game-probe.sh`: inspect không có hạn (1) · "không có container" ghi thành `unknown` (1).
+
+**Soát đối kháng** (1 vòng, một agent riêng đọc diff và bản gốc, không chạy gì; 9 điểm):
+1. Trần làm game đóng có chủ đích HỎNG thay vì ĐẠT kèm `CANNOT TELL YET` như trước: một bàn Live đóng có `tell_after` tới ~600 s
+   (`next_at` = lúc đóng + 10 phút), nên gõ lại deploy sau khi đóng nó (điều probe tự khuyên) lại hỏng ⇒ sửa: tới trần, game "chưa nói
+   được" ĐẠT kèm lời.
+2. `tools/test_stage.py` đỏ: docker giả của nó trả `inspect` theo dạng khác ⇒ worker bị đọc là "không chạy" ⇒ sửa: trả mẫu của probe.
+3. `CardTableSchemaTests` đỏ (tiền tố dòng `game-status`) ⇒ sửa.
+4. `docker inspect` không có `timeout`: daemon treo ⇒ probe treo mãi; trần chỉ theo đồng hồ câu trả lời và số lần nhìn ⇒ sửa: `timeout`
+   như lần nhìn, thêm trần 360 s thời gian thật của script.
+5. Một lần `inspect` lỗi bất kỳ (ghi `missing`) hỏng mọi game ngay ⇒ sửa: không có container (`gone`) hỏng; lỗi khác (`unknown`) không
+   kết luận gì.
+6. Không xem worker lần nữa trước lời cuối: khởi động lại ở lượt cuối thành "đứng", ở lượt mọi game đã qua thì không ai thấy ⇒ sửa: dòng
+   `#worker` sau lần nhìn cuối.
+7. Lời ĐẠT sai "(before it: it could not be told)" cho game đã chờ feed rồi chạy ⇒ sửa: lần nhìn trong cửa sổ ghi lại điều nó thấy.
+8. Chênh âm trong p95 "có kết quả → ván kế" (ván kế mở trước khi ván này có kết quả): chỉ kéo p95 xuống, dưới sàn 30 s vô hại ⇒ để nguyên.
+9. Lời và tài liệu lệch mã (ngưỡng in làm tròn lên "117 s" trong khi so 116,8; chữ "twice" đứng cạnh sàn 30 s; docstring; "quá 300 s"
+   trong khi mã so `>=`) ⇒ sửa.
+
+Sạch theo soát: SQL (thứ tự cột, kiểu, NULL, `LIMIT` trước `lead`, chi phí — đọc ≤ 200 dòng qua chỉ mục), hai đồng hồ, nghĩa của
+`RestartCount` (tạo mới ⇒ 0 + `StartedAt` mới; chính sách khởi động lại ⇒ +1), dòng nhìn 5 trường cũ, các bộ bài khác dùng stand-in.
+
+**Cạm bẫy:**
+- Bộ bài script (`ProbeTests`) chạy trên Windows gọi nhầm `docker` thật của máy (25/53 đỏ cả trước khi sửa) — chạy bằng WSL Ubuntu.
+- Mọi thời gian của luật mới lấy từ đồng hồ trong câu trả lời (`at`, đồng hồ DB = đồng hồ máy chủ, cùng `StartedAt` của docker): bài dựng
+  được thời gian chính xác, không phụ thuộc đồng hồ thật; còn trần theo số lần nhìn cho câu trả lời không có đồng hồ, và trần 360 s theo
+  `SECONDS` của bash cho lần nhìn hết giờ không có câu trả lời.
+- Trần không được biến "chưa nói được" thành hỏng: trước thay đổi này, game đóng chờ `tell_after` rồi ĐẠT kèm `CANNOT TELL YET`; một bàn
+  Live vừa đóng có `tell_after` tới ~600 s, dài hơn trần 300 s — tới trần nó vẫn ĐẠT, nói rõ.
+- Có từ trước (bước 9, đã ở main): `tools/test_worker_commands.py` đòi mỗi lớp lệnh của worker ghi tên lệnh bằng chuỗi
+  (`public const string Name = "…";`), còn `DataRetentionCommand.cs` ghi `= RetentionCommand.Name;` ⇒ 2 bài đỏ trên main. Không sửa ở
+  đây (ngoài việc của #14); đã báo lead kèm cách sửa một dòng.
+
 ## 2026-11-26 — Lead: gộp + deploy bước 13 (autovacuum 2 % cho 9 bảng lớn, V511)
 
 **Soát lúc gộp** (commit làn `1c2c88fa`, gộp `40957542`):
