@@ -194,7 +194,21 @@ public sealed partial class LedgerReconciler
     // what a subquery over no row gave. (It read the rounds per sitting, by player: a bot's every round once for each of
     // its sittings — 28.8 s on 41,195 sittings in production on 2026-11-07, 0.4 s this way, the same figures for every
     // sitting.)
-    private static readonly string CardSittingPaidBackSql = $$"""
+    //
+    // The buy-ins and cash-outs read their entries one transaction at a time: the LATERAL … OFFSET 0 below is a fence for
+    // the planner (docs/THIET-KE-VONG-DOI-DU-LIEU.md §13.2). Joined plainly, the planner started from the 454 table stacks
+    // instead — every entry on them (the hold model's holds and settlements, reference kind 3, the table stack's
+    // settlements, 9, with the buy-ins and cash-outs), a transaction_pkey probe each: the whole check 3.5–8.7 s a run on
+    // production (2026-11-26), this part alone over 5 s by EXPLAIN ANALYZE. OFFSET 0 keeps the planner from flattening the
+    // subquery, and a subquery that takes t.id cannot be started from: the entries read are the buy-ins' and cash-outs'
+    // own, two each — 487,500 transactions on production, this part 1.8 s by EXPLAIN ANALYZE; P7b keeps them to about 30
+    // days of closed tables, and the tables it must keep whole. The probes run in one process: t.id is a parameter of the
+    // outer loop, which parallel workers are not given, so the transactions are gathered first ("+ 0" instead, probing in
+    // parallel workers, took 0.8 s). That is the price, chosen (the lead, 2026-11-26): a run every 5 minutes does not feel
+    // the second, and "+ 0" alone leaves the planner free to read every entry with a scan once the tables grow. Tài Xỉu's
+    // check takes "+ 0" (LedgerReconciler.RoundPaidSql): under its reference kind sit every round's bets, under this one
+    // (CardSeat) only buy-ins and cash-outs.
+    internal static readonly string CardSittingPaidBackSql = $$"""
         WITH sitting AS (
             SELECT s.id, s.player_id, s.table_id, s.seated_at, s.left_at
               FROM game.card_seat AS s
@@ -206,7 +220,12 @@ public sealed partial class LedgerReconciler
                    coalesce(sum(e.amount) FILTER (WHERE t.kind = {{(short)TransactionKind.TableBuyIn}}), 0) AS bought,
                    -sum(e.amount) FILTER (WHERE t.kind = {{(short)TransactionKind.TableCashOut}}) AS paid
               FROM ledger.transaction AS t
-              JOIN ledger.entry AS e ON e.transaction_id = t.id
+              -- LATERAL … OFFSET 0 is a fence for the planner, not a slip (the comment above): joined plainly, this check
+              -- reads every entry on every table stack again — the whole check 3.5–8.7 s a run on production.
+              CROSS JOIN LATERAL (SELECT en.account_id, en.amount
+                                    FROM ledger.entry AS en
+                                   WHERE en.transaction_id = t.id
+                                  OFFSET 0) AS e
               JOIN ledger.account AS a ON a.id = e.account_id AND a.kind = {{(short)AccountKind.PlayerTableStack}}
              WHERE t.reference_kind = {{LedgerReferenceKind.CardSeat}}
                AND t.kind IN ({{(short)TransactionKind.TableBuyIn}}, {{(short)TransactionKind.TableCashOut}})

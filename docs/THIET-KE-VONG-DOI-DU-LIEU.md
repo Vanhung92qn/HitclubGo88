@@ -955,15 +955,53 @@ dõi (§13.3).
 
 ### 13.2 Bàn bài — `CardSittingPaysBackItsChips` (R3)
 
-- **Số đo prod 26/11:** cả kiểm tra 3.546 ms (09:08Z), 8.436 ms (10:51Z). Đo riêng từng vế (`EXPLAIN (ANALYZE, BUFFERS)`, chỉ đọc, ≤ 5 s):
+- **Số đo prod 26/11:** cả kiểm tra (dòng timing của worker) 3.546 ms (09:08Z), 8.436 ms (10:51Z), 8.670 ms (một lượt sau đó). Đo riêng từng vế (`EXPLAIN (ANALYZE, BUFFERS)`, chỉ đọc, ≤ 5 s):
   - vế `transfers` như hiện nay: bị huỷ ở 5 s. Kế hoạch lật y Tài Xỉu: đi từ 454 ví bàn (`kind = 3`), mọi bút toán của chúng, dò
     `transaction_pkey` từng bút toán;
   - vế `transfers` với `t.reference_kind + 0 = 10`: 801 ms, 2,0 triệu buffer (487.500 giao dịch buy-in/cash-out — toàn bộ reference kind 10
     — mỗi cái 2 bút toán);
   - vế `rounds` (kèm CTE `sitting`): 1.159 ms, 4,75 triệu buffer. Phần lớn ở `card_seat` qua `ix_card_seat_table`: mỗi ván quét mọi lần ngồi
     của bàn rồi lọc theo giờ, ~31 dòng bị bỏ mỗi lần dò.
-- **Làm (commit kế của làn):** lead chọn 26/11 bút toán theo từng giao dịch buy-in/cash-out (`LATERAL … OFFSET 0`), không `+ 0`. Vế `rounds`
-  để nguyên; đề xuất riêng đi kèm báo cáo cuối.
+- **Đo trên dữ liệu test** (cả câu R3; buffer / bút toán đọc). Bản đầu của bài: bút toán ghi theo tài khoản, `random_page_cost` mặc định 4.
+  Bản giống prod: id theo thời gian, bút toán ghi theo giao dịch, chi phí planner của prod (§13.1):
+
+  | Bản | bản đầu, 1× | bản đầu, 10× | giống prod, 1× | giống prod, 10× |
+  |---|---|---|---|---|
+  | trước | 145 nghìn / 86.200 | 5,6 nghìn / 448.000 (hash join + seq scan) | 192 nghìn / 48.000 (đường của prod) | 372 nghìn / 408.000 |
+  | α: `+ 0` | 88 nghìn / 16.000 | 53 nghìn / 448.000 (seq scan cả `entry`) | 84 nghìn / 16.000 | 36 nghìn / 16.000 |
+  | **β: `LATERAL … OFFSET 0`** | 49 nghìn / 16.000 | 48 nghìn / 16.000 | 36,3 nghìn / 16.000 | 36,3 nghìn / 16.000 |
+
+  Trên dữ liệu giống prod α cũng chỉ đọc bút toán của mình. Chỗ khác là α để planner chọn — dữ liệu bản đầu cho thấy nó có thể seq scan cả
+  `entry` — còn β thì không.
+
+- **Prod, vế `transfers`** (`EXPLAIN (ANALYZE, BUFFERS)`, chỉ đọc, ≤ 5 s): như hiện nay ≥ 5 s (bị huỷ) · α 801 ms, 2,0 triệu buffer (dò bút
+  toán trong 3 tiến trình song song) · **β 1.800 ms, 2,44 triệu** · β và `+ 0` 1.737 ms, 2,0 triệu. β dò trong một tiến trình: subquery
+  `LATERAL` nhận `t.id` làm tham số của vòng lặp ngoài, mà tham số đó không đưa được vào tiến trình song song — giao dịch được gom về rồi mới
+  dò bút toán từng cái (không phải do `OFFSET 0`: `OFFSET 0` chỉ giữ subquery khỏi bị làm phẳng).
+- **Quyết (lead 26/11): β** — bút toán của từng giao dịch buy-in/cash-out, qua `CROSS JOIN LATERAL (… WHERE en.transaction_id = t.id OFFSET 0)`;
+  không `+ 0`. Lý do:
+  - đối soát chạy 5 phút một lần: 1,8 s hay 0,8 s không đáng kể (cả lượt ~54 s);
+  - α vẫn để planner tự chọn theo ước lượng — gốc của chính lỗi này: có thể sang seq scan `entry` (dữ liệu bản đầu), và bài không chứng
+    minh được nó luôn chỉ đọc bút toán của mình;
+  - β khoá cứng đường đọc: số bút toán đọc tỉ lệ số giao dịch reference kind 10. P7b giữ chúng ở khoảng 30 ngày bàn đã đóng, cộng những
+    bàn nó phải giữ nguyên (còn lần ngồi cuối của một người, bàn có báo cáo); khối lượng nén bàn thật từ đêm 28/11.
+- **Vì sao hai kiểm tra dùng hai cách:** dưới reference kind 10 (`CardSeat`) chỉ có buy-in và cash-out — đường chỉ mục `ix_transaction_reference`
+  đọc đúng những giao dịch cần, chỗ phải rào là cách đọc bút toán. Dưới reference kind 2 (Tài Xỉu) có mọi giao dịch cược (~42 mỗi ván) —
+  đường chỉ mục đó đọc ~1,7 triệu dòng, nên ở Tài Xỉu rào là `+ 0`, và ở đó `LATERAL` không mang tải (§13.1).
+- **Bài** (`CardSittingPaidBackCheckTests`, PG thật, vai runtime; kế hoạch dưới `ExplainedPlan.ReconcilerSettings` như §13.1):
+  - *tương đương:* câu cũ nguyên văn tại `ea587dd3` (`CardSittingPaidBackBeforeTheFence`, kiểm bằng dựng lại từ `git show`) và câu mới trả
+    CÙNG 4 dòng — vi phạm R3 thật qua store thật: cash-out trả thiếu một xu · trả thừa một xu · cash-out trả bằng chip của người khác (bút
+    toán ví bàn nằm trên ví bàn của người kia) · lần ngồi kết mà không cash-out. Ba lần ngồi sạch không hiện;
+  - *kế hoạch:* 100 bàn, 4.000 lần ngồi đã kết (buy-in + cash-out), 200 ví bàn + ví chính, 10.000 tài khoản khác với settle của game khác, id
+    gần theo thời gian (buy-in và cash-out của một lần ngồi đứng cạnh nhau — trên prod có ván xen giữa, nên buffer câu mới ở đây ít hơn prod;
+    không điều nào dựa vào đó), bút toán ghi theo giao dịch; rồi settle ván trên ví bàn 40.000 → 400.000 bút toán. Bốn điều như §13.1: câu cũ ở 1× đi
+    đường của prod và đọc mọi bút toán ví bàn (48.000); ở 10× đọc ×8,5 (408.000); buffer câu cũ ≥ 4 lần câu mới (192 nghìn so với 36,3
+    nghìn; 372 nghìn so với 36,3 nghìn); câu mới đọc ≤ 16.000 bút toán ở cả hai cỡ, buffer phẳng, mọi Aggregate/Materialize chạy 1 lần.
+    Bỏ `LATERAL` ⇒ câu mới là câu cũ ⇒ đỏ.
+- **Vế `rounds`:** để nguyên (lead 26/11). Đề xuất riêng trong báo cáo cuối của làn.
+- **Sau deploy (lead):** cả kiểm tra ~2,5–3,5 s (vế transfers ~1,8 s + vế rounds ~1,2 s) — VẪN > 1 s cho tới khi vế rounds được sửa: đã
+  biết, không phải lật mới. Rào còn chạy ⇔ `EXPLAIN` của câu không còn `transaction_pkey` dò từng bút toán. `pg_stat_statements` (câu mới có
+  queryid mới: `query LIKE '%CROSS JOIN LATERAL (SELECT en.account_id, en.amount%'`) trung bình < 4 s; đối soát vẫn sạch.
 
 ### 13.3 Mười tám câu cùng vế "đã trả" — theo dõi
 
@@ -973,7 +1011,7 @@ lớn lên, planner có thể lật sang bắt đầu từ tài khoản như Tà
 | Kiểm tra (tên trong dòng timing) | Câu (`LedgerReconciler.*`) | Reference kind | Thời gian | Trạng thái |
 |---|---|---|---|---|
 | `RoundPaidEachPlayerItsOutcome` | `RoundPaidSql` | `GameRound` (2) | 8.382 ms | **đã sửa** (§13.1) |
-| `CardSittingPaysBackItsChips` | `CardSittingPaidBackSql` (vế `transfers`) | `CardSeat` (10) | 8.436 ms | **đang sửa** vế transfers (commit kế; §13.2) |
+| `CardSittingPaysBackItsChips` | `CardSittingPaidBackSql` (vế `transfers`) | `CardSeat` (10) | 8.436 ms | **đã sửa** vế transfers (`LATERAL`, §13.2); cả kiểm tra còn ~3 s > 1 s: vế rounds ~1,2 s chưa sửa |
 | `LivestreamRoundPaidEachPlayerItsReturn` | `LivestreamRoundPaidSql` | `LiveRound` | 45 ms | theo dõi |
 | `QilinRoundPaidEachPlayerItsReturn` | `QilinRoundPaidSql` | `QilinRound` | 7 ms | theo dõi |
 | `AviatorRoundPaidEachPlayerItsBets` | `AviatorRoundPaidSql` | `AviatorRound` | 2 ms | theo dõi |
@@ -999,8 +1037,8 @@ lớn lên, planner có thể lật sang bắt đầu từ tài khoản như Tà
   …)` chạy cho TỪNG bút toán — số lần lớn hơn hẳn số giao dịch của game. Bút toán đọc qua `uq_account_owner` → `uq_entry_account_seq` (như
   prod) hay bằng seq scan `entry` (như dữ liệu nhỏ) đều là cùng một lật.
 - **Cách sửa:** một rào cho planner, chú thích ngay cạnh, bài tương đương (câu cũ nguyên văn, vi phạm thật, tập dòng khác rỗng) và bài kế
-  hoạch như `RoundPaidCheckTests` (câu cũ đi đường của prod; bỏ rào ⇒ đỏ). Rào nào: §13.1 (`+ 0`, khi dưới reference kind còn giao dịch khác
-  như cược).
+  hoạch như `RoundPaidCheckTests` (câu cũ đi đường của prod; bỏ rào ⇒ đỏ). Rào nào tuỳ điều nằm dưới reference kind của câu: còn giao dịch
+  khác (cược…) thì `t.reference_kind + 0 = <kind>` (§13.1); chỉ có đúng những giao dịch câu đọc thì bút toán qua `LATERAL … OFFSET 0` (§13.2).
 ---
 
 ## Phụ lục A. Lệnh đo (chạy lại được, chỉ đọc)

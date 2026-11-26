@@ -3,6 +3,57 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-26 — Đối soát: CardSittingPaysBackItsChips (R3) đọc bút toán theo từng buy-in/cash-out — rào `LATERAL … OFFSET 0`
+
+**Việc:** kiểm tra R3 của ví bàn (lần ngồi đã kết trả lại đúng chip đã mua và đã thắng) tốn 3,5–8,7 s mỗi lượt trên prod, vế `transfers`
+một mình ≥ 5 s. Lead gộp vào làn sau Tài Xỉu (commit riêng) và chọn bản β: bút toán theo từng giao dịch, không `+ 0`. Thiết kế, số đo,
+lý do: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §13.2.
+
+**Tệp:**
+- `Reconciliation/LedgerReconciler.CardTables.cs` (`CardSittingPaidBackSql`, nay `internal`): vế `transfers` đọc bút toán qua
+  `CROSS JOIN LATERAL (… WHERE en.transaction_id = t.id OFFSET 0)`, chú thích rào ngay cạnh;
+- bài: `Reconciliation/CardSittingPaidBackCheckTests.cs`, `Reconciliation/CardSittingPaidBackBeforeTheFence.cs` (câu cũ nguyên văn tại
+  `ea587dd3`, dựng lại từ `git show`);
+- docs: THIET-KE §13.2–§13.3, VAN-HANH §6.1, bảng thuật ngữ.
+
+**Nghiệp vụ:** không đổi. Cùng các dòng, cùng lời, cùng số đếm.
+
+**Nguyên nhân** (EXPLAIN trên prod): planner đi từ 454 ví bàn, đọc mọi bút toán của chúng (hold và settle của mọi ván kiểu giữ —
+reference kind 3 —, settle của ván ví bàn — 9 —, cùng buy-in và cash-out), dò `transaction_pkey` từng bút toán. Ước lượng sai là số bút toán mỗi ví bàn. Dưới reference kind 10 chỉ có buy-in và
+cash-out, nên chỗ cần rào là cách đọc bút toán, không phải tập giao dịch (khác Tài Xỉu, §13.1).
+
+**Cạm bẫy và đánh đổi:**
+- β 1,8 s trên prod (EXPLAIN ANALYZE của vế): subquery `LATERAL` nhận `t.id` làm tham số của vòng lặp ngoài, mà tham số đó không đưa được
+  vào tiến trình song song — giao dịch được gom về rồi dò từng cái, trong một tiến trình (`OFFSET 0` chỉ giữ subquery khỏi bị làm phẳng). α
+  (`+ 0`) 0,8 s, song song, nhưng để planner tự chọn — lead chọn β (§13.2).
+- Sau deploy cả kiểm tra vẫn ~2,5–3,5 s, trên mốc 1 s của §13.3: vế rounds chưa sửa — đã biết, ghi ở THIET-KE §13.2 và VAN-HANH để không ai
+  tưởng là lật mới.
+- Vế `rounds` (1,16 s, 4,75 triệu buffer) để nguyên: `card_seat` dò theo bàn rồi lọc giờ, bỏ ~31 dòng mỗi lần dò. Đề xuất riêng.
+
+**Soát đối kháng (1 vòng, agent đọc diff + tệp đầy đủ, không chạy gì) — 1 TRUNG, 6 THẤP; ngữ nghĩa SQL, bản chép câu cũ (dựng lại lần nữa từ
+`git show`, trùng từng byte), 4 dòng biết trước, dữ liệu bài kế hoạch: không có lỗi:**
+1. TRUNG — sau sửa R3 vẫn ~3 s, trên mốc 1 s, mà VAN-HANH ghi "đã sửa" và không có tiêu chí sau deploy ⇒ thêm "Sau deploy" (§13.2) và lời
+   "vẫn > 1 s cho tới khi vế rounds được sửa" (VAN-HANH, §13.3).
+2. Số giờ lệch nhau (8,4 / 8,7 s) và "vế một mình > 5 s" cạnh "cả kiểm tra 3,5 s" ⇒ một dải 3,5–8,7 s (ba lượt), số từng vế ghi rõ là EXPLAIN
+   ANALYZE.
+3. Bút toán trên ví bàn: ván ví bàn không có hold ⇒ ghi đúng: hold/settle của kiểu giữ (reference kind 3) và settle ván ví bàn (9).
+4. Lý do không song song là tham số `t.id` của LATERAL, không phải `OFFSET 0` ⇒ sửa ở chú thích, THIET-KE, NHAT-KY.
+5. "có trần nhờ P7b" nói quá ⇒ khoảng 30 ngày bàn đã đóng, cộng bàn P7b phải giữ nguyên.
+6. Dữ liệu bài kế hoạch: buy-in và cash-out đứng cạnh nhau ⇒ buffer câu mới thấp hơn prod; ghi rõ, không điều nào dựa vào đó.
+7. Hàm phụ lặp lại giữa hai lớp bài ⇒ KHÔNG làm: mỗi lớp bài đối soát của bộ này giữ hàm phụ riêng (như `CorruptAsync`); gom khi có người
+   dùng thứ ba.
+
+**Kiểm (mã cuối của nhánh):** như mục Tài Xỉu dưới — build `--no-incremental` cả solution 0 cảnh báo · mọi bài đối soát của bộ Ledger 279/279
+(gồm `CardStackReconciliationTests`, `CardStackChecksTests` và hai bài mới) · Architecture 80/80. Bài kế hoạch: câu cũ 192.064 buffer, 48.000
+bút toán, đi đường của prod → 10×: 371.515 buffer, 408.000 bút toán; câu mới 36.340 buffer, 16.000 bút toán ở cả hai cỡ.
+
+**Đột biến trên mã cuối** (mỗi tệp khôi phục bằng ghi mới, lượt xanh cuối build `--no-incremental`), 7/7 đỏ:
+- bỏ `LATERAL` (nối thẳng) · bỏ riêng `OFFSET 0` (planner làm phẳng subquery) ⇒ bài kế hoạch đỏ ở điều 3 (cả hai cỡ) và 4;
+- câu mới đọc cả settle ván (reference kind 10 và 9, kind 21) ⇒ điều 4 đỏ (đọc 56.170 rồi 418.000 bút toán), kèm điều 3;
+- dữ liệu chỉ 3 tài khoản khác ⇒ đỏ với "the data no longer reproduces production" (điều 1);
+- bỏ `a.kind = 3` · đổi chỗ FILTER của bought/paid · bỏ dấu trừ của paid ⇒ bài tương đương đỏ.
+Sau soát chỉ chú thích và docs đổi: không đột biến nào phải chạy lại.
+
 ## 2026-11-26 — Đối soát: RoundPaidEachPlayerItsOutcome (Tài Xỉu) bắt đầu từ giao dịch của ván — rào `+ 0` cho planner
 
 **Việc:** kiểm tra chậm nhất của đối soát, `RoundPaidEachPlayerItsOutcome` (8,5 s, 13,8 triệu buffer mỗi lượt trên prod), đọc lại đúng

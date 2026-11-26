@@ -541,8 +541,9 @@ Thiết kế và lý do: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §8 #10–#11. Ch�
     ```
     hoặc `pg_stat_statements` của câu đó trung bình > 1 s. Các câu nêu dưới đây là những câu đã biết có cùng vế "đã trả"; kiểm tra khác vượt
     1 s thì xác nhận như dưới.
-  - **Đã sửa** (rào `t.reference_kind + 0 = <kind>`): `RoundPaidEachPlayerItsOutcome` (Tài Xỉu). **Đang sửa:** `CardSittingPaysBackItsChips`
-    (3,5–8,4 s; vế transfers — commit kế của làn; vế rounds ~1,2 s chưa sửa).
+  - **Đã sửa:** `RoundPaidEachPlayerItsOutcome` (Tài Xỉu; rào `t.reference_kind + 0 = 2`) · `CardSittingPaysBackItsChips` (vế transfers;
+    bút toán qua `LATERAL … OFFSET 0`). Sau deploy cả kiểm tra này vẫn ~2,5–3,5 s, trên mốc 1 s: vế rounds (~1,2 s) chưa sửa — đã biết.
+    Rào còn chạy ⇔ `EXPLAIN` không còn `transaction_pkey` dò từng bút toán.
   - **Theo dõi** (26/11: 0–45 ms): `LivestreamRoundPaidEachPlayerItsReturn` · `QilinRoundPaidEachPlayerItsReturn` ·
     `AviatorRoundPaidEachPlayerItsBets` · `SicboRoundPaidEachPlayerItsReturn` · `BaccaratRoundPaidEachPlayerItsReturn` ·
     `BauCuaRoundPaidEachPlayerItsReturn` · `ChanRoundPaidEachSeatItsNet` · `KenoRoundPaidEachPlayerItsReturn` ·
@@ -552,7 +553,8 @@ Thiết kế và lý do: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §8 #10–#11. Ch�
   - **Xác nhận** (chỉ đọc): `EXPLAIN` của câu đó, không ANALYZE, có một `Index Scan using transaction_pkey on transaction … Filter: (…
     reference_kind = …)` chạy cho TỪNG bút toán (số lần lớn hơn hẳn số giao dịch của game) — dù bút toán đọc qua `uq_account_owner` →
     `uq_entry_account_seq` (như prod) hay bằng seq scan `entry`.
-  - **Sửa:** một rào cho planner (Tài Xỉu: `+ 0`), chú thích ngay cạnh, bài tương đương (câu cũ nguyên văn, vi phạm thật) và bài kế hoạch
+  - **Sửa:** một rào cho planner — `+ 0` khi dưới reference kind còn giao dịch khác (như cược), `LATERAL … OFFSET 0` cho bút toán khi chỉ có
+    đúng những giao dịch câu đọc (THIET-KE §13.2) — chú thích ngay cạnh, bài tương đương (câu cũ nguyên văn, vi phạm thật) và bài kế hoạch
     (câu cũ đi đường của prod; bỏ rào ⇒ đỏ) — `RoundPaidCheckTests` là mẫu. Một việc riêng, lead duyệt.
 
 ## 7. Sinh mã trên Windows
