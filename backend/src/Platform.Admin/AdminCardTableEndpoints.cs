@@ -15,7 +15,7 @@ namespace Platform.Admin;
 /// <item><c>GET /api/admin/card-rounds/{id}</c> — one round in full, and its record read by the game's own transcript: the
 ///   deal (every hand) and every step (<see cref="CardReplays"/>).</item>
 /// <item><c>GET /api/admin/card-stats?from=&amp;to=&amp;game=</c> — business day by business day, and stake by stake, over
-///   [from, to] (Vietnam time; the last 7 days by default, 92 at most).</item>
+///   [from, to] (Vietnam time; the last 7 days by default, none before the oldest day the compaction leaves whole — <see cref="AdminDays"/>).</item>
 /// <item><c>GET /api/admin/card-players?from=&amp;to=&amp;game=&amp;search=&amp;bots=1</c> — the players of the card games over
 ///   the range, most rounds first.</item>
 /// <item><c>GET /api/admin/card-tables/{id}/live</c> — a table's round in play, every hand of it, as its host last wrote it;
@@ -34,7 +34,6 @@ public static class AdminCardTableEndpoints
     public const string PlayersPath = "/api/admin/card-players";
     public const string LivePath = "/api/admin/card-tables/{id:long}/live";
     public const int DefaultDays = 7;
-    public const int MostDays = 92;
 
     public static WebApplication MapAdminCardTableEndpoints(this WebApplication app)
     {
@@ -179,7 +178,8 @@ public static class AdminCardTableEndpoints
     }
 
     // The business days [from, to] of the query, each with the instants it runs over (the calendar's, Vietnam time): the last
-    // DefaultDays days to today when neither is given; null when a date does not read, to is before from, or it spans more than MostDays.
+    // DefaultDays days to today when neither is given; null when a date does not read, or the span is not one a page of raw rows
+    // answers (AdminDays: in order, none before the oldest day the compaction leaves whole).
     private static (DateOnly From, DateOnly To, CardStatsDay[] Days)? RangeOf(HttpContext http, BusinessCalendar calendar, TimeProvider time)
     {
         var today = calendar.BusinessDayOf(time.GetUtcNow());
@@ -195,7 +195,7 @@ public static class AdminCardTableEndpoints
             return null;
         }
 
-        if (to < from || to.DayNumber - from.DayNumber >= MostDays)
+        if (!AdminDays.Answers(from, to, today))
         {
             return null;
         }

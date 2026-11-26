@@ -84,7 +84,7 @@ bàn cờ đổi sang **"Như người chơi thấy"** (quân úp mặt trơn).
 | 33 | Bot: nhả 100 % | Bot đi tự nhiên nhưng kém dần, không nhận hoà; ngày nghiệp vụ đếm "nhả" |
 | 34 | Ngày nghiệp vụ | Số ván, phế nhà cái, ròng người / bot, phần từng người khớp ví |
 | 35 | Hai người đánh vài nước, nhìn trang | ✅ Quân trượt tới chỗ mới; quân úp lật mặt khi đi; ăn quân có vệt mực; chiếu hiện chữ "Chiếu Tướng"; ghế tới lượt sáng vàng, vòng đếm quanh ảnh |
-| 36 | Ghế mỗi người | ✅ Ảnh trong khung của game, IP, ví, ví + két, Cờ Úp trọn đời (tỉ lệ thắng), mọi game, quỹ giờ, quân đã ăn và tiền của chúng |
+| 36 | Ghế mỗi người | ✅ Ảnh trong khung của game, IP, ví, ví + két, Cờ Úp trọn đời (tỉ lệ thắng 30 ngày), mọi game, quỹ giờ, quân đã ăn và tiền của chúng |
 | 37 | Ván kết thúc (xin thua / chiếu bí) | ✅ Chữ "Thắng" (hoặc "Hòa") của game trên bàn cờ với tia sáng, dấu "Bí" khi chiếu bí, dải tiền người thắng nhận; ~30 s rồi sang ván sau |
 | 38 | Ngày nghiệp vụ: mục "Cần gạt hôm nay đã làm gì" | Mỗi cần gạt (Bias, Mạnh, Yếu, Nguyên văn, Nhả): số ván và % đạt mục đích |
 | 39 | Lịch sử ván: "Xem thêm", các bộ lọc; ngăn xem lại: ×1/×2/×4, phím ←/→/Home/End | 12 ván mỗi lần; xem lại có chữ Thắng/Thua nhỏ cạnh tên, tiền từng phần |

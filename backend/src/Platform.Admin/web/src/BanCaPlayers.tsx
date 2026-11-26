@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import type { ReactNode } from 'react'
 import * as api from './api'
 import { SessionDrawer } from './BanCaSessions'
-import { Drawer, Hero, Net, RangeBar, RoomTag, Who, fmt, lengthText, usePolled, vietnamDay, whenText } from './BanCaParts'
+import { Drawer, Hero, Net, RangeBar, RoomTag, Who, fmt, lengthText, stillWhole, usePolled, vietnamDay, whenText } from './BanCaParts'
 
 // Bắn Cá's players (docs/THIET-KE-BAN-CA.md §11.2, V349): who played the business days picked, most staked first — their sessions and
 // money there, their balance, lifetime net and latest IP — and one player's sessions of those days in a drawer, each opening in full.
@@ -58,7 +58,7 @@ export default function BanCaPlayers({ onExpired }: { onExpired: () => void }): 
   const [search, setSearch] = useState('')
   const [offset, setOffset] = useState(0)
   const [open, setOpen] = useState<api.BanCaPlayerLine | null>(null)
-  const load = useCallback(() => api.getBanCaPlayers(range, search, offset, PAGE), [range, search, offset])
+  const load = useCallback(() => api.getBanCaPlayers(stillWhole(range), search, offset, PAGE), [range, search, offset])
   const { data, error } = usePolled(load, 30_000, `${range.from}|${range.to}|${search}|${offset}`, onExpired)
 
   return (

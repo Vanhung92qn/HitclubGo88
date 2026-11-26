@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import * as api from './api'
 import {
-  COMMAND_NAMES, Hero, HouseNet, Kpi, SPANS, SlotBadge, SpanPicker, Who, ago, compact, money, slotGame, spanDays, usePolled, vietnamToday,
+  COMMAND_NAMES, Hero, HouseNet, Kpi, SPANS, SlotBadge, SpanPicker, Who, addDays, ago, compact, money, slotGame, spanDays, usePolled, vietnamToday,
 } from './SlotParts'
 import type { Span } from './SlotParts'
 import type { SlotJump } from './SlotHistory'
@@ -139,10 +139,10 @@ export default function SlotPlayers({ onExpired, onJump }: { onExpired: () => vo
   const sum = lines.reduce((s, l) => ({ bet: s.bet + l.bet, paid: s.paid + l.paid }), { bet: 0, paid: 0 })
   return (
     <div className="sl">
-      <Hero kicker={`${from} → ${to} · tối đa 31 ngày (lượt thô)`} title="Người chơi">
+      <Hero kicker={`${from} → ${to} · 30 ngày gần nhất (lượt thô)`} title="Người chơi">
         <input className="sl-scope" type="search" placeholder="Tìm tên, tên hiển thị, số" value={q} maxLength={64} onChange={(e) => { setQ(e.target.value); setOffset(0) }} />
       </Hero>
-      <SpanPicker span={span} custom={custom} onSpan={(s) => { setSpan(s); setOffset(0) }} onCustom={setCustom} spans={SHORT_SPANS} />
+      <SpanPicker span={span} custom={custom} onSpan={(s) => { setSpan(s); setOffset(0) }} onCustom={setCustom} spans={SHORT_SPANS} min={addDays(today, -30)} />
       {error ? <p className="sl-error">{error}</p> : null}
 
       <div className="sl-kpis">

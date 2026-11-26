@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Games.Slots;
+using Platform.Core.Time;
 using Platform.Infrastructure.Backoffice;
 
 namespace Platform.Admin;
@@ -18,9 +19,6 @@ public static class AdminSlotEndpoints
     public const string BotsPath = "/api/admin/slots/{id:int}/bots";
     public const string VirtualPath = "/api/admin/slots/{id:int}/virtual";
     public const string WatchPath = "/api/admin/slots/watch";
-
-    /// <summary>The widest span of business days a board reads.</summary>
-    private const int BoardMostDays = 62;
 
     /// <summary>The widest span of business days a watch reads: a quarter.</summary>
     private const int WatchMostDays = 92;
@@ -107,7 +105,8 @@ public static class AdminSlotEndpoints
         return Results.Content(await slots.WatchAsync(game, time.GetUtcNow(), from, to, ct).ConfigureAwait(false), "application/json");
     }
 
-    private static async Task<IResult> GetBoardAsync(int id, HttpContext http, BackofficeAuth auth, SlotAdmin slots, CancellationToken ct)
+    private static async Task<IResult> GetBoardAsync(
+        int id, HttpContext http, BackofficeAuth auth, SlotAdmin slots, BusinessCalendar calendar, TimeProvider time, CancellationToken ct)
     {
         var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
         if (session is null)
@@ -122,8 +121,7 @@ public static class AdminSlotEndpoints
 
         if (!DateOnly.TryParseExact(http.Request.Query["from"], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var from)
             || !DateOnly.TryParseExact(http.Request.Query["to"], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var to)
-            || to < from
-            || to.DayNumber - from.DayNumber >= BoardMostDays)
+            || !AdminDays.Answers(from, to, AdminDays.Today(calendar, time)))
         {
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }

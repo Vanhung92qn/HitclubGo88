@@ -44,6 +44,7 @@
     <Project Path="tests/Platform.Ledger.Tests/Platform.Ledger.Tests.csproj" />
     <Project Path="tests/Platform.Api.Tests/Platform.Api.Tests.csproj" />
     <Project Path="tests/Platform.Identity.Tests/Platform.Identity.Tests.csproj" />
+    <Project Path="tests/Platform.Admin.Tests/Platform.Admin.Tests.csproj" />
     <Project Path="tests/Platform.GameHost.Tests/Platform.GameHost.Tests.csproj" />
     <Project Path="tests/Games.TaiXiu.Tests/Games.TaiXiu.Tests.csproj" />
     <Project Path="tests/Games.TienLen.Tests/Games.TienLen.Tests.csproj" />

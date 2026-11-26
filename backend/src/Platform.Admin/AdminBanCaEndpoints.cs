@@ -15,7 +15,8 @@ namespace Platform.Admin;
 /// <item><c>POST /api/admin/ban-ca/bots</c> — the guests on with at most N a desk (0–3), or off (V349, docs §12.2); off is a brake.</item>
 /// <item>The section's reads (V348, V349, docs §11.2): <c>GET …/day</c> (the business day of now), <c>GET …/sessions?from&amp;to&amp;room&amp;q
 ///   &amp;offset&amp;limit</c>, <c>GET …/sessions/{id}</c>, <c>GET …/stats?from&amp;to</c>, <c>GET …/players?from&amp;to&amp;q&amp;offset&amp;limit</c>
-///   — business days <c>yyyy-MM-dd</c>, today when none is given, at most <see cref="MostDays"/> of them. Need a session.</item>
+///   — business days <c>yyyy-MM-dd</c>, today when none is given, none before the oldest the compaction leaves whole
+///   (<see cref="AdminDays"/>). Need a session.</item>
 /// </list>
 /// The auto-lose dial is the shared one (the "Auto thua" page). Writes need a superadmin and the CSRF token, are audited, and are
 /// refused while public sign-up is open — but for cancelling a pop order, a brake.
@@ -31,9 +32,6 @@ public static class AdminBanCaEndpoints
     public const string SessionsPath = "/api/admin/ban-ca/sessions";
     public const string StatsPath = "/api/admin/ban-ca/stats";
     public const string PlayersPath = "/api/admin/ban-ca/players";
-
-    /// <summary>The longest range of business days a read takes: a compaction keeps about a month anyway.</summary>
-    public const int MostDays = 62;
 
     /// <summary>The longest page of sessions or players.</summary>
     private const int MostPage = 100;
@@ -274,8 +272,7 @@ public static class AdminBanCaEndpoints
 
         if (!DateOnly.TryParseExact(query["from"], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var from)
             || !DateOnly.TryParseExact(query["to"], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var to)
-            || to < from
-            || to.DayNumber - from.DayNumber >= MostDays)
+            || !AdminDays.Answers(from, to, today))
         {
             return null;
         }

@@ -149,7 +149,10 @@ export function useLoDeBoard(game: number, from: string, to: string, onExpired: 
     let alive = true
     async function load(): Promise<void> {
       const sent = Date.now()
-      const result = await api.getLoDeBoard(game, from, to)
+      // The server answers no day before the oldest the compaction leaves whole (30 before today, Vietnam time). A range picked days
+      // ago asks from that day on, so a page left open keeps reading — the live draws with it; the days before it hold nothing.
+      const oldest = addDays(businessDay(sent), -30)
+      const result = await api.getLoDeBoard(game, from < oldest ? oldest : from, to)
       if (!alive) {
         return
       }
@@ -160,7 +163,7 @@ export function useLoDeBoard(game: number, from: string, to: string, onExpired: 
       } else if (result.status === 401) {
         onExpired()
       } else {
-        setError(result.error === 'bad_request' ? 'Khoảng ngày không hợp lệ (tối đa 62 ngày).' : 'Không tải được bảng Lô Đề.')
+        setError(result.error === 'bad_request' ? 'Khoảng ngày không hợp lệ: chỉ xem được 30 ngày gần nhất.' : 'Không tải được bảng Lô Đề.')
       }
     }
     void load()
@@ -277,8 +280,8 @@ export function DayRange({ from, to, today, onChange }: { from: string; to: stri
         <button type="button" className={from === addDays(today, -6) && to === today ? 'on' : ''} onClick={() => onChange(addDays(today, -6), today)}>7 ngày</button>
         <button type="button" className={from === addDays(today, -29) && to === today ? 'on' : ''} onClick={() => onChange(addDays(today, -29), today)}>30 ngày</button>
       </div>
-      <label>Từ <input className="input" type="date" value={from} onChange={(e) => onChange(e.target.value, to)} /></label>
-      <label>Đến <input className="input" type="date" value={to} onChange={(e) => onChange(from, e.target.value)} /></label>
+      <label>Từ <input className="input" type="date" min={addDays(today, -30)} value={from} onChange={(e) => onChange(e.target.value, to)} /></label>
+      <label>Đến <input className="input" type="date" min={addDays(today, -30)} value={to} onChange={(e) => onChange(from, e.target.value)} /></label>
     </div>
   )
 }

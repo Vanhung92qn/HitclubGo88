@@ -9,7 +9,8 @@ chính sách lưu giữ theo tầng, bảo trì VPS, soát hiệu năng, cache.
   container chụp (§12, `NHAT-KY.md` `d8e2f737`).
 - Pha mã (§12), LIVE prod 25/11: bước 5, 6, 8 (CPU Postgres 180 % → ~20 %; `pg_stat_statements` có trên prod); 7 (đối soát: bộ nhớ
   sort/hash, JIT, bể 2 kết nối), 8b, 8c, 9 (dọn không-tiền, lịch 05:15 VN bật); 12 (P7b bàn bài: (a) ván ví bàn vào thống kê, (b) nén
-  bàn đã đóng — lịch 04:30 nén tiếp từ đêm 28/11). Bước 10 (giữ lần nổ khi nén, V509) làm xong 26/11, chờ gộp. Còn: 11, 13–15.
+  bàn đã đóng — lịch 04:30 nén tiếp từ đêm 28/11). Bước 10 (giữ lần nổ khi nén, V509) LIVE prod 26/11. Bước 11 (trọn đời Chắn / Cờ Úp
+  đọc thống kê, trang admin chỉ nhận 30 ngày, V510) làm xong 26/11, chờ gộp. Còn: 13–15 (11.4 lead xếp hàng việc).
 
 Làn: worktree `H:\game-data-lifecycle`, nhánh `ops/data-lifecycle` (cắt từ `b33e0505`; `origin/main` vẫn là `b33e0505` lúc viết). Số
 giữ: SQL V500–V519, mốc EF `20261125100000` trở đi. Pha 0 không tạo AccountKind / RefKind.
@@ -378,9 +379,9 @@ có 30 ngày.
 - Mọi ván đã kết, phân trang: Tài Xỉu 1009 (`TaiXiuRoundStore.cs:1356`), Aviator (`AviatorHistoryStore.cs:187`), Xóc Đĩa Tứ Linh
   (`XocDiaRoundStore.cs:1159`), Live (`LiveBetStore.PlayerRounds.cs:60`), slot (`SlotHistoryStore.cs:29`), slot cc30
   (`Cc30SlotHistoryStore.cs:41`), Chắn, Cờ Úp, Trên Dưới, Lô Đề Siêu Tốc.
-- **Cần sửa chữ** (đề xuất, chủ duyệt vì người chơi thấy): Tài Xỉu 1007 hỏi một phiên đã nén thì client hiện **"Phiên chưa kết thúc"**.
-  Đó là chữ của client khi server trả "không có phiên" (`backend/src/Platform.Protocol/TaiXiu/TaiXiuFrames.cs:148`,
-  `GH/Games/TaiXiu/TaiXiuQueries.cs:14`). Muốn báo "Phiên quá 30 ngày, không còn chi tiết" phải vá client (`CLAUDE.md` §7).
+- **Chữ người chơi thấy — chủ chốt 26/11 (bước 11.3): "30 ngày người chơi coi như mất, không cần hiện".** Không vá client, không thêm
+  chữ nào, server không thêm ô mới vào khung 1007. Vì vậy Tài Xỉu 1007 hỏi một phiên đã nén vẫn hiện **"Phiên chưa kết thúc"** — chữ của
+  client khi server trả "không có phiên" (`backend/src/Platform.Protocol/TaiXiu/TaiXiuFrames.cs:148`, `GH/Games/TaiXiu/TaiXiuQueries.cs:14`).
 - **Lô Đề thường /history và bảng thắng**: client tự chọn từ–đến, tối đa 400 ngày (`LoDeHistoryStore.cs:50, 421`; `LoDeClassicRest.cs:315`).
   Ngày quá 30 sẽ rỗng. Bảng giải `lode_sheet` thì giữ mãi.
 - **Top dựng từ dòng thô — co về 30 ngày** (người chơi thấy khác; khớp lựa chọn 30 ngày của chủ, lead xác nhận 26/11: không giữ):
@@ -401,17 +402,26 @@ có 30 ngày.
 
 **Admin:**
 - Trang "ngày" (hôm nay) và bảng chỉnh cầu (N ván gần nhất): không ảnh hưởng.
-- Mở một ván theo số (`aviator-round/{gn}`, `card-rounds/{id}`, `xidach-round`…): ván đã nén ⇒ "không thấy". Nên ghi rõ "đã quá 30 ngày".
-- Trang khoảng ngày chỉ đọc dòng thô — sẽ ra 0 ngoài 30 ngày:
-  - thống kê / người chơi game bài ≤ 92 ngày (`ADM/AdminCardTableEndpoints.cs:36-37`);
-  - bảng Lô Đề ≤ 62 ngày, bảng Mini Slot ≤ 62 ngày, bảng cc30 ≤ 92 ngày, Bắn Cá ≤ 62 ngày, mục Slot ≤ 31 ngày.
-  - Đề xuất: giới hạn ô chọn ngày về 30, hoặc đọc `player_day` như mẫu đúng dưới đây.
-- Mẫu đúng đã có — trang khoảng ngày lùi về tổng hợp: Sicbo theo kỳ (`SQL/V301`), Trên Dưới theo kỳ (`V184`), Mini Slot theo dõi (`V222`),
-  thống kê Slot ≤ 367 ngày (`V473`: `slot_day` rồi dòng thô rồi `player_day`).
-- **Trọn đời đọc từ dòng thô — sẽ co lặng lẽ về 30 ngày:**
-  - "Chắn trọn đời" (`game.chan_admin_players`, `V324:31-34`; `ADM/web/src/Chan.tsx:619`);
-  - "Cờ Úp trọn đời" (`game.coup_admin_players`, `V337:41-51`; `CoUp.tsx:778`).
-  - Sửa: đọc `report.player_lifetime` theo game 408 / 402 — đã có trong `player_day`.
+- Mở một ván theo số (`aviator-round/{gn}`, `card-rounds/{id}`, `xidach-round`…): ván đã nén ⇒ "không thấy". Ghi rõ "đã quá 30 ngày"
+  là việc 11.4 — không làm ở bước 11, lead ghi vào hàng việc; chủ hỏi thì làm sau.
+- **Trang khoảng ngày chỉ đọc dòng thô — ĐÃ CHẶN (bước 11):** trước đây nhận tới 62–92 ngày và ra 0 phần đã nén:
+  - thống kê / người chơi game bài (trước ≤ 92 ngày); bảng Lô Đề 302 / 303 (≤ 62); bảng Mini Slot (≤ 62); bảng cc30 (≤ 92); Bắn Cá
+    phiên · thống kê · người chơi (≤ 62); mục Slot lượt · người chơi · một người · lần nổ (≤ 31, không có sàn).
+  - Nay tất cả qua MỘT luật `AdminDays.Answers` (`INF/Backoffice/AdminDays.cs`): "từ" không trước ngày cũ nhất P7b còn để nguyên
+    (hôm nay − `LedgerCompactor.DetailDays` = hôm nay − 30, đúng ngày lượt nén cắt), tối đa 31 ngày tính cả hôm nay, "hôm nay" là ngày nghiệp
+    vụ của `BusinessCalendar` lúc `TimeProvider` (đổi lúc nửa đêm giờ VN). Ngoài luật ⇒ 400 `bad_request` trước khi đọc DB.
+  - Ô chọn ngày của SPA có `min` = hôm nay − 30 giờ VN; chữ "chỉ xem được 30 ngày gần nhất". Trang tự làm mới (Lô Đề, Bắn Cá, lần nổ
+    mục Slot) nâng "từ" lên ngày cũ nhất lúc gửi, nên để mở qua nửa đêm vẫn đọc được.
+  - Bài: `AdminDaysEndpointTests` (dự án `Platform.Admin.Tests`, host admin thật + DB, đăng nhập TOTP thật) — 13 trang, −30 nhận, −31 trả
+    400, ngày dời lúc nửa đêm VN; 4 trang thống kê vẫn nhận −60.
+- Mẫu đúng đã có — trang khoảng ngày lùi về tổng hợp, **giữ nguyên tầm của chúng**: Sicbo theo kỳ (`SQL/V301`, ≤ 92 ngày), Trên Dưới theo kỳ
+  (`V184`, ≤ 92), Mini Slot theo dõi (`V222`, ≤ 92), thống kê Slot ≤ 367 ngày (`V473`: `slot_day` rồi dòng thô rồi `player_day`).
+- **Trọn đời đọc từ dòng thô — ĐÃ SỬA (bước 11, V510):** trước đây co lặng lẽ về 30 ngày:
+  - "Chắn trọn đời" (`game.chan_admin_players`, `V324:31-34`; `ADM/web/src/Chan.tsx:619`): `chanNet` + `chanRounds`;
+  - "Cờ Úp trọn đời" (`game.coup_admin_players`, `V337:41-51`; `CoUp.tsx:778`): `coupNet` + `coupRounds`.
+  - Nay đọc `report.player_lifetime` lọc theo game 408 / 402 (ngày đã kết + dòng thô sau mốc, cùng vị thế `report.round_positions`).
+  - Thống kê không có cột "thắng" ⇒ tỉ lệ thắng Cờ Úp đếm trên dòng thô còn lại (30 ngày P7b giữ): `coupWins` / `coupRounds30` (khoá
+    mới), trang ghi "thắng X% (30 ngày)".
 - "Lãi/lỗ trọn đời" (`pnl`) của mọi bảng khác đọc `report.player_lifetime` (thống kê ≤ mốc + dòng thô sau mốc): an toàn khi nén.
   Nó thiếu Poker AOF và bài ví bàn — sẽ đủ khi P7b mở rộng.
 - Nạp/rút (`MoneyAdjustmentAdmin.cs:159`), lịch sử thu ngân của người chơi (`Cashier.cs:150`), kiểm toán (50 dòng gần nhất): bảng không
@@ -814,7 +824,7 @@ CHẠY (bước 4 kèm một bản sao lưu, theo chủ đổi ý — §7.5); b�
      này: Xóc Đĩa có bảng riêng `game.xocdia_chat` (`V025_xocdia_chat.sql:6`; prod 2 dòng — chưa cần dọn); chat Lô Đề nằm trong bộ nhớ
      host + `BotChatTails` (`LoDeChatRoom.cs:22`).
 10. Chép "lần nổ" của Mini Slot / cc30 / Bắn Cá sang bảng giữ mãi trước khi P7b xoá (§5.5) → verify: lịch sử hũ trước/sau nén giống hệt +
-    đột biến: nén không chép ⇒ test ĐỎ. **ĐÃ LÀM 26/11 (V509), chờ lead gộp** (`NHAT-KY.md`):
+    đột biến: nén không chép ⇒ test ĐỎ. **LIVE prod 26/11 (V509; gộp `0f6ef0ea`, áp 04:12 VN)** (`NHAT-KY.md`):
     - Đo prod 25/11 (chỉ đọc): chưa lô nén nào thuộc loại 15/25/30 ⇒ chưa mất lần nổ nào (slot từ 03/11, cc30 từ 06/11, Bắn Cá từ 07/11
       — đều sau mốc 25/10); 49 lần nổ (slot 13, cc30 33, Bắn Cá 3). Lượt 04:30 đầu tiên chạm lần nổ: slot 06/12, Bắn Cá 09/12, cc30
       13/12 ⇒ phải LIVE trước 05/12 21:30Z. Không cần khôi phục từ sao lưu.
@@ -824,7 +834,15 @@ CHẠY (bước 4 kèm một bản sao lưu, theo chủ đổi ý — §7.5); b�
       `ledger-compact` nào chạy** (ngân sách nhường của migrator ~90 s; cách tìm phiên giữ khoá: `VAN-HANH.md` §18).
     - Sau deploy (lead kiểm): lượt 06/12 ⇒ `game.slot_pop_kept` có 3 dòng (199/202/219), popup giống hôm trước.
 11. Sửa "trọn đời" Chắn / Cờ Úp đọc `player_lifetime`; chữ "quá 30 ngày" cho 1007 và trang admin; giới hạn ô chọn ngày admin về 30 → verify:
-    số trọn đời trước/sau nén bằng nhau + đột biến: đọc dòng thô ⇒ ĐỎ. Chữ người chơi thấy ⇒ chủ duyệt.
+    số trọn đời trước/sau nén bằng nhau + đột biến: đọc dòng thô ⇒ ĐỎ. Chữ người chơi thấy ⇒ chủ duyệt. **ĐÃ LÀM 26/11 (V510), chờ lead
+    gộp** (`NHAT-KY.md`). Lead chốt 26/11:
+    - 11.1 (A): `chanNet`/`chanRounds`, `coupNet`/`coupRounds` đọc `report.player_lifetime` theo game. Tỉ lệ thắng Cờ Úp trên các ván
+      còn dòng thô (30 ngày): `coupRounds30`, chữ "thắng X% (30 ngày)" (§5.5).
+    - 11.2: một luật `AdminDays` cho mọi trang khoảng ngày đọc dòng thô: −30 nhận, −31 trả 400, "hôm nay" qua `BusinessCalendar` +
+      `TimeProvider`; trang đọc tổng hợp giữ nguyên tầm (§5.5).
+    - 11.3: chủ chốt **"30 ngày người chơi coi như mất, không cần hiện"** — không vá client, không thêm chữ nào, không thêm ô mới vào khung 1007.
+    - 11.4 (mở một ván đã nén ghi "đã quá 30 ngày", chỉ admin thấy): không làm ở bước này; lead ghi vào hàng việc, chủ hỏi thì làm sau.
+    - Không có hạn chót: V510 đọc `player_day` (giữ mãi), nên lên prod lúc nào cũng ra đúng số, kể cả sau khi P7b đã nén ván Chắn / Cờ Úp.
 12. **P7b mở rộng**: bài ví bàn (RK 9, 10, ghế + `card_buy_in`, bàn đã đóng), Poker AOF (RK 27, 31) → thiết kế riêng như `THIET-KE-P7B.md`
     (cân lô, kiểm theo người chơi, bia mộ), một vòng soát đối kháng, diễn tập + đột biến tiền (~10). **CHỦ DUYỆT 25/11**
     (`THIET-KE-P7B-BAN-BAI.md` §12): đơn vị = bàn đã đóng quá 30 ngày, giữ bàn còn lần ngồi cuối của ai đó; gồm cả ghế/bàn đã đóng của mô

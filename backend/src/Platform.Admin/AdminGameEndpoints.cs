@@ -65,9 +65,6 @@ public static class AdminGameEndpoints
     /// <summary>Lô Đề Nhanh's streams, their seconds (LoDeSieuTocOptions.Production): a set result names one.</summary>
     private static readonly string[] LoDeStreams = ["60", "180", "300"];
 
-    /// <summary>The widest span of business days a board reads.</summary>
-    private const int LoDeBoardMostDays = 62;
-
     /// <summary>Rồng Hổ's gid: its set result and board answer for it alone (one table, one game).</summary>
     private const int RongHoGameId = 507;
 
@@ -1139,7 +1136,8 @@ public static class AdminGameEndpoints
 
     // ---- Lô Đề: the board of 302 or 303 (a span of business days); 303's set result; superadmin + CSRF to set; audited. ----
 
-    private static async Task<IResult> GetLoDeBoardAsync(int id, HttpContext http, BackofficeAuth auth, LoDeResultAdmin lode, CancellationToken ct)
+    private static async Task<IResult> GetLoDeBoardAsync(
+        int id, HttpContext http, BackofficeAuth auth, LoDeResultAdmin lode, BusinessCalendar calendar, TimeProvider time, CancellationToken ct)
     {
         var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
         if (session is null)
@@ -1154,8 +1152,7 @@ public static class AdminGameEndpoints
 
         if (!DateOnly.TryParseExact(http.Request.Query["from"], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var from)
             || !DateOnly.TryParseExact(http.Request.Query["to"], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var to)
-            || to < from
-            || to.DayNumber - from.DayNumber >= LoDeBoardMostDays)
+            || !AdminDays.Answers(from, to, AdminDays.Today(calendar, time)))
         {
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import * as api from './api'
-import { Hero, HouseNet, Kpi, SOURCE_NAMES, ScopePicker, SLOT_GAMES, SlotBadge, clock, compact, inScope, money, slotGame } from './SlotParts'
+import { Hero, HouseNet, Kpi, SOURCE_NAMES, ScopePicker, SLOT_GAMES, SlotBadge, addDays, clock, compact, inScope, money, slotGame, vietnamToday } from './SlotParts'
 import type { Scope } from './SlotParts'
 import { SlotReplay } from './SlotReplay'
 import type { ReplayTarget } from './SlotReplay'
@@ -78,7 +78,7 @@ export default function SlotHistory({ onExpired, jump }: { onExpired: () => void
           if (!from) setFrom(r.value.from)
           if (!to) setTo(r.value.to)
         } else if (r.status === 401) onExpired()
-        else setError(r.status === 400 ? 'Bộ lọc không hợp lệ (tối đa 31 ngày).' : 'Không tải được.')
+        else setError(r.status === 400 ? 'Bộ lọc không hợp lệ: chỉ xem được 30 ngày gần nhất.' : 'Không tải được.')
       })
   }, [from, to, JSON.stringify(games), q, level, source, pops, least, offset, single?.id, onExpired])
 
@@ -90,18 +90,18 @@ export default function SlotHistory({ onExpired, jump }: { onExpired: () => void
   const sums = page?.sums
   return (
     <div className="sl">
-      <Hero kicker="Mọi lượt quay và phiên cc30 · tối đa 31 ngày (lượt cũ hơn đã nén)" title="Lịch sử lượt / phiên">
+      <Hero kicker="Mọi lượt quay và phiên cc30 · 30 ngày gần nhất (lượt cũ hơn đã nén)" title="Lịch sử lượt / phiên">
         <ScopePicker scope={scope} onPick={(s) => { setScope(s); setLevel(''); setOffset(0) }} />
       </Hero>
 
       <section className="sl-card sl-filters">
         <label>
           <span className="sl-kicker">Từ ngày</span>
-          <input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setOffset(0) }} />
+          <input type="date" min={addDays(vietnamToday(), -30)} value={from} onChange={(e) => { setFrom(e.target.value); setOffset(0) }} />
         </label>
         <label>
           <span className="sl-kicker">Đến ngày</span>
-          <input type="date" value={to} onChange={(e) => { setTo(e.target.value); setOffset(0) }} />
+          <input type="date" min={addDays(vietnamToday(), -30)} value={to} onChange={(e) => { setTo(e.target.value); setOffset(0) }} />
         </label>
         <label>
           <span className="sl-kicker">Người chơi</span>

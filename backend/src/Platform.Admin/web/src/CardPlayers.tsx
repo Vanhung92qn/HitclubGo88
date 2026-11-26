@@ -104,7 +104,7 @@ export default function CardPlayers({ onExpired }: { onExpired: () => void }): R
       } else if (r.status === 401) {
         onExpired()
       } else {
-        setError(r.status === 400 ? 'Khoảng ngày không hợp lệ (tối đa 92 ngày, "Đến" không trước "Từ").' : 'Không tải được danh sách người chơi.')
+        setError(r.status === 400 ? 'Khoảng ngày không hợp lệ: chỉ xem được 30 ngày gần nhất, "Đến" không trước "Từ".' : 'Không tải được danh sách người chơi.')
       }
     })
     return () => {

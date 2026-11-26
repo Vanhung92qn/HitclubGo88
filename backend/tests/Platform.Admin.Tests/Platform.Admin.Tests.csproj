@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- xUnit v3 test projects are executables. -->
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <!-- In-memory host for the admin API: boots the real Program.cs pipeline against a real database. -->
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Platform.Admin\Platform.Admin.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The same real-PostgreSQL fixture as the ledger tests (one migrated template, a fresh copy per test). -->
+    <Compile Include="..\Platform.Ledger.Tests\Infrastructure\PostgresFixture.cs" Link="Infrastructure\PostgresFixture.cs" />
+    <Compile Include="..\Platform.Ledger.Tests\Infrastructure\TestDatabase.cs" Link="Infrastructure\TestDatabase.cs" />
+    <Compile Include="..\Platform.Ledger.Tests\Infrastructure\SeverableTcpProxy.cs" Link="Infrastructure\SeverableTcpProxy.cs" />
+  </ItemGroup>
+
+</Project>

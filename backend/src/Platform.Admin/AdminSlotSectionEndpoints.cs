@@ -9,7 +9,8 @@ namespace Platform.Admin;
 /// <item><c>GET /api/admin/slot/overview</c> — each game's tile for the business day of now and the newest reconciliation's slot violations.</item>
 /// <item><c>GET /api/admin/slot/live</c> — every person playing now in any of the games, with their day in it and their last plays.</item>
 /// <item><c>GET /api/admin/slot/plays?from&amp;to&amp;games&amp;q&amp;level&amp;source&amp;bots&amp;pops&amp;least&amp;offset&amp;limit</c> — the spins and
-///   sessions of business days <c>yyyy-MM-dd</c> (today when none is given, at most <see cref="MostHistoryDays"/>), newest first: games a
+///   sessions of business days <c>yyyy-MM-dd</c> (today when none is given, none before the oldest the compaction leaves whole:
+///   <see cref="AdminDays"/>), newest first: games a
 ///   comma list of gids, q a name or a number, level a spin's stake or a session's bet level, source 1 drawn · 2 an order · 3 the
 ///   auto-lose, bots 1 for the bots' spins, pops 1 for pops alone, least what a play paid at the least.</item>
 /// <item><c>GET /api/admin/slot/spins/{id}</c>, <c>GET /api/admin/slot/sessions/{id}</c> — one spin, one session replayed (404 once the
@@ -17,8 +18,8 @@ namespace Platform.Admin;
 /// <item><c>GET /api/admin/slot/stats?from&amp;to&amp;games</c> — statistics of up to <see cref="MostStatsDays"/> business days, past the
 ///   compaction from the daily summary (V472).</item>
 /// <item><c>GET /api/admin/slot/players?from&amp;to&amp;q&amp;offset&amp;limit</c>, <c>GET /api/admin/slot/players/{id}?from&amp;to</c> — the people of
-///   up to 31 business days, and one of them game by game.</item>
-/// <item><c>GET /api/admin/slot/jackpots?from&amp;to</c> — every pool, and the pops of up to 31 business days.</item>
+///   the days <see cref="AdminDays"/> answers, and one of them game by game.</item>
+/// <item><c>GET /api/admin/slot/jackpots?from&amp;to</c> — every pool, and the pops of the days <see cref="AdminDays"/> answers.</item>
 /// <item><c>GET /api/admin/slot/operations</c> — sessions waiting, gambles playing, free spins held, orders waiting, switches, reconciliation runs.</item>
 /// <item><c>GET /api/admin/slot/ahead?ids</c> — what open cc30 sessions drew ahead (their state, docs §7; a finished session is never answered).</item>
 /// </list>
@@ -40,9 +41,6 @@ public static class AdminSlotSectionEndpoints
 
     /// <summary>The longest range of business days the statistics take: a year and a day (the summary is kept for good).</summary>
     public const int MostStatsDays = 367;
-
-    /// <summary>The longest range of business days the history takes: spins and sessions older than 30 days are compacted away anyway.</summary>
-    public const int MostHistoryDays = 31;
 
     /// <summary>The longest page of plays.</summary>
     private const int MostPage = 200;
@@ -93,7 +91,7 @@ public static class AdminSlotSectionEndpoints
         }
 
         var query = http.Request.Query;
-        if (RangeOf(http, admin.Today, MostHistoryDays) is not { } range
+        if (RawRangeOf(http, admin.Today) is not { } range
             || GamesOf(query["games"].ToString()) is not { } games
             || SearchOf(http) is not { } search
             || NumberOf(query["level"].ToString()) is not { } level
@@ -157,7 +155,7 @@ public static class AdminSlotSectionEndpoints
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
         }
 
-        if (RangeOf(http, admin.Today, MostHistoryDays) is not { } range || SearchOf(http) is not { } search)
+        if (RawRangeOf(http, admin.Today) is not { } range || SearchOf(http) is not { } search)
         {
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
@@ -173,7 +171,7 @@ public static class AdminSlotSectionEndpoints
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
         }
 
-        if (RangeOf(http, admin.Today, MostHistoryDays) is not { } range)
+        if (RawRangeOf(http, admin.Today) is not { } range)
         {
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
@@ -190,7 +188,7 @@ public static class AdminSlotSectionEndpoints
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
         }
 
-        return RangeOf(http, admin.Today, MostHistoryDays) is { } range
+        return RawRangeOf(http, admin.Today) is { } range
             ? Results.Content(await admin.JackpotsAsync(range.From, range.To, ct).ConfigureAwait(false), "application/json")
             : AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
     }
@@ -254,6 +252,13 @@ public static class AdminSlotSectionEndpoints
 
         return (from, to);
     }
+
+    /// <summary>
+    /// The business days of a query that reads raw rows: <see cref="RangeOf"/>'s, and a span <see cref="AdminDays"/> answers — none before the
+    /// oldest day the compaction leaves whole.
+    /// </summary>
+    internal static (DateOnly From, DateOnly To)? RawRangeOf(HttpContext http, DateOnly today) =>
+        RangeOf(http, today, AdminDays.MostDays) is { } range && AdminDays.Answers(range.From, range.To, today) ? range : null;
 
     /// <summary>A comma list of game ids (at most 17, each 1–32767): none is every game; null when it does not read.</summary>
     internal static Optional<short[]?>? GamesOf(string text)
