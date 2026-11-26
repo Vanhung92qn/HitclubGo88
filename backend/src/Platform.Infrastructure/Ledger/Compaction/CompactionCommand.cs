@@ -63,6 +63,14 @@ public static class CompactionCommand
         }
 
         await output.WriteLineAsync(LineOf(summary, by, dryRun).ToJsonString(Compact)).ConfigureAwait(false);
+        if (!summary.AttemptRecorded)
+        {
+            // The command has no log: what the worker's log says of a row not written is said here (its outcome and exit code stand).
+            await errors.WriteLineAsync(
+                $"{Name}: its row of report.compaction_attempt could not be written — the page Bảo trì does not see this attempt; the outcome above stands")
+                .ConfigureAwait(false);
+        }
+
         switch (summary.Verdict)
         {
             case CompactionVerdict.Refused:

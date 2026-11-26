@@ -2861,18 +2861,28 @@ Thiết kế: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §7.7, §12 bước 14. Lead d
 - **Trang admin "Hệ thống › Bảo trì"** (bước 15, V513; kênh cảnh báo chủ chọn): `GET /api/admin/maintenance`, chỉ đọc bằng
   `backoffice_app`, tự làm mới mỗi phút; đọc hỏng thì thẻ đầu đỏ "Không đọc được" (không bao giờ giữ màu xanh của lần đọc trước). Hiện:
   đêm mới nhất **không phải chạy thử** (ổ trừ cache và ổ thật, build cache, ảnh, volume), 14 báo cáo mới nhất (kể cả chạy thử, có ghi), cỡ
-  DB và mức tăng mỗi ngày, lượt P7b, đối soát, và lượt dọn **thật** gần nhất của mỗi bảng. Lượt chạy thử (của `maintenance.sh` hay của
-  `data-retention`) được liệt kê, **không được xét**: không làm mới đồng hồ "cũ", không che một lượt hỏng. Mọi "cũ bao lâu" tính theo đồng
+  DB và mức tăng mỗi ngày, lượt P7b, 14 **lần nén** mới nhất (V514, mọi loại) và khoá nén có ai giữ không, đối soát, và lượt dọn **thật**
+  gần nhất của mỗi bảng. Lượt chạy thử (của `maintenance.sh`, `data-retention` hay `ledger-compact`) được liệt kê, **không được xét**: không
+  làm mới đồng hồ "cũ", không che một lượt hỏng. Mọi "cũ bao lâu" tính theo đồng
   hồ của DB; giờ hiện theo giờ VN. Ngưỡng do server gửi kèm (`MaintenanceVerdict.Thresholds`): trang không giữ số riêng. Cảnh báo
   (`MaintenanceVerdict.OfPage`, đỏ = cần xử lý ngay, vàng = cần xem):
-  - đỏ: không có báo cáo máy, hay báo cáo mới nhất cũ hơn **26 giờ** (cron, worker) · ổ trừ cache > 85 % · ổ thật > 90 % · lượt nén P7b chưa xong sau
-    1 giờ, hay không có lượt nào bắt đầu trong 26 giờ · đối soát không chạy được, không sạch, hay không có lượt nào trong **15 phút**;
-  - vàng: ổ trừ cache > 70 % · một nhóm không đo được · lượt dọn một bảng hỏng, hay không có lượt thật nào trong 26 giờ · DB tăng > 500
-    MB/ngày (báo cáo mới nhất so với báo cáo **gần nhất** cách nó ít nhất 20 giờ — khoảng một ngày, để một đêm tăng vọt không bị chia đều
-    cho hai tuần).
-  - Chưa thấy được (giới hạn đã biết): lượt nén **xong một phần** (họ bàn bài dừng: `DonePartly`) chỉ có trong log worker — `compaction_run`
-    không có cột kết quả; lượt nén chết giữa chừng trông như đang chạy ("chưa xong" sau 1 giờ); đêm không có gì để nén không ghi lượt nào
-    nên cũng thành "không có lượt nén trong 26 giờ" (trên prod không xảy ra).
+  - đỏ: không có báo cáo máy, hay báo cáo mới nhất cũ hơn **26 giờ** (cron, worker) · ổ trừ cache > 85 % · ổ thật > 90 % · nén P7b (xem
+    dưới) · đối soát không chạy được, không sạch, hay không có lượt nào trong **15 phút**;
+  - vàng: ổ trừ cache > 70 % · một nhóm không đo được · lần nén thật gần nhất **xong một phần** (họ bàn bài dừng) · lượt dọn một bảng hỏng,
+    hay không có lượt thật nào trong 26 giờ · DB tăng > 500 MB/ngày (báo cáo mới nhất so với báo cáo **gần nhất** cách nó ít nhất 20 giờ —
+    khoảng một ngày, để một đêm tăng vọt không bị chia đều cho hai tuần).
+  - **Nén P7b** (V514, `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §14): mỗi lần nén — lịch hay tay, kể cả đêm không có gì để nén, lần bị từ chối,
+    lần hỏng — ghi một dòng `report.compaction_attempt`. Trang xét lần **thật** không bị từ chối vì khoá (lần chạy thử và lần bị từ chối vì
+    một lượt khác đang giữ khoá chỉ được liệt kê). Đỏ:
+    - lần đó hỏng (`failed`: loại lỗi + SQLSTATE; chi tiết ở log worker);
+    - bị từ chối vì sổ không khớp;
+    - xong mà sổ không sạch sau nén;
+    - hai lần liền nhau xong một phần;
+    - không có lần nào trong 26 giờ;
+    - lượt mới nhất chưa xong mà **không phiên nào giữ khoá nén** quá 2 phút (đã chết giữa chừng; lượt sau mở lượt mới thì hết đỏ);
+    - lượt chưa xong mà vẫn có phiên giữ khoá quá 1 giờ (treo).
+  - Trước lần nén đầu tiên sau deploy V514, tuổi nén vẫn tính theo lượt `compaction_run` như bước 15. Kiểm sau lượt 04:30 đầu tiên (chỉ
+    đọc): `SELECT ended_at, asked_by, dry_run, verdict, refusal, why, run_id FROM report.compaction_attempt ORDER BY id DESC LIMIT 5;`.
   - Thử trên máy viết code: `dotnet build` (bộ chạy dùng DLL ở `bin/Debug/net10.0`), `npm run build` trong
     `backend/src/Platform.Admin/web`, `npm ci` trong `e2e/`, rồi `node e2e/maintenance-admin-local.mjs` (DB riêng trên cụm test, migrator
     thật — mật khẩu vai phải là của fixture test vì vai là của cả cụm —, hai đêm ghi bằng `host-report` thật, Chrome mở trang thật; biến môi
@@ -3037,6 +3047,9 @@ docker exec platform-worker-1 dotnet Platform.Worker.dll ledger-compact --by <t�
   `entries`, `rows_deleted`, `slowest_batch_seconds`, `failed` = `null` hoặc `{kind, why, tables}` — `kind` ở bảng "Họ bàn dừng" bên
   dưới; `null` cả khối khi lượt không nén gì),
   `reconciliation_before` / `reconciliation_after` (`violations`, `books_violations`, `seconds`, vài vi phạm đầu), `seconds`.
+- Mỗi lần chạy (lịch hay tay, `--dry-run` cũng vậy) ghi **một dòng** `report.compaction_attempt` (V514) trên kết nối giữ khoá, sau mọi
+  lô — trang "Bảo trì" đọc nó. Không ghi được thì: ở lịch, log Error `Compaction: the attempt (…) could not be written …`; ở lệnh tay, một
+  dòng stderr `ledger-compact: its row of report.compaction_attempt could not be written …`. Kết quả và mã thoát không đổi.
 - Mã thoát: **0** xong (sổ khớp sau đó) · **1** xong nhưng đối soát SAU KHI nén thấy vi phạm về sổ — xem ngay (stderr liệt kê)
   · **2** xong, sổ khớp, nhưng họ bàn bài đã đóng dừng (lô bị từ chối, COMMIT không rõ, chỉ mục chưa sẵn sàng, không đọc được ứng
   viên — bảng "Họ bàn dừng") — mọi loại ván khác đã nén xong; stderr nêu lý do và mã các bàn

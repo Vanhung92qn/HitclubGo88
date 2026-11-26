@@ -121,4 +121,13 @@ public sealed record CompactionSummary(
 
     /// <summary>The closed card tables compacted (planned, in a dry run); null when the run compacted nothing.</summary>
     public CompactedTables? Tables { get; init; }
+
+    /// <summary>Why it was refused (<see cref="CompactionVerdict.Refused"/> only): what <see cref="Refusal"/> says, as report.compaction_attempt keeps it.</summary>
+    public CompactionRefusalKind? RefusedFor { get; init; }
+
+    /// <summary>
+    /// Whether its row of report.compaction_attempt (V514) was written. False: the page "Bảo trì" does not see this attempt — the verdict
+    /// stands, the worker's log says why, and the command says so on its standard error (it has no log).
+    /// </summary>
+    public bool AttemptRecorded { get; init; }
 }

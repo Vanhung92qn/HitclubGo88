@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // Drives the real admin page "Hệ thống › Bảo trì" (docs/THIET-KE-VONG-DOI-DU-LIEU.md §7.7, step 15) on the local stack of
 // e2e/maintenance-admin-local.mjs: two nights of host reports written by the worker's own host-report, a compaction, a reconciliation and
-// a pass of each retention table on time. The admin signs in with its password and the TOTP code of its otpauth URI, opens the page, and
-// it says what the reports say and that nothing is amiss; the newest report moved back 27 hours in the database, the page — read again —
-// turns red and says the report is stale. At 1280 and 400 px, no page error, no 5xx, no CSP violation.
+// a pass of each retention table on time, and two attempts of the compaction by the worker's own ledger-compact (§14: a dry run, a real
+// one with nothing due). The admin signs in with its password and the TOTP code of its otpauth URI, opens the page, and it says what the
+// reports say, lists the attempts and says nothing is amiss; the newest report moved back 27 hours in the database, the page — read
+// again — turns red and says the report is stale. A compaction run left unfinished: while a session holds the compaction's lock it runs,
+// once none does it died mid-way — the page reads pg_locks itself. At 1280 and 400 px, no page error, no 5xx, no CSP violation.
 //
 // Environment (set by e2e/maintenance-admin-local.mjs):
 //   E2E_ADMIN_URL       the admin host's own https origin
@@ -12,7 +14,7 @@
 //   E2E_PG, E2E_PSQL    the database, as the cluster's admin role
 //   E2E_ARTIFACTS_DIR   where the screenshots and steps go
 //   E2E_CHROME          the browser (default the machine's Chrome)
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -52,6 +54,13 @@ function totp(uri, at = Date.now()) {
 
 const shown = (locator, timeout = STEP_MS) => locator.first().waitFor({ timeout }).then(() => true, () => false);
 
+// The compaction's advisory lock (LedgerCompactor.LockKey, COMPACT1) as pg_locks keeps a bigint key: high half, low half, objsubid 1 — in
+// THIS database only: the test cluster is shared, and other databases' compactions hold COMPACT1 in theirs.
+const LOCK_KEY = 0x434F4D5041435431n;
+const OUR_LOCK = `locktype = 'advisory' AND classid::bigint = ${LOCK_KEY >> 32n} AND objid::bigint = ${LOCK_KEY & 0xFFFFFFFFn} AND objsubid = 1
+  AND granted AND database = (SELECT oid FROM pg_catalog.pg_database WHERE datname = current_database())`;
+const LOCK_HELD = `SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_locks WHERE ${OUR_LOCK})`;
+
 async function run(page, dir) {
   await page.addInitScript(() => {
     window.__csp = [];
@@ -80,6 +89,15 @@ async function run(page, dir) {
   const shownDb = (await page.locator('.mt-card', { hasText: 'Cơ sở dữ liệu' }).locator('.mt-big').first().textContent()) ?? '';
   step('the database card says the database\'s own size', dbBytes > 0 && shownDb.startsWith(expected), { shownDb, expected });
   step('every retention table\'s newest pass is listed as done', (await page.locator('.mt-card', { hasText: 'Dọn dữ liệu không tiền' }).locator('td', { hasText: 'xong' }).count()) === 3);
+  // The compaction's attempts, written by the worker's ledger-compact: the real one with nothing due, newest first, then the dry run.
+  const attemptsCard = page.locator('.mt-card', { hasText: 'Các lần nén gần đây' });
+  const attemptRows = await attemptsCard.locator('tbody tr').allTextContents();
+  step('the compaction\'s two attempts are listed, newest first: done with nothing to compact, then the dry run (not judged)',
+    attemptRows.length === 2 && attemptRows[0].includes('xong — không có gì để nén') && attemptRows[1].includes('chạy thử')
+      && attemptRows[1].includes('không xét') && attemptRows.every((row) => row.includes('e2e')), attemptRows);
+  step('the runs card tells the newest real attempt, and the lock free',
+    await shown(page.locator('.mt-card', { hasText: 'Nén sổ cái và đối soát' }).locator('dd', { hasText: 'xong — không có gì để nén' }))
+      && await shown(page.locator('.mt-card', { hasText: 'Nén sổ cái và đối soát' }).locator('dd', { hasText: 'không ai giữ' })));
   await page.screenshot({ path: path.join(dir, 'maintenance-calm-1280.png'), fullPage: true });
 
   // ---- The newest report 27 hours old: the page, read again, turns red.
@@ -89,6 +107,35 @@ async function run(page, dir) {
   step('a host report 27 hours old turns the page red', await shown(page.locator('.mt-hero .mt-pill.urgent', { hasText: 'Cần xử lý ngay' })));
   step('and says the report is stale, by how long', await shown(page.locator('.mt-alert.urgent', { hasText: 'Báo cáo máy gần nhất đã 27' })));
   await page.screenshot({ path: path.join(dir, 'maintenance-stale-1280.png'), fullPage: true });
+
+  // ---- A compaction run started 10 minutes ago, not finished. A session holds the compaction's lock (a psql of its own, for 60 s): it
+  // runs — nothing said of it yet. The session gone: it died mid-way, and the page says so.
+  psql("INSERT INTO ledger.compaction_run (started_at, started_by, cutoff) VALUES (clock_timestamp() - interval '10 minutes', 'scheduled', clock_timestamp() - interval '30 days')");
+  const holder = spawn(process.env.E2E_PSQL ?? 'psql', [process.env.E2E_PG, '-Atc', `SELECT pg_advisory_lock(${LOCK_KEY}); SELECT pg_sleep(60)`], { stdio: 'ignore' });
+  let held = false;
+  for (let i = 0; i < 40 && !held; i++) {
+    held = psql(LOCK_HELD) === 't';
+    if (!held) await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  try {
+    await page.reload({ waitUntil: 'load' });
+    await page.locator('.nav-item', { hasText: 'Bảo trì' }).first().click();
+    const runs = page.locator('.mt-card', { hasText: 'Nén sổ cái và đối soát' });
+    step('while a session holds the compaction\'s lock, the run not finished runs: the page says the lock is held, and nothing of a death',
+      held && await shown(runs.locator('dd', { hasText: 'đang có phiên giữ' })) && (await page.locator('.mt-alert', { hasText: 'đã chết giữa chừng' }).count()) === 0,
+      { held });
+  } finally {
+    // A backend in pg_sleep does not notice its client gone: ended from the server's side, its session lets go of the lock at once.
+    psql(`SELECT count(pg_terminate_backend(pid)) FROM pg_catalog.pg_locks WHERE ${OUR_LOCK}`);
+    holder.kill();
+  }
+  for (let i = 0; i < 40 && psql(LOCK_HELD) === 't'; i++) await new Promise((resolve) => setTimeout(resolve, 250));
+  await page.reload({ waitUntil: 'load' });
+  await page.locator('.nav-item', { hasText: 'Bảo trì' }).first().click();
+  step('once no session holds it, the run not finished died mid-way — urgent',
+    await shown(page.locator('.mt-alert.urgent', { hasText: 'đã chết giữa chừng' }))
+      && await shown(page.locator('.mt-card', { hasText: 'Nén sổ cái và đối soát' }).locator('dd', { hasText: 'không ai giữ' })));
+  await page.screenshot({ path: path.join(dir, 'maintenance-died-1280.png'), fullPage: true });
 
   // ---- A read that fails — the server's 500, then no network at all — never leaves the page green: it says it cannot read. The 500s
   // made here on purpose are not the page's 5xx.

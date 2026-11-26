@@ -93,12 +93,17 @@ public sealed partial class LedgerCompactor(
     /// <summary>A batch deletes tens of thousands of rows: more than the pool's default for one statement.</summary>
     private const int BatchCommandTimeoutSeconds = 120;
 
+    /// <summary>The attempt's row is one insert: it may not keep a run — or a stopping worker — waiting longer than this.</summary>
+    private const int AttemptCommandTimeoutSeconds = 10;
+
     private readonly CompactionOptions _options = Validated(options);
 
     /// <summary>
-    /// Rolls up and compacts what is due, or — <paramref name="dryRun"/> — says what that would be and changes nothing.
+    /// Rolls up and compacts what is due, or — <paramref name="dryRun"/> — says what that would be and changes nothing. Every attempt
+    /// ends with one row of report.compaction_attempt (V514), whatever it did — refused, planned, done, done partly, failed — written on the
+    /// connection it held its lock on, after everything it committed; one that cannot be written is logged, and changes nothing else.
     /// </summary>
-    /// <param name="by">Who asks (a person's name, or the schedule): written with the run and every day rolled up.</param>
+    /// <param name="by">Who asks (a person's name, or the schedule): written with the run, every day rolled up and the attempt's row.</param>
     /// <exception cref="NpgsqlException">The database could not be asked; batches committed before it stay committed.</exception>
     public async Task<CompactionSummary> RunAsync(string by, bool dryRun, CancellationToken cancellationToken)
     {
@@ -110,102 +115,187 @@ public sealed partial class LedgerCompactor(
 
         var clock = Stopwatch.StartNew();
         await using var lockConnection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        if (!await TryLockAsync(lockConnection, cancellationToken).ConfigureAwait(false))
-        {
-            return Refused(
-                $"another compaction is running (advisory lock {LockKey.ToString(CultureInfo.InvariantCulture)} is held)", null, clock);
-        }
-
+        var attempt = new AttemptSoFar();
+        Exception? failure = null;
+        CompactionSummary summary;
         try
         {
-            // First, so that the reconciliation below need not report them: the empty escrows a request sent again after
-            // its round was compacted opened. Nothing of money: an escrow with a coin or an entry is never swept.
-            var swept = dryRun ? 0 : await SweepOrphanEscrowsAsync(cancellationToken).ConfigureAwait(false);
-            // Then, before the reconciliation too: the days rolled up without their table-stack rounds — by the release before this
-            // one, up to the deploy that replaced it (V505). One left so is a violation of the books, and would refuse the run.
-            IReadOnlyList<SupplementedDay> supplemented = dryRun
-                ? [.. (await StatisticsSupplement.MissingDaysAsync(dataSource, cancellationToken).ConfigureAwait(false)).Select(day => new SupplementedDay(day, null))]
-                : await StatisticsSupplement.RunAsync(dataSource, by, logger, cancellationToken).ConfigureAwait(false);
-            // A dry run writes nothing: the days it lists are still without their mark, which a real run would not see.
-            var before = await ReconcileAsync(dryRun && supplemented.Count > 0 ? SupplementedFirst : [], cancellationToken).ConfigureAwait(false);
-            if (!before.BooksClean)
+            if (!await TryLockAsync(lockConnection, cancellationToken).ConfigureAwait(false))
             {
-                return Refused(
-                    $"the books do not reconcile ({before.BooksViolations} violations): nothing is compacted over them", before, clock) with
-                {
-                    OrphanEscrowsSwept = swept,
-                    Supplemented = supplemented,
-                };
+                summary = attempt.Ends(Refused(
+                    $"another compaction is running (advisory lock {LockKey.ToString(CultureInfo.InvariantCulture)} is held)",
+                    CompactionRefusalKind.LockHeld, null, clock));
             }
-
-            var now = await DatabaseNowAsync(cancellationToken).ConfigureAwait(false);
-            var days = await DaysToRollUpAsync(now, cancellationToken).ConfigureAwait(false);
-            var cutoff = calendar.StartOf(calendar.BusinessDayOf(now).AddDays(-DetailDays));
-            if (dryRun)
+            else
             {
-                var horizon = days.Count > 0 ? days[^1].Until : (DateTimeOffset?)null;
-                var planned = await PlanAsync(cutoff, horizon, cancellationToken).ConfigureAwait(false);
-                var plannedTables = await PlanTablesAsync(cutoff, horizon, cancellationToken).ConfigureAwait(false);
-                if (plannedTables.Failed is null)
-                {
-                    plannedTables = plannedTables with { Failed = await TablesNotReadyAsync(cancellationToken).ConfigureAwait(false) };
-                }
-
-                return new CompactionSummary(CompactionVerdict.Planned, null, days, cutoff, null, null, planned, before, null, clock.Elapsed)
-                {
-                    Supplemented = supplemented,
-                    Tables = plannedTables,
-                };
+                attempt.Locked = true;
+                summary = attempt.Ends(await RunLockedAsync(by, dryRun, attempt, clock, cancellationToken).ConfigureAwait(false));
             }
-
-            var rolled = new List<RolledUpDay>(days.Count);
-            foreach (var day in days)
-            {
-                var (rows, tableStackRows) = await RollUpAsync(day, by, cancellationToken).ConfigureAwait(false);
-                rolled.Add(day with { Rows = rows, TableStackRows = tableStackRows });
-                Log.RolledUp(logger, day.Day, rows, tableStackRows);
-            }
-
-            long? run = null;
-            DateTimeOffset? compactedUntil = null;
-            var compacted = new List<CompactedRounds>(Kinds.Length);
-            CompactedTables? tables = null;
-            if (await AnyCompactableAsync(cutoff, cancellationToken).ConfigureAwait(false))
-            {
-                run = await StartAsync(by, cutoff, cancellationToken).ConfigureAwait(false);
-                foreach (var (kind, game) in Kinds)
-                {
-                    compacted.Add(await CompactKindAsync(run.Value, cutoff, kind, game, cancellationToken).ConfigureAwait(false));
-                }
-
-                // Last: a table of the hold model goes once its rounds went above. A batch of them the database refuses stops them
-                // alone — every kind of round is done, and the run finishes. Not at all without the indexes their deletes need.
-                tables = await TablesNotReadyAsync(cancellationToken).ConfigureAwait(false) is { } notReady
-                    ? new CompactedTables(0, 0, 0, 0, 0, new Dictionary<string, long>(), TimeSpan.Zero, notReady)
-                    : await CompactTablesAsync(run.Value, cutoff, cancellationToken).ConfigureAwait(false);
-                compactedUntil = await FinishAsync(run.Value, cancellationToken).ConfigureAwait(false);
-            }
-
-            var after = await ReconcileAsync([], cancellationToken).ConfigureAwait(false);
-            var verdict = !after.BooksClean ? CompactionVerdict.DoneNotClean
-                : tables?.Failed is not null ? CompactionVerdict.DonePartly
-                : CompactionVerdict.Done;
-            return new CompactionSummary(verdict, null, rolled, cutoff, run, compactedUntil, compacted, before, after, clock.Elapsed)
-            {
-                OrphanEscrowsSwept = swept,
-                Supplemented = supplemented,
-                Tables = tables,
-            };
+        }
+        catch (Exception thrown)
+        {
+            // Remembered for the attempt's row, and thrown on as it came: the caller sees the attempt's own exception (the lead).
+            failure = thrown;
+            throw;
         }
         finally
         {
-            // Returned to the pool, the connection is reset (DISCARD ALL), which also lets go of the lock; this says it first.
-            await UnlockAsync(lockConnection).ConfigureAwait(false);
+            // One row of what the attempt was (V514) — after every batch of it committed, on the connection it held its lock on: never
+            // a second connection while this one is held (P1). A row that cannot be written is logged; nothing else changes.
+            attempt.Recorded = await RecordAttemptAsync(lockConnection, by, dryRun, attempt, failure, clock).ConfigureAwait(false);
+            if (attempt.Locked)
+            {
+                // Returned to the pool, the connection is reset (DISCARD ALL), which also lets go of the lock; this says it first.
+                await UnlockAsync(lockConnection).ConfigureAwait(false);
+            }
+        }
+
+        return summary with { AttemptRecorded = attempt.Recorded };
+    }
+
+    /// <summary>The attempt once it holds the lock: what <see cref="RunAsync"/> says, the run it opened noted in <paramref name="attempt"/>.</summary>
+    private async Task<CompactionSummary> RunLockedAsync(string by, bool dryRun, AttemptSoFar attempt, Stopwatch clock, CancellationToken cancellationToken)
+    {
+        // First, so that the reconciliation below need not report them: the empty escrows a request sent again after
+        // its round was compacted opened. Nothing of money: an escrow with a coin or an entry is never swept.
+        var swept = dryRun ? 0 : await SweepOrphanEscrowsAsync(cancellationToken).ConfigureAwait(false);
+        // Then, before the reconciliation too: the days rolled up without their table-stack rounds — by the release before this
+        // one, up to the deploy that replaced it (V505). One left so is a violation of the books, and would refuse the run.
+        IReadOnlyList<SupplementedDay> supplemented = dryRun
+            ? [.. (await StatisticsSupplement.MissingDaysAsync(dataSource, cancellationToken).ConfigureAwait(false)).Select(day => new SupplementedDay(day, null))]
+            : await StatisticsSupplement.RunAsync(dataSource, by, logger, cancellationToken).ConfigureAwait(false);
+        // A dry run writes nothing: the days it lists are still without their mark, which a real run would not see.
+        var before = await ReconcileAsync(dryRun && supplemented.Count > 0 ? SupplementedFirst : [], cancellationToken).ConfigureAwait(false);
+        if (!before.BooksClean)
+        {
+            return Refused(
+                $"the books do not reconcile ({before.BooksViolations} violations): nothing is compacted over them",
+                CompactionRefusalKind.BooksNotClean, before, clock) with
+            {
+                OrphanEscrowsSwept = swept,
+                Supplemented = supplemented,
+            };
+        }
+
+        var now = await DatabaseNowAsync(cancellationToken).ConfigureAwait(false);
+        var days = await DaysToRollUpAsync(now, cancellationToken).ConfigureAwait(false);
+        var cutoff = calendar.StartOf(calendar.BusinessDayOf(now).AddDays(-DetailDays));
+        if (dryRun)
+        {
+            var horizon = days.Count > 0 ? days[^1].Until : (DateTimeOffset?)null;
+            var planned = await PlanAsync(cutoff, horizon, cancellationToken).ConfigureAwait(false);
+            var plannedTables = await PlanTablesAsync(cutoff, horizon, cancellationToken).ConfigureAwait(false);
+            if (plannedTables.Failed is null)
+            {
+                plannedTables = plannedTables with { Failed = await TablesNotReadyAsync(cancellationToken).ConfigureAwait(false) };
+            }
+
+            return new CompactionSummary(CompactionVerdict.Planned, null, days, cutoff, null, null, planned, before, null, clock.Elapsed)
+            {
+                Supplemented = supplemented,
+                Tables = plannedTables,
+            };
+        }
+
+        var rolled = new List<RolledUpDay>(days.Count);
+        foreach (var day in days)
+        {
+            var (rows, tableStackRows) = await RollUpAsync(day, by, cancellationToken).ConfigureAwait(false);
+            rolled.Add(day with { Rows = rows, TableStackRows = tableStackRows });
+            Log.RolledUp(logger, day.Day, rows, tableStackRows);
+        }
+
+        long? run = null;
+        DateTimeOffset? compactedUntil = null;
+        var compacted = new List<CompactedRounds>(Kinds.Length);
+        CompactedTables? tables = null;
+        if (await AnyCompactableAsync(cutoff, cancellationToken).ConfigureAwait(false))
+        {
+            run = await StartAsync(by, cutoff, cancellationToken).ConfigureAwait(false);
+            attempt.Run = run;
+            foreach (var (kind, game) in Kinds)
+            {
+                compacted.Add(await CompactKindAsync(run.Value, cutoff, kind, game, cancellationToken).ConfigureAwait(false));
+            }
+
+            // Last: a table of the hold model goes once its rounds went above. A batch of them the database refuses stops them
+            // alone — every kind of round is done, and the run finishes. Not at all without the indexes their deletes need.
+            tables = await TablesNotReadyAsync(cancellationToken).ConfigureAwait(false) is { } notReady
+                ? new CompactedTables(0, 0, 0, 0, 0, new Dictionary<string, long>(), TimeSpan.Zero, notReady)
+                : await CompactTablesAsync(run.Value, cutoff, cancellationToken).ConfigureAwait(false);
+            compactedUntil = await FinishAsync(run.Value, cancellationToken).ConfigureAwait(false);
+        }
+
+        var after = await ReconcileAsync([], cancellationToken).ConfigureAwait(false);
+        var verdict = !after.BooksClean ? CompactionVerdict.DoneNotClean
+            : tables?.Failed is not null ? CompactionVerdict.DonePartly
+            : CompactionVerdict.Done;
+        return new CompactionSummary(verdict, null, rolled, cutoff, run, compactedUntil, compacted, before, after, clock.Elapsed)
+        {
+            OrphanEscrowsSwept = swept,
+            Supplemented = supplemented,
+            Tables = tables,
+        };
+    }
+
+    private static CompactionSummary Refused(string why, CompactionRefusalKind kind, CompactionReconciliation? before, Stopwatch clock) =>
+        new(CompactionVerdict.Refused, why, [], null, null, null, [], before, null, clock.Elapsed) { RefusedFor = kind };
+
+    /// <summary>
+    /// Writes the attempt's one row of report.compaction_attempt (V514) on <paramref name="connection"/> — the one it held its lock on —
+    /// in a statement of its own, after everything it committed. A row that cannot be written is logged and nothing else: the attempt's
+    /// verdict, and what it threw, stand (the lead, 2026-11-26) — this runs in a finally, where anything thrown would take their place.
+    /// Says whether the row was written.
+    /// </summary>
+    private async Task<bool> RecordAttemptAsync(NpgsqlConnection connection, string by, bool dryRun, AttemptSoFar attempt, Exception? failure, Stopwatch clock)
+    {
+        var verdict = "not known";
+        try
+        {
+            var record = CompactionAttempts.Of(attempt.Summary, failure);
+            verdict = CompactionAttempts.WordOf(record.Verdict);
+            await using var command = new NpgsqlCommand("SELECT report.record_compaction_attempt($1, $2, $3, $4, $5, $6, $7)", connection);
+            command.CommandTimeout = AttemptCommandTimeoutSeconds;
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = clock.ElapsedMilliseconds });
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = by.Trim() });
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = dryRun });
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = record.Verdict });
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = record.Refusal is { } refusal ? refusal : DBNull.Value });
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = record.Why is { } why ? why : DBNull.Value });
+            command.Parameters.Add(new NpgsqlParameter
+            {
+                NpgsqlDbType = NpgsqlDbType.Bigint,
+                Value = (attempt.Summary?.RunId ?? attempt.Run) is { } run ? run : DBNull.Value,
+            });
+            await command.ExecuteScalarAsync(CancellationToken.None).ConfigureAwait(false);
+            return true;
+        }
+#pragma warning disable CA1031 // The row never changes what the attempt says, nor what it threw: whatever keeps it from being written is logged.
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            Log.AttemptNotRecorded(logger, ex, verdict);
+            return false;
         }
     }
 
-    private static CompactionSummary Refused(string why, CompactionReconciliation? before, Stopwatch clock) =>
-        new(CompactionVerdict.Refused, why, [], null, null, null, [], before, null, clock.Elapsed);
+    /// <summary>What an attempt was so far: whether it took the lock, the run it opened, how it ended, whether its row was written.</summary>
+    private sealed class AttemptSoFar
+    {
+        public bool Locked { get; set; }
+
+        public bool Recorded { get; set; }
+
+        public long? Run { get; set; }
+
+        public CompactionSummary? Summary { get; private set; }
+
+        public CompactionSummary Ends(CompactionSummary summary)
+        {
+            Summary = summary;
+            return summary;
+        }
+    }
 
     private async Task<int> SweepOrphanEscrowsAsync(CancellationToken cancellationToken)
     {
@@ -889,5 +979,9 @@ public sealed partial class LedgerCompactor(
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Compaction: the advisory lock could not be let go explicitly; the session's end lets go of it")]
         public static partial void UnlockFailed(ILogger logger, Exception exception);
+
+        [LoggerMessage(Level = LogLevel.Error,
+            Message = "Compaction: the attempt ({Verdict}) could not be written to report.compaction_attempt; its verdict, and what it threw, stand — the page Bảo trì does not see it")]
+        public static partial void AttemptNotRecorded(ILogger logger, Exception exception, string verdict);
     }
 }
