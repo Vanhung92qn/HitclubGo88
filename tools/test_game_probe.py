@@ -7,8 +7,8 @@ whose docker is the stand-in (tools/staging_stand_in.py: each `game-status` answ
 look) and whose `sleep` only notes that it was asked: what the script asks of docker, how often, and what it says.
 
 Everything the stand-in answers is fiction about the worker and the database; the SHAPE of an answer is the worker's
-(GameCommands.cs). No clock decides anything here: a look is a look, and the script's second between two is noted, not
-waited."""
+(GameCommands.cs). No real clock decides anything here: a look is a look, the script's second between two is noted, not
+waited, and the instants the probe's waits read — an answer's "at", the worker's StartedAt — are the test's own."""
 import contextlib
 import importlib.util
 import io
@@ -20,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 
 import staging_stand_in
 from hermetic import argv, needs, reached, refusing, workstation_tools
@@ -36,6 +37,8 @@ LIST = "exec %s psql -U platform_owner -d platform -At -c SELECT game_id FROM ga
 HOSTED = "exec %s psql -U platform_owner -d platform -At -c SELECT game_id FROM game.card_game UNION SELECT game_id FROM game.poker_level UNION SELECT DISTINCT 408::smallint FROM game.chan_group UNION SELECT game_id FROM game.coup_bot_settings UNION SELECT game_id FROM game.slot_pool ORDER BY game_id" % POSTGRES
 # The third: which are served by each player's own session (game.session_game, V180). Unscripted: none.
 SESSIONS = "exec %s psql -U platform_owner -d platform -At -c SELECT game_id FROM game.session_game ORDER BY game_id" % POSTGRES
+# Once a round of looks: the worker's container — its status, RestartCount and StartedAt (a live game's feed runs in it).
+INSPECT = "inspect -f {{.State.Status}} {{.RestartCount}} {{.State.StartedAt}} %s" % WORKER
 
 spec = importlib.util.spec_from_file_location("game_probe", SCRIPTS / "game-probe.py")
 probe = importlib.util.module_from_spec(spec)
@@ -86,9 +89,37 @@ R5_CANNOT_TELL = '{"game":100,"at":"2026-10-10T10:55:45.821Z","switch":{"open":f
 # held to the worker's own by the backend's test CardTableSchemaTests.The_status_of_a_card_game_has_neither_a_lease_nor_a_round
 # (the instants are of no run; the tail is the worker's for a switch that changed more than a driver's turn ago, and for
 # one that has just changed).
-V013_CLOSED = '{"game":1,"at":"2026-10-11T03:12:31.482Z","switch":{"open":false,"changed_at":"2026-10-11T03:10:02.117Z","changed_by":"migration V013","note":"Tiến Lên Miền Nam: closed until an operator opens it"},"lease":null,"round":null,"switch_unknown_to_driver":false,"tell_after_seconds":null}'
-V013_JUST_CLOSED = '{"game":1,"at":"2026-10-11T03:10:02.917Z","switch":{"open":false,"changed_at":"2026-10-11T03:10:02.117Z","changed_by":"migration V013","note":"Tiến Lên Miền Nam: closed until an operator opens it"},"lease":null,"round":null,"switch_unknown_to_driver":null,"tell_after_seconds":1.2,"pending":"cannot tell yet whether the host that drives game 1 knows the switch: look again after 1.2 s"}'
-V013_OPENED = '{"game":1,"at":"2026-10-12T02:00:09.004Z","switch":{"open":true,"changed_at":"2026-10-12T02:00:00.000Z","changed_by":"hung","note":null},"lease":null,"round":null,"switch_unknown_to_driver":false,"tell_after_seconds":null}'
+V013_CLOSED = '{"game":1,"at":"2026-10-11T03:12:31.482Z","switch":{"open":false,"changed_at":"2026-10-11T03:10:02.117Z","changed_by":"migration V013","note":"Tiến Lên Miền Nam: closed until an operator opens it"},"lease":null,"round":null,"cadence":null,"switch_unknown_to_driver":false,"tell_after_seconds":null}'
+V013_JUST_CLOSED = '{"game":1,"at":"2026-10-11T03:10:02.917Z","switch":{"open":false,"changed_at":"2026-10-11T03:10:02.117Z","changed_by":"migration V013","note":"Tiến Lên Miền Nam: closed until an operator opens it"},"lease":null,"round":null,"cadence":null,"switch_unknown_to_driver":null,"tell_after_seconds":1.2,"pending":"cannot tell yet whether the host that drives game 1 knows the switch: look again after 1.2 s"}'
+V013_OPENED = '{"game":1,"at":"2026-10-12T02:00:09.004Z","switch":{"open":true,"changed_at":"2026-10-12T02:00:00.000Z","changed_by":"hung","note":null},"lease":null,"round":null,"cadence":null,"switch_unknown_to_driver":false,"tell_after_seconds":null}'
+
+# A live game's rhythm as game-status prints it (GameCommands.cs "cadence"): Roulette C5's, 435, read on production 2026-11-26 —
+# its rounds wait 58.4 s closed for the Dealer's result at their 95th percentile, 10.1 s settled for the next.
+CADENCE = {"rounds": 198, "closed_seconds": 58.4, "settled_seconds": 10.1}
+# The instant the worker of these tests started, by the clock both its StartedAt and the answers' "at" are on.
+STARTED = datetime(2026, 10, 10, 9, 0, 0, tzinfo=timezone.utc)
+
+
+def iso(after):
+    """The instant `after` seconds past STARTED, as the worker writes an answer's "at"."""
+    return (STARTED + timedelta(seconds=after)).strftime("%Y-%m-%dT%H:%M:%S.") + "000Z"
+
+
+def live(round_="closed", age=41.0, cadence=CADENCE, after=None, **changes):
+    """One line of a live game's `game-status` (its rounds in game.live_bet_round), `after` seconds past the worker's start."""
+    if after is not None:
+        changes["at"] = iso(after)
+    return status(round_=round_, age=age, cadence=cadence, game=435, sid=294098, **changes)
+
+
+def worker(state="running", restarts=0, started="2026-10-10T09:00:00.000000000Z"):
+    """The worker's container as a round of looks inspected it (game-probe.py worker_of)."""
+    return {"status": state, "restarts": restarts, "started": started}
+
+
+def watched(document, by=None):
+    """One look with the worker as the probe saw it (by: worker(...), or None for a look without the field)."""
+    return (probe.DONE, document, "", False, False, by)
 
 
 class JudgeTests(unittest.TestCase):
@@ -108,13 +139,14 @@ class JudgeTests(unittest.TestCase):
             with self.subTest(round=round_):
                 self.assertEqual(probe.GOOD, self.kind(status(round_=round_, age=probe.STALE_AFTER_SECONDS - 0.1))[0])
                 kind, seen, _ = self.kind(status(round_=round_, age=float(probe.STALE_AFTER_SECONDS)))
-                self.assertEqual(probe.BAD, kind)
+                # STALE: counted as any BAD look — but for a live game while the worker is young (below).
+                self.assertEqual(probe.STALE, kind)
                 self.assertIn("its newest round #812 %s for 30.0 s: no round has followed in 30 s" % round_, seen)
         # A round that takes bets is never stale by its age: betting lasts longer than that.
         self.assertEqual(probe.GOOD, self.kind(status(round_="open", age=49.0))[0])
         # No round at all, and an age that is no number: not "young".
         self.assertEqual((probe.BAD, "open and driven by %s (epoch 7, for 312.4 s), and it has no round" % HOST), self.kind(status(round_=None))[:2])
-        self.assertEqual(probe.BAD, self.kind(status(round_="settled", age=None))[0])
+        self.assertEqual(probe.STALE, self.kind(status(round_="settled", age=None))[0])
 
     def test_a_game_nobody_drives_does_not_move_open_or_closed(self):
         for name, shape in (("open", {}), ("paused", PAUSED)):
@@ -392,6 +424,144 @@ class JudgeTests(unittest.TestCase):
             with self.subTest(arguments=arguments):
                 self.assertEqual(2, self.judge(*arguments).returncode)
 
+    # --- a live game's rhythm, the worker, the probe's own wait ---------------------------------------------------------------
+    def test_a_live_game_is_held_to_twice_its_own_rhythm_and_never_to_less_than_thirty_seconds(self):
+        self.assertEqual((2, 20, 30), (probe.CADENCE_TIMES, probe.CADENCE_LEAST_ROUNDS, probe.STALE_AFTER_SECONDS))
+        # Roulette C5 closed for 41 s, waiting for its Dealer (the deploy of 2026-11-26): its own rhythm says that is no stall.
+        self.assertEqual(probe.GOOD, self.kind(live(age=41.0))[0])
+        self.assertEqual(probe.GOOD, self.kind(live(age=116.7))[0])
+        kind, seen, _ = self.kind(live(age=116.9))
+        self.assertEqual(probe.STALE, kind)
+        self.assertIn("round #294098 closed for 116.9 s: no round has followed in 116.8 s (a live game: twice its 198 settled rounds' "
+                      "95th percentile closed, 58.4 s)", seen)
+        # Settled, or voided: the next round's opening — 10.1 s at its 95th percentile, so the one number.
+        for state in ("settled", "voided"):
+            with self.subTest(state=state):
+                self.assertEqual(probe.GOOD, self.kind(live(round_=state, age=29.9))[0])
+                kind, seen, _ = self.kind(live(round_=state, age=30.0))
+                self.assertEqual(probe.STALE, kind)
+                self.assertIn("no round has followed in 30 s (a live game: the floor — twice its 198 settled rounds' 95th percentile %s, 10.1 s, is less)" % state, seen)
+
+    def test_a_rhythm_too_few_rounds_say_is_the_one_number_and_a_game_without_one_is_judged_as_before(self):
+        kind, seen, _ = self.kind(live(age=41.0, cadence=dict(CADENCE, rounds=19)))
+        self.assertEqual(probe.STALE, kind)
+        self.assertIn("no round has followed in 30 s (a live game: 19 settled rounds are too few to say its own rhythm)", seen)
+        # No cadence: not a live game — the one number, and the words of before.
+        kind, seen, _ = self.kind(live(age=41.0, cadence=None))
+        self.assertEqual(probe.STALE, kind)
+        self.assertTrue(seen.endswith("round #294098 closed for 41.0 s: no round has followed in 30 s"), seen)
+        self.assertEqual(probe.STALE, self.kind(status(round_="settled", age=45.0))[0])
+
+    def test_a_live_game_standing_still_while_the_worker_is_young_is_waited_for_then_judged_as_any_other(self):
+        self.assertEqual(240, probe.LIVE_FEED_WINDOW_SECONDS)
+        young = [watched(live(age=300.0, after=100 + i), worker()) for i in range(140)]
+        grown = [watched(live(age=300.0, after=240 + i), worker()) for i in range(1 + probe.RETRY_LOOKS)]
+        state, _, note = probe.decide(young[:1], probe.instant(iso(100)), worker())
+        self.assertEqual(probe.PENDING, state)
+        self.assertIn("the worker, where a live game's feed runs, started 100 s ago: its Dealer's frames may not be there yet; waiting until "
+                      "the worker is 240 s old", note)
+        # Waited for through the window, and said once.
+        self.assertEqual((probe.PENDING, None), probe.decide(young, probe.instant(iso(100)), worker())[::2])
+        # Past it, a stall like any other: ten more looks, then a failure.
+        self.assertEqual(probe.PENDING, probe.decide(young + grown[:probe.RETRY_LOOKS], probe.instant(iso(100)), worker())[0])
+        state, seen, _ = probe.decide(young + grown, probe.instant(iso(100)), worker())
+        self.assertEqual(probe.FAIL, state)
+        self.assertIn("no round has followed in 116.8 s", seen)
+        # A round that moves in the window passes.
+        state, seen, _ = probe.decide(young[:5] + [watched(live(round_="open", age=1.0, after=105), worker())], probe.instant(iso(100)), worker())
+        self.assertEqual(probe.PASS, state)
+        self.assertIn("— at look 6 (before it: open and driven by %s (epoch 7, for 312.4 s), and its newest round #294098 closed for 300.0 s" % HOST, seen)
+
+    def test_the_wait_for_a_young_workers_feed_is_a_live_games_only_and_not_a_self_restarted_workers(self):
+        for case, document, by in (("not a live game", live(age=300.0, cadence=None, after=100), worker()),
+                                   ("a worker that restarted on its own", live(age=300.0, after=100), worker(restarts=2))):
+            with self.subTest(case=case):
+                looks = [watched(document, by)] * (1 + probe.RETRY_LOOKS)
+                self.assertEqual(probe.PENDING, probe.decide(looks[:probe.RETRY_LOOKS], probe.instant(iso(100)), by)[0])
+                self.assertEqual(probe.FAIL, probe.decide(looks, probe.instant(iso(100)), by)[0])
+
+    def test_a_worker_that_restarts_or_stops_while_the_probe_looks_fails_at_once(self):
+        first = watched(live(age=300.0, after=100), worker())
+        for case, later, said in (
+                ("restarted", worker(restarts=1), "the worker restarted while the probe looked (RestartCount 0 then 1, started at "
+                                                  "2026-10-10T09:00:00.000000000Z then 2026-10-10T09:00:00.000000000Z)"),
+                ("made anew", worker(started="2026-10-10T09:01:30.000000001Z"), "the worker restarted while the probe looked (RestartCount 0 then 0"),
+                ("stopped", worker(state="exited"), "the worker's container is not running (docker inspect says exited)"),
+                ("gone", worker(state="gone", restarts=None, started=None), "the worker's container is not there (docker inspect: no such container)")):
+            with self.subTest(case=case):
+                state, seen, _ = probe.decide([first, watched(live(age=301.0, after=101), later)], probe.instant(iso(100)), worker())
+                self.assertEqual(probe.FAIL, state)
+                self.assertIn(said, seen)
+                self.assertIn("at look 2", seen)
+        # Not running at the first look: failed at it, whatever the game.
+        self.assertEqual(probe.FAIL, probe.decide([watched(status(), worker(state="exited"))], None, worker(state="exited"))[0])
+        # An inspect that failed otherwise says nothing: it fails nothing, compares nothing, and opens no window.
+        unknown = worker(state="unknown", restarts=None, started=None)
+        self.assertEqual(probe.PENDING, probe.decide([first, watched(live(age=301.0, after=101), unknown)], probe.instant(iso(100)), worker())[0])
+        blind = [watched(live(age=300.0 + i, after=100 + i), unknown) for i in range(1 + probe.RETRY_LOOKS)]
+        self.assertEqual(probe.PENDING, probe.decide(blind[:probe.RETRY_LOOKS], probe.instant(iso(100)), None)[0])
+        self.assertEqual(probe.FAIL, probe.decide(blind, probe.instant(iso(100)), None)[0])
+        self.assertEqual(probe.PASS, probe.decide([watched(status(), unknown)], None, None)[0])
+
+    def test_no_wait_outlasts_the_probes_own(self):
+        self.assertEqual((300, 330, 360), (probe.MOST_SECONDS, probe.MOST_LOOKS, probe.MOST_WALL_SECONDS))
+        # A switch it cannot tell about for 1,000 s: the probe's 300 s, by the answers' clock, end the wait — and a pause that cannot
+        # be told yet passes, SAID, as when the wait game-status asked for is over.
+        cannot = [watched(status(unknown=None, tell=1000, at=iso(10 * i), **PAUSED), worker()) for i in range(40)]
+        self.assertEqual(probe.PENDING, probe.decide(cannot[:30], probe.instant(iso(0)), worker())[0])
+        state, seen, _ = probe.decide(cannot[:31], probe.instant(iso(0)), worker())
+        self.assertEqual(probe.PASS, state)
+        self.assertIn("CANNOT TELL YET whether that host honours the switch: the probe's wait ran out 300 s after its first answer, by the "
+                      "database's clock, before it could", seen)
+        # A game that does not move, looked at again while the clock runs past the 300 s: failed then, not at its eleventh look.
+        offered = [watched(status(offered=True, at=iso(40 * i)), worker()) for i in range(11)]
+        self.assertEqual(probe.PENDING, probe.decide(offered[:8], probe.instant(iso(0)), worker())[0])
+        state, seen, _ = probe.decide(offered[:9], probe.instant(iso(0)), worker())
+        self.assertEqual(probe.FAIL, state)
+        self.assertIn("the probe's wait ran out 300 s after its first answer, by the database's clock, its word not final", seen)
+        # A clock that says nothing new: the looks end it.
+        frozen = [watched(status(unknown=None, tell=1000, at=iso(0), **PAUSED), worker())] * (probe.MOST_LOOKS + 1)
+        self.assertEqual(probe.PENDING, probe.decide(frozen[:probe.MOST_LOOKS], probe.instant(iso(0)), worker())[0])
+        self.assertIn("ran out after 330 looks", probe.decide(frozen, probe.instant(iso(0)), worker())[1])
+
+    def test_a_looks_line_carries_the_worker_as_docker_inspect_told_it(self):
+        line = self.line("435", live(age=300.0, after=100), by="lease")
+        first, restarted = line + "\trunning 0 2026-10-10T09:00:00.123456789Z", line + "\trunning 1 2026-10-10T09:02:00.5Z"
+        waiting = self.judge("pending", self.looks_file(first))
+        self.assertEqual((0, "435"), (waiting.returncode, waiting.stdout.strip()))
+        self.assertIn("waiting until the worker is 240 s old", waiting.stderr)
+        failed = self.judge("verdict", PROJECT, self.looks_file(first, restarted))
+        self.assertEqual(1, failed.returncode, failed.stdout + failed.stderr)
+        self.assertIn("game-probe: FAIL game 435 does not move — the worker restarted while the probe looked (RestartCount 0 then 1", failed.stderr)
+        gone = self.judge("verdict", PROJECT, self.looks_file(line + "\tgone - -"))
+        self.assertIn("the worker's container is not there (docker inspect: no such container)", gone.stderr)
+        # The worker inspected once more after the looks: a restart in the last round fails the probe, whatever its games said.
+        moved = self.line("100", status(), by="lease") + "\trunning 0 2026-10-10T09:00:00.000000000Z"
+        after = self.judge("verdict", PROJECT, self.looks_file(moved, "#worker\trunning 1 2026-10-10T09:05:00.000000000Z"))
+        self.assertEqual(1, after.returncode, after.stdout + after.stderr)
+        self.assertIn("game-probe: game 100 moves", after.stdout)
+        self.assertIn("game-probe: FAIL %s: the worker restarted while the probe looked (RestartCount 0 then 1" % PROJECT, after.stderr)
+        self.assertIn("— at the probe's last look at it, after its games", after.stderr)
+        for last in ("running 0 2026-10-10T09:00:00.000000000Z", "unknown - -"):
+            with self.subTest(last=last):
+                self.assertEqual(0, self.judge("verdict", PROJECT, self.looks_file(moved, "#worker\t" + last)).returncode)
+
+    def test_when_the_scripts_own_time_runs_out_a_pause_that_cannot_be_told_passes_and_anything_else_waiting_fails(self):
+        self.assertEqual("360", self.judge("most").stdout.strip())
+        cannot = self.line("100", status(unknown=None, tell=1000, **PAUSED))
+        offered = self.line("205", status(game=205, offered=True))
+        result = self.judge("verdict", PROJECT, self.looks_file(cannot, offered), "out")
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn("game-probe: game 100 is paused: ", result.stdout)
+        self.assertIn("CANNOT TELL YET whether that host honours the switch: the probe's 360 s ran out before it could", result.stdout)
+        self.assertIn("game-probe: FAIL game 205 does not move — its lease is on offer by", result.stderr)
+        self.assertIn("the probe's 360 s ran out, its word not final", result.stderr)
+        # Without the word, a verdict asked while a game still waits fails it, as before.
+        self.assertEqual(1, self.judge("verdict", PROJECT, self.looks_file(cannot)).returncode)
+        self.assertEqual({"status": "running", "restarts": 0, "started": "2026-10-10T09:00:00.123456789Z"},
+                         probe.worker_of("running 0 2026-10-10T09:00:00.123456789Z"))
+        self.assertEqual(STARTED.timestamp() + 0.123456789, probe.instant("2026-10-10T09:00:00.123456789Z"))
+
     def test_the_closing_words_say_how_the_stack_stands_and_what_the_operator_does(self):
         first, second = probe.closing_words("platform", ["100"])
         self.assertIn("AFTER everything was rolled out", first)
@@ -422,9 +592,11 @@ class ProbeTests(unittest.TestCase):
         (self.stand_in / "sleep").write_text('#!/usr/bin/env bash\necho "$1" >> "$(dirname "$0")/slept"\n', encoding="utf-8", newline="\n")
         os.chmod(self.stand_in / "sleep", 0o755)
 
-    def probe(self, games, *arguments, answers=None):
-        """Runs the probe on a stack whose games answer this: {id: [answer, ...]}, the last one repeated."""
-        staging_stand_in.install(str(self.stand_in), {"containers": {}, "games": games, "answers": answers or {}})
+    def probe(self, games, *arguments, answers=None, containers=None, on=None):
+        """Runs the probe on a stack whose games answer this: {id: [answer, ...]}, the last one repeated — its worker running,
+        never restarted and started long before the answers' instants, unless containers says otherwise; on: what changes when."""
+        containers = {WORKER: {"running": True, "restarts": 0}} if containers is None else containers
+        staging_stand_in.install(str(self.stand_in), {"containers": containers, "games": games, "answers": answers or {}, "on": on or {}})
         environment = dict(os.environ, PATH=str(self.stand_in) + os.pathsep + os.environ["PATH"], REACHED=self.reached, HOME=(self.tmp / "home").as_posix())
         result = subprocess.run(argv("bash", "deploy/scripts/game-probe.sh", *(arguments or (PROJECT,))), cwd=self.tmp / "checkout", capture_output=True,
                                 text=True, encoding="utf-8", env=environment, timeout=300)
@@ -441,9 +613,9 @@ class ProbeTests(unittest.TestCase):
         return noted.read_text().split() if noted.exists() else []
 
     def assertOnlyLooked(self):
-        """Read-only: the list of games, and game-status — nothing that changes a stack, whatever was found."""
+        """Read-only: the list of games, a look at the worker, and game-status — nothing that changes a stack, whatever was found."""
         for call in staging_stand_in.calls(str(self.stand_in)):
-            self.assertTrue(call in (LIST, HOSTED, SESSIONS) or call.startswith("exec %s dotnet Platform.Worker.dll game-status " % WORKER), call)
+            self.assertTrue(call in (LIST, HOSTED, SESSIONS, INSPECT) or call.startswith("exec %s dotnet Platform.Worker.dll game-status " % WORKER), call)
 
     def assertFailsLoudly(self, result, game, seen):
         self.assertEqual(1, result.returncode, result.stdout + result.stderr)
@@ -464,7 +636,7 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual(["game-probe: game 100 moves: open, driven by %s (epoch 7, for 312.4 s), round #812 open for 3.1 s" % HOST,
                           "game-probe: PASS %s: 1 game(s) with a switch, each driven and moving — or paused on purpose" % PROJECT], result.stdout.splitlines())
         self.assertEqual("", result.stderr)
-        self.assertEqual([LIST, HOSTED, SESSIONS, "exec %s dotnet Platform.Worker.dll game-status 100" % WORKER], staging_stand_in.calls(str(self.stand_in)))
+        self.assertEqual([LIST, HOSTED, SESSIONS, INSPECT, "exec %s dotnet Platform.Worker.dll game-status 100" % WORKER, INSPECT], staging_stand_in.calls(str(self.stand_in)))
         self.assertEqual([], self.slept())
 
     def test_every_game_that_has_a_switch_row_is_asked_and_one_that_does_not_move_fails_the_probe(self):
@@ -477,6 +649,53 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual((1, 11), (self.asked("100"), self.asked("205")))
         self.assertNotIn("100", (SCRIPTS / "game-probe.sh").read_text(encoding="utf-8"))
         self.assertNotIn("100", "".join(line for line in (SCRIPTS / "game-probe.py").read_text(encoding="utf-8").splitlines() if "game-status" in line))
+
+    def test_a_live_game_closed_past_thirty_seconds_but_within_its_own_rhythm_passes_the_worker_looked_at_once_a_round(self):
+        # The deploy of 2026-11-26: Roulette C5's round #294098 closed for 41 s, waiting for its Dealer — no stall by its own rhythm.
+        result = self.probe({"435": [live(age=41.0)]})
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn("game-probe: game 435 moves: open, driven by %s (epoch 7, for 312.4 s), round #294098 closed for 41.0 s" % HOST, result.stdout)
+        self.assertEqual([LIST, HOSTED, SESSIONS, INSPECT, "exec %s dotnet Platform.Worker.dll game-status 435" % WORKER, INSPECT], staging_stand_in.calls(str(self.stand_in)))
+        # Standing still past twice its rhythm, it fails as before.
+        self.assertFailsLoudly(self.probe({"435": [live(age=200.0)]}), "435",
+                               "open and driven by %s (epoch 7, for 312.4 s), and its newest round #294098 closed for 200.0 s: no round has followed in "
+                               "116.8 s (a live game: twice its 198 settled rounds' 95th percentile closed, 58.4 s)" % HOST)
+
+    def test_a_live_game_standing_still_behind_a_young_worker_is_waited_for_then_fails_as_any_other(self):
+        # The worker started 100 s before the first answer; the answers' clock runs 10 s a look. The window ends at its 240 s, then
+        # ten more looks — and the probe fails, after the feed was given its time (and before its own 300 s).
+        young = {WORKER: {"running": True, "restarts": 0, "started_at": "2026-10-10T09:00:00.000000000Z"}}
+        result = self.probe({"435": [live(age=300.0 + 10 * i, after=100 + 10 * i) for i in range(40)]}, containers=young)
+        self.assertFailsLoudly(result, "435", "open and driven by %s (epoch 7, for 312.4 s), and its newest round #294098 closed for 540.0 s: no round "
+                                              "has followed in 116.8 s" % HOST)
+        self.assertIn("the worker, where a live game's feed runs, started 100 s ago: its Dealer's frames may not be there yet; waiting until the "
+                      "worker is 240 s old", result.stderr)
+        # Looks at 100, 110, ... 230 s waited; 240 s and on counted: eleven of them.
+        self.assertEqual(14 + 1 + probe.RETRY_LOOKS, self.asked("435"))
+
+    def test_a_worker_that_restarts_while_the_probe_looks_fails_the_probe_at_once(self):
+        # A lease on offer (looked at again) — and at the second round of looks the worker has restarted: failed then, not ten looks on.
+        result = self.probe({"100": [status(offered=True)]}, on={"game-status": {"containers": {WORKER: {"restarts": 1}}}})
+        self.assertFailsLoudly(result, "100", "the worker restarted while the probe looked (RestartCount 0 then 1, started at "
+                                              "2026-10-10T08:00:00.123456789Z then 2026-10-10T08:00:00.123456789Z) — at look 2, which saw: its lease is on offer")
+        self.assertEqual(2, self.asked("100"))
+
+    def test_a_worker_that_is_not_running_fails_the_probe_at_its_first_look(self):
+        for containers, said in (({WORKER: {"running": False, "restarts": 0}}, "is not running (docker inspect says exited)"),
+                                 ({}, "is not there (docker inspect: no such container)")):
+            with self.subTest(said=said):
+                result = self.probe({"100": [status()]}, containers=containers)
+                self.assertFailsLoudly(result, "100", "the worker's container %s — at look 1" % said)
+                self.assertEqual(1, self.asked("100"))
+
+    def test_a_worker_that_restarts_after_the_last_look_fails_the_probe_though_its_games_moved(self):
+        # The one game moves at its first look — and the worker restarted right after: the probe's last look at it says so.
+        result = self.probe({"100": [status()]}, on={"game-status": {"containers": {WORKER: {"restarts": 1}}}})
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn("game-probe: game 100 moves", result.stdout)
+        self.assertIn("game-probe: FAIL %s: the worker restarted while the probe looked (RestartCount 0 then 1" % PROJECT, result.stderr)
+        self.assertNotIn("PASS", result.stdout)
+        self.assertOnlyLooked()
 
     def test_a_card_game_closed_by_its_migration_does_not_fail_the_rollout_beside_a_game_that_moves(self):
         # The first rollout that carries V013: game 1 has its switch row, closed, and no lease — and the database says it
@@ -669,6 +888,8 @@ class ProbeTests(unittest.TestCase):
         # `timeout` before every look: a command that hangs is one look that failed, not a rollout that never ends.
         script = (SCRIPTS / "game-probe.sh").read_text(encoding="utf-8")
         self.assertIn('answer="$(timeout "$answer_within" docker exec "$worker" dotnet Platform.Worker.dll game-status "$game" 2> "$errors")"', script)
+        # And the look at the worker: a daemon that does not answer is "unknown", not a probe that never ends.
+        self.assertIn('timeout "$answer_within" docker inspect -f', script)
         self.assertEqual(124, probe.TIMED_OUT)
 
 

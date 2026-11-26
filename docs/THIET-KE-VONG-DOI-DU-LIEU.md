@@ -10,8 +10,9 @@ chính sách lưu giữ theo tầng, bảo trì VPS, soát hiệu năng, cache.
 - Pha mã (§12), LIVE prod 25/11: bước 5, 6, 8 (CPU Postgres 180 % → ~20 %; `pg_stat_statements` có trên prod); 7 (đối soát: bộ nhớ
   sort/hash, JIT, bể 2 kết nối), 8b, 8c, 9 (dọn không-tiền, lịch 05:15 VN bật); 12 (P7b bàn bài: (a) ván ví bàn vào thống kê, (b) nén
   bàn đã đóng — lịch 04:30 nén tiếp từ đêm 28/11). Bước 10 (giữ lần nổ khi nén, V509) LIVE prod 26/11. Bước 11 (trọn đời Chắn / Cờ Úp
-  đọc thống kê, trang admin chỉ nhận 30 ngày, V510) LIVE prod 26/11. Bước 13 (autovacuum 2 % cho 9 bảng P7b xoá mỗi đêm, V511) làm xong
-  26/11, chờ gộp. Lead chốt thứ tự còn lại: §8 #14 (ngưỡng game-probe theo nhịp từng bàn Live) → 14 + 15 (11.4 lead xếp hàng việc).
+  đọc thống kê, trang admin chỉ nhận 30 ngày, V510) LIVE prod 26/11. Bước 13 (autovacuum 2 % cho 9 bảng P7b xoá mỗi đêm, V511) LIVE
+  prod 26/11. §8 #14 (ngưỡng game-probe theo nhịp từng bàn Live + chờ worker vừa khởi động) làm xong 26/11, chờ gộp. Còn: 14 + 15
+  (11.4 lead xếp hàng việc).
 
 Làn: worktree `H:\game-data-lifecycle`, nhánh `ops/data-lifecycle` (cắt từ `b33e0505`; `origin/main` vẫn là `b33e0505` lúc viết). Số
 giữ: SQL V500–V519, mốc EF `20261125100000` trở đi. Pha 0 không tạo AccountKind / RefKind.
@@ -665,7 +666,7 @@ Bằng chứng ở mỗi dòng: số đo 25/11 (§1) và `file:dòng`. "Duyệt"
 | 11 | Không biết câu nào tốn bao nhiêu | không có `pg_stat_statements`; phải suy từ chỉ số chỉ mục + log câu chậm | chưa bật | `shared_preload_libraries = pg_stat_statements` (compose) + `CREATE EXTENSION` (migration V5xx). Ảnh `postgres:18` có sẵn (bản 1.12). Chi phí: thường 1–3% CPU; một lần khởi động lại Postgres vài giây — mọi host nối lại, câu tiền đang bay ra "không rõ" và gửi lại cùng khoá | đo được mọi việc trên trong vài phút | khởi động lại Postgres | C |
 | 12 | Giới hạn kết nối trên giấy | mỗi tiến trình `Maximum Pool Size=40` (`deploy/compose.yml:23`); gamehost thêm bể bàn bài 4 + 2 + 1; đối soát một bể riêng 40; admin 10. Lúc đổi màu: 2 × 47 + api 40 + worker 40 + đối soát 40 + admin 10 = 224 > `platform_app` CONNECTION LIMIT 180 (`max_connections` 200). Đang dùng: 28 | trần bể chưa từng chạm | hạ trần bể đối soát (một phiên là đủ — `Maximum Pool Size=2`) | an toàn lúc tải đột biến | thấp | L |
 | 13 | Container Live không trần RAM, zombie, Chrome ăn CPU | §7.6 | — | `ops/live-chrome-light`: lead tự soát và gộp. ae-sexy (69% CPU, 18 zombie): đề xuất riêng — áp `chrome-light`, `--init`, `--memory` | ~0,7 nhân (ae-sexy) | phiên đăng nhập của keeper có thể mất | L, C |
-| 14 | game-probe đỏ nhầm lúc deploy (lead gặp ba lần ngày 25/11) | 435 (Roulette C5): pha "đã khoá, chờ kết quả" dài ~60 s, probe đòi ván mới trong 30 s sau khi ván đóng; 305: feed câm 180 s sau khi worker khởi động lại | ngưỡng probe chung cho mọi bàn Live, không theo nhịp từng bàn | ngưỡng probe theo nhịp từng bàn Live (và nới sau khi worker vừa khởi động lại) — **việc sau**, ngoài thứ tự §12 | deploy không báo nhầm | thấp | L |
+| 14 | game-probe đỏ nhầm lúc deploy (lead gặp ba lần ngày 25/11) | 435 (Roulette C5): pha "đã khoá, chờ kết quả" dài ~60 s, probe đòi ván mới trong 30 s sau khi ván đóng; 305: feed câm 180 s sau khi worker khởi động lại | ngưỡng probe chung cho mọi bàn Live, không theo nhịp từng bàn | ngưỡng probe theo nhịp từng bàn Live (và nới sau khi worker vừa khởi động lại) — **ĐÃ LÀM 26/11, chờ gộp** (lead duyệt A + B): `game-status` trả `cadence` (p95 "đóng → có kết quả", "có kết quả → ván kế" của 200 ván ở `game.live_bet_round`); ngưỡng max(30 s, 2 × p95 theo trạng thái), dưới 20 ván ⇒ 30 s; ván Live đứng khi worker < 240 s tuổi ⇒ chờ; worker không chạy / khởi động lại trong lúc nhìn ⇒ hỏng ngay; trần 300 s / 330 lần nhìn (`VAN-HANH.md`). Đo 26/11, p95 "đóng": 435 58 s, 313 71 s, 325 86 s | deploy không báo nhầm | thấp | L |
 
 Không thấy vấn đề: cache hit 99,982%; checkpoint 8.568 theo giờ / 1 theo yêu cầu (WAL 2,8 GB/ngày, `max_wal_size` 4 GB dư); không giao dịch
 treo (`pg_stat_activity`: xmin già nhất 0,16 s); không slot replication, không giao dịch chuẩn bị; 0 OOM, 0 restart ở 19 container; RAM

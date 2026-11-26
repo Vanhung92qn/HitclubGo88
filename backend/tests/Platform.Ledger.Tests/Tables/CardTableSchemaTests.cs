@@ -75,7 +75,7 @@ public sealed partial class CardTableSchemaTests(PostgresFixture fixture)
         Assert.Equal((GameCommands.Done, string.Empty), (exit, errors.ToString()));
         var line = Instant().Replace(output.ToString().TrimEnd('\r', '\n'), "<instant>");
         Assert.StartsWith(
-            """{"game":1,"at":"<instant>","switch":{"open":false,"changed_at":"<instant>","changed_by":"migration V013","note":"Tiến Lên Miền Nam: closed until an operator opens it"},"lease":null,"round":null,"switch_unknown_to_driver":""",
+            """{"game":1,"at":"<instant>","switch":{"open":false,"changed_at":"<instant>","changed_by":"migration V013","note":"Tiến Lên Miền Nam: closed until an operator opens it"},"lease":null,"round":null,"cadence":null,"switch_unknown_to_driver":""",
             line,
             StringComparison.Ordinal);
     }

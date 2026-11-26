@@ -13,7 +13,10 @@
 # yet). What fails is looked at again for about ten seconds first.
 #
 # A failure FAILS the command that ran the rollout — after everything was rolled out. This script undoes nothing: it says
-# what it saw, what state the stack is in, and what the operator does. Read-only: two SELECTs, and `game-status`.
+# what it saw, what state the stack is in, and what the operator does. Read-only: three SELECTs, `docker inspect` of the
+# worker once a round of looks (a live game's feed runs in it: one that stops or restarts while the probe looks fails the
+# probe; a young one gives a live game's feed time to come up), and `game-status`. Its wait is bounded: 300 s after the first
+# answer by the answers' clock (game-probe.py), and 360 s of this script's own time — then what still waits is judged.
 # Runs on the VPS as `deploy`, from rollout.sh (deploy.sh and stage.sh alike), or by hand to ask again.
 # Usage: bash deploy/scripts/game-probe.sh <project>
 set -uo pipefail
@@ -35,6 +38,22 @@ errors="$(mktemp)"
 trap 'rm -f "$looks" "$errors"' EXIT
 
 tries="$(python3 -B "$judge" tries)" || exit 1
+# The step's whole time (bash's SECONDS, from this script's start): past it, no more looks — the verdict judges what still waits.
+most="$(python3 -B "$judge" most)" || exit 1
+
+# The worker's container as one line: its status, its RestartCount and when it started; "gone - -" when docker says there is
+# no such container, "unknown - -" for any other failure (a daemon that does not answer in time among them). Bounded as a look is.
+inspect_worker() {
+  local seen
+  if seen="$(timeout "$answer_within" docker inspect -f '{{.State.Status}} {{.RestartCount}} {{.State.StartedAt}}' "$worker" 2> "$errors")"; then
+    seen="$(printf '%s\n' "$seen" | tr -d '\r\t' | sed -n '1p')"
+    printf '%s\n' "${seen:-unknown - -}"
+  elif grep -qi 'no such' "$errors"; then
+    echo "gone - -"
+  else
+    echo "unknown - -"
+  fi
+}
 
 # Which games: asked as often as a game is looked at before it fails — the database was up for the migrator a moment ago.
 games=""
@@ -100,18 +119,27 @@ fi
 sessions=" $(printf '%s\n' "$sessions" | tr -d '\r' | grep '^[0-9]\{1,5\}$' | paste -sd' ' -) "
 
 pending="$(printf '%s\n' "$games" | paste -sd' ' -)"
+out=""
 while [ -n "$pending" ]; do
+  if [ "$SECONDS" -ge "$most" ]; then
+    out=out
+    break
+  fi
+  # Once a round of looks: the judge fails at once a worker that is not running, not there, or restarted since the first.
+  worker_is="$(inspect_worker)"
   for game in $pending; do
     answer="$(timeout "$answer_within" docker exec "$worker" dotnet Platform.Worker.dll game-status "$game" 2> "$errors")"
     code=$?
     case "$hosted" in *" $game "*) by=tables ;; *) by=lease ;; esac
     case "$sessions" in *" $game "*) by=sessions ;; esac
-    printf '%s\t%s\t%s\t%s\t%s\n' "$game" "$code" "$(printf '%s' "$answer" | head -n 1 | tr '\t\r' '  ')" \
-      "$(head -n 1 "$errors" | tr '\t\r' '  ' | cut -c1-300)" "$by" >> "$looks"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$game" "$code" "$(printf '%s' "$answer" | head -n 1 | tr '\t\r' '  ')" \
+      "$(head -n 1 "$errors" | tr '\t\r' '  ' | cut -c1-300)" "$by" "$worker_is" >> "$looks"
   done
   # A judge that cannot run ends the looking: the verdict below then fails the probe, or says the same.
   pending="$(python3 -B "$judge" pending "$looks")" || pending=""
   [ -z "$pending" ] || sleep 1
 done
 
-python3 -B "$judge" verdict "$project" "$looks"
+# The worker once more, now that the looks are over: one that restarted during the last round fails the probe too.
+printf '#worker\t%s\n' "$(inspect_worker)" >> "$looks"
+python3 -B "$judge" verdict "$project" "$looks" $out

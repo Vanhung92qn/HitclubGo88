@@ -484,12 +484,14 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         Assert.Equal("hung", (string?)lines[2]["switch"]!["changed_by"]);
         Assert.Equal("maintenance", (string?)lines[2]["switch"]!["note"]);
         // Open, a round opened since the row was written: nothing to know, nothing to wait for.
-        Assert.Equal(["game", "at", "switch", "lease", "round", "switch_unknown_to_driver", "tell_after_seconds"], lines[1].Select(property => property.Key));
+        Assert.Equal(["game", "at", "switch", "lease", "round", "cadence", "switch_unknown_to_driver", "tell_after_seconds"], lines[1].Select(property => property.Key));
         Assert.False((bool)lines[1]["switch_unknown_to_driver"]!);
         Assert.Null(lines[1]["tell_after_seconds"]);
+        // Tài Xỉu's rounds are not the live ones: no rhythm of its own for the probe.
+        Assert.Null(lines[1]["cadence"]);
         // Closed this instant: cannot tell yet — not "false".
         Assert.Equal(
-            ["game", "at", "switch", "lease", "round", "switch_unknown_to_driver", "tell_after_seconds", "pending"], lines[2].Select(property => property.Key));
+            ["game", "at", "switch", "lease", "round", "cadence", "switch_unknown_to_driver", "tell_after_seconds", "pending"], lines[2].Select(property => property.Key));
         Assert.Null(lines[2]["switch_unknown_to_driver"]);
         Assert.InRange((double)lines[2]["tell_after_seconds"]!, 1.5, 2.0);
     }
@@ -536,7 +538,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         Assert.Equal("open", (string?)lines[1]["round"]!["status"]);
         Assert.True((bool)lines[1]["switch_unknown_to_driver"]!);
         Assert.Equal(warning, (string?)lines[1]["warning"]);
-        Assert.Equal(["game", "at", "switch", "lease", "round", "switch_unknown_to_driver", "tell_after_seconds", "warning"], lines[1].Select(property => property.Key));
+        Assert.Equal(["game", "at", "switch", "lease", "round", "cadence", "switch_unknown_to_driver", "tell_after_seconds", "warning"], lines[1].Select(property => property.Key));
         Assert.Null(lines[1]["tell_after_seconds"]);
         // Asked to close again: nothing written, and the same warning — in the command's own line.
         Assert.False((bool)lines[2]["changed"]!);
@@ -741,7 +743,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
             Assert.False(line.ContainsKey("warning"));
         }
 
-        Assert.Equal(["game", "at", "switch", "lease", "round", "switch_unknown_to_driver", "tell_after_seconds"], lines[2].Select(property => property.Key));
+        Assert.Equal(["game", "at", "switch", "lease", "round", "cadence", "switch_unknown_to_driver", "tell_after_seconds"], lines[2].Select(property => property.Key));
         Assert.False((bool)lines[2]["switch_unknown_to_driver"]!);
         Assert.Null(lines[2]["tell_after_seconds"]);
     }
