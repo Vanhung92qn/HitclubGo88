@@ -3,6 +3,33 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-26 — Lead: gộp + deploy hai rào planner trong đối soát (RoundPaidEachPlayerItsOutcome, R3 CardSittingPaysBackItsChips)
+
+**Soát lúc gộp** (commit làn `5677e1b4` + `2783fc0a`, gộp `a26a0bb7`; không migration, không chỉ mục):
+- Tài Xỉu: `t.reference_kind + 0 = 2`.
+- R3 vế transfers: `CROSS JOIN LATERAL (… WHERE en.transaction_id = t.id OFFSET 0)`.
+- Cả hai giữ nguyên nghĩa câu, chỉ khoá đường đọc; có chú thích rào ngay cạnh. Hai câu SQL từ `private` thành `internal` cho bài đọc.
+- Lead chọn LATERAL cho R3 thay vì `+ 0`: khoá cứng đường đọc, bài chứng minh đủ ở cả hai cỡ.
+- Lead nhận đổi điều bài kế hoạch: dữ liệu giống prod, câu cũ đi đúng đường prod, đo số bút toán đọc.
+
+**Test lúc gộp:**
+- build `--no-incremental`: 0 cảnh báo.
+- RoundPaidCheck + CardSittingPaidBackCheck + RoundReconciliation + CardStackChecks: 70/70.
+- Architecture: 80/80.
+
+**Deploy** (chủ duyệt "Deploy ngay"):
+- Mọi container chạy `2783fc0a`; dò: PASS 60 game.
+
+**Số đo prod** (log worker; trước = 30 phút trước deploy):
+
+| Kiểm tra | Trước | Bốn lượt sau deploy (14:48–15:03Z) | `pg_stat_statements` câu mới |
+|---|---|---|---|
+| `RoundPaidEachPlayerItsOutcome` | 8,6–10,5 s | 787 / 451 / 428 / 404 ms | 4 lần, TB 517 ms |
+| `CardSittingPaysBackItsChips` | 8,4–10,5 s | 4.846 / 4.097 / 4.012 / 4.016 ms | 4 lần, TB 4.241 ms |
+
+- Đối soát cả bốn lượt: sạch.
+- R3 ổn định ~4,0 s, cao hơn ước của làn (2,5–3,5 s) và chạm ngưỡng lead đặt để mở lại vế rounds. Làn đo phần chênh trước khi quyết.
+
 ## 2026-11-26 — Đối soát: CardSittingPaysBackItsChips (R3) đọc bút toán theo từng buy-in/cash-out — rào `LATERAL … OFFSET 0`
 
 **Việc:** kiểm tra R3 của ví bàn (lần ngồi đã kết trả lại đúng chip đã mua và đã thắng) tốn 3,5–8,7 s mỗi lượt trên prod, vế `transfers`
