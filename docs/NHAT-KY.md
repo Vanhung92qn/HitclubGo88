@@ -3,6 +3,47 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-26 — Vòng đời dữ liệu bước 13: 9 bảng lớn P7b xoá mỗi đêm được vacuum khi 2 % dòng đã chết (V511)
+
+**Vì sao** (`THIET-KE-VONG-DOI-DU-LIEU.md` §6.6). Với `autovacuum_vacuum_scale_factor` mặc định 0,2, một bảng chờ 1/5 số dòng chết rồi
+mới được vacuum. P7b xoá mỗi đêm vài phần trăm các bảng lớn, nên `ledger.entry` (6,3 triệu dòng) phải chờ 6–9 đêm, dòng chết dồn tới
+~20 % trước mỗi lần vacuum. Mọi lượt quét bảng (kể cả của đối soát) phải đi qua chúng. Ở 0,02: vacuum trong khoảng một ngày sau lượt xoá.
+
+**Quyết định (lead 26/11):** chọn A — làm ngay, không đợi đo lại. 9 bảng: 7 bảng của §6.6 + `game.card_round`, `game.card_seat` (có
+UPDATE trạng thái; `card_round` và `card_round_seat` bị nén theo ván — loại "cards" của P7b —, `card_seat` theo bàn đã đóng từ 28/11). Bỏ `game.card_table`
+(lead chọn). Mọi bảng khác P7b xoá giữ mặc định. Bài đòi đúng 9 bảng.
+
+**Prod (chỉ đọc, 26/11 03:54Z):**
+- Tỉ lệ dòng chết: `ledger.entry` 2,1 %, `ledger.transaction` 2,2 %, `game.bet` 6,8 %, `game.crowd_chunk` 4,0 %, `game.xocdia_round`
+  18,1 %, `game.round_player` 11 %, `game.card_round_seat` 3,6 %, `game.card_round` 18,6 %, `game.card_seat` 9,5 %.
+- Cả 9 bảng thuộc `platform_owner` (vai chạy migration). Chưa bảng nào có `reloptions`. Tuổi XID ~58 triệu, ngưỡng chống quay vòng 200 triệu.
+- Ngoài §12, lead hỏi #7: `game.live_guest_stake` KHÔNG phình — 923 dòng, 704 kB; 21,55 triệu dòng thêm / 21,55 triệu dòng xoá,
+  18.707 lần autovacuum (vòng xoay đúng thiết kế, §8 #7).
+
+**Làm:** `V511_autovacuum_daily_deletes.sql` (EF `20261125111000_AutovacuumDailyDeletes`): 9 lệnh `ALTER TABLE … SET
+(autovacuum_vacuum_scale_factor = 0.02)`. Không dòng nào đổi. Không đụng hàm nén ⇒ không cần khoá COMPACT1.
+- Khoá `SHARE UPDATE EXCLUSIVE`: không người đọc, người ghi nào phải chờ (nén, đối soát, game chạy bình thường).
+- Lệnh có chờ một autovacuum đang chạy trên cùng bảng. `lock_timeout` của migrator (0,5 s) ngắn hơn `deadlock_timeout` (1 s), nên vacuum
+  không bị huỷ: migrator nhường rồi thử lại (60 lần, ~90 s). Vacuum dài hơn thế (bảng lớn nhất có thể) ⇒ rollout dừng trước khi đụng thứ
+  khác — hỏng an toàn, deploy lại sau.
+- `VAN-HANH.md` (mục migration nhường): bảng nào lớn, câu `pg_stat_progress_vacuum` xem trước khi deploy migration khoá một trong 9 bảng.
+
+**Test (pg-test thật):**
+- `AutovacuumSettingsTests`: mọi tham số autovacuum riêng trong DB (`pg_options_to_table(reloptions)`) đúng bằng 9 bảng ×
+  `autovacuum_vacuum_scale_factor=0.02` — không bảng nào khác, không tham số nào khác.
+- `LiveMigrationTests`: năm danh sách migration + bài nhường thêm V511.
+- Kết quả (build `Platform.slnx --no-incremental`: 0 cảnh báo): 17/17 (`AutovacuumSettingsTests` + `LiveMigrationTests`); Architecture 80/80.
+
+**Đột biến** (mã cuối; khôi phục bằng ghi tệp mới): bỏ `ledger.entry`; `game.bet` về 0,2; thêm `game.card_table`; `game.card_seat` dùng
+`autovacuum_vacuum_threshold` thay vì tỉ lệ ⇒ 4/4 ĐỎ.
+
+**Soát đối kháng** (agent độc lập, một vòng): không lỗi chặn. Đã sửa: một điểm thấp — vacuum dài hơn ngân sách nhường làm rollout dừng
+(ghi vào SQL và `VAN-HANH.md`, kèm câu kiểm trước deploy); chữ "các bảng P7b xoá mỗi đêm" nói quá (P7b xoá hàng chục bảng, vd.
+`slot_spin`, `blackjack_round`, `live_bet_round`, `card_buy_in`) → "9 bảng lớn, danh sách của lead"; lý do bỏ `card_table` ("nhỏ" không
+đúng: 34 MB, lớn hơn `round_player`) → "lead chọn"; `card_round`, `card_round_seat` bị nén theo ván (loại "cards") chứ không chỉ theo bàn từ 28/11; số đêm chờ (6–9 đêm).
+
+**Kiểm sau deploy (lead):** `pg_class.reloptions` của 9 bảng. Sau 7 đêm: dòng chết / dòng sống < 5 % ở 9 bảng, `last_autovacuum` mỗi ngày.
+
 ## 2026-11-26 — Lead: gộp + deploy bước 11 (trọn đời Chắn/Cờ Úp từ thống kê, ô ngày admin 30 ngày; V510)
 
 **Quyết định lúc duyệt plan:**

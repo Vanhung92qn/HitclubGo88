@@ -10,7 +10,8 @@ chính sách lưu giữ theo tầng, bảo trì VPS, soát hiệu năng, cache.
 - Pha mã (§12), LIVE prod 25/11: bước 5, 6, 8 (CPU Postgres 180 % → ~20 %; `pg_stat_statements` có trên prod); 7 (đối soát: bộ nhớ
   sort/hash, JIT, bể 2 kết nối), 8b, 8c, 9 (dọn không-tiền, lịch 05:15 VN bật); 12 (P7b bàn bài: (a) ván ví bàn vào thống kê, (b) nén
   bàn đã đóng — lịch 04:30 nén tiếp từ đêm 28/11). Bước 10 (giữ lần nổ khi nén, V509) LIVE prod 26/11. Bước 11 (trọn đời Chắn / Cờ Úp
-  đọc thống kê, trang admin chỉ nhận 30 ngày, V510) làm xong 26/11, chờ gộp. Còn: 13–15 (11.4 lead xếp hàng việc).
+  đọc thống kê, trang admin chỉ nhận 30 ngày, V510) LIVE prod 26/11. Bước 13 (autovacuum 2 % cho 9 bảng P7b xoá mỗi đêm, V511) làm xong
+  26/11, chờ gộp. Lead chốt thứ tự còn lại: §8 #14 (ngưỡng game-probe theo nhịp từng bàn Live) → 14 + 15 (11.4 lead xếp hàng việc).
 
 Làn: worktree `H:\game-data-lifecycle`, nhánh `ops/data-lifecycle` (cắt từ `b33e0505`; `origin/main` vẫn là `b33e0505` lúc viết). Số
 giữ: SQL V500–V519, mốc EF `20261125100000` trở đi. Pha 0 không tạo AccountKind / RefKind.
@@ -495,6 +496,16 @@ Xem lại khi có bảng xoá > 1 triệu dòng/ngày mà autovacuum không theo
   `game.crowd_chunk`, `game.bet`, `game.xocdia_round`, `game.card_round_seat`, `game.round_player`). Một migration, khoá `SHARE UPDATE
   EXCLUSIVE` ngắn, không chặn DML. Đo `n_dead_tup` sau một tuần.
 - Đặt `log_autovacuum_min_duration = 1s` (đang 10 phút) để thấy vacuum làm gì (§8 #10).
+- **ĐÃ LÀM (bước 13, V511 — lead chọn A, 26/11):** `autovacuum_vacuum_scale_factor = 0.02` cho 9 bảng lớn trong các bảng P7b xoá mỗi
+  đêm (danh sách của lead): 7 bảng trên + `game.card_round`, `game.card_seat` (có UPDATE trạng thái; `card_round`, `card_round_seat` bị
+  nén theo ván — loại "cards" của P7b —, `card_seat` theo bàn đã đóng từ 28/11). Mọi bảng khác P7b xoá giữ mặc định, kể cả `game.card_table` (lead chọn).
+  - Lúc deploy: vacuum đang chạy trên một trong 9 bảng làm `migrator` nhường; vacuum dài hơn 60 lần thử (~90 s) thì rollout dừng (hỏng
+    an toàn) ⇒ trước khi deploy xem `pg_stat_progress_vacuum` (`VAN-HANH.md`, mục migration nhường).
+  - Số nền 26/11 03:54Z (prod, chỉ đọc), tỉ lệ dòng chết: `ledger.entry` 2,1 % (6,3 triệu dòng, 1,1 GB), `ledger.transaction` 2,2 %,
+    `game.bet` 6,8 %, `game.crowd_chunk` 4,0 %, `game.xocdia_round` 18,1 %, `game.round_player` 11 %, `game.card_round_seat` 3,6 %,
+    `game.card_round` 18,6 %, `game.card_seat` 9,5 %. Cả 9 bảng thuộc `platform_owner` (vai chạy migration); tuổi XID ~58 triệu / ngưỡng
+    chống quay vòng 200 triệu.
+  - Kiểm sau 7 đêm: dòng chết / dòng sống < 5 % ở 9 bảng, `last_autovacuum` mỗi ngày (log autovacuum ≥ 1 s đã bật, bước 8).
 
 ### 6.7 Thứ tự, chạy lại, chạy thử, ghi lại
 
@@ -852,7 +863,9 @@ CHẠY (bước 4 kèm một bản sao lưu, theo chủ đổi ý — §7.5); b�
     `table_id` dựng CONCURRENTLY — hai migration ngoài giao dịch đầu tiên — và phanh khi chúng chưa sẵn sàng) — LIVE prod
     25/11 (gộp main `f688e969`; hai chỉ mục valid + ready). Lượt đầu, chủ duyệt: sao lưu → dry-run → chạy thật, 1 bàn, đối soát sạch;
     lịch 04:30 nén tiếp từ đêm 28/11 (`NHAT-KY.md`).
-13. Autovacuum theo bảng (§6.6) sau 1–2 tuần nén → verify: `n_dead_tup` / `n_live_tup` < 5%.
+13. Autovacuum theo bảng (§6.6) sau 1–2 tuần nén → verify: `n_dead_tup` / `n_live_tup` < 5%. **ĐÃ LÀM 26/11 (V511), chờ lead gộp** — lead
+    chọn A (làm ngay, không đợi đo lại), 9 bảng (§6.6); bài `AutovacuumSettingsTests` đòi đúng 9 bảng có cài đặt autovacuum riêng
+    (`NHAT-KY.md`). Kiểm sau 7 đêm như §6.6.
 14. Bảo trì định kỳ (timer 04:00 VN: `buildx prune`, dọn container chụp có nhãn, báo cáo một dòng JSON + ngưỡng; chưa có sao lưu theo
     quyết định của chủ) và cập nhật `docs/VAN-HANH.md` (lịch, cách tắt, chạy tay, đọc báo cáo) → verify: `--dry-run` in đúng việc sẽ làm; giả
     ổ 90% (biến môi trường của kịch bản) ⇒ cảnh báo kêu.

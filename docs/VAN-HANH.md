@@ -385,6 +385,12 @@ Người vận hành thấy gì:
     theo tệp, giữ chừng nào tiến trình xin khoá còn sống; trên VPS cùng các test đó gặp `flock` thật.
 - Autovacuum đang chạy trên đúng bảng cần khoá cũng làm migration nhường (nó chỉ tự rút sau `deadlock_timeout`, lâu hơn
   `lock_timeout` của `migrator`): bảng nhỏ thì mất vài lần thử.
+  - Bảng lớn (`ledger.entry` 1,1 GB, `game.crowd_chunk` 1,7 GB, `ledger.transaction` 0,8 GB) có thể vacuum lâu hơn cả 60 lần thử
+    (~90 s) ⇒ `migrator` bỏ cuộc, rollout dừng trước khi đụng thứ khác (hỏng an toàn; chờ vacuum xong rồi deploy lại).
+  - Từ V511 (2026-11-26), 9 bảng lớn P7b xoá mỗi đêm được vacuum khoảng mỗi ngày, ngay sau lượt nén 04:30 VN. Migration nào khoá
+    một trong chúng (V511 khoá cả 9) thì trước khi deploy xem có vacuum đang chạy không:
+    `SELECT relid::regclass, phase, heap_blks_scanned, heap_blks_total FROM pg_stat_progress_vacuum;` — có dòng của bảng đó thì chờ.
+    Thời gian mỗi lần vacuum ≥ 1 s nằm trong log Postgres (`log_autovacuum_min_duration`).
 - **60 lần thử là của CẢ lượt `migrator`, không của từng migration** (`LiveMigration`): ba migration của một lần triển khai (vd.
   V506 + V507 + V508) dùng chung 60 lần.
 - **Migration KHÔNG chạy trong giao dịch — V507, V508 (2026-11-25) là hai cái đầu tiên.** Mỗi cái dựng một chỉ mục bằng `CREATE INDEX
