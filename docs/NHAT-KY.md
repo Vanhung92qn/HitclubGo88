@@ -3,6 +3,34 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-26 — Lead: gộp + deploy game-probe theo nhịp bàn Live (§8 #14)
+
+**Soát lúc gộp** (commit làn `c0ca26f5`, gộp `be9af87a`; không migration):
+- LATERAL mới trong `GameSwitches.StatusSql` chỉ đọc 200 ván gần nhất của `game.live_bet_round`. Nó chỉ chạy khi có lệnh
+  `game-status`: bộ dò, chạy tay, hoặc đọc trạng thái trong giao dịch của lệnh công tắc. Không nằm trên đường nóng.
+- `game-probe.sh`: `docker inspect` worker mỗi lượt nhìn và thêm một lần cuối, có hạn như một lần nhìn. Cả bước có trần: 300 s theo
+  đồng hồ câu trả lời, 360 s thời gian thật.
+
+**Test lúc gộp:**
+- build `--no-incremental`: 0 cảnh báo.
+- Ledger (LiveCadenceStatus, GameSwitch, GameStatus, CardTableSchema): 57/57.
+- Architecture: 80/80.
+- WSL `unittest discover -s tools`: `test_game_probe` 66/66, `test_stage` 32/32.
+
+**Bài đỏ có từ trước, chưa sửa — giao làn làm bước 0 của nhánh 14+15:** `tools/test_worker_commands.py`.
+- Nhãn `platform.worker.commands` (`backend/Dockerfile:96`) và danh sách trong bài chỉ có 23 lệnh; worker có 26.
+  Thiếu `data-retention`, `live-fake-round`, `live-void`.
+- `live-void` và `live-fake-round` chưa có dòng chạy tay trong VAN-HANH.
+- Hai chỗ đọc nhãn (`e2e/run.sh`, `compaction-drill.sh`) chỉ hỏi `e2e-*` và `ledger-compact` ⇒ không hỏng gì đang chạy.
+
+**Deploy** (chủ duyệt "Deploy ngay"):
+- Mọi container chạy `c0ca26f5`; dò: PASS 60 game, mã thoát 0.
+- Lần dò đầu tiên thấy đúng chỗ từng báo nhầm và cho qua:
+  - 435: ván #294505 đóng 42,5 s;
+  - 325: ván đóng 36,9 s.
+- `game-status 435` có `cadence` 199 ván, đóng → có kết quả p95 56,4 s ⇒ ngưỡng 112,8 s.
+- Đối soát 06:48Z: sạch.
+
 ## 2026-11-26 — Vòng đời dữ liệu §8 #14: game-probe theo nhịp từng bàn Live, chờ worker vừa khởi động, có trần
 
 **Vì sao.** Bước cuối của mọi lần deploy (`game-probe.sh`) đòi ván mới nhất của mọi game "không mở" chưa quá 30 s — nhịp Tài Xỉu.
