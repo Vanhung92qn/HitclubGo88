@@ -3,6 +3,56 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-26 — Lead: gộp + deploy bước 14 + 15 (bảo trì VPS hằng đêm, trang Hệ thống › Bảo trì; V512, V513); cài cron
+
+**Soát lúc gộp** (6 commit làn, gộp `65030dbb`):
+- V512: `host_reporter` NOLOGIN, quyền hạ tường minh, kiểm thành viên hai chiều.
+  - Vai này chỉ INSERT đúng các cột, có CONNECT cho `pg_database_size()`.
+  - `record_host_check` là SECURITY DEFINER, EXECUTE chỉ cho `platform_app`.
+  - CHECK buộc "không đo được" ≠ 0.
+- V513: chỉ GRANT SELECT hai nhật ký lượt chạy cho `backoffice_app`.
+- `maintenance.sh`:
+  - Không nối DB, không đọc mật khẩu.
+  - `flock -n` khoá deploy; mọi phép đo có `timeout`.
+  - Chỉ `docker rm -v` (không `-f`) container có nhãn `platform.scratch=1`, đã thoát, kết thúc > 7 ngày; nhãn và trạng thái đọc lại bằng inspect. Tối đa 10 mỗi đêm.
+- Lead nhận 4 chỗ lệch so với plan:
+  - đỏ khi ổ thật > 90 %;
+  - `rm -v`;
+  - 10 container mỗi đêm;
+  - không liệt kê được ⇒ "không đo được".
+- Bước 0 sửa bài đỏ có sẵn: nhãn ảnh, danh sách trong bài, `OPERATOR`, dòng VAN-HANH của `live-void` / `live-fake-round`.
+
+**Test lúc gộp:**
+- build `--no-incremental`: 0 cảnh báo.
+- Ledger (HostCheck, MaintenanceVerdict, LiveMigration, DataRetention): 67/67.
+- `Platform.Admin.Tests`: 11/11.
+- Architecture: 80/80.
+- WSL: `test_worker_commands` 6/6, `test_maintenance` 19/19.
+- SPA không build ở checkout của lead (chưa `npm ci`). Làn đã build sạch; image build lại trong deploy.
+
+**Deploy** (chủ duyệt "Deploy ngay"):
+- V512 + V513 áp 10:25Z. Mọi container chạy `15319e55` (cùng cây `65030dbb`).
+- Dò: PASS 60 game, mã thoát 0.
+- Nhãn ảnh worker: 27 lệnh.
+
+**Lượt đầu trên VPS:**
+- `maintenance.sh platform --dry-run` ⇒ dòng #1; lượt thật ⇒ dòng #2.
+- Số đo: ổ thật 80,1 %; trừ cache lấy lại được 44,2 %. Build cache 38 GB (31 GB lấy lại được), ảnh 9,9 GB, DB 5,4 GB.
+- `unmeasured` rỗng, `removed` rỗng.
+- Quyền: `platform_app` không INSERT thẳng bảng; `backoffice_app` không EXECUTE hàm; `host_reporter` không LOGIN.
+- Đối soát 10:26Z: sạch.
+
+**Cron** (chủ duyệt "Cài sau khi deploy"):
+- crontab user deploy (trước đó rỗng):
+  `0 21 * * * cd /opt/platform && bash deploy/scripts/maintenance.sh platform >> /home/deploy/deploy-state/maintenance.log 2>&1`
+- `cron` active; docker, python3, flock, timeout đều ở `/usr/bin`.
+- Tắt bằng `crontab -r` hoặc xoá dòng.
+
+**Còn lại:**
+- Sáng 27/11: dòng #3 do cron ghi (`dry_run = f`, ~21:00Z) và log `maintenance.log`.
+- Chủ thử giao diện trang Bảo trì.
+- Đề xuất của làn chờ lead xếp: cột kết quả cho `ledger.compaction_run` (đường P7b).
+
 ## 2026-11-26 — Vòng đời dữ liệu bước 14 + 15: bản vá sau hai vòng soát đối kháng
 
 Hai agent riêng, mỗi vòng đọc diff và bản đầy đủ của tệp, không chạy gì: một vòng cho bước 0 + 14 (`f2083d5f`, `636ec335`), một cho bước 15
