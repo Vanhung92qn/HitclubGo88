@@ -13,7 +13,9 @@ namespace Platform.Infrastructure.Maintenance;
 /// <param name="Docker">docker system df, in Docker's own rounded words.</param>
 /// <param name="Removed">The exited containers labelled platform.scratch=1, ended more than 7 days before, that went (or would have).</param>
 /// <param name="Revision">The commit of the checkout the script ran from; null when git could not say.</param>
-public sealed record HostReport(bool DryRun, HostDisk? Disk, HostDocker? Docker, IReadOnlyList<string> Removed, string? Revision)
+/// <param name="ContainersListed">Whether the labelled containers could be listed and read: when not, none was removed, and whether any was
+/// due is not known — a group not measured, as the disk can be (the adversarial review of step 14).</param>
+public sealed record HostReport(bool DryRun, HostDisk? Disk, HostDocker? Docker, IReadOnlyList<string> Removed, string? Revision, bool ContainersListed = true)
 {
     /// <summary>The groups not measured, in the words report.host_check keeps.</summary>
     public IReadOnlyList<string> Unmeasured
@@ -29,6 +31,11 @@ public sealed record HostReport(bool DryRun, HostDisk? Disk, HostDocker? Docker,
             if (Docker is null)
             {
                 unmeasured.Add(HostReports.DockerGroup);
+            }
+
+            if (!ContainersListed)
+            {
+                unmeasured.Add(HostReports.ContainersGroup);
             }
 
             return unmeasured;
@@ -47,16 +54,17 @@ public sealed record HostDocker(long ImagesBytes, long ContainersBytes, long Vol
 /// not negative — what is refused is said, and nothing is written.</summary>
 public static partial class HostReports
 {
-    /// <summary>The most the command reads from its stdin: a night's report is a few hundred bytes.</summary>
-    public const int MostBytes = 64 * 1024;
+    /// <summary>The most the command reads from its stdin, in characters: a night's report is a few hundred.</summary>
+    public const int MostCharacters = 64 * 1024;
 
     /// <summary>The most containers one night removes (report.host_check's CHECK says the same).</summary>
     public const int MostRemoved = 100;
 
     public const string DiskGroup = "disk";
     public const string DockerGroup = "docker";
+    public const string ContainersGroup = "containers";
 
-    private static readonly string[] Fields = ["dry_run", "disk", "docker", "removed", "revision"];
+    private static readonly string[] Fields = ["dry_run", "disk", "docker", "removed", "listed", "revision"];
     private static readonly string[] DiskFields = ["bytes", "used_bytes", "free_bytes"];
     private static readonly string[] DockerFields = ["images_bytes", "containers_bytes", "volumes_bytes", "build_cache_bytes", "build_cache_reclaimable_bytes"];
 
@@ -152,6 +160,19 @@ public static partial class HostReports
             removed.Add(text);
         }
 
+        var listed = root.GetProperty("listed");
+        if (listed.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+        {
+            refusal = "listed is true or false";
+            return null;
+        }
+
+        if (listed.ValueKind == JsonValueKind.False && removed.Count > 0)
+        {
+            refusal = "removed names containers though the labelled containers could not be listed";
+            return null;
+        }
+
         var revisionElement = root.GetProperty("revision");
         string? revision = null;
         if (revisionElement.ValueKind != JsonValueKind.Null)
@@ -166,7 +187,7 @@ public static partial class HostReports
         }
 
         refusal = null;
-        return new HostReport(dryRun.ValueKind == JsonValueKind.True, disk, docker, removed, revision);
+        return new HostReport(dryRun.ValueKind == JsonValueKind.True, disk, docker, removed, revision, listed.ValueKind == JsonValueKind.True);
     }
 
     private static bool HasExactly(JsonElement element, string[] fields, string what, out string? refusal)

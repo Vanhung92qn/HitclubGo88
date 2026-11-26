@@ -880,8 +880,11 @@ CHẠY (bước 4 kèm một bản sao lưu, theo chủ đổi ý — §7.5); b�
 15. Trang admin "Bảo trì" — kênh cảnh báo chủ chọn (Q9): dung lượng, lần nén/dọn gần nhất, ngưỡng → verify: e2e trang thật đọc đúng số của
     báo cáo + đột biến: báo cáo cũ hơn 26 h ⇒ trang báo đỏ.
     - **ĐÃ LÀM (26/11):** `GET /api/admin/maintenance` (`MaintenanceAdmin`, đọc bằng `backoffice_app`; V513 cấp SELECT hai nhật ký lượt
-      chạy) + `Maintenance.tsx` (mẫu Sun Rồng bản 2). Ngưỡng của §7.7 ở `MaintenanceVerdict.OfPage`, thêm: nén kẹt sau 1 h, lượt dọn hỏng
-      hay im 26 h. e2e trang thật cục bộ đọc đúng số của báo cáo do `host-report` thật ghi; báo cáo dời về 27 h ⇒ trang đỏ (`NHAT-KY.md`).
+      chạy) + `Maintenance.tsx` (mẫu Sun Rồng bản 2). Ngưỡng của §7.7 ở `MaintenanceVerdict.OfPage`, thêm: ổ thật > 90 % (BuildKit chỉ
+      dọn cache quanh lần build), nén kẹt sau 1 h, lượt dọn hỏng hay im 26 h; lượt chạy thử không được xét. **Chưa phủ** điều "lần nén gần
+      nhất không `done`" của §7.7: lượt nén xong một phần (`DonePartly`) chỉ có trong log — muốn trang thấy thì `ledger.compaction_run`
+      phải ghi kết quả của lượt (đụng P7b: đề xuất riêng). e2e trang thật cục bộ đọc đúng số của báo cáo do `host-report` thật ghi; báo cáo
+      dời về 27 h ⇒ trang đỏ (`NHAT-KY.md`).
 
 Ước lượng thô:
 - việc nhanh 1–4: nửa ngày tới 1 ngày, kể cả chờ lead;

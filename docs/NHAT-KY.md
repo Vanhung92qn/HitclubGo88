@@ -3,6 +3,75 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-26 — Vòng đời dữ liệu bước 14 + 15: bản vá sau hai vòng soát đối kháng
+
+Hai agent riêng, mỗi vòng đọc diff và bản đầy đủ của tệp, không chạy gì: một vòng cho bước 0 + 14 (`f2083d5f`, `636ec335`), một cho bước 15
+(`8d5be632`). Mọi chỗ vá nằm trong commit này.
+
+**Soát bước 0 + 14 — 12 điểm:**
+1. **CAO — cảnh báo ổ mù khi build cache lớn.** Trừ toàn bộ phần cache lấy lại được: với số prod (dùng + trống 92,47 GB, lấy lại được
+   32,6 GB) ổ phải dùng > 97,3 GB mới vàng, > 111,2 GB mới đỏ — lớn hơn cả ổ. BuildKit chỉ dọn quanh lần build (§2.3): một tuần không
+   deploy là ổ đầy mà trang vẫn yên. ⇒ thêm `DiskRawUrgentPercent` 90: ổ thật (tính cả cache) > 90 % là đỏ (`disk_raw`), dù cache lấy lại
+   được bao nhiêu. Đây là ngưỡng **thêm** ngoài ba ngưỡng lead duyệt — báo lead.
+2. **TRUNG — `docker rm` không `-v` để lại volume vô danh** (VAN-HANH đòi `docker rm -f -v` cho container nháp; đã sót 39 MB hôm 05/10).
+   ⇒ `docker rm -v` (vẫn không `-f`); bài đòi đúng `rm -v <id>`.
+3. Lần liệt kê / đọc container có nhãn hỏng mà báo cáo vẫn ghi `removed: []` — đọc như "không có gì quá hạn" (quy tắc 20). ⇒ JSON thêm
+   `listed`; `HostReport.ContainersListed`; nhóm không đo được `containers` (V512: CHECK nhận `containers`, và có nó thì `removed` phải
+   rỗng); cảnh báo vàng trên trang và trong log.
+4. Vòng xoá giữ khoá deploy tới 100 × 60 s. ⇒ tối đa 10 container một đêm, phần còn lại đêm sau, nói rõ.
+5. Quyền CONNECT của `host_reporter` không đi theo bộ sao lưu (`datacl` của DB). ⇒ VAN-HANH §8 "Khôi phục thật" thêm bước 6.
+6. `test_maintenance.py` không dùng `needs(...)` của `hermetic.py` (Git Bash không có `flock`, `python3`) và viết stand-in không ép LF. ⇒ sửa.
+7. Lỗi sau khi câu INSERT đã gửi bị gọi là "nothing written". ⇒ `PostgresException` = "refused by the database, nothing written"; lỗi
+   khác = "could not tell whether the report was written" (quy tắc 10); bài cho cả hai.
+8. `mktemp`, `mkdir`, `exec 7>` hỏng thì báo nhầm lý do (ổ đầy là đêm quan trọng nhất). ⇒ kiểm từng cái, nói đúng tên.
+9. Bài khoá để lại tiến trình `sleep` giữ khoá 30 s. ⇒ nhóm tiến trình riêng, `killpg`.
+10. Tên lệnh viết hai nơi (`DataRetentionCommand` / `RetentionCommand`, `HostReportCommand` / `HostReporting`) có thể lệch. ⇒ bài mới
+    trong `test_worker_commands.py`.
+11. "85.0 % … (urgent above 85 %)" cho 85,04 %; `MostBytes` đếm ký tự. ⇒ hai chữ số khi cần (`0.0#`); đổi tên `MostCharacters`.
+12. Cache là của containerd (`/var/lib/containerd`), không ở `DockerRootDir`. Hôm nay cùng filesystem ⇒ ghi giả định trong script và
+    VAN-HANH, không đổi mã.
+
+**Soát bước 15 — 14 điểm:**
+1. **TRUNG — lượt chạy thử được xét như lượt thật.** Một dry run của `data-retention` sau một lượt hỏng che cái hỏng và đặt lại đồng hồ
+   26 h; một `maintenance.sh --dry-run` đặt lại đồng hồ "báo cáo cũ". ⇒ trang xét đêm mới nhất **không** phải chạy thử, và lượt dọn
+   **thật** mới nhất mỗi bảng; chạy thử chỉ được liệt kê. Bài endpoint mới.
+2. **TRUNG — lượt nén xong một phần không hiện.** `compaction_run` không có cột kết quả; `DonePartly` (họ bàn bài dừng) chỉ có trong log.
+   ⇒ **không sửa ở đây** (phải sửa P7b — đường tiền): ghi rõ là giới hạn trên trang, VAN-HANH, THIET-KE; đề xuất lead một bước riêng.
+3. Đọc hỏng thì trang giữ màu xanh của lần đọc trước; lỗi mạng không được bắt. ⇒ pill đỏ "Không đọc được" và câu nói số bên dưới có thể đã
+   cũ; e2e chặn API (500, rồi cắt mạng) và đòi pill đỏ.
+4. Mức tăng chia cho tới ~13 ngày: một đêm tăng 6 GB không cảnh báo. ⇒ so với báo cáo **gần nhất** cách ≥ 20 h (khoảng một ngày).
+5. Đêm không có gì để nén không ghi lượt ⇒ "không có lượt nén trong 26 h". Trên prod không xảy ra ⇒ ghi rõ trong lời cảnh báo và VAN-HANH.
+6. Giờ hiện theo múi giờ trình duyệt. ⇒ ghim `Asia/Ho_Chi_Minh` như các trang khác.
+7. Lời "đã trừ build cache" sai khi không đo được Docker. ⇒ lời theo việc Docker có đo được không.
+8. Bước e2e "cỡ DB" chứng minh không gì (`/GB/` khớp mọi thứ). ⇒ so đúng con số với `pg_database_size()` đọc cùng lúc.
+9. Bộ chạy e2e bỏ sót host và DB khi một bước ném lỗi. ⇒ một khối `try` ở cấp trên cùng, một đường dọn duy nhất (tắt host, đóng origin,
+   xoá DB); `E2E_KEEP` chỉ giữ khi đã qua.
+10. Làm tròn 0,1 làm mép ngưỡng đọc sai (85,04 % đỏ mà hiện "85,0", thanh tô vàng). ⇒ server làm tròn 2 chữ số, trang hiện tới 2.
+11. Lượt nén chết trông như đang chạy. ⇒ lời cảnh báo nói "đang chạy, hoặc đã chết giữa chừng".
+12. Trang ghi cứng danh sách bảng dọn và các ngưỡng. ⇒ server gửi `thresholds` (`MaintenanceVerdict.Thresholds`) và `retentionFamilies`;
+    trang chỉ vẽ và nói chúng.
+13. Docs: "14 đêm" thật ra là 14 báo cáo; cách chạy e2e cần DLL đã build; câu gợi ý thiếu ngưỡng. ⇒ sửa.
+14. Mức tăng âm hiện "tăng -0,1". ⇒ "giảm".
+
+**Lỗi bài bắt thêm trong lúc vá:** `HostReporting` gọi `OfHost` mà không truyền `ContainersListed` ⇒ cảnh báo "không liệt kê được" không
+bao giờ ra ở dòng trả lời của `host-report`. Bài mới đỏ ngay lần đầu.
+
+**Kiểm (mã cuối, cả nhánh):** build `--no-incremental` 0 cảnh báo · Ledger (`HostCheckTests`, `MaintenanceVerdictTests`,
+`LiveMigrationTests`, `DataRetentionTests`, `BoundedStatementsTests`) 71/71 · `Platform.Admin.Tests` 11/11 · Architecture 80/80 · SPA build
+sạch · `tools` (WSL, `unittest discover`) 794 bài, chỉ một ERROR của môi trường (`test_protected_paths`: git trong WSL không đọc được
+worktree Windows) — `test_worker_commands` nay xanh · e2e trang thật 15/15.
+
+**Đột biến trên mã cuối** (cả hai bộ chạy lại sau bản vá; mỗi tệp khôi phục bằng ghi mới), 41/41 đỏ:
+- bước 14: 27/27 — 20 phép của commit bước 14, cộng: `docker rm` thiếu `-v` · bỏ trần 10 một đêm · liệt kê hỏng mà vẫn ghi `listed` · ngưỡng
+  ổ thật 90 → 100 · `host-report` không truyền cờ liệt kê · lỗi bị DB từ chối gọi là "không rõ" · CHECK cho `containers` đi cùng tên đã xoá;
+- bước 15: 14/14 — 10 phép của commit bước 15, cộng: lượt dọn chạy thử được xét · đêm chạy thử được xét · mức tăng lại chia cho hai tuần ·
+  đọc hỏng vẫn xanh (e2e đòi pill đỏ "Không đọc được" khi API trả 500 và khi cắt mạng).
+
+**Cạm bẫy:**
+- Heredoc của Git Bash trên máy này nuốt dấu `\` (`\\` thành `\`, `\n` thành xuống dòng thật): script Python sửa tệp phải viết bằng
+  công cụ Write, không bằng heredoc. Chuỗi Python `"""…"""` chứa chuỗi raw C# `"""` thì vỡ — dùng `'''…'''`.
+- Lỗi 500 tạo cố ý bằng `page.route` vẫn là một `response` 5xx với Playwright: bước "không 5xx" phải bỏ đúng những dòng sinh trong lúc chặn.
+
 ## 2026-11-26 — Vòng đời dữ liệu bước 15: trang admin "Hệ thống › Bảo trì" (V513)
 
 **Vì sao** (`THIET-KE-VONG-DOI-DU-LIEU.md` §7.7, §7.8, §12). Chủ chọn trang admin làm kênh cảnh báo (Q9): ổ, cơ sở dữ liệu, lần nén / đối

@@ -43,6 +43,7 @@ const NIGHT = {
   disk: { bytes: 92487929856, used_bytes: 73748566016, free_bytes: 18722586624 },
   docker: { images_bytes: 10410000000, containers_bytes: 168600000, volumes_bytes: 6040000000, build_cache_bytes: 39970000000, build_cache_reclaimable_bytes: 32600000000 },
   removed: [],
+  listed: true,
   revision: null,
 };
 
@@ -89,97 +90,24 @@ const stopAll = () => {
   children.forEach((child) => child.kill());
 };
 
-// ---- The database, migrated by the real migrator.
-sql('postgres', `DROP DATABASE IF EXISTS ${DATABASE} WITH (FORCE)`);
-sql('postgres', `CREATE DATABASE ${DATABASE}`);
 const HOST_OUTPUT_LIMIT = 64 * 1024 * 1024;
-const migrated = spawnSync('dotnet', [dll('Platform.Migrator')], {
-  encoding: 'utf8',
-  maxBuffer: HOST_OUTPUT_LIMIT,
-  cwd: path.dirname(dll('Platform.Migrator')),
-  env: {
-    ...process.env,
-    ...common,
-    ConnectionStrings__Platform: `Host=${admin.hostname};Port=${admin.port};Database=${DATABASE};Username=${decodeURIComponent(admin.username)};Password=${decodeURIComponent(admin.password)};GSS Encryption Mode=Disable`,
-    Database__AppRolePassword: appPassword,
-    Database__BackofficeRolePassword: backofficePassword,
-  },
-});
-if (migrated.status !== 0) {
-  console.error('the migrator failed', { status: migrated.status, signal: migrated.signal, error: migrated.error?.code }, migrated.stdout.slice(-2000), migrated.stderr.slice(-2000));
-  process.exit(1);
-}
 
-// ---- Two nights of host reports, by the worker's own command: the JSON on its stdin, as maintenance.sh hands it over (docker exec -i).
+// Two nights of host reports, by the worker's own command: the JSON on its stdin, as maintenance.sh hands it over (docker exec -i).
 function report(night) {
   const ran = spawnSync('dotnet', [dll('Platform.Worker'), 'host-report'], {
     input: JSON.stringify(night), encoding: 'utf8', maxBuffer: HOST_OUTPUT_LIMIT, cwd: path.dirname(dll('Platform.Worker')), env: appEnv,
   });
   const line = (ran.stdout ?? '').trim();
   if (ran.status !== 0 || !line.startsWith('{"command":"host-report"')) {
-    console.error(`the worker's host-report failed (${ran.status})`, (ran.stderr ?? '').slice(-1500), line.slice(0, 500));
-    process.exit(1);
+    throw new Error(`the worker's host-report failed (${ran.status}): ${(ran.stderr ?? '').slice(-1500)} ${line.slice(0, 500)}`);
   }
   console.log(`host-report: ${line.slice(0, 300)}`);
   return JSON.parse(line);
 }
-const first = report(NIGHT);
-const second = report({ ...NIGHT, removed: ['sport-cap'] });
-if (first.alerts.length !== 0 || second.alerts.length !== 0) throw new Error('production\'s numbers of 26/11 warn of something');
-// The first night a day before, and the database 10 MB smaller then: growth well under the threshold.
-sql(DATABASE, `UPDATE report.host_check SET checked_at = clock_timestamp() - interval '25 hours', db_bytes = greatest(1, db_bytes - 10000000) WHERE id = ${first.id}`);
-
-// ---- The runs, on time: a compaction that finished last night, a clean reconciliation now, a pass of each retention table.
-sql(DATABASE, `INSERT INTO ledger.compaction_run (started_at, started_by, cutoff, finished_at, compacted_until)
-  VALUES (clock_timestamp() - interval '16 hours', 'scheduled', clock_timestamp() - interval '30 days', clock_timestamp() - interval '15 hours 58 minutes', clock_timestamp() - interval '31 days')`);
-sql(DATABASE, "INSERT INTO report.reconcile_run (clean, accounts, transactions, entries, violations, notices) VALUES (true, 10, 10, 20, '[]', '[]')");
-sql(DATABASE, `INSERT INTO report.retention_run (family, dry_run, cutoff, rows, batches, started_at, finished_at, ran_by)
-  SELECT f, false, clock_timestamp() - interval '30 days', 12, 1, clock_timestamp() - interval '15 hours', clock_timestamp() - interval '15 hours', 'scheduled'
-    FROM unnest(ARRAY['chat_message', 'live_round', 'lode_sheet_fetch']) AS f`);
-
-// ---- The admin host: its own role, a TOTP key and an admin made for this run alone, never written anywhere but this process.
-const adminUser = 'mtadmin';
-const adminPassword = crypto.randomBytes(18).toString('base64url');
-const webroot = path.join(backend, 'src', 'Platform.Admin', 'web', 'dist');
-if (!fs.existsSync(path.join(webroot, 'index.html'))) throw new Error(`no admin SPA at ${webroot}: npm run build there first`);
-const adminEnv = {
-  ...process.env,
-  ...common,
-  ConnectionStrings__Platform: connection('backoffice_app', backofficePassword),
-  Admin__TotpKey: crypto.randomBytes(32).toString('hex'),
-  Identity__RegistrationOpen: 'false',
-  ASPNETCORE_WEBROOT: webroot,
-};
-const bootstrapped = spawnSync('dotnet', [dll('Platform.Admin'), '--bootstrap-admin', adminUser, 'Maintenance Admin'], {
-  input: `${adminPassword}\n`, encoding: 'utf8', cwd: path.dirname(dll('Platform.Admin')), env: adminEnv, maxBuffer: HOST_OUTPUT_LIMIT,
-});
-const otpauth = (bootstrapped.stdout ?? '').split(/\r?\n/).find((line) => line.startsWith('otpauth://')) ?? '';
-if (bootstrapped.status !== 0 || !otpauth) throw new Error(`the admin bootstrap failed (${bootstrapped.status}): ${(bootstrapped.stderr ?? '').slice(-800)}`);
-start('Platform.Admin', { ...adminEnv, ASPNETCORE_URLS: `http://127.0.0.1:${ADMIN_PORT}` });
-
-// ---- The admin's own origin, as Caddy gives it one on the VPS: every path to the admin host, told it came over https.
-const key = path.join(artifacts, 'site.key');
-const certificate = path.join(artifacts, 'site.crt');
-const made = spawnSync(process.env.E2E_OPENSSL ?? 'openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=127.0.0.1', '-addext', 'subjectAltName=IP:127.0.0.1', '-keyout', key, '-out', certificate], { encoding: 'utf8' });
-if (made.status !== 0) throw new Error(`openssl: ${made.stderr}`);
-const adminSite = https.createServer({ key: fs.readFileSync(key), cert: fs.readFileSync(certificate) }, (request, response) => {
-  const proxied = http.request(
-    { host: '127.0.0.1', port: ADMIN_PORT, path: request.url, method: request.method, headers: { ...request.headers, 'x-forwarded-proto': 'https', 'x-forwarded-for': '127.0.0.1' } },
-    (answer) => {
-      response.writeHead(answer.statusCode, answer.headers);
-      answer.pipe(response);
-    });
-  proxied.on('error', () => {
-    response.writeHead(502);
-    response.end();
-  });
-  request.pipe(proxied);
-});
-await new Promise((resolve) => adminSite.listen(ADMIN_SITE_PORT, '127.0.0.1', resolve));
 
 async function ready(port, pathname) {
   for (let i = 0; i < 240; i++) {
-    const code = await new Promise((resolve) => {
+    const answered = await new Promise((resolve) => {
       const ask = http.get({ host: '127.0.0.1', port, path: pathname, timeout: 2_000 }, (answer) => {
         answer.resume();
         resolve(answer.statusCode);
@@ -190,16 +118,95 @@ async function ready(port, pathname) {
         resolve(0);
       });
     });
-    if (code === 200) return true;
+    if (answered === 200) return true;
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
   return false;
 }
 
+// Whatever happens from here, the hosts are stopped, the origin closed and the database dropped at the end — a failed step throws, it
+// never exits on its own (a host left running on the port would answer the next run with another TOTP key). E2E_KEEP=1 keeps them only
+// after a flow that passed.
+let adminSite = null;
 let code = 1;
-if (!await ready(ADMIN_PORT, '/health/live')) {
-  console.error(`the admin host did not come up: see ${artifacts}`);
-} else {
+try {
+  // ---- The database, migrated by the real migrator.
+  sql('postgres', `DROP DATABASE IF EXISTS ${DATABASE} WITH (FORCE)`);
+  sql('postgres', `CREATE DATABASE ${DATABASE}`);
+  const migrated = spawnSync('dotnet', [dll('Platform.Migrator')], {
+    encoding: 'utf8',
+    maxBuffer: HOST_OUTPUT_LIMIT,
+    cwd: path.dirname(dll('Platform.Migrator')),
+    env: {
+      ...process.env,
+      ...common,
+      ConnectionStrings__Platform: `Host=${admin.hostname};Port=${admin.port};Database=${DATABASE};Username=${decodeURIComponent(admin.username)};Password=${decodeURIComponent(admin.password)};GSS Encryption Mode=Disable`,
+      Database__AppRolePassword: appPassword,
+      Database__BackofficeRolePassword: backofficePassword,
+    },
+  });
+  if (migrated.status !== 0) {
+    throw new Error(`the migrator failed (${migrated.status}): ${(migrated.stdout ?? '').slice(-2000)} ${(migrated.stderr ?? '').slice(-2000)}`);
+  }
+
+  const first = report(NIGHT);
+  const second = report({ ...NIGHT, removed: ['sport-cap'] });
+  if (first.alerts.length !== 0 || second.alerts.length !== 0) throw new Error('production\'s numbers of 26/11 warn of something');
+  // The first night a day before, and the database 10 MB smaller then: growth well under the threshold.
+  sql(DATABASE, `UPDATE report.host_check SET checked_at = clock_timestamp() - interval '25 hours', db_bytes = greatest(1, db_bytes - 10000000) WHERE id = ${first.id}`);
+
+  // ---- The runs, on time: a compaction that finished last night, a clean reconciliation now, a pass of each retention table.
+  sql(DATABASE, `INSERT INTO ledger.compaction_run (started_at, started_by, cutoff, finished_at, compacted_until)
+    VALUES (clock_timestamp() - interval '16 hours', 'scheduled', clock_timestamp() - interval '30 days', clock_timestamp() - interval '15 hours 58 minutes', clock_timestamp() - interval '31 days')`);
+  sql(DATABASE, "INSERT INTO report.reconcile_run (clean, accounts, transactions, entries, violations, notices) VALUES (true, 10, 10, 20, '[]', '[]')");
+  sql(DATABASE, `INSERT INTO report.retention_run (family, dry_run, cutoff, rows, batches, started_at, finished_at, ran_by)
+    SELECT f, false, clock_timestamp() - interval '30 days', 12, 1, clock_timestamp() - interval '15 hours', clock_timestamp() - interval '15 hours', 'scheduled'
+      FROM unnest(ARRAY['chat_message', 'live_round', 'lode_sheet_fetch']) AS f`);
+
+  // ---- The admin host: its own role, a TOTP key and an admin made for this run alone, never written anywhere but this process.
+  const adminUser = 'mtadmin';
+  const adminPassword = crypto.randomBytes(18).toString('base64url');
+  const webroot = path.join(backend, 'src', 'Platform.Admin', 'web', 'dist');
+  if (!fs.existsSync(path.join(webroot, 'index.html'))) throw new Error(`no admin SPA at ${webroot}: npm run build there first`);
+  const adminEnv = {
+    ...process.env,
+    ...common,
+    ConnectionStrings__Platform: connection('backoffice_app', backofficePassword),
+    Admin__TotpKey: crypto.randomBytes(32).toString('hex'),
+    Identity__RegistrationOpen: 'false',
+    ASPNETCORE_WEBROOT: webroot,
+  };
+  const bootstrapped = spawnSync('dotnet', [dll('Platform.Admin'), '--bootstrap-admin', adminUser, 'Maintenance Admin'], {
+    input: `${adminPassword}\n`, encoding: 'utf8', cwd: path.dirname(dll('Platform.Admin')), env: adminEnv, maxBuffer: HOST_OUTPUT_LIMIT,
+  });
+  const otpauth = (bootstrapped.stdout ?? '').split(/\r?\n/).find((line) => line.startsWith('otpauth://')) ?? '';
+  if (bootstrapped.status !== 0 || !otpauth) throw new Error(`the admin bootstrap failed (${bootstrapped.status}): ${(bootstrapped.stderr ?? '').slice(-800)}`);
+  start('Platform.Admin', { ...adminEnv, ASPNETCORE_URLS: `http://127.0.0.1:${ADMIN_PORT}` });
+
+  // ---- The admin's own origin, as Caddy gives it one on the VPS: every path to the admin host, told it came over https.
+  const key = path.join(artifacts, 'site.key');
+  const certificate = path.join(artifacts, 'site.crt');
+  const made = spawnSync(process.env.E2E_OPENSSL ?? 'openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=127.0.0.1', '-addext', 'subjectAltName=IP:127.0.0.1', '-keyout', key, '-out', certificate], { encoding: 'utf8' });
+  if (made.status !== 0) throw new Error(`openssl: ${made.stderr}`);
+  adminSite = https.createServer({ key: fs.readFileSync(key), cert: fs.readFileSync(certificate) }, (request, response) => {
+    const proxied = http.request(
+      { host: '127.0.0.1', port: ADMIN_PORT, path: request.url, method: request.method, headers: { ...request.headers, 'x-forwarded-proto': 'https', 'x-forwarded-for': '127.0.0.1' } },
+      (answer) => {
+        response.writeHead(answer.statusCode, answer.headers);
+        answer.pipe(response);
+      });
+    proxied.on('error', () => {
+      response.writeHead(502);
+      response.end();
+    });
+    request.pipe(proxied);
+  });
+  await new Promise((resolve, reject) => {
+    adminSite.once('error', reject);
+    adminSite.listen(ADMIN_SITE_PORT, '127.0.0.1', resolve);
+  });
+
+  if (!await ready(ADMIN_PORT, '/health/live')) throw new Error(`the admin host did not come up: see ${artifacts}`);
   const flow = spawn('node', [path.join(here, 'maintenance-admin.mjs')], {
     stdio: 'inherit',
     cwd: here,
@@ -214,18 +221,24 @@ if (!await ready(ADMIN_PORT, '/health/live')) {
     },
   });
   code = await new Promise((resolve) => flow.on('exit', resolve));
-}
-
-if (stoppedEarly.length > 0) {
-  console.error(`FAIL a host stopped before the flow was over: ${stoppedEarly.join(', ')} — see ${artifacts}`);
+  if (stoppedEarly.length > 0) {
+    console.error(`FAIL a host stopped before the flow was over: ${stoppedEarly.join(', ')} — see ${artifacts}`);
+    code = 1;
+  }
+} catch (error) {
+  console.error(`FAIL the runner stopped: ${error?.message ?? error}`);
   code = 1;
 }
 
-if (process.env.E2E_KEEP === '1') {
-  console.log(`the admin host is left running at https://127.0.0.1:${ADMIN_SITE_PORT}/`);
+if (process.env.E2E_KEEP === '1' && code === 0) {
+  console.log(`the admin host is left running at https://127.0.0.1:${ADMIN_SITE_PORT}/ (its database: ${DATABASE})`);
 } else {
   stopAll();
-  adminSite.close();
-  sql('postgres', `DROP DATABASE IF EXISTS ${DATABASE} WITH (FORCE)`);
+  adminSite?.close();
+  try {
+    sql('postgres', `DROP DATABASE IF EXISTS ${DATABASE} WITH (FORCE)`);
+  } catch (error) {
+    console.error(`could not drop ${DATABASE}: ${error?.message ?? error}`);
+  }
   process.exit(code);
 }

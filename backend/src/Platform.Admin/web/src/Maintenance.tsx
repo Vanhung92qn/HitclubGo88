@@ -4,18 +4,27 @@ import './maintenance.css'
 
 // Hệ thống › Bảo trì (docs/THIET-KE-VONG-DOI-DU-LIEU.md §7.7, §7.8, step 15; the owner chose this page as the alert channel, Q9): what the
 // VPS's nightly maintenance saw (deploy/scripts/maintenance.sh → report.host_check), the database's size, and the newest runs of the
-// ledger's compaction (P7b), the reconciliation and the data retention — with what they warn of. The thresholds are the server's
-// (MaintenanceVerdict): the page only words them. Read again every minute. Classes all mt-prefixed: the SPA's CSS is global.
+// ledger's compaction (P7b), the reconciliation and the data retention — with what they warn of. The thresholds, like the verdict, are the
+// server's (MaintenanceVerdict, handed over in the view): the page draws and words them, it never holds its own. Times in Vietnam's, as
+// the schedules are told. Read again every minute; a read that fails says so above everything. Classes all mt-prefixed: the SPA's CSS is
+// global.
 const POLL_MS = 60000
+const ZONE = 'Asia/Ho_Chi_Minh'
 
-const FAMILIES: Record<string, string> = {
+// The retention tables the page has a Vietnamese name for; one it has none for is shown by its own name (the server lists them all).
+const FAMILY_NAMES: Record<string, string> = {
   chat_message: 'Chat Tài Xỉu (7 ngày)',
   live_round: 'Gương ván Dealer (30 ngày)',
   lode_sheet_fetch: 'Nhật ký đọc kết quả Lô Đề (30 ngày)',
 }
+const familyName = (family: string | null): string => (family ? FAMILY_NAMES[family] ?? family : '—')
 
 function when(iso: string | null): string {
-  return iso ? new Date(iso).toLocaleString('vi-VN', { hour12: false }) : '—'
+  return iso ? new Date(iso).toLocaleString('vi-VN', { hour12: false, timeZone: ZONE }) : '—'
+}
+
+function decimal(value: number, digits = 2): string {
+  return value.toLocaleString('vi-VN', { maximumFractionDigits: digits })
 }
 
 function ago(iso: string | null, now: string): string {
@@ -23,17 +32,18 @@ function ago(iso: string | null, now: string): string {
   const seconds = Math.max(0, Math.round((new Date(now).getTime() - new Date(iso).getTime()) / 1000))
   if (seconds < 90) return `${seconds} giây trước`
   if (seconds < 5400) return `${Math.round(seconds / 60)} phút trước`
-  if (seconds < 172800) return `${(seconds / 3600).toFixed(1).replace('.', ',')} giờ trước`
+  if (seconds < 172800) return `${decimal(seconds / 3600, 1)} giờ trước`
   return when(iso)
 }
 
 function gb(bytes: number | null): string {
   if (bytes === null) return '—'
-  return `${(bytes / 1e9).toLocaleString('vi-VN', { maximumFractionDigits: bytes < 1e10 ? 2 : 1 })} GB`
+  return `${(bytes / 1e9).toLocaleString('vi-VN', { maximumFractionDigits: Math.abs(bytes) < 1e10 ? 2 : 1 })} GB`
 }
 
+// Up to two decimals: 85,04 % is past 85 and must not read "85,0".
 function percent(value: number | null): string {
-  return value === null ? '—' : `${value.toLocaleString('vi-VN', { maximumFractionDigits: 1, minimumFractionDigits: 1 })} %`
+  return value === null ? '—' : `${value.toLocaleString('vi-VN', { maximumFractionDigits: 2, minimumFractionDigits: 1 })} %`
 }
 
 function minutes(from: string, to: string | null): string {
@@ -42,42 +52,51 @@ function minutes(from: string, to: string | null): string {
   return seconds < 120 ? `${seconds} giây` : `${Math.round(seconds / 60)} phút`
 }
 
-// What an alert says, in the page's words: the server says which (kind, subject) and the number it is told from (amount).
-function alertWords(alert: api.MaintenanceAlert): string {
+const dockerMeasured = (host: api.HostCheckLine | null): boolean => host !== null && !host.unmeasured.includes('docker')
+
+// What an alert says, in the page's words: the server says which (kind, subject), the number it is told from (percent, amount), and the
+// thresholds; the page only words them.
+function alertWords(alert: api.MaintenanceAlert, view: api.MaintenanceView): string {
+  const t = view.thresholds
   const amount = alert.amount ?? 0
   switch (alert.kind) {
     case 'disk':
-      return `Ổ đĩa đã dùng ${percent(alert.percent)} (đã trừ phần build cache BuildKit lấy lại được) — ${alert.level === 'urgent' ? 'quá 85 %' : 'quá 70 %'}.`
+      return `Ổ đĩa đã dùng ${percent(alert.percent)} (${dockerMeasured(view.host) ? 'đã trừ phần build cache BuildKit lấy lại được' : 'tính cả build cache: không đo được Docker'}) — quá ${decimal(alert.level === 'urgent' ? t.diskUrgentPercent : t.diskWarningPercent)} %.`
+    case 'disk_raw':
+      return `Ổ thật đã dùng ${percent(alert.percent)} tính cả build cache — quá ${decimal(t.diskRawUrgentPercent)} %: BuildKit chỉ dọn cache quanh lần build; cần một lần build/deploy hoặc dọn cache.`
     case 'unmeasured':
+      if (alert.subject === 'containers') return 'Lần bảo trì gần nhất không liệt kê được container chụp có nhãn: không xoá gì, và không biết có container nào quá hạn.'
       return alert.subject === 'docker'
         ? 'Lần bảo trì gần nhất không đo được Docker (ảnh, volume, build cache): ổ tính cả build cache.'
         : 'Lần bảo trì gần nhất không đo được ổ đĩa.'
     case 'no_report':
-      return 'Chưa có báo cáo máy nào: maintenance.sh chưa chạy lần nào (cron chưa cài?).'
+      return 'Chưa có báo cáo máy nào (không tính lượt chạy thử): maintenance.sh chưa chạy đêm nào (cron chưa cài?).'
     case 'stale_report':
-      return `Báo cáo máy gần nhất đã ${amount.toFixed(1).replace('.', ',')} giờ (quá 26 giờ): xem cron của user deploy và worker.`
+      return `Báo cáo máy gần nhất đã ${decimal(amount)} giờ (quá ${decimal(t.reportStaleHours)} giờ; không tính lượt chạy thử): xem cron của user deploy và worker.`
     case 'compaction_stuck':
-      return `Lượt nén sổ cái (P7b) gần nhất đã chạy ${amount.toFixed(1).replace('.', ',')} giờ mà chưa xong.`
+      return `Lượt nén sổ cái (P7b) gần nhất đã chạy ${decimal(amount)} giờ mà chưa xong (đang chạy, hoặc đã chết giữa chừng).`
     case 'compaction_stale':
-      return 'Không có lượt nén sổ cái (P7b) nào bắt đầu trong 26 giờ qua (lịch 04:30).'
+      return `Không có lượt nén sổ cái (P7b) nào bắt đầu trong ${decimal(t.compactionStaleHours)} giờ qua (lịch 04:30; đêm không có gì để nén cũng không ghi lượt).`
     case 'reconcile_dirty':
       return `Lượt đối soát gần nhất không sạch: ${amount} vi phạm.`
     case 'reconcile_failed':
       return `Lượt đối soát gần nhất không chạy được (${alert.subject ?? 'lỗi'}).`
     case 'reconcile_stale':
-      return 'Không có lượt đối soát nào trong 15 phút qua.'
+      return `Không có lượt đối soát nào trong ${decimal(t.reconcileStaleMinutes)} phút qua.`
     case 'retention_failed':
-      return `Lượt dọn "${FAMILIES[alert.subject ?? ''] ?? alert.subject}" gần nhất hỏng.`
+      return `Lượt dọn "${familyName(alert.subject)}" gần nhất hỏng.`
     case 'retention_stale':
-      return `Không có lượt dọn "${FAMILIES[alert.subject ?? ''] ?? alert.subject}" nào trong 26 giờ qua (lịch 05:15).`
+      return `Không có lượt dọn "${familyName(alert.subject)}" thật nào trong ${decimal(t.retentionStaleHours)} giờ qua (lịch 05:15; lượt chạy thử không tính).`
     case 'db_growth':
-      return `Cơ sở dữ liệu tăng ${gb(amount)} mỗi ngày (quá 0,5 GB/ngày).`
+      return `Cơ sở dữ liệu tăng ${gb(amount)} mỗi ngày (quá ${gb(t.dbGrowthWarningBytesPerDay)}/ngày).`
     default:
       return alert.words
   }
 }
 
-function Level({ level }: { level: 'ok' | 'warning' | 'urgent' }) {
+type Tone = 'ok' | 'warning' | 'urgent'
+
+function Level({ level }: { level: Tone }) {
   const label = level === 'urgent' ? 'Cần xử lý ngay' : level === 'warning' ? 'Cần xem' : 'Ổn định'
   return (
     <span className={`mt-pill ${level}`}>
@@ -87,7 +106,7 @@ function Level({ level }: { level: 'ok' | 'warning' | 'urgent' }) {
   )
 }
 
-function levelOf(alerts: api.MaintenanceAlert[], kinds?: string[]): 'ok' | 'warning' | 'urgent' {
+function levelOf(alerts: api.MaintenanceAlert[], kinds?: string[]): Tone {
   const mine = kinds ? alerts.filter((a) => kinds.includes(a.kind)) : alerts
   if (mine.some((a) => a.level === 'urgent')) return 'urgent'
   return mine.length > 0 ? 'warning' : 'ok'
@@ -95,11 +114,13 @@ function levelOf(alerts: api.MaintenanceAlert[], kinds?: string[]): 'ok' | 'warn
 
 function DiskCard({ view }: { view: api.MaintenanceView }) {
   const host = view.host
-  const level = levelOf(view.alerts, ['disk', 'unmeasured', 'no_report', 'stale_report'])
+  const t = view.thresholds
+  const level = levelOf(view.alerts, ['disk', 'disk_raw', 'unmeasured', 'no_report', 'stale_report'])
   const raw = host && host.diskBytes !== null && host.diskUsedBytes !== null && host.diskFreeBytes !== null
-    ? (host.diskUsedBytes * 100) / (host.diskUsedBytes + host.diskFreeBytes)
+    ? Math.round(((host.diskUsedBytes * 100) / (host.diskUsedBytes + host.diskFreeBytes)) * 100) / 100
     : null
   const net = host?.diskPercent ?? null
+  const measured = dockerMeasured(host)
   return (
     <section className={`mt-card ${level === 'ok' ? '' : level}`}>
       <h3 className="mt-h3">
@@ -107,22 +128,25 @@ function DiskCard({ view }: { view: api.MaintenanceView }) {
         <Level level={level} />
       </h3>
       {host === null ? (
-        <p className="mt-dim">Chưa có báo cáo máy nào.</p>
+        <p className="mt-dim">Chưa có báo cáo máy nào (không tính lượt chạy thử).</p>
       ) : (
         <>
           <div className="mt-big">
             {percent(net)}
-            <small>đã trừ build cache lấy lại được · theo df {percent(raw)}</small>
+            <small>{measured ? 'đã trừ build cache lấy lại được' : 'tính cả build cache (không đo được Docker)'} · ổ thật {percent(raw)}</small>
           </div>
           <div className="mt-gauge" role="img" aria-label={`Ổ đã dùng ${percent(net)}`}>
             {raw !== null && <span className="mt-gauge-raw" style={{ width: `${Math.min(100, raw)}%` }} />}
-            {net !== null && <span className={`mt-gauge-net ${net > 85 ? 'urgent' : net > 70 ? 'warning' : ''}`} style={{ width: `${Math.min(100, net)}%` }} />}
-            <span className="mt-mark" style={{ left: '70%' }} />
-            <span className="mt-mark" style={{ left: '85%' }} />
+            {net !== null && (
+              <span className={`mt-gauge-net ${net > t.diskUrgentPercent ? 'urgent' : net > t.diskWarningPercent ? 'warning' : ''}`} style={{ width: `${Math.min(100, net)}%` }} />
+            )}
+            <span className="mt-mark" style={{ left: `${t.diskWarningPercent}%` }} />
+            <span className="mt-mark" style={{ left: `${t.diskUrgentPercent}%` }} />
+            <span className="mt-mark raw" style={{ left: `${t.diskRawUrgentPercent}%` }} />
           </div>
           <div className="mt-scale">
             <span>0</span>
-            <span>70 % · 85 %</span>
+            <span>{decimal(t.diskWarningPercent)} % · {decimal(t.diskUrgentPercent)} % · ổ thật {decimal(t.diskRawUrgentPercent)} %</span>
             <span>100 %</span>
           </div>
           <dl className="mt-facts">
@@ -136,7 +160,7 @@ function DiskCard({ view }: { view: api.MaintenanceView }) {
             <div><dt>Lớp ghi container</dt><dd>{gb(host.containersBytes)}</dd></div>
           </dl>
           <p className="mt-hint">
-            Đo lúc {when(host.checkedAt)} ({ago(host.checkedAt, view.now)}){host.dryRun ? ' — lượt chạy thử, không xoá gì' : ''}.
+            Đo lúc {when(host.checkedAt)} ({ago(host.checkedAt, view.now)}).
             {host.unmeasured.length > 0 ? ` Không đo được: ${host.unmeasured.join(', ')}.` : ''}
           </p>
         </>
@@ -168,6 +192,7 @@ function DatabaseCard({ view }: { view: api.MaintenanceView }) {
   const level = levelOf(view.alerts, ['db_growth'])
   // Oldest first, as a line is read.
   const points = [...view.hosts].reverse().map((h) => h.dbBytes)
+  const growth = view.dbGrowthPerDay
   return (
     <section className={`mt-card ${level === 'ok' ? '' : level}`}>
       <h3 className="mt-h3">
@@ -176,10 +201,15 @@ function DatabaseCard({ view }: { view: api.MaintenanceView }) {
       </h3>
       <div className="mt-big">
         {gb(view.dbBytes)}
-        <small>{view.dbGrowthPerDay === null ? 'chưa đủ báo cáo để tính mức tăng' : `tăng ${gb(view.dbGrowthPerDay)}/ngày`}</small>
+        <small>
+          {growth === null ? 'chưa đủ báo cáo để tính mức tăng' : growth >= 0 ? `tăng ${gb(growth)}/ngày` : `giảm ${gb(-growth)}/ngày`}
+        </small>
       </div>
       <Spark points={points} />
-      <p className="mt-hint">Cỡ đọc bằng pg_database_size() lúc mở trang; đường là cỡ lúc mỗi báo cáo máy (tối đa 14 đêm).</p>
+      <p className="mt-hint">
+        Cỡ đọc bằng pg_database_size() lúc mở trang. Mức tăng: báo cáo mới nhất so với báo cáo gần nhất cách nó ít nhất{' '}
+        {decimal(view.thresholds.growthLeastHours)} giờ (khoảng một ngày). Đường: cỡ lúc mỗi báo cáo trong {view.hosts.length} báo cáo gần nhất.
+      </p>
     </section>
   )
 }
@@ -203,6 +233,7 @@ function RunsCard({ view }: { view: api.MaintenanceView }) {
         <div><dt>Kết quả</dt><dd>{r ? (r.failed ? `không chạy được (${r.failed})` : r.clean ? 'sạch' : `${r.violations} vi phạm`) : '—'}</dd></div>
         <div><dt>Thông báo</dt><dd>{r ? r.notices : '—'}</dd></div>
       </dl>
+      <p className="mt-hint">Lượt nén chỉ xong một phần (họ bàn bài dừng) chỉ có trong log của worker, chưa hiện ở đây.</p>
     </section>
   )
 }
@@ -220,20 +251,20 @@ function RetentionCard({ view }: { view: api.MaintenanceView }) {
           <thead>
             <tr>
               <th>Bảng</th>
-              <th>Lượt gần nhất</th>
+              <th>Lượt thật gần nhất</th>
               <th className="num">Dòng</th>
               <th>Kết quả</th>
             </tr>
           </thead>
           <tbody>
-            {Object.keys(FAMILIES).map((family) => {
+            {view.retentionFamilies.map((family) => {
               const run = view.retention.find((r) => r.family === family)
               return (
                 <tr key={family}>
-                  <td>{FAMILIES[family]}</td>
+                  <td>{familyName(family)}</td>
                   <td>{run ? ago(run.startedAt, view.now) : 'chưa lần nào'}</td>
                   <td className="num">{run ? run.rows.toLocaleString('vi-VN') : '—'}</td>
-                  <td>{run ? (run.failed ? `hỏng (${run.failed})` : run.dryRun ? 'chạy thử' : 'xong') : '—'}</td>
+                  <td>{run ? (run.failed ? `hỏng (${run.failed})` : 'xong') : '—'}</td>
                 </tr>
               )
             })}
@@ -247,7 +278,7 @@ function RetentionCard({ view }: { view: api.MaintenanceView }) {
 function HostsCard({ view }: { view: api.MaintenanceView }) {
   return (
     <section className="mt-card">
-      <h3 className="mt-h3">Báo cáo máy gần đây</h3>
+      <h3 className="mt-h3">Báo cáo máy gần đây ({view.hosts.length} báo cáo mới nhất, kể cả lượt chạy thử)</h3>
       {view.hosts.length === 0 ? (
         <p className="mt-dim">Chưa có báo cáo nào.</p>
       ) : (
@@ -293,7 +324,14 @@ export default function MaintenancePage({ onExpired }: { onExpired: () => void }
   useEffect(() => {
     let alive = true
     const read = async (): Promise<void> => {
-      const res = await api.getMaintenance()
+      let res: Awaited<ReturnType<typeof api.getMaintenance>>
+      try {
+        res = await api.getMaintenance()
+      } catch {
+        // The network itself: no answer at all.
+        if (alive) setFailed(true)
+        return
+      }
       if (!alive) return
       if (res.ok) {
         setView(res.value)
@@ -312,7 +350,9 @@ export default function MaintenancePage({ onExpired }: { onExpired: () => void }
     }
   }, [onExpired])
 
-  const level = view ? levelOf(view.alerts) : 'ok'
+  // A read that failed outweighs whatever the last good one said: the page never stays green while it cannot read.
+  const level: Tone = failed ? 'urgent' : view ? levelOf(view.alerts) : 'ok'
+  const t = view?.thresholds
   return (
     <div className="mt">
       <section className={`mt-card mt-hero ${level === 'ok' ? '' : level}`}>
@@ -321,11 +361,24 @@ export default function MaintenancePage({ onExpired }: { onExpired: () => void }
             <span className="mt-kicker">Hệ thống</span>
             <h2>Bảo trì</h2>
           </div>
-          {view && <Level level={level} />}
+          {failed ? (
+            <span className="mt-pill urgent">
+              <span className="mt-dot" />
+              Không đọc được
+            </span>
+          ) : (
+            view && <Level level={level} />
+          )}
         </div>
-        {failed && <p className="mt-dim">Không đọc được trang bảo trì — thử lại sau một phút.</p>}
-        {view === null ? (
-          !failed && <p className="mt-dim">Đang đọc…</p>
+        {failed ? (
+          <p className="mt-alert urgent">
+            <span className="mt-dot" />
+            <span>
+              Không đọc được trang bảo trì{view ? ` — số bên dưới là của lần đọc lúc ${when(view.now)}, có thể đã cũ` : ''}. Trang thử lại mỗi phút.
+            </span>
+          </p>
+        ) : view === null ? (
+          <p className="mt-dim">Đang đọc…</p>
         ) : view.alerts.length === 0 ? (
           <p className="mt-calm">
             <span className="mt-dot" />
@@ -336,16 +389,19 @@ export default function MaintenancePage({ onExpired }: { onExpired: () => void }
             {view.alerts.map((alert, i) => (
               <li key={`${alert.kind}-${alert.subject ?? ''}-${i}`} className={`mt-alert ${alert.level}`}>
                 <span className="mt-dot" />
-                <span>{alertWords(alert)}</span>
+                <span>{alertWords(alert, view)}</span>
               </li>
             ))}
           </ul>
         )}
-        {view && (
+        {t && (
           <p className="mt-hint">
-            Bảo trì chạy mỗi đêm 04:00 (giờ VN) trên máy chủ: đo ổ và Docker, dọn container chụp có nhãn platform.scratch=1 quá 7 ngày, không
-            đụng build cache và ảnh. Ngưỡng: ổ quá 70 % là cần xem, quá 85 % là cần xử lý; báo cáo máy cũ hơn 26 giờ, đối soát bẩn hay cũ hơn
-            15 phút là cần xử lý.
+            Bảo trì chạy mỗi đêm 04:00 (giờ VN) trên máy chủ: đo ổ và Docker, dọn container chụp có nhãn platform.scratch=1 quá 7 ngày (tối
+            đa 10 mỗi đêm), không đụng build cache và ảnh. Cần xử lý ngay: ổ (trừ build cache lấy lại được) quá {decimal(t.diskUrgentPercent)} %
+            hay ổ thật quá {decimal(t.diskRawUrgentPercent)} %; báo cáo máy cũ hơn {decimal(t.reportStaleHours)} giờ; lượt nén chưa xong sau{' '}
+            {decimal(t.compactionStuckHours)} giờ hay không có lượt nào trong {decimal(t.compactionStaleHours)} giờ; đối soát bẩn hay cũ hơn{' '}
+            {decimal(t.reconcileStaleMinutes)} phút. Cần xem: ổ quá {decimal(t.diskWarningPercent)} %; một lượt dọn hỏng hay cũ hơn{' '}
+            {decimal(t.retentionStaleHours)} giờ; CSDL tăng quá {gb(t.dbGrowthWarningBytesPerDay)}/ngày. Lượt chạy thử được liệt kê, không được xét.
           </p>
         )}
       </section>

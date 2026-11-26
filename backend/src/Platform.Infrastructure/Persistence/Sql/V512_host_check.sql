@@ -60,7 +60,8 @@ CREATE TABLE report.host_check (
     db_bytes                      bigint      NOT NULL,
     -- The containers the script removed (a dry run: would have): exited, labelled platform.scratch=1, ended more than 7 days before.
     removed                       text[]      NOT NULL,
-    -- What could not be measured: 'disk', 'docker'.
+    -- What could not be measured: 'disk', 'docker'; 'containers' when the labelled containers could not be listed or read — none was
+    -- removed then, and whether any was due is not known (never an empty list that reads as "nothing was due").
     unmeasured                    text[]      NOT NULL,
     -- The commit of the checkout the script ran from, or NULL when git could not say.
     revision                      text,
@@ -77,14 +78,19 @@ CREATE TABLE report.host_check (
             AND build_cache_reclaimable_bytes IS NOT NULL
             AND images_bytes >= 0 AND containers_bytes >= 0 AND volumes_bytes >= 0 AND build_cache_bytes >= 0
             AND build_cache_reclaimable_bytes BETWEEN 0 AND build_cache_bytes)),
-    -- What is NULL is what was not measured, and the other way round: each name once (as many names as groups left NULL).
+    -- What is NULL is what was not measured, and the other way round: each name once (as many names as groups left NULL, and 'containers'
+    -- when it is there).
     CONSTRAINT ck_host_check_unmeasured CHECK (
-        unmeasured <@ ARRAY['disk', 'docker']::text[]
+        unmeasured <@ ARRAY['disk', 'docker', 'containers']::text[]
         AND array_position(unmeasured, NULL) IS NULL
         AND ('disk' = ANY (unmeasured)) = (disk_bytes IS NULL)
         AND ('docker' = ANY (unmeasured)) = (images_bytes IS NULL)
-        AND cardinality(unmeasured) = (CASE WHEN disk_bytes IS NULL THEN 1 ELSE 0 END) + (CASE WHEN images_bytes IS NULL THEN 1 ELSE 0 END)),
-    CONSTRAINT ck_host_check_removed CHECK (cardinality(removed) <= 100 AND array_position(removed, NULL) IS NULL),
+        AND cardinality(unmeasured) = (CASE WHEN disk_bytes IS NULL THEN 1 ELSE 0 END) + (CASE WHEN images_bytes IS NULL THEN 1 ELSE 0 END)
+                                      + (CASE WHEN 'containers' = ANY (unmeasured) THEN 1 ELSE 0 END)),
+    -- The labelled containers not listed: none was removed.
+    CONSTRAINT ck_host_check_removed CHECK (
+        cardinality(removed) <= 100 AND array_position(removed, NULL) IS NULL
+        AND (NOT ('containers' = ANY (unmeasured)) OR cardinality(removed) = 0)),
     CONSTRAINT ck_host_check_revision CHECK (revision IS NULL OR revision ~ '^[0-9a-f]{40}$'),
     CONSTRAINT ck_host_check_db CHECK (db_bytes > 0)
 );

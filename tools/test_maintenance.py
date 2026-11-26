@@ -8,11 +8,14 @@ ones."""
 import json
 import os
 import pathlib
+import signal
 import subprocess
 import sys
 import tempfile
 import time
 import unittest
+
+from hermetic import needs
 
 TOOLS = pathlib.Path(__file__).resolve().parent
 REPO = TOOLS.parent
@@ -89,6 +92,8 @@ elif args[:1] == ["ps"]:
             continue
         print(c["id"][:12])
 elif args[:1] == ["inspect"]:
+    if state.get("inspect") == "fail":
+        fail(1, "Error response from daemon: the daemon is shutting down")
     template, wanted = args[2], args[3:]
     assert template == '{{.Id}}|{{.Name}}|{{.State.Status}}|{{index .Config.Labels "platform.scratch"}}|{{.State.FinishedAt}}', template
     for short in wanted:
@@ -98,12 +103,12 @@ elif args[:1] == ["inspect"]:
         n, c = found[0]
         print("%s|/%s|%s|%s|%s" % (c["id"], n, c["status"], c.get("labels", {}).get("platform.scratch", ""), c["finished_at"]))
 elif args[:1] == ["rm"]:
-    found = [n for n, c in containers.items() if c["id"] == args[1]]
+    found = [n for n, c in containers.items() if c["id"] == args[-1]]
     if not found or containers[found[0]]["status"] == "running":
-        fail(1, "Error response from daemon: cannot remove " + args[1])
+        fail(1, "Error response from daemon: cannot remove " + args[-1])
     del containers[found[0]]
     save()
-    print(args[1])
+    print(args[-1])
 elif args[:2] == ["exec", "-i"]:
     assert args[3:] == ["dotnet", "Platform.Worker.dll", "host-report"], args
     state["handed"] = sys.stdin.read()
@@ -132,6 +137,7 @@ def answer(identity=7, dry_run=False, removed=(), unmeasured=(), alerts=()):
             "dry_run": dry_run, "removed": list(removed), "unmeasured": list(unmeasured), "alerts": list(alerts)}
 
 
+@needs("bash", "flock", "python3")
 class MaintenanceRun(unittest.TestCase):
     def setUp(self):
         self.directory = pathlib.Path(tempfile.mkdtemp(prefix="maintenance-"))
@@ -139,7 +145,7 @@ class MaintenanceRun(unittest.TestCase):
         self.bin.mkdir()
         for name in ("docker", "df", "timeout", "git"):
             path = self.bin / name
-            path.write_text(STAND_IN, encoding="utf-8")
+            path.write_text(STAND_IN, encoding="utf-8", newline="\n")
             path.chmod(0o755)
         self.home = self.directory / "home"
         self.home.mkdir()
@@ -161,12 +167,13 @@ class MaintenanceRun(unittest.TestCase):
         if hold_lock:
             lock = self.home / "deploy-state" / "production.lock"
             lock.parent.mkdir(parents=True, exist_ok=True)
-            holder = subprocess.Popen(["flock", str(lock), "sleep", "30"])
+            # Its own process group: flock's sleep holds the lock too, and goes with it.
+            holder = subprocess.Popen(["flock", str(lock), "sleep", "30"], start_new_session=True)
             try:
                 time.sleep(0.3)
                 result = subprocess.run(command, env=environment, capture_output=True, text=True, timeout=60)
             finally:
-                holder.kill()
+                os.killpg(holder.pid, signal.SIGKILL)
                 holder.wait()
         else:
             result = subprocess.run(command, env=environment, capture_output=True, text=True, timeout=60)
@@ -179,7 +186,12 @@ class MaintenanceRun(unittest.TestCase):
         return json.loads(self.state["handed"])
 
     def removed_ids(self):
-        return [call[2] for call in self.calls if call[:2] == ["docker", "rm"]]
+        removals = [call for call in self.calls if call[:2] == ["docker", "rm"]]
+        # With their anonymous volumes, never forced (a postgres image declares a VOLUME: docs/VAN-HANH.md, scratch containers).
+        for call in removals:
+            self.assertEqual(["docker", "rm", "-v"], call[:3], call)
+            self.assertEqual(4, len(call), call)
+        return [call[-1] for call in removals]
 
     def test_a_night_removes_only_the_labelled_exited_containers_past_their_week_and_hands_what_it_saw_to_the_worker(self):
         containers = {
@@ -201,6 +213,7 @@ class MaintenanceRun(unittest.TestCase):
             "docker": {"images_bytes": 10_410_000_000, "containers_bytes": 168_600_000, "volumes_bytes": 6_040_000_000,
                        "build_cache_bytes": 39_970_000_000, "build_cache_reclaimable_bytes": 32_600_000_000},
             "removed": ["sport-cap"],
+            "listed": True,
             "revision": COMMIT,
         }, self.handed())
         self.assertIn("maintenance: removed sport-cap", result.stdout)
@@ -229,6 +242,30 @@ class MaintenanceRun(unittest.TestCase):
         self.assertEqual([containers["sport-cap"]["id"]], self.removed_ids())
         ps = [call for call in self.calls if call[:2] == ["docker", "ps"]]
         self.assertEqual([["docker", "ps", "-aq", "--filter", "label=platform.scratch=1", "--filter", "status=exited"]], ps)
+
+    def test_labelled_containers_that_could_not_be_listed_or_read_go_over_as_not_listed_and_none_is_removed(self):
+        for failing in ("ps", "inspect"):
+            with self.subTest(failing=failing):
+                containers = {"sport-cap": container("a", "exited", True, 8)}
+                result = self.run_script({"containers": containers, failing: "fail", "answer": answer(unmeasured=["containers"])}, "platform")
+
+                self.assertEqual(0, result.returncode, result.stderr)
+                self.assertEqual([], self.removed_ids())
+                self.assertFalse(self.handed()["listed"])
+                self.assertEqual([], self.handed()["removed"])
+                self.assertIn("nothing removed", result.stdout)
+
+    def test_ten_containers_a_night_at_the_most_the_rest_the_next(self):
+        containers = {"scratch-%02d" % i: container("%x" % (i % 16), "exited", True, 8 + i) for i in range(12)}
+        for i, name in enumerate(containers):
+            containers[name]["id"] = ("%02x" % i) * 32
+        result = self.run_script({"containers": containers}, "platform")
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(10, len(self.removed_ids()))
+        self.assertEqual(2, len(self.state["containers"]))
+        self.assertEqual(10, len(self.handed()["removed"]))
+        self.assertIn("maintenance: 2 more are due: the next night goes on", result.stdout)
 
     def test_what_could_not_be_measured_goes_over_as_not_measured_and_never_as_a_zero(self):
         result = self.run_script({"df": None, "hang": ["system df"], "answer": answer(unmeasured=["disk", "docker"])}, "platform")
@@ -359,9 +396,11 @@ class HelperWords(unittest.TestCase):
             maintenance.due(now, "a|b|c")
 
     def test_the_report_is_refused_rather_than_sent_wrong(self):
-        self.assertEqual({"dry_run": True, "disk": None, "docker": None, "removed": [], "revision": None},
-                         maintenance.report("true", "-", "-", "", "-"))
-        for arguments in (("yes", "-", "-", "", "-"), ("false", "-", "-", "a b\n", "-"), ("false", "-", "-", "", "HEAD")):
+        self.assertEqual({"dry_run": True, "disk": None, "docker": None, "removed": [], "listed": True, "revision": None},
+                         maintenance.report("true", "true", "-", "-", "", "-"))
+        self.assertFalse(maintenance.report("false", "false", "-", "-", "", "-")["listed"])
+        for arguments in (("yes", "true", "-", "-", "", "-"), ("false", "true", "-", "-", "a b\n", "-"), ("false", "true", "-", "-", "", "HEAD"),
+                          ("false", "maybe", "-", "-", "", "-"), ("false", "false", "-", "-", "sport-cap\n", "-")):
             with self.subTest(arguments=arguments):
                 with self.assertRaises(maintenance.Refused):
                     maintenance.report(*arguments)

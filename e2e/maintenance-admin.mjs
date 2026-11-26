@@ -70,13 +70,15 @@ async function run(page, dir) {
   if (!step('Hệ thống › Bảo trì opens', await shown(page.locator('.mt-hero h2', { hasText: 'Bảo trì' })))) return;
   step('nothing is amiss: the pill says so, and the calm line', await shown(page.locator('.mt-hero .mt-pill.ok', { hasText: 'Ổn định' }))
     && await shown(page.locator('.mt-calm')));
-  step('the disk as production measured it on 26/11: 44,5 % once the build cache BuildKit can give back is not counted, 79,8 % by the numbers df gave',
-    await shown(page.locator('.mt-big', { hasText: '44,5 %' })) && await shown(page.locator('.mt-big small', { hasText: '79,8 %' })));
+  step('the disk as production measured it on 26/11: 44,5 % once the build cache BuildKit can give back is not counted, 79,75 % by the numbers df gave',
+    await shown(page.locator('.mt-big', { hasText: '44,5 %' })) && await shown(page.locator('.mt-big small', { hasText: '79,75 %' })));
   const reports = await page.locator('.mt-table').last().locator('tbody tr').count();
   step('the two nights are listed, the newest with the container it removed', reports === 2 && await shown(page.locator('.mt-table td', { hasText: 'sport-cap' })), { reports });
+  // The size the card shows is the database's own, in its two decimals of a GB (it grows by bytes between the two reads, not by 10 MB).
   const dbBytes = Number(psql('SELECT pg_database_size(current_database())'));
-  const shownDb = await page.locator('.mt-card', { hasText: 'Cơ sở dữ liệu' }).locator('.mt-big').first().textContent();
-  step('the database card says the database\'s size in GB', /GB/.test(shownDb ?? '') && dbBytes > 0, { shownDb, dbBytes });
+  const expected = `${(dbBytes / 1e9).toLocaleString('vi-VN', { maximumFractionDigits: 2 })} GB`;
+  const shownDb = (await page.locator('.mt-card', { hasText: 'Cơ sở dữ liệu' }).locator('.mt-big').first().textContent()) ?? '';
+  step('the database card says the database\'s own size', dbBytes > 0 && shownDb.startsWith(expected), { shownDb, expected });
   step('every retention table\'s newest pass is listed as done', (await page.locator('.mt-card', { hasText: 'Dọn dữ liệu không tiền' }).locator('td', { hasText: 'xong' }).count()) === 3);
   await page.screenshot({ path: path.join(dir, 'maintenance-calm-1280.png'), fullPage: true });
 
@@ -87,6 +89,22 @@ async function run(page, dir) {
   step('a host report 27 hours old turns the page red', await shown(page.locator('.mt-hero .mt-pill.urgent', { hasText: 'Cần xử lý ngay' })));
   step('and says the report is stale, by how long', await shown(page.locator('.mt-alert.urgent', { hasText: 'Báo cáo máy gần nhất đã 27' })));
   await page.screenshot({ path: path.join(dir, 'maintenance-stale-1280.png'), fullPage: true });
+
+  // ---- A read that fails — the server's 500, then no network at all — never leaves the page green: it says it cannot read. The 500s
+  // made here on purpose are not the page's 5xx.
+  const madeOnPurpose = httpErrors.length;
+  for (const [how, fail] of [['a 500', (route) => route.fulfill({ status: 500, body: '' })], ['no network', (route) => route.abort()]]) {
+    await page.route('**/api/admin/maintenance', fail);
+    await page.locator('.nav-item', { hasText: 'Bot Telegram' }).first().click();
+    await page.locator('.nav-item', { hasText: 'Bảo trì' }).first().click();
+    step(`a read that fails (${how}) says so in red, never green`,
+      await shown(page.locator('.mt-hero .mt-pill.urgent', { hasText: 'Không đọc được' })) && (await page.locator('.mt-pill.ok').count()) === 0);
+    await page.unroute('**/api/admin/maintenance');
+  }
+  httpErrors.splice(madeOnPurpose);
+  await page.locator('.nav-item', { hasText: 'Bot Telegram' }).first().click();
+  await page.locator('.nav-item', { hasText: 'Bảo trì' }).first().click();
+  await shown(page.locator('.mt-hero .mt-pill.urgent', { hasText: 'Cần xử lý ngay' }));
 
   // ---- A phone's width.
   await page.setViewportSize({ width: 400, height: 860 });

@@ -35,6 +35,9 @@ public sealed class MaintenanceVerdictTests
         var full = MaintenanceVerdict.OfPage(Calm() with { Host = new MaintenanceHost(Now - TimeSpan.FromDays(3), new HostDisk(1_000, 900, 100), null) });
         Assert.Equal([MaintenanceVerdict.StaleReportKind, MaintenanceVerdict.DiskKind, MaintenanceVerdict.UnmeasuredKind], full.Select(a => a.Kind));
         Assert.Equal(HostReports.DockerGroup, full[2].Subject);
+        // A report whose labelled containers could not be listed says so on the page too.
+        var notListed = Assert.Single(MaintenanceVerdict.OfPage(Calm() with { Host = new MaintenanceHost(Now - TimeSpan.FromHours(1), CalmDisk, CalmDocker, ContainersListed: false) }));
+        Assert.Equal((AlertLevel.Warning, MaintenanceVerdict.UnmeasuredKind, HostReports.ContainersGroup), (notListed.Level, notListed.Kind, notListed.Subject));
     }
 
     [Fact]
@@ -89,8 +92,10 @@ public sealed class MaintenanceVerdictTests
         var growth = Assert.Single(MaintenanceVerdict.OfPage(Calm() with { DbGrowthPerDay = 500_000_001 }));
         Assert.Equal((AlertLevel.Warning, MaintenanceVerdict.DbGrowthKind), (growth.Level, growth.Kind));
 
-        // The newest report against the oldest given that is at least 20 h older: 2 GB over two days is 1 GB a day.
-        Assert.Equal(1_000_000_000, MaintenanceVerdict.GrowthPerDay([(Now, 7_000_000_000), (Now.AddDays(-1), 6_400_000_000), (Now.AddDays(-2), 5_000_000_000)]));
+        // The newest report against the newest one at least 20 h older — about the last day: 0.6 GB in it, whatever came before; one night's
+        // surge is not averaged away over two weeks (the review of step 15).
+        Assert.Equal(600_000_000, MaintenanceVerdict.GrowthPerDay([(Now, 7_000_000_000), (Now.AddDays(-1), 6_400_000_000), (Now.AddDays(-2), 5_000_000_000)]));
+        Assert.Equal(6_000_000_000, MaintenanceVerdict.GrowthPerDay([(Now, 12_000_000_000), (Now.AddDays(-1), 6_000_000_000), (Now.AddDays(-13), 6_000_000_000)]));
         // Two reports of one night say nothing of a day.
         Assert.Null(MaintenanceVerdict.GrowthPerDay([(Now, 7_000_000_000), (Now.AddHours(-19), 5_000_000_000)]));
         Assert.Null(MaintenanceVerdict.GrowthPerDay([(Now, 7_000_000_000)]));

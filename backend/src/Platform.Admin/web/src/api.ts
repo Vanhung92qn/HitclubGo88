@@ -5565,9 +5565,10 @@ export interface HostCheckLine {
   diskPercent: number | null
 }
 
-/** What the maintenance warns of: level, kind (disk, unmeasured, no_report, stale_report, compaction_stuck, compaction_stale,
- * reconcile_dirty, reconcile_failed, reconcile_stale, retention_failed, retention_stale, db_growth), what it is of (subject: a group, a
- * table, a failure), the number it is told from (percent, amount: hours, a count, bytes a day), and the server's own English words. */
+/** What the maintenance warns of: level, kind (disk, disk_raw, unmeasured, no_report, stale_report, compaction_stuck, compaction_stale,
+ * reconcile_dirty, reconcile_failed, reconcile_stale, retention_failed, retention_stale, db_growth), what it is of (subject: a group not
+ * measured — disk, docker, containers —, a table, a failure), the number it is told from (percent, amount: hours, a count, bytes a day),
+ * and the server's own English words. */
 export interface MaintenanceAlert {
   level: 'warning' | 'urgent'
   kind: string
@@ -5577,6 +5578,22 @@ export interface MaintenanceAlert {
   words: string
 }
 
+/** The thresholds the server judges by (MaintenanceVerdict.Thresholds): the page draws and words these, never numbers of its own. */
+export interface MaintenanceThresholds {
+  diskWarningPercent: number
+  diskUrgentPercent: number
+  diskRawUrgentPercent: number
+  reportStaleHours: number
+  compactionStuckHours: number
+  compactionStaleHours: number
+  reconcileStaleMinutes: number
+  retentionStaleHours: number
+  dbGrowthWarningBytesPerDay: number
+  growthLeastHours: number
+}
+
+/** host: the newest night that was not a dry run (what is judged); hosts: the newest reports of any kind; retention: the newest real pass
+ * of each table (a dry run is never judged); retentionFamilies: every table the retention keeps. */
 export interface MaintenanceView {
   now: string
   host: HostCheckLine | null
@@ -5586,6 +5603,8 @@ export interface MaintenanceView {
   compaction: { id: number; startedAt: string; startedBy: string; cutoff: string; finishedAt: string | null; compactedUntil: string | null } | null
   reconcile: { id: number; ranAt: string; clean: boolean; violations: number; notices: number; failed: string | null } | null
   retention: { family: string; dryRun: boolean; rows: number; startedAt: string; finishedAt: string; ranBy: string; failed: string | null }[]
+  retentionFamilies: string[]
+  thresholds: MaintenanceThresholds
   alerts: MaintenanceAlert[]
 }
 

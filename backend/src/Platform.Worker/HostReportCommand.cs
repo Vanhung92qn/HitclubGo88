@@ -8,8 +8,9 @@ namespace Platform.Worker;
 /// <c>dotnet Platform.Worker.dll host-report</c>, ONE JSON object on stdin: what the VPS's nightly maintenance saw
 /// (<see cref="HostReporting"/>, docs/THIET-KE-VONG-DOI-DU-LIEU.md §7.7, step 14) written to report.host_check with the worker's own
 /// configuration and database role — run in its container by deploy/scripts/maintenance.sh (docker exec -i), which never reaches the
-/// database itself. Prints one JSON line on stdout — no log line, no credential — and exits 0 once the report is written, 4 when nothing
-/// was (no report on stdin, one it refuses, a database it cannot write to).
+/// database itself. Prints one JSON line on stdout — no log line, no credential — and exits 0 once the report is written, 4 when it is not
+/// (no report on stdin, one it refuses, a statement the database refuses) or when no answer came, which leaves whether it was written not
+/// known (said so on stderr).
 /// </summary>
 internal static class HostReportCommand
 {

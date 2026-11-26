@@ -631,6 +631,9 @@ nhầm. Đổi lại, diễn tập chứng minh bộ sao lưu **đúng với ch�
 5. Chạy migrator: không còn migration nào chờ, và nó đặt lại mật khẩu `platform_app` (bộ sao lưu **cố ý** không mang mật khẩu;
    theo `backend/src/Platform.Migrator/Program.cs`, migrator đặt mật khẩu ở **mọi** lần chạy — bước này diễn tập **chưa** chạy
    thật). Migrator **không** tạo lại vai trò hay thuộc tính của nó (V002 đã ghi là đã chạy) — vì thế bước 3 là bắt buộc.
+6. Quyền trên chính database (`datacl`) **không** đi theo bộ sao lưu (`pg_dump` không `--create`, `pg_dumpall --roles-only`): DB mới có
+   ACL mặc định — PUBLIC có CONNECT. Hôm nay đủ; nếu đã gỡ CONNECT của PUBLIC thì cấp lại cho các vai cần nó, trong đó
+   `GRANT CONNECT ON DATABASE platform TO host_reporter` (V512: hàm ghi báo cáo máy đo `pg_database_size()`).
 
 🔴 **Chỉ hỗ trợ khôi phục ĐẦY ĐỦ vào một DB RỖNG.** `pg_restore --data-only` (trigger bật — mặc định) vào một DB **đã có lược
 đồ** không bao giờ cho ra sổ cái đúng, và tệ nhất là nó "được một nửa". Đã thử thật (2026-10-05) với bộ sao lưu của nguồn nháp
@@ -2796,9 +2799,12 @@ Thiết kế: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §7.7, §12 bước 14. Lead d
   2. đo thứ chỉ máy thấy: ổ chứa dữ liệu Docker (`df -B1` trên `DockerRootDir`) và `docker system df` (ảnh, lớp ghi của container,
      volume, build cache, và phần build cache BuildKit lấy lại được — số tròn 4 chữ số của chính Docker). Mỗi lệnh có hạn (`timeout`
      10–120 s). Đo không được ⇒ ghi "không đo được", không bao giờ ghi 0;
-  3. xoá container **đã thoát, có nhãn `platform.scratch=1`, kết thúc quá 7 ngày**. Nhãn và trạng thái được đọc lại từ `docker inspect` của
-     từng container, không chỉ tin bộ lọc của `docker ps`. **Không** đụng container không nhãn (màu blue/green đã dừng, giữ để đọc log;
-     `hit-keeper`, `hit-vnc`, `b52-vnc` đang Created). **Không** xoá ảnh, **không** prune build cache (chủ chốt 25/11);
+  3. xoá container **đã thoát, có nhãn `platform.scratch=1`, kết thúc quá 7 ngày** — **tối đa 10 mỗi đêm** (phần còn lại đêm sau: mỗi lần
+     xoá có hạn 60 s, và khoá deploy chờ đang bị giữ), kèm volume vô danh của nó (`docker rm -v`, không bao giờ `-f`). Nhãn và trạng thái
+     được đọc lại từ `docker inspect` của từng container, không chỉ tin bộ lọc của `docker ps`. **Không** đụng container không nhãn (màu
+     blue/green đã dừng, giữ để đọc log; `hit-keeper`, `hit-vnc`, `b52-vnc` đang Created). **Không** xoá ảnh, **không** prune build cache
+     (chủ chốt 25/11). Không liệt kê hay đọc được container có nhãn ⇒ báo cáo ghi nhóm `containers` "không đo được" (không bao giờ một
+     danh sách rỗng đọc như "không có gì quá hạn");
   4. đưa MỘT JSON qua stdin cho lệnh worker `host-report`. Worker ghi `report.host_check` bằng vai runtime, qua hàm
      `report.record_host_check` (chủ hàm là vai NOLOGIN `host_reporter`, chỉ được INSERT vào bảng đó). **Script không nối DB, không đọc
      mật khẩu nào**; giờ và cỡ DB của dòng do chính DB lấy.
@@ -2811,26 +2817,39 @@ Thiết kế: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §7.7, §12 bước 14. Lead d
   <tên>`, vẫn ghi một dòng (`dry_run`).
 - **Đọc:**
   - stdout: `maintenance: written #<id> at <giờ DB>: the database <byte> bytes; removed N container(s)[; not measured: disk, docker]`;
-  - mỗi cảnh báo một dòng stderr: `maintenance: ALERT <urgent|warning> <disk|unmeasured>: …`. Ngưỡng ổ, đã trừ phần build cache BuildKit
-    lấy lại được: > 70 % cảnh báo, > 85 % gấp (`MaintenanceVerdict`, cùng chỗ với trang admin). Prod 26/11: 79,8 % (`df` in 80 %), trừ cache 44,5 %;
+  - mỗi cảnh báo một dòng stderr: `maintenance: ALERT <urgent|warning> <disk|disk_raw|unmeasured>: …`. Ngưỡng ổ, đã trừ phần build cache
+    BuildKit lấy lại được: > 70 % cảnh báo, > 85 % gấp; **và ổ thật (tính cả cache) > 90 % gấp** — BuildKit chỉ dọn cache quanh lần build,
+    nên một tuần không deploy thì ổ đầy trong khi con số đã trừ cache vẫn yên (soát đối kháng bước 14). Cùng chỗ với trang admin
+    (`MaintenanceVerdict`). Prod 26/11: 79,8 % (`df` in 80 %), trừ cache 44,5 %. Cache là của containerd (`/var/lib/containerd`), cùng
+    filesystem với `DockerRootDir` trên VPS này — tách ra ổ khác thì phép trừ phải đổi;
   - trong DB: `SELECT * FROM report.host_check ORDER BY id DESC LIMIT 7;` — trang admin "Bảo trì" (bước 15) đọc bảng này.
 - **Mã thoát:** 0 đã ghi, có cảnh báo hay không; 1 bỏ đêm vì khoá, hoặc không ghi được (worker không chạy, DB lỗi, câu trả lời lạ).
   Không có báo cáo thì trang "Bảo trì" đỏ sau 26 h.
 - **Quy ước nhãn:** container chụp hay thử một lần (`docker run`) thêm `--label platform.scratch=1`; nó tự đi sau 7 ngày kể từ lúc thoát.
   Container không nhãn thì dọn bằng tay.
 - **Lệnh worker** (script gọi; gọi tay khi cần): `docker exec -i platform-worker-1 dotnet Platform.Worker.dll host-report < report.json`.
-  Mã 0 đã ghi (một dòng JSON: `id`, `checked_at`, `db_bytes`, `alerts`); 4 không ghi gì — stdin rỗng (thiếu `-i`), JSON có trường lạ hay
-  thiếu trường, DB lỗi.
+  Mã 0 đã ghi (một dòng JSON: `id`, `checked_at`, `db_bytes`, `alerts`); 4 — không ghi gì (stdin rỗng: thiếu `-i`; JSON có trường lạ hay
+  thiếu trường: `refused, nothing written`; DB từ chối câu lệnh: `refused by the database, nothing written`), hoặc không có câu trả lời
+  (`could not tell whether the report was written`: có thể đã ghi — đêm sau ghi dòng của nó dù thế nào).
 - **Trang admin "Hệ thống › Bảo trì"** (bước 15, V513; kênh cảnh báo chủ chọn): `GET /api/admin/maintenance`, chỉ đọc bằng
-  `backoffice_app`, tự làm mới mỗi phút. Hiện: báo cáo máy mới nhất (ổ trừ cache và theo `df`, build cache, ảnh, volume), 14 đêm gần nhất,
-  cỡ DB và mức tăng mỗi ngày, lượt P7b, đối soát và dọn dữ liệu gần nhất. Mọi "cũ bao lâu" tính theo đồng hồ của DB. Cảnh báo
+  `backoffice_app`, tự làm mới mỗi phút; đọc hỏng thì thẻ đầu đỏ "Không đọc được" (không bao giờ giữ màu xanh của lần đọc trước). Hiện:
+  đêm mới nhất **không phải chạy thử** (ổ trừ cache và ổ thật, build cache, ảnh, volume), 14 báo cáo mới nhất (kể cả chạy thử, có ghi), cỡ
+  DB và mức tăng mỗi ngày, lượt P7b, đối soát, và lượt dọn **thật** gần nhất của mỗi bảng. Lượt chạy thử (của `maintenance.sh` hay của
+  `data-retention`) được liệt kê, **không được xét**: không làm mới đồng hồ "cũ", không che một lượt hỏng. Mọi "cũ bao lâu" tính theo đồng
+  hồ của DB; giờ hiện theo giờ VN. Ngưỡng do server gửi kèm (`MaintenanceVerdict.Thresholds`): trang không giữ số riêng. Cảnh báo
   (`MaintenanceVerdict.OfPage`, đỏ = cần xử lý ngay, vàng = cần xem):
-  - đỏ: không có báo cáo máy, hay báo cáo mới nhất cũ hơn **26 giờ** (cron, worker) · ổ trừ cache > 85 % · lượt nén P7b chưa xong sau
+  - đỏ: không có báo cáo máy, hay báo cáo mới nhất cũ hơn **26 giờ** (cron, worker) · ổ trừ cache > 85 % · ổ thật > 90 % · lượt nén P7b chưa xong sau
     1 giờ, hay không có lượt nào bắt đầu trong 26 giờ · đối soát không chạy được, không sạch, hay không có lượt nào trong **15 phút**;
-  - vàng: ổ trừ cache > 70 % · một nhóm không đo được · lượt dọn một bảng hỏng, hay không có lượt nào trong 26 giờ · DB tăng > 500 MB/ngày
-    (báo cáo mới nhất so với báo cáo cũ nhất trong 14 đêm cách nó ít nhất 20 giờ).
-  - Thử trên máy viết code: `npm run build` trong `backend/src/Platform.Admin/web`, rồi `node e2e/maintenance-admin-local.mjs` (DB riêng
-    trên cụm test, migrator thật, hai đêm ghi bằng `host-report` thật, Chrome mở trang thật; biến môi trường ở đầu tệp).
+  - vàng: ổ trừ cache > 70 % · một nhóm không đo được · lượt dọn một bảng hỏng, hay không có lượt thật nào trong 26 giờ · DB tăng > 500
+    MB/ngày (báo cáo mới nhất so với báo cáo **gần nhất** cách nó ít nhất 20 giờ — khoảng một ngày, để một đêm tăng vọt không bị chia đều
+    cho hai tuần).
+  - Chưa thấy được (giới hạn đã biết): lượt nén **xong một phần** (họ bàn bài dừng: `DonePartly`) chỉ có trong log worker — `compaction_run`
+    không có cột kết quả; lượt nén chết giữa chừng trông như đang chạy ("chưa xong" sau 1 giờ); đêm không có gì để nén không ghi lượt nào
+    nên cũng thành "không có lượt nén trong 26 giờ" (trên prod không xảy ra).
+  - Thử trên máy viết code: `dotnet build` (bộ chạy dùng DLL ở `bin/Debug/net10.0`), `npm run build` trong
+    `backend/src/Platform.Admin/web`, `npm ci` trong `e2e/`, rồi `node e2e/maintenance-admin-local.mjs` (DB riêng trên cụm test, migrator
+    thật — mật khẩu vai phải là của fixture test vì vai là của cả cụm —, hai đêm ghi bằng `host-report` thật, Chrome mở trang thật; biến môi
+    trường ở đầu tệp; mọi đường thoát tắt host và xoá DB).
 
 ### Bàn ảo Bầu Cua (gid 16, chủ dự án duyệt 2026-10-15/16)
 

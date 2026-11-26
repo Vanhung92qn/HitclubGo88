@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Npgsql;
 using Platform.Infrastructure.Persistence;
 
 namespace Platform.Infrastructure.Maintenance;
@@ -18,7 +19,8 @@ public static class HostReporting
     /// <summary>The report is written: its one line says the row.</summary>
     public const int Recorded = 0;
 
-    /// <summary>Arguments it takes none of, nothing (or not a report) on stdin, or a database it could not write to: nothing written.</summary>
+    /// <summary>Arguments it takes none of, nothing (or not a report) on stdin, a row the database refused — nothing written — or an answer
+    /// that never came, which leaves whether it was written not known (said so).</summary>
     public const int CouldNotRun = 4;
 
     public const string Usage = $"usage: {Name}   (no arguments: one JSON object on stdin, as deploy/scripts/maintenance.sh writes it — docker exec -i)";
@@ -39,11 +41,11 @@ public static class HostReporting
             return CouldNotRun;
         }
 
-        var buffer = new char[HostReports.MostBytes + 1];
+        var buffer = new char[HostReports.MostCharacters + 1];
         var read = await input.ReadBlockAsync(buffer, cancellationToken).ConfigureAwait(false);
-        if (read > HostReports.MostBytes)
+        if (read > HostReports.MostCharacters)
         {
-            await errors.WriteLineAsync($"{Name}: refused, nothing written: more than {HostReports.MostBytes} characters on stdin, not a night's report")
+            await errors.WriteLineAsync($"{Name}: refused, nothing written: more than {HostReports.MostCharacters} characters on stdin, not a night's report")
                 .ConfigureAwait(false);
             return CouldNotRun;
         }
@@ -59,13 +61,21 @@ public static class HostReporting
         {
             check = await store.RecordAsync(report, cancellationToken).ConfigureAwait(false);
         }
+        catch (PostgresException ex)
+        {
+            // The statement itself was refused: autocommit, nothing of it stays.
+            await errors.WriteLineAsync($"{Name}: refused by the database, nothing written: {DatabaseErrors.Describe(ex)}").ConfigureAwait(false);
+            return CouldNotRun;
+        }
         catch (Exception ex)
         {
-            await errors.WriteLineAsync($"{Name}: the report could not be written: {DatabaseErrors.Describe(ex)}").ConfigureAwait(false);
+            // No answer: the INSERT may have been sent and committed before the connection, the time or the cancellation ran out. Said as
+            // not known (CLAUDE.md §3.2, rule 10); the next night writes its own row, whatever became of this one.
+            await errors.WriteLineAsync($"{Name}: could not tell whether the report was written: {DatabaseErrors.Describe(ex)}").ConfigureAwait(false);
             return CouldNotRun;
         }
 
-        await output.WriteLineAsync(LineOf(check, report, MaintenanceVerdict.OfHost(report.Disk, report.Docker)).ToJsonString(Compact))
+        await output.WriteLineAsync(LineOf(check, report, MaintenanceVerdict.OfHost(report.Disk, report.Docker, report.ContainersListed)).ToJsonString(Compact))
             .ConfigureAwait(false);
         return Recorded;
     }

@@ -28,8 +28,8 @@ public sealed record MaintenanceFacts(
     IReadOnlyList<MaintenanceRetention> Retention,
     long? DbGrowthPerDay);
 
-/// <summary>The newest host report: when, and what it measured.</summary>
-public sealed record MaintenanceHost(DateTimeOffset CheckedAt, HostDisk? Disk, HostDocker? Docker);
+/// <summary>The newest host report: when, what it measured, and whether the labelled containers could be listed.</summary>
+public sealed record MaintenanceHost(DateTimeOffset CheckedAt, HostDisk? Disk, HostDocker? Docker, bool ContainersListed = true);
 
 /// <summary>The ledger compaction's newest run: not finished while <see cref="FinishedAt"/> is null.</summary>
 public sealed record MaintenanceCompaction(DateTimeOffset StartedAt, DateTimeOffset? FinishedAt);
@@ -39,6 +39,20 @@ public sealed record MaintenanceReconcile(DateTimeOffset RanAt, bool Clean, int 
 
 /// <summary>The data retention's newest pass of one table (its name as DataRetention.Families has it).</summary>
 public sealed record MaintenanceRetention(string Family, DateTimeOffset StartedAt, string? Failed);
+
+/// <summary>The thresholds as the page draws and words them — the server's own (<see cref="MaintenanceVerdict.Thresholds"/>), so a page
+/// never says one number while the verdict uses another.</summary>
+public sealed record MaintenanceThresholds(
+    double DiskWarningPercent,
+    double DiskUrgentPercent,
+    double DiskRawUrgentPercent,
+    double ReportStaleHours,
+    double CompactionStuckHours,
+    double CompactionStaleHours,
+    double ReconcileStaleMinutes,
+    double RetentionStaleHours,
+    long DbGrowthWarningBytesPerDay,
+    double GrowthLeastHours);
 
 /// <summary>
 /// The thresholds of the maintenance (docs/THIET-KE-VONG-DOI-DU-LIEU.md §7.7) — in one place, for the worker's <c>host-report</c> (what it
@@ -52,7 +66,15 @@ public static class MaintenanceVerdict
     /// <summary>The disk past this much full, the same way counted: worth doing something now.</summary>
     public const double DiskUrgentPercent = 85;
 
+    /// <summary>
+    /// The disk itself past this much full, the build cache counted as used: worth doing something now, whatever the cache could give back.
+    /// BuildKit collects its cache only around a build (docs/THIET-KE-VONG-DOI-DU-LIEU.md §2.3): a week without a deploy and the disk fills
+    /// while the percentage above, the cache taken off, still looks calm (the adversarial review of step 14, 2026-11-26).
+    /// </summary>
+    public const double DiskRawUrgentPercent = 90;
+
     public const string DiskKind = "disk";
+    public const string DiskRawKind = "disk_raw";
     public const string UnmeasuredKind = "unmeasured";
 
     /// <summary>
@@ -78,8 +100,14 @@ public static class MaintenanceVerdict
         return used * 100.0 / usable;
     }
 
-    /// <summary>What the host's numbers warn of: the disk past a threshold, and every group the script could not measure.</summary>
-    public static IReadOnlyList<MaintenanceAlert> OfHost(HostDisk? disk, HostDocker? docker)
+    /// <summary>How full the disk itself is, nothing taken off: used over used and free, as df counts it. Null when not measured.</summary>
+    public static double? RawDiskPercent(HostDisk? disk) => DiskPercent(disk, null);
+
+    /// <summary>
+    /// What the host's numbers warn of: the disk past a threshold (the cache taken off, and the disk itself), every group the script could
+    /// not measure, and the labelled containers it could not list (<paramref name="containersListed"/> false: none was removed).
+    /// </summary>
+    public static IReadOnlyList<MaintenanceAlert> OfHost(HostDisk? disk, HostDocker? docker, bool containersListed = true)
     {
         var alerts = new List<MaintenanceAlert>();
         if (DiskPercent(disk, docker) is { } percent)
@@ -90,13 +118,21 @@ public static class MaintenanceVerdict
             if (percent > DiskUrgentPercent)
             {
                 alerts.Add(new MaintenanceAlert(AlertLevel.Urgent, DiskKind,
-                    string.Create(CultureInfo.InvariantCulture, $"the disk is {percent:0.0} % full, {counted} (urgent above {DiskUrgentPercent} %)"), percent));
+                    string.Create(CultureInfo.InvariantCulture, $"the disk is {percent:0.0#} % full, {counted} (urgent above {DiskUrgentPercent} %)"), percent));
             }
             else if (percent > DiskWarningPercent)
             {
                 alerts.Add(new MaintenanceAlert(AlertLevel.Warning, DiskKind,
-                    string.Create(CultureInfo.InvariantCulture, $"the disk is {percent:0.0} % full, {counted} (a warning above {DiskWarningPercent} %)"), percent));
+                    string.Create(CultureInfo.InvariantCulture, $"the disk is {percent:0.0#} % full, {counted} (a warning above {DiskWarningPercent} %)"), percent));
             }
+        }
+
+        if (RawDiskPercent(disk) is { } raw && raw > DiskRawUrgentPercent)
+        {
+            alerts.Add(new MaintenanceAlert(AlertLevel.Urgent, DiskRawKind,
+                string.Create(CultureInfo.InvariantCulture,
+                    $"the disk itself is {raw:0.0#} % full, the build cache counted (urgent above {DiskRawUrgentPercent} %): BuildKit collects its cache only around a build"),
+                raw));
         }
 
         if (disk is null)
@@ -109,6 +145,13 @@ public static class MaintenanceVerdict
         {
             alerts.Add(new MaintenanceAlert(AlertLevel.Warning, UnmeasuredKind,
                 "docker system df could not be measured: images, volumes and the build cache are not known", Subject: HostReports.DockerGroup));
+        }
+
+        if (!containersListed)
+        {
+            alerts.Add(new MaintenanceAlert(AlertLevel.Warning, UnmeasuredKind,
+                "the labelled one-off containers could not be listed: none was removed, and whether any was due is not known",
+                Subject: HostReports.ContainersGroup));
         }
 
         return alerts;
@@ -148,9 +191,15 @@ public static class MaintenanceVerdict
     public const string RetentionStaleKind = "retention_stale";
     public const string DbGrowthKind = "db_growth";
 
+    /// <summary>The thresholds above, as a page is handed them.</summary>
+    public static MaintenanceThresholds Thresholds { get; } = new(
+        DiskWarningPercent, DiskUrgentPercent, DiskRawUrgentPercent, ReportStale.TotalHours, CompactionStuck.TotalHours, CompactionStale.TotalHours,
+        ReconcileStale.TotalMinutes, RetentionStale.TotalHours, DbGrowthWarningBytesPerDay, GrowthLeast.TotalHours);
+
     /// <summary>
-    /// How fast the database grows, in bytes a day: the newest report against the oldest one given that is at least
-    /// <see cref="GrowthLeast"/> older. Null when none is. <paramref name="newestFirst"/>: the reports, newest first.
+    /// How fast the database grows, in bytes a day: the newest report against the NEWEST one given that is at least <see cref="GrowthLeast"/>
+    /// older — about the last day, so one night's surge is not averaged away over two weeks (the review of step 15). Null when none is.
+    /// <paramref name="newestFirst"/>: the reports, newest first.
     /// </summary>
     public static long? GrowthPerDay(IReadOnlyList<(DateTimeOffset At, long Bytes)> newestFirst)
     {
@@ -167,8 +216,8 @@ public static class MaintenanceVerdict
             return null;
         }
 
-        var oldest = older[^1];
-        return (long)Math.Round((newest.Bytes - oldest.Bytes) / (newest.At - oldest.At).TotalDays);
+        var dayBefore = older[0];
+        return (long)Math.Round((newest.Bytes - dayBefore.Bytes) / (newest.At - dayBefore.At).TotalDays);
     }
 
     /// <summary>
@@ -195,7 +244,7 @@ public static class MaintenanceVerdict
                     string.Create(CultureInfo.InvariantCulture, $"the newest host report is {hours} h old (more than {ReportStale.TotalHours} h)"), Amount: hours));
             }
 
-            alerts.AddRange(OfHost(host.Disk, host.Docker));
+            alerts.AddRange(OfHost(host.Disk, host.Docker, host.ContainersListed));
         }
 
         if (facts.Compaction is not { } compaction)

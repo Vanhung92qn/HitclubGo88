@@ -86,6 +86,15 @@ class WorkerCommandsTests(unittest.TestCase):
         self.assertEqual(classes, sorted(worker_table().values()))
         self.assertEqual(27, len(classes))
 
+    def test_a_command_named_again_by_the_code_it_runs_is_named_alike(self):
+        # Two classes say these commands' names: the worker's (its table reads it) and the one that words the command's messages and
+        # its answer line. One word written twice is held alike here (the adversarial review of data lifecycle step 14).
+        for worker_class, other in (("DataRetentionCommand", "Platform.Infrastructure/Retention/RetentionCommand.cs"),
+                                    ("HostReportCommand", "Platform.Infrastructure/Maintenance/HostReporting.cs")):
+            source = (REPO / "backend" / "src" / other).read_text(encoding="utf-8")
+            names = re.findall(r'(?m)^\s*public const string Name = "([^"]+)";$', source)
+            self.assertEqual([command_name(worker_class)], names, other)
+
     def test_a_word_the_worker_does_not_know_is_refused_before_the_host_is_built(self):
         # Program.cs: the refusal returns before WebApplication.CreateBuilder — the host — is reached.
         program = (WORKER / "Program.cs").read_text(encoding="utf-8")

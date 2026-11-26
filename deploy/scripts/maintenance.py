@@ -11,9 +11,10 @@ worker's host-report reads, and the worker's answer read back as the night's lin
                                            those exited, labelled platform.scratch=1 and ended more than 7 days before NOW (seconds
                                            since the epoch), as "ID NAME" lines — told again here, not only by the filter docker ps was
                                            asked with: no other container is ever removed
-  maintenance.py report DRY DISK DOCKER REMOVED REVISION
-                                           the one JSON object: DRY true|false, DISK and DOCKER the objects above or "-" (not measured),
-                                           REMOVED a file of names, a line each, REVISION a commit or "-"
+  maintenance.py report DRY LISTED DISK DOCKER REMOVED REVISION
+                                           the one JSON object: DRY true|false, LISTED true|false (the labelled containers could be
+                                           listed and read), DISK and DOCKER the objects above or "-" (not measured), REMOVED a file of
+                                           names, a line each, REVISION a commit or "-"
   maintenance.py answer FILE               the worker's one line read back: what was written on stdout, each alert a line on stderr; exit 1
                                            when it is not host-report's own answer
 """
@@ -112,12 +113,16 @@ def due(now, text):
     return chosen[:MOST_REMOVED]
 
 
-def report(dry_run, disk_word, docker_word, removed_text, revision):
+def report(dry_run, listed, disk_word, docker_word, removed_text, revision):
     if dry_run not in ("true", "false"):
         raise Refused("dry run is true or false, not %r" % dry_run)
+    if listed not in ("true", "false"):
+        raise Refused("listed is true or false, not %r" % listed)
     removed = [line.strip() for line in removed_text.splitlines() if line.strip()]
     if len(removed) > MOST_REMOVED or not all(NAME.match(name) for name in removed):
         raise Refused("the removed containers are at most %d names" % MOST_REMOVED)
+    if listed == "false" and removed:
+        raise Refused("containers removed though the labelled containers could not be listed")
     if revision != "-" and not COMMIT.match(revision):
         raise Refused("%r is not a commit" % revision)
     return {
@@ -125,6 +130,7 @@ def report(dry_run, disk_word, docker_word, removed_text, revision):
         "disk": None if disk_word == "-" else json.loads(disk_word),
         "docker": None if docker_word == "-" else json.loads(docker_word),
         "removed": removed,
+        "listed": listed == "true",
         "revision": None if revision == "-" else revision,
     }
 
@@ -157,8 +163,8 @@ def main(arguments):
         elif arguments[:1] == ["due"] and len(arguments) == 3 and arguments[1].isdigit():
             for line in due(int(arguments[1]), open(arguments[2], encoding="utf-8").read()):
                 print(line)
-        elif arguments[:1] == ["report"] and len(arguments) == 6:
-            print(json.dumps(report(arguments[1], arguments[2], arguments[3], open(arguments[4], encoding="utf-8").read(), arguments[5])))
+        elif arguments[:1] == ["report"] and len(arguments) == 7:
+            print(json.dumps(report(arguments[1], arguments[2], arguments[3], arguments[4], open(arguments[5], encoding="utf-8").read(), arguments[6])))
         elif arguments[:1] == ["answer"] and len(arguments) == 2:
             said, alerts = answer(open(arguments[1], encoding="utf-8").read())
             for line in said:

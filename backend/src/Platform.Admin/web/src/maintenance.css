@@ -82,6 +82,7 @@
 .mt-gauge-net.warning { background: linear-gradient(90deg, color-mix(in srgb, var(--mt-warn) 70%, transparent), var(--mt-warn)); }
 .mt-gauge-net.urgent { background: linear-gradient(90deg, color-mix(in srgb, var(--danger) 70%, transparent), var(--danger)); }
 .mt-mark { position: absolute; top: 0; bottom: 0; width: 2px; background: color-mix(in srgb, var(--text) 45%, transparent); }
+.mt-mark.raw { background: var(--danger); }
 .mt-scale { display: flex; justify-content: space-between; font-size: .7rem; color: var(--text-faint); font-variant-numeric: tabular-nums; }
 .mt-big { font-size: 1.6rem; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .mt-big small { font-size: .85rem; font-weight: 600; color: var(--text-muted); margin-left: .35rem; letter-spacing: 0; }

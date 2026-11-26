@@ -80,6 +80,53 @@ public sealed class MaintenanceEndpointTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task A_dry_run_is_shown_but_neither_restarts_a_clock_nor_hides_a_failure()
+    {
+        var db = await fixture.CreateDatabaseAsync();
+        await SeedCalmAsync(db);
+        await ExecuteAsync(db,
+            """
+            UPDATE report.host_check SET checked_at = clock_timestamp() - interval '27 hours' WHERE id = (SELECT max(id) FROM report.host_check);
+            INSERT INTO report.host_check (checked_at, dry_run, disk_bytes, disk_used_bytes, disk_free_bytes, images_bytes, containers_bytes,
+                                           volumes_bytes, build_cache_bytes, build_cache_reclaimable_bytes, db_bytes, removed, unmeasured)
+            VALUES (clock_timestamp() - interval '5 minutes', true, 92487929856, 73748566016, 18722586624, 1, 1, 1, 1, 0, 5390000000, '{}', '{}');
+            UPDATE report.retention_run SET failed = 'timeout' WHERE family = 'live_round';
+            INSERT INTO report.retention_run (family, dry_run, cutoff, rows, batches, started_at, finished_at, ran_by)
+            VALUES ('live_round', true, clock_timestamp() - interval '30 days', 40, 0, clock_timestamp() - interval '1 minute', clock_timestamp(), 'hung');
+            """);
+        await using var admin = new AdminOverDatabase(db, new FakeTimeProvider(DateTimeOffset.UtcNow));
+        using var client = await admin.SignedInAsync(Ct);
+
+        using var view = await ReadAsync(client);
+        var root = view.RootElement;
+        var alerts = root.GetProperty("alerts").EnumerateArray().Select(a => (a.GetProperty("kind").GetString(), a.GetProperty("subject").GetString())).ToList();
+
+        // The night judged is the newest real one, 27 hours old; the dry run 5 minutes old is listed, first among the reports.
+        Assert.Contains(("stale_report", null), alerts);
+        Assert.False(root.GetProperty("host").GetProperty("dryRun").GetBoolean());
+        Assert.True(root.GetProperty("hosts")[0].GetProperty("dryRun").GetBoolean());
+        // live_round's real pass failed; a dry run since does not hide it.
+        Assert.Contains(("retention_failed", "live_round"), alerts);
+        Assert.Equal("timeout", root.GetProperty("retention").EnumerateArray().Single(r => r.GetProperty("family").GetString() == "live_round").GetProperty("failed").GetString());
+    }
+
+    [Fact]
+    public async Task The_page_is_handed_the_thresholds_and_the_retention_tables_it_words()
+    {
+        await using var admin = new AdminOverDatabase(await fixture.CreateDatabaseAsync(), new FakeTimeProvider(DateTimeOffset.UtcNow));
+        using var client = await admin.SignedInAsync(Ct);
+
+        using var view = await ReadAsync(client);
+        var thresholds = view.RootElement.GetProperty("thresholds");
+
+        Assert.Equal((70.0, 85.0, 90.0), (thresholds.GetProperty("diskWarningPercent").GetDouble(), thresholds.GetProperty("diskUrgentPercent").GetDouble(),
+            thresholds.GetProperty("diskRawUrgentPercent").GetDouble()));
+        Assert.Equal((26.0, 15.0, 500_000_000L), (thresholds.GetProperty("reportStaleHours").GetDouble(), thresholds.GetProperty("reconcileStaleMinutes").GetDouble(),
+            thresholds.GetProperty("dbGrowthWarningBytesPerDay").GetInt64()));
+        Assert.Equal(["chat_message", "live_round", "lode_sheet_fetch"], view.RootElement.GetProperty("retentionFamilies").EnumerateArray().Select(f => f.GetString()));
+    }
+
+    [Fact]
     public async Task A_full_disk_and_a_reconciliation_that_is_not_clean_are_urgent()
     {
         var db = await fixture.CreateDatabaseAsync();

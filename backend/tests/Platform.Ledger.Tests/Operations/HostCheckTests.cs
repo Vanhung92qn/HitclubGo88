@@ -29,7 +29,7 @@ public sealed class HostCheckTests(PostgresFixture fixture)
         {"dry_run": false, "disk": {"bytes": 92487929856, "used_bytes": 73748566016, "free_bytes": 18722586624},
          "docker": {"images_bytes": 10410000000, "containers_bytes": 168600000, "volumes_bytes": 6040000000, "build_cache_bytes": 39970000000,
                     "build_cache_reclaimable_bytes": 32600000000},
-         "removed": ["sport-cap"], "revision": "0123456789abcdef0123456789abcdef01234567"}
+         "removed": ["sport-cap"], "listed": true, "revision": "0123456789abcdef0123456789abcdef01234567"}
         """;
 
     /// <summary>The same night with the disk 90 % full and no build cache to give back (tools/test_maintenance.py's numbers).</summary>
@@ -37,7 +37,7 @@ public sealed class HostCheckTests(PostgresFixture fixture)
         {"dry_run": false, "disk": {"bytes": 100000000000, "used_bytes": 90000000000, "free_bytes": 10000000000},
          "docker": {"images_bytes": 10410000000, "containers_bytes": 168600000, "volumes_bytes": 6040000000, "build_cache_bytes": 39970000000,
                     "build_cache_reclaimable_bytes": 0},
-         "removed": [], "revision": null}
+         "removed": [], "listed": true, "revision": null}
         """;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -246,10 +246,54 @@ public sealed class HostCheckTests(PostgresFixture fixture)
             $"SELECT count(*) FROM report.host_check WHERE id = {root.GetProperty("id").GetInt64()} AND disk_used_bytes = 90000000000"));
     }
 
+    [Fact]
+    public async Task A_night_whose_labelled_containers_could_not_be_listed_is_written_as_not_listed_and_removes_none()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var (code, output, _) = await RunAsync(db, [], ProductionNight.Replace("\"removed\": [\"sport-cap\"], \"listed\": true", "\"removed\": [], \"listed\": false", StringComparison.Ordinal));
+
+        Assert.Equal(HostReporting.Recorded, code);
+        using var answer = JsonDocument.Parse(output);
+        var alert = Assert.Single(answer.RootElement.GetProperty("alerts").EnumerateArray());
+        Assert.Equal(("warning", "unmeasured"), (alert.GetProperty("level").GetString(), alert.GetProperty("kind").GetString()));
+        Assert.Equal(1L, await db.ScalarAsync<long>(
+            "SELECT count(*) FROM report.host_check WHERE unmeasured = ARRAY['containers'] AND cardinality(removed) = 0 AND disk_bytes IS NOT NULL"));
+        // Not listed, yet containers named as removed: the database refuses it as the reader does.
+        await using var both = db.App.CreateCommand(
+            "SELECT report.record_host_check(false, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '{sport-cap}', '{disk,docker,containers}', NULL)");
+        Assert.Equal("23514", (await Assert.ThrowsAsync<PostgresException>(() => both.ExecuteNonQueryAsync(Ct))).SqlState);
+        await using var twice = db.App.CreateCommand(
+            "SELECT report.record_host_check(false, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '{}', '{disk,docker,containers,containers}', NULL)");
+        Assert.Equal("23514", (await Assert.ThrowsAsync<PostgresException>(() => twice.ExecuteNonQueryAsync(Ct))).SqlState);
+    }
+
+    [Fact]
+    public async Task Host_report_says_a_refusal_wrote_nothing_and_a_missing_answer_left_it_not_known()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        // The admin host's role may not EXECUTE the function: the statement is refused, nothing of it stays.
+        await using (var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString)))
+        {
+            var (code, _, errors) = await RunAsync(backoffice, [], ProductionNight);
+            Assert.Equal(HostReporting.CouldNotRun, code);
+            Assert.StartsWith("host-report: refused by the database, nothing written:", errors, StringComparison.Ordinal);
+        }
+
+        // No database answers at all: whether it was written is not known, and said so.
+        await using (var nowhere = NpgsqlDataSource.Create("Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none;Timeout=2"))
+        {
+            var (code, _, errors) = await RunAsync(nowhere, [], ProductionNight);
+            Assert.Equal(HostReporting.CouldNotRun, code);
+            Assert.StartsWith("host-report: could not tell whether the report was written:", errors, StringComparison.Ordinal);
+        }
+
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM report.host_check"));
+    }
+
     [Theory]
     [InlineData("", "nothing was handed over on stdin (a docker exec without -i?)")]
     [InlineData("   \n", "nothing was handed over on stdin (a docker exec without -i?)")]
-    [InlineData("{\"dry_run\": false}", "the report lacks disk, docker, removed, revision")]
+    [InlineData("{\"dry_run\": false}", "the report lacks disk, docker, removed, listed, revision")]
     [InlineData("[1, 2]", "the report is a JSON object")]
     public async Task Host_report_writes_nothing_of_what_is_no_night(string stdin, string said)
     {
@@ -267,22 +311,24 @@ public sealed class HostCheckTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         Assert.Equal(HostReporting.CouldNotRun, (await RunAsync(db, ["--dry-run"], ProductionNight)).Code);
-        var (code, _, errors) = await RunAsync(db, [], ProductionNight + new string(' ', HostReports.MostBytes));
+        var (code, _, errors) = await RunAsync(db, [], ProductionNight + new string(' ', HostReports.MostCharacters));
         Assert.Equal(HostReporting.CouldNotRun, code);
         Assert.Contains("more than 65536 characters on stdin", errors, StringComparison.Ordinal);
         Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM report.host_check"));
     }
 
     [Theory]
-    [InlineData("""{"dry_run": "no", "disk": null, "docker": null, "removed": [], "revision": null}""", "dry_run is true or false")]
-    [InlineData("""{"dry_run": false, "disk": null, "docker": null, "removed": [], "revision": null, "db_bytes": 1}""", "db_bytes is not one of its fields")]
-    [InlineData("""{"dry_run": false, "disk": {"bytes": 10, "used_bytes": -1, "free_bytes": 1}, "docker": null, "removed": [], "revision": null}""", "used_bytes is a whole number")]
-    [InlineData("""{"dry_run": false, "disk": {"bytes": 10, "used_bytes": 1.5, "free_bytes": 1}, "docker": null, "removed": [], "revision": null}""", "used_bytes is a whole number")]
-    [InlineData("""{"dry_run": false, "disk": {"bytes": 9223372036854775807, "used_bytes": 9223372036854775807, "free_bytes": 1}, "docker": null, "removed": [], "revision": null}""", "do not fit in 9223372036854775807 bytes")]
-    [InlineData("""{"dry_run": false, "disk": null, "docker": {"images_bytes": 1, "containers_bytes": 1, "volumes_bytes": 1, "build_cache_bytes": 5, "build_cache_reclaimable_bytes": 6}, "removed": [], "revision": null}""", "6 bytes of the build cache to give back out of 5")]
-    [InlineData("""{"dry_run": false, "disk": null, "docker": null, "removed": ["../etc"], "revision": null}""", "not a container's name")]
-    [InlineData("""{"dry_run": false, "disk": null, "docker": null, "removed": [], "revision": "HEAD"}""", "revision is a commit")]
-    [InlineData("""{"dry_run": false, "dry_run": true, "disk": null, "docker": null, "removed": [], "revision": null}""", "comes twice")]
+    [InlineData("""{"dry_run": "no", "disk": null, "docker": null, "removed": [], "listed": true, "revision": null}""", "dry_run is true or false")]
+    [InlineData("""{"dry_run": false, "disk": null, "docker": null, "removed": [], "listed": true, "revision": null, "db_bytes": 1}""", "db_bytes is not one of its fields")]
+    [InlineData("""{"dry_run": false, "disk": {"bytes": 10, "used_bytes": -1, "free_bytes": 1}, "docker": null, "removed": [], "listed": true, "revision": null}""", "used_bytes is a whole number")]
+    [InlineData("""{"dry_run": false, "disk": {"bytes": 10, "used_bytes": 1.5, "free_bytes": 1}, "docker": null, "removed": [], "listed": true, "revision": null}""", "used_bytes is a whole number")]
+    [InlineData("""{"dry_run": false, "disk": {"bytes": 9223372036854775807, "used_bytes": 9223372036854775807, "free_bytes": 1}, "docker": null, "removed": [], "listed": true, "revision": null}""", "do not fit in 9223372036854775807 bytes")]
+    [InlineData("""{"dry_run": false, "disk": null, "docker": {"images_bytes": 1, "containers_bytes": 1, "volumes_bytes": 1, "build_cache_bytes": 5, "build_cache_reclaimable_bytes": 6}, "removed": [], "listed": true, "revision": null}""", "6 bytes of the build cache to give back out of 5")]
+    [InlineData("""{"dry_run": false, "disk": null, "docker": null, "removed": ["../etc"], "listed": true, "revision": null}""", "not a container's name")]
+    [InlineData("""{"dry_run": false, "disk": null, "docker": null, "removed": [], "listed": true, "revision": "HEAD"}""", "revision is a commit")]
+    [InlineData("""{"dry_run": false, "dry_run": true, "disk": null, "docker": null, "removed": [], "listed": true, "revision": null}""", "comes twice")]
+    [InlineData("""{"dry_run": false, "disk": null, "docker": null, "removed": [], "listed": "no", "revision": null}""", "listed is true or false")]
+    [InlineData("""{"dry_run": false, "disk": null, "docker": null, "removed": ["sport-cap"], "listed": false, "revision": null}""", "though the labelled containers could not be listed")]
     public void A_report_is_read_strictly_or_refused_with_why(string text, string said)
     {
         Assert.Null(HostReports.Read(text, out var refusal));
@@ -302,13 +348,22 @@ public sealed class HostCheckTests(PostgresFixture fixture)
         // Production on 2026-11-26: 79.8 % by df's numbers (it prints 80 %), 44.5 % once the 32.6 GB BuildKit can give back are not counted.
         Assert.Empty(MaintenanceVerdict.OfHost(new HostDisk(92487929856, 73748566016, 18722586624), new HostDocker(0, 0, 0, 39970000000, 32600000000)));
         Assert.Equal(44.5, Math.Round(MaintenanceVerdict.DiskPercent(new HostDisk(92487929856, 73748566016, 18722586624), new HostDocker(0, 0, 0, 39970000000, 32600000000))!.Value, 1));
-        Assert.Equal(AlertLevel.Urgent, Assert.Single(MaintenanceVerdict.OfHost(Disk(951), Docker(100))).Level);
-        Assert.Empty(MaintenanceVerdict.OfHost(Disk(951), Docker(300)));
+        Assert.Equal(AlertLevel.Urgent, MaintenanceVerdict.OfHost(Disk(951), Docker(100))[0].Level);
+        // The disk itself past 90 %: urgent whatever the cache could give back — BuildKit collects it only around a build (the review).
+        Assert.Empty(MaintenanceVerdict.OfHost(Disk(900), Docker(300)));
+        var raw = Assert.Single(MaintenanceVerdict.OfHost(Disk(901), Docker(300)));
+        Assert.Equal((AlertLevel.Urgent, MaintenanceVerdict.DiskRawKind), (raw.Level, raw.Kind));
+        Assert.Equal([MaintenanceVerdict.DiskKind, MaintenanceVerdict.DiskRawKind], MaintenanceVerdict.OfHost(Disk(951), Docker(100)).Select(a => a.Kind));
         // Docker not measured: the cache counts as used — the louder answer — and that it was not measured is said.
         var unmeasured = MaintenanceVerdict.OfHost(Disk(900), null);
         Assert.Equal([AlertLevel.Urgent, AlertLevel.Warning], unmeasured.Select(a => a.Level));
         Assert.Equal([MaintenanceVerdict.DiskKind, MaintenanceVerdict.UnmeasuredKind], unmeasured.Select(a => a.Kind));
         Assert.Equal(MaintenanceVerdict.UnmeasuredKind, Assert.Single(MaintenanceVerdict.OfHost(null, Docker(0))).Kind);
+        // The labelled containers not listed: a warning of its own.
+        var notListed = Assert.Single(MaintenanceVerdict.OfHost(Disk(500), Docker(0), containersListed: false));
+        Assert.Equal((AlertLevel.Warning, MaintenanceVerdict.UnmeasuredKind, HostReports.ContainersGroup), (notListed.Level, notListed.Kind, notListed.Subject));
+        // 85.04 % reads as more than 85, not "85.0".
+        Assert.Contains("85.04 % full", MaintenanceVerdict.OfHost(new HostDisk(10_000, 8_504, 1_496), Docker(0))[0].Words, StringComparison.Ordinal);
     }
 
     private static async Task ExecuteAsync(NpgsqlDataSource source, string sql)
@@ -317,12 +372,15 @@ public sealed class HostCheckTests(PostgresFixture fixture)
         await command.ExecuteNonQueryAsync(Ct);
     }
 
-    private static async Task<(int Code, string Output, string Errors)> RunAsync(TestDatabase db, string[] arguments, string stdin)
+    private static Task<(int Code, string Output, string Errors)> RunAsync(TestDatabase db, string[] arguments, string stdin) =>
+        RunAsync(db.App, arguments, stdin);
+
+    private static async Task<(int Code, string Output, string Errors)> RunAsync(NpgsqlDataSource source, string[] arguments, string stdin)
     {
         using var input = new StringReader(stdin);
         await using var output = new StringWriter();
         await using var errors = new StringWriter();
-        var code = await HostReporting.RunAsync(new HostCheckStore(db.App), arguments, input, output, errors, Ct);
+        var code = await HostReporting.RunAsync(new HostCheckStore(source), arguments, input, output, errors, Ct);
         return (code, output.ToString(), errors.ToString());
     }
 

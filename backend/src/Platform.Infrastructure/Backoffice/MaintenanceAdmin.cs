@@ -1,6 +1,7 @@
 using System.Data;
 using Npgsql;
 using Platform.Infrastructure.Maintenance;
+using Platform.Infrastructure.Retention;
 
 namespace Platform.Infrastructure.Backoffice;
 
@@ -37,7 +38,9 @@ public sealed record MaintenanceAlertLine(string Level, string Kind, string? Sub
 
 /// <summary>
 /// Hệ thống › Bảo trì as the page reads it (docs/THIET-KE-VONG-DOI-DU-LIEU.md §7.7, step 15): the database's clock and size, the newest
-/// host reports, the newest compaction, reconciliation and retention runs, and what <see cref="MaintenanceVerdict.OfPage"/> warns of.
+/// night's report (a dry run is not a night: <see cref="Host"/> is the newest one that is not) and the newest reports of any kind, the
+/// newest compaction and reconciliation, the newest real pass of each retention table (<see cref="RetentionFamilies"/>: the tables it
+/// keeps), the thresholds, and what <see cref="MaintenanceVerdict.OfPage"/> warns of.
 /// </summary>
 public sealed record MaintenanceView(
     DateTimeOffset Now,
@@ -48,12 +51,15 @@ public sealed record MaintenanceView(
     CompactionRunGlance? Compaction,
     ReconcileRunGlance? Reconcile,
     IReadOnlyList<RetentionRunGlance> Retention,
+    IReadOnlyList<string> RetentionFamilies,
+    MaintenanceThresholds Thresholds,
     IReadOnlyList<MaintenanceAlertLine> Alerts);
 
 /// <summary>
 /// The admin's page "Bảo trì" (step 15): read as backoffice_app — report.host_check (V512), report.reconcile_run (V212),
 /// report.retention_run and ledger.compaction_run (V513) — in one snapshot, every age told from the database's own clock, as every row
-/// of these tables was stamped by it.
+/// of these tables was stamped by it. A dry run — of the maintenance or of a retention pass — is shown, never judged: it neither restarts
+/// a clock nor hides a failure (the review of step 15).
 /// </summary>
 public sealed class MaintenanceAdmin(NpgsqlDataSource dataSource)
 {
@@ -88,6 +94,21 @@ public sealed class MaintenanceAdmin(NpgsqlDataSource dataSource)
             HostOf,
             cancellationToken).ConfigureAwait(false);
 
+        // The newest night that was not a dry run: what the staleness and the numbers are judged on.
+        var night = hosts.FirstOrDefault(h => !h.DryRun) ?? (await ReadAsync(
+            connection, transaction,
+            """
+            SELECT h.id, h.checked_at, h.dry_run, h.disk_bytes, h.disk_used_bytes, h.disk_free_bytes, h.images_bytes, h.containers_bytes,
+                   h.volumes_bytes, h.build_cache_bytes, h.build_cache_reclaimable_bytes, h.db_bytes, h.removed, h.unmeasured, h.revision
+              FROM report.host_check AS h
+             WHERE NOT h.dry_run
+             ORDER BY h.id DESC
+             LIMIT 1
+            """,
+            null,
+            HostOf,
+            cancellationToken).ConfigureAwait(false)).FirstOrDefault();
+
         var compaction = (await ReadAsync(
             connection, transaction,
             """
@@ -116,12 +137,13 @@ public sealed class MaintenanceAdmin(NpgsqlDataSource dataSource)
                 reader.IsDBNull(5) ? null : reader.GetString(5)),
             cancellationToken).ConfigureAwait(false)).FirstOrDefault();
 
-        // The newest pass of each table: a handful of rows a day.
+        // The newest real pass of each table — a dry run counts, it does not delete: a handful of rows a day.
         var retention = await ReadAsync(
             connection, transaction,
             """
             SELECT DISTINCT ON (r.family) r.family, r.dry_run, r.rows, r.started_at, r.finished_at, r.ran_by, r.failed
               FROM report.retention_run AS r
+             WHERE NOT r.dry_run
              ORDER BY r.family, r.id DESC
             """,
             null,
@@ -132,19 +154,21 @@ public sealed class MaintenanceAdmin(NpgsqlDataSource dataSource)
 
         await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
 
-        var host = hosts.FirstOrDefault();
+        var host = night;
         var growth = MaintenanceVerdict.GrowthPerDay([.. hosts.Select(h => (h.CheckedAt, h.DbBytes))]);
         var alerts = MaintenanceVerdict.OfPage(new MaintenanceFacts(
             now,
-            host is null ? null : new MaintenanceHost(host.CheckedAt, DiskOf(host), DockerOf(host)),
+            host is null ? null : new MaintenanceHost(host.CheckedAt, DiskOf(host), DockerOf(host), !host.Unmeasured.Contains(HostReports.ContainersGroup)),
             compaction is null ? null : new MaintenanceCompaction(compaction.StartedAt, compaction.FinishedAt),
             reconcile is null ? null : new MaintenanceReconcile(reconcile.RanAt, reconcile.Clean, reconcile.Violations, reconcile.Failed),
             [.. retention.Select(r => new MaintenanceRetention(r.Family, r.StartedAt, r.Failed))],
             growth));
+        // Two decimals: 85.04 % is past 85, and reads so (the review of step 15).
         return new MaintenanceView(
-            now, host, hosts, dbBytes, growth, compaction, reconcile, retention,
+            now, host, hosts, dbBytes, growth, compaction, reconcile, retention, [.. DataRetention.Families.Select(f => f.Name)],
+            MaintenanceVerdict.Thresholds,
             [.. alerts.Select(a => new MaintenanceAlertLine(a.Level == AlertLevel.Urgent ? "urgent" : "warning", a.Kind, a.Subject,
-                a.Percent is { } p ? Math.Round(p, 1) : null, a.Amount, a.Words))]);
+                a.Percent is { } p ? Math.Round(p, 2) : null, a.Amount is { } amount ? Math.Round(amount, 2) : null, a.Words))]);
     }
 
     private static HostCheckLine HostOf(NpgsqlDataReader reader)
@@ -154,7 +178,7 @@ public sealed class MaintenanceAdmin(NpgsqlDataSource dataSource)
             reader.GetInt64(0), reader.GetFieldValue<DateTimeOffset>(1), reader.GetBoolean(2), Bytes(3), Bytes(4), Bytes(5), Bytes(6), Bytes(7),
             Bytes(8), Bytes(9), Bytes(10), reader.GetInt64(11), reader.GetFieldValue<string[]>(12), reader.GetFieldValue<string[]>(13),
             reader.IsDBNull(14) ? null : reader.GetString(14), null);
-        return line with { DiskPercent = MaintenanceVerdict.DiskPercent(DiskOf(line), DockerOf(line)) is { } percent ? Math.Round(percent, 1) : null };
+        return line with { DiskPercent = MaintenanceVerdict.DiskPercent(DiskOf(line), DockerOf(line)) is { } percent ? Math.Round(percent, 2) : null };
     }
 
     private static HostDisk? DiskOf(HostCheckLine line) =>
