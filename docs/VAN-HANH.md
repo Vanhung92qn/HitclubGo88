@@ -2813,10 +2813,12 @@ Thiết kế: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §7.7, §12 bước 14. Lead d
   0 21 * * * cd /opt/platform && bash deploy/scripts/maintenance.sh platform >> /home/deploy/deploy-state/maintenance.log 2>&1
   ```
   Vài dòng mỗi đêm: không cần xoay log. **Tắt:** xoá dòng cron.
+  **Từ lúc deploy V512–V513 tới lượt chạy THẬT đầu tiên**, trang "Bảo trì" đỏ "không có báo cáo máy" (`no_report`) — lượt `--dry-run`
+  được liệt kê nhưng không tính. Đỏ đó là đúng; muốn hết sớm thì sau lượt thử chạy tay một lượt thật, không thì chờ cron đêm đó.
 - **Chạy tay, thử trước:** `cd /opt/platform && bash deploy/scripts/maintenance.sh platform --dry-run` — không xoá gì, in `would remove
   <tên>`, vẫn ghi một dòng (`dry_run`).
 - **Đọc:**
-  - stdout: `maintenance: written #<id> at <giờ DB>: the database <byte> bytes; removed N container(s)[; not measured: disk, docker]`;
+  - stdout: `maintenance: written #<id> at <giờ DB>: the database <byte> bytes; removed N container(s)[; not measured: disk, docker, containers]`;
   - mỗi cảnh báo một dòng stderr: `maintenance: ALERT <urgent|warning> <disk|disk_raw|unmeasured>: …`. Ngưỡng ổ, đã trừ phần build cache
     BuildKit lấy lại được: > 70 % cảnh báo, > 85 % gấp; **và ổ thật (tính cả cache) > 90 % gấp** — BuildKit chỉ dọn cache quanh lần build,
     nên một tuần không deploy thì ổ đầy trong khi con số đã trừ cache vẫn yên (soát đối kháng bước 14). Cùng chỗ với trang admin
