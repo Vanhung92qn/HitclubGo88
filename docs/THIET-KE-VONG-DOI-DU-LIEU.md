@@ -998,10 +998,38 @@ dõi (§13.3).
     đường của prod và đọc mọi bút toán ví bàn (48.000); ở 10× đọc ×8,5 (408.000); buffer câu cũ ≥ 4 lần câu mới (192 nghìn so với 36,3
     nghìn; 372 nghìn so với 36,3 nghìn); câu mới đọc ≤ 16.000 bút toán ở cả hai cỡ, buffer phẳng, mọi Aggregate/Materialize chạy 1 lần.
     Bỏ `LATERAL` ⇒ câu mới là câu cũ ⇒ đỏ.
-- **Vế `rounds`:** để nguyên (lead 26/11). Đề xuất riêng trong báo cáo cuối của làn.
-- **Sau deploy (lead):** cả kiểm tra ~2,5–3,5 s (vế transfers ~1,8 s + vế rounds ~1,2 s) — VẪN > 1 s cho tới khi vế rounds được sửa: đã
-  biết, không phải lật mới. Rào còn chạy ⇔ `EXPLAIN` của câu không còn `transaction_pkey` dò từng bút toán. `pg_stat_statements` (câu mới có
-  queryid mới: `query LIKE '%CROSS JOIN LATERAL (SELECT en.account_id, en.amount%'`) trung bình < 4 s; đối soát vẫn sạch.
+- **Sau deploy β (lead, 26/11, 4 lượt):** 4.846 / 4.097 / 4.012 / 4.016 ms; `pg_stat_statements` trung bình 4.241 ms — cao hơn ước 2,5–3,5 s
+  và chạm ngưỡng 4 s lead đặt ⇒ làn đo phần chênh (dưới).
+- **Vế `rounds` — phần chênh ~1 s (đo prod 26/11, chỉ đọc, thiết lập của lượt đối soát):**
+  - cả câu (TIMING OFF) 4.183 ms, 8,17 triệu buffer: transfers ~1,8 s (đo riêng 1.622 ms, cache ấm; trong cả câu thêm ~0,2 s đọc đĩa) +
+    rounds ~2,1 s (đo riêng 1.047 ms);
+  - vì sao: trong cả câu CTE `sitting` được dùng hai lần (rounds và money), nên bị **materialize** — tính một lần, lập kế hoạch theo ước
+    lượng. `card_game` (7 dòng) chưa từng được VACUUM hay ANALYZE (`reltuples` −1: planner coi như 10 trang, ~2.550 game, 1/200 khớp ⇒ ước
+    13 game ví bàn) ⇒ ước 2.944 lần ngồi đã kết, thật 246.075. Planner đi từ TỪNG lần ngồi: 246.075 lần dò `card_round` theo bàn
+    (`ix_card_round_table`), mỗi lần đọc ~16 ván rồi bỏ 15 — 4,23 triệu buffer, một tiến trình (CTE Scan không song song). Vế rounds
+    ~2,1 s là tính theo hiệu (cả câu chạy TIMING OFF);
+  - lần VACUUM đầu của `card_game` (chống wraparound, sẽ đến) đặt `reltuples` = 7 ⇒ ước lượng đổi, kế hoạch có thể đổi. Rào vẫn đúng: mỗi
+    chỗ dùng tự lập kế hoạch;
+  - đo riêng (CTE dùng một lần ⇒ được inline): planner đi từ 33.570 bàn ví bàn, có worker song song;
+  - chỉ mục `card_seat` (phương án (a) cũ) KHÔNG giúp: kế hoạch của cả câu dò `card_round`, không dò `card_seat`.
+- **Quyết (lead 27/11): `sitting AS NOT MATERIALIZED`** — chỉ đổi câu, không DDL. Prod cùng thiết lập: **2.882 ms** (từ 4.183 ms), vế rounds
+  đi như khi đo riêng. Giá: phép nối lần ngồi chạy cho từng chỗ dùng (~290 nghìn buffer trên prod). Vẫn > 1 s (mốc §13.3): vế transfers 1,6–1,8 s là giá đã
+  chọn (β).
+- **Bài vế rounds** (`CardSittingPaidBackCheckTests`):
+  - *tương đương:* câu trước khi inline, nguyên văn tại `5fd4814f` (`CardSittingPaidBackBeforeInlining`, kể cả hai dòng chú thích SQL, kiểm
+    bằng dựng lại từ `git show`), câu trước rào (`ea587dd3`) và câu mới trả CÙNG 4 dòng vi phạm ở trên. Thêm hai lần ngồi vế rounds phải
+    để ngoài: Hal kết không cash-out khi một ván của anh còn đang chơi (`live`); Jon kết không cash-out, ván của anh kết SAU khi anh rời —
+    vừa xong, còn trong ân hạn (`ended`). Bỏ lọc `live`, hay bỏ `ended` khỏi `greatest` ⇒ bài đỏ;
+  - *kế hoạch:* bàn bài của prod ở 1/10 — 3.400 bàn ví bàn (700 bàn bận: 17 phiên × 2 lần ngồi, mỗi lần ngồi một khoảng giờ riêng, 16 ván),
+    15.000 bàn mô hình giữ cùng lần ngồi và ván của chúng; `card_game` để nguyên như prod (chưa ANALYZE; bài đòi điều đó). Câu cũ: có CTE
+    Scan, dò `card_round` 24.600 lần — đúng mỗi lần ngồi một lần —, đọc 380.800 ván, 508 nghìn buffer (không thì đỏ "the data no longer
+    reproduces production"). Câu mới: không CTE Scan, dò `card_round` 3.400 lần — mỗi bàn một lần —, đọc 11.200 ván, 137 nghìn buffer. (Số
+    ván đọc theo EXPLAIN là trung bình mỗi vòng đã làm tròn — ~391 nghìn và ~11.186 —, nên giới hạn của bài chừa một phần trăm dòng mỗi
+    vòng);
+  - bỏ `NOT MATERIALIZED`, hay đổi thành `MATERIALIZED` ⇒ câu mới là câu cũ ⇒ bài đỏ ở cả ba điều.
+- **Sau deploy (lead):** cả kiểm tra ~3 s. Rào còn chạy ⇔ `EXPLAIN` của câu: vế transfers không có `transaction_pkey` dò từng bút toán;
+  vế rounds không có `CTE Scan on sitting` và không dò `card_round` theo từng lần ngồi. `pg_stat_statements` (queryid mới: `query LIKE
+  '%WITH sitting AS NOT MATERIALIZED%'`) trung bình < 3,5 s; đối soát vẫn sạch.
 
 ### 13.3 Mười tám câu cùng vế "đã trả" — theo dõi
 
@@ -1011,7 +1039,7 @@ lớn lên, planner có thể lật sang bắt đầu từ tài khoản như Tà
 | Kiểm tra (tên trong dòng timing) | Câu (`LedgerReconciler.*`) | Reference kind | Thời gian | Trạng thái |
 |---|---|---|---|---|
 | `RoundPaidEachPlayerItsOutcome` | `RoundPaidSql` | `GameRound` (2) | 8.382 ms | **đã sửa** (§13.1) |
-| `CardSittingPaysBackItsChips` | `CardSittingPaidBackSql` (vế `transfers`) | `CardSeat` (10) | 8.436 ms | **đã sửa** vế transfers (`LATERAL`, §13.2); cả kiểm tra còn ~3 s > 1 s: vế rounds ~1,2 s chưa sửa |
+| `CardSittingPaysBackItsChips` | `CardSittingPaidBackSql` | `CardSeat` (10) | 8.436 ms | **đã sửa** vế transfers (`LATERAL`) và vế rounds (`NOT MATERIALIZED`, §13.2); còn ~2,9 s > 1 s: vế transfers β là giá đã chọn |
 | `LivestreamRoundPaidEachPlayerItsReturn` | `LivestreamRoundPaidSql` | `LiveRound` | 45 ms | theo dõi |
 | `QilinRoundPaidEachPlayerItsReturn` | `QilinRoundPaidSql` | `QilinRound` | 7 ms | theo dõi |
 | `AviatorRoundPaidEachPlayerItsBets` | `AviatorRoundPaidSql` | `AviatorRound` | 2 ms | theo dõi |
