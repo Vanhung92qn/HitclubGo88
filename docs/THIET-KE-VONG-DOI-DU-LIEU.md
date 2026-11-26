@@ -11,8 +11,9 @@ chính sách lưu giữ theo tầng, bảo trì VPS, soát hiệu năng, cache.
   sort/hash, JIT, bể 2 kết nối), 8b, 8c, 9 (dọn không-tiền, lịch 05:15 VN bật); 12 (P7b bàn bài: (a) ván ví bàn vào thống kê, (b) nén
   bàn đã đóng — lịch 04:30 nén tiếp từ đêm 28/11). Bước 10 (giữ lần nổ khi nén, V509) LIVE prod 26/11. Bước 11 (trọn đời Chắn / Cờ Úp
   đọc thống kê, trang admin chỉ nhận 30 ngày, V510) LIVE prod 26/11. Bước 13 (autovacuum 2 % cho 9 bảng P7b xoá mỗi đêm, V511) LIVE
-  prod 26/11. §8 #14 (ngưỡng game-probe theo nhịp từng bàn Live + chờ worker vừa khởi động) làm xong 26/11, chờ gộp. Còn: 14 + 15
-  (11.4 lead xếp hàng việc).
+  prod 26/11. §8 #14 (ngưỡng game-probe theo nhịp từng bàn Live + chờ worker vừa khởi động) LIVE prod 26/11. Bước 14 (bảo trì định kỳ:
+  `maintenance.sh` + lệnh worker `host-report`, V512) và 15 (trang admin "Hệ thống › Bảo trì", V513) làm xong 26/11 trong nhánh
+  `ops/data-lifecycle-maint`, chờ gộp. Còn: 11.4 (lead xếp hàng việc); hàng việc: §8 #5, #9, nén Poker AOF.
 
 Làn: worktree `H:\game-data-lifecycle`, nhánh `ops/data-lifecycle` (cắt từ `b33e0505`; `origin/main` vẫn là `b33e0505` lúc viết). Số
 giữ: SQL V500–V519, mốc EF `20261125100000` trở đi. Pha 0 không tạo AccountKind / RefKind.
@@ -870,8 +871,20 @@ CHẠY (bước 4 kèm một bản sao lưu, theo chủ đổi ý — §7.5); b�
 14. Bảo trì định kỳ (timer 04:00 VN: `buildx prune`, dọn container chụp có nhãn, báo cáo một dòng JSON + ngưỡng; chưa có sao lưu theo
     quyết định của chủ) và cập nhật `docs/VAN-HANH.md` (lịch, cách tắt, chạy tay, đọc báo cáo) → verify: `--dry-run` in đúng việc sẽ làm; giả
     ổ 90% (biến môi trường của kịch bản) ⇒ cảnh báo kêu.
+    - **ĐÃ LÀM (26/11, lead duyệt cách A):** cron của user `deploy` 21:00 UTC (lead cài lúc deploy, sau khi xin chủ) thay cho timer;
+      không `buildx prune` (chủ giữ cache, 25/11). `deploy/scripts/maintenance.sh` đo ổ + `docker system df`, xoá container đã thoát có
+      nhãn `platform.scratch=1` quá 7 ngày, rồi đưa báo cáo qua stdin cho lệnh worker `host-report` — script không nối DB, không đọc
+      mật khẩu; worker ghi `report.host_check` (V512) bằng vai runtime qua hàm của vai NOLOGIN `host_reporter`. Ngưỡng ổ (trừ phần build
+      cache BuildKit lấy lại được) nằm ở `MaintenanceVerdict`, dùng chung với bước 15. "Giả ổ 90 %" làm bằng `df` đóng thế trong bài, không
+      bằng biến môi trường của script; lời cảnh báo do C# tính, bài C# đòi nó (`NHAT-KY.md`).
 15. Trang admin "Bảo trì" — kênh cảnh báo chủ chọn (Q9): dung lượng, lần nén/dọn gần nhất, ngưỡng → verify: e2e trang thật đọc đúng số của
     báo cáo + đột biến: báo cáo cũ hơn 26 h ⇒ trang báo đỏ.
+    - **ĐÃ LÀM (26/11):** `GET /api/admin/maintenance` (`MaintenanceAdmin`, đọc bằng `backoffice_app`; V513 cấp SELECT hai nhật ký lượt
+      chạy) + `Maintenance.tsx` (mẫu Sun Rồng bản 2). Ngưỡng của §7.7 ở `MaintenanceVerdict.OfPage`, thêm: ổ thật > 90 % (BuildKit chỉ
+      dọn cache quanh lần build), nén kẹt sau 1 h, lượt dọn hỏng hay im 26 h; lượt chạy thử không được xét. **Chưa phủ** điều "lần nén gần
+      nhất không `done`" của §7.7: lượt nén xong một phần (`DonePartly`) chỉ có trong log — muốn trang thấy thì `ledger.compaction_run`
+      phải ghi kết quả của lượt (đụng P7b: đề xuất riêng). e2e trang thật cục bộ đọc đúng số của báo cáo do `host-report` thật ghi; báo cáo
+      dời về 27 h ⇒ trang đỏ (`NHAT-KY.md`).
 
 Ước lượng thô:
 - việc nhanh 1–4: nửa ngày tới 1 ngày, kể cả chờ lead;

@@ -5542,6 +5542,77 @@ export function getSlotAhead(ids?: number[]): Promise<Result<SlotAheadLine[]>> {
   return slotRead<SlotAheadLine[]>(`/api/admin/slot/ahead${ids && ids.length > 0 ? `?ids=${ids.join(',')}` : ''}`)
 }
 
+// ---- Hệ thống › Bảo trì (docs/THIET-KE-VONG-DOI-DU-LIEU.md §7.7, step 15) ----
+
+/** One night's host report (report.host_check, V512), as deploy/scripts/maintenance.sh measured it. A group not measured is null (and named
+ * in unmeasured), never 0. diskPercent: how full the disk is, the build cache BuildKit can give back not counted (MaintenanceVerdict). */
+export interface HostCheckLine {
+  id: number
+  checkedAt: string
+  dryRun: boolean
+  diskBytes: number | null
+  diskUsedBytes: number | null
+  diskFreeBytes: number | null
+  imagesBytes: number | null
+  containersBytes: number | null
+  volumesBytes: number | null
+  buildCacheBytes: number | null
+  buildCacheReclaimableBytes: number | null
+  dbBytes: number
+  removed: string[]
+  unmeasured: string[]
+  revision: string | null
+  diskPercent: number | null
+}
+
+/** What the maintenance warns of: level, kind (disk, disk_raw, unmeasured, no_report, stale_report, compaction_stuck, compaction_stale,
+ * reconcile_dirty, reconcile_failed, reconcile_stale, retention_failed, retention_stale, db_growth), what it is of (subject: a group not
+ * measured — disk, docker, containers —, a table, a failure), the number it is told from (percent, amount: hours, a count, bytes a day),
+ * and the server's own English words. */
+export interface MaintenanceAlert {
+  level: 'warning' | 'urgent'
+  kind: string
+  subject: string | null
+  percent: number | null
+  amount: number | null
+  words: string
+}
+
+/** The thresholds the server judges by (MaintenanceVerdict.Thresholds): the page draws and words these, never numbers of its own. */
+export interface MaintenanceThresholds {
+  diskWarningPercent: number
+  diskUrgentPercent: number
+  diskRawUrgentPercent: number
+  reportStaleHours: number
+  compactionStuckHours: number
+  compactionStaleHours: number
+  reconcileStaleMinutes: number
+  retentionStaleHours: number
+  dbGrowthWarningBytesPerDay: number
+  growthLeastHours: number
+}
+
+/** host: the newest night that was not a dry run (what is judged); hosts: the newest reports of any kind; retention: the newest real pass
+ * of each table (a dry run is never judged); retentionFamilies: every table the retention keeps. */
+export interface MaintenanceView {
+  now: string
+  host: HostCheckLine | null
+  hosts: HostCheckLine[]
+  dbBytes: number
+  dbGrowthPerDay: number | null
+  compaction: { id: number; startedAt: string; startedBy: string; cutoff: string; finishedAt: string | null; compactedUntil: string | null } | null
+  reconcile: { id: number; ranAt: string; clean: boolean; violations: number; notices: number; failed: string | null } | null
+  retention: { family: string; dryRun: boolean; rows: number; startedAt: string; finishedAt: string; ranBy: string; failed: string | null }[]
+  retentionFamilies: string[]
+  thresholds: MaintenanceThresholds
+  alerts: MaintenanceAlert[]
+}
+
+export async function getMaintenance(): Promise<Result<MaintenanceView>> {
+  const res = await fetch('/api/admin/maintenance', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as MaintenanceView } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
 // ---- The players' Telegram bot (Hệ thống › Bot Telegram; docs/THIET-KE-XAC-MINH-SDT.md §9) ----
 
 /**

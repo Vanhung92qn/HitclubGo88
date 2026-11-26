@@ -3,6 +3,225 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-26 — Vòng đời dữ liệu bước 14 + 15: bản vá sau hai vòng soát đối kháng
+
+Hai agent riêng, mỗi vòng đọc diff và bản đầy đủ của tệp, không chạy gì: một vòng cho bước 0 + 14 (`f2083d5f`, `636ec335`), một cho bước 15
+(`8d5be632`). Mọi chỗ vá nằm trong commit này.
+
+**Soát bước 0 + 14 — 12 điểm:**
+1. **CAO — cảnh báo ổ mù khi build cache lớn.** Trừ toàn bộ phần cache lấy lại được: với số prod (dùng + trống 92,47 GB, lấy lại được
+   32,6 GB) ổ phải dùng > 97,3 GB mới vàng, > 111,2 GB mới đỏ — lớn hơn cả ổ. BuildKit chỉ dọn quanh lần build (§2.3): một tuần không
+   deploy là ổ đầy mà trang vẫn yên. ⇒ thêm `DiskRawUrgentPercent` 90: ổ thật (tính cả cache) > 90 % là đỏ (`disk_raw`), dù cache lấy lại
+   được bao nhiêu. Đây là ngưỡng **thêm** ngoài ba ngưỡng lead duyệt — báo lead.
+2. **TRUNG — `docker rm` không `-v` để lại volume vô danh** (VAN-HANH đòi `docker rm -f -v` cho container nháp; đã sót 39 MB hôm 05/10).
+   ⇒ `docker rm -v` (vẫn không `-f`); bài đòi đúng `rm -v <id>`.
+3. Lần liệt kê / đọc container có nhãn hỏng mà báo cáo vẫn ghi `removed: []` — đọc như "không có gì quá hạn" (quy tắc 20). ⇒ JSON thêm
+   `listed`; `HostReport.ContainersListed`; nhóm không đo được `containers` (V512: CHECK nhận `containers`, và có nó thì `removed` phải
+   rỗng); cảnh báo vàng trên trang và trong log.
+4. Vòng xoá giữ khoá deploy tới 100 × 60 s. ⇒ tối đa 10 container một đêm, phần còn lại đêm sau, nói rõ.
+5. Quyền CONNECT của `host_reporter` không đi theo bộ sao lưu (`datacl` của DB). ⇒ VAN-HANH §8 "Khôi phục thật" thêm bước 6.
+6. `test_maintenance.py` không dùng `needs(...)` của `hermetic.py` (Git Bash không có `flock`, `python3`) và viết stand-in không ép LF. ⇒ sửa.
+7. Lỗi sau khi câu INSERT đã gửi bị gọi là "nothing written". ⇒ `PostgresException` = "refused by the database, nothing written"; lỗi
+   khác = "could not tell whether the report was written" (quy tắc 10); bài cho cả hai.
+8. `mktemp`, `mkdir`, `exec 7>` hỏng thì báo nhầm lý do (ổ đầy là đêm quan trọng nhất). ⇒ kiểm từng cái, nói đúng tên.
+9. Bài khoá để lại tiến trình `sleep` giữ khoá 30 s. ⇒ nhóm tiến trình riêng, `killpg`.
+10. Tên lệnh viết hai nơi (`DataRetentionCommand` / `RetentionCommand`, `HostReportCommand` / `HostReporting`) có thể lệch. ⇒ bài mới
+    trong `test_worker_commands.py`.
+11. "85.0 % … (urgent above 85 %)" cho 85,04 %; `MostBytes` đếm ký tự. ⇒ hai chữ số khi cần (`0.0#`); đổi tên `MostCharacters`.
+12. Cache là của containerd (`/var/lib/containerd`), không ở `DockerRootDir`. Hôm nay cùng filesystem ⇒ ghi giả định trong script và
+    VAN-HANH, không đổi mã.
+
+**Soát bước 15 — 14 điểm:**
+1. **TRUNG — lượt chạy thử được xét như lượt thật.** Một dry run của `data-retention` sau một lượt hỏng che cái hỏng và đặt lại đồng hồ
+   26 h; một `maintenance.sh --dry-run` đặt lại đồng hồ "báo cáo cũ". ⇒ trang xét đêm mới nhất **không** phải chạy thử, và lượt dọn
+   **thật** mới nhất mỗi bảng; chạy thử chỉ được liệt kê. Bài endpoint mới.
+2. **TRUNG — lượt nén xong một phần không hiện.** `compaction_run` không có cột kết quả; `DonePartly` (họ bàn bài dừng) chỉ có trong log.
+   ⇒ **không sửa ở đây** (phải sửa P7b — đường tiền): ghi rõ là giới hạn trên trang, VAN-HANH, THIET-KE; đề xuất lead một bước riêng.
+3. Đọc hỏng thì trang giữ màu xanh của lần đọc trước; lỗi mạng không được bắt. ⇒ pill đỏ "Không đọc được" và câu nói số bên dưới có thể đã
+   cũ; e2e chặn API (500, rồi cắt mạng) và đòi pill đỏ.
+4. Mức tăng chia cho tới ~13 ngày: một đêm tăng 6 GB không cảnh báo. ⇒ so với báo cáo **gần nhất** cách ≥ 20 h (khoảng một ngày).
+5. Đêm không có gì để nén không ghi lượt ⇒ "không có lượt nén trong 26 h". Trên prod không xảy ra ⇒ ghi rõ trong lời cảnh báo và VAN-HANH.
+6. Giờ hiện theo múi giờ trình duyệt. ⇒ ghim `Asia/Ho_Chi_Minh` như các trang khác.
+7. Lời "đã trừ build cache" sai khi không đo được Docker. ⇒ lời theo việc Docker có đo được không.
+8. Bước e2e "cỡ DB" chứng minh không gì (`/GB/` khớp mọi thứ). ⇒ so đúng con số với `pg_database_size()` đọc cùng lúc.
+9. Bộ chạy e2e bỏ sót host và DB khi một bước ném lỗi. ⇒ một khối `try` ở cấp trên cùng, một đường dọn duy nhất (tắt host, đóng origin,
+   xoá DB); `E2E_KEEP` chỉ giữ khi đã qua.
+10. Làm tròn 0,1 làm mép ngưỡng đọc sai (85,04 % đỏ mà hiện "85,0", thanh tô vàng). ⇒ server làm tròn 2 chữ số, trang hiện tới 2.
+11. Lượt nén chết trông như đang chạy. ⇒ lời cảnh báo nói "đang chạy, hoặc đã chết giữa chừng".
+12. Trang ghi cứng danh sách bảng dọn và các ngưỡng. ⇒ server gửi `thresholds` (`MaintenanceVerdict.Thresholds`) và `retentionFamilies`;
+    trang chỉ vẽ và nói chúng.
+13. Docs: "14 đêm" thật ra là 14 báo cáo; cách chạy e2e cần DLL đã build; câu gợi ý thiếu ngưỡng. ⇒ sửa.
+14. Mức tăng âm hiện "tăng -0,1". ⇒ "giảm".
+
+**Lỗi bài bắt thêm trong lúc vá:** `HostReporting` gọi `OfHost` mà không truyền `ContainersListed` ⇒ cảnh báo "không liệt kê được" không
+bao giờ ra ở dòng trả lời của `host-report`. Bài mới đỏ ngay lần đầu.
+
+**Kiểm (mã cuối, cả nhánh):** build `--no-incremental` 0 cảnh báo · Ledger (`HostCheckTests`, `MaintenanceVerdictTests`,
+`LiveMigrationTests`, `DataRetentionTests`, `BoundedStatementsTests`) 71/71 · `Platform.Admin.Tests` 11/11 · Architecture 80/80 · SPA build
+sạch · `tools` (WSL, `unittest discover`) 794 bài, chỉ một ERROR của môi trường (`test_protected_paths`: git trong WSL không đọc được
+worktree Windows) — `test_worker_commands` nay xanh · e2e trang thật 15/15.
+
+**Đột biến trên mã cuối** (cả hai bộ chạy lại sau bản vá; mỗi tệp khôi phục bằng ghi mới), 43/43 đỏ:
+- bài tên lệnh viết hai nơi (`test_worker_commands.py`, mới trong bản vá; chạy sau commit `15319e55`): 2/2 — `RetentionCommand.Name` khác
+  `DataRetentionCommand.Name` · `HostReporting.Name` khác `HostReportCommand.Name`; khôi phục xong 6/6 xanh;
+- bước 14: 27/27 — 20 phép của commit bước 14, cộng: `docker rm` thiếu `-v` · bỏ trần 10 một đêm · liệt kê hỏng mà vẫn ghi `listed` · ngưỡng
+  ổ thật 90 → 100 · `host-report` không truyền cờ liệt kê · lỗi bị DB từ chối gọi là "không rõ" · CHECK cho `containers` đi cùng tên đã xoá;
+- bước 15: 14/14 — 10 phép của commit bước 15, cộng: lượt dọn chạy thử được xét · đêm chạy thử được xét · mức tăng lại chia cho hai tuần ·
+  đọc hỏng vẫn xanh (e2e đòi pill đỏ "Không đọc được" khi API trả 500 và khi cắt mạng).
+
+**Cạm bẫy:**
+- Heredoc của Git Bash trên máy này nuốt dấu `\` (`\\` thành `\`, `\n` thành xuống dòng thật): script Python sửa tệp phải viết bằng
+  công cụ Write, không bằng heredoc. Chuỗi Python `"""…"""` chứa chuỗi raw C# `"""` thì vỡ — dùng `'''…'''`.
+- Lỗi 500 tạo cố ý bằng `page.route` vẫn là một `response` 5xx với Playwright: bước "không 5xx" phải bỏ đúng những dòng sinh trong lúc chặn.
+
+## 2026-11-26 — Vòng đời dữ liệu bước 15: trang admin "Hệ thống › Bảo trì" (V513)
+
+**Vì sao** (`THIET-KE-VONG-DOI-DU-LIEU.md` §7.7, §7.8, §12). Chủ chọn trang admin làm kênh cảnh báo (Q9): ổ, cơ sở dữ liệu, lần nén / đối
+soát / dọn gần nhất, và ngưỡng — đọc bằng mắt, thay cho việc ssh vào máy. Bước 14 ghi báo cáo máy mỗi đêm; trang này đọc nó.
+
+**Làm:**
+- V513 (EF `20261125113000_MaintenancePage`): `GRANT SELECT` cho `backoffice_app` trên `ledger.compaction_run`, `report.retention_run`
+  (như V212 với `report.reconcile_run`; `backoffice_app` đã có USAGE hai schema từ V034, V212). Không bảng, không hàm mới.
+- `MaintenanceAdmin` (Infrastructure/Backoffice): một ảnh chụp REPEATABLE READ — đồng hồ và cỡ DB, 14 báo cáo máy mới nhất, lượt nén,
+  lượt đối soát (số vi phạm, thông báo), lượt dọn mới nhất của mỗi bảng. `AdminMaintenanceEndpoints`: `GET /api/admin/maintenance`
+  (cần phiên; không ghi gì).
+- `MaintenanceVerdict.OfPage` + `GrowthPerDay` (cùng tệp với ngưỡng ổ của bước 14): báo cáo máy thiếu / cũ hơn 26 h; nén kẹt sau 1 h hay
+  không chạy 26 h; đối soát hỏng / bẩn / im 15 phút (nó chạy 5 phút một lần); lượt dọn hỏng hay im 26 h; DB tăng > 500 MB/ngày (đo qua ít
+  nhất 20 h). Cảnh báo mang `Kind`, `Subject`, `Amount`; gấp đứng trước. Mọi tuổi tính bằng đồng hồ DB — mọi dòng được đọc đều do nó đóng dấu.
+- SPA `Maintenance.tsx` + `maintenance.css` (tiền tố `mt-`): theo mẫu Sun Rồng bản 2 như trang Bot Telegram — thẻ đầu với pill trạng thái
+  và danh sách cảnh báo bằng chữ Việt (dựng từ `kind` + số), thẻ ổ (thanh đo có vạch 70 / 85 %), thẻ CSDL (đường cỡ 14 đêm), thẻ nén + đối
+  soát, thẻ dọn dữ liệu, bảng báo cáo gần đây; menu "Hệ thống › Bảo trì"; tự làm mới 60 s. Chủ duyệt giao diện khi thử.
+- `e2e/maintenance-admin-local.mjs` + `maintenance-admin.mjs`: DB riêng trên cụm test, migrator thật, hai đêm ghi bằng lệnh worker
+  `host-report` thật (đêm đầu dời về 25 h trước), host admin sau origin https, admin bootstrap với TOTP, Chrome mở trang thật.
+- `VAN-HANH.md`, mục "Bảo trì định kỳ của VPS": trang, ngưỡng, cách thử.
+
+**Test:**
+- `MaintenanceVerdictTests` (7): mỗi ngưỡng ở đúng mép — 26 h / 26 h 1 phút, nén 59 / 61 phút, 26 h / 26 h 1 phút, đối soát 15 phút /
+  15 phút 1 giây, dọn 26 h / 26 h 1 phút, tăng 500 000 000 / 500 000 001 byte; báo cáo cũ vẫn nói số của nó; gấp đứng trước.
+- `Platform.Admin.Tests` `MaintenanceEndpointTests` (5, host admin thật trên DB test, đăng nhập TOTP thật): không phiên ⇒ 401; một đêm đúng
+  giờ ⇒ không cảnh báo, đúng số đã ghi (44,5 %, `sport-cap`, tăng ~180 MB/ngày); báo cáo 25 h 59 ⇒ không, 26 h 1 phút ⇒ một cảnh báo đỏ
+  `stale_report`; ổ 90 % + đối soát 2 vi phạm ⇒ đúng hai cảnh báo đỏ; DB không có lượt nào ⇒ đủ sáu cảnh báo theo đúng thứ tự.
+- e2e trang thật (cục bộ): 13/13 — đăng nhập, trang "Ổn định", 44,5 % / 79,8 %, hai đêm, cỡ DB, ba bảng dọn "xong"; dời báo cáo mới nhất về
+  27 h trước ⇒ thẻ đầu đỏ "Cần xử lý ngay" + câu "Báo cáo máy gần nhất đã 27,0 giờ"; 400 px không tràn; không lỗi CSP, không lỗi trang, không 5xx.
+- Kết quả: Ledger (`MaintenanceVerdictTests`, `HostCheckTests`, `LiveMigrationTests`) 50/50, `Platform.Admin.Tests` 9/9 (pg-test); SPA
+  `npm run build` (tsc + vite) sạch; e2e trang thật 13/13. Lượt build `--no-incremental` cuối của cả nhánh: ở mục bản vá sau soát.
+
+**Đột biến** (khôi phục bằng ghi mới), 10/10 đỏ: báo cáo không bao giờ cũ (26 h → 2600 h) · đọc báo cáo cũ nhất thay mới nhất · bỏ qua
+đối soát bẩn · nén kẹt sau 10 h · bỏ qua lượt dọn hỏng · mức tăng đo qua mọi quãng · đối soát im 60 phút · bỏ GRANT của V513 · bỏ sắp
+"gấp trước" · trang luôn "Ổn định" (qua e2e). Hai phép phải làm lại:
+- "bỏ sắp gấp trước" lần đầu SỐNG: ở cả hai bài, thứ tự trong mã đã là gấp trước. Bài thứ tự nay đặt một cảnh báo vàng (ổ 75 %) trước một
+  cảnh báo đỏ (đối soát bẩn) theo thứ tự trong mã ⇒ đỏ;
+- "trang luôn ổn" lần đầu INVALID: `return` sớm làm mã sau nó không tới được, TypeScript không build ⇒ viết lại thành một nhánh trả
+  "ổn" ⇒ e2e đỏ ở bước "báo cáo 27 h làm trang đỏ".
+
+**Soát đối kháng:** chạy trên commit này, kết quả và bản vá ở mục kế (bản vá sau soát bước 0 + 14 + 15).
+
+**Cạm bẫy:**
+- **Chạy `dotnet test --no-build` ngay sau một lượt đột biến đã build chính project đó là chạy lại DLL đột biến**: Ledger.Tests vẫn mang
+  `HostReport.cs` của phép đột biến cuối (`cs_counts_added`) nên bài tràn số đỏ dù mã nguồn và commit đều đúng; bài mới (`MaintenanceVerdictTests`)
+  thì không có trong DLL — 43 bài chạy thay vì 50 là dấu hiệu. Sau đột biến: build lại project test trước khi tin kết quả; lượt cuối build
+  `--no-incremental` cả solution.
+- Tôi đã ghi sai "79,7 %" ở bước 14 (73 748 566 016 / 92 471 152 640 = 79,75 %): số đúng là 79,8 % (`df` in 80 %); sửa ở VAN-HANH, NHAT-KY
+  bước 14 và chú thích bài. Bài e2e đọc đúng số trang in ra mới thấy.
+- Hai lần `clock_timestamp()` trong một câu INSERT cách nhau vài micro giây: mức tăng gieo "đúng 180 MB/ngày" ra 179 999 998 — bài so có dung sai.
+
+## 2026-11-26 — Vòng đời dữ liệu bước 14: bảo trì định kỳ của VPS (`maintenance.sh`, `host-report`, V512)
+
+**Vì sao** (`THIET-KE-VONG-DOI-DU-LIEU.md` §7.7, §12). Không ai nhìn ổ, Docker và kết quả các lượt dọn mỗi ngày; container chụp một lần nằm
+lại hàng tuần. Chủ chốt kênh cảnh báo là trang admin "Bảo trì" (bước 15) — trang đó cần một báo cáo máy mỗi đêm để đọc.
+
+**Quyết định (lead 26/11):**
+- Cách A: script không nối DB. Nó đưa một JSON qua stdin cho lệnh worker mới `host-report`; worker ghi bằng `platform_app` qua hàm
+  definer của vai NOLOGIN `host_reporter`. Kiểm thêm: hàm gọi được `pg_database_size()` (CONNECT cho `host_reporter`), có bài `db_bytes > 0`.
+- Khoá deploy đang giữ ⇒ bỏ đêm đó, nói rõ, mã 1.
+- Chỉ xoá container có nhãn `platform.scratch=1`; không prune build cache, không xoá ảnh; mọi phép đo có hạn; đo không được thì ghi "không
+  đo được", không ghi 0. Cron 21:00 UTC: lead cài lúc deploy, sau khi xin chủ.
+
+**Đo prod 26/11 (chỉ đọc):**
+- VPS đồng hồ UTC (`Etc/UTC`); crontab của user `deploy` rỗng; Docker 29.9.2 (API 1.56).
+- `docker system df` chạy 0,7 s, kích thước là chữ SI tròn 4 chữ số ("10.41GB", "40.96kB", "0B"); build cache 39,97 GB, lấy lại được 32,6 GB.
+- `df -B1` của `DockerRootDir`: 92,49 GB, dùng 73,75 GB, trống 18,72 GB ⇒ 79,8 % (df tự làm tròn lên 80 %), 44,5 % khi trừ phần build cache lấy lại được.
+- Trong container postgres, socket và 127.0.0.1 là `trust` (pg_hba dòng 117–121; từ mạng là scram); `datacl` của DB `platform` là NULL
+  (PUBLIC có CONNECT, TEMPORARY).
+
+**Làm:**
+- V512 (EF `20261125112000_HostCheck`):
+  - vai `host_reporter` NOLOGIN, hạ quyền tường minh, kiểm thành viên hai chiều (như V504), CONNECT trên DB;
+  - `report.host_check`: giờ của DB, dry run, ổ (3 số), Docker (5 số), `db_bytes`, `removed`, `unmeasured`, `revision`. CHECK: mỗi nhóm NULL
+    trọn hoặc đo trọn; cái gì NULL thì có tên trong `unmeasured`, mỗi tên một lần;
+  - `report.record_host_check(...)`: tham số có kiểu (không phải jsonb như plan viết: không cần kiểm khoá JSON trong SQL), `db_bytes` =
+    `pg_database_size()` đọc trong hàm. `host_reporter` chỉ có INSERT các cột trừ `id`, `checked_at`. EXECUTE chỉ cho `platform_app`;
+    `backoffice_app` SELECT bảng (cho bước 15).
+- C# (`Platform.Infrastructure/Maintenance`):
+  - `HostReports.Read`: đọc JSON chặt — đủ trường, không trường lạ, không trùng; số nguyên ≥ 0; "dùng + trống ≤ tổng" so mà không cộng
+    (không tràn); tên container, commit theo mẫu;
+  - `HostCheckStore`, `HostReporting` (lệnh `host-report`: không đối số; stdin rỗng ⇒ từ chối; ≤ 64 KiB; một dòng JSON trả lời: id, giờ, cỡ
+    DB, cảnh báo); `MaintenanceVerdict` (ngưỡng ổ 70 / 85 %, trừ build cache lấy lại được; nhóm không đo được là cảnh báo), dùng chung với
+    trang bước 15;
+  - worker: `HostReportCommand` (vỏ), bảng lệnh, nhãn ảnh, `test_worker_commands` (27 lệnh).
+- `deploy/scripts/maintenance.sh` + `maintenance.py`: khoá không chờ; đo (`docker info`, `df`, `docker system df`, mỗi lệnh có `timeout`);
+  xoá container đã thoát có nhãn, quá 7 ngày — nhãn và trạng thái đọc lại từ `docker inspect` của từng cái (không chỉ tin bộ lọc
+  `docker ps`), xoá theo id, không `-f`; đưa báo cáo cho `host-report`, in câu trả lời, mỗi cảnh báo một dòng stderr.
+- `VAN-HANH.md`, mục "Bảo trì định kỳ của VPS" (ngay sau "Dọn dữ liệu không tiền"): làm gì, lịch, chạy tay, dry-run, đọc, mã thoát, quy
+  ước nhãn, lệnh worker.
+
+**Test:**
+- `HostCheckTests` (pg-test): ghi bằng giờ và cỡ của DB; đêm không đo được ghi là không đo được; vai runtime không ghi đường nào khác,
+  `host_reporter` không làm được gì khác, PUBLIC không EXECUTE (đọc `proacl` bằng `aclexplode`); CHECK từ chối nhóm đo một nửa, số không
+  khớp, tên lặp, nhóm lạ, Docker một nửa, trả lại hơn đang giữ, commit sai, tên NULL, dry run NULL — không dòng nào được ghi; `host-report`
+  đầu–cuối (đêm ổ 90 % ⇒ một cảnh báo gấp 90,0); stdin rỗng / JSON thiếu trường / mảng ⇒ mã 4, không ghi gì; đọc chặt từng luật; ngưỡng
+  70 / 70,1 / 85 / 85,1, prod 44,5 %; CONNECT của chính `host_reporter` (xem cạm bẫy).
+- `tools/test_maintenance.py` (WSL, 17 bài, docker/df/timeout/git đóng thế): chỉ container có nhãn, đã thoát, quá 7 ngày bị xoá; dry run
+  không xoá; container không nhãn không bao giờ bị xoá kể cả khi `docker ps` trả nó; đo không được ⇒ `null`, không 0; mọi lệnh có
+  `timeout` ≤ 120 s; ổ 90 % đi qua đúng số, cảnh báo của worker thành dòng stderr; worker không ghi / trả lời lạ ⇒ mã 1; khoá bị giữ ⇒ bỏ
+  đêm, không hỏi docker gì; đối số sai ⇒ từ chối trước khi hỏi gì; không lệnh nào mang mật khẩu, script không đọc `.env`; helper đọc chữ
+  Docker chính xác.
+- Kết quả: `HostCheckTests` 27/27, `LiveMigrationTests` 16/16 (pg-test); `tools` (WSL) `test_maintenance` 17/17, `test_worker_commands` 5/5;
+  worker và Ledger.Tests build sạch (cảnh báo là lỗi). Lượt build `--no-incremental` cuối chạy cho cả nhánh, ghi ở mục bước 15.
+
+**Đột biến** (trên mã của commit này; mỗi tệp khôi phục bằng ghi mới), 20/20 đỏ:
+- SQL (`HostCheckTests`): cỡ DB không đọc (ghi 1) · bỏ GRANT CONNECT (bài migrate DB mới đỏ) · bỏ REVOKE của PUBLIC · bỏ các `IS NOT NULL`
+  (ổ đo một nửa qua) · `checked_at` ghi được · `host_reporter` LOGIN.
+- C# (`HostCheckTests`): ngưỡng gấp 95 % · không trừ build cache · stdin rỗng thành một đêm "không đo được" · trường lạ được nhận ·
+  "dùng + trống ≤ tổng" tính bằng phép cộng (tràn `long`).
+- Script và helper (`test_maintenance`): bỏ lọc nhãn ở `docker ps` · helper không xét nhãn · không xét trạng thái · tuần thành 0 · dry
+  run vẫn xoá · đo không được ghi thành số · `docker system df` không `timeout` · bỏ khoá · `docker exec` thiếu `-i`.
+
+**Soát đối kháng:** chạy trên commit này (bước 0 + 14), kết quả và bản vá ở mục bước 15.
+
+**Cạm bẫy:**
+- **CHECK của PostgreSQL cho qua khi biểu thức là NULL.** Bản đầu viết nhánh "đã đo" là `disk_bytes > 0 AND disk_used_bytes >= 0 …`:
+  `used` NULL ⇒ cả nhánh NULL ⇒ CHECK qua ⇒ ổ đo một nửa được ghi. Bài bắt được ngay lần chạy đầu; sửa bằng `IS NOT NULL` tường minh.
+- **`CREATE DATABASE … TEMPLATE` không chép quyền trên database** (`datacl`): DB thử nhân bản từ template không có GRANT CONNECT của V512.
+  Bài CONNECT vì vậy migrate một DB mới (`MigrateThroughAsync`), gỡ CONNECT của PUBLIC trước V512, rồi gọi hàm bằng vai runtime. Cũng
+  nghĩa là quyền trên database không đi theo bản sao lưu của từng DB: trên prod PUBLIC có CONNECT nên hàm không phụ thuộc vào nó hôm nay.
+- `{{` trong chuỗi raw nội suy C# một `$` không phải ký tự thoát.
+
+## 2026-11-26 — Vòng đời dữ liệu, nhánh 14 + 15, bước 0: bảng lệnh của worker khớp lại với nhãn ảnh và bài
+
+**Vì sao.** `tools/test_worker_commands.py` (CI chạy qua `ci.sh`) đỏ trên main:
+- bài ghi cứng 23 lệnh, nhãn `platform.worker.commands` của ảnh worker (`backend/Dockerfile`) cũng 23, trong khi worker có 26 lớp lệnh;
+- `live-void`, `live-fake-round` (làn Live, `197ff94f`) chưa vào nhãn và bài;
+- `data-retention` (bước 9) ghi tên bằng `= RetentionCommand.Name;` nên bài không đọc ra tên.
+
+Bước 14 thêm lệnh `host-report`, và bài này là thứ chứng minh lệnh có trong nhãn ⇒ sửa trước, commit đầu nhánh (lead duyệt 26/11).
+
+**Làm:**
+- `DataRetentionCommand.Name` ghi bằng chuỗi `"data-retention"` — cùng chữ với `RetentionCommand.Name`, chữ trong lời của lượt dọn.
+- Nhãn ảnh worker thêm `live-fake-round`, `live-void`, `data-retention`: `e2e/run.sh` (`worker_has`) giờ hỏi được ba lệnh này.
+- Bài: danh sách 26 lệnh, đếm 26 lớp, `OPERATOR` thêm ba lệnh (người chạy, theo dòng trong sổ tay), docstring theo.
+- `VAN-HANH.md` §16, sau Chắn: dòng chạy tay cho `live-void` (huỷ-hoàn ván Live kẹt — `--round` là số ván của ta, khoá
+  `live:operator-void:<ván>`, mã 0 / 3 / 4) và `live-fake-round` (chỉ khi `Live:Fake:Allowed` được đặt VÀ feed không chạy; trên
+  production luôn bị từ chối). Cách dùng đọc từ `LiveVoidCommand.cs`, `LiveFakeRoundCommand.cs`.
+
+**Test:** `unittest discover -s tools -p test_worker_commands.py` (WSL) 5/5; worker build sạch. Đột biến (khôi phục bằng ghi mới), 5/5 đỏ:
+nhãn thiếu `live-void` · nhãn thiếu `data-retention` · tên lại là `RetentionCommand.Name` · sổ tay thiếu dòng `live-void` · thiếu dòng
+`live-fake-round`. Soát đối kháng: gộp vào vòng soát của bước 14 (cùng nhánh).
+
+**Cạm bẫy:** chạy bài bằng `-m tools.test_worker_commands` lỗi import — dùng `discover -s tools -p test_worker_commands.py`. Dòng trong
+sổ tay phải có khoảng trắng ngay sau tên lệnh: bài đọc `dotnet Platform.Worker.dll (\S+)` và với sổ tay không cắt dấu nào (với script
+chỉ cắt `"`, `'`, `,`).
+
 ## 2026-11-26 — Lead: gộp + deploy game-probe theo nhịp bàn Live (§8 #14)
 
 **Soát lúc gộp** (commit làn `c0ca26f5`, gộp `be9af87a`; không migration):
