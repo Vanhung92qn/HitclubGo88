@@ -3,6 +3,30 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-26 — Lead: gộp + deploy bước 13 (autovacuum 2 % cho 9 bảng lớn, V511)
+
+**Soát lúc gộp** (commit làn `1c2c88fa`, gộp `40957542`):
+- V511 chỉ có 9 lệnh `ALTER TABLE … SET (autovacuum_vacuum_scale_factor = 0.02)`, đúng danh sách lead chốt
+  (7 bảng §6.6 + `game.card_round`, `game.card_seat`). Không dòng dữ liệu nào, không hàm nén.
+- Khoá SHARE UPDATE EXCLUSIVE không chặn đọc hay ghi. Lệnh chỉ chờ autovacuum đang chạy trên cùng bảng: migrator nhường, hỏng an toàn.
+
+**Test lúc gộp:**
+- build `--no-incremental`: 0 cảnh báo.
+- `AutovacuumSettingsTests` + `LiveMigrationTests`: 17/17.
+- Architecture: 80/80.
+
+**Deploy** (chủ duyệt "Deploy ngay"):
+- Ngay trước deploy kiểm `pg_stat_progress_vacuum` trên 9 bảng: 0 dòng.
+- V511 áp 05:06Z, không nhường lần nào. Mọi container chạy `1c2c88fa`; dò qua, mã thoát 0.
+
+**Kiểm prod (hiện vật):**
+- `pg_options_to_table(reloptions)`: đúng 9 bảng mang `autovacuum_vacuum_scale_factor = 0.02`, không bảng nào khác.
+- Trong 3 phút sau deploy (05:07–05:09Z), autovacuum đã chạy cả 9 bảng. Dòng chết / sống còn ≤ 0,1 %:
+  `entry` 0 / 6,17 triệu; `transaction` 0 / 2,53 triệu; `bet` 989 / 1,71 triệu; `crowd_chunk` 0 / 1,64 triệu.
+- Đối soát 05:07Z: sạch.
+
+**Còn lại:** sau 7 đêm (03/12) kiểm dòng chết < 5 % ở 9 bảng và `last_autovacuum` có mỗi ngày.
+
 ## 2026-11-26 — Vòng đời dữ liệu bước 13: 9 bảng lớn P7b xoá mỗi đêm được vacuum khi 2 % dòng đã chết (V511)
 
 **Vì sao** (`THIET-KE-VONG-DOI-DU-LIEU.md` §6.6). Với `autovacuum_vacuum_scale_factor` mặc định 0,2, một bảng chờ 1/5 số dòng chết rồi
