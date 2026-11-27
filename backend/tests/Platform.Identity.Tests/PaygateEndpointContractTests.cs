@@ -122,7 +122,7 @@ public sealed class PaygateEndpointContractTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// Deposits, withdrawal slips, cards, the giftcode's POST (GiftCodeView.ts:114-133): "not supported yet", HTTP 200 —
+    /// Withdrawal slips, cards, any POST but the giftcode's (GiftcodeEndpointContractTests): "not supported yet", HTTP 200 —
     /// a 404 has an empty body, which the client takes in silence.
     /// </summary>
     [Fact]
@@ -139,7 +139,7 @@ public sealed class PaygateEndpointContractTests(PostgresFixture fixture)
 
         using var request = new HttpRequestMessage(HttpMethod.Post, "/gw/paygate/")
         {
-            Content = JsonContent.Create(new { command = "preUseGiftCodeWeb", code = "GIFT2026", hash = "x" }),
+            Content = JsonContent.Create(new { command = "useCard", code = "GIFT2026", hash = "x" }),
         };
         request.Headers.TryAddWithoutValidation("Authorization", access);
         using var response = await client.SendAsync(request, Ct);

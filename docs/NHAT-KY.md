@@ -3,6 +3,66 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-27 — Làn Nạp/Rút: Giftcode (mã quà tặng → tiền vào ví), V520–V521, tham chiếu sổ cái 36
+
+**Việc:** chủ yêu cầu trực tiếp: "mã giftcode tương đương mệnh giá… nhiều loại: theo ngày theo giờ, bao nhiêu người dùng, 1 người được bao
+nhiêu mã, 1 mã được bao nhiêu người, loại, chiến dịch… phân tích và làm luôn". Lead duyệt kế hoạch có điều kiện (bất biến tiền/bí mật, hợp đồng
+lỗi ba loại, thứ tự khoá, bảng lần sai tự dọn, đối soát 3 kiểm tra có đột biến, không nén P7b tham chiếu 36, thư trong giao dịch). Chủ duyệt
+nguyên văn 17 câu + thư qua lead. Client đã có tab Giftcode ⇒ **không vá client**. Thiết kế: `docs/THIET-KE-GIFTCODE.md`.
+
+**Tệp chính:**
+- SQL: `V520_giftcode.sql` (4 bảng, CHECK trần, trigger chỉ khẳng định, vai `giftcode_admin`, quyền cột), `V521_giftcode_admin.sql` (5 hàm ghi,
+  4 hàm đọc); EF `20261127100000_Giftcodes`, `20261127101000_GiftcodeAdmin`; `LedgerReferenceKind.Giftcode = 36`.
+- Thuần: `Giftcodes/GiftcodeCodes.cs`, `GiftcodeAmount.cs`, `GiftcodeRules.cs`, `GiftcodeWords.cs`.
+- Tiền: `Giftcodes/GiftcodeStore.cs` (API); lệnh `Platform.Api/Paygate/GiftcodeCommand.cs` (POST paygate).
+- Admin: `Backoffice/GiftcodeAdmin.cs`, `Platform.Admin/AdminGiftcodeEndpoints.cs`, SPA `Giftcode.tsx` + `giftcode.css` (`gc-`), menu "Giftcode".
+- Đối soát: `Reconciliation/LedgerReconciler.Giftcode.cs`.
+- Bài: `Giftcodes/GiftcodePureTests`, `GiftcodeStoreTests`, `GiftcodeSchemaTests`, `GiftcodeAdminTests`, `Reconciliation/GiftcodeReconciliationTests`,
+  `Platform.Identity.Tests/GiftcodeEndpointContractTests`, `Platform.Admin.Tests/GiftcodeEndpointTests`; e2e `e2e/giftcode-local.mjs` + `giftcode-flow.mjs`.
+
+**Nghiệp vụ:**
+- Ba kiểu: mã chung (một mã gõ hoặc sinh, N lượt), lô mã (N mã sinh, tiền tố), mã đích danh (một mã mỗi tài khoản chỉ định). Tiền cố định hoặc
+  ngẫu nhiên bước 1.000. Từ–đến, khung giờ hằng ngày (qua nửa đêm được), tổng lượt, ngân sách, mã/người, lượt/ngày, tài khoản mới N ngày, đã
+  xác minh SĐT, đã nạp ≥ X, nhãn, gửi thư. Trạng thái chạy · tạm dừng · kết thúc (cuối).
+- Một lượt nhận = một coin issue `coin_issuance` → ví chính, khoá `giftcode:<mã>:<người>`. Số tiền là HMAC của bí mật chiến dịch ⇒ mọi lần thử
+  của mọi yêu cầu cùng intent; nhập lại ⇒ "đã nhận rồi" đúng số, đúng giờ; không rõ ⇒ "đang xử lý, nhập lại để xem".
+- Chống dò: 10 lần sai/người, 30/địa chỉ trong 15 phút; thu hồi và đích danh người khác = "mã không đúng"; bảng lần sai tự dọn khi ghi.
+
+**Cạm bẫy và đánh đổi:**
+- Các bài đua giữa các lượt nhận KHÔNG chứng minh `FOR UPDATE`: mọi lượt nhận (và mọi lệnh cộng/trừ tiền) đã xếp hàng ở dòng `coin_issuance`.
+  `FOR UPDATE` là để thấy thay đổi của admin (tạm dừng, thu hồi) commit trong lúc lượt nhận chờ ⇒ bài riêng giữ khoá dòng rồi commit.
+- "Đã nhận" đứng trước "thu hồi" trong thứ tự lý do (khác kế hoạch ban đầu): câu trả lời cho lần nhập lại sau "đang xử lý" phải luôn đúng.
+- Đồng hồ: lượt nhận quyết theo `clock_timestamp()` đọc trong giao dịch sau các khoá (cùng đồng hồ ghi `redeemed_at`), ngày nghiệp vụ qua
+  `BusinessCalendar`; lần sai đếm bằng đồng hồ DB như lúc ghi (bài học "test ghim giờ vs đồng hồ DB").
+- Npgsql che `DETAIL` của lỗi ⇒ tên (mã trùng, tài khoản lạ) nằm trong câu báo `…: A, B`.
+- `admin_board_reader` không có quyền cột `secret` ⇒ hàm đọc không được dùng `c.*` / tham số kiểu dòng (lỗi quyền) — đọc theo tên cột.
+- e2e: bản build client `C:\SourceCode\Client\build\web-mobile` (25/11) không đăng ký được qua popup trong bộ chạy (cả `naprut-local` cũ cũng
+  hỏng đúng bước đó, không có yêu cầu `/id` nào tới API) ⇒ flow giftcode tạo người chơi qua `/id` rồi đăng nhập bằng popup đăng nhập của client.
+  Chưa điều tra bản build đó (ngoài phạm vi).
+- Chữ ghi chú trên tab Giftcode là của client ("…fanpage của Sun.Win…") — không đổi; muốn đổi là vá client (đề xuất riêng).
+
+**Soát đối kháng (2 vòng, agent độc lập, chỉ đường tiền):** không đường nào trả hai lần, vượt trần hay đổi intent giữa các lần thử.
+- Vòng 1 — 1 quan trọng: hạ "mã/người" dưới số một người đã nhận ⇒ `GiftcodeWithinItsLimits` báo mãi ⇒ sổ không sạch chặn nén P7b toàn hệ ⇒
+  `GFT08` trong hàm sửa (dưới khoá chiến dịch). 6 nhỏ: "thành công" chỉ khi COMMIT của chính lần thử không có trả lời (`CommitUnanswered`),
+  không cho bấm đúp; xét sơ bộ ngoài giao dịch (lời từ chối không khoá `coin_issuance`); mã + CSV chỉ superadmin; một người dọn lần sai một lúc
+  (khoá tư vấn thử); khoá tư vấn theo lần bấm trong hàm tạo/thêm mã; đối soát bắt khoá `giftcode:…` dưới tham chiếu khác.
+- Vòng 2 (soi bản vá) — 1 quan trọng: trang lượt nhận vẫn lộ chữ mã cho admin thường ⇒ cùng cổng superadmin + bài 403. 5 nhỏ: bài tiêm lỗi cho
+  hai cờ của hợp đồng lỗi (COMMIT mất trả lời ⇒ "thành công" một lần; bấm đúp ⇒ "đã nhận rồi" / "đang xử lý"); xét sơ bộ trên một ảnh chụp
+  (`REPEATABLE READ READ ONLY`); bài đua cho `GFT08` và khoá theo lần bấm; `GFT08` chỉ quét khi mã/người giảm. Chấp nhận: hai popup "thành công"
+  khi lần thử A báo commit không trả lời mà thật ra đã lùi và B commit cùng khoá (tiền vẫn một lần).
+
+**Đột biến (trên mã cuối, `scratchpad/mutate_gc.py`; khôi phục bằng `copyfile` = mtime mới; sau đó build `--no-incremental`): 17/17 ĐỎ.**
+M1 bỏ `FOR UPDATE` chiến dịch · M2 bỏ `FOR UPDATE` mã (cả hai: bài admin commit trong lúc lượt nhận chờ) · M3 khoá theo yêu cầu · M4 số tiền không
+tất định · M5 bỏ kiểm bất biến tiền ở trigger · M6 bỏ `ck_giftcode_campaign_budget` · M7 `>=` → `>` giới hạn lần sai · M8 đối soát bỏ "kind 1" ·
+M9 lệnh POST đọc thân không phải JSON · M11 bỏ xét sơ bộ · M12 bỏ `GFT08` · M13 bỏ nhánh khoá `giftcode:` sai tham chiếu · M14 phát lại sau mọi
+"không rõ" là "thành công" · M15 hết lượt thử ⇒ "bận" thay vì "đang xử lý" · M16 đếm mã/người không khoá chiến dịch · M17 bỏ khoá theo lần bấm
+của hàm thêm mã · M18 lượt nhận cho mọi admin đọc. (Bỏ đột biến "bỏ kiểm thu hồi trước giao dịch": hành vi không đổi — xét sơ bộ và xét dưới
+khoá vẫn trả "không đúng" — kiểm đó thừa, không phải chốt.)
+
+**Kiểm cuối (build `--no-incremental`, PG thật 55433):** Ledger 160/160 (mọi lớp giftcode + cộng/trừ tiền + yêu cầu nạp/rút + đối soát của
+chúng), Identity 43/43 (giftcode, paygate, cashier, quét chữ cashier), Admin 19/19, Architecture 80/80; SPA `npm run build` sạch; e2e client
+thật `giftcode-local.mjs` **PASS 33/33**, đối soát của worker sạch.
+
 ## 2026-11-27 — Lead: gộp + deploy trang Bảo trì bản 2; kiểm sáng 27/11 lịch bảo trì và lần nén đầu được ghi
 
 **Trang bản 2** (chủ giao trực tiếp cho làn; commit làn `c0189f30`, gộp `87b3b694`):

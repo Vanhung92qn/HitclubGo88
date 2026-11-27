@@ -20,6 +20,8 @@ public static class BackofficeServiceCollectionExtensions
         services.AddSingleton<BackofficeAuth>();
         services.AddSingleton<PlayerDirectory>();
         services.AddSingleton<MoneyAdjustmentAdmin>();
+        // Giftcodes (docs/THIET-KE-GIFTCODE.md §8): campaigns, codes, uses.
+        services.AddSingleton<GiftcodeAdmin>();
         services.AddSingleton<LobbyPostingAdmin>();
         // The ticker's lines ("Notify", V483), checked with the site's domain exactly as the game hosts show them.
         services.AddSingleton(provider => new LobbyNotifyAdmin(

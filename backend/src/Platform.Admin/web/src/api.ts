@@ -5700,3 +5700,155 @@ export async function setTelegramBotEnabled(enabled: boolean): Promise<Result<nu
   })
   return res.ok ? { ok: true, value: null } : { ok: false, error: await errorCode(res), status: res.status }
 }
+
+// ---------------------------------------------------------------------------------------------------
+// Giftcodes (docs/THIET-KE-GIFTCODE.md §8): campaigns, their codes and their uses. A refusal names what it lists in `reason`.
+// ---------------------------------------------------------------------------------------------------
+
+export type GiftcodeKind = 1 | 2 | 3
+export type GiftcodeStatus = 1 | 2 | 3
+
+export interface GiftcodeCampaign {
+  id: number
+  name: string
+  note: string | null
+  kind: GiftcodeKind
+  status: GiftcodeStatus
+  amountLeast: number
+  amountMost: number
+  startsAt: string
+  endsAt: string
+  dailyFrom: number | null
+  dailyTo: number | null
+  mostUses: number | null
+  budget: number | null
+  perPlayer: number
+  dailyMost: number | null
+  newWithinDays: number | null
+  needsPhone: boolean
+  leastDeposit: number | null
+  labels: number[] | null
+  mail: boolean
+  used: number
+  paid: number
+  createdBy: string
+  createdAt: string
+  changedBy: string | null
+  changedAt: string | null
+  codes: number
+  revoked: number
+  usedToday: number
+  paidToday: number
+}
+
+export interface GiftcodeCode {
+  id: number
+  code: string
+  playerId: number | null
+  username: string | null
+  mostUses: number
+  used: number
+  createdAt: string
+  revokedAt: string | null
+  revokedBy: string | null
+}
+
+export interface GiftcodeUse {
+  id: number
+  codeId: number
+  code: string
+  playerId: number
+  username: string
+  displayName: string
+  amount: number
+  redeemedAt: string
+}
+
+export interface GiftcodeCodesBody {
+  code: string | null
+  count: number
+  randomLength: number
+  prefix: string | null
+  uses: number
+  players: string[] | null
+}
+
+export interface GiftcodeCampaignBody {
+  requestId: string
+  name: string
+  note: string | null
+  kind: GiftcodeKind
+  amountLeast: number
+  amountMost: number
+  startsAt: string
+  endsAt: string
+  dailyFrom: number | null
+  dailyTo: number | null
+  mostUses: number | null
+  budget: number | null
+  perPlayer: number
+  dailyMost: number | null
+  newWithinDays: number | null
+  needsPhone: boolean
+  leastDeposit: number | null
+  labels: number[] | null
+  mail: boolean
+  codes: GiftcodeCodesBody | null
+}
+
+export type GiftcodeResult<T> = { ok: true; value: T } | { ok: false; error: string; reason: string | null; status: number }
+
+async function giftcodeFailure(res: Response): Promise<{ ok: false; error: string; reason: string | null; status: number }> {
+  try {
+    const body = (await res.json()) as { error?: unknown; reason?: unknown }
+    return { ok: false, error: typeof body.error === 'string' ? body.error : 'error', reason: typeof body.reason === 'string' ? body.reason : null, status: res.status }
+  } catch {
+    return { ok: false, error: 'error', reason: null, status: res.status }
+  }
+}
+
+async function giftcodeGet<T>(path: string): Promise<GiftcodeResult<T>> {
+  const res = await fetch(path, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as T } : giftcodeFailure(res)
+}
+
+async function giftcodePost<T>(path: string, body: unknown): Promise<GiftcodeResult<T>> {
+  const res = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify(body),
+  })
+  return res.ok ? { ok: true, value: (await res.json()) as T } : giftcodeFailure(res)
+}
+
+export type GiftcodeDone = { campaignId: number | null; codes: number }
+
+export const listGiftcodeCampaigns = (before?: number): Promise<GiftcodeResult<GiftcodeCampaign[]>> =>
+  giftcodeGet(`/api/admin/giftcodes?limit=100${before != null ? `&before=${before}` : ''}`)
+
+export const getGiftcodeCampaign = (id: number): Promise<GiftcodeResult<GiftcodeCampaign>> => giftcodeGet(`/api/admin/giftcodes/${id}`)
+
+export function listGiftcodeCodes(id: number, search: string, before?: number): Promise<GiftcodeResult<GiftcodeCode[]>> {
+  const params = new URLSearchParams({ limit: '100' })
+  if (search.trim()) params.set('search', search.trim())
+  if (before != null) params.set('before', String(before))
+  return giftcodeGet(`/api/admin/giftcodes/${id}/codes?${params.toString()}`)
+}
+
+export const listGiftcodeUses = (id: number, before?: number): Promise<GiftcodeResult<GiftcodeUse[]>> =>
+  giftcodeGet(`/api/admin/giftcodes/${id}/uses?limit=100${before != null ? `&before=${before}` : ''}`)
+
+export const giftcodeCsvPath = (id: number): string => `/api/admin/giftcodes/${id}/codes.csv`
+
+export const createGiftcodeCampaign = (body: GiftcodeCampaignBody): Promise<GiftcodeResult<GiftcodeDone>> => giftcodePost('/api/admin/giftcodes', body)
+
+export const changeGiftcodeCampaign = (id: number, body: GiftcodeCampaignBody): Promise<GiftcodeResult<GiftcodeDone>> =>
+  giftcodePost(`/api/admin/giftcodes/${id}/settings`, body)
+
+export const addGiftcodes = (id: number, requestId: string, codes: GiftcodeCodesBody): Promise<GiftcodeResult<GiftcodeDone>> =>
+  giftcodePost(`/api/admin/giftcodes/${id}/codes`, { requestId, codes })
+
+export const setGiftcodeStatus = (id: number, status: GiftcodeStatus): Promise<GiftcodeResult<GiftcodeDone>> =>
+  giftcodePost(`/api/admin/giftcodes/${id}/status`, { status })
+
+export const revokeGiftcode = (codeId: number): Promise<GiftcodeResult<GiftcodeDone>> => giftcodePost(`/api/admin/giftcode-codes/${codeId}/revoke`, {})

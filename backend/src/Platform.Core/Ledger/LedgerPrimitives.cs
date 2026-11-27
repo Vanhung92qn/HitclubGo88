@@ -259,6 +259,14 @@ public static class LedgerReferenceKind
     /// added, or taken back out of circulation. A standalone transaction, like a safe move: never compacted.
     /// </summary>
     public const short AdminAdjustment = 35;
+
+    /// <summary>
+    /// A giftcode taken by a player (<c>game.giftcode_code.id</c>, V520; docs/THIET-KE-GIFTCODE.md §4): its one
+    /// <see cref="TransactionKind.CoinIssue"/> from <see cref="AccountKind.CoinIssuance"/> into the player's main account, keyed
+    /// <c>giftcode:&lt;code id&gt;:&lt;player id&gt;</c> (the player of a use is in the key: a shared code has many). A standalone
+    /// transaction, like a safe move: never compacted.
+    /// </summary>
+    public const short Giftcode = 36;
 }
 
 public static class MoneyLimits

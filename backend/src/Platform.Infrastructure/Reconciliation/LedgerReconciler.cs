@@ -940,6 +940,14 @@ public sealed partial class LedgerReconciler(
             await CollectAsync(connection, transaction, ReconciliationCheck.MoneyRequestHoldHoldsItsRequest, MoneyRequestHoldSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
 
+            // Giftcodes (LedgerReconciler.Giftcode.cs).
+            await CollectAsync(connection, transaction, ReconciliationCheck.GiftcodePaidAsItsRedemptionSays, GiftcodePaidSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.GiftcodeCountersAreItsRedemptions, GiftcodeCountersSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.GiftcodeWithinItsLimits, GiftcodeLimitsSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+
             // Ledger compaction (LedgerReconciler.Compaction.cs).
             await CollectAsync(connection, transaction, ReconciliationCheck.CompactionBatchBalances, CompactionBatchSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);

@@ -37,20 +37,28 @@ internal sealed class AdminOverDatabase(TestDatabase db, TimeProvider time) : We
     /// A client signed in the way the panel signs in: the admin is created as the bootstrap creates one, then logs in at /api/admin/login
     /// with its password and the code an authenticator shows for its secret at the host's now; the session cookie rides along after.
     /// </summary>
-    public async Task<HttpClient> SignedInAsync(CancellationToken cancellationToken)
+    public async Task<HttpClient> SignedInAsync(CancellationToken cancellationToken, string username = Username, string role = "superadmin")
     {
         var auth = Services.GetRequiredService<BackofficeAuth>();
-        var uri = await auth.CreateAdminAsync(Username, Password, "Lab Admin", "superadmin", IPAddress.Loopback, cancellationToken);
+        var uri = await auth.CreateAdminAsync(username, Password, "Lab Admin", role, IPAddress.Loopback, cancellationToken);
 
         // https: the session cookie is Secure (and __Host-), so the client keeps and sends it only to an https origin.
         var client = CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), HandleCookies = true });
         using var login = await client.PostAsJsonAsync(
             "/api/admin/login",
-            new { username = Username, password = Password, totp = AuthenticatorCode(uri, time.GetUtcNow()) },
+            new { username, password = Password, totp = AuthenticatorCode(uri, time.GetUtcNow()) },
             cancellationToken);
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        // The readable CSRF cookie (AdminHttp.CsrfCookie), as the panel reads it to send its header on every write.
+        const string CsrfCookie = "__Host-admin_csrf=";
+        Csrf = login.Headers.GetValues("Set-Cookie")
+            .Select(cookie => cookie.Split(';')[0])
+            .Single(pair => pair.StartsWith(CsrfCookie, StringComparison.Ordinal))[CsrfCookie.Length..];
         return client;
     }
+
+    /// <summary>The CSRF token of the session <see cref="SignedInAsync"/> opened, for the writes' header.</summary>
+    public string? Csrf { get; private set; }
 
     public override async ValueTask DisposeAsync()
     {

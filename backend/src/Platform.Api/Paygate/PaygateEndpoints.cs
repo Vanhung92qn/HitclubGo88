@@ -5,6 +5,8 @@ using Microsoft.Extensions.Primitives;
 using Platform.Api.Lobby;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
+using Platform.Core.Time;
+using Platform.Infrastructure.Giftcodes;
 using Platform.Infrastructure.Identity;
 using Platform.Infrastructure.Lobby;
 using Platform.Infrastructure.MoneyAdjustments;
@@ -15,9 +17,9 @@ namespace Platform.Api.Paygate;
 /// services.paygate of get-bid (ClientConfigEndpoints): <c>GET /gw/paygate/?command=…</c> and <c>POST /gw/paygate/</c> with a
 /// JSON body. Served: the phone verification (<see cref="PhoneCommands"/>: getOTPCode, activePhone, deactivePhone); the safe of the profile popup — cattienvaoket moves coins into it, withdraw takes them back
 /// (SafePopup.ts:55-127, GameConfigManager.ts:619-621, 650-654) — and the cashier's money requests (<see cref="Cashier"/>,
-/// docs/THIET-KE-NAP-RUT.md §4): fetchBankAccounts, createTransactionSlip, fetchTransactionSlipHistory, fetchDepositComplains.
-/// Every other command the client sends here — cards, crypto, e-wallets, the giftcode's POST (GiftCodeView.ts:114-133) — is
-/// answered "not supported yet" (status 1), which the client's callbacks pass by. Each call carries the raw access token (GameHTTPNetwork.ts:154, 261), like
+/// docs/THIET-KE-NAP-RUT.md §4): fetchBankAccounts, createTransactionSlip, fetchTransactionSlipHistory, fetchDepositComplains; and by
+/// POST the giftcode (<see cref="GiftcodeCommand"/>, docs/THIET-KE-GIFTCODE.md §3). Every other command the client sends here — cards,
+/// crypto, e-wallets — is answered "not supported yet" (status 1), which the client's callbacks pass by. Each call carries the raw access token (GameHTTPNetwork.ts:154, 261), like
 /// every call of a logged-in lobby (<see cref="LobbyEndpoints.AuthenticatedAsync"/>). Contract: docs/HOP-DONG-TAI-KHOAN-SANH.md §1.
 /// </summary>
 public static class PaygateEndpoints
@@ -37,6 +39,7 @@ public static class PaygateEndpoints
 
         builder.Services.AddSingleton<PlayerSafe>();
         builder.Services.AddSingleton<MoneyRequestStore>();
+        builder.Services.AddSingleton<GiftcodeStore>();
         builder.Services.AddSingleton<MoveLimiter>();
         // The phone verification over the players' Telegram bot (docs/THIET-KE-XAC-MINH-SDT.md): getOTPCode, activePhone, deactivePhone.
         builder.Services.AddPhoneVerification(builder.Configuration);
@@ -53,14 +56,15 @@ public static class PaygateEndpoints
         var requests = app.Services.GetRequiredService<MoneyRequestStore>();
         var limiter = app.Services.GetRequiredService<MoveLimiter>();
         var phone = app.Services.GetRequiredService<PhoneCommands>();
+        var giftcodes = app.Services.GetRequiredService<GiftcodeStore>();
+        var calendar = app.Services.GetRequiredService<BusinessCalendar>();
         var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(PaygateEndpoints));
 
         // The answers are built outside the route handlers, as in LobbyEndpoints (ASP0016).
         app.MapGet(Path, (HttpContext http) => LobbyEndpoints.AuthenticatedAsync(http, identity, logger, GetAnswer(http, safe, requests, limiter, phone)));
 
-        // Nothing is served by POST yet; the body is not read. A command added here must refuse a body that is not JSON
-        // (IdentityEndpoints.PostAsync: a page of another site posts text/plain without a preflight).
-        app.MapPost(Path, (HttpContext http) => LobbyEndpoints.AuthenticatedAsync(http, identity, logger, Unsupported));
+        // By POST, the giftcode only (a JSON body only: GiftcodeCommand). Any other command a POST names is "not supported".
+        app.MapPost(Path, (HttpContext http) => LobbyEndpoints.AuthenticatedAsync(http, identity, logger, GiftcodeCommand.Answer(http, giftcodes, calendar, limiter)));
 
         return app;
     }
