@@ -1,5 +1,5 @@
 # Trang chi tiết người chơi (admin): xem mọi thứ, khoá tài khoản, cấm chơi từng game, cấm chat
-Ngày: 2026-11-27 · Trạng thái: 🟢 HIỆN HÀNH — Pha 0: phân tích mã + kế hoạch chia đợt; CHƯA code, chờ lead duyệt và chủ chốt các câu hỏi ở §9.
+Ngày: 2026-11-27 · Trạng thái: 🟢 HIỆN HÀNH — kế hoạch đã duyệt, chủ đã chốt cả 11 câu và chữ §8 (27/11, §9). Đợt A (xem, V540) XONG, chờ lead gộp; B1, B2, B3 chưa làm.
 
 Chủ giao (qua lead, 27/11): trang admin chi tiết một người chơi "siêu đầy đủ". Trang cho xem mọi thứ về người đó, và cho sửa, khoá tài khoản,
 cấm, cấm chơi từng game. Đây là tính năng sandbox được phép (`TINH-NANG-CHO-PHEP.md`).
@@ -128,11 +128,11 @@ Quy ước đường dẫn: `GH` = `backend/src/Platform.GameHost`, `INF` = `bac
 | Tiền | ví chính; két; ví bàn (AK 3); ví bàn Poker (AK 69); phiên Bắn Cá đang mở (ký quỹ AK 72); phiên Trên Dưới đang mở (AK 29); yêu cầu rút đang giữ (AK 91) | `ledger.account` theo chủ; `game.banca_session`, `game.trenduoi_session`, `game.admin_money_adjust` |
 | Nạp / rút / cộng-trừ | lịch sử lệnh của người này (đã có) + tổng nạp, tổng rút trọn đời | `game.admin_money_adjust_list` (đã có), thêm tổng |
 | Giftcode | các lần dùng mã của người này (đã có, chỉ superadmin) | V520–V521 |
-| Lãi lỗ | trọn đời theo game; hôm nay theo game (ngày nghiệp vụ VN) | `report.player_lifetime(p)`; ván đã kết từ mốc hôm nay (cùng phép như `GameHistory.ReadRoundsAsync`) |
-| Ván gần đây | các dòng như popup lịch sử hồ sơ (giờ, game, mô tả, thay đổi, số dư sau). Có link sang trang admin của game khi trang đó mở được ván theo id (Game bài, Sicbo, Kỳ Lân, Sun Rồng, Aviator, Xì Hoàng Gia, Chắn, Cờ Úp, slot) | phép đọc của `GameHistory.ReadPageAsync`, đọc lại bằng vai admin |
+| Lãi lỗ | hôm nay và 7 ngày (ngày nghiệp vụ VN): ròng trên ví chính theo game, mọi game; trọn đời theo game, theo thống kê | `game.admin_player_nets` (bút toán ví chính từ mốc, theo game); `report.player_lifetime(p)` (các game theo ván + bàn bài; không có slot, Trên Dưới, Lô Đề, Bắn Cá) |
+| Sao kê ví chính | mọi bút toán ví chính, mới nhất trước: lúc, game hoặc nguồn, loại giao dịch, số tiền, số dư sau. Đúng từng đồng, đọc theo chỉ mục `(account_id, account_seq)` | `game.admin_player_statement` + `game.admin_reference_game` (game của một tham chiếu) |
 | Đang ở đâu | phiên đăng nhập còn sống không; ghế đang ngồi (bàn bài, Poker AOF, Chắn, Cờ Úp, Xì Dách, Blackjack: game, bàn, từ lúc); phiên Bắn Cá / Trên Dưới đang mở; lượt slot gần nhất | `identity.login`; các bảng ghế `left_at IS NULL`; khuôn CTE "busy" của `game.admin_bot_wallets` (V442:64-78) |
 | Phiên & thiết bị | các lần đăng nhập: lúc tạo, dùng gần nhất, hết hạn, thu hồi + lý do, IP, user agent, device id, nền tảng. Giữ 180 ngày sau khi hết | `identity.login` (V003:109-134) |
-| Thư | thư đã gửi cho người này: thư admin, thư tự động, thư nạp/rút; đã đọc chưa, đã xoá chưa | `lobby.mail` |
+| Thư | thư còn trong hộp (thư người chơi đã xoá không hiện: chỉ mục của hộp chỉ phủ thư chưa xoá); đã đọc chưa | `game.admin_player_mail` (đọc `lobby.mail`) |
 | Nhật ký | mọi thao tác admin lên người này | `audit.event WHERE target = 'player:<id>'`; `identity.phone_event`; lịch sử `player_restriction` |
 
 - **"Đang ở đâu" chỉ đúng tới mức DB biết.**
@@ -142,17 +142,26 @@ Quy ước đường dẫn: `GH` = `backend/src/Platform.GameHost`, `INF` = `bac
   - Biết chính xác "đang xem game X" cần mỗi host ghi presence lên DB (Q11).
 - **Không tách được "đang cược bao nhiêu ở ván chưa kết"** theo người một cách rẻ: ký quỹ là theo ván, không theo người. v1 bỏ, ghi
   ở §11.
-- **Quyền xem.** Mọi admin có phiên đều xem được. SĐT và email đầy đủ chỉ superadmin thấy, như SĐT hôm nay (`AdminPlayerEndpoints.cs:213-214`).
-  IP và thiết bị thì mọi admin thấy, như các trang game đang làm (Q9).
+- **Quyền xem.** Mọi admin có phiên đều xem được. SĐT, email, IP và thiết bị đầy đủ chỉ superadmin thấy (chủ chốt Q9). Admin khác thấy
+  SĐT và email đã che, không thấy IP / thiết bị. Tab giftcode chỉ superadmin.
 
-### 2.3 Cách đọc
-- **V540:** hàm `game.admin_player_*` (hoặc `identity.admin_player_*`), SECURITY DEFINER, chủ là `admin_board_reader`.
-  - Cấp thêm cho vai đó đúng những cột còn thiếu: `identity.login` (`device_id`, `platform_id`, `created_at`, `revoke_reason`), `lobby.mail`
-    (các cột hiện), và các bảng ghế còn thiếu.
-  - EXECUTE chỉ cho `backoffice_app`. `backoffice_app` vẫn không đọc được `password_hash`, và bài `BackofficeSchemaTests` giữ nguyên.
-- Lịch sử ván dùng lại đúng phép của `GameHistory`, không chép luật. Hướng làm: tách phần SQL thành hằng dùng chung, rồi bọc trong một
-  hàm definer có `p_player`. Bài so dòng trả về của hai đường phải khớp nhau trên DB thật.
-- Mỗi khối có trần dòng và phân trang theo id (khuôn `before=`).
+### 2.3 Cách đọc (đã làm, V540)
+- **Hàm** (SECURITY DEFINER, `search_path` ghim, chủ `admin_board_reader`, EXECUTE chỉ cho `backoffice_app`):
+  `identity.admin_player_profile`, `game.admin_player_money`, `game.admin_player_seats`, `identity.admin_player_logins`,
+  `game.admin_player_statement`, `game.admin_player_nets`, `game.admin_player_lifetime`, `game.admin_player_mail`, `game.admin_player_giftcodes`.
+  - Thư đọc qua schema `game`, không phải `lobby`: `backoffice_app` không có USAGE trên `lobby`, và không nới thêm.
+  - `game.admin_reference_game(kind, id)` trả game của một tham chiếu sổ cái (đọc theo khoá chính bảng ván). Chỉ hai hàm sao kê / ròng gọi
+    nó; `backoffice_app` không gọi được.
+- **Quyền thêm cho `admin_board_reader`:** đúng các cột cần (`identity.login` đủ cột trừ `handle`; `ledger.entry`, `ledger.transaction`
+  phần đọc; `lobby.mail` trừ nội dung; `(id, game_id)` của mọi bảng ván). `backoffice_app` vẫn không đọc được `password_hash`.
+- **Chỉ mục mới:** `audit.event (target, id DESC) WHERE target IS NOT NULL` cho nhật ký admin theo người.
+- **Không dùng `GameHistory.ReadPageAsync`:** phép đó là góc nhìn của người chơi (cửa sổ "thời gian lưu", "xoá lịch sử"). Trang admin cần
+  mọi thứ, nên dùng sao kê ví chính.
+- **Che / bỏ trường:** ở C# (`PlayerDetailAdmin`), một chỗ, bằng đúng hàm của lõi (`PhoneNumbers.Masked`, `EmailAddresses.Masked`).
+  "Phiên còn sống" tính bằng luật `LoginStateSql.IsActive` + hạn + `LoginPolicy.IdleLimit`, đồng hồ của ứng dụng.
+- **Một ảnh chụp:** `GET /detail` đọc mọi khối trong một giao dịch REPEATABLE READ. Các tab phân trang theo con trỏ `before=`, ≤ 200 dòng.
+- **Endpoint:** `ADM/AdminPlayerDetailEndpoints.cs` (`/detail`, `/statement`, `/logins`, `/mail`, `/giftcodes`, `/audit`).
+  SPA: `PlayerDetail.tsx` (`playerdetail.css`, tiền tố `pd-`), mở từ danh sách Người chơi.
 
 ---
 
@@ -379,6 +388,30 @@ CREATE UNIQUE INDEX … ON identity.player_restriction (player_id, what, coalesc
 ---
 
 ## 9. Câu hỏi cho chủ (lead chuyển)
+
+### 9.0 Chủ đã chốt (27/11, lead chuyển; chữ §8 duyệt NGUYÊN VĂN)
+
+| Câu | Chủ chốt |
+|---|---|
+| Q1 | Khoá có hạn + vô hạn; khoá thì thu hồi phiên (mở khoá phải đăng nhập lại); có hạn thì máy tự mở. |
+| Q2 | (a) Server sinh mật khẩu ngẫu nhiên, hiện MỘT lần trên trang, đăng xuất mọi phiên. Mật khẩu sinh ra không bao giờ vào log, kiểm toán hay câu trả lời lần sau. Người chơi tự đổi mật khẩu trên web: để sau. |
+| Q3 | CHO admin đổi tên hiển thị người thật, kèm đăng xuất + kiểm toán. Ghi cạnh nguyên tắc V017 rằng chủ đã đổi (27/11). |
+| Q4 | Cấm theo gid, có nút chọn cả họ. |
+| Q5 | Như đề xuất: ván đang chơi kết thúc bình thường (máy đánh hộ nếu cần); từ ván sau bị loại; ví bàn / phiên trả về ví. |
+| Q6 | (a) Chọn được mọi game hoặc từng game; (b) có báo, không chặn kín; (c) chặn cả biểu cảm và "khoe" Aviator; (d) KHÔNG chặn tip. |
+| Q7 | Không hiện lý do cho người chơi. |
+| Q8 | "Xoá" = (a) đóng vĩnh viễn: khoá vô hạn + ẩn khỏi bảng xếp hạng / danh sách. Tiền trong ví giữ nguyên. |
+| Q9 | Mọi thao tác ghi chỉ superadmin. IP + thiết bị chỉ superadmin thấy. |
+| Q10 | Có nút đăng xuất cưỡng bức. |
+| Q11 | v1 dùng thứ DB biết; presence chính xác để sau. |
+| §3.5 (lead) | (a) thêm lượt quét 30 s cho bốn sổ socket; (b) Bắn Cá kiểm phiên sống TRONG giao dịch lô bắn: lô bị từ chối không trừ gì, ký quỹ về ví qua đường đóng phiên có sẵn, chữ client giữ nguyên; bài đua "khoá đúng lúc một lô đang ghi ⇒ lô trọn hoặc bị từ chối", đối soát Bắn Cá sạch; soát đối kháng 2 vòng, đột biến bỏ kiểm ⇒ ĐỎ. |
+
+Hệ quả cho các đợt:
+- Q6a: dòng cấm chat có `game_id` NULL (mọi game) hoặc một gid. §6 sửa lúc làm B3: `CHECK ((what = 2) ⇒ game_id IS NOT NULL)`.
+- Q8: cờ "đóng vĩnh viễn" để các bảng xếp hạng / danh sách lọc. Làm trong B1, theo đúng cách mỗi bảng đang lọc tài khoản thử.
+- Bài quét chữ người chơi thấy khớp đúng §8, kiểu `CashierWordsTests`.
+
+### 9.1 Câu đã hỏi
 
 - **Q1 — Khoá.**
   - Có hạn + vô hạn.

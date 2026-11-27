@@ -1,0 +1,472 @@
+// The player detail page, part A (docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §2): everything the database knows of one player, read only.
+// Opened from Quản lý › Người chơi; the label, the money order and the phone reuse that page's own dialogs. Styles: playerdetail.css (pd-).
+
+import { useCallback, useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
+import { Icon } from './icons'
+import * as api from './api'
+import type { AdminPlayer } from './api'
+import * as pd from './playerDetailApi'
+import type { AuditLine, GiftcodeLine, LoginLine, MailLine, PlayerDetail as Detail, StatementLine, DetailNet } from './playerDetailApi'
+import { AdjustDialog } from './MoneyAdjust'
+import { PhoneDrawer } from './PlayerPhone'
+import { REFERENCE_NAMES, TRANSACTION_NAMES, gameNameOf } from './gameNames'
+import './playerdetail.css'
+
+const KIND: Record<number, string> = { 1: 'Người thật', 2: 'Bot', 3: 'Ảo' }
+const LABELS: Record<number, { name: string; cls: string }> = {
+  1: { name: 'USER', cls: 'user' },
+  2: { name: 'BOT', cls: 'bot' },
+  3: { name: 'CROWD', cls: 'crowd' },
+  5: { name: 'ADMIN', cls: 'admin' },
+  6: { name: 'TEST', cls: 'test' },
+  7: { name: 'VIP', cls: 'vip' },
+}
+const ACCOUNTS: Record<number, string> = { 1: 'Ví chính', 2: 'Két', 3: 'Ví bàn (bàn bài)', 69: 'Ví bàn Poker AOF' }
+const FAMILY: Record<string, string> = {
+  card: 'Bàn bài', poker: 'Bàn Poker AOF', chan: 'Bàn Chắn', coup: 'Bàn Cờ Úp', xidach: 'Bàn Xì Dách', blackjack: 'Phòng Blackjack',
+  banca: 'Bàn Bắn Cá', trenduoi: 'Phiên Trên Dưới',
+}
+// identity.login.revoke_reason (V003, V005): why a login ended when it was revoked.
+const REVOKED: Record<number, string> = { 1: 'Đăng xuất', 2: 'Thu hồi (token dùng lại)', 3: 'Đăng nhập nơi khác' }
+
+type Tab = 'statement' | 'logins' | 'orders' | 'giftcodes' | 'mail' | 'audit'
+
+function money(n: number): string {
+  return n.toLocaleString('vi-VN')
+}
+
+function signed(n: number): string {
+  return n > 0 ? `+${money(n)}` : n < 0 ? `−${money(-n)}` : '0'
+}
+
+function when(at: string | null | undefined): string {
+  return at ? new Date(at).toLocaleString('vi-VN') : '—'
+}
+
+function initials(name: string): string {
+  return (name.replace(/[^a-z0-9]/gi, '').slice(0, 2) || '?').toUpperCase()
+}
+
+function Net({ value }: { value: number }): ReactNode {
+  return <span className={`pd-net ${value > 0 ? 'up' : value < 0 ? 'down' : 'flat'}`}>{signed(value)}</span>
+}
+
+function netName(net: DetailNet): string {
+  return net.gameId != null ? gameNameOf(net.gameId) : REFERENCE_NAMES[net.refKind ?? 0] ?? (net.refKind != null ? `Loại ${net.refKind}` : 'Khác')
+}
+
+export default function PlayerDetail({ id, onBack, onExpired }: { id: number; onBack: () => void; onExpired: () => void }): ReactNode {
+  const [detail, setDetail] = useState<Detail | null>(null)
+  const [error, setError] = useState('')
+  const [reload, setReload] = useState(0)
+  const [tab, setTab] = useState<Tab>('statement')
+  const [span, setSpan] = useState<'today' | 'week' | 'lifetime'>('today')
+  const [adjusting, setAdjusting] = useState(false)
+  const [phoneOpen, setPhoneOpen] = useState(false)
+
+  useEffect(() => {
+    let alive = true
+    setError('')
+    pd.getDetail(id).then((result) => {
+      if (!alive) {
+        return
+      }
+      if (result.ok) {
+        setDetail(result.value)
+      } else if (result.status === 401) {
+        onExpired()
+      } else {
+        setError(result.status === 404 ? 'Không có người chơi này.' : 'Không tải được thông tin người chơi.')
+      }
+    })
+    return () => {
+      alive = false
+    }
+  }, [id, reload, onExpired])
+
+  if (error) {
+    return (
+      <div className="pd">
+        <button type="button" className="pd-back" onClick={onBack}>‹ Danh sách người chơi</button>
+        <div className="card card-pad" role="alert" style={{ color: 'var(--danger)' }}>{error}</div>
+      </div>
+    )
+  }
+
+  if (!detail) {
+    return <div className="pd"><div className="pd-loading">Đang tải…</div></div>
+  }
+
+  const p = detail.profile
+  const main = detail.money.accounts.find((a) => a.kind === 1)?.balance ?? 0
+  // The list's row, for the dialogs the list opens: the same fields, read from this snapshot.
+  const asRow: AdminPlayer = {
+    id: p.id, username: p.username, displayName: p.displayName, kind: p.kind, label: p.label, effectiveLabel: p.effectiveLabel,
+    status: p.status, isTestAccount: p.isTestAccount, createdAt: p.createdAt,
+    balance: detail.money.accounts.filter((a) => a.kind === 1 || a.kind === 2).reduce((s, a) => s + a.balance, 0), main,
+    phone: p.phone?.phone ?? null,
+  }
+  const label = LABELS[p.effectiveLabel]
+  const nets = span === 'today' ? detail.today.nets : span === 'week' ? detail.week.nets : null
+
+  return (
+    <div className="pd">
+      <button type="button" className="pd-back" onClick={onBack}>‹ Danh sách người chơi</button>
+
+      <section className="pd-hero card reveal">
+        <div className="pd-who">
+          <span className="pd-avatar">{initials(p.displayName || p.username)}</span>
+          <div>
+            <h2 className="pd-name">{p.displayName}</h2>
+            <div className="pd-handle">@{p.username} · #{p.id}</div>
+            <div className="pd-chips">
+              <span className={`pill ${p.status === 1 ? 'ok' : 'fail'}`}>{p.status === 1 ? 'Hoạt động' : 'Khoá'}</span>
+              <span className="tag">{KIND[p.kind] ?? p.kind}</span>
+              {label ? <span className={`tag ${label.cls}`}>{label.name}</span> : null}
+              {p.isTestAccount ? <span className="tag test">tài khoản thử</span> : null}
+              {p.login?.live ? <span className="pd-live">● đang có phiên</span> : <span className="pd-off">không có phiên sống</span>}
+            </div>
+          </div>
+        </div>
+        <dl className="pd-facts">
+          <div><dt>Ngày tạo</dt><dd>{when(p.createdAt)}</dd></div>
+          {detail.full ? <div><dt>IP lúc tạo</dt><dd className="pd-mono">{p.createdIp ?? '—'}</dd></div> : null}
+          <div><dt>SĐT</dt><dd>{p.phone ? <button type="button" className="pd-link" onClick={() => setPhoneOpen(true)}>{p.phone.phone}</button> : <span className="pd-dim">chưa có</span>}</dd></div>
+          <div><dt>Telegram</dt><dd className="pd-mono">{p.phone ? p.phone.telegramUserId : '—'}</dd></div>
+          <div><dt>Email</dt><dd>{p.email?.email ?? <span className="pd-dim">chưa có</span>}</dd></div>
+          <div><dt>Dùng gần nhất</dt><dd>{when(p.login?.lastUsedAt)}</dd></div>
+        </dl>
+        <div className="pd-actions">
+          {p.kind === 1 ? <button type="button" className="btn" onClick={() => setAdjusting(true)}><Icon name="coins" /> Cộng / trừ tiền</button> : null}
+          {p.kind === 1 ? <button type="button" className="btn" onClick={() => setPhoneOpen(true)}><Icon name="phone" /> SĐT</button> : null}
+          <button type="button" className="btn ghost" onClick={() => setReload((x) => x + 1)}>Làm mới</button>
+          {!detail.full ? <span className="pd-dim">SĐT, email, IP và thiết bị đầy đủ chỉ superadmin thấy.</span> : null}
+        </div>
+      </section>
+
+      <section className="pd-tiles reveal d1">
+        {[1, 2, 3, 69].map((kind) => {
+          const account = detail.money.accounts.find((a) => a.kind === kind)
+          return account || kind <= 2 ? (
+            <div key={kind} className={`pd-tile${kind === 1 ? ' main' : ''}`}>
+              <span className="pd-kicker">{ACCOUNTS[kind]}</span>
+              <strong>{money(account?.balance ?? 0)}</strong>
+            </div>
+          ) : null
+        })}
+        {detail.money.banca ? (
+          <div className="pd-tile"><span className="pd-kicker">Phiên Bắn Cá đang mở</span><strong>{money(detail.money.banca.escrow ?? 0)}</strong>
+            <span className="pd-dim">bàn {detail.money.banca.deskId} · từ {when(detail.money.banca.openedAt)}</span></div>
+        ) : null}
+        {detail.money.trenDuoi ? (
+          <div className="pd-tile"><span className="pd-kicker">Phiên Trên Dưới đang mở</span><strong>{money(detail.money.trenDuoi.credit)}</strong>
+            <span className="pd-dim">cược {money(detail.money.trenDuoi.stake)}</span></div>
+        ) : null}
+        {detail.money.withdrawalsHeld.length > 0 ? (
+          <div className="pd-tile warn"><span className="pd-kicker">Rút đang chờ duyệt</span>
+            <strong>{money(detail.money.withdrawalsHeld.reduce((s, w) => s + w.held, 0))}</strong>
+            <span className="pd-dim">{detail.money.withdrawalsHeld.length} yêu cầu</span></div>
+        ) : null}
+        <div className="pd-tile"><span className="pd-kicker">Đã nạp / đã rút</span>
+          <strong>{money(detail.money.orders.deposited)} / {money(detail.money.orders.withdrawn)}</strong>
+          <span className="pd-dim">admin cộng {money(detail.money.orders.added)} · trừ {money(detail.money.orders.taken)}</span></div>
+        <div className="pd-tile"><span className="pd-kicker">Giftcode</span><strong>{money(detail.money.giftcodes.amount)}</strong>
+          <span className="pd-dim">{detail.money.giftcodes.count} mã</span></div>
+      </section>
+
+      <div className="pd-grid">
+        <section className="card card-pad reveal d2">
+          <div className="pd-head">
+            <h3>Lãi lỗ theo game</h3>
+            <div className="pd-seg" role="group" aria-label="Khoảng">
+              <button type="button" className={span === 'today' ? 'on' : ''} onClick={() => setSpan('today')}>Hôm nay</button>
+              <button type="button" className={span === 'week' ? 'on' : ''} onClick={() => setSpan('week')}>{detail.week.days} ngày</button>
+              <button type="button" className={span === 'lifetime' ? 'on' : ''} onClick={() => setSpan('lifetime')}>Trọn đời</button>
+            </div>
+          </div>
+          {nets ? (
+            nets.length === 0 ? <p className="pd-empty">Không có biến động nào trên ví chính.</p> : (
+              <table className="tbl pd-tbl">
+                <thead><tr><th>Game / nguồn</th><th className="num">Ván / lần</th><th className="num">Ròng trên ví chính</th></tr></thead>
+                <tbody>
+                  {nets.map((n) => (
+                    <tr key={`${n.gameId ?? 'r'}-${n.refKind ?? ''}`}>
+                      <td>{netName(n)}</td><td className="num">{money(n.references)}</td><td className="num"><Net value={n.net} /></td>
+                    </tr>
+                  ))}
+                  <tr className="pd-total"><td>Tổng</td><td /><td className="num"><Net value={nets.reduce((s, n) => s + n.net, 0)} /></td></tr>
+                </tbody>
+              </table>
+            )
+          ) : detail.lifetime.length === 0 ? <p className="pd-empty">Chưa có ván nào trong thống kê.</p> : (
+            <table className="tbl pd-tbl">
+              <thead><tr><th>Game</th><th className="num">Ván</th><th className="num">Cược</th><th className="num">Phế</th><th className="num">Ròng</th></tr></thead>
+              <tbody>
+                {detail.lifetime.map((l) => (
+                  <tr key={l.gameId}>
+                    <td>{gameNameOf(l.gameId)}</td><td className="num">{money(l.rounds)}</td><td className="num">{money(l.staked)}</td>
+                    <td className="num">{money(l.rake)}</td><td className="num"><Net value={l.net} /></td>
+                  </tr>
+                ))}
+                <tr className="pd-total"><td>Tổng</td><td /><td /><td /><td className="num"><Net value={detail.lifetime.reduce((s, l) => s + l.net, 0)} /></td></tr>
+              </tbody>
+            </table>
+          )}
+          <p className="pd-hint">
+            {span === 'lifetime'
+              ? 'Trọn đời theo thống kê: các game theo ván và bàn bài. Slot, Trên Dưới, Lô Đề, Bắn Cá xem ở cửa sổ ngày.'
+              : `Mọi bút toán trên ví chính từ ${when(span === 'today' ? detail.today.from : detail.week.from)} (sổ cái thô giữ 30 ngày).`}
+          </p>
+        </section>
+
+        <section className="card card-pad reveal d2">
+          <div className="pd-head"><h3>Đang ở đâu</h3></div>
+          {detail.seats.length === 0 ? <p className="pd-empty">Không ngồi bàn nào, không có phiên game đang mở.</p> : (
+            <ul className="pd-seats">
+              {detail.seats.map((s) => (
+                <li key={`${s.family}-${s.tableId ?? s.deskId ?? s.room ?? 0}`}>
+                  <strong>{gameNameOf(s.gameId)}</strong>
+                  <span>{FAMILY[s.family]}{s.tableId != null ? ` #${s.tableId}` : ''}{s.deskId != null ? ` #${s.deskId}` : ''}{s.room != null ? ` phòng ${s.room}` : ''}{s.seat != null ? ` · ghế ${s.seat}` : ''}</span>
+                  <span className="pd-dim">từ {when(s.since)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="pd-hint">Theo những gì DB biết: ghế đang ngồi, phiên đang mở. Đang xem game nào (không ngồi) thì chỉ game host biết.</p>
+        </section>
+      </div>
+
+      <section className="card reveal d3 pd-tabs">
+        <nav className="pd-tabbar">
+          {([
+            ['statement', 'Sao kê ví chính'],
+            ['logins', 'Phiên & thiết bị'],
+            ['orders', 'Lệnh tiền'],
+            ...(detail.full ? [['giftcodes', 'Giftcode'] as const] : []),
+            ['mail', 'Thư'],
+            ['audit', 'Nhật ký admin'],
+          ] as const).map(([key, name]) => (
+            <button key={key} type="button" className={tab === key ? 'on' : ''} onClick={() => setTab(key)}>{name}</button>
+          ))}
+        </nav>
+        <div className="card-pad">
+          {tab === 'statement' ? <StatementTab id={p.id} onExpired={onExpired} /> : null}
+          {tab === 'logins' ? <LoginsTab id={p.id} full={detail.full} onExpired={onExpired} /> : null}
+          {tab === 'orders' ? <OrdersTab id={p.id} onExpired={onExpired} /> : null}
+          {tab === 'giftcodes' ? <GiftcodesTab id={p.id} onExpired={onExpired} /> : null}
+          {tab === 'mail' ? <MailTab id={p.id} onExpired={onExpired} /> : null}
+          {tab === 'audit' ? <AuditTab id={p.id} onExpired={onExpired} /> : null}
+        </div>
+      </section>
+
+      {adjusting ? (
+        <AdjustDialog player={asRow} onClose={() => setAdjusting(false)} onAnswered={() => setReload((x) => x + 1)} onExpired={onExpired} />
+      ) : null}
+      {phoneOpen ? (
+        <PhoneDrawer player={asRow} onClose={() => setPhoneOpen(false)} onChanged={() => setReload((x) => x + 1)} onExpired={onExpired} />
+      ) : null}
+    </div>
+  )
+}
+
+// A page of rows read newest first, "Xem thêm" reading the next page before the last row's cursor.
+function usePaged<T>(load: (before: number | null) => Promise<api.Result<T[]>>, cursorOf: (row: T) => number, onExpired: () => void) {
+  const [rows, setRows] = useState<T[]>([])
+  const [more, setMore] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  const next = useCallback(async (from: T[]) => {
+    setBusy(true)
+    const result = await load(from.length > 0 ? cursorOf(from[from.length - 1]) : null)
+    setBusy(false)
+    if (result.ok) {
+      setRows([...from, ...result.value])
+      setMore(result.value.length >= 50)
+    } else if (result.status === 401) {
+      onExpired()
+    } else {
+      setError('Không tải được.')
+    }
+  }, [load, cursorOf, onExpired])
+
+  useEffect(() => {
+    setRows([])
+    setMore(true)
+    setError('')
+    void next([])
+  }, [next])
+
+  const foot = (
+    <div className="pd-more">
+      {error ? <span style={{ color: 'var(--danger)' }}>{error}</span> : null}
+      {more && !error ? <button type="button" className="btn sm" disabled={busy} onClick={() => void next(rows)}>{busy ? 'Đang tải…' : 'Xem thêm'}</button> : null}
+    </div>
+  )
+  return { rows, busy, foot }
+}
+
+function StatementTab({ id, onExpired }: { id: number; onExpired: () => void }): ReactNode {
+  const load = useCallback((before: number | null) => pd.getStatement(id, before), [id])
+  const cursor = useCallback((row: StatementLine) => row.seq, [])
+  const { rows, busy, foot } = usePaged(load, cursor, onExpired)
+  return (
+    <>
+      <table className="tbl pd-tbl">
+        <thead><tr><th>Lúc</th><th>Game / nguồn</th><th>Loại</th><th className="num">Số tiền</th><th className="num">Số dư sau</th></tr></thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.seq}>
+              <td className="pd-mono">{when(r.at)}</td>
+              <td>{r.gameId != null ? gameNameOf(r.gameId) : REFERENCE_NAMES[r.refKind ?? 0] ?? '—'}{r.refId != null ? <span className="pd-dim"> #{r.refId}</span> : null}</td>
+              <td>{TRANSACTION_NAMES[r.txKind] ?? r.txKind}</td>
+              <td className="num"><Net value={r.amount} /></td>
+              <td className="num">{money(r.balanceAfter)}</td>
+            </tr>
+          ))}
+          {!busy && rows.length === 0 ? <tr><td colSpan={5} className="tbl-empty">Chưa có bút toán nào.</td></tr> : null}
+        </tbody>
+      </table>
+      {foot}
+    </>
+  )
+}
+
+function LoginsTab({ id, full, onExpired }: { id: number; full: boolean; onExpired: () => void }): ReactNode {
+  const load = useCallback((before: number | null) => pd.getLogins(id, before), [id])
+  const cursor = useCallback((row: LoginLine) => row.id, [])
+  const { rows, busy, foot } = usePaged(load, cursor, onExpired)
+  return (
+    <>
+      <table className="tbl pd-tbl">
+        <thead>
+          <tr>
+            <th>Đăng nhập lúc</th><th>Dùng gần nhất</th><th>Trạng thái</th>
+            {full ? <><th>IP</th><th>Thiết bị</th></> : null}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.id}>
+              <td className="pd-mono">{when(r.createdAt)}</td>
+              <td className="pd-mono">{when(r.lastUsedAt)}</td>
+              <td>{r.live ? <span className="pd-live">● sống</span> : r.revokedAt ? `${REVOKED[r.revokeReason ?? 0] ?? 'Thu hồi'} · ${when(r.revokedAt)}` : 'Hết hạn / rảnh'}</td>
+              {full ? (
+                <>
+                  <td className="pd-mono">{r.ip ?? '—'}</td>
+                  <td><span className="pd-ua" title={r.userAgent ?? ''}>{r.userAgent ?? '—'}</span>{r.deviceId ? <span className="pd-dim"> · {r.deviceId}</span> : null}</td>
+                </>
+              ) : null}
+            </tr>
+          ))}
+          {!busy && rows.length === 0 ? <tr><td colSpan={full ? 5 : 3} className="tbl-empty">Chưa đăng nhập lần nào (giữ 180 ngày).</td></tr> : null}
+        </tbody>
+      </table>
+      {foot}
+    </>
+  )
+}
+
+function OrdersTab({ id, onExpired }: { id: number; onExpired: () => void }): ReactNode {
+  const [rows, setRows] = useState<api.MoneyAdjustment[] | null>(null)
+  useEffect(() => {
+    let alive = true
+    api.listMoneyAdjustments({ player: id, size: 50 }).then((result) => {
+      if (!alive) return
+      if (result.ok) setRows(result.value)
+      else if (result.status === 401) onExpired()
+      else setRows([])
+    })
+    return () => {
+      alive = false
+    }
+  }, [id, onExpired])
+  if (!rows) return <p className="pd-empty">Đang tải…</p>
+  return (
+    <table className="tbl pd-tbl">
+      <thead><tr><th>Lúc</th><th>Nguồn</th><th className="num">Số tiền</th><th>Trạng thái</th><th>Lý do / ghi chú</th></tr></thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.id}>
+            <td className="pd-mono">{when(r.createdAt)}</td>
+            <td>{r.source === 2 ? (r.amount > 0 ? 'Người chơi nạp' : 'Người chơi rút') : r.amount > 0 ? 'Admin cộng' : 'Admin trừ'}</td>
+            <td className="num"><Net value={r.amount} /></td>
+            <td>{['Chờ duyệt', 'Chờ thực hiện', 'Đã làm', 'Từ chối', 'Kẹt'][r.status] ?? r.status}</td>
+            <td><span className="pd-dim">{r.reason}</span></td>
+          </tr>
+        ))}
+        {rows.length === 0 ? <tr><td colSpan={5} className="tbl-empty">Chưa có lệnh tiền nào.</td></tr> : null}
+      </tbody>
+    </table>
+  )
+}
+
+function GiftcodesTab({ id, onExpired }: { id: number; onExpired: () => void }): ReactNode {
+  const load = useCallback((before: number | null) => pd.getGiftcodes(id, before), [id])
+  const cursor = useCallback((row: GiftcodeLine) => row.id, [])
+  const { rows, busy, foot } = usePaged(load, cursor, onExpired)
+  return (
+    <>
+      <table className="tbl pd-tbl">
+        <thead><tr><th>Lúc</th><th>Chiến dịch</th><th>Mã</th><th className="num">Số tiền</th></tr></thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.id}>
+              <td className="pd-mono">{when(r.redeemedAt)}</td><td>#{r.campaignId}</td><td className="pd-mono">#{r.codeId}</td><td className="num"><Net value={r.amount} /></td>
+            </tr>
+          ))}
+          {!busy && rows.length === 0 ? <tr><td colSpan={4} className="tbl-empty">Chưa dùng giftcode nào.</td></tr> : null}
+        </tbody>
+      </table>
+      {foot}
+    </>
+  )
+}
+
+function MailTab({ id, onExpired }: { id: number; onExpired: () => void }): ReactNode {
+  const load = useCallback((before: number | null) => pd.getMail(id, before), [id])
+  const cursor = useCallback((row: MailLine) => row.id, [])
+  const { rows, busy, foot } = usePaged(load, cursor, onExpired)
+  return (
+    <>
+      <table className="tbl pd-tbl">
+        <thead><tr><th>Gửi lúc</th><th>Từ</th><th>Tiêu đề</th><th>Đã đọc</th></tr></thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.id}>
+              <td className="pd-mono">{when(r.sentAt)}</td><td>{r.sender}</td><td>{r.title}</td><td>{r.readAt ? when(r.readAt) : <span className="pd-dim">chưa</span>}</td>
+            </tr>
+          ))}
+          {!busy && rows.length === 0 ? <tr><td colSpan={4} className="tbl-empty">Hộp thư trống (thư người chơi đã xoá không còn ở đây).</td></tr> : null}
+        </tbody>
+      </table>
+      {foot}
+    </>
+  )
+}
+
+function AuditTab({ id, onExpired }: { id: number; onExpired: () => void }): ReactNode {
+  const load = useCallback((before: number | null) => pd.getAudit(id, before), [id])
+  const cursor = useCallback((row: AuditLine) => row.id, [])
+  const { rows, busy, foot } = usePaged(load, cursor, onExpired)
+  return (
+    <>
+      <table className="tbl pd-tbl">
+        <thead><tr><th>Lúc</th><th>Admin</th><th>Thao tác</th><th>Chi tiết</th></tr></thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.id}>
+              <td className="pd-mono">{when(r.at)}</td>
+              <td>{r.actor ?? '—'}{r.ip ? <span className="pd-dim"> · {r.ip}</span> : null}</td>
+              <td className="pd-mono">{r.action}</td>
+              <td className="pd-mono pd-detail">{r.detail == null ? '—' : JSON.stringify(r.detail)}</td>
+            </tr>
+          ))}
+          {!busy && rows.length === 0 ? <tr><td colSpan={4} className="tbl-empty">Chưa có thao tác admin nào lên người chơi này.</td></tr> : null}
+        </tbody>
+      </table>
+      {foot}
+    </>
+  )
+}

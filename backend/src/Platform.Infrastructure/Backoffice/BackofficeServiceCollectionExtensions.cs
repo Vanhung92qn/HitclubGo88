@@ -66,6 +66,8 @@ public static class BackofficeServiceCollectionExtensions
         services.AddSingleton<TelegramBotAdmin>();
         // The players' phones on the admin's page (V491, Phase 2): through phone_admin's definer functions only.
         services.AddSingleton<PhoneAdmin>();
+        // The player detail page (V540, docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §2): admin_board_reader's reads of one player.
+        services.AddSingleton<PlayerDetailAdmin>();
         // Hệ thống › Bảo trì (step 15): the nightly maintenance's reports and the newest runs, read as backoffice_app (V512, V513).
         services.AddSingleton<MaintenanceAdmin>();
         services.AddSingleton<ServerAdmin>();

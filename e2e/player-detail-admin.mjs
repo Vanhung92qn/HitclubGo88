@@ -1,0 +1,143 @@
+#!/usr/bin/env node
+// Drives the real admin page of one player (docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §2, part A) on the local stack of
+// e2e/player-detail-admin-local.mjs: a player made by the worker's own create-account (its grant, its login), given a verified number, an
+// email, a mail and an admin's act on it. The superadmin signs in with its password and the TOTP code of its otpauth URI, opens Quản lý ›
+// Người chơi, opens the player from the list, and the page says who it is (the number and the email in full), its main account holding
+// the grant, today's net, the seats it holds (none); then each tab — the statement's grant, the login and its address, the mail, the
+// admin's act — and back to the list. At 1280 and 400 px, no page error, no 5xx, no CSP violation.
+//
+// Environment (set by e2e/player-detail-admin-local.mjs):
+//   E2E_ADMIN_URL       the admin host's own https origin
+//   E2E_ADMIN_USER      the admin the runner bootstrapped, and E2E_ADMIN_PASSWORD its password
+//   E2E_ADMIN_OTPAUTH   the otpauth:// URI the bootstrap printed (its secret makes the codes)
+//   E2E_PLAYER, E2E_PLAYER_ID, E2E_GRANT  the player the runner made and the coins it was granted
+//   E2E_ARTIFACTS_DIR   where the screenshots and steps go
+//   E2E_CHROME          the browser (default the machine's Chrome)
+import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { chromium } from 'playwright';
+
+const STEP_MS = 30_000;
+
+const steps = [];
+const pageErrors = [];
+const httpErrors = [];
+function step(name, ok, detail) {
+  steps.push({ name, ok: Boolean(ok), detail });
+  console.log(`${ok ? 'ok  ' : 'FAIL'} player-detail: ${name}${ok || detail === undefined ? '' : ` :: ${JSON.stringify(detail).slice(0, 600)}`}`);
+  return Boolean(ok);
+}
+
+function totp(uri, at = Date.now()) {
+  const query = new URL(uri).searchParams;
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = '';
+  for (const c of query.get('secret').replace(/=+$/, '').toUpperCase()) bits += alphabet.indexOf(c).toString(2).padStart(5, '0');
+  const key = Buffer.from(bits.match(/.{8}/g).map((byte) => parseInt(byte, 2)));
+  const period = Number(query.get('period') ?? 30);
+  const digits = Number(query.get('digits') ?? 6);
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(at / 1000 / period)));
+  const mac = crypto.createHmac((query.get('algorithm') ?? 'SHA1').toLowerCase(), key).update(counter).digest();
+  const offset = mac[mac.length - 1] & 15;
+  return String((mac.readUInt32BE(offset) & 0x7fffffff) % 10 ** digits).padStart(digits, '0');
+}
+
+const shown = (locator, timeout = STEP_MS) => locator.first().waitFor({ timeout }).then(() => true, () => false);
+const vnd = (n) => Number(n).toLocaleString('vi-VN');
+
+async function run(page, dir) {
+  const player = process.env.E2E_PLAYER;
+  const grant = vnd(process.env.E2E_GRANT);
+  await page.addInitScript(() => {
+    window.__csp = [];
+    document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(`${e.violatedDirective} ${e.blockedURI}`));
+  });
+  await page.goto(process.env.E2E_ADMIN_URL, { waitUntil: 'load', timeout: 60_000 });
+  const signedIn = await page.evaluate(async (body) => {
+    const res = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) });
+    return res.status;
+  }, { username: process.env.E2E_ADMIN_USER, password: process.env.E2E_ADMIN_PASSWORD, totp: totp(process.env.E2E_ADMIN_OTPAUTH) });
+  if (!step('the admin signs in with its password and its TOTP code', signedIn === 200, signedIn)) return;
+  await page.reload({ waitUntil: 'load' });
+
+  // ---- The list, then the player from it.
+  await page.locator('.nav-item', { hasText: 'Người chơi' }).first().click();
+  const open = page.locator('button.pd-open', { hasText: `@${player}` });
+  if (!step('the list shows the player, a button that opens it', await shown(open), player)) return;
+  await open.first().click();
+
+  const hero = page.locator('.pd-hero');
+  step('the page says who the player is', await shown(hero.locator('.pd-name', { hasText: 'pdetailname1' }))
+    && await shown(hero.locator('.pd-handle', { hasText: `@${player} · #${process.env.E2E_PLAYER_ID}` })));
+  step('a superadmin reads the number and the email in full', await shown(hero.locator('.pd-link', { hasText: '0912345678' }))
+    && await shown(hero.locator('dd', { hasText: 'nguyenvana@gmail.com' })));
+  step('the player has a live login', await shown(hero.locator('.pd-live')));
+  step('the main account holds the grant', await shown(page.locator('.pd-tile.main strong', { hasText: grant })), grant);
+  step('today\'s net adds up to the grant', await shown(page.locator('.pd-total .pd-net', { hasText: `+${grant}` })), grant);
+  step('the player sits nowhere', await shown(page.locator('.pd-empty', { hasText: 'Không ngồi bàn nào' })));
+  await page.locator('.pd-seg button', { hasText: 'Trọn đời' }).click();
+  step('the lifetime, with no rounds yet, says so', await shown(page.locator('.pd-empty', { hasText: 'Chưa có ván nào' })));
+  await page.screenshot({ path: path.join(dir, 'player-detail-1280.png'), fullPage: true });
+
+  // ---- The tabs.
+  const tabs = page.locator('.pd-tabs');
+  step('the statement lists the grant, the balance after it', await shown(tabs.locator('tbody tr', { hasText: `+${grant}` })));
+  await tabs.locator('.pd-tabbar button', { hasText: 'Phiên & thiết bị' }).click();
+  step('the logins list the sign-up\'s, live, with its address', await shown(tabs.locator('tbody tr .pd-live'))
+    && await shown(tabs.locator('tbody tr td.pd-mono', { hasText: /\d+\.\d+\.\d+\.\d+|::1/ })));
+  await tabs.locator('.pd-tabbar button', { hasText: 'Lệnh tiền' }).click();
+  step('the money orders: none yet', await shown(tabs.locator('.tbl-empty', { hasText: 'Chưa có lệnh tiền nào' })));
+  await tabs.locator('.pd-tabbar button', { hasText: 'Giftcode' }).click();
+  step('the giftcodes (a superadmin\'s tab): none', await shown(tabs.locator('.tbl-empty', { hasText: 'Chưa dùng giftcode nào' })));
+  await tabs.locator('.pd-tabbar button', { hasText: 'Thư' }).click();
+  step('the mail in the box', await shown(tabs.locator('tbody tr', { hasText: 'Chao mung tan thu' })));
+  await tabs.locator('.pd-tabbar button', { hasText: 'Nhật ký admin' }).click();
+  step('the admin\'s act on the player, its address shown to a superadmin', await shown(tabs.locator('tbody tr', { hasText: 'player.label.set' }))
+    && await shown(tabs.locator('tbody tr', { hasText: '198.51.100.4' })));
+  await page.screenshot({ path: path.join(dir, 'player-detail-audit-1280.png'), fullPage: true });
+
+  // ---- A phone's width, then back to the list.
+  await page.setViewportSize({ width: 400, height: 860 });
+  await page.waitForTimeout(400);
+  const narrow = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, screen: window.innerWidth }));
+  step('at 400 px the page is no wider than the screen', narrow.page <= narrow.screen + 1, narrow);
+  await page.screenshot({ path: path.join(dir, 'player-detail-phone.png'), fullPage: true });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.locator('.pd-back').first().click();
+  step('back to the list', await shown(page.locator('button.pd-open', { hasText: `@${player}` })));
+
+  const csp = await page.evaluate(() => window.__csp ?? []);
+  step('no CSP violation', csp.length === 0, csp.slice(0, 6));
+  step('no page error', pageErrors.length === 0, pageErrors.slice(0, 6));
+  step('no 5xx', httpErrors.length === 0, httpErrors.slice(0, 6));
+}
+
+async function main() {
+  const dir = process.env.E2E_ARTIFACTS_DIR;
+  await fs.mkdir(dir, { recursive: true });
+  const browser = await chromium.launch({
+    executablePath: process.env.E2E_CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    headless: true,
+  });
+  let failed = false;
+  try {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, ignoreHTTPSErrors: true });
+    const page = await context.newPage();
+    page.on('pageerror', (e) => pageErrors.push(`${e.name}: ${e.message}`.slice(0, 400)));
+    page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('Failed to load resource')) pageErrors.push(`console: ${m.text()}`.slice(0, 400)); });
+    page.on('response', (r) => { if (r.status() >= 500) httpErrors.push(`${r.status()} ${r.url()}`); });
+    await run(page, dir);
+  } catch (error) {
+    step('the run ended by an error', false, String(error?.stack ?? error));
+  } finally {
+    failed = steps.some((s) => !s.ok) || steps.length === 0;
+    await fs.writeFile(path.join(dir, 'player-detail-steps.json'), JSON.stringify(steps, null, 1)).catch(() => {});
+    await browser.close();
+  }
+  console.log(`${failed ? 'FAIL' : 'PASS'} player-detail ${steps.filter((s) => s.ok).length}/${steps.length}`);
+  process.exit(failed ? 1 : 0);
+}
+
+await main();
