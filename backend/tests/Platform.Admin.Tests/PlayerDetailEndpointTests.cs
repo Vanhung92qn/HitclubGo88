@@ -127,6 +127,61 @@ public sealed class PlayerDetailEndpointTests(PostgresFixture fixture)
         Assert.Equal(2L, await db.ScalarAsync<long>($"SELECT status::bigint FROM identity.player WHERE id = {Player}"));
     }
 
+    private static readonly short[] BauCuaClassic = [12];
+    private static readonly short[] BauCuaFamily = [12, 16, 323];
+
+    /// <summary>Part B2: a ban of games and its lift — a superadmin with its token, the games named, the outcome read back.</summary>
+    [Fact]
+    public async Task Only_a_superadmin_with_its_token_bans_games_and_lifts_them()
+    {
+        var db = await fixture.CreateDatabaseAsync();
+        await using var admin = new AdminOverDatabase(db, TimeProvider.System);
+        await OwnerAsync(db, $"""
+            INSERT INTO identity.player (id, kind, username, display_name, password_hash, invite_code, referral_path)
+            VALUES ({Player}, 1, 'detail01', 'detailname1', repeat('h', 20), 'detabcde', text2ltree('{Player}'));
+            """);
+        var bans = $"/api/admin/players/{Player}/game-bans";
+
+        using var owner = await admin.SignedInAsync(Ct);
+        using (var noToken = await owner.PostAsJsonAsync(bans, new { games = BauCuaClassic, reason = "Kiểm tra" }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, noToken.StatusCode);
+        }
+
+        using (var none = await PostAsync(owner, admin, bans, new { games = Array.Empty<short>(), reason = "Kiểm tra" }))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, none.StatusCode);
+            Assert.Contains("bad_games", await none.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        }
+
+        using (var banned = await PostAsync(owner, admin, bans, new { games = BauCuaFamily, reason = "Kiểm tra", until = DateTimeOffset.UtcNow.AddDays(1) }))
+        {
+            Assert.Equal(HttpStatusCode.OK, banned.StatusCode);
+            using var answer = JsonDocument.Parse(await banned.Content.ReadAsStringAsync(Ct));
+            Assert.Equal(3, answer.RootElement.GetProperty("games").GetInt32());
+        }
+
+        Assert.Equal(3L, await db.ScalarAsync<long>($"SELECT count(*) FROM identity.player_restriction WHERE player_id = {Player} AND what = 2 AND lifted_at IS NULL"));
+        using (var lifted = await PostAsync(owner, admin, $"{bans}/lift", new { games = BauCuaFamily, reason = "Gỡ" }))
+        {
+            Assert.Equal(HttpStatusCode.OK, lifted.StatusCode);
+        }
+
+        using (var again = await PostAsync(owner, admin, $"{bans}/lift", new { games = BauCuaClassic, reason = "Gỡ" }))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+            Assert.Contains("not_banned", await again.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        }
+
+        // A viewer: refused (its own sign-in, its own token — the owner's posts are all above).
+        await db.ScalarAsync<long>("INSERT INTO backoffice.role (name, description, is_superadmin) VALUES ('viewer', 'Reads', false) RETURNING id");
+        using var viewer = await admin.SignedInAsync(Ct, "labviewer", "viewer");
+        using (var refused = await PostAsync(viewer, admin, bans, new { games = BauCuaClassic, reason = "Gỡ" }))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        }
+    }
+
     private static async Task<HttpResponseMessage> PostAsync(HttpClient client, AdminOverDatabase admin, string path, object body)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(body) };

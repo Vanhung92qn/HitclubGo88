@@ -252,7 +252,7 @@ export default function PlayerDetail({ id, onBack, onExpired }: { id: number; on
         <div className="pd-actions">
           {p.kind === 1 ? <button type="button" className="btn pd-cta" onClick={() => setAdjusting(true)}><Icon name="coins" /> Cộng / trừ tiền</button> : null}
           {p.kind === 1 ? <button type="button" className="btn" onClick={() => setPhoneOpen(true)}><Icon name="phone" /> SĐT</button> : null}
-          {detail.full ? <AccountActions profile={p} onDone={() => setReload((x) => x + 1)} onExpired={onExpired} /> : null}
+          {detail.full ? <AccountActions profile={p} restrictions={restrictions} onDone={() => setReload((x) => x + 1)} onExpired={onExpired} /> : null}
           <button type="button" className="btn ghost pd-refresh" onClick={() => setReload((x) => x + 1)}><span aria-hidden="true">⟳</span> Làm mới</button>
           {!detail.full ? <span className="pd-dim">SĐT, email, IP và thiết bị đầy đủ chỉ superadmin thấy.</span> : null}
         </div>

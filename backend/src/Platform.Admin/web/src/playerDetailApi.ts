@@ -196,6 +196,8 @@ export interface AccountAnswer {
   restrictionId: number | null
   endedLogins: number
   password: string | null
+  /** A ban or a lift of games: how many it changed. */
+  games: number
 }
 
 export function getRestrictions(id: number): Promise<Result<Restriction[]>> {
@@ -240,3 +242,6 @@ export const logoutPlayer = (id: number, reason: string) => write(`/api/admin/pl
 export const resetPassword = (id: number, reason: string) => write(`/api/admin/players/${id}/password`, { reason })
 export const renamePlayer = (id: number, displayName: string, reason: string) => write(`/api/admin/players/${id}/rename`, { displayName, reason })
 export const closePlayer = (id: number, reason: string, confirm: string) => write(`/api/admin/players/${id}/close`, { reason, confirm })
+// Part B2 (§4): a ban of games, one row a game, until a time or for good; and its lift.
+export const banGames = (id: number, games: number[], until: string | null, reason: string) => write(`/api/admin/players/${id}/game-bans`, { games, until, reason })
+export const liftGameBans = (id: number, games: number[], reason: string) => write(`/api/admin/players/${id}/game-bans/lift`, { games, reason })
