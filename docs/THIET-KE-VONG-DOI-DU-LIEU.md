@@ -1165,7 +1165,8 @@ trong giao dịch nén.
   - lý do từ chối: `CompactionRefusalKind` (`CompactionSummary.RefusedFor`);
   - xét: `MaintenanceVerdict.OfCompaction`;
   - đọc: `MaintenanceAdmin` (`Attempts`, `CompactionLockHeld`, `CompactionLockHeldSql`);
-  - trang: `Maintenance.tsx` (thẻ "Các lần nén gần đây"; lần không xét hiện màu mờ, kể cả chạy thử hỏng).
+  - trang: `Maintenance.tsx` (bản 2, 27/11: ô "Nén sổ cái" và khối "Nén sổ cái (P7b)" — các lần nén thành cột theo thời gian chạy, màu
+    theo kết cục, 6 lần mới nhất thành dòng; lần không xét hiện màu mờ, kể cả chạy thử hỏng).
 
 ### 14.4 Kiểm chứng
 

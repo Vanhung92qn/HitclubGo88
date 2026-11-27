@@ -3,6 +3,51 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-27 — Trang admin Hệ thống › Bảo trì bản 2: to rõ, gọn, ít chữ (chủ yêu cầu)
+
+**Việc:** chủ xem trang trên prod: "thừa khoảng trống nhiều quá, cần to rõ dễ nhìn mà gọn gàng, đừng nhiều chữ, chữ thông tin cần thiết
+thôi; đẹp hơn, bắt mắt, hiện đại hơn". Chỉ SPA: API, dữ liệu, luật xét không đổi.
+
+**Tệp:** `Maintenance.tsx`, `maintenance.css` (tiền tố `mt-`); e2e `e2e/maintenance-admin.mjs`; VAN-HANH (mô tả trang), THIET-KE §14.3.
+
+**Đổi gì:**
+- Khoảng trống: `.mt` từng bị chặn `max-width: 1080px` ⇒ nay dùng cả bề ngang (tới 1680 px).
+- Đầu trang: biểu tượng, tiêu đề lớn, "Cập nhật HH:MM", một huy hiệu trạng thái lớn. Đoạn ngưỡng dài ⇒ mục "Ngưỡng cảnh báo" gập ở cuối
+  (gạch đầu dòng ngắn, kèm lịch 04:00 · 04:30 · 05:15). Lời cảnh báo ngắn lại: giữ số và việc cần làm; câu "chạy thử không tính" lặp ở
+  từng cảnh báo chuyển thành một câu trong mục ngưỡng.
+- Năm ô lớn (sọc màu theo trạng thái, chấm nháy):
+  - Ổ đĩa: vòng — dày là ổ trừ cache, mỏng là ổ thật;
+  - Cơ sở dữ liệu (cỡ, mức tăng mỗi ngày), Nén sổ cái, Đối soát, Dọn dữ liệu (3/3).
+- Khối chi tiết:
+  - ổ đĩa thành một thanh chia phần (ảnh, volume, build cache, cache dọn được — sọc, container, khác, trống), thay 8 ô số;
+  - nén P7b: 3 số, các lần nén thành cột (cao theo thời gian chạy, màu theo kết cục; chạy thử có sọc), 6 lần mới nhất thành dòng, khoá nén;
+  - các đêm: hai đường (ổ %, cỡ DB) thay bảng báo cáo máy;
+  - dọn dữ liệu: một dòng một bảng.
+- Đọc hỏng sau một lần đọc được: số của lần đọc trước còn đó, mờ và **xám hẳn** (`grayscale(1)`).
+- Chuyển động chỉ CSS/SVG (CSP): ô và khối trồi lên lần lượt, vòng chạy tới số, thanh và cột mọc lên, đường tự vẽ; tắt hết khi máy yêu
+  cầu giảm chuyển động.
+- Bố cục theo bề ngang: 5 ô một hàng; ≤ 1320 px ô Ổ đĩa cao gấp đôi bên trái, bốn ô kia 2×2 (không ô nào lẻ hàng); ≤ 860 px Ổ đĩa trải
+  ngang, bốn ô 2×2; ≤ 640 px (điện thoại) như vậy, dòng gọn lại. Sáng, tối, One Dark theo token hệ thống.
+
+**Kiểm:** SPA build; e2e trang thật 22/22:
+- các bước cũ giữ ý, đổi bộ chọn;
+- thêm: thanh ổ đĩa có phần và chú thích, hai đường các đêm, cột lần nén, ô Nén sổ cái báo "Xong", ô Dọn "3/3", ở 1680 px trang vừa bề
+  ngang;
+- bước mới: đọc hỏng **sau** một lần đọc được (đợi nhịp một phút của trang) — 5 ô còn đó, khối ô và khối chi tiết có `filter`
+  `grayscale(1)` (đọc style tính ra), lời "số bên dưới là của lần đọc lúc …";
+- ảnh chụp 1280 · 1680 · 1680 tối · lúc đỏ · lúc đọc hỏng · điện thoại 400 px. Không CSP, không lỗi trang, không 5xx.
+
+Không chạy đột biến (quy ước chi phí test: đột biến chỉ cho mã tiền/lá úp). Bước mới đòi đúng `grayscale(1)` nên bản nháp `.5` không qua.
+
+**Cạm bẫy:**
+- Bản nháp làm xám một nửa (`grayscale(.5)`): ô xanh vẫn còn xanh nhạt khi đọc hỏng — trái quy tắc "không bao giờ giữ màu xanh".
+- Bước e2e "đọc hỏng" (bản nháp đặt tên "… và làm mờ lần đọc trước") không kiểm điều tên nó nói. Nó mở trang mới (sang trang khác rồi
+  quay lại), nên chưa có lần đọc nào để làm mờ; nó đếm `.mt-pill.ok`, mà các ô bản 2 dùng `.mt-kpi.ok`. Bước đó nay chỉ đòi điều nó kiểm
+  được (trang mới: đỏ, không xanh); phần làm mờ do bước mới kiểm.
+- Vòng ghi "45%" cạnh "44,5 %" (làm tròn) ⇒ bỏ chữ trong vòng.
+- Năm ô ở 3 cột để một ô lẻ hàng ⇒ ô Ổ đĩa cao gấp đôi.
+- Chấm cuối đường bị kéo giãn thành bầu dục (`preserveAspectRatio="none"`) ⇒ bỏ chấm. Đường số không đổi vẽ ở giữa, không sát đáy.
+
 ## 2026-11-27 — Lead: gộp + deploy V514 (kết cục mỗi lần nén) và rào thứ hai của R3 (`sitting AS NOT MATERIALIZED`)
 
 **V514** (commit làn `43818a52`, gộp `5fd4814f`):
