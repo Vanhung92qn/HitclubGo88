@@ -1,0 +1,92 @@
+// Every game a player can play, by gid, as the admin's pages name it — and the families of versions that share a name
+// (docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §4.1: a ban by gid, a button for the whole family). The player detail page reads it.
+
+export const GAME_NAMES: Readonly<Record<number, string>> = {
+  1: 'Tiến Lên Miền Nam',
+  2: 'Sâm Lốc',
+  4: 'Mậu Binh',
+  5: 'Liêng',
+  6: 'Poker',
+  7: 'Xì Tố',
+  8: 'Phỏm',
+  9: 'Xóc Đĩa thường',
+  12: 'Bầu Cua thường',
+  13: 'Blackjack',
+  14: 'Xóc Đĩa Tứ Linh',
+  16: 'Bầu Cua Lộc Thú',
+  100: 'Tài Xỉu',
+  199: 'Mini Poker',
+  202: 'Kim Cương',
+  204: 'Thần Tài',
+  205: 'Thủy Cung',
+  206: 'Trên Dưới',
+  217: 'Hải Tặc',
+  218: 'Avenger',
+  219: 'Dragon Ball',
+  302: 'Lô Đề',
+  303: 'Lô Đề Nhanh',
+  305: 'Tài Xỉu Live',
+  306: 'Xóc Đĩa Live',
+  313: 'Volta',
+  320: 'Rồng Hổ Live',
+  321: 'Xóc Đĩa Techplay (Live)',
+  322: 'Sicbo Live',
+  323: 'Bầu Cua Live',
+  324: 'Baccarat Live',
+  325: 'Volta S',
+  327: 'Tài Xỉu Jackpot (Live)',
+  328: 'Baccarat Long Bảo (Live)',
+  329: 'Xóc Đĩa Jackpot (Live)',
+  330: 'Lân Sinh Phú Quý',
+  333: 'Lộc Mã Như Ý',
+  400: 'Bắn Cá',
+  402: 'Cờ Úp',
+  404: 'Xèng Tài Xỉu',
+  407: 'Sicbo',
+  408: 'Chắn',
+  411: 'Tứ Thần Thú',
+  412: 'Tây Du',
+  415: 'Keno',
+  418: 'Ông Đồ',
+  420: 'Baccarat Kim Tài',
+  421: 'Na Tra',
+  422: 'Xì Dách Hoàng Gia',
+  426: 'Poker AOF',
+  427: 'Roulette',
+  429: 'Bí Ngô Ma Quái',
+  431: 'Santa Hậu Đậu',
+  432: 'Momotaro',
+  433: 'Frankenstein',
+  435: 'Roulette Live',
+  501: 'Sun Rồng',
+  506: 'Aviator',
+  507: 'Rồng Hổ',
+  508: 'Kỳ Lân',
+}
+
+export function gameNameOf(gameId: number | null | undefined): string {
+  return gameId == null ? '—' : GAME_NAMES[gameId] ?? `Game ${gameId}`
+}
+
+// What a ledger entry of no game came from (Platform.Core's LedgerReferenceKind): the sign-up's coins, the safe, a money order, a giftcode…
+export const REFERENCE_NAMES: Readonly<Record<number, string>> = {
+  1: 'Tài khoản',
+  8: 'Két',
+  10: 'Mua / rút chip bàn bài',
+  31: 'Mua / rút chip Poker AOF',
+  33: 'Tip Dealer',
+  35: 'Nạp / rút / cộng-trừ',
+  36: 'Giftcode',
+}
+
+// A ledger transaction's kind (ledger.transaction_kind).
+export const TRANSACTION_NAMES: Readonly<Record<number, string>> = {
+  1: 'Chuyển',
+  10: 'Phát hành',
+  20: 'Cược',
+  21: 'Trả thưởng',
+  22: 'Hoàn',
+  23: 'Giữ tiền ván',
+  24: 'Mua chip',
+  25: 'Rút chip',
+}

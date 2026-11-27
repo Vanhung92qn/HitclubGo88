@@ -5,6 +5,7 @@ import * as api from './api'
 import type { AdminPlayer, PlayersPage } from './api'
 import { AdjustDialog } from './MoneyAdjust'
 import { PhoneDrawer } from './PlayerPhone'
+import PlayerDetail from './PlayerDetail'
 
 // The label taxonomy (V034 identity.player_label): code -> Vietnamese name + the design-system tag class.
 // Marketing's class is "mkt" in the CSS; the rest match their code name.
@@ -40,6 +41,8 @@ export default function Players({ onExpired }: { onExpired: () => void }): React
   const [reload, setReload] = useState(0)
   const [adjusting, setAdjusting] = useState<AdminPlayer | null>(null)
   const [phoneOf, setPhoneOf] = useState<AdminPlayer | null>(null)
+  // The player detail page (docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §2): this page's filters stay as they were when it closes.
+  const [opened, setOpened] = useState<number | null>(null)
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -98,6 +101,10 @@ export default function Players({ onExpired }: { onExpired: () => void }): React
   function filter<T>(setter: (value: T) => void, value: T): void {
     setter(value)
     setPage(1)
+  }
+
+  if (opened != null) {
+    return <PlayerDetail id={opened} onBack={() => { setOpened(null); setReload((x) => x + 1) }} onExpired={onExpired} />
   }
 
   return (
@@ -172,6 +179,7 @@ export default function Players({ onExpired }: { onExpired: () => void }): React
                 onAssign={assign}
                 onAdjust={() => setAdjusting(p)}
                 onPhone={() => setPhoneOf(p)}
+                onOpen={() => setOpened(p.id)}
               />
             ))}
             {!loading && data && data.items.length === 0 ? (
@@ -221,6 +229,7 @@ function Row({
   onAssign,
   onAdjust,
   onPhone,
+  onOpen,
 }: {
   player: AdminPlayer
   editing: boolean
@@ -229,18 +238,19 @@ function Row({
   onAssign: (id: number, value: number | null) => void
   onAdjust: () => void
   onPhone: () => void
+  onOpen: () => void
 }): ReactNode {
   const effective = LABEL.get(player.effectiveLabel)
   return (
     <tr>
       <td>
-        <div className="acct">
+        <button type="button" className="acct pd-open" title="Xem chi tiết" onClick={onOpen}>
           <span className="av">{initials(player.displayName || player.username)}</span>
           <div>
             <div className="nm">{player.displayName || player.username}</div>
             <div className="id">@{player.username} · #{player.id}{player.isTestAccount ? ' · test' : ''}</div>
           </div>
-        </div>
+        </button>
       </td>
       <td><span className="muted-sm">{KIND[player.kind] ?? player.kind}</span></td>
       <td>

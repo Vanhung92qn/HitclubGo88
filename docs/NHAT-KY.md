@@ -3,6 +3,47 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-27 — Trang chi tiết người chơi, đợt A (xem): V540 + trang SPA; chờ lead gộp
+
+**Việc:** chủ duyệt kế hoạch `THIET-KE-CHI-TIET-NGUOI-CHOI.md` và chốt cả 11 câu (§9.0). Đợt A là trang chỉ đọc, mở từ Quản lý ›
+Người chơi (bấm vào tên tài khoản). Nhánh `admin/player-detail`.
+- **V540** (`20261127120000_PlayerDetail`): 9 hàm đọc của `admin_board_reader` (hồ sơ, tiền ngoài ván, ghế đang ngồi, phiên đăng nhập, sao
+  kê ví chính, ròng theo game từ một mốc, trọn đời theo thống kê, thư, giftcode) + `game.admin_reference_game` (game của một tham chiếu
+  sổ cái) + quyền cột + chỉ mục `audit.event (target, id DESC)`.
+- **C#:** `PlayerDetailAdmin` (một ảnh chụp REPEATABLE READ; che SĐT / email, bỏ IP / thiết bị khi không phải superadmin — chủ chốt Q9),
+  `AdminPlayerDetailEndpoints` (6 đường GET).
+- **SPA:** `PlayerDetail.tsx` + `playerdetail.css` (`pd-`), `gameNames.ts` (tên mọi gid), `playerDetailApi.ts`. Hộp cộng/trừ tiền và ngăn
+  SĐT dùng lại của trang danh sách.
+- **e2e:** `e2e/player-detail-admin-local.mjs` (DB riêng, migrator thật, người chơi tạo bằng `create-account` của worker) +
+  `e2e/player-detail-admin.mjs`.
+
+**Nghiệp vụ:** không ghi gì. Không chạm đường tiền.
+
+**Kiểm bằng hiện vật** (PG thật cổng 55433):
+- `PlayerDetailAdminTests` 3/3: một người đầy đủ (superadmin thấy hết, admin thấy bản che); sao kê ghi đúng game của lượt slot
+  (Mini Poker 199) và ròng hôm nay cộng đúng; chỉ `backoffice_app` gọi được, mọi hàm là definer của `admin_board_reader`.
+- `PlayerDetailEndpointTests` 1/1 qua host admin thật: 401 khi chưa đăng nhập, 404 khi không có người chơi, 403 giftcode cho admin không
+  phải superadmin.
+- Build `--no-incremental` cả solution, rồi: Identity 170/170 (gồm `BackofficeSchemaTests`, `IdentitySchemaTests`, `PhoneAdminTests`,
+  `PlayerDirectoryTests`); `LiveMigrationTests` + `LedgerBypassTests` 34/34; `Platform.Admin.Tests` 26/26.
+- Đột biến (mỗi cái ĐỎ đúng chỗ, khôi phục bằng ghi tệp mới):
+  - M1 email không che cho admin ⇒ bài hồ sơ đỏ;
+  - M2 bỏ `REVOKE … FROM PUBLIC` của hàm hồ sơ ⇒ bài quyền đỏ;
+  - M3 lượt slot tra nhầm bảng ⇒ bài sao kê đỏ (`(15, null)` thay `(15, 199)`);
+  - M4 bỏ cổng superadmin của tab giftcode ⇒ bài endpoint đỏ.
+- e2e trình duyệt thật **PASS 20/20**: mở từ danh sách; tên, SĐT và email đầy đủ, phiên sống, ví chính = tiền tặng, ròng hôm nay, không
+  ngồi bàn; từng tab; 400 px không tràn; không lỗi CSP, không lỗi trang, không 5xx.
+
+**Cạm bẫy:**
+- `backoffice_app` không có USAGE trên schema `lobby` ⇒ hàm đọc thư đặt ở `game` (`game.admin_player_mail`), không nới quyền schema.
+- psql trên Windows làm hỏng chữ có dấu trong tham số dòng lệnh (`0xe0 0x6f`) ⇒ dữ liệu gieo của e2e dùng chữ không dấu.
+- `report.player_lifetime` không có slot, Trên Dưới, Lô Đề, Bắn Cá (`report.round_positions` chỉ phủ các game theo ván). Trang ghi rõ;
+  ròng hôm nay / 7 ngày lấy từ sổ cái thô nên phủ mọi game.
+- Mã mời của `identity.player` theo bảng chữ `^[2-9a-hjkmnp-z]{8}$` (không i, l, o): dữ liệu gieo của bài phải đúng bảng đó.
+
+**Còn mở:** đợt B1 (khoá / mở, đăng xuất cưỡng bức, đặt lại mật khẩu, đổi tên, đóng vĩnh viễn; lượt quét bốn sổ socket; Bắn Cá kiểm
+phiên trong lô bắn), B2 (cấm game), B3 (cấm chat).
+
 ## 2026-11-27 — Lead: gộp + deploy Banner sảnh + CSKH (V530–V531, route Caddy mới)
 
 **Soát lúc gộp** (làn Tin tức & Thư `0d2ed05e`, gộp `4b180e5e`):

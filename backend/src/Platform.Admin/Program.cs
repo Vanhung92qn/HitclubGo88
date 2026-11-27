@@ -26,6 +26,7 @@ app.UseStaticFiles();
 app.MapPlatformHealth();
 app.MapAdminAuthEndpoints();
 app.MapAdminPlayerEndpoints();
+app.MapAdminPlayerDetailEndpoints();
 app.MapAdminMoneyRequestEndpoints();
 app.MapAdminGiftcodeEndpoints();
 app.MapAdminNewsMailEndpoints();
