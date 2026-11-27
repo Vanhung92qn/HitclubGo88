@@ -66,7 +66,12 @@ async function run(page, dir) {
   await page.locator('.nav-item', { hasText: 'Người chơi' }).first().click();
   const open = page.locator('button.pd-open', { hasText: `@${player}` });
   if (!step('the list shows the player, a button that opens it', await shown(open), player)) return;
-  await open.first().click();
+  // Version 2 (the owner, 2026-11-27): the row's money button gave way to "Chi tiết", which opens the page.
+  const row = page.locator('tbody tr', { has: open });
+  step('the list has no money button left', await page.locator('.mn-adjust').count() === 0);
+  const view = row.locator('button.pd-view', { hasText: 'Chi tiết' });
+  if (!step('each row has its "Chi tiết" button', await shown(view))) return;
+  await view.first().click();
 
   const hero = page.locator('.pd-hero');
   step('the page says who the player is', await shown(hero.locator('.pd-name', { hasText: 'pdetailname1' }))
@@ -75,6 +80,15 @@ async function run(page, dir) {
     && await shown(hero.locator('dd', { hasText: 'nguyenvana@gmail.com' })));
   step('the player has a live login', await shown(hero.locator('.pd-live')));
   step('the main account holds the grant', await shown(page.locator('.pd-tile.main strong', { hasText: grant })), grant);
+  step('the money in and the money out are two tiles', await shown(page.locator('.pd-tile.in', { hasText: 'Đã nạp' }))
+    && await shown(page.locator('.pd-tile.out', { hasText: 'Đã rút' }))
+    && await page.locator('.pd-tile', { hasText: 'Đã nạp / đã rút' }).count() === 0);
+  const motion = await page.evaluate(() => ({
+    aurora: getComputedStyle(document.querySelector('.pd-aurora')).animationName,
+    tile: getComputedStyle(document.querySelector('.pd-tile')).animationName,
+    ring: getComputedStyle(document.querySelector('.pd-avatar.pd-on'), '::after').animationName,
+  }));
+  step('the page moves: the aurora, the tiles rising, the live ring', motion.aurora === 'pd-aurora' && motion.tile === 'pd-rise' && motion.ring === 'pd-ring', motion);
   step('today\'s net adds up to the grant', await shown(page.locator('.pd-total .pd-net', { hasText: `+${grant}` })), grant);
   step('the player sits nowhere', await shown(page.locator('.pd-empty', { hasText: 'Không ngồi bàn nào' })));
   await page.locator('.pd-seg button', { hasText: 'Trọn đời' }).click();
