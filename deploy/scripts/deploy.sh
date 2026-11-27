@@ -17,6 +17,15 @@ fi
 # checkout under each other's rollout (review P4.6 round 1).
 lock="$HOME/deploy-state/production.lock"
 mkdir -p "$HOME/deploy-state"
+# The machine's samples (deploy/scripts/host-sample.py, the cron every minute): made here as deploy, before the stack comes up — the
+# worker mounts it read-only (deploy/compose.yml), and Docker would make a missing one as root, which the script could not write into.
+# One that is not deploy's stops no deploy (the page "Máy chủ" turns red without samples): said loudly, with what to run.
+samples="$HOME/deploy-state/host-sample"
+mkdir -p "$samples" 2>/dev/null || true
+if [ ! -O "$samples" ] || [ ! -w "$samples" ]; then
+  echo "WARNING: $samples is not deploy's own, or not writable: host-sample.py cannot leave its samples there (the page Máy chủ stays red)." >&2
+  echo "WARNING: fix it once with: sudo chown $(id -un): $samples && chmod 755 $samples" >&2
+fi
 if [ "$(readlink -f /proc/self/fd/7 2>/dev/null)" != "$(readlink -f "$lock")" ]; then
   exec 7> "$lock"
 fi

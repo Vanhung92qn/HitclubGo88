@@ -18,27 +18,28 @@ const FAMILY_NAMES: Record<string, string> = {
   chat_message: 'Chat Tài Xỉu',
   live_round: 'Gương ván Dealer',
   lode_sheet_fetch: 'Nhật ký kết quả Lô Đề',
+  host_sample: 'Số đo máy chủ',
 }
-const FAMILY_KEEPS: Record<string, string> = { chat_message: '7 ngày', live_round: '30 ngày', lode_sheet_fetch: '30 ngày' }
+const FAMILY_KEEPS: Record<string, string> = { chat_message: '7 ngày', live_round: '30 ngày', lode_sheet_fetch: '30 ngày', host_sample: '7 ngày' }
 const familyName = (family: string | null): string => (family ? FAMILY_NAMES[family] ?? family : '—')
 
-function when(iso: string | null): string {
+export function when(iso: string | null): string {
   return iso ? new Date(iso).toLocaleString('vi-VN', { hour12: false, timeZone: ZONE }) : '—'
 }
 
-function clock(iso: string): string {
+export function clock(iso: string): string {
   return new Date(iso).toLocaleTimeString('vi-VN', { hour12: false, hour: '2-digit', minute: '2-digit', timeZone: ZONE })
 }
 
-function day(iso: string): string {
+export function day(iso: string): string {
   return new Date(iso).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', timeZone: ZONE })
 }
 
-function decimal(value: number, digits = 2): string {
+export function decimal(value: number, digits = 2): string {
   return value.toLocaleString('vi-VN', { maximumFractionDigits: digits })
 }
 
-function ago(iso: string | null, now: string): string {
+export function ago(iso: string | null, now: string): string {
   if (!iso) return 'chưa lần nào'
   const seconds = Math.max(0, Math.round((new Date(now).getTime() - new Date(iso).getTime()) / 1000))
   if (seconds < 90) return `${seconds} giây trước`
@@ -47,7 +48,7 @@ function ago(iso: string | null, now: string): string {
   return when(iso)
 }
 
-function gb(bytes: number | null): string {
+export function gb(bytes: number | null): string {
   if (bytes === null) return '—'
   return `${(bytes / 1e9).toLocaleString('vi-VN', { maximumFractionDigits: Math.abs(bytes) < 1e10 ? 2 : 1 })} GB`
 }
@@ -71,7 +72,7 @@ const dockerMeasured = (host: api.HostCheckLine | null): boolean => host !== nul
 // An attempt the page judges (§14): a dry run, or one refused because another held the lock, is shown, not judged.
 const judged = (a: api.CompactionAttemptLine): boolean => !a.dryRun && a.refusal !== 'lock_held'
 
-type Tone = 'ok' | 'warning' | 'urgent'
+export type Tone = 'ok' | 'warning' | 'urgent'
 type VerdictTone = Tone | 'muted'
 
 // What an attempt ended with, in the page's words, and how loud it is (as the server judges it: done partly is a warning).
@@ -153,7 +154,7 @@ function alertWords(alert: api.MaintenanceAlert, view: api.MaintenanceView): str
   }
 }
 
-function levelOf(alerts: api.MaintenanceAlert[], kinds?: string[]): Tone {
+export function levelOf(alerts: api.MaintenanceAlert[], kinds?: string[]): Tone {
   const mine = kinds ? alerts.filter((a) => kinds.includes(a.kind)) : alerts
   if (mine.some((a) => a.level === 'urgent')) return 'urgent'
   return mine.length > 0 ? 'warning' : 'ok'
@@ -165,7 +166,7 @@ const RECONCILE_KINDS = ['reconcile_dirty', 'reconcile_failed', 'reconcile_stale
 const RETENTION_KINDS = ['retention_failed', 'retention_stale']
 
 // True from the first frame after mounting: what a CSS transition grows from (a ring, a bar) starts at nothing.
-function useShown(): boolean {
+export function useShown(): boolean {
   const [shown, setShown] = useState(false)
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => setShown(true))
@@ -185,9 +186,19 @@ const ICONS: Record<string, string[]> = {
   broom: ['M4 7h16', 'M9 7V4h6v3', 'M6 7l1 13h10l1-13'],
   alert: ['M12 3 2 20h20L12 3z', 'M12 10v4', 'M12 17h.01'],
   check: ['m5 12.5 4.5 4.5L19 7.5'],
+  // The page "Máy chủ" (Server.tsx) draws with these too.
+  server: ['M3 4h18v7H3z', 'M3 13h18v7H3z', 'M7 7.5h.01', 'M7 16.5h.01'],
+  cpu: ['M9 9h6v6H9z', 'M5 5h14v14H5z', 'M9 2v3', 'M15 2v3', 'M9 19v3', 'M15 19v3', 'M2 9h3', 'M2 15h3', 'M19 9h3', 'M19 15h3'],
+  memory: ['M2 8h20v8H2z', 'M6 8v8', 'M10 8v8', 'M14 8v8', 'M18 8v8', 'M5 16v3', 'M19 16v3'],
+  swap: ['M4 7h13l-3-3', 'M20 17H7l3 3'],
+  gauge: ['M12 14l4-4', 'M3.3 19a10 10 0 1 1 17.4 0', 'M12 14h.01'],
+  network: ['M7 17V4', 'm3 7 4-4 4 4', 'M17 7v13', 'm13 17 4 4 4-4'],
+  box: ['M21 8 12 3 3 8v8l9 5 9-5z', 'M3 8l9 5 9-5', 'M12 13v8'],
+  list: ['M8 6h13', 'M8 12h13', 'M8 18h13', 'M3 6h.01', 'M3 12h.01', 'M3 18h.01'],
+  chart: ['M3 12h4l3-8 4 16 3-8h4'],
 }
 
-function Icon({ name }: { name: string }) {
+export function Icon({ name }: { name: string }) {
   return (
     <svg className="mt-icon" viewBox="0 0 24 24" aria-hidden="true">
       {ICONS[name].map((d) => <path key={d} d={d} />)}
@@ -197,7 +208,7 @@ function Icon({ name }: { name: string }) {
 
 // ---------- the five tiles ----------
 
-function Tile({ tone, icon, label, value, sub, className, children }: {
+export function Tile({ tone, icon, label, value, sub, className, children }: {
   tone: Tone
   icon: string
   className?: string
@@ -242,7 +253,7 @@ function Ring({ net, raw, tone }: { net: number | null; raw: number | null; tone
 }
 
 // A line of numbers, oldest first: its area, its line drawn in, its newest point.
-function Spark({ points, className }: { points: number[]; className?: string }) {
+export function Spark({ points, className }: { points: number[]; className?: string }) {
   const id = useId().replace(/:/g, '')
   if (points.length < 2) return <div className={`mt-spark-empty ${className ?? ''}`}>chưa đủ số</div>
   const width = 300
@@ -304,7 +315,7 @@ const capital = (text: string): string => text.charAt(0).toUpperCase() + text.sl
 
 // ---------- the panels ----------
 
-function Panel({ icon, title, aside, tone, className, children }: {
+export function Panel({ icon, title, aside, tone, className, children }: {
   icon: string
   title: string
   aside?: ReactNode
@@ -513,16 +524,19 @@ export default function MaintenancePage({ onExpired }: { onExpired: () => void }
 
   useEffect(() => {
     let alive = true
+    // Only the newest read asked is applied: an older one that comes back late never turns a red page green again.
+    let asked = 0
     const read = async (): Promise<void> => {
+      const mine = ++asked
       let res: Awaited<ReturnType<typeof api.getMaintenance>>
       try {
         res = await api.getMaintenance()
       } catch {
         // The network itself: no answer at all.
-        if (alive) setFailed(true)
+        if (alive && mine === asked) setFailed(true)
         return
       }
-      if (!alive) return
+      if (!alive || mine !== asked) return
       if (res.ok) {
         setView(res.value)
         setFailed(false)

@@ -95,9 +95,9 @@ async function run(page, dir) {
   const expected = `${(dbBytes / 1e9).toLocaleString('vi-VN', { maximumFractionDigits: 2 })} GB`;
   const shownDb = (await page.locator('.mt-kpi', { hasText: 'Cơ sở dữ liệu' }).locator('.mt-kpi-value').first().textContent()) ?? '';
   step('the database tile says the database\'s own size', dbBytes > 0 && shownDb.startsWith(expected), { shownDb, expected });
-  step('every retention table\'s newest pass is listed as done, and the tile says 3/3',
-    (await page.locator('.mt-ret-row .mt-badge.ok', { hasText: 'xong' }).count()) === 3
-      && await shown(page.locator('.mt-kpi', { hasText: 'Dọn dữ liệu' }).locator('.mt-kpi-value', { hasText: '3/3' })));
+  step('every retention table\'s newest pass is listed as done, and the tile says 4/4',
+    (await page.locator('.mt-ret-row .mt-badge.ok', { hasText: 'xong' }).count()) === 4
+      && await shown(page.locator('.mt-kpi', { hasText: 'Dọn dữ liệu' }).locator('.mt-kpi-value', { hasText: '4/4' })));
   // The compaction's attempts, written by the worker's ledger-compact: the real one with nothing due, newest first, then the dry run.
   const attemptRows = await page.locator('.mt-attempt').allTextContents();
   step('the compaction\'s two attempts are listed, newest first: done with nothing to compact, then the dry run (not judged)',

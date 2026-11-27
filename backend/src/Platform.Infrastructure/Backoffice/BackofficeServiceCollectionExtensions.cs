@@ -66,6 +66,7 @@ public static class BackofficeServiceCollectionExtensions
         services.AddSingleton<PhoneAdmin>();
         // Hệ thống › Bảo trì (step 15): the nightly maintenance's reports and the newest runs, read as backoffice_app (V512, V513).
         services.AddSingleton<MaintenanceAdmin>();
+        services.AddSingleton<ServerAdmin>();
         return services;
     }
 }

@@ -2893,6 +2893,49 @@ Thiết kế: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §7.7, §12 bước 14. Lead d
     thật — mật khẩu vai phải là của fixture test vì vai là của cả cụm —, hai đêm ghi bằng `host-report` thật, Chrome mở trang thật; biến môi
     trường ở đầu tệp; mọi đường thoát tắt host và xoá DB).
 
+### Theo dõi máy chủ (`host-sample.py`, V515, làn vòng đời dữ liệu 2026-11-27)
+
+Thiết kế: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §15. Chủ duyệt 27/11; điều kiện của lead: khoá riêng, có hạn, không `docker stats`, chỉ tên
+tiến trình, thư mục có trần.
+
+- **Mỗi phút, trên máy, từ checkout `/opt/platform`** (`python3 deploy/scripts/host-sample.py`, user `deploy`):
+  - khoá riêng `~/deploy-state/host-sample.lock`, không chờ: lượt trước chưa xong ⇒ bỏ lượt, `host-sample: skipped: …`, mã 1. Không bao
+    giờ lấy `production.lock`: deploy không chờ nó;
+  - đo CPU, RAM, swap, tải, mạng (card của default route), đĩa I/O, từng container (cgroup v2, đọc không cần root) và tiến trình ăn nhiều
+    nhất (chỉ **tên**: không dòng lệnh, không biến môi trường, không đường dẫn); `docker ps` có hạn 10 s; cả lượt có hạn 40 s;
+  - ghi `~/deploy-state/host-sample/sample-<ms>.json` (đổi tên nguyên tử), xoá tệp quá 1 giờ, tối đa 120 tệp. Ghi không được ⇒ bỏ mẫu,
+    một dòng, mã 2. Thành công thì im lặng (log chỉ có chuyện bất thường);
+  - script **không nối DB, không đọc mật khẩu**. Worker đọc thư mục (bind mount read-only `/host-sample`) và ghi `report.host_sample`
+    qua hàm `report.record_host_sample` (vai NOLOGIN `host_sampler`). Giữ 7 ngày: lượt dọn 05:15 (họ `host_sample`).
+- **Chi phí đo thật (27/11):** ~0,06 s CPU mỗi phút (~0,01 % máy 8 nhân), 30 MB RAM trong lúc chạy; một mẫu ~2,9 KB.
+- **Lúc deploy V515 (lead, xin chủ trước):**
+  1. `deploy.sh` (và `stage.sh`) tự `mkdir -p ~/deploy-state/host-sample` (user `deploy`) trước khi dựng stack — thư mục phải của
+     `deploy`, không để Docker tạo thành của root (script sẽ không ghi được). Thư mục không phải của `deploy` hay không ghi được ⇒
+     `deploy.sh` in `WARNING: … not deploy's own …` kèm lệnh sửa (`sudo chown deploy: /home/deploy/deploy-state/host-sample`) — không chặn
+     deploy (trang Máy chủ đỏ vì không có mẫu);
+  2. `deploy/compose.yml` đã có bind mount read-only cho worker: chỉ worker được dựng lại;
+  3. cài cron (crontab của `deploy`):
+     ```
+     * * * * * cd /opt/platform && python3 deploy/scripts/host-sample.py >> /home/deploy/deploy-state/host-sample.log 2>&1
+     ```
+  4. kiểm: sau 2–3 phút, `ls ~/deploy-state/host-sample | tail -3` có tệp mới; trang **Hệ thống › Máy chủ** xanh, "Số đo lúc …" dưới
+     1 phút; (chỉ đọc) `SELECT count(*), max(taken_at) FROM report.host_sample;`;
+  5. trang **Bảo trì** sẽ vàng `Không có lượt dọn "Số đo máy chủ" thật nào trong 26 giờ qua` tới lượt dọn 05:15 đầu tiên (bảng mới chưa
+     có gì quá 7 ngày, lượt dọn không xoá gì). Muốn hết vàng ngay: một lượt dọn thật bằng tay — `docker exec platform-worker-1 dotnet Platform.Worker.dll
+     data-retention --by <tên>` (các bảng khác chỉ mất đúng phần đã quá hạn, như lượt 05:15).
+- **Đo tay** (không ghi gì, không khoá): `python3 /opt/platform/deploy/scripts/host-sample.py --print`. Chạy tay không `--print` ngay
+  sau lượt cron (dưới 10 giây) đo trong 1 giây, không phá lượt sau.
+- **Log worker** (`Host samples: …`): tệp không phải mẫu bị bỏ (một dòng mỗi tệp); thư mục không đọc được, DB không trả lời, tệp không
+  đọc được — mỗi chuyện một dòng tới khi hết; cấu hình `HostSample:*` sai ⇒ một dòng Error, chỉ việc đọc mẫu đứng yên.
+- **Log script** `host-sample.log` không xoay vòng: chỉ có dòng khi bất thường (~100 byte mỗi phút nếu lỗi kéo dài) — xem khi trang đỏ.
+- **Tắt:** xoá dòng cron. Trang đỏ "số đo đã cũ" sau 5 phút — đúng ý: không có số thì không được xanh. Tệp còn lại tự hết sau 1 giờ
+  (lượt sau không chạy thì để đó, worker đã ghi rồi không ghi lại).
+- **Trang admin "Hệ thống › Máy chủ"**: 6 ô (CPU, RAM — có vòng —, swap, tải, mạng, đĩa), diễn biến 1 giờ / 24 giờ / 7 ngày, từng dịch
+  vụ (container) theo việc nó làm, tiến trình ăn nhiều nhất (theo CPU hoặc RAM). Cảnh báo đỏ/vàng và ngưỡng: §15.2 của thiết kế; ngưỡng do
+  server gửi kèm (`ServerVerdict.Thresholds`). Đọc hỏng hay mẫu cũ ⇒ đỏ, số xám hẳn. Tự đọc lại mỗi nửa phút.
+- **Thử trên máy viết code:** như trang Bảo trì (`node e2e/maintenance-admin-local.mjs`): chạy xong luồng Bảo trì thì bộ chạy bật worker
+  thật đọc một thư mục trong artifacts, và `e2e/server-admin.mjs` thả mẫu vào đó.
+
 ### Bàn ảo Bầu Cua (gid 16, chủ dự án duyệt 2026-10-15/16)
 
 Thiết kế: `docs/THIET-KE-BAU-CUA.md` §4.11 (hình dạng theo số đo live §11) và mẫu chung `docs/THIET-KE-BOT-CHUNG.md` §3.1 (loại 1,
