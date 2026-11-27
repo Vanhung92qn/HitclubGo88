@@ -207,14 +207,15 @@ async function adminSignIn(admin, rec) {
   return rec.step('the admin opens "Giftcode"', await admin.locator('h1', { hasText: 'Giftcode' }).first().waitFor({ timeout: STEP_MS }).then(() => true, () => false));
 }
 
-// The admin makes a campaign on its page as a person does: the form, its fields, "Tạo" — then the campaign's detail opens by itself.
+// The admin makes codes on its page as a person does: "Tạo mã", the kind's card, the few fields, "Tạo mã" — then the codes just made show at
+// once (the owner, 2026-11-27: codes handed out by hand), and the campaign's detail behind them.
 async function adminCreate(admin, rec, campaign) {
-  await admin.locator('button', { hasText: 'Tạo chiến dịch' }).first().click();
+  await admin.locator('.page-head button', { hasText: 'Tạo mã' }).first().click();
   const form = admin.locator('.gc-modal');
   await form.waitFor({ timeout: STEP_MS });
+  await form.locator('.gc-kindcard', { hasText: campaign.kindLabel }).click();
   await form.locator('.field', { hasText: 'Tên chiến dịch' }).locator('input').fill(campaign.name);
-  await form.locator('.gc-seg button', { hasText: campaign.kindLabel }).click();
-  const amounts = form.locator('.field', { hasText: 'Tiền mỗi lượt' });
+  const amounts = form.locator('.field', { hasText: 'Tiền mỗi lần nhận' });
   if (campaign.most) {
     await amounts.locator('button', { hasText: 'Ngẫu nhiên' }).click();
     await amounts.locator('input.num').nth(0).fill(String(campaign.least));
@@ -222,18 +223,34 @@ async function adminCreate(admin, rec, campaign) {
   } else {
     await amounts.locator('input.num').first().fill(String(campaign.least));
   }
+  // The options folded show what is in force: the default sends the mail.
+  const summary = await form.locator('.gc-summary').textContent().catch(() => '') ?? '';
+  rec.step(`"${campaign.name}": the folded options say what is in force (one code a person, the mail)`,
+    summary.includes('1 mã / người') && summary.includes('Gửi thư báo'), summary);
   if (campaign.code) {
-    await form.locator('.gc-codes .field', { hasText: 'Mã' }).first().locator('input').fill(campaign.code);
-    await form.locator('.gc-codes .field', { hasText: 'Lượt dùng' }).locator('input').fill(String(campaign.uses));
+    await form.locator('.gc-main .field').first().locator('input').fill(campaign.code);
+    await form.locator('.field', { hasText: 'Số người dùng được' }).locator('input').fill(String(campaign.uses));
   } else {
-    await form.locator('.gc-codes .field', { hasText: 'Số mã' }).locator('input').fill(String(campaign.count));
-    await form.locator('.gc-codes .field', { hasText: 'Tiền tố' }).locator('input').fill(campaign.prefix);
+    await form.locator('.field', { hasText: 'Số mã' }).locator('input').fill(String(campaign.count));
+    await form.locator('.gc-more-toggle').click();
+    await form.locator('.field', { hasText: 'Chữ đầu mã' }).locator('input').fill(campaign.prefix);
   }
   await admin.waitForTimeout(400);
   await shot(admin, rec, `admin-form-${campaign.prefix ?? campaign.code}`);
-  await form.locator('button', { hasText: /^Tạo$/ }).click();
-  const opened = await admin.locator('.gc-detail-name', { hasText: campaign.name }).first().waitFor({ timeout: STEP_MS }).then(() => true, () => false);
+  await form.locator('button.mn-gold-btn', { hasText: 'Tạo mã' }).click();
+
+  const ready = admin.locator('.gc-ready');
+  const shown = await ready.waitFor({ timeout: STEP_MS }).then(() => true, () => false);
   const id = Number(psql(`SELECT coalesce(max(id), 0) FROM game.giftcode_campaign`));
+  const made = psql(`SELECT string_agg(code, ' ' ORDER BY id) FROM game.giftcode_code WHERE campaign_id = ${id}`).split(' ');
+  await poll(async () => (await ready.locator('.gc-ready-code').count()) === made.length, 10_000, 200);
+  const listed = await ready.locator('.gc-ready-code').allInnerTexts();
+  rec.step(`"${campaign.name}": the codes just made show at once, every one in the order made`,
+    shown && listed.join(' ') === made.join(' '), { listed, made });
+  await admin.waitForTimeout(500);
+  await shot(admin, rec, `admin-ready-${campaign.prefix ?? campaign.code}`);
+  await ready.locator('button[aria-label="Đóng"]').click();
+  const opened = await admin.locator('.gc-detail-name', { hasText: campaign.name }).first().waitFor({ timeout: STEP_MS }).then(() => true, () => false);
   return rec.step(`the admin makes "${campaign.name}" on its page: its detail opens`, opened && id > 0, { opened, id }) ? id : null;
 }
 
@@ -318,10 +335,10 @@ async function run(page, admin, rec, player) {
 
   // ---- A batch, paused then run again.
   await admin.locator('button', { hasText: '← Danh sách' }).first().click();
-  const batch = await adminCreate(admin, rec, { name: 'Lô VIP', kindLabel: 'Lô mã', least: 10_000, most: 20_000, count: 3, prefix: 'VIP' });
+  const batch = await adminCreate(admin, rec, { name: 'Lô VIP', kindLabel: 'Mã trao tay', least: 10_000, most: 20_000, count: 3, prefix: 'VIP' });
   if (!batch) return;
   const codes = psql(`SELECT string_agg(code, ' ' ORDER BY id) FROM game.giftcode_code WHERE campaign_id = ${batch}`).split(' ');
-  rec.step('three codes of the prefix and the alphabet', codes.length === 3 && codes.every((c) => /^VIP[2-9A-HJ-NP-Z]{10}$/.test(c)), codes);
+  rec.step('three codes of the prefix and the alphabet, 8 random symbols', codes.length === 3 && codes.every((c) => /^VIP[2-9A-HJ-NP-Z]{8}$/.test(c)), codes);
   const shownCodes = await admin.locator('button.gc-copy').allInnerTexts();
   rec.step('the page lists them', codes.every((c) => shownCodes.includes(c)), shownCodes);
   await admin.locator('button', { hasText: 'Tạm dừng' }).first().click();
@@ -338,6 +355,20 @@ async function run(page, admin, rec, player) {
   rec.step('taken: a drawn amount, a step of 1.000 within 10.000–20.000', drawn?.body?.status === 0 && amount >= 10_000 && amount <= 20_000 && amount % 1_000 === 0, drawn?.body);
   await ok(page);
   rec.step('the ledger holds both uses, and nothing else of the player moved', mainOf(playerId) === SIGNUP_GRANT + 50_000 + amount, mainOf(playerId));
+  // The codes list says who took the code handed out, by itself (no reload), and "Chưa dùng" lists the two others.
+  const takenRow = admin.locator('.tbl tr', { hasText: codes[0] });
+  rec.step('the codes list says who took the code, and that it is used',
+    await poll(async () => {
+      const text = await takenRow.first().innerText().catch(() => '');
+      return text.includes(`@${player.username}`) && text.includes('Đã dùng');
+    }, STEP_MS, 500), await takenRow.first().innerText().catch(() => 'n/a'));
+  await admin.locator('.gc-codebar .chip', { hasText: 'Chưa dùng' }).click();
+  const unused = await poll(async () => {
+    const listed = await admin.locator('button.gc-copy').allInnerTexts();
+    return listed.length === 2 && !listed.includes(codes[0]) ? listed : null;
+  }, 10_000, 300);
+  rec.step('"Chưa dùng" lists the two codes not yet handed in', Boolean(unused), unused);
+  await shot(admin, rec, 'admin-codes-taken');
 
   // ---- Every word the player read says "tiền", never "xu", nothing of an approval or an admin; it saw the words.
   const answers = rec.calls.filter((c) => c.path === '/gw/paygate/' && c.method === 'POST' && c.body).flatMap((c) => stringsOf(c.body));

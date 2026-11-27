@@ -5845,6 +5845,9 @@ export interface GiftcodeCode {
   createdAt: string
   revokedAt: string | null
   revokedBy: string | null
+  /** Who took the code last, and when (V522): the one taker of a one-use code. */
+  takenBy: string | null
+  takenAt: string | null
 }
 
 export interface GiftcodeUse {
@@ -5922,8 +5925,8 @@ export const listGiftcodeCampaigns = (before?: number): Promise<GiftcodeResult<G
 
 export const getGiftcodeCampaign = (id: number): Promise<GiftcodeResult<GiftcodeCampaign>> => giftcodeGet(`/api/admin/giftcodes/${id}`)
 
-export function listGiftcodeCodes(id: number, search: string, before?: number): Promise<GiftcodeResult<GiftcodeCode[]>> {
-  const params = new URLSearchParams({ limit: '100' })
+export function listGiftcodeCodes(id: number, search: string, before?: number, limit = 100): Promise<GiftcodeResult<GiftcodeCode[]>> {
+  const params = new URLSearchParams({ limit: String(limit) })
   if (search.trim()) params.set('search', search.trim())
   if (before != null) params.set('before', String(before))
   return giftcodeGet(`/api/admin/giftcodes/${id}/codes?${params.toString()}`)

@@ -3,6 +3,27 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-27 — Làn Nạp/Rút: Giftcode bản dễ dùng (chủ yêu cầu sau khi LIVE), V522
+
+**Việc:** chủ: "khó sài khó dùng quá… tạo 10 mã trong 1 chiến dịch, 1 mã 1 user, tôi tự trao tay (không gửi thư, không qua tài khoản)"; rồi
+"vẫn giữ gửi thư, SĐT đã xác minh, khung giờ… mà dễ hiểu dễ sử dụng nhất". Đường tiền KHÔNG đổi (kiểu "lô mã" đã làm đúng việc này).
+
+**Tệp:** `Giftcode.tsx`, `giftcode.css`, `api.ts`; `AdminGiftcodeEndpoints.cs` (CSV); `V522_giftcode_codes_taken_by.sql` + EF
+`20261127102000_GiftcodeCodesTakenBy`; `LiveMigrationTests` (hằng + 6 danh sách); bài `GiftcodeAdminTests`, `GiftcodeEndpointTests`; e2e
+`giftcode-flow.mjs`. Thiết kế: `THIET-KE-GIFTCODE.md` §9 "Bản dễ dùng".
+
+**Đổi gì:** "Tạo mã" mặc định **Mã trao tay** (10 mã × 1 người, 8 ký hiệu, 30 ngày); ba thẻ loại mã có câu giải thích; tuỳ chọn gom 4 nhóm
+lời thường (Ai được dùng · Dùng lúc nào · Giới hạn · Thông báo) dưới một dòng gập, dòng tóm tắt khi gập; hộp "Đã tạo N mã" chép/tải ngay; bảng
+mã có Người dùng + Lúc, lọc Chưa dùng/Đã dùng, "Sao chép mã chưa dùng", tự làm mới 10 s (tổng 22 lượt/phút, dưới 60 của admin host).
+V522 chỉ thay một hàm đọc (`CREATE OR REPLACE`, cùng chữ ký, chủ, quyền); không chạm bảng.
+
+**Cạm bẫy:** bảng mã trước chỉ tải lại khi đổi trạng thái ⇒ người vừa nhận không hiện (e2e bắt) ⇒ thêm làm mới định kỳ. Thẻ `.tag` viết hoa
+toàn bộ ⇒ dòng tóm tắt khó đọc ⇒ bỏ viết hoa ở hai chỗ. Bài cũ giả định "chiến dịch id + 1 không có" ⇒ vỡ khi bài thêm chiến dịch ⇒ dùng id + 1000.
+
+**Kiểm:** build `--no-incremental` 0 lỗi; Ledger (trọn `LiveMigrationTests` + mọi lớp giftcode) 128/128, Admin 25/25, Architecture 80/80; SPA
+sạch; e2e client thật **PASS 39/39** (thêm: tóm tắt tuỳ chọn, hộp "Đã tạo" đúng mọi mã theo thứ tự, cột Người dùng hiện người nhận, lọc "Chưa
+dùng"), đối soát worker sạch.
+
 ## 2026-11-27 — Lead: gộp + deploy Giftcode (V520–V521, tham chiếu 36)
 
 **Lần gộp thử đầu bị bỏ** (chưa đẩy): `LiveMigrationTests` đỏ 5 bài. Danh sách migration chưa có `20261127100000_Giftcodes` và

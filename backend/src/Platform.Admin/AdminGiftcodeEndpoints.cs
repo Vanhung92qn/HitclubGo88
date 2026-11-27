@@ -89,8 +89,10 @@ public static class AdminGiftcodeEndpoints
             ? refused
             : Results.Content(await giftcodes.RedemptionsAsync(id, player, before, limit ?? 100, ct).ConfigureAwait(false), "application/json");
 
-    // Every code of a campaign, oldest first: code, account, uses, used, revoked — a file the admin hands out.
-    private static async Task<IResult> CsvAsync(long id, HttpContext http, BackofficeAuth auth, GiftcodeAdmin giftcodes, CancellationToken ct)
+    // Every code of a campaign, oldest first: code, account, uses, used, revoked, who took it last and when (Vietnam) — a file the admin
+    // hands out, and reads back to see which were used.
+    private static async Task<IResult> CsvAsync(
+        long id, HttpContext http, BackofficeAuth auth, GiftcodeAdmin giftcodes, Platform.Core.Time.BusinessCalendar calendar, CancellationToken ct)
     {
         if (await SuperadminAsync(http, auth, ct).ConfigureAwait(false) is { } refused)
         {
@@ -115,14 +117,14 @@ public static class AdminGiftcodeEndpoints
             foreach (var code in page)
             {
                 lines.Add(string.Join(',', code!["code"]!.GetValue<string>(), Cell(code["username"]), code["mostUses"]!.ToJsonString(), code["used"]!.ToJsonString(),
-                    code["revokedAt"] is null ? "" : "revoked"));
+                    code["revokedAt"] is null ? "" : "revoked", Cell(code["takenBy"]), WhenOf(code["takenAt"], calendar)));
             }
 
             before = page[^1]!["id"]!.GetValue<long>();
         }
 
         lines.Reverse();
-        var csv = "code,username,most_uses,used,revoked\n" + string.Join('\n', lines) + "\n";
+        var csv = "code,username,most_uses,used,revoked,taken_by,taken_at\n" + string.Join('\n', lines) + "\n";
         return Results.File(Encoding.UTF8.GetBytes(csv), "text/csv; charset=utf-8", $"giftcode-{id}.csv");
     }
 
@@ -220,6 +222,12 @@ public static class AdminGiftcodeEndpoints
     };
 
     private static string Names(GiftcodeAdminAnswer answer) => string.Join(", ", answer.Names ?? []);
+
+    // A time as the admin reads it: Vietnam's, "dd/MM/yyyy HH:mm"; empty for none.
+    private static string WhenOf(JsonNode? value, Platform.Core.Time.BusinessCalendar calendar) =>
+        value?.GetValue<DateTimeOffset>() is { } at
+            ? TimeZoneInfo.ConvertTime(at, calendar.TimeZone).ToString("dd/MM/yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture)
+            : "";
 
     private static string Cell(JsonNode? value) =>
         value?.GetValue<string>() is { } text ? text.Replace(",", " ", StringComparison.Ordinal) : "";
