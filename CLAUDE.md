@@ -205,7 +205,8 @@ tiền, giao thức, lược đồ DB, hạ tầng thì không có gì là "vặ
   dưới 1 ms làm tròn về 0 đã treo CI 10 phút) · **`docker exec` thiếu `-i` chạy 0 phép kiểm mà vẫn báo
   PASS** (stdin rỗng) · **đồng hồ ảo của test nhanh hơn đồng hồ thật ~50 lần: não tốn 100 ms thật là 5 s ảo, che mất khoảng chờ cần đo** (đột biến bỏ chờ vẫn xanh; đo bằng bot não tức thì) · **`| head` dưới `pipefail` giết kịch bản bằng SIGPIPE** · **Python chạy `.pyc` cũ** sau
   một lần sửa cùng cỡ, cùng giây (chạy kiểm bằng `python -B`) · **`dotnet test` ngoài `backend/`** (không thấy
-  `global.json`) chạy 0 bài · **Compose nội suy `$…` trong `.env`**: mã băm `$2a$14$…` bị cắt còn `$2a$14`
+  `global.json`) chạy 0 bài · **`dotnet test --no-incremental`** (Microsoft.Testing.Platform) cũng chạy 0 bài ("Zero tests ran",
+  exit 5): build bằng `dotnet build --no-incremental` rồi `dotnet test --no-build` (làn Tin tức & Thư, 2026-11-27) · **Compose nội suy `$…` trong `.env`**: mã băm `$2a$14$…` bị cắt còn `$2a$14`
   (lưu base64) · **yêu cầu bị CSP chặn không hiện trong nhật ký mạng**, Playwright bỏ qua `data:`/`blob:` (bắt
   qua sự kiện `securitypolicyviolation` và phiên CDP riêng) · **`Timeout.InfiniteTimeSpan` là −1 ms**: dùng nó cho "không có
   hạn" rồi hỏi "đã quá hạn chưa?" (`<= 0`) ⇒ mọi socket bị đóng ngay sau đăng nhập (P3; dùng `TimeSpan?`) · **khung đóng ghi
