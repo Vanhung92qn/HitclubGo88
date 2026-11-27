@@ -196,6 +196,61 @@ public sealed class NaTraGatewayTests(PostgresFixture fixture)
         Assert.Equal(3, pick["v"]!.GetValue<int>());
     }
 
+    /// <summary>
+    /// Part B2 after review (Q5): a player the admin bans from the game in the middle of Thiên Kiếp — its tier drawn when the pick opened,
+    /// its jackpot paid at the last pick — plays it to its end: the socket stays open, a socket back after the ban joins and resumes the
+    /// pick (no seat refused), and the jackpot is paid. Only the next paid spin is refused, as a closed game's (0029).
+    /// </summary>
+    [Fact]
+    public async Task A_player_banned_in_the_middle_of_the_jackpot_pick_plays_it_to_its_end_and_no_further()
+    {
+        await using var host = await HostAsync(open: true);
+        var player = await host.SignUpAsync("natra009", "natrashow9");
+        var token = player.Tokens.AccessToken;
+        var restrictions = host.Services.GetRequiredService<PlayerRestrictions>();
+        var picked = new HashSet<int>();
+        await using (var first = await host.ConnectAsync(token))
+        {
+            await JoinAsync(first, token);
+            await host.OrderAsync(player.PlayerId, NaTraOrders.JackpotPick, tier: 1);
+            Assert.Equal(1, (await StepAsync(first, token, "ng", new JsonObject { ["bId"] = "35" }))["bg"]!.GetValue<int>());
+
+            await using (var ban = host.Db.Admin.CreateCommand(
+                $"INSERT INTO identity.player_restriction (player_id, what, game_id, until, reason, set_by) VALUES ({player.PlayerId}, 2, {NaTraGame.Gid}, NULL, 'kiểm tra', 1)"))
+            {
+                Assert.Equal(1, await ban.ExecuteNonQueryAsync(Ct));
+            }
+
+            // Read now (the book told): the socket is not ended — its next pick is answered.
+            await restrictions.ReadAsync(Ct);
+            Assert.NotNull(restrictions.Refusal(player.PlayerId, NaTraGame.Gid));
+            Assert.Equal("F", (await StepAsync(first, token, "mg", new JsonObject { ["cOp"] = 7 }))["isF"]!.GetValue<string>());
+            picked.Add(7);
+        }
+
+        // Back on a new socket, banned: joined, the pick resumed, and played to its end.
+        await using var back = await host.ConnectAsync(token);
+        var join = await JoinAsync(back, token);
+        Assert.Equal("F", join[player.PlayerId.ToString(CultureInfo.InvariantCulture)]!["isF"]!.GetValue<string>());
+        var before = await BalanceAsync(host, player.PlayerId);
+        JsonObject last;
+        var cell = 0;
+        do
+        {
+            while (!picked.Add(cell))
+            {
+                cell++;
+            }
+
+            last = await StepAsync(back, token, "mg", new JsonObject { ["cOp"] = cell });
+        }
+        while (last["isF"]!.GetValue<string>() == "F");
+
+        Assert.True(await BalanceAsync(host, player.PlayerId) > before, "the jackpot of the pick is paid");
+        Assert.Equal("0029", await RefusedAsync(back, token, "ng", new JsonObject { ["bId"] = "35" }));
+        Assert.Equal("0029", await RefusedAsync(back, token, "ngt", new JsonObject { ["bId"] = "35" }));
+    }
+
     [Fact]
     public async Task The_jackpots_moved_by_a_spin_are_told_on_their_channel()
     {

@@ -199,14 +199,14 @@ public sealed partial class PokerTableStore
                 await using var read = sql(
                     $"""
                     SELECT s.id,
-                           CASE WHEN s.leave_after_hand OR NOT {Identity.PlayerRestrictionSql.MayPlay("s.player_id", "$4", "clock_timestamp()")} THEN {(short)PokerLeft.LeftTable}
+                           CASE WHEN s.leave_after_hand OR NOT {Identity.PlayerRestrictionSql.MayPlay("s.player_id", "$4")} THEN {(short)PokerLeft.LeftTable}
                                 WHEN NOT s.bought_in THEN {(short)PokerLeft.BuyInRefused}
                                 WHEN s.sitting_out_since < clock_timestamp() - $2 * interval '1 millisecond' THEN {(short)PokerLeft.SatOutTooLong}
                                 ELSE {(short)PokerLeft.Unwatched} END
                       FROM game.poker_seat AS s
                      WHERE s.table_id = $1 AND s.left_at IS NULL
                        AND (s.leave_after_hand
-                            OR NOT {Identity.PlayerRestrictionSql.MayPlay("s.player_id", "$4", "clock_timestamp()")}
+                            OR NOT {Identity.PlayerRestrictionSql.MayPlay("s.player_id", "$4")}
                             OR (NOT s.bought_in AND s.sat_at < clock_timestamp() - $3 * interval '1 millisecond')
                             OR s.sitting_out_since < clock_timestamp() - $2 * interval '1 millisecond'
                             OR (NOT s.machine AND s.last_seen_at < clock_timestamp() - $3 * interval '1 millisecond'))

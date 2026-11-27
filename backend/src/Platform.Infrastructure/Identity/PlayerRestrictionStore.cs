@@ -58,16 +58,17 @@ public static class PlayerRestrictionSql
     internal static string Ahead(string until, string now) => $"({until} IS NULL OR {until} > {now})";
 
     /// <summary>
-    /// The condition a statement that takes a person's money for a game carries (the card tables' hold and deal): the person
-    /// <paramref name="player"/> is banned from no game <paramref name="game"/> (each a parameter or a column) at <paramref name="now"/>
-    /// — the same time expression the statement's login check is given. Read inside the statement's transaction: a failed read fails the
-    /// transaction (closed).
+    /// The condition a statement that takes a person's money for a game carries (the card tables' hold and deal, Poker AOF's sittings
+    /// and deal, Cờ Úp's and Chắn's start): the person <paramref name="player"/> is banned from no game <paramref name="game"/> (each a
+    /// parameter or a column). On the database's clock, always — the one a ban's until is written on (V542): it takes no time from the
+    /// caller, so no statement can hand it the host's (B2 review: two card table statements did). Read inside the statement's
+    /// transaction: a failed read fails the transaction (closed).
     /// </summary>
-    public static string MayPlay(string player, string game, string now) => string.Create(
+    public static string MayPlay(string player, string game) => string.Create(
         CultureInfo.InvariantCulture,
         $"""
         NOT EXISTS (SELECT 1 FROM identity.player_restriction AS pr
                      WHERE pr.player_id = {player} AND pr.what = {GameBan} AND pr.game_id = {game} AND pr.lifted_at IS NULL
-                       AND {Ahead("pr.until", now)})
+                       AND {Ahead("pr.until", "clock_timestamp()")})
         """);
 }

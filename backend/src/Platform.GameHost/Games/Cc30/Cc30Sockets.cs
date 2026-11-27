@@ -95,10 +95,13 @@ internal sealed partial class Cc30Sockets(TimeProvider time, ILogger<Cc30Sockets
         }
     }
 
-    /// <summary>The sockets whose player the admin banned from their game: each told and closed (part B2 §4.4).</summary>
+    /// <summary>
+    /// The sockets whose player the admin banned from their game: each told and closed (part B2 §4.4) — but at a game that refuses its
+    /// stakes itself (<see cref="ICc30Game.Stakes"/>): there the socket stays, for the session or round already entered to go on (Q5).
+    /// </summary>
     void IGameBanBook.EndBanned(PlayerRestrictions restrictions)
     {
-        foreach (var session in Of(s => s.Game is { } game && restrictions.IsBanned(s.PlayerId, game.GameId)))
+        foreach (var session in Of(s => s.Game is { Stakes: null } game && restrictions.IsBanned(s.PlayerId, game.GameId)))
         {
             if (session.Game is { } game && restrictions.Check(session.PlayerId, game.GameId) is { IsAllowed: false } access)
             {

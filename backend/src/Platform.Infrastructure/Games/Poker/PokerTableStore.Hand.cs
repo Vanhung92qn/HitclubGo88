@@ -64,7 +64,7 @@ public sealed partial class PokerTableStore
         }
 
         await using var read = sql(
-            $"SELECT v.player_id FROM unnest($1::bigint[]) AS v(player_id) WHERE NOT {Identity.PlayerRestrictionSql.MayPlay("v.player_id", "$2", "clock_timestamp()")}");
+            $"SELECT v.player_id FROM unnest($1::bigint[]) AS v(player_id) WHERE NOT {Identity.PlayerRestrictionSql.MayPlay("v.player_id", "$2")}");
         read.Parameters.Add(new NpgsqlParameter { Value = seats.Select(s => s.PlayerId).ToArray(), NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Array | NpgsqlTypes.NpgsqlDbType.Bigint });
         read.Parameters.Add(Smallint(GameId));
         await using var reader = await read.ExecuteReaderAsync(token).ConfigureAwait(false);

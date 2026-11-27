@@ -277,7 +277,9 @@ Mọi thao tác dưới đây:
 
 Mỗi host có một bộ đọc `PlayerRestrictions` (khuôn `GameSwitchCache`, `GH/Tables/GameSwitchCache.cs`):
 - đọc **mọi hạn chế đang hiệu lực** của người thật, mỗi 2 s, và đọc ngay khi có sự kiện §4.4;
-- `until` so trong câu SQL bằng `now()` của DB;
+- câu đọc lấy lệnh cấm còn hiệu lực theo `clock_timestamp()` của DB; giữa hai lần đọc, host so `until` bằng đồng hồ của nó;
+- mọi câu tiền (`PlayerRestrictionSql.MayPlay`) so `until` bằng `clock_timestamp()` của DB, không bao giờ bằng giờ host (soát B2: hai câu
+  bàn bài từng truyền giờ host; nay mảnh SQL không nhận tham số giờ);
 - **hỏng thì ĐÓNG:** quá 10 s chưa đọc được ⇒ mọi lệnh có cổng bị từ chối với "Hệ thống bận" (CLAUDE.md quy tắc 16). Không giữ câu trả lời cũ như
   `GameSwitchCache` vẫn làm (:12-13).
 
@@ -304,15 +306,20 @@ Mỗi host có một bộ đọc `PlayerRestrictions` (khuôn `GameSwitchCache`,
 
 ### 4.4 Sự kiện bus `player.restricted {p}`
 - Phát sau COMMIT mỗi lần đặt hoặc gỡ hạn chế. Mọi host đọc lại bộ `PlayerRestrictions` ngay.
-- Sổ socket một-game (cc30, C5, Volta, bàn Bắn Cá) đóng socket của người đó nếu game của socket bị cấm. Đó là lối ra cho phiên dài: ngồi
-  Poker AOF, Cờ Úp, Xì Dách, Chắn, bàn cá.
-- Mất sự kiện thì ≤ 2 s sau bộ đọc vẫn thấy lệnh cấm, nên lệnh mới bị chặn. Riêng socket đang mở thì chỉ bị đóng khi nó gửi lệnh kế.
+- Sổ socket một game đóng socket của người đó nếu game của socket bị cấm — chỉ ở game mà ván tự quyết toán, không cần người chơi: bàn Bắn
+  Cá, và game cc30 không khai `Stakes` (Sicbo, Baccarat, Roulette, Xèng, Keno).
+- Game cc30 có phần nối tiếp cần người chơi (slot cc30, Cờ Úp, Chắn, Poker AOF, Xì Dách) KHÔNG bị đóng socket: đóng thì phiên slot dở treo
+  tiền tới khi gỡ cấm, ván Cờ Úp thua vì hết giờ (soát B2 của lead, trái Q5). Ở đó lệnh mở tiền bị chặn từng lệnh (§4.6).
+- Mất sự kiện thì ≤ 2 s sau bộ đọc vẫn thấy lệnh cấm, nên lệnh mới bị chặn.
 
 ### 4.5 Còn sót (đã biết) và cách xử
 - **Tự động trong ván đang chơi** (Xì Dách tự rút, Aviator tự chốt, Poker tự rút chip): là phần còn lại của ván đã nhận, nên cho chạy hết.
   Đúng nghĩa §4.1.
 - **Cờ Úp tự sẵn sàng / chơi lại:** ván mới bắt đầu ở `CoUpStore` mà không có lệnh người. Cần mảnh `MayPlay` ở câu mở ván Cờ Úp
   (`CoUpStore.cs:497-501`). Kiểm lúc code: Poker AOF, Chắn, Xì Dách có tự vào ván mới không; có thì thêm đúng chỗ đó.
+- **Độ trễ của cổng C#:** cổng xét mỗi lệnh trên ảnh chụp của host, đọc 2 s một lần và đọc ngay khi có `player.restricted`. Ở game cc30 khai
+  `Stakes`, xét mỗi lệnh bỏ được cửa sổ "socket đã ngồi trước lệnh cấm". Nhưng vẫn còn độ trễ ≤ 2 s của ảnh chụp host khi mất sự kiện.
+  Chỗ nào đọc lại trong giao dịch tiền (bàn bài, Poker AOF, Cờ Úp, Chắn) thì không có độ trễ đó.
 
 ### 4.6 Đã làm (đợt B2, V542)
 
@@ -336,13 +343,24 @@ Mỗi host có một bộ đọc `PlayerRestrictions` (khuôn `GameSwitchCache`,
 | G1 | Tài Xỉu cược (1000); slot quay (1302) và quay thử (1307); Trên Dưới mở phiên; ô sảnh 307 / 308 / 313; cược của 6 game Dual (Tứ Linh, Lộc Thú, Rồng Hổ, Aviator, Sun Rồng, Kỳ Lân) | X2 và dừng X2; Trên Dưới đoán / dừng; Aviator chốt lời / tự chốt | câu §8 trong khung lỗi của lệnh đó (`ZoneStake`) |
 | G2 | ngồi / đặt chỗ bàn bài | — | câu §8 (`JoinRefused`, toast) |
 | G3 | vào phòng nhà cái; cược trong phòng (`HouseRoomCommand.Stakes`) | Blackjack rút / dằn / gấp đôi / bảo hiểm | câu §8 |
-| G4 | lần yêu cầu đầu một game của socket cc30 (không tạo ghế) | — | mã "bảo trì" của chính game (Xì Dách: câu §8, mã 2021) |
+| G4 | game cc30 không khai `Stakes` (Sicbo, Baccarat, Roulette, Xèng, Keno): lần yêu cầu đầu của socket (không tạo ghế). Game khai `Stakes` (slot cc30, Cờ Úp, Chắn, Poker AOF, Xì Dách): chỉ những lệnh đó, xét mỗi lần tới — ghế vẫn tạo | mọi lệnh nối tiếp: bước sau của phiên slot (fo/fg/mg/rg/glt), nước đi / cầu hoà / xin thua Cờ Úp, nước đi / ù / xướng Chắn, tất tay / bỏ / rút / ngồi ngoài AOF, rút / dằn / xác nhận cược Xì Dách; xem sảnh, xem bàn | mã "bảo trì" của chính game (slot 0029, Cờ Úp 0099; Xì Dách: câu §8, mã 2021) |
 | G5 | cược và tip ở bàn cược Live (13 game, mọi trang) | — | câu §8 ở cược trang C5 và Sunwin; tip Rồng Hổ Live, Tài Xỉu Jackpot, cược Volta: mã có sẵn |
 | G6 | Bắn Cá vào phòng; vé bàn của phiên mở trước lệnh cấm | — | popup bảo trì 503 (khung chỉ có mã); đang ngồi bị đá 3000 / 503 |
 | G7 | Lô Đề 302 / 303 đặt vé | — | `{success:false, msg: câu §8}` |
 
-- **Socket một game** (`IGameBanBook`: cc30, Bắn Cá): mỗi lần đọc, socket của người bị cấm game đó bị đóng. Ván dở đi tiếp như rớt mạng (máy
-  đánh hộ khi hết giờ — Q5).
+- **Socket một game** (`IGameBanBook`): mỗi lần đọc, socket của người bị cấm game đó bị đóng — ở bàn Bắn Cá và game cc30 không khai `Stakes`.
+  Ván dở của các game đó tự quyết toán (Q5). Game cc30 khai `Stakes` giữ socket: phiên / ván đã vào chơi tiếp tới hết (sau soát của lead).
+- **Lệnh mở tiền của game cc30** (`ICc30Game.Stakes`, mỗi game một `StakeRequests`): mọi lệnh chuyển tiền ví chính vào ván / bàn.
+  - Slot cc30 (mọi bản): `ng`, `ngt`.
+  - Cờ Úp: vào nhóm, chơi ngay, tạo bàn, vào bằng mã, chơi lại.
+  - Chắn: vào nhóm, chơi ngay, tạo bàn, vào bằng mã, chơi lại, vào theo lời mời.
+  - Poker AOF: vào nhóm, chơi ngay, vào bàn theo id, ngồi xuống (bốn lệnh mua chip).
+  - Xì Dách: vào bàn solo / chung / chơi nhanh / chơi lại, bốn lệnh cược (cửa phụ, đánh biên đi trong `SideBet`), ván mới solo.
+  - Bài vét cạn `Cc30StakeDeclarationTests`: mọi lệnh ghế phục vụ (đọc từ `switch` của `HandleAsync`) nằm đúng một trong hai: `Stakes`, hoặc
+    danh sách "nối tiếp" có tên trong bài. Lệnh mới chưa phân loại làm bài đỏ.
+  - Poker AOF nạp thêm không phải lệnh: driver nạp giữa hai ván (`PokerAofDriver.cs:310`), ngay sau lượt kết thúc ghế bị cấm (:298) trong cùng
+    nhịp. Lệnh cấm tới giữa hai câu đó thì chip vào bàn rồi về ví ở nhịp kế (vòng tròn, không mất đồng nào).
+  - Ván mới của bàn đang ngồi (Cờ Úp tự chơi lại, Chắn sẵn sàng, Poker AOF ván kế) không cần lệnh: SQL lúc mở ván chặn (mục dưới).
 
 **Đường tiền** — `PlayerRestrictionSql.MayPlay`, đọc trong chính giao dịch lấy tiền:
 - **Bàn bài:** câu giữ tiền ván và câu chia bài ví bàn có thêm một cột ⇒ `SeatHoldFault.GameBanned`. Ghế đứng dậy như ghế có phiên đã hết:
@@ -362,7 +380,10 @@ sẵn). Chip ghi tên game ("Cấm Bầu Cua Lộc Thú tới …"). Hộp tho�
 **Còn biết / đánh đổi**
 - Mất sự kiện bus thì có cửa sổ ≤ 2 s (tới lần đọc kế): lệnh mới qua được cổng C#. Riêng bàn bài, Poker AOF, Cờ Úp, Chắn thì đọc lại trong
   giao dịch tiền.
-- Socket cc30 mở trước lệnh cấm (Sicbo, Baccarat, Roulette, Xèng, Keno, Xì Dách, slot cc30) còn cược được tới khi sổ đóng nó (≤ 2 s).
+- Socket cc30 mở trước lệnh cấm ở game không khai `Stakes` (Sicbo, Baccarat, Roulette, Xèng, Keno) còn cược được tới khi sổ đóng nó
+  (≤ 2 s). Game khai `Stakes` không có cửa sổ này, chỉ còn độ trễ của ảnh chụp host (§4.5).
+- Người bị cấm vẫn vào được sảnh của 5 game khai `Stakes` và xem bàn; tới lệnh ngồi / quay / cược mới bị "bảo trì" (client rời game, như
+  G4 cũ).
 - Bắn Cá, cc30 (trừ Xì Dách), Volta và tip của hai trang C5 chỉ có khung mã: người chơi thấy "bảo trì" / "không thành công" thay vì câu §8.
 - Quyền quay miễn phí đã có không mất: bị chặn cùng lệnh quay, còn nguyên khi gỡ cấm.
 - Khi bộ đọc đóng (DB hỏng > 10 s), bot cũng bị từ chối như mọi người.

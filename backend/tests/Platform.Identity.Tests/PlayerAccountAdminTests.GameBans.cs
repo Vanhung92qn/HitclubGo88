@@ -95,7 +95,7 @@ public sealed partial class PlayerAccountAdminTests
 
     private static async Task<bool> MayPlayAsync(NpgsqlDataSource app, long playerId, short gameId)
     {
-        await using var command = app.CreateCommand($"SELECT {PlayerRestrictionSql.MayPlay("$1", "$2", "clock_timestamp()")}");
+        await using var command = app.CreateCommand($"SELECT {PlayerRestrictionSql.MayPlay("$1", "$2")}");
         command.Parameters.AddWithValue(playerId);
         command.Parameters.AddWithValue(gameId);
         return (bool)(await command.ExecuteScalarAsync(Ct))!;

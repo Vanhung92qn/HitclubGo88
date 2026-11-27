@@ -6,10 +6,13 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Platform.Core.Identity;
 using Platform.GameHost.Games.Cc30;
+using Platform.GameHost.Realtime;
+using Platform.GameHost.Games.CoUp;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.CoUp;
 using Platform.Infrastructure.Identity;
@@ -168,6 +171,58 @@ public sealed class CoUpGatewayTests(PostgresFixture fixture)
             var answer = await Next(client, m => m.Event == "state-updated" && m.Data["7993"]?["data"]?["commandId"]?.GetValue<string>() == command);
             return EventOf(answer) ?? seen[client].Select(EventOf).Last(e => e?["cmd"]?.GetValue<int>() == 2)!;
         }
+    }
+
+    /// <summary>
+    /// Part B2 after review (Q5): a player the admin bans from Cờ Úp in the middle of a game plays it on — no machine plays a Cờ Úp turn,
+    /// so a socket ended there was a game lost on the clock: the socket stays, the banned player's moves are answered, and the round ends
+    /// and pays as it would. A new sitting is refused, as the game's maintenance (0099).
+    /// </summary>
+    [Fact]
+    public async Task A_player_banned_in_the_middle_of_a_game_plays_it_to_its_end_and_sits_down_no_more()
+    {
+        await using var host = await HostAsync();
+        var red = await host.SignUpAsync("coup71", "bicamDo");
+        var black = await host.SignUpAsync("coup72", "bicamDen");
+        await using var a = await host.ConnectAsync(red.Tokens.AccessToken);
+        await using var b = await host.ConnectAsync(black.Tokens.AccessToken);
+        var ida = red.PlayerId.ToString(CultureInfo.InvariantCulture);
+        string tableId = string.Empty;
+        foreach (var (client, player, name) in new[] { (a, red, "a"), (b, black, "b") })
+        {
+            await client.RequestAsync("client-join-game-request", Request(player, "j-" + name, new JsonObject { ["env"] = 1 }));
+            await client.NextAsync(m => m.Event == "client-join-game-result", Ct);
+            await client.RequestAsync("client-join-table-by-group-info", Request(player, "g-" + name, new JsonObject { ["groupId"] = "G10000_5", ["matchTime"] = 300, ["betAmount"] = Stake }));
+            tableId = (await client.NextAsync(m => m.Event == "client-join-table-result", Ct)).Data["groupId"]!.GetValue<string>();
+            await client.OpenChannelAsync("/p-" + tableId);
+        }
+
+        await a.RequestAsync("confirm-ready", Request(red, "c-a"));
+        await b.RequestAsync("confirm-ready", Request(black, "c-b"));
+        var setup = await a.NextAsync(m => m.Event == "state-updated" && m.Channel == "presence" && Phase(m.Data[tableId]?["data"]) == 1, Ct);
+        var pns = setup.Data[tableId]!["data"]!["cmd"]!["data"]!["pns"]!.GetValue<string>().Split(',');
+        var roundId = await host.Db.ScalarAsync<long>("SELECT id FROM game.coup_round");
+        await host.AsOwnerAsync($"UPDATE game.coup_round SET arrangement = '{Arrangement.Standard().Encode()}' WHERE id = {roundId}");
+        var (first, firstPlayer, second, secondPlayer) = pns[0] == ida ? (a, red, b, black) : (b, black, a, red);
+
+        // The player to move is banned, and the host reads it (its books told).
+        await host.AsOwnerAsync($"INSERT INTO identity.player_restriction (player_id, what, game_id, until, reason, set_by) VALUES ({firstPlayer.PlayerId}, 2, {CoUpHosting.GameId}, NULL, 'kiểm tra', 1)");
+        var restrictions = host.Services.GetRequiredService<PlayerRestrictions>();
+        await restrictions.ReadAsync(Ct);
+        Assert.NotNull(restrictions.Refusal(firstPlayer.PlayerId, CoUpHosting.GameId));
+
+        // Its move is answered on the same socket; the other resigns; the round pays the banned winner as any.
+        await first.RequestAsync("client-down-chess-request", Request(firstPlayer, "m-1", new JsonObject { ["indexOld"] = 19, ["indexNew"] = 22, ["gn"] = "x", ["tableId"] = tableId }));
+        var moved = await first.NextAsync(m => m.Event == "state-updated" && (EventOf(m)?["cmd"]?.GetValue<int>() == 2 || m.Data["7993"]?["data"]?["commandId"]?.GetValue<string>() == "m-1"), Ct);
+        Assert.Equal("5:1:22", Event(moved)["idn"]!.GetValue<string>());
+        await second.RequestAsync("client-xin-thua-request", Request(secondPlayer, "x-1", new JsonObject { ["gn"] = "x", ["tableId"] = tableId }));
+        Assert.NotNull(Event(await first.NextAsync(m => EventOf(m)?["wp"] is not null, Ct))["wp"]);
+        Assert.Equal(Grant + (10 * Stake) - 2_000, await host.BalanceAsync(firstPlayer.PlayerId));
+
+        // A new sitting: refused as the game's maintenance, no table joined.
+        await first.RequestAsync(Platform.Protocol.CoUp.CoUpWire.QuickJoin, Request(firstPlayer, "q-1"));
+        var refused = (await first.NextAsync(m => m.Event == Platform.Protocol.CoUp.CoUpWire.Error, Ct)).Payload.AsArray()[^1]!;
+        Assert.Equal(("0099", "q-1"), (refused["code"]!.GetValue<string>(), refused["commandId"]!.GetValue<string>()));
     }
 
     /// <summary>

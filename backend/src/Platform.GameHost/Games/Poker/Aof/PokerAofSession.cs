@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Games.Poker.Aof;
@@ -22,6 +23,21 @@ internal sealed class PokerAofGame(PokerAofServices services, ILoggerFactory log
 
     /// <inheritdoc />
     public short GameId => PokerAofHosting.GameId;
+
+    /// <summary>
+    /// A place bought in at a table (a group, quick join, a table by id, a sit-down): refused to a person banned from the game (part B2, Q5).
+    /// Every other request goes on — a hand's all-in or fold, a cash-out, sitting out or back (between hands the sitting ends).
+    /// </summary>
+    public static readonly FrozenSet<string> StakeRequests = new[]
+    {
+        PokerAofWire.JoinTableByGroup,
+        PokerAofWire.QuickJoin,
+        PokerAofWire.JoinTableWithId,
+        PokerAofWire.SitDown,
+    }.ToFrozenSet(StringComparer.Ordinal);
+
+    /// <inheritdoc />
+    public IReadOnlySet<string> Stakes => StakeRequests;
 
     /// <summary>Poker AOF's own "table disabled" (ep, code and c).</summary>
     public void RefuseBanned(Cc30Session socket, string? commandId, string words) =>

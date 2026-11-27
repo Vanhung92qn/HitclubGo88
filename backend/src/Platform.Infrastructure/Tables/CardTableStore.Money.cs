@@ -229,8 +229,8 @@ public sealed partial class CardTableStore
             var pair = accounts[seat.PlayerId];
             SeatHoldFault? fault = !seated ? SeatHoldFault.NoOpenSeat
                 : !loginLive ? SeatHoldFault.LoginNotLive
-                : !mayPlay ? SeatHoldFault.GameBanned
                 : balances[pair.Stack] != 0 ? SeatHoldFault.StrandedStack
+                : !mayPlay ? SeatHoldFault.GameBanned
                 : balances[pair.Main] < request.Hold ? SeatHoldFault.CannotCover
                 : null;
             if (fault is { } why)
@@ -307,7 +307,7 @@ public sealed partial class CardTableStore
                EXISTS (SELECT 1 FROM game.card_seat AS s
                         WHERE s.table_id = $3 AND s.seat = v.seat AND s.player_id = v.player_id AND s.left_at IS NULL),
                live.id IS NOT NULL,
-               {PlayerRestrictionSql.MayPlay("v.player_id", "$2", "$10")}
+               {PlayerRestrictionSql.MayPlay("v.player_id", "$2")}
           FROM unnest($7::smallint[], $8::bigint[], $9::bigint[]) AS v(seat, player_id, login_id)
           LEFT JOIN LATERAL (SELECT l.id
                                FROM identity.login AS l

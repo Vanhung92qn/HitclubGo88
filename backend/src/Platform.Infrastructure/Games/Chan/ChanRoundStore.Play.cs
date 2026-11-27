@@ -164,29 +164,47 @@ public sealed partial class ChanRoundStore
         }
     }
 
-    /// <summary>The ready marks of the banned among <paramref name="players"/> at the table taken back, in one statement: whether there were any.</summary>
-    private async Task<bool> UnreadyBannedAsync(long tableId, ImmutableArray<long> players, CancellationToken cancellationToken)
-    {
-        await using var unready = dataSource.CreateCommand(
-            $"""
-            UPDATE game.chan_seat AS s SET ready = false, ready_at = NULL
-             WHERE s.table_id = $1 AND s.left_at IS NULL AND s.player_id = ANY ($2)
-               AND NOT {Identity.PlayerRestrictionSql.MayPlay("s.player_id", "$3", "clock_timestamp()")}
-            RETURNING s.player_id
-            """,
-            QuickStatement);
-        unready.Parameters.Add(Bigint(tableId));
-        unready.Parameters.Add(new NpgsqlParameter { Value = players.ToArray(), NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Array | NpgsqlTypes.NpgsqlDbType.Bigint });
-        unready.Parameters.Add(Smallint(GameId));
-        await using var reader = await unready.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
-    }
+    /// <summary>
+    /// The ready marks of the banned among <paramref name="players"/> at the table taken back: whether there were any. Done as every
+    /// change of the table is — the table locked, then its seats, then its seq bumped: the clients see the seat not ready.
+    /// </summary>
+    private Task<bool> UnreadyBannedAsync(long tableId, ImmutableArray<long> players, CancellationToken cancellationToken) =>
+        PlainAsync(
+            async (sql, token) =>
+            {
+                if (await LockTableAsync(sql, tableId, token).ConfigureAwait(false) is null)
+                {
+                    return false;
+                }
+
+                bool any;
+                await using (var unready = sql(
+                    $"""
+                    UPDATE game.chan_seat AS s SET ready = false, ready_at = NULL
+                     WHERE s.table_id = $1 AND s.left_at IS NULL AND s.player_id = ANY ($2)
+                       AND NOT {Identity.PlayerRestrictionSql.MayPlay("s.player_id", "$3")}
+                    """))
+                {
+                    unready.Parameters.Add(Bigint(tableId));
+                    unready.Parameters.Add(Bigints(players));
+                    unready.Parameters.Add(Smallint(GameId));
+                    any = await unready.ExecuteNonQueryAsync(token).ConfigureAwait(false) > 0;
+                }
+
+                if (any)
+                {
+                    await BumpAsync(sql, tableId, token).ConfigureAwait(false);
+                }
+
+                return any;
+            },
+            cancellationToken);
 
     /// <summary>Whether any of <paramref name="players"/> is banned from the game, read in the caller's transaction.</summary>
     private async Task<bool> AnyBannedAsync(Sql sql, ImmutableArray<long> players, CancellationToken token)
     {
         await using var read = sql(
-            $"SELECT EXISTS (SELECT 1 FROM unnest($1::bigint[]) AS v(player_id) WHERE NOT {Identity.PlayerRestrictionSql.MayPlay("v.player_id", "$2", "clock_timestamp()")})");
+            $"SELECT EXISTS (SELECT 1 FROM unnest($1::bigint[]) AS v(player_id) WHERE NOT {Identity.PlayerRestrictionSql.MayPlay("v.player_id", "$2")})");
         read.Parameters.Add(new NpgsqlParameter { Value = players.ToArray(), NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Array | NpgsqlTypes.NpgsqlDbType.Bigint });
         read.Parameters.Add(Smallint(GameId));
         return await read.ExecuteScalarAsync(token).ConfigureAwait(false) is true;

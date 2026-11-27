@@ -189,7 +189,7 @@ public sealed partial class CoUpStore
     private async Task<long[]> BannedAsync(Sql sql, long[] players, CancellationToken token)
     {
         await using var read = sql(
-            $"SELECT v.player_id FROM unnest($1::bigint[]) AS v(player_id) WHERE NOT {Identity.PlayerRestrictionSql.MayPlay("v.player_id", "$2", "clock_timestamp()")} ORDER BY 1");
+            $"SELECT v.player_id FROM unnest($1::bigint[]) AS v(player_id) WHERE NOT {Identity.PlayerRestrictionSql.MayPlay("v.player_id", "$2")} ORDER BY 1");
         read.Parameters.Add(new NpgsqlParameter { Value = players, NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Array | NpgsqlTypes.NpgsqlDbType.Bigint });
         read.Parameters.Add(Smallint(GameId));
         var banned = new List<long>();

@@ -255,8 +255,9 @@ internal sealed partial class Cc30Session : ICc30Protocol
     }
 
     /// <summary>
-    /// The admin banned the player from the socket's game (part B2 §4.4): told as the game tells a closed game, and closed. Its round, if
-    /// any, goes on as a player gone: the machine plays its turns; the client back on a new socket is refused (gate G4).
+    /// The admin banned the player from the socket's game (part B2 §4.4) — one that needs nothing of the player once its bet is in
+    /// (<see cref="ICc30Game.Stakes"/> null): told as the game tells a closed game, and closed. Its bets settle with their round; the
+    /// client back on a new socket is refused (gate G4).
     /// </summary>
     public void BannedFromGame(string words)
     {
@@ -344,6 +345,15 @@ internal sealed partial class Cc30Session : ICc30Protocol
         var named = serviceId == Cc30Wire.ChatServiceId ? Text(data, "chatServiceId") : serviceId;
         if (SeatFor(named, serviceId == Cc30Wire.ChatServiceId, out var banned) is { } seat)
         {
+            // A request that moves money in, of a person banned from the game (part B2, Q5): refused as it comes; what goes on with a
+            // session or a round already entered is served.
+            if (serviceId != Cc30Wire.ChatServiceId && Game is { Stakes: { } stakes } played && stakes.Contains(request.Event)
+                && _services.Restrictions?.Refusal(PlayerId, played.GameId) is { } refusal)
+            {
+                played.RefuseBanned(this, commandId, refusal);
+                return Task.CompletedTask;
+            }
+
             return seat.HandleAsync(request.Event, data, commandId, stop);
         }
 
@@ -377,9 +387,10 @@ internal sealed partial class Cc30Session : ICc30Protocol
 
             if (_seat is null)
             {
-                // A seat is made for a person the admin has not banned from the game (gate G4). One seated already, when the ban came,
-                // is closed by the book (Cc30Sockets.EndBanned) — the way out of a long session.
-                if (_services.Restrictions?.Refusal(PlayerId, game.GameId) is { } words)
+                // A seat is made for a person the admin has not banned from the game (gate G4) — unless the game refuses its stakes
+                // itself (ICc30Game.Stakes): a banned person's session or round goes on there. One seated already at a game that does
+                // not, when the ban came, is closed by the book (Cc30Sockets.EndBanned).
+                if (game.Stakes is null && _services.Restrictions?.Refusal(PlayerId, game.GameId) is { } words)
                 {
                     banned = (game, words);
                     return null;

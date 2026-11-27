@@ -3,6 +3,64 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-28 — Đợt B2 sau soát của lead: game cc30 khai lệnh mở tiền; đồng hồ, thứ tự lỗi, bump của Chắn; chờ lead gộp
+
+**Việc:** lead soát đối kháng B2 (một vòng độc lập + lead đọc), không thấy in tiền / trừ hai lần. Tìm ra 2 chỗ trái Q5 và 3 lỗi nhỏ, sửa cả
+trên nhánh `admin/player-detail-b2`. Hướng sửa cc30 lead đã duyệt trước khi code.
+
+**Trái Q5 (cc30):** trước đây G4 chặn tạo ghế và sổ socket đóng socket.
+- Người bị cấm giữa phiên slot cc30 (Thiên Kiếp, vòng miễn phí, respin) không vào lại được ⇒ tiền thắng treo tới khi gỡ cấm.
+- Người bị cấm giữa ván Cờ Úp thua vì hết giờ, vì không có máy đánh hộ.
+- **Sửa:** `ICc30Game.Stakes` — game khai tập lệnh chuyển tiền ví chính vào ván / bàn (`StakeRequests`).
+  - Có khai: ghế vẫn tạo, sổ không đóng socket, chỉ lệnh đã khai bị từ chối, xét mỗi lần tới (`Cc30Session.cs:350`).
+  - Không khai: G4 chặn tạo ghế (`Cc30Session.cs:393`) và sổ đóng socket (`Cc30Sockets.cs:104`).
+- Game khai, đối chiếu từng lệnh trong `switch` của `HandleAsync` (`GH/Games/…`):
+  - Slot cc30 (mọi bản, `Slots/Cc30/Cc30SlotGame.cs:102-117`, khai ở :43): `ng`, `ngt`.
+  - Cờ Úp (`CoUp/CoUpSession.cs:97-121`, :29): vào nhóm, chơi ngay, tạo bàn, vào bằng mã, chơi lại.
+  - Chắn (`Chan/ChanSession.cs:81-115`, :29): vào nhóm, chơi ngay, tạo bàn, vào bằng mã, chơi lại, vào theo lời mời.
+  - Poker AOF (`Poker/Aof/PokerAofSession.cs:99-121`, :29): vào nhóm, chơi ngay, vào bàn theo id, ngồi xuống.
+  - Xì Dách (`XiDach/XiDachSession.cs:93-114`, :29): vào bàn solo, bàn chung / chơi nhanh / chơi lại, cược solo, cửa phụ solo, cược, cửa phụ
+    (đánh biên đi trong cửa phụ), ván mới solo.
+- **Rà thêm theo yêu cầu của lead:**
+  - Không game nào có lệnh riêng cho đặt lại / đổi bàn / mời ngoài các lệnh trên.
+  - Poker AOF nạp thêm không phải lệnh: driver làm giữa hai ván (`PokerAofDriver.cs:310`), ngay sau lượt kết thúc ghế bị cấm (:297) trong
+    cùng nhịp. Lệnh cấm tới giữa hai câu ⇒ chip vào bàn rồi về ví nhịp kế. Không mất đồng nào, không sửa.
+  - Cờ Úp tự sẵn sàng / tự chơi lại, Chắn sẵn sàng là cờ, không chuyển tiền: lúc mở ván SQL chặn (như B2).
+- **Game không khai** (Sicbo, Baccarat, Roulette, Xèng, Keno): cược tự quyết toán, giữ như cũ.
+
+**Ba lỗi nhỏ:**
+- **Đồng hồ:** `PlayerRestrictionSql.MayPlay` không còn nhận tham số giờ, luôn so bằng `clock_timestamp()` của DB. Hai câu bàn bài từng truyền
+  giờ host (`$10` / `$9`). Lý do: hạn cấm do DB ghi (V542 từ chối hạn đã qua theo đồng hồ DB), bộ đọc và Poker / Cờ Úp / Chắn đã dùng DB.
+  §4.2 sửa cho đúng.
+- **Thứ tự lỗi:** `StrandedStack` (tiền kẹt, có dòng log báo động) đứng trước `GameBanned` ở câu giữ tiền và câu chia ví bàn.
+- **Chắn:** thu dấu sẵn sàng của người bị cấm theo cách mọi thay đổi bàn làm: khoá bàn, sửa ghế, `BumpAsync`. Trước đó không bump nên client
+  còn thấy "sẵn sàng".
+
+**Test** (PostgreSQL thật):
+- Mới: `Cc30StakeDeclarationTests` (vét cạn: mọi lệnh ghế phục vụ nằm đúng một trong hai — `Stakes` hoặc danh sách "nối tiếp" có tên trong
+  bài; mọi game khai `StakeRequests` phải có trong bài).
+- Mới: Cc30RoutingTests 2 bài; Na Tra bị cấm giữa Thiên Kiếp chơi tới hết, socket mới vào lại được, hũ được trả, `ng` / `ngt` bị 0029.
+- Mới: Cờ Úp bị cấm giữa ván đánh tiếp, ván kết và trả như thường, chơi ngay bị 0099.
+- Mới: hai bài bàn bài (đồng hồ host chậm 1 giờ; ghế vừa kẹt vừa bị cấm báo `StrandedStack`); Chắn đòi `seq` tăng.
+- Chạy lại từng lớp, đều xanh:
+  - GameHost: Cc30StakeDeclarationTests 6, Cc30RoutingTests 9, SocketProtocolTests 223, HouseRoomRoutingTests 33, LiveBetDeskTests 6,
+    RoomTileTests 56, LoDeSieuTocRestTests 11, TableHostSocketTests 3, NaTraGatewayTests 12, CoUpGatewayTests 4, ChanGatewayTests 2,
+    XiDachGatewayTests 4, PokerAofDriverTests 1, BanCaGatewayTests 27.
+  - Ledger: CardTableBanTests 4, CardTableHoldTests 33, CardTableStackTests 28, ChanBanTests 1, ChanStoreTests 10, CoUpBanTests 1,
+    CoUpStoreTests 17, PokerBanTests 1, PokerTableStoreTests 6, ClusterEventCodecTests 19.
+  - Identity: PlayerAccountAdminTests 9. Cả solution build 0 lỗi, 0 cảnh báo.
+
+**Đột biến** (đều đỏ, khôi phục bằng ghi tệp mới):
+- Câu giữ tiền / chia ví bàn so bằng giờ host; `GameBanned` trước `StrandedStack` ở cả hai câu; bỏ bump của Chắn.
+- G4 chặn tạo ghế cả ở game có khai; sổ đóng mọi socket bị cấm; bỏ chặn lệnh đã khai.
+- Rút `Cc30Wire.Bet` khỏi Xì Dách; rút chơi ngay khỏi Cờ Úp.
+
+**Câu chữ (§4.5):** ở game khai `Stakes`, xét mỗi lệnh bỏ được cửa sổ "socket đã ngồi trước lệnh cấm". Vẫn còn độ trễ ≤ 2 s của ảnh chụp
+host khi mất sự kiện.
+
+**Đánh đổi:** người bị cấm vẫn vào sảnh 5 game khai `Stakes` và xem bàn. Tới lệnh mở tiền thì bị "bảo trì" của game, và client rời game như
+G4 cũ.
+
 ## 2026-11-28 — Trang chi tiết người chơi, đợt B2: cấm chơi từng game (V542); chờ lead gộp
 
 **Việc:** đợt B2 của `THIET-KE-CHI-TIET-NGUOI-CHOI.md` (§4; đã làm ở §4.6). Chủ cho đi tiếp sau B1. Nhánh `admin/player-detail-b2`, cắt từ
