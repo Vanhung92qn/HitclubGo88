@@ -62,6 +62,10 @@ khoá vẫn trả "không đúng" — kiểm đó thừa, không phải chốt.)
 **Kiểm cuối (build `--no-incremental`, PG thật 55433):** Ledger 160/160 (mọi lớp giftcode + cộng/trừ tiền + yêu cầu nạp/rút + đối soát của
 chúng), Identity 43/43 (giftcode, paygate, cashier, quét chữ cashier), Admin 19/19, Architecture 80/80; SPA `npm run build` sạch; e2e client
 thật `giftcode-local.mjs` **PASS 33/33**, đối soát của worker sạch.
+- Lead gộp thử: `LiveMigrationTests` 5 bài đỏ (danh sách migration dừng ở V515) ⇒ thêm hằng `Giftcodes` / `GiftcodeAdmin` có chú thích
+  live-safe (V520: khoá ngoại tới `identity.player` lấy SHARE ROW EXCLUSIVE một thoáng — chỉ người ghi `identity.player` hiếm (nhãn, mật khẩu,
+  avatar, đánh dấu thử) chờ; kiểm khoá ngoại `FOR KEY SHARE` của đường tiền không; không khoá `ledger.*`, `lobby.mail`; V521: hàm + quyền) vào
+  cả 6 danh sách. Trọn `LiveMigrationTests` 16/16 + giftcode 112 + Architecture 80 xanh.
 
 ## 2026-11-27 — Lead: gộp + deploy trang Hệ thống › Máy chủ (V515); cài cron mẫu máy mỗi phút
 
