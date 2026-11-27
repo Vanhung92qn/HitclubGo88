@@ -1,16 +1,21 @@
 # Hướng dẫn Deploy — Hệ thống game (backend + client)
 
 > Viết cho đội dev nhận bàn giao. Mục tiêu: **dựng và chạy được hệ thống trên một VPS**, không đi sâu kiến trúc.
-> Muốn hiểu sâu từng phần: xem `docs/` (mục 9).
+> Muốn hiểu sâu từng phần: xem `docs/` (mục 11). Cập nhật lần cuối: **27/11/2026**.
 
 ---
 
 ## 0. Hệ thống gồm gì
 
-- **Backend** (.NET 10, thư mục `backend/`): 5 dịch vụ chạy bằng Docker — `api`, `gamehost`, `worker`, `migrator`, `admin` — cùng **PostgreSQL 18** và **Caddy** (reverse proxy + TLS tự động). Tất cả gói trong `deploy/compose.yml`.
+- **Backend** (.NET 10, thư mục `backend/`): các dịch vụ chạy bằng Docker — `api`, `gamehost` (hai màu blue/green), `worker`, `migrator`,
+  `admin` — cùng **PostgreSQL 18** và **Caddy** (reverse proxy + TLS tự động). Tất cả gói trong `deploy/compose.yml`.
 - **Client** (Cocos Creator 3.6.3, thư mục `Client/`): build ra `web-mobile`, phục vụ như file tĩnh qua Caddy. Đây là repo riêng.
 - **Admin** (trang quản trị): SPA nằm trong backend, đóng vào image `admin`, phục vụ ở `admin.<tên-miền>`.
-- **Điều khiển deploy** từ **máy dev** (Git Bash) bằng `tools/vps.sh`: đẩy commit lên VPS → VPS tự **build image + chạy migration + đổi màu gamehost** (blue/green, không rớt kết nối) → tự kiểm site chạy đúng phiên bản.
+- **Việc nền trong `worker`**: đối soát sổ cái mỗi 5 phút, nén sổ cái P7b lúc 04:30 VN, dọn dữ liệu không tiền lúc 05:15 VN, đọc feed game
+  Live, bot Telegram xác minh SĐT, nhặt số đo máy chủ.
+- **Việc nền trên máy VPS** (crontab của user `deploy`, mục 8): bảo trì mỗi đêm và đo máy chủ mỗi phút.
+- **Điều khiển deploy** từ **máy dev** (Git Bash) bằng `tools/vps.sh`. Lệnh này đẩy commit lên VPS; VPS tự **build image + chạy migration
+  + đổi màu gamehost** (blue/green, không rớt kết nối), rồi tự kiểm site chạy đúng phiên bản và mọi game đang chạy.
 
 ```
   Máy dev (Git Bash)                         VPS Ubuntu + Docker
@@ -20,6 +25,7 @@
                                               │  build image (migrator/api/worker/admin/gamehost)
                                               │  migrator chạy migration DB
                                               │  blue/green gamehost
+                                              │  game-probe: mọi game có công tắc đang chạy
                                               └► Caddy phục vụ client + /api + /ws + admin.<domain>
 ```
 
@@ -29,8 +35,9 @@
 
 ### VPS
 - **Ubuntu 24.04**, tham chiếu: 8 vCPU / 15 GiB RAM / ~90 GB đĩa (tối thiểu nên 4 vCPU / 8 GiB).
-- **Một tên miền** + DNS **wildcard** `*.<tên-miền>` → IP VPS. Cần wildcard vì có `admin.<tên-miền>` và cấp chứng chỉ TLS tự động.
+- **Một tên miền** + DNS **wildcard** `*.<tên-miền>` → IP VPS. Cần wildcard vì có `admin.<tên-miền>` và để cấp chứng chỉ TLS tự động.
 - Mở cổng **22, 80, 443** (script `firewall.sh` lo — xem mục 2).
+- Đĩa: build cache của Docker lớn dần theo số lần deploy (cỡ 30–40 GB sau một tháng dev). Trang **Hệ thống › Bảo trì** báo ổ đĩa (mục 9).
 
 ### Máy điều khiển deploy (máy dev)
 - **Git Bash** (bash ≥ 5), `git`, `openssl`, **Python 3** (gọi bằng lệnh `python`), `ssh`.
@@ -60,7 +67,8 @@ Mọi script ở `deploy/scripts/`. Chạy theo thứ tự (chi tiết đã ki�
    ```bash
    ssh root@<IP-VPS> 'bash -s' < deploy/scripts/bootstrap-vps.sh  <đường-dẫn-khoá-công-khai-deploy>
    ```
-   Script này **idempotent**: cài Docker Engine + Compose plugin, tạo user `deploy` (thuộc nhóm `docker`, không sudo), swap, repo trần `/srv/git/platform.git`, giới hạn log container.
+   Script này **idempotent**: cài Docker Engine + Compose plugin, tạo user `deploy` (thuộc nhóm `docker`, không sudo), swap, repo trần
+   `/srv/git/platform.git`, giới hạn log container.
 
 2. **Siết SSH + tường lửa**:
    ```bash
@@ -71,7 +79,7 @@ Mọi script ở `deploy/scripts/`. Chạy theo thứ tự (chi tiết đã ki�
 
 3. **Khai báo remote `vps`** trên máy dev (trỏ về repo trần):
    ```bash
-   cd <thư-mục-backend>
+   cd <thư-mục-repo>
    git remote add vps varder4-deploy:/srv/git/platform.git   # nếu chưa có
    ```
 
@@ -80,19 +88,22 @@ Mọi script ở `deploy/scripts/`. Chạy theo thứ tự (chi tiết đã ki�
 5. 🔴 **Khởi tạo kho client — BẮT BUỘC** (chạy bằng **root**): `ssh varder4 'bash -s' < deploy/scripts/client-store-init.sh`
    (tạo `/srv/client`). `deploy/compose.yml` từ chối khởi động Caddy khi thiếu thư mục này.
 
-6. 🔴 **VPS mới: phát hành client TRƯỚC lần deploy đầu** (mục 6, `--without-staging`). Cổng deploy
-   (`deploy/scripts/stage-gate.sh`, dòng 61–69) đòi `/srv/client/current` là một bản phát hành — kiểm này đứng **trước**
-   chính sách lab nên `--without-staging --without-ci` cũng không bỏ qua được. Ngược lại `tools/client_release.py` cho phát
-   hành khi production chưa chạy commit nào (`"none needed: production runs no server yet"`). Thứ tự đúng: kho client →
-   build + phát hành client → deploy backend. (Đã gặp thật khi dựng lại VPS 2026-10-25.)
+6. 🔴 **VPS mới: phát hành client TRƯỚC lần deploy đầu** (mục 7, `--without-staging`).
+   - Cổng deploy (`deploy/scripts/stage-gate.sh`) đòi `/srv/client/current` là một bản phát hành. Kiểm này đứng **trước** chính sách lab, nên
+     `--without-staging --without-ci` cũng không bỏ qua được.
+   - Ngược lại, `tools/client_release.py` cho phát hành khi production chưa chạy commit nào (`"none needed: production runs no server yet"`).
+   - Thứ tự đúng: kho client → build + phát hành client → deploy backend. (Đã gặp thật khi dựng lại VPS 2026-10-25.)
+
+7. **Sau lần deploy đầu**: cài hai dòng cron (mục 8) và tạo admin (mục 6).
 
 ---
 
 ## 3. Bí mật & cấu hình
 
-Bí mật nằm ở **`/opt/platform-env/.env`** trên VPS (quyền `600`, chủ `deploy`). **Mẫu đầy đủ: [`deploy/.env.example`](../deploy/.env.example).**
+Bí mật nằm ở **`/opt/platform-env/.env`** trên VPS (quyền `600`, chủ `deploy`). Mẫu các biến bắt buộc:
+[`deploy/.env.example`](../deploy/.env.example).
 
-🔴 **KHÔNG BAO GIỜ commit `.env`. Sinh giá trị NGAY trên VPS, không để rời máy.**
+🔴 **KHÔNG BAO GIỜ commit `.env`. Sinh giá trị NGAY trên VPS, không để rời máy, không in ra màn hình hay log.**
 
 ### Bắt buộc — tự sinh trên VPS (deploy sẽ dừng nếu thiếu)
 
@@ -115,23 +126,45 @@ PLATFORM_BACKOFFICE_PASSWORD=$(openssl rand -hex 32)
 ADMIN_TOTP_KEY=$(openssl rand -hex 32)
 EOF
 ```
-> Compose khai triển `$…` bên trong giá trị `.env`: nếu giá trị có ký tự `$`, hãy để trong nháy đơn hoặc mã hoá base64. (Giá trị từ `openssl rand -hex` chỉ có 0-9a-f nên an toàn.)
+> Compose khai triển `$…` bên trong giá trị `.env`: nếu giá trị có ký tự `$`, hãy để trong nháy đơn hoặc mã hoá base64. (Giá trị từ
+> `openssl rand -hex` chỉ có 0-9a-f nên an toàn.)
+
+### Tuỳ chọn — khoá phụ (thiếu thì tính năng đó đóng, hệ thống vẫn chạy)
+
+| Biến | Là gì | Tạo |
+|---|---|---|
+| `TELEGRAM_BOT_KEY` | khoá bọc token bot Telegram xác minh SĐT. Token bot **không** nằm trong `.env`: dán ở trang admin (mục 6). Thiếu khoá ⇒ tính năng SĐT đóng | `printf 'TELEGRAM_BOT_KEY=%s\n' "$(openssl rand -hex 32)" >> /opt/platform-env/.env` |
+| `LIVE_MONITOR_DB_PASSWORD` | mật khẩu vai DB chỉ-đọc `live_monitor_reader` cho dashboard theo dõi feed Live. Thiếu ⇒ vai không đăng nhập được | `openssl rand -hex 32` |
+
+### Tuỳ chọn — cờ tính năng (`true` / `false`, mặc định `false`)
+
+| Biến | Bật cái gì | Production hiện tại |
+|---|---|---|
+| `LEDGER_COMPACTION_SCHEDULE_ENABLED` | lịch nén sổ cái P7b 04:30 VN (giữ 30 ngày chi tiết, `docs/VAN-HANH.md` §18) | `true` |
+| `DATA_RETENTION_SCHEDULE_ENABLED` | lịch dọn dữ liệu không tiền 05:15 VN (chat, gương ván Live, số đo máy chủ…) | `true` |
+| `SICBO_BOTS_ENABLED` | bot ở bàn Sicbo | `true` |
+| `LIVE_ENABLED` | lớp game Live (feed Dealer trong worker) | `true` |
+| `LIVE_SUNWIN_ENABLED` | feed Sunwin (một bên duy nhất giữ socket seed) | `true` |
+| `LIVE_VIDEO_ENABLED` | bộ cấp vé video cho game Live | `true` |
+
+Đổi cờ: sửa `.env`, rồi tạo lại đúng dịch vụ đọc nó (thường là `worker`), hoặc deploy lại.
 
 ### Tooling tự đặt — ĐỪNG điền tay
-Các biến `*_TAG` (`MIGRATOR_TAG`, `API_TAG`, `ADMIN_TAG`, `WORKER_TAG`, `GAMEHOST_BLUE_TAG`, `GAMEHOST_GREEN_TAG`) là nhãn image, **do mỗi lần deploy tự tính và đặt** (`tools/service_tags.py`). Không thêm vào `.env`.
-
-### Tuỳ chọn — cờ tính năng (có mặc định, chỉ đặt khi muốn đổi)
-`SICBO_BOTS_ENABLED` (mặc định false), `SICBO_BOTS_CHAT_ENABLED` (true), `SICBO_VIRTUAL_TOP_ENABLED` (true), `BAUCUA_BOTS_CHAT_ENABLED` (true), `BAUCUA_CLASSIC_BOTS_CHAT_ENABLED` (true), `BAUCUA_VIRTUAL_TOP_ENABLED` (true), `LEDGER_COMPACTION_SCHEDULE_ENABLED` (false).
+Các biến `*_TAG` (`MIGRATOR_TAG`, `API_TAG`, `ADMIN_TAG`, `WORKER_TAG`, `GAMEHOST_BLUE_TAG`, `GAMEHOST_GREEN_TAG`) là nhãn image, **do mỗi
+lần deploy tự tính và đặt** (`tools/service_tags.py`). Không thêm vào `.env`.
 
 ### Đổi tên miền (bắt buộc nếu không dùng varder4.online)
-- `deploy/compose.yml` → `PLATFORM_SITE_HOST` (hiện `"varder4.online"`) → đổi thành tên miền của bạn.
-- `tools/vps.sh` → bước tự kiểm cuối (`curl https://varder4.online/health/version`) và url mặc định các lệnh `e2e*` → đổi theo tên miền của bạn (nếu không bước verify sẽ báo sai).
+- `deploy/compose.yml`:
+  - `Platform__PublicOrigin: "https://varder4.online"` — trong khối cấu hình chung đầu tệp, mọi dịch vụ đọc;
+  - `PLATFORM_SITE_HOST: "varder4.online"` — của Caddy, phải trùng host của `Platform__PublicOrigin`.
+- `tools/vps.sh`: bước tự kiểm cuối (`curl https://varder4.online/health/version`) và url mặc định của các lệnh `e2e*`. Không đổi thì bước
+  kiểm báo sai.
 
 ---
 
 ## 4. Deploy
 
-Từ **máy dev**, trong thư mục backend, nhánh **`main`**, **cây làm việc đã commit sạch**:
+Từ **máy dev**, trong thư mục repo, nhánh **`main`**, **cây làm việc sạch**:
 
 ```bash
 # Chế độ LAB (chính sách hiện tại của chủ dự án — một mình test trên production):
@@ -141,15 +174,54 @@ bash tools/vps.sh deploy --without-staging --without-ci
 bash tools/vps.sh deploy
 ```
 
-Một lần `deploy` sẽ: đẩy commit → VPS build lại **chỉ** image có nội dung thay đổi → `migrator` chạy migration DB → `gamehost` đổi màu blue/green (drain êm, không rớt socket) → tự kiểm qua TLS rằng site chạy đúng revision vừa deploy.
+🔴 **"Sạch" tính cả tệp chưa theo dõi** (`git status --porcelain` phải rỗng). Có tệp riêng chưa commit thì cất tạm rồi lấy lại:
+```bash
+git stash push --include-untracked -q -- <các-tệp>
+bash tools/vps.sh deploy --without-staging --without-ci
+git stash pop
+```
 
-- `--without-staging --without-ci` = **chế độ lab** (chủ dự án, 2026-10-11/13): bỏ cả staging lẫn CI. Khi đụng **lõi tiền/sổ cái/cược/quyết toán/migration/bảo mật** thì nên chạy CI trước (`bash tools/vps.sh test`).
+Một lần `deploy` sẽ:
+1. đẩy commit;
+2. VPS build lại **chỉ** image có nội dung thay đổi;
+3. `migrator` chạy migration DB (nhường khi vướng khoá, thử lại tối đa ~90 s);
+4. `gamehost` đổi màu blue/green (drain êm, không rớt socket);
+5. tự kiểm qua TLS rằng site chạy đúng revision vừa deploy;
+6. **game-probe**: mọi game có công tắc phải có driver và đang ra ván, hoặc dừng có chủ đích. Bàn Live được chờ theo nhịp thật của bàn
+   đó. Ngay sau khi worker khởi động lại, game Live được chờ thêm tới 240 s. Cả bước có trần khoảng 6 phút.
+
+Lưu ý:
+- `--without-staging --without-ci` = **chế độ lab**: bỏ cả staging lẫn CI. Khi đụng **lõi tiền/sổ cái/cược/quyết toán/migration/bảo mật**
+  thì nên chạy test trước (`bash tools/vps.sh test`).
 - Chế độ chuẩn cần dựng **staging stack** và có **CI PASS** — xem `docs/VAN-HANH.md` mục 12.
 - Chỉ deploy từ nhánh `main`. Deploy/rollback **không chạy khi backup đang chạy** (tự từ chối, chạy lại sau).
+- 🔴 **Tránh deploy 04:00–05:30 giờ VN** (21:00–22:30 UTC): bảo trì 04:00, nén sổ cái 04:30, dọn dữ liệu 05:15. Migration đụng hàm nén
+  phải nhường lượt nén đang chạy và có thể hết thời gian chờ.
+- **Mã thoát khác 0 sau bước 5** nghĩa là stack đã lên bản mới, chỉ bước kiểm báo vấn đề. Đọc dòng `game-probe: FAIL …`, rồi xem lại game đó:
+  `ssh varder4-deploy "docker exec platform-worker-1 dotnet Platform.Worker.dll game-status <gid>"`.
 
 ---
 
-## 5. Lần đầu sau deploy: admin + mở game
+## 5. Kiểm tra sau deploy
+
+```bash
+bash tools/vps.sh ps          # màu gamehost đang phục vụ + mọi container của stack
+```
+- Dòng cuối của deploy: `ok: platform-<dịch vụ>-1 runs <commit>` cho từng dịch vụ, và `game-probe: PASS …`.
+- **Đối soát sổ cái** (bất biến tiền không được vỡ). Worker tự chạy mỗi 5 phút; chạy tay:
+  ```bash
+  ssh varder4-deploy "docker exec platform-worker-1 dotnet Platform.Worker.dll reconcile"
+  ```
+- **Trang admin Hệ thống › Bảo trì**: ổ đĩa, cỡ DB, lượt nén / dọn / đối soát gần nhất. Thẻ đỏ hay vàng là có việc cần xem (mục 9).
+- **Trang admin Hệ thống › Máy chủ**: CPU, RAM, swap, tải, mạng, đĩa, từng container, tiến trình tốn nhất — mỗi phút một mẫu.
+- **Log**:
+  ```bash
+  ssh varder4-deploy "docker logs platform-api-1 --tail 100"
+  ```
+
+---
+
+## 6. Lần đầu sau deploy: admin, bot Telegram, mở game
 
 1. **Tạo admin đầu tiên** (in ra `otpauth://` một lần để quét vào app Authenticator):
    ```bash
@@ -158,11 +230,17 @@ Một lần `deploy` sẽ: đẩy commit → VPS build lại **chỉ** image có
    ```
    (`<user>` theo `^[a-z0-9_]{3,32}$`.) Đăng nhập admin ở `https://admin.<tên-miền>/`.
 
-2. **Mở game / tạo tài khoản**: qua trang admin, hoặc lệnh `worker` — xem `docs/VAN-HANH.md` mục 15 (công tắc game) và mục 17 (tạo tài khoản khi đăng ký đóng, cần cờ `--owner-account`).
+2. **Bot Telegram xác minh SĐT** (cần `TELEGRAM_BOT_KEY`, mục 3): vào Hệ thống › **Bot Telegram**.
+   - Dán token từ @BotFather, bấm Lưu.
+   - Đợi trạng thái chuyển sang `@tên_bot`, rồi bật công tắc.
+   - Chi tiết: `docs/VAN-HANH.md`, mục "Bot Telegram xác minh SĐT".
+
+3. **Mở game / tạo tài khoản**: qua trang admin, hoặc lệnh `worker` — xem `docs/VAN-HANH.md` mục 15 (công tắc game) và mục 17 (tạo tài
+   khoản khi đăng ký đóng, cần cờ `--owner-account`).
 
 ---
 
-## 6. Phát hành client
+## 7. Phát hành client
 
 1. **Build** trong Cocos Creator (project `Client/`), hoặc chạy `Client/tools/build-web.ps1` → ra `Client/build/web-mobile/`.
 2. **Phát hành**:
@@ -175,46 +253,103 @@ Một lần `deploy` sẽ: đẩy commit → VPS build lại **chỉ** image có
    ```
    Mặc định `thư-mục-build` = `C:/SourceCode/Client/build/web-mobile`.
 3. Xem / quay lui: `bash tools/vps.sh client-status`, `bash tools/vps.sh client-rollback`.
+4. Phát hành client **không** deploy backend, và ngược lại. Bản vá client nào cần server mới thì deploy server trước, client sau.
 
-> Backend client cắm ở `Client/_TAI_LIEU/lop-client/build-templates/web-mobile/endpoints.json` — client đã bứng sạch URL cứng về một tệp cấu hình duy nhất. Chi tiết: `README.md` (gốc repo) và `docs/VA-CLIENT.md`.
+> Backend client cắm ở `Client/_TAI_LIEU/lop-client/build-templates/web-mobile/endpoints.json` — client đã bứng sạch URL cứng về một tệp
+> cấu hình duy nhất. Mỗi bản vá client ghi ở `docs/VA-CLIENT.md`.
 
 ---
 
-## 7. Kiểm tra sau deploy
+## 8. Việc định kỳ trên VPS
+
+### Crontab của user `deploy` (cài một lần, sau lần deploy đầu)
 
 ```bash
-bash tools/vps.sh ps          # màu gamehost đang phục vụ + mọi container của stack
+ssh varder4-deploy 'crontab -e'
 ```
-- **game-probe** chạy tự động trong deploy phải **PASS**: mỗi game có công tắc, có driver, đang chạy (hoặc dừng có chủ đích).
-- **Đối soát sổ cái** (bất biến tiền không được vỡ):
-  ```bash
-  ssh varder4-deploy "docker exec platform-worker-1 dotnet Platform.Worker.dll reconcile"
-  ```
-- **Log**:
-  ```bash
-  ssh varder4-deploy "docker logs platform-api-1 --tail 100"
-  ```
+```
+0 21 * * * cd /opt/platform && bash deploy/scripts/maintenance.sh platform >> /home/deploy/deploy-state/maintenance.log 2>&1
+* * * * * cd /opt/platform && python3 deploy/scripts/host-sample.py >> /home/deploy/deploy-state/host-sample.log 2>&1
+```
+- Đồng hồ VPS là UTC: `0 21 * * *` = **04:00 giờ VN**.
+- **`maintenance.sh`** (mỗi đêm):
+  - đo ổ đĩa, Docker (ảnh, volume, build cache) và cỡ DB, ghi một dòng vào `report.host_check`;
+  - chỉ xoá container **có nhãn `platform.scratch=1`**, đã dừng quá 7 ngày, tối đa 10 mỗi đêm;
+  - **không** xoá build cache, không xoá ảnh;
+  - deploy đang giữ khoá thì bỏ đêm đó.
+  - Chạy thử không xoá gì: `bash deploy/scripts/maintenance.sh platform --dry-run`.
+- **`host-sample.py`** (mỗi phút):
+  - đo CPU / RAM / container / tiến trình (chỉ tên tiến trình, không dòng lệnh), ghi tệp vào `~/deploy-state/host-sample/`;
+  - worker đọc thư mục đó (chỉ đọc) rồi ghi vào DB, giữ 7 ngày;
+  - dùng khoá riêng, không chặn deploy.
+  - Đo tay không ghi gì: `python3 /opt/platform/deploy/scripts/host-sample.py --print`.
+- Tắt: xoá dòng tương ứng trong crontab. Chi tiết: `docs/VAN-HANH.md`, mục "Bảo trì định kỳ của VPS" và "Theo dõi máy chủ".
+
+### Lịch trong `worker` (không cần cài gì)
+
+| Việc | Khi nào | Cờ | Xem kết quả |
+|---|---|---|---|
+| Đối soát sổ cái | mỗi 5 phút | luôn bật | `report.reconcile_run`, trang Bảo trì |
+| Nén sổ cái P7b (giữ 30 ngày chi tiết, tổng hợp giữ mãi) | 04:30 VN | `LEDGER_COMPACTION_SCHEDULE_ENABLED` | `report.compaction_attempt`, trang Bảo trì |
+| Dọn dữ liệu không tiền | 05:15 VN | `DATA_RETENTION_SCHEDULE_ENABLED` | `report.retention_run`, trang Bảo trì |
+
+### Sao lưu (chạy tay)
+
+```bash
+ssh varder4-deploy 'bash /opt/platform/deploy/scripts/backup.sh'
+ssh varder4-deploy 'cd ~/backups && ls -t | head -4 && sha256sum -c "$(ls -t *.dump.sha256 | head -1)"'   # kiểm bản mới nhất
+```
+Nên sao lưu trước mọi việc có thể xoá dữ liệu trên prod. Diễn tập khôi phục: `docs/VAN-HANH.md` mục 8.
 
 ---
 
-## 8. Quay lui (rollback)
+## 9. Đọc trang Bảo trì
+
+Trang **Hệ thống › Bảo trì** gom các tín hiệu vận hành. Ngưỡng chính:
+
+| Thẻ | Vàng | Đỏ |
+|---|---|---|
+| Ổ đĩa (trừ build cache lấy lại được) | > 70 % | > 85 %, hoặc ổ thật > 90 % |
+| Báo cáo máy (`maintenance.sh`) | — | không có báo cáo nào trong 26 giờ |
+| Nén sổ cái | chỉ nén được một phần | nén một phần hai lần thật liền nhau, không có lần nén thật trong 26 giờ, lượt chết giữa chừng, sổ không sạch |
+| Đối soát | — | sổ không khớp, hoặc không có lượt nào trong 15 phút |
+| Dọn dữ liệu | có lỗi, hoặc không có lượt trong 26 giờ | — |
+| CSDL | tăng > 500 MB/ngày | — |
+
+Ổ đầy vì build cache: dọn bằng `docker builder prune` trên VPS (cần chủ dự án đồng ý — cache giúp build nhanh trong lúc còn dev).
+
+---
+
+## 10. Quay lui (rollback)
 
 ```bash
 bash tools/vps.sh rollback <commit cũ của main>   # production về commit cũ; nhánh main giữ nguyên
 bash tools/vps.sh switch                           # khởi động lại gamehost sang màu nhàn rỗi, cùng tag, không rớt socket
 bash tools/vps.sh client-rollback                  # client về bản phát hành trước
 ```
+Giới hạn của `rollback`:
+- Nó đi qua cùng cổng như deploy, kể cả đòi PASS staging của commit đích; không có `--without-staging` cho rollback.
+- Nó **bị từ chối** nếu DB production đã áp migration mà commit đích không biết ("refused: production's database has applied
+  migration(s) commit … does not know"). Migration không bao giờ được lùi.
+- Vì vậy, khi một game có vấn đề, dùng **công tắc game** (`docs/VAN-HANH.md` mục 15: `game-switch <id> close --by …`), không lùi
+  phiên bản. Lỗi code thì sửa tiến: vá trên `main` rồi deploy.
 
 ---
 
-## 9. Đọc thêm (trong `docs/`)
+## 11. Đọc thêm (trong `docs/`)
 
 | Tệp | Nội dung |
 |---|---|
-| `VAN-HANH.md` | **Vận hành chi tiết**: VPS, truy cập, tường lửa, bố cục, lệnh hằng ngày, staging, đo tải, công tắc game, slot bàn bài, backup & diễn tập khôi phục, bot. |
+| `README.md` | **Bản đồ tài liệu + trạng thái dự án** (cửa vào). |
+| `VAN-HANH.md` | **Vận hành chi tiết**: VPS, truy cập, tường lửa, bố cục, lệnh hằng ngày, staging, đo tải, công tắc game, slot bàn bài, backup & diễn tập khôi phục, bot, Telegram, nén P7b, dọn dữ liệu, bảo trì, theo dõi máy chủ. |
+| `THIET-KE-VONG-DOI-DU-LIEU.md` | Vòng đời dữ liệu: giữ 30 ngày chi tiết, dọn, autovacuum, bảo trì VPS, trang Bảo trì / Máy chủ. |
+| `THIET-KE-P7B.md` | Nén sổ cái P7b. |
+| `THIET-KE-LIVE.md` | Lớp tiền chung của 13 game Live. |
+| `THIET-KE-XAC-MINH-SDT.md` | Xác minh SĐT qua bot Telegram. |
+| `THIET-KE-GIFTCODE.md` | Giftcode (tab Giftcode trong popup Nạp, trang admin Giftcode). |
 | `KE-HOACH-NEN-TANG.md` | Kế hoạch nền tảng P0–P8. |
-| `NHAT-KY.md` | Nhật ký thay đổi theo mốc. |
+| `NHAT-KY.md` | Nhật ký thay đổi theo mốc (mới nhất ở trên). |
 | `VA-CLIENT.md` | Các bản vá client + hợp đồng backend của client. |
 | `HOP-DONG-*.md` | Hợp đồng giao thức từng game (đăng nhập, Tài Xỉu, Tiến Lên, Sicbo, Xóc Đĩa, Bầu Cua…). |
-| `THIET-KE-*.md` | Thiết kế từng phần (P4–P7, hũ, bot, game). |
-| `lich-su/BAN-GIAO-*.md` | Ghi chú bàn giao team cũ (đã lưu-trữ). |
+| `THIET-KE-*.md` | Thiết kế từng phần còn lại (P4–P7, hũ, bot, từng game). |
+| `lich-su/BAN-GIAO-*.md` | Ghi chú bàn giao team cũ (đã lưu trữ). |
