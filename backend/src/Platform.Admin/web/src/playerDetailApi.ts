@@ -173,3 +173,70 @@ export function getGiftcodes(id: number, before: number | null, limit = 50): Pro
 export function getAudit(id: number, before: number | null, limit = 50): Promise<Result<AuditLine[]>> {
   return read<AuditLine[]>(`/api/admin/players/${id}/audit?${page(before, limit)}`)
 }
+
+// ---- Part B1: the account's writes (V541; docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §3) ----
+
+/** what: 1 a lock · 2 a ban from a game · 3 a ban from chat · 4 closed for good. until null: for good. */
+export interface Restriction {
+  id: number
+  what: number
+  gameId: number | null
+  until: string | null
+  reason: string
+  setAt: string
+  setBy: number
+  liftedAt: string | null
+  liftedBy: number | null
+  liftReason: string | null
+  inForce: boolean
+}
+
+/** What a write answered: the restriction it wrote, how many logins it ended, a new password (this once). */
+export interface AccountAnswer {
+  restrictionId: number | null
+  endedLogins: number
+  password: string | null
+}
+
+export function getRestrictions(id: number): Promise<Result<Restriction[]>> {
+  return read<Restriction[]>(`/api/admin/players/${id}/restrictions`)
+}
+
+// The CSRF token the session's readable cookie holds, echoed in the header of every write (api.ts does the same).
+function csrf(): string {
+  const prefix = '__Host-admin_csrf='
+  for (const part of document.cookie.split('; ')) {
+    if (part.startsWith(prefix)) {
+      return decodeURIComponent(part.slice(prefix.length))
+    }
+  }
+  return ''
+}
+
+async function write(path: string, body: unknown): Promise<Result<AccountAnswer>> {
+  const res = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrf() },
+    body: JSON.stringify(body),
+    cache: 'no-store',
+  })
+  if (res.ok) {
+    return { ok: true, value: (await res.json()) as AccountAnswer }
+  }
+
+  let error = 'error'
+  try {
+    const answer = (await res.json()) as { error?: unknown }
+    error = typeof answer.error === 'string' ? answer.error : 'error'
+  } catch {
+    /* no body */
+  }
+  return { ok: false, error, status: res.status }
+}
+
+export const lockPlayer = (id: number, until: string | null, reason: string) => write(`/api/admin/players/${id}/lock`, { until, reason })
+export const unlockPlayer = (id: number, reason: string) => write(`/api/admin/players/${id}/unlock`, { reason })
+export const logoutPlayer = (id: number, reason: string) => write(`/api/admin/players/${id}/logout`, { reason })
+export const resetPassword = (id: number, reason: string) => write(`/api/admin/players/${id}/password`, { reason })
+export const renamePlayer = (id: number, displayName: string, reason: string) => write(`/api/admin/players/${id}/rename`, { displayName, reason })
+export const closePlayer = (id: number, reason: string, confirm: string) => write(`/api/admin/players/${id}/close`, { reason, confirm })

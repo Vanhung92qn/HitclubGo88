@@ -1,5 +1,5 @@
 # Trang chi tiết người chơi (admin): xem mọi thứ, khoá tài khoản, cấm chơi từng game, cấm chat
-Ngày: 2026-11-27 · Trạng thái: 🟢 HIỆN HÀNH — kế hoạch đã duyệt, chủ đã chốt cả 11 câu và chữ §8 (27/11, §9). Đợt A (xem, V540) XONG, chờ lead gộp; B1, B2, B3 chưa làm.
+Ngày: 2026-11-27 · Trạng thái: 🟢 HIỆN HÀNH — kế hoạch đã duyệt, chủ chốt 11 câu + chữ §8 (27/11, §9.0). Đợt A (xem, V540) và bản 2 giao diện LIVE; đợt B1 (tài khoản, V541) XONG, chờ lead gộp; B2, B3 chưa làm.
 
 Chủ giao (qua lead, 27/11): trang admin chi tiết một người chơi "siêu đầy đủ". Trang cho xem mọi thứ về người đó, và cho sửa, khoá tài khoản,
 cấm, cấm chơi từng game. Đây là tính năng sandbox được phép (`TINH-NANG-CHO-PHEP.md`).
@@ -226,6 +226,33 @@ Mọi thao tác dưới đây:
   - Phương án nhẹ hơn: chỉ dựa vào lượt quét ở ý trên. Đổi lại, người bị khoá còn bắn được tối đa 30 s. Lead chọn.
 
 ---
+
+### 3.6 Đã làm (đợt B1, V541)
+
+- **Bảng** `identity.player_restriction` như §6, thêm `what = 4` (đóng vĩnh viễn, không bao giờ gỡ) và cấm chat có thể có `game_id`
+  hoặc không (Q6a). Một dòng chưa gỡ mỗi (người, loại, game) bằng chỉ mục duy nhất có điều kiện.
+- **Trạng thái 3 = đóng vĩnh viễn** (`ck_player_status` mở NOT VALID rồi VALIDATE). `LoginStateSql` coi mọi trạng thái khác 1 là khoá, nên
+  đăng nhập, socket và giao dịch tiền đều từ chối sẵn. Bảng xếp hạng / top / bảng vàng ẩn nó như ẩn tài khoản thử
+  (18 truy vấn `… OR x.status = 3`). Danh sách admin ẩn nó, trừ khi lọc theo trạng thái "Đã đóng".
+- **Mã thu hồi 8** (`LoginEnd.AdminEnded`): khoá, đăng xuất cưỡng bức, mật khẩu mới, tên mới. Socket bị đá với lý do 1, câu
+  "Phiên đăng nhập đã kết thúc. Vui lòng đăng nhập lại." Đăng nhập khi đang khoá có hạn: "Tài khoản của bạn đã bị khoá tới HH:mm ngày
+  dd/MM. Vui lòng liên hệ CSKH." (giờ VN qua `BusinessCalendar`).
+- **Vai `player_admin`** (NOLOGIN, không là thành viên của ai, không ai là thành viên của nó) giữ các hàm ghi:
+  `identity.admin_lock_player`, `admin_unlock_player`, `admin_end_logins`, `admin_set_password`, `admin_rename_player`, `admin_close_player`,
+  `lift_expired_locks`. Câu đầu mỗi hàm khoá dòng người chơi (xung đột với `FOR NO KEY UPDATE` của đăng nhập), rồi mới thu hồi phiên.
+- **Host admin** (`PlayerAccountAdmin`, `AdminPlayerAccountEndpoints`): superadmin + CSRF + lý do. Kiểm toán trong cùng giao dịch, báo
+  `player.locked` / `login.ended` SAU COMMIT; báo hỏng không làm hỏng lần ghi. Mật khẩu do host sinh (12 ký tự, RNG mật mã, bỏ ký tự dễ
+  nhầm), băm ngoài giao dịch, chỉ nằm trong câu trả lời `no-store`, không vào log hay kiểm toán.
+- **Worker** `PlayerLockExpiry` (30 s): gỡ khoá tới hạn, trả trạng thái 1 khi không còn khoá nào.
+- **Lượt quét 30 s** của game host kiểm thêm bốn sổ socket (`ISweptSocketBook`: Bắn Cá, cc30, trang C5/Volta, chat Lô Đề). Không gửi
+  phiên 0 (socket chat chưa đăng nhập).
+- **Bắn Cá:** lô bắn kiểm phiên sống trong chính giao dịch của nó (bước 1b của `ApplyAsync`). Câu riêng, sau khoá dòng phiên và sau
+  bước đọc lại lô đã ghi. Phiên hết thì lô bị từ chối trọn (`BanCaWriteFailure.LoginEnded`), ghế bị đá mã 2, và lượt quét đóng phiên
+  trả ký quỹ về ví như mọi lần đóng.
+- **Trang:** các nút Khoá / Mở khoá / Đăng xuất / Đặt lại mật khẩu / Đổi tên / Đóng vĩnh viễn (`PlayerActions.tsx`, chỉ superadmin),
+  chip hạn chế trên đầu trang, tab "Hạn chế".
+- **Còn biết:** nạp chip Bắn Cá (`TopUpAsync`) chưa kiểm phiên; vô hại vì lần đóng trả lại, nhưng ghi để xét. Trên Dưới cũng chỉ kiểm phiên
+  lúc mở (ngoài phạm vi, báo lead).
 
 ## 4. Đợt B2 — Cấm chơi từng game, có hạn
 

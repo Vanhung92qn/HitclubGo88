@@ -13,6 +13,7 @@
 //   E2E_PLAYER, E2E_PLAYER_ID, E2E_GRANT  the player the runner made and the coins it was granted
 //   E2E_ARTIFACTS_DIR   where the screenshots and steps go
 //   E2E_CHROME          the browser (default the machine's Chrome)
+import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -42,6 +43,12 @@ function totp(uri, at = Date.now()) {
   const mac = crypto.createHmac((query.get('algorithm') ?? 'SHA1').toLowerCase(), key).update(counter).digest();
   const offset = mac[mac.length - 1] & 15;
   return String((mac.readUInt32BE(offset) & 0x7fffffff) % 10 ** digits).padStart(digits, '0');
+}
+
+function psql(sql) {
+  const run = spawnSync(process.env.E2E_PSQL ?? 'psql', [process.env.E2E_PG, '-v', 'ON_ERROR_STOP=1', '-Atc', sql], { encoding: 'utf8' });
+  if (run.status !== 0) throw new Error(`psql: ${run.stderr}`);
+  return run.stdout.trim();
 }
 
 const shown = (locator, timeout = STEP_MS) => locator.first().waitFor({ timeout }).then(() => true, () => false);
@@ -112,15 +119,64 @@ async function run(page, dir) {
     && await shown(tabs.locator('tbody tr', { hasText: '198.51.100.4' })));
   await page.screenshot({ path: path.join(dir, 'player-detail-audit-1280.png'), fullPage: true });
 
-  // ---- A phone's width, then back to the list.
+  // ---- A phone's width.
   await page.setViewportSize({ width: 400, height: 860 });
   await page.waitForTimeout(400);
   const narrow = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, screen: window.innerWidth }));
   step('at 400 px the page is no wider than the screen', narrow.page <= narrow.screen + 1, narrow);
   await page.screenshot({ path: path.join(dir, 'player-detail-phone.png'), fullPage: true });
   await page.setViewportSize({ width: 1280, height: 900 });
+
+  // ---- Part B1 (docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §3): the account's writes, each with its reason, each checked in the database.
+  const id = process.env.E2E_PLAYER_ID;
+  const modal = page.locator('.pd-modal');
+  const act = async (button, fill) => {
+    await hero.locator(button).first().click();
+    await modal.waitFor({ timeout: STEP_MS });
+    if (fill) await fill();
+    await modal.locator('textarea').fill('e2e: thao tác thử của trang');
+    await modal.locator('.pd-modal-foot button').last().click();
+  };
+
+  await act('button.pd-danger:not(.ghost)', () => modal.locator('.pd-spans button', { hasText: '1 ngày' }).click());
+  step('a lock for a day: the pill and a chip say so, the database holds it and no login lives',
+    await shown(hero.locator('.pill', { hasText: 'Khoá' })) && await shown(hero.locator('.pd-ban', { hasText: 'Khoá tới' }))
+      && psql(`SELECT status FROM identity.player WHERE id = ${id}`) === '2'
+      && psql(`SELECT count(*) FROM identity.login WHERE player_id = ${id} AND revoked_at IS NULL`) === '0'
+      && psql(`SELECT count(*) FROM identity.login WHERE player_id = ${id} AND revoke_reason = 8`) !== '0');
+
+  await act('button.pd-ok');
+  step('an unlock: active again, no chip', await shown(hero.locator('.pill', { hasText: 'Hoạt động' }))
+    && await hero.locator('.pd-ban').count() === 0 && psql(`SELECT status FROM identity.player WHERE id = ${id}`) === '1');
+
+  const hashBefore = psql(`SELECT md5(password_hash) FROM identity.player WHERE id = ${id}`);
+  await act('button:has-text("Đặt lại mật khẩu")');
+  const drawn = await modal.locator('.pd-password-box code').textContent({ timeout: STEP_MS }).catch(() => '');
+  step('a new password, shown once, 12 characters; the hash changed', /^[A-Za-z2-9]{12}$/.test(drawn ?? '')
+    && psql(`SELECT md5(password_hash) FROM identity.player WHERE id = ${id}`) !== hashBefore, drawn?.length);
+  await modal.locator('.pd-modal-foot button', { hasText: 'Đã ghi lại' }).click();
+  step('the password lives nowhere but that box: not in the audit', psql(`SELECT count(*) FROM audit.event WHERE detail::text LIKE '%${drawn}%'`) === '0');
+
+  await act('button:has-text("Đổi tên")', () => modal.locator('input').first().fill('pdrenamed1'));
+  step('a new name shows at once', await shown(hero.locator('.pd-name', { hasText: 'pdrenamed1' }))
+    && psql(`SELECT display_name FROM identity.player WHERE id = ${id}`) === 'pdrenamed1');
+
+  await tabs.locator('.pd-tabbar button', { hasText: 'Hạn chế' }).click();
+  step('the restrictions tab keeps the lock, lifted', await shown(tabs.locator('tbody tr', { hasText: 'Khoá tài khoản' }))
+    && await shown(tabs.locator('tbody tr', { hasText: 'gỡ lúc' })));
+
+  await act('button.pd-danger.ghost', () => modal.locator('.pd-field input').last().fill(player));
+  step('a closing for good: closed, its chip, status 3', await shown(hero.locator('.pill', { hasText: 'Đã đóng' }))
+    && await shown(hero.locator('.pd-ban', { hasText: 'Đã đóng vĩnh viễn' })) && psql(`SELECT status FROM identity.player WHERE id = ${id}`) === '3');
+  await page.screenshot({ path: path.join(dir, 'player-detail-closed-1280.png'), fullPage: true });
+  step('five acts audited (lock, unlock, password, name, closing)', psql(`SELECT count(*) FROM audit.event WHERE target = 'player:${id}' AND action IN ('player.lock', 'player.unlock', 'player.password.reset', 'player.rename', 'player.close')`) === '5');
+
+  // ---- Back to the list: a closed account leaves it, and comes back when asked for by its status.
   await page.locator('.pd-back').first().click();
-  step('back to the list', await shown(page.locator('button.pd-open', { hasText: `@${player}` })));
+  await page.waitForTimeout(800);
+  step('back to the list, the closed account not in it', await page.locator('button.pd-open', { hasText: `@${player}` }).count() === 0);
+  await page.locator('select[aria-label="Trạng thái"]').selectOption('3');
+  step('the status "Đã đóng" lists it', await shown(page.locator('button.pd-open', { hasText: `@${player}` })));
 
   const csp = await page.evaluate(() => window.__csp ?? []);
   step('no CSP violation', csp.length === 0, csp.slice(0, 6));
