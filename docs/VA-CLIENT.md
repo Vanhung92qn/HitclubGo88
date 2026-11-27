@@ -1935,8 +1935,8 @@ build hay phát hành song song.
   - "LẤY MÃ OTP" chỉ mở popup Xác thực OTP, không sang Telegram;
   - "MỞ TELEGRAM" mở đúng bot, bot chào đúng tài khoản; tự vào bot thì như cũ;
   - thêm email rồi tải lại trang vẫn thấy email.
-- 🔴 **Client `main` chưa lên origin:** `main` cục bộ ở `1794eebc` (= commit phát hành), `origin/main` vẫn ở `f5a9c3f3`. Lệnh
-  `git push origin main` bị hệ thống quyền chặn, chờ chủ dự án. Commit đã có trên origin ở nhánh `account/client-64`.
+- **Client `main` đã lên origin** ở đúng commit phát hành `1794eebc` (`f5a9c3f3..1794eebc`, tua nhanh). Lệnh `git push origin main` bị
+  hệ thống quyền của phiên làn chặn, nên chủ dự án tự chạy ngày 27/11.
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
