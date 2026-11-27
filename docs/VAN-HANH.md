@@ -3033,6 +3033,35 @@ bản trước khi đăng bản sau). Lỡ giờ quá ân hạn (mặc định 3
 `Lobby post order … published/retracted/mail send done`, `News schedule … published/… skipped`. Thư/tin **tự động** (nổ hũ, bảng vàng,
 chữ chạy, chào mừng, thắng lớn, kết quả nạp/rút) là Pha 2–3 của làn, **chưa làm**.
 
+### Banner sảnh và link CSKH (V530, V531, 2026-11-27 — `docs/HOP-DONG-TAI-KHOAN-SANH.md` §5)
+
+Trang admin **"Banner & CSKH"** (nhóm "Quản lý"). Không build client, không deploy, không lệnh worker.
+
+**Banner.**
+- Tải ảnh PNG/JPEG lên: tối đa 2 MB, nên 516 × 846, trên 500 KB thì trang cảnh báo. Banner mới vào cuối danh sách và đang **tắt**.
+- Chọn lệnh bấm, Lưu, rồi bật. Tối đa 10 banner.
+- Sảnh đọc danh sách ở mỗi lần đăng nhập.
+
+**Ảnh mặc định ở màn đăng nhập.**
+- Là banner **đầu tiên đang hiện**; không có thì là ô xám giữ chỗ.
+- Caddy chuyển `/rs/static/sun_default_banner/*` tới **api**: đây là route của V530.
+- Tệp `banner0.png` của bản phát hành client không còn được phục vụ.
+
+**Ảnh.**
+- Nằm trong DB (`game.lobby_banner`), được bản sao lưu mang theo.
+- Api phục vụ dưới `/api100/gameapi/public/banner/<id>-<băm>.png|jpg`, cache trình duyệt một năm; ảnh mới thì URL mới.
+
+**Link CSKH (thường + VIP).**
+- get-bid đọc link: người chơi thấy link mới khi mở lại trang.
+- Chưa đặt link thì nút chat ở sảnh tải lại trang. Đây là hành vi gốc của client, chủ đã chấp nhận.
+- "VIP" là nhãn VIP (mã 7) của tài khoản, đặt ở trang Người chơi.
+- get-bid không đọc được link ⇒ vẫn trả get-bid, link `""`. Dòng log: `get-bid could not read the customer-care links (…)`, tối đa một dòng/phút.
+
+**Kiểm nhanh trên VPS.**
+- `curl -sI https://<host>/rs/static/sun_default_banner/banner0.png`:
+  - kỳ vọng `200`, `cache-control: no-cache`, `etag: "<sha256>"`;
+  - không còn banner nào hiện ⇒ ETag `"placeholder-…"`.
+
 ### Bot Telegram xác minh SĐT (làn `account/phone-telegram`, 2026-11-24 — `docs/THIET-KE-XAC-MINH-SDT.md`)
 
 Bot riêng của người chơi gửi mã 6 số để kích hoạt / hủy SĐT. Worker long-poll Telegram (không mở route công khai); Api tự gửi mã hủy.

@@ -1,4 +1,4 @@
-# Hợp đồng — tài khoản ở sảnh (két, lịch sử chơi, hộp thư/tin tức, chữ chạy, xác minh SĐT)
+# Hợp đồng — tài khoản ở sảnh (két, lịch sử chơi, hộp thư/tin tức, chữ chạy, xác minh SĐT, banner, CSKH)
 
 Ngày: 2026-10-18 (phiên server-fd). Nguồn: mã client đã dịch ngược (`Client/assets/**/_restored_scripts/**`, prefab cạnh đó) và mã
 server (`backend/src`). Mâu thuẫn giữa tài liệu này và mã client ⇒ **mã client thắng**, sửa tài liệu ngay.
@@ -553,3 +553,117 @@ GCM, LVC, TVC).
 - Email đầy đủ không lên dây, không vào log.
 - Trong client email còn dùng cho "Quên mật khẩu" (`LoginPopup.ts:151-157`, LVC:500-506 ⇒ `forgotPassword` ⇒ OTP email): vẫn chưa hỗ trợ.
   `verifyEmail` / `sendEmailOTP`: "chưa hỗ trợ".
+
+## 5. Banner sảnh và nút chat CSKH (V530, V531; làn Tin Thư, chủ giao 2026-11-27, lead duyệt)
+
+Mục tiêu của chủ: thêm, xoá, sửa banner và link CSKH trên trang admin **"Banner & CSKH"** (nhóm Quản lý), **không build lại client, không vá
+client**. Viết tắt thêm: **BV** `lobby/_restored_scripts/r001/BannerView.ts` · **DL** `base/_restored_scripts/r001/Downloader.ts`.
+
+### 5.1 Client làm gì (bằng chứng)
+
+**Lấy danh sách.**
+- `getBanner` chỉ chạy **sau khi đăng nhập**: LVC:1721, 1748. Gọi `GET services.sa + "?command=fetchBanner"` (GCM:908-911) qua GHN `sendGET`,
+  không overlay, có `Authorization` (GHN:109-157).
+- Client đọc `{status:0, data:{items:[{image, url}]}}` (BV:303-338).
+- Tên sprite = `url || basename15`. `basename15` = phần sau dấu `/` cuối của `image`, cắt 15 ký tự (BV:312-325).
+- **Bỏ** item khi `basename15 == "banner_activate"` VÀ (đã có SĐT HOẶC `gold > 100000`) (BV:322).
+
+**Tải ảnh.**
+- `Downloader.loadRemoteSpriteFrame2` (DL:12-22) gọi `assetManager.loadRemote`. Loader chọn trình đọc theo **đuôi URL**, nên URL ảnh phải kết
+  thúc `.png` hay `.jpg`.
+- Callback **chỉ chạy khi tải được**. `showBanner` chỉ chạy khi đủ cả danh sách (BV:326-330) ⇒ **một ảnh lỗi làm carousel đứng**.
+- Ảnh được đẩy vào mảng theo thứ tự **tải xong** ⇒ thứ tự trên trang admin chỉ gần đúng. Trang ghi chú điều này.
+- Chuyển banner mỗi 0,5 + 0,5 + 6 s (BV:340-358).
+
+**Khung.**
+- Sprite node "banner" 258 × 423, `_sizeMode` 0 (CUSTOM) — `lobby/data/game.prefab` ⇒ ảnh bị **kéo giãn** vào khung.
+- Nên dùng ảnh 516 × 846.
+
+**Ảnh mặc định (trước đăng nhập).**
+- Chạy khi `IsFirstTime` / `LOGGED_IN_OTHER_DEVICE` (BV:63-65) và khi đăng xuất (LVC:1850).
+- URL = `rs_domain` (`./rs/`) + `static/sun_default_banner/` + `banner0.png` (BV:218-256). `banner0.png` vì brand = `sun.win`,
+  game.prefab:3543-3551.
+- Tên sprite = chính URL ⇒ bấm không làm gì.
+
+**Bấm (BV:83-202). Bẫy độ dài:**
+- `"banner_cashout"` (14 ký tự) **không** lọt `length > 14` (:134-138), rơi xuống nhánh `"banner_cash"` (:151-154) ⇒ mở **nạp**.
+- `"banner_game_08"` (14 ký tự) ⇒ gid `""` ⇒ `playGame(0)` (:165-169).
+
+**Mở game.**
+- `playGame(gid)` (LVC:2465-) chỉ dành cho icon toàn màn hình (`FullScreenGameItemView.ts:61-68`).
+- Game mini mở bằng `showMiniGame`: `MiniSlotGameItemView.ts:86-91` (199, 202, 206, 219), `TaiXiuGameItemView.ts:92-97` (100).
+
+**Nút CSKH.**
+- `btn_livechat` (LVC:495-525).
+- Đã đăng nhập: `GET api100 + "/gameapi/public/user/vip"` (GCM:962-964), đọc `data.result[0].is_vip` ⇒ mở `vipLiveChatURL` hay `liveChatURL`.
+- Chưa đăng nhập: mở `liveChatURL`.
+- Web: `window.location.href` — rời trang game.
+- Hai link lấy từ get-bid `liveChatUrl` / `vipLiveChatUrl` (BEConfigLoaderView.ts:316-317), đọc **một lần lúc boot**.
+- Link `""` ⇒ `location.href = ""` ⇒ **tải lại trang**. Đây là hành vi gốc; chủ chấp nhận (Q5), không vá.
+
+### 5.2 Lệnh bấm server dựng (`BannerCommands.CommandOf`; lưu bằng cột có cấu trúc, không lưu chuỗi)
+
+| Trên trang admin | `url` gửi đi | Nhánh client |
+|---|---|---|
+| Không làm gì | `""` (tên sprite = tên tệp ảnh `<id>-<băm16>…`, không nhánh nào đọc) | không gì |
+| Mở link (https, host, ASCII in được, ≤ 500) | `*openurl*` + link | :87-93 |
+| Mở game gid 1–99 | `banner_game_NN_` (15 ký tự) | :161-173 |
+| Mở game gid 100–999 | `banner_slot_NNN` | :174-186 |
+| Mở nạp tiền | `banner_cashin` | :151-154 |
+| Mở rút tiền | `banner_cashout_` (15 ký tự) | :134-138 |
+| Mở kích hoạt SĐT | `banner_activate`; ảnh tên `banner_activate-<id>-<băm16>.png` để client tự ẩn | :140-145, :322 |
+
+Game được chọn = `BannerCommands.LobbyGames`: icon `FullScreenGameItemView` của `deploy/client/available-games.json`, tức 68 game, bỏ 5 game mini.
+Trang chỉ liệt kê game có công tắc (`/api/admin/games`). Game đang đóng thì chỉ cảnh báo trên trang (Q3). Một bản chép từng dòng `clickOnBanner`
+(bài `BannerClient`) chứng minh mỗi lệnh rơi đúng nhánh.
+
+### 5.3 Đường server
+
+| Đường | Ai gọi | Trả |
+|---|---|---|
+| `GET /gw/sa/?command=fetchBanner` (có token) | sảnh sau đăng nhập | banner **đang hiện** (bật + trong khung giờ theo đồng hồ DB), theo thứ tự: `image` = `https://<origin>/api100/gameapi/public/banner/<tên tệp>`, `url` = lệnh §5.2 |
+| `GET /api100/gameapi/public/banner/{tên}` (không token: thẻ ảnh không gửi header) | loader của client | id + băm16 phải khớp bảng **lúc này**, đuôi đúng loại ⇒ 200 ảnh, `Cache-Control: public, max-age=31536000, immutable`, ETag = sha256. Sai ⇒ 404 rỗng, không nói gì thêm. Không dò được bằng id. Byte lấy từ bộ đệm RAM `IBannerImageCache` (≤ 16 ảnh, ≤ 32 MB); mỗi lần vẫn hỏi bảng một câu nhỏ (không đọc byte) để ảnh đã thay/xoá là 404 ngay. Câu hỏi đó lỗi tạm (DB chập chờn) mà ảnh đã có trong bộ đệm ⇒ vẫn trả ảnh (một tên không bao giờ đổi byte), carousel không đứng. |
+| `GET /rs/static/sun_default_banner/banner[0-6].png` (route Caddy mới tới api) | màn đăng nhập | ảnh của banner **đầu tiên đang hiện** (Q1); không có ⇒ ảnh giữ chỗ 64 × 32 của bản phát hành, đúng từng byte. `Cache-Control: no-cache`, ETag = băm ⇒ trùng thì 304, không đọc byte. Tên khác ⇒ 404. DB không đọc được ⇒ ảnh giữ chỗ với `no-store`, không ETag (màn đăng nhập không bao giờ trống). |
+| `GET /api100/gameapi/public/user/vip` (có token) | nút CSKH | `{"status":0,"data":{"result":[{"is_vip":bool}]}}`, `is_vip` = `COALESCE(label, kind) = 7` (nhãn VIP, V034). Token hỏng ⇒ status 500 như mọi lệnh api100 |
+| get-bid `liveChatUrl` / `vipLiveChatUrl` | boot | link của V531. VIP trống ⇒ dùng link thường (người VIP không bao giờ nhận `""` khi đã có link). Đọc qua `GetBidSupportLinks`: bản giữ 10 s, ngân sách 1 s, đọc lỗi ⇒ `""` + ≤ 1 dòng cảnh báo/phút — đóng **tính năng**, không đóng get-bid. Chưa đặt ⇒ get-bid giữ đúng từng byte như cũ. |
+
+### 5.4 Luật lưu (V530, V531)
+
+- `game.lobby_banner`:
+  - ảnh nằm trong dòng (bytea, `STORAGE EXTERNAL`);
+  - `image_hash` = cột GENERATED `sha256(image)` ⇒ URL không bao giờ trỏ byte khác;
+  - CHECK: ≤ 2 MB; magic bytes PNG/JPEG đúng loại; cạnh 100–2048; lệnh 0–5; link ⇔ lệnh 1 và game ⇔ lệnh 2 (1–999); khung giờ `ends > starts`;
+  - ≤ 10 banner (`BNR01`). Thêm mới thì **tắt** + "không làm gì".
+- `game.lobby_support`: một dòng (`id = 1`), hai link NULL hay https theo cùng luật.
+- Ghi:
+  - qua hàm SECURITY DEFINER của `news_mail_writer` (Q4), một khoá tư vấn tuần tự hoá;
+  - kiểm toán `lobby.banner.add|image|update|move|delete`, `lobby.support.links` cùng giao dịch.
+- Đọc:
+  - trang admin qua hàm của `admin_board_reader`; xem trước ảnh qua admin host (CSP admin không nhận `blob:`/`data:`);
+  - Api (`platform_app`) chỉ SELECT.
+- Không tiền, không RefKind/AccountKind. Server **không thêm chữ nào** cho người chơi: mọi chữ người chơi thấy là của client gốc.
+
+### 5.5 Chứng minh
+
+- **PG thật:**
+  - `LobbyBannerSchemaTests`, 6 bài.
+  - Đột biến, đã chạy, ĐỎ hết rồi khôi phục: bỏ CHECK magic bytes · bỏ trần 10 · GRANT INSERT cho backoffice_app.
+- **Luật thuần:** `BannerRulesTests`, 7 bài, có bản chép `clickOnBanner`.
+  - Đột biến: bỏ `_` của `banner_cashout_` ⇒ ĐỎ.
+- **API thật trên DB:** `LobbyBannerEndpointTests` (Identity), 9 bài.
+  - Đột biến ĐỎ: bỏ kiểm tên trước bộ đệm · nhãn 6 thay 7 · bỏ 304 · bỏ dự phòng link VIP.
+  - Bài cũ `LobbyEndpointContractTests` (fetchBanner rỗng) vẫn xanh.
+- **Admin thật:** `LobbyBannerEndpointTests` (Admin), 3 bài: tải ảnh, sửa, chuyển, thay, xoá, link, kiểm toán; từ chối theo tên; không CSRF /
+  không superadmin thì không ghi.
+  - Đột biến: cho mọi gid ⇒ ĐỎ.
+- **Caddy:**
+  - `deploy/scripts/caddy-selftest.sh` (CI): đường mặc định giờ được kiểm là tới api (3 phép kiểm; tệp cùng tên trong bản phát hành để làm mồi nhử), bỏ khỏi vòng
+    "no-cache" của tệp tĩnh; `expected_checks` 160 → 161.
+  - `caddy validate` (caddy:2) ⇒ "Valid configuration".
+  - `caddy adapt` cho thấy `/rs/static/sun_default_banner/*` đứng trước handle cuối.
+  - `DeployConsistencyTests.The_lobby_banners_pictures_reach_the_api_…`.
+- **e2e client thật:** `e2e/banner-local.mjs` + `banner-flow.mjs`, CSP của Caddyfile trên mọi câu trả lời. Admin làm mọi việc trên trang thật: tải 4 ảnh, đặt lệnh,
+  khung giờ gõ giờ VN, bật, chuyển, link CSKH. Sảnh hiện ảnh, bấm đúng lệnh (rút / game 422 / link). Banner SĐT bị client ẩn. Nút CSKH mở link thường / VIP.
+  Ảnh màn đăng nhập đổi theo thứ tự. 0 vi phạm CSP, 0 lỗi 5xx; đối soát của worker sạch.
+- **Soát đối kháng 1 vòng** (agent độc lập, 2026-11-27): 1 cao, 2 vừa, 4 thấp; đã sửa (chi tiết ở `docs/NHAT-KY.md`). Cao: khung giờ gửi `+07:00`
+  mà Npgsql chỉ ghi `timestamptz` từ offset 0 ⇒ lưu khung giờ luôn lỗi 500. Đã sửa (`ToUniversalTime`, SPA gửi UTC), có bài + đột biến.

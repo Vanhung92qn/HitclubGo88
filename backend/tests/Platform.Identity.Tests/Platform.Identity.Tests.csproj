@@ -33,6 +33,7 @@
     <Compile Include="..\Platform.Ledger.Tests\LoDe\LoDeWorld.cs" Link="Infrastructure\LoDeWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Correctness\TestLedgers.cs" Link="Infrastructure\TestLedgers.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Correctness\Backends.cs" Link="Infrastructure\Backends.cs" />
+    <Compile Include="..\Platform.Ledger.Tests\Lobby\BannerPictures.cs" Link="Infrastructure\BannerPictures.cs" />
   </ItemGroup>
 
 </Project>

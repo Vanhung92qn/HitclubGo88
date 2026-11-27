@@ -157,7 +157,7 @@ sai/hết hạn ⇒ `{"status":500,"data":{"message":…}}` (client làm mới q
 
 | Lời gọi | Khi nào | Phản hồi (rỗng hợp lệ) | Client đọc |
 |---|---|---|---|
-| `GET /gw/sa/?command=fetchBanner` | ngay sau `[1,true]` (LVC:1574/1601 → `BannerView.ts:286-301`) | `{"status":0,"data":{"items":[]}}` | `data.items[].{image,url}`; rỗng ⇒ giữ banner mặc định `rs/static/sun_default_banner/banner0.png` |
+| `GET /gw/sa/?command=fetchBanner` | ngay sau `[1,true]` (LVC:1574/1601 → `BannerView.ts:286-301`) | `{"status":0,"data":{"items":[]}}` khi chưa có banner nào đang hiện | `data.items[].{image,url}`; rỗng ⇒ giữ banner mặc định `rs/static/sun_default_banner/banner0.png`. Banner do admin đặt (V530): `docs/HOP-DONG-TAI-KHOAN-SANH.md` §5 |
 | `GET /api100/gameapi/public/history/config` | mở popup hồ sơ (PP:466-478) | `{"status":0,"data":{"timeCountDown":0}}` | `data.timeCountDown` (phút) |
 | `GET /gw/sa/?command=getTopNews&type=2` | mở hộp thư (tab tin mặc định, `MessagePopup.ts:112-145`) | `{"status":0,"data":{"items":[]}}` | ≤ 20 mục `{title,content,url,createdTime}`; `items` null ⇒ popup không mở |
 | `GET /gw/sa/?command=fetchInbox` | tab thư (`MessagePopup.ts:147-180`) | `{"status":0,"data":{"items":[],"unread":0}}` | `unread`, `items[].{sendTime,title,content,sender,id,read}` |

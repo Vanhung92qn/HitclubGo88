@@ -27,6 +27,8 @@ public static class BackofficeServiceCollectionExtensions
         services.AddSingleton(provider => new LobbyNotifyAdmin(
             provider.GetRequiredService<Npgsql.NpgsqlDataSource>(),
             Platform.Infrastructure.Lobby.LobbyTickerLines.DomainOf(configuration[Platform.Infrastructure.Hosting.PublicOrigin.ConfigurationKey])));
+        // The lobby's banners and customer-care links ("Banner & CSKH", V530, V531).
+        services.AddSingleton<LobbyBannerAdmin>();
         services.AddSingleton<GameAdmin>();
         services.AddSingleton<GameResultAdmin>();
         services.AddSingleton<GameAutoLoseAdmin>();

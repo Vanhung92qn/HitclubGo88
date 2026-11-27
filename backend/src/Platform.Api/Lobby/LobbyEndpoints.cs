@@ -14,8 +14,8 @@ namespace Platform.Api.Lobby;
 /// <summary>
 /// The REST calls of a logged-in lobby (P3): banners right after login, the news and inbox lists of the mail popup
 /// (LobbyEndpoints.Mail.cs), the game history of the profile popup and its privacy setting (LobbyEndpoints.History.cs), the
-/// minigames' daily ranking (P5) and the classic Bầu Cua's jackpot history (docs/THIET-KE-HU.md model A — LAB ONLY). Banners
-/// do not exist yet: their call answers the EMPTY form the client reads as valid.
+/// minigames' daily ranking (P5) and the classic Bầu Cua's jackpot history (docs/THIET-KE-HU.md model A — LAB ONLY). The banners,
+/// their pictures and the live-chat button's VIP question: LobbyEndpoints.Banners.cs (V530, V531).
 /// Every call carries the raw access token in Authorization (GameHTTPNetwork.ts:145); an unknown or
 /// expired one is answered with status 500, on which the client refreshes it and resends (GameHTTPNetwork.ts:116-120).
 /// Contract: docs/HOP-DONG-DANG-NHAP.md.
@@ -46,7 +46,7 @@ public static partial class LobbyEndpoints
         builder.Services.AddSingleton<SlotVirtualBoards>();
         builder.Services.AddSingleton<SlotHistoryStore>();
         builder.Services.AddSingleton<TrenDuoiHistoryStore>();
-        return builder;
+        return AddLobbyBanners(builder);
     }
 
     public static WebApplication MapLobbyEndpoints(this WebApplication app)
@@ -65,25 +65,29 @@ public static partial class LobbyEndpoints
 
         // The answers are built outside the route handlers: the ASP0016 analyzer reads a Task<object> returned by a lambda
         // nested in a handler as the handler's own.
-        app.MapGet(SaPath, (HttpContext http) => AuthenticatedAsync(http, identity, logger, SaAnswer(http, ranking, history, mailbox, news, jackpots, slots, trenDuoi)));
+        var banners = app.Services.GetRequiredService<LobbyBanners>();
+        app.MapGet(SaPath, (HttpContext http) => AuthenticatedAsync(http, identity, logger, SaAnswer(http, ranking, history, mailbox, news, jackpots, slots, trenDuoi, banners)));
 
         app.MapGet(HistoryConfigPath, (HttpContext http) => AuthenticatedAsync(http, identity, logger, HistoryConfigAnswer(history, http)));
         app.MapPost(HistoryConfigPath, (HttpContext http) => AuthenticatedAsync(http, identity, logger, HistoryConfigSet(history, http)));
         app.MapGet(HistoryCleanupPath, (HttpContext http) => AuthenticatedAsync(http, identity, logger, HistoryCleanup(history, http)));
+        MapLobbyBanners(app, identity, logger);
 
         return app;
     }
 
     private static Func<Session, Task<object>> SaAnswer(
-        HttpContext http, MiniGameRanking ranking, GameHistory history, LobbyMailbox mailbox, LobbyNews news, PublicJackpots jackpots, SlotHistoryStore slots, TrenDuoiHistoryStore trenDuoi) =>
-        session => SaAsync(http, session, ranking, history, mailbox, news, jackpots, slots, trenDuoi);
+        HttpContext http, MiniGameRanking ranking, GameHistory history, LobbyMailbox mailbox, LobbyNews news, PublicJackpots jackpots, SlotHistoryStore slots, TrenDuoiHistoryStore trenDuoi,
+        LobbyBanners banners) =>
+        session => SaAsync(http, session, ranking, history, mailbox, news, jackpots, slots, trenDuoi, banners);
 
     private static Task<object> SaAsync(
-        HttpContext http, Session session, MiniGameRanking ranking, GameHistory history, LobbyMailbox mailbox, LobbyNews news, PublicJackpots jackpots, SlotHistoryStore slots, TrenDuoiHistoryStore trenDuoi) =>
+        HttpContext http, Session session, MiniGameRanking ranking, GameHistory history, LobbyMailbox mailbox, LobbyNews news, PublicJackpots jackpots, SlotHistoryStore slots, TrenDuoiHistoryStore trenDuoi,
+        LobbyBanners banners) =>
         http.Request.Query["command"].ToString() switch
         {
-            // BannerView.ts:303-330: data.items[] of {image, url}; empty keeps the default banner.
-            "fetchBanner" => Answer(new Reply<ItemsData>(0, new ItemsData([]))),
+            // BannerView.ts:303-338: data.items[] of {image, url}, the banners shown now (LobbyEndpoints.Banners.cs); none keeps the default banner.
+            "fetchBanner" => BannersAsync(banners, http.RequestAborted),
             // The mail popup (LobbyEndpoints.Mail.cs).
             "getTopNews" => NewsAsync(http, session, news),
             "fetchInbox" => InboxAsync(session, mailbox, http.RequestAborted),
