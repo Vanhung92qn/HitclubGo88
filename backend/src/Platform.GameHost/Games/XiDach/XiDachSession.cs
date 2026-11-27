@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Games.XiDach;
@@ -19,6 +20,33 @@ internal sealed class XiDachGame(XiDachServices services, ILoggerFactory loggers
     private readonly ILogger _logger = loggers.CreateLogger<XiDachSession>();
 
     public string ServiceId => XiDachWire.ServiceId;
+
+    /// <inheritdoc />
+    public short GameId => XiDachHosting.GameId;
+
+    /// <summary>
+    /// A seat (solo or public), a bet of any gate (a cross bet too), a solo table's next round: refused to a person banned from the game (part B2, Q5).
+    /// Every other request goes on — a round's draws and stand, and the confirm of bets already placed.
+    /// </summary>
+    public static readonly FrozenSet<string> StakeRequests = new[]
+    {
+        XiDachWire.JoinSolo,
+        XiDachWire.JoinTable,
+        XiDachWire.QuickPlay,
+        XiDachWire.PlayAgain,
+        XiDachWire.SoloBet,
+        XiDachWire.SoloSideBet,
+        Cc30Wire.Bet,
+        XiDachWire.SideBet,
+        XiDachWire.NextGame,
+    }.ToFrozenSet(StringComparer.Ordinal);
+
+    /// <inheritdoc />
+    public IReadOnlySet<string> Stakes => StakeRequests;
+
+    /// <summary>Xì Dách's error shows its words (2021, metaData.msg): the ban said as it is.</summary>
+    public void RefuseBanned(Cc30Session socket, string? commandId, string words) =>
+        socket.SendPrivate(XiDachWire.Error, XiDachFrames.Error(XiDachWire.Message, commandId, words), XiDachWire.ServiceId);
 
     public ICc30Seat Seat(Cc30Session socket) => new XiDachSession(socket, services, _logger);
 

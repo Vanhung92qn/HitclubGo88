@@ -139,6 +139,11 @@ internal static partial class RealtimeEndpoints
             // Ended logins reach their sockets: the bus fast, the sweep surely (docs/THIET-KE-P4.md §4.5.3-4.5.4).
             .AddSingleton<LoginSweep>()
             .AddHostedService(provider => provider.GetRequiredService<LoginSweep>())
+            // The admin's game bans as this host reads them: what every gate of a new command asks (part B2 of
+            // docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §4.2), read every 2 s and on player.restricted, closed past 10 s without a read.
+            .AddSingleton<Platform.Infrastructure.Identity.IPlayerRestrictionStore, Platform.Infrastructure.Identity.PlayerRestrictionStore>()
+            .AddSingleton<PlayerRestrictions>()
+            .AddHostedService(provider => provider.GetRequiredService<PlayerRestrictions>())
             // The ledger's balances and the ticker reach the lobbies: pushed from the bus (docs/THIET-KE-P4.md §4.6).
             .AddSingleton<LobbyPush>()
             .AddHostedService(provider => provider.GetRequiredService<LobbyPush>())

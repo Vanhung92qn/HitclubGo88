@@ -73,8 +73,8 @@ internal sealed class XocDiaTuLinhDualGame : IDualGame
             commands.Add(new(plugin, DualWire.Subscribe, QueueClass.Ordered, Rooms, RequiresLogin: true, new XocDiaTuLinhJoinCommand(narrator, room)));
             // No budget: leaving costs nothing but the watch it removes, and keeps its place among the zone's requests.
             commands.Add(new(plugin, DualWire.Unsubscribe, QueueClass.Ordered, Budget: null, RequiresLogin: true, new XocDiaTuLinhLeaveCommand(room)));
-            commands.Add(new(plugin, XocDiaTuLinhWire.SelfBet, QueueClass.Ordered, Bets, RequiresLogin: true, new XocDiaTuLinhBetCommand(narrator, writer, database, room, roomOptions, multi: false)));
-            commands.Add(new(plugin, DualWire.BetMulti, QueueClass.Ordered, Bets, RequiresLogin: true, new XocDiaTuLinhBetCommand(narrator, writer, database, room, roomOptions, multi: true)));
+            commands.Add(new(plugin, XocDiaTuLinhWire.SelfBet, QueueClass.Ordered, Bets, RequiresLogin: true, new XocDiaTuLinhBetCommand(narrator, writer, database, room, roomOptions, multi: false), Stakes: true));
+            commands.Add(new(plugin, DualWire.BetMulti, QueueClass.Ordered, Bets, RequiresLogin: true, new XocDiaTuLinhBetCommand(narrator, writer, database, room, roomOptions, multi: true), Stakes: true));
             commands.Add(new(plugin, DualWire.BetHistory, QueueClass.Ordered, Queries, RequiresLogin: true, new XocDiaTuLinhHistoryCommand(store, database, room)));
             commands.Add(new(plugin, DualWire.FetchTop, QueueClass.Ordered, Queries, RequiresLogin: true, new XocDiaTuLinhRankCommand(store, database, calendar, time, virtualTop, room)));
             commands.Add(new(plugin, XocDiaTuLinhWire.RoomPlayers, QueueClass.Ordered, Queries, RequiresLogin: true, new XocDiaTuLinhRoomPlayersCommand(narrator, balances, room)));

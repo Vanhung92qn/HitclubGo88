@@ -25,7 +25,8 @@ internal sealed class SocketServices(
     BadgeQueue badgeAsks,
     RoomServices? rooms = null,
     HouseRooms? houses = null,
-    HouseSocketPaths? housePaths = null)
+    HouseSocketPaths? housePaths = null,
+    PlayerRestrictions? restrictions = null)
 {
     public DatabaseWork Database { get; } = database;
 
@@ -50,6 +51,9 @@ internal sealed class SocketServices(
     public HouseRooms? Houses { get; } = houses;
 
     public HouseSocketPaths HousePaths { get; } = housePaths ?? HouseSocketPaths.None;
+
+    /// <summary>The admin's game bans as the host reads them (part B2): null on a session built without a host — nobody banned.</summary>
+    public PlayerRestrictions? Restrictions { get; } = restrictions;
 
     /// <summary>
     /// For a session built without a host (the close tests): its own door, balance reader — started here, no host starts

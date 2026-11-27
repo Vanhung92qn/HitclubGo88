@@ -33,6 +33,9 @@ internal sealed class RouletteGame(RouletteServices services, ILoggerFactory log
 
     public string ServiceId => RouletteWire.ServiceId;
 
+    /// <inheritdoc />
+    public short GameId => services.Options.GameId;
+
     public ICc30Seat Seat(Cc30Session socket) => new RouletteSession(socket, services, _logger);
 
     public void Offer(PlayerBalances balances) => services.Room.Offer(balances);

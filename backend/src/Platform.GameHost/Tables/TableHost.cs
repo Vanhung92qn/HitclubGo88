@@ -363,7 +363,7 @@ internal sealed class TableHost(
 
         TableLog.SlotSwept(logger, slot, claim.Epoch, passes, closed, voided, quarantined, ended, cashedOut);
         var directory = new TableDirectory(claim, _games, services);
-        var rooms = new TableRooms(directory, registry, services.Registry, IsReady, _time, services.Policy, _metrics, logger);
+        var rooms = new TableRooms(directory, registry, services.Registry, IsReady, _time, services.Policy, _metrics, logger, services.GameRefusal);
         return new ServedTables(claim, directory, rooms);
     }
 

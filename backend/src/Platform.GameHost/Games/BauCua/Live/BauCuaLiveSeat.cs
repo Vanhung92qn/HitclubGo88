@@ -187,6 +187,13 @@ internal sealed class BauCuaLiveSeat(C5LiveSocket socket, BauCuaLiveGame game) :
         }
 
         var answer = await game.Desk.BetAsync(game.GameId, socket.PlayerId, socket.LoginId, lines, stop);
+        if (answer.Banned is { } banned)
+        {
+            // Banned from this game by the admin (part B2, gate G5): its words, nothing sent.
+            socket.Send(BauCuaLiveFrames.Error(banned));
+            return;
+        }
+
         if (answer.NoRound)
         {
             socket.Send(BauCuaLiveFrames.Error(RefusalWords(LiveBetRefusal.RoundClosed)));
@@ -236,6 +243,12 @@ internal sealed class BauCuaLiveSeat(C5LiveSocket socket, BauCuaLiveGame game) :
         }
 
         var answer = await game.Desk.TipAsync(game.GameId, socket.Session, amount, stop);
+        if (answer.Banned is { } banned)
+        {
+            socket.Send(BauCuaLiveFrames.Error(banned));
+            return;
+        }
+
         switch (answer.Fate)
         {
             case LiveTipFate.Taken:

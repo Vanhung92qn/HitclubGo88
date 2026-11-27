@@ -33,6 +33,9 @@ internal sealed class BaccaratGame(BaccaratServices services, ILoggerFactory log
 
     public string ServiceId => BaccaratWire.ServiceId;
 
+    /// <inheritdoc />
+    public short GameId => services.Options.GameId;
+
     public ICc30Seat Seat(Cc30Session socket) => new BaccaratSession(socket, services, _logger);
 
     public void Offer(PlayerBalances balances) => services.Room.Offer(balances);

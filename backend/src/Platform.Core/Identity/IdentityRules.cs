@@ -146,6 +146,19 @@ public static class IdentityMessages
 
     public const string Busy = "Hệ thống đang bận, vui lòng thử lại.";
 
+    /// <summary>A command of a game the player is banned from for good (part B2 of docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md, §8; the owner's words).</summary>
+    public const string GameBanned = "Bạn đang bị tạm ngưng chơi game này.";
+
+    /// <summary>A command of a game the player is banned from until a time (§8): the time in the business calendar's zone; never the reason (Q7).</summary>
+    public static string GameBannedUntil(DateTimeOffset until, TimeZoneInfo zone)
+    {
+        ArgumentNullException.ThrowIfNull(zone);
+        var local = TimeZoneInfo.ConvertTime(until, zone);
+        return string.Create(
+            System.Globalization.CultureInfo.InvariantCulture,
+            $"Bạn đang bị tạm ngưng chơi game này tới {local:HH:mm} ngày {local:dd/MM}.");
+    }
+
     public const string TooManyRequests = "Bạn thao tác quá nhiều, vui lòng thử lại sau ít phút.";
 
     /// <summary>A command this server does not offer (yet): said plainly instead of failing silently.</summary>

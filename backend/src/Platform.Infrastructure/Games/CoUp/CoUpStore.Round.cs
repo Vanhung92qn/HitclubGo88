@@ -85,6 +85,14 @@ public sealed partial class CoUpStore
                             throw new TransitionRefusedException();
                         }
 
+                        // A player the admin banned from the game opens no round (part B2 §4.5: a rematch needs no command of it), read
+                        // here, under the table's lock, in the transaction that would take its stakes.
+                        var banned = await BannedAsync(sql, players, token).ConfigureAwait(false);
+                        if (banned.Length > 0)
+                        {
+                            throw new ShortOfMoneyException(banned, CoUpLeave.Banned);
+                        }
+
                         var short_ = players.Where(p => balances[mains[p]] < held).ToArray();
                         if (short_.Length > 0)
                         {
@@ -156,7 +164,7 @@ public sealed partial class CoUpStore
             // Nothing was taken (the transaction rolled back): whoever cannot hold ten stakes is sent away, the other waits again — only
             // while this driver still holds the lease and the table stands where it was read. A driver that took the lease meanwhile may
             // have opened the round from it (the wallet topped up): its seats are not this one's to clear (review 2026-11-07, L2).
-            var reason = table.Phase == CoUpPhase.Finished ? CoUpLeave.NoMoneyToReplay : CoUpLeave.NoMoneyToStart;
+            var reason = shortOf.Reason ?? (table.Phase == CoUpPhase.Finished ? CoUpLeave.NoMoneyToReplay : CoUpLeave.NoMoneyToStart);
             await PlainAsync(
                     async (sql, token) =>
                     {
@@ -175,6 +183,23 @@ public sealed partial class CoUpStore
                 .ConfigureAwait(false);
             return CoUpStart.ShortOfMoney;
         }
+    }
+
+    /// <summary>Those of <paramref name="players"/> the admin banned from the game, read in the caller's transaction.</summary>
+    private async Task<long[]> BannedAsync(Sql sql, long[] players, CancellationToken token)
+    {
+        await using var read = sql(
+            $"SELECT v.player_id FROM unnest($1::bigint[]) AS v(player_id) WHERE NOT {Identity.PlayerRestrictionSql.MayPlay("v.player_id", "$2")} ORDER BY 1");
+        read.Parameters.Add(new NpgsqlParameter { Value = players, NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Array | NpgsqlTypes.NpgsqlDbType.Bigint });
+        read.Parameters.Add(Smallint(GameId));
+        var banned = new List<long>();
+        await using var reader = await read.ExecuteReaderAsync(token).ConfigureAwait(false);
+        while (await reader.ReadAsync(token).ConfigureAwait(false))
+        {
+            banned.Add(reader.GetInt64(0));
+        }
+
+        return [.. banned];
     }
 
     // A round opens from phase 9 when both confirmed, from phase 6 when both play again.
@@ -887,9 +912,15 @@ public sealed partial class CoUpStore
             : throw new InvalidOperationException($"Co Up: players without a main account: {string.Join(", ", wanted.Where(p => !mains.ContainsKey(p)))}.");
     }
 
-    /// <summary>A wallet could not hold ten stakes when the round was to open: the transaction rolls back, nothing taken.</summary>
-    private sealed class ShortOfMoneyException(IReadOnlyCollection<long> players) : Exception($"Short of ten stakes: {string.Join(", ", players)}.")
+    /// <summary>
+    /// A wallet could not hold ten stakes when the round was to open — or, with <paramref name="reason"/>, a player banned from the game: the
+    /// transaction rolls back, nothing taken, and they are sent away for that reason.
+    /// </summary>
+    private sealed class ShortOfMoneyException(IReadOnlyCollection<long> players, CoUpLeave? reason = null)
+        : Exception($"{(reason is null ? "Short of ten stakes" : $"Sent away ({reason})")}: {string.Join(", ", players)}.")
     {
         public IReadOnlyCollection<long> Players { get; } = players;
+
+        public CoUpLeave? Reason { get; } = reason;
     }
 }

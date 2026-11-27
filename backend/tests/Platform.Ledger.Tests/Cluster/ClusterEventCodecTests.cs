@@ -31,6 +31,19 @@ public sealed class ClusterEventCodecTests
     }
 
     [Fact]
+    public void A_player_restricted_comes_back_as_it_was_sent()
+    {
+        ClusterEvent[] events = [new PlayerRestricted(42), new PlayerLocked(7)];
+
+        var payload = Assert.Single(ClusterEventCodec.Pack(events)).Text;
+
+        Assert.True(ClusterEventCodec.TryUnpack(payload, out var back, out var problem), problem);
+        Assert.Equal(events, back);
+        // The wire, written out (part B2 of docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §4.4).
+        Assert.Equal("""{"v":1,"e":[{"t":"player.restricted","p":42},{"t":"player.locked","p":7}]}""", payload);
+    }
+
+    [Fact]
     public void A_players_badges_and_a_news_item_published_come_back_as_they_were_sent()
     {
         ClusterEvent[] events = [new PlayerInboxChanged(42, UnreadMail: 3, NewNews: true), new LobbyNewsPublished(), new PlayerInboxChanged(7, UnreadMail: 0, NewNews: false)];

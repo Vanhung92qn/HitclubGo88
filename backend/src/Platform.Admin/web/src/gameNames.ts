@@ -64,6 +64,25 @@ export const GAME_NAMES: Readonly<Record<number, string>> = {
   508: 'Kỳ Lân',
 }
 
+// The families: the versions of one game (CLAUDE.md, "họ game và bản game"), and the slots by their frame — the ban dialog's "cả họ".
+export const GAME_FAMILIES: ReadonlyArray<{ name: string; games: readonly number[] }> = [
+  { name: 'Tài Xỉu', games: [100, 305, 327] },
+  { name: 'Xóc Đĩa', games: [9, 14, 306, 321, 329] },
+  { name: 'Bầu Cua', games: [12, 16, 323] },
+  { name: 'Baccarat', games: [420, 324, 328] },
+  { name: 'Rồng Hổ', games: [507, 320] },
+  { name: 'Sicbo', games: [407, 322] },
+  { name: 'Roulette', games: [427, 435] },
+  { name: 'Poker', games: [6, 426] },
+  { name: 'Volta', games: [313, 325] },
+  { name: 'Lô Đề', games: [302, 303] },
+  { name: 'Game bài', games: [1, 2, 4, 5, 7, 8, 408, 402, 422, 13] },
+  { name: 'Mini Slot', games: [199, 202, 219] },
+  { name: 'Slot lớn', games: [204, 205, 217, 218] },
+  { name: 'Slot cc30', games: [421, 418, 429, 433, 432, 411, 431, 330, 412, 333] },
+  { name: 'Khác', games: [206, 400, 404, 415, 501, 506, 508] },
+]
+
 export function gameNameOf(gameId: number | null | undefined): string {
   return gameId == null ? '—' : GAME_NAMES[gameId] ?? `Game ${gameId}`
 }

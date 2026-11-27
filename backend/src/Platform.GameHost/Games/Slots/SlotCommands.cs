@@ -56,12 +56,14 @@ internal sealed class SlotCommands(
 
     public IReadOnlyList<ZoneCommand> Declared { get; } =
     [
-        new ZoneCommand(SlotWire.Zone, SlotWire.Plugin, SlotWire.Spin, QueueClass.Ordered, Spins, RequiresLogin: true, spin),
+        new ZoneCommand(SlotWire.Zone, SlotWire.Plugin, SlotWire.Spin, QueueClass.Ordered, Spins, RequiresLogin: true, spin,
+            new ZoneStake(ZoneStake.GidOf, (game, words) => SlotFrames.SpinRefused(game, words))),
 
         // Ordered, never Foldable: a fold answers one request for all, by the number alone, and these name different games.
         new ZoneCommand(SlotWire.Zone, SlotWire.Plugin, SlotWire.Subscribe, QueueClass.Ordered, Subscriptions, RequiresLogin: true, subscribe),
         new ZoneCommand(SlotWire.Zone, SlotWire.LobbyPlugin, SlotWire.LobbySubscribe, QueueClass.Foldable, Subscriptions, RequiresLogin: true, lobby),
-        new ZoneCommand(SlotWire.Zone, SlotWire.Plugin, BigSlotWire.Trial, QueueClass.Ordered, Spins, RequiresLogin: true, trial),
+        new ZoneCommand(SlotWire.Zone, SlotWire.Plugin, BigSlotWire.Trial, QueueClass.Ordered, Spins, RequiresLogin: true, trial,
+            new ZoneStake(ZoneStake.GidOf, (game, words) => BigSlotFrames.Refused(BigSlotWire.Trial, game, words))),
         new ZoneCommand(SlotWire.Zone, SlotWire.Plugin, BigSlotWire.Gamble, QueueClass.Ordered, Gambles, RequiresLogin: true, gamble),
         new ZoneCommand(SlotWire.Zone, SlotWire.Plugin, BigSlotWire.GambleStop, QueueClass.Ordered, Gambles, RequiresLogin: true, stop),
     ];

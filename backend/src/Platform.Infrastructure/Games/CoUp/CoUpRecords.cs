@@ -58,6 +58,12 @@ public enum CoUpLeave : short
 
     /// <summary>No socket of the player watched the waiting table for a while (0064).</summary>
     Absent = 7,
+
+    /// <summary>
+    /// The admin banned the player from the game while a round was to open — a rematch, or both confirmed before the ban (part B2 of
+    /// docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §4.5): sent away, nothing taken; the other waits again.
+    /// </summary>
+    Banned = 8,
 }
 
 /// <summary>A lobby group: a stake and a clock (docs/THIET-KE-CO-UP.md §8.1, Q3).</summary>

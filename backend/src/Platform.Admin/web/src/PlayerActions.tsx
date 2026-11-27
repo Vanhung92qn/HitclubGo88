@@ -1,14 +1,17 @@
 // The player detail page's writes to an account, part B1 (docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §3; the owner, 2026-11-27, §9.0): lock
-// (until a time or for good), unlock, forced logout, a new password shown once, a new display name, closing for good. A superadmin's only;
-// each asks a reason. Styles: playerdetail.css (pd-).
+// (until a time or for good), unlock, forced logout, a new password shown once, a new display name, closing for good; part B2 (§4): a ban
+// of games — one game, several, a family at once — until a time or for good, and its lift. A superadmin's only; each asks a reason.
+// Styles: playerdetail.css (pd-).
 
 import { useState } from 'react'
 import type { ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Icon } from './icons'
+import { GAME_FAMILIES, gameNameOf } from './gameNames'
 import * as pd from './playerDetailApi'
-import type { DetailProfile } from './playerDetailApi'
+import type { DetailProfile, Restriction } from './playerDetailApi'
 
-type Kind = 'lock' | 'unlock' | 'logout' | 'password' | 'rename' | 'close'
+type Kind = 'lock' | 'unlock' | 'logout' | 'password' | 'rename' | 'close' | 'ban' | 'lift'
 
 const TITLES: Record<Kind, string> = {
   lock: 'Khoá tài khoản',
@@ -17,6 +20,8 @@ const TITLES: Record<Kind, string> = {
   password: 'Đặt lại mật khẩu',
   rename: 'Đổi tên hiển thị',
   close: 'Đóng tài khoản vĩnh viễn',
+  ban: 'Cấm chơi game',
+  lift: 'Gỡ cấm game',
 }
 
 const HINTS: Record<Kind, string> = {
@@ -26,6 +31,8 @@ const HINTS: Record<Kind, string> = {
   password: 'Máy sinh mật khẩu mới, hiện MỘT lần duy nhất ở đây để bạn báo người chơi. Mọi phiên bị chấm dứt.',
   rename: 'Tên mới: 6–15 chữ thường không dấu hoặc số, chưa ai dùng, khác tên đăng nhập. Mọi phiên bị chấm dứt để tên mới hiện ngay.',
   close: 'Khoá vĩnh viễn và ẩn khỏi bảng xếp hạng, danh sách. Không mở lại được từ trang này. Tiền trong ví giữ nguyên.',
+  ban: 'Người chơi không cược, quay, ngồi bàn, mua vé được ở các game đã chọn. Ván đang chơi kết thúc bình thường (máy đánh hộ nếu cần); từ ván sau bị loại, tiền ví bàn / phiên về ví. Đăng nhập và các game khác vẫn bình thường.',
+  lift: 'Người chơi chơi lại được các game đã chọn ngay (≤ 2 giây).',
 }
 
 // The admin host's refusals (AdminPlayerAccountEndpoints) in the page's words.
@@ -38,6 +45,8 @@ const ERRORS: Record<string, string> = {
   not_found: 'Không có người chơi này.',
   closed: 'Tài khoản đã đóng vĩnh viễn.',
   not_locked: 'Tài khoản đang không bị khoá.',
+  bad_games: 'Chọn ít nhất một game (tối đa 64).',
+  not_banned: 'Người chơi đang không bị cấm các game này.',
   forbidden: 'Chỉ superadmin được làm thao tác này.',
   csrf: 'Phiên làm việc hết hạn bảo vệ, tải lại trang.',
 }
@@ -54,10 +63,16 @@ const SPANS: ReadonlyArray<{ hours: number; name: string }> = [
   { hours: -1, name: 'Chọn giờ' },
 ]
 
-export function AccountActions({ profile, onDone, onExpired }: { profile: DetailProfile; onDone: () => void; onExpired: () => void }): ReactNode {
+export function AccountActions({ profile, restrictions, onDone, onExpired }: {
+  profile: DetailProfile
+  restrictions: Restriction[]
+  onDone: () => void
+  onExpired: () => void
+}): ReactNode {
   const [open, setOpen] = useState<Kind | null>(null)
   const closed = profile.status === 3
   const locked = profile.status === 2
+  const banned = restrictions.filter((r) => r.what === 2 && r.inForce && r.gameId != null).map((r) => r.gameId as number)
   if (profile.kind !== 1) {
     return null
   }
@@ -69,28 +84,35 @@ export function AccountActions({ profile, onDone, onExpired }: { profile: Detail
       {!closed ? <button type="button" className="btn" onClick={() => setOpen('logout')}><Icon name="logout" /> Đăng xuất</button> : null}
       {!closed ? <button type="button" className="btn" onClick={() => setOpen('password')}><Icon name="key" /> Đặt lại mật khẩu</button> : null}
       {!closed ? <button type="button" className="btn" onClick={() => setOpen('rename')}><Icon name="pencil" /> Đổi tên</button> : null}
+      {!closed ? <button type="button" className="btn pd-danger ghost" onClick={() => setOpen('ban')}><Icon name="dice" /> Cấm game</button> : null}
+      {banned.length > 0 ? <button type="button" className="btn pd-ok" onClick={() => setOpen('lift')}><Icon name="dice" /> Gỡ cấm game</button> : null}
       {!closed ? <button type="button" className="btn pd-danger ghost" onClick={() => setOpen('close')}>Đóng vĩnh viễn</button> : null}
-      {open ? (
+      {/* On document.body: the hero moves (a transform), and a fixed box inside it is fixed to the hero, cut by its edges. */}
+      {open ? createPortal(
         <ActionDialog
           kind={open}
           profile={profile}
+          banned={banned}
           onClose={(changed) => {
             setOpen(null)
             if (changed) onDone()
           }}
           onExpired={onExpired}
-        />
+        />,
+        document.body,
       ) : null}
     </>
   )
 }
 
-function ActionDialog({ kind, profile, onClose, onExpired }: {
+function ActionDialog({ kind, profile, banned, onClose, onExpired }: {
   kind: Kind
   profile: DetailProfile
+  banned: number[]
   onClose: (changed: boolean) => void
   onExpired: () => void
 }): ReactNode {
+  const [games, setGames] = useState<ReadonlySet<number>>(() => new Set(kind === 'lift' ? banned : []))
   const [reason, setReason] = useState('')
   const [hours, setHours] = useState(24)
   const [chosen, setChosen] = useState('')
@@ -109,8 +131,13 @@ function ActionDialog({ kind, profile, onClose, onExpired }: {
       return
     }
 
+    if ((kind === 'ban' || kind === 'lift') && games.size === 0) {
+      setError(ERRORS.bad_games)
+      return
+    }
+
     let until: string | null = null
-    if (kind === 'lock' && hours !== 0) {
+    if ((kind === 'lock' || kind === 'ban') && hours !== 0) {
       const at = hours > 0 ? new Date(Date.now() + hours * 3_600_000) : new Date(chosen)
       if (Number.isNaN(at.getTime()) || at.getTime() <= Date.now()) {
         setError(ERRORS.bad_until)
@@ -125,7 +152,9 @@ function ActionDialog({ kind, profile, onClose, onExpired }: {
         : kind === 'logout' ? await pd.logoutPlayer(profile.id, why)
           : kind === 'password' ? await pd.resetPassword(profile.id, why)
             : kind === 'rename' ? await pd.renamePlayer(profile.id, name, why)
-              : await pd.closePlayer(profile.id, why, confirm)
+              : kind === 'ban' ? await pd.banGames(profile.id, [...games], until, why)
+                : kind === 'lift' ? await pd.liftGameBans(profile.id, [...games], why)
+                  : await pd.closePlayer(profile.id, why, confirm)
     setBusy(false)
     if (result.ok) {
       if (kind === 'password' && result.value.password) {
@@ -140,7 +169,22 @@ function ActionDialog({ kind, profile, onClose, onExpired }: {
     }
   }
 
-  const danger = kind === 'lock' || kind === 'close'
+  const danger = kind === 'lock' || kind === 'close' || kind === 'ban'
+  const toggle = (game: number) => setGames((was) => {
+    const next = new Set(was)
+    if (next.has(game)) next.delete(game)
+    else next.add(game)
+    return next
+  })
+  const toggleFamily = (family: readonly number[]) => setGames((was) => {
+    const next = new Set(was)
+    const all = family.every((g) => next.has(g))
+    for (const g of family) {
+      if (all) next.delete(g)
+      else next.add(g)
+    }
+    return next
+  })
   return (
     <div className="pd-back-drop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy && !password) onClose(false) }}>
       <div className={`pd-modal${danger ? ' danger' : ''}`} role="dialog" aria-modal="true" aria-labelledby="pd-modal-title">
@@ -163,7 +207,42 @@ function ActionDialog({ kind, profile, onClose, onExpired }: {
         ) : (
           <>
             <p className="pd-modal-hint">{HINTS[kind]}</p>
-            {kind === 'lock' ? (
+            {kind === 'ban' ? (
+              <div className="pd-field">
+                <span>Game ({games.size} đã chọn) — bấm tên họ để chọn cả họ</span>
+                <div className="pd-games">
+                  {GAME_FAMILIES.map((family) => (
+                    <div key={family.name} className="pd-family">
+                      <button
+                        type="button"
+                        className={`pd-family-name${family.games.every((g) => games.has(g)) ? ' on' : ''}`}
+                        onClick={() => toggleFamily(family.games)}
+                      >
+                        {family.name}
+                      </button>
+                      <div className="pd-spans">
+                        {family.games.map((g) => (
+                          <button key={g} type="button" className={games.has(g) ? 'on' : ''} onClick={() => toggle(g)}>
+                            {gameNameOf(g)}{banned.includes(g) ? ' · đang cấm' : ''}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+            {kind === 'lift' ? (
+              <div className="pd-field">
+                <span>Game đang bị cấm</span>
+                <div className="pd-spans">
+                  {banned.map((g) => (
+                    <button key={g} type="button" className={games.has(g) ? 'on' : ''} onClick={() => toggle(g)}>{gameNameOf(g)}</button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+            {kind === 'lock' || kind === 'ban' ? (
               <div className="pd-field">
                 <span>Thời hạn</span>
                 <div className="pd-spans">
@@ -196,7 +275,8 @@ function ActionDialog({ kind, profile, onClose, onExpired }: {
               <button
                 type="button"
                 className={`btn ${danger ? 'pd-danger-solid' : 'pd-cta'}`}
-                disabled={busy || (kind === 'close' && confirm.trim() !== profile.username) || (kind === 'rename' && name.trim().length === 0)}
+                disabled={busy || (kind === 'close' && confirm.trim() !== profile.username) || (kind === 'rename' && name.trim().length === 0)
+                  || ((kind === 'ban' || kind === 'lift') && games.size === 0)}
                 onClick={() => void submit()}
               >
                 {busy ? 'Đang làm…' : TITLES[kind]}
@@ -215,7 +295,7 @@ export function restrictionChip(r: pd.Restriction): string {
   switch (r.what) {
     case 1: return until ? `Khoá tới ${until}` : 'Khoá vĩnh viễn'
     case 4: return 'Đã đóng vĩnh viễn'
-    case 2: return until ? `Cấm game tới ${until}` : 'Cấm game'
+    case 2: return until ? `Cấm ${gameNameOf(r.gameId)} tới ${until}` : `Cấm ${gameNameOf(r.gameId)}`
     case 3: return until ? `Cấm chat tới ${until}` : 'Cấm chat'
     default: return 'Hạn chế'
   }

@@ -597,6 +597,14 @@ internal sealed partial class TableActor
                     TableLog.StrandedStack(_logger, TableId, seat.PlayerId, seat.Place);
                     RemoveSeat(seat, TableWords.StrandedStack);
                     break;
+                case SeatHoldFault.GameBanned:
+                    // The admin banned the player from the game (part B2 §4.3): dealt no round from now; the host's words if it read
+                    // the ban already (its time), else — not read yet, or not read lately — the words for good.
+                    _metrics.HoldRefused("game banned");
+                    RemoveSeat(seat, _gameRefusal(seat.PlayerId, _game.GameId) is { } words && words != Platform.Core.Identity.IdentityMessages.Busy
+                        ? words
+                        : Platform.Core.Identity.IdentityMessages.GameBanned);
+                    break;
                 default:
                     _metrics.HoldRefused("login not live");
                     RemoveSeat(seat, TableWords.Busy);

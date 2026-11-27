@@ -194,6 +194,36 @@ public sealed class LoDeSieuTocRestTests(PostgresFixture fixture)
         Assert.Equal("75,07", await db.ScalarAsync<string>($"SELECT array_to_string(numbers, ',') FROM game.lode_ticket WHERE draw_id = {draw.Id}"));
     }
 
+    /// <summary>Gate G7 (part B2 of docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md): a person the admin banned from the game buys no ticket — the page's msg is the ban's words.</summary>
+    [Fact]
+    public async Task An_order_of_a_person_banned_from_the_game_is_refused_with_the_words_and_sells_nothing()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await LoDeWorld.CreateAsync(db, Ct);
+        var identity = new TokenIdentity();
+        var player = await world.Players.PlayerAsync(100_000, Ct);
+        var store = new FakeRestrictionStore();
+        store.Ban(player.Id, LoDeSieuTocOptions.GameId);
+        var time = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(DateTimeOffset.UtcNow);
+        var restrictions = new PlayerRestrictions(
+            store, new DatabaseWork(null!, time, new DatabaseGate(RealtimeMetrics.Unread, time)), null!, time,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<PlayerRestrictions>.Instance, []);
+        await restrictions.ReadAsync(Ct);
+        await using var app = await StartAsync(db, identity, restrictions: restrictions);
+        using var client = app.GetTestClient();
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var draw = await world.OpenAsync(lease, LoDeWorld.Plan(754, "60"), Ct);
+
+        var (status, body) = await PostAsync(
+            client, identity.TokenOf(player), "/lodesieutoc/order/60",
+            """{"amount":"54000","category_id":1,"numbers":["75","07"],"amount_one":"1000","times":"20261028-0754"}""");
+
+        Assert.Equal(HttpStatusCode.Forbidden, status);
+        Assert.Equal($$"""{"success":false,"msg":"{{Platform.Core.Identity.IdentityMessages.GameBanned}}"}""", body);
+        Assert.Equal(100_000, await world.BalanceAsync(player.Main, Ct));
+        Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.lode_ticket WHERE draw_id = {draw.Id}"));
+    }
+
     [Fact]
     public async Task A_refused_order_is_answered_the_client_s_own_words_and_writes_nothing()
     {
@@ -470,7 +500,7 @@ public sealed class LoDeSieuTocRestTests(PostgresFixture fixture)
     /// database door, the family's stores, the switches), an identity that knows the tokens it handed out, no driver.
     /// </summary>
     /// <param name="racingReserve">When above 0, the virtual top is on and the crowd's names are split (Crowd:Uses) for that many names, 303's top racing twenty of them a day.</param>
-    private static async Task<WebApplication> StartAsync(TestDatabase db, IIdentityService identity, int racingReserve = 0)
+    private static async Task<WebApplication> StartAsync(TestDatabase db, IIdentityService identity, int racingReserve = 0, PlayerRestrictions? restrictions = null)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseTestServer();
@@ -490,6 +520,11 @@ public sealed class LoDeSieuTocRestTests(PostgresFixture fixture)
             .AddSingleton<LoDeHistoryStore>()
             .AddSingleton<IGameSwitches>(new GameSwitchStore(db.App))
             .AddSingleton(LoDeSieuTocOptions.Production);
+        if (restrictions is not null)
+        {
+            builder.Services.AddSingleton(restrictions);
+        }
+
         if (racingReserve > 0)
         {
             // As LoDeSieuTocHosting registers them: the bots' options, the crowd names' split and 303's virtual top.

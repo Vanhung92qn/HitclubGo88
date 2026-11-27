@@ -157,7 +157,11 @@ internal enum HouseLeave
 /// — and who answers. Never folded, never deduplicated (§4): a page that sends one per gate, <c>v: 0</c> included, is
 /// answered for each.
 /// </summary>
-internal sealed record HouseRoomCommand(long Command, QueueClass Queue, RequestBudget? Budget, IHouseRoomCommandHandler Handler);
+/// <param name="Stakes">
+/// A bet: refused, with its words, for a person the admin banned from the game (part B2, gate G3). The moves of a round already bet on
+/// (hit, stand, double, insurance) stake nothing new here: the round ends as it would (the owner's Q5).
+/// </param>
+internal sealed record HouseRoomCommand(long Command, QueueClass Queue, RequestBudget? Budget, IHouseRoomCommandHandler Handler, bool Stakes = false);
 
 /// <summary>A house room command's handler: on the socket's work loop, in the command's turn, for the socket's binding.</summary>
 internal interface IHouseRoomCommandHandler

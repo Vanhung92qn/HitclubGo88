@@ -51,6 +51,9 @@ function psql(sql) {
   return run.stdout.trim();
 }
 
+// Gone from the page (the page reads again after a write): waited for, never counted at once.
+const gone = (locator, timeout = STEP_MS) => locator.first().waitFor({ state: 'detached', timeout }).then(() => true, () => false);
+
 const shown = (locator, timeout = STEP_MS) => locator.first().waitFor({ timeout }).then(() => true, () => false);
 const vnd = (n) => Number(n).toLocaleString('vi-VN');
 
@@ -161,15 +164,29 @@ async function run(page, dir) {
   step('a new name shows at once', await shown(hero.locator('.pd-name', { hasText: 'pdrenamed1' }))
     && psql(`SELECT display_name FROM identity.player WHERE id = ${id}`) === 'pdrenamed1');
 
+  // ---- Part B2 (§4): a ban of the family of Bầu Cua at once, then its lift, each checked in the database.
+  const inForce = () => psql(`SELECT count(*) FROM identity.player_restriction WHERE player_id = ${id} AND what = 2 AND lifted_at IS NULL`);
+  await act('button:has-text("Cấm game")', async () => {
+    await modal.locator('.pd-family-name', { hasText: 'Bầu Cua' }).click();
+    await modal.locator('.pd-spans button', { hasText: '1 ngày' }).click();
+    await page.screenshot({ path: path.join(dir, 'player-detail-ban-dialog.png') });
+  });
+  step('a ban of the family of Bầu Cua: its chips, three rows in force, its logins untouched',
+    await shown(hero.locator('.pd-ban', { hasText: 'Cấm Bầu Cua Lộc Thú tới' })) && inForce() === '3'
+      && psql(`SELECT string_agg(game_id::text, ',' ORDER BY game_id) FROM identity.player_restriction WHERE player_id = ${id} AND what = 2 AND lifted_at IS NULL`) === '12,16,323');
+  await act('button:has-text("Gỡ cấm game")');
+  step('the lift of all three: no chip, nothing in force',
+    await gone(hero.locator('.pd-ban', { hasText: 'Cấm ' })) && inForce() === '0');
+
   await tabs.locator('.pd-tabbar button', { hasText: 'Hạn chế' }).click();
   step('the restrictions tab keeps the lock, lifted', await shown(tabs.locator('tbody tr', { hasText: 'Khoá tài khoản' }))
     && await shown(tabs.locator('tbody tr', { hasText: 'gỡ lúc' })));
 
-  await act('button.pd-danger.ghost', () => modal.locator('.pd-field input').last().fill(player));
+  await act('button.pd-danger.ghost:has-text("Đóng vĩnh viễn")', () => modal.locator('.pd-field input').last().fill(player));
   step('a closing for good: closed, its chip, status 3', await shown(hero.locator('.pill', { hasText: 'Đã đóng' }))
     && await shown(hero.locator('.pd-ban', { hasText: 'Đã đóng vĩnh viễn' })) && psql(`SELECT status FROM identity.player WHERE id = ${id}`) === '3');
   await page.screenshot({ path: path.join(dir, 'player-detail-closed-1280.png'), fullPage: true });
-  step('five acts audited (lock, unlock, password, name, closing)', psql(`SELECT count(*) FROM audit.event WHERE target = 'player:${id}' AND action IN ('player.lock', 'player.unlock', 'player.password.reset', 'player.rename', 'player.close')`) === '5');
+  step('seven acts audited (lock, unlock, password, name, a ban, its lift, closing)', psql(`SELECT count(*) FROM audit.event WHERE target = 'player:${id}' AND action IN ('player.lock', 'player.unlock', 'player.password.reset', 'player.rename', 'player.game.ban', 'player.game.lift', 'player.close')`) === '7');
 
   // ---- Back to the list: a closed account leaves it, and comes back when asked for by its status.
   await page.locator('.pd-back').first().click();

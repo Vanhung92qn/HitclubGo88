@@ -126,6 +126,12 @@ internal sealed partial class SocketSession : IHouseRoomSocket
             return _connection.Reply(codec, TableFrames.JoinRefused(TableWords.Busy));
         }
 
+        // Banned from this game by the admin (part B2, gate G3): refused with its words, the binding the socket has untouched.
+        if (_restrictions?.Refusal(session.PlayerId, (int)game.GameId) is { } banned)
+        {
+            return _connection.Reply(codec, TableFrames.JoinRefused(banned));
+        }
+
         // One binding at the most: the one the socket has goes first, through its own leave (§3). Refused, it stays bound —
         // and the page that asked for this room reads why. The same room again is a join back, not a move: nothing to leave.
         if (_room is { } seat)
@@ -224,6 +230,12 @@ internal sealed partial class SocketSession : IHouseRoomSocket
             && session.PlayerId == house.Binding.PlayerId)
         {
             var request = new HouseRoomRequest(session, house.Binding, (JsonObject)work.Items[3]!, work.Codec, _connection, logger, work.ReadAt);
+            // A bet at a room the player sat in before the admin banned it from the game (gate G3): refused with its words, a toast.
+            if (command.Stakes && _restrictions?.Refusal(session.PlayerId, (int)house.Game.GameId) is { } banned)
+            {
+                return _connection.Reply(work.Codec, TableFrames.Error(banned));
+            }
+
             if (command.Budget is not { } budget || _playerBudgets.TryTake(budget, session.PlayerId))
             {
                 _metrics.RoomCommand(RoomCommandOutcome.Passed);

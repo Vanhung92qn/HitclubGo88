@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Games.Chan;
@@ -19,6 +20,30 @@ internal sealed class ChanGame(ChanServices services, ILoggerFactory loggers) : 
     private readonly ILogger _logger = loggers.CreateLogger<ChanSession>();
 
     public string ServiceId => ChanWire.ServiceId;
+
+    /// <inheritdoc />
+    public short GameId => ChanHosting.GameId;
+
+    /// <summary>
+    /// A sitting (a group, quick join, a new table, a code, an invite) and play again: refused to a person banned from the game (part B2, Q5).
+    /// Every other request goes on — a round's moves, its win and its call; a ready (the start takes a banned person's mark back).
+    /// </summary>
+    public static readonly FrozenSet<string> StakeRequests = new[]
+    {
+        ChanWire.JoinGroup,
+        ChanWire.QuickJoin,
+        ChanWire.CreateTable,
+        ChanWire.JoinWithCode,
+        ChanWire.PlayAgain,
+        ChanWire.JoinWithInvite,
+    }.ToFrozenSet(StringComparer.Ordinal);
+
+    /// <inheritdoc />
+    public IReadOnlySet<string> Stakes => StakeRequests;
+
+    /// <summary>Chắn's own "closed for maintenance" (ep 0099).</summary>
+    public void RefuseBanned(Cc30Session socket, string? commandId, string words) =>
+        socket.SendPrivate(ChanWire.Error, ChanWire.ErrorFrame(ChanWire.ServerMaintain, commandId), ChanWire.ServiceId);
 
     public ICc30Seat Seat(Cc30Session socket) => new ChanSession(socket, services, _logger);
 

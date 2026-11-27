@@ -184,6 +184,13 @@ internal sealed class BaccaratLongBaoSeat(C5LiveSocket socket, BaccaratLongBaoGa
         }
 
         var answer = await game.Desk.BetAsync(game.GameId, socket.PlayerId, socket.LoginId, lines, stop);
+        if (answer.Banned is { } banned)
+        {
+            // Banned from this game by the admin (part B2, gate G5): its words, nothing sent.
+            socket.Send(BaccaratLongBaoFrames.Refused(banned));
+            return;
+        }
+
         if (answer.NoRound)
         {
             socket.Send(BaccaratLongBaoFrames.Refused(BaccaratLiveSeat.RefusalWords(LiveBetRefusal.RoundClosed)));
@@ -228,6 +235,12 @@ internal sealed class BaccaratLongBaoSeat(C5LiveSocket socket, BaccaratLongBaoGa
         }
 
         var answer = await game.Desk.TipAsync(game.GameId, socket.Session, amount, stop);
+        if (answer.Banned is { } banned)
+        {
+            socket.Send(BaccaratLongBaoFrames.Refused(banned));
+            return;
+        }
+
         switch (answer.Fate)
         {
             case LiveTipFate.Refused:

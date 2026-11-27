@@ -48,6 +48,13 @@ public sealed record LoginsEnded(IReadOnlyList<long> LoginIds, LoginEnd Reason) 
 public sealed record PlayerLocked(long PlayerId) : ClusterEvent;
 
 /// <summary>
+/// <c>player.restricted</c>: an admin set or lifted a restriction of this player other than a lock (a game ban, part B2 of
+/// docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §4.4): every host reads its restrictions again at once, and a socket of a game it is now banned
+/// from closes. Lost, the host's two-second read finds it all the same.
+/// </summary>
+public sealed record PlayerRestricted(long PlayerId) : ClusterEvent;
+
+/// <summary>
 /// <c>player.balance</c>: a player's balances as the ledger held them after a transaction (the worker's outbox consumer,
 /// docs/THIET-KE-P4.md §4.6). A receiver shows them only when newer than what it showed
 /// (<see cref="PlayerBalances.IsNewerThan"/>): one arriving late, or twice, never moves a balance back.

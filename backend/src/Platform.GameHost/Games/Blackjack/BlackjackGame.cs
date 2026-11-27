@@ -70,8 +70,8 @@ internal sealed class BlackjackGame : IHouseRoomGame
         ];
         Commands =
         [
-            new(BlackjackWire.Bet, QueueClass.Ordered, Bets, new BlackjackBetCommand(narrator, store, database, Pair: false)),
-            new(BlackjackWire.BetPair, QueueClass.Ordered, Bets, new BlackjackBetCommand(narrator, store, database, Pair: true)),
+            new(BlackjackWire.Bet, QueueClass.Ordered, Bets, new BlackjackBetCommand(narrator, store, database, Pair: false), Stakes: true),
+            new(BlackjackWire.BetPair, QueueClass.Ordered, Bets, new BlackjackBetCommand(narrator, store, database, Pair: true), Stakes: true),
             Move(BlackjackWire.TakeEvenMoney, MoveKind.EvenMoney, random),
             Move(BlackjackWire.Insurance, MoveKind.Insurance, random),
             Move(BlackjackWire.Surrender, MoveKind.Surrender, random),

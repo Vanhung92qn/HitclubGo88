@@ -145,6 +145,7 @@ internal sealed partial class SocketSession(
     private readonly TickerBoard _ticker = services.Ticker;
     private readonly BadgeQueue _badgeAsks = services.BadgeAsks;
     private readonly PlayerBudgets _playerBudgets = services.PlayerBudgets;
+    private readonly PlayerRestrictions? _restrictions = services.Restrictions;
 
     // Written by the read loop, by kicks (the bus, the sweep, a registration meeting a tombstone) and by pushes (the bus).
     private readonly Channel<Work> _work = Channel.CreateBounded<Work>(
@@ -808,6 +809,13 @@ internal sealed partial class SocketSession(
             return command.Handler is IZoneCommandRefusal refusal
                 ? refusal.Refuse(new ZoneRequest(session, (JsonObject)items[3]!, codec, _connection, logger, lobby, watches, ServerId: ServerId), Unserved.OverBudget)
                 : null;
+        }
+
+        // The admin's ban of this person from the game the command stakes on (part B2, gate G1): refused in the command's own frame.
+        if (command.Stake is { } stake && session is not null && stake.GameOf((JsonObject)items[3]!) is { } game
+            && _restrictions?.Refusal(session.PlayerId, game) is { } banned)
+        {
+            return _connection.Reply(codec, stake.Refusal(game, banned));
         }
 
         return await command.Handler.HandleAsync(

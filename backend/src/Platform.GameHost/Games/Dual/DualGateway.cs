@@ -79,7 +79,9 @@ internal sealed partial class DualGateway
                     command.Queue,
                     command.Budget,
                     command.RequiresLogin,
-                    command.Handler is IZoneCommandRefusal ? new GuardedRefusal(scope, command.Handler) : new Guarded(scope, command.Handler)));
+                    command.Handler is IZoneCommandRefusal ? new GuardedRefusal(scope, command.Handler) : new Guarded(scope, command.Handler),
+                    // A bet (part B2, gate G1): the game is the scope's, its refusal the Dual error frame every game of the socket shows.
+                    command.Stakes ? new ZoneStake(_ => (int)scope.GameId, (game, words) => DualFrames.Error(game, words)) : null));
             }
         }
 

@@ -187,6 +187,9 @@ public sealed class TableHostSocketTests
 
         public DealingSource Dealing { get; } = new();
 
+        public FakeRestrictionStore Restrictions { get; } = new();
+
+
         public RoomIdentity Identity { get; } = new();
 
         public RoomLedger Ledger { get; }
@@ -277,6 +280,7 @@ public sealed class TableHostSocketTests
             builder.ConfigureServices(services =>
             {
                 services.AddSingleton<IIdentityService>(Identity);
+                services.AddSingleton<Platform.Infrastructure.Identity.IPlayerRestrictionStore>(Restrictions);
                 services.AddSingleton<ILedgerAccounts>(Ledger);
                 services.AddSingleton<Platform.Infrastructure.Lobby.ILobbyBadges>(new NoLobbyBadges());
                 services.AddSingleton<TimeProvider>(Clock);

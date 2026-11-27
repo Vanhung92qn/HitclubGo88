@@ -3749,6 +3749,9 @@ public sealed partial class SocketProtocolTests
 
         public FakeTimeProvider Clock { get; } = new(DateTimeOffset.UtcNow);
 
+        public FakeRestrictionStore Restrictions { get; } = new();
+
+
         public FakeIdentity Identity { get; }
 
         /// <param name="settings">Configuration on top of the defaults, as the environment of a deployed host would set.</param>
@@ -3850,6 +3853,7 @@ public sealed partial class SocketProtocolTests
             builder.ConfigureServices(services =>
             {
                 services.AddSingleton<IIdentityService>(Identity);
+                services.AddSingleton<Platform.Infrastructure.Identity.IPlayerRestrictionStore>(Restrictions);
                 services.AddSingleton<ILedgerAccounts>(Ledger);
                 services.AddSingleton<Platform.Infrastructure.Lobby.ILobbyBadges>(Badges);
                 services.AddSingleton<TimeProvider>(Clock);

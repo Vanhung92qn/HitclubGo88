@@ -79,6 +79,9 @@ internal sealed class RoomHost : WebApplicationFactory<Program>
     /// <summary>The games' switches as the house games read them: none has a row until the test sets one.</summary>
     public ScriptedSwitches Switches { get; } = new();
 
+    public FakeRestrictionStore Restrictions { get; } = new();
+
+
     public RoomIdentity Identity { get; } = new();
 
     public RoomLedger Ledger { get; }
@@ -281,6 +284,7 @@ internal sealed class RoomHost : WebApplicationFactory<Program>
         builder.ConfigureServices(services =>
         {
             services.AddSingleton<IIdentityService>(Identity);
+            services.AddSingleton<Platform.Infrastructure.Identity.IPlayerRestrictionStore>(Restrictions);
             services.AddSingleton<ILedgerAccounts>(Ledger);
             services.AddSingleton<Platform.Infrastructure.Lobby.ILobbyBadges>(new NoLobbyBadges());
             services.AddSingleton<TimeProvider>(Clock);

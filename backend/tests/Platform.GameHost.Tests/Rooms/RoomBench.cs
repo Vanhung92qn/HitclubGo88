@@ -44,12 +44,16 @@ internal sealed class TableBench : IAsyncDisposable
             ChatLine = Platform.GameHost.Games.TaiXiu.TaiXiuChatCommand.Line,
         };
         Directory = new TableDirectory(TableWorld.Host, games ?? [new LowCardPays(), new TakeTurns()], services);
-        Rooms = new TableRooms(Directory, Book, Writes, ReadySlots.Contains, clock, TablePolicy.Default, Metrics, Log);
+        // The admin's game bans as a test gives them (gate G2): asked at each sit, through the property, so a host's reader can be given later.
+        Rooms = new TableRooms(Directory, Book, Writes, ReadySlots.Contains, clock, TablePolicy.Default, Metrics, Log, (player, game) => GameRefusal?.Invoke(player, game));
         _ = tableClock.RunAsync(_stop.Token);
         _ = Ids.RunAsync(_stop.Token);
     }
 
     public StagedClock Clock { get; }
+
+    /// <summary>What the bench's sit asks of the admin's game bans (gate G2): nobody banned unless a test says.</summary>
+    public Func<long, int, string?>? GameRefusal { get; set; }
 
     public FakeTableStore Store { get; }
 

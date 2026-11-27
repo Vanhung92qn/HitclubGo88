@@ -30,6 +30,9 @@ internal sealed class KenoGame(KenoServices services, ILoggerFactory loggers) : 
 
     public string ServiceId => KenoWire.ServiceId;
 
+    /// <inheritdoc />
+    public short GameId => services.Options.GameId;
+
     public ICc30Seat Seat(Cc30Session socket) => new KenoSession(socket, services, _logger);
 
     public void Offer(PlayerBalances balances) => services.Room.Offer(balances);

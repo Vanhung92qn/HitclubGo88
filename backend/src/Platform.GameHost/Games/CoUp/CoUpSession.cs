@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Games.CoUp;
@@ -19,6 +20,29 @@ internal sealed class CoUpGame(CoUpServices services, ILoggerFactory loggers) : 
     private readonly ILogger _logger = loggers.CreateLogger<CoUpSession>();
 
     public string ServiceId => CoUpWire.ServiceId;
+
+    /// <inheritdoc />
+    public short GameId => CoUpHosting.GameId;
+
+    /// <summary>
+    /// A sitting (a group, quick join, a new table, a code) and a rematch: refused to a person banned from the game (part B2, Q5).
+    /// Every other request goes on — a game's moves, a draw, a resign; a ready (the start refuses a banned person).
+    /// </summary>
+    public static readonly FrozenSet<string> StakeRequests = new[]
+    {
+        CoUpWire.JoinGroup,
+        CoUpWire.QuickJoin,
+        CoUpWire.CreateTable,
+        CoUpWire.JoinByCode,
+        CoUpWire.Rematch,
+    }.ToFrozenSet(StringComparer.Ordinal);
+
+    /// <inheritdoc />
+    public IReadOnlySet<string> Stakes => StakeRequests;
+
+    /// <summary>Cờ Úp's own "closed for maintenance" (error-pushed).</summary>
+    public void RefuseBanned(Cc30Session socket, string? commandId, string words) =>
+        socket.SendPrivate(CoUpWire.Error, CoUpFrames.Error(CoUpWire.Maintain, commandId), CoUpWire.ServiceId);
 
     public ICc30Seat Seat(Cc30Session socket) => new CoUpSession(socket, services, _logger);
 

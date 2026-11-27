@@ -78,7 +78,22 @@ internal sealed record ZoneCommand(
     QueueClass Queue,
     RequestBudget? Budget,
     bool RequiresLogin,
-    IZoneCommandHandler Handler);
+    IZoneCommandHandler Handler,
+    ZoneStake? Stake = null);
+
+/// <summary>
+/// What a command that puts a person's money in play for a game declares (part B2 of docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md, gate G1): which
+/// game its body names, and the frame that tells its refusal. A person the admin banned from that game is refused before the handler — a
+/// bet, a spin, a session opened, a table found. A command that goes on with what is already in play (a cash-out, a stop, a guess, a
+/// gamble's collect) declares none: the round already taken ends as it would (the owner's Q5).
+/// </summary>
+/// <param name="GameOf">The game the body names; null for none (the handler answers as it does).</param>
+/// <param name="Refusal">The frame of a refusal with these words, for this game.</param>
+internal sealed record ZoneStake(Func<JsonObject, int?> GameOf, Func<int, string, JsonArray> Refusal)
+{
+    /// <summary>The game a body's <c>gid</c> names (a slot, a lobby tile).</summary>
+    public static int? GidOf(JsonObject body) => FrameValues.TryInteger(body["gid"], out var game) && game is > 0 and <= short.MaxValue ? (int)game : null;
+}
 
 internal interface IZoneCommandHandler
 {
@@ -288,7 +303,9 @@ internal sealed class ZoneCommands
             QueueClass.Ordered,
             TableTileCommand.Budget,
             RequiresLogin: true,
-            ForHouses(command, new TableTileCommand(tables, command), houses, houseGames));
+            ForHouses(command, new TableTileCommand(tables, command), houses, houseGames),
+            // A table found to play at (a card table's, a house game's): a banned person is told at once, the overlay down (it has no deadline).
+            new ZoneStake(ZoneStake.GidOf, (_, words) => ServerFrames.NoTable(command, words)));
 
     /// <summary>The lobby's own handler of <paramref name="command"/>, or — on a host with house games — the dispatch in front of it.</summary>
     private static IZoneCommandHandler ForHouses(long command, IZoneCommandHandler lobby, HouseRooms? houses, IReadOnlySet<long>? houseGames) =>

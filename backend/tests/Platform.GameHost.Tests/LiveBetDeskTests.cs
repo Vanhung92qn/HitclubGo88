@@ -87,6 +87,44 @@ public sealed class LiveBetDeskTests(PostgresFixture fixture)
     /// A tip at the desk (live-core-3): taken with the tipper's balance after it; a second tip of the same player while the first is on its
     /// way is busy, nothing sent; an amount no tip may be, or a game whose table this host does not read, refused before any database work.
     /// </summary>
+    /// <summary>
+    /// Gate G5 (part B2 of docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md): every Live page's bet and tip comes through the desk, so a person the admin
+    /// banned from the game is refused there — the ban's words, nothing sent to the writer, no coin moved — and another bets as before.
+    /// </summary>
+    [Fact]
+    public async Task A_bet_and_a_tip_of_a_person_banned_from_the_game_are_refused_at_the_desk_and_move_nothing()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await LiveWorld.CreateAsync(db, Ct);
+        var (alice, bob) = (await world.Players.PlayerAsync(100_000, Ct), await world.Players.PlayerAsync(100_000, Ct));
+        var store = new FakeRestrictionStore();
+        store.Ban(alice.Id, GameId);
+        var time = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var restrictions = new PlayerRestrictions(
+            store, new DatabaseWork(null!, time, new DatabaseGate(RealtimeMetrics.Unread, time)), null!, time, NullLogger<PlayerRestrictions>.Instance, []);
+        await restrictions.ReadAsync(Ct);
+        var tables = new LiveTables(world.Store, world.Catalog, TimeProvider.System, NullLogger<LiveTables>.Instance);
+        await using var writer = new LiveBetWriter(world.Store, RetryJitter.None, TimeProvider.System, NullLogger<LiveBetWriter>.Instance);
+        await writer.StartAsync(Ct);
+        var desk = new LiveBetDesk(
+            tables, writer, world.Store, new LiveTipStore(db.App, db.Ledger, TimeProvider.System), new CountingChat(),
+            BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId), TimeProvider.System, NullLogger<LiveBetDesk>.Instance, restrictions);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var round = await world.OpenAsync(lease, 7, Ct);
+        await tables.ReadAllAsync(Ct);
+
+        var refused = await desk.BetAsync(GameId, alice.Id, alice.LoginId, [new LiveBetLine(A, 6_000)], Ct);
+        Assert.Equal(IdentityMessages.GameBanned, refused.Banned);
+        Assert.True(refused.NoRound);
+        var tip = await desk.TipAsync(GameId, new Session(alice.Id, alice.LoginId, $"user{alice.Id}", $"name{alice.Id}"), 10_000, Ct);
+        Assert.Equal((LiveTipFate.Refused, IdentityMessages.GameBanned), (tip.Fate, tip.Banned));
+        Assert.Equal(100_000, await world.BalanceAsync(alice.Main, Ct));
+
+        var taken = await desk.BetAsync(GameId, bob.Id, bob.LoginId, [new LiveBetLine(A, 6_000)], Ct);
+        Assert.Equal((round.Id, LiveBetFate.Taken, (string?)null), (taken.RoundId, taken.Placement.Answer!.Fate, taken.Banned));
+        Assert.Equal(bob.Id, await db.ScalarAsync<long>("SELECT DISTINCT player_id FROM game.live_bet"));
+    }
+
     [Fact]
     public async Task A_tip_at_the_desk_is_taken_once_at_a_time_a_player_and_refused_when_it_cannot_be_one()
     {

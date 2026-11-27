@@ -31,7 +31,8 @@ internal sealed class TableRooms(
     TimeProvider time,
     TablePolicy policy,
     TableMetrics metrics,
-    ILogger logger) : ITableRooms
+    ILogger logger,
+    Func<long, int, string?>? gameRefusal = null) : ITableRooms
 {
     /// <summary>
     /// How many tables one join may find closed under it, or with its place still held by a row in the database, before it
@@ -418,6 +419,12 @@ internal sealed class TableRooms(
     /// </summary>
     private async ValueTask<(PlayerStanding? Standing, string? Refusal)> ReadToSitAsync(long player, ITableGame game, long stake, int seats, CancellationToken cancellationToken)
     {
+        // Banned from this game by the admin (part B2, gate G2): no seat, no booking — before any read of the standing.
+        if (gameRefusal?.Invoke(player, game.GameId) is { } banned)
+        {
+            return (null, banned);
+        }
+
         if (await registry.ReadStandingAsync(player, cancellationToken) is not StoreAnswer<PlayerStanding>.Done { Value: var standing })
         {
             return (null, TableWords.Busy);

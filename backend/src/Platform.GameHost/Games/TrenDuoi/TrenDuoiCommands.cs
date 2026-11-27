@@ -41,7 +41,9 @@ internal sealed class TrenDuoiCommands(TrenDuoiSessionStore sessions, TrenDuoiNa
     public IReadOnlyList<ZoneCommand> Declared { get; } =
     [
         new ZoneCommand(TrenDuoiWire.Zone, TrenDuoiWire.Plugin, TrenDuoiWire.Info, QueueClass.Foldable, Infos, RequiresLogin: true, new TrenDuoiInfoCommand(narrator, logger)),
-        new ZoneCommand(TrenDuoiWire.Zone, TrenDuoiWire.Plugin, TrenDuoiWire.Start, QueueClass.Ordered, Moves, RequiresLogin: true, new TrenDuoiStartCommand(sessions, narrator, database, logger)),
+        // Only a session's start stakes: a guess and a stop go on with the session already taken (the owner's Q5).
+        new ZoneCommand(TrenDuoiWire.Zone, TrenDuoiWire.Plugin, TrenDuoiWire.Start, QueueClass.Ordered, Moves, RequiresLogin: true, new TrenDuoiStartCommand(sessions, narrator, database, logger),
+            new ZoneStake(_ => Platform.Infrastructure.Games.TrenDuoi.TrenDuoiOptions.GameId, (_, words) => TrenDuoiFrames.StartRefused(words))),
         new ZoneCommand(TrenDuoiWire.Zone, TrenDuoiWire.Plugin, TrenDuoiWire.Guess, QueueClass.Ordered, Moves, RequiresLogin: true, new TrenDuoiGuessCommand(sessions, narrator, database, logger)),
         new ZoneCommand(TrenDuoiWire.Zone, TrenDuoiWire.Plugin, TrenDuoiWire.Stop, QueueClass.Ordered, Moves, RequiresLogin: true, new TrenDuoiStopCommand(sessions, narrator, database, logger)),
     ];

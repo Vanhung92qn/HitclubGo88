@@ -29,7 +29,7 @@ internal interface IBanCaSocket
 /// colour, a desk's with its ticket (docs/THIET-KE-BAN-CA.md §3). A login that ends kicks its sockets with 3000: code 1 when
 /// another sign-in replaced it, 2 otherwise (<see cref="BanCaBus"/>).
 /// </summary>
-internal sealed partial class BanCaSockets(TimeProvider time, ILogger<BanCaSockets> logger) : IDrainParticipant, ISweptSocketBook
+internal sealed partial class BanCaSockets(TimeProvider time, ILogger<BanCaSockets> logger) : IDrainParticipant, ISweptSocketBook, IGameBanBook
 {
     private readonly Lock _lock = new();
     private readonly HashSet<IBanCaSocket> _sockets = [];
@@ -100,6 +100,15 @@ internal sealed partial class BanCaSockets(TimeProvider time, ILogger<BanCaSocke
         foreach (var socket in Of(s => loginIds.Contains(s.LoginId)))
         {
             socket.Kick(code, Closing.LoginEnded);
+        }
+    }
+
+    /// <summary>The sockets of a player the admin banned from Bắn Cá, kicked as in maintenance (part B2 §4.4): at sea, the seat is left.</summary>
+    void IGameBanBook.EndBanned(PlayerRestrictions restrictions)
+    {
+        foreach (var socket in Of(s => restrictions.IsBanned(s.PlayerId, Platform.Infrastructure.Games.BanCa.BanCaGame.GameId)))
+        {
+            socket.Kick(BanCaWire.KickCodes.Maintenance, Closing.LoginEnded);
         }
     }
 

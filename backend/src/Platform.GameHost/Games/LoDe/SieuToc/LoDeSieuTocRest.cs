@@ -236,6 +236,12 @@ internal static partial class LoDeSieuTocRest
             return OrderRefused(StatusCodes.Status401Unauthorized, LoDeAnswers.TokenRefused);
         }
 
+        // A person the admin banned from this game buys no ticket (part B2 of docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md, gate G7); the page shows msg.
+        if (Platform.GameHost.Realtime.GameGate.RefusalOf(http.RequestServices, session.PlayerId, LoDeSieuTocOptions.GameId) is { } banned)
+        {
+            return OrderRefused(StatusCodes.Status403Forbidden, banned);
+        }
+
         if (await ReadOrderAsync(http.Request, cancellationToken) is not { } asked)
         {
             return OrderRefused(StatusCodes.Status400BadRequest, "Dữ liệu không hợp lệ!");

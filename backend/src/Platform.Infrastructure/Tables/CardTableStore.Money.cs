@@ -165,7 +165,7 @@ public sealed partial class CardTableStore
         string? remembered = null;
         var gameOpen = false;
         var tableOpen = false;
-        var found = new Dictionary<int, (bool Seated, bool LoginLive)>(request.Seats.Length);
+        var found = new Dictionary<int, (bool Seated, bool LoginLive, bool MayPlay)>(request.Seats.Length);
         await using (var check = context.CreateCommand(HoldCheckSql))
         {
             check.CommandTimeout = Seconds(MoneyStatement);
@@ -186,7 +186,7 @@ public sealed partial class CardTableStore
                 remembered = await reader.IsDBNullAsync(2, cancellationToken).ConfigureAwait(false) ? null : reader.GetString(2);
                 gameOpen = reader.GetBoolean(3);
                 tableOpen = reader.GetBoolean(4);
-                found[reader.GetInt16(5)] = (reader.GetBoolean(6), reader.GetBoolean(7));
+                found[reader.GetInt16(5)] = (reader.GetBoolean(6), reader.GetBoolean(7), reader.GetBoolean(8));
             }
         }
 
@@ -225,11 +225,12 @@ public sealed partial class CardTableStore
         var refused = ImmutableArray.CreateBuilder<SeatHoldRefusal>();
         foreach (var seat in request.Seats)
         {
-            var (seated, loginLive) = found[seat.Seat];
+            var (seated, loginLive, mayPlay) = found[seat.Seat];
             var pair = accounts[seat.PlayerId];
             SeatHoldFault? fault = !seated ? SeatHoldFault.NoOpenSeat
                 : !loginLive ? SeatHoldFault.LoginNotLive
                 : balances[pair.Stack] != 0 ? SeatHoldFault.StrandedStack
+                : !mayPlay ? SeatHoldFault.GameBanned
                 : balances[pair.Main] < request.Hold ? SeatHoldFault.CannotCover
                 : null;
             if (fault is { } why)
@@ -284,7 +285,8 @@ public sealed partial class CardTableStore
     //   * the round id's ANSWER is claimed (game.card_hold_answer): nothing is claimed when the id is answered already;
     //   * the table's row is read FOR SHARE — the structural latch (docs/THIET-KE-P6.md §5.16): whoever closes the table
     //     waits for this hold, and every hold after the close finds the table closed;
-    //   * the game's switch is read HERE, in the hold's transaction, by the one condition every game uses.
+    //   * the game's switch is read HERE, in the hold's transaction, by the one condition every game uses;
+    //   * and each seat's player's ban from the game (part B2 §4.3): the one condition the hosts' gates read too.
     private static readonly string HoldCheckSql = $"""
         WITH claimed AS (
             INSERT INTO game.card_hold_answer (round_id, applied) VALUES ($1, true)
@@ -304,7 +306,8 @@ public sealed partial class CardTableStore
                v.seat,
                EXISTS (SELECT 1 FROM game.card_seat AS s
                         WHERE s.table_id = $3 AND s.seat = v.seat AND s.player_id = v.player_id AND s.left_at IS NULL),
-               live.id IS NOT NULL
+               live.id IS NOT NULL,
+               {PlayerRestrictionSql.MayPlay("v.player_id", "$2")}
           FROM unnest($7::smallint[], $8::bigint[], $9::bigint[]) AS v(seat, player_id, login_id)
           LEFT JOIN LATERAL (SELECT l.id
                                FROM identity.login AS l

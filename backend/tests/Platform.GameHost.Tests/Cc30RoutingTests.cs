@@ -85,6 +85,100 @@ public sealed class Cc30RoutingTests
         Assert.True(a.Released);
     }
 
+    /// <summary>
+    /// Gate G4 (part B2 of docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md): a player the admin banned from a game is refused at the socket's first
+    /// request of it — the game's own refusal, no seat made — and that socket may still play a game it is not banned from.
+    /// </summary>
+    [Fact]
+    public async Task A_first_request_of_a_game_the_player_is_banned_from_is_refused_by_that_game_and_makes_no_seat()
+    {
+        var (a, b) = (new FakeGame("3979", 407), new FakeGame("3971", 420));
+        var store = new FakeRestrictionStore();
+        store.Ban(7, 420);
+        var time = new FakeTimeProvider(DateTimeOffset.UnixEpoch.AddYears(56));
+        var restrictions = new Platform.GameHost.Realtime.PlayerRestrictions(
+            store, new Platform.GameHost.Realtime.DatabaseWork(null!, time, new Platform.GameHost.Realtime.DatabaseGate(Platform.GameHost.Realtime.RealtimeMetrics.Unread, time)),
+            null!, time, NullLogger<Platform.GameHost.Realtime.PlayerRestrictions>.Instance, []);
+        await restrictions.ReadAsync(TestContext.Current.CancellationToken);
+        await using var socket = Socket(time, restrictions, a, b);
+
+        await socket.SendAsync("client-join-game-request", new JsonObject { ["serviceId"] = "3971", ["token"] = Token });
+        await socket.SendAsync("client-betting-request", new JsonObject { ["serviceId"] = "3971", ["token"] = Token });
+
+        Assert.Equal([IdentityMessages.GameBanned, IdentityMessages.GameBanned], b.Refusals);
+        Assert.Equal((0, 0), (b.Seats, b.Requests.Count));
+
+        await socket.SendAsync("client-join-game-request", new JsonObject { ["serviceId"] = "3979", ["token"] = Token });
+        Assert.Equal(1, a.Seats);
+        Assert.Equal(["client-join-game-request"], a.Requests);
+    }
+
+    /// <summary>
+    /// Part B2 after review (Q5): a game that refuses its stakes itself (ICc30Game.Stakes) seats a player the admin banned from it — the
+    /// session or round already entered goes on — and refuses only those requests, each as it comes: a ban that arrives after the seat is
+    /// made is asked at the next stake. The book leaves its socket be, while it ends the socket of a game that declares none (its bets
+    /// settle alone).
+    /// </summary>
+    [Fact]
+    public async Task A_game_that_declares_its_stakes_seats_a_banned_player_refuses_only_them_and_its_socket_stays()
+    {
+        var slot = new FakeGame("9929", 421, stakes: new HashSet<string>(StringComparer.Ordinal) { "ng" });
+        var store = new FakeRestrictionStore();
+        var time = new FakeTimeProvider(DateTimeOffset.UnixEpoch.AddYears(56));
+        var sockets = new Cc30Sockets(time, NullLogger<Cc30Sockets>.Instance);
+        var restrictions = new Platform.GameHost.Realtime.PlayerRestrictions(
+            store, new Platform.GameHost.Realtime.DatabaseWork(null!, time, new Platform.GameHost.Realtime.DatabaseGate(Platform.GameHost.Realtime.RealtimeMetrics.Unread, time)),
+            null!, time, NullLogger<Platform.GameHost.Realtime.PlayerRestrictions>.Instance, [sockets]);
+        await restrictions.ReadAsync(TestContext.Current.CancellationToken);
+        await using var socket = Socket(time, restrictions, slot);
+        using var listed = sockets.Join(socket.Session);
+
+        // Seated and spinning before the ban.
+        await socket.SendAsync("jg", new JsonObject { ["sId"] = "9929", ["tkn"] = Token });
+        await socket.SendAsync("ng", new JsonObject { ["sId"] = "9929", ["tkn"] = Token });
+
+        // Banned: the book leaves the socket be; the session's next steps are served, a new paid spin is refused.
+        store.Ban(7, 421);
+        await restrictions.ReadAsync(TestContext.Current.CancellationToken);
+        await socket.SendAsync("mg", new JsonObject { ["sId"] = "9929", ["tkn"] = Token });
+        await socket.SendAsync("ng", new JsonObject { ["sId"] = "9929", ["tkn"] = Token });
+        await socket.SendAsync("glt", new JsonObject { ["sId"] = "9929", ["tkn"] = Token });
+
+        Assert.Equal(["jg", "ng", "mg", "glt"], slot.Requests);
+        Assert.Equal([IdentityMessages.GameBanned], slot.Refusals);
+        Assert.Equal(1, slot.Seats);
+        Assert.Equal(1, sockets.Count);
+
+        // A first request after the ban, on another socket: the seat is made all the same — the person comes back to what it entered.
+        await using var again = Socket(time, restrictions, slot);
+        await again.SendAsync("jg", new JsonObject { ["sId"] = "9929", ["tkn"] = Token });
+        Assert.Equal(2, slot.Seats);
+        Assert.Equal("jg", slot.Requests[^1]);
+    }
+
+    /// <summary>The book still ends the socket of a game that declares no stakes — a round game, whose bets settle without the player.</summary>
+    [Fact]
+    public async Task The_book_ends_a_banned_players_socket_at_a_game_that_declares_no_stakes()
+    {
+        var round = new FakeGame("3971", 420);
+        var store = new FakeRestrictionStore();
+        var time = new FakeTimeProvider(DateTimeOffset.UnixEpoch.AddYears(56));
+        var sockets = new Cc30Sockets(time, NullLogger<Cc30Sockets>.Instance);
+        var restrictions = new Platform.GameHost.Realtime.PlayerRestrictions(
+            store, new Platform.GameHost.Realtime.DatabaseWork(null!, time, new Platform.GameHost.Realtime.DatabaseGate(Platform.GameHost.Realtime.RealtimeMetrics.Unread, time)),
+            null!, time, NullLogger<Platform.GameHost.Realtime.PlayerRestrictions>.Instance, [sockets]);
+        await restrictions.ReadAsync(TestContext.Current.CancellationToken);
+        await using var socket = Socket(time, restrictions, round);
+        using var listed = sockets.Join(socket.Session);
+        await socket.SendAsync("client-join-game-request", new JsonObject { ["serviceId"] = "3971", ["token"] = Token });
+
+        store.Ban(7, 420);
+        await restrictions.ReadAsync(TestContext.Current.CancellationToken);
+
+        // Told as the game tells a closed game (then closed): the book's ending, the only refusal here.
+        Assert.Equal([IdentityMessages.GameBanned], round.Refusals);
+    }
+
     [Fact]
     public void Two_games_with_one_service_or_none_at_all_do_not_start()
     {
@@ -93,14 +187,15 @@ public sealed class Cc30RoutingTests
         Assert.Equal(["3979", "3971"], Cc30Hosting.Games([new FakeGame("3979"), new FakeGame("3971")]).All.Select(g => g.ServiceId));
     }
 
-    private static Harness Socket(params ICc30Game[] games)
+    private static Harness Socket(params ICc30Game[] games) => Socket(new FakeTimeProvider(DateTimeOffset.UnixEpoch.AddYears(56)), null, games);
+
+    private static Harness Socket(FakeTimeProvider time, Platform.GameHost.Realtime.PlayerRestrictions? restrictions, params ICc30Game[] games)
     {
-        var time = new FakeTimeProvider(DateTimeOffset.UnixEpoch.AddYears(56));
         var session = new Cc30Session(
             new Cc30Connection(null!, "socket-1", time, NullLogger.Instance),
             new Session(7, 1, "player7", "Player 7"),
             Token,
-            new Cc30Services(null!, null!, new Cc30Clock(time), time, null!),
+            new Cc30Services(null!, null!, new Cc30Clock(time), time, null!, restrictions),
             games,
             NullLogger.Instance);
         return new Harness(session);
@@ -134,9 +229,18 @@ public sealed class Cc30RoutingTests
         }
     }
 
-    private sealed class FakeGame(string serviceId) : ICc30Game
+    private sealed class FakeGame(string serviceId, short gameId = 9_999, IReadOnlySet<string>? stakes = null) : ICc30Game
     {
         public List<string> Requests { get; } = [];
+
+        public short GameId => gameId;
+
+        public IReadOnlySet<string>? Stakes => stakes;
+
+        /// <summary>The words of each refusal of a banned player (gate G4).</summary>
+        public List<string> Refusals { get; } = [];
+
+        public void RefuseBanned(Cc30Session socket, string? commandId, string words) => Refusals.Add(words);
 
         public int Seats { get; private set; }
 

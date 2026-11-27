@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Games.Slots;
@@ -30,6 +31,26 @@ internal sealed record Cc30SlotServices(
 internal sealed class Cc30SlotGame(ICc30Slot slot, ICc30SlotFrames frames, Cc30SlotServices services, ILogger logger) : ICc30Game
 {
     public string ServiceId => slot.ServiceId;
+
+    /// <inheritdoc />
+    public short GameId => slot.GameId;
+
+    /// <summary>The slots' own "maintenance" (error-pushed [{cd 0029, cId}]): the client leaves the game.</summary>
+    public void RefuseBanned(Cc30Session socket, string? commandId, string words) =>
+        socket.SendPrivate(Cc30SlotWire.Error, new JsonArray(new JsonObject { ["cd"] = Cc30SlotWire.Maintenance, ["cId"] = commandId ?? string.Empty }), slot.ServiceId);
+
+    /// <summary>
+    /// The paid spin, and a trial session's first spin: refused to a person banned from the game (part B2, Q5), as a closed game's (0029).
+    /// Every other request goes on — the session's later steps (fo, fg, mg, rg) and its glt.
+    /// </summary>
+    public static readonly FrozenSet<string> StakeRequests = new[]
+    {
+        Cc30SlotWire.NormalSpin,
+        Cc30SlotWire.TrialSpin,
+    }.ToFrozenSet(StringComparer.Ordinal);
+
+    /// <inheritdoc />
+    public IReadOnlySet<string> Stakes => StakeRequests;
 
     public ICc30Slot Slot => slot;
 

@@ -339,6 +339,8 @@ internal sealed partial class CoUpNarrator : BackgroundService, IAsyncDisposable
         CoUpLeave.NoMoneyToStart => CoUpWire.NotEnoughToStart,
         CoUpLeave.NoMoneyToReplay => CoUpWire.NotEnoughToReplay,
         CoUpLeave.Absent => CoUpWire.Absent,
+        // Banned from the game by the admin (part B2): the game's own "maintenance", the client back in the lobby.
+        CoUpLeave.Banned => CoUpWire.Maintain,
         _ => null,
     };
 

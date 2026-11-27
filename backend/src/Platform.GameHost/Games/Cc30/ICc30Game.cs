@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Platform.Core.Ledger;
+using Platform.Protocol.Cc30;
 
 namespace Platform.GameHost.Games.Cc30;
 
@@ -13,8 +14,28 @@ internal interface ICc30Game
     /// <summary>The client's service id (Config3979.ts:36 "3979", Config3971.ts:37 "3971"): every request names it, every message carries it.</summary>
     string ServiceId { get; }
 
+    /// <summary>The game's id (gid): what the admin bans a person from (part B2 of docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md, gate G4).</summary>
+    short GameId { get; }
+
     /// <summary>The game's part of <paramref name="socket"/>.</summary>
     ICc30Seat Seat(Cc30Session socket);
+
+    /// <summary>
+    /// The game's requests that move money from the player's wallet into a round or a table — a sitting, a bet, a paid spin (part B2 of
+    /// docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md, Q5). Declared: a person the admin banned from the game keeps a seat, so a session or a round
+    /// already entered goes on (a slot's free spins and its jackpot pick, a Cờ Úp game against the clock) and the tables are watched;
+    /// only these are refused, each as it comes. Null: the game needs nothing of the player once a bet is in (its rounds settle alone):
+    /// no seat is made for a banned person (gate G4) and the book closes a seated one's socket.
+    /// </summary>
+    IReadOnlySet<string>? Stakes => null;
+
+    /// <summary>
+    /// A request of a person the admin banned from the game — at the socket's first request of it (no seat made), or one of its
+    /// <see cref="Stakes"/>: refused as the game's own "closed for maintenance" — the client leaves the game — or with the ban's words
+    /// where the game's frame shows words (Xì Dách).
+    /// </summary>
+    void RefuseBanned(Cc30Session socket, string? commandId, string words) =>
+        socket.SendPrivate(Cc30Wire.Error, Cc30Frames.Error(Cc30Wire.ServerMaintain, commandId), ServiceId);
 
     /// <summary>A player's balances, from the bus or read: whatever the game keeps of them (its table's copy).</summary>
     void Offer(PlayerBalances balances);

@@ -685,6 +685,13 @@ public enum SeatHoldFault
 
     /// <summary>Its login ended, its account is not active, or the login is not this player's.</summary>
     LoginNotLive = 4,
+
+    /// <summary>
+    /// The admin banned its player from this game (part B2 of docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §4.3), read in the hold's or the deal's
+    /// own transaction (<see cref="Identity.PlayerRestrictionSql.MayPlay"/>): it stands up as a seat whose login ended — dealt no round,
+    /// its chips cashed out the way a sitting's always are.
+    /// </summary>
+    GameBanned = 5,
 }
 
 /// <summary>A seat a hold refused, and why.</summary>

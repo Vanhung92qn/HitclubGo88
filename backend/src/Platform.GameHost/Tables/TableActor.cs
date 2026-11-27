@@ -28,6 +28,14 @@ internal sealed record TableServices(
     public Func<int, bool> GameIsOpen { get; init; } = static _ => true;
 
     /// <summary>
+    /// The admin's ban of a person from a game, as the HOST last read it (<see cref="Realtime.PlayerRestrictions"/>, part B2 of
+    /// docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md, gate G2): the words a sit is refused with, or null. A sit decides no money on it either — the
+    /// hold and the deal ask the database again (<see cref="Platform.Infrastructure.Identity.PlayerRestrictionSql.MayPlay"/>). A host that
+    /// does not say bans nobody.
+    /// </summary>
+    public Func<long, int, string?> GameRefusal { get; init; } = static (_, _) => null;
+
+    /// <summary>
     /// THE PLATFORM'S RULE FOR ONE CHAT LINE: the line as it is told, or null when it is dropped without a word
     /// (docs/THIET-KE-P6.md §5.13). The frame names no game, so it is HANDED the rule — the one game #1 learnt in its
     /// reviews (a tab is a space; nothing visible, a line break or another control character, marks piled on a letter,
@@ -121,6 +129,7 @@ internal sealed partial class TableActor : IClockTarget
     private readonly TableMetrics _metrics;
     private readonly ILogger _logger;
     private readonly Func<int, bool> _gameIsOpen;
+    private readonly Func<long, int, string?> _gameRefusal;
     private readonly Func<string, string?> _chatLine;
     private readonly SlotClaim _host;
     private readonly long _stake;
@@ -188,6 +197,7 @@ internal sealed partial class TableActor : IClockTarget
         _metrics = services.Metrics;
         _logger = services.Logger;
         _gameIsOpen = services.GameIsOpen;
+        _gameRefusal = services.GameRefusal;
         _chatLine = services.ChatLine;
         _closed = closed;
         _glance = Look();

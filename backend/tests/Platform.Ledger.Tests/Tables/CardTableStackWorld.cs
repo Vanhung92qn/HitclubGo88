@@ -35,9 +35,9 @@ internal sealed class CardTableStackWorld
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    public static async Task<CardTableStackWorld> CreateAsync(TestDatabase db)
+    public static async Task<CardTableStackWorld> CreateAsync(TestDatabase db, TimeProvider? time = null)
     {
-        var cards = await CardTableWorld.CreateAsync(db);
+        var cards = await CardTableWorld.CreateAsync(db, time: time);
         await cards.AsOwnerAsync(
             $"""
             INSERT INTO game.game_switch (game_id, open, changed_at, changed_by) VALUES ({Game}, true, now(), 'the tests');

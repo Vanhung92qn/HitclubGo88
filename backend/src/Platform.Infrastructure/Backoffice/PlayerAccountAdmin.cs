@@ -41,10 +41,18 @@ public enum PlayerAccountOutcome
 
     /// <summary>A closing for good the admin did not confirm by typing the account's username.</summary>
     BadConfirm,
+
+    /// <summary>A ban or a lift naming no game, more than <see cref="PlayerAccountAdmin.MostGames"/>, or an id not above 0 (part B2).</summary>
+    BadGames,
+
+    /// <summary>A lift of games the person is not banned from: nothing to lift.</summary>
+    NotBanned,
 }
 
 /// <param name="Password">A new password, the one time it is shown (never stored, logged or audited).</param>
-public sealed record PlayerAccountResult(PlayerAccountOutcome Outcome, long? RestrictionId = null, int EndedLogins = 0, string? Password = null);
+/// <param name="Games">The games a ban or a lift changed (part B2).</param>
+public sealed record PlayerAccountResult(
+    PlayerAccountOutcome Outcome, long? RestrictionId = null, int EndedLogins = 0, string? Password = null, int Games = 0);
 
 /// <summary>
 /// The admin's writes to a person's account (docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §3, part B1; the owner, 2026-11-27, §9.0): a lock until a time
@@ -58,6 +66,9 @@ public sealed partial class PlayerAccountAdmin(
 {
     /// <summary>The longest reason, once trimmed (V541 ck_player_restriction_reason).</summary>
     public const int MostReason = 500;
+
+    /// <summary>The most games one ban or lift names (V542): a family is far fewer.</summary>
+    public const int MostGames = 64;
 
     /// <summary>A drawn password's length: inside the rule's 6 to 30.</summary>
     public const int PasswordLength = 12;
@@ -158,6 +169,34 @@ public sealed partial class PlayerAccountAdmin(
         return new PlayerAccountResult(PlayerAccountOutcome.Done);
     }
 
+    /// <summary>
+    /// Bans a person from games (part B2, §4; the owner's Q4, Q5): one row per game, until a time or for good, a ban in force of one of them
+    /// replaced. Its logins stay: the hosts refuse every new command of those games, the card tables deal it no next round, and a socket of
+    /// one of them closes. Told after COMMIT (player.restricted); lost, the hosts' two-second read finds it.
+    /// </summary>
+    public Task<PlayerAccountResult> BanGamesAsync(
+        long playerId, IReadOnlyCollection<short>? games, DateTimeOffset? until, string? reason, long actor, IPAddress? ip, CancellationToken cancellationToken) =>
+        GamesAsync(
+            playerId, games, reason, "player.game.ban", actor, ip,
+            "SELECT cardinality(identity.admin_ban_games($1, $2, $3, $4, $5))",
+            (named, why) => [Bigint(playerId), Smallints(named), Instant(until), Text(why), Bigint(actor)],
+            named => new JsonObject { ["games"] = new JsonArray([.. named.Select(game => JsonValue.Create(game))]), ["until"] = until },
+            cancellationToken);
+
+    /// <summary>Lifts the person's bans of these games; <see cref="PlayerAccountOutcome.NotBanned"/> when none was there.</summary>
+    public Task<PlayerAccountResult> LiftGameBansAsync(
+        long playerId, IReadOnlyCollection<short>? games, string? reason, long actor, IPAddress? ip, CancellationToken cancellationToken) =>
+        GamesAsync(
+            playerId, games, reason, "player.game.lift", actor, ip,
+            "SELECT identity.admin_lift_game_bans($1, $2, $3, $4)",
+            (named, why) => [Bigint(playerId), Smallints(named), Text(why), Bigint(actor)],
+            named => new JsonObject { ["games"] = new JsonArray([.. named.Select(game => JsonValue.Create(game))]) },
+            cancellationToken);
+
+    /// <summary>The games named, distinct and sorted: 1 to <see cref="MostGames"/>, each above 0; or null.</summary>
+    public static short[]? Games(IReadOnlyCollection<short>? games) =>
+        games is { Count: > 0 and <= MostGames } && games.All(game => game > 0) && games.Distinct().Count() == games.Count ? [.. games.Order()] : null;
+
     /// <summary>The person's restrictions, newest first, each with whether it is in force (V541, admin_board_reader's read).</summary>
     public async Task<JsonArray> RestrictionsAsync(long playerId, CancellationToken cancellationToken)
     {
@@ -255,6 +294,70 @@ public sealed partial class PlayerAccountAdmin(
         return new PlayerAccountResult(PlayerAccountOutcome.Done, made, ended.Length);
     }
 
+    /// <summary>A ban or a lift of games: the function, its audit row, COMMIT, then player.restricted.</summary>
+    private async Task<PlayerAccountResult> GamesAsync(
+        long playerId,
+        IReadOnlyCollection<short>? games,
+        string? reason,
+        string action,
+        long actor,
+        IPAddress? ip,
+        string sql,
+        Func<short[], string, NpgsqlParameter[]> parameters,
+        Func<short[], JsonObject> detail,
+        CancellationToken cancellationToken)
+    {
+        if (Reason(reason) is not { } why)
+        {
+            return new PlayerAccountResult(PlayerAccountOutcome.BadReason);
+        }
+
+        if (Games(games) is not { } named)
+        {
+            return new PlayerAccountResult(PlayerAccountOutcome.BadGames);
+        }
+
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
+        int changed;
+        try
+        {
+            await using var write = new NpgsqlCommand(sql, connection, transaction);
+            write.Parameters.AddRange(parameters(named, why));
+            changed = Convert.ToInt32(await write.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false), System.Globalization.CultureInfo.InvariantCulture);
+        }
+        catch (PostgresException ex) when (OutcomeOf(ex) is { } refused)
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return new PlayerAccountResult(refused);
+        }
+
+        if (changed == 0)
+        {
+            // Only a lift answers 0: nothing to lift, nothing written.
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return new PlayerAccountResult(PlayerAccountOutcome.NotBanned);
+        }
+
+        var audit = detail(named);
+        audit["changed"] = changed;
+        audit["reason"] = why;
+        await BackofficeAudit.WriteAsync(connection, transaction, actor, action, Target(playerId), Detail(audit), ip, cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+
+        // After COMMIT, and never failing the write: lost, the hosts' two-second read of the bans finds it.
+        try
+        {
+            bus.Publish(new PlayerRestricted(playerId));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Log.NotTold(logger, playerId, action, ex);
+        }
+
+        return new PlayerAccountResult(PlayerAccountOutcome.Done, Games: changed);
+    }
+
     /// <summary>
     /// The refusals the functions raise by name (V541), and the constraints a write may break — by the constraint's own name, never by its
     /// SQLSTATE alone (review B1 round 1: a lock whose time passed while it waited broke ck_player_restriction_until and read as a bad name).
@@ -265,6 +368,8 @@ public sealed partial class PlayerAccountAdmin(
         ("PLR01", _) => PlayerAccountOutcome.NotFound,
         ("PLR02", _) => PlayerAccountOutcome.Closed,
         (PostgresErrorCodes.InvalidParameterValue, _) when ex.MessageText.StartsWith("a lock's time", StringComparison.Ordinal) => PlayerAccountOutcome.BadUntil,
+        (PostgresErrorCodes.InvalidParameterValue, _) when ex.MessageText.StartsWith("a ban's time", StringComparison.Ordinal) => PlayerAccountOutcome.BadUntil,
+        (PostgresErrorCodes.InvalidParameterValue, _) when ex.MessageText.StartsWith("games of", StringComparison.Ordinal) => PlayerAccountOutcome.BadGames,
         (PostgresErrorCodes.InvalidParameterValue, _) when ex.MessageText.StartsWith("a reason", StringComparison.Ordinal) => PlayerAccountOutcome.BadReason,
         (PostgresErrorCodes.CheckViolation, "ck_player_restriction_until") => PlayerAccountOutcome.BadUntil,
         (PostgresErrorCodes.CheckViolation, "ck_player_restriction_reason") => PlayerAccountOutcome.BadReason,
@@ -280,6 +385,8 @@ public sealed partial class PlayerAccountAdmin(
     private static NpgsqlParameter Bigint(long value) => new() { Value = value, NpgsqlDbType = NpgsqlDbType.Bigint };
 
     private static NpgsqlParameter Text(string value) => new() { Value = value, NpgsqlDbType = NpgsqlDbType.Text };
+
+    private static NpgsqlParameter Smallints(short[] values) => new() { Value = values, NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint };
 
     private static NpgsqlParameter Instant(DateTimeOffset? value) =>
         new() { Value = value.HasValue ? value.Value.ToUniversalTime() : DBNull.Value, NpgsqlDbType = NpgsqlDbType.TimestampTz };
