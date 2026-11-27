@@ -3,6 +3,44 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-28 — Lead: gộp + deploy trang chi tiết người chơi, đợt B1 (tài khoản, V541)
+
+**Soát lúc gộp** (làn XacMinhSDT `49da60c4`, gộp `63d21355`; nhánh đã chứa main `7f5fd73b`, không xung đột):
+- V541:
+  - nới `ck_player_status` (1, 2, 3) và `ck_login_revoke_reason` (thêm 8). ACCESS EXCLUSIVE từng bảng tới commit; prod `identity.player`
+    25.468 dòng / 12 MB, `identity.login` 699 dòng ⇒ vài ms;
+  - `player_admin` NOLOGIN, 7 hàm SECURITY DEFINER; `lift_expired_locks` cho `platform_app` (worker).
+- Bắn Cá: bước 1b của `ApplyAsync` kiểm phiên sống trong giao dịch lô, sau khoá dòng phiên và sau bước đọc lại lô, một câu riêng.
+  Hạn nhàn rỗi `LoginPolicy.IdleLimit` = 7 ngày ⇒ phiên dài không bị từ chối nhầm.
+- Các `*HistoryStore`: chỉ thêm `OR status = 3` vào điều kiện loại khỏi bảng top (tài khoản đã đóng).
+
+**Test lúc gộp** (build `--no-incremental`, 0 cảnh báo):
+- Ledger (LiveMigration, LedgerBypass, BanCa*): 90 xanh, 1 bỏ qua (bài đo `BANCA_BENCH`).
+- GameHost (BanCa*, Sweep*): 89/89. Admin: 31/31. Architecture: 81/81. SPA build sạch.
+- Identity: 876/877. Bài đỏ: `BigSlotEndpointContractTests.Avengers_history_its_pops_and_the_profiles_tell_its_spins_free_spins_and_stone_rounds`
+  (dòng 376: lịch sử hồ sơ < 4 dòng).
+  - Chạy riêng 3/3 xanh. Đường `fetch-user-transaction3` / `GameHistory` không nằm trong diff B1.
+  - Kết luận: bài chập chờn khi cả bộ chạy 17 phút; chưa giao ai.
+
+**Deploy** (chủ duyệt "Deploy ngay", 01:30 VN):
+- V541 áp 18:40Z, không nhường. Mọi container chạy `49da60c4`; dò PASS 60.
+
+**Kiểm prod:**
+- Hai CHECK đã nới đúng.
+- `player_admin`: không LOGIN, không super, 0 thành viên hai chiều.
+- `backoffice_app` EXECUTE `admin_lock_player` có, UPDATE `identity.player` không. `platform_app` EXECUTE `admin_lock_player` không,
+  `lift_expired_locks` có.
+- Mọi 25.468 người chơi status 1; 0 hạn chế.
+- Log worker / game host 10 phút: 0 lỗi khoá / lượt quét. Đối soát 18:41Z: sạch.
+
+**Còn hở ngoài phạm vi** (làn nêu, `THIET-KE-CHI-TIET-NGUOI-CHOI.md` §3.5 "Còn biết"):
+- Giao dịch tiền của Blackjack, Xì Dách, Poker AOF, Chắn, Cờ Úp không hỏi `LoginStateSql`. Socket bị đóng bởi bus + lượt quét, nên chỉ
+  lọt trong ≤ 30 s nếu mất sự kiện.
+- Nạp chip Bắn Cá chưa kiểm phiên; lần đóng vẫn trả lại.
+- Trên Dưới chỉ kiểm phiên lúc mở.
+- Két, giftcode, cashier chỉ xét token mỗi lần gọi.
+- Lead xếp hàng việc.
+
 ## 2026-11-27 — Trang chi tiết người chơi, đợt B1 (tài khoản): khoá, mở, đăng xuất, mật khẩu, đổi tên, đóng vĩnh viễn (V541); chờ lead gộp
 
 **Việc:** đợt B1 của `THIET-KE-CHI-TIET-NGUOI-CHOI.md` (§3, §3.6 như đã làm; quyết định của chủ §9.0). Nhánh `admin/player-detail-b1`.
