@@ -4,14 +4,17 @@
 --   * identity.player_restriction: the admin's restrictions of a person, one row each, never deleted — 1 a lock (until a time, or
 --     for good), 2 a ban from one game (part B2), 3 a ban from chat (part B3: every game, or one), 4 the account closed for good. A row
 --     is in force while not lifted and not past its until; a change lifts the row in force and writes another, so the history stays.
---   * identity.player.status gains 3, CLOSED: locked for good (LoginStateSql reads any status but 1 as locked: every sign-in and
---     socket refuses it, and the money transactions that ask the login's state — not Blackjack's, Xì Dách's, Poker AOF's, Chắn's, Cờ
---     Úp's nor Bắn Cá's top-up, whose sockets the bus and the sweep close instead); the boards hide it. The owner's Q8.
+--   * identity.player.status gains 3, CLOSED: locked for good (LoginStateSql reads any status but 1 as locked: every sign-in, socket
+--     and REST request refuses it — an access token is judged by its login each request — and so do the money transactions that ask
+--     the login's state inside them; those that do not — Blackjack's, Xì Dách's, Poker AOF's, Chắn's, Cờ Úp's, Bắn Cá's top-up, the
+--     safe's, a giftcode's, the cashier's — run on a socket the bus and the sweep close, or a REST request authenticated just before);
+--     the boards hide it. The owner's Q8.
 --   * identity.login.revoke_reason gains 8, ENDED BY AN ADMIN (a lock, a forced logout, a new password, a new name): LoginEnd.AdminEnded,
 --     its words "Phiên đăng nhập đã kết thúc. Vui lòng đăng nhập lại." (§8). A build that does not know it reads it as ended.
 --   * The admin host writes through SECURITY DEFINER functions owned by player_admin, a new NOLOGIN role, a member of nothing; each
---     takes the player's row first (an UPDATE of it: the password sign-in's FOR NO KEY UPDATE waits for it, and a sign-in that took it
---     first is revoked after — docs/THIET-KE-P4.md:697-706), then revokes the player's logins; the admin host writes its audit.event
+--     takes the player's row first (an UPDATE of it, or FOR NO KEY UPDATE where nothing of it changes: the password sign-in's FOR NO
+--     KEY UPDATE waits for either, and a sign-in that took it first is revoked after — docs/THIET-KE-P4.md:697-706), then revokes the
+--     player's logins, in READ COMMITTED (a fresh snapshot after the wait); the admin host writes its audit.event
 --     in that same transaction and tells the game hosts after COMMIT (player.locked, login.ended).
 --   * The display name of a person changes (the owner, Q3, 2026-11-27): V017's "a person's names are theirs and never change behind
 --     them" no longer holds for an admin — with its forced logout and its audit row; the bots' renamer is untouched.

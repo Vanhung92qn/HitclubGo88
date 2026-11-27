@@ -1,3 +1,4 @@
+using System.Data;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -131,7 +132,7 @@ public sealed partial class PlayerAccountAdmin(
         }
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
         bool lifted;
         try
         {
@@ -204,7 +205,9 @@ public sealed partial class PlayerAccountAdmin(
         }
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        // READ COMMITTED by name (review B1 round 2): each statement after the wait for the player's row sees the logins a racing sign-in
+        // committed; a snapshot taken before the wait (REPEATABLE READ, were it the default) would leave such a login live.
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
         long? made;
         long[] ended;
         try

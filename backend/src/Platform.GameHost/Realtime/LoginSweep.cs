@@ -243,6 +243,7 @@ internal sealed partial class LoginSweep(
         catch (Exception ex)
         {
             Log.BookReadFailed(logger, book.GetType().Name, ex);
+            metrics.SweepBookFaulted(book.GetType().Name, "list");
             return [];
         }
     }
@@ -264,6 +265,7 @@ internal sealed partial class LoginSweep(
                 catch (Exception ex)
                 {
                     Log.BookEndFailed(logger, book.GetType().Name, ex);
+                    metrics.SweepBookFaulted(book.GetType().Name, "end");
                 }
             }
         }

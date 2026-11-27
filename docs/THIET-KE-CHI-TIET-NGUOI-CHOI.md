@@ -231,8 +231,10 @@ Mọi thao tác dưới đây:
 
 - **Bảng** `identity.player_restriction` như §6, thêm `what = 4` (đóng vĩnh viễn, không bao giờ gỡ) và cấm chat có thể có `game_id`
   hoặc không (Q6a). Một dòng chưa gỡ mỗi (người, loại, game) bằng chỉ mục duy nhất có điều kiện.
-- **Trạng thái 3 = đóng vĩnh viễn** (`ck_player_status` mở NOT VALID rồi VALIDATE). `LoginStateSql` coi mọi trạng thái khác 1 là khoá, nên
-  đăng nhập, socket và giao dịch tiền đều từ chối sẵn. Bảng xếp hạng / top / bảng vàng ẩn nó như ẩn tài khoản thử
+- **Trạng thái 3 = đóng vĩnh viễn** (`ck_player_status` thay bằng một câu `DROP …, ADD …`: giữ ACCESS EXCLUSIVE tới khi migration commit, quét
+  bảng nhỏ vài ms). `LoginStateSql` coi mọi trạng thái khác 1 là khoá, nên đăng nhập, socket và REST (token được xét theo login mỗi lần gọi)
+  đều từ chối sẵn; trong giao dịch tiền thì chỉ các đường hỏi `LoginStateSql` mới xét lại — Blackjack, Xì Dách, Poker AOF, Chắn, Cờ Úp, nạp
+  thêm Bắn Cá, két, giftcode, cashier không hỏi (chạy trên socket bus/quét đóng, hoặc REST vừa xác thực) — ghi ở §3.5. Bảng xếp hạng / top / bảng vàng ẩn nó như ẩn tài khoản thử
   (18 truy vấn `… OR x.status = 3`). Danh sách admin ẩn nó, trừ khi lọc theo trạng thái "Đã đóng".
 - **Mã thu hồi 8** (`LoginEnd.AdminEnded`): khoá, đăng xuất cưỡng bức, mật khẩu mới, tên mới. Socket bị đá với lý do 1, câu
   "Phiên đăng nhập đã kết thúc. Vui lòng đăng nhập lại." Đăng nhập khi đang khoá có hạn: "Tài khoản của bạn đã bị khoá tới HH:mm ngày
@@ -251,8 +253,13 @@ Mọi thao tác dưới đây:
   trả ký quỹ về ví như mọi lần đóng.
 - **Trang:** các nút Khoá / Mở khoá / Đăng xuất / Đặt lại mật khẩu / Đổi tên / Đóng vĩnh viễn (`PlayerActions.tsx`, chỉ superadmin),
   chip hạn chế trên đầu trang, tab "Hạn chế".
-- **Còn biết:** nạp chip Bắn Cá (`TopUpAsync`) chưa kiểm phiên; vô hại vì lần đóng trả lại, nhưng ghi để xét. Trên Dưới cũng chỉ kiểm phiên
-  lúc mở (ngoài phạm vi, báo lead).
+- **Còn biết** (vòng soát 2, báo lead; ngoài phạm vi B1):
+  - nạp chip Bắn Cá (`TopUpAsync`) chưa kiểm phiên — vô hại vì lần đóng trả lại; Trên Dưới chỉ kiểm phiên lúc mở;
+  - giao dịch tiền của Blackjack, Xì Dách, Poker AOF, Chắn, Cờ Úp không hỏi `LoginStateSql` — chạy trên socket mà bus + lượt quét 30 s đóng;
+  - két (`PlayerSafe`), giftcode, cashier (`MoneyRequestStore`) cũng không hỏi trong giao dịch — đi qua REST, mỗi lần gọi xét token theo
+    login (`AuthenticateAccessTokenAsync`), nên chỉ lọt một yêu cầu đã xác thực ngay trước lúc khoá;
+  - một sổ socket mà `LoginIds()` hỏng mãi thì socket của nó không được quét: một dòng log Error mỗi lượt + bộ đếm
+    `realtime.sweep.book_faults` (theo sổ, bước `list` / `end`).
 
 ## 4. Đợt B2 — Cấm chơi từng game, có hạn
 

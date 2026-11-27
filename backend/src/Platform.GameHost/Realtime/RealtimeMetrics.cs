@@ -28,6 +28,7 @@ internal sealed class RealtimeMetrics : IDisposable
     private readonly Counter<long> _kicks;
     private readonly Histogram<double> _sweep;
     private readonly Counter<long> _sweepEnded;
+    private readonly Counter<long> _sweepBookFaults;
     private readonly Counter<long> _tombstonesForgotten;
     private readonly Counter<long> _busEvents;
     private readonly Counter<long> _busResyncs;
@@ -66,6 +67,8 @@ internal sealed class RealtimeMetrics : IDisposable
         _kicks = meter.CreateCounter<long>("realtime.kicks", description: "Zones logged out because their login ended, by reason");
         _sweep = meter.CreateHistogram<double>("realtime.sweep.duration", "ms", "Sweeps of the logged-in logins");
         _sweepEnded = meter.CreateCounter<long>("realtime.sweep.ended", description: "Ended logins a sweep found (every event of them was lost)");
+        _sweepBookFaults = meter.CreateCounter<long>(
+            "realtime.sweep.book_faults", description: "Books of sockets a sweep could not list or tell, by book and step: their sockets unswept that round");
         _tombstonesForgotten = meter.CreateCounter<long>(
             "realtime.tombstones.forgotten", description: "Tombstones of ended logins forgotten by the sweeps (kept two sweeps each)");
         _busEvents = meter.CreateCounter<long>("realtime.bus.events", description: "Events of the cluster bus received, by type");
@@ -166,6 +169,11 @@ internal sealed class RealtimeMetrics : IDisposable
         _tombstonesForgotten.Add(forgotten);
     }
 
+    /// <param name="book">The book's type.</param>
+    /// <param name="step">"list" (its logins) or "end" (its sockets of ended logins).</param>
+    public void SweepBookFaulted(string book, string step) =>
+        _sweepBookFaults.Add(1, new KeyValuePair<string, object?>("book", book), new KeyValuePair<string, object?>("step", step));
+
     public void BusEvent(string type) => _busEvents.Add(1, new KeyValuePair<string, object?>("type", type));
 
     public void BusResynced() => _busResyncs.Add(1);
@@ -233,6 +241,7 @@ internal sealed class RealtimeMetrics : IDisposable
         LoginEnd.Locked => "locked",
         LoginEnd.Expired => "expired",
         LoginEnd.Idle => "idle",
+        LoginEnd.AdminEnded => "admin-ended",
         _ => "unknown",
     };
 

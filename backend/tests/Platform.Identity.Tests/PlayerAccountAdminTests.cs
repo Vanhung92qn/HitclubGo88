@@ -145,7 +145,10 @@ public sealed class PlayerAccountAdminTests(PostgresFixture fixture)
             await take.ExecuteNonQueryAsync(Ct);
         }
 
-        var lockIt = Task.Run(() => w.Accounts.LockAsync(player.PlayerId, DateTimeOffset.UtcNow.AddSeconds(1), Reason, w.Actor, Ip, Ct), Ct);
+        // The time from the database's own clock, which judges it (review B1 round 2: the test machine's and a container's may differ by
+        // seconds), and two seconds ahead: the function's first check passes even on a cold connection.
+        var until = new DateTimeOffset(await w.H.Db.ScalarAsync<DateTime>("SELECT clock_timestamp() + interval '2 seconds'"), TimeSpan.Zero);
+        var lockIt = Task.Run(() => w.Accounts.LockAsync(player.PlayerId, until, Reason, w.Actor, Ip, Ct), Ct);
         // Until the lock waits on the row (as Platform.Ledger.Tests' LockWaits: internal there).
         for (var waited = 0; await w.H.CountAsync("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'") == 0; waited += 20)
         {
@@ -153,7 +156,13 @@ public sealed class PlayerAccountAdminTests(PostgresFixture fixture)
             await Task.Delay(TimeSpan.FromMilliseconds(20), Ct);
         }
 
-        await Task.Delay(TimeSpan.FromMilliseconds(1_500), Ct);
+        Assert.False(lockIt.IsCompleted, "the lock did not wait");
+        for (var waited = 0; await w.H.Db.ScalarAsync<bool>($"SELECT clock_timestamp() <= '{until:O}'::timestamptz"); waited += 50)
+        {
+            Assert.True(waited < 10_000, "the database's clock never passed the lock's time");
+            await Task.Delay(TimeSpan.FromMilliseconds(50), Ct);
+        }
+
         await hold.CommitAsync(Ct);
 
         Assert.Equal(PlayerAccountOutcome.BadUntil, (await lockIt).Outcome);
