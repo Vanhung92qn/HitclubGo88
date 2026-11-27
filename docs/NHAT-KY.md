@@ -3,6 +3,49 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-28 — Trang chi tiết người chơi, đợt B2: cấm chơi từng game (V542); chờ lead gộp
+
+**Việc:** đợt B2 của `THIET-KE-CHI-TIET-NGUOI-CHOI.md` (§4; đã làm ở §4.6). Chủ cho đi tiếp sau B1. Nhánh `admin/player-detail-b2`, cắt từ
+`admin/player-detail-b1` (B1 đã LIVE, gộp `63d21355`).
+- **V542** (`20261127122000_PlayerGameBan`): `identity.admin_ban_games` / `admin_lift_game_bans` (vai `player_admin`). Mỗi game một dòng
+  `what = 2`; nút "cả họ" cấm nhiều game một lần.
+- **Host admin:** `BanGamesAsync` / `LiftGameBansAsync`, hai POST mới, kiểm toán `player.game.ban` / `player.game.lift`, báo
+  `player.restricted` sau COMMIT.
+- **Game host:** bộ đọc `PlayerRestrictions` (2 s + sự kiện; lần đầu trong `StartAsync`; hỏng thì ĐÓNG) và 7 cổng (bảng ở §4.6). Quy tắc:
+  chặn lệnh mở tiền mới, cho qua lệnh nối tiếp ván đang chơi (chốt lời, dừng, X2, nước đi trong ván), vẫn cho xem bàn.
+- **Đường tiền:** `PlayerRestrictionSql.MayPlay` trong câu giữ tiền và câu chia bài ví bàn của bàn bài (`SeatHoldFault.GameBanned`), trong
+  lượt kết thúc ghế và giao dịch chia ván Poker AOF, lúc mở ván Cờ Úp (`CoUpLeave.Banned`), lúc bắt đầu Chắn.
+- **Trang:** "Cấm game" (chọn theo họ), "Gỡ cấm game", chip ghi tên game; hộp thoại vẽ trên `document.body`.
+
+**Đường tiền:** không thao tác nào ghi số dư. Chỉ chặn lần nhận tiền mới; phần đã vào ván quyết toán bình thường.
+
+**Kiểm bằng hiện vật** (PG thật 55433):
+- Identity `PlayerAccountAdminTests` 9/9 (thêm: cấm cả họ, thay, gỡ, tài khoản đóng, bot bị từ chối, vai runtime không ghi được, điều host
+  đọc, `MayPlay` như vai runtime hỏi).
+- Ledger: `CardTableBanTests` 2 (giữ tiền, chia bài ví bàn), `PokerBanTests`, `CoUpBanTests`, `ChanBanTests`; cùng các bộ của chúng 82 + 36 xanh.
+- GameHost: bộ đọc; G1 (cược Tài Xỉu MessagePack + JSON; ô bàn bài 313/308/307), G2 (vào bể), G3 (vào phòng nhà cái + cược trong phòng),
+  G4 (cc30), G5 (bàn cược Live), G6 (Bắn Cá vào phòng + đang ngồi bị đá), G7 (Lô Đề). `SocketProtocolTests` 219, `RoomTileTests`,
+  `TableHostSocketTests`, `HouseRoomRoutingTests` 33, `LiveBetDeskTests` 6, `LoDeSieuTocRestTests` 11 xanh.
+- Admin endpoint 3/3. **e2e trình duyệt thật PASS 35/35** (cấm cả họ Bầu Cua: 3 dòng, chip; gỡ; 7 thao tác vào kiểm toán).
+- **Đột biến, mỗi cái ĐỎ đúng chỗ:** điều kiện giữ tiền + chia bài; Poker AOF (lượt kết thúc + chia); Cờ Úp; Chắn (hai chỗ); cổng G1, G2
+  (riêng), G3, G4, G5, G6, G7; bộ đọc không bao giờ đóng.
+
+**Cạm bẫy:**
+- Bộ đọc đầu tiên đóng theo **thời gian**: 9 bài cược Tài Xỉu đỏ vì test nhảy đồng hồ giả. Sửa: chỉ đóng khi **đọc hỏng** và lần đọc được
+  cũ hơn 10 s.
+- Host test không DB (`Host=unused.invalid`): bộ đọc không bao giờ đọc được ⇒ mọi cổng đóng ⇒ mọi lệnh cược bị từ chối. Năm host thử được
+  gắn `FakeRestrictionStore`.
+- `RoomBench` dựng `TableRooms` riêng, không có cổng: bài G2 phải gắn bộ đọc thật vào bench.
+- Mã đột biến `if (false)` không build (CS0162 là lỗi) ⇒ lần chạy dùng DLL cũ và "xanh". Đột biến phải build được (`x < 0`), và đọc dòng
+  `build 0` trước khi tin kết quả.
+- `AdminOverDatabase` giữ CSRF của lần đăng nhập **sau cùng**: POST của chủ sau khi đăng nhập tài khoản xem mang nhầm token.
+- Hộp thoại `position: fixed` trong khung có `transform` bị neo vào khung: hộp lớn bị cắt (B1 không lộ vì hộp nhỏ). Vẽ qua portal.
+- Bài chập chờn không do B2: `SocketProtocolTests…refunded_is_told_of_the_refund_once` (khung 1005 đôi), `TayDuGatewayTests` (56 s khi chạy
+  nặng); chạy riêng đều xanh.
+
+**Còn mở:** cửa sổ ≤ 2 s khi mất sự kiện; socket cc30 mở trước lệnh cấm cược được tới lần đọc kế; Bắn Cá / cc30 / Volta / tip hai trang C5
+chỉ có mã (hiện "bảo trì"). Tiếp: B3 cấm chat.
+
 ## 2026-11-27 — Trang chi tiết người chơi, đợt B1 (tài khoản): khoá, mở, đăng xuất, mật khẩu, đổi tên, đóng vĩnh viễn (V541); chờ lead gộp
 
 **Việc:** đợt B1 của `THIET-KE-CHI-TIET-NGUOI-CHOI.md` (§3, §3.6 như đã làm; quyết định của chủ §9.0). Nhánh `admin/player-detail-b1`.

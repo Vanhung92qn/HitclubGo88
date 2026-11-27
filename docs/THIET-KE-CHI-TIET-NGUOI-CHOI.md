@@ -314,6 +314,59 @@ Mỗi host có một bộ đọc `PlayerRestrictions` (khuôn `GameSwitchCache`,
 - **Cờ Úp tự sẵn sàng / chơi lại:** ván mới bắt đầu ở `CoUpStore` mà không có lệnh người. Cần mảnh `MayPlay` ở câu mở ván Cờ Úp
   (`CoUpStore.cs:497-501`). Kiểm lúc code: Poker AOF, Chắn, Xì Dách có tự vào ván mới không; có thì thêm đúng chỗ đó.
 
+### 4.6 Đã làm (đợt B2, V542)
+
+**Ghi và đọc lệnh cấm**
+- **V542** (`20261127122000_PlayerGameBan`): hai hàm của `player_admin` — `identity.admin_ban_games` (1–64 game một lần: cả họ một lần bấm,
+  thời hạn hoặc vĩnh viễn) và `identity.admin_lift_game_bans`. Mỗi game một dòng `what = 2`; cấm lại một game thì dòng cũ được gỡ, lịch sử giữ.
+  Cấm quá hạn không bị gỡ, chỉ hết hiệu lực. Tài khoản đã đóng không nhận lệnh cấm mới, nhưng vẫn gỡ được. Bot và đám đông không bao giờ bị
+  cấm (khoá ngoại của V541).
+- **Host admin:** `BanGamesAsync` / `LiftGameBansAsync`, `POST …/game-bans` và `…/game-bans/lift` (superadmin + CSRF + lý do). Kiểm toán
+  `player.game.ban` / `player.game.lift` trong cùng giao dịch; báo `player.restricted {p}` SAU COMMIT.
+- **Bộ đọc ở mỗi game host** (`PlayerRestrictions`): đọc mọi lệnh cấm đang hiệu lực 2 s một lần, đọc ngay khi nhận `player.restricted` hoặc
+  khi bus nối lại. Lần đọc đầu nằm trong `StartAsync`, trước khi host nhận kết nối.
+  - **Hỏng thì ĐÓNG:** chưa đọc được lần nào, hoặc đang đọc hỏng mà lần đọc được gần nhất đã cũ hơn 10 s ⇒ mọi cổng từ chối "Hệ thống đang
+    bận, vui lòng thử lại.".
+  - Đồng hồ nhảy mà DB vẫn trả lời thì không đóng (bộ test ổ cắm nhảy đồng hồ giả 50 s: nếu đóng theo thời gian, mọi lệnh cược đều đỏ).
+
+**Bảy cổng** — chặn lệnh **mở tiền mới**; cho qua lệnh **nối tiếp phần đã vào ván** (Q5); vẫn cho xem bàn.
+
+| # | Chặn | Cho qua | Người chơi thấy |
+|---|---|---|---|
+| G1 | Tài Xỉu cược (1000); slot quay (1302) và quay thử (1307); Trên Dưới mở phiên; ô sảnh 307 / 308 / 313; cược của 6 game Dual (Tứ Linh, Lộc Thú, Rồng Hổ, Aviator, Sun Rồng, Kỳ Lân) | X2 và dừng X2; Trên Dưới đoán / dừng; Aviator chốt lời / tự chốt | câu §8 trong khung lỗi của lệnh đó (`ZoneStake`) |
+| G2 | ngồi / đặt chỗ bàn bài | — | câu §8 (`JoinRefused`, toast) |
+| G3 | vào phòng nhà cái; cược trong phòng (`HouseRoomCommand.Stakes`) | Blackjack rút / dằn / gấp đôi / bảo hiểm | câu §8 |
+| G4 | lần yêu cầu đầu một game của socket cc30 (không tạo ghế) | — | mã "bảo trì" của chính game (Xì Dách: câu §8, mã 2021) |
+| G5 | cược và tip ở bàn cược Live (13 game, mọi trang) | — | câu §8 ở cược trang C5 và Sunwin; tip Rồng Hổ Live, Tài Xỉu Jackpot, cược Volta: mã có sẵn |
+| G6 | Bắn Cá vào phòng; vé bàn của phiên mở trước lệnh cấm | — | popup bảo trì 503 (khung chỉ có mã); đang ngồi bị đá 3000 / 503 |
+| G7 | Lô Đề 302 / 303 đặt vé | — | `{success:false, msg: câu §8}` |
+
+- **Socket một game** (`IGameBanBook`: cc30, Bắn Cá): mỗi lần đọc, socket của người bị cấm game đó bị đóng. Ván dở đi tiếp như rớt mạng (máy
+  đánh hộ khi hết giờ — Q5).
+
+**Đường tiền** — `PlayerRestrictionSql.MayPlay`, đọc trong chính giao dịch lấy tiền:
+- **Bàn bài:** câu giữ tiền ván và câu chia bài ví bàn có thêm một cột ⇒ `SeatHoldFault.GameBanned`. Ghế đứng dậy như ghế có phiên đã hết:
+  không được chia, chip về ví theo đường trả chip.
+- **Poker AOF** (tự chia ván kế): ghế bị cấm nằm trong lượt "kết thúc giữa hai ván" (như rời bàn). Giao dịch chia ván cũng bỏ người bị cấm,
+  phòng khi lượt đọc của driver cũ hơn lệnh cấm.
+- **Cờ Úp** (mở ván khi cả hai xác nhận, hoặc tự chơi lại): người bị cấm bị mời khỏi bàn (`CoUpLeave.Banned`, client thấy mã bảo trì), không
+  trừ của ai, người kia chờ lại.
+- **Chắn** (chủ bàn bắt đầu thì chia cho mọi ghế đã sẵn sàng): dấu sẵn sàng của người bị cấm bị thu lại, lần bắt đầu bị từ chối; luật "không
+  sẵn sàng" của bàn mời người đó ra. Giao dịch giữ tiền kiểm lại lần nữa.
+- Xì Dách, Blackjack không tự cược: mọi cược đi qua lệnh, đã có cổng.
+
+**Trang:** nút "Cấm game" (chọn từng game hoặc bấm tên họ để chọn cả họ, thời hạn như khoá) và "Gỡ cấm game" (các game đang bị cấm, chọn
+sẵn). Chip ghi tên game ("Cấm Bầu Cua Lộc Thú tới …"). Hộp thoại vẽ trên `document.body`: nằm trong khung hero (có `transform`) thì hộp
+`fixed` bị neo vào khung và bị cắt.
+
+**Còn biết / đánh đổi**
+- Mất sự kiện bus thì có cửa sổ ≤ 2 s (tới lần đọc kế): lệnh mới qua được cổng C#. Riêng bàn bài, Poker AOF, Cờ Úp, Chắn thì đọc lại trong
+  giao dịch tiền.
+- Socket cc30 mở trước lệnh cấm (Sicbo, Baccarat, Roulette, Xèng, Keno, Xì Dách, slot cc30) còn cược được tới khi sổ đóng nó (≤ 2 s).
+- Bắn Cá, cc30 (trừ Xì Dách), Volta và tip của hai trang C5 chỉ có khung mã: người chơi thấy "bảo trì" / "không thành công" thay vì câu §8.
+- Quyền quay miễn phí đã có không mất: bị chặn cùng lệnh quay, còn nguyên khi gỡ cấm.
+- Khi bộ đọc đóng (DB hỏng > 10 s), bot cũng bị từ chối như mọi người.
+
 ---
 
 ## 5. Đợt B3 — Cấm chat
@@ -519,7 +572,7 @@ và bài trọn phải xanh. Mỗi đợt xong: ghi NHAT-KY, commit, báo lead g
    - đột biến: đưa mật khẩu vào kiểm toán ⇒ bài quét đỏ.
    - **Đường tiền:** bài khoá giữa ván bàn bài + khi có phiên Bắn Cá + khi có cược Tài Xỉu ⇒ quyết toán đúng, đối soát sạch.
 
-**Đợt B2 — cấm game (V543):**
+**Đợt B2 — cấm game (V542; đã làm, §4.6):**
 
 8. Bộ đọc `PlayerRestrictions` (đọc lại mỗi 2 s, sự kiện, hỏng thì ĐÓNG) + `MayPlay` cho 7 cổng.
    - verify: mỗi cổng G1–G7 có ít nhất một bài đi thật đầu–cuối bị từ chối, ở cả MessagePack và JSON nếu đường có cả hai; người khác
