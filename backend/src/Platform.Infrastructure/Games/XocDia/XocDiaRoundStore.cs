@@ -1250,7 +1250,7 @@ public sealed class XocDiaRoundStore(NpgsqlDataSource dataSource, PostgresLedger
                        AND r.opens_at >= $3 AND r.opens_at < $4
                        AND r.status IN ({(short)XocDiaRoundStatus.Open}, {(short)XocDiaRoundStatus.Closed}, {(short)XocDiaRoundStatus.Settled})
                        AND NOT EXISTS (SELECT FROM identity.player AS t
-                                        WHERE t.id = p.player_id AND (t.is_test_account OR t.kind = 3))
+                                        WHERE t.id = p.player_id AND (t.is_test_account OR t.kind = 3 OR t.status = 3))
                      GROUP BY p.player_id) AS w
               JOIN identity.player AS pl ON pl.id = w.player_id
              ORDER BY w.total DESC, w.player_id

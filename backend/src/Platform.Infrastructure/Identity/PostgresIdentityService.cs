@@ -7,6 +7,7 @@ using NpgsqlTypes;
 using Platform.Core.Cluster;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
+using Platform.Core.Time;
 using Platform.Infrastructure.Ledger;
 using PasswordVerificationResult = Microsoft.AspNetCore.Identity.PasswordVerificationResult;
 
@@ -24,8 +25,12 @@ public sealed partial class PostgresIdentityService(
     IdentityOptions options,
     IClusterBus bus,
     TimeProvider time,
-    ILogger<PostgresIdentityService> logger) : IIdentityService
+    ILogger<PostgresIdentityService> logger,
+    BusinessCalendar? calendar = null) : IIdentityService
 {
+    /// <summary>The zone a lock's time is told in (IdentityMessages.LockedUntil): the business calendar's, the one place it is declared.</summary>
+    private readonly BusinessCalendar _calendar = calendar ?? BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId);
+
     private const short HumanKind = 1;
     private const short BotKind = 2;
 
@@ -395,8 +400,8 @@ public sealed partial class PostgresIdentityService(
         if (opened.Outcome == Opening.NotActive)
         {
             // Only after the password, and the current one: whether an account is locked is not told to someone who does not
-            // hold it.
-            return Fail<SignedIn>(IdentityFailure.Locked, IdentityMessages.Locked);
+            // hold it. Until when, when the lock has a time (V541).
+            return Fail<SignedIn>(IdentityFailure.Locked, LockedWords(opened.LockedUntil));
         }
 
         if (opened.Outcome != Opening.Opened)
@@ -444,7 +449,8 @@ public sealed partial class PostgresIdentityService(
         // A locked player is told so, the login live or not: it is the reason a new sign-in would not help either.
         if (row?.End == LoginEnd.Locked)
         {
-            return Fail<SignedIn>(IdentityFailure.Locked, IdentityMessages.Locked);
+            return Fail<SignedIn>(
+                IdentityFailure.Locked, LockedWords(await LockedUntilAsync(connection, transaction, row.PlayerId, cancellationToken).ConfigureAwait(false)));
         }
 
         if (row is null || row.End != LoginEnd.None)
@@ -875,21 +881,29 @@ public sealed partial class PostgresIdentityService(
                          "SELECT status, password_hash FROM identity.player WHERE id = $1 FOR NO KEY UPDATE", connection, transaction))
         {
             locking.Parameters.Add(Bigint(playerId));
-            await using var reader = await locking.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-            if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            short status;
+            string hash;
+            await using (var reader = await locking.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
             {
-                throw new InvalidOperationException($"Player {playerId} does not exist: no login to create.");
+                if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    throw new InvalidOperationException($"Player {playerId} does not exist: no login to create.");
+                }
+
+                status = reader.GetInt16(0);
+                hash = reader.GetString(1);
             }
 
             // Either way rolled back with the transaction: nothing revoked, nothing created, nothing renewed.
-            if (reader.GetString(1) != verifiedHash)
+            if (hash != verifiedHash)
             {
                 return new LoginOpening(Opening.PasswordChanged, null, []);
             }
 
-            if (!LoginStateSql.IsActive(reader.GetInt16(0)))
+            if (!LoginStateSql.IsActive(status))
             {
-                return new LoginOpening(Opening.NotActive, null, []);
+                return new LoginOpening(
+                    Opening.NotActive, null, [], await LockedUntilAsync(connection, transaction, playerId, cancellationToken).ConfigureAwait(false));
             }
         }
 
@@ -968,7 +982,37 @@ public sealed partial class PostgresIdentityService(
 
     /// <param name="Tokens">The new login's credentials, when opened.</param>
     /// <param name="Replaced">The logins it replaced, when opened.</param>
-    private readonly record struct LoginOpening(Opening Outcome, LoginTokens? Tokens, long[] Replaced);
+    /// <param name="LockedUntil">When not active: the lock's time, or null — for good, closed, or a status no lock row explains.</param>
+    private readonly record struct LoginOpening(Opening Outcome, LoginTokens? Tokens, long[] Replaced, DateTimeOffset? LockedUntil = null);
+
+    /// <summary>
+    /// Until when a locked player stays locked (V541 identity.player_restriction): the latest time of its locks in force — none for good,
+    /// the account not closed (3) — or null: for good, closed, or a lock no row explains (made by hand, or by a release before V541).
+    /// </summary>
+    private static async Task<DateTimeOffset?> LockedUntilAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, CancellationToken cancellationToken)
+    {
+        await using var read = new NpgsqlCommand(
+            """
+            SELECT CASE WHEN p.status = 2
+                         AND NOT EXISTS (SELECT 1 FROM identity.player_restriction AS r
+                                          WHERE r.player_id = p.id AND r.what IN (1, 4) AND r.lifted_at IS NULL AND r.until IS NULL)
+                        THEN (SELECT max(r.until) FROM identity.player_restriction AS r
+                               WHERE r.player_id = p.id AND r.what = 1 AND r.lifted_at IS NULL)
+                   END
+              FROM identity.player AS p
+             WHERE p.id = $1
+            """,
+            connection,
+            transaction);
+        read.Parameters.Add(Bigint(playerId));
+        return await read.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is DateTime until
+            ? new DateTimeOffset(DateTime.SpecifyKind(until, DateTimeKind.Utc))
+            : null;
+    }
+
+    private string LockedWords(DateTimeOffset? until) =>
+        until is { } time ? IdentityMessages.LockedUntil(time, _calendar.TimeZone) : IdentityMessages.Locked;
 
     private static LoginTokens NewTokens(string handle) => new(
         AccessToken: Credentials.NewSecret(Credentials.AccessPrefix),

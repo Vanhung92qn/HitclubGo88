@@ -70,6 +70,8 @@ public static class BackofficeServiceCollectionExtensions
         services.AddSingleton<PhoneAdmin>();
         // The player detail page (V540, docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §2): admin_board_reader's reads of one player.
         services.AddSingleton<PlayerDetailAdmin>();
+        // Its writes (V541, part B1): lock, unlock, forced logout, a new password, a new name, closing for good.
+        services.AddSingleton<PlayerAccountAdmin>();
         // Hệ thống › Bảo trì (step 15): the nightly maintenance's reports and the newest runs, read as backoffice_app (V512, V513).
         services.AddSingleton<MaintenanceAdmin>();
         services.AddSingleton<ServerAdmin>();

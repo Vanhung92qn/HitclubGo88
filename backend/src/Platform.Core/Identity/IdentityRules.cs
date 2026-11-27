@@ -111,6 +111,19 @@ public static class IdentityMessages
 
     public const string Locked = "Tài khoản của bạn đã bị khoá. Vui lòng liên hệ CSKH.";
 
+    /// <summary>
+    /// A password sign-in (or a tab coming back) of a player locked until a time (V541; the owner's words, 2026-11-27, §8 of
+    /// docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md): the time in the business calendar's zone. The admin's reason is never told (Q7).
+    /// </summary>
+    public static string LockedUntil(DateTimeOffset until, TimeZoneInfo zone)
+    {
+        ArgumentNullException.ThrowIfNull(zone);
+        var local = TimeZoneInfo.ConvertTime(until, zone);
+        return string.Create(
+            System.Globalization.CultureInfo.InvariantCulture,
+            $"Tài khoản của bạn đã bị khoá tới {local:HH:mm} ngày {local:dd/MM}. Vui lòng liên hệ CSKH.");
+    }
+
     public const string Throttled = "Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút.";
 
     /// <summary>Also a socket LogIn's answer for a login past its time, or unknown (D3-e, docs/THIET-KE-P4.md).</summary>
@@ -127,6 +140,9 @@ public static class IdentityMessages
 
     /// <summary>A socket LogIn's answer: the player is locked (D3-d).</summary>
     public const string AccountLocked = "Tài khoản đã bị khoá.";
+
+    /// <summary>A socket LogIn's answer: an admin ended the login — a forced logout, a new password, a new name (V541, §8).</summary>
+    public const string AdminEnded = "Phiên đăng nhập đã kết thúc. Vui lòng đăng nhập lại.";
 
     public const string Busy = "Hệ thống đang bận, vui lòng thử lại.";
 
@@ -154,6 +170,7 @@ public static class IdentityMessages
         LoginEnd.SignedOut => SignedOut,
         LoginEnd.RefreshTokenReplayed => LoginRevoked,
         LoginEnd.Locked => AccountLocked,
+        LoginEnd.AdminEnded => AdminEnded,
         _ => SessionEnded,
     };
 }

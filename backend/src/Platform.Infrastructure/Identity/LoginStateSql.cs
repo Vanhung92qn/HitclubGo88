@@ -28,7 +28,7 @@ internal static class LoginStateSql
     /// live in every predicate and 4 as Locked (review P4.6 round 6).
     /// </summary>
     private static readonly string StoredRevocations = string.Join(
-        ", ", new[] { LoginEnd.SignedOut, LoginEnd.RefreshTokenReplayed, LoginEnd.Replaced }.Select(end => ((short)end).ToString(CultureInfo.InvariantCulture)));
+        ", ", new[] { LoginEnd.SignedOut, LoginEnd.RefreshTokenReplayed, LoginEnd.Replaced, LoginEnd.AdminEnded }.Select(end => ((short)end).ToString(CultureInfo.InvariantCulture)));
 
     /// <summary>
     /// The <see cref="LoginEnd"/> of <c>identity.login AS l</c> joined to <c>identity.player AS p</c>, as a smallint (0

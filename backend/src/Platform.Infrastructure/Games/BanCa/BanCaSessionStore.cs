@@ -665,7 +665,7 @@ public sealed partial class BanCaSessionStore(
                         {
                             // The work may run again (a deadlock retries the whole transaction): nothing of a run survives it.
                             written = null;
-                            var applied = await ApplyAsync(context.CreateCommand, batch, intentHash, null, inner).ConfigureAwait(false);
+                            var applied = await ApplyAsync(context.CreateCommand, batch, intentHash, null, time.GetUtcNow(), inner).ConfigureAwait(false);
                             if (!MovesMoney(applied))
                             {
                                 throw new NothingMovedException();
@@ -726,7 +726,7 @@ public sealed partial class BanCaSessionStore(
                         async (context, balances, inner) =>
                         {
                             written = null;
-                            var applied = await ApplyAsync(context.CreateCommand, batch, intentHash, balances[pool], inner).ConfigureAwait(false);
+                            var applied = await ApplyAsync(context.CreateCommand, batch, intentHash, balances[pool], time.GetUtcNow(), inner).ConfigureAwait(false);
                             if (applied.Room != room)
                             {
                                 throw new InvalidOperationException($"Session {batch.SessionId} plays room {applied.Room}, not {room}.");
@@ -762,7 +762,7 @@ public sealed partial class BanCaSessionStore(
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
 
         // ApplyAsync locks the session's row first: what its sums say the escrow holds stands for the whole transaction.
-        var applied = await ApplyAsync(sql => new NpgsqlCommand(sql, connection, transaction), batch, intentHash, null, cancellationToken).ConfigureAwait(false);
+        var applied = await ApplyAsync(sql => new NpgsqlCommand(sql, connection, transaction), batch, intentHash, null, time.GetUtcNow(), cancellationToken).ConfigureAwait(false);
         if (MovesMoney(applied))
         {
             throw new MoneyMovedException();
@@ -777,16 +777,20 @@ public sealed partial class BanCaSessionStore(
     /// escrow holds is what the batch's fires may spend.
     /// </summary>
     /// <param name="poolBalance">What the room's jackpot holds, read under its lock: given when the batch pops it, null otherwise.</param>
-    private static async Task<BanCaWritten> ApplyAsync(Func<string, NpgsqlCommand> commandOf, BanCaBatch batch, byte[] intentHash, long? poolBalance, CancellationToken cancellationToken)
+    /// <param name="now">The application's clock, for whether the session's login lives (LoginStateSql: never the database's).</param>
+    private static async Task<BanCaWritten> ApplyAsync(
+        Func<string, NpgsqlCommand> commandOf, BanCaBatch batch, byte[] intentHash, long? poolBalance, DateTimeOffset now, CancellationToken cancellationToken)
     {
         // 1. The session, locked: this very batch written before (by either path) is read back; otherwise the session must be
         //    open — its close may have written a last batch under this number — at the batch before this one, at its desk.
         long balance;
         long playerId;
+        long loginId;
         short room;
         await using (var session = commandOf(
             """
-            SELECT s.status, s.batch_seq, s.desk_id, b.intent_hash, s.buy_in + s.top_ups - s.staked + s.won + s.refunded, s.player_id, d.room_kind
+            SELECT s.status, s.batch_seq, s.desk_id, b.intent_hash, s.buy_in + s.top_ups - s.staked + s.won + s.refunded, s.player_id, d.room_kind,
+                   s.login_id
               FROM game.banca_session AS s
               JOIN game.banca_desk AS d ON d.id = s.desk_id
               LEFT JOIN game.banca_batch AS b ON b.session_id = s.id AND b.seq = $2
@@ -825,6 +829,30 @@ public sealed partial class BanCaSessionStore(
             balance = reader.GetInt64(4);
             playerId = reader.GetInt64(5);
             room = reader.GetInt16(6);
+            loginId = reader.GetInt64(7);
+        }
+
+        // 1b. The session's login, live — every game's money transaction asks it; a session's batches asked it only at its opening
+        //     (V541, docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §3.5). After the session's lock and after a batch written before is read back
+        //     (applied, it is its answer whatever came since). Its own statement: its snapshot is taken after the lock's wait — a
+        //     join in the statement above would read the login as it was before that wait, and miss a lock committed during it.
+        //     Ended: nothing of the batch written; the close pays the escrow back as any close does.
+        await using (var live = commandOf(
+            $"""
+            SELECT EXISTS (SELECT 1
+                             FROM identity.login AS l
+                             JOIN identity.player AS p ON p.id = l.player_id
+                            WHERE l.id = $1 AND l.player_id = $2 AND {LoginStateSql.IsLive("$3", "$4")})
+            """))
+        {
+            live.Parameters.Add(Bigint(loginId));
+            live.Parameters.Add(Bigint(playerId));
+            live.Parameters.Add(Timestamp(now));
+            live.Parameters.Add(Timestamp(now - LoginPolicy.IdleLimit));
+            if (await live.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not true)
+            {
+                throw new WriteRefusedException(BanCaWriteFailure.LoginEnded);
+            }
         }
 
         // 2. Fires: the escrow pays them in order, before any catch of the batch pays it back. Refused: a bet no room may offer,

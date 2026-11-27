@@ -1064,13 +1064,13 @@ internal sealed partial class SocketSession(
 
     /// <summary>
     /// The LogOut reason a kick sends (GPM:576-656, docs/THIET-KE-P4.md §4.5.2): 4 "signed in on another device" for a
-    /// login replaced, 1 "removed from the system" for a revoked token or a locked account, 0 (silent) for a sign-out
+    /// login replaced, 1 "removed from the system" for a revoked token, a locked account or an admin's ending (V541), 0 (silent) for a sign-out
     /// elsewhere or a login past its time.
     /// </summary>
     internal static long LogOutReasonOf(LoginEnd reason) => reason switch
     {
         LoginEnd.Replaced => 4,
-        LoginEnd.RefreshTokenReplayed or LoginEnd.Locked => 1,
+        LoginEnd.RefreshTokenReplayed or LoginEnd.Locked or LoginEnd.AdminEnded => 1,
         _ => 0,
     };
 

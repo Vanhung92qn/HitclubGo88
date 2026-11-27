@@ -90,6 +90,8 @@ internal static class LoDeClassicHosting
             // Not AddHostedService: one hosted service an implementation type, and 303's room is a LoDeChatRoom too.
             .AddSingleton<IHostedService>(provider => provider.GetRequiredKeyedService<LoDeChatRoom>(LoDeClassicOptions.GameId))
             .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredKeyedService<LoDeChatRoom>(LoDeClassicOptions.GameId))
+            // The login sweep checks its sockets' logins too (docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §3.5).
+            .AddSingleton<ISweptSocketBook>(provider => provider.GetRequiredKeyedService<LoDeChatRoom>(LoDeClassicOptions.GameId))
             .AddSingleton(provider => new LoDeClassicBotChatter(
                 provider.GetRequiredKeyedService<LoDeChatRoom>(LoDeClassicOptions.GameId),
                 provider.GetRequiredService<LoDeClassicBotOptions>(),

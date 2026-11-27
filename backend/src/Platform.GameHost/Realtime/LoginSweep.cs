@@ -32,8 +32,13 @@ internal sealed partial class LoginSweep(
     RealtimeOptions options,
     RealtimeMetrics metrics,
     TimeProvider time,
-    ILogger<LoginSweep> logger) : BackgroundService, IClusterSubscriber
+    ILogger<LoginSweep> logger,
+    IEnumerable<ISweptSocketBook> books) : BackgroundService, IClusterSubscriber
 {
+    // The other books of sockets (Bắn Cá, cc30, the C5 and Volta pages, Lô Đề's chat): checked in the same rounds (§3.5 of
+    // docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md) — they heard only the bus, which may drop an event.
+    private readonly ISweptSocketBook[] _books = [.. books];
+
     /// <summary>login.ended events waiting for their check; past this many, one is dropped — the sweep finds its logins.</summary>
     public const int EndedQueued = 1_024;
 
@@ -164,21 +169,37 @@ internal sealed partial class LoginSweep(
         var checkedAll = false;
         try
         {
-            foreach (var batch in registry.LoginIds().Chunk(LoginPolicy.CheckBatch))
+            // The registry's logins and the books', each once (the check refuses a batch over its size before it dedupes), never 0.
+            var registered = registry.LoginIds();
+            var zone = registered.ToHashSet();
+            var all = registered.Concat(_books.SelectMany(book => book.LoginIds())).Where(id => id > 0).Distinct().ToArray();
+            foreach (var batch in all.Chunk(LoginPolicy.CheckBatch))
             {
                 var states = await database.BackgroundAsync(token => identity.CheckLoginsAsync(batch, token), cancellationToken);
+                var endedHere = new Dictionary<LoginEnd, HashSet<long>>();
                 foreach (var (loginId, end) in states)
                 {
                     if (end == LoginEnd.None)
                     {
-                        live.Add(loginId);
+                        // Only the registry's: the use a socket of the zones records, as it always did.
+                        if (zone.Contains(loginId))
+                        {
+                            live.Add(loginId);
+                        }
                     }
                     else
                     {
-                        registry.End(loginId, end);
-                        ended++;
+                        if (zone.Contains(loginId))
+                        {
+                            registry.End(loginId, end);
+                            ended++;
+                        }
+
+                        (endedHere.TryGetValue(end, out var ids) ? ids : endedHere[end] = []).Add(loginId);
                     }
                 }
+
+                EndInBooks(endedHere);
             }
 
             checkedAll = true;
@@ -206,6 +227,28 @@ internal sealed partial class LoginSweep(
         if (ended > 0)
         {
             Log.SweepEnded(logger, ended);
+        }
+    }
+
+    /// <summary>
+    /// Each book told of the logins that ended, by reason. A book that faults is one line: the others still end theirs, and its sockets are
+    /// found again at the next round.
+    /// </summary>
+    private void EndInBooks(Dictionary<LoginEnd, HashSet<long>> endedHere)
+    {
+        foreach (var (reason, ids) in endedHere)
+        {
+            foreach (var book in _books)
+            {
+                try
+                {
+                    book.EndLogins(ids, reason);
+                }
+                catch (Exception ex)
+                {
+                    Log.BookEndFailed(logger, book.GetType().Name, ex);
+                }
+            }
         }
     }
 
@@ -265,6 +308,9 @@ internal sealed partial class LoginSweep(
 
     private static partial class Log
     {
+        [LoggerMessage(Level = LogLevel.Error, Message = "Login sweep: {Book} failed to end its sockets of logins that ended; the next round finds them")]
+        public static partial void BookEndFailed(ILogger logger, string book, Exception exception);
+
         [LoggerMessage(Level = LogLevel.Warning, Message = "Login sweep skipped: the database is unavailable ({Failure}); the next round tries again")]
         public static partial void SweepUnavailable(ILogger logger, string failure);
 

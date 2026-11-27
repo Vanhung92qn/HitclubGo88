@@ -35,6 +35,8 @@ internal static partial class C5LiveHosting
         return services
             .AddSingleton<C5LiveSockets>()
             .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredService<C5LiveSockets>())
+            // The login sweep checks its sockets' logins too (docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §3.5).
+            .AddSingleton<ISweptSocketBook>(provider => provider.GetRequiredService<C5LiveSockets>())
             .AddHostedService<C5LiveBus>()
             .AddSingleton(provider => Games(provider.GetServices<IC5LiveGame>(), provider.GetRequiredService<LiveTables>()))
             .AddLiveAddressLimit(realtime);

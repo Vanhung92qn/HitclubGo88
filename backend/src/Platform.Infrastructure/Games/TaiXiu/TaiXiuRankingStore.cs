@@ -55,7 +55,7 @@ public sealed class TaiXiuRankingStore(NpgsqlDataSource dataSource) : ITaiXiuRan
                            FROM added AS a
                            JOIN game.round_player AS p ON p.round_id = a.id
                           WHERE NOT EXISTS (SELECT FROM identity.player AS t
-                                             WHERE t.id = p.player_id AND (t.is_test_account OR t.kind = 3))
+                                             WHERE t.id = p.player_id AND (t.is_test_account OR t.kind = 3 OR t.status = 3))
                           GROUP BY p.player_id
                          UNION ALL
                          SELECT c.identity_ids[1], NULL, b.side, c.amounts[1], b.refund, a.die1, a.die2, a.die3, a.rake_bp

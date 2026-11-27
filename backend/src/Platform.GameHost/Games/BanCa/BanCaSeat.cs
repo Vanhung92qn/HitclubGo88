@@ -487,6 +487,12 @@ internal sealed partial class BanCaSeat
             {
                 _desk.KickSeat(SessionId, BanCaWire.KickCodes.Elsewhere);
             }
+            else if (write.Failure == BanCaWriteFailure.LoginEnded)
+            {
+                // The login ended (a lock, a forced logout): the client goes back to the lobby, as the bus's kick sends it. The
+                // session, held by no socket now, is closed by the sweep and its escrow paid back — the existing close.
+                _desk.KickSeat(SessionId, BanCaWire.KickCodes.Unauthenticated);
+            }
 
             return false;
         }

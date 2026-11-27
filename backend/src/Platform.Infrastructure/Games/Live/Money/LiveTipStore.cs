@@ -162,7 +162,7 @@ public sealed class LiveTipStore(NpgsqlDataSource dataSource, PostgresLedger led
               FROM (SELECT t.player_id, sum(t.amount)::bigint AS amount
                       FROM game.live_tip AS t
                      WHERE t.game_id = $1 AND t.tipped_at >= $2 AND t.tipped_at < $3
-                       AND NOT EXISTS (SELECT FROM identity.player AS p WHERE p.id = t.player_id AND (p.is_test_account OR p.kind = 3))
+                       AND NOT EXISTS (SELECT FROM identity.player AS p WHERE p.id = t.player_id AND (p.is_test_account OR p.kind = 3 OR p.status = 3))
                      GROUP BY t.player_id) AS w
               JOIN identity.player AS pl ON pl.id = w.player_id
              ORDER BY w.amount DESC, w.player_id

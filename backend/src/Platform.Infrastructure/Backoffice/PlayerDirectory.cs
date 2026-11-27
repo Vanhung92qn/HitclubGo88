@@ -66,7 +66,8 @@ public sealed class PlayerDirectory(NpgsqlDataSource dataSource)
              WHERE ($1 IS NULL OR p.username LIKE '%' || $1 || '%' OR p.display_name LIKE '%' || $1 || '%')
                AND ($2 IS NULL OR p.kind = $2)
                AND ($3 IS NULL OR COALESCE(p.label, p.kind) = $3)
-               AND ($4 IS NULL OR p.status = $4)
+               -- Closed for good (3, V541) leaves the list unless asked for by its status (the owner's Q8, 2026-11-27).
+               AND (($4 IS NULL AND p.status <> 3) OR p.status = $4)
                AND ($7 IS NULL OR (pl.player_id IS NOT NULL) = $7)
              ORDER BY p.id
              LIMIT $5 OFFSET $6

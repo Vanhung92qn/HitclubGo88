@@ -270,7 +270,7 @@ public sealed class AviatorHistoryStore(NpgsqlDataSource dataSource, short gameI
                                               WHERE o.game_id = $1 AND o.opens_at < $2 ORDER BY o.gn DESC LIMIT 1), 0)
                        AND r.status IN ({(short)AviatorRoundStatus.Settled}, {(short)AviatorRoundStatus.Voided})
                        AND coalesce(r.settled_at, r.voided_at) >= $2 AND coalesce(r.settled_at, r.voided_at) < $3
-                       AND NOT EXISTS (SELECT FROM identity.player AS t WHERE t.id = b.player_id AND (t.is_test_account OR t.kind = 3))
+                       AND NOT EXISTS (SELECT FROM identity.player AS t WHERE t.id = b.player_id AND (t.is_test_account OR t.kind = 3 OR t.status = 3))
                      GROUP BY b.player_id) AS w
               JOIN identity.player AS pl ON pl.id = w.player_id
              WHERE w.net > 0
