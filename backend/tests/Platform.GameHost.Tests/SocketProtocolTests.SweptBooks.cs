@@ -45,6 +45,41 @@ public sealed partial class SocketProtocolTests
         Assert.False(chatNotLoggedIn.Ended);
     }
 
+    /// <summary>
+    /// Review B1 round 1: a book that faults listing its logins was inside the round's one try — no zone login checked, no use recorded.
+    /// Now it is one line, and the registry's ended login and the other book's are ended all the same.
+    /// </summary>
+    [Fact]
+    public async Task A_book_that_cannot_list_its_logins_holds_up_no_other_check()
+    {
+        await using var host = new FakeHost();
+        var registry = host.Services.GetRequiredService<SocketRegistry>();
+        var banca = host.Services.GetRequiredService<BanCaSockets>();
+        var sweep = ActivatorUtilities.CreateInstance<LoginSweep>(host.Services, (IEnumerable<ISweptSocketBook>)[new FaultingBook(), banca]);
+        using var stream = new MemoryStream();
+        using var bare = System.Net.WebSockets.WebSocket.CreateFromStream(stream, new System.Net.WebSockets.WebSocketCreationOptions());
+        var session = new SocketSession(bare, host.Identity, host.Ledger, registry, host.Clock, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+        using var registration = registry.Register(700, session);
+        var atSea = new BookSocket(PlayerId: 1, LoginId: 701);
+        using var joined = banca.Join(atSea);
+        host.Identity.Ended[700] = LoginEnd.AdminEnded;
+        host.Identity.Ended[701] = LoginEnd.AdminEnded;
+
+        await sweep.SweepAsync(Ct);
+
+        Assert.True(registry.HasTombstone(700), "the zone's login was never checked");
+        Assert.Equal(BanCaWire.KickCodes.Unauthenticated, atSea.KickCode);
+    }
+
+    private sealed class FaultingBook : ISweptSocketBook
+    {
+        public long[] LoginIds() => throw new InvalidOperationException("a book that cannot list its logins");
+
+        public void EndLogins(IReadOnlySet<long> loginIds, LoginEnd reason)
+        {
+        }
+    }
+
     /// <summary>A socket of Bắn Cá's book or of the C5 pages' book: what it was told.</summary>
     private sealed class BookSocket(long PlayerId, long LoginId) : IBanCaSocket, IC5Socket
     {

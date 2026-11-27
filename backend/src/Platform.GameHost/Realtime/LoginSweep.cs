@@ -172,7 +172,7 @@ internal sealed partial class LoginSweep(
             // The registry's logins and the books', each once (the check refuses a batch over its size before it dedupes), never 0.
             var registered = registry.LoginIds();
             var zone = registered.ToHashSet();
-            var all = registered.Concat(_books.SelectMany(book => book.LoginIds())).Where(id => id > 0).Distinct().ToArray();
+            var all = registered.Concat(_books.SelectMany(BookLoginIds)).Where(id => id > 0).Distinct().ToArray();
             foreach (var batch in all.Chunk(LoginPolicy.CheckBatch))
             {
                 var states = await database.BackgroundAsync(token => identity.CheckLoginsAsync(batch, token), cancellationToken);
@@ -227,6 +227,23 @@ internal sealed partial class LoginSweep(
         if (ended > 0)
         {
             Log.SweepEnded(logger, ended);
+        }
+    }
+
+    /// <summary>
+    /// A book's logins; one that faults is one line and none of its logins this round — never the registry's round with it (review B1
+    /// round 1: a book's fault there skipped every zone login's check and use).
+    /// </summary>
+    private long[] BookLoginIds(ISweptSocketBook book)
+    {
+        try
+        {
+            return book.LoginIds();
+        }
+        catch (Exception ex)
+        {
+            Log.BookReadFailed(logger, book.GetType().Name, ex);
+            return [];
         }
     }
 
@@ -310,6 +327,9 @@ internal sealed partial class LoginSweep(
     {
         [LoggerMessage(Level = LogLevel.Error, Message = "Login sweep: {Book} failed to end its sockets of logins that ended; the next round finds them")]
         public static partial void BookEndFailed(ILogger logger, string book, Exception exception);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Login sweep: {Book} failed to list its sockets' logins; this round checks the others")]
+        public static partial void BookReadFailed(ILogger logger, string book, Exception exception);
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Login sweep skipped: the database is unavailable ({Failure}); the next round tries again")]
         public static partial void SweepUnavailable(ILogger logger, string failure);

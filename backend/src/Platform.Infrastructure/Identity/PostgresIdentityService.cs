@@ -987,7 +987,8 @@ public sealed partial class PostgresIdentityService(
 
     /// <summary>
     /// Until when a locked player stays locked (V541 identity.player_restriction): the latest time of its locks in force — none for good,
-    /// the account not closed (3) — or null: for good, closed, or a lock no row explains (made by hand, or by a release before V541).
+    /// the account not closed (3) — or null: for good, closed, or a lock no row explains (made by hand, or by a release before V541). A time
+    /// already past is not told (the worker lifts it within its period, by the database's clock as here): the words never name a time gone.
     /// </summary>
     private static async Task<DateTimeOffset?> LockedUntilAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, CancellationToken cancellationToken)
@@ -998,7 +999,7 @@ public sealed partial class PostgresIdentityService(
                          AND NOT EXISTS (SELECT 1 FROM identity.player_restriction AS r
                                           WHERE r.player_id = p.id AND r.what IN (1, 4) AND r.lifted_at IS NULL AND r.until IS NULL)
                         THEN (SELECT max(r.until) FROM identity.player_restriction AS r
-                               WHERE r.player_id = p.id AND r.what = 1 AND r.lifted_at IS NULL)
+                               WHERE r.player_id = p.id AND r.what = 1 AND r.lifted_at IS NULL AND r.until > clock_timestamp())
                    END
               FROM identity.player AS p
              WHERE p.id = $1

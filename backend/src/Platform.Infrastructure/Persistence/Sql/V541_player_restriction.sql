@@ -4,8 +4,9 @@
 --   * identity.player_restriction: the admin's restrictions of a person, one row each, never deleted — 1 a lock (until a time, or
 --     for good), 2 a ban from one game (part B2), 3 a ban from chat (part B3: every game, or one), 4 the account closed for good. A row
 --     is in force while not lifted and not past its until; a change lifts the row in force and writes another, so the history stays.
---   * identity.player.status gains 3, CLOSED: locked for good (LoginStateSql reads any status but 1 as locked: every sign-in, every
---     socket and every money transaction refuses it already); the boards hide it (part B1, its own commit). The owner's Q8.
+--   * identity.player.status gains 3, CLOSED: locked for good (LoginStateSql reads any status but 1 as locked: every sign-in and
+--     socket refuses it, and the money transactions that ask the login's state — not Blackjack's, Xì Dách's, Poker AOF's, Chắn's, Cờ
+--     Úp's nor Bắn Cá's top-up, whose sockets the bus and the sweep close instead); the boards hide it. The owner's Q8.
 --   * identity.login.revoke_reason gains 8, ENDED BY AN ADMIN (a lock, a forced logout, a new password, a new name): LoginEnd.AdminEnded,
 --     its words "Phiên đăng nhập đã kết thúc. Vui lòng đăng nhập lại." (§8). A build that does not know it reads it as ended.
 --   * The admin host writes through SECURITY DEFINER functions owned by player_admin, a new NOLOGIN role, a member of nothing; each
@@ -16,8 +17,9 @@
 --     them" no longer holds for an admin — with its forced logout and its audit row; the bots' renamer is untouched.
 --   * The worker lifts the locks past their time (identity.lift_expired_locks): a lock outlives its until while no worker runs.
 --
--- Live: a role, a table, functions and grants; two CHECKs widened NOT VALID then validated (identity.player and identity.login are hot:
--- no ACCESS EXCLUSIVE scan held across the validation).
+-- Live: a role, a table, functions and grants; two CHECKs widened. A CHECK replaced takes ACCESS EXCLUSIVE on identity.player, then on
+-- identity.login, until the migration commits (its one transaction), and scans each: both are small (people, bots and crowd names; logins
+-- 180 days back), the scans take milliseconds, and the sign-ins and money transactions that wait for them wait that long.
 
 DO $$
 BEGIN
@@ -41,14 +43,10 @@ $$;
 ALTER ROLE player_admin NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT;
 
 -- 3: closed for good.
-ALTER TABLE identity.player DROP CONSTRAINT ck_player_status;
-ALTER TABLE identity.player ADD CONSTRAINT ck_player_status CHECK (status IN (1, 2, 3)) NOT VALID;
-ALTER TABLE identity.player VALIDATE CONSTRAINT ck_player_status;
+ALTER TABLE identity.player DROP CONSTRAINT ck_player_status, ADD CONSTRAINT ck_player_status CHECK (status IN (1, 2, 3));
 
 -- 8: ended by an admin.
-ALTER TABLE identity.login DROP CONSTRAINT ck_login_revoke_reason;
-ALTER TABLE identity.login ADD CONSTRAINT ck_login_revoke_reason CHECK (revoke_reason IN (1, 2, 3, 8)) NOT VALID;
-ALTER TABLE identity.login VALIDATE CONSTRAINT ck_login_revoke_reason;
+ALTER TABLE identity.login DROP CONSTRAINT ck_login_revoke_reason, ADD CONSTRAINT ck_login_revoke_reason CHECK (revoke_reason IN (1, 2, 3, 8));
 
 CREATE TABLE identity.player_restriction (
     id           bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -179,7 +177,7 @@ DECLARE
     why text := identity.restriction_reason(p_reason);
     was smallint;
 BEGIN
-    SELECT p.status INTO was FROM identity.player AS p WHERE p.id = p_player AND p.kind = 1 FOR UPDATE;
+    SELECT p.status INTO was FROM identity.player AS p WHERE p.id = p_player AND p.kind = 1 FOR NO KEY UPDATE;
     IF NOT FOUND THEN
         RAISE EXCEPTION 'no person %', p_player USING ERRCODE = 'PLR01';
     ELSIF was = 3 THEN
@@ -206,7 +204,7 @@ CREATE FUNCTION identity.admin_end_logins(p_player bigint)
 AS $$
 BEGIN
     -- The row first, as every write here: a sign-in racing it opens its login before or after, never between.
-    PERFORM 1 FROM identity.player AS p WHERE p.id = p_player AND p.kind = 1 FOR UPDATE;
+    PERFORM 1 FROM identity.player AS p WHERE p.id = p_player AND p.kind = 1 FOR NO KEY UPDATE;
     IF NOT FOUND THEN
         RAISE EXCEPTION 'no person %', p_player USING ERRCODE = 'PLR01';
     END IF;
@@ -305,7 +303,7 @@ BEGIN
              WHERE p.id IN (SELECT r.player_id FROM identity.player_restriction AS r
                              WHERE r.what = 1 AND r.lifted_at IS NULL AND r.until IS NOT NULL AND r.until <= clock_timestamp())
              ORDER BY p.id
-               FOR UPDATE OF p) AS p;
+               FOR NO KEY UPDATE OF p) AS p;
     IF cardinality(due) = 0 THEN
         RETURN 0;
     END IF;

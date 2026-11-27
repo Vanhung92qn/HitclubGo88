@@ -252,14 +252,21 @@ public sealed partial class PlayerAccountAdmin(
         return new PlayerAccountResult(PlayerAccountOutcome.Done, made, ended.Length);
     }
 
-    /// <summary>The refusals the functions raise by name (V541) and the identity rules' violations; anything else is not a refusal.</summary>
-    private static PlayerAccountOutcome? OutcomeOf(PostgresException ex) => ex.SqlState switch
+    /// <summary>
+    /// The refusals the functions raise by name (V541), and the constraints a write may break — by the constraint's own name, never by its
+    /// SQLSTATE alone (review B1 round 1: a lock whose time passed while it waited broke ck_player_restriction_until and read as a bad name).
+    /// Anything else is not a refusal: it fails the request.
+    /// </summary>
+    private static PlayerAccountOutcome? OutcomeOf(PostgresException ex) => (ex.SqlState, ex.ConstraintName) switch
     {
-        "PLR01" => PlayerAccountOutcome.NotFound,
-        "PLR02" => PlayerAccountOutcome.Closed,
-        PostgresErrorCodes.InvalidParameterValue => ex.MessageText.Contains("time", StringComparison.Ordinal) ? PlayerAccountOutcome.BadUntil : PlayerAccountOutcome.BadReason,
-        PostgresErrorCodes.UniqueViolation => PlayerAccountOutcome.NameTaken,
-        PostgresErrorCodes.CheckViolation => PlayerAccountOutcome.BadName,
+        ("PLR01", _) => PlayerAccountOutcome.NotFound,
+        ("PLR02", _) => PlayerAccountOutcome.Closed,
+        (PostgresErrorCodes.InvalidParameterValue, _) when ex.MessageText.StartsWith("a lock's time", StringComparison.Ordinal) => PlayerAccountOutcome.BadUntil,
+        (PostgresErrorCodes.InvalidParameterValue, _) when ex.MessageText.StartsWith("a reason", StringComparison.Ordinal) => PlayerAccountOutcome.BadReason,
+        (PostgresErrorCodes.CheckViolation, "ck_player_restriction_until") => PlayerAccountOutcome.BadUntil,
+        (PostgresErrorCodes.CheckViolation, "ck_player_restriction_reason") => PlayerAccountOutcome.BadReason,
+        (PostgresErrorCodes.UniqueViolation, "uq_player_display_name") => PlayerAccountOutcome.NameTaken,
+        (PostgresErrorCodes.CheckViolation, "ck_player_display_name" or "ck_player_display_name_not_username") => PlayerAccountOutcome.BadName,
         _ => null,
     };
 

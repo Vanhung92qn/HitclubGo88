@@ -638,7 +638,7 @@ public sealed class LiveMigrationTests(PostgresFixture fixture)
     private const string PlayerDetail = "20261127120000_PlayerDetail";
 
     /// <summary>V541 (player detail lane, 2026-11-27), after it: identity.player_restriction and player_admin's functions; two CHECKs on
-    /// identity.player and identity.login widened NOT VALID then validated (no ACCESS EXCLUSIVE held across a scan).</summary>
+    /// identity.player and identity.login replaced (ACCESS EXCLUSIVE on each until the commit; small tables, millisecond scans).</summary>
     private const string PlayerRestriction = "20261127121000_PlayerRestriction";
 
     /// <summary>V240, after it: Keno's tables, escrow kind 64, its lease and its switch (closed) — new tables and rows only; no lock a running round holds.</summary>

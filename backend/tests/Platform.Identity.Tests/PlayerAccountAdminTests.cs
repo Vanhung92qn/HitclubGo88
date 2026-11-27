@@ -129,6 +129,38 @@ public sealed class PlayerAccountAdminTests(PostgresFixture fixture)
         Assert.Equal(1, await w.H.CountAsync($"SELECT count(*) FROM identity.player_restriction WHERE player_id = {timed.PlayerId} AND lifted_at IS NOT NULL AND lifted_by IS NULL"));
     }
 
+    /// <summary>
+    /// Review B1 round 1: a lock whose time passed while it waited for the player's row broke ck_player_restriction_until, and the page read it
+    /// as a bad display name. Now by the constraint's name: a time not ahead, nothing written.
+    /// </summary>
+    [Fact]
+    public async Task A_lock_whose_time_passed_while_it_waited_is_told_so_and_writes_nothing()
+    {
+        await using var w = await World.CreateAsync(fixture);
+        var player = await w.H.SignUpAsync("waitlk001", "waitshow01", "secret123");
+        await using var holder = await w.H.Db.Admin.OpenConnectionAsync(Ct);
+        await using var hold = await holder.BeginTransactionAsync(Ct);
+        await using (var take = new NpgsqlCommand($"SELECT 1 FROM identity.player WHERE id = {player.PlayerId} FOR UPDATE", holder, hold))
+        {
+            await take.ExecuteNonQueryAsync(Ct);
+        }
+
+        var lockIt = Task.Run(() => w.Accounts.LockAsync(player.PlayerId, DateTimeOffset.UtcNow.AddSeconds(1), Reason, w.Actor, Ip, Ct), Ct);
+        // Until the lock waits on the row (as Platform.Ledger.Tests' LockWaits: internal there).
+        for (var waited = 0; await w.H.CountAsync("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'") == 0; waited += 20)
+        {
+            Assert.True(waited < 10_000, "the lock never waited on the player's row");
+            await Task.Delay(TimeSpan.FromMilliseconds(20), Ct);
+        }
+
+        await Task.Delay(TimeSpan.FromMilliseconds(1_500), Ct);
+        await hold.CommitAsync(Ct);
+
+        Assert.Equal(PlayerAccountOutcome.BadUntil, (await lockIt).Outcome);
+        Assert.Equal(1, await w.H.CountAsync($"SELECT status::bigint FROM identity.player WHERE id = {player.PlayerId}"));
+        Assert.Equal(0, await w.H.CountAsync($"SELECT count(*) FROM identity.player_restriction WHERE player_id = {player.PlayerId}"));
+    }
+
     [Fact]
     public async Task A_lock_racing_a_sign_in_never_leaves_a_live_login_on_a_locked_player()
     {
