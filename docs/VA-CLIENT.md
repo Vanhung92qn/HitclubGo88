@@ -1858,7 +1858,8 @@ song song.
 
 ## Xác minh SĐT + email — vá client #64: "LẤY MÃ OTP" chỉ gửi số, "MỞ TELEGRAM" mở link riêng của yêu cầu; email lưu không mã (2026-11-25, nhánh `account/client-64` từ Client `main` `f5a9c3f3`, commit `1794eebc`; lead cấp số)
 
-**CHỜ GÓI: chưa build/phát hành.** Server (V492) phải lên TRƯỚC: client cũ bỏ qua ô mới, còn client #64 trên server cũ thì `registerEmail`
+**ĐÃ PHÁT HÀNH 27/11: release `647c7d3aa8c9f015`** (mục "Phát hành #64" ngay dưới). Server (V492) phải lên TRƯỚC (đã lên trong lô
+`6e3663d7`, 25/11): client cũ bỏ qua ô mới, còn client #64 trên server cũ thì `registerEmail`
 vẫn "chưa hỗ trợ" và nút mở `?start=otp`. Chủ dự án thử gói `594955fd771aee36` rồi chốt 25/11:
 - "LẤY MÃ OTP" chỉ mở popup Xác thực OTP; chỉ nút "MỞ TELEGRAM" mới sang Telegram, và bot chào đúng tài khoản; tự vào bot thì như cũ;
 - "Thêm email": game ghi nhận luôn, không xác thực.
@@ -1896,6 +1897,46 @@ Thiết kế: `THIET-KE-XAC-MINH-SDT.md` §2.8, §2.9; hợp đồng: `HOP-DONG-
     chào bằng tên; mã gửi kèm "👤 Tài khoản"; email lưu không mã, hiện `N***A@gmail.com` sau khi tải lại trang.
   - 🔴 **Chủ thử trên iPhone + Android** khi gói phát hành: nút "MỞ TELEGRAM" mở đúng bot, bot chào đúng tên; thêm email rồi tải lại trang
     vẫn thấy email.
+
+## Phát hành #64, 2026-11-27: release `647c7d3aa8c9f015`
+
+Chủ dự án duyệt thứ tự "server trước, client sau" (lead chuyển lại). Server V492 lên prod trong lô `6e3663d7` (lead, 25/11; game-probe PASS
+60 game). Lệnh phát hành bị hệ thống quyền chặn cho tới khi chủ dự án bảo trong chat ngày 27/11: "cho phát hành". Lead biết trước, không
+build hay phát hành song song.
+
+- **Build** từ `C:\SourceCode\Client`, client `main` `1794eebc`: `account/client-64` gộp tua nhanh vào `main` cục bộ (trước đó `f5a9c3f3`).
+  - Lệnh: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\build-web.ps1`.
+  - Kết quả: 1.385 s (25/11, 10:03–10:26 UTC); `build-info.json` ghi `1794eebc`, `dirty: false`.
+  - Nhật ký builder `temp/builder/log/web-mobile11-25-2026 17-10.log`: "build success", 0 dòng mức error. 20 cảnh báo "Found possible
+    circular reference", cùng số với lần build sáng 25/11 (`09-38.log`). Hai dòng lỗi Bắn Cá của bản build thử `H:\client-64` không có ở
+    đây: chúng do cache `library/` chép sang.
+  - Engine `cc.d379b.js` không đổi.
+  - Editor ghi lại `cards.plist.meta` của Xì Hoàng Gia ⇒ đã trả bằng `git checkout --`, không commit.
+- **Kiểm bản build:** đạt 8/8 dấu ghi ở mục #64 trên (bộ kiểm đọc cả dạng `\uXXXX` của chuỗi).
+- **Trước khi phát hành:** site build từ `f5a9c3f3` (release `594955fd771aee36`), là tổ tiên của `1794eebc` ⇒ không đè vá nào của làn khác.
+- **Phát hành** bằng Git Bash từ worktree tạm sạch `C:\deploy-client-64`, tách rời ở server `9aa62fad`.
+  - Lệnh: `tools/vps.sh client "C:/SourceCode/Client/build/web-mobile" --without-staging --by owner --note "owner approved release (2026-11-27): batch-9 client patch 64 phone start link and email"`.
+  - Kết quả: `594955fd771aee36 → 647c7d3aa8c9f015`; 21.537 tệp, 9 object mới (1,1 MB), mất 202,9 s; dọn release `6af69d92d4d1023a`.
+    `client-status`: current `647c7d3aa8c9f015`.
+  - Không deploy server.
+- **Kiểm trên site thật** (`https://varder4.online`):
+  - 12/12 tệp then chốt trùng từng byte với bản build:
+    - `index.html` (sha256 `501e510a708f8a79…`), `build-info.json`, `index.b8e8d.js`, `application.ca4c8.js`;
+    - `src/settings.ccb1f.json` (`caf45ce5a0fb89ed…`), `src/import-map.d40eb.json`;
+    - `index` + `config` của `lobby` (`index.49ec8.js` `cf494a5bc92e2903…`), `base` (`index.41579.js` `5eac06de72837f6d…`) và `base-popup`
+      (`index.5be3c.js` `5fd5a65a4567db85…`).
+  - 8/8 dấu #64 có trên bản của site. Cùng bộ kiểm chạy lên site trước lúc phát hành: ĐỎ (1/12 tệp trùng — tệp tên băm mới trả 404; 1/8 dấu),
+    exit 1.
+  - `SLOT=phone tools/vps.sh e2e` (bài khởi động P2): PASS 21/21, 0 vi phạm CSP, 0 lỗi trang; artifacts trên VPS ở
+    `/home/deploy/e2e-artifacts/20261127T090242Z`.
+  - Luồng #64 (`e2e/phone-local.mjs`) chỉ chạy cục bộ (DB riêng + Bot API giả): PASS 94/94 trên bản build thử cùng commit `1794eebc`
+    (`NHAT-KY.md` 25/11). Không chạy trên prod.
+- 🔴 **Còn chờ chủ dự án:** thử trên iPhone (Safari) và Android (Chrome):
+  - "LẤY MÃ OTP" chỉ mở popup Xác thực OTP, không sang Telegram;
+  - "MỞ TELEGRAM" mở đúng bot, bot chào đúng tài khoản; tự vào bot thì như cũ;
+  - thêm email rồi tải lại trang vẫn thấy email.
+- **Client `main` đã lên origin** ở đúng commit phát hành `1794eebc` (`f5a9c3f3..1794eebc`, tua nhanh). Lệnh `git push origin main` bị
+  hệ thống quyền của phiên làn chặn, nên chủ dự án tự chạy ngày 27/11.
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 

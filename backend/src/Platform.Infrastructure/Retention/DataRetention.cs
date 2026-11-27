@@ -56,12 +56,14 @@ public sealed partial class DataRetention(
     /// <summary>How long one batch (or one dry run's count) may run.</summary>
     public static readonly TimeSpan StatementTimeout = TimeSpan.FromSeconds(30);
 
-    /// <summary>The tables and their holds (the owner, 2026-11-25), in the order a pass takes them.</summary>
+    /// <summary>The tables and their holds (the owner, 2026-11-25; the machine's samples, 2026-11-27 — V515), in the order a pass takes
+    /// them.</summary>
     public static readonly ImmutableArray<RetentionFamily> Families =
     [
         new("chat_message", "game.prune_chat_message", TimeSpan.FromDays(7)),
         new("live_round", "game.prune_live_round", TimeSpan.FromDays(30)),
         new("lode_sheet_fetch", "game.prune_lode_sheet_fetch", TimeSpan.FromDays(30)),
+        new("host_sample", "report.prune_host_sample", TimeSpan.FromDays(7)),
     ];
 
     // SET takes no parameter: the numbers are this class's own constants.
