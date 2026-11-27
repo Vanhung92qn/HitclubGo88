@@ -2861,13 +2861,16 @@ Thiết kế: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §7.7, §12 bước 14. Lead d
   thiếu trường: `refused, nothing written`; DB từ chối câu lệnh: `refused by the database, nothing written`), hoặc không có câu trả lời
   (`could not tell whether the report was written`: có thể đã ghi — đêm sau ghi dòng của nó dù thế nào).
 - **Trang admin "Hệ thống › Bảo trì"** (bước 15, V513; kênh cảnh báo chủ chọn): `GET /api/admin/maintenance`, chỉ đọc bằng
-  `backoffice_app`, tự làm mới mỗi phút; đọc hỏng thì thẻ đầu đỏ "Không đọc được" (không bao giờ giữ màu xanh của lần đọc trước). Hiện:
-  đêm mới nhất **không phải chạy thử** (ổ trừ cache và ổ thật, build cache, ảnh, volume), 14 báo cáo mới nhất (kể cả chạy thử, có ghi), cỡ
-  DB và mức tăng mỗi ngày, lượt P7b, 14 **lần nén** mới nhất (V514, mọi loại) và khoá nén có ai giữ không, đối soát, và lượt dọn **thật**
-  gần nhất của mỗi bảng. Lượt chạy thử (của `maintenance.sh`, `data-retention` hay `ledger-compact`) được liệt kê, **không được xét**: không
-  làm mới đồng hồ "cũ", không che một lượt hỏng. Mọi "cũ bao lâu" tính theo đồng
-  hồ của DB; giờ hiện theo giờ VN. Ngưỡng do server gửi kèm (`MaintenanceVerdict.Thresholds`): trang không giữ số riêng. Cảnh báo
-  (`MaintenanceVerdict.OfPage`, đỏ = cần xử lý ngay, vàng = cần xem):
+  `backoffice_app`, tự làm mới mỗi phút; đọc hỏng thì huy hiệu đầu trang đỏ "Không đọc được", số của lần đọc trước còn đó nhưng **xám
+  hẳn** (không bao giờ giữ màu xanh của lần đọc trước). Bản 2 (chủ 27/11: to rõ, gọn, ít chữ): 5 ô lớn — Ổ đĩa (vòng dày: ổ trừ cache;
+  vòng mỏng: ổ thật), Cơ sở dữ liệu (cỡ, mức tăng mỗi ngày), Nén sổ cái (lần thật gần nhất), Đối soát, Dọn dữ liệu; ổ đĩa thành một
+  thanh (ảnh, volume, build cache, cache dọn được, container, khác, còn trống) của đêm mới nhất **không phải chạy thử**; nén P7b: lần thật
+  và lượt gần nhất, mốc nén, khoá nén có ai giữ không, 14 **lần nén** mới nhất (V514, mọi loại) thành cột theo thời gian chạy, màu theo
+  kết cục, 6 lần mới nhất thành dòng; các đêm: đường ổ % và cỡ DB qua 14 báo cáo mới nhất (kể cả chạy thử); lượt dọn **thật** gần nhất
+  của mỗi bảng; ngưỡng gập ở cuối trang. Lượt chạy thử (của `maintenance.sh`, `data-retention` hay `ledger-compact`) được liệt kê,
+  **không được xét**: không làm mới đồng hồ "cũ", không che một lượt hỏng. Mọi "cũ bao lâu" tính theo đồng hồ của DB; giờ hiện theo giờ VN.
+  Ngưỡng do server gửi kèm (`MaintenanceVerdict.Thresholds`): trang không giữ số riêng. Cảnh báo (`MaintenanceVerdict.OfPage`, đỏ = cần
+  xử lý ngay, vàng = cần xem):
   - đỏ: không có báo cáo máy, hay báo cáo mới nhất cũ hơn **26 giờ** (cron, worker) · ổ trừ cache > 85 % · ổ thật > 90 % · nén P7b (xem
     dưới) · đối soát không chạy được, không sạch, hay không có lượt nào trong **15 phút**;
   - vàng: ổ trừ cache > 70 % · một nhóm không đo được · lần nén thật gần nhất **xong một phần** (họ bàn bài dừng) · lượt dọn một bảng hỏng,
