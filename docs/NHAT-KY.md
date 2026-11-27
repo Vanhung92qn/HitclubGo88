@@ -3,6 +3,53 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-27 — Lead: gộp + deploy Giftcode (V520–V521, tham chiếu 36)
+
+**Lần gộp thử đầu bị bỏ** (chưa đẩy): `LiveMigrationTests` đỏ 5 bài. Danh sách migration chưa có `20261127100000_Giftcodes` và
+`20261127101000_GiftcodeAdmin`. Làn thêm hai hằng vào cả 6 danh sách, kèm chú thích live-safe (`8df8e0d9`):
+- V520: khoá ngoại tới `identity.player` lấy SHARE ROW EXCLUSIVE một thoáng.
+- V521: chỉ hàm và quyền.
+
+**Soát lúc gộp** (gộp `7bcb9153`):
+- `GiftcodeStore.TakeAsync`:
+  - xét sơ bộ trong snapshot RR read-only, không khoá `coin_issuance`;
+  - `PostWithinLockedAsync` khoá `giftcode:<code>:<player>`; số tiền từ HMAC trên trường bất biến;
+  - chiến dịch rồi mã FOR UPDATE sau khoá tài khoản, xét lại dưới khoá; từ chối thì ném, không ghi.
+- `PostAsync`: chỉ thử lại cùng khoá với `LedgerOutcomeUnknown` / `LedgerUnavailable` (≤ 3). Lỗi lạ ⇒ "đang xử lý". OCE của người gọi ném tiếp.
+  `ownMayHaveCommitted` cho COMMIT mất câu trả lời.
+- `WriteUseAsync`: một câu CTE tăng bộ đếm + chèn lượt nhận; thư trong giao dịch; chuông sau commit.
+- V520:
+  - trigger BEFORE chỉ RAISE (GFT01): tiền, bí mật, kiểu bất biến; bộ đếm không giảm; lượt nhận không sửa, không xoá;
+  - CHECK `used ≤ most_uses`, `paid ≤ budget`, `paid` trong [used × least, used × most];
+  - mã đích danh chỉ gắn `kind = 1`.
+- Đối soát:
+  - ba kiểm tra mới, kèm nhánh "khoá `giftcode:` dưới tham chiếu khác";
+  - EXPLAIN prod nhánh `LIKE 'giftcode:%'`: Index Scan theo khoảng trên `uq_transaction_idempotency_key`, 0,056 ms.
+
+**Test lúc gộp:**
+- build `--no-incremental`: 0 cảnh báo.
+- Ledger (Giftcode*, LiveMigrationTests trọn, MoneyAdjustment*, MoneyRequest*): 213/213.
+- Identity (GiftcodeEndpointContract, PaygateEndpointContract): 31/31.
+- Admin: 25/25. Architecture: 80/80.
+- Làn đã chạy e2e client thật 33/33.
+
+**Deploy** (chủ duyệt "Deploy ngay"):
+- V520 + V521 áp 11:28Z. Mọi container chạy `89f4ca1d` (cùng cây `7bcb9153`); dò PASS 60.
+
+**Kiểm prod (hiện vật):**
+- Bảng rỗng: 0 chiến dịch, 0 mã, 0 lượt nhận, 0 giao dịch tham chiếu 36.
+- Vai: `giftcode_admin` không LOGIN.
+- Quyền của `platform_app`:
+  - INSERT lượt nhận đúng 4 cột;
+  - UPDATE chỉ `used` / `paid`, không cột tiền;
+  - đọc `secret` (cần cho HMAC); INSERT `giftcode_miss`.
+- Quyền của `backoffice_app`: không INSERT, không đọc `secret`.
+- Ba kiểm tra đối soát mới chạy 1–2 ms. Đối soát 11:29Z: sạch.
+
+**Còn lại:**
+- Chủ tạo chiến dịch đầu tiên trên trang admin Giftcode.
+- Lần nhận thật đầu: lead kiểm một giao dịch 36 khớp một lượt nhận, thư, đối soát.
+
 ## 2026-11-27 — Làn Nạp/Rút: Giftcode (mã quà tặng → tiền vào ví), V520–V521, tham chiếu sổ cái 36
 
 **Việc:** chủ yêu cầu trực tiếp: "mã giftcode tương đương mệnh giá… nhiều loại: theo ngày theo giờ, bao nhiêu người dùng, 1 người được bao
