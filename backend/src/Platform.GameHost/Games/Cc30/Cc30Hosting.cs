@@ -37,13 +37,16 @@ internal static partial class Cc30Hosting
             .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredService<Cc30Sockets>())
             // The login sweep checks its sockets' logins too (docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §3.5).
             .AddSingleton<ISweptSocketBook>(provider => provider.GetRequiredService<Cc30Sockets>())
+            // A socket of a game its player is banned from is closed at the host's next read of the bans (part B2 §4.4).
+            .AddSingleton<IGameBanBook>(provider => provider.GetRequiredService<Cc30Sockets>())
             .AddHostedService<Cc30Bus>()
             .AddSingleton(provider => new Cc30Services(
                 provider.GetRequiredService<ILedgerAccounts>(),
                 provider.GetRequiredService<DatabaseWork>(),
                 provider.GetRequiredService<Cc30Clock>(),
                 provider.GetRequiredService<TimeProvider>(),
-                provider.GetRequiredService<IIdentityService>()))
+                provider.GetRequiredService<IIdentityService>(),
+                provider.GetService<PlayerRestrictions>()))
             .AddSingleton(provider => Games(provider.GetServices<ICc30Game>()))
             .AddRateLimiter(limiter => limiter.AddPolicy(
                 AddressPolicy,

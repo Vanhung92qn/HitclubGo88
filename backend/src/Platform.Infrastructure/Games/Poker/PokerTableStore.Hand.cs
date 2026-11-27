@@ -54,6 +54,28 @@ public sealed partial class PokerTableStore
         }
     }
 
+    /// <summary>The players of these sittings the admin banned from the game, read in the deal's transaction.</summary>
+    private async Task<HashSet<long>> BannedAsync(Sql sql, PokerSeatRow[] seats, CancellationToken token)
+    {
+        var banned = new HashSet<long>();
+        if (seats.Length == 0)
+        {
+            return banned;
+        }
+
+        await using var read = sql(
+            $"SELECT v.player_id FROM unnest($1::bigint[]) AS v(player_id) WHERE NOT {Identity.PlayerRestrictionSql.MayPlay("v.player_id", "$2", "clock_timestamp()")}");
+        read.Parameters.Add(new NpgsqlParameter { Value = seats.Select(s => s.PlayerId).ToArray(), NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Array | NpgsqlTypes.NpgsqlDbType.Bigint });
+        read.Parameters.Add(Smallint(GameId));
+        await using var reader = await read.ExecuteReaderAsync(token).ConfigureAwait(false);
+        while (await reader.ReadAsync(token).ConfigureAwait(false))
+        {
+            banned.Add(reader.GetInt64(0));
+        }
+
+        return banned;
+    }
+
     private Task<long?> DealWithinAsync(PokerLease lease, long tableId, IShuffleSource cards, IShuffleSource odds, CancellationToken cancellationToken) =>
         PlainAsync<long?>(
             async (sql, token) =>
@@ -77,6 +99,11 @@ public sealed partial class PokerTableStore
                 var dealt = (await ReadOpenSeatsAsync(sql, tableId, token).ConfigureAwait(false))
                     .Where(s => s.BoughtIn && !s.SittingOut && !s.LeaveAfterHand && s.Stack >= table.Level.MinAmount)
                     .ToArray();
+
+                // A person the admin banned from the game is dealt no hand (part B2 §4.5), read in this transaction: the driver's read of
+                // the sittings due to end may be a moment older than the ban.
+                var banned = await BannedAsync(sql, dealt, token).ConfigureAwait(false);
+                dealt = [.. dealt.Where(s => !banned.Contains(s.PlayerId))];
 
                 // A table of bots alone deals nothing (THIET-KE §10): they sit there waiting for a person, never play each other.
                 if (dealt.Length < Deal.MinimumPlayers || dealt.All(s => s.Machine))

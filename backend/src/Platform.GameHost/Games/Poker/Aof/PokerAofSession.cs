@@ -20,6 +20,13 @@ internal sealed class PokerAofGame(PokerAofServices services, ILoggerFactory log
 
     public string ServiceId => PokerAofWire.ServiceId;
 
+    /// <inheritdoc />
+    public short GameId => PokerAofHosting.GameId;
+
+    /// <summary>Poker AOF's own "table disabled" (ep, code and c).</summary>
+    public void RefuseBanned(Cc30Session socket, string? commandId, string words) =>
+        socket.SendPrivate(Cc30Wire.Error, PokerAofSession.ErrorFrame(PokerAofWire.Errors.TableDisabled, commandId), PokerAofWire.ServiceId);
+
     public ICc30Seat Seat(Cc30Session socket) => new PokerAofSession(socket, services, _logger);
 
     /// <summary>The wallet shows through the platform's own <c>wallet-updated</c>; the table shows stacks, not wallets.</summary>

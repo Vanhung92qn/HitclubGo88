@@ -273,6 +273,13 @@ internal sealed class SicboLiveSeat(C5LiveSocket socket, SicboLiveGame game) : I
         }
 
         var answer = await game.Desk.BetAsync(game.GameId, socket.PlayerId, socket.LoginId, lines, stop);
+        if (answer.Banned is { } banned)
+        {
+            // Banned from this game by the admin (part B2, gate G5): its words, nothing sent.
+            socket.Send(SicboLiveFrames.Error(banned));
+            return;
+        }
+
         if (answer.NoRound)
         {
             socket.Send(SicboLiveFrames.Error(RefusalWords(LiveBetRefusal.RoundClosed)));
@@ -316,6 +323,12 @@ internal sealed class SicboLiveSeat(C5LiveSocket socket, SicboLiveGame game) : I
         }
 
         var answer = await game.Desk.TipAsync(game.GameId, socket.Session, amount, stop);
+        if (answer.Banned is { } banned)
+        {
+            socket.Send(SicboLiveFrames.Error(banned));
+            return;
+        }
+
         switch (answer.Fate)
         {
             case LiveTipFate.Taken:

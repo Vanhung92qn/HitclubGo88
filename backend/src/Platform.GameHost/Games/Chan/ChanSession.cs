@@ -20,6 +20,13 @@ internal sealed class ChanGame(ChanServices services, ILoggerFactory loggers) : 
 
     public string ServiceId => ChanWire.ServiceId;
 
+    /// <inheritdoc />
+    public short GameId => ChanHosting.GameId;
+
+    /// <summary>Chắn's own "closed for maintenance" (ep 0099).</summary>
+    public void RefuseBanned(Cc30Session socket, string? commandId, string words) =>
+        socket.SendPrivate(ChanWire.Error, ChanWire.ErrorFrame(ChanWire.ServerMaintain, commandId), ChanWire.ServiceId);
+
     public ICc30Seat Seat(Cc30Session socket) => new ChanSession(socket, services, _logger);
 
     public void Offer(PlayerBalances balances) => services.Narrator.Offer(balances);

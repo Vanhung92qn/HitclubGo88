@@ -9,12 +9,14 @@ using Platform.Protocol.Cc30;
 namespace Platform.GameHost.Games.Cc30;
 
 /// <summary>What every cc30 socket of the host shares.</summary>
+/// <param name="Restrictions">The admin's game bans as the host reads them (part B2): null bans nobody (a bare test host).</param>
 internal sealed record Cc30Services(
     ILedgerAccounts Ledger,
     DatabaseWork Database,
     Cc30Clock Clock,
     TimeProvider Time,
-    IIdentityService Identity);
+    IIdentityService Identity,
+    PlayerRestrictions? Restrictions = null);
 
 /// <summary>
 /// One cc30 socket of a logged-in player (docs/HOP-DONG-SICBO.md §3–5, docs/THIET-KE-BACCARAT.md §3.1): its requests answered
@@ -240,6 +242,31 @@ internal sealed partial class Cc30Session : ICc30Protocol
         SendPrivate(Cc30Wire.WalletUpdated, Wallet(balance), Cc30Wire.WalletServiceId);
     }
 
+    /// <summary>The game this socket plays, if it has one yet.</summary>
+    public ICc30Game? Game
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _game;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The admin banned the player from the socket's game (part B2 §4.4): told as the game tells a closed game, and closed. Its round, if
+    /// any, goes on as a player gone: the machine plays its turns; the client back on a new socket is refused (gate G4).
+    /// </summary>
+    public void BannedFromGame(string words)
+    {
+        if (Game is { } game)
+        {
+            game.RefuseBanned(this, null, words);
+            Close(Closing.LoginEnded);
+        }
+    }
+
     /// <summary>The login ended: the client leaves the game (<c>0033</c>, BGT:178-183), and the socket is closed.</summary>
     public void LoginEnded()
     {
@@ -315,9 +342,19 @@ internal sealed partial class Cc30Session : ICc30Protocol
         }
 
         var named = serviceId == Cc30Wire.ChatServiceId ? Text(data, "chatServiceId") : serviceId;
-        return SeatFor(named, serviceId == Cc30Wire.ChatServiceId) is { } seat
-            ? seat.HandleAsync(request.Event, data, commandId, stop)
-            : Ignored(request.Event);
+        if (SeatFor(named, serviceId == Cc30Wire.ChatServiceId, out var banned) is { } seat)
+        {
+            return seat.HandleAsync(request.Event, data, commandId, stop);
+        }
+
+        if (banned is var (game, words))
+        {
+            // Banned from the game by the admin (part B2, gate G4): no seat made; the client is told the game's "closed" and leaves it.
+            game.RefuseBanned(this, commandId, words);
+            return Task.CompletedTask;
+        }
+
+        return Ignored(request.Event);
     }
 
     /// <summary>
@@ -325,8 +362,9 @@ internal sealed partial class Cc30Session : ICc30Protocol
     /// names no game of the host, the socket's game (the only game, while the socket has none). Null: a request of no game
     /// of the host, or of another game than the socket's.
     /// </summary>
-    private ICc30Seat? SeatFor(string? named, bool chat)
+    private ICc30Seat? SeatFor(string? named, bool chat, out (ICc30Game Game, string Words)? banned)
     {
+        banned = null;
         lock (_lock)
         {
             ICc30Game? game = named is not null && _games.TryGetValue(named, out var found)
@@ -339,6 +377,14 @@ internal sealed partial class Cc30Session : ICc30Protocol
 
             if (_seat is null)
             {
+                // A seat is made for a person the admin has not banned from the game (gate G4). One seated already, when the ban came,
+                // is closed by the book (Cc30Sockets.EndBanned) — the way out of a long session.
+                if (_services.Restrictions?.Refusal(PlayerId, game.GameId) is { } words)
+                {
+                    banned = (game, words);
+                    return null;
+                }
+
                 _game = game;
                 _seat = game.Seat(this);
             }

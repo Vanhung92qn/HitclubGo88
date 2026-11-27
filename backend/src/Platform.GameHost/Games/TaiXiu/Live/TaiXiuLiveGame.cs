@@ -149,6 +149,12 @@ internal sealed class TaiXiuLiveGame(
 
             var session = request.Session!;
             var answer = await desk.BetAsync((short)TaiXiuLiveWire.GameId, session.PlayerId, session.LoginId, lines, cancellationToken);
+            if (answer.Banned is { } banned)
+            {
+                // Banned from this game by the admin (part B2, gate G5): its words, nothing sent.
+                return request.Reply(TaiXiuLiveFrames.Error(banned));
+            }
+
             if (answer.NoRound)
             {
                 return request.Reply(TaiXiuLiveFrames.Error(TaiXiuLiveWords.BettingClosed));
@@ -433,6 +439,11 @@ internal sealed class TaiXiuLiveGame(
             }
 
             var answer = await desk.TipAsync((short)TaiXiuLiveWire.GameId, request.Session!, amount, cancellationToken);
+            if (answer.Banned is { } banned)
+            {
+                return request.Reply(TaiXiuLiveFrames.Error(banned));
+            }
+
             return answer.Fate switch
             {
                 LiveTipFate.Taken => request.Reply(TaiXiuLiveFrames.Tip(

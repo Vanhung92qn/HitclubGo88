@@ -33,6 +33,9 @@ internal sealed class SicboGame(SicboServices services, ILoggerFactory loggers) 
 
     public string ServiceId => SicboWire.ServiceId;
 
+    /// <inheritdoc />
+    public short GameId => Platform.Infrastructure.Games.Sicbo.SicboRoundStore.GameId;
+
     public ICc30Seat Seat(Cc30Session socket) => new SicboSession(socket, services, _logger);
 
     public void Offer(PlayerBalances balances) => services.Room.Offer(balances);

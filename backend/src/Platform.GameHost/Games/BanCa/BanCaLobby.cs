@@ -24,6 +24,12 @@ internal sealed record BanCaServices(
     /// <summary>Where every draw that decides money comes from (CLAUDE.md rule 15): the cryptographic generator; tests script it.</summary>
     public IRandomSource Draws { get; init; } = new CryptoRandomSource();
 
+    /// <summary>
+    /// The admin's ban of a person from Bắn Cá as the host reads it (part B2 of docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md, gate G6): its words, or
+    /// null. The client shows only codes: a banned person is told the game's maintenance.
+    /// </summary>
+    public Func<long, string?> Banned { get; init; } = _ => null;
+
     /// <summary>A room's jackpot as this host last read it (<see cref="BanCaJackpots"/>), or null: never read. For display and a pop's draw only.</summary>
     public Func<RoomKind, long?> JackpotOf { get; init; } = _ => null;
 
@@ -200,6 +206,12 @@ internal sealed partial class BanCaLobby(BanCaConnection connection, Session pla
         }
 
         if (await services.Database.BoundedAsync(ct => services.Switches.ReadAsync(BanCaGame.GameId, ct), cancellationToken) is not { Open: true })
+        {
+            return [BanCaFrames.SystemMessage(BanCaWire.Codes.Maintenance)];
+        }
+
+        // Banned from the game by the admin (gate G6): no session opened, no money bought in; the lobby's maintenance popup.
+        if (services.Banned(player.PlayerId) is not null)
         {
             return [BanCaFrames.SystemMessage(BanCaWire.Codes.Maintenance)];
         }

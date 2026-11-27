@@ -48,8 +48,8 @@ internal sealed class QilinDualGame(
     [
         new(QilinWire.Plugin, DualWire.Subscribe, QueueClass.Ordered, Subscriptions, RequiresLogin: true, subscribe),
         new(QilinWire.Plugin, DualWire.Unsubscribe, QueueClass.Ordered, Budget: null, RequiresLogin: true, unsubscribe),
-        new(QilinWire.Plugin, QilinWire.SelfBet, QueueClass.Ordered, Bets, RequiresLogin: true, bet),
-        new(QilinWire.Plugin, DualWire.BetMulti, QueueClass.Ordered, Bets, RequiresLogin: true, bet),
+        new(QilinWire.Plugin, QilinWire.SelfBet, QueueClass.Ordered, Bets, RequiresLogin: true, bet, Stakes: true),
+        new(QilinWire.Plugin, DualWire.BetMulti, QueueClass.Ordered, Bets, RequiresLogin: true, bet, Stakes: true),
         new(QilinWire.Plugin, DualWire.BetHistory, QueueClass.Ordered, Queries, RequiresLogin: true, betHistory),
         new(QilinWire.Plugin, DualWire.FetchTop, QueueClass.Ordered, Queries, RequiresLogin: true, top),
         new(QilinWire.Plugin, DualWire.JackpotHistory, QueueClass.Ordered, Queries, RequiresLogin: true, jackpotHistory),

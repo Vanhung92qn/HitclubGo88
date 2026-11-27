@@ -54,8 +54,8 @@ internal sealed class RongHoDualGame(
         // Ordered, never dropped: an unanswered join leaves the client's loading overlay up for good.
         new(RongHoWire.Plugin, DualWire.Subscribe, QueueClass.Ordered, Subscriptions, RequiresLogin: true, subscribe),
         new(RongHoWire.Plugin, DualWire.Unsubscribe, QueueClass.Ordered, Budget: null, RequiresLogin: true, unsubscribe),
-        new(RongHoWire.Plugin, RongHoWire.SelfBet, QueueClass.Ordered, Bets, RequiresLogin: true, bet),
-        new(RongHoWire.Plugin, DualWire.BetMulti, QueueClass.Ordered, Bets, RequiresLogin: true, betMulti),
+        new(RongHoWire.Plugin, RongHoWire.SelfBet, QueueClass.Ordered, Bets, RequiresLogin: true, bet, Stakes: true),
+        new(RongHoWire.Plugin, DualWire.BetMulti, QueueClass.Ordered, Bets, RequiresLogin: true, betMulti, Stakes: true),
         new(RongHoWire.Plugin, DualWire.BetHistory, QueueClass.Ordered, Queries, RequiresLogin: true, betHistory),
         new(RongHoWire.Plugin, DualWire.FetchTop, QueueClass.Ordered, Ranks, RequiresLogin: true, top),
         new(RongHoWire.Plugin, DualWire.JackpotHistory, QueueClass.Ordered, Queries, RequiresLogin: true, jackpotHistory),

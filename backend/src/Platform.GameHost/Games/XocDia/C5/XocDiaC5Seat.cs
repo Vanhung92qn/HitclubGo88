@@ -216,6 +216,13 @@ internal sealed class XocDiaC5Seat<TVersion>(C5LiveSocket socket, XocDiaC5Game<T
         }
 
         var answer = await game.Desk.BetAsync(game.GameId, socket.PlayerId, socket.LoginId, lines, stop);
+        if (answer.Banned is { } banned)
+        {
+            // Banned from this game by the admin (part B2, gate G5): its words, nothing sent.
+            socket.Send(XocDiaC5Frames.Error(banned));
+            return;
+        }
+
         if (answer.NoRound)
         {
             socket.Send(XocDiaC5Frames.Error(RefusalWords(LiveBetRefusal.RoundClosed)));
@@ -264,6 +271,12 @@ internal sealed class XocDiaC5Seat<TVersion>(C5LiveSocket socket, XocDiaC5Game<T
         }
 
         var answer = await game.Desk.TipAsync(game.GameId, socket.Session, amount, stop);
+        if (answer.Banned is { } banned)
+        {
+            socket.Send(XocDiaC5Frames.Error(banned));
+            return;
+        }
+
         switch (answer.Fate)
         {
             case LiveTipFate.Taken:

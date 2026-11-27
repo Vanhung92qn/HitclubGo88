@@ -20,6 +20,13 @@ internal sealed class CoUpGame(CoUpServices services, ILoggerFactory loggers) : 
 
     public string ServiceId => CoUpWire.ServiceId;
 
+    /// <inheritdoc />
+    public short GameId => CoUpHosting.GameId;
+
+    /// <summary>Cờ Úp's own "closed for maintenance" (error-pushed).</summary>
+    public void RefuseBanned(Cc30Session socket, string? commandId, string words) =>
+        socket.SendPrivate(CoUpWire.Error, CoUpFrames.Error(CoUpWire.Maintain, commandId), CoUpWire.ServiceId);
+
     public ICc30Seat Seat(Cc30Session socket) => new CoUpSession(socket, services, _logger);
 
     // The table lines show the balances the narrator reads with each table; the cc30 socket tells the wallet itself.

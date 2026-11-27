@@ -59,8 +59,8 @@ internal sealed class BauCuaLocThuDualGame(
         // Ordered, never dropped: an unanswered join leaves the client's loading overlay up for good.
         new(BauCuaLocThuWire.Plugin, DualWire.Subscribe, QueueClass.Ordered, Subscriptions, RequiresLogin: true, subscribe),
         new(BauCuaLocThuWire.Plugin, DualWire.Unsubscribe, QueueClass.Ordered, Budget: null, RequiresLogin: true, unsubscribe),
-        new(BauCuaLocThuWire.Plugin, BauCuaLocThuWire.SelfBet, QueueClass.Ordered, Bets, RequiresLogin: true, bet),
-        new(BauCuaLocThuWire.Plugin, DualWire.BetMulti, QueueClass.Ordered, Bets, RequiresLogin: true, betMulti),
+        new(BauCuaLocThuWire.Plugin, BauCuaLocThuWire.SelfBet, QueueClass.Ordered, Bets, RequiresLogin: true, bet, Stakes: true),
+        new(BauCuaLocThuWire.Plugin, DualWire.BetMulti, QueueClass.Ordered, Bets, RequiresLogin: true, betMulti, Stakes: true),
         new(BauCuaLocThuWire.Plugin, DualWire.BetHistory, QueueClass.Ordered, Queries, RequiresLogin: true, betHistory),
         new(BauCuaLocThuWire.Plugin, DualWire.FetchTop, QueueClass.Ordered, Ranks, RequiresLogin: true, top),
         new(BauCuaLocThuWire.Plugin, DualWire.JackpotHistory, QueueClass.Ordered, Queries, RequiresLogin: true, jackpotHistory),

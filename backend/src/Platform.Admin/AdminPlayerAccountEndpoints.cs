@@ -14,10 +14,12 @@ namespace Platform.Admin;
 /// <item><c>POST …/password</c> — {reason}: a new password the server draws, answered ONCE in this response (no-store), its logins ended.</item>
 /// <item><c>POST …/rename</c> — {displayName, reason}: a new display name, its logins ended so the name shows at once.</item>
 /// <item><c>POST …/close</c> — {reason, confirm}: the account closed for good (confirm: its username, typed); its money stays.</item>
+/// <item><c>POST …/game-bans</c> — {games, until?, reason}: banned from these games (part B2, §4), until a time or for good.</item>
+/// <item><c>POST …/game-bans/lift</c> — {games, reason}: those bans lifted.</item>
 /// <item><c>GET …/restrictions</c> — its restrictions, newest first (a session).</item>
 /// </list>
-/// Refusals: 400 <c>bad_reason</c> · <c>bad_until</c> · <c>bad_name</c> · <c>bad_confirm</c>; 404 <c>not_found</c>; 409 <c>closed</c> · <c>not_locked</c> ·
-/// <c>name_taken</c>.
+/// Refusals: 400 <c>bad_reason</c> · <c>bad_until</c> · <c>bad_name</c> · <c>bad_confirm</c> · <c>bad_games</c>; 404 <c>not_found</c>; 409 <c>closed</c> ·
+/// <c>not_locked</c> · <c>name_taken</c> · <c>not_banned</c>.
 /// </summary>
 public static class AdminPlayerAccountEndpoints
 {
@@ -28,6 +30,8 @@ public static class AdminPlayerAccountEndpoints
     public const string RenamePath = "/api/admin/players/{id:long}/rename";
     public const string ClosePath = "/api/admin/players/{id:long}/close";
     public const string RestrictionsPath = "/api/admin/players/{id:long}/restrictions";
+    public const string GameBansPath = "/api/admin/players/{id:long}/game-bans";
+    public const string GameBansLiftPath = "/api/admin/players/{id:long}/game-bans/lift";
 
     public static WebApplication MapAdminPlayerAccountEndpoints(this WebApplication app)
     {
@@ -39,6 +43,8 @@ public static class AdminPlayerAccountEndpoints
         app.MapPost(PasswordPath, PasswordAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(RenamePath, RenameAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(ClosePath, CloseAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(GameBansPath, BanGamesAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(GameBansLiftPath, LiftGameBansAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(RestrictionsPath, RestrictionsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
@@ -84,6 +90,14 @@ public static class AdminPlayerAccountEndpoints
                 ? new PlayerAccountResult(PlayerAccountOutcome.BadConfirm)
                 : await accounts.CloseAsync(id, request.Reason, session.Principal.UserId, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
         }, ct);
+
+    private static Task<IResult> BanGamesAsync(long id, HttpContext http, BackofficeAuth auth, PlayerAccountAdmin accounts, CancellationToken ct) =>
+        WriteAsync<GameBanRequest>(http, auth, (request, session) =>
+            accounts.BanGamesAsync(id, request.Games, request.Until, request.Reason, session.Principal.UserId, http.Connection.RemoteIpAddress, ct), ct);
+
+    private static Task<IResult> LiftGameBansAsync(long id, HttpContext http, BackofficeAuth auth, PlayerAccountAdmin accounts, CancellationToken ct) =>
+        WriteAsync<GameLiftRequest>(http, auth, (request, session) =>
+            accounts.LiftGameBansAsync(id, request.Games, request.Reason, session.Principal.UserId, http.Connection.RemoteIpAddress, ct), ct);
 
     private static async Task<IResult> RestrictionsAsync(long id, HttpContext http, BackofficeAuth auth, PlayerAccountAdmin accounts, CancellationToken ct) =>
         await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false) is null
@@ -131,7 +145,7 @@ public static class AdminPlayerAccountEndpoints
         {
             PlayerAccountOutcome.BadConfirm => AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_confirm"),
             PlayerAccountOutcome.Done => TypedResults.Json(
-                new AccountResponse(result.RestrictionId, result.EndedLogins, result.Password), AdminHttp.Json),
+                new AccountResponse(result.RestrictionId, result.EndedLogins, result.Password, result.Games), AdminHttp.Json),
             PlayerAccountOutcome.NotFound => AdminHttp.Error(StatusCodes.Status404NotFound, "not_found"),
             PlayerAccountOutcome.Closed => AdminHttp.Error(StatusCodes.Status409Conflict, "closed"),
             PlayerAccountOutcome.NotLocked => AdminHttp.Error(StatusCodes.Status409Conflict, "not_locked"),
@@ -139,6 +153,8 @@ public static class AdminPlayerAccountEndpoints
             PlayerAccountOutcome.BadReason => AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_reason"),
             PlayerAccountOutcome.BadUntil => AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_until"),
             PlayerAccountOutcome.BadName => AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_name"),
+            PlayerAccountOutcome.BadGames => AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_games"),
+            PlayerAccountOutcome.NotBanned => AdminHttp.Error(StatusCodes.Status409Conflict, "not_banned"),
             _ => throw new InvalidOperationException($"An account write came to {result.Outcome}, which no answer is written for."),
         };
     }
@@ -153,6 +169,11 @@ public static class AdminPlayerAccountEndpoints
     /// <summary>confirm: the account's username, typed by the admin.</summary>
     public sealed record CloseRequest(string? Reason, string? Confirm);
 
-    /// <summary>password: only for a new password, this once.</summary>
-    public sealed record AccountResponse(long? RestrictionId, int EndedLogins, string? Password);
+    /// <summary>games: the game ids; until: null for good.</summary>
+    public sealed record GameBanRequest(short[]? Games, string? Reason, DateTimeOffset? Until);
+
+    public sealed record GameLiftRequest(short[]? Games, string? Reason);
+
+    /// <summary>password: only for a new password, this once. games: how many a ban or a lift changed.</summary>
+    public sealed record AccountResponse(long? RestrictionId, int EndedLogins, string? Password, int Games);
 }

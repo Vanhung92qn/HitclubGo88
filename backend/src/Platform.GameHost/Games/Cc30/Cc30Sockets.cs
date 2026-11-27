@@ -11,7 +11,7 @@ namespace Platform.GameHost.Games.Cc30;
 /// to the other colour. It depends on no game: a game's narrator tells the sockets (<see cref="Tell"/>), and the games are
 /// told from the bus by <see cref="Cc30Bus"/>.
 /// </summary>
-internal sealed partial class Cc30Sockets(TimeProvider time, ILogger<Cc30Sockets> logger) : IDrainParticipant, ISweptSocketBook
+internal sealed partial class Cc30Sockets(TimeProvider time, ILogger<Cc30Sockets> logger) : IDrainParticipant, ISweptSocketBook, IGameBanBook
 {
     private readonly Lock _lock = new();
     private readonly HashSet<Cc30Session> _sessions = [];
@@ -92,6 +92,18 @@ internal sealed partial class Cc30Sockets(TimeProvider time, ILogger<Cc30Sockets
         foreach (var session in Of(s => loginIds.Contains(s.LoginId)))
         {
             session.LoginEnded();
+        }
+    }
+
+    /// <summary>The sockets whose player the admin banned from their game: each told and closed (part B2 §4.4).</summary>
+    void IGameBanBook.EndBanned(PlayerRestrictions restrictions)
+    {
+        foreach (var session in Of(s => s.Game is { } game && restrictions.IsBanned(s.PlayerId, game.GameId)))
+        {
+            if (session.Game is { } game && restrictions.Check(session.PlayerId, game.GameId) is { IsAllowed: false } access)
+            {
+                session.BannedFromGame(access.Words(restrictions.Zone));
+            }
         }
     }
 

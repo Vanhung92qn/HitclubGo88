@@ -54,7 +54,7 @@ internal sealed class AviatorXGame(
     [
         new(AviatorWire.Plugin, DualWire.Subscribe, QueueClass.Ordered, Subscriptions, RequiresLogin: true, subscribe),
         new(AviatorWire.Plugin, DualWire.Unsubscribe, QueueClass.Ordered, Budget: null, RequiresLogin: true, unsubscribe),
-        new(AviatorWire.Plugin, AviatorWire.Bet, QueueClass.Ordered, Bets, RequiresLogin: true, bet),
+        new(AviatorWire.Plugin, AviatorWire.Bet, QueueClass.Ordered, Bets, RequiresLogin: true, bet, Stakes: true),
         new(AviatorWire.Plugin, AviatorWire.CashOut, QueueClass.Ordered, CashOuts, RequiresLogin: true, cashOut),
         new(AviatorWire.Plugin, AviatorWire.AutoCashOut, QueueClass.Ordered, CashOuts, RequiresLogin: true, autoCashOut),
         new(AviatorWire.Plugin, DualWire.BetHistory, QueueClass.Ordered, Queries, RequiresLogin: true, betHistory),

@@ -163,9 +163,10 @@ public sealed partial class CardTableStore
             {
                 // B2 as T1 and T4 keep it: chips another round playing or quarantined holds are dealt into no round —
                 // its settlement would find the stack moved under it (review rs-vb1, L5).
-                var (seated, loginLive, held) = found[seat.Seat];
+                var (seated, loginLive, held, mayPlay) = found[seat.Seat];
                 SeatHoldFault? fault = !seated ? SeatHoldFault.NoOpenSeat
                     : !loginLive ? SeatHoldFault.LoginNotLive
+                    : !mayPlay ? SeatHoldFault.GameBanned
                     : held ? SeatHoldFault.StrandedStack
                     : chips[accounts[seat.PlayerId].Stack] < request.Hold ? SeatHoldFault.CannotCover
                     : null;
@@ -294,12 +295,12 @@ public sealed partial class CardTableStore
     /// epoch, each seat's open row, each seat's own live login — and whether a round playing or quarantined holds the
     /// seat's player (read after the stacks' locks, as T1 and T4 read it).
     /// </summary>
-    private static async Task<(bool GameOpen, bool TableOpen, Dictionary<int, (bool Seated, bool LoginLive, bool Held)> Found)> CheckDealAsync(
+    private static async Task<(bool GameOpen, bool TableOpen, Dictionary<int, (bool Seated, bool LoginLive, bool Held, bool MayPlay)> Found)> CheckDealAsync(
         Func<string, NpgsqlCommand> command, HoldRequest request, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var gameOpen = false;
         var tableOpen = false;
-        var found = new Dictionary<int, (bool Seated, bool LoginLive, bool Held)>(request.Seats.Length);
+        var found = new Dictionary<int, (bool Seated, bool LoginLive, bool Held, bool MayPlay)>(request.Seats.Length);
         await using (var check = command(StackDealCheckSql))
         {
             check.Parameters.Add(Smallint(request.GameId));
@@ -315,7 +316,7 @@ public sealed partial class CardTableStore
             {
                 gameOpen = reader.GetBoolean(0);
                 tableOpen = reader.GetBoolean(1);
-                found[reader.GetInt16(2)] = (reader.GetBoolean(3), reader.GetBoolean(4), reader.GetBoolean(5));
+                found[reader.GetInt16(2)] = (reader.GetBoolean(3), reader.GetBoolean(4), reader.GetBoolean(5), reader.GetBoolean(6));
             }
         }
 
@@ -338,7 +339,8 @@ public sealed partial class CardTableStore
                EXISTS (SELECT 1 FROM game.card_seat AS s
                         WHERE s.table_id = $2 AND s.seat = v.seat AND s.player_id = v.player_id AND s.left_at IS NULL),
                live.id IS NOT NULL,
-               {HeldByARound("v.player_id")}
+               {HeldByARound("v.player_id")},
+               {PlayerRestrictionSql.MayPlay("v.player_id", "$1", "$9")}
           FROM unnest($6::smallint[], $7::bigint[], $8::bigint[]) AS v(seat, player_id, login_id)
           LEFT JOIN LATERAL (SELECT l.id
                                FROM identity.login AS l

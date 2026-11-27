@@ -92,7 +92,8 @@ internal enum LiveTipFate
 }
 
 /// <summary>A tip's answer: its fate, and what the pages show of it.</summary>
-internal sealed record LiveTipAnswer(LiveTipFate Fate, LiveTipRefusal? Refusal = null, long? Balance = null, long? TipId = null)
+/// <param name="Banned">The words of a person the admin banned from this game (part B2): refused as the game closed, these words told.</param>
+internal sealed record LiveTipAnswer(LiveTipFate Fate, LiveTipRefusal? Refusal = null, long? Balance = null, long? TipId = null, string? Banned = null)
 {
     public static LiveTipAnswer Busy { get; } = new(LiveTipFate.Busy);
 
@@ -121,10 +122,17 @@ internal sealed class LiveBetCanceledException(long roundId, Guid requestId, Ope
 /// What became of a request at the desk: its round and the writer's placement, or no round open — and, in every answer, the request's id
 /// the desk chose (a live client numbers none), to ask about it later (<see cref="ILiveBetDesk.ReadRequestAsync"/>).
 /// </summary>
-internal sealed record LiveDeskAnswer(long? RoundId, LiveBetPlacement Placement, Guid RequestId)
+/// <param name="Banned">
+/// The words of a person the admin banned from this game (part B2 of docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md, gate G5): nothing was sent. It
+/// reads as no round open too (<see cref="NoRound"/>), so a page that does not tell these words still refuses the bet.
+/// </param>
+internal sealed record LiveDeskAnswer(long? RoundId, LiveBetPlacement Placement, Guid RequestId, string? Banned = null)
 {
     /// <summary>No round of ours took bets when the request came: nothing was sent.</summary>
     public static LiveDeskAnswer NoRoundOpen(Guid requestId) => new(null, LiveBetPlacement.Busy, requestId);
+
+    /// <summary>The person is banned from the game: nothing was sent.</summary>
+    public static LiveDeskAnswer BannedFrom(Guid requestId, string words) => new(null, LiveBetPlacement.Busy, requestId, words);
 
     /// <summary>Whether no round of ours took bets, as last read.</summary>
     public bool NoRound => RoundId is null;
@@ -139,7 +147,8 @@ internal sealed partial class LiveBetDesk(
     Chat.ILivestreamChat chat,
     BusinessCalendar calendar,
     TimeProvider time,
-    ILogger<LiveBetDesk> logger) : ILiveBetDesk
+    ILogger<LiveBetDesk> logger,
+    Platform.GameHost.Realtime.PlayerRestrictions? restrictions = null) : ILiveBetDesk
 {
     /// <summary>How many times a tip is asked, the same order each time, while an attempt's outcome is not known (as a slot spin).</summary>
     public const int TipAttempts = 3;
@@ -158,6 +167,12 @@ internal sealed partial class LiveBetDesk(
     {
         ArgumentNullException.ThrowIfNull(lines);
         var requestId = Guid.NewGuid();
+        // The admin's ban of this person from this game (gate G5): every page's bet comes here, the C5 and Sunwin pages' and Volta's.
+        if (restrictions?.Refusal(playerId, gameId) is { } banned)
+        {
+            return LiveDeskAnswer.BannedFrom(requestId, banned);
+        }
+
         if (tables.TableOf(gameId)?.Table.Round is not { Status: LiveBetRoundStatus.Open } round)
         {
             return LiveDeskAnswer.NoRoundOpen(requestId);
@@ -189,6 +204,12 @@ internal sealed partial class LiveBetDesk(
         if (amount is < 1 or > LiveTipStore.MostAmount)
         {
             return LiveTipAnswer.Refused(LiveTipRefusal.Malformed);
+        }
+
+        // Banned from the game: no tip either (part B2 §4.1) — refused as the game closed, with the ban's words.
+        if (restrictions?.Refusal(session.PlayerId, gameId) is { } banned)
+        {
+            return new LiveTipAnswer(LiveTipFate.Refused, LiveTipRefusal.GameClosed, Banned: banned);
         }
 
         // A game whose table this host does not read is no live game of ours here (no rules given): nothing to tip.

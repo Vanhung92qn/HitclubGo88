@@ -31,6 +31,13 @@ internal sealed class Cc30SlotGame(ICc30Slot slot, ICc30SlotFrames frames, Cc30S
 {
     public string ServiceId => slot.ServiceId;
 
+    /// <inheritdoc />
+    public short GameId => slot.GameId;
+
+    /// <summary>The slots' own "maintenance" (error-pushed [{cd 0029, cId}]): the client leaves the game.</summary>
+    public void RefuseBanned(Cc30Session socket, string? commandId, string words) =>
+        socket.SendPrivate(Cc30SlotWire.Error, new JsonArray(new JsonObject { ["cd"] = Cc30SlotWire.Maintenance, ["cId"] = commandId ?? string.Empty }), slot.ServiceId);
+
     public ICc30Slot Slot => slot;
 
     public ICc30SlotFrames Frames => frames;

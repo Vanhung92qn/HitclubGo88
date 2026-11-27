@@ -189,7 +189,8 @@ public sealed partial class PokerTableStore
 
     /// <summary>
     /// The sittings due to end at a table between its hands (the driver, THIET-KE §4.3): those that asked to leave, those sitting out longer
-    /// than <see cref="SittingOutKept"/>, those nobody watched for <see cref="SeatKept"/> — none of them in a live hand.
+    /// than <see cref="SittingOutKept"/>, those nobody watched for <see cref="SeatKept"/>, those the admin banned from the game (part B2 of
+    /// docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §4.5: as a leave after the hand, its stack back to the wallet) — none of them in a live hand.
     /// </summary>
     public Task<ImmutableArray<(long SeatId, PokerLeft Why)>> SittingsDueToEndAsync(long tableId, CancellationToken cancellationToken) =>
         PlainAsync<ImmutableArray<(long, PokerLeft)>>(
@@ -198,13 +199,14 @@ public sealed partial class PokerTableStore
                 await using var read = sql(
                     $"""
                     SELECT s.id,
-                           CASE WHEN s.leave_after_hand THEN {(short)PokerLeft.LeftTable}
+                           CASE WHEN s.leave_after_hand OR NOT {Identity.PlayerRestrictionSql.MayPlay("s.player_id", "$4", "clock_timestamp()")} THEN {(short)PokerLeft.LeftTable}
                                 WHEN NOT s.bought_in THEN {(short)PokerLeft.BuyInRefused}
                                 WHEN s.sitting_out_since < clock_timestamp() - $2 * interval '1 millisecond' THEN {(short)PokerLeft.SatOutTooLong}
                                 ELSE {(short)PokerLeft.Unwatched} END
                       FROM game.poker_seat AS s
                      WHERE s.table_id = $1 AND s.left_at IS NULL
                        AND (s.leave_after_hand
+                            OR NOT {Identity.PlayerRestrictionSql.MayPlay("s.player_id", "$4", "clock_timestamp()")}
                             OR (NOT s.bought_in AND s.sat_at < clock_timestamp() - $3 * interval '1 millisecond')
                             OR s.sitting_out_since < clock_timestamp() - $2 * interval '1 millisecond'
                             OR (NOT s.machine AND s.last_seen_at < clock_timestamp() - $3 * interval '1 millisecond'))
@@ -215,6 +217,7 @@ public sealed partial class PokerTableStore
                 read.Parameters.Add(Bigint(tableId));
                 read.Parameters.Add(Bigint(Milliseconds(SittingOutKept)));
                 read.Parameters.Add(Bigint(Milliseconds(SeatKept)));
+                read.Parameters.Add(Smallint(GameId));
                 var due = ImmutableArray.CreateBuilder<(long, PokerLeft)>();
                 await using var reader = await read.ExecuteReaderAsync(token).ConfigureAwait(false);
                 while (await reader.ReadAsync(token).ConfigureAwait(false))

@@ -153,6 +153,12 @@ internal sealed class XocDiaLiveBetCommand(ILiveBetDesk desk, XocDiaLiveNarrator
 
         var session = request.Session!;
         var answer = await desk.BetAsync(GameId, session.PlayerId, session.LoginId, lines, cancellationToken);
+        if (answer.Banned is { } banned)
+        {
+            // Banned from this game by the admin (part B2, gate G5): its words, nothing sent.
+            return request.Reply(XocDiaLiveFrames.Error(banned));
+        }
+
         if (answer.NoRound)
         {
             return request.Reply(XocDiaLiveFrames.Error(XocDiaLiveWire.Words.BettingStopped));
@@ -436,6 +442,11 @@ internal sealed class XocDiaLiveTipCommand(ILiveBetDesk desk) : IZoneCommandHand
         // The dealer the core names the tip by: the table's, as this host last read it.
         var dealer = desk.TableOf(XocDiaLiveRules.LiveGameId)?.Table.Dealer?.DealerName;
         var answer = await desk.TipAsync(XocDiaLiveRules.LiveGameId, request.Session!, amount, cancellationToken);
+        if (answer.Banned is { } banned)
+        {
+            return request.Reply(XocDiaLiveFrames.Error(banned));
+        }
+
         return answer.Fate switch
         {
             LiveTipFate.Taken when answer.Balance is { } balance => request.Reply(XocDiaLiveFrames.Tipped(

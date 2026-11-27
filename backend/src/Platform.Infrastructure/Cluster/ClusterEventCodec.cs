@@ -29,6 +29,7 @@ internal static class ClusterEventCodec
 
     private const string LoginEndedType = "login.ended";
     private const string PlayerLockedType = "player.locked";
+    private const string PlayerRestrictedType = "player.restricted";
     private const string PlayerBalanceType = "player.balance";
     private const string LobbyTickerType = "lobby.ticker";
     private const string PlayerInboxType = "player.inbox";
@@ -133,6 +134,10 @@ internal static class ClusterEventCodec
                         events.Add(new PlayerLocked(item.GetProperty("p").GetInt64()));
                         break;
 
+                    case PlayerRestrictedType:
+                        events.Add(new PlayerRestricted(item.GetProperty("p").GetInt64()));
+                        break;
+
                     case PlayerBalanceType:
                         events.Add(new PlayerBalancesChanged(new PlayerBalances(
                             item.GetProperty("p").GetInt64(),
@@ -178,6 +183,11 @@ internal static class ClusterEventCodec
         {
             writer.WriteString("t", PlayerLockedType);
             writer.WriteNumber("p", locked.PlayerId);
+        })],
+        PlayerRestricted restricted => [Write(writer =>
+        {
+            writer.WriteString("t", PlayerRestrictedType);
+            writer.WriteNumber("p", restricted.PlayerId);
         })],
         PlayerBalancesChanged changed => [Write(writer =>
         {

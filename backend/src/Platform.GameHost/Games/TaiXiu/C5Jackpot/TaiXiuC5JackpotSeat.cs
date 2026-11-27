@@ -192,6 +192,13 @@ internal sealed class TaiXiuC5JackpotSeat(C5LiveSocket socket, TaiXiuC5JackpotGa
         }
 
         var answer = await game.Desk.BetAsync(game.GameId, socket.PlayerId, socket.LoginId, lines, stop);
+        if (answer.Banned is { } banned)
+        {
+            // Banned from this game by the admin (part B2, gate G5): its words, nothing sent.
+            socket.Send(TaiXiuC5JackpotFrames.Error(banned));
+            return;
+        }
+
         if (answer.NoRound)
         {
             socket.Send(TaiXiuC5JackpotFrames.Error(RefusalWords(LiveBetRefusal.RoundClosed)));

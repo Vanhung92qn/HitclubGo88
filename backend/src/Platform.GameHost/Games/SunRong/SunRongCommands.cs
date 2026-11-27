@@ -46,8 +46,8 @@ internal sealed class SunRongXGame(
     [
         new(SunRongWire.Plugin, SunRongWire.Subscribe, QueueClass.Ordered, Subscriptions, RequiresLogin: true, subscribe),
         new(SunRongWire.Plugin, SunRongWire.Unsubscribe, QueueClass.Ordered, Budget: null, RequiresLogin: true, unsubscribe),
-        new(SunRongWire.Plugin, SunRongWire.Bet, QueueClass.Ordered, Bets, RequiresLogin: true, bet),
-        new(SunRongWire.Plugin, SunRongWire.BetMulti, QueueClass.Ordered, Bets, RequiresLogin: true, bet),
+        new(SunRongWire.Plugin, SunRongWire.Bet, QueueClass.Ordered, Bets, RequiresLogin: true, bet, Stakes: true),
+        new(SunRongWire.Plugin, SunRongWire.BetMulti, QueueClass.Ordered, Bets, RequiresLogin: true, bet, Stakes: true),
         new(SunRongWire.Plugin, SunRongWire.BetHistory, QueueClass.Ordered, Queries, RequiresLogin: true, betHistory),
         new(SunRongWire.Plugin, SunRongWire.FetchTop, QueueClass.Ordered, Queries, RequiresLogin: true, top),
         new(SunRongWire.Plugin, SunRongWire.JackpotHistory, QueueClass.Ordered, Queries, RequiresLogin: true, jackpotHistory),

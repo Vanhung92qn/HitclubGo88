@@ -26,10 +26,12 @@ internal interface IDualGame
 /// One request of a Dual game, <c>[6, "ShakeDisk", Plugin, {cmd: Command, …}]</c>: declared as a <see cref="ZoneCommand"/>
 /// is — how it waits, what it may spend, whether its zone must be logged in, and who answers.
 /// </summary>
+/// <param name="Stakes">A bet: refused, with its words in the game's error frame, for a person the admin banned from the game (part B2, gate G1).</param>
 internal sealed record DualCommand(
     string Plugin,
     long Command,
     QueueClass Queue,
     RequestBudget? Budget,
     bool RequiresLogin,
-    IZoneCommandHandler Handler);
+    IZoneCommandHandler Handler,
+    bool Stakes = false);

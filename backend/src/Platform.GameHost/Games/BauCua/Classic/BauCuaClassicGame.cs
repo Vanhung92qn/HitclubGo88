@@ -51,7 +51,7 @@ internal sealed partial class BauCuaClassicGame(
     public IReadOnlyList<HouseRoomCommand> Commands { get; } =
     [
         // Ordered, never dropped: a chip clicked is drawn when its answer comes.
-        new(BauCuaClassicWire.SelfBet, QueueClass.Ordered, Bets, bet),
+        new(BauCuaClassicWire.SelfBet, QueueClass.Ordered, Bets, bet, Stakes: true),
         // Droppable: nothing waits for a chat line, nor for a page of the players' list.
         new(TableWire.Chat, QueueClass.Droppable, Chats, chat),
         new(BauCuaClassicWire.HiddenUserOnline, QueueClass.Droppable, Pages, new BauCuaClassicHiddenPlayersCommand()),

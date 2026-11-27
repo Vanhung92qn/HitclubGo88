@@ -20,6 +20,13 @@ internal sealed class XiDachGame(XiDachServices services, ILoggerFactory loggers
 
     public string ServiceId => XiDachWire.ServiceId;
 
+    /// <inheritdoc />
+    public short GameId => XiDachHosting.GameId;
+
+    /// <summary>Xì Dách's error shows its words (2021, metaData.msg): the ban said as it is.</summary>
+    public void RefuseBanned(Cc30Session socket, string? commandId, string words) =>
+        socket.SendPrivate(XiDachWire.Error, XiDachFrames.Error(XiDachWire.Message, commandId, words), XiDachWire.ServiceId);
+
     public ICc30Seat Seat(Cc30Session socket) => new XiDachSession(socket, services, _logger);
 
     public void Offer(PlayerBalances balances) => services.Narrator.Offer(balances);

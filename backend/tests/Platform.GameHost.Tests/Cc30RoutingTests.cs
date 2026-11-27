@@ -134,9 +134,11 @@ public sealed class Cc30RoutingTests
         }
     }
 
-    private sealed class FakeGame(string serviceId) : ICc30Game
+    private sealed class FakeGame(string serviceId, short gameId = 9_999) : ICc30Game
     {
         public List<string> Requests { get; } = [];
+
+        public short GameId => gameId;
 
         public int Seats { get; private set; }
 

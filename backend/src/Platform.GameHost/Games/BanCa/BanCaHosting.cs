@@ -41,6 +41,7 @@ internal static partial class BanCaHosting
             .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredService<BanCaSockets>())
             // The login sweep checks its sockets' logins too (docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §3.5).
             .AddSingleton<ISweptSocketBook>(provider => provider.GetRequiredService<BanCaSockets>())
+            .AddSingleton<IGameBanBook>(provider => provider.GetRequiredService<BanCaSockets>())
             .AddHostedService<BanCaBus>()
             .AddHostedService<BanCaSweeper>()
             .AddHostedService<BanCaJackpotSeeder>()
@@ -60,6 +61,7 @@ internal static partial class BanCaHosting
             {
                 Draws = provider.GetRequiredService<IRandomSource>(),
                 JackpotOf = room => provider.GetRequiredService<BanCaJackpots>().Amounts.TryGetValue(room, out var amount) ? amount : null,
+                Banned = player => provider.GetService<PlayerRestrictions>()?.Refusal(player, BanCaGame.GameId),
                 LeversOn = () => IdentityOptions.RegistrationClosed(configuration),
                 Crowd = provider.GetRequiredService<BanCaCrowd>(),
             })
@@ -144,6 +146,12 @@ internal static partial class BanCaHosting
                 await connection.RunAsync(lobby, http.RequestAborted);
                 break;
             }
+
+            case { Desk: { } banned } when services.Banned(banned.PlayerId) is not null:
+                // A desk's ticket of a session its player was banned during (gate G6): kicked as in maintenance — the client stops for good;
+                // the session closes as a seat left (its escrow back to the wallet).
+                await connection.RunAsync(new BanCaRefusal(connection, BanCaWire.KickCodes.Maintenance, Closing.LoginEnded), http.RequestAborted);
+                break;
 
             case { Desk: { } session }:
             {

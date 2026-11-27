@@ -35,6 +35,14 @@ public sealed partial class ChanRoundStore
         }
 
         var players = seen.Seats.OrderBy(seat => seat.SeatNo).Select(seat => seat.PlayerId).ToImmutableArray();
+
+        // A player the admin banned from the game is dealt nothing (part B2 of docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §4.5): its ready mark —
+        // set, maybe, before the ban — is taken back, and the start refused; the table's rule for a seat not ready sends it away in time.
+        if (await UnreadyBannedAsync(tableId, players, cancellationToken).ConfigureAwait(false))
+        {
+            return (ChanAnswer.Refused(ChanRefusal.CannotStart), null);
+        }
+
         long roundId;
         await using (var draw = dataSource.CreateCommand("SELECT nextval('game.chan_round_id_seq')", QuickStatement))
         {
@@ -71,6 +79,12 @@ public sealed partial class ChanRoundStore
                         var seats = await ReadSeatsAsync(sql, tableId, token).ConfigureAwait(false);
                         var live = await LiveRoundAsync(sql, tableId, token).ConfigureAwait(false);
                         if (live is not null || !CanStart(seats, null, playerId, 0) || !seats.OrderBy(seat => seat.SeatNo).Select(seat => seat.PlayerId).SequenceEqual(players))
+                        {
+                            throw new RefusedException(ChanRefusal.CannotStart);
+                        }
+
+                        // The ban again, under the table's lock and in the transaction that would take the holds: one set since the read above.
+                        if (await AnyBannedAsync(sql, players, token).ConfigureAwait(false))
                         {
                             throw new RefusedException(ChanRefusal.CannotStart);
                         }
@@ -148,6 +162,34 @@ public sealed partial class ChanRoundStore
         {
             return (ChanAnswer.Refused(refused.Refusal), null);
         }
+    }
+
+    /// <summary>The ready marks of the banned among <paramref name="players"/> at the table taken back, in one statement: whether there were any.</summary>
+    private async Task<bool> UnreadyBannedAsync(long tableId, ImmutableArray<long> players, CancellationToken cancellationToken)
+    {
+        await using var unready = dataSource.CreateCommand(
+            $"""
+            UPDATE game.chan_seat AS s SET ready = false, ready_at = NULL
+             WHERE s.table_id = $1 AND s.left_at IS NULL AND s.player_id = ANY ($2)
+               AND NOT {Identity.PlayerRestrictionSql.MayPlay("s.player_id", "$3", "clock_timestamp()")}
+            RETURNING s.player_id
+            """,
+            QuickStatement);
+        unready.Parameters.Add(Bigint(tableId));
+        unready.Parameters.Add(new NpgsqlParameter { Value = players.ToArray(), NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Array | NpgsqlTypes.NpgsqlDbType.Bigint });
+        unready.Parameters.Add(Smallint(GameId));
+        await using var reader = await unready.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Whether any of <paramref name="players"/> is banned from the game, read in the caller's transaction.</summary>
+    private async Task<bool> AnyBannedAsync(Sql sql, ImmutableArray<long> players, CancellationToken token)
+    {
+        await using var read = sql(
+            $"SELECT EXISTS (SELECT 1 FROM unnest($1::bigint[]) AS v(player_id) WHERE NOT {Identity.PlayerRestrictionSql.MayPlay("v.player_id", "$2", "clock_timestamp()")})");
+        read.Parameters.Add(new NpgsqlParameter { Value = players.ToArray(), NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Array | NpgsqlTypes.NpgsqlDbType.Bigint });
+        read.Parameters.Add(Smallint(GameId));
+        return await read.ExecuteScalarAsync(token).ConfigureAwait(false) is true;
     }
 
     /// <summary>

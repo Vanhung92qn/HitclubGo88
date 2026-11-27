@@ -50,7 +50,8 @@ internal sealed class TaiXiuCommands(
 
     public IReadOnlyList<ZoneCommand> Declared { get; } =
     [
-        new ZoneCommand(TaiXiuWire.Zone, TaiXiuWire.Plugin, TaiXiuWire.Bet, QueueClass.Ordered, Bets, RequiresLogin: true, bet),
+        new ZoneCommand(TaiXiuWire.Zone, TaiXiuWire.Plugin, TaiXiuWire.Bet, QueueClass.Ordered, Bets, RequiresLogin: true, bet,
+            new ZoneStake(_ => Platform.Infrastructure.Games.TaiXiu.TaiXiuRoundStore.GameId, (_, words) => TaiXiuFrames.Error(words))),
         new ZoneCommand(TaiXiuWire.Zone, TaiXiuWire.Plugin, TaiXiuWire.Subscribe, QueueClass.Foldable, Subscriptions, RequiresLogin: true, subscribe),
         new ZoneCommand(TaiXiuWire.Zone, TaiXiuWire.Plugin, TaiXiuWire.SessionDetail, QueueClass.Ordered, Queries, RequiresLogin: true, sessionDetail),
         new ZoneCommand(TaiXiuWire.Zone, TaiXiuWire.Plugin, TaiXiuWire.BetHistory, QueueClass.Ordered, Queries, RequiresLogin: true, betHistory),

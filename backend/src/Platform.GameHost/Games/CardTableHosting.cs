@@ -157,6 +157,7 @@ internal static class CardTableHosting
             // ONE rule for a chat line on the platform: the one game #1 learnt in its reviews.
             ChatLine = TaiXiuChatCommand.Line,
             GameIsOpen = provider.GetRequiredService<GameSwitchCache>().IsOpen,
+            GameRefusal = provider.GetService<Realtime.PlayerRestrictions>() is { } restrictions ? restrictions.Refusal : static (_, _) => null,
             Dealer = provider.GetRequiredService<TableDealer>(),
         });
         services.AddSingleton(provider => new TableHost(
