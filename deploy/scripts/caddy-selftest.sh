@@ -16,7 +16,7 @@ curl_image="mcr.microsoft.com/dotnet/sdk:10.0"   # has curl and bash; the CI ima
 [ -n "$caddy_image" ] || { echo "FAIL: no caddy image in deploy/compose.yml" >&2; exit 1; }
 
 # Golden CSP, written out independently of the Caddyfile under test.
-csp="default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; media-src 'self'; connect-src 'self' wss://varder4.online; worker-src 'none'; frame-src 'self' https:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+csp="default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' wss://varder4.online; worker-src 'none'; frame-src 'self' https:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
 
 work="$(mktemp -d)"
 suffix="$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
