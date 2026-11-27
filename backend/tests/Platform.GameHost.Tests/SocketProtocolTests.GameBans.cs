@@ -26,7 +26,7 @@ public sealed partial class SocketProtocolTests
         // Not read yet: the host knows no ban.
         Assert.True(restrictions.Check(42, 100).IsAllowed);
         await restrictions.ReadAsync(Ct);
-        Assert.Equal(IdentityMessages.GameBannedUntil(until, restrictions.Zone), restrictions.Refusal(42, 100));
+        Assert.Equal(IdentityMessages.GameBannedUntil(until, restrictions.Calendar), restrictions.Refusal(42, 100));
         Assert.Equal(IdentityMessages.GameBanned, restrictions.Refusal(42, 199));
         Assert.Null(restrictions.Refusal(42, 206));
         Assert.Null(restrictions.Refusal(44, 100));

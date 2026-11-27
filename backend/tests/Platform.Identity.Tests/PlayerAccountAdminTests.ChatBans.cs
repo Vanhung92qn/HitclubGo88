@@ -1,6 +1,7 @@
 using Npgsql;
 using Platform.Core.Cluster;
 using Platform.Infrastructure.Backoffice;
+using Platform.Infrastructure.Identity;
 
 namespace Platform.Identity.Tests;
 
@@ -11,7 +12,8 @@ namespace Platform.Identity.Tests;
 /// </summary>
 public sealed partial class PlayerAccountAdminTests
 {
-    private const string ChatRows = "SELECT count(*) FROM identity.player_restriction WHERE what = 3 AND lifted_at IS NULL AND player_id = ";
+    // The chat bans in force: not lifted, not past their time.
+    private const string ChatRows = "SELECT count(*) FROM identity.player_restriction WHERE what = 3 AND lifted_at IS NULL AND (until IS NULL OR until > now()) AND player_id = ";
 
     [Fact]
     public async Task A_chat_ban_reaches_everywhere_or_its_games_is_replaced_lifted_and_told()
@@ -45,6 +47,15 @@ public sealed partial class PlayerAccountAdminTests
         Assert.Equal(1, await w.H.CountAsync(ChatRows + player.PlayerId + " AND game_id IS NULL AND until IS NULL"));
         Assert.Equal(1, await w.H.CountAsync($"SELECT count(*) FROM identity.player_restriction WHERE player_id = {player.PlayerId} AND what = 3 AND game_id IS NULL AND lifted_at IS NOT NULL"));
         Assert.Equal(3, await w.H.CountAsync(ChatRows + player.PlayerId + " AND game_id IS NOT NULL"));
+
+        // What a game host reads: the everywhere row (no game) and the family's rows — not a chat ban past its time, nor anybody else's.
+        await w.OwnerAsync(
+            $"INSERT INTO identity.player_restriction (player_id, what, game_id, until, reason, set_by, set_at) VALUES ({player.PlayerId}, 3, 77, now() - interval '1 minute', 'cũ', {w.Actor}, now() - interval '2 minutes')");
+        var read = await new PlayerRestrictionStore(w.H.Db.App).ReadInForceAsync(Ct);
+        Assert.Equal(
+            [((short?)null, (DateTimeOffset?)null), (9, null), (14, null), (306, null)],
+            read.ChatBans.Where(ban => ban.PlayerId == player.PlayerId).OrderBy(ban => ban.GameId ?? 0).Select(ban => (ban.GameId, ban.Until)));
+        Assert.DoesNotContain(read.GameBans, ban => ban.PlayerId == player.PlayerId);
 
         // A lift of the everywhere row only: the games' rows stay; then of 14 (and 999, never banned); then nothing to lift.
         Assert.Equal(PlayerAccountOutcome.BadGames, (await w.Accounts.LiftChatBansAsync(player.PlayerId, new ChatScope(false, []), Reason, w.Actor, Ip, Ct)).Outcome);

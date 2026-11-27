@@ -105,7 +105,7 @@ internal sealed partial class Cc30Sockets(TimeProvider time, ILogger<Cc30Sockets
         {
             if (session.Game is { } game && restrictions.Check(session.PlayerId, game.GameId) is { IsAllowed: false } access)
             {
-                session.BannedFromGame(access.Words(restrictions.Zone));
+                session.BannedFromGame(access.Words(restrictions.Calendar));
             }
         }
     }

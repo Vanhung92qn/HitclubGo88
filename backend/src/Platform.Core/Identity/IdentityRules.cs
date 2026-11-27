@@ -149,14 +149,23 @@ public static class IdentityMessages
     /// <summary>A command of a game the player is banned from for good (part B2 of docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md, §8; the owner's words).</summary>
     public const string GameBanned = "Bạn đang bị tạm ngưng chơi game này.";
 
-    /// <summary>A command of a game the player is banned from until a time (§8): the time in the business calendar's zone; never the reason (Q7).</summary>
-    public static string GameBannedUntil(DateTimeOffset until, TimeZoneInfo zone)
+    /// <summary>A command of a game the player is banned from until a time (§8): the time as the business calendar reads it; never the reason (Q7).</summary>
+    public static string GameBannedUntil(DateTimeOffset until, Time.BusinessCalendar calendar) =>
+        $"Bạn đang bị tạm ngưng chơi game này tới {TimeOf(until, calendar)}.";
+
+    /// <summary>A line of chat, an emotion, a brag of a player whose chat is closed for good (part B3, §8; the owner's words).</summary>
+    public const string ChatBanned = "Bạn đang bị khoá chat.";
+
+    /// <summary>A line of chat of a player whose chat is closed until a time (§8): the time as the business calendar reads it; never the reason.</summary>
+    public static string ChatBannedUntil(DateTimeOffset until, Time.BusinessCalendar calendar) =>
+        $"Bạn đang bị khoá chat tới {TimeOf(until, calendar)}.";
+
+    /// <summary>"HH:mm ngày dd/MM" of <paramref name="until"/> in the business calendar's zone: the one conversion (CLAUDE.md rule 14).</summary>
+    private static string TimeOf(DateTimeOffset until, Time.BusinessCalendar calendar)
     {
-        ArgumentNullException.ThrowIfNull(zone);
-        var local = TimeZoneInfo.ConvertTime(until, zone);
-        return string.Create(
-            System.Globalization.CultureInfo.InvariantCulture,
-            $"Bạn đang bị tạm ngưng chơi game này tới {local:HH:mm} ngày {local:dd/MM}.");
+        ArgumentNullException.ThrowIfNull(calendar);
+        var local = calendar.LocalTimeOf(until);
+        return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{local:HH:mm} ngày {local:dd/MM}");
     }
 
     public const string TooManyRequests = "Bạn thao tác quá nhiều, vui lòng thử lại sau ít phút.";
