@@ -25,6 +25,7 @@ public sealed class DataRetentionTests(PostgresFixture fixture)
     [InlineData("game.prune_chat_message", 7)]
     [InlineData("game.prune_live_round", 30)]
     [InlineData("game.prune_lode_sheet_fetch", 30)]
+    [InlineData("report.prune_host_sample", 7)]
     public async Task A_cutoff_inside_its_hold_or_a_batch_out_of_bounds_is_refused_by_the_database(string function, int holdDays)
     {
         await using var db = await fixture.CreateDatabaseAsync();
@@ -46,7 +47,7 @@ public sealed class DataRetentionTests(PostgresFixture fixture)
     public async Task The_holds_the_worker_cuts_at_are_the_ones_the_database_keeps()
     {
         await using var db = await fixture.CreateDatabaseAsync();
-        Assert.Equal(["chat_message", "live_round", "lode_sheet_fetch"], DataRetention.Families.Select(f => f.Name));
+        Assert.Equal(["chat_message", "live_round", "lode_sheet_fetch", "host_sample"], DataRetention.Families.Select(f => f.Name));
         foreach (var family in DataRetention.Families)
         {
             var now = await ClockAsync(db);
@@ -60,7 +61,7 @@ public sealed class DataRetentionTests(PostgresFixture fixture)
     public async Task The_runtime_role_deletes_these_rows_no_other_way_and_their_pruner_can_do_nothing_else()
     {
         await using var db = await fixture.CreateDatabaseAsync();
-        foreach (var table in new[] { "game.chat_message", "game.live_round", "game.lode_sheet_fetch" })
+        foreach (var table in new[] { "game.chat_message", "game.live_round", "game.lode_sheet_fetch", "report.host_sample" })
         {
             await using var delete = db.App.CreateCommand($"DELETE FROM {table}");
             Assert.Equal("42501", (await Assert.ThrowsAsync<PostgresException>(() => delete.ExecuteNonQueryAsync(Ct))).SqlState);
@@ -79,12 +80,20 @@ public sealed class DataRetentionTests(PostgresFixture fixture)
              WHERE p.proname IN ('prune_chat_message', 'prune_live_round', 'prune_lode_sheet_fetch')
                AND p.pronamespace = 'game'::regnamespace AND p.prosecdef AND p.proowner = 'retention_pruner'::regrole
             """));
+        Assert.Equal(1L, await db.ScalarAsync<long>(
+            """
+            SELECT count(*) FROM pg_proc AS p
+             WHERE p.proname = 'prune_host_sample' AND p.pronamespace = 'report'::regnamespace AND p.prosecdef
+               AND p.proowner = 'retention_pruner'::regrole
+            """));
         Assert.False(await db.ScalarAsync<bool>(
             """
             SELECT has_table_privilege('retention_pruner', 'game.chat_message', 'INSERT')
                 OR has_table_privilege('retention_pruner', 'game.live_round', 'UPDATE')
                 OR has_table_privilege('retention_pruner', 'game.live_bet_round', 'DELETE')
                 OR has_table_privilege('retention_pruner', 'ledger.account', 'SELECT')
+                OR has_table_privilege('retention_pruner', 'report.host_sample', 'INSERT')
+                OR has_table_privilege('retention_pruner', 'report.host_check', 'DELETE')
                 OR has_function_privilege('backoffice_app', 'game.prune_live_round(timestamptz, integer, boolean)', 'EXECUTE')
             """));
     }

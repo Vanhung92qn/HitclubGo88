@@ -1193,6 +1193,95 @@ trong giao dịch nén.
   - một lượt chưa xong: còn phiên psql giữ khoá thì "đang có phiên giữ", phiên bị kết thúc thì đỏ "đã chết giữa chừng".
 - **Đột biến:** ghi ở `docs/NHAT-KY.md` (26/11).
 
+## 15. Theo dõi máy chủ: trang "Máy chủ" (V515, 27/11)
+
+Chủ hỏi 27/11: ngoài ổ đĩa, muốn thấy CPU, RAM, các tiến trình… ngay trên admin, không phải vào terminal. Ví dụ đáng nhớ: ngày 22/11
+Chrome ăn ~5 nhân (load 21) mà không trang nào cho thấy. Chủ duyệt cách tự làm trong admin, lấy mẫu mỗi phút. Lead đặt điều kiện cho
+script (khoá riêng, có hạn, không `docker stats`, chỉ tên tiến trình, thư mục có trần), cấp V515–V516.
+
+### 15.1 Đường đi của một mẫu
+
+1. **Script trên máy** `deploy/scripts/host-sample.py` — cron của user `deploy`, mỗi phút:
+   - khoá riêng `~/deploy-state/host-sample.lock` (`flock -n`); lượt trước chưa xong ⇒ bỏ lượt (mã 1). **Không** lấy
+     `production.lock`: deploy không bao giờ phải chờ nó;
+   - cả lượt có hạn 40 s (`SIGALRM`); `docker ps` có hạn 10 s;
+   - đọc `/proc` (stat, meminfo, loadavg, uptime, net/route, net/dev, diskstats), cgroup v2 của từng container (`cpu.stat`,
+     `memory.current`, `memory.stat` — đọc được không cần root, đã kiểm trên VPS) và `docker ps -a` (tên, trạng thái). **Không**
+     `docker stats`;
+   - của mỗi tiến trình chỉ đọc `stat`, `statm`, `cgroup`: **không bao giờ** `cmdline`, `environ`, `exe`, `cwd`, `fd` (có thể chứa mật
+     khẩu). Các tiến trình cùng tên trong cùng container gộp một dòng (Postgres 31 tiến trình ⇒ một dòng);
+   - bộ nhớ một tiến trình là phần **riêng** (`statm` resident − shared): mỗi backend Postgres ánh xạ shared buffers, tính cả thì mỗi
+     cái như ăn 1,5 GB;
+   - CPU và các tốc độ tính **trung bình cả phút** từ bộ đếm của lượt trước (tệp trạng thái `~/deploy-state/host-sample.state`: cùng
+     lần khởi động — `boot_id` của kernel —, định dạng 2, cách 10 giây tới 5 phút); không có ⇒ đo trong 1 giây. Tiến trình khởi động
+     trong phút được tính trọn thời gian của nó (renderer Chrome đến rồi đi);
+   - nhóm không đo được, **hay bộ đếm bị lùi** (card mạng reset, container khởi động lại cùng id) ⇒ `null`, không bao giờ 0. CPU cả máy
+     bị lùi ⇒ đo lại trong 1 giây;
+   - ghi **một tệp JSON một mẫu** `sample-<ms>.json` vào `~/deploy-state/host-sample/`, đổi tên nguyên tử; tệp quá 1 giờ bị xoá, tối đa
+     120 tệp. Ghi không được (đĩa đầy) ⇒ bỏ mẫu, nói một dòng, không động gì khác (mã 2);
+   - `--print`: đo trong 1 giây rồi in, không ghi gì, không lấy khoá (đo tay).
+2. **Worker** `HostSampleService` — đọc thư mục (mount read-only `/host-sample`) mỗi 15 s:
+   - đọc chặt từng tệp mới (`HostSamples.Read`): trường lạ, thiếu, số ngoài khoảng, tên tệp và thời điểm lệch ⇒ bỏ, log một lần, không
+     ghi gì;
+   - ghi qua `report.record_host_sample` (SECURITY DEFINER, chủ là vai NOLOGIN `host_sampler`, kiểm thành viên hai chiều). **Khoá là
+     thời điểm mẫu**: đọc lại cùng tệp (worker khởi động lại, hai worker lúc deploy) là một dòng;
+   - DB không trả lời ⇒ dừng lượt, lượt sau gửi lại đúng mẫu đó; DB từ chối (22xxx, 23xxx) ⇒ log một lần, không thử lại;
+   - tệp chưa đọc được (quyền, khoá) ⇒ thử lại mỗi lượt, không bao giờ bị coi là từ chối; mỗi chuyện kéo dài (thư mục không liệt kê
+     được, DB không trả lời, một tệp không đọc được) chỉ log một lần tới khi hết;
+   - cấu hình sai ⇒ chỉ vòng này đứng yên (log Error), không bao giờ làm dừng cả worker;
+   - không chạm giao dịch tiền nào: mỗi mẫu một câu lệnh riêng.
+3. **Bảng** `report.host_sample` — giữ **7 ngày**, họ thứ tư của DataRetention (`report.prune_host_sample`, vai `retention_pruner`, từ
+   chối mốc trong 7 ngày). Hàm ghi từ chối thời điểm quá 5 phút trước đồng hồ DB (một mẫu "tương lai" sẽ đứng làm mới nhất mãi) hay cũ
+   hơn 7 ngày.
+4. **Trang admin** `GET /api/admin/server?range=hour|day|week` (`ServerAdmin`, đọc bằng `backoffice_app`, một snapshot): mẫu mới nhất
+   đầy đủ, CPU trung bình 10 phút, chuỗi điểm (1 giờ: từng phút; 24 giờ: 5 phút; 7 ngày: 30 phút — trung bình, CPU kèm mức cao nhất).
+   Mẫu ghi giờ **trước đồng hồ DB quá 1 phút** (đồng hồ máy bị chỉnh lùi sau khi đo) bị bỏ ra khỏi mọi phép đọc của trang — nếu không
+   nó đứng làm "mới nhất", luôn tươi, che một script đã chết — và trang báo vàng `clock_ahead`.
+
+### 15.2 Trang xét gì (`ServerVerdict`, ngưỡng gửi kèm trang)
+
+- **Đỏ:** chưa có mẫu nào; mẫu mới nhất cũ hơn **5 phút** (cron, script hoặc worker dừng); CPU trung bình 10 phút > **95 %**; RAM trống
+  < **5 %**; container đang khởi động lại liên tục.
+- **Vàng:** CPU trung bình 10 phút > **85 %**; RAM trống < **10 %**; swap dùng > **50 %**; tải 15 phút > **2 lần số nhân**; từ **100**
+  tiến trình zombie (22/11 có 1.286); Docker không trả lời lần đo; mạng, đĩa I/O hay cgroup của container đang chạy không đo được; có
+  mẫu ghi giờ trước đồng hồ DB.
+- CPU xét trên **trung bình 10 phút**, cần ít nhất 3 mẫu: một phút vọt lên không đỏ trang.
+- Đọc hỏng, hoặc mẫu đã cũ ⇒ huy hiệu đỏ, số của lần đọc/mẫu trước còn đó nhưng **xám hẳn**.
+
+### 15.3 Chi phí đo thật (VPS, 27/11, chỉ đọc — `--print` đưa qua stdin, không ghi tệp nào)
+
+- Lượt cron (đọc trạng thái, một lần nhìn): CPU ~**0,06 s** mỗi phút (Python khởi động 0,016 s + script 0,018 s + `docker ps` 0,027 s),
+  0,08–0,14 s đồng hồ ⇒ ~0,01 % sức máy 8 nhân. RSS tối đa 30 MB, chỉ trong lúc chạy.
+- `--print` (hai lần nhìn cách 1 s): CPU 0,084–0,096 s.
+- Một mẫu ~2,9 KB JSON (15 container, 12 dòng tiến trình) ⇒ ~4 MB/ngày thô, giữ 7 ngày (đo trên DB ở `docs/NHAT-KY.md`).
+- Worker: liệt kê thư mục 15 s một lần, một INSERT mỗi phút.
+
+### 15.4 Mã
+
+- script: `deploy/scripts/host-sample.py` (bài: `tools/test_host_sample.py`, chạy dưới Linux/WSL);
+- đọc tệp: `HostSamples` (`HostSample.cs`); ghi: `HostSampleStore`; vòng nền: `HostSampleService` (`HostSampleOptions`,
+  `AddHostSampling`);
+- SQL: `V515_host_sample.sql` (bảng, `host_sampler`, `record_host_sample`, `prune_host_sample`, CHECK họ dọn, quyền `backoffice_app`);
+- trang: `ServerAdmin` + `ServerVerdict` (`AdminServerEndpoints`), `Server.tsx` + `server.css` (tiền tố `sv-`, dùng lại khối `mt-` của
+  trang Bảo trì);
+- deploy: bind mount read-only trong `deploy/compose.yml`, `mkdir` trong `deploy/scripts/deploy.sh`, dòng cron (`docs/VAN-HANH.md`).
+
+### 15.5 Kiểm chứng
+
+- **Script** (`tools/test_host_sample.py`, máy giả dưới `HOST_SAMPLE_ROOT`, docker giả trên PATH, 19 bài): số của phút đúng như bộ đếm;
+  không có lượt trước cùng `boot_id`, cách 10 giây tới 5 phút ⇒ 1 giây; tiến trình khởi động trong phút được tính trọn; bộ đếm bị lùi
+  ⇒ `null` (CPU cả máy ⇒ 1 giây); mọi tệp mở của tiến trình chỉ là `stat`, `statm`, `cgroup` (ghi lại từng lần mở) và mật khẩu cài
+  trong `cmdline`/`environ` không bao giờ vào mẫu hay trạng thái; khoá bị giữ ⇒ bỏ lượt; khoá deploy bị giữ ⇒ vẫn chạy; tệp quá 1 giờ
+  bị xoá, tối đa 120; ghi không được ⇒ bỏ mẫu, một dòng; docker từ chối hay treo ⇒ `null`; quá 200 container ⇒ giữ container đang chạy;
+  quá hạn ⇒ không mẫu. 8 đột biến đều đỏ (NHAT-KY).
+- **PG thật:** `HostSampleTests` (ghi qua hàm, cùng thời điểm hai lần là một dòng, quyền và vai, ngoài 7 ngày, CHECK, admin chỉ đọc,
+  vòng nền: tệp mới một lần, tệp hỏng bỏ, tệp đang bị khoá thử lại, DB không trả lời thì gửi lại, cấu hình sai không dừng worker);
+  `HostSampleReadTests`; `ServerVerdictTests` (mỗi ngưỡng ở mép, nhóm không đo được, mẫu giờ tương lai); `DataRetentionTests` (họ thứ
+  tư); `ServerEndpointTests` (host admin thật, mẫu giờ tương lai bị bỏ và được báo).
+- **Soát đối kháng 1 vòng** (agent độc lập, 27/11): không có lỗi nghiêm trọng, 7 điều kiện của lead đạt; các điểm sửa ghi ở NHAT-KY.
+- **e2e trang thật** (`e2e/server-admin.mjs` qua `e2e/maintenance-admin-local.mjs`): tệp như script ghi → **worker thật** → DB → host admin
+  thật → Chrome; tệp không phải mẫu không bao giờ được ghi.
+
 ---
 
 ## Phụ lục A. Lệnh đo (chạy lại được, chỉ đọc)

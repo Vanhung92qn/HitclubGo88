@@ -197,6 +197,8 @@ CLIENT_STORE="${CLIENT_STORE:-/srv/client}"
 DEPLOY_STATE="${DEPLOY_STATE:-$HOME/deploy-state}"
 
 mkdir -p "$STAGING_DIR" "$RESULTS_DIR"
+# The machine's samples the worker mounts read-only (deploy/compose.yml): made as deploy, never left to Docker to make as root.
+mkdir -p "$DEPLOY_STATE/host-sample" 2>/dev/null || true
 chmod 700 "$STAGING_DIR"
 # One staging stack on the VPS: a second run (another agent, a load run) waits for this one. tools/vps.sh takes the lock
 # BEFORE it moves the shared checkout and hands it over on fd 9: taken here, after the checkout, a queued run switched the

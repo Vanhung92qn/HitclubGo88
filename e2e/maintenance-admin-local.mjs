@@ -5,7 +5,8 @@
 // reconciliation and a pass of each retention table on time; two attempts of the compaction by the worker's own ledger-compact (V514, §14:
 // a dry run, then a real one with nothing due); and the admin host behind an https origin of its own (its cookies are
 // __Host-), its SPA from backend/src/Platform.Admin/web/dist (npm run build first), an admin bootstrapped with a password and a TOTP made
-// for the run. The shape of e2e/bot-admin-local.mjs, without a game host.
+// for the run. The shape of e2e/bot-admin-local.mjs, without a game host. Once that flow has passed, the page "Máy chủ" (§15): the real
+// worker started with HostSample:Directory on a directory of the artifacts, and e2e/server-admin.mjs leaving its samples there.
 //
 // Environment:
 //   E2E_ADMIN_PG        libpq URL of the cluster's admin role (the test cluster's: it creates and drops one database)
@@ -38,6 +39,8 @@ if (!adminUrl || !appPassword || !backofficePassword || !artifacts) {
 const DATABASE = 'maintenance_e2e';
 const ADMIN_PORT = 18474;
 const ADMIN_SITE_PORT = 18475;
+// The worker host, for the page "Máy chủ": its samples' directory read by its HostSampleService.
+const WORKER_PORT = 18476;
 // What deploy/scripts/maintenance.sh hands the worker for production's disk of 2026-11-26 (tools/test_maintenance.py's numbers).
 const NIGHT = {
   dry_run: false,
@@ -183,7 +186,7 @@ try {
   sql(DATABASE, "INSERT INTO report.reconcile_run (clean, accounts, transactions, entries, violations, notices) VALUES (true, 10, 10, 20, '[]', '[]')");
   sql(DATABASE, `INSERT INTO report.retention_run (family, dry_run, cutoff, rows, batches, started_at, finished_at, ran_by)
     SELECT f, false, clock_timestamp() - interval '30 days', 12, 1, clock_timestamp() - interval '15 hours', clock_timestamp() - interval '15 hours', 'scheduled'
-      FROM unnest(ARRAY['chat_message', 'live_round', 'lode_sheet_fetch']) AS f`);
+      FROM unnest(ARRAY['chat_message', 'live_round', 'lode_sheet_fetch', 'host_sample']) AS f`);
 
   // ---- The admin host: its own role, a TOTP key and an admin made for this run alone, never written anywhere but this process.
   const adminUser = 'mtadmin';
@@ -243,6 +246,34 @@ try {
     },
   });
   code = await new Promise((resolve) => flow.on('exit', resolve));
+
+  // ---- The page "Máy chủ" (§15), after: the real worker, reading the directory the flow leaves its samples in, as on the VPS.
+  if (code === 0) {
+    const samples = path.join(artifacts, 'host-sample');
+    fs.mkdirSync(samples, { recursive: true });
+    start('Platform.Worker', {
+      ...appEnv,
+      ASPNETCORE_URLS: `http://127.0.0.1:${WORKER_PORT}`,
+      HostSample__Directory: samples,
+      HostSample__PollEvery: '00:00:02',
+    });
+    if (!await ready(WORKER_PORT, '/health/live')) throw new Error(`the worker did not come up: see ${artifacts}`);
+    const serverFlow = spawn('node', [path.join(here, 'server-admin.mjs')], {
+      stdio: 'inherit',
+      cwd: here,
+      env: {
+        ...process.env,
+        E2E_PG: adminAt(DATABASE),
+        E2E_PSQL: psql,
+        E2E_ADMIN_URL: `https://127.0.0.1:${ADMIN_SITE_PORT}/`,
+        E2E_ADMIN_USER: adminUser,
+        E2E_ADMIN_PASSWORD: adminPassword,
+        E2E_ADMIN_OTPAUTH: otpauth,
+        E2E_SAMPLES: samples,
+      },
+    });
+    code = await new Promise((resolve) => serverFlow.on('exit', resolve));
+  }
   if (stoppedEarly.length > 0) {
     console.error(`FAIL a host stopped before the flow was over: ${stoppedEarly.join(', ')} — see ${artifacts}`);
     code = 1;

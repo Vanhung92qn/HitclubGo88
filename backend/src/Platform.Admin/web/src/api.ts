@@ -5636,6 +5636,100 @@ export async function getMaintenance(): Promise<Result<MaintenanceView>> {
   return res.ok ? { ok: true, value: (await res.json()) as MaintenanceView } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
+// ---- The machine (Hệ thống › Máy chủ; docs/THIET-KE-VONG-DOI-DU-LIEU.md §15) ----
+
+/** A container as the sampler saw it: docker's state; CPU in thousandths of a core and memory as docker counts it, null when not measured
+ * (stopped, or new since the sampler's previous run). */
+export interface HostSampleContainer {
+  name: string
+  state: 'created' | 'restarting' | 'running' | 'removing' | 'paused' | 'exited' | 'dead'
+  cpuMilli: number | null
+  memoryBytes: number | null
+}
+
+/** The processes of one name in one container (null: the host's own): how many, their CPU (thousandths of a core) and the memory they alone
+ * hold. */
+export interface HostSampleProcess {
+  name: string
+  container: string | null
+  count: number
+  cpuMilli: number
+  memoryBytes: number
+}
+
+/** One sample of the machine (report.host_sample, V515): CPU in thousandths of a core over windowMs; loads in hundredths; a group not
+ * measured is null, never 0. */
+export interface HostSample {
+  takenAt: string
+  windowMs: number
+  cores: number
+  cpuMilli: number
+  memoryBytes: number
+  memoryAvailableBytes: number
+  swapBytes: number
+  swapFreeBytes: number
+  load1Hundredths: number
+  load5Hundredths: number
+  load15Hundredths: number
+  uptimeSeconds: number
+  processes: number
+  zombies: number
+  network: { interface: string; rxBytesPerSecond: number; txBytesPerSecond: number } | null
+  diskIo: { readBytesPerSecond: number; writeBytesPerSecond: number } | null
+  containers: HostSampleContainer[] | null
+  top: HostSampleProcess[]
+}
+
+/** One point of the charts: the average of the samples of its bucket (cpuMostMilli the most), at its start. */
+export interface ServerPoint {
+  at: string
+  cpuMilli: number
+  cpuMostMilli: number
+  memoryUsedBytes: number
+  swapUsedBytes: number
+  load1Hundredths: number
+  netRxBytesPerSecond: number | null
+  netTxBytesPerSecond: number | null
+  diskReadBytesPerSecond: number | null
+  diskWriteBytesPerSecond: number | null
+}
+
+/** The thresholds the server judges by (ServerVerdict.Thresholds): the page draws and words these, never numbers of its own. */
+export interface ServerThresholds {
+  staleMinutes: number
+  cpuWarningPercent: number
+  cpuUrgentPercent: number
+  cpuWindowMinutes: number
+  memoryWarningPercent: number
+  memoryUrgentPercent: number
+  swapWarningPercent: number
+  loadWarningPerCore: number
+  zombiesWarning: number
+}
+
+export type ServerRange = 'hour' | 'day' | 'week'
+
+/** latest: the newest sample whole; unmeasured: what it could not measure (network, disk_io, containers); recentCpuMilli: the average CPU
+ * of the last ten minutes, over recentSamples samples; series: the range's points; alerts: what ServerVerdict warns of (no_sample,
+ * sample_stale, cpu_high, memory_low, swap_high, load_high, zombies, container_restarting — subject its name —, containers_unmeasured,
+ * unmeasured — subject network, disk_io or cgroup —, clock_ahead — amount the minutes; such samples are left out of the page). */
+export interface ServerView {
+  now: string
+  range: ServerRange
+  latest: HostSample | null
+  unmeasured: string[]
+  recentCpuMilli: number | null
+  recentSamples: number
+  series: ServerPoint[]
+  thresholds: ServerThresholds
+  alerts: MaintenanceAlert[]
+}
+
+export async function getServer(range: ServerRange): Promise<Result<ServerView>> {
+  const res = await fetch(`/api/admin/server?range=${range}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as ServerView } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
 // ---- The players' Telegram bot (Hệ thống › Bot Telegram; docs/THIET-KE-XAC-MINH-SDT.md §9) ----
 
 /**

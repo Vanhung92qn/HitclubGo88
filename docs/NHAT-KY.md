@@ -3,6 +3,76 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-27 — Trang admin Hệ thống › Máy chủ: CPU, RAM, container, tiến trình mỗi phút (V515, chủ yêu cầu)
+
+**Việc:** chủ muốn thấy CPU, RAM, các tiến trình… ngay trên admin, không phải vào terminal. Ví dụ: 22/11 Chrome ăn ~5 nhân, load 21, mà
+không trang nào cho thấy. Chủ duyệt cách tự làm trong admin, mẫu mỗi phút. Điều kiện của lead: khoá riêng (không `production.lock`), mọi
+lần đọc có hạn, không `docker stats`, chỉ tên tiến trình, thư mục có trần, đo chi phí thật. Lead cấp V515–V516; dùng V515, EF
+`20261125115000`.
+
+**Tệp:**
+- script: `deploy/scripts/host-sample.py`; bài: `tools/test_host_sample.py`;
+- SQL: `V515_host_sample.sql` + migration `HostSample`;
+- worker: `Maintenance/HostSample.cs`, `HostSampleStore.cs`, `HostSampleService.cs`; `Retention/DataRetention.cs` (họ thứ tư); `Program.cs`;
+- admin: `Backoffice/ServerAdmin.cs`, `Maintenance/ServerVerdict.cs`, `AdminServerEndpoints.cs`; SPA `Server.tsx`, `server.css`, `api.ts`,
+  `App.tsx`, `icons.tsx`; `Maintenance.tsx` export các khối dùng chung (+ tên họ dọn mới);
+- deploy: `deploy/compose.yml` (bind mount read-only cho worker), `deploy/scripts/deploy.sh` (`mkdir` thư mục);
+- bài: `HostSampleTests`, `HostSampleReadTests`, `ServerVerdictTests`, `ProductionSample`, `ServerEndpointTests`; cập nhật
+  `DataRetentionTests`, `LiveMigrationTests`, `MaintenanceEndpointTests`, e2e Bảo trì (4 họ dọn);
+- e2e: `e2e/server-admin.mjs` (bộ chạy `maintenance-admin-local.mjs` bật worker thật sau luồng Bảo trì);
+- docs: THIET-KE §15, VAN-HANH "Theo dõi máy chủ", thuật ngữ `CLAUDE.md`.
+
+**Đổi gì (nghiệp vụ):** không tiền. Mẫu đi: script (cron mỗi phút) → tệp JSON → worker → `report.host_sample` (giữ 7 ngày) → trang.
+Trang: 6 ô (CPU, RAM có vòng; swap, tải, mạng, đĩa), diễn biến 1 giờ / 24 giờ / 7 ngày, từng container theo việc nó làm, tiến trình ăn
+nhiều nhất (theo CPU hoặc RAM). Cảnh báo:
+- đỏ: không có mẫu trong 5 phút; CPU trung bình 10 phút > 95 %; RAM trống < 5 %; container khởi động lại liên tục;
+- vàng: CPU trung bình 10 phút > 85 %; RAM trống < 10 %; swap > 50 %; tải 15 phút > 2 lần số nhân; từ 100 zombie; Docker không trả lời.
+
+**Đo trên VPS (chỉ đọc; script đưa qua stdin ở chế độ `--print`, không ghi tệp nào):**
+- RAM từng container khớp `docker stats` cùng lúc: worker 170,2 MB = 162,3 MiB; postgres 2,29 GB = 2,133 GiB; admin 120,7 MB = 115,1 MiB;
+  RAM, swap, tải khớp `free` và `/proc/loadavg`;
+- chi phí một lượt cron: ~0,06 s CPU (Python 0,016 + script 0,018 + `docker ps` 0,027), 0,08–0,14 s đồng hồ ⇒ ~0,01 % máy 8 nhân;
+  RSS tối đa 30 MB trong lúc chạy;
+- một mẫu 2,9 KB JSON; trên đĩa DB (bảng tạm, 1.440 mẫu như máy thật) **1.439 byte một mẫu ⇒ ~2 MB/ngày, ~14 MB cho 7 ngày**.
+
+**Kiểm:**
+- script: 19/19 dưới WSL; 8 đột biến đều đỏ — đọc `cmdline`, đưa `cmdline` vào tên, lấy `production.lock`, không xoá tệp cũ, ghi `{}`
+  thay `null` khi docker không trả lời, tính 0 cho tiến trình khởi động trong phút, đo container vừa khởi động lại, tin bộ đếm của lần
+  khởi động khác (bộ chạy `scratchpad/mutate_hs.py`, phiên 8dd3307e);
+- build 0 cảnh báo; Ledger (lọc: HostSample*, ServerVerdict, DataRetention, LiveMigration, MaintenanceVerdict, HostCheck) 112/112; Admin
+  22/22;
+- e2e trang thật: Bảo trì 22/22, Máy chủ 19/19 — tệp như script ghi → **worker thật** ghi đủ 60 mẫu, tệp giả có `cmdline` bị bỏ (log một
+  dòng) → host admin thật → Chrome; 1280 · 1680 · 1680 tối · lúc đỏ · điện thoại 400 px; không CSP, không lỗi trang, không 5xx.
+
+**Soát đối kháng 1 vòng** (agent độc lập, chỉ đọc): không lỗi nghiêm trọng, 7 điều kiện của lead đạt. Đã sửa:
+1. tiến trình khởi động trong phút bị tính 0 CPU (renderer Chrome) ⇒ tính trọn thời gian của nó;
+2. bộ đếm bị lùi ghi 0 ⇒ `null` (mạng, đĩa, container khởi động lại cùng id); CPU cả máy lùi ⇒ đo lại 1 giây;
+3. kiểm "cùng lần khởi động" bằng uptime + monotonic yếu ⇒ `boot_id` của kernel (định dạng trạng thái 2);
+4. mẫu ghi giờ tương lai (đồng hồ máy bị lùi) đứng làm "mới nhất", trang xanh mãi ⇒ bỏ khỏi trang, báo vàng `clock_ahead`;
+5. chạy tay ngay sau cron cho cửa sổ < 0,5 s mà phía đọc từ chối ⇒ lượt trước phải cách ≥ 10 s;
+6. thư mục có thể thành của root (staging, VPS mới) ⇒ `deploy.sh` cảnh báo to kèm lệnh sửa (không chặn deploy), `stage.sh` cũng `mkdir`;
+7. mạng, đĩa, cgroup không đo được vẫn xanh ⇒ cảnh báo vàng `unmeasured` theo nhóm;
+8. worker: tệp đọc lỗi bị coi là từ chối vĩnh viễn ⇒ thử lại mỗi lượt; lỗi kéo dài log mỗi 15 s ⇒ một lần; cấu hình sai ném trong
+   `ExecuteAsync` sẽ dừng cả worker ⇒ chỉ vòng này đứng yên;
+9. trang: lần đọc cũ về muộn đè lần mới ⇒ chỉ áp lần đọc mới nhất (sửa cả trang Bảo trì, cùng hình dạng);
+10. trần số tiến trình một dòng 100.000 ⇒ 4.194.304 (pid_max); quá 200 container ⇒ giữ container đang chạy.
+
+Không sửa: log `host-sample.log` không xoay vòng (chỉ có dòng khi bất thường) — ghi ở VAN-HANH.
+
+**Cạm bẫy:**
+- RSS của mỗi backend Postgres tính cả shared buffers (mỗi cái như 1,5 GB) ⇒ bộ nhớ tiến trình là phần riêng (`statm` resident −
+  shared); 31 tiến trình cùng tên ⇒ một dòng có số đếm.
+- `memory.current` của cgroup tính cả page cache ⇒ trừ `inactive_file` như `docker stats`.
+- `ExecuteScalar` của `clock_timestamp()` trả `DateTime`, ép sang `DateTimeOffset` ném ⇒ đọc bằng reader (`GetFieldValue`), như trang
+  Bảo trì.
+- Docker tạo nguồn bind mount thiếu thành thư mục của root ⇒ script (user `deploy`) không ghi được ⇒ `deploy.sh` `mkdir` trước.
+- e2e: dời mọi mẫu đúng 10 phút đụng khoá (các mẫu cách nhau đúng 1 phút) ⇒ dời 10 phút 1 giây.
+- Trang Bảo trì vàng "Số đo máy chủ" chưa dọn lần nào tới lượt 05:15 đầu tiên (hoặc một lượt dọn tay).
+- Ngoại lệ thoát khỏi `ExecuteAsync` của một `BackgroundService` dừng cả host (mặc định .NET): một cấu hình phụ không được ném ở đó.
+- CLOCK_MONOTONIC và uptime đều về 0 khi khởi động lại: so chúng không nói hai lần đo cùng lần khởi động ⇒ `boot_id`.
+
+**Deploy (lead xin chủ):** dòng cron mới (`docs/VAN-HANH.md`), bind mount read-only cho worker, dựng lại worker + admin; migration V515.
+
 ## 2026-11-27 — Làn SĐT: phát hành gói client batch-9 (#64), release `647c7d3aa8c9f015`
 
 **Việc:** lead giao build + phát hành gói có #64, sau khi V492 lên prod (lô `6e3663d7`). Client `main` gộp tua nhanh `account/client-64`

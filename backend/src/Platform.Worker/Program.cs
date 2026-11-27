@@ -4,6 +4,7 @@ using Platform.Infrastructure.Identity;
 using Platform.Infrastructure.Games.Slots;
 using Platform.Infrastructure.Ledger.Compaction;
 using Platform.Infrastructure.Lobby;
+using Platform.Infrastructure.Maintenance;
 using Platform.Infrastructure.MoneyAdjustments;
 using Platform.Infrastructure.Outbox;
 using Platform.Infrastructure.Reconciliation;
@@ -110,6 +111,10 @@ builder.Services.AddLedgerCompaction(builder.Configuration);
 
 // The daily data retention at 05:15 business time (docs/THIET-KE-VONG-DOI-DU-LIEU.md §6.1, V504): OFF unless Retention:ScheduleEnabled.
 builder.Services.AddDataRetention(builder.Configuration);
+
+// The machine's samples (docs/THIET-KE-VONG-DOI-DU-LIEU.md §15, V515): the files deploy/scripts/host-sample.py leaves every minute in the
+// directory deploy/compose.yml mounts read-only, written to report.host_sample for the admin's page "Máy chủ". No directory: idle.
+builder.Services.AddHostSampling(builder.Configuration);
 
 // Rounds of the card tables left playing under a closed table, ended every 15 s whatever became of their host
 // (docs/THIET-KE-P6.md §5.16) — beside each host's own pass: both are safe at once (DoubtResolverService).

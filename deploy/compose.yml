@@ -516,6 +516,16 @@ services:
         read_only: true
         bind:
           create_host_path: true
+      # The machine's samples (docs/THIET-KE-VONG-DOI-DU-LIEU.md §15): deploy/scripts/host-sample.py, the deploy user's cron every minute,
+      # leaves a file a sample here by an atomic rename — a directory mount, read-only: the worker reads (HostSample:Directory, its default
+      # /host-sample) and never writes. deploy.sh makes the directory as deploy before the stack comes up, so the script can write into
+      # it; created empty otherwise (no cron there: nothing to read).
+      - type: bind
+        source: /home/deploy/deploy-state/host-sample
+        target: /host-sample
+        read_only: true
+        bind:
+          create_host_path: true
     healthcheck:
       test: ["CMD", "dotnet", "Platform.Worker.dll", "--healthcheck"]
       interval: 15s

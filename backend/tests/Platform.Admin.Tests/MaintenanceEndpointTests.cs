@@ -55,7 +55,7 @@ public sealed class MaintenanceEndpointTests(PostgresFixture fixture)
         Assert.True(root.GetProperty("dbBytes").GetInt64() > 0);
         Assert.Equal("scheduled", root.GetProperty("compaction").GetProperty("startedBy").GetString());
         Assert.True(root.GetProperty("reconcile").GetProperty("clean").GetBoolean());
-        Assert.Equal(3, root.GetProperty("retention").GetArrayLength());
+        Assert.Equal(4, root.GetProperty("retention").GetArrayLength());
     }
 
     [Theory]
@@ -129,7 +129,7 @@ public sealed class MaintenanceEndpointTests(PostgresFixture fixture)
             thresholds.GetProperty("dbGrowthWarningBytesPerDay").GetInt64()));
         Assert.Equal((1.0, 26.0, 2.0), (thresholds.GetProperty("compactionStuckHours").GetDouble(), thresholds.GetProperty("compactionStaleHours").GetDouble(),
             thresholds.GetProperty("compactionDeadAfterMinutes").GetDouble()));
-        Assert.Equal(["chat_message", "live_round", "lode_sheet_fetch"], view.RootElement.GetProperty("retentionFamilies").EnumerateArray().Select(f => f.GetString()));
+        Assert.Equal(["chat_message", "live_round", "lode_sheet_fetch", "host_sample"], view.RootElement.GetProperty("retentionFamilies").EnumerateArray().Select(f => f.GetString()));
     }
 
     [Fact]
@@ -169,7 +169,7 @@ public sealed class MaintenanceEndpointTests(PostgresFixture fixture)
         Assert.Equal(JsonValueKind.Null, root.GetProperty("host").ValueKind);
         Assert.Equal(JsonValueKind.Null, root.GetProperty("dbGrowthPerDay").ValueKind);
         Assert.Equal(
-            ["no_report", "compaction_stale", "reconcile_stale", "retention_stale", "retention_stale", "retention_stale"],
+            ["no_report", "compaction_stale", "reconcile_stale", "retention_stale", "retention_stale", "retention_stale", "retention_stale"],
             root.GetProperty("alerts").EnumerateArray().Select(a => a.GetProperty("kind").GetString()));
     }
 
@@ -354,7 +354,7 @@ public sealed class MaintenanceEndpointTests(PostgresFixture fixture)
         INSERT INTO report.retention_run (family, dry_run, cutoff, rows, batches, started_at, finished_at, ran_by)
         SELECT f, false, clock_timestamp() - interval '30 days', 12, 1, clock_timestamp() - interval '15 hours', clock_timestamp() - interval '15 hours',
                'scheduled'
-          FROM unnest(ARRAY['chat_message', 'live_round', 'lode_sheet_fetch']) AS f;
+          FROM unnest(ARRAY['chat_message', 'live_round', 'lode_sheet_fetch', 'host_sample']) AS f;
         """);
 
     private static async Task ExecuteAsync(TestDatabase db, string sql)
