@@ -281,12 +281,20 @@
 	# The cashier's bank icon (docs/THIET-KE-NAP-RUT.md §4): the client loads rs_domain + "static/lb_icon_bank_<name>.png" and lists a
 	# bank only when it loads (TopupPopup.ts:365, NganHangTaoPhieuTopupView.ts:299-321, NganHangCashoutView.ts). Served from this
 	# repository's deploy/caddy/rs/static — mounted with this file at /etc/caddy — whatever client release runs. The bank icons ALONE:
-	# the rest of rs/static (the default banner, the avatars) is the client release's (tools/client_release.py). Revalidated, as the
+	# the rest of rs/static (the avatars) is the client release's (tools/client_release.py); the default banner is the Api's (below). Revalidated, as the
 	# client's own unhashed files are.
 	handle /rs/static/lb_icon_bank_* {
 		root * /etc/caddy
 		header Cache-Control "no-cache"
 		file_server
+	}
+
+	# The lobby's default banner (V530, the admin's "Banner & CSKH" page): the client asks rs_domain + "static/sun_default_banner/banner0.png"
+	# before any login (BannerView.ts:218-256). The Api answers it — the first banner shown now, else the release's placeholder — so the admin
+	# changes it with no deploy; its ETag is the picture's hash (revalidated, a 304 when unchanged). The release's own copy is no longer served.
+	handle /rs/static/sun_default_banner/* {
+		request_header @labGateCredentials -Authorization
+		reverse_proxy api:8080
 	}
 
 	# The client release (tools/client_release.py). `current` is a symlink switched atomically between releases. The

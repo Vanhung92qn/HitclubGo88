@@ -29,6 +29,7 @@ app.MapAdminPlayerEndpoints();
 app.MapAdminMoneyRequestEndpoints();
 app.MapAdminGiftcodeEndpoints();
 app.MapAdminNewsMailEndpoints();
+app.MapAdminLobbyBannerEndpoints();
 app.MapAdminGameEndpoints();
 app.MapAdminSlotEndpoints();
 app.MapAdminCc30SlotEndpoints();

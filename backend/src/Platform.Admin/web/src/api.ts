@@ -588,6 +588,93 @@ export const updateNotify = (id: number, text: string, enabled: boolean): Promis
 export const deleteNotify = (id: number): Promise<Result<{ id: number }>> => postNotify(`/api/admin/news/notify/${id}/delete`, {})
 export const moveNotify = (id: number, up: boolean): Promise<Result<{ id: number }>> => postNotify(`/api/admin/news/notify/${id}/move`, { up })
 
+/** One lobby banner ("Banner & CSKH", V530) as the page reads it: no bytes; action 0 nothing · 1 link · 2 game · 3 deposit · 4 withdrawal · 5 phone. */
+export interface LobbyBanner {
+  id: number
+  imageType: 1 | 2
+  imageHash: string
+  bytes: number
+  width: number
+  height: number
+  action: number
+  link: string | null
+  gameId: number | null
+  enabled: boolean
+  startsAt: string | null
+  endsAt: string | null
+  showing: boolean
+  createdBy: string
+  createdAt: string
+  updatedBy: string | null
+  updatedAt: string | null
+}
+
+/** The rules the page shows and checks with — the server's own numbers (BannerImages, BannerCommands). */
+export interface LobbyBannerRules {
+  mostBanners: number
+  mostBytes: number
+  heavyBytes: number
+  leastSide: number
+  mostSide: number
+  frameWidth: number
+  frameHeight: number
+  suggestedWidth: number
+  suggestedHeight: number
+  framePercent: number
+  mostLinkLength: number
+  lobbyGames: number[]
+}
+
+/** The live-chat button's links (V531); null = unset. */
+export interface LobbySupport {
+  chatUrl: string | null
+  vipChatUrl: string | null
+  updatedBy: string | null
+  updatedAt: string | null
+}
+
+export interface LobbyBannerBoard {
+  rules: LobbyBannerRules
+  support: LobbySupport
+  banners: LobbyBanner[]
+}
+
+export async function getLobbyBanners(): Promise<Result<LobbyBannerBoard>> {
+  const res = await fetch('/api/admin/lobby/banners', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as LobbyBannerBoard } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+/** The picture of a banner, from the admin host (its CSP shows its own origin's pictures only); ?h= names it, so a new one is a new URL. */
+export const lobbyBannerImageUrl = (banner: LobbyBanner): string => `/api/admin/lobby/banners/${banner.id}/image?h=${banner.imageHash.slice(0, 16)}`
+
+async function postBannerPicture(path: string, file: File): Promise<Result<{ id: number }>> {
+  const res = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': file.type || 'application/octet-stream', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: file,
+  })
+  return res.ok ? { ok: true, value: (await res.json()) as { id: number } } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export const addLobbyBanner = (file: File): Promise<Result<{ id: number }>> => postBannerPicture('/api/admin/lobby/banners', file)
+export const setLobbyBannerImage = (id: number, file: File): Promise<Result<{ id: number }>> => postBannerPicture(`/api/admin/lobby/banners/${id}/image`, file)
+
+export interface LobbyBannerSettings {
+  action: number
+  link: string | null
+  gameId: number | null
+  enabled: boolean
+  startsAt: string | null
+  endsAt: string | null
+}
+
+export const updateLobbyBanner = (id: number, settings: LobbyBannerSettings): Promise<Result<{ id: number }>> =>
+  postNotify(`/api/admin/lobby/banners/${id}/update`, settings)
+export const moveLobbyBanner = (id: number, up: boolean): Promise<Result<{ id: number }>> => postNotify(`/api/admin/lobby/banners/${id}/move`, { up })
+export const deleteLobbyBanner = (id: number): Promise<Result<{ id: number }>> => postNotify(`/api/admin/lobby/banners/${id}/delete`, {})
+export const setLobbySupport = (chatUrl: string, vipChatUrl: string): Promise<Result<{ id: number }>> =>
+  postNotify('/api/admin/lobby/support', { chatUrl, vipChatUrl })
+
 export interface AdminGame {
   id: number
   open: boolean

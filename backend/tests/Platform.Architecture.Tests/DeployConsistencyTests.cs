@@ -252,6 +252,32 @@ public sealed class DeployConsistencyTests
         Assert.Contains("# TELEGRAM_BOT_KEY=", ReadLines("deploy/.env.example"));
     }
 
+    [Fact]
+    public void The_lobby_banners_pictures_reach_the_api_and_the_default_banner_is_the_apis_not_the_releases()
+    {
+        // V530 (the owner 2026-11-27: banners changed at the admin, no client build): a banner's picture is served by the Api under
+        // /api100/gameapi/public/banner/ — /api100/* is the Api's and no more specific handle takes that path elsewhere — and the client's
+        // default banner, rs_domain + "static/sun_default_banner/" (BannerView.ts:218-256), by the Api too: its own handle, before the
+        // release's file_server, so the admin changes it with no deploy. The paths are the Api's constants, written once.
+        var caddyfile = ReadLines("deploy/caddy/Caddyfile");
+        var api = File.ReadAllText(Path.Combine(RepositoryLayout.RepositoryRoot, "backend/src/Platform.Api/Lobby/LobbyEndpoints.Banners.cs"));
+        Assert.Contains("public const string DefaultBannerPath = \"/rs/static/sun_default_banner/\";", api, StringComparison.Ordinal);
+        Assert.Contains("public const string BannerPath = \"/api100/gameapi/public/banner/\";", api, StringComparison.Ordinal);
+
+        Assert.Equal(["reverse_proxy api:8080"], ProxiesOf(caddyfile, "handle /rs/static/sun_default_banner/* {"));
+        Assert.Equal(["reverse_proxy api:8080"], ProxiesOf(caddyfile, "handle /api100/* {"));
+        Assert.DoesNotContain(caddyfile, l => l.StartsWith("handle /api100/gameapi/public/banner", StringComparison.Ordinal));
+        Assert.DoesNotContain(caddyfile, l => l.StartsWith("handle /rs/static/* ", StringComparison.Ordinal) || l == "handle /rs/* {");
+    }
+
+    // The reverse_proxy lines of the handle that opens with <paramref name="opening"/>, up to its closing brace.
+    private static List<string> ProxiesOf(List<string> caddyfile, string opening)
+    {
+        var at = caddyfile.IndexOf(opening);
+        Assert.True(at >= 0, opening);
+        return [.. caddyfile.Skip(at + 1).TakeWhile(l => l != "}").Where(l => l.StartsWith("reverse_proxy", StringComparison.Ordinal))];
+    }
+
     private static List<string> ReadLines(string relativePath) =>
         [.. File.ReadAllLines(Path.Combine(RepositoryLayout.RepositoryRoot, relativePath)).Select(l => l.Trim())];
 }

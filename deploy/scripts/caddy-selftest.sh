@@ -50,6 +50,7 @@ head -c 4096 /dev/zero > "$release/assets/base/native/ab/b.12345.bin"
 for line in $(seq 1 300); do echo "region atlas line $line"; done > "$release/assets/base/native/ab/c.12345.atlas"
 python3 -c 'import sys; sys.path.insert(0, "tools"); import client_release as c; sys.stdout.buffer.write(c.placeholder_png(512, 512))' \
   > "$release/assets/base/native/ab/d.12345.png"
+# A decoy: the default banner is the Api's (V530), so this file must never be what answers its path.
 cp "$release/assets/base/native/ab/d.12345.png" "$release/rs/static/sun_default_banner/banner0.png"
 ln -s releases/0123456789abcdef "$work/store/current"
 chmod -R a+rX "$work"
@@ -234,7 +235,7 @@ for path in /index.ba5de.js /assets/base/config.31f1f.json "/rs/bundles/base-$md
   expect "$path: immutable" "$(header cache-control)" "$immutable"
 done
 for path in / /index.html /endpoints.json /cau-hinh/swebv363.json /rs/bundles/bundle_config.json \
-            /rs//bundles/bundle_config.json /lib/howler.min.js /rs/static/sun_default_banner/banner0.png \
+            /rs//bundles/bundle_config.json /lib/howler.min.js \
             /application.75c3f.js /style.3c663.css; do
   fetch "$base$path"
   expect "$path: 200" "$status" 200
@@ -279,8 +280,14 @@ fetch "$base/rules/1.png"
 expect "/rules/1.png: 200" "$status" 200
 expect "/rules/1.png: image/png" "$(header content-type)" "image/png"
 
+# The lobby's default banner (V530): the Api's, whatever the release holds at that path (the store above keeps a decoy there).
+fetch "$base/rs/static/sun_default_banner/banner0.png"
+expect "/rs/static/sun_default_banner: routed to api, not the release's file" "$(upstream)" "upstream=127.0.0.1"
+expect "/rs/static/sun_default_banner: the path reaches the api whole" "$(upstream_path)" "path=/rs/static/sun_default_banner/banner0.png"
+expect "/rs/static/sun_default_banner: carries the CSP" "$(header content-security-policy)" "$CSP"
+
 # The cashier's bank icon (deploy/caddy/rs/static): rs_domain + "static/lb_icon_bank_…", served whatever client release runs; the rest of
-# rs/static stays the release's (the default banner above, the avatars).
+# rs/static stays the release's (the avatars).
 fetch "$base/rs/static/lb_icon_bank_xuao.png"
 expect "/rs/static bank icon: 200" "$status" 200
 expect "/rs/static bank icon: image/png" "$(header content-type)" "image/png"
@@ -305,7 +312,7 @@ CHECKS
 # checks). The summary line must also show that the checks really ran — exactly these: every loop runs over a fixed list, so
 # a check added without this number moved fails, as one deleted does (review P4.6 round 8: a floor let round 6's two new
 # checks go unprotected).
-expected_checks=160
+expected_checks=161
 status=0
 docker exec -i -e CSP="$csp" "$client" bash -s < "$work/checks.sh" \
   > "$work/results.txt" 2>&1 || status=$?

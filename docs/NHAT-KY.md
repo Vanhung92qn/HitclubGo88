@@ -3,6 +3,74 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-27 — Làn Tin Thư: banner sảnh + link CSKH sửa trên admin (V530–V531, không vá client)
+
+**Việc** (chủ giao qua lead, lead duyệt plan + Q1–Q5): trang admin "Banner & CSKH". Admin thêm, xoá, sửa, sắp xếp banner (ảnh, lệnh
+bấm, bật/tắt, khung giờ) và hai link CSKH (thường + VIP). Không build lại client, không deploy cho mỗi lần đổi. Hợp đồng:
+`docs/HOP-DONG-TAI-KHOAN-SANH.md` §5; vận hành: `docs/VAN-HANH.md` mục "Banner sảnh và link CSKH".
+
+**Tệp chính:**
+- SQL: `V530_lobby_banner.sql`, `V531_lobby_support.sql` (EF `20261127110000_LobbyBanner`, `20261127111000_LobbySupport`).
+- Luật thuần: `Infrastructure/Lobby/BannerImages.cs`, `BannerCommands.cs`. Kho đọc: `LobbyBannerStore.cs`.
+- Api:
+  - `Api/Lobby/LobbyEndpoints.Banners.cs` (fetchBanner, ảnh, ảnh mặc định, user/vip), `BannerImageCache.cs`;
+  - `Api/ClientConfig/GetBidSupportLinks.cs`, `ClientConfigEndpoints.cs` (`GetBidFor(bot, links)`).
+- Admin: `Backoffice/LobbyBannerAdmin.cs`, `Admin/AdminLobbyBannerEndpoints.cs`, SPA `Banners.tsx` + `banners.css` (`bn-`), icon `image`.
+- `deploy/caddy/Caddyfile`: `handle /rs/static/sun_default_banner/*` tới api; `deploy/scripts/caddy-selftest.sh` kiểm đường đó tới api (160 → 161 phép kiểm).
+- e2e `banner-local.mjs` (đặt CSP của Caddyfile lên mọi câu trả lời) + `banner-flow.mjs`.
+
+**Nghiệp vụ** (trước: fetchBanner rỗng, get-bid link `""`, `user/vip` không có):
+- Banner lưu ảnh trong dòng; sha256 là cột GENERATED; ≤ 10 banner; ≤ 2 MB; chỉ PNG/JPEG (magic bytes ở C# và CHECK); cạnh 100–2048.
+- Lệnh bấm lưu có cấu trúc, server dựng chuỗi client đọc.
+- Ảnh màn đăng nhập = banner đầu tiên đang hiện (Q1); lệch tỉ lệ chỉ cảnh báo (Q2); game đóng chỉ cảnh báo (Q3); vai ghi `news_mail_writer` (Q4).
+- Link CSKH trống ⇒ client tải lại trang (Q5, hành vi gốc). VIP trống ⇒ link thường. `is_vip` = nhãn 7.
+
+**Cạm bẫy tìm được ở client (đều đã có bài):**
+- `"banner_cashout"` 14 ký tự lọt xuống nhánh nạp ⇒ server gửi `banner_cashout_`.
+- `"banner_game_NN"` 14 ký tự ⇒ `playGame(0)` ⇒ server gửi `banner_game_NN_`.
+- Ảnh lỗi làm carousel đứng (callback chỉ khi tải được) ⇒ đường ảnh kiểm id + băm với bảng lúc này.
+- Banner SĐT client tự ẩn theo TÊN TỆP ảnh ⇒ ảnh của nó tên `banner_activate-…`.
+- Thứ tự hiện là thứ tự tải xong ⇒ ghi chú trên trang.
+- Desktop mở link bằng tab mới, web mobile bằng `location.href`.
+- File ảnh mặc định của bản phát hành không phải "không có" mà là ô xám 64 × 32.
+
+**Cạm bẫy công cụ:**
+- Script đột biến viết qua heredoc + sed: `\x89` trong chuỗi Python thành byte thật ⇒ script hỏng. Viết script bằng công cụ Write, khớp chuỗi không có escape.
+- `dotnet test --no-incremental` (MTP) chạy 0 bài ("Zero tests ran", exit 5). Đúng là `dotnet build --no-incremental` rồi `dotnet test --no-build`.
+
+**Soát đối kháng 1 vòng** (agent độc lập đọc diff, không bám kết luận của làn):
+- **Cao (đã sửa):** trang gửi khung giờ `+07:00`, Npgsql 6+ chỉ ghi `timestamptz` từ offset 0 ⇒ ném `InvalidCastException`, không phải
+  `PostgresException` ⇒ 500. Lưu banner có khung giờ LUÔN hỏng; bài cũ không thấy vì chỉ gửi `+07:00` ở ca bị từ chối trước DB.
+  - Sửa: `ToUniversalTime()` trong `LobbyBannerAdmin`, SPA gửi `toISOString()`.
+  - Bài admin `A_window_in_vietnam_time_is_saved_as_its_instant` (đột biến bỏ `ToUniversalTime` ⇒ ĐỎ); e2e gõ khung giờ trên trang.
+  - Quét cùng hình dạng: tính năng banner không còn chỗ nào khác ghi `TimestampTz` từ giá trị trang gửi lên.
+- **Vừa (đã sửa):** `caddy-selftest.sh` vẫn coi `/rs/static/sun_default_banner/banner0.png` là tệp tĩnh `no-cache` ⇒ CI đỏ.
+  - Giờ kiểm nó tới api, tệp của bản phát hành làm mồi nhử.
+  - Chưa chạy được script ở máy này (viết cho VPS, `ci.sh` chạy).
+  - Lỗi CÓ TỪ TRƯỚC, không sửa: CSP mẫu của script là `img-src 'self'`, Caddyfile là `img-src 'self' data:` từ V478 ⇒ các phép kiểm CSP của script vốn đã đỏ. Báo lead.
+- **Vừa (đã sửa):** công tắc bật/tắt gửi form chưa lưu ⇒ tắt banner có thể bị từ chối vì form dở, hoặc bật làm sửa đổi chưa lưu lên sóng.
+  Giờ công tắc gửi bản ĐÃ LƯU.
+- **Thấp (đã sửa):**
+  - "Thay ảnh" không kiểm ảnh vẽ được như "Thêm" ⇒ thêm `createImageBitmap` trước khi gửi.
+  - Ảnh mặc định 503 khi DB lỗi ⇒ trả ảnh giữ chỗ `no-store`.
+  - Ảnh đã trong bộ đệm vẫn trả được khi câu kiểm tên lỗi tạm.
+  - `GetBidSupportLinks` hạn 1 s theo `TimeProvider`; get-bid quan sát cả hai tác vụ (`Task.WhenAll`).
+- **Thấp (để lại, nêu với lead):** mỗi lần tải ảnh / ảnh mặc định vẫn hỏi DB một câu nhỏ (không đọc byte).
+  - Lead yêu cầu không đọc bytea mỗi lần: đã đạt.
+  - Ảnh chụp danh sách 5–10 s sẽ bớt câu hỏi, đổi lại tên cũ còn sống vài giây. Chưa làm vì sandbox ít người; cần thì làm sau.
+
+**Chứng minh:**
+- PG thật: `LobbyBannerSchemaTests` 6.
+- Luật: `BannerRulesTests` 7.
+- Api: `LobbyBannerEndpointTests` (Identity) 10.
+- Admin: `LobbyBannerEndpointTests` (Admin) 4.
+- `LiveMigrationTests` trọn xanh (V530/V531 trong 6 danh sách).
+- Toàn bộ Admin / Architecture / Api tests xanh trên build `--no-incremental`.
+- Đột biến (đỏ rồi khôi phục bằng ghi mới): bỏ CHECK magic · bỏ trần 10 · GRANT INSERT cho backoffice_app · `banner_cashout` 14 ký tự · bỏ kiểm tên trước bộ đệm ·
+  nhãn 6 · bỏ 304 · bỏ dự phòng link VIP · cho mọi gid · bỏ `ToUniversalTime`.
+- e2e client thật: `banner-local.mjs` + `banner-flow.mjs`, CSP của Caddyfile, xem HỢP ĐỒNG §5.5. Đối soát worker sạch.
+- `caddy validate` + `caddy adapt` (thứ tự route).
+
 ## 2026-11-27 — Lead: gộp + deploy trang Giftcode bản dễ dùng (V522)
 
 **Soát lúc gộp** (chủ yêu cầu trực tiếp làn Nạp/Rút; commit làn `2e20e70e`, gộp `298a32e3`):

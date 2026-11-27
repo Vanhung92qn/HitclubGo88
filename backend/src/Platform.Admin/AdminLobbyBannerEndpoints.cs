@@ -1,0 +1,242 @@
+using Platform.Infrastructure.Backoffice;
+using Platform.Infrastructure.Lobby;
+
+namespace Platform.Admin;
+
+/// <summary>
+/// The lobby's banners and customer-care links at the admin panel ("Banner &amp; CSKH", V530, V531; the owner 2026-11-27). The admin host
+/// writes through SECURITY DEFINER functions with an audit row; the Api reads the tables and serves the players — nothing to deploy, nothing
+/// to build.
+/// <list type="bullet">
+/// <item><c>GET /api/admin/lobby/banners</c> — the banners (no bytes), the links, and the rules the page shows (sizes, the lobby's games).</item>
+/// <item><c>POST /api/admin/lobby/banners</c> — the body IS the picture (PNG or JPEG, at most 2 MB): a banner added at the end, off. 200 {id};
+///   400 {code} when the picture cannot be one; 409 when there are 10.</item>
+/// <item><c>POST /api/admin/lobby/banners/{id}/image</c> — the body is a new picture. 200/400/404.</item>
+/// <item><c>POST /api/admin/lobby/banners/{id}/update</c> {action, link?, gameId?, enabled, startsAt?, endsAt?} — what a click does, on/off, window.</item>
+/// <item><c>POST /api/admin/lobby/banners/{id}/move</c> {up} · <c>POST /api/admin/lobby/banners/{id}/delete</c>.</item>
+/// <item><c>GET /api/admin/lobby/banners/{id}/image</c> — the picture, for the page's preview (the admin site's CSP shows its own origin's only).</item>
+/// <item><c>POST /api/admin/lobby/support</c> {chatUrl?, vipChatUrl?} — the live-chat button's links; "" unsets one.</item>
+/// </list>
+/// Every write needs a session, a superadmin and the CSRF token, and is audited; every read needs a session.
+/// </summary>
+public static class AdminLobbyBannerEndpoints
+{
+    private const string DeniedKey = "lobbybanner.denied";
+
+    public static WebApplication MapAdminLobbyBannerEndpoints(this WebApplication app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
+        app.MapGet("/api/admin/lobby/banners", ListAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost("/api/admin/lobby/banners", AddAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet("/api/admin/lobby/banners/{id:long}/image", ImageAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost("/api/admin/lobby/banners/{id:long}/image", SetImageAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost("/api/admin/lobby/banners/{id:long}/update", UpdateAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost("/api/admin/lobby/banners/{id:long}/move", MoveAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost("/api/admin/lobby/banners/{id:long}/delete", DeleteAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost("/api/admin/lobby/support", SetSupportAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        return app;
+    }
+
+    private static async Task<IResult> ListAsync(HttpContext http, BackofficeAuth auth, LobbyBannerAdmin banners, CancellationToken ct)
+    {
+        if (await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false) is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        var list = await banners.ListAsync(ct).ConfigureAwait(false);
+        var support = await banners.SupportAsync(ct).ConfigureAwait(false);
+        var rules = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            mostBanners = LobbyBannerAdmin.MostBanners,
+            mostBytes = BannerImages.MostBytes,
+            heavyBytes = BannerImages.HeavyBytes,
+            leastSide = BannerImages.LeastSide,
+            mostSide = BannerImages.MostSide,
+            frameWidth = BannerImages.FrameWidth,
+            frameHeight = BannerImages.FrameHeight,
+            suggestedWidth = BannerImages.SuggestedWidth,
+            suggestedHeight = BannerImages.SuggestedHeight,
+            framePercent = BannerImages.FramePercent,
+            mostLinkLength = BannerCommands.MostLinkLength,
+            lobbyGames = BannerCommands.LobbyGames.Order().ToArray(),
+        });
+        return Results.Content($"{{\"rules\":{rules},\"support\":{support},\"banners\":{list}}}", "application/json");
+    }
+
+    private static async Task<IResult> ImageAsync(long id, HttpContext http, BackofficeAuth auth, LobbyBannerAdmin banners, CancellationToken ct)
+    {
+        if (await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false) is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (await banners.ImageAsync(id, ct).ConfigureAwait(false) is not { } image)
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        // The page names the picture by its hash (?h=…): a new picture is a new URL, so the browser may keep this one.
+        http.Response.Headers.CacheControl = "private, max-age=86400";
+        return Results.Bytes(image.Bytes, image.MediaType);
+    }
+
+    private static async Task<IResult> AddAsync(HttpContext http, BackofficeAuth auth, LobbyBannerAdmin banners, CancellationToken ct)
+    {
+        if (await WriterAsync(http, auth, ct).ConfigureAwait(false) is not { } writer)
+        {
+            return Denied(http);
+        }
+
+        if (await PictureAsync(http, ct).ConfigureAwait(false) is not { } picture)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "too_large");
+        }
+
+        return Changed(await banners.AddAsync(picture, writer.Principal.UserId, writer.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false));
+    }
+
+    private static async Task<IResult> SetImageAsync(long id, HttpContext http, BackofficeAuth auth, LobbyBannerAdmin banners, CancellationToken ct)
+    {
+        if (await WriterAsync(http, auth, ct).ConfigureAwait(false) is not { } writer)
+        {
+            return Denied(http);
+        }
+
+        if (await PictureAsync(http, ct).ConfigureAwait(false) is not { } picture)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "too_large");
+        }
+
+        return Changed(await banners.SetImageAsync(id, picture, writer.Principal.UserId, writer.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false));
+    }
+
+    private static async Task<IResult> UpdateAsync(long id, HttpContext http, BackofficeAuth auth, LobbyBannerAdmin banners, CancellationToken ct)
+    {
+        if (await WriterAsync(http, auth, ct).ConfigureAwait(false) is not { } writer)
+        {
+            return Denied(http);
+        }
+
+        var request = await ReadAsync<BannerUpdateRequest>(http, ct).ConfigureAwait(false);
+        if (request is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        var settings = new LobbyBannerSettings((BannerAction)request.Action, request.Link, request.GameId, request.Enabled, request.StartsAt, request.EndsAt);
+        return Changed(await banners.UpdateAsync(id, settings, writer.Principal.UserId, writer.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false));
+    }
+
+    private static async Task<IResult> MoveAsync(long id, HttpContext http, BackofficeAuth auth, LobbyBannerAdmin banners, CancellationToken ct)
+    {
+        if (await WriterAsync(http, auth, ct).ConfigureAwait(false) is not { } writer)
+        {
+            return Denied(http);
+        }
+
+        var request = await ReadAsync<BannerMoveRequest>(http, ct).ConfigureAwait(false);
+        if (request is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        return Changed(await banners.MoveAsync(id, request.Up, writer.Principal.UserId, writer.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false));
+    }
+
+    private static async Task<IResult> DeleteAsync(long id, HttpContext http, BackofficeAuth auth, LobbyBannerAdmin banners, CancellationToken ct)
+    {
+        if (await WriterAsync(http, auth, ct).ConfigureAwait(false) is not { } writer)
+        {
+            return Denied(http);
+        }
+
+        return Changed(await banners.DeleteAsync(id, writer.Principal.UserId, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false));
+    }
+
+    private static async Task<IResult> SetSupportAsync(HttpContext http, BackofficeAuth auth, LobbyBannerAdmin banners, CancellationToken ct)
+    {
+        if (await WriterAsync(http, auth, ct).ConfigureAwait(false) is not { } writer)
+        {
+            return Denied(http);
+        }
+
+        var request = await ReadAsync<SupportRequest>(http, ct).ConfigureAwait(false);
+        if (request is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        return Changed(await banners.SetSupportAsync(
+            request.ChatUrl, request.VipChatUrl, writer.Principal.UserId, writer.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false));
+    }
+
+    // A change's outcome as HTTP: done, with the banner's id (200); no such banner (404); a refusal's code (400); the list full (409).
+    private static IResult Changed(LobbyBannerResult result) => result.Outcome switch
+    {
+        LobbyBannerOutcome.Done => TypedResults.Json(new BannerResponse(result.Id ?? 0), AdminHttp.Json),
+        LobbyBannerOutcome.NotFound => AdminHttp.Error(StatusCodes.Status404NotFound, "not_found"),
+        LobbyBannerOutcome.Refused => AdminHttp.Error(StatusCodes.Status400BadRequest, result.Reason ?? "bad_request"),
+        _ => AdminHttp.Error(StatusCodes.Status409Conflict, "full"),
+    };
+
+    // The request's body, read to at most one byte past the ceiling: null when it is larger (nothing more is read).
+    private static async Task<byte[]?> PictureAsync(HttpContext http, CancellationToken ct)
+    {
+        var buffer = new byte[BannerImages.MostBytes + 1];
+        var read = 0;
+        while (read < buffer.Length)
+        {
+            var n = await http.Request.Body.ReadAsync(buffer.AsMemory(read), ct).ConfigureAwait(false);
+            if (n == 0)
+            {
+                return buffer[..read];
+            }
+
+            read += n;
+        }
+
+        return null;
+    }
+
+    private static async Task<AdminSession?> WriterAsync(HttpContext http, BackofficeAuth auth, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null || !session.Principal.IsSuperadmin || !AdminHttp.CsrfOk(http, session))
+        {
+            http.Items[DeniedKey] = session is null ? "unauthenticated" : !session.Principal.IsSuperadmin ? "forbidden" : "csrf";
+            return null;
+        }
+
+        return session;
+    }
+
+    private static Microsoft.AspNetCore.Http.HttpResults.JsonHttpResult<AdminHttp.ErrorResponse> Denied(HttpContext http) => (http.Items[DeniedKey] as string) switch
+    {
+        "unauthenticated" => AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated"),
+        "csrf" => AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf"),
+        _ => AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden"),
+    };
+
+    private static async Task<T?> ReadAsync<T>(HttpContext http, CancellationToken ct)
+        where T : class
+    {
+        try
+        {
+            return await http.Request.ReadFromJsonAsync<T>(AdminHttp.Json, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or BadHttpRequestException or NotSupportedException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    public sealed record BannerUpdateRequest(short Action, string? Link, int? GameId, bool Enabled, DateTimeOffset? StartsAt, DateTimeOffset? EndsAt);
+
+    public sealed record BannerMoveRequest(bool Up);
+
+    public sealed record SupportRequest(string? ChatUrl, string? VipChatUrl);
+
+    public sealed record BannerResponse(long Id);
+}

@@ -15,6 +15,7 @@ using Platform.Infrastructure.Games.SunRong;
 using Platform.Infrastructure.Games.Qilin;
 using Platform.Infrastructure.Games.Volta;
 using Platform.Infrastructure.Hosting;
+using Platform.Infrastructure.Lobby;
 using Platform.Infrastructure.Persistence;
 
 using Platform.Api.Live;
@@ -49,8 +50,10 @@ public static class ClientConfigEndpoints
         var origin = PublicOrigin.Parse(builder.Configuration[PublicOrigin.ConfigurationKey]);
         var tableSlots = TableServers.ParseSlots(builder.Configuration[TableServers.ServersKey], builder.Configuration[TableServers.SlotKey]);
         builder.Services.AddSingleton(new BootReplies(origin, tableSlots));
-        // get-bid's telegramBot, over the paygate's TelegramBotGate (AddPhoneVerification).
+        // get-bid's telegramBot, over the paygate's TelegramBotGate (AddPhoneVerification); its customer-care links (V531).
         builder.Services.AddSingleton<GetBidTelegramBot>();
+        builder.Services.AddSingleton<LobbyBannerStore>();
+        builder.Services.AddSingleton<GetBidSupportLinks>();
         var jackpots = JackpotSwitch.On(builder.Configuration);
         builder.Services.AddSingleton(provider =>
         {
@@ -88,8 +91,10 @@ public static class ClientConfigEndpoints
 
         // GameConfigManager.ts:249-252: host_domain + "acs?command=get-bid&distId=…&versionId=…&platformId=…&appId=…".
         // distId/appId echo regdis and versionId/platformId only select a config upstream; one config serves all.
-        // Its telegramBot (client patch #63) is the one key read from the database, and never a reason to fail (GetBidTelegramBot).
+        // Its telegramBot (client patch #63) and its customer-care links (V531) are the keys read from the database, and never a reason to
+        // fail (GetBidTelegramBot, GetBidSupportLinks): both are read at once, each within its own budget.
         var telegram = app.Services.GetRequiredService<GetBidTelegramBot>();
+        var support = app.Services.GetRequiredService<GetBidSupportLinks>();
         app.MapGet(AcsPath, async (HttpContext http) =>
         {
             if (!CommandIs(http, "get-bid"))
@@ -98,7 +103,10 @@ public static class ClientConfigEndpoints
                 return;
             }
 
-            await WriteAsync(http, replies.GetBidFor(await telegram.NameAsync(http.RequestAborted)));
+            var bot = telegram.NameAsync(http.RequestAborted);
+            var links = support.LinksAsync(http.RequestAborted);
+            await Task.WhenAll(bot, links);
+            await WriteAsync(http, replies.GetBidFor(await bot, await links));
         });
 
         // GameConfigManager.ts:619-621: api100 + "/gameapi/public/jackpot/all", api100 = "/api100" (endpoints.json).
@@ -186,7 +194,7 @@ public sealed class BootReplies
 
     private readonly PublicOrigin _origin;
     private readonly IReadOnlyList<int>? _tableSlots;
-    private volatile WithBot? _withBot;
+    private volatile Kept? _kept;
 
     /// <param name="tableSlots">The table servers' slots (<see cref="TableServers.ParseSlots"/>); none: no card tables.</param>
     public BootReplies(PublicOrigin origin, IReadOnlyList<int>? tableSlots = null)
@@ -209,23 +217,27 @@ public sealed class BootReplies
     public BootReply GetBid { get; }
 
     /// <summary>
-    /// get-bid naming <paramref name="telegramBot"/> (null or "": <see cref="GetBid"/>). The bot changes only when the admin swaps it, so
-    /// the reply of the newest name is kept and the rest is serialized once a name, every other key byte for byte as in <see cref="GetBid"/>.
+    /// get-bid naming <paramref name="telegramBot"/> and the customer-care <paramref name="support"/> links (nothing of either: <see cref="GetBid"/>).
+    /// Both change only when the admin changes them, so the reply of the newest set is kept and the rest is serialized once a set, every other
+    /// key byte for byte as in <see cref="GetBid"/>.
     /// </summary>
-    public BootReply GetBidFor(string? telegramBot)
+    public BootReply GetBidFor(string? telegramBot, SupportLinks? support = null)
     {
-        if (string.IsNullOrEmpty(telegramBot))
+        var bot = telegramBot ?? "";
+        var chat = support?.ChatUrl ?? "";
+        var vipChat = support?.VipChatUrl ?? "";
+        if (bot.Length == 0 && chat.Length == 0 && vipChat.Length == 0)
         {
             return GetBid;
         }
 
-        if (_withBot is { } kept && kept.Bot == telegramBot)
+        if (_kept is { } kept && kept.Bot == bot && kept.Chat == chat && kept.VipChat == vipChat)
         {
             return kept.Reply;
         }
 
-        var reply = Ok(BuildGetBid(_origin, _tableSlots, telegramBot));
-        _withBot = new WithBot(telegramBot, reply);
+        var reply = Ok(BuildGetBid(_origin, _tableSlots, bot, chat, vipChat));
+        _kept = new Kept(bot, chat, vipChat, reply);
         return reply;
     }
 
@@ -256,19 +268,25 @@ public sealed class BootReplies
     /// runs every one of them through <c>new URL()</c> and sets <c>?token=</c> after login (LoginPopup.ts:413-428,
     /// 458-471); an empty or relative value throws there and the login hangs. The /ws/ paths are placeholders that
     /// P4 implements; services are absolute https bases on the same origin. <c>servers[]</c> names the table server of
-    /// <paramref name="tableSlots"/> (<see cref="TableServers"/>); <c>telegramBot</c> is <paramref name="telegramBot"/> (<see cref="GetBidFor"/>).
+    /// <paramref name="tableSlots"/> (<see cref="TableServers"/>); <c>telegramBot</c> is <paramref name="telegramBot"/>, <c>liveChatUrl</c> and
+    /// <c>vipLiveChatUrl</c> the customer-care links (<see cref="GetBidFor"/>).
     /// </summary>
-    public static GetBidReply BuildGetBid(PublicOrigin origin, IReadOnlyList<int>? tableSlots = null, string telegramBot = "")
+    public static GetBidReply BuildGetBid(
+        PublicOrigin origin, IReadOnlyList<int>? tableSlots = null, string telegramBot = "", string liveChatUrl = "", string vipLiveChatUrl = "")
     {
         ArgumentNullException.ThrowIfNull(telegramBot);
+        ArgumentNullException.ThrowIfNull(liveChatUrl);
+        ArgumentNullException.ThrowIfNull(vipLiveChatUrl);
         ArgumentNullException.ThrowIfNull(origin);
 
         return new GetBidReply(0, new GetBidData(new BackendConfig(
             // The rules sheet of a card game: the client opens helpURL + its game id in a web view
             // (CardGameOptionsPopup.ts:93-96), a page Caddy serves from the server's repository (deploy/caddy/rules).
             GameRulesUrl: origin.Https("/rules/"),
-            LiveChatUrl: "",
-            VipLiveChatUrl: "",
+            // The lobby's live-chat button (LobbyViewController.ts:495-525, BEConfigLoaderView.ts:316-317): the admin's links (V531,
+            // GetBidSupportLinks); "" while unset — the client then reloads the page on a click, the original's way with an empty link.
+            LiveChatUrl: liveChatUrl,
+            VipLiveChatUrl: vipLiveChatUrl,
             Fanpage: "",
             TopSport: "",
             // The core's get-token of the live agent ticket (live-core-12): Volta asks sport_domain + "?command=get-token"
@@ -324,5 +342,5 @@ public sealed class BootReplies
     private static BootReply Ok<T>(T value) =>
         new(StatusCodes.Status200OK, JsonSerializer.SerializeToUtf8Bytes(value, Json));
 
-    private sealed record WithBot(string Bot, BootReply Reply);
+    private sealed record Kept(string Bot, string Chat, string VipChat, BootReply Reply);
 }
