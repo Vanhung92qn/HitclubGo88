@@ -1,0 +1,88 @@
+/* "Giftcode" (Giftcode.tsx): campaigns as gold tiles, one campaign's detail, the form. Prefix gc-. The gold tokens (--mng) of the money
+   pages ("Kim khố vàng", money.css), on the system's surfaces in every theme; motion stops under prefers-reduced-motion. */
+
+.gc-gold { --mng: #c99608; --mng-rgb: 201, 150, 8; }
+:root[data-theme="dark"] .gc-gold, :root[data-theme="onedark"] .gc-gold { --mng: #ffc53d; --mng-rgb: 255, 197, 61; }
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]):not([data-theme="onedark"]) .gc-gold { --mng: #ffc53d; --mng-rgb: 255, 197, 61; }
+}
+
+.gc-filter{margin-bottom:1rem;}
+.gc-empty{padding:.6rem 0;}
+
+.gc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(16.5rem,1fr));gap:.85rem;}
+.gc-tile{position:relative;overflow:hidden;text-align:left;display:flex;flex-direction:column;gap:.45rem;padding:1rem 1rem .9rem;border-radius:var(--radius-lg);
+  border:1px solid var(--border);background:radial-gradient(18rem 8rem at 100% 0,rgba(var(--mng-rgb),.10),transparent 70%),var(--surface);color:var(--text);
+  font:inherit;cursor:pointer;transition:transform .18s var(--ease),border-color .18s,box-shadow .18s;animation:gc-in .4s var(--expo) both;}
+.gc-tile::before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:linear-gradient(180deg,transparent,var(--mng),transparent);opacity:.85;}
+.gc-tile:hover{transform:translateY(-2px);border-color:rgba(var(--mng-rgb),.55);box-shadow:0 12px 28px -16px rgba(var(--mng-rgb),.8);}
+.gc-tile.s2{opacity:.85;} .gc-tile.s3{opacity:.6;} .gc-tile.s3::before{background:var(--border);}
+.gc-tile-top{display:flex;align-items:center;justify-content:space-between;gap:.5rem;}
+.gc-tile-name{font-weight:700;font-size:1rem;line-height:1.25;word-break:break-word;}
+.gc-tile-amount{font-size:1.35rem;font-weight:800;color:var(--mng);font-variant-numeric:tabular-nums;}
+.gc-tile-row{display:flex;justify-content:space-between;gap:.5rem;font-size:.82rem;font-variant-numeric:tabular-nums;}
+@keyframes gc-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+.gc-kind{display:inline-flex;align-items:center;gap:.3rem;font-size:.72rem;font-weight:700;padding:.14rem .55rem;border-radius:var(--pill);
+  color:var(--mng);background:rgba(var(--mng-rgb),.12);border:1px solid rgba(var(--mng-rgb),.3);}
+.gc-kind .ic{width:.85rem;height:.85rem;}
+
+.gc-meter{height:6px;border-radius:var(--pill);background:var(--surface-2);overflow:hidden;}
+.gc-meter span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#b07d05,var(--mng),#ffe08a);transition:width .5s var(--expo);}
+.gc-meter span.full{background:var(--danger);}
+.gc-meter span.open{opacity:.35;}
+
+.gc-detail{display:flex;flex-direction:column;gap:1rem;}
+.gc-detail-head{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;}
+.gc-detail-name{margin:.6rem 0 .15rem;font-size:1.35rem;font-weight:800;}
+.gc-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr));gap:.7rem;margin-top:.9rem;}
+.gc-kpis > div{display:flex;flex-direction:column;gap:.25rem;padding:.7rem .85rem;border-radius:var(--radius);border:1px solid var(--border-soft);background:var(--surface-2);}
+.gc-kpis span{font-size:.72rem;font-weight:600;color:var(--text-muted);}
+.gc-kpis b{font-size:1.15rem;font-weight:800;font-variant-numeric:tabular-nums;}
+.gc-kpis b small, .gc-kpis > div > small{font-size:.75rem;font-weight:600;color:var(--text-muted);}
+.gc-when{margin-top:.8rem;font-size:.85rem;font-variant-numeric:tabular-nums;color:var(--text-muted);}
+.gc-conds{margin-top:.5rem;}
+.gc-end{color:var(--danger);}
+.gc-confirm{display:inline-flex;align-items:center;gap:.4rem;font-size:.85rem;font-weight:600;color:var(--danger);}
+
+.gc-search{margin-bottom:.7rem;max-width:22rem;}
+.gc-code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:700;letter-spacing:.04em;}
+.gc-copy{border:0;background:rgba(var(--mng-rgb),.10);color:var(--text);padding:.2rem .5rem;border-radius:var(--radius-sm);cursor:copy;font-size:.85rem;}
+.gc-copy:hover{background:rgba(var(--mng-rgb),.2);}
+.gc-copied{margin-left:.45rem;font-size:.75rem;font-weight:700;color:var(--success);animation:gc-in .2s var(--expo);}
+.gc-revoked td{opacity:.55;}
+.gc-plus{color:var(--success);font-weight:700;}
+
+.gc-modal{width:min(44rem,100%);}
+.gc-badge{color:var(--mng);background:rgba(var(--mng-rgb),.14);}
+.gc-row{display:flex;align-items:flex-end;gap:.6rem;flex-wrap:wrap;}
+.gc-row .grow{flex:1;min-width:12rem;}
+.gc-row .input.num{width:9.5rem;}
+.gc-grid4{display:grid;grid-template-columns:repeat(auto-fill,minmax(9rem,1fr));gap:.6rem;align-items:end;}
+.gc-switch{min-height:44px;}
+.gc-time{width:7.5rem;}
+.gc-dash{color:var(--text-muted);padding-bottom:.7rem;}
+.gc-mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.05em;}
+.gc-players{min-height:7rem;resize:vertical;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;}
+.gc-codes{display:flex;flex-direction:column;gap:.6rem;padding:.85rem;border-radius:var(--radius);border:1px dashed rgba(var(--mng-rgb),.45);background:rgba(var(--mng-rgb),.05);}
+.gc-lock{display:inline-flex;align-items:center;gap:.25rem;margin-left:.4rem;font-size:.7rem;color:var(--text-muted);font-weight:600;}
+.gc-lock .ic{width:.8rem;height:.8rem;}
+
+.gc-seg{display:inline-flex;gap:.3rem;padding:.3rem;border-radius:var(--radius);background:var(--surface-2);flex-wrap:wrap;}
+.gc-seg button{display:inline-flex;align-items:center;gap:.4rem;border:0;background:transparent;color:var(--text-muted);font:inherit;font-weight:700;font-size:.88rem;
+  min-height:40px;padding:0 .9rem;border-radius:var(--radius-sm);cursor:pointer;transition:background-color .18s,color .18s,box-shadow .18s;}
+.gc-seg button .ic{width:1rem;height:1rem;}
+.gc-seg button.on{background:var(--surface);color:var(--mng);box-shadow:0 2px 10px -4px rgba(var(--mng-rgb),.7);}
+.gc-seg button[disabled]{cursor:not-allowed;}
+.gc-seg button[disabled]:not(.on){opacity:.5;}
+.gc-seg.sm button{min-height:38px;padding:0 .7rem;font-size:.82rem;}
+
+@media (prefers-reduced-motion: reduce){
+  .gc-tile, .gc-copied{animation:none;}
+  .gc-tile:hover{transform:none;}
+  .gc-meter span{transition:none;}
+}
+@media (max-width: 560px){
+  .gc-row .input.num{width:100%;}
+  .gc-grid{grid-template-columns:1fr;}
+}

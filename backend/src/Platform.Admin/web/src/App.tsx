@@ -6,6 +6,7 @@ import Deposits from './Deposits'
 import Withdrawals from './Withdrawals'
 import MoneySettings from './MoneySettings'
 import Coins from './Coins'
+import GiftcodePage from './Giftcode'
 import NewsMail from './NewsMail'
 import Games from './Games'
 import GameResultPage from './GameResult'
@@ -280,7 +281,7 @@ function Login({ onSignedIn }: { onSignedIn: (user: AdminUser) => void }): React
   )
 }
 
-type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'cardoverview' | 'cardtables' | 'cardrounds' | 'cardstats' | 'cardplayers' | 'cardops' | 'carddeal' | 'cardbots' | 'baucua' | 'xocdia' | 'rongho' | 'trenduoi' | 'banca' | 'bancaoverview' | 'bancadesks' | 'bancasessions' | 'bancastats' | 'bancaplayers' | 'sicbo' | 'xidach' | 'pokeraof' | 'chan' | 'coup' | 'baccarat' | 'roulette' | 'xeng' | 'keno' | 'aviator' | 'sunrong' | 'qilin' | 'lode' | 'lodesieutoc' | 'minislot' | 'slotoverview' | 'slotlive' | 'slothistory' | 'slotstats' | 'slotplayers' | 'slotjackpots' | 'slotops' | 'deposits' | 'withdrawals' | 'moneysettings' | 'coins' | 'newsmail' | 'reports' | 'bots' | 'telegrambot' | 'maintenance' | 'server' | 'audit' | 'settings'
+type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'cardoverview' | 'cardtables' | 'cardrounds' | 'cardstats' | 'cardplayers' | 'cardops' | 'carddeal' | 'cardbots' | 'baucua' | 'xocdia' | 'rongho' | 'trenduoi' | 'banca' | 'bancaoverview' | 'bancadesks' | 'bancasessions' | 'bancastats' | 'bancaplayers' | 'sicbo' | 'xidach' | 'pokeraof' | 'chan' | 'coup' | 'baccarat' | 'roulette' | 'xeng' | 'keno' | 'aviator' | 'sunrong' | 'qilin' | 'lode' | 'lodesieutoc' | 'minislot' | 'slotoverview' | 'slotlive' | 'slothistory' | 'slotstats' | 'slotplayers' | 'slotjackpots' | 'slotops' | 'deposits' | 'withdrawals' | 'moneysettings' | 'coins' | 'giftcode' | 'newsmail' | 'reports' | 'bots' | 'telegrambot' | 'maintenance' | 'server' | 'audit' | 'settings'
 
 // The "Chỉnh cầu" collapsible group: one page per game, each with that game's set-result / auto-lose / jackpot controls.
 const CONTROL: ReadonlyArray<{ view: View; label: string; icon: string }> = [
@@ -323,6 +324,7 @@ const NAV: ReadonlyArray<NavItem> = [
   { view: 'withdrawals', icon: 'wallet', label: 'Rút tiền', group: 'Quản lý' },
   { view: 'moneysettings', icon: 'cog', label: 'Cài đặt nạp / rút', group: 'Quản lý' },
   { view: 'coins', icon: 'coins', label: 'Cộng / trừ tiền', group: 'Quản lý' },
+  { view: 'giftcode', icon: 'key', label: 'Giftcode', group: 'Quản lý' },
   { view: 'newsmail', icon: 'bell', label: 'Tin tức & Thư', group: 'Quản lý' },
   { view: 'reports', icon: 'chart', label: 'Báo cáo & P&L', group: 'Quản lý' },
   // The card games' own section (docs/THIET-KE-ADMIN-GAME-BAI.md): everything about the tables in one place.
@@ -684,6 +686,8 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
             <MoneySettings onExpired={onSignedOut} />
           ) : view === 'coins' ? (
             <Coins onExpired={onSignedOut} />
+          ) : view === 'giftcode' ? (
+            <GiftcodePage onExpired={onSignedOut} />
           ) : view === 'newsmail' ? (
             <NewsMail onExpired={onSignedOut} />
           ) : (

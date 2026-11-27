@@ -894,6 +894,22 @@ public enum ReconciliationCheck
     MoneyRequestHoldHoldsItsRequest,
 
     /// <summary>
+    /// Every transaction referenced as a giftcode (36, V520) is the coin issue of one use of that code — its key giftcode:&lt;code&gt;:&lt;player&gt;,
+    /// exactly the use's amount from coin_issuance into the main account of the use's own player, a person — and every use has it
+    /// (docs/THIET-KE-GIFTCODE.md §9).
+    /// </summary>
+    GiftcodePaidAsItsRedemptionSays,
+
+    /// <summary>A giftcode campaign's counters (used, paid) and a code's count are its uses: they move only with a use, in its transaction.</summary>
+    GiftcodeCountersAreItsRedemptions,
+
+    /// <summary>
+    /// A giftcode campaign's uses stay within it: its uses and its codes' uses, its budget, its codes a player, its amounts, persons only,
+    /// a personal code by its own account.
+    /// </summary>
+    GiftcodeWithinItsLimits,
+
+    /// <summary>
     /// Every rolled-up day counts its table-stack rounds (V505): it has its row in report.rollup_supplement, written with the rows
     /// report.supplement_day added — in the transaction that rolled it up, or after it for a day the release before V505 rolled up
     /// (StatisticsSupplement). A day without it lacks them in report.player_day, and none of its card tables may be compacted
