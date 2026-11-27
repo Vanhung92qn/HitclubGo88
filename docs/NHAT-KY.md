@@ -3,6 +3,40 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-27 — Lead: gộp + deploy Banner sảnh + CSKH (V530–V531, route Caddy mới)
+
+**Soát lúc gộp** (làn Tin tức & Thư `0d2ed05e`, gộp `4b180e5e`):
+- V530 theo khuôn V483:
+  - ghi qua 5 hàm của `news_mail_writer`, INSERT/UPDATE đúng cột;
+  - `platform_app` chỉ SELECT; `backoffice_app` chỉ EXECUTE;
+  - đọc admin qua `admin_board_reader`.
+- Route Caddy `/rs/static/sun_default_banner/*` → api theo khuôn các route Api (bỏ Authorization của cổng lab), đứng trước handle cuối.
+- Đường ảnh công khai:
+  - id + băm phải khớp, sai ⇒ 404 im lặng;
+  - byte từ bộ đệm RAM có trần (`IBannerImageCache`);
+  - ảnh mặc định nhận đúng `banner[0-6].png`, ETag ⇒ 304.
+- Lệnh kiểm VIP qua `AuthenticatedAsync`.
+- Lead sửa thêm lỗi có từ trước làn nêu: CSP mẫu trong `caddy-selftest.sh` thiếu `data:` ở `img-src` (Caddyfile có từ V478), commit `68aabeec`.
+
+**Test lúc gộp:**
+- build `--no-incremental`: 0 cảnh báo.
+- Ledger (LiveMigrationTests trọn + Banner + LobbySupport): 22/22.
+- Identity (trọn): 864/864. Api: 94/94. Admin: 29/29. Architecture: 81/81. SPA build sạch.
+- Làn đã chạy e2e client thật 41/41.
+
+**Deploy** (chủ duyệt "Deploy ngay", có đổi Caddyfile):
+- V530 + V531 áp 14:35Z. Mọi container chạy `0d2ed05e`; Caddy chạy Caddyfile của checkout; dò PASS 60.
+
+**Kiểm prod (hiện vật, curl qua TLS):**
+- `/rs/static/sun_default_banner/banner0.png`: 200 `image/png`, ảnh giữ chỗ 112 B (chưa có banner), `no-cache`, ETag `"placeholder-…"`.
+- `/rs/static/sun_default_banner/evil.png`: 404. `/api100/gameapi/public/banner/1-0000000000000000.png`: 404.
+- `/api100/gameapi/public/user/vip` không đăng nhập: `{"status":500,…"Phiên đăng nhập đã hết hạn…"}`, như mọi lệnh api100.
+- DB: 0 banner, 1 dòng `lobby_support`. Đối soát 14:36Z: sạch.
+
+**CLAUDE.md** (chủ duyệt): thêm bẫy `dotnet test --no-incremental` chạy 0 bài vào §4, commit `155c3668`.
+
+**Còn lại:** chủ tải banner và dán link CSKH trên trang admin "Banner & CSKH".
+
 ## 2026-11-27 — Làn Tin Thư: banner sảnh + link CSKH sửa trên admin (V530–V531, không vá client)
 
 **Việc** (chủ giao qua lead, lead duyệt plan + Q1–Q5): trang admin "Banner & CSKH". Admin thêm, xoá, sửa, sắp xếp banner (ảnh, lệnh
