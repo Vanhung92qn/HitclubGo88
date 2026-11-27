@@ -10,13 +10,13 @@ namespace Platform.GameHost.Realtime;
 /// <summary>How a gate stands to a person and a game.</summary>
 internal enum GameAccessKind
 {
-    /// <summary>Not banned, as of a read in the last <see cref="PlayerRestrictions.StaleAfter"/>.</summary>
+    /// <summary>Not banned, as of the last answer of the database (while reads answer, or failing for no longer than <see cref="PlayerRestrictions.StaleAfter"/>).</summary>
     Allowed,
 
     /// <summary>Banned from this game: until a time, or for good.</summary>
     Banned,
 
-    /// <summary>No read of the bans in the last <see cref="PlayerRestrictions.StaleAfter"/>: refused, as banned (closed — rule 16).</summary>
+    /// <summary>Never read, or reads failing and the last answer older than <see cref="PlayerRestrictions.StaleAfter"/>: refused, as banned (closed — rule 16).</summary>
     Unknown,
 }
 
@@ -61,9 +61,10 @@ internal interface IGameBanBook
 /// </summary>
 /// <remarks>
 /// Read whole every <see cref="Period"/>, at once on player.restricted and on every (re)connection of the bus, on the database gate's
-/// background lane. Unlike the game switches' cache, a read that fails does NOT leave the last answer standing for ever: past
-/// <see cref="StaleAfter"/> without a read, every gate refuses (closed — CLAUDE.md rule 16), with the busy words. A ban's until is
-/// compared with this host's clock between two reads.
+/// background lane. Unlike the game switches' cache, a read that fails does NOT leave the last answer standing for ever: once reads FAIL
+/// and the last that answered is older than <see cref="StaleAfter"/>, every gate refuses (closed — CLAUDE.md rule 16), with the busy
+/// words; and before the first answer. Time alone closes nothing: a clock that jumps while the database answers (a test's) is no
+/// outage. A ban's until is compared with this host's clock between two reads.
 /// </remarks>
 internal sealed partial class PlayerRestrictions(
     IPlayerRestrictionStore store,
@@ -77,7 +78,7 @@ internal sealed partial class PlayerRestrictions(
     /// <summary>How often the bans are read: what a lost player.restricted costs.</summary>
     public static readonly TimeSpan Period = TimeSpan.FromSeconds(2);
 
-    /// <summary>Past this without a read, every gate refuses.</summary>
+    /// <summary>Reads failing, and the last answer older than this: every gate refuses.</summary>
     public static readonly TimeSpan StaleAfter = TimeSpan.FromSeconds(10);
 
     private readonly TimeZoneInfo _zone = (calendar ?? BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId)).TimeZone;
@@ -88,6 +89,9 @@ internal sealed partial class PlayerRestrictions(
 
     // Replaced whole by each read: any thread reads it without a lock.
     private volatile Snapshot? _snapshot;
+
+    // The last read failed (the database did not answer, or answered an error): from then, the snapshot ages out.
+    private volatile bool _failing;
     private IDisposable? _subscription;
 
     // The loop's own: reads that failed in a row.
@@ -101,7 +105,7 @@ internal sealed partial class PlayerRestrictions(
     {
         var snapshot = _snapshot;
         var now = time.GetUtcNow();
-        if (snapshot is null || now - snapshot.ReadAt > StaleAfter)
+        if (snapshot is null || (_failing && now - snapshot.ReadAt > StaleAfter))
         {
             return new GameAccess(GameAccessKind.Unknown, null);
         }
@@ -186,10 +190,13 @@ internal sealed partial class PlayerRestrictions(
             }
 
             _snapshot = new Snapshot(time.GetUtcNow(), byGame);
+            _failing = false;
             _failures = 0;
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
+            _failing = true;
+
             // Said at the first, second, fourth, eighth... failure in a row: a database that is away says it every two seconds.
             if (int.IsPow2(++_failures))
             {

@@ -1,4 +1,6 @@
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.DependencyInjection;
+using Platform.Core.Identity;
 using Platform.GameHost.Games.House;
 using Platform.GameHost.Realtime;
 using Platform.GameHost.Tables;
@@ -106,6 +108,30 @@ public sealed class HouseRoomRoutingTests
 
         Assert.Empty(house.Told);
         Assert.Empty(house.Watches);
+    }
+
+    /// <summary>
+    /// Gate G3 (part B2 of docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md): a player the admin banned from the house game joins none of its rooms —
+    /// the owner's words, nothing bound — and one already in a room when the ban comes is refused its next bet (a toast), the game never
+    /// told; what does not stake (the chat) goes on.
+    /// </summary>
+    [Fact]
+    public async Task A_player_banned_from_the_house_game_joins_no_room_and_its_bets_in_a_room_are_refused()
+    {
+        var (host, _, house) = await StartAsync();
+        await using var _ = host;
+        var restrictions = host.Services.GetRequiredService<Platform.GameHost.Realtime.PlayerRestrictions>();
+        var seated = await JoinedAsync(host, PlayerA, Room0, json: true);
+        host.Restrictions.Ban(PlayerA, (short)Classic);
+        await restrictions.ReadAsync(TestContext.Current.CancellationToken);
+
+        await seated.SendAsync(Bet(Room0, gate: 1, amount: 1_000));
+        Assert.Equal(TableFrames.Error(IdentityMessages.GameBanned).ToJsonString(), (await seated.NextAsync()).ToJsonString());
+        Assert.Empty(house.Told);
+
+        var fresh = await host.LogInAsync(PlayerA, json: true);
+        await fresh.SendAsync(ClientFrames.Join(Room0));
+        Assert.Equal(TableFrames.JoinRefused(IdentityMessages.GameBanned).ToJsonString(), (await fresh.NextAsync()).ToJsonString());
     }
 
     // ---- Room commands ----

@@ -640,6 +640,50 @@ public sealed class RoomTileTests
     private static JsonArray Invitations() => [6, TableWire.Zone, "channelPlugin", new JsonObject { ["cmd"] = 303, ["rid"] = 48_211 }];
 
     /// <summary>A tile of the game's first stake (or <paramref name="stake"/>) at a table of two, answered with words: them.</summary>
+    /// <summary>
+    /// Gates G1 and G2 (part B2 of docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md): a person the admin banned from a card game reads the owner's words at
+    /// its tile, at "chơi ngay" and at a new table — no room handed — and plays another game as before.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Codecs))]
+    public async Task A_person_banned_from_a_card_game_reads_the_ban_at_its_tiles_and_plays_another_game(bool json)
+    {
+        await using var host = await RoomHost.StartAsync(tiles: true);
+        host.Restrictions.Ban(1001, (short)LowCardPays.Id);
+        await host.Services.GetRequiredService<PlayerRestrictions>().ReadAsync(TestContext.Current.CancellationToken);
+        using var lobby = await host.LogInAsync(1001, json, lobby: true);
+
+        Assert.Equal(IdentityMessages.GameBanned, await WordsAsync(lobby, LowCardPays.Id));
+        Assert.Equal(IdentityMessages.GameBanned, await WordsAsync(lobby, LowCardPays.Id, create: true));
+        await lobby.SendAsync(QuickPlay(LowCardPays.Id));
+        Assert.Equal(IdentityMessages.GameBanned, (string)(await lobby.NextAsync(307))["mgs"]!);
+        Assert.Equal(1L, (long)(await RoomAsync(lobby, TakeTurns.Id))["sid"]!);
+    }
+
+    /// <summary>
+    /// Gate G2: a join of the pool by a person the admin banned from the game — the room handed before the ban — is refused at the table's
+    /// door with the owner's words: no seat, nothing held; lifted, the same join sits it down.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Codecs))]
+    public async Task A_join_of_a_pool_by_a_person_banned_from_its_game_is_refused_with_the_words_and_sits_nobody(bool json)
+    {
+        await using var host = await RoomHost.StartAsync(tiles: true);
+        var restrictions = host.Services.GetRequiredService<PlayerRestrictions>();
+        // The bench's rooms ask the host's reader, as a table host's rooms do (TableServices.GameRefusal).
+        host.Bench.GameRefusal = restrictions.Refusal;
+        host.Restrictions.Ban(1001, (short)LowCardPays.Id);
+        await restrictions.ReadAsync(TestContext.Current.CancellationToken);
+        using var table = await host.LogInAsync(1001, json);
+
+        await table.SendAsync(ClientFrames.Join(TableBench.Pool(LowCardPays.Id, seats: 2)));
+        Assert.Equal($$"""[3,false,0,0,"{{IdentityMessages.GameBanned}}"]""", (await table.NextAsync()).ToJsonString(Unescaped));
+
+        host.Restrictions.Lift(1001, (short)LowCardPays.Id);
+        await restrictions.ReadAsync(TestContext.Current.CancellationToken);
+        Assert.True(await RoomHost.JoinAsync(table, TableBench.Pool(LowCardPays.Id, seats: 2)) > 0);
+    }
+
     private static async Task<string> WordsAsync(RoomClient client, int gameId, long? stake = null, bool create = false)
     {
         var command = create ? 308 : 313;
@@ -702,6 +746,9 @@ public sealed class RoomTileTests
         public ScriptedServing Serving { get; } = new();
 
         public ScriptedSwitches Switches { get; } = new();
+
+        public FakeRestrictionStore Restrictions { get; } = new();
+
 
         public RoomIdentity Identity { get; } = new();
 
@@ -769,6 +816,7 @@ public sealed class RoomTileTests
             builder.ConfigureServices(services =>
             {
                 services.AddSingleton<IIdentityService>(Identity);
+                services.AddSingleton<Platform.Infrastructure.Identity.IPlayerRestrictionStore>(Restrictions);
                 services.AddSingleton<ILedgerAccounts>(Ledger);
                 services.AddSingleton<Platform.Infrastructure.Lobby.ILobbyBadges>(new NoLobbyBadges());
                 services.AddSingleton<TimeProvider>(Clock);

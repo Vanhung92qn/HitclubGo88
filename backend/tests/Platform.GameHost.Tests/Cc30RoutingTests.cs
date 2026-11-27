@@ -85,6 +85,34 @@ public sealed class Cc30RoutingTests
         Assert.True(a.Released);
     }
 
+    /// <summary>
+    /// Gate G4 (part B2 of docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md): a player the admin banned from a game is refused at the socket's first
+    /// request of it — the game's own refusal, no seat made — and that socket may still play a game it is not banned from.
+    /// </summary>
+    [Fact]
+    public async Task A_first_request_of_a_game_the_player_is_banned_from_is_refused_by_that_game_and_makes_no_seat()
+    {
+        var (a, b) = (new FakeGame("3979", 407), new FakeGame("3971", 420));
+        var store = new FakeRestrictionStore();
+        store.Ban(7, 420);
+        var time = new FakeTimeProvider(DateTimeOffset.UnixEpoch.AddYears(56));
+        var restrictions = new Platform.GameHost.Realtime.PlayerRestrictions(
+            store, new Platform.GameHost.Realtime.DatabaseWork(null!, time, new Platform.GameHost.Realtime.DatabaseGate(Platform.GameHost.Realtime.RealtimeMetrics.Unread, time)),
+            null!, time, NullLogger<Platform.GameHost.Realtime.PlayerRestrictions>.Instance, []);
+        await restrictions.ReadAsync(TestContext.Current.CancellationToken);
+        await using var socket = Socket(time, restrictions, a, b);
+
+        await socket.SendAsync("client-join-game-request", new JsonObject { ["serviceId"] = "3971", ["token"] = Token });
+        await socket.SendAsync("client-betting-request", new JsonObject { ["serviceId"] = "3971", ["token"] = Token });
+
+        Assert.Equal([IdentityMessages.GameBanned, IdentityMessages.GameBanned], b.Refusals);
+        Assert.Equal((0, 0), (b.Seats, b.Requests.Count));
+
+        await socket.SendAsync("client-join-game-request", new JsonObject { ["serviceId"] = "3979", ["token"] = Token });
+        Assert.Equal(1, a.Seats);
+        Assert.Equal(["client-join-game-request"], a.Requests);
+    }
+
     [Fact]
     public void Two_games_with_one_service_or_none_at_all_do_not_start()
     {
@@ -93,14 +121,15 @@ public sealed class Cc30RoutingTests
         Assert.Equal(["3979", "3971"], Cc30Hosting.Games([new FakeGame("3979"), new FakeGame("3971")]).All.Select(g => g.ServiceId));
     }
 
-    private static Harness Socket(params ICc30Game[] games)
+    private static Harness Socket(params ICc30Game[] games) => Socket(new FakeTimeProvider(DateTimeOffset.UnixEpoch.AddYears(56)), null, games);
+
+    private static Harness Socket(FakeTimeProvider time, Platform.GameHost.Realtime.PlayerRestrictions? restrictions, params ICc30Game[] games)
     {
-        var time = new FakeTimeProvider(DateTimeOffset.UnixEpoch.AddYears(56));
         var session = new Cc30Session(
             new Cc30Connection(null!, "socket-1", time, NullLogger.Instance),
             new Session(7, 1, "player7", "Player 7"),
             Token,
-            new Cc30Services(null!, null!, new Cc30Clock(time), time, null!),
+            new Cc30Services(null!, null!, new Cc30Clock(time), time, null!, restrictions),
             games,
             NullLogger.Instance);
         return new Harness(session);
@@ -139,6 +168,11 @@ public sealed class Cc30RoutingTests
         public List<string> Requests { get; } = [];
 
         public short GameId => gameId;
+
+        /// <summary>The words of each refusal of a banned player (gate G4).</summary>
+        public List<string> Refusals { get; } = [];
+
+        public void RefuseBanned(Cc30Session socket, string? commandId, string words) => Refusals.Add(words);
 
         public int Seats { get; private set; }
 

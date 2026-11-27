@@ -136,6 +136,48 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
         Assert.Equal(Grant, await host.MainAsync(player.PlayerId));
     }
 
+    /// <summary>
+    /// Gate G6 (part B2 of docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md): a person the admin banned from Bắn Cá enters no room — the lobby's
+    /// maintenance popup (503: its frames carry codes only), no session, no coin moved; one at sea when the ban comes is kicked as in
+    /// maintenance (3000, 503) at the host's next read of the bans, and its ticket opens no desk again.
+    /// </summary>
+    [Fact]
+    public async Task A_person_banned_from_the_game_enters_no_room_and_one_at_sea_is_kicked_as_in_maintenance()
+    {
+        await using var host = await HostAsync();
+        var restrictions = host.Services.GetRequiredService<Platform.GameHost.Realtime.PlayerRestrictions>();
+        var banned = await host.SignUpAsync("bancagw31", "banned01");
+        await host.Db.ScalarAsync<object>(
+            $"INSERT INTO identity.player_restriction (player_id, what, game_id, until, reason, set_by) VALUES ({banned.PlayerId}, 2, {Platform.Infrastructure.Games.BanCa.BanCaGame.GameId}, NULL, 'kiểm tra', 1)");
+        await restrictions.ReadAsync(Ct);
+        await using (var lobby = await host.ConnectAsync(Lobby(banned.Tokens.AccessToken)))
+        {
+            await lobby.SendAsync(BanCaWire.LobbyRoomInfo, new JsonObject { ["kind"] = "1" });
+            Assert.Equal("""{"requestId":1002,"content":{"code":503}}""", Plain(await lobby.ReceiveAsync()));
+        }
+
+        Assert.Equal(0L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.banca_session WHERE player_id = {banned.PlayerId}"));
+        Assert.Equal(Grant, await host.MainAsync(banned.PlayerId));
+
+        // At sea when the ban comes.
+        var diver = await host.SignUpAsync("bancagw32", "diver032");
+        await using var sea = await host.ConnectAsync(Lobby(diver.Tokens.AccessToken));
+        await sea.SendAsync(BanCaWire.LobbyRoomInfo, new JsonObject { ["kind"] = "1" });
+        var ticket = (await sea.ReceiveAsync())["content"]!["tok"]!.GetValue<string>();
+        await using var desk = await host.ConnectAsync(ticket);
+        await desk.SendAsync(BanCaWire.Ping, new JsonObject());
+        Assert.Equal(BanCaWire.Ping, (await desk.ReceiveAsync())["requestId"]!.GetValue<long>());
+        await host.Db.ScalarAsync<object>(
+            $"INSERT INTO identity.player_restriction (player_id, what, game_id, until, reason, set_by) VALUES ({diver.PlayerId}, 2, {Platform.Infrastructure.Games.BanCa.BanCaGame.GameId}, NULL, 'kiểm tra', 1)");
+        var kicked = desk.ReceiveAsync();
+        await restrictions.ReadAsync(Ct);
+        Assert.Equal("""{"requestId":3000,"content":{"code":503}}""", Plain(await kicked));
+        await desk.ExpectClosedAsync();
+
+        await using var again = await host.ConnectAsync(ticket);
+        Assert.Equal("""{"requestId":3000,"content":{"code":503}}""", Plain(await again.ReceiveAsync()));
+    }
+
     [Fact]
     public async Task A_wallet_below_the_smallest_bullet_is_refused_with_106()
     {

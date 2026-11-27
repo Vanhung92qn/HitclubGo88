@@ -17,7 +17,7 @@ namespace Platform.Identity.Tests;
 /// the worker lifts a lock past its time; a lock racing a sign-in never leaves a live login on a locked player; nothing of a password reaches
 /// the audit; player_admin is a member of nothing and the runtime role runs none of it.
 /// </summary>
-public sealed class PlayerAccountAdminTests(PostgresFixture fixture)
+public sealed partial class PlayerAccountAdminTests(PostgresFixture fixture)
 {
     private const string Reason = "Vi phạm quy định, khoá để kiểm tra.";
     private static readonly IPAddress Ip = IPAddress.Parse("203.0.113.9");
