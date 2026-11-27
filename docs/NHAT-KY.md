@@ -3,6 +3,45 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-27 — Làn SĐT: phát hành gói client batch-9 (#64), release `647c7d3aa8c9f015`
+
+**Việc:** lead giao build + phát hành gói có #64, sau khi V492 lên prod (lô `6e3663d7`). Client `main` gộp tua nhanh `account/client-64`
+(`f5a9c3f3 → 1794eebc`, cục bộ); build một lần từ `C:\SourceCode\Client`. Phát hành `594955fd771aee36 → 647c7d3aa8c9f015` bằng
+`--without-staging --by owner`, từ worktree sạch của server `9aa62fad`; không deploy server. Chi tiết, lệnh và băm: `VA-CLIENT.md`, mục
+"Phát hành #64".
+
+**Kiểm bằng hiện vật:**
+- Bản build: 8/8 dấu #64; nhật ký builder 0 dòng error, 20 cảnh báo tham chiếu vòng (như lần build trước); engine không đổi.
+- Site thật: 12/12 tệp then chốt trùng từng byte bản build, 8/8 dấu #64 trên bản của site. Cùng bộ kiểm chạy lên site cũ ⇒ ĐỎ (exit 1).
+- `client-status`: current `647c7d3aa8c9f015`.
+- Bài khởi động P2 trên prod (`SLOT=phone tools/vps.sh e2e`): PASS 21/21.
+
+**Người chơi thấy:**
+- "LẤY MÃ OTP" chỉ gửi số và mở popup Xác thực OTP; chỉ nút "MỞ TELEGRAM" mới sang Telegram, qua link riêng của yêu cầu, và bot chào đúng
+  tài khoản. Tự vào bot thì như cũ.
+- "Thêm email" lưu luôn, không mã; hồ sơ hiện email đã che sau khi đăng nhập lại.
+
+**Cạm bẫy:**
+- Hệ thống quyền chặn lệnh phát hành tới khi chủ dự án nói thẳng trong chat ("cho phát hành", 27/11). Lời duyệt lead chuyển lại không đủ.
+- Bộ so site đọc tệp theo tên băm của bản build ⇒ trên site cũ các tên mới trả 404. Bộ kiểm ghi MISS rồi đi tiếp, không chết ngang.
+
+**Còn mở:**
+- Chủ thử trên iPhone và Android.
+- Client `main` (`1794eebc`) chưa đẩy lên origin: `git push origin main` bị hệ thống quyền chặn, chờ chủ dự án. Commit đã có ở nhánh
+  `origin/account/client-64`.
+
+## 2026-11-27 — Làn SĐT: sửa bài `SocketGatewayTests` Live đỏ trên main (khung cmd 100 sau `[1,true]`), nhánh `fix/live-desk-test-userinfo`
+
+**Việc:** từ `live-shared-1` (`99ce85b4`, 16/11), trang Live nhận cmd 100 USER_INFO ngay sau `[1,true]`. Bài
+`A_live_page_bets_at_the_desk_on_the_round_the_driver_opened_and_is_paid_on_the_dealers_result` không đọc khung đó, nên đợi câu trả lời
+của desk (`cmd 9001`) mà nhận cmd 100 ⇒ đỏ. Chỉ sửa bài: đọc và khẳng định cmd 100 trước khi cược, theo mẫu `SocketProtocolTests.Live.cs`.
+Tệp: `backend/tests/Platform.GameHost.Tests/SocketGatewayTests.Live.cs`. Commit `ab80b7c1`, đã đẩy nhánh; chờ lead gộp.
+
+**Kiểm** (PG thật cổng 55433): bài cũ ĐỎ ở cả JSON và MessagePack (nhận `[5,{"cmd":100,"As":{…}}]` chỗ chờ `cmd 9001`); bài mới
+XANH 2/2 trên build `--no-incremental`.
+
+**Cạm bẫy:** thiếu `ConnectionStrings__PlatformTest` thì bài có DB báo SKIPPED, không đỏ ⇒ "xanh" giả.
+
 ## 2026-11-27 — Lead: gộp + deploy trang Bảo trì bản 2; kiểm sáng 27/11 lịch bảo trì và lần nén đầu được ghi
 
 **Trang bản 2** (chủ giao trực tiếp cho làn; commit làn `c0189f30`, gộp `87b3b694`):
