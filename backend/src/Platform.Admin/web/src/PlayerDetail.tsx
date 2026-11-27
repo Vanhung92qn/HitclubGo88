@@ -1,8 +1,8 @@
 // The player detail page, part A (docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §2): everything the database knows of one player, read only.
 // Opened from Quản lý › Người chơi; the label, the money order and the phone reuse that page's own dialogs. Styles: playerdetail.css (pd-).
 
-import { useCallback, useEffect, useState } from 'react'
-import type { ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { Icon } from './icons'
 import * as api from './api'
 import type { AdminPlayer } from './api'
@@ -56,6 +56,67 @@ function netName(net: DetailNet): string {
   return net.gameId != null ? gameNameOf(net.gameId) : REFERENCE_NAMES[net.refKind ?? 0] ?? (net.refKind != null ? `Loại ${net.refKind}` : 'Khác')
 }
 
+const STILL = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+// A number that runs up to its value (from the last one shown) in ~0.8 s, eased; at once when the system asks for less motion.
+function useRunning(target: number, ms = 800): number {
+  const [shown, setShown] = useState(STILL ? target : 0)
+  const from = useRef(STILL ? target : 0)
+  useEffect(() => {
+    if (STILL) {
+      setShown(target)
+      return
+    }
+    const start = performance.now()
+    const origin = from.current
+    let frame = 0
+    const step = (now: number): void => {
+      const t = Math.min(1, (now - start) / ms)
+      const eased = 1 - Math.pow(1 - t, 3)
+      const value = Math.round(origin + (target - origin) * eased)
+      setShown(value)
+      from.current = value
+      if (t < 1) frame = requestAnimationFrame(step)
+    }
+    frame = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(frame)
+  }, [target, ms])
+  return shown
+}
+
+function Running({ value }: { value: number }): ReactNode {
+  return <>{money(useRunning(value))}</>
+}
+
+// The arrows of the money in and out (the sprite has none).
+function Arrow({ out }: { out: boolean }): ReactNode {
+  return (
+    <svg className="ic" viewBox="0 0 24 24" aria-hidden="true">
+      {out ? <path d="M12 19V5M5 12l7-7 7 7" /> : <path d="M12 5v14M19 12l-7 7-7-7" />}
+    </svg>
+  )
+}
+
+type Tone = 'main' | 'safe' | 'stack' | 'in' | 'out' | 'gift' | 'game' | 'held'
+
+function Tile({ tone, label, value, sub, icon, index }: {
+  tone: Tone
+  label: string
+  value: number
+  sub?: ReactNode
+  icon: ReactNode
+  index: number
+}): ReactNode {
+  return (
+    <div className={`pd-tile ${tone}`} style={{ '--i': index } as CSSProperties}>
+      <span className="pd-tile-icon">{icon}</span>
+      <span className="pd-kicker">{label}</span>
+      <strong><Running value={value} /></strong>
+      {sub ? <span className="pd-tile-sub">{sub}</span> : null}
+    </div>
+  )
+}
+
 export default function PlayerDetail({ id, onBack, onExpired }: { id: number; onBack: () => void; onExpired: () => void }): ReactNode {
   const [detail, setDetail] = useState<Detail | null>(null)
   const [error, setError] = useState('')
@@ -95,28 +156,72 @@ export default function PlayerDetail({ id, onBack, onExpired }: { id: number; on
   }
 
   if (!detail) {
-    return <div className="pd"><div className="pd-loading">Đang tải…</div></div>
+    return (
+      <div className="pd" aria-busy="true">
+        <div className="pd-skeleton pd-skeleton-hero" />
+        <div className="pd-skeleton-row">{[0, 1, 2, 3].map((i) => <div key={i} className="pd-skeleton pd-skeleton-tile" />)}</div>
+      </div>
+    )
   }
 
   const p = detail.profile
-  const main = detail.money.accounts.find((a) => a.kind === 1)?.balance ?? 0
+  const purse = detail.money
+  const main = purse.accounts.find((a) => a.kind === 1)?.balance ?? 0
   // The list's row, for the dialogs the list opens: the same fields, read from this snapshot.
   const asRow: AdminPlayer = {
     id: p.id, username: p.username, displayName: p.displayName, kind: p.kind, label: p.label, effectiveLabel: p.effectiveLabel,
     status: p.status, isTestAccount: p.isTestAccount, createdAt: p.createdAt,
-    balance: detail.money.accounts.filter((a) => a.kind === 1 || a.kind === 2).reduce((s, a) => s + a.balance, 0), main,
+    balance: purse.accounts.filter((a) => a.kind === 1 || a.kind === 2).reduce((s, a) => s + a.balance, 0), main,
     phone: p.phone?.phone ?? null,
   }
   const label = LABELS[p.effectiveLabel]
   const nets = span === 'today' ? detail.today.nets : span === 'week' ? detail.week.nets : null
+  const live = p.login?.live === true
+
+  // The tiles, in order: the accounts, the money in and the money out (apart: the owner, 2026-11-27), the giftcodes, what a session holds.
+  const tiles: { tone: Tone; label: string; value: number; sub?: ReactNode; icon: ReactNode }[] = [
+    { tone: 'main', label: ACCOUNTS[1], value: main, icon: <Icon name="wallet" /> },
+    { tone: 'safe', label: ACCOUNTS[2], value: purse.accounts.find((a) => a.kind === 2)?.balance ?? 0, icon: <Icon name="lock" /> },
+  ]
+  for (const kind of [3, 69]) {
+    const account = purse.accounts.find((a) => a.kind === kind)
+    if (account) tiles.push({ tone: 'stack', label: ACCOUNTS[kind], value: account.balance, icon: <Icon name="cube" /> })
+  }
+  tiles.push(
+    { tone: 'in', label: 'Đã nạp', value: purse.orders.deposited, sub: `admin cộng ${money(purse.orders.added)}`, icon: <Arrow out={false} /> },
+    { tone: 'out', label: 'Đã rút', value: purse.orders.withdrawn, sub: `admin trừ ${money(purse.orders.taken)}`, icon: <Arrow out /> },
+    { tone: 'gift', label: 'Giftcode', value: purse.giftcodes.amount, sub: `${purse.giftcodes.count} mã`, icon: <Icon name="trophy" /> },
+  )
+  if (purse.banca) {
+    tiles.push({
+      tone: 'game', label: 'Phiên Bắn Cá đang mở', value: purse.banca.escrow ?? 0,
+      sub: `bàn ${purse.banca.deskId} · từ ${when(purse.banca.openedAt)}`, icon: <Icon name="target" />,
+    })
+  }
+  if (purse.trenDuoi) {
+    tiles.push({ tone: 'game', label: 'Phiên Trên Dưới đang mở', value: purse.trenDuoi.credit, sub: `cược ${money(purse.trenDuoi.stake)}`, icon: <Icon name="bolt" /> })
+  }
+  if (purse.withdrawalsHeld.length > 0) {
+    tiles.push({
+      tone: 'held', label: 'Rút đang chờ duyệt', value: purse.withdrawalsHeld.reduce((s, w) => s + w.held, 0),
+      sub: `${purse.withdrawalsHeld.length} yêu cầu`, icon: <Icon name="shield" />,
+    })
+  }
+
+  // The bars of the nets: each net against the largest one shown.
+  const most = Math.max(1, ...(nets ?? []).map((n) => Math.abs(n.net)), ...detail.lifetime.map((l) => Math.abs(l.net)))
+  const bar = (net: number): ReactNode => (
+    <span className={`pd-bar ${net >= 0 ? 'up' : 'down'}`} style={{ '--w': `${Math.max(2, Math.round((Math.abs(net) / most) * 100))}%` } as CSSProperties} />
+  )
 
   return (
     <div className="pd">
       <button type="button" className="pd-back" onClick={onBack}>‹ Danh sách người chơi</button>
 
-      <section className="pd-hero card reveal">
+      <section className={`pd-hero card${p.status !== 1 ? ' locked' : ''}`}>
+        <span className="pd-aurora" aria-hidden="true" />
         <div className="pd-who">
-          <span className="pd-avatar">{initials(p.displayName || p.username)}</span>
+          <span className={`pd-avatar${live ? ' pd-on' : ''}`}>{initials(p.displayName || p.username)}</span>
           <div>
             <h2 className="pd-name">{p.displayName}</h2>
             <div className="pd-handle">@{p.username} · #{p.id}</div>
@@ -125,94 +230,75 @@ export default function PlayerDetail({ id, onBack, onExpired }: { id: number; on
               <span className="tag">{KIND[p.kind] ?? p.kind}</span>
               {label ? <span className={`tag ${label.cls}`}>{label.name}</span> : null}
               {p.isTestAccount ? <span className="tag test">tài khoản thử</span> : null}
-              {p.login?.live ? <span className="pd-live">● đang có phiên</span> : <span className="pd-off">không có phiên sống</span>}
+              {live ? <span className="pd-live"><i /> đang có phiên</span> : <span className="pd-off">không có phiên sống</span>}
             </div>
           </div>
         </div>
         <dl className="pd-facts">
           <div><dt>Ngày tạo</dt><dd>{when(p.createdAt)}</dd></div>
-          {detail.full ? <div><dt>IP lúc tạo</dt><dd className="pd-mono">{p.createdIp ?? '—'}</dd></div> : null}
+          {detail.full ? <div><dt>IP lúc tạo</dt><dd className="pd-mono pd-line" title={p.createdIp ?? undefined}>{p.createdIp ?? '—'}</dd></div> : null}
           <div><dt>SĐT</dt><dd>{p.phone ? <button type="button" className="pd-link" onClick={() => setPhoneOpen(true)}>{p.phone.phone}</button> : <span className="pd-dim">chưa có</span>}</dd></div>
           <div><dt>Telegram</dt><dd className="pd-mono">{p.phone ? p.phone.telegramUserId : '—'}</dd></div>
-          <div><dt>Email</dt><dd>{p.email?.email ?? <span className="pd-dim">chưa có</span>}</dd></div>
+          <div><dt>Email</dt><dd className="pd-line" title={p.email?.email}>{p.email?.email ?? <span className="pd-dim">chưa có</span>}</dd></div>
           <div><dt>Dùng gần nhất</dt><dd>{when(p.login?.lastUsedAt)}</dd></div>
         </dl>
         <div className="pd-actions">
-          {p.kind === 1 ? <button type="button" className="btn" onClick={() => setAdjusting(true)}><Icon name="coins" /> Cộng / trừ tiền</button> : null}
+          {p.kind === 1 ? <button type="button" className="btn pd-cta" onClick={() => setAdjusting(true)}><Icon name="coins" /> Cộng / trừ tiền</button> : null}
           {p.kind === 1 ? <button type="button" className="btn" onClick={() => setPhoneOpen(true)}><Icon name="phone" /> SĐT</button> : null}
-          <button type="button" className="btn ghost" onClick={() => setReload((x) => x + 1)}>Làm mới</button>
+          <button type="button" className="btn ghost pd-refresh" onClick={() => setReload((x) => x + 1)}><span aria-hidden="true">⟳</span> Làm mới</button>
           {!detail.full ? <span className="pd-dim">SĐT, email, IP và thiết bị đầy đủ chỉ superadmin thấy.</span> : null}
         </div>
       </section>
 
-      <section className="pd-tiles reveal d1">
-        {[1, 2, 3, 69].map((kind) => {
-          const account = detail.money.accounts.find((a) => a.kind === kind)
-          return account || kind <= 2 ? (
-            <div key={kind} className={`pd-tile${kind === 1 ? ' main' : ''}`}>
-              <span className="pd-kicker">{ACCOUNTS[kind]}</span>
-              <strong>{money(account?.balance ?? 0)}</strong>
-            </div>
-          ) : null
-        })}
-        {detail.money.banca ? (
-          <div className="pd-tile"><span className="pd-kicker">Phiên Bắn Cá đang mở</span><strong>{money(detail.money.banca.escrow ?? 0)}</strong>
-            <span className="pd-dim">bàn {detail.money.banca.deskId} · từ {when(detail.money.banca.openedAt)}</span></div>
-        ) : null}
-        {detail.money.trenDuoi ? (
-          <div className="pd-tile"><span className="pd-kicker">Phiên Trên Dưới đang mở</span><strong>{money(detail.money.trenDuoi.credit)}</strong>
-            <span className="pd-dim">cược {money(detail.money.trenDuoi.stake)}</span></div>
-        ) : null}
-        {detail.money.withdrawalsHeld.length > 0 ? (
-          <div className="pd-tile warn"><span className="pd-kicker">Rút đang chờ duyệt</span>
-            <strong>{money(detail.money.withdrawalsHeld.reduce((s, w) => s + w.held, 0))}</strong>
-            <span className="pd-dim">{detail.money.withdrawalsHeld.length} yêu cầu</span></div>
-        ) : null}
-        <div className="pd-tile"><span className="pd-kicker">Đã nạp / đã rút</span>
-          <strong>{money(detail.money.orders.deposited)} / {money(detail.money.orders.withdrawn)}</strong>
-          <span className="pd-dim">admin cộng {money(detail.money.orders.added)} · trừ {money(detail.money.orders.taken)}</span></div>
-        <div className="pd-tile"><span className="pd-kicker">Giftcode</span><strong>{money(detail.money.giftcodes.amount)}</strong>
-          <span className="pd-dim">{detail.money.giftcodes.count} mã</span></div>
+      <section className="pd-tiles" key={`tiles-${reload}`}>
+        {tiles.map((t, i) => <Tile key={t.label} index={i} {...t} />)}
       </section>
 
       <div className="pd-grid">
-        <section className="card card-pad reveal d2">
+        <section className="card card-pad pd-card" style={{ '--i': 0 } as CSSProperties}>
           <div className="pd-head">
-            <h3>Lãi lỗ theo game</h3>
+            <h3><span className="pd-head-icon"><Icon name="chart" /></span>Lãi lỗ theo game</h3>
             <div className="pd-seg" role="group" aria-label="Khoảng">
+              <span className={`pd-seg-pill at-${span}`} aria-hidden="true" />
               <button type="button" className={span === 'today' ? 'on' : ''} onClick={() => setSpan('today')}>Hôm nay</button>
               <button type="button" className={span === 'week' ? 'on' : ''} onClick={() => setSpan('week')}>{detail.week.days} ngày</button>
               <button type="button" className={span === 'lifetime' ? 'on' : ''} onClick={() => setSpan('lifetime')}>Trọn đời</button>
             </div>
           </div>
-          {nets ? (
-            nets.length === 0 ? <p className="pd-empty">Không có biến động nào trên ví chính.</p> : (
+          <div className="pd-swap" key={span}>
+            {nets ? (
+              nets.length === 0 ? <p className="pd-empty">Không có biến động nào trên ví chính.</p> : (
+                <table className="tbl pd-tbl">
+                  <thead><tr><th>Game / nguồn</th><th className="num">Ván / lần</th><th className="pd-barcol" aria-label="Tỉ lệ" /><th className="num">Ròng trên ví chính</th></tr></thead>
+                  <tbody>
+                    {nets.map((n) => (
+                      <tr key={`${n.gameId ?? 'r'}-${n.refKind ?? ''}`}>
+                        <td>{netName(n)}</td><td className="num">{money(n.references)}</td>
+                        <td className="pd-barcol">{bar(n.net)}</td>
+                        <td className="num"><Net value={n.net} /></td>
+                      </tr>
+                    ))}
+                    <tr className="pd-total"><td>Tổng</td><td /><td /><td className="num"><Net value={nets.reduce((s, n) => s + n.net, 0)} /></td></tr>
+                  </tbody>
+                </table>
+              )
+            ) : detail.lifetime.length === 0 ? <p className="pd-empty">Chưa có ván nào trong thống kê.</p> : (
               <table className="tbl pd-tbl">
-                <thead><tr><th>Game / nguồn</th><th className="num">Ván / lần</th><th className="num">Ròng trên ví chính</th></tr></thead>
+                <thead><tr><th>Game</th><th className="num">Ván</th><th className="num">Cược</th><th className="num">Phế</th><th className="pd-barcol" aria-label="Tỉ lệ" /><th className="num">Ròng</th></tr></thead>
                 <tbody>
-                  {nets.map((n) => (
-                    <tr key={`${n.gameId ?? 'r'}-${n.refKind ?? ''}`}>
-                      <td>{netName(n)}</td><td className="num">{money(n.references)}</td><td className="num"><Net value={n.net} /></td>
+                  {detail.lifetime.map((l) => (
+                    <tr key={l.gameId}>
+                      <td>{gameNameOf(l.gameId)}</td><td className="num">{money(l.rounds)}</td><td className="num">{money(l.staked)}</td>
+                      <td className="num">{money(l.rake)}</td>
+                      <td className="pd-barcol">{bar(l.net)}</td>
+                      <td className="num"><Net value={l.net} /></td>
                     </tr>
                   ))}
-                  <tr className="pd-total"><td>Tổng</td><td /><td className="num"><Net value={nets.reduce((s, n) => s + n.net, 0)} /></td></tr>
+                  <tr className="pd-total"><td>Tổng</td><td /><td /><td /><td /><td className="num"><Net value={detail.lifetime.reduce((s, l) => s + l.net, 0)} /></td></tr>
                 </tbody>
               </table>
-            )
-          ) : detail.lifetime.length === 0 ? <p className="pd-empty">Chưa có ván nào trong thống kê.</p> : (
-            <table className="tbl pd-tbl">
-              <thead><tr><th>Game</th><th className="num">Ván</th><th className="num">Cược</th><th className="num">Phế</th><th className="num">Ròng</th></tr></thead>
-              <tbody>
-                {detail.lifetime.map((l) => (
-                  <tr key={l.gameId}>
-                    <td>{gameNameOf(l.gameId)}</td><td className="num">{money(l.rounds)}</td><td className="num">{money(l.staked)}</td>
-                    <td className="num">{money(l.rake)}</td><td className="num"><Net value={l.net} /></td>
-                  </tr>
-                ))}
-                <tr className="pd-total"><td>Tổng</td><td /><td /><td /><td className="num"><Net value={detail.lifetime.reduce((s, l) => s + l.net, 0)} /></td></tr>
-              </tbody>
-            </table>
-          )}
+            )}
+          </div>
           <p className="pd-hint">
             {span === 'lifetime'
               ? 'Trọn đời theo thống kê: các game theo ván và bàn bài. Slot, Trên Dưới, Lô Đề, Bắn Cá xem ở cửa sổ ngày.'
@@ -220,12 +306,13 @@ export default function PlayerDetail({ id, onBack, onExpired }: { id: number; on
           </p>
         </section>
 
-        <section className="card card-pad reveal d2">
-          <div className="pd-head"><h3>Đang ở đâu</h3></div>
+        <section className="card card-pad pd-card" style={{ '--i': 1 } as CSSProperties}>
+          <div className="pd-head"><h3><span className="pd-head-icon"><Icon name="online" /></span>Đang ở đâu</h3></div>
           {detail.seats.length === 0 ? <p className="pd-empty">Không ngồi bàn nào, không có phiên game đang mở.</p> : (
             <ul className="pd-seats">
               {detail.seats.map((s) => (
                 <li key={`${s.family}-${s.tableId ?? s.deskId ?? s.room ?? 0}`}>
+                  <i className="pd-pulse" aria-hidden="true" />
                   <strong>{gameNameOf(s.gameId)}</strong>
                   <span>{FAMILY[s.family]}{s.tableId != null ? ` #${s.tableId}` : ''}{s.deskId != null ? ` #${s.deskId}` : ''}{s.room != null ? ` phòng ${s.room}` : ''}{s.seat != null ? ` · ghế ${s.seat}` : ''}</span>
                   <span className="pd-dim">từ {when(s.since)}</span>
@@ -237,7 +324,7 @@ export default function PlayerDetail({ id, onBack, onExpired }: { id: number; on
         </section>
       </div>
 
-      <section className="card reveal d3 pd-tabs">
+      <section className="card pd-tabs pd-card" style={{ '--i': 2 } as CSSProperties}>
         <nav className="pd-tabbar">
           {([
             ['statement', 'Sao kê ví chính'],
@@ -250,7 +337,7 @@ export default function PlayerDetail({ id, onBack, onExpired }: { id: number; on
             <button key={key} type="button" className={tab === key ? 'on' : ''} onClick={() => setTab(key)}>{name}</button>
           ))}
         </nav>
-        <div className="card-pad">
+        <div className="card-pad pd-swap" key={tab}>
           {tab === 'statement' ? <StatementTab id={p.id} onExpired={onExpired} /> : null}
           {tab === 'logins' ? <LoginsTab id={p.id} full={detail.full} onExpired={onExpired} /> : null}
           {tab === 'orders' ? <OrdersTab id={p.id} onExpired={onExpired} /> : null}

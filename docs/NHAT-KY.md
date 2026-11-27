@@ -3,6 +3,37 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-27 — Lead: gộp + deploy giao diện trang chi tiết người chơi bản 2 (chủ giao trực tiếp làn)
+
+- Làn XacMinhSDT `9065500b`, gộp `977b74d5`. Chỉ SPA: `PlayerDetail.tsx`, `Players.tsx`, `playerdetail.css`, e2e, NHAT-KY.
+- Nội dung:
+  - ô Đã nạp / Đã rút tách đôi;
+  - nút "Chi tiết" thay nút "Tiền" ở danh sách; cộng/trừ chuyển lên đầu trang chi tiết;
+  - hiệu ứng chuyển động, tắt khi `prefers-reduced-motion`.
+- Lead build SPA: sạch.
+- Deploy (chủ duyệt "Deploy ngay"): chỉ admin dựng lại (`9065500b`), các dịch vụ khác giữ `26c24f5e`. Dò PASS 60; log admin 10 phút: 0 lỗi;
+  đối soát 15:48Z: sạch.
+
+## 2026-11-27 — Trang chi tiết người chơi bản 2 (giao diện): nạp và rút tách hai ô, nút "Chi tiết" thay nút "Tiền", nhiều hiệu ứng hơn
+
+**Việc:** chủ xem trang trên prod và yêu cầu ba điều. Nhánh `admin/player-detail-ui` (cắt từ main `e7dd06f1`), chỉ SPA, không migration.
+- Ô "Đã nạp / đã rút" tách thành **hai ô**: "Đã nạp" (xanh, kèm "admin cộng …") và "Đã rút" (đỏ, kèm "admin trừ …").
+- Danh sách Quản lý › Người chơi: nút **"Tiền" (cộng/trừ) thay bằng nút "Chi tiết"**, mở trang chi tiết. Cộng/trừ tiền giờ làm từ
+  trang chi tiết (nút "Cộng / trừ tiền" trên đầu trang).
+- **Đẹp hơn, nhiều hiệu ứng hơn** (`PlayerDetail.tsx`, `playerdetail.css`):
+  - nền hero chuyển động chậm, đổi sang tông đỏ khi tài khoản bị khoá;
+  - ảnh đại diện có vòng sáng nhịp khi có phiên sống;
+  - các ô tiền mỗi loại một màu, mỗi ô có biểu tượng, lần lượt trồi lên, số chạy tới giá trị, vệt sáng lướt khi rê chuột;
+  - lãi lỗ theo game có thanh mọc dần theo độ lớn (xanh lãi, đỏ lỗ); viên chọn khoảng trượt theo nút;
+  - gạch chân tab trượt, các dòng bảng hiện lần lượt, khung chờ có lớp ánh sáng chạy.
+  - Mọi chuyển động tắt khi hệ điều hành yêu cầu giảm chuyển động (`prefers-reduced-motion`).
+
+**Kiểm:** SPA build + typecheck sạch. e2e trình duyệt thật (`e2e/player-detail-admin-local.mjs`) **PASS 24/24**, thêm 4 bước: danh sách
+không còn nút tiền; mỗi dòng có nút "Chi tiết" và nút đó mở trang; nạp và rút là hai ô; trang có chuyển động (nền, ô trồi, vòng sáng).
+
+**Cạm bẫy:** `index.css` có lớp toàn cục `.live` (chip LIVE: inline-flex, chữ nhỏ màu xanh), làm ảnh đại diện co và đổi màu ⇒ vòng sáng
+dùng `.pd-on`. Năm ô tiền giờ nằm một hàng ở 1280 px (ô tối thiểu 11rem); email một dòng, phần thừa xem khi rê chuột.
+
 ## 2026-11-27 — Lead: gộp + deploy trang chi tiết người chơi, đợt A (chỉ xem, V540)
 
 **Soát lúc gộp** (làn XacMinhSDT `ad9bbb75`, gộp `26c24f5e`):

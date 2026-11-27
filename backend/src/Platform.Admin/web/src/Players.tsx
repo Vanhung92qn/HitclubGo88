@@ -3,7 +3,6 @@ import type { ReactNode } from 'react'
 import { Icon } from './icons'
 import * as api from './api'
 import type { AdminPlayer, PlayersPage } from './api'
-import { AdjustDialog } from './MoneyAdjust'
 import { PhoneDrawer } from './PlayerPhone'
 import PlayerDetail from './PlayerDetail'
 
@@ -39,7 +38,6 @@ export default function Players({ onExpired }: { onExpired: () => void }): React
   const [error, setError] = useState('')
   const [editing, setEditing] = useState<number | null>(null)
   const [reload, setReload] = useState(0)
-  const [adjusting, setAdjusting] = useState<AdminPlayer | null>(null)
   const [phoneOf, setPhoneOf] = useState<AdminPlayer | null>(null)
   // The player detail page (docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §2): this page's filters stay as they were when it closes.
   const [opened, setOpened] = useState<number | null>(null)
@@ -165,7 +163,7 @@ export default function Players({ onExpired }: { onExpired: () => void }): React
               <th style={{ textAlign: 'right' }}>Số dư</th>
               <th>Trạng thái</th>
               <th>Ngày tạo</th>
-              <th aria-label="Cộng / trừ tiền" />
+              <th aria-label="Xem chi tiết" />
             </tr>
           </thead>
           <tbody>
@@ -177,7 +175,6 @@ export default function Players({ onExpired }: { onExpired: () => void }): React
                 onEdit={() => setEditing(p.id)}
                 onCancel={() => setEditing(null)}
                 onAssign={assign}
-                onAdjust={() => setAdjusting(p)}
                 onPhone={() => setPhoneOf(p)}
                 onOpen={() => setOpened(p.id)}
               />
@@ -200,15 +197,6 @@ export default function Players({ onExpired }: { onExpired: () => void }): React
         </div>
       </div>
 
-      {adjusting ? (
-        <AdjustDialog
-          player={adjusting}
-          onClose={() => setAdjusting(null)}
-          onAnswered={() => setReload((x) => x + 1)}
-          onExpired={onExpired}
-        />
-      ) : null}
-
       {phoneOf ? (
         <PhoneDrawer
           player={phoneOf}
@@ -227,7 +215,6 @@ function Row({
   onEdit,
   onCancel,
   onAssign,
-  onAdjust,
   onPhone,
   onOpen,
 }: {
@@ -236,7 +223,6 @@ function Row({
   onEdit: () => void
   onCancel: () => void
   onAssign: (id: number, value: number | null) => void
-  onAdjust: () => void
   onPhone: () => void
   onOpen: () => void
 }): ReactNode {
@@ -288,12 +274,10 @@ function Row({
       <td><span className={`pill ${player.status === 1 ? 'ok' : 'fail'}`}>{player.status === 1 ? 'Hoạt động' : 'Khoá'}</span></td>
       <td><span className="muted-sm">{new Date(player.createdAt).toLocaleDateString('vi-VN')}</span></td>
       <td>
-        {/* A person only (kind 1, a test account among them): never a bot or a crowd name. */}
-        {player.kind === 1 ? (
-          <button type="button" className="btn sm mn-adjust" title="Cộng / trừ tiền" onClick={onAdjust}>
-            <Icon name="coins" /> Tiền
-          </button>
-        ) : null}
+        {/* The player's page (the owner, 2026-11-27: the money button gave way to it; adding or taking coins is on the page). */}
+        <button type="button" className="btn sm pd-view" title="Xem chi tiết" onClick={onOpen}>
+          <Icon name="user" /> Chi tiết
+        </button>
       </td>
     </tr>
   )
