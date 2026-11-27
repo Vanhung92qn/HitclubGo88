@@ -3,6 +3,26 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-27 — Lead: gộp + deploy trang Giftcode bản dễ dùng (V522)
+
+**Soát lúc gộp** (chủ yêu cầu trực tiếp làn Nạp/Rút; commit làn `2e20e70e`, gộp `298a32e3`):
+- Đường tiền không đổi.
+- V522 chỉ `CREATE OR REPLACE game.admin_giftcode_codes`, cùng chữ ký: thêm `takenBy` / `takenAt`, không trả `secret`.
+- Đọc mã vẫn chỉ superadmin (`SuperadminAsync`). CSV ghi giờ VN qua `BusinessCalendar`.
+
+**Test lúc gộp:**
+- build `--no-incremental`: 0 cảnh báo.
+- Ledger (Giftcode*, LiveMigrationTests trọn): 128/128.
+- Admin: 25/25. Architecture: 80/80. SPA build sạch.
+
+**Deploy** (chủ duyệt "Deploy ngay"):
+- V522 áp 12:28Z. Mọi container chạy `2e20e70e`; dò PASS 60.
+
+**Kiểm prod:**
+- Hàm: chủ `admin_board_reader`, SECURITY DEFINER, có `takenBy`.
+- Log admin 10 phút: 0 lỗi. Đối soát 12:29Z: sạch.
+- Prod đã có 1 chiến dịch (chủ tạo), 0 lượt nhận.
+
 ## 2026-11-27 — Làn Nạp/Rút: Giftcode bản dễ dùng (chủ yêu cầu sau khi LIVE), V522
 
 **Việc:** chủ: "khó sài khó dùng quá… tạo 10 mã trong 1 chiến dịch, 1 mã 1 user, tôi tự trao tay (không gửi thư, không qua tài khoản)"; rồi
