@@ -273,9 +273,20 @@ public sealed partial class GiftcodeAdminTests(PostgresFixture fixture)
         using var none = JsonDocument.Parse(await admin.CodesAsync(campaign, "zzz", null, 100, Ct));
         Assert.Equal(0, none.RootElement.GetArrayLength());
 
+        // V522: each code says who took it last and when — the codes handed out by hand (the owner, 2026-11-27) — and a taker finds it.
+        Assert.Equal($"user{player.Id}", codes.RootElement[0].GetProperty("takenBy").GetString());
+        Assert.Equal(
+            await db.ScalarAsync<DateTime>("SELECT redeemed_at FROM game.giftcode_redemption"),
+            codes.RootElement[0].GetProperty("takenAt").GetDateTimeOffset().UtcDateTime);
+        using var byTaker = JsonDocument.Parse(await admin.CodesAsync(campaign, $"USER{player.Id}", null, 100, Ct));
+        Assert.Equal("READ2027", byTaker.RootElement[0].GetProperty("code").GetString());
+        var fresh = await CampaignAsync(db, "Chưa ai", Shared("NONE2027", uses: 10), await RulesAsync(db, 1_000));
+        using var untaken = JsonDocument.Parse(await admin.CodesAsync(fresh, null, null, 100, Ct));
+        Assert.Equal(JsonValueKind.Null, untaken.RootElement[0].GetProperty("takenBy").ValueKind);
+
         using var uses = JsonDocument.Parse(await admin.RedemptionsAsync(campaign, null, null, 100, Ct));
         Assert.Equal($"READ2027 {player.Id} 3000", string.Join(' ', uses.RootElement[0].GetProperty("code"), uses.RootElement[0].GetProperty("playerId"), uses.RootElement[0].GetProperty("amount")));
-        Assert.Null(await admin.CampaignAsync(campaign + 1, Ct));
+        Assert.Null(await admin.CampaignAsync(campaign + 1_000, Ct));
     }
 
     [GeneratedRegex("^LO[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{10}$")]

@@ -143,6 +143,19 @@ Không chữ "xu", "duyệt", "admin" (bài thuần + bước quét chữ của 
 
 ## 9. Trang admin "Giftcode" (nhóm Quản lý, phong cách Kim khố vàng, tiền tố `gc-`)
 
+**Bản dễ dùng (chủ, 27/11 sau khi LIVE: "khó sài khó dùng quá… tạo 10 mã, 1 mã 1 user, tôi tự trao tay"; rồi "vẫn giữ gửi thư, SĐT, khung
+giờ… mà dễ hiểu dễ sử dụng nhất"):**
+- Nút "Tạo mã". Ba thẻ loại mã ở đầu, mỗi thẻ một câu: **Mã trao tay** (mặc định — nhiều mã, mỗi mã 1 người, admin tự gửi) · **Mã chung** (một mã
+  nhiều người) · **Mã theo tài khoản**. Ô chính chỉ: tên, số mã (mặc định 10), tiền mỗi lần nhận (nút "Ngẫu nhiên"), dùng từ – đến hết (mặc định 30
+  ngày). Mã sinh 8 ký hiệu.
+- Mọi tuỳ chọn cũ vẫn còn, gập dưới một dòng, nhóm theo câu hỏi bằng lời thường: **Ai được dùng** (đã xác minh SĐT · mới tạo trong N ngày · đã
+  nạp từ X · nhãn) · **Dùng lúc nào** (khung giờ) · **Giới hạn** (mỗi người tối đa, tổng lượt, mỗi ngày, tổng tiền; số người/mã, chữ đầu mã, độ
+  dài) · **Thông báo** (gửi thư vào hộp thư khi nhận; ghi chú). Điều kiện là ô tick, tick mới hiện ô nhập. Gập lại vẫn thấy dòng tóm tắt
+  những gì đang bật.
+- Tạo xong: hộp **"Đã tạo N mã"** hiện ngay mọi mã (theo thứ tự tạo) — chạm để chép, "Sao chép tất cả", "Tải .txt", "Xem chiến dịch".
+- Bảng mã: cột **Người dùng** + **Lúc** (V522: `admin_giftcode_codes` trả `takenBy`, `takenAt` — lần dùng mới nhất; tìm được theo người dùng),
+  lọc **Tất cả / Chưa dùng / Đã dùng**, nút "Sao chép mã chưa dùng"; tự làm mới 10 s; CSV thêm `taken_by`, `taken_at` (giờ VN).
+
 - `Giftcode.tsx` + `giftcode.css`: ô chiến dịch dạng thẻ vàng (kiểu, trạng thái, tiền, thanh lượt dùng, đã phát/ngân sách, hôm nay, hạn), lọc
   theo trạng thái; chi tiết: tạm dừng / tiếp tục / kết thúc (xác nhận tại chỗ), sửa (kiểu + tiền khoá, có biểu tượng khoá), thêm mã, KPI, điều
   kiện dạng thẻ, bảng mã (tìm, chạm để chép, tải CSV, thu hồi có xác nhận), bảng lượt nhận. Hộp thoại tạo/sửa một màn; không câu hướng dẫn thừa.

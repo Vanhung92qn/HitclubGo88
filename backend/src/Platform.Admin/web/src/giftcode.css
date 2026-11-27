@@ -77,12 +77,60 @@
 .gc-seg button[disabled]:not(.on){opacity:.5;}
 .gc-seg.sm button{min-height:38px;padding:0 .7rem;font-size:.82rem;}
 
+/* "Tạo mã": the few fields first, big; the rest folded under "Tuỳ chọn khác". */
+.gc-main{align-items:flex-start;}
+.gc-main > .field:first-child{min-width:8rem;}
+.gc-big{font-size:1.25rem;font-weight:800;font-variant-numeric:tabular-nums;min-height:52px;}
+.gc-rule{margin-top:-.2rem;}
+.gc-more-toggle{align-self:flex-start;border:0;background:transparent;color:var(--mng);font:inherit;font-weight:700;font-size:.88rem;cursor:pointer;padding:.2rem 0;}
+.gc-more-toggle:hover{text-decoration:underline;}
+.gc-advanced{display:flex;flex-direction:column;gap:.75rem;padding:.85rem;border-radius:var(--radius);border:1px solid var(--border-soft);background:var(--surface-2);
+  animation:gc-in .25s var(--expo);}
+
+/* The three kinds as cards, each with its one line. */
+.gc-kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;}
+.gc-kindcard{display:flex;flex-direction:column;gap:.3rem;text-align:left;padding:.7rem .8rem;border-radius:var(--radius);border:1px solid var(--border);
+  background:var(--surface);color:var(--text);font:inherit;cursor:pointer;transition:border-color .18s,box-shadow .18s,background-color .18s;}
+.gc-kindcard:hover{border-color:rgba(var(--mng-rgb),.5);}
+.gc-kindcard.on{border-color:var(--mng);background:rgba(var(--mng-rgb),.08);box-shadow:0 4px 14px -8px rgba(var(--mng-rgb),.8);}
+.gc-kindcard-top{display:inline-flex;align-items:center;gap:.4rem;font-weight:800;font-size:.92rem;}
+.gc-kindcard.on .gc-kindcard-top{color:var(--mng);}
+.gc-kindcard-top .ic{width:1rem;height:1rem;}
+.gc-kindcard-say{font-size:.76rem;color:var(--text-muted);line-height:1.35;}
+
+/* The options, by the question each answers. */
+.gc-group{display:flex;flex-direction:column;gap:.55rem;}
+.gc-group + .gc-group{padding-top:.75rem;border-top:1px solid var(--border-soft);}
+.gc-group h4{margin:0;font-size:.82rem;font-weight:800;letter-spacing:.03em;text-transform:uppercase;color:var(--mng);}
+.gc-group h4 .muted-sm{text-transform:none;letter-spacing:0;font-weight:600;}
+.gc-check{align-items:center;min-height:40px;}
+.gc-check > span{font-size:.88rem;}
+.gc-small{width:7.5rem!important;}
+.gc-label{font-size:.88rem;font-weight:600;}
+.gc-summary{margin-top:-.3rem;}
+.gc-summary .tag, .gc-conds .tag{text-transform:none;letter-spacing:0;}
+
+/* The codes just made: every one to copy or save. */
+.gc-ready{width:min(36rem,100%);}
+.gc-ready-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr));gap:.5rem;max-height:50vh;overflow:auto;padding:.2rem;}
+.gc-ready-code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:800;font-size:1rem;letter-spacing:.06em;padding:.65rem .5rem;
+  border-radius:var(--radius-sm);border:1px dashed rgba(var(--mng-rgb),.55);background:rgba(var(--mng-rgb),.08);color:var(--text);cursor:copy;
+  animation:gc-in .3s var(--expo) both;}
+.gc-ready-code:hover{background:rgba(var(--mng-rgb),.18);}
+.gc-ready-code:active{transform:scale(.97);}
+
+.gc-codebar{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap;margin-bottom:.7rem;}
+.gc-codebar .gc-search{margin-bottom:0;flex:1;min-width:14rem;}
+.gc-more{margin-top:.6rem;}
+
 @media (prefers-reduced-motion: reduce){
+  .gc-advanced, .gc-ready-code{animation:none;}
   .gc-tile, .gc-copied{animation:none;}
   .gc-tile:hover{transform:none;}
   .gc-meter span{transition:none;}
 }
 @media (max-width: 560px){
+  .gc-kinds{grid-template-columns:1fr;}
   .gc-row .input.num{width:100%;}
   .gc-grid{grid-template-columns:1fr;}
 }

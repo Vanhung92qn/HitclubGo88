@@ -39,9 +39,9 @@ public sealed class GiftcodeEndpointTests(PostgresFixture fixture)
 
         var csv = await client.GetStringAsync($"/api/admin/giftcodes/{id}/codes.csv", Ct);
         var rows = csv.TrimEnd('\n').Split('\n');
-        Assert.Equal("code,username,most_uses,used,revoked", rows[0]);
+        Assert.Equal("code,username,most_uses,used,revoked,taken_by,taken_at", rows[0]);
         Assert.Equal(4, rows.Length);
-        Assert.All(rows[1..], row => Assert.Matches("^VIP[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8},,1,0,$", row));
+        Assert.All(rows[1..], row => Assert.Matches("^VIP[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8},,1,0,,,$", row));
 
         using var paused = await PostAsync(client, admin, $"/api/admin/giftcodes/{id}/status", new { status = 2 });
         Assert.Equal(HttpStatusCode.OK, paused.StatusCode);
