@@ -27,8 +27,8 @@ Mục mới nhất ở trên cùng.
 
 **Còn mở:**
 - Chủ thử trên iPhone và Android.
-- Client `main` (`1794eebc`) chưa đẩy lên origin: `git push origin main` bị hệ thống quyền chặn, chờ chủ dự án. Commit đã có ở nhánh
-  `origin/account/client-64`.
+- (Xong 27/11.) Client `main` lên origin ở `1794eebc` (`f5a9c3f3..1794eebc`). Hệ thống quyền chặn lệnh đẩy ở phiên làn ⇒ chủ dự án tự
+  chạy.
 
 ## 2026-11-27 — Làn SĐT: sửa bài `SocketGatewayTests` Live đỏ trên main (khung cmd 100 sau `[1,true]`), nhánh `fix/live-desk-test-userinfo`
 
