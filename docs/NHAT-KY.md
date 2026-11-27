@@ -3,6 +3,42 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-27 — Lead: gộp + deploy trang Hệ thống › Máy chủ (V515); cài cron mẫu máy mỗi phút
+
+**Soát lúc gộp** (commit làn `b8013e39`, gộp `d03f3d4b`; NHAT-KY xung đột, giữ cả hai mục):
+- V515:
+  - `host_sampler` NOLOGIN, kiểm hai chiều cả `host_sampler` lẫn `retention_pruner`;
+  - vai chỉ INSERT đúng các cột; `record_host_sample` từ chối mẫu ngoài 7 ngày hoặc quá 5 phút tương lai; EXECUTE chỉ `platform_app`;
+  - `prune_host_sample` theo khuôn V504.
+- `compose.yml`: một bind mount read-only `/home/deploy/deploy-state/host-sample` → `/host-sample` cho worker.
+- `deploy.sh`: tạo thư mục bằng deploy; sai chủ chỉ in WARNING.
+- Script dùng khoá riêng, không đụng `production.lock`; chỉ tên tiến trình.
+
+**Test lúc gộp:**
+- build `--no-incremental`: 0 cảnh báo.
+- Ledger (HostSample, ServerVerdict, DataRetention, LiveMigration, MaintenanceVerdict, HostCheck): 112/112.
+- Admin: 22/22. Architecture: 80/80. SPA build sạch.
+- WSL: `test_host_sample` 19/19, `test_worker_commands` 6/6.
+
+**Deploy** (chủ duyệt "Deploy ngay"):
+- V515 áp 10:26Z. Mọi container chạy `b8013e39`; dò PASS 60; không WARNING thư mục.
+- Thư mục `deploy:deploy`; mount của worker `rw=false`.
+
+**Cron** (chủ duyệt "Cài sau khi deploy"):
+- Thêm dòng `* * * * * cd /opt/platform && python3 deploy/scripts/host-sample.py >> /home/deploy/deploy-state/host-sample.log 2>&1`;
+  dòng bảo trì 04:00 giữ nguyên.
+- Chạy tay một lần trước: 0,06 + 0,03 s CPU, RSS 30 MB, một tệp 3 KB.
+
+**Kiểm prod (hiện vật):**
+- `report.host_sample`: 3 mẫu 10:29:40–10:31:01Z, 8 nhân, 16 container, 14 tiến trình.
+- Quyền: `host_sampler` không LOGIN; `platform_app` không INSERT thẳng; `backoffice_app` chỉ SELECT, không DELETE.
+- `host-sample.log` rỗng; log worker không cảnh báo nào.
+- Đối soát: sạch.
+
+**Còn lại:**
+- Trang Bảo trì vàng "Số đo máy chủ chưa dọn" tới lượt dọn 05:15 đầu tiên (28/11); đó là dự kiến.
+- Chủ duyệt giao diện trang Máy chủ khi thử.
+
 ## 2026-11-27 — Trang admin Hệ thống › Máy chủ: CPU, RAM, container, tiến trình mỗi phút (V515, chủ yêu cầu)
 
 **Việc:** chủ muốn thấy CPU, RAM, các tiến trình… ngay trên admin, không phải vào terminal. Ví dụ: 22/11 Chrome ăn ~5 nhân, load 21, mà
