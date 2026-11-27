@@ -3,6 +3,17 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-27 — Lead: gộp + deploy giao diện trang chi tiết người chơi bản 2 (chủ giao trực tiếp làn)
+
+- Làn XacMinhSDT `9065500b`, gộp `977b74d5`. Chỉ SPA: `PlayerDetail.tsx`, `Players.tsx`, `playerdetail.css`, e2e, NHAT-KY.
+- Nội dung:
+  - ô Đã nạp / Đã rút tách đôi;
+  - nút "Chi tiết" thay nút "Tiền" ở danh sách; cộng/trừ chuyển lên đầu trang chi tiết;
+  - hiệu ứng chuyển động, tắt khi `prefers-reduced-motion`.
+- Lead build SPA: sạch.
+- Deploy (chủ duyệt "Deploy ngay"): chỉ admin dựng lại (`9065500b`), các dịch vụ khác giữ `26c24f5e`. Dò PASS 60; log admin 10 phút: 0 lỗi;
+  đối soát 15:48Z: sạch.
+
 ## 2026-11-27 — Trang chi tiết người chơi bản 2 (giao diện): nạp và rút tách hai ô, nút "Chi tiết" thay nút "Tiền", nhiều hiệu ứng hơn
 
 **Việc:** chủ xem trang trên prod và yêu cầu ba điều. Nhánh `admin/player-detail-ui` (cắt từ main `e7dd06f1`), chỉ SPA, không migration.
