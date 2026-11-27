@@ -114,7 +114,7 @@ public sealed partial class LiveBetStore
             SELECT w.player_id, pl.display_name, w.amount
               FROM (SELECT n.player_id, sum(n.net)::bigint AS amount
                       FROM nets AS n
-                     WHERE NOT EXISTS (SELECT FROM identity.player AS p WHERE p.id = n.player_id AND (p.is_test_account OR p.kind = 3))
+                     WHERE NOT EXISTS (SELECT FROM identity.player AS p WHERE p.id = n.player_id AND (p.is_test_account OR p.kind = 3 OR p.status = 3))
                      GROUP BY n.player_id
                     HAVING sum(n.net) > 0) AS w
               JOIN identity.player AS pl ON pl.id = w.player_id

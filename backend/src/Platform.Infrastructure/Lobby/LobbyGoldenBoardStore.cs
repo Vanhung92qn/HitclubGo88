@@ -81,7 +81,7 @@ public sealed class LobbyGoldenBoardStore(NpgsqlDataSource dataSource, ITaiXiuRa
     // The real players (kind 1), never a test account: the people whose wins the board may name — in public, as Tài Xỉu's ranking does.
     private async Task<List<(long Id, string Name)>> PeopleAsync(CancellationToken cancellationToken)
     {
-        await using var command = dataSource.CreateCommand("SELECT p.id, p.display_name FROM identity.player AS p WHERE p.kind = 1 AND NOT p.is_test_account ORDER BY p.id");
+        await using var command = dataSource.CreateCommand("SELECT p.id, p.display_name FROM identity.player AS p WHERE p.kind = 1 AND NOT p.is_test_account AND p.status <> 3 ORDER BY p.id");
         var people = new List<(long, string)>();
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))

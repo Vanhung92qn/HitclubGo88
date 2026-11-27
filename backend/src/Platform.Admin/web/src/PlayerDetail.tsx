@@ -7,9 +7,10 @@ import { Icon } from './icons'
 import * as api from './api'
 import type { AdminPlayer } from './api'
 import * as pd from './playerDetailApi'
-import type { AuditLine, GiftcodeLine, LoginLine, MailLine, PlayerDetail as Detail, StatementLine, DetailNet } from './playerDetailApi'
+import type { AuditLine, GiftcodeLine, LoginLine, MailLine, PlayerDetail as Detail, Restriction, StatementLine, DetailNet } from './playerDetailApi'
 import { AdjustDialog } from './MoneyAdjust'
 import { PhoneDrawer } from './PlayerPhone'
+import { AccountActions, restrictionChip } from './PlayerActions'
 import { REFERENCE_NAMES, TRANSACTION_NAMES, gameNameOf } from './gameNames'
 import './playerdetail.css'
 
@@ -30,7 +31,7 @@ const FAMILY: Record<string, string> = {
 // identity.login.revoke_reason (V003, V005): why a login ended when it was revoked.
 const REVOKED: Record<number, string> = { 1: 'Đăng xuất', 2: 'Thu hồi (token dùng lại)', 3: 'Đăng nhập nơi khác' }
 
-type Tab = 'statement' | 'logins' | 'orders' | 'giftcodes' | 'mail' | 'audit'
+type Tab = 'statement' | 'logins' | 'orders' | 'giftcodes' | 'mail' | 'restrictions' | 'audit'
 
 function money(n: number): string {
   return n.toLocaleString('vi-VN')
@@ -119,6 +120,7 @@ function Tile({ tone, label, value, sub, icon, index }: {
 
 export default function PlayerDetail({ id, onBack, onExpired }: { id: number; onBack: () => void; onExpired: () => void }): ReactNode {
   const [detail, setDetail] = useState<Detail | null>(null)
+  const [restrictions, setRestrictions] = useState<Restriction[]>([])
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
   const [tab, setTab] = useState<Tab>('statement')
@@ -135,6 +137,10 @@ export default function PlayerDetail({ id, onBack, onExpired }: { id: number; on
       }
       if (result.ok) {
         setDetail(result.value)
+        // The restrictions in force show on the hero; their history in its tab.
+        void pd.getRestrictions(id).then((read) => {
+          if (alive && read.ok) setRestrictions(read.value)
+        })
       } else if (result.status === 401) {
         onExpired()
       } else {
@@ -226,7 +232,8 @@ export default function PlayerDetail({ id, onBack, onExpired }: { id: number; on
             <h2 className="pd-name">{p.displayName}</h2>
             <div className="pd-handle">@{p.username} · #{p.id}</div>
             <div className="pd-chips">
-              <span className={`pill ${p.status === 1 ? 'ok' : 'fail'}`}>{p.status === 1 ? 'Hoạt động' : 'Khoá'}</span>
+              <span className={`pill ${p.status === 1 ? 'ok' : 'fail'}`}>{p.status === 1 ? 'Hoạt động' : p.status === 3 ? 'Đã đóng' : 'Khoá'}</span>
+              {restrictions.filter((r) => r.inForce).map((r) => <span key={r.id} className="pd-ban" title={r.reason}>{restrictionChip(r)}</span>)}
               <span className="tag">{KIND[p.kind] ?? p.kind}</span>
               {label ? <span className={`tag ${label.cls}`}>{label.name}</span> : null}
               {p.isTestAccount ? <span className="tag test">tài khoản thử</span> : null}
@@ -245,6 +252,7 @@ export default function PlayerDetail({ id, onBack, onExpired }: { id: number; on
         <div className="pd-actions">
           {p.kind === 1 ? <button type="button" className="btn pd-cta" onClick={() => setAdjusting(true)}><Icon name="coins" /> Cộng / trừ tiền</button> : null}
           {p.kind === 1 ? <button type="button" className="btn" onClick={() => setPhoneOpen(true)}><Icon name="phone" /> SĐT</button> : null}
+          {detail.full ? <AccountActions profile={p} onDone={() => setReload((x) => x + 1)} onExpired={onExpired} /> : null}
           <button type="button" className="btn ghost pd-refresh" onClick={() => setReload((x) => x + 1)}><span aria-hidden="true">⟳</span> Làm mới</button>
           {!detail.full ? <span className="pd-dim">SĐT, email, IP và thiết bị đầy đủ chỉ superadmin thấy.</span> : null}
         </div>
@@ -332,6 +340,7 @@ export default function PlayerDetail({ id, onBack, onExpired }: { id: number; on
             ['orders', 'Lệnh tiền'],
             ...(detail.full ? [['giftcodes', 'Giftcode'] as const] : []),
             ['mail', 'Thư'],
+            ['restrictions', 'Hạn chế'],
             ['audit', 'Nhật ký admin'],
           ] as const).map(([key, name]) => (
             <button key={key} type="button" className={tab === key ? 'on' : ''} onClick={() => setTab(key)}>{name}</button>
@@ -343,6 +352,7 @@ export default function PlayerDetail({ id, onBack, onExpired }: { id: number; on
           {tab === 'orders' ? <OrdersTab id={p.id} onExpired={onExpired} /> : null}
           {tab === 'giftcodes' ? <GiftcodesTab id={p.id} onExpired={onExpired} /> : null}
           {tab === 'mail' ? <MailTab id={p.id} onExpired={onExpired} /> : null}
+          {tab === 'restrictions' ? <RestrictionsTab rows={restrictions} /> : null}
           {tab === 'audit' ? <AuditTab id={p.id} onExpired={onExpired} /> : null}
         </div>
       </section>
@@ -530,6 +540,30 @@ function MailTab({ id, onExpired }: { id: number; onExpired: () => void }): Reac
       </table>
       {foot}
     </>
+  )
+}
+
+const WHAT: Record<number, string> = { 1: 'Khoá tài khoản', 2: 'Cấm chơi game', 3: 'Cấm chat', 4: 'Đóng vĩnh viễn' }
+
+function RestrictionsTab({ rows }: { rows: Restriction[] }): ReactNode {
+  return (
+    <table className="tbl pd-tbl">
+      <thead><tr><th>Loại</th><th>Đặt lúc</th><th>Tới</th><th>Lý do</th><th>Trạng thái</th></tr></thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.id}>
+            <td>{WHAT[r.what] ?? r.what}{r.gameId != null ? ` · ${gameNameOf(r.gameId)}` : ''}</td>
+            <td className="pd-mono">{when(r.setAt)}</td>
+            <td className="pd-mono">{r.until ? when(r.until) : r.what === 4 ? '—' : 'vĩnh viễn'}</td>
+            <td><span className="pd-dim">{r.reason}</span></td>
+            <td>{r.inForce ? <span className="pd-ban">đang hiệu lực</span> : r.liftedAt
+              ? <span className="pd-dim">gỡ lúc {when(r.liftedAt)}{r.liftedBy == null ? ' (tới hạn)' : r.liftReason ? ` · ${r.liftReason}` : ''}</span>
+              : <span className="pd-dim">hết hạn</span>}</td>
+          </tr>
+        ))}
+        {rows.length === 0 ? <tr><td colSpan={5} className="tbl-empty">Chưa có hạn chế nào.</td></tr> : null}
+      </tbody>
+    </table>
   )
 }
 

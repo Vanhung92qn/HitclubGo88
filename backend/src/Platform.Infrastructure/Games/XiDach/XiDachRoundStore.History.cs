@@ -114,7 +114,7 @@ public sealed partial class XiDachRoundStore
                                AND coalesce(r.settled_at, r.voided_at, r.ends_at) >= $2
                                AND coalesce(r.settled_at, r.voided_at, r.ends_at) < $3
                                AND NOT EXISTS (SELECT FROM identity.player AS t
-                                                WHERE t.id = p.player_id AND (t.is_test_account OR t.kind = 3))
+                                                WHERE t.id = p.player_id AND (t.is_test_account OR t.kind = 3 OR t.status = 3))
                              GROUP BY p.player_id
                             HAVING sum(p.returned - p.extra_paid - p.stake) > 0) AS w
                       JOIN identity.player AS pl ON pl.id = w.player_id

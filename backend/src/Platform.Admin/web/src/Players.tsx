@@ -140,6 +140,7 @@ export default function Players({ onExpired }: { onExpired: () => void }): React
           <option value="">Mọi trạng thái</option>
           <option value="1">Hoạt động</option>
           <option value="2">Khoá</option>
+          <option value="3">Đã đóng</option>
         </select>
         <select className="select" aria-label="SĐT" value={hasPhone} onChange={(e) => filter(setHasPhone, e.target.value as '' | 'yes' | 'no')}>
           <option value="">Mọi SĐT</option>
@@ -271,7 +272,7 @@ function Row({
         )}
       </td>
       <td className="num">{player.balance.toLocaleString('vi-VN')}</td>
-      <td><span className={`pill ${player.status === 1 ? 'ok' : 'fail'}`}>{player.status === 1 ? 'Hoạt động' : 'Khoá'}</span></td>
+      <td><span className={`pill ${player.status === 1 ? 'ok' : 'fail'}`}>{player.status === 1 ? 'Hoạt động' : player.status === 3 ? 'Đã đóng' : 'Khoá'}</span></td>
       <td><span className="muted-sm">{new Date(player.createdAt).toLocaleDateString('vi-VN')}</span></td>
       <td>
         {/* The player's page (the owner, 2026-11-27: the money button gave way to it; adding or taking coins is on the page). */}

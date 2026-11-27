@@ -234,7 +234,7 @@ public sealed class LoDeHistoryStore(NpgsqlDataSource dataSource)
                       JOIN game.lode_ticket AS t ON t.draw_id = d.id
                      WHERE d.game_id = $1 AND d.business_day = $2 AND d.status = 3
                        AND NOT EXISTS (SELECT FROM identity.player AS p
-                                        WHERE p.id = t.player_id AND (p.is_test_account OR p.kind = 3))
+                                        WHERE p.id = t.player_id AND (p.is_test_account OR p.kind = 3 OR p.status = 3))
                      GROUP BY t.player_id
                     HAVING sum(t.returned - t.cost) > 0) AS w
               JOIN identity.player AS pl ON pl.id = w.player_id
@@ -272,7 +272,7 @@ public sealed class LoDeHistoryStore(NpgsqlDataSource dataSource)
                   JOIN game.lode_ticket AS t ON t.draw_id = d.id
                  WHERE d.game_id = $1 AND d.business_day BETWEEN $2 AND $3 AND d.status = 3
                    AND NOT EXISTS (SELECT FROM identity.player AS p
-                                    WHERE p.id = t.player_id AND (p.is_test_account OR p.kind = 3))
+                                    WHERE p.id = t.player_id AND (p.is_test_account OR p.kind = 3 OR p.status = 3))
                  GROUP BY t.player_id, d.stream),
             players AS (
                 SELECT player_id, sum(net)::bigint AS net,

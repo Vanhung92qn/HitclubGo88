@@ -380,7 +380,7 @@ public sealed class SunRongHistoryStore(NpgsqlDataSource dataSource, short gameI
     private const string NotTestNorCrowd =
         """
         NOT EXISTS (SELECT FROM identity.player AS t
-                     WHERE t.id = p.player_id AND (t.is_test_account OR t.kind = 3))
+                     WHERE t.id = p.player_id AND (t.is_test_account OR t.kind = 3 OR t.status = 3))
         """;
 
     private static NpgsqlParameter Smallint(short value) => new() { NpgsqlDbType = NpgsqlDbType.Smallint, Value = value };

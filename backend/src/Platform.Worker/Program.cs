@@ -135,6 +135,8 @@ builder.Services.AddLobbyMoneyMail();
 // (News & Mail lane, Phase 3).
 builder.Services.AddLobbyAutoMail(builder.Configuration);
 builder.Services.AddIdentityHousekeeping();
+// The admin's locks past their time lifted (V541, docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §3.1).
+builder.Services.AddPlayerLockExpiry();
 // The players' Telegram bot (docs/THIET-KE-XAC-MINH-SDT.md §4): long polling, one poller per database (advisory lock). Its token is set on
 // the admin's "Bot Telegram" page and sealed with TELEGRAM_BOT_KEY; without the key, or with the bot off, nothing polls (closed).
 builder.Services.AddPhoneVerification(builder.Configuration);

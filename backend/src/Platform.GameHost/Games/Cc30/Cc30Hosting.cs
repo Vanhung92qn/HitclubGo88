@@ -35,6 +35,8 @@ internal static partial class Cc30Hosting
             .AddSingleton<Cc30Sockets>()
             // After every game's driver: the rounds are handed over first, then the sockets are told to go.
             .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredService<Cc30Sockets>())
+            // The login sweep checks its sockets' logins too (docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §3.5).
+            .AddSingleton<ISweptSocketBook>(provider => provider.GetRequiredService<Cc30Sockets>())
             .AddHostedService<Cc30Bus>()
             .AddSingleton(provider => new Cc30Services(
                 provider.GetRequiredService<ILedgerAccounts>(),

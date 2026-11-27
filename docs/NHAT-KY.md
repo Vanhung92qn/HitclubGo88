@@ -3,6 +3,62 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-27 — Trang chi tiết người chơi, đợt B1 (tài khoản): khoá, mở, đăng xuất, mật khẩu, đổi tên, đóng vĩnh viễn (V541); chờ lead gộp
+
+**Việc:** đợt B1 của `THIET-KE-CHI-TIET-NGUOI-CHOI.md` (§3, §3.6 như đã làm; quyết định của chủ §9.0). Nhánh `admin/player-detail-b1`.
+- **V541** (`20261127121000_PlayerRestriction`): bảng `identity.player_restriction`; vai `player_admin` cùng 7 hàm; trạng thái 3 (đóng vĩnh
+  viễn) và mã thu hồi 8, hai CHECK thay bằng một câu `DROP …, ADD …` (vòng soát 1: NOT VALID + VALIDATE trong cùng giao dịch migration
+  không bớt được khoá nào).
+- **Định danh:** `LoginEnd.AdminEnded = 8`; câu "khoá tới …" khi đăng nhập / tab quay lại; câu "Phiên đăng nhập đã kết thúc" khi bị đá.
+- **Host admin:** `PlayerAccountAdmin` + `AdminPlayerAccountEndpoints` (6 POST + GET hạn chế); báo bus SAU COMMIT.
+- **Worker:** `PlayerLockExpiry` 30 s.
+- **Game host:** lượt quét 30 s kiểm thêm bốn sổ socket (`ISweptSocketBook`). Bắn Cá kiểm phiên trong giao dịch lô bắn (lead chọn (b));
+  ghế bị đá mã 2.
+- **Bảng xếp hạng:** 18 truy vấn ẩn tài khoản đã đóng; danh sách admin ẩn trừ khi lọc "Đã đóng".
+- **Trang:** `PlayerActions.tsx`, chip hạn chế, tab "Hạn chế".
+
+**Đường tiền:** chỉ chặn lần nhận tiền mới của lô bắn Bắn Cá. Lô bị từ chối không ghi gì; lần đóng phiên có sẵn trả ký quỹ về ví.
+
+**Kiểm bằng hiện vật** (PG thật 55433):
+- `PlayerAccountAdminTests` 7/7: khoá có hạn kèm câu chữ; thay khoá; mở khoá mà phiên cũ vẫn hết; đăng xuất; mật khẩu mới (đúng luật,
+  không vào kiểm toán); đổi tên (sai luật / trùng / bằng tên đăng nhập); đóng vĩnh viễn; worker gỡ đúng một lần; **khoá đua đăng nhập 12
+  lượt không bao giờ để lại phiên sống**; khoá mà giờ hết trong lúc chờ dòng người chơi ⇒ "giờ không hợp lệ", không ghi gì; vai và quyền.
+- `BanCaLoginEndTests` 3/3: lô sau khi phiên hết (cả hai đường) không ghi gì, lần đóng trả đủ; lô đã ghi được đọc lại; khoá trong lúc lô
+  chờ dòng phiên ⇒ lô bị từ chối trọn. Cộng `BanCaSessionStoreTests` + `BanCaReconciliationTests`: 34/34.
+- `SocketProtocolTests` 219/219 (thêm bài lượt quét bốn sổ, bài một sổ hỏng không chặn phần còn lại). Ma trận trạng thái phiên thêm mã 8 và trạng thái 3.
+- `PlayerDetailEndpointTests` 2/2: 401, 403 (không CSRF, không phải superadmin), `bad_confirm`, mật khẩu `no-store`.
+- **e2e trình duyệt thật PASS 33/33**: khoá 1 ngày (chip, DB), mở khoá, mật khẩu hiện một lần và không vào kiểm toán, đổi tên, tab
+  hạn chế, đóng vĩnh viễn, danh sách ẩn rồi hiện khi lọc.
+- **Đột biến, mỗi cái ĐỎ đúng chỗ:**
+  - MB1: lô không kiểm phiên;
+  - MB2: kiểm phiên trước bước đọc lại lô đã ghi (đỏ ở bài lô **không tiền**; lô có tiền được khoá chống trùng của sổ cái trả lời trước);
+  - MA1: khoá không thu hồi phiên;
+  - MS1: lượt quét bỏ các sổ;
+  - MR1: đọc sổ trong cùng try của cả lượt (bài sổ hỏng đỏ);
+  - MR2: bỏ ánh xạ `ck_player_restriction_until` ⇒ BadUntil (bài khoá hết giờ đỏ; chạy lại sau vòng 2 khi bài đọc giờ từ DB: vẫn đỏ).
+- **Bộ cuối** (build `--no-incremental`, PG thật): Identity 876 (2 bài `LoginStateSqlTests` đỏ đúng luật mới — chúng ghim "mã 8 chưa ai
+  biết" ⇒ sửa: 8 đọc ra `AdminEnded`, "mã chưa biết" là 9), Admin 31/31, Ledger 234/235 (1 bỏ qua: đo hiệu năng Bắn Cá, chỉ chạy với
+  `BANCA_BENCH=1`), GameHost 245/245.
+
+**Soát đối kháng** (agent độc lập, 2 vòng):
+- Vòng 1 (7 điểm, đã vá): ánh xạ lỗi theo SQLSTATE trần (khoá hết giờ trong lúc chờ đọc thành "tên sai") ⇒ theo tên ràng buộc; một sổ hỏng
+  `LoginIds()` làm hỏng cả lượt quét ⇒ mỗi sổ một try; câu "khoá tới" lấy cả khoá đã quá giờ ⇒ lọc `until > clock_timestamp()`; khoá
+  dòng người chơi `FOR UPDATE` ⇒ `FOR NO KEY UPDATE` (không chặn kiểm khoá ngoại của các lần chèn); NOT VALID + VALIDATE vô ích trong
+  giao dịch migration ⇒ một câu `DROP …, ADD …`, chú thích nói thật; đầu V541 nói quá ("mọi giao dịch tiền") ⇒ sửa.
+- Vòng 2 (soát chính bản vá vòng 1): không cao, không vừa; 4 điểm thấp, đã vá: bài khoá hết giờ dựa vào đồng hồ máy test ⇒ đọc giờ từ DB
+  và chờ đồng hồ DB qua mốc; docs/đầu V541 còn chữ cũ ⇒ sửa, ghi đủ đường tiền không hỏi phiên (§3.5); sổ `LoginIds()` hỏng mãi chỉ có
+  log ⇒ thêm bộ đếm `realtime.sweep.book_faults`; giao dịch admin ghim READ COMMITTED bằng tên.
+
+**Cạm bẫy:**
+- Bài cũ `LoginStateMatrixTests` dùng mã 8 làm "mã của bản mới hơn" và trạng thái 3 làm "trạng thái lạ" ⇒ đổi sang 9 và 4, thêm hàng cho
+  8 và 3.
+- `IdentityRules.NormalizeName` chỉ đổi chữ thường ⇒ trang ghi cắt khoảng trắng hai đầu trước.
+- Heredoc của Git Bash vỡ khi nội dung có dấu backtick ⇒ script sửa SPA ghi ra tệp rồi chạy.
+
+**Còn mở** (báo lead, ngoài phạm vi B1; chi tiết §3.5): nạp chip Bắn Cá và Trên Dưới (sau lúc mở) chưa kiểm phiên; giao dịch tiền của
+Blackjack, Xì Dách, Poker AOF, Chắn, Cờ Úp không hỏi phiên (socket bị bus + lượt quét đóng); két, giftcode, cashier chỉ xét token mỗi
+lần gọi REST. Tiếp: B2, B3.
+
 ## 2026-11-27 — Lead: gộp + deploy giao diện trang chi tiết người chơi bản 2 (chủ giao trực tiếp làn)
 
 - Làn XacMinhSDT `9065500b`, gộp `977b74d5`. Chỉ SPA: `PlayerDetail.tsx`, `Players.tsx`, `playerdetail.css`, e2e, NHAT-KY.

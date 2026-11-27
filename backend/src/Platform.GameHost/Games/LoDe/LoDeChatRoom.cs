@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Platform.Core.Cluster;
+using Platform.Core.Identity;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Realtime;
 
@@ -25,7 +26,7 @@ namespace Platform.GameHost.Games.LoDe;
 /// <param name="gameId">The game the room is of: whose bot settings say how many lines a <c>fetchChatBox</c> gets, under whose id it is kept.</param>
 internal sealed partial class LoDeChatRoom(
     string name, TimeProvider time, IClusterBus bus, ILogger<LoDeChatRoom> logger, short gameId, BotChatTails tails, IBotKnobs knobs)
-    : IHostedService, IDrainParticipant, IClusterSubscriber
+    : IHostedService, IDrainParticipant, IClusterSubscriber, ISweptSocketBook
 {
     /// <summary>The lines a <c>fetchChatBox</c> is answered with, oldest first — unless the bot settings say how many a joiner gets.</summary>
     public const int Kept = 30;
@@ -133,12 +134,7 @@ internal sealed partial class LoDeChatRoom(
         switch (clusterEvent)
         {
             case LoginsEnded ended:
-                var logins = ended.LoginIds.ToHashSet();
-                foreach (var socket in Of(s => s.IsLoggedIn && logins.Contains(s.LoginId)))
-                {
-                    socket.Close(Closing.LoginEnded);
-                }
-
+                EndLogins(ended.LoginIds.ToHashSet(), ended.Reason);
                 break;
 
             case PlayerLocked locked:
@@ -153,7 +149,25 @@ internal sealed partial class LoDeChatRoom(
         return Task.CompletedTask;
     }
 
-    /// <summary>Nothing to read again: a socket whose login ended unseen only chats on, and moves no money.</summary>
+    /// <summary>The logins of the sockets logged in here, for the login sweep (a socket before its login is no one's yet).</summary>
+    public long[] LoginIds()
+    {
+        lock (_lock)
+        {
+            return [.. _sockets.Where(s => s.IsLoggedIn).Select(s => s.LoginId).Distinct()];
+        }
+    }
+
+    /// <summary>The sockets of those logins closed (the chat says nothing first), whatever the reason.</summary>
+    public void EndLogins(IReadOnlySet<long> loginIds, LoginEnd reason)
+    {
+        foreach (var socket in Of(s => s.IsLoggedIn && loginIds.Contains(s.LoginId)))
+        {
+            socket.Close(Closing.LoginEnded);
+        }
+    }
+
+    /// <summary>Nothing to read again: the login sweep finds a login that ended unseen (a socket here moves no money).</summary>
     public Task OnResyncedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
     /// <summary>A kept line as its JSON: who said it, and the message as the client reads it.</summary>

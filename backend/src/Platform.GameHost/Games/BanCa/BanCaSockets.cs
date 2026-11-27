@@ -29,7 +29,7 @@ internal interface IBanCaSocket
 /// colour, a desk's with its ticket (docs/THIET-KE-BAN-CA.md §3). A login that ends kicks its sockets with 3000: code 1 when
 /// another sign-in replaced it, 2 otherwise (<see cref="BanCaBus"/>).
 /// </summary>
-internal sealed partial class BanCaSockets(TimeProvider time, ILogger<BanCaSockets> logger) : IDrainParticipant
+internal sealed partial class BanCaSockets(TimeProvider time, ILogger<BanCaSockets> logger) : IDrainParticipant, ISweptSocketBook
 {
     private readonly Lock _lock = new();
     private readonly HashSet<IBanCaSocket> _sockets = [];
@@ -81,6 +81,15 @@ internal sealed partial class BanCaSockets(TimeProvider time, ILogger<BanCaSocke
             await Task.Delay(SocketDrain.Window * Random.Shared.NextDouble(), time, cancellationToken);
             socket.Close(Closing.ServiceRestart);
         }));
+    }
+
+    /// <summary>The logins of the sockets here, for the login sweep (every socket here knows its login from its admission).</summary>
+    public long[] LoginIds()
+    {
+        lock (_lock)
+        {
+            return [.. _sockets.Select(s => s.LoginId).Where(id => id > 0).Distinct()];
+        }
     }
 
     /// <summary>The sockets of those logins kicked: "logged in elsewhere" when another sign-in replaced them.</summary>

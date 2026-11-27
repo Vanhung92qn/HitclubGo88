@@ -82,7 +82,14 @@ public sealed class LoginStateMatrixTests(PostgresFixture fixture)
         // Review P4.6 round 6 (B6-1): revocation codes this build does not store — a newer release's, one that is a computed
         // end's number, and 0 — all end the login for an unknown reason. The CHECK of today's schema refuses them: dropped
         // here, as a later migration would widen it.
-        ["revoked with a newer release's code"] = async h => await StoredCodeAsync(h, 8),
+        ["revoked with a newer release's code"] = async h => await StoredCodeAsync(h, 9),
+        // V541: 8 is stored — an admin ended the login (a forced logout, a new password, a new name).
+        ["revoked by an admin"] = async h =>
+        {
+            var subject = await SubjectAsync(h, LoginEnd.AdminEnded);
+            await AdminAsync(h, $"UPDATE identity.login SET revoked_at = $1, revoke_reason = 8 WHERE id = {subject.LoginId}", h.Clock.GetUtcNow());
+            return subject;
+        },
         ["revoked with a computed end's number"] = async h => await StoredCodeAsync(h, (short)LoginEnd.Locked),
         ["revoked with code 0"] = async h => await StoredCodeAsync(h, 0),
         // Review P4.6 round 8 (B8-2): a status this build does not know is a lock in every path — one that kept its own rule
@@ -96,6 +103,13 @@ public sealed class LoginStateMatrixTests(PostgresFixture fixture)
                 await widen.ExecuteNonQueryAsync(Ct);
             }
 
+            await AdminAsync(h, $"UPDATE identity.player SET status = 4 WHERE id = (SELECT player_id FROM identity.login WHERE id = {subject.LoginId})");
+            return subject;
+        },
+        // V541: 3, closed for good, is a lock in every path too — the CHECK takes it.
+        ["closed for good"] = async h =>
+        {
+            var subject = await SubjectAsync(h, LoginEnd.Locked);
             await AdminAsync(h, $"UPDATE identity.player SET status = 3 WHERE id = (SELECT player_id FROM identity.login WHERE id = {subject.LoginId})");
             return subject;
         },

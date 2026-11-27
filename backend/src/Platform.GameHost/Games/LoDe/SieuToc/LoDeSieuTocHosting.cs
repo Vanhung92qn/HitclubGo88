@@ -92,6 +92,8 @@ internal static class LoDeSieuTocHosting
             .AddSingleton<IHostedService>(provider => provider.GetRequiredKeyedService<LoDeChatRoom>(LoDeSieuTocOptions.GameId))
             // After the driver: the lease is handed over first, then the sockets are told to go.
             .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredKeyedService<LoDeChatRoom>(LoDeSieuTocOptions.GameId))
+            // The login sweep checks its sockets' logins too (docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §3.5).
+            .AddSingleton<ISweptSocketBook>(provider => provider.GetRequiredKeyedService<LoDeChatRoom>(LoDeSieuTocOptions.GameId))
             .AddRateLimiter(limiter => limiter.AddPolicy(
                 AddressPolicy,
                 http => RateLimitPartition.GetTokenBucketLimiter(ClientAddress.PartitionOf(http), _ => RealtimeEndpoints.OpeningsBucket(realtime))));

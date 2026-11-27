@@ -131,7 +131,7 @@ public sealed class SignInTests(PostgresFixture fixture)
         foreach (var sql in new[]
                  {
                      "ALTER TABLE identity.player DROP CONSTRAINT ck_player_status",
-                     $"UPDATE identity.player SET status = 3 WHERE id = {player.PlayerId}",
+                     $"UPDATE identity.player SET status = 4 WHERE id = {player.PlayerId}",
                  })
         {
             await using var command = h.Db.Admin.CreateCommand(sql);

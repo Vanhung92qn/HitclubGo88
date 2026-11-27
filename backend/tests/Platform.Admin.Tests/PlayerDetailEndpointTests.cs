@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using Platform.Core.Identity;
 using Platform.Ledger.Tests.Infrastructure;
@@ -66,6 +67,71 @@ public sealed class PlayerDetailEndpointTests(PostgresFixture fixture)
         {
             (await ReadAsync(anonymous, $"/api/admin/players/{Player}/{page}", HttpStatusCode.Unauthorized)).Dispose();
         }
+    }
+
+    /// <summary>
+    /// Part B1's writes over HTTP (§3): a superadmin with its CSRF token locks and the account is locked; the token missing, another admin,
+    /// or no session writes nothing; a closing is refused until the username is typed; a new password comes back once, never cached.
+    /// </summary>
+    [Fact]
+    public async Task Only_a_superadmin_with_its_token_writes_an_account_and_a_closing_needs_the_username()
+    {
+        var db = await fixture.CreateDatabaseAsync();
+        await using var admin = new AdminOverDatabase(db, TimeProvider.System);
+        await OwnerAsync(db, $"""
+            INSERT INTO identity.player (id, kind, username, display_name, password_hash, invite_code, referral_path)
+            VALUES ({Player}, 1, 'detail01', 'detailname1', repeat('h', 20), 'detabcde', text2ltree('{Player}'));
+            """);
+        var lockPath = $"/api/admin/players/{Player}/lock";
+
+        using var owner = await admin.SignedInAsync(Ct);
+        using (var noToken = await owner.PostAsJsonAsync(lockPath, new { reason = "Kiểm tra", until = (DateTimeOffset?)null }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, noToken.StatusCode);
+        }
+
+        Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT status::bigint FROM identity.player WHERE id = {Player}"));
+        using (var locked = await PostAsync(owner, admin, lockPath, new { reason = "Kiểm tra", until = DateTimeOffset.UtcNow.AddDays(1) }))
+        {
+            Assert.Equal(HttpStatusCode.OK, locked.StatusCode);
+        }
+
+        Assert.Equal(2L, await db.ScalarAsync<long>($"SELECT status::bigint FROM identity.player WHERE id = {Player}"));
+        using (var password = await PostAsync(owner, admin, $"/api/admin/players/{Player}/password", new { reason = "Người chơi quên mật khẩu" }))
+        {
+            Assert.Equal(HttpStatusCode.OK, password.StatusCode);
+            Assert.Contains("no-store", password.Headers.CacheControl?.ToString() ?? string.Empty, StringComparison.Ordinal);
+            using var answer = JsonDocument.Parse(await password.Content.ReadAsStringAsync(Ct));
+            Assert.Equal(12, answer.RootElement.GetProperty("password").GetString()!.Length);
+        }
+
+        using (var unconfirmed = await PostAsync(owner, admin, $"/api/admin/players/{Player}/close", new { reason = "Đóng", confirm = "detail0" }))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, unconfirmed.StatusCode);
+            Assert.Contains("bad_confirm", await unconfirmed.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        }
+
+        await db.ScalarAsync<long>("INSERT INTO backoffice.role (name, description, is_superadmin) VALUES ('viewer', 'Reads', false) RETURNING id");
+        using var viewer = await admin.SignedInAsync(Ct, "labviewer", "viewer");
+        using (var refused = await PostAsync(viewer, admin, $"/api/admin/players/{Player}/unlock", new { reason = "Mở" }))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        }
+
+        using var anonymous = admin.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        using (var nobody = await anonymous.PostAsJsonAsync($"/api/admin/players/{Player}/logout", new { reason = "x" }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, nobody.StatusCode);
+        }
+
+        Assert.Equal(2L, await db.ScalarAsync<long>($"SELECT status::bigint FROM identity.player WHERE id = {Player}"));
+    }
+
+    private static async Task<HttpResponseMessage> PostAsync(HttpClient client, AdminOverDatabase admin, string path, object body)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(body) };
+        request.Headers.Add("X-CSRF-Token", admin.Csrf);
+        return await client.SendAsync(request, Ct);
     }
 
     private static async Task<JsonDocument> ReadAsync(HttpClient client, string path, HttpStatusCode expected)

@@ -320,7 +320,7 @@ public sealed class BauCuaHistoryStore(NpgsqlDataSource dataSource, short gameId
     private const string NotTestNorCrowd =
         """
         NOT EXISTS (SELECT FROM identity.player AS t
-                     WHERE t.id = p.player_id AND (t.is_test_account OR t.kind = 3))
+                     WHERE t.id = p.player_id AND (t.is_test_account OR t.kind = 3 OR t.status = 3))
         """;
 
     /// <summary>die1, die2, die3 from <paramref name="first"/> on.</summary>

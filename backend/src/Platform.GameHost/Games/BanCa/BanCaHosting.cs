@@ -39,6 +39,8 @@ internal static partial class BanCaHosting
             .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredService<BanCaDesks>())
             .AddSingleton<BanCaSockets>()
             .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredService<BanCaSockets>())
+            // The login sweep checks its sockets' logins too (docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §3.5).
+            .AddSingleton<ISweptSocketBook>(provider => provider.GetRequiredService<BanCaSockets>())
             .AddHostedService<BanCaBus>()
             .AddHostedService<BanCaSweeper>()
             .AddHostedService<BanCaJackpotSeeder>()

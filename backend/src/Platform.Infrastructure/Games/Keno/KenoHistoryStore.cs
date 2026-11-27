@@ -163,7 +163,7 @@ public sealed class KenoHistoryStore(NpgsqlDataSource dataSource, short gameId)
                                               LIMIT 1), 0)
                        AND r.status = {(short)KenoRoundStatus.Settled} AND r.settled_at >= $2 AND r.settled_at < $3
                        AND NOT EXISTS (SELECT FROM identity.player AS t
-                                        WHERE t.id = p.player_id AND (t.is_test_account OR t.kind = 3))
+                                        WHERE t.id = p.player_id AND (t.is_test_account OR t.kind = 3 OR t.status = 3))
                      GROUP BY p.player_id
                     HAVING sum(p.returned - p.stake) > 0) AS w
               JOIN identity.player AS pl ON pl.id = w.player_id

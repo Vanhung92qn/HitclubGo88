@@ -1,4 +1,5 @@
 using Platform.Core.Cluster;
+using Platform.Core.Identity;
 using Platform.GameHost.Realtime;
 
 namespace Platform.GameHost.Games.Live.C5;
@@ -23,7 +24,7 @@ internal interface IC5Socket
 /// closed with 1012 at a moment drawn within <see cref="SocketDrain.Window"/> — the pages reconnect spread out, to the other colour.
 /// The bus ends the sockets of a login that ended (<see cref="C5LiveBus"/>).
 /// </summary>
-internal sealed partial class C5LiveSockets(TimeProvider time, ILogger<C5LiveSockets> logger) : IDrainParticipant
+internal sealed partial class C5LiveSockets(TimeProvider time, ILogger<C5LiveSockets> logger) : IDrainParticipant, ISweptSocketBook
 {
     private readonly Lock _lock = new();
     private readonly HashSet<IC5Socket> _sockets = [];
@@ -76,6 +77,21 @@ internal sealed partial class C5LiveSockets(TimeProvider time, ILogger<C5LiveSoc
             socket.Close(Closing.ServiceRestart);
         }));
     }
+
+    /// <summary>
+    /// The logins of the sockets here, for the login sweep: never 0 — a Volta chat socket joins before it logs in, and 0 reads as an
+    /// unknown login, ended: it would be closed before its first line.
+    /// </summary>
+    public long[] LoginIds()
+    {
+        lock (_lock)
+        {
+            return [.. _sockets.Select(s => s.LoginId).Where(id => id > 0).Distinct()];
+        }
+    }
+
+    /// <summary>The login sweep's ending: told as an event tells it, whatever the reason.</summary>
+    void ISweptSocketBook.EndLogins(IReadOnlySet<long> loginIds, LoginEnd reason) => EndLogins(loginIds);
 
     /// <summary>The sockets of those logins told their login ended, and closed.</summary>
     public void EndLogins(IReadOnlySet<long> loginIds)

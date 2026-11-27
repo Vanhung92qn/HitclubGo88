@@ -136,6 +136,12 @@ public enum LoginEnd : short
     /// build does not know (a revocation code a newer release stores; docs/THIET-KE-P4.md §4.4).
     /// </summary>
     Unknown = 7,
+
+    /// <summary>
+    /// Revoked by an admin (V541): a lock, a forced logout, a new password, a new display name (docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §3).
+    /// A lock reads as <see cref="Locked"/> first: the status tells before the revocation.
+    /// </summary>
+    AdminEnded = 8,
 }
 
 /// <summary>Lifetimes of a login and its credentials. Contract and reasons: docs/HOP-DONG-DANG-NHAP.md.</summary>

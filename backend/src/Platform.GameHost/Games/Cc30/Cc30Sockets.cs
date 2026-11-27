@@ -1,3 +1,4 @@
+using Platform.Core.Identity;
 using Platform.Core.Ledger;
 using Platform.GameHost.Realtime;
 
@@ -10,7 +11,7 @@ namespace Platform.GameHost.Games.Cc30;
 /// to the other colour. It depends on no game: a game's narrator tells the sockets (<see cref="Tell"/>), and the games are
 /// told from the bus by <see cref="Cc30Bus"/>.
 /// </summary>
-internal sealed partial class Cc30Sockets(TimeProvider time, ILogger<Cc30Sockets> logger) : IDrainParticipant
+internal sealed partial class Cc30Sockets(TimeProvider time, ILogger<Cc30Sockets> logger) : IDrainParticipant, ISweptSocketBook
 {
     private readonly Lock _lock = new();
     private readonly HashSet<Cc30Session> _sessions = [];
@@ -72,6 +73,18 @@ internal sealed partial class Cc30Sockets(TimeProvider time, ILogger<Cc30Sockets
             session.BalanceChanged(balances);
         }
     }
+
+    /// <summary>The logins of the sockets here, for the login sweep (a socket is admitted with its access token's login).</summary>
+    public long[] LoginIds()
+    {
+        lock (_lock)
+        {
+            return [.. _sessions.Select(s => s.LoginId).Where(id => id > 0).Distinct()];
+        }
+    }
+
+    /// <summary>The login sweep's ending: told as an event tells it, whatever the reason.</summary>
+    void ISweptSocketBook.EndLogins(IReadOnlySet<long> loginIds, LoginEnd reason) => EndLogins(loginIds);
 
     /// <summary>The sockets of those logins told to leave the game (<c>ep 0033</c>) and closed.</summary>
     public void EndLogins(IReadOnlySet<long> loginIds)

@@ -408,6 +408,12 @@ public enum BanCaWriteFailure
 
     /// <summary>The session is closed.</summary>
     Closed,
+
+    /// <summary>
+    /// The session's login is not live any more (a lock, a forced logout, a sign-in elsewhere; V541 — docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §3.5):
+    /// nothing of the batch written, and the session's close pays its escrow back as any close does.
+    /// </summary>
+    LoginEnded,
 }
 
 public sealed record BanCaWrite(BanCaWritten? Written, BanCaWriteFailure Failure);
