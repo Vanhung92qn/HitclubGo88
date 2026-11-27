@@ -3,6 +3,24 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-27 — Lead: gộp + deploy trang Bảo trì bản 2; kiểm sáng 27/11 lịch bảo trì và lần nén đầu được ghi
+
+**Trang bản 2** (chủ giao trực tiếp cho làn; commit làn `c0189f30`, gộp `87b3b694`):
+- Chỉ SPA (`Maintenance.tsx`, `maintenance.css`), e2e và docs. API, dữ liệu, luật xét không đổi.
+- Lead `npm ci` + `npm run build` trong `Platform.Admin/web`: sạch. Cảnh báo cỡ gói là cảnh báo cũ.
+- Deploy (chủ duyệt "Deploy ngay"):
+  - chỉ admin dựng lại (`c0189f30`); các dịch vụ khác giữ `d6e8b296`;
+  - dò PASS 60; log admin 10 phút: 0 lỗi; đối soát 08:40Z sạch.
+- Chủ duyệt giao diện khi thử.
+
+**Kiểm sáng 27/11 (chỉ đọc):**
+- `report.host_check` #3 do cron ghi 21:00:02Z (04:00 VN): ổ 79,5 %, DB 5,4 GB, `unmeasured` và `removed` rỗng.
+  `~/deploy-state/maintenance.log` có hai dòng đúng.
+- `report.compaction_attempt` #1: `worker-schedule`, verdict 1 (xong), `run_id` 4, 140,9 s (gồm hai lượt đối soát).
+- Run 4 (mốc 27/10 17:00Z): 21 lô, 35.401 ván (tham chiếu 2 / 5 / 6 / 7), giống hệt run 3. Lý do: nhịp ván cố định, ví dụ Tài Xỉu
+  86.400 / 65 s ≈ 1.329 ván mỗi ngày.
+- Chưa có bàn bài tới hạn; bàn bài bắt đầu từ đêm 28/11.
+
 ## 2026-11-27 — Trang admin Hệ thống › Bảo trì bản 2: to rõ, gọn, ít chữ (chủ yêu cầu)
 
 **Việc:** chủ xem trang trên prod: "thừa khoảng trống nhiều quá, cần to rõ dễ nhìn mà gọn gàng, đừng nhiều chữ, chữ thông tin cần thiết
