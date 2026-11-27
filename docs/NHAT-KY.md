@@ -3,6 +3,50 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-28 — Lead: gộp + deploy trang chi tiết người chơi, đợt B2 (cấm chơi từng game, V542)
+
+**Soát lúc gộp** (làn XacMinhSDT `a8cdf13d`, gộp `dbc7b2e8`; nhánh đã chứa main `b419904f`, không xung đột). Hai vòng:
+- Vòng 1 (lead đọc + một vòng độc lập): không in tiền, không trừ hai lần. Tám chỗ chèn `MayPlay` khớp tham số, kiểu, cột; đều nằm trong
+  giao dịch tiền, trừ câu thu dấu sẵn sàng của Chắn (cố ý).
+  - Trái Q5: phiên slot cc30 dở (Thiên Kiếp, lượt miễn phí, respin) treo tiền khi sổ đóng socket; ván Cờ Úp dở thua vì hết giờ.
+  - Ba lỗi nhỏ: câu bàn bài so `until` bằng giờ host; `GameBanned` che cảnh báo `StrandedStack`; Chắn thu dấu sẵn sàng không bump.
+- Vòng 2: soát bản sửa (mục dưới).
+  - `Cc30Session`: chặn lệnh đã khai sau `SeatFor`; `Game` lúc đó là game của ghế; chat không bị chặn (B3 lo).
+  - Đọc cả năm `switch` `HandleAsync`. Mọi arm là hằng thuần (không `when`), nên bài vét cạn đọc đủ.
+  - Lệnh "nối tiếp" không chuyển tiền vào:
+    - `ConfirmBetsAsync` của Xì Dách chỉ kéo `closes_at` về sớm;
+    - `WalletInfo` chỉ đọc mức chơi nhanh;
+    - sẵn sàng / tự chơi lại của Cờ Úp và Chắn bị câu mở ván chặn dưới khoá.
+  - Câu thu dấu sẵn sàng mới của Chắn là một giao dịch riêng, chạy trước giao dịch giữ tiền, không lồng nhau ⇒ không tự khoá chết.
+
+**Test lúc gộp** (build cả solution `--no-incremental`, 0 lỗi, 0 cảnh báo), từng lớp, đều xanh:
+- GameHost:
+  - Cc30StakeDeclarationTests 6, Cc30RoutingTests 9, NaTraGatewayTests 12;
+  - CoUpGatewayTests 4, ChanGatewayTests 2, XiDachGatewayTests 4;
+  - PokerAofDriverTests 1, TableHostSocketTests 3.
+- Ledger: CardTableBanTests 4, ChanBanTests 1, CoUpBanTests 1, PokerBanTests 1, LiveMigrationTests 16.
+- Identity: PlayerAccountAdminTests 9.
+- Làn đã chạy trọn các bộ GameHost B2 chạm (SocketProtocolTests 223, BanCaGatewayTests 27, …). Lead không chạy lại.
+  - Hai bài đỏ ở vòng 1 là chập chờn: SocketProtocolTests chạy lại 223/223; bài laser Bắn Cá xanh khi chạy riêng, main cũng ~1 phút mỗi bài.
+
+**Deploy** (chủ duyệt "Deploy ngay", ~06:30 VN):
+- V542 áp 23:34Z.
+- Mọi container chạy `a8cdf13d` (commit `dbc7b2e8`); dò PASS 60.
+
+**Kiểm prod:**
+- `admin_ban_games`, `admin_lift_game_bans`: chủ `player_admin`, SECURITY DEFINER. ACL chỉ `player_admin`, `backoffice_app`: `platform_app`
+  không EXECUTE, PUBLIC không.
+- `player_admin` không LOGIN, không super, 0 thành viên hai chiều.
+- 0 dòng `identity.player_restriction` (chưa ai bị cấm).
+- Mốc EF mới nhất `20261127122000_PlayerGameBan`.
+- Đối soát 23:35Z sạch. Log game host / worker 10 phút: 0 lỗi.
+
+**Đánh đổi đã chấp nhận** (§4.5, §4.6):
+- Người bị cấm vẫn vào sảnh 5 game khai `Stakes` và xem bàn; lệnh ngồi / quay / cược bị "bảo trì".
+- Cổng C# vẫn có độ trễ ≤ 2 s của ảnh chụp host khi mất sự kiện. Chỗ đọc lại trong giao dịch tiền (bàn bài, Poker AOF, Cờ Úp, Chắn) thì không.
+
+**Tiếp:** B3 (cấm chat).
+
 ## 2026-11-28 — Đợt B2 sau soát của lead: game cc30 khai lệnh mở tiền; đồng hồ, thứ tự lỗi, bump của Chắn; chờ lead gộp
 
 **Việc:** lead soát đối kháng B2 (một vòng độc lập + lead đọc), không thấy in tiền / trừ hai lần. Tìm ra 2 chỗ trái Q5 và 3 lỗi nhỏ, sửa cả
