@@ -3,6 +3,30 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-27 — Lead: gộp + deploy trang chi tiết người chơi, đợt A (chỉ xem, V540)
+
+**Soát lúc gộp** (làn XacMinhSDT `ad9bbb75`, gộp `26c24f5e`):
+- V540: 9 hàm SECURITY DEFINER của `admin_board_reader` (EXECUTE chỉ `backoffice_app`), quyền theo cột, `game.admin_reference_game` không ai
+  gọi thẳng được.
+- `CREATE INDEX` không CONCURRENTLY trên `audit.event`: prod 282 dòng / 120 kB ⇒ khoá một thoáng.
+- Xung đột lúc gộp (CLAUDE.md, NHAT-KY, 7 chỗ trong `LiveMigrationTests` — làn Banner nối V530/V531 cùng đuôi):
+  - giữ cả hai bên;
+  - với danh sách migration, script gộp chỉ nhận khi hai bên khác đúng phần nối đuôi; thứ tự theo mốc EF.
+
+**Test lúc gộp:**
+- build `--no-incremental`: 0 cảnh báo.
+- LiveMigrationTests + LedgerBypassTests: 34/34. PlayerDetailAdminTests: 3/3. Admin: 30/30. Architecture: 81/81. SPA build sạch.
+
+**Deploy** (chủ duyệt "Deploy ngay"):
+- V540 áp 15:26Z. Mọi container chạy `26c24f5e`; dò PASS 60.
+
+**Kiểm prod:**
+- Hàm: chủ `admin_board_reader`; `backoffice_app` EXECUTE có, `platform_app` không. Có `ix_audit_event_target`.
+- `/api/admin/players/1/detail` không phiên: 401. Log admin 10 phút: 0 lỗi. Đối soát 15:27Z: sạch.
+
+**Kế:** đợt B1 (khoá / mở có hạn, đăng xuất cưỡng bức, đặt lại mật khẩu, đổi tên, đóng vĩnh viễn; quét 30 s bốn sổ socket; Bắn Cá kiểm
+phiên trong lô bắn — đường tiền, soát 2 vòng).
+
 ## 2026-11-27 — Trang chi tiết người chơi, đợt A (xem): V540 + trang SPA; chờ lead gộp
 
 **Việc:** chủ duyệt kế hoạch `THIET-KE-CHI-TIET-NGUOI-CHOI.md` và chốt cả 11 câu (§9.0). Đợt A là trang chỉ đọc, mở từ Quản lý ›
