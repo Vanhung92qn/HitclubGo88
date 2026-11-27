@@ -42,15 +42,24 @@ public enum PlayerAccountOutcome
     /// <summary>A closing for good the admin did not confirm by typing the account's username.</summary>
     BadConfirm,
 
-    /// <summary>A ban or a lift naming no game, more than <see cref="PlayerAccountAdmin.MostGames"/>, or an id not above 0 (part B2).</summary>
+    /// <summary>
+    /// A ban or a lift naming no game, more than <see cref="PlayerAccountAdmin.MostGames"/>, or an id not above 0 (part B2); a chat ban
+    /// both everywhere and of games, or neither (part B3).
+    /// </summary>
     BadGames,
 
-    /// <summary>A lift of games the person is not banned from: nothing to lift.</summary>
+    /// <summary>A lift of games (or of the chat everywhere) the person is not banned from: nothing to lift.</summary>
     NotBanned,
 }
 
+/// <summary>
+/// Where a chat ban reaches (part B3, the owner's Q6a): every game — one row, its game_id NULL — or the games named, one row each. A lift may
+/// name both: the everywhere row and some games' rows.
+/// </summary>
+public sealed record ChatScope(bool Everywhere, IReadOnlyCollection<short>? Games);
+
 /// <param name="Password">A new password, the one time it is shown (never stored, logged or audited).</param>
-/// <param name="Games">The games a ban or a lift changed (part B2).</param>
+/// <param name="Games">The rows a ban or a lift of games or of chat changed (parts B2, B3).</param>
 public sealed record PlayerAccountResult(
     PlayerAccountOutcome Outcome, long? RestrictionId = null, int EndedLogins = 0, string? Password = null, int Games = 0);
 
@@ -193,6 +202,46 @@ public sealed partial class PlayerAccountAdmin(
             named => new JsonObject { ["games"] = new JsonArray([.. named.Select(game => JsonValue.Create(game))]) },
             cancellationToken);
 
+    /// <summary>
+    /// Closes a person's chat (part B3, §5; the owner's Q6): everywhere, or in the games named, until a time or for good; a chat ban in force
+    /// of the same reach replaced. A line of chat, an emotion, Aviator's brag are refused at the game hosts' six gates; a tip is not. Told
+    /// after COMMIT (player.restricted); lost, the hosts' two-second read finds it.
+    /// </summary>
+    public Task<PlayerAccountResult> BanChatAsync(
+        long playerId, ChatScope? scope, DateTimeOffset? until, string? reason, long actor, IPAddress? ip, CancellationToken cancellationToken)
+    {
+        if (scope is null || (scope.Everywhere ? scope.Games is { Count: > 0 } : Games(scope.Games) is null))
+        {
+            return Task.FromResult(new PlayerAccountResult(PlayerAccountOutcome.BadGames));
+        }
+
+        var named = scope.Everywhere ? [] : Games(scope.Games)!;
+        return RestrictAsync(
+            playerId, reason, "player.chat.ban", actor, ip,
+            "SELECT cardinality(identity.admin_ban_chat($1, $2, $3, $4, $5, $6))",
+            why => [Bigint(playerId), Boolean(scope.Everywhere), Smallints(named), Instant(until), Text(why), Bigint(actor)],
+            () => new JsonObject { ["everywhere"] = scope.Everywhere, ["games"] = GameArray(named), ["until"] = until },
+            cancellationToken);
+    }
+
+    /// <summary>Lifts the person's chat bans: the everywhere one and/or those of these games; <see cref="PlayerAccountOutcome.NotBanned"/> when none was there.</summary>
+    public Task<PlayerAccountResult> LiftChatBansAsync(
+        long playerId, ChatScope? scope, string? reason, long actor, IPAddress? ip, CancellationToken cancellationToken)
+    {
+        var named = scope?.Games is { Count: > 0 } games ? Games(games) : [];
+        if (scope is null || named is null || (!scope.Everywhere && named.Length == 0))
+        {
+            return Task.FromResult(new PlayerAccountResult(PlayerAccountOutcome.BadGames));
+        }
+
+        return RestrictAsync(
+            playerId, reason, "player.chat.lift", actor, ip,
+            "SELECT identity.admin_lift_chat_bans($1, $2, $3, $4, $5)",
+            why => [Bigint(playerId), Boolean(scope.Everywhere), Smallints(named), Text(why), Bigint(actor)],
+            () => new JsonObject { ["everywhere"] = scope.Everywhere, ["games"] = GameArray(named) },
+            cancellationToken);
+    }
+
     /// <summary>The games named, distinct and sorted: 1 to <see cref="MostGames"/>, each above 0; or null.</summary>
     public static short[]? Games(IReadOnlyCollection<short>? games) =>
         games is { Count: > 0 and <= MostGames } && games.All(game => game > 0) && games.Distinct().Count() == games.Count ? [.. games.Order()] : null;
@@ -294,8 +343,8 @@ public sealed partial class PlayerAccountAdmin(
         return new PlayerAccountResult(PlayerAccountOutcome.Done, made, ended.Length);
     }
 
-    /// <summary>A ban or a lift of games: the function, its audit row, COMMIT, then player.restricted.</summary>
-    private async Task<PlayerAccountResult> GamesAsync(
+    /// <summary>A ban or a lift of games: the games checked, then <see cref="RestrictAsync"/>.</summary>
+    private Task<PlayerAccountResult> GamesAsync(
         long playerId,
         IReadOnlyCollection<short>? games,
         string? reason,
@@ -305,16 +354,29 @@ public sealed partial class PlayerAccountAdmin(
         string sql,
         Func<short[], string, NpgsqlParameter[]> parameters,
         Func<short[], JsonObject> detail,
+        CancellationToken cancellationToken) =>
+        Games(games) is not { } named
+            ? Task.FromResult(new PlayerAccountResult(PlayerAccountOutcome.BadGames))
+            : RestrictAsync(playerId, reason, action, actor, ip, sql, why => parameters(named, why), () => detail(named), cancellationToken);
+
+    /// <summary>
+    /// A ban or a lift of games or of chat: the function, its audit row, COMMIT, then player.restricted. The function answers how many rows
+    /// it changed; 0 is only a lift's, of nothing (<see cref="PlayerAccountOutcome.NotBanned"/>, nothing written).
+    /// </summary>
+    private async Task<PlayerAccountResult> RestrictAsync(
+        long playerId,
+        string? reason,
+        string action,
+        long actor,
+        IPAddress? ip,
+        string sql,
+        Func<string, NpgsqlParameter[]> parameters,
+        Func<JsonObject> detail,
         CancellationToken cancellationToken)
     {
         if (Reason(reason) is not { } why)
         {
             return new PlayerAccountResult(PlayerAccountOutcome.BadReason);
-        }
-
-        if (Games(games) is not { } named)
-        {
-            return new PlayerAccountResult(PlayerAccountOutcome.BadGames);
         }
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
@@ -323,7 +385,7 @@ public sealed partial class PlayerAccountAdmin(
         try
         {
             await using var write = new NpgsqlCommand(sql, connection, transaction);
-            write.Parameters.AddRange(parameters(named, why));
+            write.Parameters.AddRange(parameters(why));
             changed = Convert.ToInt32(await write.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false), System.Globalization.CultureInfo.InvariantCulture);
         }
         catch (PostgresException ex) when (OutcomeOf(ex) is { } refused)
@@ -339,7 +401,7 @@ public sealed partial class PlayerAccountAdmin(
             return new PlayerAccountResult(PlayerAccountOutcome.NotBanned);
         }
 
-        var audit = detail(named);
+        var audit = detail();
         audit["changed"] = changed;
         audit["reason"] = why;
         await BackofficeAudit.WriteAsync(connection, transaction, actor, action, Target(playerId), Detail(audit), ip, cancellationToken).ConfigureAwait(false);
@@ -387,6 +449,10 @@ public sealed partial class PlayerAccountAdmin(
     private static NpgsqlParameter Text(string value) => new() { Value = value, NpgsqlDbType = NpgsqlDbType.Text };
 
     private static NpgsqlParameter Smallints(short[] values) => new() { Value = values, NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint };
+
+    private static NpgsqlParameter Boolean(bool value) => new() { Value = value, NpgsqlDbType = NpgsqlDbType.Boolean };
+
+    private static JsonArray GameArray(short[] games) => new([.. games.Select(game => JsonValue.Create(game))]);
 
     private static NpgsqlParameter Instant(DateTimeOffset? value) =>
         new() { Value = value.HasValue ? value.Value.ToUniversalTime() : DBNull.Value, NpgsqlDbType = NpgsqlDbType.TimestampTz };

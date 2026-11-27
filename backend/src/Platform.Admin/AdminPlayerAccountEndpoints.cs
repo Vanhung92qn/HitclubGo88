@@ -16,6 +16,8 @@ namespace Platform.Admin;
 /// <item><c>POST …/close</c> — {reason, confirm}: the account closed for good (confirm: its username, typed); its money stays.</item>
 /// <item><c>POST …/game-bans</c> — {games, until?, reason}: banned from these games (part B2, §4), until a time or for good.</item>
 /// <item><c>POST …/game-bans/lift</c> — {games, reason}: those bans lifted.</item>
+/// <item><c>POST …/chat-bans</c> — {everywhere, games, until?, reason}: chat closed everywhere or in these games (part B3, §5).</item>
+/// <item><c>POST …/chat-bans/lift</c> — {everywhere, games, reason}: the everywhere chat ban and/or those of these games lifted.</item>
 /// <item><c>GET …/restrictions</c> — its restrictions, newest first (a session).</item>
 /// </list>
 /// Refusals: 400 <c>bad_reason</c> · <c>bad_until</c> · <c>bad_name</c> · <c>bad_confirm</c> · <c>bad_games</c>; 404 <c>not_found</c>; 409 <c>closed</c> ·
@@ -32,6 +34,8 @@ public static class AdminPlayerAccountEndpoints
     public const string RestrictionsPath = "/api/admin/players/{id:long}/restrictions";
     public const string GameBansPath = "/api/admin/players/{id:long}/game-bans";
     public const string GameBansLiftPath = "/api/admin/players/{id:long}/game-bans/lift";
+    public const string ChatBansPath = "/api/admin/players/{id:long}/chat-bans";
+    public const string ChatBansLiftPath = "/api/admin/players/{id:long}/chat-bans/lift";
 
     public static WebApplication MapAdminPlayerAccountEndpoints(this WebApplication app)
     {
@@ -45,6 +49,8 @@ public static class AdminPlayerAccountEndpoints
         app.MapPost(ClosePath, CloseAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(GameBansPath, BanGamesAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(GameBansLiftPath, LiftGameBansAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(ChatBansPath, BanChatAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(ChatBansLiftPath, LiftChatBansAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(RestrictionsPath, RestrictionsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
@@ -94,6 +100,14 @@ public static class AdminPlayerAccountEndpoints
     private static Task<IResult> BanGamesAsync(long id, HttpContext http, BackofficeAuth auth, PlayerAccountAdmin accounts, CancellationToken ct) =>
         WriteAsync<GameBanRequest>(http, auth, (request, session) =>
             accounts.BanGamesAsync(id, request.Games, request.Until, request.Reason, session.Principal.UserId, http.Connection.RemoteIpAddress, ct), ct);
+
+    private static Task<IResult> BanChatAsync(long id, HttpContext http, BackofficeAuth auth, PlayerAccountAdmin accounts, CancellationToken ct) =>
+        WriteAsync<ChatBanRequest>(http, auth, (request, session) =>
+            accounts.BanChatAsync(id, new ChatScope(request.Everywhere, request.Games), request.Until, request.Reason, session.Principal.UserId, http.Connection.RemoteIpAddress, ct), ct);
+
+    private static Task<IResult> LiftChatBansAsync(long id, HttpContext http, BackofficeAuth auth, PlayerAccountAdmin accounts, CancellationToken ct) =>
+        WriteAsync<ChatLiftRequest>(http, auth, (request, session) =>
+            accounts.LiftChatBansAsync(id, new ChatScope(request.Everywhere, request.Games), request.Reason, session.Principal.UserId, http.Connection.RemoteIpAddress, ct), ct);
 
     private static Task<IResult> LiftGameBansAsync(long id, HttpContext http, BackofficeAuth auth, PlayerAccountAdmin accounts, CancellationToken ct) =>
         WriteAsync<GameLiftRequest>(http, auth, (request, session) =>
@@ -173,6 +187,12 @@ public static class AdminPlayerAccountEndpoints
     public sealed record GameBanRequest(short[]? Games, string? Reason, DateTimeOffset? Until);
 
     public sealed record GameLiftRequest(short[]? Games, string? Reason);
+
+    /// <summary>A chat ban (part B3): everywhere (no game), or the games named.</summary>
+    public sealed record ChatBanRequest(bool Everywhere, short[]? Games, string? Reason, DateTimeOffset? Until);
+
+    /// <summary>A lift of chat bans: the everywhere one and/or those of the games named.</summary>
+    public sealed record ChatLiftRequest(bool Everywhere, short[]? Games, string? Reason);
 
     /// <summary>password: only for a new password, this once. games: how many a ban or a lift changed.</summary>
     public sealed record AccountResponse(long? RestrictionId, int EndedLogins, string? Password, int Games);
