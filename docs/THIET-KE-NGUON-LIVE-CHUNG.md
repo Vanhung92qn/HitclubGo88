@@ -1,7 +1,7 @@
 # Thiết kế: một nguồn Live cho nhiều server
 
 > **Trạng thái: chủ dự án chốt §7 ngày 2026-11-28 (Q1–Q4 chọn đề xuất, Q5 theo mặc định).** Giao làn Lõi Live 28/11 (nhánh `live/relay`).
-> Bước 1 (kiểm kê, §8) xong 28/11, chờ lead duyệt danh sách ô v1 và các câu ở §8.5 trước khi viết mã bước 2.
+> Bước 1 (kiểm kê, §8) xong 28/11; lead chốt §8.5 cùng ngày. Bước 2 (dấu thay đổi ở nguồn, §9) xong 29/11, chờ lead soát.
 > Lead soạn 2026-11-28 theo yêu cầu của chủ dự án: "sau này nhân nhiều bản, setup nhiều server, chỉ cần MỘT server cào live".
 
 ## 0. Mục tiêu
@@ -212,11 +212,12 @@ Tên ô viết theo đúng tên cột (snake_case), khai báo tường minh. Ch�
 | Phần | Ô |
 |---|---|
 | phong bì | `after` (con trỏ đã gửi lên), `next` (con trỏ mới), `source_time` (`clock_timestamp()` của nguồn), `system_identifier`, `full` (đồng bộ đầy đủ) |
+| mọi dòng (thêm ở bước 2, theo Q-R1) | `written_xid` của nguồn. Server nhận giữ nó theo từng dòng và chỉ áp dòng có số lớn hơn số đã áp. `null` = dòng ghi trước V550, chỉ có ở lần đọc đầy đủ |
 | `live_round` | `game_id` `session_id` `phase` `bet_open_at` `bet_close_at` `time_bet` `first_seen_at` `dealer_name` `round_key` `is_jackpot` `jackpot_amount` `jackpot_amount_at_result` `jackpot_accumulation` `jackpot_amount_minor` `jackpot_raw` `locked_at` `lightning` `result_raw` `result` `bet_type_result` `result_at` `result_recorded_at` |
 | `live_video_token` | `game_id` `provider` `stream_name` `token` `obtained_at` `renew_at` `expires_at` `player_page` `player_page_nosound` |
 | `volta_match` | `game_id` `event_id` `home` `away` `home_logo` `away_logo` `starts_at` `finishes_at` `video_link` `hash` `result_code` `head_to_head` |
 | `volta_feed` | `game_id` `video_base` `last_frame_at` `jackpot_amount` `jackpot_slots` `jackpot_won` `jackpot_seen_at` |
-| **ngoài hợp đồng** | `updated_at`, `written_xid`, `volta_match.first_seen_at` (của chính server nhận), `live_round_conflict` (§8.5 Q-R4), `live_token_vault` |
+| **ngoài hợp đồng** | `updated_at`, `volta_match.first_seen_at` (của chính server nhận), `live_round_conflict` (§8.5 Q-R4), `live_token_vault` |
 
 Bốn ô không ai đọc (`result`, `bet_type_result`, `round_key`, `jackpot_accumulation`) vẫn được chuyển. Lý do: cửa ghi nhận chúng làm tham số, nên ván ở nhận giữ đủ bộ ô ghi-một-lần của trigger V451. Một lần nguồn sửa dạng một ô (như V354 đã làm) cũng nhờ vậy mà lộ ra thành xung đột ở nhận, thay vì trôi qua im lặng.
 
@@ -295,3 +296,86 @@ Bốn ô không ai đọc (`result`, `bet_type_result`, `round_key`, `jackpot_ac
 - Cửa Mở viết lại `updated_at` mỗi khung 101 (`LiveRoundStore.cs:122-130`). `volta_feed` viết lại mỗi khung.
 - Có `written_xid` thì mỗi giây relay gửi lại khoảng 13 dòng đang mở và 2 dòng Volta.
 - Nhỏ, không cần chặn. Nếu muốn, có thể bỏ qua dòng không đổi (`IS DISTINCT FROM`).
+
+## 9. Bước 2 — dấu thay đổi ở nguồn (Lõi Live 2026-11-28, nhánh `live/relay`)
+
+### 9.1 Đã làm
+
+- **V550:** `written_xid xid8` cho `live_round`, `live_video_token`, `volta_match`, `volta_feed`. Cột thêm không có giá trị mặc định, nên
+  không viết lại bảng; dòng ghi trước V550 để null. Mỗi bảng có trigger `BEFORE INSERT OR UPDATE` đặt
+  `NEW.written_xid := pg_current_xact_id()` (`game.live_relay_stamp_written_xid`). `volta_match` có chỉ mục riêng.
+- **V551:** chỉ mục `game.ix_live_round_written_xid`, dựng `CONCURRENTLY` (như V507/V508), không chạy trong giao dịch.
+- **`LiveRelaySource.ReadAsync(after)`:** đọc thay đổi trong một giao dịch REPEATABLE READ, READ ONLY.
+  - Câu đầu tiên chụp snapshot. Con trỏ trả về chính là snapshot đó, và bốn bảng được đọc trong nó.
+  - Đọc đầy đủ khi: không có con trỏ; `system_identifier` khác; hoặc `xmax` của con trỏ lớn hơn `xmax` hiện tại (lịch sử khác).
+    Lần đọc đầy đủ lấy 200 ván mới nhất mỗi game, 60 trận mỗi game Volta, mọi vé và mọi dòng `volta_feed`.
+  - Lần đọc nào trả hơn 1.000 dòng thì ghi một dòng log (Q-R1).
+- **Hợp đồng v1 bằng C#:** `LiveRelayChanges`, `LiveRelayRound`, `LiveRelayVideoToken`, `LiveRelayVoltaMatch`, `LiveRelayVoltaFeed`.
+  Tên ô khai báo tường minh. Mỗi dòng mang `written_xid`. Con trỏ là `LiveRelayCursor`, trên dây viết `<system_identifier>/<snapshot>`.
+
+### 9.2 Hai chỗ khác với §2.1 và Q-R1, cần lead xác nhận
+
+**(a) Con trỏ là cả snapshot, không chỉ xmin.**
+
+- Dòng mới = dòng có `written_xid ≥ xmin của snapshot trước` VÀ `NOT pg_visible_in_snapshot(written_xid, snapshot trước)`.
+- Mỗi lần ghi đã commit được giao **đúng một lần**: ở lần đọc đầu tiên mà snapshot thấy được người ghi. Chứng minh ngắn:
+  - Người ghi X không thấy được ở snapshot trước ⇒ X còn chạy hoặc chưa bắt đầu lúc đó ⇒ X ≥ xmin của nó.
+  - Một bản ghi đè Y mới hơn cũng không thể thấy được ở snapshot trước, vì Y phải chờ X commit.
+- So với cách "con trỏ = xmin, chấp nhận gửi lại":
+  - Không gửi lại.
+  - Long-poll không bị đánh thức mãi bởi những dòng đã giao.
+  - Một giao dịch ghi dài ở đâu đó trong cụm không làm chậm dòng của người khác.
+- Ba điều bắt buộc của lead vẫn giữ: cùng một snapshot; nhận giữ `written_xid` từng dòng (bước 4); log khi vượt N dòng.
+
+**(b) Dấu do trigger `BEFORE` của bảng đặt, không phải mỗi câu ghi tự `SET` rồi trigger khẳng định.**
+
+- Lý do: `deploy/scripts/rollout.sh:5-8` chạy migrator MỘT MÌNH trong khi api và worker CŨ vẫn chạy cho tới khi migrator xong. Câu ghi
+  của mã cũ không đặt dấu, nên trigger khẳng định sẽ từ chối mọi nhánh UPDATE của worker cũ suốt thời gian đó.
+- Thời gian đó có thể dài, vì V551 dựng `CONCURRENTLY` phải chờ snapshot đối soát (~65 s trên prod). Hậu quả: kết quả, khoá, hũ, vé video
+  của cả 13 game không ghi được, và ván ta huỷ-hoàn hàng loạt.
+- CLAUDE.md §3.3 cho trigger `BEFORE` "tính/kiểm `NEW`", miễn không có tác dụng phụ. Đặt dấu là tính `NEW`, không phải nghiệp vụ.
+- Lợi thêm: không người ghi nào quên được (mã cũ, mã mới, migration, `psql`); không phải sửa câu ghi hay bài test nào.
+- Một ngoại lệ: câu ghi tay chạy với `session_replication_role = replica` thì trigger không chạy (`docs/VAN-HANH.md`).
+
+### 9.3 Kiểm
+
+Trên PG thật (pg-test 18.6), qua vai runtime:
+
+| Lớp | Kết quả |
+|---|---|
+| `LiveRelaySourceTests` (mới) | 6/6 |
+| `Live` | 99/100. Bài đỏ duy nhất là `LiveMonitorReaderTests…no_definer_function`, **đỏ sẵn trên main**: V503 thêm `pg_stat_statements`, view của nó cho PUBLIC đọc, mà bài chưa được sửa theo. Không do làn này |
+| `Live.Money` | 130/130 |
+| `Volta` | 47/47 |
+| `DataRetentionTests` | 14/14 |
+| `LiveMigrationTests` | 16/16 (V550 và V551 thêm vào 6 danh sách) |
+| GameHost: `LiveRelayDepthTests`, `LiveRoundDriverTests` | 1/1, 13/13 |
+| Build cả solution | 0 lỗi, 0 cảnh báo |
+
+Các bài mới kiểm:
+
+- Hai người ghi đua: người lấy số nhỏ commit SAU người lấy số lớn, vẫn được giao ở lần đọc kế. Không dòng nào giao hai lần; dòng ghi lại thì
+  được giao lại kèm người ghi mới.
+- Từng cửa ghi của bốn bảng đều được giao đúng ở lần đọc kế.
+- Câu ghi không đặt dấu, hoặc cố đặt số khác, vẫn mang đúng số giao dịch của nó.
+- Lần đọc đầy đủ: 200 ván mới nhất mỗi game; con trỏ của cụm khác hoặc từ tương lai ⇒ đọc đầy đủ.
+- Đọc con trỏ từ dạng trên dây; tên ô của hợp đồng.
+
+Đột biến (khôi phục có kiểm băm; build lại `--no-incremental` sau đó, 6/6 xanh), cả bảy đều ĐỎ:
+
+- M1 mốc nước cao (kiểu sequence: dưới người ghi mới nhất đã thấy thì coi như đã giao);
+- M2 bỏ dấu trên `live_round`;
+- M3 bỏ dấu trên `volta_feed`;
+- M4 chỉ đóng dấu lúc INSERT;
+- M4b để người ghi tự chọn dấu;
+- M5 con trỏ của cụm khác bị coi như của cụm này;
+- M6 một ô đặt tên theo quy ước tự động thay vì theo cột.
+
+Không đột biến riêng "đọc theo `updated_at`": đó là cùng một kiểu lỗi mốc nước cao với M1. Giá trị `now()` lấy từ lúc giao dịch bắt đầu, nên bài
+đua bắt được nó y như bắt sequence.
+
+### 9.4 Ghi lại, ngoài phạm vi
+
+- Từ V551, cột `written_xid` có chỉ mục, nên UPDATE của `live_round` không còn là HOT update. Khoảng 13 dòng/giây, mỗi lần ghi thêm một mục
+  chỉ mục. Không đáng kể.
+- Cửa Mở viết lại dòng ở mỗi khung (Q-R9), nên mỗi giây relay giao lại các dòng đang mở. Không sửa trong làn này.

@@ -3,6 +3,29 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-29 — Lõi Live: relay bước 2 — dấu thay đổi ở nguồn (V550, V551, `LiveRelaySource`) — nhánh `live/relay`
+
+- **Việc:**
+  - Bốn bảng relay chuyển (`live_round`, `live_video_token`, `volta_match`, `volta_feed`) có cột `written_xid xid8`. Trigger `BEFORE` của
+    từng bảng đặt cột này bằng số giao dịch của câu ghi (V550). `live_round` có chỉ mục dựng `CONCURRENTLY` (V551).
+  - `LiveRelaySource` đọc "cái gì mới từ con trỏ" trong một snapshot REPEATABLE READ. Hợp đồng v1 viết bằng bản ghi C#, tên ô khai báo
+    tường minh.
+  - Không đổi tiền, không đổi luật. Feed của prod vẫn gọi đúng các cửa cũ, không sửa câu ghi nào.
+- **Tệp chính:** `Persistence/Sql/V550_live_relay_written_xid.sql`, `V551_live_relay_round_index.sql`, `Games/Live/Relay/LiveRelaySource.cs`,
+  `LiveRelayContract.cs`; bài `Live/Relay/LiveRelaySourceTests.cs`, `GameHost.Tests/LiveRelayDepthTests.cs`.
+- **Hai chỗ khác với cách đã chốt (THIET-KE-NGUON-LIVE-CHUNG §9.2), chờ lead xác nhận:**
+  - Con trỏ là cả snapshot. Dòng mới = người ghi chưa thấy được trong snapshot trước. Mỗi lần ghi được giao đúng một lần; không gửi lại.
+  - Dấu do trigger đặt, không phải mỗi câu ghi tự đặt rồi trigger khẳng định. Lý do: migrator chạy một mình trong khi worker CŨ vẫn chạy
+    (`rollout.sh:5-8`), và V551 có thể phải chờ snapshot đối soát. Trigger khẳng định sẽ từ chối mọi UPDATE của worker cũ suốt lúc đó, tức
+    không ghi được kết quả của cả 13 game.
+- **Kiểm:** PG thật. LiveRelaySource 6/6; `Live` 99/100; `Live.Money` 130/130; `Volta` 47/47; DataRetention 14/14; LiveMigration 16/16;
+  GameHost 1/1 và 13/13; build 0 cảnh báo. Đột biến M1–M6 (7 phép) đều ĐỎ. Chi tiết ở §9.3.
+- **Cạm bẫy:**
+  - `LiveMonitorReaderTests…no_definer_function` đỏ sẵn trên main từ V503 (`public.pg_stat_statements` cho PUBLIC đọc). Đã báo lead, không sửa.
+  - Câu ghi tay chạy với `session_replication_role = replica` không được đóng dấu, nên relay không bao giờ giao thay đổi đó (`VAN-HANH.md`).
+  - Bài `LiveFakeFeedTests.A_whole_fake_round…` đỏ một lần khi chạy cả namespace (đo đồng hồ thật ≥ 1 s), xanh 5/5 khi chạy riêng và xanh ở
+    lần chạy lại namespace.
+
 ## 2026-11-28 — Lõi Live: relay "một nguồn Live cho nhiều server", bước 1 (kiểm kê, chỉ đọc) — nhánh `live/relay`
 
 - **Việc:** kiểm kê mọi chỗ ghi và mọi chỗ đọc 4 bảng relay chuyển (`live_round` cùng xung đột, `live_video_token`, `volta_match`,

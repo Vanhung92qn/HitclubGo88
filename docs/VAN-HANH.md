@@ -432,6 +432,13 @@ Người vận hành thấy gì:
     thoát 2 — mọi loại ván vẫn nén). Không dựng tay bằng `CREATE INDEX` thường (khoá ghi cả bảng: game đứng).
   - Kiểm (chỉ đọc): `SELECT c.relname, i.indisvalid, i.indisready FROM pg_index AS i JOIN pg_class AS c ON c.oid = i.indexrelid WHERE
     c.relname IN ('ix_card_seat_table', 'ix_card_round_table');` — đúng hai dòng, cả hai `t t`.
+- **V551 (relay, 2026-11-28) là migration thứ ba không chạy trong giao dịch.** Nó dựng `game.ix_live_round_written_xid` bằng `CREATE INDEX
+  CONCURRENTLY`, cùng cách và cùng hành vi nhường như V507/V508 ở trên. Trong lúc chờ, chỉ mục INVALID vô hại: feed vẫn ghi, game vẫn
+  chạy; chỉ cổng relay (bước 3) đọc chậm hơn. Kiểm như trên với tên `ix_live_round_written_xid`.
+- **Từ V550, mọi câu ghi vào `game.live_round`, `game.live_video_token`, `game.volta_match`, `game.volta_feed` tự mang dấu `written_xid`**
+  (số giao dịch của câu ghi, do trigger `BEFORE` của bảng đặt — kể cả câu ghi tay bằng `psql`). Relay giao dòng đó cho server nhận ở lần
+  đọc kế (`docs/THIET-KE-NGUON-LIVE-CHUNG.md` §9). **Đừng ghi tay các bảng này với `session_replication_role = replica`:** trigger không
+  chạy, dòng không có dấu mới, và relay không bao giờ giao thay đổi đó. Xoá không cần dấu: mỗi server tự dọn.
 
 `lock_timeout` chỉ chặn thời gian **chờ** khoá, không chặn thời gian **giữ** khoá. Hai quy tắc khi viết migration:
 - **Tương thích ngược với bản đang chạy.** Bản cũ phục vụ suốt lúc migration chạy và cả sau đó: tới khi đổi màu xong —
