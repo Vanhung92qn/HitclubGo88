@@ -70,6 +70,71 @@ Mục mới nhất ở trên cùng.
   - Feed C5 chỉ cần `Live:Enabled` là chạy; compose ghi cứng các khoá Volta, seed, proxy cho worker (Q-R5).
   - `LiveSunwinPopRecorder` và việc dọn `volta_match` phải chạy cả ở chế độ Relay (Q-R6).
 - **Chờ:** lead chốt Q-R1 đến Q-R9 trước khi viết mã bước 2.
+## 2026-11-29 — Lead: gộp V516 (thu quyền PUBLIC của pg_stat_statements); seam 1 revision 4 (`SeatHoldFault.GameBanned`)
+
+**V516** (làn Vòng đời dữ liệu `4ee67d36`, gộp `85208db1`; chưa deploy):
+- V503 để PUBLIC đọc 2 view và gọi được 2 hàm của `pg_stat_statements`. Hậu quả: mọi vai, kể cả runtime và vai chỉ-đọc của monitor, đọc được
+  số liệu câu lệnh của cả cụm, và `LiveMonitorReaderTests` đỏ trên main.
+- V516 thu quyền PUBLIC trên mọi thành phần của extension (tìm qua `pg_depend`) và tự từ chối commit nếu PUBLIC còn giữ gì.
+- Soát: mốc EF `20261125116000` nằm trong dải của làn, không trùng.
+
+**Seam 1 revision 4** (`TableStoreContract.frozen.txt`):
+- Đợt B2 (cấm game, `dbc7b2e8`) thêm `SeatHoldFault.GameBanned = 5` vào `TableStoreContract.cs` nhưng không cập nhật tệp đông cứng. Lead gộp
+  B2 mà không chạy `Platform.Architecture.Tests`, nên `FrozenSeamsTests` đỏ trên main từ đó (làn Vòng đời dữ liệu phát hiện).
+- Lead chấp nhận thay đổi: chỉ thêm một giá trị enum, mã cũ không đổi nghĩa. Tệp đông cứng ghi revision 4. Các làn game bài đều đã xong
+  hoặc đang nghỉ; khi có làn mới dựng trên seam thì báo.
+- **Bài học cho lead:** lúc gộp một đợt có sửa tệp seam (`Platform.Infrastructure/Tables/TableStoreContract.cs`, `TableGame`, `RoomGateway`),
+  phải chạy `Platform.Architecture.Tests` (không cần DB, vài giây).
+
+**Test lúc gộp** (build cả solution `--no-incremental`, 0 lỗi, 0 cảnh báo): Architecture 81/81, StatementStatisticsTests 3/3,
+LiveMonitorReaderTests 4/4, LiveMigrationTests 16/16.
+
+## 2026-11-29 — Thống kê câu lệnh chỉ chủ DB đọc: thu quyền PUBLIC của `pg_stat_statements` (V516, lead giao); chờ lead gộp
+
+**Việc:** làn Lõi Live báo `LiveMonitorReaderTests.It_may_read_the_round_mirror_and_nothing_else_and_run_no_definer_function` đỏ trên
+main. Vai `live_monitor_reader` đọc được thêm `public.pg_stat_statements`. Gốc ở V503: `CREATE EXTENSION pg_stat_statements` giữ quyền
+mặc định của extension. PUBLIC được `SELECT` hai view (`pg_stat_statements`, `pg_stat_statements_info`) và `EXECUTE` hàm dưới chúng
+(`pg_stat_statements(boolean)`, `pg_stat_statements_info()`). Vì thế mọi vai, kể cả runtime, đọc được số lần gọi, thời gian, số dòng,
+buffer của mọi câu trong cả cụm; chữ câu của vai khác bị ẩn, con số thì không. Từ V503 VAN-HANH đã ghi sai "không vai trò runtime nào
+đọc được". Hàm `pg_stat_statements_reset` vốn không cho PUBLIC. Lead cấp V516, EF `20261125116000`.
+
+**Tệp:**
+- `V516_statement_statistics_private.sql` + migration `StatementStatisticsPrivate`;
+- `StatementStatisticsTests` (2 bài mới), `LiveMigrationTests` (hằng + 6 danh sách);
+- docs: VAN-HANH §6.1, THIET-KE §12 bước 8, dòng thuật ngữ `pg_stat_statements` trong `CLAUDE.md`.
+
+**Đổi gì:** không tiền. Thu mọi quyền PUBLIC trên mọi view và hàm của extension. Danh sách lấy theo `pg_depend`, không ghi cứng chữ ký:
+bản extension đổi thì chữ ký hàm đổi. Không cấp cho ai: chủ DB là superuser, đọc qua `psql -U platform_owner` như trước. Khối thứ hai
+của migration từ chối commit nếu PUBLIC còn giữ gì, hoặc không thấy view/hàm nào để xét.
+
+**Kiểm:**
+- `StatementStatisticsTests` + `LiveMonitorReaderTests` + `LiveMigrationTests`: 23/23;
+- bài mới: PUBLIC không giữ gì trên 2 view và ≥ 3 hàm (bài đòi thấy đúng 2 view và ≥ 3 hàm); mọi mục ACL là của chủ. Đăng nhập bằng
+  `platform_app` và `live_monitor_reader`: 4 câu đọc (2 view, 2 hàm) đều 42501;
+- đột biến (bộ chạy `scratchpad/mutate_v516.py`, phiên 8dd3307e; build `--no-incremental`, khôi phục ghi tệp mới):
+  - V516 không làm gì ⇒ 3 bài đỏ: bài của Lõi Live và 2 bài mới;
+  - chỉ thu quyền hai view (như cách đầu tiên được hỏi) ⇒ 2 bài mới đỏ: `platform_app` gọi `pg_stat_statements(true)` qua được kiểm quyền,
+    tới lỗi 55000 "must be loaded" — trên prod là đọc được;
+  - bỏ REVOKE, giữ khối kiểm ⇒ migration tự từ chối: "PUBLIC still holds privileges on pg_stat_statements, pg_stat_statements(boolean),
+    pg_stat_statements_info, pg_stat_statements_info()", 7/7 đỏ;
+  - khôi phục ⇒ 7/7 xanh.
+
+**Cạm bẫy:**
+- Chỉ `REVOKE` trên hai view là chưa đủ: `SELECT * FROM pg_stat_statements(true)` đọc thẳng hàm.
+- Quyền hàm trong view được xét theo người gọi, không theo chủ view. Thu `EXECUTE` không làm hỏng việc đọc của chủ DB.
+- ACL NULL của hàm nghĩa là quyền mặc định, tức `EXECUTE` cho PUBLIC. Phép kiểm phải đọc `acldefault('f', …)`, không bỏ qua dòng NULL.
+- Cụm test không nạp thư viện: vai có quyền nhận 55000, vai bị chặn nhận 42501 trước. Bài đòi đúng 42501 nên phân biệt được hai trường hợp.
+- 🔴 `ALTER EXTENSION pg_stat_statements UPDATE` (ảnh Postgres mới) chạy script của extension, cấp lại PUBLIC cho thứ nó tạo lại. Phải chạy
+  lại V516 bằng tay (VAN-HANH §6.1).
+
+**Ngoài phạm vi (báo lead, không sửa):** `Platform.Architecture.Tests` 80/81 trên main. `FrozenSeamsTests` đỏ vì
+`TableStoreContract.cs` có `SeatHoldFault.GameBanned = 5` (đợt B2 cấm chơi từng game) mà `TableStoreContract.frozen.txt` chưa có. Seam
+chỉ đổi qua lead.
+
+**Deploy:** migration chỉ thu quyền, không khoá gì mà ván đang chạy giữ. Không cần dựng lại `postgres`. Kiểm sau deploy, chạy bằng `psql -U
+platform_owner`: `SELECT has_table_privilege('platform_app', 'pg_stat_statements', 'SELECT'), has_table_privilege('live_monitor_reader',
+'pg_stat_statements', 'SELECT'), has_function_privilege('public', 'pg_stat_statements(boolean)', 'EXECUTE')` ⇒ `f|f|f`; và
+`SELECT count(*) FROM pg_stat_statements` của chủ DB vẫn ra số.
 
 ## 2026-11-28 — Lead: gộp + deploy đợt B3b (Lô Đề báo người bị khoá chat bằng dòng cảnh báo)
 
