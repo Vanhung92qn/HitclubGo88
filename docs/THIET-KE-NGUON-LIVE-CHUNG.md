@@ -405,6 +405,8 @@ Không đột biến riêng "đọc theo `updated_at`": đó là cùng một ki�
   - Vai keeper chỉ có quyền trên 3 cột của bảng, và không là thành viên của vai nào theo cả hai chiều.
   - Vai runtime chỉ được gọi hai hàm, đọc bảng, và ghi `last_seen_at`. Nó không thêm, không thu hồi, không mở lại khoá nào bằng câu ghi trực
     tiếp.
+  - Vai runtime được gọi `live_relay_add_key`, vì lệnh worker chạy bằng vai đó. Lead chấp nhận (29/11): mọi thứ relay chuyển đi, vai runtime
+    vốn đã đọc được, nên một khoá mới không lộ thêm gì.
 
 **Lệnh worker** `live-relay-key add <tên>` · `live-relay-key revoke <tên>` (`LiveRelayKeyCommand`).
 
