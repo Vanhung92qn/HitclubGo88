@@ -1,7 +1,7 @@
 # Thiết kế: một nguồn Live cho nhiều server
 
 > **Trạng thái: chủ dự án chốt §7 ngày 2026-11-28 (Q1–Q4 chọn đề xuất, Q5 theo mặc định).** Giao làn Lõi Live 28/11 (nhánh `live/relay`).
-> Bước 1 (kiểm kê, §8) xong 28/11; lead chốt §8.5 cùng ngày. Bước 2 (dấu thay đổi ở nguồn, §9) xong 29/11, lead xác nhận. Bước 3 (cổng + khoá, §10) xong 29/11, lead nhận. Bước 4 (chế độ Relay ở server nhận, §11) xong 29/11, chờ lead soát.
+> Bước 1 (kiểm kê, §8) xong 28/11; lead chốt §8.5 cùng ngày. Bước 2 (dấu thay đổi ở nguồn, §9) xong 29/11, lead xác nhận. Bước 3 (cổng + khoá, §10) xong 29/11, lead nhận. Bước 4 (chế độ Relay ở server nhận, §11) xong 29/11, lead gộp main `00524556`. Bước 5 (video ở server nhận, §12) xong 29/11 trừ phép đo phát thật (chờ vé thật từ prod); chờ lead soát.
 > Lead soạn 2026-11-28 theo yêu cầu của chủ dự án: "sau này nhân nhiều bản, setup nhiều server, chỉ cần MỘT server cào live".
 
 ## 0. Mục tiêu
@@ -619,11 +619,121 @@ Bản vá: vòng giữ khoá nhả khoá trong `finally`. Bài mới đỏ trên
 
 ### 11.4 Ghi lại, cần lead chốt ở bước 6
 
-- **`deploy/scripts/deploy.sh` ghi cứng `-f deploy/compose.yml`.** Server nhận cần thêm `-f deploy/compose.relay.yml`, nên hôm nay nó chưa
-  deploy được bằng `tools/vps.sh deploy` nguyên xi.
-  - Đề xuất: `deploy.sh` thêm override khi `/opt/platform-env/.env` có `LIVE_RELAY_URL`.
-  - Chưa sửa vì đây là kịch bản deploy của prod.
+- **`deploy/scripts/deploy.sh` ghi cứng `-f deploy/compose.yml`.** Lead chốt: thêm override khi `.env` có `LIVE_RELAY_URL`, kèm chốt chặn ở
+  máy nguồn. Đã làm ở bước 5 (§12.3).
 - Dòng `Held` chỉ đến lại khi nguồn viết lại nó. Feed viết lại dòng đang mở ở mỗi khung (Q-R9), nên ván còn mở luôn được giao lại. Một ván nguồn
   chỉ ghi một lần trong lúc đồng hồ lệch thì không bao giờ được nhận; khi đó cũng không có ván của ta trên nó (đóng khi hỏng).
 - Api của server nhận cũng gắn cổng relay. Bảng khoá của nó rỗng, nên mọi lần gọi bị 401.
 - Video ở server nhận là bước 5. Vé đã được relay sang `game.live_video_token`, nhưng chưa kiểm nó phát được trên tên miền khác.
+
+## 12. Bước 5 — video ở server nhận, và việc lead giao kèm (Lõi Live 2026-11-29, nhánh `live/relay` cắt lại từ main `00524556`)
+
+### 12.1 Video: đường vé không cần mã mới
+
+Vé video khoá theo **tên miền trang player của nhà cái**. Nó không khoá IP, không khoá tên miền nhúng trang (đo C3a.1 và V0, `THIET-KE-LIVE.md`
+§6.3). Người chơi luôn nạp trang của nhà cái trong iframe (V-B). Vì vậy vé của nguồn phát được cho người chơi của server nhận, dù server nhận ở
+tên miền nào.
+
+Kiểm mã từ đầu tới cuối, không thấy chỗ nào gắn với server nguồn:
+
+- **Api** (`LiveEndpoints.Video.cs`) chỉ đọc kho vé: vé còn mở được kết nối 30 s nữa (theo đồng hồ của server nhận), và công tắc game mở (của
+  server nhận). Trang player là URL tuyệt đối của nhà cái, ghi sẵn trong dòng vé lúc nguồn mint.
+- **Relay** chuyển `game.live_video_token` như ba bảng kia (bước 4). Vé gia hạn ở nguồn (Sunwin 2/3 của 1.800 s, C5 khoảng 200 s) tới server
+  nhận ở lần đọc kế.
+- **Client:** vá #38/#39 (`GameConfigManager.allowLiveVideo`) không nêu tên miền nào. CSP của trang người chơi lấy theo `PLATFORM_SITE_HOST`
+  (`frame-src 'self' https:`): server nhận có CSP của chính nó.
+- **Nhiều người xem chung một vé** đã là cách của nguồn hôm nay (một vé mỗi game). Mint vé mới không cắt vé đang phát.
+
+Bài mới: `A_receivers_players_are_handed_the_sources_video_tickets_and_their_renewals_and_no_log_line_carries_one`. Hai Api thật trên hai DB,
+`LiveRelayClient` thật ở giữa.
+
+- Người chơi đăng ký ở server nhận, xin `auth-stream` (305) và `stream-token` (323) ⇒ nhận đúng vé và trang player của nguồn.
+- Nguồn gia hạn ⇒ vé mới tới tay trong một lần đọc.
+- Vé chỉ còn 20 s (theo đồng hồ nhận) ⇒ không trao.
+- Không dòng log nào của nguồn, relay hay server nhận chứa vé.
+
+**Chưa đo được: phát thật.** Phép đo của plan ("client thật trên server nhận, tên miền khác, phát ≥ 1 game Sunwin + 1 game C5, đếm khung WS
+H5Live") cần vé thật của nhà cái, mà vé thật chỉ có ở prod. Làm được một trong hai cách, cả hai đều chạm prod nên chờ lead:
+
+- (a) Sau khi phần nguồn lên prod: lead cấp một khoá cho một server nhận thử cục bộ. Khoá đi thẳng vào tệp `.env` cục bộ, không qua chat.
+  Server nhận cục bộ (tên miền khác) phát 305 + một bàn C5; Playwright đếm khung H5Live. Xong thì thu hồi khoá.
+- (b) Gộp vào bước 6 (server nhận thử trên VPS mới), đo ở đó.
+
+### 12.2 Hai sửa nhỏ của bước 4 (lead soát bước 4)
+
+- **`FOR NO KEY UPDATE`** thay `FOR UPDATE` khi bộ áp giữ dòng, ở cả 4 bảng (vá cùng hình dạng). Khoá của dòng không bao giờ đổi, và
+  `FOR UPDATE` chặn `KEY SHARE` của khoá ngoại.
+  - Ví dụ cụ thể: bộ mở ván của ta chèn `live_bet_round` (khoá ngoại tới `live_round`) và sẽ phải chờ một lần ghi relay chậm.
+  - Đã xét: chỉ mục duy nhất duy nhất của `live_round` là khoá chính, và danh sách SET của cửa Mở không chạm nó. Vì vậy `ON CONFLICT DO UPDATE`
+    cũng chỉ giữ `NO KEY UPDATE`.
+  - Bài mới: một lần ghi relay chậm 3 s (trigger thử nghiệm) ⇒ ván của ta vẫn mở ngay trên ván Dealer đó, dưới 1,5 s.
+- **Lightning sai dạng ⇒ `Unwritable`.** Cửa Khoá và phép ghép kết quả ném `ArgumentException` với lightning không ở dạng một. Bộ áp giờ xét
+  `LiveLightning.TryReadLightning` (và phần kết quả trước dấu `|` không rỗng) **trước** khi ghi. Bài `Unwritable` thêm hai dòng: một dòng còn mở
+  đã khoá với `B=2`, và một dòng có kết quả với `a=0`.
+- **Thêm (cần lead xem):** vòng lặp client giờ bắt **mọi** lỗi, chỉ trừ lúc dừng, thay cho một danh sách loại lỗi.
+  - Lý do: một loại lỗi danh sách bỏ sót làm dừng cả worker (P7b, đối soát) và khởi động lại mãi trên cùng lần đọc.
+  - Mỗi dòng là một giao dịch riêng, nên đọc lại từ con trỏ đã lưu không giả định gì đã ghi.
+  - Bài mới: nguồn trả một thân thiếu danh sách dòng (`NullReferenceException`, ngoài danh sách cũ) ⇒ lần đọc đó hỏng, worker sống, lần đọc
+    kế áp dòng.
+
+### 12.3 `deploy.sh`: server nhận tự thêm override, chốt chặn ở máy nguồn
+
+- **`deploy/scripts/relay-role.sh <.env> [<thư mục monitor>]`** quyết server chạy stack nào.
+  - `.env` có dòng `LIVE_RELAY_URL=<giá trị>` (không phải chú thích, không rỗng) ⇒ in `-f deploy/compose.relay.yml`. Không có ⇒ không in gì.
+  - **Chốt chặn:** `.env` nêu nguồn mà máy có live monitor ⇒ thoát 1, "Nothing was changed".
+    - "Có live monitor" nghĩa là `/opt/live-monitor` chứa bất cứ gì ngoài thư mục `seed/` rỗng. Thư mục `seed/` rỗng thì máy nào chạy worker
+      cũng có, vì mount của worker tạo sẵn (`create_host_path`). Máy nguồn có `relogin.env`, `refresh.sh`, `seed/seed.json`.
+    - Thư mục không đọc được ⇒ cũng từ chối (không phân biệt được).
+- **`deploy.sh` và `switch.sh`** hỏi nó ngay sau khi kiểm `.env`, trước khi lấy khoá prod (thay đổi đầu tiên), rồi đưa câu trả lời vào lệnh
+  compose. `rollback` đi qua `deploy.sh`.
+  - `switch.sh` cũng phải có, vì đổi màu gamehost trên server nhận mà thiếu override sẽ đưa biên 329/435 về 3 s. Tìm ra khi quét mọi chỗ dựng
+    lệnh compose của prod.
+  - `PLATFORM_LIVE_MONITOR_DIR` (mặc định `/opt/live-monitor`) chỉ để bài kiểm trỏ vào thư mục của chính nó, vì CI chạy các bài này trên VPS
+    prod.
+- Kiểm:
+  - `tools/test_relay_role.py` chạy thật kịch bản, cả hai nhánh và mọi ca từ chối: seed, `relogin.env`, tệp khác, seed không phải thư mục,
+    thư mục không đọc được (chỉ chạy được ở Linux không phải root), `.env` không đọc được. Dòng chú thích, giá trị rỗng, `LIVE_RELAY_URLS` không
+    tính.
+  - `tools/test_switch.py` thêm một ca: server nhận đổi màu với override; cùng `.env` trên máy nguồn ⇒ từ chối, không gọi gì.
+  - `DeployConsistencyTests` kiểm phần nối dây: cả hai kịch bản hỏi `relay-role.sh` trước khoá, mọi lệnh compose mang câu trả lời, và thư mục
+    nó soi là nơi worker mount seed.
+- Trên máy này, `subprocess` của Python gọi trúng bash của WSL (Windows tìm `System32` trước PATH), nên các bài `tools/` chạy cục bộ qua một
+  bộ chạy trong scratchpad chỉ chữ `bash` về Git Bash. CI trên Linux chạy chúng như thường.
+
+### 12.4 Lỗ của bước 3 tìm ra khi chạy `tools/`
+
+`live-relay-key` có trong bảng lệnh của worker (bước 3), nhưng thiếu trong nhãn ảnh `platform.worker.commands` (`backend/Dockerfile`) và trong
+danh sách của `tools/test_worker_commands.py`.
+
+- Hệ quả: CI Python đỏ trên main, và `e2e/run.sh` không biết worker có lệnh này.
+- Đã sửa: thêm vào nhãn, vào danh sách lệnh của người vận hành, và nâng số lệnh lên 28. Bước 3 chỉ chạy bài .NET, bỏ sót bộ `tools/`.
+
+### 12.5 Kiểm
+
+| Lớp | Kết quả |
+|---|---|
+| `LiveRelayReceiverTests` (thêm bài khoá dòng, thêm hai lightning sai dạng) | 8/8 |
+| `LiveRelayReceiverEndToEndTests` (thêm vé video, thêm thân hỏng) | 9/9 |
+| `tools/test_relay_role.py` · `test_switch.py` · `test_worker_commands.py` | 6 (1 bỏ qua) · 6 (1 bỏ qua) · 6 |
+| `Platform.Architecture.Tests` (thêm bài nối dây `relay-role.sh`) | 83/83 |
+| Hồi quy: `Live` · `Live.Money` · `Live.Relay` · `Volta` | 100 · 131 · 28 · 47 |
+| Hồi quy Identity: cổng relay, đầu–cuối, `LiveVideoEndpointTests` | 16/16 |
+| Hồi quy GameHost: `LiveRoundDriverTests`, `LiveRelayDepthTests` | 14/14 |
+| Build cả solution `--no-incremental` | 0 cảnh báo |
+
+Hai bài bỏ qua ở máy này, đều chạy ở CI: thư mục không đọc được (Windows liệt kê được thư mục không quyền), và chờ khoá prod (`flock` không có
+trên Git Bash).
+
+Đột biến (khôi phục có kiểm băm, `cp` cho mtime mới; build lại `--no-incremental` rồi xanh: receiver 8/8, đầu–cuối 9/9, kiến trúc 83/83,
+`tools` OK). Cả 8 đều ĐỎ:
+
+| # | Đột biến | Bài đỏ |
+|---|---|---|
+| M15 | `relay-role.sh` không xét seed của monitor | `test_relay_role`: máy có `seed/seed.json` không bị từ chối |
+| M16 | `relay-role.sh` không xét tệp riêng của monitor | như trên: `relogin.env` không bị từ chối |
+| M17 | `deploy.sh` không hỏi `relay-role.sh` | `DeployConsistencyTests`: "does not ask relay-role.sh" |
+| M18 | lệnh compose của `switch.sh` thiếu override | `test_switch`: server nhận đổi màu không có `compose.relay.yml` |
+| M19 | bỏ xét dạng lightning | `Unwritable`: `ArgumentException 'B=2'`, cả lần đọc hỏng |
+| M20 | vòng lặp lại bắt theo danh sách loại lỗi | đầu–cuối: worker chết ở thân thiếu danh sách, không đọc lại |
+| M21 | giữ dòng `live_round` bằng `FOR UPDATE` | bộ mở ván bị chặn tới hết hạn câu lệnh |
+| M22 | không ghi vé video của nguồn | đầu–cuối video: người chơi của nhận không có vé |

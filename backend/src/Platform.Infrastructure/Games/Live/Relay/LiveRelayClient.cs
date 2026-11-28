@@ -75,9 +75,12 @@ public sealed partial class LiveRelayClient(
             {
                 return;
             }
-            catch (Exception ex) when (ex is NpgsqlException or HttpRequestException or JsonException or InvalidOperationException or TaskCanceledException)
+            catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
             {
-                // The read or its rows did not go through: nothing past the last saved cursor counts as applied. The same read again.
+                // The read or its rows did not go through: nothing past the last saved cursor counts as applied. The same read again. Any
+                // failure, not a list of them: one the list missed would stop the whole worker — its compaction and reconciliation with
+                // it — and restart it on the same read for ever (the lead's review of step 4). Each row is its own transaction: retrying
+                // assumes nothing written.
                 Log.Failed(logger, ex.GetType().Name, ex.Message);
                 await Task.Delay(backoff, time, stoppingToken).ConfigureAwait(false);
                 backoff = backoff * 2 > MostBackoff ? MostBackoff : backoff * 2;
@@ -216,7 +219,7 @@ public sealed partial class LiveRelayClient(
         [LoggerMessage(Level = LogLevel.Warning, Message = "Live relay: the source's cluster changed ({Was} to {Now}, a restore): its full read is applied whatever the rows' marks say")]
         public static partial void Restored(ILogger logger, string was, string now);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Live relay: {Count} round(s) of a lightning table recorded plain at the source (before live-core-15) are not written here")]
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Live relay: {Count} round(s) the doors never take are not written here (a lightning out of its one form, a lightning table's round recorded plain before live-core-15)")]
         public static partial void Unwritable(ILogger logger, int count);
 
         [LoggerMessage(Level = LogLevel.Error, Message = "Live relay: this server's clock is {SkewMs} ms off the source's (most {MostMs}), or not measured yet: no new Dealer round is taken ({Held} held back this read)")]

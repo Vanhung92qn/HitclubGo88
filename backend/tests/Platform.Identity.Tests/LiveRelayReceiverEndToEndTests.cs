@@ -1,11 +1,17 @@
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using Platform.Api.Live;
 using Platform.Core.Live;
+using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Live;
+using Platform.Infrastructure.Games.Live.C5;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Games.Live.Relay;
 using Platform.Infrastructure.Games.Volta;
@@ -26,6 +32,14 @@ namespace Platform.Identity.Tests;
 public sealed class LiveRelayReceiverEndToEndTests(PostgresFixture fixture)
 {
     private const long Funds = 100_000;
+
+    private const string AuthStreamPath = "/api100/gameapi/public/livestream/auth-stream";
+
+    /// <summary>What Tài Xỉu Live's page reads of its ticket (TaiXiuLiveStreamController.ts:1006-1010), and the patched client's two pages.</summary>
+    private static readonly string[] TicketNames = ["streamName", "token", "provider", "url", "urlNoSound"];
+    private const string StreamTokenPath = "/gw/live/c5/stream-token";
+    private const string SunwinPage = "https://web.operator.test/internal/livestream_page/taixiulive_withautoplay_213_017d.html";
+    private const string SunwinPageNoSound = "https://web.operator.test/internal/livestream_page/taixiulive_nosound_213_017d.html";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -85,6 +99,71 @@ public sealed class LiveRelayReceiverEndToEndTests(PostgresFixture fixture)
         {
             await client.StopAsync(CancellationToken.None);
         }
+    }
+
+    [Fact]
+    public async Task A_receivers_players_are_handed_the_sources_video_tickets_and_their_renewals_and_no_log_line_carries_one()
+    {
+        // Step 5 (docs/THIET-KE-NGUON-LIVE-CHUNG.md §12): the tickets the source's broker minted reach the receiver's own API, which hands
+        // them to the receiver's players as the source's does to its own — the operator's player page with them (V-B: a ticket is bound to
+        // the operator's domain its page is on, never to ours, so a receiver on another domain plays it all the same).
+        var logs = new CapturedLogs();
+        await using var api = new ApiOverDatabase(await fixture.CreateDatabaseAsync(), logs);
+        await using var host = Timed(api);
+        await using var receiving = new ApiOverDatabase(await fixture.CreateDatabaseAsync(), logs);
+        var receiver = receiving.Db;
+        var key = (await new LiveRelayConsumers(api.Db.App).AddAsync("vps-2", Ct))!;
+        var vault = new LiveTokenVault(api.Db.App);
+        var now = DateTimeOffset.UtcNow;
+        var bauCua = C5GameOptions.All.Single(g => g.GameId == 323);
+        var c5Page = $"https://web.operator.test/{bauCua.VideoPage}";
+        await vault.WriteVideoTokenAsync(
+            new LiveVideoToken(305, "Nanocosmos", "XpjSI-tx", "ticket-305-a", now, now.AddMinutes(20), now.AddMinutes(30), SunwinPage, SunwinPageNoSound), Ct);
+        await vault.WriteVideoTokenAsync(
+            new LiveVideoToken(323, "Nanocosmos", bauCua.StreamName, "ticket-323-a", now, now.AddSeconds(200), now.AddMinutes(5), c5Page, null), Ct);
+        // The receiver's own switches: its games open as its owner says.
+        var switches = new GameSwitchStore(receiver.App);
+        Assert.NotNull(await switches.SetAsync(305, open: true, "the tests", "open", Ct));
+        Assert.NotNull(await switches.SetAsync(323, open: true, "the tests", "open", Ct));
+        using var loggers = LoggerFactory.Create(builder => builder.AddProvider(logs).SetMinimumLevel(LogLevel.Trace));
+        var client = Client(receiver, new Line(host), key, logger: loggers.CreateLogger<LiveRelayClient>());
+        await client.StartAsync(Ct);
+        try
+        {
+            var players = receiving.CreateClient();
+            var access = await SignUpAsync(players, "relayvid1");
+            var bauCuaAsks = JsonSerializer.Serialize(new { groupId = bauCua.GroupId, streamId = bauCua.StreamName, site = "receiver.example" });
+
+            await UntilAsync(
+                async () => await SunwinTicketAsync(players, access) == "XpjSI-tx ticket-305-a Nanocosmos " + SunwinPage + " " + SunwinPageNoSound,
+                "Tài Xỉu Live's ticket of the source, handed by the receiver");
+            await UntilAsync(
+                async () => await PostAsync(players, StreamTokenPath, bauCuaAsks, null)
+                            == $$$"""{"success":1,"data":{"token":"ticket-323-a","url":"{{{c5Page}}}"}}""",
+                "Bầu Cua Live's ticket of the source, handed by the receiver");
+
+            // Renewed at the source: the receiver's players have the new one within a read.
+            await vault.WriteVideoTokenAsync(
+                new LiveVideoToken(305, "Nanocosmos", "XpjSI-tx", "ticket-305-b", now, now.AddMinutes(20), now.AddMinutes(30), SunwinPage, SunwinPageNoSound), Ct);
+            await UntilAsync(
+                async () => (await SunwinTicketAsync(players, access)).Contains("ticket-305-b", StringComparison.Ordinal), "the renewed ticket");
+
+            // A ticket that would open a connection 20 s more at the source: by the receiver's clock it would not — none handed.
+            await vault.WriteVideoTokenAsync(
+                new LiveVideoToken(323, "Nanocosmos", bauCua.StreamName, "ticket-323-old", now.AddMinutes(-5), now.AddSeconds(-1), now.AddSeconds(20), c5Page, null), Ct);
+            await UntilAsync(
+                async () => await receiver.ScalarAsync<string>("SELECT token FROM game.live_video_token WHERE game_id = 323") == "ticket-323-old",
+                "the spent ticket on the receiver");
+            Assert.Equal("""{"success":0}""", await PostAsync(players, StreamTokenPath, bauCuaAsks, null));
+        }
+        finally
+        {
+            await client.StopAsync(CancellationToken.None);
+        }
+
+        // A ticket is a credential that rides in the page's query: no line of the source, the relay or the receiver carries one.
+        Assert.NotEmpty(logs.Messages);
+        Assert.DoesNotContain(logs.Messages, m => m.Contains("ticket-3", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -227,6 +306,39 @@ public sealed class LiveRelayReceiverEndToEndTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task A_reply_the_receiver_cannot_use_fails_its_read_and_never_the_worker()
+    {
+        await using var api = new ApiOverDatabase(await fixture.CreateDatabaseAsync(), null);
+        await using var host = Timed(api);
+        await using var receiver = await fixture.CreateDatabaseAsync();
+        var key = (await new LiveRelayConsumers(api.Db.App).AddAsync("vps-2", Ct))!;
+        var now = DateTimeOffset.UtcNow;
+        await new LiveRoundStore(api.Db.App).OpenAsync(GameId, 15, now, now.AddMinutes(1), 60, false, "Lan", Ct);
+        // The first reply carries no rows' lists at all (a source half upgraded, a proxy's page): its rows cannot even be walked.
+        var bad = "{\"after\":null,\"next\":\"1/1:1:\",\"source_time\":\"" + now.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
+                  + "\",\"system_identifier\":\"1\",\"full\":true}";
+        var line = new Line(host)
+        {
+            Answer = () => new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new StringContent(bad, System.Text.Encoding.UTF8, "application/json"),
+            },
+        };
+        var client = Client(receiver, line, key);
+        await client.StartAsync(Ct);
+        try
+        {
+            await UntilAsync(() => Task.FromResult(line.Answered >= 2), "the bad reply, and a read after it");
+            await UntilAsync(async () => await PhaseAsync(receiver, 15) == "1:", "the round, read again from the source");
+            Assert.False(client.ExecuteTask!.IsCompleted);
+        }
+        finally
+        {
+            await client.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
     public async Task A_read_whose_rows_fail_is_read_again_from_the_saved_cursor_until_they_go_through()
     {
         await using var api = new ApiOverDatabase(await fixture.CreateDatabaseAsync(), null);
@@ -309,7 +421,8 @@ public sealed class LiveRelayReceiverEndToEndTests(PostgresFixture fixture)
     private static LiveRelayApplier Applier(TestDatabase receiver) =>
         new(new LiveRoundStore(receiver.App), new LiveTokenVault(receiver.App), new VoltaMatchStore(receiver.App));
 
-    private static LiveRelayClient Client(TestDatabase receiver, Line line, string key, TimeProvider? time = null, NpgsqlDataSource? dataSource = null) =>
+    private static LiveRelayClient Client(
+        TestDatabase receiver, Line line, string key, TimeProvider? time = null, NpgsqlDataSource? dataSource = null, ILogger<LiveRelayClient>? logger = null) =>
         new(
             dataSource ?? receiver.App,
             new OneClient(new HttpClient(line)),
@@ -317,7 +430,7 @@ public sealed class LiveRelayReceiverEndToEndTests(PostgresFixture fixture)
             new VoltaMatchStore(receiver.App),
             Options.Create(new LiveOptions { Mode = LiveMode.Relay, Relay = { Url = "http://localhost", Key = key } }),
             time ?? TimeProvider.System,
-            NullLogger<LiveRelayClient>.Instance);
+            logger ?? NullLogger<LiveRelayClient>.Instance);
 
     private static async Task UntilMirroredAsync(TestDatabase source, TestDatabase receiver) =>
         await UntilAsync(
@@ -337,6 +450,40 @@ public sealed class LiveRelayReceiverEndToEndTests(PostgresFixture fixture)
 
             await Task.Delay(100, Ct);
         }
+    }
+
+    private static async Task<string> SignUpAsync(HttpClient client, string username)
+    {
+        using var response = await client.PostAsJsonAsync("/id", new { command = "register", username, password = "secret123", displayName = username + "x" }, Ct);
+        using var reply = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
+        return reply.RootElement.GetProperty("data").GetProperty("accessToken").GetString()!;
+    }
+
+    /// <summary>A POST as the client sends it (an access token raw, no "Bearer"), its body.</summary>
+    private static async Task<string> PostAsync(HttpClient client, string path, string body, string? authorization)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+        if (authorization is not null)
+        {
+            request.Headers.TryAddWithoutValidation("Authorization", authorization);
+        }
+
+        using var response = await client.SendAsync(request, Ct);
+        return await response.Content.ReadAsStringAsync(Ct);
+    }
+
+    /// <summary>What Tài Xỉu Live's page reads of auth-stream (status 0: its stream, ticket, provider and two pages), or its status.</summary>
+    private static async Task<string> SunwinTicketAsync(HttpClient client, string access)
+    {
+        using var reply = JsonDocument.Parse(await PostAsync(client, AuthStreamPath, """{"gameId":305,"platformId":5}""", access));
+        var root = reply.RootElement;
+        if (root.GetProperty("status").GetInt32() != 0)
+        {
+            return "status " + root.GetProperty("status").GetInt32();
+        }
+
+        var data = root.GetProperty("data");
+        return string.Join(" ", TicketNames.Select(name => data.GetProperty(name).GetString()));
     }
 
     /// <summary>The relay's advisory lock as held on the receiver's cluster.</summary>
@@ -382,8 +529,12 @@ public sealed class LiveRelayReceiverEndToEndTests(PostgresFixture fixture)
         private int _calls;
         private int _answered;
         private int _failed;
+        private int _answer;
 
         public volatile bool Cut;
+
+        /// <summary>A reply of the test's own, given once in place of the source's.</summary>
+        public Func<HttpResponseMessage>? Answer { get; set; }
 
         public int Calls => Volatile.Read(ref _calls);
 
@@ -398,6 +549,12 @@ public sealed class LiveRelayReceiverEndToEndTests(PostgresFixture fixture)
             {
                 Interlocked.Increment(ref _failed);
                 throw new HttpRequestException("test: the line to the source is cut");
+            }
+
+            if (Answer is { } answer && Interlocked.Exchange(ref _answer, 1) == 0)
+            {
+                Interlocked.Increment(ref _answered);
+                return answer();
             }
 
             var response = await base.SendAsync(request, cancellationToken);

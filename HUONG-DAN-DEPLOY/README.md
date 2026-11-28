@@ -365,7 +365,8 @@ Thiết kế: `docs/THIET-KE-NGUON-LIVE-CHUNG.md` (§11 là phần server nhận
 - **Server nhận** không nối nhà cái. Worker của nó đọc ván Dealer từ nguồn qua cổng HTTPS có khoá (`/gw/live-relay/v1/changes`), rồi ghi vào DB
   của chính nó.
 - Tiền của server nhận do chính nó lo: ván của ta, cược, quyết toán, hũ, đối soát.
-- Video ở server nhận chưa làm (bước 5 của thiết kế): trang Live chưa phát hình.
+- Video: vé video của nguồn cũng được relay sang, và Api của server nhận trao chúng cho người chơi của nó. Vé khoá theo tên miền trang player
+  của nhà cái, không theo tên miền của ta, nên phát được ở tên miền khác. Phép đo phát thật trên server nhận còn chờ (thiết kế §12.1).
 
 ### 12.1 Trên server NGUỒN: cấp khoá (một lần cho mỗi server nhận)
 
@@ -386,14 +387,12 @@ ssh varder4-deploy "docker exec platform-worker-1 dotnet Platform.Worker.dll liv
    ```
    - **Không** đặt `LIVE_ENABLED`, `LIVE_SUNWIN_ENABLED`, `LIVE_VIDEO_ENABLED`. Override bên dưới ép cả ba thành `false`.
    - **Không** chép seed của bộ đăng nhập lại sang. Thấy `seed.json` trong thư mục seed thì worker không khởi động.
-3. Chạy stack với override của server nhận, đặt **sau** tệp gốc:
-   ```bash
-   docker compose -p platform -f deploy/compose.yml -f deploy/compose.relay.yml --env-file /opt/platform-env/.env …
-   ```
+3. Deploy như mục 4. Vì `.env` có `LIVE_RELAY_URL`, `deploy.sh` (và `switch.sh`) tự thêm `-f deploy/compose.relay.yml` sau tệp gốc
+   (`deploy/scripts/relay-role.sh`).
    - Override đặt worker ở `Live:Mode=Relay` và tắt từng công tắc nhà cái theo tên.
    - Nó cũng cho ván 329 và 435 đóng sớm thêm 1 giây (4 s thay vì 3 s).
-   - ⚠️ `deploy/scripts/deploy.sh` hôm nay chỉ dùng `deploy/compose.yml`, nên `tools/vps.sh deploy` chưa dùng được nguyên xi cho server nhận.
-     Việc nối override vào kịch bản deploy là bước 6 của thiết kế (lead).
+   - 🔴 **Chốt chặn:** `.env` có `LIVE_RELAY_URL` mà máy đang chạy live monitor (`/opt/live-monitor` có gì ngoài thư mục `seed/` rỗng) ⇒
+     deploy dừng ngay, không đổi gì. Một dòng `.env` gõ nhầm không biến được server nguồn (prod) thành server nhận.
 4. **Đồng hồ: bắt buộc chạy chrony** (hoặc một dịch vụ NTP khác). Lý do:
    - Server nhận không nhận ván Dealer mới khi đồng hồ của nó lệch quá 1 s so với nguồn.
    - Nhưng ván đã mở vẫn nhận cược tới giờ đóng **theo đồng hồ của chính nó**. Đồng hồ chậm X giây thì cược còn lọt X giây sau lúc Dealer khoá,

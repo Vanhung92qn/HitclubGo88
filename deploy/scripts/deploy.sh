@@ -12,6 +12,11 @@ if [ ! -f "$ENV_FILE" ]; then
   exit 1
 fi
 
+# A relay's receiving server runs its override over the stack (deploy/scripts/relay-role.sh, HUONG-DAN-DEPLOY/README.md §12); a .env that
+# names a relay source on the source itself — production — is refused here, before anything changes.
+relay="$(bash deploy/scripts/relay-role.sh "$ENV_FILE" "${PLATFORM_LIVE_MONITOR_DIR:-/opt/live-monitor}")"
+read -r -a relay_files <<< "$relay"
+
 # Production changes one at a time — a deploy, a rollback, a client published or rolled back (tools/client_release.py):
 # tools/vps.sh takes this lock before the deploy checkout moves and hands it over on fd 7. Two deploys at once moved the
 # checkout under each other's rollout (review P4.6 round 1).
@@ -48,7 +53,7 @@ docker ps -a --format '{{.Image}}' | sort -u > "$before"
 project=platform
 # Which gamehost colour serves, and each colour's tag (gamehost.sh). Outside the checkout: a checkout never moves it.
 state="$HOME/deploy-state/$project-gamehost.env"
-compose=(docker compose -p "$project" -f deploy/compose.yml --env-file "$ENV_FILE")
+compose=(docker compose -p "$project" -f deploy/compose.yml ${relay_files[@]+"${relay_files[@]}"} --env-file "$ENV_FILE")
 source deploy/scripts/tags.sh "$project" "$state"
 bash deploy/scripts/rollout.sh "$project" "$state" -- "${compose[@]}"
 

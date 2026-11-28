@@ -188,6 +188,53 @@ public sealed class LiveRelayReceiverTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task Our_round_opener_is_never_held_up_by_the_relay_writing_its_Dealer_round()
+    {
+        await using var source = await fixture.CreateDatabaseAsync();
+        await using var receiver = await fixture.CreateDatabaseAsync();
+        var relay = Source(source);
+        var rounds = new LiveRoundStore(source.App);
+        var now = DateTimeOffset.UtcNow;
+        await rounds.OpenAsync(GameId, 16, now, now.AddMinutes(1), 60, false, "Lan", Ct);
+        var first = await relay.ReadAsync(null, Ct);
+        Assert.Equal(new LiveRelayApplied(1, 0, 0, 0), await ApplyAsync(receiver, first));
+
+        // The Dealer round's next frame, and a write of it on the receiver that takes its time (3 s in the row's update).
+        await rounds.OpenAsync(GameId, 16, now, now.AddMinutes(1), 60, false, "Mai", Ct);
+        var next = await relay.ReadAsync(Cursor(first), Ct);
+        await ExecuteAsOwnerAsync(
+            receiver,
+            """
+            CREATE FUNCTION game.test_slow_round() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep(3); RETURN NEW; END $$;
+            CREATE TRIGGER trg_test_slow_round BEFORE UPDATE ON game.live_round FOR EACH ROW EXECUTE FUNCTION game.test_slow_round();
+            """);
+        var world = await LiveWorld.CreateAsync(receiver, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var applying = ApplyAsync(receiver, next);
+        await UntilHeldAsync(receiver);
+
+        // Our round opens on that very Dealer round meanwhile: its key to it (KEY SHARE) is not the relay's to hold (FOR NO KEY UPDATE).
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var round = await world.Store.OpenNextAsync(lease, Timing, Ct);
+        var took = clock.Elapsed;
+        Assert.Equal((long?)16, round?.SessionId);
+        Assert.True(took < TimeSpan.FromSeconds(1.5), $"the opener waited {took} for the relay's write");
+        Assert.Equal(new LiveRelayApplied(1, 0, 0, 0), await applying);
+    }
+
+    /// <summary>Until a session of the receiver's database sleeps in the test's slow trigger, the Dealer round's row held.</summary>
+    private static async Task UntilHeldAsync(TestDatabase receiver)
+    {
+        var until = DateTimeOffset.UtcNow.AddSeconds(10);
+        while (await receiver.ScalarAsync<long>(
+                   "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event = 'PgSleep'") == 0)
+        {
+            Assert.True(DateTimeOffset.UtcNow < until, "the relay's write never got to the row");
+            await Task.Delay(50, Ct);
+        }
+    }
+
+    [Fact]
     public async Task A_result_the_source_recorded_before_our_close_voids_our_round_however_late_it_arrives()
     {
         await using var source = await fixture.CreateDatabaseAsync();
@@ -235,11 +282,15 @@ public sealed class LiveRelayReceiverTests(PostgresFixture fixture)
             """);
         await new LiveRoundStore(source.App).OpenAsync(305, 2, At, At.AddSeconds(30), 30, false, "Rully", Ct);
         var full = await Source(source).ReadAsync(null, Ct);
-        // And one no source writes: a result that does not end with its lightning.
-        var crooked = full.Rounds.Single(r => r.GameId == 305) with { GameId = 435, SessionId = 3, Phase = 2, Lightning = "a=2", ResultRaw = "19|b=2" };
-        var changes = full with { Rounds = [.. full.Rounds, crooked] };
+        // And three no source writes: a result that does not end with its lightning, and two lightnings out of their one form — a round
+        // still open, locked (the lock's door refuses it with an ArgumentException), and one with its result (so does the composing).
+        var open = full.Rounds.Single(r => r.GameId == 305);
+        var crooked = open with { GameId = 435, SessionId = 3, Phase = 2, Lightning = "a=2", ResultRaw = "19|b=2" };
+        var lockedOutOfForm = open with { GameId = 435, SessionId = 4, LockedAt = At.AddSeconds(25), Lightning = "B=2" };
+        var settledOutOfForm = open with { GameId = 435, SessionId = 5, Phase = 2, Lightning = "a=0", ResultRaw = "19|a=0" };
+        var changes = full with { Rounds = [.. full.Rounds, crooked, lockedOutOfForm, settledOutOfForm] };
 
-        Assert.Equal(new LiveRelayApplied(1, 0, 0, 2), await ApplyAsync(receiver, changes));
+        Assert.Equal(new LiveRelayApplied(1, 0, 0, 4), await ApplyAsync(receiver, changes));
         Assert.Equal("2:1", await PhasesAsync(receiver));
     }
 

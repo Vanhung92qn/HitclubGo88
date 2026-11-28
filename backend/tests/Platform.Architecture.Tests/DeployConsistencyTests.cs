@@ -187,6 +187,32 @@ public sealed class DeployConsistencyTests
     }
 
     [Fact]
+    public void Deploy_and_switch_ask_which_stack_the_server_runs_before_they_change_anything_and_hand_compose_its_answer()
+    {
+        // deploy/scripts/relay-role.sh decides — a receiver (LIVE_RELAY_URL in its .env) runs deploy/compose.relay.yml over the stack, every
+        // other server the stack alone, the source naming a relay is refused — and tools/test_relay_role.py runs it every way. Here: both
+        // scripts that run production's compose (deploy.sh, and through it a rollback; switch.sh) ask it before they take production's lock,
+        // a deploy's first change, and hand its answer to every compose command; and the directory it looks into is the one whose seed
+        // the worker mounts.
+        foreach (var script in new[] { "deploy/scripts/deploy.sh", "deploy/scripts/switch.sh" })
+        {
+            var lines = ReadLines(script);
+            var asked = lines.IndexOf("relay=\"$(bash deploy/scripts/relay-role.sh \"$ENV_FILE\" \"${PLATFORM_LIVE_MONITOR_DIR:-/opt/live-monitor}\")\"");
+            Assert.True(asked >= 0, $"{script} does not ask relay-role.sh");
+            Assert.True(asked < lines.IndexOf("lock=\"$HOME/deploy-state/production.lock\""), $"{script} asks after its first change");
+            Assert.Equal(asked + 1, lines.IndexOf("read -r -a relay_files <<< \"$relay\""));
+            Assert.Single(lines, l => l.Contains("-f deploy/compose.yml ${relay_files[@]+\"${relay_files[@]}\"} --env-file \"$ENV_FILE\"", StringComparison.Ordinal));
+            Assert.DoesNotContain(lines, l => l.Contains("-f deploy/compose.yml --env-file", StringComparison.Ordinal));
+        }
+
+        Assert.Contains("source: /opt/live-monitor/seed", ReadLines("deploy/compose.yml"));
+        var role = ReadLines("deploy/scripts/relay-role.sh");
+        Assert.Contains("monitor=\"${2:-/opt/live-monitor}\"", role);
+        Assert.Contains("echo \"-f deploy/compose.relay.yml\"", role);
+        Assert.True(File.Exists(Path.Combine(RepositoryLayout.RepositoryRoot, "deploy/compose.relay.yml")));
+    }
+
+    [Fact]
     public void The_game_hosts_read_the_bot_settings_from_the_database_and_the_compose_file_sets_none_of_them()
     {
         // One source (docs/THIET-KE-QUAN-LY-BOT.md §5): the crowd's split and each game's chat, tips, top and guests a desk are the bot
