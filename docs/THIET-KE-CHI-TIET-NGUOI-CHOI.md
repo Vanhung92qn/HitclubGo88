@@ -440,7 +440,7 @@ sẵn). Chip ghi tên game ("Cấm Bầu Cua Lộc Thú tới …"). Hộp tho�
 | C3 | `TableActor.OnChat` (`TableServices.ChatRefusal`) | 7 game bàn bài; ghế đang chơi và ghế ngồi xem (vào giữa ván), cả `emo_` | toast `TableFrames.Error` |
 | C4 | `HouseRoomCommand.Chat` | Xóc Đĩa 9, Bầu Cua 12, Blackjack 13 | lỗi riêng của game (`XocDiaClassicFrames.Error`, `BauCuaClassicFrames.Error`, `BlackjackFrames.Error`) |
 | C5 | `ZoneCommand.Chat` (`DualCommand.Chats`) | Tài Xỉu; Tứ Linh, Lộc Thú, Rồng Hổ, Aviator (chat + khoe), Sun Rồng, Kỳ Lân | Tài Xỉu: toast; Dual: `ERROR_MESSAGE` |
-| C6 | `LoDeChatSocket.ChatAsync` | Lô Đề 302, 303 (mỗi game một phòng) | im lặng |
+| C6 | `LoDeChatSocket.ChatAsync` | Lô Đề 302, 303 (mỗi game một phòng) | dòng cảnh báo của chính trang, chỉ người gửi nhận (đợt B3b, dưới đây) |
 
 - Bài vét cạn: mọi lệnh zone và lệnh phòng nhà tiêu ngân sách "… chat" phải khai cổng chat. Chat Live xét ở C1.
 - Không có đường gửi chat: Bắn Cá, slot, Trên Dưới, sảnh, Chắn. Tip đi lệnh tip: không bị chặn (Q6d).
@@ -456,14 +456,38 @@ Chip: "Khoá chat mọi game tới …" / "Khoá chat {game} tới …".
     `PopupChat7985.ts:238-251`, `BTChatDialog.ts:361-369`.
   - Volta: chỉ tự hiện khi không có socket chat (`VoltaChatController.ts:70`, `JVoltaChatController.ts:64`). Ở ta `chatWs()` trả tên miền
     socket sport (`VoltaConfig.ts:53-55`, `JVoltaConfig.ts:54-56`).
-  - Lô Đề: `ChatController.ts:114-123` (302), `LDSTChatView.ts:146-160` (303).
   - C5: khung lỗi chỉ hiện chữ của chính client cho hai mã có sẵn (`C5BCLChatController.ts:202-208`, `C5_RHLChatViewController.ts:110-111`).
-- **Đề xuất, chưa làm:** client Lô Đề tự vẽ được dòng "cảnh báo hệ thống" trong hộp chat (302 tên rỗng: `ChatController.ts:116`; 303
-  `SystemWarning`: `LDSTChatView.ts:147`). Server có thể gửi câu §8 riêng cho người gửi bằng khung đó. Người chơi thấy khác ⇒ chờ duyệt.
+- **Lô Đề:** từ đợt B3b không còn im lặng (dưới đây).
 - **Dual:** `ERROR_MESSAGE` hiện ở mọi game Dual đang mở trên cùng socket (`DualFrames.cs:33-35`), như mọi lời từ chối Dual hôm nay. Plan
   định tránh khung này, nhưng mọi khung lỗi có chữ của sáu game Dual đều là nó (`RongHoFrames.cs:382`, `AviatorFrames.cs:302`…), nên chọn
   báo (Q6b) thay vì im lặng.
 - Cổng xét trên ảnh chụp của host: độ trễ ≤ 2 s khi mất sự kiện (như B2). Bot không đi qua sáu chỗ này.
+
+**Đợt B3b — Lô Đề báo bằng dòng cảnh báo của trang (chủ duyệt 28/11; không migration)**
+- **Việc:** người bị khoá gửi một dòng ở 302 hoặc 303 thì dòng không được kể cho ai (như C6), và chỉ socket vừa gửi nhận câu §8 (hoặc
+  "Hệ thống đang bận, vui lòng thử lại." khi host chưa đọc được lệnh khoá). Câu đi bằng khung `chat` thường của phòng
+  (`LoDeChatRoom.WarningFrame`), dưới tên mà trang tự vẽ thành cảnh báo. Người khác trong phòng không nhận gì. Câu không vào lịch sử
+  `fetchChatBox`, không vào đuôi chat giữ qua deploy. Không vá client.
+- **Tên cảnh báo của từng bản** (`WarningName` ở hosting của bản; tầng họ không ghi cứng gid):
+
+  | Bản | `fromUser` | Client vẽ | Vì sao không tên kia |
+  |---|---|---|---|
+  | 302 | `""` | chữ đỏ, không tên (`LoDeChatItem.ts:66-69`); cảnh báo số dư của trang cũng dùng nó (`ChatController.ts:116`; nút gửi scene nối là `onChatBtnClick`, `LoDe.scene:521228`) | `"SystemWarning"` ra chữ xanh lá (`LoDeChatItem.ts:58`) |
+  | 303 | `"SystemWarning"` | chữ đỏ, không tên (`LDSTChatItemView.ts:58`; `LDSTChatController.ts:91`, dùng ở `LDSTChatView.ts:148, 157`) | `""` ra ": câu" (`LDSTChatItemView.ts:58-64`) |
+
+  Cả hai trang nhận khung `chat` khi `roomName` đúng phòng (302: `WebSocketHandler.ts:105-107`; 303: `LDSTWebSocketHandler.ts:81-83`).
+- **Không ai khác mang được hai tên đó:** phòng chỉ kể dòng từ ba chỗ, và cả ba lấy `identity.player.display_name`.
+  - `LoDeChatSocket` kể `session.DisplayName` (đọc lúc kiểm token: `PostgresIdentityService.cs:598`, `:620`).
+  - Hai bot chat (`LoDeClassicBotChatter.cs:184`, `LoDeSieuTocBotChatter.cs:185`) kể tên đám đông đọc ở
+    `LoDeHistoryStore.ReadCrowdNamesAsync` (`LoDeHistoryStore.cs:364-380`, kind 3).
+  - Dòng kết quả hay đọc bảng giải đều là dòng bot. Phòng không tự kể dòng nào.
+  - Cột đó `NOT NULL` (`V003_identity.sql:40`) và có `CHECK (display_name ~ '^[a-z0-9]{6,15}$')` ở bảng (`V003_identity.sql:57`). Ràng buộc
+    giữ cho mọi kind và mọi đường ghi (đăng ký, `identity.rename_bot` V017:57, `identity.admin_rename_player` V541:248, tạo đám đông), chưa
+    bao giờ bị bỏ. Vì vậy `""` và `"SystemWarning"` (có chữ hoa) không ra khỏi DB được.
+- **Hàng gửi:** khung cảnh báo đi chung hàng gửi của socket (`LoDeChatSocket.Offer`), sau những gì đã xếp. Hàng đầy thì bỏ khung (log),
+  không chờ, không cắt socket; dòng phòng kế tiếp mới cắt socket không đọc (như mọi socket).
+- **Nhịp:** mỗi dòng gửi lên đổi lấy một khung. 303 tự giới hạn 1 dòng/s; 302 không giới hạn, nhưng socket vẫn có ngân sách 20 khung +
+  4 khung/s.
 
 ---
 

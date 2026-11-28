@@ -29,6 +29,12 @@ internal static class LoDeSieuTocHosting
     /// <summary>The client's chat room (LDSTWebSocketHandler.ts:28).</summary>
     public const string ChatRoom = "lodesieutoc_new";
 
+    /// <summary>
+    /// The page's own warning: drawn red with no name (LDSTChatItemView.ts:58; LDSTChatController.ts:91, as LDSTChatView.ts:148, 157 uses
+    /// it). Not "": 303 draws that as ": words".
+    /// </summary>
+    public const string WarningName = "SystemWarning";
+
     private const string AddressPolicy = "lodesieutoc-address";
 
     public static IServiceCollection AddLoDeSieuToc(this IServiceCollection services, IConfiguration configuration)
@@ -81,6 +87,7 @@ internal static class LoDeSieuTocHosting
             .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredService<LoDeSieuTocDriver>())
             .AddKeyedSingleton(LoDeSieuTocOptions.GameId, (provider, _) => new LoDeChatRoom(
                 ChatRoom,
+                WarningName,
                 provider.GetRequiredService<TimeProvider>(),
                 provider.GetRequiredService<IClusterBus>(),
                 provider.GetRequiredService<ILogger<LoDeChatRoom>>(),

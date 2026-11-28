@@ -436,7 +436,7 @@ public sealed class BotKnobsChatTests
     {
         var clock = new FakeTimeProvider(Evening);
         var room = new LoDeChatRoom(
-            "lodesieutoc_new", clock, new NoBus(), NullLogger<LoDeChatRoom>.Instance, LoDeSieuTocOptions.GameId,
+            "lodesieutoc_new", LoDeSieuTocHosting.WarningName, clock, new NoBus(), NullLogger<LoDeChatRoom>.Instance, LoDeSieuTocOptions.GameId,
             new BotChatTails(null, clock, NullLogger<BotChatTails>.Instance, "test"), new TestKnobs(settings));
         for (var i = 0; i < lines; i++)
         {

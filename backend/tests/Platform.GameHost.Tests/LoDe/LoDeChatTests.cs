@@ -8,6 +8,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Platform.Core.Identity;
+using Platform.GameHost.Games.LoDe.Classic;
 using Platform.GameHost.Games.LoDe.SieuToc;
 using Platform.Infrastructure.Identity;
 using Platform.Ledger.Tests.Infrastructure;
@@ -25,6 +26,9 @@ public sealed class LoDeChatTests(PostgresFixture fixture)
     private const string Room = "lodesieutoc_new";
 
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
+
+    /// <summary>The fields of a <c>chat</c> frame, in order (LDSTChatController.ts:56-60).</summary>
+    private static readonly string[] ChatFields = ["command", "roomName", "fromUser", "message"];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -102,58 +106,108 @@ public sealed class LoDeChatTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// Part B3, gate C6: a line of a person whose chat the admin closed — everywhere — is told to nobody and nothing is said (the page has no
-    /// frame for it); muted in Lô Đề thường (302) only, the person is heard in Lô Đề Nhanh's room.
+    /// Part B3, gate C6, and B3b, in Lô Đề Nhanh (303): a line of a person whose chat the admin closed — everywhere — is told to nobody; the
+    /// person alone is answered the §8 words on the page's own warning line ("SystemWarning", LDSTChatItemView.ts:58), the time as Việt Nam
+    /// reads it (past midnight UTC); muted in Lô Đề thường (302) only, the person is heard here.
     /// </summary>
     [Fact]
-    public async Task A_line_of_a_person_whose_chat_is_closed_is_told_to_nobody_and_a_ban_of_the_other_lo_de_closes_nothing()
+    public async Task A_person_whose_chat_is_closed_is_answered_alone_on_the_pages_warning_line_and_a_ban_of_the_other_lo_de_closes_nothing()
     {
         await using var host = await HostAsync();
+        await ExpectTheWarningAsync(
+            host,
+            LoDeSieuTocRest.SocketPath,
+            LoDeSieuTocHosting.ChatRoom,
+            "SystemWarning",
+            otherGame: "302",
+            thisGame: "NULL",
+            until: "2099-06-30T17:05:00Z",
+            words: "Bạn đang bị khoá chat tới 00:05 ngày 01/07.");
+    }
+
+    /// <summary>
+    /// B3b in Lô Đề thường (302): the person alone is answered on 302's own warning line — from no one, "" (ChatController.ts:116,
+    /// LoDeChatItem.ts:66-69) — and nobody else in "lode" hears a thing; muted in Lô Đề Nhanh (303) only, the person is heard here.
+    /// </summary>
+    [Fact]
+    public async Task A_person_whose_chat_is_closed_in_lo_de_thuong_is_answered_alone_on_its_pages_warning_line()
+    {
+        await using var host = await HostAsync();
+        await ExpectTheWarningAsync(
+            host,
+            LoDeClassicRest.SocketPath,
+            LoDeClassicHosting.ChatRoom,
+            "",
+            otherGame: "303",
+            thisGame: "302",
+            until: "2099-01-02T18:30:00Z",
+            words: "Bạn đang bị khoá chat tới 01:30 ngày 03/01.");
+    }
+
+    /// <summary>
+    /// The B3b scene of one room: heard while muted in the other Lô Đề; muted here, the speaker's line answered with the warning frame —
+    /// compared whole — on its socket alone; the listener's own line, after the muted one had time to arrive, the next either of them hears;
+    /// the room's lines without the words.
+    /// </summary>
+    private static async Task ExpectTheWarningAsync(
+        ChatHost host, string path, string room, string warningName, string otherGame, string thisGame, string until, string words)
+    {
         var listen = await host.SignUpAsync("lodechat05", "nghelode");
         var speak = await host.SignUpAsync("lodechat06", "noilode");
-        await using var listener = await host.ConnectAsync();
-        await using var speaker = await host.ConnectAsync();
+        await using var listener = await host.ConnectAsync(path);
+        await using var speaker = await host.ConnectAsync(path);
         await listener.SendAsync($$"""{"command":"login","accessToken":"{{listen.Tokens.AccessToken}}"}""");
         Assert.Equal("""{"command":"login"}""", await listener.ReceiveAsync());
         await speaker.SendAsync($$"""{"command":"login","accessToken":"{{speak.Tokens.AccessToken}}"}""");
         Assert.Equal("""{"command":"login"}""", await speaker.ReceiveAsync());
         var restrictions = host.Services.GetRequiredService<Platform.GameHost.Realtime.PlayerRestrictions>();
 
-        // Muted in 302 only: heard here.
-        await MuteAsync(speak.PlayerId, "302");
+        // Muted in the other Lô Đề only: heard here.
+        await MuteAsync(otherGame, "NULL");
         await restrictions.ReadAsync(Ct);
-        await speaker.SendAsync(Line("vẫn nói được"));
+        await speaker.SendAsync(Line(room, "vẫn nói được"));
         Assert.Contains("vẫn nói được", Unescaped(await listener.ReceiveAsync()), StringComparison.Ordinal);
         Assert.Contains("vẫn nói được", Unescaped(await speaker.ReceiveAsync()), StringComparison.Ordinal);
 
-        // Muted everywhere: nobody hears it, the speaker neither. Given time to reach the room (a told line takes a balance's read and the
-        // room's turn: far under the wait), the listener's own line is still the next anybody hears, and the room keeps nothing of it.
-        await MuteAsync(speak.PlayerId, "NULL");
+        // Muted here: the speaker alone is answered. Given time to reach the room (a told line takes a balance's read and the room's turn: far
+        // under the wait), the listener's own line is still the next it hears, and the speaker's after the warning.
+        await MuteAsync(thisGame, $"'{until}'");
         await restrictions.ReadAsync(Ct);
-        await Task.Delay(TimeSpan.FromSeconds(1.1), Ct);
-        await speaker.SendAsync(Line("bị khoá rồi"));
+        await speaker.SendAsync(Line(room, "bị khoá rồi"));
         await Task.Delay(TimeSpan.FromSeconds(1.5), Ct);
-        await listener.SendAsync(Line("chỉ dòng này"));
+        await listener.SendAsync(Line(room, "chỉ dòng này"));
         Assert.Contains("chỉ dòng này", Unescaped(await listener.ReceiveAsync()), StringComparison.Ordinal);
+        var warning = JsonNode.Parse(await speaker.ReceiveAsync())!.AsObject();
+        Assert.Equal(ChatFields, warning.Select(field => field.Key));
+        Assert.Equal("chat", warning["command"]!.GetValue<string>());
+        Assert.Equal(room, warning["roomName"]!.GetValue<string>());
+        Assert.Equal(warningName, warning["fromUser"]!.GetValue<string>());
+        Assert.True(
+            JsonNode.DeepEquals(new JsonObject { ["chatContent"] = words }, JsonNode.Parse(warning["message"]!.GetValue<string>())),
+            warning["message"]!.GetValue<string>());
         Assert.Contains("chỉ dòng này", Unescaped(await speaker.ReceiveAsync()), StringComparison.Ordinal);
-        await listener.SendAsync("""{"command":"fetchChatBox","roomName":"lodesieutoc_new"}""");
+
+        // The room keeps the listener's line, and nothing of the muted one or of its answer.
+        await listener.SendAsync($$"""{"command":"fetchChatBox","roomName":"{{room}}"}""");
         var kept = Unescaped(await listener.ReceiveAsync());
         Assert.Contains("chỉ dòng này", kept, StringComparison.Ordinal);
-        Assert.DoesNotContain("bị khoá rồi", kept, StringComparison.Ordinal);
+        Assert.DoesNotContain("bị khoá", kept, StringComparison.Ordinal);
 
-        async Task MuteAsync(long playerId, string game)
+        async Task MuteAsync(string game, string ends)
         {
             await using var mute = host.Db.Admin.CreateCommand(
-                $"INSERT INTO identity.player_restriction (player_id, what, game_id, until, reason, set_by) VALUES ({playerId}, 3, {game}, NULL, 'kiểm tra', 1)");
+                $"INSERT INTO identity.player_restriction (player_id, what, game_id, until, reason, set_by) VALUES ({speak.PlayerId}, 3, {game}, {ends}, 'kiểm tra', 1)");
             Assert.Equal(1, await mute.ExecuteNonQueryAsync(Ct));
         }
     }
 
-    private static string Line(string text) =>
+    private static string Line(string text) => Line(Room, text);
+
+    private static string Line(string room, string text) =>
         new JsonObject
         {
             ["command"] = "chat",
-            ["roomName"] = Room,
+            ["roomName"] = room,
             ["message"] = new JsonObject { ["chatContent"] = text }.ToJsonString(),
         }.ToJsonString();
 
@@ -207,10 +261,10 @@ public sealed class LoDeChatTests(PostgresFixture fixture)
             return result.Value!;
         }
 
-        public async Task<ChatClient> ConnectAsync()
+        public async Task<ChatClient> ConnectAsync(string path = LoDeSieuTocRest.SocketPath)
         {
             var client = Server.CreateWebSocketClient();
-            return new ChatClient(await client.ConnectAsync(new Uri(Server.BaseAddress, LoDeSieuTocRest.SocketPath), Ct));
+            return new ChatClient(await client.ConnectAsync(new Uri(Server.BaseAddress, path), Ct));
         }
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)

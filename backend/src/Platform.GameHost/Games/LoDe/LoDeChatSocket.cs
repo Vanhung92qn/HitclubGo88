@@ -158,6 +158,12 @@ internal sealed partial class LoDeChatSocket
         }
     }
 
+    /// <summary>
+    /// A message the client may go without, queued behind what is already — or dropped, when the queue is full: never waited for, never a cut
+    /// off (the next line the room tells cuts a client that stopped reading). False when it was not queued. Any thread.
+    /// </summary>
+    public bool Offer(byte[] message) => !IsClosing && _outbox.Writer.TryWrite(new Outgoing(message, null));
+
     /// <summary>Closes the socket once: what was queued goes first, then the close frame; no answer within the grace, it is cut off. Any thread.</summary>
     public void Close(Closing closing)
     {
@@ -345,12 +351,16 @@ internal sealed partial class LoDeChatSocket
     {
         var session = Volatile.Read(ref _session)!;
 
-        // A person whose chat the admin closed, everywhere or in this game (part B3, gate C6): the line is told to nobody, and nothing is said
-        // — the page's box has no frame for a refusal, and it never shows its own line before the room tells it (ChatController.ts:114-123,
-        // LDSTChatView.ts:146-160).
-        if (_restrictions?.ChatRefusal(session.PlayerId, _room.GameId) is not null)
+        // A person whose chat the admin closed, everywhere or in this game (part B3, gate C6): the line is told to nobody, and the person alone
+        // is answered the words (§8, or busy) on the page's own warning line (part B3b) — behind what is queued, dropped if the queue is full.
+        if (_restrictions?.ChatRefusal(session.PlayerId, _room.GameId) is { } words)
         {
             Log.LineMuted(_logger, session.PlayerId, _room.GameId);
+            if (!Offer(_room.WarningFrame(words)))
+            {
+                Log.WarningDropped(_logger, session.PlayerId);
+            }
+
             return;
         }
 
@@ -411,6 +421,9 @@ internal sealed partial class LoDeChatSocket
 
         [LoggerMessage(Level = LogLevel.Information, Message = "A Lô Đề chat line of player {PlayerId} not told: its chat is closed in game {GameId}")]
         public static partial void LineMuted(ILogger logger, long playerId, short gameId);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "A Lô Đề chat warning for player {PlayerId} was dropped: its socket's queue is full or closing")]
+        public static partial void WarningDropped(ILogger logger, long playerId);
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "A Lô Đề chat login could not be checked: {Reason}; the socket is closed with 1013")]
         public static partial void LoginUnavailable(ILogger logger, string reason);

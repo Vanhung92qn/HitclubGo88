@@ -27,6 +27,12 @@ internal static class LoDeClassicHosting
     /// <summary>The client's chat room (Define2.ts:111). Its tickets' room, "lode_ticket", the client keeps and never shows: not served.</summary>
     public const string ChatRoom = "lode";
 
+    /// <summary>
+    /// The page's own warning: from no one, drawn red with no name (ChatController.ts:116 — the button the scene wires, LoDe.scene:521228 —
+    /// LoDeChatItem.ts:66-69). Not "SystemWarning": 302 draws that one green (LoDeChatItem.ts:58).
+    /// </summary>
+    public const string WarningName = "";
+
     private const string AddressPolicy = "lode-address";
 
     public static IServiceCollection AddLoDeClassic(this IServiceCollection services, IConfiguration configuration)
@@ -81,6 +87,7 @@ internal static class LoDeClassicHosting
             .AddHostedService(provider => provider.GetRequiredService<LoDeLiveDrawing>())
             .AddKeyedSingleton(LoDeClassicOptions.GameId, (provider, _) => new LoDeChatRoom(
                 ChatRoom,
+                WarningName,
                 provider.GetRequiredService<TimeProvider>(),
                 provider.GetRequiredService<IClusterBus>(),
                 provider.GetRequiredService<ILogger<LoDeChatRoom>>(),

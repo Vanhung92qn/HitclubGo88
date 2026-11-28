@@ -23,9 +23,21 @@ namespace Platform.GameHost.Games.LoDe;
 /// THIET-KE-QUAN-LY-BOT.md §7.2): a restart reads them back before it serves. Not game.chat_message (V007): its lines are at most 50
 /// characters, and the client takes 150 (its EditBox, lodesieutoc.scene).
 /// </summary>
+/// <param name="warningName">
+/// The <c>fromUser</c> the version's page draws as its own warning — red, no name — which <see cref="WarningFrame"/> gives a muted person's
+/// line its answer under (part B3b). No name a person, a bot or a crowd name can bear: every line told here is from
+/// <c>identity.player.display_name</c>, NOT NULL and lowercase letters and digits, 6 to 15 (V003_identity.sql:40, 57).
+/// </param>
 /// <param name="gameId">The game the room is of: whose bot settings say how many lines a <c>fetchChatBox</c> gets, under whose id it is kept.</param>
 internal sealed partial class LoDeChatRoom(
-    string name, TimeProvider time, IClusterBus bus, ILogger<LoDeChatRoom> logger, short gameId, BotChatTails tails, IBotKnobs knobs)
+    string name,
+    string warningName,
+    TimeProvider time,
+    IClusterBus bus,
+    ILogger<LoDeChatRoom> logger,
+    short gameId,
+    BotChatTails tails,
+    IBotKnobs knobs)
     : IHostedService, IDrainParticipant, IClusterSubscriber, ISweptSocketBook
 {
     /// <summary>The lines a <c>fetchChatBox</c> is answered with, oldest first — unless the bot settings say how many a joiner gets.</summary>
@@ -92,6 +104,13 @@ internal sealed partial class LoDeChatRoom(
             socket.Send(frame);
         }
     }
+
+    /// <summary>
+    /// A warning for one socket (part B3b): a <c>chat</c> line of the room under the version's warning name, which the page draws as its own
+    /// warning. Sent to the socket that asked, never told: not kept, not in a <c>fetchChatBox</c>, not across a deploy.
+    /// </summary>
+    public byte[] WarningFrame(string words) =>
+        JsonSerializer.SerializeToUtf8Bytes(new ChatFrame("chat", name, warningName, LoDeChatLine.MessageOf(words)), Json);
 
     /// <summary>The answer of a <c>fetchChatBox</c>: the last <see cref="Kept"/> lines — or as many as the bot settings give — oldest first (LDSTChatController.ts:39-53).</summary>
     public byte[] HistoryFrame()

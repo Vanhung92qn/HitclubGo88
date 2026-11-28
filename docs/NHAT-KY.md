@@ -3,6 +3,42 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-28 — Trang chi tiết người chơi, đợt B3b: Lô Đề báo người bị khoá chat bằng dòng cảnh báo của trang; chờ lead gộp
+
+**Việc:** chủ duyệt (qua lead) cho Lô Đề 302, 303 báo câu §8 thay vì im lặng. Nhánh `admin/player-detail-b3b`, cắt từ origin/main
+`47f99b32` sau khi B3 lên prod. Không migration, không số V. Lead duyệt plan và thêm hai ghi chú.
+- **Cổng C6** (`LoDeChatSocket.ChatAsync`): dòng của người bị khoá vẫn không kể cho ai. Riêng socket vừa gửi nhận khung `chat` thường
+  của phòng (`LoDeChatRoom.WarningFrame`) mang câu §8, hoặc câu "bận" khi host chưa đọc được lệnh khoá. Khung không vào lịch sử
+  `fetchChatBox`, không vào đuôi chat giữ qua deploy.
+- **Tên cảnh báo theo bản** (`WarningName` ở hosting của bản, tầng họ không ghi cứng gid): 302 `""`, 303 `"SystemWarning"`. Cả hai được
+  vẽ chữ đỏ, không tên. Ở 302, `"SystemWarning"` sẽ ra chữ xanh lá; ở 303, `""` sẽ ra ": câu". File:dòng client ở §5.3.
+- **Ghi chú 1 của lead** (không ai khác mang được hai tên đó): phòng chỉ kể từ ba chỗ, cả ba lấy `identity.player.display_name`. Cột đó
+  có CHECK `^[a-z0-9]{6,15}$` ở bảng (V003:57) cho mọi kind và mọi đường ghi. Chứng minh ở §5.3; không thêm chốt ở phòng.
+- **Ghi chú 2 của lead:** khung đi chung hàng gửi (`LoDeChatSocket.Offer`). Hàng đầy thì bỏ (log), không chờ, không cắt socket.
+
+**Test:**
+- Bài C6 cũ thành bài của 303. Thêm bài của 302 và bài hàng gửi.
+- Mỗi game một bài đi thật (host thật, DB thật, socket nói như client):
+  - người bị khoá nhận nguyên khung (so từng ô, `chatContent` là câu §8 với giờ VN qua nửa đêm UTC);
+  - socket khác cùng phòng không nhận gì;
+  - lịch sử phòng không có câu;
+  - khoá ở Lô Đề kia không chặn ở đây.
+- `LoDeChatSocketTests` (không DB): hàng đầy thì `Offer` bỏ khung, socket còn mở; `Send` ở chỗ đó cắt socket.
+- Chạy lại từng lớp, đều xanh:
+- GameHost: LoDeChatTests 5, LoDeChatSocketTests 1, BotKnobsChatTests 11.
+  - Build cả solution `--no-incremental`: 0 lỗi, 0 cảnh báo.
+
+**Đột biến** (đều đỏ, khôi phục bằng ghi tệp mới):
+- (a) gửi khung cho mọi socket của phòng: đỏ ở cả hai bài.
+- (b1) 302 dùng `"SystemWarning"`: bài 302 đỏ. (b2) 303 dùng `""`: bài 303 đỏ.
+- (c) giữ khung vào lịch sử phòng: đỏ ở cả hai bài.
+- (d) bỏ gửi (im lặng như B3): đỏ ở cả hai bài.
+- (e) hàng đầy thì `Offer` cắt socket: bài hàng gửi đỏ.
+
+**Còn biết:**
+- 302 không tự giới hạn nhịp gửi: mỗi dòng gửi lên đổi lấy một khung cảnh báo, trong ngân sách 20 khung + 4 khung/s của socket.
+- Người mở hai tab: chỉ tab vừa gửi nhận câu.
+
 ## 2026-11-28 — Lead: gộp + deploy trang chi tiết người chơi, đợt B3 (khoá chat, V543)
 
 **Soát lúc gộp** (làn XacMinhSDT `639c98de`, gộp `bdbfef6f`; nhánh cắt từ main `c2b57c6a`, không xung đột). Một vòng, vì không có đường
