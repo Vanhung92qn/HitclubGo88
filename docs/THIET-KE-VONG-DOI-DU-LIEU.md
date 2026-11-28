@@ -796,6 +796,9 @@ CHẠY (bước 4 kèm một bản sao lưu, theo chủ đổi ý — §7.5); b�
    có dữ liệu; `SHOW track_io_timing` on. **LIVE prod 25/11** (lead gộp `13fbc8ec`, Postgres tạo lại một lần; `6523fde2`: V503 +
    `compose.yml`, `VAN-HANH.md` §6.1). Thêm `pg_stat_statements.track_utility=off` (không giữ `ALTER ROLE … PASSWORD`
    của migrator) và `log_temp_files=64MB` (không phải 10 MB: đối soát tạo ~68 tệp tạm mỗi lượt).
+   - Sót của V503 (lead báo 29/11): `CREATE EXTENSION` để PUBLIC `SELECT` hai view và `EXECUTE` hàm dưới chúng ⇒ mọi vai đọc được số câu
+     của cả cụm; `LiveMonitorReaderTests` đỏ trên main. **V516** thu quyền PUBLIC trên mọi view và hàm của extension, không cấp cho ai;
+     migration tự từ chối nếu PUBLIC còn giữ gì. Sau `ALTER EXTENSION … UPDATE` phải chạy lại (`VAN-HANH.md` §6.1).
 8b. Quét ví bàn mắc kẹt (lead gọi là "mục 3"; đường tiền) → verify: câu mới trả ĐÚNG tập (ghế ngồi, người) như văn bản cũ, ở câu trang và
    câu đếm, mọi phạm vi; bài buffer < 5.000 với 60 bot ngồi có chip + đột biến bỏ `OFFSET 0` ⇒ ĐỎ; bước 5 của lượt quét slot đếm ví mắc
    kẹt chưa trả được, không đếm ví bị ván giữ. **LIVE prod 25/11** (gộp main `21ae03c7`, deploy cùng bước 7 + 9 trong lô `6e3663d7`; `NHAT-KY.md`):

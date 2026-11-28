@@ -502,6 +502,12 @@ Thiết kế và lý do: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §8 #10–#11. Ch�
     chạy), `track_io_timing=on`, `log_temp_files=64MB`, `log_autovacuum_min_duration=1s`, `log_lock_waits=on`;
   - V503 `CREATE EXTENSION pg_stat_statements` (không cấp gì cho vai trò runtime). `DeployConsistencyTests` và `StatementStatisticsTests`
     giữ hai phần này.
+  - V516 (29/11) thu quyền PUBLIC trên mọi view và hàm của extension. `CREATE EXTENSION` để nguyên quyền mặc định của nó: PUBLIC được
+    `SELECT` hai view, `EXECUTE` hàm `pg_stat_statements(boolean)`. Vì thế từ V503 tới V516, **mọi vai** (runtime, `live_monitor_reader`)
+    đọc được số câu lệnh của cả cụm (chữ câu của vai khác bị ẩn, con số thì không). Không cấp lại cho ai.
+  - 🔴 Sau một `ALTER EXTENSION pg_stat_statements UPDATE` (ảnh Postgres mới, bản extension mới), script của extension cấp lại PUBLIC cho
+    thứ nó tạo lại. Phải chạy lại hai khối `DO` của `V516_statement_statistics_private.sql` bằng `psql -U platform_owner`. Khối thứ hai
+    từ chối nếu PUBLIC còn giữ gì.
 - 🔴 **Deploy đầu tiên có các cờ này TẠO LẠI container `postgres`** (`rollout.sh` chạy `up -d --no-build --wait postgres` trước migrator; cờ
   đổi ⇒ Compose tạo lại). DB đứt vài giây, mọi host nối lại; một câu tiền đang bay ra "không rõ" và được gửi lại cùng khoá như thiết kế.
   - Chạy lúc thấp điểm (04:00–06:00 giờ VN, tránh 04:30 lúc P7b nén). Lead xin chủ duyệt riêng cho lần deploy này.
@@ -511,7 +517,7 @@ Thiết kế và lý do: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §8 #10–#11. Ch�
   ssh varder4-deploy 'docker exec platform-postgres-1 psql -X -U platform_owner -d platform -Atc "SHOW shared_preload_libraries; SHOW track_io_timing; SELECT count(*) FROM pg_stat_statements"' </dev/null
   ```
   Đúng là `pg_stat_statements`, `on`, và số dòng > 0 sau vài phút.
-- **Đọc** (chỉ owner — không vai trò runtime nào đọc được):
+- **Đọc** (chỉ owner — từ V516 không vai nào khác đọc được, `StatementStatisticsTests` giữ):
   ```sql
   SELECT calls, round(total_exec_time) AS total_ms, round(mean_exec_time::numeric, 1) AS mean_ms, rows,
          shared_blks_hit + shared_blks_read AS buffers, temp_blks_written, left(query, 120)
