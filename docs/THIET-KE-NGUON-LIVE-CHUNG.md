@@ -1,6 +1,6 @@
 # Thiết kế: một nguồn Live cho nhiều server
 
-> **Trạng thái: BẢN NHÁP, chờ chủ dự án duyệt §7.** Chưa giao làn, chưa có mã.
+> **Trạng thái: chủ dự án chốt §7 ngày 2026-11-28 (Q1–Q4 chọn đề xuất, Q5 theo mặc định).** Chưa giao làn, chưa có mã.
 > Lead soạn 2026-11-28 theo yêu cầu của chủ dự án: "sau này nhân nhiều bản, setup nhiều server, chỉ cần MỘT server cào live".
 
 ## 0. Mục tiêu
@@ -130,6 +130,9 @@
 ```
 
 ## 7. Câu hỏi cho chủ dự án
+
+Chủ dự án chốt 2026-11-28: **Q1 cổng HTTPS có khoá · Q2 cả 13 game · Q3 có video, dùng vé của nguồn · Q4 nguồn là server prod hiện
+tại**. Q5 không hỏi riêng, theo đề xuất (như khi feed đứng hôm nay).
 
 | # | Câu hỏi | Đề xuất |
 |---|---|---|
