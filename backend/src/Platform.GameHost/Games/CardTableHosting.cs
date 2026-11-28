@@ -158,6 +158,7 @@ internal static class CardTableHosting
             ChatLine = TaiXiuChatCommand.Line,
             GameIsOpen = provider.GetRequiredService<GameSwitchCache>().IsOpen,
             GameRefusal = provider.GetService<Realtime.PlayerRestrictions>() is { } restrictions ? restrictions.Refusal : static (_, _) => null,
+            ChatRefusal = provider.GetService<Realtime.PlayerRestrictions>() is { } reader ? reader.ChatRefusal : static (_, _) => null,
             Dealer = provider.GetRequiredService<TableDealer>(),
         });
         services.AddSingleton(provider => new TableHost(

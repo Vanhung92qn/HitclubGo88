@@ -3,6 +3,61 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-28 — Trang chi tiết người chơi, đợt B3: khoá chat mọi game hoặc từng game (V543); chờ lead gộp
+
+**Việc:** đợt B3 của `THIET-KE-CHI-TIET-NGUOI-CHOI.md` (§5; đã làm ở §5.3). Nhánh `admin/player-detail-b3`, cắt từ origin/main `c2b57c6a`.
+Lead duyệt plan + sáu điểm trước khi code.
+- **V543** (`20261127123000_PlayerChatBan`): `identity.admin_ban_chat` / `admin_lift_chat_bans` (vai `player_admin`). V541 đã cho
+  `what = 3` có hoặc không `game_id`, nên không đổi ràng buộc; §6 của tài liệu ghi sai, đã sửa theo mã.
+- **Host admin:** `BanChatAsync` / `LiftChatBansAsync` (`ChatScope`), hai POST, kiểm toán `player.chat.ban` / `player.chat.lift`. Thân giao
+  dịch của B2 tách ra dùng chung (`RestrictAsync`).
+- **Game host:**
+  - Bộ đọc đọc cả khoá chat trong cùng câu (`ReadInForceAsync`); `CheckChat` / `ChatRefusal`.
+  - Sáu cổng C1–C6 (bảng ở §5.3). Quy tắc: khung lỗi có chữ của chính game, không có thì im lặng.
+- **Điểm lead dặn:**
+  1. Giờ câu §8 đổi qua MỘT chỗ: `BusinessCalendar.LocalTimeOf`. Câu chữ nhận lịch, không nhận múi giờ (cả câu B2). Có bài ghim hạn qua nửa
+     đêm UTC.
+  2. Đường im lặng: không client nào tự hiện dòng của mình (file:dòng ở §5.3), nên không thành "chặn kín". Không vá client.
+  3. C3 có ca ghế ngồi xem (vào giữa ván).
+  4. Socket chat Volta đi qua `LivestreamChat.SayAsync`: không có chỗ chặn thứ bảy.
+  5. Câu "Hệ thống đang bận…" là câu B2 đã dùng (`IdentityMessages.Busy`), giữ.
+- **Khác plan, báo lead:** C5 trên Dual dùng `ERROR_MESSAGE`. Mọi khung lỗi có chữ của sáu game Dual đều là nó; chọn báo (Q6b) thay vì im
+  lặng, như B2 đã chặn cược Dual.
+- **Trang:** "Khoá chat" (Mọi game / Chọn game, cả họ, thời hạn) và "Gỡ khoá chat"; chip "Khoá chat mọi game tới …" / "Khoá chat {game} …".
+  Mã SPA đi trong commit của các cổng (`6f7df935`).
+
+**Test:**
+- Mới:
+  - Identity: khoá chat (2 bài).
+  - Admin: endpoint khoá / gỡ chat.
+  - Core: `RestrictionWordsTests` (đọc §8 của tài liệu; hạn qua nửa đêm UTC).
+  - GameHost: bộ đọc khoá chat; một bài đường thật mỗi cổng — C1 `LivestreamChatTests`, C2 `Cc30RoutingTests`, C3
+    `TableChatAndReportTests` (có ghế xem), C4 `HouseRoomRoutingTests`, C5 Tài Xỉu (MessagePack + JSON) và Sun Rồng (DB thật), C6
+    `LoDeChatTests`; bài vét cạn khai cổng chat.
+  - e2e trang admin thật 38/38 (khoá mọi game, khoá họ Xóc Đĩa, gỡ, kiểm toán 10).
+- Chạy lại từng lớp, đều xanh:
+- GameHost: SocketProtocolTests 227, Cc30RoutingTests 10, Cc30StakeDeclarationTests 6, LivestreamChatTests 5, LivestreamChatTailTests 3,
+    C5ChatSocketTests 1, LiveBetDeskTests 6, HouseRoomRoutingTests 34, TableChatAndReportTests 23, LoDeChatTests 4; 11 bài chat của
+    SocketGatewayTests (Aviator, Kỳ Lân, Rồng Hổ, Sun Rồng, Tài Xỉu, Tài Xỉu Live, Volta, Xóc Đĩa thường, bàn bài).
+  - Identity PlayerAccountAdminTests 11; Admin PlayerDetailEndpointTests 4; Core RestrictionWordsTests 2, BusinessCalendarTests 5; Ledger
+    LiveMigrationTests 16. Cả solution build 0 lỗi, 0 cảnh báo; SPA build sạch.
+
+**Đột biến** (đều đỏ, khôi phục bằng ghi tệp mới):
+- V543 không gỡ dòng cũ; cho `platform_app` EXECUTE.
+- Bộ đọc: dòng một game áp mọi game; câu đọc bỏ `what = 3`; đổi một chữ của câu §8; giờ nói theo UTC.
+- Gỡ từng cổng C1–C6.
+- Bỏ khai chat của Kỳ Lân (Dual) và của Blackjack (phòng nhà).
+- **Cạm bẫy:** bài C6 lần đầu vẫn xanh khi gỡ cổng. Hai dòng chat cùng đọc số dư rồi mới tới phòng, thứ tự tới không cố định. Nay bài chờ
+  quá đường đi của dòng bị chặn và đòi lịch sử phòng không giữ nó.
+
+**Còn biết:**
+- Đường im lặng (C5 trang, Volta, cc30 trừ Xì Dách, Lô Đề): người bị khoá thấy dòng mình không hiện, không có câu báo.
+- Đề xuất chưa làm: Lô Đề tự vẽ được dòng "cảnh báo hệ thống", server có thể báo câu §8 bằng khung đó (người chơi thấy khác ⇒ chờ duyệt).
+- `ERROR_MESSAGE` của Dual hiện ở mọi game Dual mở trên cùng socket.
+- Độ trễ ≤ 2 s của ảnh chụp host khi mất sự kiện.
+- Ô chọn game của hộp "Khoá chat" dùng chung danh sách họ với "Cấm game", nên có cả game không có chat (slot, Bắn Cá, Trên Dưới); khoá ở đó
+  không có tác dụng gì.
+
 ## 2026-11-28 — Lead: gộp + deploy trang chi tiết người chơi, đợt B2 (cấm chơi từng game, V542)
 
 **Soát lúc gộp** (làn XacMinhSDT `a8cdf13d`, gộp `dbc7b2e8`; nhánh đã chứa main `b419904f`, không xung đột). Hai vòng:

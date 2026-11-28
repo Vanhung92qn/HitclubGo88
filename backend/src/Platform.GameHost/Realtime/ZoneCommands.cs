@@ -79,7 +79,17 @@ internal sealed record ZoneCommand(
     RequestBudget? Budget,
     bool RequiresLogin,
     IZoneCommandHandler Handler,
-    ZoneStake? Stake = null);
+    ZoneStake? Stake = null,
+    ZoneChat? Chat = null);
+
+/// <summary>
+/// What a command that says a line in a game's chat declares — a line, an emotion, Aviator's brag (part B3 of
+/// docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md, gate C5): its game, and the frame that tells a refusal with words. A person whose chat the admin
+/// closed, everywhere or in that game, is refused before the handler, and its line told to nobody.
+/// </summary>
+/// <param name="GameOf">The game the line is said in.</param>
+/// <param name="Refusal">The frame of a refusal with these words, for this game: the game's own error, as its chat's other refusals.</param>
+internal sealed record ZoneChat(Func<JsonObject, int?> GameOf, Func<int, string, JsonArray> Refusal);
 
 /// <summary>
 /// What a command that puts a person's money in play for a game declares (part B2 of docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md, gate G1): which

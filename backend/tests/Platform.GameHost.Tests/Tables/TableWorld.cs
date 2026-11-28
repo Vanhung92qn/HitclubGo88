@@ -313,7 +313,7 @@ internal sealed class TableWorld : IAsyncDisposable
         Ids = new RoundIdPool(Store, RetryJitter.None, Time, Log);
         Metrics = new TableMetrics(_meters);
         Meter = new MeterRecorder(Metrics.Meter);
-        _services = new TableServices(Store, Ids, Clock, random, Writes, RetryJitter.None, Time, policy, Metrics, Log) { GameIsOpen = _ => GameSeenOpen, ChatLine = Platform.GameHost.Games.TaiXiu.TaiXiuChatCommand.Line, Dealer = dealer ?? TableDealer.Plain };
+        _services = new TableServices(Store, Ids, Clock, random, Writes, RetryJitter.None, Time, policy, Metrics, Log) { GameIsOpen = _ => GameSeenOpen, ChatLine = Platform.GameHost.Games.TaiXiu.TaiXiuChatCommand.Line, Dealer = dealer ?? TableDealer.Plain, ChatRefusal = (player, gameId) => Muted.Contains((player, gameId)) ? Platform.Core.Identity.IdentityMessages.ChatBanned : null };
         Table = Open();
     }
 
@@ -343,6 +343,9 @@ internal sealed class TableWorld : IAsyncDisposable
 
     /// <summary>What the HOST last read of the games' switches (its cache: <see cref="TableServices.GameIsOpen"/>). Open by default.</summary>
     public bool GameSeenOpen { get; set; } = true;
+
+    /// <summary>The chat bans the HOST last read (<see cref="TableServices.ChatRefusal"/>, part B3): (player, game), told "khoá chat" for good.</summary>
+    public HashSet<(long PlayerId, int GameId)> Muted { get; } = [];
 
     /// <summary>The world's first table.</summary>
     public TableActor Table { get; }

@@ -236,6 +236,12 @@ internal sealed partial class SocketSession : IHouseRoomSocket
                 return _connection.Reply(work.Codec, TableFrames.Error(banned));
             }
 
+            // A line of chat of a person whose chat the admin closed, everywhere or in the game (part B3, gate C4): the game's own error.
+            if (command.Chat is { } chat && _restrictions?.ChatRefusal(session.PlayerId, (int)house.Game.GameId) is { } muted)
+            {
+                return _connection.Reply(work.Codec, chat(muted));
+            }
+
             if (command.Budget is not { } budget || _playerBudgets.TryTake(budget, session.PlayerId))
             {
                 _metrics.RoomCommand(RoomCommandOutcome.Passed);

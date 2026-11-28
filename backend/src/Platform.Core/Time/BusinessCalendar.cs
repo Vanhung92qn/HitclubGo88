@@ -43,6 +43,12 @@ public sealed class BusinessCalendar
         }
     }
 
+    /// <summary>
+    /// <paramref name="instant"/> as the clock of the business calendar's zone reads it (its offset that zone's): what a player is told of a
+    /// time — a ban's until — goes through here, never through a zone of its own (CLAUDE.md rule 14).
+    /// </summary>
+    public DateTimeOffset LocalTimeOf(DateTimeOffset instant) => TimeZoneInfo.ConvertTime(instant, TimeZone);
+
     /// <summary>The business day that contains <paramref name="instant"/>.</summary>
     public DateOnly BusinessDayOf(DateTimeOffset instant) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instant, TimeZone).DateTime);

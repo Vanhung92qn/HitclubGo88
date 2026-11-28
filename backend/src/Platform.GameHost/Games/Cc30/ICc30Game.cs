@@ -37,6 +37,15 @@ internal interface ICc30Game
     void RefuseBanned(Cc30Session socket, string? commandId, string words) =>
         socket.SendPrivate(Cc30Wire.Error, Cc30Frames.Error(Cc30Wire.ServerMaintain, commandId), ServiceId);
 
+    /// <summary>
+    /// A line of chat (an emotion too) of a person whose chat the admin closed (part B3, gate C2): dropped, nothing told to the table; told
+    /// to the writer only where the game's frame shows words (Xì Dách). The rest say nothing: no cc30 chat box shows its own line before the
+    /// server tells it (BTDirector.ts:103, 256), so the line is simply not seen.
+    /// </summary>
+    void RefuseChat(Cc30Session socket, string? commandId, string words)
+    {
+    }
+
     /// <summary>A player's balances, from the bus or read: whatever the game keeps of them (its table's copy).</summary>
     void Offer(PlayerBalances balances);
 }

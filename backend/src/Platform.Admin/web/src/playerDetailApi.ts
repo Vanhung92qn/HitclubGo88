@@ -245,3 +245,8 @@ export const closePlayer = (id: number, reason: string, confirm: string) => writ
 // Part B2 (§4): a ban of games, one row a game, until a time or for good; and its lift.
 export const banGames = (id: number, games: number[], until: string | null, reason: string) => write(`/api/admin/players/${id}/game-bans`, { games, until, reason })
 export const liftGameBans = (id: number, games: number[], reason: string) => write(`/api/admin/players/${id}/game-bans/lift`, { games, reason })
+// Part B3: a chat ban everywhere (no game) or of the games named; its lift, of the everywhere ban and/or of games.
+export const banChat = (id: number, everywhere: boolean, games: number[], until: string | null, reason: string) =>
+  write(`/api/admin/players/${id}/chat-bans`, { everywhere, games: everywhere ? [] : games, until, reason })
+export const liftChatBans = (id: number, everywhere: boolean, games: number[], reason: string) =>
+  write(`/api/admin/players/${id}/chat-bans/lift`, { everywhere, games, reason })

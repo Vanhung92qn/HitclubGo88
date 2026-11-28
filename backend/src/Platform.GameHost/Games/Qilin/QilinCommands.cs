@@ -56,7 +56,7 @@ internal sealed class QilinDualGame(
         new(QilinWire.Plugin, QilinWire.FetchChatHistory, QueueClass.Ordered, Queries, RequiresLogin: true, chatHistory),
         new(QilinWire.Plugin, QilinWire.HiddenPage, QueueClass.Ordered, Queries, RequiresLogin: true, players),
         // Droppable: nothing waits for a chat line, and one lost under load leaves nothing hanging.
-        new(QilinWire.Plugin, DualWire.UserChat, QueueClass.Droppable, Chats, RequiresLogin: true, chat),
+        new(QilinWire.Plugin, DualWire.UserChat, QueueClass.Droppable, Chats, RequiresLogin: true, chat, Chats: true),
     ];
 }
 

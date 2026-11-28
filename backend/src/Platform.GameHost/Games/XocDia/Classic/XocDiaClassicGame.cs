@@ -65,7 +65,7 @@ internal sealed class XocDiaClassicGame : IHouseRoomGame
         Commands =
         [
             new(XocDiaClassicWire.SelfBet, QueueClass.Ordered, Bets, new XocDiaClassicBetCommand(narrator, writer, database, options), Stakes: true),
-            new(TableWire.Chat, QueueClass.Droppable, Chat, new XocDiaClassicChatCommand(chat, database)),
+            new(TableWire.Chat, QueueClass.Droppable, Chat, new XocDiaClassicChatCommand(chat, database), Chat: XocDiaClassicFrames.Error),
         ];
     }
 

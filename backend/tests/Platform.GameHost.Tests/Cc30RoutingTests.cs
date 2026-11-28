@@ -179,6 +179,40 @@ public sealed class Cc30RoutingTests
         Assert.Equal([IdentityMessages.GameBanned], round.Refusals);
     }
 
+    /// <summary>
+    /// Part B3, gate C2: a line of chat (an emotion too) of a person whose chat the admin closed in the socket's game is refused by that game,
+    /// never handed to its seat; its other requests go on, and a chat ban of another game closes nothing.
+    /// </summary>
+    [Fact]
+    public async Task A_line_of_chat_of_a_person_whose_chat_is_closed_is_refused_and_never_reaches_the_seat()
+    {
+        var sicbo = new FakeGame("3979", 407);
+        var store = new FakeRestrictionStore();
+        store.Mute(7, 407);
+        store.Mute(7, 420);
+        var time = new FakeTimeProvider(DateTimeOffset.UnixEpoch.AddYears(56));
+        var restrictions = new Platform.GameHost.Realtime.PlayerRestrictions(
+            store, new Platform.GameHost.Realtime.DatabaseWork(null!, time, new Platform.GameHost.Realtime.DatabaseGate(Platform.GameHost.Realtime.RealtimeMetrics.Unread, time)),
+            null!, time, NullLogger<Platform.GameHost.Realtime.PlayerRestrictions>.Instance, []);
+        await restrictions.ReadAsync(TestContext.Current.CancellationToken);
+        await using var socket = Socket(time, restrictions, sicbo);
+
+        await socket.SendAsync("client-join-game-request", new JsonObject { ["serviceId"] = "3979", ["token"] = Token });
+        await socket.SendAsync("chat-message", new JsonObject { ["serviceId"] = "chat-service", ["chatServiceId"] = "3979", ["token"] = Token, ["content"] = "xin chào" });
+        await socket.SendAsync("chat-message", new JsonObject { ["serviceId"] = "chat-service", ["chatServiceId"] = "3979", ["token"] = Token, ["content"] = "Emotion_3" });
+        await socket.SendAsync("get-chat-history", new JsonObject { ["serviceId"] = "chat-service", ["chatServiceId"] = "3979", ["token"] = Token });
+
+        Assert.Equal([IdentityMessages.ChatBanned, IdentityMessages.ChatBanned], sicbo.ChatRefusals);
+        Assert.Equal(["client-join-game-request", "get-chat-history"], sicbo.Requests);
+
+        // Unmuted in this game (muted in another): the line reaches the seat.
+        store.Unmute(7, 407);
+        await restrictions.ReadAsync(TestContext.Current.CancellationToken);
+        await socket.SendAsync("chat-message", new JsonObject { ["serviceId"] = "chat-service", ["chatServiceId"] = "3979", ["token"] = Token, ["content"] = "đã mở" });
+        Assert.Equal("chat-message", sicbo.Requests[^1]);
+        Assert.Equal(2, sicbo.ChatRefusals.Count);
+    }
+
     [Fact]
     public void Two_games_with_one_service_or_none_at_all_do_not_start()
     {
@@ -239,6 +273,11 @@ public sealed class Cc30RoutingTests
 
         /// <summary>The words of each refusal of a banned player (gate G4).</summary>
         public List<string> Refusals { get; } = [];
+
+        /// <summary>The words of each line of chat refused for a chat ban (gate C2).</summary>
+        public List<string> ChatRefusals { get; } = [];
+
+        public void RefuseChat(Cc30Session socket, string? commandId, string words) => ChatRefusals.Add(words);
 
         public void RefuseBanned(Cc30Session socket, string? commandId, string words) => Refusals.Add(words);
 

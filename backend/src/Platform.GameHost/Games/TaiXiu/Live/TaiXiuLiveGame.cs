@@ -6,6 +6,7 @@ using Platform.GameHost.Games.Dual;
 using Platform.GameHost.Games.Live;
 using Platform.GameHost.Games.Live.Chat;
 using Platform.GameHost.Games.Live.Shell;
+using Platform.Core.Identity;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Games.TaiXiu.Live;
@@ -480,6 +481,9 @@ internal sealed class TaiXiuLiveGame(
                 LivestreamChatRefusal.TooFast => SystemLine(request, TaiXiuLiveWords.ChatSpam),
                 LivestreamChatRefusal.InsufficientBalance => SystemLine(request, TaiXiuLiveWords.ChatBalance),
                 LivestreamChatRefusal.Unavailable => SystemLine(request, TaiXiuLiveWords.Busy),
+
+                // A chat ban (part B3): the red line, in the writer's box only, with the owner's words (§8).
+                LivestreamChatRefusal.Banned => SystemLine(request, chat.BannedWords((short)TaiXiuLiveWire.GameId, request.Session!.PlayerId) ?? IdentityMessages.ChatBanned),
                 // Kept (the room tells it), or a line the page's own box cannot send.
                 _ => null,
             };

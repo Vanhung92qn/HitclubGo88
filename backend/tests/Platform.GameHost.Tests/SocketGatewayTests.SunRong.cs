@@ -472,6 +472,30 @@ public sealed partial class SocketGatewayTests
         await ReceiveScanningAsync(one, SunRongWire.UserCount, count => count["uC"]!.GetValue<long>() == 2);
     }
 
+    /// <summary>
+    /// Part B3, gate C5 on a Dual game: a Sun Rồng line of a person whose chat the admin closed is refused in the Dual error frame with the
+    /// owner's words, and kept nowhere — the room's history holds nothing of it.
+    /// </summary>
+    [Fact]
+    public async Task A_sun_rong_line_of_a_person_whose_chat_is_closed_is_refused_and_kept_nowhere()
+    {
+        await using var host = await SunRongHostAsync();
+        var player = await host.SignUpAsync("sunrong009", "sunrongshow9");
+        await using var socket = await XGameAsync(host, player, json: true);
+        await SunRongJoinAsync(socket);
+        await using (var mute = host.Db.Admin.CreateCommand(
+            $"INSERT INTO identity.player_restriction (player_id, what, game_id, until, reason, set_by) VALUES ({player.PlayerId}, 3, NULL, NULL, 'kiểm tra', 1)"))
+        {
+            Assert.Equal(1, await mute.ExecuteNonQueryAsync(Ct));
+        }
+
+        await host.Services.GetRequiredService<Platform.GameHost.Realtime.PlayerRestrictions>().ReadAsync(Ct);
+        await socket.SendAsync(SunRongFrame(new JsonObject { ["cmd"] = SunRongWire.Chat, ["mgs"] = "xin chào" }));
+        Assert.Equal(Platform.Core.Identity.IdentityMessages.ChatBanned, (await ReceiveUntilAsync(socket, 1))["mgs"]!.GetValue<string>());
+        await socket.SendAsync(SunRongFrame(new JsonObject { ["cmd"] = SunRongWire.ChatHistory }));
+        Assert.DoesNotContain("xin chào", (await ReceiveUntilAsync(socket, SunRongWire.ChatHistory))["d"]!.ToJsonString(), StringComparison.Ordinal);
+    }
+
     /// <summary>The room's other requests, each answered as the client reads it: chat and its history, who is in the room, the ranking, the jackpot's history.</summary>
     [Fact]
     public async Task Sun_rong_answers_the_rooms_other_requests()

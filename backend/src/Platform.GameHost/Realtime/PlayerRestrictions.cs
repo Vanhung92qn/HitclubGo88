@@ -27,12 +27,32 @@ internal readonly record struct GameAccess(GameAccessKind Kind, DateTimeOffset? 
 
     public bool IsAllowed => Kind == GameAccessKind.Allowed;
 
-    /// <summary>The words of a refusal: the ban and its time (the business calendar's zone), or busy; never the admin's reason (Q7).</summary>
-    public string Words(TimeZoneInfo zone) => Kind switch
+    /// <summary>The words of a refusal: the ban and its time (as the business calendar reads it), or busy; never the admin's reason (Q7).</summary>
+    public string Words(BusinessCalendar calendar) => Kind switch
     {
         GameAccessKind.Allowed => throw new InvalidOperationException("An allowed command has no refusal."),
-        GameAccessKind.Banned when Until is { } until => IdentityMessages.GameBannedUntil(until, zone),
+        GameAccessKind.Banned when Until is { } until => IdentityMessages.GameBannedUntil(until, calendar),
         GameAccessKind.Banned => IdentityMessages.GameBanned,
+        _ => IdentityMessages.Busy,
+    };
+}
+
+/// <summary>
+/// A chat gate's answer (part B3): may this person say a line in this game now — its chat closed everywhere or in this game, the latest
+/// until of the bans that reach it (or for good, null, when one of them is).
+/// </summary>
+internal readonly record struct ChatAccess(GameAccessKind Kind, DateTimeOffset? Until)
+{
+    public static readonly ChatAccess Allowed = new(GameAccessKind.Allowed, null);
+
+    public bool IsAllowed => Kind == GameAccessKind.Allowed;
+
+    /// <summary>The words of a refusal (§8): the chat closed, until a time or for good, or busy; never the admin's reason (Q7).</summary>
+    public string Words(BusinessCalendar calendar) => Kind switch
+    {
+        GameAccessKind.Allowed => throw new InvalidOperationException("An allowed line has no refusal."),
+        GameAccessKind.Banned when Until is { } until => IdentityMessages.ChatBannedUntil(until, calendar),
+        GameAccessKind.Banned => IdentityMessages.ChatBanned,
         _ => IdentityMessages.Busy,
     };
 }
@@ -81,7 +101,7 @@ internal sealed partial class PlayerRestrictions(
     /// <summary>Reads failing, and the last answer older than this: every gate refuses.</summary>
     public static readonly TimeSpan StaleAfter = TimeSpan.FromSeconds(10);
 
-    private readonly TimeZoneInfo _zone = (calendar ?? BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId)).TimeZone;
+    private readonly BusinessCalendar _calendar = calendar ?? BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId);
     private readonly IGameBanBook[] _books = [.. books];
 
     // Capacity 1, dropped when full: a read already asked for covers every later ask.
@@ -97,8 +117,8 @@ internal sealed partial class PlayerRestrictions(
     // The loop's own: reads that failed in a row.
     private int _failures;
 
-    /// <summary>The zone a refusal's time is said in.</summary>
-    public TimeZoneInfo Zone => _zone;
+    /// <summary>The calendar a refusal's time is said by: the one conversion of a time to the player's zone.</summary>
+    public BusinessCalendar Calendar => _calendar;
 
     /// <summary>Any thread; never waits. A bot or a crowd name is never banned (V541's foreign key), but is refused as busy all the same.</summary>
     public GameAccess Check(long playerId, int gameId)
@@ -116,7 +136,39 @@ internal sealed partial class PlayerRestrictions(
     }
 
     /// <summary>The words a gate refuses with, or null when the person may play the game.</summary>
-    public string? Refusal(long playerId, int gameId) => Check(playerId, gameId) is { IsAllowed: false } access ? access.Words(_zone) : null;
+    public string? Refusal(long playerId, int gameId) => Check(playerId, gameId) is { IsAllowed: false } access ? access.Words(_calendar) : null;
+
+    /// <summary>
+    /// A chat gate's question (part B3), any thread, never waits: refused when the person's chat is closed everywhere or in this game and the
+    /// ban is not past its until; as busy on the same rule as <see cref="Check"/> (never read, or reads failing past <see cref="StaleAfter"/>).
+    /// </summary>
+    public ChatAccess CheckChat(long playerId, int gameId)
+    {
+        var snapshot = _snapshot;
+        var now = time.GetUtcNow();
+        if (snapshot is null || (_failing && now - snapshot.ReadAt > StaleAfter))
+        {
+            return new ChatAccess(GameAccessKind.Unknown, null);
+        }
+
+        var banned = false;
+        var forGood = false;
+        DateTimeOffset latest = default;
+        foreach (var reach in (ReadOnlySpan<short>)[Everywhere, (short)gameId])
+        {
+            if (snapshot.Chats.TryGetValue((playerId, reach), out var until) && (until is null || until > now))
+            {
+                banned = true;
+                forGood |= until is null;
+                latest = until is { } ends && ends > latest ? ends : latest;
+            }
+        }
+
+        return !banned ? ChatAccess.Allowed : new ChatAccess(GameAccessKind.Banned, forGood ? null : latest);
+    }
+
+    /// <summary>The words a chat gate refuses with, or null when the person may say the line.</summary>
+    public string? ChatRefusal(long playerId, int gameId) => CheckChat(playerId, gameId) is { IsAllowed: false } access ? access.Words(_calendar) : null;
 
     /// <summary>Whether this person is banned from this game as last read — a book's question; unknown is not banned there (nothing ends on it).</summary>
     public bool IsBanned(long playerId, int gameId) => Check(playerId, gameId).Kind == GameAccessKind.Banned;
@@ -182,14 +234,20 @@ internal sealed partial class PlayerRestrictions(
     {
         try
         {
-            var bans = await database.BackgroundAsync(store.ReadGameBansAsync, cancellationToken);
-            var byGame = new Dictionary<(long, short), DateTimeOffset?>(bans.Count);
-            foreach (var ban in bans)
+            var read = await database.BackgroundAsync(store.ReadInForceAsync, cancellationToken);
+            var byGame = new Dictionary<(long, short), DateTimeOffset?>(read.GameBans.Count);
+            foreach (var ban in read.GameBans)
             {
                 byGame[(ban.PlayerId, ban.GameId)] = ban.Until;
             }
 
-            _snapshot = new Snapshot(time.GetUtcNow(), byGame);
+            var chats = new Dictionary<(long, short), DateTimeOffset?>(read.ChatBans.Count);
+            foreach (var ban in read.ChatBans)
+            {
+                chats[(ban.PlayerId, ban.GameId ?? Everywhere)] = ban.Until;
+            }
+
+            _snapshot = new Snapshot(time.GetUtcNow(), byGame, chats);
             _failing = false;
             _failures = 0;
         }
@@ -219,8 +277,11 @@ internal sealed partial class PlayerRestrictions(
         }
     }
 
-    /// <summary>The bans by (player, game): until, or null for good.</summary>
-    private sealed record Snapshot(DateTimeOffset ReadAt, Dictionary<(long, short), DateTimeOffset?> Bans);
+    /// <summary>A chat ban's key when it reaches every game (no game id is 0).</summary>
+    private const short Everywhere = 0;
+
+    /// <summary>The game bans by (player, game), the chat bans by (player, game or <see cref="Everywhere"/>): until, or null for good.</summary>
+    private sealed record Snapshot(DateTimeOffset ReadAt, Dictionary<(long, short), DateTimeOffset?> Bans, Dictionary<(long, short), DateTimeOffset?> Chats);
 
     private static partial class Log
     {

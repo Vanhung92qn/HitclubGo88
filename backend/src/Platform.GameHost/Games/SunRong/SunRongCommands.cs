@@ -54,7 +54,7 @@ internal sealed class SunRongXGame(
         new(SunRongWire.Plugin, SunRongWire.ChatHistory, QueueClass.Ordered, Queries, RequiresLogin: true, chatHistory),
         new(SunRongWire.Plugin, SunRongWire.Players, QueueClass.Ordered, Queries, RequiresLogin: true, players),
         // Droppable: nothing waits for a chat line, and one lost under load leaves nothing hanging.
-        new(SunRongWire.Plugin, SunRongWire.Chat, QueueClass.Droppable, Chats, RequiresLogin: true, chat),
+        new(SunRongWire.Plugin, SunRongWire.Chat, QueueClass.Droppable, Chats, RequiresLogin: true, chat, Chats: true),
     ];
 }
 

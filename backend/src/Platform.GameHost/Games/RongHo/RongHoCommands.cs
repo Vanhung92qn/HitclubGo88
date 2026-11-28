@@ -61,7 +61,7 @@ internal sealed class RongHoDualGame(
         new(RongHoWire.Plugin, DualWire.JackpotHistory, QueueClass.Ordered, Queries, RequiresLogin: true, jackpotHistory),
         new(RongHoWire.Plugin, RongHoWire.FetchChatHistory, QueueClass.Ordered, Queries, RequiresLogin: true, chatHistory),
         // Droppable: nothing waits for a chat line, and one lost under load leaves nothing hanging.
-        new(RongHoWire.Plugin, DualWire.UserChat, QueueClass.Droppable, Chats, RequiresLogin: true, chat),
+        new(RongHoWire.Plugin, DualWire.UserChat, QueueClass.Droppable, Chats, RequiresLogin: true, chat, Chats: true),
     ];
 }
 

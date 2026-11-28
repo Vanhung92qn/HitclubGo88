@@ -48,6 +48,9 @@ internal sealed class XiDachGame(XiDachServices services, ILoggerFactory loggers
     public void RefuseBanned(Cc30Session socket, string? commandId, string words) =>
         socket.SendPrivate(XiDachWire.Error, XiDachFrames.Error(XiDachWire.Message, commandId, words), XiDachWire.ServiceId);
 
+    /// <summary>A chat ban said as Xì Dách's error says words (2021): the writer reads it, the table nothing.</summary>
+    public void RefuseChat(Cc30Session socket, string? commandId, string words) => RefuseBanned(socket, commandId, words);
+
     public ICc30Seat Seat(Cc30Session socket) => new XiDachSession(socket, services, _logger);
 
     public void Offer(PlayerBalances balances) => services.Narrator.Offer(balances);

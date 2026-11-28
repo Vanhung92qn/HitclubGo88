@@ -134,6 +134,32 @@ public sealed class HouseRoomRoutingTests
         Assert.Equal(TableFrames.JoinRefused(IdentityMessages.GameBanned).ToJsonString(), (await fresh.NextAsync()).ToJsonString());
     }
 
+    /// <summary>
+    /// Part B3, gate C4: a line of chat of a person whose chat the admin closed in the house game is refused in the game's own error frame,
+    /// the game never told; another person's line, and a person muted in another game only, go on.
+    /// </summary>
+    [Fact]
+    public async Task A_line_of_chat_of_a_person_whose_chat_is_closed_is_refused_in_the_games_frame_and_the_game_never_told()
+    {
+        var (host, _, house) = await StartAsync();
+        await using var _ = host;
+        var restrictions = host.Services.GetRequiredService<Platform.GameHost.Realtime.PlayerRestrictions>();
+        var muted = await JoinedAsync(host, PlayerA, Room0, json: true);
+        host.Restrictions.Mute(PlayerA, (short)Classic);
+        await restrictions.ReadAsync(TestContext.Current.CancellationToken);
+
+        await muted.SendAsync(ClientFrames.Room(Room0, ScriptedHouse.Chat, new JsonObject { ["mgs"] = "xin chào" }));
+        Assert.Equal(TableFrames.Error(IdentityMessages.ChatBanned).ToJsonString(), (await muted.NextAsync()).ToJsonString());
+        Assert.Empty(house.Told);
+
+        host.Restrictions.Unmute(PlayerA, (short)Classic);
+        host.Restrictions.Mute(PlayerA, 999);
+        await restrictions.ReadAsync(TestContext.Current.CancellationToken);
+        await muted.SendAsync(ClientFrames.Room(Room0, ScriptedHouse.Chat, new JsonObject { ["mgs"] = "đã mở" }));
+        await muted.NextAsync(ScriptedHouse.Chat);
+        Assert.Single(house.Told);
+    }
+
     // ---- Room commands ----
 
     /// <summary>

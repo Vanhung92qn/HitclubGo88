@@ -79,7 +79,7 @@ internal sealed class BlackjackGame : IHouseRoomGame
             Move(BlackjackWire.Stand, MoveKind.Stand, random),
             Move(BlackjackWire.Split, MoveKind.Split, random),
             Move(BlackjackWire.DoubleDown, MoveKind.DoubleDown, random),
-            new(TableWire.Chat, QueueClass.Droppable, Chat, new BlackjackChatCommand(narrator, store, database)),
+            new(TableWire.Chat, QueueClass.Droppable, Chat, new BlackjackChatCommand(narrator, store, database), Chat: BlackjackFrames.Error),
         ];
     }
 

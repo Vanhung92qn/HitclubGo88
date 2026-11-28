@@ -84,7 +84,7 @@ internal sealed class XocDiaTuLinhDualGame : IDualGame
                 : new XocDiaTuLinhAnswerCommand(XocDiaTuLinhFrames.JackpotHistory);
             commands.Add(new(plugin, DualWire.JackpotHistory, QueueClass.Ordered, Queries, RequiresLogin: true, jackpotHistory));
             commands.Add(new(plugin, XocDiaTuLinhWire.PlayersToInvite, QueueClass.Ordered, Queries, RequiresLogin: true, new XocDiaTuLinhAnswerCommand(XocDiaTuLinhFrames.PlayersToInvite)));
-            commands.Add(new(plugin, XocDiaTuLinhWire.Chat, QueueClass.Droppable, Chat, RequiresLogin: true, new XocDiaTuLinhChatCommand(chat, database, room)));
+            commands.Add(new(plugin, XocDiaTuLinhWire.Chat, QueueClass.Droppable, Chat, RequiresLogin: true, new XocDiaTuLinhChatCommand(chat, database, room), Chats: true));
         }
 
         Commands = commands;

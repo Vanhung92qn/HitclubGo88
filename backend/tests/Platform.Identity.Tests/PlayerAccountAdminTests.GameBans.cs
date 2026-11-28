@@ -49,7 +49,7 @@ public sealed partial class PlayerAccountAdminTests
 
         // What a game host reads: the bans in force, the other person's none.
         var store = new PlayerRestrictionStore(w.H.Db.App);
-        var read = await store.ReadGameBansAsync(Ct);
+        var read = (await store.ReadInForceAsync(Ct)).GameBans;
         Assert.Equal(
             [(player.PlayerId, (short)12, (DateTimeOffset?)null), (player.PlayerId, (short)16, TruncateToMicroseconds(until)), (player.PlayerId, (short)323, TruncateToMicroseconds(until))],
             read.Where(ban => ban.PlayerId == player.PlayerId).OrderBy(ban => ban.GameId).Select(ban => (ban.PlayerId, ban.GameId, ban.Until)));

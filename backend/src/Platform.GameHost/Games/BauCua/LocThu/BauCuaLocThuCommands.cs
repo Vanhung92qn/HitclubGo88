@@ -65,7 +65,7 @@ internal sealed class BauCuaLocThuDualGame(
         new(BauCuaLocThuWire.Plugin, DualWire.FetchTop, QueueClass.Ordered, Ranks, RequiresLogin: true, top),
         new(BauCuaLocThuWire.Plugin, DualWire.JackpotHistory, QueueClass.Ordered, Queries, RequiresLogin: true, jackpotHistory),
         // Droppable: nothing waits for a chat line, and one lost under load leaves nothing hanging.
-        new(BauCuaLocThuWire.Plugin, DualWire.UserChat, QueueClass.Droppable, Chats, RequiresLogin: true, chat),
+        new(BauCuaLocThuWire.Plugin, DualWire.UserChat, QueueClass.Droppable, Chats, RequiresLogin: true, chat, Chats: true),
     ];
 }
 

@@ -413,6 +413,58 @@ sẵn). Chip ghi tên game ("Cấm Bầu Cua Lộc Thú tới …"). Hộp tho�
 - Phương án khác Q6b, "chặn kín": người bị cấm vẫn thấy dòng của mình, người khác không thấy. Muốn vậy phải sửa từng phòng, vì dòng phải đi
   riêng cho đúng một socket. Không đề xuất cho v1.
 
+### 5.3 Đã làm (đợt B3, V543)
+
+**Ghi và đọc lệnh khoá chat**
+- **V543** (`20261127123000_PlayerChatBan`): hai hàm của `player_admin`.
+  - `identity.admin_ban_chat`: mọi game (một dòng `what = 3`, `game_id` NULL), hoặc 1–64 game (chọn cả họ); có hạn hoặc vĩnh viễn. Khoá
+    lại cùng phạm vi thì dòng cũ được gỡ, lịch sử giữ.
+  - `identity.admin_lift_chat_bans`: gỡ dòng mọi game và/hoặc dòng của từng game.
+  - V541 đã cho `what = 3` có hoặc không `game_id` (`ck_player_restriction_game`): không đổi ràng buộc nào. Tài khoản đã đóng không nhận
+    lệnh khoá mới, vẫn gỡ được. Bot và đám đông không bao giờ bị khoá (khoá ngoại của V541).
+- **Host admin:** `BanChatAsync` / `LiftChatBansAsync` (`ChatScope`), `POST …/chat-bans` và `…/chat-bans/lift` (superadmin + CSRF + lý
+  do). Kiểm toán `player.chat.ban` / `player.chat.lift` trong cùng giao dịch; báo `player.restricted {p}` SAU COMMIT.
+- **Bộ đọc ở host:** một câu đọc cả cấm game lẫn khoá chat (`ReadInForceAsync`). `CheckChat` / `ChatRefusal`: bị chặn khi có dòng mọi game,
+  hoặc dòng của đúng game đó, còn hiệu lực. Câu báo lấy hạn xa nhất, có dòng vô hạn thì vô hạn. Hỏng thì ĐÓNG như B2 ("Hệ thống đang bận,
+  vui lòng thử lại.").
+- **Giờ trong câu §8:** đổi múi giờ ở MỘT chỗ, `BusinessCalendar.LocalTimeOf` (quy tắc 14). Câu chữ nhận lịch, không nhận múi giờ (cả câu
+  cấm game của B2). Bài `RestrictionWordsTests` đọc §8 của tài liệu này, đòi mọi câu mã nói có mặt nguyên văn; một hạn qua nửa đêm UTC ra
+  đúng ngày VN.
+
+**Sáu cổng** — quy tắc: trả đúng khung lỗi có chữ của chính game đó, kèm câu §8; đường không có khung thì im lặng.
+
+| # | Chỗ | Phủ | Người chơi thấy |
+|---|---|---|---|
+| C1 | `LivestreamChat.SayAsync`: `LivestreamChatRefusal.Banned`, xét trước mọi luật, ngân sách, số dư | 305, 306, 9 phòng C5, Volta 313/325 (socket chat Volta cũng đi qua đây) | 305: dòng đỏ hệ thống; 306: toast; C5 và Volta: im lặng |
+| C2 | `Cc30Session.HandleAcceptedAsync`: `chat-message` (cả `Emotion_`) trước ghế | Sicbo, Baccarat, Keno, Roulette, Xèng, Cờ Úp, Poker AOF, Xì Dách | Xì Dách: mã 2021 với câu §8; còn lại im lặng |
+| C3 | `TableActor.OnChat` (`TableServices.ChatRefusal`) | 7 game bàn bài; ghế đang chơi và ghế ngồi xem (vào giữa ván), cả `emo_` | toast `TableFrames.Error` |
+| C4 | `HouseRoomCommand.Chat` | Xóc Đĩa 9, Bầu Cua 12, Blackjack 13 | lỗi riêng của game (`XocDiaClassicFrames.Error`, `BauCuaClassicFrames.Error`, `BlackjackFrames.Error`) |
+| C5 | `ZoneCommand.Chat` (`DualCommand.Chats`) | Tài Xỉu; Tứ Linh, Lộc Thú, Rồng Hổ, Aviator (chat + khoe), Sun Rồng, Kỳ Lân | Tài Xỉu: toast; Dual: `ERROR_MESSAGE` |
+| C6 | `LoDeChatSocket.ChatAsync` | Lô Đề 302, 303 (mỗi game một phòng) | im lặng |
+
+- Bài vét cạn: mọi lệnh zone và lệnh phòng nhà tiêu ngân sách "… chat" phải khai cổng chat. Chat Live xét ở C1.
+- Không có đường gửi chat: Bắn Cá, slot, Trên Dưới, sảnh, Chắn. Tip đi lệnh tip: không bị chặn (Q6d).
+
+**Trang:** nút "Khoá chat" (ô "Mọi game" hoặc "Chọn game" / cả họ; thời hạn như khoá) và "Gỡ khoá chat" (mọi mục đang khoá, chọn sẵn).
+Chip: "Khoá chat mọi game tới …" / "Khoá chat {game} tới …".
+
+**Còn biết / đánh đổi**
+- **Đường im lặng không thành "chặn kín":** không client nào tự hiện dòng của chính người gửi trước khi server gửi về. Người bị khoá thấy
+  dòng mình không hiện, không có câu báo.
+  - cc30: hộp chat chỉ bắn sự kiện gửi (`BTDirector.ts:103`); dòng chỉ hiện khi server gửi `chat-message` (`BTDirector.ts:256`). Xem
+    các hộp chat cc30: `ChatPopup3979.ts:418-429`, `ChatPopup3971.ts:496-507`, `ChatPopup3995.ts:446-457`, `ChatPopup3959.ts:509-526`,
+    `PopupChat7985.ts:238-251`, `BTChatDialog.ts:361-369`.
+  - Volta: chỉ tự hiện khi không có socket chat (`VoltaChatController.ts:70`, `JVoltaChatController.ts:64`). Ở ta `chatWs()` trả tên miền
+    socket sport (`VoltaConfig.ts:53-55`, `JVoltaConfig.ts:54-56`).
+  - Lô Đề: `ChatController.ts:114-123` (302), `LDSTChatView.ts:146-160` (303).
+  - C5: khung lỗi chỉ hiện chữ của chính client cho hai mã có sẵn (`C5BCLChatController.ts:202-208`, `C5_RHLChatViewController.ts:110-111`).
+- **Đề xuất, chưa làm:** client Lô Đề tự vẽ được dòng "cảnh báo hệ thống" trong hộp chat (302 tên rỗng: `ChatController.ts:116`; 303
+  `SystemWarning`: `LDSTChatView.ts:147`). Server có thể gửi câu §8 riêng cho người gửi bằng khung đó. Người chơi thấy khác ⇒ chờ duyệt.
+- **Dual:** `ERROR_MESSAGE` hiện ở mọi game Dual đang mở trên cùng socket (`DualFrames.cs:33-35`), như mọi lời từ chối Dual hôm nay. Plan
+  định tránh khung này, nhưng mọi khung lỗi có chữ của sáu game Dual đều là nó (`RongHoFrames.cs:382`, `AviatorFrames.cs:302`…), nên chọn
+  báo (Q6b) thay vì im lặng.
+- Cổng xét trên ảnh chụp của host: độ trễ ≤ 2 s khi mất sự kiện (như B2). Bot không đi qua sáu chỗ này.
+
 ---
 
 ## 6. Lược đồ dùng chung (V541)
@@ -425,7 +477,7 @@ identity.player_restriction
   FOREIGN KEY (player_id, player_kind) REFERENCES identity.player (id, kind)   -- uq_player_id_kind (V490)
   what         smallint NOT NULL CHECK (what IN (1, 2, 3))               -- 1 khoá tài khoản · 2 cấm game · 3 cấm chat
   game_id      smallint NULL REFERENCES game.game_switch (game_id)       -- danh sách game đóng
-  CHECK ((what = 2) = (game_id IS NOT NULL))
+  CHECK (CASE what WHEN 2 THEN game_id IS NOT NULL WHEN 3 THEN true ELSE game_id IS NULL END)   -- cấm chat: một game hoặc mọi game
   until        timestamptz NULL                                          -- NULL = vô hạn
   reason       text NOT NULL CHECK (length(btrim(reason)) BETWEEN 1 AND 500)
   set_at       timestamptz NOT NULL DEFAULT now()
@@ -515,7 +567,7 @@ CREATE UNIQUE INDEX … ON identity.player_restriction (player_id, what, coalesc
 | §3.5 (lead) | (a) thêm lượt quét 30 s cho bốn sổ socket; (b) Bắn Cá kiểm phiên sống TRONG giao dịch lô bắn: lô bị từ chối không trừ gì, ký quỹ về ví qua đường đóng phiên có sẵn, chữ client giữ nguyên; bài đua "khoá đúng lúc một lô đang ghi ⇒ lô trọn hoặc bị từ chối", đối soát Bắn Cá sạch; soát đối kháng 2 vòng, đột biến bỏ kiểm ⇒ ĐỎ. |
 
 Hệ quả cho các đợt:
-- Q6a: dòng cấm chat có `game_id` NULL (mọi game) hoặc một gid. §6 sửa lúc làm B3: `CHECK ((what = 2) ⇒ game_id IS NOT NULL)`.
+- Q6a: dòng cấm chat có `game_id` NULL (mọi game) hoặc một gid. V541 đã cho điều đó (`ck_player_restriction_game`), B3 không đổi ràng buộc.
 - Q8: cờ "đóng vĩnh viễn" để các bảng xếp hạng / danh sách lọc. Làm trong B1, theo đúng cách mỗi bảng đang lọc tài khoản thử.
 - Bài quét chữ người chơi thấy khớp đúng §8, kiểu `CashierWordsTests`.
 
@@ -606,7 +658,7 @@ và bài trọn phải xanh. Mỗi đợt xong: ghi NHAT-KY, commit, báo lead g
     - verify: cấm Poker AOF khi đang ngồi ⇒ socket đóng, ghế ra, chip về ví.
     - đột biến: bỏ tiêu thụ sự kiện ⇒ đỏ (với bài chờ ngắn hơn 2 s).
 
-**Đợt B3 — cấm chat (V544 nếu cần):**
+**Đợt B3 — cấm chat (V543; đã làm, §5.3):**
 
 11. Sáu chỗ chặn C1–C6 + khung trả lời.
     - verify: mỗi chỗ một bài đi thật; bot vẫn chat; tip vẫn chạy (nếu Q6d "không").
