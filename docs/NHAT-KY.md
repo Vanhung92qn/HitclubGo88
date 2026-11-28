@@ -3,6 +3,105 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-29 — Lead: gộp relay bước 2–4 (`live/relay` @ `141818ad`, V550–V553) vào main; CHƯA deploy
+
+- **Việc:** soát bước 4 như đường tiền, sau đó gộp cả nhánh `live/relay` vào main: bước 2 dấu thay đổi (V550, V551), bước 3 cổng + khoá (V552), bước 4 server nhận (V553). Chưa deploy. Prod không có `LIVE_RELAY_URL` nên `Live:Mode` suy ra Upstream, cấu hình không đổi.
+- **Soát bước 4:**
+  - Cửa ghi của feed vẫn đúng các câu SQL cũ. Mọi ô giờ là `COALESCE($n, clock)` và feed truyền null. Cột `first_seen_at` có mặc định `clock_timestamp()` (V352), nên ghi `COALESCE(NULL, clock_timestamp())` cũng như ghi mặc định.
+  - Bộ áp làm mỗi dòng một giao dịch trên kết nối giữ khoá tư vấn. Con trỏ được lưu sau khi áp xong.
+  - Dòng `Held` (ván mới còn mở trong lúc đồng hồ lệch) được bỏ qua và con trỏ vẫn đi tiếp. Không sao: nguồn ghi lại dòng ở mỗi khung 101 khi ván còn mở, và kết quả (phase 2) luôn được áp.
+  - Ngoại lệ Q-R3 áp cho cả prod. Ván bị huỷ vì `ResultBeforeClose` hoàn đủ tiền cược, nên cược sau kết quả của ván đó chỉ còn là thông báo.
+  - Đo trên prod (chỉ đọc), hai câu thông báo mới mất 7,4 ms và 8,0 ms.
+- **Kiểm khi gộp:** build cả solution `--no-incremental` 0 cảnh báo. Architecture 82/82. `LiveRelayReceiverTests` 7, `LiveRelayModeTests` 12, `LivestreamLateBetsTests` 1, `LiveRelaySourceTests` 6, `LiveRelayConsumerTests` 2, `LiveMigrationTests` 16, `LiveRelayReceiverEndToEndTests` 7, `LiveRelayEndpointTests` 5. Tất cả xanh. Bộ dài làn đã chạy thì không chạy lại.
+- **Việc nhỏ giao làn (không chặn):**
+  - (1) Bộ áp đọc `live_round` bằng `FOR UPDATE`. Bước 5 nên đổi sang `FOR NO KEY UPDATE` (khoá không bao giờ đổi), để không chặn việc mở `live_bet_round` vì nó kiểm khoá ngoại bằng KEY SHARE.
+  - (2) Một lightning không đúng dạng một sẽ làm cửa ghi ném `ArgumentException`, mà ngoại lệ này nằm ngoài danh sách bắt của client. Khi đó cả worker dừng và khởi động lại mãi trên cùng lần đọc. Cách sửa: bộ áp kiểm `LiveLightning.TryReadLightning` trước, không đọc được thì coi là `Unwritable`.
+- **Lead chốt câu hỏi bước 6:** `deploy.sh` thêm `-f deploy/compose.relay.yml` khi `.env` có `LIVE_RELAY_URL`. Kèm một chốt chặn: nếu `.env` có `LIVE_RELAY_URL` mà máy có thư mục seed của live-monitor (tức đây là nguồn) thì thoát lỗi trước khi đổi gì, để một dòng `.env` gõ nhầm không biến prod thành server nhận. Phải có bài trong `DeployConsistencyTests` và phép đột biến. Làn làm việc này cùng lúc với bước 5.
+
+## 2026-11-29 — Lõi Live: relay bước 4 — chế độ Relay ở server nhận (V553, `LiveRelayClient`, `compose.relay.yml`) — nhánh `live/relay`
+
+- **Việc:**
+  - Worker có `Live:Mode` (`Off` · `Upstream` · `Relay`). Không đặt thì suy từ `Live:Enabled`, nên prod không đổi. Hai chế độ loại trừ nhau;
+    cấu hình lẫn thì worker không khởi động.
+  - Ở Relay, `LiveRelayClient` đọc cổng của nguồn, rồi `LiveRelayApplier` áp từng dòng qua đúng cửa ghi của feed. Mỗi dòng một giao dịch, giữ
+    giờ của nguồn, chỉ áp dòng mới hơn (`relay_xid`, V553). Con trỏ lưu sau khi áp.
+  - Một bộ áp mỗi DB (khoá tư vấn). Đồng hồ lệch quá 1 s, hoặc chưa đo được ⇒ không nhận ván Dealer mới.
+  - Đối soát (mọi server): cược sau kết quả ở ván đã huỷ-hoàn vì `ResultBeforeClose` thành thông báo, không còn là vi phạm (Q-R3). Thêm thông
+    báo cược sau lúc Dealer khoá (Q-R2).
+  - `deploy/compose.relay.yml`: override của server nhận. Biên đóng 4 s cho 329 và 435.
+  - Không đổi tiền, không đổi luật. Prod vẫn ghi y như trước (bài canh cửa ghi).
+- **Tệp chính:** `Games/Live/Relay/LiveRelayApplier.cs`, `LiveRelayClient.cs` (`LiveRelayClock`, `LiveRelayCursors`), `LiveRoundStore.cs`
+  (`Doors`, `LiveRoundWriter`), `Volta/VoltaMatchStore.cs` (`VoltaMatchWriter`), `LiveTokenVault.cs`, `LiveOptions.cs` (`LiveMode`,
+  `RelayOptions`), `Reconciliation/LedgerReconciler.Live.cs`, `Persistence/Sql/V553_live_relay_receiver.sql`, `deploy/compose.relay.yml`; bài
+  `Ledger.Tests/Live/Relay/LiveRelayReceiverTests.cs`, `LiveRelayModeTests.cs`, `RelayMirror.cs`, `Live/Money/LivestreamLateBetsTests.cs`,
+  `Identity.Tests/LiveRelayReceiverEndToEndTests.cs`.
+- **Khác bản nháp:** dòng mà cửa ghi không bao giờ nhận (bàn lightning ghi trơn từ trước live-core-15, kết quả không mang đúng lightning của
+  nó) được bỏ qua và ghi log, không ném lỗi. Một dòng ném mãi làm lần đọc hỏng mãi, nên relay đứng cho cả 13 game.
+- **Kiểm:** PG thật. Receiver 7/7, Mode 12/12, LateBets 1/1, đầu–cuối 7/7, endpoint 5/5; hồi quy `Live` 100, `Live.Money` 131, `Live.Relay` 27, `Volta` 47, `Retention` 14, LiveMigration 16, Identity 19, GameHost 24, mẫu SocketGateway Live 3, Architecture 82; build cả solution `--no-incremental` 0 cảnh báo. Đột biến M1–M14 (15 phép) đều ĐỎ (THIET-KE-NGUON-LIVE-CHUNG §11.2).
+- **Cạm bẫy:**
+  - **Khoá tư vấn là khoá PHIÊN, và Npgsql reset phiên ở lần dùng KẾ của kết nối, không phải lúc trả về bể.** Bản đầu của vòng lặp để khoá
+    treo trên kết nối nằm trong bể: worker gặp một lần đọc hỏng mở lại vòng trên kết nối khác và tự chờ chính mình tới 5 phút. Tìm ra khi
+    soát lại; vá bằng `pg_advisory_unlock` trong `finally`. Bài mới đỏ trên mã cũ (M14).
+  - Heredoc lớn trong lệnh Bash lại vỡ ("unexpected EOF"). Kịch bản đột biến được ghi bằng công cụ ghi tệp.
+  - Bài hai client phải dùng hai khoá. Cùng một khoá thì cổng chỉ cho một lần gọi một lúc (429), và bài sẽ không phân biệt được "hai bộ áp"
+    với "một bộ áp".
+  - `deploy.sh` ghi cứng `-f deploy/compose.yml`, nên server nhận chưa deploy được bằng `tools/vps.sh deploy`. Đề xuất cho bước 6 (lead):
+    thêm override khi `.env` có `LIVE_RELAY_URL`.
+  - (C) của lead, ghi ở THIET-KE-NGUON-LIVE-CHUNG §11.3 và HUONG-DAN-DEPLOY mục 12: chốt lệch giờ chỉ chặn ván Dealer MỚI. Ván ta đã mở nhận
+    cược tới giờ đóng theo đồng hồ nhận; đồng hồ chậm X ⇒ lọt thêm X mà đối soát không thấy. Vì vậy server nhận bắt buộc chạy chrony.
+
+## 2026-11-29 — Lõi Live: relay bước 3 — cổng `GET /gw/live-relay/v1/changes` và khoá của server nhận (V552) — nhánh `live/relay`
+
+- **Việc:**
+  - Cổng ở Api, dùng khoá Bearer, long-poll (đọc lại mỗi 500 ms, tối đa 25 s). Mỗi khoá một lần gọi một lúc và tối đa 300 lần một phút.
+    Từ chối: 401 thân rỗng; 400 cho con trỏ hỏng; 429 khi vượt giới hạn.
+  - Bảng `game.live_relay_consumer` chỉ giữ SHA-256 của khoá, mỗi tên một khoá sống. Hai hàm definer của vai NOLOGIN `live_relay_keeper` cấp
+    và thu hồi khoá.
+  - Lệnh worker `live-relay-key add|revoke <tên>`.
+  - Không đổi tiền, không đổi luật. Feed và GameHost không đổi.
+- **Tệp chính:** `Api/Live/LiveRelayEndpoints.cs` (cổng, `LiveRelayGate`, `LiveRelayTimings`), `Infrastructure/Games/Live/Relay/LiveRelayConsumers.cs`,
+  `Persistence/Sql/V552_live_relay_consumer.sql`, `Worker/LiveRelayKeyCommand.cs`; bài `Identity.Tests/LiveRelayEndpointTests.cs`,
+  `Ledger.Tests/Live/Relay/LiveRelayConsumerTests.cs`.
+- **Khác plan:** đường đặt dưới `/gw/`, không phải `/api/`. Caddy chỉ đưa `/gw/*`, `/api100/*`, `/id` của trang người chơi tới Api; `/api/…` rơi
+  vào bản client.
+- **Kiểm:** PG thật. Consumer 2/2; endpoint (Api thật) 5/5; Source 6/6; LiveMigration 16/16; build 0 cảnh báo. Đột biến M1–M7 đều ĐỎ
+  (THIET-KE-NGUON-LIVE-CHUNG §10.2).
+- **Cạm bẫy:**
+  - `Platform.Architecture.Tests.FrozenSeamsTests` (`TableStoreContract`) đỏ sẵn trên main: `SeatHoldFault.GameBanned = 5` của làn Chi tiết
+    người chơi chưa vào danh sách đóng băng. Báo lead, không sửa.
+  - Đột biến "trả ngay" viết thành `if (true)` thì không biên dịch được, vì cảnh báo CS0162 bị coi là lỗi. Phải dùng một điều kiện luôn đúng mà
+    không phải hằng.
+  - Các view `information_schema.role_*` chỉ hiện quyền của vai mà người hỏi đang mang, nên owner không thấy quyền của `live_relay_keeper`. Bài
+    kiểm quyền vì vậy đọc `aclexplode` trên `pg_catalog`.
+
+## 2026-11-29 — Lõi Live: relay bước 2 — dấu thay đổi ở nguồn (V550, V551, `LiveRelaySource`) — nhánh `live/relay`
+
+- **Việc:**
+  - Bốn bảng relay chuyển (`live_round`, `live_video_token`, `volta_match`, `volta_feed`) có cột `written_xid xid8`. Trigger `BEFORE` của
+    từng bảng đặt cột này bằng số giao dịch của câu ghi (V550). `live_round` có chỉ mục dựng `CONCURRENTLY` (V551).
+  - `LiveRelaySource` đọc "cái gì mới từ con trỏ" trong một snapshot REPEATABLE READ. Hợp đồng v1 viết bằng bản ghi C#, tên ô khai báo
+    tường minh.
+  - Không đổi tiền, không đổi luật. Feed của prod vẫn gọi đúng các cửa cũ, không sửa câu ghi nào.
+- **Tệp chính:** `Persistence/Sql/V550_live_relay_written_xid.sql`, `V551_live_relay_round_index.sql`, `Games/Live/Relay/LiveRelaySource.cs`,
+  `LiveRelayContract.cs`; bài `Live/Relay/LiveRelaySourceTests.cs`, `GameHost.Tests/LiveRelayDepthTests.cs`.
+- **Hai chỗ khác với cách đã chốt (THIET-KE-NGUON-LIVE-CHUNG §9.2), lead xác nhận 29/11:**
+  - Con trỏ là cả snapshot. Dòng mới = người ghi chưa thấy được trong snapshot trước. Mỗi lần ghi được giao đúng một lần; không gửi lại.
+  - Dấu do trigger đặt, không phải mỗi câu ghi tự đặt rồi trigger khẳng định. Lý do: migrator chạy một mình trong khi worker CŨ vẫn chạy
+    (`rollout.sh:5-8`), và V551 có thể phải chờ snapshot đối soát. Trigger khẳng định sẽ từ chối mọi UPDATE của worker cũ suốt lúc đó, tức
+    không ghi được kết quả của cả 13 game.
+- **Ngoại lệ có chủ đích với CLAUDE.md §8** ("trigger chỉ để khẳng định bất biến"): `game.live_relay_stamp_written_xid` là trigger TÍNH một
+  dấu kỹ thuật (`NEW.written_xid := pg_current_xact_id()`), giống một giá trị mặc định cho cả UPDATE, không phải nghiệp vụ.
+  - Không có tác dụng phụ, nên hợp §3.3 ("BEFORE chỉ tính/kiểm NEW").
+  - Lý do không dùng trigger khẳng định: worker cũ chạy song song với migrator lúc deploy (xem trên).
+  - Lead duyệt 29/11. Ngoại lệ không mở rộng ra trigger tính dữ liệu nghiệp vụ.
+- **Kiểm:** PG thật. LiveRelaySource 6/6; `Live` 99/100; `Live.Money` 130/130; `Volta` 47/47; DataRetention 14/14; LiveMigration 16/16;
+  GameHost 1/1 và 13/13; build 0 cảnh báo. Đột biến M1–M6 (7 phép) đều ĐỎ. Chi tiết ở §9.3.
+- **Cạm bẫy:**
+  - `LiveMonitorReaderTests…no_definer_function` đỏ sẵn trên main từ V503 (`public.pg_stat_statements` cho PUBLIC đọc). Đã báo lead, không sửa.
+  - Câu ghi tay chạy với `session_replication_role = replica` không được đóng dấu, nên relay không bao giờ giao thay đổi đó (`VAN-HANH.md`).
+  - Bài `LiveFakeFeedTests.A_whole_fake_round…` đỏ một lần khi chạy cả namespace (đo đồng hồ thật ≥ 1 s), xanh 5/5 khi chạy riêng và xanh ở
+    lần chạy lại namespace.
+
 ## 2026-11-29 — Lead: gộp V516 (thu quyền PUBLIC của pg_stat_statements); seam 1 revision 4 (`SeatHoldFault.GameBanned`)
 
 **V516** (làn Vòng đời dữ liệu `4ee67d36`, gộp `85208db1`; chưa deploy):
@@ -69,6 +168,21 @@ platform_owner`: `SELECT has_table_privilege('platform_app', 'pg_stat_statements
 'pg_stat_statements', 'SELECT'), has_function_privilege('public', 'pg_stat_statements(boolean)', 'EXECUTE')` ⇒ `f|f|f`; và
 `SELECT count(*) FROM pg_stat_statements` của chủ DB vẫn ra số.
 
+## 2026-11-28 — Lõi Live: relay "một nguồn Live cho nhiều server", bước 1 (kiểm kê, chỉ đọc) — nhánh `live/relay`
+
+- **Việc:** kiểm kê mọi chỗ ghi và mọi chỗ đọc 4 bảng relay chuyển (`live_round` cùng xung đột, `live_video_token`, `volta_match`,
+  `volta_feed`), rồi chốt danh sách ô của hợp đồng v1. Kết quả ở `docs/THIET-KE-NGUON-LIVE-CHUNG.md` §8. Chưa có mã.
+- **Chỗ ghi:** 17 câu, có phép đếm grep. 12 câu C# nằm trong đúng 3 tệp (`LiveRoundStore`, `LiveTokenVault`, `VoltaMatchStore`), 5 câu SQL
+  trong migration. Quét tên bảng không có tiền tố `game.`: 0 dòng. Quét tên miền nhà cái: 10 tệp, 0 tệp ở GameHost/Api/Admin.
+- **Phát hiện chính:**
+  - `first_seen_at` và `result_recorded_at` bị so với `clock_timestamp()` trên đường tiền. Phải giữ giờ nguồn.
+  - `locked_at` chỉ được xét có hay không, giá trị không bao giờ bị so. Vì vậy chặn cược sau lúc Dealer khoá phụ thuộc độ trễ relay, giữ giờ
+    nguồn không giúp gì cho chỗ này.
+  - Con trỏ `[cursor, xmin)` bị bất kỳ giao dịch ghi dài nào giữ lại. Đề xuất trả mọi dòng nhìn thấy được, chấp nhận gửi lại.
+  - Đối soát `LivestreamBetsTakenWhileOpen` ở server nhận sẽ báo đỏ thật trong một trường hợp (§8.5 Q-R3).
+  - Feed C5 chỉ cần `Live:Enabled` là chạy; compose ghi cứng các khoá Volta, seed, proxy cho worker (Q-R5).
+  - `LiveSunwinPopRecorder` và việc dọn `volta_match` phải chạy cả ở chế độ Relay (Q-R6).
+- **Chờ:** lead chốt Q-R1 đến Q-R9 trước khi viết mã bước 2.
 ## 2026-11-28 — Lead: gộp + deploy đợt B3b (Lô Đề báo người bị khoá chat bằng dòng cảnh báo)
 
 **Soát lúc gộp** (làn XacMinhSDT `27dffcb5`, gộp `9c2b30cc`, cắt từ main `47f99b32`, không xung đột):

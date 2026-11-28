@@ -432,6 +432,29 @@ Người vận hành thấy gì:
     thoát 2 — mọi loại ván vẫn nén). Không dựng tay bằng `CREATE INDEX` thường (khoá ghi cả bảng: game đứng).
   - Kiểm (chỉ đọc): `SELECT c.relname, i.indisvalid, i.indisready FROM pg_index AS i JOIN pg_class AS c ON c.oid = i.indexrelid WHERE
     c.relname IN ('ix_card_seat_table', 'ix_card_round_table');` — đúng hai dòng, cả hai `t t`.
+- **V551 (relay, 2026-11-28) là migration thứ ba không chạy trong giao dịch.** Nó dựng `game.ix_live_round_written_xid` bằng `CREATE INDEX
+  CONCURRENTLY`, cùng cách và cùng hành vi nhường như V507/V508 ở trên. Trong lúc chờ, chỉ mục INVALID vô hại: feed vẫn ghi, game vẫn
+  chạy; chỉ cổng relay (bước 3) đọc chậm hơn. Kiểm như trên với tên `ix_live_round_written_xid`.
+- **Từ V550, mọi câu ghi vào `game.live_round`, `game.live_video_token`, `game.volta_match`, `game.volta_feed` tự mang dấu `written_xid`**
+  (số giao dịch của câu ghi, do trigger `BEFORE` của bảng đặt — kể cả câu ghi tay bằng `psql`). Relay giao dòng đó cho server nhận ở lần
+  đọc kế (`docs/THIET-KE-NGUON-LIVE-CHUNG.md` §9). **Đừng ghi tay các bảng này với `session_replication_role = replica`:** trigger không
+  chạy, dòng không có dấu mới, và relay không bao giờ giao thay đổi đó. Xoá không cần dấu: mỗi server tự dọn.
+- **Khoá relay cho một server nhận (V552)**, chạy trong container worker của server nguồn:
+  - `docker exec <worker> dotnet Platform.Worker.dll live-relay-key add <tên>` in đúng một lần một dòng JSON có `key`. Khoá đó đi thẳng vào
+    `.env` của server nhận (`LIVE_RELAY_KEY`): không vào repo, không vào log, không dán vào chat.
+  - `live-relay-key revoke <tên>` thu hồi: lần gọi kế của server đó bị trả 401. Mỗi tên chỉ một khoá sống; muốn đổi khoá thì thu hồi rồi cấp lại.
+  - Mã thoát: 0 xong · 3 không có gì để làm (tên đã có khoá sống · không có khoá để thu hồi) · 4 đối số sai hoặc không vào được DB.
+  - Xem các server nhận (chỉ đọc): `SELECT name, created_at, revoked_at, last_seen_at FROM game.live_relay_consumer ORDER BY name, created_at;`
+    `last_seen_at` ghi tối đa một lần mỗi phút.
+- **Server nhận của relay (bước 4, V553):** worker ở `Live:Mode=Relay` (`deploy/compose.relay.yml`; cách dựng ở `HUONG-DAN-DEPLOY/README.md` mục 12).
+  - Chỉ một worker áp dòng mỗi DB: nó giữ khoá tư vấn phiên `0x4C495645_52454C59`. Worker thứ hai log Warning mỗi phút và không làm gì.
+  - Con trỏ: `SELECT system_identifier, cursor, saved_at FROM game.live_relay_cursor;`. Đừng sửa tay. Xoá dòng này ⇒ lần đọc kế là lần đọc đầy
+    đủ; dấu `relay_xid` của từng dòng cho qua những gì đã có, nên xoá không làm hại gì.
+  - Dòng ghi tay ở server nhận (`psql`) sẽ bị bản mới hơn của nguồn ghi đè ở lần giao kế. Kết quả ván vẫn chỉ ghi một lần (V353): kết quả
+    khác của nguồn vào `game.live_round_conflict`, không bao giờ được áp.
+  - Hai thông báo đối soát mới chạy ở mọi server (prod gần như luôn 0): `…took N bets at or after its Dealer's result …, and was voided for
+    that result` (ván huỷ-hoàn vì kết quả có trước giờ đóng, tiền đã hoàn đủ) và `…took N bets at or after its Dealer's lock …` (cược lọt sau
+    lúc Dealer khoá, đo độ trễ relay). Thông báo, không phải vi phạm.
 
 `lock_timeout` chỉ chặn thời gian **chờ** khoá, không chặn thời gian **giữ** khoá. Hai quy tắc khi viết migration:
 - **Tương thích ngược với bản đang chạy.** Bản cũ phục vụ suốt lúc migration chạy và cả sau đó: tới khi đổi màu xong —

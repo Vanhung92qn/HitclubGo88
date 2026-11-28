@@ -54,6 +54,7 @@ Dictionary<string, Func<string[], Task<int>>> commands = new(StringComparer.Ordi
     [LiveFakeRoundCommand.Name] = LiveFakeRoundCommand.RunAsync,
     // An operator's void of a live round nothing else will end (its settlement or refund fails every time) — by a person.
     [LiveVoidCommand.Name] = LiveVoidCommand.RunAsync,
+    [LiveRelayKeyCommand.Name] = LiveRelayKeyCommand.RunAsync,
     // The pending card rake collected into house_rake — by a person, or a schedule.
     [TablesCollectRakeCommand.Name] = TablesCollectRakeCommand.RunAsync,
     // The delivered outbox messages past the retention deleted now, as the worker's timer does every hour — by a person,
@@ -153,6 +154,9 @@ builder.Services.AddLiveTokenBroker(builder.Configuration);
 // live games — Sunwin 305/306 and the seven C5 tables — off the relogin's seed.json, each feed isolated from the others; the
 // game host settles against it. OFF unless Live:Enabled. (Live lane.)
 builder.Services.AddLiveIngestion(builder.Configuration);
+// A relay's receiving server (docs/THIET-KE-NGUON-LIVE-CHUNG.md §11): the round mirror, the video tickets and the Volta rows from a relay's
+// source instead of the operators. OFF unless Live:Mode is Relay, which refuses the feeds, the broker and a seed. (Live lane.)
+builder.Services.AddLiveRelayClient(builder.Configuration);
 // Every Sunwin jackpot pop of 305 and 306 the mirror holds, recorded once for the clients' jackpot history (live-core-7). OFF unless
 // Live:Enabled. (Live lane.)
 builder.Services.AddLiveSunwinPopRecorder(builder.Configuration);

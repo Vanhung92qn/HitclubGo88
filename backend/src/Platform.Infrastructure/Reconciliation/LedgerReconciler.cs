@@ -972,6 +972,9 @@ public sealed partial class LedgerReconciler(
             await CollectNoticesAsync(connection, transaction, nameof(SlotDayMissingNoticeSql), SlotDayMissingNoticeSql, notices, clock, cancellationToken).ConfigureAwait(false);
             await CollectNoticesAsync(connection, transaction, nameof(BanCaIdleNoticeSql), BanCaIdleNoticeSql, notices, clock, cancellationToken).ConfigureAwait(false);
             await CollectNoticesAsync(connection, transaction, nameof(MoneyAdjustmentWaitingNoticeSql), MoneyAdjustmentWaitingNoticeSql, notices, clock, cancellationToken).ConfigureAwait(false);
+            // A relay's receiving server: bets its latency let in after a refunded result, or after the Dealer's lock (LedgerReconciler.Live.cs).
+            await CollectNoticesAsync(connection, transaction, nameof(LivestreamBetsAfterARefundedResultNoticeSql), LivestreamBetsAfterARefundedResultNoticeSql, notices, clock, cancellationToken).ConfigureAwait(false);
+            await CollectNoticesAsync(connection, transaction, nameof(LivestreamBetsAfterTheLockNoticeSql), LivestreamBetsAfterTheLockNoticeSql, notices, clock, cancellationToken).ConfigureAwait(false);
             // Sunwin's word and the lanes' jackpot rules apart, either way (LedgerReconciler.LiveJackpot.cs; live-core-9).
             var apart = clock.Start(nameof(CollectSunwinAndTheRulesApartAsync));
             clock.Stop(apart, await CollectSunwinAndTheRulesApartAsync(connection, transaction, liveRules ?? DefaultLiveRules, notices, cancellationToken).ConfigureAwait(false));

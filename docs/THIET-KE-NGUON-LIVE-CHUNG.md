@@ -1,6 +1,7 @@
 # Thiết kế: một nguồn Live cho nhiều server
 
-> **Trạng thái: chủ dự án chốt §7 ngày 2026-11-28 (Q1–Q4 chọn đề xuất, Q5 theo mặc định).** Chưa giao làn, chưa có mã.
+> **Trạng thái: chủ dự án chốt §7 ngày 2026-11-28 (Q1–Q4 chọn đề xuất, Q5 theo mặc định).** Giao làn Lõi Live 28/11 (nhánh `live/relay`).
+> Bước 1 (kiểm kê, §8) xong 28/11; lead chốt §8.5 cùng ngày. Bước 2 (dấu thay đổi ở nguồn, §9) xong 29/11, lead xác nhận. Bước 3 (cổng + khoá, §10) xong 29/11, lead nhận. Bước 4 (chế độ Relay ở server nhận, §11) xong 29/11, chờ lead soát.
 > Lead soạn 2026-11-28 theo yêu cầu của chủ dự án: "sau này nhân nhiều bản, setup nhiều server, chỉ cần MỘT server cào live".
 
 ## 0. Mục tiêu
@@ -141,3 +142,488 @@ tại**. Q5 không hỏi riêng, theo đề xuất (như khi feed đứng hôm n
 | Q3 | Server nhận có video không? | **Có, dùng vé của nguồn** (§3). Không thì server nhận chỉ có kết quả, không có hình Dealer |
 | Q4 | Server nguồn là máy nào? | **Server prod hiện tại**: nó đã có sẵn mọi thứ. Muốn prod nhẹ hơn thì sau này tách một VPS riêng chỉ để lấy luồng; khi đó prod cũng thành một server nhận |
 | Q5 | Mất nguồn thì người chơi ở server nhận thấy gì? | **Như hôm nay khi feed đứng**: không ván mới, ván dở huỷ-hoàn. Không cần màn hình riêng |
+
+## 8. Kiểm kê (bước 1, Lõi Live 2026-11-28, main `1a9fd66a`)
+
+### 8.1 Mọi chỗ ghi 4 bảng
+
+Phép đếm:
+
+```
+grep -rnE "(INSERT INTO|UPDATE|DELETE FROM)\s+game\.(live_round|live_round_conflict|live_video_token|volta_match|volta_feed)\b" backend/src
+```
+
+Kết quả: 17 dòng. 12 câu C# nằm trong đúng 3 tệp; 5 câu SQL nằm trong migration. Thêm một phép quét tên bảng không có tiền tố `game.` (`FROM|JOIN|INTO|UPDATE|TABLE live_round…`): 0 dòng.
+
+| Bảng | Câu ghi | `file:dòng` | Ô do DB tự đóng dấu giờ |
+|---|---|---|---|
+| `live_round` | mở ván (phase 1, upsert, chỉ khi còn phase 1) | `LiveRoundStore.cs:120` (`OpenWithKeyAsync`) | `first_seen_at` DEFAULT `clock_timestamp()` |
+| | ghi kết quả (ghi một lần) | `LiveRoundStore.cs:165` (`SettleAsync`) | `result_recorded_at = clock_timestamp()` |
+| | giờ mở cược từ lịch sử (chỉ khi còn null) | `LiveRoundStore.cs:228` (`SettleFromHistoryAsync`) | — |
+| | hũ (mỗi ô ghi một lần, chỉ phase 1) | `LiveRoundStore.cs:254` (`RecordJackpotAsync`) | — |
+| | khoá ván + lightning | `LiveRoundStore.cs:299` (`RecordLockAsync`) | `locked_at = clock_timestamp()` |
+| | kết quả bàn lightning | `LiveRoundStore.cs:327` (`SettleWithLightningAsync`) | `result_recorded_at`, `locked_at` (nếu chưa có) |
+| | dọn ván cũ (giữ 200 ván mỗi game, 30 ngày) | `V504_data_retention.sql:178` (`prune_live_round`) | — |
+| `live_round_conflict` | ghi kết quả khác | `LiveRoundStore.cs:378` (`RecordConflictAsync`) | `first_seen_at`, `last_seen_at` |
+| `live_video_token` | lưu vé video | `LiveTokenVault.cs:102` (`WriteVideoTokenAsync`) | — (mọi giờ là tham số) |
+| `volta_match` | lưu trận | `VoltaMatchStore.cs:119` (`RecordMatchAsync`) | `first_seen_at` DEFAULT `now()` |
+| | dọn trận quá 7 ngày | `VoltaMatchStore.cs:191` (`SweepAsync`, gọi ở `VoltaFeedCourse.cs:54`) | — |
+| `volta_feed` | có khung game | `VoltaMatchStore.cs:161` (`RecordFrameAsync`) | `last_frame_at = now()` |
+| | hũ Volta S (chỉ hiển thị) | `VoltaMatchStore.cs:175` (`RecordJackpotAsync`) | `last_frame_at`, `jackpot_seen_at = now()` |
+| (một lần, migration) | `V353:23`, `V354:16` và `:25`, `V387:11` | — | — |
+
+Những ai gọi các cửa ghi:
+
+- `SunwinFeedClient`, `C5FeedClient`, `VoltaFeedCourse` (đều ở worker).
+- `LiveFakeFeed` (lệnh worker `live-fake-round`).
+- `LiveTokenBroker` (vé video).
+- `HitFeedClient` cũng gọi `ILiveRoundStore`, nhưng chỉ ở live-monitor, với kho trong RAM.
+
+### 8.2 Ai đọc từng cột
+
+**`live_round`.** Cột "tiền" = đọc trên đường tiền. Cột "so giờ" = giá trị bị so với đồng hồ của DB đang đọc.
+
+| Cột | Ai đọc (`file:dòng`) | Tiền | So giờ |
+|---|---|---|---|
+| `game_id`, `session_id`, `phase` | mọi chỗ; `LiveBetStore.cs:107,171,317,348,744`; `V504:155-178` | có | — |
+| `first_seen_at`, `bet_close_at`, `time_bet` | mở ván ta: `LEAST(bet_close_at, first_seen_at + time_bet) > clock_timestamp()` (`LiveBetStore.cs:111,116`); trang (`LiveBetStore.Table.cs:27`); dọn (`V504`: `first_seen_at < p_before`) | **có** | **có** |
+| `result_recorded_at` | huỷ-hoàn nếu `< r.closes_at` (`LiveBetStore.cs:171`); quyết toán nếu `>= r.closes_at` (`:317`, `:348`); đối soát `b.placed_at >= l.result_recorded_at` (`LedgerReconciler.Live.cs:209,271`) và cửa sổ (`LedgerReconciler.LiveJackpot.cs:227`) | **có** | **có** |
+| `locked_at` | chỉ xét có hay không: `IS NULL` khi mở ván và khi nhận cược (`LiveBetStore.cs:118,746`), trigger `live_assert_written_while_round_open` (V451), khung 435 (`RouletteLiveFrames.cs:68,87`). **Giá trị không bao giờ bị so** | có (sự có mặt) | không |
+| `result_raw` | quyết toán (`LiveBetStore.cs:317,348`), người lái (`:171`), hũ (`LiveJackpotStore.cs:386`), recorder (`LiveSunwinPopRecorder.cs:137`), đối soát, trigger V389 (có hay không) | có | — |
+| `jackpot_amount`, `jackpot_amount_at_result`, `jackpot_raw`, `is_jackpot` | hũ (`LiveJackpotStore.cs:386`), khách lúc khoá (`LiveBetStore.Guests.cs:55`; V389 chỉ xét có hay không), recorder, icon sảnh (`LiveJackpotIcons.cs:26`), đối soát hũ (`LedgerReconciler.LiveJackpot.cs:128,227,321`) | có | — |
+| `bet_open_at`, `dealer_name`, `lightning`, `jackpot_amount_minor` | trang và bot (`LiveBetStore.Table.cs:17,107`). Luật đọc lightning từ `result_raw` | không | — |
+| `result_at`, `updated_at` | chỉ live-monitor (`LiveRoundSnapshotReader.cs:29`), chỉ chạy ở nguồn | không | — |
+| `result` (jsonb), `bet_type_result`, `round_key`, `jackpot_accumulation` | không ai đọc: 0 chỗ ngoài câu ghi. Vẫn nằm trong bộ ô ghi-một-lần của trigger V451 | không | — |
+
+**Các bảng còn lại:**
+
+- **`live_round_conflict`.** Chỉ `V504` đọc (`NOT EXISTS`, để giữ ván có xung đột). Không có trang, đường tiền hay đối soát nào đọc.
+- **`live_video_token`.** Api đọc qua `ReadPlayableVideoTokenAsync` (`LiveEndpoints.Video.cs:76,99`), với điều kiện `expires_at > now + OpeningTime` và công tắc game mở. `renew_at` chỉ broker đọc, tức chỉ ở nguồn.
+  - Vé có cho 305 và 306 (`Sunwin:VideoGameIds`) và 9 bàn C5 (`LiveTokenBroker.cs:96,136`).
+  - Volta không dùng bảng này: hình của Volta đi qua `volta_feed.video_base` và `volta_match.video_link`.
+- **`volta_match`.** GameHost đọc qua `VoltaBoard.cs:63` (`ReadNewestAsync`, mọi cột hiển thị). `first_seen_at` chỉ dùng cho việc dọn.
+- **`volta_feed`.** GameHost đọc qua `VoltaBoard.cs:64`. Trong đó `last_frame_at` **bị so giờ**: `now − last_frame_at > Silence` ⇒ bảo trì (`VoltaBoard.cs:56`). Api đọc `jackpot_amount` cho icon sảnh (`ClientConfigEndpoints.cs:153`).
+- **Không bao giờ vào hợp đồng.** `live_token_vault` (access token Sunwin, `LiveTokenVault.cs`) và `seed.json` không rời nguồn. Phép quét tên miền nhà cái ra 10 tệp ở Infrastructure/Worker, 0 tệp ở GameHost/Api/Admin.
+
+### 8.3 Hợp đồng v1 — danh sách ô
+
+Tên ô viết theo đúng tên cột (snake_case), khai báo tường minh. Chỉ được THÊM ô, không đổi nghĩa ô cũ.
+
+| Phần | Ô |
+|---|---|
+| phong bì | `after` (con trỏ đã gửi lên), `next` (con trỏ mới), `source_time` (`clock_timestamp()` của nguồn), `system_identifier`, `full` (đồng bộ đầy đủ) |
+| mọi dòng (thêm ở bước 2, theo Q-R1) | `written_xid` của nguồn. Server nhận giữ nó theo từng dòng và chỉ áp dòng có số lớn hơn số đã áp. `null` = dòng ghi trước V550, chỉ có ở lần đọc đầy đủ |
+| `live_round` | `game_id` `session_id` `phase` `bet_open_at` `bet_close_at` `time_bet` `first_seen_at` `dealer_name` `round_key` `is_jackpot` `jackpot_amount` `jackpot_amount_at_result` `jackpot_accumulation` `jackpot_amount_minor` `jackpot_raw` `locked_at` `lightning` `result_raw` `result` `bet_type_result` `result_at` `result_recorded_at` |
+| `live_video_token` | `game_id` `provider` `stream_name` `token` `obtained_at` `renew_at` `expires_at` `player_page` `player_page_nosound` |
+| `volta_match` | `game_id` `event_id` `home` `away` `home_logo` `away_logo` `starts_at` `finishes_at` `video_link` `hash` `result_code` `head_to_head` |
+| `volta_feed` | `game_id` `video_base` `last_frame_at` `jackpot_amount` `jackpot_slots` `jackpot_won` `jackpot_seen_at` |
+| **ngoài hợp đồng** | `updated_at`, `volta_match.first_seen_at` (của chính server nhận), `live_round_conflict` (§8.5 Q-R4), `live_token_vault` |
+
+Bốn ô không ai đọc (`result`, `bet_type_result`, `round_key`, `jackpot_accumulation`) vẫn được chuyển. Lý do: cửa ghi nhận chúng làm tham số, nên ván ở nhận giữ đủ bộ ô ghi-một-lần của trigger V451. Một lần nguồn sửa dạng một ô (như V354 đã làm) cũng nhờ vậy mà lộ ra thành xung đột ở nhận, thay vì trôi qua im lặng.
+
+### 8.4 Ô nào phải giữ giờ nguồn
+
+- **`first_seen_at`, `result_recorded_at` — bắt buộc** (§2.2). Hai ô này bị so với `clock_timestamp()` ở cả lúc mở ván ta lẫn lúc quyết toán.
+  - Nếu nhận tự đóng dấu lại, giờ sẽ muộn đi độ trễ relay. Kết quả là ván ta đóng muộn hơn lúc Dealer thật sự đóng.
+  - Tệ hơn: một kết quả đã có trước giờ khoá ở nguồn có thể bị coi là có sau giờ khoá, nên ván lẽ ra huỷ-hoàn lại được quyết toán.
+  - Cần biến thể có giờ tường minh của `OpenWithKeyAsync` và `Settle*`.
+- **`locked_at` — giữ cho đúng như nguồn, nhưng tiền không đọc giá trị của nó** (§8.2). Chặn "cược sau khi Dealer khoá" ở nhận phụ thuộc vào lúc ô này **xuất hiện**, tức độ trễ relay, chứ không phụ thuộc giờ ghi trong ô. Giữ giờ nguồn không gỡ được chỗ trễ đó (§8.5 Q-R2).
+- **`volta_feed.last_frame_at`, `jackpot_seen_at` — giữ giờ nguồn.** Nhờ vậy "feed im ⇒ bảo trì" nói đúng về nhà cái. Cần biến thể giờ tường minh của `RecordFrameAsync` và `RecordJackpotAsync`.
+- **Vé video, `bet_open_at`, `bet_close_at`, `result_at`, `starts_at`, `finishes_at`.** Giờ đã là tham số của cửa ghi, không cần biến thể mới.
+
+### 8.5 Phát hiện ảnh hưởng bước 2–4, cần lead chốt
+
+**Q-R1 — con trỏ và giao dịch ghi dài.**
+
+- `xmin` của snapshot tính cho cả cụm. Một giao dịch ghi đang dở ở bất kỳ đâu (lô nén P7b, lượt dọn…) sẽ giữ con trỏ lại, và mọi dòng mới phải chờ nó xong. Giao dịch chỉ đọc (đối soát, `pg_dump`) không có xid nên không giữ con trỏ.
+- Đề xuất:
+  - Trả **mọi dòng nhìn thấy được** có `written_xid ≥ con trỏ cũ`. Dòng nhìn thấy được thì giao dịch ghi nó đã commit.
+  - Con trỏ mới = `xmin`.
+  - Dòng trong khoảng `[xmin, …)` có thể được gửi lại. Cửa ghi ở nhận đều idempotent nên gửi lại không sao.
+  - Long-poll khi đó cần một con trỏ hai phần để không trả ngay mãi những dòng đã gửi.
+- Cách của §2.1 (chỉ trả dòng nằm trong `[con trỏ, xmin)`) cũng đúng, nhưng chậm bằng đúng độ dài giao dịch ghi dài nhất. Ván 30 s có thể mất cả ván.
+
+**Q-R2 — lightning và độ trễ relay.**
+
+- Ván ta đóng sớm hơn Dealer một khoảng `CloseMargin`. Vì vậy khoá của Dealer chỉ quan trọng khi Dealer khoá **sớm** hơn giờ đóng đã báo.
+- Đề xuất: lead đo chỉ-đọc trên prod xem có ván 329/435 nào có `locked_at < closes_at` của ván ta không. Có thì phải tính độ trễ relay vào `CloseMargin` ở nhận.
+
+**Q-R3 — đối soát ở nhận báo đỏ thật.**
+
+- Phép `LivestreamBetsTakenWhileOpen` (`LedgerReconciler.Live.cs:271`) so `placed_at` của cược ở nhận (giờ nhận) với `result_recorded_at` (giờ nguồn).
+- Trường hợp gây đỏ: kết quả đến trước giờ đóng của ta, nên ván huỷ-hoàn, tiền an toàn. Nhưng cược nhận được trong lúc relay đang trễ vẫn bị báo vi phạm.
+- Ở nguồn chuyện này không xảy ra, vì nhận kết quả (phase 2) chặn cược trong cùng DB.
+- Chọn một:
+  - (a) coi là tín hiệu đúng, cứ để báo;
+  - (b) bỏ qua ván đã huỷ-hoàn vì `ResultBeforeClose`.
+
+**Q-R4 — `live_round_conflict` không vào v1** (đề xuất).
+
+- Không ai đọc bảng này ngoài lệnh dọn.
+- Dòng xung đột ở nguồn không phải kết quả: nguồn chưa bao giờ áp nó.
+- Nhận tự ghi xung đột của mình khi một `result_raw` đến khác dòng đã lưu. Việc đó chỉ xảy ra sau khi nguồn được restore, hoặc sau một migration sửa dạng như V354.
+
+**Q-R5 — chế độ loại trừ.**
+
+- Feed C5 chạy chỉ cần `Live:Enabled`, không có công tắc C5 riêng (`LiveServiceCollectionExtensions.cs:29-57`).
+- `deploy/compose.yml:505-509` ghi cứng cho worker: `Live__Volta__*__Enabled: "true"`, `Live__SeedDirectory`, `Live__ProxyUrl`.
+- Đề xuất:
+  - `Live:Mode` = `Off` · `Upstream` · `Relay`. `Upstream` giống `Live:Enabled=true` của hôm nay.
+  - `Relay` đòi `Live:Enabled=false`, không Sunwin, không broker, có `Live:Relay:Url` và `Live:Relay:Key`.
+  - Worker từ chối khởi động nếu thấy `seed.json` trong `SeedDirectory`.
+  - Các khoá Volta, seed, proxy đã trơ khi `Live:Enabled=false`, nên không cần coi là "lẫn".
+  - Server nhận dùng một compose override riêng.
+
+**Q-R6 — việc nền phải chạy cả ở chế độ Relay.**
+
+- `LiveSunwinPopRecorder` hôm nay chỉ đăng ký khi `Live:Enabled` (`LiveServiceCollectionExtensions.cs:199`).
+- Việc dọn `volta_match` nằm trong feed Volta (`VoltaFeedCourse.cs:54`). Nhận cần tự chạy việc dọn này.
+- Dọn `live_round` (V504) thì đã chạy ở mọi server.
+
+**Q-R7 — dòng lần đầu thấy đã có kết quả.**
+
+- Nhận phải gọi lần lượt Mở → Hũ → Khoá → Kết quả. Lý do: `SettleAsync` tạo thẳng dòng phase 2 thì không ghi được các ô của bước Mở, mà bước Mở chỉ cập nhật dòng còn phase 1.
+- Bốn cửa là bốn giao dịch. Giữa chúng, dòng ở phase 1 có thể bị bộ mở ván ta (`LiveBetStore.cs:107`) nhìn thấy. Ván đã có kết quả thì giờ đóng đã qua, nhưng vẫn nên chắc chắn.
+- Đề xuất: các cửa nhận thêm một bản chạy trên kết nối và giao dịch truyền vào, và nhận áp một dòng trong MỘT giao dịch.
+
+**Q-R8 — ván giả.**
+
+- Ở chế độ Relay, `live-fake-round` phải bị từ chối: nhận đã có một "feed".
+- Ván giả của nguồn (số ván ≥ 9·10¹⁵, chỉ khi `Live:Fake:Allowed`) cũng sẽ đi sang nhận.
+
+**Q-R9 — tần suất ghi ở nguồn.**
+
+- Cửa Mở viết lại `updated_at` mỗi khung 101 (`LiveRoundStore.cs:122-130`). `volta_feed` viết lại mỗi khung.
+- Có `written_xid` thì mỗi giây relay gửi lại khoảng 13 dòng đang mở và 2 dòng Volta.
+- Nhỏ, không cần chặn. Nếu muốn, có thể bỏ qua dòng không đổi (`IS DISTINCT FROM`).
+
+## 9. Bước 2 — dấu thay đổi ở nguồn (Lõi Live 2026-11-28, nhánh `live/relay`)
+
+### 9.1 Đã làm
+
+- **V550:** `written_xid xid8` cho `live_round`, `live_video_token`, `volta_match`, `volta_feed`. Cột thêm không có giá trị mặc định, nên
+  không viết lại bảng; dòng ghi trước V550 để null. Mỗi bảng có trigger `BEFORE INSERT OR UPDATE` đặt
+  `NEW.written_xid := pg_current_xact_id()` (`game.live_relay_stamp_written_xid`). `volta_match` có chỉ mục riêng.
+- **V551:** chỉ mục `game.ix_live_round_written_xid`, dựng `CONCURRENTLY` (như V507/V508), không chạy trong giao dịch.
+- **`LiveRelaySource.ReadAsync(after)`:** đọc thay đổi trong một giao dịch REPEATABLE READ, READ ONLY.
+  - Câu đầu tiên chụp snapshot. Con trỏ trả về chính là snapshot đó, và bốn bảng được đọc trong nó.
+  - Đọc đầy đủ khi: không có con trỏ; `system_identifier` khác; hoặc `xmax` của con trỏ lớn hơn `xmax` hiện tại (lịch sử khác).
+    Lần đọc đầy đủ lấy 200 ván mới nhất mỗi game, 60 trận mỗi game Volta, mọi vé và mọi dòng `volta_feed`.
+  - Lần đọc nào trả hơn 1.000 dòng thì ghi một dòng log (Q-R1).
+- **Hợp đồng v1 bằng C#:** `LiveRelayChanges`, `LiveRelayRound`, `LiveRelayVideoToken`, `LiveRelayVoltaMatch`, `LiveRelayVoltaFeed`.
+  Tên ô khai báo tường minh. Mỗi dòng mang `written_xid`. Con trỏ là `LiveRelayCursor`, trên dây viết `<system_identifier>/<snapshot>`.
+
+### 9.2 Hai chỗ khác với §2.1 và Q-R1, cần lead xác nhận
+
+**(a) Con trỏ là cả snapshot, không chỉ xmin.**
+
+- Dòng mới = dòng có `written_xid ≥ xmin của snapshot trước` VÀ `NOT pg_visible_in_snapshot(written_xid, snapshot trước)`.
+- Mỗi lần ghi đã commit được giao **đúng một lần**: ở lần đọc đầu tiên mà snapshot thấy được người ghi. Chứng minh ngắn:
+  - Người ghi X không thấy được ở snapshot trước ⇒ X còn chạy hoặc chưa bắt đầu lúc đó ⇒ X ≥ xmin của nó.
+  - Một bản ghi đè Y mới hơn cũng không thể thấy được ở snapshot trước, vì Y phải chờ X commit.
+- So với cách "con trỏ = xmin, chấp nhận gửi lại":
+  - Không gửi lại.
+  - Long-poll không bị đánh thức mãi bởi những dòng đã giao.
+  - Một giao dịch ghi dài ở đâu đó trong cụm không làm chậm dòng của người khác.
+- Ba điều bắt buộc của lead vẫn giữ: cùng một snapshot; nhận giữ `written_xid` từng dòng (bước 4); log khi vượt N dòng.
+
+**(b) Dấu do trigger `BEFORE` của bảng đặt, không phải mỗi câu ghi tự `SET` rồi trigger khẳng định.**
+
+- Lý do: `deploy/scripts/rollout.sh:5-8` chạy migrator MỘT MÌNH trong khi api và worker CŨ vẫn chạy cho tới khi migrator xong. Câu ghi
+  của mã cũ không đặt dấu, nên trigger khẳng định sẽ từ chối mọi nhánh UPDATE của worker cũ suốt thời gian đó.
+- Thời gian đó có thể dài, vì V551 dựng `CONCURRENTLY` phải chờ snapshot đối soát (~65 s trên prod). Hậu quả: kết quả, khoá, hũ, vé video
+  của cả 13 game không ghi được, và ván ta huỷ-hoàn hàng loạt.
+- CLAUDE.md §3.3 cho trigger `BEFORE` "tính/kiểm `NEW`", miễn không có tác dụng phụ. Đặt dấu là tính `NEW`, không phải nghiệp vụ.
+- Lợi thêm: không người ghi nào quên được (mã cũ, mã mới, migration, `psql`); không phải sửa câu ghi hay bài test nào.
+- Một ngoại lệ: câu ghi tay chạy với `session_replication_role = replica` thì trigger không chạy (`docs/VAN-HANH.md`).
+
+### 9.3 Kiểm
+
+Trên PG thật (pg-test 18.6), qua vai runtime:
+
+| Lớp | Kết quả |
+|---|---|
+| `LiveRelaySourceTests` (mới) | 6/6 |
+| `Live` | 99/100. Bài đỏ duy nhất là `LiveMonitorReaderTests…no_definer_function`, **đỏ sẵn trên main**: V503 thêm `pg_stat_statements`, view của nó cho PUBLIC đọc, mà bài chưa được sửa theo. Không do làn này |
+| `Live.Money` | 130/130 |
+| `Volta` | 47/47 |
+| `DataRetentionTests` | 14/14 |
+| `LiveMigrationTests` | 16/16 (V550 và V551 thêm vào 6 danh sách) |
+| GameHost: `LiveRelayDepthTests`, `LiveRoundDriverTests` | 1/1, 13/13 |
+| Build cả solution | 0 lỗi, 0 cảnh báo |
+
+Các bài mới kiểm:
+
+- Hai người ghi đua: người lấy số nhỏ commit SAU người lấy số lớn, vẫn được giao ở lần đọc kế. Không dòng nào giao hai lần; dòng ghi lại thì
+  được giao lại kèm người ghi mới.
+- Từng cửa ghi của bốn bảng đều được giao đúng ở lần đọc kế.
+- Câu ghi không đặt dấu, hoặc cố đặt số khác, vẫn mang đúng số giao dịch của nó.
+- Lần đọc đầy đủ: 200 ván mới nhất mỗi game; con trỏ của cụm khác hoặc từ tương lai ⇒ đọc đầy đủ.
+- Đọc con trỏ từ dạng trên dây; tên ô của hợp đồng.
+
+Đột biến (khôi phục có kiểm băm; build lại `--no-incremental` sau đó, 6/6 xanh), cả bảy đều ĐỎ:
+
+- M1 mốc nước cao (kiểu sequence: dưới người ghi mới nhất đã thấy thì coi như đã giao);
+- M2 bỏ dấu trên `live_round`;
+- M3 bỏ dấu trên `volta_feed`;
+- M4 chỉ đóng dấu lúc INSERT;
+- M4b để người ghi tự chọn dấu;
+- M5 con trỏ của cụm khác bị coi như của cụm này;
+- M6 một ô đặt tên theo quy ước tự động thay vì theo cột.
+
+Không đột biến riêng "đọc theo `updated_at`": đó là cùng một kiểu lỗi mốc nước cao với M1. Giá trị `now()` lấy từ lúc giao dịch bắt đầu, nên bài
+đua bắt được nó y như bắt sequence.
+
+### 9.4 Ghi lại, ngoài phạm vi
+
+- Từ V551, cột `written_xid` có chỉ mục, nên UPDATE của `live_round` không còn là HOT update. Khoảng 13 dòng/giây, mỗi lần ghi thêm một mục
+  chỉ mục. Không đáng kể.
+- Cửa Mở viết lại dòng ở mỗi khung (Q-R9), nên mỗi giây relay giao lại các dòng đang mở. Không sửa trong làn này.
+
+## 10. Bước 3 — cổng và khoá ở nguồn (Lõi Live 2026-11-29, nhánh `live/relay`)
+
+### 10.1 Đã làm
+
+**Cổng `GET /gw/live-relay/v1/changes?after=<con trỏ>`** (`LiveRelayEndpoints`, Api), khoá đi trong `Authorization: Bearer <khoá>`.
+
+- **Đường:** đặt dưới `/gw/` vì Caddy đã đưa `/gw/*` tới Api. Đường `/api/…` ghi trong §2.1 sẽ rơi vào bản client trên trang người chơi
+  (`deploy/caddy/Caddyfile`: chỉ `/gw/*`, `/api100/*`, `/id` tới Api). Caddy chỉ bỏ header `Basic`, header `Bearer` đi qua.
+- **Từ chối:** không khoá, khoá lạ hay khoá đã thu hồi ⇒ 401, thân rỗng. Con trỏ không đọc được ⇒ 400. Không có con trỏ ⇒ lần đọc đầy đủ.
+- **Long-poll:** đọc ngay một lần, rồi 500 ms đọc lại một lần, tối đa 25 s (`LiveRelayTimings`). Có thay đổi (hoặc là lần đọc đầy đủ) thì trả
+  ngay; hết 25 s thì trả rỗng kèm con trỏ mới. Lúc chờ không giữ kết nối DB.
+- **Giới hạn theo khoá** (`LiveRelayGate`): một lần gọi một lúc (lần thứ hai trong lúc lần đầu còn chờ ⇒ 429), tối đa 300 lần một phút.
+  Nguồn bận thì một server nhận gọi chừng 2 lần một giây.
+- **Hình dạng:** trả đúng hợp đồng v1 (`LiveRelayChanges`), JSON không chính sách đặt tên, kèm `Cache-Control: no-store`.
+
+**Khoá** (V552, `game.live_relay_consumer`).
+
+- Khoá là 256 bit lấy từ RNG mật mã, in ra đúng một lần. DB chỉ giữ SHA-256 làm khoá chính.
+- Mỗi tên chỉ một khoá còn sống (chỉ mục duy nhất có điều kiện). Khoá đã thu hồi không bao giờ mở lại; tên đó có thể nhận khoá mới.
+- `last_seen_at` ghi tối đa một lần mỗi phút.
+- Cấp và thu hồi chỉ đi qua hai hàm `SECURITY DEFINER` của vai NOLOGIN `live_relay_keeper`: `game.live_relay_add_key` (tên đã có khoá sống ⇒
+  `LRL02`) và `game.live_relay_revoke_key`.
+  - Vai keeper chỉ có quyền trên 3 cột của bảng, và không là thành viên của vai nào theo cả hai chiều.
+  - Vai runtime chỉ được gọi hai hàm, đọc bảng, và ghi `last_seen_at`. Nó không thêm, không thu hồi, không mở lại khoá nào bằng câu ghi trực
+    tiếp.
+  - Vai runtime được gọi `live_relay_add_key`, vì lệnh worker chạy bằng vai đó. Lead chấp nhận (29/11): mọi thứ relay chuyển đi, vai runtime
+    vốn đã đọc được, nên một khoá mới không lộ thêm gì.
+
+**Lệnh worker** `live-relay-key add <tên>` · `live-relay-key revoke <tên>` (`LiveRelayKeyCommand`).
+
+- In một dòng JSON; khoá chỉ có ở dòng của `add`.
+- Mã thoát: 0 xong · 3 không có gì để làm · 4 đối số sai hoặc không vào được DB.
+
+### 10.2 Kiểm
+
+| Lớp | Kết quả |
+|---|---|
+| `LiveRelayConsumerTests` (PG thật) | 2/2 |
+| `LiveRelayEndpointTests` (Api thật, `ApiOverDatabase`) | 5/5 |
+| `LiveRelaySourceTests` | 6/6 |
+| `LiveMigrationTests` | 16/16 (V552 thêm vào 6 danh sách) |
+| Build cả solution | 0 cảnh báo |
+
+Bài `Platform.Architecture.Tests` cho 80/81. Bài đỏ là `FrozenSeamsTests` của `TableStoreContract` và **đỏ sẵn trên main**: làn Chi tiết người
+chơi (B2) thêm `SeatHoldFault.GameBanned = 5` mà không cập nhật danh sách đóng băng. Làn này không đụng tệp đó.
+
+Các bài mới kiểm:
+
+- Các trường hợp 401: không header, `Bearer` rỗng, khoá sai, khoá đã thu hồi, `Basic`, thiếu chữ `Bearer`.
+- Thay đổi về đúng thứ tự từ con trỏ; con trỏ hỏng ⇒ 400.
+- Không có thay đổi ⇒ trả sau đúng thời gian dài nhất. Một dòng ghi sau nửa giây ⇒ trả trong vòng 2 s, kèm dòng đó.
+- Lần gọi thứ hai của cùng khoá ⇒ 429; khoá khác không bị ảnh hưởng.
+- Tên ô trong thân HTTP đúng hợp đồng.
+- Khoá chỉ in một lần; hàng trong bảng không chứa khoá; tên đã có khoá sống không nhận khoá thứ hai.
+- Quyền của vai runtime và vai keeper.
+
+Đột biến (khôi phục có kiểm băm; build lại `--no-incremental` sau đó, xanh 5/5 và 2/2), cả bảy đều ĐỎ:
+
+- M1 bỏ kiểm khoá;
+- M2 khoá đã thu hồi vẫn mở;
+- M3 lộ thêm một cột ngoài hợp đồng (`updated_at`);
+- M4 không long-poll (trả ngay);
+- M5 có thay đổi vẫn chờ tới hết hạn;
+- M6 cho hai lần gọi cùng lúc;
+- M7 vai runtime tự thu hồi khoá được (cấp thêm quyền UPDATE `revoked_at`).
+
+### 10.3 Ghi lại
+
+- Lời gọi không có khoá hợp lệ không bị giới hạn tần suất. Mỗi lần chỉ tốn một phép tra băm có chỉ mục. Đoán khoá 256 bit là không khả thi.
+- Lần đọc đầy đủ khoảng 2.600 dòng (13 game × 200, cộng vé và trận). Caddy nén `application/json`.
+
+## 11. Bước 4 — chế độ Relay ở server nhận (Lõi Live 2026-11-29, nhánh `live/relay`)
+
+Lead duyệt thiết kế mục 1–8 và thêm (A), (B), (C). Mục này ghi những gì đã làm, những gì đã kiểm, và chỗ chốt đồng hồ **không** che.
+
+### 11.1 Đã làm
+
+**Cửa ghi nhận giờ tường minh (mục 1).** Server nhận ghi qua đúng các câu SQL của feed. Không có câu ghi thứ hai.
+
+- `LiveRoundStore.On(kết nối, giao dịch)` trả về `LiveRoundWriter`: Mở, Hũ, Khoá, Kết quả, Kết quả kèm lightning.
+- `VoltaMatchStore.On(…)` trả về `VoltaMatchWriter`. `LiveTokenVault.WriteVideoTokenAsync(kết nối, giao dịch, …)`.
+- Ô giờ trong câu SQL là `COALESCE($n, clock_timestamp())` (Volta: `now()`). Cửa của feed truyền `null`, nên prod ghi y như trước. Bài canh
+  kiểm cả hai phía.
+- Nhánh UPDATE của Kết quả vẫn tính `result_recorded_at` **sau** khi chờ khoá dòng, như trước.
+
+**V553** (`20261128103000_LiveRelayReceiver`).
+
+- Cột `relay_xid xid8` trên 4 bảng: `written_xid` của nguồn cho phiên bản dòng đang giữ (mục 2). Cột nằm trên chính dòng, nên dòng bị dọn
+  (V504, dọn Volta) thì dấu đi theo.
+- Bảng một dòng `game.live_relay_cursor`: con trỏ đọc tiếp, và `system_identifier` của cụm nguồn.
+
+**`LiveRelayApplier`** — áp các dòng của một lần đọc, **mỗi dòng một giao dịch**, trên đúng kết nối giữ khoá tư vấn:
+
+- Các bước: `SELECT … FOR UPDATE` → so dấu → cửa ghi → ghi `relay_xid` → `COMMIT`.
+- Dòng chưa có thì được tạo trọn trong giao dịch đó: Mở → Hũ → Khoá → Kết quả (Q-R7). Bộ mở ván của ta không bao giờ thấy dòng dở dang (B).
+- **Chỉ dòng mới hơn.** Dòng được áp khi `written_xid` của nó lớn hơn `relay_xid` đang giữ. Dòng chưa có thì luôn áp. Dòng gửi lại, hoặc
+  phiên bản cũ đến sau phiên bản mới, không lấy lại được dòng.
+- **Nguồn vừa restore** (`system_identifier` đổi, mục 4): lần đọc đầy đủ đầu tiên được áp, không so dấu. Lý do: số giao dịch của cụm mới bắt
+  đầu thấp lại.
+- Bốn kết cục:
+  - `Written`: đã ghi.
+  - `Older`: đã có bản bằng hoặc mới hơn.
+  - `Held`: ván Dealer chưa có, còn phase 1, trong lúc đồng hồ chưa đo hoặc đang lệch. Không ghi, nên không có ván của ta trên nó. Khung kế
+    của nguồn viết lại dòng, và dòng được giao lại.
+  - `Unwritable`: kết quả mà cửa ghi không bao giờ nhận. Đó là ván của bàn lightning ghi trơn từ trước live-core-15, hoặc kết quả không mang
+    đúng lightning của nó. Dòng được bỏ qua và ghi log.
+- **Khác bản nháp:** bản nháp ném lỗi ở ca `Unwritable`. Một dòng ném mãi làm lần đọc hỏng mãi, nên relay đứng cho cả 13 game. Ca này vì thế
+  được xét **trước** khi ghi bất cứ gì.
+
+**`LiveRelayClient`** — vòng lặp nền của worker. Chỉ đăng ký khi `Live:Mode` là Relay.
+
+- **Một bộ áp mỗi DB (A).** Vòng lặp giữ khoá tư vấn phiên `0x4C49_5645_5245_4C59` ("LIVERELY") trên chính kết nối nó áp dòng, và nhả
+  khoá trước khi trả kết nối về bể (M14 ở §11.2).
+  - Worker thứ hai (deploy chồng nhau, chạy nhầm) không lấy được khoá. Nó chờ 5 s rồi hỏi lại, không gọi nguồn, không áp gì.
+  - Lý do: dòng chưa có ở nhận thì không có dấu để so. Hai bộ áp có thể tạo nó sai thứ tự.
+- Vòng: đọc con trỏ đã lưu → `GET` kèm `Bearer` → đo đồng hồ → áp → **lưu con trỏ sau khi áp** (mục 3).
+  - Worker chết giữa chừng thì đọc lại đúng lần đọc đó; dấu từng dòng cho qua những gì đã áp.
+- Nguồn trả 401 ⇒ log Error, chờ 1 phút. Lỗi khác (DB, HTTP, JSON) ⇒ lùi 1 → 30 s, đọc lại từ con trỏ đã lưu.
+- Dọn `volta_match` mỗi giờ như feed vẫn dọn (Q-R6). HttpClient của relay không có bộ ghi log, và không qua proxy.
+
+**`LiveRelayClock`** (mục 5, (C)).
+
+- Lệch = giờ nguồn − (lúc gửi + `waited_ms` + nửa phần còn lại của khứ hồi).
+- `waited_ms` là ô mới của hợp đồng: nguồn tự đo thời gian long-poll đã chờ trước lần đọc trả về.
+- Khứ hồi đã trừ phần chờ dài hơn 2 s thì quá thô để đo: số cũ giữ nguyên.
+- **Chưa đo được thì coi như lệch.** Lệch quá 1 s ⇒ không nhận ván Dealer mới (`Held`), log Error mỗi phút.
+
+**`Live:Mode`** = `Off` · `Upstream` · `Relay` (mục 6).
+
+- Không đặt thì suy từ `Live:Enabled`: true ⇒ Upstream, false ⇒ Off. Cấu hình prod không đổi; bài kiểm cấu hình prod ⇒ Upstream.
+- Worker **dừng lúc khởi động** khi:
+  - chế độ đặt ngược cờ: Upstream mà `Enabled` false; Off hoặc Relay mà `Enabled` true;
+  - Relay mà bật Sunwin, bật broker video, hoặc có `seed.json` trong `SeedDirectory`;
+  - có `Live:Relay:*` dưới chế độ khác Relay;
+  - URL nguồn không phải https (http chỉ cho loopback), có query, fragment hay userinfo; hoặc khoá rỗng hay dài quá 64.
+
+**Việc nền và lệnh.**
+
+- `LiveSunwinPopRecorder` chạy cả ở Relay (Q-R6): server nhận cũng ghi lần nổ Sunwin của mình.
+- `live-fake-round` từ chối ở Relay (Q-R8).
+
+**Đối soát (mục 7, chạy ở mọi server, kể cả prod).**
+
+- Q-R3 (b): `LivestreamBetsTakenWhileOpen` bỏ qua cược sau kết quả **chỉ** ở ván đã huỷ-hoàn vì `ResultBeforeClose`.
+  - Các cược đó vào thông báo `LivestreamBetsAfterARefundedResultNoticeSql` (ván huỷ trong 1 giờ qua).
+  - Cược ngoài cửa sổ vẫn là vi phạm ở mọi ván. Ván không huỷ-hoàn vẫn bị xét như cũ.
+- Q-R2: thông báo `LivestreamBetsAfterTheLockNoticeSql` đếm cược có `placed_at ≥ locked_at` ở các ván đóng trong 1 giờ qua.
+
+**`deploy/compose.relay.yml`** (override của server nhận).
+
+- Worker: `Live__Mode=Relay`. Ghi tường minh `Live__Enabled`, `Live__Sunwin__Enabled`, `Live__Video__Enabled` = `"false"`. URL và khoá lấy từ
+  `.env` của server nhận (`${LIVE_RELAY_URL:?}`, `${LIVE_RELAY_KEY:?}`).
+- Hai màu gamehost: `Live__Betting__Games__329__CloseMargin` và `…435…` = 4 s (Q-R2). Prod giữ 3 s.
+- Thư mục seed vẫn được mount. Trên server nhận nó được tạo rỗng; có `seed.json` thì worker không khởi động.
+
+### 11.2 Kiểm
+
+| Lớp | Kết quả |
+|---|---|
+| `LiveRelayReceiverTests` (hai DB, PG thật) | 7/7 |
+| `LiveRelayModeTests` (chế độ, đồng hồ) | 12/12 |
+| `LivestreamLateBetsTests` (Q-R2, Q-R3) | 1/1 |
+| `LiveRelayReceiverEndToEndTests` (Api thật + `LiveRelayClient` + `LiveWorld`) | 7/7 |
+| `LiveRelayEndpointTests` (`waited_ms` trong hợp đồng) | 5/5 |
+| `DeployConsistencyTests` (override của server nhận) | trong 82/82 `Platform.Architecture.Tests` |
+| Hồi quy: `Live` · `Live.Money` · `Live.Relay` · `Volta` · `Retention` | 100 · 131 · 27 · 47 · 14 |
+| Hồi quy: `LiveMigrationTests` (V553 trong 6 danh sách) | 16/16 |
+| Hồi quy Identity: cổng relay, đầu–cuối, `LiveEndpointContractTests`, `LiveVideoEndpointTests` | 19/19 |
+| Hồi quy GameHost: `LiveRoundDriverTests`, `LiveBetDeskTests`, `LiveTablesResultsTests`, `LiveRelayDepthTests` | 24/24 |
+| Mẫu `SocketGatewayTests` Live (C5, hệ số 329, số may mắn 435) | 3/3 |
+| Build cả solution `--no-incremental` | 0 cảnh báo |
+
+Cửa ghi tách ra (`Doors`) chạy lại đúng các bài cũ của feed ở trên: hành vi của prod giữ nguyên.
+
+Các bài mới kiểm:
+
+- **Cửa ghi:** cửa của feed đóng dấu bằng đồng hồ DB, dù lời gọi mang giờ của hôm qua. Writer giữ đúng giờ được giao (cả `locked_at` của ván
+  Kết quả kèm lightning).
+- **Dấu:** dòng gửi lại, và bản cũ đến sau bản mới ⇒ `Older`, gương không đổi (cả 4 bảng).
+- **Restore:** dấu ở nhận cao hơn mọi số của nguồn. Không restore ⇒ `Older`; có restore ⇒ áp, dấu mới là của nguồn.
+- **Lệch giờ ở bộ áp:** ván đã có đi tiếp tới kết quả; ván mới còn mở bị `Held`; ván mới đã có kết quả vẫn ghi. Khung kế của nguồn, khi đồng
+  hồ khớp lại, mở được ván của ta.
+- **Dòng dở dang (B):** câu ghi Khoá ở nhận hỏng (trigger thử nghiệm) ⇒ không còn dòng nào, bộ mở ván không mở được gì. Ghi được rồi thì dòng
+  đến trọn vẹn, đã khoá, vẫn không mở ván.
+- **Kết quả trước giờ đóng, đến muộn:** nguồn ghi kết quả 1 s trước lúc ván ta đóng, nhận chỉ nhận được sau đó ⇒ `FreezeResultBeforeClose`,
+  hoàn đủ.
+- **`Unwritable`:** một dòng 329 ghi trơn và một dòng sai lightning bị bỏ qua; dòng bên cạnh vẫn ghi.
+- **Chế độ:** cấu hình prod ⇒ Upstream; tắt lane ⇒ Off; server nhận ⇒ Relay; mỗi ca lẫn đều bị từ chối, kể cả có seed.
+- **Đồng hồ:** công thức lệch (long-poll 20 s, chậm 3 s, nhanh 2 s, khứ hồi quá dài, chờ dài hơn khứ hồi). Chưa đo ⇒ không ván mới; đo thô
+  ⇒ giữ số cũ.
+- **Hai DB đầu–cuối (mục 8):** nguồn là Api thật (`ApiOverDatabase`), Dealer giả ghi qua cửa của feed. `LiveFakeFeed` cũng ghi qua đúng các
+  cửa này, nhưng kết quả của nó theo dạng thật của từng game, mà luật thử của `LiveWorld` không đọc. Nhận là `LiveRelayClient` thật trên DB
+  thứ hai, có tầng tiền thật.
+  - Gương khớp từng ô ở cả 4 bảng; dấu khớp.
+  - Ván ta mở trên ván Dealer, nhận cược, quyết toán đúng tiền; `result_recorded_at` ở nhận đúng giờ nguồn.
+  - Nguồn đổi kết quả sau khi đã giao ⇒ nhận ghi `live_round_conflict`, kết quả và tiền không đổi.
+  - Cắt nguồn ⇒ huỷ-hoàn đúng hạn (`NoResultInTime`). Nối lại ⇒ kết quả muộn vào gương, không trả gì.
+  - Đồng hồ nhận chậm 3 s ⇒ đo được 3 s ± 0,5, không ván Dealer mới, không ván của ta.
+  - **(A)** Hai client trên một DB, mỗi client một khoá ⇒ đúng một client gọi nguồn (client kia 0 lần gọi), một khoá tư vấn được cấp. Client giữ
+    khoá dừng ⇒ client kia lấy khoá và áp thay đổi kế. Client dừng thì khoá được nhả, dù bể của nó vẫn giữ kết nối.
+  - **Chết giữa chừng:** câu ghi ở nhận hỏng ⇒ đọc lại, con trỏ không được lưu. Hết hỏng ⇒ dòng (nguồn ghi đúng một lần) đến nơi, con trỏ lưu.
+  - **Restore:** nhận còn con trỏ của cụm cũ và dấu cao ⇒ lần đọc đầy đủ áp đè lên, con trỏ mang `system_identifier` mới.
+- **Compose:** override làm worker thành server nhận với từng công tắc tắt theo tên, biên 4 s ở cả hai màu. `compose.yml` của prod không nêu
+  chế độ, không có khoá relay. Bản gộp (`docker compose … config`) đã xem tay.
+
+Đột biến (khôi phục có kiểm băm, `cp` cho mtime mới; build lại `--no-incremental` rồi xanh 20/20 và 6/6). Cả 15 đều ĐỎ:
+
+| # | Đột biến | Bài đỏ |
+|---|---|---|
+| M1 | nhận đóng dấu lại `result_recorded_at` bằng giờ của mình | kết quả trước giờ đóng, đến muộn (`Settle` thay vì `FreezeResultBeforeClose`) |
+| M2a, M2b | bỏ chốt lệch giờ ở bộ áp | lệch giờ ở bộ áp (`Held` 0); đầu–cuối lệch 3 s (ván 9 có ở nhận) |
+| M2c | client luôn báo đồng hồ khớp | đầu–cuối lệch 3 s |
+| M3 | cho Relay chạy cùng `Live:Enabled` | chế độ: ca `Enabled=true` không bị từ chối |
+| M4 | bỏ so dấu `relay_xid` | dấu: bản cũ đè bản mới |
+| M5 | lưu con trỏ TRƯỚC khi áp | chết giữa chừng: con trỏ đã lưu khi dòng còn hỏng |
+| M6 | bỏ khoá tư vấn (`… OR true`) | (A) hai client: client thứ hai cũng gọi nguồn |
+| M7 | Mở dòng trong giao dịch riêng, phần còn lại sau (B) | dòng dở dang: còn dòng phase 1 chưa khoá cho bộ mở ván |
+| M8 | bỏ ngoại lệ Q-R3 | `LivestreamLateBetsTests`: ván đã hoàn thành vi phạm |
+| M9 | thông báo Q-R3 câm | như trên: thiếu thông báo |
+| M10 | thông báo Q-R2 câm | như trên: thiếu thông báo khoá |
+| M11 | cửa của feed lấy giờ lời gọi mang theo | bài canh cửa ghi: `recorded=40` thay vì `now` |
+| M12 | client không nhận ra restore | đầu–cuối restore: dòng mới không đè dấu cao |
+| M13 | bỏ ca `Unwritable` của kết quả sai lightning | `Unwritable`: lỗi `ArgumentNullException`, cả lần đọc hỏng |
+| M14 | không nhả khoá trước khi trả kết nối về bể (mã trước bản vá) | client dừng mà khoá vẫn treo trong bể: 1 thay vì 0 |
+
+M14 là lỗi tìm ra khi soát lại vòng lặp. Khoá tư vấn là khoá **phiên**: Npgsql reset phiên ở lần dùng kế của kết nối, không phải lúc trả về
+bể. Worker gặp một lần đọc hỏng sẽ mở lại vòng trên kết nối khác và tự chờ chính mình tới khi kết nối cũ được dùng lại hoặc bị dọn (5 phút).
+Bản vá: vòng giữ khoá nhả khoá trong `finally`. Bài mới đỏ trên mã cũ, xanh sau bản vá.
+
+### 11.3 Đồng hồ: chốt lệch chặn gì, không chặn gì (C)
+
+- **Chốt chỉ chặn ván Dealer MỚI.** Ván của ta đã mở vẫn nhận cược tới `closes_at`. Mốc đó được so với **đồng hồ của server nhận**.
+- Đồng hồ nhận **chậm X** ⇒ cửa sổ cược lọt sau lúc Dealer khoá dài thêm X. `placed_at` cũng chậm đúng X, nên đối soát không thấy.
+- Biên 3–4 s (`CloseMargin`) đủ cho lệch ≤ 1 s. Nó **không** đủ cho một cú nhảy đồng hồ đột ngột, ví dụ VM bị di chuyển sang máy khác.
+- Vì vậy server nhận **bắt buộc** chạy chrony hoặc NTP. `HUONG-DAN-DEPLOY/README.md` mục 12 có lệnh kiểm `chronyc tracking`.
+- Thông báo "cược sau lúc Dealer khoá" (Q-R2) là phép bắt **hậu kiểm**: nó đo lỗ hở sau khi đã xảy ra, không chặn trước.
+
+### 11.4 Ghi lại, cần lead chốt ở bước 6
+
+- **`deploy/scripts/deploy.sh` ghi cứng `-f deploy/compose.yml`.** Server nhận cần thêm `-f deploy/compose.relay.yml`, nên hôm nay nó chưa
+  deploy được bằng `tools/vps.sh deploy` nguyên xi.
+  - Đề xuất: `deploy.sh` thêm override khi `/opt/platform-env/.env` có `LIVE_RELAY_URL`.
+  - Chưa sửa vì đây là kịch bản deploy của prod.
+- Dòng `Held` chỉ đến lại khi nguồn viết lại nó. Feed viết lại dòng đang mở ở mỗi khung (Q-R9), nên ván còn mở luôn được giao lại. Một ván nguồn
+  chỉ ghi một lần trong lúc đồng hồ lệch thì không bao giờ được nhận; khi đó cũng không có ván của ta trên nó (đóng khi hỏng).
+- Api của server nhận cũng gắn cổng relay. Bảng khoá của nó rỗng, nên mọi lần gọi bị 401.
+- Video ở server nhận là bước 5. Vé đã được relay sang `game.live_video_token`, nhưng chưa kiểm nó phát được trên tên miền khác.

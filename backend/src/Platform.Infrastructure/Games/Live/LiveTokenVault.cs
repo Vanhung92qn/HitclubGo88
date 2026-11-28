@@ -95,9 +95,36 @@ public sealed class LiveTokenVault(NpgsqlDataSource dataSource)
     }
 
     /// <summary>Stores the video ticket the broker just obtained for a game.</summary>
-    public async Task WriteVideoTokenAsync(LiveVideoToken token, CancellationToken cancellationToken)
+    public Task WriteVideoTokenAsync(LiveVideoToken token, CancellationToken cancellationToken) =>
+        WriteAsync(null, null, token, cancellationToken);
+
+    /// <summary>
+    /// <see cref="WriteVideoTokenAsync(LiveVideoToken, CancellationToken)"/> on a transaction of the caller's (a relay's receiving server,
+    /// docs/THIET-KE-NGUON-LIVE-CHUNG.md §11: the source's ticket, written with the row's own bookkeeping). The caller commits.
+    /// </summary>
+    public Task WriteVideoTokenAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, LiveVideoToken token, CancellationToken cancellationToken)
     {
-        await using var command = dataSource.CreateCommand(
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(transaction);
+        return WriteAsync(connection, transaction, token, cancellationToken);
+    }
+
+    private async Task WriteAsync(NpgsqlConnection? connection, NpgsqlTransaction? transaction, LiveVideoToken token, CancellationToken cancellationToken)
+    {
+        await using var command = connection is null ? dataSource.CreateCommand(VideoTokenUpsert) : new NpgsqlCommand(VideoTokenUpsert, connection, transaction);
+        command.Parameters.Add(Integer(token.GameId));
+        command.Parameters.Add(Text(token.Provider));
+        command.Parameters.Add(Text(token.StreamName));
+        command.Parameters.Add(Text(token.Token));
+        command.Parameters.Add(TimestampTz(token.ObtainedAt));
+        command.Parameters.Add(TimestampTz(token.RenewAt));
+        command.Parameters.Add(TimestampTz(token.ExpiresAt));
+        command.Parameters.Add(Text(token.PlayerPage));
+        command.Parameters.Add(NullableText(token.PlayerPageNoSound));
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private const string VideoTokenUpsert =
             """
             INSERT INTO game.live_video_token
                    (game_id, provider, stream_name, token, obtained_at, renew_at, expires_at, player_page, player_page_nosound, updated_at)
@@ -112,18 +139,7 @@ public sealed class LiveTokenVault(NpgsqlDataSource dataSource)
                    player_page = EXCLUDED.player_page,
                    player_page_nosound = EXCLUDED.player_page_nosound,
                    updated_at = now()
-            """);
-        command.Parameters.Add(Integer(token.GameId));
-        command.Parameters.Add(Text(token.Provider));
-        command.Parameters.Add(Text(token.StreamName));
-        command.Parameters.Add(Text(token.Token));
-        command.Parameters.Add(TimestampTz(token.ObtainedAt));
-        command.Parameters.Add(TimestampTz(token.RenewAt));
-        command.Parameters.Add(TimestampTz(token.ExpiresAt));
-        command.Parameters.Add(Text(token.PlayerPage));
-        command.Parameters.Add(NullableText(token.PlayerPageNoSound));
-        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-    }
+            """;
 
     private const string Columns =
         "SELECT v.game_id, v.provider, v.stream_name, v.token, v.obtained_at, v.renew_at, v.expires_at, v.player_page, v.player_page_nosound"
