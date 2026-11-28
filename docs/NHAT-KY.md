@@ -3,6 +3,22 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-28 — Lõi Live: relay "một nguồn Live cho nhiều server", bước 1 (kiểm kê, chỉ đọc) — nhánh `live/relay`
+
+- **Việc:** kiểm kê mọi chỗ ghi và mọi chỗ đọc 4 bảng relay chuyển (`live_round` cùng xung đột, `live_video_token`, `volta_match`,
+  `volta_feed`), rồi chốt danh sách ô của hợp đồng v1. Kết quả ở `docs/THIET-KE-NGUON-LIVE-CHUNG.md` §8. Chưa có mã.
+- **Chỗ ghi:** 17 câu, có phép đếm grep. 12 câu C# nằm trong đúng 3 tệp (`LiveRoundStore`, `LiveTokenVault`, `VoltaMatchStore`), 5 câu SQL
+  trong migration. Quét tên bảng không có tiền tố `game.`: 0 dòng. Quét tên miền nhà cái: 10 tệp, 0 tệp ở GameHost/Api/Admin.
+- **Phát hiện chính:**
+  - `first_seen_at` và `result_recorded_at` bị so với `clock_timestamp()` trên đường tiền. Phải giữ giờ nguồn.
+  - `locked_at` chỉ được xét có hay không, giá trị không bao giờ bị so. Vì vậy chặn cược sau lúc Dealer khoá phụ thuộc độ trễ relay, giữ giờ
+    nguồn không giúp gì cho chỗ này.
+  - Con trỏ `[cursor, xmin)` bị bất kỳ giao dịch ghi dài nào giữ lại. Đề xuất trả mọi dòng nhìn thấy được, chấp nhận gửi lại.
+  - Đối soát `LivestreamBetsTakenWhileOpen` ở server nhận sẽ báo đỏ thật trong một trường hợp (§8.5 Q-R3).
+  - Feed C5 chỉ cần `Live:Enabled` là chạy; compose ghi cứng các khoá Volta, seed, proxy cho worker (Q-R5).
+  - `LiveSunwinPopRecorder` và việc dọn `volta_match` phải chạy cả ở chế độ Relay (Q-R6).
+- **Chờ:** lead chốt Q-R1 đến Q-R9 trước khi viết mã bước 2.
+
 ## 2026-11-28 — Lead: gộp + deploy đợt B3b (Lô Đề báo người bị khoá chat bằng dòng cảnh báo)
 
 **Soát lúc gộp** (làn XacMinhSDT `27dffcb5`, gộp `9c2b30cc`, cắt từ main `47f99b32`, không xung đột):
