@@ -3,6 +3,25 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-29 — Lead: gộp V516 (thu quyền PUBLIC của pg_stat_statements); seam 1 revision 4 (`SeatHoldFault.GameBanned`)
+
+**V516** (làn Vòng đời dữ liệu `4ee67d36`, gộp `85208db1`; chưa deploy):
+- V503 để PUBLIC đọc 2 view và gọi được 2 hàm của `pg_stat_statements`. Hậu quả: mọi vai, kể cả runtime và vai chỉ-đọc của monitor, đọc được
+  số liệu câu lệnh của cả cụm, và `LiveMonitorReaderTests` đỏ trên main.
+- V516 thu quyền PUBLIC trên mọi thành phần của extension (tìm qua `pg_depend`) và tự từ chối commit nếu PUBLIC còn giữ gì.
+- Soát: mốc EF `20261125116000` nằm trong dải của làn, không trùng.
+
+**Seam 1 revision 4** (`TableStoreContract.frozen.txt`):
+- Đợt B2 (cấm game, `dbc7b2e8`) thêm `SeatHoldFault.GameBanned = 5` vào `TableStoreContract.cs` nhưng không cập nhật tệp đông cứng. Lead gộp
+  B2 mà không chạy `Platform.Architecture.Tests`, nên `FrozenSeamsTests` đỏ trên main từ đó (làn Vòng đời dữ liệu phát hiện).
+- Lead chấp nhận thay đổi: chỉ thêm một giá trị enum, mã cũ không đổi nghĩa. Tệp đông cứng ghi revision 4. Các làn game bài đều đã xong
+  hoặc đang nghỉ; khi có làn mới dựng trên seam thì báo.
+- **Bài học cho lead:** lúc gộp một đợt có sửa tệp seam (`Platform.Infrastructure/Tables/TableStoreContract.cs`, `TableGame`, `RoomGateway`),
+  phải chạy `Platform.Architecture.Tests` (không cần DB, vài giây).
+
+**Test lúc gộp** (build cả solution `--no-incremental`, 0 lỗi, 0 cảnh báo): Architecture 81/81, StatementStatisticsTests 3/3,
+LiveMonitorReaderTests 4/4, LiveMigrationTests 16/16.
+
 ## 2026-11-29 — Thống kê câu lệnh chỉ chủ DB đọc: thu quyền PUBLIC của `pg_stat_statements` (V516, lead giao); chờ lead gộp
 
 **Việc:** làn Lõi Live báo `LiveMonitorReaderTests.It_may_read_the_round_mirror_and_nothing_else_and_run_no_definer_function` đỏ trên

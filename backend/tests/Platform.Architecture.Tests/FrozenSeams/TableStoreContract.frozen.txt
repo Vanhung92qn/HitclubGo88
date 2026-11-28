@@ -1,4 +1,4 @@
-// FROZEN at P6.0c; REVISION 2 on 2026-10-10 by the lead's decision (docs/THIET-KE-P6.md section 9); REVISION 3 on 2026-10-26, the p6-framework-2 pack (the table stack: docs/THIET-KE-VI-BAN.md). SEAM 1 - the store's contract: the slots, the seat registry, the money of a round.
+// FROZEN at P6.0c; REVISION 2 on 2026-10-10 by the lead's decision (docs/THIET-KE-P6.md section 9); REVISION 3 on 2026-10-26, the p6-framework-2 pack (the table stack: docs/THIET-KE-VI-BAN.md). REVISION 4 on 2026-11-29: SeatHoldFault.GameBanned (the player detail page part B2, V542: a seat banned from its game is refused at the hold and the deal). SEAM 1 - the store's contract: the slots, the seat registry, the money of a round.
 // The code of backend/src/Platform.Infrastructure/Tables/TableStoreContract.cs without its comments.
 // Platform.Architecture.Tests fails when the seam and this listing differ by a token. A change of either is the
 // lead's decision: both files change in ONE commit, and every stream that builds against the seam is told.
@@ -129,6 +129,7 @@ public enum SeatHoldFault
     StrandedStack = 2,
     NoOpenSeat = 3,
     LoginNotLive = 4,
+    GameBanned = 5,
 }
 public readonly record struct SeatHoldRefusal(int Seat, SeatHoldFault Fault);
 public abstract record HoldRefusal
