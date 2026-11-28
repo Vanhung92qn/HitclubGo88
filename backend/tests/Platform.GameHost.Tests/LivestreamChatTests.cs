@@ -56,6 +56,39 @@ public sealed class LivestreamChatTests(PostgresFixture fixture)
         Assert.Equal(3, await db.ScalarAsync<long>("SELECT count(*) FROM game.live_chat WHERE kind = 1"));
     }
 
+    /// <summary>
+    /// Part B3, gate C1: a line of a person whose chat the admin closed — everywhere or in this game — is refused before any rule, budget or
+    /// balance, nothing kept, nothing told; its words are the owner's (§8). A chat ban of another game closes nothing here.
+    /// </summary>
+    [Fact]
+    public async Task A_line_of_a_person_whose_chat_is_closed_is_refused_kept_nowhere_and_told_to_nobody()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await LiveWorld.CreateAsync(db, Ct);
+        var alice = await world.Players.PlayerAsync(100_000, Ct);
+        var bob = await world.Players.PlayerAsync(100_000, Ct);
+        var store = new FakeRestrictionStore();
+        store.Mute(bob.Id);
+        store.Mute(alice.Id, 305);
+        await using var host = await ChatHost.StartAsync(db, store);
+        var heard = new Ear();
+        using var listening = host.Chat.Listen(GameId, heard);
+
+        // Three of bob's lines: each refused as banned, never as too fast — the budget is never asked.
+        for (var line = 0; line < 4; line++)
+        {
+            Assert.Equal(LivestreamChatRefusal.Banned, await host.Chat.SayAsync(GameId, SessionOf(bob), "xin chào", Ct));
+        }
+
+        Assert.Equal(IdentityMessages.ChatBanned, host.Chat.BannedWords(GameId, bob.Id));
+        Assert.Null(host.Chat.BannedWords(GameId, alice.Id));
+
+        // Alice is muted in another game only: her line is kept and told — the first the room hears.
+        Assert.Null(await host.Chat.SayAsync(GameId, SessionOf(alice), "chào bob", Ct));
+        Assert.Equal(($"name{alice.Id}", "chào bob", LivestreamChatKind.Line), Said(await heard.NextAsync()));
+        Assert.Equal(0, await db.ScalarAsync<long>($"SELECT count(*) FROM game.live_chat WHERE player_id = {bob.Id}"));
+    }
+
     [Fact]
     public async Task A_tips_line_kept_in_its_transaction_is_told_and_a_line_committed_after_a_newer_one_is_told_too()
     {
@@ -150,25 +183,38 @@ public sealed class LivestreamChatTests(PostgresFixture fixture)
         private readonly RealtimeMetrics _metrics;
         private readonly DatabaseGate _gate;
 
-        private ChatHost(TestDatabase db)
+        private ChatHost(TestDatabase db, FakeRestrictionStore? bans)
         {
             _metrics = new RealtimeMetrics(TestMeterFactory.Shared);
             _gate = new DatabaseGate(_metrics, TimeProvider.System);
+            var work = new DatabaseWork(db.Ledger, TimeProvider.System, _gate);
+            Restrictions = bans is null
+                ? null
+                : new PlayerRestrictions(bans, work, null!, TimeProvider.System, NullLogger<PlayerRestrictions>.Instance, []);
             Chat = new LivestreamChat(
                 [new LivestreamChatRoom(GameId, "test_77777", Rules)],
                 new LivestreamChatStore(db.App),
-                new DatabaseWork(db.Ledger, TimeProvider.System, _gate),
+                work,
                 db.Ledger,
                 new PlayerBudgets(TimeProvider.System),
                 TimeProvider.System,
-                NullLogger<LivestreamChat>.Instance);
+                NullLogger<LivestreamChat>.Instance,
+                restrictions: Restrictions);
         }
 
         public LivestreamChat Chat { get; }
 
-        public static async Task<ChatHost> StartAsync(TestDatabase db)
+        /// <summary>The host's read of the admin's bans (part B3), when the test gives one: read once, at the start.</summary>
+        public PlayerRestrictions? Restrictions { get; }
+
+        public static async Task<ChatHost> StartAsync(TestDatabase db, FakeRestrictionStore? bans = null)
         {
-            var host = new ChatHost(db);
+            var host = new ChatHost(db, bans);
+            if (host.Restrictions is { } restrictions)
+            {
+                await restrictions.ReadAsync(Ct);
+            }
+
             await host.Chat.StartAsync(Ct);
             await host.Chat.Begun.WaitAsync(TimeSpan.FromSeconds(10), Ct);
             return host;

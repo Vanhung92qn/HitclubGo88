@@ -36,6 +36,12 @@ internal sealed record TableServices(
     public Func<long, int, string?> GameRefusal { get; init; } = static (_, _) => null;
 
     /// <summary>
+    /// The admin's chat ban of a person, everywhere or in a game, as the HOST last read it (part B3, gate C3): the words a chat line of a seat
+    /// is refused with, or null. A host that does not say bans nobody.
+    /// </summary>
+    public Func<long, int, string?> ChatRefusal { get; init; } = static (_, _) => null;
+
+    /// <summary>
     /// THE PLATFORM'S RULE FOR ONE CHAT LINE: the line as it is told, or null when it is dropped without a word
     /// (docs/THIET-KE-P6.md §5.13). The frame names no game, so it is HANDED the rule — the one game #1 learnt in its
     /// reviews (a tab is a space; nothing visible, a line break or another control character, marks piled on a letter,
@@ -130,6 +136,7 @@ internal sealed partial class TableActor : IClockTarget
     private readonly ILogger _logger;
     private readonly Func<int, bool> _gameIsOpen;
     private readonly Func<long, int, string?> _gameRefusal;
+    private readonly Func<long, int, string?> _chatRefusal;
     private readonly Func<string, string?> _chatLine;
     private readonly SlotClaim _host;
     private readonly long _stake;
@@ -198,6 +205,7 @@ internal sealed partial class TableActor : IClockTarget
         _logger = services.Logger;
         _gameIsOpen = services.GameIsOpen;
         _gameRefusal = services.GameRefusal;
+        _chatRefusal = services.ChatRefusal;
         _chatLine = services.ChatLine;
         _closed = closed;
         _glance = Look();

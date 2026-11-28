@@ -345,6 +345,14 @@ internal sealed partial class Cc30Session : ICc30Protocol
         var named = serviceId == Cc30Wire.ChatServiceId ? Text(data, "chatServiceId") : serviceId;
         if (SeatFor(named, serviceId == Cc30Wire.ChatServiceId, out var banned) is { } seat)
         {
+            // A line of chat of a person whose chat the admin closed (part B3, gate C2): the game's own refusal, the table told nothing.
+            if (request.Event == Cc30Wire.SendChat && Game is { } chatted
+                && _services.Restrictions?.ChatRefusal(PlayerId, chatted.GameId) is { } muted)
+            {
+                chatted.RefuseChat(this, commandId, muted);
+                return Task.CompletedTask;
+            }
+
             // A request that moves money in, of a person banned from the game (part B2, Q5): refused as it comes; what goes on with a
             // session or a round already entered is served.
             if (serviceId != Cc30Wire.ChatServiceId && Game is { Stakes: { } stakes } played && stakes.Contains(request.Event)

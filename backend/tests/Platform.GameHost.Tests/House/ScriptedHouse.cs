@@ -37,7 +37,7 @@ internal sealed class ScriptedHouse(long gameId) : IHouseRoomGame
     public IReadOnlyList<HouseLobbyCommand> Lobby => [new(TableWire.TableList, _lobby), new(TableWire.QuickPlay, _lobby)];
 
     public IReadOnlyList<HouseRoomCommand> Commands =>
-        [new(Bet, QueueClass.Ordered, BetBudget, new BetAnswer(this), Stakes: true), new(Chat, QueueClass.Droppable, ChatBudget, new ChatAnswer(this))];
+        [new(Bet, QueueClass.Ordered, BetBudget, new BetAnswer(this), Stakes: true), new(Chat, QueueClass.Droppable, ChatBudget, new ChatAnswer(this), Chat: TableFrames.Error)];
 
     public ConcurrentQueue<HouseJoinRequest> Joins { get; } = new();
 

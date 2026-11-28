@@ -46,6 +46,12 @@ internal enum LivestreamChatRefusal
 
     /// <summary>The game has no room on this host.</summary>
     NoRoom = 7,
+
+    /// <summary>
+    /// The admin closed the person's chat, everywhere or in this game (part B3 of docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md, §5) — or the host
+    /// cannot say it did not (its read of the bans failing past 10 s): the words to tell are <see cref="ILivestreamChat.BannedWords"/>.
+    /// </summary>
+    Banned = 8,
 }
 
 /// <summary>Who is told a room's new lines: a C5 chat socket, a Sunwin lane's watcher. Called on the pump's turn: it must not block or throw.</summary>
@@ -70,6 +76,12 @@ internal interface ILivestreamChat
     /// page shows its own line before the server tells it (C5BCLChatController.ts:234, XDLiveStreamChatController.ts onChatBtnClick).
     /// </summary>
     Task<LivestreamChatRefusal?> SayAsync(short gameId, Session session, string? written, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The words a <see cref="LivestreamChatRefusal.Banned"/> line is refused with, where the page has a frame to tell them (§8: the chat
+    /// closed, until a time or for good; busy) — null when the chat is open again by now. A test double bans nobody.
+    /// </summary>
+    string? BannedWords(short gameId, long playerId) => null;
 
     /// <summary>A line of the host's own — a lane's bot — told to this host's listeners of the room now, and kept in its memory only.</summary>
     void Tell(short gameId, string senderName, string text);
@@ -137,6 +149,8 @@ internal sealed partial class LivestreamChat : BackgroundService, ILivestreamCha
     private readonly Lock _gate = new();
     private readonly Dictionary<short, ImmutableArray<ILivestreamChatListener>> _listeners = [];
     private readonly Dictionary<short, Queue<LivestreamChatLine>> _told = [];
+    // The admin's chat bans as the host reads them (part B3): null bans nobody (a bare test host).
+    private readonly PlayerRestrictions? _restrictions;
     private readonly Channel<bool> _wake = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
     private readonly TaskCompletionSource<long> _begun = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private long _after;
@@ -151,8 +165,10 @@ internal sealed partial class LivestreamChat : BackgroundService, ILivestreamCha
         TimeProvider time,
         ILogger<LivestreamChat> logger,
         BotChatTails? tails = null,
-        IBotKnobs? knobs = null)
+        IBotKnobs? knobs = null,
+        PlayerRestrictions? restrictions = null)
     {
+        _restrictions = restrictions;
         var all = rooms.ToList();
         foreach (var room in all)
         {
@@ -193,6 +209,9 @@ internal sealed partial class LivestreamChat : BackgroundService, ILivestreamCha
 
     public LivestreamChatRoom? RoomOf(short gameId) => _byGame.GetValueOrDefault(gameId);
 
+    /// <inheritdoc />
+    public string? BannedWords(short gameId, long playerId) => _restrictions?.ChatRefusal(playerId, gameId);
+
     public LivestreamChatRoom? RoomOfC5(string roomId) => _byC5Room.GetValueOrDefault(roomId);
 
     public async Task<LivestreamChatRefusal?> SayAsync(short gameId, Session session, string? written, CancellationToken cancellationToken)
@@ -201,6 +220,12 @@ internal sealed partial class LivestreamChat : BackgroundService, ILivestreamCha
         if (RoomOf(gameId) is not { } room)
         {
             return LivestreamChatRefusal.NoRoom;
+        }
+
+        // The admin's chat ban (part B3, gate C1): before any rule, any budget and the balance's read; nothing written, nothing told.
+        if (_restrictions?.ChatRefusal(session.PlayerId, gameId) is not null)
+        {
+            return LivestreamChatRefusal.Banned;
         }
 
         // As every chat of the host: trimmed, a tab a space, nothing a chat box cannot show on one line (TaiXiuChatCommand.Line).

@@ -78,9 +78,20 @@ internal sealed partial class LoDeChatSocket
     private long _lastChatAt;
     private int _closing;
 
+    // The admin's chat bans as the host reads them (part B3): null bans nobody (a bare test host).
+    private readonly PlayerRestrictions? _restrictions;
+
     public LoDeChatSocket(
-        WebSocket socket, LoDeChatRoom room, IIdentityService identity, DatabaseWork database, ILedgerAccounts ledger, TimeProvider time, ILogger logger)
+        WebSocket socket,
+        LoDeChatRoom room,
+        IIdentityService identity,
+        DatabaseWork database,
+        ILedgerAccounts ledger,
+        TimeProvider time,
+        ILogger logger,
+        PlayerRestrictions? restrictions = null)
     {
+        _restrictions = restrictions;
         _socket = socket;
         _room = room;
         _identity = identity;
@@ -333,6 +344,16 @@ internal sealed partial class LoDeChatSocket
     private async Task ChatAsync(string? message, CancellationToken stop)
     {
         var session = Volatile.Read(ref _session)!;
+
+        // A person whose chat the admin closed, everywhere or in this game (part B3, gate C6): the line is told to nobody, and nothing is said
+        // — the page's box has no frame for a refusal, and it never shows its own line before the room tells it (ChatController.ts:114-123,
+        // LDSTChatView.ts:146-160).
+        if (_restrictions?.ChatRefusal(session.PlayerId, _room.GameId) is not null)
+        {
+            Log.LineMuted(_logger, session.PlayerId, _room.GameId);
+            return;
+        }
+
         if (ContentOf(message) is not { } written
             || TaiXiuChatCommand.Line(written.Trim()) is not { Length: > 0 and <= ChatMaxLength } line
             || (_lastChatAt != 0 && _time.GetElapsedTime(_lastChatAt) < ChatEvery))
@@ -387,6 +408,9 @@ internal sealed partial class LoDeChatSocket
     {
         [LoggerMessage(Level = LogLevel.Warning, Message = "A Lô Đề chat socket (player {PlayerId}) stopped reading: cut off")]
         public static partial void TooSlow(ILogger logger, long playerId);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "A Lô Đề chat line of player {PlayerId} not told: its chat is closed in game {GameId}")]
+        public static partial void LineMuted(ILogger logger, long playerId, short gameId);
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "A Lô Đề chat login could not be checked: {Reason}; the socket is closed with 1013")]
         public static partial void LoginUnavailable(ILogger logger, string reason);

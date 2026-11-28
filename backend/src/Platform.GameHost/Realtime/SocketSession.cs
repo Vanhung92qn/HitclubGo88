@@ -818,6 +818,14 @@ internal sealed partial class SocketSession(
             return _connection.Reply(codec, stake.Refusal(game, banned));
         }
 
+        // The admin's chat ban of this person, everywhere or in the game the line is said in (part B3, gate C5): refused in the game's own
+        // frame; the line is told to nobody.
+        if (command.Chat is { } chat && session is not null && chat.GameOf((JsonObject)items[3]!) is { } chatted
+            && _restrictions?.ChatRefusal(session.PlayerId, chatted) is { } muted)
+        {
+            return _connection.Reply(codec, chat.Refusal(chatted, muted));
+        }
+
         return await command.Handler.HandleAsync(
             new ZoneRequest(session, (JsonObject)items[3]!, codec, _connection, logger, lobby, watches, work.ReadAt, ServerId), cancellationToken);
     }

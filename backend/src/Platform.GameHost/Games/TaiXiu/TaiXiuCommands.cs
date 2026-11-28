@@ -55,7 +55,8 @@ internal sealed class TaiXiuCommands(
         new ZoneCommand(TaiXiuWire.Zone, TaiXiuWire.Plugin, TaiXiuWire.Subscribe, QueueClass.Foldable, Subscriptions, RequiresLogin: true, subscribe),
         new ZoneCommand(TaiXiuWire.Zone, TaiXiuWire.Plugin, TaiXiuWire.SessionDetail, QueueClass.Ordered, Queries, RequiresLogin: true, sessionDetail),
         new ZoneCommand(TaiXiuWire.Zone, TaiXiuWire.Plugin, TaiXiuWire.BetHistory, QueueClass.Ordered, Queries, RequiresLogin: true, betHistory),
-        new ZoneCommand(TaiXiuWire.Zone, TaiXiuWire.Plugin, TaiXiuWire.Chat, QueueClass.Droppable, Chat, RequiresLogin: true, chat),
+        new ZoneCommand(TaiXiuWire.Zone, TaiXiuWire.Plugin, TaiXiuWire.Chat, QueueClass.Droppable, Chat, RequiresLogin: true, chat,
+            Chat: new ZoneChat(_ => Platform.Infrastructure.Games.TaiXiu.TaiXiuRoundStore.GameId, (_, words) => TaiXiuFrames.Error(words))),
     ];
 }
 

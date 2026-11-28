@@ -81,7 +81,10 @@ internal sealed partial class DualGateway
                     command.RequiresLogin,
                     command.Handler is IZoneCommandRefusal ? new GuardedRefusal(scope, command.Handler) : new Guarded(scope, command.Handler),
                     // A bet (part B2, gate G1): the game is the scope's, its refusal the Dual error frame every game of the socket shows.
-                    command.Stakes ? new ZoneStake(_ => (int)scope.GameId, (game, words) => DualFrames.Error(game, words)) : null));
+                    command.Stakes ? new ZoneStake(_ => (int)scope.GameId, (game, words) => DualFrames.Error(game, words)) : null,
+                    // A line of chat (part B3, gate C5): the scope's game; its refusal the same Dual error frame — every Dual game's own
+                    // error is this frame (RongHoFrames.Error…), the one its bets and its chat's other refusals are told in.
+                    command.Chats ? new ZoneChat(_ => (int)scope.GameId, (game, words) => DualFrames.Error(game, words)) : null));
             }
         }
 

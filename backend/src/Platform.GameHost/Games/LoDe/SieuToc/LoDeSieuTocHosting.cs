@@ -138,7 +138,8 @@ internal static class LoDeSieuTocHosting
 
         using var socket = await http.WebSockets.AcceptWebSocketAsync(
             new WebSocketAcceptContext { KeepAliveInterval = RealtimeEndpoints.KeepAlive, KeepAliveTimeout = RealtimeEndpoints.KeepAlive });
-        var chat = new LoDeChatSocket(socket, room, identity, database, ledger, time, loggers.CreateLogger<LoDeChatSocket>());
+        var chat = new LoDeChatSocket(
+            socket, room, identity, database, ledger, time, loggers.CreateLogger<LoDeChatSocket>(), http.RequestServices.GetService<PlayerRestrictions>());
         using var membership = room.Join(chat);
         await chat.RunAsync(http.RequestAborted);
     }

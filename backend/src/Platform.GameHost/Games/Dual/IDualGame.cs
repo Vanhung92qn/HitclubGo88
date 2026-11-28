@@ -34,4 +34,5 @@ internal sealed record DualCommand(
     RequestBudget? Budget,
     bool RequiresLogin,
     IZoneCommandHandler Handler,
-    bool Stakes = false);
+    bool Stakes = false,
+    bool Chats = false);

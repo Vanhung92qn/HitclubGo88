@@ -59,6 +59,35 @@ public sealed class TableChatAndReportTests
         Assert.Equal(CardRoundStatus.Playing, world.Store.StatusOf(world.Store.Rounds.Single()));
     }
 
+    /// <summary>
+    /// Part B3, gate C3: a seat whose chat the admin closed in the table's game — dealt in the round, or one that only watches it — is told
+    /// so (a toast), and its line (an emoticon too) reaches nobody, its own box included; a ban of another game closes nothing here.
+    /// </summary>
+    [Fact]
+    public async Task A_seat_whose_chat_is_closed_dealt_or_only_watching_is_told_so_and_the_table_hears_nothing()
+    {
+        var (world, owner, guest, viewer) = await InARoundAsync();
+        await using var _ = world;
+        world.Muted.Add((guest.Session.PlayerId, world.Game.GameId));
+        world.Muted.Add((viewer.Session.PlayerId, world.Game.GameId));
+        world.Muted.Add((owner.Session.PlayerId, world.Game.GameId + 1));
+
+        await world.SayAsync(guest, TableWire.Chat, Line("xin chào cả bàn"));
+        await world.SayAsync(viewer, TableWire.Chat, Line("emo_7"));
+
+        Assert.Empty(ChatOf(owner));
+        Assert.Empty(ChatOf(guest));
+        Assert.Empty(ChatOf(viewer));
+        Assert.Equal([Platform.Core.Identity.IdentityMessages.ChatBanned], guest.Errors);
+        Assert.Equal([Platform.Core.Identity.IdentityMessages.ChatBanned], viewer.Errors);
+
+        // Banned in another game only: the owner's line is told to the whole table; the round did not notice.
+        await world.SayAsync(owner, TableWire.Chat, Line("chơi tiếp"));
+        Assert.Equal([(owner.Uid, "chơi tiếp")], ChatOf(viewer));
+        Assert.Empty(owner.Errors);
+        Assert.Equal(CardRoundStatus.Playing, world.Store.StatusOf(world.Store.Rounds.Single()));
+    }
+
     [Fact]
     public async Task A_chat_line_is_told_at_a_waiting_table_and_in_a_result_phase_too()
     {

@@ -291,6 +291,10 @@ internal sealed partial class C5ChatSocket : IC5Socket, ILivestreamChatListener
     internal static byte[]? ErrorFrameOf(LivestreamChatRefusal refusal) => refusal switch
     {
         LivestreamChatRefusal.InsufficientBalance => ErrorFrame("INSUFFICIENT_BALANCE", "Số dư không đủ để chat"),
+
+        // A chat ban (part B3): said nothing — every C5 page shows an error's words of its own, never the server's (BACK_ERROR:
+        // C5BCLChatController.ts:202-208, C5_RHLChatViewController.ts:110-111), and none of them is a ban's.
+        LivestreamChatRefusal.Banned => null,
         LivestreamChatRefusal.TooLong or LivestreamChatRefusal.LongWord or LivestreamChatRefusal.TooFast => ErrorFrame("MESSAGE_LENGTH_EXCEEDED", "Bạn không thể spam chat"),
         _ => null,
     };

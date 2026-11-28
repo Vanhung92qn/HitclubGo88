@@ -4,6 +4,7 @@ using Platform.Core.Live;
 using Platform.GameHost.Games.Dual;
 using Platform.GameHost.Games.Live.Chat;
 using Platform.GameHost.Games.Live.Shell;
+using Platform.Core.Identity;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.Live.Money;
@@ -390,6 +391,13 @@ internal sealed class XocDiaLiveChatCommand(ILivestreamChat chat) : IZoneCommand
     {
         var written = FrameValues.TryText(request.Body["mgs"], out var text) ? text : null;
         var refusal = await chat.SayAsync(XocDiaLiveRules.LiveGameId, request.Session!, written, cancellationToken);
+
+        // A chat ban (part B3): the page's error toast, with the owner's words (§8).
+        if (refusal == LivestreamChatRefusal.Banned)
+        {
+            return request.Reply(XocDiaLiveFrames.Error(chat.BannedWords(XocDiaLiveRules.LiveGameId, request.Session!.PlayerId) ?? IdentityMessages.ChatBanned));
+        }
+
         return refusal is { } why && WordsOf(why) is { } words ? request.Reply(XocDiaLiveFrames.Error(words)) : null;
     }
 

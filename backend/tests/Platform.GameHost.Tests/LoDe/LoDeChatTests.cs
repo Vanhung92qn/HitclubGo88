@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Platform.Core.Identity;
 using Platform.GameHost.Games.LoDe.SieuToc;
@@ -98,6 +99,54 @@ public sealed class LoDeChatTests(PostgresFixture fixture)
         await listener.SendAsync(Line("chỉ dòng này"));
         Assert.Contains("chỉ dòng này", Unescaped(await listener.ReceiveAsync()), StringComparison.Ordinal);
         Assert.Contains("chỉ dòng này", Unescaped(await speaker.ReceiveAsync()), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Part B3, gate C6: a line of a person whose chat the admin closed — everywhere — is told to nobody and nothing is said (the page has no
+    /// frame for it); muted in Lô Đề thường (302) only, the person is heard in Lô Đề Nhanh's room.
+    /// </summary>
+    [Fact]
+    public async Task A_line_of_a_person_whose_chat_is_closed_is_told_to_nobody_and_a_ban_of_the_other_lo_de_closes_nothing()
+    {
+        await using var host = await HostAsync();
+        var listen = await host.SignUpAsync("lodechat05", "nghelode");
+        var speak = await host.SignUpAsync("lodechat06", "noilode");
+        await using var listener = await host.ConnectAsync();
+        await using var speaker = await host.ConnectAsync();
+        await listener.SendAsync($$"""{"command":"login","accessToken":"{{listen.Tokens.AccessToken}}"}""");
+        Assert.Equal("""{"command":"login"}""", await listener.ReceiveAsync());
+        await speaker.SendAsync($$"""{"command":"login","accessToken":"{{speak.Tokens.AccessToken}}"}""");
+        Assert.Equal("""{"command":"login"}""", await speaker.ReceiveAsync());
+        var restrictions = host.Services.GetRequiredService<Platform.GameHost.Realtime.PlayerRestrictions>();
+
+        // Muted in 302 only: heard here.
+        await MuteAsync(speak.PlayerId, "302");
+        await restrictions.ReadAsync(Ct);
+        await speaker.SendAsync(Line("vẫn nói được"));
+        Assert.Contains("vẫn nói được", Unescaped(await listener.ReceiveAsync()), StringComparison.Ordinal);
+        Assert.Contains("vẫn nói được", Unescaped(await speaker.ReceiveAsync()), StringComparison.Ordinal);
+
+        // Muted everywhere: nobody hears it, the speaker neither. Given time to reach the room (a told line takes a balance's read and the
+        // room's turn: far under the wait), the listener's own line is still the next anybody hears, and the room keeps nothing of it.
+        await MuteAsync(speak.PlayerId, "NULL");
+        await restrictions.ReadAsync(Ct);
+        await Task.Delay(TimeSpan.FromSeconds(1.1), Ct);
+        await speaker.SendAsync(Line("bị khoá rồi"));
+        await Task.Delay(TimeSpan.FromSeconds(1.5), Ct);
+        await listener.SendAsync(Line("chỉ dòng này"));
+        Assert.Contains("chỉ dòng này", Unescaped(await listener.ReceiveAsync()), StringComparison.Ordinal);
+        Assert.Contains("chỉ dòng này", Unescaped(await speaker.ReceiveAsync()), StringComparison.Ordinal);
+        await listener.SendAsync("""{"command":"fetchChatBox","roomName":"lodesieutoc_new"}""");
+        var kept = Unescaped(await listener.ReceiveAsync());
+        Assert.Contains("chỉ dòng này", kept, StringComparison.Ordinal);
+        Assert.DoesNotContain("bị khoá rồi", kept, StringComparison.Ordinal);
+
+        async Task MuteAsync(long playerId, string game)
+        {
+            await using var mute = host.Db.Admin.CreateCommand(
+                $"INSERT INTO identity.player_restriction (player_id, what, game_id, until, reason, set_by) VALUES ({playerId}, 3, {game}, NULL, 'kiểm tra', 1)");
+            Assert.Equal(1, await mute.ExecuteNonQueryAsync(Ct));
+        }
     }
 
     private static string Line(string text) =>

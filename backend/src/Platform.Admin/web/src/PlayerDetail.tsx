@@ -543,7 +543,7 @@ function MailTab({ id, onExpired }: { id: number; onExpired: () => void }): Reac
   )
 }
 
-const WHAT: Record<number, string> = { 1: 'Khoá tài khoản', 2: 'Cấm chơi game', 3: 'Cấm chat', 4: 'Đóng vĩnh viễn' }
+const WHAT: Record<number, string> = { 1: 'Khoá tài khoản', 2: 'Cấm chơi game', 3: 'Khoá chat', 4: 'Đóng vĩnh viễn' }
 
 function RestrictionsTab({ rows }: { rows: Restriction[] }): ReactNode {
   return (
@@ -552,7 +552,7 @@ function RestrictionsTab({ rows }: { rows: Restriction[] }): ReactNode {
       <tbody>
         {rows.map((r) => (
           <tr key={r.id}>
-            <td>{WHAT[r.what] ?? r.what}{r.gameId != null ? ` · ${gameNameOf(r.gameId)}` : ''}</td>
+            <td>{WHAT[r.what] ?? r.what}{r.gameId != null ? ` · ${gameNameOf(r.gameId)}` : r.what === 3 ? ' · mọi game' : ''}</td>
             <td className="pd-mono">{when(r.setAt)}</td>
             <td className="pd-mono">{r.until ? when(r.until) : r.what === 4 ? '—' : 'vĩnh viễn'}</td>
             <td><span className="pd-dim">{r.reason}</span></td>

@@ -123,6 +123,14 @@ internal sealed partial class TableActor
     /// </remarks>
     private void OnChat(Seat seat, JsonObject body)
     {
+        // A seat whose chat the admin closed (part B3, gate C3) — dealt or watching: told so, the table told nothing. An emoticon is a line.
+        if (_chatRefusal(seat.PlayerId, _game.GameId) is { } muted)
+        {
+            _metrics.Chat("refused");
+            _audience.Tell(seat.Place, TableFrames.Error(muted));
+            return;
+        }
+
         if (!FrameValues.TryText(body["mgs"], out var written) || _chatLine(Cut(written, _policy.ChatMostCharacters)) is not { } line)
         {
             _metrics.Chat("dropped");

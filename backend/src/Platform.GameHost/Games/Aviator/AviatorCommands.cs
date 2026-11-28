@@ -63,8 +63,8 @@ internal sealed class AviatorXGame(
         new(AviatorWire.Plugin, AviatorWire.ChatHistory, QueueClass.Ordered, Queries, RequiresLogin: true, chatHistory),
         new(AviatorWire.Plugin, AviatorWire.Players, QueueClass.Ordered, Queries, RequiresLogin: true, players),
         // Droppable: nothing waits for a chat line, and one lost under load leaves nothing hanging.
-        new(AviatorWire.Plugin, AviatorWire.Chat, QueueClass.Droppable, Chats, RequiresLogin: true, chat),
-        new(AviatorWire.Plugin, AviatorWire.Brag, QueueClass.Droppable, Chats, RequiresLogin: true, brag),
+        new(AviatorWire.Plugin, AviatorWire.Chat, QueueClass.Droppable, Chats, RequiresLogin: true, chat, Chats: true),
+        new(AviatorWire.Plugin, AviatorWire.Brag, QueueClass.Droppable, Chats, RequiresLogin: true, brag, Chats: true),
     ];
 }
 

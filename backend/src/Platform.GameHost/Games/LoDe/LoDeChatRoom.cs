@@ -42,6 +42,9 @@ internal sealed partial class LoDeChatRoom(
     /// <summary>The room's name on the wire (LDSTWebSocketHandler.ts:28: "lodesieutoc_new").</summary>
     public string Name => name;
 
+    /// <summary>The game the room is the chat of (302, 303): what an admin's chat ban of one game names (part B3).</summary>
+    public short GameId => gameId;
+
     public bool IsDraining
     {
         get

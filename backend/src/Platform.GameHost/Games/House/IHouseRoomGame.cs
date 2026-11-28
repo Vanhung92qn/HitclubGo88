@@ -161,7 +161,12 @@ internal enum HouseLeave
 /// A bet: refused, with its words, for a person the admin banned from the game (part B2, gate G3). The moves of a round already bet on
 /// (hit, stand, double, insurance) stake nothing new here: the round ends as it would (the owner's Q5).
 /// </param>
-internal sealed record HouseRoomCommand(long Command, QueueClass Queue, RequestBudget? Budget, IHouseRoomCommandHandler Handler, bool Stakes = false);
+/// <param name="Chat">
+/// A line of chat (part B3, gate C4): the frame a refusal with words is told in — the game's own error; a person whose chat the admin
+/// closed, everywhere or in the game, is refused before the handler and its line told to nobody. Null: not a chat.
+/// </param>
+internal sealed record HouseRoomCommand(
+    long Command, QueueClass Queue, RequestBudget? Budget, IHouseRoomCommandHandler Handler, bool Stakes = false, Func<string, JsonArray>? Chat = null);
 
 /// <summary>A house room command's handler: on the socket's work loop, in the command's turn, for the socket's binding.</summary>
 internal interface IHouseRoomCommandHandler
