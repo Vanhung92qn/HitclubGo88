@@ -3,6 +3,30 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-29 — Lõi Live: relay bước 3 — cổng `GET /gw/live-relay/v1/changes` và khoá của server nhận (V552) — nhánh `live/relay`
+
+- **Việc:**
+  - Cổng ở Api, dùng khoá Bearer, long-poll (đọc lại mỗi 500 ms, tối đa 25 s). Mỗi khoá một lần gọi một lúc và tối đa 300 lần một phút.
+    Từ chối: 401 thân rỗng; 400 cho con trỏ hỏng; 429 khi vượt giới hạn.
+  - Bảng `game.live_relay_consumer` chỉ giữ SHA-256 của khoá, mỗi tên một khoá sống. Hai hàm definer của vai NOLOGIN `live_relay_keeper` cấp
+    và thu hồi khoá.
+  - Lệnh worker `live-relay-key add|revoke <tên>`.
+  - Không đổi tiền, không đổi luật. Feed và GameHost không đổi.
+- **Tệp chính:** `Api/Live/LiveRelayEndpoints.cs` (cổng, `LiveRelayGate`, `LiveRelayTimings`), `Infrastructure/Games/Live/Relay/LiveRelayConsumers.cs`,
+  `Persistence/Sql/V552_live_relay_consumer.sql`, `Worker/LiveRelayKeyCommand.cs`; bài `Identity.Tests/LiveRelayEndpointTests.cs`,
+  `Ledger.Tests/Live/Relay/LiveRelayConsumerTests.cs`.
+- **Khác plan:** đường đặt dưới `/gw/`, không phải `/api/`. Caddy chỉ đưa `/gw/*`, `/api100/*`, `/id` của trang người chơi tới Api; `/api/…` rơi
+  vào bản client.
+- **Kiểm:** PG thật. Consumer 2/2; endpoint (Api thật) 5/5; Source 6/6; LiveMigration 16/16; build 0 cảnh báo. Đột biến M1–M7 đều ĐỎ
+  (THIET-KE-NGUON-LIVE-CHUNG §10.2).
+- **Cạm bẫy:**
+  - `Platform.Architecture.Tests.FrozenSeamsTests` (`TableStoreContract`) đỏ sẵn trên main: `SeatHoldFault.GameBanned = 5` của làn Chi tiết
+    người chơi chưa vào danh sách đóng băng. Báo lead, không sửa.
+  - Đột biến "trả ngay" viết thành `if (true)` thì không biên dịch được, vì cảnh báo CS0162 bị coi là lỗi. Phải dùng một điều kiện luôn đúng mà
+    không phải hằng.
+  - Các view `information_schema.role_*` chỉ hiện quyền của vai mà người hỏi đang mang, nên owner không thấy quyền của `live_relay_keeper`. Bài
+    kiểm quyền vì vậy đọc `aclexplode` trên `pg_catalog`.
+
 ## 2026-11-29 — Lõi Live: relay bước 2 — dấu thay đổi ở nguồn (V550, V551, `LiveRelaySource`) — nhánh `live/relay`
 
 - **Việc:**
@@ -13,11 +37,16 @@ Mục mới nhất ở trên cùng.
   - Không đổi tiền, không đổi luật. Feed của prod vẫn gọi đúng các cửa cũ, không sửa câu ghi nào.
 - **Tệp chính:** `Persistence/Sql/V550_live_relay_written_xid.sql`, `V551_live_relay_round_index.sql`, `Games/Live/Relay/LiveRelaySource.cs`,
   `LiveRelayContract.cs`; bài `Live/Relay/LiveRelaySourceTests.cs`, `GameHost.Tests/LiveRelayDepthTests.cs`.
-- **Hai chỗ khác với cách đã chốt (THIET-KE-NGUON-LIVE-CHUNG §9.2), chờ lead xác nhận:**
+- **Hai chỗ khác với cách đã chốt (THIET-KE-NGUON-LIVE-CHUNG §9.2), lead xác nhận 29/11:**
   - Con trỏ là cả snapshot. Dòng mới = người ghi chưa thấy được trong snapshot trước. Mỗi lần ghi được giao đúng một lần; không gửi lại.
   - Dấu do trigger đặt, không phải mỗi câu ghi tự đặt rồi trigger khẳng định. Lý do: migrator chạy một mình trong khi worker CŨ vẫn chạy
     (`rollout.sh:5-8`), và V551 có thể phải chờ snapshot đối soát. Trigger khẳng định sẽ từ chối mọi UPDATE của worker cũ suốt lúc đó, tức
     không ghi được kết quả của cả 13 game.
+- **Ngoại lệ có chủ đích với CLAUDE.md §8** ("trigger chỉ để khẳng định bất biến"): `game.live_relay_stamp_written_xid` là trigger TÍNH một
+  dấu kỹ thuật (`NEW.written_xid := pg_current_xact_id()`), giống một giá trị mặc định cho cả UPDATE, không phải nghiệp vụ.
+  - Không có tác dụng phụ, nên hợp §3.3 ("BEFORE chỉ tính/kiểm NEW").
+  - Lý do không dùng trigger khẳng định: worker cũ chạy song song với migrator lúc deploy (xem trên).
+  - Lead duyệt 29/11. Ngoại lệ không mở rộng ra trigger tính dữ liệu nghiệp vụ.
 - **Kiểm:** PG thật. LiveRelaySource 6/6; `Live` 99/100; `Live.Money` 130/130; `Volta` 47/47; DataRetention 14/14; LiveMigration 16/16;
   GameHost 1/1 và 13/13; build 0 cảnh báo. Đột biến M1–M6 (7 phép) đều ĐỎ. Chi tiết ở §9.3.
 - **Cạm bẫy:**

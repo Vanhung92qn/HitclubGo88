@@ -439,6 +439,13 @@ Người vận hành thấy gì:
   (số giao dịch của câu ghi, do trigger `BEFORE` của bảng đặt — kể cả câu ghi tay bằng `psql`). Relay giao dòng đó cho server nhận ở lần
   đọc kế (`docs/THIET-KE-NGUON-LIVE-CHUNG.md` §9). **Đừng ghi tay các bảng này với `session_replication_role = replica`:** trigger không
   chạy, dòng không có dấu mới, và relay không bao giờ giao thay đổi đó. Xoá không cần dấu: mỗi server tự dọn.
+- **Khoá relay cho một server nhận (V552)**, chạy trong container worker của server nguồn:
+  - `docker exec <worker> dotnet Platform.Worker.dll live-relay-key add <tên>` in đúng một lần một dòng JSON có `key`. Khoá đó đi thẳng vào
+    `.env` của server nhận (`LIVE_RELAY_KEY`): không vào repo, không vào log, không dán vào chat.
+  - `live-relay-key revoke <tên>` thu hồi: lần gọi kế của server đó bị trả 401. Mỗi tên chỉ một khoá sống; muốn đổi khoá thì thu hồi rồi cấp lại.
+  - Mã thoát: 0 xong · 3 không có gì để làm (tên đã có khoá sống · không có khoá để thu hồi) · 4 đối số sai hoặc không vào được DB.
+  - Xem các server nhận (chỉ đọc): `SELECT name, created_at, revoked_at, last_seen_at FROM game.live_relay_consumer ORDER BY name, created_at;`
+    `last_seen_at` ghi tối đa một lần mỗi phút.
 
 `lock_timeout` chỉ chặn thời gian **chờ** khoá, không chặn thời gian **giữ** khoá. Hai quy tắc khi viết migration:
 - **Tương thích ngược với bản đang chạy.** Bản cũ phục vụ suốt lúc migration chạy và cả sau đó: tới khi đổi màu xong —

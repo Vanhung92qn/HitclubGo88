@@ -1,7 +1,7 @@
 # Thiết kế: một nguồn Live cho nhiều server
 
 > **Trạng thái: chủ dự án chốt §7 ngày 2026-11-28 (Q1–Q4 chọn đề xuất, Q5 theo mặc định).** Giao làn Lõi Live 28/11 (nhánh `live/relay`).
-> Bước 1 (kiểm kê, §8) xong 28/11; lead chốt §8.5 cùng ngày. Bước 2 (dấu thay đổi ở nguồn, §9) xong 29/11, chờ lead soát.
+> Bước 1 (kiểm kê, §8) xong 28/11; lead chốt §8.5 cùng ngày. Bước 2 (dấu thay đổi ở nguồn, §9) xong 29/11, lead xác nhận. Bước 3 (cổng + khoá, §10) xong 29/11, chờ lead soát.
 > Lead soạn 2026-11-28 theo yêu cầu của chủ dự án: "sau này nhân nhiều bản, setup nhiều server, chỉ cần MỘT server cào live".
 
 ## 0. Mục tiêu
@@ -379,3 +379,72 @@ Không đột biến riêng "đọc theo `updated_at`": đó là cùng một ki�
 - Từ V551, cột `written_xid` có chỉ mục, nên UPDATE của `live_round` không còn là HOT update. Khoảng 13 dòng/giây, mỗi lần ghi thêm một mục
   chỉ mục. Không đáng kể.
 - Cửa Mở viết lại dòng ở mỗi khung (Q-R9), nên mỗi giây relay giao lại các dòng đang mở. Không sửa trong làn này.
+
+## 10. Bước 3 — cổng và khoá ở nguồn (Lõi Live 2026-11-29, nhánh `live/relay`)
+
+### 10.1 Đã làm
+
+**Cổng `GET /gw/live-relay/v1/changes?after=<con trỏ>`** (`LiveRelayEndpoints`, Api), khoá đi trong `Authorization: Bearer <khoá>`.
+
+- **Đường:** đặt dưới `/gw/` vì Caddy đã đưa `/gw/*` tới Api. Đường `/api/…` ghi trong §2.1 sẽ rơi vào bản client trên trang người chơi
+  (`deploy/caddy/Caddyfile`: chỉ `/gw/*`, `/api100/*`, `/id` tới Api). Caddy chỉ bỏ header `Basic`, header `Bearer` đi qua.
+- **Từ chối:** không khoá, khoá lạ hay khoá đã thu hồi ⇒ 401, thân rỗng. Con trỏ không đọc được ⇒ 400. Không có con trỏ ⇒ lần đọc đầy đủ.
+- **Long-poll:** đọc ngay một lần, rồi 500 ms đọc lại một lần, tối đa 25 s (`LiveRelayTimings`). Có thay đổi (hoặc là lần đọc đầy đủ) thì trả
+  ngay; hết 25 s thì trả rỗng kèm con trỏ mới. Lúc chờ không giữ kết nối DB.
+- **Giới hạn theo khoá** (`LiveRelayGate`): một lần gọi một lúc (lần thứ hai trong lúc lần đầu còn chờ ⇒ 429), tối đa 300 lần một phút.
+  Nguồn bận thì một server nhận gọi chừng 2 lần một giây.
+- **Hình dạng:** trả đúng hợp đồng v1 (`LiveRelayChanges`), JSON không chính sách đặt tên, kèm `Cache-Control: no-store`.
+
+**Khoá** (V552, `game.live_relay_consumer`).
+
+- Khoá là 256 bit lấy từ RNG mật mã, in ra đúng một lần. DB chỉ giữ SHA-256 làm khoá chính.
+- Mỗi tên chỉ một khoá còn sống (chỉ mục duy nhất có điều kiện). Khoá đã thu hồi không bao giờ mở lại; tên đó có thể nhận khoá mới.
+- `last_seen_at` ghi tối đa một lần mỗi phút.
+- Cấp và thu hồi chỉ đi qua hai hàm `SECURITY DEFINER` của vai NOLOGIN `live_relay_keeper`: `game.live_relay_add_key` (tên đã có khoá sống ⇒
+  `LRL02`) và `game.live_relay_revoke_key`.
+  - Vai keeper chỉ có quyền trên 3 cột của bảng, và không là thành viên của vai nào theo cả hai chiều.
+  - Vai runtime chỉ được gọi hai hàm, đọc bảng, và ghi `last_seen_at`. Nó không thêm, không thu hồi, không mở lại khoá nào bằng câu ghi trực
+    tiếp.
+
+**Lệnh worker** `live-relay-key add <tên>` · `live-relay-key revoke <tên>` (`LiveRelayKeyCommand`).
+
+- In một dòng JSON; khoá chỉ có ở dòng của `add`.
+- Mã thoát: 0 xong · 3 không có gì để làm · 4 đối số sai hoặc không vào được DB.
+
+### 10.2 Kiểm
+
+| Lớp | Kết quả |
+|---|---|
+| `LiveRelayConsumerTests` (PG thật) | 2/2 |
+| `LiveRelayEndpointTests` (Api thật, `ApiOverDatabase`) | 5/5 |
+| `LiveRelaySourceTests` | 6/6 |
+| `LiveMigrationTests` | 16/16 (V552 thêm vào 6 danh sách) |
+| Build cả solution | 0 cảnh báo |
+
+Bài `Platform.Architecture.Tests` cho 80/81. Bài đỏ là `FrozenSeamsTests` của `TableStoreContract` và **đỏ sẵn trên main**: làn Chi tiết người
+chơi (B2) thêm `SeatHoldFault.GameBanned = 5` mà không cập nhật danh sách đóng băng. Làn này không đụng tệp đó.
+
+Các bài mới kiểm:
+
+- Các trường hợp 401: không header, `Bearer` rỗng, khoá sai, khoá đã thu hồi, `Basic`, thiếu chữ `Bearer`.
+- Thay đổi về đúng thứ tự từ con trỏ; con trỏ hỏng ⇒ 400.
+- Không có thay đổi ⇒ trả sau đúng thời gian dài nhất. Một dòng ghi sau nửa giây ⇒ trả trong vòng 2 s, kèm dòng đó.
+- Lần gọi thứ hai của cùng khoá ⇒ 429; khoá khác không bị ảnh hưởng.
+- Tên ô trong thân HTTP đúng hợp đồng.
+- Khoá chỉ in một lần; hàng trong bảng không chứa khoá; tên đã có khoá sống không nhận khoá thứ hai.
+- Quyền của vai runtime và vai keeper.
+
+Đột biến (khôi phục có kiểm băm; build lại `--no-incremental` sau đó, xanh 5/5 và 2/2), cả bảy đều ĐỎ:
+
+- M1 bỏ kiểm khoá;
+- M2 khoá đã thu hồi vẫn mở;
+- M3 lộ thêm một cột ngoài hợp đồng (`updated_at`);
+- M4 không long-poll (trả ngay);
+- M5 có thay đổi vẫn chờ tới hết hạn;
+- M6 cho hai lần gọi cùng lúc;
+- M7 vai runtime tự thu hồi khoá được (cấp thêm quyền UPDATE `revoked_at`).
+
+### 10.3 Ghi lại
+
+- Lời gọi không có khoá hợp lệ không bị giới hạn tần suất. Mỗi lần chỉ tốn một phép tra băm có chỉ mục. Đoán khoá 256 bit là không khả thi.
+- Lần đọc đầy đủ khoảng 2.600 dòng (13 game × 200, cộng vé và trận). Caddy nén `application/json`.

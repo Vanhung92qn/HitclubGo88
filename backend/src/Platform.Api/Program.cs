@@ -17,6 +17,7 @@ builder.AddIdentityEndpoints();
 builder.AddLobbyEndpoints();
 builder.AddPaygateEndpoints();
 builder.AddLiveEndpoints();
+builder.AddLiveRelayEndpoints();
 
 var app = builder.Build();
 app.UsePlatformForwardedHeaders();
@@ -26,6 +27,7 @@ app.MapIdentityEndpoints();
 app.MapLobbyEndpoints();
 app.MapPaygateEndpoints();
 app.MapLiveEndpoints();
+app.MapLiveRelayEndpoints();
 
 await app.RunAsync();
 return 0;
