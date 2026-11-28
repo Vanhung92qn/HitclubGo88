@@ -3,6 +3,48 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-28 — Lead: gộp + deploy trang chi tiết người chơi, đợt B3 (khoá chat, V543)
+
+**Soát lúc gộp** (làn XacMinhSDT `639c98de`, gộp `bdbfef6f`; nhánh cắt từ main `c2b57c6a`, không xung đột). Một vòng, vì không có đường
+tiền:
+- V543: hai hàm của `player_admin`, SECURITY DEFINER, `search_path` cố định, chỉ `backoffice_app` được EXECUTE. Quyền cột V541 đủ (INSERT,
+  UPDATE `lifted_*`). Chỉ mục duy nhất V541 `(player_id, what, coalesce(game_id, 0))` giữ một dòng mọi game và một dòng mỗi game.
+- Bộ đọc: một câu đọc cả `what` 2 và 3. Khoá 0 = mọi game (không gid nào là 0). Hạn xa nhất của các dòng chạm tới; có dòng vô hạn thì vô hạn.
+  Hỏng thì ĐÓNG như B2.
+- Sáu cổng đối chiếu mã:
+  - C2 chặn `chat-message` trước ghế (cả `Emotion_`, cùng sự kiện); `Game` là game duy nhất của socket.
+  - C6 nhận `PlayerRestrictions` qua DI (singleton, `RealtimeEndpoints.cs:145`), không null trên host thật.
+  - Volta đi qua `LivestreamChat.SayAsync`.
+  - Tip, dòng bot (`Tell`) không đi qua cổng nào.
+- Nhận lựa chọn của làn: Dual báo bằng `ERROR_MESSAGE` (khung lỗi có chữ duy nhất của sáu game Dual), theo Q6b.
+- Sửa lúc gộp: tóm tắt XML của `BusinessDayOf` bị trượt lên `LocalTimeOf` (`BusinessCalendar.cs`), đưa về chỗ cũ.
+
+**Test lúc gộp** (build cả solution `--no-incremental`, 0 lỗi, 0 cảnh báo), từng lớp, đều xanh:
+- GameHost:
+  - SocketProtocolTests 227, Cc30RoutingTests 10, Cc30StakeDeclarationTests 6;
+  - LivestreamChatTests 5, LivestreamChatTailTests 3, C5ChatSocketTests 1, LiveBetDeskTests 6;
+  - HouseRoomRoutingTests 34, TableChatAndReportTests 23, LoDeChatTests 4, XiDachGatewayTests 4;
+  - SocketGatewayTests chỉ các bài `*chat*`: 14.
+- Identity PlayerAccountAdminTests 11 · Admin PlayerDetailEndpointTests 4 · Ledger LiveMigrationTests 16 · Core RestrictionWordsTests 2,
+  BusinessCalendarTests 5.
+- Bẫy lọc của xunit v3 (MTP):
+  - `--filter-method "*hat*"` khớp cả "that"/"what", nên chạy gần cả lớp SocketGatewayTests và hết giờ 20 phút (không bài nào đỏ).
+  - Dấu `*` ở GIỮA mẫu (`"*.SocketGatewayTests.*chat*"`) chạy 0 bài, exit 5.
+  - Cách đúng: `--filter-class "*.SocketGatewayTests" --filter-method "*chat*"` (hai loại lọc được AND).
+
+**Deploy** (chủ duyệt "Deploy ngay", ~09:40 VN):
+- V543 áp 02:43Z. Mọi container chạy `bdbfef6f`; dò PASS 60.
+
+**Kiểm prod:**
+- `admin_ban_chat`, `admin_lift_chat_bans`: chủ `player_admin`, SECURITY DEFINER; ACL chỉ `player_admin`, `backoffice_app`; `platform_app`
+  không EXECUTE.
+- `player_admin` không LOGIN, không super, 0 thành viên hai chiều.
+- 0 dòng `identity.player_restriction`. Mốc EF mới nhất `20261127123000_PlayerChatBan`.
+- Đối soát 02:43Z sạch. Log game host / worker / admin 6 phút: 0 lỗi.
+
+**Chủ chốt thêm (28/11):** Lô Đề 302/303 báo người bị khoá bằng dòng "cảnh báo hệ thống" có sẵn của client (không vá client), chỉ người
+gửi thấy ⇒ đợt nhỏ B3b của làn (plan đã duyệt).
+
 ## 2026-11-28 — Trang chi tiết người chơi, đợt B3: khoá chat mọi game hoặc từng game (V543); chờ lead gộp
 
 **Việc:** đợt B3 của `THIET-KE-CHI-TIET-NGUOI-CHOI.md` (§5; đã làm ở §5.3). Nhánh `admin/player-detail-b3`, cắt từ origin/main `c2b57c6a`.
