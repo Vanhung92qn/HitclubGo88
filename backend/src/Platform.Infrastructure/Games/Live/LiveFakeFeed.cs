@@ -29,7 +29,8 @@ public sealed class LiveFakeFeed(ILiveRoundStore store, TimeProvider time)
 
     /// <summary>
     /// Why no fake round may be written with <paramref name="configuration"/>, or null when one may: only with <see cref="AllowedKey"/>
-    /// set, and with the feeds off (<c>Live:Enabled</c>) — beside real rounds a fake one would be taken for the newest Dealer round.
+    /// set, with the feeds off (<c>Live:Enabled</c>) and no relay (<c>Live:Mode</c> Relay) — beside real rounds a fake one would be taken
+    /// for the newest Dealer round.
     /// </summary>
     public static string? Refusal(IConfiguration configuration)
     {
@@ -37,6 +38,12 @@ public sealed class LiveFakeFeed(ILiveRoundStore store, TimeProvider time)
         if (!configuration.GetValue<bool>(AllowedKey))
         {
             return $"fake rounds are not allowed here ({AllowedKey} is not set)";
+        }
+
+        if (configuration.GetValue<LiveMode?>($"{LiveOptions.SectionName}:{nameof(LiveOptions.Mode)}") == LiveMode.Relay)
+        {
+            // A receiving server's rounds are its relay's source's (docs/THIET-KE-NGUON-LIVE-CHUNG.md §11, the lead's Q-R8).
+            return "this server takes its rounds from a relay (Live:Mode is Relay): a fake round would sit beside the source's";
         }
 
         return configuration.GetValue<bool>($"{LiveOptions.SectionName}:{nameof(LiveOptions.Enabled)}")

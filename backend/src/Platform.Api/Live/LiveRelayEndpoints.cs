@@ -78,8 +78,10 @@ public static class LiveRelayEndpoints
 
         var started = time.GetTimestamp();
         LiveRelayChanges changes;
+        TimeSpan waited;
         while (true)
         {
+            waited = time.GetElapsedTime(started);
             changes = await source.ReadAsync(after, cancellationToken).ConfigureAwait(false);
             if (changes.Full || changes.Count > 0 || time.GetElapsedTime(started) + timings.Every > timings.Longest)
             {
@@ -89,6 +91,8 @@ public static class LiveRelayEndpoints
             await Task.Delay(timings.Every, time, cancellationToken).ConfigureAwait(false);
         }
 
+        // How long the call waited before the read it answers with (the receiver's clock check takes it off the round trip).
+        changes = changes with { WaitedMs = (long)waited.TotalMilliseconds };
         http.Response.ContentType = "application/json";
         await JsonSerializer.SerializeAsync(http.Response.Body, changes, Json, cancellationToken).ConfigureAwait(false);
     }

@@ -267,8 +267,12 @@ public sealed partial class LedgerReconciler
         """;
 
     // Every bet was placed inside its round's window and before its Dealer's result was recorded: placed_at is its batch transaction's start,
-    // which came before the batch read the round open and the Dealer betting.
-    private const string LivestreamBetsTakenWhileOpenSql = """
+    // which came before the batch read the round open and the Dealer betting. One exception to the second half (the lead's Q-R3,
+    // docs/THIET-KE-NGUON-LIVE-CHUNG.md §8.5): a round its driver voided because the Dealer's result was recorded before our close refunded every
+    // stake whole — a receiving server of a relay takes bets while the result is on its way to it, the source's time already in the mirror —
+    // so its bets after the result are counted by LivestreamBetsAfterARefundedResultNoticeSql instead. A bet outside its window is a
+    // violation in every round.
+    private static readonly string LivestreamBetsTakenWhileOpenSql = $$"""
         SELECT r.id,
                format('Live round %s (game %s): %s bets were placed outside its window %s to %s or at or after its Dealer''s result %s, the first is bet %s',
                       r.id, r.game_id, count(*),
@@ -280,8 +284,44 @@ public sealed partial class LedgerReconciler
           JOIN game.live_round AS l ON l.game_id = r.game_id AND l.session_id = r.session_id
           JOIN game.live_bet AS b ON b.round_id = r.id
          WHERE b.placed_at < r.opens_at OR b.placed_at >= r.closes_at
-            OR (l.result_recorded_at IS NOT NULL AND b.placed_at >= l.result_recorded_at)
+            OR (l.result_recorded_at IS NOT NULL AND b.placed_at >= l.result_recorded_at
+                AND NOT (r.status = {{(short)LiveBetRoundStatus.Voided}} AND r.void_reason = {{(short)LiveVoidReason.ResultBeforeClose}}))
          GROUP BY r.id, l.result_recorded_at
+         ORDER BY r.id
+         LIMIT $1
+        """;
+
+    // A notice, not a violation (Q-R3): the rounds voided within the last hour because their Dealer's result was recorded before our close that
+    // had taken bets at or after that result — refunded whole, so no money is at stake; how often a receiving server's relay latency lets one in.
+    private static readonly string LivestreamBetsAfterARefundedResultNoticeSql = $$"""
+        SELECT r.id,
+               format('Live round %s (game %s) took %s bets at or after its Dealer''s result recorded at %s, and was voided for that result: every stake refunded',
+                      r.id, r.game_id, count(*), to_char(l.result_recorded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
+          FROM game.live_bet_round AS r
+          JOIN game.live_round AS l ON l.game_id = r.game_id AND l.session_id = r.session_id
+          JOIN game.live_bet AS b ON b.round_id = r.id
+         WHERE r.status = {{(short)LiveBetRoundStatus.Voided}} AND r.void_reason = {{(short)LiveVoidReason.ResultBeforeClose}}
+           AND r.voided_at > now() - interval '1 hour'
+           AND l.result_recorded_at IS NOT NULL AND b.placed_at >= l.result_recorded_at
+         GROUP BY r.id, r.game_id, l.result_recorded_at
+         ORDER BY r.id
+         LIMIT $1
+        """;
+
+    // A notice, not a violation (the lead's Q-R2): the rounds closed within the last hour that took bets at or after their Dealer's lock. On a
+    // source none can (a lock waits for the bets that hold the round, and refuses the next: V451); on a receiving server of a relay the lock
+    // carries the source's time and reaches it a relay latency later — the bets taken meanwhile, when the lucky numbers or the multiplier may
+    // already show, counted here: the exposure measured, after the fact.
+    private static readonly string LivestreamBetsAfterTheLockNoticeSql = """
+        SELECT r.id,
+               format('Live round %s (game %s) took %s bets at or after its Dealer''s lock at %s',
+                      r.id, r.game_id, count(*), to_char(l.locked_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
+          FROM game.live_bet_round AS r
+          JOIN game.live_round AS l ON l.game_id = r.game_id AND l.session_id = r.session_id
+          JOIN game.live_bet AS b ON b.round_id = r.id
+         WHERE r.closes_at > now() - interval '1 hour'
+           AND l.locked_at IS NOT NULL AND b.placed_at >= l.locked_at
+         GROUP BY r.id, r.game_id, l.locked_at
          ORDER BY r.id
          LIMIT $1
         """;

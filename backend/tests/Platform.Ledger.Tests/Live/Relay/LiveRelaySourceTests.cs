@@ -210,7 +210,7 @@ public sealed class LiveRelaySourceTests(PostgresFixture fixture)
             [new LiveRelayVoltaFeed(1, 313, null, At, null, null, false, null)]);
         using var json = JsonDocument.Parse(JsonSerializer.Serialize(changes));
 
-        Assert.Equal("after full live_round live_video_token next source_time system_identifier volta_feed volta_match", Names(json.RootElement));
+        Assert.Equal("after full live_round live_video_token next source_time system_identifier volta_feed volta_match waited_ms", Names(json.RootElement));
         Assert.Equal(
             "bet_close_at bet_open_at bet_type_result dealer_name first_seen_at game_id is_jackpot jackpot_accumulation jackpot_amount "
             + "jackpot_amount_at_result jackpot_amount_minor jackpot_raw lightning locked_at phase result result_at result_raw "

@@ -446,6 +446,15 @@ Người vận hành thấy gì:
   - Mã thoát: 0 xong · 3 không có gì để làm (tên đã có khoá sống · không có khoá để thu hồi) · 4 đối số sai hoặc không vào được DB.
   - Xem các server nhận (chỉ đọc): `SELECT name, created_at, revoked_at, last_seen_at FROM game.live_relay_consumer ORDER BY name, created_at;`
     `last_seen_at` ghi tối đa một lần mỗi phút.
+- **Server nhận của relay (bước 4, V553):** worker ở `Live:Mode=Relay` (`deploy/compose.relay.yml`; cách dựng ở `HUONG-DAN-DEPLOY/README.md` mục 12).
+  - Chỉ một worker áp dòng mỗi DB: nó giữ khoá tư vấn phiên `0x4C495645_52454C59`. Worker thứ hai log Warning mỗi phút và không làm gì.
+  - Con trỏ: `SELECT system_identifier, cursor, saved_at FROM game.live_relay_cursor;`. Đừng sửa tay. Xoá dòng này ⇒ lần đọc kế là lần đọc đầy
+    đủ; dấu `relay_xid` của từng dòng cho qua những gì đã có, nên xoá không làm hại gì.
+  - Dòng ghi tay ở server nhận (`psql`) sẽ bị bản mới hơn của nguồn ghi đè ở lần giao kế. Kết quả ván vẫn chỉ ghi một lần (V353): kết quả
+    khác của nguồn vào `game.live_round_conflict`, không bao giờ được áp.
+  - Hai thông báo đối soát mới chạy ở mọi server (prod gần như luôn 0): `…took N bets at or after its Dealer's result …, and was voided for
+    that result` (ván huỷ-hoàn vì kết quả có trước giờ đóng, tiền đã hoàn đủ) và `…took N bets at or after its Dealer's lock …` (cược lọt sau
+    lúc Dealer khoá, đo độ trễ relay). Thông báo, không phải vi phạm.
 
 `lock_timeout` chỉ chặn thời gian **chờ** khoá, không chặn thời gian **giữ** khoá. Hai quy tắc khi viết migration:
 - **Tương thích ngược với bản đang chạy.** Bản cũ phục vụ suốt lúc migration chạy và cả sau đó: tới khi đổi màu xong —

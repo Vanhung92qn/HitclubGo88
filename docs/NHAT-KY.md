@@ -3,6 +3,38 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-29 — Lõi Live: relay bước 4 — chế độ Relay ở server nhận (V553, `LiveRelayClient`, `compose.relay.yml`) — nhánh `live/relay`
+
+- **Việc:**
+  - Worker có `Live:Mode` (`Off` · `Upstream` · `Relay`). Không đặt thì suy từ `Live:Enabled`, nên prod không đổi. Hai chế độ loại trừ nhau;
+    cấu hình lẫn thì worker không khởi động.
+  - Ở Relay, `LiveRelayClient` đọc cổng của nguồn, rồi `LiveRelayApplier` áp từng dòng qua đúng cửa ghi của feed. Mỗi dòng một giao dịch, giữ
+    giờ của nguồn, chỉ áp dòng mới hơn (`relay_xid`, V553). Con trỏ lưu sau khi áp.
+  - Một bộ áp mỗi DB (khoá tư vấn). Đồng hồ lệch quá 1 s, hoặc chưa đo được ⇒ không nhận ván Dealer mới.
+  - Đối soát (mọi server): cược sau kết quả ở ván đã huỷ-hoàn vì `ResultBeforeClose` thành thông báo, không còn là vi phạm (Q-R3). Thêm thông
+    báo cược sau lúc Dealer khoá (Q-R2).
+  - `deploy/compose.relay.yml`: override của server nhận. Biên đóng 4 s cho 329 và 435.
+  - Không đổi tiền, không đổi luật. Prod vẫn ghi y như trước (bài canh cửa ghi).
+- **Tệp chính:** `Games/Live/Relay/LiveRelayApplier.cs`, `LiveRelayClient.cs` (`LiveRelayClock`, `LiveRelayCursors`), `LiveRoundStore.cs`
+  (`Doors`, `LiveRoundWriter`), `Volta/VoltaMatchStore.cs` (`VoltaMatchWriter`), `LiveTokenVault.cs`, `LiveOptions.cs` (`LiveMode`,
+  `RelayOptions`), `Reconciliation/LedgerReconciler.Live.cs`, `Persistence/Sql/V553_live_relay_receiver.sql`, `deploy/compose.relay.yml`; bài
+  `Ledger.Tests/Live/Relay/LiveRelayReceiverTests.cs`, `LiveRelayModeTests.cs`, `RelayMirror.cs`, `Live/Money/LivestreamLateBetsTests.cs`,
+  `Identity.Tests/LiveRelayReceiverEndToEndTests.cs`.
+- **Khác bản nháp:** dòng mà cửa ghi không bao giờ nhận (bàn lightning ghi trơn từ trước live-core-15, kết quả không mang đúng lightning của
+  nó) được bỏ qua và ghi log, không ném lỗi. Một dòng ném mãi làm lần đọc hỏng mãi, nên relay đứng cho cả 13 game.
+- **Kiểm:** PG thật. Receiver 7/7, Mode 12/12, LateBets 1/1, đầu–cuối 7/7, endpoint 5/5; hồi quy `Live` 100, `Live.Money` 131, `Live.Relay` 27, `Volta` 47, `Retention` 14, LiveMigration 16, Identity 19, GameHost 24, mẫu SocketGateway Live 3, Architecture 82; build cả solution `--no-incremental` 0 cảnh báo. Đột biến M1–M14 (15 phép) đều ĐỎ (THIET-KE-NGUON-LIVE-CHUNG §11.2).
+- **Cạm bẫy:**
+  - **Khoá tư vấn là khoá PHIÊN, và Npgsql reset phiên ở lần dùng KẾ của kết nối, không phải lúc trả về bể.** Bản đầu của vòng lặp để khoá
+    treo trên kết nối nằm trong bể: worker gặp một lần đọc hỏng mở lại vòng trên kết nối khác và tự chờ chính mình tới 5 phút. Tìm ra khi
+    soát lại; vá bằng `pg_advisory_unlock` trong `finally`. Bài mới đỏ trên mã cũ (M14).
+  - Heredoc lớn trong lệnh Bash lại vỡ ("unexpected EOF"). Kịch bản đột biến được ghi bằng công cụ ghi tệp.
+  - Bài hai client phải dùng hai khoá. Cùng một khoá thì cổng chỉ cho một lần gọi một lúc (429), và bài sẽ không phân biệt được "hai bộ áp"
+    với "một bộ áp".
+  - `deploy.sh` ghi cứng `-f deploy/compose.yml`, nên server nhận chưa deploy được bằng `tools/vps.sh deploy`. Đề xuất cho bước 6 (lead):
+    thêm override khi `.env` có `LIVE_RELAY_URL`.
+  - (C) của lead, ghi ở THIET-KE-NGUON-LIVE-CHUNG §11.3 và HUONG-DAN-DEPLOY mục 12: chốt lệch giờ chỉ chặn ván Dealer MỚI. Ván ta đã mở nhận
+    cược tới giờ đóng theo đồng hồ nhận; đồng hồ chậm X ⇒ lọt thêm X mà đối soát không thấy. Vì vậy server nhận bắt buộc chạy chrony.
+
 ## 2026-11-29 — Lõi Live: relay bước 3 — cổng `GET /gw/live-relay/v1/changes` và khoá của server nhận (V552) — nhánh `live/relay`
 
 - **Việc:**

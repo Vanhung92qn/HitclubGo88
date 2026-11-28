@@ -9,7 +9,9 @@ namespace Platform.Infrastructure.Games.Live.Relay;
 /// relays — the rows changed since the receiver's cursor (or, at a full read, the newest), the next cursor, the source database's clock
 /// and identity. The field names are the columns', declared explicitly (CLAUDE.md §2: never a naming policy). A field is only ever
 /// ADDED to v1, never given another meaning. Each row carries <c>written_xid</c>, the source transaction that wrote it last: the receiver
-/// keeps it a row and applies a row only when it is newer (§2.2) — a row handed again never takes a row back.
+/// keeps it a row and applies a row only when it is newer (§2.2) — a row handed again never takes a row back. <c>waited_ms</c> (added in step 4):
+/// how long the source's endpoint waited, from the call's arrival to the read it answers with — what the receiver takes off the round trip
+/// to tell the two clocks apart (§11).
 /// </summary>
 public sealed record LiveRelayChanges(
     [property: JsonPropertyName("after")] string? After,
@@ -20,7 +22,8 @@ public sealed record LiveRelayChanges(
     [property: JsonPropertyName("live_round")] IReadOnlyList<LiveRelayRound> Rounds,
     [property: JsonPropertyName("live_video_token")] IReadOnlyList<LiveRelayVideoToken> VideoTokens,
     [property: JsonPropertyName("volta_match")] IReadOnlyList<LiveRelayVoltaMatch> VoltaMatches,
-    [property: JsonPropertyName("volta_feed")] IReadOnlyList<LiveRelayVoltaFeed> VoltaFeeds)
+    [property: JsonPropertyName("volta_feed")] IReadOnlyList<LiveRelayVoltaFeed> VoltaFeeds,
+    [property: JsonPropertyName("waited_ms")] long WaitedMs = 0)
 {
     /// <summary>The rows in the four lists.</summary>
     [JsonIgnore]

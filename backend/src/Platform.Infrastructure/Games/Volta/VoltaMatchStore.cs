@@ -111,10 +111,24 @@ public sealed class VoltaMatchStore(NpgsqlDataSource dataSource) : IVoltaMatchSi
     /// <summary>The lobby's boot read waits no longer (as the other icons' readers).</summary>
     private static readonly TimeSpan IconStatement = TimeSpan.FromSeconds(2);
 
-    public async Task RecordMatchAsync(VoltaMatchSighting match, CancellationToken cancellationToken)
+    public Task RecordMatchAsync(VoltaMatchSighting match, CancellationToken cancellationToken) =>
+        RecordMatchAsync(null, null, match, cancellationToken);
+
+    /// <summary>
+    /// The same writes on a transaction of the caller's, with the instants the caller gives instead of the database's clock — a relay's
+    /// receiving server (docs/THIET-KE-NGUON-LIVE-CHUNG.md §11), which applies a source row whole with the source's times. The caller commits.
+    /// </summary>
+    public VoltaMatchWriter On(NpgsqlConnection connection, NpgsqlTransaction transaction)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(transaction);
+        return new VoltaMatchWriter(this, connection, transaction);
+    }
+
+    internal async Task RecordMatchAsync(NpgsqlConnection? connection, NpgsqlTransaction? transaction, VoltaMatchSighting match, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(match);
-        await using var command = dataSource.CreateCommand(
+        await using var command = Command(connection, transaction,
             """
             INSERT INTO game.volta_match AS m
                 (game_id, event_id, home, away, starts_at, finishes_at, home_logo, away_logo, video_link, hash, result_code, head_to_head)
@@ -154,26 +168,36 @@ public sealed class VoltaMatchStore(NpgsqlDataSource dataSource) : IVoltaMatchSi
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    public async Task RecordFrameAsync(short gameId, string? videoBase, CancellationToken cancellationToken)
+    public Task RecordFrameAsync(short gameId, string? videoBase, CancellationToken cancellationToken) =>
+        RecordFrameAsync(null, null, gameId, videoBase, null, cancellationToken);
+
+    internal async Task RecordFrameAsync(
+        NpgsqlConnection? connection, NpgsqlTransaction? transaction, short gameId, string? videoBase, DateTimeOffset? at, CancellationToken cancellationToken)
     {
-        await using var command = dataSource.CreateCommand(
+        await using var command = Command(connection, transaction,
             """
-            INSERT INTO game.volta_feed AS f (game_id, video_base, last_frame_at) VALUES ($1, $2, now())
+            INSERT INTO game.volta_feed AS f (game_id, video_base, last_frame_at) VALUES ($1, $2, COALESCE($3, now()))
             ON CONFLICT (game_id) DO UPDATE
                SET video_base = COALESCE(EXCLUDED.video_base, f.video_base), last_frame_at = EXCLUDED.last_frame_at
             """);
         command.Parameters.Add(Smallint(gameId));
         command.Parameters.Add(NullableText(string.IsNullOrEmpty(videoBase) || videoBase.Length > 512 ? null : videoBase));
+        command.Parameters.Add(NullableTimestampTz(at));
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    public async Task RecordJackpotAsync(short gameId, long amount, string slots, bool won, CancellationToken cancellationToken)
+    public Task RecordJackpotAsync(short gameId, long amount, string slots, bool won, CancellationToken cancellationToken) =>
+        RecordJackpotAsync(null, null, gameId, amount, slots, won, null, cancellationToken);
+
+    internal async Task RecordJackpotAsync(
+        NpgsqlConnection? connection, NpgsqlTransaction? transaction, short gameId, long amount, string slots, bool won, DateTimeOffset? at,
+        CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(amount);
-        await using var command = dataSource.CreateCommand(
+        await using var command = Command(connection, transaction,
             """
             INSERT INTO game.volta_feed AS f (game_id, last_frame_at, jackpot_amount, jackpot_slots, jackpot_won, jackpot_seen_at)
-            VALUES ($1, now(), $2, $3, $4, now())
+            VALUES ($1, COALESCE($5, now()), $2, $3, $4, COALESCE($5, now()))
             ON CONFLICT (game_id) DO UPDATE
                SET jackpot_amount = EXCLUDED.jackpot_amount, jackpot_slots = EXCLUDED.jackpot_slots,
                    jackpot_won = EXCLUDED.jackpot_won, jackpot_seen_at = EXCLUDED.jackpot_seen_at
@@ -182,6 +206,7 @@ public sealed class VoltaMatchStore(NpgsqlDataSource dataSource) : IVoltaMatchSi
         command.Parameters.Add(Bigint(amount));
         command.Parameters.Add(Text(slots));
         command.Parameters.Add(Boolean(won));
+        command.Parameters.Add(NullableTimestampTz(at));
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
@@ -258,6 +283,9 @@ public sealed class VoltaMatchStore(NpgsqlDataSource dataSource) : IVoltaMatchSi
         return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as long?;
     }
 
+    private NpgsqlCommand Command(NpgsqlConnection? connection, NpgsqlTransaction? transaction, string sql) =>
+        connection is null ? dataSource.CreateCommand(sql) : new NpgsqlCommand(sql, connection, transaction);
+
     private static string? NullableString(NpgsqlDataReader reader, int ordinal) => reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
 
     private static DateTimeOffset? NullableTime(NpgsqlDataReader reader, int ordinal) =>
@@ -279,4 +307,30 @@ public sealed class VoltaMatchStore(NpgsqlDataSource dataSource) : IVoltaMatchSi
 
     private static NpgsqlParameter NullableTimestampTz(DateTimeOffset? value) =>
         new() { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = value is { } v ? v.ToUniversalTime() : DBNull.Value };
+}
+
+/// <summary>
+/// <see cref="VoltaMatchStore"/>'s writes on one transaction of the caller's, with the instants the caller gives (a relay's receiving server:
+/// the source's <c>last_frame_at</c> and <c>jackpot_seen_at</c>, docs/THIET-KE-NGUON-LIVE-CHUNG.md §8.4). The caller commits.
+/// </summary>
+public sealed class VoltaMatchWriter
+{
+    private readonly VoltaMatchStore _store;
+    private readonly NpgsqlConnection _connection;
+    private readonly NpgsqlTransaction _transaction;
+
+    internal VoltaMatchWriter(VoltaMatchStore store, NpgsqlConnection connection, NpgsqlTransaction transaction) =>
+        (_store, _connection, _transaction) = (store, connection, transaction);
+
+    /// <summary><see cref="VoltaMatchStore.RecordMatchAsync(VoltaMatchSighting, CancellationToken)"/>.</summary>
+    public Task RecordMatchAsync(VoltaMatchSighting match, CancellationToken cancellationToken) =>
+        _store.RecordMatchAsync(_connection, _transaction, match, cancellationToken);
+
+    /// <summary><see cref="VoltaMatchStore.RecordFrameAsync(short, string?, CancellationToken)"/>, the frame seen at <paramref name="at"/>.</summary>
+    public Task RecordFrameAsync(short gameId, string? videoBase, DateTimeOffset at, CancellationToken cancellationToken) =>
+        _store.RecordFrameAsync(_connection, _transaction, gameId, videoBase, at, cancellationToken);
+
+    /// <summary><see cref="VoltaMatchStore.RecordJackpotAsync(short, long, string, bool, CancellationToken)"/>, the jackpot seen at <paramref name="at"/>.</summary>
+    public Task RecordJackpotAsync(short gameId, long amount, string slots, bool won, DateTimeOffset at, CancellationToken cancellationToken) =>
+        _store.RecordJackpotAsync(_connection, _transaction, gameId, amount, slots, won, at, cancellationToken);
 }

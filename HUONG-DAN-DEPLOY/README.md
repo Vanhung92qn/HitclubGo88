@@ -1,7 +1,7 @@
 # Hướng dẫn Deploy — Hệ thống game (backend + client)
 
 > Viết cho đội dev nhận bàn giao. Mục tiêu: **dựng và chạy được hệ thống trên một VPS**, không đi sâu kiến trúc.
-> Muốn hiểu sâu từng phần: xem `docs/` (mục 11). Cập nhật lần cuối: **27/11/2026**.
+> Muốn hiểu sâu từng phần: xem `docs/` (mục 11). Cập nhật lần cuối: **29/11/2026**.
 
 ---
 
@@ -135,6 +135,7 @@ EOF
 |---|---|---|
 | `TELEGRAM_BOT_KEY` | khoá bọc token bot Telegram xác minh SĐT. Token bot **không** nằm trong `.env`: dán ở trang admin (mục 6). Thiếu khoá ⇒ tính năng SĐT đóng | `printf 'TELEGRAM_BOT_KEY=%s\n' "$(openssl rand -hex 32)" >> /opt/platform-env/.env` |
 | `LIVE_MONITOR_DB_PASSWORD` | mật khẩu vai DB chỉ-đọc `live_monitor_reader` cho dashboard theo dõi feed Live. Thiếu ⇒ vai không đăng nhập được | `openssl rand -hex 32` |
+| `LIVE_RELAY_URL`, `LIVE_RELAY_KEY` | **chỉ server nhận Live** (mục 12): tên miền của server nguồn và khoá nguồn cấp cho server này. Không đặt trên server nguồn | khoá: `live-relay-key add <tên>` trên nguồn (mục 12.1) |
 
 ### Tuỳ chọn — cờ tính năng (`true` / `false`, mặc định `false`)
 
@@ -353,3 +354,73 @@ Giới hạn của `rollback`:
 | `HOP-DONG-*.md` | Hợp đồng giao thức từng game (đăng nhập, Tài Xỉu, Tiến Lên, Sicbo, Xóc Đĩa, Bầu Cua…). |
 | `THIET-KE-*.md` | Thiết kế từng phần còn lại (P4–P7, hũ, bot, từng game). |
 | `lich-su/BAN-GIAO-*.md` | Ghi chú bàn giao team cũ (đã lưu trữ). |
+
+---
+
+## 12. Server nhận Live (relay: một nguồn Live cho nhiều server)
+
+Thiết kế: `docs/THIET-KE-NGUON-LIVE-CHUNG.md` (§11 là phần server nhận).
+
+- Chỉ **một server nguồn** nối nhà cái: tài khoản, bộ đăng nhập lại, proxy, feed 13 game Live. Hôm nay đó là prod.
+- **Server nhận** không nối nhà cái. Worker của nó đọc ván Dealer từ nguồn qua cổng HTTPS có khoá (`/gw/live-relay/v1/changes`), rồi ghi vào DB
+  của chính nó.
+- Tiền của server nhận do chính nó lo: ván của ta, cược, quyết toán, hũ, đối soát.
+- Video ở server nhận chưa làm (bước 5 của thiết kế): trang Live chưa phát hình.
+
+### 12.1 Trên server NGUỒN: cấp khoá (một lần cho mỗi server nhận)
+
+```bash
+ssh varder4-deploy "docker exec platform-worker-1 dotnet Platform.Worker.dll live-relay-key add <tên-server-nhận>"
+```
+
+- Lệnh in **đúng một lần** một dòng JSON có `key`. Chép khoá thẳng vào `.env` của server nhận: không vào repo, không vào log, không dán vào chat.
+- Thu hồi: `live-relay-key revoke <tên>`. Lần gọi kế của server đó bị trả 401. Muốn đổi khoá thì thu hồi rồi cấp lại.
+
+### 12.2 Trên server NHẬN
+
+1. Dựng VPS như mục 2.
+2. Thêm vào `/opt/platform-env/.env`:
+   ```
+   LIVE_RELAY_URL=https://<tên miền của server nguồn>
+   LIVE_RELAY_KEY=<khoá vừa cấp>
+   ```
+   - **Không** đặt `LIVE_ENABLED`, `LIVE_SUNWIN_ENABLED`, `LIVE_VIDEO_ENABLED`. Override bên dưới ép cả ba thành `false`.
+   - **Không** chép seed của bộ đăng nhập lại sang. Thấy `seed.json` trong thư mục seed thì worker không khởi động.
+3. Chạy stack với override của server nhận, đặt **sau** tệp gốc:
+   ```bash
+   docker compose -p platform -f deploy/compose.yml -f deploy/compose.relay.yml --env-file /opt/platform-env/.env …
+   ```
+   - Override đặt worker ở `Live:Mode=Relay` và tắt từng công tắc nhà cái theo tên.
+   - Nó cũng cho ván 329 và 435 đóng sớm thêm 1 giây (4 s thay vì 3 s).
+   - ⚠️ `deploy/scripts/deploy.sh` hôm nay chỉ dùng `deploy/compose.yml`, nên `tools/vps.sh deploy` chưa dùng được nguyên xi cho server nhận.
+     Việc nối override vào kịch bản deploy là bước 6 của thiết kế (lead).
+4. **Đồng hồ: bắt buộc chạy chrony** (hoặc một dịch vụ NTP khác). Lý do:
+   - Server nhận không nhận ván Dealer mới khi đồng hồ của nó lệch quá 1 s so với nguồn.
+   - Nhưng ván đã mở vẫn nhận cược tới giờ đóng **theo đồng hồ của chính nó**. Đồng hồ chậm X giây thì cược còn lọt X giây sau lúc Dealer khoá,
+     và đối soát không thấy, vì giờ ghi của cược cũng chậm đúng X.
+   - Biên đóng 3–4 s chỉ đủ cho lệch dưới 1 s. Nó không đủ cho một cú nhảy đồng hồ, ví dụ VM bị di chuyển sang máy khác.
+
+   Cài và kiểm:
+   ```bash
+   sudo apt install -y chrony          # Ubuntu 24.04: thay systemd-timesyncd
+   chronyc tracking
+   ```
+   - Đạt: `Leap status : Normal`, và dòng `System time` dưới vài mili giây (ví dụ `0.000412 seconds fast of NTP time`).
+   - Không đạt (`Not synchronised`, hoặc lệch từ 0,1 s trở lên): sửa trước khi mở game Live trên server này.
+
+### 12.3 Kiểm sau khi lên
+
+- Log worker: không có dòng `Live relay: … refused this server's key (401)` và không có dòng `… clock is … ms off`.
+- Con trỏ được lưu và đang đi: `SELECT system_identifier, saved_at FROM game.live_relay_cursor;`. `saved_at` phải mới trong vài giây.
+- Ván Dealer có mặt: `SELECT game_id, max(session_id), max(first_seen_at) FROM game.live_round GROUP BY game_id ORDER BY game_id;`. Số phải khớp
+  với nguồn.
+- Trên nguồn: `SELECT name, last_seen_at FROM game.live_relay_consumer WHERE revoked_at IS NULL;`. `last_seen_at` ghi tối đa một lần mỗi phút.
+
+### 12.4 Khi có chuyện
+
+| Thấy gì | Nghĩa là gì | Làm gì |
+|---|---|---|
+| log Error `… clock is … ms off …` mỗi phút | đồng hồ lệch quá 1 s, hoặc chưa đo được: không ván mới | `chronyc tracking`, sửa NTP |
+| log Error `… refused this server's key (401)` | khoá bị thu hồi hoặc sai | cấp khoá mới trên nguồn (12.1), sửa `.env`, tạo lại worker |
+| log Warning `… another applier holds the relay's lock` | có worker thứ hai trên cùng DB | để nguyên: chỉ một worker áp; nếu kéo dài thì tìm worker thừa |
+| ván đang mở bị huỷ-hoàn `NoResultInTime` | mất nguồn lâu hơn hạn của ván | xem nguồn và đường mạng; tiền đã được hoàn đủ |

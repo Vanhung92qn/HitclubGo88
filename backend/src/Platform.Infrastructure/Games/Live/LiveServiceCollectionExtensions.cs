@@ -191,18 +191,43 @@ public static class LiveServiceCollectionExtensions
 
     /// <summary>
     /// Registers the <see cref="Money.LiveSunwinPopRecorder"/> (live-core-7): every Sunwin jackpot pop of 305 and 306 the mirror holds,
-    /// recorded once for the clients' jackpot history. ONE process runs it: the worker. Registers nothing unless <c>Live:Enabled</c> (no
-    /// feed fills the mirror then). Requires <c>AddPlatformDatabase</c> and a <see cref="TimeProvider"/>.
+    /// recorded once for the clients' jackpot history. ONE process runs it: the worker. Registers nothing when <c>Live:Mode</c> is Off (nothing
+    /// fills the mirror then). Requires <c>AddPlatformDatabase</c> and a <see cref="TimeProvider"/>.
     /// </summary>
     public static IServiceCollection AddLiveSunwinPopRecorder(this IServiceCollection services, IConfiguration configuration)
     {
-        if (!BindOptions(services, configuration).Enabled)
+        // The mirror is filled by the feeds (Upstream) or by a relay (Relay, the lead's Q-R6): a receiving server records its pops too.
+        if (BindOptions(services, configuration).EffectiveMode == LiveMode.Off)
         {
             return services;
         }
 
         services.TryAddSingleton<Money.ILiveRulesCatalog, Money.LiveRulesCatalog>();
         services.AddHostedService<Money.LiveSunwinPopRecorder>();
+        return services;
+    }
+
+    /// <summary>
+    /// Registers a relay's receiving server (docs/THIET-KE-NGUON-LIVE-CHUNG.md §11): the <see cref="Relay.LiveRelayClient"/> loop over its
+    /// named HttpClient (no proxy: it calls our own source, not an operator), the <see cref="Relay.LiveRelayApplier"/> and the stores it writes
+    /// through. ONE process runs it: the worker. Registers nothing unless <c>Live:Mode</c> is Relay — whose validation (LiveOptions.Validate)
+    /// refuses the feeds, the broker and a seed beside it, at startup. Requires <c>AddPlatformDatabase</c> and a <see cref="TimeProvider"/>.
+    /// </summary>
+    public static IServiceCollection AddLiveRelayClient(this IServiceCollection services, IConfiguration configuration)
+    {
+        if (BindOptions(services, configuration).EffectiveMode != LiveMode.Relay)
+        {
+            return services;
+        }
+
+        services.TryAddSingleton<LiveRoundStore>();
+        services.TryAddSingleton<LiveTokenVault>();
+        services.TryAddSingleton<VoltaMatchStore>();
+        services.TryAddSingleton<Relay.LiveRelayApplier>();
+        services.AddHttpClient(Relay.LiveRelayClient.ClientName, client => client.Timeout = TimeSpan.FromSeconds(60))
+            // A line a call would be a line a second; the key rides a header no handler logs anyway.
+            .RemoveAllLoggers();
+        services.AddHostedService<Relay.LiveRelayClient>();
         return services;
     }
 

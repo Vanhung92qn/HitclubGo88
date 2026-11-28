@@ -33,8 +33,64 @@ public sealed class LiveOptions
     /// <summary>The Volta feeds (313, 325): each its own switch, OFF by default (docs/THIET-KE-VOLTA.md §B.5.4).</summary>
     public VoltaOptions Volta { get; set; } = new();
 
+    /// <summary>
+    /// Where this worker takes the live games' rounds from (docs/THIET-KE-NGUON-LIVE-CHUNG.md §2.2, §11): the operators themselves
+    /// (<see cref="LiveMode.Upstream"/>: the feeds, the seed, the proxy, the video broker), a relay's source server
+    /// (<see cref="LiveMode.Relay"/>: none of those — it never holds an operator's account, so it can never take one from the source), or
+    /// nowhere (<see cref="LiveMode.Off"/>). Unset, it is what the flags say today: <see cref="Enabled"/> ⇒ Upstream, else Off (production's
+    /// configuration unchanged). Set, it must agree with them, or the worker stops at its start.
+    /// </summary>
+    public LiveMode? Mode { get; set; }
+
+    /// <summary>The relay's source this receiving server reads (<see cref="LiveMode.Relay"/> only).</summary>
+    public RelayOptions Relay { get; set; } = new();
+
+    /// <summary>The mode in force: <see cref="Mode"/>, else what <see cref="Enabled"/> says.</summary>
+    public LiveMode EffectiveMode => Mode ?? (Enabled ? LiveMode.Upstream : LiveMode.Off);
+
     public void Validate()
     {
+        // The two modes exclude each other (the lead's Q-R5): a mode set against the flags, a relay with any of the upstream's switches on,
+        // or the relay's settings under another mode — a configuration mixed up, refused before anything runs.
+        if (Mode == LiveMode.Upstream && !Enabled)
+        {
+            throw new InvalidOperationException($"{SectionName}:Mode is Upstream but {SectionName}:Enabled is false: the feeds would not run.");
+        }
+
+        if (Mode is LiveMode.Off or LiveMode.Relay && Enabled)
+        {
+            throw new InvalidOperationException(
+                $"{SectionName}:Mode is {Mode} but {SectionName}:Enabled is true: the operators' feeds would run beside it. Set {SectionName}:Enabled to false.");
+        }
+
+        if (EffectiveMode == LiveMode.Relay)
+        {
+            if (Sunwin.Enabled)
+            {
+                throw new InvalidOperationException(
+                    $"{SectionName}:Mode is Relay but {SectionName}:Sunwin:Enabled is true: a receiving server never opens the operators' sockets (it would mute the source's).");
+            }
+
+            if (Video.Enabled)
+            {
+                throw new InvalidOperationException(
+                    $"{SectionName}:Mode is Relay but {SectionName}:Video:Enabled is true: a receiving server's video tickets come from its relay, not from a broker of its own.");
+            }
+
+            if (!string.IsNullOrWhiteSpace(SeedDirectory) && File.Exists(Path.Combine(SeedDirectory, LiveSeedFile.FileName)))
+            {
+                throw new InvalidOperationException(
+                    $"{SectionName}:Mode is Relay but {Path.Combine(SeedDirectory, LiveSeedFile.FileName)} exists: a receiving server holds no operator's account. Remove the seed, or run as the source.");
+            }
+
+            Relay.Validate();
+        }
+        else if (Relay.IsSet)
+        {
+            throw new InvalidOperationException(
+                $"{SectionName}:Relay:Url or {SectionName}:Relay:Key is set but {SectionName}:Mode is {EffectiveMode}: set {SectionName}:Mode to Relay (and {SectionName}:Enabled to false), or remove them.");
+        }
+
         if (!Enabled)
         {
             return;
@@ -183,5 +239,51 @@ public sealed class LiveOptions
     public sealed class FeedSwitch
     {
         public bool Enabled { get; set; }
+    }
+}
+
+/// <summary>Where a worker takes the live games' rounds from (<see cref="LiveOptions.Mode"/>).</summary>
+public enum LiveMode
+{
+    /// <summary>Nowhere: no feed, no relay.</summary>
+    Off,
+
+    /// <summary>The operators themselves: the feeds, the seed, the proxy, the video broker (the relay's source, and every server of today).</summary>
+    Upstream,
+
+    /// <summary>A relay's source server: a receiving server (docs/THIET-KE-NGUON-LIVE-CHUNG.md §11).</summary>
+    Relay,
+}
+
+/// <summary>
+/// The relay's source a receiving server reads (<c>Live:Relay</c>): its endpoint's address and this server's key, both from the server's own
+/// .env (<c>LIVE_RELAY_URL</c>, <c>LIVE_RELAY_KEY</c>) — never the repository, never a log.
+/// </summary>
+public sealed class RelayOptions
+{
+    /// <summary>The source's origin, e.g. <c>https://varder4.online</c>: the endpoint is its <c>/gw/live-relay/v1/changes</c>.</summary>
+    public string Url { get; set; } = "";
+
+    /// <summary>This server's key, given once by the source's <c>live-relay-key add</c>.</summary>
+    public string Key { get; set; } = "";
+
+    /// <summary>Whether either is set.</summary>
+    public bool IsSet => !string.IsNullOrWhiteSpace(Url) || !string.IsNullOrWhiteSpace(Key);
+
+    public void Validate()
+    {
+        // https only (the key rides each call), but for the machine's own address (a test, a source on the same host).
+        if (!Uri.TryCreate(Url, UriKind.Absolute, out var url)
+            || !(url.Scheme == Uri.UriSchemeHttps || (url.Scheme == Uri.UriSchemeHttp && url.IsLoopback))
+            || !string.IsNullOrEmpty(url.Query) || !string.IsNullOrEmpty(url.Fragment) || !string.IsNullOrEmpty(url.UserInfo))
+        {
+            throw new InvalidOperationException(
+                $"{LiveOptions.SectionName}:Relay:Url must be the source's https origin, with no query (was '{Url}').");
+        }
+
+        if (string.IsNullOrWhiteSpace(Key) || Key.Length > 64)
+        {
+            throw new InvalidOperationException($"{LiveOptions.SectionName}:Relay:Key must be the key the source gave this server (live-relay-key add).");
+        }
     }
 }

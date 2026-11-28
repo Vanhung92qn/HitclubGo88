@@ -160,6 +160,33 @@ public sealed class DeployConsistencyTests
     }
 
     [Fact]
+    public void The_relay_override_makes_the_worker_a_receiver_with_every_operator_switch_off_and_production_names_no_mode()
+    {
+        // A relay's receiving server (docs/THIET-KE-NGUON-LIVE-CHUNG.md §11): deploy/compose.relay.yml over the production stack. Its worker
+        // in Relay mode, each operator switch off by name (the lead's review of step 4), the source and the key from that server's .env alone;
+        // 329 and 435 closing a second earlier, on both colours (Q-R2). Production names no mode — Upstream from Live__Enabled, as before —
+        // and no relay setting.
+        var relay = ReadLines("deploy/compose.relay.yml");
+        foreach (var line in new[]
+                 {
+                     "Live__Mode: \"Relay\"", "Live__Enabled: \"false\"", "Live__Sunwin__Enabled: \"false\"", "Live__Video__Enabled: \"false\"",
+                     "Live__Relay__Url: \"${LIVE_RELAY_URL:?LIVE_RELAY_URL is not set}\"", "Live__Relay__Key: \"${LIVE_RELAY_KEY:?LIVE_RELAY_KEY is not set}\"",
+                     "Live__Betting__Games__329__CloseMargin: \"00:00:04\"", "Live__Betting__Games__435__CloseMargin: \"00:00:04\"",
+                 })
+        {
+            Assert.Single(relay, l => l == line);
+        }
+
+        Assert.Equal("environment: &relay-gamehost", relay[relay.IndexOf("gamehost-blue:") + 1]);
+        Assert.Equal("environment: *relay-gamehost", relay[relay.IndexOf("gamehost-green:") + 1]);
+        Assert.DoesNotContain(relay, l => l.StartsWith("Live__", StringComparison.Ordinal) && l.Contains("${LIVE_ENABLED", StringComparison.Ordinal));
+
+        var production = ReadLines("deploy/compose.yml");
+        Assert.Contains("Live__Enabled: \"${LIVE_ENABLED:-false}\"", production);
+        Assert.DoesNotContain(production, l => l.StartsWith("Live__Mode:", StringComparison.Ordinal) || l.StartsWith("Live__Relay__", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void The_game_hosts_read_the_bot_settings_from_the_database_and_the_compose_file_sets_none_of_them()
     {
         // One source (docs/THIET-KE-QUAN-LY-BOT.md §5): the crowd's split and each game's chat, tips, top and guests a desk are the bot
@@ -189,7 +216,7 @@ public sealed class DeployConsistencyTests
     {
         // A fake Dealer round beside real ones would be taken for the newest (docs/THIET-KE-LIVE.md §6.5): LiveFakeFeed.Refusal lets one be
         // written only where Live:Fake:Allowed is set, and no compose file, nor the .env template, ever sets it.
-        foreach (var file in new[] { "deploy/compose.yml", "deploy/.env.example" })
+        foreach (var file in new[] { "deploy/compose.yml", "deploy/compose.relay.yml", "deploy/.env.example" })
         {
             var lines = ReadLines(file);
             Assert.NotEmpty(lines);
