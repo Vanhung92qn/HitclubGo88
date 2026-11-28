@@ -13,6 +13,11 @@ if [ ! -f "$ENV_FILE" ]; then
   exit 1
 fi
 
+# A relay's receiving server runs its override over the stack (deploy/scripts/relay-role.sh, HUONG-DAN-DEPLOY/README.md §12); a .env that
+# names a relay source on the source itself — production — is refused here, before anything changes.
+relay="$(bash deploy/scripts/relay-role.sh "$ENV_FILE" "${PLATFORM_LIVE_MONITOR_DIR:-/opt/live-monitor}")"
+read -r -a relay_files <<< "$relay"
+
 lock="$HOME/deploy-state/production.lock"
 mkdir -p "$HOME/deploy-state"
 if [ "$(readlink -f /proc/self/fd/7 2>/dev/null)" != "$(readlink -f "$lock")" ]; then
@@ -30,4 +35,4 @@ fi
 project=platform
 state="$HOME/deploy-state/$project-gamehost.env"
 source deploy/scripts/tags.sh "$project" "$state"
-bash deploy/scripts/gamehost.sh switch "$project" "$state" -- docker compose -p "$project" -f deploy/compose.yml --env-file "$ENV_FILE"
+bash deploy/scripts/gamehost.sh switch "$project" "$state" -- docker compose -p "$project" -f deploy/compose.yml ${relay_files[@]+"${relay_files[@]}"} --env-file "$ENV_FILE"

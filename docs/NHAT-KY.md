@@ -3,6 +3,50 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-29 — Lead: gộp relay bước 5 (`live/relay` @ `438aad02`); CHƯA deploy
+
+- **Việc:** gộp vào main bước 5 và các sửa đi kèm:
+  - Video: không có mã mới. Vé của nguồn khoá theo tên miền player của nhà cái.
+  - Hai việc nhỏ lead giao ở bước 4: `FOR NO KEY UPDATE` cho cả 4 bảng; lightning sai dạng ⇒ `Unwritable`.
+  - Vòng client giờ bắt mọi lỗi, trừ lúc dừng.
+  - `deploy/scripts/relay-role.sh` được gọi từ `deploy.sh` và `switch.sh`.
+  - Thêm `live-relay-key` vào nhãn ảnh worker (lỗ của bước 3: CI Python đỏ từ lúc gộp bước 3).
+- **Chốt chặn chạy thật trên prod (chỉ đọc, `bash -s` qua ssh):**
+  - Với `.env` thật: không in gì, rc 0, nên lần deploy prod kế vẫn chỉ dùng `compose.yml`.
+  - Với một `.env` tạm chỉ có `LIVE_RELAY_URL`: rc 1, "the live monitor runs here". Tệp tạm đã xoá.
+- **Kiểm khi gộp:** build `--no-incremental` 0 cảnh báo. Architecture 83/83, `LiveRelayReceiverTests` 8, `LiveRelayReceiverEndToEndTests` 9, `tools/test_relay_role` + `test_switch` 12 (2 bỏ qua trên Windows), `test_worker_commands` 6.
+- **Cạm bẫy (máy này):** `subprocess` của Python gọi `bash` thì trúng bash của WSL (`C:\Windows\System32` đứng trước PATH), nên bài `tools/` đỏ giả. Cách chạy đúng: một bộ chạy trong scratchpad, vá `Popen` trỏ về `C:\Program Files\Git\usr\bin\bash.exe`. CI trên Linux không bị.
+- **Phép đo video thật:** gộp vào bước 6 và làm bằng server nhận chạy docker trên máy cục bộ (§6 bước 6 đã cho phép). Bước này cần chủ duyệt deploy phần nguồn và việc cấp khoá.
+
+## 2026-11-29 — Lõi Live: relay bước 5 — video ở server nhận; hai sửa của bước 4; `deploy.sh` tự nhận server nhận (`relay-role.sh`) — nhánh `live/relay`
+
+- **Việc:**
+  - **Video:** không cần mã mới. Vé khoá theo tên miền trang player của nhà cái, nên vé của nguồn (relay sang `game.live_video_token`) phát được
+    ở server nhận dù tên miền khác. Bài hai Api thật: người chơi của server nhận được trao đúng vé và trang của nguồn, cả vé gia hạn; vé sắp hết
+    hạn theo đồng hồ nhận thì không trao; không dòng log nào chứa vé.
+  - **Bộ áp:** `FOR NO KEY UPDATE` thay `FOR UPDATE` ở cả 4 bảng, để không chặn `KEY SHARE` của khoá ngoại. Lightning sai dạng ⇒ `Unwritable`, xét
+    trước khi ghi.
+  - **Vòng lặp client** bắt mọi lỗi (trừ lúc dừng), không còn bắt theo danh sách loại lỗi.
+  - **`deploy/scripts/relay-role.sh`:** `.env` có `LIVE_RELAY_URL` ⇒ `deploy.sh` và `switch.sh` thêm `-f deploy/compose.relay.yml`. Cùng `.env` đó
+    trên máy chạy live monitor ⇒ dừng trước khi đổi gì.
+  - Sửa lỗ của bước 3: `live-relay-key` thêm vào nhãn ảnh worker (`backend/Dockerfile`) và vào `tools/test_worker_commands.py`.
+- **Tệp chính:** `Games/Live/Relay/LiveRelayApplier.cs`, `LiveRelayClient.cs`, `deploy/scripts/relay-role.sh`, `deploy.sh`, `switch.sh`,
+  `backend/Dockerfile`; bài `Identity.Tests/LiveRelayReceiverEndToEndTests.cs`, `Ledger.Tests/Live/Relay/LiveRelayReceiverTests.cs`,
+  `Architecture.Tests/DeployConsistencyTests.cs`, `tools/test_relay_role.py`, `tools/test_switch.py`, `tools/test_worker_commands.py`.
+- **Kiểm:** PG thật. Receiver 8/8, đầu–cuối 9/9 (vé video, thân hỏng), `tools` (relay-role 6, switch 6, worker-commands 6), Architecture 83; hồi quy `Live` 100, `Live.Money` 131, `Live.Relay` 28, `Volta` 47, Identity 16, GameHost 14; build cả solution `--no-incremental` 0 cảnh báo. Đột biến M15–M22 đều ĐỎ (THIET-KE-NGUON-LIVE-CHUNG §12.5).
+- **Còn chờ:** phép đo phát thật (client thật trên tên miền khác, vé thật của nhà cái, đếm khung H5Live) cần vé từ prod. Chờ lead chọn cách
+  (THIET-KE-NGUON-LIVE-CHUNG §12.1).
+- **Cạm bẫy:**
+  - Thư mục `/opt/live-monitor/seed` rỗng có ở MỌI máy chạy worker, vì mount của worker tạo sẵn (`create_host_path`). Chốt chặn vì thế xét "có gì
+    ngoài `seed/` rỗng", không xét "thư mục có tồn tại".
+  - `switch.sh` cũng dựng lệnh compose của prod: thiếu override thì một lần đổi màu ở server nhận đưa biên 329/435 về 3 s. Tìm ra khi quét
+    mọi chỗ cùng hình dạng.
+  - Trên máy này, `subprocess` của Python gọi trúng bash của WSL (Windows tìm `System32` trước PATH), WSL đó không có bash, find, git và không
+    thấy ổ H:. Các bài `tools/` chạy cục bộ qua một bộ chạy trong scratchpad chỉ `bash` về Git Bash; CI trên Linux chạy như thường.
+  - Bộ `tools/` chưa từng chạy ở bước 3, nên lỗ `live-relay-key` lọt vào main. Từ nay chạy cả `tools/test_worker_commands.py` khi thêm lệnh worker.
+  - Bài khoá dòng: `ON CONFLICT DO UPDATE` chọn mức khoá theo cột trong danh sách SET có thuộc chỉ mục duy nhất nào không. `live_round` chỉ có khoá
+    chính là duy nhất, nên bài đo đúng điều cần đo.
+
 ## 2026-11-29 — Lead: gộp relay bước 2–4 (`live/relay` @ `141818ad`, V550–V553) vào main; CHƯA deploy
 
 - **Việc:** soát bước 4 như đường tiền, sau đó gộp cả nhánh `live/relay` vào main: bước 2 dấu thay đổi (V550, V551), bước 3 cổng + khoá (V552), bước 4 server nhận (V553). Chưa deploy. Prod không có `LIVE_RELAY_URL` nên `Live:Mode` suy ra Upstream, cấu hình không đổi.

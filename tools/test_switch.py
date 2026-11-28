@@ -11,6 +11,8 @@ import unittest
 from hermetic import argv, needs, reached, refusing, seen_by_bash, workstation_tools
 
 SWITCH = pathlib.Path(__file__).resolve().parent.parent / "deploy" / "scripts" / "switch.sh"
+# Which stack the server runs (a relay's receiving server, or the production stack alone): the real script, in the stub checkout.
+RELAY_ROLE = pathlib.Path(__file__).resolve().parent.parent / "deploy" / "scripts" / "relay-role.sh"
 
 
 @needs("bash", "git")
@@ -26,6 +28,9 @@ class SwitchTests(unittest.TestCase):
         os.makedirs(scripts)
         pathlib.Path(scripts, "tags.sh").write_text("export GAMEHOST_TAG=stub-tag\n", newline="\n")
         pathlib.Path(scripts, "gamehost.sh").write_text('printf "%s\\n" "$GAMEHOST_TAG" "$@" > "$HOME/called"\n', newline="\n")
+        shutil.copyfile(RELAY_ROLE, os.path.join(scripts, "relay-role.sh"))
+        # The live monitor's directory as the scripts see it: the test's own, never the machine's.
+        self.monitor = os.path.join(self.tmp, "live-monitor")
         for arguments in (["init", "-q"], ["config", "user.email", "tests@localhost"], ["config", "user.name", "tests"],
                           ["add", "-A"], ["commit", "-qm", "checkout"]):
             subprocess.run(["git", "-C", self.checkout] + arguments, check=True, capture_output=True)
@@ -42,7 +47,7 @@ class SwitchTests(unittest.TestCase):
         pathlib.Path(self.home, "deploy-state", "production.commit").write_text(text + "\n", newline="\n")
 
     def switch(self):
-        environment = dict(os.environ, HOME=self.home, PLATFORM_ENV_FILE=self.env_file,
+        environment = dict(os.environ, HOME=self.home, PLATFORM_ENV_FILE=self.env_file, PLATFORM_LIVE_MONITOR_DIR=self.monitor,
                            PATH=self.path_first + os.pathsep + os.environ["PATH"], REACHED=self.reached)
         result = subprocess.run(argv("bash", str(SWITCH)), cwd=self.checkout, capture_output=True, text=True, env=environment)
         self.assertEqual("", reached(self.reached), result.stderr)
@@ -60,6 +65,24 @@ class SwitchTests(unittest.TestCase):
         state = seen_by_bash(self.home) + "/deploy-state/platform-gamehost.env"
         self.assertEqual(["stub-tag", "switch", "platform", state, "--", "docker", "compose", "-p", "platform", "-f", "deploy/compose.yml",
                           "--env-file", self.env_file], self.called())
+
+    def test_a_relay_receiver_switches_with_its_override_and_a_source_naming_a_relay_is_refused_before_anything(self):
+        self.record(self.head)
+        pathlib.Path(self.env_file).write_text("LIVE_RELAY_URL=https://source.example" + chr(10), newline=chr(10))
+        result = self.switch()
+        self.assertEqual(0, result.returncode, result.stderr)
+        state = seen_by_bash(self.home) + "/deploy-state/platform-gamehost.env"
+        self.assertEqual(["stub-tag", "switch", "platform", state, "--", "docker", "compose", "-p", "platform", "-f", "deploy/compose.yml",
+                          "-f", "deploy/compose.relay.yml", "--env-file", self.env_file], self.called())
+
+        # The same .env on the source: the live monitor's seed is here. Refused, nothing called.
+        pathlib.Path(self.home, "called").unlink()
+        os.makedirs(os.path.join(self.monitor, "seed"))
+        pathlib.Path(self.monitor, "seed", "seed.json").write_text("{}", newline=chr(10))
+        result = self.switch()
+        self.assertEqual(1, result.returncode)
+        self.assertIn("this machine is a source", result.stderr)
+        self.assertIsNone(self.called())
 
     def test_while_a_deploy_has_not_gone_through_nothing_is_switched(self):
         # The checkout holds the files of a commit production does not run.

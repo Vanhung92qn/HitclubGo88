@@ -452,6 +452,8 @@ Người vận hành thấy gì:
     đủ; dấu `relay_xid` của từng dòng cho qua những gì đã có, nên xoá không làm hại gì.
   - Dòng ghi tay ở server nhận (`psql`) sẽ bị bản mới hơn của nguồn ghi đè ở lần giao kế. Kết quả ván vẫn chỉ ghi một lần (V353): kết quả
     khác của nguồn vào `game.live_round_conflict`, không bao giờ được áp.
+  - Stack nào: `deploy/scripts/relay-role.sh` (do `deploy.sh` và `switch.sh` gọi trước khi đổi gì). `.env` có `LIVE_RELAY_URL` ⇒ thêm
+    `-f deploy/compose.relay.yml`. `.env` có `LIVE_RELAY_URL` trên máy chạy live monitor ⇒ dừng, `relay-role: refused: …`: gỡ dòng đó khỏi `.env`.
   - Hai thông báo đối soát mới chạy ở mọi server (prod gần như luôn 0): `…took N bets at or after its Dealer's result …, and was voided for
     that result` (ván huỷ-hoàn vì kết quả có trước giờ đóng, tiền đã hoàn đủ) và `…took N bets at or after its Dealer's lock …` (cược lọt sau
     lúc Dealer khoá, đo độ trễ relay). Thông báo, không phải vi phạm.

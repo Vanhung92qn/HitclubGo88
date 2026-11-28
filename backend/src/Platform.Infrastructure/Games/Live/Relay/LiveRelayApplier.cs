@@ -1,5 +1,6 @@
 using Npgsql;
 using NpgsqlTypes;
+using Platform.Core.Live;
 using Platform.Infrastructure.Games.Volta;
 
 namespace Platform.Infrastructure.Games.Live.Relay;
@@ -31,8 +32,9 @@ public enum LiveRelayRowFate
     Held,
 
     /// <summary>
-    /// A result the doors never write: a lightning table's round recorded plain before it carried a lightning (live-core-15), or one whose
-    /// result does not end with its lightning. Passed over, logged: a row that fails every time would stop the relay for every game.
+    /// A row the doors never write: a lightning out of its one form, a lightning table's round recorded plain before it carried a lightning
+    /// (live-core-15), or one whose result does not end with its lightning. Passed over, logged: a row that fails every time would stop the
+    /// relay for every game.
     /// </summary>
     Unwritable,
 }
@@ -42,7 +44,7 @@ public enum LiveRelayRowFate
 /// with (<see cref="LiveRoundStore.On"/>, <see cref="VoltaMatchStore.On"/>, <see cref="LiveTokenVault"/>): the result written once (V353), a
 /// differing one kept as a conflict and never applied, the source's instants kept.
 /// <list type="bullet">
-/// <item><b>One row, one transaction</b>, on the caller's connection — the one that holds the relay's advisory lock: the row's FOR UPDATE, the
+/// <item><b>One row, one transaction</b>, on the caller's connection — the one that holds the relay's advisory lock: the row's FOR NO KEY UPDATE, the
 /// mark compared, the doors, the mark written. A round the receiver does not have is created whole in it (opened, its jackpot, its lock, its
 /// result): the opener of our rounds never sees it half way.</item>
 /// <item><b>Newer only</b>: a row is applied when its source writer (<c>written_xid</c>) is newer than the row's mark (<c>relay_xid</c>, V553).
@@ -96,7 +98,7 @@ public sealed class LiveRelayApplier(LiveRoundStore rounds, LiveTokenVault vault
         short phase = 0;
         ulong? held = null;
         await using (var mark = new NpgsqlCommand(
-            "SELECT phase, relay_xid FROM game.live_round WHERE game_id = $1 AND session_id = $2 FOR UPDATE", connection, transaction))
+            "SELECT phase, relay_xid FROM game.live_round WHERE game_id = $1 AND session_id = $2 FOR NO KEY UPDATE", connection, transaction))
         {
             mark.Parameters.Add(Integer(row.GameId));
             mark.Parameters.Add(Bigint(row.SessionId));
@@ -120,9 +122,10 @@ public sealed class LiveRelayApplier(LiveRoundStore rounds, LiveTokenVault vault
         }
 
         var lightningTable = LiveRoundStore.CarriesLightning.Contains(row.GameId);
-        if (row.Phase == 2 && (row.ResultRaw is null || (lightningTable && PlainOf(row.ResultRaw, row.Lightning) is null)))
+        if (!IsWritable(row, lightningTable))
         {
-            // Decided before anything is written: a row that can never be written would fail its read for good, and with it every game's.
+            // Decided before anything is written: a row that can never be written would fail its read for good, and with it every game's
+            // (the doors refuse a lightning out of its one form with an ArgumentException, which no retry gets past).
             return LiveRelayRowFate.Unwritable;
         }
 
@@ -172,7 +175,7 @@ public sealed class LiveRelayApplier(LiveRoundStore rounds, LiveTokenVault vault
     {
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         var (exists, held) = await HeldAsync(
-            connection, transaction, "SELECT relay_xid FROM game.live_video_token WHERE game_id = $1 FOR UPDATE", [Integer(row.GameId)], cancellationToken)
+            connection, transaction, "SELECT relay_xid FROM game.live_video_token WHERE game_id = $1 FOR NO KEY UPDATE", [Integer(row.GameId)], cancellationToken)
             .ConfigureAwait(false);
         if (!IsNewer(exists, held, row.WrittenXid, restored))
         {
@@ -193,7 +196,7 @@ public sealed class LiveRelayApplier(LiveRoundStore rounds, LiveTokenVault vault
     {
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         var (exists, held) = await HeldAsync(
-            connection, transaction, "SELECT relay_xid FROM game.volta_match WHERE game_id = $1 AND event_id = $2 FOR UPDATE",
+            connection, transaction, "SELECT relay_xid FROM game.volta_match WHERE game_id = $1 AND event_id = $2 FOR NO KEY UPDATE",
             [Smallint(row.GameId), Bigint(row.EventId)], cancellationToken).ConfigureAwait(false);
         if (!IsNewer(exists, held, row.WrittenXid, restored))
         {
@@ -216,7 +219,7 @@ public sealed class LiveRelayApplier(LiveRoundStore rounds, LiveTokenVault vault
     {
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         var (exists, held) = await HeldAsync(
-            connection, transaction, "SELECT relay_xid FROM game.volta_feed WHERE game_id = $1 FOR UPDATE", [Smallint(row.GameId)], cancellationToken)
+            connection, transaction, "SELECT relay_xid FROM game.volta_feed WHERE game_id = $1 FOR NO KEY UPDATE", [Smallint(row.GameId)], cancellationToken)
             .ConfigureAwait(false);
         if (!IsNewer(exists, held, row.WrittenXid, restored))
         {
@@ -235,6 +238,15 @@ public sealed class LiveRelayApplier(LiveRoundStore rounds, LiveTokenVault vault
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return LiveRelayRowFate.Written;
     }
+
+    /// <summary>
+    /// Whether the doors take the row: its lightning, if any, in its one form (<see cref="LiveLightning.TryReadLightning"/>); a result, if
+    /// its round has one, with a lightning table's result ending with its lightning and something before it.
+    /// </summary>
+    private static bool IsWritable(LiveRelayRound row, bool lightningTable) =>
+        (row.Lightning is null || LiveLightning.TryReadLightning(row.Lightning, out _))
+        && (row.Phase != 2
+            || (row.ResultRaw is not null && (!lightningTable || !string.IsNullOrWhiteSpace(PlainOf(row.ResultRaw, row.Lightning)))));
 
     /// <summary>
     /// A lightning table's result as its doors take it — the result without its lightning (the source stores it composed,
