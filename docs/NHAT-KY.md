@@ -3,6 +3,21 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-28 — Lead: gộp + deploy đợt B3b (Lô Đề báo người bị khoá chat bằng dòng cảnh báo)
+
+**Soát lúc gộp** (làn XacMinhSDT `27dffcb5`, gộp `9c2b30cc`, cắt từ main `47f99b32`, không xung đột):
+- Tên cảnh báo do từng bản khai ở hosting của nó: 302 `""`, 303 `"SystemWarning"`. Tầng họ không ghi cứng gid. Không người, bot hay đám
+  đông nào mang được hai tên đó: CHECK `display_name ~ '^[a-z0-9]{6,15}$'` đặt trên bảng (V003:57).
+- `Offer` = `TryWrite` lên hàng gửi bounded `FullMode.Wait`. Hàng đầy ⇒ trả false, khung bị bỏ (không chờ, không cắt socket).
+- Khung không đi qua `_lines`: không vào `fetchChatBox`, không giữ qua deploy.
+
+**Test lúc gộp** (build cả solution `--no-incremental`, 0 lỗi, 0 cảnh báo): LoDeChatTests 5, LoDeChatSocketTests 1, BotKnobsChatTests 11.
+Đột biến của làn (a–e) đều đỏ.
+
+**Deploy** (chủ duyệt "Deploy ngay"):
+- Không migration. Chỉ game host đổi mã nên chỉ game host được dựng lại: host xanh chạy `0bfef6a0`; api, worker, admin giữ `bdbfef6f`.
+- Dò PASS 60. Log game host mới: 0 lỗi. Đối soát 06:44Z sạch.
+
 ## 2026-11-28 — Trang chi tiết người chơi, đợt B3b: Lô Đề báo người bị khoá chat bằng dòng cảnh báo của trang; chờ lead gộp
 
 **Việc:** chủ duyệt (qua lead) cho Lô Đề 302, 303 báo câu §8 thay vì im lặng. Nhánh `admin/player-detail-b3b`, cắt từ origin/main
