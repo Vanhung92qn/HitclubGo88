@@ -178,6 +178,26 @@ async function run(page, dir) {
   step('the lift of all three: no chip, nothing in force',
     await gone(hero.locator('.pd-ban', { hasText: 'Cấm ' })) && inForce() === '0');
 
+  // ---- Part B3 (§5): the chat closed everywhere for a day, then in the family of Xóc Đĩa for good; then all of it lifted.
+  const muted = () => psql(`SELECT count(*) FROM identity.player_restriction WHERE player_id = ${id} AND what = 3 AND lifted_at IS NULL`);
+  await act('button:has-text("Khoá chat")', () => modal.locator('.pd-spans button', { hasText: '1 ngày' }).click());
+  step('a chat ban everywhere: its chip, one row with no game',
+    await shown(hero.locator('.pd-ban', { hasText: 'Khoá chat mọi game tới' }))
+      && psql(`SELECT count(*) FROM identity.player_restriction WHERE player_id = ${id} AND what = 3 AND lifted_at IS NULL AND game_id IS NULL`) === '1');
+  await act('button:has-text("Khoá chat")', async () => {
+    await modal.locator('.pd-spans button', { hasText: 'Chọn game' }).click();
+    await modal.locator('.pd-family-name', { hasText: 'Xóc Đĩa' }).click();
+    await modal.locator('.pd-spans button', { hasText: 'Vĩnh viễn' }).click();
+    await page.screenshot({ path: path.join(dir, 'player-detail-mute-dialog.png') });
+  });
+  step('a chat ban of the family of Xóc Đĩa, for good: its chips, six rows in force (the everywhere one kept)',
+    await shown(hero.locator('.pd-ban', { hasText: 'Khoá chat Xóc Đĩa Tứ Linh' })) && muted() === '6'
+      && psql(`SELECT string_agg(coalesce(game_id::text, 'all'), ',' ORDER BY game_id NULLS FIRST) FROM identity.player_restriction WHERE player_id = ${id} AND what = 3 AND lifted_at IS NULL`) === 'all,9,14,306,321,329', muted());
+  await page.screenshot({ path: path.join(dir, 'player-detail-muted-1280.png'), fullPage: true });
+  await act('button:has-text("Gỡ khoá chat")');
+  step('the lift of everywhere and the five games: no chat chip, nothing in force',
+    await gone(hero.locator('.pd-ban', { hasText: 'Khoá chat' })) && muted() === '0');
+
   await tabs.locator('.pd-tabbar button', { hasText: 'Hạn chế' }).click();
   step('the restrictions tab keeps the lock, lifted', await shown(tabs.locator('tbody tr', { hasText: 'Khoá tài khoản' }))
     && await shown(tabs.locator('tbody tr', { hasText: 'gỡ lúc' })));
@@ -186,7 +206,7 @@ async function run(page, dir) {
   step('a closing for good: closed, its chip, status 3', await shown(hero.locator('.pill', { hasText: 'Đã đóng' }))
     && await shown(hero.locator('.pd-ban', { hasText: 'Đã đóng vĩnh viễn' })) && psql(`SELECT status FROM identity.player WHERE id = ${id}`) === '3');
   await page.screenshot({ path: path.join(dir, 'player-detail-closed-1280.png'), fullPage: true });
-  step('seven acts audited (lock, unlock, password, name, a ban, its lift, closing)', psql(`SELECT count(*) FROM audit.event WHERE target = 'player:${id}' AND action IN ('player.lock', 'player.unlock', 'player.password.reset', 'player.rename', 'player.game.ban', 'player.game.lift', 'player.close')`) === '7');
+  step('ten acts audited (lock, unlock, password, name, a ban, its lift, two chat bans, their lift, closing)', psql(`SELECT count(*) FROM audit.event WHERE target = 'player:${id}' AND action IN ('player.lock', 'player.unlock', 'player.password.reset', 'player.rename', 'player.game.ban', 'player.game.lift', 'player.chat.ban', 'player.chat.lift', 'player.close')`) === '10');
 
   // ---- Back to the list: a closed account leaves it, and comes back when asked for by its status.
   await page.locator('.pd-back').first().click();
