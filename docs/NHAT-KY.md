@@ -3,6 +3,30 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-29 — Lead: bản sao server phụ làm lại thành bản chụp không lịch sử (`H:\SourceCode-ServerPhu`, từ main `24175dd`)
+
+- **Việc:** chủ chốt bản sao không cần lịch sử git. Làm lại theo HUONG-DAN-DEPLOY §13.2 mới (`24175dd`).
+  - Repo mới, hai commit:
+    - `e6f0482`: cây `main` `24175dd` nguyên văn, có bản sửa relay bước 6;
+    - `1178985`: đổi công cụ sang `serverphu-deploy`, tên miền tạm `ten-mien-server-phu.invalid`, thêm `SERVER-PHU.md` và một dòng trỏ
+      tới nó ở đầu `CLAUDE.md`.
+  - `SERVER-PHU.md` nói bản sao là gì, những điều cấm, và lời giao việc cho dev dựng server phụ.
+  - Không có remote `origin`; `vps` trỏ `serverphu-deploy`.
+  - `Client/` có mã nguồn `1794eebc` (không git, chép bằng chỉ mục tạm) và bản build `647c7d3aa8c9f015`.
+  - `.git` còn 42 MB, thay vì 1,3 GB (backend 249 MB + client 1,1 GB).
+- **Kiểm:**
+  - Cây của commit đầu bằng `main^{tree}` (`3916e23b`): đúng từng byte và từng quyền thực thi.
+  - Bản build trùng 21.514 / 21.514 tệp theo sha256.
+  - `git grep` không còn `varder4-deploy` trong `tools`, `e2e`; không còn `varder4.online` trong `deploy/compose.yml`, `tools/vps.sh`.
+  - Cây làm việc sạch. `.claude/settings.local.json` của bản sao chặn `ssh`, `scp`, `rsync` tới `varder4*`.
+  - Công thức "lấy mã mới" (§13.2) thử trên một bản nháp nhân từ bản sao, kéo `main` `02c792d` về:
+    - so với `main` mới: chỉ 8 tệp của bước 3;
+    - so với commit trước của bản sao: chỉ `docs/NHAT-KY.md`;
+    - commit của prod đã bị dọn, repo không còn shallow, `git fsck` sạch.
+- **Không chép `AGENTS.md`, `.codex/`:** chúng là tệp riêng của chủ, không thuộc mã. Để chưa track trong bản sao thì cây bẩn, và
+  `tools/vps.sh` từ chối deploy.
+- **Bản sao cũ** (còn lịch sử) đã đổi tên thành `H:\SourceCode-ServerPhu.cu`, chờ xoá.
+
 ## 2026-11-29 — Lead: gộp relay bước 6 (`live/relay` @ `2f5d382e`, merge `29305480`); CHƯA deploy
 
 - **Việc:** gộp sửa "giờ mở ghi sau kết quả" và tài liệu bước 6 (THIET-KE-NGUON-LIVE-CHUNG §13).
@@ -15,7 +39,7 @@ Mục mới nhất ở trên cùng.
   - Architecture 83/83.
   - Làn đã đột biến M23/M24, cả hai đỏ.
 - **Chưa deploy:** chỉ server nhận cần bản sửa, prod không đổi hành vi. Bản sửa đi cùng lần deploy kế.
-- **Bản sao server phụ** (`H:\SourceCode-ServerPhu`, ở `ffed34f0`) chưa có bản sửa này. Trước khi dựng thật, chạy trong bản sao: `git fetch origin && git merge origin/main`.
+- **Bản sao server phụ** (`H:\SourceCode-ServerPhu`, ở `ffed34f0`) chưa có bản sửa này. Trước khi dựng thật, chạy trong bản sao: `git fetch origin && git merge origin/main`. → Không còn đúng: bản sao đã làm lại từ `24175dd` (mục trên).
 
 ## 2026-11-29 — Lõi Live: bước 6 của relay — server nhận thử cục bộ 2 giờ; sửa giờ mở tới sau kết quả (nhánh `live/relay`)
 
