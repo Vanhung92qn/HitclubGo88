@@ -3,6 +3,31 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-29 — Lead: hướng dẫn dựng server phụ (HUONG-DAN-DEPLOY §13, `ffed34f0`) và bản sao `H:\SourceCode-ServerPhu`
+
+- **Việc:** chủ yêu cầu nhân bản source sang ổ H và viết hướng dẫn để dựng một server phụ (server nhận Live qua relay).
+- **Tệp:** `HUONG-DAN-DEPLOY/README.md`.
+  - §13 mới, gồm bốn phần:
+    - server phụ khác prod ở đâu;
+    - chuẩn bị bản sao điều khiển;
+    - thứ tự dựng;
+    - những điều cấm.
+  - §12: video ở server nhận đã đo phát thật (305, 323).
+- **Cạm bẫy:**
+  - Các script (`tools/vps.sh`, `tools/client_release.py`, `e2e/cockpit/verify.sh`) gọi cứng alias `varder4-deploy`. `~/.ssh/config` lại dùng chung cho mọi thư mục trên một máy. Vì vậy bản sao điều khiển server phụ phải đổi sang alias riêng (`serverphu`, `serverphu-deploy`). Câu "giữ nguyên tên alias" ở §1 chỉ đúng cho máy quản lý một server.
+  - Bot Telegram: một token chỉ một nơi đọc update được, nên server phụ cần bot riêng.
+  - Khoá relay đi thẳng từ prod vào `.env` server phụ bằng một pipe. Khoá không hiện ra màn hình. Pipe đã thử bằng dữ liệu giả: nhánh từ chối không ghi gì.
+- **Bản sao** (robocopy 296.379 tệp, 9,3 GB, 0 lỗi; backend `ffed34f0`, Client `1794eebc`, client build `647c7d3aa8c9f015` = bản prod đang chạy):
+  - Đã xoá `.git/worktrees` của cả hai repo trong bản sao. Các worktree thật không bị đụng.
+  - Push của `origin` (backend và Client) đặt thành `DISABLED-in-copy`. Remote `vps` trỏ `serverphu-deploy:/srv/git/platform.git`.
+  - Commit `0f5e8863` trên `main` của bản sao (không đẩy đi đâu):
+    - alias đổi thành `serverphu-deploy`;
+    - tên miền tạm `ten-mien-server-phu.invalid`: lệnh chạy nhầm trước khi đặt tên miền thật sẽ hỏng ngay;
+    - thư mục build trỏ về `Client/build/web-mobile` của chính bản sao;
+    - `CLAUDE.md` và `AGENTS.md` mở đầu bằng khối "bản sao để dựng server phụ, cấm ssh prod".
+  - `.claude/settings.local.json` của bản sao: bỏ `Bash(ssh varder4:*)`, thêm `deny` cho `ssh` / `scp` / `rsync varder4*`. Cấp người dùng vẫn cho phép `ssh varder4*`; luật deny của dự án thắng.
+  - Bài `tools/test_vps_production.py` đỏ 12 bài ở cả main lẫn bản sao, cùng tên. Đây là lỗi môi trường máy này, không do bản sao.
+
 ## 2026-11-29 — Lead: deploy V516 + phần nguồn của relay (V550–V553, main `ac6f6a43`); cấp khoá `local-test` cho bước 6
 
 - **Việc:** chủ duyệt, deploy `--without-ci`. Probe PASS 60, ảnh `438aad02`, migration mới nhất `20261128103000_LiveRelayReceiver`.
