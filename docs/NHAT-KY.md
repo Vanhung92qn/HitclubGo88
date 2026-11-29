@@ -3,6 +3,27 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-29 — Lead: bản sao đổi thành `H:\SourceCode-SunwinDreamer` cho server `sunwindreamer.online` (VPS `139.99.115.109`)
+
+- **Việc:** chủ giao VPS `139.99.115.109` và tên miền `sunwindreamer.online`, kèm yêu cầu viết prompt cho agent dựng nó. Chủ dặn: coi đây là
+  một bản nhân bản chạy độc lập, chỉ dùng Live của `varder4.online` qua relay.
+  - Chủ chốt (AskUserQuestion): chỉ dùng `sunwindreamer.online`; `sunwinbacarat.online` để sau. Stack chỉ phục vụ một origin
+    (`deploy/caddy/Caddyfile` dòng 1).
+  - Người dựng là một phiên agent trên chính máy này, dùng chung `~/.ssh`. Nhờ vậy lead cấp khoá Live thẳng sang được.
+- **Bản sao:**
+  - Thư mục đổi tên thành `H:\SourceCode-SunwinDreamer`.
+  - Commit thứ hai (sửa lại thay vì thêm commit, vẫn 2 commit; bây giờ là `c192f59`):
+    - alias `sunwindreamer` (root) và `sunwindreamer-deploy`;
+    - `PLATFORM_SITE_HOST` và `Platform__PublicOrigin` là `sunwindreamer.online`;
+    - đường build trỏ thư mục mới;
+    - `SERVER.md` thay `SERVER-PHU.md`: thông số của server, lời giao việc 11 bước có phép kiểm, ghi chú cho lead.
+  - Kiểm lại: cây commit đầu vẫn bằng `24175dd1^{tree}`; cây làm việc sạch; không còn `varder4-deploy` hay `varder4.online` trong công cụ
+    gọi VPS; `bash -n` qua.
+- **Mật khẩu root chủ dán trong chat:** không ghi vào tệp nào, không dùng. Chủ tự chạy `ssh-copy-id`. `harden-ssh.sh` (bước 3) tắt đăng nhập
+  bằng mật khẩu. Đã khuyên chủ đổi mật khẩu.
+- **Khoá Live** tên `sunwindreamer`: chưa cấp. Agent dừng ở bước 6; khi đó lead xin chủ duyệt, rồi chạy pipe ở §13.3 bước 4 với đích
+  `sunwindreamer-deploy`.
+
 ## 2026-11-29 — Lead: bản sao server phụ làm lại thành bản chụp không lịch sử (`H:\SourceCode-ServerPhu`, từ main `24175dd`)
 
 - **Việc:** chủ chốt bản sao không cần lịch sử git. Làm lại theo HUONG-DAN-DEPLOY §13.2 mới (`24175dd`).
