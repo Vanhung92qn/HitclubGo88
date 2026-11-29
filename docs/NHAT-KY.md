@@ -3,6 +3,21 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-29 — Lead: deploy V516 + phần nguồn của relay (V550–V553, main `ac6f6a43`); cấp khoá `local-test` cho bước 6
+
+- **Việc:** chủ duyệt, deploy `--without-ci`. Probe PASS 60, ảnh `438aad02`, migration mới nhất `20261128103000_LiveRelayReceiver`.
+- **Kiểm sau deploy (DB prod, chỉ đọc):**
+  - V516: PUBLIC không còn quyền nào trên `pg_stat_statements`, `pg_stat_statements_info`, `pg_stat_statements_reset` (f|f|f).
+  - 4/4 cột `written_xid` và 4/4 cột `relay_xid`, 4 trigger đóng dấu; `ix_live_round_written_xid` hợp lệ.
+  - Cả 13 game Live có ván mới trong 3 phút, đã đóng dấu, kết quả vẫn ghi.
+  - Vé video được đóng dấu dần theo lượt gia hạn.
+  - Đối soát 7011 sạch, 3 thông báo cũ, không có thông báo relay nào.
+  - Cổng `/gw/live-relay/v1/changes`: không khoá 401, khoá sai 401.
+- **Khoá thử:** `live-relay-key add local-test` chạy trong container worker. Đầu ra được đưa qua ssh vào một bộ lọc Python trong scratchpad, rồi ghi thẳng vào `H:\relay-local-test\relay.env` (ngoài mọi repo). Khoá không qua màn hình, chat hay log.
+  - Gọi cổng bằng khoá: 200, lần đọc đầy đủ 1,9 MB trong 1 s (live_round 2600, vé 11, volta_match 120, volta_feed 2). Tệp trả về có vé video nên đã xoá ngay.
+  - Bước 6 xong thì lead thu hồi khoá và xoá tệp.
+- **Cạm bẫy:** `date -u` trên máy này một lần lệch khoảng 6 giờ so với VPS (lead đã báo nhầm giờ VN cho chủ). Lấy giờ từ VPS hoặc `now()` của DB.
+
 ## 2026-11-29 — Lead: gộp relay bước 5 (`live/relay` @ `438aad02`); CHƯA deploy
 
 - **Việc:** gộp vào main bước 5 và các sửa đi kèm:
