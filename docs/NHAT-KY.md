@@ -3,6 +3,25 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-29 — Lead: bước 6 của relay đạt; thu hồi khoá `local-test`
+
+- **Lượt thử** (Lõi Live, server nhận chạy Docker trên máy dev, khung 01:44–03:44Z): đạt mọi tiêu chí §6 bước 6.
+  - Số ván: 1.592 ván Dealer mỗi bên, 13/13 game bằng nhau. `result_raw` khớp 1.591/1.591 (ván còn lại là một ván 313 chưa có kết quả ở cả hai bên).
+  - Độ trễ: kết quả p95 0,44 s theo đồng hồ VM; bù đồng hồ thì 0,67–1,51 s, tối đa 2,04 s.
+  - Prod không bị đá. Đối soát hai bên sạch: server nhận 25/25, prod 26/26.
+  - Cược thật trên server nhận quyết toán đúng.
+  - Video 305 và 323 phát bằng vé relay sang.
+  - Tải lên nguồn: 35 lần gọi/phút, khoảng 89 MiB/ngày cho một server nhận.
+- **Đồng hồ:** VM Docker không chạy NTP, chậm tới 1,4 s. Chốt lệch giờ giữ 141/1.667 ván mới (8,5 %), đúng thiết kế, không ván nào mất kết quả. Đây là bằng chứng cho bước chrony bắt buộc (HUONG-DAN-DEPLOY §13.3.2).
+- **Phát hiện 1 (chỉ hiển thị):** nguồn ghi `bet_open_at` sau kết quả, ở một giao dịch riêng. Bộ áp ở pha 2 bỏ qua giờ đó.
+  - Lead giao làn sửa: ghi khi giá trị đang NULL, qua cửa COALESCE, kèm bài hai DB.
+  - Làn phải quét mọi cột cùng hình dạng trước khi báo.
+- **Thu hồi:** `live-relay-key revoke local-test` lúc 03:58:08Z, sau khi tự kiểm `relayrx-worker-1` đã Exited.
+  - Cổng trả 401 cho khoá đó, đo bằng một lời gọi chỉ in mã trạng thái.
+  - Lần gọi cuối bằng khoá là 03:54:13Z: lần đọc đầy đủ để so của làn.
+  - Đối soát prod 7041 sạch.
+- **Còn lại:** tệp `H:elay-local-testelay.env` chưa xoá, vì lệnh xoá cần người duyệt. Khoá trong đó đã chết.
+
 ## 2026-11-29 — Lead: hướng dẫn dựng server phụ (HUONG-DAN-DEPLOY §13, `ffed34f0`) và bản sao `H:\SourceCode-ServerPhu`
 
 - **Việc:** chủ yêu cầu nhân bản source sang ổ H và viết hướng dẫn để dựng một server phụ (server nhận Live qua relay).
