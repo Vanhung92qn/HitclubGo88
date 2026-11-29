@@ -20,7 +20,7 @@ Mục mới nhất ở trên cùng.
   - Cổng trả 401 cho khoá đó, đo bằng một lời gọi chỉ in mã trạng thái.
   - Lần gọi cuối bằng khoá là 03:54:13Z: lần đọc đầy đủ để so của làn.
   - Đối soát prod 7041 sạch.
-- **Còn lại:** tệp `H:elay-local-testelay.env` chưa xoá, vì lệnh xoá cần người duyệt. Khoá trong đó đã chết.
+- **Còn lại:** tệp `H:\relay-local-test\relay.env` chưa xoá, vì lệnh xoá cần người duyệt. Khoá trong đó đã chết.
 
 ## 2026-11-29 — Lead: hướng dẫn dựng server phụ (HUONG-DAN-DEPLOY §13, `ffed34f0`) và bản sao `H:\SourceCode-ServerPhu`
 
