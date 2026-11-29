@@ -366,7 +366,8 @@ Thiết kế: `docs/THIET-KE-NGUON-LIVE-CHUNG.md` (§11 là phần server nhận
   của chính nó.
 - Tiền của server nhận do chính nó lo: ván của ta, cược, quyết toán, hũ, đối soát.
 - Video: vé video của nguồn cũng được relay sang, và Api của server nhận trao chúng cho người chơi của nó. Vé khoá theo tên miền trang player
-  của nhà cái, không theo tên miền của ta, nên phát được ở tên miền khác. Phép đo phát thật trên server nhận còn chờ (thiết kế §12.1).
+  của nhà cái, không theo tên miền của ta, nên phát được ở tên miền khác. Đã đo phát thật ngày 29/11 trên server nhận thử (Tài Xỉu Live
+  305, Bầu Cua Live 323; thiết kế §12.1).
 
 ### 12.1 Trên server NGUỒN: cấp khoá (một lần cho mỗi server nhận)
 
@@ -423,3 +424,114 @@ ssh varder4-deploy "docker exec platform-worker-1 dotnet Platform.Worker.dll liv
 | log Error `… refused this server's key (401)` | khoá bị thu hồi hoặc sai | cấp khoá mới trên nguồn (12.1), sửa `.env`, tạo lại worker |
 | log Warning `… another applier holds the relay's lock` | có worker thứ hai trên cùng DB | để nguyên: chỉ một worker áp; nếu kéo dài thì tìm worker thừa |
 | ván đang mở bị huỷ-hoàn `NoResultInTime` | mất nguồn lâu hơn hạn của ván | xem nguồn và đường mạng; tiền đã được hoàn đủ |
+
+---
+
+## 13. Dựng server phụ (server nhận Live) từ một bản sao của repo
+
+Server phụ là một hệ thống đầy đủ thứ hai, trên VPS và tên miền riêng. DB, tiền, tài khoản, admin và đối soát đều là của riêng nó. Chỉ
+game Live là lấy từ prod qua relay (mục 12). Mục này xếp mục 2–8 và 12 thành một thứ tự, và nêu những chỗ phải sửa trong bản sao.
+
+### 13.1 Server phụ khác prod ở đâu
+
+| Phần | Server phụ |
+|---|---|
+| DB, ví, sổ cái, tài khoản, admin | Riêng, bắt đầu rỗng. **Không** chép DB hay `.env` của prod. |
+| 13 game Live | Nhận ván Dealer và vé video từ prod (mục 12). Không tài khoản nhà cái, không seed, không live monitor, không proxy VN. |
+| Tên miền, DNS wildcard, TLS | Riêng. |
+| Client | Cùng bản build với prod (client chỉ dùng URL tương đối). Phát hành lên server phụ như mục 7. |
+| Bot Telegram xác minh SĐT | **Bot khác**, token khác. Một token chỉ một nơi đọc update được; hai server cùng token thì giành update của nhau. |
+| Khoá relay | Một khoá riêng cho server này, do prod cấp (mục 12.1). |
+
+### 13.2 Chuẩn bị bản sao điều khiển (trên máy dev)
+
+Vì sao phải sửa bản sao:
+- `tools/vps.sh`, `tools/client_release.py` và `e2e/cockpit/verify.sh` gọi cứng alias `varder4-deploy`. `deploy/compose.yml` và
+  `tools/vps.sh` ghi cứng tên miền `varder4.online`.
+- `~/.ssh/config` dùng chung cho mọi thư mục trên một máy. Trỏ `varder4-deploy` sang server phụ thì mất đường tới prod; giữ nguyên thì mọi
+  lệnh chạy từ bản sao đi vào prod.
+- Vì vậy bản sao dùng alias riêng. Câu "giữ nguyên tên alias" ở mục 1 chỉ đúng cho máy quản lý đúng một server.
+
+Làm một lần, trong thư mục bản sao, bằng Git Bash:
+
+1. Thêm alias của server phụ vào `~/.ssh/config`:
+   ```
+   Host serverphu                # root — chỉ việc hệ thống
+       HostName <IP-server-phụ>
+       User root
+       IdentityFile ~/.ssh/<khoá-riêng>
+
+   Host serverphu-deploy         # user 'deploy' — mọi việc triển khai
+       HostName <IP-server-phụ>
+       User deploy
+       IdentityFile ~/.ssh/<khoá-riêng>
+   ```
+2. Đổi alias, tên miền và thư mục build trong mã của bản sao:
+   ```bash
+   git grep -l 'varder4-deploy' -- tools e2e | xargs sed -i 's/varder4-deploy/serverphu-deploy/g'
+   sed -i 's/varder4\.online/<tên-miền-server-phụ>/g' deploy/compose.yml tools/vps.sh
+   sed -i 's#C:/SourceCode/Client/build/web-mobile#<thư-mục-bản-sao>/Client/build/web-mobile#' tools/vps.sh tools/client_release.py
+   ```
+   `tools/test_*.py` và các bài test .NET còn `varder4.online`: đó là dữ liệu test, để nguyên.
+3. Đổi remote, rồi khoá đường đẩy lên GitHub:
+   ```bash
+   git remote set-url vps serverphu-deploy:/srv/git/platform.git
+   git remote set-url --push origin DISABLED-in-copy
+   git -C Client remote set-url --push origin DISABLED-in-copy
+   ```
+   Lý do: sau bước 4, `main` của bản sao đã khác `main` thật. Đẩy nó lên GitHub là ghi đè công cụ của prod.
+4. Commit các thay đổi lên `main` của bản sao. `tools/vps.sh` chỉ deploy `main` với cây làm việc sạch.
+5. Kiểm:
+   - `git grep -n 'varder4-deploy' -- tools e2e` không còn dòng nào.
+   - `git grep -n 'varder4.online' -- deploy/compose.yml tools/vps.sh` không còn dòng nào.
+   - `git remote -v` cho `vps` trỏ `serverphu-deploy`, push của `origin` là `DISABLED-in-copy`.
+
+Lấy mã mới của prod về bản sao: `git fetch origin && git merge origin/main` (fetch vẫn chạy), sửa xung đột ở các dòng alias nếu có, rồi
+deploy lại server phụ.
+
+### 13.3 Thứ tự dựng
+
+Mọi bước chạy từ bản sao, trừ bước 4.
+
+1. **VPS**: làm mục 2 với alias mới (`serverphu`, `serverphu-deploy`). Gồm bootstrap, `harden-ssh.sh`, `firewall.sh`, `client-store-init.sh`.
+   Trỏ DNS wildcard của tên miền mới về IP server phụ.
+2. **Đồng hồ**: cài chrony như mục 12.2 bước 4. Chỉ đi tiếp khi `chronyc tracking` đạt.
+3. **`.env`** (mục 3), sinh ngay trên server phụ (`ssh serverphu-deploy`):
+   - Bốn bí mật bắt buộc. `TELEGRAM_BOT_KEY` nếu cần, với giá trị mới, không lấy của prod.
+   - **Không** đặt `LIVE_ENABLED`, `LIVE_SUNWIN_ENABLED`, `LIVE_VIDEO_ENABLED`, `LIVE_MONITOR_DB_PASSWORD`.
+4. **Khoá relay**: làm từ bản điều khiển prod (`C:\SourceCode`), vì lệnh ghi lên prod. Khoá đi thẳng từ prod vào `.env` của server phụ, không
+   hiện ra màn hình:
+   ```bash
+   ssh varder4-deploy "docker exec platform-worker-1 dotnet Platform.Worker.dll live-relay-key add <tên-server-phụ>" \
+     | python -c 'import json, sys
+   a = json.loads(sys.stdin.read().strip().splitlines()[-1])
+   if a.get("added") is not True or not a.get("key"):
+       sys.exit("no key issued: %s" % a.get("note"))
+   print("LIVE_RELAY_URL=https://varder4.online")
+   print("LIVE_RELAY_KEY=" + a["key"])' \
+     | ssh serverphu-deploy 't=$(cat); [ -n "$t" ] && printf "%s\n" "$t" >> /opt/platform-env/.env && echo "two lines written"'
+   ```
+   - Kiểm mà không lộ khoá: `ssh serverphu-deploy "grep -c '^LIVE_RELAY_' /opt/platform-env/.env"` phải ra `2`.
+   - Tên đã có khoá sống thì lệnh không cấp, và không ghi gì. Muốn đổi khoá: `live-relay-key revoke <tên>` rồi cấp lại.
+5. **Client, trước lần deploy đầu** (mục 2 bước 6, mục 7). Dùng đúng bản prod đang chạy:
+   - Ở bản điều khiển prod, `bash tools/vps.sh client-status` cho id bản đang chạy.
+   - Ở bản sao, `python tools/client_release.py publish --dry-run --build <thư-mục-build>` phải in `release <cùng id>`.
+   - Rồi phát hành: `bash tools/vps.sh client <thư-mục-build> --without-staging --by <tên> --note "server phu: ban dau"`.
+6. **Deploy** như mục 4: `bash tools/vps.sh deploy --without-staging --without-ci`.
+   - `.env` có `LIVE_RELAY_URL`, nên `deploy.sh` tự thêm `deploy/compose.relay.yml` (mục 12.2 bước 3).
+   - Kiểm: `ssh serverphu-deploy "docker exec platform-worker-1 printenv Live__Mode"` phải ra `Relay`.
+7. **Sau lần deploy đầu**:
+   - Cài cron (mục 8).
+   - Tạo admin đầu tiên (mục 6.1, thay `varder4-deploy` bằng `serverphu-deploy`).
+   - Gắn bot Telegram riêng (mục 6.2).
+   - Tạo tài khoản và mở game (mục 6.3).
+8. **Relay**: kiểm theo mục 12.3, rồi mới mở game Live.
+
+### 13.4 Những điều cấm
+
+- Không chạy `ssh varder4 …` hay `ssh varder4-deploy …` từ bản sao. Riêng bước 13.3.4 thì làm từ bản điều khiển prod.
+- Không chép từ prod sang: DB, `/opt/platform-env/.env`, `/opt/live-monitor`, seed, tài khoản nhà cái. Không cài live monitor trên server phụ.
+  Lý do: mỗi tài khoản nhà cái chỉ một nơi được nối; nơi nối sau đá nơi trước, nên server phụ nối là prod mất Live.
+- Không dùng chung token bot Telegram với prod.
+- Không đẩy bản sao lên `origin`.
+- Bỏ server phụ: trên prod chạy `live-relay-key revoke <tên-server-phụ>`. Lần gọi kế của server đó bị trả 401.
