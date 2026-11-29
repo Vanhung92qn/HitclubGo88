@@ -533,16 +533,20 @@ Mọi bước chạy từ bản sao, trừ bước 4.
 4. **Khoá relay**: làm từ bản điều khiển prod (`C:\SourceCode`), vì lệnh ghi lên prod. Khoá đi thẳng từ prod vào `.env` của server phụ, không
    hiện ra màn hình:
    ```bash
+   set -o pipefail
    ssh varder4-deploy "docker exec platform-worker-1 dotnet Platform.Worker.dll live-relay-key add <tên-server-phụ>" \
      | python -c 'import json, sys
    a = json.loads(sys.stdin.read().strip().splitlines()[-1])
    if a.get("added") is not True or not a.get("key"):
        sys.exit("no key issued: %s" % a.get("note"))
-   print("LIVE_RELAY_URL=https://varder4.online")
-   print("LIVE_RELAY_KEY=" + a["key"])' \
-     | ssh serverphu-deploy 't=$(cat); [ -n "$t" ] && printf "%s\n" "$t" >> /opt/platform-env/.env && echo "two lines written"'
+   sys.stdout.buffer.write(("LIVE_RELAY_URL=https://varder4.online\nLIVE_RELAY_KEY=" + a["key"] + "\n").encode("ascii"))' \
+     | ssh serverphu-deploy 't=$(tr -d "\r"); [ -n "$t" ] && printf "%s\n" "$t" >> /opt/platform-env/.env && echo "two lines written"'
+   echo "${PIPESTATUS[*]}"
    ```
-   - Kiểm mà không lộ khoá: `ssh serverphu-deploy "grep -c '^LIVE_RELAY_' /opt/platform-env/.env"` phải ra `2`.
+   - Python trên Windows ghi `print()` thành `\r\n`, nên lệnh ghi byte thẳng, và đầu nhận còn bỏ `\r` thêm một lần. Ba số cuối phải là `0 0 0`.
+     Nếu khoá đã cấp mà bước ghi hỏng thì khoá mất (nó chỉ in một lần): thu hồi rồi cấp lại.
+   - Kiểm mà không lộ khoá: `ssh serverphu-deploy "grep -c '^LIVE_RELAY_' /opt/platform-env/.env"` phải ra `2`, và
+     `ssh serverphu-deploy "awk '/\r/{n++} END{print n+0}' /opt/platform-env/.env"` phải ra `0`.
    - Tên đã có khoá sống thì lệnh không cấp, và không ghi gì. Muốn đổi khoá: `live-relay-key revoke <tên>` rồi cấp lại.
 5. **Client, trước lần deploy đầu** (mục 2 bước 6, mục 7). Dùng đúng bản prod đang chạy:
    - Ở bản điều khiển prod, `bash tools/vps.sh client-status` cho id bản đang chạy.

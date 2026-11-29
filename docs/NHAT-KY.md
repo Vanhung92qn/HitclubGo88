@@ -3,6 +3,24 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-29 — Lead: cấp khoá Live `sunwindreamer` cho `sunwindreamer.online`
+
+- **Việc:** agent dựng `sunwindreamer.online` báo xong bước 1–5 (Ubuntu 24.04.5, 8 vCPU, 15 GiB; DNS; Docker, ufw 22/80/443, chỉ đăng nhập
+  bằng khoá; chrony lệch 0,28 ms; `.env` 8 biến). Nó dừng ở bước 6 chờ khoá Live. Chủ duyệt cấp (AskUserQuestion).
+- **Trước khi cấp:** `.env` bên đó là `600 deploy`, có 0 dòng `LIVE_RELAY_`, không có `LIVE_ENABLED`, `LIVE_SUNWIN_ENABLED`,
+  `LIVE_VIDEO_ENABLED`, `LIVE_MONITOR_DB_PASSWORD`. Trên prod chỉ có khoá `local-test`, đã thu hồi.
+- **Cấp:** pipe §13.3 bước 4 từ `C:\SourceCode`, với `pipefail`: kết quả `0 0 0`, "two lines written". Khoá không hiện ra màn hình.
+- **Kiểm:**
+  - Bên nhận: 2 dòng `LIVE_RELAY_`; `LIVE_RELAY_URL=https://varder4.online`; khoá dài 43 ký tự; 0 dòng có `\r`; tệp vẫn `600 deploy`.
+  - Prod: `game.live_relay_consumer` có `sunwindreamer`, chưa thu hồi, `last_seen_at` rỗng (chưa deploy bên kia).
+- **Sửa HUONG-DAN-DEPLOY §13.3 bước 4:** lệnh cũ dùng `print()`. Python trên Windows ghi `\r\n`, nên `.env` bên nhận sẽ có `\r` cuối URL và
+  khoá. Giờ lệnh ghi byte thẳng, đầu nhận bỏ `\r` một lần nữa, in `PIPESTATUS`, và có thêm phép kiểm "0 dòng có `\r`". Lần cấp này đã chạy
+  bản sửa.
+- **Chú ý cho bên kia:**
+  - DNS mới có `sunwindreamer.online` và `admin.`, chưa có `www.`. Caddy sẽ xin chứng chỉ `www.` và `livestream.` mà không được, chỉ ồn log.
+    `livestream.` là dashboard của live monitor, server nhận không dùng.
+  - Bên đó thêm commit `e89ce05` mở đăng ký người chơi; agent ghi là chủ đã duyệt. Đó là việc riêng của server đó, prod vẫn đóng đăng ký.
+
 ## 2026-11-29 — Lead: bản sao đổi thành `H:\SourceCode-SunwinDreamer` cho server `sunwindreamer.online` (VPS `139.99.115.109`)
 
 - **Việc:** chủ giao VPS `139.99.115.109` và tên miền `sunwindreamer.online`, kèm yêu cầu viết prompt cho agent dựng nó. Chủ dặn: coi đây là
