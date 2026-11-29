@@ -3,6 +3,37 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-29 — Lõi Live: bước 6 của relay — server nhận thử cục bộ 2 giờ; sửa giờ mở tới sau kết quả (nhánh `live/relay`)
+
+- **Việc:** chạy một server nhận đủ stack prod trên Docker của máy dev (origin `https://receiver.localhost`, khoá `local-test` do prod cấp)
+  trong 2 giờ, đo theo §6 bước 6. Chi tiết và mọi con số: `docs/THIET-KE-NGUON-LIVE-CHUNG.md` §13.
+- **Kết quả:**
+  - Số ván bằng nhau ở cả 13 game (1.592 mỗi bên); `result_raw` khớp 1.591 / 1.591.
+  - p95 độ trễ dưới 2 s, kể cả khi bù đồng hồ VM theo cách bi quan nhất.
+  - Prod không bị đá; đối soát sạch ở cả hai bên.
+  - Hai cược thật ở server nhận quyết toán đúng.
+  - Video 305 và 323 phát thật ở tên miền khác, bằng vé relay sang.
+  - Tải nguồn: 35,2 lần gọi / phút, ~1,9 KB / lần trên dây cho mỗi server nhận.
+- **Bài học đồng hồ:** VM của Docker Desktop không chạy NTP, chậm tới 1,4 s.
+  - Chốt lệch giữ 141 / 1.667 ván (8,5 %): 111 ván chỉ tới cùng kết quả, 30 ván tới muộn. Không mất kết quả, không mất tiền, chỉ mất ván để cược.
+  - Chrony trước khi mở game Live là bắt buộc (HUONG-DAN-DEPLOY §13.3 bước 2).
+- **Sửa (lead chốt):** giờ mở của một ván chỉ thấy qua lịch sử được nguồn ghi ở giao dịch riêng, sau kết quả. Server nhận đã giữ ván ở pha 2
+  nên bỏ qua nó (một dòng 305 trong lượt thử).
+  - Cửa mới `LiveRoundStore.Doors.RecordOpenTimeAsync` (chỉ ghi khi còn trống), dùng chung cho `SettleFromHistoryAsync` và nhánh pha 2 của
+    `LiveRelayApplier`.
+  - Quét cả bốn bảng relay: không còn cột nào khác nguồn ghi sau pha bộ áp rẽ nhánh (bảng ở §13.10).
+- **Tệp:** `LiveRoundStore.cs`, `Relay/LiveRelayApplier.cs`, `LiveRelayReceiverTests.cs` (bài mới), §13 của tài liệu thiết kế, một dòng thuật
+  ngữ trong `CLAUDE.md`.
+- **Kiểm:**
+  - `LiveRelayReceiverTests` 9/9; hồi quy `Live` 100, `Live.Relay` 29, đầu–cuối relay 9, kiến trúc 83; solution 0 cảnh báo.
+  - Đột biến M23 (bộ áp không ghi giờ mở) và M24 (cửa ghi đè) đều ĐỎ, khôi phục rồi xanh.
+- **Cạm bẫy:**
+  - Cổng cho mỗi khoá một lần gọi một lúc, nên mọi phép so với nguồn chỉ chạy được khi worker nhận đã dừng.
+  - Nguồn trả `head_to_head` là chuỗi JSON, `row_to_json` trả đối tượng: bộ so phải đọc chuỗi ra rồi mới so.
+  - Bộ đếm cập nhật của `game.live_relay_cursor` đếm đúng số lần gọi, vì mỗi câu trả lời là một UPDATE con trỏ.
+  - Python của máy này chuyển đường dẫn `/c/…` trong đối số, nhưng không chuyển trong chuỗi mã: dùng `cygpath -m`.
+- **Sau lượt thử:** stack `relayrx` đã dừng, volume giữ làm bằng chứng. Lead thu hồi `local-test` lúc 03:58:08 UTC.
+
 ## 2026-11-29 — Lead: bước 6 của relay đạt; thu hồi khoá `local-test`
 
 - **Lượt thử** (Lõi Live, server nhận chạy Docker trên máy dev, khung 01:44–03:44Z): đạt mọi tiêu chí §6 bước 6.

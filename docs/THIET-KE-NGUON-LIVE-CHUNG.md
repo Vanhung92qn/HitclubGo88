@@ -1,7 +1,7 @@
 # Thiết kế: một nguồn Live cho nhiều server
 
 > **Trạng thái: chủ dự án chốt §7 ngày 2026-11-28 (Q1–Q4 chọn đề xuất, Q5 theo mặc định).** Giao làn Lõi Live 28/11 (nhánh `live/relay`).
-> Bước 1 (kiểm kê, §8) xong 28/11; lead chốt §8.5 cùng ngày. Bước 2 (dấu thay đổi ở nguồn, §9) xong 29/11, lead xác nhận. Bước 3 (cổng + khoá, §10) xong 29/11, lead nhận. Bước 4 (chế độ Relay ở server nhận, §11) xong 29/11, lead gộp main `00524556`. Bước 5 (video ở server nhận, §12) xong 29/11 trừ phép đo phát thật (chờ vé thật từ prod); chờ lead soát.
+> Bước 1 (kiểm kê, §8) xong 28/11; lead chốt §8.5 cùng ngày. Bước 2 (dấu thay đổi ở nguồn, §9) xong 29/11, lead xác nhận. Bước 3 (cổng + khoá, §10) xong 29/11, lead nhận. Bước 4 (chế độ Relay ở server nhận, §11) xong 29/11, lead gộp main `00524556`. Bước 5 (video ở server nhận, §12) lead gộp main `ac6f6a43`, lên prod cùng V516; phép đo phát thật làm ở bước 6 (§13.8). Bước 6 (server nhận thử cục bộ 2 giờ, §13) xong 29/11, lead nhận số đo; sửa lệch giờ mở (§13.10) trên nhánh, chờ lead gộp.
 > Lead soạn 2026-11-28 theo yêu cầu của chủ dự án: "sau này nhân nhiều bản, setup nhiều server, chỉ cần MỘT server cào live".
 
 ## 0. Mục tiêu
@@ -737,3 +737,207 @@ trên Git Bash).
 | M20 | vòng lặp lại bắt theo danh sách loại lỗi | đầu–cuối: worker chết ở thân thiếu danh sách, không đọc lại |
 | M21 | giữ dòng `live_round` bằng `FOR UPDATE` | bộ mở ván bị chặn tới hết hạn câu lệnh |
 | M22 | không ghi vé video của nguồn | đầu–cuối video: người chơi của nhận không có vé |
+
+## 13. Bước 6 — server nhận thử cục bộ, 2 giờ (Lõi Live 2026-11-29, nhánh `live/relay` cắt lại từ main `f75a1844`)
+
+Đạt mọi tiêu chí của §6 bước 6; lead nhận số đo ngày 29/11.
+
+- Đồng hồ của máy thử không đạt §12.2 bước 4: VM chậm tới 1,4 s. Chốt lệch đã giữ 8,5 % ván mới, đúng thiết kế (§13.3).
+- Một lệch hiển thị ở bộ áp đã sửa trong làn (§13.10). Nó không chạm tiền hay kết quả.
+
+### 13.1 Dựng
+
+- **Stack:** stack prod (`deploy/compose.yml` + `deploy/compose.relay.yml`) trên Docker Desktop của máy dev, project `relayrx`.
+  - Ảnh dựng từ `cc752a73`: mã như prod `438aad02`, chỉ thêm tài liệu.
+  - Thêm một override nằm trong scratchpad, không vào repo:
+    - origin khác: `https://receiver.localhost` (Caddy `local_certs`, chỉ cổng loopback 443);
+    - Postgres mở cổng loopback cho bộ đo;
+    - worker: `Live__SeedDirectory` và `Live__ProxyUrl` rỗng, bỏ mọi volume.
+- **Khoá `local-test`:** prod cấp, đi thẳng vào tệp của lead. Compose đọc tệp đó qua `--env-file` thứ hai. Khoá không vào repo, log, chat hay
+  tài liệu. Lead thu hồi lúc 03:58:08 UTC; sau đó cổng trả 401.
+- **Kiểm trước `up`** (trên cấu hình compose đã render):
+  - worker `Live__Mode=Relay`; `Live__Enabled`, `Live__Sunwin__Enabled`, `Live__Video__Enabled` đều `false`;
+  - không seed, không proxy, không volume;
+  - `relay-role.sh` in `-f deploy/compose.relay.yml`.
+  - Server nhận không có tài khoản nhà cái nào, không feed nào.
+- **Client:** cùng bản prod `647c7d3aa8c9f015`.
+- **DB nhận:**
+  - Tài khoản thử `rxtest01` (10.000.000) tạo trên DB nhận; không bao giờ dùng tài khoản prod.
+  - Mở 305 và 323 trên DB nhận.
+  - Bot và đám đông theo cấu hình gốc.
+- **Khung đo:** 01:44:06–03:49:06 UTC (7.500 s). Số ván và kết quả so trên đúng 2 giờ, 01:44:06–03:44:06.
+
+### 13.2 Cách đo
+
+| Đo gì | Cách |
+|---|---|
+| Độ trễ | Bộ đo đọc `game.live_round` của DB nhận mỗi 250 ms. Lần đầu thấy mở / khoá / kết quả (đồng hồ VM) trừ mốc của nguồn giữ trên dòng (`first_seen_at`, `locked_at`, `result_recorded_at`, đồng hồ nguồn). |
+| Đồng hồ | `chronyd -Q` trong một container mỗi 5 phút, hai máy NTP (`time.google.com`, `time.cloudflare.com`). Độ trễ thật = độ trễ đo + số giây VM bị chậm. Khoảng bù lấy số nhỏ nhất và lớn nhất trong bốn số đo quanh sự kiện (mẫu trước và mẫu sau, mỗi mẫu hai máy). |
+| Số ván, kết quả | Làm sau khi dừng worker nhận, vì cổng cho mỗi khoá một lần gọi một lúc. Một lần đọc đầy đủ của nguồn, so từng ô với DB nhận. Thêm một lần đọc `after=<con trỏ đã lưu>`: dòng đổi sau lúc dừng không tính. Vé so bằng sha256. |
+| Prod bị đá không | Live monitor của prod, mỗi phút, chỉ đọc: `lastFrameAt` của 305 và 306. |
+| Tải nguồn | Số lần gọi = bộ đếm cập nhật `game.live_relay_cursor` (mỗi câu trả lời là một UPDATE). Byte trên dây = tcpdump trong namespace mạng của worker, chỉ độ dài gói, 10 phút. Cỡ thân = bản sao vòng đọc của client, 3 phút, chạy khi worker đã dừng. |
+
+### 13.3 Đồng hồ: VM không chạy NTP ⇒ 8,5 % ván bị giữ
+
+- **Nguồn:** systemd-timesyncd, lệch NTP +0,4 ms.
+- **Nhận:** VM của Docker Desktop đồng bộ theo giờ Windows. Nó chậm 0,07–1,40 s so với NTP (50 mẫu), và chậm dần theo răng cưa: VM được
+  chỉnh từng bước, rồi lại trôi.
+  - Theo §12.2 bước 4 (lệch từ 0,1 s là không đạt), máy thử không đạt. Có chủ đích: để đo xem chốt làm gì.
+- **Từ 02:39:28 có những quãng lệch quá 1 s.** Chốt từ chối ván Dealer mới; không nới chốt.
+  - 54 dòng Error `this server's clock is … ms off` (tối đa một dòng mỗi phút, 1.001–1.379 ms).
+  - 141 / 1.667 ván (8,5 %) bị giữ lúc mới thấy, tất cả sau 02:39:28:
+    - 111 ván chỉ tới cùng kết quả (dòng pha 2 không bị giữ);
+    - 30 ván tới muộn lúc còn mở: nguồn viết lại dòng vào một lúc đồng hồ đã về dưới 1 s (đúng §11.4).
+  - Không ván nào mất kết quả.
+  - Lúc dừng worker còn 3 ván bị giữ chưa được viết lại. Nguồn viết lại chúng ngay sau đó, nên chúng rơi vào nhóm "đổi sau khi dừng".
+- **Ván của ta mất theo:** ván Dealer bị giữ thì không có ván của ta, hoặc ván của ta mở muộn. Trong khung 2 giờ, 305 có 103 ván của ta trên
+  109 ván Dealer, 323 có 123 / 131; tất cả đều quyết toán, 0 ván huỷ.
+- **Không cược thật nào trong lúc lệch.** Hai cược thật (§13.7) đặt lúc 01:50–01:55, khi VM chậm dưới 0,5 s, trong biên đóng 3 s.
+- **Bài học cho server thật:** chrony trước khi mở game Live là bắt buộc (§12.2 bước 4, HUONG-DAN-DEPLOY §13.3 bước 2). Server nhận có đồng
+  hồ trôi thì không mất tiền và không sai kết quả, nhưng mất một phần ván để cược.
+
+### 13.4 Số ván và kết quả (01:44:06–03:44:06)
+
+| Game | 305 | 306 | 313 | 320 | 321 | 322 | 323 | 324 | 325 | 327 | 328 | 329 | 435 | Tổng |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Ván, mỗi bên | 109 | 134 | 98 | 175 | 147 | 118 | 131 | 110 | 116 | 127 | 104 | 134 | 89 | 1.592 |
+| Có kết quả, mỗi bên | 109 | 134 | 97 | 175 | 147 | 118 | 131 | 110 | 116 | 127 | 104 | 134 | 89 | 1.591 |
+
+- Hai bên bằng nhau từng game. Lần đọc của nguồn không bị cắt ở game nào.
+- **`result_raw` khớp 1.591 / 1.591 (100 %).** Ván thiếu kết quả là một ván 313, thiếu ở cả hai bên.
+- **So từng ô trên lần đọc đầy đủ** (một lần đọc 1,9 MB, khứ hồi 0,75 s):
+
+| Bảng | Dòng nguồn | Thiếu ở nhận | Lệch | Đổi sau khi dừng |
+|---|---|---|---|---|
+| `live_round` | 2.600 | 0 | 1 (`bet_open_at`, §13.10) | 31 |
+| `live_video_token` | 11 | 0 | 0 (vé so bằng sha256) | 8 |
+| `volta_match` | 120 | 0 | 0 | 4 |
+| `volta_feed` | 2 | 0 | 0 | 2 |
+
+- `relay_xid` của nhận bằng `written_xid` của nguồn ở mọi dòng đã so.
+- `game.live_round_conflict` ở nhận: 0 dòng.
+- **Bẫy của bộ so:** lần so đầu báo 60 dòng `volta_match` lệch. Lý do: nguồn trả `head_to_head` là chuỗi JSON, còn `row_to_json` của nhận trả
+  đối tượng. Đọc chuỗi ra rồi so thì 0 lệch.
+
+### 13.5 Độ trễ
+
+Không tính 141 ván bị giữ (§13.3). "Thật" = độ trễ đo + số giây VM bị chậm (§13.2).
+
+| Sự kiện | n | Đo p50 | Đo p95 | Đo max | p95 thật | Max thật (bù lớn nhất) |
+|---|---|---|---|---|---|---|
+| mở | 1.514 | −0,04 s | 0,48 s | 0,77 s | 0,72–1,51 s | 2,02 s |
+| khoá (bàn có giờ khoá) | 210 | −0,04 s | 0,43 s | 0,61 s | 0,65–1,52 s | 1,91 s |
+| kết quả | 1.657 | −0,10 s | 0,44 s | 0,71 s | 0,67–1,51 s | 2,04 s |
+
+- **p95 < 2 s ở mọi sự kiện, kể cả với khoảng bù lớn nhất.**
+- Phần lớn khoảng bù là sai số đồng hồ VM, không phải độ trễ.
+  - Long-poll trả ngay khi có thay đổi.
+  - Khứ hồi trừ thời gian nguồn chờ: p50 187 ms, p95 229 ms (§13.9).
+
+### 13.6 Prod không bị đá
+
+- Live monitor đọc 125 lần, 0 lỗi. Tuổi `lastFrameAt`:
+  - 306: p50 11 s, p95 30 s, tối đa 47 s;
+  - 305: p50 16 s, p95 36 s.
+- Một lần 305 đứng 284 s (01:57:32–02:02:43). Đó là bàn Dealer Sunwin tự nghỉ:
+  - ván 2553678 có kết quả lúc 01:57:32, ván kế liền số 2553679 mở lúc 02:02:43, không thiếu số nào;
+  - 306 chạy suốt quãng đó (cùng kết nối Sunwin);
+  - server nhận không có feed nào.
+- Việc đã làm với prod: đọc monitor và `report.reconcile_run` (chỉ đọc), gọi cổng relay. Không ghi gì lên prod. Lead thấy lần gọi cuối bằng
+  khoá lúc 03:54:13, khớp lần đọc đầy đủ cuối của bộ so.
+
+### 13.7 Cược thật ở server nhận
+
+Client thật (Playwright, Chrome) ở `https://receiver.localhost`, tài khoản `rxtest01` của DB nhận, Tài Xỉu Live 305.
+
+| Phiên | Cược | Kết quả | Trả | Sổ cái sau | Ván của ta |
+|---|---|---|---|---|---|
+| 2553672 | TÀI 10.000 | 1-3-4 = 8 (Xỉu) | 0 | 9.990.000 | quyết toán, 1 cược |
+| 2553676 | TÀI 10.000 + CHẴN 10.000 | 3-4-5 = 12 (Tài, Chẵn) | 39.600 (2 × 1,98) | 10.009.600 | quyết toán, 2 cược |
+
+- Nhãn tiền của client và khung 1956 (`+39,600`) khớp sổ cái.
+- Monitor của prod ghi đúng `resultRaw "134"` cho phiên 2553672.
+
+### 13.8 Video phát thật (phép đo của bước 5)
+
+Client thật ở `https://receiver.localhost`, vé relay sang từ nguồn, trang player của nhà cái trong iframe. Đếm khung WS của
+`wss://bintu-h5live-secure.nanocosmos.de/h5live/authstream` trong 60 s, theo khoảng 10 s:
+
+| Game | Khung | Byte | Khung mỗi 10 s |
+|---|---|---|---|
+| 305 (Sunwin) | 1.887 | 20.891.820 | 302 · 305 · 303 · 302 · 302 · 212 |
+| 323 (C5) | 1.882 | 19.804.724 | 313 · 319 · 313 · 315 · 313 · 92 |
+
+Khoảng cuối ít khung hơn vì cửa sổ đo đóng giữa khoảng.
+
+### 13.9 Tải của nguồn cho mỗi server nhận
+
+| Số | Giá trị |
+|---|---|
+| Lần gọi | 35,2 / phút (3.894 lần trong 110 phút) |
+| Trên dây, từ nguồn (TLS + HTTP) | ~1,9 KB / lần, ~64 KiB / phút, ~89 MiB / ngày |
+| Trên dây, lên nguồn | ~210 B / lần |
+| Thân một lần đọc thường (102 lần) | p50 942 B, p95 2,3 KB, tối đa 3,5 KB; 1–2 ván mỗi lần |
+| Lần bắt kịp sau 3 phút dừng | 35 KB (36 ván, 8 vé) |
+| Lần đọc đầy đủ (server mới, hoặc nguồn đổi cụm) | 1,9 MB, khứ hồi 0,75 s |
+| Nguồn chờ long-poll | p50 1,5 s, p95 4,5 s |
+
+- Mười server nhận ≈ 6 lần gọi / giây và ≈ 0,9 GiB / ngày ở nguồn.
+- Mỗi lần gọi là một câu đọc theo chỉ mục `written_xid`. `last_seen_at` ghi tối đa một lần mỗi phút.
+
+### 13.10 Log, và lệch giờ mở (đã sửa)
+
+**Log của worker nhận:**
+- Error duy nhất là 54 dòng lệch đồng hồ (§13.3).
+- `Unwritable` 0, lỗi đọc 0, bị từ chối khoá 0, đổi cụm 0, bộ áp khác giữ khoá 0.
+- Các container khác chỉ có cảnh báo của máy này: hũ LAB bật, người kể Tài Xỉu thường trễ ba lần, định dạng Caddyfile.
+
+**Bí mật:** không có khoá, không có vé nào trong 10,5 triệu ký tự log của 7 container. Đếm bằng chương trình, không in.
+
+**Lệch:** 305 phiên 2553749 có giờ mở `NULL` ở nhận, `03:16:06.812` ở nguồn.
+- Ván Sunwin chỉ thấy qua lịch sử được ghi bằng `SettleFromHistoryAsync`: ghi kết quả trước, rồi `UPDATE … SET bet_open_at` ở một giao dịch
+  riêng.
+- Server nhận đọc giữa hai lần ghi đó. Khi bản có giờ mở tới, dòng ở nhận đã ở pha 2, nên bộ áp không chạy nhánh mở (`OpenWithKeyAsync`): chỉ
+  settle (kết quả đã có, không đổi) rồi đóng dấu `relay_xid`.
+- Chỉ là chữ hiển thị: tiền không đọc `bet_open_at`; kết quả và đối soát không đổi.
+
+**Sửa** (lead chốt 29/11):
+- Câu UPDATE của nguồn thành một cửa: `LiveRoundStore.Doors.RecordOpenTimeAsync`, chỉ ghi khi dòng chưa có, không bao giờ ghi đè.
+  `SettleFromHistoryAsync` gọi nó.
+- Server nhận đi qua cùng cửa: `LiveRoundWriter.RecordOpenTimeAsync`, gọi ở nhánh pha 2 của bộ áp khi dòng nguồn có `bet_open_at`.
+- Bài mới, hai DB: `An_open_time_the_source_writes_after_the_result_reaches_a_receiver_holding_the_round_settled_and_never_replaces_one`.
+  - Nguồn ghi kết quả; nhận đọc và áp.
+  - Nguồn ghi giờ mở; nhận đọc và áp ⇒ giờ mở tới, hai DB khớp từng ô (`RelayMirror`).
+  - Một dòng mới hơn nêu giờ mở khác ⇒ giờ mở đang giữ không đổi.
+
+**Quét cùng hình dạng** (cột nguồn ghi ở giao dịch riêng sau khi dòng đã qua pha mà bộ áp rẽ nhánh):
+
+| Bảng / cột | Nguồn ghi khi nào | Ở nhận |
+|---|---|---|
+| `live_round.bet_open_at` qua `SettleFromHistoryAsync` | sau kết quả, giao dịch riêng | **lệch duy nhất**, nay qua `RecordOpenTimeAsync` |
+| `live_round` hũ (`jackpot_amount`, `…_at_result`, `…_accumulation`, `jackpot_raw`, `jackpot_amount_minor`) | `RecordJackpotAsync`, chỉ khi `phase = 1`; `jackpot_raw` còn qua settle (COALESCE) | tới đủ: dòng ở nhận còn pha 1 thì nhánh mở chạy trước settle; ván chưa có thì được tạo trọn |
+| `live_round.locked_at`, `lightning` | `RecordLockAsync`, chỉ khi `phase = 1`; bàn lightning ghi cùng kết quả (`SettleWithLightningAsync`) | tới đủ, như trên |
+| `live_round` các cột mở (`bet_close_at`, `time_bet`, `dealer_name`, `round_key`, `is_jackpot`) | `OpenAsync`, chỉ khi `phase = 1`; `is_jackpot` còn ghi một lần lúc settle | tới đủ |
+| `live_round` kết quả | `SettleAsync` / `SettleWithLightningAsync`, đúng một lần (`result_raw IS NULL`) | tới đủ |
+| `live_video_token` | một câu upsert ghi cả dòng | ghi cả dòng; không có nhánh pha |
+| `volta_match` | `RecordMatchAsync` ghi cả dòng, COALESCE từng cột | cùng cửa, cùng dòng mới nhất |
+| `volta_feed` | `RecordFrameAsync` + `RecordJackpotAsync` (bốn cột hũ luôn ghi cùng nhau) | cùng hai cửa |
+
+- Migration sửa dữ liệu ở nguồn (kiểu V353, V354) cũng chạy ở server nhận, vì hai bên cùng bộ migration.
+
+**Kiểm:**
+- `LiveRelayReceiverTests` 9/9 (thêm bài trên).
+- Hồi quy `Live` 100/100, `Live.Relay` 29/29, đầu–cuối relay 9/9, kiến trúc 83/83.
+- Build cả solution 0 cảnh báo.
+- Đột biến (khôi phục có kiểm băm, ghi tệp mới; build lại `--no-incremental` rồi xanh 9/9). Cả hai đều ĐỎ:
+
+| # | Đột biến | Bài đỏ |
+|---|---|---|
+| M23 | bộ áp không ghi giờ mở ở nhánh pha 2 | bài mới: giờ mở ở nhận vẫn `-` |
+| M24 | cửa giờ mở ghi đè (bỏ `AND bet_open_at IS NULL`) | bài mới: dòng mới hơn thay giờ mở đang giữ |
+
+### 13.11 Sau lượt thử
+
+- Worker nhận dừng lúc 03:49:40 UTC, rồi cả stack `relayrx` dừng. Volume giữ lại làm bằng chứng; xoá khi lead không cần nữa.
+- Lead đã thu hồi `local-test` (03:58:08 UTC). Lượt đối soát 7041 của prod sạch.
+- HUONG-DAN-DEPLOY §13 (lead, `ffed34f0`) không có gì trái với lượt thử. Lượt thử còn cho thấy vì sao bước 13.3.2 (chrony) phải làm trước.

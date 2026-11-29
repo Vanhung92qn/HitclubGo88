@@ -162,6 +162,13 @@ public sealed class LiveRelayApplier(LiveRoundStore rounds, LiveTokenVault vault
                     row.GameId, row.SessionId, row.ResultRaw!, row.Result, row.BetTypeResult, row.JackpotRaw, row.IsJackpot, resultAt, recordedAt,
                     cancellationToken).ConfigureAwait(false);
             }
+
+            // The one column the source writes after the result, in a transaction of its own (a round first seen in a history): a round
+            // settled here before it came takes it now, through the source's door — only where ours has none (§13.10).
+            if (row.BetOpenAt is { } openedAt)
+            {
+                await writer.RecordOpenTimeAsync(row.GameId, row.SessionId, openedAt, cancellationToken).ConfigureAwait(false);
+            }
         }
 
         await MarkAsync(

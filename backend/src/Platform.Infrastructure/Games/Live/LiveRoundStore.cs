@@ -156,15 +156,7 @@ public sealed class LiveRoundStore(NpgsqlDataSource dataSource) : ILiveRoundStor
             .ConfigureAwait(false);
         if (betOpenAt is { } openedAt)
         {
-            await using var opened = dataSource.CreateCommand(
-                """
-                UPDATE game.live_round SET bet_open_at = $3, updated_at = now()
-                 WHERE game_id = $1 AND session_id = $2 AND bet_open_at IS NULL
-                """);
-            opened.Parameters.Add(Integer(gameId));
-            opened.Parameters.Add(Bigint(sessionId));
-            opened.Parameters.Add(TimestampTz(openedAt));
-            await opened.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            await new Doors(dataSource).RecordOpenTimeAsync(gameId, sessionId, openedAt, cancellationToken).ConfigureAwait(false);
         }
 
         return outcome;
@@ -294,6 +286,24 @@ public sealed class LiveRoundStore(NpgsqlDataSource dataSource) : ILiveRoundStor
             }
 
             return new LiveSettleOutcome(LiveSettleResult.AlreadyDifferentResult, existing);
+        }
+
+        /// <summary>
+        /// The round's open time where nothing has said it yet, in any phase: a value there is kept. It is written in a transaction of its own
+        /// after the result (<see cref="SettleFromHistoryAsync"/>), so a relay's receiving server may hold the round settled before it comes:
+        /// the receiver writes it through this door too (docs/THIET-KE-NGUON-LIVE-CHUNG.md §13.10).
+        /// </summary>
+        public async Task RecordOpenTimeAsync(int gameId, long sessionId, DateTimeOffset betOpenAt, CancellationToken cancellationToken)
+        {
+            await using var opened = Command(
+                """
+                UPDATE game.live_round SET bet_open_at = $3, updated_at = now()
+                 WHERE game_id = $1 AND session_id = $2 AND bet_open_at IS NULL
+                """);
+            opened.Parameters.Add(Integer(gameId));
+            opened.Parameters.Add(Bigint(sessionId));
+            opened.Parameters.Add(TimestampTz(betOpenAt));
+            await opened.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
         public async Task RecordJackpotAsync(int gameId, long sessionId, LiveJackpotSighting sighting, CancellationToken cancellationToken)
@@ -513,6 +523,10 @@ public sealed class LiveRoundWriter
     /// <summary><see cref="LiveRoundStore.RecordJackpotAsync"/>.</summary>
     public Task RecordJackpotAsync(int gameId, long sessionId, LiveJackpotSighting sighting, CancellationToken cancellationToken) =>
         _doors.RecordJackpotAsync(gameId, sessionId, sighting, cancellationToken);
+
+    /// <summary>The open time <see cref="LiveRoundStore.SettleFromHistoryAsync"/> writes after the result: only where the round has none yet.</summary>
+    public Task RecordOpenTimeAsync(int gameId, long sessionId, DateTimeOffset betOpenAt, CancellationToken cancellationToken) =>
+        _doors.RecordOpenTimeAsync(gameId, sessionId, betOpenAt, cancellationToken);
 
     /// <summary><see cref="LiveRoundStore.RecordLockAsync"/>, locked at <paramref name="lockedAt"/>.</summary>
     public Task<bool> RecordLockAsync(int gameId, long sessionId, string? lightning, DateTimeOffset lockedAt, CancellationToken cancellationToken) =>
