@@ -3,6 +3,20 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-29 — Lead: gộp relay bước 6 (`live/relay` @ `2f5d382e`, merge `29305480`); CHƯA deploy
+
+- **Việc:** gộp sửa "giờ mở ghi sau kết quả" và tài liệu bước 6 (THIET-KE-NGUON-LIVE-CHUNG §13).
+  - Câu SQL phía nguồn giữ nguyên, chỉ chuyển vào cửa `RecordOpenTimeAsync`.
+  - Server nhận ghi qua cùng cửa, trong cùng giao dịch, chỉ khi đang NULL.
+  - Không chạm tiền.
+- **Kiểm lúc gộp:**
+  - build cả solution 0 cảnh báo;
+  - `LiveRelayReceiverTests` 9/9 trên pg-test;
+  - Architecture 83/83.
+  - Làn đã đột biến M23/M24, cả hai đỏ.
+- **Chưa deploy:** chỉ server nhận cần bản sửa, prod không đổi hành vi. Bản sửa đi cùng lần deploy kế.
+- **Bản sao server phụ** (`H:\SourceCode-ServerPhu`, ở `ffed34f0`) chưa có bản sửa này. Trước khi dựng thật, chạy trong bản sao: `git fetch origin && git merge origin/main`.
+
 ## 2026-11-29 — Lõi Live: bước 6 của relay — server nhận thử cục bộ 2 giờ; sửa giờ mở tới sau kết quả (nhánh `live/relay`)
 
 - **Việc:** chạy một server nhận đủ stack prod trên Docker của máy dev (origin `https://receiver.localhost`, khoá `local-test` do prod cấp)
