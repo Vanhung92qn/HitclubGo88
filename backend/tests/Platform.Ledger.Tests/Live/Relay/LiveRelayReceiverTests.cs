@@ -152,6 +152,37 @@ public sealed class LiveRelayReceiverTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task An_open_time_the_source_writes_after_the_result_reaches_a_receiver_holding_the_round_settled_and_never_replaces_one()
+    {
+        await using var source = await fixture.CreateDatabaseAsync();
+        await using var receiver = await fixture.CreateDatabaseAsync();
+        var relay = Source(source);
+        var rounds = new LiveRoundStore(source.App);
+        var now = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+
+        // A round first seen in a history: its result, then its open time in a transaction of its own (SettleFromHistoryAsync's two writes,
+        // the step 6 trial's 305 round 2553749). The receiver reads between the two.
+        Assert.Equal(LiveSettleResult.Settled, (await rounds.SettleAsync(GameId, 7, "B", null, null, null, false, now, Ct)).Result);
+        var settled = await relay.ReadAsync(null, Ct);
+        Assert.Equal(new LiveRelayApplied(1, 0, 0, 0), await ApplyAsync(receiver, settled));
+        Assert.Equal("7:-", await OpenTimesAsync(receiver, now));
+
+        Assert.Equal(
+            LiveSettleResult.AlreadySameResult,
+            (await rounds.SettleFromHistoryAsync(GameId, 7, now.AddSeconds(-50), "B", null, null, null, false, now, Ct)).Result);
+        var opened = await relay.ReadAsync(Cursor(settled), Ct);
+        Assert.Equal(new LiveRelayApplied(1, 0, 0, 0), await ApplyAsync(receiver, opened));
+        Assert.Equal("7:-50", await OpenTimesAsync(receiver, now));
+        await RelayMirror.AssertMirrorsAsync(source.App, receiver.App, Ct);
+
+        // A newer row naming another open time (no source writes one over another): the one held is kept, as at the source.
+        var round = Assert.Single(opened.Rounds);
+        var another = opened with { Rounds = [round with { BetOpenAt = now.AddSeconds(-10), WrittenXid = round.WrittenXid + 1 }] };
+        Assert.Equal(new LiveRelayApplied(1, 0, 0, 0), await ApplyAsync(receiver, another));
+        Assert.Equal("7:-50", await OpenTimesAsync(receiver, now));
+    }
+
+    [Fact]
     public async Task A_round_whose_write_fails_half_way_leaves_nothing_behind_for_our_round_opener_to_open_on()
     {
         await using var source = await fixture.CreateDatabaseAsync();
@@ -323,6 +354,19 @@ public sealed class LiveRelayReceiverTests(PostgresFixture fixture)
     /// <summary>Each round's session and phase on <paramref name="db"/>, in order.</summary>
     private static Task<string> PhasesAsync(TestDatabase db) =>
         db.ScalarAsync<string>("SELECT coalesce(string_agg(concat(session_id, ':', phase), ' ' ORDER BY game_id, session_id), '') FROM game.live_round");
+
+    /// <summary>Each round's session and open time, in seconds from <paramref name="from"/> ('-' when it has none).</summary>
+    private static async Task<string> OpenTimesAsync(TestDatabase db, DateTimeOffset from)
+    {
+        await using var command = db.App.CreateCommand(
+            """
+            SELECT coalesce(string_agg(concat(session_id, ':', coalesce((extract(epoch FROM bet_open_at - $1))::int::text, '-')), ' '
+                                       ORDER BY game_id, session_id), '')
+              FROM game.live_round
+            """);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = from });
+        return (string)(await command.ExecuteScalarAsync(Ct))!;
+    }
 
     /// <summary>The instants the doors stamp: 'now' when within a minute of the database's clock, else seconds after <paramref name="past"/>.</summary>
     private static async Task<string> InstantsAsync(TestDatabase db, DateTimeOffset past)
