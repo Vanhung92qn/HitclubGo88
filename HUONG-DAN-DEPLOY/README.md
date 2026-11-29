@@ -443,7 +443,7 @@ game Live là lấy từ prod qua relay (mục 12). Mục này xếp mục 2–8
 | Bot Telegram xác minh SĐT | **Bot khác**, token khác. Một token chỉ một nơi đọc update được; hai server cùng token thì giành update của nhau. |
 | Khoá relay | Một khoá riêng cho server này, do prod cấp (mục 12.1). |
 
-### 13.2 Chuẩn bị bản sao điều khiển (trên máy dev)
+### 13.2 Chuẩn bị bản sao điều khiển
 
 Vì sao phải sửa bản sao:
 - `tools/vps.sh`, `tools/client_release.py` và `e2e/cockpit/verify.sh` gọi cứng alias `varder4-deploy`. `deploy/compose.yml` và
@@ -452,9 +452,14 @@ Vì sao phải sửa bản sao:
   lệnh chạy từ bản sao đi vào prod.
 - Vì vậy bản sao dùng alias riêng. Câu "giữ nguyên tên alias" ở mục 1 chỉ đúng cho máy quản lý đúng một server.
 
-Làm một lần, trong thư mục bản sao, bằng Git Bash:
+Bản sao là một **bản chụp không lịch sử**: repo git mới, gồm một commit chép nguyên cây `main` và một commit đổi công cụ sang server phụ.
+- Vẫn phải là repo git: mã chỉ lên VPS qua git, và `tools/vps.sh` chỉ deploy `main` với cây làm việc sạch.
+- Bản sao không có remote `origin`, nên không đẩy nhầm lên GitHub được.
+- `Client/` chỉ có mã nguồn và bản build, không có git. Không công cụ nào ở mục này cần git của client.
 
-1. Thêm alias của server phụ vào `~/.ssh/config`:
+Lead làm một lần, bằng Git Bash, trên máy giữ `C:\SourceCode` (cây `main` sạch, đã pull):
+
+1. Thêm alias của server phụ vào `~/.ssh/config`. Máy của lead cũng cần alias này cho bước 13.3.4, kể cả khi dev làm ở máy khác.
    ```
    Host serverphu                # root — chỉ việc hệ thống
        HostName <IP-server-phụ>
@@ -466,28 +471,54 @@ Làm một lần, trong thư mục bản sao, bằng Git Bash:
        User deploy
        IdentityFile ~/.ssh/<khoá-riêng>
    ```
-2. Đổi alias, tên miền và thư mục build trong mã của bản sao:
+2. Chụp `main` và mã client (thư mục đích chưa tồn tại):
+   ```bash
+   src=/c/SourceCode; dst=/h/SourceCode-ServerPhu
+   git clone --quiet --depth 1 --branch main --single-branch file:///C:/SourceCode "$dst"
+   cd "$dst"
+   from=$(git rev-parse --short HEAD)
+   git checkout --quiet --orphan snapshot && git commit --quiet -m "snapshot of platform main $from"
+   git branch -D main && git branch -m main
+   git remote remove origin && rm -f .git/shallow
+   git reflog expire --expire=now --all && git gc --quiet --prune=now
+   git remote add vps serverphu-deploy:/srv/git/platform.git
+   GIT_INDEX_FILE="$dst/.git/client.idx" git -C "$src/Client" read-tree HEAD
+   GIT_INDEX_FILE="$dst/.git/client.idx" git -C "$src/Client" checkout-index -a --prefix="$dst/Client/"
+   rm "$dst/.git/client.idx"
+   cp -r "$src/Client/build" "$dst/Client/build"
+   ```
+   Chỉ mục tạm (`GIT_INDEX_FILE`) chép mã client mà không đụng chỉ mục của `C:\SourceCode\Client`.
+3. Đổi alias, tên miền và thư mục build, thêm tệp riêng của bản sao, rồi commit lên `main` của bản sao:
    ```bash
    git grep -l 'varder4-deploy' -- tools e2e | xargs sed -i 's/varder4-deploy/serverphu-deploy/g'
    sed -i 's/varder4\.online/<tên-miền-server-phụ>/g' deploy/compose.yml tools/vps.sh
-   sed -i 's#C:/SourceCode/Client/build/web-mobile#<thư-mục-bản-sao>/Client/build/web-mobile#' tools/vps.sh tools/client_release.py
+   sed -i 's#C:/SourceCode/Client/build/web-mobile#H:/SourceCode-ServerPhu/Client/build/web-mobile#' tools/vps.sh tools/client_release.py
    ```
-   `tools/test_*.py` và các bài test .NET còn `varder4.online`: đó là dữ liệu test, để nguyên.
-3. Đổi remote, rồi khoá đường đẩy lên GitHub:
-   ```bash
-   git remote set-url vps serverphu-deploy:/srv/git/platform.git
-   git remote set-url --push origin DISABLED-in-copy
-   git -C Client remote set-url --push origin DISABLED-in-copy
-   ```
-   Lý do: sau bước 4, `main` của bản sao đã khác `main` thật. Đẩy nó lên GitHub là ghi đè công cụ của prod.
-4. Commit các thay đổi lên `main` của bản sao. `tools/vps.sh` chỉ deploy `main` với cây làm việc sạch.
-5. Kiểm:
-   - `git grep -n 'varder4-deploy' -- tools e2e` không còn dòng nào.
-   - `git grep -n 'varder4.online' -- deploy/compose.yml tools/vps.sh` không còn dòng nào.
-   - `git remote -v` cho `vps` trỏ `serverphu-deploy`, push của `origin` là `DISABLED-in-copy`.
+   - Chưa có tên miền thì dùng `ten-mien-server-phu.invalid`. Dev đổi sang tên thật trước lần deploy đầu.
+   - `tools/test_*.py` và các bài test .NET còn `varder4.online`: đó là dữ liệu test, để nguyên.
+   - Thêm `SERVER-PHU.md`: bản sao này là gì, những điều cấm, và lời giao việc cho dev.
+   - Thêm một dòng ở đầu `CLAUDE.md` trỏ tới `SERVER-PHU.md`.
+   - Ghi `.claude/settings.local.json` chặn `ssh`, `scp` và `rsync` tới `varder4*`. Tệp này bị git bỏ qua.
+4. Kiểm:
+   - `git rev-parse HEAD~1^{tree}` phải bằng `git -C /c/SourceCode rev-parse main^{tree}`. Tức commit đầu là đúng `main`, đúng từng byte và
+     từng quyền thực thi.
+   - `git rev-list --count HEAD` ra `2`. `git status --porcelain` rỗng. `git remote -v` chỉ có `vps`, trỏ `serverphu-deploy`.
+   - `git grep -n 'varder4-deploy' -- tools e2e` không còn dòng nào. `git grep -n 'varder4.online' -- deploy/compose.yml tools/vps.sh`
+     cũng không còn dòng nào.
 
-Lấy mã mới của prod về bản sao: `git fetch origin && git merge origin/main` (fetch vẫn chạy), sửa xung đột ở các dòng alias nếu có, rồi
-deploy lại server phụ.
+**Lấy mã mới của prod vào bản sao.** Hai repo không chung lịch sử, nên không merge được. Thay cả cây bằng `main` mới trong một commit mới; lịch sử
+của bản sao vẫn thẳng, `tools/vps.sh deploy` đẩy được:
+```bash
+cd /h/SourceCode-ServerPhu
+git show HEAD:SERVER-PHU.md > .git/SERVER-PHU.md
+git fetch --quiet --depth 1 file:///C:/SourceCode main
+git read-tree -u --reset FETCH_HEAD     # cây = main mới; mọi thay đổi của bản sao mất
+# làm lại bước 3 với tên miền server phụ đang dùng; SERVER-PHU.md lấy lại từ .git/SERVER-PHU.md
+git add -A && git diff --cached --stat FETCH_HEAD   # chỉ được có các tệp của bước 3
+git commit -qm "snapshot of platform main $(git rev-parse --short FETCH_HEAD), tooling still pointed at the secondary server"
+rm -f .git/shallow .git/FETCH_HEAD .git/SERVER-PHU.md && git gc --quiet --prune=now
+```
+Rồi deploy lại server phụ.
 
 ### 13.3 Thứ tự dựng
 
@@ -533,5 +564,5 @@ Mọi bước chạy từ bản sao, trừ bước 4.
 - Không chép từ prod sang: DB, `/opt/platform-env/.env`, `/opt/live-monitor`, seed, tài khoản nhà cái. Không cài live monitor trên server phụ.
   Lý do: mỗi tài khoản nhà cái chỉ một nơi được nối; nơi nối sau đá nơi trước, nên server phụ nối là prod mất Live.
 - Không dùng chung token bot Telegram với prod.
-- Không đẩy bản sao lên `origin`.
+- Bản sao không có remote `origin`. Đừng thêm lại, đừng đẩy nó lên GitHub.
 - Bỏ server phụ: trên prod chạy `live-relay-key revoke <tên-server-phụ>`. Lần gọi kế của server đó bị trả 401.
