@@ -39,6 +39,9 @@ Mục mới nhất ở trên cùng.
   được trang. Bảng chọn dạng theo game: 305/306 gửi dạng mới, các game khác giữ dạng cũ. Đã chép lên `/opt/live-monitor/index.html`
   (bản cũ: `index.html.bak-20261203`; đọc mỗi lần tải nên không cần khởi động lại). Ảnh chụp dashboard thấy "Helen" trên 305 và "Tiny"
   trên 306.
+- **Phát hành:** chủ duyệt. Build `c274475d` sạch ⇒ release **`e7421b8602050da8`** (trước `647c7d3aa8c9f015`). Trên site, 8/8 tệp then chốt
+  trùng từng byte bản build. Dấu `isManualMuted` trong hai bundle: bản cũ 0, bản mới 2. Client `main` = `c274475d`, đã đẩy. Chủ xem tên
+  Dealer trên video 305/306 (tải lại trang để lấy bản mới).
 - **Cạm bẫy:**
   - regex theo đường dẫn khung không bao giờ khớp (đường dẫn là `/api/live/video/305`). Regex rộng thì khớp nhầm trang 789
     (`taixiulive_789_…`) và B52 (`taixiulive_v2`). Chọn theo gid là đúng.

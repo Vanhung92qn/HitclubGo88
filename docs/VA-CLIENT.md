@@ -1975,6 +1975,11 @@ Chủ thấy 03/12: nhãn tên dealer trên video 305/306 hiện `agetogame://('
   cho game 305/306 (chọn theo gid: khung là `/api/live/video/{gid}`, chuyển hướng sang origin khác nên không đọc được trang), bỏ thêm `<>&`
   khỏi tên vì trang mới dùng `innerHTML`. Chủ duyệt, đã chép lên VPS 03/12 (đọc mỗi lần tải, không cần khởi động lại). Ảnh chụp: "Helen"
   trên 305, "Tiny" trên 306.
+- **Build + phát hành (03/12, chủ duyệt "duyệt"):** `tools/build-web.ps1` từ `c274475d` (`dirty: false`, 1.294 s; nhật ký builder 0 dòng
+  `[error]`, 20 cảnh báo tham chiếu vòng như mọi lần). Dấu: `isManualMuted`, `"dark"`, `"light"`, `jstream` có ở cả `tai_xiu_livestream`
+  (`index.5343e`) và `xocdia_livestream` (`index.2651c`). `tools/vps.sh client … --without-staging --by owner` ⇒ release
+  **`e7421b8602050da8`** (12 object mới, 3,3 MB; trước là `647c7d3aa8c9f015` = `1794eebc`). Site thật: 8/8 tệp then chốt trùng từng byte bản
+  build; `isManualMuted` trong hai bundle: bản cũ 0, bản mới 2. Client `main` tua nhanh lên `c274475d`, đã đẩy origin.
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
