@@ -271,14 +271,13 @@
   // setSessionId and setCountDown. We don't wire that page's own data socket, so WE feed its overlay from our feed state —
   // otherwise the baked-in #sessionId/#countDown stay at their 99999/00 placeholders. Numbers are coerced (no injection).
   function post(c,cmd){ if(!c.frame)return; try{c.frame.contentWindow.postMessage("messagetogame://"+cmd,"*");}catch(e){} }
-  // Sunwin's Tài Xỉu / Xóc Đĩa Nanocosmos pages were rewritten in place (12/2026): they eval nothing any more and show whatever
-  // follows "setDealerName" in a message (client patch #65 sends the same). Their JStream pages still eval the old form.
-  var SUNWIN_NANO_PAGE=/\/(taixiulive|xocdialive)_(withautoplay|nosound)_213_[^\/?#]*\.html/i;
-  function sendDealer(c,dealer){
+  // Sunwin's Tài Xỉu / Xóc Đĩa (305/306) Nanocosmos pages were rewritten in place (12/2026): they eval nothing any more and show
+  // whatever follows "setDealerName" in a message (client patch #65 sends the same). The frame sits behind /api/live/video's
+  // redirect to another origin, so its page can't be read here: those two games get the new form (a JStream ticket's page, which
+  // still evals the old one, would then keep its placeholder name).
+  function sendDealer(c,dealer,gid){
     var name=String(dealer||"").replace(/[\\'"\r\n<>&]/g,"").slice(0,40); if(!name)return;
-    if(c.frame&&SUNWIN_NANO_PAGE.test(c.frame.getAttribute("data-url")||"")){
-      try{c.frame.contentWindow.postMessage("setDealerName"+name,"*");}catch(e){} return;
-    }
+    if(gid===305||gid===306){ if(c.frame)try{c.frame.contentWindow.postMessage("setDealerName"+name,"*");}catch(e){} return; }
     post(c,"setActiveDealerDiv(true)"); post(c,"setDealerName('"+name+"')");
   }
 
@@ -300,7 +299,7 @@
       c.phase.className="phase res";c.phase.textContent="Kết quả"; c.betting=false; c.betClose=0;
     }
     c.kDealer.textContent=r&&r.dealer?r.dealer:"—";
-    if(r&&r.dealer)sendDealer(c,r.dealer);
+    if(r&&r.dealer)sendDealer(c,r.dealer,Number(g.gameId));
     var shownSess=r?r.sessionId:(lr?lr.sessionId:null);
     if(shownSess!=null)post(c,"setSessionId("+(Number(shownSess)||0)+")"); // feed the video's own #sessionId overlay
 
