@@ -3,6 +3,29 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-03 — Lead: cập nhật mã bản sao `sunwindreamer.online` (306 cược hai bên + client #65); bản sao tự deploy
+
+- **Việc:** chủ đã sửa nhiều thứ trong bản sao, nên nhờ lead cập nhật mã sẵn rồi viết prompt cho phiên bản sao deploy. Phiên bản sao lúc
+  đó đang rảnh.
+- **Trạng thái bản sao lúc nhận:**
+  - 5 commit của chủ trên bản chụp `24175dd`: đăng ký mở, mọi game, bot, hũ, TOTP admin tắt, cổng lab đóng; đầu cây `ceeb7f9`.
+  - Chưa commit: xoá `CLAUDE.md` và 238 tệp `docs/`, thêm `.codex/`. Lead để nguyên.
+- **Server:**
+  - Upstream từ `24175dd` tới nay chỉ đổi 4 tệp mã: luật 306, hai tệp test, e2e. Cả 4 trong bản sao trùng từng byte bản chụp.
+  - Bản vá `git diff 24175dd1 main -- <4 tệp>` áp sạch ⇒ commit **`a942fed`**, chỉ 4 tệp đó.
+  - Kiểm ngay trong bản sao: `Games.XocDia.Tests` 315/315, bài socket 306 4/4 trên PostgreSQL thật.
+- **Client:** `Client/` của bản sao không có git.
+  - Mã nguồn: hai controller trùng `1794eebc` ⇒ thay bằng bản `c274475d`.
+  - Bản build: trước khi chép, `client_release.py --dry-run` ra `647c7d3aa8c9f015`. Robocopy `/MIR` bản build #65 sang (mã 3) ⇒ dry-run ra
+    **`e7421b8602050da8`**; `isManualMuted` 1 ở mỗi bundle Live.
+- **Prompt cho phiên bản sao** (chủ dán):
+  - cất tạm docs đã xoá + `.codex` (công cụ đòi cây sạch);
+  - `tools/vps.sh deploy --without-staging --without-ci`;
+  - `tools/vps.sh client … --by owner`;
+  - trả lại phần đã cất (đếm 239 dòng ` D`);
+  - kiểm relay, đối soát, thử 306 và video.
+- **Còn chờ:** phiên bản sao báo lại commit đang chạy và id client.
+
 ## 2026-12-03 — Lead: Xóc Đĩa Live (306) cho cược cả Chẵn lẫn Lẻ trong một ván (`19a03b76`)
 
 - **Việc:** chủ muốn người chơi đặt được cả Chẵn và Lẻ trong cùng một ván 306. Trước đây server từ chối bằng câu "Không được cược cả Chẵn
