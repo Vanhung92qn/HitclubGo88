@@ -1938,6 +1938,43 @@ build hay phát hành song song.
 - **Client `main` đã lên origin** ở đúng commit phát hành `1794eebc` (`f5a9c3f3..1794eebc`, tua nhanh). Lệnh `git push origin main` bị
   hệ thống quyền của phiên làn chặn, nên chủ dự án tự chạy ngày 27/11.
 
+## Tài Xỉu Live (305) + Xóc Đĩa Live (306) — vá client #65: nhãn tên dealer trên video chỉ hiện tên (2026-12-03, nhánh `live-video/client-65` từ Client `main` `1794eebc`, commit `c274475d`; lead)
+
+Chủ thấy 03/12: nhãn tên dealer trên video 305/306 hiện `agetogame://('Helen')` thay vì `Helen` (phần `mess` bị khuất mép trái).
+
+**Vì sao** (đọc mã trang player của operator, GET công khai không vé, 03/12):
+- Operator viết lại tại chỗ hai trang Nanocosmos của Sunwin, giữ nguyên tên tệp: `taixiulive_withautoplay_213_017d.html`,
+  `xocdialive_withautoplay_213_017d.html` (và hai trang `_nosound_`).
+- Trang mới KHÔNG còn `eval` phần sau `messagetogame://`. Bộ nghe chỉ hiểu:
+  - `includes("dark")` ⇒ làm tối; `includes("light")` ⇒ bỏ tối;
+  - `includes("setDealerName")` ⇒ `innerHTML` của `#dlname` = tin nhắn bỏ chữ `setDealerName` (lần đầu). Client gửi
+    `messagetogame://setDealerName('Helen')` ⇒ nhãn ra `messagetogame://('Helen')`.
+  - Trang `_nosound_` hiểu thêm `includes("soundOff")`.
+- Trang mới tự tắt tiếng lúc phát, trừ khi URL có cả `isMuted=0` LẪN `isManualMuted=0` (thiếu `isManualMuted` coi như `1`). Client chỉ gắn
+  `isMuted` ⇒ trên máy tính video bắt đầu câm, có icon "tắt" (vá #39 (c) "tự có tiếng" không còn đúng).
+- Hai trang JStream (`txlive_`/`xdlive_withautoplay_jstream_01w.html`, trang dự phòng khi vé là `JStream`) vẫn `eval` dạng cũ.
+- 9 trang C5 (`c5_*`) vẫn `eval` dạng cũ: không game C5 nào dính.
+
+| # | Tệp (`assets/…/_restored_scripts/`) | Thay đổi | Lý do |
+|---|---|---|---|
+| 1 | `tai_xiu_livestream/r001/TaiXiuLiveStreamController.ts:54-64`, `xocdia_livestream/r001/XocDiaLiveStreamController.ts:59-69` | hàm mới `videoPageMessage(page, command, argument)`: trang không phải JStream ⇒ `setDealerName` → `"setDealerName" + tên`, `turnOnBlackScreen` → `"dark"`, `turnOffBlackScreen` → `"light"`; còn lại (và mọi lệnh tới trang JStream) giữ `messagetogame://<lệnh>('<đối số>')` | tên dealer; Xóc Đĩa làm tối video dưới bảng xếp hạng |
+| 2 | cùng hai tệp, nhánh trình duyệt của `__sendToWebView_async` (`:70`, `:75`) | `postMessage(videoPageMessage(o.url, e, i), "*")` — dạng theo `url` của khung. Nhánh native (`evaluateJS`) không đổi | |
+| 3 | `TaiXiuLiveStreamController.ts:956-958`, `XocDiaLiveStreamController.ts:776-778` | URL video gắn `&isManualMuted=` cùng giá trị với `isMuted` | tiếng tự bật như trước khi trang đổi |
+
+- `soundOff` (iOS / Safari, vá #39) giữ dạng cũ: trang `_nosound_` vẫn nhận (`includes`); trang autoplay bỏ qua nó nhưng tự hiện icon "tắt" vì
+  iOS gắn `isMuted=1`.
+- **Không đổi gì có sẵn:** không uuid, prefab, `@property`, tên hàm prefab gọi, tên sự kiện. Tên mới chỉ là một hàm cấp mô-đun và một biến
+  cục bộ `muted`.
+- **Kiểm:**
+  - `typescript.transpileModule` (TypeScript 4.6.3 của Cocos) hai tệp: 0 lỗi.
+  - Hàm `videoPageMessage` chép từ chính tệp, chạy bằng node với URL trang thật (Nanocosmos, JStream, rỗng): 7/7 đúng ở cả hai tệp.
+  - **Trên trang thật của operator** (Chrome, mở trang không vé, gửi tin vào chính trang): Tài Xỉu và Xóc Đĩa đều cho dạng cũ ⇒ nhãn
+    `messagetogame://('Helen')` (đúng lỗi chủ thấy), dạng mới ⇒ `Helen`; `dark` ⇒ `#blackscreen` hiện, `light` ⇒ ẩn; `turnOnBlackScreen`
+    dạng cũ ⇒ không đổi gì.
+- **Dashboard live monitor** (`deploy/live-monitor/index.html`, repo chính, không phải client): `sendDealer` gửi `"setDealerName" + tên`
+  cho hai trang Nanocosmos đó (nhận theo đường dẫn), bỏ thêm `<>&` khỏi tên vì trang mới dùng `innerHTML`. Lên VPS bằng scp + tạo lại
+  container (README của nó), cần chủ duyệt.
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác
