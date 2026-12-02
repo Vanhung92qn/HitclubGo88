@@ -1972,8 +1972,9 @@ Chủ thấy 03/12: nhãn tên dealer trên video 305/306 hiện `agetogame://('
     `messagetogame://('Helen')` (đúng lỗi chủ thấy), dạng mới ⇒ `Helen`; `dark` ⇒ `#blackscreen` hiện, `light` ⇒ ẩn; `turnOnBlackScreen`
     dạng cũ ⇒ không đổi gì.
 - **Dashboard live monitor** (`deploy/live-monitor/index.html`, repo chính, không phải client): `sendDealer` gửi `"setDealerName" + tên`
-  cho hai trang Nanocosmos đó (nhận theo đường dẫn), bỏ thêm `<>&` khỏi tên vì trang mới dùng `innerHTML`. Lên VPS bằng scp + tạo lại
-  container (README của nó), cần chủ duyệt.
+  cho game 305/306 (chọn theo gid: khung là `/api/live/video/{gid}`, chuyển hướng sang origin khác nên không đọc được trang), bỏ thêm `<>&`
+  khỏi tên vì trang mới dùng `innerHTML`. Chủ duyệt, đã chép lên VPS 03/12 (đọc mỗi lần tải, không cần khởi động lại). Ảnh chụp: "Helen"
+  trên 305, "Tiny" trên 306.
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 

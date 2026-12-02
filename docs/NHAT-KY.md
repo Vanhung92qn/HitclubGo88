@@ -3,6 +3,46 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-03 — Lead: Xóc Đĩa Live (306) cho cược cả Chẵn lẫn Lẻ trong một ván (`19a03b76`)
+
+- **Việc:** chủ muốn người chơi đặt được cả Chẵn và Lẻ trong cùng một ván 306. Trước đây server từ chối bằng câu "Không được cược cả Chẵn
+  và Lẻ!" (quyết định 13/11). Chủ chốt qua AskUserQuestion: đúng game 306, ý là MỞ, áp cho `varder4.online`.
+- **Đổi:** `XocDiaLiveRules.ExclusiveGates = []`. Chỉ `LiveBetAdmission.Refuse` (`Platform.Core/Live/LiveBetAdmission.cs:183`) đọc
+  cặp loại trừ. Quyết toán tính từng cửa riêng, nên người cược cả hai cửa nhận lại đúng cửa thắng. Client không tự chặn: câu từ chối chỉ
+  có ở server (`XocDiaLiveWire.cs:87`, giữ lại nhưng không còn đường nào gửi).
+- **Tài liệu:** THIET-KE-XOC-DIA-LIVE (§3 dòng 73, dòng 175, Q3 thành **ĐƯỢC** từ 03/12) và bước 4 của HUONG-DAN-THU-XOC-DIA-LIVE.
+- **Kiểm:**
+  - bài luật mới: cả hai cửa trong một lệnh, sau Chẵn đã giữ, Lẻ sau Chẵn đều được nhận. Người cược cả hai nhận đúng cửa thắng ở mọi kết
+    quả 0..4 đỏ;
+  - `Games.XocDia.Tests` 315/315;
+  - đột biến (đặt lại cặp cấm): bài luật mới ĐỎ, khôi phục thì xanh;
+  - bài socket (MessagePack + JSON) 2/2 trên PostgreSQL thật: 1952 trả Lẻ sau Chẵn, sổ cái đối soát sạch;
+  - `e2e/xocdialive-flow.mjs` sửa theo (Lẻ 10.000 được nhận), `node --check` qua.
+- **Không đụng:** Tài Xỉu Live 305 vẫn cấm Tài + Xỉu và Chẵn + Lẻ. Chủ muốn mở thì là một thay đổi riêng.
+
+## 2026-12-03 — Lead: tên Dealer trên video 305/306 hiện cả `messagetogame://…` — vá client #65 + live monitor
+
+- **Hiện tượng (chủ báo):** trên video Tài Xỉu Live và Xóc Đĩa Live, chỗ tên Dealer hiện `agetogame://('Helen')` thay vì `Helen`.
+- **Nguyên nhân (đọc trang thật của nhà vận hành):** Sunwin viết lại các trang video Nanocosmos tại chỗ, giữ nguyên tên tệp
+  (`taixiulive_withautoplay_213_017d.html`, `xocdialive_…`, các bản `_nosound_`). Trang mới không `eval` `messagetogame://…` nữa. Nó
+  nhận:
+  - `"dark"` / `"light"`: làm tối / sáng;
+  - chuỗi chứa `"setDealerName"`: lấy phần còn lại làm tên.
+  Gửi kiểu cũ thì trang in nguyên phần sau `setDealerName` (`('Helen')`) và cắt chữ đầu của lệnh. Trang mới cũng tắt tiếng khi thiếu
+  `isManualMuted`. Trang JStream và 8 trang C5 vẫn `eval` kiểu cũ.
+- **Vá client #65** (`c274475d`, chi tiết ở `docs/VA-CLIENT.md`): hai controller 305/306 có hàm `videoPageMessage`. Trang không phải
+  JStream thì gửi dạng mới, trang JStream vẫn dạng cũ. URL video thêm `isManualMuted` bằng `isMuted`.
+- **Live monitor** (`344c0f77`, `90286bf5`): khung video nằm sau lần chuyển hướng `/api/live/video/{gid}` sang origin khác, nên không đọc
+  được trang. Bảng chọn dạng theo game: 305/306 gửi dạng mới, các game khác giữ dạng cũ. Đã chép lên `/opt/live-monitor/index.html`
+  (bản cũ: `index.html.bak-20261203`; đọc mỗi lần tải nên không cần khởi động lại). Ảnh chụp dashboard thấy "Helen" trên 305 và "Tiny"
+  trên 306.
+- **Cạm bẫy:**
+  - regex theo đường dẫn khung không bao giờ khớp (đường dẫn là `/api/live/video/305`). Regex rộng thì khớp nhầm trang 789
+    (`taixiulive_789_…`) và B52 (`taixiulive_v2`). Chọn theo gid là đúng.
+  - Bộ đệm engine của Cocos trong `%TEMP%\CocosCreator\3.6.3\builder\engine\<băm>` có thể bị dọn dở (chỉ còn `assets/`). Builder vẫn dùng nó
+    nên lỗi ENOENT `cocos-js/cc.js`. Đổi tên các mục hỏng thành `broken-20261203-*` (không xoá) rồi build lại.
+  - Gọi `tools\build-web.ps1` (gạch ngược) từ Git Bash thành `toolsbuild-web.ps1`: dùng gạch xuôi.
+
 ## 2026-11-29 — Lead: cấp khoá Live `sunwindreamer` cho `sunwindreamer.online`
 
 - **Việc:** agent dựng `sunwindreamer.online` báo xong bước 1–5 (Ubuntu 24.04.5, 8 vCPU, 15 GiB; DNS; Docker, ufw 22/80/443, chỉ đăng nhập
