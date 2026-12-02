@@ -19,6 +19,9 @@ Mục mới nhất ở trên cùng.
   - bài socket (MessagePack + JSON) 2/2 trên PostgreSQL thật: 1952 trả Lẻ sau Chẵn, sổ cái đối soát sạch;
   - `e2e/xocdialive-flow.mjs` sửa theo (Lẻ 10.000 được nhận), `node --check` qua.
 - **Không đụng:** Tài Xỉu Live 305 vẫn cấm Tài + Xỉu và Chẵn + Lẻ. Chủ muốn mở thì là một thay đổi riêng.
+- **Deploy:** chủ duyệt (AskUserQuestion) ⇒ `tools/vps.sh deploy --without-staging --without-ci` từ `main` sạch (`dbf0c81a`). Mọi container
+  chạy image `19a03b76`, `/health/version` = `19a03b76`, game-probe PASS 60 game (306 mở, ván chạy). Cùng lần này lên luôn bản sửa relay
+  bước 6 (`2f5d382e`): trên prod chỉ dời câu SQL ghi giờ mở ván sang một hàm dùng chung, hành vi không đổi. Chủ thử cược Chẵn + Lẻ trên 306.
 
 ## 2026-12-03 — Lead: tên Dealer trên video 305/306 hiện cả `messagetogame://…` — vá client #65 + live monitor
 
