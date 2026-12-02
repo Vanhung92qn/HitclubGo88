@@ -4,12 +4,12 @@
 // (LobbyViewController.playGame), and plays a fake Dealer round the worker's own command lays (live-fake-round 306 --result 4):
 //   * the page's socket is /ws/xd-live (get-bid's xd_livestream_ws_url), it logs in and subscribes (1950), and the round's 1955 shows on
 //     screen: its "#session", its countdown;
-//   * bets through the client's own bet buttons and chip panel: 10 000 on Chẵn (EVEN), then Lẻ refused ("Không được cược cả Chẵn và Lẻ!"),
-//     1 000 on 4 Đỏ (RED_X4); each button shows its own bet, the money label what the ledger holds;
+//   * bets through the client's own bet buttons and chip panel: 10 000 on Chẵn (EVEN), then 10 000 on Lẻ too (both sides may be bet, the
+//     owner's choice of 2026-12-03), 1 000 on 4 Đỏ (RED_X4); each button shows its own bet, the money label what the ledger holds;
 //   * the client's "Ngưng đặt cược" comes no later than our close (game.live_bet_round.closes_at, read from the database);
 //   * the Dealer's 4 red faces settle it: 1956 tells the page its line (10 000 × 1.98 + 1 000 × 15.4 = 35 200), the client shows "+35,200",
 //     glows EVEN and RED_X4, and its money label is the ledger's balance;
-//   * the bet history (1954) has the round, net +24 200;
+//   * the bet history (1954) has the round, net +14 200 (Lẻ lost);
 //   * no page error but the video's (no ticket yet: the core's C3a.2), every frame of the socket JSON.
 // The database is read as its owner over E2E_PG with psql (E2E_PSQL).
 //
@@ -274,10 +274,11 @@ async function main() {
     }, SIGNUP_GRANT, STEP_TIMEOUT_MS) && balanceOf(player.username) === SIGNUP_GRANT - 10_000, { table: await table(), ledger: balanceOf(player.username) }) && ok;
 
     await page.evaluate(() => window.__xdl.tap('ODD'));
-    const refused = await waitUntil(() => rec.heard(1).find((f) => f.frame[1].mgs === 'Không được cược cả Chẵn và Lẻ!'), STEP_TIMEOUT_MS);
-    ok = rec.step('Lẻ after Chẵn is refused with the game\'s words, nothing taken', Boolean(refused)
-      && (await table()).buttons.find((b) => b.name === 'ODD').current === 0 && balanceOf(player.username) === SIGNUP_GRANT - 10_000,
-    { errors: rec.heard(1).map((f) => f.frame[1].mgs), toast: await page.evaluate(() => window.__xdl.toast()) }) && ok;
+    ok = rec.step('Lẻ after Chẵn is taken too (both sides may be bet): the button shows 10,000, the money label the ledger', await waitFor(page, (grant) => {
+      const t = window.__xdl.table();
+      return t.buttons.find((b) => b.name === 'ODD')?.current === 10_000 && t.money === grant - 20_000;
+    }, SIGNUP_GRANT, STEP_TIMEOUT_MS) && balanceOf(player.username) === SIGNUP_GRANT - 20_000,
+    { table: await table(), ledger: balanceOf(player.username), errors: rec.heard(1).map((f) => f.frame[1].mgs) }) && ok;
 
     await page.evaluate(() => window.__xdl.chooseChip(1_000) && window.__xdl.tap('RED_X4'));
     ok = rec.step('a chip on 4 Đỏ: the button shows 1,000', await waitFor(page, () => {
@@ -299,7 +300,7 @@ async function main() {
     const line = finish?.frame[1].wns?.[0];
     ok = rec.step('the Dealer\'s 4 red faces: 1956 tells the page its line, 35 200', Boolean(finish) && finish.frame[1].resultRaw === '4'
       && finish.frame[1].betTypeResult === 'EVEN,RED_X4' && line?.wm === 35_200, { finish: finish?.frame[1], fake: rec.fake }) && ok;
-    const expected = SIGNUP_GRANT - 11_000 + 35_200;
+    const expected = SIGNUP_GRANT - 21_000 + 35_200;
     ok = rec.step('the client shows +35,200, glows Chẵn and 4 Đỏ, and its money is the ledger\'s', await waitFor(page, (want) => {
       const t = window.__xdl.table();
       const glows = t.buttons.filter((b) => b.glowing).map((b) => b.name).sort().join(',');
@@ -310,7 +311,7 @@ async function main() {
     await page.evaluate(() => window.__xdl.openHistory());
     const history = await waitUntil(() => rec.heard(1954)[0], STEP_TIMEOUT_MS);
     const row = history?.frame[1].items?.[0];
-    ok = rec.step('the bet history (1954) has the round, net +24 200', row?.sid === sid && row?.wm === 24_200 && row?.gS === 1 && row?.rs === '4',
+    ok = rec.step('the bet history (1954) has the round, net +14 200', row?.sid === sid && row?.wm === 14_200 && row?.gS === 1 && row?.rs === '4',
       history?.frame[1]) && ok;
     await sleep(1_000);
     await shot('4-history');

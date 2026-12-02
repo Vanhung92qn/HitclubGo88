@@ -56,8 +56,10 @@ public sealed class XocDiaLiveRules : ILiveRules, ILiveJackpotRules
     /// <summary>The least bet is the smallest chip, and every chip (and every chip × 2 of "X2") is a whole number of 1 000 (XocDiaLiveStreamController.ts:251).</summary>
     public LiveStakeLimits Limits { get; } = new(LeastBet: 1_000, StakeUnit: 1_000, MostPerGate: MostStake, MostPerRound: MostStake);
 
-    /// <summary>A player may not bet both Chẵn and Lẻ in one round (the owner's choice of 2026-11-13).</summary>
-    public IReadOnlyList<IReadOnlyList<short>> ExclusiveGates { get; } = [[(short)XocDiaLiveGate.Even, (short)XocDiaLiveGate.Odd]];
+    /// <summary>
+    /// None: a player may bet both Chẵn and Lẻ in one round (the owner's choice of 2026-12-03, reversing the ban of 2026-11-13).
+    /// </summary>
+    public IReadOnlyList<IReadOnlyList<short>> ExclusiveGates { get; } = [];
 
     /// <summary>No rake (the owner's choice of 2026-11-12 for every live game).</summary>
     public int RakeBp => 0;

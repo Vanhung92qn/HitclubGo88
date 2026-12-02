@@ -214,9 +214,9 @@ public sealed class XocDiaLiveRulesTests
     }
 
     [Fact]
-    public void A_player_may_not_bet_both_even_and_odd_in_one_round()
+    public void A_player_may_bet_both_even_and_odd_in_one_round()
     {
-        Assert.Equal(new[] { new[] { (short)XocDiaLiveGate.Even, (short)XocDiaLiveGate.Odd } }, Rules.ExclusiveGates.Select(g => g.ToArray()));
+        Assert.Empty(Rules.ExclusiveGates);
 
         var decisions = LiveBetAdmission.Decide(
             Rules,
@@ -225,16 +225,31 @@ public sealed class XocDiaLiveRulesTests
                 Request(1, (XocDiaLiveGate.Even, 1_000), (XocDiaLiveGate.Odd, 1_000)), // both in one request
                 Request(2, (XocDiaLiveGate.Even, 1_000)),
                 Request(2, (XocDiaLiveGate.Odd, 1_000)), // Lẻ after the Chẵn the request before took
-                Request(2, (XocDiaLiveGate.Even, 2_000), (XocDiaLiveGate.RedX4, 1_000)), // more Chẵn and a side gate: fine
-                Request(3, (XocDiaLiveGate.Odd, 1_000), (XocDiaLiveGate.RedX3, 1_000), (XocDiaLiveGate.WhiteX4, 1_000)),
+                Request(3, (XocDiaLiveGate.Odd, 1_000), (XocDiaLiveGate.RedX3, 1_000), (XocDiaLiveGate.WhiteX4, 1_000)), // Chẵn held already
             ],
             new Dictionary<long, long> { [11] = 1, [12] = 2, [13] = 3 },
-            new Dictionary<(long PlayerId, short Gate), long> { [(3, (short)XocDiaLiveGate.WhiteX3)] = 5_000 },
+            new Dictionary<(long PlayerId, short Gate), long> { [(3, (short)XocDiaLiveGate.Even)] = 5_000 },
             new Dictionary<long, long> { [1] = 1_000_000, [2] = 1_000_000, [3] = 1_000_000 });
 
-        Assert.Equal(
-            new LiveBetRefusal?[] { LiveBetRefusal.ExclusiveGate, null, LiveBetRefusal.ExclusiveGate, null, null },
-            decisions.Select(d => d.Refusal));
+        Assert.All(decisions, decision => Assert.Null(decision.Refusal));
+    }
+
+    [Theory]
+    [InlineData("0", 19_800)] // Chẵn wins: 10 000 × 1.98
+    [InlineData("1", 9_900)] // Lẻ wins: 5 000 × 1.98
+    [InlineData("2", 19_800)]
+    [InlineData("3", 9_900)]
+    [InlineData("4", 19_800)]
+    public void A_player_on_both_even_and_odd_gets_back_the_winning_side_only(string resultRaw, long returned)
+    {
+        var settled = LiveSettlement.TrySettle(Rules, resultRaw,
+            [new LiveStake(1, (short)XocDiaLiveGate.Even, 10_000), new LiveStake(1, (short)XocDiaLiveGate.Odd, 5_000)]);
+
+        Assert.NotNull(settled);
+        var player = Assert.Single(settled.Players);
+        Assert.Equal(15_000, player.Stake);
+        Assert.Equal(returned, player.Returned);
+        Assert.Equal(returned, settled.TotalReturned);
     }
 
     [Fact]

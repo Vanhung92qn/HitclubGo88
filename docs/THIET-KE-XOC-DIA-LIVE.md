@@ -70,7 +70,7 @@ Kết quả từ Dealer: không RNG, không người lái ván kiểu RNG, khôn
 | `Returns(raw)` | `raw` phải đúng MỘT ký tự `0`–`4` (không khoảng trắng, không dấu, không "03", không chữ số Unicode khác) — còn lại `null` ⇒ lõi hoàn ván. `reds` = giá trị; `whiteCount = 4 − reds`; cửa thắng theo **`Games.XocDia.Gates.Wins`** của họ (EVEN→`Even`, ODD→`Odd`, RED_X4→`FourRed`, WHITE_X4→`FourWhite`, RED_X3→`ThreeRed`, WHITE_X3→`ThreeWhite`); thắng ⇒ bps của bảng trả, thua ⇒ 0; đủ 6 cửa |
 | Bảng trả (Q1, đề xuất A) | Chẵn/Lẻ **19 800** · 3 Đỏ/3 Trắng **39 100** · 4 Đỏ/4 Trắng **154 000** bps (gồm vốn) — riêng của bản, KHÔNG dùng `Games.XocDia.Paytable` (đó là 19 800 / 39 600 / 158 400 và có Sấp Đôi) |
 | `Limits` (Q2) | `LeastBet` 1 000 (phỉnh nhỏ nhất, `VC:251`), `StakeUnit` 1 000 (mọi phỉnh và ×2 đều chia hết), `MostPerGate` = `MostPerRound` = 500 000 000 000 000 (đề xuất A: "không trần thực tế" như họ Xóc Đĩa — chọn để Σ tiền về của mọi dạng kết quả ≤ 2⁵³ − 1: 15,4 × 5·10¹⁴ ≈ 7,7·10¹⁵) |
-| `ExclusiveGates` (Q3, chủ chốt) | `[[EVEN, ODD]]`: một người không được cược cả Chẵn và Lẻ trong một ván (lõi từ chối `ExclusiveGate`) |
+| `ExclusiveGates` (Q3, chủ chốt) | `[]` từ 2026-12-03: một người được cược cả Chẵn lẫn Lẻ trong một ván (bản 13/11 là `[[EVEN, ODD]]`, lõi từ chối `ExclusiveGate`) |
 | `RakeBp` | 0 (chủ dự án chốt 2026-11-12) |
 | `GateWords` | "Chẵn", "Lẻ", "4 Đỏ", "4 Trắng", "3 Đỏ", "3 Trắng" (`VC:981`) |
 | `ResultWords(raw)` | đúng chữ lịch sử của client: "Chẵn/4 Trắng", "Lẻ/3 Trắng", "Chẵn/Sấp Đôi", "Lẻ/3 Đỏ", "Chẵn/4 Đỏ" (`VC:973-976`, bỏ dấu cách thừa trước "Sấp Đôi"); dạng lạ ⇒ chuỗi nguyên văn |
@@ -172,7 +172,7 @@ nguyên dương, `eid` lạ, cửa trùng trong `1953`) ⇒ không gọi bàn c�
 | `InsufficientFunds` | "Không đủ tiền để cược!" (`VC:898`) cho `1952`; "Số dư của bạn không đủ!" (`VC:931`) cho `1953` |
 | `Malformed`, `UnknownGate`, `BelowLeast`, `NotAUnit`, thân hỏng | "Cược không hợp lệ" — đúng chuỗi client giấu (`VC:1044`); client không bao giờ gửi những lệnh đó |
 | `OverGateLimit`, `OverRoundLimit` | "Vượt mức cược tối đa!" (Q10) |
-| `ExclusiveGate` | "Không được cược cả Chẵn và Lẻ!" (Q3, Q10) |
+| `ExclusiveGate` | "Không được cược cả Chẵn và Lẻ!" (Q3, Q10). Từ 2026-12-03 luật không còn cửa loại trừ nên câu này không bao giờ ra; giữ ánh xạ |
 | `SessionEnded` | "Phiên đăng nhập đã kết thúc!" (Q10); vỏ của lõi đá socket |
 | `Busy` | "Hệ thống bận, vui lòng thử lại!" (Q10) |
 | `MayBeTaken` (không ai biết) | không nói gì lúc đó; người kể đọc lại vị thế của người đó sau 2 s và gửi `1952` sự thật (cược + số dư) cho các socket của họ. Không bao giờ nói "thua"/"bị từ chối", không tự gửi lại (CLAUDE.md quy tắc 10) |
@@ -328,7 +328,7 @@ Client không gửi gì về tiền của hũ (lệnh duy nhất là `1963` xin 
 |---|---|---|
 | Q1 | Bảng trả (gồm vốn) | **Theo `odds` upstream**: Chẵn/Lẻ ×1,98 · 3 Đỏ/3 Trắng ×3,91 · 4 Đỏ/4 Trắng ×15,4 (19 800 / 39 100 / 154 000 bps) |
 | Q2 | Trần cược | Ít nhất 1 000, bước 1 000; trần 500 000 tỷ mỗi cửa và mỗi ván |
-| Q3 | Chẵn + Lẻ cùng ván | **CẤM** (chỉnh sửa của chủ): "Không được cược cả Chẵn và Lẻ!" |
+| Q3 | Chẵn + Lẻ cùng ván | **ĐƯỢC** (chủ đổi 2026-12-03). Trước đó, từ 13/11: **CẤM** (chỉnh sửa của chủ), "Không được cược cả Chẵn và Lẻ!" |
 | Q4 | Số người / tổng cược trên bàn | **Người chơi ta + khách bàn ảo của ta** (bản cuối "dùng của riêng ta", chung 305/306/323; §9.2) — không số Sunwin |
 | Q5 | Hũ | **Hũ thật theo Sunwin** (§9.1): nổ đúng ván Sunwin nổ, số hũ của Sunwin, chia TRỌN cho người thật + khách ảo của bàn ta theo cược ở cửa nổ (phần khách ảo chỉ hiện) — thay D7 của lõi cho 306. Đính chính 13/11 (prod): Sunwin chỉ nổ khi cửa của mặt slot THẮNG ván, nên "cửa nổ thua vẫn được chia" không có ca nào (§9.1) |
 | Q6 | Chat | **Chat của ta + bot chat ảo** (§9.4); không chép chat Sunwin |

@@ -19,7 +19,7 @@ Ngày: 2026-11-13 · Trạng thái: 🟢 HIỆN HÀNH — các bước chủ d�
 | 1 | Đăng nhập, mở **Xóc Đĩa Live** từ sảnh | Bàn hiện: 6 cửa (Chẵn, Lẻ, 4 Đỏ, 4 Trắng, 3 Đỏ, 3 Trắng), 13 phỉnh 1K → 500M, cầu bên trái, số dư đúng ví |
 | 2 | Chờ phiên mới | Chữ "Bắt đầu phiên mới!", nhãn `#<số phiên Dealer>`, đếm ngược (khớp đồng hồ trên video khi có video, lệch < 1 s) |
 | 3 | Chọn phỉnh 10K, bấm **Chẵn** | Nút Chẵn hiện 10,000 của mình; số dư giảm đúng 10.000 |
-| 4 | Bấm **Lẻ** trong cùng ván | Chữ "Không được cược cả Chẵn và Lẻ!"; không trừ tiền |
+| 4 | Bấm **Lẻ** trong cùng ván | Được nhận (chủ chốt 03/12: được cược cả Chẵn lẫn Lẻ): nút Lẻ hiện 10,000; số dư giảm thêm 10.000. Lúc trả, chỉ bên thắng được trả |
 | 5 | Phỉnh 1K, bấm **4 Đỏ** | Nút 4 Đỏ hiện 1,000; số dư giảm 1.000 |
 | 6 | Xem tổng trên bàn | Tổng Chẵn, 4 Đỏ có cả tiền mình và tiền khách ảo; số người cược tăng dần trong ván — cỡ 250–300 lúc rạng sáng, 500–600 buổi tối (đông hơn Sunwin 306); phần lớn tiền ở Chẵn/Lẻ |
 | 7 | Chờ đếm ngược xuống 3 | "Ngưng đặt cược"; bấm cửa nữa ⇒ "Ngưng đặt cược!" (client tự chặn, không gửi) |
