@@ -35,8 +35,21 @@ Mục mới nhất ở trên cùng.
     test keyR 12 ký tự ≠ chuỗi xúc xắc.
   - `Platform.Ledger.Tests.Sicbo` 48/48: **đột biến** — INSERT md5 ≠ `md5(key_r||'|'||result_key)` ⇒ DB từ chối `ck_sicbo_round_commitment` (23514);
     `key_r` sai độ dài (khớp md5) ⇒ `ck_sicbo_round_key_r`; đổi xúc xắc (owner, trigger off) ⇒ **được phép** (xúc xắc không trong cam kết). Đối soát sạch.
-  - GameHost Gateway/Rest/Driver/Narration đang chạy (đầu–cuối: `pse`/REST mang `keyR` 12 ký tự ngẫu nhiên, `betting.md5 == Md5(keyR,key)`).
-  - Chưa chạy trọn bộ dài (chủ/lead tự chạy khi gộp). Vá client #66 CHỜ GÓI (chưa build).
+  - GameHost Gateway/Rest/Narration 42/42 (đầu–cuối: `pse`/REST mang `keyR` 12 ký tự ngẫu nhiên, `betting.md5 == Md5(keyR,key)`).
+  - Vá client #66 CHỜ GÓI (chưa build).
+- **Deploy lần 1 ĐỎ — migration bị chặn (2026-12-08):** `deploy --without-staging --without-ci` dựng ảnh xong, migrator áp V554 **thất bại**
+  `GAM01: sicbo round 46759 cannot go from status 3 to 3`. Nguyên nhân: backfill `UPDATE game.sicbo_round SET key_r=…` chạm MỌI dòng, và
+  `trg_sicbo_round_assert_transition` (V014, BEFORE UPDATE FOR EACH ROW, không WHEN) nổ trên từng dòng — ván đã quyết toán (status 3) thấy
+  "đổi trạng thái" 3→3 (không nằm trong các bước hợp lệ). Rollout **DỪNG trước khi đổi gì**: api/worker/Caddy/game host vẫn chạy bản cũ trên
+  schema cũ, migration cuộn lại trọn (một giao dịch). Production nguyên vẹn, không cần sửa DB tay.
+- **Sửa:** V554 **tắt đúng trigger đó** quanh backfill (`ALTER TABLE … DISABLE TRIGGER trg_sicbo_round_assert_transition; UPDATE …; ENABLE`),
+  trong cùng giao dịch — `ADD COLUMN` phía trên đã giữ `ACCESS EXCLUSIVE` tới COMMIT nên không người ghi nào lọt qua lúc trigger tắt; rollback thì
+  cả migration (kể cả ENABLE) revert. Migrator sở hữu bảng (đã `ADD COLUMN`/`GRANT`) nên có quyền DISABLE/ENABLE (vai runtime KHÔNG superuser nên
+  KHÔNG dùng được `session_replication_role=replica`).
+- **Test tái hiện (regression):** `SicboSteeringTests.V554_backfills_key_r_on_existing_rounds_…` dùng `PostgresFixture.MigrateThroughAsync` —
+  migrate tới migration TRƯỚC V554, seed ván mọi trạng thái (mở/quyết toán/huỷ/lái, md5 ràng xúc xắc kiểu cũ), áp V554, khẳng định: backfill đúng
+  (key_r = xúc xắc đã cam kết, ván lái = **xúc xắc đã rút**), MỌI md5 vẫn mở, `ck_sicbo_round_key_r` có mặt, trigger **bật lại** (3→3 ⇒ GAM01).
+  `Platform.Ledger.Tests.Sicbo` **49/49** trên PostgreSQL thật (cổng 55433). Đột biến: chính production đã ĐỎ với GAM01 trên bản chưa sửa.
 
 - **Việc:** chủ đã sửa nhiều thứ trong bản sao, nên nhờ lead cập nhật mã sẵn rồi viết prompt cho phiên bản sao deploy. Phiên bản sao lúc
   đó đang rảnh.

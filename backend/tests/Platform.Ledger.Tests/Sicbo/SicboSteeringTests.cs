@@ -443,6 +443,87 @@ public sealed class SicboSteeringTests(PostgresFixture fixture)
         Assert.Equal("GAM02", await OwnerUpdateRefusesAsync(db, $"UPDATE game.sicbo_result_override SET created_by = 'admin:someone' WHERE id = {next}"));
     }
 
+    // ---- The non-binding migration on rounds that already exist (V554) ----
+
+    [Fact]
+    public async Task V554_backfills_key_r_on_existing_rounds_keeps_every_md5_opening_and_leaves_the_trigger_on()
+    {
+        // Production (2026-12-08): V554's first cut backfilled key_r with a plain UPDATE, which trg_sicbo_round_assert_transition
+        // (V014, BEFORE UPDATE FOR EACH ROW, no WHEN) fired on every existing row — a closed round sees a no-op status change it
+        // forbids — and the migrator stopped (GAM01 on a round at status 3). The empty template a test clones from never caught
+        // it: there were 0 rows to backfill. This migrates a database to the migration before V554, seeds a round of every status
+        // the way a legacy round was committed (md5 bound to the dice drawn at the open), then applies V554 and proves the backfill
+        // ran, every published MD5 still opens under the non-binding commitment, and the trigger V554 turned off is back on.
+        const string BeforeV554 = "20261128103000_LiveRelayReceiver";
+        const string Key = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"; // 37 of Commitment.KeyAlphabet, as a legacy key is.
+        await fixture.MigrateThroughAsync(
+            BeforeV554,
+            async owner => await ExecOwnerAsync(owner,
+                // Each row's md5 is md5(<the dice it committed to> || '|' || result_key), as V300's ck_sicbo_round_commitment
+                // reads it: the plain dice, or — steered (gn 4) — the DRAWN dice (2-3-5), not the laid result (6-6-5). The open
+                // round (gn 1) is the only live one. Every CHECK of V014+V300 holds.
+                $"""
+                INSERT INTO game.sicbo_round
+                    (game_id, gn, status, min_stake, opens_at, betting_at, closes_at, reveals_at, settles_at, ends_at,
+                     closed_at, settled_at, voided_at, die1, die2, die3, result_key, md5, steered, drawn_die1, drawn_die2, drawn_die3)
+                VALUES
+                    (407, 1, 1, 1000, '2026-01-01 00:00:00+00','2026-01-01 00:00:05+00','2026-01-01 00:00:30+00',
+                     '2026-01-01 00:00:40+00','2026-01-01 00:00:52+00','2026-01-01 00:01:00+00',
+                     NULL, NULL, NULL, 2, 3, 5, '{Key}', md5('2-3-5|{Key}'), false, NULL, NULL, NULL),
+                    (407, 2, 3, 1000, '2026-01-01 00:00:00+00','2026-01-01 00:00:05+00','2026-01-01 00:00:30+00',
+                     '2026-01-01 00:00:40+00','2026-01-01 00:00:52+00','2026-01-01 00:01:00+00',
+                     '2026-01-01 00:00:30+00','2026-01-01 00:00:52+00', NULL, 1, 1, 1, '{Key}', md5('1-1-1|{Key}'), false, NULL, NULL, NULL),
+                    (407, 3, 4, 1000, '2026-01-01 00:00:00+00','2026-01-01 00:00:05+00','2026-01-01 00:00:30+00',
+                     '2026-01-01 00:00:40+00','2026-01-01 00:00:52+00','2026-01-01 00:01:00+00',
+                     '2026-01-01 00:00:30+00', NULL, '2026-01-01 00:00:52+00', 6, 6, 6, '{Key}', md5('6-6-6|{Key}'), false, NULL, NULL, NULL),
+                    (407, 4, 3, 1000, '2026-01-01 00:00:00+00','2026-01-01 00:00:05+00','2026-01-01 00:00:30+00',
+                     '2026-01-01 00:00:40+00','2026-01-01 00:00:52+00','2026-01-01 00:01:00+00',
+                     '2026-01-01 00:00:30+00','2026-01-01 00:00:52+00', NULL, 6, 6, 5, '{Key}', md5('2-3-5|{Key}'), true, 2, 3, 5)
+                """),
+            async owner =>
+            {
+                // The backfill ran on every status: key_r is the dice each round committed to — the DRAWN dice for the steered one.
+                Assert.Equal("2-3-5", await ScalarOwnerAsync<string>(owner, "SELECT key_r FROM game.sicbo_round WHERE game_id = 407 AND gn = 1"));
+                Assert.Equal("1-1-1", await ScalarOwnerAsync<string>(owner, "SELECT key_r FROM game.sicbo_round WHERE game_id = 407 AND gn = 2"));
+                Assert.Equal("6-6-6", await ScalarOwnerAsync<string>(owner, "SELECT key_r FROM game.sicbo_round WHERE game_id = 407 AND gn = 3"));
+                Assert.Equal("2-3-5", await ScalarOwnerAsync<string>(owner, "SELECT key_r FROM game.sicbo_round WHERE game_id = 407 AND gn = 4"));
+
+                // Every published MD5 still opens under the new, non-binding commitment; key_r is NOT NULL with its own CHECK.
+                Assert.Equal(0L, await ScalarOwnerAsync<long>(owner, "SELECT count(*) FROM game.sicbo_round WHERE md5 <> md5(key_r || '|' || result_key)"));
+                Assert.Equal(0L, await ScalarOwnerAsync<long>(owner, "SELECT count(*) FROM game.sicbo_round WHERE key_r IS NULL"));
+                Assert.Equal(1L, await ScalarOwnerAsync<long>(owner, "SELECT count(*) FROM pg_constraint WHERE conname = 'ck_sicbo_round_key_r'"));
+
+                // The trigger V554 turned off for the backfill is back on: a no-op status change on the settled round is refused.
+                Assert.Equal("GAM01", await OwnerTransitionRefusesAsync(owner, "UPDATE game.sicbo_round SET status = 3 WHERE game_id = 407 AND gn = 2"));
+            });
+    }
+
+    private static async Task ExecOwnerAsync(NpgsqlDataSource owner, string sql)
+    {
+        await using var command = owner.CreateCommand(sql);
+        await command.ExecuteNonQueryAsync(Ct);
+    }
+
+    private static async Task<T> ScalarOwnerAsync<T>(NpgsqlDataSource owner, string sql)
+    {
+        await using var command = owner.CreateCommand(sql);
+        return (T)(await command.ExecuteScalarAsync(Ct))!;
+    }
+
+    private static async Task<string?> OwnerTransitionRefusesAsync(NpgsqlDataSource owner, string sql)
+    {
+        try
+        {
+            await using var command = owner.CreateCommand(sql);
+            await command.ExecuteNonQueryAsync(Ct);
+            return null;
+        }
+        catch (PostgresException refused)
+        {
+            return refused.SqlState;
+        }
+    }
+
     private static async Task<string?> OwnerUpdateRefusesAsync(TestDatabase db, string sql)
     {
         try

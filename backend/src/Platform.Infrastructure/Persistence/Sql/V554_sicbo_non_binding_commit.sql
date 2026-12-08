@@ -24,9 +24,19 @@ COMMENT ON COLUMN game.sicbo_round.key_r IS
 -- Legacy rounds committed to md5(<the dice drawn at the open> || '|' || result_key): key_r is exactly that dice string, so
 -- their MD5 still opens under the new CHECK. A steered legacy round committed to drawn_* (what it was opened with), as V300's
 -- ck_sicbo_round_commitment read it.
+--
+-- The backfill touches every existing row, closed ones included. trg_sicbo_round_assert_transition (V014) is a BEFORE UPDATE
+-- FOR EACH ROW assert with no WHEN clause, so it fires on this no-op status update and refuses it (a round never stays at its
+-- own status: 1->1, 2->2, 3->3 are none of its allowed transitions). Turn that one trigger off for the backfill alone. Safe:
+-- the ADD COLUMN above holds game.sicbo_round ACCESS EXCLUSIVE to COMMIT, so no other writer runs while it is off; it is turned
+-- back on before any further statement; and on a rollback the whole migration - this included - reverts.
+ALTER TABLE game.sicbo_round DISABLE TRIGGER trg_sicbo_round_assert_transition;
+
 UPDATE game.sicbo_round
    SET key_r = coalesce(drawn_die1, die1)::text || '-' || coalesce(drawn_die2, die2)::text || '-' || coalesce(drawn_die3, die3)::text
  WHERE key_r IS NULL;
+
+ALTER TABLE game.sicbo_round ENABLE TRIGGER trg_sicbo_round_assert_transition;
 
 ALTER TABLE game.sicbo_round ALTER COLUMN key_r SET NOT NULL;
 

@@ -215,6 +215,10 @@ tiền, giao thức, lược đồ DB, hạ tầng thì không có gì là "vặ
   may (fixture giữ khoá tư vấn trong DB gốc) · **khôi phục tệp sau đột biến mà GIỮ mtime cũ (`shutil.copy2`, `cp -p`) ⇒ nguồn "cũ
   hơn" DLL dựng từ bản đột biến ⇒ MSBuild bỏ biên dịch ⇒ các lần chạy sau âm thầm chạy BẢN ĐỘT BIẾN** (trông như "đỏ chập chờn"):
   khôi phục phải ghi tệp mới (mtime = bây giờ), và lần "xanh sau đột biến" chạy trên build `--no-incremental` (làn Tin tức & Thư, 2026-11-23).
+- 🔴 **Backfill của migration thử trên DB template RỖNG là "xanh giả"**: template mà fixture clone ra có 0 dòng ⇒ `UPDATE` backfill không
+  chạm dòng nào, nên trigger `BEFORE UPDATE` (assert chuyển trạng thái) KHÔNG nổ — production đầy dòng thì nổ (V554 Sicbo, 2026-12-08: migrator
+  chết `GAM01` 3→3 trên ván đã quyết toán, deploy dừng trước khi đổi gì). Thử bằng `PostgresFixture.MigrateThroughAsync` + seed dòng mọi trạng
+  thái; tắt đúng trigger quanh backfill (vai runtime KHÔNG superuser ⇒ `ALTER TABLE … DISABLE TRIGGER`, không `session_replication_role`).
 - Một chốt kiểm "không thấy lỗi" phải chứng minh nó **đã nhìn thấy dữ liệu**: đếm số mục đã kiểm và đòi
   có mặt một mục biết trước — nếu không, quét nhầm chỗ cũng ra "sạch".
 - 🔴 **Test đường tiền chạy trên PostgreSQL THẬT** (container dựng riêng cho test, cùng phiên bản với
