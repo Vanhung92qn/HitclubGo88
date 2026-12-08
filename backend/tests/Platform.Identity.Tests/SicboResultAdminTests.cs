@@ -121,10 +121,10 @@ public sealed class SicboResultAdminTests(PostgresFixture fixture)
             await using var insert = Db.Admin.CreateCommand(
                 $"""
                 INSERT INTO game.sicbo_round (game_id, gn, min_stake, opens_at, betting_at, closes_at, reveals_at, settles_at, ends_at,
-                                              die1, die2, die3, result_key, md5)
+                                              die1, die2, die3, result_key, md5, key_r)
                 VALUES ({GameId}, {gn}, 1000, now() - interval '2 seconds', now() - interval '1 second', now() + interval '{closesInMilliseconds} milliseconds',
                         now() + interval '24 seconds', now() + interval '34 seconds', now() + interval '42 seconds',
-                        2, 3, 5, repeat('a', 37), md5('2-3-5|' || repeat('a', 37)))
+                        2, 3, 5, repeat('a', 37), md5('2-3-5|' || repeat('a', 37)), '2-3-5')
                 RETURNING id
                 """);
             return (long)(await insert.ExecuteScalarAsync(Ct))!;

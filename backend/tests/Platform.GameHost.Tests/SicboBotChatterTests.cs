@@ -254,7 +254,7 @@ public sealed class SicboBotChatterTests
             var dice = new Dice(1 + (id % 6), 1 + (id * 5 % 6), 1 + (id * 7 % 6));
             var round = new SicboRoundRecord(
                 id, id, SicboRoundStatus.Settled, 1_000, RoundSchedule.Measured.TimesFrom(table.Clock.GetUtcNow(), false), null, null, null,
-                new RoundDraw(dice, null, new string('a', Commitment.KeyLength)), Md5: string.Empty, Steered: false);
+                new RoundDraw(dice, null, new string('b', Commitment.KeyRLength), new string('a', Commitment.KeyLength)), Md5: string.Empty, Steered: false);
             shown.Begin(round, round.Times.Opens);
             table.PlayerJoins();
             var seats = table.Room.Seats().Select(seat => seat.PlayerId).ToList();

@@ -80,7 +80,7 @@ public sealed class SicboHistoryStore(NpgsqlDataSource dataSource)
         await using var command = dataSource.CreateCommand(
             $"""
             WITH listed AS (
-                SELECT r.gn, r.opens_at, r.die1, r.die2, r.die3, r.bonus_gate, r.bonus_multiplier, r.result_key, r.md5
+                SELECT r.gn, r.opens_at, r.die1, r.die2, r.die3, r.bonus_gate, r.bonus_multiplier, r.result_key, r.md5, r.key_r
                   FROM game.sicbo_round AS r
                  WHERE r.game_id = $1 AND r.status IN ({Played}) AND r.reveals_at <= clock_timestamp()
                  ORDER BY r.gn DESC
@@ -94,7 +94,7 @@ public sealed class SicboHistoryStore(NpgsqlDataSource dataSource)
                  ORDER BY p.gn DESC
                  LIMIT 1)
             SELECT l.gn, l.opens_at, l.die1, l.die2, l.die3, l.bonus_gate, l.bonus_multiplier, l.result_key,
-                   e.gn, e.bonus_gate, e.bonus_multiplier, l.md5
+                   e.gn, e.bonus_gate, e.bonus_multiplier, l.md5, l.key_r
               FROM listed AS l
               LEFT JOIN earlier AS e ON true
              ORDER BY l.gn DESC
@@ -110,7 +110,7 @@ public sealed class SicboHistoryStore(NpgsqlDataSource dataSource)
         {
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
-                rounds.Add((reader.GetInt64(0), reader.GetFieldValue<DateTimeOffset>(1), ReadDraw(reader, 2), reader.GetString(11)));
+                rounds.Add((reader.GetInt64(0), reader.GetFieldValue<DateTimeOffset>(1), ReadDraw(reader, 2, 12), reader.GetString(11)));
                 if (!reader.IsDBNull(8))
                 {
                     earlier = (reader.GetInt64(8), new RoundBonus(reader.GetInt16(9), reader.GetInt16(10)));
@@ -151,7 +151,7 @@ public sealed class SicboHistoryStore(NpgsqlDataSource dataSource)
                  LIMIT $5)
             SELECT (SELECT count(*) FROM mine)::integer,
                    r.id, r.gn, r.opens_at, r.die1, r.die2, r.die3, r.bonus_gate, r.bonus_multiplier, r.result_key,
-                   pg.stake, pg.returned, b.id, b.gate, b.amount, r.md5
+                   pg.stake, pg.returned, b.id, b.gate, b.amount, r.md5, r.key_r
               FROM (SELECT 1) AS one
               LEFT JOIN page AS pg ON true
               LEFT JOIN game.sicbo_round AS r ON r.id = pg.round_id
@@ -184,7 +184,7 @@ public sealed class SicboHistoryStore(NpgsqlDataSource dataSource)
                         roundId,
                         reader.GetInt64(2),
                         reader.GetFieldValue<DateTimeOffset>(3),
-                        ReadDraw(reader, 4),
+                        ReadDraw(reader, 4, 16),
                         reader.GetString(15),
                         reader.GetInt64(10),
                         reader.IsDBNull(11) ? throw new InvalidOperationException($"Sicbo round {roundId} is settled without the result of player {playerId}.") : reader.GetInt64(11),
@@ -341,12 +341,12 @@ public sealed class SicboHistoryStore(NpgsqlDataSource dataSource)
     /// <summary>Closed (its result phase may have started) or settled: a round played to its result.</summary>
     private const string Played = "2, 3";
 
-    /// <summary>die1, die2, die3, bonus_gate, bonus_multiplier, result_key from <paramref name="first"/> on.</summary>
-    private static RoundDraw ReadDraw(NpgsqlDataReader reader, int first)
+    /// <summary>die1, die2, die3, bonus_gate, bonus_multiplier, result_key from <paramref name="first"/> on; key_r at <paramref name="keyR"/> (appended, so no ordinal shifts).</summary>
+    private static RoundDraw ReadDraw(NpgsqlDataReader reader, int first, int keyR)
     {
         var dice = new Dice(reader.GetInt16(first), reader.GetInt16(first + 1), reader.GetInt16(first + 2));
         RoundBonus? bonus = reader.IsDBNull(first + 3) ? null : new RoundBonus(reader.GetInt16(first + 3), reader.GetInt16(first + 4));
-        return new RoundDraw(dice, bonus, reader.GetString(first + 5));
+        return new RoundDraw(dice, bonus, reader.GetString(keyR), reader.GetString(first + 5));
     }
 
     private static NpgsqlParameter Smallint(short value) => new() { NpgsqlDbType = NpgsqlDbType.Smallint, Value = value };

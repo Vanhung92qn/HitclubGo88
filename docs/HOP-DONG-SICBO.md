@@ -318,9 +318,19 @@ nêu>"` (client tách `;`, bỏ qua commandId đã xử lý): client ở Idle_Mo
 ## 8. MD5 — minh bạch kết quả
 
 `md5` gửi từ lúc mở cược (bàn); lúc có kết quả, `pse` mang `keyR`, `keyS`, `key`. Chuỗi người chơi chép để kiểm = `keyR + keyS + key`
-(MD5:126-130 [TỰ ĐỌC]). [LIVE] `keyR = "6-6-5"` (xúc xắc), `keyS = "|"`, `key` = 37 ký tự ngẫu nhiên lấy từ 85 ký tự in được (100/100 ván);
-`md5("6-6-5|_!S}qrp3$M-b82rXi3QDW]q)~[-h6[!5>~A,q") = 791dc0c83b728c29ba1a4e98e9a8b83a` = `md5` đã công bố — **đã kiểm**.
-⇒ xúc xắc phải chốt **trước** khi mở cược.
+(MD5:126-130 [TỰ ĐỌC]). Client chỉ **nối ba ô rồi băm** — nó KHÔNG đọc xúc xắc ra từ `keyR`, nên giá trị của `keyR` do server chọn.
+
+**[LIVE] bản gốc nhà vận hành cũ (ràng buộc):** `keyR = "6-6-5"` (xúc xắc), `keyS = "|"`, `key` = 37 ký tự ngẫu nhiên lấy từ 85 ký tự in
+được (100/100 ván); `md5("6-6-5|_!S}qrp3$M-b82rXi3QDW]q)~[-h6[!5>~A,q") = 791dc0c83b728c29ba1a4e98e9a8b83a` = `md5` đã công bố — **đã kiểm**.
+Vì `keyR` là xúc xắc nên bản gốc BUỘC phải chốt xúc xắc trước khi mở cược.
+
+**Bản server mới — cam kết KHÔNG ràng buộc (Non-binding Commit, V554, chủ dự án chốt 2026-12-08, LAB):** `keyR` là một MÃ KẾT QUẢ NGẪU
+NHIÊN (12 ký tự của cùng 85 ký tự in được), KHÔNG mã hoá xúc xắc; `key` = 52 ký tự; `md5 = MD5(keyR + "|" + key)` (hex thường). Vì `md5`
+chỉ cam kết hai chuỗi ngẫu nhiên (không phải xúc xắc), admin **lái được kết quả lúc đóng ván** (P8: set kết quả / auto thua, V300) mà `md5`
+người chơi đã chép **vẫn mở đúng** — mục tiêu nghiên cứu hợp lệ (docs/TINH-NANG-CHO-PHEP.md). Ván mở TRƯỚC V554 giữ `keyR` dạng xúc xắc
+`"d1-d2-d3"` (≤ 5 ký tự) và `key` 37 ký tự (migration backfill `key_r` từ xúc xắc đã chốt), nên `md5` cũ vẫn mở. Nguồn: `Games.Sicbo.Commitment`
++ `RoundDraw`; ràng buộc DB `ck_sicbo_round_commitment = md5(key_r || '|' || result_key)`, cột `game.sicbo_round.key_r` (V554). Nhãn label
+`keyResult` của popup lịch sử (`PopupHistory3979.prefab`) đổi overflow NONE→SHRINK (vá client) để `keyR` 12 ký tự không tràn ô — xem `docs/VA-CLIENT.md`.
 
 ## 9. Bảng cửa, tỷ lệ, trần cược
 

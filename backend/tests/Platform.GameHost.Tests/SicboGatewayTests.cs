@@ -98,9 +98,14 @@ public sealed class SicboGatewayTests(PostgresFixture fixture)
         var pse = await client.NextAsync(m => m.Event == "pse", Ct);
         var faces = pse.Data["dr"]!.GetValue<string>().Split(':')[0].Split(',').Select(int.Parse).ToArray();
         var dice = new Dice(faces[0], faces[1], faces[2]);
-        Assert.Equal(Commitment.KeyROf(dice), pse.Data["keyR"]!.GetValue<string>());
-        Assert.True(Commitment.IsKey(pse.Data["key"]!.GetValue<string>()));
-        Assert.Equal(betting.Data["md5"]!.GetValue<string>(), Commitment.Md5Of(dice, pse.Data["key"]!.GetValue<string>()));
+        var keyR = pse.Data["keyR"]!.GetValue<string>();
+        var key = pse.Data["key"]!.GetValue<string>();
+        // The commitment is non-binding (V554): keyR is a random result code of its own length, not the dice "d1-d2-d3".
+        // The MD5 shown before the bets opens with keyR and key exactly as the client recomputes it — whatever the dice were.
+        Assert.True(Commitment.IsKeyR(keyR));
+        Assert.Equal(Commitment.KeyRLength, keyR.Length);
+        Assert.True(Commitment.IsKey(key));
+        Assert.Equal(betting.Data["md5"]!.GetValue<string>(), Commitment.Md5Of(keyR, key));
 
         var pfe = await client.NextAsync(m => m.Event == "pfe", Ct);
         var bonus = pse.Data["gb"] is { } gb

@@ -3,7 +3,40 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
-## 2026-12-03 — Lead: cập nhật mã bản sao `sunwindreamer.online` (306 cược hai bên + client #65); bản sao tự deploy
+## 2026-12-08 — Sicbo Tài Phú (407): cam kết MD5 chuyển sang KHÔNG ràng buộc (Non-binding Commit, V554)
+
+- **Việc:** chủ dự án chốt (2026-12-08, LAB) tách chuỗi xúc xắc khỏi hash MD5 của Sicbo. Trước đây `md5 = md5("d1-d2-d3" || '|' || result_key)`:
+  cam kết **ràng buộc** vào xúc xắc, nên khi admin lái kết quả lúc đóng ván (V300) `drawn_*` phải giữ xúc xắc đã chốt để MD5 còn mở. Nay
+  `md5 = md5(keyR || '|' || key)` với `keyR` là **mã kết quả ngẫu nhiên 12 ký tự** (không mã hoá xúc xắc) và `key` 52 ký tự ⇒ lái kết quả
+  KHÔNG đụng MD5, chuỗi người chơi chép vẫn mở đúng. Chọn **phương án B** (thêm cột + vá nhãn client), giữ nguyên bảng 85 ký tự
+  `KeyAlphabet` (sạch trên JSON/clipboard), `char_length` khớp đúng 37/52 (key) và 5/12 (keyR).
+- **Tệp chính:**
+  - `backend/src/Games.Sicbo/RoundDraw.cs` — `Commitment` (keyR=12, key=52, legacy 5/37, `IsKeyR`, `DrawString`, `Md5Of(keyR,key)`; bỏ `KeyROf`);
+    `RoundDraw` thêm `KeyR`, ctor 4 tham số, `Md5 => Md5Of(KeyR, Key)`, `Draw` rút dice→bonus→keyR→key.
+  - `Platform.Infrastructure/Games/Sicbo/SicboRoundStore.cs` + `SicboHistoryStore.cs` — cột `key_r` (APPEND cuối mỗi SELECT, không dịch ordinal cũ),
+    INSERT ghi `draw.KeyR`, đọc `RoundDraw(dice, bonus, keyR, key)`.
+  - `Platform.GameHost/Games/Sicbo/SicboNarrator.cs` + `SicboRest.cs` — phát `draw.KeyR` thay `Commitment.KeyROf(dice)` (ô `keyR` của `pse`,
+    getLastResult, getUserHistory).
+  - `Persistence/Sql/V554_sicbo_non_binding_commit.sql` + migration `20261208120000_SicboNonBindingCommit` — thêm `key_r` (nullable → backfill
+    `coalesce(drawn_die1,die1)-...` → NOT NULL), `ck_sicbo_round_commitment = md5(key_r || '|' || result_key)`, `ck_sicbo_round_key`
+    (char_length ∈ {37,52}), `ck_sicbo_round_key_r` (∈ {5,12}, lớp ký tự V014 nguyên văn), trigger thêm `key_r` vào khối bất biến, GRANT INSERT.
+  - `Client/assets/cc30-sicbo-taiphu-3979/prefabs/popups/PopupHistory3979.prefab` — nhãn `keyResult` overflow NONE→SHRINK (vá client #66, CHỜ GÓI;
+    `keyR` 12 ký tự không tràn ô 43,88 px). `docs/VA-CLIENT.md`, `docs/HOP-DONG-SICBO.md` §8 cập nhật.
+- **Backfill bảo toàn MD5 cũ:** ván mở trước V554 cam kết vào xúc xắc đã chốt; đặt `key_r = <xúc xắc đó>` ⇒ `md5(key_r || '|' || result_key)`
+  bằng đúng MD5 đã công bố. Ván bị lái cũ dùng `drawn_*` (thứ nó mở) — y như V300 đọc. Tiện thể: popup lịch sử ván lái cũ cũng hiện đúng.
+- **Cạm bẫy:**
+  - DB `ck_sicbo_round_commitment` cũ ràng md5↔xúc xắc ⇒ **bắt buộc** thêm cột `key_r` (không thể chỉ đổi ứng dụng). Backfill phải chạy khi cột còn
+    nullable, trước `SET NOT NULL` và trước khi thêm CHECK — tất cả trong MỘT giao dịch migration.
+  - `SicboHistoryStore` hai SELECT nhiều cột: **APPEND** `key_r` cuối (ReadDraw nhận ordinal keyR tường minh) để không dịch ordinal md5/bonus cũ.
+  - Lớp ký tự POSIX của regex lấy **nguyên văn** V014 (`]` đầu, `-` cuối); độ dài do `char_length IN (...)` giữ, không dùng `{n}` để tránh lừn.
+  - Đối soát KHÔNG ràng md5↔xúc xắc (không đổi gì). Client chỉ nối `keyR+keyS+key` rồi băm — không đọc xúc xắc ra từ `keyR` (an toàn đổi dạng/độ dài).
+- **Verify (hiện vật, PostgreSQL thật postgres:18 cổng 55433):**
+  - `Games.Sicbo.Tests` 141/141 (unit): vector MD5 của 3 ván LIVE vẫn khớp với `Md5Of(keyR,key)`; test bất biến lái (đổi xúc xắc, MD5 không đổi);
+    test keyR 12 ký tự ≠ chuỗi xúc xắc.
+  - `Platform.Ledger.Tests.Sicbo` 48/48: **đột biến** — INSERT md5 ≠ `md5(key_r||'|'||result_key)` ⇒ DB từ chối `ck_sicbo_round_commitment` (23514);
+    `key_r` sai độ dài (khớp md5) ⇒ `ck_sicbo_round_key_r`; đổi xúc xắc (owner, trigger off) ⇒ **được phép** (xúc xắc không trong cam kết). Đối soát sạch.
+  - GameHost Gateway/Rest/Driver/Narration đang chạy (đầu–cuối: `pse`/REST mang `keyR` 12 ký tự ngẫu nhiên, `betting.md5 == Md5(keyR,key)`).
+  - Chưa chạy trọn bộ dài (chủ/lead tự chạy khi gộp). Vá client #66 CHỜ GÓI (chưa build).
 
 - **Việc:** chủ đã sửa nhiều thứ trong bản sao, nên nhờ lead cập nhật mã sẵn rồi viết prompt cho phiên bản sao deploy. Phiên bản sao lúc
   đó đang rảnh.

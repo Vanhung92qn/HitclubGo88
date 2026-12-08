@@ -1981,6 +1981,19 @@ Chủ thấy 03/12: nhãn tên dealer trên video 305/306 hiện `agetogame://('
   **`e7421b8602050da8`** (12 object mới, 3,3 MB; trước là `647c7d3aa8c9f015` = `1794eebc`). Site thật: 8/8 tệp then chốt trùng từng byte bản
   build; `isManualMuted` trong hai bundle: bản cũ 0, bản mới 2. Client `main` tua nhanh lên `c274475d`, đã đẩy origin.
 
+## Sicbo Tài Phú (407) — vá client #66: nhãn `keyResult` của popup lịch sử co chữ (SHRINK) — **CHỜ GÓI: chưa build/phát hành** (2026-12-08)
+
+Cam kết MD5 của Sicbo chuyển sang **không ràng buộc** (backend V554, docs/HOP-DONG-SICBO.md §8): `keyR` lúc có kết quả không còn là chuỗi xúc
+xắc `"d1-d2-d3"` (≤ 5 ký tự) mà là **mã kết quả ngẫu nhiên 12 ký tự**. Nhãn `keyResult` trong popup Lịch sử (`PopupHistory3979`) để overflow
+`NONE` (ô rộng 43,88 px, vừa 5 ký tự ở cỡ 18) ⇒ `keyR` 12 ký tự sẽ **tràn ra ngoài ô**, đè sang `keyS`/`key`. Trong màn chơi `keyResult` vốn đã
+SHRINK (không hề gì); chỉ popup lịch sử là NONE.
+
+| # | Tệp | Đổi | Vì sao | Kiểm |
+|---|---|---|---|---|
+| 1 | `assets/cc30-sicbo-taiphu-3979/prefabs/popups/PopupHistory3979.prefab` (thành phần `cc.Label` của node `keyResult`) | Thêm `"_overflow": 2` (SHRINK) vào component Label — trước đó không có khoá `_overflow` nên mặc định 0 (NONE) | `keyR` 12 ký tự co vừa ô 43,88 px thay vì tràn; không đổi tên node, tên prefab gọi, uuid, sự kiện — chỉ một giá trị thuộc tính hiển thị | `python -I tools/...inspect` (scratchpad) ra `keyResult overflow=SHRINK`; JSON vẫn parse. Sau build: mở popup Lịch sử một ván mở từ V554 ⇒ `keyR` 12 ký tự co nhỏ nằm trong ô, không đè `keyS`/`key` |
+
+Chỉ sửa **nguồn** prefab; chưa build (nhịp phát hành: gom vào lần build client kế tiếp). Số vá #66 tạm — lead xác nhận khi gộp (tránh đụng phiên song song).
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác

@@ -207,12 +207,12 @@ public sealed class SicboRoundStore(NpgsqlDataSource dataSource, PostgresLedger 
             $"""
             WITH clock AS (SELECT clock_timestamp() AS at)
             INSERT INTO game.sicbo_round (game_id, gn, min_stake, opens_at, betting_at, closes_at, reveals_at, settles_at, ends_at,
-                                          die1, die2, die3, bonus_gate, bonus_multiplier, result_key, md5)
+                                          die1, die2, die3, bonus_gate, bonus_multiplier, result_key, md5, key_r)
             SELECT $4, coalesce((SELECT max(p.gn) FROM game.sicbo_round AS p WHERE p.game_id = $4), 0) + 1, $5,
                    clock.at, clock.at + $6 * interval '1 millisecond', clock.at + $7 * interval '1 millisecond',
                    clock.at + $8 * interval '1 millisecond', clock.at + $9 * interval '1 millisecond',
                    clock.at + $10 * interval '1 millisecond',
-                   $11, $12, $13, $14, $15, $16, $17
+                   $11, $12, $13, $14, $15, $16, $17, $18
               FROM clock
              WHERE {HeldBy(null, "$1", "$2", "$3")}
                AND {GameSwitchStore.IsOpen("$4")}
@@ -245,6 +245,7 @@ public sealed class SicboRoundStore(NpgsqlDataSource dataSource, PostgresLedger 
             insert.Parameters.Add(NullableSmallint(draw.Bonus is { } multiplier ? (short)multiplier.Multiplier : null));
             insert.Parameters.Add(Text(draw.Key));
             insert.Parameters.Add(Text(draw.Md5));
+            insert.Parameters.Add(Text(draw.KeyR));
             if (await insert.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not long id)
             {
                 return null;
@@ -1314,12 +1315,12 @@ public sealed class SicboRoundStore(NpgsqlDataSource dataSource, PostgresLedger 
         """
         r.id, r.gn, r.status, r.min_stake, r.opens_at, r.betting_at, r.closes_at, r.reveals_at, r.settles_at, r.ends_at,
         r.closed_at, r.settled_at, r.voided_at, r.die1, r.die2, r.die3, r.bonus_gate, r.bonus_multiplier, r.result_key,
-        r.md5, r.steered
+        r.md5, r.steered, r.key_r
         """;
 
     private const string SelectRound = $"SELECT {RoundColumns} FROM game.sicbo_round AS r";
 
-    private const int RoundColumnCount = 21;
+    private const int RoundColumnCount = 22;
 
     private static async Task<SicboRoundRecord?> ReadRoundAsync(NpgsqlCommand command, CancellationToken cancellationToken)
     {
@@ -1343,7 +1344,7 @@ public sealed class SicboRoundStore(NpgsqlDataSource dataSource, PostgresLedger 
             MaybeAt(10),
             MaybeAt(11),
             MaybeAt(12),
-            new RoundDraw(dice, bonus, reader.GetString(18)),
+            new RoundDraw(dice, bonus, reader.GetString(21), reader.GetString(18)),
             reader.GetString(19),
             reader.GetBoolean(20));
     }

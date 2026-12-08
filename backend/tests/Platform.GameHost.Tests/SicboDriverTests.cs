@@ -53,7 +53,7 @@ public sealed class SicboDriverTests(PostgresFixture fixture)
 
         var next = await RoundAsync(world, r => r.Gn == round.Gn + 1);
         Assert.True(next.Times.Opens >= settled.Times.Ends, "the next round opened before the last one ended");
-        Assert.Equal(next.Draw.Md5, Commitment.Md5Of(next.Draw.Dice, next.Draw.Key));
+        Assert.Equal(next.Draw.Md5, Commitment.Md5Of(next.Draw.KeyR, next.Draw.Key));
     }
 
     [Fact]

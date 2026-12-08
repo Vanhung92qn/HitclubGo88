@@ -101,7 +101,7 @@ public sealed class SicboBotKnobsTests(PostgresFixture fixture)
             null,
             null,
             null,
-            new RoundDraw(new Dice(1, 2, 3), null, new string('a', Commitment.KeyLength)),
+            new RoundDraw(new Dice(1, 2, 3), null, new string('b', Commitment.KeyRLength), new string('a', Commitment.KeyLength)),
             Md5: string.Empty,
             Steered: false);
         room.Join(PlayerId, "player1", new PlayerBalances(PlayerId, 500_000_000, 1, 0, 1));

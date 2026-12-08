@@ -235,7 +235,7 @@ public sealed class SicboHistoryStoreTests(PostgresFixture fixture)
 
     private static string Key(char c) => new(c, Commitment.KeyLength);
 
-    private static RoundDraw Draw(Dice dice, RoundBonus? bonus, char key) => new(dice, bonus, Key(key));
+    private static RoundDraw Draw(Dice dice, RoundBonus? bonus, char key) => new(dice, bonus, new string(key, Commitment.KeyRLength), Key(key));
 
     [Fact]
     public async Task A_crowd_pool_is_never_a_top_winner()
@@ -325,12 +325,12 @@ public sealed class SicboHistoryStoreTests(PostgresFixture fixture)
         await using var command = db.Admin.CreateCommand(
             """
             INSERT INTO game.sicbo_round (game_id, gn, status, min_stake, opens_at, betting_at, closes_at, reveals_at, settles_at, ends_at,
-                                          closed_at, settled_at, voided_at, die1, die2, die3, bonus_gate, bonus_multiplier, result_key, md5)
+                                          closed_at, settled_at, voided_at, die1, die2, die3, bonus_gate, bonus_multiplier, result_key, md5, key_r)
             SELECT 407, $1, $2, 1000, t, t + interval '5 s', t + interval '37 s', t + interval '40 s', t + interval '50 s', t + interval '58 s',
                    CASE WHEN $2 = 1 THEN NULL ELSE t + interval '37 s' END,
                    CASE WHEN $2 = 3 THEN t + interval '50 s' END,
                    CASE WHEN $2 = 4 THEN t + interval '38 s' END,
-                   $4, $5, $6, $7, $8, $9, $10
+                   $4, $5, $6, $7, $8, $9, $10, $11
               FROM (SELECT $3::timestamptz AS t) AS v
             """);
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = gn });
@@ -343,6 +343,7 @@ public sealed class SicboHistoryStoreTests(PostgresFixture fixture)
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = draw.Bonus is { } multiplier ? (short)multiplier.Multiplier : DBNull.Value });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = draw.Key });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = draw.Md5 });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = draw.KeyR });
         Assert.Equal(1, await command.ExecuteNonQueryAsync(Ct));
     }
 }

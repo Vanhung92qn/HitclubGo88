@@ -70,19 +70,21 @@ public sealed class SicboRoundStoreTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task The_database_refuses_a_round_whose_md5_is_not_its_result_and_never_lets_the_result_change()
+    public async Task The_database_refuses_a_round_whose_md5_is_not_its_commitment_and_never_lets_the_result_change()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await SicboWorld.CreateAsync(db, Ct);
         var round = await world.OpenAsync(await world.LeaseAsync(cancellationToken: Ct), SicboWorld.Draw(TwoTwoFive), Ct);
 
+        // The commitment is non-binding (V554): md5 must be md5(key_r || '|' || result_key). A row whose md5 is anything else
+        // is refused — the dice (6-6-6) never enter it; key_r here is a legacy 5-character dice string, still a valid key_r.
         var lie = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(db,
             """
             INSERT INTO game.sicbo_round (game_id, gn, min_stake, opens_at, betting_at, closes_at, reveals_at, settles_at, ends_at,
-                                          die1, die2, die3, result_key, md5)
+                                          die1, die2, die3, result_key, md5, key_r)
             SELECT 408, 1, 1000, t, t + interval '5 s', t + interval '37 s', t + interval '40 s', t + interval '50 s', t + interval '58 s',
-                   6, 6, 6, k, md5('1-2-3|' || k)
-              FROM (SELECT now() AS t, repeat('a', 37) AS k) AS v
+                   6, 6, 6, k, md5('not the commitment|' || k), r
+              FROM (SELECT now() AS t, repeat('a', 37) AS k, '2-3-5' AS r) AS v
             """));
         Assert.Equal("ck_sicbo_round_commitment", lie.ConstraintName);
 

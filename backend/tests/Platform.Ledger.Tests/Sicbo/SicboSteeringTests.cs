@@ -390,7 +390,7 @@ public sealed class SicboSteeringTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task The_checks_keep_the_published_md5_opening_with_the_drawn_dice_and_a_steered_round_closed()
+    public async Task The_checks_keep_the_published_md5_opening_with_its_keyr_and_key_and_a_steered_round_closed()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await SicboWorld.CreateAsync(db, Ct);
@@ -398,9 +398,15 @@ public sealed class SicboSteeringTests(PostgresFixture fixture)
         var round = await world.BettingAsync(lease, SicboWorld.Draw(TwoThreeFive), Ct);
         var id = round.Id;
 
-        // As the owner, triggers off: only the CHECKs stand.
-        Assert.Equal("ck_sicbo_round_commitment", await OwnerRefusesAsync(db, $"UPDATE game.sicbo_round SET die1 = 6 WHERE id = {id}"));
-        Assert.Equal("ck_sicbo_round_commitment", await OwnerRefusesAsync(db, $"UPDATE game.sicbo_round SET status = 2, closed_at = now(), die1 = 6, steered = true, drawn_die1 = 1, drawn_die2 = 3, drawn_die3 = 5 WHERE id = {id}"));
+        // As the owner, triggers off: only the CHECKs stand. The commitment is NON-BINDING (V554): md5 binds to key_r and
+        // result_key, never to the dice — so changing a die passes the CHECK (the transition trigger, off here, is what keeps
+        // a round's result from moving). md5 ≠ md5(key_r || '|' || result_key) is refused, and a key_r of the wrong length is.
+        Assert.Null(await OwnerRefusesAsync(db, $"UPDATE game.sicbo_round SET die1 = 6 WHERE id = {id}"));
+        Assert.Equal("ck_sicbo_round_commitment", await OwnerRefusesAsync(db, $"UPDATE game.sicbo_round SET md5 = md5('x') WHERE id = {id}"));
+        Assert.Equal("ck_sicbo_round_commitment", await OwnerRefusesAsync(db, $"UPDATE game.sicbo_round SET key_r = 'cccccccccccc' WHERE id = {id}"));
+        Assert.Equal("ck_sicbo_round_key_r", await OwnerRefusesAsync(db, $"UPDATE game.sicbo_round SET key_r = 'ab', md5 = md5('ab|' || result_key) WHERE id = {id}"));
+
+        // drawn_* and steered stand as V300 wrote them.
         Assert.Equal("ck_sicbo_round_drawn", await OwnerRefusesAsync(db, $"UPDATE game.sicbo_round SET status = 2, closed_at = now(), steered = true WHERE id = {id}"));
         Assert.Equal("ck_sicbo_round_drawn", await OwnerRefusesAsync(db, $"UPDATE game.sicbo_round SET status = 2, closed_at = now(), drawn_die1 = 2, drawn_die2 = 3, drawn_die3 = 5 WHERE id = {id}"));
         Assert.Equal("ck_sicbo_round_drawn", await OwnerRefusesAsync(db, $"UPDATE game.sicbo_round SET status = 2, closed_at = now(), die1 = 6, steered = true, drawn_die1 = 2, drawn_die2 = 3, drawn_die3 = 5, drawn_bonus_gate = 3, drawn_bonus_multiplier = 2 WHERE id = {id}"));
