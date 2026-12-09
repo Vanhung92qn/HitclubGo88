@@ -92,6 +92,122 @@ public sealed class LoDeCompactionTests(PostgresFixture fixture)
     }
 
     /// <summary>
+    /// Lô Đề Nhanh's set results (game.lode_result_override, V133) go with their draws (V555): a batch counts and deletes them before
+    /// the draw their foreign key names, whatever their status. Before V555 the key refused the batch (23503), and from 2026-11-29 —
+    /// the night production's first set draw came under the 30 days — every run stopped at Lô Đề: the kinds after it were never
+    /// reached, and the run was left open. A set result of a draw that stays (its stream's newest) stays with it.
+    /// </summary>
+    [Fact]
+    public async Task Lo_De_set_results_go_with_their_draws_and_the_run_reaches_every_kind_after_it()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CompactionWorld.PlayAsync(db);
+        var lode = await LoDeWorld.CreateAsync(db, Ct);
+        var lease = await lode.LeaseAsync(cancellationToken: Ct);
+        var a = await lode.Players.PlayerAsync(100_000, Ct);
+
+        // As production's: a draw an operator set, applied at its close; a set result its draw's void left for the next close to
+        // cancel; and the stream's newest draw, set too: kept.
+        var set = await SettledAsync(lode, lease, 761, "60", LoDeWorld.Order(a, 0, DeDacBiet, 1_000, 1_000, "75"));
+        var voided = await lode.OpenAsync(lease, LoDeWorld.Plan(762, "60"), Ct);
+        Assert.True((await lode.Store.SellAsync(LoDeWorld.Order(a, voided.Id, Lo2, 1_000, 27_000, "22"), Ct)).IsSold);
+        Assert.True(await lode.Store.VoidAsync(lease, voided.Id, Ct));
+        var newest = await SettledAsync(lode, lease, 763, "60");
+        var applied = await SetResultAsync(db, set.Id, "status, applied_at", "2, clock_timestamp()");
+        var cancelled = await SetResultAsync(db, voided.Id, "status, reason", "3, 'Kỳ đã đóng khi lệnh chưa áp.'");
+        var kept = await SetResultAsync(db, newest.Id, "status, applied_at", "2, clock_timestamp()");
+        Assert.True(applied < cancelled && cancelled < kept);
+
+        var balances = await world.BalancesAsync();
+        var lifetimes = await world.LifetimesAsync();
+        await world.AgeAsync(Forty);
+
+        var summary = await world.Compactor().RunAsync("the tests", dryRun: false, Ct);
+
+        Assert.True(summary.Verdict == CompactionVerdict.Done, summary.Refusal ?? string.Join("; ", summary.After?.FirstBooksViolations ?? []));
+        var compacted = summary.Compacted.Single(kind => kind.ReferenceKind == LedgerReferenceKind.LoDeDraw);
+        Assert.Equal(2L, compacted.Rounds);
+        Assert.Equal(2L, compacted.RowsDeleted["game.lode_draw"]);
+        Assert.Equal(2L, compacted.RowsDeleted["game.lode_result_override"]);
+        Assert.Equal(2L, compacted.RowsDeleted["game.lode_ticket"]);
+        Assert.Equal(
+            string.Create(CultureInfo.InvariantCulture, $"{kept}:{newest.Id}"),
+            await db.ScalarAsync<string>("SELECT string_agg(id::text || ':' || draw_id::text, ',' ORDER BY id) FROM game.lode_result_override"));
+        Assert.Equal(
+            newest.Id.ToString(CultureInfo.InvariantCulture),
+            await db.ScalarAsync<string>("SELECT string_agg(id::text, ',' ORDER BY id) FROM game.lode_draw"));
+
+        // The run went past Lô Đề to the last kind and finished: the page's "died midway" has nothing to say of it.
+        Assert.Equal("live", summary.Compacted[^1].Game);
+        Assert.NotNull(summary.CompactedUntil);
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM ledger.compaction_run WHERE finished_at IS NULL"));
+        Assert.Equal(balances, await world.BalancesAsync());
+        Assert.Equal(lifetimes, await world.LifetimesAsync());
+        Assert.Empty(CompactionWorld.BooksViolations(await world.Reconciler().RunAsync(Ct)));
+    }
+
+    /// <summary>
+    /// V555 redefines ledger.compact_rounds as V509 does but for three edits, the set results': their count among kind 13's rows,
+    /// their draw_id in the delete, and the comment above it. Every migration is read in the order EF applies them; a later definition
+    /// of the function turns this red, and has to carry V509's kept pops and these edits on.
+    /// </summary>
+    [Fact]
+    public void The_compaction_function_is_V509_s_but_for_the_set_results()
+    {
+        var definitions = KeptJackpotPopTests.CompactRoundsDefinitions();
+        var newest = definitions[^1];
+        Assert.True(newest.Id == "20261209100000_CompactionLoDeSetResults", $"{newest.Id} defines ledger.compact_rounds after V555: carry the set results' edits into it, and teach this test.");
+        var before = definitions[^2];
+        Assert.Equal("20261125109000_KeptJackpotPops", before.Id);
+
+        var expected = KeptJackpotPopTests.FunctionOf(before.Sql, KeptJackpotPopTests.CompactRoundsDefinition);
+        (string Old, string New)[] edits =
+        [
+            ("                   'game.lode_ticket', (SELECT count(*) FROM game.lode_ticket AS x WHERE x.draw_id = ANY (p_round_ids)),\n" +
+             "                   'game.lode_draw',   asked)\n",
+             "                   'game.lode_result_override', (SELECT count(*) FROM game.lode_result_override AS x WHERE x.draw_id = ANY (p_round_ids)),\n" +
+             "                   'game.lode_ticket',          (SELECT count(*) FROM game.lode_ticket AS x WHERE x.draw_id = ANY (p_round_ids)),\n" +
+             "                   'game.lode_draw',            asked)\n"),
+            ("        -- A Lô Đề ticket names its draw by draw_id, ",
+             "        -- A Lô Đề ticket and set result (V555) name their draw by draw_id, "),
+            ("CASE game_table WHEN 'game.lode_ticket' THEN 'draw_id' WHEN ",
+             "CASE game_table WHEN 'game.lode_ticket' THEN 'draw_id' WHEN 'game.lode_result_override' THEN 'draw_id' WHEN "),
+        ];
+        foreach (var (old, @new) in edits)
+        {
+            Assert.Equal(1, CountOf(expected, old));
+            expected = expected.Replace(old, @new, StringComparison.Ordinal);
+        }
+
+        var actual = KeptJackpotPopTests.FunctionOf(newest.Sql, KeptJackpotPopTests.CompactRoundsDefinition);
+        var from = Enumerable.Range(0, Math.Min(expected.Length, actual.Length)).FirstOrDefault(i => expected[i] != actual[i], Math.Min(expected.Length, actual.Length));
+        Assert.True(
+            expected == actual,
+            $"V555's ledger.compact_rounds differs from V509's but for the set results, from character {from}: " +
+            $"\"{actual.Substring(from, Math.Min(80, actual.Length - from))}\" where V509 and the edits have \"{expected.Substring(from, Math.Min(80, expected.Length - from))}\". " +
+            "Never edit V555 once production has it: a change to the function goes in a migration after it, and this test learns it.");
+    }
+
+    private static int CountOf(string text, string part)
+    {
+        var count = 0;
+        for (var at = text.IndexOf(part, StringComparison.Ordinal); at >= 0; at = text.IndexOf(part, at + part.Length, StringComparison.Ordinal))
+        {
+            count++;
+        }
+
+        return count;
+    }
+
+    /// <summary>A set result of 303 for <paramref name="drawId"/>, ended as <paramref name="columns"/> say: its id.</summary>
+    private static async Task<long> SetResultAsync(TestDatabase db, long drawId, string columns, string values) =>
+        await db.ScalarAsync<long>(string.Create(CultureInfo.InvariantCulture, $"""
+            INSERT INTO game.lode_result_override (game_id, stream, draw_id, special, created_by, {columns})
+            SELECT d.game_id, d.stream, d.id, '12345', 'admin:owner01', {values} FROM game.lode_draw AS d WHERE d.id = {drawId}
+            RETURNING id
+            """));
+
+    /// <summary>
     /// Draw <paramref name="sequence"/> of <paramref name="stream"/>, its tickets sold (each order's draw id set here), closed on
     /// the 28 October sheet and settled. The orders keep their request ids: a test sends one again.
     /// </summary>

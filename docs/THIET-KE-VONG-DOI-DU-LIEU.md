@@ -1287,6 +1287,48 @@ script (khoá riêng, có hạn, không `docker stats`, chỉ tên tiến trình
 
 ---
 
+## 16. Sự cố: P7b dừng ở Lô Đề mỗi đêm từ 29/11 (V555, 09/12)
+
+Chủ thấy trên trang Bảo trì (09/12) hai cảnh báo đỏ: "Lần nén gần nhất hỏng (PostgresException 23503)" và "lượt nén … đã chết giữa
+chừng". Chủ duyệt sửa ngày 09/12.
+
+### 16.1 Nguyên nhân (log worker, DB prod chỉ đọc)
+
+- Lỗi: `update or delete on table "lode_draw" violates foreign key constraint "lode_result_override_draw_id_fkey"`.
+- `game.lode_result_override` (V133, lệnh set kết quả của Lô Đề Nhanh 303) có khoá ngoại tới kỳ. V131 đưa kỳ Lô Đề vào P7b cùng ngày
+  29/10, nhưng `ledger.compact_rounds` (V131 → … → V509) chưa bao giờ biết bảng này.
+- Prod có 3 lệnh set, đều đã áp: kỳ 1091 (29/10), 4801 (31/10), 74359 (02/12). Kỳ 1091 rơi vào cửa sổ 30 ngày ở lượt 29/11 04:31 VN
+  (cutoff `2026-10-29 17:00 UTC`). Từ đó **11 lượt liền** (`ledger.compaction_run` 6 → 16) hỏng ở đúng lô Lô Đề.
+- Soát cùng hình dạng: mọi khoá ngoại trên DB prod trỏ vào các bảng P7b xoá (54 khoá, `pg_constraint`). Chỉ khoá này là hàm nén
+  không xử lý.
+
+### 16.2 Ảnh hưởng
+
+- **Tiền không sai.** Mỗi lô là một giao dịch, lô Lô Đề lùi trọn. Đối soát sạch suốt 11 ngày.
+- Thứ tự `LedgerCompactor.Kinds`:
+  - 6 loại trước Lô Đề vẫn nén mỗi đêm: Tài Xỉu, Sicbo, game bài, Bầu Cua, Xóc Đĩa, Rồng Hổ. Thống kê ngày vẫn kết.
+  - 17 loại sau Lô Đề và các bàn bài đã đóng không được nén từ 29/11, nên dữ liệu chi tiết ở lại 41 ngày thay vì 30.
+- Lượt mở `ledger.compaction_run` rồi ném lỗi, không đóng. Trang đọc lượt mới nhất, nên thấy "đã chết giữa chừng". Lượt đầu tiên xong
+  sẽ xoá cảnh báo. Các dòng cũ còn mở là vô hại: `compacted_until` chỉ đọc `max` của lượt đã xong.
+
+### 16.3 Sửa (V555, mốc `20261209100000_CompactionLoDeSetResults`)
+
+- `ledger.compact_rounds` = bản V509 cộng ba chỗ sửa, mọi chỗ khác giữ nguyên:
+  - đếm `game.lode_result_override` theo `draw_id` trong hàng của loại 13;
+  - `draw_id` trong câu `DELETE` động;
+  - chú thích phía trên câu đó.
+- Lệnh set của kỳ bị nén bị xoá trước kỳ, trong cùng giao dịch của lô, ở mọi trạng thái. Cách này giống lệnh set Trên Dưới (V181) và
+  lệnh slot cc30 đã áp (V281). Lệnh set cũ hơn 30 ngày đi cùng chi tiết kỳ của nó.
+- `GRANT SELECT (draw_id), DELETE ON game.lode_result_override TO ledger_compactor`.
+- Câu đầu lấy khoá tư vấn của bộ nén như V509. **Deploy ngoài 04:30–05:00 VN.**
+- Lượt đầu sau deploy phải bù 11 ngày cho 17 loại, nên dài hơn thường lệ.
+- Test:
+  - `LoDeCompactionTests.Lo_De_set_results_go_with_their_draws_and_the_run_reaches_every_kind_after_it`: kỳ đặt, kỳ huỷ có lệnh, kỳ
+    mới nhất giữ lệnh; lượt nén đi tới loại cuối và đóng.
+  - `The_compaction_function_is_V509_s_but_for_the_set_results`: so V555 với V509 cộng ba chỗ sửa.
+  - Bài so của V509 (`KeptJackpotPopTests`) nay tìm V509 theo id, không đòi nó là định nghĩa cuối.
+- Đột biến: ghi ở `docs/NHAT-KY.md` (09/12).
+
 ## Phụ lục A. Lệnh đo (chạy lại được, chỉ đọc)
 
 ```bash

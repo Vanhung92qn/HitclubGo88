@@ -318,43 +318,51 @@ public sealed class KeptJackpotPopTests(PostgresFixture fixture)
     /// <summary>
     /// V509 redefines ledger.compact_rounds as the definition before it, but for its block of the kept pops. Every migration is read in
     /// the order EF applies them — by its id, which is not the order of the V numbers (V241 and V251 run before V231) — with the SQL it
-    /// sends, and the definitions found by their CREATE: the one before V509's is whichever that order puts there. A later migration
-    /// that defines the function again turns this red: the kept pops' block has to go with it, and this test learn it.
+    /// sends, and the definitions found by their CREATE: the one before V509's is whichever that order puts there. A later definition
+    /// carries the block on: its own test (V555's, LoDeCompactionTests) compares it with V509's.
     /// </summary>
     [Fact]
     public void The_compaction_function_is_the_one_before_it_but_for_the_kept_pops()
     {
-        var defining = new Regex(
-            @"CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+""?ledger""?\s*\.\s*""?compact_rounds""?\s*\(",
-            RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
-        var definitions = typeof(EmbeddedSql).Assembly.GetTypes()
-            .Where(type => type.IsSubclassOf(typeof(Migration)) && !type.IsAbstract)
-            .Select(type => (Id: type.GetCustomAttribute<MigrationAttribute>()?.Id, Type: type))
-            .Where(migration => migration.Id is not null)
-            .Select(migration => (Id: migration.Id!, Sql: SqlOf(migration.Type)))
-            .Where(migration => defining.IsMatch(migration.Sql))
-            .OrderBy(migration => migration.Id, StringComparer.Ordinal)
-            .ToList();
+        var defining = CompactRoundsDefinition;
+        var definitions = CompactRoundsDefinitions();
 
         // The scan sees the migrations: the first definition (V016) and the one this test was written against (V357) are among them.
         Assert.Contains(definitions, d => d.Id == "20261013120000_LedgerCompaction");
         Assert.Contains(definitions, d => d.Id == "20261112172000_LiveCompaction");
-        var newest = definitions[^1];
-        Assert.True(newest.Id == "20261125109000_KeptJackpotPops", $"{newest.Id} defines ledger.compact_rounds after V509: carry the kept pops' block into it, and teach this test.");
-        var before = definitions[^2];
+        var at = definitions.FindIndex(d => d.Id == "20261125109000_KeptJackpotPops");
+        Assert.True(at > 0);
+        var newest = definitions[at];
+        var before = definitions[at - 1];
 
         var block = new Regex(@"    -- pops kept \(V509\): begin\n.*?    -- pops kept \(V509\): end\n\n", RegexOptions.Singleline | RegexOptions.CultureInvariant);
         var function = FunctionOf(newest.Sql, defining);
         Assert.Single(block.Matches(function));
         var expected = FunctionOf(before.Sql, defining);
         var actual = block.Replace(function, string.Empty);
-        var at = Enumerable.Range(0, Math.Min(expected.Length, actual.Length)).FirstOrDefault(i => expected[i] != actual[i], Math.Min(expected.Length, actual.Length));
+        var from = Enumerable.Range(0, Math.Min(expected.Length, actual.Length)).FirstOrDefault(i => expected[i] != actual[i], Math.Min(expected.Length, actual.Length));
         Assert.True(
             expected == actual,
-            $"V509's ledger.compact_rounds differs from {before.Id}'s outside the kept pops' block, from character {at}: " +
-            $"\"{actual.Substring(at, Math.Min(80, actual.Length - at))}\" where {before.Id} has \"{expected.Substring(at, Math.Min(80, expected.Length - at))}\". " +
+            $"V509's ledger.compact_rounds differs from {before.Id}'s outside the kept pops' block, from character {from}: " +
+            $"\"{actual.Substring(from, Math.Min(80, actual.Length - from))}\" where {before.Id} has \"{expected.Substring(from, Math.Min(80, expected.Length - from))}\". " +
             "Never edit V509 once production has it: a change to the function goes in a migration after it, the block with it, and this test learns it.");
     }
+
+    /// <summary>A migration's CREATE of ledger.compact_rounds.</summary>
+    internal static readonly Regex CompactRoundsDefinition = new(
+        @"CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+""?ledger""?\s*\.\s*""?compact_rounds""?\s*\(",
+        RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
+    /// <summary>Every migration that defines ledger.compact_rounds, with the SQL it sends, in the order EF applies them (by id).</summary>
+    internal static List<(string Id, string Sql)> CompactRoundsDefinitions() =>
+        typeof(EmbeddedSql).Assembly.GetTypes()
+            .Where(type => type.IsSubclassOf(typeof(Migration)) && !type.IsAbstract)
+            .Select(type => (Id: type.GetCustomAttribute<MigrationAttribute>()?.Id, Type: type))
+            .Where(migration => migration.Id is not null)
+            .Select(migration => (Id: migration.Id!, Sql: SqlOf(migration.Type)))
+            .Where(migration => CompactRoundsDefinition.IsMatch(migration.Sql))
+            .OrderBy(migration => migration.Id, StringComparer.Ordinal)
+            .ToList();
 
     /// <summary>What a migration sends, as EF builds it: the SQL of its operations, one after the other.</summary>
     private static string SqlOf(Type type)
@@ -366,7 +374,7 @@ public sealed class KeptJackpotPopTests(PostgresFixture fixture)
     }
 
     /// <summary>A script's one definition of the function: from its CREATE to the end of its body.</summary>
-    private static string FunctionOf(string script, Regex defining)
+    internal static string FunctionOf(string script, Regex defining)
     {
         var start = Assert.Single(defining.Matches(script)).Index;
         var end = script.IndexOf("\n$$;\n", start, StringComparison.Ordinal);

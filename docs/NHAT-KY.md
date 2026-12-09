@@ -3,6 +3,49 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-09 — P7b dừng ở Lô Đề mỗi đêm từ 29/11: hàm nén chưa biết lệnh set kết quả 303 (V555)
+
+- **Việc:** chủ thấy hai cảnh báo đỏ trên trang Bảo trì: "lần nén gần nhất hỏng (PostgresException 23503)" và "lượt nén … đã chết
+  giữa chừng", rồi duyệt sửa.
+- **Nguyên nhân** (log worker và DB prod, chỉ đọc):
+  - Lỗi: `update or delete on table "lode_draw" violates foreign key constraint "lode_result_override_draw_id_fkey"`.
+  - `game.lode_result_override` (V133) có khoá ngoại tới kỳ, nhưng `ledger.compact_rounds` (V131 … V509) không xoá nó.
+  - Prod có 3 lệnh set đã áp: kỳ 1091 (29/10), 4801 (31/10), 74359 (02/12). Kỳ 1091 rơi vào cửa sổ 30 ngày ở lượt 29/11 04:31 VN, và
+    từ đó 11 lượt liền (`compaction_run` 6 → 16) hỏng đúng ở lô Lô Đề. Trang chỉ hiện 6 lần thử gần nhất, nên trông như "từ 04/12".
+  - Soát cùng hình dạng trên `pg_constraint` prod: 54 khoá ngoại trỏ vào các bảng P7b xoá, chỉ khoá này không được xử lý.
+- **Ảnh hưởng:**
+  - Tiền không sai: lô là một giao dịch, lùi trọn; đối soát sạch.
+  - 6 loại đứng trước Lô Đề vẫn nén mỗi đêm. 17 loại đứng sau và các bàn bài đã đóng không nén từ 29/11.
+  - Lượt mở `compaction_run` rồi ném lỗi nên không đóng; đó là cảnh báo "chết giữa chừng".
+- **Tệp chính:**
+  - `Persistence/Sql/V555_compaction_lode_set_results.sql` + migration `20261209100000_CompactionLoDeSetResults`. Hàm là bản V509 nguyên
+    văn cộng ba chỗ sửa: đếm `lode_result_override` theo `draw_id` trong hàng của loại 13, `draw_id` trong câu xoá động, và chú thích.
+    Có `GRANT SELECT (draw_id), DELETE` cho `ledger_compactor`, và khoá tư vấn của bộ nén như V509.
+  - `LoDeCompactionTests`:
+    - bài mới: kỳ đã đặt, kỳ huỷ còn lệnh huỷ, kỳ mới nhất giữ lệnh của nó; lượt đi tới loại cuối, đóng `compaction_run`, sổ và trọn
+      đời không đổi;
+    - bài so V555 với V509 cộng ba chỗ sửa.
+  - `KeptJackpotPopTests`: bài so V509 tìm V509 theo id, không đòi nó là định nghĩa cuối; tách hàm đọc định nghĩa dùng chung.
+  - `LiveMigrationTests`: thêm V554 (`SicboNonBindingCommit`, chưa có trong 6 danh sách ở 3ac0337a) và V555.
+  - Tài liệu: `THIET-KE-VONG-DOI-DU-LIEU.md` §16, `THIET-KE-P7B.md` (bảng Lô Đề).
+- **Nghiệp vụ đổi:** lệnh set kết quả 303 cũ hơn 30 ngày bị xoá cùng kỳ (mọi trạng thái), như lệnh set Trên Dưới (V181) và lệnh slot
+  cc30 đã áp (V281).
+- **Kiểm:** pg-test, build `--no-incremental` rồi `--no-build`.
+  - `LoDeCompactionTests` 3/3 và `KeptJackpotPopTests` 6/6 xanh.
+  - Sau khôi phục: 4 lớp (thêm `LiveMigrationTests`, `LedgerCompactionTests`) 44/44 xanh.
+- **Đột biến** (mỗi lần build lại từ đầu, khôi phục bằng ghi tệp mới, `cmp` trùng bản gốc):
+  - bỏ dòng đếm ⇒ ĐỎ `23503 … lode_result_override_draw_id_fkey` (đúng lỗi prod) + bài so hàm đỏ;
+  - bỏ `draw_id` trong câu xoá ⇒ ĐỎ `42703 column x.round_id does not exist` (3/3 bài);
+  - bỏ GRANT ⇒ ĐỎ `42501 permission denied for table lode_result_override`.
+- **Deploy:**
+  - Ngoài 04:30–05:00 VN: V555 lấy khoá bộ nén, có lượt nén đang chạy thì nhường.
+  - Lượt đầu sau deploy bù 11 ngày cho 17 loại, sẽ dài hơn thường lệ.
+  - Kiểm sau deploy: `report.compaction_attempt` có verdict 1 (Done) và `compaction_run` mới nhất có `finished_at`.
+- **Cạm bẫy:**
+  - Bài nén Lô Đề cũ không có lệnh set nào nên không bao giờ chạm khoá ngoại. Thêm bảng con có khoá ngoại tới bảng P7b xoá thì phải
+    thêm nó vào hàm nén trong cùng đợt.
+  - `origin/main` (45f88a34) chậm hơn prod 2 commit: V554 chỉ có trên `vps/main`. Nhánh này cắt từ 3ac0337a.
+
 ## 2026-12-08 — Sicbo Tài Phú (407): cam kết MD5 chuyển sang KHÔNG ràng buộc (Non-binding Commit, V554)
 
 - **Việc:** chủ dự án chốt (2026-12-08, LAB) tách chuỗi xúc xắc khỏi hash MD5 của Sicbo. Trước đây `md5 = md5("d1-d2-d3" || '|' || result_key)`:
