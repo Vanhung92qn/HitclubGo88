@@ -100,10 +100,9 @@ public sealed class SicboGatewayTests(PostgresFixture fixture)
         var dice = new Dice(faces[0], faces[1], faces[2]);
         var keyR = pse.Data["keyR"]!.GetValue<string>();
         var key = pse.Data["key"]!.GetValue<string>();
-        // The commitment is non-binding (V554): keyR is a random result code of its own length, not the dice "d1-d2-d3".
-        // The MD5 shown before the bets opens with keyR and key exactly as the client recomputes it — whatever the dice were.
-        Assert.True(Commitment.IsKeyR(keyR));
-        Assert.Equal(Commitment.KeyRLength, keyR.Length);
+        // The commitment is binding (the owner reverted V554): keyR is the dice as "d1-d2-d3", so the MD5 shown before the
+        // bets encodes the result. It opens with keyR and key exactly as the client recomputes it.
+        Assert.Equal(Commitment.KeyROf(dice), keyR);
         Assert.True(Commitment.IsKey(key));
         Assert.Equal(betting.Data["md5"]!.GetValue<string>(), Commitment.Md5Of(keyR, key));
 

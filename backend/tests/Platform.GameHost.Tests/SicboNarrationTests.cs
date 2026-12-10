@@ -80,12 +80,13 @@ public sealed class SicboNarrationTests
         Assert.Equal(round.Draw.Md5, View(round, SicboPhase.EndBetting).Md5);
         Assert.Null(View(round, SicboPhase.ShowResult).Md5);
 
-        // A round its close steered (V300) settles on other dice. The commitment is NON-BINDING since V554: the MD5 is of
-        // keyR and key (two random strings), not the dice, so steering keeps the drawn keyR and key — the steered draw's own
-        // MD5 is still the published one, and the view tells the round's column either way (the owner's Q4 of 2026-11-06).
+        // A round its close steered (V300) settles on other dice. The commitment is BINDING (the owner reverted V554): the MD5
+        // is of the dice, so a steered draw's OWN md5 — worked out from the dice it now has — differs from the published one.
+        // The view still tells the round's committed column, never a recomputation, so what the player was shown stands (the
+        // owner's Q4 of 2026-11-06) and recomputing it from the result reveals the steer.
         var published = round.Md5;
-        var steered = round with { Draw = new RoundDraw(new Dice(6, 6, 5), new RoundBonus(10, 88), round.Draw.KeyR, round.Draw.Key), Steered = true };
-        Assert.Equal(published, steered.Draw.Md5);
+        var steered = round with { Draw = new RoundDraw(new Dice(6, 6, 5), new RoundBonus(10, 88), Commitment.KeyROf(new Dice(6, 6, 5)), round.Draw.Key), Steered = true };
+        Assert.NotEqual(published, steered.Draw.Md5);
         Assert.Equal(published, View(steered, SicboPhase.Start).Md5);
         Assert.Equal(published, View(steered, SicboPhase.EndBetting).Md5);
         Assert.Null(View(steered, SicboPhase.ShowResult).Md5);
@@ -280,7 +281,8 @@ public sealed class SicboNarrationTests
 
     private static SicboRoundRecord Round(SicboRoundStatus status, long gn = 120, Dice? dice = null, RoundBonus? bonus = null)
     {
-        var draw = new RoundDraw(dice ?? new Dice(1, 2, 3), bonus, new string('b', Commitment.KeyRLength), new string('a', Commitment.KeyLength));
+        var rolled = dice ?? new Dice(1, 2, 3);
+        var draw = new RoundDraw(rolled, bonus, Commitment.KeyROf(rolled), new string('a', Commitment.KeyLength));
         return new(gn, gn, status, 1_000, Schedule.TimesFrom(Opens, bonus is not null), null, null, null, draw, draw.Md5, Steered: false);
     }
 

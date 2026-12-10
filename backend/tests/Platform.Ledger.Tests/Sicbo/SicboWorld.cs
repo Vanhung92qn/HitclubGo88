@@ -46,7 +46,7 @@ internal sealed class SicboWorld
     }
 
     public static RoundDraw Draw(Dice dice, RoundBonus? bonus = null) =>
-        new(dice, bonus, new string('b', Commitment.KeyRLength), new string('a', Commitment.KeyLength));
+        new(dice, bonus, Commitment.KeyROf(dice), new string('a', Commitment.KeyLength));
 
     public async Task<SicboLease> LeaseAsync(string host = "host-a", CancellationToken cancellationToken = default) =>
         await Store.TryAcquireLeaseAsync(host, Guid.NewGuid(), TimeSpan.FromMinutes(5), cancellationToken)

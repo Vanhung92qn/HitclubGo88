@@ -1981,7 +1981,9 @@ Chủ thấy 03/12: nhãn tên dealer trên video 305/306 hiện `agetogame://('
   **`e7421b8602050da8`** (12 object mới, 3,3 MB; trước là `647c7d3aa8c9f015` = `1794eebc`). Site thật: 8/8 tệp then chốt trùng từng byte bản
   build; `isManualMuted` trong hai bundle: bản cũ 0, bản mới 2. Client `main` tua nhanh lên `c274475d`, đã đẩy origin.
 
-## Sicbo Tài Phú (407) — vá client #66: nhãn `keyResult` của popup lịch sử co chữ (SHRINK) — **CHỜ GÓI: chưa build/phát hành** (2026-12-08)
+## Sicbo Tài Phú (407) — vá client #66: nhãn `keyResult` co chữ (SHRINK) — **HUỶ 2026-12-10: không cần** (2026-12-08)
+
+> **HUỶ 2026-12-10:** chủ dự án revert cam kết MD5 Sicbo về RÀNG BUỘC (bản gốc — xem `docs/NHAT-KY.md` 2026-12-10). `keyR` lại là xúc xắc `"d1-d2-d3"` (≤ 5 ký tự) nên không tràn ô ⇒ vá này **không cần**. **Không build, không đụng client** (client live vẫn là bản gốc). Việc sửa nguồn prefab overflow `NONE→SHRINK` (nếu đã làm) là vô hại cho keyR 5 ký tự — để nguyên hoặc hoàn nguyên ở lần build client kế. Đoạn dưới giữ làm lịch sử.
 
 Cam kết MD5 của Sicbo chuyển sang **không ràng buộc** (backend V554, docs/HOP-DONG-SICBO.md §8): `keyR` lúc có kết quả không còn là chuỗi xúc
 xắc `"d1-d2-d3"` (≤ 5 ký tự) mà là **mã kết quả ngẫu nhiên 12 ký tự**. Nhãn `keyResult` trong popup Lịch sử (`PopupHistory3979`) để overflow

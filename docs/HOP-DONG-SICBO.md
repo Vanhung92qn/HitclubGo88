@@ -320,17 +320,19 @@ nêu>"` (client tách `;`, bỏ qua commandId đã xử lý): client ở Idle_Mo
 `md5` gửi từ lúc mở cược (bàn); lúc có kết quả, `pse` mang `keyR`, `keyS`, `key`. Chuỗi người chơi chép để kiểm = `keyR + keyS + key`
 (MD5:126-130 [TỰ ĐỌC]). Client chỉ **nối ba ô rồi băm** — nó KHÔNG đọc xúc xắc ra từ `keyR`, nên giá trị của `keyR` do server chọn.
 
-**[LIVE] bản gốc nhà vận hành cũ (ràng buộc):** `keyR = "6-6-5"` (xúc xắc), `keyS = "|"`, `key` = 37 ký tự ngẫu nhiên lấy từ 85 ký tự in
-được (100/100 ván); `md5("6-6-5|_!S}qrp3$M-b82rXi3QDW]q)~[-h6[!5>~A,q") = 791dc0c83b728c29ba1a4e98e9a8b83a` = `md5` đã công bố — **đã kiểm**.
-Vì `keyR` là xúc xắc nên bản gốc BUỘC phải chốt xúc xắc trước khi mở cược.
+**Bản hiện tại = bản gốc nhà vận hành cũ (RÀNG BUỘC — chủ dự án revert V554 ngày 2026-12-10):** `keyR = "6-6-5"` (xúc xắc), `keyS = "|"`,
+`key` = 37 ký tự ngẫu nhiên lấy từ 85 ký tự in được (100/100 ván [LIVE]); `md5("6-6-5|_!S}qrp3$M-b82rXi3QDW]q)~[-h6[!5>~A,q") =
+791dc0c83b728c29ba1a4e98e9a8b83a` = `md5` đã công bố — **đã kiểm**. Vì `keyR` là xúc xắc nên `md5` **mã hoá kết quả**. Admin vẫn lái được
+kết quả lúc đóng ván (P8: set kết quả / auto thua, V300), nhưng `md5` công bố buộc vào xúc xắc lúc **MỞ**; khi có kết quả, `pse`/REST phát
+`keyR` dựng từ KẾT QUẢ hiện trên bàn (`Commitment.KeyROf(draw.Dice)`), nên người chơi tính `md5(keyR_kết_quả + "|" + key)` ra **KHÁC** `md5`
+đã công bố ⇒ **lái là lộ** (đúng hành vi gốc, chủ dự án chọn — khác V554 vốn giấu chỗ lệch này; docs/TINH-NANG-CHO-PHEP.md vẫn cho phép lái,
+chỉ không che). Nguồn: `Games.Sicbo.Commitment` (`KeyROf`, `Md5Of(keyR, key)`) + `RoundDraw` (`keyR = KeyROf(dice)` lúc mở).
 
-**Bản server mới — cam kết KHÔNG ràng buộc (Non-binding Commit, V554, chủ dự án chốt 2026-12-08, LAB):** `keyR` là một MÃ KẾT QUẢ NGẪU
-NHIÊN (12 ký tự của cùng 85 ký tự in được), KHÔNG mã hoá xúc xắc; `key` = 52 ký tự; `md5 = MD5(keyR + "|" + key)` (hex thường). Vì `md5`
-chỉ cam kết hai chuỗi ngẫu nhiên (không phải xúc xắc), admin **lái được kết quả lúc đóng ván** (P8: set kết quả / auto thua, V300) mà `md5`
-người chơi đã chép **vẫn mở đúng** — mục tiêu nghiên cứu hợp lệ (docs/TINH-NANG-CHO-PHEP.md). Ván mở TRƯỚC V554 giữ `keyR` dạng xúc xắc
-`"d1-d2-d3"` (≤ 5 ký tự) và `key` 37 ký tự (migration backfill `key_r` từ xúc xắc đã chốt), nên `md5` cũ vẫn mở. Nguồn: `Games.Sicbo.Commitment`
-+ `RoundDraw`; ràng buộc DB `ck_sicbo_round_commitment = md5(key_r || '|' || result_key)`, cột `game.sicbo_round.key_r` (V554). Nhãn label
-`keyResult` của popup lịch sử (`PopupHistory3979.prefab`) đổi overflow NONE→SHRINK (vá client) để `keyR` 12 ký tự không tràn ô — xem `docs/VA-CLIENT.md`.
+**Lược đồ V554 GIỮ NGUYÊN (không migration):** cột `game.sicbo_round.key_r` và ràng buộc `ck_sicbo_round_commitment = md5(key_r || '|' ||
+result_key)` vẫn đó. Một ván binding là ván có `key_r` = chuỗi xúc xắc (5 ký tự) + `key` 37 — ràng buộc chấp nhận (binding vì `key_r` mã hoá
+xúc xắc), INSERT vẫn ghi `key_r` nên không sập. Ván mở TRƯỚC V554 giữ `key_r` xúc xắc + `key` 37 (như bản gốc); ván mở 08–10/12 dưới V554 giữ
+`key_r` 12 ký tự ngẫu nhiên + `key` 52 — hai độ dài vẫn được chấp nhận (`IsKeyR ∈ {5,12}`, `IsKey ∈ {37,52}`) nên `md5` cũ của chúng vẫn mở. Vá
+client #66 (co nhãn cho keyR 12 ký tự) HUỶ — keyR về 5 ký tự, không cần (docs/VA-CLIENT.md).
 
 ## 9. Bảng cửa, tỷ lệ, trần cược
 

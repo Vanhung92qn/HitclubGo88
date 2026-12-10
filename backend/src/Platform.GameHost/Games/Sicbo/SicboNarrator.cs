@@ -382,7 +382,7 @@ internal sealed partial class SicboNarrator(
             SicboNarration.ResultType(draw.Dice),
             Gates.Winning(draw.Dice),
             draw.Bonus is { } bonus ? (bonus.GateId, bonus.Multiplier) : null,
-            draw.KeyR,
+            Commitment.KeyROf(draw.Dice),
             Commitment.Separator,
             draw.Key,
             view.BonusWins?.GetValueOrDefault(recipientId) ?? 0);

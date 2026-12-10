@@ -102,7 +102,7 @@ public sealed class SicboRestTests(PostgresFixture fixture)
         var token = identity.TokenOf(a);
 
         // Round 1: 2-2-5 with Tổng 9 ×10. A: Tài 10,000 (lost) and Tổng 9 2,000 (2,000 × 7 × 10 = 140,000). B: Xỉu 5,000 (10,000).
-        var first = await world.BettingAsync(lease, new RoundDraw(new Dice(2, 2, 5), new RoundBonus(TotalNine, 10), KeyR('a'), Key('a')), Ct);
+        var first = await world.BettingAsync(lease, new RoundDraw(new Dice(2, 2, 5), new RoundBonus(TotalNine, 10), Commitment.KeyROf(new Dice(2, 2, 5)), Key('a')), Ct);
         await world.BetAsync(first.Id, Ct, SicboWorld.Request(a, 1, (Tai, 10_000), (TotalNine, 2_000)), SicboWorld.Request(b, 1, (Xiu, 5_000)));
         await world.ShiftAsync(first.Id, TimeSpan.FromSeconds(32), Ct);
         Assert.True(await world.Store.CloseAsync(lease, first.Id, Ct));
@@ -111,7 +111,7 @@ public sealed class SicboRestTests(PostgresFixture fixture)
         await world.ShiftAsync(first.Id, TimeSpan.FromSeconds(30), Ct);
 
         // Round 2: 6-6-5, closed, its result phase just begun; nobody bet. Round 3 would be its follower: none yet.
-        var second = await world.BettingAsync(lease, new RoundDraw(new Dice(6, 6, 5), null, KeyR('k'), Key('k')), Ct);
+        var second = await world.BettingAsync(lease, new RoundDraw(new Dice(6, 6, 5), null, Commitment.KeyROf(new Dice(6, 6, 5)), Key('k')), Ct);
         await world.ShiftAsync(second.Id, TimeSpan.FromSeconds(32), Ct);
         Assert.True(await world.Store.CloseAsync(lease, second.Id, Ct));
         await world.ShiftAsync(second.Id, TimeSpan.FromSeconds(4), Ct);
@@ -123,10 +123,8 @@ public sealed class SicboRestTests(PostgresFixture fixture)
         Assert.Equal(
             Fill(
                 """
-                {"data":{"resultList":[{"gameNum":"#2","score":17,"resultType":3,"facesList":[6,6,5],"key":"@keyK@","keyR":"@keyRk@","keyS":"|","md5":"@md5Second@","prevBonusResults":[{"gate":44,"multiple":10}],"lastBonusCount":2,"timeMilli":@timeSecond@},{"gameNum":"#1","score":9,"resultType":4,"facesList":[2,2,5],"key":"@keyA@","keyR":"@keyRa@","keyS":"|","md5":"@md5First@","prevBonusResults":[{"gate":44,"multiple":10}],"lastBonusCount":1,"timeMilli":@timeFirst@}]}}
+                {"data":{"resultList":[{"gameNum":"#2","score":17,"resultType":3,"facesList":[6,6,5],"key":"@keyK@","keyR":"6-6-5","keyS":"|","md5":"@md5Second@","prevBonusResults":[{"gate":44,"multiple":10}],"lastBonusCount":2,"timeMilli":@timeSecond@},{"gameNum":"#1","score":9,"resultType":4,"facesList":[2,2,5],"key":"@keyA@","keyR":"2-2-5","keyS":"|","md5":"@md5First@","prevBonusResults":[{"gate":44,"multiple":10}],"lastBonusCount":1,"timeMilli":@timeFirst@}]}}
                 """,
-                ("keyRk", KeyR('k')),
-                ("keyRa", KeyR('a')),
                 ("keyK", Key('k')),
                 ("keyA", Key('a')),
                 ("md5Second", md5Second),
@@ -139,10 +137,9 @@ public sealed class SicboRestTests(PostgresFixture fixture)
         Assert.Equal(
             Fill(
                 """
-                {"data":{"resultList":[{"gameNum":"#1","timeMilli":@timeFirst@,"result":[{"facesList":["NHI","NHI","NGU"],"score":9,"resultType":4,"key":"@keyA@","keyR":"@keyRa@","keyS":"|","md5":"@md5First@","bonusResults":[{"gate":44,"multiple":10}]}],"items":[{"code":3,"value":10000,"gain":-10000},{"code":44,"value":2000,"gain":138000}],"gain":128000}],"totalPage":1,"curPage":1}}
+                {"data":{"resultList":[{"gameNum":"#1","timeMilli":@timeFirst@,"result":[{"facesList":["NHI","NHI","NGU"],"score":9,"resultType":4,"key":"@keyA@","keyR":"2-2-5","keyS":"|","md5":"@md5First@","bonusResults":[{"gate":44,"multiple":10}]}],"items":[{"code":3,"value":10000,"gain":-10000},{"code":44,"value":2000,"gain":138000}],"gain":128000}],"totalPage":1,"curPage":1}}
                 """,
                 ("timeFirst", timeFirst),
-                ("keyRa", KeyR('a')),
                 ("keyA", Key('a')),
                 ("md5First", md5First)),
             await GetAsync(client, token, "/cc30/history/getUserHistory?gameId=ktrng_3979&size=1&curPage=1"));
@@ -216,7 +213,7 @@ public sealed class SicboRestTests(PostgresFixture fixture)
         var token = identity.TokenOf(a);
 
         // A: Tài 10,000 (lost) and Tổng 9 2,000 ×10 (140,000): +128,000.
-        var first = await world.BettingAsync(lease, new RoundDraw(new Dice(2, 2, 5), new RoundBonus(TotalNine, 10), KeyR('a'), Key('a')), Ct);
+        var first = await world.BettingAsync(lease, new RoundDraw(new Dice(2, 2, 5), new RoundBonus(TotalNine, 10), Commitment.KeyROf(new Dice(2, 2, 5)), Key('a')), Ct);
         await world.BetAsync(first.Id, Ct, SicboWorld.Request(a, 1, (Tai, 10_000), (TotalNine, 2_000)));
         await world.ShiftAsync(first.Id, TimeSpan.FromSeconds(32), Ct);
         Assert.True(await world.Store.CloseAsync(lease, first.Id, Ct));
@@ -268,7 +265,7 @@ public sealed class SicboRestTests(PostgresFixture fixture)
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var a = await world.Players.PlayerAsync(1_000_000, Ct);
         var token = identity.TokenOf(a);
-        var first = await world.BettingAsync(lease, new RoundDraw(new Dice(2, 2, 5), new RoundBonus(TotalNine, 10), KeyR('a'), Key('a')), Ct);
+        var first = await world.BettingAsync(lease, new RoundDraw(new Dice(2, 2, 5), new RoundBonus(TotalNine, 10), Commitment.KeyROf(new Dice(2, 2, 5)), Key('a')), Ct);
         await world.BetAsync(first.Id, Ct, SicboWorld.Request(a, 1, (Tai, 10_000), (TotalNine, 2_000)));
         await world.ShiftAsync(first.Id, TimeSpan.FromSeconds(32), Ct);
         Assert.True(await world.Store.CloseAsync(lease, first.Id, Ct));
@@ -375,9 +372,6 @@ public sealed class SicboRestTests(PostgresFixture fixture)
     private const string LoginPath = "/cc30/auth/token/login";
 
     private static string Key(char c) => new(c, Commitment.KeyLength);
-
-    /// <summary>A keyR of the length a round opened since V554 draws (the random result code the player sees).</summary>
-    private static string KeyR(char c) => new(c, Commitment.KeyRLength);
 
     /// <summary>The crowd names' split for <paramref name="reserve"/> names with Sicbo's top racing twenty a day; none when 0.</summary>
     private static Dictionary<string, string?> CrowdRacers(int reserve) => reserve <= 0

@@ -235,7 +235,7 @@ public sealed class SicboHistoryStoreTests(PostgresFixture fixture)
 
     private static string Key(char c) => new(c, Commitment.KeyLength);
 
-    private static RoundDraw Draw(Dice dice, RoundBonus? bonus, char key) => new(dice, bonus, new string(key, Commitment.KeyRLength), Key(key));
+    private static RoundDraw Draw(Dice dice, RoundBonus? bonus, char key) => new(dice, bonus, Commitment.KeyROf(dice), Key(key));
 
     [Fact]
     public async Task A_crowd_pool_is_never_a_top_winner()

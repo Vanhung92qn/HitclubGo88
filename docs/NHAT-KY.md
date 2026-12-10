@@ -3,6 +3,39 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-10 — Sicbo: revert cam kết MD5 về RÀNG BUỘC (bản gốc), bỏ non-binding V554
+
+- **Việc:** chủ dự án yêu cầu quay lại cam kết MD5 Sicbo "chuẩn như ban đầu": MD5 **mã hoá xúc xắc** (keyR = `"d1-d2-d3"`),
+  nên lái kết quả lúc đóng ⇒ người chơi tính lại MD5 từ kết quả hiện trên bàn thấy **lệch** (lái là lộ). Đây là bỏ tính năng
+  "giấu lái" mà V554 (08/12) thêm; chủ chấp nhận lái lộ (sandbox xu ảo, chỉ chủ chơi — `docs/TINH-NANG-CHO-PHEP.md`).
+- **Cách làm — "Strategy B", KHÔNG migration (lược đồ V554 GIỮ NGUYÊN):**
+  - `git revert` trần của V554 sẽ **hỏng INSERT prod** (`key_r NOT NULL` do V554 thêm) và lùi lược đồ phải xử 44.753 ván trộn
+    hai bản — vô ích.
+  - Lược đồ V554 là bản tổng quát đã chấp nhận ván binding: `CHECK md5 = md5(key_r || '|' || result_key)`, `key_r ∈ {5,12}`,
+    `result_key ∈ {37,52}`. Chỉ đổi **C#** để `key_r` mang lại chuỗi xúc xắc (5 ký tự) + key 37 ký tự ⇒ binding sống lại,
+    prod INSERT vẫn chạy, 44.753 ván cũ (keyR 12 / key 52) vẫn đọc và vẫn mở đúng giá trị người chơi đã sao.
+- **Lái là lộ ở tầng dây:** người kể / REST phát `Commitment.KeyROf(draw.Dice)` dựng từ **xúc xắc kết quả hiện tại**; MD5 công
+  bố gắn với **xúc xắc lúc mở** (`key_r` đã lưu, bất biến) ⇒ ván bị lái: `md5(xúc xắc kết quả | key) ≠ md5 công bố`.
+  `RoundDraw.Md5` vẫn `Md5Of(KeyR, Key)` (không đổi) để đọc lại ván đã lưu nhất quán; chỗ "lệch" nằm ở dây, không ở `RoundDraw.Md5`.
+- **Tệp chính:**
+  - `Games.Sicbo/RoundDraw.cs`: `Draw()` trả `KeyROf(dice)` thay keyR ngẫu nhiên; `KeyROf` khôi phục; hằng `KeyLength 37` /
+    `KeyRLength 5` + `V554KeyLength 52` / `V554KeyRLength 12`; `IsKey ∈ {37,52}`, `IsKeyR ∈ {5,12}`.
+  - `Platform.GameHost/Games/Sicbo/SicboNarrator.cs`, `SicboRest.cs` (2 chỗ): phát `Commitment.KeyROf(draw.Dice)` thay `draw.KeyR`.
+  - KHÔNG đổi: `SicboRoundStore`/`SicboHistoryStore` (vẫn đọc/ghi `key_r`), SQL V554 + migration, `SicboResultAdminTests`
+    (INSERT `key_r='2-3-5'` vốn binding-shaped).
+  - Tài liệu: `HOP-DONG-SICBO.md` §8, `VA-CLIENT.md` (vá #66 **HUỶ** — keyR ≤ 5 ký tự, không tràn, **không build/không sửa client**),
+    `CLAUDE.md` (thuật ngữ).
+- **Kiểm bằng hiện vật (PostgreSQL 18 thật, cổng 55433, `PLATFORM_REQUIRE_DATABASE=1`):** 244/244, 0 failed, 0 skipped —
+  Ledger `Platform.Ledger.Tests.Sicbo` 49/49 (gồm RoundStore CHECK lược đồ + Steering backfill V554 vẫn đúng),
+  `SicboReconciliationTests` 8/8, GameHost `SicboGateway`+`SicboRest`+`SicboNarration` 42/42, Identity `SicboResultAdmin` 4/4,
+  `Games.Sicbo.Tests` 141/141.
+  - **Đột biến** (keyR ngẫu nhiên lại ở `Draw()` = tái tạo đúng lỗi non-binding): `RoundDrawTests` ĐỎ 2/10
+    (`A_drawn_keyr_is_the_dice_so_the_commitment_binds_to_them` …). Khôi phục + build `--no-incremental` ⇒ XANH 10/10.
+- **Đánh đổi / cạm bẫy:**
+  - Lái kết quả giờ **phát hiện được** (chủ chấp nhận) — khác V554.
+  - Chỉ **backend**; client sống không đụng (keyR gốc ≤ 5 ký tự, không tràn như lo ngại của vá #66).
+  - Ván V554 (08–10/12, keyR 12 / key 52) vẫn đọc và mở được nhờ `IsKey`/`IsKeyR` nhận cả hai cỡ.
+
 ## 2026-12-09 — P7b dừng ở Lô Đề mỗi đêm từ 29/11: hàm nén chưa biết lệnh set kết quả 303 (V555)
 
 - **Việc:** chủ thấy hai cảnh báo đỏ trên trang Bảo trì: "lần nén gần nhất hỏng (PostgresException 23503)" và "lượt nén … đã chết
