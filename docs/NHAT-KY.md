@@ -46,8 +46,18 @@ Mục mới nhất ở trên cùng.
     - m2 ping trước khi xét ⇒ bài "lượt không xét được không ping" đỏ;
     - m3 bỏ chống lặp (đã báo thì báo lại mỗi lượt) ⇒ bài đầu–cuối đỏ;
     - m4 nới `ck_ops_bot_enabled` (bỏ điều kiện chat) ⇒ bài vai và quyền đỏ.
-- **Sau deploy (chủ làm; chủ chưa duyệt deploy):** token và mật khẩu healthchecks.io đã gửi qua chat, nên: @BotFather `/revoke` ⇒ dán
+- **Sau deploy (chủ làm):** token và mật khẩu healthchecks.io đã gửi qua chat, nên: @BotFather `/revoke` ⇒ dán
   token mới ở trang; đổi mật khẩu healthchecks.io; tạo check `platform-worker` (Period 1 phút, Grace 5 phút) ⇒ dán URL ping.
+- **Deploy (lead, 2026-12-12 01:01 VN):** chủ duyệt "Duyệt deploy bỏ CI" ⇒ gộp ff vào `main` (`f086c1c5`), build solution 0/0,
+  Architecture 83/83, Platform.Admin.Tests 39/39; `tools/vps.sh deploy --without-staging --without-ci` exit 0. Dựng lại migrator, api,
+  worker, admin, gamehost (đổi blue → green, vì `Platform.Infrastructure` đổi). Kiểm hiện vật trên prod:
+  - `/health/version` trả `f086c1c5`; game-probe PASS 60 game;
+  - `__EFMigrationsHistory` có `20261211100000_OpsAlerts`; ba bảng `report.ops_*` có mặt; `report.ops_bot` một dòng, tắt, chưa token,
+    chưa chat; `report.ops_alert` 0 dòng;
+  - vai `ops_alert_admin` NOLOGIN, không superuser, 0 thành viên cả hai chiều; 8 hàm `report.admin_*ops*` thuộc vai đó, SECURITY DEFINER;
+  - worker log "The operations bot took its lock"; 13 game Live có kết quả trong phút cuối (các feed nối lại một lần lúc 18:02 UTC,
+    ngay sau khi worker khởi động, rồi chạy bình thường);
+  - `GET https://admin.varder4.online/api/admin/ops-alerts` chưa đăng nhập ⇒ 401 (đường có, có khoá).
 
 ## 2026-12-11 — V555 trên prod: P7b chạy trọn lại; runbook tạm dừng Tài Xỉu sửa câu sai (B0)
 
