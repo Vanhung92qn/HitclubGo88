@@ -1331,6 +1331,48 @@ chừng". Chủ duyệt sửa ngày 09/12.
   - Bài so của V509 (`KeptJackpotPopTests`) nay tìm V509 theo id, không đòi nó là định nghĩa cuối.
 - Đột biến: ghi ở `docs/NHAT-KY.md` (09/12).
 
+### 16.4 Chốt kiểm: mọi khoá ngoại trỏ vào bảng P7b xoá (B2, 12/12)
+
+V555 chỉ vá đúng một khoá. Một khoá thêm sau này sẽ lặp lại sự cố, và chỉ lộ ra trên prod khi dòng của nó già quá 30 ngày.
+`CompactionForeignKeyTests` (Platform.Ledger.Tests) bắt chuyện đó ngay lúc chạy test. Đây chỉ là test: không migration, không đổi mã chạy.
+
+**Test đọc gì** (trên DB test đã migrate đủ):
+- Khoá ngoại: lấy từ `pg_constraint`, bỏ bản sao của partition.
+- Lệnh xoá: lấy từ định nghĩa hàm mà DB đang giữ (`pg_get_functiondef`).
+  - `ledger.compact_rounds`, theo từng loại lô:
+    - bảng con: theo danh sách `jsonb_build_object … INTO game_rows`, xoá theo thứ tự `CASE` của vòng lặp;
+    - sau đó các câu tĩnh: bút toán, giao dịch, ký quỹ;
+    - cuối cùng là bảng ván (bảng nằm trong danh sách `CONTINUE` của vòng lặp).
+  - `ledger.compact_card_tables`: một lô, xoá theo thứ tự câu lệnh.
+
+**Luật cho mỗi khoá** trỏ vào một bảng mà hàm nén xoá:
+- Ở mọi loại lô xoá bảng được trỏ, bảng chứa khoá phải bị xoá **trong cùng lô và trước** bảng được trỏ.
+  - Hai bảng cùng hạng trong vòng lặp nghĩa là không có thứ tự giữa chúng, nên tính là đỏ.
+  - Khoá trỏ vào chính bảng của nó thì bỏ qua: một câu xoá cả hai đầu.
+- Nếu không, khoá phải nằm trong danh sách `Kept`, kèm một điều kiện đọc được từ thân hàm. Điều kiện mất thì đỏ. Hiện có hai khoá:
+  - `card_report_table_id_fkey`: `compactable_card_tables` không bao giờ chọn bàn có báo cáo (V506, luật 5).
+  - `compaction_account_account_id_fkey`: dòng tổng của lô không ghi đúng các ký quỹ mà lô xoá; `compact_card_tables` không xoá
+    tài khoản nào.
+- `ON DELETE CASCADE / SET NULL / SET DEFAULT` không được tính là đã xử lý: P7b đếm mọi dòng nó xoá và không sửa dòng nào.
+
+**Chốt "đã nhìn thấy dữ liệu":**
+- Phải thấy ít nhất 54 khoá. Trên schema tới V556, test thấy 80: số 54 ở §16.1 chỉ đếm khoá trỏ vào bảng ván, giao dịch và tài khoản,
+  còn test đếm cả khoá giữa các bảng con.
+- Phải thấy đủ 10 khoá biết trước, mỗi dạng một khoá.
+- Phần đọc hàm phải thấy vòng lặp, `CASE`, ít nhất 20 loại lô, và lô Lô Đề có vé.
+
+**Ba bài:**
+- `Every_foreign_key_into_what_P7b_deletes_is_handled`: áp luật trên cho DB hiện tại.
+- `The_definition_before_V555_is_caught_by_the_key_it_forgot`: đưa định nghĩa V509 (đọc từ migration) vào bộ kiểm. Kết quả phải là
+  đúng một khoá đỏ, `lode_result_override_draw_id_fkey`.
+- `A_child_deleted_after_its_parent_and_a_kept_key_without_its_keeper_are_caught`:
+  - cho `game.banca_kill` xoá sau `game.banca_bullet` thì đỏ `fk_banca_kill_bullet`;
+  - bỏ điều kiện giữ bàn có báo cáo thì đỏ `card_report_table_id_fkey`.
+
+**Khi test đỏ vì một khoá mới**, có hai cách:
+- Xoá bảng chứa khoá trong đúng loại lô, trước bảng được trỏ. V555 làm đúng như vậy với lệnh set Lô Đề.
+- Nếu dòng của bảng đó không bao giờ đi cùng một lô: thêm khoá vào `Kept`, kèm điều kiện kiểm được trên thân hàm và lý do.
+
 ---
 
 ## 17. Cảnh báo đẩy: bot Telegram vận hành + healthchecks.io (B1, V556, 11/12)

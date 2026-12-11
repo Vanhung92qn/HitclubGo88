@@ -3,6 +3,42 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-12 — Chốt kiểm khoá ngoại của P7b (B2, chỉ test)
+
+- **Việc:** B2 của kế hoạch nâng vận hành. Chủ trả "Duyệt" ngày 12/12 cho các mục còn lại (B11, B12 vẫn để sau); mỗi mục một nhánh,
+  gộp và deploy riêng. Chỉ thêm test: không migration, không đổi mã chạy. Thiết kế: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §16.4.
+- **Vì sao:** sự cố §16 (P7b dừng ở Lô Đề 11 đêm) do một khoá ngoại mà hàm nén không biết. Lúc làm V555, việc soát khoá ngoại là soát
+  tay. Một khoá thêm sau này sẽ lặp lại sự cố, và chỉ lộ ra trên prod khi dòng của nó già quá 30 ngày.
+- **Tệp:** `backend/tests/Platform.Ledger.Tests/Compaction/CompactionForeignKeyTests.cs` (3 bài).
+- **Luật:**
+  - Test đọc khoá ngoại từ `pg_constraint` và đọc lệnh xoá từ định nghĩa hàm `ledger.compact_rounds` và `ledger.compact_card_tables`
+    mà DB đang giữ.
+  - Ở mọi loại lô xoá bảng được trỏ, bảng chứa khoá phải bị xoá cùng lô và **trước** bảng được trỏ. Hai bảng cùng hạng trong vòng lặp
+    nghĩa là không có thứ tự, nên tính là đỏ.
+  - Không thoả điều trên thì khoá phải nằm trong danh sách `Kept`, kèm một điều kiện kiểm được trên thân hàm.
+- **Cạm bẫy và đánh đổi:**
+  - Thân hàm được đọc bằng regex: danh sách `jsonb_build_object … INTO game_rows`, `CASE` thứ tự của vòng lặp, danh sách `CONTINUE`,
+    các câu `DELETE FROM` tĩnh. Ai viết lại hàm theo dạng khác thì phần đọc đỏ chứ không xanh giả: có kiểm vòng lặp, `CASE`, ≥ 20 loại
+    lô, lô Lô Đề phải có vé.
+  - Khoá `ON DELETE CASCADE / SET NULL / SET DEFAULT` không được tính là đã xử lý, vì P7b đếm từng dòng nó xoá (`rows_deleted`) và không
+    sửa dòng nào. Khoá như vậy phải ghi vào `Kept` kèm lý do.
+  - Có hai khoá được giữ có chủ đích:
+    - `card_report_table_id_fkey`: bàn có báo cáo không bao giờ được chọn để nén;
+    - `compaction_account_account_id_fkey`: dòng tổng của lô không ghi các ký quỹ mà lô xoá.
+
+    Điều kiện giữ được đọc từ thân hàm; điều kiện mất thì test đỏ.
+  - Số 54 ở §16.1 chỉ đếm khoá trỏ vào bảng ván, giao dịch và tài khoản. Test thấy 80 khoá, vì đếm cả khoá giữa các bảng con với nhau.
+- **Kiểm bằng hiện vật** (pg-test cổng 55433, `PLATFORM_REQUIRE_DATABASE=1`):
+  - `CompactionForeignKeyTests` 3/3 xanh (build `--no-incremental` rồi chạy `--no-build`).
+  - Bài phủ định cố định:
+    - đưa định nghĩa V509 vào: đỏ đúng một khoá, `lode_result_override_draw_id_fkey`;
+    - cho `game.banca_kill` xoá sau `game.banca_bullet`: đỏ `fk_banca_kill_bullet`;
+    - bỏ điều kiện giữ bàn có báo cáo: đỏ `card_report_table_id_fkey`.
+  - **Đột biến tay:** làm bộ quét khoá mù (`contype = 'x'`): cả 3 bài đỏ, bài chính báo "the scan saw 0 keys…". Khôi phục bằng sed
+    (ghi tệp mới), build `--no-incremental`: xanh 3/3.
+- **Sửa kèm:** mục B1 bên dưới ghi sai "ổ 80 % ⇒ cảnh báo ngay khi bật". Trang xét ổ sau khi trừ build cache: 44 %, dưới ngưỡng 70 %.
+  Ổ thật 79 %, dưới ngưỡng khẩn 90 %. Đã sửa câu đó, và ghi vào mục B1 kết quả kiểm sau deploy.
+
 ## 2026-12-11 — Cảnh báo đẩy: bot Telegram vận hành riêng + healthchecks.io (B1, V556)
 
 - **Việc:** B1 của kế hoạch nâng vận hành (chủ duyệt 11/12). Mặc định đã lấy vì chủ chỉ trả lời "DUYỆT": chú ý không chuông 23:00–07:00
@@ -32,7 +68,8 @@ Mục mới nhất ở trên cùng.
   - **Bí mật**: niêm theo mục đích (`SealedSecrets`), HttpClient không logger, mã gắn chỉ lưu SHA-256, `ToString` của các bản ghi
     request ẩn nội dung, log chỉ ghi loại lỗi.
   - Bot đang tắt thì cảnh báo hết đi lặng lẽ, không có tin "đã hết" (ghi ở §17.8).
-  - Ổ đĩa prod đang 80 %: cảnh báo "disk" (chú ý) sẽ có ngay khi bật.
+  - Ổ đĩa prod (báo cáo máy 11/12): 79 % ổ thật, 44 % sau khi trừ build cache lấy lại được — dưới cả hai ngưỡng (chú ý: > 70 % sau khi
+    trừ cache; khẩn: ổ thật > 90 %) ⇒ bật bot lúc này chưa có cảnh báo ổ. (Sửa 12/12: bản đầu ghi sai "80 % ⇒ cảnh báo ngay khi bật".)
 - **Kiểm bằng hiện vật** (pg-test cổng 55433, `PLATFORM_REQUIRE_DATABASE=1`, build `--no-incremental` rồi `--no-build`):
   - thuần: `OpsAlertPolicyTests` + `OpsAlertWordsTests` 38/38;
   - PG thật + Bot API giả + healthchecks.io giả (máy chủ HTTP cục bộ): `OpsAlertServiceTests` 7/7, `OpsAlertAdminTests` 4/4,
@@ -58,6 +95,9 @@ Mục mới nhất ở trên cùng.
   - worker log "The operations bot took its lock"; 13 game Live có kết quả trong phút cuối (các feed nối lại một lần lúc 18:02 UTC,
     ngay sau khi worker khởi động, rồi chạy bình thường);
   - `GET https://admin.varder4.online/api/admin/ops-alerts` chưa đăng nhập ⇒ 401 (đường có, có khoá).
+  - Làn kiểm thêm (01:08 VN, chỉ đọc): worker giành khoá 18:01:15 UTC, 40 phút sau vẫn 0 dòng "A turn of the operations bot failed";
+    `report.ops_alert` 0 dòng vì hai trang đều sạch, không phải lượt bỏ sót: lượt xét lưu mọi cảnh báo thấy được kể cả khi bot tắt
+    (`SaveRoundAsync`). Báo cáo máy gần nhất 44,1 % sau khi trừ cache, mẫu máy về đủ 10/10 phút.
 
 ## 2026-12-11 — V555 trên prod: P7b chạy trọn lại; runbook tạm dừng Tài Xỉu sửa câu sai (B0)
 
