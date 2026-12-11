@@ -24,7 +24,8 @@ public sealed partial class ReconciliationTimingTests(PostgresFixture fixture)
 
     /// <summary>What the run times besides its checks: the counts it opens with, and the notices it ends with.</summary>
     private static readonly string[] NotChecks = ["counts", "ClosedSwitchSql", "OrphanEscrowNoticeSql", "Cc30SlotWaitingNoticeSql", "SlotDayMissingNoticeSql", "BanCaIdleNoticeSql",
-                                                     "MoneyAdjustmentWaitingNoticeSql", "CollectSunwinAndTheRulesApartAsync", "CollectJackpotNotStartedAsync"];
+                                                     "MoneyAdjustmentWaitingNoticeSql", "CollectSunwinAndTheRulesApartAsync", "CollectJackpotNotStartedAsync",
+                                                     "LivestreamBetsAfterARefundedResultNoticeSql", "LivestreamBetsAfterTheLockNoticeSql"];
 
     [Fact]
     public async Task A_run_times_each_check_once_then_names_its_slowest_and_what_its_statements_were_allowed()

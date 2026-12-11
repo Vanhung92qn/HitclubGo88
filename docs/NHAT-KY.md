@@ -3,6 +3,18 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-12 — Lead: `ReconciliationTimingTests` xanh lại (đỏ sẵn trên main từ relay 141818ad)
+
+- **Việc:** bài đếm "mỗi phép kiểm được đo giờ đúng một lần" so danh sách dòng giờ của lượt đối soát với `ReconciliationCheck`
+  cộng danh sách `NotChecks` (câu thông báo, không phải phép kiểm). Relay bước 2–4 (`141818ad`) thêm hai câu thông báo
+  `LivestreamBetsAfterARefundedResultNoticeSql` và `LivestreamBetsAfterTheLockNoticeSql` mà không thêm vào `NotChecks` ⇒ bài đỏ
+  từ đó. Làn "Vòng đời dữ liệu" phát hiện khi chạy B3; lead sửa.
+- **Tệp:** `backend/tests/Platform.Ledger.Tests/Reconciliation/ReconciliationTimingTests.cs` (thêm 2 tên). Không đổi mã chạy.
+- **Kiểm:** trước sửa đỏ đúng chỗ (Expected `LivestreamBetsTakenWhileOpen`, Actual `LivestreamBetsAfterARefundedResultNoticeSql`);
+  sau sửa, build `--no-incremental` rồi `--no-build`: 4/4 xanh (pg-test 55433).
+- **Bài học:** CI main đỏ có hệ thống nên bài đỏ thật này lẫn vào bài chập chờn suốt 2 tuần. Gộp làn chạm `LedgerReconciler*`
+  thì chạy lớp này.
+
 ## 2026-12-12 — P7b: một loại ván hỏng không còn chặn cả lượt nén (B3, V557)
 
 - **Việc:** B3 của kế hoạch nâng vận hành (chủ duyệt 12/12, dùng cách sửa này thay cho "DonePartly" của bản casino). Thiết kế:
