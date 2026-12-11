@@ -1,18 +1,22 @@
 // Persistent HITCLUB (or B52) session keeper. The brief cron relogin only RE-PUSHES the stored token; it never rotates it
 // (verified: a reload leaves the token unchanged), so the token dies at its server-side TTL and the feed goes dark until a
-// human captcha login. This instead keeps ONE browser open on v.hitclub.dealer 24/7 with the seeded token, so the client's own
-// heartbeats (verifytoken / lobby) keep the session alive (sliding TTL), and re-pushes the current token to the monitor every
-// couple of minutes. A persistent profile (userDataDir) ages the browser so a later credential re-login has a chance past
-// reCAPTCHA. If the token ever stops verifying (inject 401), HITCLUB killed the session (TTL hit or a backend rotation) and a
-// human re-login is still required — the keeper logs that and keeps trying so it recovers the moment a fresh token is seeded.
+// human captcha login. This instead keeps ONE browser open on the live domain 24/7 with a FULL localStorage seed (the matched
+// user_token + fingerprint + crypto keys captured from a real logged-in profile), so the client's own auto-login + verify
+// heartbeats keep the session alive (sliding TTL) AND roll the token themselves; the keeper re-pushes the current (rolled)
+// token to the monitor every couple of minutes. A persistent profile (userDataDir) ages the browser and carries the rolled
+// token across restarts. The FULL seed is applied seed-IF-ABSENT so a later-rolled token is never clobbered. If the token
+// ever stops verifying (inject 401), the session died server-side; the keeper logs it and, if a human seeds a fresh token,
+// adopts it in-page without waiting for the age cap.
 //
-// Env: HIT_URL, HIT_SEED, INJECT_URL, WS_PROXY (socks5://u:p@h:p), ENVIROMENT (hit|b52), PROFILE_DIR, PUSH_MS, HEADLESS.
+// Env: HIT_URL, HIT_SEED, HIT_FULL_SEED (full localStorage dump json), INJECT_URL, WS_PROXY (socks5://u:p@h:p),
+//      ENVIROMENT (hit|b52), PROFILE_DIR, PUSH_MS, HEADLESS.
 const { chromium } = require('playwright');
 const fs = require('fs');
 
 const CFG = {
   url: process.env.HIT_URL || 'https://v.hitclub.dealer/',
   seedFile: process.env.HIT_SEED || '/work/seed-hit/hit-seed.json',
+  fullSeedFile: process.env.HIT_FULL_SEED || '/work/seed-hit/hit-localstorage.json',
   injectUrl: process.env.INJECT_URL || 'http://live-monitor:8899/api/live/hit-seed',
   proxy: process.env.WS_PROXY || 'socks5://live-gost:1080',
   enviroment: process.env.ENVIROMENT || 'hit',
@@ -38,11 +42,18 @@ async function post(url, token) {
   } catch (e) { return -1; }
 }
 
+function readJson(path) {
+  try { return JSON.parse(fs.readFileSync(path, 'utf8')); } catch (e) { return null; }
+}
+
 async function oneSession() {
-  const seed = JSON.parse(fs.readFileSync(CFG.seedFile, 'utf8'));
-  const token = seed.accessToken;
-  if (!token) throw new Error('no accessToken in ' + CFG.seedFile);
-  log('keeping session alive with stored token (len', token.length + '), profile', CFG.profileDir);
+  const seed = readJson(CFG.seedFile) || {};
+  const opToken = seed.accessToken || '';           // operator-pushed token (fallback / adopt source)
+  const fullSeed = (fs.existsSync(CFG.fullSeedFile) && readJson(CFG.fullSeedFile)) || {};
+  // The matched token lives in the full localStorage dump (its fingerprint + crypto keys were captured with it); prefer it.
+  const seedToken = (fullSeed.user_token && fullSeed.user_token.length) ? fullSeed.user_token : opToken;
+  if (!seedToken) throw new Error('no token: neither full-seed user_token nor accessToken in ' + CFG.seedFile);
+  log('keeping session alive (seed token len', seedToken.length, '| full-seed keys', Object.keys(fullSeed).length + '), profile', CFG.profileDir);
 
   const launch = {
     headless: CFG.headless,
@@ -60,39 +71,60 @@ async function oneSession() {
     await ctx.route(/\.(mp3|mp4|webm|ogg|png|jpg|jpeg|webp|gif|woff2?|ttf)(\?|$)/i, r => r.abort().catch(() => {}));
     await ctx.addInitScript((arg) => {
       try {
-        localStorage.setItem('user_token', arg.tok);
-        localStorage.setItem('token', arg.tok);
-        localStorage.setItem('isAutoLogin', 'true');
-        localStorage.setItem('available_to_login', 'true');
-        localStorage.setItem('enviroment', arg.env);
+        // Seed every captured localStorage key ONCE (fresh profile), seed-if-absent so nothing the client later rolls
+        // (above all a refreshed user_token) is ever clobbered. This carries the fingerprint + crypto keys the old
+        // 5-key seed was missing, which is why verify/auto-login now succeeds headless from the proxy IP.
+        const full = arg.full || {};
+        for (const k in full) {
+          const v = full[k];
+          if (v !== '' && v != null && localStorage.getItem(k) === null) localStorage.setItem(k, v);
+        }
+        // Essentials, in case no full dump was provided (e.g. first B52 run before its dump exists).
+        if (localStorage.getItem('user_token') === null) localStorage.setItem('user_token', arg.tok);
+        if (localStorage.getItem('enviroment') === null) localStorage.setItem('enviroment', arg.env);
+        if (localStorage.getItem('available_to_login') === null) localStorage.setItem('available_to_login', 'true');
       } catch (e) {}
-    }, { tok: token, env: CFG.enviroment });
+    }, { full: fullSeed, tok: seedToken, env: CFG.enviroment });
 
     const page = ctx.pages()[0] || await ctx.newPage();
     let crashed = false;
     page.on('crash', () => { crashed = true; });
+    // Read-only heartbeat trace: shows whether the seeded session is accepted (verify 200) or the client had to fall back to a
+    // credential re-login (login.aspx appears = the seed was rejected / the session died). Tags only, no URLs (no host leak).
+    page.on('response', r => {
+      try {
+        const u = r.url();
+        const tag = /login\.aspx/i.test(u) ? 'LOGIN.ASPX' : /verify/i.test(u) ? 'verify' : /lobby\/info/i.test(u) ? 'lobby' : null;
+        if (tag) log('net', tag, r.status());
+      } catch (e) {}
+    });
     log('navigating', CFG.url);
     await page.goto(CFG.url, { waitUntil: 'load', timeout: 60000 }).catch(e => log('goto warn', e.message));
 
     let dead = 0;
+    let current = seedToken;                 // the token this session last pushed/adopted
     const start = Date.now();
     while (!crashed && !page.isClosed() && Date.now() - start < 6 * 60 * 60 * 1000) {
       await page.waitForTimeout(CFG.pushMs);
       if (crashed || page.isClosed()) break;
       const cur = await page.evaluate(() => localStorage.getItem('user_token') || localStorage.getItem('token') || '').catch(() => '');
       if (!cur) { log('no token in page (session lost); restarting'); break; }
+      if (cur !== current) { log('client rolled the token (len', cur.length + ')'); current = cur; }
       const st = await post(CFG.injectUrl, cur);
       if (st === 200) { dead = 0; log('alive — token re-verified & pushed'); }
       else {
         dead++; log('inject status', st, '(dead streak', dead + ')');
-        // Operator re-seed adoption (fixes a re-login that otherwise takes up to 6h to stick): while THIS session's token
-        // is failing, the inject endpoint is NOT rewriting the seed file (it 401s a dead token rather than persisting it).
-        // So if the seed file's token has changed, a human seeded a FRESH token (F12/bookmarklet -> /api/live/hit-seed);
-        // adopt it now by ending the session (the outer loop re-reads the file) instead of waiting for the 6h age cap.
-        try {
-          const latest = JSON.parse(fs.readFileSync(CFG.seedFile, 'utf8')).accessToken;
-          if (latest && latest !== token) { log('operator re-seeded a fresh token while this one is failing; restarting to adopt it'); break; }
-        } catch (e) {}
+        // Operator re-seed adoption: while THIS session's token is failing, the inject endpoint is NOT rewriting the seed
+        // file (it 401s a dead token). So if the seed file's token changed, a human seeded a FRESH token; adopt it IN-PAGE
+        // on this persistent profile (a plain restart would not re-seed, because seeding is if-absent) and reload.
+        const latest = (readJson(CFG.seedFile) || {}).accessToken;
+        if (latest && latest !== current) {
+          log('operator re-seeded a fresh token while this one is failing; adopting it in-page');
+          await page.evaluate((t) => { try { localStorage.setItem('user_token', t); localStorage.setItem('token', t); } catch (e) {} }, latest);
+          current = latest; dead = 0;
+          await page.reload({ waitUntil: 'load', timeout: 60000 }).catch(() => {});
+          continue;
+        }
       }
       if (dead >= 5) { log('session appears DEAD (token no longer verifies) — a human re-login is required; keeping the page open to recover when a fresh token is seeded'); dead = 0; }
     }
