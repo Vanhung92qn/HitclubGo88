@@ -3,6 +3,25 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-11 — V555 trên prod: P7b chạy trọn lại; runbook tạm dừng Tài Xỉu sửa câu sai (B0)
+
+- **Việc:** B0 của kế hoạch nâng vận hành (chủ duyệt 11/12). Chỉ tài liệu, không đổi mã.
+- **V555 đã chạy đúng trên prod** (đọc DB prod chỉ-đọc, `default_transaction_read_only=on`):
+  - Migration `20261209100000_CompactionLoDeSetResults` đã áp.
+  - Hai lượt nén sau deploy đều xong (`report.compaction_attempt` verdict 1, `compaction_run` có `finished_at`):
+    - lượt 10/12 (kết thúc 04:38 VN, 522 s, run 17): xoá 245.520 giao dịch — bù 11 ngày tồn của 17 loại đứng sau Lô Đề;
+    - lượt 11/12 (kết thúc 04:34 VN, 294 s, run 18): xoá 104.433 giao dịch — nhịp thường.
+  - Dọn không-tiền 11/12 05:15 VN: đủ 4 bảng, không bảng nào hỏng (chat 19.465 dòng, `live_round` 0, `lode_sheet_fetch` 266,
+    `host_sample` 1.440).
+  - Đối soát sạch (09:22 và 09:27 UTC ngày 11/12).
+  - Cỡ hiện tại: DB 6,41 GB; `ledger.transaction` 948 MB, `ledger.entry` 1,39 GB; 2,99 triệu giao dịch; sinh ~97.000 giao dịch/ngày.
+  - Run 6–16 (các lượt chết 29/11–09/12) mãi không có `finished_at`. Đó chỉ là lịch sử: cảnh báo "chết giữa chừng" chỉ xét run mới
+    nhất, nên chúng không kêu. Không cần làm gì.
+- **Sửa `docs/VAN-HANH.md`** (mục tạm dừng Tài Xỉu, "Người chơi thấy gì"): câu cũ nói người chơi không thấy thông báo "bảo trì"
+  nào. Sai so với mã: khi công tắc đóng, lệnh 1005 (mở cửa sổ Tài Xỉu, hoặc sau mỗi lần đăng nhập lại) trả "Tài Xỉu đang tạm dừng
+  để bảo trì. Vui lòng quay lại sau." (`TaiXiuCommands.cs:149-153`, chữ ở `TaiXiuMessages.Maintenance`). Chỉ người **đang** mở cửa
+  sổ lúc đóng là không được báo.
+
 ## 2026-12-11 — Lead: trang admin hết "Không tải được…" khi chuyển trang nhanh (tách hạn mức đăng nhập / API)
 
 - **Chủ báo:** chuyển qua lại Nạp tiền ↔ Rút tiền vài lần ⇒ "Không tải được yêu cầu chờ duyệt / lịch sử yêu cầu", rồi mọi trang

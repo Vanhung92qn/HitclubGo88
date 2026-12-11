@@ -2140,9 +2140,13 @@ docker exec platform-worker-1 dotnet Platform.Worker.dll game-switch 100 close -
   "`settled`/`voided` với `age_seconds` > 15" ở trên đã tính cả nó — và không có ván nào mở sau nó.
 - Log của game host đang lái ghi một dòng: `Tài Xỉu: paused — the game's switch was closed by hung at … (bảo trì 15 phút)`.
 
-**Người chơi thấy gì:** ván cuối kết thúc bình thường; sau đó **không có ván mới** — màn hình giữ kết quả ván cuối, đồng hồ
-đứng `00`; bấm cược thì nhận "Đã hết thời gian đặt cược.". Chat, lịch sử, thống kê, xếp hạng vẫn chạy. **Không có thông báo
-"bảo trì"** nào hiện ra cho họ — nếu tạm dừng lâu, hãy báo qua kênh khác.
+**Người chơi thấy gì:** ván cuối kết thúc bình thường; sau đó **không có ván mới**.
+- Người **đang mở** cửa sổ Tài Xỉu lúc đóng: màn hình giữ kết quả ván cuối, đồng hồ đứng `00`; bấm cược thì nhận "Đã hết thời
+  gian đặt cược.". Họ **không** được báo gì lúc công tắc đóng.
+- Người mở cửa sổ Tài Xỉu **sau** khi đóng (hoặc vừa đăng nhập lại): nhận "Tài Xỉu đang tạm dừng để bảo trì. Vui lòng quay lại
+  sau." (lệnh 1005 khi công tắc đóng: `TaiXiuCommands.cs`, chữ ở `TaiXiuMessages.Maintenance`).
+- Chat, lịch sử, thống kê, xếp hạng vẫn chạy. Tạm dừng lâu thì báo thêm qua chữ chạy sảnh hoặc tin tức (trang Tin tức & Thư),
+  vì người đang ở trong game không được báo.
 
 **Đóng rồi mà game vẫn mở ván — host đang lái chưa biết công tắc.** Công tắc là một điều kiện trong câu lệnh mở ván của
 game host **từ bản có V012**. Có một trạng thái mà DB đã có bảng công tắc, `worker` đã có hai lệnh, nhưng game host **đang
