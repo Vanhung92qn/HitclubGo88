@@ -645,6 +645,8 @@ Hiện không có. Hai đường (chủ chọn, §11):
 
 Đề xuất (a) trước, (b) khi có token. **Chủ chốt 25/11: (a) trang admin "Bảo trì" trước.**
 
+**(b) làm ngày 11/12 (B1, V556):** bot Telegram vận hành riêng + healthchecks.io — §17.
+
 ---
 
 ## 8. Soát hiệu năng — bảng việc
@@ -1328,6 +1330,115 @@ chừng". Chủ duyệt sửa ngày 09/12.
   - `The_compaction_function_is_V509_s_but_for_the_set_results`: so V555 với V509 cộng ba chỗ sửa.
   - Bài so của V509 (`KeptJackpotPopTests`) nay tìm V509 theo id, không đòi nó là định nghĩa cuối.
 - Đột biến: ghi ở `docs/NHAT-KY.md` (09/12).
+
+---
+
+## 17. Cảnh báo đẩy: bot Telegram vận hành + healthchecks.io (B1, V556, 11/12)
+
+Hai trang Bảo trì và Máy chủ chỉ là "kéo về": chủ phải mở trang mới thấy. P7b hỏng 11 đêm liền (29/11–09/12, §16) mà không ai biết.
+Kế hoạch nâng vận hành (chủ duyệt B0 + B1 ngày 11/12) đẩy cảnh báo về điện thoại, và báo cả khi chính worker im lặng.
+
+### 17.1 Hai đường
+
+- **Bot Telegram vận hành** — một bot RIÊNG, không phải bot người chơi. Worker gửi cảnh báo của hai trang vào MỘT chat đã gắn.
+  - Trang từ chối token có cùng id bot với bot người chơi (phần số trước dấu hai chấm).
+  - Worker từ chối khi `getMe` trả id của bot người chơi.
+- **healthchecks.io** — mỗi lượt xét xong, worker ping URL của check.
+  - Worker chết, mất DB, hay không xét được ⇒ không ping ⇒ healthchecks.io báo chủ qua kênh của nó (Telegram @HealthchecksBot hoặc
+    email).
+  - Đây là đường DUY NHẤT báo được "worker chết": bot do chính worker chạy không báo được cái chết của nó.
+
+### 17.2 Worker xét gì (`OpsAlertService`, mỗi phút)
+
+- Một worker mỗi DB xét: khoá tư vấn "OPSALERT" trên kết nối riêng, không bể.
+- Đọc đúng hai phép xét của trang: `MaintenanceAdmin.ReadAsync()` và `ServerAdmin.ReadAsync(Hour)`, bằng `platform_app`.
+  - Không có ngưỡng nào riêng: trang và bot luôn nói cùng một điều.
+  - Giờ lấy theo đồng hồ DB.
+- Câu chữ: `OpsAlertWords` chép đúng `alertWords` của `Maintenance.tsx` và `Server.tsx`. Bài kiểm đòi mọi `*Kind` có câu tiếng Việt.
+- Luật (`OpsAlertPolicy`, thuần):
+  - **Khoá cảnh báo** = `nguồn/loại`, thêm `/đối tượng` cho bốn loại mà đối tượng là một thứ: `unmeasured`, `retention_failed`,
+    `retention_stale`, `container_restarting`. Các loại khác thì đối tượng là chữ của lỗi, đổi theo đêm, nên không vào khoá.
+  - **Mở:** khẩn báo ngay; chú ý báo khi thấy **2 lượt liền** (một phút vượt ngưỡng rồi về không nói gì).
+  - **Nhắc lại:** khẩn mỗi **2 giờ**, chú ý mỗi **12 giờ**.
+  - **Nặng lên** (chú ý → khẩn) báo ngay ("NÂNG LÊN KHẨN"). **Nhẹ đi** không báo: mức đã báo được giữ, nên cảnh báo dao động qua
+    ngưỡng không reo mỗi lần.
+  - **Hết:** **3 lượt liền** không thấy ⇒ "ĐÃ HẾT", chỉ với cảnh báo đã báo. Dòng ở lại tới khi tin "đã hết" được giao.
+  - Mọi việc của một lượt gộp vào **một tin**; trần **20 tin/giờ** (đếm trên `report.ops_alert_message`).
+  - **Giờ yên lặng** (mặc định 23:00–07:00 giờ VN, qua `BusinessCalendar`): tin vẫn gửi nhưng không chuông, trừ khi có cảnh báo khẩn
+    mở, nặng lên hay nhắc lại. Hai giờ bằng nhau = không có giờ yên lặng.
+  - **Không gửi được** (lỗi, tắt, chưa gắn, chạm trần) ⇒ trạng thái "chưa báo" giữ nguyên, lượt sau báo lại. Giao **ít nhất một
+    lần**: ghi DB hỏng sau khi gửi thì có thể trùng tin, không bao giờ mất.
+  - **Không có ai để báo** (bot tắt, chưa gắn, không mở được khoá): không lên kế hoạch gì; cảnh báo mới chờ, cảnh báo hết thì đi lặng
+    lẽ. Bot báo được trở lại thì mọi cảnh báo còn mở được báo.
+- **Heartbeat** (`OpsHeartbeat`, POST tới `https://hc-ping.com/<uuid>`, hạn 10 s):
+  - lượt xét xong ⇒ ping `ok: N urgent, M warning`;
+  - ping `/fail` khi bot đang bật mà không giao được (chưa gắn chat, token hỏng…), hoặc 3 lần gửi liền hỏng;
+  - lượt không xét được ⇒ **không ping**. Sự im lặng của healthchecks.io chính là báo động.
+
+### 17.3 Bí mật
+
+- Token bot và URL ping niêm phong AES-GCM bằng `TELEGRAM_BOT_KEY` (`SealedSecrets`). Mỗi thứ có mục đích riêng làm dữ liệu kèm
+  (`platform/ops-bot-token/v1`, `platform/ops-ping-url/v1`): bản niêm của mục đích này không mở được bằng mục đích khác.
+  - Admin niêm TRƯỚC mọi câu SQL; các hàm nhận `bytea`, nên token và URL không bao giờ là tham số SQL hay nằm trong lỗi DB.
+  - Không bao giờ nằm trong log, audit, trang hay tin.
+- Thiếu khoá ⇒ **ĐÓNG**: admin không lưu (`no_key`); worker không mở, không gửi, không ping (`key`).
+- HttpClient `telegram-player` và `ops-heartbeat` không có logger: URL chứa token hay khoá ping.
+- **Gắn chat:**
+  - Admin tạo link `t.me/<bot>?start=<mã>`: mã 24 byte RNG, DB chỉ giữ SHA-256, sống 15 phút.
+  - Worker chỉ nhận `/start <mã>` từ chat riêng, của người (không phải bot). So băm bằng `FixedTimeEquals`, ghi có điều kiện (đúng
+    phiên bản token, đúng băm, mã còn sống).
+- **Bất biến DB `ck_ops_bot_enabled`:** bật ⇒ có token và chat. Token mới hay gỡ chat ⇒ tắt. "Đang bật" không bao giờ nghĩa là "không
+  báo cho ai".
+
+### 17.4 Lược đồ (V556, mốc `20261211100000_OpsAlerts`)
+
+- Vai `ops_alert_admin` (NOLOGIN, kiểm thành viên hai chiều) là chủ 8 hàm SECURITY DEFINER của trang. EXECUTE chỉ cấp `backoffice_app`.
+- Bảng:
+  - `report.ops_bot` (một dòng): công tắc, token đã niêm, phiên bản, kết quả `getMe`, băm mã gắn, chat, URL ping đã niêm, giờ yên lặng,
+    tin thử, lỗi gửi gần nhất;
+  - `report.ops_alert`: cảnh báo đang mở, khoá = key;
+  - `report.ops_alert_message`: tin đã gửi, worker tự dọn sau 30 ngày.
+- `platform_app`:
+  - SELECT `ops_bot` và UPDATE đúng các cột worker ghi;
+  - mọi quyền trên `ops_alert`; SELECT/INSERT/DELETE trên `ops_alert_message`;
+  - SELECT `report.host_check`, `report.compaction_attempt`, `report.host_sample` (ba bảng còn thiếu để đọc như trang).
+- `backoffice_app` chỉ đọc `ops_alert` và `ops_alert_message`.
+- Không chạm bảng tiền nào, không lấy khoá nào mà game giữ.
+
+### 17.5 Trang "Hệ thống › Cảnh báo vận hành"
+
+- `GET /api/admin/ops-alerts` và 7 lệnh POST: `token`, `enabled`, `bind`, `unbind`, `ping`, `quiet`, `test`.
+- Đọc cần phiên; ghi cần superadmin + CSRF. Mỗi lần ghi có `audit.event` `ops.*`, không bao giờ chứa token, URL hay mã.
+- Trang hiện: trạng thái bot, cảnh báo đang mở, 6 bước cài đặt, tin đã gửi, luật (con số lấy từ mã).
+
+### 17.6 Mã
+
+- Worker: `OpsAlertService` (`OpsAlertTimings`), `OpsAlertPolicy`, `OpsAlertWords`, `OpsAlertStore`, `OpsBotStore` (`OpsBotState`),
+  `OpsSecrets`, `OpsPings`, `OpsHeartbeat`, `AddOpsAlerts` (`Platform.Infrastructure/Maintenance`).
+- Dùng chung với bot người chơi: `SealedSecrets` (tách từ `TelegramTokenSealer`, mục đích cũ giữ nguyên); `TelegramBotApi.SendPlainAsync`.
+- Admin: `OpsAlertAdmin` (`Backoffice`), `AdminOpsAlertEndpoints`, `OpsAlerts.tsx` + `opsalerts.css` (tiền tố `oa-`).
+- SQL: `V556_ops_alerts.sql`.
+
+### 17.7 Kiểm chứng
+
+- Thuần: `OpsAlertPolicyTests`, `OpsAlertWordsTests` (38 bài).
+- PG thật + Bot API giả + healthchecks.io giả (máy chủ HTTP cục bộ):
+  - `OpsAlertServiceTests` (7): gắn chat đầu–cuối rồi 8 cảnh báo trong một tin rồi không gì mới; gửi hỏng 3 lần ⇒ `/fail`; token bị thu
+    hồi; bot người chơi bị từ chối; host thiếu khoá không mở, không gửi, không ping; lượt không xét được không ping; một worker mỗi DB.
+    Mọi bài đòi log và mọi dòng DB không chứa token, phần bí mật, URL ping hay mã gắn.
+  - `OpsAlertAdminTests` (4): công tắc và bất biến, mã gắn chỉ lưu băm, kiểm URL ping và giờ, vai và quyền đúng như V556, niêm theo
+    mục đích.
+  - `OpsAlertEndpointTests` (3, host admin thật).
+- Chạy lại: bài Telegram cũ (29), `LiveMigrationTests` (16), Architecture (83), `LedgerBypassTests` (18), `BackofficeSchemaTests` (134).
+- Đột biến: 4 phép, đều đỏ (ghi ở `docs/NHAT-KY.md`, 11/12).
+- Trang: `tsc --noEmit` và `vite build` qua; chưa chạy e2e trình duyệt.
+
+### 17.8 Chưa làm
+
+- Không có bản tin buổi sáng (chủ chưa chọn).
+- Khi bot đang tắt, cảnh báo hết thì đi lặng lẽ, không có tin "đã hết".
+
+---
 
 ## Phụ lục A. Lệnh đo (chạy lại được, chỉ đọc)
 

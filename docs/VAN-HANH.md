@@ -3136,6 +3136,40 @@ Theo dõi:
 - Log Api: `Telegram sendMessage failed: Forbidden` (người chơi đã chặn bot).
 - Không log nào in token, mã hay số đầy đủ. Mạng: VPS tới `api.telegram.org` trực tiếp qua IPv4 (kiểm 24/11, THIET-KE §5).
 
+### Cảnh báo vận hành: bot Telegram riêng + healthchecks.io (B1, V556, 2026-12-11 — `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §17)
+
+Worker xét lại hai trang **Bảo trì** và **Máy chủ** mỗi phút, đẩy cảnh báo về một chat Telegram qua một bot **riêng** (không phải bot
+người chơi), và ping healthchecks.io mỗi lượt xét xong. Token bot và URL ping **không** nằm trong `.env`: chủ dán ở trang admin, lưu
+niêm AES-GCM bằng khoá `TELEGRAM_BOT_KEY` đã có (mục trên). Không cần deploy thêm gì ngoài bản có V556.
+
+1. **Cài một lần** — chủ vào Hệ thống › **Cảnh báo vận hành**, làm 6 bước trên trang:
+   1. Dán token bot vận hành (@BotFather `/newbot`, rồi `/setjoingroups` → Disable) ⇒ đợi trang hiện `@tên_bot` (vài giây).
+   2. **Tạo link gắn** ⇒ mở link trên điện thoại sẽ nhận cảnh báo ⇒ bấm **Bắt đầu**. Link sống 15 phút, dùng một lần; trang tự chuyển
+      sang "Đã gắn".
+   3. **Gửi tin thử** ⇒ thấy tin trên điện thoại.
+   4. Bật công tắc. Các cảnh báo đang mở được gửi ở lượt kế tiếp, gộp trong một tin.
+   5. healthchecks.io: tạo check `platform-worker`, Period **1 phút**, Grace **5 phút**; Integrations thêm Telegram (@HealthchecksBot)
+      hoặc email; dán Ping URL (`https://hc-ping.com/…`) vào trang.
+   6. Giờ yên lặng (mặc định 23:00–07:00 giờ VN): tin vẫn gửi nhưng không chuông, trừ cảnh báo khẩn.
+2. **Đọc một tin:** dòng đầu `🔴|🟡|✅ Cảnh báo vận hành · N khẩn · N chú ý · N đã hết`; mỗi dòng sau là một cảnh báo, chữ đúng như
+   trang: `🔴 KHẨN` / `🟡 CHÚ Ý` (mới), `🔴 NÂNG LÊN KHẨN`, `VẪN CÒN từ …` (nhắc: khẩn 2 giờ, chú ý 12 giờ), `✅ ĐÃ HẾT` (3 lượt liền
+   không thấy). Xử lý theo trang đã nêu: mục **Bảo trì định kỳ** và **Theo dõi máy chủ** ở trên, mục 18 (nén sổ cái).
+3. **healthchecks.io báo "down"**: worker không ping trong 6 phút ⇒ worker chết, khởi động lại liên tục, hay không đọc được DB.
+   - Kiểm: `docker ps` (container worker), log worker (`A turn of the operations bot failed: …`), trang Bảo trì.
+   - Lần ping cuối là **fail** (healthchecks.io hiện thân `fail: …`): worker còn sống nhưng bot đang bật không giao được tin — chưa gắn
+     chat, bot bị chặn, token bị thu hồi, hay 3 lần gửi liền hỏng. Xem dòng đỏ trên trang.
+4. **Tắt nhanh**: công tắc trên trang (worker ngừng gửi ở lượt kế; heartbeat vẫn ping). Gỡ hẳn chat: nút "Gỡ chat" ở bước 2.
+5. **Xoay token / URL** (nghi lộ, hay đã từng gửi qua chat): @BotFather `/revoke` ⇒ dán token mới (công tắc tắt, chat bị bỏ ⇒ gắn lại,
+   gửi thử, bật). URL ping: tạo URL mới ở healthchecks.io (hoặc xoá check, tạo lại) ⇒ dán vào bước 5.
+6. **Mất hoặc đổi khoá**: trang báo "Khoá không mở được token" ⇒ dán lại token và URL ping. Không mất gì khác.
+
+Theo dõi:
+- Log worker: `Operations bot token version N checked: @…`, `The operations bot took its lock: this host judges and tells`, `The
+  operations bot bound a chat (token version N)`, `The operations alerts could not be sent (…): N lines wait for the next round`, `The
+  operations alerts reached their cap of 20 messages an hour: the rest wait`, `The heartbeat to healthchecks.io failed: …`, `A turn of
+  the operations bot failed: …`.
+- Không log nào in token, URL ping, mã gắn hay id chat. Mạng: VPS tới `api.telegram.org` và `hc-ping.com` qua HTTPS.
+
 ## 18. Nén sổ cái (P7b) — giữ 30 ngày chi tiết
 
 Thiết kế: `docs/THIET-KE-P7B.md`. Mỗi lần chạy: (1) đối soát — sai một kiểm tra **về sổ** là **từ chối, không ghi gì** (kiểm tra về

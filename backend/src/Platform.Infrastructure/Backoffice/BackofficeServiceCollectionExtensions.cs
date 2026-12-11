@@ -75,6 +75,9 @@ public static class BackofficeServiceCollectionExtensions
         // Hệ thống › Bảo trì (step 15): the nightly maintenance's reports and the newest runs, read as backoffice_app (V512, V513).
         services.AddSingleton<MaintenanceAdmin>();
         services.AddSingleton<ServerAdmin>();
+        // Hệ thống › Cảnh báo vận hành (V556): the operations bot's token and healthchecks.io's ping URL, sealed here with TELEGRAM_BOT_KEY.
+        services.AddSingleton<Platform.Infrastructure.Maintenance.OpsSecrets>();
+        services.AddSingleton<OpsAlertAdmin>();
         return services;
     }
 }

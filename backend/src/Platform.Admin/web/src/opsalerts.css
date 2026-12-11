@@ -1,0 +1,146 @@
+/* Hệ thống › Cảnh báo vận hành (docs/THIET-KE-VONG-DOI-DU-LIEU.md §17): the operations bot, the alerts open now, the messages sent. The
+   look of the Bot Telegram page (telegrambot.css) on the system's own surfaces (light, dark, One Dark), with an amber accent; urgent is
+   the system's danger, a warning amber. A real stylesheet (bundled, served from 'self'): the admin CSP has no 'unsafe-inline'. Every
+   motion stops when the machine asks for less. Classes all oa-prefixed: the SPA's CSS is global. */
+
+.oa {
+  --oa-amber: #d97706;
+  --oa-amber-rgb: 217, 119, 6;
+  --oa-ease: cubic-bezier(.16, 1, .3, 1);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding-bottom: 2rem;
+  max-width: 960px;
+}
+:root[data-theme="dark"] .oa, :root[data-theme="onedark"] .oa { --oa-amber: #f5a524; --oa-amber-rgb: 245, 165, 36; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="onedark"]) .oa { --oa-amber: #f5a524; --oa-amber-rgb: 245, 165, 36; }
+}
+
+.oa-card {
+  position: relative; background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1); padding: clamp(1rem, 3vw, 1.35rem);
+  animation: oa-rise .45s var(--oa-ease) both;
+}
+.oa-card:nth-child(2) { animation-delay: .05s; }
+.oa-card:nth-child(3) { animation-delay: .1s; }
+.oa-hero { overflow: hidden; }
+.oa-hero::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(520px 220px at 100% 0%, rgba(var(--oa-amber-rgb), .12), transparent 70%);
+}
+
+.oa-ptitle { position: relative; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .6rem 1rem; margin-bottom: 1rem; }
+.oa-ptitle h2 { margin: .15rem 0 0; font-size: 1.08rem; font-weight: 800; letter-spacing: -.01em; }
+.oa-kicker { display: block; font-size: .68rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--text-muted); }
+.oa-h3 { font-size: .95rem; font-weight: 700; margin: 0 0 .8rem; }
+.oa-dim { color: var(--text-muted); font-size: .84rem; line-height: 1.45; }
+.oa-mono { font-family: var(--mono); font-size: .86rem; }
+.oa-hint { color: var(--text-muted); font-size: .8rem; line-height: 1.55; margin: .6rem 0 0; }
+
+/* ---------- the status pill ---------- */
+.oa-pill {
+  display: inline-flex; align-items: center; gap: .45rem; font-size: .78rem; font-weight: 800; padding: .3rem .75rem;
+  border-radius: var(--pill); background: var(--surface-2); color: var(--text-muted);
+}
+.oa-pulse { width: .55rem; height: .55rem; border-radius: 50%; background: currentColor; }
+.oa-pill.ok { color: var(--success); background: color-mix(in srgb, var(--success) 14%, transparent); }
+.oa-pill.ok .oa-pulse { animation: oa-pulse 1.8s ease-out infinite; }
+.oa-pill.busy { color: var(--oa-amber); background: rgba(var(--oa-amber-rgb), .14); }
+.oa-pill.busy .oa-pulse { animation: oa-blink 1s ease-in-out infinite; }
+.oa-pill.bad { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); }
+
+/* ---------- the bot ---------- */
+.oa-bot { position: relative; display: flex; align-items: center; gap: .9rem; }
+.oa-avatar {
+  flex: none; width: 3.2rem; height: 3.2rem; border-radius: 50%; display: grid; place-items: center;
+  background: linear-gradient(135deg, var(--oa-amber), rgba(var(--oa-amber-rgb), .72)); box-shadow: 0 6px 18px -6px rgba(var(--oa-amber-rgb), .7);
+}
+.oa-avatar svg { width: 1.6rem; height: 1.6rem; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.oa-bot-main { display: flex; flex-direction: column; gap: .2rem; min-width: 0; flex: 1; }
+.oa-name { font-size: 1.05rem; font-weight: 800; color: var(--oa-amber); text-decoration: none; overflow-wrap: anywhere; }
+.oa-name:hover { text-decoration: underline; }
+.oa-name.muted { color: var(--text-muted); }
+
+/* ---------- the switch ---------- */
+.oa-switch {
+  flex: none; position: relative; width: 3.4rem; height: 1.9rem; border-radius: var(--pill); border: 1px solid var(--border);
+  background: var(--surface-2); cursor: pointer; transition: background-color .2s, border-color .2s; padding: 0;
+}
+.oa-switch.on { background: var(--success); border-color: var(--success); }
+.oa-switch[disabled] { opacity: .5; cursor: not-allowed; }
+.oa-knob {
+  position: absolute; top: .17rem; left: .2rem; width: 1.45rem; height: 1.45rem; border-radius: 50%; background: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .25); transition: transform .25s var(--oa-ease);
+}
+.oa-switch.on .oa-knob { transform: translateX(1.45rem); }
+
+/* ---------- facts ---------- */
+.oa-facts { position: relative; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .6rem; margin: 1.1rem 0 0; }
+.oa-facts > div { background: var(--surface-2); border-radius: var(--radius-sm); padding: .6rem .75rem; }
+.oa-facts dt { font-size: .68rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-faint); }
+.oa-facts dd { margin: .2rem 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.oa-alert { position: relative; margin: .9rem 0 0; padding: .6rem .8rem; border-radius: var(--radius-sm); font-size: .85rem; line-height: 1.45; }
+.oa-alert.ok { color: var(--success); background: color-mix(in srgb, var(--success) 12%, transparent); }
+.oa-alert.bad { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
+
+/* ---------- the alerts open now ---------- */
+.oa-alerts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .55rem; }
+.oa-line {
+  display: flex; align-items: flex-start; gap: .75rem; padding: .65rem .8rem; border-radius: var(--radius-sm);
+  background: var(--surface-2); border-left: 3px solid var(--oa-amber);
+}
+.oa-line.urgent { border-left-color: var(--danger); }
+.oa-line-main { display: flex; flex-direction: column; gap: .25rem; min-width: 0; }
+.oa-line-main p { margin: 0; font-size: .9rem; line-height: 1.5; overflow-wrap: anywhere; }
+.oa-level {
+  flex: none; font-size: .68rem; font-weight: 800; letter-spacing: .06em; padding: .2rem .5rem; border-radius: var(--pill);
+  color: var(--oa-amber); background: rgba(var(--oa-amber-rgb), .14);
+}
+.oa-level.urgent { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); }
+.oa-source { font-size: .72rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; margin-right: .2rem; }
+
+/* ---------- the steps ---------- */
+.oa-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1rem; }
+.oa-step { display: flex; gap: .8rem; }
+.oa-step-n {
+  flex: none; width: 1.8rem; height: 1.8rem; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: .85rem;
+  background: var(--surface-2); color: var(--text-muted); border: 1px solid var(--border);
+}
+.oa-step.done .oa-step-n { background: var(--success); border-color: var(--success); color: #fff; }
+.oa-step-main { flex: 1; min-width: 0; }
+.oa-step-main h4 { margin: .2rem 0 .5rem; font-size: .9rem; font-weight: 700; }
+.oa-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; }
+.oa-form .field { flex: 1 1 320px; }
+.oa-quiet .field { flex: 0 1 140px; }
+.oa-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; }
+.oa-bind { display: flex; flex-direction: column; gap: .6rem; }
+.oa-bind .oa-row { justify-content: flex-start; }
+
+/* ---------- the messages ---------- */
+.oa-messages { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .7rem; }
+.oa-message { background: var(--surface-2); border-radius: var(--radius-sm); padding: .65rem .8rem; }
+.oa-message-head { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .45rem; }
+.oa-tag {
+  font-size: .68rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; padding: .15rem .5rem; border-radius: var(--pill);
+  color: var(--oa-amber); background: rgba(var(--oa-amber-rgb), .14);
+}
+.oa-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: inherit; font-size: .84rem; line-height: 1.5; max-height: 18rem; overflow: auto; }
+
+/* ---------- the policy and the guide ---------- */
+.oa-rules, .oa-guide { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: .45rem; font-size: .88rem; line-height: 1.5; }
+.oa-guide code { font-family: var(--mono); font-size: .82rem; background: var(--surface-2); padding: .05rem .35rem; border-radius: 4px; }
+
+@keyframes oa-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes oa-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--success) 55%, transparent); }
+  70% { box-shadow: 0 0 0 .55rem transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes oa-blink { 50% { opacity: .25; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .oa-card, .oa-pill .oa-pulse, .oa-knob, .oa-switch { animation: none !important; transition: none !important; }
+}

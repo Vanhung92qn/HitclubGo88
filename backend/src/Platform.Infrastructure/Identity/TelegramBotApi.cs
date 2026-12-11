@@ -85,7 +85,8 @@ public sealed record TelegramUpdate(
     [property: JsonPropertyName("message")] TelegramMessage? Message);
 
 /// <summary>
-/// The few Bot API methods the players' bot uses (docs/THIET-KE-XAC-MINH-SDT.md §4, §6.1), JSON over the named HttpClient
+/// The few Bot API methods the players' bot (docs/THIET-KE-XAC-MINH-SDT.md §4, §6.1) and the operations bot (docs/THIET-KE-VONG-DOI-DU-LIEU.md
+/// §17) use, JSON over the named HttpClient
 /// <see cref="ClientName"/>, which is registered with no logger at all: the token sits in the URL's path (<c>/bot&lt;token&gt;/…</c>), and
 /// HttpClient's own log lines print the URL. A failure is a <see cref="TelegramCallException"/> that carries no URL, no token, no text.
 /// </summary>
@@ -150,6 +151,21 @@ public sealed partial class TelegramBotApi(IHttpClientFactory clients, ILogger<T
                 },
             };
         return CallAsync<JsonElement>(token, "sendMessage", body, _callLimit, cancellationToken);
+    }
+
+    /// <summary>
+    /// A message in plain text — no parse mode, so nothing in it is read as markup (the operations bot's alerts quote words of failures
+    /// it does not control). <paramref name="silent"/>: delivered without a sound (Telegram's disable_notification). Links get no preview.
+    /// </summary>
+    public Task SendPlainAsync(string token, long chatId, string text, bool silent, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(text);
+        return CallAsync<JsonElement>(
+            token,
+            "sendMessage",
+            new { chat_id = chatId, text, disable_notification = silent, link_preview_options = new { is_disabled = true } },
+            _callLimit,
+            cancellationToken);
     }
 
     /// <summary>Removes a webhook someone may have set, which would make every getUpdates a 409; pending updates are kept.</summary>

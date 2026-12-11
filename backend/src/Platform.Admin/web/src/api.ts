@@ -5882,6 +5882,141 @@ export async function setTelegramBotEnabled(enabled: boolean): Promise<Result<nu
   return res.ok ? { ok: true, value: null } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
+// ---- The operations alerts (Hệ thống › Cảnh báo vận hành; docs/THIET-KE-VONG-DOI-DU-LIEU.md §17, V556) ----
+
+/**
+ * The operations bot as the page shows it — never its token, the chat's id, a binding's code or the ping URL, only whether there are
+ * ones. status: 'no-token' | 'checking' | 'key' | 'unauthorized' | 'not-a-bot' | 'player-bot' | 'no-chat' | 'off' | 'ok'. Times are the
+ * database's (now is its clock).
+ */
+export interface OpsBotView {
+  now: string
+  status: string
+  enabled: boolean
+  hasToken: boolean
+  version: number
+  username: string | null
+  changedAt: string | null
+  checkedAt: string | null
+  bindExpiresAt: string | null
+  chatBound: boolean
+  chatBoundAt: string | null
+  hasPing: boolean
+  pingChangedAt: string | null
+  lastPingAt: string | null
+  pingError: string | null
+  quietFrom: number
+  quietUntil: number
+  testAskedAt: string | null
+  testDoneAt: string | null
+  testError: string | null
+  lastSentAt: string | null
+  sendError: string | null
+  sendFailingSince: string | null
+  hostHasKey: boolean
+}
+
+/** An alert open now, as the worker last judged it; told at what level and when (null: not yet). */
+export interface OpsAlertLine {
+  source: 'maintenance' | 'server'
+  kind: string
+  subject: string | null
+  level: 'urgent' | 'warning'
+  words: string
+  firstSeenAt: string
+  lastSeenAt: string
+  absent: number
+  toldLevel: 'urgent' | 'warning' | null
+  toldAt: string | null
+}
+
+/** A message the bot delivered, newest first. */
+export interface OpsMessageLine {
+  id: number
+  sentAt: string
+  purpose: 'alerts' | 'test' | 'bound'
+  loud: boolean
+  alerts: number
+  body: string
+}
+
+/** The policy the page explains, from the code that applies it. */
+export interface OpsAlertRules {
+  warningSightings: number
+  resolveAfter: number
+  mostMessagesPerHour: number
+  urgentRemindHours: number
+  warningRemindHours: number
+  roundSeconds: number
+}
+
+export interface OpsAlertsView {
+  bot: OpsBotView
+  alerts: OpsAlertLine[]
+  messages: OpsMessageLine[]
+  rules: OpsAlertRules
+}
+
+/** A binding started: the link to open on the phone that will get the alerts, live until expiresAt. */
+export interface OpsBindStarted {
+  link: string
+  expiresAt: string
+}
+
+export async function getOpsAlerts(): Promise<Result<OpsAlertsView>> {
+  const res = await fetch('/api/admin/ops-alerts', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as OpsAlertsView } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+async function postOpsAlerts(path: string, body: unknown): Promise<Response> {
+  return fetch('/api/admin/ops-alerts' + path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify(body ?? {}),
+  })
+}
+
+async function opsAlertsDone(res: Response): Promise<Result<null>> {
+  return res.ok ? { ok: true, value: null } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+/** A new token for the operations bot: sealed by the admin host, never shown again; turns the switch off and forgets the chat.
+ *  Errors: not_a_token (400); player_bot, no_key (409). */
+export async function setOpsBotToken(token: string): Promise<Result<null>> {
+  return opsAlertsDone(await postOpsAlerts('/token', { token }))
+}
+
+/** The switch. Error: no_token, no_chat (409) — on without a token or a chat. */
+export async function setOpsBotEnabled(enabled: boolean): Promise<Result<null>> {
+  return opsAlertsDone(await postOpsAlerts('/enabled', { enabled }))
+}
+
+/** A binding's link, live 15 minutes. Errors: no_token, not_checked (409). */
+export async function startOpsBotBind(): Promise<Result<OpsBindStarted>> {
+  const res = await postOpsAlerts('/bind', {})
+  return res.ok ? { ok: true, value: (await res.json()) as OpsBindStarted } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+/** Forget the bound chat (the switch goes off with it). */
+export async function unbindOpsBot(): Promise<Result<null>> {
+  return opsAlertsDone(await postOpsAlerts('/unbind', {}))
+}
+
+/** The healthchecks.io ping URL ('' forgets it): sealed, never shown again. Errors: not_a_ping_url (400), no_key (409). */
+export async function setOpsPing(url: string): Promise<Result<null>> {
+  return opsAlertsDone(await postOpsAlerts('/ping', { url }))
+}
+
+/** The quiet hours (Vietnam time, from = until: none). Error: bad_hours (400). */
+export async function setOpsQuietHours(from: number, until: number): Promise<Result<null>> {
+  return opsAlertsDone(await postOpsAlerts('/quiet', { from, until }))
+}
+
+/** Ask the worker for a test message. Errors: no_token, no_chat (409). */
+export async function askOpsTest(): Promise<Result<null>> {
+  return opsAlertsDone(await postOpsAlerts('/test', {}))
+}
+
 // ---------------------------------------------------------------------------------------------------
 // Giftcodes (docs/THIET-KE-GIFTCODE.md §8): campaigns, their codes and their uses. A refusal names what it lists in `reason`.
 // ---------------------------------------------------------------------------------------------------

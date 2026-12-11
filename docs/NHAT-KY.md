@@ -3,6 +3,52 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-11 — Cảnh báo đẩy: bot Telegram vận hành riêng + healthchecks.io (B1, V556)
+
+- **Việc:** B1 của kế hoạch nâng vận hành (chủ duyệt 11/12). Mặc định đã lấy vì chủ chỉ trả lời "DUYỆT": chú ý không chuông 23:00–07:00
+  giờ VN, khẩn luôn reo; không có bản tin buổi sáng. Thiết kế: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §17. Vận hành: `docs/VAN-HANH.md`
+  mục "Cảnh báo vận hành".
+- **Nghiệp vụ:** không chạm tiền.
+  - Worker xét lại hai trang Bảo trì và Máy chủ mỗi phút, bằng chính phép xét của trang (`MaintenanceAdmin`, `ServerAdmin`).
+  - Cảnh báo mới, nặng lên, nhắc lại hay đã hết được gộp vào một tin, gửi qua một bot Telegram RIÊNG vào một chat đã gắn.
+  - Mỗi lượt xét xong thì ping healthchecks.io; worker chết thì healthchecks.io báo.
+- **Tệp chính:**
+  - SQL `V556_ops_alerts.sql`: vai `ops_alert_admin`, `report.ops_bot` / `ops_alert` / `ops_alert_message`, 8 hàm definer, quyền.
+  - Worker: `Maintenance/OpsAlertService.cs`, `OpsAlertPolicy.cs`, `OpsAlertWords.cs`, `OpsAlertStore.cs`, `OpsBot.cs`, `OpsHeartbeat.cs`,
+    `OpsAlertServiceCollectionExtensions.cs`; `Platform.Worker/Program.cs`.
+  - Dùng chung: `Identity/SealedSecrets.cs` (tách từ `TelegramTokenSealer`, mục đích cũ giữ nguyên);
+    `TelegramBotApi.SendPlainAsync`.
+  - Admin: `Backoffice/OpsAlertAdmin.cs`, `AdminOpsAlertEndpoints.cs`, `web/src/OpsAlerts.tsx` + `opsalerts.css`, menu Hệ thống.
+  - `deploy/.env.example`: chú thích khoá `TELEGRAM_BOT_KEY` (nay niêm cả token bot vận hành và URL ping).
+- **Cạm bẫy và đánh đổi:**
+  - **Bot riêng, chặn bot người chơi hai lớp**: trang so id bot (phần số trước dấu hai chấm), worker so id `getMe` trả về. Hai
+    long-poll trên một token sẽ đá nhau (409 Conflict).
+  - **Heartbeat chỉ sau lượt xét xong**: lượt hỏng không ping, sự im lặng là báo động. Giờ lượt kế đặt TRƯỚC khi chạy: lượt hỏng đợi
+    tới phút sau, không dội DB.
+  - **Giao ít nhất một lần**: ghi DB hỏng sau `sendMessage` ⇒ lượt sau gửi lại (trùng tin), không bao giờ mất.
+  - **Bật ⇔ có token và chat** (`ck_ops_bot_enabled`): token mới hay gỡ chat thì công tắc tắt. Nhờ vậy lúc đang cài không có `/fail` giả.
+  - **Câu chữ chép từ trang**: bài kiểm duyệt mọi hằng `*Kind` của `MaintenanceVerdict`/`ServerVerdict`. Trang thêm loại cảnh báo mà
+    quên câu ⇒ bài đỏ, không lọt chữ Anh vào tin.
+  - **Bí mật**: niêm theo mục đích (`SealedSecrets`), HttpClient không logger, mã gắn chỉ lưu SHA-256, `ToString` của các bản ghi
+    request ẩn nội dung, log chỉ ghi loại lỗi.
+  - Bot đang tắt thì cảnh báo hết đi lặng lẽ, không có tin "đã hết" (ghi ở §17.8).
+  - Ổ đĩa prod đang 80 %: cảnh báo "disk" (chú ý) sẽ có ngay khi bật.
+- **Kiểm bằng hiện vật** (pg-test cổng 55433, `PLATFORM_REQUIRE_DATABASE=1`, build `--no-incremental` rồi `--no-build`):
+  - thuần: `OpsAlertPolicyTests` + `OpsAlertWordsTests` 38/38;
+  - PG thật + Bot API giả + healthchecks.io giả (máy chủ HTTP cục bộ): `OpsAlertServiceTests` 7/7, `OpsAlertAdminTests` 4/4,
+    `OpsAlertEndpointTests` 3/3 (host admin thật). Bài đầu–cuối và bài gửi hỏng đòi log mọi category và mọi dòng DB, audit không chứa
+    token, phần bí mật, URL ping hay mã gắn;
+  - chạy lại: bài Telegram cũ 29/29 (sau khi tách `SealedSecrets`), `LiveMigrationTests` 16/16 (V556 thêm vào 6 danh sách),
+    Architecture 83/83, `LedgerBypassTests` 18/18, `BackofficeSchemaTests` 134/134;
+  - SPA: `tsc --noEmit` và `vite build` qua. Chưa chạy e2e trình duyệt.
+  - **Đột biến** (kịch bản ghi tệp mới khi khôi phục; sau đó build `--no-incremental` xanh 11/11):
+    - m1 bỏ `RemoveAllLoggers` của HttpClient heartbeat ⇒ URL ping lọt log, 2 bài đỏ;
+    - m2 ping trước khi xét ⇒ bài "lượt không xét được không ping" đỏ;
+    - m3 bỏ chống lặp (đã báo thì báo lại mỗi lượt) ⇒ bài đầu–cuối đỏ;
+    - m4 nới `ck_ops_bot_enabled` (bỏ điều kiện chat) ⇒ bài vai và quyền đỏ.
+- **Sau deploy (chủ làm; chủ chưa duyệt deploy):** token và mật khẩu healthchecks.io đã gửi qua chat, nên: @BotFather `/revoke` ⇒ dán
+  token mới ở trang; đổi mật khẩu healthchecks.io; tạo check `platform-worker` (Period 1 phút, Grace 5 phút) ⇒ dán URL ping.
+
 ## 2026-12-11 — V555 trên prod: P7b chạy trọn lại; runbook tạm dừng Tài Xỉu sửa câu sai (B0)
 
 - **Việc:** B0 của kế hoạch nâng vận hành (chủ duyệt 11/12). Chỉ tài liệu, không đổi mã.

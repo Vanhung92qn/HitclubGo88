@@ -14,9 +14,11 @@ namespace Platform.Admin.Tests;
 
 /// <summary>
 /// The real admin host (Program.cs) on an in-memory server, connected to a fresh database as backoffice_app like the admin host on the
-/// VPS, its clock the one given — so a test and the host count the same business day, and a test moves it.
+/// VPS, its clock the one given — so a test and the host count the same business day, and a test moves it. <paramref name="settings"/>: more
+/// of the host's configuration (a key a page needs).
 /// </summary>
-internal sealed class AdminOverDatabase(TestDatabase db, TimeProvider time) : WebApplicationFactory<Program>
+internal sealed class AdminOverDatabase(TestDatabase db, TimeProvider time, IReadOnlyDictionary<string, string?>? settings = null)
+    : WebApplicationFactory<Program>
 {
     // The key that seals the admins' TOTP secrets: 32 bytes as 64 hex chars, a test's (the real one is in the VPS .env alone).
     private const string TotpKey = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
@@ -30,6 +32,11 @@ internal sealed class AdminOverDatabase(TestDatabase db, TimeProvider time) : We
         builder.UseSetting("ConnectionStrings:Platform", PostgresFixture.AsBackofficeRole(db.AppConnectionString));
         builder.UseSetting(BackofficeOptions.TotpKeyConfigKey, TotpKey);
         builder.UseSetting("Platform:PublicOrigin", "https://lab.example");
+        foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
+        {
+            builder.UseSetting(key, value);
+        }
+
         builder.ConfigureTestServices(services => services.AddSingleton(time));
     }
 

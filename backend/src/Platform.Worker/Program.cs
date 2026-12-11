@@ -142,6 +142,10 @@ builder.Services.AddPlayerLockExpiry();
 // the admin's "Bot Telegram" page and sealed with TELEGRAM_BOT_KEY; without the key, or with the bot off, nothing polls (closed).
 builder.Services.AddPhoneVerification(builder.Configuration);
 builder.Services.AddTelegramPlayerBot();
+// The operations alerts (docs/THIET-KE-VONG-DOI-DU-LIEU.md §17, V556): what the admin's pages "Bảo trì" and "Máy chủ" warn of, told on
+// Telegram by a bot of its own (never the players'), and healthchecks.io pinged after every round — a worker that stops judging is told by
+// healthchecks.io itself. Set on the admin's page "Cảnh báo vận hành"; without TELEGRAM_BOT_KEY nothing is sent (closed).
+builder.Services.AddOpsAlerts(builder.Configuration);
 
 // Every bot's login kept alive every half hour — the whole reserve, whichever games are on (docs/THIET-KE-BOT-CHUNG.md §2.1):
 // a bot never signs in again, and a login nobody keeps ends within 30 days (V018). The worker is the one process for it.

@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
@@ -62,14 +60,12 @@ public sealed class TelegramOptions
 }
 
 /// <summary>
-/// Seals and opens the bot's token (AES-256-GCM, a fresh nonce each time; <c>nonce(12) || ciphertext || tag(16)</c>), bound to its purpose
-/// by the associated data, so a sealed TOTP secret or anything else sealed under another key or purpose never opens as a token.
+/// Seals and opens the bot's token (<see cref="SealedSecrets"/>: AES-256-GCM, a fresh nonce each time; <c>nonce(12) || ciphertext ||
+/// tag(16)</c>), bound to its purpose by the associated data, so a sealed TOTP secret or anything else sealed under another key or purpose
+/// never opens as a token.
 /// </summary>
 public sealed class TelegramTokenSealer(TelegramOptions options)
 {
-    private const int NonceSize = 12;
-    private const int TagSize = 16;
-
     private static readonly byte[] Purpose = "platform/telegram-bot-token/v1"u8.ToArray();
 
     /// <summary>Whether this host holds the key: without it nothing is sealed or opened, and the feature is closed.</summary>
@@ -79,38 +75,14 @@ public sealed class TelegramTokenSealer(TelegramOptions options)
     {
         ArgumentNullException.ThrowIfNull(token);
         var key = options.BotKey ?? throw new InvalidOperationException("No Telegram bot key: the token cannot be sealed.");
-        var plaintext = Encoding.UTF8.GetBytes(token);
-        var sealedToken = new byte[NonceSize + plaintext.Length + TagSize];
-        var nonce = sealedToken.AsSpan(0, NonceSize);
-        RandomNumberGenerator.Fill(nonce);
-        using var aes = new AesGcm(key, TagSize);
-        aes.Encrypt(nonce, plaintext, sealedToken.AsSpan(NonceSize, plaintext.Length), sealedToken.AsSpan(NonceSize + plaintext.Length, TagSize), Purpose);
-        return sealedToken;
+        return SealedSecrets.Seal(key, Purpose, token);
     }
 
     /// <summary>The token, or null when it does not open under this host's key (another key, tampered bytes) — the feature is then closed.</summary>
     public string? Open(byte[] sealedToken)
     {
         ArgumentNullException.ThrowIfNull(sealedToken);
-        if (options.BotKey is not { } key || sealedToken.Length < NonceSize + TagSize)
-        {
-            return null;
-        }
-
-        var length = sealedToken.Length - NonceSize - TagSize;
-        var plaintext = new byte[length];
-        try
-        {
-            using var aes = new AesGcm(key, TagSize);
-            aes.Decrypt(
-                sealedToken.AsSpan(0, NonceSize), sealedToken.AsSpan(NonceSize, length), sealedToken.AsSpan(NonceSize + length, TagSize), plaintext, Purpose);
-        }
-        catch (CryptographicException)
-        {
-            return null;
-        }
-
-        return Encoding.UTF8.GetString(plaintext);
+        return options.BotKey is { } key ? SealedSecrets.Open(key, Purpose, sealedToken) : null;
     }
 }
 
