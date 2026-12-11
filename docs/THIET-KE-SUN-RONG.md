@@ -302,7 +302,7 @@ chọn "đầy đủ như Aviator bản 2" (`THIET-KE-AVIATOR.md` §18) trên n�
   ván kết thúc từ `since` (chỉ mục `ix_sunrong_round_ended`), tổng, màu đã ra, từng người (≤ 200), các ván có người cược (≤ 500); ván
   hoàn tính riêng. `game.sunrong_admin_round(gid, gn)`: một ván; không có ⇒ NULL ⇒ 404. EXECUTE chỉ `backoffice_app`; endpoint
   `sunrong-day`, `sunrong-round/{gn}` cần phiên (như bảng: không có kết quả nào trước lúc đóng). Trang đọc bảng 2 s/lần, ngày 15 s/lần
-  và khi có ván mới kết (dưới trần 60 yêu cầu/phút).
+  và khi có ván mới kết (dưới trần yêu cầu/phút của host admin: 60 lúc đó, 1.200 từ 11/12/2026).
 - **Đã kiểm:** PostgreSQL thật, chạy bằng vai `backoffice_app` (`SunRongJackpotTests.The_admin_board_day_and_round_show_who_bet_what_each_won_and_the_jackpot_share`:
   ván nổ hũ có hai người thật + ván kế đang cược; bảng, `last`, ngày, ván, ván đang cược không có lượt quay, ván không có ⇒ NULL);
   `AdminDefinerTests` (chủ hai hàm mới), `LiveMigrationTests`. Giao diện: `tsc` + `vite build`; Chrome thật (Playwright, Chrome riêng)

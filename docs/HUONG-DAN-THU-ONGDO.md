@@ -71,8 +71,8 @@ Lệnh "Vòng miễn phí" không đổi ô người chơi đã thấy:
 Lệnh áp cho lượt trả tiền kế tiếp của người chơi, ở mức nào cũng vậy: đổi mức sau lượt gửi ô vàng thì mức mới cũng nhận một ô vàng ẩn; quay lại
 mức cũ thì lượt đó vào vòng.
 
-Trang admin cho mỗi địa chỉ 60 yêu cầu một phút; trang Auto thua đọc một dòng mỗi game mỗi lần mở và mỗi lần lưu. Lưu vài lần liền thì trong
-phần còn lại của phút đó các trang khác báo lỗi tải (bấm F5 lúc ấy sẽ ra màn đăng nhập): đợi một phút. Khối "Slot cc30" tự tải lại.
+Trang admin cho mỗi địa chỉ 1.200 yêu cầu một phút, đăng nhập tính riêng 20 lần một phút (tới 11/12/2026 là 60 chung cho tất cả: lưu
+vài lần liền ở trang Auto thua là các trang khác báo lỗi tải). Lỡ bị từ chối thì trang hiện "Đang kết nối lại…" chứ không ra màn đăng nhập. Khối "Slot cc30" tự tải lại.
 
 ## Kiểm tiền (lead hoặc agent chạy, chủ dự án không cần)
 

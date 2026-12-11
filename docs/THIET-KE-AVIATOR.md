@@ -427,7 +427,7 @@ Không có tiền đi trong các lệnh này: đổi điểm nổ chỉ đổi l
 
 ### 15.3 Trang admin
 
-Mục **Chỉnh cầu → Aviator** (`Aviator.tsx`): ván đang chạy, hệ số sống, điểm nổ, lệnh ví, ô đặt hoặc đổi, ô % auto thua, 60 ván gần nhất (viền đậm là có can thiệp), nhật ký cần gạt. Không dùng ảnh của client. Trang **Auto thua** chung cũng có dòng Aviator. Bảng poll 2 s: host chỉ cho 60 yêu cầu một phút mỗi địa chỉ, bị từ chối là bảng đứng im.
+Mục **Chỉnh cầu → Aviator** (`Aviator.tsx`): ván đang chạy, hệ số sống, điểm nổ, lệnh ví, ô đặt hoặc đổi, ô % auto thua, 60 ván gần nhất (viền đậm là có can thiệp), nhật ký cần gạt. Không dùng ảnh của client. Trang **Auto thua** chung cũng có dòng Aviator. Bảng poll 2 s: host cho 1.200 yêu cầu một phút mỗi địa chỉ (60 tới 11/12/2026), bị từ chối là bảng đứng im.
 
 ### 15.4 Giới hạn đã biết
 

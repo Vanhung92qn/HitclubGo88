@@ -697,7 +697,7 @@ thêm (mở như client mở lúc vào game, `Director9929.ts:49`), bảng Thiê
   thêm 8 sprite đeo `HSV_sprite`, 0 có pass, 0 tam giác; bảng Thiên Kiếp 6 / 0 / 0; bảng nổ hũ 10 / 0 / 0 (`VFX_UI_Jackpot_Fire_Back`,
   `VFX_UI_Jackpot_Fire_Front`, `Shield`, `Fire_00`, `Red_00`).
 - Hai flow (`natra-flow.mjs`, `ongdo-flow.mjs`): bước Auto thua chờ hết phút rồi mở lại trang khi ô nhập còn khoá — trang Auto thua đọc một dòng
-  mỗi game lúc mở và sau mỗi lần lưu, giới hạn 60 yêu cầu/phút/địa chỉ của trang admin trả 429 cho phần còn lại của phút (đối chứng trên đã
+  mỗi game lúc mở và sau mỗi lần lưu, giới hạn 60 yêu cầu/phút/địa chỉ của trang admin (nâng lên 1.200 ngày 11/12/2026) trả 429 cho phần còn lại của phút (đối chứng trên đã
   vướng đúng chỗ đó).
 
 **Còn lại (ngoài #33 — báo lead, chưa sửa):** 4 bundle cc30 chưa phát hành có 27 material trỏ 13 effect không có:

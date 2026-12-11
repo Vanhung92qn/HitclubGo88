@@ -213,7 +213,7 @@ Ngày đã nén (`report.horizon()`, `THIET-KE-P7B.md` §6.3) đọc từ `repor
 cược. Dòng thô của ngày đó (còn hay đã xoá) không bao giờ được đọc, nên không đếm hai lần. Ngày đó có `rolled = true`, `bet`
 và `paid` là null.
 
-Nhịp đọc nằm trong trần 60 yêu cầu/phút của admin: watch mỗi 5 giây, cộng bảng của game đang chọn mỗi 5 giây (tối đa 24
+Nhịp đọc nằm trong trần yêu cầu/phút của admin (60 lúc viết, 1.200 từ 11/12/2026): watch mỗi 5 giây, cộng bảng của game đang chọn mỗi 5 giây (tối đa 24
 yêu cầu/phút). Tab trình duyệt bị ẩn thì không đọc.
 
 ## 9. Đối soát, nén, lịch sử

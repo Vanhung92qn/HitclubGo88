@@ -24,7 +24,23 @@ public static class AdminAuthEndpoints
     public const string LogoutPath = "/api/admin/logout";
     public const string MePath = "/api/admin/me";
 
+    /// <summary>
+    /// The requests a client address may make a minute to every admin endpoint but the login (<see cref="AdminHttp.AddressPolicy"/>):
+    /// a flood brake, far above what the panel asks for — a game page polls every 1.5–2 s, a money page every 5 s, and the owner keeps
+    /// several tabs open. One limit of 60 a minute shared with the login was spent by switching pages some ten times; every read was
+    /// then refused, /me too, and the panel showed the login form to a session that was still alive.
+    /// </summary>
+    public const int RequestsPerMinute = 1_200;
+
+    /// <summary>
+    /// The login attempts a client address may make a minute, counted apart from the panel's reads so a busy panel never locks its
+    /// owner out of signing in again. A flood brake as well: guessing a password is stopped per account by SignInThrottle, and the
+    /// second factor (TOTP) makes it moot.
+    /// </summary>
+    public const int SignInsPerMinute = 20;
+
     private const string AddressPolicy = AdminHttp.AddressPolicy;
+    private const string SignInPolicy = "admin-sign-in";
 
     public static WebApplicationBuilder AddAdminAuthEndpoints(this WebApplicationBuilder builder)
     {
@@ -33,11 +49,12 @@ public static class AdminAuthEndpoints
         builder.Services.AddBackofficeAdmin(builder.Configuration);
         builder.Services.AddRateLimiter(options =>
         {
-            // Per client address: a flood brake only. Guessing a password is stopped per account by SignInThrottle, and
-            // a second factor (TOTP) makes it moot; the owner is one operator, so this can be tight.
             options.AddPolicy(AddressPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
                 ClientAddress.PartitionOf(http),
-                _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = RequestsPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+            options.AddPolicy(SignInPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
+                ClientAddress.PartitionOf(http),
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = SignInsPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
             options.OnRejected = async (context, cancellationToken) =>
             {
                 context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
@@ -53,7 +70,7 @@ public static class AdminAuthEndpoints
         ArgumentNullException.ThrowIfNull(app);
 
         app.UseRateLimiter();
-        app.MapPost(LoginPath, LoginAsync).RequireRateLimiting(AddressPolicy);
+        app.MapPost(LoginPath, LoginAsync).RequireRateLimiting(SignInPolicy);
         app.MapGet(MePath, MeAsync).RequireRateLimiting(AddressPolicy);
         app.MapPost(LogoutPath, LogoutAsync).RequireRateLimiting(AddressPolicy);
         return app;

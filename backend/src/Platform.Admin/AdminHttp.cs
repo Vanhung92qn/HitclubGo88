@@ -16,7 +16,10 @@ internal static class AdminHttp
     public const string CsrfCookie = "__Host-admin_csrf";
     public const string CsrfHeader = "X-CSRF-Token";
 
-    /// <summary>The per-client-address rate-limit policy, registered once by AddAdminAuthEndpoints and shared by all admin endpoints.</summary>
+    /// <summary>
+    /// The per-client-address rate-limit policy, registered once by AddAdminAuthEndpoints and shared by every admin endpoint but the
+    /// login, which has a tighter one of its own (<see cref="AdminAuthEndpoints.RequestsPerMinute"/>, <see cref="AdminAuthEndpoints.SignInsPerMinute"/>).
+    /// </summary>
     public const string AddressPolicy = "admin-address";
 
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);

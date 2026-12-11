@@ -118,29 +118,64 @@ function initials(name: string): string {
 }
 
 export default function App(): ReactNode {
-  const [user, setUser] = useState<AdminUser | null | 'loading'>('loading')
+  const [user, setUser] = useState<AdminUser | null | 'loading' | 'retrying'>('loading')
 
+  // Only the server saying the session is gone (401) shows the login form. A refusal for load (429), a server error or a
+  // lost connection says nothing about the session: ask again, a little later each time.
   useEffect(() => {
     let alive = true
-    api.me().then((result) => {
-      if (alive) {
-        setUser(result.ok ? result.value : null)
-      }
-    })
+    let tries = 0
+    let timer: number | undefined
+    const later = (): void => {
+      setUser('retrying')
+      tries += 1
+      timer = window.setTimeout(ask, Math.min(15_000, 2_000 * tries))
+    }
+    const ask = (): void => {
+      api.me().then(
+        (result) => {
+          if (!alive) return
+          if (result.ok) setUser(result.value)
+          else if (result.status === 401) setUser(null)
+          else later()
+        },
+        () => {
+          if (alive) later()
+        },
+      )
+    }
+    ask()
     return () => {
       alive = false
+      window.clearTimeout(timer)
     }
   }, [])
 
   return (
     <>
       <IconSprite />
-      {user === 'loading' ? null : user === null ? (
+      {user === 'loading' ? null : user === 'retrying' ? (
+        <Reconnecting />
+      ) : user === null ? (
         <Login onSignedIn={setUser} />
       ) : (
         <Shell user={user} onSignedOut={() => setUser(null)} />
       )}
     </>
+  )
+}
+
+function Reconnecting(): ReactNode {
+  return (
+    <main className="login-wrap">
+      <section className="login-card" role="status" aria-live="polite">
+        <div className="login-head">
+          <div className="brand-mark">P</div>
+          <h1 className="t-display">Trang quản trị</h1>
+          <p className="t-sub">Đang kết nối lại máy chủ…</p>
+        </div>
+      </section>
+    </main>
   )
 }
 

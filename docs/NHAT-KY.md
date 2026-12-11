@@ -3,6 +3,36 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-11 — Lead: trang admin hết "Không tải được…" khi chuyển trang nhanh (tách hạn mức đăng nhập / API)
+
+- **Chủ báo:** chuyển qua lại Nạp tiền ↔ Rút tiền vài lần ⇒ "Không tải được yêu cầu chờ duyệt / lịch sử yêu cầu", rồi mọi trang
+  không tải được; F5 ⇒ về màn login; đăng nhập ⇒ "Quá nhiều lần thử…"; đợi một lúc thì vào lại được.
+- **Nguyên nhân:** admin host có MỘT hạn mức theo địa chỉ cho MỌI endpoint — 60 lần/phút, gộp cả `/login` và `/me`
+  (`AdminAuthEndpoints`, có từ bản đầu). Trang Nạp/Rút đứng yên đã gọi ~19 lần/phút (hàng chờ 5 s, cài đặt 20 s, huy hiệu menu
+  30 s, lịch sử 30 s), mỗi lần chuyển trang thêm ~4 ⇒ ~10 lần chuyển là hết phút: mọi lời gọi 429. `/me` bị 429 thì SPA coi như
+  chưa đăng nhập (`setUser(result.ok ? … : null)`) ⇒ màn login với một phiên vẫn sống; `/login` cũng 429 ⇒ "Quá nhiều lần thử".
+  Trang game hỏi 1,5–2 s một lần (~35 lần/phút một trang) nên hai tab game là đã vướng. Câu "TOTP không đúng" trên prod chỉ là
+  một lần `bad-totp` (mã nhập không khớp) — không phải lỗi.
+- **Sửa (chủ duyệt phương án A):**
+  - `AdminAuthEndpoints`: hai chính sách theo địa chỉ. `admin-sign-in` chỉ cho `/login`: `SignInsPerMinute = 20` (dò mật khẩu vẫn
+    bị `SignInThrottle` chặn theo tài khoản + TOTP). `admin-address` cho mọi endpoint còn lại kể cả `/me`, `/logout`:
+    `RequestsPerMinute = 1.200` — vẫn là phanh chống dội. Hai ngân sách riêng: panel bận không khoá được đăng nhập lại, dội đăng
+    nhập không chặn được đọc.
+  - SPA `App.tsx`: chỉ **401** từ `/me` mới hiện màn login. 429, 5xx, mất mạng ⇒ màn "Đang kết nối lại máy chủ…" và hỏi lại
+    (2 s, 4 s, … tối đa 15 s). Trước đây lỗi mạng ở `/me` còn để trang trắng (promise bị từ chối không ai bắt).
+- **Kiểm bằng hiện vật:** `AdminRateLimitTests` (3 bài, host admin thật trên PG 18 cổng 55433, `PLATFORM_REQUIRE_DATABASE=1`):
+  phiên đăng nhập đọc `/me` 100 lần liền đều 200; 20 lần POST `/login` (thân không phải JSON ⇒ 400, đã bị đếm) rồi lần 21 ⇒ 429
+  `throttled` mà `/me` vẫn 401 chứ không 429; tiêu hết 1.200 lần `/me` ⇒ lần kế 429, đăng nhập vẫn 200. Cả `Platform.Admin.Tests`
+  36/36, 0 bỏ qua (build `--no-incremental` rồi `--no-build`).
+  - **Đột biến** (kịch bản ghi tệp mới khi khôi phục, mtime = bây giờ): hạn chung về 60 ⇒ bài 1 đỏ; `/login` dùng chung chính sách
+    API ⇒ bài 2 và 3 đỏ; bỏ hạn của `/me` ⇒ bài 3 đỏ. Khôi phục ⇒ xanh.
+  - **SPA:** bản build chạy `vite preview` + Chrome headless qua CDP (Chrome MCP bị phiên khác giữ): `/me` 404 ⇒ "Đang kết nối lại";
+    `fetch` giả trả 429 trong 7 s ⇒ vẫn "Đang kết nối lại", hỏi lại 2 lần; đổi sang 401 ⇒ màn login. Đột biến về kiểu cũ (lỗi gì cũng
+    về login) ⇒ màn login ngay ở bước 1 và 2 (đỏ); khôi phục ⇒ xanh.
+- **Đánh đổi:** hạn API 1.200/phút/địa chỉ cho phép một máy dội ~20 lần/giây vào admin; mỗi lần không cookie trả 401 không truy
+  vấn, có cookie là một lần tra phiên — rẻ. Không làm hạn theo phiên: thêm phức tạp mà không có số đo cần. Huy hiệu menu vẫn đọc lại
+  cài đặt mỗi lần đổi trang (`[view]`) — không còn đáng kể, không sửa.
+
 ## 2026-12-10 — Sicbo: revert cam kết MD5 về RÀNG BUỘC (bản gốc), bỏ non-binding V554
 
 - **Việc:** chủ dự án yêu cầu quay lại cam kết MD5 Sicbo "chuẩn như ban đầu": MD5 **mã hoá xúc xắc** (keyR = `"d1-d2-d3"`),

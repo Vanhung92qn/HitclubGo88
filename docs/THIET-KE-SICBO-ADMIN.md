@@ -271,7 +271,7 @@ Ghi chú tài liệu: `QUY-UOC-TAI-LIEU.md` A.2 cho mỗi game hai tệp sống;
 - **Trang admin thật** — `e2e/sicbo-local.mjs` với `E2E_ADMIN=1 E2E_FLOW=0` → `e2e/sicbo-admin.mjs` **20/20 PASS**: đăng nhập TOTP, mở "Chỉnh cầu → Sicbo"
   (52 cửa, 56 bộ, mặt xúc xắc của client), bấm 6·6·5 + Đôi(6) ×88 ⇒ bàn tô đúng 7 cửa thắng + ô thưởng, xem trước "7 cửa thắng", "Đặt cho ván" ⇒ lệnh gắn
   đúng ván, lần khoá áp, ván `steered` giữ `drawn_*`, trang hiện "ĐÃ SET" + RNG lúc mở, lịch sử có SET; "Nhà lời nhất"; huỷ lệnh; audit
-  `set,set,clear`; Sicbo trên trang Auto thua; 400 px không tràn; không lỗi trang, không 5xx. Bẫy: trần 60 yêu cầu/phút mỗi địa chỉ của host admin tính
+  `set,set,clear`; Sicbo trên trang Auto thua; 400 px không tràn; không lỗi trang, không 5xx. Bẫy: trần 60 yêu cầu/phút mỗi địa chỉ của host admin (nâng lên 1.200 ngày 11/12/2026) tính
   cả trang (~35/phút) — bộ kiểm đọc bảng thưa (3 s), không thì chính nó làm trang bị 429.
 
 ## 9. Hướng dẫn chủ dự án thử (chơi như người thật)
@@ -358,7 +358,7 @@ thua trên trang (chủ dự án 2026-11-08: % chỉ ở mục Auto thua). **Đ�
   - 24 tệp cắt từ atlas: bát, nắp, đèn rọi, bát nhỏ; 20 ảnh đại diện thu về 96 px.
   - Không ảnh nào in thương hiệu nhà vận hành cũ.
 - **Nhịp đọc:** bảng 2 s; ngày 15 s và ngay khi có ván mới quyết toán; kỳ 30 s; xem trước 350 ms sau khi đổi lựa chọn. Đo được ~49 yêu
-  cầu/phút, dưới trần 60/phút của host admin.
+  cầu/phút, dưới trần của host admin (60/phút lúc đó, 1.200 từ 11/12/2026).
 
 ### 10.2 Dữ liệu — V302 `sicbo_admin_board_v2` (dấu EF `20261111130000_SicboAdminBoardV2`, chỉ đọc)
 
