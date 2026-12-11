@@ -3,6 +3,78 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-12 — Log container sống qua deploy (B4, `platform-logs.py`)
+
+- **Việc:** B4 của kế hoạch nâng vận hành (chủ duyệt 12/12). Làm phương án B của `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §7.3; thiết kế
+  ở §18. Docker giữ log của container chỉ khi container còn, nên mỗi deploy làm mất log của api, worker, admin, migrator và một màu
+  gamehost. Không thêm container nào, không đụng `daemon.json`, không dùng Loki hay Alloy.
+- **Tệp:**
+  - `deploy/scripts/platform-logs.py` (mới, thư viện chuẩn, chỉ Linux): `save` (cron đêm), `keep` (bọc một lệnh), `search`;
+  - `deploy/scripts/deploy.sh`: rollout chạy dưới `keep`; `deploy/scripts/switch.sh`: lần đổi màu chạy dưới `keep`. `rollout.sh` và
+    `gamehost.sh` không đổi;
+  - `tools/test_platform_logs.py` (mới, 22 bài, docker giả); `tools/test_switch.py` (stub `keep`, bài mã thoát).
+- **Nghiệp vụ đổi:** không (chỉ vận hành).
+  - Tệp lưu trữ: `~/deploy-state/logs/<project>/<dịch vụ>/<từ>--<tới>--<id12>.log.gz`, thư mục dự án mode 0700, giữ 14 ngày. Mỗi dòng y
+    như `docker logs --timestamps` in.
+  - Cron cần cài lúc deploy (lead, xin chủ): `15 21 * * * cd /opt/platform && python3 -B deploy/scripts/platform-logs.py save platform
+    >> /home/deploy/deploy-state/platform-logs.log 2>&1` (04:15 VN).
+- **Khác kế hoạch:** kế hoạch ghi "`rollout.sh` lưu log container cũ". Thực tế bọc cả rollout trong `deploy.sh` và lần đổi màu trong
+  `switch.sh`. Một chỗ phủ mọi container bị tạo lại hay bị xoá (kể cả màu gamehost không lên được bị `rm -sf`), giữ được cả dòng lúc
+  tắt, và không đụng hai tệp mà năm bộ kiểm chép vào sandbox.
+- **Số đo thật** (VPS, 11/12, chỉ đọc; tệp tạm ghi rồi xoá trong cùng lệnh):
+  - log 24 giờ nén ≈ 15 MB mỗi ngày, tức ≈ 210 MB cho 14 ngày (kế hoạch ước 50 MB/ngày);
+  - lớn nhất là gamehost (≈ 100 MB thô mỗi ngày, 9,5 MB nén) và postgres (19,8 MB thô, 3,7 MB nén, phần lớn là dòng tiếp của câu chậm);
+  - worker 17.456 dòng, đều là JSON;
+  - ổ 87 GB, trống 18 GB (80 %). Docker 29.9.2, Python 3.12.3.
+- **Cạm bẫy và đánh đổi:**
+  - Cửa sổ `--since`/`--until` của Docker là đoạn kín theo nano giây: lần lưu sau bắt đầu ở `tới + 1 ns`. Lần lưu dừng 2 s trước bây
+    giờ, vì dòng được đóng dấu giờ lúc Docker đọc rồi mới ghi vào tệp.
+  - `docker logs --follow` tự kết thúc khi container dừng, nên `keep` bắt được cả dòng lúc Compose tắt container.
+  - Container được tạo rồi bị xoá giữa hai lần `docker ps` (dưới một giây) có thể lọt.
+  - Docker trên VPS dùng chung với casino: lọc nhãn dự án ở `docker ps` rồi đọc lại nhãn từ `docker inspect`.
+  - Soát lại bản đầu bắt hai chỗ, đã sửa:
+    - lệnh `docker` của script không được đọc stdin, vì deploy có thể là kịch bản bash đọc qua ssh (bẫy `docker exec -i`). Nay mọi lệnh
+      docker chạy với `stdin=DEVNULL`;
+    - bản đầu đặt `umask 077` cho cả tiến trình, và rollout được bọc thừa hưởng umask đó. Nay chỉ thư mục lưu trữ mang mode 0700.
+  - Vòng soát thứ hai bắt ba đường hiếm, đã sửa:
+    - một lỗi không lường trước lúc chuẩn bị (không phải `Failed` hay `OSError`) sẽ làm rollout **không chạy**. Nay mọi lỗi trước lệnh
+      chỉ làm lần đó không giữ log;
+    - lần theo mà `prepare` đã khởi động trước một lỗi như vậy sẽ mồ côi, và lần theo một container đang chạy không bao giờ tự kết
+      thúc. Nay `prepare` thêm từng lần theo vào danh sách của `keep`, và mọi đường ra đều dừng chúng;
+    - `Watcher` có thể khởi động lần theo sau khi đã được bảo dừng (docker trả lời chậm). Nay nó xét lại trước mỗi lần theo, và
+      một `Watcher` chưa khởi động thì không bị chờ.
+  - `keep` phải đọc cả container sẽ còn lại (postgres, caddy), vì trước khi lệnh chạy không biết container nào sẽ đi. Deploy dài thêm
+    tối đa khoảng 10 s. RAM tốn thêm ≈ 150–190 MB trong vài phút (≈ 23 MB mỗi lần theo, đo trên máy viết code).
+  - `keep` không bao giờ cản lệnh: không có khoá trong 120 s, Docker không trả lời, hay ổ còn dưới 5 GiB thì lệnh vẫn chạy, chỉ không
+    giữ log. Lệnh chạy đúng một lần, mã thoát của nó là mã thoát của script.
+  - Chỉ log production được giữ. Rollout của staging, đo tải và các bài diễn tập không được bọc.
+- **Kiểm chứng:**
+  - WSL (Python 3.12.3, như VPS): `test_platform_logs` + `test_switch` 29/29. `bash -n` hai tệp `.sh` sạch. Các tệp đều LF, không BOM.
+  - `test_switch` trên Git Bash của máy Windows đỏ 5 bài (exit 127) cả trước lẫn sau thay đổi: lỗi môi trường, có sẵn từ trước.
+  - Docker thật 29.1.3 trên máy viết code, dự án nháp `pllogs-smoke` (busybox), dọn bằng `compose down` và đã kiểm không còn gì:
+    - `keep` quanh một lần `up -d` tạo lại container: một tệp lưu trữ 44 dòng (21 stdout + 21 stderr + 2 dòng lúc tắt), container mới
+      không bị lưu;
+    - container tạo rồi xoá trong lúc lệnh chạy: giữ được dòng đầu và dòng cuối;
+    - mã thoát 7 đi qua;
+    - `save` hai lần liền nối nhau ở `tới + 1 ns`;
+    - `search` ra 386 dòng, 386 dòng khác nhau, đúng bằng 44 + 171 × 2.
+  - Đột biến, 14/14 đỏ, khôi phục bằng ghi tệp mới và so từng byte:
+    1. bỏ đọc lại nhãn dự án;
+    2. lần lưu bắt đầu 2 s trước chỗ lần trước dừng;
+    3. đảo phép thử "đã đi";
+    4. không chạy `Watcher`;
+    5. lần theo bắt đầu muộn 1 s;
+    6. dòng tiếp của PostgreSQL mất mức;
+    7. mã thoát luôn 0;
+    8. `docker ps` đọc stdin;
+    9. lần theo đọc stdin: lần đầu XANH vì `cat` của lệnh đọc trước khi docker giả kịp khởi động. Sửa bài để lệnh đọc muộn 1 s, lần
+       chạy lại đỏ;
+    10. khoá thư mục bằng umask (lệnh thấy `0077`);
+    11. thư mục theo umask (0755);
+    12. trước lệnh chỉ bắt `Failed`, `OSError`: `ValueError` làm lệnh không chạy;
+    13. `join` cả `Watcher` chưa khởi động: lệnh không chạy;
+    14. `prepare` giữ riêng các lần theo: chúng chạy mãi (đã kiểm không còn tiến trình nào sót trong WSL).
+
 ## 2026-12-12 — Lead: `ReconciliationTimingTests` xanh lại (đỏ sẵn trên main từ relay 141818ad)
 
 - **Việc:** bài đếm "mỗi phép kiểm được đo giờ đúng một lần" so danh sách dòng giờ của lượt đối soát với `ReconciliationCheck`

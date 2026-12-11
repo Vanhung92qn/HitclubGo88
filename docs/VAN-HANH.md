@@ -3174,6 +3174,56 @@ Theo dõi:
   the operations bot failed: …`.
 - Không log nào in token, URL ping, mã gắn hay id chat. Mạng: VPS tới `api.telegram.org` và `hc-ping.com` qua HTTPS.
 
+### Log qua deploy (`platform-logs.py`, B4, 2026-12-12 — `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §18)
+
+Docker chỉ giữ log của một container khi container đó còn. Mỗi deploy tạo lại api, worker, admin, migrator và một màu gamehost, nên log
+cũ mất theo. `deploy/scripts/platform-logs.py` giữ lại các log đó:
+- lưu ở `~/deploy-state/logs/platform/` (thư mục mode 0700), nén gzip, giữ 14 ngày;
+- không thêm container nào, không đụng `daemon.json`;
+- chỉ dùng thư viện chuẩn của Python, chỉ chạy trên Linux.
+
+1. **Tự động:**
+   - `deploy.sh` chạy rollout dưới `platform-logs.py keep platform -- …`, và `switch.sh` chạy lần đổi màu cũng như vậy. Container nào đi
+     theo lệnh (bị tạo lại hay bị xoá) đều được giữ log tới dòng cuối.
+   - Đầu ra của deploy có thêm hai loại dòng:
+     - `platform-logs: following N containers of platform while the command runs`;
+     - với mỗi container được giữ: `platform-logs: kept <tên>, gone with the command: N lines, X MB`.
+   - Dòng `platform-logs: the logs are not kept around this command: …` chỉ có nghĩa là log của lần này không được giữ. Deploy vẫn đi
+     tiếp, và mã thoát vẫn là của rollout.
+   - Lượt lưu mỗi đêm lúc 21:15 UTC (04:15 VN). Lead cài cron này lúc deploy B4, sau khi xin chủ (crontab của `deploy`):
+     ```
+     15 21 * * * cd /opt/platform && python3 -B deploy/scripts/platform-logs.py save platform >> /home/deploy/deploy-state/platform-logs.log 2>&1
+     ```
+     - Mỗi đêm ghi vài dòng: `platform-logs: <giờ>Z platform: N containers`, rồi `removed N archives ended more than 14 days ago; N
+       archives kept, X MB`.
+     - Mã thoát 1 khi một container không lưu được, hoặc không liệt kê được container nào. Lỗi được in ra, và đêm sau lưu tiếp từ chỗ
+       cũ.
+     - Lượt lưu đêm và `keep` dùng chung một khoá. Deploy chờ lượt lưu tối đa 120 s; quá hạn thì deploy vẫn chạy, chỉ không giữ log.
+2. **Tìm** (trên VPS, user `deploy`, từ `/opt/platform`):
+   ```
+   python3 deploy/scripts/platform-logs.py search --since 6h --level warning
+   python3 deploy/scripts/platform-logs.py search --service worker --since 2026-12-12T10:00:00+07:00 --until 2026-12-12T11:00:00+07:00
+   python3 deploy/scripts/platform-logs.py search --service postgres --level error --since 2d
+   python3 deploy/scripts/platform-logs.py search --grep 'OpsAlert|healthchecks' -i --since 1d
+   ```
+   - Mỗi dòng in ra dạng `<dịch vụ> <thời điểm UTC> <dòng>`, xếp theo thời điểm. Kết quả gộp các tệp lưu trữ với phần log container hiện
+     còn trong Docker; `--archive-only` để chỉ đọc tệp lưu trữ.
+   - `--level` nhận `trace`, `debug`, `info`, `warning`, `error`, `critical` (cũng nhận `information`, `warn`, `fatal`). Dòng không đọc
+     được mức thì luôn hiện.
+   - Thời điểm phải có múi giờ (`+07:00` hoặc `Z`), hoặc là khoảng lùi từ bây giờ: `90m`, `6h`, `2d`.
+   - `--service` dùng được nhiều lần. `--project` mặc định là `platform`.
+   - Xem trực tiếp: `ls -la ~/deploy-state/logs/platform/*/` và `du -sh ~/deploy-state/logs`. Một tệp đọc bằng `zcat`.
+3. **Đĩa và RAM:**
+   - ≈ 15 MB nén mỗi ngày, tức ≈ 210 MB cho 14 ngày (đo 11/12).
+   - Ổ còn dưới 5 GiB trống thì không ghi gì.
+   - Trong lúc deploy tốn thêm ≈ 150–190 MB RAM trong vài phút (6–8 tiến trình `docker logs --follow`). Deploy dài thêm tối đa
+     khoảng 10 s.
+4. **Tắt:** xoá dòng cron. Muốn deploy cũng thôi giữ log thì phải bỏ dòng `keep` trong `deploy.sh` và `switch.sh` (một commit).
+5. **Quay lui về commit trước B4:**
+   - `deploy.sh` cũ không có `keep`.
+   - Cron báo không thấy tệp script cho tới lần deploy sau.
+   - Tệp lưu trữ còn nguyên, đọc được bằng `zcat`.
+
 ## 18. Nén sổ cái (P7b) — giữ 30 ngày chi tiết
 
 Thiết kế: `docs/THIET-KE-P7B.md`. Mỗi lần chạy: (1) đối soát — sai một kiểm tra **về sổ** là **từ chối, không ghi gì** (kiểm tra về

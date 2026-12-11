@@ -23,7 +23,8 @@ Viết tắt đường dẫn: **INF** `backend/src/Platform.Infrastructure/` · 
 
 **Mục lục:** 0 Kết luận nhanh · 1 Cách đo · 2 Máy và ổ · 3 Kiểm kê dữ liệu · 4 Cơ chế dọn đã có · 5 Chính sách lưu giữ theo tầng ·
 6 Xoá không làm treo server · 7 Dọn ổ và bảo trì VPS · 8 Soát hiệu năng · 9 Tầng cache · 10 An toàn và kiểm chứng · 11 Câu hỏi cho chủ ·
-12 Chia pha · Phụ lục A (lệnh đo) · Phụ lục B (thuật ngữ đề xuất)
+12 Chia pha · 13 Đối soát: vế "đã trả" · 14 Kết cục lượt nén · 15 Theo dõi máy chủ · 16 Sự cố P7b ở Lô Đề, khoá ngoại, cô lập loại
+hỏng · 17 Cảnh báo đẩy · 18 Log qua deploy · Phụ lục A (lệnh đo) · Phụ lục B (thuật ngữ đề xuất)
 
 ---
 
@@ -546,7 +547,8 @@ của 10 commit gần nhất — đúng thứ `tools/vps.sh rollback` cần (`de
   - Phương án A: đổi `log-driver` sang `journald`. Log sống qua lần tạo lại, xem bằng `journalctl CONTAINER_NAME=…`, trần do journald
     quyết. Cần khởi động lại dockerd; container chỉ đổi driver khi được tạo lại.
   - Phương án B: `rollout.sh` lưu `docker logs --since 24h` của container cũ vào tệp nén trước khi tạo lại.
-  - Đề xuất B (không đụng dockerd), giữ 7 ngày.
+  - Đề xuất B (không đụng dockerd), giữ 7 ngày. **Đã làm ở B4 (12/12), xem §18.** Khác đề xuất ở hai điểm: bọc cả rollout thay
+    vì sửa `rollout.sh`, và giữ 14 ngày. Ngoài ra mỗi đêm lưu thêm một lượt.
 - Giảm ồn:
   - cảnh báo `Card bots: bot N no longer sits at table N` (186 lần / 2 giờ) hạ xuống Information;
   - live-monitor giảm mức log;
@@ -1556,6 +1558,158 @@ Kế hoạch nâng vận hành (chủ duyệt B0 + B1 ngày 11/12) đẩy cảnh
 
 - Không có bản tin buổi sáng (chủ chưa chọn).
 - Khi bot đang tắt, cảnh báo hết thì đi lặng lẽ, không có tin "đã hết".
+
+---
+
+## 18. Log qua deploy (B4, 12/12)
+
+Docker chỉ giữ log của một container khi container đó còn (json-file, 5 × 50 MB mỗi container, `daemon.json`). Mỗi lần deploy tạo
+lại api, worker, admin, migrator và một màu gamehost, nên log của chúng mất theo (§7.3). B4 làm phương án B bằng một script
+`deploy/scripts/platform-logs.py` (chủ duyệt 12/12):
+- không thêm container nào, không đụng `daemon.json`;
+- không dùng Loki hay Alloy: chính ADR-0021 của casino coi Alloy chạy privileged kèm `docker.sock` là "tương đương root trên VPS dùng
+  chung".
+
+### 18.1 Ba lệnh
+
+- **`save <project>`**: cron mỗi đêm lúc 21:15 UTC (04:15 VN).
+  - Lưu mọi container của dự án Compose, đang chạy hay đã dừng, từ chỗ lần lưu trước dừng.
+  - Container chưa lưu bao giờ thì lấy 24 giờ gần nhất, hoặc từ lúc nó được tạo nếu muộn hơn.
+  - Lưu xong thì xoá tệp lưu trữ đã kết thúc quá 14 ngày.
+- **`keep <project> -- <lệnh>`**: bọc một lệnh có thể tạo lại hay xoá container của dự án. Dùng ở hai chỗ: `deploy.sh` bọc cả rollout,
+  `switch.sh` bọc lần đổi màu gamehost. Các bước:
+  1. trước khi lệnh chạy: đọc dòng của từng container từ lần lưu trước tới 2 giây trước;
+  2. trong lúc lệnh chạy: theo mọi thứ mỗi container viết, tới dòng cuối. Container do lệnh tạo ra (kể cả màu không lên nổi rồi bị xoá)
+     được theo từ dòng đầu tiên;
+  3. sau khi lệnh xong: phần của container đã **đi** được ghi thành tệp lưu trữ. Phần của container còn đó bị bỏ, vì Docker vẫn giữ và
+     lượt lưu đêm sẽ lấy.
+- **`search`**: đọc các tệp lưu trữ cùng phần log container hiện còn trong Docker (phần chưa tệp nào giữ), xếp theo thời điểm, in
+  `<dịch vụ> <thời điểm> <dòng>`.
+  - Lọc theo dịch vụ, mức log, khoảng thời gian, biểu thức.
+  - Mức đọc được ở ba dạng: `LogLevel` trong JSON của các host .NET, `level` của Caddy, mức của PostgreSQL. DETAIL, HINT, STATEMENT và
+    các dòng tiếp của một câu lệnh dài mang mức của thông điệp đứng trước.
+  - Dòng không đọc được mức (không phải JSON, không có mức — vd. lời một runtime in ra lúc chết) **luôn hiện**.
+
+### 18.2 Lưu ở đâu
+
+- Gốc: `~/deploy-state/logs/<project>/`. Thư mục này mode 0700, chỉ user `deploy` đọc được.
+- Một tệp lưu trữ: `<dịch vụ>/<từ>--<tới>--<12 ký tự đầu id container>.log.gz`. Mốc viết gọn `YYYYMMDDTHHMMSS.nnnnnnnnnZ`. Tệp chứa
+  **mọi dòng** container đó viết trong đoạn kín [từ, tới], mỗi dòng y như `docker logs --timestamps` in: mốc RFC 3339 chín chữ số kèm
+  Z, một dấu cách, rồi dòng.
+- `state.json`: mỗi container đã được lưu tới đâu. Khi một container đi cùng lệnh, mục của nó được bỏ. Một `state.json` không đọc được
+  thì được đổi tên `state.json.unread-<ns>` kèm một cảnh báo, và lần đó chạy như chưa từng lưu.
+- `.lock`: khoá `flock` dùng chung cho `save` và `keep`. `search` không cần khoá.
+
+### 18.3 Mỗi dòng đúng một lần
+
+- Đã kiểm trên Docker thật (§18.7): cửa sổ `--since`/`--until` là đoạn kín theo nano giây, nên lần lưu sau bắt đầu ở `tới + 1 ns`.
+- Lần lưu dừng **2 giây trước bây giờ** (`MARGIN_NS`). Lý do: dòng được đóng dấu giờ lúc Docker đọc rồi mới ghi vào tệp, nên dòng của
+  vài phần giây cuối có thể chưa có trong tệp.
+- `keep` nhìn lại đến `T` = bây giờ − 2 s, rồi theo (`docker logs --follow`) từ `T + 1 ns`. Lần theo tự kết thúc khi container dừng.
+  Nhờ vậy có cả những dòng container in ra lúc Compose tắt nó.
+- Container do lệnh tạo ra: một luồng (`Watcher`) hỏi `docker ps` mỗi giây và theo container mới từ lúc nó được tạo. Một container sống
+  2,5 giây rồi bị xoá vẫn được giữ đủ (bài kiểm). `docker ps -a` thấy cả container đã dừng, nên chỉ container được tạo rồi bị **xoá**
+  giữa hai lần hỏi (dưới một giây) mới có thể lọt.
+- Sau lệnh, mỗi container đã đi được chờ tối đa 30 s cho lần theo kết thúc, rồi tệp được đổi tên thành tệp lưu trữ [từ, bây giờ].
+- Chỉ đọc container của đúng dự án: lọc nhãn `com.docker.compose.project` ở `docker ps`, **rồi** đọc lại nhãn từ `docker inspect`. Lý
+  do: Docker trên VPS dùng chung với casino.
+
+### 18.4 Không bao giờ cản đường lệnh
+
+- Lệnh chạy **đúng một lần**, dù việc giữ log ra sao. Mã thoát của lệnh là mã thoát của script: 127 khi không chạy được lệnh, 128 + số
+  tín hiệu khi lệnh chết vì tín hiệu.
+  - SIGTERM gửi tới script được chuyển cho lệnh.
+  - Ngắt (Ctrl-C) hay mất terminal thì lệnh tự nhận, vì cùng nhóm tiến trình. Script đứng chờ lệnh, không chết trước.
+- Không có khoá trong 120 s (lượt lưu đêm đang chạy) ⇒ lệnh chạy không được giữ log, kèm một dòng cảnh báo. Ngược lại, lượt lưu đêm chờ
+  `keep` tối đa 1 giờ.
+- Ổ (cũng là ổ của DB) còn dưới **5 GiB** trống ⇒ không ghi gì. Không có log nào đáng một ổ đầy.
+- Docker không trả lời ⇒ cảnh báo, lệnh vẫn chạy.
+- Bất kỳ lỗi nào trước khi lệnh chạy, kể cả lỗi không lường trước, chỉ làm lần đó không giữ log. Mọi lần theo đã khởi động đều bị
+  dừng trên mọi đường ra: lần theo một container đang chạy không bao giờ tự kết thúc. `Watcher` không khởi động lần theo nào sau khi
+  đã được bảo dừng.
+- Không lệnh `docker` nào của script đọc stdin (`stdin=DEVNULL`). Một deploy có thể là kịch bản mà bash đọc qua stdin của ssh: lệnh docker
+  đọc stdin sẽ nuốt phần còn lại của kịch bản, đúng bẫy `docker exec -i` đã gặp.
+- Lệnh được bọc nhận nguyên stdin và umask mà script nhận. Thư mục lưu trữ được khoá bằng mode của chính nó, không bằng umask, vì
+  rollout sẽ thừa hưởng umask.
+- Chỉ log của production được giữ. Rollout của staging, đo tải và các bài diễn tập không được bọc.
+
+### 18.5 Số đo thật (VPS, 11/12, chỉ đọc)
+
+Log 24 giờ của từng container, nén `gzip -6`:
+
+| Container | Dòng | Thô | Nén | Ghi chú |
+|---|---:|---:|---:|---|
+| postgres | 199.299 | 19,8 MB | 3,7 MB | đọc mất 3,8 s; 191.882 dòng là dòng tiếp của câu chậm |
+| gamehost-blue | 248.503 | 107,9 MB | 9,5 MB | 21 giờ; đọc mất 2,2 s |
+| gamehost-green | 29.669 | 12,9 MB | 1,1 MB | mới chạy 3 giờ, tức ≈ 100 MB thô mỗi ngày |
+| worker | 17.456 | 7,4 MB | 0,52 MB | 17.291 Information, 186 Warning, 0 dòng không phải JSON |
+| api | 13.014 | 5,0 MB | 0,19 MB | |
+| admin | 2.886 | 1,2 MB | 45 KB | |
+| caddy | 130 | 36 KB | 5 KB | |
+| migrator | 15 | 52 KB | 7 KB | |
+
+- **Đĩa:** ≈ 15 MB nén mỗi ngày, tức ≈ 210 MB cho 14 ngày (kế hoạch ước 50 MB/ngày). Ổ lúc đo: 87 GB, dùng 69 GB, trống 18 GB (80 %).
+- **RAM:** không thêm container nào.
+  - Mỗi lần theo (`docker logs --follow`) tốn ≈ 23 MB (đo trên máy viết code). 6–8 lần theo trong lúc deploy ≈ 150–190 MB, chỉ trong
+    vài phút của lần deploy.
+  - Lượt lưu đêm đọc tuần tự từng container.
+- **Thời gian deploy:** ước dài thêm tối đa khoảng 10 s, là lúc đọc lại từng container từ lần lưu đêm trước (24 giờ của postgres đọc
+  mất 3,8 s, của một màu gamehost 2,2 s). Phải đọc cả container sẽ còn lại (postgres, caddy), vì trước khi lệnh chạy không biết
+  container nào sẽ bị tạo lại.
+
+### 18.6 Khác kế hoạch
+
+- Kế hoạch ghi "`rollout.sh` lưu log container cũ trước khi tạo lại". Thực tế bọc **cả** rollout trong `deploy.sh` và lần đổi màu trong
+  `switch.sh`. Lý do:
+  - một chỗ phủ được mọi container mà rollout tạo lại hay xoá, kể cả màu gamehost do `gamehost.sh` dựng và màu không lên được bị
+    `rm -sf`;
+  - giữ được cả các dòng lúc tắt;
+  - `rollout.sh` và `gamehost.sh` không đổi một dòng nào. Năm bộ kiểm chép hai tệp này vào sandbox: `test_load_chaos`,
+    `test_migrator_drill`, `test_stage`, `test_switch_drill`, `test_gamehost`.
+- Giữ 14 ngày, không phải 7 như §7.3 đề xuất: kế hoạch được duyệt ghi 14.
+
+### 18.7 Kiểm chứng
+
+- `tools/test_platform_logs.py`, 22 bài, chạy với một docker giả. Docker giả có container của nhiều dự án, dòng và thời điểm của từng
+  container; bài kiểm đổi chúng trong lúc script chạy. `tools/test_switch.py` thêm bài: `switch.sh` chạy dưới `keep` và mã thoát đi qua.
+  Chạy trong WSL (Python 3.12.3, như VPS): 29/29. CI chạy chúng qua `unittest discover -s tools`.
+- Docker thật 29.1.3 (máy viết code; dự án nháp `pllogs-smoke`, ảnh busybox; VPS chạy 29.9.2):
+  - `keep` quanh một lần `up -d` tạo lại container: một tệp lưu trữ, 44 dòng (21 stdout, 21 stderr, 2 dòng lúc tắt). Container mới
+    không bị lưu.
+  - Một container tạo rồi xoá trong lúc lệnh chạy được giữ cả dòng đầu (stdout) lẫn dòng cuối (stderr).
+  - Mã thoát 7 và stdout của lệnh đi qua nguyên vẹn.
+  - `save` hai lần liền: lần sau bắt đầu ở `tới + 1 ns`.
+  - `search` ra 386 dòng, cả 386 khác nhau, từ dòng đầu tới dòng cuối. Đúng bằng 44 + 171 × 2: không thiếu dòng nào, không dòng nào hai
+    lần.
+- Đột biến, mỗi phép làm đúng bài của nó đỏ (14/14):
+  - bỏ việc đọc lại nhãn dự án;
+  - lần lưu bắt đầu 2 s trước chỗ lần trước dừng;
+  - đảo phép thử "đã đi";
+  - không chạy `Watcher`;
+  - lần theo bắt đầu muộn 1 s;
+  - dòng tiếp của PostgreSQL mất mức;
+  - mã thoát luôn 0;
+  - `docker ps` đọc stdin;
+  - lần theo đọc stdin;
+  - khoá thư mục bằng umask;
+  - thư mục theo umask;
+  - trước lệnh chỉ bắt lỗi đã lường (`Failed`, `OSError`);
+  - `Watcher` chưa khởi động mà vẫn bị chờ (`join`);
+  - `prepare` giữ riêng các lần theo nó khởi động.
+
+  Phép "lần theo đọc stdin" lần đầu vẫn xanh: `cat` của lệnh đọc trước khi docker giả kịp khởi động. Đã sửa bài để lệnh đọc muộn
+  1 giây, lần chạy lại đỏ.
+
+### 18.8 Lúc deploy (lead, xin chủ trước)
+
+- Cài cron trong crontab của user `deploy`:
+  ```
+  15 21 * * * cd /opt/platform && python3 -B deploy/scripts/platform-logs.py save platform >> /home/deploy/deploy-state/platform-logs.log 2>&1
+  ```
+- Chính lần deploy mang B4 đã chạy dưới `keep`, vì `deploy.sh` mới nằm trong checkout. Log của các container nó tạo lại được giữ ngay
+  từ lần này.
+- Quay lui về một commit trước B4 thì `deploy.sh` cũ không có `keep`: log không được giữ nữa, nhưng các tệp lưu trữ vẫn còn.
+- Tắt: xoá dòng cron thì lượt lưu đêm dừng. Muốn deploy cũng thôi giữ log thì phải bỏ dòng `keep` trong `deploy.sh` và `switch.sh`.
 
 ---
 

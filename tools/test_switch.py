@@ -13,6 +13,14 @@ from hermetic import argv, needs, reached, refusing, seen_by_bash, workstation_t
 SWITCH = pathlib.Path(__file__).resolve().parent.parent / "deploy" / "scripts" / "switch.sh"
 # Which stack the server runs (a relay's receiving server, or the production stack alone): the real script, in the stub checkout.
 RELAY_ROLE = pathlib.Path(__file__).resolve().parent.parent / "deploy" / "scripts" / "relay-role.sh"
+# The stub of platform-logs.py (its own tests: tools/test_platform_logs.py): it notes how keep was asked, then runs the command it wraps.
+KEEP = """import os, subprocess, sys
+arguments = sys.argv[1:]
+cut = arguments.index("--")
+with open(os.path.join(os.environ["HOME"], "kept"), "w", encoding="utf-8", newline="\\n") as noted:
+    noted.write("\\n".join(arguments[:cut]) + "\\n")
+sys.exit(subprocess.run(arguments[cut + 1:]).returncode)
+"""
 
 
 @needs("bash", "git")
@@ -28,6 +36,7 @@ class SwitchTests(unittest.TestCase):
         os.makedirs(scripts)
         pathlib.Path(scripts, "tags.sh").write_text("export GAMEHOST_TAG=stub-tag\n", newline="\n")
         pathlib.Path(scripts, "gamehost.sh").write_text('printf "%s\\n" "$GAMEHOST_TAG" "$@" > "$HOME/called"\n', newline="\n")
+        pathlib.Path(scripts, "platform-logs.py").write_text(KEEP, newline="\n")
         shutil.copyfile(RELAY_ROLE, os.path.join(scripts, "relay-role.sh"))
         # The live monitor's directory as the scripts see it: the test's own, never the machine's.
         self.monitor = os.path.join(self.tmp, "live-monitor")
@@ -57,6 +66,10 @@ class SwitchTests(unittest.TestCase):
         path = pathlib.Path(self.home, "called")
         return path.read_text().splitlines() if path.exists() else None
 
+    def kept(self):
+        path = pathlib.Path(self.home, "kept")
+        return path.read_text().splitlines() if path.exists() else None
+
     def test_at_productions_recorded_commit_the_serving_colour_is_switched(self):
         self.record(self.head)
         result = self.switch()
@@ -65,6 +78,15 @@ class SwitchTests(unittest.TestCase):
         state = seen_by_bash(self.home) + "/deploy-state/platform-gamehost.env"
         self.assertEqual(["stub-tag", "switch", "platform", state, "--", "docker", "compose", "-p", "platform", "-f", "deploy/compose.yml",
                           "--env-file", self.env_file], self.called())
+        # Run under keep: the colour started anew, or removed, leaves its old container's log first.
+        self.assertEqual(["keep", "platform"], self.kept())
+
+    def test_the_switchs_exit_code_comes_through_keep(self):
+        self.record(self.head)
+        pathlib.Path(self.checkout, "deploy", "scripts", "gamehost.sh").write_text("exit 5\n", newline="\n")
+        result = self.switch()
+        self.assertEqual(5, result.returncode, result.stderr)
+        self.assertEqual(["keep", "platform"], self.kept())
 
     def test_a_relay_receiver_switches_with_its_override_and_a_source_naming_a_relay_is_refused_before_anything(self):
         self.record(self.head)
@@ -77,12 +99,14 @@ class SwitchTests(unittest.TestCase):
 
         # The same .env on the source: the live monitor's seed is here. Refused, nothing called.
         pathlib.Path(self.home, "called").unlink()
+        pathlib.Path(self.home, "kept").unlink()
         os.makedirs(os.path.join(self.monitor, "seed"))
         pathlib.Path(self.monitor, "seed", "seed.json").write_text("{}", newline=chr(10))
         result = self.switch()
         self.assertEqual(1, result.returncode)
         self.assertIn("this machine is a source", result.stderr)
         self.assertIsNone(self.called())
+        self.assertIsNone(self.kept())
 
     def test_while_a_deploy_has_not_gone_through_nothing_is_switched(self):
         # The checkout holds the files of a commit production does not run.

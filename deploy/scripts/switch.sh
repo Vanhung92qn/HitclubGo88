@@ -35,4 +35,7 @@ fi
 project=platform
 state="$HOME/deploy-state/$project-gamehost.env"
 source deploy/scripts/tags.sh "$project" "$state"
-bash deploy/scripts/gamehost.sh switch "$project" "$state" -- docker compose -p "$project" -f deploy/compose.yml ${relay_files[@]+"${relay_files[@]}"} --env-file "$ENV_FILE"
+# The colour started anew takes its old container's log with it, and one that never comes up is removed: both kept first
+# (deploy/scripts/platform-logs.py, as deploy.sh keeps its rollout's). The switch runs whatever becomes of that.
+python3 -B deploy/scripts/platform-logs.py keep "$project" -- \
+  bash deploy/scripts/gamehost.sh switch "$project" "$state" -- docker compose -p "$project" -f deploy/compose.yml ${relay_files[@]+"${relay_files[@]}"} --env-file "$ENV_FILE"

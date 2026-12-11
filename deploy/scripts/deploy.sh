@@ -55,7 +55,11 @@ project=platform
 state="$HOME/deploy-state/$project-gamehost.env"
 compose=(docker compose -p "$project" -f deploy/compose.yml ${relay_files[@]+"${relay_files[@]}"} --env-file "$ENV_FILE")
 source deploy/scripts/tags.sh "$project" "$state"
-bash deploy/scripts/rollout.sh "$project" "$state" -- "${compose[@]}"
+# Docker keeps a container's log only as long as the container: every one the rollout recreates or removes — the api, the worker, the
+# admin, the migrator, a game host colour, one it makes and removes — leaves what it wrote, to its last line, in the archive first
+# (deploy/scripts/platform-logs.py; docs/VAN-HANH.md "Log qua deploy"). The rollout runs whatever becomes of that, and its exit code is
+# the deploy's.
+python3 -B deploy/scripts/platform-logs.py keep "$project" -- bash deploy/scripts/rollout.sh "$project" "$state" -- "${compose[@]}"
 
 # Old images go, except what a container uses, what production ran before, and what the PASS records of production's last
 # commits name: a rollback runs exactly what staging tested, and the gate refuses one whose images are gone (review P4.6
