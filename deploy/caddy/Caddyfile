@@ -354,7 +354,7 @@ livestream.{$PLATFORM_SITE_HOST} {
 	}
 	header -Server
 	reverse_proxy live-monitor:8899 {
-		header_down Location "play.b52r.club" "play.b52i.club"
+		header_down Location "play.b52r.club" "play.b52.deals"
 		header_down Location "v.hitclub.dealer" "v.hitclub.show"
 	}
 }
