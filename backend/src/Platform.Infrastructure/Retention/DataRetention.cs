@@ -23,7 +23,10 @@ public enum RetentionVerdict
     /// <summary>Another pass holds the lock: nothing was done.</summary>
     Busy,
 
-    /// <summary>A table failed and stopped the pass: the tables before it, and its batches before the failure, stay done, whole.</summary>
+    /// <summary>
+    /// A table (or more) failed: its batches before the failure stay done, whole; the pass went on with the next tables, each done or
+    /// failed on its own.
+    /// </summary>
     Failed,
 }
 
@@ -37,7 +40,8 @@ public sealed record RetentionSummary(RetentionVerdict Verdict, bool DryRun, Imm
 /// check the hold against that same clock.
 /// <list type="bullet">
 /// <item>One pass at a time: a session advisory lock (<see cref="LockKey"/>); a second pass is refused, not queued.</item>
-/// <item>The first table that fails stops the pass: the ones after it are not asked.</item>
+/// <item>A table that fails stops alone: the pass goes on with the next ones, and ends <see cref="RetentionVerdict.Failed"/>. A
+///   cancellation stops the pass.</item>
 /// <item>Each table's pass is one row of report.retention_run, failed or not.</item>
 /// </list>
 /// </summary>
@@ -50,7 +54,7 @@ public sealed partial class DataRetention(
     /// <summary>The session advisory lock of a pass ("RETAIN01").</summary>
     public const long LockKey = 0x5245_5441_494E_3031;
 
-    /// <summary>How long a batch waits for a lock a game's own write holds, then gives up — and the pass with it.</summary>
+    /// <summary>How long a batch waits for a lock a game's own write holds, then gives up — and its table with it.</summary>
     public static readonly TimeSpan LockTimeout = TimeSpan.FromSeconds(2);
 
     /// <summary>How long one batch (or one dry run's count) may run.</summary>
@@ -134,15 +138,15 @@ public sealed partial class DataRetention(
 
                 await WriteAsync(lockConnection, family, dryRun, cutoff, rows, batches, started, by, failed, cancellationToken).ConfigureAwait(false);
                 results.Add(new RetentionResult(family.Name, cutoff, rows, batches, failed));
-                if (failed is not null)
+                if (failed is null)
                 {
-                    return new RetentionSummary(RetentionVerdict.Failed, dryRun, results.ToImmutable(), clock.Elapsed);
+                    Log.TableDone(logger, family.Name, dryRun, rows, batches, cutoff);
                 }
-
-                Log.TableDone(logger, family.Name, dryRun, rows, batches, cutoff);
             }
 
-            return new RetentionSummary(RetentionVerdict.Done, dryRun, results.ToImmutable(), clock.Elapsed);
+            // A table that failed did not keep the others back; the pass says it failed all the same.
+            var verdict = results.Any(r => r.Failed is not null) ? RetentionVerdict.Failed : RetentionVerdict.Done;
+            return new RetentionSummary(verdict, dryRun, results.ToImmutable(), clock.Elapsed);
         }
         finally
         {
@@ -249,7 +253,7 @@ public sealed partial class DataRetention(
         public static partial void TableDone(ILogger logger, string family, bool dryRun, long rows, int batches, DateTimeOffset cutoff);
 
         [LoggerMessage(Level = LogLevel.Error,
-            Message = "Data retention: {Family} failed after {Rows} rows in {Batches} batches; the pass stops here, what went stays gone")]
+            Message = "Data retention: {Family} failed after {Rows} rows in {Batches} batches; what went stays gone, and the pass goes on with the next table")]
         public static partial void TableFailed(ILogger logger, string family, long rows, int batches, Exception exception);
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Data retention: the advisory lock could not be released on its connection")]

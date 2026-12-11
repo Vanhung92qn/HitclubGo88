@@ -239,6 +239,53 @@ public sealed class MaintenanceEndpointTests(PostgresFixture fixture)
     }
 
     /// <summary>
+    /// The newest attempt done partly, alone: urgent at once when a kind of round stopped in it — its run ended partly (V557), which the page
+    /// reads from the run the attempt names — a warning when the card tables alone did, its run finished. The run that ended partly is shown
+    /// for what it was, and no death of it is told.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_kind_of_round_that_stopped_is_urgent_at_once_the_card_tables_alone_a_warning(bool kindStopped)
+    {
+        var db = await fixture.CreateDatabaseAsync();
+        await SeedCalmAsync(db);
+        var why = kindStopped
+            ? "trenduoi rounds stopped after 0 batches — LDG08 x"
+            : "card tables: a batch was NOT compacted (refused: rolled back) — y (tables 8)";
+        var run = await db.ScalarAsync<long>(kindStopped
+            ? """
+              INSERT INTO ledger.compaction_run (started_at, started_by, cutoff, ended_at, ended_as, failed_kinds)
+              VALUES (clock_timestamp() - interval '2 hours', 'scheduled', clock_timestamp() - interval '30 days', clock_timestamp() - interval '1 hour', 1, '{trenduoi}')
+              RETURNING id
+              """
+            : """
+              INSERT INTO ledger.compaction_run (started_at, started_by, cutoff, finished_at, compacted_until)
+              VALUES (clock_timestamp() - interval '2 hours', 'scheduled', clock_timestamp() - interval '30 days', clock_timestamp() - interval '1 hour',
+                      clock_timestamp() - interval '31 days')
+              RETURNING id
+              """);
+        await ExecuteAsync(db, $"""
+            INSERT INTO report.compaction_attempt (ended_at, took_ms, asked_by, dry_run, verdict, why, run_id)
+            VALUES (clock_timestamp() - interval '1 hour', 3600000, 'scheduled', false, 4, '{why}', {run})
+            """);
+        await using var admin = new AdminOverDatabase(db, new FakeTimeProvider(DateTimeOffset.UtcNow));
+        using var client = await admin.SignedInAsync(Ct);
+
+        using var view = await ReadAsync(client);
+        var root = view.RootElement;
+
+        var partly = Assert.Single(root.GetProperty("alerts").EnumerateArray());
+        Assert.Equal(
+            (kindStopped ? "urgent" : "warning", "compaction_partly", why, 1.0),
+            (partly.GetProperty("level").GetString(), partly.GetProperty("kind").GetString(), partly.GetProperty("subject").GetString(), partly.GetProperty("amount").GetDouble()));
+        var compaction = root.GetProperty("compaction");
+        string[] failed = kindStopped ? ["trenduoi"] : [];
+        Assert.Equal((run, kindStopped ? "partly" : null), (compaction.GetProperty("id").GetInt64(), compaction.GetProperty("endedAs").GetString()));
+        Assert.Equal(failed, compaction.GetProperty("failedKinds").EnumerateArray().Select(kind => kind.GetString()));
+    }
+
+    /// <summary>
     /// A run not finished, 10 minutes old: with no session on the compaction's lock it died — urgent; with one (the runtime role, as the
     /// worker), it runs — nothing to say yet. The page reads the lock itself, as backoffice_app — of its own database: a compaction of
     /// another database on the cluster holds COMPACT1 all along, and says nothing of this one.

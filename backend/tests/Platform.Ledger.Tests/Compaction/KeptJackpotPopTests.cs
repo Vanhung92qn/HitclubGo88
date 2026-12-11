@@ -256,7 +256,10 @@ public sealed class KeptJackpotPopTests(PostgresFixture fixture)
         Assert.Empty(CompactionWorld.BooksViolations(await world.Reconciler().RunAsync(Ct)));
     }
 
-    /// <summary>A pop kept already breaks the primary key the batch's copy runs into: nothing of the batch is done, its spin stays.</summary>
+    /// <summary>
+    /// A pop kept already breaks the primary key the batch's copy runs into: nothing of the batch is done, its spin stays. The slots
+    /// stop there, alone: the run ends partly, naming them and the key (B3, V557).
+    /// </summary>
     [Fact]
     public async Task A_pop_kept_twice_refuses_its_batch_whole()
     {
@@ -279,9 +282,12 @@ public sealed class KeptJackpotPopTests(PostgresFixture fixture)
               FROM game.slot_spin AS s WHERE s.id = {pop.SpinId}
             """));
 
-        var refused = await Assert.ThrowsAsync<PostgresException>(() => world.Compactor().RunAsync("the tests", dryRun: false, Ct));
+        var summary = await world.Compactor().RunAsync("the tests", dryRun: false, Ct);
 
-        Assert.Equal((PostgresErrorCodes.UniqueViolation, "slot_pop_kept_pkey"), (refused.SqlState, refused.ConstraintName));
+        Assert.Equal(CompactionVerdict.DonePartly, summary.Verdict);
+        var stopped = Assert.Single(summary.FailedKinds);
+        Assert.Equal(("slots", 0), (stopped.Game, stopped.Batches));
+        Assert.Equal($"{PostgresErrorCodes.UniqueViolation} duplicate key value violates unique constraint \"slot_pop_kept_pkey\"", stopped.Failed);
         Assert.Equal(3L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.slot_spin WHERE game_id = {MiniPokerMachine.Gid}"));
         Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.slot_pop_kept"));
         Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM ledger.compaction_batch WHERE reference_kind = {LedgerReferenceKind.SlotSpin}"));
@@ -365,7 +371,7 @@ public sealed class KeptJackpotPopTests(PostgresFixture fixture)
             .ToList();
 
     /// <summary>What a migration sends, as EF builds it: the SQL of its operations, one after the other.</summary>
-    private static string SqlOf(Type type)
+    internal static string SqlOf(Type type)
     {
         var migration = (Migration)Activator.CreateInstance(type)!;
         migration.ActiveProvider = "Npgsql.EntityFrameworkCore.PostgreSQL";

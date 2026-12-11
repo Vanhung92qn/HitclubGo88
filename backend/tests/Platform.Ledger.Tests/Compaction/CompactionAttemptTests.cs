@@ -455,6 +455,22 @@ public sealed class CompactionAttemptTests(PostgresFixture fixture)
         Assert.EndsWith("…", record.Why, StringComparison.Ordinal);
         var unknown = CompactionAttempts.Of(partly with { Tables = partly.Tables! with { Failed = new CardTablesFailure(tables, "x", CardTablesFailureKind.Unknown) } }, null);
         Assert.EndsWith("— x (tables 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, …)", unknown.Why, StringComparison.Ordinal);
+        // Kinds of round that stopped (V557), each with what the database said, before the card tables.
+        var kinds = CompactionAttempts.Of(Summary(CompactionVerdict.DonePartly) with
+        {
+            Compacted =
+            [
+                new CompactedRounds(15, "slots", 2, 10, 10, 20, new Dictionary<string, long>(), TimeSpan.Zero),
+                new CompactedRounds(16, "trenduoi", 1, 3, 3, 6, new Dictionary<string, long>(), TimeSpan.Zero) { Failed = "P0001 broken" },
+                new CompactedRounds(19, "x2", 0, 0, 0, 0, new Dictionary<string, long>(), TimeSpan.Zero) { Failed = "57014 canceling statement due to statement timeout" },
+            ],
+            Tables = partly.Tables! with { Failed = new CardTablesFailure([7], "y", CardTablesFailureKind.Refused) },
+        }, null);
+        Assert.Equal(
+            new CompactionAttemptRecord(CompactionAttempts.DonePartly, null,
+                "trenduoi rounds stopped after 1 batches — P0001 broken; x2 rounds stopped after 0 batches — 57014 canceling statement due to statement timeout; " +
+                "card tables: a batch was NOT compacted (refused: rolled back) — y (tables 7)"),
+            kinds);
         // A cut never falls between the two halves of a character beyond 16 bits: half of one is not UTF-8 (the row would not be written).
         var astral = CompactionAttempts.Of(Summary(CompactionVerdict.Refused) with
         {

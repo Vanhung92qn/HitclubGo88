@@ -29,7 +29,10 @@ namespace Platform.Infrastructure.Ledger.Compaction;
 ///   compaction would destroy the evidence. Another runs after, and its verdict is the run's.</item>
 /// <item>Every decision about time is taken on the DATABASE's clock, the one that stamped when each round ended; business
 ///   days come from <see cref="BusinessCalendar"/>, the one place they are computed (CLAUDE.md rule 14).</item>
-/// <item>Stopped between two batches (or killed in one), it leaves whole batches only; the next run goes on from there.</item>
+/// <item>Stopped between two batches (or killed in one), it leaves whole batches only; the next run goes on from there — and marks
+///   the run it left open abandoned (V557).</item>
+/// <item>A kind of round whose batch fails stops alone (V557): the run goes on with the next kind, and ends partly instead of
+///   finishing — so that compaction_run.compacted_until still says "every round before it went". A cancellation stops the run.</item>
 /// </list>
 /// </remarks>
 public sealed partial class LedgerCompactor(
@@ -129,7 +132,7 @@ public sealed partial class LedgerCompactor(
             else
             {
                 attempt.Locked = true;
-                summary = attempt.Ends(await RunLockedAsync(by, dryRun, attempt, clock, cancellationToken).ConfigureAwait(false));
+                summary = attempt.Ends(await RunLockedAsync(lockConnection, by, dryRun, attempt, clock, cancellationToken).ConfigureAwait(false));
             }
         }
         catch (Exception thrown)
@@ -153,9 +156,21 @@ public sealed partial class LedgerCompactor(
         return summary with { AttemptRecorded = attempt.Recorded };
     }
 
-    /// <summary>The attempt once it holds the lock: what <see cref="RunAsync"/> says, the run it opened noted in <paramref name="attempt"/>.</summary>
-    private async Task<CompactionSummary> RunLockedAsync(string by, bool dryRun, AttemptSoFar attempt, Stopwatch clock, CancellationToken cancellationToken)
+    /// <summary>
+    /// The attempt once it holds the lock (on <paramref name="lockConnection"/>): what <see cref="RunAsync"/> says, the run it opened noted
+    /// in <paramref name="attempt"/>.
+    /// </summary>
+    private async Task<CompactionSummary> RunLockedAsync(
+        NpgsqlConnection lockConnection, string by, bool dryRun, AttemptSoFar attempt, Stopwatch clock, CancellationToken cancellationToken)
     {
+        // Before anything: the runs an attempt that died left open (killed, or stopped in a kind) — no run can be going on, this one
+        // holds the lock — are marked abandoned (V557), so that the page does not take them for one running. Their batches stay.
+        IReadOnlyList<long> abandoned = dryRun ? [] : await AbandonAsync(lockConnection, cancellationToken).ConfigureAwait(false);
+        foreach (var open in abandoned)
+        {
+            Log.Abandoned(logger, open);
+        }
+
         // First, so that the reconciliation below need not report them: the empty escrows a request sent again after
         // its round was compacted opened. Nothing of money: an escrow with a coin or an entry is never swept.
         var swept = dryRun ? 0 : await SweepOrphanEscrowsAsync(cancellationToken).ConfigureAwait(false);
@@ -174,6 +189,7 @@ public sealed partial class LedgerCompactor(
             {
                 OrphanEscrowsSwept = swept,
                 Supplemented = supplemented,
+                Abandoned = abandoned,
             };
         }
 
@@ -215,26 +231,39 @@ public sealed partial class LedgerCompactor(
             attempt.Run = run;
             foreach (var (kind, game) in Kinds)
             {
+                // A kind whose batch fails stops alone, and says why (V557): the next kinds go on.
                 compacted.Add(await CompactKindAsync(run.Value, cutoff, kind, game, cancellationToken).ConfigureAwait(false));
             }
 
             // Last: a table of the hold model goes once its rounds went above. A batch of them the database refuses stops them
-            // alone — every kind of round is done, and the run finishes. Not at all without the indexes their deletes need.
+            // alone — the run goes to its end without them. Not at all without the indexes their deletes need.
             tables = await TablesNotReadyAsync(cancellationToken).ConfigureAwait(false) is { } notReady
                 ? new CompactedTables(0, 0, 0, 0, 0, new Dictionary<string, long>(), TimeSpan.Zero, notReady)
                 : await CompactTablesAsync(run.Value, cutoff, cancellationToken).ConfigureAwait(false);
-            compactedUntil = await FinishAsync(run.Value, cancellationToken).ConfigureAwait(false);
+
+            // Finished, the run says "every round that ended before compacted_until went" — not so with a kind left behind: the run
+            // ends partly instead, naming the kinds (V557), and the mark of the run before it stands.
+            string[] failedKinds = [.. compacted.Where(k => k.Failed is not null).Select(k => k.Game)];
+            if (failedKinds.Length > 0)
+            {
+                await EndPartlyAsync(run.Value, failedKinds, cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                compactedUntil = await FinishAsync(run.Value, cancellationToken).ConfigureAwait(false);
+            }
         }
 
         var after = await ReconcileAsync([], cancellationToken).ConfigureAwait(false);
         var verdict = !after.BooksClean ? CompactionVerdict.DoneNotClean
-            : tables?.Failed is not null ? CompactionVerdict.DonePartly
+            : tables?.Failed is not null || compacted.Any(k => k.Failed is not null) ? CompactionVerdict.DonePartly
             : CompactionVerdict.Done;
         return new CompactionSummary(verdict, null, rolled, cutoff, run, compactedUntil, compacted, before, after, clock.Elapsed)
         {
             OrphanEscrowsSwept = swept,
             Supplemented = supplemented,
             Tables = tables,
+            Abandoned = abandoned,
         };
     }
 
@@ -531,43 +560,86 @@ public sealed partial class LedgerCompactor(
             new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = run }).ConfigureAwait(false)
         ?? throw new InvalidOperationException($"Compaction run {run} finished with no limit.");
 
+    /// <summary>Ends a run partly (V557): the kinds of round that stopped, by name; its compacted_until stays empty.</summary>
+    private async Task EndPartlyAsync(long run, string[] failedKinds, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand("SELECT ledger.end_compaction($1, $2)");
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = run });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Text, Value = failedKinds });
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Marks abandoned the runs left open — neither finished nor ended — by an attempt that died (V557), on the connection that holds the
+    /// lock: the database refuses another. Their ids, in order.
+    /// </summary>
+    private static async Task<IReadOnlyList<long>> AbandonAsync(NpgsqlConnection lockConnection, CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand("SELECT ledger.abandon_compactions()", lockConnection);
+        return (long[])(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// One kind of round, batch after batch, to the end of what is due. A batch that fails — the database refused it or could not be
+    /// asked, its answer did not come back clean (it may have committed: the next run reads what is there), or its record could not be
+    /// read back — stops the kind alone (V557): the batches before it stay whole, the failure is named, and the run goes on with the
+    /// next kind. A cancellation is no failure of the kind: it stops the run.
+    /// </summary>
     private async Task<CompactedRounds> CompactKindAsync(long run, DateTimeOffset cutoff, short kind, string game, CancellationToken cancellationToken)
     {
         var batches = 0;
         long rounds = 0, transactions = 0, entries = 0;
         var slowest = TimeSpan.Zero;
         var rows = new Dictionary<string, long>(StringComparer.Ordinal);
+        string? failed = null;
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var batch = await NextBatchAsync(cutoff, kind, cancellationToken).ConfigureAwait(false);
-            if (batch.Count == 0)
+            try
             {
+                var batch = await NextBatchAsync(cutoff, kind, cancellationToken).ConfigureAwait(false);
+                if (batch.Count == 0)
+                {
+                    break;
+                }
+
+                var started = Stopwatch.GetTimestamp();
+                var done = await CompactBatchAsync(run, kind, batch, cancellationToken).ConfigureAwait(false);
+                var took = Stopwatch.GetElapsedTime(started);
+                slowest = took > slowest ? took : slowest;
+                batches++;
+                rounds += done.Rounds;
+                transactions += done.Transactions;
+                entries += done.Entries;
+                foreach (var (table, count) in done.Rows)
+                {
+                    rows[table] = rows.GetValueOrDefault(table) + count;
+                }
+
+                Log.Batch(logger, done.Id, game, done.Rounds, done.Transactions, done.Entries);
+            }
+            catch (Exception ex) when (IsBatchFailure(ex) && !cancellationToken.IsCancellationRequested)
+            {
+                failed = DatabaseErrors.Describe(ex);
+                Log.KindFailed(logger, ex, game, batches, failed);
                 break;
             }
 
-            var started = Stopwatch.GetTimestamp();
-            var done = await CompactBatchAsync(run, kind, batch, cancellationToken).ConfigureAwait(false);
-            var took = Stopwatch.GetElapsedTime(started);
-            slowest = took > slowest ? took : slowest;
-            batches++;
-            rounds += done.Rounds;
-            transactions += done.Transactions;
-            entries += done.Entries;
-            foreach (var (table, count) in done.Rows)
-            {
-                rows[table] = rows.GetValueOrDefault(table) + count;
-            }
-
-            Log.Batch(logger, done.Id, game, done.Rounds, done.Transactions, done.Entries);
             if (_options.PauseBetweenBatches > TimeSpan.Zero)
             {
                 await Task.Delay(_options.PauseBetweenBatches, cancellationToken).ConfigureAwait(false);
             }
         }
 
-        return new CompactedRounds(kind, game, batches, rounds, transactions, entries, rows, slowest);
+        return new CompactedRounds(kind, game, batches, rounds, transactions, entries, rows, slowest) { Failed = failed };
     }
+
+    /// <summary>
+    /// What stops one kind of round, not the run: the database's refusal or its absence (an Npgsql failure, a timeout), and a batch that
+    /// committed but cannot be read back (<see cref="CompactBatchAsync"/>: an InvalidOperationException, its JSON not read).
+    /// </summary>
+    private static bool IsBatchFailure(Exception exception) =>
+        exception is NpgsqlException or InvalidOperationException or JsonException or TimeoutException;
 
     /// <summary>The next rounds to compact, in the order they ended, up to <see cref="CompactionOptions.TransactionsPerBatch"/> transactions.</summary>
     private async Task<List<long>> NextBatchAsync(DateTimeOffset cutoff, short kind, CancellationToken cancellationToken)
@@ -635,7 +707,7 @@ public sealed partial class LedgerCompactor(
     /// The closed card tables (V506), in batches, in the order they closed — after every kind of round. A batch that fails — refused
     /// (LDG08: a table of it may not go, or its money is not what its rows say — the message names the table), not asked, or with no
     /// clean answer to its COMMIT (<see cref="CompactTableBatchAsync"/> says which) — stops the tables alone: what went before it
-    /// stays, and the run finishes. The next run asks again.
+    /// stays, and the run goes to its end (finished, unless a kind of round stopped). The next run asks again.
     /// </summary>
     private async Task<CompactedTables> CompactTablesAsync(long run, DateTimeOffset cutoff, CancellationToken cancellationToken)
     {
@@ -970,12 +1042,20 @@ public sealed partial class LedgerCompactor(
         public static partial void TableBatch(ILogger logger, long batch, long tables, long rounds, long transactions, long entries);
 
         [LoggerMessage(Level = LogLevel.Error,
-            Message = "Compaction: a batch of {Count} closed card tables {Said}, and no more of them this run — tables {Tables}: {Why}. Every kind of round is done; the next run asks again")]
+            Message = "Compaction: a batch of {Count} closed card tables {Said}, and no more of them this run — tables {Tables}: {Why}. The run goes to its end without them; the next run asks again")]
         public static partial void TablesFailed(ILogger logger, Exception? exception, string said, int count, string tables, string why);
 
         [LoggerMessage(Level = LogLevel.Error,
-            Message = "Compaction: no closed card table is compacted this run — {Why}. Every kind of round is done; the next run looks again")]
+            Message = "Compaction: no closed card table is compacted this run — {Why}. The run goes to its end without them; the next run looks again")]
         public static partial void TablesNotReady(ILogger logger, Exception? exception, string why);
+
+        [LoggerMessage(Level = LogLevel.Error,
+            Message = "Compaction: the {Game} rounds stopped after {Batches} batches — {Why}. The batches before it stay; the run goes on with the next kind and ends partly; the next run asks again")]
+        public static partial void KindFailed(ILogger logger, Exception exception, string game, int batches, string why);
+
+        [LoggerMessage(Level = LogLevel.Warning,
+            Message = "Compaction: run {Run} was left open by an attempt that died; marked abandoned (its batches stay)")]
+        public static partial void Abandoned(ILogger logger, long run);
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Compaction: the advisory lock could not be let go explicitly; the session's end lets go of it")]
         public static partial void UnlockFailed(ILogger logger, Exception exception);

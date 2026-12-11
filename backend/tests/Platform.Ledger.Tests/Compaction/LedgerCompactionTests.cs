@@ -192,7 +192,7 @@ public sealed class LedgerCompactionTests(PostgresFixture fixture)
     /// <summary>
     /// A round's escrow goes with it only if every entry it ever had is the round's own: one moved through it by a transfer
     /// that references nothing — back to zero, so no balance check sees it — stops the batch, named (LDG08), not a
-    /// foreign key's error later.
+    /// foreign key's error later. The Tài Xỉu rounds stop there, alone: the run ends partly, naming them (B3, V557).
     /// </summary>
     [Fact]
     public async Task An_escrow_with_an_entry_that_is_not_its_rounds_stops_the_batch()
@@ -204,10 +204,13 @@ public sealed class LedgerCompactionTests(PostgresFixture fixture)
         await db.Ledger.PostAsync(OutboxTestSupport.Transfer("compaction:through-escrow:out", escrow, world.Tai.Main, 100), Ct);
         await world.AgeAsync(Forty);
 
-        var stopped = await Assert.ThrowsAsync<PostgresException>(() => world.Compactor().RunAsync("the tests", dryRun: false, Ct));
+        var summary = await world.Compactor().RunAsync("the tests", dryRun: false, Ct);
 
-        Assert.Equal("LDG08", stopped.SqlState);
-        Assert.Contains(escrow.Value.ToString(CultureInfo.InvariantCulture), stopped.MessageText, StringComparison.Ordinal);
+        Assert.True(summary.Verdict == CompactionVerdict.DonePartly, Describe(summary));
+        var stopped = Assert.Single(summary.FailedKinds);
+        Assert.Equal("taixiu", stopped.Game);
+        Assert.StartsWith("LDG08 ", stopped.Failed, StringComparison.Ordinal);
+        Assert.Contains(escrow.Value.ToString(CultureInfo.InvariantCulture), stopped.Failed, StringComparison.Ordinal);
         Assert.Contains(world.TaiXiuSettled.ToString(CultureInfo.InvariantCulture), await world.RoundsLeftAsync(), StringComparison.Ordinal);
     }
 

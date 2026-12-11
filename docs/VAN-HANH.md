@@ -2834,7 +2834,8 @@ Thiết kế: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §5.3, §6.1. Hạn do chủ c
     `game.prune_chat_message`, `game.prune_live_round`, `game.prune_lode_sheet_fetch`.
   - Hàm từ chối mốc nằm trong hạn và lô ngoài 1–5.000. Hỏi đếm (`--dry-run`) thì đếm bằng đúng vị từ của lần xoá.
   - Lô 5.000 dòng, mỗi lô một giao dịch (`lock_timeout` 2 s, `statement_timeout` 30 s), nghỉ 150 ms giữa hai lô.
-  - Một lượt một lúc (khoá tư vấn `RETAIN01`); bảng đầu tiên lỗi dừng cả lượt, bảng sau không được hỏi.
+  - Một lượt một lúc (khoá tư vấn `RETAIN01`). Một bảng lỗi chỉ dừng bảng đó; lượt vẫn dọn các bảng sau và báo `failed` (B3, 12/12).
+    Lệnh huỷ hay worker dừng thì cả lượt dừng.
 - **Lịch:** 05:15 giờ VN, cách lượt nén P7b (04:30). **TẮT mặc định** (`DATA_RETENTION_SCHEDULE_ENABLED`).
 - **Lần đầu (lead), rồi mới bật lịch:**
   ```bash
@@ -2842,7 +2843,8 @@ Thiết kế: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §5.3, §6.1. Hạn do chủ c
   docker exec platform-worker-1 dotnet Platform.Worker.dll data-retention --by <tên>
   ```
   - Mỗi lệnh in một dòng JSON: `outcome` (`done` · `busy` · `failed`) và từng bảng `rows`, `batches`, `failed`.
-  - Mã thoát: 0 xong (hoặc đã đếm), 1 một bảng lỗi và dừng lượt, 3 lượt khác đang chạy (không làm gì), 4 không chạy được.
+  - Mã thoát: 0 xong (hoặc đã đếm), 1 có bảng lỗi (stderr một dòng mỗi bảng; các bảng khác đã dọn), 3 lượt khác đang chạy (không làm
+    gì), 4 không chạy được.
   - Số của dry-run = số lần chạy thật xoá, nếu giữa hai lần dữ liệu không đổi. Mỗi lần đọc giờ DB riêng nên dòng vừa qua hạn trong
     khoảng đó cũng đi; P7b nén ván ta thì có thêm ván Dealer được xoá.
   - Bật lịch: `DATA_RETENTION_SCHEDULE_ENABLED=true` trong `/opt/platform-env/.env`, rồi tạo lại riêng worker.
@@ -2908,7 +2910,7 @@ Thiết kế: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §7.7, §12 bước 14. Lead d
   xử lý ngay, vàng = cần xem):
   - đỏ: không có báo cáo máy, hay báo cáo mới nhất cũ hơn **26 giờ** (cron, worker) · ổ trừ cache > 85 % · ổ thật > 90 % · nén P7b (xem
     dưới) · đối soát không chạy được, không sạch, hay không có lượt nào trong **15 phút**;
-  - vàng: ổ trừ cache > 70 % · một nhóm không đo được · lần nén thật gần nhất **xong một phần** (họ bàn bài dừng) · lượt dọn một bảng hỏng,
+  - vàng: ổ trừ cache > 70 % · một nhóm không đo được · lần nén thật gần nhất **xong một phần** vì họ bàn bài dừng · lượt dọn một bảng hỏng,
     hay không có lượt thật nào trong 26 giờ · DB tăng > 500 MB/ngày (báo cáo mới nhất so với báo cáo **gần nhất** cách nó ít nhất 20 giờ —
     khoảng một ngày, để một đêm tăng vọt không bị chia đều cho hai tuần).
   - **Nén P7b** (V514, `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §14): mỗi lần nén — lịch hay tay, kể cả đêm không có gì để nén, lần bị từ chối,
@@ -2917,6 +2919,8 @@ Thiết kế: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §7.7, §12 bước 14. Lead d
     - lần đó hỏng (`failed`: loại lỗi + SQLSTATE; chi tiết ở log worker);
     - bị từ chối vì sổ không khớp;
     - xong mà sổ không sạch sau nén;
+    - xong một phần vì **một loại ván dừng** (V557): đỏ ngay từ lần đầu, như trước B3 khi loại hỏng làm cả lượt ném lỗi — nhất là
+      `LDG08` (chốt của lô thấy tiền không khớp dòng, sự cố tiền);
     - hai lần liền nhau xong một phần;
     - không có lần nào trong 26 giờ;
     - lượt mới nhất chưa xong mà **không phiên nào giữ khoá nén** quá 2 phút (đã chết giữa chừng; lượt sau mở lượt mới thì hết đỏ);
@@ -3186,10 +3190,11 @@ docker exec platform-worker-1 dotnet Platform.Worker.dll ledger-compact --by <t�
 docker exec platform-worker-1 dotnet Platform.Worker.dll ledger-compact --by <tên>
 ```
 
-- Dòng JSON: `outcome` (`done` · `done, NOT clean` · `done, card tables FAILED` · `refused` · `planned`), `orphan_escrows_swept`, `supplemented` (ngày đã kết
+- Dòng JSON: `outcome` (`done` · `done, NOT clean` · `done PARTLY` · `done, card tables FAILED` · `refused` · `planned`), `orphan_escrows_swept`,
+  `abandoned` (lượt mở sót từ lần chạy đã chết, lượt này đánh dấu bỏ dở trước mọi việc — V557), `supplemented` (ngày đã kết
   thiếu ván ví bàn được bổ sung trước, V505), `rolled_up` (ngày + số dòng thống kê + `table_stack_rows`), `cutoff`, `run`,
-  `compacted_until`, `compacted` (mỗi game: `batches`, `rounds`, `transactions`, `entries`,
-  `rows_deleted`, `slowest_batch_seconds`), `card_tables` (bàn bài đã đóng, V506: `batches`, `tables`, `rounds`, `transactions`,
+  `compacted_until` (`null` khi lượt đóng một phần), `compacted` (mỗi game: `batches`, `rounds`, `transactions`, `entries`,
+  `rows_deleted`, `slowest_batch_seconds`, `failed` = `null` hoặc SQLSTATE + lời của DB khi loại đó dừng — V557), `card_tables` (bàn bài đã đóng, V506: `batches`, `tables`, `rounds`, `transactions`,
   `entries`, `rows_deleted`, `slowest_batch_seconds`, `failed` = `null` hoặc `{kind, why, tables}` — `kind` ở bảng "Họ bàn dừng" bên
   dưới; `null` cả khối khi lượt không nén gì),
   `reconciliation_before` / `reconciliation_after` (`violations`, `books_violations`, `seconds`, vài vi phạm đầu), `seconds`.
@@ -3197,11 +3202,20 @@ docker exec platform-worker-1 dotnet Platform.Worker.dll ledger-compact --by <t�
   lô — trang "Bảo trì" đọc nó. Không ghi được thì: ở lịch, log Error `Compaction: the attempt (…) could not be written …`; ở lệnh tay, một
   dòng stderr `ledger-compact: its row of report.compaction_attempt could not be written …`. Kết quả và mã thoát không đổi.
 - Mã thoát: **0** xong (sổ khớp sau đó) · **1** xong nhưng đối soát SAU KHI nén thấy vi phạm về sổ — xem ngay (stderr liệt kê)
-  · **2** xong, sổ khớp, nhưng họ bàn bài đã đóng dừng (lô bị từ chối, COMMIT không rõ, chỉ mục chưa sẵn sàng, không đọc được ứng
-  viên — bảng "Họ bàn dừng") — mọi loại ván khác đã nén xong; stderr nêu lý do và mã các bàn
+  · **2** xong một phần, sổ khớp: một loại ván dừng (mục "Một loại ván dừng" bên dưới), hoặc họ bàn bài đã đóng dừng (lô bị từ
+  chối, COMMIT không rõ, chỉ mục chưa sẵn sàng, không đọc được ứng viên — bảng "Họ bàn dừng"); stderr nêu loại hay các bàn và lý do
   · **3** từ chối, không nén gì (đang có lần nén khác; hoặc sổ không khớp từ trước — trước đó nó có thể đã bổ sung ván ví bàn cho
   ngày còn thiếu, V505) · **4** không chạy được tới cùng (lô đã commit thì giữ nguyên, trọn vẹn — chạy lại để đi tiếp).
 - Chạy lại lúc nào cũng an toàn: ngày đã kết thì bỏ qua, ván đã nén thì không còn để nén.
+- **Một loại ván dừng (V557, `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §16.5).** Một lô bị DB từ chối, không hỏi được DB, COMMIT không có câu
+  trả lời sạch (có thể đã commit), hay không đọc lại được bản ghi lô — chỉ dừng loại của nó. Lô trước nó ở lại; lượt chạy tiếp các loại
+  khác và họ bàn bài.
+  - Lượt **không finish**: `ledger.end_compaction` đóng nó một phần (`ledger.compaction_run.ended_as = 1`, `failed_kinds` nêu loại,
+    `compacted_until` để trống). Thoát 2, `outcome` `done PARTLY`; stderr một dòng mỗi loại: `ledger-compact: done PARTLY — the <game>
+    rounds stopped after N batches, and no more of them: <SQLSTATE> <lời của DB>`; log Error `Compaction: the <game> rounds stopped …`.
+  - Lượt sau hỏi lại loại đó. Lỗi lặp lại mỗi đêm (trang Bảo trì đỏ sau hai lần liền) ⇒ đọc lời DB, báo lead như sự cố §16 (V555).
+  - Lệnh huỷ hay worker dừng giữa lượt thì cả lượt dừng như trước (thoát 4). Lượt mở sót lại được lượt thật kế tiếp đánh dấu bỏ dở
+    (`ended_as = 2`, log Warning `Compaction: run N was left open by an attempt that died; marked abandoned`); lô của nó ở lại.
 - **Ván ví bàn (Liêng 5, Poker 6, Xì Tố 7) trong thống kê (V505).** `report.roll_up_day` (không đổi) chỉ kết ván mô hình giữ và các game
   khác; ván ví bàn vào `report.player_day` qua `report.supplement_day`, đánh dấu ngày ở `report.rollup_supplement`. Worker kết ngày mới và
   bổ sung nó trong MỘT giao dịch; ngày thiếu dấu (do bản trước V505 kết, kể cả trong cửa sổ deploy) được bổ sung lúc worker khởi động
@@ -3235,9 +3249,10 @@ docker exec platform-worker-1 dotnet Platform.Worker.dll ledger-compact --by <t�
   - Bản ghi: `ledger.compaction_batch` loại **10**, cột riêng `tables`, `first_table_id`, `last_table_id`, `closed_from`, `closed_until`;
     `rounds`, `first_round_id`, `last_round_id`, `ended_from`, `ended_until` vẫn là **ván** của lô (0 / NULL khi chỉ có bàn mô hình giữ).
   - Log: `Compaction: batch … removed N closed card tables, with … rounds, … ledger transactions and … entries`.
-  - **Họ bàn dừng** — thoát 2, `outcome` `done, card tables FAILED`; log Error `Compaction: a batch of N closed card tables …, and no
-    more of them this run — tables …: …` (hoặc `no closed card table is compacted this run — …`). Họ bàn dừng ở lượt đó; mọi họ khác
-    đã nén xong và lượt vẫn kết thúc (họ bàn chạy cuối; ứng viên của nó không đọc được cũng không chặn lượt bắt đầu). Lượt sau hỏi lại.
+  - **Họ bàn dừng** — thoát 2, `outcome` `done, card tables FAILED` (`done PARTLY` nếu một loại ván cũng dừng); log Error `Compaction:
+    a batch of N closed card tables …, and no more of them this run — tables …: …` (hoặc `no closed card table is compacted this run —
+    …`). Họ bàn dừng ở lượt đó; lượt vẫn kết thúc — finish, trừ khi một loại ván cũng dừng (họ bàn chạy cuối; ứng viên của nó không đọc
+    được cũng không chặn lượt bắt đầu). Lượt sau hỏi lại.
 
     | `failed.kind` | Nghĩa | Làm gì |
     |---|---|---|
@@ -3320,7 +3335,7 @@ DRILL_TMPFS_SIZE=4g DRILL_MEMORY_LIMIT=5g DRILL_THEN=/opt/platform/deploy/script
   `game.banca_pop_kept` trong chính giao dịch của lô, rồi mới xoá. Popup lịch sử hũ đọc dòng thô và hàng giữ trong một câu.
 - Kiểm sau một lượt nén: `SELECT count(*) FROM game.slot_pop_kept` (tương tự hai bảng kia), và popup giống hôm trước. Lượt đầu chạm lần
   nổ: slot 06/12, Bắn Cá 09/12, slot cc30 13/12.
-- **Triển khai V509 ngoài cửa sổ nén.** V509 lấy trước khoá tư vấn của bộ nén (`COMPACT1`, `LedgerCompactor.LockKey`). Đang có lượt
+- **Triển khai V509 ngoài cửa sổ nén** (V555, V557 cũng vậy). V509 lấy trước khoá tư vấn của bộ nén (`COMPACT1`, `LedgerCompactor.LockKey`). Đang có lượt
   nén (lịch 04:30 giờ VN; một lượt nén tay; cả `--dry-run`) thì V509 nhường dưới `lock_timeout` của migrator — 60 lần × 0,5 s + nghỉ
   1 s, khoảng 90 s — mà một lượt nén giữ khoá lâu hơn (hai lượt đối soát ~60 s mỗi lượt, cộng các lô) ⇒ `migrator` thoát khác 0.
   - Triển khai ngoài 04:30–05:00 giờ VN và khi không có `ledger-compact` nào đang chạy.

@@ -87,7 +87,7 @@ function verdictOf(a: api.CompactionAttemptLine): { words: string; tone: Verdict
         ? { words: 'từ chối — lượt khác đang giữ khoá', tone: 'muted' }
         : { words: 'từ chối — sổ không sạch trước đó', tone: 'urgent' }
     case 'done_partly':
-      return { words: 'xong một phần — họ bàn bài dừng', tone: 'warning' }
+      return { words: 'xong một phần', tone: 'warning' }
     case 'planned':
       return { words: 'chạy thử', tone: 'muted' }
     case 'failed':
@@ -135,8 +135,8 @@ function alertWords(alert: api.MaintenanceAlert, view: api.MaintenanceView): str
       return `Lần nén gần nhất hỏng (${alert.subject ?? 'lỗi'}): xem log worker.`
     case 'compaction_partly':
       return amount >= 2
-        ? `Hai lần nén thật liền nhau chỉ xong một phần: họ bàn bài dừng (${alert.subject ?? '—'}).`
-        : `Lần nén gần nhất chỉ xong một phần: họ bàn bài dừng (${alert.subject ?? '—'}).`
+        ? `Hai lần nén thật liền nhau chỉ xong một phần (${alert.subject ?? '—'}).`
+        : `Lần nén gần nhất chỉ xong một phần (${alert.subject ?? '—'}).`
     case 'reconcile_dirty':
       return `Lượt đối soát gần nhất không sạch: ${amount} vi phạm.`
     case 'reconcile_failed':
@@ -386,6 +386,14 @@ function DiskPanel({ view }: { view: api.MaintenanceView }) {
   )
 }
 
+// How the newest run ended: its length once finished; ended partly (V557: the kinds of round that stopped) or abandoned (left open by an
+// attempt that died, found by the next) — never "not finished" for a run that is over.
+function runEnd(c: NonNullable<api.MaintenanceView['compaction']>): string {
+  if (c.endedAs === 'partly') return `một phần (${c.failedKinds.join(', ')} dừng) · ${minutes(c.startedAt, c.endedAt)}`
+  if (c.endedAs === 'abandoned') return 'bỏ dở (lần chạy đã chết)'
+  return minutes(c.startedAt, c.finishedAt)
+}
+
 function CompactionPanel({ view }: { view: api.MaintenanceView }) {
   const shown = useShown()
   const c = view.compaction
@@ -398,7 +406,7 @@ function CompactionPanel({ view }: { view: api.MaintenanceView }) {
       aside={<span className={`mt-lock ${view.compactionLockHeld ? 'held' : ''}`}>{view.compactionLockHeld ? 'đang có phiên giữ' : 'không ai giữ'}</span>}>
       <dl className="mt-facts">
         <div><dt>Lần thật gần nhất</dt><dd>{last ? `${verdictOf(last).words} · ${ago(last.endedAt, view.now)}` : 'chưa lần nào'}</dd></div>
-        <div><dt>Lượt gần nhất</dt><dd>{c ? `${ago(c.startedAt, view.now)} · ${minutes(c.startedAt, c.finishedAt)}` : 'chưa lần nào'}</dd></div>
+        <div><dt>Lượt gần nhất</dt><dd>{c ? `${ago(c.startedAt, view.now)} · ${runEnd(c)}` : 'chưa lần nào'}</dd></div>
         <div><dt>Mốc nén</dt><dd>{c ? day(c.cutoff) : '—'}</dd></div>
       </dl>
       {bars.length === 0 ? (

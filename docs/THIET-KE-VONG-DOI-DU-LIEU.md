@@ -1100,7 +1100,8 @@ trong giao dịch nén.
   - `verdict` và `refusal`, mã theo bảng dưới;
   - `why`: tối đa 500 ký tự, không bao giờ cắt đôi một ký tự (cặp surrogate). Theo kết cục:
     - `failed`: chỉ **loại lỗi + SQLSTATE** (`PostgresException 42501`), không bao giờ lời của lỗi;
-    - `done_partly`: lô dừng, lý do và các bàn — như log và dòng JSON của `ledger-compact` (lý do có SQLSTATE và lời của DB);
+    - `done_partly`: từng loại ván dừng kèm SQLSTATE và lời của DB (V557), rồi lô bàn bài dừng, lý do và các bàn — như log và dòng JSON
+      của `ledger-compact`;
     - `done_not_clean`: số vi phạm và vài vi phạm đầu;
     - `refused`: lý do từ chối;
   - `run_id`: lượt nó mở. NULL khi không nén gì.
@@ -1110,7 +1111,7 @@ trong giao dịch nén.
 | 1 `done` | nén hết phần đến hạn — hoặc không có gì đến hạn (khi đó không có `run_id`) | — |
 | 2 `done_not_clean` | đã nén, nhưng đối soát SAU nén thấy vi phạm sổ | — |
 | 3 `refused` | không đổi gì | 1 `lock_held`: lượt khác đang giữ COMPACT1 · 2 `books_not_clean`: sổ không khớp từ trước |
-| 4 `done_partly` | mọi loại ván đã nén, họ bàn bài dừng (`why` nêu lô và các bàn) | — |
+| 4 `done_partly` | một loại ván dừng — lượt đóng một phần, không finish (V557, `why` nêu loại và SQLSTATE) — hoặc họ bàn bài dừng (`why` nêu lô và các bàn) | — |
 | 5 `planned` | chạy thử (chỉ khi `dry_run`) | — |
 | 6 `failed` | ném lỗi (`run_id` = lượt đã mở, nếu có) | — |
 
@@ -1155,10 +1156,10 @@ trong giao dịch nén.
 | `compaction_not_clean` | đỏ | lần được xét mới nhất `done_not_clean` |
 | `compaction_refused` | đỏ | lần được xét mới nhất bị từ chối vì sổ không khớp |
 | `compaction_failed` | đỏ | lần được xét mới nhất `failed` |
-| `compaction_partly` | vàng — đỏ khi lần được xét trước nó cũng `done_partly` | lần được xét mới nhất `done_partly` |
+| `compaction_partly` | vàng — đỏ khi lần được xét trước nó cũng `done_partly`, hay khi một loại ván dừng trong lần đó (lượt của nó `ended_as = 1`, V557) | lần được xét mới nhất `done_partly` |
 | `compaction_stale` | đỏ | lần được xét mới nhất cũ hơn 26 giờ (`subject` `attempts`). Trước lần được xét đầu tiên: lượt (`compaction_run`) mới nhất bắt đầu quá 26 giờ, như bước 15 (`subject` `runs`) |
-| `compaction_died` | đỏ | lượt mới nhất chưa xong, không phiên nào giữ COMPACT1, bắt đầu quá 2 phút |
-| `compaction_stuck` | đỏ | lượt mới nhất chưa xong, có phiên giữ COMPACT1, quá 1 giờ |
+| `compaction_died` | đỏ | lượt mới nhất chưa xong, chưa đóng (V557: lượt một phần hay bỏ dở không tính), không phiên nào giữ COMPACT1, bắt đầu quá 2 phút |
+| `compaction_stuck` | đỏ | lượt mới nhất chưa xong, chưa đóng, có phiên giữ COMPACT1, quá 1 giờ |
 
 - **Khoá COMPACT1** (`pg_locks`: advisory, `classid` = nửa cao, `objid` = nửa thấp của khoá bigint, `objsubid` 1, đúng DB, `granted`):
   - đọc **TRƯỚC** snapshot của trang: lượt xong commit `finish` rồi mới nhả khoá, nên lượt vừa xong không bao giờ bị đọc nhầm là "đã chết";
@@ -1372,6 +1373,82 @@ V555 chỉ vá đúng một khoá. Một khoá thêm sau này sẽ lặp lại s
 **Khi test đỏ vì một khoá mới**, có hai cách:
 - Xoá bảng chứa khoá trong đúng loại lô, trước bảng được trỏ. V555 làm đúng như vậy với lệnh set Lô Đề.
 - Nếu dòng của bảng đó không bao giờ đi cùng một lô: thêm khoá vào `Kept`, kèm điều kiện kiểm được trên thân hàm và lý do.
+
+### 16.5 Một loại hỏng không còn chặn cả P7b (B3, V557, 12/12)
+
+Sự cố §16 cho thấy một lỗi ở một loại ván làm P7b dừng hẳn. B3 cô lập lỗi theo từng loại. Thiết kế này thay cho "DonePartly" của bản
+casino (chủ duyệt 12/12).
+
+**Vì sao — chứng minh trên pg-test bằng mã trước B3** (test nháp, không commit):
+- Kịch bản 1: một loại đứng sau `slots` hỏng. Test làm `trenduoi` hỏng bằng một trigger `BEFORE DELETE` ném `P0001`.
+  - Lượt 1 ném lỗi giữa chừng. Lô của `slots` đã commit (1 lô), không lượt nào finish.
+  - Đối soát thấy `SlotDayMatchesItsRawRows`: bản tổng hợp ngày ghi 4 lượt quay, vào 400; dòng thô chỉ còn 1 lượt, vào 100.
+  - Sửa xong loại hỏng, lượt 2 vẫn bị từ chối `BooksNotClean`.
+- Kịch bản 2: lượt bị huỷ (lệnh huỷ, tắt máy) sau khi `slots` đã nén. Lượt kế cũng bị từ chối `BooksNotClean`, cùng vi phạm.
+- Gốc: ngày slot được coi là "thô" theo `max(compacted_until)` của lượt đã finish. Lượt chết sau `slots` không để lại mốc, nhưng lô của
+  nó đã xoá dòng thô của các ngày đó. P7b đứng mãi cho tới khi có người sửa tay.
+
+**Sửa:**
+- **Mốc của ngày slot** tính theo những gì đã thật sự bị xoá: `greatest(compacted_until của lượt finish mới nhất, max(ended_until) của
+  các lô loại 15 · 19 · 25)`.
+  - Một dòng của ngày đi cùng lô khi mốc kết thúc của nó ≤ `ended_until` của lô: lượt quay theo lúc quay, X2 theo lúc kết thúc, phiên
+    cc30 theo lúc xong. Không mốc nào sớm hơn đầu ngày của dòng.
+  - Lô và lệnh xoá nằm trong cùng một giao dịch, nên mốc này luôn đúng.
+  - Đối soát `SlotDaySql`: chỉ xét ngày có `day_from >= compacted` và `day_from > reached`. Thông báo "ngày bị nén mà chưa có bản tổng
+    hợp" so với `greatest(compacted, reached)`.
+  - `report.build_slot_day` (V557 thay bản V472, thêm đúng một khối): ngày có `p_from <= reached` thì không dựng lại (trả NULL).
+  - `game.slot_admin_stats` (thống kê của mục Slot; V557 thay bản V473, chỉ đổi mốc): ngày chưa dựng chỉ đọc dòng thô khi chưa lô slot
+    nào chạm tới nó (`since > reached`); đã chạm thì đọc lãi lỗ ròng (`net`), như ngày đã qua mốc. Chủ hàm (`admin_board_reader`) được
+    đọc hai cột `reference_kind`, `ended_until` của `ledger.compaction_batch`. Thường thì không ngày nào rơi vào trường hợp này: bộ dựng
+    dựng mọi ngày trong 29 ngày của nó, còn P7b chỉ cắt từ ngày thứ 30.
+- **Bộ nén chạy tiếp qua loại hỏng.** Một lô hỏng chỉ dừng loại của nó:
+  - các trường hợp tính là lô hỏng: DB từ chối, không hỏi được DB, không có câu trả lời sạch (có thể đã commit — lượt sau đọc lại cái
+    còn đó), hoặc lô đã commit mà không đọc lại được bản ghi;
+  - lô trước nó ở lại, nguyên vẹn; lỗi được ghi vào `CompactedRounds.Failed` (SQLSTATE và lời của DB);
+  - lệnh huỷ hay tắt máy không phải lỗi của loại: vẫn dừng cả lượt.
+- **Lượt có loại hỏng không finish.**
+  - `finish_compaction` sẽ từ chối, vì còn ván quá hạn. Ngoài ra `compacted_until` phải giữ đúng nghĩa: mọi ván kết thúc trước mốc đã đi.
+  - Thay vào đó `ledger.end_compaction(run, kinds)` đóng lượt: `ended_as = 1` (một phần) và `failed_kinds`.
+  - Kết cục `DonePartly`, mã thoát 2 (`CompactionCommand.DonePartly`, trước là `CardTablesFailed`), dòng JSON `outcome` `done PARTLY`.
+  - Họ bàn bài dừng thì vẫn như cũ: lượt vẫn finish, `outcome` vẫn là `done, card tables FAILED`.
+- **Lượt mở sót từ lần chết trước** được đánh dấu bỏ dở:
+  - lượt thật kế tiếp gọi `ledger.abandon_compactions()` trước mọi việc, trên kết nối đang giữ khoá COMPACT1, đặt `ended_as = 2`;
+  - hàm từ chối nếu phiên gọi không giữ khoá (đọc `pg_locks`);
+  - lô của lượt bỏ dở ở lại; dòng JSON và bản tóm tắt liệt kê chúng (`abandoned`).
+- **Dọn dữ liệu:** một bảng hỏng thì vẫn dọn tiếp các bảng khác. Lượt vẫn báo `Failed` (mã thoát 1) và nêu từng bảng hỏng.
+- **`ledger.compact_rounds` không đổi.** Nó chỉ kiểm lượt chưa finish, nên vẫn nhận lô cho một lượt đã đóng. Chỉ một lượt "xác sống"
+  đã mất khoá mới làm vậy; lô của nó vẫn đúng và vẫn được tính vào mốc slot.
+
+**Lược đồ (V557, mốc `20261211110000_CompactionPartialRuns`):**
+- `ledger.compaction_run` thêm `ended_at`, `ended_as` (1 một phần · 2 bỏ dở), `failed_kinds text[]`. CHECK `ck_compaction_run_ended`:
+  - `ended_at` và `ended_as` cùng có hoặc cùng không;
+  - lượt đã đóng thì không finish được, và ngược lại;
+  - `failed_kinds` có khi và chỉ khi `ended_as = 1`, gồm 1–30 tên, mảng một chiều.
+- Hai hàm SECURITY DEFINER, chủ `ledger_compactor`, EXECUTE chỉ cho `platform_app`. `ledger_compactor` được UPDATE đúng ba cột mới.
+- Thay hai hàm, mỗi hàm có bài so với bản trước: `report.build_slot_day` (thêm một khối) và `game.slot_admin_stats` (hai chỗ của mốc).
+- `finish_compaction` không định nghĩa lại: CHECK chặn việc finish một lượt đã đóng.
+- Chạy dưới khoá tư vấn của bộ nén, như V509 và V555.
+
+**Trên prod lúc deploy:**
+- Lượt thật đầu tiên sau deploy sẽ đánh dấu bỏ dở 11 lượt mở 6–16, sót lại từ sự cố Lô Đề 29/11 – 09/12. Lô của chúng ở lại.
+- Ngày 12/12 có 23 lô slot, `ended_until` lớn nhất là 2026-11-10 16:59:54Z, nằm dưới mốc của lượt 18 (17:00Z). Vì vậy mốc slot hiện
+  chưa đổi gì trên prod.
+
+**Trang và cảnh báo:**
+- Trang Bảo trì:
+  - nhãn kết cục là "xong một phần" (bỏ "họ bàn bài dừng"); lý do của lần thử nêu loại hỏng kèm SQLSTATE, rồi tới họ bàn bài nếu có;
+  - một loại ván dừng thì **đỏ ngay** từ lần đầu. Trước B3, loại hỏng làm cả lượt ném lỗi và trang báo đỏ (`compaction_failed`); B3
+    không được làm tiếng báo động nhỏ đi, nhất là với `LDG08` (chốt của lô thấy tiền không khớp dòng). Trang biết qua lượt mà lần thử
+    ghi (`run_id`): lượt đó `ended_as = 1` (`MaintenanceAttempt.KindsStopped`). Riêng họ bàn bài dừng vẫn theo thang cũ: vàng, hai lần
+    liền thì đỏ;
+  - lượt một phần hay bỏ dở không bị coi là chết giữa chừng;
+  - ô "Lượt gần nhất" hiện "một phần (… dừng)" hoặc "bỏ dở".
+- Cảnh báo đẩy (§17) dùng cùng câu chữ.
+
+**Kiểm chứng:** `CompactionIsolationTests` (5 bài), `SlotDayTests` thêm hai bài, sửa bài của `DataRetentionTests`,
+`MaintenanceVerdictTests`, `CompactionAttemptTests`; năm bài cũ đòi lô bị từ chối phải ném lỗi ra khỏi cả lượt nay đòi lượt "xong một
+phần" kèm đúng lời đó (`CompactionGuardTests` ×3, `LedgerCompactionTests`, `KeptJackpotPopTests`). Kết quả chạy và các phép đột biến ghi
+ở `docs/NHAT-KY.md` (12/12).
 
 ---
 

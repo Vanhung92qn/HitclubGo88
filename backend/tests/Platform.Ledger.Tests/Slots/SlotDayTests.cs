@@ -118,6 +118,78 @@ public sealed class SlotDayTests(PostgresFixture fixture)
     }
 
     /// <summary>
+    /// A batch of the slots' kinds that reached a day refuses to write it again, whatever became of its run (V557: a run that stopped after
+    /// the slots, ending partly or killed, leaves no horizon — but its batch went); the day after it is still built, and another kind's
+    /// batch says nothing of the slots.
+    /// </summary>
+    [Fact]
+    public async Task A_day_a_batch_of_the_slots_reached_is_never_written_again_whatever_became_of_its_run()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var (day, since, until) = await PlayADayAsync(db);
+        var builder = Builder(db);
+        await builder.BuildAsync(day, since, until, Ct);
+        var built = await db.ScalarAsync<string>(Rows);
+        var run = await db.ScalarAsync<long>("INSERT INTO ledger.compaction_run (started_by, cutoff) VALUES ('the tests', now() - interval '31 days') RETURNING id");
+
+        // A Tài Xỉu batch past the day: nothing of the slots went, the day is built again.
+        var other = await BatchAsync(db, run, 2, until);
+        Assert.NotNull(await builder.BuildAsync(day, since, until, Ct));
+        await ExecAsync(db, $"DELETE FROM ledger.compaction_batch WHERE id = {other}");
+
+        // A spin's, a gamble's, a cc30 session's batch that ended the instant the day started, its run open: the day is kept as built.
+        foreach (short kind in new short[] { 15, 19, 25 })
+        {
+            var batch = await BatchAsync(db, run, kind, since);
+            Assert.Null(await builder.BuildAsync(day, since, until, Ct));
+            Assert.Equal(built, await db.ScalarAsync<string>(Rows));
+            Assert.NotNull(await builder.BuildAsync(day.AddDays(1), until, Calendar.StartOf(day.AddDays(2)), Ct));
+            await ExecAsync(db, $"DELETE FROM ledger.compaction_batch WHERE id = {batch}");
+        }
+
+        // Just before the day: the day's rows are whole, and it is built again.
+        await BatchAsync(db, run, 15, since.AddTicks(-10));
+        Assert.NotNull(await builder.BuildAsync(day, since, until, Ct));
+    }
+
+    /// <summary>
+    /// The Slot section's statistics read a day with no build from its raw rows only while no batch of the slots' kinds reached it (V557):
+    /// reached, whatever became of the batch's run, the day is read from its net, as one the horizon passed; another kind's batch says
+    /// nothing of the slots.
+    /// </summary>
+    [Fact]
+    public async Task The_statistics_read_a_day_a_batch_of_the_slots_reached_from_its_net()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var (day, since, until) = await PlayADayAsync(db);
+        Assert.Equal("raw", await ReadFromAsync(db, day, since, until));
+        var run = await db.ScalarAsync<long>("INSERT INTO ledger.compaction_run (started_by, cutoff) VALUES ('the tests', now() - interval '31 days') RETURNING id");
+
+        var other = await BatchAsync(db, run, 2, until);
+        Assert.Equal("raw", await ReadFromAsync(db, day, since, until));
+        await ExecAsync(db, $"DELETE FROM ledger.compaction_batch WHERE id = {other}");
+
+        foreach (short kind in new short[] { 15, 19, 25 })
+        {
+            var batch = await BatchAsync(db, run, kind, since);
+            Assert.Equal("net", await ReadFromAsync(db, day, since, until));
+            await ExecAsync(db, $"DELETE FROM ledger.compaction_batch WHERE id = {batch}");
+        }
+
+        await BatchAsync(db, run, 15, since.AddTicks(-10));
+        Assert.Equal("raw", await ReadFromAsync(db, day, since, until));
+    }
+
+    /// <summary>Where the Slot section's statistics read a day from (game.slot_admin_stats, run as its owner, admin_board_reader).</summary>
+    private static Task<string> ReadFromAsync(TestDatabase db, DateOnly day, DateTimeOffset since, DateTimeOffset until) => db.ScalarAsync<string>(string.Create(
+        CultureInfo.InvariantCulture,
+        $"SELECT game.slot_admin_stats(ARRAY['{day:yyyy-MM-dd}']::date[], ARRAY['{since.UtcDateTime:O}']::timestamptz[], ARRAY['{until.UtcDateTime:O}']::timestamptz[], NULL) -> 'days' -> 0 ->> 'kind'"));
+
+    private static Task<long> BatchAsync(TestDatabase db, long run, short kind, DateTimeOffset endedUntil) => db.ScalarAsync<long>(string.Create(
+        CultureInfo.InvariantCulture,
+        $"INSERT INTO ledger.compaction_batch (run_id, reference_kind, rounds, first_round_id, last_round_id, ended_from, ended_until, transactions, entries, escrow_entries, escrows, rows_deleted) VALUES ({run}, {kind}, 1, 1, 1, '{endedUntil.UtcDateTime:O}', '{endedUntil.UtcDateTime:O}', 0, 0, 0, 0, '{{}}') RETURNING id"));
+
+    /// <summary>
     /// A business day three days back played: two people spin Kim Cương, one of them under an auto-lose too, a third plays a Na Tra
     /// session out; every row moved to the day (as the cluster's admin, the guards set aside: a finished session never changes).
     /// </summary>

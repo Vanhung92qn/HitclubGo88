@@ -5707,7 +5707,18 @@ export interface MaintenanceView {
   hosts: HostCheckLine[]
   dbBytes: number
   dbGrowthPerDay: number | null
-  compaction: { id: number; startedAt: string; startedBy: string; cutoff: string; finishedAt: string | null; compactedUntil: string | null } | null
+  compaction: {
+    id: number
+    startedAt: string
+    startedBy: string
+    cutoff: string
+    finishedAt: string | null
+    compactedUntil: string | null
+    /** V557: when the run ended without finishing — 'partly' (failedKinds stopped) or 'abandoned' (left open by an attempt that died). */
+    endedAt: string | null
+    endedAs: 'partly' | 'abandoned' | null
+    failedKinds: string[]
+  } | null
   attempts: CompactionAttemptLine[]
   lastJudged: CompactionAttemptLine | null
   compactionLockHeld: boolean

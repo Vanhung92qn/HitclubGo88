@@ -3,6 +3,81 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-12 — P7b: một loại ván hỏng không còn chặn cả lượt nén (B3, V557)
+
+- **Việc:** B3 của kế hoạch nâng vận hành (chủ duyệt 12/12, dùng cách sửa này thay cho "DonePartly" của bản casino). Thiết kế:
+  `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §16.5.
+- **Vì sao:** chứng minh trước bằng test nháp trên mã trước B3 (pg-test, không commit). Hai kịch bản đều làm P7b chết hẳn:
+  - một loại sau `slots` hỏng: test làm `trenduoi` hỏng bằng trigger ném `P0001`;
+  - lượt bị huỷ sau khi `slots` đã nén.
+
+  Cả hai để lại lô slot đã commit (1 lô) và không lượt nào finish. Đối soát thấy `SlotDayMatchesItsRawRows`: bản tổng hợp ghi 4 lượt
+  quay, vào 400; dòng thô còn 1, vào 100. Lượt kế bị từ chối `BooksNotClean`, kể cả khi loại hỏng đã được sửa.
+- **Tệp:**
+  - `V557_compaction_partial_runs.sql` + `20261211110000_CompactionPartialRuns`: ba cột và CHECK trên `ledger.compaction_run`,
+    `ledger.end_compaction`, `ledger.abandon_compactions`, `report.build_slot_day` thêm đúng một khối, `game.slot_admin_stats` đổi mốc;
+  - `LedgerCompactor.cs`: cô lập từng loại, đóng lượt một phần, đánh dấu lượt bỏ dở; `CompactionSummary.cs`, `CompactionAttempts.cs`,
+    `CompactionCommand.cs` (mã thoát 2 đổi tên `DonePartly`), `CompactionService.cs`;
+  - `LedgerReconciler.SlotDay.cs`: mốc ngày slot tính cả lô slot;
+  - `DataRetention.cs`, `RetentionCommand.cs`: một bảng hỏng không dừng các bảng sau;
+  - trang Bảo trì: `MaintenanceAdmin.cs`, `MaintenanceVerdict.cs`, `OpsAlertWords.cs`, `Maintenance.tsx`, `api.ts`;
+  - test: `CompactionIsolationTests.cs` (mới, 5 bài), `SlotDayTests` (2 bài mới), `DataRetentionTests`, `MaintenanceVerdictTests`,
+    `CompactionAttemptTests`, `CardTableCompactionTests`, `LiveMigrationTests`; `CompactionGuardTests`, `LedgerCompactionTests`,
+    `KeptJackpotPopTests` (năm bài đòi lô bị từ chối ném lỗi ra khỏi cả lượt, nay đòi "xong một phần" kèm đúng lời đó).
+- **Nghiệp vụ đổi:**
+  - Mốc ngày slot = `greatest(compacted_until của lượt finish mới nhất, max(ended_until) của lô loại 15 · 19 · 25)`. Lô và lệnh xoá cùng
+    một giao dịch nên mốc luôn đúng. Trên prod hôm nay mốc này chưa đổi gì: lô slot cuối dừng ở 2026-11-10 16:59:54Z, dưới mốc của lượt 18.
+  - Một lô hỏng chỉ dừng loại của nó; lượt chạy tiếp các loại khác. Lệnh huỷ hay tắt máy vẫn dừng cả lượt.
+  - Lượt có loại hỏng không finish: `ledger.end_compaction` đóng nó một phần (`ended_as = 1`, `failed_kinds`). Kết cục `DonePartly`,
+    `outcome` `done PARTLY`, thoát 2. Họ bàn bài dừng thì vẫn như cũ (lượt vẫn finish, `done, card tables FAILED`).
+  - Lượt thật kế tiếp đánh dấu bỏ dở mọi lượt mở sót (`ended_as = 2`), trên kết nối giữ khoá. Trên prod, lượt đầu sau deploy sẽ đánh dấu
+    11 lượt 6–16 của sự cố Lô Đề.
+  - Dọn dữ liệu: một bảng hỏng thì các bảng sau vẫn được dọn; lượt vẫn báo `failed`.
+  - Trang Bảo trì và cảnh báo đẩy: "xong một phần" thay cho "họ bàn bài dừng"; lượt một phần hay bỏ dở không bị coi là chết giữa chừng.
+    Một loại ván dừng thì **đỏ ngay** (soát đối kháng vòng 1 bắt được: thang cũ của "xong một phần" — vàng, hai lần liền mới đỏ — sẽ
+    làm `LDG08`, trước B3 là lượt hỏng báo đỏ, chỉ còn vàng đêm đầu). Trang biết qua lượt của lần thử (`ended_as = 1`); họ bàn bài
+    dừng vẫn theo thang cũ.
+- **Cạm bẫy và đánh đổi:**
+  - Mốc slot dùng `>` chặt với `ended_until`: lô có thể xoá đúng một dòng có mốc bằng đầu ngày.
+  - `ledger.compact_rounds` không đổi, nên vẫn nhận lô cho một lượt đã đóng. Chỉ một lượt "xác sống" đã mất khoá mới làm vậy; lô của nó
+    vẫn đúng và vẫn được tính vào mốc slot.
+  - `finish_compaction` không định nghĩa lại: CHECK `ck_compaction_run_ended` chặn finish một lượt đã đóng (23514).
+  - Lỗi kết nối (DB sập) làm từng loại hỏng lần lượt rồi lượt ném lỗi ở `end_compaction`. Chậm hơn trước nhưng vẫn đúng: lượt sau đánh
+    dấu nó bỏ dở.
+  - `game.slot_admin_stats` (V473) cũng hỏi "ngày đã bị nén chưa" bằng mốc của lượt finish. Theo quy tắc "vá một chỗ thì quét mọi chỗ
+    cùng hình dạng", V557 thay luôn hàm này, chỉ đổi hai chỗ của mốc (có bài so với bản V473). Chủ hàm `admin_board_reader` được đọc
+    hai cột của `ledger.compaction_batch`. Thường thì không ngày nào rơi vào trường hợp này: bộ dựng dựng mọi ngày trong 29 ngày của nó.
+  - V557 lấy khoá COMPACT1 như V509 và V555: triển khai ngoài cửa sổ nén 04:30–05:00 giờ VN.
+- **Kiểm chứng** (pg-test; các dự án có DB chạy lần lượt, không song song):
+  - Build cả solution: 0 lỗi, 0 cảnh báo. `npx tsc --noEmit` của trang admin sạch. `Platform.Architecture.Tests` 83/83.
+  - Lượt 1 (14 lớp: nén, ngày slot, dọn dữ liệu, trang Bảo trì, chữ cảnh báo): 138/143. Năm bài đỏ đúng chỗ đổi hành vi — chúng đòi
+    lô bị từ chối (`LDG08`, trùng khoá lần nổ đã giữ) ném lỗi ra khỏi cả lượt. Đã sửa thành đòi "xong một phần", đúng một loại dừng,
+    kèm nguyên lời của DB.
+  - Lượt 2 (các lớp nén còn lại, Keno, ba lớp vừa sửa, `LiveMigrationTests`, `HostCheckTests`, `OpsAlertPolicyTests`,
+    `ReconciliationTimingTests`…): Ledger 171/172, Identity 16/16, Admin 16/16. Bài đỏ là `ReconciliationTimingTests`, **đỏ sẵn trên
+    main** từ `141818ad` (relay thêm `LivestreamBetsAfterARefundedResultNoticeSql`, `LivestreamBetsAfterTheLockNoticeSql` mà danh sách
+    `NotChecks` của bài chưa có), không do B3; đã báo lead.
+  - Sau khi thêm mốc của `slot_admin_stats` và "đỏ ngay": Ledger 35/35, Identity 12/12, Admin 18/18.
+  - Đột biến (mỗi vòng build `--no-incremental`; khôi phục bằng ghi tệp mới, `cmp` với bản gốc):
+    1. bỏ bắt lỗi theo loại (`IsBatchFailure` trả false) → bài A đỏ: `P0001 the tests break trenduoi` bay ra khỏi lượt. Không đánh dấu
+       bỏ dở (`abandoned = []`) → bài B đỏ: `Abandoned` rỗng. Trang bỏ qua loại ván dừng → `MaintenanceVerdictTests` đỏ: chú ý thay
+       cho khẩn;
+    2. lượt có loại hỏng vẫn finish → bài A đỏ: `LDG07 compaction run 1 cannot finish: 1 rounds it was due to compact are left`. Câu của
+       trang đọc `ended_as = 2` (riêng, verdict đã khôi phục) → bài endpoint đỏ: "warning" thay cho "urgent";
+    3. mốc slot quay về mốc chung (bỏ `AND b.day_from > h.reached`) → bài A `DoneNotClean`, bài B `Refused`, đúng vi phạm gốc
+       `SlotDayMatchesItsRawRows` ("4 plays, 400 in … raw rows 1, 100");
+    4. bắt luôn lệnh huỷ ở từng loại → xanh 19/19, **tương đương** đúng như dự đoán: loại kế tiếp gặp `ThrowIfCancellationRequested`
+       nên lệnh huỷ vẫn dừng cả lượt. Điều kiện lọc giữ lại để lệnh huỷ không bao giờ bị ghi thành lỗi của một loại.
+    - Bản xanh sau khôi phục (build `--no-incremental`): Ledger 33/33, Admin 15/15.
+    - Chốt của V557 (CHECK `ck_compaction_run_ended`, các phép từ chối của `end_compaction`, khoá của `abandon_compactions`) được bài C
+      thấy nổ thẳng — đòi đúng SQLSTATE và đúng tên ràng buộc — nên không đột biến SQL riêng (chi phí test).
+  - Soát đối kháng 2 vòng:
+    - vòng 1 bắt hai chỗ: `game.slot_admin_stats` cùng hình dạng mốc (sửa trong V557); mức báo động của loại ván dừng nhỏ đi (đỏ ngay);
+    - vòng 2 soi chính bản vá: quyền mới của `admin_board_reader` chỉ hai cột, không bài nào ghim quyền của nó. Cảnh báo đẩy khoá theo
+      loại, không theo chữ, nên lên "khẩn" là báo ngay. Lượt đã đóng một phần không bao giờ bị đánh dấu bỏ dở: hàm chỉ chạm lượt chưa
+      finish và chưa đóng.
+  - Chưa deploy. Lead xin chủ duyệt riêng; triển khai ngoài cửa sổ nén 04:30–05:00 giờ VN.
+
 ## 2026-12-12 — Chốt kiểm khoá ngoại của P7b (B2, chỉ test)
 
 - **Việc:** B2 của kế hoạch nâng vận hành. Chủ trả "Duyệt" ngày 12/12 cho các mục còn lại (B11, B12 vẫn để sau); mỗi mục một nhánh,

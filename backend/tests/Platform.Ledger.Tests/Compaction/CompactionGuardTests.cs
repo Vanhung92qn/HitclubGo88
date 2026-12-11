@@ -1,5 +1,4 @@
 using System.Globalization;
-using Npgsql;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Ledger.Compaction;
 using Platform.Infrastructure.Reconciliation;
@@ -13,7 +12,8 @@ namespace Platform.Ledger.Tests.Compaction;
 /// reconciliation that runs before a compaction checks the ENDED rounds of Tài Xỉu and Sicbo only through their
 /// settlement and void: a round whose other transactions do not move money as its rows say reconciles clean — and a
 /// compaction would delete the evidence, for good. So the batch itself checks, before it deletes anything, the three
-/// things the reconciliation after it would otherwise find too late (ledger.compact_rounds, LDG08).
+/// things the reconciliation after it would otherwise find too late (ledger.compact_rounds, LDG08). A refused batch stops
+/// its kind alone: the run goes on with the other kinds and ends partly, naming it and what the batch said (B3, V557).
 /// </summary>
 public sealed class CompactionGuardTests(PostgresFixture fixture)
 {
@@ -41,13 +41,13 @@ public sealed class CompactionGuardTests(PostgresFixture fixture)
         await world.AgeAsync(Forty);
         Assert.Empty(CompactionWorld.BooksViolations(await world.Reconciler().RunAsync(Ct)));
 
-        var refused = await Assert.ThrowsAsync<PostgresException>(() => world.Compactor().RunAsync("the tests", dryRun: false, Ct));
+        var refused = await RefusedAsync(world);
 
-        Assert.Equal("LDG08", refused.SqlState);
-        Assert.Contains(string.Create(CultureInfo.InvariantCulture, $"player {world.Tai.Id}, game 100"), refused.MessageText, StringComparison.Ordinal);
-        Assert.Contains("debited its main account 4000 and credited it 7940", refused.MessageText, StringComparison.Ordinal);
-        Assert.Contains("5000 staked and 7940 returned", refused.MessageText, StringComparison.Ordinal);
-        Assert.Contains(world.TaiXiuSettled.ToString(CultureInfo.InvariantCulture), refused.MessageText, StringComparison.Ordinal);
+        Assert.StartsWith("LDG08 ", refused, StringComparison.Ordinal);
+        Assert.Contains(string.Create(CultureInfo.InvariantCulture, $"player {world.Tai.Id}, game 100"), refused, StringComparison.Ordinal);
+        Assert.Contains("debited its main account 4000 and credited it 7940", refused, StringComparison.Ordinal);
+        Assert.Contains("5000 staked and 7940 returned", refused, StringComparison.Ordinal);
+        Assert.Contains(world.TaiXiuSettled.ToString(CultureInfo.InvariantCulture), refused, StringComparison.Ordinal);
         Assert.Contains(world.TaiXiuSettled.ToString(CultureInfo.InvariantCulture), await world.RoundsLeftAsync(), StringComparison.Ordinal);
         Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM ledger.compaction_batch WHERE reference_kind = 2"));
     }
@@ -72,11 +72,11 @@ public sealed class CompactionGuardTests(PostgresFixture fixture)
         await world.AgeAsync(Forty);
         Assert.Empty(CompactionWorld.BooksViolations(await world.Reconciler().RunAsync(Ct)));
 
-        var refused = await Assert.ThrowsAsync<PostgresException>(() => world.Compactor().RunAsync("the tests", dryRun: false, Ct));
+        var refused = await RefusedAsync(world);
 
-        Assert.Equal("LDG08", refused.SqlState);
-        Assert.Contains("coin_issuance", refused.MessageText, StringComparison.Ordinal);
-        Assert.Contains(string.Create(CultureInfo.InvariantCulture, $"round {world.TaiXiuSettled}"), refused.MessageText, StringComparison.Ordinal);
+        Assert.StartsWith("LDG08 ", refused, StringComparison.Ordinal);
+        Assert.Contains("coin_issuance", refused, StringComparison.Ordinal);
+        Assert.Contains(string.Create(CultureInfo.InvariantCulture, $"round {world.TaiXiuSettled}"), refused, StringComparison.Ordinal);
         Assert.Contains(world.TaiXiuSettled.ToString(CultureInfo.InvariantCulture), await world.RoundsLeftAsync(), StringComparison.Ordinal);
     }
 
@@ -101,11 +101,11 @@ public sealed class CompactionGuardTests(PostgresFixture fixture)
         await world.AgeAsync(Forty);
         Assert.Empty(CompactionWorld.BooksViolations(await world.Reconciler().RunAsync(Ct)));
 
-        var refused = await Assert.ThrowsAsync<PostgresException>(() => world.Compactor().RunAsync("the tests", dryRun: false, Ct));
+        var refused = await RefusedAsync(world);
 
-        Assert.Equal("LDG08", refused.SqlState);
-        Assert.Contains("of kind 1", refused.MessageText, StringComparison.Ordinal);
-        Assert.Contains(string.Create(CultureInfo.InvariantCulture, $"round {world.TaiXiuSettled}"), refused.MessageText, StringComparison.Ordinal);
+        Assert.StartsWith("LDG08 ", refused, StringComparison.Ordinal);
+        Assert.Contains("of kind 1", refused, StringComparison.Ordinal);
+        Assert.Contains(string.Create(CultureInfo.InvariantCulture, $"round {world.TaiXiuSettled}"), refused, StringComparison.Ordinal);
         Assert.Contains(world.TaiXiuSettled.ToString(CultureInfo.InvariantCulture), await world.RoundsLeftAsync(), StringComparison.Ordinal);
     }
 
@@ -178,5 +178,23 @@ public sealed class CompactionGuardTests(PostgresFixture fixture)
         {
             return ex;
         }
+    }
+
+    /// <summary>
+    /// The run over the world: the Tài Xỉu rounds stopped — their batch refused — and nothing else, so the run ended partly, not
+    /// finished. What the batch said, as the summary names it.
+    /// </summary>
+    private static async Task<string> RefusedAsync(CompactionWorld world)
+    {
+        var summary = await world.Compactor().RunAsync("the tests", dryRun: false, Ct);
+
+        Assert.True(
+            summary.Verdict == CompactionVerdict.DonePartly,
+            $"{summary.Verdict} {summary.Refusal} {string.Join(" | ", summary.Compacted.Select(kind => $"{kind.Game} {kind.Failed}"))}");
+        Assert.Null(summary.CompactedUntil);
+        var stopped = Assert.Single(summary.FailedKinds);
+        Assert.Equal("taixiu", stopped.Game);
+        Assert.Equal(0, stopped.Batches);
+        return stopped.Failed!;
     }
 }

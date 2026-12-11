@@ -97,8 +97,8 @@ public static class OpsAlertWords
             MaintenanceVerdict.CompactionRefusedKind => $"Lần nén gần nhất bị từ chối: sổ không sạch trước khi nén ({alert.Subject ?? "—"}).",
             MaintenanceVerdict.CompactionFailedKind => $"Lần nén gần nhất hỏng ({alert.Subject ?? "lỗi"}): xem log worker.",
             MaintenanceVerdict.CompactionPartlyKind => amount >= 2
-                ? $"Hai lần nén thật liền nhau chỉ xong một phần: họ bàn bài dừng ({alert.Subject ?? "—"})."
-                : $"Lần nén gần nhất chỉ xong một phần: họ bàn bài dừng ({alert.Subject ?? "—"}).",
+                ? $"Hai lần nén thật liền nhau chỉ xong một phần ({alert.Subject ?? "—"})."
+                : $"Lần nén gần nhất chỉ xong một phần ({alert.Subject ?? "—"}).",
             MaintenanceVerdict.ReconcileDirtyKind => $"Lượt đối soát gần nhất không sạch: {Number(amount, 0)} vi phạm.",
             MaintenanceVerdict.ReconcileFailedKind => $"Lượt đối soát gần nhất không chạy được ({alert.Subject ?? "lỗi"}).",
             MaintenanceVerdict.ReconcileStaleKind => $"Không có lượt đối soát nào trong {Number(MaintenanceVerdict.ReconcileStale.TotalMinutes)} phút qua.",

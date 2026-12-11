@@ -45,13 +45,13 @@ public sealed class MaintenanceVerdictTests
     [Fact]
     public void A_compaction_is_stuck_after_an_hour_unfinished_and_stale_after_twenty_six_hours_without_a_run()
     {
-        Assert.Empty(MaintenanceVerdict.OfPage(Calm() with { Compaction = new MaintenanceCompaction(Now - TimeSpan.FromMinutes(59), null) }));
-        var stuck = Assert.Single(MaintenanceVerdict.OfPage(Calm() with { Compaction = new MaintenanceCompaction(Now - TimeSpan.FromMinutes(61), null) }));
+        Assert.Empty(MaintenanceVerdict.OfPage(Calm() with { Compaction = new MaintenanceCompaction(Now - TimeSpan.FromMinutes(59), null, null) }));
+        var stuck = Assert.Single(MaintenanceVerdict.OfPage(Calm() with { Compaction = new MaintenanceCompaction(Now - TimeSpan.FromMinutes(61), null, null) }));
         Assert.Equal((AlertLevel.Urgent, MaintenanceVerdict.CompactionStuckKind), (stuck.Level, stuck.Kind));
-        Assert.Empty(MaintenanceVerdict.OfPage(Calm() with { Compaction = new MaintenanceCompaction(Now - TimeSpan.FromHours(26), Now - TimeSpan.FromHours(25)) }));
+        Assert.Empty(MaintenanceVerdict.OfPage(Calm() with { Compaction = new MaintenanceCompaction(Now - TimeSpan.FromHours(26), Now - TimeSpan.FromHours(25), null) }));
         var stale = Assert.Single(MaintenanceVerdict.OfPage(Calm() with
         {
-            Compaction = new MaintenanceCompaction(Now - TimeSpan.FromHours(26) - TimeSpan.FromMinutes(1), Now - TimeSpan.FromHours(25)),
+            Compaction = new MaintenanceCompaction(Now - TimeSpan.FromHours(26) - TimeSpan.FromMinutes(1), Now - TimeSpan.FromHours(25), null),
         }));
         Assert.Equal((AlertLevel.Urgent, MaintenanceVerdict.CompactionStaleKind, MaintenanceVerdict.StaleByRuns), (stale.Level, stale.Kind, stale.Subject));
         var never = Assert.Single(MaintenanceVerdict.OfPage(Calm() with { Compaction = null }));
@@ -65,13 +65,13 @@ public sealed class MaintenanceVerdictTests
     [Fact]
     public void A_compaction_is_stale_after_twenty_six_hours_without_an_attempt_that_ran_whatever_its_newest_run()
     {
-        var oldRun = new MaintenanceCompaction(Now - TimeSpan.FromDays(3), Now - TimeSpan.FromDays(3) + TimeSpan.FromMinutes(2));
+        var oldRun = new MaintenanceCompaction(Now - TimeSpan.FromDays(3), Now - TimeSpan.FromDays(3) + TimeSpan.FromMinutes(2), null);
         Assert.Empty(MaintenanceVerdict.OfPage(Calm() with { Compaction = oldRun, TellingAttempts = [Attempt(16, CompactionAttempts.Done)] }));
         Assert.Empty(MaintenanceVerdict.OfPage(Calm() with { Compaction = oldRun, TellingAttempts = [Attempt(26, CompactionAttempts.Done)] }));
         var stale = Assert.Single(MaintenanceVerdict.OfPage(Calm() with
         {
             Compaction = oldRun,
-            TellingAttempts = [new MaintenanceAttempt(Now - TimeSpan.FromHours(26) - TimeSpan.FromMinutes(1), CompactionAttempts.Done, null, null)],
+            TellingAttempts = [new MaintenanceAttempt(Now - TimeSpan.FromHours(26) - TimeSpan.FromMinutes(1), CompactionAttempts.Done, null, null, false)],
         }));
         Assert.Equal((AlertLevel.Urgent, MaintenanceVerdict.CompactionStaleKind, 26.0, MaintenanceVerdict.StaleByAttempts),
             (stale.Level, stale.Kind, stale.Amount, stale.Subject));
@@ -84,8 +84,9 @@ public sealed class MaintenanceVerdictTests
 
     /// <summary>
     /// What the newest attempt that tells of the compaction ended with: done but not clean, refused because the books did not reconcile,
-    /// failed — urgent, saying what it said; done partly — a warning, urgent when the one before it was done partly too; done — nothing. An
-    /// older one says nothing more.
+    /// failed — urgent, saying what it said; done partly — urgent at once when a kind of round stopped in it (V557: it threw before, urgent),
+    /// a warning when the card tables alone did, urgent when the one before it was done partly too; done — nothing. An older one says
+    /// nothing more.
     /// </summary>
     [Fact]
     public void The_newest_attempt_that_tells_says_what_is_wrong_and_done_partly_twice_is_urgent()
@@ -105,6 +106,10 @@ public sealed class MaintenanceVerdictTests
         Assert.Equal((AlertLevel.Urgent, MaintenanceVerdict.CompactionPartlyKind, 2.0), (twice.Level, twice.Kind, twice.Amount));
         var alone = Only(Attempt(2, CompactionAttempts.DonePartly, why: "card tables"));
         Assert.Equal(AlertLevel.Warning, alone.Level);
+        const string Stopped = "trenduoi rounds stopped after 0 batches — LDG08 x";
+        var kinds = Only(Attempt(2, CompactionAttempts.DonePartly, why: Stopped, kindsStopped: true), Attempt(26, CompactionAttempts.Done));
+        Assert.Equal((AlertLevel.Urgent, MaintenanceVerdict.CompactionPartlyKind, Stopped, 1.0), (kinds.Level, kinds.Kind, kinds.Subject, kinds.Amount));
+        Assert.Equal(AlertLevel.Urgent, Only(Attempt(2, CompactionAttempts.DonePartly, why: Stopped, kindsStopped: true)).Level);
 
         Assert.Empty(MaintenanceVerdict.OfPage(Calm() with { TellingAttempts = [Attempt(2, CompactionAttempts.Done), Attempt(25, CompactionAttempts.Failed, why: "x")] }));
         Assert.Empty(MaintenanceVerdict.OfPage(Calm() with { TellingAttempts = [Attempt(2, CompactionAttempts.Done), Attempt(25, CompactionAttempts.DonePartly, why: "x")] }));
@@ -120,9 +125,10 @@ public sealed class MaintenanceVerdictTests
     [Fact]
     public void A_run_not_finished_died_when_no_session_holds_the_lock_and_is_stuck_after_an_hour_when_one_does()
     {
-        MaintenanceFacts Run(TimeSpan age, bool? lockHeld, bool finished = false) => Calm() with
+        MaintenanceFacts Run(TimeSpan age, bool? lockHeld, bool finished = false, bool ended = false) => Calm() with
         {
-            Compaction = new MaintenanceCompaction(Now - age, finished ? Now - age + TimeSpan.FromSeconds(30) : null),
+            Compaction = new MaintenanceCompaction(
+                Now - age, finished ? Now - age + TimeSpan.FromSeconds(30) : null, ended ? Now - age + TimeSpan.FromSeconds(30) : null),
             CompactionLockHeld = lockHeld,
         };
 
@@ -136,6 +142,9 @@ public sealed class MaintenanceVerdictTests
         Assert.Equal(MaintenanceVerdict.CompactionStuckKind, Assert.Single(MaintenanceVerdict.OfPage(Run(TimeSpan.FromMinutes(61), lockHeld: null))).Kind);
         Assert.Equal(MaintenanceVerdict.CompactionDiedKind, Assert.Single(MaintenanceVerdict.OfPage(Run(TimeSpan.FromHours(3), lockHeld: false))).Kind);
         Assert.Empty(MaintenanceVerdict.OfPage(Run(TimeSpan.FromHours(3), lockHeld: false, finished: true)));
+        // Ended partly, or found abandoned (V557): over, not dead — its attempt says what went wrong.
+        Assert.Empty(MaintenanceVerdict.OfPage(Run(TimeSpan.FromHours(3), lockHeld: false, ended: true)));
+        Assert.Empty(MaintenanceVerdict.OfPage(Run(TimeSpan.FromHours(3), lockHeld: true, ended: true)));
         Assert.Equal(2.0, MaintenanceVerdict.Thresholds.CompactionDeadAfterMinutes);
     }
 
@@ -204,13 +213,13 @@ public sealed class MaintenanceVerdictTests
     }
 
     /// <summary>An attempt that ended <paramref name="hoursAgo"/> hours before <see cref="Now"/>.</summary>
-    private static MaintenanceAttempt Attempt(double hoursAgo, short verdict, short? refusal = null, string? why = null) =>
-        new(Now - TimeSpan.FromHours(hoursAgo), verdict, refusal, why);
+    private static MaintenanceAttempt Attempt(double hoursAgo, short verdict, short? refusal = null, string? why = null, bool kindsStopped = false) =>
+        new(Now - TimeSpan.FromHours(hoursAgo), verdict, refusal, why, kindsStopped);
 
     private static MaintenanceFacts Calm() => new(
         Now,
         new MaintenanceHost(Now - TimeSpan.FromHours(1), CalmDisk, CalmDocker),
-        new MaintenanceCompaction(Now - TimeSpan.FromHours(16), Now - TimeSpan.FromHours(16) + TimeSpan.FromMinutes(1)),
+        new MaintenanceCompaction(Now - TimeSpan.FromHours(16), Now - TimeSpan.FromHours(16) + TimeSpan.FromMinutes(1), null),
         new MaintenanceReconcile(Now - TimeSpan.FromMinutes(2), true, 0, null),
         [.. DataRetention.Families.Select(f => new MaintenanceRetention(f.Name, Now - TimeSpan.FromHours(16), null))],
         12_000_000);

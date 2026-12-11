@@ -17,7 +17,7 @@ public static class RetentionCommand
     /// <summary>Every table done (or, a dry run, counted).</summary>
     public const int Done = 0;
 
-    /// <summary>A table failed and stopped the pass: what went before it stays gone; run it again to go on.</summary>
+    /// <summary>A table (or more) failed — the others were done: what went stays gone; run it again to go on.</summary>
     public const int Failed = 1;
 
     /// <summary>Another pass runs: nothing was done.</summary>
@@ -62,9 +62,12 @@ public static class RetentionCommand
                 await errors.WriteLineAsync($"{Name}: another pass is running; nothing was done").ConfigureAwait(false);
                 return Busy;
             case RetentionVerdict.Failed:
-                var failed = summary.Families[^1];
-                await errors.WriteLineAsync(
-                    $"{Name}: {failed.Family} failed ({failed.Failed}) after {failed.Rows} rows; the tables after it were not asked").ConfigureAwait(false);
+                foreach (var failed in summary.Families.Where(f => f.Failed is not null))
+                {
+                    await errors.WriteLineAsync(
+                        $"{Name}: {failed.Family} failed ({failed.Failed}) after {failed.Rows} rows; the other tables were done").ConfigureAwait(false);
+                }
+
                 return Failed;
             default:
                 return Done;

@@ -223,8 +223,12 @@ public sealed class DataRetentionTests(PostgresFixture fixture)
         Assert.Equal(0L, await CountAsync(db, "report.retention_run"));
     }
 
+    /// <summary>
+    /// A table that fails stops alone (B3): its row says failed, the tables after it are still done, and the pass says it failed — by its
+    /// verdict and by the command's exit code and error stream.
+    /// </summary>
     [Fact]
-    public async Task The_first_table_that_fails_stops_the_pass_and_is_written_failed()
+    public async Task A_table_that_fails_stops_alone_the_others_are_done_and_the_pass_says_it_failed()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var player = await new TaiXiuWorld(db).PlayerAsync(1_000, Ct);
@@ -234,7 +238,7 @@ public sealed class DataRetentionTests(PostgresFixture fixture)
             SELECT 1, 1, clock_timestamp() - interval '31 days', 200, 1, '{}' FROM generate_series(1, 4);
             """);
 
-        // The Dealers' rounds held by another transaction: the pass waits its lock_timeout, then gives up — and the pass with it.
+        // The Dealers' rounds held by another transaction: the pass waits its lock_timeout, then gives that table up — that table alone.
         await using var locker = await db.Admin.OpenConnectionAsync(Ct);
         await using var held = await locker.BeginTransactionAsync(Ct);
         await using (var lockThem = new NpgsqlCommand("LOCK TABLE game.live_round IN ACCESS EXCLUSIVE MODE", locker, held))
@@ -242,16 +246,21 @@ public sealed class DataRetentionTests(PostgresFixture fixture)
             await lockThem.ExecuteNonQueryAsync(Ct);
         }
 
-        var summary = await Retention(db, batch: 3).RunAsync(By, dryRun: false, Ct);
+        var output = new StringWriter();
+        var errors = new StringWriter();
+        var code = await RetentionCommand.RunAsync(Retention(db, batch: 3), ["--by", By], output, errors, Ct);
         await held.RollbackAsync(Ct);
 
-        Assert.Equal(RetentionVerdict.Failed, summary.Verdict);
-        Assert.Equal(["chat_message", "live_round"], summary.Families.Select(f => f.Family));
-        Assert.Equal("55P03", summary.Families[^1].Failed);
+        Assert.Equal(RetentionCommand.Failed, code);
+        var line = System.Text.Json.Nodes.JsonNode.Parse(output.ToString().Trim())!;
+        Assert.Equal(
+            ["chat_message ", "live_round 55P03", "lode_sheet_fetch ", "host_sample "],
+            line["families"]!.AsArray().Select(f => $"{(string)f!["family"]!} {(string?)f["failed"]}"));
+        Assert.Contains("live_round failed (55P03) after 0 rows; the other tables were done", errors.ToString(), StringComparison.Ordinal);
         Assert.Equal(0L, await CountAsync(db, "game.chat_message"));
-        // The table after it was not asked: its reads stay, and no row says it ran.
-        Assert.Equal(4L, await CountAsync(db, "game.lode_sheet_fetch"));
-        Assert.Equal(["chat_message ", "live_round 55P03"], await FamiliesWrittenAsync(db));
+        // The table after it was done all the same: its reads past their hold went.
+        Assert.Equal(0L, await CountAsync(db, "game.lode_sheet_fetch"));
+        Assert.Equal(["chat_message ", "live_round 55P03", "lode_sheet_fetch ", "host_sample "], await FamiliesWrittenAsync(db));
     }
 
     [Fact]

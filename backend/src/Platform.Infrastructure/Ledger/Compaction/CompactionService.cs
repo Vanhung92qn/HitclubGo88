@@ -67,8 +67,17 @@ public sealed partial class CompactionService(
                         Log.Done(logger, summary.RolledUp.Count, rounds, summary.Tables?.Tables ?? 0, transactions, summary.Elapsed);
                         break;
                     case CompactionVerdict.DonePartly:
-                        Log.CardTablesFailed(logger, summary.Tables?.Failed?.Said ?? "failed", summary.Tables?.Failed?.Why ?? "no reason given",
-                            summary.Tables?.Failed?.Tables is { Count: > 0 } named ? string.Join(", ", named) : "none named");
+                        if (summary.FailedKinds.Count > 0)
+                        {
+                            Log.KindsFailed(logger, summary.RunId ?? 0, string.Join(", ", summary.FailedKinds.Select(k => k.Game)),
+                                string.Join(" | ", summary.FailedKinds.Select(k => $"{k.Game}: {k.Failed}")));
+                        }
+
+                        if (summary.Tables?.Failed is { } tables)
+                        {
+                            Log.CardTablesFailed(logger, tables.Said, tables.Why, tables.Tables is { Count: > 0 } named ? string.Join(", ", named) : "none named");
+                        }
+
                         break;
                     case CompactionVerdict.DoneNotClean:
                         Log.DoneNotClean(logger, summary.After?.BooksViolations ?? -1, string.Join(" | ", summary.After?.FirstBooksViolations ?? []));
@@ -105,6 +114,10 @@ public sealed partial class CompactionService(
         [LoggerMessage(Level = LogLevel.Error,
             Message = "Compaction done and the books reconcile, but the closed card tables stopped: a batch {Said}: {Why} — its tables: {Tables}")]
         public static partial void CardTablesFailed(ILogger logger, string said, string why, string tables);
+
+        [LoggerMessage(Level = LogLevel.Error,
+            Message = "Compaction done PARTLY and the books reconcile: the rounds of {Kinds} stopped, run {Run} ended partly, not finished; tried again at the next run — {Why}")]
+        public static partial void KindsFailed(ILogger logger, long run, string kinds, string why);
 
         [LoggerMessage(Level = LogLevel.Error,
             Message = "Compaction done, but the books do NOT reconcile after it: {Violations} violations, first: {First}")]

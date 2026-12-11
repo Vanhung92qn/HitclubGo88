@@ -25,8 +25,21 @@ public sealed record HostCheckLine(
     string? Revision,
     double? DiskPercent);
 
-/// <summary>The ledger compaction's newest run (ledger.compaction_run, V016): not finished while <see cref="FinishedAt"/> is null.</summary>
-public sealed record CompactionRunGlance(long Id, DateTimeOffset StartedAt, string StartedBy, DateTimeOffset Cutoff, DateTimeOffset? FinishedAt, DateTimeOffset? CompactedUntil);
+/// <summary>
+/// The ledger compaction's newest run (ledger.compaction_run, V016): not finished while <see cref="FinishedAt"/> is null; over all the same
+/// when <see cref="EndedAt"/> is not (V557) — <see cref="EndedAs"/> "partly" (the kinds of round that stopped: <see cref="FailedKinds"/>)
+/// or "abandoned" (left open by an attempt that died, found by the next).
+/// </summary>
+public sealed record CompactionRunGlance(
+    long Id,
+    DateTimeOffset StartedAt,
+    string StartedBy,
+    DateTimeOffset Cutoff,
+    DateTimeOffset? FinishedAt,
+    DateTimeOffset? CompactedUntil,
+    DateTimeOffset? EndedAt,
+    string? EndedAs,
+    IReadOnlyList<string> FailedKinds);
 
 /// <summary>
 /// One attempt of the compaction (report.compaction_attempt, V514): when it ended, how long it took, who asked, whether it was a dry run,
@@ -165,7 +178,8 @@ public sealed class MaintenanceAdmin(NpgsqlDataSource dataSource)
         var compaction = (await ReadAsync(
             connection, transaction,
             """
-            SELECT c.id, c.started_at, c.started_by, c.cutoff, c.finished_at, c.compacted_until
+            SELECT c.id, c.started_at, c.started_by, c.cutoff, c.finished_at, c.compacted_until, c.ended_at,
+                   CASE c.ended_as WHEN 1 THEN 'partly' WHEN 2 THEN 'abandoned' END, coalesce(c.failed_kinds, '{}')
               FROM ledger.compaction_run AS c
              ORDER BY c.id DESC
              LIMIT 1
@@ -173,7 +187,8 @@ public sealed class MaintenanceAdmin(NpgsqlDataSource dataSource)
             null,
             reader => new CompactionRunGlance(
                 reader.GetInt64(0), reader.GetFieldValue<DateTimeOffset>(1), reader.GetString(2), reader.GetFieldValue<DateTimeOffset>(3),
-                NullableAt(reader, 4), NullableAt(reader, 5)),
+                NullableAt(reader, 4), NullableAt(reader, 5), NullableAt(reader, 6), reader.IsDBNull(7) ? null : reader.GetString(7),
+                reader.GetFieldValue<string[]>(8)),
             cancellationToken).ConfigureAwait(false)).FirstOrDefault();
 
         var attempts = await ReadAsync(
@@ -189,11 +204,12 @@ public sealed class MaintenanceAdmin(NpgsqlDataSource dataSource)
             cancellationToken).ConfigureAwait(false);
 
         // What the compaction last did: the two newest real attempts not refused for the lock — a dry run, or a run that met another,
-        // says nothing of it (§14).
+        // says nothing of it (§14) — and whether a kind of round stopped in each: its run ended partly (V557).
         var telling = await ReadAsync(
             connection, transaction,
             """
-            SELECT a.id, a.ended_at, a.took_ms, a.asked_by, a.dry_run, a.verdict, a.refusal, a.why, a.run_id
+            SELECT a.id, a.ended_at, a.took_ms, a.asked_by, a.dry_run, a.verdict, a.refusal, a.why, a.run_id,
+                   EXISTS (SELECT 1 FROM ledger.compaction_run AS r WHERE r.id = a.run_id AND r.ended_as = 1)
               FROM report.compaction_attempt AS a
              WHERE NOT a.dry_run
                AND a.refusal IS DISTINCT FROM $1
@@ -203,7 +219,7 @@ public sealed class MaintenanceAdmin(NpgsqlDataSource dataSource)
             command => command.Parameters.Add(new NpgsqlParameter<short> { TypedValue = CompactionAttempts.LockHeld }),
             reader => (Line: AttemptOf(reader), Judged: new MaintenanceAttempt(
                 reader.GetFieldValue<DateTimeOffset>(1), reader.GetInt16(5), reader.IsDBNull(6) ? null : reader.GetInt16(6),
-                reader.IsDBNull(7) ? null : reader.GetString(7))),
+                reader.IsDBNull(7) ? null : reader.GetString(7), reader.GetBoolean(9))),
             cancellationToken).ConfigureAwait(false);
 
         var reconcile = (await ReadAsync(
@@ -242,7 +258,7 @@ public sealed class MaintenanceAdmin(NpgsqlDataSource dataSource)
         var alerts = MaintenanceVerdict.OfPage(new MaintenanceFacts(
             now,
             host is null ? null : new MaintenanceHost(host.CheckedAt, DiskOf(host), DockerOf(host), !host.Unmeasured.Contains(HostReports.ContainersGroup)),
-            compaction is null ? null : new MaintenanceCompaction(compaction.StartedAt, compaction.FinishedAt),
+            compaction is null ? null : new MaintenanceCompaction(compaction.StartedAt, compaction.FinishedAt, compaction.EndedAt),
             reconcile is null ? null : new MaintenanceReconcile(reconcile.RanAt, reconcile.Clean, reconcile.Violations, reconcile.Failed),
             [.. retention.Select(r => new MaintenanceRetention(r.Family, r.StartedAt, r.Failed))],
             growth,

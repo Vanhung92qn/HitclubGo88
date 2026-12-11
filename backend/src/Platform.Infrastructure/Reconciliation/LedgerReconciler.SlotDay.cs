@@ -1,8 +1,10 @@
 namespace Platform.Infrastructure.Reconciliation;
 
 // The slot games' daily summary (docs/THIET-KE-ADMIN-SLOT.md §6, V472): a report kept for good once the compaction took a day's spins and
-// sessions. While a built day is still raw — its start at or after the compaction's horizon — it must hold exactly what its raw rows add up
-// to: counted here with this check's own SQL, never with the builder's functions (a fault in those would otherwise agree with itself).
+// sessions. While a built day is still raw — its start at or after the compaction's horizon, and after every batch of the slots' kinds — it
+// must hold exactly what its raw rows add up to: counted here with this check's own SQL, never with the builder's functions (a fault in
+// those would otherwise agree with itself). The batches count since V557: a run that stopped after the slots (ended partly, or killed)
+// leaves no horizon, but its batches went — and with them rows of a day the horizon still calls raw.
 // A day is held to it once nothing of it moved after its build (its cc30 sessions all stepped, its gambles all ended, five minutes before):
 // the worker builds a moved day again at its next hourly tick (SlotDayBuilder).
 public sealed partial class LedgerReconciler
@@ -10,13 +12,18 @@ public sealed partial class LedgerReconciler
     // A built raw day's rows, key by key, against its spins, sessions and gambles: what was played, put in, paid, popped.
     private static readonly string SlotDaySql = """
         WITH horizon AS (
-            SELECT coalesce(max(r.compacted_until), '-infinity'::timestamptz) AS compacted FROM ledger.compaction_run AS r
+            SELECT coalesce(max(r.compacted_until), '-infinity'::timestamptz) AS compacted,
+                   -- A row of a day went with a batch of the slots' kinds if it ended at or before the batch's ended_until (a spin
+                   -- when it was spun, a gamble when it ended, a cc30 session when it finished: never before its day starts).
+                   coalesce((SELECT max(x.ended_until) FROM ledger.compaction_batch AS x WHERE x.reference_kind IN (15, 19, 25)),
+                            '-infinity'::timestamptz) AS reached
+              FROM ledger.compaction_run AS r
         ),
         builds AS (
             SELECT b.business_day, b.day_from, b.day_until
               FROM report.slot_day_build AS b
              CROSS JOIN horizon AS h
-             WHERE b.day_from >= h.compacted
+             WHERE b.day_from >= h.compacted AND b.day_from > h.reached
                AND NOT EXISTS (SELECT 1 FROM game.cc30_slot_session AS s
                                 WHERE s.business_day = b.business_day AND s.stepped_at >= b.built_at - interval '5 minutes')
                AND NOT EXISTS (SELECT 1 FROM game.slot_gamble AS g
@@ -93,7 +100,9 @@ public sealed partial class LedgerReconciler
     // sides of the gap (SQL never converts a time zone, CLAUDE.md rule 14).
     private static readonly string SlotDayMissingNoticeSql = """
         WITH horizon AS (
-            SELECT max(r.compacted_until) AS compacted FROM ledger.compaction_run AS r
+            SELECT greatest(max(r.compacted_until),
+                            (SELECT max(x.ended_until) FROM ledger.compaction_batch AS x WHERE x.reference_kind IN (15, 19, 25))) AS compacted
+              FROM ledger.compaction_run AS r
         ),
         runs AS (
             SELECT b.business_day, b.day_until, lead(b.business_day) OVER (ORDER BY b.business_day) AS next_day,

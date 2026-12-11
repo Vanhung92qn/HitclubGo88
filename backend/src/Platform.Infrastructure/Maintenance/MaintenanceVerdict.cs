@@ -37,11 +37,17 @@ public sealed record MaintenanceFacts(
 /// <summary>The newest host report: when, what it measured, and whether the labelled containers could be listed.</summary>
 public sealed record MaintenanceHost(DateTimeOffset CheckedAt, HostDisk? Disk, HostDocker? Docker, bool ContainersListed = true);
 
-/// <summary>The ledger compaction's newest run: not finished while <see cref="FinishedAt"/> is null.</summary>
-public sealed record MaintenanceCompaction(DateTimeOffset StartedAt, DateTimeOffset? FinishedAt);
+/// <summary>
+/// The ledger compaction's newest run: not finished while <see cref="FinishedAt"/> is null — and over all the same once
+/// <see cref="EndedAt"/> is not (V557: ended partly, a kind of round having stopped, or found abandoned by the attempt after it).
+/// </summary>
+public sealed record MaintenanceCompaction(DateTimeOffset StartedAt, DateTimeOffset? FinishedAt, DateTimeOffset? EndedAt);
 
-/// <summary>One attempt of the compaction as report.compaction_attempt keeps it (V514; codes: <see cref="Ledger.Compaction.CompactionAttempts"/>).</summary>
-public sealed record MaintenanceAttempt(DateTimeOffset EndedAt, short Verdict, short? Refusal, string? Why);
+/// <summary>
+/// One attempt of the compaction as report.compaction_attempt keeps it (V514; codes: <see cref="Ledger.Compaction.CompactionAttempts"/>) —
+/// and whether a kind of round stopped in it: its run ended partly (V557), not the card tables alone.
+/// </summary>
+public sealed record MaintenanceAttempt(DateTimeOffset EndedAt, short Verdict, short? Refusal, string? Why, bool KindsStopped);
 
 /// <summary>The reconciliation's newest run.</summary>
 public sealed record MaintenanceReconcile(DateTimeOffset RanAt, bool Clean, int Violations, string? Failed);
@@ -227,12 +233,13 @@ public static class MaintenanceVerdict
     /// <summary>
     /// The compaction (docs/THIET-KE-VONG-DOI-DU-LIEU.md §14), judged by its attempts (V514) that tell of it: real ones (a dry run is shown,
     /// not judged) not refused for the lock (two runs that met say nothing of the compaction — the one that held the lock writes its own).
-    /// The newest of them done but not clean, refused because the books did not reconcile, or failed: urgent; done partly: a warning, urgent
-    /// when the one before it was too. The newest of them older than <see cref="CompactionStale"/> — before the first, the newest run
+    /// The newest of them done but not clean, refused because the books did not reconcile, or failed: urgent; done partly: urgent when a kind
+    /// of round stopped in it (V557: before, such a kind made the attempt throw — failed, urgent — and a refused batch, LDG08, is money not
+    /// as its rows say), a warning when the card tables alone did, urgent when the one before it was done partly too. The newest of them older than <see cref="CompactionStale"/> — before the first, the newest run
     /// started longer ago, as step 15 judged — urgent: a night with nothing to compact writes one too, so only a night that did not run
-    /// says nothing, and a dry run or a run stuck while holding the lock does not hide it. And its newest run, not finished: stopped mid-way
-    /// when no session holds the lock COMPACT1 (after <see cref="CompactionDeadAfter"/>), still running when one does (after
-    /// <see cref="CompactionStuck"/>); a later run clears it.
+    /// says nothing, and a dry run or a run stuck while holding the lock does not hide it. And its newest run, neither finished nor ended
+    /// (V557: an ended run is over — its attempt says why): stopped mid-way when no session holds the lock COMPACT1 (after
+    /// <see cref="CompactionDeadAfter"/>), still running when one does (after <see cref="CompactionStuck"/>); a later run clears it.
     /// </summary>
     private static IEnumerable<MaintenanceAlert> OfCompaction(MaintenanceFacts facts)
     {
@@ -266,10 +273,10 @@ public static class MaintenanceVerdict
                     break;
                 case CompactionAttempts.DonePartly:
                     var twice = telling.Count > 1 && telling[1].Verdict == CompactionAttempts.DonePartly;
-                    yield return new MaintenanceAlert(twice ? AlertLevel.Urgent : AlertLevel.Warning, CompactionPartlyKind,
+                    yield return new MaintenanceAlert(last.KindsStopped || twice ? AlertLevel.Urgent : AlertLevel.Warning, CompactionPartlyKind,
                         twice
-                            ? $"the two newest compactions were done partly, the card tables stopped both times: {last.Why}"
-                            : $"the newest compaction was done partly, the card tables stopped: {last.Why}",
+                            ? $"the two newest compactions were done partly: {last.Why}"
+                            : $"the newest compaction was done partly: {last.Why}",
                         Subject: last.Why, Amount: twice ? 2 : 1);
                     break;
             }
@@ -286,7 +293,7 @@ public static class MaintenanceVerdict
                 Subject: StaleByRuns, Amount: hours);
         }
 
-        if (run is { FinishedAt: null })
+        if (run is { FinishedAt: null, EndedAt: null })
         {
             if (facts.CompactionLockHeld == false && now - run.StartedAt > CompactionDeadAfter)
             {

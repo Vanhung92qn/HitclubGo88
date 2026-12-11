@@ -531,7 +531,7 @@ public sealed class CardTableCompactionTests(PostgresFixture fixture)
 
         await world.AsOwnerAsync("GRANT EXECUTE ON FUNCTION ledger.compact_card_tables(bigint, bigint[]) TO platform_app");
 
-        Assert.Equal(CompactionCommand.CardTablesFailed, code);
+        Assert.Equal(CompactionCommand.DonePartly, code);
         var line = JsonNode.Parse(output.ToString())!;
         Assert.Equal("done, card tables FAILED", (string?)line["outcome"]);
         Assert.Equal(1, (int)line["compacted"]!.AsArray().Single(k => (short)k!["reference_kind"]! == LedgerReferenceKind.TableRound)!["rounds"]!);
@@ -589,7 +589,7 @@ public sealed class CardTableCompactionTests(PostgresFixture fixture)
         Assert.Equal(CardTablesFailureKind.Refused, again.Tables!.Failed!.Kind);
 
         var (output, errors) = (new StringWriter(), new StringWriter());
-        Assert.Equal(CompactionCommand.CardTablesFailed, await CompactionCommand.RunAsync(world.Compactor(), ["--by", "the tests"], output, errors, Ct));
+        Assert.Equal(CompactionCommand.DonePartly, await CompactionCommand.RunAsync(world.Compactor(), ["--by", "the tests"], output, errors, Ct));
         var said = JsonNode.Parse(output.ToString())!["card_tables"]!["failed"]!;
         Assert.Equal("refused", (string?)said["kind"]);
         Assert.Empty(said["tables"]!.AsArray());

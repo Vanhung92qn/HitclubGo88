@@ -16,8 +16,9 @@ public enum CompactionVerdict
     Refused,
 
     /// <summary>
-    /// Rolled up and compacted every kind of round, and the books reconcile after it — but the card tables' batches stopped at one
-    /// the database refused (or could not be asked): <see cref="CompactedTables.Failed"/> names its tables. Look at them.
+    /// Rolled up and compacted, and the books reconcile after it — but a kind of round stopped at a batch the database refused (or could
+    /// not be asked: <see cref="CompactedRounds.Failed"/>), the run going on with the others and ending partly, not finished (V557); or the
+    /// card tables' batches stopped (<see cref="CompactedTables.Failed"/> names their tables). Look at them.
     /// </summary>
     DonePartly,
 
@@ -42,7 +43,14 @@ public sealed record CompactedRounds(
     long Transactions,
     long Entries,
     IReadOnlyDictionary<string, long> RowsDeleted,
-    TimeSpan SlowestBatch);
+    TimeSpan SlowestBatch)
+{
+    /// <summary>
+    /// What stopped the kind, as the database said it (its SQLSTATE and message) — null when it went to its end. The batches before it
+    /// stay, whole; the run went on with the next kind, and ended partly instead of finishing (V557).
+    /// </summary>
+    public string? Failed { get; init; }
+}
 
 /// <summary>
 /// What a run compacted of the closed card tables (V506: ledger.compact_card_tables, kind 10) — or would, in a dry run: no batch,
@@ -121,6 +129,12 @@ public sealed record CompactionSummary(
 
     /// <summary>The closed card tables compacted (planned, in a dry run); null when the run compacted nothing.</summary>
     public CompactedTables? Tables { get; init; }
+
+    /// <summary>The kinds of round that stopped (<see cref="CompactedRounds.Failed"/>): the run ended partly, and did not finish.</summary>
+    public IReadOnlyList<CompactedRounds> FailedKinds => [.. Compacted.Where(kind => kind.Failed is not null)];
+
+    /// <summary>The runs a dead attempt left open, which this one found and marked abandoned first (ledger.abandon_compactions, V557).</summary>
+    public IReadOnlyList<long> Abandoned { get; init; } = [];
 
     /// <summary>Why it was refused (<see cref="CompactionVerdict.Refused"/> only): what <see cref="Refusal"/> says, as report.compaction_attempt keeps it.</summary>
     public CompactionRefusalKind? RefusedFor { get; init; }

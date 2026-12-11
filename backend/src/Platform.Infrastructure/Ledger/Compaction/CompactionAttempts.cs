@@ -32,7 +32,7 @@ public static class CompactionAttempts
     /// <summary>Refused before anything changed (<see cref="LockHeld"/>, <see cref="BooksNotClean"/>).</summary>
     public const short Refused = 3;
 
-    /// <summary>Every kind of round compacted, but the card tables stopped.</summary>
+    /// <summary>Compacted, the books reconcile — but a kind of round stopped (the run ended partly, V557), or the card tables did.</summary>
     public const short DonePartly = 4;
 
     /// <summary>A dry run: what would be done.</summary>
@@ -97,11 +97,25 @@ public static class CompactionAttempts
             CompactionVerdict.DoneNotClean => new(DoneNotClean, null, Cut(summary.After is { } after
                 ? string.Create(CultureInfo.InvariantCulture, $"{after.BooksViolations} violations of the books after it: {string.Join("; ", after.FirstBooksViolations)}")
                 : "the books were not clean after it")),
-            CompactionVerdict.DonePartly => new(DonePartly, null, Cut(summary.Tables?.Failed is { } stopped
-                ? string.Create(CultureInfo.InvariantCulture, $"card tables: a batch {stopped.Said} — {stopped.Why}{TablesOf(stopped.Tables)}")
-                : "the card tables stopped")),
+            CompactionVerdict.DonePartly => new(DonePartly, null, Cut(PartlyOf(summary))),
             _ => throw new ArgumentOutOfRangeException(nameof(summary), summary.Verdict, "Not a verdict of a compaction."),
         };
+    }
+
+    /// <summary>What stopped: each kind of round that did (V557) with what the database said, then the card tables' batch.</summary>
+    private static string PartlyOf(CompactionSummary summary)
+    {
+        List<string> said =
+        [
+            .. summary.FailedKinds.Select(kind =>
+                string.Create(CultureInfo.InvariantCulture, $"{kind.Game} rounds stopped after {kind.Batches} batches — {kind.Failed}")),
+        ];
+        if (summary.Tables?.Failed is { } stopped)
+        {
+            said.Add(string.Create(CultureInfo.InvariantCulture, $"card tables: a batch {stopped.Said} — {stopped.Why}{TablesOf(stopped.Tables)}"));
+        }
+
+        return said.Count > 0 ? string.Join("; ", said) : "the card tables stopped";
     }
 
     private static string TablesOf(IReadOnlyList<long> tables) => tables.Count == 0

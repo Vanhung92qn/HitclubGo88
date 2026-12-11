@@ -8,7 +8,7 @@ namespace Platform.Infrastructure.Ledger.Compaction;
 /// <summary>
 /// The worker's <c>ledger-compact --by &lt;name&gt; [--dry-run]</c> (docs/THIET-KE-P7B.md §8): one
 /// <see cref="LedgerCompactor"/> run, its outcome in ONE JSON line on the output, what a person must read on the error
-/// stream. Exit codes a script branches on: <see cref="Done"/>, <see cref="DoneNotClean"/>, <see cref="CardTablesFailed"/>,
+/// stream. Exit codes a script branches on: <see cref="Done"/>, <see cref="DoneNotClean"/>, <see cref="DonePartly"/>,
 /// <see cref="Refused"/>, <see cref="CouldNotRun"/>.
 /// </summary>
 public static class CompactionCommand
@@ -22,10 +22,11 @@ public static class CompactionCommand
     public const int DoneNotClean = 1;
 
     /// <summary>
-    /// Done, the books reconcile — but the closed card tables stopped at a batch (refused, or no clean answer to its COMMIT: its tables are
-    /// named), or were not asked at all (their indexes not ready): look at them.
+    /// Done, the books reconcile — but partly: a kind of round stopped at a batch (named, with what the database said; the run ended
+    /// partly, not finished — V557), or the closed card tables stopped at a batch (refused, or no clean answer to its COMMIT: its tables
+    /// are named), or were not asked at all (their indexes not ready): look at them.
     /// </summary>
-    public const int CardTablesFailed = 2;
+    public const int DonePartly = 2;
 
     /// <summary>Nothing was changed: another compaction runs, or the books did not reconcile before it.</summary>
     public const int Refused = 3;
@@ -89,22 +90,43 @@ public static class CompactionCommand
                 }
 
                 return DoneNotClean;
-            case CompactionVerdict.DonePartly when summary.Tables?.Failed is { Kind: CardTablesFailureKind.NotReady } notReady:
-                await errors.WriteLineAsync($"{Name}: done, but no closed card table was compacted: {notReady.Why}").ConfigureAwait(false);
-                return CardTablesFailed;
-            case CompactionVerdict.DonePartly when summary.Tables?.Failed is { Tables.Count: 0 } unread:
-                await errors.WriteLineAsync($"{Name}: done, but the closed card tables could not be read, and none was compacted: {unread.Why}")
-                    .ConfigureAwait(false);
-                return CardTablesFailed;
             case CompactionVerdict.DonePartly:
-                var failed = summary.Tables!.Failed!;
-                await errors.WriteLineAsync(
-                    $"{Name}: done, but a batch of {failed.Tables.Count} closed card tables {failed.Said}, and no more of them: {failed.Why}")
-                    .ConfigureAwait(false);
-                await errors.WriteLineAsync($"  its tables: {string.Join(", ", failed.Tables)}").ConfigureAwait(false);
-                return CardTablesFailed;
+                foreach (var kind in summary.FailedKinds)
+                {
+                    await errors.WriteLineAsync(
+                        $"{Name}: done PARTLY — the {kind.Game} rounds stopped after {kind.Batches} batches, and no more of them: {kind.Failed}. Run {summary.RunId} ended partly, not finished; run it again to go on")
+                        .ConfigureAwait(false);
+                }
+
+                if (summary.Tables?.Failed is { } tables)
+                {
+                    await TellTablesAsync(tables, errors).ConfigureAwait(false);
+                }
+
+                return DonePartly;
             default:
                 return Done;
+        }
+    }
+
+    /// <summary>What the error stream says of the card tables that stopped.</summary>
+    private static async Task TellTablesAsync(CardTablesFailure failed, TextWriter errors)
+    {
+        if (failed.Kind == CardTablesFailureKind.NotReady)
+        {
+            await errors.WriteLineAsync($"{Name}: done, but no closed card table was compacted: {failed.Why}").ConfigureAwait(false);
+        }
+        else if (failed.Tables.Count == 0)
+        {
+            await errors.WriteLineAsync($"{Name}: done, but the closed card tables could not be read, and none was compacted: {failed.Why}")
+                .ConfigureAwait(false);
+        }
+        else
+        {
+            await errors.WriteLineAsync(
+                $"{Name}: done, but a batch of {failed.Tables.Count} closed card tables {failed.Said}, and no more of them: {failed.Why}")
+                .ConfigureAwait(false);
+            await errors.WriteLineAsync($"  its tables: {string.Join(", ", failed.Tables)}").ConfigureAwait(false);
         }
     }
 
@@ -136,6 +158,7 @@ public static class CompactionCommand
         {
             CompactionVerdict.Done => "done",
             CompactionVerdict.DoneNotClean => "done, NOT clean",
+            CompactionVerdict.DonePartly when summary.FailedKinds.Count > 0 => "done PARTLY",
             CompactionVerdict.DonePartly => "done, card tables FAILED",
             CompactionVerdict.Refused => "refused",
             _ => "planned",
@@ -144,6 +167,7 @@ public static class CompactionCommand
         ["dry_run"] = dryRun,
         ["refusal"] = summary.Refusal,
         ["orphan_escrows_swept"] = summary.OrphanEscrowsSwept,
+        ["abandoned"] = new JsonArray([.. summary.Abandoned.Select(run => (JsonNode)run)]),
         ["supplemented"] = new JsonArray([.. summary.Supplemented.Select(day => (JsonNode)new JsonObject
         {
             ["day"] = day.Day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
@@ -169,6 +193,7 @@ public static class CompactionCommand
             ["rows_deleted"] = new JsonObject([.. kind.RowsDeleted.OrderBy(r => r.Key, StringComparer.Ordinal)
                 .Select(r => KeyValuePair.Create(r.Key, (JsonNode?)r.Value))]),
             ["slowest_batch_seconds"] = Math.Round(kind.SlowestBatch.TotalSeconds, 2),
+            ["failed"] = kind.Failed,
         })]),
         ["card_tables"] = summary.Tables is not { } tables ? null : new JsonObject
         {
