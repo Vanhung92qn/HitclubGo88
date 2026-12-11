@@ -67,8 +67,9 @@ async function oneSession() {
   // A persistent context (keeps cookies/localStorage/reCAPTCHA reputation across restarts).
   const ctx = await chromium.launchPersistentContext(CFG.profileDir, launch);
   try {
-    // Lighten the page so a 24/7 headless session stays stable: drop media/images/fonts (we only need the auth/session logic).
-    await ctx.route(/\.(mp3|mp4|webm|ogg|png|jpg|jpeg|webp|gif|woff2?|ttf)(\?|$)/i, r => r.abort().catch(() => {}));
+    // Lighten the page so a 24/7 headless session stays stable: drop live media/stream only; KEEP images/fonts (the Cocos
+    // client stalls its boot before the auth/verify step without them, so the seeded session never logs in).
+    await ctx.route(/\.(mp3|mp4|webm|ogg|m3u8|ts|flv)(\?|$)/i, r => r.abort().catch(() => {}));
     await ctx.addInitScript((arg) => {
       try {
         // Seed every captured localStorage key ONCE (fresh profile), seed-if-absent so nothing the client later rolls
