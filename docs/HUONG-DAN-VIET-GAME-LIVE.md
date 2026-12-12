@@ -435,7 +435,7 @@ Mỗi game MỘT dòng:
     không khởi động.
   - Bài host của làn chạy host thật có dòng của làn, không đặt thêm game giả trên gid của mình.
 - `C5BundleCatalog.cs` — CONFIG, cho bundle đọc CONFIG_URL.
-- `CLAUDE.md` — bảng thuật ngữ.
+- `docs/THUAT-NGU.md` — bảng thuật ngữ.
 - Repo client: endpoints.json của bundle, các bản vá.
 
 Tệp nào khác cũng phải báo lead.

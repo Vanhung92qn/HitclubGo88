@@ -367,7 +367,7 @@ Theo `feedback`: deploy thẳng lab, soát đối kháng 1–2 vòng chỉ đư�
    soát sạch (`NHAT-KY.md`).
 6. **Can thiệp P8** (§11 + trang admin) → verify: set ĐB ⇒ kỳ ra đúng ĐB, sổ cân; auto thua 100 % ⇒ `HouseNet` ≥ mọi ứng viên; phanh
    đọc lỗi ⇒ RNG + đột biến: đảo dấu `HouseNet` ⇒ ĐỎ.
-7. Mỗi bước: `NHAT-KY.md`, bảng thuật ngữ `CLAUDE.md` (§17), `VAN-HANH.md` (công tắc, đối soát), `README.md`, commit tiếng Anh.
+7. Mỗi bước: `NHAT-KY.md`, bảng thuật ngữ `docs/THUAT-NGU.md` (§17), `VAN-HANH.md` (công tắc, đối soát), `README.md`, commit tiếng Anh.
 
 ## 14. Rủi ro
 - Hợp đồng chỉ đọc từ mã (không bắt gói được bản gốc) ⇒ năm điểm còn mở (hợp đồng §5) phải chốt bằng e2e client thật ở bước 4.
