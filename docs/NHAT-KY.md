@@ -3,6 +3,34 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Cổng Hitclub + Go88, so luật nhóm A, đợt 3: Bầu Cua, Bầu Cua Bonus, Xóc Đĩa, Sicbo (nhánh `portal/rules-a`)
+
+- **Việc:** so bốn game nhà cái của client đời B với họ `Games.BauCua`, `Games.XocDia`, `Games.Sicbo`. Ghi ở
+  `docs/cong/SO-LUAT-NHOM-A.md` §18–§21. Chỉ đọc mã và viết tài liệu. Hitclub giống hệt Go88 ở cả bốn bundle sau khi chuẩn hoá `T###`.
+- **Bầu Cua 14: KHỚP.**
+  - Trả 1 / 2 / 3 lần tiền lời, không phế, nhà cái là hệ thống. Các lệnh làm cái còn tên trong client nhưng không có nhánh riêng.
+  - Hũ: ảnh ghi "4 ô mini slot ra cùng 1 linh vật", chia theo tỉ lệ cược trong ô nổ. Cách chia khớp Mô hình A bản 2. Điều kiện nổ
+    theo Mô hình A: chỉ admin nổ.
+  - Đề xuất cho bốn ô slot: ván thường rút bốn con, không cho trùng cả bốn; ván nổ hiện bốn con của cửa nổ.
+- **Bầu Cua Bonus 97: bản mới, chờ chủ (A16).**
+  - Client không có văn bản luật nào. Mã cho biết: sau khi ngừng cược, server công bố ô thưởng `{con, mc, pm}`; con đó ra đúng `mc`
+    viên thì thắng "x`pm`".
+  - Mỗi ván mấy ô, `pm` rút thế nào, trả gồm vốn hay không: server quyết hết.
+  - Thưởng cộng thêm mà không hạ mức thường thì RTP vượt 100% (ví dụ §19). Hỏi chủ: biết số của nhà vận hành không, hay để agent đề
+    xuất bảng theo RTP chủ chọn.
+- **Xóc Đĩa 9: luật ván KHỚP (chờ A17).**
+  - Kết cục, bảng `eid`, tỉ lệ 1% khớp họ `XocDia`.
+  - Client có 7 cửa (prefab có 7 nút), MD5 và hũ tuỳ bàn. Bản thường Sunwin chốt 6 cửa, không MD5, không hũ.
+  - Nút trợ giúp mở `Help/PopupHelpXocDia`, prefab không có trong cả hai client.
+- **Sicbo 12: không có client (A18).** Có hằng số và vài nhánh sảnh, nhưng không bundle, không scene. Bộ mã `.js` của một bàn Sicbo
+  (`T154`–`T156`) không scene nào dùng.
+- **Cạm bẫy:**
+  - Tệp dịch của một game có thể chứa chuỗi của khuôn chung mà game không dùng. Ví dụ dòng "Copy chuỗi SHA256" của Bầu Cua Bonus:
+    tìm nơi dùng khoá trước khi kết luận game có cam kết.
+  - Cùng một gid mang nghĩa khác giữa hai họ client: 12 và 14 (kế hoạch §2.3). Bảng ở §1 luôn ghi gid của client đời B.
+- **Còn lại:** chờ chủ trả lời A13–A18. Tiếp theo: đợt 4 (Thần Tài 204, Aviator 221, Lô Đề 1005, Keno 129873, Xì Dách 7994,
+  Blackjack 10).
+
 ## 2026-12-13 — Cổng Hitclub + Go88, so luật nhóm A, đợt 2: so Phỏm; điều kiện 6 của trần tố (nhánh `portal/rules-a`)
 
 - **Việc:** so luật Phỏm (gid client 8) của Hitclub/Go88 với họ `Games.Phom` của Sunwin. Ghi ở `docs/cong/SO-LUAT-NHOM-A.md` §17.

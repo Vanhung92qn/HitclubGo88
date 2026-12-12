@@ -7,7 +7,7 @@ Ngày: 2026-12-13 · Trạng thái: HIỆN HÀNH — so luật từng game nhóm
 Mục lục: 1 Tóm tắt · 2 Tài Xỉu (100) · 3 Tài Xỉu MD5 (101) · 4 Mini Poker (199) · 5 Kim Cương (202) · 6 Trên Dưới (206) ·
 7 Việc nối dây (ngoài làn này) · 8 Câu hỏi cho chủ dự án · 9 Các game chưa so · 10 Tiến Lên Đếm Lá (1) ·
 11 Tiến Lên Miền Nam (11) · 12 Sâm Lốc (2) · 13 Mậu Binh (4) · 14 Liêng (5) · 15 Poker (6) · 16 Xì Tố (7) ·
-17 Phỏm (8)
+17 Phỏm (8) · 18 Bầu Cua (14) · 19 Bầu Cua Bonus (97) · 20 Xóc Đĩa (9) · 21 Sicbo (12)
 
 Nhãn của từng khẳng định:
 - **[MÃ]** — đọc mã client hoặc mã của ta, kèm `file:dòng`;
@@ -40,6 +40,10 @@ Nhãn của từng khẳng định:
 | 7 | Xì Tố | **KHÁC**: không có trần tố 20 × như Sunwin; ảnh đọc theo chữ thì chỉ tố từ lá thứ ba (ba vòng). Còn lại khớp | — | Câu A14 (§8); nhãn tự chấm của client, đối chứng cùng Mậu Binh (§16) |
 | 8 | Phỏm | **KHÁC** bảng tiền: ăn lá thứ hai 2 cược; ù tròn và ù khan (hai ảnh Go88 ghi ngược nhau); thêm Ù gửi; điều kiện đền khác. Luật đánh khớp. Client tự báo ù, không có nút | — | Câu A15 (§8); khung ăn 853 thiếu `fP.m`, `fP.lm` (§7) |
 | 11 | Tiến Lên Miền Nam | **KHÁC** — đánh tới khi đủ hạng; tiền theo hạng, tính bằng bội số cược (đơn vị nửa cược); cóng bị loại ngay; 4 đôi thông không mở vòng | Bản `Games.TienLen/StakeMultiples/`; thuật toán thứ hai của họ: ván `RoundEnding.AllPlaced`, quyết toán `PlaceSettlement`; mức giữ 16 cược đã chứng minh | Nối dây (§7): ván đánh tiếp sau người về, khung bỏ lượt cho ghế cóng; một câu hỏi (§8) |
+| 9 | Xóc Đĩa | Luật ván **KHỚP** (kết cục, cửa, tỉ lệ 1%). Client có 7 cửa (bản thường Sunwin 6), MD5 và hũ tuỳ bàn | — | Câu A17 (§8); nút trợ giúp hỏng (§7) |
+| 12 | Sicbo | Không có scene ở cả hai client: không so được | — | Câu A18 (§8) |
+| 14 | Bầu Cua | **KHỚP** (trả 1 / 2 / 3, không phế). Hũ chia như Mô hình A bản 2 | — | Bốn ô slot của hũ theo Mô hình A (§18) |
+| 97 | Bầu Cua Bonus | **KHÁC** — bản mới: ô thưởng `{con, mc, pm}` công bố sau khi ngừng cược. Client không chứa luật tiền | — | Câu A16 (§8), rồi bản `Games.BauCua/Bonus/` |
 
 ## 2. Tài Xỉu (gid 100)
 
@@ -367,6 +371,15 @@ Ghi để lead cổng chia việc. Làn này không đụng GameHost, Api, sổ 
     Sunwin, trừ khi chủ chọn khác ở A15.
   - Nếu chủ chọn có Ù gửi: client không có kiểu kết quả riêng (`EPhomRank`) và không tự báo ù sau khi gửi. Server tự kết ván và gửi
     `fT` của Ù thường (10) [SUY].
+- **Bầu Cua 14** (§18): khung kết ván 1407 mang `jpl[0]` (`jpf`, `jpa`, `jpi`, `jpl`, `jpMS`); ảnh chụp mang `jSRs`; danh sách
+  chip `coins`. Bốn ô slot theo Mô hình A (§18).
+- **Bầu Cua Bonus 97** (§19): đi socket mini, lệnh 23000–23026. Danh sách chip chọn theo `brandCode` trong hồ sơ
+  (`BauCuaBonusConfig.ts:10-11`): muốn chip 1K … 50 tr thì hồ sơ cổng đặt một `brandCode` của nhóm Go88 [SUY].
+- **Xóc Đĩa 9** (§20):
+  - nút trợ giúp mở `Help/PopupHelpXocDia` (`T641/CommonPrefabsManager.ts:713`), prefab không có trong cả hai client. Việc của làn
+    Client đời B: thêm prefab, hoặc trỏ nút sang một ảnh luật;
+  - nếu chủ bật MD5 (A17 b), chuỗi `rsmd5` phải chứa đúng một nhãn `[xD - yT]` mà client tìm (`XocDiaController.ts:1648`).
+- **Sicbo 12** (§21): sảnh hai client không vào được gid 12 (không scene). Chỉ cần làm gì nếu chủ chọn cách 2 hoặc 3 ở A18.
 - **FAQ từ xa**: nút trợ giúp của TX 100 và MD5 chỉ mở FAQ từ xa (`"taixiuBalance"`, `"taiXiuMD5"`, `"taiXiuSHA256"`,
   `"taiXiuMD5GuideCheck"`). Hồ sơ cấu hình không có mục `popupFAQRemoteConfig` tương ứng thì client báo "Không thể kết nối đến
   máy chủ. Xin Thử lại!" (`T641/CommonPrefabsManager.ts:1973-2008`). Cần nội dung FAQ, hoặc trỏ về ảnh tại chỗ.
@@ -388,6 +401,9 @@ Ghi để lead cổng chia việc. Làn này không đụng GameHost, Api, sổ 
 | A13 | Liêng 5 | Ảnh Go88: "Có tối đa 3 vòng cược". Hiểu thế nào? **1** như Sunwin: một vòng, tố lại không giới hạn, hết cược khi mọi người đã bằng mức. **2** như hệ cũ: ba vòng trọn, hết vòng thì ai cũng hành động lại, hết vòng 3 mới lật bài. **3** tối đa ba vòng, nhưng một vòng không ai tố thì lật bài luôn. Ví dụ ba ghế, cược 100: A xem, B tố 100, C theo, A theo. Cách 1: lật bài. Cách 2: vòng 2 và vòng 3 cả bàn lại được Xem/Tố/Úp. Cách 3: vòng 2, cả bàn xem thì lật | §14.2: client không đếm vòng; hệ cũ cài cách 2 nhưng ghi "chưa chốt" | Đề xuất: cách 2, như hệ cũ của chủ và đúng chữ ảnh. Cách 1 không phải sửa luật thuần |
 | A14 | Xì Tố 7 | Hai chỗ ảnh Go88 khác ảnh Sunwin. **(a) Trần tố**: Sunwin giới hạn phần tố thêm 1–20 lần mức cược (trừ tố tất). Ảnh Go88 không nói, thanh tố của client cũng không giới hạn (chỉ chặn bằng chip). Go88 có giới hạn 20 × không? **(b) Vòng cược đầu**: Sunwin cược ngay sau khi lật lá tẩy (bốn vòng). Ảnh Go88: "Sau đó dùng cọc bài còn lại chia cho mỗi người 1 lá … Người chơi có thể bắt đầu tố", tức chỉ tố từ lá thứ ba (ba vòng). Go88 tố từ lúc nào? Kèm: bộ bài 32 lá (7…A) như Sunwin? | §16 | Đề xuất: (a) không giới hạn, theo client; (b) theo chữ ảnh Go88, tố từ lá thứ ba; 32 lá như Sunwin |
 | A15 | Phỏm 8 | Năm chỗ ảnh Go88 khác luật Sunwin của ta, hoặc tự mâu thuẫn. **(a) Ăn lá thường**: ảnh 2 ghi "Ăn bài lần 1: X1", "Ăn bài lần 2: X2" (ảnh Sunwin cũng ghi "ăn 2 lá = 2"); ta tính mọi lá 1. "Lần" đếm theo người ăn (lá thứ hai mà ghế đó ăn trong ván)? Lá thứ ba không phải chốt thì bao nhiêu? **(b) Ù tròn / Ù khan**: ảnh 1 ghi 10 / 5, ảnh 2 ghi 5 / 10; ta tính 5 / 5. **(c) Ù gửi X5**: ta không cho hạ và gửi làm trống tay. Ù gửi là gì? **(d) Đền**: ảnh 1 ghi "ù này xảy ra trong vòng cuối, người cuối cùng ăn bài trong vòng này (nếu có) sẽ đền"; ta: người ù đã ăn 3 lá của một ghế thì ghế đó đền. Hai cách đọc chữ ảnh, ví dụ ở §17. Go88 dùng điều kiện nào, hay cả hai? **(e) Xào khan X4**: là gì? Kèm: "Cháy X4" (ảnh 2) có phải móm không? Go88 có chuyển bài không (client nhận `cmc`)? | §17 | Đề xuất: (a) đếm theo người ăn: lá ăn đầu 1, các lá sau 2, chốt 4; (b) 10 / 5, như ảnh 1 và ảnh Sunwin; (c) trong lượt hạ, hạ và gửi xong chỉ còn lá để đánh thì ù, ván kết; (d) chưa đề xuất, giữ luật 3 lá của Sunwin tới khi chủ chọn; (e) chưa đề xuất, giữ không gửi như Sunwin; cháy = móm; không chuyển bài, như Sunwin |
+| A16 | Bầu Cua Bonus 97 | Client chỉ cho biết hình dạng (§19): sau khi ngừng cược, server công bố vài ô thưởng `{con, mc, pm}`; con đó ra đúng `mc` viên thì "thắng thưởng x`pm`". Không có chữ nào về tiền. **(a)** Anh có biết số của Hitclub/Go88 không: mỗi ván mấy ô, `mc` và `pm` rút thế nào, "x`pm`" là tiền lời hay gồm vốn, ô thưởng có thay mức trả 1 / 2 / 3 không? **(b)** Nếu không: để agent đề xuất bảng ô thưởng theo một RTP anh chọn, anh duyệt bảng trước khi viết mã? Thưởng cộng thêm mà không hạ mức thường thì RTP dễ vượt 100% (ví dụ ở §19) | §19 | Đề xuất (b) với RTP 97% (Bầu Cua thường 92,13%): "x`pm`" là tiền lời, thay mức thường đúng trường hợp ra `mc` viên; các trường hợp khác trả như Bầu Cua thường |
+| A17 | Xóc Đĩa 9 | Bản Xóc Đĩa thường của Sunwin chốt 6 cửa, không MD5, không hũ (THIET-KE-XOC-DIA §12.1). Client đời B: **(a)** prefab có 7 cửa (có Sấp Đôi): dùng 7 hay 6? **(b)** bàn có `md5` thì hiện MD5: bật không? **(c)** bàn có `iJPG` thì hiện hũ: bật không? Nếu bật thì theo Mô hình A, admin nổ | §20 | Đề xuất: (a) 7 cửa, theo client; (b) bật, cam kết ràng buộc kết quả như Tứ Linh và Tài Xỉu MD5; (c) tắt, như Sunwin bản thường |
+| A18 | Sicbo 12 | Hai client có hằng số Sicbo gid 12 nhưng không có scene, sảnh không vào được (§21). **1** Không mở gid 12 ở hai cổng. **2** Thêm lối vào trỏ sang một Sicbo có scene (Sicbo Live 113 hoặc Sicbo C5 322). **3** Dựng scene mới | §21 | Đề xuất 1. Cách 2 là việc của làn Client đời B và lead cổng |
 
 Đã trả lời (chi tiết ở mục của từng game):
 
@@ -434,6 +450,12 @@ Các game nhóm A còn lại, so theo từng đợt đã được lead duyệt:
   - Đợt 2 đã so đủ tám game. Tiếp theo: đợt 3.
 - **Đợt 3**, game nhà cái: Bầu Cua 14, Bầu Cua Bonus 97, Xóc Đĩa 9, Sicbo 12. Sicbo 12 phải kiểm trên CẢ HAI client, ghi "chờ
   chủ quyết".
+  - Đã so 2026-12-13, §18–§21:
+    - Bầu Cua 14 KHỚP;
+    - Bầu Cua Bonus 97 là bản mới, chờ A16;
+    - Xóc Đĩa 9 luật ván khớp; số cửa, MD5, hũ chờ A17;
+    - Sicbo 12 không có client, chờ A18.
+  - Tiếp theo: đợt 4.
 - **Đợt 4**: Thần Tài 204, Aviator 221, Lô Đề 1005, Keno 129873, Xì Dách 7994, Blackjack 10. Blackjack 10 phải kiểm trên cả
   hai client, ghi "chờ chủ quyết".
 
@@ -1220,3 +1242,110 @@ Việc phải làm:
   mình đền tới 10 × (n − 1), tức 17 × (n − 1) [SUY]. Chứng minh và đo lại khi viết bản, như §10.4 và §11.4.
 - Ù gửi đổi luồng ván: hạ và gửi được làm trống tay, ván kết bằng nước gửi. Phải sửa `Round` của bản mới, không chỉ bảng tiền.
 - Nếu chủ giữ cả năm điểm như Sunwin thì luật thuần không đổi. Việc dây vẫn còn (§7).
+
+## 18. Bầu Cua (gid 14) — KHỚP; hũ theo Mô hình A bản 2
+
+Nguồn:
+- **Client**: bundle `baucua` (`subgames/baucua/scripts/T008/BauCuaController.ts`); ảnh `Help/luatCHoiBauCua.png`.
+- **Hitclub**: ảnh trùng từng byte; bảy tệp của bundle giống hệt sau khi chuẩn hoá `T###` [ĐO].
+- **Bản Sunwin**: họ `Games.BauCua`. Gần nhất là bản `Classic` (gid Sunwin 12, [`../THIET-KE-BAU-CUA.md`](../THIET-KE-BAU-CUA.md)
+  §12): một bàn chung, nhà cái ăn thua. Hũ theo [`../THIET-KE-HU.md`](../THIET-KE-HU.md).
+- gid 14 của đời B là Bầu Cua, còn gid 14 của Sunwin là Xóc Đĩa Tứ Linh (kế hoạch §2.3).
+
+| Điều | Hitclub/Go88 | Sunwin | Kết luận |
+|---|---|---|---|
+| Cửa | Sáu con, `eid` 0 Bầu, 1 Cua, 2 Tôm, 3 Cá, 4 Gà, 5 Nai (`getSpriteBauCua`, `BauCuaController.ts:828-842`) | Sáu con (`Games.BauCua/Gate.cs`) | KHỚP; thứ tự `eid` làm ở dây |
+| Trả thưởng | Ảnh: "Trúng 1 linh vật: x1 tiền cược", x2, x3 (tiền lời) | Trả 2 / 3 / 4 lần, gồm vốn (`Paytable.cs`) | KHỚP |
+| Phế | Ảnh không ghi | 0%, lợi thế nằm trong tỉ lệ (`Paytable.cs`) | KHỚP [SUY] |
+| Người làm cái | Client còn tên lệnh làm cái, bán cửa (`SET_HOST`, `HOST_SELL_ENTRY`…), nhưng mọi nhánh đó chỉ rơi xuống xử lý mở ván / kết ván (`:342-366`) | Nhà cái là hệ thống | KHỚP: không có người làm cái |
+| **Hũ** | Ảnh: "Hũ nổ khi 4 ô mini slot ra cùng 1 linh vật. Người chơi có đặt cược vào ô linh vật đó sẽ thắng hũ", chia "Tiền cược * Tiền hũ / Tổng tiền đặt trong ô nổ hũ". Server gửi bốn ô slot mỗi ván (`jpl[0].jpMS`, nối lại `jSRs`) và cờ nổ `jpf` (`:500-503`, `:907-935`) | Mô hình A bản 2: hũ ảo, chỉ nổ khi admin đặt lệnh, chia cho mọi người cược cửa nổ theo tiền cược (THIET-KE-HU §0, §5). Chủ chọn "Hũ ảo, admin nổ" cho Tài Xỉu 100 (§2.3) | Cách chia KHỚP. Điều kiện nổ: theo Mô hình A, server không tự nổ |
+| Chip | Mặc định 100 … 5.000.000 (`:33`); server gửi `coins` thì dùng `coins` (`:430`) | `Classic`: 10 nút 1K → 50 tr | Cấu hình bàn |
+| Đồng hồ | Đặt cược 20 s (`GameConfigManager.ts:341`, hồ sơ đổi được: `:1159`); kết ván 7 s (`BauCuaController.ts:137`) | Nhịp Lộc Thú 32 s | Dây và cấu hình |
+| Đặt lại | Cược lại ×1 và ×2 (`onClickDatX2`, `reBet`, `:1366`, `:1399`) | Có ở `Classic` | Dây |
+
+Việc phải làm:
+- Luật thuần không đổi. Bản đời B dùng bảng trả và lõi ván của họ `BauCua`.
+- **Bốn ô slot của hũ** là chỗ người chơi thấy. Theo Mô hình A, đề xuất [SUY]:
+  - ván thường: server rút bốn con bằng RNG mật mã, rút lại nếu cả bốn trùng nhau;
+  - ván admin nổ: bốn ô là con của cửa nổ.
+
+  Đây là hệ quả của Mô hình A, không phải luật mới, nhưng là chỗ người chơi thấy: lead cổng duyệt hoặc chuyển chủ.
+- Dây (làn Phương ngữ): khung `jpl[0]` với `jpf`, `jpa`, `jpi`, `jpl`, `jpMS`; `jSRs` khi nối lại; `coins`.
+
+## 19. Bầu Cua Bonus (gid 97) — KHÁC: bản mới; client không chứa luật tiền, chờ chủ
+
+Nguồn:
+- **Client**: bundle `baucuabonus` (`subgames/baucuabonus/scripts/T010/BauCuaBonusController.ts` và các tệp cùng thư mục); kiểu dữ liệu
+  và hàm chấm ở `scripts/T010/BauCuaBonusData.ts`, `scripts/T010/BauCuaBonusUtils.ts`. Đi socket mini (`WSMiniGamesHandle`), lệnh
+  23000–23026 (`BauCuaBonusMessage.ts`).
+- **Hitclub**: 31 tệp của bundle và hai tệp `T010` giống hệt sau khi chuẩn hoá `T###` [ĐO].
+- **Không có văn bản luật nào**: không ảnh `Help`, không popup hướng dẫn. Tệp dịch `Localization_BauCuaBonus_*.csv` chỉ có lời nhắc
+  pha ván ("Mời đặt cược", "Ngừng nhận cược", "Cùng xem Bonus nhé", "Mở bát!"). Dòng "Copy chuỗi SHA256" trong tệp đó không có mã
+  nào dùng [ĐO: chỉ Dynasty Wheel, Hắc Hồng, Russian Roulette dùng khoá này].
+- Hệ cũ và Sunwin không có game này.
+
+Những gì client cho biết [MÃ]:
+- Sáu cửa như Bầu Cua, `eid` 0 Bầu … 5 Nai (`BauCuaBonusData.ts`).
+- Ván có ba pha:
+  1. đặt cược (`23005`, đồng hồ `tFB`, mặc định 15 s, `BauCuaBonusController.ts:74`, `:234`);
+  2. **pha thưởng**: sau khi ngừng nhận cược, server gửi `23026` với `bse = [{eid, mc, pm}, …]`, client hiện "Cùng xem Bonus nhé"
+     (`:200-204`);
+  3. mở bát (`23006`): `rs.d` là ba con xúc xắc, `eW` là các cửa thắng, `p.ews` và `p.wm` là tiền của mình.
+- Một ô thưởng `{eid, mc, pm}`: cửa `eid` "thắng thưởng" khi **đúng `mc`** viên ra con đó (`CheckEntryWinBonus`,
+  `BauCuaBonusUtils.ts:122-132`); lịch sử ghi "(x`pm`)" (`:199-204`).
+  - Ô thưởng hiện `mc` hình xúc xắc và nhãn "x`pm`" (`BauCuaBonusItemInfoBonus.ts`, `BauCuaBonusFrameBonusUI.ts:29-38`).
+  - `pm > 20` thì chạy hiệu ứng lớn (`BauCuaBonusController.ts:391`).
+- Client không tính tiền: mọi khoản thắng do server gửi (`wm`).
+- Chip theo thương hiệu trong hồ sơ: nhóm Go88 1K … 50 tr, nhóm khác 1 … 100K (`BauCuaBonusConfig.ts:10-11`).
+
+Không biết, vì server quyết hết:
+- mỗi ván có mấy ô thưởng, và `mc`, `pm` rút theo bảng nào;
+- "x`pm`" là tiền lời hay gồm vốn, và có thay cho mức 1 / 2 / 3 thường không;
+- cửa có ô thưởng mà ra khác `mc` viên thì trả thường hay trả kém hơn.
+
+Đây là chỗ quyết lợi thế nhà cái. Thưởng cộng thêm mà không hạ mức trả thường thì RTP dễ vượt 100%. Ví dụ: mỗi ván một ô
+`mc` = 2, `pm` = 10, rơi đều vào sáu con. Cửa nào cũng có 1/6 cơ hội mang ô đó; ra đúng hai viên với xác suất 15/216, khi ấy trả thêm
+10 − 2 = 8 lần cược. RTP thành (199 + 15 × 8 / 6) / 216 = 219/216 ≈ 101,4%. Bầu Cua thường là 199/216 ≈ 92,13%.
+
+Việc phải làm:
+- Chủ trả lời A16 (§8), rồi viết bản `Bonus` của họ `BauCua` (thư mục `Games.BauCua/Bonus/`).
+  - Luật thuần nhận RNG tiêm vào để rút ô thưởng.
+  - Bảng trả nhận ô thưởng của ván.
+  - Test vét cạn 216 kết cục × bảng ô thưởng: RTP tính đúng tới phân số, ghim bằng test. Mức giữ tính từ `pm` lớn nhất.
+- Lead cổng cấp gid chuẩn cho bản này (như Kim Cương 2202), cùng loại tham chiếu và ký quỹ nếu cần.
+
+## 20. Xóc Đĩa (gid 9) — luật ván KHỚP; số cửa, MD5, hũ chờ chủ
+
+Nguồn:
+- **Client**: bundle `xocdia` (`subgames/xocdia/scripts/T773/XocDiaController.ts`). Nút trợ giúp mở `Help/PopupHelpXocDia`
+  (`T641/CommonPrefabsManager.ts:713`), nhưng prefab này **không có** trong cả hai client [ĐO]: nút trợ giúp hỏng (§7).
+- **Hitclub**: sáu tệp của bundle giống hệt sau khi chuẩn hoá `T###` [ĐO].
+- **Bản Sunwin**: họ `Games.XocDia`, bản `Classic` (gid Sunwin 9, [`../THIET-KE-XOC-DIA.md`](../THIET-KE-XOC-DIA.md) §12) và bản
+  `TuLinh` (gid 14).
+
+| Điều | Hitclub/Go88 | Sunwin | Kết luận |
+|---|---|---|---|
+| Kết cục | `rt` 0…4 = số xu trắng (0 = 4 Đỏ … 4 = 4 Trắng) (`showResult`, `XocDiaController.ts:1192-1209`) | Như vậy (`Games.XocDia/Coins.cs`) | KHỚP |
+| **Cửa** | **7 cửa**: prefab có 7 nút cửa [ĐO: 7 thành phần `XocDiaEntryButton`]. Sáng cửa: `rt` chẵn ⇒ cửa 2, lẻ ⇒ cửa 5 (`:1211-1215`); rồi cửa `rt`, riêng `rt` = 2 ⇒ cửa 6 (`:1224-1228`). Tức 0 4 Đỏ, 1 3 Đỏ, 2 Chẵn, 3 3 Trắng, 4 4 Trắng, 5 Lẻ, 6 Sấp Đôi | Cùng bảng `eid` (THIET-KE-XOC-DIA §2). `TuLinh`: 7 cửa; `Classic`: 6 cửa, bỏ Sấp Đôi (§12.1) | Luật KHỚP. Số cửa: **chưa rõ** (A17 a) |
+| Tỉ lệ | Client không có số nào: nhãn tỉ lệ nằm trên ảnh cửa | Lợi thế 1% mọi cửa: Chẵn/Lẻ 1,98, 3-1 3,96, Sấp Đôi 2,64, 4-0 15,84 gồm vốn (`Paytable.cs`). Nhãn "1:16", "1:4", "1:2.65" lấy từ ảnh Go88, chủ chốt giữ (THIET-KE-XOC-DIA §0) | KHỚP [SUY] |
+| **MD5** | Bàn có `md5` thì hiện ô MD5. Mở bát gửi `rsmd5`; client tìm một nhãn `[4T]`, `[4D]`, `[1D - 3T]` … `[3T - 1D]` trong chuỗi để cắt cho vừa ô (`updateMD5Result`, `:1646-1660`); nút chép (`:1614-1625`) | `TuLinh`: cam kết `md5(keyR + "|" + key)` ràng buộc kết quả ([`../HOP-DONG-XOC-DIA.md`](../HOP-DONG-XOC-DIA.md) §5.2). `Classic`: không hiện MD5 (§12.1) | **Chưa rõ** (A17 b) |
+| **Hũ** | Bàn có `iJPG` thì hiện hũ; ván nổ, mỗi người nhận phần `jpa` của mình (`:377`, `:605-640`). Luật nổ không có trong client | `Classic`: không hũ (THIET-KE-HU §1) | **Chưa rõ** (A17 c) |
+| Bàn chung | `Mu > 1000` hoặc có `md5` ⇒ chế độ bàn chung: ô số người, nút xem thêm người (`:377`, `setIsBanChung`, `:1531-1546`) | `Classic`: sáu bàn cố định theo mức, 50 chỗ | Cấu hình bàn |
+| Chip | Mặc định 100 … 1.000.000 (`:57`); server gửi `coins` thì dùng `coins` (`:1116`) | Theo bàn | Cấu hình bàn |
+| Đồng hồ | Đặt cược 20 s (`GameConfigManager.ts:342`, hồ sơ đổi được: `:1162`) | 20 s | KHỚP |
+
+Việc phải làm:
+- Luật thuần không đổi: hai bố cục (7 và 6 cửa) đã có trong họ (`Gate`, `SixGateLayout`).
+- Theo câu trả lời A17, bản đời B chọn bố cục, MD5 và hũ. Nếu có MD5, chuỗi `rsmd5` vừa ràng buộc kết quả (tiền lệ Tài Xỉu MD5 101,
+  §3) vừa chứa đúng một nhãn `[xD - yT]` của client.
+
+## 21. Sicbo (gid 12) — không có client để so; chờ chủ quyết
+
+- Hai client đều có hằng số `SICBO = 12` và `"vgcg_12"` (`T642/MessageCardGameHandler.ts:92`, `:138`), có nhánh trong danh sách
+  phòng (`T638/RoomController.ts:112`), tạo bàn (`T631/TaoBanViewController.ts:94`), bảng xếp hạng (`T611/PopupXepHangGame.ts:192`)
+  và cấu hình hũ (`T588/JackpotConfigManager.ts:25`) [MÃ].
+- Nhưng **không có bundle hay scene** cho gid 12 ở cả hai client [ĐO]. Tên cảnh chỉ có `SicboLive` và `C5SicboBigWinBuild`
+  ([`go88/README.md`](go88/README.md) §4); bảng game ở đó ghi Sicbo "Vào được: Không". Bộ mã `.js` của một bàn Sicbo (`T154`–`T156`: `GameTableSicbo.js`, `ConfigSicbo.js` …) không
+  được scene hay prefab nào dùng [ĐO: tìm uuid của `GameTableSicbo.js`, cả dạng nén, trong mọi `.fire` / `.prefab`: 0 chỗ].
+- Kết luận: không so được luật, vì client không chơi được game này. Câu A18 (§8).
+- Họ `Games.Sicbo` của ta (gid Sunwin 407) không đổi.
