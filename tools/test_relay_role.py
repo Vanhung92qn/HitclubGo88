@@ -41,8 +41,12 @@ class RelayRoleTests(unittest.TestCase):
     def env(self, text):
         pathlib.Path(self.env_file).write_text(text, newline="\n")
 
-    def role(self):
-        return subprocess.run(argv("bash", str(ROLE), self.env_file, self.monitor), capture_output=True, text=True)
+    def role(self, *portal):
+        return subprocess.run(argv("bash", str(ROLE), *portal, self.env_file, self.monitor), capture_output=True, text=True)
+
+    def monitor_runs(self):
+        os.makedirs(os.path.join(self.monitor, "seed"), exist_ok=True)
+        pathlib.Path(self.monitor, "seed", "seed.json").write_text("{}", newline="\n")
 
     def test_a_server_whose_env_names_no_source_runs_the_stack_alone_even_where_the_monitor_runs(self):
         # Production: the live monitor's directory full, no LIVE_RELAY_URL — or one commented out, or one with no value.
@@ -97,6 +101,44 @@ class RelayRoleTests(unittest.TestCase):
         result = self.role()
         self.assertEqual(1, result.returncode)
         self.assertIn("cannot read", result.stderr)
+
+    # A portal's stack (docs/cong/KE-HOACH-HITCLUB-GO88.md step 1.2): a receiver by design, on the source machine itself.
+
+    def test_a_portal_receiver_runs_the_relay_override_on_the_machine_where_the_monitor_runs(self):
+        self.monitor_runs()
+        self.env("PLATFORM_PORTAL=hitclub\nLIVE_RELAY_URL=https://source.example\nLIVE_RELAY_KEY=k\n")
+        result = self.role("--portal", "hitclub")
+        self.assertEqual((0, RELAY), (result.returncode, result.stdout.strip()), result.stderr)
+
+    def test_a_portal_whose_env_names_no_source_runs_its_stack_alone(self):
+        self.monitor_runs()
+        self.env("PLATFORM_PORTAL=go88\n")
+        result = self.role("--portal", "go88")
+        self.assertEqual((0, ""), (result.returncode, result.stdout), result.stderr)
+
+    def test_production_which_never_passes_portal_is_still_refused_whatever_its_env_says(self):
+        self.monitor_runs()
+        for text in ("LIVE_RELAY_URL=https://source.example\n", "PLATFORM_PORTAL=hitclub\nLIVE_RELAY_URL=https://source.example\n"):
+            self.env(text)
+            result = self.role()
+            self.assertEqual((1, ""), (result.returncode, result.stdout), text)
+            self.assertIn("this machine is a source", result.stderr)
+
+    def test_a_portal_mode_that_is_not_a_portals_own_stack_is_refused(self):
+        self.monitor_runs()
+        # Production's .env names no portal; another portal's .env names another; a name that is no portal's, or sunwin.
+        for portal, text in (("hitclub", "LIVE_RELAY_URL=https://source.example\n"),
+                             ("hitclub", "PLATFORM_PORTAL=go88\nLIVE_RELAY_URL=https://source.example\n"),
+                             ("hitclub", "PLATFORM_PORTAL=hitclubs\nLIVE_RELAY_URL=https://source.example\n"),
+                             ("hitclub", "# PLATFORM_PORTAL=hitclub\nLIVE_RELAY_URL=https://source.example\n"),
+                             ("sunwin", "PLATFORM_PORTAL=sunwin\nLIVE_RELAY_URL=https://source.example\n"),
+                             ("Hit-Club", "PLATFORM_PORTAL=Hit-Club\n"),
+                             ("", "PLATFORM_PORTAL=\n")):
+            self.env(text)
+            result = self.role("--portal", portal)
+            self.assertEqual((1, ""), (result.returncode, result.stdout), (portal, text, result.stderr))
+            self.assertIn("refused", result.stderr)
+            self.assertIn("Nothing was changed", result.stderr)
 
 
 if __name__ == "__main__":

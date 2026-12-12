@@ -68,7 +68,9 @@ services:
       PLATFORM_CADDY_GLOBAL: |-
         local_certs
         skip_install_trust
-    networks:
+    # Its own network alone (!override): never production's front door to the portals (platform-edge, deploy/compose.yml), which a
+    # stack of the same file would otherwise join — and with it every drill rendered from this file.
+    networks: !override
       backend:
         aliases: [staging.platform.internal]
     # Go's runtime settings that one load run compares (load.sh --runtime caddy:GOMEMLIMIT|GOGC=…).

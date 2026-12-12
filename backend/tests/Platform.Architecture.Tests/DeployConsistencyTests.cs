@@ -85,6 +85,103 @@ public sealed class DeployConsistencyTests
         Assert.Single(caddyfile, l => l.StartsWith("livestream.", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void Only_caddy_of_sunwins_stack_joins_platform_edge_and_no_stack_rendered_with_staging_does()
+    {
+        // The portals' front door (docs/cong/KE-HOACH-HITCLUB-GO88.md §3.5). Docker's DNS answers a container on two networks from either, and a
+        // Compose container on both resolves from platform-edge first (its name sorts first; measured 12/12): a service of Sunwin's there would
+        // answer a portal door's own upstream names, as a portal's api there would answer Sunwin caddy's `api` (deploy/scripts/portal-guard.py
+        // holds the portals' side). So platform-edge, named once here, carries caddy alone; and every stack rendered with compose.staging.yml —
+        // staging, the drills, the load runs — keeps its caddy off it.
+        var compose = File.ReadAllLines(Path.Combine(RepositoryLayout.RepositoryRoot, "deploy/compose.yml"));
+        var networks = Array.IndexOf(compose, "networks:");
+        Assert.True(networks > 0, "no top-level networks: in deploy/compose.yml");
+        Assert.Equal(["  backend:", "  edge:", "    name: platform-edge"],
+            compose.Skip(networks + 1).Where(l => l.Length > 0 && !l.TrimStart().StartsWith('#')).ToArray());
+
+        Assert.Equal(["caddy"], ServicesNaming(compose, "edge"));
+        Assert.Contains("    networks: [backend, edge]", ServiceBlock(compose, "caddy"));
+
+        var staging = File.ReadAllLines(Path.Combine(RepositoryLayout.RepositoryRoot, "deploy/compose.staging.yml"));
+        Assert.Contains("    networks: !override", ServiceBlock(staging, "caddy"));
+        Assert.Empty(ServicesNaming(staging, "edge"));
+    }
+
+    [Fact]
+    public void Each_portal_site_reaches_its_own_door_and_takes_none_of_the_player_sites_headers()
+    {
+        // Sunwin's caddy terminates TLS for every portal's two domains — the game site <portal>.<host> and the admin admin<portal>.<host> — and
+        // hands them to that portal's door: :8080 the game, :8081 the admin. The door sets their headers; a CSP of Sunwin's here would be the
+        // wrong client's. The door's own Caddyfile writes no access log either: the client's credentials ride in queries.
+        var caddyfile = ReadLines("deploy/caddy/Caddyfile");
+        var site = new Regex(@"^(admin)?([a-z][a-z0-9]{1,31})\.\{\$PLATFORM_SITE_HOST\} \{$");
+        var portals = new List<string>();
+        for (var at = 0; at < caddyfile.Count; at++)
+        {
+            var match = site.Match(caddyfile[at]);
+            if (!match.Success || match.Groups[2].Value is "www" or "livestream" || (match.Groups[1].Success is false && match.Groups[2].Value == "admin"))
+            {
+                continue;
+            }
+
+            var portal = match.Groups[2].Value;
+            var port = match.Groups[1].Success ? 8081 : 8080;
+            Assert.Equal([$"import portal_door {portal}-door:{port}"], BlockAt(caddyfile, at));
+            portals.Add(match.Groups[1].Value + portal);
+        }
+
+        Assert.Equal(["admingo88", "adminhitclub", "go88", "hitclub"], portals.Order(StringComparer.Ordinal));
+        var snippet = BlockAt(caddyfile, caddyfile.IndexOf("(portal_door) {"));
+        Assert.Contains("reverse_proxy {args[0]} {", snippet);
+        Assert.DoesNotContain(snippet, l => l.StartsWith("Content-Security-Policy", StringComparison.Ordinal) || l.StartsWith("header {", StringComparison.Ordinal));
+
+        var door = ReadLines("deploy/portal/Caddyfile");
+        Assert.Contains("auto_https off", door);
+        Assert.Contains("header_up X-Forwarded-For {client_ip}", door);
+        Assert.DoesNotContain(door, l => !l.StartsWith('#') && Regex.IsMatch(l, @"^log(\s|\{|$)"));
+    }
+
+    /// <summary>The services of a compose file whose block names <paramref name="network"/> among its networks (a list or a key).</summary>
+    private static List<string> ServicesNaming(string[] compose, string network)
+    {
+        var naming = new List<string>();
+        foreach (var service in ServiceNames(compose))
+        {
+            var block = ServiceBlock(compose, service);
+            if (block.Any(l => !l.TrimStart().StartsWith('#')
+                && (Regex.IsMatch(l, $@"^\s+networks:\s*\[[^\]]*\b{network}\b") || Regex.IsMatch(l, $@"^\s+{network}:\s*(\{{\}})?$"))))
+            {
+                naming.Add(service);
+            }
+        }
+
+        return naming;
+    }
+
+    private static IEnumerable<string> ServiceNames(string[] compose)
+    {
+        var inServices = false;
+        foreach (var line in compose)
+        {
+            if (line.Length > 0 && line[0] is not (' ' or '#'))
+            {
+                inServices = line == "services:";
+            }
+            else if (inServices && Regex.Match(line, @"^  ([a-z][a-z0-9-]*):\s*(&\S+)?$") is { Success: true } service)
+            {
+                yield return service.Groups[1].Value;
+            }
+        }
+    }
+
+    /// <summary>The lines of a service's block under <c>services:</c>, untrimmed, up to the next service or top-level key.</summary>
+    private static List<string> ServiceBlock(string[] compose, string service)
+    {
+        var start = Array.FindIndex(compose, l => Regex.IsMatch(l, $@"^  {Regex.Escape(service)}:\s*(&\S+)?$"));
+        Assert.True(start >= 0, $"no service {service}");
+        return [.. compose.Skip(start + 1).TakeWhile(l => l.Length == 0 || l.StartsWith("   ", StringComparison.Ordinal) || l.StartsWith("  #", StringComparison.Ordinal))];
+    }
+
     /// <summary>The lines of the site whose opening line is at <paramref name="start"/>, nested blocks included (lines are trimmed).</summary>
     private static List<string> BlockAt(List<string> lines, int start)
     {

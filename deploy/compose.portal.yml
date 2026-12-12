@@ -1,0 +1,153 @@
+# A portal's stack (docs/cong/README.md §1; docs/cong/KE-HOACH-HITCLUB-GO88.md step 1.2, its budgets in §3.5): the production stack
+# (deploy/compose.yml) run for another client — its own Compose project, database, .env, secrets and domains, on the same VPS — with
+# only what MUST differ. Driven by deploy/scripts/portal.sh alone (tools/vps.sh portal <name> …), never by hand, never with Sunwin's .env:
+#   docker compose -p <portal> -f deploy/compose.yml -f deploy/compose.portal.yml [-f deploy/compose.relay.yml] --env-file <portal dir>/.env …
+# The portal's .env (portal.sh init writes it, mode 600) names the portal (PLATFORM_PORTAL), its game site's host (PORTAL_SITE_HOST) and
+# its client store (PORTAL_CLIENT_DIR), and holds secrets made for this stack alone.
+#
+# Its front door. One process holds 80/443 on the machine: Sunwin's Caddy. It terminates TLS for the portal's two domains and proxies them
+# over the shared network platform-edge (deploy/compose.yml declares it) to this stack's own Caddy — the DOOR, `<portal>-door` there, plain
+# HTTP: :8080 the game site, :8081 the admin (deploy/portal/Caddyfile). The door is the portal's ONLY service on platform-edge: Docker's DNS
+# answers a container on two networks from either of them, and Sunwin's Caddy is on its own network and on this one — a portal's `api`
+# beside it would answer Sunwin's `api`. The door is on two networks as well, and resolves its own api and admin: Sunwin keeps its caddy
+# alone there. deploy/scripts/portal-guard.py holds both sides before each deploy.
+name: "${PLATFORM_PORTAL:?PLATFORM_PORTAL is not set}"
+
+# Written once for every process of the portal: which portal it serves (PortalGuard refuses a database stamped with another, and the
+# migrator stamps a new one with it: V570) and its public origin (get-bid's URLs, the lobby ticker's DOMAIN.COM). compose.yml's anchors
+# (x-portal, app-env) do not reach across files: each service below takes these by name.
+x-portal-env: &portal-env
+  Platform__Portal: "${PLATFORM_PORTAL:?PLATFORM_PORTAL is not set}"
+  Platform__PublicOrigin: "https://${PORTAL_SITE_HOST:?PORTAL_SITE_HOST is not set}"
+
+# The hosts that connect as the runtime role: ten pooled connections each, not production's forty (the database's max_connections, below).
+x-portal-app-env: &portal-app-env
+  <<: *portal-env
+  ConnectionStrings__Platform: "Host=postgres;Database=platform;Username=platform_app;Password=${PLATFORM_APP_PASSWORD:?PLATFORM_APP_PASSWORD is not set};Maximum Pool Size=10;GSS Encryption Mode=Disable"
+
+services:
+  postgres:
+    # The settings of production's (deploy/compose.yml), sized for a sandbox whose one player is the owner (§3.5).
+    command:
+      - postgres
+      - -c
+      # api, worker and the gamehost x 10 pooled connections (the gamehost 17: its card tables' own pools, CardTableHosting), two gamehost
+      # colours while a switch runs, the admin's 10, the migrator and maintenance.
+      - max_connections=100
+      - -c
+      - shared_buffers=128MB
+      - -c
+      - effective_cache_size=256MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=64MB
+      - -c
+      # The WAL counts in the database volume's budget (2 GB, §3.5).
+      - max_wal_size=512MB
+      - -c
+      - wal_compression=on
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - timezone=UTC
+      - -c
+      - log_timezone=UTC
+      - -c
+      - log_min_duration_statement=500
+      - -c
+      # As production: a slow statement is logged without its bind parameters (a sign-up's password hash and IP).
+      - log_parameter_max_length=0
+      - -c
+      # The admin's page "Máy chủ" reads pg_stat_statements (V503 creates the extension; the library is loaded at start).
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - pg_stat_statements.track_utility=off
+      - -c
+      - track_io_timing=on
+      - -c
+      - log_temp_files=64MB
+      - -c
+      - log_autovacuum_min_duration=1s
+      - -c
+      - log_lock_waits=on
+    shm_size: 64m
+    mem_limit: 512m
+
+  migrator:
+    environment:
+      Platform__Portal: "${PLATFORM_PORTAL:?PLATFORM_PORTAL is not set}"
+    # Every container of a portal is bounded (the VPS is Sunwin's and the casino's too); the migrator runs alone, then exits.
+    mem_limit: 512m
+
+  api:
+    environment: *portal-app-env
+    mem_limit: 384m
+
+  # The admin keeps its own role and pool (backoffice_app, compose.yml): only the portal and the origin change.
+  admin:
+    environment: *portal-env
+    mem_limit: 256m
+
+  gamehost-blue:
+    environment: *portal-app-env
+    # 3g in production holds 25,000 sockets; two colours run together only for the seconds of a switch.
+    mem_limit: 1g
+
+  gamehost-green:
+    environment: *portal-app-env
+    mem_limit: 1g
+
+  worker:
+    environment:
+      <<: *portal-app-env
+      # Every operator switch off, by name: a portal never opens an operator's socket — a second socket on an account mutes the one Sunwin
+      # holds. Its live games come from Sunwin's worker through the relay (deploy/compose.relay.yml; step 1.4). .env cannot turn one on.
+      Live__Enabled: "false"
+      Live__Sunwin__Enabled: "false"
+      Live__Video__Enabled: "false"
+      Live__Volta__Classic__Enabled: "false"
+      Live__Volta__Balance__Enabled: "false"
+      # No relogin seed here: the live monitor's directory holds the operators' accounts and tokens, and is never mounted (below). Empty, a
+      # worker told to read the operators would also refuse to start (LiveOptions.Validate).
+      Live__SeedDirectory: ""
+    # Production's two mounts less the live monitor's seed: the machine's samples alone, read-only, for the admin's page "Máy chủ".
+    volumes: !override
+      - type: bind
+        source: /home/deploy/deploy-state/host-sample
+        target: /host-sample
+        read_only: true
+        bind:
+          create_host_path: true
+    mem_limit: 384m
+
+  # The door (above): this portal's own Caddy, reached by Sunwin's over platform-edge, never from outside.
+  caddy:
+    ports: !reset []
+    environment:
+      # The game site's host, for its CSP's wss origin (deploy/portal/Caddyfile). Sunwin's Caddy routes the domain here by its own sites.
+      PLATFORM_SITE_HOST: "${PORTAL_SITE_HOST:?PORTAL_SITE_HOST is not set}"
+    volumes: !override
+      # The door's Caddyfile, from the portal's checkout: the directory, as production mounts its own (a single-file mount keeps the inode
+      # git replaced). Read on every deploy by `caddy reload` (rollout.sh).
+      - ./portal:/etc/caddy:ro
+      - caddy_data:/data
+      - caddy_config:/config
+      # The portal's client store — releases/<id>/ and the `current` symlink, made by portal.sh init — never Sunwin's /srv/client.
+      - type: bind
+        source: "${PORTAL_CLIENT_DIR:?PORTAL_CLIENT_DIR is not set}"
+        target: /srv/client
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: !override
+      backend: {}
+      edge:
+        aliases: ["${PLATFORM_PORTAL:?PLATFORM_PORTAL is not set}-door"]
+    # The owner's few sockets (production: 4g for 25,000).
+    mem_limit: 128m
+
+networks:
+  edge:
+    name: platform-edge
+    external: true

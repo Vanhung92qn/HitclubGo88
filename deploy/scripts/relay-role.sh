@@ -8,10 +8,26 @@
 # every worker's mount leaves behind (its relogin, its seed, its scripts): one mistyped .env line must never turn the source, production,
 # into a receiver whose worker no longer takes the operators' rounds. A directory it cannot read is refused too: it cannot tell.
 #
-# Usage: relay-role.sh <env file> [<live monitor directory>]   (default /opt/live-monitor)
+# A portal's stack (--portal <name>, from deploy/scripts/portal.sh; docs/cong/KE-HOACH-HITCLUB-GO88.md step 1.2) is a receiver BY DESIGN, on the
+# source machine itself: its own .env, its own Docker project, deploy/compose.portal.yml turning every operator switch off by name — it never
+# holds an operator's account, so it can never take one from the source. Its .env must name that same portal (PLATFORM_PORTAL=<name>, which
+# production's .env never sets) and the name is never sunwin: production's stack never comes here, and keeps the refusal above — deploy.sh
+# and switch.sh never pass --portal.
+#
+# Usage: relay-role.sh [--portal <name>] <env file> [<live monitor directory>]   (default /opt/live-monitor)
 set -euo pipefail
 
-env_file="${1:?usage: relay-role.sh <env file> [<live monitor directory>]}"
+portal=""
+if [ "${1:-}" = --portal ]; then
+  portal="${2:-}"
+  shift 2 || true
+  if ! [[ "$portal" =~ ^[a-z][a-z0-9]{1,31}$ ]] || [ "$portal" = sunwin ]; then
+    echo "relay-role: refused: --portal '$portal' is not a portal's stack (lowercase letters and digits, 2-32, never sunwin). Nothing was changed." >&2
+    exit 1
+  fi
+fi
+
+env_file="${1:?usage: relay-role.sh [--portal <name>] <env file> [<live monitor directory>]}"
 monitor="${2:-/opt/live-monitor}"
 
 if [ ! -r "$env_file" ]; then
@@ -19,8 +35,18 @@ if [ ! -r "$env_file" ]; then
   exit 1
 fi
 
+if [ -n "$portal" ] && ! grep -Eq "^PLATFORM_PORTAL=${portal}[[:space:]]*\$" "$env_file"; then
+  echo "relay-role: refused: $env_file is not portal $portal's (no line PLATFORM_PORTAL=$portal). Nothing was changed." >&2
+  exit 1
+fi
+
 # A line that sets it, not a comment, not an empty value.
 if ! grep -Eq '^[[:space:]]*LIVE_RELAY_URL=[^[:space:]#]' "$env_file"; then
+  exit 0
+fi
+
+if [ -n "$portal" ]; then
+  echo "-f deploy/compose.relay.yml"
   exit 0
 fi
 

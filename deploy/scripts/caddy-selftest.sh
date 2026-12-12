@@ -60,13 +60,15 @@ chmod -R a+rX "$work"
 {
   cat "$caddyfile"
   printf '\n:8080 {\n\trespond "upstream={http.request.local.host} path={path} authorization=[{header.Authorization}]"\n}\n'
+  # A portal door's admin port (the portals' sites): its stand-in says the port it was reached on.
+  printf '\n:8081 {\n\trespond "upstream={http.request.local.host}:8081 path={path}"\n}\n'
   # The live dashboard's stand-in: a redirect to each of the hosts its block rewrites in Location.
   printf '\n:8899 {\n\thandle /hit {\n\t\theader Location "https://v.hitclub.dealer/x"\n\t\trespond 302\n\t}\n\thandle {\n\t\theader Location "https://play.b52r.club/p"\n\t\trespond "upstream={http.request.local.host} path={path}" 302\n\t}\n}\n'
 } > "$work/Caddyfile"
 
 docker run -d --name "$server" --label platform.scratch=1 --network none \
   --add-host api:127.0.0.1 --add-host gamehost:127.0.0.2 --add-host gamehost-blue:127.0.0.3 --add-host gamehost-green:127.0.0.4 \
-  --add-host live-monitor:127.0.0.5 \
+  --add-host live-monitor:127.0.0.5 --add-host hitclub-door:127.0.0.6 --add-host go88-door:127.0.0.7 \
   -e PLATFORM_SITE_HOST=varder4.online -e $'PLATFORM_CADDY_GLOBAL=local_certs\nskip_install_trust' \
   -v "$work/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$(realpath deploy/caddy/rules):/etc/caddy/rules:ro" -v "$(realpath deploy/caddy/rs):/etc/caddy/rs:ro" -v "$work/store:/srv/client:ro" \
   --tmpfs /data --tmpfs /config "$caddy_image" >/dev/null
@@ -90,6 +92,8 @@ done
 fetch() {
   rm -f /tmp/h /tmp/b
   status="$(curl -sk --path-as-is --resolve varder4.online:443:127.0.0.1 --resolve livestream.varder4.online:443:127.0.0.1 \
+    --resolve hitclub.varder4.online:443:127.0.0.1 --resolve adminhitclub.varder4.online:443:127.0.0.1 \
+    --resolve go88.varder4.online:443:127.0.0.1 --resolve admingo88.varder4.online:443:127.0.0.1 \
     -o /tmp/b -D /tmp/h -w '%{http_code}' "$@")"
 }
 header() {
@@ -304,6 +308,18 @@ expect "livestream: no Server header" "$(header server)" ""
 fetch "https://livestream.varder4.online/hit"
 expect "livestream: Location v.hitclub.dealer rewritten" "$(header location)" "https://v.hitclub.show/x"
 
+# The portals' sites (portal_door): each domain to its portal's door — the game site on :8080, the admin on :8081 — the path whole, and none
+# of this file's headers: the door sets its own (deploy/portal/Caddyfile).
+for site in hitclub.varder4.online=127.0.0.6 adminhitclub.varder4.online=127.0.0.6:8081 go88.varder4.online=127.0.0.7 \
+            admingo88.varder4.online=127.0.0.7:8081; do
+  host="${site%%=*}"
+  fetch "https://$host/a/b?c=d"
+  expect "$host: routed to its portal's door" "$(upstream)" "upstream=${site#*=}"
+  expect "$host: the path reaches the door whole" "$(upstream_path)" "path=/a/b"
+  expect "$host: no CSP of the player site" "$(header content-security-policy)" ""
+  expect "$host: no Server header" "$(header server)" ""
+done
+
 echo "$checks check(s), $fails failure(s)"
 [ "$fails" -eq 0 ]
 CHECKS
@@ -312,7 +328,7 @@ CHECKS
 # checks). The summary line must also show that the checks really ran — exactly these: every loop runs over a fixed list, so
 # a check added without this number moved fails, as one deleted does (review P4.6 round 8: a floor let round 6's two new
 # checks go unprotected).
-expected_checks=163
+expected_checks=179
 status=0
 docker exec -i -e CSP="$csp" "$client" bash -s < "$work/checks.sh" \
   > "$work/results.txt" 2>&1 || status=$?

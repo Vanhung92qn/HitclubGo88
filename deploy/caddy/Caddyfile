@@ -358,3 +358,32 @@ livestream.{$PLATFORM_SITE_HOST} {
 		header_down Location "v.hitclub.dealer" "v.hitclub.show"
 	}
 }
+
+# The portals' sites (docs/cong/KE-HOACH-HITCLUB-GO88.md §3.5; deploy/compose.portal.yml): this Caddy holds 80/443 for the machine, so it
+# terminates TLS for each portal's two domains — the game site <portal>.<host> and its admin admin<portal>.<host> — and proxies them over
+# platform-edge to the portal's own Caddy, its door (<portal>-door: :8080 the game site, :8081 the admin; deploy/portal/Caddyfile), which
+# sets every header of the portal's sites: none of this file's reaches them. Sunwin never depends on a portal: a portal that does not run
+# answers 502 on its own domains alone. Sockets as /ws/* above: kept 5 min past a reload, 4 KiB copy buffers.
+(portal_door) {
+	header -Server
+	reverse_proxy {args[0]} {
+		stream_close_delay 5m
+		stream_buffer_size 4KiB
+	}
+}
+
+hitclub.{$PLATFORM_SITE_HOST} {
+	import portal_door hitclub-door:8080
+}
+
+adminhitclub.{$PLATFORM_SITE_HOST} {
+	import portal_door hitclub-door:8081
+}
+
+go88.{$PLATFORM_SITE_HOST} {
+	import portal_door go88-door:8080
+}
+
+admingo88.{$PLATFORM_SITE_HOST} {
+	import portal_door go88-door:8081
+}

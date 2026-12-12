@@ -1,0 +1,62 @@
+# A portal's door (deploy/compose.portal.yml): this portal's own Caddy, on its stack's network and on platform-edge, where Sunwin's Caddy —
+# which holds 80/443 for the machine and terminates TLS for the portal's domains (deploy/caddy/Caddyfile, the portals' sites) — reaches it
+# as <portal>-door. Plain HTTP, no certificate of its own, every header of the portal's sites set here:
+#   :8080  the game site, <portal>.<host>: the api's public health, then the portal's client release (Pha 2 adds the gen B client's routes)
+#   :8081  the admin site, admin<portal>.<host>: the admin host
+# Sunwin's Caddy sends X-Forwarded-For (the browser's address) and X-Forwarded-Proto (https). This Caddy trusts the private ranges it comes
+# from and hands its upstreams the browser's address ALONE: the hosts read the rightmost address (UsePlatformForwardedHeaders, ForwardLimit
+# 1), which would otherwise be Sunwin's Caddy. No access log: the client's credentials ride in queries (deploy/caddy/Caddyfile, /id).
+{
+	auto_https off
+	servers {
+		trusted_proxies static private_ranges
+		client_ip_headers X-Forwarded-For
+	}
+}
+
+(upstream) {
+	reverse_proxy {args[0]} {
+		header_up X-Forwarded-For {client_ip}
+		stream_close_delay 5m
+		stream_buffer_size 4KiB
+	}
+}
+
+http://:8080 {
+	encode zstd gzip
+
+	# As Sunwin's player site: set at once, so error responses carry them too. connect-src names the site's own wss origin.
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' wss://{$PLATFORM_SITE_HOST}; worker-src 'none'; frame-src 'self' https:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+	}
+	header -Server
+
+	# Is the portal's api up, and which revision runs. /health/ready asks the database: inside only, as on Sunwin's site.
+	@publicHealth path /health/live /health/version
+	handle @publicHealth {
+		import upstream api:8080
+	}
+
+	# The portal's client release: `current`, a symlink switched between releases (portal.sh init leaves a placeholder page).
+	handle {
+		root * /srv/client/current
+		header Cache-Control "no-cache"
+		file_server
+	}
+}
+
+http://:8081 {
+	# As Sunwin's admin site: its own origin and CSP, no wss connect-src.
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Content-Security-Policy "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"
+	}
+	header -Server
+
+	import upstream admin:8080
+}

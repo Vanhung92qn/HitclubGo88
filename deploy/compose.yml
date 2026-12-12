@@ -12,8 +12,8 @@ name: platform
 
 # The portal this stack serves (docs/cong/README.md §1): every process refuses a database stamped with another portal — the migrator
 # before it migrates, each host before it starts, each worker command before it runs (PortalGuard, PortalStamp, V570). Written ONCE, for
-# the app's processes (app-env) and the migrator, which stamps a new database with it. Unset it is sunwin; step 1.2 of
-# docs/cong/KE-HOACH-HITCLUB-GO88.md moves it into each portal's own layer.
+# the app's processes (app-env) and the migrator, which stamps a new database with it. Unset it is sunwin. A portal's stack sets its own,
+# by name, in each service (deploy/compose.portal.yml).
 x-portal: &portal "sunwin"
 
 x-app: &app
@@ -545,7 +545,8 @@ services:
   caddy:
     image: caddy:2
     restart: unless-stopped
-    networks: [backend]
+    # edge: the portals' doors (below, networks).
+    networks: [backend, edge]
     environment:
       # The Caddyfile's site address and the wss host of its CSP. Must equal the host of the api's Platform__PublicOrigin
       # (Platform.Architecture.Tests checks it). Unset, Caddy refuses the Caddyfile: a site needs an address.
@@ -586,3 +587,11 @@ volumes:
 
 networks:
   backend:
+  # The machine's front door for the portals' stacks (deploy/compose.portal.yml; docs/cong/KE-HOACH-HITCLUB-GO88.md §3.5): caddy, which
+  # holds 80/443, terminates TLS for each portal's domains and proxies them over this network to that portal's own Caddy, its door
+  # (<portal>-door). A fixed name: every portal's stack joins it as external, and none runs before this stack has made it. caddy ALONE joins
+  # it from here, known by no other name, and a portal joins its door alone: Docker's DNS answers a container on two networks from either
+  # of them, so a portal's `api` on it would answer caddy's `api`, and Sunwin's `api` or `admin` a door's (deploy/scripts/portal-guard.py
+  # holds both sides at each portal's deploy). Sunwin never depends on a portal: one that does not run answers 502 on its own domains alone.
+  edge:
+    name: platform-edge
