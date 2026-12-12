@@ -177,10 +177,12 @@ khuôn; `keyR` không lưu (suy từ lá — CHECK MD5 dựng lại nó trong SQ
 
 | Bước | Giao dịch | Bút toán | Khoá chống trùng |
 |---|---|---|---|
-| Lô cược | `Bet`, tham chiếu `(BaccaratRound, round.id)` | −stake mỗi `player_main`, +Σ vào `baccarat_round_escrow(round)` | `bc:bet:{round}:{batch}` |
-| Quyết toán (đầu pha 4) | `Settle` | escrow −Σstake; `player_main` +returned; `house_capital` ±(Σstake − Σreturned) | `bc:settle:{round}` |
-| Huỷ-hoàn | `VoidRefund` | escrow −Σstake; `player_main` +stake | `bc:void:{round}` |
+| Lô cược | `Bet`, tham chiếu `(BaccaratRound, round.id)` | −stake mỗi `player_main`, +Σ vào `baccarat_round_escrow(round)` | `bac:bet:{round}:{batch}` |
+| Quyết toán (đầu pha 4) | `Settle` | escrow −Σstake; `player_main` +returned; `house_capital` ±(Σstake − Σreturned) | `bac:settle:{round}` |
+| Huỷ-hoàn | `VoidRefund` | escrow −Σstake; `player_main` +stake | `bac:void:{round}` |
 
+- Tiền tố `bac:` từ B5 (12/12). Trước đó là `bc:` — của Bầu Cua, mà mã ván hai game chạy trên hai sequence riêng ⇒ ván N của game đến
+  sau gặp khoá của game đến trước và không bao giờ quyết toán được (THIET-KE-P7B §3.4).
 - `returned` mỗi vị thế = `Paytable` × stake: Con thắng 2×; Cái thắng `stake + ⌊stake × 95 / 100⌋`; Hoà ⇒ Con/Cái **= stake** (hoàn),
   Hoà 9×; đôi 12×; thua 0. Phần dư của phép chia: bằng 0 vì cược bội 1.000 — `RoundRules` **khẳng định** điều đó (ném lỗi nếu khác),
   không im lặng nuốt (quy tắc 8).

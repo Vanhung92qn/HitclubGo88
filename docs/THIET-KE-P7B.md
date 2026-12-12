@@ -92,29 +92,133 @@ bảo đảm số 3 của `CLAUDE.md` §3.1. Phân vùng `ledger.transaction` = 
 
 ## 3. Khoá chống trùng cũ hơn 30 ngày có được quên không?
 
-Câu hỏi đúng là: **sau khi khoá biến mất, một lần gửi lại có thể ghi tiền lần hai không?** Trả lời theo từng họ khoá
-(nguồn: mọi chỗ `IdempotencyKey.From` trong `backend/src`):
+Câu hỏi đúng là: **sau khi khoá biến mất, một lần gửi lại có thể ghi tiền lần hai không?** Nguồn: mọi chỗ `IdempotencyKey.From` trong
+`backend/src` (90 chỗ), soát lại cho đủ 24 loại ván và bàn bài ngày 12/12 (B5, `docs/NHAT-KY.md`).
 
-| Họ khoá | Ai tạo | Bị quên? | Vì sao một lần gửi lại vẫn KHÔNG thể ghi hai lần |
+### 3.1 Ba cách chặn — không cách nào là "hy vọng"
+
+1. **Dòng của ván phải còn.** Lệnh đi kèm một thay đổi game một chiều trong cùng giao dịch DB: chèn dòng có khoá ngoại tới ván, hay
+   `UPDATE … WHERE status = <cũ>` kiểm đúng 1 dòng (quy tắc 18), hay đọc ván rồi từ chối khi không thấy. Ván đã nén thì thay đổi đó hỏng
+   ⇒ tiền không đi.
+2. **Mã ván rút ngay trong lời gọi.** Lệnh mở ván hay phiên (Trên Dưới, Bắn Cá, Chắn, Cờ Úp) rút mã mới mỗi lần gọi: gửi lại là một lần
+   chơi mới hợp lệ, không phải lần ghi thứ hai.
+3. **Bia mộ có từ trước — chỉ giữ chỗ bàn bài.** Host bàn bài rút mã ván trước, theo khối (`CardTableStore.DrawRoundIdsAsync`), nên mỗi mã
+   có một dòng trả lời riêng `game.card_hold_answer` (V013) mà cả nén theo ván lẫn nén theo bàn (V506) đều giữ lại: lần chia gửi lại dưới
+   mã cũ gặp câu trả lời đã có ⇒ từ chối, hay ném lỗi khi bàn đã đi; không tiền.
+
+Còn hai lớp phụ: **vật lý** (vai trò runtime có `statement_timeout`/`idle_in_transaction_session_timeout` 30 s, `lock_timeout` 5 s — V002;
+một lần gửi lại sống không quá vài phút, 30 ngày là ~43.000 phút) và **phát hiện** (đối soát báo giao dịch trỏ vào ván không tồn tại; lô
+cược bị từ chối để lại ký quỹ rỗng là thông báo, lượt nén sau quét).
+
+Lỗ nằm ở chỗ không có cách nào trong ba: **mã rút TRƯỚC giao dịch và khoá đặt theo lệnh**, không có dòng nào phải "còn", không có bia mộ
+(§3.3).
+
+### 3.2 Bảng đủ 24 loại và bàn bài
+
+Theo thứ tự P7b nén (`LedgerCompactor`). "Bài" là bài nén của loại đó: nó nén ván, rồi gửi lại đúng các lệnh cũ (cùng khoá lô, mã yêu cầu,
+mã lệnh) và đòi số giao dịch, số dư, ký quỹ không đổi, đối soát không vi phạm.
+
+| Loại (RK) | Khoá (tệp:dòng) | Lệnh gửi lại sau nén ⇒ kết cục | Bài |
 |---|---|---|---|
-| `tx:bet:{round}:{batch}` | `TaiXiuRoundStore.cs:725` | quên cùng ván | Lô cược ghi `game.round_player`/`game.bet` có khoá ngoại tới `game.round` ⇒ ván đã xoá thì INSERT hỏng, cả giao dịch lùi. Ván còn thì trigger V009 từ chối (ván không còn mở). |
-| `tx:settle:{round}`, `tx:void:{round}` | `TaiXiuRoundStore.cs:562` | quên cùng ván | Quyết toán/huỷ là `UPDATE game.round … WHERE status = <cũ>` kiểm **đúng 1 dòng** cùng giao dịch với tiền (quy tắc 18): ván đã xoá ⇒ 0 dòng ⇒ lùi. |
-| `sb:bet:…`, `sb:settle:…`, `sb:void:…` | `SicboRoundStore.cs:366, 547` | quên cùng ván | Như Tài Xỉu: khoá ngoại tới `game.sicbo_round` + trigger GAM03 + chuyển trạng thái có điều kiện. |
-| `tx:card-hold:{round}` | `CardTableStore.cs:140` | quên cùng ván | Lệnh giữ chỗ **giành câu trả lời** `INSERT … card_hold_answer … ON CONFLICT DO NOTHING` (`CardTableStore.Money.cs:284`): **bia mộ còn đó** ⇒ không giành được ⇒ từ chối. Thêm chốt bàn: bàn phải mở đúng `host_epoch` (FOR SHARE). |
-| `tx:card-settle:…`, `tx:card-void:…` | `CardTableStore.cs:143, 146` | quên cùng ván | Chuyển trạng thái `card_round` có điều kiện từ 1 (hoặc 4); ván đã xoá ⇒ 0 dòng ⇒ lùi. |
-| `signup:`, `bot-refill:`, `house-topup:`, `e2e-transfer:`, `tx:card-rake-collect:` | `PostgresIdentityService.cs:982`, `BotFund.cs:51, 91`, `HarnessTransfer.cs:71`, `CardTableStore.Rake.cs:79` | **KHÔNG BAO GIỜ** | Giao dịch của chúng không bị nén (§2) ⇒ khoá ở lại mãi. |
+| Tài Xỉu (2) | `tx:bet:{ván}:{lô}` (`TaiXiuRoundStore.cs:855`), `tx:settle\|void:{ván}` (`:692`) | lô cược: ném lỗi hoặc không thu gì, để lại ký quỹ rỗng (thông báo); quyết toán, huỷ: `false` | `LedgerCompactionTests.A_request_sent_again_for_a_compacted_round_moves_no_money` |
+| Sicbo (5) | `sb:bet:…` (`SicboRoundStore.cs:778`), `sb:settle\|void:{ván}` (`:595`) | như Tài Xỉu | như trên |
+| Bàn bài giữ theo ván (3) | `tx:card-hold\|settle\|void:{ván}` (`CardTableStore.cs:140, 143, 146`) | giữ chỗ: từ chối nhờ bia mộ `card_hold_answer` (cách 3); quyết toán: từ chối; huỷ: `NoSuchRound` | như trên |
+| Bầu Cua (7) | `bc:bet:…` (`BauCuaRoundStore.cs:688`), `bc:settle\|void:{ván}` (`:518`) | lô cược: `InvalidOperationException` "round N does not exist" (đọc ván trước mọi tài khoản); đóng, quyết toán, đóng băng, huỷ: `false` | `BauCuaCompactionTests` |
+| Xóc Đĩa (6) | `xd:bet:…` (`XocDiaRoundStore.cs:825`), `xd:settle\|void:{ván}` (`:664`) | lô cược: `InvalidOperationException`, để lại ký quỹ rỗng (thông báo — lô mở ký quỹ trước khi đọc ván là có chủ đích, lượt nén sau quét); đóng, quyết toán, đóng băng, huỷ: `false` | `XocDiaCompactionTests` |
+| Rồng Hổ (12) | `rh:bet:…` (`RongHoRoundStore.cs:844`), `rh:settle\|void:{ván}` (`:674`) | lô cược: `InvalidOperationException`; đóng, quyết toán, đóng băng, huỷ: `false` | `RongHoCompactionTests` |
+| Lô Đề (13) | `ld:bet:…` (`LoDeDrawStore.cs:670`), `ld:settle\|void:{kỳ}` (`:453`) | bán vé: `NoSuchDraw`, trước khi chạm tài khoản | `LoDeCompactionTests` |
+| Baccarat (11) | `bac:bet:…` (`BaccaratRoundStore.cs:689`), `bac:settle\|void:{ván}` (`:516`) | lô cược: `InvalidOperationException`; đóng: `BaccaratClose(false, null)`; quyết toán, đóng băng, huỷ: `false` | `BaccaratCompactionTests` |
+| Slot quay (15) | `sl:spin:{RequestId}` (`SlotSpinStore.cs:166`) | **trước B5: được chơi lần hai** (§3.3); nay `SlotSpinRefusal.Compacted` | `SlotCompactionTests`; đua với lô đang commit: `LedgerCompactionTests.A_spin_asked_again_while_its_compaction_commits_is_refused` |
+| Trên Dưới (16) | `td:bet:{phiên}` (`TrenDuoiSessionStore.cs:119`, mã rút trong lời gọi), `td:step:…` (`:315`), `td:stop:…` (`:535`) | mở: một phiên mới (cách 2); bước, dừng: `TrenDuoiUnserved.Stale` | `TrenDuoiCompactionTests` |
+| Roulette (17) | `rl:bet:…` (`RouletteRoundStore.cs:734`), `rl:cancel:{RequestId}` (`:1103`), `rl:settle\|void:{ván}` (`:558`) | lô cược, huỷ cược: `InvalidOperationException` (đọc ván trước); quyết toán, đóng băng, huỷ: `false` | `RouletteCompactionTests` |
+| Aviator (18) | `av:bet:…` (`AviatorRoundStore.cs:864`), `av:cash:…` (`:1031`), `av:settle:…` (`:651`), `av:void:…` (`:747`) | cược gắn ván (như host gửi lại): `Closed`, không thu, để lại ký quỹ rỗng (thông báo); rút tay: `AlreadyCashedOut` (lệnh không mang ván, tới cược mới nhất — đã trả); tự rút đến hạn: rỗng; quyết toán, đóng băng, huỷ: `false` | `AviatorCompactionTests` |
+| Sun Rồng (20) | `sr:bet:…` (`SunRongRoundStore.cs:867`), `sr:settle\|void:{ván}` (`:699`) | cược: `InvalidOperationException`; quyết toán, đóng băng, huỷ: `false` | `SunRongCompactionTests` (mới ở B5: trước đó không bài nào nén Sun Rồng) |
+| Blackjack (14) | `bj:bet\|pair:{ván}:{người}:{RequestId}` (`BlackjackRoundStore.Play.cs:116`), `bj:deal:…` (`:278`), `bj:{nước}:{ván}:{người}:{tay}` (`:528`), `bj:settle:…` (`:865`), `bj:void:…` (`:1071`) | cược (cả cược đôi): `WrongPhase`, để lại ký quỹ rỗng (thông báo); chia: `false`; nước (chịu thua, ngưng): `WrongPhase`; đóng băng, huỷ: `false`; quyết toán: ném lỗi "Refused: WrongPhase." trước khi mở tài khoản nào | `BlackjackCompactionTests` |
+| Xèng (22) | `xg:bet:…` (`XengRoundStore.cs:704`), `xg:settle\|void:{ván}` (`:486`) | lô cược: `InvalidOperationException`; quyết toán, đóng băng, huỷ: `false` | `XengCompactionTests` |
+| Keno (21) | `kn:bet:…` (`KenoRoundStore.cs:995`), `kn:ticket:…` (`:1383`), `kn:settle\|void:{ván}` (`:762`) | lô cược, lệnh mua vé: `InvalidOperationException`; quyết toán, đóng băng, huỷ: `false` | `KenoCompactionTests` |
+| X2 (19) | `sl:x2:start:{mã}` (`SlotGambleStore.cs:260`), `sl:x2:pick:…` (`:341`), `sl:x2:collect:…` (`:401`) | lần lật đầu: **trước B5: được chơi lần hai** (§3.3); nay `SlotGambleRefusal.Compacted`. Lần lật sau, lần thu: chỉ trả qua `UPDATE` có điều kiện ⇒ 0 dòng | `BigSlotCompactionTests` |
+| Kỳ Lân (26) | `ql:bet:…` (`QilinRoundStore.cs:886`), `ql:settle\|void:{ván}` (`:718`) | cược: `InvalidOperationException`; đóng: `QilinClose(false, null)`; quyết toán: `false` | `QilinCompactionTests` |
+| Xì Dách (23) | `xd:bet:{ván}:{người}:{lệnh}` (`XiDachRoundStore.Play.cs:152`), `xidach:settle\|void:{ván}` (`:990, :1193`) | lệnh cược (cùng `commandId`): `Refused(WrongPhase)`, để lại ký quỹ rỗng (thông báo); rút, dằn: `Refused(WrongPhase)`; nước của khách: `None`; quyết toán, huỷ: `false` | `XiDachCompactionTests` |
+| cc30 slot (25) | `cc30slot:{phiên}:1` (`Cc30SlotSessionStore.cs:100`), `cc30slot:{phiên}:{bước}` (`:545`) | lượt trả tiền: **trước B5: được chơi lần hai** (§3.3); nay `Cc30SlotRefusal.Compacted`. Bước sau: `UPDATE` có điều kiện ⇒ từ chối | `Cc30SlotCompactionTests` |
+| Chắn (28) | `chan:hold:…` (`ChanRoundStore.Play.cs:64`, mã rút trong lời gọi), `chan:settle:…` (`:429`), `chan:void:…` (`:527`) | giữ: một ván mới (cách 2, không gửi lại); nước của ghế (cùng mã lệnh): `NotPlaying`; nhịp đồng hồ: `(false, false)`; quyết toán, huỷ: `false` | `ChanCompactionTests` |
+| Cờ Úp (29) | `coup:start:…` (`CoUpStore.Round.cs:71`, mã rút trong lời gọi), `coup:settle:…` (`:488`), `coup:void:…` (`:591`) | bắt đầu: một ván mới (cách 2, không gửi lại); nước đi (cùng mã lệnh): `Refused(WrongPhase)`; quyết toán, huỷ: `false` | `CoUpCompactionTests` |
+| Bắn Cá (30) | `banca:in:{phiên}` (`BanCaSessionStore.cs:511`, mã rút trong lời gọi), `banca:up:…` (`:1943`), `banca:out:…` (`:2043`), `banca:b:{phiên}:{lô}` (`BanCaRecords.cs:239`) | lô đạn, đóng: `InvalidOperationException` "No session N."; nạp thêm: `null`; mở (cùng yêu cầu, cùng vé): `SessionEnded` — chỉ đăng nhập chặn, xem dưới bảng | `BanCaCompactionTests` |
+| Live (32) | `live:bet:…` (`LiveBetStore.cs:573`), `live:settle:…` (`:386`), `live:void:…` (`:486`), `live:operator-void:…` (`LiveBetStore.Operator.cs:27`) | lô cược: `InvalidOperationException`; quyết toán, đóng băng, hoàn, huỷ tay của người vận hành: `false` | `LiveCompactionTests` |
+| Bàn bài theo bàn (9, 10) | `tx:card-buyin:{ghế}:{n}`, `tx:card-cashout:{ghế}` (`CardTableStore.Stack.cs:33, 37`) | mua chip: `Invalid` (khoá ngoại tới lần ngồi, 23503); kết ghế: `false`; quyết toán: `NoSuchRound`; chia lại: ném lỗi; quét chip kẹt: không còn gì | `CardTableCompactionTests.Nothing_of_a_compacted_table_is_written_again` |
 
-Ba lớp, không lớp nào là "hy vọng":
-1. **Chốt thứ hai là trạng thái ván, không phải khoá.** Mọi giao dịch gắn ván đi kèm một thay đổi game một chiều cùng giao dịch
-   DB; ván đã xoá thì thay đổi đó hỏng ⇒ tiền không đi. Pha 2 **chứng minh bằng test cho từng đường** (bet/settle/void × 3 game,
-   hold) — §10 bước 6.
-2. **Vật lý:** vai trò runtime có `statement_timeout`/`idle_in_transaction_session_timeout` 30 s và `lock_timeout` 5 s (V002); một
-   lần gửi lại sống không quá vài phút. 30 ngày là ~43.000 phút.
-3. **Phát hiện:** kiểm tra mới N4 (§7) báo mọi giao dịch Tài Xỉu/Sicbo trỏ vào ván không tồn tại; bàn bài đã có
-   (`CardRoundTransactionsSql`, nhánh "refers to card round …, which does not exist").
+- **Ký quỹ rỗng sau lần gửi lại bị từ chối** (Tài Xỉu, Sicbo, Xóc Đĩa, Aviator, Blackjack, Xì Dách, mở phiên Bắn Cá): tài khoản ký quỹ phải có
+  trước giao dịch để khoá được, nên được mở trước khi lệnh bị từ chối. Không tiền, không vi phạm: đối soát báo thông báo ("was opened again
+  by a request sent after it"), lượt nén sau quét. Các bài đòi đúng tập ván có thông báo đó.
+- **Mở phiên Bắn Cá — chỉ đăng nhập chặn.** Trước khi nén, cùng yêu cầu (cùng vé bàn) bị `AlreadyOpen` nhờ `uq_banca_session_ticket` trên
+  mọi phiên (V340:158); dòng đó đi theo lô nén. Sau nén, nếu đăng nhập còn sống thì một phiên mới mở — thử tạm trên pg-test: ví chính
+  100.000 → 0 vào ký quỹ phiên mới (tiền của chính người đó, đóng phiên là về). Trên prod không tới được:
+  - đăng nhập của người sống 30 ngày từ lúc đăng nhập (`LoginPolicy.LoginLifetime`), còn P7b chỉ nén phiên đóng trước đầu ngày nghiệp vụ
+    30 ngày trước ⇒ lúc phiên bị nén, đăng nhập đã mở nó đã chết: `SessionEnded`;
+  - vé do server rút mới mỗi lần mở (`BanCaLobby.cs:235-237`); bot không mở phiên Bắn Cá (khách chỉ trong RAM).
+  - Không bia mộ: vé do server sinh (luật của B5: bia mộ chỉ khi khoá không gắn với ván hay phiên do server sinh). Chốt: bài già hoá đăng
+    nhập cùng phiên và đòi `LoginPolicy.LoginLifetime ≤ LedgerCompactor.DetailDays` — nâng tuổi đăng nhập là bài đỏ.
+- **Lệnh mở ván rút mã trong lời gọi** (Trên Dưới, Chắn, Cờ Úp, Bắn Cá): gửi lại là một lần chơi mới, không phải lần ghi thứ hai; bài không
+  gửi lại chúng. Bước do người lái tự làm mà không đi tiền (Blackjack đóng cược, hết pha kiểm; Xì Dách chia, lập kế hoạch) cũng không gửi.
 
-Mã ván không bao giờ quay lại (`GENERATED ALWAYS AS IDENTITY`, `game.card_round_id … NO CYCLE`) ⇒ một khoá gắn ván không bao
-giờ được tạo lại hợp lệ cho một khoản khác.
+### 3.3 Ba lỗ đã vá (B5): mã rút trước giao dịch, khoá đặt theo lệnh
+
+| Lệnh | Khoá | Mã rút ở đâu | Vì sao lọt |
+|---|---|---|---|
+| Lượt quay slot (RK 15) | `sl:spin:{RequestId}` (`SlotSpinStore.cs:166`) | `SpinId` có sẵn trong lệnh trước khi gọi kho | lượt quay tạo dòng mới; không dòng cha nào phải còn |
+| Lượt lật X2 đầu (RK 19) | `sl:x2:start:{mã}` (`SlotGambleStore.cs:260`) | `NewGambleId` rút một lần khi cú bấm tới, giữ trong `SlotGambleAim`; mọi lần thử lại dùng lại | `slot_gamble.spin_id` không có khoá ngoại: lượt thắng đã nén không chặn gì |
+| Lượt quay trả tiền cc30 (RK 25) | `cc30slot:{phiên}:1` (`Cc30SlotSessionStore.cs:100`) | `SessionId` rút khi lệnh tới; ghế giữ 16 lệnh cuối của socket trong RAM (`OrdersKept`) | lệnh tạo phiên mới; không dòng cha |
+
+- **Hậu quả trước khi vá:** gửi lại sau khi P7b đã nén dòng và giao dịch thì khoá trống, khoá duy nhất của dòng cũng trống ⇒ lệnh được
+  chơi lần hai dưới mã cũ: trừ cược lần nữa, rút kết quả mới. Không in tiền, nhưng là một lần chơi không ai yêu cầu — phạm quy tắc 3. Chỉ
+  đăng nhập hết hạn chặn được, do tình cờ: một đăng nhập sống 30 ngày, đúng bằng thời gian P7b chờ; đăng nhập của bot không bao giờ hết
+  (V018).
+- **Cách vá:** trong cùng giao dịch, ngay sau lần chèn dòng mới, kho gọi `LedgerTransactionContext.CompactionReachedAsync(loại, mã)`. Có
+  lô P7b cùng loại với `last_round_id ≥ mã` ⇒ từ chối (`SlotSpinRefusal.Compacted`, `SlotGambleRefusal.Compacted`,
+  `Cc30SlotRefusal.Compacted`), cả giao dịch lùi.
+  - Lệnh mới không bao giờ bị từ chối nhầm: mọi mã P7b đã nén đều rút từ ≥ 30 ngày trước; sequence của ba loại không CACHE, chỉ tăng, một
+    sequence cho cả họ ⇒ mã mới luôn lớn hơn mọi mã đã nén.
+  - Đọc SAU lần chèn, không trước: dưới READ COMMITTED, lượt nén đang xoá dòng cùng khoá duy nhất làm lần chèn chờ nó commit (lần giành
+    khoá sổ cái cũng chờ); câu đọc sau đó thấy lô vừa commit.
+  - Chỉ lệnh TẠO được kiểm. Bước sau của phiên đang mở (lượt cc30 tiếp, lần lật X2 tiếp) không đọc bảng lô: phiên mở lâu không bị chặn.
+  - Không bia mộ. Một chỉ mục: V558 `ix_compaction_batch_kind_last (reference_kind, last_round_id)` — câu đọc chạy ở MỌI lượt quay (cả
+    bot), bảng lô lớn dần mỗi đêm (633 lô, 360 kB ngày 12/12; ~24 lô mỗi đêm).
+  - Trên dây không gì đổi: các switch lời từ chối có nhánh mặc định (slot "hệ thống bận", X2 "không có gì để gấp đôi", cc30 lỗi hệ thống,
+    bot slot ghi `SpinRefused`).
+- **Bài:** `SlotCompactionTests`, `BigSlotCompactionTests`, `Cc30SlotCompactionTests` (gửi lại sau nén ⇒ `Compacted`, sổ không đổi);
+  `LedgerCompactionTests.A_spin_asked_again_while_its_compaction_commits_is_refused` (gửi lại trong lúc lô nén đang commit). Đột biến:
+  chốt luôn sai ⇒ 4 bài đỏ; `>=` → `>` ⇒ 4 bài đỏ.
+
+### 3.4 Hai cặp game dùng chung khoá (B5)
+
+| Cặp | Khoá chung | Hậu quả | Sửa |
+|---|---|---|---|
+| Bầu Cua ↔ Baccarat | `bc:settle:{ván}`, `bc:void:{ván}` | mã ván mỗi game một sequence ⇒ ván N của game đến sau gặp khoá của game đến trước, ý định khác ⇒ `IdempotencyConflictException`, ván không bao giờ quyết toán được | Baccarat sang `bac:` (cả `bac:bet:`) |
+| Xóc Đĩa ↔ Xì Dách | `xd:settle:{ván}`, `xd:void:{ván}` | như trên | Xì Dách quyết toán/huỷ sang `xidach:`; cược giữ `xd:bet:` |
+
+- **Trên prod (12/12, chỉ đọc):** chưa ván nào bị va, 0 ván ở cả bốn chiều. Mã ván Baccarat (≤ 69.145) và Xì Dách (≤ 168.952) nằm dưới
+  vùng ván còn giữ của Bầu Cua (≥ 89.364) và Xóc Đĩa (≥ 450.019): khoá cũ đã bị P7b nén, và vùng giữ của hai game kia tiến nhanh hơn. Lỗi
+  vẫn thật: cắn khi nén tạm dừng, hay ở một bản cài mới nơi hai game cùng chạy từ mã 1.
+- **Đổi lúc deploy an toàn:** quyết toán/huỷ của cả hai game chuyển trạng thái có điều kiện (đúng 1 dòng) cùng giao dịch ⇒ lần làm lại
+  dưới khoá mới sau lần đã xong dưới khoá cũ bị từ chối. Khoá lô cược Baccarat mang khoá lô của host (`{instance}:{n}`), không bao giờ
+  được gửi sang host khác. Khoá cược Xì Dách giữ nguyên vì client gửi lại cùng `commandId` (`resendCount: 3`): lệnh gửi lại qua một lần
+  deploy phải gặp lại đúng khoá; khoá cược Xóc Đĩa (`xd:bet:{ván}:{guid}:{n}`) không bao giờ trùng nó.
+- **Các tiền tố còn lại:** không cặp nào khác. `tx:` của Tài Xỉu và `tx:card-…` của bàn bài khác chữ thứ hai; mỗi họ còn lại một tiền tố
+  riêng (`sb` `rh` `ld` `sl` `td` `rl` `av` `sr` `bj` `xg` `kn` `ql` `cc30slot` `chan` `coup` `banca` `live`).
+- **Bài:** `BaccaratRoundStoreTests.A_round_settles_whatever_Bau_Cua_round_has_its_id`,
+  `XiDachRoundStoreTests.A_round_settles_whatever_Xoc_Dia_round_has_its_id`. Đột biến: trả tiền tố cũ ⇒ đỏ `IdempotencyConflictException`.
+
+### 3.5 Khoá không bao giờ bị quên
+
+Giao dịch của chúng không gắn loại ván nào P7b nén (§2) ⇒ khoá ở lại mãi:
+- hũ: RK 24 `jackpot:pop:{lần nổ}` — phần hũ của người thật Aviator, Sun Rồng, Kỳ Lân, Rồng Hổ… đi bằng giao dịch riêng này, không theo
+  ván; RK 34 `live:jackpot:{ván}`;
+- tip Live RK 33 (`live:tip:`), lệnh cộng/trừ RK 35 (`admin-adjust:`, `money-request:`), giftcode RK 36, két RK 8 (`safe:`);
+- không tham chiếu: `signup:`, `bot-refill:`, `house-topup:`, `e2e-transfer:`, `tx:card-rake-collect:`, `banca:seed:`, `td:seed:`,
+  `td:jar:`;
+- Poker AOF (RK 27, 31 — `pk:*`): chưa vào P7b.
+
+Mã ván không bao giờ quay lại (`GENERATED ALWAYS AS IDENTITY`, sequence `NO CYCLE`) ⇒ một khoá gắn ván không bao giờ được tạo lại hợp lệ
+cho một khoản khác — trong CÙNG họ khoá (§3.4 là chỗ hai họ từng chung một khoá).
 
 ---
 

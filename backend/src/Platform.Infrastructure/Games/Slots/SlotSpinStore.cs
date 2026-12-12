@@ -32,6 +32,12 @@ public enum SlotSpinRefusal
 
     /// <summary>A bot's terms on a spin that may not have them: a player who is no bot, or public sign-up open (the lab gate).</summary>
     NotAllowed,
+
+    /// <summary>
+    /// The order was asked again after the ledger compaction (P7b) took its spin, row and key: played once already, never again
+    /// (<see cref="LedgerTransactionContext.CompactionReachedAsync"/>).
+    /// </summary>
+    Compacted,
 }
 
 /// <summary>A spin taken and committed, as the wire tells it; read back the same when an earlier attempt committed it.</summary>
@@ -84,7 +90,8 @@ public sealed record SlotSpinResult(SlotSpinTaken? Taken, SlotSpinRefusal? Refus
 /// capital and the jackpot of the game and stake are locked; the login must live, the game be open and the balance, read under
 /// the lock, cover the bet; the levers are read and the symbols chosen; the stake, the contribution, the lines' pay, the pool's
 /// pay and its top-up are one set of postings, with the spin's row beside them. Whole or not at all: there is nothing
-/// to recover afterwards, and asked again with the same order an applied spin is read back, never a second one.
+/// to recover afterwards, and asked again with the same order an applied spin is read back, never a second one — or, once the
+/// ledger compaction took it, refused (<see cref="SlotSpinRefusal.Compacted"/>).
 /// </summary>
 /// <remarks>Levers apply only while public sign-up is closed, the lab gate of every game: otherwise an order stays waiting and a spin is the game's own.</remarks>
 public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger ledger, TimeProvider time, IRandomSource random, IConfiguration configuration)
@@ -389,6 +396,13 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
             insert.Parameters.Add(Smallint(checked((short)after.StickyReels)));
             insert.Parameters.Add(Smallint(checked((short)state.Multiplier)));
             await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        // The spin's id was drawn before the transaction: one the compaction reached is this order asked again after its spin, row
+        // and key were compacted — its key was free and its row's keys gone, so only this says it was spun already.
+        if (await context.CompactionReachedAsync(new LedgerReference(LedgerReferenceKind.SlotSpin, order.SpinId), cancellationToken).ConfigureAwait(false))
+        {
+            throw new SpinRefusedException(SlotSpinRefusal.Compacted);
         }
 
         if (machine.HasFreeSpins && (spendsOne || outcome.FreeSpins > 0))

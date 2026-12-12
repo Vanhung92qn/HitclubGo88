@@ -39,6 +39,12 @@ public enum Cc30SlotRefusal
 
     /// <summary>Lost the race for the session's next version every time it was tried: another command keeps moving it.</summary>
     Busy,
+
+    /// <summary>
+    /// A paid spin asked again after the ledger compaction (P7b) took the session it opened, its rows and its key: played once
+    /// already, never again (<see cref="Platform.Infrastructure.Ledger.LedgerTransactionContext.CompactionReachedAsync"/>).
+    /// </summary>
+    Compacted,
 }
 
 /// <summary>

@@ -983,8 +983,11 @@ public sealed partial class XiDachRoundStore
         var id = roundId.ToString(CultureInfo.InvariantCulture);
         try
         {
+            // "xidach:", never "xd:": that is Xóc Đĩa's, whose round ids run in a sequence of their own — round N of both games once
+            // named the same key, and the second to settle met the first's (docs/THIET-KE-P7B.md §3, B5). The bets keep "xd:bet:": their
+            // key holds the client's command id, which no Xóc Đĩa batch key does, and a command sent again across a deploy must meet it.
             await ledger.PostWithinLockedAsync(
-                    IdempotencyKey.From($"xd:settle:{id}"),
+                    IdempotencyKey.From($"xidach:settle:{id}"),
                     TransactionKind.Settle,
                     new LedgerReference(LedgerReferenceKind.XiDachRound, roundId),
                     $"xidach settle round {id}",
@@ -1185,8 +1188,9 @@ public sealed partial class XiDachRoundStore
             var mains = await MainsOfAsync(players, cancellationToken).ConfigureAwait(false);
             var escrow = await ledger.EnsureAccountAsync(AccountKind.XiDachRoundEscrow, roundId, cancellationToken).ConfigureAwait(false);
             var id = roundId.ToString(CultureInfo.InvariantCulture);
+            // "xidach:", never "xd:" — Xóc Đĩa's, as the settlement says.
             await ledger.PostWithinLockedAsync(
-                    IdempotencyKey.From($"xd:void:{id}"),
+                    IdempotencyKey.From($"xidach:void:{id}"),
                     TransactionKind.VoidRefund,
                     new LedgerReference(LedgerReferenceKind.XiDachRound, roundId),
                     $"xidach void round {id}",

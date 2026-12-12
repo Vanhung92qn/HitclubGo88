@@ -331,6 +331,14 @@ internal sealed class CompactionWorld
 
     public Task<long> TransactionsAsync() => Db.ScalarAsync<long>("SELECT count(*) FROM ledger.transaction");
 
+    /// <summary>
+    /// Every account ever written, with its balance and how many entries it has had — the escrows too, which <see cref="BalancesAsync"/>
+    /// leaves out. An account opened and never written is not in it: the escrow a request sent again after its round was compacted opens
+    /// before its transaction is refused, which the reconciliation tells.
+    /// </summary>
+    public Task<string> WrittenAccountsAsync() => Db.ScalarAsync<string>(
+        "SELECT coalesce(string_agg(id::text || ':' || balance::text || ':' || entry_seq::text, ' ' ORDER BY id), '') FROM ledger.account WHERE balance <> 0 OR entry_seq <> 0");
+
     /// <summary>Runs SQL as the OWNER with the triggers off: a state no role of the platform can make.</summary>
     public async Task AsOwnerAsync(string sql)
     {

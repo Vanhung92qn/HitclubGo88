@@ -30,6 +30,12 @@ public enum SlotGambleRefusal
 
     /// <summary>A second pick within the click window of the last one, or one racing another command: dropped, not answered (Q11).</summary>
     TooSoon,
+
+    /// <summary>
+    /// A first pick asked again after the ledger compaction (P7b) took the gamble it started, row and key: its win was gambled once
+    /// already, never again (<see cref="LedgerTransactionContext.CompactionReachedAsync"/>).
+    /// </summary>
+    Compacted,
 }
 
 /// <summary>Who collected a gamble: <c>game.slot_gamble.collected_by</c>.</summary>
@@ -292,6 +298,13 @@ public sealed class SlotGambleStore(NpgsqlDataSource dataSource, PostgresLedger 
                         insert.Parameters.Add(Smallint(won ? collected ? (short)3 : (short)2 : (short)4));
                         insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = collected ? (short)SlotGambleCollector.Ceiling : DBNull.Value });
                         await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                    }
+
+                    // The gamble's id was drawn before the first attempt and kept by the aim: one the compaction reached is this pick
+                    // asked again after its gamble, row and key were compacted — its win gambled already.
+                    if (await context.CompactionReachedAsync(new LedgerReference(LedgerReferenceKind.SlotGamble, id), ct).ConfigureAwait(false))
+                    {
+                        throw new GambleRefusedException(SlotGambleRefusal.Compacted);
                     }
 
                     await InsertStepAsync(context, id, 1, won, spin.Paid, credit, steered, ct).ConfigureAwait(false);

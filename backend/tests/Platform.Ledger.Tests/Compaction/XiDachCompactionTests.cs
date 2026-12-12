@@ -1,4 +1,5 @@
 using System.Globalization;
+using Games.XiDach;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.XiDach;
 using Platform.Infrastructure.Ledger.Compaction;
@@ -13,7 +14,8 @@ namespace Platform.Ledger.Tests.Compaction;
 /// Xì Dách's rounds in the ledger compaction and the statistics (V261, V265, docs/THIET-KE-XI-HOANG-GIA.md §9, §19): over 30 days they go whole —
 /// their bets, the guests' shown bets, moves, hands, positions, every ledger transaction that names them and their escrow — and the game's newest is kept. A
 /// double loss nets with what came back into one leg on the main account, a debit when it asks more: the statistics count that debit as
-/// staked, so not one balance moves and not one player's lifetime changes by a coin when the detail goes.
+/// staked, so not one balance moves and not one player's lifetime changes by a coin when the detail goes. A request sent again after its round was
+/// compacted is refused and moves no money.
 /// </summary>
 public sealed class XiDachCompactionTests(PostgresFixture fixture)
 {
@@ -30,21 +32,32 @@ public sealed class XiDachCompactionTests(PostgresFixture fixture)
         var lease = await xiDach.LeaseAsync(cancellationToken: Ct);
         var table = await xiDach.PublicTableAsync(cancellationToken: Ct);
 
+        // The compacted rounds' bets are kept as the client sent them, under their command ids, to be sent again once compacted.
+        var bets = new List<XiDachBetOrder>();
+        async Task BetKeptAsync(long round, long at, TestPlayer player, params BetAsk[] asks)
+        {
+            var order = new XiDachBetOrder(round, at, player.Id, player.LoginId, Command(), asks);
+            Assert.Equal(XiDachAnswer.Done, await xiDach.Store.PlaceBetsAsync(order, Ct));
+            bets.Add(order);
+        }
+
         // Three players, a draw and three stands (moves), a pair, the dealer's pair and a cross bet: settled.
         var a = await xiDach.SeatedAsync(table, 100_000, Ct);
         var b = await xiDach.SeatedAsync(table, 100_000, Ct);
         var c = await xiDach.SeatedAsync(table, 100_000, Ct);
         var played = await xiDach.BettingAsync(lease, table, Ct);
-        await xiDach.BetAsync(played, table, a, Command(), MainBet(10_000), PlayerPair(1_000), DealerPair(1_000));
-        await xiDach.BetAsync(played, table, b, Command(), MainBet(20_000));
-        await xiDach.BetAsync(played, table, c, Command(), MainBet(5_000), Cross(a, 2_000));
+        await BetKeptAsync(played, table, a, MainBet(10_000), PlayerPair(1_000), DealerPair(1_000));
+        await BetKeptAsync(played, table, b, MainBet(20_000));
+        await BetKeptAsync(played, table, c, MainBet(5_000), Cross(a, 2_000));
         var deck = new ScriptedDeck("8B", "MH", "9C", "9B", "8C", "7R", "5H", "6R", "2C", "4H");
         await xiDach.DealAsync(lease, played, deck, Ct);
         await xiDach.DrawingAsync(played, Ct);
-        Assert.Equal(XiDachAnswer.Done, await xiDach.Store.DrawAsync(played, c.Id, 0, Command(), deck, Ct));
-        foreach (var player in new[] { a, b, c })
+        var draw = Command();
+        Assert.Equal(XiDachAnswer.Done, await xiDach.Store.DrawAsync(played, c.Id, 0, draw, deck, Ct));
+        var stands = new[] { a, b, c }.Select(player => (Player: player, Command: Command())).ToArray();
+        foreach (var (player, command) in stands)
         {
-            Assert.Equal(XiDachAnswer.Done, await xiDach.Store.StandAsync(played, player.Id, Command(), Ct));
+            Assert.Equal(XiDachAnswer.Done, await xiDach.Store.StandAsync(played, player.Id, command, Ct));
         }
 
         await xiDach.PlanAsync(lease, played, deck, Ct);
@@ -56,8 +69,8 @@ public sealed class XiDachCompactionTests(PostgresFixture fixture)
         var shortOne = await xiDach.SeatedAsync(table, 25_000, Ct);
         var rich = await xiDach.SeatedAsync(table, 100_000, Ct);
         var doubled = await xiDach.BettingAsync(lease, table, Ct);
-        await xiDach.BetAsync(doubled, table, shortOne, Command(), MainBet(10_000));
-        await xiDach.BetAsync(doubled, table, rich, Command(), MainBet(10_000), DealerPair(1_000));
+        await BetKeptAsync(doubled, table, shortOne, MainBet(10_000));
+        await BetKeptAsync(doubled, table, rich, MainBet(10_000), DealerPair(1_000));
         await db.Ledger.PostAsync(
             LedgerCommand.Create(IdempotencyKey.From("test:xidach:compaction:spent"), TransactionKind.Transfer, [new Posting(shortOne.Main, -12_000), new Posting(a.Main, 12_000)]),
             Ct);
@@ -70,7 +83,7 @@ public sealed class XiDachCompactionTests(PostgresFixture fixture)
 
         // A refunded round, then one nobody staked.
         var voided = await xiDach.BettingAsync(lease, table, Ct);
-        await xiDach.BetAsync(voided, table, rich, Command(), MainBet(5_000));
+        await BetKeptAsync(voided, table, rich, MainBet(5_000));
         Assert.True(await xiDach.Store.VoidAsync(lease, voided, Ct));
         await xiDach.ShiftAsync(voided, TimeSpan.FromMinutes(5), Ct);
         var empty = await xiDach.BettingAsync(lease, table, Ct);
@@ -142,5 +155,41 @@ public sealed class XiDachCompactionTests(PostgresFixture fixture)
             SELECT count(*) FROM ledger.account WHERE kind = {(short)AccountKind.XiDachRoundEscrow} AND owner_id = {newest}
             """)));
         Assert.Empty(CompactionWorld.BooksViolations(await world.Reconciler().RunAsync(Ct)));
+
+        // Every request the store took for the compacted rounds, sent again exactly: the bets under the client's command ids
+        // (xd:bet:{round}:{player}:{command}), the draw and the stands under theirs, the guest's move, the settlements (xd:settle:{round})
+        // and the void (xd:void:{round}). The keys and the moves' record went with their rounds: each is refused on its round being gone.
+        var transactions = await world.TransactionsAsync();
+        var written = await world.WrittenAccountsAsync();
+        Assert.Equal(6, bets.Count);
+        foreach (var bet in bets)
+        {
+            Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.WrongPhase), await xiDach.Store.PlaceBetsAsync(bet, Ct));
+        }
+
+        Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.WrongPhase), await xiDach.Store.DrawAsync(played, c.Id, 0, draw, new ScriptedDeck(), Ct));
+        foreach (var (player, command) in stands)
+        {
+            Assert.Equal(XiDachAnswer.Refused(XiDachRefusal.WrongPhase), await xiDach.Store.StandAsync(played, player.Id, command, Ct));
+        }
+
+        Assert.Equal(XiDachGuestAct.None, await xiDach.Store.GuestMoveAsync(lease, guested, guest, new ScriptedDeck(), Ct));
+        foreach (var round in new[] { played, doubled, guested })
+        {
+            Assert.False(await xiDach.Store.SettleAsync(lease, round, Ct));
+        }
+
+        Assert.False(await xiDach.Store.VoidAsync(lease, voided, Ct));
+
+        Assert.Equal(transactions, await world.TransactionsAsync());
+        Assert.Equal(balances, await world.BalancesAsync());
+        Assert.Equal(written, await world.WrittenAccountsAsync());
+        // The only trace: the empty escrow each round's bets open before their transaction is refused — told, not a fault of the books
+        // (the next run sweeps it).
+        var report = await world.Reconciler().RunAsync(Ct);
+        Assert.Empty(CompactionWorld.BooksViolations(report));
+        Assert.Equal(
+            new[] { played, doubled, voided }.Order(),
+            report.Notices.Where(n => n.Detail.Contains("was opened again by a request sent after it", StringComparison.Ordinal)).Select(n => n.Subject!.Value).Order());
     }
 }

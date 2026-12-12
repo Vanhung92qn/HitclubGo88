@@ -400,6 +400,13 @@ public sealed partial class Cc30SlotSessionStore(
             await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
+        // The session's id was drawn before the transaction and kept by the seat for the command: one the compaction reached is this
+        // paid spin asked again after its session, rows and key were compacted — its steps gone, only this says it was played.
+        if (await context.CompactionReachedAsync(new LedgerReference(LedgerReferenceKind.Cc30SlotSession, order.SessionId), cancellationToken).ConfigureAwait(false))
+        {
+            throw new RefusedException(Cc30SlotRefusal.Compacted);
+        }
+
         await WriteCarryAsync(context.CreateCommand, order.PlayerId, order.GameId, bet.BetLevel, step, cancellationToken).ConfigureAwait(false);
         await InsertStepAsync(
                 context.CreateCommand,

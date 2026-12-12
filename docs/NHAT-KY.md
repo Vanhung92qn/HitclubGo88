@@ -3,6 +3,89 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-12 — Chống trùng sau khi P7b xoá khoá (B5): ba lỗ slot, hai cặp game chung khoá, bài gửi lại cho đủ 24 loại
+
+- **Việc:** B5 của kế hoạch nâng vận hành. Chủ duyệt kế hoạch, rồi chọn "Sửa cả hai trong B5" (12/12): vá ba lỗ trong cùng giao dịch,
+  không bia mộ; Baccarat đổi tiền tố khoá sang `bac:`. Soát mọi chỗ `IdempotencyKey.From` (90 chỗ) theo câu hỏi của THIET-KE-P7B §3: P7b
+  xoá giao dịch của ván cũ hơn 30 ngày ⇒ xoá luôn khoá chống trùng; một lệnh gửi lại sau đó có ghi tiền lần hai không?
+- **Tệp:**
+  - `Ledger/LedgerTransactionContext.cs`: `CompactionReachedAsync` (+ `CompactionReachedSql`);
+  - `Games/Slots/SlotSpinStore.cs`, `SlotGambleStore.cs`, `Cc30/Cc30SlotSessionStore.cs`, `Cc30/Cc30SlotRecords.cs`: gọi chốt ngay sau
+    lần chèn dòng mới; lời từ chối `Compacted` mới ở cả ba enum;
+  - `Games/Baccarat/BaccaratRoundStore.cs`: `bac:settle|void:{ván}`, `bac:bet:…`;
+  - `Games/XiDach/XiDachRoundStore.Play.cs`: `xidach:settle|void:{ván}` (cược giữ `xd:bet:`);
+  - `Persistence/Sql/V558_compaction_batch_reach.sql` + migration `20261211120000_CompactionBatchReach`: một chỉ mục;
+  - test: xem dưới; `LiveMigrationTests` thêm V558 vào sáu danh sách migration;
+  - tài liệu: `THIET-KE-P7B.md` §3 viết lại (ba cách chặn, bảng đủ 24 loại và bàn bài, ba lỗ, hai cặp khoá, khoá không bao giờ bị
+    quên); `THIET-KE-BACCARAT.md`, `THIET-KE-XI-HOANG-GIA.md` (khoá mới); `CLAUDE.md` hai dòng bảng thuật ngữ.
+- **Nghiệp vụ đổi:**
+  - Ba lệnh có mã rút TRƯỚC giao dịch và khoá đặt theo lệnh — lượt quay slot (`sl:spin:{RequestId}`, RK 15), lượt lật X2 đầu
+    (`sl:x2:start:{id}`, RK 19), lượt quay trả tiền cc30 (`cc30slot:{phiên}:1`, RK 25). Gửi lại sau khi P7b đã nén dòng và giao dịch của
+    chúng: khoá trống, khoá duy nhất của dòng cũng trống ⇒ lệnh được chơi lần hai dưới mã cũ (trừ cược lần nữa, rút kết quả mới). Không in
+    tiền, nhưng là một lần chơi không ai yêu cầu — phạm quy tắc 3. Chỉ đăng nhập hết hạn chặn được, do tình cờ (đăng nhập sống 30 ngày, đúng
+    bằng P7b chờ; đăng nhập bot không bao giờ hết, V018). Giờ: lô P7b cùng loại có `last_round_id ≥ mã` ⇒ từ chối, cả giao dịch lùi.
+  - Hai cặp game chung khoá quyết toán/huỷ: Bầu Cua ↔ Baccarat (`bc:`), Xóc Đĩa ↔ Xì Dách (`xd:`). Mã ván mỗi game một sequence ⇒ ván N
+    của game đến sau gặp khoá của game đến trước, ý định khác ⇒ `IdempotencyConflictException`, ván không bao giờ quyết toán được.
+  - Trên dây không gì đổi: các switch lời từ chối đều có nhánh mặc định (slot: "hệ thống bận"; X2: "không có gì để gấp đôi"; cc30: lỗi hệ
+    thống; bot slot: ghi log `SpinRefused`).
+- **Khác kế hoạch / khác lựa chọn đã duyệt:**
+  - Lựa chọn duyệt ghi "Không cần migration". Thêm MỘT migration chỉ mục (V558, `ix_compaction_batch_kind_last`): câu đọc chạy ở mọi lượt
+    quay slot (cả bot), bảng lô trên prod có 633 dòng (360 kB) ngày 12/12 và thêm ~24 dòng mỗi đêm. Lấy khoá tư vấn COMPACT1 như V509, V555,
+    V557 ⇒ deploy ngoài 04:30–05:00 VN.
+  - Cặp Xóc Đĩa ↔ Xì Dách không có trong lựa chọn đã duyệt (lần soát đầu kết luận nhầm là không có cặp nào khác): sửa đúng như Baccarat vì
+    cùng loại lỗi — báo chủ và lead.
+- **Số đo trên prod (12/12, chỉ đọc):**
+  - lô P7b theo loại — 15: 25 lô (`last_round_id` lớn nhất 45.661), 19: 1, 25: 2;
+  - chưa ván nào bị va khoá: 0 ván ở cả bốn chiều (ván game này có khoá quyết toán/huỷ của game kia);
+  - khoá cũ Baccarat (`bc:`) trên mã ván lớn nhất của Bầu Cua, khoá cũ Xì Dách (`xd:`) trên mã lớn nhất của Xóc Đĩa — chỗ Bầu Cua, Xóc
+    Đĩa (giữ tiền tố) còn có thể va sau deploy: 0 và 0;
+  - không ván nào kẹt: Baccarat 1 ván mở (69.145), 48.416 đã quyết toán; Bầu Cua 162.888 đã quyết toán, 2 đã huỷ; Xì Dách 1 ván mở
+    (168.952), 4 đã quyết toán, 143.622 trống (đóng cược không ai cược); Xóc Đĩa 10 mở, 820.224 đã quyết toán, 10 đã huỷ.
+- **Kiểm bằng hiện vật** (pg-test cổng 55433, `PLATFORM_REQUIRE_DATABASE=1`, mọi lần `skipped: 0`):
+  - Bài mới hay mở rộng — mỗi bài nén ván, rồi gửi lại đúng các lệnh cũ (cùng khoá lô, mã yêu cầu, mã lệnh) và đòi số giao dịch, số dư,
+    ký quỹ (hay mọi tài khoản đã ghi) không đổi, đối soát không vi phạm, đúng tập ván có thông báo ký quỹ rỗng:
+    - chốt B5, 4 bài: `SlotCompactionTests.A_spin_asked_again_after_its_compaction_is_refused_and_moves_no_money`,
+      `BigSlotCompactionTests.A_first_pick_asked_again_with_its_aim_after_its_gamble_was_compacted_is_refused`,
+      `Cc30SlotCompactionTests.A_paid_spin_asked_again_after_its_session_was_compacted_is_refused`,
+      `LedgerCompactionTests.A_spin_asked_again_while_its_compaction_commits_is_refused` (gửi lại trong lúc lô nén đang commit);
+    - hai cặp khoá, 2 bài: `BaccaratRoundStoreTests.A_round_settles_whatever_Bau_Cua_round_has_its_id`,
+      `XiDachRoundStoreTests.A_round_settles_whatever_Xoc_Dia_round_has_its_id` (đặt sequence của game sau đúng vào mã ván đã quyết toán
+      của game trước);
+    - gửi lại cho từng loại: `LedgerCompactionTests.A_request_sent_again_for_a_compacted_round_moves_no_money` thêm lần huỷ bàn bài
+      (`NoSuchRound`); 18 bài nén theo game nay gửi lại mọi lệnh có tiền — Xóc Đĩa (2), Bầu Cua (2), Rồng Hổ, Baccarat, Kỳ Lân, Roulette,
+      Aviator, Keno, Xèng, Live, Blackjack, Xì Dách, Chắn, Cờ Úp, Bắn Cá và `SunRongCompactionTests` mới (trước B5 không bài nào nén Sun
+      Rồng). Lô Đề, Trên Dưới và bàn bài theo bàn đã có bài gửi lại từ trước. `CompactionWorld.WrittenAccountsAsync` mới: ảnh chụp
+      `id:số dư:số bút toán` của mọi tài khoản đã ghi (ảnh chụp số dư cũ bỏ qua ký quỹ).
+  - Ba agent viết các bài gửi lại theo nhóm game, mỗi agent một worktree, tự đột biến bài của mình (bỏ ảnh chụp ký quỹ, đổi số giao dịch
+    ⇒ đỏ). Không agent nào tìm ra lỗ mới. Bản vá của cả ba gộp vào nhánh và chạy lại ở lượt cuối.
+  - Lượt cuối: build `--no-incremental` 0 cảnh báo 0 lỗi, rồi 26 bài (4 chốt + 2 khoá + 2 bài `LedgerCompactionTests` + 18 bài theo game):
+    26 xanh, skipped 0. Cả solution `Platform.slnx` build 0 cảnh báo 0 lỗi; `Platform.Architecture.Tests` 83/83; 5 bài migration sống
+    của `LiveMigrationTests` 5/5.
+  - Đột biến (build `--no-incremental`, khôi phục bằng ghi tệp mới, chạy lại xanh):
+    1. chốt luôn sai (`… >= $2 AND false`): 4 bài chặn đỏ "Expected: Compacted, Actual: null";
+    2. `>=` → `>`: 4 bài đỏ như trên (lô của mỗi bài kết đúng ở mã gửi lại);
+    3. Baccarat trả `bc:`: đỏ `IdempotencyConflictException 'bc:settle:1'`;
+    4. Xì Dách trả `xd:settle:`: đỏ `IdempotencyConflictException 'xd:settle:1'`.
+- **Soát đối kháng** (một agent, đưa mã chứ không đưa kết luận): đua với lượt nén, từ chối nhầm lệnh mới, đường khác của X2 và cc30, đổi
+  tiền tố lúc deploy, V558, ánh xạ lời từ chối — sạch. Khoảng hở nó nêu cho sau deploy (Bầu Cua, Xóc Đĩa gặp khoá cũ của Baccarat, Xì
+  Dách ở mã chúng chưa tới) đã đo trên prod: 0 (mục số đo ở trên).
+- **Cạm bẫy và đánh đổi:**
+  - Chốt đọc SAU lần chèn, không trước: dưới READ COMMITTED, lượt nén đang xoá dòng cùng khoá duy nhất làm lần chèn chờ nó commit; câu
+    đọc sau đó thấy lô vừa commit (bài đua với lô đang commit chứng minh).
+  - Chỉ lệnh TẠO được kiểm. Bước sau của phiên đang mở không đọc bảng lô, nên phiên mở lâu (cc30 chờ lượt miễn phí) không bao giờ bị từ chối.
+  - Khoá cược Xì Dách giữ nguyên: client gửi lại cùng `commandId` (`resendCount: 3`), lệnh gửi lại qua một lần deploy phải gặp lại đúng khoá.
+    Đổi tiền tố quyết toán/huỷ lúc deploy an toàn vì chuyển trạng thái có điều kiện (đúng 1 dòng) cùng giao dịch.
+  - Bài DB không có biến `ConnectionStrings__PlatformTest` thì SKIPPED mà vẫn exit 0 — lần chạy đầu của B5 "xanh" 5 bài bị bỏ qua.
+  - Bình luận sai ở `LedgerCompactionTests` ("SunRongRoundStoreTests compacts its rounds" — không bài nào nén Sun Rồng): nay trỏ vào
+    `SunRongCompactionTests` mới.
+  - Mở phiên Bắn Cá sau khi phiên đã nén chỉ có đăng nhập chặn (`uq_banca_session_ticket` đi theo lô nén): thử tạm với đăng nhập còn
+    sống thì mở được phiên mới bằng tiền của chính người đó. Prod không tới được vì đăng nhập sống 30 ngày ≤ P7b chờ 30 ngày và vé do
+    server rút mỗi lần mở; không bia mộ (luật của B5). Bài Bắn Cá già hoá đăng nhập và đòi `LoginPolicy.LoginLifetime ≤
+    LedgerCompactor.DetailDays` — nâng tuổi đăng nhập là bài đỏ.
+  - Ngoài B5, chỉ báo (agent soát Chắn, Cờ Úp nêu, chưa kiểm): lệnh nước đi cũ có thể tới ván mới cùng bàn, cùng ghế; không liên quan
+    nén, không trực tiếp đi tiền.
+  - Deploy một lần, ngoài 04:30–05:00 VN (V558 lấy COMPACT1). V559 còn trống.
+
 ## 2026-12-12 — Lead: deploy B3 (V557) + B4 (log qua deploy) lên production
 
 - **Duyệt:** chủ "duyệt deploy" (12/12), rồi "duyệt" riêng cho dòng cron lưu log đêm.

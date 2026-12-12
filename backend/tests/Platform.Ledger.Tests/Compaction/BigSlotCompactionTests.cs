@@ -219,6 +219,52 @@ public sealed class BigSlotCompactionTests(PostgresFixture fixture)
         Assert.Empty(CompactionWorld.BooksViolations(await world.Reconciler().RunAsync(Ct)));
     }
 
+    /// <summary>
+    /// A first pick asked again with its aim once the compaction took its gamble (B5, THIET-KE-P7B §3): the aim keeps the gamble's
+    /// id and the win, the key (sl:x2:start:&lt;id&gt;) went with the gamble, and the win's spin - the game's newest - is kept, so the
+    /// row fits again under its old id: the win would be gambled a second time. The transaction sees that a batch of gambles reached
+    /// the id and refuses: nothing written. A new win is gambled.
+    /// </summary>
+    [Fact]
+    public async Task A_first_pick_asked_again_with_its_aim_after_its_gamble_was_compacted_is_refused()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CompactionWorld.PlayAsync(db);
+        var slots = await SlotWorld.CreateAsync(db, Ct);
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(BigSlotSession.Game, open: true, "the tests", "open for the tests", Ct));
+        var draws = new Draws();
+        var gambles = new SlotGambleStore(db.App, db.Ledger, TimeProvider.System, draws, SlotWorld.SignUpClosed, TimeSpan.Zero);
+        var a = await slots.Players.PlayerAsync(10_000_000, Ct);
+        var b = await slots.Players.PlayerAsync(10_000_000, Ct);
+
+        // As above: A's win is the game's newest spin, A's gamble of it is lost, and B's gamble comes after it.
+        await AcesAsync(slots, b);
+        await AcesAsync(slots, a);
+        var aim = await gambles.AimAsync(new SlotGambleOrder(await gambles.NextGambleIdAsync(Ct), a.Id, a.LoginId, BigSlotSession.Game), Ct);
+        draws.Lose();
+        Assert.False((await gambles.PickAsync(aim, Ct)).Picked!.Won);
+        Assert.NotNull((await gambles.PickAsync(new SlotGambleOrder(await gambles.NextGambleIdAsync(Ct), b.Id, b.LoginId, BigSlotSession.Game), Ct)).Picked);
+        Assert.NotNull(await gambles.CollectAsync(b.Id, BigSlotSession.Game, SlotGambleCollector.Player, Ct));
+        await world.AgeAsync(Forty);
+        var summary = await world.Compactor().RunAsync("the tests", dryRun: false, Ct);
+        Assert.True(summary.Verdict == CompactionVerdict.Done, summary.Refusal ?? string.Join("; ", summary.After?.FirstBooksViolations ?? []));
+        Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.slot_gamble WHERE id = {aim.Order.NewGambleId}"));
+        var balances = await world.BalancesAsync();
+        var transactions = await world.TransactionsAsync();
+
+        var again = await gambles.PickAsync(aim, Ct);
+
+        Assert.Equal(SlotGambleRefusal.Compacted, again.Refusal);
+        Assert.Equal(balances, await world.BalancesAsync());
+        Assert.Equal(transactions, await world.TransactionsAsync());
+        Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.slot_gamble"));
+        Assert.Empty(CompactionWorld.BooksViolations(await world.Reconciler().RunAsync(Ct)));
+
+        // A new win, a new gamble: its id is past every one the compaction took.
+        await AcesAsync(slots, a);
+        Assert.NotNull((await gambles.PickAsync(new SlotGambleOrder(await gambles.NextGambleIdAsync(Ct), a.Id, a.LoginId, BigSlotSession.Game), Ct)).Picked);
+    }
+
     /// <summary>Five aces on line 0 at stake 100, ordered as an operator orders it: a win of 15,000; the spin's id.</summary>
     private static async Task<long> AcesAsync(SlotWorld slots, TestPlayer player)
     {

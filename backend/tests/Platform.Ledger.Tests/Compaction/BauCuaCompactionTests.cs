@@ -13,7 +13,8 @@ namespace Platform.Ledger.Tests.Compaction;
 /// Bầu Cua's rounds in the ledger compaction and the statistics (V022): over 30 days they go as Sicbo's do - whole, with
 /// their bets, gate totals, positions, every ledger transaction that names them and their escrow - and each game's newest
 /// is kept. Not one balance moves and not one player's lifetime changes by a coin: what a settled round staked and won,
-/// and what a voided one gave back, is in the statistics before the detail goes.
+/// and what a voided one gave back, is in the statistics before the detail goes. A request of a compacted round sent again
+/// after it - a bet batch under its own key, the close, the settlement, the freeze, the void - moves no money (THIET-KE-P7B §3).
 /// </summary>
 public sealed class BauCuaCompactionTests(PostgresFixture fixture)
 {
@@ -34,13 +35,14 @@ public sealed class BauCuaCompactionTests(PostgresFixture fixture)
         var b = await bauCua.Players.PlayerAsync(100_000, Ct);
 
         // A settled round (a wins on deer, b loses), a voided one (both stakes back), and the newest, settled: kept.
-        var settled = await PlaySettledAsync(bauCua, lease, a, b);
+        var (settled, settledBets) = await PlaySettledAsync(bauCua, lease, a, b);
         var voided = await bauCua.BettingAsync(lease, DeerDeerCrab, Ct);
-        await bauCua.BetAsync(voided.Id, Ct, BauCuaWorld.Request(a, 1, ((int)Animal.Fish, 4_000)), BauCuaWorld.Request(b, 1, ((int)Animal.Crab, 6_000)));
+        var voidedBets = BauCuaWorld.Batch(voided.Id, BauCuaWorld.Request(a, 1, ((int)Animal.Fish, 4_000)), BauCuaWorld.Request(b, 1, ((int)Animal.Crab, 6_000)));
+        await bauCua.Store.PostBetBatchAsync(voidedBets, GateLimits.Default, Ct);
         Assert.True(await bauCua.Store.FreezeForVoidAsync(lease, voided.Id, Ct));
         Assert.True(await bauCua.Store.VoidAsync(lease, voided.Id, Ct));
         await bauCua.ShiftAsync(voided.Id, TimeSpan.FromSeconds(40), Ct);
-        var newest = await PlaySettledAsync(bauCua, lease, a, b);
+        var (newest, _) = await PlaySettledAsync(bauCua, lease, a, b);
 
         var balances = await world.BalancesAsync();
         var lifetimes = await world.LifetimesAsync();
@@ -68,6 +70,30 @@ public sealed class BauCuaCompactionTests(PostgresFixture fixture)
             SELECT count(*) FROM ledger.account WHERE kind = {(short)AccountKind.BauCuaRoundEscrow} AND owner_id IN ({settled.Id}, {voided.Id})
             """)));
         Assert.Empty(CompactionWorld.BooksViolations(await world.Reconciler().RunAsync(Ct)));
+
+        // Every request the store took for the two compacted rounds, sent again as it was - each batch under its own key, which
+        // went with its round: still no coin moves. A batch reads its round before anything (EnsureOwnRoundAsync), so not even
+        // an escrow is opened again.
+        var transactions = await world.TransactionsAsync();
+        var escrowsSql = string.Create(CultureInfo.InvariantCulture, $"""
+            SELECT coalesce(string_agg(owner_id || ' ' || balance, ',' ORDER BY owner_id), '') FROM ledger.account WHERE kind = {(short)AccountKind.BauCuaRoundEscrow}
+            """);
+        var escrows = await db.ScalarAsync<string>(escrowsSql);
+        Assert.Equal(string.Create(CultureInfo.InvariantCulture, $"{newest.Id} 0"), escrows);
+        foreach (var bets in new[] { settledBets, voidedBets })
+        {
+            var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => bauCua.Store.PostBetBatchAsync(bets, GateLimits.Default, Ct));
+            Assert.Contains("does not exist", refused.Message, StringComparison.Ordinal);
+        }
+
+        Assert.False(await bauCua.Store.CloseAsync(lease, settled.Id, Ct));
+        Assert.False(await bauCua.Store.SettleAsync(lease, settled.Id, Ct));
+        Assert.False(await bauCua.Store.FreezeForVoidAsync(lease, voided.Id, Ct));
+        Assert.False(await bauCua.Store.VoidAsync(lease, voided.Id, Ct));
+        Assert.Equal(transactions, await world.TransactionsAsync());
+        Assert.Equal(balances, await world.BalancesAsync());
+        Assert.Equal(escrows, await db.ScalarAsync<string>(escrowsSql));
+        Assert.Empty(CompactionWorld.BooksViolations(await world.Reconciler().RunAsync(Ct)));
     }
 
     /// <summary>
@@ -87,10 +113,10 @@ public sealed class BauCuaCompactionTests(PostgresFixture fixture)
         var a = await locThu.Players.PlayerAsync(100_000, Ct);
         var b = await locThu.Players.PlayerAsync(100_000, Ct);
 
-        var old16 = await PlaySettledAsync(locThu, lease16, a, b);
-        var old12 = await PlaySettledAsync(classic, lease12, a, b);
-        var newest16 = await PlaySettledAsync(locThu, lease16, a, b);
-        var newest12 = await PlaySettledAsync(classic, lease12, a, b);
+        var (old16, _) = await PlaySettledAsync(locThu, lease16, a, b);
+        var (old12, _) = await PlaySettledAsync(classic, lease12, a, b);
+        var (newest16, _) = await PlaySettledAsync(locThu, lease16, a, b);
+        var (newest12, _) = await PlaySettledAsync(classic, lease12, a, b);
         Assert.True(old16.Id < old12.Id && old12.Id < newest16.Id && newest16.Id < newest12.Id);
 
         var balances = await world.BalancesAsync();
@@ -122,16 +148,20 @@ public sealed class BauCuaCompactionTests(PostgresFixture fixture)
         Assert.Empty(CompactionWorld.BooksViolations(await world.Reconciler().RunAsync(Ct)));
     }
 
-    /// <summary>One round played to its settlement: a stakes on deer (two of the three dice: x3 back), b on crab.</summary>
-    private static async Task<BauCuaRoundRecord> PlaySettledAsync(BauCuaWorld world, BauCuaLease lease, TestPlayer a, TestPlayer b)
+    /// <summary>
+    /// One round played to its settlement: a stakes on deer (two of the three dice: x3 back), b on crab; with the batch its bets
+    /// came in, the very one to send again.
+    /// </summary>
+    private static async Task<(BauCuaRoundRecord Round, BauCuaBetBatch Bets)> PlaySettledAsync(BauCuaWorld world, BauCuaLease lease, TestPlayer a, TestPlayer b)
     {
         var round = await world.BettingAsync(lease, DeerDeerCrab, Ct);
-        await world.BetAsync(round.Id, Ct, BauCuaWorld.Request(a, 1, ((int)Animal.Deer, 5_000)), BauCuaWorld.Request(b, 1, ((int)Animal.Gourd, 3_000)));
+        var bets = BauCuaWorld.Batch(round.Id, BauCuaWorld.Request(a, 1, ((int)Animal.Deer, 5_000)), BauCuaWorld.Request(b, 1, ((int)Animal.Gourd, 3_000)));
+        await world.Store.PostBetBatchAsync(bets, GateLimits.Default, Ct);
         await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(22), Ct);
         Assert.True(await world.Store.CloseAsync(lease, round.Id, Ct));
         await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(10), Ct);
         Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
         await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(10), Ct);
-        return round;
+        return (round, bets);
     }
 }

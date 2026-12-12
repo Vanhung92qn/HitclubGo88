@@ -11,7 +11,8 @@ namespace Platform.Ledger.Tests.Compaction;
 /// <summary>
 /// Cờ Úp's rounds in the ledger compaction and the statistics (V331): over 30 days they go whole — with their moves, every ledger
 /// transaction that names them and their escrow — and the game's newest is kept. Not one balance moves and not one player's lifetime
-/// changes by a coin. The empty escrow a refused start leaves (opened before its transaction, the round never written) is swept.
+/// changes by a coin. The empty escrow a refused start leaves (opened before its transaction, the round never written) is swept. A request sent
+/// again after its round was compacted is refused and moves no money.
 /// </summary>
 public sealed class CoUpCompactionTests(PostgresFixture fixture)
 {
@@ -41,6 +42,7 @@ public sealed class CoUpCompactionTests(PostgresFixture fixture)
         Assert.True((await coup.Store.ResignAsync(resigner.Id, Ct)).Done);
         Assert.True(await coup.Store.SettleAsync(lease, newest, Ct));
 
+        var played = await MovesAsync(db, mated, voided);
         var balances = await world.BalancesAsync();
         var lifetimes = await world.LifetimesAsync();
         // The statistics count Cờ Úp: game 402's rounds of the mated round's players and of the voided one's.
@@ -71,6 +73,45 @@ public sealed class CoUpCompactionTests(PostgresFixture fixture)
             SELECT count(*) FROM ledger.account WHERE kind = {(short)AccountKind.CoUpRoundEscrow} AND owner_id IN ({mated}, {voided})
             """)));
         Assert.Empty(CompactionWorld.BooksViolations(await world.Reconciler().RunAsync(Ct)));
+
+        // Every request that names a compacted round, sent again exactly: each move by its player under the client's command id, the
+        // settlement (coup:settle:{round}) and the void (coup:void:{round}) — each finds no round in play, and moves nothing. The start is
+        // not among them: it draws its round's id inside the call (coup:start:{round}), so the same start again is a new round, rightly,
+        // not a duplicate.
+        var transactions = await world.TransactionsAsync();
+        var written = await world.WrittenAccountsAsync();
+        Assert.Equal(game.Moves.Count + 1, played.Count);
+        foreach (var (player, command, move) in played)
+        {
+            Assert.Equal(CoUpAnswer.Refused(CoUpRefusal.WrongPhase), await coup.Store.PlayAsync(player, move, command, Ct));
+        }
+
+        Assert.False(await coup.Store.SettleAsync(lease, mated, Ct));
+        Assert.False(await coup.Store.VoidAsync(voided, Ct));
+
+        Assert.Equal(transactions, await world.TransactionsAsync());
+        Assert.Equal(balances, await world.BalancesAsync());
+        Assert.Equal(written, await world.WrittenAccountsAsync());
+        // Not even an empty escrow: the settlement and the void read their round before they open an account, and a move moves no money.
+        var report = await world.Reconciler().RunAsync(Ct);
+        Assert.Empty(CompactionWorld.BooksViolations(report));
+        Assert.DoesNotContain(report.Notices, n => n.Detail.Contains("was opened again by a request sent after it", StringComparison.Ordinal));
+    }
+
+    /// <summary>The rounds' moves as the store took them: the player, the command id, the move.</summary>
+    private static async Task<List<(long Player, string Command, Move Move)>> MovesAsync(TestDatabase db, params long[] rounds)
+    {
+        var moves = new List<(long, string, Move)>();
+        await using var command = db.Admin.CreateCommand(string.Create(CultureInfo.InvariantCulture, $"""
+            SELECT player_id, command_id, from_sq, to_sq FROM game.coup_move WHERE round_id IN ({string.Join(", ", rounds)}) ORDER BY round_id, ply
+            """));
+        await using var reader = await command.ExecuteReaderAsync(Ct);
+        while (await reader.ReadAsync(Ct))
+        {
+            moves.Add((reader.GetInt64(0), reader.GetString(1), new Move(reader.GetInt16(2), reader.GetInt16(3))));
+        }
+
+        return moves;
     }
 
     /// <summary>

@@ -1,9 +1,11 @@
+using System.Globalization;
 using Games.XiDach;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.XiDach;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.TaiXiu;
 using static Platform.Ledger.Tests.XiDach.XiDachWorld;
+using XocDiaWorld = Platform.Ledger.Tests.XocDia.XocDiaWorld;
 
 namespace Platform.Ledger.Tests.XiDach;
 
@@ -580,6 +582,55 @@ public sealed class XiDachRoundStoreTests(PostgresFixture fixture)
         Assert.False(hand.AutoDrawn);
         await world.SettleAsync(lease, round, Ct);
         Assert.Equal(95_000, await world.BalanceAsync(a.Main, Ct));
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------------
+    // Keys
+    // ---------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Round N of Xì Dách settles whatever Xóc Đĩa's round N did (B5, THIET-KE-P7B §3): two sequences hand out the same ids, and
+    /// Xì Dách's settlement and void keys were once Xóc Đĩa's ("xd:settle:N") — the second round to settle met the first's key with
+    /// another intent, a conflict, and could never settle. Xì Dách's are its own ("xidach:").
+    /// </summary>
+    [Fact]
+    public async Task A_round_settles_whatever_Xoc_Dia_round_has_its_id()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var xocDia = await XocDiaWorld.CreateAsync(db, Ct);
+        var xocDiaLease = await xocDia.LeaseAsync(cancellationToken: Ct);
+        var other = await xocDia.Players.PlayerAsync(100_000, Ct);
+        var world = await CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var table = await world.PublicTableAsync(cancellationToken: Ct);
+        var player = await world.SeatedAsync(table, 100_000, Ct);
+
+        // Four red: Chẵn (gate 2) wins 1.98x.
+        var xocDiaRound = await xocDia.BettingAsync(xocDiaLease, XocDiaWorld.HoangKimLong, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct);
+        await xocDia.BetAsync(xocDiaRound.Id, Ct, XocDiaWorld.Request(other, (2, 10_000)));
+        await xocDia.ShiftAsync(xocDiaRound.Id, TimeSpan.FromSeconds(25), Ct);
+        Assert.True(await xocDia.Store.CloseAsync(xocDiaLease, xocDiaRound.Id, Ct));
+        Assert.True(await xocDia.Store.SettleAsync(xocDiaLease, xocDiaRound.Id, Ct));
+
+        // Xì Dách's next round takes the same id.
+        await using (var restart = db.Admin.CreateCommand(string.Create(CultureInfo.InvariantCulture, $"ALTER TABLE game.xidach_round ALTER COLUMN id RESTART WITH {xocDiaRound.Id}")))
+        {
+            await restart.ExecuteNonQueryAsync(Ct);
+        }
+
+        var round = await world.BettingAsync(lease, table, Ct);
+        Assert.Equal(xocDiaRound.Id, round);
+        await world.BetAsync(round, table, player, "c", MainBet(10_000));
+        var deck = new ScriptedDeck("9C", "9B", "7R", "6R", "2H");
+        await world.DealAsync(lease, round, deck, Ct);
+        await world.ShiftAsync(round, TimeSpan.FromMinutes(1), Ct);
+        Assert.True(await world.Store.PlanAsync(lease, round, deck, Ct));
+        await world.SettleAsync(lease, round, Ct);
+
+        // 16 against the dealer's 9 6 2 (17): lost once; Xóc Đĩa's Chẵn paid 19,800 for 10,000.
+        Assert.Equal(90_000, await world.BalanceAsync(player.Main, Ct));
+        Assert.Equal(1, await world.TransactionsAsync(round, TransactionKind.Settle));
+        Assert.Equal(100_000 - 10_000 + 19_800, await xocDia.BalanceAsync(other.Main, Ct));
     }
 
     // ---------------------------------------------------------------------------------------------------------------------

@@ -511,7 +511,9 @@ public sealed class BaccaratRoundStore(NpgsqlDataSource dataSource, PostgresLedg
         }
 
         var round = roundId.ToString(CultureInfo.InvariantCulture);
-        var key = IdempotencyKey.From($"bc:{(settle ? "settle" : "void")}:{round}");
+        // "bac:", never "bc:": that is Bầu Cua's, whose round ids run in a sequence of their own — round N of both games once named
+        // the same key, and the second to settle or void met the first's (docs/THIET-KE-P7B.md §3, B5).
+        var key = IdempotencyKey.From($"bac:{(settle ? "settle" : "void")}:{round}");
         var reference = new LedgerReference(LedgerReferenceKind.BaccaratRound, roundId);
         var intent = $"baccarat round {round} {(settle ? "settle" : "void")}";
 
@@ -684,7 +686,7 @@ public sealed class BaccaratRoundStore(NpgsqlDataSource dataSource, PostgresLedg
 
         var escrow = await ledger.EnsureAccountAsync(AccountKind.BaccaratRoundEscrow, batch.RoundId, cancellationToken).ConfigureAwait(false);
         var playerOfAccount = mains.ToDictionary(m => m.Value, m => m.Key);
-        var key = IdempotencyKey.From($"bc:bet:{batch.RoundId.ToString(CultureInfo.InvariantCulture)}:{batch.Key}");
+        var key = IdempotencyKey.From($"bac:bet:{batch.RoundId.ToString(CultureInfo.InvariantCulture)}:{batch.Key}");
         var now = time.GetUtcNow();
         BaccaratBetBatchOutcome? decided = null;
 

@@ -1,6 +1,10 @@
+using System.Globalization;
 using Games.Baccarat;
+using Animal = Games.BauCua.Animal;
+using Dice = Games.BauCua.Dice;
 using Npgsql;
 using Platform.Infrastructure.Games.Baccarat;
+using Platform.Ledger.Tests.BauCua;
 using Platform.Ledger.Tests.Infrastructure;
 
 namespace Platform.Ledger.Tests.Baccarat;
@@ -26,6 +30,46 @@ public sealed class BaccaratRoundStoreTests(PostgresFixture fixture)
     private static readonly Coup Sevens = BaccaratWorld.Deal("3h 4c", "2d 5s");
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    // ---- Keys ----
+
+    /// <summary>
+    /// Round N of Baccarat settles whatever Bầu Cua's round N did (B5, THIET-KE-P7B §3): two sequences hand out the same ids, and
+    /// Baccarat's keys were once Bầu Cua's ("bc:settle:N") — the second round to settle met the first's key with another intent, a
+    /// conflict, and could never settle. Baccarat's are its own ("bac:").
+    /// </summary>
+    [Fact]
+    public async Task A_round_settles_whatever_Bau_Cua_round_has_its_id()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var bauCua = await BauCuaWorld.CreateAsync(db, Ct);
+        var bauCuaLease = await bauCua.LeaseAsync(cancellationToken: Ct);
+        var world = await BaccaratWorld.CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var player = await world.Players.PlayerAsync(Funds, Ct);
+
+        var bauCuaRound = await bauCua.BettingAsync(bauCuaLease, new Dice(Animal.Deer, Animal.Deer, Animal.Crab), Ct);
+        await bauCua.BetAsync(bauCuaRound.Id, Ct, BauCuaWorld.Request(player, 1, ((int)Animal.Deer, 1_000)));
+        await bauCua.ShiftAsync(bauCuaRound.Id, TimeSpan.FromSeconds(22), Ct);
+        Assert.True(await bauCua.Store.CloseAsync(bauCuaLease, bauCuaRound.Id, Ct));
+        await bauCua.ShiftAsync(bauCuaRound.Id, TimeSpan.FromSeconds(10), Ct);
+        Assert.True(await bauCua.Store.SettleAsync(bauCuaLease, bauCuaRound.Id, Ct));
+
+        // Baccarat's next round takes the same id.
+        await using (var restart = db.Admin.CreateCommand(string.Create(CultureInfo.InvariantCulture, $"ALTER TABLE game.baccarat_round ALTER COLUMN id RESTART WITH {bauCuaRound.Id}")))
+        {
+            await restart.ExecuteNonQueryAsync(Ct);
+        }
+
+        var round = await world.BettingAsync(lease, PlayerNatural, Ct);
+        Assert.Equal(bauCuaRound.Id, round.Id);
+        await world.BetAsync(round.Id, Ct, BaccaratWorld.Request(player, 1, (Gate.Player, 2_000)));
+        await world.CloseAndSettleAsync(lease, round.Id, Ct);
+
+        // Bầu Cua: deer 1,000 back 3x; Baccarat: Player 2,000 back 2x.
+        Assert.Equal(Funds - 1_000 + 3_000 - 2_000 + 4_000, await world.BalanceAsync(player.Main, Ct));
+        Assert.Equal(0, await world.EscrowAsync(round.Id, Ct));
+    }
 
     // ---- Opening ----
 

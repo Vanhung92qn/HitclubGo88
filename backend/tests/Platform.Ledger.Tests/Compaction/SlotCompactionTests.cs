@@ -2,6 +2,7 @@ using System.Globalization;
 using Games.Slots.KimCuong;
 using Games.Slots.MiniPoker;
 using Platform.Core.Ledger;
+using Platform.Infrastructure.Games.Slots;
 using Platform.Infrastructure.Ledger.Compaction;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.Slots;
@@ -61,5 +62,39 @@ public sealed class SlotCompactionTests(PostgresFixture fixture)
             await db.ScalarAsync<string>("SELECT string_agg(id::text, ',' ORDER BY id) FROM game.slot_spin"));
         Assert.Equal(2L, await db.ScalarAsync<long>($"SELECT count(*) FROM ledger.transaction WHERE reference_kind = {LedgerReferenceKind.SlotSpin}"));
         Assert.Empty(CompactionWorld.BooksViolations(await world.Reconciler().RunAsync(Ct)));
+    }
+
+    /// <summary>
+    /// A spin's order asked again once the compaction took the spin (B5, THIET-KE-P7B §3): its key (sl:spin:&lt;request&gt;) and its
+    /// row's unique keys went with it, so the claim succeeds and the row fits again under its old id — the spin would be charged and
+    /// drawn a second time. The transaction sees that a batch of spins reached the id and refuses: nothing written. A new order spins.
+    /// </summary>
+    [Fact]
+    public async Task A_spin_asked_again_after_its_compaction_is_refused_and_moves_no_money()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CompactionWorld.PlayAsync(db);
+        var slots = await SlotWorld.CreateAsync(db, Ct);
+        var player = await slots.Players.PlayerAsync(10_000_000, Ct);
+        var first = await slots.SpinOrderAsync(player, MiniPokerMachine.Gid, 100, SlotWorld.OneLine, Ct);
+        Assert.NotNull((await slots.Store.SpinAsync(first, Ct)).Taken);
+        var newest = (await slots.SpinAsync(player, MiniPokerMachine.Gid, 100, SlotWorld.OneLine, Ct)).Taken!.SpinId;
+        await world.AgeAsync(Forty);
+        var summary = await world.Compactor().RunAsync("the tests", dryRun: false, Ct);
+        Assert.True(summary.Verdict == CompactionVerdict.Done, summary.Refusal ?? string.Join("; ", summary.After?.FirstBooksViolations ?? []));
+        Assert.Equal(newest, await db.ScalarAsync<long>("SELECT id FROM game.slot_spin"));
+        var balances = await world.BalancesAsync();
+        var transactions = await world.TransactionsAsync();
+
+        var again = await slots.Store.SpinAsync(first, Ct);
+
+        Assert.Equal(SlotSpinRefusal.Compacted, again.Refusal);
+        Assert.Equal(balances, await world.BalancesAsync());
+        Assert.Equal(transactions, await world.TransactionsAsync());
+        Assert.Equal(newest, await db.ScalarAsync<long>("SELECT id FROM game.slot_spin"));
+        Assert.Empty(CompactionWorld.BooksViolations(await world.Reconciler().RunAsync(Ct)));
+
+        // A new order's id is past every one the compaction took: it spins.
+        Assert.NotNull((await slots.SpinAsync(player, MiniPokerMachine.Gid, 100, SlotWorld.OneLine, Ct)).Taken);
     }
 }

@@ -13,7 +13,8 @@ namespace Platform.Ledger.Tests.Compaction;
 /// their bets, gate totals, positions, every ledger transaction that names them and their escrow - but the newest round of
 /// EACH ROOM is kept: four rooms play at once, each numbering its own rounds and opening its next from its own newest
 /// (XocDiaRoundStore.OpenAsync). A room whose newest round is older than every round of another room keeps it all the same.
-/// Not one balance moves and not one player's lifetime changes by a coin.
+/// Not one balance moves and not one player's lifetime changes by a coin. A request of a compacted round sent again after it -
+/// a bet batch under its own key, the close, the settlement, the freeze, the void - moves no money (THIET-KE-P7B §3).
 /// </summary>
 public sealed class XocDiaCompactionTests(PostgresFixture fixture)
 {
@@ -36,16 +37,17 @@ public sealed class XocDiaCompactionTests(PostgresFixture fixture)
         var b = await xocDia.Players.PlayerAsync(1_000_000, Ct);
 
         // Hỏa Chu Tước first: two settled rounds, the second its newest - older than every round of Hoàng Kim Long.
-        var chuTuocOld = await PlaySettledAsync(xocDia, lease, XocDiaWorld.HoaChuTuoc, a, b);
-        var chuTuocNewest = await PlaySettledAsync(xocDia, lease, XocDiaWorld.HoaChuTuoc, a, b);
+        var (chuTuocOld, chuTuocOldBets) = await PlaySettledAsync(xocDia, lease, XocDiaWorld.HoaChuTuoc, a, b);
+        var (chuTuocNewest, _) = await PlaySettledAsync(xocDia, lease, XocDiaWorld.HoaChuTuoc, a, b);
         // Then Hoàng Kim Long: a settled round, a voided one (every stake back), and its newest.
-        var kimLongSettled = await PlaySettledAsync(xocDia, lease, XocDiaWorld.HoangKimLong, a, b);
+        var (kimLongSettled, kimLongSettledBets) = await PlaySettledAsync(xocDia, lease, XocDiaWorld.HoangKimLong, a, b);
         var kimLongVoided = await xocDia.BettingAsync(lease, XocDiaWorld.HoangKimLong, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct);
-        await xocDia.BetAsync(kimLongVoided.Id, Ct, XocDiaWorld.Request(a, (Even, 4_000)), XocDiaWorld.Request(b, (Odd, 6_000)));
+        var kimLongVoidedBets = XocDiaWorld.Batch(kimLongVoided.Id, XocDiaWorld.Request(a, (Even, 4_000)), XocDiaWorld.Request(b, (Odd, 6_000)));
+        await xocDia.Store.PostBetBatchAsync(kimLongVoidedBets, Ct);
         Assert.True(await xocDia.Store.FreezeForVoidAsync(lease, kimLongVoided.Id, Ct));
         Assert.True(await xocDia.Store.VoidAsync(lease, kimLongVoided.Id, Ct));
         await xocDia.ShiftAsync(kimLongVoided.Id, TimeSpan.FromSeconds(120), Ct);
-        var kimLongNewest = await PlaySettledAsync(xocDia, lease, XocDiaWorld.HoangKimLong, a, b);
+        var (kimLongNewest, _) = await PlaySettledAsync(xocDia, lease, XocDiaWorld.HoangKimLong, a, b);
         Assert.True(chuTuocNewest.Id < kimLongSettled.Id);
 
         var balances = await world.BalancesAsync();
@@ -83,6 +85,40 @@ public sealed class XocDiaCompactionTests(PostgresFixture fixture)
         Assert.True(again.Verdict == CompactionVerdict.Done, again.Refusal ?? string.Join("; ", again.After?.FirstBooksViolations ?? []));
         Assert.Null(again.RunId);
         Assert.DoesNotContain(again.Compacted, kind => kind.Rounds > 0);
+
+        // Every request the store took for the three compacted rounds, sent again as it was - each batch under its own key, which
+        // went with its round: still no coin moves. Last, so that the second run above had nothing to sweep.
+        var transactions = await world.TransactionsAsync();
+        var keptEscrowsSql = string.Create(CultureInfo.InvariantCulture, $"""
+            SELECT coalesce(string_agg(owner_id || ' ' || balance, ',' ORDER BY owner_id), '') FROM ledger.account
+             WHERE kind = {(short)AccountKind.XocDiaRoundEscrow} AND owner_id NOT IN ({goneList})
+            """);
+        var keptEscrows = await db.ScalarAsync<string>(keptEscrowsSql);
+        Assert.Equal(string.Create(CultureInfo.InvariantCulture, $"{chuTuocNewest.Id} 0,{kimLongNewest.Id} 0"), keptEscrows);
+        foreach (var bets in new[] { chuTuocOldBets, kimLongSettledBets, kimLongVoidedBets })
+        {
+            var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => xocDia.Store.PostBetBatchAsync(bets, Ct));
+            Assert.Contains("does not exist", refused.Message, StringComparison.Ordinal);
+        }
+
+        foreach (var settled in new[] { chuTuocOld, kimLongSettled })
+        {
+            Assert.False(await xocDia.Store.CloseAsync(lease, settled.Id, Ct));
+            Assert.False(await xocDia.Store.SettleAsync(lease, settled.Id, Ct));
+        }
+
+        Assert.False(await xocDia.Store.FreezeForVoidAsync(lease, kimLongVoided.Id, Ct));
+        Assert.False(await xocDia.Store.VoidAsync(lease, kimLongVoided.Id, Ct));
+        Assert.Equal(transactions, await world.TransactionsAsync());
+        Assert.Equal(balances, await world.BalancesAsync());
+        Assert.Equal(keptEscrows, await db.ScalarAsync<string>(keptEscrowsSql));
+        // The only trace: the empty escrow each batch opened before its round was read (XocDiaRoundStore.PostBetBatchAsync ensures
+        // it first) - told, not a fault of the books; the next run sweeps it.
+        var report = await world.Reconciler().RunAsync(Ct);
+        Assert.Empty(CompactionWorld.BooksViolations(report));
+        Assert.Equal(
+            gone.Order(),
+            report.Notices.Where(n => n.Detail.Contains("was opened again by a request sent after it", StringComparison.Ordinal)).Select(n => n.Subject!.Value).Order());
     }
 
     /// <summary>
@@ -102,11 +138,11 @@ public sealed class XocDiaCompactionTests(PostgresFixture fixture)
         var a = await tuLinh.Players.PlayerAsync(1_000_000, Ct);
         var b = await tuLinh.Players.PlayerAsync(1_000_000, Ct);
 
-        var classicOld = await PlaySettledAsync(classic, classicLease, 0, a, b);
-        var classicNewest = await PlaySettledAsync(classic, classicLease, 0, a, b);
-        var tuLinhFirst = await PlaySettledAsync(tuLinh, tuLinhLease, 0, a, b);
-        var tuLinhSecond = await PlaySettledAsync(tuLinh, tuLinhLease, 0, a, b);
-        var tuLinhNewest = await PlaySettledAsync(tuLinh, tuLinhLease, 0, a, b);
+        var (classicOld, _) = await PlaySettledAsync(classic, classicLease, 0, a, b);
+        var (classicNewest, _) = await PlaySettledAsync(classic, classicLease, 0, a, b);
+        var (tuLinhFirst, _) = await PlaySettledAsync(tuLinh, tuLinhLease, 0, a, b);
+        var (tuLinhSecond, _) = await PlaySettledAsync(tuLinh, tuLinhLease, 0, a, b);
+        var (tuLinhNewest, _) = await PlaySettledAsync(tuLinh, tuLinhLease, 0, a, b);
         Assert.Equal((2L, 3L), (classicNewest.Gn, tuLinhNewest.Gn));
 
         var balances = await world.BalancesAsync();
@@ -133,15 +169,20 @@ public sealed class XocDiaCompactionTests(PostgresFixture fixture)
         Assert.DoesNotContain(again.Compacted, kind => kind.Rounds > 0);
     }
 
-    /// <summary>One round of <paramref name="room"/> played to its settlement (four red: a wins on 4 Đỏ and Chẵn, b loses on Lẻ).</summary>
-    private static async Task<XocDiaRoundRecord> PlaySettledAsync(XocDiaWorld world, XocDiaLease lease, short room, TestPlayer a, TestPlayer b)
+    /// <summary>
+    /// One round of <paramref name="room"/> played to its settlement (four red: a wins on 4 Đỏ and Chẵn, b loses on Lẻ); with the
+    /// batch its bets came in, the very one to send again.
+    /// </summary>
+    private static async Task<(XocDiaRoundRecord Round, XocDiaBetBatch Bets)> PlaySettledAsync(
+        XocDiaWorld world, XocDiaLease lease, short room, TestPlayer a, TestPlayer b)
     {
         var round = await world.BettingAsync(lease, room, XocDiaWorld.Draw(XocDiaWorld.CoinsWithWhiteCount(0)), Ct);
-        await world.BetAsync(round.Id, Ct, XocDiaWorld.Request(a, (FourRed, 1_000), (Even, 2_000)), XocDiaWorld.Request(b, (Odd, 3_000)));
+        var bets = XocDiaWorld.Batch(round.Id, XocDiaWorld.Request(a, (FourRed, 1_000), (Even, 2_000)), XocDiaWorld.Request(b, (Odd, 3_000)));
+        await world.Store.PostBetBatchAsync(bets, Ct);
         await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(25), Ct);
         Assert.True(await world.Store.CloseAsync(lease, round.Id, Ct));
         Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
         await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(120), Ct);
-        return round;
+        return (round, bets);
     }
 }

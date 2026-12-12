@@ -93,6 +93,47 @@ public sealed class Cc30SlotCompactionTests(PostgresFixture fixture)
         Assert.True(after[^1].Finished);
     }
 
+    /// <summary>
+    /// A paid spin asked again with its order once the compaction took its session (B5, THIET-KE-P7B §3) — as a seat keeps the
+    /// orders of its socket's last commands: its steps went with the session, so the command id finds nothing, and its key
+    /// (cc30slot:&lt;id&gt;:1) and its rows' unique keys went too — the session would open a second time under its old id, the bet
+    /// charged again. The transaction sees that a batch of sessions reached the id and refuses: nothing written. A new order plays.
+    /// </summary>
+    [Fact]
+    public async Task A_paid_spin_asked_again_after_its_session_was_compacted_is_refused()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CompactionWorld.PlayAsync(db);
+        var game = await Cc30SlotWorld.CreateAsync(db, Ct);
+        var player = await game.Players.PlayerAsync(Funds, Ct);
+        await game.OrderAsync(player, NaTraOrders.Nothing, null);
+        var first = await game.SpinOrderAsync(player, "55", Ct);
+        Assert.True((await game.Store.SpinAsync(first, Ct)).Played!.Finished);
+        var other = await game.Players.PlayerAsync(Funds, Ct);
+        await game.OrderAsync(other, NaTraOrders.Nothing, null);
+        var newest = await game.SpinAsync(other, "55", Ct);
+        await world.AgeAsync(TimeSpan.FromDays(40));
+        var summary = await world.Compactor().RunAsync("the tests", dryRun: false, Ct);
+        Assert.True(summary.Verdict == CompactionVerdict.Done, summary.Refusal ?? string.Join("; ", summary.After?.FirstBooksViolations ?? []));
+        Assert.Equal(newest.SessionId, await db.ScalarAsync<long>("SELECT id FROM game.cc30_slot_session"));
+        var balances = await world.BalancesAsync();
+        var transactions = await world.TransactionsAsync();
+        var pools = await PoolsAsync(db);
+
+        var again = await game.Store.SpinAsync(first, Ct);
+
+        Assert.Equal(Cc30SlotRefusal.Compacted, again.Refusal);
+        Assert.Equal(balances, await world.BalancesAsync());
+        Assert.Equal(transactions, await world.TransactionsAsync());
+        Assert.Equal(pools, await PoolsAsync(db));
+        Assert.Equal(newest.SessionId, await db.ScalarAsync<long>("SELECT id FROM game.cc30_slot_session"));
+        Assert.Empty(CompactionWorld.BooksViolations(await world.Reconciler().RunAsync(Ct)));
+
+        // A new order's session id is past every one the compaction took: it plays.
+        await game.OrderAsync(player, NaTraOrders.Nothing, null);
+        Assert.True((await game.SpinAsync(player, "55", Ct)).Finished);
+    }
+
     /// <summary>A session's state holds what is still to come — a pick's winner and the order of its reveals (Q8): the roles that read sessions for the statistics read their money only.</summary>
     [Fact]
     public async Task The_roles_that_read_a_session_for_the_statistics_cannot_read_its_state()

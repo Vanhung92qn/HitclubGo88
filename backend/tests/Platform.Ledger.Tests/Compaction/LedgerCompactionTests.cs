@@ -1,9 +1,11 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using Games.Slots.MiniPoker;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.Sicbo;
+using Platform.Infrastructure.Games.Slots;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Infrastructure.Ledger.Compaction;
 using Platform.Infrastructure.Reconciliation;
@@ -11,6 +13,8 @@ using Platform.Infrastructure.Tables;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.Outbox;
 using Platform.Ledger.Tests.Sicbo;
+using Platform.Ledger.Tests.Slots;
+using Platform.Ledger.Tests.Tables;
 using Platform.Ledger.Tests.TaiXiu;
 
 namespace Platform.Ledger.Tests.Compaction;
@@ -49,7 +53,7 @@ public sealed class LedgerCompactionTests(PostgresFixture fixture)
         // Tài Xỉu, Sicbo, card games, Bầu Cua, Xóc Đĩa, Rồng Hổ, Lô Đề, Baccarat (none of the last five played here;
         // BauCuaCompactionTests, XocDiaCompactionTests, RongHoCompactionTests, LoDeCompactionTests and BaccaratCompactionTests
         // play them).
-        // Sun Rồng's kind sits after Aviator's (SunRongRoundStoreTests compacts its rounds); Keno's, Xèng's and X2's have tests of their own.
+        // Sun Rồng's kind sits after Aviator's (SunRongCompactionTests compacts its rounds); Keno's, Xèng's and X2's have tests of their own.
         // Kỳ Lân's kind, then Xì Dách's, then the cc30 slot family's, then Chắn's are the last (QilinCompactionTests, XiDachCompactionTests,
         // Cc30SlotCompactionTests and ChanCompactionTests compact their rounds).
         // Cờ Úp's kind follows them (CoUpCompactionTests compacts its rounds), then Bắn Cá's (BanCaCompactionTests compacts its
@@ -87,7 +91,7 @@ public sealed class LedgerCompactionTests(PostgresFixture fixture)
 
     /// <summary>
     /// Every request of a compacted round sent again — Tài Xỉu's and Sicbo's bets, settlement and void, the card table's
-    /// hold and settlement: its key is forgotten with its round, and still no money moves (THIET-KE-P7B §3). What is left
+    /// hold, settlement and void: its key is forgotten with its round, and still no money moves (THIET-KE-P7B §3). What is left
     /// is the trace the reconciliation names: the empty escrow a bet batch opens before its transaction is refused.
     /// </summary>
     [Fact]
@@ -116,6 +120,10 @@ public sealed class LedgerCompactionTests(PostgresFixture fixture)
         Assert.IsNotType<MoneyOutcome<HeldRound, HoldRefusal>.Applied>(hold);
         var settle = await OutcomeOf(() => world.Cards.Store.SettleAsync(world.Cards.SettlementOf(world.CardSettled, 7_000, 7_000, -7_000), Ct));
         Assert.IsNotType<MoneyOutcome<SettledRound, SettleRefusal>.Applied>(settle);
+        // The void of a compacted round: the round is gone, so there is nothing to give back — refused before any account
+        // is locked, its key never asked.
+        var voided = await OutcomeOf(() => world.Cards.Store.VoidAsync(world.CardVoided, VoidReason.Stop, CardTableWorld.Refunded, Ct));
+        Assert.Equal(VoidRefusal.NoSuchRound, Assert.IsType<MoneyOutcome<VoidedRound, VoidRefusal>.Refused>(voided).Why);
 
         Assert.Equal(transactions, await world.TransactionsAsync());
         Assert.Equal(balances, await world.BalancesAsync());
@@ -365,6 +373,48 @@ public sealed class LedgerCompactionTests(PostgresFixture fixture)
         Assert.Empty(CompactionWorld.BooksViolations(await world.Reconciler().RunAsync(Ct)));
 
         await open.CommitAsync(Ct);
+        Assert.Empty(CompactionWorld.BooksViolations(await world.Reconciler().RunAsync(Ct)));
+    }
+
+    /// <summary>
+    /// The race of B5 (THIET-KE-P7B §3): a spin's order asked again while the batch that takes the spin is open, uncommitted. The
+    /// request's claim of its key waits for the batch — which is deleting the transaction that holds the key; once the batch
+    /// commits, the claim succeeds and the spin's row fits again under its old id. Read after that row, the batch is committed
+    /// and seen: refused, nothing written.
+    /// </summary>
+    [Fact]
+    public async Task A_spin_asked_again_while_its_compaction_commits_is_refused()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CompactionWorld.PlayAsync(db);
+        var slots = await SlotWorld.CreateAsync(db, Ct);
+        var player = await slots.Players.PlayerAsync(10_000_000, Ct);
+        var first = await slots.SpinOrderAsync(player, MiniPokerMachine.Gid, 100, SlotWorld.OneLine, Ct);
+        Assert.NotNull((await slots.Store.SpinAsync(first, Ct)).Taken);
+        Assert.NotNull((await slots.SpinAsync(player, MiniPokerMachine.Gid, 100, SlotWorld.OneLine, Ct)).Taken);
+        await world.AgeAsync(Forty);
+        await RollUpAsync(db);
+        var run = (long)(await ScalarAsync(db.App, "SELECT ledger.start_compaction('the tests', clock_timestamp() - interval '31 days')"))!;
+        var balances = await world.BalancesAsync();
+
+        await using var batch = await db.App.OpenConnectionAsync(Ct);
+        await using var open = await batch.BeginTransactionAsync(Ct);
+        await using (var compact = new NpgsqlCommand("SELECT ledger.compact_rounds($1, $2, $3)", batch, open))
+        {
+            compact.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = run });
+            compact.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = LedgerReferenceKind.SlotSpin });
+            compact.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint, Value = new[] { first.SpinId } });
+            await compact.ExecuteScalarAsync(Ct);
+        }
+
+        var again = slots.Store.SpinAsync(first, Ct);
+        await LockWaits.UntilOneAsync(db, Ct);
+        await open.CommitAsync(Ct);
+
+        Assert.Equal(SlotSpinRefusal.Compacted, (await again.WaitAsync(TimeSpan.FromSeconds(15), Ct)).Refusal);
+        Assert.Equal(balances, await world.BalancesAsync());
+        Assert.Equal(0L, await slots.LedgerTransactionsAsync(first.SpinId));
+        Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.slot_spin WHERE id = {first.SpinId}"));
         Assert.Empty(CompactionWorld.BooksViolations(await world.Reconciler().RunAsync(Ct)));
     }
 
