@@ -3,6 +3,48 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Lead: gộp và deploy So luật A (Tiến Lên `StakeMultiples`, Sâm `FoursOnly`) lên production
+
+- **Gộp:** ff `b029e592` (nhánh `portal/rules-a`, 13 commit, không migration), push. Mã chạm Sunwin có hai phần:
+  - Tiến Lên tách đơn vị tiền và vòng ván `AllPlaced` (`1818aaaf`);
+  - Sâm tách bản `FoursOnly` (`6e40d375` ghim luật trước, rồi `e2c0062b`).
+  Phần còn lại là tài liệu so luật và `tools/maubinh-diff`, `tools/lieng-diff`.
+- **Lead soát độc lập** theo các điều kiện gộp đặt trước:
+  - Tệp vàng Tiến Lên `first-out-golden.txt` (sha256 `afefdaa5…`) đúng là hành vi `a249b448`:
+    - lead chép `FirstOutGoldenTests.cs` sang một worktree `a249b448` và chỉ đổi ba tên API cũ (`PriceInCards`, `SettlementLine.Cards`,
+      `CardCountSettlement.TransferInCards`);
+    - bài chạy xanh 1/1 ở chế độ so (biến ghi không đặt), và băm tệp vẫn y nguyên sau khi chạy;
+    - đột biến dòng 701 của tệp thì đỏ: "the rules of a249b448 wrote …0, these write …a".
+  - `e2e/testdata/tienlen-money.jsonl` không đổi một byte. Bộ corpus giờ đọc `fP.mX` từ byte ở cả JSON lẫn MessagePack.
+  - Đơn vị đổi ra tiền chỉ ở `TienLenPrices.AmountOf`. Grep phép nhân với stake trong `Games.TienLen` và host Tiến Lên: không còn chỗ nào
+    khác. LightBombs có `unitsPerStake: 1`.
+  - `MoveRefusal.FourPairStraightLead` chỉ sinh khi `FourPairStraightMayLead = false`, và chỉ `StakeMultiplesRules` đặt `false`. Host
+    Sunwin ánh xạ nó tường minh sang `BadPlay`.
+  - Tệp vàng Sâm `fours-only-golden.txt` (blob `e707b163`) nằm trong commit chỉ có test (`6e40d375`), dựng trên mã Sâm chưa đổi
+    (main → `6e40d375^` không chạm `Games.SamLoc`). Tệp không đổi tới `b029e592`; các test chỉ đổi cơ học (`Round.Start(deal, FoursOnlyRules.Rules)`).
+  - Các đột biến M-fo1, M-fo2, M-codec, M1–M20, G1–G5, C1, C2 làn đã làm và ghi ở mục của làn bên dưới; lead không làm lại.
+- **Test lúc gộp** (worktree tạm, pg-test 55433):
+  - build 0 cảnh báo; `Games.TienLen.Tests` 467/467; `Games.SamLoc.Tests` 213/213; Architecture 85/85;
+  - GameHost namespace TienLen 80/80 và SamLoc 27/27 (0 bỏ qua, gồm `SamLocOnPostgresTests`); `TableGameFitTests` 5/5;
+    `SteerableGamesTests` 15/15.
+- **Deploy** (chủ cho phép deploy đứng): từ main sạch `b029e592`, 22:12–22:16 UTC (05:12–05:16 VN). Trước đó khoá deploy trống; cổng
+  được dặn đứng yên.
+- **Hiện vật:**
+  - deploy exit 0; "Pending migrations: 0"; game-probe "PASS platform: 61 game(s)".
+  - Chỉ dựng lại admin và gamehost, theo thẻ nội dung `e2c0062b`; api, worker giữ `1e34358d` (`/health/version`). Gamehost blue chạy `e2c0062b`.
+    Green chờ 44 ván xong thì dừng, giữ lại để đọc log.
+  - 0 dòng Error/Critical ở api, worker, admin, gamehost-blue; cảnh báo đều là loại quen thuộc.
+  - Ván trên host mới (slot 1), chỉ đọc: Tiến Lên giữ 100 × cược. Sâm giữ 45–75 × cược, đúng công thức `FoursOnly` 45/60/75/90 theo số người.
+    22:23 đã kết thúc 42 ván, trong đó 4 Tiến Lên và 7 Sâm; 0 ván ở trạng thái lạ.
+  - Đối soát 22:18:27 sạch (41.619 tài khoản, 2.941.715 giao dịch, outbox 0). Lượt 22:23:14 cũng sạch, sau khi các ván trên host mới đã quyết toán.
+- **Cạm bẫy:**
+  - Hai lần deploy đêm nay, game-probe đều in `game-status exited 4` cho game 1, 2, 4, 5 (Npgsql "Timeout during reading attempt"), rồi
+    tự thử lại và PASS. Lần này worker không khởi động lại, nên không phải do đối soát. Log postgres cho thấy câu `game-status`
+    (`WITH clock AS … CROSS JOIN game.game_switch … LEFT JOIN LATERAL (… ORDER BY n.sid DESC LIMIT 1 UNION ALL …)`) bị huỷ khoảng 3 s
+    một lần. Nghi vấn: game bàn bài không có dòng nào trong các bảng ván đó, nên mỗi nhánh `ORDER BY … LIMIT 1` có thể phải quét lùi cả
+    chỉ mục. Hai cổng (DB nhỏ) không gặp. Probe vẫn đúng; để làn vận hành xem khi có dịp, không chặn.
+- **Tiếp theo:** làn cổng deploy lại hitclub, go88 từ main này.
+
 ## 2026-12-13 — Cổng Hitclub + Go88: máy đối chứng nhãn Mậu Binh và Xì Tố của client đời B (nhánh `portal/rules-a`)
 
 - **Việc:** lead cổng giao: đo nhãn tự chấm của client đời B trên mọi chi Mậu Binh và mọi tay Xì Tố, như máy Liêng. Chỉ đo; chạm
