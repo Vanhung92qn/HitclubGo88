@@ -3,6 +3,39 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Cổng Hitclub + Go88, so luật nhóm A, đợt 2: so Liêng (nhánh `portal/rules-a`)
+
+- **Việc:** so luật Liêng của Hitclub/Go88 (gid client 5) với họ `Games.Lieng` của Sunwin, ở `docs/cong/SO-LUAT-NHOM-A.md` §14.
+  Chỉ đọc và viết tài liệu, cộng một máy đo nhãn. Không sửa luật thuần.
+- **Kết luận:**
+  - Luật bài KHỚP. Chỗ khác duy nhất là Q-K-A: client đời B giữ A = 1 ở Liêng nên chấm Q-K-A "1 điểm". Chủ đã chốt ở hệ cũ
+    (2026-09-22) Q-K-A là Liêng cao nhất, như Sunwin, và vá client.
+  - Số vòng cược chưa rõ. Ảnh Go88: "Có tối đa 3 vòng cược". Client không đếm vòng. Hệ cũ cài ba vòng trọn nhưng ghi chưa chốt.
+    Hỏi chủ: câu A13, ba cách hiểu.
+  - Popup Tố của client chào rộng hơn luật Sunwin ở ba chỗ, mỗi chỗ có một bàn cụ thể (§14.3). Đề xuất lead chọn: kẹp `704.b` ở
+    dây đời B, hoặc vá popup.
+  - Phế 2% [SUY]: không có số đo Liêng; ba game bài Go88 có số đo đều 2%.
+- **Tệp:**
+  - `tools/lieng-diff/go88-labels.mjs` (mới): cắt `decodeCard` và khối chấm `flipAllCard` ra khỏi mã client đời B, chạy trên mọi bộ ba
+    lá, so với corpus nhãn Sunwin (`client-labels.txt`, mà `ClientLabelsTests` giữ server khớp);
+  - `docs/cong/SO-LUAT-NHOM-A.md`: §14 (mới), §1, §7, §8 (A13), §9; §12.3 thêm điều kiện bước 2 của Sâm mà lead nêu lúc soát bước 1
+    (não bot nhận `state.Rules`, trang xem lại chọn luật theo gid).
+- **Kiểm chứng [ĐO]:**
+  - 22.100 bộ × 6 thứ tự trên client Go88: không bộ nào đổi nhãn theo thứ tự; 64 bộ khác, đều A-Q-K. Hitclub cho đúng các con số đó.
+  - Đột biến máy đo, mỗi lần trên bản chép tệp client hoặc corpus:
+    - Ảnh tính cả lá 10: đỏ, 208 bộ;
+    - A = 14 ở Liêng: đỏ ở tay biết trước;
+    - corpus sai một dòng: đỏ, 65 bộ;
+    - không tìm thấy khối chấm: đỏ;
+    - corpus thiếu dòng: đỏ;
+    - vá Q-K-A thử: 0 bộ, `--expect 0` xanh. Đây là cách làn Client đời B kiểm bản vá.
+- **Cạm bẫy:**
+  - Popup Go88 lấy `currentBet` từ hành động không-úp cuối cùng, không phải mức bàn. Sau một lần theo tất tay thiếu, mức "tất tay"
+    nó chào vượt số chip có thật (bàn iii ở §14.3).
+  - Client gửi THEO hai lần cho một khung 701 khi bật ô tự theo (`LiengController.ts:886`, `:889`). Tầng bàn phải bỏ bản thứ hai.
+    Với cách 2 hoặc 3 của A13, bản thứ hai có thể rơi đúng lượt mới của chính ghế đó.
+- **Còn lại:** chờ chủ trả lời A13; chờ lead chọn cách xử trần tố. Tiếp theo: so Poker 6.
+
 ## 2026-12-13 — Cổng Hitclub + Go88, so luật nhóm A, đợt 2: Sâm bước 1, luật Sunwin thành bản `FoursOnly` (nhánh `portal/rules-a`)
 
 - **Việc:** tách luật Sâm Sunwin khỏi tầng họ thành bản `FoursOnly`. Luật của ván (bảng nước đánh, bảng giá, mức giữ) đi theo ván,
