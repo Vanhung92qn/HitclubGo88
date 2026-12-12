@@ -296,7 +296,7 @@ expect "/rs/static bank icon: image/png" "$(header content-type)" "image/png"
 fetch "https://livestream.varder4.online/"
 expect "livestream: routed to live-monitor" "$(upstream)" "upstream=127.0.0.5"
 expect "livestream: the redirect the monitor answers" "$status" 302
-expect "livestream: Location play.b52r.club rewritten" "$(header location)" "https://play.b52i.club/p"
+expect "livestream: Location play.b52r.club rewritten" "$(header location)" "https://play.b52.deals/p"
 expect "livestream: carries HSTS" "$(header strict-transport-security)" "max-age=31536000"
 expect "livestream: carries nosniff" "$(header x-content-type-options)" nosniff
 expect "livestream: no CSP of the player site (frame-src https: stays the client's)" "$(header content-security-policy)" ""
@@ -312,7 +312,7 @@ CHECKS
 # checks). The summary line must also show that the checks really ran — exactly these: every loop runs over a fixed list, so
 # a check added without this number moved fails, as one deleted does (review P4.6 round 8: a floor let round 6's two new
 # checks go unprotected).
-expected_checks=161
+expected_checks=163
 status=0
 docker exec -i -e CSP="$csp" "$client" bash -s < "$work/checks.sh" \
   > "$work/results.txt" 2>&1 || status=$?
