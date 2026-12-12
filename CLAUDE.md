@@ -32,7 +32,7 @@ tiền, giao thức, lược đồ DB, hạ tầng thì không có gì là "vặ
 | 3 | `docs/KIEM-CHUNG-HE-CU.md` | Đọc lại trực tiếp mã hệ cũ, có `file:dòng`; ghi rõ chỗ tóm tắt sai |
 | 4 | `Client/_TAI_LIEU/lop-client/README.md` + `…/build-templates/web-mobile/endpoints.json` | Điểm cắm backend |
 | 5 | `Client/_TAI_LIEU/mock/mock_p7.py` | Đặc tả SỐNG của API (máy chủ giả chạy được) |
-| 6 | `docs/NHAT-KY.md` | Việc đã làm, quyết định đã chốt — đọc để không lặp lỗi cũ |
+| 6 | `docs/NHAT-KY.md` | Việc đã làm, quyết định đã chốt — đọc để không lặp lỗi cũ. Tệp giữ tháng hiện tại; tháng đã qua ở thư mục `docs/nhat-ky/` (mỗi tháng một tệp) |
 | 7 | `docs/THUAT-NGU.md` | **Bảng thuật ngữ** (khái niệm game → tên trong mã) — tra TRƯỚC khi đặt tên (§2). Không còn tự nạp vào phiên: phải mở |
 
 ---
@@ -160,7 +160,7 @@ tiền, giao thức, lược đồ DB, hạ tầng thì không có gì là "vặ
 - Soi đối kháng **nhiều vòng**, và soi lại **chính bản vá** (hệ cũ: 3 vòng tìm 36 lỗi, mỗi vòng tìm
   ra lỗi nằm trong bản vá của vòng trước).
 - Mỗi thay đổi kèm test tái hiện kịch bản hỏng: giao lại, chết giữa chừng, đua song song.
-- Bài học P1 (soi đối kháng sổ cái, 2026-10-05 — chi tiết ở `docs/NHAT-KY.md`):
+- Bài học P1 (soi đối kháng sổ cái, 2026-10-05 — chi tiết ở `docs/nhat-ky/2026-10.md`):
   - **Trigger `BEFORE` không được có tác dụng phụ.** PostgreSQL chạy trigger `BEFORE ROW` cả cho dòng mà
     `INSERT … ON CONFLICT DO NOTHING` sau đó **vứt đi** ⇒ trigger cộng số dư ở `BEFORE` từng cho phép in
     tiền. `BEFORE` chỉ tính/kiểm `NEW`; mọi ghi chép làm ở `AFTER ROW`.
