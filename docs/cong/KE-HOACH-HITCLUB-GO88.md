@@ -78,7 +78,7 @@ Tệp chỉ một bên có:
 - Chỉ Go88: `PopupMergeBrand`, `PopupFAQMergeBrand`, `PopupTai1111`, `OpenDomainOnClick`, `ActiveByRUQuery`, `ActiveBySearchQuery`,
   `Ext/c5-transparent.js`.
 
-Phân loại hết 84 tệp là việc 0.3.
+Phân loại 84 tệp (16 tệp chạm dây): [`hitclub/README.md`](hitclub/README.md) mục 4.
 
 ### 2.2 Khác Sunwin ở đâu
 
@@ -96,7 +96,8 @@ Phân loại hết 84 tệp là việc 0.3.
 
 Nguồn và độ tin:
 - Cột gid (`GAME`) và mã dịch vụ (`GAMEID`) [MÃ]: `T642/MessageCardGameHandler.ts:80-125`, `126-206`.
-- Ánh xạ sang họ game của ta [SUY] cho tới khi 0.3 xác minh từng dòng (scene, bundle, luật).
+- Scene và bundle từng dòng đã xác minh ở 0.3 ([`go88/README.md`](go88/README.md) mục 4); ánh xạ sang họ game của ta còn [SUY]
+  tới khi so luật ở Pha 3.
 
 Bốn nhóm:
 - **A** — họ đã có luật; dây đời B làm mới.
@@ -106,7 +107,7 @@ Bốn nhóm:
 
 | gid client | `GAMEID` | Game (đời B) | Họ của ta (mã chuẩn hiện có) | Nhóm |
 |---|---|---|---|---|
-| 1 · 11 | `vgcg_1` · `vgcg_11` | Tiến Lên (`TIENLEN`), Tiến Lên Miền Nam (`TLMN`); bundle `tldl`, `tlmnremake` | TienLen (1); gid nào là biến thể nào: 0.3 | A |
+| 1 · 11 | `vgcg_1` · `vgcg_11` | Tiến Lên (`TIENLEN`), Tiến Lên Miền Nam (`TLMN`); bundle `tldl`, `tlmnremake` | gid 1 = Tiến Lên Đếm Lá (`tldl`), gid 11 = Tiến Lên Miền Nam (`tlmnremake`); TLMN là TienLen (1), Đếm Lá là bản mới | A |
 | 2 | `vgcg_2` | Sâm Lốc | SamLoc (2) | A |
 | 4 | `vgcg_4` | Mậu Binh (`BINH`) | MauBinh (4) | A |
 | 5 | `vgcg_5` | Liêng | Lieng (5) | A |
@@ -119,7 +120,7 @@ Bốn nhóm:
 | 97 | `vgmn_97` | Bầu Cua Bonus | BauCua (bản mới) | A |
 | 100 · 101 | `vgmn_100` · `vgmn_101` | Tài Xỉu · Tài Xỉu MD5 | TaiXiu (100); MD5 là bản mới | A |
 | 199 · 202 · 206 | `vgmn_199` · `vgmn_202` · `vgmn_206` | Mini Poker · Kim Cương · Trên Dưới | Slots (199 · 202) · TrenDuoi (206) | A |
-| 204 | `vgs_204` | Thần Tài | Slots (204) — cùng số; cùng máy hay không: 0.3 | A |
+| 204 | `vgs_204` | Thần Tài | Slots (204) — cùng số, cùng tên; cùng máy hay không: so luật ở Pha 3 | A |
 | 10 | `ktcg_100` | Blackjack | Blackjack (13) | A / B |
 | 7994 | `ktc_7994` | Xì Dách (bundle `ktek_rng_7994`) | XiDach — Sunwin 422 là client cc30 khác | A / B |
 | 221 | `vgmn_221` | Aviator (bundle `r_aviator`) | Aviator (506) — client khác | A |
@@ -202,46 +203,57 @@ Quyết ở 1.3, sau khi đọc kỹ chỗ dây Sunwin dính vào khung.
 - **Chỗ chạy**: chung VPS hiện tại (chủ duyệt 2026-12-12, câu 1). Máy đang chạy Sunwin, stack casino và các container Live. Tài
   nguyên: mục 3.5.
 
-### 3.5 Tài nguyên trên VPS chung (ước — đo lại trước khi lên máy)
+### 3.5 Tài nguyên trên VPS chung
 
-Máy: 8 vCPU, 15 GiB RAM, swap 4 GB, 87 GB đĩa (`../VAN-HANH.md` §1). Số đo đã có:
-- RAM (25/11, 04:52 VN, giờ vắng): 6,1 GB dùng, 9,8 GB còn dùng được (`../THIET-KE-VONG-DOI-DU-LIEU.md` §2.1).
-- Ổ: 80 %, build cache ~43 GB chưa dọn (lead đo 12/12).
+Máy: 8 vCPU, 16 GB RAM, swap 4 GB, 87 GB đĩa (`../VAN-HANH.md` §1). Số đo ngày 12/12 (`free -m`, `df -h`, `docker stats`; chỉ đọc):
+- RAM: dùng 7,3 GB, **còn dùng được 8,7 GB**; swap dùng 1,2 / 4 GB.
+- Ổ: 70 / 87 GB, **còn 17 GB** (81 %). Build cache GIỮ (chủ chốt từ 25/11; `docker builder prune` là lệnh toàn daemon, xoá cả cache của
+  casino ⇒ cấm).
+- Stack Sunwin dùng: `postgres` 4,1 GiB, `gamehost-blue` 0,9 GiB, `worker` 0,13 GiB, `api` 0,09 GiB, `admin` 0,09 GiB, `caddy` 0,05 GiB.
 - Container Live ngoài compose: `ae-sexy` 1,75 GB, `sxx-collector` 553 MB, `live-monitor` 100 MB (`../THIET-KE-VONG-DOI-DU-LIEU.md`
-  §7.6).
-- Stack casino: chưa đo — chỉ đọc qua trang Máy chủ, không mở tệp của casino.
+  §7.6). Stack casino: không đo — chỉ đọc qua trang Máy chủ, không mở tệp của casino.
+- Log container: daemon quay vòng `json-file` 50 MB × 5 tệp ⇒ tối đa 250 MB mỗi container.
 
-Trần RAM đề xuất cho **mỗi** cổng, so với Sunwin (`deploy/compose.yml`):
+**Ngân sách RAM** — trần (`mem_limit`) cho **mỗi** cổng:
 
-| Dịch vụ | Sunwin | Cổng mới (đề xuất) | Vì sao |
+| Dịch vụ | Sunwin (trần · đang dùng) | Cổng mới | Vì sao |
 |---|---|---|---|
-| `postgres` | 6g; `shared_buffers` 1536MB; `max_connections` 200 | 1g; `shared_buffers` 256MB; `max_connections` 60 | sandbox: chỉ tài khoản chủ, database nhỏ |
-| `gamehost`, mỗi màu | 3g | 1g | 3g tính cho 25.000 socket; hai màu chỉ chạy cùng lúc vài giây khi đổi màu |
-| `api` | 768m | 512m | |
-| `worker` | 512m | 512m | đối soát, P7b, nhận relay |
-| `admin` | 256m | 256m | |
-| `caddy` | 4g, giữ cổng 80/443 | không có | một máy chỉ một tiến trình nghe 80/443 ⇒ dùng chung cửa trước |
+| `postgres` | 6g · 4,1 GiB; `shared_buffers` 1536MB; `max_connections` 200 | 512m; `shared_buffers` 128MB; `max_connections` 50 | sandbox: chỉ tài khoản chủ, database nhỏ |
+| `gamehost`, mỗi màu | 3g · 0,9 GiB | 1g | 3g tính cho 25.000 socket; hai màu chỉ cùng chạy vài giây khi đổi màu |
+| `api` | 768m · 0,09 GiB | 384m | |
+| `worker` | 512m · 0,13 GiB | 384m | đối soát, P7b, nhận relay |
+| `admin` | 256m · 0,09 GiB | 256m | |
+| `caddy` | 4g, giữ cổng 80/443 | không có | máy chỉ một tiến trình nghe 80/443 ⇒ dùng chung cửa trước |
 
-Tổng trần mỗi cổng: 3,25 GB, lên 4,25 GB trong lúc đổi màu. Hai cổng: 6,5 GB. Đây là trần, không phải số dùng; số dùng lúc rảnh
-chưa đo [SUY: dưới một nửa trần].
+- Tổng trần mỗi cổng 2,5 GB; 3,5 GB trong vài giây đổi màu gamehost. Hai cổng: 5 GB. Không đổi màu hai cổng cùng lúc.
+- So với 8,7 GB còn dùng được: dư 3,7 GB khi cả hai cổng chạm trần. Số dùng lúc rảnh [SUY]: khoảng 1,2 GB mỗi cổng; đo lại sau khi lên.
 
-Đĩa:
-- Image dùng chung với Sunwin khi cùng commit (tag = commit) ⇒ không tốn thêm. Mỗi bộ image khác commit thì tốn thêm chỗ.
-- Database cổng mới nhỏ lúc đầu. Gương ván Live nhận qua relay được dọn sau 30 ngày, như ở nguồn, khi bật lịch dọn dữ liệu
-  (`Retention:ScheduleEnabled`).
+**Ngân sách ổ** — mỗi cổng, tối đa:
+- image: 0 khi cổng chạy đúng commit của Sunwin (cùng tên image, tag = commit); tới 1 GB khi chạy commit khác (lớp nền .NET dùng chung,
+  chỉ lớp ứng dụng tốn thêm);
+- volume `postgres`: 2 GB. Gương ván Live nhận qua relay chỉ gồm các game Live của cổng đó, giữ 30 ngày khi bật lịch dọn dữ liệu
+  (`Retention:ScheduleEnabled`);
+- log: 1,25 GB (5 container × 250 MB).
 
-Cửa trước (80/443):
-- **A (đề xuất)**: Caddy hiện có thêm một khối site cho tên miền mỗi cổng, proxy vào stack của cổng qua một mạng Docker dùng chung.
-  Đổi `deploy/caddy/Caddyfile` của Sunwin ⇒ đi qua lead như mọi lần triển khai Sunwin.
-- **B**: một Caddy riêng làm cửa trước cho mọi stack; Caddy của Sunwin lui ra sau. Sạch hơn, nhưng đổi đường vào của Sunwin.
-- Casino nhận lưu lượng bằng đường nào: hỏi lead trước khi chọn.
+Tổng tối đa 4,25 GB mỗi cổng, 8,5 GB cho hai cổng trên 17 GB còn trống. Mỗi tuần đọc trang "Hệ thống › Máy chủ"; vượt ngân sách
+thì lead đưa chủ quyết.
+
+**Cửa trước (80/443) — phương án A** (lead duyệt 12/12): Caddy của Sunwin thêm khối site cho bốn tên miền, proxy vào stack cổng qua
+một mạng Docker dùng chung. Điều kiện của lead:
+- Mạng do `deploy/compose.yml` của Sunwin khai, có `name:` cố định; service `caddy` nối vào. Stack cổng nối vào mạng đó dạng
+  `external: true`.
+- Sunwin không bao giờ phụ thuộc stack cổng đang chạy: cổng chết thì chỉ tên miền của cổng đó trả 502.
+- `Caddyfile` chỉ lên production qua một lần deploy Sunwin: `rollout.sh` chạy `caddy reload` từ checkout mỗi lần deploy, khối nào
+  không có trong repo bị xoá. Reload là nguyên tử: cấu hình hỏng thì cấu hình cũ vẫn chạy.
+- Thêm mạng cho `caddy` buộc tạo lại container `platform-caddy-1` (đang chạy 6 tuần; deploy thường không tạo lại nó). **Tạo lại caddy =
+  cả site Sunwin gián đoạn vài giây** ⇒ lead xếp giờ yên và xin chủ duyệt; đây là một bước riêng của 1.2.
+- Casino: trên VPS chỉ `platform-caddy-1` mở cổng ra ngoài (80/443 tcp + udp); không container casino nào mở cổng host ⇒ đổi
+  `Caddyfile` không chạm đường của casino.
 
 Chặn trước khi lên VPS (bước 1.2):
-- Đọc trang "Hệ thống › Máy chủ", khoảng 7 ngày: RAM còn dùng được thấp nhất phải lớn hơn tổng trần của các cổng mới cộng một khoảng dư.
-  Thiếu thì giảm trần, hoặc dựng một cổng trước.
-- Đo RAM lúc rảnh của stack thử ở máy thử, điền vào bảng trên.
-- Ổ: dọn build cache, hoặc chứng minh đủ chỗ.
-- Mọi container mới có `mem_limit`. Lead và chủ duyệt rồi mới lên máy.
+- Mọi container mới có `mem_limit` theo bảng trên; không `prune` toàn cục; không đụng container `platform-*` và `casino-*`.
+- Stack cổng thuộc quyền làn (chủ cho toàn quyền trên stack cổng). Mọi thứ chạm stack Sunwin đang chạy đi qua lead + chủ duyệt:
+  `Caddyfile` và compose của Sunwin, tạo lại caddy, deploy `main`, khoá relay trên worker Sunwin, ghi database Sunwin.
 
 ## 4. Client: dọn, build, phát hành
 
@@ -285,7 +297,7 @@ Mỗi bước theo mẫu `CLAUDE.md` §6: **việc → hiện vật kiểm đư�
 `../NHAT-KY.md`. Pha 3 tách thành nhiều plan ngắn, mỗi đợt chủ dự án duyệt riêng.
 
 **Backend đi trước** (chủ chốt 2026-12-12: "Hiện làm backend trước, chứ Phiên HITCLUB + GO88 Đang dịch ngược gần Xong").
-- Backend làm ngay: 0.5 → 0.3 → phần đọc mã của 0.2 → mã của Pha 1 (1.1, 1.3; 1.2 chỉ trong repo và trên máy thử) → mã của
+- Backend làm ngay: 0.5 → 0.3 → phần đọc mã của 0.2 → mã của Pha 1 (1.1, 1.2 theo thứ tự lên VPS của nó, 1.3) → mã của
   Pha 2, có test tích hợp trên PostgreSQL thật.
 - Chờ: 0.1 (bản build sạch), hiện vật của 0.2 (câu 8), e2e trên client thật của Pha 2 (bản build sạch), mục 4 (câu 9), 0.4.
 
@@ -304,8 +316,9 @@ Phần đọc mã xong 12/12: đăng nhập và sảnh đọc profile ở `/<con
 **0.3 Tài liệu cổng**: thư mục `docs/cong/hitclub/` và `docs/cong/go88/`, mỗi thư mục một `README.md` (khuôn: `README.md` §4).
 - Nội dung:
   - bảng game đầy đủ: gid, `GAMEID`, bundle, scene, họ của ta, mỗi dòng có `file:dòng`;
-  - phương ngữ đời B ghi một lần;
-  - Go88 chỉ ghi phần khác, gồm 84 tệp đã phân loại.
+  - phương ngữ đời B và bảng game ghi một lần ở `go88/` (nơi đã có các hợp đồng dây);
+  - `hitclub/` chỉ ghi phần khác Go88, gồm 84 tệp đã phân loại.
+- Xong 12/12: [`go88/README.md`](go88/README.md), [`hitclub/README.md`](hitclub/README.md).
 - Hiện vật: `tools/doc_refs.py` xanh; không dòng nào của bảng thiếu `file:dòng`.
 
 **0.4 Đối chiếu nhà cung cấp** với phần ta đã làm cho Sunwin:
@@ -330,11 +343,28 @@ Hiện vật: mỗi cái một bảng giống/khác, dẫn `file:dòng` ở cả
 - Hiện vật: test trên PostgreSQL thật — tiến trình mang `Platform__Portal` khác dấu thì dừng, `COUNT(*)` các bảng không đổi.
 - Đột biến: bỏ chốt ⇒ test đỏ.
 
-**1.2 Stack theo cổng**: compose tham số hoá, `tools/vps.sh … --portal`, cửa trước theo tên miền (mục 3.5).
-- Hiện vật: dựng một stack thử cạnh stack Sunwin trên máy thử. Game-probe Sunwin vẫn PASS; `/health/version` của hai stack đúng
-  commit; đếm dòng database Sunwin trước và sau bằng nhau; RAM lúc rảnh của stack thử điền vào mục 3.5.
-- Đột biến: hai stack cùng tên dự án ⇒ kịch bản từ chối.
-- Lên VPS chỉ sau các chặn của mục 3.5, khi lead và chủ đã duyệt.
+**1.2 Stack theo cổng** (cửa trước và ngân sách: mục 3.5).
+- Repo:
+  - `deploy/compose.portal.yml` phủ lên `deploy/compose.yml`: bỏ `caddy`; nối `api`, `gamehost-*`, `admin` vào mạng chung dạng
+    `external: true`, mỗi service một alias `<cổng>-<service>`; `mem_limit` và tham số `postgres` theo bảng mục 3.5;
+    `Platform__Portal` lấy từ `.env` của cổng; mọi công tắc nhà cung cấp Live tắt bằng tên (cổng không bao giờ mở socket của nhà
+    cung cấp: một socket thứ hai trên cùng tài khoản đá socket của Sunwin).
+  - `deploy/compose.yml` của Sunwin khai mạng `platform-edge` (`name:` cố định), `caddy` nối vào. Sunwin không có service nào khác
+    trên mạng đó.
+  - `Caddyfile`: bốn khối site, mỗi khối proxy tới alias của cổng trên mạng chung.
+  - Kịch bản deploy cổng (thư mục `/opt/portals/<cổng>`, dự án compose `<cổng>`, `.env` riêng). Từ chối: tên cổng `sunwin`, dự án
+    `platform`, tệp `.env` của Sunwin.
+  - `relay-role.sh` thêm chế độ cổng: stack cổng là server nhận ngay trên máy nguồn. Chốt cũ giữ nguyên cho stack Sunwin (deploy.sh
+    và switch.sh gọi như cũ): `.env` của Sunwin có `LIVE_RELAY_URL` vẫn bị từ chối. Test trong `tools/test_relay_role.py`.
+  - Tạo tài khoản admin đầu tiên của mỗi cổng (TOTP do chủ giữ).
+- Lên VPS, theo thứ tự:
+  1. lead gộp; lead xếp giờ yên, chủ duyệt; lead deploy Sunwin có mạng mới (caddy được tạo lại: Sunwin gián đoạn vài giây);
+  2. làn dựng stack cổng trong `/opt/portals/<cổng>` (quyền của làn).
+- Hiện vật: game-probe Sunwin PASS trước và sau; `/health/version` của mỗi stack đúng commit; đếm dòng database Sunwin trước và sau
+  bằng nhau; bốn tên miền trả trang của đúng stack; tắt stack cổng thì chỉ tên miền của nó trả 502; RAM lúc rảnh điền vào mục 3.5.
+- Đột biến:
+  - kịch bản deploy cổng nhận tên `sunwin` hoặc `.env` của Sunwin ⇒ test đỏ;
+  - `relay-role.sh` cho `.env` Sunwin có `LIVE_RELAY_URL` đi qua ⇒ test đỏ.
 
 **1.3 Phương ngữ chọn lúc khởi động**; Sunwin không đổi hành vi (chốt A/B ở mục 3.3).
 - Hiện vật:
@@ -343,8 +373,13 @@ Hiện vật: mỗi cái một bảng giống/khác, dẫn `file:dòng` ở cả
   - luật mới trong `Platform.Architecture.Tests`: ngoài tầng cổng, mã không nhắc tên cổng.
 - Đột biến: thêm một `if` theo tên cổng vào nghiệp vụ ⇒ đỏ.
 
-**1.4 Live qua relay**: cổng mới là server nhận.
-- Hiện vật: ván Live của cổng mới có kết quả trùng `game.live_round` của nguồn; khoá relay riêng.
+**1.4 Live qua relay**: stack cổng là server nhận; nguồn là Sunwin trên cùng máy (chủ chốt "có live đầy đủ").
+- Khoá relay: mỗi cổng một khoá (tên `hitclub`, `go88`). Làn báo lead lúc bắt đầu 1.4; chủ duyệt; lead chạy
+  `live-relay-key add <cổng>` trên worker Sunwin. Khoá đi thẳng vào `.env` của cổng trên VPS — không qua chat, log hay repo.
+- URL nguồn: tên miền công khai của Sunwin, như server nhận ở xa (`sunwindreamer`) [SUY: container gọi được IP công khai của chính
+  máy (hairpin NAT); kiểm khi lên]. Không thêm đường mạng nào từ cổng vào stack Sunwin.
+- Hiện vật: ván Live của cổng có kết quả trùng `game.live_round` của nguồn; worker cổng ở chế độ `Relay`, không mở socket nhà cung cấp
+  nào (đếm kết nối ra ngoài của container worker cổng).
 
 ### Pha 2 — Đăng nhập và sảnh đời B
 
@@ -397,13 +432,14 @@ Thứ tự đề xuất:
 ## 7. Cần chủ dự án quyết
 
 1. ~~**Chỗ chạy.**~~ **Đã quyết 2026-12-12: chung VPS hiện tại.** Điều kiện lên máy: mục 3.5.
-2. **Tên miền** cho hai cổng.
+2. ~~**Tên miền.**~~ **Đã quyết 2026-12-12:** game `hitclub.varder4.online`, `go88.varder4.online`; admin `adminhitclub.varder4.online`,
+   `admingo88.varder4.online`. Cả bốn đã trỏ về VPS (51.79.193.45, cùng IP với `varder4.online`; kiểm ngày 12/12).
 3. **Phạm vi game của Pha 3.** Chỉ nhóm A, hay thêm nhóm B, C? Ba Cây vẫn để sau?
-4. **Live.** Hai câu:
-   - Cho cổng mới nhận 8 bàn C5 qua relay từ nguồn hiện có không?
-   - Live TX/XĐ của client đời B cần luồng của nguồn live HITCLUB, mà luồng này hiện chỉ có trong live monitor. Có đưa nó vào
-     nền tảng không?
-5. **Repo client.** Đặt repo client của hai cổng ở đâu? (Sunwin: `Client/`, một repo git riêng.)
+4. ~~**Live.**~~ **Đã quyết 2026-12-12: "Có live đầy đủ"** — cả hai ý: cổng mới nhận 8 bàn C5 qua relay từ nguồn hiện có; luồng của
+   nguồn live HITCLUB vào nền tảng cho Live TX/XĐ của client đời B.
+5. ~~**Repo client.**~~ **Đã quyết 2026-12-12: chủ để làn chọn.** Mỗi cổng một repo git riêng, như `Client/` của Sunwin: clone từ bản
+   bàn giao của phiên dịch ngược vào `H:\clients\hitclub` và `H:\clients\go88`. Tài liệu của mỗi cổng (bước 0.3) ghi đường dẫn và
+   HEAD.
 6. **Giao diện.** Giữ nguyên giao diện và thương hiệu như bản gốc, chỉ sửa kỹ thuật; mỗi thay đổi người chơi thấy thì đề xuất riêng
    (`CLAUDE.md` §7) — đúng ý chủ không?
 7. ~~**Nhịp làm.**~~ **Đã quyết 2026-12-12: Hitclub và Go88 đi song song trong từng bước; backend trước** (mục 5, đầu Pha 0).
@@ -413,8 +449,15 @@ Thứ tự đề xuất:
      không đổi, nhưng cần passphrase mà client đang dùng (vị trí trong mã: hợp đồng mục 1.2); đổi passphrase là vá client. Vẫn phải bỏ
      URL GitHub của bên thứ ba (mục 4, việc 2).
    - (b) Sửa client đọc một profile thường (JSON) do ta phát. Dễ đọc và dễ đổi, nhưng phải vá client ở chỗ nạp profile.
-9. **Dọn client.** Ai gỡ công tắc tự huỷ, cấu hình từ xa và theo dõi bên thứ ba (mục 4, việc 1–3), và lúc nào? Phải xong trước khi
-   chạy dưới tên miền khác `localhost`. Đội client hiện giữ nguyên "như bản gốc" theo quyết định của chủ dự án.
+
+   **Đã quyết 2026-12-12: chủ để làn chọn, "không cấm sửa client". Làn chọn (b)**, vá cùng lượt dọn client (mục 4). Lượt đó đằng nào
+   cũng phải sửa trình nạp profile để bỏ lần tải GitHub (hợp đồng mục 1.1). Lý do: bỏ bí mật của chủ cũ khỏi đường chạy
+   (`CLAUDE.md` §7); server không phải dựng lại AES, EvpKDF-MD5 và LZString; profile chỉ chứa URL, không chứa bí mật.
+9. ~~**Dọn client.**~~ **Đã quyết 2026-12-12:** "Đợi họ xong mình lấy client về làm". Phiên HITCLUB + GO88 chỉ lo dịch ngược cho xong.
+   Nhận bàn giao xong, làn này làm lead, chia việc dọn và build cho vài phiên mới. Dọn xong mới chạy dưới tên miền thật.
+
+Quyền (chủ, 2026-12-12): "Nói chung cho bạn thao tác full quyền"; "cứ code xây đi, không cần CI quá kỹ, code lên cho tôi nhìn thấy
+trước, tôi sẽ là người test trên web ... chủ yếu code chuẩn và deploy chạy thôi". Câu 3 và câu 6 chưa trả lời.
 
 ## 8. Nguồn
 

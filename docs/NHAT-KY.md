@@ -23,6 +23,51 @@ Mục mới nhất ở trên cùng.
   - lịch đêm vẫn bật, không tác vụ nào dừng: nén 21:30 UTC, dọn 22:15 UTC.
   - chưa đăng nhập: `GET /api/admin/audit` và `GET /api/admin/background-tasks` đều 401.
 
+## 2026-12-12 — Cổng Hitclub + Go88, bước 0.3: tài liệu cổng; plan ghi quyết định của chủ và điều kiện cửa trước của lead (nhánh `portal/hitgo-backend`)
+
+- **Việc:**
+  - Bước 0.3 của `docs/cong/KE-HOACH-HITCLUB-GO88.md`: tạo `docs/cong/go88/README.md` và `docs/cong/hitclub/README.md`.
+  - Plan ghi các quyết định chủ đưa ngày 12/12 và các điều kiện lead đặt cho cửa trước (chi tiết dưới).
+- **Tài liệu cổng:**
+  - Phần chung của đời B (phương ngữ, bảng game, hợp đồng dây) ghi một lần ở `go88/`, nơi đã có hai hợp đồng. `hitclub/` chỉ ghi phần
+    khác Go88. Plan đổi câu 0.3 cho khớp.
+  - Bảng game Go88: 77 dòng. Mỗi dòng có `GAME`/`GAMEID` (`MessageCardGameHandler.ts:80-206`), bundle (`GameBundleConfig.ts`), scene
+    (tệp `.fire`), ô sảnh đóng gói, và họ game của ta.
+  - Hitclub so với Go88: 5.427 tệp chung, 84 tệp khác, 7 tệp chỉ ở Go88, 5 tệp chỉ ở Hitclub. Trong 84 tệp, 16 tệp chạm dây.
+    Đáng chú ý:
+    - Go88 đọc `As.chip`, Hitclub chỉ đọc `safe`;
+    - trả lời đăng nhập: Go88 đọc `aff_id` / `show_popup_migrate`, Hitclub đọc `type`;
+    - Hitclub có một REST mới (`RewardTeleOTPManager`);
+    - khoá profile riêng mỗi bên (`hitclub/README.md` mục 4.3).
+  - Số của client không phải số của ta. Ví dụ: gid 1 là Tiến Lên Đếm Lá ở Go88 nhưng là Tiến Lên Miền Nam ở Sunwin; 14 là Bầu Cua ở
+    Go88 nhưng là Xóc Đĩa Tứ Linh ở Sunwin. Bảng đủ ở `go88/README.md` mục 5. Bộ chuyển số thuộc tầng cổng.
+  - 8 bàn C5 của client ứng với các bàn C5 Sunwin đang phục vụ (323 · 321 · 328 · 324 · 320 · 322 · 327 · 435). Mã bàn đối chiếu với
+    hằng số trong backend. Bàn 314 nằm ở `RongHoLiveWire.cs`.
+- **Plan:**
+  - Mục 7 ghi các quyết định của chủ:
+    - tên miền của hai game và hai trang admin (DNS đã trỏ về 51.79.193.45);
+    - "Có live đầy đủ";
+    - repo client đặt ở `H:\clients\*`;
+    - câu 8 chọn (b): client đọc profile JSON trơn, vá cùng đợt dọn client;
+    - câu 9: lấy client về khi phiên dịch ngược xong;
+    - quyền: toàn quyền trên stack cổng.
+  - Mục 3.5 viết lại theo số đo trên VPS ngày 12/12: RAM còn dùng được 8,7 GB, ổ còn 17 GB.
+    - Ngân sách RAM: trần 2,5 GB mỗi cổng (3,5 GB lúc đổi màu).
+    - Ngân sách ổ: tối đa 4,25 GB mỗi cổng.
+    - Bỏ việc "dọn build cache": chủ giữ cache từ 25/11, và `docker builder prune` là lệnh toàn daemon.
+  - Cửa trước theo phương án A, với các điều kiện của lead:
+    - mạng `platform-edge` có tên cố định trong compose của Sunwin; stack cổng nối vào dạng `external`;
+    - Sunwin không phụ thuộc stack cổng;
+    - `Caddyfile` chỉ lên production qua deploy Sunwin;
+    - tạo lại caddy (Sunwin gián đoạn vài giây) là một bước riêng, cần lead xếp giờ và chủ duyệt.
+  - Bước 1.2 liệt kê các tệp cần làm và thứ tự lên VPS.
+  - Bước 1.4: mỗi cổng một khoá relay, lead cấp sau khi chủ duyệt. Khoá đi thẳng vào `.env` của cổng.
+  - `relay-role.sh`: thêm chế độ cổng, giữ nguyên chốt cũ cho stack Sunwin.
+- **Kiểm:** `tools/doc_refs.py` xanh. Trích dẫn của báo cáo đọc mã đã kiểm lại ngẫu nhiên trên mã client (bảng gid, scene → bundle, ô
+  sảnh).
+- **Cạm bẫy:** thư mục `T###` do bản dịch ngược đánh số và lệch giữa hai client (+1 từ `T624`; Catte −1). So hai client phải ghép tệp
+  theo tên sau khi bỏ số thư mục. Nếu không, 1.286 tệp "khác", hầu hết chỉ vì số thư mục.
+
 ## 2026-12-12 — Cổng Hitclub + Go88, bước 0.2 (phần đọc mã): khoá profile bắt buộc, appConfig (nhánh `portal/hitgo-backend`)
 
 - **Việc:** phần đọc mã của bước 0.2. Hiện vật của 0.2 (tệp cấu hình của ta, client đọc trong trình duyệt cô lập mạng) còn chờ câu 8
