@@ -60,7 +60,7 @@ public sealed class SightSearchTests(ITestOutputHelper output)
 
                         if (table.CanBeChopped)
                         {
-                            Assert.Equal(LightBombsRules.Prices.ChopPriceInCards(table), SightSearch.PriceOfTable(table));
+                            Assert.Equal(LightBombsRules.Prices.ChopPriceInUnits(table), SightSearch.PriceOfTable(table));
                         }
                     }
 
@@ -76,7 +76,7 @@ public sealed class SightSearchTests(ITestOutputHelper output)
                         Assert.Equal(result.State.TurnSeat, next);
                         Assert.Equal(result.Events.OfType<TrickReset>().Any(), cleared);
                         clears += cleared ? 1 : 0;
-                        var expected = result.Chop is not { } made ? 0 : (made.ChoppedSeat == person ? made.PriceInCards : made.ChopperSeat == person ? -made.PriceInCards : 0);
+                        var expected = result.Chop is not { } made ? 0 : (made.ChoppedSeat == person ? made.PriceInUnits : made.ChopperSeat == person ? -made.PriceInUnits : 0);
                         Assert.Equal(expected, chop);
                         chops += result.Chop is null ? 0 : 1;
                     }

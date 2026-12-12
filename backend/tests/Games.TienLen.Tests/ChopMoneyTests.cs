@@ -340,7 +340,7 @@ public sealed class ChopMoneyTests
             Played(winner: 0, "3s", [string.Empty, Nine], new Chop(0, 1, Combo("4s 4c 4d 4h"), 10)), Stake, TwoPercent);
 
         Assert.Equal(Line(SettlementReason.ChopPaid, 1, 10), SeatOf(settlement, 1).Owes[^1]);
-        Assert.Equal(66, SeatOf(settlement, 1).OwedInCards);
+        Assert.Equal(66, SeatOf(settlement, 1).OwedInUnits);
         Assert.Equal(-66_000, SeatOf(settlement, 1).Net);
         Assert.True(-SeatOf(settlement, 1).Net <= LightBombsRules.Prices.MaximumLoss(Stake, players: 2));
         Assert.Equal(100, LightBombsRules.MaximumBillInCards);
@@ -360,13 +360,13 @@ public sealed class ChopMoneyTests
         // Twelve cards in hand and two fours of a kind chopped out of them: twenty cards.
         Impossible(Played(winner: 0, "3s", [string.Empty, "2s 2c 2d 2h Ks Kc Kd Kh As Ac Ad Ah"], fours, fives));
         // The edge: nine in hand and four chopped are thirteen; ten in hand are one too many.
-        Assert.Equal(66, SeatOf(Settled(Played(winner: 0, "3s", [string.Empty, "2s 2c 2d 2h Ks Kc Kd Kh 9d"], fours)), 1).OwedInCards);
+        Assert.Equal(66, SeatOf(Settled(Played(winner: 0, "3s", [string.Empty, "2s 2c 2d 2h Ks Kc Kd Kh 9d"], fours)), 1).OwedInUnits);
         Impossible(Played(winner: 0, "3s", [string.Empty, "2s 2c 2d 2h Ks Kc Kd Kh 9d 10d"], fours));
 
         // The winner holds nothing, but it went out with a card of its own: twelve of its cards were chopped at most.
         Chop[] twelve = [new(1, 0, Combo("4s 4c 4d 4h"), 10), new(1, 0, Combo("5s 5c 5d 5h"), 10), new(2, 0, Combo("6s 6c 6d 6h"), 10)];
         string[] hands = [string.Empty, "3c", "3d"];
-        Assert.Equal(30, SeatOf(Settled(Played(winner: 0, "9h", hands, twelve)), 0).OwedInCards);
+        Assert.Equal(30, SeatOf(Settled(Played(winner: 0, "9h", hands, twelve)), 0).OwedInUnits);
         Impossible(Played(winner: 0, "9h", hands, [.. twelve, new Chop(2, 0, Combo("2h"), 6)]));
         // And when it went out with two cards, eleven.
         Impossible(Played(winner: 0, "9d 9h", hands, twelve));
@@ -516,9 +516,9 @@ public sealed class ChopMoneyTests
         var settlement = CardCountSettlement.Settle(
             Played(winner: 0, "9h", [string.Empty, "4s 6c 9d", "5s"], new Chop(1, 2, Combo("7s 7c 7d 7h"), 10)), Stake, TwoPercent);
 
-        Assert.Equal(3, SeatOf(settlement, 1).OwedInCards);
+        Assert.Equal(3, SeatOf(settlement, 1).OwedInUnits);
         Assert.Equal(7_000, SeatOf(settlement, 1).Net);
-        Assert.Equal(11, SeatOf(settlement, 2).OwedInCards);
+        Assert.Equal(11, SeatOf(settlement, 2).OwedInUnits);
     }
 
     /// <summary>
@@ -543,9 +543,9 @@ public sealed class ChopMoneyTests
 
         // Exactly the maximum is built: the costliest bill there is, and the same hundred with six of them a chop debt.
         var atTheMaximum = new SeatSettlement(1, [.. ninetyFour, blackTwos], [], rakePaid: 0, LightBombsRules.MaximumBillInCards);
-        Assert.Equal(LightBombsRules.MaximumBillInCards, atTheMaximum.OwedInCards);
+        Assert.Equal(LightBombsRules.MaximumBillInCards, atTheMaximum.OwedInUnits);
         Assert.Equal(-100_000, atTheMaximum.Net);
-        Assert.Equal(100, new SeatSettlement(1, [.. ninetyFour, redTwoChopped], [], rakePaid: 0, LightBombsRules.MaximumBillInCards).OwedInCards);
+        Assert.Equal(100, new SeatSettlement(1, [.. ninetyFour, redTwoChopped], [], rakePaid: 0, LightBombsRules.MaximumBillInCards).OwedInUnits);
 
         // One card more is not - whether the card too many is on the end-of-round bill alone ...
         Assert.Throws<InvalidOperationException>(() => new SeatSettlement(1, [.. ninetyFour, blackTwos, Line(SettlementReason.CardsLeft, 1, 1)], [], rakePaid: 0, LightBombsRules.MaximumBillInCards));
@@ -555,8 +555,8 @@ public sealed class ChopMoneyTests
         // ... or the chop debts are all there is.
         Assert.Throws<InvalidOperationException>(() => new SeatSettlement(1, [Line(SettlementReason.ChopPaid, 11, 101)], [], rakePaid: 0, LightBombsRules.MaximumBillInCards));
         // What it says: the seat, what it owes, the maximum.
-        Assert.Contains("Seat 3 owes 102 cards", withChopDebts.Message, StringComparison.Ordinal);
-        Assert.Contains("maximum loss of 100 cards", withChopDebts.Message, StringComparison.Ordinal);
+        Assert.Contains("Seat 3 owes 102 units", withChopDebts.Message, StringComparison.Ordinal);
+        Assert.Contains("maximum loss of 100 units", withChopDebts.Message, StringComparison.Ordinal);
 
         // What the seat RECEIVES is not set against it: 101 owed is refused however much comes in.
         Assert.Throws<InvalidOperationException>(

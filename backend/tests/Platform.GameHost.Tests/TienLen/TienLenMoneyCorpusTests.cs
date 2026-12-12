@@ -5,6 +5,7 @@ using Games.TienLen;
 using Games.TienLen.LightBombs;
 using Platform.GameHost.Games.TienLen;
 using Platform.GameHost.Tables;
+using Platform.Protocol;
 using Platform.Protocol.TienLen;
 using static Platform.GameHost.Tests.TienLen.TestCards;
 using static Platform.GameHost.Tests.TienLen.TestTables;
@@ -17,7 +18,8 @@ namespace Platform.GameHost.Tests.TienLen;
 /// not from these rules (e2e/tienlen-rules.mjs), and the two are held against each other on a file of rounds —
 /// e2e/testdata/tienlen-money.jsonl. A line is one round played through the real game class: what the table was told —
 /// every play, the chop amount on the frame of a chop, the result's last play and cards left, exactly as the frames
-/// carry them — and what the settlement answered: a net a seat, the rake, the base it was taken from.
+/// carry them — and what the settlement answered: a net a seat, the rake, the base it was taken from. Every 251 is read
+/// off its bytes in BOTH codecs the client speaks, and the chop amount must be the same in MessagePack as in JSON.
 /// <para>
 /// This test keeps that file TRUE: it plays the same rounds again (seeded) and the text must be the file's, byte for
 /// byte. A change of the rules, of a price or of a frame turns it red here, in CI; the file is then written again
@@ -61,7 +63,8 @@ public sealed class TienLenMoneyCorpusTests
 
         var said = $"{rounds.Count} rounds ({rounds.Count(round => round.Seats == 2)} / {rounds.Count(round => round.Seats == 3)} / {rounds.Count(round => round.Seats == 4)} of two / three / four seats): "
             + $"{rounds.Sum(round => round.Chops)} chops, {rounds.Count(round => round.EndsOnAChop)} rounds ended by one, {rounds.Count(round => round.InstantWin)} won at the deal, "
-            + $"{rounds.Count(round => round.WinnerBelowZero)} whose winner ended below zero, {rounds.Count(round => round.ThreeOfSpadesFinish)} ended on the three of spades";
+            + $"{rounds.Count(round => round.WinnerBelowZero)} whose winner ended below zero, {rounds.Count(round => round.ThreeOfSpadesFinish)} ended on the three of spades, "
+            + $"{rounds.Sum(round => round.ChopAmountsReadTwice)} chop amounts told";
         TestContext.Current.TestOutputHelper?.WriteLine(said);
 
         if (output is { Length: > 0 })
@@ -74,6 +77,8 @@ public sealed class TienLenMoneyCorpusTests
         // What the second reading must meet is in the file, each many times.
         Assert.True(rounds.Count >= 1_500 && rounds.Count(round => round.EndsOnAChop) >= 50 && rounds.Count(round => round.WinnerBelowZero) >= 100, said);
         Assert.True(rounds.Count(round => round.InstantWin) >= 100 && rounds.Count(round => round.ThreeOfSpadesFinish) >= 20 && rounds.Sum(round => round.Chops) > 500, said);
+        // Every chop a 251 told - all but the one that ends a round - was read in both codecs.
+        Assert.True(rounds.Sum(round => round.ChopAmountsReadTwice) == rounds.Sum(round => round.Chops) - rounds.Count(round => round.EndsOnAChop), said);
 
         var frozen = File.ReadAllText(Frozen).Split('\n');
         var written = text.ToString().Split('\n');
@@ -89,7 +94,7 @@ public sealed class TienLenMoneyCorpusTests
     }
 
     /// <summary>A round that was played, and what the file says of it.</summary>
-    private sealed record PlayedRound(long Stake, string[] Uids, List<string> Plays, string Result, long[] Nets, long Collected, long Rake, int Chops, bool EndsOnAChop, bool InstantWin, bool WinnerBelowZero, bool ThreeOfSpadesFinish)
+    private sealed record PlayedRound(long Stake, string[] Uids, List<string> Plays, string Result, long[] Nets, long Collected, long Rake, int Chops, bool EndsOnAChop, bool InstantWin, bool WinnerBelowZero, bool ThreeOfSpadesFinish, int ChopAmountsReadTwice)
     {
         public int Seats => Uids.Length;
 
@@ -256,7 +261,7 @@ public sealed class TienLenMoneyCorpusTests
         var step = Assert.IsType<RoundStep.Moved>(Game.Deal(request, new DealingSource(deal)).Begin());
         var shadow = Round.Start(deal, opening ? LightBombsRules.OpeningRound : LightBombsRules.OtherRounds).State;
         var plays = new List<string>();
-        var (chops, endsOnAChop) = (0, false);
+        var (chops, endsOnAChop, chopAmountsReadTwice) = (0, false, 0);
         while (step.Finished is null)
         {
             var seat = shadow.TurnSeat ?? throw new InvalidOperationException("A round that goes on has a seat to act.");
@@ -269,8 +274,15 @@ public sealed class TienLenMoneyCorpusTests
             step = Assert.IsType<RoundStep.Moved>(move.IsPass ? step.Next.Handle(seat, TienLenWire.Pass, Pass()) : step.Next.Handle(seat, TienLenWire.Play, Play(Codes(move.Cards))));
             foreach (var told in step.Tell)
             {
-                var body = Assert.IsType<Narration.Public>(told).Frame.ToWire()[1]!.AsObject();
+                // Read off the bytes, in both codecs the client speaks: the file holds what JSON says, and MessagePack
+                // must say the same chop amount (an integer, or none at all).
+                var frame = Assert.IsType<Narration.Public>(told).Frame.ToWire();
+                var body = WireCodec.DecodeJson(WireCodec.EncodeJson(frame))![1]!.AsObject();
+                var packed = WireCodec.DecodeMessagePack(WireCodec.EncodeMessagePack(frame))![1]!.AsObject();
                 Assert.Equal(TienLenWire.Move, (long)body["cmd"]!);
+                Assert.Equal(TienLenWire.Move, (long)packed["cmd"]!);
+                Assert.Equal(body["fP"]!["mX"] is { } inJson ? (long?)inJson : null, packed["fP"]!["mX"] is { } inPack ? (long?)inPack : null);
+                chopAmountsReadTwice += body["fP"]!["mX"] is null ? 0 : 1;
                 var from = body["fP"]!.AsObject();
                 var index = Array.IndexOf(uids, (string)from["uid"]!);
                 plays.Add((long)from["pS"]! == 2
@@ -286,6 +298,7 @@ public sealed class TienLenMoneyCorpusTests
             stake, uids, plays, end.Result.Tell(Paid(end)).ToWire()[1]!.ToJsonString(), nets, end.Collected, end.Rake, chops, endsOnAChop,
             InstantWin: outcome.InstantWin is not null,
             WinnerBelowZero: end.Seats.Single(seat => seat.Seat == outcome.WinnerSeat).Net < 0,
-            ThreeOfSpadesFinish: outcome.ThreeOfSpadesFinish);
+            ThreeOfSpadesFinish: outcome.ThreeOfSpadesFinish,
+            ChopAmountsReadTwice: chopAmountsReadTwice);
     }
 }

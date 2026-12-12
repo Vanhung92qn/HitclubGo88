@@ -864,7 +864,7 @@ internal sealed class SightSearch
     private static int PriceOf(int table) => table >> PriceShift;
 
     private static int TableOf(Combination play) =>
-        TableOf(play.Kind, play.Length, play.Top.Order, play.CanBeChopped ? Prices.ChopPriceInCards(play) : 0);
+        TableOf(play.Kind, play.Length, play.Top.Order, play.CanBeChopped ? Prices.ChopPriceInUnits(play) : 0);
 
     private static int TableOf(CombinationKind kind, int length, int top, int price) =>
         (int)kind | (length << LengthShift) | (top << TopShift) | (price << PriceShift);
@@ -937,7 +937,7 @@ internal sealed class SightSearch
             }
 
             var cards = CardsOf(mask);
-            var penalty = Prices.CardsOf(Prices.CostliestBombs(cards));
+            var penalty = Prices.UnitsOf(Prices.CostliestBombs(cards));
             foreach (var card in cards)
             {
                 if (card.IsTwo)

@@ -136,16 +136,16 @@ public sealed class HeavyBombsTests
         Assert.Equal(3, outcome.WinnerSeat);
         Assert.Equal(
             [
-                new Chop(ChopperSeat: 1, ChoppedSeat: 0, Combo("2h"), PriceInCards: 6),
-                new Chop(ChopperSeat: 2, ChoppedSeat: 1, Combo("5s 5d 6s 6c 7c 7d"), PriceInCards: 14) { ChopsAChop = true },
-                new Chop(ChopperSeat: 3, ChoppedSeat: 2, Combo("Ks Kc Kd Kh"), PriceInCards: 14) { ChopsAChop = true },
+                new Chop(ChopperSeat: 1, ChoppedSeat: 0, Combo("2h"), PriceInUnits: 6),
+                new Chop(ChopperSeat: 2, ChoppedSeat: 1, Combo("5s 5d 6s 6c 7c 7d"), PriceInUnits: 14) { ChopsAChop = true },
+                new Chop(ChopperSeat: 3, ChoppedSeat: 2, Combo("Ks Kc Kd Kh"), PriceInUnits: 14) { ChopsAChop = true },
             ],
             outcome.Chops);
 
         // On the table, chop by chop: the seat chopped hands on everything the chain has taken so far.
         Assert.Equal([6, 20, 34], moved);
 
-        var settlement = CardCountSettlement.Settle(outcome, Stake, HeavyBombsRules.DefaultRakeBasisPoints, HeavyBombsRules.Prices.MaximumLoss(Stake, 4));
+        var settlement = TienLenSettlement.Settle(outcome, Stake, HeavyBombsRules.DefaultRakeBasisPoints, HeavyBombsRules.Prices.MaximumLoss(Stake, 4));
         Assert.Equal([Line(SettlementReason.CardsLeft, 12, 12), Line(SettlementReason.ChopPaid, 1, 6)], SeatOf(settlement, 0).Owes);
         Assert.Equal([Line(SettlementReason.CardsLeft, 7, 7), Line(SettlementReason.HeldBlackTwo, 2, 6), Line(SettlementReason.ChopPaid, 1, 14)], SeatOf(settlement, 1).Owes);
         Assert.Equal([Line(SettlementReason.CardsLeft, 9, 9), Line(SettlementReason.HeldRedTwo, 1, 6), Line(SettlementReason.ChopPaid, 1, 14)], SeatOf(settlement, 2).Owes);
@@ -199,7 +199,7 @@ public sealed class HeavyBombsTests
         Assert.All(outcome.Chops.Skip(1), chop => Assert.True(chop.ChopsAChop));
         Assert.Equal(Enumerable.Range(0, 12).Select(i => 6 + (14 * i)), moved);
 
-        var settlement = CardCountSettlement.Settle(outcome, Stake, HeavyBombsRules.DefaultRakeBasisPoints, HeavyBombsRules.Prices.MaximumLoss(Stake, 4));
+        var settlement = TienLenSettlement.Settle(outcome, Stake, HeavyBombsRules.DefaultRakeBasisPoints, HeavyBombsRules.Prices.MaximumLoss(Stake, 4));
         Assert.Equal([Line(SettlementReason.ChopPaid, 3, 34)], SeatOf(settlement, 0).Owes);
         Assert.Equal([Line(SettlementReason.Collected, 3, 15), Line(SettlementReason.ChopReceived, 12, 160)], SeatOf(settlement, 0).Receives);
         Assert.Equal([Line(SettlementReason.CardsLeft, 1, 1), Line(SettlementReason.HeldRedTwo, 1, 6), Line(SettlementReason.ChopPaid, 3, 42)], SeatOf(settlement, 1).Owes);
@@ -207,7 +207,7 @@ public sealed class HeavyBombsTests
         Assert.Equal([Line(SettlementReason.CardsLeft, 1, 1), Line(SettlementReason.HeldBlackTwo, 1, 3), Line(SettlementReason.ChopPaid, 3, 42)], SeatOf(settlement, 3).Owes);
         Assert.Equal([140_700, -49_000, -46_000, -46_000], settlement.Seats.Select(seat => seat.Net));
         Assert.Equal(300, settlement.Rake);
-        Assert.All(settlement.Seats, seat => Assert.True(seat.OwedInCards <= MostAChoppedSeatCanOwe));
+        Assert.All(settlement.Seats, seat => Assert.True(seat.OwedInUnits <= MostAChoppedSeatCanOwe));
     }
 
     /// <summary>
@@ -230,10 +230,10 @@ public sealed class HeavyBombsTests
             Outcome(new Chop(1, 2, Combo("2c 2h"), 9), new Chop(0, 1, Combo("3s 3c 4s 4c 5s 5c"), 14) { ChopsAChop = true }), Stake, 0));
 
         // The transfer of a chop on the table asks the same of the list.
-        Assert.Throws<ArgumentException>(() => CardCountSettlement.TransferInCards(HeavyBombsRules.Rules, [new Chop(1, 2, Combo("2h"), 6) { ChopsAChop = true }], 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => CardCountSettlement.TransferInCards(HeavyBombsRules.Rules, valid.Chops, 2));
-        Assert.Equal(20, CardCountSettlement.TransferInCards(HeavyBombsRules.Rules, valid.Chops, 1));
-        Assert.Equal(14, CardCountSettlement.TransferInCards(LightBombsRules.OtherRounds, valid.Chops, 1));
+        Assert.Throws<ArgumentException>(() => TienLenSettlement.TransferInUnits(HeavyBombsRules.Rules, [new Chop(1, 2, Combo("2h"), 6) { ChopsAChop = true }], 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TienLenSettlement.TransferInUnits(HeavyBombsRules.Rules, valid.Chops, 2));
+        Assert.Equal(20, TienLenSettlement.TransferInUnits(HeavyBombsRules.Rules, valid.Chops, 1));
+        Assert.Equal(14, TienLenSettlement.TransferInUnits(LightBombsRules.OtherRounds, valid.Chops, 1));
 
         static RoundOutcome Outcome(params Chop[] chops) =>
             new(0, instantWin: null, Combo("9h"), [new SeatHand(0, CardSet.Empty), new SeatHand(1, Cards("4s")), new SeatHand(2, Cards("5s"))], HeavyBombsRules.Rules)
@@ -256,7 +256,7 @@ public sealed class HeavyBombsTests
             Line(SettlementReason.HeldRedTwo, 2, 12), Line(SettlementReason.HeldBlackTwo, 2, 6), Line(SettlementReason.HeldFourOfAKind, 3, 42),
         ];
 
-        Assert.Equal(112, new SeatSettlement(1, [.. bill], [], 0, HeavyBombsRules.MaximumBillInCards).OwedInCards);
+        Assert.Equal(112, new SeatSettlement(1, [.. bill], [], 0, HeavyBombsRules.MaximumBillInCards).OwedInUnits);
         Assert.Throws<InvalidOperationException>(() => new SeatSettlement(1, [.. bill, Line(SettlementReason.ChopPaid, 1, 1)], [], 0, HeavyBombsRules.MaximumBillInCards));
     }
 
@@ -270,10 +270,10 @@ public sealed class HeavyBombsTests
     {
         var outcome = new RoundOutcome(0, instantWin: null, Combo("9h"), [new SeatHand(0, CardSet.Empty), new SeatHand(1, Cards("4s 5d"))], HeavyBombsRules.Rules) { Chops = [] };
 
-        var held = CardCountSettlement.Settle(outcome, Stake, 200, HeavyBombsRules.Prices.MaximumLoss(Stake, 2));
+        var held = TienLenSettlement.Settle(outcome, Stake, 200, HeavyBombsRules.Prices.MaximumLoss(Stake, 2));
         Assert.Equal(CardCountSettlement.Settle(outcome, Stake, 200).Seats.Select(seat => seat.Net), held.Seats.Select(seat => seat.Net));
-        Assert.Throws<ArgumentException>(() => CardCountSettlement.Settle(outcome, Stake, 200, LightBombsRules.Prices.MaximumLoss(Stake, 2)));
-        Assert.Throws<ArgumentException>(() => CardCountSettlement.Settle(outcome, Stake, 200, HeavyBombsRules.Prices.MaximumLoss(Stake, 2) + 1));
+        Assert.Throws<ArgumentException>(() => TienLenSettlement.Settle(outcome, Stake, 200, LightBombsRules.Prices.MaximumLoss(Stake, 2)));
+        Assert.Throws<ArgumentException>(() => TienLenSettlement.Settle(outcome, Stake, 200, HeavyBombsRules.Prices.MaximumLoss(Stake, 2) + 1));
         Assert.Throws<ArgumentOutOfRangeException>(() => new TienLenRules([], HeavyBombsRules.Prices, (ChainedChopPayee)0));
     }
 
@@ -315,15 +315,15 @@ public sealed class HeavyBombsTests
                 if (result.Chop is { } chop)
                 {
                     Assert.True(chop.ChopsAChop == tableIsAChop, $"{context}: {chop}");
-                    Assert.True(chop.PriceInCards == SheetPrice(chop.Chopped.Cards), $"{context}: {chop.Chopped.Cards} chopped at {chop.PriceInCards}");
+                    Assert.True(chop.PriceInUnits == SheetPrice(chop.Chopped.Cards), $"{context}: {chop.Chopped.Cards} chopped at {chop.PriceInUnits}");
                     if (!chop.ChopsAChop)
                     {
                         chains.Add([]);
                     }
 
                     chains[^1].Add(chop);
-                    var moved = CardCountSettlement.TransferInCards(PricesAlone, result.State.Chops, result.State.Chops.Length - 1);
-                    Assert.True(moved == chains[^1].Sum(link => link.PriceInCards), $"{context}: {chop} moves {moved}");
+                    var moved = TienLenSettlement.TransferInUnits(PricesAlone, result.State.Chops, result.State.Chops.Length - 1);
+                    Assert.True(moved == chains[^1].Sum(link => link.PriceInUnits), $"{context}: {chop} moves {moved}");
                     shown[chop.ChoppedSeat] -= moved;
                     shown[chop.ChopperSeat] += moved;
                     chainsThatEndedTheRound += result.State.IsFinished && chop.ChopsAChop ? 1 : 0;
@@ -339,9 +339,9 @@ public sealed class HeavyBombsTests
 
             var outcome = state.Outcome!;
             var stake = random.Next(1, 1_000_000);
-            var rakeBasisPoints = random.Next(4) == 0 ? random.Next(CardCountSettlement.WholeInBasisPoints + 1) : HeavyBombsRules.DefaultRakeBasisPoints;
+            var rakeBasisPoints = random.Next(4) == 0 ? random.Next(TienLenSettlement.WholeInBasisPoints + 1) : HeavyBombsRules.DefaultRakeBasisPoints;
             var maximumLoss = HeavyBombsRules.Prices.MaximumLoss(stake, players);
-            var settlement = CardCountSettlement.Settle(outcome, stake, rakeBasisPoints, maximumLoss);
+            var settlement = TienLenSettlement.Settle(outcome, stake, rakeBasisPoints, maximumLoss);
             var withoutChops = CardCountSettlement.Settle(outcome with { Chops = [] }, stake, rakeBasisPoints);
             Assert.True(settlement.Seats.Sum(s => s.Net) + settlement.Rake == 0, context);
             Assert.True(settlement.Rake == withoutChops.Rake, context);
@@ -353,12 +353,12 @@ public sealed class HeavyBombsTests
                 var paid = chains.Where(chain => chain[^1].ChopperSeat == seat.Seat).Sum(chain => chain.Sum(link => SheetPrice(link.Chopped.Cards)));
                 Assert.True(seat.Net == plain.Net + ((long)(paid - own) * stake), $"{context}: seat {seat.Seat} nets {seat.Net}");
                 Assert.True(seat.Net - plain.Net == shown[seat.Seat] * stake, $"{context}: seat {seat.Seat}: the table showed {shown[seat.Seat]} cards");
-                Assert.True(seat.OwedInCards == plain.OwedInCards + own, context);
-                Assert.True((long)seat.OwedInCards * stake <= maximumLoss && seat.OwedInCards <= HeavyBombsRules.MaximumBillInCards, $"{context}: seat {seat.Seat} owes {seat.OwedInCards}");
+                Assert.True(seat.OwedInUnits == plain.OwedInUnits + own, context);
+                Assert.True((long)seat.OwedInUnits * stake <= maximumLoss && seat.OwedInUnits <= HeavyBombsRules.MaximumBillInCards, $"{context}: seat {seat.Seat} owes {seat.OwedInUnits}");
                 if (own > 0)
                 {
-                    Assert.True(seat.OwedInCards <= MostAChoppedSeatCanOwe, $"{context}: seat {seat.Seat}, chopped, owes {seat.OwedInCards} cards");
-                    mostOwedByAChoppedSeat = Math.Max(mostOwedByAChoppedSeat, seat.OwedInCards);
+                    Assert.True(seat.OwedInUnits <= MostAChoppedSeatCanOwe, $"{context}: seat {seat.Seat}, chopped, owes {seat.OwedInUnits} cards");
+                    mostOwedByAChoppedSeat = Math.Max(mostOwedByAChoppedSeat, seat.OwedInUnits);
                 }
             }
 
@@ -394,7 +394,7 @@ public sealed class HeavyBombsTests
             Assert.True(result.Accepted, $"seat {seat} {move}: {result.Refusal}");
             if (result.Chop is not null)
             {
-                moved.Add(CardCountSettlement.TransferInCards(rules, result.State.Chops, result.State.Chops.Length - 1));
+                moved.Add(TienLenSettlement.TransferInUnits(rules, result.State.Chops, result.State.Chops.Length - 1));
             }
 
             state = result.State;

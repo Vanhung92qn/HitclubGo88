@@ -24,7 +24,7 @@ public sealed class SettlementWithoutChopsTests
         {
             var outcome = RandomHands.Outcome(random);
             var stake = random.Next(3) switch { 0 => random.Next(1, 100), 1 => random.Next(1, 100) * 1_000L, _ => random.NextInt64(1, 100_000_000_000) };
-            var rake = random.Next(4) switch { 0 => 0, 1 => LightBombsRules.DefaultRakeBasisPoints, 2 => CardCountSettlement.WholeInBasisPoints, _ => random.Next(0, CardCountSettlement.WholeInBasisPoints + 1) };
+            var rake = random.Next(4) switch { 0 => 0, 1 => LightBombsRules.DefaultRakeBasisPoints, 2 => TienLenSettlement.WholeInBasisPoints, _ => random.Next(0, TienLenSettlement.WholeInBasisPoints + 1) };
 
             var settlement = CardCountSettlement.Settle(outcome, stake, rake);
 
@@ -34,7 +34,7 @@ public sealed class SettlementWithoutChopsTests
                 text.Append(CultureInfo.InvariantCulture, $"|{bill.Seat}:{bill.Cards}:{bill.Amount}");
                 foreach (var line in bill.Lines)
                 {
-                    text.Append(CultureInfo.InvariantCulture, $"[{(int)line.Reason},{line.Count},{line.Cards},{line.Amount}]");
+                    text.Append(CultureInfo.InvariantCulture, $"[{(int)line.Reason},{line.Count},{line.Units},{line.Amount}]");
                 }
             }
 
@@ -60,7 +60,7 @@ public sealed class SettlementWithoutChopsTests
         {
             var outcome = RandomHands.Outcome(random);
             var stake = random.Next(3) switch { 0 => random.Next(1, 100), 1 => random.Next(1, 100) * 1_000L, _ => random.NextInt64(1, 100_000_000_000) };
-            var rake = random.Next(4) switch { 0 => 0, 1 => LightBombsRules.DefaultRakeBasisPoints, 2 => CardCountSettlement.WholeInBasisPoints, _ => random.Next(0, CardCountSettlement.WholeInBasisPoints + 1) };
+            var rake = random.Next(4) switch { 0 => 0, 1 => LightBombsRules.DefaultRakeBasisPoints, 2 => TienLenSettlement.WholeInBasisPoints, _ => random.Next(0, TienLenSettlement.WholeInBasisPoints + 1) };
             var context = $"round {round}";
 
             var settlement = CardCountSettlement.Settle(outcome, stake, rake);
@@ -71,7 +71,7 @@ public sealed class SettlementWithoutChopsTests
             {
                 var loser = settlement.Seats.Single(seat => seat.Seat == bill.Seat);
                 Assert.True(loser.Owes.SequenceEqual(bill.Lines) && loser.Receives.IsEmpty && loser.RakePaid == 0, $"{context}: seat {bill.Seat}");
-                Assert.True(loser.Net == -bill.Amount && loser.OwedInCards == bill.Cards, $"{context}: seat {bill.Seat} nets {loser.Net}");
+                Assert.True(loser.Net == -bill.Amount && loser.OwedInUnits == bill.Cards, $"{context}: seat {bill.Seat} nets {loser.Net}");
             }
 
             var winner = settlement.Seats.Single(seat => seat.Seat == settlement.WinnerSeat);

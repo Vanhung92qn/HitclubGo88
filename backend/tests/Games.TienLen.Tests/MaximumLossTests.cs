@@ -242,24 +242,24 @@ public sealed class MaximumLossTests
         var loser = chops.CostliestLoser ?? throw new Xunit.Sdk.XunitException("The search met no seat that was chopped.");
         var winner = chops.CostliestWinner ?? throw new Xunit.Sdk.XunitException("The search met no winner that was chopped.");
 
-        Assert.Equal(66, loser.OwedInCards);
-        Assert.Equal(MostAChoppedSeatCanOwe, loser.OwedInCards);
+        Assert.Equal(66, loser.OwedInUnits);
+        Assert.Equal(MostAChoppedSeatCanOwe, loser.OwedInUnits);
         Assert.True(loser.ThreeOfSpadesFinish);
         Assert.Equal(9, loser.Left.Count);
         Assert.Equal(4, loser.Left.CountOfRank(Card.TwoRank));
         Assert.Equal(new HeldBombs(ThreePairStraights: 0, FoursOfAKind: 2, FourPairStraights: 0), LightBombsRules.Prices.CostliestBombs(loser.Left));
         var chopped = Assert.Single(loser.Chopped);
         Assert.Equal(CombinationKind.FourOfAKind, chopped.Example.Kind);
-        Assert.Equal(10, chopped.PriceInCards);
+        Assert.Equal(10, chopped.PriceInUnits);
 
-        Assert.Equal(48, winner.OwedInCards);
-        Assert.Equal(MostAWinnerCanOwe, winner.OwedInCards);
+        Assert.Equal(48, winner.OwedInUnits);
+        Assert.Equal(MostAWinnerCanOwe, winner.OwedInUnits);
         Assert.True(winner.Left.IsEmpty);
-        Assert.Equal([10, 10, 28], winner.Chopped.Select(thing => thing.PriceInCards).Order());
+        Assert.Equal([10, 10, 28], winner.Chopped.Select(thing => thing.PriceInUnits).Order());
 
         // The search's arithmetic is the rules': settle the seats it found, on real cards.
-        Assert.Equal(loser.OwedInCards, Walk.SettledOwedInCards(loser));
-        Assert.Equal(winner.OwedInCards, Walk.SettledOwedInCards(winner));
+        Assert.Equal(loser.OwedInUnits, Walk.SettledOwedInUnits(loser));
+        Assert.Equal(winner.OwedInUnits, Walk.SettledOwedInUnits(winner));
 
         // Below what the server holds, with room: the seat that owes the maximum was never chopped.
         Assert.True(MostAChoppedSeatCanOwe < LightBombsRules.MaximumBillInCards && MostAWinnerCanOwe < MostAChoppedSeatCanOwe);
@@ -311,7 +311,7 @@ public sealed class MaximumLossTests
         var outcome = PlayOut(start.State, chopperAndWinner: 0, chopped: 1, FourFours, FourFives);
         Assert.Equal(0, outcome.WinnerSeat);
         Assert.True(outcome.ThreeOfSpadesFinish);
-        Assert.Equal([new Chop(ChopperSeat: 0, ChoppedSeat: 1, Combo("4s 4c 4d 4h"), PriceInCards: 10)], outcome.Chops);
+        Assert.Equal([new Chop(ChopperSeat: 0, ChoppedSeat: 1, Combo("4s 4c 4d 4h"), PriceInUnits: 10)], outcome.Chops);
 
         const long Stake = 1_000;
         var settlement = CardCountSettlement.Settle(outcome, Stake, LightBombsRules.DefaultRakeBasisPoints);
@@ -326,7 +326,7 @@ public sealed class MaximumLossTests
                 new SettlementLine(SettlementReason.ChopPaid, 1, 10, 10_000),
             ],
             seat.Owes);
-        Assert.Equal(MostAChoppedSeatCanOwe, seat.OwedInCards);
+        Assert.Equal(MostAChoppedSeatCanOwe, seat.OwedInUnits);
         Assert.Empty(seat.Receives);
         Assert.Equal(-66_000, seat.Net);
         Assert.True(-seat.Net <= LightBombsRules.Prices.MaximumLoss(Stake, players));
@@ -349,7 +349,7 @@ public sealed class MaximumLossTests
 
         var outcome = PlayOut(start.State, chopperAndWinner: 0, chopped: 1, Cards("2s 2c 2d 2h"), Cards("5s 5c 6s 6c 7s 7c 8s 8c"));
         Assert.True(outcome.ThreeOfSpadesFinish);
-        Assert.Equal([new Chop(ChopperSeat: 0, ChoppedSeat: 1, Combo("2s 2c 2d 2h"), PriceInCards: 28)], outcome.Chops);
+        Assert.Equal([new Chop(ChopperSeat: 0, ChoppedSeat: 1, Combo("2s 2c 2d 2h"), PriceInUnits: 28)], outcome.Chops);
 
         const long Stake = 1_000;
         var seat = CardCountSettlement.Settle(outcome, Stake, LightBombsRules.DefaultRakeBasisPoints).Seats.Single(s => s.Seat == 1);
@@ -361,7 +361,7 @@ public sealed class MaximumLossTests
                 new SettlementLine(SettlementReason.ChopPaid, 1, 28, 28_000),
             ],
             seat.Owes);
-        Assert.Equal(MostAChoppedSeatCanOwe, seat.OwedInCards);
+        Assert.Equal(MostAChoppedSeatCanOwe, seat.OwedInUnits);
         Assert.Equal(-66_000, seat.Net);
     }
 
@@ -414,11 +414,11 @@ public sealed class MaximumLossTests
         Assert.False(outcome.ThreeOfSpadesFinish);
         Assert.Equal(
             [
-                new Chop(ChopperSeat: 2, ChoppedSeat: 0, Combo("4s 4c 4d 4h"), PriceInCards: 10),
-                new Chop(ChopperSeat: 0, ChoppedSeat: 3, Combo("Qs Qc Qd Qh"), PriceInCards: 10),
-                new Chop(ChopperSeat: 1, ChoppedSeat: 0, Combo("2s 2c 2d 2h"), PriceInCards: 28) { ChopsAChop = true },
-                new Chop(ChopperSeat: 0, ChoppedSeat: 3, Combo("6d 6h 7d 7h 8d 8h"), PriceInCards: 6),
-                new Chop(ChopperSeat: 2, ChoppedSeat: 0, Combo("5s 5c 5d 5h"), PriceInCards: 10) { ChopsAChop = true },
+                new Chop(ChopperSeat: 2, ChoppedSeat: 0, Combo("4s 4c 4d 4h"), PriceInUnits: 10),
+                new Chop(ChopperSeat: 0, ChoppedSeat: 3, Combo("Qs Qc Qd Qh"), PriceInUnits: 10),
+                new Chop(ChopperSeat: 1, ChoppedSeat: 0, Combo("2s 2c 2d 2h"), PriceInUnits: 28) { ChopsAChop = true },
+                new Chop(ChopperSeat: 0, ChoppedSeat: 3, Combo("6d 6h 7d 7h 8d 8h"), PriceInUnits: 6),
+                new Chop(ChopperSeat: 2, ChoppedSeat: 0, Combo("5s 5c 5d 5h"), PriceInUnits: 10) { ChopsAChop = true },
             ],
             outcome.Chops);
         Assert.Equal(chops, outcome.Chops);
@@ -430,7 +430,7 @@ public sealed class MaximumLossTests
         Assert.Equal(
             [new SettlementLine(SettlementReason.Collected, 3, 8, 8_000), new SettlementLine(SettlementReason.ChopReceived, 2, 16, 16_000)],
             winner.Receives);
-        Assert.Equal(MostAWinnerCanOwe, winner.OwedInCards);
+        Assert.Equal(MostAWinnerCanOwe, winner.OwedInUnits);
         Assert.Equal(160, winner.RakePaid);
         Assert.Equal([-24_160, 24_000, 17_000, -17_000], settlement.Seats.Select(seat => seat.Net));
         Assert.Equal(160, settlement.Rake);
@@ -453,7 +453,7 @@ public sealed class MaximumLossTests
 
         var outcome = PlayOut(start.State, chopperAndWinner: 0, chopped: 2, FourFours, FourFives);
         Assert.True(outcome.ThreeOfSpadesFinish);
-        Assert.Equal([new Chop(ChopperSeat: 0, ChoppedSeat: 2, Combo("4s 4c 4d 4h"), PriceInCards: 10)], outcome.Chops);
+        Assert.Equal([new Chop(ChopperSeat: 0, ChoppedSeat: 2, Combo("4s 4c 4d 4h"), PriceInUnits: 10)], outcome.Chops);
         Assert.Equal(Deal.HandSize, outcome.Hands.Single(h => h.Seat == 1).Hand.Count);
 
         const long Stake = 1_000;
@@ -461,16 +461,16 @@ public sealed class MaximumLossTests
         var neverPlayed = settlement.Seats.Single(s => s.Seat == 1);
         Assert.DoesNotContain(neverPlayed.Owes, line => line.Reason == SettlementReason.ChopPaid);
         Assert.Equal(new SettlementLine(SettlementReason.NeverPlayed, 1, 26, 26_000), neverPlayed.Owes[0]);
-        Assert.Equal(LightBombsRules.MaximumBillInCards, neverPlayed.OwedInCards);
+        Assert.Equal(LightBombsRules.MaximumBillInCards, neverPlayed.OwedInUnits);
         Assert.Equal(-LightBombsRules.Prices.MaximumLoss(Stake, 3), neverPlayed.Net);
 
         // The seat that was chopped owes its nine cards twice over and the chop: far below.
         var chopped = settlement.Seats.Single(s => s.Seat == 2);
         Assert.Equal(new SettlementLine(SettlementReason.ChopPaid, 1, 10, 10_000), chopped.Owes[^1]);
-        Assert.Equal(9 + 9 + 10, chopped.OwedInCards);
+        Assert.Equal(9 + 9 + 10, chopped.OwedInUnits);
 
         // A chop that names the seat that never played cannot have happened: it is refused, not billed.
-        var impossible = outcome with { Chops = [.. outcome.Chops, new Chop(ChopperSeat: 2, ChoppedSeat: 1, Combo("5s 5c 5d 5h"), PriceInCards: 10)] };
+        var impossible = outcome with { Chops = [.. outcome.Chops, new Chop(ChopperSeat: 2, ChoppedSeat: 1, Combo("5s 5c 5d 5h"), PriceInUnits: 10)] };
         Assert.Throws<ArgumentException>(() => CardCountSettlement.Settle(impossible, Stake, LightBombsRules.DefaultRakeBasisPoints));
     }
 

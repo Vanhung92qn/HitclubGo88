@@ -3,6 +3,71 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Cổng Hitclub + Go88, so luật nhóm A, đợt 2, bước 3: Tiến Lên Miền Nam thành bản `StakeMultiples` (nhánh `portal/rules-a`)
+
+- **Việc:** luật thuần Tiến Lên Miền Nam của Hitclub/Go88 (gid client 11), so với Sunwin ở `docs/cong/SO-LUAT-NHOM-A.md` §11.
+  Chưa nối dây. Xong Tiến Lên (ba bước); đợt 2 còn Sâm, Mậu Binh, Liêng, Poker, Xì Tố, Phỏm.
+- **Luật** (ảnh `Help/luatCHoiTlmn.png` + bảng chủ duyệt 2026-12-12, các câu 2026-12-13; h = nửa cược):
+  - đánh tới khi đủ hạng. Lúc người đầu về, ghế chưa ra lá nào là cóng, bị loại ngay;
+  - bét trả nhất 2h, thối của bét trả người về ngay trên nó. Ghế cóng trả nhất 4h + thối 13 lá, thay khoản hạng. Bàn 4: ba trả
+    nhì 2h; bàn 3: nhì hoà;
+  - đút 3♠: khoản trả nhất ×2; thối và khoản ba trả nhì không nhân;
+  - tới trắng: mỗi ghế còn lại 4h + thối; 11 loại ăn trắng của Đếm Lá, mọi ván;
+  - thối: heo đỏ 2h, heo đen 1h, 3 đôi thông 3h, tứ quý 6h, 4 đôi thông 6h;
+  - 4 đôi thông không được mở vòng, vẫn được chặt;
+  - giá chặt = giá thối, chặt chồng "A không hoàn". Nước về vẫn bị chặt được, người về vẫn trả;
+  - phế 2% [SUY] trên tiền cuối ván mỗi ghế được trả, làm tròn xuống từng ghế.
+- **Tệp chính** (`backend/src/Games.TienLen/`):
+  - Đơn vị tiền (hướng A của lead chung):
+    - `TienLenPrices.cs` (mới, trừu tượng) mang giá theo đơn vị, `UnitsPerStake` 1 hoặc 2, và `AmountOf`: chỗ DUY NHẤT đổi đơn vị
+      ra tiền. `CardCountPrices` kế thừa nó;
+    - `TienLenSettlement.cs` (mới) gom phần chung của hai cách quyết toán: chốt so số đã giữ, `TransferInUnits`, người nhận chuỗi
+      chặt, kiểm chặt, phế;
+    - đổi tên theo đơn vị: `Chop.PriceInUnits`, `SettlementLine.Units`, `SeatSettlement.OwedInUnits`.
+  - `TienLenRules.cs`: `RoundEnding` (`FirstOut`, `AllPlaced`), suy từ bảng giá; `FourPairStraightMayLead` (mặc định `true`).
+  - `Round.cs`: ván `AllPlaced` (`TakeLastCards`, `PlaceTaken`, `NeverPlayedOut`, `RoundOutcome.Places` / `NeverPlayed`, dọn bàn khi
+    không ai còn đỡ được). `MoveRefusal.FourPairStraightLead`. Đường `FirstOut` giữ nguyên.
+  - `PlacePrices.cs`, `PlaceSettlement.cs` (mới): tiền theo hạng.
+  - `StakeMultiples/StakeMultiplesRules.cs` (mới): bảng số nguyên văn ảnh, phế, trần 32h, `Rules`.
+  - Host Sunwin, chỉ đổi theo tên mới: `TienLenRound.cs` gọi `Rules.AmountOf`, và ánh xạ rõ `FourPairStraightLead` → `BadPlay` (bàn
+    Sunwin không bao giờ gặp).
+- **Nghiệp vụ Sunwin và Đếm Lá:** không đổi. Chứng minh bằng bản ghi vàng `FirstOutGoldenTests`: 1.350 ván đếm lá, mỗi ván một dòng
+  băm (sự kiện, kết quả, quyết toán). Tệp sinh ở `a249b448` TRƯỚC mọi sửa mã của bước này, sha256 `afefdaa5…19bb8`, và không đổi
+  một byte qua cả bước.
+- **Chứng minh mức giữ 16 cược (32h)**, cho 2, 3, 4 người: 8 + T, với T = 24 là thối lớn nhất của một tay. Bộ duyệt chạy trên bảng
+  đếm lá song sinh có cùng giá heo và hàng. Một ván chơi từ lúc chia đạt đúng 32. Với 11 loại ăn trắng, ván có đánh tính tối đa
+  19h, và khoản lớn nhất là của người thua tới trắng: 28h. Mức giữ không dựa vào danh sách ăn trắng. Cược phải chẵn.
+- **Kiểm dây có sẵn, mạnh thêm:** `TienLenMoneyCorpusTests` đọc mọi khung 251 từ BYTE ở cả JSON lẫn MessagePack. Đếm được 645 số chặt =
+  967 lần chặt − 322 lần chặt kết thúc ván.
+- **Cạm bẫy:**
+  - Tên `RoundEnd` va với `Platform.GameHost.Tables.RoundEnd`, mà `TienLenRound.cs` dùng cả hai namespace. Đặt là `RoundEnding`.
+  - Ở Miền Nam, "nhất" không phải người về sau cùng: đút đọc từ nước về của NHẤT (`FirstPlacePlay`), không từ nước kết thúc ván
+    (đột biến M19 bắt).
+  - Không ai còn đỡ được nước của người vừa về: phải dọn bàn ngay, ghế kế tiếp còn chơi dẫn. Bàn 3 không bao giờ gặp ca "không ai
+    đỡ người vừa về", nên ngưỡng đếm của test tính chất cho ca này chỉ đặt ở bàn 4.
+  - Test so mảng trong tuple so bằng THAM CHIẾU (luôn khác); phải tách từng `Assert`.
+  - Hai đáp án đút: "Nhân đôi tiền thua" (vòng 2) rộng hơn điểm 5 của bảng (vòng 3). Ta làm theo điểm 5, và ghi rõ lý do ở §11.2.
+- **Nợ khi nối dây** (`SO-LUAT-NHOM-A.md` §7):
+  - host phải xử ván đánh tiếp sau người về và ba sự kiện mới;
+  - client đếm bỏ lượt theo `remainingCards > 0`, nên vẫn đếm ghế cóng (còn 13 lá) mà ván đã loại. Làn Phương ngữ chọn cách bù;
+  - bảng mức cược Miền Nam chỉ có số chẵn; số dư tối thiểu 16 × cược;
+  - não bot phải biết `AllPlaced` và lệnh cấm mở vòng bằng 4 đôi thông.
+- **Câu hỏi mở cho chủ, không chặn việc** (§8 A5): bài còn hai bộ 3 đôi thông rời nhau thì thối cả hai (mặc định, cách tách của
+  họ), hay chỉ bộ dài nhất như hệ cũ?
+- **Kim Cương** (ghi cùng đợt): chủ duyệt A1 (cặp ở hai ô bất kỳ) và A2 (trọng số) 2026-12-13, "Theo đề xuất"; mã chuẩn 2202 (lead
+  cấp). §7 thêm số đo popup lịch sử của lead cổng: `HistorySymbols` đúng, `Describe` không lên dây, khung 1302 phải mang `sid`.
+- **Kiểm:**
+  - build solution `--no-incremental`: 0 cảnh báo;
+  - `Games.TienLen.Tests` 467/467 (thêm 28: `StakeMultiplesTests` 15, `StakeMultiplesMaximumLossTests` 10, `PlacePropertyTests` 3
+    × 1.500 ván);
+  - GameHost namespace TienLen 80/80; TableGameFit + SteerableGames 20/20; Architecture 85/85;
+  - bản ghi vàng: sha256 vẫn `afefdaa5…19bb8`; doc_refs OK sau khi rebase lên main;
+  - đột biến, đều ĐỎ:
+    - M-codec (`mX` → `mx` chỉ ở MessagePack);
+    - M-fo1, M-fo2 (bản ghi vàng bắt);
+    - M1–M20 trên tiền theo hạng, ván `AllPlaced`, chốt giữ, chốt so số đã giữ (bảng ở `SO-LUAT-NHOM-A.md` §11.5).
+    Khôi phục bằng ghi tệp mới, so khớp từng byte với bản sao, build `--no-incremental` rồi chạy lại xanh.
+
 ## 2026-12-13 — Lead: gộp và deploy V571 (Kim Cương AnyTwo 2202, đóng) lên production; gộp docs client cổng, sửa profile cửa cổng
 
 - **Gộp lên main** (đều ff, đã push):

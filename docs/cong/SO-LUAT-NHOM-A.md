@@ -5,7 +5,8 @@ Ngày: 2026-12-13 · Trạng thái: HIỆN HÀNH — so luật từng game nhóm
 [`KE-HOACH-HITCLUB-GO88.md`](KE-HOACH-HITCLUB-GO88.md) §5, Pha 3.
 
 Mục lục: 1 Tóm tắt · 2 Tài Xỉu (100) · 3 Tài Xỉu MD5 (101) · 4 Mini Poker (199) · 5 Kim Cương (202) · 6 Trên Dưới (206) ·
-7 Việc nối dây (ngoài làn này) · 8 Câu hỏi cho chủ dự án · 9 Các game chưa so · 10 Tiến Lên Đếm Lá (1)
+7 Việc nối dây (ngoài làn này) · 8 Câu hỏi cho chủ dự án · 9 Các game chưa so · 10 Tiến Lên Đếm Lá (1) ·
+11 Tiến Lên Miền Nam (11)
 
 Nhãn của từng khẳng định:
 - **[MÃ]** — đọc mã client hoặc mã của ta, kèm `file:dòng`;
@@ -28,9 +29,10 @@ Nhãn của từng khẳng định:
 | 100 | Tài Xỉu | **KHỚP** luật ván (cân cửa, Tài > 10). **KHÁC** phế: 1% [SUY] so với 2% của Sunwin | — (phế là cấu hình) | Đặt phế 1% trong cấu hình stack; hũ ảo (§2.3) |
 | 101 | Tài Xỉu MD5 | **KHÁC** — bản mới: không cân cửa, thắng 1,98×, cam kết MD5 ràng buộc kết quả | Luật thuần `Games.TaiXiu/Md5/` | Nối dây; tài khoản nhà cái; câu hỏi §8 |
 | 199 | Mini Poker | **KHỚP** | — | — |
-| 202 | Kim Cương | **KHÁC** — máy khác (biểu tượng, bảng trả, cách đếm cặp) | Máy `Games.Slots/KimCuongAnyTwo/` | Trọng số chờ chủ duyệt; cách đếm cặp [SUY] chờ chủ (§8) |
+| 202 | Kim Cương | **KHÁC** — máy khác (biểu tượng, bảng trả, cách đếm cặp) | Máy `Games.Slots/KimCuongAnyTwo/`; trọng số và cách đếm cặp chủ duyệt 2026-12-13 | Nối dây dưới mã chuẩn 2202 (§7) |
 | 206 | Trên Dưới | **KHỚP** | — | — |
 | 1 | Tiến Lên Đếm Lá | **KHÁC** — đếm lá như Sunwin, nhưng hàng phạt nặng (14 / 14 / 18), 11 loại ăn trắng cho mọi ván, chặt chồng dồn cho người chặt cuối | Bản `Games.TienLen/HeavyBombs/`; mức giữ 112 lá đã chứng minh | Nối dây (§7): mức giữ và quyết toán cùng một luật của bàn |
+| 11 | Tiến Lên Miền Nam | **KHÁC** — đánh tới khi đủ hạng; tiền theo hạng, tính bằng bội số cược (đơn vị nửa cược); cóng bị loại ngay; 4 đôi thông không mở vòng | Bản `Games.TienLen/StakeMultiples/`; thuật toán thứ hai của họ: ván `RoundEnding.AllPlaced`, quyết toán `PlaceSettlement`; mức giữ 16 cược đã chứng minh | Nối dây (§7): ván đánh tiếp sau người về, khung bỏ lượt cho ghế cóng; một câu hỏi (§8) |
 
 ## 2. Tài Xỉu (gid 100)
 
@@ -151,14 +153,14 @@ Nhãn của từng khẳng định:
 |---|---|---|
 | Biểu tượng (mã) | 0 Wild, 1 Lam, 2 Đỏ (không trả), 3 Cam, 4 Lục, 5 Tím | 0 Wild, 1 Xu vàng, 2 Lam, 3 Lục, 4 Tím, 5 Đỏ [ĐO: khung `icDiamond0..5`, `icDiamondWild` của `kimcuong.plist`]. Client đổi mã 0 thành 6 = "Wild" để vẽ (`T089/KimCuongController.ts:248-252`) |
 | Bộ ba | Lam 85, Cam 20, Lục 7, Tím 3 (`:28-37`) | Wild×3 nổ hũ, Xu 85, Lam 40, Lục 20, Tím 8, Đỏ 3 |
-| Cặp | Lục 0,8, Tím 0,4; **chỉ hai ô đầu từ trái** (`:109-117`) | Tím 0,8, Đỏ 0,4; **hai ô bất kỳ của dòng** [SUY], Wild được tính cho cả hai cặp (mục 5.2) |
+| Cặp | Lục 0,8, Tím 0,4; **chỉ hai ô đầu từ trái** (`:109-117`) | Tím 0,8, Đỏ 0,4; **hai ô bất kỳ của dòng** [CHỦ 2026-12-13], Wild được tính cho cả hai cặp (mục 5.2) |
 | Wild | Thay mọi biểu tượng; dòng lấy mức tốt nhất | Thay mọi biểu tượng: "Xu–Wild–Xu = Xu–Wild–Wild = Xu–Xu–Xu = ×85". Có bộ ba thì chỉ trả bộ ba |
 | 20 đường | `KimCuong_SlotMachineCmp.ts:162` | Cùng 20 đường, cùng thứ tự (mục 5.3) |
 | Chọn đường | Người chơi chọn | Người chơi chọn 0..19 (`T089/KimCuongController.ts:97-99`, `:444`), gửi nguyên danh sách (`T075/SlotRequestHandle.ts:57-66`) |
 | Mức cược | 100 / 1.000 / 10.000 | `betArray = [100, 1e3, 1e4]` (`T089/KimCuongController.ts:53`) |
-| Trọng số cuộn | Wild 1, Lam 1, Đỏ 4, Cam 8, Lục 40, Tím 50; RTP 92,04% (chủ duyệt; THIET-KE-MINI-SLOT §3) | Đề xuất (mục 5.4), chờ chủ duyệt |
+| Trọng số cuộn | Wild 1, Lam 1, Đỏ 4, Cam 8, Lục 40, Tím 50; RTP 92,04% (chủ duyệt; THIET-KE-MINI-SLOT §3) | Bảng mục 5.4, chủ duyệt 2026-12-13 |
 
-### 5.2 Cách đếm cặp [SUY]
+### 5.2 Cách đếm cặp — chủ duyệt 2026-12-13
 
 - Ảnh ghi: "Lưu ý: Trường hợp xuất hiện tổ hợp Kim Cương sau (Vị trí có thể thay đổi): Tím–Wild–Đỏ = Đỏ Đỏ + Tím Tím =
   x0.4 + x0.8 = x1.2".
@@ -173,7 +175,7 @@ Nhãn của từng khẳng định:
 - Luật đã viết:
   1. Ba ô đọc được thành cùng một biểu tượng (Wild thay được) thì trả bộ ba cao nhất, và chỉ bộ ba đó.
   2. Nếu không có bộ ba, cộng mọi cặp Tím / Đỏ có ít nhất hai ô (tính cả Wild) ở bất kỳ vị trí nào trên dòng.
-- Chưa có mẫu ván thật để đối chiếu. Câu hỏi cho chủ: §8. Nếu chủ trả lời khác thì đổi luật, và tên bản đổi theo.
+- Chưa có mẫu ván thật để đối chiếu. Chủ duyệt cách đếm này 2026-12-13 (§8, "Theo đề xuất").
 - Mã: `Games.Slots/KimCuongAnyTwo/KimCuongAnyTwoMachine.cs:25-38` (bảng), `:119-135` (đọc một dòng).
 
 ### 5.3 Đường
@@ -185,7 +187,7 @@ Nhãn của từng khẳng định:
   thứ tự [ĐO: test `Its_lines_are_the_clients_lines_with_rows_counted_from_the_bottom`].
 - Bảng đường chuyển về tầng họ để hai bản dùng chung: `Games.Slots/KimCuongLines.cs`.
 
-### 5.4 Trọng số đề xuất — chờ chủ duyệt
+### 5.4 Trọng số đề xuất — chủ duyệt 2026-12-13
 
 - Một bảng cho cả ba cuộn: Wild 1, Xu 1, Lam 8, Lục 18, Tím 21, Đỏ 51 (tổng 100).
 - RTP không tính hũ = **91,99824%**, đúng tuyệt đối: liệt kê 10⁶ cách đọc một dòng qua `Evaluate` thật.
@@ -235,14 +237,24 @@ Ghi để lead cổng chia việc. Làn này không đụng GameHost, Api, sổ 
   - **Không gửi `ets`** (client băm MD5).
   - Hũ: các ô `tJpV`, `iJp`, `jpV` có ở 2006 (§3.1). Luật hũ của MD5 chưa có nguồn: xem §8.
 - **Kim Cương 202**:
-  - gid 202 của client trùng gid chuẩn 202 của máy Sunwin. Phương ngữ phải ánh xạ 202 của client sang gid chuẩn của bản
-    `KimCuongAnyTwo`, rồi đăng ký máy (`new KimCuongAnyTwoMachine(gid)`) trong `SlotMachines.All` (`Games.Slots/SlotMachine.cs`);
-  - chữ "Loại" (`Describe`) và thứ tự ô của chi tiết lịch sử (`HistorySymbols`) đang lấy như Sunwin. Làn Phương ngữ kiểm trên
-    popup lịch sử của client đời B.
+  - gid 202 của client trùng gid chuẩn 202 của máy Sunwin. Lead đã cấp mã chuẩn **2202** cho bản `KimCuongAnyTwo`
+    ([`README.md`](README.md) §5). Phương ngữ ánh xạ 202 của client sang 2202, rồi đăng ký máy (`new KimCuongAnyTwoMachine(gid)`) trong
+    `SlotMachines.All` (`Games.Slots/SlotMachine.cs`). Plan: [`go88/THIET-KE-SOCKET-MINI.md`](go88/THIET-KE-SOCKET-MINI.md);
+  - popup lịch sử, lead cổng đo 2026-12-13 ([`go88/HOP-DONG-MINI-SLOT.md`](go88/HOP-DONG-MINI-SLOT.md) §5.2):
+    - thứ tự 9 ô trùng `sbs`, hàng dưới trước [ĐO]: `listKc[0..2]` ở y = −75, `[3..5]` ở y = 0, `[6..8]` ở y = +75
+      (`contentLscNew_cf38feb9.prefab`; `contentLshPortrait_f376d4af` cũng vậy). Nên `HistorySymbols` trả nguyên `symbols`, như
+      đang làm (`Games.Slots/KimCuongAnyTwo/KimCuongAnyTwoMachine.cs:115`), là đúng cho đời B;
+    - đời B không đọc chữ "Loại" nào cho Mini Poker và Kim Cương: "Nổ hũ" là chữ tĩnh, `lbLoai` chỉ bật/tắt
+      (`T074/TableCellLSH.ts:56-57`, `:79-80`). Nên `Describe` (`KimCuongAnyTwoMachine.cs:113`) không lên dây đời B;
+  - việc dây, không phải luật: client đọc `"#" + sid.toString()` trước khi máy dừng (`T089/KimCuongController.ts:255`), nên khung
+    1302 phải mang `sid`.
 - **Tiến Lên (mọi bản)** [MÃ]:
-  - Ván mang luật của nó từ đầu tới kết quả (`RoundState.Rules`, `RoundOutcome.Rules`), và `CardCountSettlement.Settle` tính
-    theo bảng giá đó. Lớp nối dây chỉ chọn `TienLenRules` lúc mở ván (`Round.Start`) và lúc chơi lại biên bản
-    (`RoundTranscript.Replay`). Mức giữ lúc chia lấy từ cùng bảng giá (`CardCountPrices.MaximumLoss`).
+  - Ván mang luật của nó từ đầu tới kết quả (`RoundState.Rules`, `RoundOutcome.Rules`). `TienLenSettlement.Settle` chọn thuật toán
+    theo bảng giá của luật đó: đếm lá (`CardCountSettlement`) hay theo hạng (`PlaceSettlement`). Lớp nối dây chỉ chọn `TienLenRules`
+    lúc mở ván (`Round.Start`) và lúc chơi lại biên bản (`RoundTranscript.Replay`). Mức giữ lúc chia lấy từ cùng luật
+    (`TienLenRules.MaximumLoss`).
+  - Tiền trong luật tính bằng **đơn vị** (lá ở bản đếm lá, nửa cược ở Miền Nam). Đổi ra tiền ở MỘT chỗ: `TienLenRules.AmountOf`
+    (`TienLenPrices.cs:73-78`). Host nhân đơn vị với cược ở chỗ nào thì phải gọi hàm này (`TienLenRound.cs` đã đổi).
   - **Nợ — phải xử TRƯỚC khi một bàn bản khác (`HeavyBombs`, `StakeMultiples`) lên dây** (lead cổng dặn 2026-12-12). Host Sunwin
     đang gắn cứng `LightBombsRules` ở các chỗ:
     - `Platform.GameHost/Games/TienLen/TienLenGame.cs`: phế, mức giữ (`HoldFor` = `LightBombsRules.Prices.MaximumLoss`), danh sách
@@ -251,23 +263,51 @@ Ghi để lead cổng chia việc. Làn này không đụng GameHost, Api, sổ 
     - `Platform.Admin/CardReplays.cs`: `Replay`.
     Hôm nay đúng, vì chỉ có bàn Sunwin.
   - **Khi nối dây**: mức giữ (`HoldFor`) và quyết toán lấy CÙNG MỘT `TienLenRules` của bàn, chọn một lần theo gid chuẩn. Không để
-    hai chỗ gắn cứng riêng. Host gọi `Settle(outcome, stake, rake, heldPerSeat)` với đúng số đã giữ: giữ theo bản này mà ván chạy
-    bản kia thì bị từ chối ở MỌI ván, trước khi tiền đi (`CardCountSettlement.cs:266-275`, test
-    `A_settlement_refuses_a_hold_worked_out_from_another_variants_numbers`).
-  - **Số dư tối thiểu người chơi thấy khi vào bàn** đi theo mức giữ của bản: Đếm Lá 112 × cược (Sunwin 100 × cược). Ghi vào kế
-    hoạch nối dây; không cần hỏi chủ.
+    hai chỗ gắn cứng riêng. Host gọi `TienLenSettlement.Settle(outcome, stake, rake, heldPerSeat)` với đúng số đã giữ: giữ theo bản
+    này mà ván chạy bản kia thì bị từ chối ở MỌI ván, trước khi tiền đi (`TienLenSettlement.cs:23-35`, test
+    `A_settlement_refuses_a_hold_worked_out_from_another_variants_numbers`; Miền Nam: `The_stake_is_even_and_the_hold_is_the_rounds_own`).
+  - **Số dư tối thiểu người chơi thấy khi vào bàn** đi theo mức giữ của bản: Đếm Lá 112 × cược, Miền Nam 16 × cược (Sunwin 100 ×
+    cược). Ghi vào kế hoạch nối dây; không cần hỏi chủ.
+  - **Cược Miền Nam phải chẵn** (đơn vị nửa cược). Cược lẻ là lỗi cấu hình: `MaximumLoss` và `Settle` đều từ chối. Bảng mức cược
+    của bàn Miền Nam chỉ được có số chẵn.
+  - **Kết thúc ván là của luật, không của host** (`TienLenRules.RoundEnding`). Bàn Miền Nam (`AllPlaced`) đánh tiếp sau người
+    về. Host phải xử ba sự kiện mới của ván: `PlaceTaken` (một ghế hết bài, ván còn), `NeverPlayedOut` (ghế cóng bị loại lúc người
+    đầu về), và `TrickReset` khi không còn ai đỡ được nước của người vừa về (`Round.cs:283-323`). Host Sunwin hôm nay coi ghế hết
+    bài đầu tiên là hết ván.
   - **Não bot tính giá như LightBombs ở mọi bàn**: `ExpertBrain` (`PlayedOutRules`) và `SightSearch` (`Prices`). Lý do:
-    `SeatMemory` chưa mang luật của bàn. Trước khi bật bot ở bàn bản khác, phải đưa `TienLenRules` của bàn vào não bot.
+    `SeatMemory` chưa mang luật của bàn. Trước khi bật bot ở bàn bản khác, phải đưa `TienLenRules` của bàn vào não bot. Riêng
+    Miền Nam, não còn phải biết:
+    - ván chơi tiếp tới khi đủ hạng (`ExpertBrain.PlayedOutRules` đang chơi tiếp theo kiểu người đầu về là hết);
+    - lệnh cấm mở vòng bằng 4 đôi thông (`FourPairStraightMayLead`). Bộ sinh nước không hỏi luật thì có thể đề xuất nước đó và bị
+      từ chối.
 - **Tiến Lên Đếm Lá 1** (hợp đồng khung của làn Phương ngữ):
   - **`rfu` không bao giờ gửi.** Client có khung hoàn tiền `rfu {uid, m, mX}` ở lượt đánh (`TLDLController.ts:597-602`) và ở cuối
     ván (`:932-937`); Miền Nam cũng có (`TLMNRemakeController.ts:610-613`, `:1066-1069`). Theo luật đã chốt không có hoàn tiền
     (§10.2), nên server không phát khung này.
   - Mỗi lần chặt, khung lượt đánh mang `fP.mX` trên ghế chặt và `fP.lm` trên ghế bị chặt (`TLDLController.ts:586-597`). Số tiền
-    = `CardCountSettlement.TransferInCards(rules, chops, i)` × cược. Khi chặt nối, ghế bị chặt chuyển mọi thứ chuỗi đã lấy, nên số
+    = `TienLenSettlement.TransferInUnits(rules, chops, i)`, đổi ra tiền bằng `TienLenRules.AmountOf` (ở Đếm Lá một đơn vị là một cược). Khi chặt nối, ghế bị chặt chuyển mọi thứ chuỗi đã lấy, nên số
     hiện có thể lớn hơn mức giữ (ván 12 tứ quý: lần cuối 160 lá). Tiền thật chỉ đi ở quyết toán cuối ván; số ròng bằng nhau
     (test tính chất §10.4).
   - Lần chặt kết thúc ván không có khung lượt đánh riêng: chỉ hiện trong số ròng của khung cuối ván (như Sunwin, `Round.cs`,
     `MoveResult.Chop`).
+- **Tiến Lên Miền Nam 11** (hợp đồng khung của làn Phương ngữ; client `subgames/tlmnremake/scripts/T738/TLMNRemakeController.ts`):
+  - **Ván đánh tiếp sau người về**: client xử lá cuối của một ghế ở khung lượt đánh, hiện hạng (`getNextRankIndex`) và hiệu ứng đút
+    mù khi nhất về bằng một lá mã 8, rồi đi tiếp (`:634-657`). Khớp `PlaceTaken` và `TrickReset` của ván.
+  - **Đếm bỏ lượt — rủi ro với ghế cóng.** Client dọn bàn khi số ghế bỏ lượt ≥ số ghế còn bài − 1 (`addBoLuotPlayer`, `:984-989`).
+    Nó đếm "còn bài" bằng `remainingCards > 0` (`getNumPlayersPlaying`, `:996-1002`). Ghế cóng bị loại vẫn cầm 13 lá, nên client
+    vẫn đếm nó. Ván của ta thì bỏ qua ghế cóng (`Round.cs:669`, `Plays`). Nếu server không làm gì, client chờ thêm một lần bỏ lượt
+    mà server không bao giờ gửi. Hai cách: gửi khung bỏ lượt thay cho ghế cóng ở mỗi vòng, hoặc gửi 13 lá của ghế cóng về 0 lúc loại
+    (nếu client có khung đó). Làn Phương ngữ chọn, đo trên client.
+  - **`findNextPlayer`** (`:683-708`) chọn ghế kế tiếp có `remainingCards != 0`, nên có thể chọn một ghế cóng mà server bỏ qua.
+    Server phải luôn gửi ghế đến lượt; không để client tự suy.
+  - **Cóng chỉ hiện ở khung cuối ván** (`finishGame`, `:1032`): hiệu ứng khi ghế còn 13 lá (`:1062-1064`, `:1186-1188`). Lúc loại
+    giữa ván, client không có hiệu ứng riêng [SUY: chưa thấy chỗ nào khác đọc cóng].
+  - **`rfu` không bao giờ gửi** (`:610-613`, `:1066-1069`), như Đếm Lá.
+  - **Mở vòng bằng 4 đôi thông bị từ chối** với `MoveRefusal.FourPairStraightLead`. Host Sunwin ánh xạ nó sang `BadPlay`
+    (`TienLenRound.cs`); bàn Sunwin không bao giờ gặp vì `LightBombs` cho phép. Dây đời B chọn mã lỗi của client cho trường hợp
+    này.
+  - **Số chặt trên bàn** (khung lượt đánh): `TienLenSettlement.TransferInUnits(rules, chops, i)`, đổi ra tiền bằng
+    `TienLenRules.AmountOf`. Không nhân với cược trực tiếp: một đơn vị là nửa cược.
 - **FAQ từ xa**: nút trợ giúp của TX 100 và MD5 chỉ mở FAQ từ xa (`"taixiuBalance"`, `"taiXiuMD5"`, `"taiXiuSHA256"`,
   `"taiXiuMD5GuideCheck"`). Hồ sơ cấu hình không có mục `popupFAQRemoteConfig` tương ứng thì client báo "Không thể kết nối đến
   máy chủ. Xin Thử lại!" (`T641/CommonPrefabsManager.ts:1973-2008`). Cần nội dung FAQ, hoặc trỏ về ảnh tại chỗ.
@@ -276,10 +316,9 @@ Ghi để lead cổng chia việc. Làn này không đụng GameHost, Api, sổ 
 
 | # | Game | Câu hỏi | Bằng chứng | Mặc định đang dùng |
 |---|---|---|---|---|
-| A1 | Kim Cương 202 | Cặp Tím / Đỏ tính ở **hai ô bất kỳ** của dòng (vd. Tím–Xu–Tím = ×0,8), hay chỉ hai ô **kề nhau**? | §5.2: "Vị trí có thể thay đổi" | Hai ô bất kỳ |
-| A2 | Kim Cương 202 | Duyệt trọng số cuộn: Wild 1, Xu 1, Lam 8, Lục 18, Tím 21, Đỏ 51 (RTP 91,99824%, nổ 1/10⁶ dòng)? | §5.4 | Đề xuất, chưa dùng |
 | A3 | Tài Xỉu MD5 101 | Một người được cược **cả hai cửa** trong một ván không? Client không chặn; họ Tài Xỉu của ta thì chặn (`Games.TaiXiu/BetAdmission.cs:85`) | §3.1 | Luật thuần nhận cả hai; cổng cược quyết lúc nối dây |
 | A4 | Tài Xỉu MD5 101 | MD5 có hũ không? Nếu có, theo khung hũ ảo admin nổ như TX 100? | 2006 có `tJpV`, `iJp`, `jpV`; luật chỉ ở FAQ từ xa | Theo TX 100 [SUY] |
+| A5 | Tiến Lên Miền Nam 11 | Bài còn **hai bộ 3 đôi thông rời nhau** (vd. 33 44 55 và 99 1010 JJ) thì thối cả hai (2 × 1,5 cược), hay chỉ bộ dài nhất như hệ cũ? Câu này không chặn việc | Hệ cũ lấy một chuỗi đôi dài nhất (`_ke-thua/CardGame-rules/TienLen/Rules/TienLenQuyetToan.cs:106-109`); ảnh không ghi | Thối cả hai: cách tách hàng của họ (`CostliestBombs`), như Sunwin và Đếm Lá; chứng minh mức giữ dựa trên cách này (§11.4) |
 
 Đã trả lời (chi tiết ở mục của từng game):
 
@@ -294,6 +333,16 @@ Ghi để lead cổng chia việc. Làn này không đụng GameHost, Api, sổ 
 | Tiến Lên Đếm Lá 1 | Đồng hoa, Sảnh rồng đồng hoa | "Cùng màu, như Sunwin" (2026-12-12) | §10.2 |
 | Tiến Lên Đếm Lá 1 | Cóng gặp đút mù 3♠ | "52 lá + thối, như Sunwin" (2026-12-12) | §10.2 |
 | Tiến Lên Đếm Lá 1 | Chặt chồng | "Đổi 'A không hoàn'": mỗi ghế trả lá của nó cho người chặt cuối, không hoàn (2026-12-12) | §10.2 |
+| Kim Cương 202 | A1: cặp Tím / Đỏ ở hai ô bất kỳ hay chỉ hai ô kề nhau | "Theo đề xuất" ⇒ hai ô bất kỳ, như mặc định (2026-12-13, qua lead cổng) | §5.2 |
+| Kim Cương 202 | A2: trọng số cuộn Wild 1, Xu 1, Lam 8, Lục 18, Tím 21, Đỏ 51 | "Theo đề xuất" ⇒ duyệt (2026-12-13, qua lead cổng). Chủ cũng duyệt cấp mã game chuẩn mới cho bản này; lead đăng ký 2202 | §5.4 |
+| Tiến Lên Miền Nam 11 | Kết thúc ván | "Đánh tiếp đến khi đủ hạng" (2026-12-12) | §11.2 |
+| Tiến Lên Miền Nam 11 | Giá chặt | "Bằng giá thối" (2026-12-12) | §11.2 |
+| Tiến Lên Miền Nam 11 | Bảng tiền hạng | Duyệt bảng của agent, riêng điểm 4: "Thối trả người trên liền kề" (2026-12-12) | §11.2 |
+| Tiến Lên Miền Nam 11 | Đút 3♠ | "Nhân đôi tiền thua" (2026-12-12); làm theo điểm 5 của bảng | §11.2 |
+| Tiến Lên Miền Nam 11 | Chặt chồng | "A không hoàn, như Đếm Lá" (2026-12-13) | §11.2 |
+| Tiến Lên Miền Nam 11 | Chặt nước cuối của người về | "Được chặt, người về vẫn trả" (2026-12-13) | §11.2 |
+| Tiến Lên Miền Nam 11 | Bàn 4 có một ghế cóng: ai bét, ai ba | "D bét, C ba" (2026-12-13) | §11.2 |
+| Tiến Lên Miền Nam 11 | Cóng: loại ngay hay đánh tiếp | "Loại ngay, như bảng 12/12" (2026-12-13) | §11.2 |
 
 ## 9. Các game chưa so
 
@@ -301,11 +350,11 @@ Các game nhóm A còn lại, so theo từng đợt đã được lead duyệt:
 
 - **Đợt 2**, game bài: Tiến Lên Miền Nam 11 (`tlmnremake`), Tiến Lên Đếm Lá 1 (`tldl`), Sâm 2, Mậu Binh 4, Liêng 5, Poker 6,
   Xì Tố 7, Phỏm 8. Đợt này sửa luôn dòng Tiến Lên ở bảng §2.3 của kế hoạch.
-  - Đang làm: Tiến Lên.
+  - Tiến Lên xong, ba bước:
     - Bước 1 xong 2026-12-12: tách luật Sunwin khỏi tầng họ thành bản `LightBombs`, không đổi hành vi.
     - Bước 2 xong 2026-12-13: `HeavyBombs` (gid 1), §10.
-    - Bước 3 là `StakeMultiples` (gid 11, Miền Nam): tiền theo hạng, bội số cược. Bảng luật chủ đã duyệt 2026-12-12; ghi vào
-      tài liệu này cùng mã của bước 3.
+    - Bước 3 xong 2026-12-13: `StakeMultiples` (gid 11, Miền Nam), §11.
+  - Tiếp theo: Sâm 2.
 - **Đợt 3**, game nhà cái: Bầu Cua 14, Bầu Cua Bonus 97, Xóc Đĩa 9, Sicbo 12. Sicbo 12 phải kiểm trên CẢ HAI client, ghi "chờ
   chủ quyết".
 - **Đợt 4**: Thần Tài 204, Aviator 221, Lô Đề 1005, Keno 129873, Xì Dách 7994, Blackjack 10. Blackjack 10 phải kiểm trên cả
@@ -377,16 +426,17 @@ Ví dụ, bàn 1.000: A đánh 2♥, B chặt bằng ba đôi thông, C chặt B
 - **Chặt chồng** ở tầng họ:
   - lựa chọn của bản: `ChainedChopPayee` (`TienLenRules.cs:10-23`). `LightBombs` dùng `EachChopper` (không đổi hành vi
     Sunwin), `HeavyBombs` dùng `LastChopper`;
-  - ván tự ghi mỗi lần chặt có phải chặt một lần chặt không: `Chop.ChopsAChop` (`Round.cs:70`), theo `RoundState.OnTableIsAChop`
-    (`:162`, gán ở `:460`). Một lượt có tối đa một chuỗi, vì hàng đè hàng luôn là chặt;
-  - quyết toán: người nhận mỗi lần chặt là người chặt cuối của chuỗi: `CardCountSettlement.cs:328` (`PayeesOf`). Phần nợ không đổi,
-    mỗi ghế chỉ nợ lá của nó;
+  - ván tự ghi mỗi lần chặt có phải chặt một lần chặt không: `Chop.ChopsAChop` (`Round.cs:76`), theo `RoundState.OnTableIsAChop`
+    (`:189`, gán ở `:546`). Một lượt có tối đa một chuỗi, vì hàng đè hàng luôn là chặt;
+  - quyết toán: người nhận mỗi lần chặt là người chặt cuối của chuỗi: `TienLenSettlement.cs:118` (`PayeesOf`, chung cho mọi bản từ
+    bước 3). Phần nợ không đổi, mỗi ghế chỉ nợ lá của nó;
   - kết quả ván nói "chặt một lần chặt" thì phải đúng: ghế bị chặt là người chặt ngay trước, và hàng bị chặt chặt được thứ bị chặt
-    trước đó. Sai là lỗi của bên gọi, không thành nợ: `:408`;
-  - số chuyển trên bàn lúc chặt (cho khung 251): `TransferInCards` (`:289`). Ghế bị chặt chuyển cho người chặt mọi thứ chuỗi đã lấy,
-    kể cả lá của nó; sau mỗi lần chặt, mỗi ghế đang âm đúng giá lá của nó.
-- **Chốt so với số đã giữ**: `Settle(outcome, stake, rake, heldPerSeat)` (`CardCountSettlement.cs:266-275`). Số đã giữ khác
-  `MaximumLoss` của luật ván thì từ chối ở MỌI ván, trước khi tiền đi.
+    trước đó. Sai là lỗi của bên gọi, không thành nợ: `TienLenSettlement.cs:204`;
+  - số chuyển trên bàn lúc chặt (cho khung 251): `TransferInUnits` (`TienLenSettlement.cs:47`; tên cũ `TransferInCards`). Ghế bị
+    chặt chuyển cho người chặt mọi thứ chuỗi đã lấy, kể cả lá của nó; sau mỗi lần chặt, mỗi ghế đang âm đúng giá lá của nó.
+- **Chốt so với số đã giữ**: `TienLenSettlement.Settle(outcome, stake, rake, heldPerSeat)` (`TienLenSettlement.cs:23-35`; ở bước 2 là
+  một quá tải của `CardCountSettlement.Settle`). Số đã giữ khác `MaximumLoss` của luật ván thì từ chối ở MỌI ván, trước khi tiền
+  đi.
 
 ### 10.4 Chứng minh mức giữ 112 lá
 
@@ -453,3 +503,233 @@ Ví dụ, bàn 1.000: A đánh 2♥, B chặt bằng ba đôi thông, C chặt B
   | M9 | Sảnh rồng đồng hoa không cần cùng màu | 1/13 |
   | M10 | Tứ quý 14 → 13 | 8/13 |
   | M11 | Số chuyển trên bàn chỉ là giá lần chặt | 6/13 |
+
+## 11. Tiến Lên Miền Nam (gid 11) — KHÁC: bản `StakeMultiples`
+
+Client: bundle `tlmnremake` (`subgames/tlmnremake/scripts/T738/`), ảnh luật `Help/luatCHoiTlmn.png`. Khác Sunwin từ gốc:
+- Sunwin đếm lá, và ván hết khi người đầu tiên về.
+- Miền Nam đánh tới khi đủ hạng, rồi trả tiền theo hạng bằng bội số cược.
+
+Họ Tiến Lên nhận thêm thuật toán thứ hai: kết thúc ván `RoundEnding.AllPlaced`, quyết toán `PlaceSettlement`. Phần chung giữ
+nguyên: lá, bộ, bảng chặt, giá chặt bằng giá thối, chặt chồng. Bản chỉ mang bảng số và vài lựa chọn luật.
+
+### 11.1 So với Sunwin
+
+Một **h** là nửa cược, đơn vị tiền của bản này.
+
+| Điều | Hitclub/Go88 [MÃ] `Help/luatCHoiTlmn.png` (trừ chỗ ghi khác) | Sunwin (`LightBombs`) | Kết luận |
+|---|---|---|---|
+| Số người, số lá, thứ tự lá, bảng chặt | Như §10.1 | Như §10.1 | KHỚP |
+| Kết thúc ván | Ảnh không ghi. Client chơi tiếp sau người về và hiện hạng (`TLMNRemakeController.ts:634-657`) | Người đầu tiên về là hết ván | **KHÁC** theo [CHỦ]: đánh tới khi đủ hạng (§11.2) |
+| Đơn vị tiền | "1 lần tiền cược", "1/2 lần tiền cược": bội số cược, nhỏ nhất nửa cược | Mỗi lá một cược | **KHÁC**: đơn vị là nửa cược, cược phải chẵn |
+| Heo đỏ / heo đen | "Heo đỏ: 1 lần tiền cược. Heo đen: 1/2 lần tiền cược." = 2h / 1h | 6 / 3 lá | **KHÁC** |
+| Ba đôi thông / tứ quý / bốn đôi thông | "Ba Đôi Thông: 3/2 lần tiền cược. Tứ Quý: 3 lần tiền cược. Bốn Đôi Thông: 3 lần tiền cược." = 3h / 6h / 6h | 6 / 10 / 10 lá | **KHÁC** |
+| Tiền hạng | Ảnh không ghi | Không có hạng: người thua trả theo số lá còn lại | **KHÁC** theo [CHỦ]: bảng §11.2 |
+| Cóng | "Cóng: Thua 2 lần tiền cược + tính thối heo, Tứ Quý, Đôi Thông (nếu có)." | 26 lá thay cho 13, cộng thối | **KHÁC**: 4h + thối, trả nhất. Theo [CHỦ]: bị loại ngay lúc nhất về, khoản này thay khoản hạng |
+| Đút 3♠ | Ảnh không ghi. Client hiện hiệu ứng đút mù khi `fP.wT == 1`, hoặc khi nhất về bằng một lá mã 8 (`:639`, `:1066`) | Đếm lá lần nữa, thối không nhân | **KHÁC** theo [CHỦ]: khoản trả nhất ×2, thối không nhân |
+| Tới trắng | "Tới trắng: Mỗi người còn lại sẽ bị thua 2 lần tiền cược. Tính thối heo, Tứ quý, Đôi thông (nếu có)." | 26 lá, không thối | **KHÁC**: 4h + thối 13 lá |
+| Các loại ăn trắng | 11 loại, một danh sách cho mọi ván, cùng thứ tự với Đếm Lá (§10.1) | Hai danh sách (ván đầu bàn, các ván khác) | **KHÁC**; dùng danh sách của `HeavyBombs` |
+| 4 đôi thông mở vòng | "Lưu ý: 4 Đôi Thông không vô vòng tự do." Chỉ ảnh Miền Nam có câu này | Được | **KHÁC**: bị từ chối khi mở vòng, vẫn được dùng để chặt |
+| Giá chặt | Ảnh không ghi | Bằng giá thối | KHỚP theo [CHỦ] |
+| Chặt chồng | Ảnh không ghi; client có khung `rfu` (`:610-613`, `:1066-1069`) | Mỗi lần chặt trả người chặt lần đó | **KHÁC** theo [CHỦ]: "A không hoàn", như Đếm Lá (§10.2) |
+| Chặt nước cuối của người về | Ảnh không ghi | Không xảy ra: nước về kết thúc ván | **KHÁC** theo [CHỦ]: được chặt, người về vẫn trả |
+| Phế | Client không ghi | 2% | 2% [SUY], cùng nguồn với §10.1. Chỉ thu trên tiền cuối ván mỗi ghế được trả, làm tròn xuống từng ghế; tiền chặt không thu phế |
+
+### 11.2 Câu trả lời của chủ dự án [CHỦ]
+
+Bảng tiền hạng: Sunwin không có hạng, ảnh Go88 không ghi, số đo của hệ cũ chỉ có bàn 2 người. Chủ giao agent đề xuất theo luật
+dân gian ("cần bạn quyết sao hợp lý đúng luật dân gian", 2026-12-12). Agent trình bảng dưới đây. Chủ chọn **"Thối trả người
+trên liền kề"**, tức "Như bảng, riêng điểm 4: thối của bét trả cho người về ngay trên mình (ba, hoặc nhì ở bàn 3)".
+
+Bảng, nguyên văn (1× = một lần tiền cược):
+
+> 1. Đánh tiếp tới khi còn 1 người cầm bài. Hạng = thứ tự hết bài; người cuối = bét.
+> 2. Tiền hạng: nhất ăn bét 1×. Bàn 4: thêm nhì ăn ba 1×. Bàn 3: nhì hòa. (Bàn 2: bét trả nhất 1× = đúng số đo cũ.)
+> 3. Cóng: lúc nhất về, ai chưa ra lá nào là cóng, bị loại ngay, trả NHẤT 2× + thối (thay khoản hạng của mình). Người không
+>    cóng đánh tiếp, xếp hạng với nhau.
+> 4. Thối: chỉ người về bét (còn bài lúc hết ván), trả NHẤT: heo đỏ 1×, heo đen ½×, 3 đôi thông 1,5×, tứ quý 3×, 4 đôi thông 3×.
+> 5. Đút 3♠ (nhất về bằng 3♠): mọi khoản trả NHẤT nhân đôi phần gốc (bét 2×, cóng 4×), thối không nhân; nhì ăn ba không đổi.
+> 6. Tới trắng: ván dừng ngay, mỗi người còn lại trả 2× + thối; không xếp hạng.
+> 7. Chặt: trả ngay, giá = giá thối. Chặt chồng: người bị chặt cuối gánh hết.
+> 8. 4 đôi thông không được mở vòng mới.
+> 9. Phế 2% trên phần thắng (đã đo).
+
+Hai điểm đã đổi sau đó:
+- **Điểm 4**: thối của bét trả cho người về ngay trên nó, không trả nhất (câu chọn ở trên).
+- **Điểm 7**: chặt chồng theo "A không hoàn", như Đếm Lá (2026-12-13, bảng dưới).
+
+Các câu trả lời khác:
+
+| Ngày | Câu hỏi | Trả lời |
+|---|---|---|
+| 2026-12-12 | Miền Nam đánh tiếp sau người về hay dừng | "Đánh tiếp đến khi đủ hạng" |
+| 2026-12-12 | Giá chặt ở Miền Nam | "Bằng giá thối" |
+| 2026-12-12 | Đút 3♠ ở Miền Nam | "Nhân đôi tiền thua" |
+| 2026-12-12 | Ăn trắng có 3♠ tính ở ván nào | "Mọi ván" |
+| 2026-12-13 | Chặt chồng ở Miền Nam | "A không hoàn, như Đếm Lá" |
+| 2026-12-13 | Nước cuối của người về có bị chặt không | "Được chặt, người về vẫn trả" |
+| 2026-12-13 | Bàn 4: A nhất, B nhì, C còn bài, D cóng — ai bét, ai ba | "D bét, C ba" |
+| 2026-12-13 | Cóng bị loại ngay lúc nhất về, hay đánh tiếp (client vẫn đếm ghế cóng là còn bài, §7) | "Loại ngay, như bảng 12/12" |
+| 2026-12-13 | Qua lead cổng, cho hai câu luật Tiến Lên trên | "2 câu luật tiến lên chọn theo bạn đề xuất" |
+
+Đút 3♠ có hai câu trả lời. Ta làm theo **điểm 5 của bảng**: chỉ khoản trả nhất nhân đôi, thối không nhân, ba trả nhì không đổi. Câu
+"Nhân đôi tiền thua" rộng hơn, nhưng điểm 5 trả lời sau và nói rõ từng khoản.
+
+Luật đã chốt, tính bằng h:
+- **Ván có đánh**:
+  - bét (không phải ghế cóng) trả nhất 2h, đút thì 4h. Thối của nó trả cho người về ngay trên nó;
+  - mỗi ghế cóng trả nhất 4h + thối 13 lá, đút thì 8h + thối. Khoản này thay khoản hạng của nó. Ghế cóng nằm dưới mọi hạng, nên
+    bàn có ghế cóng thì không có bét nào khác và không ai trả thối khác ("D bét, C ba");
+  - bàn 4: ba trả nhì 2h, không nhân đút, trừ khi ba là ghế cóng. Bàn 3: nhì hoà.
+- **Tới trắng**: mỗi ghế còn lại trả 4h + thối 13 lá; không xếp hạng.
+- **Thối**: heo đỏ 2h, heo đen 1h, 3 đôi thông 3h, tứ quý 6h, 4 đôi thông 6h. Cách tách hàng là `CostliestBombs` của họ; câu A5
+  ở §8.
+- **Chặt**: giá = giá thối của đúng những lá bị chặt. Không nhân đút, không thu phế. Chặt chồng "A không hoàn". Nước cuối của
+  người về vẫn bị chặt được.
+- **Phế**: 2% trên tiền cuối ván mỗi ghế được trả (tiền hạng + thối), làm tròn xuống từng ghế.
+
+Ví dụ, bàn 1.000, 4 người (test `A_round_of_four_is_played_until_every_place_is_taken`): ghế 0 nhất, ghế 3 nhì, ghế 1 ba, ghế 2 bét
+còn 2♦.
+
+| | Ghế 0 (nhất) | Ghế 3 (nhì) | Ghế 1 (ba) | Ghế 2 (bét) |
+|---|---|---|---|---|
+| Bét trả nhất 2h | +1.000 | | | −1.000 |
+| Thối 2♦ (2h) của bét, trả người trên liền kề | | | +1.000 | −1.000 |
+| Ba trả nhì 2h | | +1.000 | −1.000 | |
+| Phế 2% trên tiền được trả | −20 | −20 | −20 | |
+| Ròng | **+980** | **+980** | **−20** | **−2.000** |
+
+Ở bàn 74, phế làm tròn xuống TỪNG ghế: mỗi ghế được trả 74 đóng 1, cả bàn 3; tính gộp thì 2% của 222 là 4.
+
+### 11.3 Luật thuần đã viết [MÃ]
+
+- **Bản**: `Games.TienLen/StakeMultiples/StakeMultiplesRules.cs`.
+  - Giá, nguyên văn ảnh trong chú thích: `:23-48`. Phế: `:54`. Mức giữ: `:66-69`.
+  - `Rules` (`:96-99`): 11 loại ăn trắng của `HeavyBombs`, chặt chồng `LastChopper`, `FourPairStraightMayLead = false`.
+- **Đơn vị tiền của họ** (theo hướng A lead chung chọn):
+  - `TienLenPrices` (mới, trừu tượng): giá tính bằng đơn vị, `UnitsPerStake` là 1 hoặc 2. Đổi đơn vị ra tiền ở MỘT chỗ:
+    `AmountOf` (`TienLenPrices.cs:73-78`), qua `TienLenRules.AmountOf`;
+  - `CardCountPrices` (một lá = một đơn vị = một cược) và `PlacePrices` (một đơn vị = nửa cược) kế thừa nó;
+  - đổi tên theo đơn vị: `Chop.PriceInUnits`, `TienLenSettlement.TransferInUnits`, `SettlementLine.Units`,
+    `SeatSettlement.OwedInUnits`.
+- **Kết thúc ván**: `RoundEnding` (`TienLenRules.cs:26-41`): `FirstOut = 1` (Sunwin, Đếm Lá), `AllPlaced = 2` (Miền Nam).
+  - Suy từ bảng giá (`TienLenPrices.cs:58`), nên không dựng được luật đếm lá mà đánh tới đủ hạng, hay ngược lại.
+  - Không đặt tên `RoundEnd`: `Platform.GameHost.Tables.RoundEnd` đã có (`Tables/Abstractions/TableGame.cs:404`), và
+    `TienLenRound.cs` dùng cả hai namespace.
+- **Ván đánh tới đủ hạng** (`Round.cs`):
+  - ghế hết bài lấy hạng kế tiếp và rời ván: `TakeLastCards` (`:590`), sự kiện `PlaceTaken` (`:302`);
+  - lần về đầu tiên, các ghế còn 13 lá bị loại (cóng): `:595`, sự kiện `NeverPlayedOut` (`:317`);
+  - ván hết khi còn tối đa một ghế đang chơi. `RoundOutcome.Places` (`:121`) là thứ tự về, người còn bài đứng cuối (`:603`);
+    `RoundOutcome.NeverPlayed` (`:127`) là các ghế cóng;
+  - `FinishingPlay` là nước về của NHẤT (`:593`): nó quyết đút 3♠;
+  - lượt bỏ qua ghế đã bỏ lượt, đã về hay bị loại (`NextSeatInTrick`, `:675`; `Plays`, `:669`);
+  - không ai còn đỡ được nước vừa đánh thì dọn bàn ngay: người đánh dẫn lại, hoặc ghế kế tiếp còn chơi nếu người đánh vừa về
+    (`TrickReset`);
+  - mọi người bỏ lượt: người thắng vòng dẫn, hoặc ghế kế tiếp còn chơi nếu nó đã về (`:654`, `NextPlayingSeat` `:690`).
+- **4 đôi thông không mở vòng**: `TienLenRules.FourPairStraightMayLead` (`TienLenRules.cs:86`, mặc định `true`). Bị từ chối với
+  `MoveRefusal.FourPairStraightLead = 11` (`Round.cs:42`, kiểm ở `:453`); dùng để chặt thì vẫn được.
+- **Quyết toán theo hạng**: `Games.TienLen/PlaceSettlement.cs`.
+  - Các khoản trả: `BillsOf` (`:90-145`). Phế từng ghế, chỉ trên tiền cuối ván: `:67-71`.
+  - Chốt giữ: `:81`, không ghế nào nợ quá `MaximumBillInUnits`.
+  - Kiểm hình dạng kết quả ván: `RequirePlaces` (`:147-202`).
+  - Giá: `Games.TienLen/PlacePrices.cs`.
+- **Phần chung của hai thuật toán**: `Games.TienLen/TienLenSettlement.cs`.
+  - Quyết toán có chốt so số đã giữ: `Settle(outcome, stake, rake, heldPerSeat)` (`:23-35`).
+  - Số chuyển trên bàn lúc chặt: `TransferInUnits` (`:47`).
+  - Người nhận chuỗi chặt: `PayeesOf` (`:118`). Kiểm chặt: `RequireChops` (`:172`).
+- **Hành vi đếm lá không đổi**: Sunwin và Đếm Lá vẫn `FirstOut`, đường cũ trong `Round.cs` giữ nguyên. Kiểm bằng bản ghi vàng
+  (§11.5).
+
+### 11.4 Chứng minh mức giữ 16 cược
+
+- Mức giữ lúc chia = `MaximumBillInUnits` = **32h = 16 × cược**, cho 2, 3 và 4 người.
+- Lập luận theo thứ một ghế có thể nợ (`StakeMultiplesMaximumLossTests`). T là thối lớn nhất của một tay 13 lá:
+  - ghế cóng chưa đánh lá nào, nên chưa bị chặt: 4, thêm 4 nếu đút, cộng thối 13 lá ⇒ 8 + T;
+  - bét đã đánh: 2, thêm 2 nếu đút, cộng thối và nợ chặt ⇒ tối đa 4 + T. Lá còn trên tay và lá đã bị chặt cộng lại không bao giờ
+    đắt hơn cả tay (phép (A) của §10.4);
+  - ba ở bàn 4: 2 cộng nợ chặt; ghế khác: nợ chặt ⇒ tối đa T + 2;
+  - người thua khi có tới trắng: 4 cộng thối 13 lá, chưa bị chặt ⇒ 4 + T.
+- **T = 24**: bốn heo (hai đỏ, hai đen, thành một tứ quý) và hai tứ quý nữa: 4 + 2 + 3 × 6.
+  - Bộ duyệt `CardCountWalk` tính thối bằng thuật toán đếm lá, nên chạy trên một **bảng song sinh**: bảng đếm lá có đúng giá heo
+    và hàng của Miền Nam (`ThoiTwin`). Kết quả về thối và chặt không phụ thuộc phần còn lại của bảng.
+  - Kiểm bằng cách so từng giá: bảng song sinh trùng `StakeMultiplesRules.Prices`, và mọi bộ chặt được đều có giá đúng bằng thối
+    của nó.
+  - Đo trên 12.737.207 kiểu bài: T = 24, đạt ở tay bốn heo và ba tứ quý [ĐO].
+  - Phép (A) đúng trên 49.149.194 cặp (kiểu bài, họ thứ bị chặt); phép (M) đúng trên 90.376.636 phép [ĐO].
+- **Đạt đúng 32 bằng ván chơi từ lúc chia**, ở 2, 3 và 4 người (tắt ăn trắng):
+  - ghế 0 đánh từng lá một, từ cao xuống; các ghế khác bỏ lượt; lá cuối của ghế 0 là 3♠ (đút);
+  - ghế 1 cầm 2♠ 2♣ 2♦ 2♥ K K K K A A A A 9♦, cóng;
+  - ghế 1 nợ: cóng 4 + đút 4 + hai heo đỏ 4 + hai heo đen 2 + ba tứ quý 18 = 32.
+- **Với 11 loại ăn trắng** (luật thật):
+  - Thối lớn nhất của một tay KHÔNG ăn trắng là T' = **11**: một heo đỏ, ba đôi thông, một tứ quý. Đó là năm đôi, thiếu một đôi
+    để thành "6 đôi".
+  - Nên ván có đánh tính tối đa 8 + 11 = **19h**; một ván theo luật thật đạt đúng 19.
+  - Khoản lớn nhất khi đó là của người thua tới trắng, vì tay của nó có thể là gì cũng được: 4 + 24 = **28h**. Ví dụ: ghế 1 cầm
+    2222 KKKK AAAA, tự nó cũng là một loại ăn trắng; ghế 0 có ba đôi thông chứa 3♠, xếp trên.
+  - Mức giữ vẫn 32: không dựa vào danh sách ăn trắng.
+- **Trần cược an toàn JavaScript**: cược phải chẵn và ≤ ⌊(2⁵³ − 1) / (16 × (số người − 1))⌋, làm tròn xuống số chẵn. Ở bàn 4 là
+  1/48 của 2⁵³ − 1, vì người thắng nhận tối đa 3 × 16 cược. Quá trần hay cược lẻ thì `MaximumLoss` và `Settle` đều từ chối.
+
+### 11.5 Kiểm chứng
+
+- **Test mới** (`backend/tests/Games.TienLen.Tests/`):
+  - `StakeMultiplesTests`, 15 test:
+    - bảng số khớp ảnh; hai bản đếm lá vẫn `FirstOut` và được mở vòng bằng 4 đôi thông;
+    - mở vòng bằng 4 đôi thông bị từ chối, chặt thì được;
+    - ván 4 người tới đủ hạng (ví dụ §11.2), có phế làm tròn từng ghế;
+    - đút; một ghế cóng; hai ghế cóng ở bàn 4; bàn 3; bàn 2;
+    - tới trắng ở 2, 3, 4 người;
+    - nước về bị chặt rồi chặt chồng: số chuyển 8h, người về vẫn trả;
+    - cược chẵn, chốt so số đã giữ, từ chối kết quả của thuật toán kia;
+    - chốt giữ: mức 9 thì qua, mức 8 thì "Seat 1 owes 9 units".
+  - `StakeMultiplesMaximumLossTests`, 10 test: chứng minh §11.4.
+  - `PlacePropertyTests`, test tính chất: 1.500 ván cho mỗi bàn 2, 3, 4 người.
+    - Bài ngẫu nhiên hoặc có gài hàng. Một phần tư số ván chạy luật thật, còn lại tắt ăn trắng.
+    - Ghế có nhiều kiểu chơi: hay bỏ lượt, giữ heo tới cuối, giữ hàng để chặt. Ghế nào chặt được nước về thì luôn chặt.
+    - Phép kiểm tự dựng lại từ nước đi, không dùng mã của ván hay mã quyết toán: lượt, hạng, ghế cóng, tiền theo bảng của chủ
+      (hằng số viết lại riêng).
+    - Mỗi tình huống phải gặp đủ số lần tối thiểu, khoảng nửa số đếm được: cóng 0 / 1 / 2 / 3 ghế, đút, chặt chồng, 4 đôi thông bị
+      từ chối, người về được dọn bàn, không ai đỡ được, nước về bị chặt, tới trắng.
+  - `FirstOutGoldenTests`: **bản ghi vàng** của 1.350 ván đếm lá, mỗi ván một dòng băm (sự kiện, kết quả, quyết toán).
+    - Tệp `TestData/first-out-golden.txt`, sha256 `afefdaa51240b54cf6242f6191b05f5df571f8aae86eb18c2430db0c1ce19bb8`.
+    - Sinh ở `a249b448`, TRƯỚC mọi sửa mã của bước này. Qua đổi đơn vị và ván `AllPlaced`, tệp không đổi một byte và test vẫn xanh.
+  - `TienLenMoneyCorpusTests` (GameHost): mọi khung 251 giờ đọc từ BYTE ở cả hai mã hoá, JSON và MessagePack. Số chặt `fP.mX` phải
+    bằng nhau ở hai mã hoá. Đếm được 645 số chặt = 967 lần chặt − 322 lần chặt kết thúc ván (lần đó không có khung 251).
+- **Test cũ**: chỉ đổi tên theo đơn vị (`Cards` → `Units`). Kỳ vọng duy nhất đổi là câu thông báo của `ChopMoneyTests`: "cards" →
+  "units".
+- **Bộ chạy**:
+  - `dotnet build Platform.slnx --no-incremental`: 0 cảnh báo;
+  - `Games.TienLen.Tests` 467/467;
+  - `Platform.GameHost.Tests` namespace TienLen 80/80; TableGameFit + SteerableGames 20/20;
+  - `Platform.Architecture.Tests` 85/85;
+  - `tools/doc_refs.py` OK.
+- **Đột biến**. Mỗi phép: ghi tệp đột biến, build `--no-incremental`, chạy các lớp liên quan. Khôi phục bằng ghi tệp MỚI, so khớp
+  từng byte với bản sao trước đột biến, rồi chạy lại xanh trên build `--no-incremental`. Đều ĐỎ:
+
+  | # | Đột biến | Đỏ |
+  |---|---|---|
+  | M-codec | `WireCodec.Write` đổi khoá `mX` thành `mx`, chỉ ở MessagePack | `TienLenMoneyCorpusTests` (Expected 6000, Actual null) |
+  | M-fo1 | Mọi lần về đều đi đường `AllPlaced` | `FirstOutGoldenTests` |
+  | M-fo2 | Mọi người bỏ lượt: luôn trao lượt dẫn cho ghế kế tiếp, không cho người thắng vòng | `FirstOutGoldenTests` (dòng 1: băm `0bf78dec354634ba` → `acb65dc3b714e397`) |
+  | M1 | Mức giữ 32 → 31 | 8/25 |
+  | M2 | Bỏ chốt giữ của `PlaceSettlement` | 1/15 |
+  | M3 | Bỏ chốt so số đã giữ | 1/15 |
+  | M4 | Bét trả 2h → 4h | 10/18 |
+  | M5 | Đút không nhân đôi | 6/18 |
+  | M6 | Ba trả nhì cả thối | 2/18 |
+  | M7 | Thối của bét trả nhất thay vì người trên liền kề | 6/18 |
+  | M8 | Ghế cóng không thay khoản hạng (bét vẫn trả) | 5/18 |
+  | M9 | Bàn 3 cũng có ba trả nhì | 3/18 |
+  | M10 | Chỉ thu phế của nhất | 7/18 |
+  | M11 | Cho mở vòng bằng 4 đôi thông | 4/18 |
+  | M12 | Đảo cờ `FourPairStraightMayLead` | 1/15 |
+  | M13 | Không loại ghế cóng | 8/18 |
+  | M14 | Người thắng vòng đã về vẫn giữ lượt dẫn | 4/18 |
+  | M15 | Ghế cóng vẫn được đỡ | 2/18 |
+  | M16 | Không ai đỡ được: ghế kế tiếp dẫn thay người vừa đánh | 2/3 (`PlacePropertyTests`) |
+  | M17 | Tới trắng không tính thối | 6/18 |
+  | M18 | Miền Nam trả chuỗi cho từng người chặt | 1/15 |
+  | M19 | Đút đọc từ nước về của ghế về sau cùng | 3/18 |
+  | M20 | Ghế còn bài không có hạng | 11/18 |
+
+  Mẫu số: 15 = `StakeMultiplesTests`; 18 = thêm 3 ván tính chất; 25 = `StakeMultiplesTests` và `StakeMultiplesMaximumLossTests`.

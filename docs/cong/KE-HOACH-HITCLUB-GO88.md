@@ -107,7 +107,7 @@ Bốn nhóm:
 
 | gid client | `GAMEID` | Game (đời B) | Họ của ta (mã chuẩn hiện có) | Nhóm |
 |---|---|---|---|---|
-| 1 · 11 | `vgcg_1` · `vgcg_11` | Tiến Lên (`TIENLEN`), Tiến Lên Miền Nam (`TLMN`); bundle `tldl`, `tlmnremake` | Họ TienLen (1), hai bản mới; không bản nào là luật Sunwin (`LightBombs`) nguyên xi [MÃ, so luật 2026-12-12]. gid 1 = Đếm Lá (`tldl`): bản `HeavyBombs`, đếm lá như Sunwin nhưng hàng phạt nặng, 11 loại ăn trắng ([`SO-LUAT-NHOM-A.md`](SO-LUAT-NHOM-A.md) §10). gid 11 = Miền Nam (`tlmnremake`): bản `StakeMultiples`, tiền theo hạng, bội số cược (đang làm) | A |
+| 1 · 11 | `vgcg_1` · `vgcg_11` | Tiến Lên (`TIENLEN`), Tiến Lên Miền Nam (`TLMN`); bundle `tldl`, `tlmnremake` | Họ TienLen (1), hai bản mới; không bản nào là luật Sunwin (`LightBombs`) nguyên xi [MÃ, so luật 2026-12-12]. gid 1 = Đếm Lá (`tldl`): bản `HeavyBombs`, đếm lá như Sunwin nhưng hàng phạt nặng, 11 loại ăn trắng ([`SO-LUAT-NHOM-A.md`](SO-LUAT-NHOM-A.md) §10). gid 11 = Miền Nam (`tlmnremake`): bản `StakeMultiples`, đánh tới khi đủ hạng, tiền theo hạng bằng bội số cược, mức giữ 16 cược ([`SO-LUAT-NHOM-A.md`](SO-LUAT-NHOM-A.md) §11) | A |
 | 2 | `vgcg_2` | Sâm Lốc | SamLoc (2) | A |
 | 4 | `vgcg_4` | Mậu Binh (`BINH`) | MauBinh (4) | A |
 | 5 | `vgcg_5` | Liêng | Lieng (5) | A |

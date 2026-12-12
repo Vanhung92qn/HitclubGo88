@@ -225,7 +225,7 @@ public sealed class TableGameFitTests
         }
 
         Assert.True(rules.IsFinished);
-        Assert.Equal(new Chop(ChopperSeat: 1, ChoppedSeat: 2, Combination.Classify(CardSet.Of(CardOf("2h")))!, PriceInCards: 6), last!.Chop);
+        Assert.Equal(new Chop(ChopperSeat: 1, ChoppedSeat: 2, Combination.Classify(CardSet.Of(CardOf("2h")))!, PriceInUnits: 6), last!.Chop);
 
         // And the chop is paid in the one settlement: seat 2 owes its three cards and the two, seat 0 its four cards; the
         // winner collects the seven cards less the rake, and the six of the chop on top.

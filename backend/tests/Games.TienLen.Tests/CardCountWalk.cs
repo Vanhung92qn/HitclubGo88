@@ -79,7 +79,7 @@ internal sealed class CardCountWalk
 
     public TienLenRules Rules { get; }
 
-    public CardCountPrices Prices => Rules.Prices;
+    public CardCountPrices Prices => (CardCountPrices)Rules.Prices;
 
     /// <summary>The 37 shapes of what can be chopped, each at the variant's price.</summary>
     public ChoppableShape[] ChoppableShapes { get; }
@@ -142,12 +142,12 @@ internal sealed class CardCountWalk
 
             choppable++;
             var shape = Assert.Single(ChoppableShapes, s => s.IsShapeOf(cards));
-            Assert.True(shape.PriceInCards == Prices.ChopPriceInCards(thing), $"{cards} costs {Prices.ChopPriceInCards(thing)}, its shape {shape.PriceInCards}");
+            Assert.True(shape.PriceInUnits == Prices.ChopPriceInUnits(thing), $"{cards} costs {Prices.ChopPriceInUnits(thing)}, its shape {shape.PriceInUnits}");
             met.Add(shape);
 
             // Held by a loser when the round ends, the same cards are billed their count and this much more.
-            var held = CardCountSettlement.Settle(Outcome(cards, threeOfSpadesFinish: false), 1, 0).Seats[1].OwedInCards - cards.Count;
-            Assert.True(held == Prices.ChopPriceInCards(thing), $"{cards} costs {held} when held and {Prices.ChopPriceInCards(thing)} when chopped");
+            var held = CardCountSettlement.Settle(Outcome(cards, threeOfSpadesFinish: false), 1, 0).Seats[1].OwedInUnits - cards.Count;
+            Assert.True(held == Prices.ChopPriceInUnits(thing), $"{cards} costs {held} when held and {Prices.ChopPriceInUnits(thing)} when chopped");
         }
 
         // 52 + 1,326 + 22,100 + 270,725 sets of up to four cards; 6³ choices on each of 11 runs of three ranks, 6⁴ on each of 10 runs of four.
@@ -334,7 +334,7 @@ internal sealed class CardCountWalk
     public int Penalties(CardSet hand) =>
         (hand.Intersect(RedTwoCards).Count * Prices.RedTwo)
         + (hand.Intersect(BlackTwoCards).Count * Prices.BlackTwo)
-        + Prices.CardsOf(Prices.CostliestBombs(hand));
+        + Prices.UnitsOf(Prices.CostliestBombs(hand));
 
     // The hand of a shape, as the walk makes it: the highest cards of each rank from 3 to A, and the twos by colour.
     public static CardSet HandOf(ReadOnlySpan<int> cardsOfRank, int redTwos, int blackTwos)
@@ -379,7 +379,7 @@ internal sealed class CardCountWalk
                 CardsPerRank: ranks == 0 ? 0 : belowTheTwos.Count / ranks,
                 RedTwos: thing.Cards.Intersect(RedTwoCards).Count,
                 BlackTwos: thing.Cards.Intersect(BlackTwoCards).Count,
-                PriceInCards: Prices.ChopPriceInCards(thing));
+                PriceInUnits: Prices.ChopPriceInUnits(thing));
         })];
     }
 
@@ -393,8 +393,8 @@ internal sealed class CardCountWalk
         var canFollowTheThreeOfSpades = !hand.Contains(Card.ThreeOfSpades);
         tally.Visit(
             hand,
-            CardCountSettlement.Settle(Outcome(hand, threeOfSpadesFinish: false), 1, 0).Seats[1].OwedInCards,
-            canFollowTheThreeOfSpades ? CardCountSettlement.Settle(Outcome(hand, threeOfSpadesFinish: true), 1, 0).Seats[1].OwedInCards : null);
+            CardCountSettlement.Settle(Outcome(hand, threeOfSpadesFinish: false), 1, 0).Seats[1].OwedInUnits,
+            canFollowTheThreeOfSpades ? CardCountSettlement.Settle(Outcome(hand, threeOfSpadesFinish: true), 1, 0).Seats[1].OwedInUnits : null);
         Assert.Null(tally.Counterexample);
         Assert.Equal(tally.Trace.Count, tally.Families);
         return tally.Trace;
@@ -406,7 +406,7 @@ internal sealed class CardCountWalk
     /// cards of its ranks that are still free, so the 3♠ is taken last. The three other seats chop in turn - one seat alone
     /// would not have had the cards of every bomb - and hold one card each, but the winner.
     /// </summary>
-    public int SettledOwedInCards(ChoppedSeat seat)
+    public int SettledOwedInUnits(ChoppedSeat seat)
     {
         int[] others = [0, 2, 3];
         var free = CardSet.FullDeck.Except(seat.Left);
@@ -421,7 +421,7 @@ internal sealed class CardCountWalk
 
             free = free.Except(cards);
             var thing = Classified(cards);
-            chops.Add(new Chop(ChopperSeat: others[chops.Count % others.Length], ChoppedSeat: 1, thing, Prices.ChopPriceInCards(thing)));
+            chops.Add(new Chop(ChopperSeat: others[chops.Count % others.Length], ChoppedSeat: 1, thing, Prices.ChopPriceInUnits(thing)));
         }
 
         // The winner goes out on the 3♠ alone when the search says so (the 3♠ is then still free), on any other card if not.
@@ -438,7 +438,7 @@ internal sealed class CardCountWalk
 
         var outcome = new RoundOutcome(winner, instantWin: null, Classified(lastCard), hands.ToImmutable(), Rules) { Chops = chops.ToImmutable() };
         Assert.Equal(seat.ThreeOfSpadesFinish, outcome.ThreeOfSpadesFinish);
-        return CardCountSettlement.Settle(outcome, 1, 0).Seats[1].OwedInCards;
+        return CardCountSettlement.Settle(outcome, 1, 0).Seats[1].OwedInUnits;
 
         static CardSet Highest(CardSet cards, int count) => CardSet.Of([.. cards.Reverse().Take(count)]);
     }
@@ -727,7 +727,7 @@ internal sealed class CardCountWalk
     /// </summary>
     /// <param name="FirstRank">The lowest rank it takes cards of, counted from the 3 (0); meaningless when it takes only twos.</param>
     /// <param name="Ranks">How many ranks in a row below the two it takes cards of; 0 for twos.</param>
-    public sealed record ChoppableShape(Combination Example, int FirstRank, int Ranks, int CardsPerRank, int RedTwos, int BlackTwos, int PriceInCards)
+    public sealed record ChoppableShape(Combination Example, int FirstRank, int Ranks, int CardsPerRank, int RedTwos, int BlackTwos, int PriceInUnits)
     {
         public string Name => Text(Example.Cards);
 
@@ -748,7 +748,7 @@ internal sealed class CardCountWalk
     }
 
     /// <summary>A seat of the search: the cards it holds at the end, what was chopped out of its hand, how the round ended, what it owes.</summary>
-    public sealed record ChoppedSeat(CardSet Left, ImmutableArray<ChoppableShape> Chopped, bool ThreeOfSpadesFinish, int OwedInCards);
+    public sealed record ChoppedSeat(CardSet Left, ImmutableArray<ChoppableShape> Chopped, bool ThreeOfSpadesFinish, int OwedInUnits);
 
     /// <summary>
     /// What the walk finds about chop money, shape by shape. A shape is the cards a seat holds at the end together with
@@ -856,8 +856,8 @@ internal sealed class CardCountWalk
                 (MostPenalties, CostliestToHold) = (other.MostPenalties, other.CostliestToHold);
             }
 
-            CostliestLoser = other.CostliestLoser is { } loser && loser.OwedInCards > (CostliestLoser?.OwedInCards ?? 0) ? loser : CostliestLoser;
-            CostliestWinner = other.CostliestWinner is { } winner && winner.OwedInCards > (CostliestWinner?.OwedInCards ?? 0) ? winner : CostliestWinner;
+            CostliestLoser = other.CostliestLoser is { } loser && loser.OwedInUnits > (CostliestLoser?.OwedInUnits ?? 0) ? loser : CostliestLoser;
+            CostliestWinner = other.CostliestWinner is { } winner && winner.OwedInUnits > (CostliestWinner?.OwedInUnits ?? 0) ? winner : CostliestWinner;
         }
 
         private void TakeOneCard(CardSet hand, int penalties, int redTwos, int blackTwos)
@@ -890,7 +890,7 @@ internal sealed class CardCountWalk
                 var blackLeft = blackTwos - thing.BlackTwos;
                 var cardsLeft = cards - thing.Cards;
                 var penaltiesLeft = _penaltiesOfShapes.Of(_cardsOfRank, redLeft, blackLeft);
-                var price = priceSoFar + thing.PriceInCards;
+                var price = priceSoFar + thing.PriceInUnits;
                 if (penaltiesLeft + price > penalties)
                 {
                     Counterexample ??= $"{hand}: {string.Join(" + ", _family.Select(member => member.Name))} chopped costs {price} and what is left costs "
@@ -912,7 +912,7 @@ internal sealed class CardCountWalk
             {
                 // Nothing left: it went out, it is the winner, and it owes its chops alone. The play it went out with was
                 // not chopped - nothing is played after it - so the things chopped are twelve cards at most.
-                if (hand.Count < Deal.HandSize && price > (CostliestWinner?.OwedInCards ?? 0))
+                if (hand.Count < Deal.HandSize && price > (CostliestWinner?.OwedInUnits ?? 0))
                 {
                     CostliestWinner = new ChoppedSeat(CardSet.Empty, [.. _family], ThreeOfSpadesFinish: false, price);
                 }
@@ -922,7 +922,7 @@ internal sealed class CardCountWalk
 
             // A loser, and the worse of the two endings it can meet: counted twice when it never held the 3♠.
             var owed = (cardsLeft * (canFollowTheThreeOfSpades ? 2 : 1)) + penaltiesLeft + price;
-            if (owed > (CostliestLoser?.OwedInCards ?? 0))
+            if (owed > (CostliestLoser?.OwedInUnits ?? 0))
             {
                 CostliestLoser = new ChoppedSeat(HandOf(_cardsOfRank, redLeft, blackLeft), [.. _family], canFollowTheThreeOfSpades, owed);
             }

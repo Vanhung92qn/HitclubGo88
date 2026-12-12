@@ -82,8 +82,8 @@ public static class TienLenFrames
     /// <param name="chopAmount">
     /// <c>fP.mX</c>, on a chop and on nothing else: above 0, the client shows "+amount" on this seat and "−amount" on the
     /// seat that played before it, for 3 s, and moves no balance (TLFS:758, 1100-1114). Null leaves the key out. The
-    /// amount is the rules' price of what was chopped (<c>MoveResult.Chop.PriceInCards</c> of Games.TienLen) times the
-    /// stake; null for every play that is not a chop.
+    /// amount is the rules' price of what was chopped in money (<c>TienLenRules.AmountOf(MoveResult.Chop.PriceInUnits,
+    /// stake)</c> of Games.TienLen); null for every play that is not a chop.
     /// </param>
     public static JsonArray Played(long playerId, IReadOnlyList<int> cards, long nextPlayerId, long? chopAmount = null)
     {

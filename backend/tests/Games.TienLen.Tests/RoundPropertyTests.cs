@@ -142,7 +142,7 @@ public sealed class RoundPropertyTests
             // And with the chops of the round counted in (ChopPropertyTests looks at them one by one): the same two promises
             // for every seat, the winner included.
             Assert.True(settlement.Seats.Sum(s => s.Net) + settlement.Rake == 0, context);
-            Assert.True(settlement.Seats.All(s => (long)s.OwedInCards * stake <= LightBombsRules.Prices.MaximumLoss(stake, players)), context);
+            Assert.True(settlement.Seats.All(s => (long)s.OwedInUnits * stake <= LightBombsRules.Prices.MaximumLoss(stake, players)), context);
         }
 
         // The run must have met every kind of move to mean anything.

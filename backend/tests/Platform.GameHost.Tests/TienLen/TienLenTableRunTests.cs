@@ -732,7 +732,7 @@ public sealed class TienLenTableRunTests
 
             // What the rules say happened, and the ONE frame it is told by. A new trick is told by none.
             var uid = PlayerAt(live, seat);
-            var amount = result.Chop is null ? "" : ",\"mX\":" + TablePlay.Text(result.Chop.PriceInCards * _stage.Stake);
+            var amount = result.Chop is null ? "" : ",\"mX\":" + TablePlay.Text(result.Chop.PriceInUnits * _stage.Stake);
             var frame = result.Events[0] switch
             {
                 CardsPlayed played when played.Seat == seat && result.Events.Length == 1 =>

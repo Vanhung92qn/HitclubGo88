@@ -105,7 +105,7 @@ public sealed class HeavyBombsMaximumLossTests
 
         var outcome = state.Outcome!;
         Assert.True(outcome.WinnerSeat == 0 && outcome.ThreeOfSpadesFinish);
-        var settlement = CardCountSettlement.Settle(outcome, Stake, HeavyBombsRules.DefaultRakeBasisPoints, HeavyBombsRules.Prices.MaximumLoss(Stake, players));
+        var settlement = TienLenSettlement.Settle(outcome, Stake, HeavyBombsRules.DefaultRakeBasisPoints, HeavyBombsRules.Prices.MaximumLoss(Stake, players));
         var bill = settlement.Losers.Single(l => l.Seat == 1);
         Assert.Equal(
             [
@@ -197,12 +197,12 @@ public sealed class HeavyBombsMaximumLossTests
         var loser = chops.CostliestLoser ?? throw new Xunit.Sdk.XunitException("The search met no seat that was chopped.");
         var winner = chops.CostliestWinner ?? throw new Xunit.Sdk.XunitException("The search met no winner that was chopped.");
 
-        Assert.Equal(MostAChoppedSeatCanOwe, loser.OwedInCards);
+        Assert.Equal(MostAChoppedSeatCanOwe, loser.OwedInUnits);
         Assert.True(loser.ThreeOfSpadesFinish);
-        Assert.Equal(MostAWinnerCanOwe, winner.OwedInCards);
+        Assert.Equal(MostAWinnerCanOwe, winner.OwedInUnits);
         Assert.True(winner.Left.IsEmpty);
-        Assert.Equal(loser.OwedInCards, Walk.SettledOwedInCards(loser));
-        Assert.Equal(winner.OwedInCards, Walk.SettledOwedInCards(winner));
+        Assert.Equal(loser.OwedInUnits, Walk.SettledOwedInUnits(loser));
+        Assert.Equal(winner.OwedInUnits, Walk.SettledOwedInUnits(winner));
         Assert.True(MostAChoppedSeatCanOwe < HeavyBombsRules.MaximumBillInCards && MostAWinnerCanOwe < MostAChoppedSeatCanOwe);
     }
 
@@ -219,7 +219,7 @@ public sealed class HeavyBombsMaximumLossTests
 
         var outcome = PlayOut(start.State, chopperAndWinner: 0, chopped: 1, FourFours, FourFives);
         Assert.True(outcome.ThreeOfSpadesFinish);
-        Assert.Equal([new Chop(ChopperSeat: 0, ChoppedSeat: 1, Combo("4s 4c 4d 4h"), PriceInCards: 14)], outcome.Chops);
+        Assert.Equal([new Chop(ChopperSeat: 0, ChoppedSeat: 1, Combo("4s 4c 4d 4h"), PriceInUnits: 14)], outcome.Chops);
 
         var seat = CardCountSettlement.Settle(outcome, Stake, HeavyBombsRules.DefaultRakeBasisPoints).Seats.Single(s => s.Seat == 1);
         Assert.Equal(
@@ -232,7 +232,7 @@ public sealed class HeavyBombsMaximumLossTests
                 new SettlementLine(SettlementReason.ChopPaid, 1, 14, 14_000),
             ],
             seat.Owes);
-        Assert.Equal(MostAChoppedSeatCanOwe, seat.OwedInCards);
+        Assert.Equal(MostAChoppedSeatCanOwe, seat.OwedInUnits);
     }
 
     /// <summary>
@@ -264,19 +264,19 @@ public sealed class HeavyBombsMaximumLossTests
         var outcome = state.Outcome ?? throw new Xunit.Sdk.XunitException("The thirty moves end the round.");
         Assert.Equal(
             [
-                new Chop(ChopperSeat: 2, ChoppedSeat: 0, Combo("4s 4c 4d 4h"), PriceInCards: 14),
-                new Chop(ChopperSeat: 0, ChoppedSeat: 3, Combo("Qs Qc Qd Qh"), PriceInCards: 14),
-                new Chop(ChopperSeat: 1, ChoppedSeat: 0, Combo("2s 2c 2d 2h"), PriceInCards: 32) { ChopsAChop = true },
-                new Chop(ChopperSeat: 0, ChoppedSeat: 3, Combo("6d 6h 7d 7h 8d 8h"), PriceInCards: 14),
-                new Chop(ChopperSeat: 2, ChoppedSeat: 0, Combo("5s 5c 5d 5h"), PriceInCards: 14) { ChopsAChop = true },
+                new Chop(ChopperSeat: 2, ChoppedSeat: 0, Combo("4s 4c 4d 4h"), PriceInUnits: 14),
+                new Chop(ChopperSeat: 0, ChoppedSeat: 3, Combo("Qs Qc Qd Qh"), PriceInUnits: 14),
+                new Chop(ChopperSeat: 1, ChoppedSeat: 0, Combo("2s 2c 2d 2h"), PriceInUnits: 32) { ChopsAChop = true },
+                new Chop(ChopperSeat: 0, ChoppedSeat: 3, Combo("6d 6h 7d 7h 8d 8h"), PriceInUnits: 14),
+                new Chop(ChopperSeat: 2, ChoppedSeat: 0, Combo("5s 5c 5d 5h"), PriceInUnits: 14) { ChopsAChop = true },
             ],
             outcome.Chops);
 
-        var settlement = CardCountSettlement.Settle(outcome, Stake, HeavyBombsRules.DefaultRakeBasisPoints, HeavyBombsRules.Prices.MaximumLoss(Stake, 4));
+        var settlement = TienLenSettlement.Settle(outcome, Stake, HeavyBombsRules.DefaultRakeBasisPoints, HeavyBombsRules.Prices.MaximumLoss(Stake, 4));
         var winner = settlement.Seats.Single(seat => seat.Seat == 0);
         Assert.Equal([new SettlementLine(SettlementReason.ChopPaid, 3, 60, 60_000)], winner.Owes);
         Assert.Equal([new SettlementLine(SettlementReason.Collected, 3, 8, 8_000)], winner.Receives);
-        Assert.Equal(MostAWinnerCanOwe, winner.OwedInCards);
+        Assert.Equal(MostAWinnerCanOwe, winner.OwedInUnits);
 
         // Seat 1 is paid seat 3's four queens and seat 0's four twos; seat 2 its own chop of the four fours, and seat 3's
         // three pair-straights with seat 0's four fives.
@@ -310,7 +310,7 @@ public sealed class HeavyBombsMaximumLossTests
     // twos counting), the four threes, six pairs, five pair-straights (six included), the dragon straight. Cards played
     // from a hand never undo one of these. The kinds that rest on suits - one colour, the pair-straights with the 3♠ - are
     // left out: the 86 found is then a bound from above, and the round above reaches it.
-    private static bool IsAnInstantWinByItsRanks(CardSet hand)
+    internal static bool IsAnInstantWinByItsRanks(CardSet hand)
     {
         var fours = 0;
         var pairs = 0;

@@ -168,7 +168,7 @@ internal sealed class TienLenRound : ITableRound, IWatchedRound, IRecordedRound
 
                     break;
                 case CardsPlayed played:
-                    tell.Add(new Narration.Public(new PlayedFrame(played, _seats, chop is null ? null : checked(chop.PriceInCards * _stake))));
+                    tell.Add(new Narration.Public(new PlayedFrame(played, _seats, chop is null ? null : state.Rules.AmountOf(chop.PriceInUnits, _stake))));
                     break;
                 case TurnPassed passed:
                     tell.Add(new Narration.Public(new PassedFrame(Player(passed.Seat), Player(passed.NextSeat))));
@@ -216,6 +216,10 @@ internal sealed class TienLenRound : ITableRound, IWatchedRound, IRecordedRound
     {
         MoveRefusal.NotYourTurn => TienLenWords.NotYourTurn,
         MoveRefusal.MustLead => TienLenWords.MustLead,
+
+        // Only under rules that forbid leading four pair-straights; the tables here deal LightBombs, which allows it, so
+        // they never refuse this (docs/cong/SO-LUAT-NHOM-A.md §7).
+        MoveRefusal.FourPairStraightLead => TienLenWords.BadPlay,
         _ => TienLenWords.BadPlay,
     });
 

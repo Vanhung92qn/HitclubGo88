@@ -35,7 +35,7 @@ internal static class EndOfRoundView
                     long amount = 0;
                     foreach (var line in lines)
                     {
-                        cards += line.Cards;
+                        cards += line.Units;
                         amount += line.Amount;
                     }
 

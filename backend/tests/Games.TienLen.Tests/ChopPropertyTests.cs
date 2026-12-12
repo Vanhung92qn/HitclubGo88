@@ -7,7 +7,7 @@ namespace Games.TienLen.Tests;
 /// seats that lead what can be chopped and chop whenever they can. What a chop is and what it costs is worked out HERE,
 /// from the sentences of the rule sheet's "Chặt hàng" paragraph and the owner's price list (2026-10-10) and from the raw
 /// cards — never from <see cref="Combination.IsChopOf"/>, <see cref="Combination.Beats"/> or
-/// <see cref="LightBombsRules.Prices.ChopPriceInCards"/> — and compared, play by play, with what the round records. Then the money:
+/// <see cref="LightBombsRules.Prices.ChopPriceInUnits"/> — and compared, play by play, with what the round records. Then the money:
 /// conserved to the coin, the end of the round untouched by the chops, nobody owing more than the server held.
 /// </summary>
 public sealed class ChopPropertyTests
@@ -78,7 +78,7 @@ public sealed class ChopPropertyTests
                     var chop = result.Chop ?? throw new Xunit.Sdk.XunitException($"{context}: {move.Cards} on {state.OnTable.Cards} is a chop and was not recorded");
                     Assert.True(chop.ChopperSeat == seat && chop.ChoppedSeat == state.OnTableSeat, $"{context}: {chop}");
                     Assert.True(chop.Chopped.Cards == state.OnTable.Cards, $"{context}: {chop}");
-                    Assert.True(chop.PriceInCards == SheetPrice(state.OnTable.Cards), $"{context}: {chop.Chopped.Cards} chopped at {chop.PriceInCards}");
+                    Assert.True(chop.PriceInUnits == SheetPrice(state.OnTable.Cards), $"{context}: {chop.Chopped.Cards} chopped at {chop.PriceInUnits}");
                     Assert.True(chop.ChopsAChop == tableIsAChop, $"{context}: {chop} - the play on the table was {(tableIsAChop ? string.Empty : "no ")}chop");
 
                     // What was chopped came out of the chopped seat's own thirteen cards, and the two seats differ.
@@ -106,7 +106,7 @@ public sealed class ChopPropertyTests
             // settled here: what Settle asks of an outcome's chops (a seat's thirteen cards, the play that ended the round,
             // the bombs a chopper needed) refuses none of them - a refusal would be an exception, and this test red.
             var stake = random.Next(1, 1_000_000);
-            var rakeBasisPoints = random.Next(4) == 0 ? random.Next(CardCountSettlement.WholeInBasisPoints + 1) : LightBombsRules.DefaultRakeBasisPoints;
+            var rakeBasisPoints = random.Next(4) == 0 ? random.Next(TienLenSettlement.WholeInBasisPoints + 1) : LightBombsRules.DefaultRakeBasisPoints;
             var settlement = CardCountSettlement.Settle(outcome, stake, rakeBasisPoints);
             var withoutChops = CardCountSettlement.Settle(outcome with { Chops = [] }, stake, rakeBasisPoints);
             var maximumLoss = LightBombsRules.Prices.MaximumLoss(stake, players);
@@ -140,16 +140,16 @@ public sealed class ChopPropertyTests
 
                 // Nobody owes more than the server held at the deal - and a seat that was chopped stays below what the
                 // exhaustive search found (MaximumLossTests).
-                Assert.True((long)seat.OwedInCards * stake <= maximumLoss && -seat.Net <= maximumLoss, $"{context}: seat {seat.Seat} owes {seat.OwedInCards} cards");
+                Assert.True((long)seat.OwedInUnits * stake <= maximumLoss && -seat.Net <= maximumLoss, $"{context}: seat {seat.Seat} owes {seat.OwedInUnits} cards");
 
                 // What a seat receives is owed by the others, each of them the hold at most: the limit on the stake
                 // (LightBombsRules.Prices.MaximumLoss) keeps every amount of the round JavaScript-safe with chop money as without.
                 Assert.True(seat.Net <= maximumLoss * (players - 1), $"{context}: seat {seat.Seat} nets {seat.Net}");
                 if (suffered.Count > 0)
                 {
-                    Assert.True(seat.OwedInCards <= MaximumLossTests.MostAChoppedSeatCanOwe, $"{context}: seat {seat.Seat}, chopped, owes {seat.OwedInCards} cards");
+                    Assert.True(seat.OwedInUnits <= MaximumLossTests.MostAChoppedSeatCanOwe, $"{context}: seat {seat.Seat}, chopped, owes {seat.OwedInUnits} cards");
                     Assert.True(state.HandOf(seat.Seat).Count < Deal.HandSize, $"{context}: a seat that never played was chopped");
-                    mostOwedByAChoppedSeat = Math.Max(mostOwedByAChoppedSeat, seat.OwedInCards);
+                    mostOwedByAChoppedSeat = Math.Max(mostOwedByAChoppedSeat, seat.OwedInUnits);
                 }
 
                 var isWinner = seat.Seat == outcome.WinnerSeat;

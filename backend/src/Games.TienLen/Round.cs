@@ -34,6 +34,12 @@ public enum MoveRefusal
 
     /// <summary>A pass with nothing on the table: the seat leads and must play.</summary>
     MustLead = 10,
+
+    /// <summary>
+    /// Four pair-straights led on a free trick where the rules forbid it ("4 Đôi Thông không vô vòng tự do",
+    /// <see cref="TienLenRules.FourPairStraightMayLead"/>). Never for rules that allow it.
+    /// </summary>
+    FourPairStraightLead = 11,
 }
 
 /// <summary>A move of the seat to act: a play of cards, or a pass.</summary>
@@ -54,13 +60,13 @@ public readonly record struct Move
 
 /// <summary>
 /// A chop ("chặt"): <paramref name="ChopperSeat"/> played a bomb on what <paramref name="ChoppedSeat"/> had on the table —
-/// a single two, a pair of twos or a bomb. The chopped seat owes <paramref name="PriceInCards"/> stakes, whoever wins the
+/// a single two, a pair of twos or a bomb. The chopped seat owes <paramref name="PriceInUnits"/> stakes, whoever wins the
 /// round; nothing later cancels it, and it is paid in the round's one settlement — to the chopper, or, when the chop is
 /// chopped in turn and the round's rules say so, to the last chopper of the chain (<see cref="TienLenRules.ChainedChops"/>).
 /// </summary>
 /// <param name="Chopped">What was on the table.</param>
-/// <param name="PriceInCards"><see cref="CardCountPrices.ChopPriceInCards"/> of <paramref name="Chopped"/>, at the round's prices.</param>
-public sealed record Chop(int ChopperSeat, int ChoppedSeat, Combination Chopped, int PriceInCards)
+/// <param name="PriceInUnits"><see cref="TienLenPrices.ChopPriceInUnits"/> of <paramref name="Chopped"/>, at the round's prices.</param>
+public sealed record Chop(int ChopperSeat, int ChoppedSeat, Combination Chopped, int PriceInUnits)
 {
     /// <summary>
     /// Whether <see cref="Chopped"/> was itself a chop: the bomb of the chop just before this one, in the same trick
@@ -75,7 +81,8 @@ public readonly record struct SeatState(int Seat, CardSet Hand, bool HasPassed);
 
 /// <summary>
 /// How a round ended: who won and how, and every seat's cards at that moment — the winner's too (none after a normal
-/// finish, all thirteen after an instant win). Everything here is public once the round is over.
+/// finish, all thirteen after an instant win); for a round played until every place is taken, the places as well.
+/// Everything here is public once the round is over.
 /// <para>
 /// Only the rules make one, and nobody outside them changes one: an outcome that exists is the end of a round the rules
 /// played. So what is built from an outcome — the result's frame — cannot show the cards of a round that still goes on.
@@ -94,7 +101,7 @@ public sealed record RoundOutcome
     /// <summary>The hand that won at the deal, or null for a round that was played.</summary>
     public InstantWinKind? InstantWin { get; }
 
-    /// <summary>The winner's last play; null for an instant win.</summary>
+    /// <summary>The winner's last play — first place's, in a round played on after it; null for an instant win.</summary>
     public Combination? FinishingPlay { get; }
 
     /// <summary>By ascending seat.</summary>
@@ -103,8 +110,21 @@ public sealed record RoundOutcome
     /// <summary>Every chop of the round, in the order they were made: the settlement pays each. None after an instant win.</summary>
     public ImmutableArray<Chop> Chops { get; internal init; } = [];
 
-    /// <summary>The rules the round was played under: what <see cref="CardCountSettlement.Settle"/> charges by.</summary>
+    /// <summary>The rules the round was played under: what <see cref="TienLenSettlement.Settle"/> charges by.</summary>
     public TienLenRules Rules { get; }
+
+    /// <summary>
+    /// A round played until every place is taken (<see cref="RoundEnding.AllPlaced"/>): every seat that was not knocked out,
+    /// by its place — first place (<see cref="WinnerSeat"/>) first, the seat left holding cards, if any, last. Empty for a
+    /// round that ends at the first seat out, and for an instant win.
+    /// </summary>
+    public ImmutableArray<int> Places { get; internal init; } = [];
+
+    /// <summary>
+    /// A round played until every place is taken: the seats knocked out when the first seat went out, because they had not
+    /// played a card ("cóng") — ascending, below every place, each still holding thirteen cards. Empty otherwise.
+    /// </summary>
+    public ImmutableArray<int> NeverPlayed { get; internal init; } = [];
 
     /// <summary>"Đút 3 Bích: Là chơi mà người chơi sẽ đánh cây 3 bích cuối cùng của bài mình và thắng."</summary>
     public bool ThreeOfSpadesFinish => FinishingPlay is { Kind: CombinationKind.SingleCard } play && play.Top == Card.ThreeOfSpades;
@@ -125,13 +145,20 @@ public sealed class RoundState
         int? onTableSeat,
         bool onTableIsAChop,
         ImmutableArray<Chop> chops,
-        RoundOutcome? outcome)
+        RoundOutcome? outcome,
+        ImmutableArray<int> placed = default,
+        ImmutableArray<int> knockedOut = default,
+        Combination? firstPlacePlay = null)
     {
         ArgumentNullException.ThrowIfNull(rules);
         if (onTableIsAChop && onTable is null)
         {
             throw new ArgumentException("Nothing on the table is no chop.", nameof(onTableIsAChop));
         }
+
+        Placed = placed.IsDefault ? [] : placed;
+        KnockedOut = knockedOut.IsDefault ? [] : knockedOut;
+        FirstPlacePlay = firstPlacePlay;
 
         Rules = rules;
         Seats = seats;
@@ -168,6 +195,28 @@ public sealed class RoundState
     public RoundOutcome? Outcome { get; }
 
     public bool IsFinished => Outcome is not null;
+
+    /// <summary>
+    /// The seats that have played their last card while the round went on, in that order: first place first. Only a round
+    /// played until every place is taken (<see cref="RoundEnding.AllPlaced"/>) goes on after one; a round that ends at the
+    /// first seat out keeps this empty and names its winner in <see cref="Outcome"/>.
+    /// </summary>
+    public ImmutableArray<int> Placed { get; }
+
+    /// <summary>
+    /// The seats knocked out when the first seat went out, because they had not played a card ("cóng"), ascending: they
+    /// still hold thirteen cards and take no part in the rest of the round. Empty in a round that ends at the first seat out.
+    /// </summary>
+    public ImmutableArray<int> KnockedOut { get; }
+
+    /// <summary>First place's last play, once a seat has gone out and the round went on: whether it was the 3♠ alone.</summary>
+    internal Combination? FirstPlacePlay { get; }
+
+    /// <summary>
+    /// Whether a seat still plays in the round: it holds cards and was not knocked out. Every seat does until the first goes
+    /// out; only a round played until every place is taken goes on with seats that do not.
+    /// </summary>
+    public bool IsPlaying(int seat) => Round.Plays(Seats[Round.IndexOfSeat(Seats, seat)], KnockedOut);
 
     /// <summary>The cards a seat of this round holds.</summary>
     public CardSet HandOf(int seat)
@@ -234,13 +283,43 @@ public sealed record TurnPassed : RoundEvent
 /// <summary>
 /// Everybody else passed: the table is cleared, the passes are forgotten and <see cref="LeaderSeat"/> leads anything.
 /// Public — and nothing to send: the client clears its table by counting pass frames
-/// (TienLenFullScreenGameView.ts:1013-1019). Always directly after the <see cref="TurnPassed"/> that caused it.
+/// (TienLenFullScreenGameView.ts:1013-1019). Always directly after the <see cref="TurnPassed"/> that caused it — except in
+/// a round played until every place is taken (<see cref="RoundEnding.AllPlaced"/>), where a play may leave nobody to
+/// answer it (every other seat still playing has passed): it then comes directly after that play's events, and the seat
+/// that played leads again — or, when that seat went out, the next seat still playing does.
 /// </summary>
 public sealed record TrickReset : RoundEvent
 {
     internal TrickReset(int leaderSeat) => LeaderSeat = leaderSeat;
 
     public int LeaderSeat { get; }
+}
+
+/// <summary>
+/// A seat played its last card and the round goes on (<see cref="RoundEnding.AllPlaced"/>): it takes <see cref="Place"/>
+/// and is out of the round. Public. Directly after the <see cref="CardsPlayed"/> of that play.
+/// </summary>
+public sealed record PlaceTaken : RoundEvent
+{
+    internal PlaceTaken(int seat, int place) => (Seat, Place) = (seat, place);
+
+    public int Seat { get; }
+
+    /// <summary>1 for first place.</summary>
+    public int Place { get; }
+}
+
+/// <summary>
+/// The first seat went out and these seats had not played a card ("cóng"): they are knocked out, below every place, and
+/// take no part in the rest of the round. Public. Directly after the first <see cref="PlaceTaken"/>; when the same play
+/// ends the round, the outcome alone says it (<see cref="RoundOutcome.NeverPlayed"/>).
+/// </summary>
+public sealed record NeverPlayedOut : RoundEvent
+{
+    internal NeverPlayedOut(ImmutableArray<int> seats) => Seats = seats;
+
+    /// <summary>Ascending.</summary>
+    public ImmutableArray<int> Seats { get; }
 }
 
 /// <summary>The round is over: a seat played its last card, or won at the deal. Public, every hand included.</summary>
@@ -276,7 +355,9 @@ public sealed record MoveResult(RoundState State, MoveRefusal? Refusal, Immutabl
 /// <item>when every other seat has passed, the last seat that played leads anything ("Khi không có người chơi chặn được
 ///   quân bài (hoặc bộ bài) vừa đánh thì lượt đánh kết thúc. Người vừa đánh có thể tiếp tục đánh ra quân bài tùy ý.");</item>
 /// <item>the round ends the moment a seat has no card left ("Ván bài kết thúc khi 1 trong các người chơi đã đánh hết bài
-///   trên tay.").</item>
+///   trên tay.") — or, where the rules play on until every place is taken (<see cref="RoundEnding.AllPlaced"/>), that
+///   seat takes the next place and leaves the round, the seats that never played a card are knocked out when the first
+///   goes, and the round ends when one seat at most still plays.</item>
 /// </list>
 /// Turn clocks, readiness, seats coming and going and disconnects are not rules: the server keeps them, and plays
 /// <see cref="TimeoutMove"/> for a seat whose time ran out.
@@ -367,7 +448,12 @@ public static class Round
             return MoveRefusal.NotACombination;
         }
 
-        return state.OnTable is { } onTable && !play.Beats(onTable) ? MoveRefusal.DoesNotBeat : null;
+        if (state.OnTable is not { } onTable)
+        {
+            return play.Kind == CombinationKind.FourPairStraight && !state.Rules.FourPairStraightMayLead ? MoveRefusal.FourPairStraightLead : null;
+        }
+
+        return play.Beats(onTable) ? null : MoveRefusal.DoesNotBeat;
     }
 
     /// <summary>Makes the move, or refuses it and changes nothing.</summary>
@@ -455,7 +541,7 @@ public static class Round
         // A chop is recorded the moment it is made: the seat whose cards are on the table owes it at the end. When those
         // cards were a chop themselves, this one is the next link of the trick's chain.
         var chop = state.OnTable is { } onTable && play.IsChopOf(onTable)
-            ? new Chop(seat, state.OnTableSeat ?? throw new InvalidOperationException("A play on the table has a seat that played it."), onTable, state.Rules.Prices.ChopPriceInCards(onTable))
+            ? new Chop(seat, state.OnTableSeat ?? throw new InvalidOperationException("A play on the table has a seat that played it."), onTable, state.Rules.Prices.ChopPriceInUnits(onTable))
             {
                 ChopsAChop = state.OnTableIsAChop,
             }
@@ -464,6 +550,11 @@ public static class Round
 
         if (left.IsEmpty)
         {
+            if (state.Rules.RoundEnding == RoundEnding.AllPlaced)
+            {
+                return TakeLastCards(state, seat, index, play, seats, chop, chops);
+            }
+
             var outcome = new RoundOutcome(seat, instantWin: null, play, [.. seats.Select(s => new SeatHand(s.Seat, s.Hand))], state.Rules) { Chops = chops };
             return new MoveResult(
                 new RoundState(state.Rules, seats, turnSeat: null, play, seat, onTableIsAChop: chop is not null, chops, outcome),
@@ -471,12 +562,84 @@ public static class Round
                 [new RoundFinished(outcome)]) { Chop = chop };
         }
 
-        var next = NextSeatInTrick(seats, index);
+        if (NextSeatInTrick(seats, index, state.KnockedOut) is not { } next)
+        {
+            // Only once a seat is out of the round: every other seat still playing has passed, so nobody can answer the
+            // play, and the seat that made it leads again.
+            if (state.Rules.RoundEnding != RoundEnding.AllPlaced)
+            {
+                throw new InvalidOperationException("No seat is left to answer: the trick should have been reset.");
+            }
+
+            return new MoveResult(
+                Cleared(state, seats, seat, chops, state.Placed, state.KnockedOut, state.FirstPlacePlay),
+                Refusal: null,
+                [new CardsPlayed(seat, play, left.Count, seat), new TrickReset(seat)]) { Chop = chop };
+        }
+
         return new MoveResult(
-            new RoundState(state.Rules, seats, next, play, seat, onTableIsAChop: chop is not null, chops, outcome: null),
+            new RoundState(state.Rules, seats, next, play, seat, onTableIsAChop: chop is not null, chops, outcome: null, state.Placed, state.KnockedOut, state.FirstPlacePlay),
             Refusal: null,
             [new CardsPlayed(seat, play, left.Count, next)]) { Chop = chop };
     }
+
+    // A round played until every place is taken: the seat takes the next place and leaves the round. The first to go out
+    // knocks out every seat that has not played a card ("cóng": it still holds thirteen). The round ends when one seat at
+    // most still plays; until then the play stays on the table — it can be beaten, and chopped (its seat pays the chop) —
+    // and when nobody is left to answer it, the next seat still playing leads.
+    private static MoveResult TakeLastCards(RoundState state, int seat, int index, Combination play, ImmutableArray<SeatState> seats, Chop? chop, ImmutableArray<Chop> chops)
+    {
+        var placed = state.Placed.Add(seat);
+        var firstPlacePlay = state.FirstPlacePlay ?? play;
+        var first = state.Placed.IsEmpty;
+        ImmutableArray<int> knockedOut = first ? [.. seats.Where(s => s.Hand.Count == Deal.HandSize).Select(s => s.Seat)] : state.KnockedOut;
+        ImmutableArray<int> playing = [.. seats.Where(s => Plays(s, knockedOut)).Select(s => s.Seat)];
+
+        if (playing.Length <= 1)
+        {
+            var outcome = new RoundOutcome(placed[0], instantWin: null, firstPlacePlay, [.. seats.Select(s => new SeatHand(s.Seat, s.Hand))], state.Rules)
+            {
+                Chops = chops,
+                Places = placed.AddRange(playing),
+                NeverPlayed = knockedOut,
+            };
+            return new MoveResult(
+                new RoundState(state.Rules, seats, turnSeat: null, play, seat, onTableIsAChop: chop is not null, chops, outcome, placed, knockedOut, firstPlacePlay),
+                Refusal: null,
+                [new RoundFinished(outcome)]) { Chop = chop };
+        }
+
+        var told = ImmutableArray.CreateBuilder<RoundEvent>(4);
+        if (NextSeatInTrick(seats, index, knockedOut) is { } next)
+        {
+            told.Add(new CardsPlayed(seat, play, 0, next));
+            Out(told, seat, placed.Length, first ? knockedOut : []);
+            return new MoveResult(
+                new RoundState(state.Rules, seats, next, play, seat, onTableIsAChop: chop is not null, chops, outcome: null, placed, knockedOut, firstPlacePlay),
+                Refusal: null,
+                told.ToImmutable()) { Chop = chop };
+        }
+
+        var leader = NextPlayingSeat(seats, index, knockedOut);
+        told.Add(new CardsPlayed(seat, play, 0, leader));
+        Out(told, seat, placed.Length, first ? knockedOut : []);
+        told.Add(new TrickReset(leader));
+        return new MoveResult(Cleared(state, seats, leader, chops, placed, knockedOut, firstPlacePlay), Refusal: null, told.ToImmutable()) { Chop = chop };
+    }
+
+    private static void Out(ImmutableArray<RoundEvent>.Builder told, int seat, int place, ImmutableArray<int> knockedOutNow)
+    {
+        told.Add(new PlaceTaken(seat, place));
+        if (!knockedOutNow.IsEmpty)
+        {
+            told.Add(new NeverPlayedOut(knockedOutNow));
+        }
+    }
+
+    // A new trick: nothing on the table, no pass remembered, the leader to play.
+    private static RoundState Cleared(
+        RoundState state, ImmutableArray<SeatState> seats, int leader, ImmutableArray<Chop> chops, ImmutableArray<int> placed, ImmutableArray<int> knockedOut, Combination? firstPlacePlay) =>
+        new(state.Rules, [.. seats.Select(s => s with { HasPassed = false })], leader, onTable: null, onTableSeat: null, onTableIsAChop: false, chops, outcome: null, placed, knockedOut, firstPlacePlay);
 
     private static MoveResult TakePass(RoundState state, int seat)
     {
@@ -484,35 +647,58 @@ public static class Round
         var seats = state.Seats.SetItem(index, state.Seats[index] with { HasPassed = true });
         var leader = state.OnTableSeat ?? throw new InvalidOperationException("A play on the table has a seat that played it.");
 
-        if (seats.All(s => s.HasPassed || s.Seat == leader))
+        if (seats.All(s => s.HasPassed || s.Seat == leader || !Plays(s, state.KnockedOut)))
         {
-            ImmutableArray<SeatState> cleared = [.. seats.Select(s => s with { HasPassed = false })];
+            // The trick's winner leads — or, when it has gone out with that play, the next seat still playing.
+            var leaderIndex = IndexOf(seats, leader);
+            var leads = Plays(seats[leaderIndex], state.KnockedOut) ? leader : NextPlayingSeat(seats, leaderIndex, state.KnockedOut);
             return new MoveResult(
-                new RoundState(state.Rules, cleared, leader, onTable: null, onTableSeat: null, onTableIsAChop: false, state.Chops, outcome: null),
+                Cleared(state, seats, leads, state.Chops, state.Placed, state.KnockedOut, state.FirstPlacePlay),
                 Refusal: null,
-                [new TurnPassed(seat, leader), new TrickReset(leader)]);
+                [new TurnPassed(seat, leads), new TrickReset(leads)]);
         }
 
-        var next = NextSeatInTrick(seats, index);
+        var next = NextSeatInTrick(seats, index, state.KnockedOut) ?? throw new InvalidOperationException("No seat is left to answer: the trick should have been reset.");
         return new MoveResult(
-            new RoundState(state.Rules, seats, next, state.OnTable, state.OnTableSeat, state.OnTableIsAChop, state.Chops, outcome: null),
+            new RoundState(state.Rules, seats, next, state.OnTable, state.OnTableSeat, state.OnTableIsAChop, state.Chops, outcome: null, state.Placed, state.KnockedOut, state.FirstPlacePlay),
             Refusal: null,
             [new TurnPassed(seat, next)]);
     }
 
-    // The next seat, in ascending order and around, that has not passed in this trick.
-    private static int NextSeatInTrick(ImmutableArray<SeatState> seats, int from)
+    /// <summary>Whether the seat still plays: it holds cards and was not knocked out.</summary>
+    internal static bool Plays(SeatState seat, ImmutableArray<int> knockedOut) => !seat.Hand.IsEmpty && !knockedOut.Contains(seat.Seat);
+
+    internal static int IndexOfSeat(ImmutableArray<SeatState> seats, int seat) =>
+        IndexOf(seats, seat) is var index and >= 0 ? index : throw new ArgumentException($"Seat {seat} is not in the round.", nameof(seat));
+
+    // The next seat, in ascending order and around, that still plays and has not passed in this trick; null for none.
+    private static int? NextSeatInTrick(ImmutableArray<SeatState> seats, int from, ImmutableArray<int> knockedOut)
     {
         for (var step = 1; step < seats.Length; step++)
         {
             var candidate = seats[(from + step) % seats.Length];
-            if (!candidate.HasPassed)
+            if (!candidate.HasPassed && Plays(candidate, knockedOut))
             {
                 return candidate.Seat;
             }
         }
 
-        throw new InvalidOperationException("No seat is left to answer: the trick should have been reset.");
+        return null;
+    }
+
+    // The next seat, in ascending order and around, that still plays.
+    private static int NextPlayingSeat(ImmutableArray<SeatState> seats, int from, ImmutableArray<int> knockedOut)
+    {
+        for (var step = 1; step < seats.Length; step++)
+        {
+            var candidate = seats[(from + step) % seats.Length];
+            if (Plays(candidate, knockedOut))
+            {
+                return candidate.Seat;
+            }
+        }
+
+        throw new InvalidOperationException("No seat still plays: the round should have ended.");
     }
 
     private static int IndexOf(ImmutableArray<SeatState> seats, int seat)

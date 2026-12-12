@@ -81,13 +81,13 @@ public sealed class SettlementTests
     [InlineData(MoneyLimits.MaxAbsoluteAmount, 10_000, MoneyLimits.MaxAbsoluteAmount)]
     [InlineData(MoneyLimits.MaxAbsoluteAmount, 9_999, 9_006_298_534_815_516)] // ⌊(2^53 − 1) × 9,999 / 10,000⌋, no overflow
     public void The_rake_is_rounded_down_exactly_for_every_safe_amount(long collected, int basisPoints, long rake) =>
-        Assert.Equal(rake, CardCountSettlement.RakeOf(collected, basisPoints));
+        Assert.Equal(rake, TienLenSettlement.RakeOf(collected, basisPoints));
 
     [Fact]
     public void The_owners_rake_is_two_percent()
     {
         Assert.Equal(200, LightBombsRules.DefaultRakeBasisPoints);
-        Assert.Equal(10_000, CardCountSettlement.WholeInBasisPoints);
+        Assert.Equal(10_000, TienLenSettlement.WholeInBasisPoints);
     }
 
     /// <summary>"Heo Đỏ: phạt 6 lá." — and the two is still a card of the hand (owner's default).</summary>
@@ -187,7 +187,7 @@ public sealed class SettlementTests
         var bombs = LightBombsRules.Prices.CostliestBombs(Cards(hand));
 
         Assert.Equal(new HeldBombs(threePairStraights, foursOfAKind, fourPairStraights), bombs);
-        Assert.Equal((6 * threePairStraights) + (10 * foursOfAKind) + (10 * fourPairStraights), LightBombsRules.Prices.CardsOf(bombs));
+        Assert.Equal((6 * threePairStraights) + (10 * foursOfAKind) + (10 * fourPairStraights), LightBombsRules.Prices.UnitsOf(bombs));
     }
 
     /// <summary>The owner's default: four twos held are four twos (6 + 6 + 3 + 3) and a four of a kind (10).</summary>
@@ -351,7 +351,7 @@ public sealed class SettlementTests
 
             var expected = CostliestByBruteForce(hand);
 
-            Assert.True(expected == LightBombsRules.Prices.CardsOf(LightBombsRules.Prices.CostliestBombs(hand)), $"{hand}: brute force finds {expected}");
+            Assert.True(expected == LightBombsRules.Prices.UnitsOf(LightBombsRules.Prices.CostliestBombs(hand)), $"{hand}: brute force finds {expected}");
             withBombs += expected > 0 ? 1 : 0;
         }
 
@@ -413,7 +413,7 @@ public sealed class SettlementTests
         {
             var outcome = RandomHands.Outcome(random);
             var stake = random.Next(3) switch { 0 => random.Next(1, 100), 1 => random.Next(1, 100) * 1_000L, _ => random.NextInt64(1, 100_000_000_000) };
-            var rake = random.Next(4) switch { 0 => 0, 1 => TwoPercent, 2 => CardCountSettlement.WholeInBasisPoints, _ => random.Next(0, CardCountSettlement.WholeInBasisPoints + 1) };
+            var rake = random.Next(4) switch { 0 => 0, 1 => TwoPercent, 2 => TienLenSettlement.WholeInBasisPoints, _ => random.Next(0, TienLenSettlement.WholeInBasisPoints + 1) };
 
             var settlement = CardCountSettlement.Settle(outcome, stake, rake);
 
@@ -426,9 +426,9 @@ public sealed class SettlementTests
             foreach (var bill in settlement.Losers)
             {
                 var hand = outcome.Hands.Single(h => h.Seat == bill.Seat).Hand;
-                Assert.True(bill.Lines.Sum(l => l.Cards) == bill.Cards && bill.Lines.Sum(l => l.Amount) == bill.Amount, context);
+                Assert.True(bill.Lines.Sum(l => l.Units) == bill.Cards && bill.Lines.Sum(l => l.Amount) == bill.Amount, context);
                 Assert.True(bill.Amount == bill.Cards * stake, context);
-                Assert.All(bill.Lines, l => Assert.True(l.Count > 0 && l.Cards > 0 && l.Amount == l.Cards * stake, context));
+                Assert.All(bill.Lines, l => Assert.True(l.Count > 0 && l.Units > 0 && l.Amount == l.Units * stake, context));
                 Assert.True(bill.Lines.Select(l => l.Reason).Distinct().Count() == bill.Lines.Length, context);
                 Assert.True(bill.Cards == CardsOwedByTheSheet(hand, outcome), $"{context}: {hand}");
                 Assert.True(bill.Amount <= LightBombsRules.Prices.MaximumLoss(stake, outcome.Hands.Length), context);

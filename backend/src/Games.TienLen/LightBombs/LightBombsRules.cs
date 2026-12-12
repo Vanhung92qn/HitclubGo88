@@ -25,7 +25,7 @@ namespace Games.TienLen.LightBombs;
 public static class LightBombsRules
 {
     // What a two or a bomb costs the seat that HOLDS it at the end of a round - and, since the owner's decision of
-    // 2026-10-10, the seat it is CHOPPED out of (CardCountPrices.ChopPriceInCards): "giá chặt = giá thối của đúng những lá
+    // 2026-10-10, the seat it is CHOPPED out of (TienLenPrices.ChopPriceInUnits): "giá chặt = giá thối của đúng những lá
     // đó". One list for both, on purpose: that nobody owes more than MaximumBillInCards is proved on a thing chopped
     // costing exactly what the same cards cost held (MaximumLossTests). A price of its own for a chop, or a change here,
     // must be proved again.
