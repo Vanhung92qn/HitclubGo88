@@ -297,6 +297,7 @@ Mỗi bước theo mẫu `CLAUDE.md` §6: **việc → hiện vật kiểm đư�
 
 **0.2 Khởi động.** Đọc hàm giải `config-enc-v2.json` trong mã (`T256/loadConfigAsync.js`); không giải tệp của bên thứ ba (mục 4).
 Liệt kê mọi khoá cấu hình client đọc (`loginURL`, `urlLoginVerifySession`, `paymentURLs`…), mỗi khoá kèm `file:dòng`.
+Phần đọc mã xong 12/12: đăng nhập và sảnh đọc profile ở `/<configName>`, không đọc tệp này (`go88/HOP-DONG-DANG-NHAP.md` mục 1).
 - Hiện vật (sau câu 8): một tệp cấu hình do ta tạo; client đọc đúng trong trình duyệt cô lập mạng (đọc lại từng khoá).
 - Đột biến: sai một byte ⇒ client báo lỗi.
 
@@ -406,10 +407,12 @@ Thứ tự đề xuất:
 6. **Giao diện.** Giữ nguyên giao diện và thương hiệu như bản gốc, chỉ sửa kỹ thuật; mỗi thay đổi người chơi thấy thì đề xuất riêng
    (`CLAUDE.md` §7) — đúng ý chủ không?
 7. ~~**Nhịp làm.**~~ **Đã quyết 2026-12-12: Hitclub và Go88 đi song song trong từng bước; backend trước** (mục 5, đầu Pha 0).
-8. **Cấu hình khởi động.** Hai cách:
-   - (a) Giữ định dạng mã hoá: ta tạo `config-enc-v2.json` của mình bằng thuật toán đọc trong mã client. Client gần như không đổi, nhưng
-     vẫn phải bỏ URL GitHub của bên thứ ba (mục 4, việc 2).
-   - (b) Sửa client đọc một cấu hình thường do ta phát. Dễ đọc và dễ đổi, nhưng phải vá client ở chỗ nạp cấu hình.
+8. **Cấu hình khởi động.** Đọc mã ngày 12/12 cho thấy đăng nhập và sảnh dùng **profile** mã hoá ở `/<configName>` (Go88 `/8go88`,
+   Hitclub `/ahit`), không dùng `config-enc-v2.json`; tệp đó chỉ game nhúng đọc (`go88/HOP-DONG-DANG-NHAP.md` mục 1). Hai cách cho profile:
+   - (a) Giữ định dạng mã hoá: server của ta mã hoá profile bằng đúng thuật toán đọc trong mã client (hợp đồng mục 1.2). Client gần như
+     không đổi, nhưng cần passphrase mà client đang dùng (vị trí trong mã: hợp đồng mục 1.2); đổi passphrase là vá client. Vẫn phải bỏ
+     URL GitHub của bên thứ ba (mục 4, việc 2).
+   - (b) Sửa client đọc một profile thường (JSON) do ta phát. Dễ đọc và dễ đổi, nhưng phải vá client ở chỗ nạp profile.
 9. **Dọn client.** Ai gỡ công tắc tự huỷ, cấu hình từ xa và theo dõi bên thứ ba (mục 4, việc 1–3), và lúc nào? Phải xong trước khi
    chạy dưới tên miền khác `localhost`. Đội client hiện giữ nguyên "như bản gốc" theo quyết định của chủ dự án.
 
