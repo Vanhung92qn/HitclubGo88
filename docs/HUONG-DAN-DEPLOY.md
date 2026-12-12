@@ -163,8 +163,8 @@ lần deploy tự tính và đặt** (`tools/service_tags.py`). Không thêm và
 
 ### Cổng của stack (`Platform__Portal`)
 - `deploy/compose.yml` ghi cổng MỘT lần ở đầu tệp: `x-portal: &portal "sunwin"`. Các dịch vụ app (khối cấu hình chung) và migrator cùng
-  đọc nó qua `Platform__Portal`. Không đặt thì là `sunwin`. Bước 1.2 của `docs/cong/KE-HOACH-HITCLUB-GO88.md` chuyển dòng này vào lớp
-  riêng của từng cổng.
+  đọc nó qua `Platform__Portal`. Không đặt thì là `sunwin`. Stack của một cổng khác đặt cổng của nó, bằng tên, trong
+  `deploy/compose.portal.yml` (mục 14).
 - Database mang dấu cổng (bảng `platform.portal`, V570). Migration V570 đóng dấu ngay trong giao dịch tạo bảng, bằng cổng của migrator.
   Database có từ trước khi có cổng là của `sunwin`. Dấu không sửa, không xoá, không truncate được, kể cả bằng vai chủ.
 - Tiến trình mang cổng khác dấu thì dừng trước khi ghi gì. Dòng lỗi bắt đầu bằng `Refusing the database`:
@@ -585,3 +585,62 @@ Mọi bước chạy từ bản sao, trừ bước 4.
 - Không dùng chung token bot Telegram với prod.
 - Bản sao không có remote `origin`. Đừng thêm lại, đừng đẩy nó lên GitHub.
 - Bỏ server phụ: trên prod chạy `live-relay-key revoke <tên-server-phụ>`. Lần gọi kế của server đó bị trả 401.
+
+---
+
+## 14. Stack cổng (Hitclub, Go88… chạy cạnh Sunwin trên cùng VPS)
+
+Một cổng (`CLAUDE.md` §9) là một stack riêng: dự án compose `<cổng>`, database, `.env`, bí mật, tên miền riêng. Thiết kế và ngân sách:
+`docs/cong/KE-HOACH-HITCLUB-GO88.md` mục 3.4, 3.5, bước 1.2.
+
+### 14.1 Gồm gì
+- `deploy/compose.portal.yml` phủ lên `deploy/compose.yml`:
+  - tên dự án = tên cổng;
+  - `Platform__Portal`, `Platform__PublicOrigin` của cổng ở mọi tiến trình;
+  - `mem_limit` theo ngân sách, PostgreSQL nhỏ;
+  - mọi công tắc nhà cung cấp Live tắt bằng tên; worker không gắn thư mục seed của live monitor.
+- Cửa trước:
+  - Caddy Sunwin giữ 80/443 và cấp TLS cho hai tên miền của mỗi cổng (`<cổng>.<host>`, `admin<cổng>.<host>`);
+  - nó proxy qua mạng `platform-edge` tới **cửa** của cổng: service `caddy` của stack cổng, alias `<cổng>-door`, HTTP thường —
+    `:8080` trang game, `:8081` admin (`deploy/portal/Caddyfile`);
+  - cửa đặt mọi header của trang cổng (CSP, HSTS) và đưa host đúng IP của trình duyệt.
+- 🔴 Trên `platform-edge` chỉ có caddy Sunwin và cửa các cổng.
+  - Lý do: container compose nằm trên hai mạng phân giải tên trùng từ mạng có tên xếp trước — `platform-edge` trước `platform_backend`
+    (đo 12/12). `api` của một cổng mà lên edge thì caddy Sunwin gửi API Sunwin sang cổng. Chiều ngược lại cũng vậy: cửa cũng nằm trên
+    hai mạng, nên `api` hay `admin` của Sunwin mà lên edge thì cửa có thể gửi API của cổng sang Sunwin.
+  - Khối site cổng trong Caddyfile Sunwin trỏ tới `<cổng>-door`, tên không thể trùng — không bao giờ tới tên trần như `api`.
+  - Chốt: `deploy/scripts/portal-guard.py` trước mỗi lần deploy cổng, xét cả hai phía. Compose cổng: chỉ cửa trên edge, tên của nó ở đó
+    không trùng tên service hay alias nào của Sunwin. Compose Sunwin của cùng checkout (không nội suy, không đọc `.env` Sunwin): chỉ
+    caddy trên edge, không alias. `Platform.Architecture.Tests` giữ phía Sunwin trong repo.
+- Thư mục trên VPS: `/home/deploy/portals/<cổng>/`. User `deploy` không có sudo không mật khẩu nên không dùng `/opt`.
+  - `.env` (600): `PLATFORM_PORTAL`, `PORTAL_SITE_HOST`, `PORTAL_CLIENT_DIR` và bốn bí mật sinh trên VPS;
+  - `client/`: kho bản phát hành (`releases/<id>/`, symlink `current`);
+  - `repo/`: checkout riêng của cổng (cửa đọc `Caddyfile` từ đây).
+- Container: `<cổng>-postgres-1`, `-api-1`, `-worker-1`, `-admin-1`, `-gamehost-blue-1` (hoặc `green`), `-caddy-1` (cửa),
+  `-migrator-1` (đã thoát). Trạng thái màu gamehost: `~/deploy-state/<cổng>-gamehost.env`. Log qua deploy: `~/deploy-state/logs/<cổng>/`.
+
+### 14.2 Lên lần đầu, theo thứ tự
+1. Sunwin deploy bản có mạng `platform-edge` và bốn site cổng: lead + chủ duyệt. Lần đó tạo lại `platform-caddy-1`, Sunwin gián đoạn vài
+   giây. Trước lần đó `portal.sh deploy` từ chối: mạng chưa có.
+2. Từ máy dev, trên commit muốn chạy (nhánh nào cũng được, không qua staging):
+   ```bash
+   bash tools/vps.sh portal hitclub init     # thư mục, .env (bí mật sinh trên VPS, không in ra), kho client với trang tạm
+   bash tools/vps.sh portal hitclub deploy   # portal-guard, build image còn thiếu, migrator, dịch vụ, màu gamehost, game-probe
+   bash tools/vps.sh portal hitclub ps
+   ```
+3. Admin đầu tiên của cổng (TOTP riêng của cổng; tệp `otpauth` giữ ngoài repo):
+   ```bash
+   printf '<mật khẩu>\n' | ssh varder4-deploy "docker exec -i hitclub-admin-1 dotnet Platform.Admin.dll --bootstrap-admin <user> '<Tên>'" > otpauth-hitclub.txt
+   ```
+4. Kiểm:
+   - `https://hitclub.<host>/health/version` trả revision của commit vừa deploy;
+   - `https://hitclub.<host>/` trả trang tạm (tới khi client của cổng được phát hành);
+   - `https://adminhitclub.<host>/` trả trang admin.
+
+### 14.3 Những điều cấm
+- Không chạy compose của cổng bằng tay; luôn qua `portal.sh`. Nó gắn `-p <cổng>`, `.env` của cổng, lớp phủ và chốt.
+- `portal.sh` từ chối: tên `sunwin` hay `platform`, `.env` không phải của cổng, checkout `/opt/platform`, máy chưa có `platform-edge`.
+- Không đưa service nào khác ngoài cửa của cổng lên `platform-edge`. Phía Sunwin cũng chỉ `caddy`.
+- Không `docker system prune` / `docker builder prune`: cache build dùng chung với casino. Image của cổng mang tên `platform/<service>:<tag>`
+  như Sunwin; `prune-images.sh` của Sunwin giữ mọi image còn container dùng.
+- Live của cổng chỉ qua relay từ Sunwin (bước 1.4: khoá do lead cấp, ghi thẳng vào `.env` của cổng). Cổng không bao giờ mở socket nhà cung cấp.

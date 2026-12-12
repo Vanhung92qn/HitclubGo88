@@ -94,6 +94,10 @@
 #                              at once, nothing moved — run it again when the backup has ended. And a backup started
 #                              while one of them runs exits at its lock.
 #   tools/vps.sh ps            show the production stack and the gamehost colour that serves
+#   tools/vps.sh portal <portal> init|deploy|ps
+#                              a portal's own stack (deploy/scripts/portal.sh; docs/HUONG-DAN-DEPLOY.md "Stack cổng"): init makes its
+#                              directory, .env and client store; deploy brings its stack to THIS commit (any branch, no staging gate);
+#                              ps shows it. Never production's stack, checkout or lock.
 #   tools/vps.sh switch        restart production's gamehost onto its idle colour, same tag, no socket dropped
 #                              (deploy/scripts/switch.sh: under production's lock, at production's recorded commit only)
 #   tools/vps.sh client [dir]  publish a client web-mobile build as a new release (tools/client_release.py) — only a release
@@ -176,7 +180,7 @@ production_record() { # $1 = what to record
 # a tree") when nothing else reached it (review P4.6 round 2); one ref per commit, never deleted, grew without bound and
 # slowed every fetch (round 4). A run killed outright (SIGKILL runs no trap) leaves its ref: deploy/scripts/prune-run-refs.sh,
 # run on the VPS by every later run, deletes it a day on (round 5).
-push_run_ref() { # $1 = the family: staged, ci/<slot> or e2e/<slot>
+push_run_ref() { # $1 = the family: staged, ci/<slot>, e2e/<slot> or portal/<portal>
   run_ref="refs/heads/$1/$sha-$(date -u +%Y%m%dT%H%M%SZ)-$$"
   trap 'git push --quiet vps --delete "$run_ref" 2> /dev/null || true' EXIT
   git push --quiet vps "HEAD:$run_ref"
@@ -340,6 +344,21 @@ case "${1:-}" in
     ssh varder4-deploy "cd /opt/platform && bash deploy/scripts/gamehost.sh status platform \$HOME/deploy-state/platform-gamehost.env &&" \
       "docker ps -a --filter label=com.docker.compose.project=platform --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}'"
     ;;
+  portal)
+    # A portal's stack (deploy/scripts/portal.sh): its own checkout, ref family and lock on the VPS — never production's (/opt/platform,
+    # production.lock), whose stack it never touches. init and deploy act on THIS commit; ps moves nothing: the door mounts its Caddyfile
+    # from the checkout, which a deploy alone may move.
+    if [ $# -ne 3 ] || ! [[ "$2" =~ ^[a-z][a-z0-9]{1,31}$ ]] || ! [[ "$3" =~ ^(init|deploy|ps)$ ]]; then
+      echo "usage: tools/vps.sh portal <portal> init|deploy|ps" >&2
+      exit 2
+    fi
+    if [ "$3" = ps ]; then
+      ssh varder4-deploy "cd /home/deploy/portals/$2/repo && bash deploy/scripts/portal.sh ps $2"
+    else
+      push_run_ref "portal/$2"
+      ssh varder4-deploy "$(slot_lock "portals/.lock-$2") $(checkout "/home/deploy/portals/$2/repo") $prune_run_refs bash deploy/scripts/portal.sh $3 $2"
+    fi
+    ;;
   client)
     # The server half of the tool is this commit's tools/client_release.py, piped over ssh (hence the clean tree).
     python tools/client_release.py publish --build "${2:-C:/SourceCode/Client/build/web-mobile}" "${@:3}"
@@ -389,7 +408,7 @@ case "${1:-}" in
     ssh varder4-deploy "$(slot_lock "e2e/.lock-$slot") $(checkout "/home/deploy/e2e/$slot") $prune_run_refs $run"
     ;;
   *)
-    echo "usage: tools/vps.sh test [slot] | stage [--keep] [--client <id>] [--upgrade-from <commit>|production] [--self-test] [--taixiu-self-test] [--suites <a,b,...>] [--continue] [--tables] | stage-down | load --steps ... | taixiu-server-self-test [name...] | migrator-drill [--old-order] | switch-drill [--self-test] | deploy [--without-staging [--without-ci]] | rollback <commit> | ps | switch | client [build-dir] | client-rollback | client-status | e2e [base-url] | e2e-self-test [case...] | e2e-login [base-url] [msgpack|json] | e2e-login-self-test [base-url] | e2e-taixiu [base-url] [msgpack|json] | e2e-tienlen [base-url] [msgpack|json]" >&2
+    echo "usage: tools/vps.sh test [slot] | stage [--keep] [--client <id>] [--upgrade-from <commit>|production] [--self-test] [--taixiu-self-test] [--suites <a,b,...>] [--continue] [--tables] | stage-down | load --steps ... | taixiu-server-self-test [name...] | migrator-drill [--old-order] | switch-drill [--self-test] | deploy [--without-staging [--without-ci]] | rollback <commit> | ps | portal <portal> init|deploy|ps | switch | client [build-dir] | client-rollback | client-status | e2e [base-url] | e2e-self-test [case...] | e2e-login [base-url] [msgpack|json] | e2e-login-self-test [base-url] | e2e-taixiu [base-url] [msgpack|json] | e2e-tienlen [base-url] [msgpack|json]" >&2
     exit 2
     ;;
 esac

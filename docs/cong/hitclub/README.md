@@ -20,7 +20,7 @@ Hitclub và Go88 là cùng một client đời B. Phần chung — phương ng�
 ## 2. Tên miền và stack
 
 - Game: `hitclub.varder4.online`; admin: `adminhitclub.varder4.online` (chủ chốt 12/12).
-- Stack riêng: dự án compose `hitclub`, thư mục `/opt/portals/hitclub` (kế hoạch mục 3.4, 3.5; bước 1.2).
+- Stack riêng: dự án compose `hitclub`, thư mục `/home/deploy/portals/hitclub` (kế hoạch mục 3.4, 3.5; bước 1.2).
 - Live: nhận qua relay từ Sunwin, gồm cả bàn của nguồn live HITCLUB mà worker Sunwin đang nạp (gid 1310/1311; kế hoạch mục 7,
   câu 4; bước 1.4).
 

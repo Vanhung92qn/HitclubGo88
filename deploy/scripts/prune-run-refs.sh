@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The refs past runs left in the VPS's bare repository. tools/vps.sh pushes one per stage, load, CI or e2e run — staged/…,
-# ci/<slot>/…, e2e/<slot>/…, each named <commit>-<UTC stamp>-<pid> — and deletes it when the run ends; a run killed outright
+# The refs past runs left in the VPS's bare repository. tools/vps.sh pushes one per stage, load, CI, e2e or portal run — staged/…,
+# ci/<slot>/…, e2e/<slot>/…, portal/<portal>/…, each named <commit>-<UTC stamp>-<pid> — and deletes it when the run ends; a run killed outright
 # (SIGKILL runs no trap) leaves it, and the refs of the tool's older shapes (staged/<commit>, ci-<slot>, e2e-<slot>, stage)
 # were never deleted (review P4.6 round 5). Each goes a day after its run — read from its name — or, without a stamp, a
 # day after its commit. Run by every run of tools/vps.sh, on the VPS, from production's deploy checkout (/opt/platform):
@@ -21,7 +21,7 @@ day=86400
 GIT="${GIT:-git}"
 
 "$GIT" -C "$repo" for-each-ref --format='%(refname) %(objectname) %(committerdate:raw)' \
-  refs/heads/staged refs/heads/ci refs/heads/e2e 'refs/heads/ci-*' 'refs/heads/e2e-*' refs/heads/stage | {
+  refs/heads/staged refs/heads/ci refs/heads/e2e refs/heads/portal 'refs/heads/ci-*' 'refs/heads/e2e-*' refs/heads/stage | {
   failed=0
   while read -r ref object committed _zone; do
     if [[ "$ref" =~ -([0-9]{8})T([0-9]{2})([0-9]{2})([0-9]{2})Z-[0-9]+$ ]]; then

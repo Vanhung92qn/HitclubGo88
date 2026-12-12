@@ -18,7 +18,7 @@ khác Go88: [`../hitclub/README.md`](../hitclub/README.md).
 ## 2. Tên miền và stack
 
 - Game: `go88.varder4.online`; admin: `admingo88.varder4.online` (chủ chốt 12/12).
-- Stack riêng trên VPS chung: dự án compose `go88`, thư mục `/opt/portals/go88`, database riêng, Live nhận qua relay từ Sunwin
+- Stack riêng trên VPS chung: dự án compose `go88`, thư mục `/home/deploy/portals/go88`, database riêng, Live nhận qua relay từ Sunwin
   (`../KE-HOACH-HITCLUB-GO88.md` mục 3.4, 3.5; bước 1.2, 1.4).
 
 ## 3. Phương ngữ đời B (ghi một lần, Hitclub dùng chung)

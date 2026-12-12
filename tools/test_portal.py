@@ -1,16 +1,23 @@
-"""Tests of a portal's stack (docs/cong/KE-HOACH-HITCLUB-GO88.md step 1.2): deploy/scripts/portal-guard.py over what Compose renders of
-deploy/compose.portal.yml and of Sunwin's deploy/compose.yml. The overlay as it is passes, and each thing that would let a portal reach into
-Sunwin's stack, or Sunwin's into a portal's over platform-edge, is refused. Run on directories of the test's own: never the VPS's portals."""
+"""Tests of a portal's stack (docs/cong/KE-HOACH-HITCLUB-GO88.md step 1.2).
+- deploy/scripts/portal-guard.py over what Compose renders of deploy/compose.portal.yml and of Sunwin's deploy/compose.yml: the overlay as it
+  is passes, and each thing that would let a portal reach into Sunwin's stack, or Sunwin's into a portal's over platform-edge, is refused.
+- deploy/scripts/portal.sh's refusals, before it touches anything: a name that is no portal's, a .env that is not the portal's own, a
+  machine where Sunwin's stack has not made platform-edge; and its init.
+Run on directories of the test's own (HOME among them): never the VPS's portals."""
 import json
 import os
 import pathlib
 import shutil
+import stat
 import subprocess
 import tempfile
 import unittest
 
+from hermetic import argv, needs
+
 REPOSITORY = pathlib.Path(__file__).resolve().parent.parent
 GUARD = REPOSITORY / "deploy" / "scripts" / "portal-guard.py"
+PORTAL = REPOSITORY / "deploy" / "scripts" / "portal.sh"
 ENV = """PLATFORM_PORTAL=hitclub
 PORTAL_SITE_HOST=hitclub.varder4.online
 PORTAL_CLIENT_DIR=/home/deploy/portals/hitclub/client
@@ -159,6 +166,91 @@ class PortalGuardTests(unittest.TestCase):
         # Sunwin's Caddy, on platform-edge too, would resolve that name of its own stack to the door.
         sunwin = self.render_sunwin("services:\n  gamehost-blue:\n    networks:\n      backend:\n        aliases: [gamehost, hitclub-door]\n")
         self.assert_refused(self.render(), "hitclub-door on platform-edge is a name of Sunwin's stack too", sunwin=sunwin)
+
+
+@needs("bash", "grep", "sed", "openssl", "flock")
+class PortalScriptTests(unittest.TestCase):
+    """portal.sh's refusals and its init, in a HOME of the test's own; docker is a stand-in that notes what it is asked."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.home = os.path.join(self.tmp, "home")
+        os.makedirs(self.home)
+        self.bin = os.path.join(self.tmp, "bin")
+        os.makedirs(self.bin)
+        self.calls = os.path.join(self.tmp, "docker.calls")
+        # docker: `network inspect` answers as the test says; anything else is noted and refused.
+        pathlib.Path(self.bin, "docker").write_text(
+            '#!/usr/bin/env bash\nprintf "%s\\n" "$*" >> "$DOCKER_CALLS"\n'
+            'if [ "$1 $2" = "network inspect" ]; then exit "${EDGE_MISSING:-0}"; fi\nexit 97\n', newline="\n")
+        os.chmod(os.path.join(self.bin, "docker"), 0o755)
+
+    def run_portal(self, *words, edge_missing=False):
+        env = dict(os.environ, HOME=self.home, DOCKER_CALLS=self.calls, EDGE_MISSING="1" if edge_missing else "0",
+                   PATH=self.bin + os.pathsep + os.environ["PATH"], PLATFORM_LIVE_MONITOR_DIR=os.path.join(self.tmp, "live-monitor"))
+        return subprocess.run(argv("bash", str(PORTAL), *words), capture_output=True, text=True, env=env)
+
+    def docker_calls(self):
+        path = pathlib.Path(self.calls)
+        return path.read_text().splitlines() if path.exists() else []
+
+    def test_a_name_that_is_no_portals_is_refused_before_anything_is_made(self):
+        for name in ("sunwin", "platform", "Hit-Club", "hitclub-staging", "h", ""):
+            for action in ("init", "deploy"):
+                result = self.run_portal(action, name)
+                self.assertEqual(1, result.returncode, (action, name, result.stderr))
+                self.assertIn("is not a portal's name", result.stderr)
+                self.assertIn("Nothing was changed", result.stderr)
+        self.assertEqual([], os.listdir(self.home))
+        self.assertEqual([], self.docker_calls())
+        self.assertEqual(2, self.run_portal("up", "hitclub").returncode)
+
+    def test_init_writes_the_portals_env_alone_with_its_own_secrets_and_never_prints_them(self):
+        result = self.run_portal("init", "hitclub")
+        self.assertEqual(0, result.returncode, result.stderr)
+        env_file = pathlib.Path(self.home, "portals", "hitclub", ".env")
+        lines = dict(line.split("=", 1) for line in env_file.read_text().splitlines() if line and not line.startswith("#"))
+        self.assertEqual("hitclub", lines["PLATFORM_PORTAL"])
+        self.assertEqual("hitclub.varder4.online", lines["PORTAL_SITE_HOST"])
+        client = pathlib.Path(self.home, "portals", "hitclub", "client")
+        self.assertEqual(str(client), lines["PORTAL_CLIENT_DIR"])
+        secrets = [lines[key] for key in ("POSTGRES_PASSWORD", "PLATFORM_APP_PASSWORD", "PLATFORM_BACKOFFICE_PASSWORD", "ADMIN_TOTP_KEY")]
+        self.assertEqual(4, len(set(secrets)))
+        for secret in secrets:
+            self.assertRegex(secret, "^[0-9a-f]{64}$")
+            self.assertNotIn(secret, result.stdout + result.stderr)
+        if os.name == "posix":
+            self.assertEqual(0o600, stat.S_IMODE(env_file.stat().st_mode))
+        self.assertIn("client chưa phát hành", (client / "current" / "index.html").read_text(encoding="utf-8"))
+        # Again: the .env is kept as it is.
+        before = env_file.read_text()
+        self.assertEqual(0, self.run_portal("init", "hitclub").returncode)
+        self.assertEqual(before, env_file.read_text())
+        self.assertEqual([], self.docker_calls())
+
+    def test_deploy_refuses_a_missing_env_and_an_env_that_is_not_the_portals_own(self):
+        result = self.run_portal("deploy", "hitclub")
+        self.assertEqual(1, result.returncode)
+        self.assertIn("does not exist", result.stderr)
+        self.assertEqual(0, self.run_portal("init", "hitclub").returncode)
+        env_file = pathlib.Path(self.home, "portals", "hitclub", ".env")
+        mine = env_file.read_text()
+        for broken in (mine.replace("PLATFORM_PORTAL=hitclub", "PLATFORM_PORTAL=go88"),
+                       mine.replace("PORTAL_SITE_HOST=hitclub.varder4.online", "PORTAL_SITE_HOST=varder4.online"),
+                       mine.replace("PLATFORM_PORTAL=hitclub", "# PLATFORM_PORTAL=hitclub")):
+            env_file.write_text(broken, newline="\n")
+            result = self.run_portal("deploy", "hitclub")
+            self.assertEqual(1, result.returncode, broken)
+            self.assertIn("refused", result.stderr)
+        self.assertEqual([], self.docker_calls())
+
+    def test_deploy_refuses_while_sunwins_stack_has_not_made_platform_edge(self):
+        self.assertEqual(0, self.run_portal("init", "hitclub").returncode)
+        result = self.run_portal("deploy", "hitclub", edge_missing=True)
+        self.assertEqual(1, result.returncode, result.stderr)
+        self.assertIn("platform-edge does not exist", result.stderr)
+        self.assertEqual(["network inspect platform-edge"], self.docker_calls())
 
 
 if __name__ == "__main__":

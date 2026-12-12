@@ -24,6 +24,88 @@ Mục mới nhất ở trên cùng.
   `play.b52i.club` cũ sau `19f2be7d`, và số đếm lệch 2 (chưa rõ nguồn). Vá bằng commit riêng ở đầu nhánh 1.2; lead đòi tìm ra commit gây
   lệch, không chỉ sửa số.
 
+## 2026-12-12 — Cổng Hitclub + Go88, bước 1.2: stack cổng, cửa của cổng, mạng `platform-edge` (nhánh `portal/hitgo-stack`)
+
+- **Việc:** bước 1.2 của `docs/cong/KE-HOACH-HITCLUB-GO88.md`. Mỗi cổng chạy thành một stack riêng cạnh Sunwin trên cùng VPS: dự án compose
+  `<cổng>`, database, `.env`, bí mật, tên miền riêng. Repo xong; chưa lên VPS. Ba commit theo thứ tự lead gộp: bản vá selftest; phần
+  chạm stack Sunwin (mạng edge, bốn site Caddyfile, cùng lớp phủ, cửa và chốt của cổng, chế độ cổng của `relay-role.sh`) — lần deploy
+  mang nó cần chủ duyệt + xếp giờ tạo lại caddy; công cụ chạy stack cổng (`portal.sh`, `tools/vps.sh portal`) và tài liệu.
+- **Thiết kế:**
+  - `deploy/compose.portal.yml` phủ lên `deploy/compose.yml`:
+    - tên dự án = tên cổng;
+    - `Platform__Portal`, `Platform__PublicOrigin` của cổng ở mọi tiến trình, ghi bằng tên trong từng service (anchor của
+      `compose.yml` không vượt tệp);
+    - `mem_limit` theo plan §3.5: postgres 512m (`shared_buffers` 128MB, `max_connections` 100), gamehost 1g, api 384m, worker 384m,
+      admin 256m, cửa 128m, migrator 512m. Mỗi host 10 kết nối thay vì 40;
+    - worker: mọi công tắc nhà cung cấp Live tắt bằng tên; `Live__SeedDirectory` rỗng; không gắn `/opt/live-monitor/seed` (tài khoản
+      và token nhà cung cấp), chỉ gắn mẫu máy chủ, chỉ đọc.
+  - Cửa trước. Caddy Sunwin giữ 80/443, cấp TLS cho hai tên miền của mỗi cổng (`<cổng>.<host>`, `admin<cổng>.<host>`), proxy qua mạng
+    `platform-edge` tới **cửa** của cổng: service `caddy` của stack cổng, alias `<cổng>-door`, HTTP thường, `:8080` trang game, `:8081`
+    admin (`deploy/portal/Caddyfile`).
+    - Cửa đặt mọi header của trang cổng: CSP với `wss://<cổng>.<host>`, HSTS, CSP admin. Không access log.
+    - Cửa tin dải IP riêng và gửi host đúng một giá trị `X-Forwarded-For` (IP trình duyệt). Host đọc giá trị phải nhất (`ForwardLimit` 1),
+      nên nếu để Caddy nối thêm thì host sẽ thấy IP của Caddy Sunwin.
+    - Caddy Sunwin: snippet `portal_door` (`header -Server`, socket giữ 5 phút qua reload, bộ đệm 4 KiB) và bốn site
+      `hitclub.`, `adminhitclub.`, `go88.`, `admingo88.{$PLATFORM_SITE_HOST}`. Cổng không chạy thì chỉ tên miền của nó trả 502.
+  - 🔴 Trên `platform-edge` chỉ có caddy Sunwin và cửa các cổng. **Đo** (Docker 29 cục bộ): container tạo trên hai mạng cùng lúc, như
+    compose làm, phân giải tên trùng từ mạng có tên xếp trước — `pth-edge` trước `pth_backend`, 6/6 lần trúng `api` của mạng edge, đưa
+    mạng theo thứ tự nào cũng vậy. `platform-edge` / `platform_backend` cùng kiểu: một `api` của cổng trên edge sẽ nhận toàn bộ API
+    Sunwin. Dòng plan cũ ("nối `api`, `gamehost-*`, `admin` vào mạng chung, alias `<cổng>-<service>`") vì thế bỏ.
+  - `deploy/compose.yml`: khai `edge` (`name: platform-edge`), chỉ `caddy` nối vào. `deploy/compose.staging.yml`: caddy
+    `networks: !override` — staging, drill, load không bao giờ lên edge. Render cục bộ: staging không còn mạng edge nào.
+  - `deploy/scripts/portal.sh init|deploy|ps <cổng>` qua `tools/vps.sh portal <cổng> …`:
+    - thư mục `/home/deploy/portals/<cổng>` (user `deploy` không có sudo không mật khẩu nên không tạo được `/opt/portals`): `.env` (600,
+      bốn bí mật hex sinh trên VPS, không in), `client/` (trang tạm làm bản phát hành), `repo/` (checkout riêng; `ps` không dời nó vì cửa
+      đọc `Caddyfile` từ đó);
+    - từ chối trước khi đổi gì: tên `sunwin`/`platform`, `.env` không phải của cổng, checkout `/opt/platform`, máy chưa có `platform-edge`
+      (không tự tạo: compose của Sunwin sẽ từ chối mạng không do nó tạo);
+    - `deploy`: `relay-role.sh --portal`, tags, chốt `deploy/scripts/portal-guard.py` trên bản `compose config` (cả hai màu), rồi
+      `platform-logs.py keep` + `rollout.sh` như `deploy.sh` của Sunwin. Không cổng staging (chủ 12/12: chủ tự test trên web).
+  - `portal-guard.py` xét bản `compose config` của stack cổng và của Sunwin (cùng checkout, `--no-interpolate`: không đọc `.env` Sunwin).
+    - Phía cổng: dự án là của cổng; không service nào mở cổng host; chỉ cửa trên edge, alias đúng `<cổng>-door`; mọi tiến trình mang
+      đúng cổng và origin; không gắn `/opt/…` hay `/srv/client`; mọi bind chỉ đọc; mọi container có `mem_limit`; worker không mở socket
+      nhà cung cấp. Đưa chính stack Sunwin vào chỗ của cổng thì liệt kê 15 vi phạm.
+    - Phía Sunwin (lead 12/12): chỉ caddy trên edge, không alias ở đó — cửa cũng nằm trên hai mạng, `api`/`admin` của Sunwin trên edge có
+      thể nhận API của cổng. Tên cửa trên edge không trùng tên service hay alias nào của Sunwin (`gamehost` là alias): caddy Sunwin sẽ
+      phân giải tên đó tới cửa. Tên service `caddy` thì cả hai Caddy cùng mang trên edge; không Caddyfile nào proxy tới `caddy` (đã grep).
+  - `relay-role.sh --portal <cổng>`: stack cổng là server nhận ngay trên máy nguồn. `.env` phải có dòng `PLATFORM_PORTAL=<cổng>`; tên
+    `sunwin` bị từ chối. `deploy.sh`, `switch.sh` gọi như cũ nên chốt cũ của Sunwin giữ nguyên.
+  - `prune-run-refs.sh` quét cả họ ref `portal/<cổng>/…`.
+- **Tệp chính:** `deploy/compose.portal.yml`, `deploy/portal/Caddyfile`, `deploy/scripts/portal.sh`, `deploy/scripts/portal-guard.py`,
+  `deploy/scripts/relay-role.sh`, `tools/vps.sh` (lệnh `portal`), `deploy/scripts/prune-run-refs.sh`. Phía Sunwin:
+  `deploy/compose.yml`, `deploy/compose.staging.yml`, `deploy/caddy/Caddyfile`, `deploy/scripts/caddy-selftest.sh`.
+  - Test: `tools/test_portal.py` (chốt trên bản render thật, hai phía + từ chối của `portal.sh`), `tools/test_relay_role.py` (+4),
+    `tools/test_prune_run_refs.py` (+1 ref), `DeployConsistencyTests` (+2: chỉ caddy Sunwin lên edge, staging không lên; mỗi site cổng
+    tới đúng cửa, không mang CSP Sunwin, cửa không access log), selftest Caddy (+16 phép: bốn site tới đúng cửa).
+  - Tài liệu: `docs/HUONG-DAN-DEPLOY.md` mục 14, plan §3.5 và bước 1.2, `docs/THUAT-NGU.md` (+2 dòng), đường dẫn trong
+    `docs/cong/hitclub/README.md`, `docs/cong/go88/README.md`.
+- **Kiểm:**
+  - `caddy validate` cửa; `caddy adapt` Caddyfile Sunwin: bốn tên miền, mỗi tên tới đúng `<cổng>-door:8080/8081`.
+  - Render cục bộ (`docker compose config`): hitclub chỉ `caddy` trên edge, không cổng host; production chỉ caddy trên edge, 80/443 như
+    cũ; staging không có mạng edge.
+  - Chuỗi container tạm cục bộ (Caddy Sunwin → cửa → api/admin giả): host cổng thấy `xff=[IP trình duyệt]`, `proto=[https]`, tên miền giữ
+    nguyên; `X-Forwarded-For` giả của trình duyệt bị ghi đè; tắt cửa ⇒ hitclub 502, Sunwin 200.
+  - WSL Ubuntu: `test_portal` 14/14 (bộ chốt 10/10 cả trên Windows), `test_relay_role` 10/10, `test_prune_run_refs` 8/8; cùng các bộ đọc tệp đã đổi (`test_vps_slots`,
+    `test_vps_production`, `test_service_tags`, `test_staging_stand_in`, `test_stage`, `test_rollout`, `test_ci`, `test_client_release`,
+    `test_switch`, `test_prune_images`) xanh. `DeployConsistencyTests` 19/19. Selftest Caddy 179/179 (Caddy thật, Docker cục bộ).
+  - Đột biến, mỗi phép làm test đỏ rồi khôi phục: `relay-role` (bỏ từ chối `sunwin`, bỏ kiểm dòng `PLATFORM_PORTAL`, bỏ neo cuối dòng);
+    `portal-guard` (cho service khác lên edge, bỏ đường dẫn Sunwin, bỏ kiểm cổng host, bỏ kiểm công tắc Live; phía Sunwin: cho service
+    khác caddy lên edge, cho caddy Sunwin mang alias trên edge, bỏ kiểm tên cửa trùng tên Sunwin, bỏ kiểm dự án của bản Sunwin); `portal.sh` (nhận
+    `sunwin`, bỏ kiểm `.env`, bỏ kiểm `platform-edge`, bí mật ngắn); `prune-run-refs` (bỏ họ `portal`); compose Sunwin (api lên edge,
+    staging lên edge); Caddyfile (site trỏ nhầm cửa, cả trong selftest).
+- **Cạm bẫy:**
+  - Selftest Caddy của `main` đã đỏ sẵn, vá ở commit riêng đầu nhánh (`aa9f2070`), rồi +16 phép của bốn site cổng (179).
+    - Kỳ vọng `play.b52i.club` cũ: `19f2be7d` đổi neo B52 sang `play.b52.deals` mà selftest giữ tên cũ.
+    - 163 phép chạy, chốt ghi 161: `43f31e39` (yêu cầu nạp/rút pha 2, V476) thêm hai phép của icon ngân hàng mà không tăng số đếm (160
+      giữ nguyên, 162 chạy); `0d2ed05e` (banner sảnh) thêm ròng một và tăng đúng một. Đo bằng chạy phần kiểm của từng bản với `curl` giả.
+  - Dòng plan cũ cho api/admin/gamehost của cổng lên mạng chung: đúng kiểu lỗi Docker DNS ở trên, đã thay bằng thiết kế cửa.
+  - `!reset` bỏ qua giá trị đi kèm: muốn đặt danh sách mới thì dùng `!override` (test đột biến cổng host suýt xanh giả vì điều này).
+  - Lớp phủ relay đòi `LIVE_RELAY_URL`/`KEY` ngay lúc render: bản render của stack nhận phải có hai biến đó.
+  - Bản render `compose config` chứa mật khẩu của stack: `portal.sh` ghi vào tệp tạm của user `deploy`, xoá khi thoát, không in.
+  - Lần deploy Sunwin mang phần này (sau V570) chỉ tạo lại `caddy`: tag image chỉ tính từ mã `backend/`, các dịch vụ khác giữ container.
+- **Còn lại của 1.2:** lead soát; chủ duyệt và lead xếp giờ deploy Sunwin (tạo lại caddy); sau đó làn `portal hitclub|go88 init` +
+  `deploy`, tạo admin đầu tiên mỗi cổng, đo RAM lúc rảnh điền vào plan §3.5.
+
 ## 2026-12-12 — Lead: gộp B8, B9, nhánh dọn tài liệu; deploy main `0af9b169` lên production
 
 - **Gộp:** B8 (trang Nhật ký kiểm toán) `1c844ea5`, B9 (khai quyền 243 endpoint admin) `dff5ae84`, nhánh `docs/tidy-multi-portal` `0af9b169`. Cả ba

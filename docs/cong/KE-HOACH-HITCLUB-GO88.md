@@ -218,15 +218,17 @@ Máy: 8 vCPU, 16 GB RAM, swap 4 GB, 87 GB đĩa (`../VAN-HANH.md` §1). Số đo
 
 | Dịch vụ | Sunwin (trần · đang dùng) | Cổng mới | Vì sao |
 |---|---|---|---|
-| `postgres` | 6g · 4,1 GiB; `shared_buffers` 1536MB; `max_connections` 200 | 512m; `shared_buffers` 128MB; `max_connections` 50 | sandbox: chỉ tài khoản chủ, database nhỏ |
+| `postgres` | 6g · 4,1 GiB; `shared_buffers` 1536MB; `max_connections` 200 | 512m; `shared_buffers` 128MB; `max_connections` 100 | sandbox: chỉ tài khoản chủ, database nhỏ; mỗi host 10 kết nối (gamehost thêm 7 của bàn bài), hai màu lúc đổi, admin 10 |
 | `gamehost`, mỗi màu | 3g · 0,9 GiB | 1g | 3g tính cho 25.000 socket; hai màu chỉ cùng chạy vài giây khi đổi màu |
 | `api` | 768m · 0,09 GiB | 384m | |
 | `worker` | 512m · 0,13 GiB | 384m | đối soát, P7b, nhận relay |
 | `admin` | 256m · 0,09 GiB | 256m | |
-| `caddy` | 4g, giữ cổng 80/443 | không có | máy chỉ một tiến trình nghe 80/443 ⇒ dùng chung cửa trước |
+| `caddy` | 4g, giữ cổng 80/443 | 128m: **cửa** của cổng, không mở cổng host | máy chỉ một tiến trình nghe 80/443 ⇒ Caddy Sunwin là cửa trước chung |
+| `migrator` | không đặt | 512m | chạy một mình lúc deploy rồi thoát |
 
-- Tổng trần mỗi cổng 2,5 GB; 3,5 GB trong vài giây đổi màu gamehost. Hai cổng: 5 GB. Không đổi màu hai cổng cùng lúc.
-- So với 8,7 GB còn dùng được: dư 3,7 GB khi cả hai cổng chạm trần. Số dùng lúc rảnh [SUY]: khoảng 1,2 GB mỗi cổng; đo lại sau khi lên.
+- Tổng trần mỗi cổng 2,6 GB (thêm 0,5 GB khi migrator chạy); 3,6 GB trong vài giây đổi màu gamehost. Hai cổng: 5,2 GB. Không đổi màu hai
+  cổng cùng lúc.
+- So với 8,7 GB còn dùng được: dư 3,5 GB khi cả hai cổng chạm trần. Số dùng lúc rảnh [SUY]: khoảng 1,2 GB mỗi cổng; đo lại sau khi lên.
 
 **Ngân sách ổ** — mỗi cổng, tối đa:
 - image: 0 khi cổng chạy đúng commit của Sunwin (cùng tên image, tag = commit); tới 1 GB khi chạy commit khác (lớp nền .NET dùng chung,
@@ -239,7 +241,7 @@ Tổng tối đa 4,25 GB mỗi cổng, 8,5 GB cho hai cổng trên 17 GB còn tr
 thì lead đưa chủ quyết.
 
 **Cửa trước (80/443) — phương án A** (lead duyệt 12/12): Caddy của Sunwin thêm khối site cho bốn tên miền, proxy vào stack cổng qua
-một mạng Docker dùng chung. Điều kiện của lead:
+một mạng Docker dùng chung, `platform-edge`. Điều kiện của lead:
 - Mạng do `deploy/compose.yml` của Sunwin khai, có `name:` cố định; service `caddy` nối vào. Stack cổng nối vào mạng đó dạng
   `external: true`.
 - Sunwin không bao giờ phụ thuộc stack cổng đang chạy: cổng chết thì chỉ tên miền của cổng đó trả 502.
@@ -249,6 +251,22 @@ một mạng Docker dùng chung. Điều kiện của lead:
   cả site Sunwin gián đoạn vài giây** ⇒ lead xếp giờ yên và xin chủ duyệt; đây là một bước riêng của 1.2.
 - Casino: trên VPS chỉ `platform-caddy-1` mở cổng ra ngoài (80/443 tcp + udp); không container casino nào mở cổng host ⇒ đổi
   `Caddyfile` không chạm đường của casino.
+
+Cách làm (bước 1.2):
+- Mỗi cổng có một **cửa**: service `caddy` của stack cổng (128m, không mở cổng host), alias `<cổng>-door` trên `platform-edge`, HTTP
+  thường — `:8080` trang game, `:8081` admin (`deploy/portal/Caddyfile`). Caddy Sunwin chỉ cấp TLS và proxy (`portal_door`). Cửa đặt mọi
+  header của trang cổng (CSP với `wss://<cổng>.<host>`, HSTS), tin dải IP riêng và đưa host đúng IP trình duyệt (một giá trị
+  `X-Forwarded-For`; host đọc giá trị phải nhất).
+- 🔴 **Trên `platform-edge` chỉ có caddy Sunwin và cửa các cổng** [ĐO 12/12, Docker 29 cục bộ]. Container compose tạo trên hai mạng
+  cùng lúc phân giải tên trùng từ mạng có tên xếp trước: `pth-edge` trước `pth_backend` (`-` trước `_`), 6/6 lần trúng `api` của mạng
+  edge; `platform-edge` và `platform_backend` cùng kiểu. Một `api` của cổng trên `platform-edge` sẽ nhận toàn bộ API của Sunwin; cửa
+  cũng nằm trên hai mạng, nên `api`/`admin` của Sunwin trên đó có thể nhận API của cổng. Vì vậy phía Sunwin cũng chỉ caddy lên edge, và
+  khối site cổng trong Caddyfile Sunwin trỏ tới `<cổng>-door` — tên không thể trùng, không bao giờ tên trần như `api` (lead 12/12). Chốt:
+  `deploy/scripts/portal-guard.py` (mỗi lần deploy cổng, trên bản `compose config` của stack cổng và của Sunwin cùng checkout: chỉ cửa
+  và caddy Sunwin trên edge, tên cửa không trùng tên nào của Sunwin) và `Platform.Architecture.Tests` (phía Sunwin, và staging không
+  bao giờ lên edge).
+- Chuỗi đã thử bằng container tạm cục bộ: host cổng thấy đúng IP trình duyệt (giả mạo `X-Forwarded-For` bị Caddy Sunwin ghi đè),
+  `X-Forwarded-Proto: https`, tên miền giữ nguyên; tắt cửa ⇒ chỉ tên miền cổng trả 502, Sunwin vẫn 200.
 
 Chặn trước khi lên VPS (bước 1.2):
 - Mọi container mới có `mem_limit` theo bảng trên; không `prune` toàn cục; không đụng container `platform-*` và `casino-*`.
@@ -345,26 +363,32 @@ Hiện vật: mỗi cái một bảng giống/khác, dẫn `file:dòng` ở cả
 
 **1.2 Stack theo cổng** (cửa trước và ngân sách: mục 3.5).
 - Repo:
-  - `deploy/compose.portal.yml` phủ lên `deploy/compose.yml`: bỏ `caddy`; nối `api`, `gamehost-*`, `admin` vào mạng chung dạng
-    `external: true`, mỗi service một alias `<cổng>-<service>`; `mem_limit` và tham số `postgres` theo bảng mục 3.5;
-    `Platform__Portal` lấy từ `.env` của cổng; mọi công tắc nhà cung cấp Live tắt bằng tên (cổng không bao giờ mở socket của nhà
-    cung cấp: một socket thứ hai trên cùng tài khoản đá socket của Sunwin).
+  - `deploy/compose.portal.yml` phủ lên `deploy/compose.yml`: `caddy` thành cửa của cổng (mục 3.5: chỉ nó lên `platform-edge`, alias
+    `<cổng>-door`, không mở cổng host); `mem_limit` và tham số `postgres` theo bảng mục 3.5; `Platform__Portal` và
+    `Platform__PublicOrigin` lấy từ `.env` của cổng; mọi công tắc nhà cung cấp Live tắt bằng tên (cổng không bao giờ mở socket của nhà
+    cung cấp: một socket thứ hai trên cùng tài khoản đá socket của Sunwin); worker không gắn thư mục seed của live monitor.
   - `deploy/compose.yml` của Sunwin khai mạng `platform-edge` (`name:` cố định), `caddy` nối vào. Sunwin không có service nào khác
     trên mạng đó.
-  - `Caddyfile`: bốn khối site, mỗi khối proxy tới alias của cổng trên mạng chung.
-  - Kịch bản deploy cổng (thư mục `/opt/portals/<cổng>`, dự án compose `<cổng>`, `.env` riêng). Từ chối: tên cổng `sunwin`, dự án
-    `platform`, tệp `.env` của Sunwin.
+  - `Caddyfile`: bốn khối site, mỗi khối proxy tới `<cổng>-door` trên mạng chung (không bao giờ tới tên trần như `api`).
+  - Kịch bản deploy cổng `deploy/scripts/portal.sh` qua `tools/vps.sh portal <cổng> init|deploy|ps` (thư mục
+    `/home/deploy/portals/<cổng>` — user `deploy` không có sudo không mật khẩu nên không tạo được `/opt/portals`; dự án compose
+    `<cổng>`, `.env` riêng). Từ chối: tên cổng `sunwin`, dự án `platform`, tệp `.env` của Sunwin, checkout `/opt/platform`, khi chưa
+    có `platform-edge`. Chốt `deploy/scripts/portal-guard.py` trên bản `compose config` của stack cổng và của Sunwin (cùng checkout,
+    không nội suy) trước khi đổi gì.
   - `relay-role.sh` thêm chế độ cổng: stack cổng là server nhận ngay trên máy nguồn. Chốt cũ giữ nguyên cho stack Sunwin (deploy.sh
     và switch.sh gọi như cũ): `.env` của Sunwin có `LIVE_RELAY_URL` vẫn bị từ chối. Test trong `tools/test_relay_role.py`.
   - Tạo tài khoản admin đầu tiên của mỗi cổng (TOTP do chủ giữ).
 - Lên VPS, theo thứ tự:
   1. lead gộp; lead xếp giờ yên, chủ duyệt; lead deploy Sunwin có mạng mới (caddy được tạo lại: Sunwin gián đoạn vài giây);
-  2. làn dựng stack cổng trong `/opt/portals/<cổng>` (quyền của làn).
+  2. làn dựng stack cổng trong `/home/deploy/portals/<cổng>` (quyền của làn).
 - Hiện vật: game-probe Sunwin PASS trước và sau; `/health/version` của mỗi stack đúng commit; đếm dòng database Sunwin trước và sau
   bằng nhau; bốn tên miền trả trang của đúng stack; tắt stack cổng thì chỉ tên miền của nó trả 502; RAM lúc rảnh điền vào mục 3.5.
 - Đột biến:
   - kịch bản deploy cổng nhận tên `sunwin` hoặc `.env` của Sunwin ⇒ test đỏ;
-  - `relay-role.sh` cho `.env` Sunwin có `LIVE_RELAY_URL` đi qua ⇒ test đỏ.
+  - `relay-role.sh` cho `.env` Sunwin có `LIVE_RELAY_URL` đi qua ⇒ test đỏ;
+  - `portal-guard.py` cho một service khác cửa lên `platform-edge` ⇒ test đỏ;
+  - `portal-guard.py` cho một service Sunwin khác caddy lên edge, caddy Sunwin mang alias trên edge, hay tên cửa trùng tên của Sunwin
+    ⇒ test đỏ.
 
 **1.3 Phương ngữ chọn lúc khởi động**; Sunwin không đổi hành vi (chốt A/B ở mục 3.3).
 - Hiện vật:

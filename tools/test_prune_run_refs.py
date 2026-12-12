@@ -75,6 +75,7 @@ class PruneRunRefsTests(unittest.TestCase):
             "staged__%s-20261008T120000Z-12" % sha: old_commit,     # its run today, an old commit
             "ci__p46-r2__%s-20261006T120000Z-13" % sha: old_commit,
             "e2e__main__%s-20261008T100000Z-14" % sha: old_commit,
+            "portal__hitclub__%s-20261006T120000Z-15" % sha: old_commit,  # a portal's deploy (tools/vps.sh portal)
         })
         left = self.prune()
         self.assertEqual({"staged/%s-20261008T120000Z-12" % sha, "e2e/main/%s-20261008T100000Z-14" % sha}, left)
