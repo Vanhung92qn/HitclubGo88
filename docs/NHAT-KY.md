@@ -3,6 +3,25 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-12 — Lead: deploy B3 (V557) + B4 (log qua deploy) lên production
+
+- **Duyệt:** chủ "duyệt deploy" (12/12). Cron lưu log đêm CHƯA cài: chủ mới duyệt deploy, dòng cron chờ chủ duyệt riêng.
+- **Lệnh:** `tools/vps.sh deploy --without-staging --without-ci` từ `main` sạch `431f7503`, 10:50 VN (ngoài khung 04:30–05:00 của
+  V557). Exit 0. Gồm B3, B4, keeper HITCLUB (`d8ec4cdf`) và dòng Caddyfile B52 (`19f2be7d`, đã có trên prod từ trước).
+- **Kiểm trên prod (hiện vật):**
+  - `/health/version` = `fae952c7` ⇒ commit `431f7503`; `/opt/platform` HEAD `431f7503`. Game-probe PASS 60 game. Gamehost đổi
+    green → blue.
+  - `__EFMigrationsHistory` mới nhất `20261211110000_CompactionPartialRuns`. `ledger.compaction_run` có `ended_at`, `ended_as`,
+    `failed_kinds` và `ck_compaction_run_ended`. `ledger.end_compaction(bigint,text[])`, `ledger.abandon_compactions()` thuộc
+    `ledger_compactor`, `SECURITY DEFINER`.
+  - Lượt nén 6–16 vẫn chưa finish, như dự kiến. Lượt 04:30 VN ngày 13/12 (21:30 UTC, worker báo lịch đúng) phải đánh dấu chúng
+    `ended_as` 2.
+  - Đối soát 10694 sạch (0 vi phạm, hai thông báo cũ). 13 game Live đều có kết quả trong ~1 phút. Một lần C5-Baccarat (324) nối lại lúc
+    worker khởi động; 324 có kết quả ngay sau đó. Worker: "The operations bot took its lock".
+  - B4 ngay lần đầu: đầu ra deploy có `platform-logs: following 8 containers` và 5 dòng `kept` (admin 9.871 dòng, api 48.845,
+    gamehost-blue 168.104, migrator 15, worker 65.301). Thư mục `~/deploy-state/logs/platform/` mode 0700, mỗi dịch vụ một tệp
+    `.log.gz`. `platform-logs.py search --since 1h --level warning` chạy được, exit 0. Ổ còn 18 GB (trên sàn 5 GiB).
+
 ## 2026-12-12 — Log container sống qua deploy (B4, `platform-logs.py`)
 
 - **Việc:** B4 của kế hoạch nâng vận hành (chủ duyệt 12/12). Làm phương án B của `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §7.3; thiết kế
