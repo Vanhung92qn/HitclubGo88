@@ -43,6 +43,9 @@ Client có HAI cấu hình độc lập [AGENT]:
   ⇒ **backend phải phục vụ tệp này**.
 - **appConfig / `config-enc-v2.json`** (LCA): chỉ các framework game nhúng đọc. Đăng nhập và sảnh không dùng (mục 1.4).
 
+Mục 1.1–1.4 tả client GỐC. Client đã vá của cổng (câu 8 = (b) của `../KE-HOACH-HITCLUB-GO88.md` mục 7) đọc profile JSON thường ở mục
+1.5 và appConfig JSON thường ở mục 1.6.
+
 ### 1.1 Tải (`getUrlProfiler`, PS:49-101 [TỰ ĐỌC])
 
 | Lần | Điều kiện | URL |
@@ -146,6 +149,157 @@ Bước 0.2 đã tự đọc LCA (183 dòng) và `T583/appConfig.js:18-20` [TỰ
   `LOBBY_SCENE_NAME`, `LOGIN_IFRAME` [AGENT].
 
 ⇒ Đăng nhập và sảnh không cần tệp này. Game nhúng (Ktek) cần — ngoài phạm vi bước 0.5.
+
+### 1.5 Profile JSON do cổng phát (client đã vá) — ĐỀ XUẤT, chờ lead cổng duyệt
+
+Đọc mã ngày 12/12 trên Go88 `943b859c0` (mã giống `8b2a3558f`) [TỰ ĐỌC]. Hitclub: cùng mã, khác `configName` (mục 7).
+
+**Tải** — thay cho mục 1.1:
+- URL: `location.origin + "/" + configName`. Go88 `/8go88`, Hitclub `/ahit`. Cùng origin với trang, kể cả trên `localhost` (bản gốc
+  bỏ qua `localhost`, PS:59).
+- Client vá bỏ:
+  - lần 1, URL của chủ cũ: `profileUrl` mặc định ở GCM:90, dùng ở PS:70-80;
+  - lần 2, tệp trên GitHub: PS:81-87;
+  - việc đọc URL đã lưu ở localStorage `<env>_pro5_url` (PS:53-55). Một bản build chưa vá chạy trên cùng origin có thể đã lưu URL lạ ở đó.
+- `configName` vẫn rút từ đoạn cuối của `profileUrl` (PS:38-41). Vì vậy GCM:90 đổi thành đường cùng origin `"/8go88"` (Hitclub `"/ahit"`),
+  không để rỗng.
+- `GET`; client nối `?key=<Date.now()>` (PS:118-127) ⇒ server bỏ qua chuỗi truy vấn.
+- Lỗi mạng hay thân hỏng ⇒ client thử lại cùng URL, tối đa 3 lần (bộ đếm PS:98), rồi hiện popup "Không tải được dữ liệu, vui lòng thử lại
+  sau" (PS:99). Bản gốc treo màn tải khi `readConfig` trả `null` (mục 1.2, bước 6).
+
+**Trả lời của server**:
+- `200`, `Content-Type: application/json; charset=utf-8`, `Cache-Control: no-store`.
+- Thân: một object JSON, UTF-8, không BOM. Không mã hoá, không nén, không passphrase ⇒ câu hỏi mở 1 (passphrase) hết hiệu lực với profile.
+- Client vá đọc thân (`arraybuffer`, GHM:378-404) bằng `TextDecoder("utf-8")` rồi `JSON.parse`. Kết quả không phải object (mảng, `null`,
+  số) ⇒ coi như thân hỏng. Object đó đi thẳng vào `loadServerConfig` (GCM:740), như bản rõ của bản gốc (MID:60-61).
+- Đường `/demo` (PS:191-212) đọc `<URL profile>demo` cũng theo định dạng này.
+
+**Quy tắc nội dung**:
+1. Mọi URL là URL tuyệt đối trên chính origin của cổng: `https://<tên miền cổng>/…` cho REST, `wss://<tên miền cổng>/…` cho socket.
+   - Socket mở bằng `new WebSocket(uri)` (WSC:29-38): URL tương đối không chạy trên trình duyệt cũ.
+   - VIP lấy origin của `user.verify_token_url` (mục 4.3).
+   - Đường (path) do làn Phương ngữ chọn.
+2. Client gọi đúng URL ghi trong profile, không lọc host [TỰ ĐỌC: GCM:769-1309 chỉ gán]. ⇒ Khoá nào trỏ ra ngoài origin cổng là một đường
+   tới bên thứ ba: không bao giờ gửi.
+3. Chỉ gửi khoá mà backend của cổng phục vụ. Thiếu khoá cấp một thì client giữ mặc định của lớp (mục 1.3); ngoại lệ là các khoá **bắt
+   buộc** ở mục 1.3 (`pay.urls`; `server_vg` phải có cả `card_game` lẫn `mini_game`).
+4. Profile không chứa bí mật: chỉ URL, cờ và nội dung hiển thị.
+
+**Khoá cho Pha 2** (đăng nhập và sảnh; ý nghĩa ở mục 1.3, 2, 4):
+- `user.{login_url, verify_token_url, logout_url, auth_url}`;
+- `server_vg.card_game.{uri, isSubProtocol, isNeedVerifyTokenFirst, isSkipVerifyWhenLogin}`, `server_vg.mini_game.{uri, isSubProtocol}`;
+- `pay.urls` (có `postSafeLoad`);
+- `app_info.{app_id, brandCode, env}`;
+- `gameStatusConfig.{urlAPIMaintenance, lsBaoTri, lsCommingSoon, lsHot, lsNew}`;
+- `jackpot_url`, `top_user_url`, `inbox.count`, `quest.count`;
+- `isEnableRecaptcha: 0`.
+
+**Khoá KHÔNG gửi** — chúng chỉ phục vụ theo dõi, dịch vụ bên thứ ba hoặc thương hiệu khác:
+
+| Khoá | Dòng | Nếu có giá trị |
+|---|---|---|
+| `user.collect_url` | GCM:775-785; LS:630-636 | POST lúc nạp profile và lúc đăng nhập. Client vá cũng bỏ hai lời gọi này |
+| `logDeviceURL` | GCM:921; LS:646-650 | GET kèm vân tay thiết bị sau mỗi USER_INFO |
+| `firebaseConfig`, `firebaseWebConfig` | GCM:1285, 921; `T024/FirebaseAnalytics.ts:25` | Firebase Analytics. Client vá không khởi tạo Firebase nữa |
+| `analyticConfig` (`enable`, `endpoints`) | GCM:754; `T000/AnalyticService.ts:58-75`; LS:809 | gửi sự kiện tới `endpoints` |
+| `cfTestCon` | GCM:754 (mặc định GCM:402-411) | đo kết nối tới URL trong khoá |
+| `reCaptchaInfo`; `isEnableRecaptcha` = 1 | GCM:921; PDN:385; `T024/ReCaptchaManager2.ts:19-31` | reCAPTCHA của Google. Vỏ trang vá bỏ script reCAPTCHA ⇒ bật lên là hỏng đăng nhập |
+| `cfWeb` có `isEnabled` | GCM:808; PDN:474-480 | thêm ô `d` từ `wasm/main.wasm` của chủ cũ |
+| `splitCf` | GCM:743-753 | profile tự sửa theo hệ máy |
+| `newBrand.*` | GCM:786; PDN:502-514 | trỏ người chơi sang tên miền của thương hiệu khác |
+| `facebook_url`, `botTelgramURL`, `support_telegram_url`, `messenger_url`, `live_chat_url`, `liveChatOriginalUrl`, `isUseLiveChatInhouse` | GCM:870, 900, 921 | mở trang hay iframe của bên thứ ba |
+
+Khoá của game và nhà cung cấp — `configLivestream`, `kenoSocket`, `numbergame`, `lodeConfig`, `sbConfig`, `SportsbookConfig`, `c5Config`,
+`voltaConfig`, `urlTXLive*`, `urlXDLive*`, `socketTechPlay`, `urlSocketXD`, `urlKeno`, `urlApiAuthLive`… — chỉ thêm khi game đó có
+backend của ta (Pha 3), và trỏ về origin cổng (quy tắc 1).
+
+**Danh mục khoá cấp một client đọc** [TỰ ĐỌC + script, 12/12]. Đây là danh sách để tra; mục trên mới là phần bắt buộc.
+- `loadServerConfig` đọc 176 khoá. Script tìm `e.<khoá>` trong GCM:740-1309 (lần đọc đầu tiên của mỗi khoá):
+  - 743: `splitCf`
+  - 754: `versionInfo` `demoVersionInfo` `wccGames` `brandNameByEnvironment` `analyticConfig` `misc` `affIdByBundle` `cfTestCon`
+    `publicLobbyConfig` `allowShowRemindOTP` `maxNumberInDisplayName` `maxLengthDisplayName` `bet_history_url` `top_user_url` `dua_top_tx`
+    `ls_dua_top_tx` `jackpot_history_url` `reloadTime` `popup1111`
+  - 764: `broadcast` · 769: `banks` `otp` `eAuthenticator` `gameStatusConfig` `user` · 786: `newBrand` `app_info` · 804: `checkDevice`
+  - 808: `botTeleName` `isShowTaiAppLobby` `cfWeb` `server_vg` · 870: `botTelgramURL` `facebook_url` `pay` · 894: `kycConfig` `urlHuBauCua`
+    `jackpot_url`
+  - 900: `isUseLiveChatInhouse` `live_chat_url` `liveChatOriginalUrl` `hotlines` `hotlinesInNapRut` `viber` `facebook_info` `linkgiftcode`
+    `comingsoon` · 914: `listBundleID`
+  - 921: `favoriteGameConfig` `warningDomainInputConfig` `logDeviceURL` `getDeviceInfo` `listBundleIDSupportSB` `bannerInfo`
+    `configHideSpamChat` `reCaptchaInfo` `isEnableRecaptcha` `urlSettingSportbook` `faqUrl` `urlKeno` `kenoSocket` `numbergame` `isAnDanh`
+    `isActiveMomoAuto` `quest` `inbox` `isLoginNeedCheckError` `ishtml` `isNapRutNeedCheckError` `textThongBaoTheCao` `sendChagleDisplayName`
+    `startTabTheCaoViettelVinaMoBi` `phiBaoQuay` `thuongBaoQuayMin` `thuongBaoQuayMax` `textBaoQuay` `isBaoQuay` `defauleTabPopupNap`
+    `isAnNganHang` `isAnOnePay` `isAnTheCao` `isAnVidienTu` `minGoldToChat` `minGoldToChatText` `messenger_url` `support_telegram_url`
+    `firebaseWebConfig` `gameremove`
+  - 928: `gameremoveios` · 934: `isChatTxIdOk` · 937: `isChatTxMd5IdOk` · 940: `isMaintainTxNormal` · 943: `isMaintainTxMD5` ·
+    946: `isNeedCheckMaintainTxLiveFromServer` · 949: `notifyTaiXiuUrl` · 952: `notifyTaiXiuMd5Url` · 955: `activePublicLobbyWeb` ·
+    958: `activePublicLobbyApp` · 961: `activePhoneNumberData` · 964: `isCheckChangeIconRealOneMoreTimes` · 968: `listImageXDBanChung2`
+  - 978: `banVipMinBet` `hanMucRutTienAoBangNH` `listCSKHLoDe` · 987: `listLiveStream` · 996: `remoteconfig` · 1030: `naprutData` ·
+    1039: `downloadapp`
+  - 1073: `isUpdateHostName` `isCodePayCodeToCode` `timeChangeBroadCast` `urlTXLive` `urlXDLive` `socketTechPlay` `urlTXLivestream`
+    `urlXDLivestream` `isActiveSTheThaoNew` `broadCastKeno` · 1078: `broadCastKenoXuan` · 1083: `broadCastKenoHa` · 1088: `broadCastKenoThu` ·
+    1093: `broadCastKenoDong` · 1098: `broadCastNumbergame` · 1103: `sbConfig` · 1112: `agid` `SportsbookConfig`
+  - 1124: `listMaintenance` · 1131: `listMaintenancePortrait` · 1138: `textMaintenance` `downloadAppStoreTittle` `downloadAppStoreMess`
+    `listUserTXLive`
+  - 1145: `timeReloadPage` `pheXDLive` `timeForBettingTXLive` `timeForBettingXDLive` `timeNgungCuocTXLive` `timeNgungCuocXDLive` `urlQRCode`
+    `isHideActiveSDT` `textMaintenanceLSH` `urlTime`
+  - 1152: `configEvents` · 1155: `eventInfo` · 1158: `timeForBettingBC` · 1161: `timeForBettingXD` · 1164: `urlApiAuthLive` ·
+    1168: `configLivestream` · 1223: `listRoomConfig` · 1235: `listIconNganHang` · 1238: `lodeConfig`
+  - 1239: `broadCastConfig` `urlSocketXD` `isCardGameSaveReadyLocal` `roomConfig` · 1247: `useCmdGetListPlayerBC` ·
+    1250: `useCmdGetListPlayerXD` · 1253: `lsGameIDAllowShowBtnNapPopupUserInfo` · 1256: `configLobby` · 1259: `popupFAQRemoteConfig` ·
+    1262: `popupNotificationLobbyConfig` · 1265: `configDomainChinhHang` · 1268: `forceUpdateVersion` ·
+    1280: `popupNotiDomainChinhHangConfig` · 1283: `rankingConfig`
+  - 1284: `listLobbyBgMusic` `warningJoinRoomGameConfig` `resetAcceptInvitaionCardGameType` `isGiftCodeAllowClaimOnlyApp`
+    `isShowMoneyEntryBetTaiXiuLive` `isNewXepBaiMauBinh` `fontSizeLSCDetail` · 1285: `firebaseConfig` · 1305: `c5Config` ·
+    1308: `downloadAppUrl`
+- Đọc qua `getConfig` / `getConfigByPath` (GCM:442-447), dưới `assets/scripts/` trừ chỗ ghi khác:
+  `app_info` `T607/RMCAppInfoConfig.ts:3` · `autoSavePassWordConfig` `T607/RMCAutoSavePassword.ts:7` · `aviatorConfig` `T607/RMCAviatorConfig.ts:15` ·
+  `baccaratLiveReplaceConfig` `T003/BaccaratLiveVariantConfig.ts:5` · `blockLoginWebConfig` `T607/RMCBlockLoginWebConfig.ts:7` ·
+  `configLivestream` `T606/LivestreamConfigManager.ts:34` · `dagaLiveConfig` `T607/RMCDagaLiveConfig.ts:4` · `daoVangConfig` `T607/RMCDaoVangConfig.ts:7` ·
+  `deleteLSCConfig` `T607/RMCDeleteLSCConfig.ts:13` · `fgIDConfig` `T606/FgIDConfigManager.ts:15` · `gameReplaceConfig.*` `T607/GameReplaceVariant.ts:8` ·
+  `gameyourbetokConfig` `T607/RMCGameYourBetOK.ts:36` · `hacHongConfig` `assets/subgames/hachong/scripts/T607/RMCHacHongConfig.ts:7` ·
+  `idolLive` `T618/IdolLiveConfigManager.ts:16` · `images_url` `T607/RMCPopupEventConfig.ts:19` · `jackpotConfig` `T588/JackpotConfigManager.ts:170` ·
+  `loadingGameOverlayConfig` `T607/RMCLoadingGameOverlayConfig.ts:9` · `localizationConfig` `T607/RMCLocalizeConfig.ts:7` · `loyalty` `T626/LoyaltyConfigManager.ts:13` ·
+  `naprutData.fakeNicePayProvider` `T636/FakeProviderController.ts:14` · `nativeMapping` `T607/RMCNativeMapping.ts:3` · `passCodeConfig` `T607/RMCPasscodeConfig2.ts:8` ·
+  `pay` `T607/RMCPayment.ts:6` · `plinkoConfig` `T607/RMCPlinkoConfig.ts:9` · `popupEventConfig` `T607/RMCPopupEventConfig.ts:15` ·
+  `themeConfig` `T607/RMCThemeConfig.ts:17` · `tradingApp` `T607/RMCTradingAppConfig.ts:72` · `voltaConfig` `T607/RMCVoltaConfig.ts:19` ·
+  `warningPhishing` `T630/WarningPhishingConfigManager.ts:28`.
+- Đọc thẳng `profilerData`: `remoteconfig` (`T095/TXController.ts:227-232`, `T105/TaiXiuMd5Controller.ts:242-266`).
+
+### 1.6 appConfig JSON do cổng phát (client đã vá) — ĐỀ XUẤT, chờ lead cổng duyệt
+
+Hai trình nạp cùng đọc `T583/appConfig.js`: LCA (mục 1.4) và `T287/loadModuleConfigAsync.ts` (`globalThis.loadModuleConfigAsync` của
+`T215/slotlib.js`, `sharelib.js`, `cc-wrap-func.js`). Khi `globalThis.eno` đã có (`:23`), trình nạp thứ hai tải URL GitHub kể cả trên
+`localhost` (`:26-34`) [TỰ ĐỌC].
+
+**Client vá**:
+- `REMOTE_CONFIG_URL_FULL` thành `""` (`T583/appConfig.js:19`). Bỏ nhánh FULL ở LCA:33-41, LCA:90-98, `T287/loadModuleConfigAsync.ts:26-34`
+  và `:68-77`.
+- `REMOTE_CONFIG_URL` thành `"/app-config.json"` (`T583/appConfig.js:20`): tệp JSON thường, cùng origin.
+- Bỏ khỏi vỏ trang tệp `config-enc-v2.json` mã hoá của chủ cũ, kể cả trong `packages/giu-vo-goc/vo-goc.json`. Không giải mã nó.
+- Giá trị đóng gói `API_URL`, `SOCKET_URL`, `IPMaster1/3/6/7` (`T583/appConfig.js:6-11`) là địa chỉ của chủ cũ, mã hoá XOR (LCA:12-27). Thay
+  bằng `""` và đặt `IS_DECODE: false` (`:18`). `T583/appConfig-debug.js` (chỉ dùng khi localStorage `enviroment` chứa `test`) cũng thế.
+  Không đọc giá trị gốc.
+- Đường tải giữ như bản gốc: ngoài `localhost` GET `location.origin + "/app-config.json?t=…"`; trên `localhost` dùng giá trị đóng gói
+  (LCA:64-89).
+
+**Tệp `/app-config.json`**:
+- Đề xuất: tệp tĩnh trong vỏ trang (`build-templates/web-mobile/app-config.json`), giữ tên nhờ `giu-vo-goc`, `Cache-Control: no-cache`.
+  Không phải việc của REST 2.1: tệp không chứa gì riêng của cổng cho tới khi có game Ktek (Pha 3).
+- Nội dung: các khoá của `T583/appConfig.js`, với `API_URL: ""`, `SOCKET_URL: []`, `IS_DECODE: false`, không có khoá `IPMaster*`.
+- Khoá mà mã đọc:
+  - `LOGIN_IFRAME`: 130 chỗ trong 82 tệp (`assets/scripts/` và `assets/subgames/`), ví dụ `T187/BTDirector.js:599`;
+  - `URL_TOKEN`, `USER_TOKEN`, `URL_REFRESH_TOKEN`, `USER_REFRESH_TOKEN`: `T241/connectNetworkV3.js:15-19, 40-45`;
+  - `DEV_ENV`: `T241/connectNetworkV3.js:65`;
+  - `SOCKET_URL`, `API_URL`: `T241/globalNetworkV3.js:20-23`;
+  - `HOT_UPDATE_URL`: `T242/MonoUpdate.js:88`;
+  - `IS_PRODUCTION`: `T230/gfRefreshButton.js:11`, LCA:143;
+  - `LOBBY_SCENE_NAME`: `T230/gfRefreshButton.js:21`;
+  - `LOGIN_SCENE_NAME`: `T249/gameCommonUtils.js:98`;
+  - `URL_CODE`: `T215/slotlib.js:8565`;
+  - `IS_SHOW_STATS`: LCA:144.
+  `IPMaster*` không chỗ nào đọc, ngoài phép giải ở LCA:15.
+- Client nhận JSON hợp lệ thì dùng (LCA:103). Thân không phải JSON thì gọi `XOCypher.decode_config`, hàm không tồn tại (mục 1.4) ⇒ luôn phát
+  JSON hợp lệ.
 
 ## 2. Đăng nhập REST (PDN, giống hệt Hitclub)
 
