@@ -34,11 +34,11 @@ public static class AdminCardDealEndpoints
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        app.MapGet(PagePath, PageAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(BiasPath, SetBiasAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(RanksPath, SetRanksAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(SetHandPath, SetHandAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapDelete(CancelPath, CancelAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(PagePath, PageAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(BiasPath, SetBiasAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(RanksPath, SetRanksAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(SetHandPath, SetHandAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapDelete(CancelPath, CancelAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 

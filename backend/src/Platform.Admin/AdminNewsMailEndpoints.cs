@@ -29,25 +29,25 @@ public static class AdminNewsMailEndpoints
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        app.MapPost("/api/admin/news/publish", PublishAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost("/api/admin/news/retract", RetractAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost("/api/admin/mail/send", SendMailAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost("/api/admin/news/schedules", CreateScheduleAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost("/api/admin/news/schedules/{id:long}/cancel", CancelScheduleAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet("/api/admin/news/orders", OrdersAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet("/api/admin/news/schedules", SchedulesAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet("/api/admin/news/in-view", InViewAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet("/api/admin/news/auto-settings", AutoSettingsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost("/api/admin/news/auto-settings", SetAutoSettingsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost("/api/admin/news/publish", PublishAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost("/api/admin/news/retract", RetractAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost("/api/admin/mail/send", SendMailAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost("/api/admin/news/schedules", CreateScheduleAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost("/api/admin/news/schedules/{id:long}/cancel", CancelScheduleAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet("/api/admin/news/orders", OrdersAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet("/api/admin/news/schedules", SchedulesAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet("/api/admin/news/in-view", InViewAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet("/api/admin/news/auto-settings", AutoSettingsAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost("/api/admin/news/auto-settings", SetAutoSettingsAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         // The automatic mails (V487): welcome, jackpot share, big win — their switches and the big win's threshold.
-        app.MapGet("/api/admin/news/auto-mail", AutoMailAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost("/api/admin/news/auto-mail", SetAutoMailAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet("/api/admin/news/auto-mail", AutoMailAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost("/api/admin/news/auto-mail", SetAutoMailAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         // The ticker's lines ("Notify", V483): the list (with the domain the page previews with), add, change, remove, move.
-        app.MapGet("/api/admin/news/notify", NotifyAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost("/api/admin/news/notify", AddNotifyAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost("/api/admin/news/notify/{id:long}/update", UpdateNotifyAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost("/api/admin/news/notify/{id:long}/delete", DeleteNotifyAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost("/api/admin/news/notify/{id:long}/move", MoveNotifyAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet("/api/admin/news/notify", NotifyAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost("/api/admin/news/notify", AddNotifyAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost("/api/admin/news/notify/{id:long}/update", UpdateNotifyAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost("/api/admin/news/notify/{id:long}/delete", DeleteNotifyAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost("/api/admin/news/notify/{id:long}/move", MoveNotifyAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 

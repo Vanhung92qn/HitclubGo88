@@ -33,14 +33,14 @@ public static class AdminOpsAlertEndpoints
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        app.MapGet(Path, ReadAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(Path + "/token", SetTokenAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(Path + "/enabled", SetEnabledAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(Path + "/bind", BindAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(Path + "/unbind", UnbindAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(Path + "/ping", SetPingAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(Path + "/quiet", SetQuietAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(Path + "/test", TestAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(Path, ReadAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(Path + "/token", SetTokenAsync).Access(AdminLevel.SuperadminWrite, AdminStepUp.Always).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(Path + "/enabled", SetEnabledAsync).Access(AdminLevel.SuperadminWrite, AdminStepUp.Always).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(Path + "/bind", BindAsync).Access(AdminLevel.SuperadminWrite, AdminStepUp.Always).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(Path + "/unbind", UnbindAsync).Access(AdminLevel.SuperadminWrite, AdminStepUp.Always).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(Path + "/ping", SetPingAsync).Access(AdminLevel.SuperadminWrite, AdminStepUp.Always).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(Path + "/quiet", SetQuietAsync).Access(AdminLevel.SuperadminWrite, AdminStepUp.Always).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(Path + "/test", TestAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 

@@ -26,14 +26,14 @@ public static class AdminSlotEndpoints
     public static WebApplication MapAdminSlotEndpoints(this WebApplication app)
     {
         ArgumentNullException.ThrowIfNull(app);
-        app.MapGet(WatchPath, GetWatchAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(BoardPath, GetBoardAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(AutoLosePath, SetAutoLoseAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(GambleLosePath, SetGambleLoseAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(OrderPath, OrderAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapDelete(OrderPath, CancelOrderAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(BotsPath, SetBotsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(VirtualPath, SetVirtualBoardAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(WatchPath, GetWatchAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(BoardPath, GetBoardAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(AutoLosePath, SetAutoLoseAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(GambleLosePath, SetGambleLoseAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(OrderPath, OrderAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapDelete(OrderPath, CancelOrderAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(BotsPath, SetBotsAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(VirtualPath, SetVirtualBoardAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 

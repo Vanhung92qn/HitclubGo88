@@ -44,14 +44,14 @@ public static class AdminSicboEndpoints
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        app.MapGet(TablePath, TableAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(PreviewPath, PreviewAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(BestPath, BestAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(ResultPath, SetResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapDelete(ResultPath, ClearResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(PeriodPath, PeriodAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(DayPath, DayAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(RoundPath, RoundAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(TablePath, TableAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(PreviewPath, PreviewAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(BestPath, BestAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(ResultPath, SetResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapDelete(ResultPath, ClearResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(PeriodPath, PeriodAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(DayPath, DayAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(RoundPath, RoundAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 

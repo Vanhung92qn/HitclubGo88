@@ -25,8 +25,8 @@ public static class AdminBackgroundTaskEndpoints
     public static WebApplication MapAdminBackgroundTaskEndpoints(this WebApplication app)
     {
         ArgumentNullException.ThrowIfNull(app);
-        app.MapGet(Path, ReadAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(Path + "/{task}/{action}", OrderAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(Path, ReadAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(Path + "/{task}/{action}", OrderAsync).Access(AdminLevel.SuperadminWrite, AdminStepUp.Sometimes).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 

@@ -36,14 +36,14 @@ public static class AdminPokerAofEndpoints
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        app.MapGet(TablePath, TableAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(DayPath, DayAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(BiasPath, BiasAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(HolePath, HoleAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapDelete(HolePath, CancelHoleAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(WinnerPath, WinnerAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapDelete(WinnerPath, CancelWinnerAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(BotsPath, BotsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(TablePath, TableAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(DayPath, DayAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(BiasPath, BiasAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(HolePath, HoleAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapDelete(HolePath, CancelHoleAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(WinnerPath, WinnerAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapDelete(WinnerPath, CancelWinnerAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(BotsPath, BotsAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 

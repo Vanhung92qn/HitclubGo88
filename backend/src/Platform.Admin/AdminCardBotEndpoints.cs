@@ -27,9 +27,9 @@ public static class AdminCardBotEndpoints
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        app.MapGet(PagePath, PageAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(StopPath, StopAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(SetPath, SetAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(PagePath, PageAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(StopPath, StopAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(SetPath, SetAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 

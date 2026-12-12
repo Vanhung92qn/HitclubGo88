@@ -28,10 +28,10 @@ public static class AdminTelegramBotEndpoints
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        app.MapGet(Path, ReadAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(Path + "/today", TodayAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(Path + "/token", SetTokenAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(Path + "/enabled", SetEnabledAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(Path, ReadAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(Path + "/today", TodayAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(Path + "/token", SetTokenAsync).Access(AdminLevel.SuperadminWrite, AdminStepUp.Always).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(Path + "/enabled", SetEnabledAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 

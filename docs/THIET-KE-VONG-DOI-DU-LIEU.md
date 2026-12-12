@@ -2108,6 +2108,106 @@ Chỉ host admin đổi; không migration, không bước tay.
 
 ---
 
+## 22. Khai quyền từng endpoint admin (B9, 12/12)
+
+Kế hoạch nâng vận hành, mục 3.1 của bản lead casino, **bản nhẹ** chủ đã chốt: "một bài kiểm liệt kê mọi endpoint admin; endpoint nào
+chưa khai mức quyền (đọc, ghi, superadmin, cần step-up) thì bài đỏ". Vai trò nhiều bậc chưa làm, vì hiện chỉ có một admin.
+
+### 22.1 Khai báo
+
+Mỗi endpoint dưới `/api/admin` khai đúng một mức, ngay cạnh lệnh `Map…` của nó (`AdminAccess.cs`):
+
+```csharp
+app.MapPost(SwitchPath, SetSwitchAsync).Access(AdminLevel.SuperadminWrite, AdminStepUp.Always).RequireRateLimiting(AdminHttp.AddressPolicy);
+```
+
+| `AdminLevel` | Ai gọi được | CSRF |
+|---|---|---|
+| `Open` | không cần phiên — chỉ đăng nhập | không (chưa có phiên thì chưa có mã) |
+| `Read` | mọi admin đã đăng nhập | không |
+| `Write` | mọi admin đã đăng nhập | có |
+| `SuperadminRead` | superadmin | không |
+| `SuperadminWrite` | superadmin | có |
+
+`AdminStepUp`: `Never`; `Always` — mọi yêu cầu đều cần phiên đã nâng (B6, §19), trả 403 `step_up_required` trước khi đọc thân;
+`Sometimes` — chỉ một số yêu cầu, theo điều kiện riêng của endpoint (số tiền lớn, vài hành động).
+
+Khai báo **không tự chặn**: handler vẫn tự kiểm phiên, vai trò, CSRF, mã TOTP như trước, không dòng chặn nào đổi. Bài kiểm (§22.2) giữ
+khai báo khớp với việc handler làm.
+
+### 22.2 Bài kiểm (`AdminAccessTests`, host admin thật + PostgreSQL thật)
+
+1. Mọi endpoint dưới `/api/admin` (đọc từ bảng định tuyến của chính host, mỗi phương thức một dòng) khai **đúng một** `AdminAccess`:
+   - `GET` thì là mức đọc, phương thức khác thì là mức ghi; `Open` chỉ cho `POST /api/admin/login`;
+   - hỏi mã chỉ ở mức ghi; danh sách `Sometimes` đúng ba endpoint đã biết (§22.3);
+   - bài đòi thấy ít nhất 240 endpoint, và đòi đúng mức của vài endpoint biết trước.
+2. Gửi từng endpoint đúng những yêu cầu khai báo nói nó phải từ chối:
+   - chưa đăng nhập ⇒ 401 `unauthenticated` (trừ đăng nhập);
+   - superadmin **không** gửi mã CSRF ⇒ 403 `csrf` ở mọi lệnh ghi; lệnh đọc thì cho qua;
+   - superadmin có CSRF nhưng phiên chưa nâng ⇒ 403 `step_up_required` ở mọi endpoint `Always`;
+   - admin không phải superadmin (vai `viewer`, có CSRF) ⇒ 403 `forbidden` ở mọi endpoint superadmin; endpoint cho mọi admin thì cho qua.
+   - Tham số đường dẫn: số ở chỗ ràng buộc `int`/`long`, chữ ở chỗ khác. Tham số handler đọc từ query: điền theo kiểu, để yêu cầu không
+     bị bước bind từ chối trước khi tới phần kiểm của handler.
+   - Không yêu cầu nào ghi gì: mỗi yêu cầu hoặc bị từ chối trước khi handler đọc thân, hoặc là lệnh đọc, hoặc mang thân `null` mà không
+     lệnh ghi nào nhận. Đăng xuất gửi sau cùng, vì nó kết thúc phiên mang nó.
+   - `Sometimes` không gửi thử chung (điều kiện là của endpoint): `StepUpEndpointTests` và `BackgroundTaskEndpointTests` chứng minh từng
+     điều kiện.
+
+### 22.3 Bảng hiện tại (12/12)
+
+243 endpoint. Mọi mức khai **đúng như mã đang chạy** (đo bằng chính bài ở §22.2), không quyền nào đổi:
+
+| Mức | Số | Gồm |
+|---|---|---|
+| `Open` | 1 | đăng nhập |
+| `Read` | 105 | mọi trang đọc khác |
+| `SuperadminRead` | 8 | nhật ký kiểm toán; ba trang Aviator (bảng, ngày, một ván); mã giftcode, tệp CSV mã, người dùng mã; giftcode của một người chơi |
+| `Write` | 3 | đăng xuất, nhập lại mã TOTP, xem trước bản cài đặt bot |
+| `SuperadminWrite` · `Always` | 11 | đóng/mở game nhà cái và game bài; token bot người chơi; sáu cài đặt cảnh báo vận hành; cài đặt nạp/rút và ngân hàng |
+| `SuperadminWrite` · `Sometimes` | 3 | cộng/trừ tiền (từ 100 tr); duyệt yêu cầu nạp/rút (duyệt từ 100 tr); lệnh tác vụ nền (chạy ngay, tạm dừng) |
+| `SuperadminWrite` · `Never` | 112 | §22.4 |
+
+### 22.4 Lệnh ghi chỉ superadmin, chưa hỏi mã — chủ chọn
+
+B6 hẹn B9 liệt kê các lệnh ghi chưa hỏi mã TOTP để chủ chọn (§19.6). Theo nhóm:
+
+| Nhóm | Số | Endpoint |
+|---|---|---|
+| Tài khoản người chơi | 12 | khoá, mở khoá, đăng xuất hộ, đổi mật khẩu, đổi tên, đóng vĩnh viễn, cấm game (+ gỡ), cấm chat (+ gỡ), nhãn, gỡ SĐT |
+| Giftcode | 5 | tạo chiến dịch, thêm mã, trạng thái, sửa cài đặt, thu hồi một mã |
+| Can thiệp kết quả game | 60 | đặt/huỷ kết quả 14 game (kể cả điểm nổ Aviator); auto thua (nhà cái, slot, cc30); lệnh nổ hũ (nhà cái, Keno, Bắn Cá, Trên Dưới); bias, set bài, set thắng (Poker, Chắn, Cờ Úp, game bài); lệnh lượt slot, cc30; RTP Bắn Cá; X2 thua %; lá Trên Dưới; tiền hũ Trên Dưới |
+| Huỷ ván, đóng bàn | 3 | huỷ – hoàn ván game bài, huỷ – hoàn ván Cờ Úp, đóng bàn game bài |
+| Bot và bàn ảo | 13 | lưu, huỷ bản cài đặt bot; đám đông Tài Xỉu; bot game bài (dừng hết, một game); bot Poker, Cờ Úp, slot, Trên Dưới, Bắn Cá; cài đặt Chắn (bias, bot); bảng ảo slot, Bắn Cá |
+| Sảnh | 17 | đăng, thu hồi tin; lịch tin; tin tự động, thư tự động; chữ chạy (thêm, sửa, xoá, đổi chỗ); gửi thư; banner (thêm, ảnh, sửa, đổi chỗ, xoá); link CSKH |
+| Khác | 2 | tin thử cảnh báo vận hành, công tắc bot người chơi (B6 đã chọn không hỏi) |
+
+Mỗi nhóm thêm hỏi mã chỉ là thêm `AdminHttp.StepUpRefusal` vào handler và đổi khai báo sang `Always` (hay `Sometimes`). Bài §22.2
+đỏ nếu chỉ đổi một trong hai.
+
+### 22.5 Khác kế hoạch
+
+- Bài không chỉ đòi "có khai báo": nó gửi thử từng endpoint để khai báo không nói dối (kế hoạch chỉ đòi "chưa khai thì đỏ").
+- Bài nằm ở `Platform.Admin.Tests`, không ở `Platform.Architecture.Tests`: phải dựng host thật để đọc bảng định tuyến và gửi thử; bài kiến
+  trúc chỉ đọc mã nguồn.
+- Khai báo không tự chặn (§22.1): không đổi hành vi nào của host. Muốn khai báo tự chặn thì phải dời phần kiểm của 243 handler vào một
+  bộ lọc chung — việc lớn hơn bản nhẹ.
+
+### 22.6 Thêm endpoint mới
+
+Gắn `.Access(…)` ngay cạnh `Map…`. Quên khai, khai hai lần, khai sai phương thức, hay khai khác việc handler làm ⇒ `AdminAccessTests`
+đỏ, nói rõ endpoint nào, ai gửi, nhận gì, khai gì.
+
+### 22.7 Kiểm chứng
+
+- `AdminAccessTests` 2/2 (cụm thử cổng 55433, `PLATFORM_REQUIRE_DATABASE=1`, `skipped: 0`); khoảng 740 yêu cầu, chừng 30 giây.
+- Đột biến: xem `NHAT-KY.md` mục B9.
+
+### 22.8 Lúc deploy
+
+Chỉ host admin đổi, không đổi hành vi; không migration, không bước tay.
+
+---
+
 ## Phụ lục A. Lệnh đo (chạy lại được, chỉ đọc)
 
 ```bash

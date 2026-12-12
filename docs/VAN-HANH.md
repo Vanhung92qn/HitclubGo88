@@ -3046,6 +3046,8 @@ printf '<password>\n' | ssh varder4-deploy "docker exec -i platform-admin-1 dotn
 - Mọi thao tác qua admin ghi `audit.event` với người lấy từ phiên. Xem ở Hệ thống › **Nhật ký kiểm toán** (B8, chỉ superadmin): lọc
   theo người, hành động (một mã hay cả nhóm, vd. `login.`), đối tượng (vd. `player:12`), khoảng ngày giờ VN; bấm vào người, hành động
   hay đối tượng trong bảng để lọc theo nó. Chi tiết: `THIET-KE-VONG-DOI-DU-LIEU.md` §21.
+- Ai làm được gì trên trang admin (B9): mỗi endpoint khai mức của nó (mọi admin hay chỉ superadmin, đọc hay ghi, có hỏi mã TOTP
+  không). Bảng hiện tại và các lệnh ghi chưa hỏi mã: `THIET-KE-VONG-DOI-DU-LIEU.md` §22.3–22.4.
 
 ### Thư và tin tức (sảnh — `docs/HOP-DONG-TAI-KHOAN-SANH.md` §3)
 

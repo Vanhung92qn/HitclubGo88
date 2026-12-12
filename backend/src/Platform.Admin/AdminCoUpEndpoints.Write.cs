@@ -28,11 +28,11 @@ public static partial class AdminCoUpEndpoints
 
     private static WebApplication MapAdminCoUpWrites(this WebApplication app)
     {
-        app.MapPost(BiasPath, BiasAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(BotsPath, BotsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(OrderPath, OrderAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapDelete(OrderPath, CancelOrderAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(VoidPath, VoidAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(BiasPath, BiasAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(BotsPath, BotsAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(OrderPath, OrderAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapDelete(OrderPath, CancelOrderAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(VoidPath, VoidAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 

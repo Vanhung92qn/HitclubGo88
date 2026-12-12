@@ -17,7 +17,7 @@ public static class AdminMaintenanceEndpoints
     public static WebApplication MapAdminMaintenanceEndpoints(this WebApplication app)
     {
         ArgumentNullException.ThrowIfNull(app);
-        app.MapGet(Path, ReadAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(Path, ReadAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 

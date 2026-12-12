@@ -41,17 +41,17 @@ public static class AdminPlayerAccountEndpoints
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        app.MapPost(LockPath, LockAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(UnlockPath, UnlockAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(LogoutPath, LogoutAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(PasswordPath, PasswordAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(RenamePath, RenameAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(ClosePath, CloseAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(GameBansPath, BanGamesAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(GameBansLiftPath, LiftGameBansAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(ChatBansPath, BanChatAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(ChatBansLiftPath, LiftChatBansAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(RestrictionsPath, RestrictionsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(LockPath, LockAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(UnlockPath, UnlockAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(LogoutPath, LogoutAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(PasswordPath, PasswordAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(RenamePath, RenameAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(ClosePath, CloseAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(GameBansPath, BanGamesAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(GameBansLiftPath, LiftGameBansAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(ChatBansPath, BanChatAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(ChatBansLiftPath, LiftChatBansAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(RestrictionsPath, RestrictionsAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 

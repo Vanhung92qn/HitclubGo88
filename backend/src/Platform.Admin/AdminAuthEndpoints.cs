@@ -74,11 +74,11 @@ public static class AdminAuthEndpoints
         ArgumentNullException.ThrowIfNull(app);
 
         app.UseRateLimiter();
-        app.MapPost(LoginPath, LoginAsync).RequireRateLimiting(SignInPolicy);
-        app.MapGet(MePath, MeAsync).RequireRateLimiting(AddressPolicy);
-        app.MapPost(LogoutPath, LogoutAsync).RequireRateLimiting(AddressPolicy);
+        app.MapPost(LoginPath, LoginAsync).Access(AdminLevel.Open).RequireRateLimiting(SignInPolicy);
+        app.MapGet(MePath, MeAsync).Access(AdminLevel.Read).RequireRateLimiting(AddressPolicy);
+        app.MapPost(LogoutPath, LogoutAsync).Access(AdminLevel.Write).RequireRateLimiting(AddressPolicy);
         // A TOTP guess as a login is one: the login's tighter limit per address (and its throttle per account, in BackofficeAuth).
-        app.MapPost(StepUpPath, StepUpAsync).RequireRateLimiting(SignInPolicy);
+        app.MapPost(StepUpPath, StepUpAsync).Access(AdminLevel.Write).RequireRateLimiting(SignInPolicy);
         return app;
     }
 

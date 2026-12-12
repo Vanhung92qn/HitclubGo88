@@ -38,16 +38,16 @@ public static class AdminGiftcodeEndpoints
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        app.MapGet(CampaignsPath, CampaignsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(CampaignPath, CampaignAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(CodesPath, CodesAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(CsvPath, CsvAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(UsesPath, UsesAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(CampaignsPath, CreateAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(CodesPath, AddCodesAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(StatusPath, StatusAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(SettingsPath, SettingsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(RevokePath, RevokeAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(CampaignsPath, CampaignsAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(CampaignPath, CampaignAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(CodesPath, CodesAsync).Access(AdminLevel.SuperadminRead).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(CsvPath, CsvAsync).Access(AdminLevel.SuperadminRead).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(UsesPath, UsesAsync).Access(AdminLevel.SuperadminRead).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(CampaignsPath, CreateAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(CodesPath, AddCodesAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(StatusPath, StatusAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(SettingsPath, SettingsAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(RevokePath, RevokeAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 

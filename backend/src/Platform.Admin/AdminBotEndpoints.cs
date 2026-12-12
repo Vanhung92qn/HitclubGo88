@@ -26,11 +26,11 @@ public static class AdminBotEndpoints
     public static WebApplication MapAdminBotEndpoints(this WebApplication app)
     {
         ArgumentNullException.ThrowIfNull(app);
-        app.MapGet(PagePath, PageAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(PreviewPath, PreviewAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(SavePath, SaveAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(CancelPath, CancelAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(CrowdPath, CrowdAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(PagePath, PageAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(PreviewPath, PreviewAsync).Access(AdminLevel.Write).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(SavePath, SaveAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(CancelPath, CancelAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(CrowdPath, CrowdAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 

@@ -32,12 +32,12 @@ public static class AdminPlayerDetailEndpoints
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        app.MapGet(DetailPath, DetailAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(StatementPath, StatementAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(LoginsPath, LoginsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(MailPath, MailAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(GiftcodesPath, GiftcodesAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(AuditPath, AuditAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(DetailPath, DetailAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(StatementPath, StatementAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(LoginsPath, LoginsAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(MailPath, MailAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(GiftcodesPath, GiftcodesAsync).Access(AdminLevel.SuperadminRead).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(AuditPath, AuditAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 

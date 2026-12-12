@@ -25,9 +25,9 @@ public static partial class AdminCoUpEndpoints
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        app.MapGet(TablePath, TableAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(RoundPath, RoundAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(DayPath, DayAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(TablePath, TableAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(RoundPath, RoundAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(DayPath, DayAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app.MapAdminCoUpWrites();
     }
 

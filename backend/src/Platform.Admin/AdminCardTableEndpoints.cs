@@ -39,13 +39,13 @@ public static class AdminCardTableEndpoints
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        app.MapGet(OverviewPath, OverviewAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(TablesPath, TablesAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(RoundsPath, RoundsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(RoundPath, RoundAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(StatsPath, StatsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(PlayersPath, PlayersAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(LivePath, LiveAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(OverviewPath, OverviewAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(TablesPath, TablesAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(RoundsPath, RoundsAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(RoundPath, RoundAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(StatsPath, StatsAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(PlayersPath, PlayersAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(LivePath, LiveAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 

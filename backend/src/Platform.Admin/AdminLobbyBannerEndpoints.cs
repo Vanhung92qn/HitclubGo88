@@ -27,14 +27,14 @@ public static class AdminLobbyBannerEndpoints
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        app.MapGet("/api/admin/lobby/banners", ListAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost("/api/admin/lobby/banners", AddAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet("/api/admin/lobby/banners/{id:long}/image", ImageAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost("/api/admin/lobby/banners/{id:long}/image", SetImageAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost("/api/admin/lobby/banners/{id:long}/update", UpdateAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost("/api/admin/lobby/banners/{id:long}/move", MoveAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost("/api/admin/lobby/banners/{id:long}/delete", DeleteAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost("/api/admin/lobby/support", SetSupportAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet("/api/admin/lobby/banners", ListAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost("/api/admin/lobby/banners", AddAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet("/api/admin/lobby/banners/{id:long}/image", ImageAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost("/api/admin/lobby/banners/{id:long}/image", SetImageAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost("/api/admin/lobby/banners/{id:long}/update", UpdateAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost("/api/admin/lobby/banners/{id:long}/move", MoveAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost("/api/admin/lobby/banners/{id:long}/delete", DeleteAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost("/api/admin/lobby/support", SetSupportAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 

@@ -36,14 +36,14 @@ public static class AdminTrenDuoiEndpoints
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        app.MapGet(BoardPath, BoardAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(CardPath, SetCardAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapDelete(CardPath, ClearCardAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(JackpotPath, SetJackpotAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(PeriodPath, PeriodAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(BotsPath, SetBotsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(PopPath, OrderPopAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapDelete(PopPath, CancelPopAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(BoardPath, BoardAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(CardPath, SetCardAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapDelete(CardPath, ClearCardAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(JackpotPath, SetJackpotAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(PeriodPath, PeriodAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(BotsPath, SetBotsAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(PopPath, OrderPopAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapDelete(PopPath, CancelPopAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 

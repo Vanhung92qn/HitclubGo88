@@ -31,11 +31,11 @@ public static class AdminCardActionEndpoints
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        app.MapPost(ClosePath, CloseAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(VoidPath, VoidAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(OrdersPath, OrdersAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(SwitchPath, SwitchAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(OperationsPath, OperationsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(ClosePath, CloseAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(VoidPath, VoidAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(OrdersPath, OrdersAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(SwitchPath, SwitchAsync).Access(AdminLevel.SuperadminWrite, AdminStepUp.Always).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(OperationsPath, OperationsAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 

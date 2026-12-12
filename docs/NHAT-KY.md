@@ -3,6 +3,50 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-12 — Khai quyền từng endpoint admin (B9)
+
+- **Việc:** B9 của kế hoạch nâng vận hành (mục 3.1 bản lead casino, bản nhẹ chủ đã chốt; chủ "Làm tiếp" 12/12).
+  - Mỗi endpoint dưới `/api/admin` khai mức quyền của nó ngay cạnh lệnh `Map…`: `.Access(AdminLevel…, AdminStepUp…)`.
+  - Bài `AdminAccessTests` đỏ khi một endpoint chưa khai, khai hai lần, khai sai phương thức, hay trả lời khác điều nó khai.
+  - Vai trò nhiều bậc chưa làm (đúng kế hoạch). Thiết kế: `THIET-KE-VONG-DOI-DU-LIEU.md` §22.
+- **Tệp:**
+  - `Platform.Admin/AdminAccess.cs` (mới: `AdminLevel`, `AdminStepUp`, `AdminAccess`, `.Access(…)`);
+  - 31 tệp `Admin*Endpoints.cs`: 243 khai báo, mỗi lệnh `Map…` một khai báo, không dòng chặn nào đổi;
+  - test: `AdminAccessTests` (mới, 2 bài);
+  - tài liệu: `THIET-KE-VONG-DOI-DU-LIEU.md` §22, `VAN-HANH.md`, `CLAUDE.md` dòng bảng thuật ngữ.
+- **Nghiệp vụ đổi:** không. Mọi mức khai đúng như mã đang chạy — đo bằng chính phép gửi thử của bài trước khi khai. 243 endpoint:
+  1 mở (đăng nhập), 105 đọc cho mọi admin, 8 đọc chỉ superadmin, 3 ghi cho mọi admin (đăng xuất, nhập lại mã, xem trước cài đặt bot),
+  126 ghi chỉ superadmin (11 luôn hỏi mã TOTP, 3 hỏi tuỳ yêu cầu, 112 không hỏi).
+- **Cho chủ chọn** (B6 hẹn, §19.6): 112 lệnh ghi chỉ superadmin chưa hỏi mã, theo nhóm ở §22.4 — tài khoản người chơi 12, giftcode 5,
+  can thiệp kết quả game 60, huỷ ván / đóng bàn 3, bot và bàn ảo 13, sảnh 17, khác 2.
+- **Khác kế hoạch:**
+  - bài không chỉ đòi "có khai báo" mà gửi thử từng endpoint, để khai báo không nói dối;
+  - bài nằm ở `Platform.Admin.Tests` (cần host thật để đọc bảng định tuyến và gửi thử), không ở `Platform.Architecture.Tests`;
+  - khai báo không tự chặn: không đổi hành vi host. Muốn tự chặn thì phải dời phần kiểm của 243 handler vào một bộ lọc chung.
+- **Kiểm bằng hiện vật** (pg-test cổng 55433, `PLATFORM_REQUIRE_DATABASE=1`, mọi lần `skipped: 0`; chi tiết ở §22.7):
+  - Trước khi khai: một bài đo tạm (không commit) gửi từng endpoint ba yêu cầu — chưa đăng nhập, admin vai `viewer` có CSRF, superadmin
+    không CSRF. Lần đầu 8 endpoint trả 400 thay 401, vì handler bind tham số từ query (`room`, `stake`, `playerId`). Điền tham số query
+    theo kiểu ⇒ cả 242 endpoint (trừ đăng nhập) trả 401. Khai báo sinh từ số đo đó + danh sách hỏi mã của B6/B7, rồi soát bằng tay.
+  - `AdminAccessTests` 2/2 (khoảng 740 yêu cầu, chừng 30 giây).
+  - Đột biến (build `--no-incremental`, khôi phục bằng ghi tệp mới, `cmp` từng byte với bản trước đột biến): 8 lần, 8 đỏ đúng bài,
+    mỗi lần đúng một dòng lỗi, đúng endpoint bị đột biến:
+    - bỏ khai báo của `GET /api/admin/audit`: bài khai báo đỏ, "0 declarations";
+    - khai lỏng hơn mã (trang audit `SuperadminRead` → `Read`): bài gửi thử đỏ, admin vai `viewer` nhận 403 mà khai báo cho qua;
+    - handler lỏng hơn khai báo (bỏ kiểm superadmin của trang audit): bài gửi thử đỏ, `viewer` nhận 200 thay 403 `forbidden`;
+    - bỏ kiểm CSRF của `POST …/background-tasks/{task}/{action}`: không CSRF nhận 404 `task_not_found` thay 403 `csrf`;
+    - bỏ hỏi mã ở `POST …/games/{id:int}/switch`: chưa nhập lại mã nhận 400 `bad_request` thay 403 `step_up_required`;
+    - khai "luôn hỏi mã" ở endpoint không hỏi (`POST …/ops-alerts/test`): nhận 409 `no_token` thay 403 `step_up_required`;
+    - khai `GET /api/admin/server` là ghi (`Write`): bài khai báo đỏ, "does not fit the endpoint";
+    - bỏ kiểm phiên của `GET /api/admin/server`: chưa đăng nhập nhận 200 thay 401 `unauthenticated`.
+  - Lượt cuối trên mã đã khôi phục: solution `--no-incremental` 0 cảnh báo / 0 lỗi; `Platform.Architecture.Tests` 83/83;
+    `Platform.Admin.Tests` 50/50 (48 cũ + 2 bài mới; gồm `StepUpEndpointTests`, `BackgroundTaskEndpointTests`).
+- **Cạm bẫy:**
+  - Tham số handler bind từ query mà thiếu ⇒ 400 trước khi handler chạy: phép gửi thử phải điền đủ, nếu không "không phải 401" trông như
+    lỗ quyền.
+  - Đăng xuất kết thúc chính phiên mang nó: gửi nó sau cùng, không thì mọi yêu cầu sau của phiên đó trả 401.
+  - Hằng tên đường dẫn trùng tên giữa các tệp (`TokenPath`, `OrderPath`, `SwitchPath`): kịch bản đọc mã nguồn phải tra hằng theo tệp
+    (kể cả lớp partial), nếu không đường dẫn ra sai tệp.
+
 ## 2026-12-12 — Trang nhật ký kiểm toán (B8)
 
 - **Việc:** B8 của kế hoạch nâng vận hành (mục 3.3 bản lead casino; chủ "Làm tiếp" 12/12).

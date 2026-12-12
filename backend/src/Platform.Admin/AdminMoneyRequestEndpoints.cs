@@ -31,11 +31,11 @@ public static class AdminMoneyRequestEndpoints
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        app.MapPost(DecidePath, DecideAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(SettingsPath, SettingsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(SettingsPath, SetSettingsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(BanksPath, SetBankAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(QrPath, QrAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(DecidePath, DecideAsync).Access(AdminLevel.SuperadminWrite, AdminStepUp.Sometimes).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(SettingsPath, SettingsAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(SettingsPath, SetSettingsAsync).Access(AdminLevel.SuperadminWrite, AdminStepUp.Always).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(BanksPath, SetBankAsync).Access(AdminLevel.SuperadminWrite, AdminStepUp.Always).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(QrPath, QrAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 

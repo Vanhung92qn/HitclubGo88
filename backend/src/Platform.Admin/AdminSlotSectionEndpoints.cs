@@ -49,17 +49,17 @@ public static class AdminSlotSectionEndpoints
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        app.MapGet(OverviewPath, OverviewAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(LivePath, LiveAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(PlaysPath, PlaysAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(SpinPath, SpinAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(SessionPath, SessionAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(StatsPath, StatsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(PlayersPath, PlayersAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(PlayerPath, PlayerAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(JackpotsPath, JackpotsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(OperationsPath, OperationsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(AheadPath, AheadAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(OverviewPath, OverviewAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(LivePath, LiveAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(PlaysPath, PlaysAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(SpinPath, SpinAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(SessionPath, SessionAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(StatsPath, StatsAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(PlayersPath, PlayersAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(PlayerPath, PlayerAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(JackpotsPath, JackpotsAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(OperationsPath, OperationsAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(AheadPath, AheadAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 

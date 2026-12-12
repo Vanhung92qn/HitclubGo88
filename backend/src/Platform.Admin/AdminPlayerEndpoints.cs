@@ -41,12 +41,12 @@ public static class AdminPlayerEndpoints
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        app.MapGet(ListPath, ListAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(LabelPath, SetLabelAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(AdjustPath, AdjustAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(AdjustmentsPath, AdjustmentsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(PhonePath, PhoneAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(UnlinkPhonePath, UnlinkPhoneAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(ListPath, ListAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(LabelPath, SetLabelAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(AdjustPath, AdjustAsync).Access(AdminLevel.SuperadminWrite, AdminStepUp.Sometimes).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(AdjustmentsPath, AdjustmentsAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(PhonePath, PhoneAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(UnlinkPhonePath, UnlinkPhoneAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 

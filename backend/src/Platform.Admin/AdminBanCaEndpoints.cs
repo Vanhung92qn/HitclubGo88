@@ -47,17 +47,17 @@ public static class AdminBanCaEndpoints
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        app.MapGet(BoardPath, BoardAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(RtpPath, SetRtpAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(PopPath, OrderPopAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapDelete(PopPath, CancelPopAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(VirtualPath, SetVirtualAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapPost(BotsPath, SetBotsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(DayPath, DayAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(SessionsPath, SessionsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(SessionsPath + "/{id:long}", SessionAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(StatsPath, StatsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        app.MapGet(PlayersPath, PlayersAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(BoardPath, BoardAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(RtpPath, SetRtpAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(PopPath, OrderPopAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapDelete(PopPath, CancelPopAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(VirtualPath, SetVirtualAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(BotsPath, SetBotsAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(DayPath, DayAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(SessionsPath, SessionsAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(SessionsPath + "/{id:long}", SessionAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(StatsPath, StatsAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(PlayersPath, PlayersAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 
