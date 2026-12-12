@@ -140,6 +140,21 @@ Các chỗ dưới đây là mã chết, hoặc chỉ chạy khi profile có kho
   - Kiểm bằng Preview: bấm OK ⇒ đúng một `POST /api/user/login` cùng host, có `Content-Type: application/json`, quá hạn 5000 ms;
     không `ReferenceError`; nút OK bật lại. Gọi thử `sendPostHttpRequestUseFb` (đường của `LoyaltyService:92` và `RutNganH:281`).
     Preview không nạp vỏ, nên phải đặt `window.dkm = ""` trước khi tải để thay `lib/boot.js:6`.
+- **Vá 12 — nhãn Q-K-A ở Liêng** (lead cổng giao 13/12; không build riêng vì vá này). Commit `77e88730c` trên `portal/go88-m1`.
+  - Lỗi: ở Liêng client giữ A = 1 (`T604/GameCardSprite.ts:131-141`). Khối chấm của `flipAllCard`
+    (`subgames/lieng/scripts/T585/LiengController.ts:737-768`) vì vậy nhận A-2-3 là Liêng nhưng chấm Q-K-A là "1 điểm". Server
+    (luật Sunwin, `Hand.cs:143-151`) chấm Q-K-A là Liêng cao nhất. Người cầm Q-K-A thấy "1 điểm" lúc lật, rồi "Liêng" lúc kết ván.
+  - Quyết định của chủ từ hệ cũ, 2026-09-22: "A đứng cả hai đầu", và phải vá client (`_ke-thua/tai-lieu-cu/GO88-LIENG-HOP-DONG.md`
+    §10.7, §10.8). Nguồn so luật: `SO-LUAT-NHOM-A.md` §14.1 và §7, hiện trên nhánh `portal/rules-a`.
+  - Vá: `LiengController.ts:759-761`. Ba mặt khác nhau, sắp xếp ra `[1, 12, 13]`, cũng là Liêng (11).
+  - Kiểm bằng máy đo `tools/lieng-diff/go88-labels.mjs` (nhánh `portal/rules-a`, commit `2bf76c7b`; máy chỉ đọc client). Máy cắt
+    nguyên `decodeCard` và khối chấm ra khỏi mã client, chạy trên 22.100 bộ ba lá × 6 thứ tự, rồi so với corpus nhãn của server.
+    Lệnh: `node tools/lieng-diff/go88-labels.mjs --assets H:/clients/go88-m1/assets --expect 0`.
+    - Trước vá (`93862f27b`): 64 bộ khác, cả 64 là A-Q-K (client "1", server Liêng).
+    - Sau vá: 0 bộ khác. Nhãn "1" giảm từ 2.144 xuống 2.080 bộ, Liêng tăng từ 704 lên 768 bộ.
+    - Đột biến trên bản chép (`13` thành `14` ở nhánh mới): lại 64 bộ, máy đỏ với `--expect 0`.
+    - Biên dịch TS 0 lỗi; không CR, không BOM.
+  - Cùng vá với Hitclub (`../hitclub/VA-CLIENT.md`, vá 12). Thử bằng Preview khi editor rảnh, vào lần build gộp kế.
 - **2 meta thư mục còn lại**: `assets/c6-resources/c6-aztec.meta` và `assets/c6-resources.meta`.
   - Trên máy làn, `c6-resources/c6-aztec/` còn là thư mục rỗng nên editor không dời hai meta này.
   - Checkout mới không có thư mục rỗng ⇒ editor sẽ dời chúng ở hai lần mở kế, và cây lại bẩn.
