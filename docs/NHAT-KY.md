@@ -3,6 +3,30 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Lead: deploy main a249b448 lên production (Kim Cương dùng chung bảng đường, Tiến Lên tách LightBombs và chặt chồng)
+
+- **Duyệt:** chủ "Duyệt deploy bỏ CI" (13/12). Lệnh `bash tools/vps.sh deploy --without-staging --without-ci` từ main sạch `a249b448`
+  (trùng origin/main, khoá deploy trống, cổng đã được dặn đứng yên), 17:36–17:40 UTC (00:36–00:40 VN).
+- **Mang lên** (từ lần deploy B10 `68b54b4a`; không migration):
+  - Gamehost: `KimCuongLines` dùng chung (`d13538df`); Tiến Lên tách bản `LightBombs` (`97592bed`); `HeavyBombs` cùng cờ `ChopsAChop` và
+    `ChainedChopPayee` (`a249b448`). Cả ba giữ hành vi Sunwin: giá, mức giữ 100 lá, người chặt nhận tiền chặt. Lead đã soát và chạy lại test lúc gộp.
+  - Admin: `CardReplays` gọi luật qua `LightBombsRules`.
+  - Công cụ (`client_release.py --portal`, `portal.sh`) và tài liệu.
+- **Hiện vật:**
+  - deploy exit 0; "Pending migrations: 0"; game-probe "PASS platform: 60 game(s)".
+  - Gamehost blue chạy `a249b448`. Green `727c06e2` drain hết 42 ván rồi dừng, giữ lại để đọc log.
+  - `/health/version` = `fe5e6b64` (api, worker); admin `a249b448`. Tag image theo nội dung: api không đổi từ `fe5e6b64`.
+  - 0 dòng Error/Critical ở api, worker, admin, gamehost-blue sau deploy. Gamehost chỉ có 7 cảnh báo khởi động quen thuộc ("jackpot is ON — LAB ONLY").
+  - `game.card_round` trên host mới (slot 1), chỉ đọc:
+    - 17:45:08 UTC đã có 20 ván kết thúc (status 2), trong đó 4 ván Tiến Lên (game 1); 0 ván ở trạng thái khác.
+    - 8 ván Tiến Lên mở sau 17:37 đều có `hold` = 100 × `stake`, đúng mức giữ LightBombs.
+  - Đối soát: 17:40:39 sạch (42.722 tài khoản); 17:49:31 sạch sau khi các ván trên host mới quyết toán (42.731 tài khoản, 3.027.226 giao dịch,
+    outbox 0). Ghi chú cũ về phiên slot cc30 666 (từ 20/11) vẫn còn, không liên quan.
+- **Cạm bẫy:**
+  - Ván mở ngay sau khi đổi host kết thúc dồn cùng lúc, khoảng 7 phút sau. Đừng kết luận "ván kẹt" khi mới vài phút chưa có ván nào xong.
+  - Script chờ kết thúc bằng `[ -z "$out" ] && echo …` báo exit 1 dù đã có kết quả. Đọc nội dung, đừng tin mã thoát.
+- **Tiếp theo:** làn cổng deploy lại hitclub, go88 theo main này. Bước 3 Tiến Lên Miền Nam (sửa vòng ván) sẽ vào bằng một lần deploy RIÊNG.
+
 ## 2026-12-13 — Cổng Hitclub + Go88, so luật nhóm A, đợt 2, bước 2: Tiến Lên Đếm Lá thành bản `HeavyBombs` (nhánh `portal/rules-a`)
 
 - **Việc:** luật thuần Tiến Lên Đếm Lá của Hitclub/Go88 (gid client 1), so với Sunwin ở `docs/cong/SO-LUAT-NHOM-A.md` §10. Chưa
