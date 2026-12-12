@@ -14,7 +14,7 @@ phần khác thật ở mục 8. Ký hiệu:
 - **[SUY]** — rút từ hai loại trên, chưa kiểm.
 
 Hợp đồng Sunwin của cùng game: `../../HOP-DONG-TAI-XIU.md`. Tệp này ghi dây đời B đầy đủ, vì có quá nhiều chỗ khác nhỏ; bảng
-đối chiếu ở mục 7. Đăng nhập REST, cấu hình khởi động và socket card: hợp đồng đăng nhập đời B trong thư mục này (bước 0.5 của
+đối chiếu ở mục 7. Đăng nhập REST, cấu hình khởi động và socket card: `HOP-DONG-DANG-NHAP.md` trong thư mục này (bước 0.5 của
 `../KE-HOACH-HITCLUB-GO88.md`).
 
 Viết tắt (dưới `assets/scripts/`):
@@ -248,7 +248,7 @@ quyết toán. Sunwin đẩy `310` trên socket sảnh (`../../HOP-DONG-DANG-NHA
 
 ## 6. REST
 
-Gọi từ client [AGENT]; địa chỉ lấy từ cấu hình khởi động (hợp đồng đăng nhập đời B).
+Gọi từ client [AGENT]; địa chỉ lấy từ cấu hình khởi động (`HOP-DONG-DANG-NHAP.md` mục 1).
 
 | Lời gọi | Client đọc | Nguồn |
 |---|---|---|

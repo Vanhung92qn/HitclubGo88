@@ -1,0 +1,383 @@
+# Hợp đồng dây — khởi động, đăng nhập, sảnh đời B (Go88, Hitclub)
+
+Ngày: 2026-12-12 · Trạng thái: HIỆN HÀNH — thứ backend phải phục vụ để client đời B (Go88, Hitclub) đi từ màn tải tới sảnh: cấu hình
+khởi động (profile), đăng nhập REST, socket card, sảnh. Bước 0.5 của `../KE-HOACH-HITCLUB-GO88.md`.
+
+Mục lục: 1 Cấu hình khởi động · 2 Đăng nhập REST · 3 Socket card · 4 Sảnh sau đăng nhập · 5 Các socket khác · 6 So với Sunwin ·
+7 Hitclub khác gì · 8 Câu hỏi mở
+
+**Nguồn:** mã client Go88 `H:\out\go88_moi_PROJECT`, nhánh `cocos-2.4`, HEAD `8b2a3558f`, gốc `assets/scripts/`. Hitclub
+(`H:\out\hitclub_PROJECT`, HEAD `5cde3ad30`) dùng cùng mã. Thư mục module từ `T625` trở lên mang số lớn hơn 1 ở Hitclub (vd. `T642/` thành
+`T643/`, `T636/` thành `T637/`); phần khác thật ở mục 7. HEAD sau đó (Go88 `b05687e35`, Hitclub `2652deced`) chỉ thêm tài liệu bàn giao,
+mã không đổi, nên số dòng vẫn đúng. Ký hiệu như `HOP-DONG-TAI-XIU.md`:
+- **[TỰ ĐỌC]** — người lập đã mở dòng đó ngày 2026-12-12;
+- **[AGENT]** — lượt trinh sát chỉ-đọc cùng ngày đọc và dẫn dòng;
+- **[SUY]** — rút từ hai loại trên, chưa kiểm.
+
+🔴 **Bí mật của chủ cũ** — passphrase của profile, muối của `sign`, site key reCAPTCHA, giá trị trong appConfig: tài liệu này chỉ ghi VỊ TRÍ,
+không chép giá trị. Không giải mã `config-enc-v2.json`.
+
+Viết tắt (dưới `assets/scripts/`):
+
+| Viết tắt | Tệp | Viết tắt | Tệp |
+|---|---|---|---|
+| PS | `T024/ProfilerService.ts` | WHB | `T642/WSHandlerBase.ts` |
+| MID | `T024/MIDIService.ts` | WCH | `T642/WSCardGameHandle.ts` |
+| CAP | `T024/CaptchaManager.ts` | WMH | `T642/WSMiniGamesHandle.ts` |
+| GCM | `T606/GameConfigManager.ts` | CGR | `T642/CardGameCommonRequest.ts` |
+| GPM | `T606/GamePlayManager.ts` | WSC | `T020/WebSocketConnecter.ts` |
+| GHM | `T606/GameHTTPManager.ts` | BS | `T070/BaseScene.ts` |
+| FGM | `T606/FgIDConfigManager.ts` | VC | `T070/VersionController.ts` |
+| LS | `T592/LoadingScene.ts` | LVC | `T589/LobbyViewController.ts` |
+| PDN | `T619/PopupDangNhap.ts` | MGN | `T589/MiniGameNode.ts` |
+| PD | `T636/PaymentDefine.ts` | LYS | `T626/LoyaltyService.ts` |
+| LCA | `T256/loadConfigAsync.js` | GD | `T063/GameDefine.ts` |
+
+Cờ `isLoginWebcc` / `isLoginWebccNoWallet` (chế độ nhúng cho đối tác) chỉ được khai `false` (GCM:310-311) và không chỗ nào gán `true`
+[AGENT] ⇒ mọi nhánh "webcc" là mã chết, tài liệu bỏ qua.
+
+## 1. Cấu hình khởi động (profile)
+
+Client có HAI cấu hình độc lập [AGENT]:
+- **Profile** (cấu hình máy chủ): PS nạp, `GameConfigManager.loadServerConfig` (GCM:740) đọc. Mọi URL đăng nhập, sảnh, socket nằm ở đây
+  ⇒ **backend phải phục vụ tệp này**.
+- **appConfig / `config-enc-v2.json`** (LCA): chỉ các framework game nhúng đọc. Đăng nhập và sảnh không dùng (mục 1.4).
+
+### 1.1 Tải (`getUrlProfiler`, PS:49-101 [TỰ ĐỌC])
+
+| Lần | Điều kiện | URL |
+|---|---|---|
+| 0 | localStorage `<env>_pro5_url` có giá trị | URL đó |
+| 0 | trình duyệt, path không chứa `/preprod`, `/demo`, `/pre`, `/ToolLiveGames` | `location.origin + "/" + configName`; nếu URL chứa `localhost` ⇒ sang lần 1 |
+| 0 | native | `_profileUrl` |
+| 1 | chỉ trình duyệt | `_profileUrl` (= `GameConfigManager.profileUrl`) |
+| 2 | — | tệp văn bản trên GitHub của chủ cũ (PS:81-87) |
+
+- `configName` là đoạn cuối của `profileUrl`. Go88: `"8go88"`, `enviromentName` `"go88"`; Hitclub: `"ahit"` / `"hit"` (GCM:90-92) [AGENT].
+  ⇒ Trên trang thật, profile nằm ở **`https://<tên miền>/8go88`** (Hitclub `/ahit`), cùng origin với trang.
+- Lấy dạng nhị phân (`arraybuffer`, timeout 30 s, GHM:378-404) [AGENT]; client nối `?key=<Date.now()>` để phá cache [AGENT].
+- Thành công ⇒ client lưu URL vào `<env>_pro5_url` và lần sau thử nó TRƯỚC tiên (PS:228 [TỰ ĐỌC]).
+- Hết các lần ⇒ popup "Không tải được dữ liệu, vui lòng thử lại sau" (PS:97-99 [TỰ ĐỌC]).
+- Lần 2 lấy tệp trên GitHub của chủ cũ [SUY: nên vá client bỏ lần này — việc của bên client, câu 9 của plan].
+
+### 1.2 Định dạng (PS:214-246 [TỰ ĐỌC]; thuật toán [AGENT])
+
+1. Thân dưới 100 byte ⇒ client thử URL kế.
+2. `MIDIService.readConfig(new Uint8Array(body), ref)` (MID:55-62). Passphrase `ref` đặt ở PS:88, đổi sang giá trị ở PS:90 khi URL khớp
+   điều kiện ở PS:89. Hitclub cùng dòng, khác giá trị. Tài liệu không chép giá trị.
+3. Thân là LZString `compressToUint8Array` (cặp byte big-endian ⇒ mã 16 bit) của một chuỗi.
+4. Chuỗi đó là ciphertext CryptoJS dạng OpenSSL: base64 của `"Salted__"` + 8 byte muối + dữ liệu. Khoá 32 byte + IV 16 byte sinh bằng
+   EvpKDF (MD5, 1 vòng) từ passphrase và muối; AES-256-CBC, PKCS7.
+5. Bản rõ là UTF-8 JSON (MID:60-61).
+6. Giải mã ném lỗi ⇒ thử URL kế. Nhưng `readConfig` trả `null` ⇒ không callback nào chạy (`if (i)` không có `else`, PS:219) ⇒ **màn tải
+   treo** [TỰ ĐỌC].
+
+⇒ Backend dựng profile bằng đúng phép ngược: JSON → AES-256-CBC (EvpKDF-MD5, muối ngẫu nhiên) → base64 dạng OpenSSL → LZString
+`compressToUint8Array`. Cần passphrase mà client dùng (câu hỏi mở 3).
+
+### 1.3 Khoá client đọc
+
+Toàn bộ profile còn được giữ thô ở `_serverConfig` (GCM:754) và đọc qua `getConfig` / `getConfigByPath` (GCM:442-447) [AGENT]. Thiếu khoá
+nào thì client giữ mặc định của lớp — **trừ `pay`** (mục 2.5).
+
+| Khoá | Dòng | Dùng | Nguồn |
+|---|---|---|---|
+| `user.login_url` | GCM:770 | POST đăng nhập (mục 2) | [TỰ ĐỌC] |
+| `user.verify_token_url` | GCM:775 | GET xác thực phiên (mục 2.6); origin của nó còn dùng cho VIP (mục 4.3) | [TỰ ĐỌC]; LYS [AGENT] |
+| `user.auth_url` | GCM:770, 786 | captcha ảnh; gọi NGAY khi nạp profile nếu cần làm mới captcha | [TỰ ĐỌC] |
+| `user.logout_url` | GCM:775 | POST khi bị đăng xuất | [TỰ ĐỌC] |
+| `user.collect_url` | GCM:775-785 | POST một lần lúc nạp profile (localStorage `localCallZya23`) và một lần lúc đăng nhập (`localCallZya`, LS:630-636) — dấu vết của nhà vận hành cũ | [TỰ ĐỌC] |
+| `user.register_url`, `login_wurl`, `verify_wr`, `auth_changepw_url`, `fb_login_url`, `update_info_url`, `isEnableCaptchaForApp` | GCM:770-786 | đăng ký, rút tiền, đổi mật khẩu… (`isEnableCaptchaForApp`: chuỗi độ dài lẻ ⇒ `false`) | [TỰ ĐỌC] |
+| `server_vg.card_game.uri`, `.isSubProtocol`, `.isNeedVerifyTokenFirst`, `.isSkipVerifyWhenLogin` | GCM:812-821 | socket card (mục 3) | [AGENT] |
+| `server_vg.mini_game.uri`, `.isSubProtocol` | GCM:811, 826-828 | socket mini (`HOP-DONG-TAI-XIU.md` mục 1) | [TỰ ĐỌC trong tệp đó] |
+| `pay` có `pay.urls` | GCM:870-893; PD:65-140 | `pay.urls.postSafeLoad` gọi ngay khi đăng nhập | [TỰ ĐỌC] |
+| `app_info.app_id` | GCM:786-787 | ô `app_id` của thân đăng nhập | [AGENT] |
+| `app_info.brandCode` + `app_info.env` | `T607/RMCAppInfoConfig.ts:11-14` | `bid` của cmd 20 (mục 4.1) | [AGENT] |
+| `jackpot_url` | GCM:894-899 | GET một lần lúc nạp profile | [TỰ ĐỌC] |
+| `top_user_url`, `inbox.*`, `quest.count`, `logDeviceURL` | GCM:754, 921 | mục 4 | [AGENT] |
+| `gameStatusConfig.{urlAPIMaintenance, lsBaoTri, lsCommingSoon, lsHot, lsNew}` | GCM:769 | bảo trì từng game (mục 4.5) | [AGENT] |
+| `configLivestream.*`, `lodeConfig.*`, `kenoSocket`, `numbergame.*` | GCM:921-1239 | socket riêng (mục 5) | [AGENT] |
+| `reCaptchaInfo.{siteK, actLogin}`, `isEnableRecaptcha` | GCM:921; `T024/ReCaptchaManager2.ts:19-31` | reCAPTCHA (mục 2.1) | [AGENT] |
+| `cfWeb.{isEnabled, isEnabledForLogin}` | GCM:808 | thêm ô `d` (wasm) vào thân đăng nhập | [AGENT] |
+| `fgIDConfig.pathInternals` | FGM:15 | header `X-FG-ID` | [AGENT] |
+| `broadcast` | GCM:764-766 | chữ chạy mặc định, tách theo `\n` | [AGENT] |
+
+Khoá chỉ phục vụ giao diện hay nội dung (đọc trong GCM:743-1309) [AGENT]: `versionInfo`, `wccGames`, `misc`, `publicLobbyConfig`,
+`popup1111`, `banks`, `newBrand`, `bannerInfo`, `comingsoon`, `remoteconfig`, `naprutData`, `downloadapp`, `listMaintenance`,
+`configEvents`, `roomConfig`, `configLobby`, `rankingConfig`, `c5Config`, `voltaConfig`, `themeConfig`, `aviatorConfig`, `otp.*`,
+`eAuthenticator`, `forceUpdateVersion`, `firebaseConfig`…
+
+**Profile của ta quyết dấu vết bên thứ ba** [SUY từ các dòng [TỰ ĐỌC] trên]: client chỉ POST `collect_url`, chỉ GET `jackpot_url` /
+`logDeviceURL` khi khoá có giá trị ⇒ bỏ khoá khỏi profile là đủ, không phải vá client. `firebaseConfig` cũng thế [AGENT].
+
+### 1.4 appConfig / `config-enc-v2.json` — ngoài đường đăng nhập [AGENT]
+
+- LCA chạy ở lần `require` đầu. Bản ship đặt `REMOTE_CONFIG_URL_FULL` là tệp raw GitHub của chủ cũ (`T583/appConfig.js:19`), nên trên
+  trang thật nhánh FULL thắng và `/config-enc-v2.json` KHÔNG được tải (LCA:34-41).
+- Chỉ khi FULL rỗng: GET `(globalDomainSupport || location.origin) + "/config-enc-v2.json"` (LCA:43-62).
+- Thân không phải JSON hợp lệ ⇒ client gọi `XOCypher.decode_config`, hàm này **không tồn tại** ⇒ TypeError, cờ `IS_FINISHED_REMOTE`
+  không bao giờ bật, các framework chờ cờ đó đứng (LCA:100-113).
+- Khoá đọc: `SOCKET_URL`, `API_URL` (framework nhúng V3), `URL_TOKEN`, `USER_TOKEN` (tên khoá localStorage chứa `token`), `URL_CODE`,
+  `LOBBY_SCENE_NAME`, `LOGIN_IFRAME`.
+
+⇒ Đăng nhập và sảnh không cần tệp này. Game nhúng (Ktek) cần — ngoài phạm vi bước 0.5.
+
+## 2. Đăng nhập REST (PDN, giống hệt Hitclub)
+
+### 2.1 Yêu cầu
+
+- POST tới `user.login_url`, thân `JSON.stringify(O)` (PDN:481-482, 702-704) [AGENT].
+- Header trên web: `Content-Type: application/json`; `X-FG-ID: <fg>` chỉ khi URL chứa một phần tử của `fgIDConfig.pathInternals`
+  (FGM:22-31; mặc định mảng rỗng). Lớp attest chỉ chạy trên native [AGENT].
+- reCAPTCHA Enterprise chạy trước khi gửi nếu là trình duyệt, không phải localhost, và `isEnableRecaptcha == 1` (PDN:372-387) [AGENT].
+
+| Ô | Giá trị | Dòng | Nguồn |
+|---|---|---|---|
+| `username`, `password` | chuỗi | PDN:419-420 | [TỰ ĐỌC] |
+| `app_id` | `app_info.app_id` | PDN:421 | [TỰ ĐỌC] |
+| `os` | `cc.sys.os` (`"Windows"`, `"Android"`, `"iOS"`…) | PDN:422 | [TỰ ĐỌC] |
+| `device` | `"Phone"` / `"Tablet"` / `"Computer"` / `"UnknowPlatform"` | PDN:423; LS:208-220 | [TỰ ĐỌC]; giá trị [AGENT] |
+| `browser` | `cc.sys.browserType`; `"App"` trên native | PDN:410-411, 424 | [AGENT] |
+| `fg` | dấu vân tay 32 ký tự hex: localStorage `fingerprint`, hoặc `fingerprint2.x64hash128(…)`, dự phòng `getFakeFingerPrint()` (GPM:1037-1074) | PDN:425 | [TỰ ĐỌC]; cách tính [AGENT] |
+| `time`, `sign` | mục 2.2 | PDN:426-427 | [TỰ ĐỌC] |
+| `version` | localStorage `currversion`; trên trình duyệt LS:188 đặt `"3.26.0"` | PDN:428 | [TỰ ĐỌC] |
+| `bunleid` | `""` trên web | PDN:429-436 | [TỰ ĐỌC] |
+| `csrf` | biến toàn cục `dkm`, chỉ trên trình duyệt; `index.html:117` khởi tạo `""`, wasm có thể gán [SUY] | PDN:437-441 | [TỰ ĐỌC] |
+| `otp_code` (+ `otp_type` `"TELEGRAM"` / `"TOTP"`) | khi nhập OTP | PDN:442-444, 471-473 | [TỰ ĐỌC] / [AGENT] |
+| `r_token` | token reCAPTCHA | PDN:445-447 | [TỰ ĐỌC] |
+| `token`, `captcha` | khi khung captcha ảnh đang hiện | PDN:448-460 | [AGENT] |
+| `os_version`, `model` | chỉ ngoài trình duyệt | PDN:461-464 | [AGENT] |
+| `aff_id` | query `?a=` của trang | PDN:465-467 | [AGENT] |
+| `str` | trả lời xác minh thiết bị mới (mã 270 / 264) | PDN:468-470 | [AGENT] |
+| `d` | `getSignedInUser(username, password, fg)` của `wasm/main.wasm`; chỉ khi `cfWeb.isEnabled && isEnabledForLogin` | PDN:474-480 | [AGENT] |
+
+### 2.2 `time` và `sign` [AGENT]
+
+- `time` = `floor(convertUTCDateToLocalDate(now) / 1000)`: đổi về UTC rồi cộng 7 giờ (PDN:394-399). Chỉ bằng Unix-giây thật khi máy ở
+  UTC+7; máy ở múi khác lệch `(timezoneOffset + 420)` phút.
+- `sign` = md5 hex của `time + fingerprint + cc.sys.os + username + <muối ở GCM:1410-1411>` (`checkAbcXyz`, GCM:1409-1416). Tài liệu
+  không chép muối.
+- Mọi thành phần trừ muối đều có trong thân ⇒ server tính lại được. Kiểm độ tươi của `time` thì phải chịu độ lệch múi giờ nói trên [SUY].
+
+### 2.3 Trả lời
+
+- Client chỉ đọc thân khi HTTP 200–399 (PDN:491 [TỰ ĐỌC]). Với 4xx/5xx nó chỉ bật lại nút, không chữ nào (PDN:679-685) [AGENT].
+  ⇒ **Lỗi nghiệp vụ trả HTTP 200** với JSON `{status, code, message, data}`.
+- Thành công khi có `data` VÀ (`status == "OK"`, hoặc `code` 410/411 kèm `data[0]`) (PDN:494-496 [TỰ ĐỌC]). 410/411 ép popup đổi mật khẩu.
+- `data` là MẢNG; client đọc `data[0]`.
+
+| Ô trong `data[0]` | Dòng | Dùng | Nguồn |
+|---|---|---|---|
+| `session_id` | PDN:595 | header `X-TOKEN` của mọi REST sau đăng nhập; `?token=` khi xác thực phiên; localStorage `<env>session_id` | [TỰ ĐỌC] |
+| `token2` | PDN:595 | `jwToken` — subprotocol `["jwt", token2]` của socket | [TỰ ĐỌC] |
+| `username_tmp` + `changed_username == 0` (kèm `password_tmp`) | PDN:595-604 | ép popup đổi tên (và mật khẩu), dừng đăng nhập ⇒ **đừng gửi** | [TỰ ĐỌC] |
+| `force_up` | PDN:606 | ép đổi mật khẩu | [AGENT] |
+| `token` | PDN:607, 668 | `accessToken` của khung đăng nhập socket; localStorage `token`, `user_token` | [AGENT]; LS:611-624 [TỰ ĐỌC] |
+| `deny_game_ids` | PDN:608, 624-628 | danh sách gid bị khoá | [AGENT] |
+| `otps[] {type, enable}` | PDN:609-621 | `type` ∈ `"SMS"`, `"TELEGRAM"`, `"TOTP"` | [AGENT] |
+| `p`, `allow_login`, `allow_login_other_device`, `allow_withdraw`, `allow_withdraw_safe` | PDN:624; GCM:512-528 | quyền | [AGENT] |
+| `username`, `phone`, `is_newdevice`, `block_login_from_web`, `username2`, `fullname`, `level`, `avatar`, `fb_id`, `password_level` | PDN:624, 637-666 | hồ sơ | [AGENT] |
+
+Mã lỗi (`message` là chữ hiện cho người chơi) [AGENT trừ 511]:
+
+| `code` | Dòng | Client làm gì |
+|---|---|---|
+| 511 | PDN:497-501 [TỰ ĐỌC] | đọc `data[0].username_tmp` / `password_tmp`, hiện popup tên mới rồi đăng nhập lại — phải có `data` |
+| 538, 504 | PDN:502-514 | Go88: popup "Vui lòng đăng nhập tài khoản này tại: " + `newBrand.lp`; Hitclub: toast `message` |
+| 209; 400 kèm `auth: 1` | PDN:523-533 | hiện captcha ảnh |
+| 270 / 264 | PDN:534-550 | hỏi "5 số cuối số điện thoại" / "3 ký tự cuối tên hiển thị", gửi lại kèm `str` |
+| 203 | PDN:552-559 | xin captcha mới, toast |
+| 271–274 | PDN:561-583 | `data` = các loại OTP; `"TELEGRAM"` ⇒ popup OTP, `"TOTP"` ⇒ ô 6 số; gửi lại kèm `otp_code` + `otp_type`. 272/274 không toast |
+| 552 | PDN:584-588 | popup xác minh ngân hàng rồi đăng nhập lại |
+| mã khác | PDN:515 | toast `message` |
+
+Lỗi mạng ⇒ "Đăng nhập thất bại, xin hãy thử lại."; timeout ⇒ "Không thể kết nối đến máy chủ, xin hãy thử lại." (PDN:687-700) [AGENT].
+
+### 2.4 Captcha ảnh (CAP:94-143) [AGENT]
+
+- POST `user.auth_url`, thân `{fg_id}`, hoặc `{token: <session_id>, fg_id}` khi đã có phiên.
+- Trước đăng nhập, POST không kèm `X-TOKEN` hay `Content-Type` (GHM:231-238) ⇒ JSON đi dưới dạng `text/plain` [SUY]: server phải đọc
+  JSON bất kể Content-Type. (Khác `/id` của Sunwin, nơi `POST` không mang kiểu JSON bị từ chối — xem mục 6.)
+- Trả `{auth: 1, c: {color, token, b64, message}}` ⇒ hiện captcha; `auth` khác 1 ⇒ không cần.
+- Được gọi ngay khi nạp profile (GCM:786 [TỰ ĐỌC]), một nhánh khởi động chờ nó xong (LS:371-381) ⇒ phải trả lời nhanh.
+
+### 2.5 Ngay sau đăng nhập REST (`loginWithToken`, LS:592-644 [TỰ ĐỌC])
+
+1. POST `pay.urls.postSafeLoad` kèm `X-TOKEN`; client đọc `status == "OK"` và `data[0].extra_balance`. Lỗi cũng đi tiếp.
+   - Profile thiếu `pay` ⇒ `paymentURLs` vẫn `null` ⇒ TypeError ⇒ **socket không bao giờ mở**.
+   - Có `pay` mà thiếu `pay.urls` ⇒ TypeError trong `parsePaymentUrl` (PD:115).
+2. Mở socket card (mục 3) bằng `token`.
+3. Lưu localStorage `token`, `user_token`, `<env>session_id`.
+4. POST `collect_url` một lần (nếu khoá có), rồi `fetchMaintenanceStatus` (mục 4.5).
+
+### 2.6 Xác thực phiên (`urlLoginVerifySession`) [AGENT]
+
+GET `<verify_token_url>?token=<session_id>&fg=<fg>`, không header.
+- **Lúc mở trang**: `session_id` lấy từ query `sessionid` hoặc localStorage `<env>session_id` (LS:165-186), rồi `checkLoginWithSession_id`
+  (LS:412-474). Cần `data[0].token` và `data[0].session_id`; đọc thêm các ô như mục 2.3. `data` rỗng hay lỗi ⇒ màn đăng nhập.
+- **Mỗi lần socket card kết nối** (WCH:143-191, chính sách WCH:219-242): mặc định gọi song song với việc mở socket; gọi trước rồi mới mở
+  nếu `isNeedVerifyTokenFirst`; bỏ qua nếu `isSkipVerifyWhenLogin` và không phải nối lại. `data` rỗng ⇒ đăng xuất với "Phiên đăng nhập hết
+  hạn, vui lòng đăng nhập lại!". Có `data[0].session_id`, `token2`, `phone` ⇒ client ghi đè giá trị đang giữ.
+
+## 3. Socket card
+
+**Kết nối** [AGENT trừ chỗ ghi]:
+- URL `server_vg.card_game.uri`. WebSocket văn bản, mọi khung là JSON (`JSON.parse(e.data)`, WHB:419 [TỰ ĐỌC]); không MessagePack.
+- `isSubProtocol` bật và `token2` không rỗng ⇒ `new WebSocket(url, ["jwt", token2])` (WSC:29-38) ⇒ server phải trả
+  `Sec-WebSocket-Protocol: jwt` [SUY, theo chuẩn trình duyệt]. Android native dùng `?token=` thay subprotocol.
+
+**Khung đăng nhập** (LS:615-620 [TỰ ĐỌC]):
+```
+[1, "Simms", "", "", {"agentId": "1", "accessToken": "<token>", "reconnect": false}]
+```
+`reconnect` thành `true` sau lần đăng nhập thành công đầu tiên và sau mỗi lần socket đóng (WHB:174, 183, 352, 440) ⇒ server nhận cả hai.
+
+**Trả lời đăng nhập** (WHB:423-449 [TỰ ĐỌC]) — client xét theo thứ tự:
+
+| Khung server gửi | Client làm gì |
+|---|---|
+| độ dài ≤ 1 | thất bại |
+| `[1, *, 105, …]` | token hết hạn ⇒ `BaseScene.onTokenExpired` |
+| `[1, *, 104, *, *, "<msg>"]` | popup bảo trì (`msg`, mặc định "Máy chủ đang trong chế độ bảo trì. Mời bạn quay lại sau."), đóng socket, không nối lại |
+| `[1, true, …]` | thành công; client không đọc ô nào khác |
+| `[1, false, <code>, …]` | thất bại (dưới) |
+
+Thất bại [AGENT]: client lưu `t[5]` vào localStorage `message`; popup hiện PHẦN TỬ CUỐI nếu là chuỗi không rỗng, nếu không là "Đăng nhập thất
+bại" (WCH:271-313); xoá phiên, ngừng nối lại. Dạng nên dùng: `[1, false, <code>, null, null, "<msg>"]` — chuỗi vừa ở `[5]` vừa là phần tử
+cuối [SUY]. Mã `4003` chỉ có nghĩa với lớp attest của native (WHB:442) [TỰ ĐỌC].
+
+**Ping / pong** (WHB:481-499 [TỰ ĐỌC]; nhịp [AGENT]):
+- Mỗi 5 s client gửi CHUỖI `["7","Simms","1",<n>]`, `<n>` tăng dần — loại và zone là chuỗi, không phải số.
+- Pong: `[6, <bất kỳ>, <n>]`; client đọc `t[2]` nhưng không so sánh.
+- 10 s không pong và không khung nào khác ⇒ client tự đóng socket (WCH:51, 88-101). Mọi khung loại 1–6 đặt lại đồng hồ này.
+
+**Nối lại** [AGENT]: đóng bất thường ⇒ nối lại ngay, rồi cách 5 s, mỗi lần +2 s, tối đa 15 s (WHB:345-370); popup "Bị mất kết nối tới máy
+chủ \nĐang kết nối lại".
+
+**Đăng xuất / bị đá** (loại 2):
+- Server gửi `[2, <bất kỳ>, <code>]` ⇒ client xoá phiên, POST `logout_url`, popup theo `code` (MGN:537-560 [TỰ ĐỌC]): 1 popup trống ·
+  2 "Bạn bị mời ra khỏi hệ thống!" · 4 "Tài khoản đã đăng nhập ở thiết bị khác" · mã khác "Tài khoản đã bị đăng xuất". Bấm OK ⇒ về
+  `currDomain` (trình duyệt).
+- Client tự gửi `[2, "Simms"]` (CGR:55-58) [AGENT].
+
+**Khung đẩy loại 5**: `[5, {"cmd": <số>, …}]`, payload ở chỉ số 1 (WHB:463-465) [AGENT]. Socket card xử lý [AGENT]:
+
+| `cmd` | Ô client đọc | Xử lý |
+|---|---|---|
+| 1 ERROR_MESSAGE | `mgs` | popup ở sảnh |
+| 7 SERVER_MESSAGE | `t`, `message`, `mms` | theo `t` (GD:260-290; WCH:416-592): 2 bảo trì (OK ⇒ gửi `[2,"Simms"]`, xoá token) · 12 bảo trì socket · 3 có thư mới (gọi lại `inbox.count`) · 4 / 11 kích hoạt SĐT · mã khác popup "THÔNG BÁO" + `message` |
+| 10 BROADCAST_MESSAGE | `mgs`, `params[]` | chữ chạy thắng lớn |
+| 20 FORCE_UPDATE_NEW_VERSION | `params[]` khớp theo `bid` | ép cập nhật (VC:15-28, 280-307) |
+| 100 USER_INFO | mục 4.2 | |
+| 104 MESSAGES_AND_NEWS | `bcm` (`na`, `ur` đọc rồi bỏ) | danh sách chữ chạy |
+| 300, 305, 307/313, 308, 311, 315 | | bàn, mời, chơi nhanh, đặt phòng |
+| 310 / 317 REFRESH_MONEY | `As.{vip, gold, chip, safe}` | số dư (BS:287-299); Hitclub không đọc `chip` |
+
+## 4. Sảnh sau đăng nhập
+
+### 4.1 Trình tự
+
+1. Nhận `[1, true]` ⇒ `loginSuccess` (WCH:252-270 [TỰ ĐỌC]): mở socket mini với `[1, "MiniGame", "", "", {agentId: "1", accessToken: token,
+   reconnect: false}]`; gửi `[6, "Simms", "channelPlugin", {"cmd": 20, "bid": "<brandCode+env>"}]` (WCH:77-80) [AGENT].
+2. **Màn tải chỉ chuyển sang sảnh khi nhận USER_INFO `[5, {cmd: 100, …}]` không có `lr`** (LS:651-706 [TỰ ĐỌC]). Không chỗ nào client
+   xin cmd 100 (grep `USER_INFO` / `cmd: 100` chỉ thấy chỗ nhận, BS:258 [TỰ ĐỌC]) ⇒ **server tự đẩy USER_INFO sau `[1, true]`**.
+3. Sảnh `start` (LVC:813-930) [AGENT]: REST VIP; `[6, "MiniGame", "lobbyPlugin", {"cmd": 10001}]`; REST top Tài Xỉu, chuông thư,
+   nhiệm vụ. Chưa đăng nhập thì sảnh polling REST thay vào.
+4. Trên mobile, mỗi lần lấy lại focus: `[6, "Simms", "channelPlugin", {"cmd": 310}]` (CGR:146-154) [AGENT]. Sảnh không xin số dư cách khác.
+
+### 4.2 USER_INFO (cmd 100; BS:305-346 [TỰ ĐỌC])
+
+| Ô | Dùng |
+|---|---|
+| `As.gold`, `As.chip`, `As.vip` | số dư (Hitclub bỏ `chip`) |
+| `id` | `customerID` |
+| `uid` | `userID`; cũng là khoá localStorage `<uid>UserAvarta` |
+| `u` | `uid` |
+| `a` | avatar (rỗng ⇒ localStorage `<uid>UserAvarta`, hoặc `"Avatar0"`) |
+| `pvr` | cờ đã xác minh |
+| `bcm` (mảng chuỗi) | chữ chạy |
+| `lr` `{rid, pwd, gid}` | có ⇒ vào lại phòng thay vì vào sảnh |
+| `gC.sXD` | `true` ⇒ Bầu Cua / Xóc Đĩa đi socket XD (mục 5) — **để `false` hoặc không gửi** |
+
+Cả đối tượng được giữ ở `loginDict`. Sau đó LS GET `logDeviceURL?fg=<fg>` kèm `X-TOKEN` (LS:646-650 [TỰ ĐỌC]).
+
+### 4.3 VIP [AGENT]
+
+GET `<origin của verify_token_url>/loyalty/ext/v1/profile` kèm `X-TOKEN` (LYS:47-80) ⇒ `{code: 200, data: {current_level, reward:
+{total_reward_level_up, total_reward_turn}}}`. `current_level` chứa `"SVIP"` hay một con số; ≤ 0 hoặc rỗng ⇒ không VIP.
+
+### 4.4 Hũ [AGENT]
+
+- REST một lần `jackpot_url`: `data[0].vg_jackpots` (cùng dạng `Js` dưới); hũ slot cần `status == "OK"` và `data[0][<khoá hũ>]`
+  (LVC:1155-1173), khoá lấy từ `T588/JackpotConfigManager.ts` hoặc profile `jackpotConfig`.
+- Socket mini đẩy `[5, {cmd: 10000, Js: [...]}]` hoặc `JsKt` (`HOP-DONG-TAI-XIU.md` mục 10).
+
+### 4.5 Danh sách game và bảo trì [AGENT]
+
+Danh sách game nằm sẵn trong client; server chỉ bật/tắt:
+- `fetchMaintenanceStatus`: POST `urlAPIMaintenance?xtoken=<session_id>` ⇒ `{success, rows: [{code, status, msg, hide}]}` (GCM:485-505).
+- `getStatusForId` (GCM:670-676) xét lần lượt `lsCommingSoon`, `deny_game_ids`, `lsBaoTri`, rồi `rows`.
+
+### 4.6 Chữ chạy, chuông thư, top, nhiệm vụ [AGENT]
+
+- Chữ chạy: `bcm` (USER_INFO, cmd 104), cmd 10 `{mgs, params}`, mặc định profile `broadcast`.
+- Chuông thư: POST `inbox.count` kèm `X-TOKEN` ⇒ `data[0].inbox_user + data[0].inbox_system` (GPM:892-904); SERVER_MESSAGE `t=3` khiến
+  client gọi lại. **cmd 104 `ur` / `na` không điều khiển chuông** — khác Sunwin.
+- Top Tài Xỉu: GET `top_user_url?type=turnover&from=0&size=20&gid=vgmn_100` ⇒ `data[] {agency_id, user_id, fullname, game_winlost}`.
+- Nhiệm vụ: POST `quest.count` ⇒ `data[0].normal | daily.{total_finished, total_start, data[]}`.
+
+## 5. Các socket khác [AGENT]
+
+| Socket | URL (khoá profile) | Đăng nhập | Ai dùng | Ghi chú |
+|---|---|---|---|---|
+| Mini | `server_vg.mini_game.uri` | `[1,"MiniGame","","",{…}]` | Tài Xỉu, hũ, game mini | `HOP-DONG-TAI-XIU.md` |
+| Live | `configLivestream.urlSocketLiveGames` hoặc `urlCustomLiveGames[]` | khung chuẩn, zone `configLivestream.zoneNameLiveGames` (thiếu ⇒ `undefined`) | game Live | ngoài bước 0.5 |
+| Soi cầu | `configLivestream.urlSoiCau` | zone `"MiniGame3"` | sảnh | chỉ đọc JSON thô `{gameId, history}`; không ping |
+| Lô Đề ST MD5 | `lodeConfig.urlSocketLodeSTMd5` + token | gửi chuỗi rỗng | Lô Đề | ping `"1]"`, `"2]"`…; khung `{c: <cmd>, …}` |
+| XD | `urlSocketXD` | zone `"SimmsRoBe"` | Bầu Cua / Xóc Đĩa khi `gC.sXD` | không chỗ nào mở ⇒ mã chết [SUY] |
+| TechPlay | `socketTechPlay` | `{"connect": token}` | TX/XĐ Live | không ai mở ⇒ ngủ [SUY] |
+| Keno | `kenoSocket` | POST `<root>user/auth` `{operator_id: 2000, token}` rồi `{"connect": member_id}` | Keno | |
+| Number game | `numbergame.{api, socket}` | `user/authenticate`, `operator_id: 1000` | Number game | |
+
+## 6. So với Sunwin (`../../HOP-DONG-DANG-NHAP.md`)
+
+| Hạng mục | Sunwin | Đời B | Hệ quả cho backend |
+|---|---|---|---|
+| Cấu hình khởi động | get-bid JSON (`../sunwin/README.md`) | profile nhị phân mã hoá ở `/<configName>` (mục 1) | bộ dựng profile riêng mỗi cổng; cần passphrase |
+| Đăng nhập | REST `/id`, thân một lớp `{status: <số>, data: {...}}` | POST `user.login_url`, `{status: "OK", code, message, data: [ {...} ]}` | lớp dây REST riêng |
+| Lỗi REST | HTTP 200, `status` số | HTTP 200, `code` số + `status` chuỗi | |
+| Kiểu thân POST | phải là JSON (chống CSRF) | captcha POST không mang Content-Type (mục 2.4) | phép chống CSRF khác — câu hỏi mở 9 |
+| Thông tin xác thực socket | `?token=` trên URL + `signature` trong khung | subprotocol `["jwt", token2]` + `accessToken` trong khung | |
+| Mã hoá socket | MessagePack hoặc JSON theo khung | chỉ JSON văn bản | |
+| Khung đăng nhập | `{info, signature, pid, subi}` | `{agentId: "1", accessToken, reconnect}` | |
+| Ping | `[7,"Simms",n,0]` (số) | `["7","Simms","1",n]` (chuỗi) | bộ đọc phải nhận cả hai kiểu |
+| USER_INFO | server đẩy cmd 100 | server đẩy cmd 100; ô `uid`, `u`, `pvr`, `gC` | khung riêng |
+| Chuông thư | cmd 104 `ur`, `na` | REST `inbox.count` + SERVER_MESSAGE `t=3` | |
+
+## 7. Hitclub khác gì [AGENT]
+
+- `configName` `"ahit"`, `enviromentName` `"hit"`; passphrase profile cùng dòng PS:88/90, khác giá trị.
+- Mã lỗi 538/504: toast `message` (Go88 hiện popup tên miền mới).
+- USER_INFO, REFRESH_MONEY: không đọc `As.chip`; phát thêm sự kiện `"UPDATE_USER_INFO"`.
+- Khoá profile chỉ Hitclub đọc: `configTeleOTPReward`, `lockGameConfig` (khoá màn đăng nhập theo khung giờ), `loginVerifyBanks`,
+  `pay.cfNapNhanh`, `urlTemplate`. Chỉ Go88 đọc: `app_info.listDomains`, `banks`, `defauleTabPopupNap`, `newBrand.*`, `popup1111.*`,
+  `urlTXLivestream`, `urlXDLivestream`.
+- SERVER_MESSAGE `t=44`: Hitclub có `break`, Go88 rơi xuống xử lý 45.
+- Hitclub có `_waitForWasmAndLogin` / `tokenEnc` không ai gọi [SUY: mã chết].
+
+## 8. Câu hỏi mở
+
+1. **Passphrase của profile** (PS:88/90) và **muối `sign`** (GCM:1410-1411) là của chủ cũ. Đội client giữ hay thay? Backend phải mã
+   hoá profile bằng đúng passphrase client dùng; giữ nguyên thì passphrase thành một bí mật của cổng (`.env`, không vào repo).
+2. Profile thật chứa khoá nào, giá trị gì: không xác minh được nếu không giải mã (bị cấm). Danh sách ở mục 1.3 dựng từ mã. Đề nghị: backend
+   tự soạn profile tối thiểu theo mục 1.3, chạy client thật để bổ sung.
+3. `config-enc-v2.json`: nhánh FULL trỏ GitHub của chủ cũ; tệp mã hoá thì `decode_config` không tồn tại. Đội client xử lý thế nào (chỉ
+   ảnh hưởng game nhúng)?
+4. Wasm gán `dkm` (ô `csrf`) và `getSignedInUser` (ô `d`) làm gì: chưa đọc được `main.wasm`. Đề nghị profile để `cfWeb` tắt; backend
+   không đòi `csrf`.
+5. USER_INFO phải đẩy ngay sau `[1, true]` — kết luận từ grep; xác nhận bằng client thật.
+6. Socket XD và TechPlay có thật là mã chết? Xác nhận trước khi quyết định không làm.
+7. Profile thiếu `zoneNameLiveGames` ⇒ khung đăng nhập socket Live mang zone `undefined` — phải có khi làm Live.
+8. Lần tải profile thứ 2 và nhánh FULL của appConfig gọi GitHub của chủ cũ: vá ở client (câu 9 của plan: ai dọn client).
+9. Chống CSRF cho REST đời B: Sunwin dựa vào "POST phải mang JSON"; captcha đời B gửi không Content-Type. Cần một phép khác (vd. kiểm
+   `Origin`) — quyết ở bước làm REST (Pha 2).

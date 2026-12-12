@@ -23,6 +23,27 @@ Mục mới nhất ở trên cùng.
   - lịch đêm vẫn bật, không tác vụ nào dừng: nén 21:30 UTC, dọn 22:15 UTC.
   - chưa đăng nhập: `GET /api/admin/audit` và `GET /api/admin/background-tasks` đều 401.
 
+## 2026-12-12 — Cổng Hitclub + Go88, bước 0.5: hợp đồng khởi động, đăng nhập, sảnh đời B (nhánh `portal/hitgo-backend`)
+
+- **Việc:** viết `docs/cong/go88/HOP-DONG-DANG-NHAP.md`: cấu hình khởi động (profile), đăng nhập REST, socket card, sảnh, các socket
+  khác, so với Sunwin, Hitclub khác gì, câu hỏi mở. `docs/cong/README.md` và `go88/HOP-DONG-TAI-XIU.md` trỏ tới tệp mới.
+- **Cách làm:** một lượt trinh sát chỉ-đọc dẫn dòng ([AGENT]); người lập tự mở lại các dòng quyết định ([TỰ ĐỌC]): thân và trả lời đăng
+  nhập, chuỗi việc ngay sau đăng nhập, trả lời đăng nhập và ping/pong của socket card, chỗ client chờ USER_INFO, các ô USER_INFO, cách
+  đọc `pay.urls`, mã đăng xuất, thứ tự tải profile. Hai số dòng của bản trinh sát sai (đã sửa theo mã).
+- **Điều backend phải làm** (rút ra):
+  - phục vụ profile nhị phân mã hoá ở `/<configName>` (Go88 `/8go88`, Hitclub `/ahit`), cùng origin với trang;
+  - profile phải có `pay.urls`: thiếu thì client đổ lỗi trước khi mở socket;
+  - lỗi nghiệp vụ REST trả HTTP 200 (`{status, code, message, data: [...]}`); client bỏ qua thân của 4xx/5xx;
+  - socket card chỉ JSON, subprotocol `jwt`, ping là chuỗi `["7","Simms","1",n]`;
+  - tự đẩy USER_INFO ngay sau `[1, true]`: không chỗ nào client xin nó.
+- **Phát hiện:** client chỉ gọi `collect_url`, `jackpot_url`, `logDeviceURL` khi khoá có giá trị ⇒ profile của ta bỏ các khoá đó là tắt
+  được dấu vết của nhà vận hành cũ, không phải vá client.
+- **Bí mật:** passphrase profile (`T024/ProfilerService.ts:88/90`) và muối `sign` (`T606/GameConfigManager.ts:1410-1411`) chỉ ghi vị trí;
+  không giải mã `config-enc-v2.json`.
+- **Câu hỏi mở** (mục 8 của hợp đồng): passphrase giữ hay thay; profile thật chứa gì; `config-enc-v2.json`; wasm (`csrf`, `d`); USER_INFO
+  phải tự đẩy; socket XD/TechPlay có chết thật; zone socket Live; hai đường gọi GitHub của chủ cũ; chống CSRF cho REST đời B.
+- **Kiểm:** `python -B tools/doc_refs.py` OK.
+
 ## 2026-12-12 — Dọn tài liệu cho nhiều cổng: bản đồ ổn định, CLAUDE.md gọn, nhật ký theo tháng (nhánh `docs/tidy-multi-portal`)
 
 - **Việc:** chủ chốt "chung mã nguồn, chạy riêng từng cổng" (Hitclub + Go88 trước; sau đó 789Club, Rikvip, Haywin, iWin, Kclub). Chủ
