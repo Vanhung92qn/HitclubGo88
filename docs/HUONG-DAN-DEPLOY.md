@@ -628,10 +628,14 @@ Một cổng (`CLAUDE.md` §9) là một stack riêng: dự án compose `<cổng
    bash tools/vps.sh portal hitclub deploy   # portal-guard, build image còn thiếu, migrator, dịch vụ, màu gamehost, game-probe
    bash tools/vps.sh portal hitclub ps
    ```
-3. Admin đầu tiên của cổng (TOTP riêng của cổng; tệp `otpauth` giữ ngoài repo):
+3. Admin đầu tiên của cổng (TOTP riêng của cổng):
    ```bash
    printf '<mật khẩu>\n' | ssh varder4-deploy "docker exec -i hitclub-admin-1 dotnet Platform.Admin.dll --bootstrap-admin <user> '<Tên>'" > otpauth-hitclub.txt
    ```
+   - Tên admin khác nhau giữa các cổng (vd `adminhitclub`, `admingo88`). Nhãn TOTP là `Platform Admin:<user>`; nếu trùng tên thì app xác
+     thực có hai mục giống hệt nhau.
+   - stdout có dòng `otpauth://…` và một dòng log JSON. Lấy dòng bắt đầu bằng `otpauth://`.
+   - Mật khẩu và dòng otpauth không bao giờ in ra màn hình, log, chat hay memory. Tệp để trên máy dev, ngoài mọi cây git; chủ quét xong thì xoá.
 4. Kiểm:
    - `https://hitclub.<host>/health/version` trả revision của commit vừa deploy;
    - `https://hitclub.<host>/` trả trang tạm (tới khi client của cổng được phát hành);

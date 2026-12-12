@@ -3,6 +3,56 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-12 — Cổng Hitclub + Go88: hai stack lên VPS (bước 1.2), admin đầu, soát prune image
+
+- **Việc:** sau khi lead deploy 1.2 (mạng `platform-edge`), làn dựng hai stack bằng `bash tools/vps.sh portal <cổng> init`, rồi `deploy`.
+  - hitclub lên trước ở `ecd9c6ea`: backend bằng `99290735`, image `749bd7eb` dùng lại của Sunwin.
+  - Rồi cả hai cổng chạy main `7c60245f`: image `727c06e2`, cùng revision Sunwin sau B10. hitclub được deploy lại; go88 dựng lần đầu.
+  - Admin đầu mỗi cổng: `adminhitclub`, `admingo88`; superadmin, TOTP riêng mỗi cổng.
+- **Hiện vật:**
+  - Mỗi lần deploy: portal-guard ok; game-probe "PASS <cổng>: 60 game(s)"; `/health/version` = `727c06e2`.
+  - Sáu tên miền trả 200, ssl_verify 0: hitclub, adminhitclub, go88, admingo88, varder4.online, admin. Trang game của cổng là trang tạm,
+    mang tên cổng. Trước khi go88 lên, chỉ go88 và admingo88 trả 502: stack vắng thì chỉ tên miền của nó hỏng.
+  - `platform-edge` có đúng 3 container: `platform-caddy-1`, `hitclub-caddy-1`, `go88-caddy-1`. Alias của cửa: `[<cổng>-caddy-1, caddy, <cổng>-door]`.
+  - `platform.portal` của DB mỗi cổng mang đúng tên cổng (lead kiểm).
+  - Container cổng chỉ nằm trên `<cổng>_backend`; riêng cửa có thêm edge. Postgres Sunwin chỉ ở `platform_backend` ⇒ không tiến trình cổng
+    nào với tới DB Sunwin. Chốt này thay cho phép "đếm dòng DB Sunwin trước và sau" của plan: ván Live chảy liên tục nên số dòng không đứng yên.
+  - hitclub deploy lại: gamehost blue `749bd7eb` → green `727c06e2`. Blue drain rồi dừng (giữ để đọc log). Probe PASS.
+- **Số đo lúc rảnh** (`docker stats`, sau khi cả hai lên):
+  - hitclub khoảng 0,61 GiB, go88 khoảng 0,71 GiB; chi tiết hitclub/go88:
+    - gamehost 204/293 MiB
+    - postgres 221/216 MiB
+    - worker 70/83 MiB
+    - admin 52/57 MiB
+    - api 47/55 MiB
+    - caddy 18/12 MiB
+  - Gamehost mỗi cổng ăn khoảng 0,2 vCPU khi rảnh.
+  - Máy sau khi lên: available 7.641 MB, ổ 69/87 GB, DB mỗi cổng 85 MB.
+  - Trần giữ như plan §3.5; lead đồng ý.
+- **Soát `prune-images.sh`** (lead hỏi): an toàn hai chiều.
+  - Giữ mọi image mà `docker ps -a` còn nhắc, gồm container đã dừng của mọi project, kể cả cổng.
+  - Docker tự từ chối `image rm` khi còn container dùng image.
+  - Xoá hỏng chỉ cảnh báo: `|| echo` ở mỗi repository và ở `deploy.sh:67`. `docker ps` hỏng thì script thoát trước vòng xoá.
+  - Deploy cổng không bao giờ prune: `portal.sh`, `rollout.sh`, `gamehost.sh` không có lệnh nào làm việc đó.
+  - Thoả thuận với lead: sau mỗi lần Sunwin deploy, làn deploy lại hai cổng theo main mới, khi lead báo xong và lock trống. Nhờ vậy image của
+    cổng luôn nằm trong 5 image được giữ.
+- **Cạm bẫy:**
+  - Lần dựng hitclub đầu tiên chạy CHỒNG deploy B10 của Sunwin: hai khoá khác nhau, cùng một daemon. Từ đây, trước mỗi `portal … deploy`:
+    `flock -n ~/deploy-state/production.lock -c true` (hoặc hỏi lead). Có người giữ khoá thì không chạy.
+  - Image worker không có shell (`exec: "sh": executable file not found`).
+    - Kiểm mạng của worker cổng: bash `/dev/tcp` trong container postgres cùng mạng.
+    - Kiểm env: `docker inspect`.
+  - `--bootstrap-admin` in 2 dòng ra stdout: dòng `otpauth://` và một dòng log JSON mức Information. Comment ở `AdminBootstrap.cs` nói khác.
+    - Comment để nguyên tới lần sửa admin thật: sửa nó thì đổi tag image.
+    - Tài liệu đã sửa: lấy dòng bắt đầu bằng `otpauth://`.
+  - Bí mật admin:
+    - Mật khẩu sinh trên máy dev, chỉ đi qua stdin.
+    - Dòng otpauth đi từ stdout của ssh thẳng vào một tệp trên Desktop của chủ, ngoài mọi cây git.
+    - Không in ra màn hình, log, chat hay memory. Chủ xoá tệp sau khi quét.
+- **Đo trước 1.4:** từ `hitclub_backend` và `go88_backend`, `varder4.online` phân giải ra 51.79.193.45 và TCP 443 nối được (hairpin).
+  - ⇒ `LIVE_RELAY_URL=https://varder4.online` dùng được, không cần thêm đường nội bộ nào vào stack Sunwin.
+  - Khoá relay do lead cấp, sau khi chủ duyệt.
+
 ## 2026-12-12 — Lead: deploy B10 (lịch bảo trì, V561) lên production
 
 - **Duyệt:** chủ "duyệt deploy bỏ CI" (12/12). Lệnh `bash tools/vps.sh deploy --without-staging --without-ci` từ main sạch `68b54b4a`, 21:25 VN.

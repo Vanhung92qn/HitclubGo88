@@ -228,7 +228,12 @@ Máy: 8 vCPU, 16 GB RAM, swap 4 GB, 87 GB đĩa (`../VAN-HANH.md` §1). Số đo
 
 - Tổng trần mỗi cổng 2,6 GB (thêm 0,5 GB khi migrator chạy); 3,6 GB trong vài giây đổi màu gamehost. Hai cổng: 5,2 GB. Không đổi màu hai
   cổng cùng lúc.
-- So với 8,7 GB còn dùng được: dư 3,5 GB khi cả hai cổng chạm trần. Số dùng lúc rảnh [SUY]: khoảng 1,2 GB mỗi cổng; đo lại sau khi lên.
+- So với 8,7 GB còn dùng được: dư 3,5 GB khi cả hai cổng chạm trần.
+- Số đo lúc rảnh [ĐO 12/12 tối, `docker stats` sau khi cả hai cổng lên]: hitclub khoảng 0,61 GiB, go88 khoảng 0,71 GiB.
+  - Gamehost 204–293 MiB; postgres khoảng 220 MiB; các dịch vụ còn lại mỗi cái dưới 85 MiB.
+  - Gamehost khoảng 0,2 vCPU mỗi cổng.
+- Lúc dựng, máy chỉ còn 6,5 GB dùng được, vì có thêm hit-keeper khoảng 0,6 GB; sau khi hai cổng lên còn 7,6 GB. Hai cổng chạm trần vẫn dư khoảng
+  1,9 GB. Lead đồng ý giữ trần.
 
 **Ngân sách ổ** — mỗi cổng, tối đa:
 - image: 0 khi cổng chạy đúng commit của Sunwin (cùng tên image, tag = commit); tới 1 GB khi chạy commit khác (lớp nền .NET dùng chung,
@@ -400,8 +405,9 @@ Hiện vật: mỗi cái một bảng giống/khác, dẫn `file:dòng` ở cả
 **1.4 Live qua relay**: stack cổng là server nhận; nguồn là Sunwin trên cùng máy (chủ chốt "có live đầy đủ").
 - Khoá relay: mỗi cổng một khoá (tên `hitclub`, `go88`). Làn báo lead lúc bắt đầu 1.4; chủ duyệt; lead chạy
   `live-relay-key add <cổng>` trên worker Sunwin. Khoá đi thẳng vào `.env` của cổng trên VPS — không qua chat, log hay repo.
-- URL nguồn: tên miền công khai của Sunwin, như server nhận ở xa (`sunwindreamer`) [SUY: container gọi được IP công khai của chính
-  máy (hairpin NAT); kiểm khi lên]. Không thêm đường mạng nào từ cổng vào stack Sunwin.
+- URL nguồn: tên miền công khai của Sunwin, như server nhận ở xa (`sunwindreamer`). Container gọi được IP công khai của chính máy
+  (hairpin NAT) [ĐO 12/12: từ `hitclub_backend` và `go88_backend`, TCP 443 tới 51.79.193.45 nối được]. Không thêm đường mạng nào từ cổng
+  vào stack Sunwin.
 - Hiện vật: ván Live của cổng có kết quả trùng `game.live_round` của nguồn; worker cổng ở chế độ `Relay`, không mở socket nhà cung cấp
   nào (đếm kết nối ra ngoài của container worker cổng).
 
