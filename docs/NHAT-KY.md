@@ -3,6 +3,29 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-12 — Lead: gộp và deploy bước 1.2 của Hitclub/Go88 (platform-edge, tạo lại caddy); gộp B10
+
+- **Gộp bước 1.2:** `portal/hitgo-stack` gồm `aa9f2070` (vá caddy-selftest), `c6218c6f` (platform-edge + 4 khối Caddyfile + `portal-guard.py` +
+  `relay-role.sh --portal`), `99290735` (`portal.sh`, `tools/vps.sh portal`). Fast-forward, đã push.
+  - Soát: đường deploy của `tools/vps.sh` không đổi; chỉ `caddy` của Sunwin lên `platform-edge`, không alias riêng; 4 khối trỏ
+    `hitclub-door` / `go88-door`; `compose.portal.yml` có `mem_limit` từng container, caddy cổng `ports: !reset []`, edge `external`.
+  - Kiểm: build `--no-incremental` 0/0; Architecture 85/85; `doc_refs` OK; trong WSL `test_relay_role`, `test_prune_run_refs`, `test_portal` OK.
+    Chạy bằng python Windows thì hai bài đầu trả 127, vì bash nhận đường dẫn kiểu Windows: lỗi môi trường, không phải mã.
+- **Deploy:** chủ "duyệt deploy bỏ CI" (12/12). Lệnh `bash tools/vps.sh deploy --without-staging --without-ci` từ main sạch `99290735`, 21:19 VN.
+  - Trước: `platform-caddy-1` chạy từ 2026-10-25, chỉ trên `platform_backend`; chưa có mạng `platform-edge`.
+  - exit 0; game-probe PASS 60; chỉ caddy được tạo lại (`Recreate` → `Healthy`), api, worker, admin, gamehost giữ nguyên; `/opt/platform`
+    HEAD `99290735`; revision `749bd7eb` = commit `99290735`.
+  - Sau: caddy trên `platform-edge` (alias `platform-caddy-1`, `caddy`) và `platform_backend`; `platform-edge` có đúng 1 container.
+  - `varder4.online`, `/health/version`, `admin.`, `livestream.` trả 200. `hitclub.`, `go88.`, `adminhitclub.`, `admingo88.` trả 502 với chứng
+    chỉ hợp lệ (`ssl_verify_result` 0): chưa có cửa.
+  - Log caddy có khoảng 250 dòng "lookup hitclub-door / go88-door … server misbehaving" trong 5 phút: máy quét vào tên miền mới. Hết khi cửa
+    lên.
+- **Gộp B10** (lịch bảo trì, V561): `727c06e2`, fast-forward, đã push. Lead kiểm trước đúng commit đó trên worktree tạm: build 0/0,
+  Architecture 85/85, `Platform.Admin.Tests` 51/51, `MaintenanceWindowTests` 10/10, `LiveMigrationTests` 16/16, GameHost
+  `MaintenanceWordsTests` + `LobbyTickerPumpTests` 7/7, skipped 0. CHƯA deploy. Mốc V561 (20261212110000) nhỏ hơn V570 đã áp: migrator dùng
+  `GetPendingMigrationsAsync`, không có chốt thứ tự.
+- **Cherry-pick** `744ab240` + `ecd9c6ea` của làn cổng (chỉ `docs/cong/KE-HOACH-HITCLUB-GO88.md`) thành `e4306e16` + `0f3061b7`.
+
 ## 2026-12-12 — Lịch bảo trì (B10, V561)
 
 - **Việc:** B10 của kế hoạch nâng vận hành (bản nhẹ chủ đã chốt; chủ "Làm tiếp" 12/12). Thiết kế: `THIET-KE-VONG-DOI-DU-LIEU.md` §23.
