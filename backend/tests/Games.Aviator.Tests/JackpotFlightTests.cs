@@ -12,7 +12,7 @@ public sealed class JackpotFlightTests
         for (var flight = 0; flight < 10_000; flight++)
         {
             var events = SunPhungFlightScript.Of(SunPhungFlightScript.DrawSeed(source), jackpot: true).Events;
-            var feathers = events.Select((e, index) => (e, index)).Where(x => x.e.Kind == FlightEventKind.Feather).ToList();
+            var feathers = events.Select((e, index) => (e, index)).Where(x => x.e.Kind == SunPhungFlightEventKind.Feather).ToList();
             Assert.Equal(SunPhungFlightScript.JackpotFeathers, feathers.Count);
             Assert.All(feathers, x => Assert.InRange(x.index, 1, SunPhungFlightScript.JackpotMoments));
             Assert.True(feathers[^1].e.Ms <= SunPhungFlightScript.JackpotMoments * 2_500L);
@@ -25,9 +25,9 @@ public sealed class JackpotFlightTests
                 Assert.Equal(lane, e.Lane);
                 Assert.InRange(e.Lane + e.Shift, 1, 3);
                 Assert.InRange(e.EventLane, 1, 3);
-                Assert.False(e.Kind is FlightEventKind.Crash or FlightEventKind.CrashAtFeather);
+                Assert.False(e.Kind is SunPhungFlightEventKind.Crash or SunPhungFlightEventKind.CrashAtFeather);
                 Assert.True(i == 0 || e.Ms - events[i - 1].Ms >= 1_000);
-                if (e.Kind == FlightEventKind.Feather)
+                if (e.Kind == SunPhungFlightEventKind.Feather)
                 {
                     Assert.Equal(e.Lane + e.Shift, e.EventLane);
                 }

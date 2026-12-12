@@ -13,7 +13,8 @@ Mục mới nhất ở trên cùng.
   - Bản Sun Phụng (`Games.Aviator/SunPhung/`): `SunPhungRules.Curve` = (0,058; 0,0001), `SunPhungFlightScript` (trước là
     `FlightScript`), `SunPhungJackpotFlight` (trước là `JackpotFlight`).
   - Tên `Classic` để dành cho đời B, chưa có mã.
-  - `FlightEvent` / `FlightEventKind` chuyển vào namespace của bản, giữ tên: đời B không có lông vũ, thiên thạch (hũ của nó theo `mOdd`).
+  - `FlightEvent` / `FlightEventKind` (khung 914) thành `SunPhungFlightEvent` / `SunPhungFlightEventKind`, commit riêng theo soát của
+    lead cổng: API mang tên bản thì kiểu nó trả về cũng mang tên bản. Đời B không có lông vũ, thiên thạch (hũ của nó theo `mOdd`).
 - **Đường cong:**
   - `RateCurve(speedPerSecond, dampingPerSecond)`, mỗi đường cong một bảng. Từ chối lúc dựng nếu bảng quay đầu trước trần, hoặc quá 10
     phút chưa tới trần, vì `MsOf` tìm nhị phân trên bảng không giảm.

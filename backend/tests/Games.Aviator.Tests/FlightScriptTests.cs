@@ -12,8 +12,8 @@ public sealed class FlightScriptTests
         for (var flight = 0; flight < 10_000; flight++)
         {
             var events = SunPhungFlightScript.Of(SunPhungFlightScript.DrawSeed(source)).Events;
-            Assert.Equal(new FlightEvent(0, SunPhungFlightScript.FirstLane, SunPhungFlightScript.FirstLane, FlightEventKind.None, 0), events[0]);
-            Assert.True(events.Count(e => e.Kind == FlightEventKind.Feather) <= SunPhungFlightScript.MostFeathers);
+            Assert.Equal(new SunPhungFlightEvent(0, SunPhungFlightScript.FirstLane, SunPhungFlightScript.FirstLane, SunPhungFlightEventKind.None, 0), events[0]);
+            Assert.True(events.Count(e => e.Kind == SunPhungFlightEventKind.Feather) <= SunPhungFlightScript.MostFeathers);
             var lane = SunPhungFlightScript.FirstLane;
             for (var i = 0; i < events.Count; i++)
             {
@@ -21,10 +21,10 @@ public sealed class FlightScriptTests
                 Assert.Equal(lane, e.Lane);
                 Assert.InRange(e.Lane + e.Shift, 1, 3);
                 Assert.InRange(e.EventLane, 1, 3);
-                Assert.False(e.Kind is FlightEventKind.Crash or FlightEventKind.CrashAtFeather, "A script never holds the crash.");
+                Assert.False(e.Kind is SunPhungFlightEventKind.Crash or SunPhungFlightEventKind.CrashAtFeather, "A script never holds the crash.");
                 Assert.True(i == 0 || e.Ms - events[i - 1].Ms >= 1_000, "The bird needs 0.8 s to change lanes.");
                 Assert.True(e.Ms < SunPhungRules.Curve.FullFlightMs);
-                if (e.Kind == FlightEventKind.Feather)
+                if (e.Kind == SunPhungFlightEventKind.Feather)
                 {
                     Assert.Equal(e.Lane + e.Shift, e.EventLane);
                 }
@@ -54,7 +54,7 @@ public sealed class FlightScriptTests
         foreach (var e in script.Events)
         {
             Assert.Equal(e.Lane + e.Shift, script.LaneAt(e.Ms));
-            Assert.Equal(script.Events.Count(x => x.Ms <= e.Ms && x.Kind == FlightEventKind.Feather), script.FeathersBy(e.Ms));
+            Assert.Equal(script.Events.Count(x => x.Ms <= e.Ms && x.Kind == SunPhungFlightEventKind.Feather), script.FeathersBy(e.Ms));
         }
     }
 
@@ -65,7 +65,7 @@ public sealed class FlightScriptTests
         {
             var script = SunPhungFlightScript.Of(seed);
             var crash = script.CrashAt(12_345);
-            Assert.True(crash.Kind is FlightEventKind.Crash or FlightEventKind.CrashAtFeather);
+            Assert.True(crash.Kind is SunPhungFlightEventKind.Crash or SunPhungFlightEventKind.CrashAtFeather);
             Assert.Equal(script.LaneAt(12_345), crash.Lane);
             Assert.Equal(0, crash.Shift);
         }
@@ -78,7 +78,7 @@ public sealed class FlightScriptTests
     public void Between_gives_each_moment_once()
     {
         var script = SunPhungFlightScript.Of(7);
-        var told = new List<FlightEvent>();
+        var told = new List<SunPhungFlightEvent>();
         long at = -1;
         for (long next = 0; next < SunPhungRules.Curve.FullFlightMs; next += 137)
         {

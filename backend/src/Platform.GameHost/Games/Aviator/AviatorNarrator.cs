@@ -725,7 +725,7 @@ internal sealed partial class AviatorNarrator(
         _ => Stage.Started,
     };
 
-    private static AviatorMoment Wire(FlightEvent moment) => new(moment.Lane, moment.EventLane, (int)moment.Kind, moment.Shift);
+    private static AviatorMoment Wire(SunPhungFlightEvent moment) => new(moment.Lane, moment.EventLane, (int)moment.Kind, moment.Shift);
 
     /// <summary>The round's totals: its bets', and what the virtual table shows beside them.</summary>
     private AviatorTotals Totals(IReadOnlyList<AviatorBetRow> bets)

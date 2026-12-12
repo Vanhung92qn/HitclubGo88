@@ -70,10 +70,10 @@ public sealed class AviatorFramesTests
     {
         Assert.Equal(
             """[5,{"cmd":914,"sid":7,"cL":2,"aL":3,"bId":1,"aM":1.07,"aId":1,"gid":506}]""",
-            Json(AviatorFrames.Flying(7, new AviatorMoment(2, 3, (int)FlightEventKind.Feather, 1), 107)));
+            Json(AviatorFrames.Flying(7, new AviatorMoment(2, 3, (int)SunPhungFlightEventKind.Feather, 1), 107)));
         Assert.Equal(
             """[5,{"cmd":914,"sid":7,"cL":1,"aL":1,"bId":3,"aM":2.5,"aId":0,"gid":506}]""",
-            Json(AviatorFrames.Flying(7, new AviatorMoment(1, 1, (int)FlightEventKind.Crash, 0), 250)));
+            Json(AviatorFrames.Flying(7, new AviatorMoment(1, 1, (int)SunPhungFlightEventKind.Crash, 0), 250)));
     }
 
     [Fact]
@@ -131,7 +131,7 @@ public sealed class AviatorFramesTests
         JsonArray[] frames =
         [
             AviatorFrames.Table(InFlight, Pace),
-            AviatorFrames.Flying(7, new AviatorMoment(2, 3, (int)FlightEventKind.Feather, 1), 107),
+            AviatorFrames.Flying(7, new AviatorMoment(2, 3, (int)SunPhungFlightEventKind.Feather, 1), 107),
             AviatorFrames.CashedOut(9, "An", 1, 150, 7_500, 102_500),
             AviatorFrames.OtherCashedOut(210, 21_000),
             AviatorFrames.History(12, [new AviatorHistoryLine(5, 250, 0, -1_000)]),
