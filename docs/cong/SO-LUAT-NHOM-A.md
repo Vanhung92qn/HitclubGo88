@@ -6,7 +6,7 @@ Ngày: 2026-12-13 · Trạng thái: HIỆN HÀNH — so luật từng game nhóm
 
 Mục lục: 1 Tóm tắt · 2 Tài Xỉu (100) · 3 Tài Xỉu MD5 (101) · 4 Mini Poker (199) · 5 Kim Cương (202) · 6 Trên Dưới (206) ·
 7 Việc nối dây (ngoài làn này) · 8 Câu hỏi cho chủ dự án · 9 Các game chưa so · 10 Tiến Lên Đếm Lá (1) ·
-11 Tiến Lên Miền Nam (11) · 12 Sâm Lốc (2)
+11 Tiến Lên Miền Nam (11) · 12 Sâm Lốc (2) · 13 Mậu Binh (4)
 
 Nhãn của từng khẳng định:
 - **[MÃ]** — đọc mã client hoặc mã của ta, kèm `file:dòng`;
@@ -33,6 +33,7 @@ Nhãn của từng khẳng định:
 | 206 | Trên Dưới | **KHỚP** | — | — |
 | 1 | Tiến Lên Đếm Lá | **KHÁC** — đếm lá như Sunwin, nhưng hàng phạt nặng (14 / 14 / 18), 11 loại ăn trắng cho mọi ván, chặt chồng dồn cho người chặt cuối | Bản `Games.TienLen/HeavyBombs/`; mức giữ 112 lá đã chứng minh | Nối dây (§7): mức giữ và quyết toán cùng một luật của bàn |
 | 2 | Sâm Lốc | **KHÁC** — có đôi thông; đôi 2 không bị chặt; không có hai tứ quý; heo và tứ quý còn trên tay tính khác | — (đang chờ duyệt plan và câu trả lời) | Bản mới của họ `SamLoc`, hai bước (§12.3); câu hỏi A6–A10 (§8) |
+| 4 | Mậu Binh | **KHÁC** — bảng thưởng chi của Go88 (6 / 4 / 8 / 16 / 10 / 20); bộ chấm chi riêng của client; sập và lủng tính theo "tổng số chi đã thua" | — | Bản mới của họ `MauBinh` (§13.2); câu hỏi A11, A12 (§8) |
 | 11 | Tiến Lên Miền Nam | **KHÁC** — đánh tới khi đủ hạng; tiền theo hạng, tính bằng bội số cược (đơn vị nửa cược); cóng bị loại ngay; 4 đôi thông không mở vòng | Bản `Games.TienLen/StakeMultiples/`; thuật toán thứ hai của họ: ván `RoundEnding.AllPlaced`, quyết toán `PlaceSettlement`; mức giữ 16 cược đã chứng minh | Nối dây (§7): ván đánh tiếp sau người về, khung bỏ lượt cho ghế cóng; một câu hỏi (§8) |
 
 ## 2. Tài Xỉu (gid 100)
@@ -325,6 +326,8 @@ Ghi để lead cổng chia việc. Làn này không đụng GameHost, Api, sổ 
 | A8 | Sâm Lốc 2 | Hàng chặt hàng có tiền không (tứ quý chặt ba đôi thông, bốn đôi thông chặt tứ quý, tứ quý lớn đè tứ quý vừa chặt heo)? Chặt chồng trả ai? | §12.2: ảnh chỉ có "Tứ Quý chặt 2: Thua 10"; client có khung hoàn tiền `rfu` | Đề xuất như Đếm Lá chủ đã chốt: giá chặt = giá thối (heo 10, tứ quý theo A7, đôi thông 0 vì ảnh không tính thối đôi thông); chuỗi trả người chặt cuối ("A không hoàn"); không gửi `rfu`. Cách khác: như Sunwin S8, chỉ chặt heo có tiền |
 | A9 | Sâm Lốc 2 | Báo 1: ai bị phạt, bao nhiêu? Ảnh Go88: "những người còn lại không ra lá bài lớn nhất mình có … sẽ bị phạt, đền tiền cho những người chơi khác", không ghi số | §12.2; ảnh Sunwin: người giữ cửa "bị bắt đền 15 lá" | Đề xuất: giữ như Sunwin S7 (chỉ người giữ cửa, hai trường hợp, 15 × số người thua). Cách khác: "đền làng": người để lọt trả thay toàn bộ tiền thua của những người thua |
 | A10 | Sâm Lốc 2 | Đôi thông có được chứa đôi 2 không (K-K-A-A-2-2)? Client nhận khi mở vòng nhưng không bao giờ gợi ý để đè | §12.1 | Đề xuất: không, như Tiến Lên |
+| A11 | Mậu Binh 4 | Sập hầm / sập làng: phạt thêm 1 / 2 lần **tổng số chi đã thua**, kể cả thưởng chi (ảnh), hay cố định +3 / +6 như số đo cũ và bản Sunwin? Ví dụ: A thắng cả ba chi trước B, chi giữa của A là thùng phá sảnh (20). Theo ảnh, B thua 22 chi + sập hầm 22; cố định thì 22 + 3 | §13.1: ảnh; số đo cũ chỉ có ván không thưởng (tổng = 3) | Đề xuất: theo ảnh. Mức giữ lên 432 × cược ở bàn 4 (thay 300 ×) |
+| A12 | Mậu Binh 4 | Binh lủng "Mỗi chi thua đền x2": nhà kia có chi được thưởng thì nhân đôi cả thưởng (vd. thua chi giữa gặp thùng phá sảnh = 40), hay cố định 6 chi cho mỗi nhà như Sunwin? | §13.1 | Đề xuất: theo ảnh, nhân đôi đúng số chi mỗi chi thua (kể cả thưởng) |
 
 Đã trả lời (chi tiết ở mục của từng game):
 
@@ -361,7 +364,8 @@ Các game nhóm A còn lại, so theo từng đợt đã được lead duyệt:
     - Bước 2 xong 2026-12-13: `HeavyBombs` (gid 1), §10.
     - Bước 3 xong 2026-12-13: `StakeMultiples` (gid 11, Miền Nam), §11.
   - Sâm 2: đã so, §12. Bản mới, chờ lead duyệt plan và chủ trả lời A6–A10.
-  - Tiếp theo: Mậu Binh 4 (so trong lúc chờ).
+  - Mậu Binh 4: đã so, §13. Bản mới; câu A11, A12.
+  - Tiếp theo: Sâm bước 1 (lead duyệt plan 2026-12-13), rồi so Liêng 5.
 - **Đợt 3**, game nhà cái: Bầu Cua 14, Bầu Cua Bonus 97, Xóc Đĩa 9, Sicbo 12. Sicbo 12 phải kiểm trên CẢ HAI client, ghi "chờ
   chủ quyết".
 - **Đợt 4**: Thần Tài 204, Aviator 221, Lô Đề 1005, Keno 129873, Xì Dách 7994, Blackjack 10. Blackjack 10 phải kiểm trên cả
@@ -794,3 +798,40 @@ Tiến Lên, chia hai bước (plan gửi lead cổng, chờ duyệt):
 2. Bản Go88: đôi thông, bảng chặt của client, tiền theo các câu A6–A9; chứng minh lại mức giữ; test tính chất; đột biến ở chỗ tiền.
 
 Nợ nối dây (ghi vào §7 khi làm): não bot Sâm (`BaselineBrain`, `ExpertBrain`, `SightSearch`) đang gắn luật Sunwin; dây `rfu`, dấu `lt`.
+
+## 13. Mậu Binh (gid 4) — KHÁC: cần một bản mới
+
+Nguồn:
+- **Client**: bundle `maubinh` (`subgames/maubinh/scripts/T598/`); bộ chấm chi và nhận Mậu Binh dùng chung ở `scripts/T071/MauBinhCheckCard.ts`;
+  ảnh `Help/luatCHoiMauBinh.png`, `Help/luatCHoiMauBinh2.png`.
+- **Hitclub**: hai ảnh trùng từng byte; `MauBinhCheckCard` giống hệt. `MauBinhController.ts` chỉ khác cách dịch ngược một câu gán
+  (`:1319-1321`), cùng nghĩa [ĐO].
+- **Bản Sunwin**: họ `Games.MauBinh`, luật L1–L8 ([`../THIET-KE-MAU-BINH.md`](../THIET-KE-MAU-BINH.md) §2). Bộ chấm chi là bản chép
+  từng nhánh của client Sunwin (`ClientRules.cs`), đã đối chứng bằng `tools/maubinh-diff`.
+- **Bắt gói Mậu Binh Go88 của hệ cũ**: `_ke-thua/tai-lieu-cu/GO88-MAUBINH-HOP-DONG.md` §5. L2, L3, L7 của bản Sunwin đã lấy từ đây.
+
+### 13.1 So với Sunwin
+
+| Điều | Hitclub/Go88: ảnh, nguyên văn (trừ chỗ ghi khác) | Sunwin (L#) | Kết luận |
+|---|---|---|---|
+| Số người, chia chi | "so với 3 người chơi còn lại"; "5 lá bài chi đầu (1,Dưới), 5 lá cho chi giữa (2) và 3 lá còn lại là chi cuối (3,Trên)" | Bàn 4 ghế, chi 5 / 5 / 3 | KHỚP |
+| Thứ tự bộ | Mậu thầu < Đôi < Thú < Xám < Sảnh < Thùng < Cù lũ < Tứ quý < Thùng phá sảnh; "Sảnh bắt đầu từ quân A là sảnh nhỏ nhất, sảnh kết thúc bởi quân A là sảnh lớn nhất" | Như vậy | KHỚP theo chữ |
+| Bộ chấm chi của client | `MauBinhCheckCard.ts:81-234`; nhãn chi đọc từ đây (`MauBinhController.ts:1348-1349`) | `ClientRules.cs` (chép client Sunwin) | **Chưa kiểm**: văn bản khác (vd. `checkThung` trả `340 + e[0].N`, Sunwin lấy lá thứ năm; `checkTPS` gọi `checkSanh` trên mảng chưa sắp). Phải chạy máy đối chứng trên mọi chi 5 lá và 3 lá trước khi kết luận |
+| Đơn vị | "Mỗi chi là một lần tiền cược." | 1 chi = 1 cược | KHỚP |
+| **Thưởng chi** | "Xám chi cuối: 6 chi. Cù Lũ chi giữa: 4 chi. Tứ Quý chi đầu: 8 chi. Tứ Quý chi giữa: 16 chi. Thùng Phá Sảnh chi giữa: 20 chi. Thùng Phá Sảnh chi đầu: 10 chi." Bắt gói cũ đo được Cù lũ chi giữa = 4 | L1, bảng của client Sunwin: Xám chi 3 = 3, Cù lũ chi 2 = 2, Tứ quý chi 2 = 7, TPS chi 2 = 9, Tứ quý chi 1 = 4, TPS chi 1 = 5 | **KHÁC** |
+| Mậu Binh (ăn trắng) | "6 Đôi: 8 chi. 3 Sảnh: 8 chi. 3 Thùng: 8 chi. 5 Đôi 1 Xám: 10 chi. Đồng Hoa: 30 chi. Sảnh Rồng: 50 chi. Sảnh Rồng Đồng Hoa: 100 chi." Client nhận theo `getMarkMauBinh` (`MauBinhCheckCard.ts:393-482`); như Sunwin, nó không bao giờ tự nhận Sảnh Rồng Đồng Hoa (`:423-425`) | L3: cùng bảng (lấy từ client Go88) | KHỚP theo bảng. Cách nhận từng loại thuộc máy đối chứng ở dòng "Bộ chấm chi" |
+| **Sập hầm, sập làng** | "Sập Hầm: Bị phạt thêm 1 lần tổng số chi đã thua cho nhà thắng sập hầm." "Sập Làng: Bị phạt thêm 2 lần tổng số chi đã thua cho nhà thắng sập làng." | L2: cố định +3 và +6 mỗi nhà, cộng dồn. Số đo cũ chỉ có ván không có thưởng chi, nơi "tổng số chi đã thua" = 3 | **KHÁC theo chữ** khi có thưởng chi (§8 A11) |
+| **Binh lủng** | "Binh lủng: Mỗi chi thua đền x2." | L4: cố định 6 chi cho mỗi nhà so chi | **KHÁC theo chữ** khi nhà kia có thưởng chi (§8 A12) |
+| Phế | Client không ghi. Bắt gói cũ: 2% trên tiền thắng, 7/7 mẫu | L7: 2% | KHỚP |
+| Mức giữ | — | (số ghế − 1) × 100 cược: một nhà mất tối đa 100 chi cho một nhà khác | Theo A11. Nếu sập nhân theo "tổng số chi đã thua", đường chi tối đa là TPS chi đầu 10 + TPS chi giữa 20 + Xám chi cuối 6 = 36, cộng sập hầm 36 và sập làng 72 = 144 > 100 ⇒ giữ 432 × cược ở bàn 4. Nếu cố định thì 36 + 3 + 6 = 45, vẫn giữ 300 × |
+
+### 13.2 Việc phải làm
+
+Mậu Binh Go88 là một **bản mới** của họ `MauBinh`: bảng thưởng chi khác, bộ chấm chi là của client Go88, có thể khác cả cách tính sập
+và lủng. Mã hiện ở tầng họ (một bản); bản thứ hai đến thì tách ngay (`CLAUDE.md` §2). Dự kiến hai bước như Tiến Lên và Sâm (plan
+gửi lead cổng sau khi xong Sâm):
+1. Tách luật Sunwin thành một bản, bản ghi vàng sinh trước khi sửa mã.
+2. Bản Go88:
+   - máy đối chứng chạy bộ chấm chi của client Go88 trên mọi chi;
+   - bảng thưởng của ảnh; sập và lủng theo A11, A12;
+   - chứng minh lại mức giữ.
