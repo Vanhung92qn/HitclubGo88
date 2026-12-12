@@ -3,6 +3,22 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-12 — Cổng Hitclub + Go88: đổi admin theo lời chủ (`hitclub`, `go88`)
+
+- **Yêu cầu:** chủ muốn tài khoản admin dễ nhớ hơn: `hitclub` cho cổng hitclub, `go88` cho cổng go88. Mật khẩu do chủ chọn, không ghi ở đây.
+- **Cách làm** (15:00–15:02 UTC). Mã không có lệnh đổi tên hay đổi mật khẩu admin, chỉ có lệnh tạo `--bootstrap-admin`
+  (`AdminBootstrap.cs:36`, `BackofficeAuth.cs:416`). Vì vậy:
+  - Tạo admin mới bằng chính lệnh đó. Mật khẩu đi qua stdin của `docker exec -i`. Dòng `otpauth://` đi thẳng từ stdout của ssh vào một tệp trên
+    máy dự án, ngoài mọi cây git. TOTP là khoá mới, chủ quét lại.
+  - Khoá admin cũ, không xoá (giữ vết audit): `UPDATE backoffice.admin_user SET status = 2 WHERE username = 'admin<cổng>' AND status = 1` bằng
+    `platform_owner`. Phiên cũ chết ở lượt kế, vì mỗi lượt kiểm `status = 1` (`BackofficeAuth.cs:245`).
+  - Lệnh tạo chỉ đòi mật khẩu không rỗng (`BackofficeAuth.cs:424`), nên mật khẩu ngắn được nhận. Đăng nhập vẫn cần mã TOTP.
+- **Hiện vật:**
+  - Mỗi lệnh tạo exit 0, stdout 2 dòng: 1 dòng otpauth, 1 dòng log JSON.
+  - Mỗi cổng `UPDATE 1`. DB sau đó: id 1 `admin<cổng>` status 2, id 2 `<cổng>` status 1, cả hai `superadmin`.
+  - Tệp cho chủ: 1 dòng otpauth, nhãn `Platform Admin:<cổng>`, 0 dòng chứa mật khẩu.
+- **Chưa thử:** đăng nhập bằng tài khoản mới. Chủ tự thử trên web.
+
 ## 2026-12-12 — Cổng Hitclub + Go88 bước 1.4: Live qua relay từ Sunwin (lead cấp khoá, làn deploy lại hai cổng)
 
 - **Duyệt:** chủ "Oke duyệt" (12/12) cho việc cấp khoá relay Live hitclub và go88 trên worker Sunwin. Đây là một lần ghi vào DB Sunwin: một dòng
