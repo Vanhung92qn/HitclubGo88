@@ -35,6 +35,7 @@ Mã nguồn dẫn tài liệu theo địa chỉ: tên tệp (`THIET-KE-P6.md`), 
 |---|---|
 | Hợp đồng dây client của một game | `HOP-DONG-<GAME>.md` ở `docs/`; dây khác hẳn của một cổng khác: `cong/<cổng>/` |
 | Thiết kế server, plan của một game hay một mục | `THIET-KE-<TÊN>.md` |
+| Kế hoạch nhiều pha (cả nền tảng, một nhóm cổng) | `KE-HOACH-<TÊN>.md`: `KE-HOACH-NEN-TANG.md`, `cong/KE-HOACH-HITCLUB-GO88.md` |
 | Hướng dẫn chủ dự án thử | `huong-dan-thu/HUONG-DAN-THU-<TÊN>.md` |
 | Phần riêng một cổng | `cong/<cổng>/` (khuôn ở `cong/README.md`) |
 | Biên bản soát một pha | `soat/pN/` |

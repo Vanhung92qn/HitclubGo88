@@ -30,6 +30,7 @@ của game đang làm (mục 3) → `NHAT-KY.md` (việc đã làm) · `VAN-HANH
 | [`HUONG-DAN-DEPLOY.md`](HUONG-DAN-DEPLOY.md) | Dựng và chạy hệ thống trên một VPS mới |
 | [`VA-CLIENT.md`](VA-CLIENT.md) | Nhật ký vá client của cổng Sunwin |
 | [`cong/README.md`](cong/README.md) | Nhiều cổng: cổng là gì, các cổng, họ client, khuôn tài liệu khi thêm một cổng |
+| [`cong/KE-HOACH-HITCLUB-GO88.md`](cong/KE-HOACH-HITCLUB-GO88.md) | Kế hoạch dựng hai cổng Hitclub và Go88: hai client đo được gì, kiến trúc ba tầng, các pha, câu hỏi cho chủ dự án |
 
 ### 2.2 Giao thức client dùng chung (cổng Sunwin)
 

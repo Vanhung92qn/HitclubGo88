@@ -20,8 +20,8 @@ Chủ dự án chốt 2026-12-12: **chung mã nguồn, chạy riêng từng cổ
 | Cổng | Client (nguồn) | Họ client | Vai trò |
 |---|---|---|---|
 | Sunwin | `Client/` — repo git riêng | A | Cổng đầu tiên, production. Tài liệu: [`sunwin/README.md`](sunwin/README.md) |
-| Hitclub | `H:\out\hitclub_PROJECT` | B | Giai đoạn 1, cùng Go88 |
-| Go88 | `H:\out\go88_moi_PROJECT` | B | Giai đoạn 1, cùng Hitclub |
+| Hitclub | `H:\out\hitclub_PROJECT` | B | Giai đoạn 1, cùng Go88 — kế hoạch: [`KE-HOACH-HITCLUB-GO88.md`](KE-HOACH-HITCLUB-GO88.md) |
+| Go88 | `H:\out\go88_moi_PROJECT` | B | Giai đoạn 1, cùng Hitclub — cùng kế hoạch |
 | 789Club | `H:\out\club789_PROJECT` | A (gần Sunwin) | Sau |
 | Rikvip · Haywin | `H:\out\rikvip_PROJECT` · `H:\out\haywin_PROJECT` | B (cùng một nhà, khác giao diện) | Sau |
 | iWin | `H:\out\iwin_PROJECT` | B | Sau |
@@ -31,12 +31,19 @@ Cổng đổi vai trò (bắt đầu làm, lên production) ⇒ sửa bảng nà
 
 ## 3. Họ client "Simms" — đời A, đời B
 
-Mọi client đã đo đều là phương ngữ của cùng một nền tảng nhà cung cấp, "Simms": WebSocket thô, phong bì mảng
-`[type, zone, …]`, khung đăng nhập `[1,"Simms","","",{agentId,accessToken,…}]`, khung trong phòng `[5,"Simms",roomId,{cmd,…}]`;
-cạnh đó là các lối socket riêng (cc30/Mitek qua socket.io, "gf" của Bắn Cá, C5 của game Live).
+Mọi client đã đo đều là phương ngữ của cùng một nền tảng nhà cung cấp, "Simms". Điểm chung:
+- WebSocket thô;
+- phong bì mảng `[type, zone, …]`, với khung đăng nhập `[1,"Simms","","",{…}]` và khung trong phòng `[5,"Simms",roomId,{cmd,…}]`;
+- các lối socket riêng: cc30/Mitek qua socket.io, "gf" của Bắn Cá, C5 của game Live.
+
+Nội dung khung đăng nhập khác theo đời:
+- Sunwin gửi `{info,signature,pid,subi:true}` (`../HOP-DONG-DANG-NHAP.md` §4.2).
+- Hitclub và Go88 gửi `{agentId:"1",accessToken,reconnect:false}` (Go88: `assets/scripts/T592/LoadingScene.ts:616-620`).
 
 - **Đời A** — MessagePack (mặc định) và JSON; Cocos Creator 3.6.3. Sunwin, 789Club.
-- **Đời B** — JSON; lớp `WSHandlerBase` / `WSCardGameHandle` / `WSMiniGamesHandle`. Hitclub, Go88, Rikvip, Haywin, iWin.
+- **Đời B** — JSON; lớp `WSHandlerBase` / `WSCardGameHandle` / `WSMiniGamesHandle`. Hitclub, Go88, Rikvip, Haywin, iWin. Hitclub và
+  Go88 là Cocos Creator 2.4.15, dựng lại từ bản 2.1.3. Engine của Rikvip, Haywin, iWin chưa đo. So sánh chi tiết:
+  [`KE-HOACH-HITCLUB-GO88.md`](KE-HOACH-HITCLUB-GO88.md) §2.
 
 Cùng họ không có nghĩa cùng dây: tên ô, mã lệnh và gid là của **từng** client — lấy từ mã client đó, dẫn `file:dòng`
 (`CLAUDE.md` §5, §9). Sẵn có để tham khảo: hợp đồng giao thức Go88 của hệ cũ, lập từ bắt gói thật tháng 09/2026, mỗi khẳng định
