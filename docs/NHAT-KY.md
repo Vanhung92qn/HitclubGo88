@@ -3,6 +3,33 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Cổng Hitclub + Go88: profile tạm mang `popupFAQRemoteConfig: {}` (nhánh `portal/hitgo-stack`)
+
+- **Việc:**
+  - Làn Client đời B đo trên bản build Hitclub d647d3f42 (Go88 cùng mã): profile thiếu `popupFAQRemoteConfig` thì MỌI nút trợ giúp
+    ném TypeError ngay dòng đầu, kể cả các game đã lên dây.
+  - Lý do: `GameConfigManager` để khoá này mặc định null. `CommonPrefabsManager.showPopupHelpImage` và `showPopupFAQRemote` đọc
+    `popupFAQRemoteConfig[…]` thẳng từ đó.
+  - Profile tạm ở cửa cổng (mục "cửa cổng phát profile tạm" bên dưới) thiếu khoá này ⇒ thêm `"popupFAQRemoteConfig": {}`.
+- **Tệp:** `deploy/portal/Caddyfile`, khối `@profile`: một khoá trong JSON, hai dòng comment.
+- **Sau khi sửa**, theo số đo của làn client với `{}`:
+  - game có prefab trợ giúp dựng được popup (đối chứng: Liêng dựng `PopupHelpLieng`);
+  - FAQ từ xa (TX, MD5, Trên Dưới màn dọc, Kim Cương, nút MD5 và nút hũ của Xóc Đĩa) báo "Không thể kết nối đến máy chủ. Xin Thử lại!",
+    không ném lỗi;
+  - 🔴 **nút trợ giúp Xóc Đĩa 9 vẫn hỏng**. Không có mục `xocDia` thì client rơi xuống prefab `Help/PopupHelpXocDia`. Bản gốc cũng không có
+    prefab này: trợ giúp Xóc Đĩa vốn là FAQ từ xa, ảnh trên CDN của chủ cũ. Callback kiểm `null === o` mà nhận undefined ⇒ TypeError.
+    Phải chọn nội dung: A ảnh FAQ cùng origin, B dùng trợ giúp Xóc Đĩa Live có sẵn, hoặc C prefab mới. Người chơi thấy khác ⇒ hỏi chủ,
+    gộp vào câu A17.
+- **Kiểm** (Caddy local, image `caddy:2`):
+  - `caddy validate` OK;
+  - chạy cửa thật rồi gọi `/8go88`, `/8go88demo`, `/ahit`, `/ahitdemo`: cả bốn trả 200, `application/json; charset=utf-8`, có tiêu đề CSP;
+  - bốn thân `json.loads` được, không BOM, host thay đúng, `popupFAQRemoteConfig == {}` là object (đếm 4/4 thân đã kiểm);
+  - Caddyfile vẫn LF, không BOM.
+- **Cạm bẫy:**
+  - Commit này chỉ đổi Caddyfile của cửa nên không đổi thẻ image. Lần deploy cổng tới vẫn dựng image mới vì V571 (1e34358d) đi cùng.
+  - Profile thật của REST 2.1 (làn Phương ngữ) cũng phải mang khoá này là object, tối thiểu `{}`, có test đầu–cuối trên `/8go88` và
+    `/ahit`. Câu "nút FAQ báo Không thể kết nối…" trong tài liệu so luật và hợp đồng Trên Dưới chỉ đúng khi khoá có mặt.
+
 ## 2026-12-13 — Cổng Hitclub + Go88, Pha 3 đợt 1, bước 1 phần A: Kim Cương AnyTwo dưới mã chuẩn 2202 (nhánh `portal/hitgo-stack`)
 
 - **Việc:** máy Kim Cương bản Hitclub/Go88 chạy được dưới mã chuẩn 2202 (lead cấp, `docs/cong/README.md` §5). Chưa nối dây đời B:

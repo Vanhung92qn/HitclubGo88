@@ -45,6 +45,8 @@ http://:8080 {
 	# here); the demo overlay adds "demo". The keys are the ones the client lane served in Preview; the URLs only hold places on this
 	# origin, with nothing behind them yet: at the login screen the client opens no socket and only POSTs auth_url, whose failure it
 	# drops without a word. Pha 2.1 replaces this block with a proxy to the api, which then serves the profile.
+	# popupFAQRemoteConfig is an object, empty while no remote FAQ is served: without the key every help button of the client throws on
+	# its first line (CommonPrefabsManager.showPopupHelpImage and showPopupFAQRemote read popupFAQRemoteConfig[...] off a null).
 	@profile path /8go88 /8go88demo /ahit /ahitdemo
 	handle @profile {
 		header Content-Type "application/json; charset=utf-8"
@@ -62,6 +64,7 @@ http://:8080 {
 			 },
 			 "pay": {"urls": {"postSafeLoad": "https://{$PLATFORM_SITE_HOST}/api/pay/safe-load"}},
 			 "isEnableRecaptcha": 0,
+			 "popupFAQRemoteConfig": {},
 			 "profileSource": "portal-door-temporary"
 			}
 			JSON 200
