@@ -3,8 +3,9 @@
 # brought to this checkout, or shown. Runs on the VPS as `deploy`, in the portal's own checkout ($HOME/portals/<portal>/repo), from
 # tools/vps.sh portal <portal> init|deploy|ps.
 #   init    the portal's directory ($HOME/portals/<portal>): its .env — the portal, its game site's host, its client store, and secrets made
-#           here for this stack alone (mode 600, never printed) — and its client store, with a placeholder page as its release. Makes only
-#           what is missing: an existing .env is never rewritten.
+#           here for this stack alone (mode 600, never printed) — and its client store (objects/, releases/, manifests/, incoming/ for
+#           tools/client_release.py --portal), with a placeholder page as its release until the first. Makes only what is missing: an
+#           existing .env is never rewritten.
 #   deploy  the stack to this checkout, as production's deploy.sh brings Sunwin's (deploy/scripts/rollout.sh): what Compose renders is
 #           checked first, with Sunwin's side of platform-edge (deploy/scripts/portal-guard.py), then the images, the migrator alone, the
 #           services, the gamehost's colours, the revision and the games (game-probe.sh).
@@ -97,6 +98,14 @@ if [ "$action" = init ]; then
       echo "portal.sh: wrote $env_file (mode 600; its secrets were made here and are not printed)"
     fi
   )
+  # The client store's own directories, as tools/client_release.py --portal publishes into them (Sunwin's are made by
+  # client-store-init.sh): made when missing, so an init run again completes a store an earlier init made.
+  for part in objects releases manifests incoming; do
+    if [ ! -d "$client/$part" ]; then
+      (umask 022 && mkdir -p "$client/$part")
+      echo "portal.sh: made the client store's $part/"
+    fi
+  done
   if [ ! -e "$client/current" ]; then
     (
       umask 022

@@ -26,6 +26,7 @@ import client_release as cr  # noqa: E402
 
 REPOSITORY = pathlib.Path(__file__).resolve().parent.parent
 CADDYFILE = REPOSITORY / "deploy" / "caddy" / "Caddyfile"
+PORTAL_CADDYFILE = REPOSITORY / "deploy" / "portal" / "Caddyfile"
 DEPLOY_CLIENT = REPOSITORY / "deploy" / "client"
 REAL_BUILD = pathlib.Path(cr.DEFAULT_BUILD)
 CLIENT_FIXTURE = pathlib.Path("C:/SourceCode/Client/_TAI_LIEU/mock/tro_choi_san_co.json")
@@ -188,6 +189,15 @@ class CaddyAgreementTests(TempDir):
         hashed = re.compile(self.caddy_regex("hashed"))
         for path in (cr.WEB_CONFIG_PATH, cr.BUNDLE_CONFIG_PATH, cr.DEFAULT_BANNER_PATH, "index.html", "endpoints.json"):
             self.assertIsNone(hashed.search("/" + path), path)
+
+    def test_the_portal_door_caches_no_release_file_so_portal_mode_keeps_no_immutable_paths(self):
+        # A portal's release passes immutable=None (server_main): no guard on paths, because its door serves every file "no-cache".
+        # A door that cached a file for good would need that guard back (Sunwin's CADDY_HASHED_RE and immutable-paths.json).
+        text = PORTAL_CADDYFILE.read_text(encoding="utf-8")
+        cache_lines = [line.split(None, 2) for line in text.splitlines() if "Cache-Control" in line]
+        self.assertEqual([["header", "Cache-Control", '"no-cache"']], cache_lines)  # the release's one cache header: it was read
+        self.assertNotIn("immutable", text.lower())
+        self.assertNotIn("max-age", text.lower().replace('strict-transport-security "max-age=31536000"', ""))
 
 
 class WebConfigTests(unittest.TestCase):
@@ -903,6 +913,354 @@ class StoreTests(TempDir):
         worker.join(30)
         self.assertTrue(done.is_set())
         self.assertEqual(b"unstaged", self.served("index.html"))
+
+
+# ------------------------------------------------------------------------------------------------ a portal's client
+
+def make_portal_build(root, extra=None, drop=()):
+    """A miniature Cocos Creator 2.4 web-mobile build with md5Cache, laid out like Go88's b24d (main.78299.js, src/settings.85282.js…)."""
+    files = {
+        "index.html": '<!doctype html><script src="src/settings.85282.js"></script><script src="main.78299.js"></script>',
+        "main.78299.js": "window.boot = function () {};",
+        "cocos2d-js-min.9479f.js": "/* engine */",
+        "style-mobile.0419e.css": "body {}",
+        "src/settings.85282.js": "window._CCSettings = {};",
+        "assets/main/config.de2fe.json": "{}",
+        "assets/main/index.de2fe.js": "// main bundle",
+        "assets/internal/config.d0832.json": "{}",
+        "assets/internal/index.d0832.js": "// internal bundle",
+        "assets/main/import/0f/0fb6bc546.f22e0.json": "[1]",
+        "fonts/SVN-Franko.ttf": b"\x00\x01",
+        "app-config.json": '{"IS_DECODE": false}',
+    }
+    files.update(extra or {})
+    for path, data in files.items():
+        if path not in drop:
+            write(os.path.join(root, *path.split("/")), data)
+
+
+def describe_portal_build(build, beside, portal="hitclub", table=None, **overrides):
+    """What the client lane hands over beside the build: its sha256 table, as `sha256sum -b` writes it from the build directory, and
+    build-info.json naming the portal, the commit, a clean tree and the table's sha256. Returns (build-info path, table path)."""
+    if table is None:
+        table = "".join("%s *./%s\n" % (cr.sha256_file(os.path.join(build, *path.split("/"))), path)
+                        for path in cr.scan_build(build)).encode("utf-8")
+    table_path = os.path.join(beside, "sha256.txt")
+    write(table_path, table)
+    info = {"portal": portal, "commit": "a" * 40, "dirty": False, "editor": "Cocos Creator 2.4.15",
+            "sha256Table": hashlib.sha256(table).hexdigest()}
+    info.update(overrides)
+    info_path = os.path.join(beside, "build-info.json")
+    write(info_path, json.dumps(info))
+    return info_path, table_path
+
+
+class PortalReleaseTests(TempDir):
+    """A portal's release is the build as the client lane made and tested it, file for file — nothing generated."""
+
+    def setUp(self):
+        super().setUp()
+        self.build_dir = os.path.join(self.tmp, "build", "web-mobile")
+        self.beside = os.path.join(self.tmp, "build")
+
+    def made(self, **kwargs):
+        shutil.rmtree(self.build_dir, ignore_errors=True)
+        make_portal_build(self.build_dir, **kwargs)
+
+    def release(self, portal="hitclub"):
+        info, table = os.path.join(self.beside, "build-info.json"), os.path.join(self.beside, "sha256.txt")
+        return cr.build_portal_release(self.build_dir, info, table, portal)
+
+    def test_a_portal_release_is_the_build_file_for_file_and_its_build_info(self):
+        self.made()
+        describe_portal_build(self.build_dir, self.beside)
+        release = self.release()
+        self.assertEqual(cr.scan_build(self.build_dir), [path for path, _, _ in release.entries])
+        manifest = json.loads(release.manifest)
+        self.assertEqual("hitclub", manifest["buildInfo"]["portal"])
+        self.assertEqual("Cocos Creator 2.4.15", manifest["buildInfo"]["editor"])
+        for path in (cr.WEB_CONFIG_PATH, cr.BUNDLE_CONFIG_PATH, cr.DEFAULT_BANNER_PATH):
+            self.assertNotIn(path, manifest["files"])
+        self.assertEqual(release.id, self.release().id)
+
+    def test_a_file_changed_after_the_table_was_made_is_refused(self):
+        self.made()
+        describe_portal_build(self.build_dir, self.beside)
+        write(os.path.join(self.build_dir, "main.78299.js"), "window.boot = function () { changed(); };")
+        with self.assertRaisesRegex(cr.ReleaseError, r"1 file\(s\) differ from the sha256 table.*main\.78299\.js"):
+            self.release()
+
+    def test_a_file_the_table_does_not_list_or_one_it_lists_that_is_gone_is_refused(self):
+        self.made()
+        describe_portal_build(self.build_dir, self.beside)
+        write(os.path.join(self.build_dir, "extra.js"), "added after the table")
+        with self.assertRaisesRegex(cr.ReleaseError, r"1 file\(s\) the table does not list \(extra\.js\)"):
+            self.release()
+        os.remove(os.path.join(self.build_dir, "extra.js"))
+        os.remove(os.path.join(self.build_dir, "fonts", "SVN-Franko.ttf"))
+        with self.assertRaisesRegex(cr.ReleaseError, r"1 it lists that are missing \(fonts/SVN-Franko\.ttf\)"):
+            self.release()
+
+    def test_build_info_must_name_the_portal_the_commit_a_clean_tree_and_the_table(self):
+        self.made()
+        for overrides, message in (({"portal": "go88"}, "portal must be 'hitclub'"),
+                                   ({"commit": "943b859c0"}, "commit must be the client commit built"),
+                                   ({"dirty": True}, "dirty must be false"),
+                                   ({"dirty": None}, "dirty must be false"),
+                                   ({"sha256Table": "0" * 64}, "sha256Table must be the sha256 of the table given")):
+            describe_portal_build(self.build_dir, self.beside, **overrides)
+            with self.assertRaisesRegex(cr.ReleaseError, message):
+                self.release()
+        describe_portal_build(self.build_dir, self.beside)
+        with self.assertRaisesRegex(cr.ReleaseError, "portal must be 'go88'"):
+            self.release("go88")
+
+    def test_the_table_and_build_info_lie_beside_the_build_not_in_it(self):
+        self.made()
+        info, table = describe_portal_build(self.build_dir, self.build_dir)
+        with self.assertRaisesRegex(cr.ReleaseError, "lies in the build"):
+            cr.build_portal_release(self.build_dir, info, table, "hitclub")
+        os.remove(info)
+        os.remove(table)
+        info, _ = describe_portal_build(self.build_dir, self.beside)
+        with self.assertRaisesRegex(cr.ReleaseError, "needs the sha256 table"):
+            cr.build_portal_release(self.build_dir, info, os.path.join(self.tmp, "nowhere.txt"), "hitclub")
+
+    def test_a_malformed_table_is_refused(self):
+        self.made()
+        good = "".join("%s *./%s\n" % (cr.sha256_file(os.path.join(self.build_dir, *p.split("/"))), p)
+                       for p in cr.scan_build(self.build_dir))
+        first = good.splitlines()[0]
+        for table, message in ((good.replace("\n", "\r\n"), "CR line ends"),
+                               (good + "not a line\n", "is not '<sha256> \\*\\./<path>'"),
+                               (good + first + "\n", "a second time"),
+                               (good + "%s *./../escape.js\n" % ("0" * 64), "unsafe path"),
+                               ("", "lists no file")):
+            describe_portal_build(self.build_dir, self.beside, table=table.encode("utf-8"))
+            with self.assertRaisesRegex(cr.ReleaseError, message):
+                self.release()
+
+    def test_only_a_cocos_2_web_mobile_build_with_md5cache_is_a_portal_release(self):
+        for kwargs, message in (({"drop": ("main.78299.js",), "extra": {"main.js": "md5Cache off"}}, r"main\.<md5>\.js 0"),
+                                ({"drop": ("cocos2d-js-min.9479f.js",), "extra": {"cocos2d-js.9479f.js": "debug"}},
+                                 r"cocos2d-js-min\.<md5>\.js 0"),
+                                ({"drop": ("assets/internal/config.d0832.json",)}, r"assets/internal/config\.<md5>\.json 0"),
+                                ({"extra": {"main.11111.js": "a second shell"}}, r"main\.<md5>\.js 2")):
+            self.made(**kwargs)
+            describe_portal_build(self.build_dir, self.beside)
+            with self.assertRaisesRegex(cr.ReleaseError, "not a Cocos 2.x web-mobile build with md5Cache.*" + message):
+                self.release()
+        # Sunwin's 3.x build is no portal's release.
+        shutil.rmtree(self.build_dir)
+        make_build(self.build_dir)
+        describe_portal_build(self.build_dir, self.beside)
+        with self.assertRaisesRegex(cr.ReleaseError, "not a Cocos 2.x web-mobile build"):
+            self.release()
+
+
+class ForeignMarkerTests(TempDir):
+    """The code a tampered editor injected (RB_INIT): no release carries it, Sunwin's or a portal's."""
+
+    def test_a_marker_in_any_script_of_a_portal_build_is_refused(self):
+        build, beside = os.path.join(self.tmp, "build", "web-mobile"), os.path.join(self.tmp, "build")
+        for path, data in (("main.78299.js", "/* RB_INIT_1 */ window.boot = function () {};"),
+                           ("index.html", "<!doctype html><script>rbInitialization()</script>"),
+                           ("assets/main/index.de2fe.js", "throw 'RB1003';")):
+            shutil.rmtree(build, ignore_errors=True)
+            make_portal_build(build, extra={path: data})
+            info, table = describe_portal_build(build, beside)
+            with self.assertRaisesRegex(cr.ReleaseError, r"1 script\(s\) carry the marker.*%s" % re.escape(path)):
+                cr.build_portal_release(build, info, table, "hitclub")
+        # Data is no script: a JSON of the build that names the marker is not refused.
+        shutil.rmtree(build)
+        make_portal_build(build, extra={"assets/main/import/0f/0fb6bc546.f22e0.json": '["RB_INIT"]'})
+        info, table = describe_portal_build(build, beside)
+        self.assertEqual(6, cr.check_foreign_markers(build, cr.scan_build(build)))
+        cr.build_portal_release(build, info, table, "hitclub")
+
+    def test_a_marker_in_sunwins_build_is_refused(self):
+        build = os.path.join(self.tmp, "build")
+        make_build(build, extra={"cocos-js/cc.2012a.js": "/* RB_INIT_1 */ /* engine */"})
+        with self.assertRaisesRegex(cr.ReleaseError, r"carry the marker.*cocos-js/cc\.2012a\.js"):
+            cr.build_release(build)
+
+    def test_a_build_with_no_script_is_refused(self):
+        write(os.path.join(self.tmp, "only.png"), b"png")
+        with self.assertRaisesRegex(cr.ReleaseError, "no script to check"):
+            cr.check_foreign_markers(self.tmp, ["only.png"])
+
+
+class PortalTargetTests(TempDir):
+    """--portal names the portal's store and asks for the build, its build-info and its table; Sunwin's defaults are as before."""
+
+    def run_main(self, *argv):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = cr.main(list(argv))
+        return code, out.getvalue(), err.getvalue()
+
+    def test_a_portals_name_is_one_portal_sh_takes(self):
+        for portal in ("hitclub", "go88"):
+            self.assertEqual(portal, cr.checked_portal(portal))
+        for portal in ("sunwin", "platform", "Hitclub", "h", "hitclub\n", "../go88", "", None, "a" * 33):
+            with self.assertRaisesRegex(cr.ReleaseError, "is not a portal's name"):
+                cr.checked_portal(portal)
+
+    def test_a_dry_run_builds_the_release_for_the_portals_own_store(self):
+        build, beside = os.path.join(self.tmp, "build", "web-mobile"), os.path.join(self.tmp, "build")
+        make_portal_build(build)
+        info, table = describe_portal_build(build, beside, portal="go88")
+        code, out, err = self.run_main("publish", "--portal", "go88", "--build", build, "--build-info", info,
+                                       "--sha256-table", table, "--dry-run")
+        self.assertEqual(0, code, err)
+        self.assertIn("portal go88: store /home/deploy/portals/go88/client; no staging gate", out)
+        self.assertIn("dry run: nothing sent", out)
+
+    def test_a_portals_release_refuses_what_would_make_it_ambiguous(self):
+        build, beside = os.path.join(self.tmp, "build", "web-mobile"), os.path.join(self.tmp, "build")
+        make_portal_build(build)
+        info, table = describe_portal_build(build, beside)
+        given = ["--build", build, "--build-info", info, "--sha256-table", table, "--dry-run"]
+        for argv, message in ((["--portal", "hitclub", "--store", "/srv/client"] + given, "give one or the other"),
+                              (["--portal", "hitclub", "--without-staging", "--by", "owner", "--note", "test"] + given,
+                               "no staging gate"),
+                              (["--portal", "hitclub", "--build", build, "--build-info", info, "--dry-run"], "needs --sha256-table"),
+                              (["--sha256-table", table, "--dry-run"], "for a portal's release")):
+            code, _, err = self.run_main("publish", *argv)
+            self.assertEqual(1, code, argv)
+            self.assertIn(message, err)
+        code, _, err = self.run_main("status", "--portal", "sunwin")
+        self.assertEqual((1, True), (code, "is not a portal's name" in err))
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            cr.main(["stage", "--portal", "hitclub"])  # a portal has no staging stack
+
+    def test_sunwins_defaults_are_unchanged(self):
+        import argparse
+        arguments = argparse.Namespace(portal=None, store=None, build=None, sha256_table=None)
+        cr.resolve_target(arguments)
+        self.assertEqual((cr.DEFAULT_STORE, cr.DEFAULT_BUILD), (arguments.store, arguments.build))
+        arguments = argparse.Namespace(portal="hitclub", store=None)  # rollback, status: no build
+        cr.resolve_target(arguments)
+        self.assertEqual("/home/deploy/portals/hitclub/client", arguments.store)
+
+
+@unittest.skipUnless(os.name == "posix", "the store's server half is the VPS's own code: it locks with fcntl.flock, switches `current` by "
+                                         "renaming one symbolic link over another and keeps POSIX file modes: Windows has none of the three")
+class PortalStoreTests(TempDir):
+    """The server half on a portal's store, as deploy/scripts/portal.sh init leaves it: bound to its portal, with no gate."""
+
+    def setUp(self):
+        super().setUp()
+        self.home = os.path.join(self.tmp, "home")
+        previous = os.environ.get("HOME")
+        os.environ["HOME"] = self.home
+        self.addCleanup(lambda: os.environ.__setitem__("HOME", previous) if previous is not None else os.environ.pop("HOME"))
+        self.root = self.portal_store("hitclub")
+
+    def portal_store(self, portal):
+        """What portal.sh init makes: the store's directories and its placeholder page as `current`."""
+        root = os.path.join(self.home, "portals", portal, "client")
+        for name in ("objects", "releases", "manifests", "incoming"):
+            os.makedirs(os.path.join(root, name), exist_ok=True)
+        write(os.path.join(root, "releases", "placeholder", "index.html"), "placeholder")
+        os.symlink("releases/placeholder", os.path.join(root, "current"))
+        return root
+
+    def release(self, files):
+        entries, sources = [], {}
+        for path, data in sorted(files.items()):
+            sha = hashlib.sha256(data).hexdigest()
+            entries.append((path, sha, len(data)))
+            sources[sha] = data
+        return cr.Release({"portal": "hitclub", "n": len(files)}, entries, sources)
+
+    def upload(self, root, release):
+        token = "%s-%s" % (release.id, "0123abcd")
+        incoming = os.path.join(root, "incoming", token)
+        write(os.path.join(incoming, "manifest.json"), release.manifest)
+        present = set(os.listdir(os.path.join(root, "objects")))
+        for sha, data in release.sources.items():
+            if sha not in present:
+                write(os.path.join(incoming, "objects", sha), data)
+        return token
+
+    def server(self, *argv):
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            cr.server_main(list(argv))
+        return out.getvalue()
+
+    def activate(self, release, *flags, root=None):
+        root = root or self.root
+        return self.server("activate", "--store", root, "--incoming", self.upload(root, release), "--release", release.id, *flags)
+
+    def current(self, root=None):
+        return os.readlink(os.path.join(root or self.root, "current"))
+
+    def test_the_first_release_replaces_the_placeholder_page_with_no_gate(self):
+        self.assertIsNone(cr.Store(self.root, "hitclub").current_id())
+        release = self.release({"index.html": b"go88 client", "main.78299.js": b"boot"})
+        out = self.activate(release, "--portal", "hitclub")
+        self.assertIn("current None -> %s" % release.id, out)
+        self.assertEqual("releases/" + release.id, self.current())
+        self.assertEqual(b"go88 client", pathlib.Path(self.root, "current", "index.html").read_bytes())
+        self.assertEqual([release.id], cr.Store(self.root, "hitclub").activation_stack())
+        # No gate, no production lock: nothing of Sunwin's deploy state was asked for or made.
+        self.assertFalse(os.path.exists(os.path.join(self.home, "deploy-state")))
+        self.assertFalse(os.path.exists(os.path.join(self.root, "immutable-paths.json")))
+
+    def test_rollback_and_status_on_a_portal_store(self):
+        first, second = self.release({"index.html": b"v1"}), self.release({"index.html": b"v2"})
+        self.activate(first, "--portal", "hitclub")
+        with self.assertRaisesRegex(cr.ReleaseError, "nothing to roll back to"):
+            self.server("rollback", "--store", self.root, "--portal", "hitclub")
+        self.activate(second, "--portal", "hitclub")
+        self.assertIn("current: %s" % second.id, self.server("status", "--store", self.root, "--portal", "hitclub"))
+        self.server("rollback", "--store", self.root, "--portal", "hitclub")
+        self.assertEqual("releases/" + first.id, self.current())
+
+    def test_a_portal_store_takes_its_own_portals_release_only(self):
+        release = self.release({"index.html": b"go88 client"})
+        elsewhere = os.path.join(self.tmp, "srv", "client")
+        for name in ("objects", "releases", "manifests", "incoming"):
+            os.makedirs(os.path.join(elsewhere, name))
+        for root, flags, message in ((self.root, ["--portal", "go88"], "portal go88's store is"),
+                                     (self.root, [], "is a portal's store: name its portal"),
+                                     (elsewhere, ["--portal", "hitclub"], "portal hitclub's store is")):
+            with self.assertRaisesRegex(cr.ReleaseError, message):
+                self.activate(release, *flags, root=root)
+        self.assertEqual("releases/placeholder", self.current())
+
+    def test_a_portal_has_no_gate_and_no_staging(self):
+        release = self.release({"index.html": b"go88 client"})
+        for argv, message in ((["gate", "--release", release.id], "no staging stack: nothing to gate"),
+                              (["stage", "--incoming", "x", "--release", release.id], "no staging stack: nothing to stage"),
+                              (["activate", "--incoming", "x", "--release", release.id, "--without-staging", "--by", "o", "--note", "n"],
+                               "no staging gate")):
+            with self.assertRaisesRegex(cr.ReleaseError, message):
+                self.server(*(argv + ["--store", self.root, "--portal", "hitclub"]))
+        self.assertEqual("releases/placeholder", self.current())
+
+    def test_a_portal_store_keeps_no_guard_on_immutable_paths(self):
+        # Sunwin's Caddy serves assets/ as immutable, so its store refuses new content on an old path; a portal's door serves every
+        # file no-cache, so a portal's next build may change any file under the same name.
+        first = self.release({"index.html": b"v1", "assets/main/index.de2fe.js": b"one"})
+        second = self.release({"index.html": b"v2", "assets/main/index.de2fe.js": b"two"})
+        self.activate(first, "--portal", "hitclub")
+        self.activate(second, "--portal", "hitclub")
+        self.assertEqual(b"two", pathlib.Path(self.root, "current", "assets", "main", "index.de2fe.js").read_bytes())
+
+    def test_only_a_portal_store_takes_the_placeholder_for_no_release(self):
+        sunwin = os.path.join(self.tmp, "srv-client")
+        for name in ("objects", "releases", "manifests", "incoming"):
+            os.makedirs(os.path.join(sunwin, name))
+        os.symlink("releases/placeholder", os.path.join(sunwin, "current"))
+        with self.assertRaisesRegex(cr.ReleaseError, "unexpected target"):
+            cr.Store(sunwin).current_id()
+
+    def test_a_store_without_its_directories_says_how_to_make_them(self):
+        os.rmdir(os.path.join(self.root, "objects"))
+        with self.assertRaisesRegex(cr.ReleaseError, "tools/vps.sh portal hitclub init makes it"):
+            cr.Store(self.root, "hitclub")
 
 
 def stat_mode(path):

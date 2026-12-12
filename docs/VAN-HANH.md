@@ -882,13 +882,17 @@ bash tools/vps.sh client-status
 python tools/client_release.py publish --dry-run [--build …]   # kiểm và tính id, không gửi gì
 ```
 
+Client của một cổng (Hitclub, Go88…): cùng công cụ, chế độ `--portal`, kho riêng của cổng, không cửa staging —
+`HUONG-DAN-DEPLOY.md` §14.4.
+
 Số đo thật (2026-10-05, kho nháp trên VPS, build client `1922f10d` 21.510 tệp, chỉ vá `api100` cho phép thử): lần đầu 21.514 tệp /
 1.564 MB ⇒ 18.595 object, gửi 1.434 MB trong 59 s (24 MB/s), xong trong 83 s; phát hành lại y hệt: gửi 0 byte, 23 s (chủ yếu băm 1,6 GB
 ở máy viết code); bản khác một tệp: gửi 1 object, 24 s; quay lui: tức thì.
 
 `publish` từ chối (không gửi gì) khi: `endpoints.json` của build không khớp bố cục (`web_config_1` = `cau-hinh/swebv363.json`,
 `api100` = `/api100`, `theo_doi` = `""`); thiếu `build-info.json` (công cụ build client ghi nó **sau cùng** — build dở dang bị từ chối);
-một tệp trên đường immutable không mang băm nội dung (md5Cache tắt); build chứa `rs/` hay `cau-hinh/`. Chỉ gửi các object kho chưa
+một tệp trên đường immutable không mang băm nội dung (md5Cache tắt); build chứa `rs/` hay `cau-hinh/`; một script của build mang dấu
+khối mã lạ mà editor bị chỉnh chèn vào (`RB_INIT`, `rbInitialization`, `RB1003`; từ 12/12, `FOREIGN_MARKERS`). Chỉ gửi các object kho chưa
 có (một luồng tar qua ssh), kiểm sha256 từng object ở đầu nhận, kiểm cây (inode, kích thước, không thừa tệp), đổi `current`, giữ thư
 mục của 5 lần phát hành gần nhất và 5 đích quay lui gần nhất, xoá object không còn ai trỏ tới. Một khoá `flock` cho publish/rollback.
 

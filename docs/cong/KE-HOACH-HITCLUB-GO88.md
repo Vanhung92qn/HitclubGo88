@@ -304,13 +304,26 @@ Chặn trước khi lên VPS (bước 1.2):
     ta, CSP `connect-src` phải chặn đường này cho tới khi việc 2 xong [SUY: bị chặn thì client dùng tệp cùng máy, như lúc cô lập].
   - Chạy kiểm ở `localhost`, không ở `127.0.0.1`: ở `127.0.0.1` công tắc phá client 3/3 lượt [BG].
   - Mọi bản build 2.4.15 hiện có (`build/web-mobile_b24*`) đều có khối `RB_INIT` ⇒ không dùng để triển khai hay đo backend. Kho mã
-    nguồn thì sạch.
+    nguồn thì sạch. Đo lại cuối ngày 12/12: bản Go88 `b24d` ra sau đó không có dấu nào (92 script); `b24a`–`b24c` có.
 - **Đề xuất trước khi làm** — người chơi thấy (`CLAUDE.md` §7): thương hiệu, logo, popup "tên miền chính hãng", popup gộp thương hiệu
   của Go88, popup OTP Telegram của Hitclub. Câu 6 đã quyết: giữ nguyên bản gốc, đổi thương hiệu để cuối cùng.
 - 🔴 **Khối mã lạ trong bản build.** Từ 2026-12-12, mọi bản build bằng editor 2.4.15 trên máy dựng có thêm `/* RB_INIT_1 */` và một
   dòng mã làm rối 7.129 byte, giống hệt nhau ở hai project, không có trong nguồn [BG: Hitclub `05_DIEU_CON_MO.md` §6].
   - Chưa biết nó từ đâu ⇒ coi máy dựng là có thể đã nhiễm, cho tới khi giải xong.
   - Việc làm: dựng trên một bản cài editor sạch; thêm chốt build `RB_INIT` = 0 (bước 0.1).
+  - Chốt ở đầu phát hành (12/12): công cụ phát hành từ chối mọi bản build, của cổng hay của Sunwin, có script mang dấu `RB_INIT`,
+    `rbInitialization` hay `RB1003` (`tools/client_release.py`, `FOREIGN_MARKERS`).
+- **Phát hành** (12/12): `tools/client_release.py --portal`, qua `tools/vps.sh portal <cổng> client…`, vào kho riêng của cổng
+  (`../HUONG-DAN-DEPLOY.md` §14.4).
+  - Làn client giao `build/web-mobile/`, `build/sha256.txt`, `build/build-info.json` (`portal`, `commit`, `dirty: false`,
+    `sha256Table`).
+  - Bản phát hành là bản build y nguyên từng tệp như bảng băm liệt kê; không sinh tệp; không cửa staging.
+  - Hiện vật:
+    - chạy thử trên bản Go88 `web-mobile_b24d`: 12.303 tệp khớp bảng của làn
+      (`a98653eed004c93ef54cc7d62af4c73ace04f866ee45d889c64525dadf234071`);
+    - chốt dấu trên bốn bản Go88 thật: `b24a`, `b24b`, `b24c` (dựng trên editor bị chỉnh) bị từ chối, dấu ở `main.<md5>.js`; `b24d`
+      qua, 92 script đã đọc.
+  - Đột biến: bỏ chốt dấu, bỏ so bảng, bỏ ràng kho ⇒ test đỏ (`../NHAT-KY.md` 12/12).
 - **Repo và nhật ký vá.** Mỗi cổng một repo client riêng (chỗ đặt: câu 5, mục 7) và một `docs/cong/<cổng>/VA-CLIENT.md`. Sửa ở
   nguồn, không bao giờ sửa trong bản build.
 

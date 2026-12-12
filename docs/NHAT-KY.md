@@ -3,6 +3,50 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-12 — Cổng Hitclub + Go88: phát hành client của cổng (`client_release.py --portal`, nhánh `portal/hitgo-stack`)
+
+- **Việc:** chế độ cổng cho công cụ phát hành client. Bản build của làn client đời B lên kho riêng của cổng. Kế hoạch
+  `docs/cong/KE-HOACH-HITCLUB-GO88.md` mục 4; cách dùng: `docs/HUONG-DAN-DEPLOY.md` §14.4.
+- **Tệp chính:**
+  - `tools/client_release.py`, `tools/test_client_release.py`;
+  - `deploy/scripts/portal.sh`: `init` tạo `objects/`, `releases/`, `manifests/`, `incoming/` của kho, và tạo bù ở kho có từ trước.
+    Test ở `tools/test_portal.py`;
+  - `tools/vps.sh`: `portal <cổng> client | client-rollback | client-status`.
+- **Hành vi:**
+  - Bản phát hành của cổng là bản build y nguyên từng tệp, như bảng sha256 của làn client; không sinh tệp. `build-info.json` và bảng
+    nằm cạnh bản build.
+  - Công cụ kiểm:
+    - `build-info.json`: `portal` đúng tên cổng, `commit` 40 hex, `dirty` false, `sha256Table` = sha256 của tệp bảng;
+    - sáu tệp vỏ của Cocos 2.x có mặt;
+    - tập tệp của bản build = tập tệp của bảng, sha256 từng tệp = bảng.
+  - Không cửa staging, không khoá production (chủ, 12/12: cổng là sandbox, thử trên site). Nửa server ràng kho với cổng:
+    - bản của cổng chỉ vào đúng `~/portals/<cổng>/client`;
+    - kho dưới `~/portals` không nhận bản nào thiếu `--portal`;
+    - cổng không có `gate`, `stage`, `--without-staging`.
+  - Không giữ đường dẫn bất biến, vì cửa phục vụ mọi tệp `no-cache`. Test mới ràng điều này với Caddyfile của cửa.
+  - 🔴 Đổi ở phía Sunwin:
+    - chốt dấu khối mã lạ (`RB_INIT`, `rbInitialization`, `RB1003` trong `.js`, `.mjs`, `.html`, `.htm`) cũng chạy trong `build_release`
+      của Sunwin. Bản Sunwin `c274475d` đang chạy: 120 script, không dấu;
+    - mặc định của `--store`, `--build` chuyển vào `resolve_target`. Sunwin không đổi hành vi; `--sha256-table` thiếu `--portal` bị từ chối.
+- **Kiểm:**
+  - Windows: `test_client_release` 98 OK (37 bỏ qua: test kho POSIX). WSL: `test_client_release` 98 OK (3 bỏ qua: build thật),
+    `test_portal` 15 OK.
+  - Dữ liệu thật (bản Go88 của làn HITCLUB+GO88):
+    - bảng sha256 tự làm trên `b24d` trùng băm của làn (`a98653ee…071`);
+    - `publish --portal go88 --dry-run` trên `b24d`: exit 0, bản `f702e7f3e1e7e558`, 12.303 tệp, 1.174,8 MB, 11.720 object, không gửi gì;
+    - chốt dấu: `b24a`, `b24b`, `b24c` bị từ chối (dấu ở `main.<md5>.js`); `b24d` qua, 92 script đã đọc.
+  - VPS, chỉ đọc: `status --portal go88` báo thiếu `objects/`, kèm gợi ý `tools/vps.sh portal go88 init`. Vậy ràng kho đã qua, và VPS có
+    `python3`. Chạy lại `init` của hai cổng sau khi gộp.
+- **Đột biến thử** (trên bản sao; bản gốc và bản khôi phục xanh):
+  - công cụ, WSL, 9/9 đỏ: bỏ chốt dấu của cổng; bỏ chốt dấu của Sunwin; tắt tìm dấu; bỏ ràng kho dưới `~/portals`; cổng nhận kho bất kỳ;
+    bỏ so bảng; bỏ so `sha256Table`; nhận `dirty`; Sunwin coi `releases/placeholder` là chưa có bản;
+  - `portal.sh init` chỉ tạo `releases/` ⇒ đỏ;
+  - Caddyfile của cửa, 3/3 đỏ: cache vĩnh viễn tệp `.js` có băm; `no-cache` → `max-age=600`; bỏ header `Cache-Control`.
+- **Cạm bẫy và đánh đổi:**
+  - Trang tạm của `init` là `releases/placeholder`. Kho Sunwin vẫn báo lỗi "unexpected target" với nó; kho cổng coi là chưa có bản.
+  - Lần phát hành đầu gửi khoảng 1,2 GB vào mỗi cổng: các kho không chung object.
+  - Chưa phát hành gì. Bản build chưa vá không lên tên miền của cổng (kế hoạch mục 4).
+
 ## 2026-12-12 — Cổng Hitclub + Go88, so luật nhóm A, đợt 1: Tài Xỉu, MD5, Mini Poker, Kim Cương, Trên Dưới (nhánh `portal/rules-a`)
 
 - **Việc:** Pha 3 của `docs/cong/KE-HOACH-HITCLUB-GO88.md`. Làn so luật nhóm A làm đợt 1, gồm năm mini game. Mỗi game: so client đời B

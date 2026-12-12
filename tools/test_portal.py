@@ -229,6 +229,27 @@ class PortalScriptTests(unittest.TestCase):
         self.assertEqual(before, env_file.read_text())
         self.assertEqual([], self.docker_calls())
 
+    def test_init_makes_the_client_stores_directories_and_completes_a_store_an_earlier_init_made(self):
+        client = pathlib.Path(self.home, "portals", "hitclub", "client")
+        parts = ("objects", "releases", "manifests", "incoming")
+        result = self.run_portal("init", "hitclub")
+        self.assertEqual(0, result.returncode, result.stderr)
+        for part in parts:
+            self.assertTrue((client / part).is_dir(), part)
+        self.assertEqual("releases/placeholder", os.readlink(client / "current"))
+        # A store as the first init made it (12/12): the placeholder alone. Init again adds what the release tool needs, keeps the page.
+        for part in ("objects", "manifests", "incoming"):
+            (client / part).rmdir()
+        result = self.run_portal("init", "hitclub")
+        self.assertEqual(0, result.returncode, result.stderr)
+        for part in parts:
+            self.assertTrue((client / part).is_dir(), part)
+        self.assertEqual(3, result.stdout.count("made the client store's"), result.stdout)
+        self.assertEqual("releases/placeholder", os.readlink(client / "current"))
+        self.assertIn("client chưa phát hành", (client / "current" / "index.html").read_text(encoding="utf-8"))
+        self.assertEqual(0, self.run_portal("init", "hitclub").stdout.count("made the client store's"))
+        self.assertEqual([], self.docker_calls())
+
     def test_deploy_refuses_a_missing_env_and_an_env_that_is_not_the_portals_own(self):
         result = self.run_portal("deploy", "hitclub")
         self.assertEqual(1, result.returncode)

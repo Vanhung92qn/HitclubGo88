@@ -614,7 +614,8 @@ Một cổng (`CLAUDE.md` §9) là một stack riêng: dự án compose `<cổng
     caddy trên edge, không alias. `Platform.Architecture.Tests` giữ phía Sunwin trong repo.
 - Thư mục trên VPS: `/home/deploy/portals/<cổng>/`. User `deploy` không có sudo không mật khẩu nên không dùng `/opt`.
   - `.env` (600): `PLATFORM_PORTAL`, `PORTAL_SITE_HOST`, `PORTAL_CLIENT_DIR` và bốn bí mật sinh trên VPS;
-  - `client/`: kho bản phát hành (`releases/<id>/`, symlink `current`);
+  - `client/`: kho bản phát hành của cổng, cùng bố cục kho Sunwin (`objects/`, `releases/<id>/`, `manifests/`, `incoming/`, symlink
+    `current`). `init` tạo kho; chạy lại `init` thì tạo bù thư mục còn thiếu. Phát hành vào kho: 14.4;
   - `repo/`: checkout riêng của cổng (cửa đọc `Caddyfile` từ đây).
 - Container: `<cổng>-postgres-1`, `-api-1`, `-worker-1`, `-admin-1`, `-gamehost-blue-1` (hoặc `green`), `-caddy-1` (cửa),
   `-migrator-1` (đã thoát). Trạng thái màu gamehost: `~/deploy-state/<cổng>-gamehost.env`. Log qua deploy: `~/deploy-state/logs/<cổng>/`.
@@ -638,7 +639,7 @@ Một cổng (`CLAUDE.md` §9) là một stack riêng: dự án compose `<cổng
    - Mật khẩu và dòng otpauth không bao giờ in ra màn hình, log, chat hay memory. Tệp để trên máy dev, ngoài mọi cây git; chủ quét xong thì xoá.
 4. Kiểm:
    - `https://hitclub.<host>/health/version` trả revision của commit vừa deploy;
-   - `https://hitclub.<host>/` trả trang tạm (tới khi client của cổng được phát hành);
+   - `https://hitclub.<host>/` trả trang tạm (tới khi client của cổng được phát hành: 14.4);
    - `https://adminhitclub.<host>/` trả trang admin.
 
 ### 14.3 Những điều cấm
@@ -648,3 +649,61 @@ Một cổng (`CLAUDE.md` §9) là một stack riêng: dự án compose `<cổng
 - Không `docker system prune` / `docker builder prune`: cache build dùng chung với casino. Image của cổng mang tên `platform/<service>:<tag>`
   như Sunwin; `prune-images.sh` của Sunwin giữ mọi image còn container dùng.
 - Live của cổng chỉ qua relay từ Sunwin (bước 1.4: khoá do lead cấp, ghi thẳng vào `.env` của cổng). Cổng không bao giờ mở socket nhà cung cấp.
+
+### 14.4 Phát hành client của cổng
+Cùng công cụ với client Sunwin (`tools/client_release.py`; mục 7, `VAN-HANH.md` §9), chế độ `--portal`, gọi qua
+`tools/vps.sh portal <cổng> client…`. Đích là kho riêng của cổng (14.1); cửa phục vụ `current/` với `Cache-Control: no-cache`.
+
+1. **Làn client giao** ba thứ đặt cạnh nhau. Bảng băm và `build-info.json` không nằm trong thư mục build:
+   - `build/web-mobile/`: bản build Cocos Creator 2.x web-mobile, md5Cache bật;
+   - `build/sha256.txt`: bảng băm, làm trong thư mục build bằng
+     `find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum -b > ../sha256.txt`. Mỗi dòng `<băm> *./<đường-dẫn>`, UTF-8, LF;
+   - `build/build-info.json`:
+     - `portal`: đúng tên cổng;
+     - `commit`: 40 hex, commit của repo client;
+     - `dirty`: `false`;
+     - `sha256Table`: sha256 của tệp bảng;
+     - ô khác của làn (`platformCommit`, `editor`, `enginePatchSha256`…) đi nguyên vào manifest.
+2. **Thử trước**: kiểm hết và tính id bản phát hành. Không cần VPS, không gửi gì.
+   ```bash
+   B=<thư-mục>/build
+   bash tools/vps.sh portal go88 client --build $B/web-mobile --build-info $B/build-info.json --sha256-table $B/sha256.txt --dry-run
+   ```
+3. **Phát hành**: cùng lệnh, bỏ `--dry-run`.
+   - Chạy từ máy dev, Git Bash, cây sạch. Nửa server là `client_release.py` của commit đang đứng, gửi qua ssh.
+   - Không có cửa staging, không lấy khoá production. Cổng là sandbox của chủ; chủ thử trên tên miền của nó (12/12).
+4. **Xem, quay lui**: `bash tools/vps.sh portal go88 client-status`, `bash tools/vps.sh portal go88 client-rollback`.
+
+Công cụ từ chối, không gửi gì, khi:
+- tên cổng là `sunwin` hay `platform`; có cả `--portal` lẫn `--store`; có `--without-staging`; thiếu một trong ba đường dẫn;
+- bảng băm hay `build-info.json` nằm trong thư mục build;
+- `build-info.json` không khớp: `portal` khác tên cổng, `commit` không phải 40 hex, `dirty` khác `false`, `sha256Table` khác sha256 của
+  tệp bảng;
+- bảng hỏng: không phải UTF-8, có CR, dòng sai khuôn, đường dẫn trùng hay không an toàn, bảng rỗng;
+- bản build thiếu một tệp vỏ của Cocos 2.x: `index.html`, `main.<md5>.js`, `src/settings.<md5>.js`, `cocos2d-js-min.<md5>.js`,
+  `assets/main/config.<md5>.json`, `assets/internal/config.<md5>.json`;
+- tập tệp của bản build khác tập tệp bảng liệt kê, hay một tệp có sha256 khác bảng (đổi sau khi build và thử);
+- một script của bản build (`.js`, `.mjs`, `.html`, `.htm`) mang dấu của khối mã lạ: `RB_INIT`, `rbInitialization`, `RB1003`
+  (`cong/KE-HOACH-HITCLUB-GO88.md` mục 4). 🔴 Chốt này áp cho cả bản phát hành Sunwin (mục 7).
+
+Ràng kho với cổng, ở nửa server:
+- bản của cổng chỉ vào đúng `~/portals/<cổng>/client`;
+- kho dưới `~/portals` không nhận bản nào thiếu `--portal`;
+- kho cổng không có `gate`, `stage`.
+
+Vì vậy chế độ cổng không dùng được để bỏ qua cửa staging của Sunwin.
+
+Bản phát hành của cổng là bản build y nguyên từng tệp; công cụ không sinh tệp nào:
+- hồ sơ (`/8go88`, `/ahit`) do server cổng phát ở REST 2.1;
+- `app-config.json` là tệp tĩnh trong vỏ trang, đi cùng bản build (`cong/go88/HOP-DONG-DANG-NHAP.md`).
+
+Không giữ danh sách đường dẫn bất biến (`immutable-paths.json` của Sunwin), vì cửa không cache tệp nào vĩnh viễn. Cửa mà bật cache
+vĩnh viễn thì phải trả chốt đó lại; `tools/test_client_release.py` đỏ khi `Cache-Control` trong Caddyfile của cửa đổi.
+
+Số đo (12/12, trên các bản Go88 thật):
+- `--dry-run` trên `web-mobile_b24d`: 12.303 tệp, 1.174,8 MB, 11.720 object khác nhau. Lần phát hành đầu gửi trọn chừng ấy vào kho của
+  cổng. Mỗi cổng một kho, không chung object với Sunwin hay cổng kia.
+- Chốt dấu: `b24a`, `b24b`, `b24c` bị từ chối (dấu ở `main.<md5>.js`); `b24d` qua, 92 script đã đọc. Bản Sunwin `c274475d`: 120 script,
+  không dấu.
+
+🔴 Không phát hành bản build chưa vá lên tên miền của cổng: bốn việc ở mục 4 của kế hoạch làm trước khi chạy dưới tên miền của ta.

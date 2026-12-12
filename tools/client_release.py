@@ -36,6 +36,20 @@ or production's own copy of it in ~/deploy-state/records/), under production's l
 production changes one half at a time, each to a pair staged together (deploy/scripts/stage-gate.sh, the same check in
 bash; review P4.6 round 1).
 The server half runs ON the VPS: this very file is piped to `python3 -` over ssh.
+
+A portal's client (docs/cong/KE-HOACH-HITCLUB-GO88.md §4; normally through tools/vps.sh portal <portal> client …):
+  python tools/client_release.py publish  --portal P --build DIR --build-info FILE --sha256-table FILE [--dry-run] [--host H]
+  python tools/client_release.py rollback --portal P [--host H]
+  python tools/client_release.py status   --portal P [--host H]
+The portal's own store, /home/deploy/portals/<portal>/client (deploy/scripts/portal.sh init makes it; its door serves current/),
+with the same layout and the same publish / rollback as above, and a release that is the build file for file: a Cocos Creator 2.x
+web-mobile build with md5Cache, exactly as the sha256 table the client lane made of it lists it, and nothing generated. build-info.json
+and the table lie beside the build, not in it: build-info names the portal, the client commit (dirty false) and the table's sha256.
+No staging gate and no production lock: a portal has no staging stack and is the owner's sandbox, tested on its site (owner, 12/12),
+as deploy/scripts/portal.sh deploys its stack. The server half binds the two: a portal's release goes to its own store only, and a
+store under ~/portals takes no release without --portal — so Sunwin's gate is never skipped by naming its store as a portal's.
+Every release, Sunwin's or a portal's, is refused when a script of the build carries the marker of the code a tampered editor
+injected on the build machine (RB_INIT; docs/cong/KE-HOACH-HITCLUB-GO88.md §4, "Khối mã lạ").
 """
 import argparse
 import hashlib
@@ -97,6 +111,27 @@ COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
 TOKEN_RE = re.compile(r"^[0-9a-f]{16}-[0-9a-f]{8}$")
 STORE_RE = re.compile(r"^/[A-Za-z0-9._/-]+$")
 MANIFEST_FORMAT = 1
+
+# A portal (deploy/scripts/portal.sh, which refuses the same names): its name, its store, the page its init leaves as `current`.
+PORTAL_RE = re.compile(r"[a-z][a-z0-9]{1,31}")                         # fullmatch: a portal's directory, Compose project, door alias
+NOT_PORTALS = ("sunwin", "platform")
+PORTAL_STORE = "/home/deploy/portals/%s/client"
+PORTAL_PLACEHOLDER = "releases/placeholder"
+# Each of a Cocos Creator 2.x web-mobile build's shell files, once, under its md5Cache name (Go88's b24d: main.78299.js…).
+PORTAL_SHELL_FILES = (
+    ("index.html", re.compile(r"index\.html")),
+    ("main.<md5>.js", re.compile(r"main\.[0-9a-f]{5}\.js")),
+    ("src/settings.<md5>.js", re.compile(r"src/settings\.[0-9a-f]{5}\.js")),
+    ("cocos2d-js-min.<md5>.js", re.compile(r"cocos2d-js-min\.[0-9a-f]{5}\.js")),
+    ("assets/main/config.<md5>.json", re.compile(r"assets/main/config\.[0-9a-f]{5}\.json")),
+    ("assets/internal/config.<md5>.json", re.compile(r"assets/internal/config\.[0-9a-f]{5}\.json")),
+)
+# `sha256sum -b` run from the build directory over `find . -type f`: "<sha256> *./<path>".
+SHA256_TABLE_LINE_RE = re.compile(r"([0-9a-f]{64}) [ *]\./(.+)")
+# The code a tampered Cocos editor added to every build on the build machine from 2026-12-12 (`/* RB_INIT_1 */` and an obfuscated
+# line; its runtime-bridge extension): the markers the build checks count, in every script a page can run.
+FOREIGN_MARKERS = (b"RB_INIT", b"rbInitialization", b"RB1003")
+SCRIPT_SUFFIXES = (".js", ".mjs", ".html", ".htm")
 
 
 class ReleaseError(Exception):
@@ -338,18 +373,21 @@ def check_hashed_layout(paths):
                            % (len(offenders), ", ".join(offenders[:10])))
 
 
-def immutable_paths(entries):
-    """The {path: sha256} of a release's files that Caddy serves as immutable (CADDY_HASHED_RE)."""
-    hashed = re.compile(CADDY_HASHED_RE)
+def immutable_paths(entries, pattern=CADDY_HASHED_RE):
+    """The {path: sha256} of a release's files that its site serves as immutable: Sunwin's Caddy, CADDY_HASHED_RE. A portal's door
+    serves every file "no-cache" (deploy/portal/Caddyfile): pattern None, none."""
+    if pattern is None:
+        return {}
+    hashed = re.compile(pattern)
     return {path: sha for path, sha, _ in entries if hashed.search("/" + path)}
 
 
-def check_immutable_history(history, entries):
+def check_immutable_history(history, entries, pattern=CADDY_HASHED_RE):
     """Browsers keep a file served as immutable for a year, by URL: a path on an immutable route must keep ONE content
     for ever, across every release ever published — pruned ones included. A hash-looking name is not proof (measured on
     the P2 build: bundle config/index names carry the bundle version, not their own md5, and vo-trang-goc rewrites the
     application shell after Cocos named it), so the guard compares content, not names."""
-    conflicts = sorted(path for path, sha in immutable_paths(entries).items() if history.get(path, sha) != sha)
+    conflicts = sorted(path for path, sha in immutable_paths(entries, pattern).items() if history.get(path, sha) != sha)
     if conflicts:
         raise ReleaseError("%d immutable path(s) would change content since an earlier release (stale copies stay in "
                            "browsers for a year; the build must give changed content a new name): %s"
@@ -370,6 +408,26 @@ def scan_build(build_dir):
             relative = os.path.relpath(os.path.join(root, name), build_dir).replace(os.sep, "/")
             paths.append(validate_release_path(relative))
     return sorted(paths)
+
+
+def check_foreign_markers(build_dir, paths):
+    """No script of the build carries a marker of the code a tampered editor injected (FOREIGN_MARKERS): a build made on such an
+    editor runs code nobody wrote, so it is never published — Sunwin's or a portal's. Counts every script it read (a check that
+    read nothing would pass anything)."""
+    scripts, found = 0, []
+    for path in paths:
+        if path.lower().endswith(SCRIPT_SUFFIXES):
+            scripts += 1
+            with open(os.path.join(build_dir, *path.split("/")), "rb") as handle:
+                data = handle.read()
+            if any(marker in data for marker in FOREIGN_MARKERS):
+                found.append(path)
+    if not scripts:
+        raise ReleaseError("the build has no script to check (.js, .html): not a web build")
+    if found:
+        raise ReleaseError("%d script(s) carry the marker of the code a tampered editor injects (%s): %s — rebuild on a clean editor"
+                           % (len(found), ", ".join(m.decode("ascii") for m in FOREIGN_MARKERS), ", ".join(found[:5])))
+    return scripts
 
 
 def sha256_file(path):
@@ -426,6 +484,7 @@ def build_release(build_dir, build_info_path=None, deploy_client_dir=None):
         raise ReleaseError("the build has no endpoints.json")
     with open(os.path.join(build_dir, "endpoints.json"), "rb") as handle:
         check_endpoints(handle.read())
+    check_foreign_markers(build_dir, paths)
 
     with open(os.path.join(deploy_client_dir, "swebv363.template.json"), "rb") as handle:
         template = handle.read()
@@ -451,6 +510,114 @@ def build_release(build_dir, build_info_path=None, deploy_client_dir=None):
     entries.sort()
     check_hashed_layout([path for path, _, _ in entries])
     return Release(build_info, entries, sources)
+
+
+def checked_portal(portal):
+    """A portal's name as deploy/scripts/portal.sh takes it; never sunwin (production's portal) nor platform (its Compose project)."""
+    if not isinstance(portal, str) or not PORTAL_RE.fullmatch(portal) or portal in NOT_PORTALS:
+        raise ReleaseError("%r is not a portal's name (lowercase letters and digits, 2 to 32; never sunwin, never platform)" % (portal,))
+    return portal
+
+
+def read_sha256_table(data):
+    """{path: sha256} of the build's sha256 table — the record the client lane made of the build it tested, one
+    "<sha256> *./<path>" a line (`sha256sum -b` from the build directory), UTF-8, LF."""
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise ReleaseError("the sha256 table is not UTF-8") from None
+    if "\r" in text:
+        raise ReleaseError("the sha256 table has CR line ends")
+    table = {}
+    for number, line in enumerate(text.split("\n"), 1):
+        if not line:
+            continue
+        match = SHA256_TABLE_LINE_RE.fullmatch(line)
+        if not match:
+            raise ReleaseError("sha256 table line %d is not '<sha256> *./<path>': %r" % (number, line[:120]))
+        path = validate_release_path(match.group(2))
+        if path in table:
+            raise ReleaseError("sha256 table line %d lists %s a second time" % (number, path))
+        table[path] = match.group(1)
+    if not table:
+        raise ReleaseError("the sha256 table lists no file")
+    return table
+
+
+def check_portal_layout(paths):
+    """A Cocos Creator 2.x web-mobile build with md5Cache: each shell file once, under its hashed name. A build without md5Cache
+    (main.js), a debug build (cocos2d-js.js), Sunwin's 3.x build or the project's own directory fails here."""
+    problems = []
+    for name, pattern in PORTAL_SHELL_FILES:
+        count = sum(1 for path in paths if pattern.fullmatch(path))
+        if count != 1:
+            problems.append("%s %d time(s)" % (name, count))
+    if problems:
+        raise ReleaseError("not a Cocos 2.x web-mobile build with md5Cache (each file must be there once): " + ", ".join(problems))
+
+
+def check_portal_build_info(info, portal, table_sha256):
+    """build-info.json describes THIS build of THIS portal's client: the portal, the client commit built, from a clean tree, and the
+    sha256 of the table that lists the build's files."""
+    if not isinstance(info, dict):
+        raise ReleaseError("build-info.json must be a JSON object")
+    problems = []
+    if info.get("portal") != portal:
+        problems.append("portal must be %r (got %r)" % (portal, info.get("portal")))
+    if not isinstance(info.get("commit"), str) or not COMMIT_RE.fullmatch(info["commit"]):
+        problems.append("commit must be the client commit built, 40 hex digits (got %r)" % (info.get("commit"),))
+    if info.get("dirty") is not False:
+        problems.append("dirty must be false: a release is the build of a commit (got %r)" % (info.get("dirty"),))
+    if info.get("sha256Table") != table_sha256:
+        problems.append("sha256Table must be the sha256 of the table given, %s (got %r)" % (table_sha256, info.get("sha256Table")))
+    if problems:
+        raise ReleaseError("build-info.json does not describe this build: " + "; ".join(problems))
+
+
+def lies_outside(directory, path):
+    directory, path = os.path.realpath(directory), os.path.realpath(path)
+    try:
+        return os.path.commonpath([directory, path]) != directory
+    except ValueError:  # another drive (Windows)
+        return True
+
+
+def build_portal_release(build_dir, build_info_path, table_path, portal):
+    """A portal's release: the build as the client lane made and tested it, file for file, as its sha256 table lists it. Nothing is
+    generated or added: the portal's configuration comes from its server (the profile, REST 2.1) and the build's own shell."""
+    checked_portal(portal)
+    for what, path in (("build-info.json (--build-info)", build_info_path), ("the sha256 table (--sha256-table)", table_path)):
+        if not path or not os.path.isfile(path):
+            raise ReleaseError("a portal's release needs %s: not found: %s" % (what, path))
+        if not lies_outside(build_dir, path):
+            raise ReleaseError("%s lies in the build (%s): it describes the build, so it is none of its files" % (what, path))
+    with open(table_path, "rb") as handle:
+        table_bytes = handle.read()
+    table = read_sha256_table(table_bytes)
+    with open(build_info_path, "rb") as handle:
+        info = read_json(handle.read(), build_info_path)
+    check_portal_build_info(info, portal, hashlib.sha256(table_bytes).hexdigest())
+
+    paths = scan_build(build_dir)
+    check_portal_layout(paths)
+    unlisted, missing = sorted(set(paths) - set(table)), sorted(set(table) - set(paths))
+    if unlisted or missing:
+        raise ReleaseError("the build and its sha256 table differ: %d file(s) the table does not list (%s); %d it lists that are "
+                           "missing (%s)" % (len(unlisted), ", ".join(unlisted[:5]), len(missing), ", ".join(missing[:5])))
+    check_foreign_markers(build_dir, paths)
+
+    entries, sources, changed = [], {}, []
+    for path in paths:
+        local = os.path.join(build_dir, *path.split("/"))
+        sha = sha256_file(local)
+        if sha != table[path]:
+            changed.append(path)
+        entries.append((path, sha, os.path.getsize(local)))
+        sources.setdefault(sha, local)
+    if changed:
+        raise ReleaseError("%d file(s) differ from the sha256 table (changed since the build was made and tested): %s"
+                           % (len(changed), ", ".join(changed[:5])))
+    return Release(info, entries, sources)
 
 
 # ------------------------------------------------------------------------------------------------ workstation side
@@ -505,24 +672,37 @@ def upload(host, store, token, release, missing):
         raise ReleaseError("upload failed (remote tar exit %d)" % process.returncode)
 
 
+def portal_arguments(arguments):
+    """What the server half is told of a portal's release: the portal, to which it binds the store (and asks no staging gate)."""
+    portal = getattr(arguments, "portal", None)
+    return ["--portal", portal] if portal else []
+
+
 def publish(arguments, stage=False):
     store = checked_store(arguments.store)
     started = time.time()
-    release = build_release(arguments.build, arguments.build_info)
+    portal = getattr(arguments, "portal", None)
+    if portal:
+        release = build_portal_release(arguments.build, arguments.build_info, arguments.sha256_table, portal)
+    else:
+        release = build_release(arguments.build, arguments.build_info)
     print("release %s: %d files, %.1f MB, %d distinct objects"
           % (release.id, len(release.entries), release.total_bytes / 1e6, len(release.sources)))
     info = json.loads(release.manifest)["buildInfo"]
     print("client build: commit %s%s" % (info.get("commit"), " (DIRTY working tree)" if info.get("dirty") else ""))
-    without = without_staging_of(arguments) if not stage else None
+    if portal:
+        print("portal %s: store %s; no staging gate (the owner's sandbox, tested on its site)" % (portal, store))
+    without = without_staging_of(arguments) if not stage and not portal else None
     if arguments.dry_run:
         print("dry run: nothing sent")
         return 0
     if without is not None:
         print("WITHOUT STAGING (the owner's word): by %s: %s" % without)
-    elif not stage:
+    elif not stage and not portal:
         # Early, before uploading anything; checked again under production's lock before the switch.
         sys.stdout.write(run_server(arguments.host, store, "gate", "--release", release.id))
-    present = set(run_server(arguments.host, store, "list").split())
+    bound = portal_arguments(arguments)
+    present = set(run_server(arguments.host, store, "list", *bound).split())
     missing = sorted(sha for sha in release.sources if sha not in present)
     sizes = {sha: size for _, sha, size in release.entries}
     upload_bytes = sum(sizes[sha] for sha in missing)
@@ -534,7 +714,7 @@ def publish(arguments, stage=False):
     print("uploaded in %.1f s (%.1f MB/s)" % (elapsed, upload_bytes / 1e6 / elapsed))
     extra = ["--without-staging", "--by", without[0], "--note", without[1]] if without is not None else []
     sys.stdout.write(run_server(arguments.host, store, "stage" if stage else "activate", "--incoming", token,
-                                "--release", release.id, "--keep", str(arguments.keep), *extra))
+                                "--release", release.id, "--keep", str(arguments.keep), *extra, *bound))
     if stage:
         print("staged %s in %.1f s: tools/vps.sh stage --client %s" % (release.id, time.time() - started, release.id))
     else:
@@ -560,20 +740,22 @@ def stage(arguments):
 
 
 def rollback(arguments):
-    sys.stdout.write(run_server(arguments.host, checked_store(arguments.store), "rollback"))
+    sys.stdout.write(run_server(arguments.host, checked_store(arguments.store), "rollback", *portal_arguments(arguments)))
     return 0
 
 
 def status(arguments):
-    sys.stdout.write(run_server(arguments.host, checked_store(arguments.store), "status"))
+    sys.stdout.write(run_server(arguments.host, checked_store(arguments.store), "status", *portal_arguments(arguments)))
     return 0
 
 
 # ------------------------------------------------------------------------------------------------ server side (VPS)
 
 class Store(object):
-    def __init__(self, root):
+    def __init__(self, root, portal=None):
         self.root = root
+        # A portal's store (deploy/scripts/portal.sh init made it, its door serves current/), or Sunwin's (None).
+        self.portal = portal
         self.objects = os.path.join(root, "objects")
         self.releases = os.path.join(root, "releases")
         self.manifests = os.path.join(root, "manifests")
@@ -587,8 +769,9 @@ class Store(object):
         self.immutable_index = os.path.join(root, "immutable-paths.json")
         for directory in (root, self.objects, self.releases, self.manifests, self.incoming):
             if not os.path.isdir(directory) or not os.access(directory, os.W_OK):
-                raise ReleaseError("%s is missing or not writable: run deploy/scripts/client-store-init.sh as root"
-                                   % directory)
+                raise ReleaseError("%s is missing or not writable: %s" % (
+                    directory, "tools/vps.sh portal %s init makes it" % portal if portal
+                    else "run deploy/scripts/client-store-init.sh as root"))
 
     def lock(self):
         import fcntl
@@ -609,6 +792,8 @@ class Store(object):
                 raise ReleaseError("%s exists but is not a symlink" % self.current)
             return None
         target = os.readlink(self.current)
+        if self.portal and target == PORTAL_PLACEHOLDER:
+            return None  # the page portal.sh init leaves until the portal's first release: no release is live
         match = re.match(r"^releases/([0-9a-f]{16})$", target)
         if not match:
             raise ReleaseError("unexpected target of %s: %r" % (self.current, target))
@@ -861,11 +1046,12 @@ class ProductionGate(object):
                            "tools/vps.sh stage --client %s on that commit first" % (commit, release_id, release_id))
 
 
-def server_activate(store, token, release_id, keep, stage=False, gate=None, without_staging=None):
+def server_activate(store, token, release_id, keep, stage=False, gate=None, without_staging=None, immutable=CADDY_HASHED_RE):
     """Builds and verifies the uploaded release; switches `current` to it — or, staged, only keeps it for the staging
     stack: the guard on immutable paths is checked, not extended (a staged release may never be published). A switch
-    passes the gate first (server_main always gives one), before anything here changes: a refused release extends no
-    guard and moves nothing."""
+    passes the gate first (server_main gives one for Sunwin's store, none for a portal's), before anything here changes: a
+    refused release extends no guard and moves nothing. `immutable`: the paths the site serves as immutable (None: a portal's
+    door, which serves none so — no guard to keep)."""
     if not TOKEN_RE.match(token) or not RELEASE_ID_RE.match(release_id) or not token.startswith(release_id + "-"):
         raise ReleaseError("invalid upload token %r for release %r" % (token, release_id))
     if not stage and gate is not None and store.current_id() != release_id:
@@ -903,11 +1089,12 @@ def server_activate(store, token, release_id, keep, stage=False, gate=None, with
         built = True
     store.verify_release(release_id, entries)
 
-    history = store.immutable_history()
-    check_immutable_history(history, entries)
-    if not stage:
-        history.update(immutable_paths(entries))
-        store.remember_immutable(history)
+    if immutable is not None:
+        history = store.immutable_history()
+        check_immutable_history(history, entries, immutable)
+        if not stage:
+            history.update(immutable_paths(entries, immutable))
+            store.remember_immutable(history)
 
     manifest_path = os.path.join(store.manifests, release_id + ".json")
     with open(manifest_path + ".tmp", "wb") as handle:
@@ -967,6 +1154,21 @@ def server_status(store):
     print("objects: %d, %.1f MB" % (count, total / 1e6))
 
 
+def check_store_binding(store, portal):
+    """A portal's release goes to its own store (~/portals/<portal>/client, deploy/scripts/portal.sh init) and only there; a store
+    under ~/portals takes nothing without --portal. So Sunwin's gate is never skipped by naming Sunwin's store as a portal's, and a
+    portal's store is never switched by Sunwin's rules."""
+    portals = os.path.realpath(os.path.expanduser("~/portals"))
+    real = os.path.realpath(store)
+    if portal is None:
+        if real == portals or real.startswith(portals + os.sep):
+            raise ReleaseError("%s is a portal's store: name its portal (--portal)" % store)
+        return
+    expected = os.path.realpath(os.path.join(portals, portal, "client"))
+    if real != expected:
+        raise ReleaseError("portal %s's store is %s, not %s" % (portal, expected, store))
+
+
 def server_main(argv):
     parser = argparse.ArgumentParser(prog="client_release.py server")
     parser.add_argument("action", choices=["list", "gate", "activate", "stage", "rollback", "status"])
@@ -981,11 +1183,22 @@ def server_main(argv):
     parser.add_argument("--without-staging", action="store_true")
     parser.add_argument("--by")
     parser.add_argument("--note")
+    parser.add_argument("--portal")
     arguments = parser.parse_args(argv)
-    without = without_staging_of(arguments) if arguments.action == "activate" else None
-    store = Store(checked_store(arguments.store))
-    gate = ProductionGate(arguments.production_checkout, arguments.stage_results, arguments.production_lock,
-                          arguments.production_record)
+    portal = arguments.portal
+    if portal is not None:
+        checked_portal(portal)
+        if arguments.action in ("gate", "stage"):
+            raise ReleaseError("a portal has no staging stack: nothing to %s" % arguments.action)
+        if arguments.without_staging:
+            raise ReleaseError("a portal has no staging gate: --without-staging means nothing there")
+    store_path = checked_store(arguments.store)
+    check_store_binding(store_path, portal)
+    without = without_staging_of(arguments) if arguments.action == "activate" and portal is None else None
+    store = Store(store_path, portal)
+    # A portal's store has no gate: no staging stack, and production's lock is Sunwin's (deploy/scripts/portal.sh takes none).
+    gate = None if portal is not None else ProductionGate(arguments.production_checkout, arguments.stage_results,
+                                                          arguments.production_lock, arguments.production_record)
     if arguments.action == "list":
         for entry in os.scandir(store.objects):
             print(entry.name)
@@ -1002,7 +1215,7 @@ def server_main(argv):
             print("staging PASS on record: %s" % gate.require(arguments.release))
         return 0
     # Production's lock first, then the store's: a switch of `current` and a deploy never interleave.
-    production = gate.lock() if arguments.action in ("activate", "rollback") else None
+    production = gate.lock() if gate is not None and arguments.action in ("activate", "rollback") else None
     try:
         lock = store.lock()
         try:
@@ -1010,7 +1223,8 @@ def server_main(argv):
                 if arguments.keep < 1:
                     raise ReleaseError("--keep must be at least 1")
                 server_activate(store, arguments.incoming or "", arguments.release or "", arguments.keep,
-                                stage=arguments.action == "stage", gate=gate, without_staging=without)
+                                stage=arguments.action == "stage", gate=gate, without_staging=without,
+                                immutable=None if portal is not None else CADDY_HASHED_RE)
             else:
                 server_rollback(store, gate=gate)
         finally:
@@ -1023,6 +1237,30 @@ def server_main(argv):
 
 # ------------------------------------------------------------------------------------------------ entry point
 
+def resolve_target(arguments):
+    """The store and the build an invocation means: a portal's (--portal names its store; its build is always said, with the
+    build-info and the table that describe it), or Sunwin's, as before."""
+    portal = getattr(arguments, "portal", None)
+    if portal is None:
+        if getattr(arguments, "sha256_table", None):
+            raise ReleaseError("--sha256-table is for a portal's release (--portal)")
+        arguments.store = arguments.store or DEFAULT_STORE
+        if hasattr(arguments, "build"):
+            arguments.build = arguments.build or DEFAULT_BUILD
+        return
+    checked_portal(portal)
+    if arguments.store is not None:
+        raise ReleaseError("--portal names the store (%s): give one or the other" % (PORTAL_STORE % portal))
+    if getattr(arguments, "without_staging", False):
+        raise ReleaseError("a portal has no staging gate: --without-staging means nothing there")
+    if hasattr(arguments, "build"):
+        missing = [flag for flag, value in (("--build", arguments.build), ("--build-info", arguments.build_info),
+                                            ("--sha256-table", arguments.sha256_table)) if not value]
+        if missing:
+            raise ReleaseError("a portal's release needs %s" % ", ".join(missing))
+    arguments.store = PORTAL_STORE % portal
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     try:
@@ -1031,8 +1269,9 @@ def main(argv=None):
         parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
         commands = parser.add_subparsers(dest="command", required=True)
         publish_parser = commands.add_parser("publish", help="build a release from a client build and publish it")
-        publish_parser.add_argument("--build", default=DEFAULT_BUILD, help="client web-mobile build directory")
-        publish_parser.add_argument("--build-info", help="build-info.json (default: <build>/build-info.json)")
+        publish_parser.add_argument("--build", help="client web-mobile build directory (default: Sunwin's, %s)" % DEFAULT_BUILD)
+        publish_parser.add_argument("--build-info", help="build-info.json (default: <build>/build-info.json; a portal's: beside the build)")
+        publish_parser.add_argument("--sha256-table", help="with --portal: the build's sha256 table, beside the build")
         publish_parser.add_argument("--dry-run", action="store_true", help="build and verify locally, send nothing")
         publish_parser.add_argument("--keep", type=int, default=DEFAULT_KEEP, help="release dirs kept on the VPS")
         publish_parser.add_argument("--without-staging", action="store_true",
@@ -1048,8 +1287,12 @@ def main(argv=None):
             commands.add_parser(name, help=helptext)
         for sub in commands.choices.values():
             sub.add_argument("--host", default=DEFAULT_HOST, help="ssh host alias (default %(default)s)")
-            sub.add_argument("--store", default=DEFAULT_STORE, help="store directory on the VPS")
+            sub.add_argument("--store", help="store directory on the VPS (default: Sunwin's, %s)" % DEFAULT_STORE)
+        for name in ("publish", "rollback", "status"):  # a portal has no staging stack: no stage
+            commands.choices[name].add_argument(
+                "--portal", help="a portal's client: its own store (%s), no staging gate" % (PORTAL_STORE % "<portal>"))
         arguments = parser.parse_args(argv)
+        resolve_target(arguments)
         return {"publish": publish, "stage": stage, "rollback": rollback, "status": status}[arguments.command](arguments)
     except ReleaseError as error:
         print("FAIL: %s" % error, file=sys.stderr)

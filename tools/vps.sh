@@ -98,6 +98,11 @@
 #                              a portal's own stack (deploy/scripts/portal.sh; docs/HUONG-DAN-DEPLOY.md "Stack cổng"): init makes its
 #                              directory, .env and client store; deploy brings its stack to THIS commit (any branch, no staging gate);
 #                              ps shows it. Never production's stack, checkout or lock.
+#   tools/vps.sh portal <portal> client --build <dir> --build-info <file> --sha256-table <file> [--dry-run]
+#   tools/vps.sh portal <portal> client-rollback | client-status
+#                              a portal's client (tools/client_release.py --portal): publish the build the client lane handed over —
+#                              file for file as its sha256 table lists it, build-info.json and the table beside it — into the portal's
+#                              own store; switch back; show it. No staging gate; never Sunwin's store.
 #   tools/vps.sh switch        restart production's gamehost onto its idle colour, same tag, no socket dropped
 #                              (deploy/scripts/switch.sh: under production's lock, at production's recorded commit only)
 #   tools/vps.sh client [dir]  publish a client web-mobile build as a new release (tools/client_release.py) — only a release
@@ -348,8 +353,18 @@ case "${1:-}" in
     # A portal's stack (deploy/scripts/portal.sh): its own checkout, ref family and lock on the VPS — never production's (/opt/platform,
     # production.lock), whose stack it never touches. init and deploy act on THIS commit; ps moves nothing: the door mounts its Caddyfile
     # from the checkout, which a deploy alone may move.
+    if [ $# -ge 3 ] && [[ "$2" =~ ^[a-z][a-z0-9]{1,31}$ ]] && [[ "$3" =~ ^client(-rollback|-status)?$ ]]; then
+      # The portal's client: its own store, no gate. The server half is this commit's tools/client_release.py (hence the clean tree),
+      # which refuses Sunwin's names and binds the store to the portal.
+      case "$3" in
+        client) python tools/client_release.py publish --portal "$2" "${@:4}" ;;
+        client-rollback) python tools/client_release.py rollback --portal "$2" "${@:4}" ;;
+        client-status) python tools/client_release.py status --portal "$2" "${@:4}" ;;
+      esac
+      exit $?
+    fi
     if [ $# -ne 3 ] || ! [[ "$2" =~ ^[a-z][a-z0-9]{1,31}$ ]] || ! [[ "$3" =~ ^(init|deploy|ps)$ ]]; then
-      echo "usage: tools/vps.sh portal <portal> init|deploy|ps" >&2
+      echo "usage: tools/vps.sh portal <portal> init|deploy|ps|client|client-rollback|client-status" >&2
       exit 2
     fi
     if [ "$3" = ps ]; then
@@ -408,7 +423,7 @@ case "${1:-}" in
     ssh varder4-deploy "$(slot_lock "e2e/.lock-$slot") $(checkout "/home/deploy/e2e/$slot") $prune_run_refs $run"
     ;;
   *)
-    echo "usage: tools/vps.sh test [slot] | stage [--keep] [--client <id>] [--upgrade-from <commit>|production] [--self-test] [--taixiu-self-test] [--suites <a,b,...>] [--continue] [--tables] | stage-down | load --steps ... | taixiu-server-self-test [name...] | migrator-drill [--old-order] | switch-drill [--self-test] | deploy [--without-staging [--without-ci]] | rollback <commit> | ps | portal <portal> init|deploy|ps | switch | client [build-dir] | client-rollback | client-status | e2e [base-url] | e2e-self-test [case...] | e2e-login [base-url] [msgpack|json] | e2e-login-self-test [base-url] | e2e-taixiu [base-url] [msgpack|json] | e2e-tienlen [base-url] [msgpack|json]" >&2
+    echo "usage: tools/vps.sh test [slot] | stage [--keep] [--client <id>] [--upgrade-from <commit>|production] [--self-test] [--taixiu-self-test] [--suites <a,b,...>] [--continue] [--tables] | stage-down | load --steps ... | taixiu-server-self-test [name...] | migrator-drill [--old-order] | switch-drill [--self-test] | deploy [--without-staging [--without-ci]] | rollback <commit> | ps | portal <portal> init|deploy|ps|client|client-rollback|client-status | switch | client [build-dir] | client-rollback | client-status | e2e [base-url] | e2e-self-test [case...] | e2e-login [base-url] [msgpack|json] | e2e-login-self-test [base-url] | e2e-taixiu [base-url] [msgpack|json] | e2e-tienlen [base-url] [msgpack|json]" >&2
     exit 2
     ;;
 esac
