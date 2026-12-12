@@ -3,6 +3,49 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-12 — Cổng Hitclub + Go88, so luật nhóm A, đợt 1: Tài Xỉu, MD5, Mini Poker, Kim Cương, Trên Dưới (nhánh `portal/rules-a`)
+
+- **Việc:** Pha 3 của `docs/cong/KE-HOACH-HITCLUB-GO88.md`. Làn so luật nhóm A làm đợt 1, gồm năm mini game. Mỗi game: so client đời B
+  với họ game của ta, kèm `file:dòng` cả hai phía; viết luật thuần cho từng chỗ khác. Tài liệu: `docs/cong/SO-LUAT-NHOM-A.md`.
+  Chỉ tầng luật thuần: không GameHost/Api, sổ cái, migration hay mã định danh chuẩn. Việc nối dây ghi ở §7 của tài liệu.
+- **Kết luận:**
+  - Mini Poker 199, Trên Dưới 206: KHỚP.
+  - Tài Xỉu 100: khớp luật ván (cân cửa, Tài > 10). Phế 1% [SUY] từ "RTP đến 99,5%". Phế là cấu hình
+    `TaiXiu:RakeBasisPoints`, không sửa mã. Client có luật hũ tự nổ (1-1-1 / 6-6-6 kèm số lần cược chẵn): chủ chọn không dùng,
+    hũ ảo admin nổ.
+  - Tài Xỉu MD5 101: bản mới. Kim Cương 202: máy mới.
+- **Chủ dự án quyết (12/12):** TX 100 hũ "Hũ ảo, admin nổ"; phế "hitclub go88 ghi bao nhiêu thì chọn bấy nhiêu"; MD5 "Không cân cửa,
+  1,98×"; Kim Cương "theo luật hitclub mà làm".
+- **Tài Xỉu MD5** (`Games.TaiXiu/Md5/`):
+  - `Md5Settlement`: mỗi cược thắng nhận `⌊tiền × 19.800 / 10.000⌋`, không cân cửa. RTP 99% mỗi cửa, đúng tuyệt đối trên 216 bộ.
+  - `Md5Commitment` + `Md5RoundDraw`: `rs = "#<sid>{d1-d2-d3}<key 32>"`, `md5 = MD5(rs)`. Xúc xắc nằm trong chuỗi được băm, nên cam kết
+    RÀNG BUỘC (tiền lệ Sicbo, không lặp V554). Server đọc lại xúc xắc bằng chính mẫu regex của client (`TaiXiuMd5Controller.ts:1048-1050`).
+  - Set kết quả / auto thua phải chọn xúc xắc TRƯỚC khi công bố `md5`.
+- **Kim Cương** (`Games.Slots/KimCuongAnyTwo/`):
+  - Có Xu. Bộ ba: Xu 85, Lam 40, Lục 20, Tím 8, Đỏ 3. Cặp: Tím 0,8, Đỏ 0,4.
+  - Cặp tính ở **hai ô bất kỳ** của dòng, Wild dùng cho cả hai cặp [SUY]. Đây là cách duy nhất làm ví dụ "Tím–Wild–Đỏ = 1,2,
+    vị trí có thể thay đổi" đúng ở cả sáu thứ tự. Lead duyệt đổi tên `KimCuongBothWays` → `KimCuongAnyTwo` vì tên mới tả đúng luật.
+  - 20 đường của client đời B (hàng đếm từ trên) trùng đúng `TheLines` của máy Sunwin. Bảng chuyển về tầng họ: `Games.Slots/KimCuongLines.cs`,
+    và máy Sunwin trỏ về đó.
+  - Trọng số đề xuất: Wild 1, Xu 1, Lam 8, Lục 18, Tím 21, Đỏ 51. RTP không tính hũ là 91,99824%, đúng tuyệt đối (10⁶ cách); nổ hũ 1/10⁶ dòng.
+    Chờ chủ duyệt.
+  - gid truyền qua constructor; chưa đăng ký trong `SlotMachines.All` (gid 202 của client trùng gid chuẩn của máy Sunwin, nên phải ánh
+    xạ lúc nối dây).
+- **Kiểm:**
+  - `Games.TaiXiu.Tests` 300/300 (19 mới). `Games.Slots.Tests` 549/549 (39 mới). `Platform.Architecture.Tests` 85/85.
+  - Mọi lần build đều `--no-incremental`.
+- **Đột biến thử** (khôi phục bằng ghi lại tệp, `cmp` khớp, build lại `--no-incremental`, chạy lại xanh):
+  - MD5 `ResultString` dùng "1-1-1" cố định: 5/19 đỏ;
+  - MD5 19.800 → 20.000: 5/19 đỏ (mô phỏng 100.000 ván vẫn xanh: nó chỉ là phép kiểm thứ hai, phép liệt kê mới bắt);
+  - Kim Cương chỉ tính cặp kề nhau: 11/39 đỏ (4/6 hoán vị; hai thứ tự kề vẫn xanh, đúng dự kiến);
+  - Kim Cương Lam ×3 40 → 50: 3/39 đỏ.
+- **Cạm bẫy:**
+  - Nút trợ giúp TX 100 và MD5 chỉ mở FAQ từ xa (`taixiuBalance`, `taiXiuMD5`…). Hồ sơ thiếu mục thì client báo "Không thể kết nối
+    đến máy chủ". Ảnh `luatCHoiTaiXiu.png` không nút nào mở, nên là nguồn [SUY].
+  - MD5 không có mức cược tối đa ở client (cược tất tay). Nhà cái gánh chênh lệch mỗi ván, nên phải trả từ quỹ nhà cái có thật (§3,
+    quy tắc 5).
+  - Câu hỏi còn mở cho chủ: tài liệu §8.
+
 ## 2026-12-12 — Cổng Hitclub + Go88: đổi admin theo lời chủ (`hitclub`, `go88`)
 
 - **Yêu cầu:** chủ muốn tài khoản admin dễ nhớ hơn: `hitclub` cho cổng hitclub, `go88` cho cổng go88. Mật khẩu do chủ chọn, không ghi ở đây.
