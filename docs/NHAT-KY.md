@@ -3,6 +3,27 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-12 — Lead: gộp và deploy bước 1.1 của Hitclub/Go88 (V570, dấu cổng của DB) lên production
+
+- **Gộp:** `portal/hitgo-backend` @ `84f16808`, cây mã bằng `5ee2bffd` mà lead đã soát trước. Gồm 7 commit: tài liệu bước 0.2, 0.3, 0.5, Q8,
+  và bước 1.1 `749bd7eb`. Fast-forward, đã push. Kiểm (pg-test, skipped 0): build `--no-incremental` 0/0; Architecture 83/83; Ledger
+  `PortalStampTests` + `PortalGuardTests` + `LiveMigrationTests` + `LiveMonitorReaderTests` 50/50; GameHost `PortalGuardHostTests` 1/1;
+  `Platform.Admin.Tests` 50/50; `tools/doc_refs.py` OK. Bước 1.2 (stack cổng, mạng edge, Caddyfile) ở nhánh con, chưa gộp.
+- **Deploy riêng:** chủ "Duyệt deploy bỏ CI" (12/12). Lệnh `bash tools/vps.sh deploy --without-staging --without-ci` từ main sạch `84f16808`,
+  20:41 VN.
+- **Kiểm trên prod (hiện vật):**
+  - exit 0; game-probe PASS 60; `/opt/platform` HEAD `84f16808`; revision `749bd7eb` = commit `84f16808`.
+  - migrator: "Pending migrations: 1 [20261212200000_DatabasePortal]", rồi "The database is the portal sunwin's, as this migrator is".
+    Migration mới nhất `20261212200000_DatabasePortal` (278 migration).
+  - `platform.portal` = một dòng `sunwin`, đóng dấu 13:45:32 UTC. `platform_app` và `backoffice_app` chỉ có SELECT. Có hai trigger
+    `trg_portal_written_once` + `trg_portal_never_truncated`.
+  - api, worker, gamehost-blue, admin mỗi tiến trình ghi "The database is the portal sunwin's, as this process is" (PortalGuard); 0 dòng
+    Error/Critical trong 6 phút đầu.
+  - đối soát 10812 (sau deploy) sạch, 0 vi phạm.
+- **Cạm bẫy làn báo (chưa sửa, không chạm prod):** `deploy/scripts/caddy-selftest.sh` trên main đỏ sẵn (163 check, 1 lỗi): kỳ vọng
+  `play.b52i.club` cũ sau `19f2be7d`, và số đếm lệch 2 (chưa rõ nguồn). Vá bằng commit riêng ở đầu nhánh 1.2; lead đòi tìm ra commit gây
+  lệch, không chỉ sửa số.
+
 ## 2026-12-12 — Lead: gộp B8, B9, nhánh dọn tài liệu; deploy main `0af9b169` lên production
 
 - **Gộp:** B8 (trang Nhật ký kiểm toán) `1c844ea5`, B9 (khai quyền 243 endpoint admin) `dff5ae84`, nhánh `docs/tidy-multi-portal` `0af9b169`. Cả ba
