@@ -3,6 +3,28 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Cổng Hitclub + Go88, so luật nhóm A, đợt 2: so Poker và Xì Tố (nhánh `portal/rules-a`)
+
+- **Việc:** so luật Poker (gid client 6) và Xì Tố (gid 7) của Hitclub/Go88 với họ `Games.Poker`, `Games.XiTo` của Sunwin.
+  Ghi ở `docs/cong/SO-LUAT-NHOM-A.md` §15, §16. Chỉ đọc mã và viết tài liệu.
+- **Poker: KHỚP.**
+  - Client tự đặt mù `b` / `2b`; nhãn `rh` 0–9 trùng Sunwin; nút Tố, đồng hồ 20 s, ngưỡng nạp `2b` đều như Sunwin.
+  - Ảnh ghi mù "1/10 Tẩy" và "2/10 Tẩy". Mã client là nguồn.
+  - Hai việc dây:
+    - `id` nồi đánh từ 1: client lấy `id − 1` làm chỉ số (`PokerController.ts:906`), còn Sunwin gửi từ 0 (`PokerFrames.cs:425`);
+    - thanh tố tính cả ghế ngồi chờ chưa úp.
+- **Xì Tố: KHÁC ở hai chỗ, chờ chủ (A14).**
+  - Ảnh Go88 không có trần "1-20 lần" của Sunwin, và thanh tố của client cũng không có.
+  - Ảnh Go88 đọc theo chữ thì chỉ tố từ lá thứ ba. Client nhận được cả hai luồng: 802 có hoặc không có `tP`.
+  - Bộ 32 lá: ảnh Go88 không nói. Client không tính tới lá 2 (mã thành 15).
+  - Nhãn bài tự chấm của client dùng bộ chấm Mậu Binh Go88. Đối chứng làm chung với máy Mậu Binh.
+- **Lead cổng chọn (a) cho trần tố Liêng** (2026-12-13): dây đời B kẹp `704.b` về trần, bằng hàm trần của luật thuần; dây Sunwin vẫn
+  từ chối. Điều kiện ghi ở §14.3.
+  - Điều kiện "đọc client trước" đã làm: Liêng, Poker, Xì Tố đều chỉ gửi lệnh tố, rồi vẽ chip và cược từ khung server (số tuyệt đối).
+    Kẹp không làm lệch hình.
+  - Poker và Xì Tố có cùng vấn đề trần; đề xuất kẹp như Liêng, chờ lead xác nhận.
+- **Còn lại:** chờ chủ trả lời A13, A14. Tiếp theo: so Phỏm 8.
+
 ## 2026-12-13 — Cổng Hitclub + Go88, so luật nhóm A, đợt 2: so Liêng (nhánh `portal/rules-a`)
 
 - **Việc:** so luật Liêng của Hitclub/Go88 (gid client 5) với họ `Games.Lieng` của Sunwin, ở `docs/cong/SO-LUAT-NHOM-A.md` §14.
