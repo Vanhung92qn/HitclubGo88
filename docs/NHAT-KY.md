@@ -3,6 +3,81 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-12 — Dọn tài liệu cho nhiều cổng: bản đồ ổn định, CLAUDE.md gọn, nhật ký theo tháng (nhánh `docs/tidy-multi-portal`)
+
+- **Việc:** chủ chốt "chung mã nguồn, chạy riêng từng cổng" (Hitclub + Go88 trước; sau đó 789Club, Rikvip, Haywin, iWin, Kclub). Chủ
+  đòi dọn tài liệu trước khi lập plan, rồi duyệt đề xuất 6 quyết định / 7 bước ("Đồng ý theo đề xuất, làm đi"). Plan Hitclub + Go88
+  là việc kế tiếp, tệp riêng ở `docs/cong/`.
+- **Nguyên tắc — địa chỉ ổn định:** mã và tài liệu trỏ vào docs theo ba kiểu: tên tệp (6.347 đường dẫn), số luật và số mục của
+  CLAUDE.md (501 + 341), số mục của VAN-HANH (66). Vì vậy không đổi tên tệp, không đánh số lại. Chỉ làm gọn tệp cửa vào, dời các tệp
+  không ai trỏ tới, và đưa tài liệu đã xong việc vào `lich-su/`. Bản đồ không ghi trạng thái hay ngày, vì thứ đó cũ nhanh.
+- **Tệp chính:**
+  - `CLAUDE.md` 332 KB → 32 KB.
+    - Bảng thuật ngữ chép nguyên văn sang `docs/THUAT-NGU.md`, thêm một dòng "cổng (`Portal`) / nguồn live / socket".
+    - Thêm §9 "Nhiều cổng" và một câu ở mỗi mục §0, §1, §7, §8: mỗi cổng một stack riêng (database, `.env`, bí mật, tên miền); phần
+      riêng một cổng nằm sau interface; dây lấy từ client của chính cổng đó.
+    - Luật 1–21 và số mục giữ nguyên.
+  - `docs/README.md` 55 KB → 15 KB: thứ tự đọc, tài liệu chung theo nhóm, danh mục 60 game (gid · hợp đồng · thiết kế · hướng dẫn
+    thử), không có cột ngày.
+  - `README.md` gốc 5,1 KB → 3,6 KB. Phần cắm `endpoints.json` chuyển sang `docs/cong/sunwin/README.md`.
+  - Tệp mới `docs/cong/README.md`: cổng là gì, bảng các cổng, họ client đời A (msgpack) / đời B (JSON), khuôn tài liệu một cổng.
+  - `docs/NHAT-KY.md` 3,25 MB → 68 KB. Tháng 10 và 11 chép nguyên văn sang `docs/nhat-ky/2026-10.md` và `2026-11.md`; ghép hai tệp
+    đó với tháng 12 thì ra đúng từng byte tệp cũ.
+  - Dời tệp:
+    - 28 hướng dẫn thử → `docs/huong-dan-thu/`.
+    - `HUONG-DAN-DEPLOY/README.md` → `docs/HUONG-DAN-DEPLOY.md`.
+    - `BAN-GIAO-LAN-LIVE.md` → `lich-su/`.
+  - `docs/QUY-UOC-TAI-LIEU.md` viết lại: tệp cửa vào, địa chỉ ổn định, đặt tên, nhật ký theo tháng (lead dời tháng trước sang
+    `nhat-ky/`), memory ≤ 40 dòng.
+  - `docs/VAN-HANH.md`: thêm một đoạn tình trạng ở đầu §8 (không sao lưu, chủ chốt) và §12 (deploy thẳng production); không đánh số lại.
+  - `tools/doc_refs.py` (mới) kiểm:
+    - mọi đường dẫn docs, luật và mục CLAUDE.md, mục VAN-HANH mà mã hoặc tài liệu trỏ tới đều còn tồn tại;
+    - danh mục game khớp `game.game_switch` của các migration;
+    - mọi `docs/*.md` và `docs/huong-dan-thu/*.md` đều có link từ bản đồ.
+    - Kèm theo: sửa 5 con trỏ đã gãy sẵn trên main — 1 bình luận test, 3 chỗ dẫn "CLAUDE.md §3.13" / "§3.8" thay cho luật 13 / 8,
+      1 tên viết tắt.
+- **Cố ý không đổi:**
+  - `THIET-KE-P7` giữ chỗ cũ.
+  - Mã dẫn "NHAT-KY" của tháng đã qua để nguyên, vì hai chỗ nằm trong migration đã áp (V005, V283). Câu cuối `NHAT-KY.md` chỉ sang
+    `nhat-ky/`.
+  - Tên `HOP-DONG-*` / `THIET-KE-*` giữ nguyên.
+- **Memory (ngoài repo):**
+  - 115 → 40 tệp, chỉ mục đúng 40 dòng.
+  - 76 memory của các làn đã đóng bị xoá, sau khi đối chiếu từng byte với bản sao lưu.
+  - Việc còn chờ chủ gom vào `viec-mo-cho-chu.md`; mẹo kỹ thuật gom vào `ghi-chu-ky-thuat.md`.
+  - Xoá một dòng chứa thông tin đăng nhập.
+  - Bản sao lưu nằm ngoài mọi repo; xoá sau khi chủ xem bản gom.
+- **Kiểm:**
+  - `python -B tools/doc_refs.py`: OK.
+    - Đọc 4.890 tệp: CLAUDE.md 501 con trỏ luật + 341 con trỏ mục; VAN-HANH 66; 6.347 đường dẫn, 237 link, 1.642 tên trần.
+    - Danh mục 60 game khớp 60 công tắc; 157 tài liệu có link.
+  - Đột biến — mỗi phép đều đỏ, khôi phục thì xanh lại:
+    - bỏ luật 16 khỏi CLAUDE.md (78 con trỏ báo);
+    - đổi tên tiêu đề VAN-HANH §15 (2);
+    - dời `THIET-KE-HU.md` (157);
+    - bỏ dòng Tài Xỉu khỏi danh mục;
+    - thêm gid 999;
+    - ghi 415 hai lần;
+    - bỏ link `THIET-KE-HU`;
+    - trỏ sai thư mục migration (đọc được 0 công tắc ⇒ "read too few");
+    - không đọc dạng bộ `VALUES` (13 công tắc ⇒ "read too few").
+  - Build `Platform.Architecture.Tests` `--no-incremental`: 0 cảnh báo, 0 lỗi. Architecture 83/83 (gồm RepositoryHygieneTests: LF,
+    không BOM).
+  - `git ls-files --eol`: `deploy/scripts/*.sh`, `deploy/.env.example`, `deploy/compose.relay.yml` đều `i/lf w/lf`.
+  - WSL `python3 -B -m unittest test_switch test_relay_role test_platform_logs test_protected_paths`: 42 bài, 41 xanh.
+    - `ThisCheckoutTests` lỗi vì git trong WSL không đọc được tệp `.git` của worktree tạo trên Windows (đường dẫn `C:/…`).
+    - Chạy lại với `GIT_DIR` và `GIT_WORK_TREE` trỏ đúng: xanh.
+- **Cạm bẫy:**
+  - Trong Git Bash, pathspec `':!_ke-thua'` báo lỗi; dùng `':(exclude)_ke-thua'`.
+  - Python in ra theo cp1252 làm hỏng "§"; sửa bằng `sys.stdout.reconfigure(encoding="utf-8")`.
+  - `doc_refs.py` bản đầu chỉ đọc index nên bỏ sót tệp mới chưa add. Giờ nó đọc `--cached --others --exclude-standard`.
+  - Ngày "lên production" trong bảng game dễ ghi sai. Ví dụ Mini Slot: gộp 02/11, deploy 03/11, còn mục 05/11 là bot. Vì vậy bỏ cột
+    ngày; ngày tra ở nhật ký.
+- **Gộp:**
+  - Nhánh cục bộ, chưa push.
+  - Lead gộp sau khi chủ xác nhận phần CLAUDE.md, và thay `AGENTS.md` bằng con trỏ lúc gộp.
+  - Từ nay dòng thuật ngữ mới thêm vào `docs/THUAT-NGU.md`. Nhánh nào đang thêm dòng vào bảng cũ trong CLAUDE.md thì chuyển sang đó.
+
 ## 2026-12-12 — Khai quyền từng endpoint admin (B9)
 
 - **Việc:** B9 của kế hoạch nâng vận hành (mục 3.1 bản lead casino, bản nhẹ chủ đã chốt; chủ "Làm tiếp" 12/12).
