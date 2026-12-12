@@ -450,6 +450,10 @@ Mỗi đợt một plan ngắn. Mỗi game chỉ xong khi:
 
 Thứ tự đề xuất:
 1. Tài Xỉu (100), Mini Poker, Kim Cương, Trên Dưới — socket mini.
+   - Hợp đồng dây đời B, cả bốn game: [`go88/HOP-DONG-TAI-XIU.md`](go88/HOP-DONG-TAI-XIU.md),
+     [`go88/HOP-DONG-MINI-SLOT.md`](go88/HOP-DONG-MINI-SLOT.md) (199, 202), [`go88/HOP-DONG-TREN-DUOI.md`](go88/HOP-DONG-TREN-DUOI.md) (206).
+   - Hitclub dùng chung ba hợp đồng này: dây giống Go88 sau khi bỏ số thư mục `T###`.
+   - Plan đợt 1 viết từ ba hợp đồng, chủ duyệt trước khi viết mã.
 2. Khung chung game bài đời B (làm một lần), rồi từng game: Tiến Lên (1 · 11), Sâm (2), Mậu Binh (4), Liêng (5), Phỏm (8),
    Poker (6), Xì Tố (7).
 3. Nhà cái: Bầu Cua (14), Xóc Đĩa (9), Sicbo (12).

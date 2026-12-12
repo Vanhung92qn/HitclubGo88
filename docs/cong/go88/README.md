@@ -28,6 +28,8 @@ khác Go88: [`../hitclub/README.md`](../hitclub/README.md).
 | Khởi động: profile `/<configName>` (LZString + AES), các khoá client đọc, `appConfig` | [`HOP-DONG-DANG-NHAP.md`](HOP-DONG-DANG-NHAP.md) mục 1 |
 | Đăng nhập: khung `[1,"Simms","","",{agentId:"1",accessToken,reconnect:false}]`, REST đăng nhập, sảnh | [`HOP-DONG-DANG-NHAP.md`](HOP-DONG-DANG-NHAP.md) mục 2–4 |
 | Tài Xỉu (100) trên socket mini | [`HOP-DONG-TAI-XIU.md`](HOP-DONG-TAI-XIU.md) |
+| Mini Poker (199), Kim Cương (202) trên socket mini | [`HOP-DONG-MINI-SLOT.md`](HOP-DONG-MINI-SLOT.md) |
+| Trên Dưới (206) trên socket mini | [`HOP-DONG-TREN-DUOI.md`](HOP-DONG-TREN-DUOI.md) |
 | Bảng gid: `enum GAME` (số) · `enum GAMEID` (chuỗi) | `assets/scripts/T642/MessageCardGameHandler.ts:80-125` · `:126-206` |
 
 Các socket của client: game bài (`WSCardGameHandle`), mini (`WSMiniGamesHandle`), game live (`WSLiveGamesHandle`), techplay
@@ -81,11 +83,11 @@ Cột **Vào được**:
 
 | # | Game | `GAME` · `GAMEID` | Bundle · prefab | Vào được | Họ của ta |
 |---|---|---|---|---|---|
-| 17 | Mini Poker | MINI_POKER=199 (:98) · vgmn_199 (:143) | prefab `MiniG/MiniPokerGame` (`scripts/T092/MiniPokerMinigameNode.ts:42`) | Có (CL:167) | Slots `MiniPoker` (199) |
-| 18 | Kim Cương | KIM_CUONG=202 (:99) · vgmn_202 (:144) | prefab `MiniG/KimCuongPopup` (`scripts/T089/KimCuongMinigameNode.ts:42`) | Có (CL:128) | Slots `KimCuong` (202) |
+| 17 | Mini Poker | MINI_POKER=199 (:98) · vgmn_199 (:143) | prefab `MiniG/MiniPokerGame` (`scripts/T092/MiniPokerMinigameNode.ts:42`) | Có (CL:167) | Slots `MiniPoker` (199) — hợp đồng: [`HOP-DONG-MINI-SLOT.md`](HOP-DONG-MINI-SLOT.md) |
+| 18 | Kim Cương | KIM_CUONG=202 (:99) · vgmn_202 (:144) | prefab `MiniG/KimCuongPopup` (`scripts/T089/KimCuongMinigameNode.ts:42`) | Có (CL:128) | Slots `KimCuong` (202) — hợp đồng: [`HOP-DONG-MINI-SLOT.md`](HOP-DONG-MINI-SLOT.md) |
 | 19 | Tài Xỉu | TAIXIU=100 (:100) · vgmn_100 (:146) | prefab `MiniG/TxGame2` (`scripts/T095/TXMinigameNode.ts:87`) | Có (CL:313) | TaiXiu — hợp đồng: [`HOP-DONG-TAI-XIU.md`](HOP-DONG-TAI-XIU.md) |
 | 20 | Tài Xỉu MD5 | TAIXIU_MD5=101 (:101) · vgmn_101 (:147) | prefab `MiniG/TaiXiuMD5` (`scripts/T103/TXMd5MinigameNode.ts:78`) | Có (CL:344); gid thay được qua `gameReplaceConfig.taiXiuMd5` (`scripts/T607/GameReplaceVariant.ts:8,62`) | TaiXiu, bản MD5 — Mới |
-| 21 | Trên Dưới | UP_DOWN=206 (:102) · vgmn_206 (:154) | prefab `MiniG/CaoThapGame` (`scripts/T088/CaoThapMinigameNode.ts:42`) | Có (CL:103) | TrenDuoi (206) |
+| 21 | Trên Dưới | UP_DOWN=206 (:102) · vgmn_206 (:154) | prefab `MiniG/CaoThapGame` (`scripts/T088/CaoThapMinigameNode.ts:42`) | Có (CL:103) | TrenDuoi (206) — hợp đồng: [`HOP-DONG-TREN-DUOI.md`](HOP-DONG-TREN-DUOI.md) |
 | 22 | Bầu Cua Mini | — · ktmn_5998 (:145) | prefab `MiniG/BauCua/Landscape/game5998` (`scripts/T088/BauCuaMinigameNode.ts:32`) | Có (CL:394) | BauCua, bản mini — Mới |
 | 23 | Phúc Lộc Thọ | — · ktmn_5999 (:151) | prefab có nhưng không mã nào nạp | Không | — |
 

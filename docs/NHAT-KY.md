@@ -3,6 +3,35 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Cổng Hitclub + Go88, Pha 3 đợt 1: hợp đồng dây Mini Poker, Kim Cương, Trên Dưới đời B (nhánh `portal/hitgo-stack`)
+
+- **Việc:**
+  - Hai lượt trinh sát chỉ-đọc lập hợp đồng dây đời B.
+  - Người lập mở lại các dòng then chốt (nhãn [TỰ ĐỌC]) rồi chép vào `docs/cong/go88/`.
+  - Hitclub dùng chung hai hợp đồng: dây giống Go88 sau khi bỏ số thư mục `T###`. Phép so có đối chứng dương: `WSMiniGamesHandle` vẫn
+    khác sau chuẩn hoá.
+- **Tệp:** `docs/cong/go88/HOP-DONG-MINI-SLOT.md` (199, 202) và `docs/cong/go88/HOP-DONG-TREN-DUOI.md` (206); liên kết ở `go88/README.md`,
+  `cong/README.md` và Pha 3 của `cong/KE-HOACH-HITCLUB-GO88.md`.
+- **Kết luận chính:**
+  - Thân khung của ta khớp đời B gần hết. Trên Dưới giống từng ô. Slot thiếu `sid`: KC đọc `"#"+sid.toString()` trước khi dừng máy
+    (`T089/KimCuongController.ts:255`), nên thiếu `sid` là máy quay mãi.
+  - Số dư: client đời B không hỏi. Server phải đẩy `317` trên socket card sau mỗi lượt đã COMMIT.
+    - Hôm nay `LedgerBalancePublisher` bỏ `SlotSpin` cho mọi cổng ⇒ cần chính sách theo cổng, chung với Tài Xỉu đời B.
+    - Làn Phương ngữ đang dựng seam `ISocketDialect.RefreshMoney`.
+  - KC đời B là máy `KimCuongAnyTwo` dưới một gid chuẩn ⇒ ánh xạ hai chiều 202 ↔ gid chuẩn, kể cả `Js[].gid` của 10000. Thiếu chiều
+    vào thì `SlotWires.Of(202)` chạy máy KC của Sunwin: sai luật mà không báo gì.
+  - Trên Dưới: `resInfoGame` của Go88 không gọi `resetAll` (Sunwin có). Vì thế khung 1500 không có `ss`, mà ta gửi làm lời sửa khi phiên
+    đã hết, để cuộn bài quay mãi. Ba cách gỡ ở mục 4.2 của hợp đồng.
+  - Đào Vàng (230, nhóm C) dùng 1501–1504 và không lọc `gid`. Một khung 1502 của Trên Dưới có thể làm Đào Vàng tự gửi cược khi nó đang
+    tự chơi (`T091/MineSweeperController.ts:148`). Đã ghi cho kế hoạch nhóm C.
+  - REST mới hẳn: `bet_history_url`, `jackpot_history_url`, `dua_top_tx`.
+- **Cùng ngày, commit `bfcee5c0`** (chỉ tài liệu): `docs/HOP-DONG-TREN-DUOI.md` và `docs/THIET-KE-TREN-DUOI.md` đưa 41 số dòng TDGV về
+  client `main` `6050c506`. `go88/HOP-DONG-TAI-XIU.md` §8 sửa bảng "giống hệt": 4 tệp giống từng byte, 7 tệp chỉ khác `T###`.
+- **Cạm bẫy:**
+  - So Hitclub bằng `sed -E 's|T[0-9]{3}|T###|g'`, dấu phân cách là `|`.
+  - Chuẩn hoá phải có đối chứng dương. Nếu không, một phép chuẩn hoá hỏng sẽ báo "giống" cho mọi cặp tệp.
+- **Còn chờ:** câu hỏi ở mục 10 của hai hợp đồng; plan đợt 1 cho chủ duyệt.
+
 ## 2026-12-13 — Cổng Hitclub + Go88: cửa cổng phát profile tạm cho client đời B (nhánh `portal/hitgo-stack`)
 
 - **Việc:**
