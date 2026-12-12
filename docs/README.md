@@ -32,6 +32,7 @@ của game đang làm (mục 3) → `NHAT-KY.md` (việc đã làm) · `VAN-HANH
 | [`cong/README.md`](cong/README.md) | Nhiều cổng: cổng là gì, các cổng, họ client, khuôn tài liệu khi thêm một cổng |
 | [`cong/KE-HOACH-HITCLUB-GO88.md`](cong/KE-HOACH-HITCLUB-GO88.md) | Kế hoạch dựng hai cổng Hitclub và Go88: hai client đo được gì, kiến trúc ba tầng, các pha, câu hỏi cho chủ dự án |
 | [`cong/SO-LUAT-NHOM-A.md`](cong/SO-LUAT-NHOM-A.md) | So luật nhóm A của Hitclub/Go88 với họ game của ta: khớp hay khác từng game, luật thuần đã viết, việc nối dây, câu hỏi cho chủ |
+| [`cong/DOI-CHIEU-NHA-CUNG-CAP.md`](cong/DOI-CHIEU-NHA-CUNG-CAP.md) | Đối chiếu game nhà cung cấp của Hitclub/Go88 (Bắn Cá gf, C5, Volta, Live TX/XĐ) với phần đã làm cho Sunwin: giống/khác, dùng lại · sửa · làm mới, việc nối dây, câu hỏi cho chủ |
 
 ### 2.2 Giao thức client dùng chung (cổng Sunwin)
 

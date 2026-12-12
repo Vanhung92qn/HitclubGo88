@@ -42,7 +42,7 @@ Mục lục: 1 Định danh · 2 Phong bì và kết nối · 3 Socket sảnh ·
 ### 2.1 Cấu hình từ xa
 - Client lấy `/cc30/config.json` (vá client #1, `endpoints.json` `mock.REMOTE_CONFIG_URL_FULL`), thay trọn cấu hình (`CC/r003/loadConfigAsync.ts:36-43,74-96`). `initToken` chờ 100 ms một lần tới khi tải xong (`CC/r044/gfMainController.ts:72,96-98`).
 - Bắn Cá đọc `IPMaster88` (`F/r002/Config1993.ts:77`; `CC/r044/gfMainController.ts:74`), `USER_TOKEN`, `IS_PRODUCTION`, `API_URL`, và tuỳ chọn `FISH_CLIENT_TYPE`, `LOGIN_IFRAME`, `URL_TOKEN`, `TOKEN`, `TOKEN_VALUE`, `DEV_ENV`, `URL_CODE` (`CC/r044/gfMainController.ts:61-71,235`).
-- 🔴 **Server hôm nay không trả `IPMaster88`** (`backend/…/Cc30/Cc30Rest.cs:132-136,247-251`) ⇒ `new WebSocket(undefined)`, game không vào được. Phải thêm `IPMaster88: "wss://<host>/<đường>"` (chữ thường, không mã hoá vì không có `IS_DECODE`). Giữ `IS_PRODUCTION: true` (sai thì lúc thoát client tìm `LOBBY_SCENE_NAME`, `CC/r001/gameCommonUtils.ts:113-125`).
+- 🔴 **Server trả `IPMaster88: "wss://<host>/ws/banca"`** (`backend/src/Platform.GameHost/Games/Cc30/Cc30Rest.cs:136, 254`, từ bước C); thiếu khoá thì `new WebSocket(undefined)`, game không vào được. Chữ thường, không mã hoá vì không có `IS_DECODE`. Giữ `IS_PRODUCTION: true` (sai thì lúc thoát client tìm `LOBBY_SCENE_NAME`, `CC/r001/gameCommonUtils.ts:113-125`).
 - `API_URL` phải tận cùng bằng `/`: REST ghép đường không thêm dấu (`CC/r051/gfBaseHistory.ts:150-163`). Giá trị hiện tại `https://<host>/cc30/` đạt.
 
 ### 2.2 Socket

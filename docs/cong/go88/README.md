@@ -75,7 +75,7 @@ Cột **Vào được**:
 | 13 | Sicbo | SICBO=12 (:92) · vgcg_12 (:138) | không có | Không | — |
 | 14 | Chắn (PIJR:101) | CHAN_GTS=20 (:93) · vgcg_20 (:139) | không có trong GBC; ô `comingSoon` "ChanScene" (CL:817) không có `.fire` | Không | Chan (408) |
 | 15 | Xì Dách nhà cái (nhãn analytics) | BLACK_JACK=10 (:94) · ktcg_100 (:140) | không có | Không | — |
-| 16 | Xì Dách (PIJR:104) | XIDACH=7994 (:104) · ktc_7994 (:167) | ktek_rng_7994 (GBC:59-60) · R7994 | Có (ô id `xidealer`, CL:624) | XiDach, nhà cung cấp Ktek — đối chiếu ở bước 0.4 |
+| 16 | Xì Dách (PIJR:104) | XIDACH=7994 (:104) · ktc_7994 (:167) | ktek_rng_7994 (GBC:59-60) · R7994 | Có (ô id `xidealer`, CL:624) | XiDach, nhà cung cấp Ktek — chưa đối chiếu với cc30, làm khi tới lượt ([`../DOI-CHIEU-NHA-CUNG-CAP.md`](../DOI-CHIEU-NHA-CUNG-CAP.md) §8) |
 
 **Mini game (socket mini)**
 
@@ -96,7 +96,7 @@ Cột **Vào được**:
 | 24 | Thần Tài | THAN_TAI=204 (:95) · vgs_204 (:160) | thantai (GBC:84) · ThanTai | Có (CL:445) | Slots `ThanTai` (204) [SUY: cùng tên, cùng gid; so luật ở Pha 3] |
 | 25 | Bóng Đá | FOOT_BALL=205 (:96) · vgs_205 (:141) | slotfootball (GBC:74) · SlotFootball | Có\* | Mới (205 của Sunwin là Thủy Cung) |
 | 26 | Tây Du Ký | TAYDUKY=218 (:97) · vgs_218 (:142) | slottayduky (GBC:76) · SlotTayDuKy | Có (CL:286) | Mới. Controller là `scripts/T682/AVGController.ts` — có thể là Avenger (218) đổi hình [SUY] |
-| 27 | Cung Hỷ Phát Tài | FORTUNE_GONG=9968 (:107) · kts_9968 (:171) | ktek_slot_9968 (GBC:120) · g9968 | Có (CL:571) | Slot Ktek: coi là game mới, trừ khi bước 0.4 chứng minh trùng cc30 (kế hoạch mục 2.3) |
+| 27 | Cung Hỷ Phát Tài | FORTUNE_GONG=9968 (:107) · kts_9968 (:171) | ktek_slot_9968 (GBC:120) · g9968 | Có (CL:571) | Slot Ktek: coi là game mới (kế hoạch mục 2.3); 0.4 không đối chiếu với cc30 ([`../DOI-CHIEU-NHA-CUNG-CAP.md`](../DOI-CHIEU-NHA-CUNG-CAP.md) §8) |
 | 28 | Ăn Khế Trả Vàng | — · kts_9998 (:148, :152) | ktek_slot_9998 (GBC:142) · g9998b | Có (CL:471) | như #27 |
 | 29 | Sơn Tinh Thuỷ Tinh | — · kts_9999 (:150, :153) | ktek_slot_9999 (GBC:145) · g9999b | Có (CL:521) | như #27 |
 | 30 | Biệt Đội Mỹ Nữ | — · kts_9996 (:149) | không có | Không | — |
@@ -105,11 +105,11 @@ Cột **Vào được**:
 | 33 | Frozen | — · kts_9990 (:158) | không có | Không | — |
 | 34 | Ma Đao Lệ Ảnh | — · kts_9984 (:161) | không có | Không | — |
 | 35 | The Witcher | — · kts_9985 (:162) | ktek_slot_9985 (GBC:123) · g9985 | Có (CL:56) | như #27 |
-| 36 | Bắn Cá | — · ktf_1999 (:159) | ktek_fish_1999 (GBC:150) · ktf1999Loading | Có (CL:80) | BanCa (400) — đối chiếu cổng gf ở bước 0.4 |
-| 37 | Sicbo Dragon | — · ktrng_3998 (:163) | ktek_rng_3998 (GBC:57) · R3998 | Có (CL:722) | Sicbo, nhà cung cấp Ktek — bước 0.4 |
+| 36 | Bắn Cá | — · ktf_1999 (:159) | ktek_fish_1999 (GBC:150) · ktf1999Loading | Có (CL:80) | BanCa (400), bản 1999 — khác bản 1993 của Sunwin ở lớp dây và phòng 4 ([`../DOI-CHIEU-NHA-CUNG-CAP.md`](../DOI-CHIEU-NHA-CUNG-CAP.md) §3) |
+| 37 | Sicbo Dragon | — · ktrng_3998 (:163) | ktek_rng_3998 (GBC:57) · R3998 | Có (CL:722) | Sicbo, nhà cung cấp Ktek — chưa đối chiếu ([`../DOI-CHIEU-NHA-CUNG-CAP.md`](../DOI-CHIEU-NHA-CUNG-CAP.md) §8) |
 | 38 | Sicbo Super | — · ktrng_3932 (:164) | ktek_rng_3932 (GBC:53) · R3932 | Có\* | như #37 |
 | 39 | Roulette | — · ktrng_3994 (:165) | không có | Không | — |
-| 40 | Baccarat | — · ktrng_3997 (:166) | ktek_rng_3997 (GBC:55) · R3997 | Có (ô id `Baccarat`, CL:610) | Baccarat, nhà cung cấp Ktek — bước 0.4 |
+| 40 | Baccarat | — · ktrng_3997 (:166) | ktek_rng_3997 (GBC:55) · R3997 | Có (ô id `Baccarat`, CL:610) | Baccarat, nhà cung cấp Ktek — chưa đối chiếu ([`../DOI-CHIEU-NHA-CUNG-CAP.md`](../DOI-CHIEU-NHA-CUNG-CAP.md) §8) |
 | 41 | Aviator | AVIATOR=221 (:108) · vgmn_221 (:175) | r_aviator (GBC:39) · MainAviator | Có (CL:831) | Aviator (506) |
 | 42 | Mèo Tài Lộc | MEOTAILOC=224 (:110) · vgmn_224 (:176) | slotcandy (GBC:45) · MeoTaiLoc | Có (CL:908) | Mới |
 | 43 | Đào Vàng | DAO_VANG=230 (:113) · vgmn_230 (:177) | daovang (GBC:24) · DaoVang | Có\*: ô CL dùng id `vgmn_28389`, sceneName rỗng (CL:894) | Mới |
@@ -129,7 +129,7 @@ Cột **Vào được**:
 
 | # | Game | `GAME` · `GAMEID` | Bundle · scene | Vào được | Họ của ta |
 |---|---|---|---|---|---|
-| 55 | Tài Xỉu Live | TAIXIU_LIVESTREAM=10110 (:112) · vgmn_110 (:172) | prefab `MiniG/TxGameLive` (`scripts/T099/TXLiveMinigameNode.ts:42,75`) | Có (ô `qs_txgo-101`, CL:751) | Live — nguồn: kế hoạch mục 7, câu 4 |
+| 55 | Tài Xỉu Live | TAIXIU_LIVESTREAM=10110 (:112) · vgmn_110 (:172) | prefab `MiniG/TxGameLive` (`scripts/T099/TXLiveMinigameNode.ts:42,75`) | Có (ô `qs_txgo-101`, CL:751) | Live — nguồn: kế hoạch mục 7, câu 4; dây, luật, việc nối: [`../DOI-CHIEU-NHA-CUNG-CAP.md`](../DOI-CHIEU-NHA-CUNG-CAP.md) §6 |
 | 56 | Xóc Đĩa Live | XOCDIA_LIVESTREAM=10109 (:111) · vgmn_109 (:173) | xocdialive (GBC:87) · XDLive | Có (CL:779) | Live — như #55 |
 | 57 | Xóc Đĩa Live V2 | XDLIVE_V2=10111 (:114) · vgmn_111 (:178) | xdlivev2 (GBC:88) · XDLiveV2 | Có\* | Live |
 | 58 | Tài Xỉu ST Live | TXSTLIVE=10112 (:115) · vgmn_112 (:181) | txstlive (GBC:79) · TXSTLive | Có\* | Live |
@@ -138,14 +138,14 @@ Cột **Vào được**:
 | 61 | Rồng Hổ Live | DRAGONTIGER_LIVE=889 (:121) · vgmn_889 (:187) | dragontigerlive (GBC:25) · DragonTigerLive | Có\* | Live |
 | 62 | Bầu Cua Live | BAUCUA_LIVE=108 (:122) · vgmn_108 (:188) | baucualive (GBC:9) · BauCuaLive | Có\* | Live |
 | 63 | Baccarat Long Bảo (C5) | — · lctp_baccarat_77779 (:200) | c5_baccarat (GBC:12) · C5BaccaratBuild | Có\* | Live C5 bàn 77779 = 328 |
-| 64 | Baccarat Bigwin (C5) | — · lctp_baccarat_77778 (:201) | c5_baccarat2 (GBC:11) · C5Baccarat2Build [SUY] | Có\* | Live C5 bàn 77778 = 324 |
+| 64 | Baccarat Bigwin (C5) | — · lctp_baccarat_77778 (:201) | c5_baccarat2 (GBC:11) · C5Baccarat2Build [SUY] | Có\* | Live C5 bàn 77778 = 324 (xác minh: [`../DOI-CHIEU-NHA-CUNG-CAP.md`](../DOI-CHIEU-NHA-CUNG-CAP.md) §4) |
 | 65 | Rồng Hổ (C5) | — · lctp_dragontiger_314 (:202) | c5_rongho (GBC:14) · C5RongHoBuild | Có\* | Live C5 bàn 314 = 320 (`backend/src/Platform.GameHost/Games/RongHo/Live/RongHoLiveWire.cs`) |
 | 66 | Bầu Cua (C5) | — · lctp_baucua_77784 (:198) | c5_baucua103 (GBC:13) · C5BauCua103Build | Có\* | Live C5 bàn 77784 = 323 |
 | 67 | Xóc Đĩa Bigwin (C5) | — · lctp_xocdia_77786 (:199) | c5_xocdialivebigwin (GBC:18) · C5XocDiaLiveBigWinBuild | Có\* | Live C5 bàn 77786 = 321 |
 | 68 | Sicbo (C5) | — · lctp_sicbo_77783 (:203) | c5_sicbobigwin (GBC:16) · C5SicboBigWinBuild | Có\* | Live C5 bàn 77783 = 322 |
-| 69 | Tài Xỉu Jackpot (C5) | — · lctp_sicbo_77782 (:204) | c5_taixiujackpot (GBC:17); scene không có trong `C5_SCENES` (C5A:38) | [SUY] | Live C5 bàn 77782 = 327 |
-| 70 | Roulette (C5) | — · lctp_roulette_77886 (:205) | c5_roulette (GBC:15) · C5RouletteBuild; adapter dùng `roulette_77886` (C5A:124) | [SUY] | Live C5 bàn 77886 = 435 |
-| 71 | Volta | — · sb_volta (:185) | vo (GBC:86) · VoMainScene | Có\* | Volta (313) — bước 0.4 |
+| 69 | Tài Xỉu Jackpot (C5) | — · lctp_sicbo_77782 (:204) | c5_taixiujackpot (GBC:17); scene không có trong `C5_SCENES` (C5A:38) | [SUY] | Live C5 bàn 77782 = 327 — client thiếu scene, vá adapter ([`../DOI-CHIEU-NHA-CUNG-CAP.md`](../DOI-CHIEU-NHA-CUNG-CAP.md) §4) |
+| 70 | Roulette (C5) | — · lctp_roulette_77886 (:205) | c5_roulette (GBC:15) · C5RouletteBuild; adapter dùng `roulette_77886` (C5A:124) | [SUY] | Live C5 bàn 77886 = 435 — id `lctp_roulette_77886` ([`../DOI-CHIEU-NHA-CUNG-CAP.md`](../DOI-CHIEU-NHA-CUNG-CAP.md) §4) |
+| 71 | Volta | — · sb_volta (:185) | vo (GBC:86) · VoMainScene | Có\* | Volta (313 `Classic`) — [`../DOI-CHIEU-NHA-CUNG-CAP.md`](../DOI-CHIEU-NHA-CUNG-CAP.md) §5 |
 | 72 | Sportsbook | — · sbt_1004 (:183) | sportsbook (GBC:66) · SbLogin | Có (CL:803) | — (nhà cung cấp thể thao) |
 | 73 | Đá Gà Live | — · sb_cockfight (:186) | dagalive (GBC:23) · DaGaLive | Có\* | — |
 | 74 | Live Casino | — · lcvv_10011 (:194) | livestream (GBC:34) · LiveStream | Có (CL:736) | — (nhà cung cấp ngoài) |
@@ -182,7 +182,8 @@ Trong chính client Go88 cũng có hằng số xung đột: `scripts/T063/GameDe
 1. Gộp brand là mã chết: `showPopupMergeBrand` rỗng (`scripts/T641/CommonPrefabsManager.ts:1819`) dù cờ `show_popup_migrate` gọi nó
    (`scripts/T592/LoadingScene.ts:456, 992`); `scripts/T622/PopupNewUserName.ts:60-61` gọi `showPopupFAQMergeBrand`, hàm không tồn tại
    [SUY: lỗi lúc chạy]. Thuộc phần dọn client (kế hoạch mục 4).
-2. Mapping C5 chưa chắc: Roulette (#70), Tài Xỉu Jackpot (#69), Baccarat Bigwin (#64). Xác minh ở bước 0.4.
+2. ~~Mapping C5 chưa chắc~~ Đã xác minh 13/12 ([`../DOI-CHIEU-NHA-CUNG-CAP.md`](../DOI-CHIEU-NHA-CUNG-CAP.md) §4.3): #64 = 324, #69 = 327 (client thiếu scene ⇒ vá adapter),
+   #70 = 435 (id `lctp_roulette_77886`).
 3. Lỗi xử lý socket của client: `scripts/T642/WSLiveGamesHandle.ts:110-116` không chạy callback `onclose`; `scripts/T642/WSCardGameHandle.ts:546-553`
    (CODPAY2 thiếu `break`, phát 2 sự kiện). Hitclub đã sửa cả hai ([`../hitclub/README.md`](../hitclub/README.md) mục 4.2).
 4. `scripts/T024/ProfilerService.ts:23` đặt `configName = "ahit"` — tên profile của Hitclub nằm trong bản Go88.

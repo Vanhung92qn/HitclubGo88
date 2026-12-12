@@ -3,6 +3,37 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Cổng Hitclub + Go88, bước 0.4: đối chiếu nhà cung cấp (nhánh `portal/hitgo-stack`)
+
+- **Việc:** đối chiếu bốn nhóm game nhà cung cấp của client đời B (Bắn Cá gf, 8 bàn C5, Volta, Live TX/XĐ `vgmn_110` / `vgmn_109`)
+  với phần đã làm cho Sunwin. Tài liệu mới: `docs/cong/DOI-CHIEU-NHA-CUNG-CAP.md`. Bốn agent chỉ đọc, mỗi nhóm một agent; lead cổng soát
+  lại các dòng then chốt của từng bản rồi gộp, và tự đo Hitclub so với Go88.
+- **Kết luận:**
+  - Bắn Cá: dùng lại lõi gf và đường tiền; sửa lớp dây cho bản 1999; làm mới phòng 4 (Trận Hải Thần). Đây là bản thứ hai của họ
+    `BanCa` ⇒ tách bản 1993 ngay đợt nối dây (`CLAUDE.md` §2).
+  - C5: dùng lại luật, lớp tiền Live, relay; sửa dây socket game và chat thành một phương ngữ "C5 đời B"; làm mới REST lịch sử và xếp
+    hạng, trang video, khối `c5Config`. Đóng câu hỏi ánh xạ #64 / #69 / #70 của `go88/README.md`.
+  - Volta: client Go88 là 313 `Classic`; sửa vỏ (xác thực, ô 29/30, trả lời cược, mã HTTP, `balance` chuỗi), làm mới dây chat.
+  - Live TX/XĐ: nguồn HITCLUB 1310 / 1311 chỉ chạy trong live monitor (RAM) ⇒ phải đưa vào worker Sunwin (qua lead + chủ); luật mới
+    (TX 2 cửa, XĐ 7 cửa); dây Live đời B mới; video chưa có nguồn.
+  - Hitclub = Go88 ở cả bốn nhóm: bundle cá và 8 bundle C5 trùng từng byte; Volta, Xóc Đĩa Live chỉ khác số thư mục dịch ngược. Riêng
+    ảnh chụp Tài Xỉu Live: Go88 đọc thêm ô `wm` tuỳ chọn, Hitclub bỏ qua ⇒ một dây cho cả hai.
+- **Phát hiện để nối dây** (đọc mã, chưa chạy):
+  - `HitFeedClient` ghi `time_bet` bằng ms, lõi tiền hiểu là giây và `LEAST` bỏ qua NULL ⇒ nối thẳng thì ván vào giữa chừng mở cược
+    khoảng 13 giờ. Hôm nay vô hại: chỉ monitor dùng lớp này.
+  - `d1` của Xóc Đĩa HITCLUB: client tự mâu thuẫn (vẽ là số đỏ, sáng cửa như số trắng) ⇒ đo với video trước khi quyết toán 4 cửa màu.
+  - Volta Go88 coi trả lời `{}` là cược đã nhận; và gắn token sảnh vào URL video, mà `/volta/player` chuyển 302 nguyên query sang nhà
+    cung cấp ⇒ phải bỏ `token` trước khi chuyển.
+  - Banner hũ Bắn Cá 1999 đọc `[tên, tiền, loại]`; dạng `[tên, loại, tiền]` của ta dẫn tới `JSON.parse("")`.
+- **Tài liệu sửa theo mã** (`CLAUDE.md` §5): `go88/HOP-DONG-DANG-NHAP.md` (câu "`IPMaster*` không chỗ nào đọc" sai: Bắn Cá đọc
+  `IPMaster1`); `HOP-DONG-BAN-CA.md:45` (server đã trả `IPMaster88` từ bước C); kế hoạch (dòng `vgmn_*`, dòng Ktek, 0.4 xong, danh sách
+  "Chờ"); `go88/README.md` (các dòng nhà cung cấp, câu hỏi mở 2).
+- **Cạm bẫy:** lần so đầu "bỏ số thư mục `T…`" dùng `sed 's#/T[0-9]+/#/T#/#g'`: `#` vừa là dấu phân cách vừa nằm trong chuỗi thay ⇒ sed
+  lỗi, hai phía đều rỗng, `cmp` báo "trùng" cho mọi tệp. Làm lại bằng dấu `|`, kèm đối chứng: đếm dòng sau chuẩn hoá, và hai tệp khác
+  nhau phải báo khác (`CLAUDE.md` §4: chốt "không thấy lỗi" phải chứng minh đã thấy dữ liệu).
+- **Còn mở:** câu hỏi cho chủ (§7.1), việc lead cổng chốt khi lập plan nối dây (§7.2), các phép đo (§7.3). Ngoài phạm vi: Ktek slot /
+  RNG, `vgmn_111` / `vgmn_112`, Live của nhà, Live Casino (§8).
+
 ## 2026-12-12 — Cổng Hitclub + Go88, so luật nhóm A, đợt 2, bước 1: tách Tiến Lên Sunwin thành bản `LightBombs` (nhánh `portal/rules-a`)
 
 - **Việc:** bước 1 của Tiến Lên trong đợt 2. Hitclub/Go88 có hai bản Tiến Lên khác giá: Đếm Lá gid 1 (hàng 14/14/18) và Miền

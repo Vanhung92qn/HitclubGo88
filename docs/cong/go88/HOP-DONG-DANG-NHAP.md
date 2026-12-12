@@ -298,7 +298,9 @@ Hai trình nạp cùng đọc `T583/appConfig.js`: LCA (mục 1.4) và `T287/loa
   - `LOGIN_SCENE_NAME`: `T249/gameCommonUtils.js:98`;
   - `URL_CODE`: `T215/slotlib.js:8565`;
   - `IS_SHOW_STATS`: LCA:144.
-  `IPMaster*` không chỗ nào đọc, ngoài phép giải ở LCA:15.
+  - `IPMaster1`: Bắn Cá đọc qua khoá tính — `assets/subgames/ktek_fish_1999/scripts/T217/gfMainController.js:91`, tên khoá ở
+    `T231/gfBaseConfig.js:25`. Tệp chưa có khoá này ⇒ Bắn Cá chưa vào được; khoá thêm khi nối dây Bắn Cá
+    ([`../DOI-CHIEU-NHA-CUNG-CAP.md`](../DOI-CHIEU-NHA-CUNG-CAP.md) §3, §7.2). Ngoài ra `IPMaster*` chỉ có ở phép giải LCA:15.
 - Client nhận JSON hợp lệ thì dùng (LCA:103). Thân không phải JSON thì gọi `XOCypher.decode_config`, hàm không tồn tại (mục 1.4) ⇒ luôn phát
   JSON hợp lệ.
 

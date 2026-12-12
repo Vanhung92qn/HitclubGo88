@@ -128,7 +128,7 @@ Bốn nhóm:
 | 129873 | `vgkn_1003` | Keno | Keno (415, client cc30 khác) | A |
 | 20 | `vgcg_20` | Chắn (`CHAN_GTS`) | Chan (408) — client không có scene nào của game này (không tệp `.fire`, không dòng trong `scripts/_bundle/GameBundleConfig.ts`) ⇒ không vào được [ĐO] | — |
 | — | `lctp_baucua_77784` · `lctp_xocdia_77786` · `lctp_baccarat_77779` · `lctp_baccarat_77778` · `lctp_dragontiger_314` · `lctp_sicbo_77783` · `lctp_sicbo_77782` · `lctp_roulette_77886` | 8 bàn C5 (8 bundle `c5_*`) | Cả 8 bàn là bàn C5 mà cổng Sunwin đang phục vụ: 323 · 321 · 328 · 324 · 320 · 322 · 327 · 435 [ĐO: số bàn trong mã backend]. Mã trang của đời B gói trong một tệp mỗi bundle (vd `subgames/c5_rongho/scripts/T069/C5RongHoBuild.ts`, 13.449 dòng), khác cách chia tệp của Sunwin | B |
-| 10109 · 10110 · 10111 · 10112 | `vgmn_109` · `vgmn_110` · `vgmn_111` · `vgmn_112` | Xóc Đĩa, Tài Xỉu livestream và hai bản v2 / ST | Luật Live TX/XĐ (305 · 306). Dữ liệu: live monitor đang đọc chính bàn TX/XĐ của Hitclub (gid 1310 · 1311 — `deploy/live-monitor/hit-keeper.js`, `index.html:235`), nhưng nền tảng chưa ghi luồng này vào `game.live_round` [ĐO: không có trong `backend/src`] | B |
+| 10109 · 10110 · 10111 · 10112 | `vgmn_109` · `vgmn_110` · `vgmn_111` · `vgmn_112` | Xóc Đĩa, Tài Xỉu livestream và hai bản v2 / ST | Lớp tiền Live chung; luật là bản mới trong họ (TX 2 cửa, XĐ 7 cửa — khác 305 · 306: [`DOI-CHIEU-NHA-CUNG-CAP.md`](DOI-CHIEU-NHA-CUNG-CAP.md) §6). Dữ liệu: live monitor đang đọc chính bàn TX/XĐ của Hitclub (gid 1310 · 1311 — `deploy/live-monitor/hit-keeper.js`, `index.html:235`), nhưng nền tảng chưa ghi luồng này vào `game.live_round` [ĐO: không có trong `backend/src`] | B |
 | 113 · 888 · 889 · 108 | `vgmn_113` · `vgmn_888` · `vgmn_889` · `vgmn_108` | Sicbo, Baccarat, Rồng Hổ, Bầu Cua live của nhà | Live — chưa biết nguồn dữ liệu | B / C |
 | — | `ktf_1999` | Bắn Cá (`ktek_fish_1999`) | BanCa (400) — cùng phong bì gf (mục 2.2) | B |
 | — | `sb_volta` | Volta (bundle `vo`) | Volta (313 · 325) | B |
@@ -136,7 +136,7 @@ Bốn nhóm:
 | 18 · 88 · 89 · 98 · 224 · 230 · 270 | `vgcg_18` · `vgmn_88` · `vgmn_89` · `vgmn_98` · `vgmn_224` · `vgmn_230` · `vgs_270` | Catte · Hắc Hồng · Tam Hoa · Russian Roulette · Mèo Tài Lộc · Đào Vàng · Plinko | — | C |
 | — | `vgmn_99` · `vgmn_203` · `vgnb_1002` (gid 129874) | Eight Gates · Long Tu · Number game; thêm bundle `dynastywheel`, `slotcandy` | — | C |
 | 205 · 218 | `vgs_205` · `vgs_218` | slot bóng đá · Tây Du Ký slot | — (**Sunwin 205 là Thủy Cung, 218 là Avenger**) | C |
-| — | `kts_99xx`, `ktmn_59xx`, `ktrng_39xx` (19 bundle: `ktek_slot_*` 10, `ktek_slotv3_*` 4, `ktek_rng_*` 5 — không tính `ktek_rng_7994` của Xì Dách) [ĐO] | Slot và RNG của Ktek: Sơn Tinh Thủy Tinh, Tứ Linh, Ngũ Long, Sicbo Dragon, Sicbo Super, Roulette, Baccarat, Bầu Cua mini, Phúc Lộc Thọ… | Mã dịch vụ đánh số giống cc30 của Sunwin (39xx RNG, 97xx–99xx slot) nhưng số khác, và không thấy phong bì cc30 (`q52`) trong bundle Ktek [ĐO] ⇒ coi là game mới, trừ khi 0.4 chứng minh trùng | C |
+| — | `kts_99xx`, `ktmn_59xx`, `ktrng_39xx` (19 bundle: `ktek_slot_*` 10, `ktek_slotv3_*` 4, `ktek_rng_*` 5 — không tính `ktek_rng_7994` của Xì Dách) [ĐO] | Slot và RNG của Ktek: Sơn Tinh Thủy Tinh, Tứ Linh, Ngũ Long, Sicbo Dragon, Sicbo Super, Roulette, Baccarat, Bầu Cua mini, Phúc Lộc Thọ… | Mã dịch vụ đánh số giống cc30 của Sunwin (39xx RNG, 97xx–99xx slot) nhưng số khác, và không thấy phong bì cc30 (`q52`) trong bundle Ktek [ĐO] ⇒ coi là game mới; 0.4 không đối chiếu nhóm này ([`DOI-CHIEU-NHA-CUNG-CAP.md`](DOI-CHIEU-NHA-CUNG-CAP.md) §8) | C |
 | — | `c6_*`, `sbt_1004`, `sb_cockfight`, `lcvv_10011*`, `vgmn_890` | C6 (Aztec, Capybara, Football) · sportsbook · đá gà live · live casino Evo/Vivo · Idol live | — | D |
 
 ## 3. Kiến trúc
@@ -335,7 +335,7 @@ Mỗi bước theo mẫu `CLAUDE.md` §6: **việc → hiện vật kiểm đư�
 **Backend đi trước** (chủ chốt 2026-12-12: "Hiện làm backend trước, chứ Phiên HITCLUB + GO88 Đang dịch ngược gần Xong").
 - Backend làm ngay: 0.5 → 0.3 → phần đọc mã của 0.2 → mã của Pha 1 (1.1, 1.2 theo thứ tự lên VPS của nó, 1.3) → mã của
   Pha 2, có test tích hợp trên PostgreSQL thật.
-- Chờ: 0.1 (bản build sạch), hiện vật của 0.2 (câu 8), e2e trên client thật của Pha 2 (bản build sạch), mục 4 (câu 9), 0.4.
+- Chờ: 0.1 (bản build sạch), hiện vật của 0.2 (câu 8), e2e trên client thật của Pha 2 (bản build sạch), mục 4 (câu 9).
 
 ### Pha 0 — Trinh sát và công cụ (chưa có mã server)
 
@@ -364,6 +364,7 @@ Phần đọc mã xong 12/12: đăng nhập và sảnh đọc profile ở `/<con
 - `vgmn_109` / `vgmn_110` với nguồn live HITCLUB.
 
 Hiện vật: mỗi cái một bảng giống/khác, dẫn `file:dòng` ở cả hai phía, và kết luận: dùng lại, sửa, hay làm mới.
+- Xong 13/12: [`DOI-CHIEU-NHA-CUNG-CAP.md`](DOI-CHIEU-NHA-CUNG-CAP.md).
 
 **0.5 Hợp đồng dây đời B**: đăng nhập, sảnh, và game đầu tiên.
 - Game đầu đề xuất: Tài Xỉu (100), vì là socket mini dùng chung với Mini Poker, Kim Cương, Trên Dưới.
@@ -448,7 +449,7 @@ Thứ tự đề xuất:
 2. Khung chung game bài đời B (làm một lần), rồi từng game: Tiến Lên (1 · 11), Sâm (2), Mậu Binh (4), Liêng (5), Phỏm (8),
    Poker (6), Xì Tố (7).
 3. Nhà cái: Bầu Cua (14), Xóc Đĩa (9), Sicbo (12).
-4. Nhà cung cấp đã có, theo kết luận của 0.4: C5, Live TX/XĐ, Bắn Cá, Volta.
+4. Nhà cung cấp đã có, theo kết luận của 0.4 ([`DOI-CHIEU-NHA-CUNG-CAP.md`](DOI-CHIEU-NHA-CUNG-CAP.md) §1): C5, Live TX/XĐ, Bắn Cá, Volta.
 5. Phần còn lại của nhóm A: Aviator, Lô Đề, Keno, Thần Tài, Blackjack, Xì Dách, Bầu Cua Bonus, Tài Xỉu MD5.
 6. Nhóm C: toàn bộ, sau A và B (câu 3, mục 7).
 7. Nhóm D: cuối cùng, xét từng game (câu 3, mục 7).
