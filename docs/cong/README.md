@@ -86,3 +86,4 @@ Server chỉ biết một bộ mã game: **mã chuẩn** (`game_id` trong databa
 | Mã chuẩn | Họ · bản | Máy / luật | Gid client | Cấp |
 |---|---|---|---|---|
 | 2202 | Kim Cương · bản Hitclub/Go88 | `KimCuongAnyTwo` (`Games.Slots`) | Hitclub, Go88: 202 (trùng gid Sunwin của bản Sunwin) | lead, 2026-12-13; chủ duyệt việc cấp mã cùng plan đợt 1 (13/12) |
+| 2506 | Aviator · bản Classic (đời B: máy bay trơn, không lông vũ) | `Classic` (`Games.Aviator`; luật ở bước 2 Aviator, chưa có mã) | Hitclub, Go88: 221 (`T063/GameDefine.ts:40`; không trùng gid Sunwin nào) | lead chốt 2026-12-13 (2000 + 506, gid Sunwin của bản Sun Phụng) |
