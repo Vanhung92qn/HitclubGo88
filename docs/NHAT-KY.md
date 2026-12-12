@@ -3,6 +3,43 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-12 — Cổng Hitclub + Go88 bước 1.4: Live qua relay từ Sunwin (lead cấp khoá, làn deploy lại hai cổng)
+
+- **Duyệt:** chủ "Oke duyệt" (12/12) cho việc cấp khoá relay Live hitclub và go88 trên worker Sunwin. Đây là một lần ghi vào DB Sunwin: một dòng
+  `game.live_relay_consumer` mỗi tên, chỉ lưu SHA-256.
+- **Cấp khoá** (lead, 14:48 UTC): chạy một script trọn trên VPS (`ssh varder4-deploy 'bash -s'`), mỗi cổng:
+  - Trước khi cấp, kiểm `.env` của cổng: thuộc deploy, mode 600, chưa có dòng `LIVE_RELAY_`, cuối tệp có `\n`.
+  - `docker exec platform-worker-1 dotnet Platform.Worker.dll live-relay-key add <cổng>` (không `-i`, vì stdin là script), pipe sang `python3 -I`.
+  - Python đòi `"name"` đúng cổng, `"added": true`, khoá khớp `[A-Za-z0-9_-]{43}` (Base64Url của 32 byte, `LiveRelayConsumers.cs:41`,
+    `:112`). Rồi mở `.env` bằng append, nên giữ chủ và mode: `portal.sh` từ chối tệp khác deploy:deploy 600. Ghi `LIVE_RELAY_URL=https://varder4.online` + `LIVE_RELAY_KEY=…`.
+  - Chỉ in dòng trạng thái. Khoá không ra màn hình, log hay chat.
+  - Đã thử trước trong WSL bằng JSON giả: thành công · tên đã có khoá · chạy lại lần hai · khoá sai dạng. Ba ca sau không ghi gì.
+- **Hiện vật cấp khoá:**
+  - Mỗi `.env`: `LIVE_RELAY_` = 2 dòng, đúng dạng khoá = 1, URL = 1, CR = 0, `deploy:deploy 600`.
+  - Kích thước 602 → 699 và 590 → 687 byte, tức +97 = 38 + 59. Băm hai dòng khoá khác nhau.
+  - DB Sunwin: `hitclub` và `go88` còn sống, `length(key_hash)` = 32. 3 khoá sống khác nhau, cùng `sunwindreamer`.
+- **Làn deploy lại** từng cổng một (kiểm `flock -n ~/deploy-state/production.lock` trước): exit 0, portal-guard ok, game-probe PASS 60.
+  - Lớp phủ relay đổi env gamehost (CloseMargin 329/435), nên gamehost đổi màu: hitclub sang blue, go88 sang green, cùng `727c06e2`.
+- **Hiện vật relay:**
+  - Worker cổng (`docker inspect`, image không có shell): `Live__Mode=Relay`, `Live__Relay__Url=https://varder4.online`; ba cần gạt nhà
+    cung cấp `false`; `Live__Relay__Key` có mặt (chỉ đếm).
+  - Kết nối ESTABLISHED của worker (`/proc/<pid>/net/tcp{,6}`):
+    - mỗi cổng 12 tới postgres của chính nó, 1 tới 51.79.193.45:443;
+    - không socket nào tới nhà cung cấp.
+  - Lead đọc phía Sunwin: `last_seen_at` của `hitclub` 14:53:36 UTC, của `go88` 14:54:22 UTC.
+  - Lead đọc ba DB, chỉ đọc:
+    - DB cổng: `platform.portal` đúng tên cổng.
+    - `game.live_round`: hitclub 13 game, 2.664 ván; go88 13 game, 2.628 ván; mọi dòng có `relay_xid`.
+    - `max(first_seen_at)` và `max(result_at)` giống hệt nhau ở hai cổng.
+    - Ba ván mẫu (320 `314-872073190314` dragon · 320 `314-871644820314` tie · 327 `77782-1797087150244` "1,4,5") trùng từng chữ ở Sunwin,
+      hitclub, go88.
+- **Cạm bẫy:**
+  - Khoá in ra đúng một lần. Nếu đã cấp mà bước ghi hỏng thì khoá mất: `live-relay-key revoke <cổng>` rồi cấp lại. Script in sẵn lời nhắc đó ở
+    mỗi đường hỏng.
+  - Thêm dòng `LIVE_RELAY_URL=` vào `.env` thì `relay-role.sh` tự thêm `compose.relay.yml` ở lần deploy cổng kế. Thiếu khoá thì
+    `${LIVE_RELAY_KEY:?}` làm bước render hỏng, trước khi đụng container.
+  - Worker cổng đi đường công khai (hairpin → caddy Sunwin → `/gw/live-relay/v1/changes`). Không thêm đường mạng nào từ cổng vào stack Sunwin.
+
 ## 2026-12-12 — Cổng Hitclub + Go88: hai stack lên VPS (bước 1.2), admin đầu, soát prune image
 
 - **Việc:** sau khi lead deploy 1.2 (mạng `platform-edge`), làn dựng hai stack bằng `bash tools/vps.sh portal <cổng> init`, rồi `deploy`.
