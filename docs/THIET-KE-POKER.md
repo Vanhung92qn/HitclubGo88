@@ -56,7 +56,7 @@ Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế server + 
 | R13 | Rời giữa ván | ghế được chia không rời giữa ván (`MayLeave` false) | như Liêng L6 |
 | R14 | Chấm bài | 5 lá tốt nhất trong 7; TPS (10-J-Q-K-A cùng chất có nhãn riêng 9 "TPS Thượng") > Tứ quý > Cù lũ > Thùng > Sảnh > Xám > Thú > Đôi > Mậu thầu; A đứng hai đầu sảnh (A-2-3-4-5 thấp nhất, K-A-2 không); so tiếp lá phụ; **chất không xếp hạng** ⇒ hoà | luật Hold'em; nhãn PFS:2116-2120 |
 | R15 | Nồi phụ | như Liêng: cắt ở mỗi mức một ghế còn bài dừng; tiền ghế úp ở lại; nồi trên cùng lấy mọi thứ trên mức cuối; phần không ai theo nổi là nồi chỉ ghế đó tranh, về lại ghế đó, không phế | `Games.Lieng/Settlement.cs` |
-| R16 | Chia nồi | hoà ⇒ chia đều; **chip lẻ** cho người hoà đầu tiên tính từ sau người chia (mỗi người một chip tới hết phần dư) — dư có chủ, không bốc hơi | `CLAUDE.md` §3.8 |
+| R16 | Chia nồi | hoà ⇒ chia đều; **chip lẻ** cho người hoà đầu tiên tính từ sau người chia (mỗi người một chip tới hết phần dư) — dư có chủ, không bốc hơi | `CLAUDE.md` rule 8 |
 | R17 | Phế | **Q4** — đề xuất như Liêng: **2 %** (200 phần vạn) từng nồi, trên phần mỗi người thắng lấy **từ người khác** (phần chia − phần mình góp vào nồi đó), làm tròn xuống, dư ở lại người thắng | Liêng M3 |
 | R18 | So bài | ≥ 2 ghế còn bài sau river (hoặc sau chạy bài) ⇒ lật mọi ghế còn bài; còn 1 ghế ⇒ lấy hết, **không lật**, không lật thêm lá chung | như Liêng |
 | R19 | Chạy bài | không ai cược được nữa ⇒ lật nốt lá chung từng vòng (**Q7**) rồi so | |

@@ -212,7 +212,7 @@ nạp thêm sau ván: **chip < `2b`** (BBG:1384, `betRatio() = 2`). **[P1, P6]**
 | `rM` | ví chính + chip trên bàn | `202` / `200` (qua `As`), `752` |
 | `mMBI`, `MMBI` | mua chip ít / nhiều nhất | `202`, `300`, `315`, `ri` |
 
-Mọi số là số nguyên ≤ 2^53 − 1 (`CLAUDE.md` §3.13). Client không tính tiền ngoài việc trừ mù lúc chia (§7.1).
+Mọi số là số nguyên ≤ 2^53 − 1 (`CLAUDE.md` rule 13). Client không tính tiền ngoài việc trừ mù lúc chia (§7.1).
 
 ## 10. Thời gian
 

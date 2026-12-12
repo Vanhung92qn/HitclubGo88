@@ -100,7 +100,7 @@ public sealed class GameSwitchCacheTests
     [Fact]
     public void The_staleness_bound_is_two_seconds()
     {
-        // Quoted in each narrator's commit message and docs/THIET-KE-BAO-TRI-GAME.md: a close is noticed within ~2 s plus
+        // Quoted in each narrator's commit message: a close is noticed within ~2 s plus
         // one read. If this period ever changes, that promise — and the docs — change with it.
         Assert.Equal(TimeSpan.FromSeconds(2), GameSwitchCache.Period);
     }

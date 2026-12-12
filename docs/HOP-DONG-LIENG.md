@@ -266,7 +266,7 @@ không bao giờ thành công khai (`Games.Lieng.RoundOutcome.Shown`, có đột
 | `rM` | ví chính + chip trên bàn (§9.2) | `202` / `200` (qua `As`), `702` |
 | `mMBI`, `MMBI` | mua chip ít / nhiều nhất | `202`, `300`, `315`, `ri` |
 
-Mọi số là số nguyên ≤ 2^53 − 1 (`CLAUDE.md` §3.13). Client **không tính** tiền: mọi con số đọc từ server — trừ tiền sàn lúc chia
+Mọi số là số nguyên ≤ 2^53 − 1 (`CLAUDE.md` rule 13). Client **không tính** tiền: mọi con số đọc từ server — trừ tiền sàn lúc chia
 (§7.1).
 
 ### 9.2 `rM` là gì — lead chốt 2026-10-26: **ví chính + chip trên bàn** (phương án b dưới đây)
