@@ -17,12 +17,20 @@ internal static class ApiHost
 
     /// <param name="tableSlot">The value of <c>Tables:Slot</c> (<see cref="TableServers.SlotKey"/>); null leaves it unset.</param>
     /// <param name="tableServers">The value of <c>Tables:Servers</c> (<see cref="TableServers.ServersKey"/>); null leaves it unset.</param>
-    public static WebApplicationFactory<Program> Create(string? publicOrigin = Origin, string? tableSlot = null, string? tableServers = null) =>
+    /// <param name="portal">The portal the API runs for (<see cref="Portal.ConfigurationKey"/>), its database stamped the same; the original's when null.</param>
+    public static WebApplicationFactory<Program> Create(
+        string? publicOrigin = Origin, string? tableSlot = null, string? tableServers = null, string? portal = null) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(web =>
         {
             web.UseSetting("ConnectionStrings:Platform", "Host=unused.invalid;Database=unused;Username=unused");
             web.UseSetting("Identity:SignupGrant", "10000000");
-            web.ConfigureServices(services => services.AddSingleton<IPortalStampReader>(new OriginalPortalStamp()));
+            if (portal is not null)
+            {
+                web.UseSetting(Portal.ConfigurationKey, portal);
+            }
+
+            web.ConfigureServices(services => services.AddSingleton<IPortalStampReader>(
+                portal is null ? new OriginalPortalStamp() : new NamedPortalStamp(portal)));
             if (publicOrigin is not null)
             {
                 web.UseSetting(PublicOrigin.ConfigurationKey, publicOrigin);

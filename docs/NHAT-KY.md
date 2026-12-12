@@ -3,6 +3,73 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Cổng Hitclub + Go88, bước 1.3 (b): chọn phương ngữ theo cổng; dây đời B (nhánh `portal/dialect`)
+
+- **Việc:** phần (b) của bước 1.3. Host và Api chọn phương ngữ MỘT lần lúc dựng DI, từ `Platform:Portal` (`WireDialects.From`): `sunwin`
+  ⇒ dây Sunwin như (a), `hitclub`/`go88` ⇒ dây đời B (`SimmsJsonSocketDialect`), cổng lạ ⇒ dừng khởi động. Dây đời B ở bước này: phong
+  bì, cửa vào, ping, đăng nhập và các câu trả lời, đăng xuất, đá (HOP-DONG-DANG-NHAP.md §3, dẫn mã client đọc chỉ-đọc ở
+  `H:\out\go88_moi_PROJECT`). Không đổi gì của Sunwin.
+- **Thiết kế:**
+  - `SocketDialects.AddSocketDialect(configuration)`:
+    - Sunwin: đăng ký như (a);
+    - đời B: `ZoneCommands` rỗng (mọi yêu cầu zone bị bỏ im như lệnh không game nào phục vụ, không đóng socket), không đường phòng nhà,
+      không bàn bài (`rooms`/`houses` null); lệnh cấm chơi của admin vẫn chặn mọi lệnh mới.
+  - `SimmsJsonSocketDialect`:
+    - đường `/ws/card`, `/ws/mini`: client mở nguyên URL của profile (GCM:808-813, WHB:191); tên đường thật do 2.1 phát trong profile;
+    - handle = giá trị sau `jwt` trong `Sec-WebSocket-Protocol` (`new WebSocket(url, ["jwt", token2])`, WSC:29-38), server trả lại
+      `jwt`; `?token=` là của bản Android (WSC:31-35), không đọc;
+    - chỉ JSON văn bản (WHB:419); type nhận số hoặc chuỗi chữ số, tối đa 4 chữ số: slot gửi số (SlotRequestHandle.ts:21), Tài Xỉu và
+      Trên Dưới gửi chuỗi;
+    - ping `["7","Simms","1",n]` ⇒ `[6,0,n]` (WHB:481-499);
+    - đăng nhập `[1,zone,"","",{agentId,accessToken,reconnect}]` (LS:615-620), credential = `accessToken`;
+    - trả `[1,true]`, hoặc `[1,false,0,null,null,<chữ>]`: mã 0 không rơi vào nhánh 104/105/4003 nào; client hiện phần tử CUỐI
+      (WCH:271-313);
+    - đăng xuất `[2,true,0]`;
+    - đá trên socket card `[2,true,<mã>]`, mã theo MGN:537-560: `Replaced` ⇒ 4; token thu hồi / khoá / admin kết thúc ⇒ 2; còn lại ⇒ 0.
+      Socket mini bị đăng xuất im: client chỉ gắn `onLogOut` cho socket card (MGN:372, WHB:12).
+  - `RestDialects`: Sunwin như cũ; đời B không map nhóm nào (profile, đăng nhập, token là việc của 2.1). Health và relay Live map cho
+    mọi phương ngữ.
+  - `deploy/portal/Caddyfile`: comment đầu tệp ghi thêm rằng token đời B đi trong `Sec-WebSocket-Protocol`; chỗ nào bật log thì phải lọc
+    header này (lead cổng).
+- **Khung đời B chưa nói hoặc để `null` (điều kiện gộp của lead cổng):**
+  - USER_INFO cmd 100 sau `[1,true]`: client chỉ rời màn tải khi nhận nó (LS:651-706) ⇒ trước 2.2 không client đời B nào vào được sảnh.
+    BẮT BUỘC ở 2.2.
+  - Đẩy số dư cmd 317 `As:{vip, gold, chip, safe}` (`RefreshMoney` ⇒ `null`, đếm `unspoken`; BS:287-299, WCH:364). BẮT BUỘC ở 2.2, cùng
+    MỘT đợt với cmd 100 và 104: không đợt nào cho client vào sảnh mà 317 vẫn null. 317 mang số dư sổ cái thật, không phải số dựng
+    trong RAM; e2e ở cả hai cổng, kèm đột biến bỏ 317 ⇒ đỏ. `As.vip`, `As.chip` và nguồn `id`/`uid`/`u`/`a`/`pvr` là câu hỏi riêng
+    của plan 2.2, không đoán.
+  - cmd 104 (client chỉ đọc `bcm` làm chữ chạy; `MessagesAndNews` ⇒ `null`). BẮT BUỘC ở 2.2. Lượt đọc chuông sau đăng nhập vẫn chạy và
+    không đẩy gì.
+  - Đá socket mini ⇒ không khung (`Kicked` ⇒ `null`): theo hợp đồng, đây là cách cuối cùng, không phải việc dở.
+  - Mọi yêu cầu zone loại 6 (cmd 310 lúc lấy lại focus, cmd 20 kiểm phiên bản WCH:77-80, 10001 hũ của socket mini…) bị bỏ im: 2.2 và
+    Pha 3. Lệnh lạ 1301/1303/10002 giữ bỏ im.
+  - Khung server cmd 1/7/10/20: 2.2. Từ chối đăng nhập luôn trả mã 0; mã 105 (token hết hạn) chờ 2.2 quyết (Q4).
+  - REST và socket riêng của từng game Sunwin trên GameHost (cc30, C5 live, REST game, Bắn Cá) vẫn map trên host đời B: Pha 3 lập
+    danh mục theo cổng (đã ghi plan).
+- **Tệp chính:** `backend/src/Platform.GameHost/Realtime/Dialects/{SimmsJsonSocketDialect,SocketDialects}.cs`,
+  `Realtime/RealtimeEndpoints.cs`, `backend/src/Platform.Api/Dialects/RestDialects.cs`, `deploy/portal/Caddyfile`.
+  - Test: `SocketProtocolTests.SimmsJson.cs` (+16 trên host cổng `hitclub`; `FakeHost` có thêm tham số `portal` và
+    `ConnectJwtAsync`), `Platform.Api.Tests/Dialects/RestDialectTests.cs` (+10), `NamedPortalStamp` (hai dự án test).
+  - `docs/THUAT-NGU.md` +1 dòng.
+- **Kiểm:**
+  - `dotnet build Platform.slnx --no-incremental`: 0 cảnh báo, 0 lỗi. Architecture 85/85.
+  - Socket (build `--no-incremental` sau đột biến): 41/41. Gồm 16 bài đời B, 20 bài (a) và các e2e Sunwin: live đăng nhập/ping,
+    đẩy 310 qua outbox (DB), Aviator (DB). `PortalGuardHostTests` 1/1: host `hitclub` vẫn dừng ở `PortalGuard`, không chết ở DI.
+    Api.Tests 104/104.
+  - Đột biến, 7/7 đỏ rồi khôi phục:
+    - `accessToken` ⇒ `accesstoken`;
+    - bỏ nhận type dạng chuỗi;
+    - không trả subprotocol `jwt`;
+    - host đời B phục vụ `cardgame`;
+    - đời B đẩy một khung số dư (bài "không đẩy gì" thấy được đẩy);
+    - chọn theo cổng bỏ qua đời B (map nhầm sang Sunwin);
+    - Api đời B map năm nhóm của Sunwin. Lần đầu chỉ map hai nhóm nên DI chết ⇒ đỏ sai lý do; làm lại với đủ năm nhóm ⇒ đỏ vì đường trả
+      khác 404.
+- **Cạm bẫy:**
+  - Đột biến REST phải giữ được host chạy: nạp thiếu nhóm thì DI chết, đỏ cho mọi bài, không chứng minh gì về đường.
+  - `UseSetting(Platform:Portal)` của `WebApplicationFactory` được thấy lúc `AddRealtimeEndpoints(configuration)` đọc, nên chọn theo cổng
+    ở bước đăng ký thì test được.
+
 ## 2026-12-13 — Cổng Hitclub + Go88, bước 1.3 (a): dây Sunwin vào sau một interface — refactor thuần (nhánh `portal/dialect`)
 
 - **Việc:** phần (a) của bước 1.3 `docs/cong/KE-HOACH-HITCLUB-GO88.md`. Mục tiêu: một host nói được dây của hai đời client (Sunwin:

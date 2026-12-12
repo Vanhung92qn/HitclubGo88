@@ -50,9 +50,9 @@ internal static partial class RealtimeEndpoints
             .AddSingleton(options)
             .AddSingleton<SocketRegistry>()
             .AddSingleton<SocketCapacity>()
-            // What every socket of the host shares: one wire (its dialect, with the table of zone requests and the paths of house
-            // rooms reachable on it), one database door, one set of meters, one directory of the lobbies and one ticker board.
-            .AddSocketDialect()
+            // What every socket of the host shares: one wire, the portal's (its dialect, with the table of zone requests and the paths
+            // of house rooms reachable on it), one database door, one set of meters, one directory of the lobbies and one ticker board.
+            .AddSocketDialect(configuration)
             .AddSingleton<RealtimeMetrics>()
             .AddSingleton<DatabaseGate>()
             .AddSingleton<DatabaseWork>()

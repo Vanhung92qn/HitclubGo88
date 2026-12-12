@@ -5,7 +5,9 @@
 #   :8081  the admin site, admin<portal>.<host>: the admin host
 # Sunwin's Caddy sends X-Forwarded-For (the browser's address) and X-Forwarded-Proto (https). This Caddy trusts the private ranges it comes
 # from and hands its upstreams the browser's address ALONE: the hosts read the rightmost address (UsePlatformForwardedHeaders, ForwardLimit
-# 1), which would otherwise be Sunwin's Caddy. No access log: the client's credentials ride in queries (deploy/caddy/Caddyfile, /id).
+# 1), which would otherwise be Sunwin's Caddy. No access log: the client's credentials ride in queries (deploy/caddy/Caddyfile, /id), and
+# the gen B client's login token rides in the Sec-WebSocket-Protocol header (["jwt", <token>], SimmsJsonSocketDialect): wherever a log is
+# turned on, that header must be filtered out of it too.
 {
 	auto_https off
 	servers {

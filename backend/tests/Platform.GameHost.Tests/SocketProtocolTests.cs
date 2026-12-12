@@ -3747,6 +3747,7 @@ public sealed partial class SocketProtocolTests
         private readonly IReadOnlyList<IDrainParticipant> _participants;
         private readonly Func<ZoneCommands>? _commands;
         private readonly Platform.Infrastructure.Games.TaiXiu.ITaiXiuRoundStore _rounds;
+        private readonly string? _portal;
 
         public FakeTimeProvider Clock { get; } = new(DateTimeOffset.UtcNow);
 
@@ -3759,18 +3760,21 @@ public sealed partial class SocketProtocolTests
         /// <param name="jitter">The spread of retry pauses; none by default, so the tests can pin the schedule itself.</param>
         /// <param name="commands">The zone requests served instead of the lobby's, built as the host builds its own: once, by a factory.</param>
         /// <param name="rounds">Tài Xỉu's rounds as the host reads them: none ever opened, when not given.</param>
+        /// <param name="portal">The portal the host runs for (Platform:Portal), its database stamped the same; the original's when not given.</param>
         public FakeHost(
             IReadOnlyDictionary<string, string?>? settings = null,
             RetryJitter? jitter = null,
             IReadOnlyList<IDrainParticipant>? participants = null,
             Func<ZoneCommands>? commands = null,
-            Platform.Infrastructure.Games.TaiXiu.ITaiXiuRoundStore? rounds = null)
+            Platform.Infrastructure.Games.TaiXiu.ITaiXiuRoundStore? rounds = null,
+            string? portal = null)
         {
             _settings = settings ?? new Dictionary<string, string?>();
             _jitter = jitter ?? RetryJitter.None;
             _participants = participants ?? [];
             _commands = commands;
             _rounds = rounds ?? new NoTaiXiuRounds();
+            _portal = portal;
             Identity = new FakeIdentity(Clock);
             Ledger = new FakeLedger(Clock);
         }
@@ -3831,10 +3835,27 @@ public sealed partial class SocketProtocolTests
             return await client.ConnectAsync(new Uri(Server.BaseAddress, path + "?token=" + token), Ct);
         }
 
+        /// <summary>
+        /// As the generation-B web client opens its sockets: <c>new WebSocket(url, ["jwt", handle])</c> (WSC:29-38), the URL as the
+        /// profile gives it, nothing in the query.
+        /// </summary>
+        public async Task<WebSocket> ConnectJwtAsync(string path, string handle)
+        {
+            var client = Server.CreateWebSocketClient();
+            client.SubProtocols.Add("jwt");
+            client.SubProtocols.Add(handle);
+            return await client.ConnectAsync(new Uri(Server.BaseAddress, path), Ct);
+        }
+
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseSetting("ConnectionStrings:Platform", "Host=unused.invalid;Database=unused;Username=unused");
             builder.UseSetting("Identity:SignupGrant", "10000000");
+            if (_portal is not null)
+            {
+                builder.UseSetting(Platform.Infrastructure.Hosting.Portal.ConfigurationKey, _portal);
+            }
+
             foreach (var (key, value) in _settings)
             {
                 builder.UseSetting(key, value);
@@ -3853,7 +3874,8 @@ public sealed partial class SocketProtocolTests
             });
             builder.ConfigureServices(services =>
             {
-                services.AddSingleton<Platform.Infrastructure.Hosting.IPortalStampReader>(new OriginalPortalStamp());
+                services.AddSingleton<Platform.Infrastructure.Hosting.IPortalStampReader>(
+                    _portal is null ? new OriginalPortalStamp() : new NamedPortalStamp(_portal));
                 services.AddSingleton<IIdentityService>(Identity);
                 services.AddSingleton<Platform.Infrastructure.Identity.IPlayerRestrictionStore>(Restrictions);
                 services.AddSingleton<ILedgerAccounts>(Ledger);
