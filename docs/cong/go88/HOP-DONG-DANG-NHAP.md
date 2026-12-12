@@ -150,7 +150,7 @@ Bước 0.2 đã tự đọc LCA (183 dòng) và `T583/appConfig.js:18-20` [TỰ
 
 ⇒ Đăng nhập và sảnh không cần tệp này. Game nhúng (Ktek) cần — ngoài phạm vi bước 0.5.
 
-### 1.5 Profile JSON do cổng phát (client đã vá) — ĐỀ XUẤT, chờ lead cổng duyệt
+### 1.5 Profile JSON do cổng phát (client đã vá) — đã duyệt (lead cổng, 12/12)
 
 Đọc mã ngày 12/12 trên Go88 `943b859c0` (mã giống `8b2a3558f`) [TỰ ĐỌC]. Hitclub: cùng mã, khác `configName` (mục 7).
 
@@ -172,7 +172,7 @@ Bước 0.2 đã tự đọc LCA (183 dòng) và `T583/appConfig.js:18-20` [TỰ
 - Thân: một object JSON, UTF-8, không BOM. Không mã hoá, không nén, không passphrase ⇒ câu hỏi mở 1 (passphrase) hết hiệu lực với profile.
 - Client vá đọc thân (`arraybuffer`, GHM:378-404) bằng `TextDecoder("utf-8")` rồi `JSON.parse`. Kết quả không phải object (mảng, `null`,
   số) ⇒ coi như thân hỏng. Object đó đi thẳng vào `loadServerConfig` (GCM:740), như bản rõ của bản gốc (MID:60-61).
-- Đường `/demo` (PS:191-212) đọc `<URL profile>demo` cũng theo định dạng này.
+- Đường `/demo` (PS:191-212) đọc `<URL profile>demo` (Go88 `/8go88demo`) cũng theo định dạng này. Server của cổng phát cả hai ở REST 2.1.
 
 **Quy tắc nội dung**:
 1. Mọi URL là URL tuyệt đối trên chính origin của cổng: `https://<tên miền cổng>/…` cho REST, `wss://<tên miền cổng>/…` cho socket.
@@ -204,7 +204,7 @@ Bước 0.2 đã tự đọc LCA (183 dòng) và `T583/appConfig.js:18-20` [TỰ
 | `analyticConfig` (`enable`, `endpoints`) | GCM:754; `T000/AnalyticService.ts:58-75`; LS:809 | gửi sự kiện tới `endpoints` |
 | `cfTestCon` | GCM:754 (mặc định GCM:402-411) | đo kết nối tới URL trong khoá |
 | `reCaptchaInfo`; `isEnableRecaptcha` = 1 | GCM:921; PDN:385; `T024/ReCaptchaManager2.ts:19-31` | reCAPTCHA của Google. Vỏ trang vá bỏ script reCAPTCHA ⇒ bật lên là hỏng đăng nhập |
-| `cfWeb` có `isEnabled` | GCM:808; PDN:474-480 | thêm ô `d` từ `wasm/main.wasm` của chủ cũ |
+| `cfWeb` có `isEnabled` | GCM:808; PDN:474-480 | thêm ô `d` từ `wasm/main.wasm` của chủ cũ. Client vá gỡ tệp wasm này (lead cổng 12/12) ⇒ bật lên là hỏng đăng nhập (`getSignedInUser` không tồn tại) |
 | `splitCf` | GCM:743-753 | profile tự sửa theo hệ máy |
 | `newBrand.*` | GCM:786; PDN:502-514 | trỏ người chơi sang tên miền của thương hiệu khác |
 | `facebook_url`, `botTelgramURL`, `support_telegram_url`, `messenger_url`, `live_chat_url`, `liveChatOriginalUrl`, `isUseLiveChatInhouse` | GCM:870, 900, 921 | mở trang hay iframe của bên thứ ba |
@@ -265,7 +265,7 @@ backend của ta (Pha 3), và trỏ về origin cổng (quy tắc 1).
   `warningPhishing` `T630/WarningPhishingConfigManager.ts:28`.
 - Đọc thẳng `profilerData`: `remoteconfig` (`T095/TXController.ts:227-232`, `T105/TaiXiuMd5Controller.ts:242-266`).
 
-### 1.6 appConfig JSON do cổng phát (client đã vá) — ĐỀ XUẤT, chờ lead cổng duyệt
+### 1.6 appConfig JSON do cổng phát (client đã vá) — đã duyệt (lead cổng, 12/12)
 
 Hai trình nạp cùng đọc `T583/appConfig.js`: LCA (mục 1.4) và `T287/loadModuleConfigAsync.ts` (`globalThis.loadModuleConfigAsync` của
 `T215/slotlib.js`, `sharelib.js`, `cc-wrap-func.js`). Khi `globalThis.eno` đã có (`:23`), trình nạp thứ hai tải URL GitHub kể cả trên
@@ -283,8 +283,9 @@ Hai trình nạp cùng đọc `T583/appConfig.js`: LCA (mục 1.4) và `T287/loa
   (LCA:64-89).
 
 **Tệp `/app-config.json`**:
-- Đề xuất: tệp tĩnh trong vỏ trang (`build-templates/web-mobile/app-config.json`), giữ tên nhờ `giu-vo-goc`, `Cache-Control: no-cache`.
+- Tệp tĩnh trong vỏ trang (`build-templates/web-mobile/app-config.json`), giữ tên nhờ `giu-vo-goc`, `Cache-Control: no-cache`.
   Không phải việc của REST 2.1: tệp không chứa gì riêng của cổng cho tới khi có game Ktek (Pha 3).
+- Không chứa URL tuyệt đối nào (lead cổng 12/12).
 - Nội dung: các khoá của `T583/appConfig.js`, với `API_URL: ""`, `SOCKET_URL: []`, `IS_DECODE: false`, không có khoá `IPMaster*`.
 - Khoá mà mã đọc:
   - `LOGIN_IFRAME`: 130 chỗ trong 82 tệp (`assets/scripts/` và `assets/subgames/`), ví dụ `T187/BTDirector.js:599`;
