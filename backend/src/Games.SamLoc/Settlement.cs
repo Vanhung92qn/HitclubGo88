@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using Platform.Core.Ledger;
 
 namespace Games.SamLoc;
 
@@ -79,8 +78,8 @@ public readonly record struct SettlementLine(SettlementReason Reason, int Count,
 /// <summary>
 /// What a finished round does to ONE seat, by its parts. A seat's <see cref="Net"/> may be of either sign whoever it is.
 /// <para>
-/// THE GUARD AT THE HOLD is here: a seat that owes more than <see cref="Settlement.MaximumBillInCards"/> cards for the
-/// round's number of seats cannot be built, as a round that does not balance cannot (<see cref="RoundSettlement"/>). What
+/// THE GUARD AT THE HOLD is here: a seat that owes more than <see cref="SamLocPrices.MaximumBillInCards"/> cards of the
+/// round's rules for its number of seats cannot be built, as a round that does not balance cannot (<see cref="RoundSettlement"/>). What
 /// the server held at the deal would not cover it, so it stops here, before any money moves. It cannot fire while that
 /// maximum is the maximum (MaximumLossTests): it is there for the day a rule changes and the proof was not run again.
 /// </para>
@@ -90,16 +89,18 @@ public sealed record SeatSettlement
     /// <param name="owes">What the seat pays other seats: its end-of-round bills, then its chop debts.</param>
     /// <param name="receives">What other seats pay it: what it collects of the bills, then the chop money owed to it.</param>
     /// <param name="rakePaid">The house's part of what the seat collects of the bills.</param>
+    /// <param name="prices">The prices of the round's rules: what the hold was taken by.</param>
     /// <param name="players">The round's number of seats: what the hold was taken for.</param>
-    public SeatSettlement(int seat, ImmutableArray<SettlementLine> owes, ImmutableArray<SettlementLine> receives, long rakePaid, ResultMark mark, int players)
+    public SeatSettlement(int seat, ImmutableArray<SettlementLine> owes, ImmutableArray<SettlementLine> receives, long rakePaid, ResultMark mark, SamLocPrices prices, int players)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(rakePaid);
+        ArgumentNullException.ThrowIfNull(prices);
         Seat = seat;
         Owes = owes;
         Receives = receives;
         RakePaid = rakePaid;
         Mark = mark;
-        var maximum = Settlement.MaximumBillInCards(players);
+        var maximum = prices.MaximumBillInCards(players);
         if (OwedInCards > maximum)
         {
             throw new InvalidOperationException($"Seat {seat} owes {OwedInCards} cards: above the maximum loss of {maximum} cards for {players} seats.");
@@ -193,77 +194,26 @@ public sealed record RoundSettlement
 
 /// <summary>
 /// The rule sheet's "CÁCH TÍNH ĐIỂM TRONG LUẬT CHƠI SÂM LỐC" (lc_sam.png), in cards ("Mỗi lá bài được tính bằng 1 lần tiền
-/// cược"), as the owner answered S1–S13 on 2026-10-26. At the end of a round the seats pay, by how it ended:
+/// cược"), as the owner answered S1–S13 on 2026-10-26, with the numbers of the round's rules (<see cref="SamLocPrices"/>,
+/// <see cref="RoundOutcome.Rules"/>). At the end of a round the seats pay, by how it ended:
 /// <list type="bullet">
-/// <item>a seat went out — every other seat pays it its cards left, or <see cref="NeverPlayedCards"/> when it never
-///   played, and <see cref="CardsPerHeldTwo"/> more for every two it still holds;</item>
-/// <item>it went out on a two — it pays every other seat <see cref="WentOutOnTwoCards"/>, and nobody pays it;</item>
-/// <item>it went out right after its gatekeeper let it — the gatekeeper pays it <see cref="GatekeeperCards"/> for every
-///   loser, and nobody else pays;</item>
-/// <item>a declarer went out — every other seat pays it <see cref="SamCards"/>; a seat blocked the declarer — the
-///   declarer pays the blocker <see cref="SamCards"/> for every other seat;</item>
-/// <item>a seat won at the deal — every other seat pays it <see cref="InstantWinCards"/>.</item>
+/// <item>a seat went out — every other seat pays it its cards left, or <see cref="SamLocPrices.NeverPlayedCards"/> when it
+///   never played, and <see cref="SamLocPrices.CardsPerHeldTwo"/> more for every two it still holds;</item>
+/// <item>it went out on a two — it pays every other seat <see cref="SamLocPrices.WentOutOnTwoCards"/>, and nobody pays it;</item>
+/// <item>it went out right after its gatekeeper let it — the gatekeeper pays it <see cref="SamLocPrices.GatekeeperCards"/> for
+///   every loser, and nobody else pays;</item>
+/// <item>a declarer went out — every other seat pays it <see cref="SamLocPrices.SamCards"/>; a seat blocked the declarer —
+///   the declarer pays the blocker <see cref="SamLocPrices.SamCards"/> for every other seat;</item>
+/// <item>a seat won at the deal — every other seat pays it <see cref="SamLocPrices.InstantWinCards"/>.</item>
 /// </list>
 /// Chop money comes on top, seat to seat, whoever wins: for every chop the chopped seat owes the chopper
-/// <see cref="ChopPriceInCards"/> stakes. A seat that collects pays the rake on what it collects of the end-of-round bills,
+/// <see cref="Chop.PriceInCards"/> stakes. A seat that collects pays the rake on what it collects of the end-of-round bills,
 /// rounded down — never on chop money.
 /// </summary>
 public static class Settlement
 {
-    /// <summary>"Cóng: Tính 15 lá."</summary>
-    public const int NeverPlayedCards = 15;
-
-    /// <summary>"Thối 2: Tính 10 lá", for each two.</summary>
-    public const int CardsPerHeldTwo = 10;
-
-    /// <summary>"Tứ Quý chém 2: Tính 10 lá", for each two chopped.</summary>
-    public const int CardsPerChoppedTwo = 10;
-
-    /// <summary>"Về nhất bằng 2 sẽ bị tính đền 15 lá", to each other seat.</summary>
-    public const int WentOutOnTwoCards = 15;
-
-    /// <summary>"Báo 1 … bị bắt đền 15 lá", for each loser.</summary>
-    public const int GatekeeperCards = 15;
-
-    /// <summary>"Báo Sâm … 20 lá", and as much for a declarer that is blocked, for each other seat.</summary>
-    public const int SamCards = 20;
-
-    /// <summary>A win at the deal: as a declaration that went through.</summary>
-    public const int InstantWinCards = 20;
-
-    /// <summary>2% of what a seat collects, as at Tiến Lên (answer S13).</summary>
-    public const int DefaultRakeBasisPoints = 200;
-
     /// <summary>Ratios are integers in basis points (CLAUDE.md rule 8).</summary>
     public const int WholeInBasisPoints = 10_000;
-
-    /// <summary>
-    /// The most twos a seat can have had in a round that was PLAYED: four twos win at the deal (<see cref="InstantWinKind.FourTwos"/>).
-    /// </summary>
-    public const int MostTwosOfAPlayedHand = 3;
-
-    /// <summary>
-    /// The most a seat can OWE in a round of <paramref name="players"/> seats, in cards — its end-of-round bill and its chop
-    /// debts together — whatever is dealt and however the round is played. The largest of:
-    /// <list type="bullet">
-    /// <item>a loser that never played and holds three twos: 15 + 3 × 10 = 45 (a seat that played and was chopped owes less:
-    ///   each two it lost to a chop is a two it does not hold, and it holds at most nine cards);</item>
-    /// <item>a gatekeeper whose three twos were chopped before: 15 × (players − 1) + 3 × 10;</item>
-    /// <item>a seat that went out on a two (that two is not chopped) and had its two others chopped: 15 × (players − 1) + 2 × 10;</item>
-    /// <item>a declarer that was blocked (no chop in a declared round): 20 × (players − 1).</item>
-    /// </list>
-    /// 45, 60, 75 and 90 cards for two to five seats. MaximumLossTests proves each bound reachable and none exceeded.
-    /// </summary>
-    public static int MaximumBillInCards(int players)
-    {
-        RequirePlayers(players);
-        var others = players - 1;
-        var neverPlayed = NeverPlayedCards + (MostTwosOfAPlayedHand * CardsPerHeldTwo);
-        var gatekeeper = (GatekeeperCards * others) + (MostTwosOfAPlayedHand * CardsPerChoppedTwo);
-        var wentOutOnTwo = (WentOutOnTwoCards * others) + ((MostTwosOfAPlayedHand - 1) * CardsPerChoppedTwo);
-        var samCaught = SamCards * others;
-        return Math.Max(Math.Max(neverPlayed, gatekeeper), Math.Max(wentOutOnTwo, samCaught));
-    }
 
     /// <param name="stake">The table's stake: the price of one card.</param>
     /// <param name="rakeBasisPoints">The house's part of what a seat collects, in basis points.</param>
@@ -271,14 +221,15 @@ public static class Settlement
     {
         ArgumentNullException.ThrowIfNull(outcome);
         var players = outcome.Hands.Length;
-        RequireStake(stake, players);
+        var prices = outcome.Rules.Prices;
+        prices.RequireStake(stake, players);
         if (rakeBasisPoints is < 0 or > WholeInBasisPoints)
         {
             throw new ArgumentOutOfRangeException(nameof(rakeBasisPoints), rakeBasisPoints, "The rake is 0 to 10,000 basis points.");
         }
 
-        RequireOutcome(outcome);
-        var bills = BillsOf(outcome);
+        RequireOutcome(outcome, prices);
+        var bills = BillsOf(outcome, prices);
 
         var seats = ImmutableArray.CreateBuilder<SeatSettlement>(players);
         long collected = 0;
@@ -307,33 +258,11 @@ public static class Settlement
                 WithChopLine(collects, SettlementReason.ChopReceived, outcome.Chops, seat, stake),
                 seatRake,
                 MarkOf(outcome, seat),
+                prices,
                 players));
         }
 
         return new RoundSettlement(stake, rakeBasisPoints, seats.MoveToImmutable(), outcome.Chops, collected, rake);
-    }
-
-    /// <summary>
-    /// The most a player can lose in one round of <paramref name="players"/> seats at this stake — what the server holds at
-    /// the deal so that everything a seat owes is paid: <see cref="MaximumBillInCards"/> stakes. What a seat RECEIVES is
-    /// not counted against it: the hold covers the worst case.
-    /// </summary>
-    public static long MaximumLoss(long stake, int players)
-    {
-        RequireStake(stake, players);
-        return MaximumBillInCards(players) * stake;
-    }
-
-    /// <summary>What the seat whose twos are chopped owes the chopper, in cards: ten for each two ("Tứ Quý chém 2: Tính 10 lá").</summary>
-    public static int ChopPriceInCards(Combination chopped)
-    {
-        ArgumentNullException.ThrowIfNull(chopped);
-        if (!chopped.IsSingleTwo && !chopped.IsPairOfTwos)
-        {
-            throw new ArgumentException($"Only a two or a pair of twos is chopped, not {chopped.Cards}.", nameof(chopped));
-        }
-
-        return chopped.Length * CardsPerChoppedTwo;
     }
 
     /// <summary>⌊<paramref name="collected"/> × <paramref name="basisPoints"/> / 10,000⌋, exact for every JavaScript-safe amount.</summary>
@@ -341,7 +270,7 @@ public static class Settlement
         (long)((Int128)collected * basisPoints / WholeInBasisPoints);
 
     // Every end-of-round bill: who pays whom, why, and how many cards.
-    private static List<Bill> BillsOf(RoundOutcome outcome)
+    private static List<Bill> BillsOf(RoundOutcome outcome, SamLocPrices prices)
     {
         var players = outcome.Hands.Length;
         var bills = new List<Bill>();
@@ -350,33 +279,33 @@ public static class Settlement
         {
             case RoundEnding.InstantWin:
                 var instant = outcome.InstantWin!.Value.Seat;
-                bills.AddRange(Others(outcome, instant).Select(seat => new Bill(seat, instant, SettlementReason.InstantWin, 1, InstantWinCards)));
+                bills.AddRange(Others(outcome, instant).Select(seat => new Bill(seat, instant, SettlementReason.InstantWin, 1, prices.InstantWinCards)));
                 break;
             case RoundEnding.WentOut:
                 foreach (var (seat, hand) in outcome.Hands.Where(h => h.Seat != finisher))
                 {
                     bills.Add(hand.Count == Deal.HandSize
-                        ? new Bill(seat, finisher!.Value, SettlementReason.NeverPlayed, 1, NeverPlayedCards)
+                        ? new Bill(seat, finisher!.Value, SettlementReason.NeverPlayed, 1, prices.NeverPlayedCards)
                         : new Bill(seat, finisher!.Value, SettlementReason.CardsLeft, hand.Count, hand.Count));
                     var twos = hand.CountOfRank(Card.TwoRank);
                     if (twos > 0)
                     {
-                        bills.Add(new Bill(seat, finisher.Value, SettlementReason.HeldTwo, twos, twos * CardsPerHeldTwo));
+                        bills.Add(new Bill(seat, finisher.Value, SettlementReason.HeldTwo, twos, twos * prices.CardsPerHeldTwo));
                     }
                 }
 
                 break;
             case RoundEnding.WentOutOnTwo:
-                bills.AddRange(Others(outcome, finisher!.Value).Select(seat => new Bill(finisher.Value, seat, SettlementReason.WentOutOnTwo, 1, WentOutOnTwoCards)));
+                bills.AddRange(Others(outcome, finisher!.Value).Select(seat => new Bill(finisher.Value, seat, SettlementReason.WentOutOnTwo, 1, prices.WentOutOnTwoCards)));
                 break;
             case RoundEnding.GatekeeperPays:
-                bills.Add(new Bill(outcome.GatekeeperSeat!.Value, finisher!.Value, SettlementReason.GatekeeperPays, players - 1, GatekeeperCards * (players - 1)));
+                bills.Add(new Bill(outcome.GatekeeperSeat!.Value, finisher!.Value, SettlementReason.GatekeeperPays, players - 1, prices.GatekeeperCards * (players - 1)));
                 break;
             case RoundEnding.SamWon:
-                bills.AddRange(Others(outcome, finisher!.Value).Select(seat => new Bill(seat, finisher.Value, SettlementReason.SamWon, 1, SamCards)));
+                bills.AddRange(Others(outcome, finisher!.Value).Select(seat => new Bill(seat, finisher.Value, SettlementReason.SamWon, 1, prices.SamCards)));
                 break;
             case RoundEnding.SamBlocked:
-                bills.Add(new Bill(outcome.DeclarerSeat!.Value, finisher!.Value, SettlementReason.SamCaught, players - 1, SamCards * (players - 1)));
+                bills.Add(new Bill(outcome.DeclarerSeat!.Value, finisher!.Value, SettlementReason.SamCaught, players - 1, prices.SamCards * (players - 1)));
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(outcome), outcome.Ending, "Unknown ending.");
@@ -421,7 +350,7 @@ public static class Settlement
     // the seats are each once, the ending has the seats it names, the seat that went out holds nothing and the others hold
     // something, a declared round has no chop, and every chop is between two seats of the round, of a two or a pair of
     // twos at its own price, of cards that left every hand and are chopped once.
-    private static void RequireOutcome(RoundOutcome outcome)
+    private static void RequireOutcome(RoundOutcome outcome, SamLocPrices prices)
     {
         var seats = outcome.Hands.Select(h => h.Seat).ToArray();
         if (seats.Distinct().Count() != seats.Length || outcome.Chops.IsDefault)
@@ -462,9 +391,9 @@ public static class Settlement
                 throw new ArgumentException($"A chop is between two seats of the round, not seats {chop.ChopperSeat} and {chop.ChoppedSeat}.", nameof(outcome));
             }
 
-            if (chop.PriceInCards != ChopPriceInCards(chop.Chopped))
+            if (chop.PriceInCards != prices.ChopPriceInCards(chop.Chopped))
             {
-                throw new ArgumentException($"{chop.Chopped.Cards} chopped costs {ChopPriceInCards(chop.Chopped)} cards, not {chop.PriceInCards}.", nameof(outcome));
+                throw new ArgumentException($"{chop.Chopped.Cards} chopped costs {prices.ChopPriceInCards(chop.Chopped)} cards, not {chop.PriceInCards}.", nameof(outcome));
             }
 
             if (chop.Chopped.Cards.Overlaps(gone) || outcome.Hands.Any(h => h.Hand.Overlaps(chop.Chopped.Cards)))
@@ -473,25 +402,6 @@ public static class Settlement
             }
 
             gone = gone.Union(chop.Chopped.Cards);
-        }
-    }
-
-    private static void RequirePlayers(int players)
-    {
-        if (players is < Deal.MinimumPlayers or > Deal.MaximumPlayers)
-        {
-            throw new ArgumentOutOfRangeException(nameof(players), players, $"A round has {Deal.MinimumPlayers} to {Deal.MaximumPlayers} players.");
-        }
-    }
-
-    // A stake so large that the bills of a table could not be paid in JavaScript-safe amounts is a configuration error.
-    private static void RequireStake(long stake, int players)
-    {
-        RequirePlayers(players);
-        if (stake < 1 || stake > MoneyLimits.MaxAbsoluteAmount / (MaximumBillInCards(players) * (players - 1)))
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(stake), stake, $"The stake is at least 1 and small enough for {players - 1} bills of {MaximumBillInCards(players)} cards to stay JavaScript-safe.");
         }
     }
 

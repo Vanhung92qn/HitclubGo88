@@ -1,3 +1,4 @@
+using Games.SamLoc.FoursOnly;
 using static Games.SamLoc.Tests.TestCards;
 using static Games.SamLoc.Tests.TestRounds;
 
@@ -12,7 +13,7 @@ public sealed class RoundTests
     public void After_the_deal_the_seats_are_asked_and_nobody_plays()
     {
         var deal = DealWith(1, "3s", "4s");
-        var start = Round.Start(deal);
+        var start = Round.Start(deal, FoursOnlyRules.Rules);
         var started = Assert.IsType<RoundStarted>(Assert.Single(start.Events));
         Assert.Equal(deal.Hands, started.Hands);
 
@@ -389,7 +390,7 @@ public sealed class RoundTests
 
     // A round in the middle of a trick, nobody declared, as the rules would hold it.
     private static SamLocRoundState MidTrick(int toAct, string onTable, int onTableSeat, params (int Seat, string Hand, bool Passed)[] seats) =>
-        new([.. seats.Select(s => new SeatState(s.Seat, Cards(s.Hand), s.Passed, SamAnswer.Declined))], RoundPhase.Playing, firstSeat: 0, declarerSeat: null,
+        new(FoursOnlyRules.Rules, [.. seats.Select(s => new SeatState(s.Seat, Cards(s.Hand), s.Passed, SamAnswer.Declined))], RoundPhase.Playing, firstSeat: 0, declarerSeat: null,
             toAct, Combo(onTable), onTableSeat, gatekeeperAtFault: null, chops: [], outcome: null);
 
     // ---------------------------------------------------------------------------------------------------- the view

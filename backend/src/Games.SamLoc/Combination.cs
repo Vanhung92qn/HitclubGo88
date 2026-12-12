@@ -1,10 +1,10 @@
 namespace Games.SamLoc;
 
 /// <summary>
-/// The things that can be played — the rule sheet's "KHÁI NIỆM VỀ QUÂN BÀI VÀ TỔ HỢP BÀI" (lc_sam.png) and exactly the
-/// shapes the client's PLAY button accepts (SamFullScreenGameView.ts:467): one card, a pair, three or four of a rank, a
-/// straight, and two fours of a kind together. There are no pair-straights in Sâm: the client has no test for one
-/// (Sam_CardLib.ts) and the sheet names none.
+/// The shapes of the family — Sunwin's rule sheet "KHÁI NIỆM VỀ QUÂN BÀI VÀ TỔ HỢP BÀI" (lc_sam.png) and exactly the
+/// shapes Sunwin's PLAY button accepts (SamFullScreenGameView.ts:467): one card, a pair, three or four of a rank, a
+/// straight, and two fours of a kind together. Sunwin's Sâm has no pair-straights: its client has no test for one
+/// (Sam_CardLib.ts) and its sheet names none. Which shapes a round takes is its variant's (<see cref="SamLocRules.Classify"/>).
 /// </summary>
 public enum CombinationKind : byte
 {
@@ -30,7 +30,7 @@ public enum CombinationKind : byte
     /// <summary>
     /// Two fours of a kind played together, eight cards: what beats a pair of twos ("Một tứ quý chỉ chặn được một quân
     /// 2"; Sam_CardLib.ts:174, 325-347) and nothing else. The client's PLAY button accepts it whatever lies on the table
-    /// (SamFullScreenGameView.ts:467); the rules accept it only on a pair of twos — never to lead (owner, answer S12).
+    /// (SamFullScreenGameView.ts:467); FoursOnly takes it only on a pair of twos — never to lead (owner, answer S12).
     /// </summary>
     TwoFoursOfAKind = 6,
 }
@@ -70,14 +70,11 @@ public sealed record Combination
     /// </summary>
     public int LowValue { get; }
 
-    /// <summary>A single two: what a four of a kind chops (<see cref="IsChopOf"/>).</summary>
+    /// <summary>A single two, alone: what a four of a kind chops.</summary>
     public bool IsSingleTwo => Kind == CombinationKind.SingleCard && LowValue == Card.TwoRank;
 
-    /// <summary>A pair of twos: what two fours of a kind chop.</summary>
+    /// <summary>A pair of twos, alone.</summary>
     public bool IsPairOfTwos => Kind == CombinationKind.Pair && LowValue == Card.TwoRank;
-
-    /// <summary>Whether it may open a trick. Everything may, except two fours of a kind (owner, answer S12).</summary>
-    public bool CanLead => Kind != CombinationKind.TwoFoursOfAKind;
 
     /// <summary>The shape these cards make, or null when they make none (no card at all included).</summary>
     public static Combination? Classify(CardSet cards)
@@ -107,44 +104,6 @@ public sealed record Combination
         }
 
         return StraightLowValue(cards) is { } low ? new Combination(CombinationKind.Straight, cards, low) : null;
-    }
-
-    /// <summary>
-    /// Whether this may be played on <paramref name="other"/> — the sheet's "CÁCH CHƠI" and the client's own answers
-    /// (Sam_CardLib.ts:159-177, <c>getRecommendCards</c>):
-    /// <list type="bullet">
-    /// <item>a single on a single of a HIGHER RANK — the suit never counts; a single two only by a four of a kind
-    ///   ("Tứ quý bất kỳ có thể chặn được 2");</item>
-    /// <item>a pair, three or four of a kind on the same of a higher rank; a pair of twos only by two fours of a kind
-    ///   ("Một tứ quý chỉ chặn được một quân 2");</item>
-    /// <item>a straight on a straight of the same length with a higher <see cref="LowValue"/>.</item>
-    /// </list>
-    /// Nothing else beats anything: a four of a kind beats no single but a two, and nothing beats three twos.
-    /// </summary>
-    public bool Beats(Combination other)
-    {
-        ArgumentNullException.ThrowIfNull(other);
-        if (IsChopOf(other))
-        {
-            return true;
-        }
-
-        if (Kind != other.Kind || Length != other.Length || other.IsSingleTwo || other.IsPairOfTwos)
-        {
-            return false;
-        }
-
-        return Kind != CombinationKind.TwoFoursOfAKind && LowValue > other.LowValue;
-    }
-
-    /// <summary>
-    /// Whether playing this on <paramref name="other"/> chops twos ("Tứ quý chém 2"): a four of a kind on a single two,
-    /// or two fours of a kind on a pair of twos. A four of a kind on a lower four of a kind beats it and is no chop.
-    /// </summary>
-    public bool IsChopOf(Combination other)
-    {
-        ArgumentNullException.ThrowIfNull(other);
-        return (Kind == CombinationKind.FourOfAKind && other.IsSingleTwo) || (Kind == CombinationKind.TwoFoursOfAKind && other.IsPairOfTwos);
     }
 
     // Eight cards, two ranks, four of each.

@@ -114,7 +114,7 @@ public static class CardReplays
                 m.ByMachine,
                 null))
             .ToList();
-        var problem = Try(() => transcript.Replay());
+        var problem = Try(() => transcript.Replay(SamLoc.FoursOnly.FoursOnlyRules.Rules));
         return new CardReplay(deal, [], transcript.Deal.FirstSeat, null, null, null, steps, [], problem is null, problem);
     }
 

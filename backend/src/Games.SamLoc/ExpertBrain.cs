@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Games.SamLoc.FoursOnly;
 
 namespace Games.SamLoc;
 
@@ -163,6 +164,7 @@ public sealed class ExpertBrain : ISeatBrain
         }
 
         var state = new SamLocRoundState(
+            FoursOnlyRules.Rules,
             seats.MoveToImmutable(), RoundPhase.Playing, firstSeat: 0, declarerSeat: null, turnSeat: 0, memory.OnTable,
             memory.OnTable is null ? null : onTableSeat, gatekeeperAtFault: null, [], outcome: null);
         var played = memory.Played;

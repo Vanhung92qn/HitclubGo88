@@ -31,7 +31,7 @@ public enum InstantWinKind : byte
 /// <summary>
 /// Which hands win at the deal, and which seat wins when several do. All six of the client's are in force in every round
 /// (there is no "opening round" in Sâm). The order of <see cref="InForce"/> names a hand that fits several kinds — every
-/// kind pays the same (<see cref="Settlement.InstantWinCards"/>), so it only picks the banner.
+/// kind pays the same (<see cref="SamLocPrices.InstantWinCards"/>), so it only picks the banner.
 /// </summary>
 public static class InstantWins
 {

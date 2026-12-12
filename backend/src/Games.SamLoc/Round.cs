@@ -35,7 +35,7 @@ public enum MoveRefusal
     /// <summary>A pass with nothing on the table: the seat leads and must play.</summary>
     MustLead = 10,
 
-    /// <summary>Two fours of a kind to open a trick: they are only a play on a pair of twos (owner, answer S12).</summary>
+    /// <summary>A play the round's rules do not let open a trick: under FoursOnly two fours of a kind, only a play on a pair of twos (owner, answer S12).</summary>
     CannotLead = 11,
 
     /// <summary>A play or a pass while the seats still say whether they declare Sâm.</summary>
@@ -129,7 +129,7 @@ public readonly record struct Move
 /// round's one settlement (owner, answer S8). Never in a round where a seat declared Sâm (answer S11).
 /// </summary>
 /// <param name="Chopped">What was on the table: a single two or a pair of twos.</param>
-/// <param name="PriceInCards"><see cref="Settlement.ChopPriceInCards"/> of <paramref name="Chopped"/>.</param>
+/// <param name="PriceInCards"><see cref="SamLocPrices.ChopPriceInCards"/> of <paramref name="Chopped"/>, by the round's rules.</param>
 public sealed record Chop(int ChopperSeat, int ChoppedSeat, Combination Chopped, int PriceInCards);
 
 /// <summary>A seat during a round: what it holds, whether it has passed in the current trick, and its answer to "Báo Sâm?".</summary>
@@ -173,8 +173,9 @@ public enum RoundEnding : byte
 public sealed record RoundOutcome
 {
     internal RoundOutcome(
-        RoundEnding ending, int? finisherSeat, Combination? finishingPlay, SeatInstantWin? instantWin, int? declarerSeat, int? gatekeeperSeat, ImmutableArray<SeatHand> hands)
+        RoundEnding ending, int? finisherSeat, Combination? finishingPlay, SeatInstantWin? instantWin, int? declarerSeat, int? gatekeeperSeat, ImmutableArray<SeatHand> hands, SamLocRules rules)
     {
+        ArgumentNullException.ThrowIfNull(rules);
         Ending = ending;
         FinisherSeat = finisherSeat;
         FinishingPlay = finishingPlay;
@@ -182,6 +183,7 @@ public sealed record RoundOutcome
         DeclarerSeat = declarerSeat;
         GatekeeperSeat = gatekeeperSeat;
         Hands = hands;
+        Rules = rules;
     }
 
     public RoundEnding Ending { get; }
@@ -221,6 +223,9 @@ public sealed record RoundOutcome
 
     /// <summary>Every chop of the round, in the order they were made: the settlement pays each.</summary>
     public ImmutableArray<Chop> Chops { get; internal init; } = [];
+
+    /// <summary>The rules the round was played under: what it is settled by (<see cref="Settlement.Settle"/>).</summary>
+    public SamLocRules Rules { get; }
 }
 
 /// <summary>
@@ -231,6 +236,7 @@ public sealed record RoundOutcome
 public sealed class SamLocRoundState
 {
     internal SamLocRoundState(
+        SamLocRules rules,
         ImmutableArray<SeatState> seats,
         RoundPhase phase,
         int firstSeat,
@@ -242,6 +248,8 @@ public sealed class SamLocRoundState
         ImmutableArray<Chop> chops,
         RoundOutcome? outcome)
     {
+        ArgumentNullException.ThrowIfNull(rules);
+        Rules = rules;
         Seats = seats;
         Phase = phase;
         FirstSeat = firstSeat;
@@ -253,6 +261,9 @@ public sealed class SamLocRoundState
         Chops = chops;
         Outcome = outcome;
     }
+
+    /// <summary>The rules the round is played under, from its start to its end.</summary>
+    public SamLocRules Rules { get; }
 
     /// <summary>By ascending seat, which is the order of play: "người chơi được đánh ngược chiều kim đồng hồ".</summary>
     public ImmutableArray<SeatState> Seats { get; }
@@ -420,7 +431,8 @@ public sealed record MoveResult(SamLocRoundState State, MoveRefusal? Refusal, Im
 /// <list type="bullet">
 /// <item>after the deal each seat may declare Sâm or decline, once; one seat declares at most. The server opens the
 ///   play (<see cref="OpenPlay"/>) — the declarer leads, else the deal's first seat;</item>
-/// <item>the seat to act plays a combination that beats the table, or anything but two fours of a kind when it leads;</item>
+/// <item>the seat to act plays a combination that beats the table, or, when it leads, anything its rules let open a
+///   trick — the table of plays is the variant's (<see cref="SamLocRules"/>, carried by the state);</item>
 /// <item>or passes, and is then out of the trick — never when it leads; when every other seat has passed, the last seat
 ///   that played leads anything ("Khi đánh ra một quân/bộ mà không có ai trong bàn có thể chặn được, người chơi sẽ giành
 ///   được cái cho lượt đi kế tiếp");</item>
@@ -432,21 +444,23 @@ public sealed record MoveResult(SamLocRoundState State, MoveRefusal? Refusal, Im
 /// </summary>
 public static class Round
 {
-    public static RoundStart Start(Deal deal)
+    /// <summary>A round of <paramref name="deal"/> under <paramref name="rules"/>, which it keeps to its end.</summary>
+    public static RoundStart Start(Deal deal, SamLocRules rules)
     {
         ArgumentNullException.ThrowIfNull(deal);
+        ArgumentNullException.ThrowIfNull(rules);
         ImmutableArray<SeatState> seats = [.. deal.Hands.Select(h => new SeatState(h.Seat, h.Hand, HasPassed: false, SamAnswer.None))];
 
         if (InstantWins.Winner(deal) is { } instant)
         {
-            var outcome = new RoundOutcome(RoundEnding.InstantWin, finisherSeat: null, finishingPlay: null, instant, declarerSeat: null, gatekeeperSeat: null, deal.Hands);
+            var outcome = new RoundOutcome(RoundEnding.InstantWin, finisherSeat: null, finishingPlay: null, instant, declarerSeat: null, gatekeeperSeat: null, deal.Hands, rules);
             return new RoundStart(
-                new SamLocRoundState(seats, RoundPhase.Finished, deal.FirstSeat, declarerSeat: null, turnSeat: null, onTable: null, onTableSeat: null, gatekeeperAtFault: null, chops: [], outcome),
+                new SamLocRoundState(rules, seats, RoundPhase.Finished, deal.FirstSeat, declarerSeat: null, turnSeat: null, onTable: null, onTableSeat: null, gatekeeperAtFault: null, chops: [], outcome),
                 [new RoundFinished(outcome)]);
         }
 
         return new RoundStart(
-            new SamLocRoundState(seats, RoundPhase.Declaring, deal.FirstSeat, declarerSeat: null, turnSeat: null, onTable: null, onTableSeat: null, gatekeeperAtFault: null, chops: [], outcome: null),
+            new SamLocRoundState(rules, seats, RoundPhase.Declaring, deal.FirstSeat, declarerSeat: null, turnSeat: null, onTable: null, onTableSeat: null, gatekeeperAtFault: null, chops: [], outcome: null),
             [new RoundStarted(deal.Hands)]);
     }
 
@@ -514,17 +528,17 @@ public static class Round
             return MoveRefusal.CardNotHeld;
         }
 
-        if (Combination.Classify(move.Cards) is not { } play)
+        if (state.Rules.Classify(move.Cards) is not { } play)
         {
             return MoveRefusal.NotACombination;
         }
 
         if (state.OnTable is not { } onTable)
         {
-            return play.CanLead ? null : MoveRefusal.CannotLead;
+            return state.Rules.CanLead(play) ? null : MoveRefusal.CannotLead;
         }
 
-        return play.Beats(onTable) ? null : MoveRefusal.DoesNotBeat;
+        return state.Rules.Beats(play, onTable) ? null : MoveRefusal.DoesNotBeat;
     }
 
     /// <summary>Makes the move, or refuses it and changes nothing.</summary>
@@ -569,7 +583,7 @@ public static class Round
 
         var leader = state.DeclarerSeat ?? state.FirstSeat;
         return new MoveResult(
-            new SamLocRoundState(state.Seats, RoundPhase.Playing, state.FirstSeat, state.DeclarerSeat, leader, onTable: null, onTableSeat: null, gatekeeperAtFault: null, state.Chops, outcome: null),
+            new SamLocRoundState(state.Rules, state.Seats, RoundPhase.Playing, state.FirstSeat, state.DeclarerSeat, leader, onTable: null, onTableSeat: null, gatekeeperAtFault: null, state.Chops, outcome: null),
             Refusal: null,
             [new PlayOpened(leader, state.DeclarerSeat)]);
     }
@@ -709,14 +723,14 @@ public static class Round
         var index = IndexOf(state.Seats, seat);
         var seats = state.Seats.SetItem(index, state.Seats[index] with { Answer = declare ? SamAnswer.Declared : SamAnswer.Declined });
         return new MoveResult(
-            new SamLocRoundState(seats, RoundPhase.Declaring, state.FirstSeat, declare ? seat : state.DeclarerSeat, turnSeat: null, onTable: null, onTableSeat: null, gatekeeperAtFault: null, state.Chops, outcome: null),
+            new SamLocRoundState(state.Rules, seats, RoundPhase.Declaring, state.FirstSeat, declare ? seat : state.DeclarerSeat, turnSeat: null, onTable: null, onTableSeat: null, gatekeeperAtFault: null, state.Chops, outcome: null),
             Refusal: null,
             [declare ? new SamDeclared(seat) : new SamDeclined(seat)]);
     }
 
     private static MoveResult TakePlay(SamLocRoundState state, int seat, CardSet cards)
     {
-        var play = Combination.Classify(cards) ?? throw new InvalidOperationException("A checked play is a combination.");
+        var play = state.Rules.Classify(cards) ?? throw new InvalidOperationException("A checked play is a combination.");
         var index = IndexOf(state.Seats, seat);
         var left = state.Seats[index].Hand.Except(cards);
         var seats = state.Seats.SetItem(index, state.Seats[index] with { Hand = left });
@@ -728,8 +742,8 @@ public static class Round
         }
 
         // Twos chopped are owed the moment they are chopped — never in a declared round (answer S11).
-        var chop = state.DeclarerSeat is null && state.OnTable is { } onTable && play.IsChopOf(onTable)
-            ? new Chop(seat, state.OnTableSeat ?? throw new InvalidOperationException("A play on the table has a seat that played it."), onTable, Settlement.ChopPriceInCards(onTable))
+        var chop = state.DeclarerSeat is null && state.OnTable is { } onTable && state.Rules.IsChopOf(play, onTable)
+            ? new Chop(seat, state.OnTableSeat ?? throw new InvalidOperationException("A play on the table has a seat that played it."), onTable, state.Rules.Prices.ChopPriceInCards(onTable))
             : null;
         var chops = chop is null ? state.Chops : state.Chops.Add(chop);
 
@@ -747,7 +761,7 @@ public static class Round
 
         var next = NextSeatInTrick(seats, index);
         return new MoveResult(
-            new SamLocRoundState(seats, RoundPhase.Playing, state.FirstSeat, state.DeclarerSeat, next, play, seat, GatekeeperFault(state, seat, Move.Play(cards)), chops, outcome: null),
+            new SamLocRoundState(state.Rules, seats, RoundPhase.Playing, state.FirstSeat, state.DeclarerSeat, next, play, seat, GatekeeperFault(state, seat, Move.Play(cards)), chops, outcome: null),
             Refusal: null,
             [new CardsPlayed(seat, play, left.Count, next)]) { Chop = chop };
     }
@@ -763,14 +777,14 @@ public static class Round
         {
             ImmutableArray<SeatState> cleared = [.. seats.Select(s => s with { HasPassed = false })];
             return new MoveResult(
-                new SamLocRoundState(cleared, RoundPhase.Playing, state.FirstSeat, state.DeclarerSeat, leader, onTable: null, onTableSeat: null, fault, state.Chops, outcome: null),
+                new SamLocRoundState(state.Rules, cleared, RoundPhase.Playing, state.FirstSeat, state.DeclarerSeat, leader, onTable: null, onTableSeat: null, fault, state.Chops, outcome: null),
                 Refusal: null,
                 [new TurnPassed(seat, leader), new TrickReset(leader)]);
         }
 
         var next = NextSeatInTrick(seats, index);
         return new MoveResult(
-            new SamLocRoundState(seats, RoundPhase.Playing, state.FirstSeat, state.DeclarerSeat, next, state.OnTable, state.OnTableSeat, fault, state.Chops, outcome: null),
+            new SamLocRoundState(state.Rules, seats, RoundPhase.Playing, state.FirstSeat, state.DeclarerSeat, next, state.OnTable, state.OnTableSeat, fault, state.Chops, outcome: null),
             Refusal: null,
             [new TurnPassed(seat, next)]);
     }
@@ -797,12 +811,12 @@ public static class Round
     private static MoveResult Finished(
         SamLocRoundState state, ImmutableArray<SeatState> seats, RoundEnding ending, int finisher, Combination play, int? gatekeeperSeat, ImmutableArray<Chop> chops, Chop? chop)
     {
-        var outcome = new RoundOutcome(ending, finisher, play, instantWin: null, state.DeclarerSeat, gatekeeperSeat, [.. seats.Select(s => new SeatHand(s.Seat, s.Hand))])
+        var outcome = new RoundOutcome(ending, finisher, play, instantWin: null, state.DeclarerSeat, gatekeeperSeat, [.. seats.Select(s => new SeatHand(s.Seat, s.Hand))], state.Rules)
         {
             Chops = chops,
         };
         return new MoveResult(
-            new SamLocRoundState(seats, RoundPhase.Finished, state.FirstSeat, state.DeclarerSeat, turnSeat: null, play, finisher, gatekeeperAtFault: null, chops, outcome),
+            new SamLocRoundState(state.Rules, seats, RoundPhase.Finished, state.FirstSeat, state.DeclarerSeat, turnSeat: null, play, finisher, gatekeeperAtFault: null, chops, outcome),
             Refusal: null,
             [new RoundFinished(outcome)]) { Chop = chop };
     }

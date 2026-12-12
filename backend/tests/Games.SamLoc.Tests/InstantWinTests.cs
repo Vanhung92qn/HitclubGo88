@@ -1,3 +1,4 @@
+using Games.SamLoc.FoursOnly;
 using static Games.SamLoc.Tests.TestCards;
 using static Games.SamLoc.Tests.TestRounds;
 
@@ -45,7 +46,7 @@ public sealed class InstantWinTests
     public void A_round_won_at_the_deal_is_over_before_anybody_is_asked_and_tells_one_thing()
     {
         var deal = DealOf(0, "3d 5d 7d 9h Jd Kd 4h 6h 8h 10s", "2s 2c 2d 2h 3h 5h 7c 9d Jh Kh");
-        var start = Round.Start(deal);
+        var start = Round.Start(deal, FoursOnlyRules.Rules);
         var finished = Assert.IsType<RoundFinished>(Assert.Single(start.Events));
         Assert.Equal(RoundPhase.Finished, start.State.Phase);
         Assert.Equal(RoundEnding.InstantWin, finished.Outcome.Ending);

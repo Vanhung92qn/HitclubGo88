@@ -1,4 +1,5 @@
 using System.Numerics;
+using Games.SamLoc.FoursOnly;
 using static Games.SamLoc.Tests.TestCards;
 
 namespace Games.SamLoc.Tests;
@@ -57,7 +58,7 @@ internal static class TestRounds
     /// <summary>The round of a deal that has no instant win: these rounds are about play.</summary>
     public static SamLocRoundState Started(Deal deal)
     {
-        var start = Round.Start(deal);
+        var start = Round.Start(deal, FoursOnlyRules.Rules);
         Assert.True(start.State.Phase == RoundPhase.Declaring, $"The deal wins at once: {start.State.Outcome?.InstantWin}.");
         return start.State;
     }

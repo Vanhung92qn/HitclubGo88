@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Numerics;
+using Games.SamLoc.FoursOnly;
 
 namespace Games.SamLoc;
 
@@ -213,10 +214,10 @@ internal sealed class SightSearch
     internal int EndValue(RoundEnding ending, int finisher, int gatekeeper) => ending switch
     {
         RoundEnding.WentOut => WentOutBills(finisher),
-        RoundEnding.WentOutOnTwo => OnEachOther(finisher, Settlement.WentOutOnTwoCards, finisherPays: true),
-        RoundEnding.GatekeeperPays => Pays(gatekeeper, finisher, Settlement.GatekeeperCards * (_hands.Length - 1)),
-        RoundEnding.SamWon => OnEachOther(finisher, Settlement.SamCards, finisherPays: false),
-        RoundEnding.SamBlocked => Pays(_declarer, finisher, Settlement.SamCards * (_hands.Length - 1)),
+        RoundEnding.WentOutOnTwo => OnEachOther(finisher, FoursOnlyRules.WentOutOnTwoCards, finisherPays: true),
+        RoundEnding.GatekeeperPays => Pays(gatekeeper, finisher, FoursOnlyRules.GatekeeperCards * (_hands.Length - 1)),
+        RoundEnding.SamWon => OnEachOther(finisher, FoursOnlyRules.SamCards, finisherPays: false),
+        RoundEnding.SamBlocked => Pays(_declarer, finisher, FoursOnlyRules.SamCards * (_hands.Length - 1)),
         _ => throw new ArgumentOutOfRangeException(nameof(ending), ending, "Not an end of a round played."),
     };
 
@@ -492,7 +493,7 @@ internal sealed class SightSearch
         ref readonly var played = ref _seats[turn].Moves[move];
         if (_declarer != NoSeat && _declarer != turn)
         {
-            return Ended(Pays(_declarer, turn, Settlement.SamCards * (_hands.Length - 1)), winner: turn);
+            return Ended(Pays(_declarer, turn, FoursOnlyRules.SamCards * (_hands.Length - 1)), winner: turn);
         }
 
         var chop = IsChop(played, table) ? ChopValue(turn, leader, table) : 0;
@@ -621,7 +622,7 @@ internal sealed class SightSearch
             ref readonly var played = ref _seats[turn].Moves[move];
             if (_declarer != NoSeat && _declarer != turn)
             {
-                total += Ended(Pays(_declarer, turn, Settlement.SamCards * (_hands.Length - 1)), winner: turn);
+                total += Ended(Pays(_declarer, turn, FoursOnlyRules.SamCards * (_hands.Length - 1)), winner: turn);
                 break;
             }
 
@@ -671,7 +672,7 @@ internal sealed class SightSearch
         var after = (turn + 1) % _hands.Length;
         var guarded = BitOperations.PopCount((uint)_hands[after]) == 1 && (passed & (1 << after)) == 0;
         var twos = BitOperations.PopCount((uint)(hand & tables.TwoMask));
-        var outOnTwo = Settlement.WentOutOnTwoCards * (_hands.Length - 1) < held + (Settlement.CardsPerHeldTwo * twos);
+        var outOnTwo = FoursOnlyRules.WentOutOnTwoCards * (_hands.Length - 1) < held + (FoursOnlyRules.CardsPerHeldTwo * twos);
         var declared = _declarer != NoSeat;
 
         int any = NoMove, wanted = NoMove, chop = NoMove, strongest = NoMove, cheapest = NoMove, many = NoMove, twoPlay = NoMove, single = NoMove, cheapestLegal = NoMove, highest = NoMove;
@@ -954,18 +955,18 @@ internal sealed class SightSearch
     {
         if (_declarer == finisher)
         {
-            return Ended(OnEachOther(finisher, Settlement.SamCards, finisherPays: false), finisher);
+            return Ended(OnEachOther(finisher, FoursOnlyRules.SamCards, finisherPays: false), finisher);
         }
 
         if (onTwo)
         {
-            var paid = OnEachOther(finisher, Settlement.WentOutOnTwoCards, finisherPays: true);
+            var paid = OnEachOther(finisher, FoursOnlyRules.WentOutOnTwoCards, finisherPays: true);
             return _give && !_side[finisher] ? paid - GiveWorth : paid;
         }
 
         if (fault != NoSeat && (fault + 1) % _hands.Length == finisher)
         {
-            return Ended(Pays(fault, finisher, Settlement.GatekeeperCards * (_hands.Length - 1)), finisher);
+            return Ended(Pays(fault, finisher, FoursOnlyRules.GatekeeperCards * (_hands.Length - 1)), finisher);
         }
 
         return Ended(WentOutBills(finisher), finisher);
@@ -1000,7 +1001,7 @@ internal sealed class SightSearch
     }
 
     private static int TableOf(Combination play) =>
-        TableOf(play.Kind, play.Length, play.LowValue, play.IsSingleTwo || play.IsPairOfTwos ? Settlement.ChopPriceInCards(play) : 0);
+        TableOf(play.Kind, play.Length, play.LowValue, play.IsSingleTwo || play.IsPairOfTwos ? FoursOnlyRules.Rules.Prices.ChopPriceInCards(play) : 0);
 
     private static int TableOf(CombinationKind kind, int length, int low, int price) =>
         (int)kind | (length << LengthShift) | (low << LowShift) | (price << PriceShift);
@@ -1068,7 +1069,7 @@ internal sealed class SightSearch
         public int Bill(int mask)
         {
             var count = BitOperations.PopCount((uint)mask);
-            return (count == Deal.HandSize ? Settlement.NeverPlayedCards : count) + (BitOperations.PopCount((uint)(mask & TwoMask)) * Settlement.CardsPerHeldTwo);
+            return (count == Deal.HandSize ? FoursOnlyRules.NeverPlayedCards : count) + (BitOperations.PopCount((uint)(mask & TwoMask)) * FoursOnlyRules.CardsPerHeldTwo);
         }
 
         // Two fours of a kind are no step of the count: they never lead (HandAnalysis).
@@ -1114,7 +1115,7 @@ internal sealed class SightSearch
             for (var mask = 1; mask < sets.Length; mask++)
             {
                 sets[mask] = sets[mask & (mask - 1)].Union(CardSet.Of(cards[BitOperations.TrailingZeroCount(mask)]));
-                if (Combination.Classify(sets[mask]) is { } play)
+                if (FoursOnlyRules.Rules.Classify(sets[mask]) is { } play)
                 {
                     plays.Add(new PlayMove(mask, play.Kind, (byte)play.Length, (byte)play.LowValue, sets[mask].CountOfRank(Card.TwoRank) > 0, 0, TableOf(play)));
                 }

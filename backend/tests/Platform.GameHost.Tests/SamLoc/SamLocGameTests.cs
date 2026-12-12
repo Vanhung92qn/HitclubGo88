@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Games.SamLoc;
+using Games.SamLoc.FoursOnly;
 using Platform.GameHost.Games.SamLoc;
 using Platform.GameHost.Realtime;
 using Platform.GameHost.Tables;
@@ -243,7 +244,7 @@ public sealed class SamLocGameTests
         Assert.Equal(TimeSpan.FromMilliseconds(6_500), end.ResultPhase);
 
         // The record plays the round again to the same end.
-        var replayed = SamLocRoundTranscript.Decode(end.Record.Format, end.Record.Bytes.Span).Replay();
+        var replayed = SamLocRoundTranscript.Decode(end.Record.Format, end.Record.Bytes.Span).Replay(FoursOnlyRules.Rules);
         Assert.Equal((RoundEnding.WentOut, 1), (replayed.Outcome!.Ending, replayed.Outcome.FinisherSeat));
 
         Assert.Equal(
@@ -387,7 +388,7 @@ public sealed class SamLocGameTests
             var run = Begun(deal);
             run.Elapses();
             run.Elapses();
-            var state = Round.OpenPlay(Round.Start(deal).State).State;
+            var state = Round.OpenPlay(Round.Start(deal, FoursOnlyRules.Rules).State).State;
 
             // A few moves into the round, so that the table has a play to beat.
             for (var moves = random.Next(6); moves > 0 && state.TurnSeat is { } toAct; moves--)

@@ -2,6 +2,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Games.SamLoc;
+using Games.SamLoc.FoursOnly;
 using Platform.GameHost.Games.SamLoc;
 using Platform.GameHost.Tables;
 using Platform.GameHost.Tests.Tables;
@@ -111,7 +112,7 @@ public sealed class SamLocTableRunTests
         Assert.Equal(CardRoundStatus.Settled, world.Store.StatusOf(settled.RoundId));
         var record = SamLocRoundTranscript.Decode(settled.RecordFormat, settled.Record.Span);
         Assert.Equal(16, record.Moves.Length);
-        Assert.Equal(RoundEnding.WentOut, record.Replay().Outcome!.Ending);
+        Assert.Equal(RoundEnding.WentOut, record.Replay(FoursOnlyRules.Rules).Outcome!.Ending);
 
         foreach (var (seat, at) in new[] { (first, 0), (second, 1) })
         {
@@ -453,14 +454,14 @@ internal sealed class SamLocRun : IAsyncDisposable
         int? leader = _winner is { } won && playerAt.GetValueOrDefault(won.Seat) == won.PlayerId ? won.Seat : null;
         Assert.True(hold.Seats.Select(seat => seat.Seat).SequenceEqual(places), $"{Where}: other seats were held");
         Assert.Equal(
-            (SamLocWire.GameId, World.Stake, Settlement.MaximumLoss(World.Stake, places.Length), 200, 1),
+            (SamLocWire.GameId, World.Stake, FoursOnlyRules.Rules.MaximumLoss(World.Stake, places.Length), 200, 1),
             (hold.GameId, hold.Stake, hold.Hold, hold.RakeBasisPoints, hold.RulesVersion));
         Assert.Equal(leader is { } seat ? $$"""{"previousWinner":{{seat}}}""" : """{"previousWinner":null}""", hold.Parameters);
         Assert.True(_dealing.Left == 0, $"{Where}: the game drew other numbers than a deal's");
         _tally.LedByTheLastWinner += leader is not null && leader != planned.FirstSeat ? 1 : 0;
 
         var deal = new Deal(planned.Hands, leader ?? planned.FirstSeat);
-        var start = Round.Start(deal);
+        var start = Round.Start(deal, FoursOnlyRules.Rules);
         _live = new Live(_rounds.Count + 1, planned, deal, start.State, playerAt, balances) { DealtAt = _now, Inputs = _script.Count };
         _rounds.Add(_live);
         foreach (var guest in _guests.Values)
@@ -749,7 +750,7 @@ internal sealed class SamLocRun : IAsyncDisposable
     {
         var outcome = live.State.Outcome!;
         _tally.Endings[outcome.Ending] = _tally.Endings.GetValueOrDefault(outcome.Ending) + 1;
-        var bill = Settlement.Settle(outcome, World.Stake, Settlement.DefaultRakeBasisPoints);
+        var bill = Settlement.Settle(outcome, World.Stake, FoursOnlyRules.DefaultRakeBasisPoints);
         var settled = World.Store.Calls.Where(call => call.What == "settle").Select(call => (SettleRequest)call.Request!).ToList();
         Assert.True(settled.Count == live.Number, $"{Where}: {settled.Count} settlements for {live.Number} rounds");
         var request = settled[^1];
@@ -757,12 +758,12 @@ internal sealed class SamLocRun : IAsyncDisposable
             string.Join(',', bill.Seats.Select(seat => $"{seat.Seat}:{seat.Net}:{seat.RakePaid}")),
             string.Join(',', request.Seats.Select(seat => $"{seat.Seat}:{seat.Net}:{seat.Rake}")));
         Assert.Equal((bill.Collected, bill.Rake), (request.Collected, request.Rake));
-        Assert.All(request.Seats, seat => Assert.True(seat.Net >= -Settlement.MaximumLoss(World.Stake, live.PlayerAt.Count), $"{Where}: a seat lost more than its hold"));
+        Assert.All(request.Seats, seat => Assert.True(seat.Net >= -FoursOnlyRules.Rules.MaximumLoss(World.Stake, live.PlayerAt.Count), $"{Where}: a seat lost more than its hold"));
 
         // The record plays the round again: the same moves, the machine's marked, the same end.
         var record = SamLocRoundTranscript.Decode(request.RecordFormat, request.Record.Span);
         Assert.Equal(live.Moves, record.Moves);
-        var replayed = record.Replay().Outcome!;
+        var replayed = record.Replay(FoursOnlyRules.Rules).Outcome!;
         Assert.Equal((outcome.Ending, outcome.FinisherSeat, outcome.InstantWin), (replayed.Ending, replayed.FinisherSeat, replayed.InstantWin));
         Assert.True(outcome.Hands.SequenceEqual(replayed.Hands), Where);
 
@@ -1178,7 +1179,7 @@ internal sealed class SamLocRun : IAsyncDisposable
             return false;
         }
 
-        var state = Round.Start(new Deal(changed.Hands, round.Deal.FirstSeat)).State;
+        var state = Round.Start(new Deal(changed.Hands, round.Deal.FirstSeat), FoursOnlyRules.Rules).State;
         foreach (var recorded in round.Moves)
         {
             if (!recorded.Move.IsAnswer && state.Phase == RoundPhase.Declaring)

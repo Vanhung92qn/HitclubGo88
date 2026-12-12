@@ -1,3 +1,5 @@
+using Games.SamLoc.FoursOnly;
+
 namespace Games.SamLoc;
 
 /// <summary>
@@ -130,7 +132,7 @@ public sealed class BaselineBrain : ISeatBrain
     private static Combination? Follow(List<Combination> legal, HandAnalysis hand, SeatMemory memory, Combination onTable, bool guarded, bool danger)
     {
         // A two or a pair of twos is chopped when it can be: the chopped seat pays ten cards for each.
-        var chops = legal.FindAll(play => play.IsChopOf(onTable));
+        var chops = legal.FindAll(play => FoursOnlyRules.Rules.IsChopOf(play, onTable));
         if (chops.Count > 0)
         {
             return Cheapest(chops);
@@ -185,8 +187,8 @@ public sealed class BaselineBrain : ISeatBrain
     // Going out on a two pays fifteen to every other seat; holding the hand costs its cards and ten for every two, to the one
     // seat that goes out.
     private static bool OutOnTwoIsCheaper(SeatMemory memory) =>
-        Settlement.WentOutOnTwoCards * memory.Opponents.Length
-            < memory.Hand.Count + (Settlement.CardsPerHeldTwo * memory.Hand.CountOfRank(Card.TwoRank));
+        FoursOnlyRules.WentOutOnTwoCards * memory.Opponents.Length
+            < memory.Hand.Count + (FoursOnlyRules.CardsPerHeldTwo * memory.Hand.CountOfRank(Card.TwoRank));
 
     private static Combination Cheapest(List<Combination> plays) =>
         plays.OrderBy(play => play.LowValue).ThenBy(play => play.Length).First();

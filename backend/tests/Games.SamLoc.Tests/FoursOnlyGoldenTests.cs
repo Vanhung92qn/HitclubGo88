@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
+using Games.SamLoc.FoursOnly;
 
 namespace Games.SamLoc.Tests;
 
@@ -101,7 +102,7 @@ public sealed class FoursOnlyGoldenTests
     {
         var record = new StringBuilder();
         record.Append(CultureInfo.InvariantCulture, $"deal first {deal.FirstSeat} {string.Join(' ', deal.Hands.Select(h => $"{h.Seat}:{Cards(h.Hand)}"))}\n");
-        var start = Round.Start(deal);
+        var start = Round.Start(deal, FoursOnlyRules.Rules);
         Write(record, start.Events);
         var state = start.State;
         Write(record, state);
@@ -143,8 +144,8 @@ public sealed class FoursOnlyGoldenTests
         var outcome = state.Outcome!;
         tally.Endings[outcome.Ending]++;
         var players = outcome.Hands.Length;
-        record.Append(CultureInfo.InvariantCulture, $"hold {Settlement.MaximumBillInCards(players)} {Settlement.MaximumLoss(stake, players)}\n");
-        var settlement = Settlement.Settle(outcome, stake, Settlement.DefaultRakeBasisPoints);
+        record.Append(CultureInfo.InvariantCulture, $"hold {FoursOnlyRules.Rules.Prices.MaximumBillInCards(players)} {FoursOnlyRules.Rules.MaximumLoss(stake, players)}\n");
+        var settlement = Settlement.Settle(outcome, stake, FoursOnlyRules.DefaultRakeBasisPoints);
         Write(record, settlement);
         tally.NeverPlayed += settlement.Seats.Count(seat => seat.Owes.Any(line => line.Reason == SettlementReason.NeverPlayed));
         tally.HeldTwos += settlement.Seats.Count(seat => seat.Owes.Any(line => line.Reason == SettlementReason.HeldTwo));

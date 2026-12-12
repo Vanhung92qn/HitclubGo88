@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Globalization;
 using System.Numerics;
 using System.Text;
+using Games.SamLoc.FoursOnly;
 
 namespace Games.SamLoc.Tests;
 
@@ -324,7 +325,7 @@ internal static class ClientCorpus
                 var subset = subsets[mask & (mask - 1)].Union(CardSet.Of(hand[BitOperations.TrailingZeroCount(mask)]));
                 subsets[mask] = subset;
                 var play = Combination.Classify(subset);
-                var legal = play is not null && (table is null ? play.CanLead : play.Beats(table));
+                var legal = play is not null && (table is null ? FoursOnlyRules.Rules.CanLead(play) : FoursOnlyRules.Rules.Beats(play, table));
                 var sent = next < clientSends.Length && clientSends[next] == mask;
                 next += sent ? 1 : 0;
                 result.CandidatePlays++;

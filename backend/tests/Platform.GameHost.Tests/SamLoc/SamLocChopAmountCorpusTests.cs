@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Games.SamLoc;
+using Games.SamLoc.FoursOnly;
 using Platform.GameHost.Games.SamLoc;
 using Platform.GameHost.Tables;
 using Platform.Protocol;
@@ -89,7 +90,7 @@ public sealed class SamLocChopAmountCorpusTests
     {
         var step = Assert.IsType<RoundStep.Moved>(Game.Deal(Request(deal, stake), new DealingSource(deal)).Begin());
         var clock = Assert.IsType<ClockRequest.For>(step.Clock);
-        var shadow = Round.Start(deal).State;
+        var shadow = Round.Start(deal, FoursOnlyRules.Rules).State;
         foreach (var hand in deal.Hands)
         {
             step = Assert.IsType<RoundStep.Moved>(step.Next.Handle(hand.Seat, SamLocWire.Declare, Answer(declare: false)));

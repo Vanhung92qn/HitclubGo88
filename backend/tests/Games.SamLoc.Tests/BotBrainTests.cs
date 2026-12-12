@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Games.SamLoc.FoursOnly;
 using static Games.SamLoc.Tests.TestCards;
 
 namespace Games.SamLoc.Tests;
@@ -289,7 +290,7 @@ internal static class BrainArena
                 deal = Deal.Shuffle(seats, random, previousWinner: null);
             }
 
-            var state = Round.Start(deal!).State;
+            var state = Round.Start(deal!, FoursOnlyRules.Rules).State;
             if (!state.IsFinished)
             {
                 foreach (var seat in seats)

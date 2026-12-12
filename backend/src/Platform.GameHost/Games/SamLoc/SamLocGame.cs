@@ -2,6 +2,7 @@ using System.Collections.Frozen;
 using System.Collections.Immutable;
 using System.Text.Json.Nodes;
 using Games.SamLoc;
+using Games.SamLoc.FoursOnly;
 using Platform.GameHost.Tables;
 using Platform.Protocol.SamLoc;
 using Platform.Protocol.Tables;
@@ -48,7 +49,7 @@ internal sealed class SamLocGame : ITableGame, ISteerableDeal
         SamLocRules.Deal.MinimumPlayers,
         new StartPolicy.OwnerStarts(),
         RulesVersion,
-        Settlement.DefaultRakeBasisPoints,
+        FoursOnlyRules.DefaultRakeBasisPoints,
         SamLocClock.ResultDisplay,
         TableListing.PoolsWithPlayers);
 
@@ -60,11 +61,11 @@ internal sealed class SamLocGame : ITableGame, ISteerableDeal
 
     /// <summary>
     /// 45, 60, 75 or 90 stakes for two to five seats dealt in: the most a seat can owe — its end-of-round bill and its chop
-    /// debts together (<c>Settlement.MaximumBillInCards</c>, proven on every hand there is: MaximumLossTests). For any
+    /// debts together (<c>FoursOnlyRules.MaximumBillInCards</c>, proven on every hand there is: MaximumLossTests). For any
     /// other number of seats, or a stake no amount on the wire could carry, it THROWS (<see cref="ArgumentOutOfRangeException"/>)
     /// rather than name a hold nothing was proven for.
     /// </summary>
-    public long HoldFor(long stake, int dealt) => Settlement.MaximumLoss(stake, dealt);
+    public long HoldFor(long stake, int dealt) => FoursOnlyRules.Rules.MaximumLoss(stake, dealt);
 
     /// <summary>The seat whose previous winner leads when nobody declares, as the text the round is stored with.</summary>
     public string ParametersOf(DealRequest request) =>
@@ -86,7 +87,7 @@ internal sealed class SamLocGame : ITableGame, ISteerableDeal
         return SamLocRules.Deal.Shuffle([.. request.Seats.Select(dealt => dealt.Seat)], new Shuffle(random), PreviousWinner(request));
     }
 
-    public ITableRound Round(DealRequest request, object drawn) => SamLocRound.Dealt(request, (SamLocRules.Deal)drawn, Rules.RakeBasisPoints);
+    public ITableRound Round(DealRequest request, object drawn) => SamLocRound.Dealt(request, (SamLocRules.Deal)drawn, FoursOnlyRules.Rules, Rules.RakeBasisPoints);
 
     public long Strength(object drawn, int seat) => SamLocStrength.Of(((SamLocRules.Deal)drawn).Hands.Single(hand => hand.Seat == seat).Hand);
 

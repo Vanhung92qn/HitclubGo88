@@ -92,8 +92,8 @@ internal sealed class SamLocRound : ITableRound, IWatchedRound, IRecordedRound
         Rest = 2,
     }
 
-    /// <summary>The round of a deal: nothing of it is told yet.</summary>
-    public static SamLocRound Dealt(DealRequest request, Deal deal, int rakeBasisPoints)
+    /// <summary>The round of a deal under <paramref name="rules"/>: nothing of it is told yet.</summary>
+    public static SamLocRound Dealt(DealRequest request, Deal deal, SamLocRules rules, int rakeBasisPoints)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(deal);
@@ -102,7 +102,7 @@ internal sealed class SamLocRound : ITableRound, IWatchedRound, IRecordedRound
             throw new ArgumentException("The cards were dealt to other seats than the request names.", nameof(deal));
         }
 
-        var start = Round.Start(deal);
+        var start = Round.Start(deal, rules);
         return new SamLocRound(request.Seats, request.Stake, rakeBasisPoints, start.State, new SamLocRoundTranscript(deal), start.Events, clock: 0, Asking.None);
     }
 

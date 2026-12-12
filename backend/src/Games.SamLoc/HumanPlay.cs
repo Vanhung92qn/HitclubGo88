@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Games.SamLoc.FoursOnly;
 
 namespace Games.SamLoc;
 
@@ -228,7 +229,7 @@ public static class HumanPlay
         var count = read.Hand.Count;
         var worth = CatchWorth - (read.Broken(play) * CatchPerBrokenTurn) - (top * CatchPerTopRank)
             - ((play.Cards.HighestRank - onTable.Cards.HighestRank) * CatchPerRankOver);
-        if (play.IsChopOf(onTable))
+        if (FoursOnlyRules.Rules.IsChopOf(play, onTable))
         {
             // The chopped seat pays ten cards for each two.
             worth += ChopWorth;

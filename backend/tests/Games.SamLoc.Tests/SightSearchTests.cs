@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
+using Games.SamLoc.FoursOnly;
 
 namespace Games.SamLoc.Tests;
 
@@ -52,7 +53,7 @@ public sealed class SightSearchTests(ITestOutputHelper output)
                     {
                         foreach (var play in analysis.Combinations)
                         {
-                            Assert.Equal(play.Beats(table), search.SaysBeats(seat, play.Cards, table));
+                            Assert.Equal(FoursOnlyRules.Rules.Beats(play, table), search.SaysBeats(seat, play.Cards, table));
                         }
                     }
 
@@ -207,7 +208,7 @@ internal static class SightArena
     /// <summary>A round out of its asking, <paramref name="declarer"/> declared.</summary>
     public static SamLocRoundState Opened(Deal deal, int? declarer)
     {
-        var state = Round.Start(deal).State;
+        var state = Round.Start(deal, FoursOnlyRules.Rules).State;
         if (state.IsFinished)
         {
             return state;
@@ -224,7 +225,7 @@ internal static class SightArena
     /// <summary>A round dealt and past the asking, nobody having declared; a win at the deal comes back finished.</summary>
     public static SamLocRoundState Started(int seats, IShuffleSource random)
     {
-        var state = Round.Start(Deal.Shuffle([.. Enumerable.Range(0, seats)], random, previousWinner: null)).State;
+        var state = Round.Start(Deal.Shuffle([.. Enumerable.Range(0, seats)], random, previousWinner: null), FoursOnlyRules.Rules).State;
         if (state.IsFinished)
         {
             return state;
@@ -248,7 +249,7 @@ internal static class SightArena
         for (var round = 0; round < rounds; round++)
         {
             var personSeat = round % seats;
-            var state = Round.Start(Deal.Shuffle([.. Enumerable.Range(0, seats)], random, previousWinner: null)).State;
+            var state = Round.Start(Deal.Shuffle([.. Enumerable.Range(0, seats)], random, previousWinner: null), FoursOnlyRules.Rules).State;
             if (!state.IsFinished)
             {
                 foreach (var seat in state.Seats.Select(held => held.Seat).ToList())

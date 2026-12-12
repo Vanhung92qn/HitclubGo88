@@ -3,6 +3,57 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Cổng Hitclub + Go88, so luật nhóm A, đợt 2: Sâm bước 1, luật Sunwin thành bản `FoursOnly` (nhánh `portal/rules-a`)
+
+- **Việc:** tách luật Sâm Sunwin khỏi tầng họ thành bản `FoursOnly`. Luật của ván (bảng nước đánh, bảng giá, mức giữ) đi theo ván,
+  như `TienLenRules`. Không đổi hành vi. Đây là chỗ cắm cho bản Go88 `PairStraights` (bước 2, chờ chủ trả lời A6–A10). Lead cổng duyệt
+  plan 2026-12-13, kèm 6 điều kiện. Chi tiết và bảng đột biến: `docs/cong/SO-LUAT-NHOM-A.md` §12.4.
+- **Tệp chính** (`backend/src/Games.SamLoc/`):
+  - `SamLocRules.cs` (mới): `SamLocRules` trừu tượng (`Classify`, `CanLead`, `Beats`, `IsChopOf`, `Prices`, `MaximumLoss`), chỉ
+    assembly này tạo được bản. `SamLocPrices`: các số theo lá, giá chặt, mức giữ GHI RA cho 2–5 người.
+  - `FoursOnly/FoursOnlyRules.cs` (mới): hằng giá Sunwin, phế 200, công thức mức giữ 45/60/75/90. `CanLead`, `Beats`, `IsChopOf`
+    chuyển nguyên từ `Combination`, kèm dẫn `file:dòng` client.
+  - `Round.cs`: `Round.Start(deal, rules)`; `SamLocRoundState.Rules`, `RoundOutcome.Rules`. `Settlement.cs` đọc số từ
+    `outcome.Rules.Prices`; chốt giữ ở `SeatSettlement` nhận bảng giá của ván. `SamLocRoundTranscript.Replay(rules)`.
+  - Não bot gọi thẳng `FoursOnlyRules` (điều kiện 4 của lead).
+  - Host chỉ chọn bản: `SamLocGame` truyền `FoursOnlyRules.Rules` vào `SamLocRound.Dealt`, phế và mức giữ lấy từ `FoursOnlyRules`.
+    `Platform.Admin/CardReplays.cs` phát lại gid 2 bằng `FoursOnlyRules`.
+- **Nghiệp vụ Sunwin:** không đổi. Chứng minh bằng bản ghi vàng `FoursOnlyGoldenTests`:
+  - commit riêng `deae4d2e`, sinh TRƯỚC mọi sửa mã của bước này;
+  - 2.400 ván, 2–5 người; cứ ba ván có một ván chia nạp sẵn tứ quý và heo;
+  - mỗi ván ghi mọi điều luật nói: câu trả lời Báo Sâm và lời từ chối, nước máy đánh khi hết giờ, lời luật chấm cho một tập con ngẫu
+    nhiên của tay, trạng thái sau mỗi bước, kết cục, quyết toán, mức giữ;
+  - sha256 `3e52b0fa…07bba895`, không đổi;
+  - đủ các loại lead đòi: ăn trắng 57, báo Sâm thành 120, bị chặn 467, chặt heo 236, hai tứ quý chặt đôi heo 36, về bằng 2 32, báo 1
+    để lọt 483.
+- **Dây có tiền chặt** (điều kiện 3): có, `703 fP.mX` = giá chặt × cược. Bộ mới `SamLocChopAmountCorpusTests` (cùng commit
+  `deae4d2e`):
+  - 1.500 ván qua `SamLocGame` thật; đọc mọi khung 703 từ BYTE ở cả JSON lẫn MessagePack;
+  - kỳ vọng tính độc lập từ ảnh luật;
+  - 571 số đọc ở cả hai mã hoá = 612 lần chặt − 41 lần chặt kết thúc ván.
+- **Cạm bẫy:**
+  - `SamLocGame.cs` có bí danh namespace `SamLocRules = Games.SamLoc`, trùng tên kiểu mới. Giữ như `TienLenGame`: trong tệp đó bí
+    danh thắng, và tệp không cần tên kiểu.
+  - Glob của Python trên Windows trả đường dẫn có `\`, nên bảng sửa theo tên tệp không khớp; phép sửa tay đã không chạy cho tới khi
+    chuẩn hoá đường dẫn (bản dựng bắt được).
+  - In `♦` ra console cp1252 làm gãy kịch bản đột biến giữa chừng. Khối `finally` vẫn khôi phục tệp; chạy lại với
+    `PYTHONIOENCODING=utf-8`.
+  - Một bản duy nhất không phân biệt được "ván dùng luật của chính nó" với "dùng `FoursOnly`". Chốt đó đột biến ở bước 2.
+- **Nợ khi nối dây** (`SO-LUAT-NHOM-A.md` §7):
+  - bản ghi ván không ghi bản luật, nên host và admin chọn luật theo gid;
+  - **chưa bàn `PairStraights` nào có bot cho tới khi nối dây**: não giữ `FoursOnly`;
+  - mức giữ bàn Go88 lấy từ bảng giá của bản đó.
+- **Kiểm:**
+  - build solution `--no-incremental`: 0 cảnh báo;
+  - `Games.SamLoc.Tests` 213/213, trước (đo ở `deae4d2e`) và sau như nhau;
+  - GameHost namespace SamLoc 24 xanh, 3 bỏ qua (`SamLocOnPostgresTests` cần PostgreSQL, máy này không có; CI chạy);
+  - `SamLocFramesTests`, `SamLocBotPlayerTests`, `TableGameFitTests`, `SteerableGamesTests` 45/45; Architecture 85/85;
+  - băm hai bản ghi vàng (Sâm `3e52b0fa…`, Tiến Lên `afefdaa5…`) không đổi; doc_refs OK;
+  - đột biến, đều ĐỎ: G1–G5 (luật Sunwin, giá, mức giữ; bản ghi vàng hoặc `MaximumLossTests` bắt), G5h, C1, C2 (dây; bộ khung 703
+    bắt, C2 chỉ ở MessagePack). Khôi phục bằng ghi tệp mới, so khớp từng byte với bản sao, lượt xanh cuối trên build
+    `--no-incremental`.
+- Bước này đổi đường quyết toán Sâm của Sunwin: lead gộp và deploy riêng (điều kiện 6).
+
 ## 2026-12-13 — Cổng Hitclub + Go88, so luật nhóm A, đợt 2, bước 3: Tiến Lên Miền Nam thành bản `StakeMultiples` (nhánh `portal/rules-a`)
 
 - **Việc:** luật thuần Tiến Lên Miền Nam của Hitclub/Go88 (gid client 11), so với Sunwin ở `docs/cong/SO-LUAT-NHOM-A.md` §11.

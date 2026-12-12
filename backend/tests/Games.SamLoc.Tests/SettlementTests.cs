@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Games.SamLoc.FoursOnly;
 using static Games.SamLoc.Tests.TestCards;
 
 namespace Games.SamLoc.Tests;
@@ -11,7 +12,7 @@ namespace Games.SamLoc.Tests;
 public sealed class SettlementTests
 {
     private const long Stake = 1_000;
-    private const int Rake = Settlement.DefaultRakeBasisPoints;
+    private const int Rake = FoursOnlyRules.DefaultRakeBasisPoints;
 
     [Fact]
     public void Every_loser_pays_the_seat_that_went_out_its_cards_left_fifteen_when_it_never_played_and_ten_a_two_held()
@@ -89,7 +90,7 @@ public sealed class SettlementTests
         var hands = ImmutableArray.Create(
             new SeatHand(0, Cards("3d 5d 7d 9h Jd Kd 4h 6h 8h 10s")),
             new SeatHand(1, Cards("2s 2c 2d 2h 3h 5h 7c 9d Jh Kh")));
-        var outcome = new RoundOutcome(RoundEnding.InstantWin, null, null, new SeatInstantWin(1, InstantWinKind.FourTwos), null, null, hands);
+        var outcome = new RoundOutcome(RoundEnding.InstantWin, null, null, new SeatInstantWin(1, InstantWinKind.FourTwos), null, null, hands, FoursOnlyRules.Rules);
         var settled = Settlement.Settle(outcome, Stake, Rake);
 
         Assert.Equal([-20_000, 19_600], settled.Seats.Select(s => s.Net));
@@ -146,21 +147,21 @@ public sealed class SettlementTests
             Outcome(RoundEnding.WentOut, 0, "Kh", "", "5s") with { Chops = [new Chop(1, 0, Combo("2s"), 20)] }, Stake, Rake));
         Assert.Throws<ArgumentException>(() => Settlement.Settle(
             Outcome(RoundEnding.WentOut, 0, "Kh", "", "2s 5s") with { Chops = [new Chop(1, 0, Combo("2s"), 10)] }, Stake, Rake));
-        Assert.Throws<ArgumentException>(() => Settlement.ChopPriceInCards(Combo("As")));
+        Assert.Throws<ArgumentException>(() => FoursOnlyRules.Rules.Prices.ChopPriceInCards(Combo("As")));
     }
 
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
     public void A_stake_is_at_least_one(long stake) =>
-        Assert.Throws<ArgumentOutOfRangeException>(() => Settlement.MaximumLoss(stake, 2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => FoursOnlyRules.Rules.MaximumLoss(stake, 2));
 
     [Fact]
     public void A_stake_is_small_enough_for_every_bill_to_stay_javascript_safe()
     {
         var largest = Platform.Core.Ledger.MoneyLimits.MaxAbsoluteAmount / (90 * 4);
-        Assert.Equal(90 * largest, Settlement.MaximumLoss(largest, 5));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Settlement.MaximumLoss(largest + 1, 5));
+        Assert.Equal(90 * largest, FoursOnlyRules.Rules.MaximumLoss(largest, 5));
+        Assert.Throws<ArgumentOutOfRangeException>(() => FoursOnlyRules.Rules.MaximumLoss(largest + 1, 5));
     }
 
     private static RoundOutcome Outcome(RoundEnding ending, int finisher, string last, params string[] hands) =>
@@ -177,8 +178,8 @@ public sealed class SettlementTests
 
     private static RoundOutcome Outcome(RoundEnding ending, int finisher, string last, int? declarer, string[] hands) =>
         new(ending, finisher, Combo(last), instantWin: null, declarer, gatekeeperSeat: null,
-            [.. hands.Select((cards, seat) => new SeatHand(seat, cards.Length == 0 ? CardSet.Empty : Cards(cards)))]);
+            [.. hands.Select((cards, seat) => new SeatHand(seat, cards.Length == 0 ? CardSet.Empty : Cards(cards)))], FoursOnlyRules.Rules);
 
     private static RoundOutcome WithGatekeeper(RoundOutcome outcome, int gatekeeper) =>
-        new(outcome.Ending, outcome.FinisherSeat, outcome.FinishingPlay, outcome.InstantWin, outcome.DeclarerSeat, gatekeeper, outcome.Hands);
+        new(outcome.Ending, outcome.FinisherSeat, outcome.FinishingPlay, outcome.InstantWin, outcome.DeclarerSeat, gatekeeper, outcome.Hands, outcome.Rules);
 }

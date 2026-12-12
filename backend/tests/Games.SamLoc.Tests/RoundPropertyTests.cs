@@ -1,3 +1,5 @@
+using Games.SamLoc.FoursOnly;
+
 namespace Games.SamLoc.Tests;
 
 /// <summary>
@@ -29,7 +31,7 @@ public sealed class RoundPropertyTests
             var deal = Deal.Shuffle(seats, new SeededShuffleSource(random.Next()), previous);
             Assert.True(previous is null || deal.FirstSeat == previous, context);
 
-            var start = Round.Start(deal);
+            var start = Round.Start(deal, FoursOnlyRules.Rules);
             var state = start.State;
             var transcript = new SamLocRoundTranscript(deal);
 
@@ -97,12 +99,12 @@ public sealed class RoundPropertyTests
                 else
                 {
                     var play = Combination.Classify(move.Cards) ?? throw new Xunit.Sdk.XunitException($"{context}: {move.Cards} was accepted");
-                    Assert.True(state.OnTable is null ? play.CanLead : play.Beats(state.OnTable), $"{context}: {play.Cards} was accepted on {state.OnTable?.Cards}");
+                    Assert.True(state.OnTable is null ? state.Rules.CanLead(play) : state.Rules.Beats(play, state.OnTable), $"{context}: {play.Cards} was accepted on {state.OnTable?.Cards}");
                     Assert.True(state.HandOf(seat).ContainsAll(move.Cards) && !pile.Overlaps(move.Cards), context);
                     pile = pile.Union(move.Cards);
 
                     // A chop is a four of a kind (or two) on twos, in a round nobody declared, owed by the seat that played them.
-                    var chopped = state.DeclarerSeat is null && state.OnTable is { } onTable && play.IsChopOf(onTable);
+                    var chopped = state.DeclarerSeat is null && state.OnTable is { } onTable && state.Rules.IsChopOf(play, onTable);
                     Assert.True(chopped == (result.Chop is not null), $"{context}: a chop that is not one, or one missed");
                     if (result.Chop is { } chop)
                     {
@@ -139,7 +141,7 @@ public sealed class RoundPropertyTests
             var bytes = transcript.Encode();
             var read = SamLocRoundTranscript.Decode(SamLocRoundTranscript.Format, bytes);
             Assert.True(read.Encode().AsSpan().SequenceEqual(bytes), context);
-            var replayed = read.Replay().Outcome ?? throw new Xunit.Sdk.XunitException($"{context}: the replay does not end the round");
+            var replayed = read.Replay(FoursOnlyRules.Rules).Outcome ?? throw new Xunit.Sdk.XunitException($"{context}: the replay does not end the round");
             Assert.True(
                 replayed.Ending == outcome.Ending && replayed.FinisherSeat == outcome.FinisherSeat && replayed.GatekeeperSeat == outcome.GatekeeperSeat
                 && replayed.Hands.SequenceEqual(outcome.Hands) && replayed.Chops.SequenceEqual(outcome.Chops),
@@ -208,12 +210,12 @@ public sealed class RoundPropertyTests
     // The money of the round: nothing created, nothing lost, nobody above the amount held at the deal.
     private static void AssertMoney(RoundOutcome outcome, int players, long stake, string context)
     {
-        var hold = Settlement.MaximumLoss(stake, players);
-        var settled = Settlement.Settle(outcome, stake, Settlement.DefaultRakeBasisPoints);
+        var hold = FoursOnlyRules.Rules.MaximumLoss(stake, players);
+        var settled = Settlement.Settle(outcome, stake, FoursOnlyRules.DefaultRakeBasisPoints);
         Assert.True(settled.Seats.Sum(s => s.Net) + settled.Rake == 0, context);
-        Assert.True(settled.Seats.All(s => s.OwedInCards <= Settlement.MaximumBillInCards(players) && s.Net >= -hold), context);
+        Assert.True(settled.Seats.All(s => s.OwedInCards <= FoursOnlyRules.Rules.Prices.MaximumBillInCards(players) && s.Net >= -hold), context);
         Assert.True(settled.Collected >= 0 && settled.Collected <= (players - 1) * hold, context);
-        Assert.True(settled.Rake >= 0 && settled.Rake <= Settlement.RakeOf(settled.Collected, Settlement.DefaultRakeBasisPoints), context);
+        Assert.True(settled.Rake >= 0 && settled.Rake <= Settlement.RakeOf(settled.Collected, FoursOnlyRules.DefaultRakeBasisPoints), context);
         Assert.True(settled.Seats.Length == players, context);
     }
 }

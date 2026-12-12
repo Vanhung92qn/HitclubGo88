@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Numerics;
+using Games.SamLoc.FoursOnly;
 
 namespace Games.SamLoc;
 
@@ -45,13 +46,13 @@ public sealed class HandAnalysis
         {
             var weakest = BitOperations.TrailingZeroCount(mask);
             sets[mask] = sets[mask & (mask - 1)].Union(CardSet.Of(_cards[weakest]));
-            if (Combination.Classify(sets[mask]) is not { } combination)
+            if (FoursOnlyRules.Rules.Classify(sets[mask]) is not { } combination)
             {
                 continue;
             }
 
             combinations.Add(combination);
-            if (combination.CanLead)
+            if (FoursOnlyRules.Rules.CanLead(combination))
             {
                 _leads[mask] = combination;
                 _byWeakest[weakest].Add(mask);
@@ -71,7 +72,7 @@ public sealed class HandAnalysis
 
     /// <summary>The plays that may go on <paramref name="onTable"/>: when the seat leads, everything that may lead.</summary>
     public IEnumerable<Combination> Legal(Combination? onTable) =>
-        onTable is null ? Combinations.Where(play => play.CanLead) : Combinations.Where(play => play.Beats(onTable));
+        onTable is null ? Combinations.Where(FoursOnlyRules.Rules.CanLead) : Combinations.Where(play => FoursOnlyRules.Rules.Beats(play, onTable));
 
     /// <summary>The fewest plays that empty what is left of the hand after <paramref name="play"/>, which must be cards of the hand.</summary>
     public int TurnsAfter(CardSet play)

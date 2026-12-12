@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Games.SamLoc.FoursOnly;
 using static Games.SamLoc.Tests.TestCards;
 using static Games.SamLoc.Tests.TestRounds;
 
@@ -31,7 +32,7 @@ public sealed class RoundTranscriptTests
         var read = SamLocRoundTranscript.Decode(SamLocRoundTranscript.Format, bytes);
         Assert.Equal(bytes, read.Encode());
         Assert.Equal(Played().Moves, read.Moves);
-        var outcome = read.Replay().Outcome!;
+        var outcome = read.Replay(FoursOnlyRules.Rules).Outcome!;
         Assert.Equal(RoundEnding.SamWon, outcome.Ending);
         Assert.Equal(0, outcome.DeclarerSeat);
     }
@@ -67,15 +68,15 @@ public sealed class RoundTranscriptTests
     {
         // The first play opens the play: nobody declared, so seat 1 leads and seat 0's play is out of turn.
         var refused = new SamLocRoundTranscript(TwoStraights).With(0, Play("3s 4c 5d 6h 7s"), byMachine: false);
-        Assert.Contains("Move 0, by seat 0, is refused by the rules: NotYourTurn", Assert.Throws<InvalidOperationException>(refused.Replay).Message, StringComparison.Ordinal);
+        Assert.Contains("Move 0, by seat 0, is refused by the rules: NotYourTurn", Assert.Throws<InvalidOperationException>(() => refused.Replay(FoursOnlyRules.Rules)).Message, StringComparison.Ordinal);
 
         // An answer after the play started.
         var late = new SamLocRoundTranscript(TwoStraights).With(1, Play("3h"), byMachine: false).With(0, Move.Declare, byMachine: false);
-        Assert.Contains("DeclaringOver", Assert.Throws<InvalidOperationException>(late.Replay).Message, StringComparison.Ordinal);
+        Assert.Contains("DeclaringOver", Assert.Throws<InvalidOperationException>(() => late.Replay(FoursOnlyRules.Rules)).Message, StringComparison.Ordinal);
 
         // Nobody declared: seat 1 leads, and the machine would lead its lowest card, not a straight.
         var notTheMachine = new SamLocRoundTranscript(TwoStraights).With(1, Play("3h 4s 5s 6s"), byMachine: true);
-        Assert.Throws<InvalidOperationException>(() => notTheMachine.Replay());
+        Assert.Throws<InvalidOperationException>(() => notTheMachine.Replay(FoursOnlyRules.Rules));
         Assert.Throws<ArgumentException>(() => new SamLocRoundTranscript(TwoStraights).With(0, Move.Declare, byMachine: true));
         Assert.Throws<ArgumentException>(() => new SamLocRoundTranscript(TwoStraights).With(3, Move.Pass, byMachine: false));
     }
@@ -85,6 +86,6 @@ public sealed class RoundTranscriptTests
     {
         var transcript = new SamLocRoundTranscript(TwoStraights);
         Assert.Equal(ImmutableArray<RecordedMove>.Empty, transcript.Moves);
-        Assert.Equal(RoundPhase.Declaring, transcript.Replay().Phase);
+        Assert.Equal(RoundPhase.Declaring, transcript.Replay(FoursOnlyRules.Rules).Phase);
     }
 }

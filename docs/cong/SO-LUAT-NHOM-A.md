@@ -32,7 +32,7 @@ Nhãn của từng khẳng định:
 | 202 | Kim Cương | **KHÁC** — máy khác (biểu tượng, bảng trả, cách đếm cặp) | Máy `Games.Slots/KimCuongAnyTwo/`; trọng số và cách đếm cặp chủ duyệt 2026-12-13 | Nối dây dưới mã chuẩn 2202 (§7) |
 | 206 | Trên Dưới | **KHỚP** | — | — |
 | 1 | Tiến Lên Đếm Lá | **KHÁC** — đếm lá như Sunwin, nhưng hàng phạt nặng (14 / 14 / 18), 11 loại ăn trắng cho mọi ván, chặt chồng dồn cho người chặt cuối | Bản `Games.TienLen/HeavyBombs/`; mức giữ 112 lá đã chứng minh | Nối dây (§7): mức giữ và quyết toán cùng một luật của bàn |
-| 2 | Sâm Lốc | **KHÁC** — có đôi thông; đôi 2 không bị chặt; không có hai tứ quý; heo và tứ quý còn trên tay tính khác | — (đang chờ duyệt plan và câu trả lời) | Bản mới của họ `SamLoc`, hai bước (§12.3); câu hỏi A6–A10 (§8) |
+| 2 | Sâm Lốc | **KHÁC** — có đôi thông; đôi 2 không bị chặt; không có hai tứ quý; heo và tứ quý còn trên tay tính khác | Bước 1: luật Sunwin tách thành bản `Games.SamLoc/FoursOnly/`, luật đi theo ván (§12.4) | Bước 2: bản `PairStraights`, chờ câu trả lời A6–A10 (§8) |
 | 4 | Mậu Binh | **KHÁC** — bảng thưởng chi của Go88 (6 / 4 / 8 / 16 / 10 / 20); bộ chấm chi riêng của client; sập và lủng tính theo "tổng số chi đã thua" | — | Bản mới của họ `MauBinh` (§13.2); câu hỏi A11, A12 (§8) |
 | 11 | Tiến Lên Miền Nam | **KHÁC** — đánh tới khi đủ hạng; tiền theo hạng, tính bằng bội số cược (đơn vị nửa cược); cóng bị loại ngay; 4 đôi thông không mở vòng | Bản `Games.TienLen/StakeMultiples/`; thuật toán thứ hai của họ: ván `RoundEnding.AllPlaced`, quyết toán `PlaceSettlement`; mức giữ 16 cược đã chứng minh | Nối dây (§7): ván đánh tiếp sau người về, khung bỏ lượt cho ghế cóng; một câu hỏi (§8) |
 
@@ -310,6 +310,17 @@ Ghi để lead cổng chia việc. Làn này không đụng GameHost, Api, sổ 
     này.
   - **Số chặt trên bàn** (khung lượt đánh): `TienLenSettlement.TransferInUnits(rules, chops, i)`, đổi ra tiền bằng
     `TienLenRules.AmountOf`. Không nhân với cược trực tiếp: một đơn vị là nửa cược.
+- **Sâm Lốc 2** (bước 1 đã tách bản Sunwin, §12.4; bước 2 thêm bản `PairStraights`):
+  - **Bản theo gid.** Bản ghi ván (`SamLocRoundTranscript`) không ghi bản luật, giống Tiến Lên. Bên phát lại phải chọn luật theo gid
+    (`Replay(rules)`). Hôm nay gid 2 cố định là `FoursOnlyRules` ở hai chỗ: `SamLocGame` (`SamLocRound.Dealt`, phế, `HoldFor`) và
+    `Platform.Admin/CardReplays.cs`. Bàn Go88 phải truyền bản của nó ở cả hai chỗ. Chọn sai bản thì phát lại báo "nước bị từ chối"
+    hoặc tính tiền theo bảng khác.
+  - **Não bot giữ `FoursOnly`.** `BaselineBrain`, `ExpertBrain`, `HandAnalysis`, `HumanPlay`, `SightSearch` gọi thẳng
+    `FoursOnlyRules`, và `SightSearch` có bảng đè riêng của Sunwin. **Chưa bàn `PairStraights` nào có bot cho tới khi nối dây.**
+    Bot ở bàn Go88 sẽ đánh nước luật Go88 từ chối (hai tứ quý), và bỏ sót đôi thông.
+  - **Mức giữ** của bàn Go88 lấy từ bảng giá của bản đó (`SamLocPrices.MaximumBillInCards`), chứng minh lại ở bước 2. Không dùng
+    45/60/75/90 của Sunwin.
+  - Dây `rfu` và dấu `lt` (§12.2) chờ câu trả lời A8, A9.
 - **FAQ từ xa**: nút trợ giúp của TX 100 và MD5 chỉ mở FAQ từ xa (`"taixiuBalance"`, `"taiXiuMD5"`, `"taiXiuSHA256"`,
   `"taiXiuMD5GuideCheck"`). Hồ sơ cấu hình không có mục `popupFAQRemoteConfig` tương ứng thì client báo "Không thể kết nối đến
   máy chủ. Xin Thử lại!" (`T641/CommonPrefabsManager.ts:1973-2008`). Cần nội dung FAQ, hoặc trỏ về ảnh tại chỗ.
@@ -363,9 +374,11 @@ Các game nhóm A còn lại, so theo từng đợt đã được lead duyệt:
     - Bước 1 xong 2026-12-12: tách luật Sunwin khỏi tầng họ thành bản `LightBombs`, không đổi hành vi.
     - Bước 2 xong 2026-12-13: `HeavyBombs` (gid 1), §10.
     - Bước 3 xong 2026-12-13: `StakeMultiples` (gid 11, Miền Nam), §11.
-  - Sâm 2: đã so, §12. Bản mới, chờ lead duyệt plan và chủ trả lời A6–A10.
-  - Mậu Binh 4: đã so, §13. Bản mới; câu A11, A12.
-  - Tiếp theo: Sâm bước 1 (lead duyệt plan 2026-12-13), rồi so Liêng 5.
+  - Sâm 2: đã so, §12. Bản mới, hai bước:
+    - Bước 1 xong 2026-12-13: tách luật Sunwin khỏi tầng họ thành bản `FoursOnly`, không đổi hành vi (§12.4).
+    - Bước 2 (`PairStraights`) chờ chủ trả lời A6–A10.
+  - Mậu Binh 4: đã so, §13. Bản mới; câu A11, A12. Plan mã gửi lead cổng sau Sâm.
+  - Tiếp theo: so Liêng 5.
 - **Đợt 3**, game nhà cái: Bầu Cua 14, Bầu Cua Bonus 97, Xóc Đĩa 9, Sicbo 12. Sicbo 12 phải kiểm trên CẢ HAI client, ghi "chờ
   chủ quyết".
 - **Đợt 4**: Thần Tài 204, Aviator 221, Lô Đề 1005, Keno 129873, Xì Dách 7994, Blackjack 10. Blackjack 10 phải kiểm trên cả
@@ -796,6 +809,67 @@ Tiến Lên, chia hai bước (plan gửi lead cổng, chờ duyệt):
 1. Tách luật Sunwin khỏi tầng họ thành một bản, không đổi hành vi. Luật của một ván (bảng chặt, bảng giá, mức giữ) đi theo ván, như
    `TienLenRules`. Chứng minh không đổi bằng một bản ghi vàng sinh TRƯỚC khi sửa mã.
 2. Bản Go88: đôi thông, bảng chặt của client, tiền theo các câu A6–A9; chứng minh lại mức giữ; test tính chất; đột biến ở chỗ tiền.
+
+Lead cổng duyệt plan 2026-12-13, kèm 6 điều kiện. Tên bản: `FoursOnly` (Sunwin), `PairStraights` (Go88). Bước 2 còn hai điều kiện:
+- test đối chứng: luật nhận MỌI nước client gợi ý;
+- chiều ngược lại: nước client cho bấm mà luật từ chối (vd. K-K-A-A-2-2 mở vòng nếu A10 = không) có `MoveRefusal` riêng, ánh xạ ra
+  mã lỗi như `FourPairStraightLead`.
+
+### 12.4 Bước 1 — luật Sunwin thành bản `FoursOnly` [MÃ]
+
+Xong 2026-12-13. Không đổi hành vi. Bước này đổi đường quyết toán Sâm của Sunwin, nên lead gộp và deploy riêng (điều kiện 6).
+
+Mã (`backend/src/Games.SamLoc/`):
+- `SamLocRules.cs` (mới):
+  - `SamLocRules`: lớp trừu tượng. Bảng nước đánh (`Classify`, `CanLead`, `Beats`, `IsChopOf`), `Prices`, `MaximumLoss`. Chỉ assembly
+    này tạo được một bản (`private protected`).
+  - `SamLocPrices`: các số theo lá (cóng, thối heo, chặt heo, về bằng 2, giữ cửa, Sâm, ăn trắng), giá chặt, và mức giữ GHI RA cho
+    2–5 người.
+- `FoursOnly/FoursOnlyRules.cs` (mới): hằng giá Sunwin, phế 200, công thức mức giữ 45/60/75/90. `CanLead`, `Beats`, `IsChopOf`
+  chuyển nguyên từ `Combination`.
+- `Combination.cs`: chỉ còn hình bộ (`Kind`, `LowValue`, `IsSingleTwo`, `IsPairOfTwos`, `Classify` của họ).
+- `Round.cs`: `Round.Start(deal, rules)`. `SamLocRoundState.Rules` và `RoundOutcome.Rules` mang luật tới hết ván. `Check` và
+  `TakePlay` hỏi luật của ván.
+- `Settlement.cs`: đọc số từ `outcome.Rules.Prices`. Chốt giữ ở `SeatSettlement` nhận bảng giá của ván.
+- `SamLocRoundTranscript.Replay(rules)`: byte bản ghi không đổi.
+- Não bot gọi thẳng `FoursOnlyRules` (điều kiện 4; nợ ở §7).
+- Host chỉ chọn bản: `SamLocGame` truyền `FoursOnlyRules.Rules` vào `SamLocRound.Dealt`; `Platform.Admin/CardReplays.cs` phát lại
+  gid 2 bằng `FoursOnlyRules`.
+
+Kiểm chứng:
+- **Bản ghi vàng** `FoursOnlyGoldenTests` (điều kiện 2):
+  - commit riêng `deae4d2e`, sinh từ mã của `c6367e98`, TRƯỚC mọi sửa mã của bước này;
+  - 2.400 ván, 600 cho mỗi số người 2–5; cứ ba ván có một ván chia nạp sẵn tứ quý hoặc hai tứ quý cho một ghế, heo hoặc đôi heo cho
+    ghế khác;
+  - mỗi ván ghi: chia bài, câu trả lời Báo Sâm và lời từ chối, mở vòng; ở mỗi lượt, nước máy đánh khi hết giờ và lời luật chấm cho
+    một lần bỏ lượt và một tập con ngẫu nhiên của tay; từng nước, lần chặt, sự kiện, trạng thái sau mỗi bước; kết cục, quyết toán,
+    mức giữ. Băm mỗi ván một dòng;
+  - sha256 `3e52b0fa429b128695bee1a87a8dedb30db5f4db8483bb6a0d72847e07bba895`, không đổi qua bước này;
+  - đủ các loại lead đòi: ăn trắng 57, báo Sâm thành 120, báo Sâm bị chặn 467, tứ quý chặt heo 236, hai tứ quý chặt đôi heo 36, về
+    bằng 2 32, báo 1 để lọt 483. Thêm: cóng 72, thối heo 136, nước hết giờ được đánh 8.273.
+- **Dây có tiền chặt** (điều kiện 3): CÓ, `703 fP.mX` = giá chặt × cược (`SamLocRound.cs:274`). Bộ mới
+  `SamLocChopAmountCorpusTests` (cùng commit `deae4d2e`):
+  - 1.500 ván qua `SamLocGame` thật; đọc mọi khung 703 từ BYTE ở cả JSON lẫn MessagePack;
+  - kỳ vọng tính độc lập từ ảnh luật ("Tứ Quý chém 2: Tính 10 lá" × số heo trên bàn × cược), không gọi hàm giá của luật;
+  - đếm được 552 lần chặt heo, 60 lần chặt đôi heo, 41 ván về bằng cú chặt (không có 703, tiền chỉ ở khung cuối ván). 571 số đọc
+    ở cả hai mã hoá = 612 − 41. Không khung 703 nào khác mang `mX`.
+- `Games.SamLoc.Tests` 213/213, cả trước (đo ở `deae4d2e`) lẫn sau.
+- Đột biến, đều ĐỎ:
+
+  | Mã | Đột biến | Chốt bắt |
+  |---|---|---|
+  | G1 | Cho hai tứ quý mở vòng | `FoursOnlyGoldenTests` |
+  | G2 | Hai tứ quý không còn chặt đôi heo | `FoursOnlyGoldenTests` |
+  | G3 | Thối heo 10 → 11 | `FoursOnlyGoldenTests` (dòng 1: băm `b0a4bf42b41d5063` → `ea3274f1776658f3`) |
+  | G4 | Mức giữ: người giữ cửa bị chặt hai heo thay vì ba | 8/11: `MaximumLossTests` 7 (60 → 50 …; chốt giữ ở `SeatSettlement` nổ: "Seat 0 owes 60 cards: above the maximum loss of 50 cards for 3 seats"), `FoursOnlyGoldenTests` |
+  | G5 | Giá chặt + 1 lá | `FoursOnlyGoldenTests`: chốt giá chặt của quyết toán nổ, "2♦ chopped costs 10 cards, not 11" |
+  | G5h | Như G5, đo ở dây | `SamLocChopAmountCorpusTests` (Expected 100000) |
+  | C1 | Tiền chặt trên dây chia đôi | `SamLocChopAmountCorpusTests` (Expected 100000) |
+  | C2 | Đổi khoá `mX` thành `mx`, chỉ ở MessagePack | `SamLocChopAmountCorpusTests` (Expected 100000, Actual null) |
+
+  Một bản duy nhất không phân biệt được "ván dùng luật của chính nó" với "ván dùng `FoursOnly`". Chốt đó đột biến ở bước 2, khi có
+  bản thứ hai. Đột biến đổi một số sang số bằng nó (vd. Sâm thắng trả `InstantWinCards` thay `SamCards`, cùng 20) không làm đỏ:
+  hành vi không đổi.
 
 Nợ nối dây (ghi vào §7 khi làm): não bot Sâm (`BaselineBrain`, `ExpertBrain`, `SightSearch`) đang gắn luật Sunwin; dây `rfu`, dấu `lt`.
 

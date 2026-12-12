@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Games.SamLoc.FoursOnly;
 using static Games.SamLoc.Tests.TestCards;
 using static Games.SamLoc.Tests.TestRounds;
 
@@ -6,7 +7,7 @@ namespace Games.SamLoc.Tests;
 
 /// <summary>
 /// The hold — what the server takes from each seat at the deal — must cover everything a seat can owe. Three proofs:
-/// the worst of every way to owe, settled for two to five seats, stays within <see cref="Settlement.MaximumBillInCards"/>
+/// the worst of every way to owe, settled for two to five seats, stays within <see cref="SamLocPrices.MaximumBillInCards"/>
 /// and reaches it; the bounds of two and five seats are reached by rounds the rules really play; and RoundPropertyTests
 /// settles ten thousand random rounds without one seat above it. The guard itself (SeatSettlement) stops anything above.
 /// </summary>
@@ -19,8 +20,8 @@ public sealed class MaximumLossTests
     [InlineData(5, 90)]
     public void The_hold_in_cards_for_each_number_of_seats(int players, int cards)
     {
-        Assert.Equal(cards, Settlement.MaximumBillInCards(players));
-        Assert.Equal(cards * 2_000L, Settlement.MaximumLoss(2_000, players));
+        Assert.Equal(cards, FoursOnlyRules.Rules.Prices.MaximumBillInCards(players));
+        Assert.Equal(cards * 2_000L, FoursOnlyRules.Rules.MaximumLoss(2_000, players));
     }
 
     [Theory]
@@ -47,7 +48,7 @@ public sealed class MaximumLossTests
             ["winner chopped"] = Owed(WentOut(players, loser: "3s", winnerChopped: ["2s", "2c", "2d"]), seat: 0),
         };
 
-        var bound = Settlement.MaximumBillInCards(players);
+        var bound = FoursOnlyRules.Rules.Prices.MaximumBillInCards(players);
         Assert.All(owed, pair => Assert.True(pair.Value <= bound, $"{players} seats, {pair.Key}: {pair.Value} cards above the hold of {bound}"));
         Assert.Equal(bound, owed.Values.Max());
         Assert.Equal(45, owed["never played"]);
@@ -62,9 +63,9 @@ public sealed class MaximumLossTests
         var state = Playing(DealOf(0, "3s 4c 5d 6h 7s 9s 10c Jd Qh Kc", "2s 2c 2d 3h 5c 7c 9d Jh Kh Ah"));
         state = state.After((0, "3s 4c 5d 6h 7s"), (1, Pass), (0, "9s 10c Jd Qh Kc"));
 
-        var settled = Settlement.Settle(state.Outcome!, 1_000, Settlement.DefaultRakeBasisPoints);
+        var settled = Settlement.Settle(state.Outcome!, 1_000, FoursOnlyRules.DefaultRakeBasisPoints);
         Assert.Equal(45, settled.Seats[1].OwedInCards);
-        Assert.Equal(-Settlement.MaximumLoss(1_000, 2), settled.Seats[1].Net);
+        Assert.Equal(-FoursOnlyRules.Rules.MaximumLoss(1_000, 2), settled.Seats[1].Net);
     }
 
     [Fact]
@@ -94,13 +95,13 @@ public sealed class MaximumLossTests
         var outcome = state.Outcome!;
         Assert.Equal(RoundEnding.GatekeeperPays, outcome.Ending);
         Assert.Equal(3, outcome.Chops.Length);
-        var settled = Settlement.Settle(outcome, 1_000, Settlement.DefaultRakeBasisPoints);
+        var settled = Settlement.Settle(outcome, 1_000, FoursOnlyRules.DefaultRakeBasisPoints);
         Assert.Equal(90, settled.Seats[0].OwedInCards);
-        Assert.Equal(-Settlement.MaximumLoss(1_000, 5), settled.Seats[0].Net);
+        Assert.Equal(-FoursOnlyRules.Rules.MaximumLoss(1_000, 5), settled.Seats[0].Net);
     }
 
     private static int Owed(RoundOutcome outcome, int seat) =>
-        Settlement.Settle(outcome, 1, Settlement.DefaultRakeBasisPoints).Seats.Single(s => s.Seat == seat).OwedInCards;
+        Settlement.Settle(outcome, 1, FoursOnlyRules.DefaultRakeBasisPoints).Seats.Single(s => s.Seat == seat).OwedInCards;
 
     // Seat 0 went out on the king of hearts; seat 1 is the loser asked about; any other seat holds one card.
     private static RoundOutcome WentOut(int players, string loser, string[]? chopped = null, string[]? winnerChopped = null)
@@ -110,7 +111,7 @@ public sealed class MaximumLossTests
             .. (chopped ?? []).Select(two => new Chop(0, 1, Combo(two), 10)),
             .. (winnerChopped ?? []).Select(two => new Chop(1, 0, Combo(two), 10)),
         ];
-        return new RoundOutcome(RoundEnding.WentOut, 0, Combo("Kh"), null, null, null, Hands(players, "", loser)) { Chops = chops };
+        return new RoundOutcome(RoundEnding.WentOut, 0, Combo("Kh"), null, null, null, Hands(players, "", loser), FoursOnlyRules.Rules) { Chops = chops };
     }
 
     // Seat 1 went out right after seat 0, the gatekeeper, let it; seat 0's twos were chopped by seat 2 (or seat 1).
@@ -118,19 +119,19 @@ public sealed class MaximumLossTests
     {
         var chopper = players > 2 ? 2 : 1;
         ImmutableArray<Chop> chops = [.. chopped.Select(two => new Chop(chopper, 0, Combo(two), 10))];
-        return new RoundOutcome(RoundEnding.GatekeeperPays, 1, Combo("Kh"), null, null, 0, Hands(players, "3s", "")) { Chops = chops };
+        return new RoundOutcome(RoundEnding.GatekeeperPays, 1, Combo("Kh"), null, null, 0, Hands(players, "3s", ""), FoursOnlyRules.Rules) { Chops = chops };
     }
 
     // Seat 0 went out on the two of hearts, its other twos chopped by seat 1.
     private static RoundOutcome WentOutOnTwo(int players, string[] chopped)
     {
         ImmutableArray<Chop> chops = [.. chopped.Select(two => new Chop(1, 0, Combo(two), 10))];
-        return new RoundOutcome(RoundEnding.WentOutOnTwo, 0, Combo("2h"), null, null, null, Hands(players, "", "3s")) { Chops = chops };
+        return new RoundOutcome(RoundEnding.WentOutOnTwo, 0, Combo("2h"), null, null, null, Hands(players, "", "3s"), FoursOnlyRules.Rules) { Chops = chops };
     }
 
     // Seat 0 declared and seat 1 blocked it.
     private static RoundOutcome SamBlocked(int players) =>
-        new(RoundEnding.SamBlocked, 1, Combo("Kh"), null, 0, null, Hands(players, "3s 4s", "5s"));
+        new(RoundEnding.SamBlocked, 1, Combo("Kh"), null, 0, null, Hands(players, "3s 4s", "5s"), FoursOnlyRules.Rules);
 
     // Seats 0 and 1 as given; every other seat one card of its own.
     private static ImmutableArray<SeatHand> Hands(int players, string seat0, string seat1)
