@@ -123,7 +123,7 @@ Các chỗ dưới đây là mã chết, hoặc chỉ chạy khi profile có kho
 - **`settings/project.json` `start-scene`**: chỉ đổi tạm sang scene Login (uuid `db3c677f-…`) để Preview mở thẳng màn đăng nhập.
   Trước khi build đã trả lại `"current"` bằng `git checkout`; không commit (lead cổng chốt 12/12).
 - **Lỗi editor GUI khi mở dự án**: 4 dòng "Failed to `new X()` under the hood" (`RutThe`, `RutNganH`, `LodeController`,
-  `LodeSTController`) và một dòng `'_id' of null`. Tài liệu bàn giao `_TAI_LIEU/ban_giao/05_DIEU_CON_MO.md` §6 đã ghi; build bằng
+  `LodeSTController`) và một dòng `'_id' of null`. Tài liệu bàn giao số 05 (điều còn mở, `_TAI_LIEU/ban_giao/` của repo client) §6 đã ghi; build bằng
   dòng lệnh không có các dòng này. Mỗi lần GUI biên dịch lại script (khi cửa sổ được focus) còn ghi thêm "Class already exists" /
   "Failed to new": đó là tiếng ồn của nạp nóng, không phải lỗi của mã.
 
@@ -170,7 +170,7 @@ Các chỗ dưới đây là mã chết, hoặc chỉ chạy khi profile có kho
   (`connectMaster` → `T236/gfNetworkParser.js:298`). Mở Bắn Cá sẽ không có máy chủ để nối. Lead cổng chốt 13/12: không chặn mốc 1,
   xử ở Pha 3.
 - **Nền của nhánh**: bản build này dựng trên `943b859c0`. Giao xong mới chuyển `portal/go88` lên `e50fabe2a` của đội dịch ngược
-  (commit này chỉ sửa một câu trong `_TAI_LIEU/00_DOC_TRUOC.md`, không chạm mã). Lead cổng đồng ý 13/12.
+  (commit này chỉ sửa một câu trong tài liệu bàn giao số 00 của repo client, không chạm mã). Lead cổng đồng ý 13/12.
 - **Trên Dưới, 3 vá** (lead cổng giao 13/12; nguồn [`HOP-DONG-TREN-DUOI.md`](HOP-DONG-TREN-DUOI.md) §4.2, §4.3, plan
   `THIET-KE-SOCKET-MINI.md` §3.4 ở thư mục này, hiện trên nhánh `portal/hitgo-stack`). Không vào bản build mốc 1; đi cùng lần build gộp kế, thử bằng Preview khi
   tới lượt. Dòng của `T088/CaoThapGame.ts` (CTG) là của `e50fabe2a` (mã giống `943b859c0`).
