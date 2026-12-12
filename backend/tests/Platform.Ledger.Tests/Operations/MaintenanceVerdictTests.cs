@@ -195,6 +195,46 @@ public sealed class MaintenanceVerdictTests
         Assert.Equal(-100_000_000, MaintenanceVerdict.GrowthPerDay([(Now, 5_000_000_000), (Now.AddDays(-1), 5_100_000_000)]));
     }
 
+    /// <summary>
+    /// The page "Tác vụ nền" (V560, §20): the oldest order of a task waiting past 15 minutes, the newest found lost within 24 h — a warning
+    /// each, named by its task; a paused schedule, a warning that replaces that task's staleness — and only that task's, and only its
+    /// staleness: a paused compaction that failed still says so.
+    /// </summary>
+    [Fact]
+    public void An_order_waiting_or_lost_and_a_paused_schedule_are_warnings_and_a_pause_tells_its_task_s_staleness_instead()
+    {
+        MaintenanceOrderAt At(string task, TimeSpan ago) => new(task, Now - ago);
+        IReadOnlyList<MaintenanceAlert> Of(MaintenanceOrders orders, MaintenanceFacts? facts = null) =>
+            MaintenanceVerdict.OfPage((facts ?? Calm()) with { Orders = orders });
+
+        Assert.Empty(Of(new([At("compaction", TimeSpan.FromMinutes(15))], [], [])));
+        var waiting = Assert.Single(Of(new([At("retention", TimeSpan.FromMinutes(3)), At("retention", TimeSpan.FromMinutes(15) + TimeSpan.FromSeconds(6))], [], [])));
+        Assert.Equal((AlertLevel.Warning, MaintenanceVerdict.OrderWaitingKind, "retention", 15.1), (waiting.Level, waiting.Kind, waiting.Subject, waiting.Amount));
+        Assert.Equal(["compaction", "retention"], Of(new([At("compaction", TimeSpan.FromHours(1)), At("retention", TimeSpan.FromHours(2))], [], [])).Select(a => a.Subject));
+
+        Assert.Empty(Of(new([], [At("compaction", TimeSpan.FromHours(24) + TimeSpan.FromMinutes(1))], [])));
+        var lost = Assert.Single(Of(new([], [At("compaction", TimeSpan.FromHours(20)), At("compaction", TimeSpan.FromHours(3))], [])));
+        Assert.Equal((AlertLevel.Warning, MaintenanceVerdict.OrderLostKind, "compaction", 3.0), (lost.Level, lost.Kind, lost.Subject, lost.Amount));
+
+        // Nothing run for days: the compaction's staleness is its pause's to tell, the retention's stays — every table of it.
+        var stale = Calm() with { Compaction = null, Retention = [] };
+        var compactionPaused = Of(new([], [], [At("compaction", TimeSpan.FromHours(50))]), stale);
+        Assert.DoesNotContain(compactionPaused, a => a.Kind == MaintenanceVerdict.CompactionStaleKind);
+        Assert.Equal(DataRetention.Families.Length, compactionPaused.Count(a => a.Kind == MaintenanceVerdict.RetentionStaleKind));
+        var paused = Assert.Single(compactionPaused, a => a.Kind == MaintenanceVerdict.TaskPausedKind);
+        Assert.Equal((AlertLevel.Warning, "compaction", 50.0), (paused.Level, paused.Subject, paused.Amount));
+        var retentionPaused = Of(new([], [], [At("retention", TimeSpan.FromMinutes(30))]), stale);
+        Assert.DoesNotContain(retentionPaused, a => a.Kind == MaintenanceVerdict.RetentionStaleKind);
+        Assert.Equal(
+            [(AlertLevel.Urgent, MaintenanceVerdict.CompactionStaleKind), (AlertLevel.Warning, MaintenanceVerdict.TaskPausedKind)],
+            retentionPaused.Select(a => (a.Level, a.Kind)));
+        // A pause hides the staleness alone: what the newest attempt said is still told.
+        var failed = Of(new([], [], [At("compaction", TimeSpan.FromHours(5))]), Calm() with { TellingAttempts = [Attempt(2, CompactionAttempts.Failed, why: "PostgresException 57014")] });
+        Assert.Equal([MaintenanceVerdict.CompactionFailedKind, MaintenanceVerdict.TaskPausedKind], failed.Select(a => a.Kind));
+
+        Assert.Equal((15.0, 24.0), (MaintenanceVerdict.Thresholds.OrderWaitingMinutes, MaintenanceVerdict.Thresholds.OrderLostHours));
+    }
+
     [Fact]
     public void The_most_urgent_come_first_whatever_they_are_about()
     {

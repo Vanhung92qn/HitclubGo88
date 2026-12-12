@@ -23,6 +23,10 @@ const FAMILY_NAMES: Record<string, string> = {
 const FAMILY_KEEPS: Record<string, string> = { chat_message: '7 ngày', live_round: '30 ngày', lode_sheet_fetch: '30 ngày', host_sample: '7 ngày' }
 const familyName = (family: string | null): string => (family ? FAMILY_NAMES[family] ?? family : '—')
 
+// The tasks of the page "Tác vụ nền" (§20, V560), as its URLs name them; the operations bot words them the same (OpsAlertWords).
+export const TASK_NAMES: Record<string, string> = { compaction: 'Nén sổ cái (P7b)', retention: 'Dọn dữ liệu' }
+const taskName = (task: string | null): string => (task ? TASK_NAMES[task] ?? task : '—')
+
 export function when(iso: string | null): string {
   return iso ? new Date(iso).toLocaleString('vi-VN', { hour12: false, timeZone: ZONE }) : '—'
 }
@@ -149,13 +153,20 @@ function alertWords(alert: api.MaintenanceAlert, view: api.MaintenanceView): str
       return `Không có lượt dọn "${familyName(alert.subject)}" thật nào trong ${decimal(t.retentionStaleHours)} giờ qua (lịch 05:15).`
     case 'db_growth':
       return `Cơ sở dữ liệu tăng ${gb(amount)} mỗi ngày (quá ${gb(t.dbGrowthWarningBytesPerDay)}/ngày).`
+    case 'order_waiting':
+      return `Lệnh "${taskName(alert.subject)}" ở trang Tác vụ nền đã chờ ${decimal(amount)} phút (quá ${decimal(t.orderWaitingMinutes)}): không worker nào nhận lệnh. Xem worker.`
+    case 'order_lost':
+      return `Lệnh "${taskName(alert.subject)}" ở trang Tác vụ nền mất worker giữa chừng (${decimal(amount)} giờ trước): xem log worker và lần chạy của tác vụ.`
+    case 'task_paused':
+      return `Lịch "${taskName(alert.subject)}" đang tạm dừng (${decimal(amount)} giờ): không chạy lượt theo lịch nào tới khi bấm Chạy tiếp ở trang Tác vụ nền.`
     default:
       return alert.words
   }
 }
 
-export function levelOf(alerts: api.MaintenanceAlert[], kinds?: string[]): Tone {
-  const mine = kinds ? alerts.filter((a) => kinds.includes(a.kind)) : alerts
+// task: the alerts of the page "Tác vụ nền" about that task count too (a pause, an order waiting or lost).
+export function levelOf(alerts: api.MaintenanceAlert[], kinds?: string[], task?: string): Tone {
+  const mine = kinds ? alerts.filter((a) => kinds.includes(a.kind) || (task !== undefined && TASK_KINDS.includes(a.kind) && a.subject === task)) : alerts
   if (mine.some((a) => a.level === 'urgent')) return 'urgent'
   return mine.length > 0 ? 'warning' : 'ok'
 }
@@ -164,6 +175,7 @@ const DISK_KINDS = ['disk', 'disk_raw', 'unmeasured', 'no_report', 'stale_report
 const COMPACTION_KINDS = ['compaction_stuck', 'compaction_died', 'compaction_stale', 'compaction_not_clean', 'compaction_refused', 'compaction_failed', 'compaction_partly']
 const RECONCILE_KINDS = ['reconcile_dirty', 'reconcile_failed', 'reconcile_stale']
 const RETENTION_KINDS = ['retention_failed', 'retention_stale']
+const TASK_KINDS = ['order_waiting', 'order_lost', 'task_paused']
 
 // True from the first frame after mounting: what a CSS transition grows from (a ring, a bar) starts at nothing.
 export function useShown(): boolean {
@@ -299,13 +311,13 @@ function Tiles({ view }: { view: api.MaintenanceView }) {
       </Tile>
       <Tile tone={levelOf(view.alerts, ['db_growth'])} icon="database" label="Cơ sở dữ liệu" value={gb(view.dbBytes)}
         sub={growth === null ? 'chưa đủ báo cáo để tính mức tăng' : growth >= 0 ? `+${gb(growth)} mỗi ngày` : `−${gb(-growth)} mỗi ngày`} />
-      <Tile tone={levelOf(view.alerts, COMPACTION_KINDS)} icon="layers" label="Nén sổ cái"
+      <Tile tone={levelOf(view.alerts, COMPACTION_KINDS, 'compaction')} icon="layers" label="Nén sổ cái"
         value={lastVerdict ? capital(lastVerdict.words.split(' — ')[0]) : '—'}
         sub={last ? `${ago(last.endedAt, view.now)} · ${took(last.tookMs)}` : 'chưa có lần nén nào được ghi'} />
       <Tile tone={levelOf(view.alerts, RECONCILE_KINDS)} icon="shield" label="Đối soát"
         value={r ? (r.failed ? 'Không chạy được' : r.clean ? 'Sạch' : `${r.violations} vi phạm`) : '—'}
         sub={r ? `${ago(r.ranAt, view.now)} · ${r.notices} thông báo` : 'chưa lần nào'} />
-      <Tile tone={levelOf(view.alerts, RETENTION_KINDS)} icon="broom" label="Dọn dữ liệu" value={`${passed}/${runs.length}`}
+      <Tile tone={levelOf(view.alerts, RETENTION_KINDS, 'retention')} icon="broom" label="Dọn dữ liệu" value={`${passed}/${runs.length}`}
         sub={newestPass ? `bảng xong · ${ago(newestPass, view.now)}` : 'chưa lượt nào'} />
     </div>
   )
@@ -402,7 +414,7 @@ function CompactionPanel({ view }: { view: api.MaintenanceView }) {
   const bars = [...view.attempts].reverse()
   const longest = Math.max(1, ...bars.map((a) => a.tookMs))
   return (
-    <Panel icon="layers" title="Nén sổ cái (P7b)" tone={levelOf(view.alerts, COMPACTION_KINDS)}
+    <Panel icon="layers" title="Nén sổ cái (P7b)" tone={levelOf(view.alerts, COMPACTION_KINDS, 'compaction')}
       aside={<span className={`mt-lock ${view.compactionLockHeld ? 'held' : ''}`}>{view.compactionLockHeld ? 'đang có phiên giữ' : 'không ai giữ'}</span>}>
       <dl className="mt-facts">
         <div><dt>Lần thật gần nhất</dt><dd>{last ? `${verdictOf(last).words} · ${ago(last.endedAt, view.now)}` : 'chưa lần nào'}</dd></div>
@@ -473,7 +485,7 @@ function NightsPanel({ view }: { view: api.MaintenanceView }) {
 
 function RetentionPanel({ view }: { view: api.MaintenanceView }) {
   return (
-    <Panel icon="broom" title="Dọn dữ liệu không tiền" tone={levelOf(view.alerts, RETENTION_KINDS)} aside={<>lịch 05:15</>}>
+    <Panel icon="broom" title="Dọn dữ liệu không tiền" tone={levelOf(view.alerts, RETENTION_KINDS, 'retention')} aside={<>lịch 05:15</>}>
       <ul className="mt-rets">
         {view.retentionFamilies.map((family) => {
           const run = view.retention.find((r) => r.family === family)

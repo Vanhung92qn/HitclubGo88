@@ -3,6 +3,69 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-12 — Trang tác vụ nền (B7, V560)
+
+- **Việc:** B7 của kế hoạch nâng vận hành (mục 4.1 + 2.4 bản lead casino; chủ "Làm tiếp" 12/12).
+  - Trang Hệ thống › **Tác vụ nền**: nén sổ cái (P7b) và dọn dữ liệu không tiền — chạy thử, chạy ngay, tạm dừng lịch, chạy tiếp lịch.
+  - Mỗi lần bấm là một lệnh có khoá chống trùng (mã yêu cầu của lần bấm) và một dòng audit với người lấy từ phiên. Worker nhận lệnh bằng
+    `SKIP LOCKED`, chạy qua đúng cửa của lệnh tay, mang tên `admin:<tên>`. Lệnh giữ 30 ngày.
+  - Thiết kế: `THIET-KE-VONG-DOI-DU-LIEU.md` §20.
+- **Tệp:**
+  - `Persistence/Sql/V560_background_tasks.sql` + migration `20261212100000_BackgroundTasks`: vai `background_task_admin`, bảng
+    `report.background_task` + `report.background_order`, hàm `report.admin_order_background` (`BGT01`), quyền;
+  - worker: `Maintenance/BackgroundTasks.cs` (tên, giới hạn, `BackgroundOutcomes`), `BackgroundTaskStore.cs`, `BackgroundOrderService.cs`
+    (`AddBackgroundTasks`), `Platform.Worker/Program.cs`; `CompactionService`, `RetentionService` (nói lịch, đọc trạng thái dừng, bỏ lượt);
+  - host admin: `Backoffice/BackgroundTaskAdmin.cs`, `AdminBackgroundTaskEndpoints.cs`; `MaintenanceAdmin` đọc lệnh chờ, lệnh mất, lịch
+    dừng; `MaintenanceVerdict` (`OfOrders`, `MaintenanceOrders`, ngưỡng `OrderWaitingMinutes` · `OrderLostHours`); `OpsAlertWords` (ba lời);
+  - trang: `BackgroundTasks.tsx` + `backgroundtasks.css` (mới, tiền tố `bt-`), `api.ts` (`getBackgroundTasks`, `orderBackground` qua
+    `guarded`), `App.tsx` (mục menu), `Maintenance.tsx` (ba cảnh báo);
+  - test: `BackgroundTaskTests` (mới, 14 bài), `BackgroundTaskEndpointTests` (mới, 2 bài), `StepUpEndpointTests`, `MaintenanceVerdictTests`,
+    `OpsAlertWordsTests`, `LiveMigrationTests` (V560 vào sáu danh sách);
+  - tài liệu: `THIET-KE-VONG-DOI-DU-LIEU.md` §20 (+ §19.6), `VAN-HANH.md`, `CLAUDE.md` dòng bảng thuật ngữ.
+- **Nghiệp vụ đổi:**
+  - Admin superadmin chạy nén / dọn từ trang (chạy ngay và tạm dừng hỏi mã TOTP — B6). Mọi admin xem được.
+  - Lịch đêm của hai tác vụ đọc trạng thái dừng trước mỗi lượt: đang dừng, hay không đọc được, thì bỏ lượt. Lượt đang chạy không bị dừng.
+  - Trang Bảo trì + bot B1: ba cảnh báo vàng mới (`order_waiting` > 15 phút, `order_lost` 24 giờ, `task_paused`). `task_paused` thay
+    "lâu không chạy" của đúng tác vụ đó (nén: khẩn ⇒ chú ý).
+  - Không chạm tiền, không chạm game: lượt theo lệnh là đúng lượt của lệnh tay.
+- **Khác kế hoạch:**
+  - tạm dừng = tạm dừng lịch, không có "dừng ngay" lượt đang chạy (đúng §2.4 của bản casino);
+  - hỏi mã chỉ ở Chạy ngay và Tạm dừng; Chạy thử và Chạy tiếp không hỏi;
+  - "lịch sử 30 ngày" là lịch sử lệnh; lịch sử lượt chạy vẫn ở `compaction_attempt` / `retention_run`, không thêm bảng;
+  - "báo hỏng qua kênh B1" = cảnh báo sẵn có của tác vụ + ba cảnh báo mới, không thêm luồng báo riêng;
+  - ra lệnh chỉ superadmin; không có đường đọc một lệnh theo id (trang đọc lại cả trang mỗi 2,5 giây khi có lệnh chờ hay đang chạy, còn lại mỗi 15 giây).
+- **Kiểm bằng hiện vật** (pg-test cổng 55433, `PLATFORM_REQUIRE_DATABASE=1`, mọi lần `skipped: 0`; chi tiết ở §20.9):
+  - `BackgroundTaskTests` 14/14: hàm của trang (chống trùng, `BGT01`, gộp, dừng/chạy tiếp, ghi chú), quyền ba vai, nhận `SKIP LOCKED` (hai
+    worker đua), hết hạn / mất / kết thúc / xoá, chạy qua cửa thật của nén và dọn, khoá bị giữ, worker tắt giữa lượt, lịch dừng rồi chạy
+    tiếp (cả hai tác vụ, đồng hồ giả), lịch không đọc được trạng thái dừng.
+  - `BackgroundTaskEndpointTests` 2/2 trên host admin thật (`AdminOverDatabase`, đăng nhập TOTP thật): hỏi mã đúng hai nút, mọi lời từ
+    chối đúng tên trước khi ghi gì, audit đúng người.
+  - Đột biến (build `--no-incremental`, khôi phục bằng ghi tệp mới, `cmp` từng byte với bản trước đột biến): 9 lần, 9 đỏ đúng bài:
+    - `SKIP LOCKED` ⇒ `FOR UPDATE`: bài nhận lệnh chờ khoá, huỷ sau 5 s (`57014`);
+    - bỏ kiểm `BGT01` trong hàm: mã của lệnh khác trả `Replayed` thay `Conflict`;
+    - hỏi mã chỉ ở Chạy ngay: Tạm dừng qua không mã — đỏ ở bài endpoint và bài danh mục hỏi mã của B6;
+    - lịch dọn bỏ qua trạng thái dừng: 4 dòng chat bị xoá trong lúc dừng (mong 0);
+    - lịch nén coi "không đọc được" là "không dừng": có lượt chạy (mong 0);
+    - bỏ kiểm khoá trong câu đánh dấu mất: lệnh của tác vụ còn giữ khoá bị đánh dấu mất (`[2, 3]` thay `[3]`);
+    - dừng không che "lâu không chạy": `compaction_stale` còn trong danh sách;
+    - kết thúc được lệnh đã hết hạn: CHECK `ck_background_order_claimed` của DB chặn (`23514`) — lớp thứ hai;
+    - kết thúc được lệnh đã kết thúc: `FinishAsync` trả `true` (mong `false`).
+  - Lượt cuối, trên build mới từ mã đã khôi phục: cả solution `Platform.slnx` build `--no-incremental` 0 cảnh báo 0 lỗi;
+    `Platform.Architecture.Tests` 83/83; `BackgroundTaskTests` + `MaintenanceVerdictTests` + `OpsAlertWordsTests` + `OpsAlertPolicyTests` +
+    `LiveMigrationTests` 82/82; `Platform.Admin.Tests` 47/47; `BackofficeSchemaTests` + `BackofficeAuthTests` 151/151;
+    `OpsAlertServiceTests` + `OpsAlertAdminTests` 11/11 (worker đọc lệnh mới bằng `platform_app`); SPA `npm run build` OK.
+  - Chưa chạy trình duyệt thật cho trang mới (chủ tự thử theo `VAN-HANH.md` mục "Trang tác vụ nền").
+- **Cạm bẫy:**
+  - Npgsql: `ExecuteScalar` của `timestamptz` trả `DateTime`, ép sang `DateTimeOffset` ném `InvalidCastException` — lỗi thật ở trang, bài
+    DB bắt được (7/14 đỏ lần đầu). Đọc bằng `reader.GetFieldValue<DateTimeOffset>`.
+  - Trong lớp con của `TimeProvider`, `System` là thuộc tính `TimeProvider.System`: `System.Threading.Channels…` không biên dịch. Dùng
+    `using`.
+  - Namespace bài `…Tests.Compaction` / `…Tests.Retention` che thành viên enum của `using static`: dùng hằng của lớp bài.
+  - Bước lịch trong bài: đồng hồ giả báo mỗi lần lịch tạo hẹn giờ (`CreateTimer`), bài chờ tín hiệu đó rồi mới tua — không đoán bằng
+    `Task.Delay`.
+  - Phép đột biến "kết thúc lệnh đã hết hạn" đỏ vì CHECK của DB chứ không vì điều kiện `WHERE`: thêm một phép (lệnh đã kết thúc) để
+    chứng minh chính điều kiện đó kêu.
+
 ## 2026-12-12 — Nhập lại TOTP cho thao tác nguy hiểm (B6, V559)
 
 - **Việc:** B6 của kế hoạch nâng vận hành (chủ "Làm tiếp" 12/12, sau khi B5 lên prod).

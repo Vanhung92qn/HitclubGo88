@@ -78,6 +78,15 @@ public sealed class OpsAlertWordsTests
             "Cơ sở dữ liệu tăng 1,25 GB mỗi ngày (quá 0,5 GB/ngày).",
             OpsAlertWords.Of(OpsAlertPolicy.MaintenanceSource, new("warning", MaintenanceVerdict.DbGrowthKind, null, null, 1_250_000_000, "x"), Context));
         Assert.Equal(
+            "Lệnh \"Dọn dữ liệu\" ở trang Tác vụ nền đã chờ 15,1 phút (quá 15): không worker nào nhận lệnh. Xem worker.",
+            OpsAlertWords.Of(OpsAlertPolicy.MaintenanceSource, new("warning", MaintenanceVerdict.OrderWaitingKind, "retention", null, 15.1, "x"), Context));
+        Assert.Equal(
+            "Lệnh \"Nén sổ cái (P7b)\" ở trang Tác vụ nền mất worker giữa chừng (3 giờ trước): xem log worker và lần chạy của tác vụ.",
+            OpsAlertWords.Of(OpsAlertPolicy.MaintenanceSource, new("warning", MaintenanceVerdict.OrderLostKind, "compaction", null, 3, "x"), Context));
+        Assert.Equal(
+            "Lịch \"Nén sổ cái (P7b)\" đang tạm dừng (50 giờ): không chạy lượt theo lịch nào tới khi bấm Chạy tiếp ở trang Tác vụ nền.",
+            OpsAlertWords.Of(OpsAlertPolicy.MaintenanceSource, new("warning", MaintenanceVerdict.TaskPausedKind, "compaction", null, 50, "x"), Context));
+        Assert.Equal(
             "RAM chỉ còn trống 4,6 % (ngưỡng 10 % · 5 %).",
             OpsAlertWords.Of(OpsAlertPolicy.ServerSource, new("urgent", ServerVerdict.MemoryLowKind, null, 4.56, null, "x"), Context));
         Assert.Equal(

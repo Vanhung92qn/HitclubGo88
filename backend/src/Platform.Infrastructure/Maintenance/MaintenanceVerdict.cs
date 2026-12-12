@@ -32,7 +32,21 @@ public sealed record MaintenanceFacts(
     IReadOnlyList<MaintenanceRetention> Retention,
     long? DbGrowthPerDay,
     IReadOnlyList<MaintenanceAttempt>? TellingAttempts = null,
-    bool? CompactionLockHeld = null);
+    bool? CompactionLockHeld = null,
+    MaintenanceOrders? Orders = null);
+
+/// <summary>
+/// The page "Tác vụ nền" as the maintenance judges it (V560, §20): the orders waiting (when ordered), the orders found lost within
+/// <see cref="MaintenanceVerdict.OrderLostShown"/> (when found so), and the tasks whose schedule the admin paused (since when). A task is
+/// named as the page's URL names it: compaction, retention.
+/// </summary>
+public sealed record MaintenanceOrders(
+    IReadOnlyList<MaintenanceOrderAt> Waiting,
+    IReadOnlyList<MaintenanceOrderAt> Lost,
+    IReadOnlyList<MaintenanceOrderAt> Paused);
+
+/// <summary>One order or pause of a task, and the instant the maintenance judges it by.</summary>
+public sealed record MaintenanceOrderAt(string Task, DateTimeOffset At);
 
 /// <summary>The newest host report: when, what it measured, and whether the labelled containers could be listed.</summary>
 public sealed record MaintenanceHost(DateTimeOffset CheckedAt, HostDisk? Disk, HostDocker? Docker, bool ContainersListed = true);
@@ -68,7 +82,9 @@ public sealed record MaintenanceThresholds(
     double RetentionStaleHours,
     long DbGrowthWarningBytesPerDay,
     double GrowthLeastHours,
-    double CompactionDeadAfterMinutes);
+    double CompactionDeadAfterMinutes,
+    double OrderWaitingMinutes,
+    double OrderLostHours);
 
 /// <summary>
 /// The thresholds of the maintenance (docs/THIET-KE-VONG-DOI-DU-LIEU.md §7.7) — in one place, for the worker's <c>host-report</c> (what it
@@ -197,6 +213,15 @@ public static class MaintenanceVerdict
     /// <summary>No pass of a retention table within this: the 05:15 schedule did not run.</summary>
     public static readonly TimeSpan RetentionStale = TimeSpan.FromHours(26);
 
+    /// <summary>
+    /// An order of the page "Tác vụ nền" waiting longer than this: no worker takes the orders — a worker that does expires one at
+    /// <see cref="BackgroundTasks.WaitLimit"/> (§20).
+    /// </summary>
+    public static readonly TimeSpan OrderWaitingStale = TimeSpan.FromMinutes(15);
+
+    /// <summary>An order found lost (its worker went away mid-run) is told for this long.</summary>
+    public static readonly TimeSpan OrderLostShown = TimeSpan.FromHours(24);
+
     /// <summary>The database growing faster than this a day is worth a look (§7.7).</summary>
     public const long DbGrowthWarningBytesPerDay = 500_000_000;
 
@@ -224,11 +249,15 @@ public static class MaintenanceVerdict
     public const string RetentionFailedKind = "retention_failed";
     public const string RetentionStaleKind = "retention_stale";
     public const string DbGrowthKind = "db_growth";
+    public const string OrderWaitingKind = "order_waiting";
+    public const string OrderLostKind = "order_lost";
+    public const string TaskPausedKind = "task_paused";
 
     /// <summary>The thresholds above, as a page is handed them.</summary>
     public static MaintenanceThresholds Thresholds { get; } = new(
         DiskWarningPercent, DiskUrgentPercent, DiskRawUrgentPercent, ReportStale.TotalHours, CompactionStuck.TotalHours, CompactionStale.TotalHours,
-        ReconcileStale.TotalMinutes, RetentionStale.TotalHours, DbGrowthWarningBytesPerDay, GrowthLeast.TotalHours, CompactionDeadAfter.TotalMinutes);
+        ReconcileStale.TotalMinutes, RetentionStale.TotalHours, DbGrowthWarningBytesPerDay, GrowthLeast.TotalHours, CompactionDeadAfter.TotalMinutes,
+        OrderWaitingStale.TotalMinutes, OrderLostShown.TotalHours);
 
     /// <summary>
     /// The compaction (docs/THIET-KE-VONG-DOI-DU-LIEU.md §14), judged by its attempts (V514) that tell of it: real ones (a dry run is shown,
@@ -340,7 +369,8 @@ public static class MaintenanceVerdict
     /// What the page warns of, the most urgent first: the newest host report missing or older than <see cref="ReportStale"/> (and what its
     /// numbers say: <see cref="OfHost"/>); the compaction as its attempts and its newest run tell (<see cref="OfCompaction"/>); the
     /// reconciliation failed, not clean, or not run within 15 minutes; a retention table failed or not passed within a day; the database
-    /// growing past 500 MB a day.
+    /// growing past 500 MB a day; and of the page "Tác vụ nền" (§20, <see cref="OfOrders"/>): an order waiting past
+    /// <see cref="OrderWaitingStale"/>, one found lost within <see cref="OrderLostShown"/>, a task paused — whose staleness it then tells instead.
     /// </summary>
     public static IReadOnlyList<MaintenanceAlert> OfPage(MaintenanceFacts facts)
     {
@@ -418,7 +448,54 @@ public static class MaintenanceVerdict
                 string.Create(CultureInfo.InvariantCulture, $"the database grows {growth / 1e9:0.00} GB a day (a warning above {DbGrowthWarningBytesPerDay / 1e9:0.0} GB)"), Amount: growth));
         }
 
+        if (facts.Orders is { } orders)
+        {
+            OfOrders(orders, now, alerts);
+        }
+
         // The most urgent first; within a level, in the order above (OrderBy is stable).
         return [.. alerts.OrderByDescending(a => a.Level)];
+    }
+
+    /// <summary>
+    /// The page "Tác vụ nền" (§20): the oldest order of a task waiting past <see cref="OrderWaitingStale"/> — no worker takes the orders —
+    /// and the newest found lost within <see cref="OrderLostShown"/>, a warning each; a task the admin paused, a warning that replaces its
+    /// staleness — a paused schedule runs nothing, and says so once instead of urgently every two hours (its failures are still told).
+    /// </summary>
+    private static void OfOrders(MaintenanceOrders orders, DateTimeOffset now, List<MaintenanceAlert> alerts)
+    {
+        foreach (var waiting in orders.Waiting.GroupBy(o => o.Task, StringComparer.Ordinal).Select(g => g.MinBy(o => o.At)!))
+        {
+            if (now - waiting.At > OrderWaitingStale)
+            {
+                var minutes = Math.Round((now - waiting.At).TotalMinutes, 1);
+                alerts.Add(new MaintenanceAlert(AlertLevel.Warning, OrderWaitingKind,
+                    string.Create(CultureInfo.InvariantCulture, $"an order of the {waiting.Task} has waited {minutes} minutes (more than {OrderWaitingStale.TotalMinutes}): no worker takes the orders"),
+                    Subject: waiting.Task, Amount: minutes));
+            }
+        }
+
+        foreach (var lost in orders.Lost.GroupBy(o => o.Task, StringComparer.Ordinal).Select(g => g.MaxBy(o => o.At)!))
+        {
+            if (now - lost.At <= OrderLostShown)
+            {
+                var hours = Math.Round(Math.Max(0, (now - lost.At).TotalHours), 1);
+                alerts.Add(new MaintenanceAlert(AlertLevel.Warning, OrderLostKind,
+                    string.Create(CultureInfo.InvariantCulture, $"an order of the {lost.Task} was lost {hours} h ago: its worker went away mid-run"),
+                    Subject: lost.Task, Amount: hours));
+            }
+        }
+
+        foreach (var paused in orders.Paused)
+        {
+            var hours = Math.Round(Math.Max(0, (now - paused.At).TotalHours), 1);
+            alerts.Add(new MaintenanceAlert(AlertLevel.Warning, TaskPausedKind,
+                string.Create(CultureInfo.InvariantCulture, $"the {paused.Task} schedule has been paused for {hours} h: it runs nothing until resumed"),
+                Subject: paused.Task, Amount: hours));
+            var stale = BackgroundTasks.TryParseTask(paused.Task, out var task)
+                ? task == BackgroundTask.Compaction ? CompactionStaleKind : RetentionStaleKind
+                : null;
+            alerts.RemoveAll(a => a.Kind == stale);
+        }
     }
 }

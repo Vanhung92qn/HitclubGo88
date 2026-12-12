@@ -31,6 +31,13 @@ public static class OpsAlertWords
         ["host_sample"] = "Số đo máy chủ",
     };
 
+    // The tasks of the page "Tác vụ nền" (Maintenance.tsx TASK_NAMES).
+    private static readonly Dictionary<string, string> TaskNames = new(StringComparer.Ordinal)
+    {
+        ["compaction"] = "Nén sổ cái (P7b)",
+        ["retention"] = "Dọn dữ liệu",
+    };
+
     /// <summary>Every kind the words know, by source: a kind the verdicts gain is caught by a test before it is told in English.</summary>
     public static IReadOnlyDictionary<string, IReadOnlySet<string>> Known { get; } = new Dictionary<string, IReadOnlySet<string>>
     {
@@ -41,7 +48,8 @@ public static class OpsAlertWords
             MaintenanceVerdict.CompactionStaleKind, MaintenanceVerdict.CompactionNotCleanKind, MaintenanceVerdict.CompactionRefusedKind,
             MaintenanceVerdict.CompactionFailedKind, MaintenanceVerdict.CompactionPartlyKind, MaintenanceVerdict.ReconcileDirtyKind,
             MaintenanceVerdict.ReconcileFailedKind, MaintenanceVerdict.ReconcileStaleKind, MaintenanceVerdict.RetentionFailedKind,
-            MaintenanceVerdict.RetentionStaleKind, MaintenanceVerdict.DbGrowthKind,
+            MaintenanceVerdict.RetentionStaleKind, MaintenanceVerdict.DbGrowthKind, MaintenanceVerdict.OrderWaitingKind,
+            MaintenanceVerdict.OrderLostKind, MaintenanceVerdict.TaskPausedKind,
         },
         [OpsAlertPolicy.ServerSource] = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -106,6 +114,12 @@ public static class OpsAlertWords
             MaintenanceVerdict.RetentionStaleKind =>
                 $"Không có lượt dọn \"{FamilyName(alert.Subject)}\" thật nào trong {Number(MaintenanceVerdict.RetentionStale.TotalHours)} giờ qua (lịch 05:15).",
             MaintenanceVerdict.DbGrowthKind => $"Cơ sở dữ liệu tăng {Gb(amount)} mỗi ngày (quá {Gb(MaintenanceVerdict.DbGrowthWarningBytesPerDay)}/ngày).",
+            MaintenanceVerdict.OrderWaitingKind =>
+                $"Lệnh \"{TaskName(alert.Subject)}\" ở trang Tác vụ nền đã chờ {Number(amount)} phút (quá {Number(MaintenanceVerdict.OrderWaitingStale.TotalMinutes)}): không worker nào nhận lệnh. Xem worker.",
+            MaintenanceVerdict.OrderLostKind =>
+                $"Lệnh \"{TaskName(alert.Subject)}\" ở trang Tác vụ nền mất worker giữa chừng ({Number(amount)} giờ trước): xem log worker và lần chạy của tác vụ.",
+            MaintenanceVerdict.TaskPausedKind =>
+                $"Lịch \"{TaskName(alert.Subject)}\" đang tạm dừng ({Number(amount)} giờ): không chạy lượt theo lịch nào tới khi bấm Chạy tiếp ở trang Tác vụ nền.",
             _ => alert.Words,
         };
     }
@@ -223,6 +237,9 @@ public static class OpsAlertWords
 
     private static string FamilyName(string? family) =>
         family is null ? "—" : FamilyNames.TryGetValue(family, out var name) ? name : family;
+
+    private static string TaskName(string? task) =>
+        task is null ? "—" : TaskNames.TryGetValue(task, out var name) ? name : task;
 
     // What each running piece is, in a few words (Server.tsx SERVICES): the containers' names say it only to an engineer.
     private static readonly (string[] Prefixes, string Name)[] Services =

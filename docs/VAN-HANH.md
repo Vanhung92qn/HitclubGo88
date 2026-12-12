@@ -2851,6 +2851,8 @@ Thiết kế: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §5.3, §6.1. Hạn do chủ c
 - **Đọc lại:** mỗi lượt một dòng mỗi bảng trong `report.retention_run` (dry-run hay không, mốc, số dòng, số lô, ai chạy, lỗi gì):
   `SELECT * FROM report.retention_run ORDER BY id DESC LIMIT 6;`
 - **Tắt:** đặt lại `false` (hoặc bỏ dòng) và tạo lại worker. Lệnh tay vẫn chạy được.
+- **Từ trang admin (B7, V560):** Hệ thống › **Tác vụ nền** › Dọn dữ liệu — chạy thử, chạy ngay (hỏi mã), tạm dừng lịch (hỏi mã), chạy
+  tiếp lịch. Tạm dừng chỉ dừng lịch, không đổi `DATA_RETENTION_SCHEDULE_ENABLED`. Mục "Trang tác vụ nền" (sau mục Log qua deploy).
 - **Chỗ trống:** `DELETE` không trả chỗ cho hệ điều hành; autovacuum đánh dấu để bảng dùng lại.
 
 ### Bảo trì định kỳ của VPS (`maintenance.sh`, V512, làn vòng đời dữ liệu 2026-11-26)
@@ -2913,6 +2915,8 @@ Thiết kế: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §7.7, §12 bước 14. Lead d
   - vàng: ổ trừ cache > 70 % · một nhóm không đo được · lần nén thật gần nhất **xong một phần** vì họ bàn bài dừng · lượt dọn một bảng hỏng,
     hay không có lượt thật nào trong 26 giờ · DB tăng > 500 MB/ngày (báo cáo mới nhất so với báo cáo **gần nhất** cách nó ít nhất 20 giờ —
     khoảng một ngày, để một đêm tăng vọt không bị chia đều cho hai tuần).
+  - vàng, từ B7 (V560): lệnh ở trang Tác vụ nền chờ quá 15 phút · lệnh mất worker giữa chừng (24 giờ) · lịch tác vụ đang tạm dừng — cảnh
+    báo này thay "lâu không chạy" (nén im 26 h, dọn không có lượt thật trong 26 h) của đúng tác vụ đó.
   - **Nén P7b** (V514, `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §14): mỗi lần nén — lịch hay tay, kể cả đêm không có gì để nén, lần bị từ chối,
     lần hỏng — ghi một dòng `report.compaction_attempt`. Trang xét lần **thật** không bị từ chối vì khoá (lần chạy thử và lần bị từ chối vì
     một lượt khác đang giữ khoá chỉ được liệt kê). Đỏ:
@@ -3227,6 +3231,38 @@ cũ mất theo. `deploy/scripts/platform-logs.py` giữ lại các log đó:
    - Cron báo không thấy tệp script cho tới lần deploy sau.
    - Tệp lưu trữ còn nguyên, đọc được bằng `zcat`.
 
+### Trang tác vụ nền (B7, V560, 2026-12-12 — `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §20)
+
+Hệ thống › **Tác vụ nền**: nén sổ cái (P7b) và dọn dữ liệu không tiền, mỗi tác vụ một thẻ với bốn nút. Thay cho việc SSH vào gõ lệnh
+worker; lệnh tay (`ledger-compact`, `data-retention`) vẫn chạy được như cũ.
+
+1. **Chạy thử** (không hỏi mã) / **Chạy ngay** (hỏi mã 6 số — B6): lệnh vào hàng, worker nhận trong vòng 5 giây.
+   - Lượt chạy mang tên `admin:<tên đăng nhập>`, ghi ở bản ghi của tác vụ (`report.compaction_attempt`, `report.retention_run`) như lượt
+     của lịch. Thẻ hiện kết quả khi xong: `done` · `refused` · `planned` (chạy thử) · `busy` · `failed`…
+   - Đang có lượt khác giữ khoá (lịch, lệnh tay) ⇒ lệnh ghi đúng lời từ chối của tác vụ (`refused` + `lock_held`, `busy`). Bấm lại sau.
+   - Bấm nhiều lần khi lệnh còn chờ ⇒ gộp vào lệnh đang chờ, không chạy hai lần.
+   - Không worker nào nhận trong 10 phút ⇒ lệnh **hết hạn**. Worker chết giữa lượt ⇒ lệnh **mất** sau 2 phút (lô đã commit ở lại, trọn vẹn).
+     Worker tắt giữa lượt (deploy) ⇒ lệnh **hỏng** `Stopped: the worker shut down mid-run`. Cả ba trường hợp: bấm lại khi worker đã lên.
+2. **Tạm dừng lịch** (hỏi mã) / **Chạy tiếp lịch** (không hỏi mã): áp ngay.
+   - Lịch dừng thì lượt theo lịch tới giờ bị bỏ qua (log Warning `… the schedule is PAUSED on the page Tác vụ nền: this turn is skipped`).
+     Lượt đang chạy không bị dừng. Chạy ngay vẫn chạy khi lịch đang dừng.
+   - Trang Bảo trì và bot cảnh báo báo vàng `task_paused` ("Lịch … đang tạm dừng") **thay** cho cảnh báo "lâu không chạy" của tác vụ đó.
+     Chạy tiếp sau nhiều ngày ⇒ "lâu không chạy" quay lại tới lượt kế — hoặc bấm Chạy ngay.
+   - Worker không đọc được trạng thái dừng ⇒ bỏ qua lượt (đóng), log Error `… whether the schedule is paused could not be read`.
+3. **Ra lệnh:** chỉ superadmin. Mọi admin xem được trang. Mỗi lệnh một dòng audit `background.order` (người, hành động, ghi chú).
+4. **Cảnh báo mới** (trang Bảo trì + bot B1, đều vàng):
+   - `order_waiting` — lệnh chờ quá 15 phút: không worker nào nhận lệnh. Kiểm `docker ps` (worker) và log worker
+     (`Background orders: the pass failed …`);
+   - `order_lost` — lệnh mất worker giữa chừng (báo trong 24 giờ): xem log worker quanh giờ đó và lần chạy của tác vụ trên trang Bảo trì;
+   - `task_paused` — lịch đang tạm dừng (mục 2).
+   Lượt theo lệnh mà hỏng (nén từ chối, xong một phần, dọn hỏng một bảng…) báo bằng các cảnh báo sẵn có của tác vụ, như lượt của lịch.
+5. **Lịch sử:** lệnh giữ 30 ngày; trang hiện 200 lệnh mới nhất. Đọc tay (chỉ đọc):
+   `SELECT id, task, action, status, ordered_by, ordered_at, finished_at, outcome->>'outcome', error FROM report.background_order ORDER BY id DESC LIMIT 20;`
+
+Theo dõi (log worker): `Background order N: <tác vụ> <hành động> claimed, run as admin:<tên>`, `Background order N: done, its task says
+…`, `Background order N: the … run failed; the order ends failed`, `Background orders: N expired, waiting longer than …`, `Background
+order N: lost — its worker went away mid-run`, `Background order N: could not be ended in 3 tries …`.
+
 ## 18. Nén sổ cái (P7b) — giữ 30 ngày chi tiết
 
 Thiết kế: `docs/THIET-KE-P7B.md`. Mỗi lần chạy: (1) đối soát — sai một kiểm tra **về sổ** là **từ chối, không ghi gì** (kiểm tra về
@@ -3242,6 +3278,9 @@ Bằng tay (một dòng JSON ra stdout; `--dry-run` chỉ nói sẽ làm gì):
 docker exec platform-worker-1 dotnet Platform.Worker.dll ledger-compact --by <tên> --dry-run
 docker exec platform-worker-1 dotnet Platform.Worker.dll ledger-compact --by <tên>
 ```
+
+Từ trang admin (B7, V560): Hệ thống › **Tác vụ nền** › Nén sổ cái — Chạy thử, Chạy ngay (hỏi mã), Tạm dừng lịch (hỏi mã), Chạy tiếp lịch.
+Lượt mang tên `admin:<tên>`, đi đúng cửa của lệnh tay; mục "Trang tác vụ nền" ở trên.
 
 - Dòng JSON: `outcome` (`done` · `done, NOT clean` · `done PARTLY` · `done, card tables FAILED` · `refused` · `planned`), `orphan_escrows_swept`,
   `abandoned` (lượt mở sót từ lần chạy đã chết, lượt này đánh dấu bỏ dở trước mọi việc — V557), `supplemented` (ngày đã kết

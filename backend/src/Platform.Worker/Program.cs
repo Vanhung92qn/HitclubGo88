@@ -112,6 +112,9 @@ builder.Services.AddLedgerCompaction(builder.Configuration);
 
 // The daily data retention at 05:15 business time (docs/THIET-KE-VONG-DOI-DU-LIEU.md §6.1, V504): OFF unless Retention:ScheduleEnabled.
 builder.Services.AddDataRetention(builder.Configuration);
+// The admin's page "Tác vụ nền" (docs/THIET-KE-VONG-DOI-DU-LIEU.md §20, V560): a dry run or a run now of the compaction or the retention,
+// ordered on the page, claimed here (FOR UPDATE SKIP LOCKED) and run through the task's own door, written as the admin who ordered it.
+builder.Services.AddBackgroundTasks();
 
 // The machine's samples (docs/THIET-KE-VONG-DOI-DU-LIEU.md §15, V515): the files deploy/scripts/host-sample.py leaves every minute in the
 // directory deploy/compose.yml mounts read-only, written to report.host_sample for the admin's page "Máy chủ". No directory: idle.

@@ -92,7 +92,8 @@ public sealed record MaintenanceView(
 
 /// <summary>
 /// The admin's page "Bảo trì" (step 15): read as backoffice_app — report.host_check (V512), report.reconcile_run (V212),
-/// report.retention_run, ledger.compaction_run (V513) and report.compaction_attempt (V514) — in one snapshot, every age told from the
+/// report.retention_run, ledger.compaction_run (V513), report.compaction_attempt (V514), report.background_order and
+/// report.background_task (V560) — in one snapshot, every age told from the
 /// database's own clock, as every row of these tables was stamped by it. A dry run — of the maintenance, of a retention pass, of the
 /// compaction — is shown, never judged: it neither restarts a clock nor hides a failure (the review of step 15). Whether a session holds
 /// the compaction's advisory lock is read from pg_locks BEFORE the snapshot: a run releases it only after its finish has committed, so a
@@ -251,6 +252,23 @@ public sealed class MaintenanceAdmin(NpgsqlDataSource dataSource)
                 reader.GetFieldValue<DateTimeOffset>(4), reader.GetString(5), reader.IsDBNull(6) ? null : reader.GetString(6)),
             cancellationToken).ConfigureAwait(false);
 
+        // The page "Tác vụ nền" (V560, §20): the orders waiting, those found lost within a day, the tasks paused.
+        var orders = await ReadAsync(
+            connection, transaction,
+            """
+            SELECT o.task, o.status, CASE WHEN o.status = 0 THEN o.ordered_at ELSE o.finished_at END
+              FROM report.background_order AS o
+             WHERE o.status = 0
+                OR (o.status = 5 AND o.finished_at > clock_timestamp() - $1)
+            UNION ALL
+            SELECT t.task, -1, t.paused_at
+              FROM report.background_task AS t
+             WHERE t.paused_at IS NOT NULL
+            """,
+            command => command.Parameters.Add(new NpgsqlParameter<TimeSpan> { TypedValue = MaintenanceVerdict.OrderLostShown }),
+            reader => (Status: reader.GetInt16(1), At: new MaintenanceOrderAt(BackgroundTasks.NameOf((BackgroundTask)reader.GetInt16(0)), reader.GetFieldValue<DateTimeOffset>(2))),
+            cancellationToken).ConfigureAwait(false);
+
         await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
 
         var host = night;
@@ -263,7 +281,11 @@ public sealed class MaintenanceAdmin(NpgsqlDataSource dataSource)
             [.. retention.Select(r => new MaintenanceRetention(r.Family, r.StartedAt, r.Failed))],
             growth,
             [.. telling.Select(t => t.Judged)],
-            lockHeld));
+            lockHeld,
+            new MaintenanceOrders(
+                [.. orders.Where(o => o.Status == 0).Select(o => o.At)],
+                [.. orders.Where(o => o.Status == 5).Select(o => o.At)],
+                [.. orders.Where(o => o.Status == -1).Select(o => o.At)])));
         // Two decimals: 85.04 % is past 85, and reads so (the review of step 15).
         return new MaintenanceView(
             now, host, hosts, dbBytes, growth, compaction, attempts, telling.Count > 0 ? telling[0].Line : null, lockHeld, reconcile, retention,

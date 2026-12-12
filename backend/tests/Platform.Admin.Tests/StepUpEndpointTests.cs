@@ -53,7 +53,8 @@ public sealed class StepUpEndpointTests(PostgresFixture fixture)
         Assert.Equal(before, await StateAsync(db));
         Assert.Equal(["admin_user.create", "login.success"], await AuditActionsAsync(db));
 
-        // Their neighbours ask no code: the test message, the players' bot's switch, an adjustment under the line, a refusal, a small approval.
+        // Their neighbours ask no code: the test message, the players' bot's switch, an adjustment under the line, a refusal, a small approval,
+        // a dry run of a background task, a resume of its schedule (V560).
         await AnswersAsync(client, admin.Csrf, "/api/admin/ops-alerts/test", new { }, HttpStatusCode.Conflict, "no_token");
         await AnswersAsync(client, admin.Csrf, "/api/admin/telegram-bot/enabled", new { enabled = false }, HttpStatusCode.NoContent, null);
         await AnswersAsync(client, admin.Csrf, $"/api/admin/players/{Player}/adjust",
@@ -64,6 +65,8 @@ public sealed class StepUpEndpointTests(PostgresFixture fixture)
             new { approve = false, note = "không hợp lệ" }, HttpStatusCode.Accepted, null);
         await AnswersAsync(client, admin.Csrf, $"/api/admin/money-adjustments/{small}/decide",
             new { approve = true, note = (string?)null }, HttpStatusCode.Accepted, null);
+        await AnswersAsync(client, admin.Csrf, "/api/admin/background-tasks/compaction/dry-run", new { requestId = Guid.NewGuid() }, HttpStatusCode.OK, null);
+        await AnswersAsync(client, admin.Csrf, "/api/admin/background-tasks/retention/resume", new { requestId = Guid.NewGuid() }, HttpStatusCode.OK, null);
         Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM audit.event WHERE action LIKE 'step_up.%'"));
     }
 
@@ -235,6 +238,8 @@ public sealed class StepUpEndpointTests(PostgresFixture fixture)
             key = "vietcombank", depositOpen = false, withdrawOpen = true, accountName = "", accountNumber = "", bankBranch = "", bankNote = "",
             sortOrder = 1,
         }),
+        ("/api/admin/background-tasks/compaction/run", new { requestId = Guid.NewGuid() }),
+        ("/api/admin/background-tasks/retention/pause", new { requestId = Guid.NewGuid(), note = "soát" }),
     ];
 
     // A person with a wallet and three deposit requests awaiting a decision: one of StepUp.LargeAmount, another as large, one small.
@@ -269,7 +274,9 @@ public sealed class StepUpEndpointTests(PostgresFixture fixture)
             (SELECT count(*) FROM game.admin_money_adjust WHERE source = 1),
             (SELECT string_agg(id || ':' || status, ',' ORDER BY id) FROM game.admin_money_adjust WHERE source = 2),
             (SELECT open || ' ' || deposit_most || ' ' || withdraw_most FROM game.money_request_settings),
-            (SELECT count(*) FROM game.money_request_bank))
+            (SELECT count(*) FROM game.money_request_bank),
+            (SELECT count(*) FROM report.background_order),
+            (SELECT bool_or(paused_at IS NOT NULL) FROM report.background_task))
         """);
 
     private static async Task<string[]> AuditActionsAsync(TestDatabase db) =>

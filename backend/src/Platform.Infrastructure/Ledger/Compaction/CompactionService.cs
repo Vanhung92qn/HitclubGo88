@@ -2,6 +2,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Platform.Core.Time;
+using Platform.Infrastructure.Maintenance;
 
 namespace Platform.Infrastructure.Ledger.Compaction;
 
@@ -9,10 +10,13 @@ namespace Platform.Infrastructure.Ledger.Compaction;
 /// The worker's daily compaction (docs/THIET-KE-P7B.md §8): at <see cref="CompactionOptions.ScheduleLocalTime"/> in the
 /// business time zone, one <see cref="LedgerCompactor"/> run — the day before rolled up, what is over 30 days compacted.
 /// OFF unless <see cref="CompactionOptions.ScheduleEnabled"/>: it then says so once and does nothing. A run that fails is
-/// logged and tried again the next day; the one-shot command <c>ledger-compact</c> is there for a person meanwhile.
+/// logged and tried again the next day; the page "Tác vụ nền" (V560) runs one now meanwhile, as the one-shot command <c>ledger-compact</c>
+/// does. The schedule is said there (on or off, the next start), and a turn is skipped while the admin paused it there — or while that
+/// cannot be read (closed).
 /// </summary>
 public sealed partial class CompactionService(
     LedgerCompactor compactor,
+    BackgroundTaskStore tasks,
     IOptions<CompactionOptions> options,
     BusinessCalendar calendar,
     TimeProvider timeProvider,
@@ -39,6 +43,7 @@ public sealed partial class CompactionService(
         if (!settings.ScheduleEnabled)
         {
             Log.Off(logger);
+            await SayAsync(on: false, settings.ScheduleLocalTime, next: null, stoppingToken).ConfigureAwait(false);
             return;
         }
 
@@ -47,6 +52,7 @@ public sealed partial class CompactionService(
             var now = timeProvider.GetUtcNow();
             var next = NextRun(now, calendar, settings.ScheduleLocalTime);
             Log.Next(logger, next);
+            await SayAsync(on: true, settings.ScheduleLocalTime, next, stoppingToken).ConfigureAwait(false);
             try
             {
                 await Task.Delay(next - now, timeProvider, stoppingToken).ConfigureAwait(false);
@@ -54,6 +60,11 @@ public sealed partial class CompactionService(
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
                 return;
+            }
+
+            if (await PausedAsync(stoppingToken).ConfigureAwait(false))
+            {
+                continue;
             }
 
             try
@@ -99,6 +110,53 @@ public sealed partial class CompactionService(
         }
     }
 
+    /// <summary>
+    /// Says the schedule on the page "Tác vụ nền" (V560): on or off, at what hour, the next start. Not said, the page shows the last one it
+    /// knows: logged, and the schedule goes on.
+    /// </summary>
+    private async Task SayAsync(bool on, TimeOnly at, DateTimeOffset? next, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await tasks.SayScheduleAsync(BackgroundTask.Compaction, on, at, next, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            Log.NotSaid(logger, ex);
+        }
+        catch (OperationCanceledException)
+        {
+            // Shutdown: the loop ends at its next wait.
+        }
+    }
+
+    /// <summary>
+    /// Whether the admin paused the schedule on the page "Tác vụ nền" — or that cannot be told: the turn of a task that deletes is skipped
+    /// then (closed, rule 16), as a shutdown skips it. A run ordered on the page still runs.
+    /// </summary>
+    private async Task<bool> PausedAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (!await tasks.IsPausedAsync(BackgroundTask.Compaction, cancellationToken).ConfigureAwait(false))
+            {
+                return false;
+            }
+
+            Log.Paused(logger);
+            return true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            Log.PauseUnknown(logger, ex);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            return true;
+        }
+    }
+
     private static partial class Log
     {
         [LoggerMessage(Level = LogLevel.Information, Message = "Compaction: the daily schedule is OFF (Compaction:ScheduleEnabled); the ledger-compact command still runs by hand")]
@@ -128,5 +186,14 @@ public sealed partial class CompactionService(
 
         [LoggerMessage(Level = LogLevel.Error, Message = "Compaction failed; tried again at the next scheduled run")]
         public static partial void Failed(ILogger logger, Exception exception);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Compaction: the schedule is PAUSED on the page Tác vụ nền: this turn is skipped (a run ordered there still runs)")]
+        public static partial void Paused(ILogger logger);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Compaction: whether the schedule is paused could not be read: this turn is skipped (closed)")]
+        public static partial void PauseUnknown(ILogger logger, Exception exception);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Compaction: the schedule could not be said on the page Tác vụ nền; it goes on")]
+        public static partial void NotSaid(ILogger logger, Exception exception);
     }
 }

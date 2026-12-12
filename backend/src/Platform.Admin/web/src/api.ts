@@ -5734,6 +5734,10 @@ export interface MaintenanceThresholds {
   dbGrowthWarningBytesPerDay: number
   growthLeastHours: number
   compactionDeadAfterMinutes: number
+  /** V560 (§20): an order of the page "Tác vụ nền" waiting longer than this — no worker takes the orders. */
+  orderWaitingMinutes: number
+  /** An order found lost (its worker went away mid-run) is told this long. */
+  orderLostHours: number
 }
 
 /** One attempt of the ledger's compaction (report.compaction_attempt, V514; docs/THIET-KE-VONG-DOI-DU-LIEU.md §14): every attempt ends
@@ -5786,6 +5790,99 @@ export interface MaintenanceView {
 export async function getMaintenance(): Promise<Result<MaintenanceView>> {
   const res = await fetch('/api/admin/maintenance', { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as MaintenanceView } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// ---- Hệ thống › Tác vụ nền (docs/THIET-KE-VONG-DOI-DU-LIEU.md §20, V560): the ledger's compaction and the data retention — the two
+// nightly tasks that delete data — tried, run now and paused from the panel, each click an order the worker carries out. ----
+
+export type BackgroundTaskName = 'compaction' | 'retention'
+export type BackgroundActionName = 'dry-run' | 'run' | 'pause' | 'resume'
+export type BackgroundOrderStatus = 'waiting' | 'running' | 'done' | 'failed' | 'expired' | 'lost' | 'merged' | 'unchanged'
+
+/** What a run came to, as the worker wrote it (BackgroundOutcomes): the task's own summary, cut down. A compaction says its verdict as
+ *  the page Bảo trì words an attempt, its counts (planned, for a dry run) and the kinds of round with rounds or a failure; a retention
+ *  says each table's rows (would-be rows, for a dry run). listDropped: the list was too long to keep. */
+export interface BackgroundOutcome {
+  verdict: string
+  refusal?: 'lock_held' | 'books_not_clean' | null
+  why?: string | null
+  days?: number
+  rounds?: number
+  tables?: number
+  transactions?: number
+  cutoff?: string | null
+  run?: number | null
+  compactedUntil?: string | null
+  violationsBefore?: number | null
+  violationsAfter?: number | null
+  kinds?: { game: string; rounds: number; failed: string | null }[] | null
+  rows?: number
+  families?: { family: string; rows: number; batches: number; failed: string | null }[] | null
+  seconds?: number
+  listDropped?: boolean
+}
+
+/** An order: merged into another waiting (mergedInto), claimed and ended by a worker; error: the kind of what a failed run threw. */
+export interface BackgroundOrderLine {
+  id: number
+  task: BackgroundTaskName
+  action: BackgroundActionName
+  status: BackgroundOrderStatus
+  note: string | null
+  orderedBy: string
+  orderedAt: string
+  mergedInto: number | null
+  claimedAt: string | null
+  finishedAt: string | null
+  outcome: BackgroundOutcome | null
+  error: string | null
+}
+
+/** A task: its schedule as the worker last said it (scheduleOn null: no worker said it yet; scheduleAt 'HH:mm' business time), the pause,
+ *  and whether a run holds its lock now (the schedule's, an order's or a command's). */
+export interface BackgroundTaskLine {
+  task: BackgroundTaskName
+  scheduleOn: boolean | null
+  scheduleAt: string | null
+  nextRunAt: string | null
+  saidAt: string | null
+  pausedAt: string | null
+  pausedBy: string | null
+  pauseNote: string | null
+  lockHeld: boolean
+}
+
+export interface BackgroundTasksView {
+  now: string
+  tasks: BackgroundTaskLine[]
+  /** The compaction's newest attempts of any kind (the schedule's, the orders', the commands'). */
+  attempts: CompactionAttemptLine[]
+  /** The retention's newest pass of each table, a dry run too. */
+  passes: { family: string; dryRun: boolean; rows: number; startedAt: string; finishedAt: string; ranBy: string; failed: string | null }[]
+  /** The orders of the last keptDays, newest first. */
+  orders: BackgroundOrderLine[]
+  limits: { waitLimitMinutes: number; lostAfterMinutes: number; keptDays: number }
+}
+
+export async function getBackgroundTasks(): Promise<Result<BackgroundTasksView>> {
+  const res = await fetch('/api/admin/background-tasks', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as BackgroundTasksView } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+/** An order of a task. The same requestId is the same order: sent again, the first answer (replayed). A run now and a pause ask a code
+ *  (B6), then go again with the same requestId. Errors: bad_request, bad_note (400); task_not_found, action_not_found (404);
+ *  request_conflict (409); step_up_required (403, the code not given); forbidden (403, not a superadmin). */
+export async function orderBackground(
+  task: BackgroundTaskName, action: BackgroundActionName, requestId: string, note: string | null,
+): Promise<Result<{ order: BackgroundOrderLine; replayed: boolean }>> {
+  const res = await guarded(`/api/admin/background-tasks/${task}/${action}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ requestId, note }),
+  })
+  return res.ok
+    ? { ok: true, value: (await res.json()) as { order: BackgroundOrderLine; replayed: boolean } }
+    : { ok: false, error: await errorCode(res), status: res.status }
 }
 
 // ---- The machine (Hệ thống › Máy chủ; docs/THIET-KE-VONG-DOI-DU-LIEU.md §15) ----

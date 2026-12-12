@@ -78,6 +78,8 @@ public static class BackofficeServiceCollectionExtensions
         // Hệ thống › Cảnh báo vận hành (V556): the operations bot's token and healthchecks.io's ping URL, sealed here with TELEGRAM_BOT_KEY.
         services.AddSingleton<Platform.Infrastructure.Maintenance.OpsSecrets>();
         services.AddSingleton<OpsAlertAdmin>();
+        // Hệ thống › Tác vụ nền (V560): the compaction's and the retention's orders, through background_task_admin's definer function.
+        services.AddSingleton<BackgroundTaskAdmin>();
         return services;
     }
 }

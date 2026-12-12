@@ -1772,9 +1772,10 @@ không đủ để làm thao tác nguy hiểm: cần thêm mã TOTP mới.
 | Cộng/trừ tiền lớn (\|số tiền\| ≥ 100.000.000) | `POST /api/admin/players/{id}/adjust` |
 | Duyệt yêu cầu nạp/rút lớn (≥ 100.000.000) | `POST /api/admin/money-adjustments/{id}/decide`, chỉ khi duyệt |
 | Cài đặt nạp/rút và ngân hàng | `POST /api/admin/money-requests/settings`, `POST /api/admin/money-requests/banks` |
+| Chạy ngay, tạm dừng lịch nén / dọn (B7, §20.2) | `POST /api/admin/background-tasks/{task}/run`, `…/{task}/pause` |
 
 - Không hỏi mã: tin thử cảnh báo (`/ops-alerts/test`), công tắc bot người chơi (`/telegram-bot/enabled`), từ chối yêu cầu nạp/rút,
-  cộng/trừ và duyệt dưới ngưỡng.
+  cộng/trừ và duyệt dưới ngưỡng, chạy thử và chạy tiếp lịch nén / dọn (B7).
 - Ngưỡng `StepUp.LargeAmount` = 100.000.000, tính cả hai chiều. Chọn theo số thật trên prod (12/12, chỉ đọc):
   - admin cộng 1–50 tr (trung vị 10 tr); một lần trừ 55,8 tr;
   - người chơi nạp tới 200 tr; rút ≤ 324.234;
@@ -1786,7 +1787,7 @@ không đủ để làm thao tác nguy hiểm: cần thêm mã TOTP mới.
 - Kế hoạch ghi "cài đặt ngân hàng". Làn hỏi mã cả ở cài đặt quy định nạp/rút (bật/tắt, min/max, số chờ): cùng trang, cùng mức nguy hiểm.
 - Ngưỡng 100 tr do làn chọn. Kế hoạch chỉ nói "cộng/trừ tiền lớn", không nêu số.
 - "Chạy nén/dọn": trang admin chưa có nút nào chạy nén hay dọn (chỉ có lệnh worker trên VPS). B7 (trang tác vụ nền) phải hỏi mã cho nút
-  của nó.
+  của nó — đã làm (V560, §20.2): Chạy ngay và Tạm dừng hỏi mã; Chạy thử và Chạy tiếp không hỏi.
 - Ngoài danh sách đã duyệt, chưa hỏi mã: tạo/sửa giftcode, khoá/đóng tài khoản, cấm game/chat, set kết quả, bias… B9 (bài khai quyền
   endpoint) liệt kê chúng để chủ chọn.
 
@@ -1863,6 +1864,161 @@ Mọi bài chạy trên PostgreSQL 18 thật (cụm thử cổng 55433, `PLATFOR
 
 - V559 thêm một cột nullable: khoá ACCESS EXCLUSIVE trên `backoffice.session` trong tích tắc. Chỉ host admin dùng bảng.
 - Sau deploy, mọi thao tác ở §19.5 hỏi mã: chủ cần ứng dụng xác thực trong tay.
+
+---
+
+## 20. Trang tác vụ nền (B7, V560, 12/12)
+
+Kế hoạch nâng vận hành, mục 4.1 + 2.4 của bản lead casino (chủ duyệt B2–B10 ngày 12/12). Hai việc đêm xoá dữ liệu — nén sổ cái (P7b,
+§8) và dọn dữ liệu không tiền (V504, §6.1) — có trang "Hệ thống › Tác vụ nền": chạy thử, chạy ngay, tạm dừng lịch, chạy tiếp lịch.
+Trước đây muốn chạy ngoài giờ phải SSH vào VPS gõ lệnh worker, với tên người gõ tay.
+
+### 20.1 Cách chạy
+
+- Mỗi tác vụ một thẻ: trạng thái (đang chạy, chờ, tạm dừng), lịch (bật/tắt theo cấu hình worker, giờ, lần chạy kế), lần chạy gần nhất
+  (theo bản ghi của chính tác vụ: `report.compaction_attempt`, `report.retention_run`), ô ghi chú (≤ 200 ký tự), bốn nút.
+- Mỗi lần bấm là một lệnh (`report.background_order`) mang mã yêu cầu trang sinh cho lần bấm đó — khoá chống trùng của lệnh:
+  - gửi lại cùng mã ⇒ câu trả lời của lần đầu (`replayed`), không ghi gì thêm;
+  - mã đó đã là lệnh khác (khác tác vụ, hành động, ghi chú hay người) ⇒ 409 `request_conflict` (DB nói `BGT01`).
+- Chạy thử, chạy ngay: lệnh chờ worker (trạng thái 0).
+  - Worker (`BackgroundOrderService`, mỗi 5 s) nhận lệnh bằng `FOR UPDATE SKIP LOCKED`, commit việc nhận trước khi chạy.
+  - Lượt chạy đi qua đúng cửa của tác vụ — `LedgerCompactor.RunAsync`, `DataRetention.RunAsync` — mang tên "admin:&lt;tên&gt;" của người
+    bấm (lấy từ phiên, không gõ tay). Cùng khoá `COMPACT1` / `RETAIN01`: gặp lượt khác đang chạy (lịch, lệnh tay) thì tác vụ từ chối, và
+    lệnh ghi đúng lời từ chối đó (`refused` + `lock_held`, `busy`).
+  - Nén và dọn chạy song song: lượt nén vài phút không giữ chân lệnh dọn. Mỗi tác vụ tối đa một lượt mỗi lúc trong worker.
+  - Bấm lần nữa khi lệnh cùng tác vụ, cùng hành động còn chờ ⇒ gộp vào lệnh đó (6, `merged`): không chạy hai lần.
+  - Không worker nào nhận trong 10 phút ⇒ hết hạn (4): admin muốn chạy lúc đó, không phải vài giờ sau.
+  - Worker biến mất giữa lượt ⇒ lệnh "mất" (5): nhận hơn 2 phút trước, không phải lượt worker này đang chạy, và không phiên nào giữ khoá
+    của tác vụ. Lệnh mất mà sau đó lượt vẫn kết thúc được thì kết quả thật ghi đè.
+  - Worker tắt (deploy) giữa lượt ⇒ lượt dừng giữa hai lô (mỗi lô trọn vẹn), lệnh "hỏng" với lời `Stopped: the worker shut down mid-run`.
+  - Kết quả ghi vào lệnh: bản tóm tắt nhỏ của chính tác vụ (≤ 2.500 byte, quá thì bỏ danh sách chi tiết). Lỗi chỉ ghi loại lỗi và
+    SQLSTATE, không bao giờ lời của ngoại lệ (§14.2).
+- Tạm dừng, chạy tiếp: áp ngay trong giao dịch của lệnh (2), hoặc không đổi gì (7: đang dừng mà bấm dừng, không dừng mà bấm chạy tiếp).
+  - Tạm dừng là tạm dừng **lịch**: `CompactionService` / `RetentionService` đọc trước mỗi lượt theo lịch, đang dừng thì bỏ qua lượt đó.
+    Lệnh chạy ngay vẫn chạy (thử một lượt khi lịch đang dừng). Lượt đang chạy không bị dừng.
+  - Không đọc được trạng thái dừng ⇒ bỏ qua lượt (đóng, quy tắc 16), ghi log lỗi.
+- Lịch được worker "nói" lên trang lúc khởi động và sau mỗi lượt: bật/tắt, giờ, lần chạy kế. Nói không được thì lịch vẫn chạy.
+- Lịch sử: lệnh giữ 30 ngày (worker xoá mỗi giờ, tối đa 500 dòng một lần). Trang hiện 200 lệnh mới nhất trong 30 ngày, 10 lần nén gần
+  nhất, lượt dọn mới nhất của mỗi bảng (kể cả chạy thử).
+
+### 20.2 Đường và hỏi mã TOTP (B6)
+
+| Nút | Đường | Hỏi mã |
+|---|---|---|
+| Chạy thử | `POST /api/admin/background-tasks/{task}/dry-run` | không |
+| Chạy ngay | `POST /api/admin/background-tasks/{task}/run` | có |
+| Tạm dừng lịch | `POST /api/admin/background-tasks/{task}/pause` | có |
+| Chạy tiếp lịch | `POST /api/admin/background-tasks/{task}/resume` | không |
+
+- `{task}`: `compaction` (nén) hay `retention` (dọn). Thân `{requestId, note?}`.
+- Ra lệnh: chỉ superadmin, có CSRF. Đọc (`GET /api/admin/background-tasks`): mọi admin đã đăng nhập.
+- Hỏi mã chỉ ở hai nút đổi dữ liệu hay đổi lịch xoá. Chạy thử không đổi gì; chạy tiếp đưa lịch về như cấu hình.
+
+### 20.3 Câu trả lời
+
+| Kết cục | HTTP | `error` |
+|---|---|---|
+| lệnh mới | 200 `{order, replayed: false}` | — |
+| gửi lại cùng mã | 200 `{order, replayed: true}` | — |
+| chạy ngay, tạm dừng khi phiên chưa nâng | 403 | `step_up_required` |
+| không phải superadmin | 403 | `forbidden` |
+| thiếu CSRF | 403 | `csrf` |
+| tác vụ lạ, hành động lạ | 404 | `task_not_found`, `action_not_found` |
+| thân không đọc được, thiếu mã yêu cầu | 400 | `bad_request` |
+| ghi chú quá 200 ký tự | 400 | `bad_note` |
+| mã yêu cầu của lệnh khác | 409 | `request_conflict` |
+| chưa đăng nhập | 401 | `unauthenticated` |
+
+Mọi lời từ chối trả trước khi ghi gì.
+
+### 20.4 Audit
+
+- Mỗi lệnh ghi một `audit.event` `background.order` trong cùng giao dịch: target `background_task:<tác vụ>`, chi tiết
+  `{order, action, status, request, note}`, người làm là admin của phiên. Gửi lại và lời từ chối không ghi.
+- Lượt chạy mang tên "admin:&lt;tên&gt;" trong bản ghi của chính tác vụ (`compaction_attempt.asked_by`, `retention_run.ran_by`).
+
+### 20.5 Báo hỏng (kênh B1)
+
+- Lượt theo lệnh đi qua đúng cửa của tác vụ, nên hỏng thì các cảnh báo sẵn có của trang Bảo trì báo, và B1 đẩy Telegram: nén hỏng, từ
+  chối vì sổ, xong một phần (`compaction_*`, §14), bảng dọn hỏng (`retention_failed`).
+- Ba cảnh báo mới, đều mức "chú ý", có lời tiếng Việt ở trang và ở bot (`OpsAlertWords`):
+  - `order_waiting`: lệnh chờ quá 15 phút — không worker nào nhận lệnh (worker còn chạy thì lệnh đã hết hạn ở phút 10);
+  - `order_lost`: lệnh mất worker giữa chừng, báo trong 24 giờ;
+  - `task_paused`: lịch đang tạm dừng. Nó **thay** cảnh báo "lâu không chạy" (`compaction_stale` / `retention_stale`) của chính tác vụ
+    đó: lịch dừng thì không chạy là đương nhiên. Với nén, nghĩa là mức chú ý (bot nhắc 12 giờ một lần) thay vì "khẩn" (nhắc 2 giờ một
+    lần); với dọn, chú ý thay chú ý nhưng nói đúng lý do. Mọi cảnh báo khác của tác vụ vẫn báo như cũ.
+- Chạy tiếp sau nhiều ngày dừng: cảnh báo "lâu không chạy" quay lại tới lượt theo lịch kế tiếp — hoặc bấm Chạy ngay.
+
+### 20.6 Lược đồ (V560, mốc `20261212100000_BackgroundTasks`)
+
+- Vai NOLOGIN `background_task_admin` (kiểm thành viên hai chiều, hạ quyền tường minh) là chủ hàm `report.admin_order_background`
+  (`SECURITY DEFINER`, `search_path` cố định; chỉ `backoffice_app` được EXECUTE). Hàm khoá dòng tác vụ trước: hai lệnh của một tác vụ,
+  hay một lần dừng đua một lần chạy, đi lần lượt.
+- `report.background_task` (hai dòng: 1 nén, 2 dọn): lịch worker nói (`schedule_on`, `schedule_at`, `next_run_at`, `said_at`) và trạng
+  thái dừng (`paused_at`, `paused_by`, `pause_note`). CHECK giữ các cặp cột nhất quán.
+- `report.background_order`: một dòng mỗi lệnh.
+  - `request_id` UNIQUE; CHECK cho từng trạng thái (lệnh nào có `claimed_at` + `worker`, `finished_at`, `outcome` ≤ 4 KB, `error`
+    ≤ 500 ký tự; dừng/chạy tiếp chỉ là "áp" hay "không đổi");
+  - chỉ mục duy nhất `(task, action) WHERE status = 0`: đích gộp, mỗi tác vụ và hành động tối đa một lệnh chờ;
+  - `merged_into` tự tham chiếu `ON DELETE SET NULL`: lệnh gộp sống lâu hơn lệnh nó gộp vào thì mất liên kết, không chặn việc xoá.
+- Quyền:
+  - `backoffice_app`: đọc hai bảng; ghi chỉ qua hàm;
+  - `platform_app` (worker): nói lịch (4 cột), nhận / kết thúc / hết hạn / đánh dấu mất (6 cột trạng thái), xoá lệnh cũ — không bao giờ
+    nội dung lệnh, không bao giờ trạng thái dừng;
+  - `background_task_admin`: khoá dòng tác vụ, đặt/bỏ dừng (3 cột), chèn lệnh (cột có tên) — không xoá, không sửa trạng thái lệnh.
+- Vai mới, hai bảng mới, một hàm, quyền: không khoá nào mà game hay đường tiền giữ ⇒ deploy giờ nào cũng được.
+
+### 20.7 Khác kế hoạch
+
+- Tạm dừng = tạm dừng lịch (đúng §2.4 của bản casino), không dừng lượt đang chạy. Không có nút "dừng ngay": dừng một lượt nén giữa chừng
+  vẫn an toàn (mỗi lô trọn vẹn) nhưng chưa ai cần — đợt sau nếu chủ muốn.
+- Hỏi mã chỉ ở Chạy ngay và Tạm dừng. Chạy thử và Chạy tiếp không hỏi.
+- "Giữ lịch sử 30 ngày" là lịch sử lệnh. Lịch sử lượt chạy đã có ở bản ghi của chính tác vụ (`compaction_attempt`, `retention_run`),
+  không thêm bảng thứ ba.
+- "Báo qua kênh B1": bằng cảnh báo sẵn có của tác vụ (một cửa duy nhất) cộng ba cảnh báo mới. Không thêm luồng báo riêng cho lệnh.
+- Ra lệnh chỉ superadmin (như trang Cảnh báo vận hành); mọi admin đọc được.
+- Đợt đầu chỉ nén và dọn, như kế hoạch. Thêm tác vụ = thêm một số vào CHECK của hai bảng và một nhánh trong `BackgroundOrderService`.
+
+### 20.8 Mã
+
+- Worker: `BackgroundOrderService` (`AddBackgroundTasks`), `BackgroundTaskStore`, `BackgroundTasks`, `BackgroundOutcomes`;
+  `CompactionService`, `RetentionService` (nói lịch, đọc trạng thái dừng).
+- Host admin: `BackgroundTaskAdmin`, `AdminBackgroundTaskEndpoints`. `MaintenanceAdmin` đọc lệnh chờ, lệnh mất, lịch dừng;
+  `MaintenanceVerdict.OfOrders`; `OpsAlertWords` (ba lời mới, `TaskNames`).
+- Trang: `BackgroundTasks.tsx` (`backgroundtasks.css`, tiền tố `bt-`); `api.getBackgroundTasks`, `api.orderBackground` (qua
+  `api.guarded`: hỏi mã rồi gửi lại cùng mã yêu cầu); `Maintenance.tsx` (ba cảnh báo, `TASK_NAMES`).
+- SQL: `V560_background_tasks.sql`.
+
+### 20.9 Kiểm chứng
+
+Mọi bài chạy trên PostgreSQL 18 thật (cụm thử cổng 55433, `PLATFORM_REQUIRE_DATABASE=1`, `skipped: 0`).
+
+- `BackgroundTaskTests` (`Platform.Ledger.Tests`, 14 bài):
+  - hàm của trang: gửi lại cùng mã ⇒ lệnh cũ; mã của lệnh khác (khác hành động, tác vụ, ghi chú, người) ⇒ `Conflict`, DB nói `BGT01`;
+    đúng một dòng audit, đúng người; bấm hai lần ⇒ gộp; dừng / dừng lại / chạy tiếp / chạy tiếp lại ⇒ `done`, `unchanged`, `done`,
+    `unchanged`; ghi chú 201 ký tự bị từ chối trước khi ghi gì (và DB tự chặn `23514`);
+  - quyền: vai chủ hàm không thành viên, không cờ; hàm chỉ `backoffice_app` EXECUTE; worker không sửa được nội dung lệnh hay trạng thái
+    dừng; host admin không chèn được lệnh bằng tay (`42501` cả hai);
+  - worker: nhận bỏ qua lệnh đang bị khoá mà không chờ (huỷ sau 5 s thì đỏ); hai worker cùng lúc ⇒ một lần nhận; hết hạn ở 10 phút
+    (9 phút 55 giây còn chờ); mất ở 2 phút, trừ lượt đang chạy ở đây hay khoá của tác vụ còn bị giữ; lệnh mất kết thúc được, lệnh đã
+    kết thúc thì không; xoá sau 30 ngày, lệnh gộp mất liên kết, lệnh chờ không bao giờ bị xoá;
+  - chạy qua cửa thật: chạy thử nén + chạy thử dọn cùng lượt ⇒ bản ghi của tác vụ mang "admin:taskadmin"; chạy ngay của admin khác xoá
+    đúng 3 dòng chat cũ; khoá bị giữ ⇒ `refused`/`lock_held` và `busy`; worker tắt giữa lượt ⇒ `Stopped: …`, lô đã commit ở lại;
+  - lịch (cả nén và dọn, đồng hồ giả báo mỗi lần lịch chờ): dừng ⇒ tới giờ bỏ qua, nói lần kế, không chạy gì; chạy tiếp ⇒ giờ kế
+    chạy, mang tên `worker-schedule`; không đọc được trạng thái dừng (bỏ quyền đọc cột dừng) ⇒ bỏ qua, ghi log một lần.
+- `BackgroundTaskEndpointTests` (`Platform.Admin.Tests`, host admin thật, đăng nhập TOTP thật, 2 bài): chạy thử và chạy tiếp qua ngay;
+  chạy ngay và tạm dừng trả `step_up_required`, không ghi gì; nâng phiên rồi gửi lại đúng mã yêu cầu thì qua; mọi lời từ chối ở §20.3
+  đúng tên; admin không phải superadmin đọc được, không ra lệnh được; audit đúng người, đúng số.
+- `StepUpEndpointTests`: thêm chạy ngay và tạm dừng vào danh sách hỏi mã (trạng thái "không ghi gì" đếm cả lệnh và lịch dừng); chạy thử
+  và chạy tiếp vào danh sách lân cận.
+- `MaintenanceVerdictTests` (+1: ngưỡng 15 phút, 24 giờ, dừng thay "lâu không chạy" của đúng tác vụ, hỏng vẫn báo); `OpsAlertWordsTests`
+  (+3 câu); `LiveMigrationTests`: V560 trong cả sáu danh sách.
+- Đột biến (build `--no-incremental`, khôi phục bằng ghi tệp mới, so từng byte với bản trước đột biến): xem `NHAT-KY.md` mục B7.
+
+### 20.10 Lúc deploy
+
+- Không cần làm gì thêm: worker nói lịch lên trang lúc khởi động; mặc định không tác vụ nào bị dừng.
+- Lần deploy đầu: hai dòng tác vụ chưa có lịch cho tới khi worker mới khởi động (trang ghi "worker chưa báo").
 
 ---
 
