@@ -2022,6 +2022,92 @@ Mọi bài chạy trên PostgreSQL 18 thật (cụm thử cổng 55433, `PLATFOR
 
 ---
 
+## 21. Trang nhật ký kiểm toán (B8, 12/12)
+
+Kế hoạch nâng vận hành, mục 3.3 của bản lead casino ("một trang xem audit chung, có lọc"). Mọi thao tác qua admin đã ghi `audit.event`
+với người lấy từ phiên (V030 trở đi); trước B8 chỉ xem được phần nhắm vào một người chơi (tab Audit ở trang chi tiết người chơi), mục
+menu "Nhật ký kiểm toán" còn là trang "Pha sau".
+
+### 21.1 Trang
+
+- Hệ thống › **Nhật ký kiểm toán**: mọi sự kiện, mới nhất trước, giờ Việt Nam. Mỗi dòng: thời gian, người, hành động (chữ Việt theo nhóm
+  + mã gốc), đối tượng, chi tiết rút gọn, IP. Bấm dòng ⇒ chi tiết JSON đầy đủ.
+- Lọc (một hay nhiều cùng lúc):
+  - **Người**: một admin, hay "Không rõ người" — sự kiện không có admin (đăng nhập sai bằng tên không có, lần tạo đầu);
+  - **Hành động**: một mã (`login.success`), hay một nhóm — phần trước dấu chấm đầu, kể cả dấu chấm (`login.` gồm `login.success`,
+    `login.failure`, không gồm `loginbot.set`);
+  - **Đối tượng**: loại (phần trước dấu hai chấm: `player`, `game`, `username`…), và mã nếu cần — khi có mã thì khớp **chính xác**
+    (`player:12` không gồm `player:120`);
+  - **Từ ngày / Đến ngày**: ngày nghiệp vụ giờ Việt Nam, tính cả hai đầu. Ngày đổi sang mốc UTC ở một chỗ duy nhất
+    (`BusinessCalendar.StartOf`): ngày D là [00:00 D, 00:00 D+1) giờ VN.
+- Bấm vào người, hành động hay đối tượng trong bảng ⇒ lọc theo nó (giữ các lọc khác).
+- Trang đầu kèm số sự kiện khớp và danh sách giá trị cho các ô lọc (mọi hành động, mọi loại đối tượng, mọi admin — kể cả admin chưa làm
+  gì —, số sự kiện không rõ người, tổng). "Xem thêm" đọc trang kế: theo id giảm dần, trang sau bắt đầu ngay dưới dòng cuối của trang
+  trước — không trùng, không sót, kể cả khi có sự kiện mới chen vào giữa hai lần đọc.
+- Mỗi lần đọc là một snapshot (`REPEATABLE READ`): dòng, số khớp và danh sách giá trị nói cùng một thời điểm.
+- Chỉ đọc: `audit.event` chỉ-thêm với mọi vai runtime (V030: `backoffice_app` được `SELECT` + `INSERT` cột có tên, không `UPDATE`,
+  không `DELETE`, không tự đặt `occurred_at`). Trang không ghi audit khi đọc.
+
+### 21.2 Đường và câu trả lời
+
+`GET /api/admin/audit?actor=&action=&target=&kind=&from=&to=&before=&limit=`
+
+| Tham số | Nghĩa | Sai thì |
+|---|---|---|
+| `actor` | id admin, hay `none` | 400 `bad_actor` |
+| `action` | mã, hay nhóm kết thúc bằng dấu chấm (`^[a-z0-9_.]{1,64}$`) | 400 `bad_action` |
+| `target` | đối tượng chính xác (≤ 200 ký tự) | 400 `bad_target` |
+| `kind` | loại đối tượng (`^[A-Za-z0-9_.-]{1,64}$`, không có dấu hai chấm) | 400 `bad_kind` |
+| `from`, `to` | `yyyy-MM-dd`, ngày nghiệp vụ VN, `from ≤ to` | 400 `bad_range` |
+| `before` | id sự kiện: trang sau dòng đó | 400 `bad_page` |
+| `limit` | 1–200, mặc định 100 | 400 `bad_page` |
+
+- Ô trống = không lọc. Một tham số gửi hai lần ⇒ 400 `bad_request`.
+- Lọc không đọc được thì **từ chối theo tên**, không bao giờ bỏ qua: bỏ qua thì trang hiện cả những sự kiện người ta muốn loại.
+- Chưa đăng nhập ⇒ 401 `unauthenticated`. Không phải superadmin ⇒ 403 `forbidden`.
+- 200: `{rows, next, matched, facets}`; `next` = id để hỏi trang kế (null ở trang cuối); `matched`, `facets` chỉ có ở trang đầu.
+
+### 21.3 Quyền
+
+Chỉ superadmin đọc: sự kiện mang IP của admin và tên gõ ở lần đăng nhập sai (có thể là mật khẩu gõ nhầm ô). Tab Audit ở trang chi tiết
+người chơi giữ luật cũ (mọi admin đọc, IP chỉ superadmin) — nó chỉ có sự kiện nhắm vào người chơi đó.
+
+### 21.4 Lược đồ
+
+Không migration. `audit.event` (V030) đã có chỉ mục theo thời gian, theo người (V030) và `(target, id DESC)` (V540). Prod 12/12 (chỉ
+đọc): 363 sự kiện, 144 kB, 48 mã hành động, 17 loại đối tượng, khoảng 10 sự kiện/ngày ⇒ mọi câu lọc đọc trọn bảng vẫn rẻ.
+
+### 21.5 Khác kế hoạch
+
+- Phần **tuỳ chọn** của kế hoạch (mỗi ngày gửi mã băm chuỗi audit vào chat vận hành, làm mốc ngoài máy) **chưa làm**, chờ chủ quyết: cần
+  thêm chuỗi băm cho `audit.event` (bảng niêm phong, việc niêm phong và việc kiểm hằng ngày, cảnh báo khi chuỗi gãy) và bot vận hành B1
+  đã bật mới có chỗ gửi.
+- Không có ô tìm chữ tự do (bản casino ghi "lọc và tìm"): bốn ô lọc của kế hoạch đã đủ cho 48 mã hành động hiện có.
+- Chỉ superadmin (§21.3).
+
+### 21.6 Mã
+
+- `Backoffice/AuditAdmin.cs` (`AuditQuery`, `AuditPage`, `AuditLine`, `AuditFacets`, `AuditRefusal`, `RefusalOf`); `Platform.Admin/
+  AdminAuditEndpoints.cs` (`QueryOf`, `ErrorOf`).
+- Trang: `Audit.tsx` (`actionWords`: chữ Việt theo nhóm), `audit.css` (tiền tố `au-`), `api.getAudit`.
+
+### 21.7 Kiểm chứng
+
+PostgreSQL 18 thật (cụm thử cổng 55433, `PLATFORM_REQUIRE_DATABASE=1`, `skipped: 0`):
+- `AuditAdminTests` (4 bài): mỗi lọc riêng và cùng lúc trên 7 sự kiện có giờ đặt sẵn (một ở 23:59:59,999999 VN ngày 11/12, một ở 00:00
+  ngày 12/12; nhóm `login.` không gồm `loginbot.set`; `player:12` không gồm `player:120`); danh sách giá trị (kể cả admin chưa làm gì);
+  trang nối trang không trùng không sót, trang vừa đủ thì không có trang kế, chỉ trang đầu có số đếm; truy vấn sai bị từ chối trước khi
+  đọc; vai `backoffice_app` chỉ thêm được vào nhật ký (`UPDATE`, `DELETE` ⇒ `42501`).
+- `AuditEndpointTests` (host admin thật, đăng nhập TOTP thật): lần tạo admin và lần đăng nhập của chính phiên có trong nhật ký, đúng người;
+  mọi lọc qua URL; mọi lời từ chối đúng tên; admin không phải superadmin 403; chưa đăng nhập 401.
+- Đột biến: xem `NHAT-KY.md` mục B8.
+
+### 21.8 Lúc deploy
+
+Chỉ host admin đổi; không migration, không bước tay.
+
+---
+
 ## Phụ lục A. Lệnh đo (chạy lại được, chỉ đọc)
 
 ```bash

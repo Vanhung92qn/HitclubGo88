@@ -80,6 +80,8 @@ public static class BackofficeServiceCollectionExtensions
         services.AddSingleton<OpsAlertAdmin>();
         // Hệ thống › Tác vụ nền (V560): the compaction's and the retention's orders, through background_task_admin's definer function.
         services.AddSingleton<BackgroundTaskAdmin>();
+        // Hệ thống › Nhật ký kiểm toán (B8): audit.event read as backoffice_app, filtered; no write.
+        services.AddSingleton<AuditAdmin>();
         return services;
     }
 }

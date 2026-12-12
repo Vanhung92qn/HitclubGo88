@@ -5885,6 +5885,65 @@ export async function orderBackground(
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
+// ---- Hệ thống › Nhật ký kiểm toán (B8, docs/THIET-KE-VONG-DOI-DU-LIEU.md §21): every act audit.event holds, filtered. A superadmin's
+// page: the acts carry the admins' addresses and the names typed at failed logins. ----
+
+/** One act: who (actor null: no admin known — a failed login under an unknown name, a bootstrap), what, on what, the detail, from where. */
+export interface AuditLine {
+  id: number
+  at: string
+  actorId: number | null
+  actor: string | null
+  action: string
+  target: string | null
+  detail: unknown
+  ip: string | null
+}
+
+export interface AuditFacet {
+  name: string
+  count: number
+}
+
+/** The values the filters can take, with the first page only: every action, every kind of target, every admin. */
+export interface AuditFacets {
+  actions: AuditFacet[]
+  targetKinds: AuditFacet[]
+  admins: { id: number; username: string; count: number }[]
+  noActor: number
+  total: number
+}
+
+/** A page, newest first. next: the id to ask the next page before (null: the last page). matched, facets: with the first page only. */
+export interface AuditView {
+  rows: AuditLine[]
+  next: number | null
+  matched: number | null
+  facets: AuditFacets | null
+}
+
+/** The filters, all optional. actor: an admin's id or 'none'; action: a code, or a family ending with a dot ('login.'); target: one
+ *  target exactly; kind: the part of a target before its colon; from, to: business days (yyyy-MM-dd), both counted. */
+export interface AuditFilters {
+  actor?: string
+  action?: string
+  target?: string
+  kind?: string
+  from?: string
+  to?: string
+}
+
+/** A page of acts. Errors: bad_actor, bad_action, bad_target, bad_kind, bad_range, bad_page, bad_request (400); forbidden (403). */
+export async function getAudit(filters: AuditFilters, before: number | null): Promise<Result<AuditView>> {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(filters)) {
+    if (value !== undefined && value !== '') query.set(key, value)
+  }
+  if (before !== null) query.set('before', String(before))
+  const res = await fetch(`/api/admin/audit?${query.toString()}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as AuditView } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
 // ---- The machine (Hệ thống › Máy chủ; docs/THIET-KE-VONG-DOI-DU-LIEU.md §15) ----
 
 /** A container as the sampler saw it: docker's state; CPU in thousandths of a core and memory as docker counts it, null when not measured

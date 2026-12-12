@@ -3043,6 +3043,9 @@ printf '<password>\n' | ssh varder4-deploy "docker exec -i platform-admin-1 dotn
 - Thao tác nguy hiểm hỏi lại mã 6 số (B6): đóng/mở game, token bot, cài đặt cảnh báo vận hành, cài đặt nạp/rút và ngân hàng,
   cộng/trừ hay duyệt từ 100 tr. Một mã mở 5 phút cho phiên đó. Mã đã dùng, kể cả lúc đăng nhập, không dùng lại được: chờ mã mới.
   Chi tiết: `THIET-KE-VONG-DOI-DU-LIEU.md` §19.
+- Mọi thao tác qua admin ghi `audit.event` với người lấy từ phiên. Xem ở Hệ thống › **Nhật ký kiểm toán** (B8, chỉ superadmin): lọc
+  theo người, hành động (một mã hay cả nhóm, vd. `login.`), đối tượng (vd. `player:12`), khoảng ngày giờ VN; bấm vào người, hành động
+  hay đối tượng trong bảng để lọc theo nó. Chi tiết: `THIET-KE-VONG-DOI-DU-LIEU.md` §21.
 
 ### Thư và tin tức (sảnh — `docs/HOP-DONG-TAI-KHOAN-SANH.md` §3)
 

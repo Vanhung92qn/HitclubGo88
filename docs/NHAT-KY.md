@@ -3,6 +3,62 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-12 — Trang nhật ký kiểm toán (B8)
+
+- **Việc:** B8 của kế hoạch nâng vận hành (mục 3.3 bản lead casino; chủ "Làm tiếp" 12/12).
+  - Trang Hệ thống › **Nhật ký kiểm toán** (trước là trang "Pha sau"): mọi sự kiện `audit.event`, mới nhất trước, giờ Việt Nam.
+  - Lọc theo người (một admin, hay "không rõ người"), hành động (một mã, hay một nhóm kết thúc bằng dấu chấm: `login.`), đối tượng
+    (chính xác: `player:12`, hay theo loại: `player`), khoảng ngày nghiệp vụ VN. Bấm vào người, hành động hay đối tượng trong bảng ⇒ lọc
+    theo nó; bấm dòng ⇒ chi tiết JSON.
+  - Chỉ đọc, chỉ superadmin, không migration. Thiết kế: `THIET-KE-VONG-DOI-DU-LIEU.md` §21.
+- **Tệp:**
+  - host admin: `Backoffice/AuditAdmin.cs` (mới: `AuditQuery`, `AuditPage`, `AuditLine`, `AuditFacets`, `AuditRefusal`, `RefusalOf`,
+    `ReadAsync`), `BackofficeServiceCollectionExtensions.cs`; `Platform.Admin/AdminAuditEndpoints.cs` (mới: `QueryOf`, `ErrorOf`),
+    `Program.cs`;
+  - trang: `Audit.tsx` + `audit.css` (mới, tiền tố `au-`; `actionWords` đổi mã hành động thành chữ Việt theo nhóm), `api.ts`
+    (`getAudit`), `App.tsx` (mục menu có sẵn, thay trang "Pha sau");
+  - test: `AuditAdminTests` (mới, 4 bài), `AuditEndpointTests` (mới, 1 bài);
+  - tài liệu: `THIET-KE-VONG-DOI-DU-LIEU.md` §21, `VAN-HANH.md`, `CLAUDE.md` dòng bảng thuật ngữ.
+- **Nghiệp vụ đổi:**
+  - Superadmin xem mọi thao tác admin ở một chỗ. Trước B8 chỉ có tab Audit ở trang chi tiết người chơi (sự kiện nhắm vào người đó).
+  - Không đổi cách ghi audit. Không chạm tiền, không chạm game.
+- **Khác kế hoạch:**
+  - phần **tuỳ chọn** (mỗi ngày gửi mã băm chuỗi audit vào chat vận hành) **chưa làm**, chờ chủ quyết: cần thêm chuỗi băm niêm phong cho
+    `audit.event` (bảng niêm phong, việc niêm phong, việc kiểm hằng ngày, cảnh báo khi chuỗi gãy), và bot vận hành B1 phải bật mới có
+    chỗ gửi;
+  - không có ô tìm chữ tự do (bản casino ghi "lọc và tìm"): bốn ô lọc của kế hoạch đủ cho 48 mã hành động hiện có;
+  - chỉ superadmin (kế hoạch không nói): sự kiện mang IP của admin và tên gõ ở lần đăng nhập sai.
+- **Kiểm bằng hiện vật** (pg-test cổng 55433, `PLATFORM_REQUIRE_DATABASE=1`, mọi lần `skipped: 0`; chi tiết ở §21.7):
+  - Prod 12/12, chỉ đọc (`BEGIN READ ONLY … ROLLBACK`): 363 sự kiện, 144 kB, 48 mã hành động, 17 loại đối tượng, khoảng 10 sự kiện/ngày;
+    chỉ mục theo thời gian, theo người, `(target, id DESC)` đã có ⇒ không cần migration.
+  - `AuditAdminTests` 4/4 trên 7 sự kiện có giờ đặt sẵn và 3 admin (một admin chưa làm gì):
+    - mỗi lọc riêng và cùng lúc; nhóm `login.` không gồm `loginbot.set`; `player:12` không gồm `player:120`; loại `gam` không gồm `game`;
+    - ngày VN: sự kiện 23:59:59,999999 ngày 11/12 thuộc 11/12, sự kiện 00:00 ngày 12/12 thuộc 12/12;
+    - trang nối trang không trùng không sót; trang vừa đủ thì không có trang kế; chỉ trang đầu có số đếm và giá trị lọc;
+    - truy vấn sai bị từ chối trước khi đọc (16 ca); vai `backoffice_app` chỉ thêm được vào nhật ký (`UPDATE`, `DELETE` ⇒ `42501`).
+  - `AuditEndpointTests` 1/1 trên host admin thật (`AdminOverDatabase`, đăng nhập TOTP thật): lần tạo admin và lần đăng nhập của chính
+    phiên có trong nhật ký, đúng người; mọi lọc qua URL; trang kế; 13 lời từ chối đúng tên; admin không phải superadmin 403; chưa đăng
+    nhập 401.
+  - Đột biến (build `--no-incremental`, khôi phục bằng ghi tệp mới, `cmp` từng byte với bản trước đột biến): 7 lần, 7 đỏ đúng bài:
+    - mốc cuối khoảng ngày lấy đầu ngày "đến" (`StartOf(to)`): lọc 11/12–11/12 ra `[]` thay `[5, 4, 3]`;
+    - ngày "từ" tính theo nửa đêm UTC thay giờ VN: lọc từ 12/12 mất sự kiện 00:00 VN (`[7]` thay `[7, 6]`);
+    - nhóm hành động so cả phần không có dấu chấm: `login.` gồm cả `loginbot.set` (`[7, 2, 1]` thay `[2, 1]`);
+    - trang kế `<=` thay `<`: trang hai lặp dòng cuối của trang một (`[5, 4, 3]` thay `[4, 3, 2]`);
+    - bỏ kiểm superadmin ở endpoint: admin vai `viewer` đọc được trang (`(OK, null)` thay `(Forbidden, "forbidden")`). Lần chạy đầu bài
+      đọc ô `error` trước khi so mã trạng thái nên đỏ bằng `KeyNotFoundException`; sửa bài cho so mã trạng thái trước, chạy lại đột biến;
+    - bỏ lọc loại đối tượng (tham số luôn null): loại `player` ra cả bảy sự kiện (`[7, 6, 5, 4, 3, 2, 1]` thay `[6, 5]`);
+    - xét trang kế bằng `>=` thay `>`: trang vừa đủ bảy dòng bị cắt còn sáu kèm trang kế (`(6, 2)` thay `(7, null)`).
+  - Lượt cuối, trên build mới từ mã đã khôi phục: cả solution `Platform.slnx` build `--no-incremental` 0 cảnh báo 0 lỗi;
+    `Platform.Architecture.Tests` 83/83; `Platform.Admin.Tests` 48/48; `AuditAdminTests` 4/4; SPA `npx tsc --noEmit` và `npm run build` OK.
+  - Chưa chạy trình duyệt thật cho trang mới (chủ tự thử theo `VAN-HANH.md`, mục "Tạo tài khoản admin (P8 — panel quản trị)").
+- **Cạm bẫy:**
+  - Nhật ký của host admin thật đã có sẵn sự kiện `admin_user.create` của lần tạo admin (người = chính admin vừa tạo): bài endpoint đầu
+    tiên đếm thiếu một dòng.
+  - C# 14: `mảng.Reverse()` gọi bản của `Span` (đảo tại chỗ, không trả gì). Dùng `Enumerable.Reverse(mảng)`.
+  - `boolean` nối chuỗi trong PostgreSQL ra `true`/`false` chữ thường (`True` là của .NET).
+  - Loại đối tượng không được có dấu hai chấm: một ca bài cũ dùng loại `game:9` bị từ chối đúng luật. Đổi thành `gam`, phải ra rỗng:
+    chứng minh loại so trọn, không so tiền tố.
+
 ## 2026-12-12 — Lead: gộp B7 (V560) và deploy B6 + B7 lên production
 
 - **Gộp B7:** nhánh `ops/background-tasks` @ `28794a0c` (một commit, cắt từ `1d0f609d`), fast-forward vào main. Lead soát V560 (vai NOLOGIN, CHECK,

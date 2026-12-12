@@ -34,6 +34,7 @@ import BotsPage from './Bots'
 import TelegramBotPage from './TelegramBot'
 import OpsAlertsPage from './OpsAlerts'
 import BackgroundTasksPage from './BackgroundTasks'
+import AuditPage from './Audit'
 import MaintenancePage from './Maintenance'
 import ServerPage from './Server'
 import StepUpDialog from './StepUp'
@@ -724,6 +725,8 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
             <OpsAlertsPage onExpired={onSignedOut} />
           ) : view === 'backgroundtasks' ? (
             <BackgroundTasksPage onExpired={onSignedOut} />
+          ) : view === 'audit' ? (
+            <AuditPage onExpired={onSignedOut} />
           ) : view === 'deposits' ? (
             <Deposits onExpired={onSignedOut} />
           ) : view === 'withdrawals' ? (
