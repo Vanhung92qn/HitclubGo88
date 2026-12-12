@@ -8,14 +8,15 @@ namespace Platform.Admin;
 /// The players' money requests at the admin page (docs/THIET-KE-NAP-RUT.md §4, V476):
 /// <list type="bullet">
 /// <item><c>POST /api/admin/money-adjustments/{id}/decide</c> — {approve, note}: approve a request awaiting a decision, or refuse it with
-///   a note (required: the player reads it in the client's history). Needs a session, a superadmin, and the CSRF token. Audited. 202:
-///   the worker moves the coins (a refused deposit request ends at once); 409 when the request awaits no decision.</item>
+///   a note (required: the player reads it in the client's history). Needs a session, a superadmin, and the CSRF token; an approval of
+///   <see cref="StepUp.LargeAmount"/> or more, a step-up too (B6: 403 <c>step_up_required</c>, nothing written). Audited. 202: the worker
+///   moves the coins (a refused deposit request ends at once); 409 when the request awaits no decision.</item>
 /// <item><c>GET /api/admin/money-requests/settings</c> — the rules a request is admitted under, how many await, and every bank of the
 ///   catalog with its configuration. Needs a session.</item>
 /// <item><c>POST /api/admin/money-requests/settings</c> — {open, depositLeast, depositMost, withdrawLeast, withdrawMost, pendingMost}.
-///   Needs a session, a superadmin, and the CSRF token. Audited.</item>
+///   Needs a session, a superadmin, the CSRF token and a step-up (B6). Audited.</item>
 /// <item><c>POST /api/admin/money-requests/banks</c> — {key, depositOpen, withdrawOpen, accountName, accountNumber, bankBranch, bankNote,
-///   sortOrder}: configures one bank (V478). Needs a session, a superadmin, and the CSRF token. Audited.</item>
+///   sortOrder}: configures one bank (V478). Needs a session, a superadmin, the CSRF token and a step-up (B6). Audited.</item>
 /// </list>
 /// The list of requests is <see cref="AdminPlayerEndpoints"/>' <c>GET /api/admin/money-adjustments?source=2&amp;status=0</c>.
 /// </summary>
@@ -75,6 +76,13 @@ public static class AdminMoneyRequestEndpoints
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_note");
         }
 
+        // A large approval is a dangerous write (B6): a fresh TOTP code first. A request's amount is never changed once written (V475, V476
+        // grant no UPDATE of it), so the amount read here is the one the decision moves. A refusal moves no coin of the house: no code.
+        if (request.Approve && !writer.SteppedUp && StepUp.IsLarge(await money.AmountOfAsync(id, ct).ConfigureAwait(false) ?? 0))
+        {
+            return AdminHttp.StepUpRefusal(writer)!;
+        }
+
         var decided = await money.DecideAsync(
             id, request.Approve, string.IsNullOrEmpty(note) ? null : note, writer.Principal.UserId, writer.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
         return decided == MoneyRequestDecideResult.Decided
@@ -100,6 +108,12 @@ public static class AdminMoneyRequestEndpoints
             return Denied(http);
         }
 
+        // The deposit and withdrawal settings are a dangerous write (B6): a fresh TOTP code first.
+        if (AdminHttp.StepUpRefusal(writer) is { } stepUp)
+        {
+            return stepUp;
+        }
+
         var request = await ReadAsync<SettingsRequest>(http, ct).ConfigureAwait(false);
         if (request is null || request.PendingMost is < short.MinValue or > short.MaxValue)
         {
@@ -118,6 +132,12 @@ public static class AdminMoneyRequestEndpoints
         if (await WriterAsync(http, auth, ct).ConfigureAwait(false) is not { } writer)
         {
             return Denied(http);
+        }
+
+        // A bank's account is a dangerous write (B6): a fresh TOTP code first.
+        if (AdminHttp.StepUpRefusal(writer) is { } stepUp)
+        {
+            return stepUp;
         }
 
         var request = await ReadAsync<BankRequest>(http, ct).ConfigureAwait(false);

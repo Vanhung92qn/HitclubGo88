@@ -139,12 +139,15 @@ public sealed class BackofficeSchemaTests(PostgresFixture fixture)
     [InlineData("backoffice.admin_user", "totp_last_step", "INSERT", false)]
     [InlineData("backoffice.admin_user", "username", "UPDATE", false)]
     [InlineData("backoffice.admin_user", "created_at", "UPDATE", false)]
-    // session: the token, its owner and the two ends are set once at creation; only the activity columns change after.
+    // session: the token, its owner and the two ends are set once at creation; only the activity columns change after — and the end of a
+    // step-up (B6, V559).
     [InlineData("backoffice.session", "token_hash", "INSERT", true)]
     [InlineData("backoffice.session", "absolute_expires_at", "INSERT", true)]
     [InlineData("backoffice.session", "created_at", "INSERT", false)]
     [InlineData("backoffice.session", "idle_expires_at", "UPDATE", true)]
     [InlineData("backoffice.session", "revoked_at", "UPDATE", true)]
+    [InlineData("backoffice.session", "elevated_until", "UPDATE", true)]
+    [InlineData("backoffice.session", "elevated_until", "INSERT", false)]
     [InlineData("backoffice.session", "token_hash", "UPDATE", false)]
     [InlineData("backoffice.session", "user_id", "UPDATE", false)]
     // audit.event: occurred_at is the server's clock, not the caller's — it is never writable, so no entry can be backdated.

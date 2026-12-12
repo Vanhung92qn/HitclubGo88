@@ -11,8 +11,8 @@ namespace Platform.Admin;
 /// <list type="bullet">
 /// <item><c>GET /api/admin/games</c> — every game's switch (open, who/when, note) with the two signals the UI gates
 ///   "open" on: table-hosted and driven. Needs a session.</item>
-/// <item><c>POST /api/admin/games/{id}/switch</c> — {open, note?} opens or closes. Needs a session, a superadmin and the
-///   CSRF token; audited. Opening a game that is table-hosted or has no driver yet is refused 409 (the API is the
+/// <item><c>POST /api/admin/games/{id}/switch</c> — {open, note?} opens or closes. Needs a session, a superadmin, the
+///   CSRF token and a step-up (B6: 403 <c>step_up_required</c> without one); audited. Opening a game that is table-hosted or has no driver yet is refused 409 (the API is the
 ///   boundary, not the SPA); closing is always allowed. A flip takes effect from the NEXT round — the running round
 ///   plays out.</item>
 /// </list>
@@ -185,6 +185,12 @@ public static class AdminGameEndpoints
         if (!AdminHttp.CsrfOk(http, session))
         {
             return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
+        }
+
+        // A game's switch is a dangerous write (B6): a fresh TOTP code first.
+        if (AdminHttp.StepUpRefusal(session) is { } stepUp)
+        {
+            return stepUp;
         }
 
         SetSwitchRequest? request;

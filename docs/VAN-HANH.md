@@ -3036,6 +3036,9 @@ printf '<password>\n' | ssh varder4-deploy "docker exec -i platform-admin-1 dotn
 - `<user>`: 3–32 chữ thường / số / gạch dưới. Mật khẩu gõ qua **stdin** (không nằm trên dòng lệnh, không vào process list).
 - stdout = **chỉ** dòng `otpauth://…` (lưu ra `otpauth.txt`); prompt + xác nhận ở stderr. Quét dòng đó vào authenticator — hiện **một lần duy nhất**.
 - Admin được gán vai `superadmin` (bỏ qua mọi kiểm quyền). Đăng nhập `admin.varder4.online` bằng user + mật khẩu + mã 6 số.
+- Thao tác nguy hiểm hỏi lại mã 6 số (B6): đóng/mở game, token bot, cài đặt cảnh báo vận hành, cài đặt nạp/rút và ngân hàng,
+  cộng/trừ hay duyệt từ 100 tr. Một mã mở 5 phút cho phiên đó. Mã đã dùng, kể cả lúc đăng nhập, không dùng lại được: chờ mã mới.
+  Chi tiết: `THIET-KE-VONG-DOI-DU-LIEU.md` §19.
 
 ### Thư và tin tức (sảnh — `docs/HOP-DONG-TAI-KHOAN-SANH.md` §3)
 

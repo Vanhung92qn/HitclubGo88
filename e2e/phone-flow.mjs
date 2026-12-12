@@ -357,7 +357,15 @@ async function adminBot(admin, rec) {
 
   await admin.locator('#tg-token').fill(process.env.E2E_BOT_TOKEN);
   await admin.locator('button[type="submit"]', { hasText: 'Lưu token' }).click();
-  const saved = await admin.locator('.tg-alert.ok', { hasText: 'Đã lưu token mới' }).first().waitFor({ timeout: STEP_MS }).then(() => true, () => false);
+  // A new token is a dangerous write (B6, THIET-KE-VONG-DOI-DU-LIEU.md §19): the page asks a fresh TOTP code before anything is written —
+  // the next step's, the login spent this one — then sends the same save again.
+  const stepUp = admin.locator('.su-card', { hasText: 'Nhập lại mã TOTP' }).first();
+  const asked = await stepUp.waitFor({ timeout: STEP_MS }).then(() => true, () => false);
+  if (!rec.step('"Lưu token" first asks a fresh TOTP code, nothing saved yet (step-up)',
+    asked && psql('SELECT token_sealed IS NULL FROM identity.telegram_bot') === 't', { asked })) return false;
+  await stepUp.locator('input.otp').fill(totp(process.env.E2E_ADMIN_OTPAUTH, Date.now() + 30_000));
+  await stepUp.locator('button[type="submit"]', { hasText: 'Xác nhận' }).click();
+  const saved =await admin.locator('.tg-alert.ok', { hasText: 'Đã lưu token mới' }).first().waitFor({ timeout: STEP_MS }).then(() => true, () => false);
   rec.step('"Lưu token": saved, and the token box is emptied', saved && (await admin.locator('#tg-token').inputValue()) === '',
     { saved, version: psql('SELECT version FROM identity.telegram_bot') });
   rec.step('the token is sealed in the database (no plain token in its row)',

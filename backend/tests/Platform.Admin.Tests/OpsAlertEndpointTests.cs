@@ -56,6 +56,8 @@ public sealed class OpsAlertEndpointTests(PostgresFixture fixture)
     {
         await using var admin = new AdminOverDatabase(await fixture.CreateDatabaseAsync(), new FakeTimeProvider(DateTimeOffset.UtcNow));
         using var client = await admin.SignedInAsync(Ct);
+        // Every route but the test message changes a setting: a dangerous write (B6), so the session steps up first.
+        await admin.StepUpAsync(client, Ct);
         var csrf = admin.Csrf;
 
         await AnswersAsync(client, csrf, "/token", new { token = "not a token" }, HttpStatusCode.BadRequest, "not_a_token");
@@ -86,6 +88,7 @@ public sealed class OpsAlertEndpointTests(PostgresFixture fixture)
         await using var admin = new AdminOverDatabase(db, new FakeTimeProvider(DateTimeOffset.UtcNow),
             new Dictionary<string, string?> { [TelegramOptions.BotKeyConfigKey] = Key });
         using var client = await admin.SignedInAsync(Ct);
+        await admin.StepUpAsync(client, Ct);
         var answers = new List<string>();
 
         using (var set = await PostAsync(client, admin.Csrf, "/token", new { token = " " + Token + "\n" }))

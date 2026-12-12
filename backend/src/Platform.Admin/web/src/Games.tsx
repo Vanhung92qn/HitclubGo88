@@ -99,6 +99,8 @@ export default function Games({ onExpired }: { onExpired: () => void }): ReactNo
       setReload((x) => x + 1)
     } else if (result.status === 401) {
       onExpired()
+    } else if (result.error === api.STEP_UP_REQUIRED) {
+      setError(api.STEP_UP_WORDS)
     } else if (result.error === 'not_openable') {
       setError('Game này chưa mở được từ admin (chưa có host chạy, hoặc là bàn bài).')
     } else {

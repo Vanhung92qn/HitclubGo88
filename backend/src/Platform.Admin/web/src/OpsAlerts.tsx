@@ -41,6 +41,7 @@ const ERRORS: Record<string, string> = {
   bad_request: 'Yêu cầu không hợp lệ, tải lại trang rồi thử lại.',
   forbidden: 'Chỉ superadmin được đổi cảnh báo vận hành.',
   csrf: 'Phiên làm việc đã đổi, tải lại trang rồi thử lại.',
+  [api.STEP_UP_REQUIRED]: api.STEP_UP_WORDS,
 }
 
 // The worker's words for a failure (OpsAlertService.KindOf, OpsHeartbeat), as the owner reads them.

@@ -152,6 +152,16 @@ a{color:inherit;} button{font-family:inherit;color:inherit;}
 .theme-toggle button.on{background:var(--surface);color:var(--accent);box-shadow:var(--shadow-1);}
 .theme-toggle .ic{width:1.05rem;height:1.05rem;}
 
+/* ---------- step-up: the TOTP code a dangerous write asks for (StepUp.tsx), above every page's own modal ---------- */
+.su-back{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:1rem;background:rgba(10,12,20,.55);}
+.su-card{width:100%;max-width:380px;background:var(--surface);border:1px solid var(--border-soft);border-radius:var(--radius-lg);box-shadow:var(--shadow-2);
+  padding:clamp(1.2rem,5vw,1.6rem);animation:fadeUp .25s var(--ease) both;}
+.su-title{margin:0 0 .35rem;font-size:1.1rem;font-weight:700;color:var(--text);text-align:center;}
+.su-sub{margin:0 0 1rem;font-size:.85rem;color:var(--text-muted);text-align:center;}
+.su-form{display:flex;flex-direction:column;gap:.8rem;}
+.su-actions{display:flex;gap:.6rem;justify-content:flex-end;}
+.su-actions .btn{flex:1 1 0;}
+
 /* ---------- animations ---------- */
 @keyframes fadeUp{from{opacity:0;transform:translateY(12px);}to{opacity:1;transform:none;}}
 @keyframes shine{to{left:150%;}}

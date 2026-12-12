@@ -13,7 +13,9 @@ namespace Platform.Admin;
 ///   superadmin, and the CSRF token. Audited.</item>
 /// <item><c>POST /api/admin/players/{id}/adjust</c> — {requestId, amount, reason}: an order to add (amount &gt; 0) or take
 ///   (amount &lt; 0) coins on the person's main account (docs/THIET-KE-NAP-RUT.md §2). Needs a session, a superadmin, and the
-///   CSRF token. Audited. 202 with the order's id: the worker carries it out, the page asks the order until it is answered.</item>
+///   CSRF token; from <see cref="StepUp.LargeAmount"/> either way, a step-up too (B6: 403 <c>step_up_required</c>, nothing written —
+///   the page sends the same request id again). Audited. 202 with the order's id: the worker carries it out, the page asks the order
+///   until it is answered.</item>
 /// <item><c>GET /api/admin/players/{id}/phone</c> — the player's verified number, its Telegram user and its links and unlinks
 ///   (docs/THIET-KE-XAC-MINH-SDT.md §9): in full for a superadmin, masked otherwise (the owner, 2026-11-25). Needs a session.</item>
 /// <item><c>POST /api/admin/players/{id}/phone/unlink</c> — {reason}: removes the link for a player who lost their Telegram; the
@@ -91,6 +93,13 @@ public static class AdminPlayerEndpoints
         if (reason.Length is 0 or > MoneyAdjustmentAdmin.MaxReasonLength)
         {
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_reason");
+        }
+
+        // A large adjustment is a dangerous write (B6): a fresh TOTP code first. Refused before the order is written, so the same request
+        // id sent again after the code is a first order, not a conflict.
+        if (StepUp.IsLarge(request.Amount) && AdminHttp.StepUpRefusal(session) is { } stepUp)
+        {
+            return stepUp;
         }
 
         var ordered = await money.OrderAsync(

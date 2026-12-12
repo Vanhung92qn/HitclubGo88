@@ -16,6 +16,7 @@ const DECIDE_ERRORS: Record<string, string> = {
   bad_note: 'Từ chối cần ghi lý do (tối đa 200 ký tự).',
   forbidden: 'Chỉ superadmin được duyệt.',
   csrf: 'Phiên làm việc hết hạn bảo vệ. Hãy tải lại trang.',
+  [api.STEP_UP_REQUIRED]: api.STEP_UP_WORDS,
 }
 
 /** How often the queue reads itself, and the settings (the held total, both counts, the banks' names). */
@@ -405,6 +406,7 @@ export function RulesCard({ settings, onSaved, onExpired }: { settings: MoneyReq
     setSaving(false)
     if (result?.ok) { setMessage('Đã lưu.'); onSaved() }
     else if (result?.status === 401) onExpired()
+    else if (result?.error === api.STEP_UP_REQUIRED) setMessage(api.STEP_UP_WORDS)
     else setMessage(result?.error === 'forbidden' ? 'Chỉ superadmin được đổi cài đặt.' : 'Không lưu được: kiểm tra lại các số.')
   }
 

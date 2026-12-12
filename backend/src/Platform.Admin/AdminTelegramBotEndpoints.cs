@@ -10,10 +10,12 @@ namespace Platform.Admin;
 /// <item><c>GET /api/admin/telegram-bot</c> — <see cref="TelegramBotView"/>: what the page shows; never the token.</item>
 /// <item><c>GET /api/admin/telegram-bot/today</c> — <see cref="PhoneDayStats"/>: what the bot and the players did in today's business day
 ///   (Phase 2, V491).</item>
-/// <item><c>POST /api/admin/telegram-bot/token</c> {token} — a new token, sealed by this host. 204; 400 <c>not_a_token</c>; 409 <c>no_key</c>.</item>
+/// <item><c>POST /api/admin/telegram-bot/token</c> {token} — a new token, sealed by this host. 204; 400 <c>not_a_token</c>; 409 <c>no_key</c>;
+///   403 <c>step_up_required</c> without a step-up (B6).</item>
 /// <item><c>POST /api/admin/telegram-bot/enabled</c> {enabled} — the switch. 204; 409 <c>no_token</c>.</item>
 /// </list>
-/// Every write needs a session, a superadmin and the CSRF token, and is audited; a read needs a session. The token in a request body is
+/// Every write needs a session, a superadmin and the CSRF token, and is audited; a read needs a session. A token is a dangerous write
+/// (B6): it needs a step-up too. The token in a request body is
 /// read once, sealed, and dropped: no answer, refusal or log line repeats it (this host logs no request body at all).
 /// </summary>
 public static class AdminTelegramBotEndpoints
@@ -58,6 +60,12 @@ public static class AdminTelegramBotEndpoints
         if (await WriterAsync(http, auth, ct).ConfigureAwait(false) is not { } writer)
         {
             return Denied(http);
+        }
+
+        // A bot's token is a dangerous write (B6): a fresh TOTP code first, before the body (the token) is read at all.
+        if (AdminHttp.StepUpRefusal(writer) is { } stepUp)
+        {
+            return stepUp;
         }
 
         var request = await ReadBodyAsync<TokenRequest>(http, ct).ConfigureAwait(false);

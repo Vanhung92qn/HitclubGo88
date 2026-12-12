@@ -32,6 +32,17 @@ internal static class AdminHttp
     public static bool CsrfOk(HttpContext http, AdminSession session) =>
         BackofficeAuth.VerifyCsrf(session, http.Request.Headers[CsrfHeader]);
 
+    /// <summary>The code a dangerous write answers a session without a step-up (B6): the panel then asks a TOTP code and sends the request again.</summary>
+    public const string StepUpRequired = "step_up_required";
+
+    /// <summary>
+    /// What a dangerous write answers a session that holds no step-up (B6, <see cref="StepUp"/>): 403 <see cref="StepUpRequired"/>, before it
+    /// writes anything — or null when the session holds one. The panel gives a code to <c>POST /api/admin/step-up</c> and sends the same
+    /// request again, its request id unchanged.
+    /// </summary>
+    public static JsonHttpResult<ErrorResponse>? StepUpRefusal(AdminSession session) =>
+        session.SteppedUp ? null : Error(StatusCodes.Status403Forbidden, StepUpRequired);
+
     public static JsonHttpResult<ErrorResponse> Error(int statusCode, string code, string? reason = null) =>
         TypedResults.Json(new ErrorResponse(code, reason), Json, statusCode: statusCode);
 

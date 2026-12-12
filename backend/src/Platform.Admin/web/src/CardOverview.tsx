@@ -60,7 +60,9 @@ export default function CardOverview({ onExpired }: { onExpired: () => void }): 
         setSaid(
           r.status === 409
             ? `${gameName(g.gameId)}: không mở được — không máy chủ bàn nào đang phục vụ.`
-            : r.status === 403
+            : r.error === api.STEP_UP_REQUIRED
+              ? api.STEP_UP_WORDS
+              : r.status === 403
               ? 'Cần quyền superadmin để mở/đóng game.'
               : `${gameName(g.gameId)}: không đổi được công tắc (${r.error}).`,
         )

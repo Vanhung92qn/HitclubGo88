@@ -15,6 +15,7 @@ const ERRORS: Record<string, string> = {
   bad_request: 'Dữ liệu không hợp lệ.',
   forbidden: 'Chỉ superadmin được đổi ngân hàng.',
   csrf: 'Phiên làm việc hết hạn bảo vệ. Hãy tải lại trang.',
+  [api.STEP_UP_REQUIRED]: api.STEP_UP_WORDS,
 }
 
 export function BankManager({ banks, onSaved, onExpired }: { banks: MoneyBank[]; onSaved: () => void; onExpired: () => void }): ReactNode {

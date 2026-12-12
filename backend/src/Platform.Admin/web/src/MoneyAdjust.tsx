@@ -37,6 +37,7 @@ const ERRORS: Record<string, string> = {
   request_conflict: 'Lệnh này đã được gửi với nội dung khác. Hãy mở lại hộp thoại và gửi lại.',
   forbidden: 'Chỉ superadmin được cộng/trừ tiền.',
   csrf: 'Phiên làm việc hết hạn bảo vệ. Hãy tải lại trang.',
+  [api.STEP_UP_REQUIRED]: api.STEP_UP_WORDS,
 }
 
 export function formatCoins(value: number): string {

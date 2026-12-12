@@ -3,6 +3,68 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-12 — Nhập lại TOTP cho thao tác nguy hiểm (B6, V559)
+
+- **Việc:** B6 của kế hoạch nâng vận hành (chủ "Làm tiếp" 12/12, sau khi B5 lên prod).
+  - Phiên admin mang `elevated_until`. Thao tác nguy hiểm trên phiên chưa nâng trả 403 `step_up_required` trước khi ghi gì.
+  - Trang hỏi mã TOTP trong một hộp thoại, rồi gửi lại đúng yêu cầu cũ. Nâng xong thì 5 phút không hỏi lại.
+  - Thiết kế: `THIET-KE-VONG-DOI-DU-LIEU.md` §19.
+- **Tệp:**
+  - `Backoffice/BackofficeAuth.cs`: `StepUpAsync` (`StepUpOutcome`, `StepUpResult`); `AdminSession` thêm `SessionId`, `SteppedUp` (đọc
+    trong `AuthenticateAsync`);
+  - `Backoffice/StepUp.cs` (mới): `Lifetime` 5 phút, `LargeAmount` 100 tr, `IsLarge`; `Backoffice/MoneyAdjustmentAdmin.cs`:
+    `AmountOfAsync`;
+  - `Platform.Admin`:
+    - `AdminHttp.StepUpRefusal` / `StepUpRequired`; `AdminAuthEndpoints`: `POST /api/admin/step-up`, hạn mức `admin-sign-in` của đăng nhập;
+    - hỏi mã ở `AdminGameEndpoints`, `AdminCardActionEndpoints`, `AdminTelegramBotEndpoints`, `AdminOpsAlertEndpoints`
+      (`SettingWriterAsync`), `AdminPlayerEndpoints` (cộng/trừ), `AdminMoneyRequestEndpoints` (duyệt, quy định, ngân hàng);
+  - trang: `api.ts` (`guarded`, `stepUp`, `onStepUp`), `StepUp.tsx` (mới), `App.tsx`, `index.css` (lớp `su-`), lời lỗi ở bảy trang;
+  - `Persistence/Sql/V559_session_step_up.sql` + migration `20261211130000_SessionStepUp`;
+  - test:
+    - `StepUpEndpointTests` (mới); `BackofficeAuthTests` (ba bài); `BackofficeSchemaTests`;
+    - `OpsAlertEndpointTests`: nâng phiên trước khi ghi;
+    - `AdminOverDatabase`: `StepUpAsync`, `PostStepUpAsync`, `CodeAt`, `StepNow`, bộ ghi log tuỳ chọn;
+    - `LiveMigrationTests`: V559 vào sáu danh sách migration;
+  - e2e: `stepup-admin-local.mjs` + `stepup-admin.mjs` (mới); `phone-flow.mjs`: lưu token bot người chơi giờ hỏi mã;
+  - tài liệu: `THIET-KE-VONG-DOI-DU-LIEU.md` §19, `VAN-HANH.md`, `CLAUDE.md` một dòng bảng thuật ngữ.
+- **Nghiệp vụ đổi:**
+  - Các thao tác ở §19.5 cần phiên đã nâng trong 5 phút qua: đóng/mở game nhà cái và game bài, token bot người chơi, cài đặt cảnh báo vận
+    hành, cộng/trừ và duyệt nạp/rút từ 100 tr, cài đặt nạp/rút và ngân hàng.
+  - Mã nâng dùng chung bộ chống phát lại (`totp_last_step`) và ngân sách đoán (`SignInThrottle`) với đăng nhập. Mã vừa đăng nhập không
+    nâng được: phải chờ mã kế (tối đa 30 s), trang nói rõ điều đó.
+  - Mỗi lần nhập ghi `step_up.success` hay `step_up.failure` kèm lý do. Mã không bao giờ vào câu trả lời, audit, log.
+  - Chỉ host admin đổi. Không chạm tiền, không chạm game.
+- **Khác kế hoạch:**
+  - hỏi mã cả ở cài đặt quy định nạp/rút: kế hoạch chỉ ghi "cài đặt ngân hàng", nhưng hai thứ cùng trang, cùng mức nguy hiểm;
+  - ngưỡng 100 tr do làn chọn. Số thật trên prod (12/12, chỉ đọc): admin cộng 1–50 tr (trung vị 10 tr); một lần trừ 55,8 tr; người
+    chơi nạp tới 200 tr; trần cài đặt nạp và rút 500 tr;
+  - "chạy nén/dọn": trang admin chưa có nút nào ⇒ B7 hỏi mã cho nút của nó;
+  - ngoài danh sách đã duyệt, chưa hỏi mã: giftcode, khoá/đóng tài khoản, cấm game/chat, set kết quả, bias. B9 liệt kê để chủ chọn;
+  - V559 / `20261211130000` là mốc cuối của dải được cấp ⇒ B7 trở đi cần lead cấp dải mới.
+- **Kiểm bằng hiện vật** (pg-test cổng 55433, `PLATFORM_REQUIRE_DATABASE=1`, mọi lần `skipped: 0`; chi tiết từng bài ở §19.9):
+  - `StepUpEndpointTests`: bốn bài trên host admin thật (`AdminOverDatabase`, đăng nhập bằng mật khẩu và mã TOTP thật).
+  - `BackofficeAuthTests`: ba bài mới — chỉ phiên đó và chỉ 5 phút; hai lần nâng ở hai phiên đua một lần đăng nhập trên một mã (10 vòng,
+    xanh 3/3 lần chạy); phiên đã kết thúc không nâng và không tiêu mã.
+  - Trình duyệt thật (`e2e/stepup-admin-local.mjs`: DB riêng, host admin thật, HTTPS, CSP thật): 20/20. `e2e/phone-flow.mjs` đã sửa theo
+    hộp hỏi mã nhưng chưa chạy (cần client game).
+  - Đột biến (build `--no-incremental`, khôi phục bằng ghi tệp mới; sau khôi phục, phần diff khớp từng byte với bản sao trước đột biến):
+    15 lần chạy (14 phía máy chủ, 1 phía trang), bảng ở §19.9. 14 lần đỏ đúng bài. Phép 3b xanh ⇒ lộ bài đua yếu ở trên; viết lại xong thì phép 3c đỏ "round 0: the step-ups came
+    to SteppedUp and SteppedUp". Phép ghi mã vào log chạy hai bản: cả đăng nhập lẫn lần nâng, rồi chỉ lần nâng — cả hai đỏ 3/3 mã. Phép
+    trang (`api.guarded` không gửi lại): trình duyệt 9/11, khôi phục ⇒ 20/20.
+  - Lượt cuối, trên build mới từ mã đã khôi phục: cả solution `Platform.slnx` build `--no-incremental` 0 cảnh báo 0 lỗi;
+    `Platform.Architecture.Tests` 83/83; `LiveMigrationTests` 16/16; `BackofficeAuthTests` + `BackofficeSchemaTests` 151/151;
+    `Platform.Admin.Tests` 45/45.
+- **Cạm bẫy:**
+  - PostgreSQL giữ micro giây, tick của .NET là 100 ns. Bài so mốc trả về với cột trong DB đỏ lần đầu (…14,5178953 so với …14,5178950):
+    đồng hồ của bài phải bắt đầu ở giây chẵn.
+  - Playwright coi phần tử còn opacity 0 là "thấy được" ⇒ ảnh chụp bắt giữa hoạt cảnh hiện dần. Chờ 400 ms rồi mới chụp.
+  - Ngân sách đoán: lần đầu tạo cửa sổ với một lần; đăng nhập phát lại mã cũ cũng tính và không xoá; lần nâng đúng xoá cửa sổ. Bài đếm
+    theo đúng luật này (đếm sai lần đầu).
+  - Bài đua cũ (một lần nâng đua một lần đăng nhập) vẫn xanh khi bỏ chốt chống phát lại của lần nâng. Đăng nhập băm mật khẩu nên luôn
+    đến sau, và bị chốt của chính nó từ chối. Viết lại: hai lần nâng ở hai phiên cùng đua với một lần đăng nhập.
+  - Ở máy thử không có host lái game ⇒ trang Games không mở lại được game. Phần "hết 5 phút" của e2e dùng giờ yên lặng cảnh báo thay.
+  - Cột ngân hàng là `bank_key`, không phải `key`.
+
 ## 2026-12-12 — Lead: gộp và deploy B5 (V558) lên production
 
 - **Gộp:** ff `main` → `000ab319`.

@@ -1713,6 +1713,159 @@ Log 24 giờ của từng container, nén `gzip -6`:
 
 ---
 
+## 19. Nhập lại TOTP cho thao tác nguy hiểm (B6, V559, 12/12)
+
+Kế hoạch nâng vận hành, mục 3.2 của bản lead casino (chủ duyệt B2–B10 ngày 12/12). Một phiên admin bị chiếm (cookie lộ, máy để mở)
+không đủ để làm thao tác nguy hiểm: cần thêm mã TOTP mới.
+
+### 19.1 Cách chạy
+
+- Phiên mang `backoffice.session.elevated_until` (V559). Thao tác nguy hiểm trên phiên chưa nâng ⇒ 403 `step_up_required`, **trước khi
+  ghi gì**: không dòng nào đổi, không audit nào của thao tác.
+- Trang hỏi mã trong một hộp thoại (`StepUp.tsx`) và gửi `POST /api/admin/step-up {totp}`. Mã được nhận thì trang gửi lại **đúng** yêu
+  cầu cũ một lần, cùng thân, cùng mã yêu cầu (`api.guarded`). Nhiều thao tác cùng chờ thì dùng chung một hộp thoại.
+- Mã đúng ⇒ `elevated_until = bây giờ + 5 phút` (`StepUp.Lifetime`), chỉ cho phiên đó. Phiên khác của cùng admin không được nâng.
+- Hạn so bằng đồng hồ của host (`TimeProvider`), như hạn idle và hạn tuyệt đối của phiên: phiên còn nâng khi `bây giờ < elevated_until`.
+- Huỷ hộp thoại ⇒ trang nhận lại câu 403 và nói "Thao tác này cần nhập lại mã TOTP. Chưa nhập mã nên chưa làm gì." (`api.STEP_UP_WORDS`).
+
+### 19.2 Mã chỉ dùng một lần, chung với đăng nhập
+
+- Cùng `Totp.Match` (cửa sổ ±1 bước 30 s) và cùng câu chống phát lại của đăng nhập:
+  `UPDATE backoffice.admin_user SET totp_last_step = $2 WHERE id = $1 AND (totp_last_step IS NULL OR totp_last_step < $2)`.
+  - Mã vừa đăng nhập không nâng được phiên. Mã đã nâng không đăng nhập được.
+  - Nhiều lần dùng một mã cùng lúc (nâng ở hai phiên, đăng nhập) chỉ một lần thắng, nhờ khoá dòng admin.
+- Thứ tự khoá: dòng admin trước, dòng phiên sau — như đăng nhập (admin rồi INSERT phiên).
+- Phiên đã kết thúc (đăng xuất, hết idle, hết hạn tuyệt đối) hay admin bị khoá ⇒ không nâng. **Mã không bị tiêu**: giao dịch lùi cả lần
+  tiêu bước.
+- Đoán mã đếm vào ngân sách của đăng nhập (`SignInThrottle`: 10 lần trong 15 phút mỗi tài khoản).
+  - Hết ngân sách ⇒ cả nâng lẫn đăng nhập bị từ chối (429 `throttled`), kể cả với mã đúng.
+  - Nâng được ⇒ quên các lần sai, như đăng nhập đúng.
+- `POST /api/admin/step-up` dùng hạn mức `admin-sign-in` của đăng nhập (20 lần/phút mỗi địa chỉ).
+
+### 19.3 Câu trả lời
+
+| Kết cục | HTTP | `error` |
+|---|---|---|
+| nâng được | 200 `{until}` | — |
+| mã sai | 403 | `bad_totp` |
+| mã đã dùng (lúc đăng nhập hay lần trước) | 409 | `totp_used` |
+| quá số lần | 429 | `throttled` |
+| phiên đã kết thúc, admin bị khoá | 401 | `unauthenticated` |
+| thiếu CSRF | 403 | `csrf` |
+| thân không đọc được | 400 | `bad_request` |
+
+### 19.4 Audit
+
+- Mỗi lần nhập ghi một `audit.event`:
+  - `step_up.success`: target `session:<id>`, chi tiết `{"until": …}`;
+  - `step_up.failure` với lý do `throttled`, `disabled`, `totp-unreadable`, `bad-totp`, `totp-replay` hay `session-ended`.
+- Mã không bao giờ nằm trong câu trả lời, dòng audit hay dòng log. Bài kiểm đòi cả ba (§19.9).
+
+### 19.5 Thao tác cần nhập lại mã
+
+| Thao tác | Đường |
+|---|---|
+| Đóng/mở game nhà cái | `POST /api/admin/games/{id}/switch` |
+| Đóng/mở game bài | `POST /api/admin/card-games/{id}/switch` |
+| Token bot người chơi | `POST /api/admin/telegram-bot/token` |
+| Cài đặt cảnh báo vận hành | `POST /api/admin/ops-alerts/` `token`, `enabled`, `bind`, `unbind`, `ping`, `quiet` |
+| Cộng/trừ tiền lớn (\|số tiền\| ≥ 100.000.000) | `POST /api/admin/players/{id}/adjust` |
+| Duyệt yêu cầu nạp/rút lớn (≥ 100.000.000) | `POST /api/admin/money-adjustments/{id}/decide`, chỉ khi duyệt |
+| Cài đặt nạp/rút và ngân hàng | `POST /api/admin/money-requests/settings`, `POST /api/admin/money-requests/banks` |
+
+- Không hỏi mã: tin thử cảnh báo (`/ops-alerts/test`), công tắc bot người chơi (`/telegram-bot/enabled`), từ chối yêu cầu nạp/rút,
+  cộng/trừ và duyệt dưới ngưỡng.
+- Ngưỡng `StepUp.LargeAmount` = 100.000.000, tính cả hai chiều. Chọn theo số thật trên prod (12/12, chỉ đọc):
+  - admin cộng 1–50 tr (trung vị 10 tr); một lần trừ 55,8 tr;
+  - người chơi nạp tới 200 tr; rút ≤ 324.234;
+  - trần cài đặt nạp và rút: 500 tr.
+- Duyệt: số tiền của yêu cầu đọc trước (`MoneyAdjustmentAdmin.AmountOfAsync`). Số tiền một yêu cầu không bao giờ đổi, nên đọc trước an toàn.
+
+### 19.6 Khác kế hoạch
+
+- Kế hoạch ghi "cài đặt ngân hàng". Làn hỏi mã cả ở cài đặt quy định nạp/rút (bật/tắt, min/max, số chờ): cùng trang, cùng mức nguy hiểm.
+- Ngưỡng 100 tr do làn chọn. Kế hoạch chỉ nói "cộng/trừ tiền lớn", không nêu số.
+- "Chạy nén/dọn": trang admin chưa có nút nào chạy nén hay dọn (chỉ có lệnh worker trên VPS). B7 (trang tác vụ nền) phải hỏi mã cho nút
+  của nó.
+- Ngoài danh sách đã duyệt, chưa hỏi mã: tạo/sửa giftcode, khoá/đóng tài khoản, cấm game/chat, set kết quả, bias… B9 (bài khai quyền
+  endpoint) liệt kê chúng để chủ chọn.
+
+### 19.7 Lược đồ (V559, mốc `20261211130000_SessionStepUp`)
+
+- `ALTER TABLE backoffice.session ADD COLUMN elevated_until timestamptz` (chỉ catalog, không viết lại bảng) và
+  `GRANT UPDATE (elevated_until)` cho `backoffice_app`.
+- Chỉ host admin dùng bảng này. Không chạm bảng tiền, không lấy khoá nào mà game giữ ⇒ deploy giờ nào cũng được.
+
+### 19.8 Mã
+
+- Host admin:
+  - `BackofficeAuth.StepUpAsync` (`StepUpOutcome`, `StepUpResult`); `AdminSession.SteppedUp`, đọc trong `AuthenticateAsync`;
+  - `StepUp` (`Lifetime`, `LargeAmount`, `IsLarge`);
+  - `AdminHttp.StepUpRefusal` / `StepUpRequired`; `AdminOpsAlertEndpoints.SettingWriterAsync`;
+  - `AdminAuthEndpoints` (`/api/admin/step-up`); `MoneyAdjustmentAdmin.AmountOfAsync`.
+- Trang: `api.guarded`, `stepUp`, `onStepUp`, `STEP_UP_REQUIRED`, `STEP_UP_WORDS`; `StepUp.tsx` (lớp `su-` trong `index.css`).
+- SQL: `V559_session_step_up.sql`.
+
+### 19.9 Kiểm chứng
+
+Mọi bài chạy trên PostgreSQL 18 thật (cụm thử cổng 55433, `PLATFORM_REQUIRE_DATABASE=1`, `skipped: 0`).
+
+- `StepUpEndpointTests` (`Platform.Admin.Tests`): host admin thật qua `AdminOverDatabase`, đăng nhập bằng mật khẩu và mã TOTP thật như
+  trang. Bốn bài:
+  - `Every_dangerous_write_waits_for_a_code_and_writes_nothing_while_its_neighbours_do_not`: mọi đường ở §19.5 trả 403
+    `step_up_required` và không ghi gì (công tắc, bot, cài đặt cảnh báo, lệnh, yêu cầu, quy định, ngân hàng như cũ; audit chỉ có lần tạo
+    admin và lần đăng nhập). Các đường lân cận ở §19.5 không hỏi mã. Số tiền đúng bằng 100 tr phải hỏi mã;
+  - `The_same_requests_pass_once_the_session_steps_up_and_for_five_minutes_only`: nâng xong, gửi lại đúng các yêu cầu vừa bị từ chối,
+    cùng mã yêu cầu, thì qua. Hết 5 phút thì hỏi lại; mã mới mở thêm 5 phút;
+  - `The_step_up_answers_its_refusals_by_name_and_a_code_works_once`: mã đăng nhập ⇒ 409, mã sai ⇒ 403, mã kế ⇒ 200 đúng một lần (lần hai
+    409; đăng nhập bằng mã đó cũng hỏng); hết ngân sách ⇒ 429, cả với mã đúng và với đăng nhập đúng mật khẩu;
+  - `No_answer_audit_row_or_log_line_carries_a_code`: mã sai, mã đúng, mã đã dùng không có trong câu trả lời, dòng audit, dòng log nào.
+    Bộ ghi log giữ mọi dòng ở mọi mức, kèm giá trị có cấu trúc và ngoại lệ. Bài đòi nó đã thấy host làm việc: bộ ghi im thì chẳng chứng
+    minh gì.
+- `BackofficeAuthTests` (`Platform.Identity.Tests`, vai `backoffice_app` như host admin), ba bài mới:
+  - `A_step_up_lifts_its_own_session_only_and_for_five_minutes`: chỉ phiên đó được nâng. Còn ở giây cuối, hết đúng ở mốc
+    `elevated_until`;
+  - `Two_step_ups_and_a_login_racing_one_code_leave_one_winner`: 10 vòng, mỗi vòng nâng hai phiên và một lần đăng nhập cùng lúc với một
+    mã ⇒ đúng một bên thắng. Số dòng audit và số phiên khớp kết quả từng vòng;
+  - `A_session_that_ended_takes_no_step_up_and_spends_no_code`: phiên đã đăng xuất, phiên hết idle, admin bị khoá ⇒ không nâng. Lần đăng
+    nhập sau vẫn dùng được đúng mã đó.
+- `BackofficeSchemaTests`: `backoffice_app` UPDATE được `elevated_until`, không INSERT được. `LiveMigrationTests`: V559 trong cả sáu danh
+  sách migration.
+- Trình duyệt thật (`e2e/stepup-admin-local.mjs`: DB riêng, host admin thật, HTTPS, CSP thật; luồng `e2e/stepup-admin.mjs`): 20/20.
+  - Lưu ngân hàng trong hộp ngân hàng thì hộp hỏi mã hiện **trên** nó. Huỷ ⇒ lời "Chưa nhập mã nên chưa làm gì". Mã sai ⇒ "Mã không
+    đúng". Mã vừa đăng nhập ⇒ "Mã này vừa dùng". Mã kế ⇒ ngân hàng được lưu. Audit đúng thứ tự `bad-totp`, `totp-replay`, `success`.
+  - Đóng Tài Xỉu trong 5 phút sau đó không hỏi mã. Lùi `elevated_until` bằng psql ⇒ lưu giờ yên lặng cảnh báo hỏi lại; Esc ⇒ lời trên
+    trang.
+  - Ở bề ngang 400 px hộp vẫn vừa. Huỷ không tiêu mã. Không vi phạm CSP, không lỗi trang, không 5xx.
+- Đột biến (build `--no-incremental`, khôi phục bằng ghi tệp mới; bản sau khôi phục so khớp từng byte với bản trước đột biến):
+
+  | # | Đột biến | Bài đỏ, lời đỏ |
+  |---|---|---|
+  | 1 | `StepUpRefusal` luôn null | đường nguy hiểm: "/api/admin/games/100/switch answered 200" |
+  | 2 | cửa ghi cài đặt cảnh báo bỏ hỏi mã | đường nguy hiểm: "ops-alerts/token answered 409 no_key" |
+  | 3 | bỏ chốt chống phát lại của lần nâng | lời từ chối: "Expected (Conflict, totp_used), Actual (OK, null)" |
+  | 3b | như 3 | bài đua cũ (một lần nâng đua một lần đăng nhập): **xanh** ⇒ viết lại thành bài đua hai lần nâng |
+  | 3c | như 3 | bài đua mới: "round 0: the step-ups came to SteppedUp and SteppedUp" |
+  | 4 | phiên đã nâng không bao giờ hết | 5 phút: "/api/admin/ops-alerts/quiet answered 204" sau mốc hết |
+  | 5 | `<` thành `<=` ở mốc hết | phiên của mình: `Assert.False` ở đúng mốc `elevated_until` |
+  | 6 | lần nâng không đếm vào ngân sách | lời từ chối: "Expected (TooManyRequests, throttled), Actual (OK, null)" |
+  | 7 | phiên đã đăng xuất vẫn nâng | phiên đã kết thúc: "Expected Ended, Actual SteppedUp" |
+  | 8 | phiên đã kết thúc vẫn tiêu mã (commit thay rollback) | phiên đã kết thúc: lần đăng nhập sau không dùng được mã |
+  | 9 | ngưỡng tính từ trên 100 tr | đường nguy hiểm: "players/…/adjust answered 202" ở đúng 100 tr |
+  | 10 | ghi mã vào log (lần nâng và đăng nhập) | không mang mã: 3/3 mã có trong log |
+  | 10b | ghi mã vào log, chỉ ở lần nâng | không mang mã: 3/3 mã có trong log |
+  | 11 | mã trong lý do audit | không mang mã: `bad-totp-000000` trong audit |
+  | 12 | trang nhận mã nhưng không gửi lại yêu cầu (`api.guarded`) | trình duyệt 9/11: "the next code is taken … the bank is saved" — ngân hàng giữ nguyên, hộp ngân hàng không đóng |
+
+  Khôi phục xong: trình duyệt chạy lại 20/20; lượt kiểm cuối build lại cả solution từ đầu và chạy lại mọi bài ở trên (số liệu ở `NHAT-KY.md`, mục B6).
+
+### 19.10 Lúc deploy
+
+- V559 thêm một cột nullable: khoá ACCESS EXCLUSIVE trên `backoffice.session` trong tích tắc. Chỉ host admin dùng bảng.
+- Sau deploy, mọi thao tác ở §19.5 hỏi mã: chủ cần ứng dụng xác thực trong tay.
+
+---
+
 ## Phụ lục A. Lệnh đo (chạy lại được, chỉ đọc)
 
 ```bash

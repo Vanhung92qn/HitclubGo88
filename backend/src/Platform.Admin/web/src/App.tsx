@@ -35,6 +35,7 @@ import TelegramBotPage from './TelegramBot'
 import OpsAlertsPage from './OpsAlerts'
 import MaintenancePage from './Maintenance'
 import ServerPage from './Server'
+import StepUpDialog from './StepUp'
 import KenoPage from './Keno'
 import AviatorPage from './Aviator'
 import SunRongPage from './SunRong'
@@ -738,6 +739,7 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
           )}
         </div>
       </div>
+      <StepUpDialog />
     </div>
   )
 }

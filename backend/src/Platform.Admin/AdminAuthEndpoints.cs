@@ -14,6 +14,9 @@ namespace Platform.Admin;
 ///   429. The body must be JSON (no CORS preflight is granted), which blocks a cross-site login POST.</item>
 /// <item><c>GET /api/admin/me</c> — the current user, or 401. The SPA calls it on load to decide login vs. dashboard.</item>
 /// <item><c>POST /api/admin/logout</c> — revokes the session; requires the CSRF token and clears both cookies.</item>
+/// <item><c>POST /api/admin/step-up</c> — {totp}: a step-up (B6) of the session, for the dangerous writes that answer
+///   <c>step_up_required</c>; requires the CSRF token. 200 {until}; 403 <c>bad_totp</c>; 409 <c>totp_used</c> (the code's step was used,
+///   at the login or a step-up before: wait for the next code); 429 <c>throttled</c>; 401 when the session ended.</item>
 /// </list>
 /// Errors carry a short code (the SPA renders the Vietnamese text), never which factor failed. Shared cookie/CSRF/JSON
 /// plumbing lives in <see cref="AdminHttp"/>.
@@ -23,6 +26,7 @@ public static class AdminAuthEndpoints
     public const string LoginPath = "/api/admin/login";
     public const string LogoutPath = "/api/admin/logout";
     public const string MePath = "/api/admin/me";
+    public const string StepUpPath = "/api/admin/step-up";
 
     /// <summary>
     /// The requests a client address may make a minute to every admin endpoint but the login (<see cref="AdminHttp.AddressPolicy"/>):
@@ -73,6 +77,8 @@ public static class AdminAuthEndpoints
         app.MapPost(LoginPath, LoginAsync).RequireRateLimiting(SignInPolicy);
         app.MapGet(MePath, MeAsync).RequireRateLimiting(AddressPolicy);
         app.MapPost(LogoutPath, LogoutAsync).RequireRateLimiting(AddressPolicy);
+        // A TOTP guess as a login is one: the login's tighter limit per address (and its throttle per account, in BackofficeAuth).
+        app.MapPost(StepUpPath, StepUpAsync).RequireRateLimiting(SignInPolicy);
         return app;
     }
 
@@ -141,6 +147,47 @@ public static class AdminAuthEndpoints
         return TypedResults.NoContent();
     }
 
+    private static async Task<IResult> StepUpAsync(HttpContext http, BackofficeAuth auth, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!AdminHttp.CsrfOk(http, session))
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
+        }
+
+        StepUpRequest? request;
+        try
+        {
+            request = await http.Request.ReadFromJsonAsync<StepUpRequest>(AdminHttp.Json, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is JsonException or BadHttpRequestException or NotSupportedException or InvalidOperationException)
+        {
+            // The exception's message may quote the body, the code in it: both are dropped.
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        if (request is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        var result = await auth.StepUpAsync(session, request.Totp, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+        return result.Outcome switch
+        {
+            StepUpOutcome.SteppedUp => TypedResults.Ok(new StepUpResponse(result.Until!.Value)),
+            StepUpOutcome.BadCode => AdminHttp.Error(StatusCodes.Status403Forbidden, "bad_totp"),
+            StepUpOutcome.Used => AdminHttp.Error(StatusCodes.Status409Conflict, "totp_used"),
+            StepUpOutcome.Throttled => AdminHttp.Error(StatusCodes.Status429TooManyRequests, "throttled"),
+            StepUpOutcome.Ended => AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated"),
+            _ => throw new InvalidOperationException($"A step-up came to {result.Outcome}, which no answer is written for."),
+        };
+    }
+
     private static AdminUserDto Dto(AdminPrincipal principal) =>
         new(principal.Username, principal.DisplayName, principal.IsSuperadmin);
 
@@ -149,4 +196,12 @@ public static class AdminAuthEndpoints
     public sealed record AdminUserDto(string Username, string DisplayName, bool IsSuperadmin);
 
     public sealed record UserResponse(AdminUserDto User);
+
+    public sealed record StepUpRequest(string? Totp)
+    {
+        /// <summary>Never shows the code (a record's ToString would).</summary>
+        public override string ToString() => "StepUpRequest";
+    }
+
+    public sealed record StepUpResponse(DateTimeOffset Until);
 }

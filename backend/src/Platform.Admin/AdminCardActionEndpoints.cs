@@ -102,6 +102,12 @@ public static class AdminCardActionEndpoints
             return refusal!;
         }
 
+        // A game's switch is a dangerous write (B6): a fresh TOTP code first.
+        if (AdminHttp.StepUpRefusal(session) is { } stepUp)
+        {
+            return stepUp;
+        }
+
         if (await ReadAsync<SwitchRequest>(http, ct).ConfigureAwait(false) is not { Open: { } open } request
             || request.Note is { Length: > LongestNote }
             || id is < 1 or > short.MaxValue)

@@ -32,6 +32,7 @@ const ERRORS: Record<string, string> = {
   no_token: 'Chưa có token: lưu token trước rồi mới bật được.',
   forbidden: 'Chỉ superadmin được đổi bot.',
   csrf: 'Phiên làm việc đã đổi, tải lại trang rồi thử lại.',
+  [api.STEP_UP_REQUIRED]: api.STEP_UP_WORDS,
 }
 
 function when(iso: string | null): string {

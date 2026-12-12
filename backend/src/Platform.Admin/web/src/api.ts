@@ -63,6 +63,51 @@ export async function logout(): Promise<void> {
   }
 }
 
+// ---- Step-up (B6, docs/THIET-KE-VONG-DOI-DU-LIEU.md §19): a dangerous write answers 403 step_up_required until the session gives a
+// fresh TOTP code; the code opens five minutes. The dialog (StepUp.tsx) asks for it, then the very same request is sent once more. ----
+
+/** The answer of a dangerous write that waits for a code, as it goes on the wire. */
+export const STEP_UP_REQUIRED = 'step_up_required'
+
+/** What a page says when the admin closed the dialog without a code: nothing was done. */
+export const STEP_UP_WORDS = 'Thao tác này cần nhập lại mã TOTP. Chưa nhập mã nên chưa làm gì.'
+
+type StepUpPrompt = () => Promise<boolean>
+
+let stepUpPrompt: StepUpPrompt | null = null
+let stepUpAsked: Promise<boolean> | null = null
+
+/** The dialog that asks for a code registers here (null: gone): true once the session stepped up, false when the admin gave up. */
+export function onStepUp(prompt: StepUpPrompt | null): void {
+  stepUpPrompt = prompt
+}
+
+/** A fresh code for this session: until (ISO) on success. Errors: bad_totp (403), totp_used (409), throttled (429), unauthenticated (401). */
+export async function stepUp(totp: string): Promise<Result<{ until: string }>> {
+  const res = await fetch('/api/admin/step-up', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ totp }),
+  })
+  return res.ok ? { ok: true, value: (await res.json()) as { until: string } } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+/**
+ * A dangerous write: sent as given; when the server asks for a code, the dialog asks the admin and the same request — its body, its
+ * request id — is sent once more. Writes asking at once share one dialog. Given up (or no dialog): the 403 as it came, for the page to say.
+ */
+async function guarded(input: string, init: RequestInit): Promise<Response> {
+  const first = await fetch(input, init)
+  if (first.status !== 403 || stepUpPrompt === null || (await errorCode(first.clone())) !== STEP_UP_REQUIRED) {
+    return first
+  }
+
+  stepUpAsked ??= stepUpPrompt().finally(() => {
+    stepUpAsked = null
+  })
+  return (await stepUpAsked) ? fetch(input, init) : first
+}
+
 export async function buildRevision(): Promise<string> {
   try {
     const res = await fetch('/health/version', { headers: { Accept: 'application/json' } })
@@ -258,7 +303,7 @@ export async function setMoneyRequestSettings(rules: {
   withdrawMost: number
   pendingMost: number
 }): Promise<Result<null>> {
-  const res = await fetch('/api/admin/money-requests/settings', {
+  const res = await guarded('/api/admin/money-requests/settings', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
     body: JSON.stringify(rules),
@@ -280,7 +325,7 @@ export async function setMoneyRequestBank(bank: {
   bankNote: string
   sortOrder: number
 }): Promise<Result<null>> {
-  const res = await fetch('/api/admin/money-requests/banks', {
+  const res = await guarded('/api/admin/money-requests/banks', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
     body: JSON.stringify(bank),
@@ -288,9 +333,9 @@ export async function setMoneyRequestBank(bank: {
   return res.ok ? { ok: true, value: null } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-/** Approve a player's request awaiting a decision, or refuse it with a note the player reads. */
+/** Approve a player's request awaiting a decision, or refuse it with a note the player reads. Approving a large one asks a code (B6). */
 export async function decideMoneyRequest(id: number, approve: boolean, note: string): Promise<Result<null>> {
-  const res = await fetch(`/api/admin/money-adjustments/${id}/decide`, {
+  const res = await guarded(`/api/admin/money-adjustments/${id}/decide`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
     body: JSON.stringify({ approve, note }),
@@ -298,9 +343,10 @@ export async function decideMoneyRequest(id: number, approve: boolean, note: str
   return res.ok ? { ok: true, value: null } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-/** Orders `amount` coins added (> 0) or taken (< 0). The same requestId is the same order: a retry never adds twice. */
+/** Orders `amount` coins added (> 0) or taken (< 0). The same requestId is the same order: a retry never adds twice. A large one asks a
+ *  code (B6), then goes again with the same requestId. */
 export async function adjustPlayerMoney(id: number, requestId: string, amount: number, reason: string): Promise<Result<{ orderId: number }>> {
-  const res = await fetch(`/api/admin/players/${id}/adjust`, {
+  const res = await guarded(`/api/admin/players/${id}/adjust`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
     body: JSON.stringify({ requestId, amount, reason }),
@@ -692,8 +738,9 @@ export async function listGames(): Promise<Result<AdminGame[]>> {
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
+/** Opens or closes a game: a dangerous write, it asks a code (B6). */
 export async function setGameSwitch(id: number, open: boolean, note: string | null): Promise<Result<null>> {
-  const res = await fetch(`/api/admin/games/${id}/switch`, {
+  const res = await guarded(`/api/admin/games/${id}/switch`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
     body: JSON.stringify({ open, note }),
@@ -3172,9 +3219,16 @@ export function orderCardVoid(roundId: number, note: string): Promise<Result<str
   return postAction(`/api/admin/card-rounds/${roundId}/void`, { note: note.trim() })
 }
 
-/** "opened" · "closed" · "unchanged"; 409 no_host when no table server serves. */
-export function setCardGameSwitch(gameId: number, open: boolean, note: string): Promise<Result<string>> {
-  return postAction(`/api/admin/card-games/${gameId}/switch`, { open, note: note.trim() || null })
+/** "opened" · "closed" · "unchanged"; 409 no_host when no table server serves. A dangerous write: it asks a code (B6). */
+export async function setCardGameSwitch(gameId: number, open: boolean, note: string): Promise<Result<string>> {
+  const res = await guarded(`/api/admin/card-games/${gameId}/switch`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ open, note: note.trim() || null }),
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { result: string }).result }
+    : { ok: false, error: await errorCode(res), status: res.status }
 }
 
 /** status: 0 waiting · 1 voided · 2 refused. */
@@ -5873,9 +5927,9 @@ export async function getTelegramBotToday(): Promise<Result<TelegramBotToday>> {
   return res.ok ? { ok: true, value: (await res.json()) as TelegramBotToday } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-/** A new token from @BotFather: sealed by the admin host, never shown again. Errors: not_a_token (400), no_key (409). */
+/** A new token from @BotFather: sealed by the admin host, never shown again; it asks a code (B6). Errors: not_a_token (400), no_key (409). */
 export async function setTelegramBotToken(token: string): Promise<Result<null>> {
-  const res = await fetch('/api/admin/telegram-bot/token', {
+  const res = await guarded('/api/admin/telegram-bot/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
     body: JSON.stringify({ token }),
@@ -5979,8 +6033,9 @@ export async function getOpsAlerts(): Promise<Result<OpsAlertsView>> {
   return res.ok ? { ok: true, value: (await res.json()) as OpsAlertsView } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
+// Every write of the page but the test message asks a code (B6); the test goes through guarded too and is never asked.
 async function postOpsAlerts(path: string, body: unknown): Promise<Response> {
-  return fetch('/api/admin/ops-alerts' + path, {
+  return guarded('/api/admin/ops-alerts' + path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
     body: JSON.stringify(body ?? {}),

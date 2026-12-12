@@ -173,6 +173,19 @@ public sealed class MoneyAdjustmentAdmin(NpgsqlDataSource dataSource)
     }
 
     /// <summary>
+    /// The amount of order <paramref name="orderId"/> — an admin's order or a player's request — or null when there is none: what the endpoint
+    /// reads before a request's approval, whose step-up (B6) depends on it. An amount is never changed once written (V475, V476 grant no
+    /// UPDATE of it), so what this reads is what the decision moves.
+    /// </summary>
+    public async Task<long?> AmountOfAsync(long orderId, CancellationToken cancellationToken)
+    {
+        var list = await ListAsync(null, orderId, null, 1, cancellationToken).ConfigureAwait(false);
+        return JsonNode.Parse(list) is JsonArray { Count: 1 } rows && rows[0] is JsonObject row && row["id"]?.GetValue<long>() == orderId
+            ? row["amount"]!.GetValue<long>()
+            : null;
+    }
+
+    /// <summary>
     /// Each order of a list with "code", its transaction code as the player reads it (<see cref="MoneyCode"/>; the owner, 2026-11-23: the
     /// player never sees the id) — the admin page shows both and finds an order by its code.
     /// </summary>

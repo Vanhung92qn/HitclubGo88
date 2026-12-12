@@ -18,8 +18,10 @@ namespace Platform.Admin;
 /// <item><c>POST …/quiet</c> {from, until} — the quiet hours. 204; 400 <c>bad_hours</c>.</item>
 /// <item><c>POST …/test</c> — a test message. 204; 409 <c>no_token</c>, <c>no_chat</c>.</item>
 /// </list>
-/// Every write needs a session, a superadmin and the CSRF token, and is audited; a read needs a session. A token or a URL in a request
-/// body is read once, sealed, and dropped: no answer, refusal or log line repeats it (this host logs no request body at all).
+/// Every write needs a session, a superadmin and the CSRF token, and is audited; a read needs a session. Every write but the test message
+/// changes a setting, a dangerous write (B6): it needs a step-up too — 403 <c>step_up_required</c> without one, before the body is read. A
+/// token or a URL in a request body is read once, sealed, and dropped: no answer, refusal or log line repeats it (this host logs no request
+/// body at all).
 /// </summary>
 public static class AdminOpsAlertEndpoints
 {
@@ -54,7 +56,7 @@ public static class AdminOpsAlertEndpoints
 
     private static async Task<IResult> SetTokenAsync(HttpContext http, BackofficeAuth auth, OpsAlertAdmin admin, CancellationToken ct)
     {
-        if (await WriterAsync(http, auth, ct).ConfigureAwait(false) is not { } writer)
+        if (await SettingWriterAsync(http, auth, ct).ConfigureAwait(false) is not { } writer)
         {
             return Denied(http);
         }
@@ -65,7 +67,7 @@ public static class AdminOpsAlertEndpoints
 
     private static async Task<IResult> SetEnabledAsync(HttpContext http, BackofficeAuth auth, OpsAlertAdmin admin, CancellationToken ct)
     {
-        if (await WriterAsync(http, auth, ct).ConfigureAwait(false) is not { } writer)
+        if (await SettingWriterAsync(http, auth, ct).ConfigureAwait(false) is not { } writer)
         {
             return Denied(http);
         }
@@ -80,7 +82,7 @@ public static class AdminOpsAlertEndpoints
 
     private static async Task<IResult> BindAsync(HttpContext http, BackofficeAuth auth, OpsAlertAdmin admin, CancellationToken ct)
     {
-        if (await WriterAsync(http, auth, ct).ConfigureAwait(false) is not { } writer)
+        if (await SettingWriterAsync(http, auth, ct).ConfigureAwait(false) is not { } writer)
         {
             return Denied(http);
         }
@@ -91,7 +93,7 @@ public static class AdminOpsAlertEndpoints
 
     private static async Task<IResult> UnbindAsync(HttpContext http, BackofficeAuth auth, OpsAlertAdmin admin, CancellationToken ct)
     {
-        if (await WriterAsync(http, auth, ct).ConfigureAwait(false) is not { } writer)
+        if (await SettingWriterAsync(http, auth, ct).ConfigureAwait(false) is not { } writer)
         {
             return Denied(http);
         }
@@ -101,7 +103,7 @@ public static class AdminOpsAlertEndpoints
 
     private static async Task<IResult> SetPingAsync(HttpContext http, BackofficeAuth auth, OpsAlertAdmin admin, CancellationToken ct)
     {
-        if (await WriterAsync(http, auth, ct).ConfigureAwait(false) is not { } writer)
+        if (await SettingWriterAsync(http, auth, ct).ConfigureAwait(false) is not { } writer)
         {
             return Denied(http);
         }
@@ -116,7 +118,7 @@ public static class AdminOpsAlertEndpoints
 
     private static async Task<IResult> SetQuietAsync(HttpContext http, BackofficeAuth auth, OpsAlertAdmin admin, CancellationToken ct)
     {
-        if (await WriterAsync(http, auth, ct).ConfigureAwait(false) is not { } writer)
+        if (await SettingWriterAsync(http, auth, ct).ConfigureAwait(false) is not { } writer)
         {
             return Denied(http);
         }
@@ -165,10 +167,28 @@ public static class AdminOpsAlertEndpoints
         return session;
     }
 
+    // A writer of a setting — the alerts' settings are dangerous writes (B6): a writer that holds a step-up too, before the body is read.
+    private static async Task<AdminSession?> SettingWriterAsync(HttpContext http, BackofficeAuth auth, CancellationToken ct)
+    {
+        if (await WriterAsync(http, auth, ct).ConfigureAwait(false) is not { } writer)
+        {
+            return null;
+        }
+
+        if (!writer.SteppedUp)
+        {
+            http.Items[DeniedKey] = AdminHttp.StepUpRequired;
+            return null;
+        }
+
+        return writer;
+    }
+
     private static Microsoft.AspNetCore.Http.HttpResults.JsonHttpResult<AdminHttp.ErrorResponse> Denied(HttpContext http) => (http.Items[DeniedKey] as string) switch
     {
         "unauthenticated" => AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated"),
         "csrf" => AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf"),
+        AdminHttp.StepUpRequired => AdminHttp.Error(StatusCodes.Status403Forbidden, AdminHttp.StepUpRequired),
         _ => AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden"),
     };
 
