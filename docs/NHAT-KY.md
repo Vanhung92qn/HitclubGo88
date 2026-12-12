@@ -5,7 +5,7 @@ Mục mới nhất ở trên cùng.
 
 ## 2026-12-12 — Lead: deploy B3 (V557) + B4 (log qua deploy) lên production
 
-- **Duyệt:** chủ "duyệt deploy" (12/12). Cron lưu log đêm CHƯA cài: chủ mới duyệt deploy, dòng cron chờ chủ duyệt riêng.
+- **Duyệt:** chủ "duyệt deploy" (12/12), rồi "duyệt" riêng cho dòng cron lưu log đêm.
 - **Lệnh:** `tools/vps.sh deploy --without-staging --without-ci` từ `main` sạch `431f7503`, 10:50 VN (ngoài khung 04:30–05:00 của
   V557). Exit 0. Gồm B3, B4, keeper HITCLUB (`d8ec4cdf`) và dòng Caddyfile B52 (`19f2be7d`, đã có trên prod từ trước).
 - **Kiểm trên prod (hiện vật):**
@@ -21,6 +21,12 @@ Mục mới nhất ở trên cùng.
   - B4 ngay lần đầu: đầu ra deploy có `platform-logs: following 8 containers` và 5 dòng `kept` (admin 9.871 dòng, api 48.845,
     gamehost-blue 168.104, migrator 15, worker 65.301). Thư mục `~/deploy-state/logs/platform/` mode 0700, mỗi dịch vụ một tệp
     `.log.gz`. `platform-logs.py search --since 1h --level warning` chạy được, exit 0. Ổ còn 18 GB (trên sàn 5 GiB).
+- **Cron lưu log đêm (lead, sau khi chủ duyệt):**
+  - Thêm vào crontab của `deploy` dòng `15 21 * * * cd /opt/platform && python3 -B deploy/scripts/platform-logs.py save platform >>
+    /home/deploy/deploy-state/platform-logs.log 2>&1`. Crontab cũ chép ở `~/deploy-state/crontab.before-platform-logs`. Hai dòng có sẵn
+    (`maintenance.sh` 21:00 UTC, `host-sample.py` mỗi phút) giữ nguyên; crontab giờ có 3 dòng.
+  - Chạy thử một lần với môi trường như cron (`env -i`, `PATH=/usr/bin:/bin`): exit 0. postgres và caddy (không bị deploy tạo lại) lấy
+    24 h gần nhất. Tổng 13 tệp lưu trữ, 17,7 MB; `state.json` ghi chỗ đã lưu tới của từng container.
 
 ## 2026-12-12 — Log container sống qua deploy (B4, `platform-logs.py`)
 
