@@ -68,7 +68,8 @@ Kiểm sau build (bộ kiểm của làn):
 - Đầu ra 12 306 tệp, 0 dấu `RB_INIT` / `rbInitialization` / `RB1003`.
   - `index.html`: không script nội tuyến, không thuộc tính `on*`; 8 `script src` đều có tệp.
   - Mỗi tệp khởi động băm có đúng một bản, không còn tên chưa băm.
-  - Không có `config-enc-v2.json`, không wasm, không chuỗi `/8go88`.
+  - Không có `config-enc-v2.json`, không wasm, không có tệp profile `8go88` (cổng phục vụ profile). Đính chính 13/12: bản trước ghi
+    "không chuỗi `/8go88`", sai: phép kiểm chỉ xét tên tệp, và chuỗi `"/8go88"` của vá 4 vẫn ở bundle main.
 - So bảng băm với bản build tham chiếu b24d:
   - 12 293 tệp trùng; khác: `index.html`.
   - Chỉ ở bản ta: `app-config.json`, config/index của bundle main, engine, 6 tệp `lib/*`, `main`, `settings`.
