@@ -22,11 +22,7 @@ public sealed class KimCuongMachine : ISlotMachine
     private const int ReelCount = 3;
 
     /// <summary>KimCuong_SlotMachineCmp.ts:162: each line's row on each reel.</summary>
-    private static readonly int[][] TheLines =
-    [
-        [2, 2, 2], [1, 1, 1], [0, 0, 0], [2, 0, 2], [0, 2, 0], [2, 1, 2], [2, 1, 0], [0, 1, 2], [1, 0, 1], [1, 2, 1],
-        [0, 1, 0], [2, 2, 1], [1, 1, 0], [1, 1, 2], [0, 0, 1], [1, 2, 2], [0, 1, 1], [2, 1, 1], [1, 0, 0], [2, 0, 1],
-    ];
+    private static readonly int[][] TheLines = KimCuongLines.Rows;
 
     /// <summary>The table of lc_kc.png, highest first; parts of ten thousand of the stake.</summary>
     private static readonly (short Symbol, int Count, int Rate)[] Pays =
