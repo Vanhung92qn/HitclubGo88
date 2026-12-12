@@ -15,7 +15,7 @@ Năm điều định hình thiết kế, đều rút từ mã client:
 
 1. **Khung 914 không phải nhịp đếm.** Client tự tính hệ số bằng đồng hồ cục bộ. Server gửi 914 theo sự kiện, khoảng 1 khung mỗi 1–2,5 s, không phải tick 100 ms như brief giả định.
 2. **Trọng tài nằm trong PostgreSQL.** Điểm nổ và mốc nổ `crash_at` chốt trong dòng ván lúc bắt đầu bay. Mọi host so đồng hồ DB với mốc đó dưới khoá dòng ván, nên hai host không thể cho hai đáp án.
-3. **Sự kiện bay rút từ hạt giống độc lập với điểm nổ** (`FlightScript`), hàm này không nhận điểm nổ làm tham số. Khung trước lúc nổ không thể mang thông tin về điểm nổ.
+3. **Sự kiện bay rút từ hạt giống độc lập với điểm nổ** (`SunPhungFlightScript`), hàm này không nhận điểm nổ làm tham số. Khung trước lúc nổ không thể mang thông tin về điểm nổ.
 4. **Host chết không làm ván treo:** kết cục đã nằm trong DB. Bàn giao êm thì bay tiếp; mất người lái thì hoàn mọi lệnh còn mở, lệnh đã chốt giữ nguyên.
 5. **Cổng XGame là một dòng ở `SocketSession`:** zone `"XGame"` đi chung chỗ với zone Dual, không có zone thứ tư chép 26 chỗ.
 
@@ -29,7 +29,7 @@ Năm điều định hình thiết kế, đều rút từ mã client:
 
 | Tầng | Chỗ | Nội dung |
 |---|---|---|
-| Luật thuần | `backend/src/Games.Aviator` (mới) | `RateCurve`, `CrashPoint`, `Payout`, `BetAdmission`, `RoundSchedule`, `FlightScript`. Không I/O, không đồng hồ, RNG tiêm (`IRandomSource`) |
+| Luật thuần | `backend/src/Games.Aviator` (mới) | Họ, dùng chung: `RateCurve`, `CrashPoint`, `Payout`, `BetAdmission`, `RoundSchedule`, `RoundRules`, `CrashLevers`, không ghi gid. Bản Sun Phụng (`SunPhung/`, 2026-12-13): `SunPhungRules` (đường cong), `SunPhungFlightScript`, `SunPhungJackpotFlight`. Không I/O, không đồng hồ, RNG tiêm (`IRandomSource`) |
 | Giao thức | `Platform.Protocol/Aviator/` | `AviatorWire`, `AviatorFrames` (qua `DualFrames.Extension(506, …)`), khung vàng |
 | Lưu ván + sổ | `Platform.Infrastructure/Games/Aviator/` | `IAviatorRoundStore`, `AviatorRoundStore`, `AviatorHistoryStore`, `AviatorRecords` |
 | Host | `Platform.GameHost/Games/Aviator/` | `AviatorDriver`, `AviatorNarrator`, `AviatorWatcher`, `AviatorCommands` (`IDualGame`), `AviatorMetrics`, `AviatorHosting` |
@@ -41,10 +41,11 @@ Năm điều định hình thiết kế, đều rút từ mã client:
 
 ### 3.1 `RateCurve`
 
-- `AtMs(ms)` = `floor(100 × exp(speed × (1 − 0,0001·t) × t))`, `t = ms/1000`, chặn trên 10.000 (`HOP-DONG-AVIATOR.md` §7).
-- `MsOf(rate)`: mili giây **nhỏ nhất** có `AtMs ≥ rate`, tìm nhị phân; đơn điệu trong dải bay (≤ 80,04 s).
-- Dùng `Math.Exp` duy nhất ở đây để dựng bảng lúc khởi động. Đầu ra là số nguyên, cái đi vào DB và sổ cái là số nguyên đã lưu, không ai tính lại từ `double`.
-- Tốc độ ghim 0,058, gửi xuống qua `gsr` cho chắc khớp.
+- Lớp nhận hai tham số `RateCurve(speed, damping)` (từ 2026-12-13). Tầng họ không có đường cong mặc định; mỗi bản khai đường cong của mình. Sun Phụng: `SunPhungRules.Curve` = (0,058; 0,0001).
+- `AtMs(ms)` = `floor(100 × exp(speed × (1 − damping·t) × t))`, `t = ms/1000`, chặn trên 10.000 (`HOP-DONG-AVIATOR.md` §7).
+- `MsOf(rate)`: mili giây **nhỏ nhất** có `AtMs ≥ rate`, tìm nhị phân; đơn điệu trong dải bay (Sun Phụng ≤ 80,04 s). Đường cong quay đầu trước trần, hoặc quá 10 phút chưa tới trần, bị từ chối ngay lúc dựng.
+- Dùng `Math.Exp` duy nhất ở đây, để dựng bảng một lần cho mỗi đường cong. Đầu ra là số nguyên, cái đi vào DB và sổ cái là số nguyên đã lưu, không ai tính lại từ `double`.
+- Tốc độ của bản gửi xuống qua `gsr` (`AviatorOptions.Curve.Speed`) cho chắc khớp.
 
 ### 3.2 `CrashPoint`
 
@@ -54,6 +55,7 @@ Rút `U` đều trong `[0, 2^52)` bằng `IRandomSource` (production: RNG mật 
 c = floor( 100 × (10000 − edgeBp) × 2^52 / (10000 × (2^52 − U)) )    chặn trong [100, 10000]
 ```
 
+- `Draw` / `FromDraw` nhận `edgeBp` bắt buộc (từ 2026-12-13); `DefaultEdgeBp` = 300 là giá trị có tên mà `AviatorOptions` của bản truyền vào.
 - Với mọi mục tiêu `m` ≤ 100,00: `P(c ≥ m) = (1 − e)/m`, nên **RTP = 1 − e cho mọi cách chốt**, không có mục tiêu nào lời hơn.
 - `c = 10000` nghĩa là phượng tới ×100 thì chết; mọi lệnh còn mở thua.
 - Số phân phối với `e` = 3 %: nổ ngay ×1,00 khoảng 3,95 % · qua ×2 48,5 % · qua ×10 9,7 % · chạm ×100 0,97 % · bay trung bình 16,6 s.
@@ -82,9 +84,9 @@ c = floor( 100 × (10000 − edgeBp) × 2^52 / (10000 × (2^52 − U)) )    ch�
 
 Một ván trung bình ≈ 15 s + 16,6 s ≈ 32 s.
 
-### 3.5 `FlightScript`
+### 3.5 `SunPhungFlightScript`
 
-`FlightScript.Of(seed)` → dãy sự kiện `(ms, cL, aL, bId, aId)` đến 80 s. Hàm **chỉ nhận hạt giống**.
+`SunPhungFlightScript.Of(seed)` → dãy sự kiện `(ms, cL, aL, bId, aId)` đến 80 s. Hàm **chỉ nhận hạt giống**.
 
 - Hạt giống rút mật mã, độc lập với điểm nổ, lưu ở dòng ván để mọi host kể giống nhau.
 - Tối đa 4 khung `bId 1` một ván (hũ cần 5). `cL−1+aId` luôn trong 0..2.
@@ -117,7 +119,7 @@ Hệ quả:
 |---|---|
 | `status` | 1 Open · 2 Closed · 3 Settled · 4 Voided · 5 Voiding, cùng mã với mọi game. **Đang bay là status 2 có `flying_at`**, không có status riêng: hàm báo cáo P7b và game-probe đọc như mọi game |
 | `opens_at`, `closes_at`, `flies_at`, `ends_at`… | Lịch chép lúc mở |
-| `script_seed` | Hạt giống `FlightScript`, ghi lúc mở, an toàn với client |
+| `script_seed` | Hạt giống `SunPhungFlightScript`, ghi lúc mở, an toàn với client |
 | `crash_rate`, `crash_ms`, `flying_at`, `crash_at` | **NULL tới lúc bay.** `crash_at = flying_at + crash_ms` |
 | `settled_at`, `voided_at` | Chỉ mục xoá nén |
 
@@ -217,7 +219,7 @@ Khuôn `RongHoDriver`: lease `game.lease(506)`, rào epoch, tự rào 6 s, trao 
 Chạy ở **mọi** host, phát cho watch trên host đó (L4 của cổng):
 
 - Đọc DB mỗi 100 ms khi bay, 250 ms pha khác, thêm gợi ý bus sau `COMMIT`.
-- Tự kể `914` từ `FlightScript` + `flying_at` (đo lệch đồng hồ DB lúc đọc). `aM = AtMs(now)`.
+- Tự kể `914` từ `SunPhungFlightScript` + `flying_at` (đo lệch đồng hồ DB lúc đọc). `aM = AtMs(now)`.
 - `1955` và `902` từ các lệnh chốt mới, gộp mỗi 400 ms.
 - 907 sau `914` nổ 1 s; 902 cuối; `gr` thêm hệ số.
 
@@ -502,7 +504,7 @@ cược theo tiền cược, người thật nhận xu thật qua sổ cái). M�
 | J1 | Mầm · góp · trần | 50.000.000 · 650 phần vạn · không trần | Số chủ dự án chốt cho Rồng Hổ (Q7, 2026-10-29) và Bầu Cua Lộc Thú. Đổi bằng một câu `UPDATE game.jackpot_pool` |
 | J2 | Cửa nổ | Một cửa, `gate 0` = mọi cược của phiên, cả hai ô; một người một suất theo tổng cược | Luật client (`THIET-KE-HU.md` §5) |
 | J3 | Lúc quyết | Lúc cất cánh (`FlyAsync`, dòng ván `FOR UPDATE`, cược đã đóng): chỉnh cầu > nổ hũ > auto thua (`THIET-KE-HU.md` §7). Lệnh đặt điểm nổ áp ở ván đó ⇒ lệnh nổ huỷ; lệnh sắp nổ ⇒ auto thua không chạy | Cất cánh là nơi cần gạt chạy và điểm nổ được ghi |
-| J4 | Bầu trời ván nổ | `FlightScript.Of(seed, jackpot: true)`: đúng 5 lông trong 7 khoảnh khắc đầu (lông thứ 5 trước giây ~17,5), không hơn. Ván thường giữ nguyên, tối đa 4 | Hàm vẫn không nhận điểm nổ |
+| J4 | Bầu trời ván nổ | `SunPhungFlightScript.Of(seed, jackpot: true)`: đúng 5 lông trong 7 khoảnh khắc đầu (lông thứ 5 trước giây ~17,5), không hơn. Ván thường giữ nguyên, tối đa 4 | Hàm vẫn không nhận điểm nổ |
 | J5 | Điểm nổ ván nổ | `max(số rút, sàn)`, sàn = hệ số tại lông thứ 5 + 3 s, cộng 0,01 | Hoạt cảnh hũ (lông bay 1,5 s, vào ô 0,3 s) luôn chạy khi phượng còn sống |
 | J6 | Lệnh chưa chốt lúc nổ, ván nổ | **Thắng ở đúng điểm nổ**, trả trong giao dịch quyết toán ván (cột `aviator_bet.jackpot`) | Client vẽ chúng thắng (BD:562-582); không trả thì màn hình hiện tiền không có thật |
 | J7 | Nghỉ sau ván nổ | `rest_ms` + 7.000, ghi lúc cất cánh; `202` gửi `tfjp` 7.000 | Client đếm `tFS + tfjp` sau `907` (GP:165); `904` tới sớm thì cắt mất hoạt cảnh và nhãn hũ (JO:173-177) |
@@ -556,7 +558,7 @@ cược theo tiền cược, người thật nhận xu thật qua sổ cái). M�
 
 | # | Bước | Verify | Đột biến (phải đỏ) |
 |---|---|---|---|
-| 1 | Luật thuần: `FlightScript` ván nổ, `JackpotFlight` (sàn), `RoundRules.Crash` ván nổ | Vét seed: ván nổ đúng 5 lông trước ~17,5 s; ván thường như cũ từng khoảnh khắc; sàn ≥ lông 5 + 3 s | J-M1 ván thường có lông thứ 5 |
+| 1 | Luật thuần: `SunPhungFlightScript` ván nổ, `SunPhungJackpotFlight` (sàn), `RoundRules.Crash` ván nổ | Vét seed: ván nổ đúng 5 lông trước ~17,5 s; ván thường như cũ từng khoảnh khắc; sàn ≥ lông 5 + 3 s | J-M1 ván thường có lông thứ 5 |
 | 2 | V203 + EF | `LiveMigrationTests`; PG: trigger chặn `jackpot` ở ván thường | J-M2 trigger cho lệnh `jackpot` ở ván thường |
 | 3 | Kho ván: cất cánh, quyết toán, huỷ-hoàn, lịch sử hũ; asker; admin; đối soát | PG thật: nổ có cược ví (suất trả, lệnh mở thắng), gửi lại cùng khoá, chết giữa cất cánh và quyết toán, huỷ-hoàn sau khi bay vẫn trả suất; đối soát sạch | J-M3 quyết toán không trả suất · J-M4 huỷ-hoàn không trả suất · J-M5 lịch sử hiện lần nổ của ván đang bay |
 | 4 | Host: người lái, người kể, bàn ảo, `1963` | Socket thật cả hai mã hoá: `207` lúc vào, 5 lông, `907`, `908` có `ps` đúng người, `1963` | J-M6 người kể gửi `908` trước `COMMIT` quyết toán |

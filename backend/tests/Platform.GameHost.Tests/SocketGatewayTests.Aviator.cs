@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Games.Aviator;
+using Games.Aviator.SunPhung;
 using Microsoft.Extensions.DependencyInjection;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
@@ -579,7 +580,7 @@ public sealed partial class SocketGatewayTests
         await ReceiveUntilAsync(socket, AviatorWire.StartFlying);
         await ReceiveUntilAsync(socket, AviatorWire.Flying);
         var flown = await host.Db.ScalarAsync<long>("SELECT floor(extract(epoch FROM clock_timestamp() - flying_at) * 1000)::bigint FROM game.aviator_round ORDER BY gn DESC LIMIT 1");
-        var moved = RateCurve.AtMs(flown + 3_000);
+        var moved = SunPhungRules.Curve.AtMs(flown + 3_000);
         Assert.Equal("flight", await AviatorSetCrashAsync(host, moved));
 
         var second = await ReceiveUntilCrashAsync(socket);
@@ -611,7 +612,7 @@ public sealed partial class SocketGatewayTests
         await ReceiveUntilAsync(socket, AviatorWire.StartGame);
         await socket.SendAsync(AviatorBet(1, 10_000, 0));
         await ReceiveUntilAsync(socket, AviatorWire.Bet);
-        Assert.True((await new AviatorJackpotAsker(host.Db.App).AskAsync(AviatorGame.GameId, 0, "admin:owner", null, Ct)).Stands);
+        Assert.True((await new AviatorJackpotAsker(host.Db.App, AviatorGame.GameId).AskAsync(AviatorGame.GameId, 0, "admin:owner", null, Ct)).Stands);
 
         // Five feathers, then the crash: past the floor the fifth feather sets, above the 1.20 drawn.
         var feathers = 0;
@@ -654,7 +655,7 @@ public sealed partial class SocketGatewayTests
     }
 
     private static Task<string?> AviatorSetCrashAsync(GameHostOverDatabase host, int rate) =>
-        host.Db.ScalarAsync<string?>($"SELECT game.admin_set_aviator_crash(506::smallint, {rate}, {RateCurve.MsOf(rate)}, 'admin:owner', NULL) ->> 'phase'");
+        host.Db.ScalarAsync<string?>($"SELECT game.admin_set_aviator_crash(506::smallint, {rate}, {SunPhungRules.Curve.MsOf(rate)}, 'admin:owner', NULL) ->> 'phase'");
 
     private static readonly IReadOnlyDictionary<string, string> AviatorSmallCrowd = new Dictionary<string, string>
     {
@@ -692,7 +693,7 @@ public sealed partial class SocketGatewayTests
         var host = await HostAsync(settings: settings, services: services =>
         {
             // In place of the host's own, under its key (the last registration is the one resolved).
-            services.AddKeyedSingleton(AviatorGame.GameId, new AviatorOptions(AviatorGame.GameId, QuickAviatorRounds, CrashPoint.DefaultEdgeBp));
+            services.AddKeyedSingleton(AviatorGame.GameId, new AviatorOptions(AviatorGame.GameId, QuickAviatorRounds, CrashPoint.DefaultEdgeBp, SunPhungRules.Curve));
             services.AddKeyedSingleton<IRandomSource>(AviatorGame.GameId, (_, _) => new CrashAt(crashRate));
         });
         Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(AviatorGame.GameId, open: true, "the tests", "open for the tests", Ct));
@@ -769,7 +770,7 @@ public sealed partial class SocketGatewayTests
             while (above - below > 1)
             {
                 var middle = below + ((above - below) / 2);
-                if (CrashPoint.FromDraw(middle) >= rate)
+                if (CrashPoint.FromDraw(middle, CrashPoint.DefaultEdgeBp) >= rate)
                 {
                     above = middle;
                 }

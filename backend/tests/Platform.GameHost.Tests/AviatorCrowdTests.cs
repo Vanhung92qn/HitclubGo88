@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Games.Aviator;
+using Games.Aviator.SunPhung;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
@@ -23,7 +24,7 @@ public sealed class AviatorCrowdTests(ITestOutputHelper output)
     private static readonly IReadOnlyList<AviatorBot> Fifty = [.. Enumerable.Range(1, 50).Select(id => new AviatorBot(id, $"guest{id}"))];
 
     private static AviatorVirtualTable Table(bool enabled = true) =>
-        new(new AviatorCrowd(new AviatorBotOptions(enabled, false, 0, false), CrowdUses.None, Calendar));
+        new(new AviatorCrowd(new AviatorBotOptions(enabled, false, 0, false), CrowdUses.None, Calendar), AviatorGame.Production);
 
     /// <summary>The same round and names draw the same bets, on any host, in any order of asking.</summary>
     [Fact]
@@ -64,7 +65,7 @@ public sealed class AviatorCrowdTests(ITestOutputHelper output)
                 var table = Table();
                 table.Begin(gn, gn, Betting, Fifty);
                 table.Advance(gn, (long)Betting.TotalMilliseconds, null);
-                var crashMs = RateCurve.MsOf(crashRate);
+                var crashMs = SunPhungRules.Curve.MsOf(crashRate);
 
                 // The driver is as late as it may be: a look just inside the grace, the bird still said to fly.
                 var news = table.Advance(gn, (long)Betting.TotalMilliseconds + crashMs, crashMs + (long)AviatorVirtualTable.TellGrace.TotalMilliseconds - 1);
@@ -134,7 +135,7 @@ public sealed class AviatorCrowdTests(ITestOutputHelper output)
         Assert.Equal(new AviatorTotals(bet.Stake, 0, 1), table.Totals);
 
         // Told once, and not before the grace is over.
-        var due = RateCurve.MsOf(bet.TargetRate) + (long)AviatorVirtualTable.TellGrace.TotalMilliseconds;
+        var due = SunPhungRules.Curve.MsOf(bet.TargetRate) + (long)AviatorVirtualTable.TellGrace.TotalMilliseconds;
         Assert.Same(AviatorGuestNews.None, table.Advance(9, 8_000, due - 1));
         var won = Payout.Won(bet.Stake, bet.TargetRate);
         Assert.Equal(new AviatorGuestCashOut(5, bet.TargetRate, won), Assert.Single(table.Advance(9, 8_000, due).CashedOut));
@@ -324,7 +325,7 @@ public sealed class AviatorCrowdTests(ITestOutputHelper output)
             var placed = table.Advance(round, 8_000, null);
 
             // The flight of a mean round: the guests that left by 2.00.
-            var left = table.Advance(round, 8_000, RateCurve.MsOf(200) + (long)AviatorVirtualTable.TellGrace.TotalMilliseconds);
+            var left = table.Advance(round, 8_000, SunPhungRules.Curve.MsOf(200) + (long)AviatorVirtualTable.TellGrace.TotalMilliseconds);
             var frame = AviatorFrames.TotalsAndBets(table.Totals, table.Lines(200)).ToJsonString();
             largestFrame = Math.Max(largestFrame, System.Text.Encoding.UTF8.GetByteCount(frame));
             atTable += names.Count;
@@ -367,7 +368,7 @@ public sealed class AviatorCrowdTests(ITestOutputHelper output)
             Tell(table.Advance(gn, open, null));
         }
 
-        var crashMs = RateCurve.MsOf(crashRate);
+        var crashMs = SunPhungRules.Curve.MsOf(crashRate);
         for (long flown = 0; flown < crashMs; flown += 200)
         {
             Tell(table.Advance(gn, 11_000 + flown, flown));

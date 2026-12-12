@@ -1,4 +1,5 @@
 using Games.Aviator;
+using Games.Aviator.SunPhung;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Ledger;
 using Platform.Infrastructure.Games.Aviator;
@@ -41,7 +42,7 @@ public sealed class AviatorRaceTests(PostgresFixture fixture)
             // shared with other work moves the moment they meet.
             var crashRate = 102;
             var ahead = 10 + ((attempt % 8) * 30);
-            await world.LiftAsync(lease, round.Id, crashRate, flownMs: RateCurve.MsOf(crashRate) - ahead, Ct);
+            await world.LiftAsync(lease, round.Id, crashRate, flownMs: SunPhungRules.Curve.MsOf(crashRate) - ahead, Ct);
             var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var cashOuts = players.Select(p => Task.Run(
                 async () =>

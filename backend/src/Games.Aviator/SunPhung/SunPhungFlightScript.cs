@@ -1,4 +1,4 @@
-namespace Games.Aviator;
+namespace Games.Aviator.SunPhung;
 
 /// <summary>What happens in the sky at one moment of a flight, as frame 914 names it (<c>bId</c>, AviatorController.ts:118-124).</summary>
 public enum FlightEventKind
@@ -31,11 +31,11 @@ public enum FlightEventKind
 public readonly record struct FlightEvent(long Ms, int Lane, int EventLane, FlightEventKind Kind, int Shift);
 
 /// <summary>
-/// The sky of a flight, the same on every host: a pure function of a seed that is drawn independently of the crash point, and
-/// that takes no crash point. 🔴 So nothing told before the crash can say anything about it (docs/THIET-KE-AVIATOR.md §3.5):
+/// The sky of a Sun Phung flight — its feathers and meteorites, which only this version's client has — the same on every host: a
+/// pure function of a seed that is drawn independently of the crash point, and that takes no crash point. 🔴 So nothing told before the crash can say anything about it (docs/THIET-KE-AVIATOR.md §3.5):
 /// the signature is the guarantee, and a test holds it. The seed is a cryptographic draw; the mixing here only spreads it.
 /// </summary>
-public sealed class FlightScript
+public sealed class SunPhungFlightScript
 {
     /// <summary>Feathers a round that does not pop may show: five is the client's jackpot (AviatorJackpotObject.ts:193-195).</summary>
     public const int MostFeathers = 4;
@@ -56,7 +56,7 @@ public sealed class FlightScript
     private readonly long _seed;
     private readonly FlightEvent[] _events;
 
-    private FlightScript(long seed, FlightEvent[] events)
+    private SunPhungFlightScript(long seed, FlightEvent[] events)
     {
         _seed = seed;
         _events = events;
@@ -73,14 +73,14 @@ public sealed class FlightScript
     }
 
     /// <summary>The sky of a round that does not pop the jackpot: four feathers at most.</summary>
-    public static FlightScript Of(long seed) => Of(seed, jackpot: false);
+    public static SunPhungFlightScript Of(long seed) => Of(seed, jackpot: false);
 
     /// <summary>
     /// The sky of a round; <paramref name="jackpot"/>: a round that pops the jackpot, whose five feathers (<see cref="JackpotFeathers"/>)
     /// come among its first <see cref="JackpotMoments"/> moments and no other after them. A round that does not pop keeps the sky it always
     /// had, moment for moment. 🔴 Either way nothing here takes a crash point: the crash comes after the sky, never the other way.
     /// </summary>
-    public static FlightScript Of(long seed, bool jackpot)
+    public static SunPhungFlightScript Of(long seed, bool jackpot)
     {
         var state = (ulong)seed;
         var events = new List<FlightEvent> { new(0, FirstLane, FirstLane, FlightEventKind.None, 0) };
@@ -92,9 +92,9 @@ public sealed class FlightScript
         while (true)
         {
             ms += LeastGapMs + (long)(Next(ref state) % (MostGapMs - LeastGapMs + 1));
-            if (ms >= RateCurve.FullFlightMs)
+            if (ms >= SunPhungRules.Curve.FullFlightMs)
             {
-                return new FlightScript(seed, [.. events]);
+                return new SunPhungFlightScript(seed, [.. events]);
             }
 
             moment++;

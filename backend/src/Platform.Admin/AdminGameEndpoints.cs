@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Games.Aviator;
+using Games.Aviator.SunPhung;
 using Platform.Core.Time;
 using Platform.Infrastructure.Backoffice;
 
@@ -68,7 +69,7 @@ public static class AdminGameEndpoints
     /// <summary>Rồng Hổ's gid: its set result and board answer for it alone (one table, one game).</summary>
     private const int RongHoGameId = 507;
 
-    /// <summary>Aviator's gid: its crash lever and board answer for it alone.</summary>
+    /// <summary>Aviator's gid, Sun Phung's: its crash lever (on <see cref="SunPhungRules.Curve"/>) and board answer for it alone.</summary>
     private const int AviatorGameId = 506;
 
     /// <summary>Sun Rồng's gid: its set result (a colour) and board answer for it alone.</summary>
@@ -830,7 +831,7 @@ public static class AdminGameEndpoints
         }
 
         var outcome = await aviator.SetAsync(
-            (short)id, rate, session.Principal.UserId, session.Principal.Username, request.Note, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+            (short)id, SunPhungRules.Curve, rate, session.Principal.UserId, session.Principal.Username, request.Note, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
 
         return outcome.Result switch
         {

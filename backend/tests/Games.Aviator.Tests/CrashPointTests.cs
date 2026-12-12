@@ -6,7 +6,7 @@ public sealed class CrashPointTests
     [Theory]
     [InlineData(0L, 100)]
     [InlineData(CrashPoint.Draws - 1, RateCurve.Most)]
-    public void The_ends_of_the_draw_stay_on_the_curve(long draw, int rate) => Assert.Equal(rate, CrashPoint.FromDraw(draw));
+    public void The_ends_of_the_draw_stay_on_the_curve(long draw, int rate) => Assert.Equal(rate, CrashPoint.FromDraw(draw, CrashPoint.DefaultEdgeBp));
 
     [Theory]
     [InlineData(101)]
@@ -23,7 +23,7 @@ public sealed class CrashPointTests
         while (above - below > 1)
         {
             var middle = below + ((above - below) / 2);
-            if (CrashPoint.FromDraw(middle) >= target)
+            if (CrashPoint.FromDraw(middle, CrashPoint.DefaultEdgeBp) >= target)
             {
                 above = middle;
             }
@@ -48,7 +48,7 @@ public sealed class CrashPointTests
         long instant = 0;
         for (var round = 0; round < Rounds; round++)
         {
-            var crash = CrashPoint.Draw(source);
+            var crash = CrashPoint.Draw(source, CrashPoint.DefaultEdgeBp);
             Assert.InRange(crash, RateCurve.Least, RateCurve.Most);
             instant += crash == RateCurve.Least ? 1 : 0;
             for (var t = 0; t < targets.Length; t++)
@@ -68,9 +68,9 @@ public sealed class CrashPointTests
     [Fact]
     public void A_draw_is_two_draws_of_26_bits()
     {
-        Assert.Equal(CrashPoint.FromDraw(0), CrashPoint.Draw(new Scripted(0, 0)));
-        Assert.Equal(CrashPoint.FromDraw((1L << 26) + 5), CrashPoint.Draw(new Scripted(1, 5)));
-        Assert.Equal(RateCurve.Most, CrashPoint.Draw(new Scripted((1 << 26) - 1, (1 << 26) - 1)));
+        Assert.Equal(CrashPoint.FromDraw(0, CrashPoint.DefaultEdgeBp), CrashPoint.Draw(new Scripted(0, 0), CrashPoint.DefaultEdgeBp));
+        Assert.Equal(CrashPoint.FromDraw((1L << 26) + 5, CrashPoint.DefaultEdgeBp), CrashPoint.Draw(new Scripted(1, 5), CrashPoint.DefaultEdgeBp));
+        Assert.Equal(RateCurve.Most, CrashPoint.Draw(new Scripted((1 << 26) - 1, (1 << 26) - 1), CrashPoint.DefaultEdgeBp));
     }
 
     [Fact]
@@ -78,6 +78,6 @@ public sealed class CrashPointTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => CrashPoint.FromDraw(0, -1));
         Assert.Throws<ArgumentOutOfRangeException>(() => CrashPoint.FromDraw(0, 10_000));
-        Assert.Throws<ArgumentOutOfRangeException>(() => CrashPoint.FromDraw(CrashPoint.Draws));
+        Assert.Throws<ArgumentOutOfRangeException>(() => CrashPoint.FromDraw(CrashPoint.Draws, CrashPoint.DefaultEdgeBp));
     }
 }

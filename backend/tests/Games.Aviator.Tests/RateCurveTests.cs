@@ -1,3 +1,5 @@
+using Games.Aviator.SunPhung;
+
 namespace Games.Aviator.Tests;
 
 /// <summary>The server's curve climbs with the client's own (AviatorHelper.ts:15-18), in whole hundredths.</summary>
@@ -16,22 +18,22 @@ public sealed class RateCurveTests
     [InlineData(60_000, 3_178)]
     [InlineData(80_000, 9_977)]
     [InlineData(80_040, 9_999)]
-    public void The_rate_is_the_clients_curve_rounded_down(long ms, int rate) => Assert.Equal(rate, RateCurve.AtMs(ms));
+    public void The_rate_is_the_clients_curve_rounded_down(long ms, int rate) => Assert.Equal(rate, SunPhungRules.Curve.AtMs(ms));
 
     [Fact]
     public void The_rate_never_falls_and_stops_at_the_cap()
     {
         var before = RateCurve.Least;
-        for (long ms = 0; ms <= RateCurve.FullFlightMs + 1_000; ms++)
+        for (long ms = 0; ms <= SunPhungRules.Curve.FullFlightMs + 1_000; ms++)
         {
-            var rate = RateCurve.AtMs(ms);
+            var rate = SunPhungRules.Curve.AtMs(ms);
             Assert.True(rate >= before, $"{ms}: {rate} after {before}");
             before = rate;
         }
 
         Assert.Equal(RateCurve.Most, before);
-        Assert.Equal(RateCurve.Least, RateCurve.AtMs(-5));
-        Assert.InRange(RateCurve.FullFlightMs, 80_000, 80_100);
+        Assert.Equal(RateCurve.Least, SunPhungRules.Curve.AtMs(-5));
+        Assert.InRange(SunPhungRules.Curve.FullFlightMs, 80_000, 80_100);
     }
 
     [Fact]
@@ -39,16 +41,47 @@ public sealed class RateCurveTests
     {
         for (var rate = RateCurve.Least; rate <= RateCurve.Most; rate++)
         {
-            var ms = RateCurve.MsOf(rate);
-            Assert.True(RateCurve.AtMs(ms) >= rate, $"{rate}: reached late at {ms}");
-            Assert.True(ms == 0 || RateCurve.AtMs(ms - 1) < rate, $"{rate}: reached before {ms}");
+            var ms = SunPhungRules.Curve.MsOf(rate);
+            Assert.True(SunPhungRules.Curve.AtMs(ms) >= rate, $"{rate}: reached late at {ms}");
+            Assert.True(ms == 0 || SunPhungRules.Curve.AtMs(ms - 1) < rate, $"{rate}: reached before {ms}");
         }
     }
 
     [Fact]
     public void A_rate_outside_the_curve_has_no_time()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => RateCurve.MsOf(99));
-        Assert.Throws<ArgumentOutOfRangeException>(() => RateCurve.MsOf(10_001));
+        Assert.Throws<ArgumentOutOfRangeException>(() => SunPhungRules.Curve.MsOf(99));
+        Assert.Throws<ArgumentOutOfRangeException>(() => SunPhungRules.Curve.MsOf(10_001));
+    }
+
+    /// <summary>A curve is its two numbers and nothing of Sun Phung's: an undamped e^(0.06 s), worked outside .NET, climbs on its own table.</summary>
+    [Fact]
+    public void A_curve_climbs_on_its_own_two_numbers()
+    {
+        var undamped = new RateCurve(speedPerSecond: 0.06, dampingPerSecond: 0);
+
+        Assert.Equal((0.06, 0.0), (undamped.Speed, undamped.Damping));
+        Assert.Equal(182, undamped.AtMs(10_000));
+        Assert.Equal(178, SunPhungRules.Curve.AtMs(10_000));
+        Assert.Equal(76_753, undamped.FullFlightMs);
+        Assert.Equal(76_753, undamped.MsOf(RateCurve.Most));
+        Assert.Equal((0.058, 0.0001), (SunPhungRules.Curve.Speed, SunPhungRules.Curve.Damping));
+    }
+
+    /// <summary>
+    /// A curve that turns down before the cap (here at 50 s, at 4.26) is refused where it turns: MsOf searches a table that never falls. One
+    /// that takes past ten minutes to reach the cap is refused too, not built.
+    /// </summary>
+    [Fact]
+    public void A_curve_that_does_not_climb_to_the_cap_is_refused()
+    {
+        Assert.Contains("falls back", Assert.Throws<ArgumentException>(() => new RateCurve(0.058, 0.01)).Message, StringComparison.Ordinal);
+        Assert.Contains("does not reach the cap", Assert.Throws<ArgumentException>(() => new RateCurve(1e-9, 0)).Message, StringComparison.Ordinal);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new RateCurve(0, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new RateCurve(-0.058, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new RateCurve(double.NaN, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new RateCurve(double.PositiveInfinity, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new RateCurve(0.058, -0.0001));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new RateCurve(0.058, double.NaN));
     }
 }

@@ -1,4 +1,5 @@
 using Games.Aviator;
+using Games.Aviator.SunPhung;
 using Platform.GameHost.Games.Aviator;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Aviator;
@@ -21,7 +22,8 @@ public sealed class AviatorDriverTests(PostgresFixture fixture)
             takeOff: TimeSpan.FromMilliseconds(300),
             crashToEnd: TimeSpan.FromMilliseconds(100),
             rest: TimeSpan.FromMilliseconds(100)),
-        CrashPoint.DefaultEdgeBp);
+        CrashPoint.DefaultEdgeBp,
+        SunPhungRules.Curve);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -89,7 +91,7 @@ public sealed class AviatorDriverTests(PostgresFixture fixture)
         Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 10_000, 135), Ct)).Refusal);
         var flying = await WaitAsync(world, round.Id, r => r.IsFlying);
 
-        var moved = await MoveAheadAsync(world, flying, leadMs: (RateCurve.MsOf(130) - 300) + 2_000);
+        var moved = await MoveAheadAsync(world, flying, leadMs: (SunPhungRules.Curve.MsOf(130) - 300) + 2_000);
 
         var settled = await WaitForEndAsync(world, round.Id, AviatorRoundStatus.Settled);
         Assert.Equal(moved, settled.CrashRate);
@@ -223,8 +225,8 @@ public sealed class AviatorDriverTests(PostgresFixture fixture)
     private static async Task<int> MoveAheadAsync(AviatorWorld world, AviatorRoundRecord flying, long leadMs)
     {
         var flown = await world.Db.ScalarAsync<long>($"SELECT floor(extract(epoch FROM clock_timestamp() - flying_at) * 1000)::bigint FROM game.aviator_round WHERE id = {flying.Id}");
-        var rate = RateCurve.AtMs(flown + leadMs);
-        var answer = await world.Db.ScalarAsync<string>($"SELECT game.admin_set_aviator_crash(506::smallint, {rate}, {RateCurve.MsOf(rate)}, 'admin:owner', NULL) ->> 'phase'");
+        var rate = SunPhungRules.Curve.AtMs(flown + leadMs);
+        var answer = await world.Db.ScalarAsync<string>($"SELECT game.admin_set_aviator_crash(506::smallint, {rate}, {SunPhungRules.Curve.MsOf(rate)}, 'admin:owner', NULL) ->> 'phase'");
         Assert.Equal("flight", answer);
         return rate;
     }
@@ -298,7 +300,7 @@ public sealed class AviatorDriverTests(PostgresFixture fixture)
             while (above - below > 1)
             {
                 var middle = below + ((above - below) / 2);
-                if (CrashPoint.FromDraw(middle) >= rate)
+                if (CrashPoint.FromDraw(middle, Short.EdgeBp) >= rate)
                 {
                     above = middle;
                 }

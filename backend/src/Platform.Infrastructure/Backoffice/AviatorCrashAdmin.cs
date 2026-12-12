@@ -72,10 +72,14 @@ public sealed class AviatorCrashAdmin(NpgsqlDataSource dataSource, IConfiguratio
         return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Sets the crash of the round running to <paramref name="crashRate"/>, in whole hundredths; the caller checks it is one (<see cref="CrashLevers.IsCrashRate"/>).</summary>
+    /// <summary>
+    /// Sets the crash of the round running to <paramref name="crashRate"/>, in whole hundredths; the caller checks it is one (<see cref="CrashLevers.IsCrashRate"/>).
+    /// <paramref name="curve"/> is the game's: it says when its bird reaches the rate.
+    /// </summary>
     public async Task<AviatorCrashSetOutcome> SetAsync(
-        short gameId, int crashRate, long actorUserId, string actorUsername, string? note, IPAddress? ip, CancellationToken cancellationToken)
+        short gameId, RateCurve curve, int crashRate, long actorUserId, string actorUsername, string? note, IPAddress? ip, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(curve);
         var rate = crashRate.ToString(CultureInfo.InvariantCulture);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
@@ -94,7 +98,7 @@ public sealed class AviatorCrashAdmin(NpgsqlDataSource dataSource, IConfiguratio
         {
             set.Parameters.Add(Smallint(gameId));
             set.Parameters.Add(Integer(crashRate));
-            set.Parameters.Add(Integer((int)RateCurve.MsOf(crashRate)));
+            set.Parameters.Add(Integer((int)curve.MsOf(crashRate)));
             set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = $"admin:{actorUsername}" });
             set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)note ?? DBNull.Value });
             var text = (string?)await set.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false)

@@ -1,3 +1,5 @@
+using Games.Aviator.SunPhung;
+
 namespace Games.Aviator.Tests;
 
 /// <summary>Whole coins: rounded down, and who wins on the crash point itself.</summary>
@@ -44,9 +46,9 @@ public sealed class PayoutTests
     [Fact]
     public void A_hand_cash_out_wins_only_before_the_crash_and_so_below_its_rate()
     {
-        var crashMs = RateCurve.MsOf(250);
+        var crashMs = SunPhungRules.Curve.MsOf(250);
         Assert.True(Payout.HandWins(crashMs - 1, crashMs));
         Assert.False(Payout.HandWins(crashMs, crashMs));
-        Assert.True(RateCurve.AtMs(crashMs - 1) < 250);
+        Assert.True(SunPhungRules.Curve.AtMs(crashMs - 1) < 250);
     }
 }

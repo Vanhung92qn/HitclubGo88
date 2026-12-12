@@ -1510,7 +1510,7 @@ Nguồn:
 | Mức cược | Phỉnh cộng dồn 5K / 50K / 500K / 5 tr [ĐO: `customEventData` của nút `onClickBtnBet` trong scene]; mặc định 10K (`AviatorController.ts:231`); số dư dưới 1.000 thì không cược (`AviatorBoxBet.ts:362-363`); thiếu tiền thì gửi trọn số dư | Tối thiểu 1.000, trần 100 tr mỗi ô mỗi ván (Q3) | KHỚP: trần là của server |
 | Điểm nổ, RTP | Server quyết, client không có số nào | `CrashPoint`, e = 3%, chặn ×100 (Q1) | KHỚP [SUY] |
 | Thời gian cược | `tFB` do server gửi; còn 0,4 s thì client thôi cho cược (`AviatorBoxBet.ts:358`) | 8 s, rồi 3 s cất cánh (Q2) | Cấu hình |
-| Lông vũ | Không có | 5 lông = nổ hũ (`FlightScript`) | Bản đời B không dùng `FlightScript` |
+| Lông vũ | Không có | 5 lông = nổ hũ (`SunPhungFlightScript`) | Bản đời B không dùng `SunPhungFlightScript` |
 | **Hũ** | `eI {jp, mOdd}`: số hũ và **mốc hệ số**; hệ số vượt `mOdd` thì hũ sáng (`:222`, `:608-610`). Kết ván có `iJp` ⇒ hoạt cảnh hũ; `etW.bM` là phần của mình, hiện "Thắng hũ: …" (`:494`, `:716-724`). Lịch sử `jpl` mang từng người `{dn, jpa}` (`T656/TableCellLSHAviator.ts:29-33`). Lệnh chưa chốt lúc nổ bị tô đỏ như thua, cả ở ván nổ hũ (`T655/ListUserBetv2.ts:177-182`). Không có chữ nào nói ai được chia | 5 lông ⇒ mọi cược của phiên chia theo cược; lệnh chưa chốt thắng ở điểm nổ (J6) | **KHÁC** (A20) |
 
 Việc phải làm:
@@ -1529,6 +1529,13 @@ Bước 1, lead cổng duyệt 2026-12-13 (mã viết sau khi chuỗi Miền Nam
 - **Không gid ở tầng họ**: `AviatorJackpotAsker` nhận gid bắt buộc. Hằng 506 ở tầng dây và dữ liệu thì lead nhận về bước 2, cùng làn
   Phương ngữ, khi có mã chuẩn.
 - Phần hũ chờ A20.
+
+Bước 1 đã viết 2026-12-13, nhánh `portal/rules-a`: bản ghi vàng giữ đúng băm. Còn lại cho các bước sau:
+- `AviatorRoundStore` (tầng họ) vẫn gọi sàn điểm nổ lông vũ của Sun Phụng lúc nổ hũ. Chỗ này đổi khi A20 chốt hũ của đời B.
+- `FlightEvent` / `FlightEventKind` (khung 914 của Sun Phụng) chuyển vào `Games.Aviator.SunPhung`, giữ tên. Đời B không có khái niệm này
+  nên không trùng tên.
+- `AviatorCrashAdmin.SetAsync` nhận đường cong của game được hỏi; trang admin truyền `SunPhungRules.Curve` cạnh hằng 506 của nó.
+  Hằng này thuộc phần lead nhận ở bước 2.
 
 ## 24. Lô Đề (gid 1005) — Lô Đề KHỚP, thêm Nuôi số; Siêu Tốc KHÁC: MD5
 

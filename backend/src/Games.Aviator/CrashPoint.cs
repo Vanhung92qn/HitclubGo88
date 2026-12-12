@@ -25,7 +25,10 @@ public sealed class CryptoRandomSource : IRandomSource
 /// </summary>
 public static class CrashPoint
 {
-    /// <summary>The owner's edge, in parts of ten thousand (Q1, 2026-11-01).</summary>
+    /// <summary>
+    /// The owner's edge, in parts of ten thousand (Q1, 2026-11-01): a value a version's options name, never taken for granted — every
+    /// draw is told its edge.
+    /// </summary>
     public const int DefaultEdgeBp = 300;
 
     private const int HalfBits = 26;
@@ -33,8 +36,8 @@ public static class CrashPoint
     /// <summary>How many values a draw has: 2^52.</summary>
     public const long Draws = 1L << (2 * HalfBits);
 
-    /// <summary>One crash point from <paramref name="source"/>.</summary>
-    public static int Draw(IRandomSource source, int edgeBp = DefaultEdgeBp)
+    /// <summary>One crash point from <paramref name="source"/>, under an edge of <paramref name="edgeBp"/> parts of ten thousand.</summary>
+    public static int Draw(IRandomSource source, int edgeBp)
     {
         ArgumentNullException.ThrowIfNull(source);
         var high = (long)source.NextBelow(1 << HalfBits);
@@ -43,7 +46,7 @@ public static class CrashPoint
     }
 
     /// <summary>The crash point of one draw in [0, <see cref="Draws"/>): floor(100 (1 − edge) / (1 − U)), within the curve.</summary>
-    public static int FromDraw(long draw, int edgeBp = DefaultEdgeBp)
+    public static int FromDraw(long draw, int edgeBp)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(draw);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(draw, Draws);

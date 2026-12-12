@@ -3,6 +3,43 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Aviator bước 1: tách bản Sun Phụng, đường cong nhận tham số, tầng họ không ghi gid (nhánh `portal/rules-a`)
+
+- **Việc:** bước 1 của plan Aviator, lead cổng duyệt (`docs/cong/SO-LUAT-NHOM-A.md` §23). Hai commit, làm như Sâm bước 1:
+  - commit (0) ghi bản vàng: `Games.Aviator.Tests/SunPhungGoldenTests.cs` và `TestData/sun-phung-golden.txt`;
+  - commit (1) tách bản, không đổi hành vi.
+- **Họ và bản (CLAUDE.md §2):**
+  - Họ `Games.Aviator`: `RateCurve` (giờ là lớp), `CrashPoint`, `Payout`, `BetAdmission`, `RoundRules`, `RoundSchedule`, `CrashLevers`.
+  - Bản Sun Phụng (`Games.Aviator/SunPhung/`): `SunPhungRules.Curve` = (0,058; 0,0001), `SunPhungFlightScript` (trước là
+    `FlightScript`), `SunPhungJackpotFlight` (trước là `JackpotFlight`).
+  - Tên `Classic` để dành cho đời B, chưa có mã.
+  - `FlightEvent` / `FlightEventKind` chuyển vào namespace của bản, giữ tên: đời B không có lông vũ, thiên thạch (hũ của nó theo `mOdd`).
+- **Đường cong:**
+  - `RateCurve(speedPerSecond, dampingPerSecond)`, mỗi đường cong một bảng. Từ chối lúc dựng nếu bảng quay đầu trước trần, hoặc quá 10
+    phút chưa tới trần, vì `MsOf` tìm nhị phân trên bảng không giảm.
+  - Truyền vào qua `AviatorOptions.Curve` (`gsr`, người kể, bàn ảo), tham số mới của `AviatorRoundStore`, và
+    `AviatorCrashAdmin.SetAsync(gameId, curve, …)`. Trang admin truyền `SunPhungRules.Curve` cạnh hằng 506 của nó.
+- **Phế bắt buộc:** `CrashPoint.Draw` / `FromDraw` bỏ mặc định `edgeBp`. Lời gọi thật duy nhất (`AviatorDriver`) đã truyền
+  `_options.EdgeBp`; test truyền `CrashPoint.DefaultEdgeBp` hoặc edge của options.
+- **Không gid ở tầng họ:** `AviatorJackpotAsker(dataSource, game)` bắt gid, kiểm dương. Worker `jackpot-pop` truyền `game: 506`.
+  `grep 506` trong `Games.Aviator` và `Platform.Infrastructure/Games/Aviator`: 0 dòng.
+- **Kiểm:**
+  - Bản ghi vàng giữ băm `553dd16f…` (đọc, không ghi lại).
+  - Build `--no-incremental` cả `Platform.slnx`: 0 cảnh báo, 0 lỗi.
+  - `Games.Aviator.Tests` 102/102, gồm hai bài đường cong mới; `Platform.Architecture.Tests` 85/85.
+  - Bài Aviator cần PostgreSQL (GameHost, Ledger, Identity): lead cổng chạy trên pg-test.
+- **Đột biến:**
+  - Ở commit (0), ba phép: Speed 0,0581, hệ số hãm 0,0002, `LeadMs` 3001; cả ba đỏ.
+  - Ở commit (1), tắt chốt "quay đầu" của `RateCurve`: bài từ chối đỏ. Đã khôi phục bằng ghi tệp mới, build lại `--no-incremental`.
+- **Cạm bẫy:**
+  - Lần đột biến đầu vẫn xanh. Số mũ là parabol lõm nên đường cong đã quay đầu thì không bao giờ chạm trần, và chốt 10 phút bắt thay.
+    Bài kiểm giờ đòi đúng thông điệp của chốt quay đầu.
+  - `SocketGatewayTests.Aviator_a_refund_is_told_…` đỏ sẵn trên main ("No frame of cmd 1 among the next 64"). Bước 1 không chạm
+    đường thông báo huỷ ván (`TellRefundAsync`, `AviatorWatcher` không đổi từ 18/11). Không nhìn ra nguyên nhân mà không có
+    PostgreSQL nên không sửa; lead cổng đối chiếu trên cùng máy.
+- **Còn lại:** `AviatorRoundStore` vẫn gọi sàn lông vũ của Sun Phụng lúc nổ hũ (chờ A20). Hằng 506 ở tầng dây và dữ liệu thuộc phần lead
+  nhận ở bước 2.
+
 ## 2026-12-13 — Cổng Hitclub + Go88: deploy lại hai cổng sau hai đợt Sunwin (V571, rồi So luật A) (nhánh `portal/hitgo-stack`)
 
 - **Việc:** theo quy ước "sau mỗi deploy Sunwin, deploy lại hai cổng", làn cổng deploy lại hitclub rồi go88 bằng

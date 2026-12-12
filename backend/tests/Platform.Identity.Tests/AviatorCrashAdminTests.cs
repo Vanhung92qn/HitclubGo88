@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Games.Aviator;
+using Games.Aviator.SunPhung;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using Platform.Infrastructure.Backoffice;
@@ -27,8 +28,8 @@ public sealed class AviatorCrashAdminTests(PostgresFixture fixture)
         var actor = await h.InsertAdminAsync();
         var round = await h.OpenRoundAsync(gn: 7);
 
-        Assert.Equal(new AviatorCrashSetOutcome(AviatorCrashSetResult.Waiting, 7), await h.Admin.SetAsync(GameId, 300, actor, "smokeadmin", "thử", Ip, Ct));
-        Assert.Equal(new AviatorCrashSetOutcome(AviatorCrashSetResult.Waiting, 7), await h.Admin.SetAsync(GameId, 250, actor, "smokeadmin", null, Ip, Ct));
+        Assert.Equal(new AviatorCrashSetOutcome(AviatorCrashSetResult.Waiting, 7), await h.Admin.SetAsync(GameId, SunPhungRules.Curve, 300, actor, "smokeadmin", "thử", Ip, Ct));
+        Assert.Equal(new AviatorCrashSetOutcome(AviatorCrashSetResult.Waiting, 7), await h.Admin.SetAsync(GameId, SunPhungRules.Curve, 250, actor, "smokeadmin", null, Ip, Ct));
 
         Assert.Equal(1, await h.CountAsync($"SELECT count(*) FROM game.aviator_crash_order WHERE status = 1 AND round_id = {round} AND crash_rate = 250 AND created_by = 'admin:smokeadmin'"));
         Assert.Equal(1, await h.CountAsync("SELECT count(*) FROM game.aviator_crash_order WHERE status = 3 AND reason = 'Thay bằng lệnh mới.' AND note = 'thử'"));
@@ -42,9 +43,9 @@ public sealed class AviatorCrashAdminTests(PostgresFixture fixture)
         var actor = await h.InsertAdminAsync();
         var round = await h.OpenRoundAsync(gn: 7, flying: true);
 
-        Assert.Equal(new AviatorCrashSetOutcome(AviatorCrashSetResult.Moved, 7, 900), await h.Admin.SetAsync(GameId, 700, actor, "smokeadmin", null, Ip, Ct));
+        Assert.Equal(new AviatorCrashSetOutcome(AviatorCrashSetResult.Moved, 7, 900), await h.Admin.SetAsync(GameId, SunPhungRules.Curve, 700, actor, "smokeadmin", null, Ip, Ct));
 
-        Assert.Equal(1, await h.CountAsync($"SELECT count(*) FROM game.aviator_round WHERE id = {round} AND crash_rate = 700 AND crash_ms = {RateCurve.MsOf(700)}"));
+        Assert.Equal(1, await h.CountAsync($"SELECT count(*) FROM game.aviator_round WHERE id = {round} AND crash_rate = 700 AND crash_ms = {SunPhungRules.Curve.MsOf(700)}"));
         Assert.Equal(1, await h.CountAsync($"SELECT count(*) FROM game.aviator_crash_order WHERE round_id = {round} AND kind = 2 AND status = 2 AND from_rate = 900"));
         Assert.Equal(1, await h.CountAsync("SELECT count(*) FROM audit.event WHERE action = 'aviator.crash.set' AND detail->>'phase' = 'flight' AND (detail->>'fromRate')::int = 900"));
     }
@@ -55,9 +56,9 @@ public sealed class AviatorCrashAdminTests(PostgresFixture fixture)
         await using var h = await Harness.CreateAsync(fixture, signUpOpen: false);
         var actor = await h.InsertAdminAsync();
 
-        Assert.Equal(new AviatorCrashSetOutcome(AviatorCrashSetResult.Closed), await h.Admin.SetAsync(GameId, 300, actor, "smokeadmin", null, Ip, Ct));
+        Assert.Equal(new AviatorCrashSetOutcome(AviatorCrashSetResult.Closed), await h.Admin.SetAsync(GameId, SunPhungRules.Curve, 300, actor, "smokeadmin", null, Ip, Ct));
         await h.OpenRoundAsync(gn: 7, flying: true);
-        Assert.Equal(new AviatorCrashSetOutcome(AviatorCrashSetResult.TooSoon, 7), await h.Admin.SetAsync(GameId, 100, actor, "smokeadmin", null, Ip, Ct));
+        Assert.Equal(new AviatorCrashSetOutcome(AviatorCrashSetResult.TooSoon, 7), await h.Admin.SetAsync(GameId, SunPhungRules.Curve, 100, actor, "smokeadmin", null, Ip, Ct));
 
         Assert.Equal(0, await h.CountAsync("SELECT count(*) FROM game.aviator_crash_order"));
         Assert.Equal(1, await h.CountAsync("SELECT count(*) FROM audit.event WHERE action = 'aviator.crash.set.refused' AND detail->>'reason' = 'closed'"));
@@ -71,7 +72,7 @@ public sealed class AviatorCrashAdminTests(PostgresFixture fixture)
         var actor = await h.InsertAdminAsync();
         var round = await h.OpenRoundAsync(gn: 7, flying: true);
 
-        Assert.Equal(new AviatorCrashSetOutcome(AviatorCrashSetResult.Disabled), await h.Admin.SetAsync(GameId, 700, actor, "smokeadmin", null, Ip, Ct));
+        Assert.Equal(new AviatorCrashSetOutcome(AviatorCrashSetResult.Disabled), await h.Admin.SetAsync(GameId, SunPhungRules.Curve, 700, actor, "smokeadmin", null, Ip, Ct));
 
         Assert.Equal(1, await h.CountAsync($"SELECT count(*) FROM game.aviator_round WHERE id = {round} AND crash_rate = 900"));
         Assert.Equal(0, await h.CountAsync("SELECT count(*) FROM game.aviator_crash_order"));
@@ -84,7 +85,7 @@ public sealed class AviatorCrashAdminTests(PostgresFixture fixture)
         await using var h = await Harness.CreateAsync(fixture, signUpOpen: false);
         var actor = await h.InsertAdminAsync();
         await h.OpenRoundAsync(gn: 7);
-        await h.Admin.SetAsync(GameId, 300, actor, "smokeadmin", null, Ip, Ct);
+        await h.Admin.SetAsync(GameId, SunPhungRules.Curve, 300, actor, "smokeadmin", null, Ip, Ct);
 
         Assert.True(await h.Admin.ClearAsync(GameId, actor, Ip, Ct));
         Assert.False(await h.Admin.ClearAsync(GameId, actor, Ip, Ct));
@@ -99,7 +100,7 @@ public sealed class AviatorCrashAdminTests(PostgresFixture fixture)
         await using var h = await Harness.CreateAsync(fixture, signUpOpen: false);
         var actor = await h.InsertAdminAsync();
         await h.OpenRoundAsync(gn: 7);
-        await h.Admin.SetAsync(GameId, 300, actor, "smokeadmin", "thử", Ip, Ct);
+        await h.Admin.SetAsync(GameId, SunPhungRules.Curve, 300, actor, "smokeadmin", "thử", Ip, Ct);
 
         using (var open = JsonDocument.Parse(await h.Admin.TableAsync(GameId, Ct)))
         {
@@ -165,7 +166,7 @@ public sealed class AviatorCrashAdminTests(PostgresFixture fixture)
         /// <summary>A live round, written as the OWNER around the database's clock: taking bets, or flying 2 s into a crash at 9.00. now() is one instant: crash_at must be exactly flying_at + crash_ms.</summary>
         public async Task<long> OpenRoundAsync(long gn, bool flying = false)
         {
-            var crashMs = RateCurve.MsOf(900);
+            var crashMs = SunPhungRules.Curve.MsOf(900);
             var state = flying
                 ? $"now() - interval '10 seconds', now() - interval '2 seconds', 2, now(), now() - interval '2 seconds', {crashMs}, 900, now() - interval '2 seconds' + {crashMs} * interval '1 millisecond'"
                 : "now() + interval '10 seconds', now() + interval '12 seconds', 1, NULL, NULL, NULL, NULL, NULL";

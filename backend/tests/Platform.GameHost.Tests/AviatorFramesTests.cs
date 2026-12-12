@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using Games.Aviator;
+using Games.Aviator.SunPhung;
 using Platform.Protocol;
 using Platform.Protocol.Aviator;
 
@@ -12,7 +13,7 @@ namespace Platform.GameHost.Tests;
 /// </summary>
 public sealed class AviatorFramesTests
 {
-    private static readonly AviatorPace Pace = new(RateCurve.Speed, (long)RoundSchedule.Default.Rest.TotalMilliseconds, (long)RoundSchedule.Default.Betting.TotalMilliseconds);
+    private static readonly AviatorPace Pace = new(SunPhungRules.Curve.Speed, (long)RoundSchedule.Default.Rest.TotalMilliseconds, (long)RoundSchedule.Default.Betting.TotalMilliseconds);
 
     private static readonly AviatorTable InFlight = new(
         AviatorTablePhase.Flying,

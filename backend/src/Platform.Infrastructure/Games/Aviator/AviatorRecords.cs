@@ -62,7 +62,7 @@ public sealed record AviatorRoundRecord(
 /// A round as what tells players reads it, with the database's clock. 🔴 <see cref="CrashRate"/> and <see cref="CrashMs"/> are
 /// null until the round has crashed in the database: the statement that reads this leaves them out before that
 /// (docs/THIET-KE-AVIATOR.md §8.3), so no narrator can tell what it was never given. <see cref="Jackpot"/>, from the take-off on:
-/// the round pops the jackpot — its sky has five feathers (<see cref="FlightScript.Of(long, bool)"/>), which the narrator tells as
+/// the round pops the jackpot — its sky has five feathers (<see cref="Games.Aviator.SunPhung.SunPhungFlightScript.Of(long, bool)"/>), which the narrator tells as
 /// the bird reaches them, and nothing about the crash.
 /// </summary>
 public sealed record AviatorRoundView(

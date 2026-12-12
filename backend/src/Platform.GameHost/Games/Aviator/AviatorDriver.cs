@@ -1,4 +1,5 @@
 using Games.Aviator;
+using Games.Aviator.SunPhung;
 using Platform.Core.Ledger;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Realtime;
@@ -573,7 +574,7 @@ internal sealed partial class AviatorDriver : BackgroundService, IDrainParticipa
     /// <summary>Asks the database for the next round, with its sky's seed. Refused because the game is closed by its switch, the turn comes back every <see cref="PausedPoll"/>.</summary>
     private async Task<TimeSpan> OpenAsync(AviatorLease lease, CancellationToken stop)
     {
-        if (await _store.OpenAsync(lease, _options.Schedule, FlightScript.DrawSeed(_random), stop) is not { } opened)
+        if (await _store.OpenAsync(lease, _options.Schedule, SunPhungFlightScript.DrawSeed(_random), stop) is not { } opened)
         {
             return await IsPausedAsync(stop) ? PausedPoll : Recheck;
         }

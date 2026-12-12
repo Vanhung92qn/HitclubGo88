@@ -1,4 +1,5 @@
 using Games.Aviator;
+using Games.Aviator.SunPhung;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
@@ -22,7 +23,7 @@ internal sealed class AviatorWorld
     private AviatorWorld(TestDatabase db, IConfiguration? configuration)
     {
         Db = db;
-        Store = new AviatorRoundStore(db.App, db.Ledger, TimeProvider.System, GameId, configuration);
+        Store = new AviatorRoundStore(db.App, db.Ledger, TimeProvider.System, GameId, SunPhungRules.Curve, configuration);
         History = new AviatorHistoryStore(db.App, GameId);
         Players = new TaiXiuWorld(db);
     }

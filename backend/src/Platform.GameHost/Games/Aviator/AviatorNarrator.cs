@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Net.WebSockets;
 using System.Text.Json.Nodes;
 using Games.Aviator;
+using Games.Aviator.SunPhung;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.Aviator;
@@ -20,7 +21,7 @@ namespace Platform.GameHost.Games.Aviator;
 /// </summary>
 /// <remarks>
 /// <para>🔴 It knows no crash point of a live round: it reads <see cref="AviatorRoundView"/>, whose statement leaves it out until the round has
-/// crashed in the database, and the sky it tells comes from a seed that takes no crash point (<see cref="FlightScript"/>). So nothing told
+/// crashed in the database, and the sky it tells comes from a seed that takes no crash point (<see cref="SunPhungFlightScript"/>). So nothing told
 /// before the crash can say where it is: the crash frame goes after the COMMIT (§8.3).</para>
 /// <para>The client draws the rate by itself; frame 914 is one moment of the sky, about one every 1 to 2.5 s, never a tick. What keeps a hand's
 /// cash-out from waiting behind what is told: everything told to a zone goes in one queued turn of its socket's work loop.</para>
@@ -88,7 +89,7 @@ internal sealed partial class AviatorNarrator(
 
     // The narration loop's own.
     private long _roundId;
-    private FlightScript? _script;
+    private SunPhungFlightScript? _script;
     private bool _scriptPops;
     private IReadOnlyList<AviatorBetRow> _lastBets = [];
     private long _toldUpToMs;
@@ -164,7 +165,7 @@ internal sealed partial class AviatorNarrator(
         var gold = await balances.AskAsync(watcher.PlayerId, cancellationToken);
 
         var (phase, remaining, flown) = PhaseOf(round, clock);
-        var script = FlightScript.Of(round.ScriptSeed, round.Jackpot);
+        var script = SunPhungFlightScript.Of(round.ScriptSeed, round.Jackpot);
         var flownMs = flown is { } seconds ? (long)(seconds * 1000) : 0;
         var lines = Lines(own);
         lines.AddRange(guests.Lines(LinesShown - lines.Count));
@@ -173,8 +174,8 @@ internal sealed partial class AviatorNarrator(
             round.Gn,
             remaining,
             flown,
-            RateCurve.AtMs(flownMs),
-            flown is null ? FlightScript.FirstLane : script.LaneAt(flownMs),
+            options.Curve.AtMs(flownMs),
+            flown is null ? SunPhungFlightScript.FirstLane : script.LaneAt(flownMs),
             flown is null ? 0 : script.FeathersBy(flownMs),
             told.Results,
             lines,
@@ -342,7 +343,7 @@ internal sealed partial class AviatorNarrator(
             var unfinished = !first && _stage is not (Stage.Ended or Stage.Refunded);
             var results = await database.BackgroundAsync(token => history.ReadResultsAsync(AviatorHistoryStore.MostResults, token), stop);
             _roundId = round.Id;
-            _script = FlightScript.Of(round.ScriptSeed);
+            _script = SunPhungFlightScript.Of(round.ScriptSeed);
             _scriptPops = false;
             _lastBets = [];
             _toldUpToMs = -1;
@@ -378,7 +379,7 @@ internal sealed partial class AviatorNarrator(
         // The take-off marks a round that pops in the same statement as its flight: its sky has five feathers, told as the bird reaches them.
         if (round.Jackpot && !_scriptPops)
         {
-            _script = FlightScript.Of(round.ScriptSeed, jackpot: true);
+            _script = SunPhungFlightScript.Of(round.ScriptSeed, jackpot: true);
             _scriptPops = true;
         }
 
@@ -461,7 +462,7 @@ internal sealed partial class AviatorNarrator(
     {
         foreach (var moment in _script!.Between(_toldUpToMs, flownMs))
         {
-            OfferAll([AviatorFrames.Flying(round.Gn, Wire(moment), RateCurve.AtMs(moment.Ms))]);
+            OfferAll([AviatorFrames.Flying(round.Gn, Wire(moment), options.Curve.AtMs(moment.Ms))]);
         }
 
         _toldUpToMs = Math.Max(_toldUpToMs, flownMs);

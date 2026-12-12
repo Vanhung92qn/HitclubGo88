@@ -15,8 +15,9 @@ public sealed class AviatorJackpotTableTests
     private static readonly TimeSpan Betting = TimeSpan.FromSeconds(8);
     private static readonly IReadOnlyList<AviatorBot> Fifty = [.. Enumerable.Range(1, 50).Select(id => new AviatorBot(id, $"guest{id}"))];
 
-    private static AviatorVirtualTable Table() => new(new AviatorCrowd(
-        new AviatorBotOptions(true, false, 0, false), CrowdUses.None, BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId)));
+    private static AviatorVirtualTable Table() => new(
+        new AviatorCrowd(new AviatorBotOptions(true, false, 0, false), CrowdUses.None, BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId)),
+        AviatorGame.Production);
 
     [Fact]
     public void The_table_gives_its_guests_stakes_only_once_it_was_told_the_betting_end()

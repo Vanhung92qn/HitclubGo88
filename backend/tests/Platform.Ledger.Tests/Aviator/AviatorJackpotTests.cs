@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Games.Aviator;
+using Games.Aviator.SunPhung;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using NpgsqlTypes;
@@ -35,13 +36,13 @@ public sealed class AviatorJackpotTests(PostgresFixture fixture)
         var round = await world.OpenAsync(lease, Ct);
         Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 10_000), Ct)).Refusal);
         Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 2, 5_000, 150), Ct)).Refusal);
-        Assert.True((await new AviatorJackpotAsker(db.App).AskAsync(AviatorWorld.GameId, 0, "admin:owner", null, Ct)).Stands);
+        Assert.True((await new AviatorJackpotAsker(db.App, AviatorWorld.GameId).AskAsync(AviatorWorld.GameId, 0, "admin:owner", null, Ct)).Stands);
 
         await TakeOffAsync(world, lease, round.Id, drawn: 120, Guest(30_000));
 
         // The take-off: the round marked popping, its crash raised past the fifth feather, its rest longer.
         var flown = (await world.Store.ReadRoundAsync(round.Id, Ct))!;
-        var crash = JackpotFlight.Crash(120, FlightScript.Of(42, jackpot: true));
+        var crash = SunPhungJackpotFlight.Crash(120, SunPhungFlightScript.Of(42, jackpot: true));
         Assert.True(flown.Jackpot);
         Assert.True(crash > 120);
         Assert.Equal(crash, flown.CrashRate);
@@ -91,7 +92,7 @@ public sealed class AviatorJackpotTests(PostgresFixture fixture)
         var round = await world.OpenAsync(lease, Ct);
         Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 10_000), Ct)).Refusal);
         Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 2, 5_000, 150), Ct)).Refusal);
-        Assert.True((await new AviatorJackpotAsker(db.App).AskAsync(AviatorWorld.GameId, 0, "admin:owner", null, Ct)).Stands);
+        Assert.True((await new AviatorJackpotAsker(db.App, AviatorWorld.GameId).AskAsync(AviatorWorld.GameId, 0, "admin:owner", null, Ct)).Stands);
         await TakeOffAsync(world, lease, round.Id, drawn: 120, Guest(30_000));
         await world.CrashAsync(lease, round.Id, Ct);
 
@@ -147,7 +148,7 @@ public sealed class AviatorJackpotTests(PostgresFixture fixture)
         var player = await world.Players.PlayerAsync(100_000, Ct);
         var round = await world.OpenAsync(lease, Ct);
         Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 20_000), Ct)).Refusal);
-        Assert.True((await new AviatorJackpotAsker(db.App).AskAsync(AviatorWorld.GameId, 0, "admin:owner", null, Ct)).Stands);
+        Assert.True((await new AviatorJackpotAsker(db.App, AviatorWorld.GameId).AskAsync(AviatorWorld.GameId, 0, "admin:owner", null, Ct)).Stands);
         await TakeOffAsync(world, lease, round.Id, drawn: 300, Guest(20_000));
         await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(100), Ct);
 
@@ -176,7 +177,7 @@ public sealed class AviatorJackpotTests(PostgresFixture fixture)
         var player = await world.Players.PlayerAsync(100_000, Ct);
         var round = await world.OpenAsync(lease, Ct);
         Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 10_000), Ct)).Refusal);
-        Assert.True((await new AviatorJackpotAsker(db.App).AskAsync(AviatorWorld.GameId, 0, "admin:owner", null, Ct)).Stands);
+        Assert.True((await new AviatorJackpotAsker(db.App, AviatorWorld.GameId).AskAsync(AviatorWorld.GameId, 0, "admin:owner", null, Ct)).Stands);
         await TakeOffAsync(world, lease, round.Id, drawn: 500, JackpotClose.Nothing);
 
         // The host stops in flight with nobody to take over: the round is refunded, the pop it decided stays decided.
@@ -200,7 +201,7 @@ public sealed class AviatorJackpotTests(PostgresFixture fixture)
         // An ask, then the admin sets the round's crash: the set result first.
         var set = await world.OpenAsync(lease, Ct);
         Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 1_000), Ct)).Refusal);
-        Assert.True((await new AviatorJackpotAsker(db.App).AskAsync(AviatorWorld.GameId, 0, "admin:owner", null, Ct)).Stands);
+        Assert.True((await new AviatorJackpotAsker(db.App, AviatorWorld.GameId).AskAsync(AviatorWorld.GameId, 0, "admin:owner", null, Ct)).Stands);
         Assert.Equal("ground", (string?)(await SetCrashAsync(db, 300))["phase"]);
         await TakeOffAsync(world, lease, set.Id, drawn: 900, Guest(5_000));
 
@@ -214,11 +215,11 @@ public sealed class AviatorJackpotTests(PostgresFixture fixture)
         await AutoLoseAsync(db, 100);
         var popped = await world.OpenAsync(lease, Ct);
         Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 1_000), Ct)).Refusal);
-        Assert.True((await new AviatorJackpotAsker(db.App).AskAsync(AviatorWorld.GameId, 0, "admin:owner", null, Ct)).Stands);
+        Assert.True((await new AviatorJackpotAsker(db.App, AviatorWorld.GameId).AskAsync(AviatorWorld.GameId, 0, "admin:owner", null, Ct)).Stands);
         await TakeOffAsync(world, lease, popped.Id, drawn: 900, Guest(5_000));
 
         record = (await world.Store.ReadRoundAsync(popped.Id, Ct))!;
-        Assert.Equal((JackpotFlight.Crash(900, FlightScript.Of(42, jackpot: true)), true), (record.CrashRate!.Value, record.Jackpot));
+        Assert.Equal((SunPhungJackpotFlight.Crash(900, SunPhungFlightScript.Of(42, jackpot: true)), true), (record.CrashRate!.Value, record.Jackpot));
         Assert.Equal(0, await db.ScalarAsync<long>($"SELECT count(*) FROM game.aviator_crash_order WHERE round_id = {popped.Id}"));
     }
 
@@ -231,7 +232,7 @@ public sealed class AviatorJackpotTests(PostgresFixture fixture)
         var player = await world.Players.PlayerAsync(100_000, Ct);
         var round = await world.OpenAsync(lease, Ct);
         Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 3_000), Ct)).Refusal);
-        Assert.True((await new AviatorJackpotAsker(db.App).AskAsync(AviatorWorld.GameId, 0, "admin:owner", null, Ct)).Stands);
+        Assert.True((await new AviatorJackpotAsker(db.App, AviatorWorld.GameId).AskAsync(AviatorWorld.GameId, 0, "admin:owner", null, Ct)).Stands);
         Assert.Equal(Seed, await world.History.ReadShownPoolAsync(Ct));
         await TakeOffAsync(world, lease, round.Id, drawn: 250, Guest(6_000));
 
@@ -272,7 +273,7 @@ public sealed class AviatorJackpotTests(PostgresFixture fixture)
         // A take-off by hand that marks the round popping, with its longer rest, without a popped ask: refused.
         await AssertRefusedAsync("GAM02", ExecuteAsync(
             db.App,
-            $"UPDATE game.aviator_round SET flying_at = now(), crash_ms = 3000, crash_rate = {RateCurve.AtMs(3_000)}, crash_at = now() + interval '3 seconds', jackpot = true, rest_ms = rest_ms + 7000 WHERE id = {round.Id}"));
+            $"UPDATE game.aviator_round SET flying_at = now(), crash_ms = 3000, crash_rate = {SunPhungRules.Curve.AtMs(3_000)}, crash_at = now() + interval '3 seconds', jackpot = true, rest_ms = rest_ms + 7000 WHERE id = {round.Id}"));
         Assert.True(await world.Store.FlyAsync(lease, round.Id, new AviatorFlightDraw(200, 99), Ct));
         Assert.False((await world.Store.ReadRoundAsync(round.Id, Ct))!.Jackpot);
         await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(100), Ct);
@@ -331,7 +332,7 @@ public sealed class AviatorJackpotTests(PostgresFixture fixture)
         var player = await world.Players.PlayerAsync(100_000, Ct);
         var round = await world.OpenAsync(lease, Ct);
         Assert.Null((await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 4_000), Ct)).Refusal);
-        Assert.True((await new AviatorJackpotAsker(db.App).AskAsync(AviatorWorld.GameId, 0, "admin:owner", null, Ct)).Stands);
+        Assert.True((await new AviatorJackpotAsker(db.App, AviatorWorld.GameId).AskAsync(AviatorWorld.GameId, 0, "admin:owner", null, Ct)).Stands);
         await TakeOffAsync(world, lease, round.Id, drawn: 300, Guest(4_000));
         await world.CrashAsync(lease, round.Id, Ct);
         await AssertReconcilesCleanAsync(db);
@@ -437,7 +438,7 @@ public sealed class AviatorJackpotTests(PostgresFixture fixture)
         await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
         await using var command = backoffice.CreateCommand("SELECT game.admin_set_aviator_crash(506::smallint, $1, $2, 'admin:owner', NULL)::text");
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = crashRate });
-        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = crashMs ?? (int)RateCurve.MsOf(crashRate) });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = crashMs ?? (int)SunPhungRules.Curve.MsOf(crashRate) });
         return JsonNode.Parse((string)(await command.ExecuteScalarAsync(Ct))!)!;
     }
 

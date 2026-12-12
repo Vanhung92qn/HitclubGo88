@@ -1,24 +1,28 @@
 using System.Diagnostics.Metrics;
 using Games.Aviator;
+using Games.Aviator.SunPhung;
 using Platform.Protocol.Aviator;
 
 namespace Platform.GameHost.Games.Aviator;
 
-/// <summary>The game on this host: its gid and what its rounds are played under (docs/THIET-KE-AVIATOR.md §3, the owner's Q1-Q3).</summary>
+/// <summary>The game on this host, Sun Phung: its gid and what its rounds are played under (docs/THIET-KE-AVIATOR.md §3, the owner's Q1-Q3).</summary>
 internal static class AviatorGame
 {
     /// <summary>The client's gid (AviatorWire.GameId), as the keyed services and the database's rows name it.</summary>
     public const short GameId = (short)AviatorWire.GameId;
 
-    public static AviatorOptions Production { get; } = new(GameId, RoundSchedule.Default, CrashPoint.DefaultEdgeBp);
+    public static AviatorOptions Production { get; } = new(GameId, RoundSchedule.Default, CrashPoint.DefaultEdgeBp, SunPhungRules.Curve);
 }
 
-/// <summary>What Aviator's rounds are played under: the schedule (copied into each round's row) and the house's edge (read when it flies).</summary>
-internal sealed record AviatorOptions(short GameId, RoundSchedule Schedule, int EdgeBp)
+/// <summary>
+/// What Aviator's rounds are played under: the schedule (copied into each round's row), the house's edge (read when it flies) and the
+/// version's curve (the rate its client draws).
+/// </summary>
+internal sealed record AviatorOptions(short GameId, RoundSchedule Schedule, int EdgeBp, RateCurve Curve)
 {
     /// <summary>The numbers a table pins the client's own counts to.</summary>
     public AviatorPace Pace => new(
-        RateCurve.Speed, (long)Schedule.Rest.TotalMilliseconds, (long)Schedule.Betting.TotalMilliseconds, (long)RoundSchedule.JackpotRest.TotalMilliseconds);
+        Curve.Speed, (long)Schedule.Rest.TotalMilliseconds, (long)Schedule.Betting.TotalMilliseconds, (long)RoundSchedule.JackpotRest.TotalMilliseconds);
 }
 
 /// <summary>What a player reads in the floating words (ERROR_MESSAGE): the words the owner approved 2026-11-01 (docs/HOP-DONG-AVIATOR.md §9).</summary>

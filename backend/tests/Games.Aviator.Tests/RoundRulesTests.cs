@@ -36,7 +36,7 @@ public sealed class RoundRulesTests
         var source = new Seeded(1);
         for (var round = 0; round < 100_000; round++)
         {
-            var crash = CrashPoint.Draw(source);
+            var crash = CrashPoint.Draw(source, CrashPoint.DefaultEdgeBp);
             var open = Enumerable.Range(0, source.NextBelow(6))
                 .Select(i => new OpenBet(i, i, 1_000 + source.NextBelow(1_000_000), source.NextBelow(2) == 0 ? null : 101 + source.NextBelow(9_899)))
                 .ToArray();

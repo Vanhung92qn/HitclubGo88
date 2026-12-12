@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
+using Games.Aviator.SunPhung;
 
 namespace Games.Aviator.Tests;
 
@@ -76,18 +77,18 @@ public sealed class SunPhungGoldenTests
     private static void Curve(List<string> lines)
     {
         var atMs = new StringBuilder();
-        for (var ms = -1L; ms <= RateCurve.FullFlightMs + 1; ms++)
+        for (var ms = -1L; ms <= SunPhungRules.Curve.FullFlightMs + 1; ms++)
         {
-            atMs.Append(CultureInfo.InvariantCulture, $"{RateCurve.AtMs(ms)}\n");
+            atMs.Append(CultureInfo.InvariantCulture, $"{SunPhungRules.Curve.AtMs(ms)}\n");
         }
 
         var msOf = new StringBuilder();
         for (var rate = RateCurve.Least; rate <= RateCurve.Most; rate++)
         {
-            msOf.Append(CultureInfo.InvariantCulture, $"{RateCurve.MsOf(rate)}\n");
+            msOf.Append(CultureInfo.InvariantCulture, $"{SunPhungRules.Curve.MsOf(rate)}\n");
         }
 
-        lines.Add($"curve full-flight {RateCurve.FullFlightMs.ToString(CultureInfo.InvariantCulture)} speed {RateCurve.Speed.ToString("R", CultureInfo.InvariantCulture)} least {RateCurve.Least} most {RateCurve.Most}");
+        lines.Add($"curve full-flight {SunPhungRules.Curve.FullFlightMs.ToString(CultureInfo.InvariantCulture)} speed {SunPhungRules.Curve.Speed.ToString("R", CultureInfo.InvariantCulture)} least {RateCurve.Least} most {RateCurve.Most}");
         lines.Add($"curve at-ms {Hash(atMs.ToString())}");
         lines.Add($"curve ms-of {Hash(msOf.ToString())}");
     }
@@ -103,14 +104,14 @@ public sealed class SunPhungGoldenTests
             for (var sky = 0; sky < SkiesOfEachKind; sky++)
             {
                 var seed = random.NextInt64(long.MinValue, long.MaxValue);
-                var script = FlightScript.Of(seed, jackpot);
+                var script = SunPhungFlightScript.Of(seed, jackpot);
                 record.Append(CultureInfo.InvariantCulture, $"seed {seed}\n");
                 foreach (var e in script.Events)
                 {
                     record.Append(CultureInfo.InvariantCulture, $"{e.Ms} {e.Lane} {e.EventLane} {(int)e.Kind} {e.Shift}\n");
                 }
 
-                foreach (var ms in new long[] { 0, 999, 5_000, 17_500, 40_000, RateCurve.FullFlightMs })
+                foreach (var ms in new long[] { 0, 999, 5_000, 17_500, 40_000, SunPhungRules.Curve.FullFlightMs })
                 {
                     var crash = script.CrashAt(ms);
                     record.Append(CultureInfo.InvariantCulture, $"at {ms} lane {script.LaneAt(ms)} feathers {script.FeathersBy(ms)} crash {crash.Lane} {(int)crash.Kind}\n");
@@ -125,10 +126,10 @@ public sealed class SunPhungGoldenTests
 
                 if (jackpot)
                 {
-                    record.Append(CultureInfo.InvariantCulture, $"floor {JackpotFlight.CrashFloor(script)} crash");
+                    record.Append(CultureInfo.InvariantCulture, $"floor {SunPhungJackpotFlight.CrashFloor(script)} crash");
                     foreach (var drawn in new[] { RateCurve.Least, 150, 500, 2_000, RateCurve.Most })
                     {
-                        record.Append(CultureInfo.InvariantCulture, $" {JackpotFlight.Crash(drawn, script)}");
+                        record.Append(CultureInfo.InvariantCulture, $" {SunPhungJackpotFlight.Crash(drawn, script)}");
                     }
 
                     record.Append('\n');

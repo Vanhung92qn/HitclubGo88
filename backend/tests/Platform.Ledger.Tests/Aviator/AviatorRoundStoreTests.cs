@@ -1,4 +1,5 @@
 using Games.Aviator;
+using Games.Aviator.SunPhung;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.Aviator;
 using Platform.Ledger.Tests.Infrastructure;
@@ -146,7 +147,7 @@ public sealed class AviatorRoundStoreTests(PostgresFixture fixture)
         var outcome = await world.Store.CashOutAsync(player.Id, 1, Ct);
 
         Assert.Equal(AviatorCashOutFate.CashedOut, outcome.Fate);
-        Assert.InRange(outcome.Rate!.Value, RateCurve.AtMs(12_000), RateCurve.AtMs(14_000));
+        Assert.InRange(outcome.Rate!.Value, SunPhungRules.Curve.AtMs(12_000), SunPhungRules.Curve.AtMs(14_000));
         Assert.Equal(Payout.Won(1_001, outcome.Rate.Value), outcome.Won);
         Assert.Equal(100_000 - 1_001 + outcome.Won, outcome.Balance);
         Assert.Equal(outcome.Balance, await world.BalanceAsync(player.Main, Ct));
@@ -220,7 +221,7 @@ public sealed class AviatorRoundStoreTests(PostgresFixture fixture)
         await using var _db = db;
         var player = await world.Players.PlayerAsync(100_000, Ct);
         await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 10_000), Ct);
-        await world.LiftAsync(lease, round.Id, 150, flownMs: RateCurve.MsOf(150) + 50, Ct);
+        await world.LiftAsync(lease, round.Id, 150, flownMs: SunPhungRules.Curve.MsOf(150) + 50, Ct);
 
         // The round is still "flying" in its status: the driver is late, the clock is not.
         var late = await world.Store.ReadRoundAsync(round.Id, Ct);
@@ -374,7 +375,7 @@ public sealed class AviatorRoundStoreTests(PostgresFixture fixture)
         await using var _db = db;
         var player = await world.Players.PlayerAsync(100_000, Ct);
         await world.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 10_000), Ct);
-        await world.LiftAsync(lease, round.Id, 200, flownMs: RateCurve.MsOf(200) + 100, Ct);
+        await world.LiftAsync(lease, round.Id, 200, flownMs: SunPhungRules.Curve.MsOf(200) + 100, Ct);
 
         // Past the crash time, not settled yet: 1.50 would be below the crash point, and the settlement would pay it.
         Assert.Equal(AviatorAutoFate.TooLate, await world.Store.SetAutoRateAsync(player.Id, 1, 150, Ct));
@@ -575,7 +576,7 @@ public sealed class AviatorRoundStoreTests(PostgresFixture fixture)
         Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
         var settled = await world.Store.ReadLatestViewAsync(Ct);
         Assert.Equal(150, settled!.CrashRate);
-        Assert.Equal((int)RateCurve.MsOf(150), settled.CrashMs);
+        Assert.Equal((int)SunPhungRules.Curve.MsOf(150), settled.CrashMs);
     }
 
     [Fact]

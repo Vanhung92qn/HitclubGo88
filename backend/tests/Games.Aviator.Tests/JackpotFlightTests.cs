@@ -1,3 +1,5 @@
+using Games.Aviator.SunPhung;
+
 namespace Games.Aviator.Tests;
 
 /// <summary>The sky and the crash of a round that pops the jackpot (docs/THIET-KE-AVIATOR.md §17, J4–J6).</summary>
@@ -9,14 +11,14 @@ public sealed class JackpotFlightTests
         var source = new Seeded(506);
         for (var flight = 0; flight < 10_000; flight++)
         {
-            var events = FlightScript.Of(FlightScript.DrawSeed(source), jackpot: true).Events;
+            var events = SunPhungFlightScript.Of(SunPhungFlightScript.DrawSeed(source), jackpot: true).Events;
             var feathers = events.Select((e, index) => (e, index)).Where(x => x.e.Kind == FlightEventKind.Feather).ToList();
-            Assert.Equal(FlightScript.JackpotFeathers, feathers.Count);
-            Assert.All(feathers, x => Assert.InRange(x.index, 1, FlightScript.JackpotMoments));
-            Assert.True(feathers[^1].e.Ms <= FlightScript.JackpotMoments * 2_500L);
+            Assert.Equal(SunPhungFlightScript.JackpotFeathers, feathers.Count);
+            Assert.All(feathers, x => Assert.InRange(x.index, 1, SunPhungFlightScript.JackpotMoments));
+            Assert.True(feathers[^1].e.Ms <= SunPhungFlightScript.JackpotMoments * 2_500L);
 
             // Still a sky the client can draw, as every other.
-            var lane = FlightScript.FirstLane;
+            var lane = SunPhungFlightScript.FirstLane;
             for (var i = 0; i < events.Count; i++)
             {
                 var e = events[i];
@@ -45,7 +47,7 @@ public sealed class JackpotFlightTests
         var source = new Seeded(605);
         for (var flight = 0; flight < 10_000; flight++)
         {
-            Assert.Null(FlightScript.Of(FlightScript.DrawSeed(source)).FifthFeatherMs);
+            Assert.Null(SunPhungFlightScript.Of(SunPhungFlightScript.DrawSeed(source)).FifthFeatherMs);
         }
     }
 
@@ -57,7 +59,7 @@ public sealed class JackpotFlightTests
         var digest = 14_695_981_039_346_656_037UL;
         for (long seed = 0; seed < 1_000; seed++)
         {
-            foreach (var e in FlightScript.Of(seed * 7_919).Events)
+            foreach (var e in SunPhungFlightScript.Of(seed * 7_919).Events)
             {
                 foreach (var part in new[] { e.Ms, e.Lane, e.EventLane, (long)e.Kind, e.Shift })
                 {
@@ -75,14 +77,14 @@ public sealed class JackpotFlightTests
         var source = new Seeded(17);
         for (var flight = 0; flight < 10_000; flight++)
         {
-            var script = FlightScript.Of(FlightScript.DrawSeed(source), jackpot: true);
+            var script = SunPhungFlightScript.Of(SunPhungFlightScript.DrawSeed(source), jackpot: true);
             var fifth = script.FifthFeatherMs!.Value;
-            var floor = JackpotFlight.CrashFloor(script);
-            Assert.True(RateCurve.MsOf(floor) > fifth + JackpotFlight.LeadMs, "The crash comes after the fifth feather and its lead.");
-            Assert.True(RateCurve.AtMs(fifth + JackpotFlight.LeadMs) < floor);
+            var floor = SunPhungJackpotFlight.CrashFloor(script);
+            Assert.True(SunPhungRules.Curve.MsOf(floor) > fifth + SunPhungJackpotFlight.LeadMs, "The crash comes after the fifth feather and its lead.");
+            Assert.True(SunPhungRules.Curve.AtMs(fifth + SunPhungJackpotFlight.LeadMs) < floor);
 
-            var drawn = CrashPoint.Draw(source);
-            var crash = JackpotFlight.Crash(drawn, script);
+            var drawn = CrashPoint.Draw(source, CrashPoint.DefaultEdgeBp);
+            var crash = SunPhungJackpotFlight.Crash(drawn, script);
             Assert.Equal(Math.Max(drawn, floor), crash);
             Assert.InRange(crash, RateCurve.Least, RateCurve.Most);
         }
@@ -91,8 +93,8 @@ public sealed class JackpotFlightTests
     [Fact]
     public void A_sky_with_fewer_than_five_feathers_has_no_floor()
     {
-        var script = Enumerable.Range(0, 1_000).Select(seed => FlightScript.Of(seed)).First(s => s.FifthFeatherMs is null);
-        Assert.Throws<ArgumentException>(() => JackpotFlight.CrashFloor(script));
+        var script = Enumerable.Range(0, 1_000).Select(seed => SunPhungFlightScript.Of(seed)).First(s => s.FifthFeatherMs is null);
+        Assert.Throws<ArgumentException>(() => SunPhungJackpotFlight.CrashFloor(script));
     }
 
     [Fact]
@@ -121,6 +123,6 @@ public sealed class JackpotFlightTests
         Assert.All(plain.Bets, b => Assert.False(b.Jackpot));
     }
 
-    // FlightScript.Of before the jackpot, over the seeds above.
+    // SunPhungFlightScript.Of before the jackpot, over the seeds above.
     private const ulong PreJackpotDigest = 10_290_770_418_490_541_456UL;
 }

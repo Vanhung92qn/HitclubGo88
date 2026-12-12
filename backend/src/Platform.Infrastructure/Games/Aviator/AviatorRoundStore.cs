@@ -1,6 +1,7 @@
 using System.Data;
 using System.Globalization;
 using Games.Aviator;
+using Games.Aviator.SunPhung;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -27,9 +28,10 @@ namespace Platform.Infrastructure.Games.Aviator;
 /// for the cash-outs that came first, and those after it find the round settled. And since the crash time is in the row, a late
 /// driver changes nothing: past it no hand cashes out, whether or not the round has been closed yet.
 /// </remarks>
+/// <param name="curve">The version's curve: a round's full flight, and the rate the bird has reached when a hand cashes out.</param>
 /// <param name="configuration">Where the lab gate is read: the admin's levers apply only while public sign-up is closed. Null (tests) is a store without levers.</param>
 /// <param name="logger">Where a lever the database refused is told: the round flies what was drawn, and the admin must be able to find out why.</param>
-public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedger ledger, TimeProvider time, short gameId, IConfiguration? configuration = null, ILogger? logger = null) : IAviatorRoundStore
+public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedger ledger, TimeProvider time, short gameId, RateCurve curve, IConfiguration? configuration = null, ILogger? logger = null) : IAviatorRoundStore
 {
     private static readonly Action<ILogger, long, string, Exception?> LeversRefused = LoggerMessage.Define<long, string>(
         LogLevel.Error, default, "Aviator: the database refused the levers of round {RoundId} (SQLSTATE {SqlState}): it flies what was drawn");
@@ -45,6 +47,8 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
 
     /// <summary>The lease's statements and the driver's reads: one row by its key, bounded as the other games' are (two seconds).</summary>
     public static readonly TimeSpan QuickStatement = TimeSpan.FromSeconds(2);
+
+    private readonly RateCurve _curve = curve ?? throw new ArgumentNullException(nameof(curve));
 
     /// <inheritdoc />
     public short GameId { get; } = gameId > 0 ? gameId : throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "A game id is positive.");
@@ -231,7 +235,7 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
         AddLease(insert, lease);
         insert.Parameters.Add(Integer(betting));
         insert.Parameters.Add(Integer(takeOff));
-        insert.Parameters.Add(Integer((int)RateCurve.FullFlightMs));
+        insert.Parameters.Add(Integer((int)_curve.FullFlightMs));
         insert.Parameters.Add(Integer(crashToEnd));
         insert.Parameters.Add(Integer(rest));
         insert.Parameters.Add(Bigint(scriptSeed));
@@ -268,7 +272,7 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
     /// none can follow: the wallets' bets are read afresh, the admin's set crash comes first and cancels the ask, an ask about to pop
     /// holds auto-lose back, and <see cref="JackpotStore.CloseRoundWithinAsync(NpgsqlConnection, NpgsqlTransaction, short, long, long, long, IReadOnlyDictionary{int, IReadOnlyList{JackpotStake}}, bool, JackpotClose, Func{int, IReadOnlyList{int}}, CancellationToken)"/>
     /// adds the round to the pool and decides the ask — gate 0, every bet of the round. A round that pops is marked so with its
-    /// crash: its sky has five feathers, its crash is raised to the floor they need (<see cref="JackpotFlight"/>), its rest is
+    /// crash: its sky has five feathers, its crash is raised to the floor they need (<see cref="SunPhungJackpotFlight"/>), its rest is
     /// longer (<see cref="RoundSchedule.JackpotRest"/>); its real players' shares are paid at the settlement. A statement of the
     /// jackpot's the database refuses rolls back to its savepoint: the round flies without it, the next take-off cancels the ask.
     /// No money moves.
@@ -346,7 +350,8 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
                     connection, transaction, GameId, roundId, gn, sight.WalletStake, sight.Wallets, ordered, jackpot,
                     _ =>
                     {
-                        popCrash = JackpotFlight.Crash(crashRate, FlightScript.Of(seed, jackpot: true));
+                        // Sun Phung's feathers: the pop's floor is that version's own, the jackpot's place for other versions waits (SO-LUAT A20).
+                        popCrash = SunPhungJackpotFlight.Crash(crashRate, SunPhungFlightScript.Of(seed, jackpot: true));
                         return [popCrash];
                     },
                     cancellationToken).ConfigureAwait(false);
@@ -379,7 +384,7 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
             transaction))
         {
             fly.Parameters.Add(Bigint(roundId));
-            fly.Parameters.Add(Integer((int)RateCurve.MsOf(crashRate)));
+            fly.Parameters.Add(Integer((int)_curve.MsOf(crashRate)));
             fly.Parameters.Add(Integer(crashRate));
             fly.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = popped });
             fly.Parameters.Add(Integer(popped ? Milliseconds(RoundSchedule.JackpotRest) : 0));
@@ -982,7 +987,7 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
             {
                 var flownMs = (long)Math.Floor((reader.GetFieldValue<DateTimeOffset>(10) - reader.GetFieldValue<DateTimeOffset>(9)).TotalMilliseconds);
                 var bet = ReadFound(reader);
-                if (bet.AutoRate <= RateCurve.AtMs(flownMs))
+                if (bet.AutoRate <= _curve.AtMs(flownMs))
                 {
                     candidates.Add(bet);
                 }
@@ -1085,7 +1090,7 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
                                 throw new CashOutRefusedException(AviatorCashOutFate.TooLate);
                             }
 
-                            if (RateCurve.AtMs(flownMs) < atRate)
+                            if (_curve.AtMs(flownMs) < atRate)
                             {
                                 throw new CashOutRefusedException(AviatorCashOutFate.TooEarly);
                             }
@@ -1099,7 +1104,7 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
                                 throw new CashOutRefusedException(AviatorCashOutFate.TooLate);
                             }
 
-                            rate = RateCurve.AtMs(flownMs);
+                            rate = _curve.AtMs(flownMs);
                         }
 
                         var won = Payout.Won(bet.Stake, rate);
@@ -1216,7 +1221,7 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
                 return AviatorAutoFate.TooLate;
             }
 
-            if (rate is { } asked && asked <= RateCurve.AtMs(flownMs))
+            if (rate is { } asked && asked <= _curve.AtMs(flownMs))
             {
                 return AviatorAutoFate.CashOutNow;
             }

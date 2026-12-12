@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Aviator's rules (Sun Phung, the crash game: the multiplier climbs until the bird dies, cash out before it does; client
-       bundle aviator, gid 506), pure: no I/O, no clock, no randomness of their own (CLAUDE.md §8). The random source is
+  <!-- Aviator's rules (the crash game: the multiplier climbs until the bird dies, cash out before it does), pure: no I/O, no
+       clock, no randomness of their own (CLAUDE.md §8). The family holds what every version shares and names no gid; a
+       version's own rules sit in its folder (SunPhung/: Sunwin's Sun Phung, client bundle aviator). The random source is
        injected; money draws use RandomNumberGenerator. Only Platform.Core: enforced by Platform.Architecture.Tests. Design:
        docs/THIET-KE-AVIATOR.md, wire contract: docs/HOP-DONG-AVIATOR.md. -->
 

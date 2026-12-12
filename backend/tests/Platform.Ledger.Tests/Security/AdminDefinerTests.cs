@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Npgsql;
 using NpgsqlTypes;
 using Games.Aviator;
+using Games.Aviator.SunPhung;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Ledger.Tests.Aviator;
 using Platform.Ledger.Tests.Baccarat;
@@ -250,7 +251,7 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
         await world.LiftAsync(lease, round.Id, 500, cancellationToken: Ct);
         Assert.Equal(300, (int)(await BoardAsync(backoffice, "SELECT game.aviator_admin_table($1)", AviatorWorld.GameId))["round"]!["crashRate"]!);
 
-        Assert.Equal("flight", await ScalarAsync<string>(backoffice, $"SELECT game.admin_set_aviator_crash($1, 400, {RateCurve.MsOf(400)}, 'admin:owner', NULL) ->> 'phase'", AviatorWorld.GameId));
+        Assert.Equal("flight", await ScalarAsync<string>(backoffice, $"SELECT game.admin_set_aviator_crash($1, 400, {SunPhungRules.Curve.MsOf(400)}, 'admin:owner', NULL) ->> 'phase'", AviatorWorld.GameId));
 
         var moved = await BoardAsync(backoffice, "SELECT game.aviator_admin_table($1)", AviatorWorld.GameId);
         Assert.Equal(400, (int)moved["round"]!["crashRate"]!);
