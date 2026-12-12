@@ -109,7 +109,14 @@ public static class SlotMachines
         new ThuyCung.ThuyCungMachine(),
         new Avenger.AvengerMachine(),
         new HaiTac.HaiTacMachine(),
+        new KimCuongAnyTwo.KimCuongAnyTwoMachine(KimCuongAnyTwoGid),
     ];
+
+    /// <summary>
+    /// Kim Cương as the Hitclub and Go88 clients play it: the canonical id the lead registered (docs/cong/README.md §5). Their clients
+    /// send 202, which their wire maps to this id; the Sunwin wire serves no such game.
+    /// </summary>
+    public const short KimCuongAnyTwoGid = 2202;
 
     /// <summary>The machine of a gid; null for one this family does not run.</summary>
     public static ISlotMachine? Of(long gameId) => All.FirstOrDefault(machine => machine.GameId == gameId);

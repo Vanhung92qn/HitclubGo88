@@ -3,6 +3,59 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Cổng Hitclub + Go88, Pha 3 đợt 1, bước 1 phần A: Kim Cương AnyTwo dưới mã chuẩn 2202 (nhánh `portal/hitgo-stack`)
+
+- **Việc:** máy Kim Cương bản Hitclub/Go88 chạy được dưới mã chuẩn 2202 (lead cấp, `docs/cong/README.md` §5). Chưa nối dây đời B:
+  phần B chờ làn Phương ngữ gộp 1.3 (`docs/cong/go88/THIET-KE-SOCKET-MINI.md` §4, bước 1).
+  - `V571_kimcuong_anytwo.sql` (mốc EF 20261212201000): công tắc 2202 ĐÓNG và 3 quỹ hũ (cược 100 / 1.000 / 10.000; seed 5.000 cược;
+    góp 1%), theo khuôn Kim Cương Sunwin (V170, Q2). Chạy trên MỌI database, không hỏi đang ở cổng nào (`CLAUDE.md` §9).
+  - `SlotMachines.All` thêm `KimCuongAnyTwoMachine(SlotMachines.KimCuongAnyTwoGid)`. Chú thích máy: A1, A2 chủ duyệt 13/12.
+  - `SlotBoardState.Open` (hũ ở sảnh `10000`, cả lời trả `10001` lẫn khung đẩy) chỉ liệt kê game mở mà dây của host phục vụ
+    (`SlotWires.Of`).
+- **Năm điều kiện của lead (13/12), đều đạt:**
+  1. Công tắc tạo ĐÓNG cho mọi database. Mở trên cổng: plan bước 8, phải hỏi chủ.
+  2. Dây Sunwin không mang 2202.
+     - Mọi lệnh theo game (đăng ký, quay, thử, X2) vốn đã đòi dây của gid (`SlotWires.Of`), nên Sunwin từ chối 2202.
+     - Danh sách duy nhất liệt kê gid là hũ ở sảnh: nay đã lọc.
+     - Test e2e ở cả MessagePack và JSON: mở cả 202 lẫn 2202 ⇒ `10000` chỉ có 3 dòng của 202.
+     - Đột biến bỏ bộ lọc ⇒ ĐỎ ở cả hai mã hoá (khung có thêm 3 dòng của 2202). Khôi phục ⇒ xanh trên build `--no-incremental`.
+  3. `game-status 2202` thật, trên một database ở V570 có thêm V571 (exit 0):
+     `{"game":2202,"switch":{"open":false,"changed_by":"migration V571",…},"lease":null,"round":null,"cadence":null,"switch_unknown_to_driver":null,"tell_after_seconds":1.4,…}`.
+     - `null` chỉ kéo dài khoảng 2 giây sau migration, rồi thành `false`, như dòng của 202 (V170).
+     - game-probe xếp 2202 là game quay từng lượt vì nó có dòng trong `game.slot_pool`, nên game đóng thì PASS. Đã kiểm bằng chính
+       hàm `classify` của `deploy/scripts/game-probe.py`: kết quả "good, is closed: closed by migration V571".
+     - Đối chứng: có công tắc mà thiếu quỹ hũ thì `classify` trả "bad, nobody drives it". Vì thế công tắc và quỹ hũ phải nằm trong
+       cùng một migration.
+  4. Sổ cái:
+     - Quỹ hũ chỉ có tài khoản từ lượt quay đầu tiên của game, trong giao dịch của lượt đó (`SlotSpinStore`). Database chưa mở 2202
+       nên không có tài khoản nào của nó: test đếm ra 0, và đếm ra 1 sau một lượt quay ở test mở game.
+     - Đối soát sạch ở cả hai trường hợp.
+     - V571 không thêm dòng `slot_bots` hay `slot_virtual_board`. Không có dòng nghĩa là tắt.
+  5. Admin Sunwin hiện ô 2202 đóng. Tên hiện là số "2202", vì trang admin dùng gid khi chưa có tên (`SlotOverview.tsx:22`).
+     `docs/README.md` §3 ghi 2202 chỉ dành cho cổng đời B.
+- **Test (chỉ phần của làn):**
+
+  | Bộ test | Kết quả |
+  |---|---|
+  | `KimCuongAnyTwoSchemaTests` (Ledger) | 3/3 |
+  | `Games.Slots.Tests` | 549/549 |
+  | `SlotBotPlanTests` (số quỹ 21 → 24) | 5/5 |
+  | 9 bài e2e hũ / đăng ký slot, có bài mới ở hai mã hoá | 9/9 |
+  | `SlotSectionAdminTests` (số ô 17 → 18) | 5/5 |
+  | Architecture | 85/85 |
+  | `LiveMigrationTests` (Ledger), sau khi thêm V571 vào 6 danh sách | 16/16 (trước khi sửa: 5 đỏ) |
+- **Cạm bẫy và đánh đổi:**
+  - 🔴 Migration mới phải thêm vào 6 danh sách ghi cứng của `LiveMigrationTests.cs` (hằng số tên migration, rồi nối vào cuối từng
+    danh sách). Bản đầu thiếu nên 5 bài đỏ. Lead bắt được lúc soát gộp; làn đã không chạy bộ này. Đây là chốt kiểm đúng việc: nó thấy
+    migration mới. Mọi nhánh có migration (vd. bước 3 Miền Nam nếu có) cũng phải làm vậy.
+  - Không CHECK nào ở bảng slot hay hũ liệt kê gid (đã quét: CHECK liệt kê gid chỉ có ở bảng Live). SQL admin lấy danh sách game từ
+    `game.slot_pool`, nên 2202 tự hiện, đóng.
+  - Bảng hũ ảo (V350) KHÔNG bị công tắc game chặn. Vì thế V571 không bật nó: Sunwin không có hũ ảo của 2202, cổng bật khi mở game.
+  - Một chỗ chữ vẫn có thể ghi "Game #2202" trên Sunwin, nhưng chỉ khi admin tự đặt lịch bảo trì cho 2202 (`MaintenanceWords`, câu ở
+    ticker). Đó không phải khung liệt kê gid. Tên game theo phương ngữ để làn Phương ngữ làm (họ đang sửa `TickerBoard`).
+  - Bộ lọc tạm đọc `SlotWires` tĩnh (là dây Sunwin) tới khi 1.3 gộp; sau đó đọc bảng của phương ngữ.
+  - Phần này chạm gamehost và DB Sunwin: lead gộp, kiểm, rồi deploy.
+
 ## 2026-12-13 — Cổng Hitclub + Go88, Pha 3 đợt 1: plan bốn game socket mini đời B, chủ duyệt (nhánh `portal/hitgo-stack`)
 
 - **Việc:** plan nối Tài Xỉu, Mini Poker, Kim Cương, Trên Dưới cho client đời B: `docs/cong/go88/THIET-KE-SOCKET-MINI.md`, 8 bước,

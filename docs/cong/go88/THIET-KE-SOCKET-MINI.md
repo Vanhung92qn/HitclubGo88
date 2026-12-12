@@ -140,6 +140,13 @@ Mỗi bước: việc → hiện vật kiểm được + phép đột biến ch�
      đủ trạng thái; bài học V554, `CLAUDE.md` §4).
    - Hiện vật: test host. Host Sunwin nhận 202 ⇒ máy Sunwin. Host đời B nhận 202 ⇒ máy AnyTwo, khung ra mang 202.
    - Đột biến: bỏ ánh xạ chiều vào ⇒ đỏ; bỏ ánh xạ ở `Js[].gid` ⇒ đỏ.
+   - **Phần A xong 2026-12-13** (không cần phương ngữ; 5 điều kiện của lead đều đạt, chi tiết ở `../../NHAT-KY.md`):
+     - V571 tạo công tắc 2202 ĐÓNG và 3 quỹ hũ trên mọi database;
+     - máy đăng ký trong `SlotMachines.All` (`SlotMachines.KimCuongAnyTwoGid`);
+     - hũ ở sảnh chỉ liệt kê game mà dây của host phục vụ (`SlotBoardState.Open`), nên Sunwin không bao giờ phát 2202, kể cả khi
+       2202 mở.
+     Phần B (bảng dây theo phương ngữ, ánh xạ 202 ↔ 2202) làm sau khi làn Phương ngữ gộp 1.3; bộ lọc phần A khi đó đọc bảng của
+     phương ngữ thay cho `SlotWires`.
 2. **Khung slot đời B**: `sid`; lỗi đi bằng 1302.
    - Hiện vật: e2e JSON trên socket thật cho Mini Poker và Kim Cương; `sid` khớp dòng trong database.
    - Đột biến: bỏ `sid` ⇒ đỏ.
@@ -162,6 +169,15 @@ Mỗi bước: việc → hiện vật kiểm được + phép đột biến ch�
    - Đột biến: đổi tên một ô ⇒ đỏ.
 8. **Lên hai cổng.**
    - Deploy; game-probe PASS; cấu hình phế 1%.
+   - Mở Kim Cương trên từng cổng, chỉ sau khi dây đời B (bước 1 phần B) đã chạy trên cổng đó, và **hỏi chủ trước**. Mở công tắc game
+     luôn cần chủ duyệt; lời duyệt deploy không bao gồm việc này (lead, 2026-12-13):
+     - `game-switch 2202 open --by <tên>` bằng worker của cổng, hoặc chủ bật ở trang admin của cổng;
+     - nếu muốn thì bật bot và bảng hũ ảo của 2202 ở trang admin. V571 để cả hai tắt;
+     - để 202 (bản Sunwin) đóng trên cổng: dây đời B không có mã chuẩn 202.
+     - **Không mở 2202 trên Sunwin.** Mở cũng không phát ra dây, chỉ để lại một game mở mà không ai chơi được (game-probe báo
+       "is open … not judged").
+   - Trang admin cổng: thêm tên và bảng ký hiệu của 2202 (Xu là ký hiệu thứ sáu) để set kết quả được. Đến lúc đó admin hiện số
+     "2202" (`SlotOverview.tsx:22`).
    - Chủ thử trên client thật của cả hai cổng.
    - Đối soát sạch; cần gạt admin chạy (set kết quả, auto thua, chỉnh và nổ hũ).
 

@@ -6,9 +6,12 @@ namespace Games.Slots.KimCuongAnyTwo;
 /// from the Sunwin machine in three ways. It has a Coin, which is its top three of a kind. Every symbol pays three of a kind.
 /// A pair of Purple or Red pays on any two of a line's three cells, not only from the left: the help reads
 /// Purple–Wild–Red as Red Red plus Purple Purple, "positions may change", which only a count of the line's cells makes true
-/// in all six orders. The pair reading is inferred [SUY] and awaits the owner.
+/// in all six orders. The owner approved that reading on 2026-12-13 (docs/cong/go88/THIET-KE-SOCKET-MINI.md §1, A1).
 /// </summary>
-/// <param name="gameId">The gid this version runs under: given by the portal's wiring, never by the family.</param>
+/// <param name="gameId">
+/// The canonical id this version runs under, as <see cref="SlotMachines"/> gives it (<see cref="SlotMachines.KimCuongAnyTwoGid"/>),
+/// never a gid a client sends: the wire of each portal maps its client's gid to it.
+/// </param>
 public sealed class KimCuongAnyTwoMachine(short gameId) : ISlotMachine
 {
     /// <summary>The client's codes (kimcuong.plist frames icDiamondWild and icDiamond1..5; KimCuongController.ts:248-252 shows 0 as Wild).</summary>
@@ -39,8 +42,8 @@ public sealed class KimCuongAnyTwoMachine(short gameId) : ISlotMachine
     ];
 
     /// <summary>
-    /// One table for the three reels, proposed and awaiting the owner: 91.99824% back on a line without the jackpot, exactly,
-    /// and three Wilds once in a million lines (KimCuongAnyTwoRtpTests).
+    /// One table for the three reels, approved by the owner on 2026-12-13 (THIET-KE-SOCKET-MINI.md §1, A2): 91.99824% back on a
+    /// line without the jackpot, exactly, and three Wilds once in a million lines (KimCuongAnyTwoRtpTests).
     /// </summary>
     public static readonly WeightedSymbols Reel = new((Wild, 1), (Coin, 1), (Blue, 8), (Green, 18), (Purple, 21), (Red, 51));
 

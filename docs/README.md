@@ -85,7 +85,8 @@ của game đang làm (mục 3) → `NHAT-KY.md` (việc đã làm) · `VAN-HANH
 
 ## 3. Danh mục game
 
-Mỗi dòng một họ game (`CLAUDE.md` §2: họ game và bản game), gid là của cổng Sunwin. Chữ trong ô là đuôi tên tệp: `TAI-XIU` ở cột
+Mỗi dòng một họ game (`CLAUDE.md` §2: họ game và bản game), gid là của cổng Sunwin. Riêng bản chỉ có ở cổng khác mang mã chuẩn
+([cong/README.md](cong/README.md) §5), không phải gid client. Chữ trong ô là đuôi tên tệp: `TAI-XIU` ở cột
 hợp đồng là `HOP-DONG-TAI-XIU.md`. Game mới (một công tắc mới trong migration) ⇒ thêm một dòng ở đây; `tools/doc_refs.py` báo
 game có công tắc mà thiếu dòng.
 
@@ -129,6 +130,7 @@ game có công tắc mà thiếu dòng.
 | Game | gid | Hợp đồng dây | Thiết kế | Hướng dẫn thử |
 |---|---|---|---|---|
 | Mini Slot — Mini Poker · Kim Cương · Dragon Ball | 199 · 202 · 219 | [MINI-SLOT](HOP-DONG-MINI-SLOT.md) | [MINI-SLOT](THIET-KE-MINI-SLOT.md) | |
+| Kim Cương AnyTwo — bản Hitclub/Go88, **chỉ cho cổng đời B**: client gửi 202, dây đời B ánh xạ sang 2202. Có trên mọi database, đóng; dây Sunwin không phát. | 2202 | [go88/MINI-SLOT](cong/go88/HOP-DONG-MINI-SLOT.md) | [go88/SOCKET-MINI](cong/go88/THIET-KE-SOCKET-MINI.md) | |
 | Slot lớn — Thần Tài · Thủy Cung · Hải Tặc · Avenger | 204 · 205 · 217 · 218 | [SLOT-LON](HOP-DONG-SLOT-LON.md) | [SLOT-LON](THIET-KE-SLOT-LON.md) | |
 | Slot cc30 — Na Tra · Ông Đồ | 421 · 418 | [SLOT-CC30](HOP-DONG-SLOT-CC30.md) | [SLOT-CC30](THIET-KE-SLOT-CC30.md) | [NATRA](huong-dan-thu/HUONG-DAN-THU-NATRA.md) · [ONGDO](huong-dan-thu/HUONG-DAN-THU-ONGDO.md) |
 | Slot cc30 respin — Bí Ngô Ma Quái · Frankenstein · Momotaro | 429 · 433 · 432 | [SLOT-CC30-RESPIN](HOP-DONG-SLOT-CC30-RESPIN.md) | [SLOT-CC30-RESPIN](THIET-KE-SLOT-CC30-RESPIN.md) | [BI-NGO](huong-dan-thu/HUONG-DAN-THU-BI-NGO.md) · [FRANKENSTEIN](huong-dan-thu/HUONG-DAN-THU-FRANKENSTEIN.md) · [MOMOTARO](huong-dan-thu/HUONG-DAN-THU-MOMOTARO.md) |

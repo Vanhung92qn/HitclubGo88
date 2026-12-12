@@ -7,7 +7,11 @@ using static Platform.GameHost.Realtime.SocketConnection;
 
 namespace Platform.GameHost.Games.Slots;
 
-/// <summary>The jackpots of one reading: every one by game, and the open games' for the lobby.</summary>
+/// <summary>
+/// The jackpots of one reading: every one by game, and for the lobby those of the open games this host's wire serves. A game it
+/// does not serve is never listed, open or not: a canonical id with no gid in this client (Kim Cương AnyTwo, 2202, on Sunwin's
+/// wire) never reaches it (docs/cong/go88/THIET-KE-SOCKET-MINI.md §4, step 1).
+/// </summary>
 internal sealed class SlotBoardState
 {
     private readonly Dictionary<short, SlotJackpotShown[]> _byGame;
@@ -17,7 +21,7 @@ internal sealed class SlotBoardState
         Version = version;
         Pools = pools;
         _byGame = pools.GroupBy(pool => pool.GameId).ToDictionary(game => game.Key, game => game.Select(Shown).ToArray());
-        Open = [.. pools.Where(pool => pool.Open).Select(Shown)];
+        Open = [.. pools.Where(pool => pool.Open && SlotWires.Of(pool.GameId) is not null).Select(Shown)];
     }
 
     public long Version { get; }

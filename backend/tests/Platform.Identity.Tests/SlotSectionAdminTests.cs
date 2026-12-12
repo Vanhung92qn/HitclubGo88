@@ -83,7 +83,9 @@ public sealed class SlotSectionAdminTests(PostgresFixture fixture)
 
         using var overview = JsonDocument.Parse(await h.Section.OverviewAsync(Ct));
         var tiles = overview.RootElement.GetProperty("games").EnumerateArray().ToDictionary(t => t.GetProperty("gameId").GetInt32());
-        Assert.Equal(17, tiles.Count);
+        // Sunwin's seventeen slot games and Kim Cương AnyTwo (2202, V571), which every database has, closed where no gen-B wire serves it.
+        Assert.Equal(18, tiles.Count);
+        Assert.False(tiles[2202].GetProperty("open").GetBoolean());
 
         var kimCuong = tiles[KimCuongMachine.Gid];
         Assert.Equal("spin", kimCuong.GetProperty("family").GetString());

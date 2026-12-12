@@ -200,6 +200,32 @@ public sealed partial class SocketGatewayTests
             (await mini.ReceiveAsync()).ToJsonString());
     }
 
+    /// <summary>
+    /// Kim Cương AnyTwo (2202) is a canonical id with no gid in Sunwin's client (docs/cong/go88/THIET-KE-SOCKET-MINI.md §4, step 1).
+    /// Opened beside Sunwin's Kim Cương, with its three jackpots there to be read, Sunwin's lobby is told 202's and never 2202's.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(BothCodecs))]
+    public async Task The_lobby_is_never_told_the_jackpots_of_a_game_its_wire_does_not_serve_even_open(bool json)
+    {
+        await using var host = await HostAsync();
+        var switches = new GameSwitchStore(host.Db.App);
+        await switches.SetAsync(KimCuongMachine.Gid, open: true, "the tests", null, Ct);
+        await switches.SetAsync(global::Games.Slots.SlotMachines.KimCuongAnyTwoGid, open: true, "the tests", null, Ct);
+        Assert.Equal(
+            "100,1000,10000",
+            await host.Db.ScalarAsync<string>("SELECT string_agg(stake::text, ',' ORDER BY stake) FROM game.slot_pool WHERE game_id = 2202"));
+        Assert.True(await host.Db.ScalarAsync<bool>("SELECT open FROM game.game_switch WHERE game_id = 2202"));
+        var player = await host.SignUpAsync("slotany01", "slotanyshow1");
+        await using var mini = await MiniGameAsync(host, player, json);
+
+        await mini.SendAsync(Frame(6, "MiniGame", "lobbyPlugin", new JsonObject { ["cmd"] = 10001 }));
+
+        Assert.Equal(
+            """[5,{"cmd":10000,"Js":[{"J":500000,"aid":1,"b":100,"gid":202},{"J":5000000,"aid":1,"b":1000,"gid":202},{"J":50000000,"aid":1,"b":10000,"gid":202}]}]""",
+            (await mini.ReceiveAsync()).ToJsonString());
+    }
+
     [Theory]
     [MemberData(nameof(BothCodecs))]
     public async Task A_jackpot_that_moves_is_pushed_to_the_zones_following_its_game_and_only_those(bool json)
