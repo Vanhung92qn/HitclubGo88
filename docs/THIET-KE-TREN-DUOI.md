@@ -1,7 +1,7 @@
 # Thiết kế — TRÊN DƯỚI / Cao Thấp (gid 206), đi hết đường tiền
 Ngày: 2026-11-01 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế + plan của làn `game/trenduoi`; **chủ dự án duyệt theo đề xuất 2026-11-01** (Q1 hoà · Q2 `0,9795 × 12/n` · Q3 hũ thật H1 · Q4 mầm 20×, góp 1% · Q5 tự đoán tới khi thua · Q6 có trang admin · Q7 ký quỹ B). Đã gộp và lên production trong đợt 5 (2026-11-03). Trang admin làm lại (§9, V184) và bot giữ hũ (§16, V183) lên production `1f05a25` ngày 2026-11-06; bot mặc định tắt (`NHAT-KY.md`).
 
-Hợp đồng dây: `docs/HOP-DONG-TREN-DUOI.md`. Chính sách can thiệp: `docs/TINH-NANG-CHO-PHEP.md`. Làn: worktree `C:\game-trenduoi`, nhánh `game/trenduoi`; migration V180–V189, dấu EF từ `20261101030000`, `AccountKind` 29, `LedgerReferenceKind` 16.
+Hợp đồng dây (ký hiệu tệp như TDGV; số dòng theo client `main` `6050c506`, chỉnh 2026-12-13): `docs/HOP-DONG-TREN-DUOI.md`. Chính sách can thiệp: `docs/TINH-NANG-CHO-PHEP.md`. Làn: worktree `C:\game-trenduoi`, nhánh `game/trenduoi`; migration V180–V189, dấu EF từ `20261101030000`, `AccountKind` 29, `LedgerReferenceKind` 16.
 
 Mục lục: 0 Tóm tắt · 1 Phạm vi · 2 Luật · 3 Kiến trúc · 4 Lược đồ · 5 Đường tiền · 6 Một lệnh đi thế nào · 7 Các kịch bản hỏng · 8 Hũ · 9 Can thiệp · 10 REST, lịch sử, đối soát · 11 Vá client · 12 Kế hoạch · 13 Câu hỏi · 14 Tệp dùng chung · 15 Đột biến
 
@@ -26,7 +26,7 @@ Ba quyết định định hình mọi thứ còn lại:
 Nguồn: ảnh luật (hợp đồng §10) và mã client. Điểm ảnh không nói có nhãn **[Qn]**.
 
 1. **Rút có hoàn lại:** mỗi lần lật lấy ngẫu nhiên 1 trong 52 lá ("rút … trong bộ bài 52 lá mỗi lượt"). Lá có thể lặp lại. RNG mật mã (`RandomNumberGenerator`).
-2. **Hạng:** 2 thấp nhất … K, A cao nhất (TDGV:318-321). Trên lá A không đoán Trên; trên lá 2 không đoán Dưới (TDGV:326).
+2. **Hạng:** 2 thấp nhất … K, A cao nhất (TDGV:326-329). Trên lá A không đoán Trên; trên lá 2 không đoán Dưới (TDGV:334).
 3. **Kết quả một lần đoán:** lá mới đúng hướng ⇒ `crd` mới = `up` (hoặc `down`). Sai hướng ⇒ thua, `crd` về 0, phiên kết thúc. **Trùng hạng [Q1]:** đề xuất hoà — `crd` giữ nguyên, lá mới thành lá hiện, không kết thúc.
 4. **Bảng hệ số [Q2]:** suy từ ảnh (9♠: 2.350 và 1.679), `n` = số hạng thắng theo hướng đó:
    `up/down = ⌊crd × ⌊9795 × 12 / n⌋ / 10000⌋`. Số nguyên phần vạn; phần lẻ ở lại nhà cái (không có đồng nào bốc hơi vì ký quỹ theo đúng `crd`, §5).
@@ -36,7 +36,7 @@ Nguồn: ảnh luật (hợp đồng §10) và mã client. Điểm ảnh không 
    | hệ số | 11,754 | 5,877 | 3,918 | 2,9385 | 2,3508 | 1,959 | 1,6791 | 1,4692 | 1,306 | 1,1754 | 1,0685 | 0,9795 |
 
    Hằng phải nằm trong [0,97942; 0,97958) mới cho đúng cả hai số ảnh khi làm tròn xuống. Bảng một mình **không** nói được lá trùng hạng tính sao: `0,9795 × 12/n` cũng chính là `0,9042 × 13/n`. Đây là suy luận từ một điểm dữ liệu, không phải bảng gốc.
-5. **Cộng dồn A:** lá đầu và mọi lá KHÔNG thua mà là A thì `aces + 1` (TDGV:322 đếm cả lá đầu). Đủ 3 ⇒ nổ hũ (§8), **một lần mỗi phiên** vì đèn client dừng ở 3 (TDGV:322). LƯỢT MỚI mất cộng dồn. Lá A làm thua (đoán Dưới) không tính.
+5. **Cộng dồn A:** lá đầu và mọi lá KHÔNG thua mà là A thì `aces + 1` (TDGV:330 đếm cả lá đầu). Đủ 3 ⇒ nổ hũ (§8), **một lần mỗi phiên** vì đèn client dừng ở 3 (TDGV:330). LƯỢT MỚI mất cộng dồn. Lá A làm thua (đoán Dưới) không tính.
 6. **Trần tiền (`ng`):** `up`/`down` không được vượt `MaxCredit` (mặc định 100 tỷ, cấu hình) để giữ số tiền trong tầm JavaScript (rule 13) ⇒ `ng = true`, chỉ còn dừng. Đoán lúc đó bị từ chối: "Đã đạt mức tối đa, hãy nhấn Lượt mới".
 7. **Hết giờ:** mỗi lần lật có 120 s (TDGV:142; ảnh). Hết giờ server chọn hướng ngẫu nhiên trong các hướng được phép, đoán thay. Trạng thái `ng`: dừng thay. Lặp lại mỗi 120 s tới khi phiên kết thúc **[Q5]**.
 
@@ -166,7 +166,7 @@ Bảng dưới theo B. Nhà cái = `house_capital` (cho phép âm, danh sách đ
 | **Hết giờ `rmT`** | Sweeper chạy ở `deadline + 2 s` để đồng hồ client về 0 trước; hướng = `auto_dir` đã lưu; đẩy 1502 tới socket giữ phiên; thua kèm 310 | `Sweeper_guesses_with_the_stored_direction_and_card`; lá A chỉ ra Dưới, lá 2 chỉ ra Trên (thuần: đếm 100.000 lần); `ng` thì dừng |
 | **Host khởi động lại giữa phiên** | Không có gì trong RAM. Host mới quét tiếp theo `deadline_at`. Giết phiên DB giữa giao dịch ⇒ rollback, `next_card` không đổi, đoán lại ra cùng lá | `Killed_transaction_keeps_the_next_card` (`pg_terminate_backend`, `FaultInjector` ở từng điểm); `Sweeper_of_a_new_host_finds_due_sessions` |
 | **Lệnh cắt ngang lượt máy đoán** | Lệnh mang bước socket đã được kể (`TrenDuoiWatch.SeenStep`): bước trong dòng khác ⇒ 1500, không lật. Một giây sau khi narrator kể lượt máy (client vẽ lá sau 0,5 s), lệnh tới cũng bị coi là cắt ngang. Soát vòng 1 và bài đua cùng bắt được lỗi này: lá 3 hiện, máy vừa lật K, bấm Trên là thua trên lá chưa thấy | `A_click_sent_as_the_game_guessed_lands_on_no_card_the_player_has_not_seen`; e2e `When_the_time_runs_out…` |
-| **Gửi trùng 1502** | Không có số bước trên dây ⇒ đoán trong `last_step_at + 300 ms` là trùng, **bỏ không trả lời** (client khoá nút cho tới 0,5 s sau khi nhận, TDGV:422, 326). Chỉ với socket giữ phiên: socket khác không có câu trả lời nào đang trên đường, nên nhận 1500 | `Duplicate_guess_frame_moves_nothing`: hai khung liền nhau ⇒ `step` tăng 1, một bút toán |
+| **Gửi trùng 1502** | Không có số bước trên dây ⇒ đoán trong `last_step_at + 300 ms` là trùng, **bỏ không trả lời** (client khoá nút cho tới 0,5 s sau khi nhận, TDGV:430, 334). Chỉ với socket giữ phiên: socket khác không có câu trả lời nào đang trên đường, nên nhận 1500 | `Duplicate_guess_frame_moves_nothing`: hai khung liền nhau ⇒ `step` tăng 1, một bút toán |
 | **Gửi trùng 1503** | Phiên đã dừng trong 5 s qua ⇒ bỏ không trả lời; cũ hơn ⇒ 1500 | `Duplicate_stop_pays_once` đếm bút toán trên ví |
 | **Gửi trùng 1501** | Chỉ mục một-phiên-mở; trong 300 ms bỏ, sau đó 1500 | `Double_start_opens_one_session` song song 10 luồng |
 | **Giao lại cùng khoá** | Sổ cái trả `AlreadyApplied`, không chạy lại work; khác nội dung ném lỗi | `Same_key_applies_once`, `Same_key_other_intent_throws` |
@@ -180,7 +180,7 @@ Bảng dưới theo B. Nhà cái = `house_capital` (cho phép âm, danh sách đ
 
 ## 8. Hũ (Q3, Q4)
 
-Ảnh luật viết thẳng: đủ 3 lá A thì **người chơi** thắng Jackpot, và client có popup nổ cho chính người chơi (`iJ`, `J`, TDGV:326-331). Game này một người, không có cửa, không có khách ảo ở bàn.
+Ảnh luật viết thẳng: đủ 3 lá A thì **người chơi** thắng Jackpot, và client có popup nổ cho chính người chơi (`iJ`, `J`, TDGV:334-339). Game này một người, không có cửa, không có khách ảo ở bàn.
 
 | | **H1 — hũ thật trên sổ (đề xuất)** | H2 — Mô hình A nguyên bản | H3 — số ảo, trả từ nhà cái |
 |---|---|---|---|

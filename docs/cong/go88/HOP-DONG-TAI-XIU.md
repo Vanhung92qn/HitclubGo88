@@ -286,10 +286,13 @@ Gọi từ client [AGENT]; địa chỉ lấy từ cấu hình khởi động (`
 ## 8. Hitclub khác gì
 
 [AGENT] Hitclub để handler socket ở `T643/`.
-- **Giống hệt Go88**: `TaiXiuRequestHandler`, `TaiXiuConstant`, `GameReplaceVariant`, `SlotRequestHandle`, `SlotMessage`,
-  `UpDownRequestHandle`, `UpDownMessage`, `TaiXiuMD5RequestHandle`, `WebSocketConnecter`, `MiniGameData`, `JackpotsNode`.
+- **Giống hệt Go88** (từng byte): `TaiXiuConstant`, `SlotMessage`, `UpDownMessage`, `WebSocketConnecter`.
 - **Chỉ khác đường import**: `TXMinigameNode`, `WSHandlerBase`, `ChatController`, `TKPTX`, các popup hũ, `CaoThapGame`,
-  `MinipokerController`, `KimCuongController`, `TaiXiuMd5Controller`.
+  `MinipokerController`, `KimCuongController`, `TaiXiuMd5Controller`; và `TaiXiuRequestHandler`, `GameReplaceVariant`,
+  `SlotRequestHandle`, `TaiXiuMD5RequestHandle`, `UpDownRequestHandle`, `MiniGameData`, `JackpotsNode`.
+  - Bản 2026-12-12 xếp 7 tệp sau vào nhóm "giống hệt".
+  - So lại ngày 2026-12-13 [TỰ ĐỌC] ở Go88 `e50fabe2a` và Hitclub `a2227eca9`: `diff` thường báo khác; sau khi thay mọi `T[0-9]{3}`
+    thành `T###` (`sed -E 's|T[0-9]{3}|T###|g'`) thì giống. Bốn tệp ở dòng trên giống ở cả hai cách so.
 - **Khác thật, không đổi khung dây**:
   - `WSMiniGamesHandle` (`T643/WSMiniGamesHandle.ts:151`): nhận `10000` có `Js` không rỗng thì phát thêm sự kiện
     `GameEventMessage.GetJackpotData`.
