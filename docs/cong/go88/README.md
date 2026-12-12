@@ -14,6 +14,7 @@ khác Go88: [`../hitclub/README.md`](../hitclub/README.md).
 - Thư mục `T###` là số do bản dịch ngược đặt, không ổn định giữa hai client: tệp cùng tên có thể lệch số (Hitclub mục 3). Dẫn
   `file:dòng` luôn kèm tên tệp.
 - Bí mật trong mã client chỉ ghi vị trí, không chép giá trị: [`HOP-DONG-DANG-NHAP.md`](HOP-DONG-DANG-NHAP.md) mục 1.
+- Vá client của cổng (repo `H:\clients\go88`, nhánh `portal/go88-m1`): [`VA-CLIENT.md`](VA-CLIENT.md).
 
 ## 2. Tên miền và stack
 
@@ -25,7 +26,7 @@ khác Go88: [`../hitclub/README.md`](../hitclub/README.md).
 
 | Phần | Ở đâu |
 |---|---|
-| Khởi động: profile `/<configName>` (LZString + AES), các khoá client đọc, `appConfig` | [`HOP-DONG-DANG-NHAP.md`](HOP-DONG-DANG-NHAP.md) mục 1 |
+| Khởi động: profile `/<configName>` (bản gốc: LZString + AES; client vá: JSON rõ, mục 1.5), các khoá client đọc, `appConfig` (client vá: mục 1.6) | [`HOP-DONG-DANG-NHAP.md`](HOP-DONG-DANG-NHAP.md) mục 1 |
 | Đăng nhập: khung `[1,"Simms","","",{agentId:"1",accessToken,reconnect:false}]`, REST đăng nhập, sảnh | [`HOP-DONG-DANG-NHAP.md`](HOP-DONG-DANG-NHAP.md) mục 2–4 |
 | Tài Xỉu (100) trên socket mini | [`HOP-DONG-TAI-XIU.md`](HOP-DONG-TAI-XIU.md) |
 | Mini Poker (199), Kim Cương (202) trên socket mini | [`HOP-DONG-MINI-SLOT.md`](HOP-DONG-MINI-SLOT.md) |

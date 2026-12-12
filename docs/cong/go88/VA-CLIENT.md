@@ -1,0 +1,84 @@
+# Thay đổi trên client Go88 (repo `H:\clients\go88`)
+
+Quy tắc: `CLAUDE.md` §7, §9 — client được sửa cho hợp server mới, sửa ở **nguồn** rồi build lại; không sửa tay trong bản build.
+Thứ người chơi **thấy** thì đề xuất trước. Khuôn: [`../../VA-CLIENT.md`](../../VA-CLIENT.md) (Sunwin).
+
+Mỗi mục: commit trong repo client · tệp:dòng · lý do · cách kiểm. Dòng dẫn là của commit ghi kèm; "gốc" là dòng của `943b859c0`.
+
+**Client**: repo `H:\clients\go88`, nhánh `portal/go88-m1` (worktree `H:\clients\go88-m1`), tách từ `portal/go88` @ `943b859c0`.
+`943b859c0` là bản dựng lại có bản build tham chiếu b24d. Build: Cocos Creator 2.4.15 chính hãng, engine tuỳ biến
+`engine-patch/2.4.15-a5786-nhan213.patch`. Cách build: tài liệu bàn giao số 01 (dựng engine và build) trong `_TAI_LIEU/ban_giao/` của repo client.
+
+Bí mật của chủ cũ (passphrase profile, site key reCAPTCHA, token Telegram) chỉ ghi vị trí, không chép giá trị
+([`HOP-DONG-DANG-NHAP.md`](HOP-DONG-DANG-NHAP.md) mục 1).
+
+## Mốc 1 — chạy trên tên miền của ta tới màn đăng nhập (2026-12-12, `portal/go88-m1` = `d99833c47`)
+
+**Trạng thái: mã xong, CHƯA BUILD, CHƯA KIỂM TRÊN TRÌNH DUYỆT** (editor đang bận phiên khác).
+- Cột "Kiểm" ghi hai thứ: phép kiểm tĩnh **đã làm**, và phép kiểm trình duyệt **sẽ làm** (đánh dấu "chờ build").
+- Mục này cập nhật khi build xong.
+
+Hợp đồng profile và appConfig: [`HOP-DONG-DANG-NHAP.md`](HOP-DONG-DANG-NHAP.md) mục 1.5, 1.6 (lead cổng duyệt 12/12).
+
+| # | Commit | Tệp | Thay đổi | Lý do | Kiểm |
+|---|---|---|---|---|---|
+| 1 | `30cc0f865` | `assets/scripts/T671/`: `CallSec`, `CallSec2`, `CallSec3`, `CheckSecurity`, `HandleError`, `HandleError2`, `HandleError3`, `SecFuncs`, `SecFuncs2`, `SecFuncs3`, `SecRequest`, `SecRequest2`, `SecRequest3`; `T672/`: `EventHandlerV2`, `HandleErrorV2`, `RequestSecV2`, `RequestSecV2Interval`, `EnumDefination`, `GDataUtils` (tệp `.ts`) | 17 lớp component thành lớp rỗng: giữ tên lớp và uuid `.meta`. `EnumDefination` giữ hai export thuần `deDataSec`, `__decode`. `GDataUtils` (không ai import) giữ export `startFrame`, `callFrame` dạng hàm rỗng. `T671/SecUtils.ts` (base64 thuần) không đổi | Công tắc tự huỷ khoá tên miền của chủ cũ. Chuỗi mã XOR. Trên host khác `localhost`: GET 12 đường `res/import/…json` cùng origin ⇒ 404 ⇒ phá ngẫu nhiên `cc.director` / `cc.renderer` / `cc.game` hoặc huỷ scene. Gắn bằng uuid vào `Login/Login.fire`, `LobbyNew/LobbyNew.fire` và 10 prefab: `_frompack/SecNode-1/-2/-3`, `SDataV2`, `PopupUserInfo`; `resources/MiniG/TaiXiuMD5`, `TxGame2`, `TxGameLive`; `resources/TX/PopupNap`, `Popuprut`. Node `SecInterval` (`Login.fire`, được `RequestSecV2Interval` giữ qua các scene) chỉ chứa component này | Tĩnh, đã làm: không `.meta` nào đổi. Đếm theo uuid (cả dạng nén) ra đúng 12 tệp gắn, có đối chứng dương. Không có import hay tra chuỗi từ ngoài họ T671/T672. Trình duyệt, chờ build: 3 lượt ≥ 60 s ở `127.0.0.1` và ở tên LAN, scene còn sống, 0 lỗi trang. Đột biến: trả T671/T672 gốc trong Preview ⇒ phải hỏng |
+| 2 | `c5c781a24` | `assets/scripts/T583/appConfig.js`, `appConfig-debug.js`; `T256/loadConfigAsync.js:33` (gốc 33-42); `T287/loadModuleConfigAsync.ts:26` (gốc 26-34, 68-77); vỏ: mới `build-templates/web-mobile/app-config.json`, xoá `config-enc-v2.json`; `packages/giu-vo-goc/vo-goc.json` (`giuTen`) | `appConfig.js`: `API_URL` `""`, `SOCKET_URL` `[]`, bỏ `IPMaster1/3/6/7`, `IS_DECODE` `false`, `REMOTE_CONFIG_URL_FULL` `""`, `REMOTE_CONFIG_URL` `"/app-config.json"`. `appConfig-debug.js`: host về rỗng. Hai bộ nạp bỏ nhánh `REMOTE_CONFIG_URL_FULL` ⇒ chỉ đọc `/app-config.json` cùng origin (hoặc bản đóng gói). `giu-vo-goc` giữ tên `app-config.json` không băm | `REMOTE_CONFIG_URL_FULL` trỏ tệp trên GitHub (bên thứ ba). Host API/socket là của chủ cũ. `config-enc-v2.json` là tệp mã hoá của chủ cũ: không giải mã, không ghi nội dung (lời giao việc) | Tĩnh, đã làm: `node --check` đạt; biên dịch TypeScript (`transpileModule`, TS 5.9.3) 0 lỗi, có đột biến chứng minh phép này kêu. Trình duyệt, chờ build: `GET /app-config.json` 200 cùng origin; 0 yêu cầu tới `config-enc-v2.json` hay GitHub |
+| 3 | `9f3b8b1a3` | `T024/FirebaseAnalytics.ts:23-31` (`init`); xoá `assets/Ext/firebase2.js` + `.meta`; `T606/GameConfigManager.ts:777` (gốc 775-785); `T592/LoadingScene.ts:630` (gốc 630-636); `T592/LoadingSceneWebcc.ts:278` (gốc 278-284); `T024/ReCaptchaManager2.ts:20-22` | Firebase không còn khởi tạo trên web (`isTrackingWeb = false`): mọi lời gọi log thành rỗng. SDK Firebase bị xoá. Ba lời gọi POST `user.collect_url` bị bỏ; vẫn gán `colectURL`. Site key reCAPTCHA mặc định của chủ cũ thành `""` | Theo dõi bên thứ ba. Hợp đồng mục 1.5 "Khoá KHÔNG gửi". Bản thứ ba của POST `collect_url` (`LoadingSceneWebcc`) tìm ra khi quét cùng hình dạng | Tĩnh, đã làm: uuid của `firebase2.js` (cả dạng nén) có 0 tham chiếu trong `.fire` / `.prefab` / `.meta` / `.json`. Cùng phép đếm tìm thấy uuid `CallSec` trong `Login.fire` (đối chứng dương). `\bfirebase\.` ở `943b859c0` chỉ có trong `FirebaseAnalytics.ts` (2 chỗ), nay 0. `localCallZya` 0. Trình duyệt, chờ build: 0 yêu cầu ra ngoài origin |
+| 4 | `5ef25fa74` | `T024/ProfilerService.ts:48-76` (`getUrlProfiler`, `callProfile`, `_parseProfile` mới; gốc 49-108); `:148-167` (demo; gốc 191-212); `:168-174` (`receiveProfile`; gốc 213-221); bỏ `randomRangeInt` (gốc 94-96), `_doCallBackup` (gốc 129-137), `receiveBackup` (gốc 275-287); `:18` `_profileUrl` `"/8go88"` (gốc 19: URL staging của chủ cũ); `T606/GameConfigManager.ts:90-91` `profileUrl` `"/8go88"` | Profile luôn là `GET location.origin + "/8go88"`, kể cả `localhost`. Không đọc `<env>_pro5_url`, không URL chủ cũ, không GitHub, không passphrase. Thân đọc bằng `TextDecoder("utf-8", {fatal: true})` + `JSON.parse`. Không phải object (mảng, `null`, số, UTF-8 hỏng, JSON hỏng) ⇒ thử lại, tối đa 3 lần, rồi popup có sẵn. Lớp phủ `/demo` (`/8go88demo`) cùng định dạng; không phải object thì đi tiếp không lớp phủ (gốc: treo) | Hợp đồng mục 1.5 | Tĩnh, đã làm: biên dịch TS 0 lỗi; `ProfilerService.ts` không còn `githubusercontent`, `readConfig`, `MIDIService`, `.ref`. Trình duyệt, chờ build: `GET /8go88?key=…` cùng origin; `_serverConfig` đọc lại khớp profile đã phát. Thân `[]` / `null` / không phải JSON ⇒ 3 yêu cầu rồi popup |
+| 5 | `276545659`, `d99833c47` (đổi tên tệp giấy phép) | `build-templates/web-mobile/index.html`. Gốc: 5-16 GTM, 24 canonical, 63-64 CDN, 66-67 reCAPTCHA, 72-78 GTM noscript, 79 `oncontextmenu`, 89-92 khối "mạng yếu" (comment), 109 howler (comment), 112 `wasm_exec.js`, 114-201 script nội tuyến. Mới: `lib/boot.js`, `lib/boot-start.js`, `lib/polyfill.min.js`, `lib/swipe-up.js` + 2 tệp giấy phép. Xoá `wasm/main.wasm`, `wasm/wasm_exec.js` | 0 script nội tuyến, 0 thuộc tính `on*`. Script nội tuyến chuyển sang `lib/boot.js`: splash, xử lý canvas, mặt nạ vuốt, biến toàn cục `dkm` (ô `csrf` của lệnh đăng nhập). Phần khởi động engine chuyển sang `lib/boot-start.js`. Engine nạp bằng `<script src="cocos2d-js-min.js">` thường để md5Cache vẫn đổi tên. Bỏ GTM, reCAPTCHA, canonical tới tên miền chủ cũ. CDN thay bằng bản chép, trùng từng byte (mục dưới) | CSP cổng (`deploy/portal/Caddyfile:33`) không có `'unsafe-inline'` cho script. CDN, GTM, reCAPTCHA là bên thứ ba. Tệp wasm của chủ cũ đặt `dkm` và `getSignedInUser` (chỉ dùng khi profile có `cfWeb`; lead cổng chốt gỡ 12/12) | Tĩnh, đã làm: 0 `<script>` nội tuyến, 0 `\son[a-z]+=`. URL còn lại chỉ trong hai comment mẫu của Cocos. Bản build b24d không có `physics-min.js` ⇒ `boot-start.js` luôn đi nhánh `window.boot()`. Trình duyệt, chờ build: dưới đúng CSP cổng, listener `securitypolicyviolation` gắn trước điều hướng (CDP) ⇒ 0 vi phạm. Đột biến: `index.html` gốc dưới cùng CSP ⇒ bị chặn |
+
+### Thư viện chép vào vỏ (thay CDN)
+
+| Tệp vỏ | Gói | Nguồn | integrity (npm) | sha256 | Giấy phép |
+|---|---|---|---|---|---|
+| `lib/polyfill.min.js` | js-polyfills 0.1.42 | `https://registry.npmjs.org/js-polyfills/-/js-polyfills-0.1.42.tgz`; trùng từng byte bản cdnjs `ajax/libs/js-polyfills/0.1.42/polyfill.min.js` mà vỏ gốc nạp | `sha512-chP8mTuNIVgzG0tTH801tQYMWVVjMK7vwuJ5hFDcY/ZqkZSiLHulv2Mdbh00Btx8Dfo3zByDgHNTarJSGr6kng==` | `fd77c41d41a299d224e36572ee84e734bb53f2c56b3babe78619ec413d56d68a` | Unlicense, `lib/js-polyfills.LICENSE.txt` (`19da4d32…`) |
+| `lib/swipe-up.js` | swipe-up 1.2.16 | `https://registry.npmjs.org/swipe-up/-/swipe-up-1.2.16.tgz`; trùng từng byte bản unpkg `swipe-up@1.2.16/dist/swipe-up.js` | `sha512-T/5JdZpNxkDqOfS/KiO1NI4C6X4q4rGLFsGsB59CA/bUVwXQbKSBgtsc9+0DlPgBHiQ1q6hy5uiQRvdlkKEmKw==` | `a97d685311a8a0049b7c83cebdec495a8e7db905a909c8d4b91cbe332e3829b8` | MIT, `lib/swipe-up.LICENSE.txt` (`2aa1fb31…`) |
+
+Đã soát cả hai tệp: không gọi mạng, không gắn handler nội tuyến.
+- `polyfill.min.js` dùng `http://example.com` làm gốc khi thử tính năng `URL`; không có yêu cầu nào được gửi.
+- `polyfill.min.js` có `eval` (CSP cổng cho phép `'unsafe-eval'`) và polyfill `fetch` viết bằng XHR.
+
+howler không chép: nó chỉ nằm trong comment của vỏ gốc, và mã chỉ dùng `Howl` sau khi kiểm `globalThis.Howl` (vd. `T215/cc-wrap-func.js:415`).
+
+### Ghi nhận, không sửa
+
+Các chỗ dưới đây là mã chết, hoặc chỉ chạy khi profile có khoá mà profile của ta không gửi:
+- **`fsc/cmn.js:1574`** (vỏ): `configLinkEnc = '/config-enc-v2.json'`, nhưng `methodGetData` không ai gọi. Trình duyệt sẽ kiểm: 0 yêu cầu tới tệp đó.
+- **`T606/GameConfigManager.ts:198-200, 538`**: `teleUrl`, `loginErrorUrl`, `naprutErrorUrl` ghép `api.telegram.org/bot` với một token.
+  Ba trường này được gán nhưng không ai đọc; các trường token (`:189-192`) là chuỗi rỗng.
+- **`T606/GameHTTPManager.ts:307-314`** (`onXHRBinaryReady`): HTTP ≥ 400 không gọi lại hàm nào.
+  - Hệ quả: profile trả 404 hay 500 thì màn tải treo, như bản gốc.
+  - "Thử lại 3 lần" ở hợp đồng mục 1.5 chỉ đúng cho lỗi mạng, quá hạn và thân hỏng ⇒ `/8go88` phải luôn trả 200.
+- **`T639/StringUtil.ts:144-153`** (`isDevWebHost`): nhận `localhost`, `127.0.0.1` và `*.stgame.win` (miền dev của chủ cũ).
+  Nó chỉ mở các tham số dev (`?profiler=`, `?wscard=`…); trên tên miền cổng không có tác dụng.
+- **`T024/ProfilerService.ts:183-184`**: nhánh vá cấu hình dev (URL có `stgame.win`, hoặc đường `/pre/`).
+  Nó chỉ tải `cf/<x>.txt` cùng origin, hoặc URL cùng host (`_isTrustedPatchOrigin`) ⇒ không ra bên thứ ba.
+- **Facebook**: nút đăng nhập Facebook mở `www.facebook.com/…/oauth` khi người chơi bấm.
+  Chỗ: `LoadingScene.ts:292`, `PopupDangNhap.ts:818`, `PopupDangKy.ts:311`, `HeaderUi.ts:447, 479`.
+  Bỏ nút là thay đổi người chơi thấy ⇒ không tự làm (`CLAUDE.md` §7).
+- **`T024/FacebookSdk.ts`** không ai khởi tạo.
+- **`T000/AnalyticService.ts`** chỉ chạy khi profile có `analyticConfig`.
+- **`T024/MIDIService.ts`** vẫn dùng để mã hoá localStorage (`StorageUtil.ts`) ⇒ giữ nguyên.
+
+### Còn lại cho Pha 3 — host bên thứ ba trong mã game
+
+Các host này chỉ được gọi khi người chơi mở game đó, hoặc khi profile có khoá của game đó. Chưa vá.
+
+| Nhóm | Tệp | Host | Khi nào chạy |
+|---|---|---|---|
+| C5 (live casino) | `T067/C5GameAdapter.ts:55-128`, `subgames/c5_*` (7 game) | `*.stgame.win`, `*.sgame.us`, `streamingtp.com`, `nanocosmos.de`, `chatbox.live`, `vergo.dev`, `gameland.today`, `s2-tool.com` và vài miền khác | mở game C5 |
+| C6 | `T790/C6_CAPY_NetworkConfig.ts:9-24`, `T778`, `subgames/c6_football` | `c6gamestag.win`, `syzcgemas.net`, `c6-gbrand*.stgame.win` | mở game C6 |
+| Sportsbook, Volta | `T711/SbConfigManager.ts:84`, `T768/VoConfigManager.ts:45`, `T695`, `subgames/sportsbook` | `raw.githubusercontent.com`, `sportb2.com`, `sb21.net` | `SbLoginScene.ts:213`, `VoLoginScene.ts:113` |
+| TX Live, XĐ Live | `T100/TaiXiuLiveApiRequestHander.ts:13`, `T774/XDLiveApiRequestHander.ts:13`; socket `T606/GameConfigManager.ts:285` | `gs.gameland.vip` | REST lấy `urlTXLive` / `urlXDLive` của profile; socket TechPlay chỉ nối từ `T099/TXLiveController.ts:293`, `T774/XDLiveController.ts:856` |
+| Keno | `T126` | `keno.vngapi.info`, `wspub-keno.ggclick.net` | mở Keno |
+| Lô Đề | `T590/LodeRequestHander.ts:13` | `api-sg.apixld.com` (bị thay bằng `urlLode` của profile) | mở Lô Đề |
+| Number game | `T644/NumberGameController.ts:160` | `nbg.vngapi.info`, `dev-webnbg.gamingon.net` (bị thay bằng `numberGameApi`) | mở game số |
+| Nạp code | `T636/NapCodePay.ts:445`, `NapCodePay3.ts:400`, `NapCodePayExtProvider.ts:434` | `w001gw-pm.sgame.us` | nạp bằng code |
+| RMC | `T607` | `hit-exchange.sgame.us`, `web.hit.club`, `web.hitclub.fun` | mở RMC |
+| Trợ giúp | `T631/PopupHelp.ts:17` | `gamebai.club` (webview) | mở popup luật |
+| Liên kết người chơi bấm | `T615`, `T626`, `T622`, `T628` | `apps.apple.com`, `play.google.com`, `telegram.org`, `t.me`, `one.one.one.one` | bấm nút |
+| Công cụ thử của chủ cũ | `T734/TestDataService.ts:27`, `T641/TestLayerPopup.ts:20` | `gw-staging.stgame.win`, `www.google.com` | không có đường từ sảnh [SUY] |
+
+Đo lại (65 host sau khi bỏ host tài liệu và giấy phép):
+`git grep -I -o -E "(https?|wss?)://[A-Za-z0-9.-]+\.[A-Za-z]{2,}" HEAD -- 'assets/*.ts' 'assets/*.js'`
