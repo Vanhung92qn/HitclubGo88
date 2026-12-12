@@ -2,7 +2,7 @@
 
 Ngày: 2026-11-19 · Trạng thái: 🟢 HIỆN HÀNH — các bước chủ dự án tự thử Tây Du (gid 412) trên production sau khi lead gộp và deploy.
 
-Viết cho: chủ dự án. Làn `game/cc30-ways`, bản Tây Du đủ bước TW–TJ của [`THIET-KE-SLOT-CC30-WAYS.md`](THIET-KE-SLOT-CC30-WAYS.md) §7.3:
+Viết cho: chủ dự án. Làn `game/cc30-ways`, bản Tây Du đủ bước TW–TJ của [`THIET-KE-SLOT-CC30-WAYS.md`](../THIET-KE-SLOT-CC30-WAYS.md) §7.3:
 - màn **dọc**, 5 cột, lưới **mở từ 3 lên 6 hàng** nhờ Kim Đan, all ways (243 … 7.776 cách);
 - **Đại Náo Thiên Cung**: 8 lượt miễn phí, Wild dính, hệ số nhân một lần ở cuối;
 - **Tiệc Bàn Đào**: 9 quả đào, nổ 1 trong 3 hũ của mức cược (18 hũ tiền thật);

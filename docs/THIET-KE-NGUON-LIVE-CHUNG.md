@@ -614,7 +614,7 @@ Bản vá: vòng giữ khoá nhả khoá trong `finally`. Bài mới đỏ trên
 - **Chốt chỉ chặn ván Dealer MỚI.** Ván của ta đã mở vẫn nhận cược tới `closes_at`. Mốc đó được so với **đồng hồ của server nhận**.
 - Đồng hồ nhận **chậm X** ⇒ cửa sổ cược lọt sau lúc Dealer khoá dài thêm X. `placed_at` cũng chậm đúng X, nên đối soát không thấy.
 - Biên 3–4 s (`CloseMargin`) đủ cho lệch ≤ 1 s. Nó **không** đủ cho một cú nhảy đồng hồ đột ngột, ví dụ VM bị di chuyển sang máy khác.
-- Vì vậy server nhận **bắt buộc** chạy chrony hoặc NTP. `HUONG-DAN-DEPLOY/README.md` mục 12 có lệnh kiểm `chronyc tracking`.
+- Vì vậy server nhận **bắt buộc** chạy chrony hoặc NTP. `docs/HUONG-DAN-DEPLOY.md` mục 12 có lệnh kiểm `chronyc tracking`.
 - Thông báo "cược sau lúc Dealer khoá" (Q-R2) là phép bắt **hậu kiểm**: nó đo lỗ hở sau khi đã xảy ra, không chặn trước.
 
 ### 11.4 Ghi lại, cần lead chốt ở bước 6

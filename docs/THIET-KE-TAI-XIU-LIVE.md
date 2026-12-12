@@ -43,7 +43,7 @@ của lõi, kể ván, hũ theo Sunwin, chat + bot chat, tip, nối client, ki�
 - `Platform.Protocol/TaiXiu/Live/` — tên trên dây, dựng khung.
 - `Platform.GameHost/Games/TaiXiu/Live/` — game, lệnh, người kể, watcher, bàn ảo, bot chat.
 - Chat: dùng bảng chat của họ `game.chat_message` với gid 305 — không migration.
-- Bài kiểm; e2e client thật cục bộ; `docs/HUONG-DAN-THU-TAI-XIU-LIVE.md`.
+- Bài kiểm; e2e client thật cục bộ; `docs/huong-dan-thu/HUONG-DAN-THU-TAI-XIU-LIVE.md`.
 
 **Làn KHÔNG làm:**
 - đường tiền — gồm cả tiền hũ và tiền tip: lõi (§7);
@@ -384,7 +384,7 @@ Mỗi bước: ghi `NHAT-KY.md`, commit tiếng Anh, chỉ chạy lớp test c�
    - vào lại giữa ván; huỷ-hoàn ⇒ 1964;
    - chat; tip; một ván nổ hũ;
    - công tắc đóng thì không có ván.
-   Kèm `docs/HUONG-DAN-THU-TAI-XIU-LIVE.md`.
+   Kèm `docs/huong-dan-thu/HUONG-DAN-THU-TAI-XIU-LIVE.md`.
 6. **G5 — bàn giao.** Gộp `origin/main`, build cả solution, chạy lại lớp test của làn, đẩy `origin game/live-taixiu`, nhắn lead.
 
 ## 9. Tệp dùng chung sẽ chạm (chỉ THÊM)

@@ -2,7 +2,7 @@
 
 Ngày: 2026-11-19 · Trạng thái: 🟢 HIỆN HÀNH — các bước chủ dự án tự thử Lân Sinh Phú Quý (gid 330) trên production sau khi lead gộp và deploy.
 
-Viết cho: chủ dự án. Làn `game/cc30-ways`, bản Lân Sinh Phú Quý đủ bước LB–LI của [`THIET-KE-SLOT-CC30-WAYS.md`](THIET-KE-SLOT-CC30-WAYS.md) §7.2:
+Viết cho: chủ dự án. Làn `game/cc30-ways`, bản Lân Sinh Phú Quý đủ bước LB–LI của [`THIET-KE-SLOT-CC30-WAYS.md`](../THIET-KE-SLOT-CC30-WAYS.md) §7.2:
 - lưới 5×4, **1024 cách**, ba Wild, Dải Vàng, Wild biến hình;
 - vòng miễn phí 8 / 12 / 20 lượt (+5 khi trúng lại);
 - **Lì Xì Phát Lộc**: 12 phong bao, nổ 1 trong 4 hũ của mức cược (40 hũ tiền thật, mức thứ 10 khoá `a`);

@@ -5,7 +5,7 @@ Hệ cũ đã khai tử, không phát triển tiếp; phần dùng lại đượ
 Hệ cũ (`C:\Server`, archive `C:\SumClub-LuuTru.zip`) nằm ở **máy cũ của team — KHÔNG có trên máy này**.
 
 > 📦 **Trạng thái (2026-10-25):** hậu bàn giao cho chủ dự án trên máy mới. VPS bị reset rồi **dựng lại và đang chạy**
-> (`https://varder4.online`, admin `https://admin.varder4.online`) — [`HUONG-DAN-DEPLOY/`](HUONG-DAN-DEPLOY/README.md) · [`docs/VAN-HANH.md`](docs/VAN-HANH.md).
+> (`https://varder4.online`, admin `https://admin.varder4.online`) — [`HUONG-DAN-DEPLOY/`](docs/HUONG-DAN-DEPLOY.md) · [`docs/VAN-HANH.md`](docs/VAN-HANH.md).
 > **Cửa vào tài liệu: [`docs/README.md`](docs/README.md).**
 
 ---

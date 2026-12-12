@@ -446,7 +446,7 @@ Người vận hành thấy gì:
   - Mã thoát: 0 xong · 3 không có gì để làm (tên đã có khoá sống · không có khoá để thu hồi) · 4 đối số sai hoặc không vào được DB.
   - Xem các server nhận (chỉ đọc): `SELECT name, created_at, revoked_at, last_seen_at FROM game.live_relay_consumer ORDER BY name, created_at;`
     `last_seen_at` ghi tối đa một lần mỗi phút.
-- **Server nhận của relay (bước 4, V553):** worker ở `Live:Mode=Relay` (`deploy/compose.relay.yml`; cách dựng ở `HUONG-DAN-DEPLOY/README.md` mục 12).
+- **Server nhận của relay (bước 4, V553):** worker ở `Live:Mode=Relay` (`deploy/compose.relay.yml`; cách dựng ở `docs/HUONG-DAN-DEPLOY.md` mục 12).
   - Chỉ một worker áp dòng mỗi DB: nó giữ khoá tư vấn phiên `0x4C495645_52454C59`. Worker thứ hai log Warning mỗi phút và không làm gì.
   - Con trỏ: `SELECT system_identifier, cursor, saved_at FROM game.live_relay_cursor;`. Đừng sửa tay. Xoá dòng này ⇒ lần đọc kế là lần đọc đầy
     đủ; dấu `relay_xid` của từng dòng cho qua những gì đã có, nên xoá không làm hại gì.

@@ -365,7 +365,7 @@ quân úp §9.6; REST lịch sử + chi tiết (chuỗi `history` đúng dạng)
 
 ### 13.5 Client thật
 Chrome (buồng lái `e2e/cockpit`), hai tài khoản chơi một ván đủ: lật, ăn quân úp (khay hiện 8 phía bị ăn), chiếu, cầu hoà, xin thua, tái đấu, xem
-lại lịch sử. Rồi viết `docs/HUONG-DAN-THU-CO-UP.md` (chủ dự án chơi như người thật).
+lại lịch sử. Rồi viết `docs/huong-dan-thu/HUONG-DAN-THU-CO-UP.md` (chủ dự án chơi như người thật).
 
 ## 14. Plan — mỗi bước: việc → verify (hiện vật) + đột biến (tổng ≤ 12, chỉ ở mã tiền và quân úp)
 

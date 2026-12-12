@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Which stack this server runs (docs/THIET-KE-NGUON-LIVE-CHUNG.md §11, HUONG-DAN-DEPLOY/README.md §12). A relay's receiving server — its .env
+# Which stack this server runs (docs/THIET-KE-NGUON-LIVE-CHUNG.md §11, docs/HUONG-DAN-DEPLOY.md §12). A relay's receiving server — its .env
 # names its source, LIVE_RELAY_URL — runs deploy/compose.relay.yml over deploy/compose.yml; every other server runs the production stack
 # alone. Prints the extra compose arguments: nothing, or "-f deploy/compose.relay.yml". deploy.sh and switch.sh call it before they change
 # anything, so a colour switch of a receiver keeps the receiver's settings too.

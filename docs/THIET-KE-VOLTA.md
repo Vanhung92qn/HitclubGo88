@@ -777,7 +777,7 @@ trả lời cược.
 6. **G4 — e2e client thật cục bộ** (khuôn `e2e/*live-local.mjs`, trận giả). ✅ 2026-11-18: `e2e/volta-local.mjs` + `e2e/volta-flow.mjs`
    (`NHAT-KY.md` "Volta 313, G3 + G4"); `HUONG-DAN-THU-VOLTA.md`.
    - Kịch bản: vào game, xem trận, cược, khoá, kết quả, trả thưởng, số dư khớp sổ, vào lại giữa trận, trận huỷ-hoàn.
-   - Thêm `docs/HUONG-DAN-THU-VOLTA.md`.
+   - Thêm `docs/huong-dan-thu/HUONG-DAN-THU-VOLTA.md`.
 7. **G5 — bàn giao 313.**
    - Gộp `origin/main`, build cả solution, chạy lại lớp test của làn, đẩy `game/volta`.
    - Báo "Prompt Game": commit, số test, đột biến, tệp chung, nhánh / băm client kèm lệnh, đường Caddy / compose.

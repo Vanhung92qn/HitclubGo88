@@ -241,7 +241,7 @@ Mỗi bước: test chạy tuần tự (`-parallel none`), chỉ lớp test củ
 | 6 | V320 + `ChanRoundStore` (ghế, ván, nước, giữ/quyết toán/huỷ) | **PostgreSQL thật** (`C:\pg-test` 55433): cùng `command_id` hai lần ⇒ một nước; hai lệnh đua ⇒ một thắng (`seq`); ký quỹ = ΣH; quyết toán/huỷ chạy lại cùng khoá ⇒ không đổi. Đột biến tiền: bỏ điều kiện `seq`, sai ΣH, bỏ phanh ký quỹ, phế làm tròn lên |
 | 7 | cc30: phiên, sảnh, bàn, driver, narrator, watch, lịch sử | host test với socket cc30 giả: 4 người đi trọn ván (cả ù, hoà, chíu, ù đè bằng **lá tiêm vào**, không nhờ may rủi); quét lá úp mọi khung; `ptu` luôn theo sau khung đáp. Đột biến lá úp: `hc` sang ghế khác, `nc` sớm ⇒ đỏ |
 | 8 | Đối soát + nén V32x + lịch sử hồ sơ | test đối soát đỏ khi phá; `LedgerCompactionTests`, `CompactionWorld` thêm 70/28 |
-| 9 | Chạy client thật cục bộ (Chrome/CDP) + hướng dẫn thử cho chủ dự án | ảnh chụp các pha; `docs/HUONG-DAN-THU-CHAN.md` |
+| 9 | Chạy client thật cục bộ (Chrome/CDP) + hướng dẫn thử cho chủ dự án | ảnh chụp các pha; `docs/huong-dan-thu/HUONG-DAN-THU-CHAN.md` |
 | 10 | Bot Mốc | đấu 1.000 ván bot với bot không kẹt; bot chỉ nhận khung ghế mình (test) |
 | 11 | Admin + can thiệp chia bài | trình thiết kế riêng trước khi làm |
 | 12 | Bàn giao | gộp `origin/main` vào `game/chan`, build cả solution, chạy lại test làn, đẩy `origin game/chan`, báo lead |
