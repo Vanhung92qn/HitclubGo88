@@ -129,7 +129,9 @@ Các chỗ dưới đây là mã chết, hoặc chỉ chạy khi profile có kho
 ### Chờ gói (không chặn mốc 1)
 
 - **Vá 11 — bỏ `fb2` ở nút đăng nhập và hai bộ HTTP** (lead cổng duyệt 13/12). Sửa lỗi của vá 3 (mục "Lỗi của vá 3").
-  Theo lead: commit SAU commit giao `41bdc9a86`, thử bằng Preview, vào lần build gộp kế. Cùng vá với Hitclub `d647d3f42` (`../hitclub/VA-CLIENT.md`, vá 11).
+  Commit `93862f27b` trên `portal/go88-m1`, sau commit giao `41bdc9a86` (theo lead). Thử bằng Preview khi editor rảnh, vào lần build gộp kế.
+  Cùng vá với Hitclub `d647d3f42` (`../hitclub/VA-CLIENT.md`, vá 11). Tĩnh, đã làm: biên dịch TS 4 tệp 0 lỗi; không CR, không BOM;
+  `fb2.getXMLHttpRequest` còn 0 lần; mọi chỗ dùng `fb2` còn lại đều có kiểm `typeof fb2` (trực tiếp, hoặc qua `_vlogShouldLog` ở `T020/WebSocketConnecter.ts:16-18`).
   - `T619/PopupDangNhap.ts:482`, `T606/GameHTTPManager.ts:178`, `T713/TaGameHTTPManager.ts:186`: `fb2.getXMLHttpRequest()` →
     `cc.loader.getXMLHttpRequest()`.
   - Lệnh đăng nhập giữ hai điều `fb2` từng làm: `Content-Type: application/json` (hợp đồng
