@@ -301,7 +301,7 @@ Chặn trước khi lên VPS (bước 1.2):
   - Mọi bản build 2.4.15 hiện có (`build/web-mobile_b24*`) đều có khối `RB_INIT` ⇒ không dùng để triển khai hay đo backend. Kho mã
     nguồn thì sạch.
 - **Đề xuất trước khi làm** — người chơi thấy (`CLAUDE.md` §7): thương hiệu, logo, popup "tên miền chính hãng", popup gộp thương hiệu
-  của Go88, popup OTP Telegram của Hitclub.
+  của Go88, popup OTP Telegram của Hitclub. Câu 6 đã quyết: giữ nguyên bản gốc, đổi thương hiệu để cuối cùng.
 - 🔴 **Khối mã lạ trong bản build.** Từ 2026-12-12, mọi bản build bằng editor 2.4.15 trên máy dựng có thêm `/* RB_INIT_1 */` và một
   dòng mã làm rối 7.129 byte, giống hệt nhau ở hai project, không có trong nguồn [BG: Hitclub `05_DIEU_CON_MO.md` §6].
   - Chưa biết nó từ đâu ⇒ coi máy dựng là có thể đã nhiễm, cho tới khi giải xong.
@@ -464,8 +464,9 @@ Thứ tự đề xuất:
 5. ~~**Repo client.**~~ **Đã quyết 2026-12-12: chủ để làn chọn.** Mỗi cổng một repo git riêng, như `Client/` của Sunwin: clone từ bản
    bàn giao của phiên dịch ngược vào `H:\clients\hitclub` và `H:\clients\go88`. Tài liệu của mỗi cổng (bước 0.3) ghi đường dẫn và
    HEAD.
-6. **Giao diện.** Giữ nguyên giao diện và thương hiệu như bản gốc, chỉ sửa kỹ thuật; mỗi thay đổi người chơi thấy thì đề xuất riêng
-   (`CLAUDE.md` §7) — đúng ý chủ không?
+6. ~~**Giao diện.**~~ **Đã quyết 2026-12-12: giữ nguyên giao diện và thương hiệu gốc**, chỉ sửa kỹ thuật. Chủ: "thay đổi thương hiệu
+   để đến cuối cùng, việc hiện tại là xây dựng" — làm cho đủ và chạy được trước; mỗi thay đổi người chơi thấy vẫn đề xuất riêng
+   (`CLAUDE.md` §7).
 7. ~~**Nhịp làm.**~~ **Đã quyết 2026-12-12: Hitclub và Go88 đi song song trong từng bước; backend trước** (mục 5, đầu Pha 0).
 8. **Cấu hình khởi động.** Đọc mã ngày 12/12 cho thấy đăng nhập và sảnh dùng **profile** mã hoá ở `/<configName>` (Go88 `/8go88`,
    Hitclub `/ahit`), không dùng `config-enc-v2.json`; tệp đó chỉ game nhúng đọc (`go88/HOP-DONG-DANG-NHAP.md` mục 1). Hai cách cho profile:
@@ -481,7 +482,7 @@ Thứ tự đề xuất:
    Nhận bàn giao xong, làn này làm lead, chia việc dọn và build cho vài phiên mới. Dọn xong mới chạy dưới tên miền thật.
 
 Quyền (chủ, 2026-12-12): "Nói chung cho bạn thao tác full quyền"; "cứ code xây đi, không cần CI quá kỹ, code lên cho tôi nhìn thấy
-trước, tôi sẽ là người test trên web ... chủ yếu code chuẩn và deploy chạy thôi". Câu 3 và câu 6 chưa trả lời.
+trước, tôi sẽ là người test trên web ... chủ yếu code chuẩn và deploy chạy thôi". Câu 3 chưa trả lời.
 
 ## 8. Nguồn
 
