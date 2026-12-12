@@ -3,6 +3,26 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-12 — Lead: gộp B8, B9, nhánh dọn tài liệu; deploy main `0af9b169` lên production
+
+- **Gộp:** B8 (trang Nhật ký kiểm toán) `1c844ea5`, B9 (khai quyền 243 endpoint admin) `dff5ae84`, nhánh `docs/tidy-multi-portal` `0af9b169`. Cả ba
+  fast-forward, đã push.
+  - B8: build 0/0, Architecture 83/83, `Platform.Admin.Tests` 48/48, `AuditAdminTests` 4/4.
+  - B9: lead kiểm bằng máy rằng mọi dòng đổi ở 31 tệp endpoint chỉ chèn `.Access(…)` (243 chỗ). Build 0/0, Architecture 83/83,
+    `Platform.Admin.Tests` 50/50.
+  - Nhánh tài liệu: chủ xác nhận trực tiếp ("đồng ý", 12/12). Kiểm độc lập trước khi gộp: 705/705 dòng thuật ngữ đúng thứ tự trong
+    `docs/THUAT-NGU.md` (+1 dòng "cổng"); NHAT-KY mất 0 dòng (24.679 dòng có chữ); không CR/BOM; ngoài `docs/` chỉ đổi comment. Sau
+    gộp: build 0/0, Architecture 83/83, `tools/doc_refs.py` OK. `AGENTS.md` cục bộ (không track) thay bằng con trỏ về `CLAUDE.md`.
+  - Nhánh backend Hitclub/Go88 (V570) chưa gộp, để deploy riêng sau lần này (`tools/vps.sh` chỉ deploy đầu main).
+- **Deploy:** chủ "duyệt deploy bỏ CI" (12/12). Lệnh `bash tools/vps.sh deploy --without-staging --without-ci` từ main sạch `0af9b169`, 20:10 VN.
+- **Kiểm trên prod (hiện vật):**
+  - exit 0; game-probe PASS 60; `/opt/platform` HEAD `0af9b169`; revision `1c844ea5` (image api, worker, gamehost) = commit `0af9b169`; admin
+    image `dff5ae84`.
+  - migration mới nhất vẫn `20261212100000_BackgroundTasks` (B8, B9 không có migration).
+  - đối soát 10806 (sau deploy) sạch, 0 vi phạm; worker, gamehost-green, admin 0 dòng lỗi trong 5 phút đầu.
+  - lịch đêm vẫn bật, không tác vụ nào dừng: nén 21:30 UTC, dọn 22:15 UTC.
+  - chưa đăng nhập: `GET /api/admin/audit` và `GET /api/admin/background-tasks` đều 401.
+
 ## 2026-12-12 — Dọn tài liệu cho nhiều cổng: bản đồ ổn định, CLAUDE.md gọn, nhật ký theo tháng (nhánh `docs/tidy-multi-portal`)
 
 - **Việc:** chủ chốt "chung mã nguồn, chạy riêng từng cổng" (Hitclub + Go88 trước; sau đó 789Club, Rikvip, Haywin, iWin, Kclub). Chủ
