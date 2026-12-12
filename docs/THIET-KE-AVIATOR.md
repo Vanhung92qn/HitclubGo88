@@ -35,6 +35,12 @@ Năm điều định hình thiết kế, đều rút từ mã client:
 | Host | `Platform.GameHost/Games/Aviator/` | `AviatorDriver`, `AviatorNarrator`, `AviatorWatcher`, `AviatorCommands` (`IDualGame`), `AviatorMetrics`, `AviatorHosting` |
 | Đối soát | `LedgerReconciler.Aviator.cs` | §6.5 |
 
+Họ và bản (bước 1 tách Sun Phụng, 2026-12-13; lead cổng chốt điều kiện cho bước 2):
+- Sau bước 1, `AviatorRoundStore` (tầng họ) vẫn gọi `SunPhungJackpotFlight` để tính sàn điểm nổ khi nổ hũ. Không đổi hành vi, có
+  comment chờ A20.
+- 🔴 Hết bước 2, `Platform.Infrastructure/Games/Aviator` không còn `using Games.Aviator.SunPhung`. Luật nổ hũ lấy từ bản, vd. một
+  delegate truyền vào store cạnh đường cong, do options của bản cấp.
+
 ## 3. Luật thuần (`Games.Aviator`)
 
 Đơn vị hệ số: **phần trăm nguyên** (`1,05` = 105). Client hiện hai chữ số, tự chốt có hai chữ số nên phần trăm là đủ. Tiền: `long`.

@@ -1532,6 +1532,8 @@ Bước 1, lead cổng duyệt 2026-12-13 (mã viết sau khi chuỗi Miền Nam
 
 Bước 1 đã viết 2026-12-13, nhánh `portal/rules-a`: bản ghi vàng giữ đúng băm. Còn lại cho các bước sau:
 - `AviatorRoundStore` (tầng họ) vẫn gọi sàn điểm nổ lông vũ của Sun Phụng lúc nổ hũ. Chỗ này đổi khi A20 chốt hũ của đời B.
+  Điều kiện lead cổng đặt cho bước 2: hết bước 2, `Platform.Infrastructure/Games/Aviator` không còn `using Games.Aviator.SunPhung`.
+  Luật nổ hũ lấy từ bản, vd. một delegate truyền vào store cạnh đường cong (`docs/THIET-KE-AVIATOR.md` §2).
 - `FlightEvent` / `FlightEventKind` (khung 914 của Sun Phụng) thành `SunPhungFlightEvent` / `SunPhungFlightEventKind`, trong
   `Games.Aviator.SunPhung`. Đời B không có khái niệm này.
 - `AviatorCrashAdmin.SetAsync` nhận đường cong của game được hỏi; trang admin truyền `SunPhungRules.Curve` cạnh hằng 506 của nó.
