@@ -42,7 +42,7 @@ internal static class TestRounds
     public static Move Play(string cards) => Games.TienLen.Move.Play(Cards(cards));
 
     /// <summary>LightBombs with no instant win in force: for rounds that are about play.</summary>
-    public static TienLenRules NoInstantWins { get; } = new([], LightBombsRules.Prices);
+    public static TienLenRules NoInstantWins { get; } = new([], LightBombsRules.Prices, ChainedChopPayee.EachChopper);
 
     /// <summary>The round of a deal with no instant win in force: these rounds are about play.</summary>
     public static RoundState Started(Deal deal) => Round.Start(deal, NoInstantWins).State;

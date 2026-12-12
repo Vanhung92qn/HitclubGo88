@@ -3,6 +3,58 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Cổng Hitclub + Go88, so luật nhóm A, đợt 2, bước 2: Tiến Lên Đếm Lá thành bản `HeavyBombs` (nhánh `portal/rules-a`)
+
+- **Việc:** luật thuần Tiến Lên Đếm Lá của Hitclub/Go88 (gid client 1), so với Sunwin ở `docs/cong/SO-LUAT-NHOM-A.md` §10. Chưa
+  nối dây.
+- **Luật** (ảnh `Help/luatCHoiTldl.png` + câu trả lời của chủ 2026-12-12):
+  - đếm lá như Sunwin; heo đỏ 6, heo đen 3, như Sunwin; hàng nặng: ba đôi thông 14, tứ quý 14, bốn đôi thông 18;
+  - cóng 26 + thối, đút mù đếm lá hai lần + thối, cóng gặp đút 52 + thối (như Sunwin);
+  - 11 loại ăn trắng, một danh sách cho mọi ván, theo thứ tự của ảnh. Đồng hoa tính theo màu;
+  - giá chặt = giá thối;
+  - **chặt chồng "A không hoàn"**: mỗi ghế trả giá lá của CHÍNH NÓ bị chặt, cho người chặt cuối của chuỗi. Không hoàn tiền;
+    server không bao giờ gửi `rfu`;
+  - phế 2% [SUY], theo số đo Go88 Miền Nam của hệ cũ.
+- **Tệp chính** (`backend/src/Games.TienLen/`):
+  - `HeavyBombs/HeavyBombsRules.cs` (mới): bảng số, phế, trần 112 lá, `Rules`.
+  - `InstantWin.cs`: thêm `TwoFoursOfAKind` (3), `FourPairStraightWithThreeOfSpades` (6), `SameColorDragonStraight` (11), đúng
+    mã `whR` của client (`TLDLConstant.ts:89-114`).
+  - `TienLenRules.cs`: thêm `ChainedChopPayee` (`EachChopper` cho `LightBombs`, `LastChopper` cho `HeavyBombs`). Đây là tham
+    số bắt buộc của hàm dựng.
+  - `Round.cs`: `Chop.ChopsAChop` (thuộc tính `init`) và `RoundState.OnTableIsAChop`. Ván tự ghi lần chặt nào là chặt chồng.
+    Không suy từ danh sách được: một bộ hàng đánh mở lượt sau trông giống mắt xích.
+  - `CardCountSettlement.cs`:
+    - `PayeesOf`: người nhận từng lần chặt; phần nợ không đổi;
+    - `RequireChops`: kiểm mắt xích chuỗi;
+    - `TransferInCards`: số chuyển trên bàn lúc chặt, cho khung 251;
+    - quá tải `Settle(…, heldPerSeat)`: từ chối số đã giữ khác `MaximumLoss` của luật ván.
+- **Nghiệp vụ Sunwin:** không đổi. `LightBombs` = `EachChopper`. Kỳ vọng của test Sunwin chỉ thêm `ChopsAChop = true` ở các lần
+  chặt đúng là chặt chồng.
+- **Chứng minh 112** (lead cổng yêu cầu):
+  - bộ duyệt vét cạn của `MaximumLossTests` tách thành `CardCountWalk` (test, nhận luật làm tham số). Sunwin vẫn ra 100 / 66 / 48
+    / 87;
+  - `HeavyBombsMaximumLossTests` chạy bộ đó trên giá nặng: tối đa 112, ghế bị chặt 78, người thắng 60, thối của một tay 60.
+    (A) và (M) đúng trên 49.149.194 họ và 90.376.636 phép;
+  - với 11 loại ăn trắng, bài đắt nhất là 86 lá. Mức giữ vẫn 112, không dựa vào danh sách;
+  - ván 12 tứ quý chặt nối: mỗi ghế nợ tối đa 49 lá. Nếu "gánh hết" thì 167 — lý do chủ chọn "A không hoàn";
+  - test tính chất: 1.600 ván ngẫu nhiên, có phép tính riêng cho người nhận chuỗi và số chuyển trên bàn.
+- **Cạm bẫy:**
+  - Thứ tự ưu tiên của ảnh đặt "6 đôi" trước "2 tứ quý": tay ba tứ quý được tính là 6 đôi. Hai kỳ vọng viết theo trí nhớ đã sai
+    chỗ này, test bắt được.
+  - Ván 30 nước của Sunwin, chạy ở giá nặng, cho người thắng nợ 60 mà KHÔNG nhận đồng tiền chặt nào: cả hai lần nó chặt đều bị
+    chặt lại.
+  - Khi chặt nối, số hiện trên bàn ở ghế bị chặt có thể vượt mức giữ (lần cuối của ván 12 tứ quý là 160 lá). Không sao: tiền
+    thật chỉ đi ở quyết toán, và số ròng bằng nhau.
+- **Nợ khi nối dây** (`SO-LUAT-NHOM-A.md` §7): host Sunwin gắn cứng `LightBombsRules` ở `HoldFor` và `Round.Start`. Phải xử trước
+  khi bàn bản khác lên dây: mức giữ và quyết toán lấy CÙNG MỘT `TienLenRules`, gọi `Settle(…, heldPerSeat)`. Số dư tối thiểu
+  khi vào bàn Đếm Lá là 112 × cược.
+- **Kiểm:**
+  - build solution `--no-incremental`: 0 cảnh báo;
+  - `Games.TienLen.Tests` 438/438; GameHost TienLen 80/80; TableGameFit + SteerableGames 20/20; Architecture 85/85;
+  - doc_refs OK.
+  - 11 phép đột biến đều ĐỎ (bảng ở `SO-LUAT-NHOM-A.md` §10.5). Cận 112 → 111 thì ván xấu nhất bị chốt giữ chặn. Khôi phục bằng
+    ghi tệp mới, băm khớp bản sao lưu, build `--no-incremental` rồi chạy lại xanh.
+
 ## 2026-12-13 — Cổng Hitclub + Go88, bước 0.4: đối chiếu nhà cung cấp (nhánh `portal/hitgo-stack`)
 
 - **Việc:** đối chiếu bốn nhóm game nhà cung cấp của client đời B (Bắn Cá gf, 8 bàn C5, Volta, Live TX/XĐ `vgmn_110` / `vgmn_109`)

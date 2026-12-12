@@ -9,7 +9,8 @@ namespace Games.TienLen;
 /// algorithm for every variant (<see cref="CardCountSettlement"/>); a variant is its numbers (LightBombs/LightBombsRules.cs).
 /// <para>
 /// <see cref="MaximumBillInCards"/> is STATED, not derived: the most a seat can owe under these numbers, which the
-/// variant's own tests prove on every hand and every chop (MaximumLossTests for LightBombs). The server holds it at the
+/// variant's own tests prove on every hand and every chop (MaximumLossTests for LightBombs, HeavyBombsMaximumLossTests for
+/// HeavyBombs). The server holds it at the
 /// deal (<see cref="MaximumLoss"/>), and a seat that would owe more cannot be built (<see cref="SeatSettlement"/>): new
 /// numbers without their proof stop at the settlement, before any money moves.
 /// </para>

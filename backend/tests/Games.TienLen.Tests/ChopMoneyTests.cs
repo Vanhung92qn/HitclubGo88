@@ -61,7 +61,7 @@ public sealed class ChopMoneyTests
 
         // On the table: each chop is told on its own play, with its price - 6 cards, 6,000 at this table.
         Assert.Equal(new Chop(Binh, An, Combo("2h"), 6), binhChops.Chop);
-        Assert.Equal(new Chop(Chi, Binh, Combo("3c 3d 4c 4d 5c 5d"), 6), chiChops.Chop);
+        Assert.Equal(new Chop(Chi, Binh, Combo("3c 3d 4c 4d 5c 5d"), 6) { ChopsAChop = true }, chiChops.Chop);
 
         var outcome = state.Outcome!;
         Assert.Equal(Dung, outcome.WinnerSeat);
@@ -479,7 +479,7 @@ public sealed class ChopMoneyTests
             [
                 new Chop(ChopperSeat: 0, ChoppedSeat: 1, Combo("4s 4c 4d 4h"), 10),
                 new Chop(ChopperSeat: 1, ChoppedSeat: 0, Combo("2s"), 3),
-                new Chop(ChopperSeat: 2, ChoppedSeat: 1, Combo("5s 5c 5d 5h"), 10),
+                new Chop(ChopperSeat: 2, ChoppedSeat: 1, Combo("5s 5c 5d 5h"), 10) { ChopsAChop = true },
                 new Chop(ChopperSeat: 2, ChoppedSeat: 1, Combo("2d"), 6),
                 new Chop(ChopperSeat: 1, ChoppedSeat: 2, Combo("2h"), 6),
             ],

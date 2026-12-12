@@ -164,7 +164,10 @@ public sealed class ExpertBrain : ISeatBrain
             }
         }
 
-        var state = new RoundState(PlayedOutRules, seats.MoveToImmutable(), 0, memory.OnTable, memory.OnTable is null ? null : onTableSeat, [], null);
+        // Whether the play on the table was a chop changes who is paid for a chain, never what a seat pays; and every chop
+        // is paid to its chopper under the rules this plays out by. So the play out need not know.
+        var state = new RoundState(
+            PlayedOutRules, seats.MoveToImmutable(), 0, memory.OnTable, memory.OnTable is null ? null : onTableSeat, onTableIsAChop: false, [], null);
         var played = memory.Played;
         var next = move;
         for (var moves = 0; ; moves++)

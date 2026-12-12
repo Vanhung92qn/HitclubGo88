@@ -54,12 +54,21 @@ public readonly record struct Move
 
 /// <summary>
 /// A chop ("chặt"): <paramref name="ChopperSeat"/> played a bomb on what <paramref name="ChoppedSeat"/> had on the table —
-/// a single two, a pair of twos or a bomb. The chopped seat owes the chopper <paramref name="PriceInCards"/> stakes,
-/// whoever wins the round; nothing later cancels it, and it is paid in the round's one settlement.
+/// a single two, a pair of twos or a bomb. The chopped seat owes <paramref name="PriceInCards"/> stakes, whoever wins the
+/// round; nothing later cancels it, and it is paid in the round's one settlement — to the chopper, or, when the chop is
+/// chopped in turn and the round's rules say so, to the last chopper of the chain (<see cref="TienLenRules.ChainedChops"/>).
 /// </summary>
 /// <param name="Chopped">What was on the table.</param>
 /// <param name="PriceInCards"><see cref="CardCountPrices.ChopPriceInCards"/> of <paramref name="Chopped"/>, at the round's prices.</param>
-public sealed record Chop(int ChopperSeat, int ChoppedSeat, Combination Chopped, int PriceInCards);
+public sealed record Chop(int ChopperSeat, int ChoppedSeat, Combination Chopped, int PriceInCards)
+{
+    /// <summary>
+    /// Whether <see cref="Chopped"/> was itself a chop: the bomb of the chop just before this one, in the same trick
+    /// ("chặt chồng"). A bomb on a bomb is always a chop, so once a trick has a chop every later play of it is one: a trick
+    /// has one chain of chops at most, and this flag is what tells a link of it from a bomb that was led.
+    /// </summary>
+    public bool ChopsAChop { get; init; }
+}
 
 /// <summary>A seat during a round: what it holds, and whether it has passed in the current trick.</summary>
 public readonly record struct SeatState(int Seat, CardSet Hand, bool HasPassed);
@@ -109,14 +118,27 @@ public sealed record RoundOutcome
 public sealed class RoundState
 {
     internal RoundState(
-        TienLenRules rules, ImmutableArray<SeatState> seats, int? turnSeat, Combination? onTable, int? onTableSeat, ImmutableArray<Chop> chops, RoundOutcome? outcome)
+        TienLenRules rules,
+        ImmutableArray<SeatState> seats,
+        int? turnSeat,
+        Combination? onTable,
+        int? onTableSeat,
+        bool onTableIsAChop,
+        ImmutableArray<Chop> chops,
+        RoundOutcome? outcome)
     {
         ArgumentNullException.ThrowIfNull(rules);
+        if (onTableIsAChop && onTable is null)
+        {
+            throw new ArgumentException("Nothing on the table is no chop.", nameof(onTableIsAChop));
+        }
+
         Rules = rules;
         Seats = seats;
         TurnSeat = turnSeat;
         OnTable = onTable;
         OnTableSeat = onTableSeat;
+        OnTableIsAChop = onTableIsAChop;
         Chops = chops;
         Outcome = outcome;
     }
@@ -135,6 +157,9 @@ public sealed class RoundState
 
     /// <summary>The seat that played <see cref="OnTable"/>.</summary>
     public int? OnTableSeat { get; }
+
+    /// <summary>Whether <see cref="OnTable"/> was a chop: a chop of it is then a link of a chain (<see cref="Chop.ChopsAChop"/>).</summary>
+    public bool OnTableIsAChop { get; }
 
     /// <summary>Every chop made so far, in order. Public: each was made on the table.</summary>
     public ImmutableArray<Chop> Chops { get; }
@@ -271,11 +296,13 @@ public static class Round
         if (InstantWins.Winner(deal, rules.InstantWins) is { } instant)
         {
             var outcome = new RoundOutcome(instant.Seat, instant.Kind, finishingPlay: null, deal.Hands, rules);
-            return new RoundStart(new RoundState(rules, seats, turnSeat: null, onTable: null, onTableSeat: null, chops: [], outcome), [new RoundFinished(outcome)]);
+            return new RoundStart(
+                new RoundState(rules, seats, turnSeat: null, onTable: null, onTableSeat: null, onTableIsAChop: false, chops: [], outcome),
+                [new RoundFinished(outcome)]);
         }
 
         return new RoundStart(
-            new RoundState(rules, seats, deal.FirstSeat, onTable: null, onTableSeat: null, chops: [], outcome: null),
+            new RoundState(rules, seats, deal.FirstSeat, onTable: null, onTableSeat: null, onTableIsAChop: false, chops: [], outcome: null),
             [new RoundStarted(deal.Hands, deal.FirstSeat)]);
     }
 
@@ -425,21 +452,28 @@ public static class Round
         var left = state.Seats[index].Hand.Except(cards);
         var seats = state.Seats.SetItem(index, state.Seats[index] with { Hand = left });
 
-        // A chop is recorded the moment it is made: the seat whose cards are on the table owes it at the end.
+        // A chop is recorded the moment it is made: the seat whose cards are on the table owes it at the end. When those
+        // cards were a chop themselves, this one is the next link of the trick's chain.
         var chop = state.OnTable is { } onTable && play.IsChopOf(onTable)
             ? new Chop(seat, state.OnTableSeat ?? throw new InvalidOperationException("A play on the table has a seat that played it."), onTable, state.Rules.Prices.ChopPriceInCards(onTable))
+            {
+                ChopsAChop = state.OnTableIsAChop,
+            }
             : null;
         var chops = chop is null ? state.Chops : state.Chops.Add(chop);
 
         if (left.IsEmpty)
         {
             var outcome = new RoundOutcome(seat, instantWin: null, play, [.. seats.Select(s => new SeatHand(s.Seat, s.Hand))], state.Rules) { Chops = chops };
-            return new MoveResult(new RoundState(state.Rules, seats, turnSeat: null, play, seat, chops, outcome), Refusal: null, [new RoundFinished(outcome)]) { Chop = chop };
+            return new MoveResult(
+                new RoundState(state.Rules, seats, turnSeat: null, play, seat, onTableIsAChop: chop is not null, chops, outcome),
+                Refusal: null,
+                [new RoundFinished(outcome)]) { Chop = chop };
         }
 
         var next = NextSeatInTrick(seats, index);
         return new MoveResult(
-            new RoundState(state.Rules, seats, next, play, seat, chops, outcome: null),
+            new RoundState(state.Rules, seats, next, play, seat, onTableIsAChop: chop is not null, chops, outcome: null),
             Refusal: null,
             [new CardsPlayed(seat, play, left.Count, next)]) { Chop = chop };
     }
@@ -454,14 +488,14 @@ public static class Round
         {
             ImmutableArray<SeatState> cleared = [.. seats.Select(s => s with { HasPassed = false })];
             return new MoveResult(
-                new RoundState(state.Rules, cleared, leader, onTable: null, onTableSeat: null, state.Chops, outcome: null),
+                new RoundState(state.Rules, cleared, leader, onTable: null, onTableSeat: null, onTableIsAChop: false, state.Chops, outcome: null),
                 Refusal: null,
                 [new TurnPassed(seat, leader), new TrickReset(leader)]);
         }
 
         var next = NextSeatInTrick(seats, index);
         return new MoveResult(
-            new RoundState(state.Rules, seats, next, state.OnTable, state.OnTableSeat, state.Chops, outcome: null),
+            new RoundState(state.Rules, seats, next, state.OnTable, state.OnTableSeat, state.OnTableIsAChop, state.Chops, outcome: null),
             Refusal: null,
             [new TurnPassed(seat, next)]);
     }

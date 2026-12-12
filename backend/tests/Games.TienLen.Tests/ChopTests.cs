@@ -265,10 +265,14 @@ public sealed class ChopTests
         var third = second.State.Move(3, FourPairsJQKA);
 
         Assert.Equal(new Chop(1, 0, Combo("2h"), 6), first.Chop);
-        Assert.Equal(new Chop(2, 1, Combo(ThreePairs345), 6), second.Chop);
-        Assert.Equal(new Chop(3, 2, Combo(FourNines), 10), third.Chop);
+        Assert.Equal(new Chop(2, 1, Combo(ThreePairs345), 6) { ChopsAChop = true }, second.Chop);
+        Assert.Equal(new Chop(3, 2, Combo(FourNines), 10) { ChopsAChop = true }, third.Chop);
         Assert.Equal(
-            [new Chop(1, 0, Combo("2h"), 6), new Chop(2, 1, Combo(ThreePairs345), 6), new Chop(3, 2, Combo(FourNines), 10)],
+            [
+                new Chop(1, 0, Combo("2h"), 6),
+                new Chop(2, 1, Combo(ThreePairs345), 6) { ChopsAChop = true },
+                new Chop(3, 2, Combo(FourNines), 10) { ChopsAChop = true },
+            ],
             third.State.Chops);
 
         // The trick ends, a new one is played: the list only grows.

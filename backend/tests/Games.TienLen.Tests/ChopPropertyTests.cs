@@ -20,7 +20,7 @@ public sealed class ChopPropertyTests
     private const int FourPairStraightPrice = 10;
 
     // What a set of cards is to the "Chặt hàng" paragraph.
-    private enum Reading
+    internal enum Reading
     {
         Nothing,
         SingleTwo,
@@ -79,6 +79,7 @@ public sealed class ChopPropertyTests
                     Assert.True(chop.ChopperSeat == seat && chop.ChoppedSeat == state.OnTableSeat, $"{context}: {chop}");
                     Assert.True(chop.Chopped.Cards == state.OnTable.Cards, $"{context}: {chop}");
                     Assert.True(chop.PriceInCards == SheetPrice(state.OnTable.Cards), $"{context}: {chop.Chopped.Cards} chopped at {chop.PriceInCards}");
+                    Assert.True(chop.ChopsAChop == tableIsAChop, $"{context}: {chop} - the play on the table was {(tableIsAChop ? string.Empty : "no ")}chop");
 
                     // What was chopped came out of the chopped seat's own thirteen cards, and the two seats differ.
                     Assert.True(chop.ChopperSeat != chop.ChoppedSeat && deal.Hands.Single(h => h.Seat == chop.ChoppedSeat).Hand.ContainsAll(chop.Chopped.Cards), context);
@@ -217,7 +218,7 @@ public sealed class ChopPropertyTests
     // "Ba Đôi Thông chặt được: một cây 2 hoặc Ba Đôi Thông nhỏ hơn. Tứ Quý chặt được: một cây 2, Đôi 2, Ba Đôi Thông hoặc
     // Tứ Quý nhỏ hơn. Tứ Đôi Thông chặt được: một cây 2, Đôi 2, Ba Đôi Thông, Tứ Quý, hoặc Tứ Đôi Thông nhỏ hơn."
     // "Nhỏ hơn" is by the highest card, rank then suit.
-    private static bool SheetSaysChop(CardSet play, CardSet table)
+    internal static bool SheetSaysChop(CardSet play, CardSet table)
     {
         var tableIsSmaller = table.Max(card => card.Order) < play.Max(card => card.Order);
         return (Read(play), Read(table)) switch
@@ -249,7 +250,7 @@ public sealed class ChopPropertyTests
     }
 
     // From the ranks alone: one two, two twos, four cards of one rank, or three or four pairs of ranks in a row below the two.
-    private static Reading Read(CardSet cards)
+    internal static Reading Read(CardSet cards)
     {
         int[] ranks = [.. cards.Select(card => card.Rank).Order()];
         if (ranks[^1] == Card.TwoRank)
@@ -288,7 +289,7 @@ public sealed class ChopPropertyTests
     // on a two or on a smaller bomb: a chop that ends the round); it leads something that can be chopped two times in
     // three when it holds any, and answers with a bomb four times in five when it can; otherwise it plays like the seats
     // of RoundPropertyTests.
-    private static Move Choose(RoundState state, Random random)
+    internal static Move Choose(RoundState state, Random random)
     {
         var plays = RandomRounds.LegalPlays(state);
         var hand = state.HandOf(state.TurnSeat!.Value);
@@ -318,7 +319,7 @@ public sealed class ChopPropertyTests
     // ranks in a row go as two pairs each to two seats - two four pair-straights of the same ranks, of which the one with
     // the higher card chops the other - and, half of those times, the four twos go to one seat: only four pair-straights
     // chop them.
-    private static Deal LoadedDeal(int[] seats, Random random)
+    internal static Deal LoadedDeal(int[] seats, Random random)
     {
         var hands = seats.ToDictionary(seat => seat, _ => new List<Card>());
         var loose = new List<Card>();

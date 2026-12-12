@@ -11,7 +11,8 @@ namespace Games.TienLen.LightBombs;
 /// when it never played a card ("cóng"); that same count once more when the winner went out on the 3♠ alone ("đút 3
 /// bích"); and a penalty for each two and each bomb it still holds ("thối"). A loser of an instant win pays
 /// <see cref="InstantWinCards"/> and nothing else. Chop money ("chặt nào tính chặt đó", owner decision 2026-10-10;
-/// docs/soat/p6/tien-chat.md §4.1) comes on top, seat to seat, every chop its own bill. The algorithm is the family's
+/// docs/soat/p6/tien-chat.md §4.1) comes on top, seat to seat, every chop its own bill paid to its chopper
+/// (<see cref="ChainedChopPayee.EachChopper"/>). The algorithm is the family's
 /// (<see cref="CardCountSettlement"/>); this is its numbers.
 /// </para>
 /// <para>
@@ -84,7 +85,7 @@ public static class LightBombsRules
 
     /// <summary>"Tại các ván khởi đầu": a table's opening round.</summary>
     public static TienLenRules OpeningRound { get; } =
-        new([InstantWinKind.FourThrees, InstantWinKind.ThreePairStraightWithThreeOfSpades], Prices);
+        new([InstantWinKind.FourThrees, InstantWinKind.ThreePairStraightWithThreeOfSpades], Prices, ChainedChopPayee.EachChopper);
 
     /// <summary>
     /// "Tại các ván khác": every other round. The sheet's order, except that six pair-straights come before five so that
@@ -99,5 +100,6 @@ public static class LightBombsRules
             InstantWinKind.DragonStraight,
             InstantWinKind.SameColor,
         ],
-        Prices);
+        Prices,
+        ChainedChopPayee.EachChopper);
 }

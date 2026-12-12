@@ -1,10 +1,10 @@
 namespace Games.TienLen;
 
 /// <summary>
-/// The hands that win at the deal ("Ăn trắng: Thắng ngay khi sau khi chia bài (không cần đánh)"), as the rule sheet
-/// lists them. The values are the client's <c>whR</c> codes, which pick its banner
-/// (TienLenFullScreenGameView.ts:1009). The client knows three codes the sheet does not list — 3 (two four-of-a-kinds),
-/// 6 (four pair-straights with 3♠), 11 (same-colour dragon straight): they have no rule here.
+/// The hands that win at the deal ("Ăn trắng: Thắng ngay khi sau khi chia bài (không cần đánh)"). The values are the
+/// clients' <c>whR</c> codes, which pick the banner: Sunwin's (TienLenFullScreenGameView.ts:1009), whose sheet lists eight
+/// of them, and the Hitclub/Go88 one's (TLDLConstant.ts:89-114, <c>RANK</c>), which names all eleven. Which kinds are in
+/// force, and in which order, is each variant's (<see cref="TienLenRules.InstantWins"/>).
 /// </summary>
 public enum InstantWinKind : byte
 {
@@ -14,11 +14,17 @@ public enum InstantWinKind : byte
     /// <summary>"Tứ quý heo": the four twos.</summary>
     FourTwos = 2,
 
+    /// <summary>"2 Tứ Quý" (TWO_OF_FOURS): all four cards of two ranks, the twos counting as a rank.</summary>
+    TwoFoursOfAKind = 3,
+
     /// <summary>"Sáu đôi bất kỳ": six pairs of any ranks; four cards of one rank are two pairs.</summary>
     SixPairs = 4,
 
     /// <summary>"Ba Đôi Thông có 3♠": pairs of threes, fours and fives, the 3♠ among them.</summary>
     ThreePairStraightWithThreeOfSpades = 5,
+
+    /// <summary>"4 Đôi Thông có 3 Bích" (FOUR_CONSECUTIVE_PAIRS_HAS_THREE_ACE): pairs of threes, fours, fives and sixes, the 3♠ among them.</summary>
+    FourPairStraightWithThreeOfSpades = 6,
 
     /// <summary>"Năm Đôi Thông": pairs of five consecutive ranks, never with twos.</summary>
     FivePairStraight = 7,
@@ -31,11 +37,17 @@ public enum InstantWinKind : byte
 
     /// <summary>"Sảnh rồng (Từ 3 đến A)": a card of every rank from the three to the ace.</summary>
     DragonStraight = 10,
+
+    /// <summary>
+    /// "Sảnh Rồng Đồng Hoa" (DONGHOA_DRAGON): a dragon straight of thirteen cards of one colour — "đồng hoa" read as
+    /// <see cref="SameColor"/> reads it, by colour (owner decision 2026-12-12).
+    /// </summary>
+    SameColorDragonStraight = 11,
 }
 
 /// <summary>
 /// Which hands win at the deal is DATA: a round is started with the list in force for it (<see cref="TienLenRules.InstantWins"/>),
-/// and each variant names its lists (LightBombs/LightBombsRules.cs). A list's order is its priority — it names a hand that
+/// and each variant names its lists (LightBombs/LightBombsRules.cs, HeavyBombs/HeavyBombsRules.cs). A list's order is its priority — it names a hand that
 /// fits several kinds, and it decides between two seats that both hold one (<see cref="Winner"/>).
 /// </summary>
 public static class InstantWins
@@ -43,6 +55,8 @@ public static class InstantWins
     private const int CardsPerPair = 2;
     private const int SixPairsCount = 6;
     private const int ThreePairRun = 3;
+    private const int FourPairRun = 4;
+    private const int FoursOfAKindOfTwo = 2;
     private const int FivePairRun = 5;
     private const int SixPairRun = 6;
 
@@ -58,13 +72,17 @@ public static class InstantWins
         {
             InstantWinKind.FourThrees => hand.ContainsAll(CardSet.AllOfRank(Card.LowestRank)),
             InstantWinKind.FourTwos => hand.ContainsAll(CardSet.AllOfRank(Card.TwoRank)),
+            InstantWinKind.TwoFoursOfAKind => FoursOfAKind(hand) >= FoursOfAKindOfTwo,
             InstantWinKind.SixPairs => Pairs(hand) >= SixPairsCount,
             InstantWinKind.ThreePairStraightWithThreeOfSpades =>
                 hand.Contains(Card.ThreeOfSpades) && LongestPairRun(hand, Card.LowestRank, Card.LowestRank + ThreePairRun - 1) == ThreePairRun,
+            InstantWinKind.FourPairStraightWithThreeOfSpades =>
+                hand.Contains(Card.ThreeOfSpades) && LongestPairRun(hand, Card.LowestRank, Card.LowestRank + FourPairRun - 1) == FourPairRun,
             InstantWinKind.FivePairStraight => LongestPairRun(hand, Card.LowestRank, Card.AceRank) >= FivePairRun,
             InstantWinKind.SixPairStraight => LongestPairRun(hand, Card.LowestRank, Card.AceRank) >= SixPairRun,
-            InstantWinKind.SameColor => hand.All(card => card.IsRed) || hand.All(card => !card.IsRed),
-            InstantWinKind.DragonStraight => Enumerable.Range(Card.LowestRank, Card.AceRank - Card.LowestRank + 1).All(rank => hand.CountOfRank(rank) > 0),
+            InstantWinKind.SameColor => IsOneColor(hand),
+            InstantWinKind.DragonStraight => IsDragonStraight(hand),
+            InstantWinKind.SameColorDragonStraight => IsDragonStraight(hand) && IsOneColor(hand),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown instant win."),
         };
     }
@@ -107,6 +125,23 @@ public static class InstantWins
         }
 
         return null;
+    }
+
+    private static bool IsOneColor(CardSet hand) => hand.All(card => card.IsRed) || hand.All(card => !card.IsRed);
+
+    private static bool IsDragonStraight(CardSet hand) =>
+        Enumerable.Range(Card.LowestRank, Card.AceRank - Card.LowestRank + 1).All(rank => hand.CountOfRank(rank) > 0);
+
+    // The ranks, the twos included, of which the hand holds all four cards.
+    private static int FoursOfAKind(CardSet hand)
+    {
+        var fours = 0;
+        for (var rank = Card.LowestRank; rank <= Card.TwoRank; rank++)
+        {
+            fours += hand.CountOfRank(rank) == Card.SuitCount ? 1 : 0;
+        }
+
+        return fours;
     }
 
     // Pairs that can be made at once: four cards of a rank are two.

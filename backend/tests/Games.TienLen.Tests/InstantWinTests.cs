@@ -35,20 +35,26 @@ public sealed class InstantWinTests
             LightBombsRules.OtherRounds.InstantWins);
     }
 
-    /// <summary>The values pick the client's banner: <c>whR</c> 1 … 10 at TienLenFullScreenGameView.ts:1009.</summary>
+    /// <summary>
+    /// The values pick the client's banner: <c>whR</c> 1 … 10 at Sunwin's TienLenFullScreenGameView.ts:1009, and 1 … 11 in
+    /// the Hitclub/Go88 client's <c>RANK</c> (subgames/tldl/scripts/T736/TLDLConstant.ts:89-114).
+    /// </summary>
     [Theory]
-    [InlineData(InstantWinKind.FourThrees, 1)]                          // gffx_tuquy3
-    [InlineData(InstantWinKind.FourTwos, 2)]                            // gffx_tuquy2
-    [InlineData(InstantWinKind.SixPairs, 4)]                            // gffx_6doi
-    [InlineData(InstantWinKind.ThreePairStraightWithThreeOfSpades, 5)]  // gffx_3doithong3bich
-    [InlineData(InstantWinKind.FivePairStraight, 7)]                    // gffx_5doithong
-    [InlineData(InstantWinKind.SixPairStraight, 8)]                     // gffx_6doithong
-    [InlineData(InstantWinKind.SameColor, 9)]                           // gffx_donghoa
-    [InlineData(InstantWinKind.DragonStraight, 10)]                     // gffx_sanhrong
+    [InlineData(InstantWinKind.FourThrees, 1)]                          // gffx_tuquy3 · FOUR_OF_THREE
+    [InlineData(InstantWinKind.FourTwos, 2)]                            // gffx_tuquy2 · FOUR_OF_TWO
+    [InlineData(InstantWinKind.TwoFoursOfAKind, 3)]                     // TWO_OF_FOURS
+    [InlineData(InstantWinKind.SixPairs, 4)]                            // gffx_6doi · SIX_PAIRS
+    [InlineData(InstantWinKind.ThreePairStraightWithThreeOfSpades, 5)]  // gffx_3doithong3bich · THREE_CONSECUTIVE_PAIRS_HAS_THREE_ACE
+    [InlineData(InstantWinKind.FourPairStraightWithThreeOfSpades, 6)]   // FOUR_CONSECUTIVE_PAIRS_HAS_THREE_ACE
+    [InlineData(InstantWinKind.FivePairStraight, 7)]                    // gffx_5doithong · FIVE_CONSECUTIVE_PAIRS
+    [InlineData(InstantWinKind.SixPairStraight, 8)]                     // gffx_6doithong · SIX_CONSECUTIVE_PAIRS
+    [InlineData(InstantWinKind.SameColor, 9)]                           // gffx_donghoa · DONG_HOA
+    [InlineData(InstantWinKind.DragonStraight, 10)]                     // gffx_sanhrong · DRAGON
+    [InlineData(InstantWinKind.SameColorDragonStraight, 11)]            // DONGHOA_DRAGON
     public void A_kind_is_the_clients_code_for_it(InstantWinKind kind, int clientCode)
     {
         Assert.Equal(clientCode, (int)kind);
-        Assert.Equal(8, Enum.GetValues<InstantWinKind>().Length);
+        Assert.Equal(11, Enum.GetValues<InstantWinKind>().Length);
     }
 
     /// <summary>"Tứ quý 3."</summary>
@@ -151,7 +157,7 @@ public sealed class InstantWinTests
     public void An_instant_win_is_judged_on_thirteen_cards_and_a_known_kind()
     {
         Assert.Throws<ArgumentException>(() => Holds("2s 2c 2d 2h", InstantWinKind.FourTwos));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Holds(Plain, (InstantWinKind)3));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Holds(Plain, (InstantWinKind)12));
     }
 
     [Fact]
