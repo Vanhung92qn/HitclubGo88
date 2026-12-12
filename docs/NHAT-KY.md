@@ -3,6 +3,25 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-12 — Lead: gộp và deploy B5 (V558) lên production
+
+- **Gộp:** ff `main` → `000ab319`.
+  - Lead soát phần đổi tiền tố khoá. Quyết toán/huỷ Baccarat và Xì Dách đổi trạng thái ván có điều kiện trong cùng giao dịch tiền, nên một
+    ván đã quyết toán dưới khoá cũ (`bc:`, `xd:`) không thể được trả lần nữa dưới khoá mới (`bac:`, `xidach:`), kể cả khi người lái đổi
+    host giữa chừng. Khoá lô cược Baccarat là `<instance>:<số>`, mới mỗi lần khởi động, nên không lệ thuộc tiền tố.
+  - Build solution `--no-incremental` 0/0; Architecture 83/83.
+  - pg-test: Slot 11, BigSlot 6, Cc30Slot 3, BaccaratCompaction 1, XiDachCompaction 1, BaccaratRoundStore 24, XiDachRoundStore 22,
+    LiveMigration 16. Tất cả xanh, skipped 0.
+- **Deploy:** chủ "Duyệt Deploy". `tools/vps.sh deploy --without-staging --without-ci` từ `main` sạch `000ab319`, 12:50 VN (ngoài khung
+  04:30–05:00 vì V558 lấy khoá COMPACT1). Exit 0, game-probe PASS 60 game, gamehost đổi blue → green, B4 giữ log admin/api/worker.
+- **Kiểm trên prod:**
+  - `/health/version` = `000ab319`. `__EFMigrationsHistory` mới nhất `20261211120000_CompactionBatchReach`.
+  - `ix_compaction_batch_kind_last` có trên `ledger.compaction_batch (reference_kind, last_round_id)`.
+  - Lượt quay slot (`sl:spin`, RK 15) vẫn ghi sau deploy (34 giao dịch trong 6 phút, có giao dịch sau lúc đổi host). Đối soát 10718 sạch.
+    13 game Live có kết quả trong 3 phút. Worker và gamehost: 0 dòng Error/Critical trong 5 phút đầu.
+  - Chưa thấy được trên prod: X2, slot cc30, ván Baccarat và Xì Dách CÓ TIỀN. Ba ngày qua không có giao dịch nào của chúng (chỉ có khách
+    ảo), nên `bac:settle:` / `xidach:settle:` sẽ chỉ hiện khi có người thật chơi.
+
 ## 2026-12-12 — Chống trùng sau khi P7b xoá khoá (B5): ba lỗ slot, hai cặp game chung khoá, bài gửi lại cho đủ 24 loại
 
 - **Việc:** B5 của kế hoạch nâng vận hành. Chủ duyệt kế hoạch, rồi chọn "Sửa cả hai trong B5" (12/12): vá ba lỗ trong cùng giao dịch,
