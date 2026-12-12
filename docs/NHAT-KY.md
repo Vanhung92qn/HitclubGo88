@@ -3,6 +3,41 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Cổng Hitclub + Go88: deploy lại hai cổng sau hai đợt Sunwin (V571, rồi So luật A) (nhánh `portal/hitgo-stack`)
+
+- **Việc:** theo quy ước "sau mỗi deploy Sunwin, deploy lại hai cổng", làn cổng deploy lại hitclub rồi go88 bằng
+  `bash tools/vps.sh portal <cổng> deploy`. Trước mỗi lần kiểm `flock -n ~/deploy-state/production.lock`.
+  1. Sau V571 (lead deploy `1e34358d`): hai cổng lên `c168b0b9`, tức V571 và profile cửa có `popupFAQRemoteConfig`.
+  2. Sau So luật A (lead deploy `b029e592`): hai cổng lên `b029e592`.
+- **Hiện vật đợt 1 (`c168b0b9`):**
+  - hitclub, khoá rỗi lúc 21:48:13Z:
+    - exit 0; portal-guard ok;
+    - migrator "Pending migrations: 1 [20261212201000_KimCuongAnyTwo]" ⇒ "280 migrations applied";
+    - api, worker, admin, gamehost, migrator chạy image `1e34358d` (thẻ theo nội dung, trùng Sunwin); gamehost đổi green → blue;
+    - game-probe "PASS hitclub: 61 game(s)", 2202 "closed by migration V571".
+  - go88, khoá rỗi lúc 21:51:26Z: như hitclub; gamehost đổi blue → green; "PASS go88: 61 game(s)".
+  - DB mỗi cổng, đọc bằng psql `platform_owner` như game-probe, chỉ đọc:
+    - `game.game_switch` 2202: `open = f`, `changed_by = migration V571`;
+    - `game.slot_pool` 2202: ba dòng, cược 100 / 1.000 / 10.000, seed 5.000 lần cược, 100 bp;
+    - tổng 61 công tắc.
+  - `/health/version` hai cổng = `1e34358d`. Năm tên miền (hitclub, go88, adminhitclub, admingo88, varder4.online) trả 200, ssl_verify 0.
+  - Profile lấy từ web: `/ahit`, `/ahitdemo`, `/8go88`, `/8go88demo` có `popupFAQRemoteConfig = {}`. Caddy của cửa không được tạo lại;
+    verify-revision so cấu hình đang chạy với Caddyfile đang mount và báo "ok".
+- **Hiện vật đợt 2 (`b029e592`):**
+  - hitclub, khoá rỗi lúc 22:20:27Z; go88, khoá rỗi lúc 22:22:13Z. Mỗi cổng:
+    - exit 0; portal-guard ok; "Pending migrations: 0", vẫn 280 migration;
+    - gamehost và admin chạy image `e2c0062b`; api và worker giữ `1e34358d`, không tạo lại. Thẻ trùng Sunwin;
+    - gamehost đổi màu: hitclub blue → green, go88 green → blue;
+    - game-probe "PASS <cổng>: 61 game(s)"; 2202 vẫn "closed by migration V571".
+  - Đọc lại DB mỗi cổng: 2202 `open = f`, 3 quỹ, 61 công tắc.
+  - `/health/version` vẫn `1e34358d`, vì nó báo revision của api, mà image api không đổi. Profile web vẫn có khoá. Năm tên miền trả 200.
+  - Probe của cả hai cổng không in dòng `game-status exited 4` nào, khác Sunwin ở đợt này (lead ghi ở mục dưới).
+- **Cạm bẫy:**
+  - Main tiến lên giữa hai cổng (`b40f3841`, chỉ docs). Chốt "HEAD = origin/main" của làn dừng lần chạy go88 trước khi gửi gì. Deploy lại
+    với chốt "HEAD = đúng commit lead dặn", để hai cổng cùng commit.
+  - `deploy/scripts/verify-revision.sh` (dòng in "ok"/"FAIL") ghi "deploy/caddy/Caddyfile" cả với cổng. Phép kiểm so với
+    `/etc/caddy/Caddyfile`, mà ở cổng là `deploy/portal`, nên kiểm đúng; chỉ chữ in ra sai. Không sửa.
+
 ## 2026-12-13 — Lead: gộp và deploy So luật A (Tiến Lên `StakeMultiples`, Sâm `FoursOnly`) lên production
 
 - **Gộp:** ff `b029e592` (nhánh `portal/rules-a`, 13 commit, không migration), push. Mã chạm Sunwin có hai phần:
