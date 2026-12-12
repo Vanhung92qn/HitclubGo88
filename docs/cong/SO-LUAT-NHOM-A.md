@@ -353,8 +353,11 @@ Ghi để lead cổng chia việc. Làn này không đụng GameHost, Api, sổ 
 - **Phỏm 8** (§17):
   - **Khung ăn 853**: client đời B đọc `fP.m`, gán thẳng làm số dư của ghế ăn (`PhomController.ts:911`, `:923`), và `fP.lm`, hiện
     ở ghế bị ăn (`:913`, `:981`). Khung Sunwin chỉ có `fP.uid`, `fP.puid`, `fP.mX` (`Platform.Protocol/Phom/PhomFrames.cs:125-144`), vì
-    tiền ăn chỉ ghi lúc quyết toán (giữ theo ván). Thiếu `fP.m` thì client gán `undefined` cho số dư ghế ăn. Làn Phương ngữ chọn giá
-    trị, vd. `m` = số dư đang hiện cộng `mX`, `lm` = −`mX` [SUY].
+    tiền ăn chỉ ghi lúc quyết toán (giữ theo ván). Thiếu `fP.m` thì client gán `undefined` cho số dư ghế ăn.
+    - `fP.m` chỉ được là số dư thật trên sổ. Số này không đổi giữa ván: Phỏm không có bút toán nào giữa ván, tiền ăn trả trong một
+      quyết toán cuối ván ([`../HOP-DONG-PHOM.md`](../HOP-DONG-PHOM.md) §9). Không gửi số "dự tính" dựng trong RAM (CLAUDE.md quy tắc
+      12). `fP.lm` chỉ là số hiện trên đầu ghế bị ăn, không chạm số dư [SUY].
+    - Muốn số dư đổi ngay lúc ăn như bản gốc thì cần một plan đường tiền riêng, chủ duyệt (lead cổng, 2026-12-13).
   - **Tự báo ù**: client gửi 858 không cần người bấm, khi khung bốc, khung ăn hay khung nối lại có `sMs` từ 9 lá (`:287-289`,
     `:864`, `:967`), và 2 s sau khi chia nếu có `cfl` (`:541-545`). Luật Sunwin đã nhận 858 đúng các lúc đó
     ([`../HOP-DONG-PHOM.md`](../HOP-DONG-PHOM.md) §8.4). `sMs` phải là các lá trong phỏm của cách ù mỗi khi ù được, và không bao giờ
