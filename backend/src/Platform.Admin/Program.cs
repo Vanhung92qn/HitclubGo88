@@ -1,5 +1,6 @@
 using Platform.Admin;
 using Platform.Infrastructure.Hosting;
+using Platform.Infrastructure.Persistence;
 
 if (HealthProbe.IsRequested(args))
 {
@@ -17,6 +18,17 @@ var app = builder.Build();
 // One-off setup before the server starts: create the first admin and print its otpauth:// URI, then exit.
 if (AdminBootstrap.IsRequested(args))
 {
+    // Before it writes, as the host checks before it starts (PortalGuard): the database must be this portal's.
+    try
+    {
+        await app.Services.GetRequiredService<PortalGuard>().CheckAsync(CancellationToken.None);
+    }
+    catch (PortalRefusedException refused)
+    {
+        await Console.Error.WriteLineAsync($"Refusing the database, so no admin was created: {refused.Reason}");
+        return PortalStamp.RefusedExitCode;
+    }
+
     return await AdminBootstrap.RunAsync(app.Services, args);
 }
 

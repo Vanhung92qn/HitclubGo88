@@ -283,6 +283,7 @@ internal sealed class RoomHost : WebApplicationFactory<Program>
         });
         builder.ConfigureServices(services =>
         {
+            services.AddSingleton<Platform.Infrastructure.Hosting.IPortalStampReader>(new OriginalPortalStamp());
             services.AddSingleton<IIdentityService>(Identity);
             services.AddSingleton<Platform.Infrastructure.Identity.IPlayerRestrictionStore>(Restrictions);
             services.AddSingleton<ILedgerAccounts>(Ledger);

@@ -161,6 +161,21 @@ lần deploy tự tính và đặt** (`tools/service_tags.py`). Không thêm và
 - `tools/vps.sh`: bước tự kiểm cuối (`curl https://varder4.online/health/version`) và url mặc định của các lệnh `e2e*`. Không đổi thì bước
   kiểm báo sai.
 
+### Cổng của stack (`Platform__Portal`)
+- `deploy/compose.yml` ghi cổng MỘT lần ở đầu tệp: `x-portal: &portal "sunwin"`. Các dịch vụ app (khối cấu hình chung) và migrator cùng
+  đọc nó qua `Platform__Portal`. Không đặt thì là `sunwin`. Bước 1.2 của `docs/cong/KE-HOACH-HITCLUB-GO88.md` chuyển dòng này vào lớp
+  riêng của từng cổng.
+- Database mang dấu cổng (bảng `platform.portal`, V570). Migration V570 đóng dấu ngay trong giao dịch tạo bảng, bằng cổng của migrator.
+  Database có từ trước khi có cổng là của `sunwin`. Dấu không sửa, không xoá, không truncate được, kể cả bằng vai chủ.
+- Tiến trình mang cổng khác dấu thì dừng trước khi ghi gì. Dòng lỗi bắt đầu bằng `Refusing the database`:
+  - migrator: trước khi migrate, mã thoát 78;
+  - mỗi host (api, gamehost, worker, admin): không khởi động (log Critical). Docker khởi động lại thì nó lại từ chối. Database chưa lên
+    thì host chờ tối đa 30 giây rồi mới dừng;
+  - mỗi lệnh worker (`docker exec … Platform.Worker.dll <lệnh>`), lệnh tạo admin đầu tiên, lệnh `seed` của LoadGen: trước khi chạy, mã
+    thoát 78. Không đọc được dấu (database không trả lời) cũng là từ chối.
+- Database mới mà lần migrate đầu dừng trước V570: chỉ migrator `sunwin` nhận nó. Cổng khác thì xoá database đó (chưa có gì) rồi chạy
+  lại.
+
 ---
 
 ## 4. Deploy

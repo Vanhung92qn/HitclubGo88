@@ -7,6 +7,7 @@ using Platform.Infrastructure.Lobby;
 using Platform.Infrastructure.Maintenance;
 using Platform.Infrastructure.MoneyAdjustments;
 using Platform.Infrastructure.Outbox;
+using Platform.Infrastructure.Persistence;
 using Platform.Infrastructure.Reconciliation;
 using Platform.Infrastructure.Retention;
 using Platform.Infrastructure.Tables;
@@ -85,6 +86,13 @@ switch (ask.Kind)
     case HostAskKind.HealthCheck:
         return await HealthProbe.RunAsync();
     case HostAskKind.Command:
+        // A command makes its own pool, outside the host and its guard: the database must be this portal's first (PortalStamp).
+        if (await PortalStamp.RefusalForCommandAsync(new ConfigurationBuilder().AddEnvironmentVariables().Build(), CancellationToken.None) is { } refusal)
+        {
+            await Console.Error.WriteLineAsync($"Refusing the database, so {ask.Word} did not run: {refusal}");
+            return PortalStamp.RefusedExitCode;
+        }
+
         return await commands[ask.Word!](args);
     case HostAskKind.UnknownCommand:
         // Never the host: that is a second worker in this container, beside the one that serves (HostArguments).

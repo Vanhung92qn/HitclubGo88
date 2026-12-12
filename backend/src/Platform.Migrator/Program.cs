@@ -14,6 +14,17 @@ using Platform.Infrastructure.Persistence;
 // under a plain `compose up` it keeps the dependent services from starting.
 var builder = Host.CreateApplicationBuilder(args);
 builder.AddPlatformLogging();
+
+// The portal this migrator migrates for (Platform:Portal; unset, sunwin — docs/cong/README.md §1). Parsed NOW: a name that is no name
+// stops it before it opens a connection. Every session of its pool names it, so that the migration creating the database's stamp (V570)
+// stamps it in the same transaction (PortalStamp.ForMigrator); and the database must be this portal's before anything is migrated.
+var portal = Portal.From(builder.Configuration);
+var ownerConnectionKey = $"ConnectionStrings:{DatabaseServiceCollectionExtensions.ConnectionStringName}";
+if (builder.Configuration[ownerConnectionKey] is { } ownerConnection)
+{
+    builder.Configuration[ownerConnectionKey] = PortalStamp.ForMigrator(ownerConnection, portal);
+}
+
 builder.Services.AddPlatformDatabase(builder.Configuration);
 
 // The runtime role is created by a migration WITHOUT a password; set it here so no secret lives in a migration.
@@ -38,9 +49,29 @@ var liveMonitorRolePassword = builder.Configuration["Database:LiveMonitorRolePas
 using var host = builder.Build();
 var logger = host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Platform.Migrator");
 
+var ownerDataSource = host.Services.GetRequiredService<NpgsqlDataSource>();
+
 await using (var scope = host.Services.CreateAsyncScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<PlatformDbContext>();
+
+    // Another portal's database is refused before a single migration runs on it (PortalStamp).
+    var history = (await db.Database.GetAppliedMigrationsAsync()).ToList();
+    string? refusal;
+    try
+    {
+        refusal = await PortalStamp.RefusalBeforeMigratingAsync(ownerDataSource, portal, history, CancellationToken.None);
+    }
+    catch (PortalRefusedException refused)
+    {
+        refusal = refused.Reason;
+    }
+
+    if (refusal is not null)
+    {
+        MigratorLog.Refused(logger, refusal);
+        return PortalStamp.RefusedExitCode;
+    }
 
     var pending = (await db.Database.GetPendingMigrationsAsync()).ToList();
     MigratorLog.Pending(logger, pending.Count, pending);
@@ -52,7 +83,15 @@ await using (var scope = host.Services.CreateAsyncScope())
     MigratorLog.Done(logger, applied.Count, applied.Count > 0 ? applied[^1] : "(none)");
 }
 
-var ownerDataSource = host.Services.GetRequiredService<NpgsqlDataSource>();
+// Read back once migrated: the hosts of this version refuse a database whose stamp is not their portal's (PortalGuard).
+if (PortalStamp.RefusalOf(portal, await PortalStamp.ReadAsync(ownerDataSource, CancellationToken.None)) is { } stampRefusal)
+{
+    MigratorLog.Refused(logger, stampRefusal);
+    return PortalStamp.RefusedExitCode;
+}
+
+MigratorLog.Stamp(logger, portal.Name);
+
 await RuntimeRolePassword.SetAsync(ownerDataSource, appRolePassword, CancellationToken.None);
 await RuntimeRolePassword.SetBackofficeAppAsync(ownerDataSource, backofficeRolePassword, CancellationToken.None);
 await RuntimeRolePassword.SetLiveMonitorReaderAsync(ownerDataSource, liveMonitorRolePassword, CancellationToken.None);
@@ -73,4 +112,10 @@ internal static partial class MigratorLog
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The live monitor's read-only role: password {How}")]
     public static partial void LiveMonitorReader(ILogger logger, string how);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The database is the portal {Portal}'s, as this migrator is")]
+    public static partial void Stamp(ILogger logger, string portal);
+
+    [LoggerMessage(Level = LogLevel.Critical, Message = "Refusing the database: {Reason}")]
+    public static partial void Refused(ILogger logger, string reason);
 }

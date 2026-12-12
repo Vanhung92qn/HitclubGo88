@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using Platform.Core.Identity;
 using Platform.Infrastructure.Hosting;
 using Platform.Infrastructure.Identity;
+using Platform.Infrastructure.Persistence;
 
 namespace Platform.LoadGen;
 
@@ -110,6 +111,17 @@ internal static class LoadGenerator
         builder.Logging.SetMinimumLevel(LogLevel.Warning);
         builder.Services.AddPlatformIdentity(builder.Configuration);
         using var host = builder.Build();
+
+        // The host is never started, so its guard would not run: the database must be this portal's before a player is written.
+        try
+        {
+            await host.Services.GetRequiredService<PortalGuard>().CheckAsync(cancellationToken);
+        }
+        catch (PortalRefusedException refused)
+        {
+            await Console.Error.WriteLineAsync($"Refusing the database, so no player was seeded: {refused.Reason}");
+            return PortalStamp.RefusedExitCode;
+        }
 
         var seeded = await new Seeder(host.Services.GetRequiredService<IIdentityService>()).SeedAsync(players, concurrency, cancellationToken);
         await PlayerCredentials.WriteAsync(output, seeded, cancellationToken);

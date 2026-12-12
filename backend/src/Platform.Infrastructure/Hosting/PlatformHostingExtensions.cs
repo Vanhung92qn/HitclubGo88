@@ -59,13 +59,20 @@ public static class PlatformHostingExtensions
         return app;
     }
 
-    /// <summary>Logging, clock, business calendar, database and health checks for a long-running host.</summary>
+    /// <summary>Logging, clock, business calendar, portal, database and health checks for a long-running host.</summary>
     public static IHostApplicationBuilder AddPlatformDefaults(this IHostApplicationBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
 
         builder.AddPlatformLogging();
         builder.Services.AddSingleton(TimeProvider.System);
+
+        // Parsed NOW: a portal's name that is no name stops the host before it opens a connection. The guard then checks the
+        // database is this portal's before the host starts anything (PortalGuard, docs/cong/README.md §1).
+        builder.Services.AddSingleton(Portal.From(builder.Configuration));
+        builder.Services.AddSingleton<IPortalStampReader, DatabasePortalStampReader>();
+        builder.Services.AddSingleton<PortalGuard>();
+        builder.Services.AddHostedService(services => services.GetRequiredService<PortalGuard>());
 
         // Resolved NOW, not lazily: a host without time zone data must die at startup,
         // not compute a wrong business day at the first daily reset.

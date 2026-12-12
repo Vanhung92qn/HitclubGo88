@@ -23,6 +23,74 @@ Mục mới nhất ở trên cùng.
   - lịch đêm vẫn bật, không tác vụ nào dừng: nén 21:30 UTC, dọn 22:15 UTC.
   - chưa đăng nhập: `GET /api/admin/audit` và `GET /api/admin/background-tasks` đều 401.
 
+## 2026-12-12 — Cổng Hitclub + Go88, bước 1.1: dấu cổng trong database, chốt lúc khởi động (nhánh `portal/hitgo-backend`)
+
+- **Việc:** bước 1.1 của `docs/cong/KE-HOACH-HITCLUB-GO88.md` (chủ duyệt plan ngày 12/12: chung VPS, Hitclub và Go88 song song,
+  backend trước). Mỗi database mang tên cổng của nó. Tiến trình của cổng khác thì dừng trước khi ghi gì.
+- **Thiết kế:**
+  - `Portal`: đọc `Platform:Portal` (biến môi trường `Platform__Portal`). Tên là chữ thường rồi chữ thường hoặc số, 2–32 ký tự.
+    Không đặt thì là `sunwin`. Tên sai thì tiến trình dừng trước khi mở kết nối.
+  - V570 tạo `platform.portal` (một dòng) và đóng dấu NGAY trong giao dịch tạo bảng, nên không có lúc nào bảng có mà chưa có dấu.
+    - Tên lấy từ tham số phiên `platform.portal`, migrator gắn vào mọi phiên của bể (`PortalStamp.ForMigrator`, `-c platform.portal=…`).
+      Không có tham số thì là `sunwin`, vì database có từ trước khi có cổng là của Sunwin.
+    - Trigger chặn UPDATE, DELETE, TRUNCATE, kể cả vai chủ.
+    - Chỉ `platform_app` và `backoffice_app` đọc được. PUBLIC và vai đọc của live monitor không đọc được.
+  - Migrator, trước khi migrate:
+    - database rỗng thì nhận, V570 đóng dấu bằng cổng của nó;
+    - lịch sử thiếu V570: database có từ trước khi có cổng, chỉ migrator `sunwin` nhận;
+    - đã qua V570: dấu quyết. Dấu rỗng thì mọi cổng từ chối.
+    - Migrate xong đọc lại dấu. Từ chối thì mã thoát 78 (sysexits EX_CONFIG; không lệnh worker nào dùng số này cho việc khác).
+  - Host (api, gamehost, worker, admin): `PortalGuard` chạy ở `StartingAsync`, tức trước mọi hosted service, kể cả Kestrel.
+    - Database chưa lên thì thử lại mỗi giây, tối đa 30 giây.
+    - Từ chối thì host không khởi động, log Critical `Refusing the database, so this process stops: …`.
+  - Lệnh worker, lệnh tạo admin đầu tiên, lệnh `seed` của LoadGen: kiểm trước khi chạy, mã thoát 78.
+    - Không đọc được dấu (database không trả lời) cũng là từ chối (luật 16), in một dòng, không đổ vỡ.
+    - Không có chuỗi kết nối thì để lệnh tự báo, vì không có database nào để nhầm.
+  - `deploy/compose.yml` ghi cổng MỘT lần (`x-portal: &portal "sunwin"`), đưa vào khối biến môi trường chung của app và vào migrator.
+    `.env` production không đổi. Bước 1.2 chuyển dòng này vào lớp riêng của từng cổng.
+- **Tệp chính:**
+  - `backend/src/Platform.Infrastructure/Hosting/Portal.cs`, `PortalGuard.cs`; `Persistence/PortalStamp.cs`;
+    `Persistence/Sql/V570_database_portal.sql` và migration `20261212200000_DatabasePortal`.
+  - Nối vào: `PlatformHostingExtensions.AddPlatformDefaults`, `Platform.Migrator/Program.cs`, `Platform.Worker/Program.cs`,
+    `Platform.Admin/Program.cs`, `Platform.LoadGen/LoadGenerator.cs`.
+  - Test: `PortalStampTests`, `PortalGuardTests` (Ledger.Tests), `PortalGuardHostTests` (GameHost.Tests). Các host test không có
+    database thay bộ đọc dấu bằng `OriginalPortalStamp`. `LiveMigrationTests` thêm V570 vào các danh sách migration.
+  - Tài liệu: `docs/HUONG-DAN-DEPLOY.md` mục "Cổng của stack", `docs/THUAT-NGU.md` (dòng `PortalStamp` / `PortalGuard`), plan §3.4.
+- **Cạm bẫy:**
+  - Bản đầu đóng dấu SAU khi migrate. Khe hở: migrator chết giữa V570 và bước đóng dấu thì migrator cổng khác đóng dấu được database
+    của Sunwin. Sửa: V570 tự đóng dấu từ tham số phiên, trong cùng giao dịch.
+  - Bài host đầu tiên đòi "hơn 300 bảng", nhưng template có 293 bảng. Đổi thành đòi có dòng `platform.portal` và `ledger.account`
+    có dòng: chứng minh phép chụp đã thấy dữ liệu (CLAUDE.md §4).
+  - `has_*_privilege` nối chuỗi in `t`/`f`, không phải `true`/`false`: ép `::text`.
+  - Host test dùng đồng hồ giả: nếu lần đọc dấu gặp lỗi tạm, lần chờ 1 giây trên đồng hồ giả không bao giờ hết. Host không database
+    đã thay bộ đọc, host trên database thật đọc được ngay, nên không gặp.
+  - `compaction-drill.sh` khôi phục một bản dump production rồi chạy lệnh worker: bản dump trước V570 giờ bị từ chối (78). Không sửa,
+    vì chủ đã chốt không sao lưu.
+  - Lớp `SocketGatewayTests` (hơn 200 bài, mỗi bài một host trên database) chạy quá 25 phút, như nhật ký cũ đã ghi. Không chạy trọn lớp.
+- **Kiểm** (PostgreSQL 18 riêng cho test, `127.0.0.1:55432`):
+  - build cả `Platform.slnx` bằng `--no-incremental`, sau mọi đột biến: 0 cảnh báo, 0 lỗi;
+  - Ledger: `PortalStampTests` + `PortalGuardTests` + `LiveMigrationTests` + `LiveMonitorReaderTests` 50/50;
+  - GameHost: `PortalGuardHostTests` 1/1. Mẫu 8 lớp (thêm `SocketProtocolTests`, `Rooms.RoomTileTests`,
+    `Tables.TableHostSocketTests`, `House.HouseRoomRoutingTests`, `XocDiaClassicGatewayTests`, `BlackjackGatewayTests`,
+    `Tables.TableHostOnPostgresTests`): 343/344.
+    - Bài đỏ là `TableHostOnPostgresTests.A_colour_switch_…`, và nó ĐỎ SẴN trên máy này: trên gốc `6dbe61b7` (chưa có bước
+      này) đỏ 2/2, bỏ đăng ký guard cũng đỏ, cùng một lỗi. Lúc host cũ dừng, đồng hồ giả của test tiến 500 ms sau mỗi
+      `Task.Delay(5)` thật, nên phần thời gian của các bên drain (60 s trên đồng hồ đó) hết sau vài giây thật. Một driver
+      dùng hết phần đó, các driver sau log `gave up at its token with none of the share of the stop`.
+    - `nhat-ky/2026-10.md` đã liệt kê bài này trong nhóm "đẩy đồng hồ giả theo nhịp thời gian thật". Không sửa ở làn này.
+  - Api 94/94, Architecture 83/83, Identity (`LobbyEndpointContractTests`, `BackofficeSchemaTests`) 142/142, Admin
+    (`AdminDaysEndpointTests`, host admin trên database bằng `backoffice_app`) 3/3;
+  - `python -B tools/doc_refs.py`: OK; tệp mới LF, không BOM (đọc nhị phân).
+- **Đột biến:** mỗi phép đỏ đúng chỗ, khôi phục (ghi tệp mới, mtime mới) rồi build `--no-incremental` thì xanh lại:
+  - bỏ hai trigger của V570 ⇒ bài "ghi một lần" đỏ (UPDATE không lỗi); bài dấu rỗng cũng đỏ vì nó tắt chính trigger đó;
+  - V570 bỏ qua tham số phiên ⇒ bài đóng dấu đỏ (`sunwin` thay vì `hitclub`);
+  - bỏ quyền đọc của `backoffice_app` ⇒ bài vai trò đỏ;
+  - bỏ luật "database trước khi có cổng chỉ của sunwin" ⇒ bài database cũ đỏ;
+  - bỏ bắt lỗi kết nối ở lệnh worker ⇒ bài lệnh đỏ (ném `NpgsqlException` thay vì một dòng từ chối);
+  - bỏ dòng đăng ký `PortalGuard` làm hosted service ⇒ `PortalGuardHostTests` đỏ: host cổng `hitclub` khởi động bình thường
+    (`Assert.ThrowsAny`: không có ngoại lệ).
+- **Chưa có test riêng:** phần nối trong `Program.cs` của migrator, worker, admin, LoadGen. Các mảnh nó gọi đều có test.
+
 ## 2026-12-12 — Cổng Hitclub + Go88, bước 0.5: hợp đồng khởi động, đăng nhập, sảnh đời B (nhánh `portal/hitgo-backend`)
 
 - **Việc:** viết `docs/cong/go88/HOP-DONG-DANG-NHAP.md`: cấu hình khởi động (profile), đăng nhập REST, socket card, sảnh, các socket

@@ -193,8 +193,8 @@ Quyết ở 1.3, sau khi đọc kỹ chỗ dây Sunwin dính vào khung.
 - **Dự án compose theo cổng.** `deploy/compose.yml` đang ghim `name: platform` [ĐO], nên phải tham số hoá: tên dự án, volume, mạng,
   cổng nghe, Caddy. Kịch bản triển khai nhận `--portal`.
 - **Chốt "đúng cổng"** (luật 16 — hỏng thì đóng):
-  - database mang dấu cổng, ghi một lần lúc migrate đầu tiên;
-  - mọi tiến trình đọc `PORTAL` từ `.env`; khác dấu thì dừng, không ghi gì.
+  - database mang dấu cổng, ghi một lần trong migration tạo dấu (V570);
+  - mọi tiến trình đọc `Platform__Portal` (compose ghi một lần, `x-portal`); khác dấu thì dừng, không ghi gì.
 - **Live qua relay** (`../THIET-KE-NGUON-LIVE-CHUNG.md`):
   - mỗi cổng mới là một server nhận, có khoá riêng;
   - không mở thêm một luồng feed thứ hai tới nhà cung cấp.
@@ -326,7 +326,7 @@ Hiện vật: mỗi cái một bảng giống/khác, dẫn `file:dòng` ở cả
 ### Pha 1 — Hạ tầng cổng (chưa có game)
 
 **1.1 Khái niệm `Portal`**, dấu cổng trong database, chốt khởi động.
-- Hiện vật: test trên PostgreSQL thật — tiến trình mang `PORTAL` khác dấu thì dừng, `COUNT(*)` các bảng không đổi.
+- Hiện vật: test trên PostgreSQL thật — tiến trình mang `Platform__Portal` khác dấu thì dừng, `COUNT(*)` các bảng không đổi.
 - Đột biến: bỏ chốt ⇒ test đỏ.
 
 **1.2 Stack theo cổng**: compose tham số hoá, `tools/vps.sh … --portal`, cửa trước theo tên miền (mục 3.5).

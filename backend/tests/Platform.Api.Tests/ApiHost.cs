@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using Platform.Api.ClientConfig;
 using Platform.Infrastructure.Hosting;
 
@@ -21,6 +22,7 @@ internal static class ApiHost
         {
             web.UseSetting("ConnectionStrings:Platform", "Host=unused.invalid;Database=unused;Username=unused");
             web.UseSetting("Identity:SignupGrant", "10000000");
+            web.ConfigureServices(services => services.AddSingleton<IPortalStampReader>(new OriginalPortalStamp()));
             if (publicOrigin is not null)
             {
                 web.UseSetting(PublicOrigin.ConfigurationKey, publicOrigin);

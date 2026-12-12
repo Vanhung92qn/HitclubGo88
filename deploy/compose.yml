@@ -10,6 +10,12 @@
 # load.sh — with the tags from tags.sh: they keep the colour state and never recreate the colour that serves.
 name: platform
 
+# The portal this stack serves (docs/cong/README.md §1): every process refuses a database stamped with another portal — the migrator
+# before it migrates, each host before it starts, each worker command before it runs (PortalGuard, PortalStamp, V570). Written ONCE, for
+# the app's processes (app-env) and the migrator, which stamps a new database with it. Unset it is sunwin; step 1.2 of
+# docs/cong/KE-HOACH-HITCLUB-GO88.md moves it into each portal's own layer.
+x-portal: &portal "sunwin"
+
 x-app: &app
   restart: unless-stopped
   networks: [backend]
@@ -27,6 +33,7 @@ x-app: &app
     # DOMAIN.COM in the lobby ticker's lines (News & Mail lane, "Notify"). It must equal the Caddy site address and the CSP
     # connect-src host (Platform.Architecture.Tests checks all three, and that this line is the only one).
     Platform__PublicOrigin: "https://varder4.online"
+    Platform__Portal: *portal
     # Coins every new player receives at sign-up (owner's decision F1, lab phase: virtual coins only).
     Identity__SignupGrant: "10000000"
     # Private sandbox (2026-10-11): public sign-up is closed. Accounts are provisioned by the worker's create-account
@@ -375,6 +382,8 @@ services:
     environment:
       # The migrator alone uses the owner role; it also sets the runtime role passwords.
       ConnectionStrings__Platform: "Host=postgres;Database=platform;Username=platform_owner;Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set};GSS Encryption Mode=Disable"
+      # The portal it migrates for: it refuses another portal's database, and stamps a new one with it (x-portal, above).
+      Platform__Portal: *portal
       Database__AppRolePassword: "${PLATFORM_APP_PASSWORD:?PLATFORM_APP_PASSWORD is not set}"
       # The admin host's login role (backoffice_app, V030). Set every run from the same .env value the admin connects with.
       Database__BackofficeRolePassword: "${PLATFORM_BACKOFFICE_PASSWORD:?PLATFORM_BACKOFFICE_PASSWORD is not set}"

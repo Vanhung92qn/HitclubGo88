@@ -3852,6 +3852,7 @@ public sealed partial class SocketProtocolTests
             });
             builder.ConfigureServices(services =>
             {
+                services.AddSingleton<Platform.Infrastructure.Hosting.IPortalStampReader>(new OriginalPortalStamp());
                 services.AddSingleton<IIdentityService>(Identity);
                 services.AddSingleton<Platform.Infrastructure.Identity.IPlayerRestrictionStore>(Restrictions);
                 services.AddSingleton<ILedgerAccounts>(Ledger);
