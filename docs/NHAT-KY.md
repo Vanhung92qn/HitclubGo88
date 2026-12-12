@@ -23,6 +23,23 @@ Mục mới nhất ở trên cùng.
   - lịch đêm vẫn bật, không tác vụ nào dừng: nén 21:30 UTC, dọn 22:15 UTC.
   - chưa đăng nhập: `GET /api/admin/audit` và `GET /api/admin/background-tasks` đều 401.
 
+## 2026-12-12 — Cổng Hitclub + Go88, bước 0.2 (phần đọc mã): khoá profile bắt buộc, appConfig (nhánh `portal/hitgo-backend`)
+
+- **Việc:** phần đọc mã của bước 0.2. Hiện vật của 0.2 (tệp cấu hình của ta, client đọc trong trình duyệt cô lập mạng) còn chờ câu 8
+  của plan. Kết quả ghi vào `docs/cong/go88/HOP-DONG-DANG-NHAP.md` mục 1.1, 1.3, 1.4 và câu hỏi mở 3.
+- **Phát hiện:**
+  - `loadServerConfig` (GCM:740-1309) đọc 177 khoá cấp một; thiếu một khoá cấp một thì client giữ mặc định. Bắt buộc: `pay.urls` (đã
+    biết) và, khi profile có `server_vg`, cả `server_vg.card_game` lẫn `server_vg.mini_game` (GCM:809-812 đọc `.uri` không chặn).
+  - Client nối `?key=` (hoặc `&key=`, `&keyp=`) + `Date.now()` vào URL profile (PS:118-127) ⇒ đường phục vụ profile bỏ qua chuỗi truy vấn.
+  - `cfWeb` tự tắt ở `localhost` và `127.0.0.1` (GCM:808) ⇒ e2e ở `localhost` không bao giờ gửi ô `d`.
+  - `splitCf` (GCM:743-753) cho profile tự sửa theo hệ máy; profile của ta không có khoá này.
+  - appConfig: `XOCypher.decode_config` không tồn tại (`T255/XOCypher.js` chỉ có `decode`) ⇒ tệp mã hoá làm framework nhúng đứng.
+    Trang có `window.dataConfigM` thì client lấy nguyên JSON đó (LCA:43-48): một cách tránh tệp mã hoá, ghi vào câu hỏi mở 3.
+- **Cách làm:** một script dùng một lần (scratchpad, không vào repo) đếm khoá và tìm lần đọc sâu không có phép kiểm; script chỉ quét
+  GCM:740-1309, tránh dòng muối `sign` (GCM:1410-1411). Các khoá đường đăng nhập đọc tay. Chuỗi dài trong LCA được che khi in.
+- **Bí mật:** khoá giải của `IS_DECODE` (LCA:18, 21) và DSN Sentry (LCA:148, 155) chỉ ghi vị trí.
+- **Kiểm:** `python -B tools/doc_refs.py` OK.
+
 ## 2026-12-12 — Cổng Hitclub + Go88, bước 1.1: dấu cổng trong database, chốt lúc khởi động (nhánh `portal/hitgo-backend`)
 
 - **Việc:** bước 1.1 của `docs/cong/KE-HOACH-HITCLUB-GO88.md` (chủ duyệt plan ngày 12/12: chung VPS, Hitclub và Go88 song song,

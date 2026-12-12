@@ -53,9 +53,11 @@ Client có HAI cấu hình độc lập [AGENT]:
 | 1 | chỉ trình duyệt | `_profileUrl` (= `GameConfigManager.profileUrl`) |
 | 2 | — | tệp văn bản trên GitHub của chủ cũ (PS:81-87) |
 
-- `configName` là đoạn cuối của `profileUrl`. Go88: `"8go88"`, `enviromentName` `"go88"`; Hitclub: `"ahit"` / `"hit"` (GCM:90-92) [AGENT].
+- `configName` là đoạn cuối của `profileUrl`. Go88: `"8go88"`, `enviromentName` `"go88"` (GCM:90-91); Hitclub: `"ahit"` / `"hit"`
+  (GCM:91-92) [TỰ ĐỌC].
   ⇒ Trên trang thật, profile nằm ở **`https://<tên miền>/8go88`** (Hitclub `/ahit`), cùng origin với trang.
-- Lấy dạng nhị phân (`arraybuffer`, timeout 30 s, GHM:378-404) [AGENT]; client nối `?key=<Date.now()>` để phá cache [AGENT].
+- Lấy bằng GET dạng nhị phân (`arraybuffer`, timeout 30 s, GHM:378-404) [TỰ ĐỌC]. Client nối `?key=<Date.now()>` để phá cache; URL đã có
+  `?` thì `&key=`, đã có `?key=` thì `&keyp=` (PS:118-127) [TỰ ĐỌC] ⇒ đường phục vụ profile bỏ qua chuỗi truy vấn.
 - Thành công ⇒ client lưu URL vào `<env>_pro5_url` và lần sau thử nó TRƯỚC tiên (PS:228 [TỰ ĐỌC]).
 - Hết các lần ⇒ popup "Không tải được dữ liệu, vui lòng thử lại sau" (PS:97-99 [TỰ ĐỌC]).
 - Lần 2 lấy tệp trên GitHub của chủ cũ [SUY: nên vá client bỏ lần này — việc của bên client, câu 9 của plan].
@@ -77,8 +79,16 @@ Client có HAI cấu hình độc lập [AGENT]:
 
 ### 1.3 Khoá client đọc
 
-Toàn bộ profile còn được giữ thô ở `_serverConfig` (GCM:754) và đọc qua `getConfig` / `getConfigByPath` (GCM:442-447) [AGENT]. Thiếu khoá
-nào thì client giữ mặc định của lớp — **trừ `pay`** (mục 2.5).
+Toàn bộ profile còn được giữ thô ở `_serverConfig` (GCM:754) và đọc qua `getConfig` / `getConfigByPath` (GCM:442-447) [TỰ ĐỌC].
+
+`loadServerConfig` (GCM:740-1309) đọc 177 khoá cấp một (bước 0.2 đếm bằng script). Thiếu một khoá cấp một thì client giữ mặc định của
+lớp: mọi lần đọc sâu đều đứng sau phép kiểm `null`/`undefined` của khoá cha. Script tìm ra điều đó; các khoá đường đăng nhập đã đọc tay:
+`user` GCM:769, `app_info` 786, `server_vg` 808, `pay` 870 [TỰ ĐỌC]. **Bắt buộc**, thiếu thì client ném TypeError:
+- `pay` và `pay.urls` (mục 2.5): thiếu `pay` thì ném lúc đăng nhập; có `pay` mà thiếu `urls` thì ném ở `parsePaymentUrl` (GCM:871, PD:115).
+- có `server_vg` thì phải có cả `server_vg.card_game` và `server_vg.mini_game`: GCM:809-812 đọc thẳng `.uri` của cả hai; phép `if (M)` ở
+  817 đứng sau lần đọc đó nên không chặn [TỰ ĐỌC].
+
+`splitCf` (GCM:743-753) cho profile tự sửa chính nó theo hệ máy khớp điều kiện; profile của ta không có khoá này [TỰ ĐỌC].
 
 | Khoá | Dòng | Dùng | Nguồn |
 |---|---|---|---|
@@ -88,19 +98,19 @@ nào thì client giữ mặc định của lớp — **trừ `pay`** (mục 2.5)
 | `user.logout_url` | GCM:775 | POST khi bị đăng xuất | [TỰ ĐỌC] |
 | `user.collect_url` | GCM:775-785 | POST một lần lúc nạp profile (localStorage `localCallZya23`) và một lần lúc đăng nhập (`localCallZya`, LS:630-636) — dấu vết của nhà vận hành cũ | [TỰ ĐỌC] |
 | `user.register_url`, `login_wurl`, `verify_wr`, `auth_changepw_url`, `fb_login_url`, `update_info_url`, `isEnableCaptchaForApp` | GCM:770-786 | đăng ký, rút tiền, đổi mật khẩu… (`isEnableCaptchaForApp`: chuỗi độ dài lẻ ⇒ `false`) | [TỰ ĐỌC] |
-| `server_vg.card_game.uri`, `.isSubProtocol`, `.isNeedVerifyTokenFirst`, `.isSkipVerifyWhenLogin` | GCM:812-821 | socket card (mục 3) | [AGENT] |
-| `server_vg.mini_game.uri`, `.isSubProtocol` | GCM:811, 826-828 | socket mini (`HOP-DONG-TAI-XIU.md` mục 1) | [TỰ ĐỌC trong tệp đó] |
+| `server_vg.card_game.uri`, `.isSubProtocol`, `.isNeedVerifyTokenFirst`, `.isSkipVerifyWhenLogin` | GCM:809-821 | socket card (mục 3) | [TỰ ĐỌC] |
+| `server_vg.mini_game.uri`, `.isSubProtocol` | GCM:810-811, 826-828 | socket mini (`HOP-DONG-TAI-XIU.md` mục 1) | [TỰ ĐỌC] |
 | `pay` có `pay.urls` | GCM:870-893; PD:65-140 | `pay.urls.postSafeLoad` gọi ngay khi đăng nhập | [TỰ ĐỌC] |
-| `app_info.app_id` | GCM:786-787 | ô `app_id` của thân đăng nhập | [AGENT] |
+| `app_info.app_id` | GCM:786-787 | ô `app_id` của thân đăng nhập | [TỰ ĐỌC] dòng đọc khoá; dùng ở thân: [AGENT] |
 | `app_info.brandCode` + `app_info.env` | `T607/RMCAppInfoConfig.ts:11-14` | `bid` của cmd 20 (mục 4.1) | [AGENT] |
 | `jackpot_url` | GCM:894-899 | GET một lần lúc nạp profile | [TỰ ĐỌC] |
 | `top_user_url`, `inbox.*`, `quest.count`, `logDeviceURL` | GCM:754, 921 | mục 4 | [AGENT] |
 | `gameStatusConfig.{urlAPIMaintenance, lsBaoTri, lsCommingSoon, lsHot, lsNew}` | GCM:769 | bảo trì từng game (mục 4.5) | [AGENT] |
 | `configLivestream.*`, `lodeConfig.*`, `kenoSocket`, `numbergame.*` | GCM:921-1239 | socket riêng (mục 5) | [AGENT] |
 | `reCaptchaInfo.{siteK, actLogin}`, `isEnableRecaptcha` | GCM:921; `T024/ReCaptchaManager2.ts:19-31` | reCAPTCHA (mục 2.1) | [AGENT] |
-| `cfWeb.{isEnabled, isEnabledForLogin}` | GCM:808 | thêm ô `d` (wasm) vào thân đăng nhập | [AGENT] |
+| `cfWeb.{isEnabled, isEnabledForLogin}` | GCM:808 | thêm ô `d` (wasm) vào thân đăng nhập. Client tự tắt trên app native và trên `localhost`, `127.0.0.1` (GCM:808 [TỰ ĐỌC]) ⇒ e2e chạy ở `localhost` không bao giờ gửi `d` | [AGENT] |
 | `fgIDConfig.pathInternals` | FGM:15 | header `X-FG-ID` | [AGENT] |
-| `broadcast` | GCM:764-766 | chữ chạy mặc định, tách theo `\n` | [AGENT] |
+| `broadcast` | GCM:764-766 | chữ chạy mặc định, tách theo `\n` | [TỰ ĐỌC] |
 
 Khoá chỉ phục vụ giao diện hay nội dung (đọc trong GCM:743-1309) [AGENT]: `versionInfo`, `wccGames`, `misc`, `publicLobbyConfig`,
 `popup1111`, `banks`, `newBrand`, `bannerInfo`, `comingsoon`, `remoteconfig`, `naprutData`, `downloadapp`, `listMaintenance`,
@@ -110,15 +120,30 @@ Khoá chỉ phục vụ giao diện hay nội dung (đọc trong GCM:743-1309) [
 **Profile của ta quyết dấu vết bên thứ ba** [SUY từ các dòng [TỰ ĐỌC] trên]: client chỉ POST `collect_url`, chỉ GET `jackpot_url` /
 `logDeviceURL` khi khoá có giá trị ⇒ bỏ khoá khỏi profile là đủ, không phải vá client. `firebaseConfig` cũng thế [AGENT].
 
-### 1.4 appConfig / `config-enc-v2.json` — ngoài đường đăng nhập [AGENT]
+### 1.4 appConfig / `config-enc-v2.json` — ngoài đường đăng nhập
 
-- LCA chạy ở lần `require` đầu. Bản ship đặt `REMOTE_CONFIG_URL_FULL` là tệp raw GitHub của chủ cũ (`T583/appConfig.js:19`), nên trên
-  trang thật nhánh FULL thắng và `/config-enc-v2.json` KHÔNG được tải (LCA:34-41).
-- Chỉ khi FULL rỗng: GET `(globalDomainSupport || location.origin) + "/config-enc-v2.json"` (LCA:43-62).
-- Thân không phải JSON hợp lệ ⇒ client gọi `XOCypher.decode_config`, hàm này **không tồn tại** ⇒ TypeError, cờ `IS_FINISHED_REMOTE`
-  không bao giờ bật, các framework chờ cờ đó đứng (LCA:100-113).
+Bước 0.2 đã tự đọc LCA (183 dòng) và `T583/appConfig.js:18-20` [TỰ ĐỌC], trừ hai dòng ghi [AGENT].
+- LCA chạy ở lần `require` đầu [AGENT]. Bản ship đặt `IS_DECODE: true`, `REMOTE_CONFIG_URL: "/config-enc-v2.json"`, và
+  `REMOTE_CONFIG_URL_FULL` là một tệp trên `raw.githubusercontent.com` của chủ cũ (`T583/appConfig.js:18-20`).
+- Nhánh tải (LCA:32-99):
+  - trình duyệt, host khác `localhost`, có FULL ⇒ GET FULL (LCA:34-41). Trên trang thật nhánh này thắng: `/config-enc-v2.json` KHÔNG
+    được tải;
+  - trình duyệt, host khác `localhost`, FULL rỗng ⇒ trang có `window.dataConfigM` thì lấy nguyên nó, không tải gì (LCA:43-48); không
+    có thì GET `(globalDomainSupport || location.origin) + REMOTE_CONFIG_URL` kèm `t=<buildTime>` (LCA:49-62);
+  - host `localhost`, hoặc app native không FULL ⇒ dùng `appConfig` đóng gói (`appConfig-debug` khi localStorage `enviroment` chứa
+    `test`), xong ngay (LCA:64-89);
+  - app native có FULL ⇒ GET FULL (LCA:90-98).
+- Trả lời (LCA:100-113): JSON hợp lệ thì dùng. Không phải JSON ⇒ `d` gọi `XOCypher.decode_config` (LCA:129), mà `T255/XOCypher.js` chỉ có
+  `decode` (dòng 11) ⇒ TypeError ngay trong callback của XHR ⇒ cờ `IS_FINISHED_REMOTE` không bao giờ bật, nhánh lỗi `p` cũng không chạy;
+  các framework chờ cờ đó đứng.
+- Lỗi tải ⇒ `p` (LCA:114-127): lấy localStorage `appConfigLocalStore`, không có thì `appConfig` đóng gói, rồi bật cờ. [SUY] CSP chỉ cho
+  cùng origin sẽ chặn GET FULL ⇒ client rơi vào `p` ⇒ framework nhúng chạy với URL đóng gói của chủ cũ.
+- `IS_DECODE` bật ⇒ giá trị `API_URL`, `SOCKET_URL`, `IPMaster*` được giải bằng một khoá cố định trong mã (LCA:12-27; khoá ở LCA:18, 21 —
+  chỉ ghi vị trí).
+- `setUpSentry` (LCA:141-159, gọi từ `T241/globalNetworkV3.js:43`) chỉ làm gì khi trang có biến `Sentry`; không tệp nào trong
+  `build-templates/` nhắc tới Sentry.
 - Khoá đọc: `SOCKET_URL`, `API_URL` (framework nhúng V3), `URL_TOKEN`, `USER_TOKEN` (tên khoá localStorage chứa `token`), `URL_CODE`,
-  `LOBBY_SCENE_NAME`, `LOGIN_IFRAME`.
+  `LOBBY_SCENE_NAME`, `LOGIN_IFRAME` [AGENT].
 
 ⇒ Đăng nhập và sảnh không cần tệp này. Game nhúng (Ktek) cần — ngoài phạm vi bước 0.5.
 
@@ -372,7 +397,8 @@ Danh sách game nằm sẵn trong client; server chỉ bật/tắt:
 2. Profile thật chứa khoá nào, giá trị gì: không xác minh được nếu không giải mã (bị cấm). Danh sách ở mục 1.3 dựng từ mã. Đề nghị: backend
    tự soạn profile tối thiểu theo mục 1.3, chạy client thật để bổ sung.
 3. `config-enc-v2.json`: nhánh FULL trỏ GitHub của chủ cũ; tệp mã hoá thì `decode_config` không tồn tại. Đội client xử lý thế nào (chỉ
-   ảnh hưởng game nhúng)?
+   ảnh hưởng game nhúng)? Một cách không cần tệp mã hoá: client để FULL rỗng, trang của ta đặt `window.dataConfigM` bằng JSON thường
+   (LCA:43-48, mục 1.4).
 4. Wasm gán `dkm` (ô `csrf`) và `getSignedInUser` (ô `d`) làm gì: chưa đọc được `main.wasm`. Đề nghị profile để `cfWeb` tắt; backend
    không đòi `csrf`.
 5. USER_INFO phải đẩy ngay sau `[1, true]` — kết luận từ grep; xác nhận bằng client thật.
