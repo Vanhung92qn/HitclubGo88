@@ -21,29 +21,84 @@ Hitclub khác ở mục 7 (profile `/ahit`). Comment trong `T256/loadConfigAsync
 
 Bí mật của chủ cũ (passphrase profile, site key reCAPTCHA, token Google Search Console) chỉ ghi vị trí, không chép giá trị.
 
-## Mốc 1 — chạy trên tên miền của ta tới màn đăng nhập (2026-12-12, `portal/hitclub-m1` = `e62ccff6c`)
+## Mốc 1 — chạy trên tên miền của ta tới màn đăng nhập (2026-12-13, bản build `d647d3f42`)
 
-**Trạng thái: mã xong, CHƯA BUILD, CHƯA KIỂM TRÊN TRÌNH DUYỆT.** Build sau Go88, cùng quy trình. Cột
-"Kiểm" ghi phép kiểm tĩnh **đã làm**; phép kiểm trình duyệt **sẽ làm** giống hệt Go88 (cột "Kiểm" của Go88, đổi `/8go88` thành `/ahit`).
+**Trạng thái: ĐÃ BUILD, ĐÃ KIỂM TRÊN TRÌNH DUYỆT (máy làn, dưới đúng CSP cổng), ĐÃ GIAO lead cổng; CHƯA PHÁT HÀNH.**
+- Commit giao: `d647d3f42d4958626add653a1917cd357e6da731` trên `portal/hitclub-m1`. Lần build không dời meta nào, nên cây của
+  commit này đúng là cây editor đã build (khác Go88, không cần commit xoá meta sau build).
+- Bảng băm `build/sha256.txt` (12 323 tệp): `e74f4d35a2f4fdd6d72e54da1450812595d654afb790eae81aa40c9e0521283c`. Lệnh, chạy trong
+  `build/web-mobile`: `find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum -b > ../sha256.txt && sha256sum ../sha256.txt`.
+- Bản này có vá 11 ⇒ nút OK đăng nhập không mang lỗi `fb2` của bản Go88 `41bdc9a86`.
+- Cột "Kiểm" ghi phép kiểm tĩnh, kết quả Preview, và kết quả trình duyệt trên bản build. Chi tiết ở mục "Kết quả build và trình duyệt".
+- Nhịp làm từ nay (chủ chốt 13/12): sửa, thử cục bộ bằng Preview của editor, gom nhiều vá rồi mới build một lần.
 
 | # | Commit | Tệp | Thay đổi | Lý do | Kiểm |
 |---|---|---|---|---|---|
 | 1 | `ffec19c21` | `assets/scripts/T672/`: `CallSec`, `CallSec2`, `CallSec3`, `CheckSecurity`, `HandleError`, `HandleError2`, `HandleError3`, `SecFuncs`, `SecFuncs2`, `SecFuncs3`, `SecRequest`, `SecRequest2`, `SecRequest3`; `T673/`: `EnumDefination`, `EventHandlerV2`, `GDataUtils`, `HandleErrorV2`, `RequestSecV2`, `RequestSecV2Interval` (tệp `.ts`) | Như Go88 #1; tệp đã vá chép từ Go88, chỉ đổi đường dẫn nhật ký | Như Go88 #1. 17/19 tệp gốc trùng từng byte với Go88. `CheckSecurity` (dòng 16) và `RequestSecV2Interval` (dòng 36) chỉ khác mảng đã mã hoá; không giải. Gắn vào cùng 12 tệp như Go88; khác đường: `resources/NapRut/PopupNap`, `PopupRut` (Go88 `resources/TX/…`) | Tĩnh, đã làm: không `.meta` nào đổi. Đếm theo uuid (cả dạng nén) ra đúng 12 tệp gắn, có đối chứng dương. Không có import hay tra chuỗi từ ngoài họ T672/T673 |
 | 2 | `a15279d92` | `T583/appConfig.js`, `appConfig-debug.js`; `T256/loadConfigAsync.js:33`; `T287/loadModuleConfigAsync.ts:26`; vỏ: mới `app-config.json`, xoá `config-enc-v2.json`; `packages/giu-vo-goc/vo-goc.json` | Như Go88 #2. Gốc hai bên trùng từng byte; sáu tệp kết quả trùng từng byte bản đã vá của Go88 | Như Go88 #2 | Tĩnh, đã làm: `cmp` sáu tệp với Go88 `fe4bbfc2d`: trùng |
-| 3 | `ecfcce38d` | `T024/FirebaseAnalytics.ts:23-31` (`init`); xoá `assets/Ext/firebase2.js` + `.meta`; `T606/GameConfigManager.ts:758-759` (gốc 759-766); `T592/LoadingScene.ts:637-638` (gốc 637-643); `T592/LoadingSceneWebcc.ts:287-288` (gốc 287-293); `T024/ReCaptchaManager2.ts:20-22` | Như Go88 #3. Khối POST `collect_url` của GCM thay bằng comment; tên biến rút gọn khác Go88 (`C`, `E`) nên vá Go88 không áp nguyên được | Như Go88 #3. `isTrackingIOS = true` (dòng 12) chỉ dùng cho Firebase iOS, không chạy trên web | Tĩnh, đã làm: uuid `firebase2.js` (trùng uuid Go88) có 0 tham chiếu; cùng phép đếm thấy uuid `CallSec` ở 2 tệp (đối chứng dương). Chỉ `FirebaseAnalytics.ts` đọc `firebase`. Biến của ba khối đã bỏ: 0 tên chưa khai báo (TS 2304; phép này có đột biến ở Go88). Biên dịch TS 0 lỗi |
+| 3 | `ecfcce38d` | `T024/FirebaseAnalytics.ts:23-31` (`init`); xoá `assets/Ext/firebase2.js` + `.meta`; `T606/GameConfigManager.ts:758-759` (gốc 759-766); `T592/LoadingScene.ts:637-638` (gốc 637-643); `T592/LoadingSceneWebcc.ts:287-288` (gốc 287-293); `T024/ReCaptchaManager2.ts:20-22` | Như Go88 #3. Khối POST `collect_url` của GCM thay bằng comment; tên biến rút gọn khác Go88 (`C`, `E`) nên vá Go88 không áp nguyên được | Như Go88 #3. `isTrackingIOS = true` (dòng 12) chỉ dùng cho Firebase iOS, không chạy trên web | Tĩnh, đã làm: uuid `firebase2.js` (trùng uuid Go88) có 0 tham chiếu; cùng phép đếm thấy uuid `CallSec` ở 2 tệp (đối chứng dương). Chỉ `FirebaseAnalytics.ts` đọc `firebase`. Biến của ba khối đã bỏ: 0 tên chưa khai báo (TS 2304; phép này có đột biến ở Go88). Biên dịch TS 0 lỗi. 🔴 **Vá này có lỗi**: `firebase2.js` là thư viện mạng `fb2`, không phải SDK Firebase; phép quét chỉ tìm `firebase` nên bỏ sót. Sửa ở vá 11, trước lần build đầu ⇒ bản build Hitclub không mang lỗi này |
 | 3b | `b6b4ca947` | `T606/GameConfigObject.ts:8-12` (gốc 8-10); `T606/GameConfigManager.ts:386-388` (gốc 386), `:531-533` (gốc 529) | `urlAPIGetAllGames`, `urlAPIEditFavorite`, `urlAPITrackingGame`, `urlSocketLiveGames`, `loginURL`, `registerURL` mặc định thành `""`, như Go88 | Riêng Hitclub ([`README.md`](README.md) mục 6): mặc định là host staging của chủ cũ. Profile ghi đè khi có khoá (`user.login_url`, `user.register_url`, `configLivestream.urlSocketLiveGames`, `favoriteGameConfig.*`); thiếu khoá thì client gọi bên thứ ba | Tĩnh, đã làm: biên dịch TS 0 lỗi; hai tệp không còn `stgame.win`, `sgame.tv` |
 | 3c | `c05daabee` | `T606/GameConfigManager.ts:222-224` (gốc 222-223), `:259-260` (gốc 258), `:347-348` (gốc 345) | `numberGameApi`, `numberGameSocket`, `urlLode`, `urlQRCode` mặc định thành `""`, như Go88 | Riêng Hitclub: host bên thứ ba. `T645/NumberGameController.ts:298-299` và `T590/LodeRequestHander.ts:37` lấy giá trị này vô điều kiện ⇒ thiếu khoá profile thì mặc định quyết host. `urlQRCode` không ai đọc | Tĩnh, đã làm: biên dịch TS 0 lỗi; tập host trong mã bằng Go88, trừ hai mục ở "Ghi nhận" (lệnh đo ở cuối tệp) |
 | 4 | `1c4a666dc` | `T024/ProfilerService.ts`: cùng dòng với Go88 #4 (`:18`, `:48-76`, `:148-167`, `:168-174`; gốc cũng cùng dòng); `T606/GameConfigManager.ts:91-92` `profileUrl` `"/ahit"` (gốc 91: URL của chủ cũ, đoạn cuối `ahit`) | Như Go88 #4: profile luôn là `GET location.origin + "/ahit"`; lớp phủ demo `/ahitdemo` | Như Go88 #4 | Tĩnh, đã làm: dựng bằng hợp nhất ba chiều (gốc Go88 → Go88 đã vá, áp lên gốc Hitclub); che chuỗi thì giống hệt bản Go88 đã vá, trừ đường dẫn nhật ký. Không còn `githubusercontent`, `readConfig`, `MIDIService`, `.ref`. Ba hàm bỏ đi không được tệp nào khác gọi. Biên dịch TS 0 lỗi |
 | 5 | `6817e71e3` | `build-templates/web-mobile/index.html`. Gốc: 8 canonical, 9 `google-site-verification`, 62-63 script (comment), 64-65 CDN, 66-67 reCAPTCHA, 72-92 khối có `onClick` (comment), 93 `oncontextmenu`, 112-115 khối "mạng yếu" (comment), 133 howler (comment), 136 `wasm_exec.js`, 138-226 script nội tuyến. Mới: `lib/boot.js`, `lib/boot-start.js`, `lib/polyfill.min.js`, `lib/swipe-up.js` + 2 tệp giấy phép. Xoá `wasm/` | Như Go88 #5, sửa trên `index.html` của Hitclub (khác Go88). `boot.js` không có `canvas.ontouchstart`: gốc Hitclub để nó trong comment. Tiêu đề, chữ, ảnh giữ nguyên | Như Go88 #5. Thêm: thẻ `google-site-verification` cho chủ cũ nhận tên miền của ta trong Google Search Console. `wasm/` trùng từng byte Go88; `dkm` vẫn được đọc ở `T619/PopupDangNhap.ts:439` | Tĩnh, đã làm: 0 `<script>` nội tuyến, 0 `\son[a-z]+=`; 8 thẻ script, cùng thứ tự Go88; mọi `src`/`href` cùng origin. `node --check` 4 tệp `lib/` đạt. 0 CR, 0 BOM |
 | 6 | `5715afd5b` | `T606/GameHTTPManager.ts:307-324` (`onXHRBinaryReady`; gốc 307-314) | Như Go88 #6; vá Go88 áp nguyên | Như Go88 #6 | Tĩnh, đã làm: biên dịch TS 0 lỗi. Như Go88, `getHTTPBinary` có đúng hai chỗ gọi (`ProfilerService.ts:78`, `:152`) và `onXHRBinaryReady` chỉ được gọi ở GHM:393 |
+| 7 | `bba0a25d4` | 21 tệp `.meta` mồ côi dưới `assets/`, xoá trọn chuỗi một lần. 11 meta tệp: `Sprites/_14`, `Sprites/_20`, `Sticker/stickerSet1.png_frames`, `stickerSet2.png_frames`, `c6-resources/avarta.png_frames`, `c6-resources/avatars/102/avatar.png_frames`, `103/avatar.png_frames`, `c6-resources/c6-aztec/spine/ui/ui.png_frames`, `ui2.png_frames`, `ui3.png_frames`, `c6-resources/c6-aztec/textures/ui/hud_static.png_frames`. Rồi 10 meta thư mục theo tầng: `Sticker`, `avatars/102`, `103`, `spine/ui`, `textures/ui`; `c6-resources/avatars`, `c6-aztec/spine`, `c6-aztec/textures`; `c6-resources/c6-aztec`; `c6-resources` | Như Go88 #7, nhưng làm trước lần mở editor đầu tiên. Hitclub không có `MergeBrand` | Như Go88 #7. Ở Go88, editor dời thêm một tầng mỗi lần mở; Hitclub xoá cả chuỗi để mọi lần mở và build đều thấy cây sạch | Bộ quét theo git (lặp tới điểm dừng) dự đoán đúng chuỗi này từ `e62ccff6c`; trên `bba0a25d4` ra 0 vòng. Phiên GUI (nhập library, Preview) có 0 dòng "Backup unused meta file", và sau phiên cây git chỉ bẩn đúng ô `start-scene` (đổi tạm cho Preview) |
 | 8 | `bf58dc6b9` | `T256/loadConfigAsync.js:133-134, 141-142` (gốc 148, 155; từ vá 9 là 136-137, 144-145); `T287/loadModuleConfigAsync.ts:11-12, 16-17` (gốc 11, 15) | Như Go88 #8: 4 ô `dsn` thành `""` | Như Go88 #8. Gốc hai tệp trùng từng byte Go88 (mục 2) ⇒ cùng DSN, cùng dòng | Tĩnh, đã làm: biên dịch TS 0 lỗi, `node --check` đạt; `sentry.io` có 0 lần trong `assets/*.ts`, `*.js` |
 | 9 | `c1a8636df` | `T256/loadConfigAsync.js:85-96` (`var u`; gốc 100-108) | Như Go88 #9 | Như Go88 #9: hồi quy của vá 2 (Preview Go88 bắt được). Tệp gốc trùng Go88 ⇒ cùng lỗi | Tĩnh, đã làm: `cmp` hai tệp `T256`, `T287` với Go88 `af0f616d7`: trùng, trừ đường dẫn nhật ký trong comment |
-| 10 | `e62ccff6c` | `T607/RMCLocalizeConfig.ts:3-6` | Như Go88 #10: `urlCSV` mặc định `""` | Như Go88 #10. Ở Hitclub, `LocalizeManager.fetchRemoteLanguageData` được gọi lúc khởi động ở `LoadingScene.ts:826` | Tĩnh, đã làm: `web.hit.club` có 0 lần trong `assets/*.ts`, `*.js` (ở `a2227eca9` có 1 lần, chính ở tệp này) |
+| 10 | `e62ccff6c` | `T607/RMCLocalizeConfig.ts:3-6` | Như Go88 #10: `urlCSV` mặc định `""` | Như Go88 #10. Ở Hitclub, `LocalizeManager.fetchRemoteLanguageData` được gọi lúc khởi động ở `LoadingScene.ts:826` | Tĩnh, đã làm: `web.hit.club` có 0 lần trong `assets/*.ts`, `*.js` (ở `a2227eca9` có 1 lần, chính ở tệp này). Preview: 0 yêu cầu tới `web.hit.club`, `hitclub.fun`, `sgame` |
+| 11 | `d647d3f42` | `T619/PopupDangNhap.ts:482-483`, `:704-707`; `T606/GameHTTPManager.ts:178-179`; `T714/TaGameHTTPManager.ts:186-187`; `T606/GameConfigManager.ts:1305-1306`, `:1346-1349` (`unlockVLogFromGesture`) | Ba chỗ `fb2.getXMLHttpRequest()` thành `cc.loader.getXMLHttpRequest()`. Lệnh đăng nhập giữ hai điều `fb2` từng làm: `Content-Type: application/json` ([`../go88/HOP-DONG-DANG-NHAP.md`](../go88/HOP-DONG-DANG-NHAP.md) mục 2.1) và quá hạn 5 s. Khối `firebaseConfig.saConfig` và `unlockVLogFromGesture` kiểm `typeof fb2` trước khi dùng | **Sửa lỗi của vá 3**: `firebase2.js` là thư viện mạng `fb2` của chủ cũ, không phải SDK Firebase (mục "Lỗi của vá 3" của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md); Hitclub cùng mã). Thiếu vá này, nút OK đăng nhập ném `fb2 is not defined`. Lead cổng duyệt 13/12: vá trước lần build đầu. Hitclub có thêm `unlockVLogFromGesture`, chỉ gọi từ cử chỉ của tài khoản `TESTER` (`T609/PopupSetting.ts:121-133`) | Tĩnh, đã làm: biên dịch TS 4 tệp 0 lỗi, không CR, không BOM. `git grep -w fb2`: mọi chỗ dùng còn lại đều có kiểm `typeof fb2`. Preview (`/ahit`, `window.dkm = ""` thay `lib/boot.js:6`, vì Preview không nạp vỏ): bấm OK ⇒ đúng một `POST /api/user/login` cùng host, thân 274 byte, `Content-Type: application/json`, quá hạn 5000 ms, 404; không `ReferenceError`; nút OK bật lại. Gọi thử `sendPostHttpRequestUseFb` (đường của `LoyaltyService:92`, `RutNganH:281`): có session thì gửi `X-TOKEN` và `Content-Type: application/json`; 404 ⇒ hàm lỗi chạy, 0 lỗi trang. Bản build (có vỏ, không cần `dkm` giả): như Preview, ở cả `127.0.0.1` và IP LAN; URL đăng nhập theo origin của trang |
+
+### Kết quả build và trình duyệt (bản build `d647d3f42`, 2026-12-13)
+
+Build bằng dòng lệnh, Cocos Creator 2.4.15 chính hãng: `platform=web-mobile;debug=false;md5Cache=true`, 02:11:47–03:46:15, exit 0.
+Trước build: không editor nào đang chạy, cây sạch, `temp/` đã xoá; khoá `editor-build` của văn phòng chung do làn giữ suốt phiên GUI và build.
+Kiểm sau build (bộ kiểm của làn, như Go88):
+- `builtin-extensions`: thư mục `2.*` không có tệp nào, không có extension cấm; trước và sau build như nhau. `~/.CocosCreator/packages` chỉ có `im-plugin`.
+- Nhật ký editor: 1 037 dòng; "Generating html" đúng 1 lần; 0 dòng `error` ngoài hai dòng đã biết, 0 dòng `failed` ngoài dòng máy chủ đăng nhập đã biết. Đã nạp 58 gói, gồm `im-plugin`, `build-heap`, `giu-vo-goc`.
+- 0 dòng "Backup unused meta file"; HEAD không đổi; cây vẫn sạch sau build (vá 7 đã xoá trọn chuỗi meta).
+- Đầu ra 12 323 tệp, 0 dấu `RB_INIT` / `rbInitialization` / `RB1003`.
+  - `index.html`: không script nội tuyến, không thuộc tính `on*`; 8 `script src` đều có tệp.
+  - Mỗi tệp khởi động băm có đúng một bản, không còn tên chưa băm. `app-config.json` ở gốc, không băm tên.
+  - Không có `config-enc-v2.json`, không wasm, không có tệp profile `ahit` (cổng phục vụ profile; chuỗi `"/ahit"` của vá 4 vẫn ở bundle main).
+- So bảng băm với bản build tham chiếu b24k (`sha256_b24k.txt` của đội dịch ngược):
+  - 12 311 tệp trùng; khác: `index.html`.
+  - Chỉ ở bản ta (11): `app-config.json`, config/index của bundle main, 6 tệp `lib/*`, `main`, `settings`.
+  - Chỉ ở b24k (8): config/index bundle main, `config-enc-v2.json`, `main.*.js`, `src/assets/Ext/firebase2.*.js`, `settings.*.js`, `wasm/main.wasm`, `wasm/wasm_exec.js`.
+  - Engine (`cocos2d-js-min.46407.js`) trùng từng byte với b24k (Go88 khác b24d ở một module, xem mục cùng tên của Go88).
+  - Mọi bundle con trùng từng byte: các vá chỉ chạm script của bundle main.
+
+Trình duyệt (Chrome qua CDP). Máy chủ tĩnh của làn phục vụ `build/web-mobile` với đúng CSP, `nosniff` và Referrer-Policy của
+`deploy/portal/Caddyfile:33`. Profile `/ahit` là bản cục bộ cùng khoá với profile tạm của cổng.
+- 3 lượt ≥ 65 s, hai ở `127.0.0.1` và một ở IP LAN, mỗi lượt một ngữ cảnh trình duyệt mới. Kết quả: scene `Login`, có bốn nút
+  (Đăng ký, Đăng nhập, Tải app, Hỗ trợ); 0 vi phạm CSP, 0 lỗi trang, 0 promise bị từ chối, 0 WebSocket.
+- 193/193 tài nguyên cùng origin. Nhật ký máy chủ chỉ thấy host của trang. `app-config.json` và `/ahit` trả 200; `dkm` là chuỗi (vỏ đã nạp).
+- `Sentry`, `firebase`, `grecaptcha`, `fb2` đều không có.
+- Yêu cầu không 200: `POST /api/user/auth` 404 (backend chưa có), `POST /api/user/login` 404 (lượt bấm OK).
+- Console: chỉ có `SKIPPED Trying to set empty mapping` (client tự ghi khi profile không có khoá `mapping`, như Go88) và hai dòng 404 trên.
+- Nút ĐĂNG NHẬP mở popup; điền tài khoản thử rồi bấm OK, ở cả `127.0.0.1` và IP LAN:
+  - đúng một `POST <origin>/api/user/login`, thân 274 byte, `Content-Type: application/json`, quá hạn 5000 ms, 404;
+  - không ném lỗi, 0 lỗi trang; nút OK bật lại.
 
 ### Thư viện chép vào vỏ
 
 `lib/polyfill.min.js`, `lib/swipe-up.js` và hai tệp giấy phép trùng từng byte bản của Go88: nguồn, `integrity`, `sha256` ở bảng
 [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md) mục "Thư viện chép vào vỏ" (đã đo lại `sha256` trên bản Hitclub: khớp).
+
+### Vỏ Hitclub so với vỏ Go88 (`build-templates/web-mobile`)
+
+So `e62ccff6c` với Go88 `e90d121e5`, theo mã băm git từng tệp: 14 tệp trùng, 8 tệp cùng tên khác nội dung, 7 tệp chỉ Go88 có, 6 tệp
+chỉ Hitclub có. Lead cổng chốt 13/12: chỗ khác không gây hỏng thì giữ nguyên và ghi lại ở đây.
+
+| Tệp | Khác thế nào |
+|---|---|
+| `index.html` | Vỏ gốc của mỗi cổng (Go88 90 dòng, Hitclub 109 dòng). Vá 5 sửa trên bản của từng cổng |
+| `style-mobile.css` | Go88 889 dòng, Hitclub 847 dòng. Hitclub trỏ `splash/…` và hai tệp không có trong vỏ (mục dưới) |
+| `main.js` | Khác 9 dòng: bản Hitclub không có vài phép kiểm `null` mà Go88 có |
+| `lib/boot.js` | Hitclub không có `canvas.ontouchstart` (vỏ gốc Hitclub để nó trong comment) |
+| `lib/boot-start.js`, `fsc/cmn.js` | Chỉ khác comment |
+| `favicon.png`, `fonts/SVN-Franko.ttf` | Tài nguyên thương hiệu của từng cổng |
+| Ảnh splash | Go88 ở `img/`, Hitclub ở `splash/`: `3dots.jpg`, `addtohome.png`, `banhd.png`, `bansd.png`, `loading_bar.png` trùng từng byte; `splash.png` khác (thương hiệu) |
+| `fonts/MyriadPro-Bold.ttf` | Chỉ Go88 có. `style-mobile.css` của Hitclub vẫn trỏ tới nó ⇒ 404 cùng origin có từ gốc |
 
 ### Ghi nhận, không sửa
 
@@ -61,6 +116,18 @@ Các mục "Ghi nhận, không sửa" của Go88 áp cho Hitclub: cùng mã, s�
 - **Vỏ, 404 cùng origin có từ gốc**: `style-mobile.css:482` (`splash/thanh_loading1.png`), `:505` (`fonts/MyriadPro-Bold.ttf`),
   `fsc/cmn.js:683`, `:767` (`/images/rect_Panel.png`, `/images/rect_Scoll.png`). Các tệp này không có trong vỏ gốc. Không ra ngoài
   origin; không phải lỗi của vá.
+
+### Chờ gói (không vào bản build mốc 1)
+
+- **Trên Dưới, 3 vá**: như mục "Chờ gói" của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md) (lead cổng giao 13/12). Ở Hitclub cùng tệp,
+  cùng thư mục: `T088/CaoThapGame.ts`, `T088/CaoThapMinigameNode.ts`; khuôn `T126/KenoController.ts`. Đi cùng lần build gộp kế.
+- **Vá 12 — nhãn Q-K-A ở Liêng**: như vá 12 trong mục "Chờ gói" của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md) (lead cổng giao
+  13/12; bản build mốc 1 không cần vá này). Ở Hitclub cùng tệp, cùng thư mục và cùng dòng: `subgames/lieng/scripts/T585/LiengController.ts:737-768`,
+  `T604/GameCardSprite.ts:131-141`. Hai tệp chỉ khác Go88 ở đường import (`T640`, `T642`, `T643`, `T772` thay cho `T639`, `T641`,
+  `T642`, `T771`); `enum GAME` ở `T643/MessageCardGameHandler.ts` mang cùng giá trị với Go88 `T642`. Vì vậy máy đo chạy không cần
+  `--sprite`, `--controller`.
+  - Trước vá (`d647d3f42`): `node tools/lieng-diff/go88-labels.mjs --assets H:/clients/hitclub/assets` cho 64 bộ khác, cả 64 là A-Q-K.
+  - Commit vá sau commit giao (cây phải sạch tới khi ghi `build-info.json`), như vá 11 ở Go88. Kiểm: cùng lệnh với `--expect 0`.
 
 ### Còn lại cho Pha 3 — host bên thứ ba trong mã game
 
