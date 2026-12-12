@@ -126,8 +126,11 @@ Các mục "Ghi nhận, không sửa" của Go88 áp cho Hitclub: cùng mã, s�
   `T604/GameCardSprite.ts:131-141`. Hai tệp chỉ khác Go88 ở đường import (`T640`, `T642`, `T643`, `T772` thay cho `T639`, `T641`,
   `T642`, `T771`); `enum GAME` ở `T643/MessageCardGameHandler.ts` mang cùng giá trị với Go88 `T642`. Vì vậy máy đo chạy không cần
   `--sprite`, `--controller`.
+  - Commit `70e2259ad` trên `portal/hitclub-m1`, sau commit giao `d647d3f42` (cây phải sạch tới khi ghi `build-info.json`), như vá 11
+    ở Go88. Khác vá Go88 đúng một dòng: đường dẫn VA trong comment.
   - Trước vá (`d647d3f42`): `node tools/lieng-diff/go88-labels.mjs --assets H:/clients/hitclub/assets` cho 64 bộ khác, cả 64 là A-Q-K.
-  - Commit vá sau commit giao (cây phải sạch tới khi ghi `build-info.json`), như vá 11 ở Go88. Kiểm: cùng lệnh với `--expect 0`.
+  - Sau vá, cùng lệnh với `--expect 0`: 0 bộ khác; số nhãn từng loại bằng đúng Go88 sau vá. Đột biến trên bản chép (`13` thành `14`): 64 bộ,
+    máy đỏ. Biên dịch TS 0 lỗi; không CR, không BOM. Thử bằng Preview khi editor rảnh, vào lần build gộp kế.
 
 ### Còn lại cho Pha 3 — host bên thứ ba trong mã game
 
