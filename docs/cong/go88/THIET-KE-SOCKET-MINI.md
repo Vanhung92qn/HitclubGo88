@@ -75,8 +75,8 @@ bất kỳ, A2 duyệt bảng trọng số, cấp mã chuẩn mới cho Kim Cư�
 
 - Phương ngữ được chọn một lần lúc dựng host (1.3). Đợt 1 thêm cho mỗi game một bảng dây do phương ngữ khai, thay chỗ đang ghi tĩnh
   (ví dụ `SlotWires.All`). Nghiệp vụ không hỏi đang chạy cổng nào (`CLAUDE.md` §9).
-- **Kim Cương đời B:** máy `KimCuongAnyTwo` dưới mã chuẩn mới (câu 3).
-  - Dây đời B ánh xạ 202 ↔ mã chuẩn ở chiều vào, và ở mọi khung ra: 1300, 1302, 1304, `Js[].gid` của `10000`.
+- **Kim Cương đời B:** máy `KimCuongAnyTwo` dưới mã chuẩn 2202 (câu 3).
+  - Dây đời B ánh xạ 202 ↔ 2202 ở chiều vào, và ở mọi khung ra: 1300, 1302, 1304, `Js[].gid` của `10000`.
   - Thiếu chiều vào thì host chạy máy Kim Cương của Sunwin: sai luật mà không báo gì (`HOP-DONG-MINI-SLOT.md` §1).
 - **Mini Poker** giữ 199: luật khớp.
 - **`sid` của 1302** = id lượt quay đã ghi sổ, chỉ có ở dây đời B. Kim Cương thiếu `sid` thì máy quay mãi.
@@ -134,8 +134,10 @@ bất kỳ, A2 duyệt bảng trọng số, cấp mã chuẩn mới cho Kim Cư�
 
 Mỗi bước: việc → hiện vật kiểm được + phép đột biến chứng minh chốt kiểm kêu (`CLAUDE.md` §6).
 
-1. **Bảng dây theo phương ngữ, Kim Cương AnyTwo** — chờ lead đăng ký số mã chuẩn (chủ đã duyệt cấp mã).
-   - Migration trong dải của làn (V571–V579): mã chuẩn Kim Cương AnyTwo, công tắc game, quỹ hũ ba mức.
+1. **Bảng dây theo phương ngữ, Kim Cương AnyTwo** — mã chuẩn **2202** (lead đăng ký 2026-12-13, `../README.md` §5).
+   - Migration trong dải của làn (V571–V579): công tắc game 2202, quỹ hũ ba mức. Có `CHECK` nào liệt kê gid ở bảng slot hay hũ thì mở
+     cho 2202 trong cùng migration. Migration có backfill thì thử trên database có dòng thật (`PostgresFixture.MigrateThroughAsync`, seed
+     đủ trạng thái; bài học V554, `CLAUDE.md` §4).
    - Hiện vật: test host. Host Sunwin nhận 202 ⇒ máy Sunwin. Host đời B nhận 202 ⇒ máy AnyTwo, khung ra mang 202.
    - Đột biến: bỏ ánh xạ chiều vào ⇒ đỏ; bỏ ánh xạ ở `Js[].gid` ⇒ đỏ.
 2. **Khung slot đời B**: `sid`; lỗi đi bằng 1302.
