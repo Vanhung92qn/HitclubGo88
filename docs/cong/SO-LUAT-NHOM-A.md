@@ -35,10 +35,10 @@ Nhãn của từng khẳng định:
 | 206 | Trên Dưới | **KHỚP** | — | — |
 | 1 | Tiến Lên Đếm Lá | **KHÁC** — đếm lá như Sunwin, nhưng hàng phạt nặng (14 / 14 / 18), 11 loại ăn trắng cho mọi ván, chặt chồng dồn cho người chặt cuối | Bản `Games.TienLen/HeavyBombs/`; mức giữ 112 lá đã chứng minh | Nối dây (§7): mức giữ và quyết toán cùng một luật của bàn |
 | 2 | Sâm Lốc | **KHÁC** — có đôi thông; đôi 2 không bị chặt; không có hai tứ quý; heo và tứ quý còn trên tay tính khác | Bước 1: luật Sunwin tách thành bản `Games.SamLoc/FoursOnly/`, luật đi theo ván (§12.4) | Bước 2: bản `PairStraights`, chờ câu trả lời A6–A10 (§8) |
-| 4 | Mậu Binh | **KHÁC** — bảng thưởng chi của Go88 (6 / 4 / 8 / 16 / 10 / 20); bộ chấm chi riêng của client; sập và lủng tính theo "tổng số chi đã thua" | — | Bản mới của họ `MauBinh` (§13.2); câu hỏi A11, A12 (§8) |
+| 4 | Mậu Binh | **KHÁC** — bảng thưởng chi của Go88 (6 / 4 / 8 / 16 / 10 / 20); sập và lủng tính theo "tổng số chi đã thua"; client báo "Binh lủng" khác server khi hai chi bằng điểm. Bộ chấm chi và cách nhận Mậu Binh của client KHỚP server [ĐO] | — | Bản mới của họ `MauBinh` (§13.2); câu hỏi A11, A12 (§8) |
 | 5 | Liêng | **KHỚP** luật bài: chỉ khác Q-K-A, chủ đã chốt như Sunwin, phải vá client. **Chưa rõ** số vòng cược (ảnh: "tối đa 3 vòng"). Popup Tố của client chào rộng hơn luật | Máy đo nhãn `tools/lieng-diff/go88-labels.mjs` (§14.1) | Câu A13 (§8); trần tố, lead chọn (§14.3); vá client (§7) |
 | 6 | Poker | **KHỚP** (No-Limit Hold'em, mù `b` / `2b`, nhãn `rh` 0–9) | — | Dây: `id` nồi đánh từ 1; trần tố tính cả ghế ngồi chờ (§7, §15) |
-| 7 | Xì Tố | **KHÁC**: không có trần tố 20 × như Sunwin; ảnh đọc theo chữ thì chỉ tố từ lá thứ ba (ba vòng). Còn lại khớp | — | Câu A14 (§8); nhãn tự chấm của client, đối chứng cùng Mậu Binh (§16) |
+| 7 | Xì Tố | **KHÁC**: không có trần tố 20 × như Sunwin; ảnh đọc theo chữ thì chỉ tố từ lá thứ ba (ba vòng). Còn lại khớp, cả nhãn tự chấm của client trên mọi tay 2–5 lá [ĐO] | — | Câu A14 (§8) |
 | 8 | Phỏm | **KHÁC** bảng tiền: ăn lá thứ hai 2 cược; ù tròn và ù khan (hai ảnh Go88 ghi ngược nhau); thêm Ù gửi; điều kiện đền khác. Luật đánh khớp. Client tự báo ù, không có nút | — | Câu A15 (§8); khung ăn 853 thiếu `fP.m`, `fP.lm` (§7) |
 | 11 | Tiến Lên Miền Nam | **KHÁC** — đánh tới khi đủ hạng; tiền theo hạng, tính bằng bội số cược (đơn vị nửa cược); cóng bị loại ngay; 4 đôi thông không mở vòng | Bản `Games.TienLen/StakeMultiples/`; thuật toán thứ hai của họ: ván `RoundEnding.AllPlaced`, quyết toán `PlaceSettlement`; mức giữ 16 cược đã chứng minh | Nối dây (§7): ván đánh tiếp sau người về, khung bỏ lượt cho ghế cóng; một câu hỏi (§8) |
 | 9 | Xóc Đĩa | Luật ván **KHỚP** (kết cục, cửa, tỉ lệ 1%). Client có 7 cửa (bản thường Sunwin 6), MD5 và hũ tuỳ bàn | — | Câu A17 (§8); nút trợ giúp hỏng (§7) |
@@ -476,7 +476,7 @@ Các game nhóm A còn lại, so theo từng đợt đã được lead duyệt:
   - Sâm 2: đã so, §12. Bản mới, hai bước:
     - Bước 1 xong 2026-12-13: tách luật Sunwin khỏi tầng họ thành bản `FoursOnly`, không đổi hành vi (§12.4).
     - Bước 2 (`PairStraights`) chờ chủ trả lời A6–A10.
-  - Mậu Binh 4: đã so, §13. Bản mới; câu A11, A12. Plan mã gửi lead cổng sau Sâm.
+  - Mậu Binh 4: đã so, §13. Bản mới; câu A11, A12. Plan mã gửi lead cổng sau Sâm. Máy đối chứng nhãn chạy xong 2026-12-13 (§13.1).
   - Liêng 5: đã so 2026-12-13, §14. Luật bài khớp; số vòng cược chờ A13; trần tố chờ lead chọn.
   - Poker 6: đã so 2026-12-13, §15. KHỚP; hai việc dây ở §7.
   - Xì Tố 7: đã so 2026-12-13, §16. Trần tố 20 × và vòng cược đầu chờ A14.
@@ -1009,14 +1009,55 @@ Nguồn:
 |---|---|---|---|
 | Số người, chia chi | "so với 3 người chơi còn lại"; "5 lá bài chi đầu (1,Dưới), 5 lá cho chi giữa (2) và 3 lá còn lại là chi cuối (3,Trên)" | Bàn 4 ghế, chi 5 / 5 / 3 | KHỚP |
 | Thứ tự bộ | Mậu thầu < Đôi < Thú < Xám < Sảnh < Thùng < Cù lũ < Tứ quý < Thùng phá sảnh; "Sảnh bắt đầu từ quân A là sảnh nhỏ nhất, sảnh kết thúc bởi quân A là sảnh lớn nhất" | Như vậy | KHỚP theo chữ |
-| Bộ chấm chi của client | `MauBinhCheckCard.ts:81-234`; nhãn chi đọc từ đây (`MauBinhController.ts:1348-1349`) | `ClientRules.cs` (chép client Sunwin) | **Chưa kiểm**: văn bản khác (vd. `checkThung` trả `340 + e[0].N`, Sunwin lấy lá thứ năm; `checkTPS` gọi `checkSanh` trên mảng chưa sắp). Phải chạy máy đối chứng trên mọi chi 5 lá và 3 lá trước khi kết luận |
+| Bộ chấm chi của client | `getMark` và các hàm nó gọi (`MauBinhCheckCard.ts:81-234`). Nhãn trên mỗi chi lúc xếp bài (`MauBinhController.ts:816-818`, chữ của `getTextOfListCard`, `MauBinhCheckCard.ts:250-252`) và hiệu ứng lúc so chi (`MauBinhController.ts:1348-1349`) đọc từ đây | `ClientRules.cs` (chép client Sunwin) | **KHỚP** [ĐO]: 0 chi lệch điểm trên mọi chi 5 lá và 3 lá, nên 0 chi lệch nhãn. Văn bản khác nhau (`checkThung` trả `340 + e[0].N`, `checkTPS` gọi `checkSanh` trên mảng chưa sắp) nhưng không đổi điểm nào. Số đo dưới bảng |
 | Đơn vị | "Mỗi chi là một lần tiền cược." | 1 chi = 1 cược | KHỚP |
 | **Thưởng chi** | "Xám chi cuối: 6 chi. Cù Lũ chi giữa: 4 chi. Tứ Quý chi đầu: 8 chi. Tứ Quý chi giữa: 16 chi. Thùng Phá Sảnh chi giữa: 20 chi. Thùng Phá Sảnh chi đầu: 10 chi." Bắt gói cũ đo được Cù lũ chi giữa = 4 | L1, bảng của client Sunwin: Xám chi 3 = 3, Cù lũ chi 2 = 2, Tứ quý chi 2 = 7, TPS chi 2 = 9, Tứ quý chi 1 = 4, TPS chi 1 = 5 | **KHÁC** |
-| Mậu Binh (ăn trắng) | "6 Đôi: 8 chi. 3 Sảnh: 8 chi. 3 Thùng: 8 chi. 5 Đôi 1 Xám: 10 chi. Đồng Hoa: 30 chi. Sảnh Rồng: 50 chi. Sảnh Rồng Đồng Hoa: 100 chi." Client nhận theo `getMarkMauBinh` (`MauBinhCheckCard.ts:393-482`); như Sunwin, nó không bao giờ tự nhận Sảnh Rồng Đồng Hoa (`:423-425`) | L3: cùng bảng (lấy từ client Go88) | KHỚP theo bảng. Cách nhận từng loại thuộc máy đối chứng ở dòng "Bộ chấm chi" |
+| Mậu Binh (ăn trắng) | "6 Đôi: 8 chi. 3 Sảnh: 8 chi. 3 Thùng: 8 chi. 5 Đôi 1 Xám: 10 chi. Đồng Hoa: 30 chi. Sảnh Rồng: 50 chi. Sảnh Rồng Đồng Hoa: 100 chi." Client nhận theo `getMarkMauBinh` (`MauBinhCheckCard.ts:393-482`); như Sunwin, nó không bao giờ tự nhận Sảnh Rồng Đồng Hoa (`:423-425`) | L3: cùng bảng (lấy từ client Go88) | KHỚP theo bảng. Cách nhận cũng KHỚP [ĐO]: 0 tay lệch, số đo dưới bảng |
 | **Sập hầm, sập làng** | "Sập Hầm: Bị phạt thêm 1 lần tổng số chi đã thua cho nhà thắng sập hầm." "Sập Làng: Bị phạt thêm 2 lần tổng số chi đã thua cho nhà thắng sập làng." | L2: cố định +3 và +6 mỗi nhà, cộng dồn. Số đo cũ chỉ có ván không có thưởng chi, nơi "tổng số chi đã thua" = 3 | **KHÁC theo chữ** khi có thưởng chi (§8 A11) |
+| **Báo "Binh lủng" khi hai chi bằng điểm** | Client so điểm `getMark`; bằng điểm thì so các lá từ cao xuống (`soSanhMauThau`, `MauBinhCheckCard.ts:235-249`), ở `MauBinhController.ts:811` | Server so bằng ba hàm của client Sunwin (`Arrangement.IsFouled`, `Arrangement.cs:44-51`) | **KHÁC** [ĐO] ở bốn nhóm, chỉ khi hai chi bằng điểm. Số đo dưới bảng; cách chọn ở §13.2 |
 | **Binh lủng** | "Binh lủng: Mỗi chi thua đền x2." | L4: cố định 6 chi cho mỗi nhà so chi | **KHÁC theo chữ** khi nhà kia có thưởng chi (§8 A12) |
 | Phế | Client không ghi. Bắt gói cũ: 2% trên tiền thắng, 7/7 mẫu | L7: 2% | KHỚP |
 | Mức giữ | — | (số ghế − 1) × 100 cược: một nhà mất tối đa 100 chi cho một nhà khác | Theo A11. Nếu sập nhân theo "tổng số chi đã thua", đường chi tối đa là TPS chi đầu 10 + TPS chi giữa 20 + Xám chi cuối 6 = 36, cộng sập hầm 36 và sập làng 72 = 144 > 100 ⇒ giữ 432 × cược ở bàn 4. Nếu cố định thì 36 + 3 + 6 = 45, vẫn giữ 300 × |
+
+Đo nhãn [ĐO] (2026-12-13), `tools/maubinh-diff/go88-labels.mjs`:
+- **Cách đo.**
+  - Phía client: máy chạy trong ngữ cảnh rỗng nguyên lớp `MauBinhCheckCard.ts`, `decodeCard` (`T604/GameCardSprite.ts`) và khối nhãn
+    Xì Tố, cắt từ mã khôi phục. Cách `updateTextBinh` gọi lớp đó (`MauBinhController.ts:781-828`) được viết lại trong máy.
+  - Phía server: mã client Sunwin mà `ClientRules.cs` chép. Trước khi so, máy chứng minh đó đúng là bản đã đóng băng: băm module và băm
+    điểm của mọi chi trùng `client-oracle.json`, tệp mà `ClientOracleTests` dùng để giữ mã C#.
+  - Go88 và Hitclub cho cùng mọi số.
+- **Điểm chi**: 2.598.960 chi 5 lá (hai thứ tự) và 22.100 chi 3 lá (sáu thứ tự). **0 chi lệch điểm.** Chỗ lạ của Sunwin cũng có ở Go88:
+  A-2-3-4-5 cùng chất được 558, bằng sảnh rồng cùng chất.
+- **Nhận Mậu Binh** (`getMarkMauBinh`, nút BÁO BINH): 33.600 tay của `client-naturals.txt` (Mậu Binh dựng sẵn, suýt Mậu Binh, ngẫu nhiên)
+  và 600.000 tay ngẫu nhiên. **0 tay lệch.**
+- **"Binh lủng"**: so trên mọi cặp dạng chi vừa một bộ bài (455 dạng 3 lá, 7.462 dạng 5 lá; dạng = các mặt, và có cùng chất hay không khi
+  năm mặt khác nhau). Lệch đúng bốn nhóm, nhóm nào cũng là hai chi bằng điểm:
+
+  | Chi | Nhóm (bằng điểm) | Số cặp dạng | Client | Server | Luật thường: so đôi, rồi lá lẻ |
+  |---|---|---|---|---|---|
+  | 3 / 2 | Đôi / Đôi, cùng đôi, cùng lá lẻ cao nhất, lá lẻ thứ hai của chi giữa nhỏ hơn đôi. Vd. 4-4-5 / 2-3-4-4-5 | 1.430 | không lủng | lủng: Sunwin so lá lẻ thứ hai của chi giữa với lá đôi của chi cuối | không lủng: client đúng |
+  | 2 / 1 | Mậu Thầu / Mậu Thầu, hai lá cao nhất như nhau, lá thứ ba hoặc thứ tư khác. Vd. 7-6-5-3-2 / 7-6-4-3-2 | 46.740 | lủng | không lủng: lỗi Sunwin "K-Q-9 bằng K-Q-8" (`ClientRules.CompareFive`) | lủng: client đúng |
+  | 2 / 1 | Thú / Thú, cùng đôi trên, khác đôi dưới. Vd. 5-4-4-2-2 / 4-4-3-3-2 | 10.439 mỗi chiều | so lá từ cao xuống, lá lẻ lẫn vào: ví dụ trên báo lủng, đảo hai chi thì không | so đôi dưới rồi lá lẻ | server đúng |
+  | 2 / 1 | Thùng phá sảnh: sảnh rồng cùng chất ở chi giữa, A-2-3-4-5 cùng chất ở chi 1 | 1 | lủng | không lủng: cùng điểm 558 | lủng: client đúng |
+
+  Tính theo cả tay, số tay client và server báo lủng khác nhau:
+  - tệp Mậu Binh: 34 / 33.600 tay;
+  - tay xếp ngẫu nhiên: 1.062 / 300.000 tay;
+  - tay "gần như đã xếp" (mạnh trước, rồi 0–3 lần đổi chỗ): 19 / 300.000 tay.
+- **Xì Tố**: §16.
+- **Đột biến** (sửa bản chép trong thư mục nháp, không sửa client). Cả sáu đều đỏ:
+
+  | Đột biến | Máy báo |
+  |---|---|
+  | `checkThung` lấy lá thấp nhất | 5.108 chi lệch điểm |
+  | `soSanhMauThau` không bao giờ trả "lớn hơn" | 1.446.830 cặp lủng lệch |
+  | `checkMauBinhDongHoa` luôn −1 | 3.937 tay lệch Mậu Binh |
+  | `decodeCard` để A = 1 với Mậu Binh | tay biết trước báo sai |
+  | nhãn Xì Tố "samco" thành "thu" | 11.680 tay lệch |
+  | một ký tự trong `binh.js` Sunwin | "không phải bản đã đóng băng" |
+- **Lệnh** (Go88; Hitclub thêm `--xito subgames/xito/scripts/T772/XiToController.ts`), khoảng 90 giây:
+  `node tools/maubinh-diff/go88-labels.mjs --assets <assets> --sunwin C:/SourceCode/Client/_reference_original_js --expect-marks 0
+  --expect-labels 0 --expect-fouls 69049 --expect-hands 1115 --expect-naturals 0 --expect-xito 0`.
 
 ### 13.2 Việc phải làm
 
@@ -1025,9 +1066,23 @@ và lủng. Mã hiện ở tầng họ (một bản); bản thứ hai đến th�
 gửi lead cổng sau khi xong Sâm):
 1. Tách luật Sunwin thành một bản, bản ghi vàng sinh trước khi sửa mã.
 2. Bản Go88:
-   - máy đối chứng chạy bộ chấm chi của client Go88 trên mọi chi;
+   - bộ chấm chi (`ClientRules.Mark`, `RowMark`) và cách nhận Mậu Binh (`ClientRules.LocalNatural`) dùng lại nguyên: máy đối chứng
+     không thấy chi nào, tay nào lệch (§13.1);
+   - "Binh lủng" khi hai chi bằng điểm: xem cách chọn dưới đây;
    - bảng thưởng của ảnh; sập và lủng theo A11, A12;
    - chứng minh lại mức giữ.
+
+**Client phải vá gì** [ĐO]: không có gì cho nhãn chi, nhãn Xì Tố hay nút BÁO BINH. Với "Binh lủng" khi hai chi bằng điểm có ba cách
+(lead chọn):
+- **(a) Đề xuất**: bản Go88 lấy đúng phép thử của client Go88: so điểm, bằng điểm thì `soSanhMauThau` (`MauBinhController.ts:811`).
+  Bản Sunwin cũng đã lấy đúng phép thử của client Sunwin (`Arrangement.IsFouled`).
+  - Không vá client. Chữ "Binh lủng" người chơi thấy lúc xếp luôn là điều server tính tiền.
+  - Ba trong bốn nhóm lệch về đúng luật thường. Riêng nhóm Thú / Thú thì server theo cách client đọc sai luật thường; người chơi vẫn thấy
+    chữ "Binh lủng" trước khi gửi bài.
+  - Máy đối chứng giữ phép thử này: viết luật xong thì bộ test C# đối với một kho đóng băng sinh từ máy, như `ClientOracleTests`.
+- (b) Giữ phép thử Sunwin, vá client theo. Không nên: phải chép vào client cả lỗi "K-Q-9 bằng K-Q-8".
+- (c) Server so theo luật thường, vá `updateTextBinh` cho nhóm Thú / Thú. Đây là vá người chơi thấy, cần chủ duyệt; server thêm phép so
+  mới.
 
 ## 14. Liêng (gid 5) — KHỚP luật bài; số vòng cược chờ chủ
 
@@ -1209,10 +1264,11 @@ Nguồn:
 | Phế | Client không ghi; không có số đo | X13: 2% từng nồi | 2% [SUY], như §14.4 |
 | Mua chip | Server gửi | X14: 10 × / 100 × | Cấu hình bàn |
 
-Nhãn bài tự chấm của client [MÃ]: mỗi vòng, client chấm các lá ngửa của chính mình bằng bộ chấm chung của Mậu Binh
-(`MauBinhCheckCard.getMark`, `XiToController.ts:640`), rồi hiện nhãn. Bộ chấm này là của client Go88, chưa đối chứng (§13.1). Nó
-lệch nhãn `rh` của server ở tay nào thì người chơi thấy nhãn đổi lúc kết ván. Đối chứng trên mọi tay 2–5 lá của bộ 32 lá, làm chung với
-máy đối chứng Mậu Binh.
+Nhãn bài tự chấm của client: mỗi vòng, client chấm các lá của chính mình bằng bộ chấm chung của Mậu Binh
+(`MauBinhCheckCard.getMark`), rồi hiện nhãn (`XiToController.ts:640-677`). **KHỚP** [ĐO], `tools/maubinh-diff/go88-labels.mjs` (§13.1):
+- máy chạy nguyên khối nhãn đó trên mọi tay của bộ 32 lá: 496 tay 2 lá, 4.960 tay 3 lá, 35.960 tay 4 lá, 201.376 tay 5 lá;
+- tay 5 lá so với kho nhãn Sunwin mà `ClientLabelsTests` giữ `Hand.Label` theo; tay 2–4 lá so với cách `Hand.cs` gom bộ (`:135-150`);
+- **0 tay lệch**, ở Go88 và Hitclub (Hitclub: `T772/XiToController.ts`).
 
 Việc phải làm:
 - Bỏ trần 20 × hoặc tố từ lá thứ ba là đổi luật: một bản mới của họ `XiTo`. Làm hai bước như Tiến Lên và Sâm, sau khi chủ trả lời A14.

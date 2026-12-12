@@ -151,6 +151,9 @@ export function loadClientRules(binhPath, basePath) {
     /** sosanhChi3vsChi2(a, b): two five-card rows. */
     compareFive: (a, b) => Object.create(proto).sosanhChi3vsChi2(cards(a), cards(b)),
 
+    /** sosanhChi2vsChi1(five, three): a five-card row against a three-card row (used by tools/maubinh-diff/go88-labels.mjs). */
+    compareFiveWithThree: (five, three) => Object.create(proto).sosanhChi2vsChi1(cards(five), cards(three)),
+
     /** getSpecialCard(row, t), t = 1 "Chi 1" … 3 "Chi 3" (AloneBinh…:3629-3636). */
     multiplier: (codes, t) => Object.create(proto).getSpecialCard(cards(codes), t),
 

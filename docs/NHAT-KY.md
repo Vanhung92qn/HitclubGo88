@@ -3,6 +3,41 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Cổng Hitclub + Go88: máy đối chứng nhãn Mậu Binh và Xì Tố của client đời B (nhánh `portal/rules-a`)
+
+- **Việc:** lead cổng giao: đo nhãn tự chấm của client đời B trên mọi chi Mậu Binh và mọi tay Xì Tố, như máy Liêng. Chỉ đo; chạm
+  `tools/` và docs, không chạm mã Sunwin.
+  - Công cụ mới: `tools/maubinh-diff/go88-labels.mjs`.
+  - `tools/maubinh-diff/client-rules.mjs` thêm một hàm đọc: `compareFiveWithThree`.
+  - Kết quả ở `docs/cong/SO-LUAT-NHOM-A.md` §13.1, §13.2, §16.
+- **Kết quả:** Go88 và Hitclub cho cùng mọi số.
+  - Điểm chi: 2.598.960 chi 5 lá và 22.100 chi 3 lá, 0 chi lệch điểm so với server, nên 0 chi lệch nhãn. Hai chỗ văn bản khác ghi ở đợt 2
+    (`checkThung`, `checkTPS`) không đổi điểm nào.
+  - Nhận Mậu Binh và nút BÁO BINH: 0 tay lệch trên 633.600 tay.
+  - Xì Tố: 0 tay lệch trên mọi tay 2–5 lá của bộ 32 lá (242.792 tay).
+  - "Binh lủng" chỉ lệch khi hai chi bằng điểm, ở bốn nhóm (69.049 cặp dạng chi).
+    - Ba nhóm client đúng luật thường, server theo lỗi của client Sunwin, vd. "K-Q-9 bằng K-Q-8".
+    - Nhóm Thú / Thú thì client đọc sai.
+- **Client phải vá gì:** không có gì cho nhãn và nút BÁO BINH. Với "Binh lủng", đề xuất bản Go88 lấy đúng phép thử của client Go88 như
+  bản Sunwin đã làm với client Sunwin: không vá client. Hai cách khác ghi ở §13.2; lead chọn.
+- **Cách đo:**
+  - Phía client: chạy nguyên `MauBinhCheckCard.ts`, `decodeCard` và khối nhãn Xì Tố, cắt từ mã khôi phục.
+  - Phía server: mã client Sunwin mà `ClientRules.cs` chép. Máy chứng minh trước rằng đó là bản đóng băng: băm module và băm điểm của
+    mọi chi trùng `client-oracle.json`.
+  - "Binh lủng" so trên mọi cặp dạng chi vừa một bộ bài (455 × 7.462 và 7.462 × 7.462). Cặp nào hai bên đều khác điểm, cùng chiều,
+    thì cả hai cùng quyết bằng điểm; mọi cặp còn lại hỏi cả hai mã.
+- **Đột biến** (trên bản chép ở thư mục nháp, không sửa client), cả sáu đều đỏ:
+  - `checkThung` lấy lá thấp nhất: 5.108 chi lệch điểm;
+  - `soSanhMauThau` không trả "lớn hơn": 1.446.830 cặp lệch;
+  - `checkMauBinhDongHoa` luôn −1: 3.937 tay lệch;
+  - A = 1 trong `decodeCard`: tay biết trước báo sai;
+  - nhãn Xì Tố "samco" thành "thu": 11.680 tay lệch;
+  - sửa một ký tự `binh.js` Sunwin: "không phải bản đã đóng băng".
+- **Cạm bẫy:**
+  - `maubinh-diff.mjs` gọi `main` ngay khi được nạp, nên không import được bộ sinh số của nó. Máy mới có bộ sinh riêng, hạt giống khác.
+  - Đường dẫn `--xito` tương đối phải tính từ `--assets`. Lần chạy Hitclub đầu hỏng vì tính từ thư mục làm việc.
+- **Còn lại:** đưa lựa chọn "Binh lủng" vào plan Mậu Binh khi A11, A12 có trả lời.
+
 ## 2026-12-13 — Cổng Hitclub + Go88, so luật nhóm A, đợt 4: Thần Tài, Aviator, Lô Đề, Keno, Xì Dách, Blackjack (nhánh `portal/rules-a`)
 
 - **Việc:** so sáu game cuối của nhóm A với họ của ta. Ghi ở `docs/cong/SO-LUAT-NHOM-A.md` §22–§27, câu hỏi A19–A23. Chỉ đọc mã và
