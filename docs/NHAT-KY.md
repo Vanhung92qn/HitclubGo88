@@ -3,6 +3,36 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Cổng Hitclub + Go88, so luật nhóm A, đợt 4: Thần Tài, Aviator, Lô Đề, Keno, Xì Dách, Blackjack (nhánh `portal/rules-a`)
+
+- **Việc:** so sáu game cuối của nhóm A với họ của ta. Ghi ở `docs/cong/SO-LUAT-NHOM-A.md` §22–§27, câu hỏi A19–A23. Chỉ đọc mã và
+  viết tài liệu. Hitclub giống hệt Go88 ở mọi tệp mã và ảnh luật đã so; riêng `KenoController.ts` khác hai chỗ do dịch ngược.
+- **Thần Tài 204: KHỚP, trừ giải 5 Wild (A19).** Atlas Go88 in 8.000, ảnh Sunwin in 5.000 (ta trả 5.000). Theo Go88 mà không chỉnh
+  trọng số thì RTP lên ≈ 95,5%, thay 93,58%.
+- **Aviator 221: cùng họ với Sun Phụng 506, khác ba chỗ (A20).**
+  - Đường cong `e^(0,00006 × ms)`.
+  - Không có lông vũ.
+  - Hũ sáng khi hệ số vượt `mOdd`; client không có chữ nào về ai được chia. Lệnh chưa chốt lúc nổ bị vẽ thua, kể cả ván nổ hũ.
+  - Đề xuất `mOdd` = 100, bằng trần ván thường.
+- **Lô Đề 1005: hai game cùng số (A21).**
+  - Lô Đề khớp 302: cùng 20 mã loại cược; tỉ lệ, chữ hướng dẫn, giờ chốt đều là dữ liệu server.
+  - Siêu Tốc khác 303: kỳ mang MD5 và chuỗi gốc. Bật MD5 thì kết quả phải rút lúc mở kỳ, không còn lúc đóng.
+  - Cả hai có "Nuôi số": một lệnh đặt vé cho nhiều kỳ, có thể chỉ thành công một phần. Cần plan đường tiền riêng.
+- **Keno 129873: game khác Keno 415 (A22).**
+  - 20 bi trong 80, 19 cửa theo tổng, 8 bàn, không có vé; client nói thẳng với nhà cung cấp ngoài. Ảnh không in tỉ lệ.
+  - Đã tính xác suất chính xác, bằng cách đếm hết mọi cách chọn 20 trong 80, và đề xuất bảng tỉ lệ ~96%.
+- **Xì Dách 7994: KHỚP Xì Hoàng Gia R1–R13.** Chỉ khác mốc tự rút: client 16–21, ta 16–18. Đây là việc tham số, không cần hỏi.
+- **Blackjack 10: không có client (A23).** `ktcg_100` trỏ tới cảnh `g7001`, không bundle nào chứa cảnh đó; cấu hình sảnh kèm client
+  không có mục này.
+- **Cạm bẫy:**
+  - Bảng ánh xạ id sảnh → tên (`LobbyConstants.ts`, hằng `o`) chỉ để ghi log, không phải đường mở game. Đường mở là cấu hình sảnh
+    `_frompack/configLobby_*.json` (`sceneName`).
+  - Chữ in xoay trong atlas dễ đọc sai: đọc lần đầu, ô Scatter ra "10 lượt", cắt và xoay ảnh mới thấy "3 / 6 / 18". Số trong ảnh phải
+    cắt ra đọc thẳng trước khi ghi KHÁC.
+  - Bảng tỉ lệ Keno tính bằng phân số chính xác, không ước lượng: các cửa chia đôi như Tài / Xỉu (ngưỡng 811) không đối xứng (49,78% /
+    50,22%).
+- **Còn lại:** chờ chủ trả lời A3–A23. Nhóm A đã so đủ bốn đợt.
+
 ## 2026-12-13 — Cổng Hitclub + Go88, so luật nhóm A, đợt 3: Bầu Cua, Bầu Cua Bonus, Xóc Đĩa, Sicbo (nhánh `portal/rules-a`)
 
 - **Việc:** so bốn game nhà cái của client đời B với họ `Games.BauCua`, `Games.XocDia`, `Games.Sicbo`. Ghi ở
