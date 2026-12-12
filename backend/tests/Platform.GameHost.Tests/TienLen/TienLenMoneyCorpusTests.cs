@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
 using Games.TienLen;
+using Games.TienLen.LightBombs;
 using Platform.GameHost.Games.TienLen;
 using Platform.GameHost.Tables;
 using Platform.Protocol.TienLen;
@@ -253,7 +254,7 @@ public sealed class TienLenMoneyCorpusTests
         var request = Request(deal, stake, opening);
         string[] uids = [.. request.Seats.Select(seat => Uid(seat.Seat))];
         var step = Assert.IsType<RoundStep.Moved>(Game.Deal(request, new DealingSource(deal)).Begin());
-        var shadow = Round.Start(deal, opening ? InstantWins.OpeningRound : InstantWins.OtherRounds).State;
+        var shadow = Round.Start(deal, opening ? LightBombsRules.OpeningRound : LightBombsRules.OtherRounds).State;
         var plays = new List<string>();
         var (chops, endsOnAChop) = (0, false);
         while (step.Finished is null)

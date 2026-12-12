@@ -76,7 +76,7 @@ public sealed class RoundTranscriptTests
     public void Played_again_a_transcript_gives_the_round_it_was_taken_from()
     {
         // (Thirteen spades against thirteen clubs: an instant win of every round but a table's opening one.)
-        var replayed = GoldenTranscript().Replay(InstantWins.OpeningRound);
+        var replayed = GoldenTranscript().Replay(LightBombsRules.OpeningRound);
 
         Assert.False(replayed.IsFinished);
         Assert.Equal(Cards("7c 8c 9c 10c Jc Qc Kc Ac 2c"), replayed.HandOf(3));
@@ -91,18 +91,18 @@ public sealed class RoundTranscriptTests
         var deal = new Deal([new SeatHand(0, Cards(Spades)), new SeatHand(3, Cards(Clubs))], firstSeat: 3);
 
         // A move by the seat that is not to act; a play that does not beat the table; a move after the round is over.
-        var outOfTurn = Assert.Throws<InvalidOperationException>(() => new RoundTranscript(deal).With(0, Play("3s"), false).Replay([]));
+        var outOfTurn = Assert.Throws<InvalidOperationException>(() => new RoundTranscript(deal).With(0, Play("3s"), false).Replay(TestRounds.NoInstantWins));
         Assert.Contains("Move 0", outOfTurn.Message, StringComparison.Ordinal);
         Assert.Contains(nameof(MoveRefusal.NotYourTurn), outOfTurn.Message, StringComparison.Ordinal);
 
-        var tooLow = Assert.Throws<InvalidOperationException>(() => new RoundTranscript(deal).With(3, Play("4c"), false).With(0, Play("3s"), false).Replay([]));
+        var tooLow = Assert.Throws<InvalidOperationException>(() => new RoundTranscript(deal).With(3, Play("4c"), false).With(0, Play("3s"), false).Replay(TestRounds.NoInstantWins));
         Assert.Contains("Move 1", tooLow.Message, StringComparison.Ordinal);
         Assert.Contains(nameof(MoveRefusal.DoesNotBeat), tooLow.Message, StringComparison.Ordinal);
 
         // A move marked as the machine's that is not what the machine plays: the mark, or the move, was changed.
-        var notTheMachines = Assert.Throws<InvalidOperationException>(() => new RoundTranscript(deal).With(3, Play("4c"), byMachine: true).Replay([]));
+        var notTheMachines = Assert.Throws<InvalidOperationException>(() => new RoundTranscript(deal).With(3, Play("4c"), byMachine: true).Replay(TestRounds.NoInstantWins));
         Assert.Contains("Move 0", notTheMachines.Message, StringComparison.Ordinal);
-        var passNotTheMachines = Assert.Throws<InvalidOperationException>(() => new RoundTranscript(deal).With(3, Play("3c"), false).With(0, Play("4s"), byMachine: true).Replay([]));
+        var passNotTheMachines = Assert.Throws<InvalidOperationException>(() => new RoundTranscript(deal).With(3, Play("3c"), false).With(0, Play("4s"), byMachine: true).Replay(TestRounds.NoInstantWins));
         Assert.Contains("Move 1", passNotTheMachines.Message, StringComparison.Ordinal);
 
         // And no message names a card: a record is read by tools whose lines go to logs.
@@ -117,16 +117,16 @@ public sealed class RoundTranscriptTests
         var transcript = RoundTranscript.Decode(RoundTranscript.Format, new RoundTranscript(deal).Encode());
 
         Assert.Empty(transcript.Moves);
-        var won = transcript.Replay(InstantWins.OtherRounds);
+        var won = transcript.Replay(LightBombsRules.OtherRounds);
         Assert.Equal((0, InstantWinKind.FourTwos), (won.Outcome!.WinnerSeat, won.Outcome.InstantWin));
 
         // Under the opening round's list the same deal is played: which list was in force is the round's own parameter,
         // stored beside the record, not in it.
-        Assert.False(transcript.Replay(InstantWins.OpeningRound).IsFinished);
+        Assert.False(transcript.Replay(LightBombsRules.OpeningRound).IsFinished);
 
         // A move recorded after a round that was over at its deal is refused like any other.
         var moved = new RoundTranscript(deal).With(1, Play("3s"), false);
-        Assert.Contains(nameof(MoveRefusal.RoundFinished), Assert.Throws<InvalidOperationException>(() => moved.Replay(InstantWins.OtherRounds)).Message, StringComparison.Ordinal);
+        Assert.Contains(nameof(MoveRefusal.RoundFinished), Assert.Throws<InvalidOperationException>(() => moved.Replay(LightBombsRules.OtherRounds)).Message, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -148,7 +148,7 @@ public sealed class RoundTranscriptTests
         {
             var seats = Enumerable.Range(0, 9).OrderBy(_ => random.Next()).Take(players).ToArray();
             var deal = Deal.Shuffle(seats, new SeededShuffleSource(random.Next()));
-            var state = Round.Start(deal, []).State;
+            var state = Round.Start(deal, TestRounds.NoInstantWins).State;
             var transcript = new RoundTranscript(deal);
             while (!state.IsFinished)
             {
@@ -166,14 +166,14 @@ public sealed class RoundTranscriptTests
             Assert.Equal(transcript.Moves, read.Moves);
             Assert.Equal(written, read.Encode());
 
-            var replayed = read.Replay([]);
+            var replayed = read.Replay(TestRounds.NoInstantWins);
             var outcome = replayed.Outcome ?? throw new Xunit.Sdk.XunitException($"round {round}: played again, the round is not over");
             Assert.Equal(state.Outcome!.WinnerSeat, outcome.WinnerSeat);
             Assert.Equal(state.Outcome.FinishingPlay, outcome.FinishingPlay);
             Assert.Equal(state.Outcome.Hands, outcome.Hands);
             Assert.Equal(state.Outcome.Chops, outcome.Chops);
-            var paid = Settlement.Settle(state.Outcome, stake: 1_000, Settlement.DefaultRakeBasisPoints);
-            var again = Settlement.Settle(outcome, stake: 1_000, Settlement.DefaultRakeBasisPoints);
+            var paid = CardCountSettlement.Settle(state.Outcome, stake: 1_000, LightBombsRules.DefaultRakeBasisPoints);
+            var again = CardCountSettlement.Settle(outcome, stake: 1_000, LightBombsRules.DefaultRakeBasisPoints);
             Assert.Equal(paid.Seats.Select(seat => (seat.Seat, seat.Net, seat.RakePaid)), again.Seats.Select(seat => (seat.Seat, seat.Net, seat.RakePaid)));
             Assert.Equal((paid.Collected, paid.Rake), (again.Collected, again.Rake));
 
@@ -204,7 +204,7 @@ public sealed class RoundTranscriptTests
         {
             var players = 2 + random.Next(3);
             var deal = Deal.Shuffle([.. Enumerable.Range(0, 4).OrderBy(_ => random.Next()).Take(players)], new SeededShuffleSource(random.Next()));
-            var state = Round.Start(deal, []).State;
+            var state = Round.Start(deal, TestRounds.NoInstantWins).State;
             var transcript = new RoundTranscript(deal);
             while (!state.IsFinished)
             {

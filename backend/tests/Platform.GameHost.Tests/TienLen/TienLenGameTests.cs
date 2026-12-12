@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Games.TienLen;
+using Games.TienLen.LightBombs;
 using Platform.GameHost.Games.TienLen;
 using Platform.GameHost.Realtime;
 using Platform.GameHost.Tables;
@@ -74,7 +75,7 @@ public sealed class TienLenGameTests
             {
                 var hold = Game.HoldFor(stake, dealt);
                 Assert.Equal(100 * stake, hold);
-                Assert.Equal(Settlement.MaximumLoss(stake, dealt), hold);
+                Assert.Equal(LightBombsRules.Prices.MaximumLoss(stake, dealt), hold);
                 Assert.True(hold >= stake && hold <= (1L << 53) - 1);
             }
         }
@@ -305,7 +306,7 @@ public sealed class TienLenGameTests
             var players = 2 + random.Next(3);
             int[] seats = [.. Enumerable.Range(0, 4).OrderBy(_ => random.Next()).Take(players).Order()];
             var deal = Deal.Shuffle(seats, new Seeded(random.Next()));
-            var shadow = Round.Start(deal, InstantWins.OtherRounds).State;
+            var shadow = Round.Start(deal, LightBombsRules.OtherRounds).State;
             var step = Begun(deal);
             for (var sent = 0; sent < 120 && step.Finished is null; sent++)
             {
@@ -550,8 +551,8 @@ public sealed class TienLenGameTests
         // or a red one (6 more); the winner collects them less 2%.
         var outcome = new RoundTranscript(deal)
             .With(1, Move.Play(Cards(Run)), false).With(3, Move.Pass, true).With(0, Move.Pass, false).With(1, Move.Play(Cards("2c 2d")), false)
-            .Replay(InstantWins.OtherRounds).Outcome!;
-        var settled = Settlement.Settle(outcome, 1_000, 200);
+            .Replay(LightBombsRules.OtherRounds).Outcome!;
+        var settled = CardCountSettlement.Settle(outcome, 1_000, 200);
         Assert.Equal(settled.Seats.Select(seat => new SeatResult(seat.Seat, seat.Net, seat.RakePaid)), end.Seats);
         Assert.Equal("0:-29000:0,1:59780:1220,3:-32000:0", string.Join(',', end.Seats.Select(seat => $"{seat.Seat}:{seat.Net}:{seat.RakePaid}")));
         Assert.Equal((61_000, 1_220), (end.Collected, end.Rake));
@@ -588,7 +589,7 @@ public sealed class TienLenGameTests
     {
         // Seat 3 holds the four twos.
         var deal = DealWith(firstSeat: 0, (0, "3s"), (3, "2s 2c 2d 2h"));
-        Assert.Null(InstantWins.Find(deal.Hands[0].Hand, InstantWins.OtherRounds));
+        Assert.Null(InstantWins.Find(deal.Hands[0].Hand, LightBombsRules.OtherRounds.InstantWins));
 
         var begun = Begun(deal, stake: 500);
 

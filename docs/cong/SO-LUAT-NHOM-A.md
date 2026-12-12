@@ -238,6 +238,15 @@ Ghi để lead cổng chia việc. Làn này không đụng GameHost, Api, sổ 
     `KimCuongAnyTwo`, rồi đăng ký máy (`new KimCuongAnyTwoMachine(gid)`) trong `SlotMachines.All` (`Games.Slots/SlotMachine.cs`);
   - chữ "Loại" (`Describe`) và thứ tự ô của chi tiết lịch sử (`HistorySymbols`) đang lấy như Sunwin. Làn Phương ngữ kiểm trên
     popup lịch sử của client đời B.
+- **Tiến Lên (mọi bản)** [MÃ]:
+  - Ván mang luật của nó từ đầu tới kết quả (`RoundState.Rules`, `RoundOutcome.Rules`), và `CardCountSettlement.Settle` tính
+    theo bảng giá đó. Lớp nối dây chỉ chọn `TienLenRules` lúc mở ván (`Round.Start`) và lúc chơi lại biên bản
+    (`RoundTranscript.Replay`). Mức giữ lúc chia lấy từ cùng bảng giá (`CardCountPrices.MaximumLoss`).
+  - Host Sunwin đang gắn cứng `LightBombsRules`: `Platform.GameHost/Games/TienLen/TienLenGame.cs` (phế, mức giữ, danh sách ăn
+    trắng), `TienLenRound.cs` (`Round.Start`), `Platform.Admin/CardReplays.cs` (`Replay`). Bàn của bản khác phải chọn luật
+    theo gid chuẩn ở đó.
+  - **Não bot tính giá như LightBombs ở mọi bàn**: `ExpertBrain` (`PlayedOutRules`) và `SightSearch` (`Prices`). Lý do:
+    `SeatMemory` chưa mang luật của bàn. Trước khi bật bot ở bàn bản khác, phải đưa `TienLenRules` của bàn vào não bot.
 - **FAQ từ xa**: nút trợ giúp của TX 100 và MD5 chỉ mở FAQ từ xa (`"taixiuBalance"`, `"taiXiuMD5"`, `"taiXiuSHA256"`,
   `"taiXiuMD5GuideCheck"`). Hồ sơ cấu hình không có mục `popupFAQRemoteConfig` tương ứng thì client báo "Không thể kết nối đến
   máy chủ. Xin Thử lại!" (`T641/CommonPrefabsManager.ts:1973-2008`). Cần nội dung FAQ, hoặc trỏ về ảnh tại chỗ.
@@ -257,6 +266,10 @@ Các game nhóm A còn lại, so theo từng đợt đã được lead duyệt:
 
 - **Đợt 2**, game bài: Tiến Lên Miền Nam 11 (`tlmnremake`), Tiến Lên Đếm Lá 1 (`tldl`), Sâm 2, Mậu Binh 4, Liêng 5, Poker 6,
   Xì Tố 7, Phỏm 8. Đợt này sửa luôn dòng Tiến Lên ở bảng §2.3 của kế hoạch.
+  - Đang làm: Tiến Lên.
+    - Bước 1 xong 2026-12-12: tách luật Sunwin khỏi tầng họ thành bản `LightBombs`, không đổi hành vi.
+    - Bước 2 là `HeavyBombs` (gid 1). Bước 3 là `StakeMultiples` (gid 11). Phần so luật và câu trả lời của chủ ghi ở mục
+      riêng cùng bước 2.
 - **Đợt 3**, game nhà cái: Bầu Cua 14, Bầu Cua Bonus 97, Xóc Đĩa 9, Sicbo 12. Sicbo 12 phải kiểm trên CẢ HAI client, ghi "chờ
   chủ quyết".
 - **Đợt 4**: Thần Tài 204, Aviator 221, Lô Đề 1005, Keno 129873, Xì Dách 7994, Blackjack 10. Blackjack 10 phải kiểm trên cả

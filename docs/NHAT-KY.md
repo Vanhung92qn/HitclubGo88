@@ -3,6 +3,53 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-12 — Cổng Hitclub + Go88, so luật nhóm A, đợt 2, bước 1: tách Tiến Lên Sunwin thành bản `LightBombs` (nhánh `portal/rules-a`)
+
+- **Việc:** bước 1 của Tiến Lên trong đợt 2. Hitclub/Go88 có hai bản Tiến Lên khác giá: Đếm Lá gid 1 (hàng 14/14/18) và Miền
+  Nam gid 11 (tính theo bội số cược). Trước khi viết hai bản đó, chuyển luật Sunwin ra khỏi tầng họ. Đây là tái cấu trúc thuần,
+  không đổi hành vi, và là một commit riêng theo điều kiện 1 của lead cổng. Tên đã được lead duyệt.
+- **Tệp chính** (`backend/src/Games.TienLen/`):
+  - `CardCountPrices.cs` (mới): bảng giá đếm lá của một bản, gồm heo đỏ, heo đen, ba đôi thông, tứ quý, bốn đôi thông, cóng và
+    ăn trắng. `MaximumBillInCards` được NÊU chứ không suy ra; test của từng bản chứng minh nó. `ChopPriceInCards`,
+    `CostliestBombs`, `CardsOf(HeldBombs)` và `MaximumLoss` chuyển về đây và tính theo giá.
+  - `TienLenRules.cs` (mới): danh sách ăn trắng có hiệu lực + bảng giá.
+  - `CardCountSettlement.cs`: đổi tên từ `Settlement.cs`, thuật toán giữ nguyên. Giá lấy từ `outcome.Rules.Prices`. Chốt chặn
+    ở `SeatSettlement` nhận mức trần làm tham số.
+  - `LightBombs/LightBombsRules.cs` (mới): các hằng của Sunwin (6/3/6/10/10, cóng 26, ăn trắng 26, phế 2%, trần 100 lá) và
+    hai bộ luật `OpeningRound` / `OtherRounds`. Hai danh sách ăn trắng của Sunwin rời `InstantWins`.
+- **Nghiệp vụ:** không đổi. Có một điểm thiết kế: **ván mang luật của nó**.
+  - `Round.Start(deal, TienLenRules)` đặt luật vào `RoundState.Rules`; luật đi tới `RoundOutcome.Rules`.
+  - Giá chặt (`TakePlay`) và quyết toán đều đọc luật đó. Nhờ vậy một ván không thể bị tính theo bảng giá của bản khác. Rủi ro
+    cụ thể: heo đỏ/đen hai bản cùng giá, nên phép kiểm giá chặt trong `RequireChops` không bắt được bảng giá nhầm.
+  - `RoundTranscript.Replay` nhận `TienLenRules`.
+- **Chỗ gọi ngoài họ** (chỉ đổi tên, không sửa kỳ vọng):
+  - src: `TienLenGame.cs`, `TienLenRound.cs`, `Platform.Admin/CardReplays.cs`;
+  - test: TableGameFit, SteerableGames, TienLenGame, TienLenTableRun, TienLenMoneyCorpus, TienLenClientCorpus.
+  - Test họ: `RoundOutcome` / `SeatSettlement` dựng trực tiếp được thêm đối số luật / trần. `Round.Start(deal, [])` đổi thành
+    `TestRounds.NoInstantWins`.
+- **Nợ (ghi ở `docs/cong/SO-LUAT-NHOM-A.md` §7):** não bot (`ExpertBrain.PlayedOutRules`, `SightSearch.Prices`) tính giá như
+  LightBombs ở mọi bàn, vì `SeatMemory` chưa mang luật của bàn. Phải đưa luật vào trước khi bật bot ở bàn bản khác. Host Sunwin
+  gắn cứng `LightBombsRules`.
+- **Tài liệu:** sửa tên cũ trong `HOP-DONG-TIEN-LEN.md`, `THIET-KE-P6.md` và `THIET-KE-BOT-GAME-BAI.md` (dòng Tiến Lên).
+  Bản ghi soát cũ ở `docs/soat/` giữ nguyên vì là lịch sử. Thêm một dòng THUAT-NGU cho `LightBombs` / `TienLenRules` /
+  `CardCountSettlement` + `CardCountPrices`; bước 2–3 nối thêm hai bản kia vào cùng dòng.
+- **Kiểm:**
+  - `dotnet build Platform.slnx --no-incremental`: 0 cảnh báo, 0 lỗi.
+  - `Games.TienLen.Tests` 407/407.
+  - `Platform.GameHost.Tests`:
+    - namespace TienLen 80/80 (ClientCorpus 1, Game 51, MoneyCorpus 1, TableRun 2, Rejoin 25, đếm từng lớp);
+    - TableGameFit + SteerableGames 20/20.
+  - `Platform.Architecture.Tests` 85/85, gồm BackofficeReplay quét `CardReplays.cs`.
+  - Không có test Admin nào chạy `CardReplays`.
+  - `tools/doc_refs.py` OK.
+  - Không đột biến: lead miễn cho bước 1, vì không có mã tiền mới.
+- **Cạm bẫy:**
+  - Ba tệp dùng bí danh `using TienLenRules = Games.TienLen;` (`TienLenGame.cs`, TableGameFitTests, SteerableGamesTests). Bí
+    danh thắng kiểu cùng tên khi tra tên, nên vẫn biên dịch được. Nhưng trong ba tệp đó, `TienLenRules` là namespace, không phải
+    kiểu luật.
+  - Lọc test xunit v3: `--filter-namespace` và `--filter-class` trong cùng một lần chạy là phép VÀ, ra 0 bài (exit 8). Chạy riêng
+    từng loại lọc.
+
 ## 2026-12-12 — Cổng Hitclub + Go88: phát hành client của cổng (`client_release.py --portal`, nhánh `portal/hitgo-stack`)
 
 - **Việc:** chế độ cổng cho công cụ phát hành client. Bản build của làn client đời B lên kho riêng của cổng. Kế hoạch

@@ -14,7 +14,7 @@ namespace Games.TienLen.Tests;
 public sealed class ChopMoneyTests
 {
     private const long Stake = 1_000;
-    private const int TwoPercent = Settlement.DefaultRakeBasisPoints;
+    private const int TwoPercent = LightBombsRules.DefaultRakeBasisPoints;
 
     private const int An = 0;
     private const int Binh = 1;
@@ -27,7 +27,7 @@ public sealed class ChopMoneyTests
 
     // A round that was played: the winner holds nothing, every other seat what the test gives it.
     private static RoundOutcome Played(int winner, string finishingPlay, string[] hands, params Chop[] chops) =>
-        new(winner, instantWin: null, Combo(finishingPlay), [.. hands.Select((cards, seat) => new SeatHand(seat, Cards(cards)))]) { Chops = [.. chops] };
+        new(winner, instantWin: null, Combo(finishingPlay), [.. hands.Select((cards, seat) => new SeatHand(seat, Cards(cards)))], LightBombsRules.OtherRounds) { Chops = [.. chops] };
 
     /// <summary>
     /// The note's worked example, table 1,000, four seats: "An plays 2♥. Bình chops with ba đôi thông. Chi chops Bình with
@@ -45,7 +45,7 @@ public sealed class ChopMoneyTests
                 "3c 3d 4c 4d 5c 5d 2s 6h 7h 8h 9h Qs Ks",
                 "As Ac Ad Ah 6d 7d 8d 9d 10d Qc Qd Kc Kd",
                 "7c 8c 9c 10c Jc 3h 10h Jh Qh Kh 4h 2c 2d"),
-            InstantWins.OtherRounds);
+            LightBombsRules.OtherRounds);
         Assert.IsType<RoundStarted>(Assert.Single(start.Events));
 
         var beforeTheChops = start.State.After((An, "3s 4s 5s 6s 7s 8s 9s 10s Js"), (Binh, Pass), (Chi, Pass), (Dung, Pass), (An, "2h"));
@@ -68,7 +68,7 @@ public sealed class ChopMoneyTests
         Assert.Equal([binhChops.Chop!, chiChops.Chop!], outcome.Chops);
         Assert.Equal((3, 2, 4), (state.HandOf(An).Count, state.HandOf(Binh).Count, state.HandOf(Chi).Count));
 
-        var settlement = Settlement.Settle(outcome, Stake, TwoPercent);
+        var settlement = CardCountSettlement.Settle(outcome, Stake, TwoPercent);
 
         Assert.Equal([-9_000, -2_000, 2_000, 8_820], settlement.Seats.Select(seat => seat.Net));
         Assert.Equal(9_000, settlement.Collected);
@@ -102,7 +102,7 @@ public sealed class ChopMoneyTests
                 "Ks Kc Kd Kh 3c 4c 5c 6c As Ac 9c 10d Jd",
                 "2s 2c 2d 3h 4h 5h 6h 7h 8h 9h 10h Jh Qh",
                 "4d 5d 6d 7d 8c 8d 9d 10c Jc Qc Qd Ad Ah"),
-            InstantWins.OtherRounds);
+            LightBombsRules.OtherRounds);
         Assert.IsType<RoundStarted>(Assert.Single(start.Events));
 
         var chop = start.State
@@ -119,7 +119,7 @@ public sealed class ChopMoneyTests
         Assert.Equal(new Chop(Binh, An, Combo("2h"), 6), chop.Chop);
         Assert.Equal((3, 5, 7), (state.HandOf(An).Count, state.HandOf(Binh).Count, state.HandOf(Dung).Count));
 
-        var settlement = Settlement.Settle(state.Outcome!, Stake, TwoPercent);
+        var settlement = CardCountSettlement.Settle(state.Outcome!, Stake, TwoPercent);
 
         Assert.Equal([-9_000, 1_000, 14_700, -7_000], settlement.Seats.Select(seat => seat.Net));
         Assert.Equal(15_000, settlement.Collected);
@@ -132,7 +132,7 @@ public sealed class ChopMoneyTests
     public void A_chop_is_owed_whoever_wins_so_the_winner_itself_can_end_below_zero()
     {
         // Seat 0 goes out; earlier its pair of red twos was chopped by seat 1, which still holds one card.
-        var settlement = Settlement.Settle(
+        var settlement = CardCountSettlement.Settle(
             Played(winner: 0, "9h", [string.Empty, "4s"], new Chop(ChopperSeat: 1, ChoppedSeat: 0, Combo("2d 2h"), 12)), Stake, TwoPercent);
 
         var winner = SeatOf(settlement, 0);
@@ -149,7 +149,7 @@ public sealed class ChopMoneyTests
     public void A_seat_that_owes_as_much_as_it_is_owed_ends_at_exactly_zero()
     {
         // Seat 1 holds three cards (3,000) and chopped a black two of seat 2 (3,000).
-        var settlement = Settlement.Settle(
+        var settlement = CardCountSettlement.Settle(
             Played(winner: 0, "9h", [string.Empty, "4s 6c 9d", "5s"], new Chop(1, 2, Combo("2s"), 3)), Stake, TwoPercent);
 
         Assert.Equal(0, SeatOf(settlement, 1).Net);
@@ -168,8 +168,8 @@ public sealed class ChopMoneyTests
         var chops = new[] { new Chop(1, 2, Combo("7s 7c 7d 7h"), 10), new Chop(2, 1, Combo("8s 8c 8d 8h"), 10), new Chop(0, 1, Combo("2d 2h"), 12) };
         var outcome = Played(winner: 0, "9h", [string.Empty, "4s", "5s"], chops);
 
-        var settlement = Settlement.Settle(outcome, Stake, TwoPercent);
-        var without = Settlement.Settle(outcome with { Chops = [] }, Stake, TwoPercent);
+        var settlement = CardCountSettlement.Settle(outcome, Stake, TwoPercent);
+        var without = CardCountSettlement.Settle(outcome with { Chops = [] }, Stake, TwoPercent);
 
         Assert.Equal(2_000, settlement.Collected);
         Assert.Equal(40, settlement.Rake);
@@ -190,7 +190,7 @@ public sealed class ChopMoneyTests
             new Chop(1, 0, Combo("2h"), 6), new Chop(2, 1, Combo("8s 8c 8d 8h"), 10),
         };
 
-        var settlement = Settlement.Settle(Played(winner: 3, "9h", ["4s", "5s", "6s", string.Empty], chops), Stake, TwoPercent);
+        var settlement = CardCountSettlement.Settle(Played(winner: 3, "9h", ["4s", "5s", "6s", string.Empty], chops), Stake, TwoPercent);
 
         Assert.Equal([Line(SettlementReason.CardsLeft, 1, 1), Line(SettlementReason.ChopPaid, 2, 12)], SeatOf(settlement, 0).Owes);
         Assert.Equal([Line(SettlementReason.CardsLeft, 1, 1), Line(SettlementReason.ChopPaid, 2, 20)], SeatOf(settlement, 1).Owes);
@@ -213,7 +213,7 @@ public sealed class ChopMoneyTests
                 (0, "3c 4c 5c 6c 7c 8c 9c 10c Jc"), (1, "3h 4h 5h 6h 7h 8h 9h 10h Jh"), (2, "4d 5d 6d 7d 8d 9d 10d Jd Qd"),
                 (0, Pass), (1, Pass), (2, "2h"), (0, Pass), (1, "Ks Kc Kd Kh"));
 
-        var settlement = Settlement.Settle(state.Outcome!, Stake, rakeBasisPoints: 0);
+        var settlement = CardCountSettlement.Settle(state.Outcome!, Stake, rakeBasisPoints: 0);
 
         // Seat 2 holds three cards and owes the red two the winner's last play chopped; seat 0 holds four cards.
         Assert.Equal([Line(SettlementReason.CardsLeft, 3, 3), Line(SettlementReason.ChopPaid, 1, 6)], SeatOf(settlement, 2).Owes);
@@ -227,8 +227,8 @@ public sealed class ChopMoneyTests
     {
         var chop = new Chop(0, 1, Combo("2d"), 6);
 
-        var doubled = Settlement.Settle(Played(winner: 0, "3s", [string.Empty, "4s 6c 9d Jh Kd"], chop), Stake, TwoPercent);
-        var plain = Settlement.Settle(Played(winner: 0, "9h", [string.Empty, "4s 6c 9d Jh Kd"], chop), Stake, TwoPercent);
+        var doubled = CardCountSettlement.Settle(Played(winner: 0, "3s", [string.Empty, "4s 6c 9d Jh Kd"], chop), Stake, TwoPercent);
+        var plain = CardCountSettlement.Settle(Played(winner: 0, "9h", [string.Empty, "4s 6c 9d Jh Kd"], chop), Stake, TwoPercent);
 
         Assert.Equal(
             [Line(SettlementReason.CardsLeft, 5, 5), Line(SettlementReason.ThreeOfSpadesFinish, 1, 5), Line(SettlementReason.ChopPaid, 1, 6)],
@@ -246,14 +246,14 @@ public sealed class ChopMoneyTests
     {
         var chopped = new Chop(0, 1, Combo("2h"), 6);
 
-        var settlement = Settlement.Settle(Played(winner: 0, "9h", [string.Empty, "4s 2d"], chopped), Stake, TwoPercent);
+        var settlement = CardCountSettlement.Settle(Played(winner: 0, "9h", [string.Empty, "4s 2d"], chopped), Stake, TwoPercent);
 
         // Two cards (2), the red two still held (6), the red two that was chopped (6).
         Assert.Equal(
             [Line(SettlementReason.CardsLeft, 2, 2), Line(SettlementReason.HeldRedTwo, 1, 6), Line(SettlementReason.ChopPaid, 1, 6)],
             SeatOf(settlement, 1).Owes);
-        Assert.Throws<ArgumentException>(() => Settlement.Settle(Played(winner: 0, "9h", [string.Empty, "4s 2h"], chopped), Stake, TwoPercent));
-        Assert.Throws<ArgumentException>(() => Settlement.Settle(Played(winner: 0, "9h", [string.Empty, "4s", "2h"], chopped), Stake, TwoPercent));
+        Assert.Throws<ArgumentException>(() => CardCountSettlement.Settle(Played(winner: 0, "9h", [string.Empty, "4s 2h"], chopped), Stake, TwoPercent));
+        Assert.Throws<ArgumentException>(() => CardCountSettlement.Settle(Played(winner: 0, "9h", [string.Empty, "4s", "2h"], chopped), Stake, TwoPercent));
     }
 
     /// <summary>"An instant win has no chop."</summary>
@@ -264,19 +264,19 @@ public sealed class ChopMoneyTests
             winnerSeat: 0,
             InstantWinKind.SixPairs,
             finishingPlay: null,
-            [new SeatHand(0, Cards("3s 3d 4s 4c 5s 5c 8s 8c 9s 9d Jd Jc Kd")), new SeatHand(1, Cards("3h 4h 5h 6h 8h 9h 10h Jh Qh Kh Ah Qd Ks"))]);
+            [new SeatHand(0, Cards("3s 3d 4s 4c 5s 5c 8s 8c 9s 9d Jd Jc Kd")), new SeatHand(1, Cards("3h 4h 5h 6h 8h 9h 10h Jh Qh Kh Ah Qd Ks"))], LightBombsRules.OtherRounds);
 
-        var settlement = Settlement.Settle(instant, Stake, TwoPercent);
+        var settlement = CardCountSettlement.Settle(instant, Stake, TwoPercent);
 
         Assert.Empty(settlement.Chops);
         Assert.Equal([25_480, -26_000], settlement.Seats.Select(seat => seat.Net));
-        Assert.Throws<ArgumentException>(() => Settlement.Settle(instant with { Chops = [new Chop(0, 1, Combo("2h"), 6)] }, Stake, TwoPercent));
+        Assert.Throws<ArgumentException>(() => CardCountSettlement.Settle(instant with { Chops = [new Chop(0, 1, Combo("2h"), 6)] }, Stake, TwoPercent));
 
         // Not because its seats still hold thirteen cards: an outcome that says "won at the deal" has no chop, whatever
         // hands it is given.
-        var claimed = new RoundOutcome(0, InstantWinKind.SixPairs, finishingPlay: null, [new SeatHand(0, Cards("3s")), new SeatHand(1, Cards("4s"))]);
-        Assert.Equal([25_480, -26_000], Settlement.Settle(claimed, Stake, TwoPercent).Seats.Select(seat => seat.Net));
-        Assert.Throws<ArgumentException>(() => Settlement.Settle(claimed with { Chops = [new Chop(0, 1, Combo("2h"), 6)] }, Stake, TwoPercent));
+        var claimed = new RoundOutcome(0, InstantWinKind.SixPairs, finishingPlay: null, [new SeatHand(0, Cards("3s")), new SeatHand(1, Cards("4s"))], LightBombsRules.OtherRounds);
+        Assert.Equal([25_480, -26_000], CardCountSettlement.Settle(claimed, Stake, TwoPercent).Seats.Select(seat => seat.Net));
+        Assert.Throws<ArgumentException>(() => CardCountSettlement.Settle(claimed with { Chops = [new Chop(0, 1, Combo("2h"), 6)] }, Stake, TwoPercent));
     }
 
     /// <summary>
@@ -288,9 +288,9 @@ public sealed class ChopMoneyTests
     {
         string[] hands = [string.Empty, "4s 6c", "5s 7c"];
         void Refused(string[] held, params Chop[] chops) =>
-            Assert.Throws<ArgumentException>(() => Settlement.Settle(Played(winner: 0, "9h", held, chops), Stake, TwoPercent));
+            Assert.Throws<ArgumentException>(() => CardCountSettlement.Settle(Played(winner: 0, "9h", held, chops), Stake, TwoPercent));
 
-        Assert.Equal(-8_000, SeatOf(Settlement.Settle(Played(0, "9h", hands, new Chop(2, 1, Combo("2h"), 6)), Stake, TwoPercent), 1).Net);
+        Assert.Equal(-8_000, SeatOf(CardCountSettlement.Settle(Played(0, "9h", hands, new Chop(2, 1, Combo("2h"), 6)), Stake, TwoPercent), 1).Net);
         Refused(hands, new Chop(2, 5, Combo("2h"), 6));                                    // the chopped seat is not in the round
         Refused(hands, new Chop(7, 1, Combo("2h"), 6));                                    // nor is the chopper
         Refused(hands, new Chop(1, 1, Combo("2h"), 6));                                    // a seat does not chop itself
@@ -313,9 +313,9 @@ public sealed class ChopMoneyTests
         const string Thirteen = "3c 4d 5d 6s 7s 8s 9c 10c Js Qs Ks As 3d";
         string[] hands = [string.Empty, Thirteen, "5s"];
 
-        Assert.Equal(-26_000, SeatOf(Settlement.Settle(Played(0, "9h", hands), Stake, TwoPercent), 1).Net);
-        Assert.Throws<ArgumentException>(() => Settlement.Settle(Played(0, "9h", hands, new Chop(2, 1, Combo("2h"), 6)), Stake, TwoPercent));
-        Assert.Throws<ArgumentException>(() => Settlement.Settle(Played(0, "9h", hands, new Chop(1, 2, Combo("2h"), 6)), Stake, TwoPercent));
+        Assert.Equal(-26_000, SeatOf(CardCountSettlement.Settle(Played(0, "9h", hands), Stake, TwoPercent), 1).Net);
+        Assert.Throws<ArgumentException>(() => CardCountSettlement.Settle(Played(0, "9h", hands, new Chop(2, 1, Combo("2h"), 6)), Stake, TwoPercent));
+        Assert.Throws<ArgumentException>(() => CardCountSettlement.Settle(Played(0, "9h", hands, new Chop(1, 2, Combo("2h"), 6)), Stake, TwoPercent));
     }
 
     /// <summary>
@@ -336,14 +336,14 @@ public sealed class ChopMoneyTests
     {
         const string Nine = "2s 2c 2d 2h Ks Kc Kd Kh 9d";
 
-        var settlement = Settlement.Settle(
+        var settlement = CardCountSettlement.Settle(
             Played(winner: 0, "3s", [string.Empty, Nine], new Chop(0, 1, Combo("4s 4c 4d 4h"), 10)), Stake, TwoPercent);
 
         Assert.Equal(Line(SettlementReason.ChopPaid, 1, 10), SeatOf(settlement, 1).Owes[^1]);
         Assert.Equal(66, SeatOf(settlement, 1).OwedInCards);
         Assert.Equal(-66_000, SeatOf(settlement, 1).Net);
-        Assert.True(-SeatOf(settlement, 1).Net <= Settlement.MaximumLoss(Stake, players: 2));
-        Assert.Equal(100, Settlement.MaximumBillInCards);
+        Assert.True(-SeatOf(settlement, 1).Net <= LightBombsRules.Prices.MaximumLoss(Stake, players: 2));
+        Assert.Equal(100, LightBombsRules.MaximumBillInCards);
     }
 
     /// <summary>
@@ -505,15 +505,15 @@ public sealed class ChopMoneyTests
         Impossible(outcome with { Chops = default });
     }
 
-    private static RoundSettlement Settled(RoundOutcome outcome) => Settlement.Settle(outcome, Stake, TwoPercent);
+    private static RoundSettlement Settled(RoundOutcome outcome) => CardCountSettlement.Settle(outcome, Stake, TwoPercent);
 
-    private static void Impossible(RoundOutcome outcome) => Assert.Throws<ArgumentException>(() => Settlement.Settle(outcome, Stake, TwoPercent));
+    private static void Impossible(RoundOutcome outcome) => Assert.Throws<ArgumentException>(() => CardCountSettlement.Settle(outcome, Stake, TwoPercent));
 
     /// <summary>What a seat receives is not set against what it owes: the hold covers what it OWES, whatever comes in.</summary>
     [Fact]
     public void Chop_money_received_does_not_lower_what_the_hold_has_to_cover()
     {
-        var settlement = Settlement.Settle(
+        var settlement = CardCountSettlement.Settle(
             Played(winner: 0, "9h", [string.Empty, "4s 6c 9d", "5s"], new Chop(1, 2, Combo("7s 7c 7d 7h"), 10)), Stake, TwoPercent);
 
         Assert.Equal(3, SeatOf(settlement, 1).OwedInCards);
@@ -542,49 +542,49 @@ public sealed class ChopMoneyTests
         var redTwoChopped = Line(SettlementReason.ChopPaid, 1, 6);
 
         // Exactly the maximum is built: the costliest bill there is, and the same hundred with six of them a chop debt.
-        var atTheMaximum = new SeatSettlement(1, [.. ninetyFour, blackTwos], [], rakePaid: 0);
-        Assert.Equal(Settlement.MaximumBillInCards, atTheMaximum.OwedInCards);
+        var atTheMaximum = new SeatSettlement(1, [.. ninetyFour, blackTwos], [], rakePaid: 0, LightBombsRules.MaximumBillInCards);
+        Assert.Equal(LightBombsRules.MaximumBillInCards, atTheMaximum.OwedInCards);
         Assert.Equal(-100_000, atTheMaximum.Net);
-        Assert.Equal(100, new SeatSettlement(1, [.. ninetyFour, redTwoChopped], [], rakePaid: 0).OwedInCards);
+        Assert.Equal(100, new SeatSettlement(1, [.. ninetyFour, redTwoChopped], [], rakePaid: 0, LightBombsRules.MaximumBillInCards).OwedInCards);
 
         // One card more is not - whether the card too many is on the end-of-round bill alone ...
-        Assert.Throws<InvalidOperationException>(() => new SeatSettlement(1, [.. ninetyFour, blackTwos, Line(SettlementReason.CardsLeft, 1, 1)], [], rakePaid: 0));
+        Assert.Throws<InvalidOperationException>(() => new SeatSettlement(1, [.. ninetyFour, blackTwos, Line(SettlementReason.CardsLeft, 1, 1)], [], rakePaid: 0, LightBombsRules.MaximumBillInCards));
         // ... or the bill is within (96) and the chop debts carry the seat above (102) ...
         var withChopDebts = Assert.Throws<InvalidOperationException>(
-            () => new SeatSettlement(3, [.. ninetyFour, Line(SettlementReason.CardsLeft, 2, 2), redTwoChopped], [], rakePaid: 0));
+            () => new SeatSettlement(3, [.. ninetyFour, Line(SettlementReason.CardsLeft, 2, 2), redTwoChopped], [], rakePaid: 0, LightBombsRules.MaximumBillInCards));
         // ... or the chop debts are all there is.
-        Assert.Throws<InvalidOperationException>(() => new SeatSettlement(1, [Line(SettlementReason.ChopPaid, 11, 101)], [], rakePaid: 0));
+        Assert.Throws<InvalidOperationException>(() => new SeatSettlement(1, [Line(SettlementReason.ChopPaid, 11, 101)], [], rakePaid: 0, LightBombsRules.MaximumBillInCards));
         // What it says: the seat, what it owes, the maximum.
         Assert.Contains("Seat 3 owes 102 cards", withChopDebts.Message, StringComparison.Ordinal);
         Assert.Contains("maximum loss of 100 cards", withChopDebts.Message, StringComparison.Ordinal);
 
         // What the seat RECEIVES is not set against it: 101 owed is refused however much comes in.
         Assert.Throws<InvalidOperationException>(
-            () => new SeatSettlement(1, [.. ninetyFour, blackTwos, Line(SettlementReason.CardsLeft, 1, 1)], [Line(SettlementReason.ChopReceived, 5, 50)], rakePaid: 0));
+            () => new SeatSettlement(1, [.. ninetyFour, blackTwos, Line(SettlementReason.CardsLeft, 1, 1)], [Line(SettlementReason.ChopReceived, 5, 50)], rakePaid: 0, LightBombsRules.MaximumBillInCards));
     }
 
     /// <summary>"Σ nets + rake = 0 to the coin": a settlement that does not balance cannot be built.</summary>
     [Fact]
     public void A_settlement_that_does_not_balance_cannot_be_built()
     {
-        var loser = new SeatSettlement(1, [Line(SettlementReason.CardsLeft, 5, 5)], [], rakePaid: 0);
-        var winner = new SeatSettlement(0, [], [Line(SettlementReason.Collected, 1, 5)], rakePaid: 100);
+        var loser = new SeatSettlement(1, [Line(SettlementReason.CardsLeft, 5, 5)], [], rakePaid: 0, LightBombsRules.MaximumBillInCards);
+        var winner = new SeatSettlement(0, [], [Line(SettlementReason.Collected, 1, 5)], rakePaid: 100, LightBombsRules.MaximumBillInCards);
         RoundSettlement Built(ImmutableArray<SeatSettlement> seats, long rake) => new(0, Stake, TwoPercent, seats, [], collected: 5_000, rake);
 
         Assert.Equal(100, Built([winner, loser], rake: 100).Rake);
         Assert.Equal((4_900, -5_000), (winner.Net, loser.Net));
 
         // A coin created; a coin lost; a rake that differs from what the seats paid.
-        Assert.Throws<InvalidOperationException>(() => Built([new SeatSettlement(0, [], [Line(SettlementReason.Collected, 1, 6)], 100), loser], rake: 100));
-        Assert.Throws<InvalidOperationException>(() => Built([winner, new SeatSettlement(1, [Line(SettlementReason.CardsLeft, 6, 6)], [], 0)], rake: 100));
+        Assert.Throws<InvalidOperationException>(() => Built([new SeatSettlement(0, [], [Line(SettlementReason.Collected, 1, 6)], 100, LightBombsRules.MaximumBillInCards), loser], rake: 100));
+        Assert.Throws<InvalidOperationException>(() => Built([winner, new SeatSettlement(1, [Line(SettlementReason.CardsLeft, 6, 6)], [], 0, LightBombsRules.MaximumBillInCards)], rake: 100));
         Assert.Throws<InvalidOperationException>(() => Built([winner, loser], rake: 99));
 
         // The nets and the rake add up to zero, but no seat paid that rake: a card lost between two seats, called "rake".
-        var collectsFive = new SeatSettlement(0, [], [Line(SettlementReason.Collected, 1, 5)], rakePaid: 0);
-        var owesSix = new SeatSettlement(1, [Line(SettlementReason.CardsLeft, 6, 6)], [], rakePaid: 0);
+        var collectsFive = new SeatSettlement(0, [], [Line(SettlementReason.Collected, 1, 5)], rakePaid: 0, LightBombsRules.MaximumBillInCards);
+        var owesSix = new SeatSettlement(1, [Line(SettlementReason.CardsLeft, 6, 6)], [], rakePaid: 0, LightBombsRules.MaximumBillInCards);
         Assert.Equal(0, collectsFive.Net + owesSix.Net + 1_000);
         Assert.Throws<InvalidOperationException>(() => Built([collectsFive, owesSix], rake: 1_000));
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => new SeatSettlement(0, [], [], rakePaid: -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SeatSettlement(0, [], [], rakePaid: -1, LightBombsRules.MaximumBillInCards));
     }
 }

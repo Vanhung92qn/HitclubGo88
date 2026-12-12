@@ -93,10 +93,10 @@ public sealed class MaximumLossTests
     [InlineData(4)]
     public void The_most_a_player_can_lose_is_100_cards_at_the_stake_whatever_the_number_of_players(int players)
     {
-        Assert.Equal(100, Settlement.MaximumBillInCards);
-        Assert.Equal(100, Settlement.MaximumLoss(1, players));
-        Assert.Equal(100_000, Settlement.MaximumLoss(1_000, players));
-        Assert.Equal(1_000_000_000, Settlement.MaximumLoss(10_000_000, players));   // the client's highest stake tile
+        Assert.Equal(100, LightBombsRules.MaximumBillInCards);
+        Assert.Equal(100, LightBombsRules.Prices.MaximumLoss(1, players));
+        Assert.Equal(100_000, LightBombsRules.Prices.MaximumLoss(1_000, players));
+        Assert.Equal(1_000_000_000, LightBombsRules.Prices.MaximumLoss(10_000_000, players));   // the client's highest stake tile
     }
 
     /// <summary>
@@ -113,11 +113,11 @@ public sealed class MaximumLossTests
 
         Assert.Equal(ShapesByCounting(), survey.Shapes);
         Assert.Equal(12_737_207, survey.Shapes);
-        Assert.Equal(Settlement.MaximumBillInCards, survey.Most);
+        Assert.Equal(LightBombsRules.MaximumBillInCards, survey.Most);
         // The costliest shape: thirteen cards, the four twos and two more fours of a kind.
         Assert.Equal(13, survey.Costliest.Count);
         Assert.Equal(4, survey.Costliest.CountOfRank(Card.TwoRank));
-        Assert.Equal(new HeldBombs(ThreePairStraights: 0, FoursOfAKind: 3, FourPairStraights: 0), Settlement.CostliestBombs(survey.Costliest));
+        Assert.Equal(new HeldBombs(ThreePairStraights: 0, FoursOfAKind: 3, FourPairStraights: 0), LightBombsRules.Prices.CostliestBombs(survey.Costliest));
     }
 
     /// <summary>
@@ -132,7 +132,7 @@ public sealed class MaximumLossTests
     public void A_round_played_from_a_deal_bills_a_loser_exactly_the_maximum(int players)
     {
         string[] named = ["3s 4d 5s 6d 7s 8d 9s 10d Js Qd 4s 6s 8s", "2s 2c 2d 2h Ks Kc Kd Kh As Ac Ad Ah 9d", string.Empty, string.Empty];
-        var start = Round.Start(DealWith(firstSeat: 0, named[..players]), InstantWins.OpeningRound);
+        var start = Round.Start(DealWith(firstSeat: 0, named[..players]), LightBombsRules.OpeningRound);
         Assert.IsType<RoundStarted>(Assert.Single(start.Events));
 
         var state = start.State;
@@ -151,7 +151,7 @@ public sealed class MaximumLossTests
         Assert.True(outcome.ThreeOfSpadesFinish);
 
         const long Stake = 1_000;
-        var settlement = Settlement.Settle(outcome, Stake, Settlement.DefaultRakeBasisPoints);
+        var settlement = CardCountSettlement.Settle(outcome, Stake, LightBombsRules.DefaultRakeBasisPoints);
         var bill = settlement.Losers.Single(l => l.Seat == 1);
         Assert.Equal(
             [
@@ -162,25 +162,25 @@ public sealed class MaximumLossTests
                 new SettlementLine(SettlementReason.HeldFourOfAKind, 3, 30, 30_000),
             ],
             bill.Lines);
-        Assert.Equal(Settlement.MaximumBillInCards, bill.Cards);
-        Assert.Equal(Settlement.MaximumLoss(Stake, players), bill.Amount);
-        Assert.All(settlement.Losers, l => Assert.True(l.Amount <= Settlement.MaximumLoss(Stake, players)));
+        Assert.Equal(LightBombsRules.MaximumBillInCards, bill.Cards);
+        Assert.Equal(LightBombsRules.Prices.MaximumLoss(Stake, players), bill.Amount);
+        Assert.All(settlement.Losers, l => Assert.True(l.Amount <= LightBombsRules.Prices.MaximumLoss(Stake, players)));
     }
 
     /// <summary>
     /// A fact for the owner, not a second maximum: with the sheet's "other rounds" instant wins in force a hand with the
     /// four twos, six pairs, five pair-straights or the dragon straight wins at the deal instead of losing, and the
     /// costliest hand left costs 87 cards — a loser that never played against a winner out on the 3♠ (52), three twos
-    /// (6 + 6 + 3) and two fours of a kind (20). The server holds <see cref="Settlement.MaximumLoss"/> in every round.
+    /// (6 + 6 + 3) and two fours of a kind (20). The server holds <see cref="LightBombsRules.Prices.MaximumLoss"/> in every round.
     /// </summary>
     [Fact]
     public void With_the_other_rounds_instant_wins_in_force_the_costliest_hand_costs_87_cards()
     {
         var example = Cards("2c 2d 2h Ks Kc Kd Kh As Ac Ad Ah 9d Qs");
-        var bill = Assert.Single(Settlement.Settle(Outcome(example, threeOfSpadesFinish: true), 1, 0).Losers);
+        var bill = Assert.Single(CardCountSettlement.Settle(Outcome(example, threeOfSpadesFinish: true), 1, 0).Losers);
 
         Assert.Equal(87, EveryShape.Value.MostWithoutAnOtherRoundsInstantWin);
-        Assert.Null(InstantWins.Find(example, InstantWins.OtherRounds));
+        Assert.Null(InstantWins.Find(example, LightBombsRules.OtherRounds.InstantWins));
         Assert.Equal(87, bill.Cards);
     }
 
@@ -210,8 +210,8 @@ public sealed class MaximumLossTests
 
             foreach (var threeOfSpadesFinish in Endings)
             {
-                var before = Assert.Single(Settlement.Settle(Outcome(hand, threeOfSpadesFinish), 1, 0).Losers).Cards;
-                var after = Assert.Single(Settlement.Settle(Outcome(reshuffled, threeOfSpadesFinish), 1, 0).Losers).Cards;
+                var before = Assert.Single(CardCountSettlement.Settle(Outcome(hand, threeOfSpadesFinish), 1, 0).Losers).Cards;
+                var after = Assert.Single(CardCountSettlement.Settle(Outcome(reshuffled, threeOfSpadesFinish), 1, 0).Losers).Cards;
                 Assert.True(before == after, $"{hand} costs {before}, {reshuffled} costs {after}");
             }
         }
@@ -243,12 +243,12 @@ public sealed class MaximumLossTests
 
             choppable++;
             var shape = Assert.Single(ChoppableShapes, s => s.IsShapeOf(cards));
-            Assert.True(shape.PriceInCards == Settlement.ChopPriceInCards(thing), $"{cards} costs {Settlement.ChopPriceInCards(thing)}, its shape {shape.PriceInCards}");
+            Assert.True(shape.PriceInCards == LightBombsRules.Prices.ChopPriceInCards(thing), $"{cards} costs {LightBombsRules.Prices.ChopPriceInCards(thing)}, its shape {shape.PriceInCards}");
             met.Add(shape);
 
             // Held by a loser when the round ends, the same cards are billed their count and this much more.
-            var held = Settlement.Settle(Outcome(cards, threeOfSpadesFinish: false), 1, 0).Seats[1].OwedInCards - cards.Count;
-            Assert.True(held == Settlement.ChopPriceInCards(thing), $"{cards} costs {held} when held and {Settlement.ChopPriceInCards(thing)} when chopped");
+            var held = CardCountSettlement.Settle(Outcome(cards, threeOfSpadesFinish: false), 1, 0).Seats[1].OwedInCards - cards.Count;
+            Assert.True(held == LightBombsRules.Prices.ChopPriceInCards(thing), $"{cards} costs {held} when held and {LightBombsRules.Prices.ChopPriceInCards(thing)} when chopped");
         }
 
         // 52 + 1,326 + 22,100 + 270,725 sets of up to four cards; 6³ choices on each of 11 runs of three ranks, 6⁴ on each of 10 runs of four.
@@ -360,12 +360,12 @@ public sealed class MaximumLossTests
         // (48): the four twos and two more fours of a kind, in a hand of twelve cards already.
         Assert.Equal(MostPenaltiesOfAHand, chops.MostPenalties);
         Assert.Equal(4, chops.CostliestToHold.CountOfRank(Card.TwoRank));
-        Assert.Equal(new HeldBombs(ThreePairStraights: 0, FoursOfAKind: 3, FourPairStraights: 0), Settlement.CostliestBombs(chops.CostliestToHold));
+        Assert.Equal(new HeldBombs(ThreePairStraights: 0, FoursOfAKind: 3, FourPairStraights: 0), LightBombsRules.Prices.CostliestBombs(chops.CostliestToHold));
 
         // A seat that was chopped holds twelve cards at most: 24 when counted twice, and 48 of penalties and chops.
         const int MostCardsOfASeatThatPlayed = Deal.HandSize - 1;
         Assert.Equal(72, (2 * MostCardsOfASeatThatPlayed) + chops.MostPenalties);
-        Assert.True(72 <= Settlement.MaximumBillInCards);
+        Assert.True(72 <= LightBombsRules.MaximumBillInCards);
     }
 
     /// <summary>
@@ -391,7 +391,7 @@ public sealed class MaximumLossTests
         Assert.True(loser.ThreeOfSpadesFinish);
         Assert.Equal(9, loser.Left.Count);
         Assert.Equal(4, loser.Left.CountOfRank(Card.TwoRank));
-        Assert.Equal(new HeldBombs(ThreePairStraights: 0, FoursOfAKind: 2, FourPairStraights: 0), Settlement.CostliestBombs(loser.Left));
+        Assert.Equal(new HeldBombs(ThreePairStraights: 0, FoursOfAKind: 2, FourPairStraights: 0), LightBombsRules.Prices.CostliestBombs(loser.Left));
         var chopped = Assert.Single(loser.Chopped);
         Assert.Equal(CombinationKind.FourOfAKind, chopped.Example.Kind);
         Assert.Equal(10, chopped.PriceInCards);
@@ -406,7 +406,7 @@ public sealed class MaximumLossTests
         Assert.Equal(winner.OwedInCards, SettledOwedInCards(winner));
 
         // Below what the server holds, with room: the seat that owes the maximum was never chopped.
-        Assert.True(MostAChoppedSeatCanOwe < Settlement.MaximumBillInCards && MostAWinnerCanOwe < MostAChoppedSeatCanOwe);
+        Assert.True(MostAChoppedSeatCanOwe < LightBombsRules.MaximumBillInCards && MostAWinnerCanOwe < MostAChoppedSeatCanOwe);
     }
 
     /// <summary>
@@ -449,7 +449,7 @@ public sealed class MaximumLossTests
     public void A_round_played_from_a_deal_bills_a_chopped_seat_exactly_66_cards(int players)
     {
         string[] named = ["3s 5s 5c 5d 5h 6s 6d 7s 8d 9s 10d Js Qd", "4s 4c 4d 4h Ks Kc Kd Kh 2s 2c 2d 2h 9d", string.Empty, string.Empty];
-        var start = Round.Start(DealWith(firstSeat: 1, named[..players]), InstantWins.OpeningRound);
+        var start = Round.Start(DealWith(firstSeat: 1, named[..players]), LightBombsRules.OpeningRound);
         Assert.IsType<RoundStarted>(Assert.Single(start.Events));
 
         var outcome = PlayOut(start.State, chopperAndWinner: 0, chopped: 1, FourFours, FourFives);
@@ -458,7 +458,7 @@ public sealed class MaximumLossTests
         Assert.Equal([new Chop(ChopperSeat: 0, ChoppedSeat: 1, Combo("4s 4c 4d 4h"), PriceInCards: 10)], outcome.Chops);
 
         const long Stake = 1_000;
-        var settlement = Settlement.Settle(outcome, Stake, Settlement.DefaultRakeBasisPoints);
+        var settlement = CardCountSettlement.Settle(outcome, Stake, LightBombsRules.DefaultRakeBasisPoints);
         var seat = settlement.Seats.Single(s => s.Seat == 1);
         Assert.Equal(
             [
@@ -473,7 +473,7 @@ public sealed class MaximumLossTests
         Assert.Equal(MostAChoppedSeatCanOwe, seat.OwedInCards);
         Assert.Empty(seat.Receives);
         Assert.Equal(-66_000, seat.Net);
-        Assert.True(-seat.Net <= Settlement.MaximumLoss(Stake, players));
+        Assert.True(-seat.Net <= LightBombsRules.Prices.MaximumLoss(Stake, players));
         Assert.Equal(new SettlementLine(SettlementReason.ChopReceived, 1, 10, 10_000), settlement.Seats.Single(s => s.Seat == 0).Receives[^1]);
     }
 
@@ -488,7 +488,7 @@ public sealed class MaximumLossTests
     {
         var start = Round.Start(
             DealWith(firstSeat: 1, "3s 5s 5c 6s 6c 7s 7c 8s 8c 9s 10d Js Qd", "2s 2c 2d 2h Ks Kc Kd Kh As Ac Ad Ah 9d"),
-            InstantWins.OpeningRound);
+            LightBombsRules.OpeningRound);
         Assert.IsType<RoundStarted>(Assert.Single(start.Events));
 
         var outcome = PlayOut(start.State, chopperAndWinner: 0, chopped: 1, Cards("2s 2c 2d 2h"), Cards("5s 5c 6s 6c 7s 7c 8s 8c"));
@@ -496,7 +496,7 @@ public sealed class MaximumLossTests
         Assert.Equal([new Chop(ChopperSeat: 0, ChoppedSeat: 1, Combo("2s 2c 2d 2h"), PriceInCards: 28)], outcome.Chops);
 
         const long Stake = 1_000;
-        var seat = Settlement.Settle(outcome, Stake, Settlement.DefaultRakeBasisPoints).Seats.Single(s => s.Seat == 1);
+        var seat = CardCountSettlement.Settle(outcome, Stake, LightBombsRules.DefaultRakeBasisPoints).Seats.Single(s => s.Seat == 1);
         Assert.Equal(
             [
                 new SettlementLine(SettlementReason.CardsLeft, 9, 9, 9_000),
@@ -527,7 +527,7 @@ public sealed class MaximumLossTests
                 "6s 6c 7s 7c 8s 8c 9s 9c 3s 3c 10s 10c As",
                 "Js Jc Jd Jh Ks Kc Kd Kh 3d 9d 10d Ac Ad",
                 "Qs Qc Qd Qh 6d 6h 7d 7h 8d 8h 3h 9h 10h"),
-            InstantWins.OpeningRound);
+            LightBombsRules.OpeningRound);
         Assert.IsType<RoundStarted>(Assert.Single(start.Events));
 
         (int Seat, string Move)[] moves =
@@ -568,7 +568,7 @@ public sealed class MaximumLossTests
         Assert.Equal(chops, outcome.Chops);
 
         const long Stake = 1_000;
-        var settlement = Settlement.Settle(outcome, Stake, Settlement.DefaultRakeBasisPoints);
+        var settlement = CardCountSettlement.Settle(outcome, Stake, LightBombsRules.DefaultRakeBasisPoints);
         var winner = settlement.Seats.Single(seat => seat.Seat == 0);
         Assert.Equal([new SettlementLine(SettlementReason.ChopPaid, 3, 48, 48_000)], winner.Owes);
         Assert.Equal(
@@ -578,7 +578,7 @@ public sealed class MaximumLossTests
         Assert.Equal(160, winner.RakePaid);
         Assert.Equal([-24_160, 24_000, 17_000, -17_000], settlement.Seats.Select(seat => seat.Net));
         Assert.Equal(160, settlement.Rake);
-        Assert.True(-winner.Net <= Settlement.MaximumLoss(Stake, players: 4));
+        Assert.True(-winner.Net <= LightBombsRules.Prices.MaximumLoss(Stake, players: 4));
     }
 
     /// <summary>
@@ -592,7 +592,7 @@ public sealed class MaximumLossTests
     {
         var start = Round.Start(
             DealWith(firstSeat: 2, "3s 5s 5c 5d 5h 6s 6d 7s 8d 9s 10d Js Qd", "2s 2c 2d 2h Ks Kc Kd Kh As Ac Ad Ah 9d", "4s 4c 4d 4h"),
-            InstantWins.OpeningRound);
+            LightBombsRules.OpeningRound);
         Assert.IsType<RoundStarted>(Assert.Single(start.Events));
 
         var outcome = PlayOut(start.State, chopperAndWinner: 0, chopped: 2, FourFours, FourFives);
@@ -601,12 +601,12 @@ public sealed class MaximumLossTests
         Assert.Equal(Deal.HandSize, outcome.Hands.Single(h => h.Seat == 1).Hand.Count);
 
         const long Stake = 1_000;
-        var settlement = Settlement.Settle(outcome, Stake, Settlement.DefaultRakeBasisPoints);
+        var settlement = CardCountSettlement.Settle(outcome, Stake, LightBombsRules.DefaultRakeBasisPoints);
         var neverPlayed = settlement.Seats.Single(s => s.Seat == 1);
         Assert.DoesNotContain(neverPlayed.Owes, line => line.Reason == SettlementReason.ChopPaid);
         Assert.Equal(new SettlementLine(SettlementReason.NeverPlayed, 1, 26, 26_000), neverPlayed.Owes[0]);
-        Assert.Equal(Settlement.MaximumBillInCards, neverPlayed.OwedInCards);
-        Assert.Equal(-Settlement.MaximumLoss(Stake, 3), neverPlayed.Net);
+        Assert.Equal(LightBombsRules.MaximumBillInCards, neverPlayed.OwedInCards);
+        Assert.Equal(-LightBombsRules.Prices.MaximumLoss(Stake, 3), neverPlayed.Net);
 
         // The seat that was chopped owes its nine cards twice over and the chop: far below.
         var chopped = settlement.Seats.Single(s => s.Seat == 2);
@@ -615,7 +615,7 @@ public sealed class MaximumLossTests
 
         // A chop that names the seat that never played cannot have happened: it is refused, not billed.
         var impossible = outcome with { Chops = [.. outcome.Chops, new Chop(ChopperSeat: 2, ChoppedSeat: 1, Combo("5s 5c 5d 5h"), PriceInCards: 10)] };
-        Assert.Throws<ArgumentException>(() => Settlement.Settle(impossible, Stake, Settlement.DefaultRakeBasisPoints));
+        Assert.Throws<ArgumentException>(() => CardCountSettlement.Settle(impossible, Stake, LightBombsRules.DefaultRakeBasisPoints));
     }
 
     [Fact]
@@ -623,13 +623,13 @@ public sealed class MaximumLossTests
     {
         const long LargestForFour = MoneyLimits.MaxAbsoluteAmount / (100 * 3);
 
-        Assert.Equal(100 * LargestForFour, Settlement.MaximumLoss(LargestForFour, 4));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Settlement.MaximumLoss(LargestForFour + 1, 4));
-        Assert.Equal(100 * (LargestForFour + 1), Settlement.MaximumLoss(LargestForFour + 1, 2));   // one loser only: a larger stake fits
-        Assert.Throws<ArgumentOutOfRangeException>(() => Settlement.MaximumLoss(0, 2));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Settlement.MaximumLoss(-1, 2));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Settlement.MaximumLoss(1_000, 1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Settlement.MaximumLoss(1_000, 5));
+        Assert.Equal(100 * LargestForFour, LightBombsRules.Prices.MaximumLoss(LargestForFour, 4));
+        Assert.Throws<ArgumentOutOfRangeException>(() => LightBombsRules.Prices.MaximumLoss(LargestForFour + 1, 4));
+        Assert.Equal(100 * (LargestForFour + 1), LightBombsRules.Prices.MaximumLoss(LargestForFour + 1, 2));   // one loser only: a larger stake fits
+        Assert.Throws<ArgumentOutOfRangeException>(() => LightBombsRules.Prices.MaximumLoss(0, 2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => LightBombsRules.Prices.MaximumLoss(-1, 2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => LightBombsRules.Prices.MaximumLoss(1_000, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => LightBombsRules.Prices.MaximumLoss(1_000, 5));
     }
 
     // A round that was played: seat 0 won, seat 1 holds the hand.
@@ -637,7 +637,7 @@ public sealed class MaximumLossTests
         winnerSeat: 0,
         instantWin: null,
         threeOfSpadesFinish ? ThreeOfSpadesAlone : AnotherCardAlone,
-        [new SeatHand(0, CardSet.Empty), new SeatHand(1, hand)]);
+        [new SeatHand(0, CardSet.Empty), new SeatHand(1, hand)], LightBombsRules.OtherRounds);
 
     // Whether the ranks of a hand alone make it one of the "other rounds" instant wins of the sheet (the four twos, six
     // pairs, five pair-straights, the dragon straight). Cards played from a hand never undo one of these, so the cards of
@@ -729,7 +729,7 @@ public sealed class MaximumLossTests
                             continue;
                         }
 
-                        var cards = Settlement.Settle(Outcome(hand, threeOfSpadesFinish), 1, 0).Losers[0].Cards;
+                        var cards = CardCountSettlement.Settle(Outcome(hand, threeOfSpadesFinish), 1, 0).Losers[0].Cards;
                         localMostWithoutInstantWin = instantWin ? localMostWithoutInstantWin : Math.Max(localMostWithoutInstantWin, cards);
                         if (cards > localMost)
                         {
@@ -769,9 +769,9 @@ public sealed class MaximumLossTests
     // What a hand costs beyond the count of its cards: its twos, and the bombs it is charged for. The walk checks it
     // against the bill of every shape, both ways a round can end (ChopTally.Visit).
     private static int Penalties(CardSet hand) =>
-        (hand.Intersect(RedTwoCards).Count * Settlement.CardsPerHeldRedTwo)
-        + (hand.Intersect(BlackTwoCards).Count * Settlement.CardsPerHeldBlackTwo)
-        + Settlement.CostliestBombs(hand).Cards;
+        (hand.Intersect(RedTwoCards).Count * LightBombsRules.CardsPerHeldRedTwo)
+        + (hand.Intersect(BlackTwoCards).Count * LightBombsRules.CardsPerHeldBlackTwo)
+        + LightBombsRules.Prices.CardsOf(LightBombsRules.Prices.CostliestBombs(hand));
 
     // The hand of a shape, as the walk makes it: the highest cards of each rank from 3 to A, and the twos by colour.
     private static CardSet HandOf(ReadOnlySpan<int> cardsOfRank, int redTwos, int blackTwos)
@@ -816,7 +816,7 @@ public sealed class MaximumLossTests
                 CardsPerRank: ranks == 0 ? 0 : belowTheTwos.Count / ranks,
                 RedTwos: thing.Cards.Intersect(RedTwoCards).Count,
                 BlackTwos: thing.Cards.Intersect(BlackTwoCards).Count,
-                PriceInCards: Settlement.ChopPriceInCards(thing));
+                PriceInCards: LightBombsRules.Prices.ChopPriceInCards(thing));
         })];
     }
 
@@ -830,8 +830,8 @@ public sealed class MaximumLossTests
         var canFollowTheThreeOfSpades = !hand.Contains(Card.ThreeOfSpades);
         tally.Visit(
             hand,
-            Settlement.Settle(Outcome(hand, threeOfSpadesFinish: false), 1, 0).Seats[1].OwedInCards,
-            canFollowTheThreeOfSpades ? Settlement.Settle(Outcome(hand, threeOfSpadesFinish: true), 1, 0).Seats[1].OwedInCards : null);
+            CardCountSettlement.Settle(Outcome(hand, threeOfSpadesFinish: false), 1, 0).Seats[1].OwedInCards,
+            canFollowTheThreeOfSpades ? CardCountSettlement.Settle(Outcome(hand, threeOfSpadesFinish: true), 1, 0).Seats[1].OwedInCards : null);
         Assert.Null(tally.Counterexample);
         Assert.Equal(tally.Trace.Count, tally.Families);
         return tally.Trace;
@@ -856,7 +856,7 @@ public sealed class MaximumLossTests
 
             free = free.Except(cards);
             var thing = Classified(cards);
-            chops.Add(new Chop(ChopperSeat: others[chops.Count % others.Length], ChoppedSeat: 1, thing, Settlement.ChopPriceInCards(thing)));
+            chops.Add(new Chop(ChopperSeat: others[chops.Count % others.Length], ChoppedSeat: 1, thing, LightBombsRules.Prices.ChopPriceInCards(thing)));
         }
 
         // The winner goes out on the 3♠ alone when the search says so (the 3♠ is then still free), on any other card if not.
@@ -871,9 +871,9 @@ public sealed class MaximumLossTests
             hands.Add(new SeatHand(other, hand));
         }
 
-        var outcome = new RoundOutcome(winner, instantWin: null, Classified(lastCard), hands.ToImmutable()) { Chops = chops.ToImmutable() };
+        var outcome = new RoundOutcome(winner, instantWin: null, Classified(lastCard), hands.ToImmutable(), LightBombsRules.OtherRounds) { Chops = chops.ToImmutable() };
         Assert.Equal(seat.ThreeOfSpadesFinish, outcome.ThreeOfSpadesFinish);
-        return Settlement.Settle(outcome, 1, 0).Seats[1].OwedInCards;
+        return CardCountSettlement.Settle(outcome, 1, 0).Seats[1].OwedInCards;
 
         static CardSet Highest(CardSet cards, int count) => CardSet.Of([.. cards.Reverse().Take(count)]);
     }
@@ -1219,7 +1219,7 @@ public sealed class MaximumLossTests
 
             // A bill is the count of the cards - once, or twice - and their penalties: the search may reason on the parts.
             var penalties = Penalties(hand);
-            var count = hand.Count == Deal.HandSize ? Settlement.NeverPlayedCards : hand.Count;
+            var count = hand.Count == Deal.HandSize ? LightBombsRules.NeverPlayedCards : hand.Count;
             if (bill != count + penalties || (billAfterTheThreeOfSpades is { } doubled && doubled != count + count + penalties))
             {
                 Counterexample ??= $"{hand} is billed {bill} (and {billAfterTheThreeOfSpades} after the 3♠): not {count} for its cards and {penalties} of penalties";

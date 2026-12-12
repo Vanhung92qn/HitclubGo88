@@ -28,7 +28,7 @@ public sealed class RoundPropertyTests
             var context = $"{players} players, round {round}";
             var seats = Enumerable.Range(0, Deal.MaximumPlayers).OrderBy(_ => random.Next()).Take(players).ToArray();
             var deal = Deal.Shuffle(seats, new SeededShuffleSource(random.Next()));
-            var state = Round.Start(deal, []).State;
+            var state = Round.Start(deal, TestRounds.NoInstantWins).State;
 
             var undealt = deal.Hands.Aggregate(CardSet.FullDeck, (deck, h) => deck.Except(h.Hand));
             var pile = CardSet.Empty;
@@ -134,15 +134,15 @@ public sealed class RoundPropertyTests
 
             // The money of the round: nothing created, nothing lost, nobody billed above the amount held at the deal.
             var stake = random.Next(1, 1_000_000);
-            var settlement = Settlement.Settle(outcome, stake, Settlement.DefaultRakeBasisPoints);
+            var settlement = CardCountSettlement.Settle(outcome, stake, LightBombsRules.DefaultRakeBasisPoints);
             Assert.True(settlement.Losers.Sum(l => l.Amount) == settlement.Collected && settlement.WinnerNet + settlement.Rake == settlement.Collected, context);
             Assert.True(settlement.Losers.Length == players - 1 && settlement.Losers.All(l => l.Amount > 0), context);
-            Assert.True(settlement.Losers.All(l => l.Amount <= Settlement.MaximumLoss(stake, players)), context);
+            Assert.True(settlement.Losers.All(l => l.Amount <= LightBombsRules.Prices.MaximumLoss(stake, players)), context);
 
             // And with the chops of the round counted in (ChopPropertyTests looks at them one by one): the same two promises
             // for every seat, the winner included.
             Assert.True(settlement.Seats.Sum(s => s.Net) + settlement.Rake == 0, context);
-            Assert.True(settlement.Seats.All(s => (long)s.OwedInCards * stake <= Settlement.MaximumLoss(stake, players)), context);
+            Assert.True(settlement.Seats.All(s => (long)s.OwedInCards * stake <= LightBombsRules.Prices.MaximumLoss(stake, players)), context);
         }
 
         // The run must have met every kind of move to mean anything.
@@ -162,7 +162,7 @@ public sealed class RoundPropertyTests
     {
         for (var round = 0; round < 300; round++)
         {
-            var state = Round.Start(Deal.Shuffle([.. Enumerable.Range(0, players)], new SeededShuffleSource(round)), []).State;
+            var state = Round.Start(Deal.Shuffle([.. Enumerable.Range(0, players)], new SeededShuffleSource(round)), TestRounds.NoInstantWins).State;
             var first = state.TurnSeat;
             var moves = 0;
             while (!state.IsFinished)

@@ -11,17 +11,17 @@ namespace Games.TienLen.Tests;
 public sealed class SettlementTests
 {
     private const long Stake = 1_000;
-    private const int TwoPercent = Settlement.DefaultRakeBasisPoints;
+    private const int TwoPercent = LightBombsRules.DefaultRakeBasisPoints;
 
     // Seat 0 wins with this play; seats 1, 2, 3 hold what the test gives them.
     private static RoundOutcome Played(string finishingPlay, params string[] losers) => new(
         winnerSeat: 0,
         instantWin: null,
         Combo(finishingPlay),
-        [new SeatHand(0, CardSet.Empty), .. losers.Select((cards, index) => new SeatHand(index + 1, Cards(cards)))]);
+        [new SeatHand(0, CardSet.Empty), .. losers.Select((cards, index) => new SeatHand(index + 1, Cards(cards)))], LightBombsRules.OtherRounds);
 
     private static LoserBill BillOf(string hand, string finishingPlay = "9h") =>
-        Assert.Single(Settlement.Settle(Played(finishingPlay, hand), Stake, TwoPercent).Losers);
+        Assert.Single(CardCountSettlement.Settle(Played(finishingPlay, hand), Stake, TwoPercent).Losers);
 
     private static SettlementLine Line(SettlementReason reason, int count, int cards) => new(reason, count, cards, cards * Stake);
 
@@ -29,7 +29,7 @@ public sealed class SettlementTests
     [Fact]
     public void A_loser_pays_one_stake_for_each_card_it_still_holds()
     {
-        var settlement = Settlement.Settle(Played("9h", "4s 6c 9d Jh Kd"), Stake, TwoPercent);
+        var settlement = CardCountSettlement.Settle(Played("9h", "4s 6c 9d Jh Kd"), Stake, TwoPercent);
 
         var bill = Assert.Single(settlement.Losers);
         Assert.Equal(1, bill.Seat);
@@ -48,7 +48,7 @@ public sealed class SettlementTests
     public void Every_loser_pays_the_winner_its_own_cards_and_the_rake_is_taken_once_from_the_total()
     {
         // 1, 7 and 12 cards at 100 a card: 100 + 700 + 1,200 = 2,000; 2% is 40.
-        var settlement = Settlement.Settle(
+        var settlement = CardCountSettlement.Settle(
             Played("9h", "4s", "4c 5c 6d 7d 9s Jc Kc", "3c 4d 5d 6s 7s 8s 9c 10c Js Qs Ks As"), 100, TwoPercent);
 
         Assert.Equal([1, 2, 3], settlement.Losers.Select(l => l.Seat));
@@ -65,7 +65,7 @@ public sealed class SettlementTests
     [Fact]
     public void The_rake_is_rounded_down_on_the_whole_take_not_on_each_bill()
     {
-        var settlement = Settlement.Settle(Played("9h", "3c 4d 5d 6s 7s 8s 9c", "3d 4c 5c 6c 7c 8c 9d"), stake: 7, TwoPercent);
+        var settlement = CardCountSettlement.Settle(Played("9h", "3c 4d 5d 6s 7s 8s 9c", "3d 4c 5c 6c 7c 8c 9d"), stake: 7, TwoPercent);
 
         Assert.Equal(98, settlement.Collected);
         Assert.Equal(1, settlement.Rake);
@@ -81,13 +81,13 @@ public sealed class SettlementTests
     [InlineData(MoneyLimits.MaxAbsoluteAmount, 10_000, MoneyLimits.MaxAbsoluteAmount)]
     [InlineData(MoneyLimits.MaxAbsoluteAmount, 9_999, 9_006_298_534_815_516)] // ⌊(2^53 − 1) × 9,999 / 10,000⌋, no overflow
     public void The_rake_is_rounded_down_exactly_for_every_safe_amount(long collected, int basisPoints, long rake) =>
-        Assert.Equal(rake, Settlement.RakeOf(collected, basisPoints));
+        Assert.Equal(rake, CardCountSettlement.RakeOf(collected, basisPoints));
 
     [Fact]
     public void The_owners_rake_is_two_percent()
     {
-        Assert.Equal(200, Settlement.DefaultRakeBasisPoints);
-        Assert.Equal(10_000, Settlement.WholeInBasisPoints);
+        Assert.Equal(200, LightBombsRules.DefaultRakeBasisPoints);
+        Assert.Equal(10_000, CardCountSettlement.WholeInBasisPoints);
     }
 
     /// <summary>"Heo Đỏ: phạt 6 lá." — and the two is still a card of the hand (owner's default).</summary>
@@ -184,10 +184,10 @@ public sealed class SettlementTests
     public void The_bombs_a_hand_is_charged_for_are_the_split_of_its_cards_that_costs_most(
         string hand, int threePairStraights, int foursOfAKind, int fourPairStraights)
     {
-        var bombs = Settlement.CostliestBombs(Cards(hand));
+        var bombs = LightBombsRules.Prices.CostliestBombs(Cards(hand));
 
         Assert.Equal(new HeldBombs(threePairStraights, foursOfAKind, fourPairStraights), bombs);
-        Assert.Equal((6 * threePairStraights) + (10 * foursOfAKind) + (10 * fourPairStraights), bombs.Cards);
+        Assert.Equal((6 * threePairStraights) + (10 * foursOfAKind) + (10 * fourPairStraights), LightBombsRules.Prices.CardsOf(bombs));
     }
 
     /// <summary>The owner's default: four twos held are four twos (6 + 6 + 3 + 3) and a four of a kind (10).</summary>
@@ -276,9 +276,9 @@ public sealed class SettlementTests
                 new SeatHand(0, Cards("7s 7c 7d 7h 3c 4d 5d 6s 9c 10c Js 2s 2h")),   // a four of a kind and two twos: not charged
                 new SeatHand(2, Cards("3s 3d 4s 4c 5s 5c 8s 8c 9s 9d Jd Jc Kd")),
                 new SeatHand(3, Cards("3h 4h 5h 6h 8h 9h 10h Jh Qh Kh Ah Qd Ks")),
-            ]);
+            ], LightBombsRules.OtherRounds);
 
-        var settlement = Settlement.Settle(outcome, Stake, TwoPercent);
+        var settlement = CardCountSettlement.Settle(outcome, Stake, TwoPercent);
 
         Assert.Equal(2, settlement.WinnerSeat);
         Assert.Equal([0, 3], settlement.Losers.Select(l => l.Seat));
@@ -296,13 +296,13 @@ public sealed class SettlementTests
     [Fact]
     public void The_sheets_numbers()
     {
-        Assert.Equal(6, Settlement.CardsPerHeldRedTwo);
-        Assert.Equal(3, Settlement.CardsPerHeldBlackTwo);
-        Assert.Equal(6, Settlement.CardsPerHeldThreePairStraight);
-        Assert.Equal(10, Settlement.CardsPerHeldFourOfAKind);
-        Assert.Equal(10, Settlement.CardsPerHeldFourPairStraight);
-        Assert.Equal(26, Settlement.NeverPlayedCards);
-        Assert.Equal(26, Settlement.InstantWinCards);
+        Assert.Equal(6, LightBombsRules.CardsPerHeldRedTwo);
+        Assert.Equal(3, LightBombsRules.CardsPerHeldBlackTwo);
+        Assert.Equal(6, LightBombsRules.CardsPerHeldThreePairStraight);
+        Assert.Equal(10, LightBombsRules.CardsPerHeldFourOfAKind);
+        Assert.Equal(10, LightBombsRules.CardsPerHeldFourPairStraight);
+        Assert.Equal(26, LightBombsRules.NeverPlayedCards);
+        Assert.Equal(26, LightBombsRules.InstantWinCards);
     }
 
     [Fact]
@@ -310,13 +310,13 @@ public sealed class SettlementTests
     {
         var outcome = Played("9h", "4s");
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => Settlement.Settle(outcome, 0, TwoPercent));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Settlement.Settle(outcome, -5, TwoPercent));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Settlement.Settle(outcome, Stake, -1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Settlement.Settle(outcome, Stake, 10_001));
-        Assert.Throws<ArgumentException>(() => Settlement.Settle(outcome with { WinnerSeat = 9 }, Stake, TwoPercent));
+        Assert.Throws<ArgumentOutOfRangeException>(() => CardCountSettlement.Settle(outcome, 0, TwoPercent));
+        Assert.Throws<ArgumentOutOfRangeException>(() => CardCountSettlement.Settle(outcome, -5, TwoPercent));
+        Assert.Throws<ArgumentOutOfRangeException>(() => CardCountSettlement.Settle(outcome, Stake, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => CardCountSettlement.Settle(outcome, Stake, 10_001));
+        Assert.Throws<ArgumentException>(() => CardCountSettlement.Settle(outcome with { WinnerSeat = 9 }, Stake, TwoPercent));
         // A loser of a round that was played holds at least one card.
-        Assert.Throws<ArgumentException>(() => Settlement.Settle(Played("9h", string.Empty), Stake, TwoPercent));
+        Assert.Throws<ArgumentException>(() => CardCountSettlement.Settle(Played("9h", string.Empty), Stake, TwoPercent));
     }
 
     /// <summary>
@@ -327,12 +327,12 @@ public sealed class SettlementTests
     public void The_winner_of_an_outcome_has_exactly_one_hand_in_it()
     {
         var finishingPlay = Combo("9h");
-        var nobodyWon = new RoundOutcome(winnerSeat: 2, instantWin: null, finishingPlay, [new SeatHand(0, Cards("4s")), new SeatHand(1, Cards("5s"))]);
+        var nobodyWon = new RoundOutcome(winnerSeat: 2, instantWin: null, finishingPlay, [new SeatHand(0, Cards("4s")), new SeatHand(1, Cards("5s"))], LightBombsRules.OtherRounds);
         var twoWinners = new RoundOutcome(
-            winnerSeat: 0, instantWin: null, finishingPlay, [new SeatHand(0, CardSet.Empty), new SeatHand(0, CardSet.Empty), new SeatHand(1, Cards("5s"))]);
+            winnerSeat: 0, instantWin: null, finishingPlay, [new SeatHand(0, CardSet.Empty), new SeatHand(0, CardSet.Empty), new SeatHand(1, Cards("5s"))], LightBombsRules.OtherRounds);
 
-        Assert.Throws<ArgumentException>(() => Settlement.Settle(nobodyWon, Stake, TwoPercent));
-        Assert.Throws<ArgumentException>(() => Settlement.Settle(twoWinners, Stake, TwoPercent));
+        Assert.Throws<ArgumentException>(() => CardCountSettlement.Settle(nobodyWon, Stake, TwoPercent));
+        Assert.Throws<ArgumentException>(() => CardCountSettlement.Settle(twoWinners, Stake, TwoPercent));
     }
 
     /// <summary>
@@ -351,7 +351,7 @@ public sealed class SettlementTests
 
             var expected = CostliestByBruteForce(hand);
 
-            Assert.True(expected == Settlement.CostliestBombs(hand).Cards, $"{hand}: brute force finds {expected}");
+            Assert.True(expected == LightBombsRules.Prices.CardsOf(LightBombsRules.Prices.CostliestBombs(hand)), $"{hand}: brute force finds {expected}");
             withBombs += expected > 0 ? 1 : 0;
         }
 
@@ -399,7 +399,7 @@ public sealed class SettlementTests
     /// Every property of the money over 10,000 random outcomes — two to four players, any cards left, the winner out on
     /// the 3♠ or not, instant wins, stakes from 1 to 10^11, any rake: nothing is created or lost, nothing is negative,
     /// every bill is the sum of its lines, is what the sheet's sentences add up to and never exceeds
-    /// <see cref="Settlement.MaximumLoss"/>.
+    /// <see cref="LightBombsRules.Prices.MaximumLoss"/>.
     /// </summary>
     [Fact]
     public void Every_settlement_balances_to_the_coin_and_no_bill_exceeds_the_maximum_loss()
@@ -413,9 +413,9 @@ public sealed class SettlementTests
         {
             var outcome = RandomHands.Outcome(random);
             var stake = random.Next(3) switch { 0 => random.Next(1, 100), 1 => random.Next(1, 100) * 1_000L, _ => random.NextInt64(1, 100_000_000_000) };
-            var rake = random.Next(4) switch { 0 => 0, 1 => TwoPercent, 2 => Settlement.WholeInBasisPoints, _ => random.Next(0, Settlement.WholeInBasisPoints + 1) };
+            var rake = random.Next(4) switch { 0 => 0, 1 => TwoPercent, 2 => CardCountSettlement.WholeInBasisPoints, _ => random.Next(0, CardCountSettlement.WholeInBasisPoints + 1) };
 
-            var settlement = Settlement.Settle(outcome, stake, rake);
+            var settlement = CardCountSettlement.Settle(outcome, stake, rake);
 
             var context = $"round {round}";
             Assert.True(settlement.Losers.Sum(l => l.Amount) == settlement.Collected, context);
@@ -431,7 +431,7 @@ public sealed class SettlementTests
                 Assert.All(bill.Lines, l => Assert.True(l.Count > 0 && l.Cards > 0 && l.Amount == l.Cards * stake, context));
                 Assert.True(bill.Lines.Select(l => l.Reason).Distinct().Count() == bill.Lines.Length, context);
                 Assert.True(bill.Cards == CardsOwedByTheSheet(hand, outcome), $"{context}: {hand}");
-                Assert.True(bill.Amount <= Settlement.MaximumLoss(stake, outcome.Hands.Length), context);
+                Assert.True(bill.Amount <= LightBombsRules.Prices.MaximumLoss(stake, outcome.Hands.Length), context);
 
                 neverPlayed += bill.Lines.Any(l => l.Reason == SettlementReason.NeverPlayed) ? 1 : 0;
                 doubled += bill.Lines.Any(l => l.Reason == SettlementReason.ThreeOfSpadesFinish) ? 1 : 0;
@@ -521,7 +521,7 @@ internal static class RandomHands
                 hands.Add(new SeatHand(seat, hand));
             }
 
-            return new RoundOutcome(winner, InstantWinKind.SameColor, finishingPlay: null, hands.ToImmutable());
+            return new RoundOutcome(winner, InstantWinKind.SameColor, finishingPlay: null, hands.ToImmutable(), LightBombsRules.OtherRounds);
         }
 
         var last = random.Next(3) == 0 ? Card.ThreeOfSpades : Any(random, 1).Single();
@@ -544,6 +544,6 @@ internal static class RandomHands
         }
 
         var finishingPlay = Combination.Classify(CardSet.Of(last)) ?? throw new InvalidOperationException("One card is a combination.");
-        return new RoundOutcome(winner, instantWin: null, finishingPlay, hands.ToImmutable());
+        return new RoundOutcome(winner, instantWin: null, finishingPlay, hands.ToImmutable(), LightBombsRules.OtherRounds);
     }
 }

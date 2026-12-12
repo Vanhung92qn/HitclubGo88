@@ -43,7 +43,7 @@ public sealed class SightSearchTests(ITestOutputHelper output)
         {
             for (var game = 0; game < 40; game++)
             {
-                var state = Round.Start(Deal.Shuffle([.. Enumerable.Range(0, seats)], random), []).State;
+                var state = Round.Start(Deal.Shuffle([.. Enumerable.Range(0, seats)], random), TestRounds.NoInstantWins).State;
                 while (!state.IsFinished)
                 {
                     var seat = state.TurnSeat!.Value;
@@ -60,7 +60,7 @@ public sealed class SightSearchTests(ITestOutputHelper output)
 
                         if (table.CanBeChopped)
                         {
-                            Assert.Equal(Settlement.ChopPriceInCards(table), SightSearch.PriceOfTable(table));
+                            Assert.Equal(LightBombsRules.Prices.ChopPriceInCards(table), SightSearch.PriceOfTable(table));
                         }
                     }
 
@@ -103,7 +103,7 @@ public sealed class SightSearchTests(ITestOutputHelper output)
         {
             for (var game = 0; game < 300; game++)
             {
-                var state = Round.Start(Deal.Shuffle([.. Enumerable.Range(0, seats)], random), []).State;
+                var state = Round.Start(Deal.Shuffle([.. Enumerable.Range(0, seats)], random), TestRounds.NoInstantWins).State;
                 while (!state.IsFinished)
                 {
                     var seat = state.TurnSeat!.Value;
@@ -117,7 +117,7 @@ public sealed class SightSearchTests(ITestOutputHelper output)
                 }
 
                 var outcome = state.Outcome!;
-                var settled = Settlement.Settle(outcome, stake: 1, rakeBasisPoints: 0);
+                var settled = CardCountSettlement.Settle(outcome, stake: 1, rakeBasisPoints: 0);
                 for (var person = 0; person < seats; person++)
                 {
                     var sight = new TableSight(
@@ -195,7 +195,7 @@ internal static class SightArena
         for (var round = 0; round < rounds; round++)
         {
             var personSeat = round % seats;
-            var state = Round.Start(Deal.Shuffle([.. Enumerable.Range(0, seats)], random), []).State;
+            var state = Round.Start(Deal.Shuffle([.. Enumerable.Range(0, seats)], random), TestRounds.NoInstantWins).State;
             var played = CardSet.Empty;
             var hasPlayed = new bool[seats];
             for (var moves = 0; !state.IsFinished; moves++)
@@ -225,7 +225,7 @@ internal static class SightArena
                 state = result.State;
             }
 
-            net += Settlement.Settle(state.Outcome!, stake: 1, rakeBasisPoints: 0).Seats.Single(line => line.Seat == personSeat).Net;
+            net += CardCountSettlement.Settle(state.Outcome!, stake: 1, rakeBasisPoints: 0).Seats.Single(line => line.Seat == personSeat).Net;
             wins += state.Outcome!.WinnerSeat == personSeat ? 1 : 0;
         }
 

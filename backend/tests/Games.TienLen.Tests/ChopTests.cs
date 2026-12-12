@@ -40,7 +40,7 @@ public sealed class ChopTests
     [InlineData(FourPairs3456, 10)]          // four pair-straights
     [InlineData(FourPairsJQKA, 10)]
     public void What_is_chopped_has_a_price_in_cards(string chopped, int cards) =>
-        Assert.Equal(cards, Settlement.ChopPriceInCards(Combo(chopped)));
+        Assert.Equal(cards, LightBombsRules.Prices.ChopPriceInCards(Combo(chopped)));
 
     /// <summary>Only a single two, a pair of twos or a bomb is ever chopped; nothing chops three twos.</summary>
     [Theory]
@@ -52,7 +52,7 @@ public sealed class ChopTests
     public void What_cannot_be_chopped_has_no_price(string cards)
     {
         Assert.False(Combo(cards).CanBeChopped);
-        Assert.Throws<ArgumentException>(() => Settlement.ChopPriceInCards(Combo(cards)));
+        Assert.Throws<ArgumentException>(() => LightBombsRules.Prices.ChopPriceInCards(Combo(cards)));
     }
 
     /// <summary>
@@ -77,10 +77,10 @@ public sealed class ChopTests
         Assert.True(chopped.CanBeChopped);
 
         // Seat 1 holds exactly these cards when seat 0 goes out: its bill, less the cards counted one by one.
-        var outcome = new RoundOutcome(0, instantWin: null, Combo("9h"), [new SeatHand(0, CardSet.Empty), new SeatHand(1, chopped.Cards)]);
-        var held = Settlement.Settle(outcome, 1, 0).Losers.Single().Lines.Where(line => line.Reason != SettlementReason.CardsLeft).Sum(line => line.Cards);
+        var outcome = new RoundOutcome(0, instantWin: null, Combo("9h"), [new SeatHand(0, CardSet.Empty), new SeatHand(1, chopped.Cards)], LightBombsRules.OtherRounds);
+        var held = CardCountSettlement.Settle(outcome, 1, 0).Losers.Single().Lines.Where(line => line.Reason != SettlementReason.CardsLeft).Sum(line => line.Cards);
 
-        Assert.Equal(held, Settlement.ChopPriceInCards(chopped));
+        Assert.Equal(held, LightBombsRules.Prices.ChopPriceInCards(chopped));
     }
 
     /// <summary>
@@ -310,7 +310,7 @@ public sealed class ChopTests
     {
         var start = Round.Start(
             DealOf(firstSeat: 0, "3s 3c 5d 5h 8s 8c Jd Qh Ks Ac 6d 10h 7s", "2s 2c 2d 2h 4s 6c 9d Jh Kd Ah 4d 6h 9s"),
-            InstantWins.OtherRounds);
+            LightBombsRules.OtherRounds);
 
         Assert.True(start.State.IsFinished);
         Assert.Empty(start.State.Chops);

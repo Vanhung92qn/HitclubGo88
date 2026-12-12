@@ -516,7 +516,7 @@ Ván dàn thắng ngay lúc chia (khoảng 1/100) tiêu giấy phép của bàn 
 |---|---|
 | Nước ứng viên | Nước của Mốc, bỏ lượt (khi theo), rồi các bộ để lại ít lượt nhất, lá yếu trước — tối đa **6** |
 | Lấy mẫu | **16** cách chia các lá chưa thấy (`SeatMemory.Unseen`) cho đối thủ, đúng số lá mỗi người, mọi cách đều như nhau |
-| Chấm | Mỗi nước × mỗi cách chia: dựng lại ván (`RoundState`: tay mình, tay mẫu, ai đã bỏ lượt, bộ trên bàn và người đánh nó), cả bàn đánh tiếp bằng Mốc tới hết ván qua CHÍNH `Round.Apply`, trả bằng CHÍNH `Settlement.Settle` (thối, cóng, chặt, đút 3 bích). Chọn tổng lớn nhất; hoà thì nước của Mốc |
+| Chấm | Mỗi nước × mỗi cách chia: dựng lại ván (`RoundState`: tay mình, tay mẫu, ai đã bỏ lượt, bộ trên bàn và người đánh nó), cả bàn đánh tiếp bằng Mốc tới hết ván qua CHÍNH `Round.Apply`, trả bằng CHÍNH `CardCountSettlement.Settle` (thối, cóng, chặt, đút 3 bích). Chọn tổng lớn nhất; hoà thì nước của Mốc |
 | Ra ngay | Nước hết bài thì đánh luôn |
 | Vào lại ván | Ghế không biết ai đánh bộ trên bàn ⇒ không dựng lại được vòng ⇒ nước của Mốc |
 | Ngân sách | Số đếm (16 × 6), không theo đồng hồ — não vẫn là hàm thuần |

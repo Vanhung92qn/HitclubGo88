@@ -215,17 +215,17 @@ public sealed class RoundTranscript
     }
 
     /// <summary>
-    /// Plays the transcript again under the rules: the deal with <paramref name="instantWins"/> in force, then every
-    /// move by the seat that made it. Gives the round as it stands after the last move — over, for the transcript of a
+    /// Plays the transcript again under the rules: the deal under <paramref name="rules"/> — its instant wins in force,
+    /// its prices on the chops and the outcome — then every move by the seat that made it. Gives the round as it stands after the last move — over, for the transcript of a
     /// round that was settled.
     /// </summary>
     /// <exception cref="InvalidOperationException">
     /// The transcript is not a round under the rules: a move the rules refuse (the message names its place in the
     /// transcript, its seat and the refusal), or a move marked as the machine's that is not the move the machine makes.
     /// </exception>
-    public RoundState Replay(IReadOnlyList<InstantWinKind> instantWins)
+    public RoundState Replay(TienLenRules rules)
     {
-        var state = Round.Start(Deal, instantWins).State;
+        var state = Round.Start(Deal, rules).State;
         for (var i = 0; i < Moves.Length; i++)
         {
             var (seat, move, byMachine) = Moves[i];

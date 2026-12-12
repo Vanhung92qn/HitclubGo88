@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Numerics;
+using Games.TienLen.LightBombs;
 
 namespace Games.TienLen;
 
@@ -11,7 +12,7 @@ namespace Games.TienLen;
 /// </summary>
 /// <remarks>
 /// <para>Everything here restates the rules for speed: which plays exist, what beats what, who acts next, what a chop and a
-/// held card cost. SightSearchTests holds each of them to <see cref="Round"/> and <see cref="Settlement"/> on random rounds.</para>
+/// held card cost. SightSearchTests holds each of them to <see cref="Round"/> and <see cref="CardCountSettlement"/> on random rounds.</para>
 /// <para>Told to give the round (<see cref="RoundIntent.Give"/>), the bots still search, but a person's replies are not
 /// searched: a person is expected to play as a player does (the fast baseline), and the bots look for what lets that person
 /// win, then for what leaves them the smallest bills. The bots' own moves stay real ones: a bot that can go out does.</para>
@@ -42,6 +43,10 @@ internal sealed class SightSearch
     private const int Wider = 4;
     private const int WorstScore = 1_000_000;
     private const int MustTakeScore = -1_000_000;
+
+    // What a chop and a held card cost here are LightBombs' prices, whatever table the bots play at: the brains are not
+    // handed the table's rules yet. A table of another variant needs them first (docs/cong/SO-LUAT-NHOM-A.md §7).
+    private static readonly CardCountPrices Prices = LightBombsRules.Prices;
 
     // A move no better than this far below the best of a round the bots cannot get what they want from still does: cards at the end.
     private const int LostAnywaySlack = 3;
@@ -859,7 +864,7 @@ internal sealed class SightSearch
     private static int PriceOf(int table) => table >> PriceShift;
 
     private static int TableOf(Combination play) =>
-        TableOf(play.Kind, play.Length, play.Top.Order, play.CanBeChopped ? Settlement.ChopPriceInCards(play) : 0);
+        TableOf(play.Kind, play.Length, play.Top.Order, play.CanBeChopped ? Prices.ChopPriceInCards(play) : 0);
 
     private static int TableOf(CombinationKind kind, int length, int top, int price) =>
         (int)kind | (length << LengthShift) | (top << TopShift) | (price << PriceShift);
@@ -915,11 +920,11 @@ internal sealed class SightSearch
             return cards;
         }
 
-        /// <summary>What a loser holding <paramref name="mask"/> pays at the round's end, in cards (<see cref="Settlement"/>'s lines added up).</summary>
+        /// <summary>What a loser holding <paramref name="mask"/> pays at the round's end, in cards (<see cref="CardCountSettlement"/>'s lines added up).</summary>
         public int Bill(int mask, bool threeOfSpades)
         {
             var count = BitOperations.PopCount((uint)mask);
-            var line = count == Deal.HandSize ? Settlement.NeverPlayedCards : count;
+            var line = count == Deal.HandSize ? Prices.NeverPlayed : count;
             return (threeOfSpades ? line * 2 : line) + Penalty(mask);
         }
 
@@ -932,12 +937,12 @@ internal sealed class SightSearch
             }
 
             var cards = CardsOf(mask);
-            var penalty = Settlement.CostliestBombs(cards).Cards;
+            var penalty = Prices.CardsOf(Prices.CostliestBombs(cards));
             foreach (var card in cards)
             {
                 if (card.IsTwo)
                 {
-                    penalty += card.IsRed ? Settlement.CardsPerHeldRedTwo : Settlement.CardsPerHeldBlackTwo;
+                    penalty += card.IsRed ? Prices.RedTwo : Prices.BlackTwo;
                 }
             }
 

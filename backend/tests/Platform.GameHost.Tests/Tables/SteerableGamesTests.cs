@@ -104,12 +104,12 @@ public sealed class SteerableGamesTests
     {
         // Four twos win at the deal of a round that is not the table's first; at the opening round they are only a strong hand.
         var fourTwos = TienLenSet("2S 2C 2D 2H 3S 5C 7D 9H JS KC 4D 6H 8S");
-        Assert.True(TienLenStrength.Of(fourTwos, TienLenRules.InstantWins.OtherRounds) >= TienLenStrength.InstantWin);
-        Assert.True(TienLenStrength.Of(fourTwos, TienLenRules.InstantWins.OpeningRound) < TienLenStrength.InstantWin);
+        Assert.True(TienLenStrength.Of(fourTwos, TienLenRules.LightBombs.LightBombsRules.OtherRounds.InstantWins) >= TienLenStrength.InstantWin);
+        Assert.True(TienLenStrength.Of(fourTwos, TienLenRules.LightBombs.LightBombsRules.OpeningRound.InstantWins) < TienLenStrength.InstantWin);
 
         var twoTwos = TienLenSet("2S 2C 3D 4H 6S 8C 9D JH QS KC AD 5H 7S");
         var noTwo = TienLenSet("3S 3C 3D 4H 6S 8C 9D JH QS KC AD 5H 7S");
-        Assert.True(TienLenStrength.Of(twoTwos, TienLenRules.InstantWins.OtherRounds) > TienLenStrength.Of(noTwo, TienLenRules.InstantWins.OtherRounds));
+        Assert.True(TienLenStrength.Of(twoTwos, TienLenRules.LightBombs.LightBombsRules.OtherRounds.InstantWins) > TienLenStrength.Of(noTwo, TienLenRules.LightBombs.LightBombsRules.OtherRounds.InstantWins));
     }
 
     [Fact]

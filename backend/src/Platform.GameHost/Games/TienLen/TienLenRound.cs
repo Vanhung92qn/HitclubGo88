@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text.Json.Nodes;
 using Games.TienLen;
+using Games.TienLen.LightBombs;
 using Platform.GameHost.Realtime;
 using Platform.GameHost.Tables;
 using Platform.Protocol.Tables;
@@ -76,7 +77,7 @@ internal sealed class TienLenRound : ITableRound, IWatchedRound, IRecordedRound
             throw new ArgumentException("The cards were dealt to other seats than the request names.", nameof(deal));
         }
 
-        var start = Round.Start(deal, opening ? InstantWins.OpeningRound : InstantWins.OtherRounds);
+        var start = Round.Start(deal, opening ? LightBombsRules.OpeningRound : LightBombsRules.OtherRounds);
         return new TienLenRound(request.Seats, request.Stake, rakeBasisPoints, start.State, new RoundTranscript(deal), start.Events, clock: 0);
     }
 
@@ -200,7 +201,7 @@ internal sealed class TienLenRound : ITableRound, IWatchedRound, IRecordedRound
     /// </summary>
     private RoundEnd End(RoundFinished finished, RoundTranscript transcript)
     {
-        var settled = Settlement.Settle(finished.Outcome, _stake, _rakeBasisPoints);
+        var settled = CardCountSettlement.Settle(finished.Outcome, _stake, _rakeBasisPoints);
         return new RoundEnd(
             [.. settled.Seats.Select(seat => new SeatResult(seat.Seat, seat.Net, seat.RakePaid))],
             settled.Collected,

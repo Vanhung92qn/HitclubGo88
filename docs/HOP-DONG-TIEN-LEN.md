@@ -637,7 +637,7 @@ không có thì không hiện gì. Mã server dùng là giá trị của `Instan
 | 10 | sảnh rồng | **có** |
 
 Mã 3, 6, 11 client biết nhưng bảng luật không có ⇒ server không bao giờ gửi (THIET-KE-P6 §12, G14). Sau ăn trắng mọi người
-thua đều hiện "Cóng" (còn 13 lá). Ván khởi đầu dùng `InstantWins.OpeningRound`, các ván sau `OtherRounds`
+thua đều hiện "Cóng" (còn 13 lá). Ván khởi đầu dùng `LightBombsRules.OpeningRound`, các ván sau `OtherRounds`
 (`InstantWin.cs:52, 59`).
 
 ---
@@ -758,12 +758,12 @@ Không có ô phế, không có cờ "thối", không có bảng phân tích t�
 
 ### 9.2 Server gửi số nào (THIET-KE-P6 §5.6–5.7)
 
-- Tiền giữ lúc chia = `Settlement.MaximumLoss(mức cược, số ghế)` = **100 × mức cược** mỗi ghế
-  (`Settlement.MaximumBillInCards`; đã chứng minh cùng tiền chặt — phụ lục B), chuyển từ ví chính sang ví bàn của chính
+- Tiền giữ lúc chia = `LightBombsRules.Prices.MaximumLoss(mức cược, số ghế)` = **100 × mức cược** mỗi ghế
+  (`LightBombsRules.MaximumBillInCards`; đã chứng minh cùng tiền chặt — phụ lục B), chuyển từ ví chính sang ví bàn của chính
   người đó; `310` đẩy số khả dụng mới (P4.4).
 - `m` ở ghế = ví chính + phần đang giữ ở bàn này ⇒ **không nhảy lúc chia**.
 - `252.m` = ví chính sau quyết toán (`balance_after`); `252.mX` = số ròng của ghế trong ván (`net`).
-- Phế 2% (`Settlement.DefaultRakeBasisPoints`) trên **tổng các hoá đơn cuối ván** mà người về nhất thu
+- Phế 2% (`LightBombsRules.DefaultRakeBasisPoints`) trên **tổng các hoá đơn cuối ván** mà người về nhất thu
   (`RoundSettlement.Collected` — không gồm tiền chặt), làm tròn xuống (`Settlement.RakeOf`); `Σ mX` của một ván = −phế. Gốc
   tính phế đó không nằm trên dây; nó đi cùng quyết toán vào sổ (`card_round.collected` — THIET-KE-P6 §5.6).
 - Mọi số tiền ≤ 2^53 − 1 (`WireCodec` từ chối số lớn hơn).
@@ -787,7 +787,7 @@ dịch quyết toán cuối ván; không phế trên tiền chặt. Heo bị heo
 
 Chủ dự án chỉ trả lời luật của chuỗi chặt; **bảng giá** (danh sách "thối" của chính bảng luật) và **"không phế trên tiền
 chặt"** là mặc định của lead, chủ dự án chưa phản đối — bảng giá còn đổi được. Một nguyên tắc, không ngoại lệ: **giá chặt
-của một thứ = tiền thối của đúng những lá đó nếu còn trên tay** (`Settlement.ChopPriceInCards`; vì thế bốn con heo là 28,
+của một thứ = tiền thối của đúng những lá đó nếu còn trên tay** (`CardCountPrices.ChopPriceInCards`; vì thế bốn con heo là 28,
 không phải 10 — lead quyết 2026-10-10). Bảng hằng nằm ở luật thuần; hợp đồng chỉ chép.
 
 | Chỗ trên dây | Server gửi |
@@ -822,11 +822,11 @@ bản chép ở [TS §10.3]) và quyết định của chủ dự án 2026-10-09
 
 | Luật | Giá trị | Mã |
 |---|---|---|
-| Thể thức | "đếm lá": ván xong ngay khi một người hết bài; người còn bài trả theo bài còn lại; **tiền chặt** cộng thêm, ghế trả ghế (§9.3) | `Round.cs`; `Settlement.Settle` |
+| Thể thức | "đếm lá": ván xong ngay khi một người hết bài; người còn bài trả theo bài còn lại; **tiền chặt** cộng thêm, ghế trả ghế (§9.3) | `Round.cs`; `CardCountSettlement.Settle` |
 | Người đi đầu | ngẫu nhiên mỗi ván; chiều đánh = số ghế tăng dần | `Deal.cs` (`Shuffle`) |
-| Giá | mỗi lá 1 lần cược; heo đỏ 6, heo đen 3; thối ba đôi thông 6, tứ quý 10, tứ đôi thông 10; cóng 26; ăn trắng 26 mỗi người; bị đút 3♠ gấp đôi số lá; **giá chặt = tiền thối của đúng những lá đó** | `Settlement.CardsPerHeld…`, `NeverPlayedCards`, `InstantWinCards`, `ChopPriceInCards` |
-| Một ghế **nợ** nhiều nhất (hoá đơn cuối ván + nợ chặt) | 100 lá — ghế chưa đánh lá nào; ghế đã bị chặt: 66; ghế về nhất: 48 | `Settlement.MaximumBillInCards`; `MaximumLossTests` |
-| Phế | 2% tổng các hoá đơn cuối ván người về nhất thu (không gồm tiền chặt), làm tròn xuống | `Settlement.DefaultRakeBasisPoints`, `RakeOf` |
+| Giá | mỗi lá 1 lần cược; heo đỏ 6, heo đen 3; thối ba đôi thông 6, tứ quý 10, tứ đôi thông 10; cóng 26; ăn trắng 26 mỗi người; bị đút 3♠ gấp đôi số lá; **giá chặt = tiền thối của đúng những lá đó** | `LightBombsRules.CardsPerHeld…`, `NeverPlayedCards`, `InstantWinCards`, `ChopPriceInCards` |
+| Một ghế **nợ** nhiều nhất (hoá đơn cuối ván + nợ chặt) | 100 lá — ghế chưa đánh lá nào; ghế đã bị chặt: 66; ghế về nhất: 48 | `LightBombsRules.MaximumBillInCards`; `MaximumLossTests` |
+| Phế | 2% tổng các hoá đơn cuối ván người về nhất thu (không gồm tiền chặt), làm tròn xuống | `LightBombsRules.DefaultRakeBasisPoints`, `RakeOf` |
 | Ăn trắng | ván khởi đầu của bàn: tứ quý 3, ba đôi thông có 3♠; ván khác: tứ quý heo, sáu đôi thông, năm đôi thông, sáu đôi, sảnh rồng, đồng chất | `InstantWin.cs:52-66` |
 | Hết giờ | bỏ lượt; đang dẫn thì đánh lá nhỏ nhất | `Round.TimeoutMove` (`Round.cs:348`) |
 | Bàn | 2 hoặc 4 ghế; bàn 4 ghế chơi được từ 2 người; 15 mức cược; muốn ngồi cần 100 × mức cược | THIET-KE-P6 §12 (câu 8, G8) |

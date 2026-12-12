@@ -1,12 +1,12 @@
 using System.Collections.Immutable;
-using Platform.Core.Ledger;
 
 namespace Games.TienLen;
 
 /// <summary>
 /// Why a seat owes or receives cards; every line of a settlement carries one, so a screen or an audit can show a seat's sum
 /// by its parts. 1 to 9 are what a loser owes the winner at the end of the round; 10 and 11 are chop money, owed whoever
-/// wins; 12 is what the winner collects.
+/// wins; 12 is what the winner collects. The numbers quoted are LightBombs' (Sunwin's rule sheet); a variant's own are in
+/// its <see cref="CardCountPrices"/>.
 /// </summary>
 public enum SettlementReason
 {
@@ -62,11 +62,12 @@ public readonly record struct SettlementLine(SettlementReason Reason, int Count,
 /// What a finished round does to ONE seat, by its parts. A seat's <see cref="Net"/> may be of either sign whoever it is:
 /// a loser that chopped may end above zero, the winner that was chopped may end below it, and a net may be exactly 0.
 /// <para>
-/// THE GUARD AT THE HOLD is here: a seat that owes more than <see cref="Settlement.MaximumBillInCards"/> cards — its
-/// end-of-round bill and its chop debts together, every line of <see cref="Owes"/> — cannot be built, as a round that
-/// does not balance cannot (<see cref="RoundSettlement"/>). What the server held at the deal would not cover it, so it
-/// stops here, before any money moves. It cannot fire while that maximum is the maximum, which MaximumLossTests proves
-/// for every hand and every chop: it is there for the day a rule changes and the proof was not run again.
+/// THE GUARD AT THE HOLD is here: a seat that owes more than the maximum it is built with
+/// (<see cref="CardCountPrices.MaximumBillInCards"/> of the round's prices) — its end-of-round bill and its chop debts
+/// together, every line of <see cref="Owes"/> — cannot be built, as a round that does not balance cannot
+/// (<see cref="RoundSettlement"/>). What the server held at the deal would not cover it, so it stops here, before any
+/// money moves. It cannot fire while that maximum is the maximum, which the variant's MaximumLossTests prove for every
+/// hand and every chop: it is there for the day a rule changes and the proof was not run again.
 /// </para>
 /// </summary>
 public sealed record SeatSettlement
@@ -74,17 +75,18 @@ public sealed record SeatSettlement
     /// <param name="owes">What the seat pays other seats: a loser's end-of-round lines, then its chop debts.</param>
     /// <param name="receives">What other seats pay it: for the winner what it collects, then the chop money owed to it.</param>
     /// <param name="rakePaid">The house's part of what the seat collects: the round's rake for the winner, 0 for any other seat.</param>
-    public SeatSettlement(int seat, ImmutableArray<SettlementLine> owes, ImmutableArray<SettlementLine> receives, long rakePaid)
+    /// <param name="maximumOwedInCards">What the server held at the deal, in cards: <see cref="CardCountPrices.MaximumBillInCards"/>.</param>
+    public SeatSettlement(int seat, ImmutableArray<SettlementLine> owes, ImmutableArray<SettlementLine> receives, long rakePaid, int maximumOwedInCards)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(rakePaid);
         Seat = seat;
         Owes = owes;
         Receives = receives;
         RakePaid = rakePaid;
-        if (OwedInCards > Settlement.MaximumBillInCards)
+        if (OwedInCards > maximumOwedInCards)
         {
             throw new InvalidOperationException(
-                $"Seat {seat} owes {OwedInCards} cards, its end-of-round bill and its chop debts together: above the maximum loss of {Settlement.MaximumBillInCards} cards.");
+                $"Seat {seat} owes {OwedInCards} cards, its end-of-round bill and its chop debts together: above the maximum loss of {maximumOwedInCards} cards.");
         }
 
         Net = checked(AmountOf(receives) - AmountOf(owes) - rakePaid);
@@ -169,11 +171,12 @@ public sealed record RoundSettlement
 }
 
 /// <summary>
-/// The rule sheet's "LUẬT TÍNH TIỀN", in cards ("Mỗi lá bài là 1 lần tiền cược"), as decided by the owner on 2026-10-09.
+/// Card counting ("Mỗi lá bài là 1 lần tiền cược"), the settlement of every variant that plays it — each with its own
+/// numbers (<see cref="CardCountPrices"/>), which the round carries to its end (<see cref="RoundOutcome.Rules"/>).
 /// A loser of a round that was played pays:
 /// <list type="number">
-/// <item>its cards left, one stake each — or <see cref="NeverPlayedCards"/> instead when it never played a card
-///   ("cóng": it still holds all thirteen);</item>
+/// <item>its cards left, one stake each — or <see cref="CardCountPrices.NeverPlayed"/> instead when it never played a
+///   card ("cóng": it still holds all thirteen);</item>
 /// <item>that same count once more when the winner went out on the 3♠ alone ("đút 3 bích" doubles the count, not the
 ///   penalties);</item>
 /// <item>a penalty for each two it holds — which is also counted as a card in (1);</item>
@@ -181,86 +184,36 @@ public sealed record RoundSettlement
 ///   being split into bombs the way that costs it most, a card in one bomb at most. Four twos are a four of a kind and
 ///   four twos at once.</item>
 /// </list>
-/// A loser of an instant win pays <see cref="InstantWinCards"/> and nothing else. The rake is taken once, from everything
-/// the winner collects, rounded down; no bill is capped — the server holds <see cref="MaximumLoss"/> at the deal.
+/// A loser of an instant win pays <see cref="CardCountPrices.InstantWin"/> and nothing else. The rake is taken once, from
+/// everything the winner collects, rounded down; no bill is capped — the server holds
+/// <see cref="CardCountPrices.MaximumLoss"/> at the deal.
 /// <para>
 /// Chop money (owner decision 2026-10-10, "chặt nào tính chặt đó"; docs/soat/p6/tien-chat.md §4.1) comes on top, seat to
-/// seat: for every chop of the round the chopped seat owes the chopper <see cref="ChopPriceInCards"/> stakes, whoever wins.
-/// Every chop is its own bill — a chop that is chopped in turn is still owed — and nothing is cancelled or refunded. It is
-/// not doubled by "đút 3 bích", what was chopped is no longer held and so is not charged again as "thối", and NO rake is
-/// taken from it: the rake stays on what the winner collects at the end.
-/// </para>
-/// <para>
-/// Where the sheet says nothing these are defaults put to the owner, each pinned by its own test (docs/NHAT-KY.md, P6.1):
-/// a two held is a card as well; the doubling leaves the penalties alone and doubles the 26 of a loser that never played;
-/// those 26 stand in place of the thirteen cards; the costliest split into bombs; four twos charged twice over; nothing
-/// but 26 after an instant win; no cap.
+/// seat: for every chop of the round the chopped seat owes the chopper <see cref="CardCountPrices.ChopPriceInCards"/>
+/// stakes, whoever wins. Every chop is its own bill — a chop that is chopped in turn is still owed — and nothing is
+/// cancelled or refunded. It is not doubled by "đút 3 bích", what was chopped is no longer held and so is not charged
+/// again as "thối", and NO rake is taken from it: the rake stays on what the winner collects at the end.
 /// </para>
 /// </summary>
-public static class Settlement
+public static class CardCountSettlement
 {
-    // What a two or a bomb costs the seat that HOLDS it at the end of a round - and, since the owner's decision of
-    // 2026-10-10, the seat it is CHOPPED out of (ChopPriceInCards): "giá chặt = giá thối của đúng những lá đó". One list
-    // for both, on purpose: that nobody owes more than MaximumBillInCards is proved on a thing chopped costing exactly
-    // what the same cards cost held (MaximumLossTests). A price of its own for a chop, or a change here, must be proved
-    // again.
-    public const int CardsPerHeldRedTwo = 6;
-
-    public const int CardsPerHeldBlackTwo = 3;
-
-    public const int CardsPerHeldThreePairStraight = 6;
-
-    public const int CardsPerHeldFourOfAKind = 10;
-
-    public const int CardsPerHeldFourPairStraight = 10;
-
-    /// <summary>"Thua Cóng: phạt 26 lá."</summary>
-    public const int NeverPlayedCards = 26;
-
-    /// <summary>"Ăn trắng: … mỗi người bị phạt 26 lá."</summary>
-    public const int InstantWinCards = 26;
-
-    /// <summary>The rake the owner decided on 2026-10-09: 2% of what the winner collects.</summary>
-    public const int DefaultRakeBasisPoints = 200;
-
     /// <summary>Ratios are integers in basis points (CLAUDE.md rule 8).</summary>
     public const int WholeInBasisPoints = 10_000;
-
-    private static readonly CardSet RedTwos = CardSet.Of(Card.Of(Card.TwoRank, Suit.Diamonds), Card.Of(Card.TwoRank, Suit.Hearts));
-
-    private static readonly CardSet BlackTwos = CardSet.Of(Card.Of(Card.TwoRank, Suit.Spades), Card.Of(Card.TwoRank, Suit.Clubs));
-
-    /// <summary>
-    /// The most a seat can OWE in a round, in cards — its end-of-round bill and its chop debts together — whatever is
-    /// dealt and however the round is played: it never played (26), the winner went out on the 3♠ alone (26 more), and it
-    /// holds the four twos — two red, two black, a four of a kind — and two more fours of a kind. That seat was never
-    /// chopped: a seat that was chopped has played, and owes 66 cards at most (the winner, which owes its chops alone,
-    /// 48 at most). MaximumLossTests proves it: no hand there is costs more, whatever was chopped out of it, and each of
-    /// the three numbers is what a round played from a deal costs a seat, exactly.
-    /// </summary>
-    public const int MaximumBillInCards =
-        NeverPlayedCards + NeverPlayedCards
-        + (TwosOfAColor * CardsPerHeldRedTwo) + (TwosOfAColor * CardsPerHeldBlackTwo)
-        + (FoursOfAKindInAHand * CardsPerHeldFourOfAKind);
-
-    private const int TwosOfAColor = 2;
-
-    /// <summary>Thirteen cards hold three fours of a kind at most.</summary>
-    private const int FoursOfAKindInAHand = 3;
 
     /// <param name="stake">The table's stake: the price of one card.</param>
     /// <param name="rakeBasisPoints">The house's part of what the winner collects, in basis points.</param>
     public static RoundSettlement Settle(RoundOutcome outcome, long stake, int rakeBasisPoints)
     {
         ArgumentNullException.ThrowIfNull(outcome);
-        RequireStake(stake, outcome.Hands.Length);
+        var prices = outcome.Rules.Prices;
+        prices.RequireStake(stake, outcome.Hands.Length);
         if (rakeBasisPoints is < 0 or > WholeInBasisPoints)
         {
             throw new ArgumentOutOfRangeException(nameof(rakeBasisPoints), rakeBasisPoints, "The rake is 0 to 10,000 basis points.");
         }
 
         RequireWinner(outcome);
-        RequireChops(outcome);
+        RequireChops(outcome, prices);
 
         // The end of the round: what each loser owes the winner for what it still holds, and what that adds up to.
         var endLines = new ImmutableArray<SettlementLine>[outcome.Hands.Length];
@@ -269,8 +222,8 @@ public static class Settlement
         {
             var (seat, hand) = outcome.Hands[i];
             endLines[i] = seat == outcome.WinnerSeat ? []
-                : outcome.InstantWin is null ? LinesOfPlayedRound(hand, outcome.ThreeOfSpadesFinish, stake)
-                : [Line(SettlementReason.InstantWin, 1, InstantWinCards, stake)];
+                : outcome.InstantWin is null ? LinesOfPlayedRound(hand, outcome.ThreeOfSpadesFinish, stake, prices)
+                : [Line(SettlementReason.InstantWin, 1, prices.InstantWin, stake)];
             collectedCards += CardsOf(endLines[i]);
         }
 
@@ -291,70 +244,16 @@ public static class Settlement
 
             // Building the seat is where the hold is guarded: one that owes more than MaximumBillInCards cannot be built
             // (SeatSettlement). It cannot happen while MaximumBillInCards is the maximum - which MaximumLossTests proves,
-            // and which a change of the rules above must prove again.
-            seats.Add(new SeatSettlement(seat, owes, receives, isWinner ? rake : 0));
+            // and which a change of the prices must prove again.
+            seats.Add(new SeatSettlement(seat, owes, receives, isWinner ? rake : 0, prices.MaximumBillInCards));
         }
 
         return new RoundSettlement(outcome.WinnerSeat, stake, rakeBasisPoints, seats.MoveToImmutable(), outcome.Chops, collected, rake);
     }
 
-    /// <summary>
-    /// The most a player can lose in one round at this stake — what the server holds at the deal so that everything a seat
-    /// owes is paid. It is <see cref="MaximumBillInCards"/> stakes and the same for two, three and four players: what a
-    /// seat owes depends on its own cards, on how the winner went out and on the chops it suffered, never on how many
-    /// seats there are. What a seat RECEIVES (chop money) is not counted against it: the hold covers the worst case.
-    /// </summary>
-    public static long MaximumLoss(long stake, int players)
-    {
-        RequireStake(stake, players);
-        return MaximumBillInCards * stake;
-    }
-
-    /// <summary>
-    /// What the seat whose cards are chopped owes the chopper, in cards (owner decision 2026-10-10). One principle, no
-    /// exception: "giá chặt = giá thối của đúng những lá đó" — the price of what is chopped is the penalty the same cards
-    /// would cost if they were still held at the end. A black two 3, a red two 6, a pair of twos its two twos added, three
-    /// pair-straights 6, a four of a kind 10, four pair-straights 10; four twos are a four of a kind AND four twos, 28.
-    /// <para>
-    /// ONE price list, not two: the twos by their colour and the bombs the cards are charged for, with the constants and
-    /// the split of a held hand. The proof that a seat never owes more than <see cref="MaximumBillInCards"/> rests on it
-    /// (MaximumLossTests, which also checks the equality on every combination that can be chopped): a price of its own
-    /// for a chop would have to be proved again.
-    /// </para>
-    /// </summary>
-    public static int ChopPriceInCards(Combination chopped)
-    {
-        ArgumentNullException.ThrowIfNull(chopped);
-        if (!chopped.CanBeChopped)
-        {
-            throw new ArgumentException($"Only a two, a pair of twos or a bomb can be chopped, not {chopped.Cards}.", nameof(chopped));
-        }
-
-        // Each two by its colour ("đôi heo tính từng con"), and the bomb the cards make when they make one.
-        return (chopped.Cards.Intersect(RedTwos).Count * CardsPerHeldRedTwo)
-            + (chopped.Cards.Intersect(BlackTwos).Count * CardsPerHeldBlackTwo)
-            + CostliestBombs(chopped.Cards).Cards;
-    }
-
     /// <summary>⌊<paramref name="collected"/> × <paramref name="basisPoints"/> / 10,000⌋, exact for every JavaScript-safe amount.</summary>
     public static long RakeOf(long collected, int basisPoints) =>
         (long)((Int128)collected * basisPoints / WholeInBasisPoints);
-
-    /// <summary>
-    /// The bombs a loser is charged for: the split of its cards into three pair-straights, fours of a kind and four
-    /// pair-straights — a card in one bomb at most — that costs the most. Equal costs: the split with more fours of a
-    /// kind, then with more four pair-straights.
-    /// </summary>
-    public static HeldBombs CostliestBombs(CardSet hand)
-    {
-        Span<int> counts = stackalloc int[Card.RankCount];
-        for (var rank = Card.LowestRank; rank <= Card.TwoRank; rank++)
-        {
-            counts[rank - Card.LowestRank] = hand.CountOfRank(rank);
-        }
-
-        return CostliestBombs(counts, firstBomb: 0);
-    }
 
     private static void RequireWinner(RoundOutcome outcome)
     {
@@ -404,7 +303,7 @@ public static class Settlement
     //     round's last.
     // A seat that never played holds its thirteen cards: the count leaves it no card for a chop, made or suffered.
     // Nothing here is a threshold on money: the one guard at the hold is where a seat's result is built (SeatSettlement).
-    private static void RequireChops(RoundOutcome outcome)
+    private static void RequireChops(RoundOutcome outcome, CardCountPrices prices)
     {
         if (outcome.Chops.IsDefault)
         {
@@ -430,9 +329,9 @@ public static class Settlement
                 throw new ArgumentException($"A chop is between two seats of the round, not seats {chop.ChopperSeat} and {chop.ChoppedSeat}.", nameof(outcome));
             }
 
-            if (chop.PriceInCards != ChopPriceInCards(chop.Chopped))
+            if (chop.PriceInCards != prices.ChopPriceInCards(chop.Chopped))
             {
-                throw new ArgumentException($"{chop.Chopped.Cards} chopped costs {ChopPriceInCards(chop.Chopped)} cards, not {chop.PriceInCards}.", nameof(outcome));
+                throw new ArgumentException($"{chop.Chopped.Cards} chopped costs {prices.ChopPriceInCards(chop.Chopped)} cards, not {chop.PriceInCards}.", nameof(outcome));
             }
 
             if (chop.Chopped.Cards.Overlaps(gone) || outcome.Hands.Any(h => h.Hand.Overlaps(chop.Chopped.Cards)))
@@ -493,22 +392,7 @@ public static class Settlement
         return chop.ChopperSeat == outcome.WinnerSeat && outcome.FinishingPlay is { } lastPlay && lastPlay.IsChopOf(chop.Chopped);
     }
 
-    // A stake so large that the bills of a table could not be paid in JavaScript-safe amounts is a configuration error.
-    private static void RequireStake(long stake, int players)
-    {
-        if (players is < Deal.MinimumPlayers or > Deal.MaximumPlayers)
-        {
-            throw new ArgumentOutOfRangeException(nameof(players), players, $"A round has {Deal.MinimumPlayers} to {Deal.MaximumPlayers} players.");
-        }
-
-        if (stake < 1 || stake > MoneyLimits.MaxAbsoluteAmount / (MaximumBillInCards * (players - 1)))
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(stake), stake, $"The stake is at least 1 and small enough for {players - 1} bills of {MaximumBillInCards} cards to stay JavaScript-safe.");
-        }
-    }
-
-    private static ImmutableArray<SettlementLine> LinesOfPlayedRound(CardSet hand, bool threeOfSpadesFinish, long stake)
+    private static ImmutableArray<SettlementLine> LinesOfPlayedRound(CardSet hand, bool threeOfSpadesFinish, long stake, CardCountPrices prices)
     {
         if (hand.IsEmpty || hand.Count > Deal.HandSize)
         {
@@ -517,7 +401,7 @@ public static class Settlement
 
         var lines = ImmutableArray.CreateBuilder<SettlementLine>();
         var countLine = hand.Count == Deal.HandSize
-            ? Line(SettlementReason.NeverPlayed, 1, NeverPlayedCards, stake)
+            ? Line(SettlementReason.NeverPlayed, 1, prices.NeverPlayed, stake)
             : Line(SettlementReason.CardsLeft, hand.Count, hand.Count, stake);
         lines.Add(countLine);
         if (threeOfSpadesFinish)
@@ -525,12 +409,13 @@ public static class Settlement
             lines.Add(Line(SettlementReason.ThreeOfSpadesFinish, 1, countLine.Cards, stake));
         }
 
-        var bombs = CostliestBombs(hand);
-        AddPenalty(SettlementReason.HeldRedTwo, hand.Intersect(RedTwos).Count, CardsPerHeldRedTwo);
-        AddPenalty(SettlementReason.HeldBlackTwo, hand.Intersect(BlackTwos).Count, CardsPerHeldBlackTwo);
-        AddPenalty(SettlementReason.HeldThreePairStraight, bombs.ThreePairStraights, CardsPerHeldThreePairStraight);
-        AddPenalty(SettlementReason.HeldFourOfAKind, bombs.FoursOfAKind, CardsPerHeldFourOfAKind);
-        AddPenalty(SettlementReason.HeldFourPairStraight, bombs.FourPairStraights, CardsPerHeldFourPairStraight);
+        var bombs = prices.CostliestBombs(hand);
+        var (redTwos, blackTwos) = CardCountPrices.TwosOf(hand);
+        AddPenalty(SettlementReason.HeldRedTwo, redTwos, prices.RedTwo);
+        AddPenalty(SettlementReason.HeldBlackTwo, blackTwos, prices.BlackTwo);
+        AddPenalty(SettlementReason.HeldThreePairStraight, bombs.ThreePairStraights, prices.ThreePairStraight);
+        AddPenalty(SettlementReason.HeldFourOfAKind, bombs.FoursOfAKind, prices.FourOfAKind);
+        AddPenalty(SettlementReason.HeldFourPairStraight, bombs.FourPairStraights, prices.FourPairStraight);
         return lines.ToImmutable();
 
         void AddPenalty(SettlementReason reason, int count, int cardsEach)
@@ -554,39 +439,11 @@ public static class Settlement
 
         return cards;
     }
-
-    // Tries every bomb that the cards left can still make, never going back to an earlier one, so each split is seen once.
-    private static HeldBombs CostliestBombs(Span<int> counts, int firstBomb)
-    {
-        var best = default(HeldBombs);
-        for (var bomb = firstBomb; bomb < HeldBombCatalogue.Count; bomb++)
-        {
-            if (!HeldBombCatalogue.Take(bomb, counts))
-            {
-                continue;
-            }
-
-            var candidate = CostliestBombs(counts, bomb).With(HeldBombCatalogue.KindOf(bomb));
-            HeldBombCatalogue.PutBack(bomb, counts);
-            if (candidate.IsCostlierThan(best))
-            {
-                best = candidate;
-            }
-        }
-
-        return best;
-    }
 }
 
-/// <summary>How many bombs of each kind a hand is charged for.</summary>
+/// <summary>How many bombs of each kind a hand is charged for; what they cost is the prices' (<see cref="CardCountPrices.CardsOf"/>).</summary>
 public readonly record struct HeldBombs(int ThreePairStraights, int FoursOfAKind, int FourPairStraights)
 {
-    /// <summary>What they cost together, in cards.</summary>
-    public int Cards =>
-        (ThreePairStraights * Settlement.CardsPerHeldThreePairStraight)
-        + (FoursOfAKind * Settlement.CardsPerHeldFourOfAKind)
-        + (FourPairStraights * Settlement.CardsPerHeldFourPairStraight);
-
     internal HeldBombs With(CombinationKind bomb) => bomb switch
     {
         CombinationKind.ThreePairStraight => this with { ThreePairStraights = ThreePairStraights + 1 },
@@ -594,9 +451,6 @@ public readonly record struct HeldBombs(int ThreePairStraights, int FoursOfAKind
         CombinationKind.FourPairStraight => this with { FourPairStraights = FourPairStraights + 1 },
         _ => throw new ArgumentOutOfRangeException(nameof(bomb), bomb, "Not a bomb."),
     };
-
-    internal bool IsCostlierThan(HeldBombs other) =>
-        (Cards, FoursOfAKind, FourPairStraights).CompareTo((other.Cards, other.FoursOfAKind, other.FourPairStraights)) > 0;
 }
 
 /// <summary>

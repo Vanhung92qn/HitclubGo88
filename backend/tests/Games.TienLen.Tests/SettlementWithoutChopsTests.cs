@@ -24,9 +24,9 @@ public sealed class SettlementWithoutChopsTests
         {
             var outcome = RandomHands.Outcome(random);
             var stake = random.Next(3) switch { 0 => random.Next(1, 100), 1 => random.Next(1, 100) * 1_000L, _ => random.NextInt64(1, 100_000_000_000) };
-            var rake = random.Next(4) switch { 0 => 0, 1 => Settlement.DefaultRakeBasisPoints, 2 => Settlement.WholeInBasisPoints, _ => random.Next(0, Settlement.WholeInBasisPoints + 1) };
+            var rake = random.Next(4) switch { 0 => 0, 1 => LightBombsRules.DefaultRakeBasisPoints, 2 => CardCountSettlement.WholeInBasisPoints, _ => random.Next(0, CardCountSettlement.WholeInBasisPoints + 1) };
 
-            var settlement = Settlement.Settle(outcome, stake, rake);
+            var settlement = CardCountSettlement.Settle(outcome, stake, rake);
 
             text.Append(CultureInfo.InvariantCulture, $"{settlement.WinnerSeat}|{settlement.Stake}|{settlement.RakeBasisPoints}|{settlement.Collected}|{settlement.Rake}|{settlement.WinnerNet}");
             foreach (var bill in settlement.Losers)
@@ -60,10 +60,10 @@ public sealed class SettlementWithoutChopsTests
         {
             var outcome = RandomHands.Outcome(random);
             var stake = random.Next(3) switch { 0 => random.Next(1, 100), 1 => random.Next(1, 100) * 1_000L, _ => random.NextInt64(1, 100_000_000_000) };
-            var rake = random.Next(4) switch { 0 => 0, 1 => Settlement.DefaultRakeBasisPoints, 2 => Settlement.WholeInBasisPoints, _ => random.Next(0, Settlement.WholeInBasisPoints + 1) };
+            var rake = random.Next(4) switch { 0 => 0, 1 => LightBombsRules.DefaultRakeBasisPoints, 2 => CardCountSettlement.WholeInBasisPoints, _ => random.Next(0, CardCountSettlement.WholeInBasisPoints + 1) };
             var context = $"round {round}";
 
-            var settlement = Settlement.Settle(outcome, stake, rake);
+            var settlement = CardCountSettlement.Settle(outcome, stake, rake);
 
             Assert.True(settlement.Chops.IsEmpty && settlement.Seats.Length == outcome.Hands.Length, context);
             Assert.True(settlement.Seats.Select(seat => seat.Seat).SequenceEqual(outcome.Hands.Select(hand => hand.Seat)), context);

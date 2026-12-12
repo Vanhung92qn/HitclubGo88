@@ -22,7 +22,7 @@ public sealed class InstantWinTests
     [Fact]
     public void The_two_lists_are_the_rule_sheets()
     {
-        Assert.Equal([InstantWinKind.FourThrees, InstantWinKind.ThreePairStraightWithThreeOfSpades], InstantWins.OpeningRound);
+        Assert.Equal([InstantWinKind.FourThrees, InstantWinKind.ThreePairStraightWithThreeOfSpades], LightBombsRules.OpeningRound.InstantWins);
         Assert.Equal(
             [
                 InstantWinKind.FourTwos,
@@ -32,7 +32,7 @@ public sealed class InstantWinTests
                 InstantWinKind.DragonStraight,
                 InstantWinKind.SameColor,
             ],
-            InstantWins.OtherRounds);
+            LightBombsRules.OtherRounds.InstantWins);
     }
 
     /// <summary>The values pick the client's banner: <c>whR</c> 1 … 10 at TienLenFullScreenGameView.ts:1009.</summary>
@@ -159,12 +159,12 @@ public sealed class InstantWinTests
     {
         var sixInARow = Cards("4s 4h 5s 5h 6s 6h 7s 7h 8s 8h 9s 9h Kd");   // six pair-straights, five pair-straights and six pairs at once
 
-        Assert.Equal(InstantWinKind.SixPairStraight, InstantWins.Find(sixInARow, InstantWins.OtherRounds));
+        Assert.Equal(InstantWinKind.SixPairStraight, InstantWins.Find(sixInARow, LightBombsRules.OtherRounds.InstantWins));
         Assert.Equal(InstantWinKind.SixPairs, InstantWins.Find(sixInARow, [InstantWinKind.SixPairs, InstantWinKind.SixPairStraight]));
-        Assert.Null(InstantWins.Find(sixInARow, InstantWins.OpeningRound));
+        Assert.Null(InstantWins.Find(sixInARow, LightBombsRules.OpeningRound.InstantWins));
         Assert.Null(InstantWins.Find(sixInARow, []));
-        Assert.Null(InstantWins.Find(Cards(Plain), InstantWins.OtherRounds));
-        Assert.Null(InstantWins.Find(Cards(Plain), InstantWins.OpeningRound));
+        Assert.Null(InstantWins.Find(Cards(Plain), LightBombsRules.OtherRounds.InstantWins));
+        Assert.Null(InstantWins.Find(Cards(Plain), LightBombsRules.OpeningRound.InstantWins));
     }
 
     /// <summary>The sheet's split: the four twos win at the deal in "các ván khác" only, the four threes in "các ván khởi đầu" only.</summary>
@@ -173,10 +173,10 @@ public sealed class InstantWinTests
     {
         var fourThrees = Cards("3s 3c 3d 3h 5s 7c 9d Jh Ks Ac 2d 6h 8s");
 
-        Assert.Equal(InstantWinKind.FourTwos, InstantWins.Find(Cards(FourTwos), InstantWins.OtherRounds));
-        Assert.Null(InstantWins.Find(Cards(FourTwos), InstantWins.OpeningRound));
-        Assert.Equal(InstantWinKind.FourThrees, InstantWins.Find(fourThrees, InstantWins.OpeningRound));
-        Assert.Null(InstantWins.Find(fourThrees, InstantWins.OtherRounds));
+        Assert.Equal(InstantWinKind.FourTwos, InstantWins.Find(Cards(FourTwos), LightBombsRules.OtherRounds.InstantWins));
+        Assert.Null(InstantWins.Find(Cards(FourTwos), LightBombsRules.OpeningRound.InstantWins));
+        Assert.Equal(InstantWinKind.FourThrees, InstantWins.Find(fourThrees, LightBombsRules.OpeningRound.InstantWins));
+        Assert.Null(InstantWins.Find(fourThrees, LightBombsRules.OtherRounds.InstantWins));
     }
 
     [Fact]
@@ -184,7 +184,7 @@ public sealed class InstantWinTests
     {
         var deal = DealOf(firstSeat: 0, Plain, FourTwos);
 
-        var start = Round.Start(deal, InstantWins.OtherRounds);
+        var start = Round.Start(deal, LightBombsRules.OtherRounds);
 
         Assert.True(start.State.IsFinished);
         Assert.Null(start.State.TurnSeat);
@@ -206,10 +206,10 @@ public sealed class InstantWinTests
     {
         var deal = DealOf(firstSeat: 0, Plain, FourTwos);
 
-        Assert.False(Round.Start(deal, InstantWins.OpeningRound).State.IsFinished);
-        Assert.False(Round.Start(deal, []).State.IsFinished);
-        Assert.IsType<RoundStarted>(Assert.Single(Round.Start(deal, InstantWins.OpeningRound).Events));
-        Assert.Null(InstantWins.Winner(deal, InstantWins.OpeningRound));
+        Assert.False(Round.Start(deal, LightBombsRules.OpeningRound).State.IsFinished);
+        Assert.False(Round.Start(deal, TestRounds.NoInstantWins).State.IsFinished);
+        Assert.IsType<RoundStarted>(Assert.Single(Round.Start(deal, LightBombsRules.OpeningRound).Events));
+        Assert.Null(InstantWins.Winner(deal, LightBombsRules.OpeningRound.InstantWins));
     }
 
     /// <summary>The sheet is silent; the default: the kind that comes first in the list in force wins, whoever would have played first.</summary>
@@ -219,7 +219,7 @@ public sealed class InstantWinTests
         const string FourTwosAndReds = "2s 2c 2d 2h 5d 5h 6d 7h 8d 9h 10d Jh Qd";
         var deal = DealOf(firstSeat: 0, AllBlack, FourTwosAndReds);
 
-        Assert.Equal(new SeatInstantWin(1, InstantWinKind.FourTwos), InstantWins.Winner(deal, InstantWins.OtherRounds));
+        Assert.Equal(new SeatInstantWin(1, InstantWinKind.FourTwos), InstantWins.Winner(deal, LightBombsRules.OtherRounds.InstantWins));
         Assert.Equal(
             new SeatInstantWin(0, InstantWinKind.SameColor),
             InstantWins.Winner(deal, [InstantWinKind.SameColor, InstantWinKind.FourTwos]));
@@ -239,14 +239,14 @@ public sealed class InstantWinTests
             "3d 3h 4d 4h 5d 5h 7d 7h 8d 8h 9d 9h Js",
             "6s 6c 6d 10s 10c 10d Qs Qc Qd Ks As 2s Jc");
 
-        Assert.Equal(new SeatInstantWin(winner, InstantWinKind.SixPairs), InstantWins.Winner(deal, InstantWins.OtherRounds));
-        Assert.Equal(winner, Round.Start(deal, InstantWins.OtherRounds).State.Outcome!.WinnerSeat);
+        Assert.Equal(new SeatInstantWin(winner, InstantWinKind.SixPairs), InstantWins.Winner(deal, LightBombsRules.OtherRounds.InstantWins));
+        Assert.Equal(winner, Round.Start(deal, LightBombsRules.OtherRounds).State.Outcome!.WinnerSeat);
     }
 
     [Fact]
     public void Two_players_dealt_one_colour_each_are_decided_by_the_first_seat()
     {
-        Assert.Equal(0, InstantWins.Winner(DealOf(0, AllBlack, AllRed), InstantWins.OtherRounds)!.Value.Seat);
-        Assert.Equal(1, InstantWins.Winner(DealOf(1, AllBlack, AllRed), InstantWins.OtherRounds)!.Value.Seat);
+        Assert.Equal(0, InstantWins.Winner(DealOf(0, AllBlack, AllRed), LightBombsRules.OtherRounds.InstantWins)!.Value.Seat);
+        Assert.Equal(1, InstantWins.Winner(DealOf(1, AllBlack, AllRed), LightBombsRules.OtherRounds.InstantWins)!.Value.Seat);
     }
 }

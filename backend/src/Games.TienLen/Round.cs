@@ -58,7 +58,7 @@ public readonly record struct Move
 /// whoever wins the round; nothing later cancels it, and it is paid in the round's one settlement.
 /// </summary>
 /// <param name="Chopped">What was on the table.</param>
-/// <param name="PriceInCards"><see cref="Settlement.ChopPriceInCards"/> of <paramref name="Chopped"/>.</param>
+/// <param name="PriceInCards"><see cref="CardCountPrices.ChopPriceInCards"/> of <paramref name="Chopped"/>, at the round's prices.</param>
 public sealed record Chop(int ChopperSeat, int ChoppedSeat, Combination Chopped, int PriceInCards);
 
 /// <summary>A seat during a round: what it holds, and whether it has passed in the current trick.</summary>
@@ -74,8 +74,11 @@ public readonly record struct SeatState(int Seat, CardSet Hand, bool HasPassed);
 /// </summary>
 public sealed record RoundOutcome
 {
-    internal RoundOutcome(int winnerSeat, InstantWinKind? instantWin, Combination? finishingPlay, ImmutableArray<SeatHand> hands) =>
-        (WinnerSeat, InstantWin, FinishingPlay, Hands) = (winnerSeat, instantWin, finishingPlay, hands);
+    internal RoundOutcome(int winnerSeat, InstantWinKind? instantWin, Combination? finishingPlay, ImmutableArray<SeatHand> hands, TienLenRules rules)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        (WinnerSeat, InstantWin, FinishingPlay, Hands, Rules) = (winnerSeat, instantWin, finishingPlay, hands, rules);
+    }
 
     public int WinnerSeat { get; internal init; }
 
@@ -91,6 +94,9 @@ public sealed record RoundOutcome
     /// <summary>Every chop of the round, in the order they were made: the settlement pays each. None after an instant win.</summary>
     public ImmutableArray<Chop> Chops { get; internal init; } = [];
 
+    /// <summary>The rules the round was played under: what <see cref="CardCountSettlement.Settle"/> charges by.</summary>
+    public TienLenRules Rules { get; }
+
     /// <summary>"Đút 3 Bích: Là chơi mà người chơi sẽ đánh cây 3 bích cuối cùng của bài mình và thắng."</summary>
     public bool ThreeOfSpadesFinish => FinishingPlay is { Kind: CombinationKind.SingleCard } play && play.Top == Card.ThreeOfSpades;
 }
@@ -103,8 +109,10 @@ public sealed record RoundOutcome
 public sealed class RoundState
 {
     internal RoundState(
-        ImmutableArray<SeatState> seats, int? turnSeat, Combination? onTable, int? onTableSeat, ImmutableArray<Chop> chops, RoundOutcome? outcome)
+        TienLenRules rules, ImmutableArray<SeatState> seats, int? turnSeat, Combination? onTable, int? onTableSeat, ImmutableArray<Chop> chops, RoundOutcome? outcome)
     {
+        ArgumentNullException.ThrowIfNull(rules);
+        Rules = rules;
         Seats = seats;
         TurnSeat = turnSeat;
         OnTable = onTable;
@@ -112,6 +120,9 @@ public sealed class RoundState
         Chops = chops;
         Outcome = outcome;
     }
+
+    /// <summary>The rules the round is played under, from its start to its outcome.</summary>
+    public TienLenRules Rules { get; }
 
     /// <summary>By ascending seat, which is the order of play: "tính ngược chiều kim đồng hồ" on the client's table.</summary>
     public ImmutableArray<SeatState> Seats { get; }
@@ -247,21 +258,24 @@ public sealed record MoveResult(RoundState State, MoveRefusal? Refusal, Immutabl
 /// </summary>
 public static class Round
 {
-    /// <param name="instantWins">The instant wins in force for this round, in priority order; see <see cref="InstantWins"/>.</param>
-    public static RoundStart Start(Deal deal, IReadOnlyList<InstantWinKind> instantWins)
+    /// <param name="rules">
+    /// The rules of this round: its instant wins, in priority order (<see cref="InstantWins"/>), and the prices its chops
+    /// and its outcome are charged by.
+    /// </param>
+    public static RoundStart Start(Deal deal, TienLenRules rules)
     {
         ArgumentNullException.ThrowIfNull(deal);
-        ArgumentNullException.ThrowIfNull(instantWins);
+        ArgumentNullException.ThrowIfNull(rules);
         ImmutableArray<SeatState> seats = [.. deal.Hands.Select(h => new SeatState(h.Seat, h.Hand, HasPassed: false))];
 
-        if (InstantWins.Winner(deal, instantWins) is { } instant)
+        if (InstantWins.Winner(deal, rules.InstantWins) is { } instant)
         {
-            var outcome = new RoundOutcome(instant.Seat, instant.Kind, finishingPlay: null, deal.Hands);
-            return new RoundStart(new RoundState(seats, turnSeat: null, onTable: null, onTableSeat: null, chops: [], outcome), [new RoundFinished(outcome)]);
+            var outcome = new RoundOutcome(instant.Seat, instant.Kind, finishingPlay: null, deal.Hands, rules);
+            return new RoundStart(new RoundState(rules, seats, turnSeat: null, onTable: null, onTableSeat: null, chops: [], outcome), [new RoundFinished(outcome)]);
         }
 
         return new RoundStart(
-            new RoundState(seats, deal.FirstSeat, onTable: null, onTableSeat: null, chops: [], outcome: null),
+            new RoundState(rules, seats, deal.FirstSeat, onTable: null, onTableSeat: null, chops: [], outcome: null),
             [new RoundStarted(deal.Hands, deal.FirstSeat)]);
     }
 
@@ -413,19 +427,19 @@ public static class Round
 
         // A chop is recorded the moment it is made: the seat whose cards are on the table owes it at the end.
         var chop = state.OnTable is { } onTable && play.IsChopOf(onTable)
-            ? new Chop(seat, state.OnTableSeat ?? throw new InvalidOperationException("A play on the table has a seat that played it."), onTable, Settlement.ChopPriceInCards(onTable))
+            ? new Chop(seat, state.OnTableSeat ?? throw new InvalidOperationException("A play on the table has a seat that played it."), onTable, state.Rules.Prices.ChopPriceInCards(onTable))
             : null;
         var chops = chop is null ? state.Chops : state.Chops.Add(chop);
 
         if (left.IsEmpty)
         {
-            var outcome = new RoundOutcome(seat, instantWin: null, play, [.. seats.Select(s => new SeatHand(s.Seat, s.Hand))]) { Chops = chops };
-            return new MoveResult(new RoundState(seats, turnSeat: null, play, seat, chops, outcome), Refusal: null, [new RoundFinished(outcome)]) { Chop = chop };
+            var outcome = new RoundOutcome(seat, instantWin: null, play, [.. seats.Select(s => new SeatHand(s.Seat, s.Hand))], state.Rules) { Chops = chops };
+            return new MoveResult(new RoundState(state.Rules, seats, turnSeat: null, play, seat, chops, outcome), Refusal: null, [new RoundFinished(outcome)]) { Chop = chop };
         }
 
         var next = NextSeatInTrick(seats, index);
         return new MoveResult(
-            new RoundState(seats, next, play, seat, chops, outcome: null),
+            new RoundState(state.Rules, seats, next, play, seat, chops, outcome: null),
             Refusal: null,
             [new CardsPlayed(seat, play, left.Count, next)]) { Chop = chop };
     }
@@ -440,14 +454,14 @@ public static class Round
         {
             ImmutableArray<SeatState> cleared = [.. seats.Select(s => s with { HasPassed = false })];
             return new MoveResult(
-                new RoundState(cleared, leader, onTable: null, onTableSeat: null, state.Chops, outcome: null),
+                new RoundState(state.Rules, cleared, leader, onTable: null, onTableSeat: null, state.Chops, outcome: null),
                 Refusal: null,
                 [new TurnPassed(seat, leader), new TrickReset(leader)]);
         }
 
         var next = NextSeatInTrick(seats, index);
         return new MoveResult(
-            new RoundState(seats, next, state.OnTable, state.OnTableSeat, state.Chops, outcome: null),
+            new RoundState(state.Rules, seats, next, state.OnTable, state.OnTableSeat, state.Chops, outcome: null),
             Refusal: null,
             [new TurnPassed(seat, next)]);
     }

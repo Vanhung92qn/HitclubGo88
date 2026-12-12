@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Games.TienLen.LightBombs;
 
 namespace Games.TienLen;
 
@@ -13,7 +14,7 @@ namespace Games.TienLen;
 /// <remarks>
 /// The other players' past plays are not read for what they hold ("he passed on a nine, so…"): every deal of the unseen
 /// cards is equally likely. Chops made before the decision are left out of the played-out rounds — each is its own bill,
-/// owed whatever happens next (<see cref="Settlement"/>), so it moves every move's worth alike. A seat back in a round
+/// owed whatever happens next (<see cref="CardCountSettlement"/>), so it moves every move's worth alike. A seat back in a round
 /// (a resume) does not know who played the cards on the table: the trick cannot be played out, and the baseline decides.
 /// </remarks>
 public sealed class ExpertBrain : ISeatBrain
@@ -26,6 +27,11 @@ public sealed class ExpertBrain : ISeatBrain
 
     // The settlement is in stakes: one stake values every move as any other would.
     private const long Stake = 1;
+
+    // The rounds played out are priced as LightBombs prices them, whatever table the seat plays at: SeatMemory does not
+    // carry the table's rules yet. A table of another variant needs them handed to its brains first
+    // (docs/cong/SO-LUAT-NHOM-A.md §7). The instant wins are no part of it: a round played out is already dealt.
+    private static readonly TienLenRules PlayedOutRules = LightBombsRules.OtherRounds;
 
     // A round played out is over long before this; one that is not is a fault of the rules or of the baseline.
     private const int MostMoves = 400;
@@ -158,7 +164,7 @@ public sealed class ExpertBrain : ISeatBrain
             }
         }
 
-        var state = new RoundState(seats.MoveToImmutable(), 0, memory.OnTable, memory.OnTable is null ? null : onTableSeat, [], null);
+        var state = new RoundState(PlayedOutRules, seats.MoveToImmutable(), 0, memory.OnTable, memory.OnTable is null ? null : onTableSeat, [], null);
         var played = memory.Played;
         var next = move;
         for (var moves = 0; ; moves++)
@@ -179,7 +185,7 @@ public sealed class ExpertBrain : ISeatBrain
             state = result.State;
             if (state.Outcome is { } outcome)
             {
-                foreach (var settled in Settlement.Settle(outcome, Stake, rakeBasisPoints: 0).Seats)
+                foreach (var settled in CardCountSettlement.Settle(outcome, Stake, rakeBasisPoints: 0).Seats)
                 {
                     if (settled.Seat == 0)
                     {

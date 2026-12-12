@@ -205,7 +205,7 @@ internal static class BrainArena
                 deal = Deal.Shuffle(seats, random);
             }
 
-            var state = Round.Start(deal!, []).State;
+            var state = Round.Start(deal!, TestRounds.NoInstantWins).State;
             var played = CardSet.Empty;
             var hasPlayed = new bool[count];
             for (var moves = 0; !state.IsFinished; moves++)
@@ -226,7 +226,7 @@ internal static class BrainArena
             }
 
             var nets = new long[count];
-            foreach (var seat in Settlement.Settle(state.Outcome!, stake, rakeBasisPoints: 0).Seats)
+            foreach (var seat in CardCountSettlement.Settle(state.Outcome!, stake, rakeBasisPoints: 0).Seats)
             {
                 nets[ContestantAt(seat.Seat)] += seat.Net;
             }

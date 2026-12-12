@@ -2,6 +2,7 @@ using System.Collections.Frozen;
 using System.Collections.Immutable;
 using System.Text.Json.Nodes;
 using Games.TienLen;
+using Games.TienLen.LightBombs;
 using Platform.GameHost.Tables;
 using Platform.Protocol.Tables;
 using Platform.Protocol.TienLen;
@@ -55,7 +56,7 @@ internal sealed class TienLenGame : ITableGame, ISteerableDeal
         TienLenRules.Deal.MinimumPlayers,
         new StartPolicy.OwnerStarts(),
         RulesVersion,
-        Settlement.DefaultRakeBasisPoints,
+        LightBombsRules.DefaultRakeBasisPoints,
         TienLenClock.ResultDisplay,
         TableListing.PoolsWithPlayers);
 
@@ -64,11 +65,11 @@ internal sealed class TienLenGame : ITableGame, ISteerableDeal
 
     /// <summary>
     /// One hundred stakes, whoever is dealt in: the most a seat can owe — its end-of-round bill and its chop debts
-    /// together (<c>Settlement.MaximumBillInCards</c>, proven on every hand there is). For two to four seats and a
+    /// together (<c>LightBombsRules.MaximumBillInCards</c>, proven on every hand there is). For two to four seats and a
     /// stake of the game: for any other number of seats, or a stake no amount on the wire could carry, it THROWS
     /// (<see cref="ArgumentOutOfRangeException"/>) rather than name a hold nothing was proven for.
     /// </summary>
-    public long HoldFor(long stake, int dealt) => Settlement.MaximumLoss(stake, dealt);
+    public long HoldFor(long stake, int dealt) => LightBombsRules.Prices.MaximumLoss(stake, dealt);
 
     public string ParametersOf(DealRequest request) => IsOpening(request) ? """{"opening":true}""" : """{"opening":false}""";
 
@@ -85,7 +86,7 @@ internal sealed class TienLenGame : ITableGame, ISteerableDeal
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(random);
         var deal = TienLenRules.Deal.Shuffle([.. request.Seats.Select(dealt => dealt.Seat)], new Shuffle(random));
-        return new Drawn(deal, IsOpening(request) ? InstantWins.OpeningRound : InstantWins.OtherRounds);
+        return new Drawn(deal, IsOpening(request) ? LightBombsRules.OpeningRound.InstantWins : LightBombsRules.OtherRounds.InstantWins);
     }
 
     public ITableRound Round(DealRequest request, object drawn)

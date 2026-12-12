@@ -90,7 +90,7 @@ public static class CardReplays
         var steps = transcript.Moves
             .Select(m => new ReplayStep(m.Seat, m.Move.IsPass ? "pass" : "play", Codes(m.Move.Cards.Select(c => c.Code)), 0, m.ByMachine, null))
             .ToList();
-        var problem = Try(() => transcript.Replay(IsOpening(parameters) ? TienLen.InstantWins.OpeningRound : TienLen.InstantWins.OtherRounds));
+        var problem = Try(() => transcript.Replay(IsOpening(parameters) ? TienLen.LightBombs.LightBombsRules.OpeningRound : TienLen.LightBombs.LightBombsRules.OtherRounds));
         return new CardReplay(deal, [], transcript.Deal.FirstSeat, null, null, null, steps, [], problem is null, problem);
     }
 

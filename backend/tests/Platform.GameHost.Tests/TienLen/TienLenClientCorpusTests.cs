@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Games.TienLen;
+using Games.TienLen.LightBombs;
 using Games.TienLen.Tests;
 using Platform.GameHost.Games.TienLen;
 using Platform.GameHost.Tables;
@@ -100,7 +101,7 @@ public sealed class TienLenClientCorpusTests
             var fill = rest.Where(card => card != answer).Take(Deal.HandSize - onTable.Count - (needsAnswer ? 1 : 0));
             var leaderHolds = onTable.Union(CardSet.Of([.. fill])).Union(answer is { } card ? CardSet.Of(card) : CardSet.Empty);
             var deal = new Deal([new SeatHand(Leader, leaderHolds), new SeatHand(Seat, holds.Union(CardSet.Of(away)))], spare > 0 || onTable.IsEmpty ? Seat : Leader);
-            if (InstantWins.Winner(deal, opening ? InstantWins.OpeningRound : InstantWins.OtherRounds) is not null)
+            if (InstantWins.Winner(deal, opening ? LightBombsRules.OpeningRound.InstantWins : LightBombsRules.OtherRounds.InstantWins) is not null)
             {
                 continue;
             }

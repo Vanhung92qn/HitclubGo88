@@ -163,7 +163,7 @@ public sealed class HumanPlayTests(ITestOutputHelper output)
         for (var round = 0; round < rounds; round++)
         {
             var personSeat = round % seats;
-            var state = Round.Start(Deal.Shuffle([.. Enumerable.Range(0, seats)], random), []).State;
+            var state = Round.Start(Deal.Shuffle([.. Enumerable.Range(0, seats)], random), TestRounds.NoInstantWins).State;
             var played = CardSet.Empty;
             var hasPlayed = new bool[seats];
             while (!state.IsFinished)
@@ -192,7 +192,7 @@ public sealed class HumanPlayTests(ITestOutputHelper output)
             }
 
             personWins += state.Outcome!.WinnerSeat == personSeat ? 1 : 0;
-            personNet += Settlement.Settle(state.Outcome!, stake: 1, rakeBasisPoints: 0).Seats.Single(line => line.Seat == personSeat).Net;
+            personNet += CardCountSettlement.Settle(state.Outcome!, stake: 1, rakeBasisPoints: 0).Seats.Single(line => line.Seat == personSeat).Net;
         }
 
         return (personWins, personNet);

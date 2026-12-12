@@ -1,5 +1,3 @@
-using System.Collections.Immutable;
-
 namespace Games.TienLen;
 
 /// <summary>
@@ -36,9 +34,9 @@ public enum InstantWinKind : byte
 }
 
 /// <summary>
-/// Which hands win at the deal is DATA: a round is started with the list in force for it, and the two lists of the rule
-/// sheet are below. A list's order is its priority — it names a hand that fits several kinds, and it decides between two
-/// seats that both hold one (<see cref="Winner"/>).
+/// Which hands win at the deal is DATA: a round is started with the list in force for it (<see cref="TienLenRules.InstantWins"/>),
+/// and each variant names its lists (LightBombs/LightBombsRules.cs). A list's order is its priority — it names a hand that
+/// fits several kinds, and it decides between two seats that both hold one (<see cref="Winner"/>).
 /// </summary>
 public static class InstantWins
 {
@@ -47,24 +45,6 @@ public static class InstantWins
     private const int ThreePairRun = 3;
     private const int FivePairRun = 5;
     private const int SixPairRun = 6;
-
-    /// <summary>"Tại các ván khởi đầu": a table's opening round.</summary>
-    public static ImmutableArray<InstantWinKind> OpeningRound { get; } =
-        [InstantWinKind.FourThrees, InstantWinKind.ThreePairStraightWithThreeOfSpades];
-
-    /// <summary>
-    /// "Tại các ván khác": every other round. The sheet's order, except that six pair-straights come before five so that
-    /// a hand is named by the most specific kind it fits.
-    /// </summary>
-    public static ImmutableArray<InstantWinKind> OtherRounds { get; } =
-    [
-        InstantWinKind.FourTwos,
-        InstantWinKind.SixPairStraight,
-        InstantWinKind.FivePairStraight,
-        InstantWinKind.SixPairs,
-        InstantWinKind.DragonStraight,
-        InstantWinKind.SameColor,
-    ];
 
     /// <summary>Whether a dealt hand of thirteen cards is an instant win of this kind.</summary>
     public static bool Holds(CardSet hand, InstantWinKind kind)

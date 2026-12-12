@@ -18,7 +18,7 @@ public sealed class RoundTests
     {
         var deal = DealWith(firstSeat: 1, "3s", "4s", "5s");
 
-        var start = Round.Start(deal, []);
+        var start = Round.Start(deal, TestRounds.NoInstantWins);
 
         Assert.False(start.State.IsFinished);
         Assert.Equal(1, start.State.TurnSeat);

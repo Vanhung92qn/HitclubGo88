@@ -650,7 +650,7 @@ Cùng sửa đổi 2, bốn câu **chú thích** của mối nối thứ ba nói
 Interface không mang hình TLMN ở những chỗ game khác sẽ cần: đồng hồ là `Keep` / `None` / `For(ghế hoặc cả bàn)` — khung biết
 đồng hồ của **ghế nào** để áp chính sách vắng mặt mà không cần biết "lượt"; lời kể có `AllExcept` (Phỏm: bốc bài là một khung có
 lá cho người bốc, một khung không lá cho phần còn lại — `AlonePhomMessageManager.ts:137-141` [KIỂM v2]); tiền giữ nhận số ghế
-được chia (luật thuần TLMN vốn đã nhận `players`: `Settlement.MaximumLoss(stake, players)`); độ dài pha kết quả đi cùng kết quả (ăn trắng của chính
+được chia (luật thuần TLMN vốn đã nhận `players`: `LightBombsRules.Prices.MaximumLoss(stake, players)`); độ dài pha kết quả đi cùng kết quả (ăn trắng của chính
 TLMN đã dài hơn 4,5 s); "ván đầu của bàn" là bộ nhớ mờ của game, không phải một ô của khung; và được rời hay không là game trả
 lời theo ghế.
 
@@ -660,11 +660,11 @@ lời theo ghế.
 | Sảnh: `300` / `313` / `308` / `307` / `303`, `lr` trong `cmd 100`, ghép bàn | `TableLobbyCommands`, `TableDirectory`, sổ ghế | khai mức cược và số ghế được phục vụ |
 | Ghế, chủ bàn, sẵn sàng, bắt đầu, pha, chính sách vắng / chưa sẵn sàng | `TableActor` | `Rules.StartPolicy = OwnerStarts` (dữ liệu) |
 | Đồng hồ | `TableClock` (hạn → thông điệp), tôn trọng `ClockRequest` | xin đồng hồ lượt 20 s cho ghế tới lượt; quyết định hết giờ nghĩa là gì (`Round.TimeoutMove`) |
-| Tiền: giữ, quyết toán, huỷ-hoàn, cách ly, khoá, rào, đối soát | `CardTableStore` — cài `ITableMoney` / `ISeatRegistry` / `ITableSlots` (qua `PostWithinLockedAsync`), `TableReaper`, các phép đối soát | `HoldFor = Settlement.MaximumLoss`; `ParametersOf`; `RoundEnd` (số ròng từng ghế, phế theo ghế, **gốc tính phế**) từ `Settlement.Settle` (`RoundSettlement.Seats`, `.Collected`, `.Rake`); khung kết quả qua `RoundEnd.Result` |
+| Tiền: giữ, quyết toán, huỷ-hoàn, cách ly, khoá, rào, đối soát | `CardTableStore` — cài `ITableMoney` / `ISeatRegistry` / `ITableSlots` (qua `PostWithinLockedAsync`), `TableReaper`, các phép đối soát | `HoldFor = LightBombsRules.Prices.MaximumLoss`; `ParametersOf`; `RoundEnd` (số ròng từng ghế, phế theo ghế, **gốc tính phế**) từ `CardCountSettlement.Settle` (`RoundSettlement.Seats`, `.Collected`, `.Rake`); khung kết quả qua `RoundEnd.Result` |
 | Lá úp | ba loại lời, `SeatFrame` tự mang ghế của nó, `SeatWatch` theo lần gắn, phép so người nhận ở chặng cuối, hai bộ soi; người ngồi xem chỉ nhận ảnh chụp trơn của khung | `RoundView` (góc nhìn một ghế), ánh xạ sự kiện → khung |
 | Thân lệnh của người chơi | đọc phong bì; bắt mọi ngoại lệ của `Handle` thành thất bại của lệnh | đọc `cs` bằng hàm toàn phần (mảng 1–13 số nguyên 0…51; mọi thứ khác là từ chối) |
 | Khung dùng chung của TLMN và Sâm | `202`, `200`, `203`, `5`, `102`, `106`, `1`, `[3]`, `[4]` | phần riêng trong `202` (`rmT`, `ldc`, `pS`, `rmC`, `cs`), và `250` / `251` / `252` |
-| Luật | — | `Deal`, `Round`, `Settlement`, `InstantWins` (đã có, P6.1) |
+| Luật | — | `Deal`, `Round`, `CardCountSettlement` + `LightBombsRules` (trước 2026-12-12: `Settlement`), `InstantWins` (đã có, P6.1) |
 | Chat trong bàn, "Báo quây" | `TableActor`, `game.card_report` | — |
 | Nghỉ dần, khôi phục, xả, lệnh vận hành | `TableHost`, `worker tables-*` | — |
 | Công tắc "không chia ván mới" | **không của khung**: `game.game_switch` + lệnh `worker game-switch`, dùng chung với game #1; khung chỉ đọc (lần giữ kiểm nó trong giao dịch — `HoldRefusal.GameClosed`) | — |
@@ -1063,7 +1063,7 @@ không có giao dịch**:
 | Ý định (băm) | ván, bàn, mức cược, `hold`, phế, `rules_version`, `parameters`, danh sách (ghế, người, phiên) | ván, host, từng (ghế, `net`, `rake`, số lượt, số lượt máy đánh), **`collected`**, `rake`, định dạng và băm SHA-256 của `record` | **chỉ mã ván** — không lý do: hai bên huỷ trung thực với hai lý do khác nhau phải gặp `AlreadyApplied`, không phải `IdempotencyConflictException` | — |
 | Báo ra ngoài sau `COMMIT` | `250` từng ghế; ghế không được chia nhận `202 gS:3` | `252` — do **game** dựng (`RoundEnd.Result.Tell`, §5.1) từ các dòng `card_round_seat` **đọc lại sau `COMMIT`** (`SettledRound`) — cùng một đường cho lần áp đầu lẫn lần gửi lại gặp khoá đã áp (`Applied(…, Replayed: true)`) | khung rời bàn + thông báo | khung rời bàn + thông báo; đối soát báo Error tới khi người vận hành xử |
 
-- **`hold` = `Settlement.MaximumLoss(stake, players)` = 100 × mức cược**, như nhau cho 2, 3, 4 người. Điều một ghế **nợ** nhiều
+- **`hold` = `LightBombsRules.Prices.MaximumLoss(stake, players)` = 100 × mức cược**, như nhau cho 2, 3, 4 người. Điều một ghế **nợ** nhiều
   nhất — hoá đơn cuối ván **cộng** nợ chặt — đã được chứng minh (P6.1, rồi P6.1b cùng tiền chặt: vét cạn 12.737.207 hình dạng
   tay bài + ván đạt tới — dưới), và một `SeatSettlement` nợ quá mức đó **không dựng được** (phanh nằm ngay trong kiểu — P6.1c) ⇒
   `net ≥ −hold` luôn đúng; phanh
@@ -1152,7 +1152,7 @@ thuần, cạnh các hằng tiền thối:
 | **bốn con heo** (vừa là tứ quý, vừa là bốn con heo) | 6 + 6 + 3 + 3 + 10 = **28** | 28.000 |
 
 **Một nguyên tắc, không ngoại lệ: giá chặt của một thứ = tiền thối của ĐÚNG những lá đó nếu chúng còn trên tay lúc kết ván**
-(`Settlement.ChopPriceInCards`, một bảng giá cho cả "thối" lẫn "chặt" — phép chứng minh mức giữ dựa trên đẳng thức này, và
+(`CardCountPrices.ChopPriceInCards`, một bảng giá cho cả "thối" lẫn "chặt" — phép chứng minh mức giữ dựa trên đẳng thức này, và
 vòng soát đã kiểm nó trên cả 13.847 bộ có thể bị chặt). Vì thế bốn con heo bị chặt tốn **28**, không phải 10 (lead quyết
 ngày 2026-10-10 — báo chủ dự án, L21 §12).
 
@@ -1193,7 +1193,7 @@ không có Dũng: An −9.000 · Bình +1.000 · Chi +7.840 (8.000 − 160) · n
 - **Luật thuần ĐÃ mang danh sách các cú chặt** (P6.1b, `main` = `24f07b3`; vòng soát `rc1-chop.md`: không CRITICAL / HIGH /
   MEDIUM). Như đã viết: `Chop(ChopperSeat, ChoppedSeat, Chopped, PriceInCards)`; `MoveResult.Chop` — khác null **chỉ** khi
   nước vừa đánh là một cú chặt (kể cả nước **kết ván**), và là thứ lớp game nhân với mức cược để ra `251.fP.mX`;
-  `RoundState.Chops` / `RoundOutcome.Chops` giữ **mọi** cú chặt của ván theo thứ tự, không cú nào bị gỡ; `Settlement.Settle`
+  `RoundState.Chops` / `RoundOutcome.Chops` giữ **mọi** cú chặt của ván theo thứ tự, không cú nào bị gỡ; `CardCountSettlement.Settle`
   trả `RoundSettlement` — mỗi ghế một `SeatSettlement` (`Owes`, `Receives`, `RakePaid`, `Net`), mỗi dòng mang một trong
   **mười hai** lý do: chín lý do cuối ván cũ, thêm `ChopPaid` (10), `ChopReceived` (11) và `Collected` (12 — phần ghế về nhất
   thu, gốc tính phế); phanh của nó là "mọi thứ một ghế NỢ ≤ mức tối đa" (`OwedInCards ≤ MaximumBillInCards`, kiểm ngay lúc
@@ -1748,7 +1748,7 @@ trắng: không số tiền nào hiện (S3 đối chứng; F16).
    `ITableGame.Deal(yêu cầu, IRandomSource)` — yêu cầu nêu từng (ghế, người chơi); mọi lựa chọn ngẫu nhiên của
    ván lấy từ nguồn **của khung** (RNG mật mã, một nguồn cho mọi game; lớp game TLMN bọc nó thành nguồn xáo cho
    `Deal.Shuffle`), không tham số nào chọn được kết quả; người đi đầu ngẫu nhiên. Danh sách ăn trắng theo bộ nhớ
-   bàn của game: `InstantWins.OpeningRound` cho ván đầu tiên của bàn, `OtherRounds` cho các ván sau.
+   bàn của game: `LightBombsRules.OpeningRound` cho ván đầu tiên của bàn, `OtherRounds` cho các ván sau.
 3. `Begin()`: mỗi ghế được chia nhận `250 {cs, tP, lpi}` của riêng nó — `cs` là 13 mã **đã xếp tăng dần theo độ mạnh** (client
    không tự xếp); ghế ngồi xem nhận `202 gS:3`. Đặt đồng hồ lượt đầu.
 4. Ăn trắng: `Begin()` trả `Finished` ngay ⇒ **không `250`**; quyết toán rồi gửi một `252` không `fP` (F16).
@@ -1784,7 +1784,7 @@ không phải số đo]:
 server cũng không tạo ra tín hiệu: lượt của ghế vắng chạy **đủ 21 s** như mọi ghế — rút ngắn đồng hồ của ghế vắng là nói với cả bàn
 rằng ghế đó không có người.
 
-**Kết ván.** `Settlement.Settle(outcome, stake, rake_bp)` (thuần) ⇒ `RoundEnd` (một số ròng cho mỗi ghế) ⇒ giao dịch quyết toán
+**Kết ván.** `CardCountSettlement.Settle(outcome, stake, rake_bp)` (thuần) ⇒ `RoundEnd` (một số ròng cho mỗi ghế) ⇒ giao dịch quyết toán
 ⇒ `252`: actor đưa các dòng ghế đọc lại sau `COMMIT` cho `RoundEnd.Result.Tell(…)` và **game** dựng khung (§5.1, §5.6) — bước
 kết ván của `RoundStep` không kể gì:
 - thường: `{cmd:252, fP:{uid, dCs:[nước cuối], m, mX}, ps:[{uid, m, mX, cs:[lá còn lại]} …]}` — `fP` là người **hết bài**,
@@ -2186,7 +2186,7 @@ một slot đang phục vụ và sẵn sàng (nếu chưa có thì `313` trả "
 - `CardRoundHasExactlyItsTransactions` — các giao dịch sổ cái tham chiếu `(3, ván)` là **đúng** một lần giữ, cộng đúng một quyết
   toán (ván `2`) hoặc đúng một huỷ (ván `3`), không gì khác (ván `1`, `4`: chỉ lần giữ).
 - `CardRoundRakeIsBooked` — `Σ card_round.rake` = `Σ` bút toán phế tham chiếu `(3, ván)` = `Σ card_round_seat.rake`.
-- `CardRoundRecordReplays` — `worker` **chơi lại biên bản** qua luật thuần (`Round.Start` → từng nước → `Settlement.Settle`) và
+- `CardRoundRecordReplays` — `worker` **chơi lại biên bản** qua luật thuần (`Round.Start` → từng nước → `CardCountSettlement.Settle`) và
   so người thắng, **số ròng** từng ghế (gồm tiền chặt), **gốc tính phế** và phế với thứ đã ghi — **dưới đúng `rules_version` và `record_format` đã lưu với ván**. Phiên
   bản mà `worker` không biết ⇒ ván đó được đếm riêng và báo, không bị chấm là sai (trong một lần triển khai đổi luật, màu cũ còn
   quyết toán theo luật cũ khi `worker` đã là mã mới). Chạy tăng dần theo mốc mã ván, cộng một lượt đầy đủ theo chu kỳ (bài học

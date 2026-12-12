@@ -2,6 +2,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Games.TienLen;
+using Games.TienLen.LightBombs;
 using Platform.GameHost.Games.TienLen;
 using Platform.GameHost.Tables;
 using Platform.GameHost.Tests.Tables;
@@ -232,7 +233,7 @@ public sealed class TienLenTableRunTests
             Assert.True(OpeningRounds == rounds / RoundsATable, said);
 
             // Every instant win of both lists, each at a real table.
-            Assert.All(InstantWins.OpeningRound.Concat(InstantWins.OtherRounds), kind => Assert.True(InstantWinsSeen.GetValueOrDefault(kind) > 0, $"no {kind}: {said}"));
+            Assert.All(LightBombsRules.OpeningRound.InstantWins.Concat(LightBombsRules.OtherRounds.InstantWins), kind => Assert.True(InstantWinsSeen.GetValueOrDefault(kind) > 0, $"no {kind}: {said}"));
 
             // The four frames of a round, the three kinds of snapshot — and cards in them.
             Assert.True(FramesByCommand.GetValueOrDefault(250) > rounds && FramesByCommand.GetValueOrDefault(251) > rounds * 20 && FramesByCommand.GetValueOrDefault(252) > rounds, said);
@@ -515,7 +516,7 @@ public sealed class TienLenTableRunTests
             Assert.Equal(opening ? """{"opening":true}""" : """{"opening":false}""", hold.Parameters);
             Assert.True(_stage.UndrawnNumbers == 0, $"{Where}: the game drew other numbers than a deal's");
 
-            var start = Round.Start(deal, opening ? InstantWins.OpeningRound : InstantWins.OtherRounds);
+            var start = Round.Start(deal, opening ? LightBombsRules.OpeningRound : LightBombsRules.OtherRounds);
             _dealt++;
             _acts = 0;
             _live = new Live(_dealt, deal, start.State, opening, hold);
@@ -906,7 +907,7 @@ public sealed class TienLenTableRunTests
         private string ResultOf(Live live)
         {
             var outcome = live.State.Outcome!;
-            var paid = Settlement.Settle(outcome, _stage.Stake, Settlement.DefaultRakeBasisPoints);
+            var paid = CardCountSettlement.Settle(outcome, _stage.Stake, LightBombsRules.DefaultRakeBasisPoints);
             var request = World.Store.Calls.Where(call => call.What == "settle").Select(call => (SettleRequest)call.Request!).LastOrDefault(settle => settle.RoundId == live.RoundId)
                 ?? throw new Xunit.Sdk.XunitException($"{Where}: the round is over under the rules and no settlement was sent");
 
@@ -930,7 +931,7 @@ public sealed class TienLenTableRunTests
             Assert.Equal(live.Deal.Hands, record.Deal.Hands);
             Assert.Equal(live.Deal.FirstSeat, record.Deal.FirstSeat);
             Assert.Equal(live.Transcript.Moves, record.Moves);
-            var again = record.Replay(live.Opening ? InstantWins.OpeningRound : InstantWins.OtherRounds).Outcome
+            var again = record.Replay(live.Opening ? LightBombsRules.OpeningRound : LightBombsRules.OtherRounds).Outcome
                 ?? throw new Xunit.Sdk.XunitException($"{Where}: played again, the record is a round that is not over");
             Assert.True(again.WinnerSeat == outcome.WinnerSeat && again.InstantWin == outcome.InstantWin && again.Hands.SequenceEqual(outcome.Hands) && again.Chops.SequenceEqual(outcome.Chops), $"{Where}: played again, the record ends otherwise");
 
@@ -1271,7 +1272,7 @@ public sealed class TienLenTableRunTests
         public async Task ReplayWithOtherHiddenCardsAsync()
         {
             var round = _rounds[_random.Next(_rounds.Count)];
-            var instantWins = round.Opening ? InstantWins.OpeningRound : InstantWins.OtherRounds;
+            var rules = round.Opening ? LightBombsRules.OpeningRound : LightBombsRules.OtherRounds;
             var deal = round.Deal;
             var dealt = round.PlayerAt.Values.ToList();
             var known = round.ToldBeforeTheResult.Keys.Select(socket => socket.Player).Distinct().ToList();
@@ -1284,7 +1285,7 @@ public sealed class TienLenTableRunTests
             var hands = deal.Hands.ToDictionary(hand => hand.Seat, hand => hand.Hand);
             var stock = deal.Hands.Aggregate(CardSet.FullDeck, (cards, hand) => cards.Except(hand.Hand));
             var holders = deal.Hands.Where(hand => hand.Seat != ownSeat).Select(hand => (int?)hand.Seat).Append(null).ToList();
-            var wasOver = Round.Start(deal, instantWins).State.IsFinished;
+            var wasOver = Round.Start(deal, rules).State.IsFinished;
             var swaps = 0;
             for (var attempt = 0; attempt < 40; attempt++)
             {
@@ -1304,7 +1305,7 @@ public sealed class TienLenTableRunTests
                 Exchange(to, taken, given);
 
                 var other = new Deal(hands.Select(hand => new SeatHand(hand.Key, hand.Value)), deal.FirstSeat);
-                if (Round.Start(other, instantWins).State.IsFinished == wasOver && PlaysTheSame(other, round.Transcript, instantWins))
+                if (Round.Start(other, rules).State.IsFinished == wasOver && PlaysTheSame(other, round.Transcript, rules))
                 {
                     swaps++;
                     continue;
@@ -1362,11 +1363,11 @@ public sealed class TienLenTableRunTests
         }
 
         /// <summary>Under the rules the other deal is played move for move as the first was: the same seats, the same cards, the same marks of the machine - to the same end.</summary>
-        private static bool PlaysTheSame(Deal other, RoundTranscript transcript, IReadOnlyList<InstantWinKind> instantWins)
+        private static bool PlaysTheSame(Deal other, RoundTranscript transcript, TienLenRules rules)
         {
             try
             {
-                return new RoundTranscript(other, transcript.Moves).Replay(instantWins).IsFinished;
+                return new RoundTranscript(other, transcript.Moves).Replay(rules).IsFinished;
             }
             catch (InvalidOperationException)
             {

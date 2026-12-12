@@ -112,7 +112,7 @@ public sealed class RoundViewTests
         for (var round = 0; round < rounds; round++)
         {
             var seats = Enumerable.Range(0, Deal.MaximumPlayers).OrderBy(_ => random.Next()).Take(players).ToArray();
-            var state = Round.Start(Deal.Shuffle(seats, new SeededShuffleSource(random.Next())), []).State;
+            var state = Round.Start(Deal.Shuffle(seats, new SeededShuffleSource(random.Next())), TestRounds.NoInstantWins).State;
             var guard = 0;
             while (true)
             {

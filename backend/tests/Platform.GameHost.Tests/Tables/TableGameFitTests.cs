@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Games.TienLen;
+using Games.TienLen.LightBombs;
 using Platform.GameHost.Games.TienLen;
 using Platform.GameHost.Tables;
 using Platform.GameHost.Tests.TienLen;
@@ -212,7 +213,7 @@ public sealed class TableGameFitTests
         // The rules, played the same way, say that last play WAS a chop: seat 1 chopped seat 2's red two, six cards.
         var rules = TienLenRules.Round.Start(
             new TienLenRules.Deal(dealt.Select((hand, seat) => new SeatHand(seat, CardSet.Of([.. hand.Split(' ').Select(CardOf)]))), firstSeat: 0),
-            InstantWins.OtherRounds).State;
+            LightBombsRules.OtherRounds).State;
         MoveResult? last = null;
         foreach (var (seat, cards) in moves)
         {
