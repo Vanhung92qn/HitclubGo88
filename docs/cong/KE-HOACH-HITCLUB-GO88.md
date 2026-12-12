@@ -430,6 +430,10 @@ Hiện vật: mỗi cái một bảng giống/khác, dẫn `file:dòng` ở cả
 **2.1 REST khởi động và đăng nhập** theo client đời B, với cấu hình do ta phát.
 - Hiện vật: Playwright trên bản build thật, đăng nhập bằng tài khoản chủ của cổng, tới sảnh; số dư hiện ra bằng số dư trong database.
 - Đột biến: đổi tên một ô (`accessToken`) ⇒ bài đỏ.
+- Tạm từ 13/12, để chủ thấy client tới màn đăng nhập trước khi có 2.1:
+  - cửa cổng (`deploy/portal/Caddyfile`) phát một profile TĨNH ở `/8go88`, `/8go88demo`, `/ahit`, `/ahitdemo`;
+  - URL trong profile chỉ giữ chỗ (`/api/user/*`, `/ws/card`, `/ws/mini`);
+  - 2.1 thay khối đó bằng proxy sang api.
 
 **2.2 Socket đời B**: khung đăng nhập JSON và các socket theo nhóm (game bài, mini, live…).
 - Hiện vật: mỗi loại khung có ít nhất một bài đi thật đầu–cuối (`CLAUDE.md` §4); nhật ký CSP sạch.

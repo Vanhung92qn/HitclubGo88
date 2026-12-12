@@ -3,6 +3,37 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Cổng Hitclub + Go88: cửa cổng phát profile tạm cho client đời B (nhánh `portal/hitgo-stack`)
+
+- **Việc:**
+  - Chủ muốn thấy hai client chạy trên web ngay: "cứ build hitclub vs go88 lên lần đầu lên web đi, cho tôi thấy". Từ lần sau
+    thì thử local, gộp rồi mới build.
+  - Client đã vá tải profile JSON ở `/8go88` (Go88) và `/ahit` (Hitclub) trước màn đăng nhập. Thiếu profile thì client thử lại 3
+    lần rồi báo "Không tải được dữ liệu" (`cong/go88/HOP-DONG-DANG-NHAP.md` mục 1.5). REST 2.1 chưa có.
+  - ⇒ Cửa cổng phát tạm một profile tĩnh.
+- **Tệp:** `deploy/portal/Caddyfile`, khối `@profile`, đặt trước `file_server`.
+  - Bốn đường `/8go88`, `/8go88demo`, `/ahit`, `/ahitdemo`. Khớp đường đúng từng ký tự, nên `/8go88/x` vẫn rơi xuống file_server (404).
+  - Trả 200, `Content-Type: application/json; charset=utf-8`.
+  - Nội dung là đúng các khoá làn Client đời B đã phục vụ trong Preview.
+  - URL tuyệt đối trên origin cổng qua `{$PLATFORM_SITE_HOST}`, cùng biến mà CSP của cửa đang dùng.
+  - Thêm khoá `profileSource: "portal-door-temporary"` để nhận ra bản tạm. Client bỏ qua khoá lạ.
+- **Chỉ giữ chỗ:** `/api/user/{login,verify,logout,auth}`, `/api/pay/safe-load`, `wss://…/ws/card`, `wss://…/ws/mini`. Đường socket
+  lấy theo nháp của làn Phương ngữ; REST thì làn đó chốt ở 2.1. Ở màn đăng nhập client không mở socket (Preview của làn client). Nó chỉ
+  POST `auth_url` một lần để lấy sẵn captcha (mã Go88 gốc: `T606/GameConfigManager.ts:786` gọi `T024/CaptchaManager.ts:94`). Lỗi
+  của lời gọi đó chỉ báo cho callback đã đăng ký, mà mặc định là null (`CaptchaManager.ts:30`, `:132-141`) ⇒ bỏ im. Đăng nhập chưa chạy.
+- **Kiểm** (Caddy 2.11.9 local; cửa trên VPS chạy 2.11.7):
+  - `caddy validate` OK;
+  - bốn đường trả 200 kiểu JSON, `json.load` được, host thay đúng, tiêu đề CSP vẫn có;
+  - POST `/api/user/auth` trả 404, giống lúc Preview;
+  - `/` vẫn là file_server với `Cache-Control: no-cache`;
+  - thân không BOM; heredoc đã cắt hết thụt lề.
+- **Cạm bẫy:**
+  - Không thêm `Cache-Control: no-store` cho profile. `tools/test_client_release.py` đòi cửa chỉ có đúng một dòng `Cache-Control`
+    (của file_server), và client đã tự phá cache bằng `?key=<now>`. Profile thật (2.1) sẽ do api phát, kèm `no-store`.
+  - Commit chỉ đổi Caddyfile của cửa ⇒ thẻ nội dung của image không đổi (`tools/service_tags.py`). Deploy cổng ở commit này dùng
+    lại đúng image của a249b448; `rollout.sh` chỉ `caddy reload`.
+- **Bỏ khi:** REST 2.1 vào ⇒ khối `@profile` thành proxy sang api.
+
 ## 2026-12-13 — Lead: deploy main a249b448 lên production (Kim Cương dùng chung bảng đường, Tiến Lên tách LightBombs và chặt chồng)
 
 - **Duyệt:** chủ "Duyệt deploy bỏ CI" (13/12). Lệnh `bash tools/vps.sh deploy --without-staging --without-ci` từ main sạch `a249b448`

@@ -40,6 +40,33 @@ http://:8080 {
 		import upstream api:8080
 	}
 
+	# TEMPORARY, until the gen B REST (Pha 2.1): the patched client's profile, static, so the client reaches its login screen on the
+	# portal's own domain (docs/cong/go88/HOP-DONG-DANG-NHAP.md 1.5). Go88 reads /8go88 and Hitclub /ahit, each with ?key=<now> (ignored
+	# here); the demo overlay adds "demo". The keys are the ones the client lane served in Preview; the URLs only hold places on this
+	# origin, with nothing behind them yet: at the login screen the client opens no socket and only POSTs auth_url, whose failure it
+	# drops without a word. Pha 2.1 replaces this block with a proxy to the api, which then serves the profile.
+	@profile path /8go88 /8go88demo /ahit /ahitdemo
+	handle @profile {
+		header Content-Type "application/json; charset=utf-8"
+		respond <<JSON
+			{
+			 "user": {
+			  "login_url": "https://{$PLATFORM_SITE_HOST}/api/user/login",
+			  "verify_token_url": "https://{$PLATFORM_SITE_HOST}/api/user/verify",
+			  "logout_url": "https://{$PLATFORM_SITE_HOST}/api/user/logout",
+			  "auth_url": "https://{$PLATFORM_SITE_HOST}/api/user/auth"
+			 },
+			 "server_vg": {
+			  "card_game": {"uri": "wss://{$PLATFORM_SITE_HOST}/ws/card", "isSubProtocol": false, "isNeedVerifyTokenFirst": false, "isSkipVerifyWhenLogin": false},
+			  "mini_game": {"uri": "wss://{$PLATFORM_SITE_HOST}/ws/mini", "isSubProtocol": false}
+			 },
+			 "pay": {"urls": {"postSafeLoad": "https://{$PLATFORM_SITE_HOST}/api/pay/safe-load"}},
+			 "isEnableRecaptcha": 0,
+			 "profileSource": "portal-door-temporary"
+			}
+			JSON 200
+	}
+
 	# The portal's client release: `current`, a symlink switched between releases (portal.sh init leaves a placeholder page).
 	handle {
 		root * /srv/client/current
