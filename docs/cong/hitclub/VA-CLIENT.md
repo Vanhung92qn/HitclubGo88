@@ -13,14 +13,15 @@ Mỗi mục: commit trong repo client · tệp:dòng · lý do · cách kiểm. 
 Bản build tham chiếu b24k: bảng `sha256_b24k.txt` của đội dịch ngược, 12.320 dòng, băm của bảng `f694063ed0d4…`.
 - Nhánh vá dời từ `2652deced` sang `a2227eca9` ngày 12/12 (rebase; 0 tệp mã đổi, các vá áp không va).
 - Clone đang sparse: chỉ có mã, vỏ, `packages/`, `settings/`, tài liệu. Tắt sparse trước khi mở editor.
-- Ghi chú "nhánh này đổi gì" trong tài liệu bàn giao của repo client (như Go88 `15e017d08`): chưa làm.
+- Tài liệu bàn giao trong repo client (`_TAI_LIEU/ban_giao/` 01, 03, 04 và `engine-patch/README`) ghi thêm phần nhánh này đã đổi:
+  commit `6ee4c0f5c` (như Go88 `15e017d08`).
 
 Hợp đồng profile và appConfig dùng chung với Go88: [`../go88/HOP-DONG-DANG-NHAP.md`](../go88/HOP-DONG-DANG-NHAP.md) mục 1.5, 1.6;
 Hitclub khác ở mục 7 (profile `/ahit`). Comment trong `T256/loadConfigAsync.js` và `T287/loadModuleConfigAsync.ts` dẫn tệp đó.
 
 Bí mật của chủ cũ (passphrase profile, site key reCAPTCHA, token Google Search Console) chỉ ghi vị trí, không chép giá trị.
 
-## Mốc 1 — chạy trên tên miền của ta tới màn đăng nhập (2026-12-12, `portal/hitclub-m1` = `c05daabee`)
+## Mốc 1 — chạy trên tên miền của ta tới màn đăng nhập (2026-12-12, `portal/hitclub-m1` = `e62ccff6c`)
 
 **Trạng thái: mã xong, CHƯA BUILD, CHƯA KIỂM TRÊN TRÌNH DUYỆT.** Build sau Go88, cùng quy trình. Cột
 "Kiểm" ghi phép kiểm tĩnh **đã làm**; phép kiểm trình duyệt **sẽ làm** giống hệt Go88 (cột "Kiểm" của Go88, đổi `/8go88` thành `/ahit`).
@@ -35,6 +36,9 @@ Bí mật của chủ cũ (passphrase profile, site key reCAPTCHA, token Google 
 | 4 | `1c4a666dc` | `T024/ProfilerService.ts`: cùng dòng với Go88 #4 (`:18`, `:48-76`, `:148-167`, `:168-174`; gốc cũng cùng dòng); `T606/GameConfigManager.ts:91-92` `profileUrl` `"/ahit"` (gốc 91: URL của chủ cũ, đoạn cuối `ahit`) | Như Go88 #4: profile luôn là `GET location.origin + "/ahit"`; lớp phủ demo `/ahitdemo` | Như Go88 #4 | Tĩnh, đã làm: dựng bằng hợp nhất ba chiều (gốc Go88 → Go88 đã vá, áp lên gốc Hitclub); che chuỗi thì giống hệt bản Go88 đã vá, trừ đường dẫn nhật ký. Không còn `githubusercontent`, `readConfig`, `MIDIService`, `.ref`. Ba hàm bỏ đi không được tệp nào khác gọi. Biên dịch TS 0 lỗi |
 | 5 | `6817e71e3` | `build-templates/web-mobile/index.html`. Gốc: 8 canonical, 9 `google-site-verification`, 62-63 script (comment), 64-65 CDN, 66-67 reCAPTCHA, 72-92 khối có `onClick` (comment), 93 `oncontextmenu`, 112-115 khối "mạng yếu" (comment), 133 howler (comment), 136 `wasm_exec.js`, 138-226 script nội tuyến. Mới: `lib/boot.js`, `lib/boot-start.js`, `lib/polyfill.min.js`, `lib/swipe-up.js` + 2 tệp giấy phép. Xoá `wasm/` | Như Go88 #5, sửa trên `index.html` của Hitclub (khác Go88). `boot.js` không có `canvas.ontouchstart`: gốc Hitclub để nó trong comment. Tiêu đề, chữ, ảnh giữ nguyên | Như Go88 #5. Thêm: thẻ `google-site-verification` cho chủ cũ nhận tên miền của ta trong Google Search Console. `wasm/` trùng từng byte Go88; `dkm` vẫn được đọc ở `T619/PopupDangNhap.ts:439` | Tĩnh, đã làm: 0 `<script>` nội tuyến, 0 `\son[a-z]+=`; 8 thẻ script, cùng thứ tự Go88; mọi `src`/`href` cùng origin. `node --check` 4 tệp `lib/` đạt. 0 CR, 0 BOM |
 | 6 | `5715afd5b` | `T606/GameHTTPManager.ts:307-324` (`onXHRBinaryReady`; gốc 307-314) | Như Go88 #6; vá Go88 áp nguyên | Như Go88 #6 | Tĩnh, đã làm: biên dịch TS 0 lỗi. Như Go88, `getHTTPBinary` có đúng hai chỗ gọi (`ProfilerService.ts:78`, `:152`) và `onXHRBinaryReady` chỉ được gọi ở GHM:393 |
+| 8 | `bf58dc6b9` | `T256/loadConfigAsync.js:133-134, 141-142` (gốc 148, 155; từ vá 9 là 136-137, 144-145); `T287/loadModuleConfigAsync.ts:11-12, 16-17` (gốc 11, 15) | Như Go88 #8: 4 ô `dsn` thành `""` | Như Go88 #8. Gốc hai tệp trùng từng byte Go88 (mục 2) ⇒ cùng DSN, cùng dòng | Tĩnh, đã làm: biên dịch TS 0 lỗi, `node --check` đạt; `sentry.io` có 0 lần trong `assets/*.ts`, `*.js` |
+| 9 | `c1a8636df` | `T256/loadConfigAsync.js:85-96` (`var u`; gốc 100-108) | Như Go88 #9 | Như Go88 #9: hồi quy của vá 2 (Preview Go88 bắt được). Tệp gốc trùng Go88 ⇒ cùng lỗi | Tĩnh, đã làm: `cmp` hai tệp `T256`, `T287` với Go88 `af0f616d7`: trùng, trừ đường dẫn nhật ký trong comment |
+| 10 | `e62ccff6c` | `T607/RMCLocalizeConfig.ts:3-6` | Như Go88 #10: `urlCSV` mặc định `""` | Như Go88 #10. Ở Hitclub, `LocalizeManager.fetchRemoteLanguageData` được gọi lúc khởi động ở `LoadingScene.ts:826` | Tĩnh, đã làm: `web.hit.club` có 0 lần trong `assets/*.ts`, `*.js` (ở `a2227eca9` có 1 lần, chính ở tệp này) |
 
 ### Thư viện chép vào vỏ
 
@@ -63,4 +67,5 @@ Các mục "Ghi nhận, không sửa" của Go88 áp cho Hitclub: cùng mã, s�
 Như bảng Pha 3 của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md). Đo cùng một lệnh trên hai repo (đếm thô, chưa bỏ host tài liệu):
 `git grep -I -h -o -E "(https?|wss?)://[A-Za-z0-9.-]+\.[A-Za-z]{2,}" HEAD -- 'assets/*.ts' 'assets/*.js' | sed -E 's#^(https?|wss?)://##' | sort -u`
 - Hitclub `c05daabee`: 68 host; Go88 `fe4bbfc2d`: 67.
+- Sau vá 10 (bớt đúng `web.hit.club`): Hitclub `e62ccff6c` 67 host; Go88 `e90d121e5` 66.
 - Chỉ Hitclub: `gamego88.club` (`taiApp`), `play.hit21.club` (`currDomain`). Chỉ Go88: `play.go88q.com` (`currDomain`).
