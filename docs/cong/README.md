@@ -69,3 +69,20 @@ Thứ tự khi thêm một cổng:
 2. Kế hoạch, chủ dự án duyệt.
 3. Mã sau interface của cổng; test đầu–cuối ở cả hai mã hoá client dùng.
 4. Stack riêng, tên miền riêng, triển khai.
+
+## 5. Mã game chuẩn — bảng đăng ký
+
+Server chỉ biết một bộ mã game: **mã chuẩn** (`game_id` trong database, trong sổ cái, trong admin).
+- Game có ở Sunwin: mã chuẩn là gid Sunwin, cho mọi cổng ([`KE-HOACH-HITCLUB-GO88.md`](KE-HOACH-HITCLUB-GO88.md) §3.2, phương án A).
+  Dây của từng client ánh xạ gid client ↔ mã chuẩn, cả hai chiều.
+- **Bản chỉ có ở cổng** (cùng họ game với một game Sunwin, nhưng luật hay máy khác): mã chuẩn = 2000 + gid Sunwin của họ. Bản thứ
+  hai như thế của cùng họ: 3000 + gid, và cứ thế.
+- Game không có họ nào ở Sunwin: lead cấp từng số, ngoài các dải trên.
+- Không dùng dải 13xx: đó là mã của các nguồn Live (1305, 1306, 1310, 1311, 1320, 1321, 1330–1335, 1340).
+- Mã chuẩn ≤ 32767 (cột `smallint`), không trùng số nào trong `game.game_switch`.
+- Gid của client không suy ra mã chuẩn: client đời B dùng cả 7994, 9968, 10109, 129873 (`T642/MessageCardGameHandler.ts:96-113`).
+- Lead cổng cấp số và ghi vào bảng dưới trong cùng commit. Migration của làn ghi công tắc game và những gì game cần.
+
+| Mã chuẩn | Họ · bản | Máy / luật | Gid client | Cấp |
+|---|---|---|---|---|
+| 2202 | Kim Cương · bản Hitclub/Go88 | `KimCuongAnyTwo` (`Games.Slots`) | Hitclub, Go88: 202 (trùng gid Sunwin của bản Sunwin) | lead, 2026-12-13; chủ duyệt việc cấp mã cùng plan đợt 1 (13/12) |
