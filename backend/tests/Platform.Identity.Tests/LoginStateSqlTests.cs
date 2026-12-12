@@ -16,6 +16,7 @@ public sealed class LoginStateSqlTests
     [InlineData((short)4, LoginEnd.Locked)]
     [InlineData((short)7, LoginEnd.Unknown)]
     [InlineData((short)8, LoginEnd.AdminEnded)]
+    [InlineData((short)9, LoginEnd.Maintenance)]
     public void A_known_code_reads_as_itself(short code, LoginEnd expected) => Assert.Equal(expected, LoginStateSql.Read(code));
 
     [Fact]
@@ -32,12 +33,12 @@ public sealed class LoginStateSqlTests
     {
         // The SQL side of the same rule (review P4.6 round 6): any other stored code ends the login for an unknown reason in
         // every predicate — passed through, 0 read as live and 4 as Locked. LoginStateMatrixTests runs it on PostgreSQL. 8, an admin's
-        // ending (V541, part B1 of the player detail page), is stored from this build on.
-        Assert.Contains("WHEN l.revoke_reason IN (1, 2, 3, 8) THEN l.revoke_reason ELSE 7 END", LoginStateSql.EndOf("$2", "$3"), StringComparison.Ordinal);
+        // ending (V541, part B1 of the player detail page), and 9, a maintenance of the whole site (V561), are stored from this build on.
+        Assert.Contains("WHEN l.revoke_reason IN (1, 2, 3, 8, 9) THEN l.revoke_reason ELSE 7 END", LoginStateSql.EndOf("$2", "$3"), StringComparison.Ordinal);
     }
 
     [Theory]
-    [InlineData((short)9)]
+    [InlineData((short)10)]
     [InlineData((short)99)]
     [InlineData((short)-1)]
     public void A_code_this_build_does_not_know_reads_as_ended_for_an_unknown_reason(short code) =>

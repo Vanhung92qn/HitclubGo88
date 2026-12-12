@@ -147,6 +147,7 @@ public sealed class WireCodecTests
     [InlineData(LoginEnd.Expired, "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.")]                                // D3-e
     [InlineData(LoginEnd.Idle, "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.")]
     [InlineData(LoginEnd.Unknown, "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.")]
+    [InlineData(LoginEnd.Maintenance, "Phiên đăng nhập đã kết thúc do bảo trì hệ thống. Vui lòng đăng nhập lại sau.")]   // V561
     public void A_refused_login_says_why_at_index_5_in_both_codecs(LoginEnd end, string text)
     {
         var frame = ServerFrames.LogInFailed(IdentityMessages.WhyLoginEnded(end));

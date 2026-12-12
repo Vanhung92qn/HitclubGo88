@@ -6393,3 +6393,104 @@ export const setGiftcodeStatus = (id: number, status: GiftcodeStatus): Promise<G
   giftcodePost(`/api/admin/giftcodes/${id}/status`, { status })
 
 export const revokeGiftcode = (codeId: number): Promise<GiftcodeResult<GiftcodeDone>> => giftcodePost(`/api/admin/giftcode-codes/${codeId}/revoke`, {})
+
+// ---- Hệ thống › Lịch bảo trì (B10, docs/THIET-KE-VONG-DOI-DU-LIEU.md §23, V561): windows that close one game or the whole site from a
+// time to a time, carried out by the worker, and the pass list of the persons let in while the whole site is closed. Every write asks a
+// code (B6). ----
+
+export type MaintenanceWindowState = 'scheduled' | 'running' | 'ending' | 'ended' | 'missed' | 'cancelled'
+
+/** A window: gameId null is the whole site (target says it in words). beganAt/endedAt: the worker's progress; closedSwitch: whether its
+ *  close changed the game's switch (it reopens the game only then). */
+export interface MaintenanceWindowLine {
+  id: number
+  gameId: number | null
+  target: string
+  startsAt: string
+  endsAt: string
+  note: string | null
+  createdBy: string
+  createdAt: string
+  cancelledAt: string | null
+  cancelledBy: string | null
+  beganAt: string | null
+  closedSwitch: boolean | null
+  endedAt: string | null
+  state: MaintenanceWindowState
+}
+
+export interface MaintenancePassLine {
+  playerId: number
+  username: string
+  displayName: string
+  testAccount: boolean
+  addedBy: string
+  addedAt: string
+  note: string | null
+}
+
+export interface MaintenancePersonLine {
+  playerId: number
+  username: string
+  displayName: string
+  testAccount: boolean
+}
+
+export interface MaintenanceScheduleView {
+  now: string
+  windows: MaintenanceWindowLine[]
+  passes: MaintenancePassLine[]
+  /** The persons not on the list (the first ones), and how many in all: a window of the site keeps them out. */
+  others: MaintenancePersonLine[]
+  othersCount: number
+  games: { gameId: number; name: string; open: boolean }[]
+  limits: { mostDays: number; noticeLeadHours: number; periodSeconds: number; mostNote: number }
+}
+
+export async function getMaintenanceSchedule(): Promise<Result<MaintenanceScheduleView>> {
+  const res = await fetch('/api/admin/maintenance-schedule', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as MaintenanceScheduleView } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+async function postMaintenance<T>(path: string, body: unknown): Promise<Result<T> & { overlapping?: number | null }> {
+  const res = await guarded('/api/admin/maintenance-schedule' + path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify(body),
+  })
+  if (res.ok) return { ok: true, value: (await res.json()) as T }
+  try {
+    const failed = (await res.json()) as { error?: unknown; overlapping?: unknown }
+    return {
+      ok: false,
+      error: typeof failed.error === 'string' ? failed.error : 'error',
+      status: res.status,
+      overlapping: typeof failed.overlapping === 'number' ? failed.overlapping : null,
+    }
+  } catch {
+    return { ok: false, error: 'error', status: res.status }
+  }
+}
+
+/** A window (gameId null: the whole site); times as ISO instants. The same requestId is the same window: sent again, the first answer.
+ *  Errors: bad_request, bad_note, starts_past, bad_period, no_game (400); request_conflict, overlaps {overlapping} (409);
+ *  step_up_required (403, the code not given); forbidden (403, not a superadmin). */
+export const createMaintenanceWindow = (body: {
+  requestId: string
+  gameId: number | null
+  startsAt: string
+  endsAt: string
+  note: string | null
+}) => postMaintenance<{ window: MaintenanceWindowLine; replayed: boolean }>('/windows', body)
+
+/** A cancel: outcome cancelled | already_cancelled | already_over. Errors: window_not_found (404), step_up_required, forbidden (403). */
+export const cancelMaintenanceWindow = (id: number) =>
+  postMaintenance<{ window: MaintenanceWindowLine; outcome: 'cancelled' | 'already_cancelled' | 'already_over' }>(`/windows/${id}/cancel`, {})
+
+/** A person let in while the whole site is closed, by user name: outcome added | unchanged. Errors: bad_request (400), player_not_found (404). */
+export const addMaintenancePass = (username: string, note: string | null) =>
+  postMaintenance<{ playerId: number; outcome: 'added' | 'unchanged' }>('/passes', { username, note })
+
+/** A person taken off the list: outcome removed | unchanged. */
+export const removeMaintenancePass = (playerId: number) =>
+  postMaintenance<{ playerId: number; outcome: 'removed' | 'unchanged' }>(`/passes/${playerId}/remove`, {})

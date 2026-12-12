@@ -1081,7 +1081,8 @@ internal sealed partial class SocketSession(
     /// <summary>
     /// The LogOut reason a kick sends (GPM:576-656, docs/THIET-KE-P4.md §4.5.2): 4 "signed in on another device" for a
     /// login replaced, 1 "removed from the system" for a revoked token, a locked account or an admin's ending (V541), 0 (silent) for a sign-out
-    /// elsewhere or a login past its time.
+    /// elsewhere, a login past its time, or a maintenance of the whole site (V561): the page goes back to its sign-in, and the sign-in tells
+    /// until when the site is closed (IdentityMessages.MaintenanceUntil) — "removed from the system" would read as a punishment.
     /// </summary>
     internal static long LogOutReasonOf(LoginEnd reason) => reason switch
     {

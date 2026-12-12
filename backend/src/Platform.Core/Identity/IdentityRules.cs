@@ -144,6 +144,19 @@ public static class IdentityMessages
     /// <summary>A socket LogIn's answer: an admin ended the login — a forced logout, a new password, a new name (V541, §8).</summary>
     public const string AdminEnded = "Phiên đăng nhập đã kết thúc. Vui lòng đăng nhập lại.";
 
+    /// <summary>
+    /// A socket LogIn's answer: the worker ended the login while a maintenance of the whole site ran (V561, docs/THIET-KE-VONG-DOI-DU-LIEU.md §23).
+    /// True during the window and after it: the page may come back once the site is open again.
+    /// </summary>
+    public const string MaintenanceEnded = "Phiên đăng nhập đã kết thúc do bảo trì hệ thống. Vui lòng đăng nhập lại sau.";
+
+    /// <summary>
+    /// A password sign-in while a maintenance of the whole site runs, of a person not on its pass list (V561, §23): until when, as the business
+    /// calendar reads it. A modal (status 404, LoginPopup.ts:491-504): the client breaks the words at ". " and " - ".
+    /// </summary>
+    public static string MaintenanceUntil(DateTimeOffset ends, Time.BusinessCalendar calendar) =>
+        $"Hệ thống đang bảo trì đến {TimeOf(ends, calendar)}. Vui lòng quay lại sau.";
+
     public const string Busy = "Hệ thống đang bận, vui lòng thử lại.";
 
     /// <summary>A command of a game the player is banned from for good (part B2 of docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md, §8; the owner's words).</summary>
@@ -193,6 +206,7 @@ public static class IdentityMessages
         LoginEnd.RefreshTokenReplayed => LoginRevoked,
         LoginEnd.Locked => AccountLocked,
         LoginEnd.AdminEnded => AdminEnded,
+        LoginEnd.Maintenance => MaintenanceEnded,
         _ => SessionEnded,
     };
 }

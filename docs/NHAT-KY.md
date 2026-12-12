@@ -3,6 +3,109 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-12 — Lịch bảo trì (B10, V561)
+
+- **Việc:** B10 của kế hoạch nâng vận hành (bản nhẹ chủ đã chốt; chủ "Làm tiếp" 12/12). Thiết kế: `THIET-KE-VONG-DOI-DU-LIEU.md` §23.
+  - Trang Hệ thống › **Lịch bảo trì**: đặt lịch đóng một game hay cả hệ thống, từ giờ tới giờ. Trang cũng giữ danh sách người được vào
+    khi cả hệ thống bảo trì.
+  - Worker chạy 15 giây một lượt:
+    - lịch game: đóng game qua công tắc (đóng êm), hết giờ thì mở lại;
+    - lịch cả hệ thống: cắt đăng nhập của người ngoài danh sách. Đăng nhập trong giờ bảo trì bị từ chối, kể cả khi worker không chạy.
+  - Chữ chạy sảnh báo trước 2 giờ.
+  - Ba câu hỏi chủ còn chờ, làm theo mặc định của lead: Q1 = A (hộp thoại có giờ mở lại), Q2 = KHÔNG (bảo trì cả hệ thống không tự đóng
+    game), Q3 = 2 giờ.
+- **Tệp:**
+  - migration V561 (`20261212110000_MaintenanceWindows`, `V561_maintenance_windows.sql`):
+    - vai `maintenance_admin` và 4 hàm `SECURITY DEFINER` của nó;
+    - `game.maintenance_window`, có EXCLUDE chống chồng lịch;
+    - `game.maintenance_pass`, seed 4 tài khoản chủ;
+    - `revoke_reason` thêm số 9;
+  - worker: `Maintenance/MaintenanceWindowStore.cs`, `MaintenanceWindowService.cs` (mới), `Platform.Worker/Program.cs`;
+  - đăng nhập:
+    - `IdentityContracts.cs` (`LoginEnd.Maintenance`, `IdentityFailure.Maintenance`);
+    - `IdentityRules.cs` (`MaintenanceUntil`, `MaintenanceEnded`);
+    - `PostgresIdentityService.cs` (kiểm dưới khoá dòng người chơi, sau mật khẩu);
+    - `IdentityEndpoints.cs` (thân `status` 404);
+    - `LoginStateSql.cs`;
+  - host:
+    - `LobbyTickerStore.cs`, `LobbyTickerPump.cs` (dòng bảo trì đặt trước dòng admin);
+    - `Maintenance/MaintenanceWords.cs` (mới);
+    - `RealtimeMetrics.cs`;
+    - `SocketSession.cs` (chỉ chú thích: lý do LogOut 0);
+  - admin:
+    - `Backoffice/MaintenanceScheduleAdmin.cs`, `AdminMaintenanceScheduleEndpoints.cs` (mới);
+    - `Program.cs`, `BackofficeServiceCollectionExtensions.cs`;
+    - trang `MaintenanceSchedule.tsx` + `maintenanceschedule.css` (mới, tiền tố `mw-`);
+    - `App.tsx` (mục menu), `Audit.tsx` (chữ cho 4 hành động), `api.ts`;
+  - test:
+    - mới: `MaintenanceWindowTests` (10 bài), `MaintenanceScheduleEndpointTests` (1), `MaintenanceWordsTests` (3);
+    - thêm 1 bài: `LobbyTickerPumpTests`;
+    - sửa theo: `BackofficeSchemaTests`, `LiveMigrationTests`, `LoginStateSqlTests`, `LoginStateMatrixTests`, `LobbyNotifyAdminTests`,
+      `WireCodecTests`, `SocketProtocolTests` (+ `.Live`);
+  - tài liệu: `THIET-KE-VONG-DOI-DU-LIEU.md` §23 (+ một câu ở §22.3), `VAN-HANH.md`, `THUAT-NGU.md` (3 dòng cuối bảng).
+- **Nghiệp vụ đổi:**
+  - Có lịch thì game đóng và mở theo giờ. Chưa có lịch thì không gì đổi.
+  - Trong giờ bảo trì cả hệ thống, chỉ 4 tài khoản chủ (và người chủ thêm vào danh sách) đăng nhập được. Người khác bị cắt đăng nhập, và
+    bị từ chối với câu có giờ mở lại. Bot và tên đám đông không bị đụng.
+- **Khác kế hoạch** (chi tiết ở §23.7):
+  - Không trả HTTP 503:
+    - với bản web, lỗi HTTP ở bước đăng nhập chỉ hiện câu chung "Có lỗi xảy ra trong quá trình đăng nhập";
+    - câu "Máy chủ đang bảo trì" sẵn có của client chỉ hiện ở các lệnh khác, và nhánh đó không gọi callback nào;
+    - đăng nhập vì vậy trả thân `status 404` kèm câu có giờ, client hiện thành hộp thoại.
+  - Q1 = A làm bằng `status 404` thay cho `status 1` + `type 1`: cùng là hộp thoại, đi đường sẵn có của tài khoản bị khoá.
+  - Socket bị đá nhận LogOut lý do 0 (im lặng), không phải lý do 1 "bị xoá khỏi hệ thống".
+  - Danh sách tường minh, seed đúng 4 tên. Tài khoản test không có sẵn (lead đã báo chủ).
+  - Tên game 302/303/426 đặt ở `MaintenanceWords`; không sửa `HistoryWords.ServiceOf`.
+  - Đăng ký không bị chặn (đăng ký đã đóng).
+- **Kiểm bằng hiện vật** (pg-test cổng 55433, `PLATFORM_REQUIRE_DATABASE=1`):
+  - Lần cuối, sau đột biến: solution `--no-incremental` 0 cảnh báo / 0 lỗi.
+  - Identity: `MaintenanceWindowTests` + `BackofficeSchemaTests` + `LoginStateSqlTests` + `LoginStateMatrixTests` 183/183.
+  - GameHost: `MaintenanceWordsTests`, `LobbyTickerPumpTests`, `LobbyTickerLinesTests`, `WireCodecTests`, `SocketProtocolTests` 286/287.
+    Bài đỏ là bài chập chờn có sẵn (xem Cạm bẫy).
+  - Ledger: `LobbyNotifyAdminTests` 4/4; `LiveMigrationTests` + `MaintenanceVerdictTests` 27/27.
+  - Admin: cả bộ 50/51 lần đầu, vì bài mới thiếu vai `viewer` trong DB thử. Thêm vai thì `MaintenanceScheduleEndpointTests` 1/1.
+    `AdminAccessTests` xanh với 5 endpoint mới.
+  - `Platform.Architecture.Tests` 83/83; `npx tsc --noEmit` 0 lỗi.
+  - Đọc prod chỉ đọc (12/12): có đủ `admingame`…`admingame4` (id 1–4, kind 1) trên 16 người chơi, nên seed sẽ thêm đúng 4 người.
+  - Đột biến (mỗi lần build `--no-incremental`, khôi phục bằng ghi tệp mới, rồi grep lại dòng gốc): 8 lần, 8 đỏ đúng bài:
+    - EXCLUDE thành `WHERE (false)` ⇒ bài chống chồng lịch đỏ;
+    - worker bỏ qua danh sách (`AND false` trong `NOT EXISTS`) ⇒ bài lịch cả hệ thống đỏ;
+    - đăng nhập bỏ qua danh sách ⇒ bài lịch cả hệ thống đỏ;
+    - mở lại game mà không kiểm công tắc còn mang tên lịch ⇒ bài game đổi tay đỏ;
+    - cắt cả bot (`p.kind > 0`) ⇒ bài lịch cả hệ thống đỏ;
+    - đọc ghi chú NULL bằng `GetString` (lỗi thật, đã sửa) ⇒ bài đóng/mở game đỏ;
+    - seed theo mẫu `LIKE 'admingame%'` ⇒ bài seed đỏ;
+    - chữ chạy bỏ dòng bảo trì ⇒ bài chữ chạy đỏ.
+  - Rebase lên origin/main 84f16808 (đã có V570 của làn cổng), rồi lên 99290735 (bước 1.2, chỉ đổi deploy, tools, docs):
+    - xung đột đã giải: `LiveMigrationTests` xếp theo mốc V560 → V561 → V570; `THUAT-NGU.md` giữ các dòng của làn cổng, ba dòng B10
+      nối sau; mục B10 đứng đầu `NHAT-KY.md`;
+    - solution `--no-incremental` 0 cảnh báo / 0 lỗi;
+    - Ledger (`LiveMigrationTests`, `MaintenanceVerdictTests`, `LobbyNotifyAdminTests`) 31/31;
+    - Identity (`MaintenanceWindowTests`, `BackofficeSchemaTests`) 153/153;
+    - GameHost (`LobbyTickerPumpTests`, `MaintenanceWordsTests`, `SocketProtocolTests`) 235/235;
+    - Admin (`MaintenanceScheduleEndpointTests`, `AdminAccessTests`) 3/3;
+    - Architecture 83/83; `tools/doc_refs.py` OK.
+    - Các con số trên đo trên 84f16808. Từ đó tới 99290735, main chỉ đổi deploy, tools, docs và `DeployConsistencyTests`; mã C# của B10
+      không đổi. Trên 99290735: solution `--no-incremental` 0/0, Architecture 85/85, `doc_refs` OK.
+- **Cạm bẫy:**
+  - Lịch không ghi chú: trang gửi `null`, worker đọc bằng `GetString` thì ném lỗi, nên lịch game không bao giờ đóng game. Bắt được khi
+    đọc lại mã; đã sửa, có đột biến giữ.
+  - Bài admin đăng nhập bằng vai `viewer` phải thêm vai đó vào DB thử trước, như các bài khác.
+  - Seed theo tiền tố tên sẽ cho `admingame5`, `admingame10`… vào. Bài seed dựng người tên giống thật qua `MigrateThroughAsync` để bắt.
+  - Bài chập chờn có sẵn, không do B10:
+    - bài: `SocketProtocolTests.The_hosts_read_of_the_bans_tells_a_ban_its_time_and_closes_only_on_reads_that_fail`
+      (SocketProtocolTests.GameBans.cs:39-43); đỏ 1/5 lần khi chạy riêng;
+    - gốc: vòng đọc của `PlayerRestrictions` chờ trên đồng hồ ảo. `Clock.Advance(5 phút)` khởi một lượt đọc nền, đua với dòng kế
+      `Restrictions.Failing = true`. Lượt đọc đó hỏng thì ảnh chụp cũ, và cổng trả Busy;
+    - có từ B2 (2c07352b, 28/11). Đã báo lead; không sửa ở làn này.
+- **Chưa deploy:** chờ chủ duyệt. Lead deploy bước 1.2 của làn cổng trước, rồi mới gộp B10 và xin deploy V561 riêng.
+  - Mốc của V561 (20261212110000) nhỏ hơn mốc V570 đã LIVE trên prod (20:41 12/12). Migrator áp mọi migration còn chờ
+    (`GetPendingMigrationsAsync`, không chốt thứ tự), nên V561 vẫn chạy.
+  - Không bài kiểm hay chốt nào đòi mốc mới phải lớn nhất: `stage-gate.sh` chỉ so có mặt; `migrator-drill.sh` (chỉ staging) lấy mốc
+    lớn nhất, không giả định gì thêm.
+  - Đọc log migrator: dòng `Pending migrations: 1 [20261212110000_MaintenanceWindows]` chứng minh V561 chạy. Dòng `Schema is current: …
+    latest …` sẽ in V570, vì lịch sử xếp theo mốc.
+
 ## 2026-12-12 — Lead: gộp và deploy bước 1.1 của Hitclub/Go88 (V570, dấu cổng của DB) lên production
 
 - **Gộp:** `portal/hitgo-backend` @ `84f16808`, cây mã bằng `5ee2bffd` mà lead đã soát trước. Gồm 7 commit: tài liệu bước 0.2, 0.3, 0.5, Q8,

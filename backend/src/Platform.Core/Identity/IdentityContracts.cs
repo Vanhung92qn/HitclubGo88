@@ -142,6 +142,12 @@ public enum LoginEnd : short
     /// A lock reads as <see cref="Locked"/> first: the status tells before the revocation.
     /// </summary>
     AdminEnded = 8,
+
+    /// <summary>
+    /// Revoked by the worker while a maintenance window of the whole site ran (V561, docs/THIET-KE-VONG-DOI-DU-LIEU.md §23): every login of a
+    /// person not on the pass list.
+    /// </summary>
+    Maintenance = 9,
 }
 
 /// <summary>Lifetimes of a login and its credentials. Contract and reasons: docs/HOP-DONG-DANG-NHAP.md.</summary>
@@ -216,6 +222,9 @@ public enum IdentityFailure
     Throttled,
     SessionEnded,
     Busy,
+
+    /// <summary>A maintenance window of the whole site runs, and the person is not on its pass list (V561).</summary>
+    Maintenance,
 }
 
 /// <param name="Message">Shown to the player as is.</param>

@@ -4076,6 +4076,7 @@ public sealed partial class SocketProtocolTests
             "sg_ended_locked" => LoginEnd.Locked,
             "sg_ended_expired" => LoginEnd.Expired,
             "sg_ended_idle" => LoginEnd.Idle,
+            "sg_ended_maintenance" => LoginEnd.Maintenance,
             _ => LoginEnd.Unknown,
         });
 

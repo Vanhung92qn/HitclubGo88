@@ -380,7 +380,8 @@ public sealed partial class PostgresIdentityService(
             // between opened a login every predicate read as locked (review P4.6 round 8), a password reset one on the old
             // password (round 10). The renewed hash is computed out here, outside the lock, and written under it.
             var renewedHash = verdict == PasswordVerificationResult.SuccessRehashNeeded ? passwords.Hash(password) : null;
-            opened = await CreateLoginAsync(player.Id, verifiedHash, renewedHash, client, cancellationToken).ConfigureAwait(false);
+            opened = await CreateLoginAsync(player.Id, verifiedHash, renewedHash, client, cancellationToken, judgeMaintenance: true)
+                .ConfigureAwait(false);
             if (opened.Outcome != Opening.PasswordChanged || attempt == SignInAttempts)
             {
                 break;
@@ -402,6 +403,12 @@ public sealed partial class PostgresIdentityService(
             // Only after the password, and the current one: whether an account is locked is not told to someone who does not
             // hold it. Until when, when the lock has a time (V541).
             return Fail<SignedIn>(IdentityFailure.Locked, LockedWords(opened.LockedUntil));
+        }
+
+        if (opened.Outcome == Opening.Maintenance)
+        {
+            // Only after the password too: whether the site is closed to an account is told to whoever holds it. Until when (V561).
+            return Fail<SignedIn>(IdentityFailure.Maintenance, IdentityMessages.MaintenanceUntil(opened.MaintenanceEnds!.Value, _calendar));
         }
 
         if (opened.Outcome != Opening.Opened)
@@ -860,13 +867,20 @@ public sealed partial class PostgresIdentityService(
     /// while a sign-in already past this lock opens its login, misses it, or deadlocks with it (review P4.6 round 11); under
     /// REPEATABLE READ or SERIALIZABLE it reads a snapshot taken before it waited, misses it, and commits (round 12).
     /// docs/THIET-KE-P4.md §4.5.5.
+    /// <para>
+    /// With <paramref name="judgeMaintenance"/> — a password sign-in, never a sign-up or a machine's first login — a maintenance window of the
+    /// whole site running now by the database's clock, the player not on its pass list, opens nothing: <see cref="Opening.Maintenance"/>
+    /// (V561, docs/THIET-KE-VONG-DOI-DU-LIEU.md §23). Read under the player's row lock, after the status: a window that begins while this
+    /// sign-in runs is judged here or its login is revoked by the worker's next pass (MaintenanceWindowStore).
+    /// </para>
     /// </summary>
     private async Task<LoginOpening> CreateLoginAsync(
         long playerId,
         string verifiedHash,
         string? renewedHash,
         ClientInfo client,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool judgeMaintenance = false)
     {
         var now = time.GetUtcNow();
         var tokens = NewTokens(Credentials.NewHandle());
@@ -905,6 +919,12 @@ public sealed partial class PostgresIdentityService(
                 return new LoginOpening(
                     Opening.NotActive, null, [], await LockedUntilAsync(connection, transaction, playerId, cancellationToken).ConfigureAwait(false));
             }
+        }
+
+        if (judgeMaintenance
+            && await MaintenanceEndsAsync(connection, transaction, playerId, cancellationToken).ConfigureAwait(false) is { } ends)
+        {
+            return new LoginOpening(Opening.Maintenance, null, [], MaintenanceEnds: ends);
         }
 
         if (renewedHash is not null)
@@ -978,12 +998,46 @@ public sealed partial class PostgresIdentityService(
         Opened,
         NotActive,
         PasswordChanged,
+
+        /// <summary>A maintenance of the whole site runs, and the player is not on its pass list (V561).</summary>
+        Maintenance,
     }
 
     /// <param name="Tokens">The new login's credentials, when opened.</param>
     /// <param name="Replaced">The logins it replaced, when opened.</param>
     /// <param name="LockedUntil">When not active: the lock's time, or null — for good, closed, or a status no lock row explains.</param>
-    private readonly record struct LoginOpening(Opening Outcome, LoginTokens? Tokens, long[] Replaced, DateTimeOffset? LockedUntil = null);
+    /// <param name="MaintenanceEnds">When the site is in maintenance: when its window ends.</param>
+    private readonly record struct LoginOpening(
+        Opening Outcome, LoginTokens? Tokens, long[] Replaced, DateTimeOffset? LockedUntil = null, DateTimeOffset? MaintenanceEnds = null);
+
+    /// <summary>
+    /// When the maintenance window of the whole site running now ends, if one runs and the player is not on its pass list (V561
+    /// game.maintenance_window, game.maintenance_pass); else null. The database's clock, as the worker's and the admin's: one clock judges a
+    /// window. Not cancelled: a running window cancelled lets people in at once, the worker reopens nothing for the site. At most one row: two
+    /// windows of the site never overlap (ex_maintenance_window_overlap).
+    /// </summary>
+    private static async Task<DateTimeOffset?> MaintenanceEndsAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, CancellationToken cancellationToken)
+    {
+        await using var read = new NpgsqlCommand(
+            """
+            SELECT w.ends_at
+              FROM game.maintenance_window AS w
+             WHERE w.game_id IS NULL
+               AND w.cancelled_at IS NULL
+               AND w.starts_at <= clock_timestamp()
+               AND clock_timestamp() < w.ends_at
+               AND NOT EXISTS (SELECT 1 FROM game.maintenance_pass AS mp WHERE mp.player_id = $1)
+             ORDER BY w.ends_at DESC
+             LIMIT 1
+            """,
+            connection,
+            transaction);
+        read.Parameters.Add(Bigint(playerId));
+        return await read.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is DateTime ends
+            ? new DateTimeOffset(DateTime.SpecifyKind(ends, DateTimeKind.Utc))
+            : null;
+    }
 
     /// <summary>
     /// Until when a locked player stays locked (V541 identity.player_restriction): the latest time of its locks in force — none for good,

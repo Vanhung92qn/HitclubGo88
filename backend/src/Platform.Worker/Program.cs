@@ -149,6 +149,9 @@ builder.Services.AddLobbyAutoMail(builder.Configuration);
 builder.Services.AddIdentityHousekeeping();
 // The admin's locks past their time lifted (V541, docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §3.1).
 builder.Services.AddPlayerLockExpiry();
+// The maintenance schedule (V561, docs/THIET-KE-VONG-DOI-DU-LIEU.md §23): a game closed and reopened at its window's times through the one
+// switch path; while the whole site is in maintenance, the logins of people (kind 1) not on the pass list revoked — never a bot's.
+builder.Services.AddMaintenanceWindows();
 // The players' Telegram bot (docs/THIET-KE-XAC-MINH-SDT.md §4): long polling, one poller per database (advisory lock). Its token is set on
 // the admin's "Bot Telegram" page and sealed with TELEGRAM_BOT_KEY; without the key, or with the bot off, nothing polls (closed).
 builder.Services.AddPhoneVerification(builder.Configuration);

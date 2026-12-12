@@ -3048,7 +3048,7 @@ printf '<password>\n' | ssh varder4-deploy "docker exec -i platform-admin-1 dotn
 - stdout = **chỉ** dòng `otpauth://…` (lưu ra `otpauth.txt`); prompt + xác nhận ở stderr. Quét dòng đó vào authenticator — hiện **một lần duy nhất**.
 - Admin được gán vai `superadmin` (bỏ qua mọi kiểm quyền). Đăng nhập `admin.varder4.online` bằng user + mật khẩu + mã 6 số.
 - Thao tác nguy hiểm hỏi lại mã 6 số (B6): đóng/mở game, token bot, cài đặt cảnh báo vận hành, cài đặt nạp/rút và ngân hàng,
-  cộng/trừ hay duyệt từ 100 tr. Một mã mở 5 phút cho phiên đó. Mã đã dùng, kể cả lúc đăng nhập, không dùng lại được: chờ mã mới.
+  cộng/trừ hay duyệt từ 100 tr, lịch bảo trì (đặt, huỷ, danh sách được vào — B10). Một mã mở 5 phút cho phiên đó. Mã đã dùng, kể cả lúc đăng nhập, không dùng lại được: chờ mã mới.
   Chi tiết: `THIET-KE-VONG-DOI-DU-LIEU.md` §19.
 - Mọi thao tác qua admin ghi `audit.event` với người lấy từ phiên. Xem ở Hệ thống › **Nhật ký kiểm toán** (B8, chỉ superadmin): lọc
   theo người, hành động (một mã hay cả nhóm, vd. `login.`), đối tượng (vd. `player:12`), khoảng ngày giờ VN; bấm vào người, hành động
@@ -3274,6 +3274,33 @@ worker; lệnh tay (`ledger-compact`, `data-retention`) vẫn chạy được nh
 Theo dõi (log worker): `Background order N: <tác vụ> <hành động> claimed, run as admin:<tên>`, `Background order N: done, its task says
 …`, `Background order N: the … run failed; the order ends failed`, `Background orders: N expired, waiting longer than …`, `Background
 order N: lost — its worker went away mid-run`, `Background order N: could not be ended in 3 tries …`.
+
+### Lịch bảo trì (B10, V561, 2026-12-12 — `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §23)
+
+Hệ thống › **Lịch bảo trì**: đặt trước giờ đóng một game hay cả hệ thống, thay cho việc canh giờ bấm công tắc.
+
+1. **Lịch một game:** tới giờ bắt đầu, worker đóng game qua công tắc như admin bấm đóng. Không mở ván mới; ván đang chơi chơi tiếp.
+   Tới giờ kết thúc, worker mở lại, **chỉ khi** chính lịch đã đóng game và chưa ai đổi tay. Game đã đóng sẵn thì lịch không đụng, hết lịch
+   cũng không mở. Ghi chú công tắc: "Lịch bảo trì (#id)", "Hết lịch bảo trì (#id)".
+2. **Lịch toàn hệ thống:**
+   - Người ngoài **danh sách được vào** đăng nhập thì gặp hộp thoại "Hệ thống đang bảo trì đến HH:mm ngày dd/MM. Vui lòng quay lại sau."
+   - Người đang chơi bị cắt đăng nhập (lý do 9), socket về màn đăng nhập.
+   - Bot và tên đám đông không bị đụng. Game không tự đóng; muốn đóng thì đặt thêm lịch game cùng giờ.
+   - Danh sách có sẵn đúng 4 tài khoản `admingame`…`admingame4`. Tài khoản test (`leadqa…`, `e2e…`) **không** có sẵn: muốn chơi thử
+     trong giờ bảo trì thì thêm vào danh sách trên trang.
+3. **Chữ chạy sảnh** báo lịch đang chạy, hoặc sắp bắt đầu trong 2 giờ, đặt trước các dòng admin soạn.
+4. **Huỷ lịch:** trước giờ bắt đầu thì lịch không chạy. Đang chạy thì worker kết thúc ở lượt kế (≤ 15 giây). Huỷ lịch toàn hệ thống thì
+   đăng nhập mở lại ngay.
+5. **Ra lệnh:** chỉ superadmin, mỗi lệnh hỏi mã 6 số. Mọi admin xem được trang. Audit: `maintenance.window.create` / `.cancel`,
+   `maintenance.pass.add` / `.remove`.
+6. **Hai lịch cùng đích không chồng giờ** (ràng buộc DB; trang báo lịch bị chồng). Lịch nối đuôi được phép.
+7. Worker chạy mỗi 15 giây, nên đóng game và cắt đăng nhập trễ tới 15 giây. Chặn đăng nhập thì đúng giờ, kể cả khi worker không chạy.
+   Worker không chạy thì game đóng lâu hơn, không bao giờ mở sớm.
+
+Theo dõi (log worker): `Maintenance schedule: N game(s) closed, N found closed, N reopened, N left as they are; site windows N begun,
+N ended; N missed; N login(s) revoked` (chỉ khi lượt có làm gì) · `Maintenance schedule: the pass failed; the next in 00:00:15` (Error).
+Đọc tay (chỉ đọc): `SELECT id, game_id, starts_at, ends_at, cancelled_at, began_at, closed_switch, ended_at FROM game.maintenance_window
+ORDER BY id DESC LIMIT 20;`
 
 ## 18. Nén sổ cái (P7b) — giữ 30 ngày chi tiết
 

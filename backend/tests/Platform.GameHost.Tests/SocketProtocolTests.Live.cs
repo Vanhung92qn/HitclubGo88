@@ -47,11 +47,13 @@ public sealed partial class SocketProtocolTests
     }
 
     // TXN:144-152: a LogIn reply is read only when it says true; a LogOut hands its reason on. The lobby's codes: 4 another device, 1
-    // removed from the system, 0 otherwise (SocketSession.LogOutReasonOf).
+    // removed from the system, 0 otherwise (SocketSession.LogOutReasonOf) — a maintenance of the whole site too (V561): silent, the page
+    // goes back to its sign-in, which tells until when.
     [Theory]
     [InlineData("sg_ended_replaced", 4, false)]
     [InlineData("sg_ended_locked", 1, true)]
     [InlineData("sg_ended_signed_out", 0, false)]
+    [InlineData("sg_ended_maintenance", 0, true)]
     [InlineData("sg_nobody", 0, true)]
     public async Task A_refused_live_login_is_told_as_a_kick_is(string signature, int reason, bool json)
     {

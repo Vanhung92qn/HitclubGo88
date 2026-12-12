@@ -82,6 +82,8 @@ public static class BackofficeServiceCollectionExtensions
         services.AddSingleton<BackgroundTaskAdmin>();
         // Hệ thống › Nhật ký kiểm toán (B8): audit.event read as backoffice_app, filtered; no write.
         services.AddSingleton<AuditAdmin>();
+        // Hệ thống › Lịch bảo trì (V561): the maintenance windows and their pass list, through maintenance_admin's definer functions.
+        services.AddSingleton<MaintenanceScheduleAdmin>();
         return services;
     }
 }

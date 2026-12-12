@@ -22,13 +22,13 @@ internal static class LoginStateSql
     public static bool IsActive(short status) => status == ActiveStatus;
 
     /// <summary>
-    /// The revocation codes this build stores in identity.login.revoke_reason (V003, V005). Any other stored code — a newer
+    /// The revocation codes this build stores in identity.login.revoke_reason (V003, V005, V541, V561). Any other stored code — a newer
     /// release's (the CHECK of a later migration), or one that collides with a computed end (Locked … Unknown) or with
     /// None — reads as <see cref="LoginEnd.Unknown"/>: ended, the reason unknown here. Passed through as it was, 0 read as
     /// live in every predicate and 4 as Locked (review P4.6 round 6).
     /// </summary>
     private static readonly string StoredRevocations = string.Join(
-        ", ", new[] { LoginEnd.SignedOut, LoginEnd.RefreshTokenReplayed, LoginEnd.Replaced, LoginEnd.AdminEnded }.Select(end => ((short)end).ToString(CultureInfo.InvariantCulture)));
+        ", ", new[] { LoginEnd.SignedOut, LoginEnd.RefreshTokenReplayed, LoginEnd.Replaced, LoginEnd.AdminEnded, LoginEnd.Maintenance }.Select(end => ((short)end).ToString(CultureInfo.InvariantCulture)));
 
     /// <summary>
     /// The <see cref="LoginEnd"/> of <c>identity.login AS l</c> joined to <c>identity.player AS p</c>, as a smallint (0

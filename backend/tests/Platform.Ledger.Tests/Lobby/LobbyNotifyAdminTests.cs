@@ -54,7 +54,7 @@ public sealed class LobbyNotifyAdminTests(PostgresFixture fixture)
         var list = (await admin.ListAsync(Ct)).Replace(" ", "", StringComparison.Ordinal);
         Assert.Contains("\"enabled\":false", list, StringComparison.Ordinal);
         Assert.Contains("Xembóngđátrựctiếp", list, StringComparison.Ordinal);
-        Assert.Equal(["Chúc may mắn!"], await new LobbyTickerStore(db.App).ReadLinesAsync(Ct));
+        Assert.Equal(["Chúc may mắn!"], await new LobbyTickerStore(db.App, Platform.Core.Time.BusinessCalendar.FromTimeZoneId(Platform.Core.Time.BusinessCalendar.DefaultTimeZoneId)).ReadLinesAsync(Ct));
 
         // Every change audited: three adds, two moves, one update, one removal (the refused move and removal wrote nothing).
         Assert.Equal(7L, await db.ScalarAsync<long>("SELECT count(*) FROM audit.event WHERE action LIKE 'lobby.notify.%'"));

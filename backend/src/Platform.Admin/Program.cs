@@ -66,6 +66,7 @@ app.MapAdminServerEndpoints();
 app.MapAdminOpsAlertEndpoints();
 app.MapAdminBackgroundTaskEndpoints();
 app.MapAdminAuditEndpoints();
+app.MapAdminMaintenanceScheduleEndpoints();
 // The OpenAPI document describes the admin API; it must not be public on an origin whose auth is a cookie the browser
 // sends anyway. Serve it only in Development (where the SPA's typed client is generated from it); production never exposes it.
 if (app.Environment.IsDevelopment())

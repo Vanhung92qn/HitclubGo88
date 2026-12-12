@@ -35,6 +35,7 @@ import TelegramBotPage from './TelegramBot'
 import OpsAlertsPage from './OpsAlerts'
 import BackgroundTasksPage from './BackgroundTasks'
 import AuditPage from './Audit'
+import MaintenanceSchedulePage from './MaintenanceSchedule'
 import MaintenancePage from './Maintenance'
 import ServerPage from './Server'
 import StepUpDialog from './StepUp'
@@ -321,7 +322,7 @@ function Login({ onSignedIn }: { onSignedIn: (user: AdminUser) => void }): React
   )
 }
 
-type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'cardoverview' | 'cardtables' | 'cardrounds' | 'cardstats' | 'cardplayers' | 'cardops' | 'carddeal' | 'cardbots' | 'baucua' | 'xocdia' | 'rongho' | 'trenduoi' | 'banca' | 'bancaoverview' | 'bancadesks' | 'bancasessions' | 'bancastats' | 'bancaplayers' | 'sicbo' | 'xidach' | 'pokeraof' | 'chan' | 'coup' | 'baccarat' | 'roulette' | 'xeng' | 'keno' | 'aviator' | 'sunrong' | 'qilin' | 'lode' | 'lodesieutoc' | 'minislot' | 'slotoverview' | 'slotlive' | 'slothistory' | 'slotstats' | 'slotplayers' | 'slotjackpots' | 'slotops' | 'deposits' | 'withdrawals' | 'moneysettings' | 'coins' | 'giftcode' | 'newsmail' | 'banners' | 'reports' | 'bots' | 'telegrambot' | 'maintenance' | 'server' | 'opsalerts' | 'backgroundtasks' | 'audit' | 'settings'
+type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'cardoverview' | 'cardtables' | 'cardrounds' | 'cardstats' | 'cardplayers' | 'cardops' | 'carddeal' | 'cardbots' | 'baucua' | 'xocdia' | 'rongho' | 'trenduoi' | 'banca' | 'bancaoverview' | 'bancadesks' | 'bancasessions' | 'bancastats' | 'bancaplayers' | 'sicbo' | 'xidach' | 'pokeraof' | 'chan' | 'coup' | 'baccarat' | 'roulette' | 'xeng' | 'keno' | 'aviator' | 'sunrong' | 'qilin' | 'lode' | 'lodesieutoc' | 'minislot' | 'slotoverview' | 'slotlive' | 'slothistory' | 'slotstats' | 'slotplayers' | 'slotjackpots' | 'slotops' | 'deposits' | 'withdrawals' | 'moneysettings' | 'coins' | 'giftcode' | 'newsmail' | 'banners' | 'reports' | 'bots' | 'telegrambot' | 'maintenance' | 'server' | 'opsalerts' | 'backgroundtasks' | 'maintenanceschedule' | 'audit' | 'settings'
 
 // The "Chỉnh cầu" collapsible group: one page per game, each with that game's set-result / auto-lose / jackpot controls.
 const CONTROL: ReadonlyArray<{ view: View; label: string; icon: string }> = [
@@ -399,6 +400,7 @@ const NAV: ReadonlyArray<NavItem> = [
   { view: 'server', icon: 'server', label: 'Máy chủ', group: 'Hệ thống' },
   { view: 'opsalerts', icon: 'alert', label: 'Cảnh báo vận hành', group: 'Hệ thống' },
   { view: 'backgroundtasks', icon: 'bolt', label: 'Tác vụ nền', group: 'Hệ thống' },
+  { view: 'maintenanceschedule', icon: 'lock', label: 'Lịch bảo trì', group: 'Hệ thống' },
   { view: 'audit', icon: 'shield', label: 'Nhật ký kiểm toán', group: 'Hệ thống' },
   { view: 'settings', icon: 'cog', label: 'Cấu hình', group: 'Hệ thống' },
 ]
@@ -725,6 +727,8 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
             <OpsAlertsPage onExpired={onSignedOut} />
           ) : view === 'backgroundtasks' ? (
             <BackgroundTasksPage onExpired={onSignedOut} />
+          ) : view === 'maintenanceschedule' ? (
+            <MaintenanceSchedulePage onExpired={onSignedOut} />
           ) : view === 'audit' ? (
             <AuditPage onExpired={onSignedOut} />
           ) : view === 'deposits' ? (

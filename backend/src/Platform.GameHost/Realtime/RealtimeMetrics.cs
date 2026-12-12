@@ -242,6 +242,7 @@ internal sealed class RealtimeMetrics : IDisposable
         LoginEnd.Expired => "expired",
         LoginEnd.Idle => "idle",
         LoginEnd.AdminEnded => "admin-ended",
+        LoginEnd.Maintenance => "maintenance",
         _ => "unknown",
     };
 

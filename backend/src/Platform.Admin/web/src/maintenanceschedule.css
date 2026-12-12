@@ -1,0 +1,126 @@
+/* Hệ thống › Lịch bảo trì (docs/THIET-KE-VONG-DOI-DU-LIEU.md §23, V561): the maintenance windows and the pass list. The look of the page
+   Tác vụ nền (backgroundtasks.css) on the system's own surfaces (light, dark, One Dark), a teal accent; a running window is amber, a window
+   of the whole site carries a stronger edge. A real stylesheet (bundled, served from 'self'): the admin CSP has no 'unsafe-inline'. Every
+   motion stops when the machine asks for less. Classes all mw-prefixed: the SPA's CSS is global. */
+
+.mw {
+  --mw-teal: #0d9488;
+  --mw-teal-rgb: 13, 148, 136;
+  --mw-amber: #d97706;
+  --mw-amber-rgb: 217, 119, 6;
+  --mw-ease: cubic-bezier(.16, 1, .3, 1);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding-bottom: 2rem;
+  max-width: 1200px;
+}
+:root[data-theme="dark"] .mw, :root[data-theme="onedark"] .mw {
+  --mw-teal: #2dd4bf; --mw-teal-rgb: 45, 212, 191; --mw-amber: #f5a524; --mw-amber-rgb: 245, 165, 36;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="onedark"]) .mw {
+    --mw-teal: #2dd4bf; --mw-teal-rgb: 45, 212, 191; --mw-amber: #f5a524; --mw-amber-rgb: 245, 165, 36;
+  }
+}
+
+.mw-card {
+  position: relative; background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1); padding: clamp(1rem, 3vw, 1.35rem);
+  animation: mw-rise .45s var(--mw-ease) both;
+}
+.mw-hero { overflow: hidden; }
+.mw-hero::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(560px 230px at 100% 0%, rgba(var(--mw-teal-rgb), .12), transparent 70%);
+}
+
+.mw-ptitle { position: relative; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .6rem 1rem; margin-bottom: .8rem; }
+.mw-ptitle h2 { margin: .15rem 0 0; font-size: 1.08rem; font-weight: 800; letter-spacing: -.01em; }
+.mw-ptitle h3 { margin: 0; font-size: 1rem; font-weight: 800; }
+.mw-kicker { display: block; font-size: .68rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--text-muted); }
+.mw-dim { color: var(--text-muted); font-size: .84rem; line-height: 1.5; }
+p.mw-dim { margin: .35rem 0 0; position: relative; }
+.mw-mono { font-family: var(--mono); font-size: .84rem; }
+.mw-error { color: var(--danger); font-weight: 600; margin: .6rem 0 0; }
+.mw-note { position: relative; margin: .8rem 0 0; padding: .6rem .8rem; border-radius: var(--radius); font-size: .86rem; font-weight: 600; }
+.mw-note.ok { color: var(--success); background: color-mix(in srgb, var(--success) 12%, transparent); }
+.mw-note.bad { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
+.mw-alert, .mw-warn {
+  position: relative; margin: .7rem 0 0; padding: .55rem .75rem; border-radius: var(--radius); font-size: .86rem; font-weight: 600;
+  color: var(--mw-amber); background: rgba(var(--mw-amber-rgb), .12);
+}
+.mw-alert { animation: mw-breathe 1.8s ease-in-out infinite; }
+
+.mw-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 1rem; align-items: start; }
+
+/* ---------- the windows ---------- */
+.mw-windows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .7rem; }
+.mw-window {
+  padding: .75rem .85rem; border-radius: var(--radius); background: var(--surface-2);
+  border-left: 3px solid var(--border-soft);
+}
+.mw-window.info { border-left-color: var(--mw-teal); }
+.mw-window.warn { border-left-color: var(--mw-amber); background: rgba(var(--mw-amber-rgb), .07); }
+.mw-window.busy { border-left-color: var(--mw-teal); }
+.mw-window.ok { border-left-color: var(--success); }
+.mw-window.bad { border-left-color: var(--danger); }
+.mw-window.site { border-left-width: 5px; }
+.mw-windows.past .mw-window { opacity: .85; }
+.mw-window-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem .8rem; }
+.mw-target { font-weight: 800; font-size: .95rem; }
+.mw-window.site .mw-target::before { content: "◆ "; color: var(--mw-amber); }
+.mw-times { margin-top: .3rem; font-size: .88rem; }
+.mw-note-line { margin: .3rem 0 0; font-size: .85rem; font-style: italic; }
+.mw-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .7rem; }
+.mw-actions .btn { min-width: 8.5rem; }
+.btn.mw-armed { border-color: var(--danger); color: var(--danger); animation: mw-pulse 1s ease-in-out infinite; }
+
+/* ---------- the form ---------- */
+.mw-form { display: flex; flex-direction: column; gap: .6rem; }
+.mw-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: .6rem; }
+
+/* ---------- pills, tags ---------- */
+.mw-pill {
+  display: inline-flex; align-items: center; gap: .4rem; font-size: .76rem; font-weight: 800; padding: .25rem .65rem;
+  border-radius: var(--pill); background: var(--surface); color: var(--text-muted); white-space: nowrap;
+}
+.mw-dot { width: .5rem; height: .5rem; border-radius: 50%; background: currentColor; }
+.mw-pill.ok { color: var(--success); background: color-mix(in srgb, var(--success) 14%, transparent); }
+.mw-pill.info, .mw-pill.busy { color: var(--mw-teal); background: rgba(var(--mw-teal-rgb), .14); }
+.mw-pill.busy .mw-dot, .mw-pill.warn .mw-dot { animation: mw-blink 1s ease-in-out infinite; }
+.mw-pill.warn { color: var(--mw-amber); background: rgba(var(--mw-amber-rgb), .16); }
+.mw-pill.bad { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); }
+.mw-tag {
+  display: inline-block; margin-left: .4rem; padding: .05rem .4rem; border-radius: var(--pill); font-family: inherit;
+  font-size: .68rem; font-weight: 800; color: var(--mw-amber); background: rgba(var(--mw-amber-rgb), .14);
+}
+
+/* ---------- the pass list ---------- */
+.mw-table-wrap { overflow-x: auto; }
+.mw-table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+.mw-table th { text-align: left; font-size: .72rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); padding: .5rem .6rem; border-bottom: 1px solid var(--border-soft); white-space: nowrap; }
+.mw-table td { padding: .5rem .6rem; border-bottom: 1px solid var(--border-soft); vertical-align: middle; }
+.mw-add { display: grid; grid-template-columns: minmax(10rem, 1fr) minmax(10rem, 1.4fr) auto; gap: .6rem; align-items: end; margin-top: .9rem; }
+@media (max-width: 640px) { .mw-add { grid-template-columns: 1fr; } }
+.mw-chips { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .5rem; }
+.mw-chip {
+  display: inline-flex; align-items: center; gap: .3rem; padding: .2rem .25rem .2rem .6rem; border-radius: var(--pill);
+  background: var(--surface-2); border: 1px solid var(--border-soft);
+}
+.mw-chip-add {
+  width: 1.5rem; height: 1.5rem; border-radius: 50%; border: 0; cursor: pointer; font-weight: 800; line-height: 1;
+  color: var(--mw-teal); background: rgba(var(--mw-teal-rgb), .14); transition: background-color .15s;
+}
+.mw-chip-add:hover:not(:disabled) { background: rgba(var(--mw-teal-rgb), .28); }
+.mw-chip-add:disabled { opacity: .5; cursor: default; }
+
+@keyframes mw-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes mw-blink { 50% { opacity: .3; } }
+@keyframes mw-breathe { 50% { background: rgba(var(--mw-amber-rgb), .2); } }
+@keyframes mw-pulse { 50% { box-shadow: 0 0 0 .3rem color-mix(in srgb, var(--danger) 22%, transparent); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .mw-card, .mw-alert, .mw-pill .mw-dot, .btn.mw-armed { animation: none !important; }
+  .mw-chip-add { transition: none; }
+}

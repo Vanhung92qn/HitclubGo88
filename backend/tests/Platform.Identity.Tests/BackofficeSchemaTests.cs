@@ -116,6 +116,14 @@ public sealed class BackofficeSchemaTests(PostgresFixture fixture)
     [InlineData("game.taixiu_result_override", "INSERT", false)]
     [InlineData("game.taixiu_result_override", "UPDATE", false)]
     [InlineData("game.taixiu_result_override", "DELETE", false)]
+    // The maintenance schedule (B10, V561): read both; written only through game.admin_*_maintenance_* (maintenance_admin), audited by the page.
+    [InlineData("game.maintenance_window", "SELECT", true)]
+    [InlineData("game.maintenance_window", "INSERT", false)]
+    [InlineData("game.maintenance_window", "UPDATE", false)]
+    [InlineData("game.maintenance_window", "DELETE", false)]
+    [InlineData("game.maintenance_pass", "SELECT", true)]
+    [InlineData("game.maintenance_pass", "INSERT", false)]
+    [InlineData("game.maintenance_pass", "DELETE", false)]
     public async Task Table_privileges_are_the_current_set(string table, string privilege, bool expected)
     {
         await using var db = await fixture.CreateDatabaseAsync();

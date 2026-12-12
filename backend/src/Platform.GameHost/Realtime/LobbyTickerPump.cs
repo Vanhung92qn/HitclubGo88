@@ -6,10 +6,11 @@ namespace Platform.GameHost.Realtime;
 
 /// <summary>
 /// The lobby ticker, built per host (News &amp; Mail lane, "Notify"; docs/HOP-DONG-TAI-KHOAN-SANH.md §3.5): at startup and every
-/// <see cref="LobbyTickerOptions.Period"/>, the admin's enabled lines are read (game.lobby_notify_line, V483), rendered with the site's
-/// domain (<see cref="LobbyTickerLines"/>) and, when they differ from what the host shows, set on the <see cref="TickerBoard"/> and pushed
-/// to every lobby (cmd 104). No lease, bus or second table: every host reads the same rows. A lobby that logs in meanwhile is sent the
-/// current lines by its LogIn. The existing <c>lobby.ticker</c> bus path is left in place, unused.
+/// <see cref="LobbyTickerOptions.Period"/>, the maintenance windows beginning within two hours or running (V561,
+/// docs/THIET-KE-VONG-DOI-DU-LIEU.md §23) and then the admin's enabled lines are read (game.lobby_notify_line, V483), rendered with the
+/// site's domain (<see cref="LobbyTickerLines"/>) and, when they differ from what the host shows, set on the <see cref="TickerBoard"/> and
+/// pushed to every lobby (cmd 104). No lease, bus or second table: every host reads the same rows. A lobby that logs in meanwhile is sent
+/// the current lines by its LogIn. The existing <c>lobby.ticker</c> bus path is left in place, unused.
 /// </summary>
 internal sealed partial class LobbyTickerPump(
     TickerBoard board,
@@ -48,7 +49,10 @@ internal sealed partial class LobbyTickerPump(
     {
         try
         {
-            var lines = LobbyTickerLines.Build(await store.ReadLinesAsync(cancellationToken).ConfigureAwait(false), options.Domain);
+            // The schedule first: a window to come is what a player must not miss; the ten lines at the most keep it.
+            var maintenance = await store.ReadMaintenanceLinesAsync(cancellationToken).ConfigureAwait(false);
+            var admin = await store.ReadLinesAsync(cancellationToken).ConfigureAwait(false);
+            var lines = LobbyTickerLines.Build([.. maintenance, .. admin], options.Domain);
 
             // Push only when the set changed (each change is a cmd 104 to every lobby).
             if (lines.SequenceEqual(board.Lines, StringComparer.Ordinal))

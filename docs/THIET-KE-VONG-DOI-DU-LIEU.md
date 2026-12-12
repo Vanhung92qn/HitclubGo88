@@ -2167,6 +2167,8 @@ khai báo khớp với việc handler làm.
 | `SuperadminWrite` · `Sometimes` | 3 | cộng/trừ tiền (từ 100 tr); duyệt yêu cầu nạp/rút (duyệt từ 100 tr); lệnh tác vụ nền (chạy ngay, tạm dừng) |
 | `SuperadminWrite` · `Never` | 112 | §22.4 |
 
+Sau đó B10 (§23.5) thêm 5 endpoint lịch bảo trì: 1 `Read`, 4 `SuperadminWrite` · `Always`, nâng tổng lên 248.
+
 ### 22.4 Lệnh ghi chỉ superadmin, chưa hỏi mã — chủ chọn
 
 B6 hẹn B9 liệt kê các lệnh ghi chưa hỏi mã TOTP để chủ chọn (§19.6). Theo nhóm:
@@ -2205,6 +2207,179 @@ Gắn `.Access(…)` ngay cạnh `Map…`. Quên khai, khai hai lần, khai sai 
 ### 22.8 Lúc deploy
 
 Chỉ host admin đổi, không đổi hành vi; không migration, không bước tay.
+
+---
+
+## 23. Lịch bảo trì (B10, V561, 12/12)
+
+Kế hoạch nâng vận hành, **bản nhẹ** chủ đã chốt: "lịch đóng/mở game dùng lại cơ chế đóng êm hiện có; chữ chạy sảnh báo trước; chế độ
+bảo trì toàn site trả `503`, client sẽ tự hiện câu bảo trì sẵn có; danh sách được vào là các tài khoản `admingame*`; ràng buộc EXCLUDE
+chống chồng lịch". Lead sửa hai chỗ:
+- danh sách được vào là bảng tường minh, không theo tiền tố tên (luật 5);
+- chỉ cắt đăng nhập của người chơi (kind 1), để đăng nhập của bot sống.
+
+Ba câu còn chờ chủ, đang làm theo mặc định của lead:
+- Q1 = A: đăng nhập bị từ chối thì hiện hộp thoại có giờ mở lại;
+- Q2 = KHÔNG: bảo trì toàn site không tự đóng game;
+- Q3: chữ chạy báo trước 2 giờ.
+
+Thay đổi so với lời chốt ghi ở §23.7.
+
+### 23.1 Bảng và ràng buộc (V561)
+
+| Thứ | Là gì |
+|---|---|
+| `game.maintenance_window` | Một lịch một dòng: một game (`game_id`) hay cả site (`game_id` NULL), từ `starts_at` tới `ends_at` (tối đa 7 ngày). Ghi chú 1–200 ký tự hoặc để trống. Có ai đặt, ai huỷ. Tiến độ do worker ghi: `began_at`, `closed_switch` (lịch game: lần đóng đó có đổi công tắc không), `ended_at`. Khoá chống trùng `request_id`: trang sinh một mã cho mỗi lần bấm |
+| `ex_maintenance_window_overlap` | EXCLUDE: hai lịch cùng đích (cùng một game, hoặc cùng là cả site) không được chồng giờ. Chỉ xét lịch **còn hiệu lực**: chưa huỷ, hoặc đã huỷ khi đang chạy mà worker chưa kết thúc (công tắc của game còn chờ chính lịch đó mở lại). Đích là một `int4range` một điểm (-1 là site), nên không cần `btree_gist`. Lịch nối đuôi được phép (12:00 kết thúc, 12:00 bắt đầu), vì `tstzrange` là khoảng nửa mở |
+| `game.maintenance_pass` | Danh sách người được vào khi cả site bảo trì. Tường minh, chỉ người chơi thật (`kind = 1`, khoá ngoại `(player_id, kind)`), không bao giờ là bot hay tên đám đông. Seed **đúng tên** `admingame`, `admingame2`, `admingame3`, `admingame4`, không theo mẫu: `admingame5` hay `xadmingame` không được vào. Tài khoản test (`leadqa…`, `e2e…`) không có sẵn; chủ tự thêm nếu muốn |
+| `identity.login.revoke_reason` 9 | Đăng nhập kết thúc vì bảo trì (`LoginEnd.Maintenance`). Bản build chưa biết số 9 thì đọc nó là "đã kết thúc" |
+| vai `maintenance_admin` | `NOLOGIN`, không thành viên theo cả hai chiều (migration kiểm và dừng nếu sai). Là chủ bốn hàm `SECURITY DEFINER` mà trang gọi (`backoffice_app`): tạo lịch, huỷ lịch, thêm người vào danh sách, bỏ người khỏi danh sách. Trang ghi audit trong cùng giao dịch |
+
+Lỗi của các hàm:
+- `MNT01`: cùng mã yêu cầu nhưng lịch khác.
+- `MNT02`: giờ bắt đầu không sau bây giờ.
+- `MNT03`: kết thúc không sau bắt đầu, hoặc dài quá 7 ngày.
+- `MNT04`: game không có công tắc.
+- `MNT05`: không có lịch đó.
+- `MNT06`: không có người chơi tên đó (bot và tên đám đông không tính).
+- `23P01`: chồng lịch (EXCLUDE).
+
+Worker (`platform_app`) chỉ ghi tiến độ (`began_at`, `closed_switch`, `ended_at`); không bao giờ ghi nội dung lịch, cũng không huỷ lịch.
+Mọi phán đoán giờ (worker, đăng nhập, trang) theo đồng hồ của DB.
+
+### 23.2 Worker (`MaintenanceWindowService`, 15 giây một lượt)
+
+Mỗi lịch xử trong một giao dịch riêng, khoá dòng và đọc lại. Vì vậy một lượt chạy lặp, hay hai worker chạy cùng lúc khi deploy, không làm
+thêm được gì.
+
+1. **Kết thúc lịch game đã hết** (tới giờ kết thúc, hoặc bị huỷ khi đang chạy). Game chỉ được mở lại khi **chính lịch đó** đã đóng nó
+   **và** công tắc vẫn đóng với `changed_by = schedule:<id>`. Game admin đã mở tay, hay đóng lại tay, thì để nguyên.
+2. **Bắt đầu lịch game tới giờ.** Game đóng qua đúng cửa công tắc (`GameSwitchStore.ToggleAsync`), như khi admin bấm đóng: không mở ván
+   mới, ván đang chơi chơi tiếp (đóng êm). Game đã đóng sẵn thì không đụng; lịch ghi nhớ là nó không đóng game, nên hết lịch cũng không
+   mở. Ghi chú công tắc:
+   - lúc đóng: "Lịch bảo trì (#id)", hoặc "Lịch bảo trì: <ghi chú> (#id)";
+   - lúc mở lại: "Hết lịch bảo trì (#id)".
+
+   Bước 1 chạy trước bước 2, nên hai lịch nối đuôi trên cùng một game được mở rồi đóng lại ngay trong cùng một lượt.
+3. **Lịch cả site.** Worker ghi lúc bắt đầu và lúc kết thúc. Trong khi lịch chạy (tính theo đồng hồ, kể cả khi chưa lượt nào ghi bắt
+   đầu), worker cắt mọi đăng nhập còn sống của người chơi (kind 1) không có trong danh sách:
+   - một câu lệnh đặt `revoke_reason = 9`, khoá dòng theo id tăng dần;
+   - sau `COMMIT` báo các host (`LoginsEnded`, lý do `Maintenance`) để đóng socket; host vẫn quét định kỳ phòng mất báo;
+   - bot (kind 2) và tên đám đông (kind 3) không bao giờ bị cắt: bot không đăng nhập lại (`BotLoginKeeper`), và quỹ bot game bài cần
+     đăng nhập của nó còn sống.
+4. **Lịch hết giờ mà worker chưa chạy qua lần nào** được đánh dấu "bị lỡ" và không đụng game.
+
+Worker không chạy thì game đóng lâu hơn, không bao giờ mở sớm (luật 16). Lượt hỏng thì ghi log Error, lượt sau làm lại.
+Log mỗi lượt có làm gì: `Maintenance schedule: N game(s) closed, N found closed, N reopened, N left as they are; site windows N begun,
+N ended; N missed; N login(s) revoked`.
+
+### 23.3 Đăng nhập khi cả site bảo trì
+
+- Người không có trong danh sách đăng nhập bằng mật khẩu khi một lịch cả site đang chạy (theo đồng hồ DB) thì bị **từ chối, dù worker có
+  chạy hay không**. Phép kiểm chạy dưới khoá dòng người chơi, trong cùng giao dịch tạo đăng nhập, **sau** phép kiểm mật khẩu: sai mật khẩu
+  vẫn chỉ nghe "sai mật khẩu".
+- Câu trả lời là thân `status: 404` với `data.message` = "Hệ thống đang bảo trì đến HH:mm ngày dd/MM. Vui lòng quay lại sau." (giờ Việt
+  Nam, qua `BusinessCalendar`). Client hiện nó thành hộp thoại (LoginPopup.ts:491-504), và nút đăng nhập dùng lại được.
+- Người đang chơi: worker cắt đăng nhập ⇒ host gửi LogOut lý do 0 (im lặng, về màn đăng nhập). Lý do 1 "bị xoá khỏi hệ thống" nghe như bị
+  phạt. Socket đăng nhập lại bằng token cũ thì nhận "Phiên đăng nhập đã kết thúc do bảo trì hệ thống. Vui lòng đăng nhập lại sau."
+- Đăng ký không bị chặn (đăng ký đã đóng). Người trong danh sách đăng nhập và chơi như thường.
+
+### 23.4 Chữ chạy sảnh
+
+Lịch đang chạy, hoặc sẽ bắt đầu trong 2 giờ tới (`MaintenanceWords.NoticeLead`, Q3), thì được đặt **trước** các dòng admin soạn. Host đọc
+mỗi lượt chữ chạy, theo đồng hồ DB. Lịch huỷ hay đã hết thì thôi báo. Câu, theo giờ Việt Nam:
+- "Hệ thống sẽ bảo trì từ 10:00 đến 12:30 ngày 13/12. Mong bạn thông cảm!" / "Hệ thống đang bảo trì đến 12:30 ngày 13/12. Mong bạn thông
+  cảm!";
+- "Sâm Lốc sẽ tạm đóng để bảo trì từ 10:00 đến 12:30 ngày 13/12." / "Tài Xỉu đang tạm đóng để bảo trì đến 12:30 ngày 13/12.";
+- lịch qua ngày thì ghi ngày ở cả hai mốc.
+
+Tên game lấy theo lịch sử sảnh (`HistoryWords.ServiceOf`). Ba game nó chưa đặt tên được `MaintenanceWords.NameOf` tự đặt: 302 "Lô Đề",
+303 "Lô Đề Nhanh", 426 "Poker AOF". Game không ai đặt tên thì ghi "Game #id", không bao giờ ghi sai tên. Mỗi dòng ≤ 100 ký tự (bài kiểm
+đi qua đủ 60 game production).
+
+### 23.5 Trang admin (Hệ thống › Lịch bảo trì)
+
+- **Đặt lịch:** chọn "một game" hay "toàn hệ thống (chặn đăng nhập)", giờ bắt đầu và kết thúc (giờ Việt Nam), ghi chú tuỳ chọn (chỉ
+  admin thấy).
+- **Huỷ lịch** (trước giờ bắt đầu thì lịch không chạy) / **Kết thúc ngay** (đang chạy thì worker kết thúc ở lượt kế, vài giây).
+- **Danh sách được vào:** thêm theo tên đăng nhập, bỏ từng người. Cột "TK thử" đánh dấu tài khoản test. Dưới danh sách là 50 người chưa
+  có trong danh sách, kèm tổng số.
+- **Trạng thái lịch:** Sắp tới · Đang diễn ra · Đang kết thúc · Đã xong · Bị lỡ · Đã huỷ. Trang hiện lịch đang chạy, lịch sắp tới và lịch
+  đã qua trong 30 ngày.
+- Đọc: mọi admin (`Read`). Bốn lệnh ghi: chỉ superadmin, có CSRF, **luôn hỏi mã 6 số** (`SuperadminWrite · Always`, B6).
+- Audit: `maintenance.window.create`, `maintenance.window.cancel` (đối tượng `maintenance_window:<id>`); `maintenance.pass.add`,
+  `maintenance.pass.remove` (đối tượng `player:<id>`).
+
+Endpoint `/api/admin/maintenance-schedule`:
+
+| Endpoint | Trả |
+|---|---|
+| `GET` | bảng lịch + danh sách |
+| `POST …/windows` | 200 `{window, replayed}`; 400 `bad_request` · `bad_note` · `starts_past` · `bad_period` · `no_game`; 409 `request_conflict` · `overlaps` (kèm lịch bị chồng) |
+| `POST …/windows/{id}/cancel` | 200 `cancelled` · `already_cancelled` · `already_over`; 404 `window_not_found` |
+| `POST …/passes` | 200 `added` · `unchanged`; 400 `bad_request`; 404 `player_not_found` |
+| `POST …/passes/{id}/remove` | 200 `removed` · `unchanged` |
+
+Bảng khai quyền của B9 (§22.3) có thêm 5 endpoint: 1 `Read` và 4 `SuperadminWrite · Always`, nâng tổng lên 248.
+
+### 23.6 Giới hạn đã biết
+
+- Đóng game và cắt đăng nhập trễ tới 15 giây (một lượt worker). Phép chặn đăng nhập thì đúng giờ, vì đọc đồng hồ DB ở mỗi lần đăng nhập.
+- Hai lịch nối đuôi trên cùng game: lượt worker mở lại rồi đóng ngay, để hở vài mili giây. Một ván có thể mở trong khe đó rồi chơi tiếp
+  (đóng êm).
+- Lịch game không đụng game admin đã đóng sẵn, cũng không mở game admin đổi tay giữa chừng. Admin muốn mở thì mở tay.
+
+### 23.7 Khác kế hoạch
+
+1. **Không trả HTTP 503.** Đọc mã client thì thấy:
+   - Bản web đăng nhập qua `getTime` (`GameHTTPNetwork.sendSimpleGET`) rồi `AuthenHandler`. Mọi lỗi HTTP ở hai bước này thành câu chung "Có
+     lỗi xảy ra trong quá trình đăng nhập / Vui lòng thử lại" (GameHTTPNetwork.ts:44-58, LoginPopup.ts:334-350, AuthenHandler.ts:41-43 →
+     LoginPopup.ts:302-312).
+   - Câu sẵn có "Máy chủ đang bảo trì,xin vui lòng quay lại sau" chỉ hiện ở các lệnh khác của `GameHTTPNetwork`, khi HTTP ≥ 400 **và** thân
+     có `status` 503. Nhánh đó không gọi callback nào (GameHTTPNetwork.ts:130, 180, 234, 292, 344, 411), nên màn đang chờ không bao giờ
+     nhận được trả lời. Ở đường đăng nhập bản native (LoginPopup.ts:325-329), nút đăng nhập chết luôn vì `is_logging` kẹt
+     (LoginPopup.ts:215-216).
+
+   Vì vậy đăng nhập trả `status: 404` kèm câu của ta, có giờ mở lại (§23.3).
+2. **Q1 = A làm bằng `status 404`** thay cho `status 1` + `type 1` như lời đề xuất. Hai cách cùng hiện hộp thoại chữ của ta. `404` là đường
+   hộp thoại sẵn có cho tài khoản bị khoá (cả ở luồng đăng nhập từ trang đích), không phải thêm ô `type` vào thân trả lời.
+3. Danh sách được vào là bảng tường minh, seed đúng 4 tên (lead sửa). Tài khoản test không có sẵn.
+4. Chỉ cắt đăng nhập người chơi (lead sửa). Bot và tên đám đông giữ đăng nhập.
+5. Tên 302/303/426 đặt ở `MaintenanceWords`, không sửa `HistoryWords.ServiceOf` (lịch sử sảnh không thuộc mục này).
+6. Đăng ký không bị chặn khi bảo trì (đã đóng).
+
+### 23.8 Kiểm chứng
+
+- `MaintenanceWindowTests` 10 bài (PostgreSQL thật):
+  - vai và quyền;
+  - seed đúng tên (`MigrateThroughAsync` với người tên giống);
+  - tạo lịch chống trùng và các lời từ chối;
+  - EXCLUDE;
+  - đóng và mở game, kể cả lịch không ghi chú;
+  - game đổi tay;
+  - huỷ và lỡ;
+  - lịch cả site: cắt đăng nhập, từ chối đăng nhập, bot giữ đăng nhập;
+  - danh sách;
+  - trạng thái.
+- `MaintenanceScheduleEndpointTests` 1 bài (host admin thật): mọi đầu ra của 5 endpoint, đòi mã TOTP, vai `viewer`.
+- `MaintenanceWordsTests` 3 bài.
+- Thêm bài: `LobbyTickerPumpTests` +1; `BackofficeSchemaTests`, `LiveMigrationTests` thêm dòng V561.
+- Đột biến (8 lần, 8 đỏ đúng bài): xem `NHAT-KY.md` mục B10.
+
+### 23.9 Lúc deploy
+
+- Migration V561 tạo vai, hai bảng, bốn hàm và các quyền, rồi thay CHECK `ck_login_revoke_reason`. Lệnh thay CHECK giữ `ACCESS EXCLUSIVE`
+  trên `identity.login` tới khi migration commit, quét vài mili giây (như V541).
+- Mốc của V561 (20261212110000) nhỏ hơn mốc V570, mà V570 đã áp trên prod trước. Migrator áp mọi migration còn chờ, bất kể mốc, nên
+  V561 vẫn chạy. Trong log migrator, dòng `Pending migrations: 1 [20261212110000_MaintenanceWindows]` là bằng chứng; dòng `Schema is
+  current: … latest …` in V570.
+- Seed trên prod: 4 tài khoản `admingame`…`admingame4` (id 1–4, kind 1; đếm chỉ đọc ngày 12/12). Prod có 16 người chơi; 4 tài khoản
+  `leadqa…` không vào danh sách.
+- Kiểm sau deploy:
+  - `SELECT mp.player_id, p.username FROM game.maintenance_pass mp JOIN identity.player p ON p.id = mp.player_id ORDER BY 1;` ra đúng 4
+    dòng;
+  - trang Hệ thống › Lịch bảo trì mở được.
+- Không bước tay. Chưa có lịch nào thì worker không làm gì.
 
 ---
 

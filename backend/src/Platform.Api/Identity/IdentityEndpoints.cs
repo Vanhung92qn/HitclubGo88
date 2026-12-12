@@ -190,13 +190,16 @@ public static partial class IdentityEndpoints
     private static IdReply<MessageData> Error(IdentityError error) => new(StatusOf(error.Failure), new MessageData(error.Message));
 
     /// <summary>
-    /// 404 shows a modal (LP:490-503; LVC:1428-1441): a locked account, which a toast would understate. 401: the login
-    /// has ended — client patch #1 forgets its tokens on it, and only on it (a "busy" answer must not sign anyone out).
-    /// Everything else is 1: a toast of the message.
+    /// 404 shows a modal (LP:490-503; LVC:1428-1441): a locked account, which a toast would understate, and a site in maintenance
+    /// (V561), with the hour it ends. Never an HTTP 503 for it: the web sign-in (getTime through GameHTTPNetwork.sendSimpleGET, then
+    /// AuthenHandler) turns any HTTP error into its generic "an error occurred" modal (GameHTTPNetwork.ts:44-58, AuthenHandler.ts:41-43,
+    /// LoginPopup.ts:302-312, 334-350), and the client's own maintenance words come only on GameHTTPNetwork's other calls, which then call
+    /// no callback at all (GameHTTPNetwork.ts:130-411). 401: the login has ended — client patch #1 forgets its tokens on it, and only on it
+    /// (a "busy" answer must not sign anyone out). Everything else is 1: a toast of the message.
     /// </summary>
     private static int StatusOf(IdentityFailure failure) => failure switch
     {
-        IdentityFailure.Locked => 404,
+        IdentityFailure.Locked or IdentityFailure.Maintenance => 404,
         IdentityFailure.SessionEnded => 401,
         _ => 1,
     };
