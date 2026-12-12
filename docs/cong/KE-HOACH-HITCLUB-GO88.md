@@ -132,7 +132,7 @@ Bốn nhóm:
 | 113 · 888 · 889 · 108 | `vgmn_113` · `vgmn_888` · `vgmn_889` · `vgmn_108` | Sicbo, Baccarat, Rồng Hổ, Bầu Cua live của nhà | Live — chưa biết nguồn dữ liệu | B / C |
 | — | `ktf_1999` | Bắn Cá (`ktek_fish_1999`) | BanCa (400) — cùng phong bì gf (mục 2.2) | B |
 | — | `sb_volta` | Volta (bundle `vo`) | Volta (313 · 325) | B |
-| 15 | `vgcg_15` | Ba Cây | — (chủ dự án để sau) | C |
+| 15 | `vgcg_15` | Ba Cây | — (nhóm C: làm sau A và B, câu 3 mục 7) | C |
 | 18 · 88 · 89 · 98 · 224 · 230 · 270 | `vgcg_18` · `vgmn_88` · `vgmn_89` · `vgmn_98` · `vgmn_224` · `vgmn_230` · `vgs_270` | Catte · Hắc Hồng · Tam Hoa · Russian Roulette · Mèo Tài Lộc · Đào Vàng · Plinko | — | C |
 | — | `vgmn_99` · `vgmn_203` · `vgnb_1002` (gid 129874) | Eight Gates · Long Tu · Number game; thêm bundle `dynastywheel`, `slotcandy` | — | C |
 | 205 · 218 | `vgs_205` · `vgs_218` | slot bóng đá · Tây Du Ký slot | — (**Sunwin 205 là Thủy Cung, 218 là Avenger**) | C |
@@ -431,7 +431,8 @@ Thứ tự đề xuất:
 3. Nhà cái: Bầu Cua (14), Xóc Đĩa (9), Sicbo (12).
 4. Nhà cung cấp đã có, theo kết luận của 0.4: C5, Live TX/XĐ, Bắn Cá, Volta.
 5. Phần còn lại của nhóm A: Aviator, Lô Đề, Keno, Thần Tài, Blackjack, Xì Dách, Bầu Cua Bonus, Tài Xỉu MD5.
-6. Nhóm C: chỉ khi chủ dự án chọn. Nhóm D: ẩn hoặc tắt.
+6. Nhóm C: toàn bộ, sau A và B (câu 3, mục 7).
+7. Nhóm D: cuối cùng, xét từng game (câu 3, mục 7).
 
 ### Pha 4 — Triển khai từng cổng
 
@@ -458,7 +459,9 @@ Thứ tự đề xuất:
 1. ~~**Chỗ chạy.**~~ **Đã quyết 2026-12-12: chung VPS hiện tại.** Điều kiện lên máy: mục 3.5.
 2. ~~**Tên miền.**~~ **Đã quyết 2026-12-12:** game `hitclub.varder4.online`, `go88.varder4.online`; admin `adminhitclub.varder4.online`,
    `admingo88.varder4.online`. Cả bốn đã trỏ về VPS (51.79.193.45, cùng IP với `varder4.online`; kiểm ngày 12/12).
-3. **Phạm vi game của Pha 3.** Chỉ nhóm A, hay thêm nhóm B, C? Ba Cây vẫn để sau?
+3. ~~**Phạm vi game của Pha 3.**~~ **Đã quyết 2026-12-12: làm hết, không bỏ game nào, lần lượt từng nhóm** — A, rồi B, rồi C, rồi D
+   (Ba Cây nằm trong C). Nhóm D (logic ở bên thứ ba: C6, sportsbook, đá gà, Evo/Vivo, Idol) xét từng game khi tới lượt: chỉ dựng được
+   khi client có giao diện của game và ta có luật hoặc nguồn dữ liệu cho nó; game nào thiếu thì báo chủ kèm bằng chứng, không tự bỏ.
 4. ~~**Live.**~~ **Đã quyết 2026-12-12: "Có live đầy đủ"** — cả hai ý: cổng mới nhận 8 bàn C5 qua relay từ nguồn hiện có; luồng của
    nguồn live HITCLUB vào nền tảng cho Live TX/XĐ của client đời B.
 5. ~~**Repo client.**~~ **Đã quyết 2026-12-12: chủ để làn chọn.** Mỗi cổng một repo git riêng, như `Client/` của Sunwin: clone từ bản
@@ -482,7 +485,7 @@ Thứ tự đề xuất:
    Nhận bàn giao xong, làn này làm lead, chia việc dọn và build cho vài phiên mới. Dọn xong mới chạy dưới tên miền thật.
 
 Quyền (chủ, 2026-12-12): "Nói chung cho bạn thao tác full quyền"; "cứ code xây đi, không cần CI quá kỹ, code lên cho tôi nhìn thấy
-trước, tôi sẽ là người test trên web ... chủ yếu code chuẩn và deploy chạy thôi". Câu 3 chưa trả lời.
+trước, tôi sẽ là người test trên web ... chủ yếu code chuẩn và deploy chạy thôi". Mọi câu của mục này đã có quyết định.
 
 ## 8. Nguồn
 
