@@ -1,7 +1,8 @@
 # Kế hoạch cổng Hitclub và Go88
 
-Ngày: 2026-12-12 · Trạng thái: HIỆN HÀNH — kế hoạch dựng hai cổng Hitclub và Go88 trên mã nguồn chung. Mã chỉ bắt đầu sau khi
-chủ dự án duyệt (`CLAUDE.md` §6). Luật nhiều cổng: `CLAUDE.md` §9; khái niệm: [`README.md`](README.md).
+Ngày: 2026-12-12 · Trạng thái: HIỆN HÀNH — kế hoạch dựng hai cổng Hitclub và Go88 trên mã nguồn chung. Chủ dự án duyệt
+2026-12-12, kèm ba quyết định (mục 7): chạy chung VPS hiện tại; Hitclub và Go88 đi song song; làm backend trước. Luật nhiều cổng:
+`CLAUDE.md` §9; khái niệm: [`README.md`](README.md).
 
 Mục lục: 1 Tóm tắt · 2 Hai client đo được gì · 3 Kiến trúc · 4 Client: dọn, build, phát hành · 5 Các pha · 6 Rủi ro ·
 7 Cần chủ dự án quyết · 8 Nguồn
@@ -49,8 +50,9 @@ Hitclub có cùng tệp, chỉ khác số thư mục module `T###`.
   - Pha 3: game, theo đợt;
   - Pha 4: triển khai.
 
-  Hitclub và Go88 đi cùng nhau trong từng bước.
-- **Cần chủ quyết**: 7 câu ở mục 7.
+  Hitclub và Go88 đi cùng nhau trong từng bước. Backend đi trước (chủ chốt 2026-12-12): phần của backend trong Pha 0, rồi mã của
+  Pha 1 và Pha 2. Việc nào cần bản build client thì chờ (mục 5, đầu Pha 0).
+- **Chủ đã quyết** câu 1 và câu 7 ở mục 7. Còn câu 2–6 và hai câu mới (8, 9).
 
 ## 2. Hai client đo được gì
 
@@ -197,7 +199,49 @@ Quyết ở 1.3, sau khi đọc kỹ chỗ dây Sunwin dính vào khung.
   - mỗi cổng mới là một server nhận, có khoá riêng;
   - không mở thêm một luồng feed thứ hai tới nhà cung cấp.
 - **Admin riêng mỗi cổng** (TOTP riêng, tài khoản chủ riêng).
-- **Chỗ chạy**: chung VPS hiện tại hay VPS mới — câu 1, mục 7. Máy hiện đã chạy Sunwin và stack casino.
+- **Chỗ chạy**: chung VPS hiện tại (chủ duyệt 2026-12-12, câu 1). Máy đang chạy Sunwin, stack casino và các container Live. Tài
+  nguyên: mục 3.5.
+
+### 3.5 Tài nguyên trên VPS chung (ước — đo lại trước khi lên máy)
+
+Máy: 8 vCPU, 15 GiB RAM, swap 4 GB, 87 GB đĩa (`../VAN-HANH.md` §1). Số đo đã có:
+- RAM (25/11, 04:52 VN, giờ vắng): 6,1 GB dùng, 9,8 GB còn dùng được (`../THIET-KE-VONG-DOI-DU-LIEU.md` §2.1).
+- Ổ: 80 %, build cache ~43 GB chưa dọn (lead đo 12/12).
+- Container Live ngoài compose: `ae-sexy` 1,75 GB, `sxx-collector` 553 MB, `live-monitor` 100 MB (`../THIET-KE-VONG-DOI-DU-LIEU.md`
+  §7.6).
+- Stack casino: chưa đo — chỉ đọc qua trang Máy chủ, không mở tệp của casino.
+
+Trần RAM đề xuất cho **mỗi** cổng, so với Sunwin (`deploy/compose.yml`):
+
+| Dịch vụ | Sunwin | Cổng mới (đề xuất) | Vì sao |
+|---|---|---|---|
+| `postgres` | 6g; `shared_buffers` 1536MB; `max_connections` 200 | 1g; `shared_buffers` 256MB; `max_connections` 60 | sandbox: chỉ tài khoản chủ, database nhỏ |
+| `gamehost`, mỗi màu | 3g | 1g | 3g tính cho 25.000 socket; hai màu chỉ chạy cùng lúc vài giây khi đổi màu |
+| `api` | 768m | 512m | |
+| `worker` | 512m | 512m | đối soát, P7b, nhận relay |
+| `admin` | 256m | 256m | |
+| `caddy` | 4g, giữ cổng 80/443 | không có | một máy chỉ một tiến trình nghe 80/443 ⇒ dùng chung cửa trước |
+
+Tổng trần mỗi cổng: 3,25 GB, lên 4,25 GB trong lúc đổi màu. Hai cổng: 6,5 GB. Đây là trần, không phải số dùng; số dùng lúc rảnh
+chưa đo [SUY: dưới một nửa trần].
+
+Đĩa:
+- Image dùng chung với Sunwin khi cùng commit (tag = commit) ⇒ không tốn thêm. Mỗi bộ image khác commit thì tốn thêm chỗ.
+- Database cổng mới nhỏ lúc đầu. Gương ván Live nhận qua relay được dọn sau 30 ngày, như ở nguồn, khi bật lịch dọn dữ liệu
+  (`Retention:ScheduleEnabled`).
+
+Cửa trước (80/443):
+- **A (đề xuất)**: Caddy hiện có thêm một khối site cho tên miền mỗi cổng, proxy vào stack của cổng qua một mạng Docker dùng chung.
+  Đổi `deploy/caddy/Caddyfile` của Sunwin ⇒ đi qua lead như mọi lần triển khai Sunwin.
+- **B**: một Caddy riêng làm cửa trước cho mọi stack; Caddy của Sunwin lui ra sau. Sạch hơn, nhưng đổi đường vào của Sunwin.
+- Casino nhận lưu lượng bằng đường nào: hỏi lead trước khi chọn.
+
+Chặn trước khi lên VPS (bước 1.2):
+- Đọc trang "Hệ thống › Máy chủ", khoảng 7 ngày: RAM còn dùng được thấp nhất phải lớn hơn tổng trần của các cổng mới cộng một khoảng dư.
+  Thiếu thì giảm trần, hoặc dựng một cổng trước.
+- Đo RAM lúc rảnh của stack thử ở máy thử, điền vào bảng trên.
+- Ổ: dọn build cache, hoặc chứng minh đủ chỗ.
+- Mọi container mới có `mem_limit`. Lead và chủ duyệt rồi mới lên máy.
 
 ## 4. Client: dọn, build, phát hành
 
@@ -214,6 +258,18 @@ Quyết ở 1.3, sau khi đọc kỹ chỗ dây Sunwin dính vào khung.
      Cấu hình phải do ta phát.
   3. **Bỏ theo dõi bên thứ ba**: `T024/FirebaseAnalytics.ts`; `colectURL` (`T592/LoadingScene.ts:631-635`); và những gì 0.2 tìm thêm.
   4. **Giải hoặc thay `config-enc-v2.json`** bằng tệp do ta phát (0.2).
+
+  Đội client trả lời ngày 2026-12-12:
+  - `config-enc-v2.json` giữ định dạng mã hoá. Luật của đội client: không giải mã tệp này và không ghi lại nội dung của nó. Backend
+    giữ cùng luật: chỉ đọc hàm giải trong mã, khoá cấu hình rút từ mã đọc chúng. Chọn giữ định dạng hay đổi sang cấu hình thường:
+    câu 8, mục 7.
+  - Công tắc tự huỷ, Firebase, `colectURL` giữ nguyên "như bản gốc", theo quyết định của chủ dự án với đội client. Bàn giao ghi việc
+    gỡ là của người nhận (`03_LOP_MANG.md` §1) [BG]. Ai gỡ và lúc nào: câu 9.
+  - Chạy cô lập, client gọi `raw.githubusercontent.com` hai lần lúc khởi động; bị chặn thì vẫn tới màn đăng nhập. Trên tên miền của
+    ta, CSP `connect-src` phải chặn đường này cho tới khi việc 2 xong [SUY: bị chặn thì client dùng tệp cùng máy, như lúc cô lập].
+  - Chạy kiểm ở `localhost`, không ở `127.0.0.1`: ở `127.0.0.1` công tắc phá client 3/3 lượt [BG].
+  - Mọi bản build 2.4.15 hiện có (`build/web-mobile_b24*`) đều có khối `RB_INIT` ⇒ không dùng để triển khai hay đo backend. Kho mã
+    nguồn thì sạch.
 - **Đề xuất trước khi làm** — người chơi thấy (`CLAUDE.md` §7): thương hiệu, logo, popup "tên miền chính hãng", popup gộp thương hiệu
   của Go88, popup OTP Telegram của Hitclub.
 - 🔴 **Khối mã lạ trong bản build.** Từ 2026-12-12, mọi bản build bằng editor 2.4.15 trên máy dựng có thêm `/* RB_INIT_1 */` và một
@@ -228,16 +284,21 @@ Quyết ở 1.3, sau khi đọc kỹ chỗ dây Sunwin dính vào khung.
 Mỗi bước theo mẫu `CLAUDE.md` §6: **việc → hiện vật kiểm được + phép đột biến chứng minh chốt kiểm kêu**. Mỗi pha xong ghi
 `../NHAT-KY.md`. Pha 3 tách thành nhiều plan ngắn, mỗi đợt chủ dự án duyệt riêng.
 
+**Backend đi trước** (chủ chốt 2026-12-12: "Hiện làm backend trước, chứ Phiên HITCLUB + GO88 Đang dịch ngược gần Xong").
+- Backend làm ngay: 0.5 → 0.3 → phần đọc mã của 0.2 → mã của Pha 1 (1.1, 1.3; 1.2 chỉ trong repo và trên máy thử) → mã của
+  Pha 2, có test tích hợp trên PostgreSQL thật.
+- Chờ: 0.1 (bản build sạch), hiện vật của 0.2 (câu 8), e2e trên client thật của Pha 2 (bản build sạch), mục 4 (câu 9), 0.4.
+
 ### Pha 0 — Trinh sát và công cụ (chưa có mã server)
 
 **0.1 Build tái lập** client Hitclub và Go88 trên bản cài editor sạch.
 - Hiện vật: hai bản build kèm bảng `sha256`; `grep -c RB_INIT` = 0; ảnh màn đăng nhập khớp ảnh tham chiếu.
 - Đột biến: chèn khối `RB_INIT` vào bản build ⇒ chốt đỏ.
 
-**0.2 Khởi động.** Đọc hàm giải `config-enc-v2.json` (`T256/loadConfigAsync.js`); liệt kê mọi khoá cấu hình client đọc
-(`loginURL`, `urlLoginVerifySession`, `paymentURLs`…), mỗi khoá kèm `file:dòng`.
-- Hiện vật: một tệp cấu hình do ta tạo; client giải đúng trong trình duyệt cô lập mạng (đọc lại từng khoá).
-- Đột biến: sai một byte ⇒ client báo lỗi giải.
+**0.2 Khởi động.** Đọc hàm giải `config-enc-v2.json` trong mã (`T256/loadConfigAsync.js`); không giải tệp của bên thứ ba (mục 4).
+Liệt kê mọi khoá cấu hình client đọc (`loginURL`, `urlLoginVerifySession`, `paymentURLs`…), mỗi khoá kèm `file:dòng`.
+- Hiện vật (sau câu 8): một tệp cấu hình do ta tạo; client đọc đúng trong trình duyệt cô lập mạng (đọc lại từng khoá).
+- Đột biến: sai một byte ⇒ client báo lỗi.
 
 **0.3 Tài liệu cổng**: thư mục `docs/cong/hitclub/` và `docs/cong/go88/`, mỗi thư mục một `README.md` (khuôn: `README.md` §4).
 - Nội dung:
@@ -268,10 +329,11 @@ Hiện vật: mỗi cái một bảng giống/khác, dẫn `file:dòng` ở cả
 - Hiện vật: test trên PostgreSQL thật — tiến trình mang `PORTAL` khác dấu thì dừng, `COUNT(*)` các bảng không đổi.
 - Đột biến: bỏ chốt ⇒ test đỏ.
 
-**1.2 Stack theo cổng**: compose tham số hoá, `tools/vps.sh … --portal`, Caddy theo tên miền.
+**1.2 Stack theo cổng**: compose tham số hoá, `tools/vps.sh … --portal`, cửa trước theo tên miền (mục 3.5).
 - Hiện vật: dựng một stack thử cạnh stack Sunwin trên máy thử. Game-probe Sunwin vẫn PASS; `/health/version` của hai stack đúng
-  commit; đếm dòng database Sunwin trước và sau bằng nhau.
+  commit; đếm dòng database Sunwin trước và sau bằng nhau; RAM lúc rảnh của stack thử điền vào mục 3.5.
 - Đột biến: hai stack cùng tên dự án ⇒ kịch bản từ chối.
+- Lên VPS chỉ sau các chặn của mục 3.5, khi lead và chủ đã duyệt.
 
 **1.3 Phương ngữ chọn lúc khởi động**; Sunwin không đổi hành vi (chốt A/B ở mục 3.3).
 - Hiện vật:
@@ -326,13 +388,14 @@ Thứ tự đề xuất:
 | Client đời B không báo lỗi khi thiếu ô: `WSHandlerBase.onWsReciveMessage` không có `try/catch` (`_ke-thua/tai-lieu-cu/GO88-LIENG-GOI-GUI.md`, mục "Vì sao tệp này tồn tại") | thiếu một ô là treo bàn, không có dòng log nào | hợp đồng từng ô kèm `file:dòng`; e2e trên client thật |
 | Bốn không gian tên id — gid trên dây, mã kế toán, mã client, số ghế — từng va nhau ở hệ cũ (`GO88-MAUBINH-HOP-DONG.md` §0) | tiền vào nhầm game | bảng ánh xạ đặt một chỗ, có test (mục 3.2) |
 | Engine 2.4.15 khác 2.1.3 ở ba chỗ chưa sửa; ví dụ ô nhập chữ trên di động có thể bị ẩn khi gõ [BG: `05_DIEU_CON_MO.md` §2] | lỗi chỉ hiện khi chạy thật | kiểm trên trình duyệt di động ở Pha 2 |
-| Thêm hai stack trên cùng một máy | máy quá tải, ảnh hưởng Sunwin | đo trang Máy chủ trước khi quyết chỗ chạy (câu 1) |
+| Thêm hai stack trên cùng một máy | máy quá tải, ảnh hưởng Sunwin | chủ chọn chung VPS; chặn ở 1.2 theo số đo mục 3.5; mọi container mới có `mem_limit` |
+| Trình duyệt người chơi tải cấu hình từ kho GitHub của bên thứ ba (mục 4, việc 2) | client nói chuyện với máy chủ do bên thứ ba chọn | CSP chặn đường đó cho tới khi gỡ xong |
+| e2e cần bản build sạch, mà mọi bản build hiện có đều nhiễm `RB_INIT` | Pha 2 xong mã nhưng chưa chạy thật được | mã và test tích hợp đi trước; e2e chờ bản build sạch; kiểm ở `localhost` |
 | Nhầm "cổng Hitclub" (bản triển khai của ta) với "nguồn live HITCLUB" (nơi ta đọc Dealer) | sửa nhầm chỗ | chữ dùng theo `CLAUDE.md` §9 và `README.md` §1 |
 
 ## 7. Cần chủ dự án quyết
 
-1. **Chỗ chạy.** Chung VPS hiện tại (đang chạy Sunwin và casino) hay VPS mới cho Hitclub và Go88? Đề xuất: đọc trang Máy chủ trước;
-   thiếu RAM hoặc CPU thì dùng VPS mới.
+1. ~~**Chỗ chạy.**~~ **Đã quyết 2026-12-12: chung VPS hiện tại.** Điều kiện lên máy: mục 3.5.
 2. **Tên miền** cho hai cổng.
 3. **Phạm vi game của Pha 3.** Chỉ nhóm A, hay thêm nhóm B, C? Ba Cây vẫn để sau?
 4. **Live.** Hai câu:
@@ -342,15 +405,23 @@ Thứ tự đề xuất:
 5. **Repo client.** Đặt repo client của hai cổng ở đâu? (Sunwin: `Client/`, một repo git riêng.)
 6. **Giao diện.** Giữ nguyên giao diện và thương hiệu như bản gốc, chỉ sửa kỹ thuật; mỗi thay đổi người chơi thấy thì đề xuất riêng
    (`CLAUDE.md` §7) — đúng ý chủ không?
-7. **Nhịp làm.** Hitclub và Go88 cùng đi trong từng bước (đề xuất, vì hai client gần như một), hay xong Hitclub rồi mới tới Go88?
+7. ~~**Nhịp làm.**~~ **Đã quyết 2026-12-12: Hitclub và Go88 đi song song trong từng bước; backend trước** (mục 5, đầu Pha 0).
+8. **Cấu hình khởi động.** Hai cách:
+   - (a) Giữ định dạng mã hoá: ta tạo `config-enc-v2.json` của mình bằng thuật toán đọc trong mã client. Client gần như không đổi, nhưng
+     vẫn phải bỏ URL GitHub của bên thứ ba (mục 4, việc 2).
+   - (b) Sửa client đọc một cấu hình thường do ta phát. Dễ đọc và dễ đổi, nhưng phải vá client ở chỗ nạp cấu hình.
+9. **Dọn client.** Ai gỡ công tắc tự huỷ, cấu hình từ xa và theo dõi bên thứ ba (mục 4, việc 1–3), và lúc nào? Phải xong trước khi
+   chạy dưới tên miền khác `localhost`. Đội client hiện giữ nguyên "như bản gốc" theo quyết định của chủ dự án.
 
 ## 8. Nguồn
 
 - Client:
   - `H:\out\hitclub_PROJECT` — git, nhánh `cocos-2.4`;
-  - `H:\out\go88_moi_PROJECT` — git.
+  - `H:\out\go88_moi_PROJECT` — git, nhánh `cocos-2.4`.
 - Bàn giao đi kèm client Hitclub: `H:\out\hitclub_PROJECT\_TAI_LIEU\ban_giao\` (`00_DOC_TRUOC.md` … `05_DIEU_CON_MO.md`). Dùng nhãn
   ĐÃ KIỂM / SUY LUẬN / CHƯA KIỂM; tài liệu này chép lại thành [BG].
+- Trả lời của đội client ngày 2026-12-12 (phiên "HITCLUB + GO88"): HEAD hai kho — Hitclub `5cde3ad30`, Go88 `8b2a3558f`, cùng nhánh
+  `cocos-2.4` — và các điểm ghi ở mục 4.
 - Hợp đồng Go88 của hệ cũ: `_ke-thua/tai-lieu-cu/GO88-SAMLOC-HOP-DONG.md`, `GO88-LIENG-HOP-DONG.md`, `GO88-LIENG-GOI-GUI.md`,
   `GO88-MAUBINH-HOP-DONG.md`, `GO88-BACAY-HOP-DONG.md`, `PROTOCOL.md`.
 - Luật: `CLAUDE.md` §6, §7, §8, §9. Khái niệm cổng: [`README.md`](README.md). Relay: `../THIET-KE-NGUON-LIVE-CHUNG.md`.
