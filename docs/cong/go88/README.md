@@ -30,6 +30,7 @@ khác Go88: [`../hitclub/README.md`](../hitclub/README.md).
 | Tài Xỉu (100) trên socket mini | [`HOP-DONG-TAI-XIU.md`](HOP-DONG-TAI-XIU.md) |
 | Mini Poker (199), Kim Cương (202) trên socket mini | [`HOP-DONG-MINI-SLOT.md`](HOP-DONG-MINI-SLOT.md) |
 | Trên Dưới (206) trên socket mini | [`HOP-DONG-TREN-DUOI.md`](HOP-DONG-TREN-DUOI.md) |
+| Plan nối bốn game socket mini (Pha 3 đợt 1) | [`THIET-KE-SOCKET-MINI.md`](THIET-KE-SOCKET-MINI.md) |
 | Bảng gid: `enum GAME` (số) · `enum GAMEID` (chuỗi) | `assets/scripts/T642/MessageCardGameHandler.ts:80-125` · `:126-206` |
 
 Các socket của client: game bài (`WSCardGameHandle`), mini (`WSMiniGamesHandle`), game live (`WSLiveGamesHandle`), techplay

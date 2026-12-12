@@ -1,0 +1,171 @@
+# Thiết kế — bốn game socket mini đời B (Tài Xỉu, Mini Poker, Kim Cương, Trên Dưới): Pha 3 đợt 1
+
+Ngày: 2026-12-13 · Trạng thái: HIỆN HÀNH — thiết kế và plan nối bốn game socket mini của client đời B (Go88, Hitclub) vào lõi chung.
+
+Mục lục: 0 Tóm tắt · 1 Cần chủ chọn · 2 Phạm vi · 3 Thiết kế · 4 Các bước · 5 Rủi ro · 6 Nguồn
+
+## 0. Tóm tắt
+
+- Bốn game dùng nguyên lõi Sunwin: luật thuần, sổ cái và đường tiền, kho ván và phiên, quỹ hũ, admin, đối soát.
+  - Luật đã so ở `../SO-LUAT-NHOM-A.md`. Chỉ Kim Cương khác luật (máy `KimCuongAnyTwo`, đã viết).
+  - Đường tiền không đổi.
+- Phần mới là **dây đời B**, theo ba hợp đồng: [`HOP-DONG-TAI-XIU.md`](HOP-DONG-TAI-XIU.md), [`HOP-DONG-MINI-SLOT.md`](HOP-DONG-MINI-SLOT.md),
+  [`HOP-DONG-TREN-DUOI.md`](HOP-DONG-TREN-DUOI.md). Hitclub dùng chung ba hợp đồng.
+- Bốn việc chung cho cả đợt:
+  - đẩy số dư `317` trên socket card;
+  - bảng dây game do phương ngữ khai;
+  - ba tuyến REST: lịch sử cược, lịch sử nổ hũ, xếp hạng;
+  - hũ ở sảnh (`10000`).
+- Điều kiện trước:
+  - 1.3, phương ngữ: làn Phương ngữ đang làm;
+  - 2.1, REST đăng nhập và profile thật;
+  - 2.2, socket đời B.
+  Mã đợt 1 viết song song được và thử trên host test. Lên cổng sau 2.2.
+
+## 1. Cần chủ chọn
+
+Đề xuất của lead cổng in đậm. Trả lời "theo đề xuất" là đủ.
+
+1. **Trên Dưới: lời sửa khi phiên đã hết.**
+   - Lệnh lỗi thời được server trả bằng "trò chơi như hiện tại". Ví dụ: rớt mạng, máy đoán thay và thua, nối lại rồi bấm Trên.
+   - Phiên đã hết thì khung đó không có phiên. Client Sunwin tự về màn đầu. Client Go88 và Hitclub thì không: lá cứ quay, phải đóng rồi
+     mở lại cửa sổ (`HOP-DONG-TREN-DUOI.md` §4.2).
+   - Ba cách:
+     - (a) Server gửi khung "dừng, +0": client im 1,5 s rồi về đầu. Chỉ server đổi; thêm một cờ phân biệt lời chào với lời sửa.
+     - (b) Server gửi khung "từ chối bắt đầu" kèm chữ, ví dụ "Phiên đã kết thúc.": client hiện popup rồi về đầu ngay. Chỉ server đổi;
+       người chơi thấy thêm một popup.
+     - **(c) Vá client: nhận khung không có phiên thì về đầu, như Sunwin.**
+       - Server không đổi gì. Vá một dòng ở cả hai client, ghi vào nhật ký vá của cổng (`CLAUDE.md` §7) ở mục chờ gói, đi cùng lần
+         build client kế.
+       - Tới lúc đó, ca hiếm này vẫn phải đóng rồi mở lại cửa sổ.
+2. **Mini Poker, Kim Cương: tự quay khi đóng cửa sổ.** Đóng cửa sổ lúc đang tự quay thì client gửi lệnh "tự quay phía server" (1303) và
+   hiện "… sẽ tiếp tục tự quay!".
+   - **(A) Không làm.** Máy dừng khi đóng cửa sổ. Câu chữ của client giữ nguyên (giao diện gốc). Tiền không ảnh hưởng.
+   - (B) Làm. Server quay thay khi cửa sổ đóng. Đây là việc lớn: một vòng quay chạy ở server, có đường tiền, phải chốt điều kiện dừng
+     (mở lại cửa sổ, hết tiền, nổ hũ, mất kết nối…).
+3. **Kim Cương** — ba điểm (`../SO-LUAT-NHOM-A.md` §5, §7, §8):
+   - A1: cặp Tím hay cặp Đỏ tính khi nằm ở **hai ô bất kỳ của dòng** (đang dùng), hay chỉ khi hai ô kề nhau?
+   - A2: duyệt trọng số cuộn **Wild 1, Xu 1, Lam 8, Lục 18, Tím 21, Đỏ 51**? RTP 91,998%, cùng đích với máy Sunwin; nổ hũ 1 lần trên
+     10⁶ dòng.
+   - **Cấp một mã game chuẩn mới cho Kim Cương bản Hitclub.** Máy khác bản Sunwin, nhưng client vẫn gọi là 202. Chủ duyệt, lead đăng ký
+     số trong sổ mã.
+
+Đã chốt từ trước, không hỏi lại:
+- Tài Xỉu dùng hũ ảo, admin nổ (2026-12-12);
+- phế Tài Xỉu 1% (2026-12-12);
+- Kim Cương theo luật Hitclub (2026-12-12).
+
+## 2. Phạm vi
+
+- **Trong:**
+  - bốn game trên cả hai cổng;
+  - hũ ảo Tài Xỉu theo `../../THIET-KE-HU.md` Mô hình A bản 2;
+  - hũ Mini Poker, Kim Cương, Trên Dưới như Sunwin;
+  - ba tuyến REST, hũ ở sảnh;
+  - các cần gạt admin đã có cho bốn game: set kết quả, auto thua, chỉnh hũ.
+- **Ngoài:**
+  - Tài Xỉu MD5 (101): đợt sau, cần mã chuẩn và quỹ nhà cái;
+  - Đào Vàng (230): nhóm C. Va chạm lệnh 1500–1504 với Trên Dưới đã ghi ở `HOP-DONG-TREN-DUOI.md` §4.4;
+  - tự quay phía server, nếu chủ chọn (A) ở câu 2.
+
+## 3. Thiết kế
+
+### 3.1 Dây game theo phương ngữ
+
+- Phương ngữ được chọn một lần lúc dựng host (1.3). Đợt 1 thêm cho mỗi game một bảng dây do phương ngữ khai, thay chỗ đang ghi tĩnh
+  (ví dụ `SlotWires.All`). Nghiệp vụ không hỏi đang chạy cổng nào (`CLAUDE.md` §9).
+- **Kim Cương đời B:** máy `KimCuongAnyTwo` dưới mã chuẩn mới (câu 3).
+  - Dây đời B ánh xạ 202 ↔ mã chuẩn ở chiều vào, và ở mọi khung ra: 1300, 1302, 1304, `Js[].gid` của `10000`.
+  - Thiếu chiều vào thì host chạy máy Kim Cương của Sunwin: sai luật mà không báo gì (`HOP-DONG-MINI-SLOT.md` §1).
+- **Mini Poker** giữ 199: luật khớp.
+- **`sid` của 1302** = id lượt quay đã ghi sổ, chỉ có ở dây đời B. Kim Cương thiếu `sid` thì máy quay mãi.
+- Ba lệnh đời B ta chưa phục vụ vẫn bỏ im như hôm nay: 1301 (huỷ theo dõi hũ), 1303 (khi chủ chọn (A)), 10002.
+
+### 3.2 Số dư
+
+- Client đời B không hỏi số dư. Nó chỉ hiện khung `317` cuối cùng mà server đẩy trên socket card (`HOP-DONG-MINI-SLOT.md` §6,
+  `HOP-DONG-TAI-XIU.md` §5).
+- "Giao dịch nào thì đẩy số dư" là thuộc tính do phương ngữ khai:
+  - đời B đẩy cả lượt slot;
+  - Sunwin vẫn bỏ lượt slot (`LedgerBalancePublisher`), có test giữ điều này.
+- Đẩy sau COMMIT, qua outbox. Đường lỗi cũng đẩy số dư đọc lại (quy tắc 12, 19).
+
+### 3.3 Tài Xỉu
+
+- Dây theo `HOP-DONG-TAI-XIU.md`; các chỗ khác Sunwin ở mục 7 của hợp đồng đó.
+- Hũ ảo: `tJpV` luôn gửi; `iJp` và lịch sử `1013` có khi admin nổ.
+- Phế đặt bằng cấu hình cổng, `TaiXiu__RakeBasisPoints=100`.
+
+### 3.4 Trên Dưới
+
+- Thân khung giống Sunwin từng ô ⇒ dùng nguyên `TrenDuoiFrames`.
+- Hũ ở sảnh: gid 206 gửi ba mức 1K, 10K, 100K như Sunwin.
+- Lời sửa theo câu 1.
+
+### 3.5 REST
+
+- Ba tuyến mới, là lớp vỏ trên các kho đã có:
+  - lịch sử cược (`bet_history_url`): dạng `_source`, rẽ theo `game_id`;
+  - lịch sử nổ hũ (`jackpot_history_url`);
+  - xếp hạng (`dua_top_tx`).
+- URL do profile thật (2.1) phát.
+- Mặc định lead chọn (đổi được sau khi chủ thử):
+  - lịch sử: mỗi dòng là một lượt quay, hoặc một phiên Trên Dưới;
+  - `game_winlost` = tiền trả − tiền cược;
+  - xếp hạng: mỗi người một dòng, tổng thắng ròng trong ngày (giờ Việt Nam);
+  - không gửi `event` (giao diện "đua top").
+- Luật ở màn dọc mở FAQ từ xa (`popupFAQRemoteConfig`). Chưa đọc cách client mở FAQ: đọc ở bước 7. Tới lúc đó nút luật màn dọc báo lỗi
+  kết nối; màn ngang dùng ảnh trong client, chạy bình thường.
+
+### 3.6 Hành vi gốc giữ nguyên
+
+- Sau khi nối lại, client gửi lại lệnh quay mà không mang mã yêu cầu ⇒ có thể thành hai lượt. Cả hai lượt đều ghi sổ và có trong lịch
+  sử. Giữ như bản gốc, không gộp ở server.
+- Kim Cương nổ hũ chỉ hiện "+mX": client không có màn nổ hũ.
+
+## 4. Các bước
+
+Mỗi bước: việc → hiện vật kiểm được + phép đột biến chứng minh chốt kiểm kêu (`CLAUDE.md` §6).
+
+1. **Bảng dây theo phương ngữ, Kim Cương AnyTwo** — sau khi chủ trả lời câu 3.
+   - Migration trong dải của làn (V571–V579): mã chuẩn Kim Cương AnyTwo, công tắc game, quỹ hũ ba mức.
+   - Hiện vật: test host. Host Sunwin nhận 202 ⇒ máy Sunwin. Host đời B nhận 202 ⇒ máy AnyTwo, khung ra mang 202.
+   - Đột biến: bỏ ánh xạ chiều vào ⇒ đỏ; bỏ ánh xạ ở `Js[].gid` ⇒ đỏ.
+2. **Khung slot đời B**: `sid`; lỗi đi bằng 1302.
+   - Hiện vật: e2e JSON trên socket thật cho Mini Poker và Kim Cương; `sid` khớp dòng trong database.
+   - Đột biến: bỏ `sid` ⇒ đỏ.
+3. **Số dư `317`.**
+   - Hiện vật: test trên PostgreSQL thật. Sau một lượt quay, `317` tới socket card với `gold` bằng số dư trong database. Host Sunwin
+     không đẩy lượt slot.
+   - Đột biến: đẩy trước COMMIT ⇒ đỏ; host Sunwin đẩy lượt slot ⇒ đỏ.
+4. **Tài Xỉu đời B.**
+   - Hiện vật: e2e JSON (cược, đóng, lộ, trả); admin nổ hũ ảo ⇒ có `iJp` và `1013`; đối soát sạch.
+   - Đột biến: bỏ `tJpV` khỏi `1003` ⇒ đỏ.
+5. **Trên Dưới đời B.**
+   - Hiện vật: e2e (bắt đầu, đoán, dừng, hết giờ máy đoán thay) và ca lời sửa theo câu 1.
+   - Đột biến: tuỳ cách chủ chọn ở câu 1.
+6. **Hũ ở sảnh `10000`**, bốn game.
+   - Hiện vật: e2e. Sau `10001`, mỗi dòng mang gid của client.
+   - Đột biến: bỏ `gid` ở một dòng ⇒ đỏ.
+7. **Ba tuyến REST**, cộng FAQ màn dọc.
+   - Hiện vật: test tích hợp trên PostgreSQL thật: đúng từng tên ô, số khớp dòng trong database.
+   - Đột biến: đổi tên một ô ⇒ đỏ.
+8. **Lên hai cổng.**
+   - Deploy; game-probe PASS; cấu hình phế 1%.
+   - Chủ thử trên client thật của cả hai cổng.
+   - Đối soát sạch; cần gạt admin chạy (set kết quả, auto thua, chỉnh và nổ hũ).
+
+## 5. Rủi ro
+
+| Rủi ro | Hậu quả | Cách giữ |
+|---|---|---|
+| Client đời B không có `try/catch` khi đọc khung | thiếu một ô là treo, không báo lỗi | test từng tên ô theo hợp đồng; e2e trên client thật |
+| Bảng dây theo phương ngữ chạm seam chung | vỡ luật kiến trúc | chạy `Platform.Architecture.Tests` ở mỗi bước |
+| Chưa có 2.2 | e2e chỉ chạy được trên host test | lên cổng sau 2.2 |
+
+## 6. Nguồn
+
+- Hợp đồng: [`HOP-DONG-TAI-XIU.md`](HOP-DONG-TAI-XIU.md), [`HOP-DONG-MINI-SLOT.md`](HOP-DONG-MINI-SLOT.md),
+  [`HOP-DONG-TREN-DUOI.md`](HOP-DONG-TREN-DUOI.md).
+- Luật: [`../SO-LUAT-NHOM-A.md`](../SO-LUAT-NHOM-A.md). Hũ: [`../../THIET-KE-HU.md`](../../THIET-KE-HU.md).
+- Kế hoạch: [`../KE-HOACH-HITCLUB-GO88.md`](../KE-HOACH-HITCLUB-GO88.md), Pha 3.
