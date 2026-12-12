@@ -3,6 +3,53 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Lead: gộp và deploy V571 (Kim Cương AnyTwo 2202, đóng) lên production; gộp docs client cổng, sửa profile cửa cổng
+
+- **Gộp lên main** (đều ff, đã push):
+  - `a6047af7`: 11 commit docs client cổng (`docs/cong/{go88,hitclub}/VA-CLIENT.md`, README, HOP-DONG-DANG-NHAP). Lead thêm `1de72d99`:
+    `doc_refs` báo 2 con trỏ treo ở `go88/VA-CLIENT.md`, do tên tệp `.md` của repo client viết như đường dẫn của repo này. Lead đổi thành
+    "tài liệu bàn giao số 05/00 của repo client".
+  - Tag `client-go88-m1-platform` → `7eb1b40e` và `client-hitclub-m1-platform` → `4f57ea9a` đã push lên origin. platformCommit trong
+    build-info của hai bản build mốc 1 là hai commit trước rebase, nên phải tra được sau khi nhánh cũ mất.
+  - `1e34358d` (V571, thay `6adde99b`). Bản đầu đỏ 5/42 `LiveMigrationTests`: 6 danh sách migration ghi cứng thiếu `KimCuongAnyTwo`.
+    Làn sửa và gộp vào chính commit V571.
+  - `c168b0b9`: `deploy/portal/Caddyfile` thêm `popupFAQRemoteConfig: {}` vào profile tạm (mục cổng bên dưới). Sunwin không dùng tệp này.
+- **Test lúc gộp V571** (worktree tạm, pg-test 55433):
+  - build `Platform.slnx` 0 cảnh báo; Games.Slots 549/549; Architecture 85/85; Identity `SlotSectionAdminTests` 5/5;
+  - Ledger `LiveMigrationTests` và `KimCuongAnyTwoSchemaTests` 19/19 (bản đầu: 5 đỏ);
+  - GameHost: `SlotBotDriverTests`, `OngDoGatewayTests`, `LocMaNhuYGatewayTests` chạy riêng 12/12. Lượt `*Slots*` chạy song song trước đó
+    đỏ 3 bài vì `53300 too many connections for role "platform_app"` (giới hạn 180, V002:69) và vì cả máy hết cổng tạm (một lượt test
+    treo của phiên khác);
+  - 11 bài gateway slot/sảnh, gồm bài mới "lobby never told the jackpots of a game its wire does not serve": 16/16 (tính cả biến thể hai mã hoá).
+- 🔴 **Bài đỏ có sẵn từ trước, không do V571:** `SocketGatewayTests.Aviator_a_refund_is_told_to_its_bettors_with_the_table_and_the_balance_back`
+  đỏ cả trên main `1de72d99` khi chạy riêng: "No frame of cmd 1 among the next 64". Khung 202 và 100 đến; câu `AviatorMessages.Voided`
+  không đến. Chưa ai nhận; mã Aviator không đổi từ 05/12.
+- **Deploy** (chủ cho phép deploy đứng 13/12): `bash tools/vps.sh deploy --without-staging --without-ci` từ main sạch `1e34358d`. Trước đó
+  khoá deploy trống; cổng được dặn đứng yên. 21:38–21:43 UTC (04:38–04:43 VN).
+- **Hiện vật:**
+  - deploy exit 0. Migrator: "Pending migrations: 1 [20261212201000_KimCuongAnyTwo]", rồi "Schema is current: 280 migrations applied".
+  - game-probe "PASS platform: 61 game(s)", trong đó "game 2202 is closed: closed by migration V571".
+  - `/health/version` = `1e34358d`; api, worker, admin, gamehost-green đều chạy image `1e34358d`. Blue `a249b448` drain xong, dừng, giữ lại để đọc log.
+  - 0 dòng Error/Critical ở api, worker, admin, gamehost-green. Cảnh báo đều là loại quen thuộc: 7 "jackpot is ON — LAB ONLY"; ở worker
+    có live seed, một kết quả C5 327 chưa gắn được vào ván, ghi chú phiên cc30 666.
+  - DB, chỉ đọc:
+    - `game.game_switch` 61 dòng, 2202 `open = f`, `changed_by = migration V571`;
+    - `game.slot_pool` 2202 có ba mức 100/1.000/10.000, seed 5.000 × mức, đóng góp 100 bp;
+    - `game.slot_bots` cho 2202: 0 dòng (không bot nào quay).
+  - Đối soát 21:43:33 sạch: 41.586 tài khoản, 2.939.280 giao dịch, outbox 0. Số thấp hơn lần trước vì nén sổ đêm 13/12 (`compaction_run`
+    20, 21:32 UTC) đã xong ngay trước đó.
+  - Ván bài trên host mới (slot 2): 21:48 UTC đã kết thúc 5 trên 65 ván mở sau 21:41:30, 0 ván ở trạng thái lạ. 5 ván Tiến Lên đầu
+    tiên đều có `hold` = 100 × `stake`. Đối soát 21:48:12 sạch: 41.591 tài khoản, 2.939.729 giao dịch, outbox 0.
+- **Cạm bẫy:**
+  - game-probe gặp 4 lần `game-status exited 4` (Npgsql "Timeout during reading attempt") với game 1, 2, 4, 5, rồi tự thử lại và đạt.
+    Cùng lúc đó worker vừa khởi động chạy đối soát: 155 s, 224 phép kiểm, có câu tới 39 s (`CardRoundRowsAddUp`). Lần đọc của probe trùng
+    lúc DB nặng thì có thể hết thời gian. Đọc dòng PASS cuối, đừng dừng ở dòng exit 4.
+  - Chạy cả bộ GameHost `*Slots*` song song trên Windows thì vượt CONNECTION LIMIT 180 của `platform_app`. Đỏ kiểu `53300`, `503`
+    hay timeout lúc đó chưa nói gì về mã: chạy riêng lớp đó rồi mới kết luận.
+- **Tiếp theo:**
+  - Làn cổng deploy lại hitclub, go88 từ main `c168b0b9` (mang V571 và profile có `popupFAQRemoteConfig`).
+  - So luật A (Miền Nam `480afc32`, Sâm `a35b9a6d`) rebase lên main, gộp rồi deploy riêng.
+
 ## 2026-12-13 — Cổng Hitclub + Go88: profile tạm mang `popupFAQRemoteConfig: {}` (nhánh `portal/hitgo-stack`)
 
 - **Việc:**
