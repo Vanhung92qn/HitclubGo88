@@ -3,6 +3,52 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Cổng Hitclub + Go88, bước 1.3 (c): luật kiến trúc — ngoài tầng cổng/phương ngữ không mã nào gọi tên cổng (nhánh `portal/dialect`)
+
+- **Việc:** phần (c) của bước 1.3: một luật Architecture giữ CLAUDE.md §9 ("nghiệp vụ không rẽ nhánh theo tên cổng"). Biết cổng là gì và
+  client nói dây nào là việc của MỘT tầng, chọn một lần lúc dựng process; ngoài tầng đó mã không gọi tên cổng và không hỏi phương ngữ
+  là bản nào.
+- **Thiết kế** (`PortalNeutralityTests`, đọc toàn bộ `backend/src/**/*.cs` lúc chạy, bỏ `bin/` và `obj/`):
+  - Tầng cổng/phương ngữ:
+    - tệp: `Hosting/{Portal,PortalGuard,WireDialect,PlatformHostingExtensions}.cs`, `Persistence/PortalStamp.cs`,
+      `Platform.Migrator/Program.cs`;
+    - thư mục: `Platform.GameHost/Realtime/Dialects/`, `Platform.Api/Dialects/`.
+  - R1: ngoài tầng, không literal chuỗi nào BẰNG tên một cổng (`sunwin`, `hitclub`, `go88`, mọi kiểu hoa thường) hay khoá cấu hình chọn
+    cổng (`Platform:Portal`, `Platform__Portal`).
+    - Nguồn live trùng tên một cổng (§9: nhà cái ta đọc luồng Live, không phải bản triển khai) được liệt kê theo tệp + literal:
+      `SunwinLiveProvider.cs` "Sunwin", `Hit/HitLiveProvider.cs` "HITCLUB". Mục không còn khớp ⇒ đỏ.
+    - Có kiểm "đã thấy dữ liệu": hơn 1000 tệp; `Portal.cs` có "sunwin"; ít nhất 3 literal tên cổng trong tầng.
+  - R2: ngoài tầng, không mã nào gọi tên `Portal`, `WireDialect`, `WireDialects` hay MỌI lớp khai báo trong hai thư mục `Dialects` (danh
+    sách tự tìm; bài đòi thấy `SunwinSocketDialect`, `SimmsJsonSocketDialect`, `SocketDialects`, `RestDialects`, và ít nhất 6 tệp trong
+    tầng gọi tên chúng). Nghiệp vụ chỉ thấy `ISocketDialect`.
+  - Mọi tệp và thư mục tầng liệt kê phải tồn tại (đổi tên tệp ⇒ đỏ, không âm thầm nới luật).
+  - Bộ đọc mã: bỏ comment (comment được nhắc tên cổng), tách literal khỏi mã. Đọc được chuỗi thường, verbatim, raw, char, và chuỗi nội
+    suy: lỗ `{…}` là MÃ, chuỗi trong lỗ là literal riêng. Có bài riêng ghim hành vi này.
+  - Test không bị quét: test chọn cổng cho host nên gọi tên cổng là đúng.
+- **Luật KHÔNG bắt (giới hạn, ghi để không ai tin quá mức):**
+  - R1 so khớp CẢ literal: `"hit" + "club"`, `StartsWith("hit")`, tên đọc từ tệp hay DB đều lọt. Luật chặn rẽ nhánh thật thà, không chặn
+    người cố lách.
+  - R2 theo tên: `dialect.GetType().Name == "…"` chỉ bị bắt nếu chuỗi so là tên cổng (R1).
+- **Tệp chính:** `backend/tests/Platform.Architecture.Tests/PortalNeutralityTests.cs` (mới, 4 bài). `docs/THUAT-NGU.md` +1 dòng. Không
+  đổi mã `src`.
+- **Kiểm:**
+  - `Platform.Architecture.Tests` (build `--no-incremental` sau đột biến): 89/89 (85 cũ + 4 mới); build 0 cảnh báo, 0 lỗi.
+  - Đột biến, 8/8 đỏ rồi khôi phục bằng ghi tệp mới:
+    - M1 `Environment.GetEnvironmentVariable("Platform__Portal") == "hitclub"` trong `TaiXiuCommands.cs` ⇒ R1 đỏ, chỉ ra cả hai literal;
+    - M1b `string.Equals(portal, "Go88", OrdinalIgnoreCase)` ⇒ R1 đỏ;
+    - M2 `ZoneCommands` nhận `Platform.Infrastructure.Hosting.Portal` ⇒ R2 đỏ;
+    - M3 `dialect is Dialects.SimmsJsonSocketDialect` trong `ZoneCommands` ⇒ R2 đỏ;
+    - M5 `$"{(on ? "hitclub" : "")}"` ⇒ R1 đỏ; M6 `$"wire {nameof(Dialects.SimmsJsonSocketDialect)}"` ⇒ R2 đỏ;
+    - M4b thêm một nguồn live ma vào danh sách ⇒ đỏ ở kiểm "không còn khớp";
+    - M7 tắt việc đọc lỗ nội suy ⇒ bài bộ đọc mã đỏ (literal đầu đọc ra `"(on ? "` thay cho `"hitclub"`).
+- **Cạm bẫy:**
+  - Bản đầu của bộ đọc mã coi cả chuỗi nội suy là một literal, nên chuỗi lồng trong lỗ bị đọc ngược (`backend/src` có 228 chỗ
+    `$"{(x ? "a" : "b")}"`): tên cổng giấu trong lỗ lọt R1, `nameof(…)` trong lỗ lọt R2. Đột biến M1–M4 vẫn đỏ nên không lộ; soát lại
+    mới thấy. Sửa xong, M5/M6/M7 chứng minh.
+  - Đột biến M4 đầu tiên (đổi đường tệp của một mục) đỏ ở R1 trước khi tới kiểm "không còn khớp" ⇒ không chứng minh kiểm đó. Làm lại
+    (M4b) bằng một mục ma thêm vào, giữ mục thật.
+  - Đường tệp so bằng `/` (`RepositoryLayout.Relative`), so phân biệt hoa thường như Linux.
+
 ## 2026-12-13 — Cổng Hitclub + Go88, bước 1.3 (b): chọn phương ngữ theo cổng; dây đời B (nhánh `portal/dialect`)
 
 - **Việc:** phần (b) của bước 1.3. Host và Api chọn phương ngữ MỘT lần lúc dựng DI, từ `Platform:Portal` (`WireDialects.From`): `sunwin`
