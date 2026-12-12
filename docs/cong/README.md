@@ -21,7 +21,7 @@ Chủ dự án chốt 2026-12-12: **chung mã nguồn, chạy riêng từng cổ
 |---|---|---|---|
 | Sunwin | `Client/` — repo git riêng | A | Cổng đầu tiên, production. Tài liệu: [`sunwin/README.md`](sunwin/README.md) |
 | Hitclub | `H:\out\hitclub_PROJECT` | B | Giai đoạn 1, cùng Go88 — kế hoạch: [`KE-HOACH-HITCLUB-GO88.md`](KE-HOACH-HITCLUB-GO88.md) |
-| Go88 | `H:\out\go88_moi_PROJECT` | B | Giai đoạn 1, cùng Hitclub — cùng kế hoạch |
+| Go88 | `H:\out\go88_moi_PROJECT` | B | Giai đoạn 1, cùng Hitclub — cùng kế hoạch. Hợp đồng dây đời B (Hitclub dùng chung): [`go88/HOP-DONG-TAI-XIU.md`](go88/HOP-DONG-TAI-XIU.md) |
 | 789Club | `H:\out\club789_PROJECT` | A (gần Sunwin) | Sau |
 | Rikvip · Haywin | `H:\out\rikvip_PROJECT` · `H:\out\haywin_PROJECT` | B (cùng một nhà, khác giao diện) | Sau |
 | iWin | `H:\out\iwin_PROJECT` | B | Sau |
