@@ -6,6 +6,7 @@ using Platform.Core.Time;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Lobby;
 using Platform.Ledger.Tests.Infrastructure;
+using Platform.GameHost.Realtime.Dialects;
 
 namespace Platform.GameHost.Tests;
 
@@ -32,7 +33,7 @@ public sealed class LobbyTickerPumpTests(PostgresFixture fixture)
         await LineAsync(db, "Câu đang tắt", position: 2, enabled: false);
         await LineAsync(db, "Trải nghiệm và xem trực tiếp bóng đá tại DOMAIN.COM", position: 3);
 
-        var board = new TickerBoard();
+        var board = new TickerBoard(SunwinSocketDialect.Instance);
         var pump = Pump(db, board, Domain);
 
         Assert.Empty(board.Lines);
@@ -53,7 +54,7 @@ public sealed class LobbyTickerPumpTests(PostgresFixture fixture)
             await LineAsync(db, $"Thông báo {i}", position: i);
         }
 
-        var board = new TickerBoard();
+        var board = new TickerBoard(SunwinSocketDialect.Instance);
         var pump = Pump(db, board, Domain);
         Assert.True(await pump.TickAsync(Ct));
         Assert.Equal(8, board.Lines.Count);
@@ -74,7 +75,7 @@ public sealed class LobbyTickerPumpTests(PostgresFixture fixture)
         await LineAsync(db, "Chào mừng đến với sảnh!", position: 1);
         await LineAsync(db, "Xu ảo tại DOMAIN.COM", position: 2);
 
-        var board = new TickerBoard();
+        var board = new TickerBoard(SunwinSocketDialect.Instance);
         Assert.True(await Pump(db, board, domain: null).TickAsync(Ct));
         Assert.Equal(["Chào mừng đến với sảnh!"], board.Lines);
     }
@@ -91,7 +92,7 @@ public sealed class LobbyTickerPumpTests(PostgresFixture fixture)
         await WindowAsync(db, game: 5, "30 minutes", "1 hour", cancelled: true);
         await WindowAsync(db, game: 7, "-2 hours", "-1 hour");                // over
 
-        var board = new TickerBoard();
+        var board = new TickerBoard(SunwinSocketDialect.Instance);
         var pump = Pump(db, board, Domain);
         Assert.True(await pump.TickAsync(Ct));
         Assert.Equal(3, board.Lines.Count);

@@ -8,6 +8,7 @@ using Platform.Core.Cluster;
 using Platform.Core.Ledger;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Lobby;
+using Platform.GameHost.Realtime.Dialects;
 
 namespace Platform.GameHost.Tests;
 
@@ -242,7 +243,7 @@ public sealed class LobbyPushTests
         var database = new DatabaseWork(ledger, clock, new DatabaseGate(metrics, clock));
         return new LobbyPush(
             directory,
-            new TickerBoard(),
+            new TickerBoard(SunwinSocketDialect.Instance),
             database,
             badges ?? new NoLobbyBadges(),
             badgeAsks ?? new BadgeQueue(metrics, clock, NullLogger<BadgeQueue>.Instance),

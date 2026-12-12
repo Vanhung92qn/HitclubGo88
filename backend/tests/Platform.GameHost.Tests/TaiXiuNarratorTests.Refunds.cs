@@ -5,6 +5,7 @@ using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.TaiXiu;
 using static Platform.GameHost.Realtime.SocketConnection;
+using Platform.GameHost.Realtime.Dialects;
 
 namespace Platform.GameHost.Tests;
 
@@ -200,13 +201,13 @@ public sealed partial class TaiXiuNarratorTests
         var command = new TaiXiuSubscribeCommand(harness.Narrator);
 
         // A socket that takes nothing more: the answer, with the notice in it, does not fit.
-        var full = new SocketConnection(null!, TimeProvider.System, NullLogger.Instance, RealtimeMetrics.Unread);
+        var full = new SocketConnection(null!, TimeProvider.System, NullLogger.Instance, RealtimeMetrics.Unread, SunwinSocketDialect.Instance);
         Assert.Null(full.Enqueue(new Outgoing[SendQueueCapacity]));
         Assert.Equal(Closing.TooSlow, await command.HandleAsync(Subscription(new RecordingZone(WebSocketMessageType.Binary), playerId: 7, full), Ct));
         Assert.Equal(2, (await AskedAsync(harness, 7)).Length);
 
         // One that takes it: owed no longer.
-        var taking = new SocketConnection(null!, TimeProvider.System, NullLogger.Instance, RealtimeMetrics.Unread);
+        var taking = new SocketConnection(null!, TimeProvider.System, NullLogger.Instance, RealtimeMetrics.Unread, SunwinSocketDialect.Instance);
         Assert.Null(await command.HandleAsync(Subscription(new RecordingZone(WebSocketMessageType.Binary), playerId: 7, taking), Ct));
         Assert.Single(await AskedAsync(harness, 7));
         // The round's other bettor still is.

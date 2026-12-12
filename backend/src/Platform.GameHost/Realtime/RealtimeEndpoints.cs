@@ -1,12 +1,11 @@
-using System.Collections.Frozen;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using Platform.Core.Identity;
-using Platform.GameHost.Games.Slots;
-using Platform.GameHost.Games.TrenDuoi;
 using Platform.GameHost.Games.Dual;
 using Platform.GameHost.Games.House;
+using Platform.GameHost.Games.Slots;
 using Platform.GameHost.Games.TaiXiu;
+using Platform.GameHost.Realtime.Dialects;
 using Platform.Infrastructure.Hosting;
 using Platform.Infrastructure.Lobby;
 using Platform.Infrastructure.Persistence;
@@ -15,30 +14,6 @@ namespace Platform.GameHost.Realtime;
 
 internal static partial class RealtimeEndpoints
 {
-    /// <summary>
-    /// The sockets this phase serves, among those get-bid hands out (ClientConfigEndpoints.BuildGetBid): the lobby and
-    /// the minigame socket, binary and JSON, and the Dual socket (docs/HOP-DONG-DUAL.md) — one path: get-bid has one URL for
-    /// it, and every frame's codec is its own (C11) — and the Sunwin live pages' two (docs/THIET-KE-LIVE.md §6.1), served as the Dual
-    /// socket is. The others open only inside games, which come with their own phases.
-    /// </summary>
-    private static readonly FrozenSet<string> Served =
-        new[] { "cardgame", "cardgame-json", "minigame", "minigame-json", "dual", "tx-live", "xd-live" }.ToFrozenSet(StringComparer.Ordinal);
-
-    /// <summary>
-    /// The paths of the table servers, binary and JSON, with the slot each names (docs/THIET-KE-P6.md §4.4): get-bid hands
-    /// them out as <c>servers[]</c>, and a page opens the one of the slot that holds its table. A host that holds card
-    /// tables takes all four — its own slot's and the other's: what a socket is met with there is its session's to decide,
-    /// at the table host's door (<see cref="Tables.ITableDoor"/>), at each LogIn of its card-game zone. A host that holds no
-    /// table serves none of them, as before the tables came.
-    /// </summary>
-    private static readonly FrozenDictionary<string, int> TableServerPaths = new Dictionary<string, int>
-    {
-        ["cardgame-s1"] = 1,
-        ["cardgame-s1-json"] = 1,
-        ["cardgame-s2"] = 2,
-        ["cardgame-s2-json"] = 2,
-    }.ToFrozenDictionary(StringComparer.Ordinal);
-
     /// <summary>Sends a WebSocket ping this often, and drops a client whose pong does not come back in as long.</summary>
     public static readonly TimeSpan KeepAlive = TimeSpan.FromSeconds(20);
 
@@ -75,32 +50,15 @@ internal static partial class RealtimeEndpoints
             .AddSingleton(options)
             .AddSingleton<SocketRegistry>()
             .AddSingleton<SocketCapacity>()
-            // What every socket of the host shares: one database door, one table of zone requests, one set of meters, one
-            // directory of the lobbies and one ticker board.
+            // What every socket of the host shares: one wire (its dialect, with the table of zone requests and the paths of house
+            // rooms reachable on it), one database door, one set of meters, one directory of the lobbies and one ticker board.
+            .AddSocketDialect()
             .AddSingleton<RealtimeMetrics>()
             .AddSingleton<DatabaseGate>()
             .AddSingleton<DatabaseWork>()
             // The balances the lobbies ask for together, read together; it reads through the drain, to the host's end.
             .AddSingleton<BalanceReader>()
             .AddHostedService(provider => provider.GetRequiredService<BalanceReader>())
-            .AddSingleton(provider => ZoneCommands.ForHost(
-                provider.GetRequiredService<BalanceReader>(),
-                provider.GetRequiredService<RealtimeMetrics>(),
-                provider.GetRequiredService<TimeProvider>(),
-                provider.GetRequiredService<TaiXiuCommands>(),
-                provider.GetRequiredService<DualGateway>(),
-                provider.GetService<LobbyTables>(),
-                provider.GetRequiredService<HouseRooms>(),
-                provider.GetRequiredService<SlotCommands>(),
-                provider.GetService<TrenDuoiCommands>()))
-            // The paths of house rooms only (docs/HOP-DONG-PHONG-NHA.md §4), each with its own zone requests: never one of the
-            // host's other paths.
-            .AddSingleton(provider => HouseSocketPaths.From(
-                provider.GetRequiredService<HouseRooms>(),
-                provider.GetRequiredService<BalanceReader>(),
-                provider.GetRequiredService<RealtimeMetrics>(),
-                provider.GetRequiredService<TimeProvider>(),
-                Served.Union(TableServerPaths.Keys).ToFrozenSet(StringComparer.Ordinal)))
             .AddSingleton(_ => RetryJitter.Random())
             .AddSingleton<LobbyDirectory>()
             .AddSingleton<TickerBoard>()
@@ -116,7 +74,6 @@ internal static partial class RealtimeEndpoints
             .AddSingleton<ILobbyBadges, LobbyBadges>()
             .AddSingleton<BadgeQueue>()
             .AddSingleton<PlayerBudgets>()
-            .AddSingleton<SocketServices>()
             .AddSingleton<AdmissionLog>()
             // SIGTERM drains (docs/THIET-KE-P4.md §4.7.1). Services stop together: Kestrel stops listening at the start of the
             // drain, not after the other services, and the host gives the connections 75 s to end — below Compose's
@@ -201,9 +158,10 @@ internal static partial class RealtimeEndpoints
         ILoggerFactory loggers)
     {
         var metrics = services.Metrics;
-        int? slot = services.Rooms is not null && TableServerPaths.TryGetValue(endpoint, out var named) ? named : null;
+        var dialect = services.Dialect;
+        var slot = services.Rooms is not null ? dialect.SlotOf(endpoint) : null;
         var housePath = services.HousePaths.Of(endpoint);
-        if (slot is null && housePath is null && !Served.Contains(endpoint))
+        if (slot is null && housePath is null && !dialect.Serves(endpoint))
         {
             metrics.Admission(AdmissionOutcome.NotServed);
             http.Response.StatusCode = StatusCodes.Status404NotFound;
@@ -240,10 +198,10 @@ internal static partial class RealtimeEndpoints
             return;
         }
 
-        // Admission: ?token= (the wsToken, GameNetworkHandler.ts:28-30) must name a login, live or ended (§4.5.6): the
-        // LogIn of an ended one says why, where a 401 told the client nothing (C10). It is a handle, not a
-        // credential — the LogIn frame's signature proves who is there — so this only turns away sockets of no login.
-        var handle = http.Request.Query["token"].ToString();
+        // Admission: the handle the dialect reads (Sunwin: ?token=, the wsToken) must name a login, live or ended (§4.5.6): the
+        // LogIn of an ended one says why, where a 401 told the client nothing (C10). It is a handle, not a credential — the
+        // LogIn frame's credential proves who is there — so this only turns away sockets of no login. Never logged.
+        var handle = dialect.HandleOf(http.Request);
         bool known;
         using (var budget = new CancellationTokenSource(AdmissionBudget, time))
         using (var bounded = CancellationTokenSource.CreateLinkedTokenSource(http.RequestAborted, budget.Token))
@@ -305,7 +263,7 @@ internal static partial class RealtimeEndpoints
         }
 
         using var socket = await http.WebSockets.AcceptWebSocketAsync(
-            new WebSocketAcceptContext { KeepAliveInterval = KeepAlive, KeepAliveTimeout = KeepAlive });
+            new WebSocketAcceptContext { SubProtocol = dialect.SubProtocolOf(http.Request), KeepAliveInterval = KeepAlive, KeepAliveTimeout = KeepAlive });
         metrics.Admission(AdmissionOutcome.Accepted);
         metrics.SocketOpened(endpoint);
         try

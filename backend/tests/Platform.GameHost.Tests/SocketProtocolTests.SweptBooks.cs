@@ -6,6 +6,7 @@ using Platform.GameHost.Games.Live.C5;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.BanCa;
 using Platform.Protocol.BanCa;
+using Platform.GameHost.Realtime.Dialects;
 
 namespace Platform.GameHost.Tests;
 
@@ -58,7 +59,7 @@ public sealed partial class SocketProtocolTests
         var sweep = ActivatorUtilities.CreateInstance<LoginSweep>(host.Services, (IEnumerable<ISweptSocketBook>)[new FaultingBook(), banca]);
         using var stream = new MemoryStream();
         using var bare = System.Net.WebSockets.WebSocket.CreateFromStream(stream, new System.Net.WebSockets.WebSocketCreationOptions());
-        var session = new SocketSession(bare, host.Identity, host.Ledger, registry, host.Clock, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+        var session = new SocketSession(bare, host.Identity, host.Ledger, registry, host.Clock, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, SunwinSocketDialect.Instance);
         using var registration = registry.Register(700, session);
         var atSea = new BookSocket(PlayerId: 1, LoginId: 701);
         using var joined = banca.Join(atSea);

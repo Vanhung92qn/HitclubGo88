@@ -3,6 +3,69 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Cổng Hitclub + Go88, bước 1.3 (a): dây Sunwin vào sau một interface — refactor thuần (nhánh `portal/dialect`)
+
+- **Việc:** phần (a) của bước 1.3 `docs/cong/KE-HOACH-HITCLUB-GO88.md`. Mục tiêu: một host nói được dây của hai đời client (Sunwin:
+  MessagePack + JSON; Hitclub/Go88: chỉ JSON), chọn một lần lúc khởi động. Lead cổng và lead chung duyệt phương án **A, một GameHost** (§3.3).
+  Bước này chỉ dời dây Sunwin vào sau interface; mọi host vẫn nói dây Sunwin vô điều kiện. Hành vi Sunwin không đổi một byte. Chọn
+  phương ngữ theo cổng và dây đời B vào commit (b).
+  - Không chọn theo cổng ngay ở (a): host `hitclub` sẽ chết ở DI trước `PortalGuard`, làm đỏ `PortalGuardHostTests`. Lead cổng duyệt cách chia.
+- **Thiết kế:**
+  - `ISocketDialect` (`Realtime/Dialects/`) gom mọi điểm dây của phiên socket:
+    - đường dẫn và slot; lấy handle (Sunwin: `?token=`), subprotocol;
+    - codec được nhận, lối nhanh của ping, đọc đầu khung, pong;
+    - bí danh zone (XGame, Livestream → Dual), zone được phục vụ, lấy credential (`signature`);
+    - khung trả LogIn thành công / từ chối / đã đăng nhập (user info, 104, thông báo), LogOut, đá;
+    - đẩy 310 và 104 (`null` = dây không có khung này ⇒ `PushOutcome.Unspoken`).
+  - `SunwinSocketDialect` mang nguyên văn mã cũ:
+    - bảng đường dẫn và slot cũ của `RealtimeEndpoints`;
+    - `LogOutReasonOf` (từ `SocketSession`) và khung thông báo (từ `SocketSession.Rooms`).
+  - `SocketSession`, `SocketConnection`, `TickerBoard` không còn gọi thẳng `ServerFrames`/`Heartbeat` cho các khung trên; zone của phiên là hằng nội bộ.
+  - `SocketDialects.AddSocketDialect()` đăng ký dialect cùng bảng lệnh zone và socket nhà cái của Sunwin. `RestDialects.AddRestDialect()` /
+    `MapRestDialect()` gom năm nhóm REST của client Sunwin, đúng thứ tự cũ.
+  - `WireDialect` (`Sunwin`, `SimmsJson`) và `WireDialects.Of(Portal)`: bảng cổng → phương ngữ. Cổng lạ thì từ chối khởi động. (b) mới dùng.
+- **Tệp chính:** `backend/src/Platform.GameHost/Realtime/Dialects/{ISocketDialect,SunwinSocketDialect,SocketDialects}.cs`,
+  `Realtime/{SocketSession,SocketConnection,SocketServices,TickerBoard,RealtimeEndpoints,RealtimeMetrics}.cs`,
+  `backend/src/Platform.Api/Dialects/RestDialects.cs`, `Platform.Api/Program.cs`, `Platform.Infrastructure/Hosting/WireDialect.cs`.
+  - Test: `SocketProtocolTests.Dialect.cs` (+20 bài, cả hai codec), `WireDialectTests` (+5); các test dựng phiên/kết nối bằng tay truyền
+    `SunwinSocketDialect.Instance`.
+  - `docs/THUAT-NGU.md` +1 dòng.
+- **Kiểm:**
+  - `dotnet build Platform.slnx --no-incremental`: 0 cảnh báo, 0 lỗi. `Platform.Architecture.Tests` 85/85, `Platform.Api.Tests` 94/94,
+    `WireDialectTests` 5/5, bài mới của `SocketProtocolTests.Dialect.cs` 20/20.
+  - Tám lớp socket (`SocketGateway`, `SocketProtocol`, `SocketClose`, `TickerBoard`, `LobbyTickerPump`, `LobbyPush`, `BalanceReader`,
+    `PortalGuardHost`) trên PostgreSQL 18 riêng (`max_connections` 400, tmpfs, như `deploy/compose.test.yml`): 412/412 xanh. Một bài treo
+    lúc tắt host nên lượt bị `--timeout` cắt (xem Cạm bẫy).
+  - Không chạy lại trọn bộ GameHost.Tests (luật chi phí test: người dẫn chạy trên cây đã gộp). Lượt trọn bộ đã thử không dùng được, xem Cạm bẫy.
+  - Đột biến trên `SunwinSocketDialect`, 8/8 đỏ rồi khôi phục (ghi tệp mới, build `--no-incremental` trước lượt xanh):
+    - pong đọc id ở chỉ số 3 ⇒ ping của trang live đỏ (2/2);
+    - bỏ khung 104 khỏi lời đáp đăng nhập sảnh ⇒ bài đá đỏ (14/14);
+    - `Maintenance` ⇒ lý do 1 ⇒ live từ chối + đá đỏ (3);
+    - đá phiên minigame có khung ⇒ đỏ (8/14);
+    - đẩy 104 trả `null` ⇒ bài ticker đỏ (3/3);
+    - đẩy 310 trả `null` ⇒ bài chuyển tiền qua outbox đỏ (1/1, DB);
+    - bỏ bí danh XGame ⇒ Aviator đỏ (2/2, DB);
+    - `ServesZone` luôn đúng ⇒ bài zone lạ đỏ (2/2).
+  - Seam đông cứng (`TableStoreContract.cs`, `TableGame.cs`, `RoomGateway.cs`): không chạm.
+- **Cạm bẫy:**
+  - 🔴 **Host test treo lúc tắt — lỗi CÓ SẴN trên main**: `GameHostOverDatabase.DisposeAsync → Host.StopAsync → SocketDrain.StopAsync →
+    <driver>.DrainAsync → HandOver… → Task.Delay(_time)` chờ trên đồng hồ giả mà không ai vặn. Driver nào kẹt là tuỳ pha của ván lúc tắt.
+    - Nhánh: dump bắt `SocketGatewayTests.A_rebet_is_taken_whole_then_shown_in_the_history_and_the_side_requests_are_answered`
+      (`XengDriver.HandOverOrEndAsync`).
+    - main `4712bf44` chạy cùng tám lớp (worktree tách riêng): dump bắt
+      `SocketGatewayTests.Roulette_C5_guests_bet_on_the_page_and_tip_the_dealer_shown_only_never_a_row_nor_the_ledger`
+      (`LoDeClassicDriver.HandOverAsync`), cùng 3 bài đỏ chập chờn khác (`An_opening_whose_admission_query_fails_…(ws_slow)`,
+      `With_the_rong_ho_jackpot_on_the_table_…(json: True)`, `An_ask_of_a_round_no_wallet_bet_in_pops_…`).
+    - Các bài đỏ khác nhau giữa các lượt; chạy riêng thì xanh (3/3 trên nhánh). Không sửa ở đây: chạm `SocketDrain` và các driver, đã
+      báo lead cổng chuyển lead.
+    - Tìm bài treo: không có gói hang-dump; `dotnet-dump collect` + `analyze -c "dumpasync --tasks"`, lọc khung
+      `Platform.GameHost.Tests.*+<…>d__N` ⇒ ra đúng một bài.
+  - **DB test tự dựng phải theo `deploy/compose.test.yml`** (`max_connections` 400): container mặc định 100 làm lượt trọn bộ GameHost.Tests đỏ
+    311 bài vì môi trường (157 lỗi `53300 remaining connection slots…`, 97 lỗi "Only one usage of each socket address", tức hết cổng tạm
+    của Windows, ảnh hưởng cả các phiên khác trên máy). Lượt đó cũng treo ở
+    `TableHostOnPostgresTests.A_colour_switch_…`, bài đã đỏ sẵn trên main `7c60245f`.
+  - Git Bash đổi `--tmpfs /var/lib/postgresql` thành đường dẫn Windows: dùng `MSYS_NO_PATHCONV=1`.
+
 ## 2026-12-13 — Aviator bước 2b: luật bản Classic (đời B), đường cong của client (nhánh `portal/rules-a`)
 
 - **Việc:** bước 2b của plan Aviator bước 2, lead cổng duyệt. Chỉ luật, chưa nối dây. Mã chuẩn 2506 ở bảng `docs/cong/README.md` §5;

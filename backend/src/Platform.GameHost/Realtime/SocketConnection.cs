@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Net.WebSockets;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
+using Platform.GameHost.Realtime.Dialects;
 using Platform.Protocol;
 using Log = Platform.GameHost.Realtime.SocketLog;
 
@@ -33,9 +34,10 @@ internal interface ISocketProtocol
 /// The transport of one client WebSocket: the READ loop decodes and checks every frame and answers pings itself — a pong
 /// never waits behind the database, so a slow database can no longer make the client reconnect (its ping timeout is 5 s,
 /// GNRH:62-75); the WRITE loop is the only one sending; a close sends the replies already queued first, and cuts off a
-/// client that has not answered it within a grace of the decision. Client sources: see <see cref="SocketSession"/>.
+/// client that has not answered it within a grace of the decision. The envelope, its codecs and the ping are the socket's
+/// dialect's (<see cref="ISocketDialect"/>). Client sources: see <see cref="SocketSession"/>.
 /// </summary>
-internal sealed class SocketConnection(WebSocket socket, TimeProvider time, ILogger logger, RealtimeMetrics metrics)
+internal sealed class SocketConnection(WebSocket socket, TimeProvider time, ILogger logger, RealtimeMetrics metrics, ISocketDialect dialect)
 {
     /// <summary>
     /// The largest frame accepted. The client's largest (LogIn) is a few hundred bytes; at 8 KB a frame costs little to
@@ -61,9 +63,6 @@ internal sealed class SocketConnection(WebSocket socket, TimeProvider time, ILog
 
     /// <summary>Replies waiting for a slow client. Full means it stopped reading: it is disconnected, nothing else waits.</summary>
     internal const int SendQueueCapacity = 256;
-
-    // Request type of a ping (Define.ts:1147-1153).
-    private const long PingRequest = Heartbeat.PingType;
 
     private readonly Channel<Outgoing> _outbox = Channel.CreateBounded<Outgoing>(
         new BoundedChannelOptions(SendQueueCapacity) { SingleReader = true, SingleWriter = false, FullMode = BoundedChannelFullMode.Wait });
@@ -317,15 +316,22 @@ internal sealed class SocketConnection(WebSocket socket, TimeProvider time, ILog
             return Closing.TooManyFrames;
         }
 
+        // A frame type the wire never sends (a binary frame where the client writes only text) did not come from the client.
+        if (!dialect.Accepts(codec))
+        {
+            Log.NotAFrame(logger);
+            return Closing.Malformed;
+        }
+
         // The client's ping in the exact shape it sends, read and answered without a node tree: nearly all the traffic of
         // a socket at rest, and through the tree the garbage that set the host's collections (Heartbeat). Any other shape
         // is decoded below like every frame — a ping among them is answered there.
         var binary = codec == WebSocketMessageType.Binary;
-        if (Heartbeat.TryReadPing(bytes, binary, out var pingId))
+        if (dialect.TryAnswerPing(bytes, binary, out var answer))
         {
             Volatile.Write(ref _lastPingAt, readAt);
-            metrics.FrameReceived(PingRequest);
-            return Enqueue([new Outgoing(Heartbeat.Pong(pingId, binary), codec, Heartbeat.PongType, readAt)]);
+            metrics.FrameReceived(dialect.PingType);
+            return Enqueue([new Outgoing(answer, codec, Heartbeat.PongType, readAt)]);
         }
 
         JsonNode? frame;
@@ -339,20 +345,19 @@ internal sealed class SocketConnection(WebSocket socket, TimeProvider time, ILog
             return Closing.Malformed;
         }
 
-        // Every frame the client sends is [type, zone, …] (Define.ts:1147-1153): anything else did not come from it.
-        if (frame is not JsonArray items || items.Count < 2 || !FrameValues.TryInteger(items[0], out var type) || !FrameValues.TryText(items[1], out var zone))
+        // Every frame the client sends is [type, zone, …] as its dialect writes it: anything else did not come from it.
+        if (frame is not JsonArray items || !dialect.TryReadHead(items, out var type, out var zone))
         {
             Log.NotAFrame(logger);
             return Closing.Malformed;
         }
 
         metrics.FrameReceived(type);
-        if (type == PingRequest)
+        if (type == dialect.PingType)
         {
-            // [7, "Simms", n, 0] on BOTH sockets — the minigame socket pings with zone "Simms" too (MGNH:103-114).
             // Answered logged in or not, and never behind database work: unanswered for 5 s, the client reconnects.
             Volatile.Write(ref _lastPingAt, readAt);
-            var pong = Encode(codec, ServerFrames.Pong(items.Count > 2 && FrameValues.TryInteger(items[2], out var id) ? id : 0));
+            var pong = Encode(codec, dialect.PongTo(items));
             return Enqueue([pong[0] with { ReadAt = readAt }]);
         }
 

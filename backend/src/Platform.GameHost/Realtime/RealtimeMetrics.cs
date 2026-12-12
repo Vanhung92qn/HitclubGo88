@@ -309,6 +309,9 @@ internal static class PushOutcome
     /// "too slow"), or the socket was closing.
     /// </summary>
     public const string Dropped = "dropped";
+
+    /// <summary>The host's wire has no such push yet (<see cref="Dialects.ISocketDialect"/>): nothing sent.</summary>
+    public const string Unspoken = "unspoken";
 }
 
 /// <summary>How a LogIn ended: the result tag of realtime.login.duration.</summary>

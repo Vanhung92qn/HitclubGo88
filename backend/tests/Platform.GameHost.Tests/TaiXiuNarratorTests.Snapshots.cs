@@ -6,6 +6,7 @@ using Platform.Core.Identity;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.TaiXiu;
+using Platform.GameHost.Realtime.Dialects;
 
 namespace Platform.GameHost.Tests;
 
@@ -148,7 +149,7 @@ public sealed partial class TaiXiuNarratorTests
         };
         await writer.StartAsync(Ct);
         var bet = new TaiXiuBetCommand(harness.View, writer, harness.Narrator);
-        var connection = new SocketConnection(null!, TimeProvider.System, NullLogger.Instance, RealtimeMetrics.Unread);
+        var connection = new SocketConnection(null!, TimeProvider.System, NullLogger.Instance, RealtimeMetrics.Unread, SunwinSocketDialect.Instance);
         var reads = rounds.PositionReads;
 
         // The bet as the socket serves it: taken, answered — the store the narrator reads knows nothing of it.
@@ -205,7 +206,7 @@ public sealed partial class TaiXiuNarratorTests
         };
         await writer.StartAsync(Ct);
         var bet = new TaiXiuBetCommand(harness.View, writer, harness.Narrator);
-        var connection = new SocketConnection(null!, TimeProvider.System, NullLogger.Instance, RealtimeMetrics.Unread);
+        var connection = new SocketConnection(null!, TimeProvider.System, NullLogger.Instance, RealtimeMetrics.Unread, SunwinSocketDialect.Instance);
         var reads = rounds.PositionReads;
         using var socket = CancellationTokenSource.CreateLinkedTokenSource(Ct);
 

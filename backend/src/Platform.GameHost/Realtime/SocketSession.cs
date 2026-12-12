@@ -4,9 +4,9 @@ using System.Threading.Channels;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
 using Platform.GameHost.Games.House;
+using Platform.GameHost.Realtime.Dialects;
 using Platform.GameHost.Tables;
 using Platform.Protocol.Dual;
-using Platform.Protocol.Live;
 using Platform.Protocol.Tables;
 using Log = Platform.GameHost.Realtime.SocketLog;
 
@@ -49,9 +49,9 @@ internal sealed partial class SocketSession(
     int? slot = null,
     HouseSocketPath? housePath = null) : ISocketProtocol, ILobbyListener
 {
-    /// <summary>A session without a host (the close tests): its own database door, commands and meters.</summary>
-    public SocketSession(WebSocket socket, IIdentityService identity, ILedgerAccounts ledger, SocketRegistry registry, TimeProvider time, ILogger logger)
-        : this(socket, identity, registry, time, logger, SocketServices.Standalone(ledger, time))
+    /// <summary>A session without a host (the close tests): its own database door, commands and meters, on the wire it is given.</summary>
+    public SocketSession(WebSocket socket, IIdentityService identity, ILedgerAccounts ledger, SocketRegistry registry, TimeProvider time, ILogger logger, ISocketDialect dialect)
+        : this(socket, identity, registry, time, logger, SocketServices.Standalone(dialect, ledger, time))
     {
     }
 
@@ -101,12 +101,13 @@ internal sealed partial class SocketSession(
     /// </summary>
     private const int ZoneRequestsQueued = 8;
 
-    private const string LobbyZone = "Simms";
-    private const string MiniGameZone = "MiniGame";
+    // The session's zones, each a role of its own: a frame's zone is mapped onto one by the socket's dialect (ISocketDialect.ZoneOf).
+    internal const string LobbyZone = "Simms";
+    internal const string MiniGameZone = "MiniGame";
 
     // The Dual socket's zone (docs/HOP-DONG-DUAL.md): the minigame zone's ways in all — a signature login, a registration
     // under its login, a push codec, a watch per plugin — but told of a kick, as the lobby is: its client reads [2,true,R].
-    private const string DualZone = DualWire.Zone;
+    internal const string DualZone = DualWire.Zone;
 
     // Request types (Define.ts:1147-1153).
     private const long LogInRequest = 1;
@@ -135,7 +136,8 @@ internal sealed partial class SocketSession(
     private static readonly TimeSpan[] LoginBackoff =
         [TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(8)];
 
-    private readonly SocketConnection _connection = new(socket, time, logger, services.Metrics);
+    private readonly SocketConnection _connection = new(socket, time, logger, services.Metrics, services.Dialect);
+    private readonly ISocketDialect _dialect = services.Dialect;
     private readonly DatabaseWork _database = services.Database;
     private readonly BalanceReader _balances = services.Balances;
     private readonly ZoneCommands _commands = housePath?.Commands ?? services.Commands;
@@ -162,8 +164,8 @@ internal sealed partial class SocketSession(
     private Session? _dual;
     private string? _dualSignature;
 
-    // Whether this socket's Dual zone is a live page's (zone "Livestream", docs/THIET-KE-LIVE.md §6.1): set by the read loop on the first
-    // such frame, read by the work loop when it words a refused LogIn.
+    // Whether this socket's Dual zone is a live page's (zone "Livestream", docs/THIET-KE-LIVE.md §6.1; ISocketDialect.ZoneOf): set by the
+    // read loop on the first such frame, read by the work loop when it words a refused LogIn.
     private volatile bool _speaksLivestream;
     private IDisposable? _lobbyRegistration;
     private IDisposable? _miniGameRegistration;
@@ -321,17 +323,11 @@ internal sealed partial class SocketSession(
     /// <summary>One frame as it arrives, on the read loop: queued for the work loop. Null to read on; otherwise how to close.</summary>
     Closing? ISocketProtocol.OnFrame(long type, string zone, JsonArray items, WebSocketMessageType codec)
     {
-        // Aviator's socket says "XGame" (AviatorNetWorkHandler.ts:74); it is served where the Dual zone is, its plugin naming its game
-        // (docs/THIET-KE-AVIATOR.md section 4).
-        if (zone == DualWire.XGameZone)
+        // The zone the frame names, as the session's own: Sunwin's Aviator and live pages are served where the Dual zone is.
+        zone = _dialect.ZoneOf(zone, out var livePage);
+        if (livePage)
         {
-            zone = DualZone;
-        }
-        else if (zone == LiveWire.Zone)
-        {
-            // The Sunwin live pages (docs/THIET-KE-LIVE.md §6.1): served where the Dual zone is too, their plugins naming their games.
             _speaksLivestream = true;
-            zone = DualZone;
         }
 
         switch (type)
@@ -357,7 +353,7 @@ internal sealed partial class SocketSession(
                     return null;
                 }
 
-                var miniGameSignature = type == LogInRequest && zone == MiniGameZone ? SignatureOf(items) : null;
+                var miniGameSignature = type == LogInRequest && zone == MiniGameZone ? _dialect.CredentialOf(items) : null;
                 if (miniGameSignature is not null && Volatile.Read(ref _miniGameLogInQueued) == miniGameSignature)
                 {
                     // The minigame sends its LogIn again at every tab return (MGR:57-60), answered or not: behind one waiting
@@ -475,7 +471,7 @@ internal sealed partial class SocketSession(
                 // [2, zone]: the socket stays open — the client often logs in again on it right away (GPM:284-287) — for
                 // LoginDeadline, when no zone of it is logged in any more (SetSession).
                 SetSession(work.Zone, null, null);
-                return _connection.Reply(work.Codec, ServerFrames.LoggedOut(0));
+                return _connection.Reply(work.Codec, _dialect.LoggedOut());
 
             case KickRequest:
                 return Kicked(work.KickedLogin, work.KickReason);
@@ -510,19 +506,19 @@ internal sealed partial class SocketSession(
     }
 
     /// <summary>
-    /// [1, zone, "", "", {info, signature, …}] (GNH:91-104, MGNH:72-84). Only the signature is checked: info is the
-    /// login reply's info re-serialized by the client, and the server trusts nothing it says. With how to close, how it
-    /// ended (<see cref="LogInResult"/>).
+    /// [1, zone, …] with the credential the socket's dialect reads (Sunwin: [1, zone, "", "", {info, signature, …}], GNH:91-104,
+    /// MGNH:72-84). Only the credential is checked: the rest is the client's, and the server trusts nothing it says. With how
+    /// to close, how it ended (<see cref="LogInResult"/>).
     /// </summary>
     private async Task<(Closing? Closing, string Result)> LogInAsync(Work work, CancellationToken cancellationToken)
     {
         var (zone, items, codec) = (work.Zone, work.Items, work.Codec);
-        if (zone is not (LobbyZone or MiniGameZone or DualZone))
+        if (!_dialect.ServesZone(zone))
         {
-            return (_connection.Reply(codec, ServerFrames.LogInFailed(IdentityMessages.Unsupported)), LogInResult.Refused);
+            return (_connection.Reply(codec, RefusedLogIn(zone, LoginEnd.None, IdentityMessages.Unsupported)), LogInResult.Refused);
         }
 
-        var signature = SignatureOf(items);
+        var signature = _dialect.CredentialOf(items);
         if (signature is null)
         {
             SetSession(zone, null, null);
@@ -534,7 +530,7 @@ internal sealed partial class SocketSession(
             // Sent again without a LogOut at every lobby (re)login and tab return (MGNC:831, MGR:57-60) with the signature
             // this socket is logged in with: answered from memory.
             ReleaseMiniGameLogIn(work);
-            return (_connection.Reply(codec, ServerFrames.LogInSucceeded()), LogInResult.Remembered);
+            return (_connection.Reply(codec, _dialect.LogInSucceeded()), LogInResult.Remembered);
         }
 
         if (zone == DualZone && _dual is not null && signature == _dualSignature)
@@ -543,7 +539,7 @@ internal sealed partial class SocketSession(
             // Dual LogIn is NOT folded on the read loop (OnFrame, _miniGameLogInQueued), on purpose: DualSocket never logs in
             // again on the same socket — init() on a socket already open only re-announces the login locally (DualSocket.ts:59),
             // and a reconnect opens a new socket — so there is no pile of LogIns to fold, and _logins still caps a flood.
-            return (_connection.Reply(codec, ServerFrames.LogInSucceeded()), LogInResult.Remembered);
+            return (_connection.Reply(codec, _dialect.LogInSucceeded()), LogInResult.Remembered);
         }
 
         if (!_logins.TryTake())
@@ -721,27 +717,11 @@ internal sealed partial class SocketSession(
         WebSocketMessageType codec,
         Standing standing)
     {
-        // The ticker read AFTER the lobby joined the directory: a change since then is pushed to it, behind this reply. The
-        // Dual zone is answered as the minigame's: no USER_INFO — its games close on one carrying lr (docs/HOP-DONG-DUAL.md §1).
-        // A Sunwin live page is on the Dual zone too, but it reads SET_USER_INFO to show the player's name and avatar
-        // (TaiXiuLiveStreamController, XocDiaLiveStreamController) and does not close on it, so a live socket alone gets one.
-        var reply = _speaksLivestream
-            ? SocketConnection.Encode(
-                codec,
-                [
-                    ServerFrames.LogInSucceeded(),
-                    ServerFrames.UserInfo(session.PlayerId, session.DisplayName, balances.Gold, balances.Safe, Avatars.UrlFor(session.PlayerId, session.AvatarId), standing.LastRoom, session.Phone, session.Email),
-                ])
-            : zone is MiniGameZone or DualZone
-            ? SocketConnection.Encode(codec, ServerFrames.LogInSucceeded())
-            : SocketConnection.Encode(
-                codec,
-                [
-                    ServerFrames.LogInSucceeded(),
-                    ServerFrames.UserInfo(session.PlayerId, session.DisplayName, balances.Gold, balances.Safe, Avatars.UrlFor(session.PlayerId, session.AvatarId), standing.LastRoom, session.Phone, session.Email),
-                    ServerFrames.MessagesAndNews(unread: 0, tickerLines: _ticker.Lines, newNews: 0),
-                    .. standing.Notices.IsDefault ? [] : NoticeFrames(standing.Notices),
-                ]);
+        // The ticker read AFTER the lobby joined the directory: a change since then is pushed to it, behind this reply. Which
+        // frames answer which zone is the dialect's (Sunwin: cmd 100 and 104 to the lobby, cmd 100 to a live page, nothing more to
+        // the minigame and the Dual zone).
+        var reply = SocketConnection.Encode(
+            codec, _dialect.LoggedIn(zone, _speaksLivestream, new LoggedInView(session, balances, standing.LastRoom, _ticker.Lines, standing.Notices)));
 
         // The login deadline fired first: the socket is closing with "no login", and a "logged in" now would contradict it.
         if (Interlocked.CompareExchange(ref _loginState, LoggedInOnce, NeverLoggedIn) == ClosingForNoLogin || !DisarmLoggedOutDeadline())
@@ -934,10 +914,9 @@ internal sealed partial class SocketSession(
     }
 
     /// <summary>
-    /// A kick in its turn (docs/THIET-KE-P4.md §4.5.2): each zone still logged in with that login is logged out — the lobby
-    /// told with [2,true,R] in the frame type it logged in with, the minigame silently (its socket ignores [2,…], C4), the
-    /// Dual zone told as the lobby is (its client reads R and closes its games, DualSocket.ts:98-101), each remembered
-    /// signature forgotten with its session. A socket left with no zone logged in must log in again within
+    /// A kick in its turn (docs/THIET-KE-P4.md §4.5.2): each zone still logged in with that login is logged out — told as the
+    /// dialect says, in the frame type it logged in with, or silently (Sunwin: the lobby and the Dual zone with [2,true,R], the
+    /// minigame silently, C4) — each remembered signature forgotten with its session. A socket left with no zone logged in must log in again within
     /// <see cref="LoginDeadline"/>. A zone already logged out, or logged in since with another login, is left alone.
     /// </summary>
     private Closing? Kicked(long loginId, LoginEnd reason)
@@ -947,20 +926,22 @@ internal sealed partial class SocketSession(
         if (_lobby?.LoginId == loginId)
         {
             kicked = true;
-            closing = _connection.Reply(_lobbyCodec, ServerFrames.LoggedOut(LogOutReasonOf(reason)));
+            closing = Tell(_lobbyCodec, _dialect.Kicked(LobbyZone, reason));
             SetSession(LobbyZone, null, null);
         }
 
         if (_miniGame?.LoginId == loginId)
         {
             kicked = true;
+            var told = Tell(_miniGameCodec, _dialect.Kicked(MiniGameZone, reason));
+            closing ??= told;
             SetSession(MiniGameZone, null, null);
         }
 
         if (_dual?.LoginId == loginId)
         {
             kicked = true;
-            var told = _connection.Reply(_dualCodec, ServerFrames.LoggedOut(LogOutReasonOf(reason)));
+            var told = Tell(_dualCodec, _dialect.Kicked(DualZone, reason));
             closing ??= told;
             SetSession(DualZone, null, null);
         }
@@ -974,10 +955,14 @@ internal sealed partial class SocketSession(
         return closing;
     }
 
+    /// <summary>A frame to a zone, or nothing when the dialect tells it nothing.</summary>
+    private Closing? Tell(WebSocketMessageType codec, JsonArray? frame) => frame is null ? null : _connection.Reply(codec, frame);
+
     /// <summary>
-    /// Balances offered to a lobby, in their turn (docs/THIET-KE-P4.md §4.6): pushed as cmd 310, in the frame type the lobby
-    /// logged in with (C11), if they are newer than those it shows — an event late or delivered twice moves nothing back. A
-    /// lobby logged out, or logged in again, since the offer is left alone: the offer was for the login it had.
+    /// Balances offered to a lobby, in their turn (docs/THIET-KE-P4.md §4.6): pushed as the dialect words them (Sunwin: cmd 310), in
+    /// the frame type the lobby logged in with (C11), if they are newer than those it shows — an event late or delivered twice moves
+    /// nothing back. A lobby logged out, or logged in again, since the offer is left alone: the offer was for the login it had. A
+    /// dialect with no such push yet sends nothing: the lobby's shown balances still move.
     /// </summary>
     private Closing? ShowOfferedBalances(LobbyMember member)
     {
@@ -999,9 +984,15 @@ internal sealed partial class SocketSession(
             return null;
         }
 
+        if (_dialect.RefreshMoney(balances.Gold, balances.Safe) is not { } frame)
+        {
+            _metrics.Pushed(PushKind.Balance, PushOutcome.Unspoken);
+            return null;
+        }
+
         // Counted once the send queue took it: a close already decided (a drain, an eviction, a client too slow) refuses it,
         // and it was counted sent anyway (review P4.6 round 4).
-        var closing = _connection.Reply(_lobbyCodec, ServerFrames.RefreshMoney(balances.Gold, balances.Safe));
+        var closing = _connection.Reply(_lobbyCodec, frame);
         _metrics.Pushed(PushKind.Balance, closing is null ? PushOutcome.Sent : PushOutcome.Dropped);
         return closing;
     }
@@ -1022,7 +1013,14 @@ internal sealed partial class SocketSession(
         }
 
         // Encoded once per frame type and badge for every lobby (TickerBoard.Push), not here for each. Counted as the balances are.
-        var closing = _connection.Enqueue(_ticker.Push(_lobbyCodec, _lobbyMember?.Badge ?? default));
+        var push = _ticker.Push(_lobbyCodec, _lobbyMember?.Badge ?? default);
+        if (push.Length == 0)
+        {
+            _metrics.Pushed(PushKind.Ticker, PushOutcome.Unspoken);
+            return null;
+        }
+
+        var closing = _connection.Enqueue(push);
         _metrics.Pushed(PushKind.Ticker, closing is null ? PushOutcome.Sent : PushOutcome.Dropped);
         return closing;
     }
@@ -1071,25 +1069,8 @@ internal sealed partial class SocketSession(
         _dualWatches.Clear();
     }
 
-    /// <summary>
-    /// A refused LogIn as its zone's client reads one: [1,false,…,words] — but a live page has no branch for that
-    /// (TaiXiuLiveStreamNetwordHandler.ts:144-147) and is told [2,true,R], as a kick is told (docs/THIET-KE-LIVE.md §6.1).
-    /// </summary>
-    private JsonArray RefusedLogIn(string zone, LoginEnd end, string words) =>
-        zone == DualZone && _speaksLivestream ? ServerFrames.LoggedOut(LogOutReasonOf(end)) : ServerFrames.LogInFailed(words);
-
-    /// <summary>
-    /// The LogOut reason a kick sends (GPM:576-656, docs/THIET-KE-P4.md §4.5.2): 4 "signed in on another device" for a
-    /// login replaced, 1 "removed from the system" for a revoked token, a locked account or an admin's ending (V541), 0 (silent) for a sign-out
-    /// elsewhere, a login past its time, or a maintenance of the whole site (V561): the page goes back to its sign-in, and the sign-in tells
-    /// until when the site is closed (IdentityMessages.MaintenanceUntil) — "removed from the system" would read as a punishment.
-    /// </summary>
-    internal static long LogOutReasonOf(LoginEnd reason) => reason switch
-    {
-        LoginEnd.Replaced => 4,
-        LoginEnd.RefreshTokenReplayed or LoginEnd.Locked or LoginEnd.AdminEnded => 1,
-        _ => 0,
-    };
+    /// <summary>A refused LogIn as its zone's client reads one (the dialect's; Sunwin's live page is told as a kick is told).</summary>
+    private JsonArray RefusedLogIn(string zone, LoginEnd end, string words) => _dialect.LogInRefused(zone, _speaksLivestream, end, words);
 
     /// <summary>The deadline after a logout, unless one already runs (work loop).</summary>
     private void ArmLoggedOutDeadline()
@@ -1249,9 +1230,6 @@ internal sealed partial class SocketSession(
             Interlocked.CompareExchange(ref _miniGameLogInQueued, null, marked);
         }
     }
-
-    private static string? SignatureOf(JsonArray items) =>
-        items.Count > 4 && items[4] is JsonObject payload && FrameValues.TryText(payload["signature"], out var value) ? value : null;
 
     /// <summary>The socket's minigame zone, as the games it watches see it (<see cref="IZoneWatches"/>).</summary>
     private sealed class MiniGameWatches(SocketSession session) : IZoneWatches

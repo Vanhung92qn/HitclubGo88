@@ -9,6 +9,7 @@ using Platform.Core.Identity;
 using Platform.Core.Ledger;
 using Platform.GameHost.Realtime;
 using Platform.Protocol;
+using Platform.GameHost.Realtime.Dialects;
 
 namespace Platform.GameHost.Tests;
 
@@ -144,7 +145,7 @@ public sealed class SocketCloseTests
         // nothing, and it returned: the session's end cancelled the writer still sending the replies queued before.
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         using var socket = new ScriptedWebSocket(clock) { SendTime = TimeSpan.FromSeconds(1) };
-        var connection = new SocketConnection(socket, clock, NullLogger.Instance, RealtimeMetrics.Unread);
+        var connection = new SocketConnection(socket, clock, NullLogger.Instance, RealtimeMetrics.Unread, SunwinSocketDialect.Instance);
         var protocol = new ClosingElsewhereProtocol(connection);
         var run = connection.RunAsync(protocol, Ct);
 
@@ -244,7 +245,7 @@ public sealed class SocketCloseTests
         using var socket = new ScriptedWebSocket(clock);
         var identity = new BlockingCancelIdentity();
         var logs = new ListLogger();
-        var session = new SocketSession(socket, identity, new NoLedger(), new SocketRegistry(), clock, logs);
+        var session = new SocketSession(socket, identity, new NoLedger(), new SocketRegistry(), clock, logs, SunwinSocketDialect.Instance);
         var run = session.RunAsync(Ct);
 
         // A LogIn waits on a database whose cancellation blocks for 2 s (Npgsql's cancel request to a host that does not
@@ -275,7 +276,7 @@ public sealed class SocketCloseTests
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         using var socket = new ScriptedWebSocket(clock) { CloseTime = Timeout.InfiniteTimeSpan };
         var session = new SocketSession(socket, new NoIdentity(), new NoLedger(), new SocketRegistry(), clock,
-            new ThrowingLogger("Socket cut off: the client did not take its close within the grace"));
+            new ThrowingLogger("Socket cut off: the client did not take its close within the grace"), SunwinSocketDialect.Instance);
         var run = session.RunAsync(Ct);
         socket.Receive(Ping(1));
         await Task.Delay(100, Ct);
@@ -302,7 +303,7 @@ public sealed class SocketCloseTests
         var database = new DatabaseWork(new NoLedger(), clock, new DatabaseGate(metrics, clock));
         var commands = new ZoneCommands([new ZoneCommand("Simms", "testPlugin", 9001, QueueClass.Ordered, null, false, handler)]);
         var balances = new BalanceReader(new NoLedger(), database, metrics, clock, NullLogger<BalanceReader>.Instance);
-        var services = new SocketServices(database, balances, commands, RetryJitter.None, metrics, new LobbyDirectory(), new TickerBoard(), new PlayerBudgets(clock),
+        var services = new SocketServices(SunwinSocketDialect.Instance, database, balances, commands, RetryJitter.None, metrics, new LobbyDirectory(), new TickerBoard(SunwinSocketDialect.Instance), new PlayerBudgets(clock),
             new BadgeQueue(metrics, clock, NullLogger<BadgeQueue>.Instance));
         var session = new SocketSession(socket, new NoIdentity(), new SocketRegistry(), clock, NullLogger.Instance, services);
         var run = session.RunAsync(Ct);
@@ -334,7 +335,7 @@ public sealed class SocketCloseTests
         var database = new DatabaseWork(new NoLedger(), clock, new DatabaseGate(metrics, clock));
         var commands = new ZoneCommands([new ZoneCommand("Simms", "testPlugin", 9001, QueueClass.Ordered, null, false, handler)]);
         var balances = new BalanceReader(new NoLedger(), database, metrics, clock, NullLogger<BalanceReader>.Instance);
-        var services = new SocketServices(database, balances, commands, RetryJitter.None, metrics, new LobbyDirectory(), new TickerBoard(), new PlayerBudgets(clock),
+        var services = new SocketServices(SunwinSocketDialect.Instance, database, balances, commands, RetryJitter.None, metrics, new LobbyDirectory(), new TickerBoard(SunwinSocketDialect.Instance), new PlayerBudgets(clock),
             new BadgeQueue(metrics, clock, NullLogger<BadgeQueue>.Instance));
         var session = new SocketSession(socket, new NoIdentity(), new SocketRegistry(), clock, NullLogger.Instance, services);
         var run = session.RunAsync(Ct);
@@ -375,7 +376,7 @@ public sealed class SocketCloseTests
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         using var socket = new ScriptedWebSocket(clock) { CloseTime = Timeout.InfiniteTimeSpan };
         var logs = new ListLogger();
-        var session = new SocketSession(socket, new NoIdentity(), new NoLedger(), new SocketRegistry(), clock, logs);
+        var session = new SocketSession(socket, new NoIdentity(), new NoLedger(), new SocketRegistry(), clock, logs, SunwinSocketDialect.Instance);
         var run = session.RunAsync(Ct);
         // {} is no frame: the read loop closes with 1007, its close frame stuck in the send.
         socket.ReceiveRaw([0x80]);
@@ -422,7 +423,7 @@ public sealed class SocketCloseTests
     }
 
     private static SocketSession NewSession(WebSocket socket, TimeProvider clock) =>
-        new(socket, new NoIdentity(), new NoLedger(), new SocketRegistry(), clock, NullLogger.Instance);
+        new(socket, new NoIdentity(), new NoLedger(), new SocketRegistry(), clock, NullLogger.Instance, SunwinSocketDialect.Instance);
 
     /// <summary>
     /// On a zone frame: a close decided by another part of the host, as the supervisor's — not awaited, it runs up to its

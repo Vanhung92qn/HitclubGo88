@@ -12,6 +12,7 @@ using Platform.Core.Ledger;
 using Platform.GameHost.Realtime;
 using Platform.Ledger.Tests.Correctness;
 using Platform.Ledger.Tests.Infrastructure;
+using Platform.GameHost.Realtime.Dialects;
 
 namespace Platform.GameHost.Tests;
 
@@ -990,7 +991,7 @@ public sealed class BalanceReaderTests(PostgresFixture fixture)
             ReadAt: h.Timers.GetTimestamp());
 
         // A socket nobody sends for: what is queued stays queued. Filled to the brim — its client stopped reading.
-        var full = new SocketConnection(null!, h.Timers, NullLogger.Instance, h.Metrics);
+        var full = new SocketConnection(null!, h.Timers, NullLogger.Instance, h.Metrics, SunwinSocketDialect.Instance);
         var frame = SocketConnection.Encode(WebSocketMessageType.Binary, ServerFrames.RefreshMoney(1, 0));
         for (var queued = 0; queued < SocketConnection.SendQueueCapacity; queued++)
         {
@@ -1004,7 +1005,7 @@ public sealed class BalanceReaderTests(PostgresFixture fixture)
         Assert.Empty(h.Numbers.Values("realtime.refresh.duration"));
 
         // The same refresh on a socket with room: answered, and timed.
-        var open = new SocketConnection(null!, h.Timers, NullLogger.Instance, h.Metrics);
+        var open = new SocketConnection(null!, h.Timers, NullLogger.Instance, h.Metrics, SunwinSocketDialect.Instance);
         Assert.Null(await command.HandleAsync(From(open), Ct));
         Assert.Equal([0.0], h.Numbers.Values("realtime.refresh.duration"));
     }

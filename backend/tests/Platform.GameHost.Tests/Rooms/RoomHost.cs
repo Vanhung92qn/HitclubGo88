@@ -16,6 +16,7 @@ using Platform.GameHost.Tests.Tables;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Protocol.Tables;
+using Platform.GameHost.Realtime.Dialects;
 
 namespace Platform.GameHost.Tests.Rooms;
 
@@ -381,7 +382,7 @@ internal sealed class DirectSocket : IAsyncDisposable
         StagedClock clock, IIdentityService identity, ILedgerAccounts ledger, RoomServices rooms, int? slot, long playerId, ILogger logger, bool json = false)
     {
         var (server, client) = SocketPair.Create();
-        var session = new SocketSession(server, identity, new SocketRegistry(), clock, logger, SocketServices.Standalone(ledger, clock, rooms), slot);
+        var session = new SocketSession(server, identity, new SocketRegistry(), clock, logger, SocketServices.Standalone(SunwinSocketDialect.Instance, ledger, clock, rooms), slot);
         var stop = new CancellationTokenSource();
 
         // As a host runs it: on the pool, under no synchronization context of the test's.

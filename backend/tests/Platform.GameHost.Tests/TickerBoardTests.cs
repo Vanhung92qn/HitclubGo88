@@ -2,6 +2,7 @@ using System.Net.WebSockets;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Lobby;
 using Platform.Protocol;
+using Platform.GameHost.Realtime.Dialects;
 
 namespace Platform.GameHost.Tests;
 
@@ -16,7 +17,7 @@ public sealed class TickerBoardTests
     [Fact]
     public void The_push_of_one_set_of_lines_is_encoded_once_per_frame_type_and_shared()
     {
-        var board = new TickerBoard();
+        var board = new TickerBoard(SunwinSocketDialect.Instance);
         board.Set(["Chào mừng", "Tin mới"]);
 
         var binary = board.Push(WebSocketMessageType.Binary, default);
@@ -34,7 +35,7 @@ public sealed class TickerBoardTests
     [Fact]
     public void New_lines_get_a_push_of_their_own()
     {
-        var board = new TickerBoard();
+        var board = new TickerBoard(SunwinSocketDialect.Instance);
         board.Set(["một"]);
         var before = board.Push(WebSocketMessageType.Binary, default);
 
@@ -48,7 +49,7 @@ public sealed class TickerBoardTests
     [Fact]
     public void Each_bell_up_to_twenty_and_news_mark_gets_one_push_per_frame_type_shared_by_every_lobby_that_shows_it()
     {
-        var board = new TickerBoard();
+        var board = new TickerBoard(SunwinSocketDialect.Instance);
         board.Set(["Chào mừng"]);
         var pushes = new HashSet<SocketConnection.Outgoing[]>(ReferenceEqualityComparer.Instance);
 
@@ -74,7 +75,7 @@ public sealed class TickerBoardTests
     [Fact]
     public void A_bell_past_twenty_is_encoded_for_its_lobby_at_each_push_and_says_its_own_number()
     {
-        var board = new TickerBoard();
+        var board = new TickerBoard(SunwinSocketDialect.Instance);
         board.Set(["Chào mừng"]);
         var shared = board.Push(WebSocketMessageType.Binary, new InboxBadge(20, NewNews: true));
 

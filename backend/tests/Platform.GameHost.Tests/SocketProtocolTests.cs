@@ -18,6 +18,7 @@ using Platform.Core.Identity;
 using Platform.Core.Ledger;
 using Platform.GameHost.Realtime;
 using Platform.Protocol;
+using Platform.GameHost.Realtime.Dialects;
 
 namespace Platform.GameHost.Tests;
 
@@ -2026,7 +2027,7 @@ public sealed partial class SocketProtocolTests
         var sweep = host.Services.GetServices<IHostedService>().OfType<LoginSweep>().Single();
         using var stream = new MemoryStream();
         using var bare = WebSocket.CreateFromStream(stream, new WebSocketCreationOptions());
-        var session = new SocketSession(bare, host.Identity, host.Ledger, registry, host.Clock, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+        var session = new SocketSession(bare, host.Identity, host.Ledger, registry, host.Clock, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, SunwinSocketDialect.Instance);
         // Two batches of logins; the last, alone in the second batch, ended with every event of it lost.
         const long LastLogin = 1_000 + LoginPolicy.CheckBatch;
         var registrations = Enumerable.Range(1_000, LoginPolicy.CheckBatch + 1).Select(loginId => registry.Register(loginId, session)).ToList();

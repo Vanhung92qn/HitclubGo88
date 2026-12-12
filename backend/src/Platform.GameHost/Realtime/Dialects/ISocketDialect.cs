@@ -1,0 +1,106 @@
+using System.Collections.Immutable;
+using System.Net.WebSockets;
+using System.Text.Json.Nodes;
+using Platform.Core.Identity;
+using Platform.Core.Ledger;
+using Platform.Infrastructure.Tables;
+using Platform.Protocol.Tables;
+
+namespace Platform.GameHost.Realtime.Dialects;
+
+/// <summary>
+/// The wire a host's client speaks on its sockets — its dialect (docs/cong/KE-HOACH-HITCLUB-GO88.md §3.3, step 1.3): which paths
+/// are served and how an opening is admitted, the envelope and its codecs, the ping, the zones, the credential of a LogIn and
+/// the frames of the session's own (LogIn, LogOut, kick, the lobby's pushes). Chosen ONCE, when the host's services are built
+/// (<see cref="SocketDialects"/>), from the portal it runs for: the session engine — work loop, supervisor, login deadline and
+/// patience, registry, kicks, budgets, drain — is the same for every dialect and never asks which one it speaks.
+/// </summary>
+/// <remarks>
+/// Zones the session is given are its own: <see cref="SocketSession.LobbyZone"/>, <see cref="SocketSession.MiniGameZone"/>,
+/// <see cref="SocketSession.DualZone"/> — the dialect maps the zone a frame names onto them (<see cref="ZoneOf"/>). A frame a
+/// dialect does not speak yet is null: nothing is sent, and a push not sent for it counts as <see cref="PushOutcome.Unspoken"/>.
+/// Each frame is new at every call: the caller may change or encode it.
+/// </remarks>
+internal interface ISocketDialect
+{
+    /// <summary>Whether <c>/ws/{endpoint}</c> is one of this wire's sockets (the table servers' paths aside: <see cref="SlotOf"/>).</summary>
+    bool Serves(string endpoint);
+
+    /// <summary>
+    /// The table server's slot <paramref name="endpoint"/> names (docs/THIET-KE-P6.md §4.4), or null: not a table server's path
+    /// of this wire. Asked only on a host that holds card tables.
+    /// </summary>
+    int? SlotOf(string endpoint);
+
+    /// <summary>Every path this wire serves, the table servers' included: the paths of house rooms must be none of them.</summary>
+    IReadOnlySet<string> Paths { get; }
+
+    /// <summary>
+    /// The handle an opening names its login with — a handle, not a credential: the LogIn frame's credential proves who is there —
+    /// or "" for none (refused 401). Never logged: on one wire it is in a header.
+    /// </summary>
+    string HandleOf(HttpRequest request);
+
+    /// <summary>The subprotocol the upgrade answers with (<c>Sec-WebSocket-Protocol</c>), or null for none.</summary>
+    string? SubProtocolOf(HttpRequest request);
+
+    /// <summary>Whether a frame of this type may come in at all: one that may not closes the socket as malformed (1007).</summary>
+    bool Accepts(WebSocketMessageType codec);
+
+    /// <summary>
+    /// The ping in the exact shape the client sends it, read and answered without a node tree (the read loop's fast path); false
+    /// for anything else, which is decoded and goes through <see cref="TryReadHead"/>.
+    /// </summary>
+    bool TryAnswerPing(ReadOnlyMemory<byte> message, bool binary, out byte[] pong);
+
+    /// <summary>The request type of a ping.</summary>
+    long PingType { get; }
+
+    /// <summary>[type, zone, …]: false when the frame is not that shape — it did not come from the client.</summary>
+    bool TryReadHead(JsonArray items, out long type, out string zone);
+
+    /// <summary>The answer to a ping that came the slow way (decoded).</summary>
+    JsonArray PongTo(JsonArray ping);
+
+    /// <summary>The session's zone for the zone a frame names; <paramref name="livePage"/> when that zone is a live page's.</summary>
+    string ZoneOf(string wireZone, out bool livePage);
+
+    /// <summary>Whether a LogIn of this (session) zone is served: one that is not is refused.</summary>
+    bool ServesZone(string zone);
+
+    /// <summary>The credential a LogIn frame carries, or null for none.</summary>
+    string? CredentialOf(JsonArray logIn);
+
+    /// <summary>"Logged in", alone: a LogIn answered from memory.</summary>
+    JsonArray LogInSucceeded();
+
+    /// <summary>
+    /// A LogIn refused — the credential refused (<paramref name="end"/> why its login ended, <see cref="LoginEnd.None"/> when
+    /// unknown) or the zone not served — with the words to show.
+    /// </summary>
+    /// <param name="livePage">The socket spoke as a live page.</param>
+    JsonArray LogInRefused(string zone, bool livePage, LoginEnd end, string words);
+
+    /// <summary>The answer to the client's own LogOut.</summary>
+    JsonArray LoggedOut();
+
+    /// <summary>What a zone kicked from its login is told, or null: that zone is logged out silently.</summary>
+    JsonArray? Kicked(string zone, LoginEnd reason);
+
+    /// <summary>A LogIn's answer, every frame of it (encoded together: one that cannot be encoded sends none).</summary>
+    /// <param name="livePage">The socket spoke as a live page.</param>
+    JsonArray[] LoggedIn(string zone, bool livePage, LoggedInView view);
+
+    /// <summary>The lobby's balances, pushed when the ledger moved them; null when this wire has no such push yet.</summary>
+    JsonArray? RefreshMoney(long gold, long safe);
+
+    /// <summary>The lobby's ticker lines with its bell and news mark, pushed when they change; null when this wire has no such push yet.</summary>
+    JsonArray? MessagesAndNews(long unread, IReadOnlyList<string> tickerLines, long newNews);
+}
+
+/// <summary>What a LogIn that succeeded read, for its answer.</summary>
+/// <param name="LastRoom">The room the page joins back, or null (a lobby's on a host with card or house rooms).</param>
+/// <param name="TickerLines">The ticker lines as the lobby, joined to the directory, read them.</param>
+/// <param name="Notices">The notices to show with the answer (default: none).</param>
+internal readonly record struct LoggedInView(
+    Session Session, PlayerBalances Balances, TableLastRoom? LastRoom, IReadOnlyList<string> TickerLines, ImmutableArray<PlayerNotice> Notices);

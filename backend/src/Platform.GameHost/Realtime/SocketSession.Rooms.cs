@@ -640,10 +640,6 @@ internal sealed partial class SocketSession : ISeatSocket
         }
     }
 
-    /// <summary>The words of each notice as the lobby and the table list show them: a toast (cmd 1), behind cmd 100 and 104.</summary>
-    private static IEnumerable<JsonArray> NoticeFrames(ImmutableArray<PlayerNotice> notices) =>
-        notices.Where(notice => !string.IsNullOrEmpty(notice.Body)).Select(notice => TableFrames.Error(notice.Body));
-
     /// <summary>The socket's binding to a seat: the binding its table made, the watch its table tells through, and the room commands of that table's game.</summary>
     private sealed record Room(RoomBinding Binding, SeatWatch Watch, RoomCommandTable Commands);
 

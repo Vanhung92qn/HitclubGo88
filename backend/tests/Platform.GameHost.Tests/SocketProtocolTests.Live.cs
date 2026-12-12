@@ -47,7 +47,7 @@ public sealed partial class SocketProtocolTests
     }
 
     // TXN:144-152: a LogIn reply is read only when it says true; a LogOut hands its reason on. The lobby's codes: 4 another device, 1
-    // removed from the system, 0 otherwise (SocketSession.LogOutReasonOf) — a maintenance of the whole site too (V561): silent, the page
+    // removed from the system, 0 otherwise (SunwinSocketDialect.LogOutReasonOf) — a maintenance of the whole site too (V561): silent, the page
     // goes back to its sign-in, which tells until when.
     [Theory]
     [InlineData("sg_ended_replaced", 4, false)]
