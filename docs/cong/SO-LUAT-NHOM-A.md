@@ -1072,9 +1072,10 @@ gửi lead cổng sau khi xong Sâm):
    - bảng thưởng của ảnh; sập và lủng theo A11, A12;
    - chứng minh lại mức giữ.
 
-**Client phải vá gì** [ĐO]: không có gì cho nhãn chi, nhãn Xì Tố hay nút BÁO BINH. Với "Binh lủng" khi hai chi bằng điểm có ba cách
-(lead chọn):
-- **(a) Đề xuất**: bản Go88 lấy đúng phép thử của client Go88: so điểm, bằng điểm thì `soSanhMauThau` (`MauBinhController.ts:811`).
+**Client phải vá gì** [ĐO]: không có gì cho nhãn chi, nhãn Xì Tố hay nút BÁO BINH. Với "Binh lủng" khi hai chi bằng điểm có ba cách.
+Lead cổng chọn (a) làm đề xuất của plan Mậu Binh (2026-12-13); chủ duyệt cùng plan, khi A11, A12 có trả lời. Plan ghi rõ: nhóm Thú / Thú
+(10.439 cặp dạng mỗi chiều) đi theo cách client đọc, khác luật thường.
+- **(a) Đã chọn**: bản Go88 lấy đúng phép thử của client Go88: so điểm, bằng điểm thì `soSanhMauThau` (`MauBinhController.ts:811`).
   Bản Sunwin cũng đã lấy đúng phép thử của client Sunwin (`Arrangement.IsFouled`).
   - Không vá client. Chữ "Binh lủng" người chơi thấy lúc xếp luôn là điều server tính tiền.
   - Ba trong bốn nhóm lệch về đúng luật thường. Riêng nhóm Thú / Thú thì server theo cách client đọc sai luật thường; người chơi vẫn thấy
@@ -1518,6 +1519,16 @@ Việc phải làm:
 - **Tên**: đây là bản thứ hai của họ `Aviator` ⇒ tách tên bản ngay trong cùng đợt (CLAUDE.md §2), kể cả Sun Phụng.
 - **Hũ**: theo A20. Lệnh chưa chốt của ván nổ hũ thì thua như ván thường, vì client vẽ chúng thua. Khác Sun Phụng J6 [SUY].
 - Lead cổng cấp gid chuẩn (đời B 221, Sunwin 506).
+
+Bước 1, lead cổng duyệt 2026-12-13 (mã viết sau khi chuỗi Miền Nam, Sâm vào main; không đổi hành vi):
+- **Bản ghi vàng trước**, commit riêng: đường cong, bầu trời lông vũ, sàn điểm nổ, điểm nổ, quyết toán, tiền trả của Sun Phụng.
+- **Đường cong nhận tham số**: `RateCurve(speed, damping)`. Tầng họ không có đường cong mặc định; đối tượng của Sun Phụng ở bản.
+- **Tên bản**: `SunPhung` (Sunwin 506) và `Classic` (đời B, để dành tới bước 2). Phần riêng Sun Phụng mang tên bản:
+  `SunPhungRules`, `SunPhungFlightScript`, `SunPhungJackpotFlight`, thư mục `Games.Aviator/SunPhung/`.
+- **Phế bắt buộc**: `CrashPoint.Draw` / `FromDraw` nhận `edgeBp` bắt buộc, bỏ mặc định 3%. `DefaultEdgeBp` giữ ở họ, gọi tên tường minh.
+- **Không gid ở tầng họ**: `AviatorJackpotAsker` nhận gid bắt buộc. Hằng 506 ở tầng dây và dữ liệu thì lead nhận về bước 2, cùng làn
+  Phương ngữ, khi có mã chuẩn.
+- Phần hũ chờ A20.
 
 ## 24. Lô Đề (gid 1005) — Lô Đề KHỚP, thêm Nuôi số; Siêu Tốc KHÁC: MD5
 
