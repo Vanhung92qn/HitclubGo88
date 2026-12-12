@@ -607,6 +607,10 @@ viết kịch bản Python ra tệp và dùng mã byte tường minh (`bytes([13
 
 ## 8. Sao lưu và diễn tập khôi phục
 
+> **Tình trạng (2026-12-12):** không làm sao lưu và khôi phục — chủ dự án chốt 2026-11-25 (`nhat-ky/2026-11.md`, mục Pha 0 của
+> làn vòng đời dữ liệu) và nói lại 2026-12-11: một VPS, chấp nhận rủi ro. Kịch bản dưới đây còn trong repo nhưng không chạy theo lịch;
+> đừng đề xuất lại. Dòng nào P7b hay việc dọn đã xoá là mất hẳn: các chốt chặn TRƯỚC khi xoá là lớp bảo vệ duy nhất.
+
 Kịch bản `deploy/scripts/backup.sh` và `deploy/scripts/restore-drill.sh`, chạy **trên VPS bằng user `deploy`**, hiện **chạy tay**:
 
 ```bash
@@ -1048,6 +1052,9 @@ tài khoản thật), hai tab đua nhau với token trong cùng một khoảnh k
 chữ ký trong bộ nhớ (bước 3 kiểm thẳng giá trị, không kiểm hệ quả); bước 15 tiêm câu trả lời 404 chứ không khoá tài khoản thật.
 
 ## 12. Staging, e2e trước triển khai, đo tải (P4.0)
+
+> **Tình trạng (2026-12-12):** triển khai đi thẳng production theo chính sách lab của chủ dự án (`deploy --without-staging`, mục 5;
+> chủ dự án là người thử). Staging còn dùng cho quay lui (`rollback` vẫn đòi staging), đo tải và diễn tập; phần dưới là cách nó chạy.
 
 **Vì sao:** các vòng soát P3 liên tục tìm lỗi trong chính bộ kiểm vì nó chỉ chạy được SAU triển khai (điều kiện vào P4 số 7).
 Từ P4.0 mọi commit phải đi qua staging trước khi lên production.
