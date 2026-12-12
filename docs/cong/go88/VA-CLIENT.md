@@ -53,6 +53,8 @@ Các chỗ dưới đây là mã chết, hoặc chỉ chạy khi profile có kho
   Nó chỉ mở các tham số dev (`?profiler=`, `?wscard=`…); trên tên miền cổng không có tác dụng.
 - **`T024/ProfilerService.ts:183-184`**: nhánh vá cấu hình dev (URL có `stgame.win`, hoặc đường `/pre/`).
   Nó chỉ tải `cf/<x>.txt` cùng origin, hoặc URL cùng host (`_isTrustedPatchOrigin`) ⇒ không ra bên thứ ba.
+  `_transformDevUrl` (`:102-107`) dựng `new URL(_profileUrl)`; từ vá #4 `_profileUrl` là đường tương đối nên nó ném lỗi, `try` của
+  `_tryPatchingConfigAndComplete` bắt ⇒ bỏ qua vá dev, client đi tiếp với profile chưa vá (bản gốc tải `cf<x>.csv` từ host profile).
 - **Facebook**: nút đăng nhập Facebook mở `www.facebook.com/…/oauth` khi người chơi bấm.
   Chỗ: `LoadingScene.ts:292`, `PopupDangNhap.ts:818`, `PopupDangKy.ts:311`, `HeaderUi.ts:447, 479`.
   Bỏ nút là thay đổi người chơi thấy ⇒ không tự làm (`CLAUDE.md` §7).
