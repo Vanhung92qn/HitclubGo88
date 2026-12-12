@@ -24,7 +24,8 @@ Mục lục: 0 Tóm tắt · 1 Cần chủ chọn · 2 Phạm vi · 3 Thiết k�
 
 ## 1. Cần chủ chọn
 
-Đề xuất của lead cổng in đậm. Trả lời "theo đề xuất" là đủ.
+Đề xuất của lead cổng in đậm. **Chủ dự án chốt 2026-12-13 [CHỦ]: "Theo đề xuất"** — câu 1 chọn (c), câu 2 chọn (A), câu 3: A1 hai ô
+bất kỳ, A2 duyệt bảng trọng số, cấp mã chuẩn mới cho Kim Cương bản Hitclub (lead đăng ký số).
 
 1. **Trên Dưới: lời sửa khi phiên đã hết.**
    - Lệnh lỗi thời được server trả bằng "trò chơi như hiện tại". Ví dụ: rớt mạng, máy đoán thay và thua, nối lại rồi bấm Trên.
@@ -66,7 +67,7 @@ Mục lục: 0 Tóm tắt · 1 Cần chủ chọn · 2 Phạm vi · 3 Thiết k�
 - **Ngoài:**
   - Tài Xỉu MD5 (101): đợt sau, cần mã chuẩn và quỹ nhà cái;
   - Đào Vàng (230): nhóm C. Va chạm lệnh 1500–1504 với Trên Dưới đã ghi ở `HOP-DONG-TREN-DUOI.md` §4.4;
-  - tự quay phía server, nếu chủ chọn (A) ở câu 2.
+  - tự quay phía server: chủ chọn (A) ở câu 2.
 
 ## 3. Thiết kế
 
@@ -79,7 +80,7 @@ Mục lục: 0 Tóm tắt · 1 Cần chủ chọn · 2 Phạm vi · 3 Thiết k�
   - Thiếu chiều vào thì host chạy máy Kim Cương của Sunwin: sai luật mà không báo gì (`HOP-DONG-MINI-SLOT.md` §1).
 - **Mini Poker** giữ 199: luật khớp.
 - **`sid` của 1302** = id lượt quay đã ghi sổ, chỉ có ở dây đời B. Kim Cương thiếu `sid` thì máy quay mãi.
-- Ba lệnh đời B ta chưa phục vụ vẫn bỏ im như hôm nay: 1301 (huỷ theo dõi hũ), 1303 (khi chủ chọn (A)), 10002.
+- Ba lệnh đời B ta chưa phục vụ vẫn bỏ im như hôm nay: 1301 (huỷ theo dõi hũ), 1303 (chủ chọn (A)), 10002.
 
 ### 3.2 Số dư
 
@@ -100,7 +101,13 @@ Mục lục: 0 Tóm tắt · 1 Cần chủ chọn · 2 Phạm vi · 3 Thiết k�
 
 - Thân khung giống Sunwin từng ô ⇒ dùng nguyên `TrenDuoiFrames`.
 - Hũ ở sảnh: gid 206 gửi ba mức 1K, 10K, 100K như Sunwin.
-- Lời sửa theo câu 1.
+- Lời sửa (câu 1, chọn (c)): server giữ như Sunwin, gửi 1500 không có phiên. Client được vá để về màn đầu.
+- Vá client Trên Dưới, cả hai cổng, CHỜ GÓI tới lần build kế (làn Client đời B ghi vào nhật ký vá của cổng):
+  - (c): `resInfoGame` nhận khung không có `ss` thì gọi `resetAll`, như Sunwin (`HOP-DONG-TREN-DUOI.md` §4.2) — chủ duyệt;
+  - gửi lại 1500 khi socket mini đăng nhập lại, theo khuôn Keno. Đây là cùng việc với vá #21 của Sunwin: watch gắn theo socket nên
+    socket mới không nhận 1502, 1503, 1504 (§4.3 của hợp đồng);
+  - khôi phục phiên thì đặt luôn `mCurrentBet` theo `ss.b` (lỗi của client, §4.3 của hợp đồng).
+  Hai vá sau là sửa kỹ thuật theo `CLAUDE.md` §7: người chơi không thấy khác.
 
 ### 3.5 REST
 
@@ -127,7 +134,7 @@ Mục lục: 0 Tóm tắt · 1 Cần chủ chọn · 2 Phạm vi · 3 Thiết k�
 
 Mỗi bước: việc → hiện vật kiểm được + phép đột biến chứng minh chốt kiểm kêu (`CLAUDE.md` §6).
 
-1. **Bảng dây theo phương ngữ, Kim Cương AnyTwo** — sau khi chủ trả lời câu 3.
+1. **Bảng dây theo phương ngữ, Kim Cương AnyTwo** — chờ lead đăng ký số mã chuẩn (chủ đã duyệt cấp mã).
    - Migration trong dải của làn (V571–V579): mã chuẩn Kim Cương AnyTwo, công tắc game, quỹ hũ ba mức.
    - Hiện vật: test host. Host Sunwin nhận 202 ⇒ máy Sunwin. Host đời B nhận 202 ⇒ máy AnyTwo, khung ra mang 202.
    - Đột biến: bỏ ánh xạ chiều vào ⇒ đỏ; bỏ ánh xạ ở `Js[].gid` ⇒ đỏ.
@@ -142,8 +149,9 @@ Mỗi bước: việc → hiện vật kiểm được + phép đột biến ch�
    - Hiện vật: e2e JSON (cược, đóng, lộ, trả); admin nổ hũ ảo ⇒ có `iJp` và `1013`; đối soát sạch.
    - Đột biến: bỏ `tJpV` khỏi `1003` ⇒ đỏ.
 5. **Trên Dưới đời B.**
-   - Hiện vật: e2e (bắt đầu, đoán, dừng, hết giờ máy đoán thay) và ca lời sửa theo câu 1.
-   - Đột biến: tuỳ cách chủ chọn ở câu 1.
+   - Hiện vật: e2e (bắt đầu, đoán, dừng, hết giờ máy đoán thay). Lệnh lỗi thời sau khi phiên hết ⇒ server trả 1500 không có `ss`,
+     như Sunwin. Phần client của câu 1 kiểm trong Preview, cùng gói vá client kế.
+   - Đột biến: bỏ `Js` khỏi 1500 ⇒ đỏ (client đời B ném lỗi khi thiếu `Js`).
 6. **Hũ ở sảnh `10000`**, bốn game.
    - Hiện vật: e2e. Sau `10001`, mỗi dòng mang gid của client.
    - Đột biến: bỏ `gid` ở một dòng ⇒ đỏ.

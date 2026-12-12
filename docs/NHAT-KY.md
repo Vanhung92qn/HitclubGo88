@@ -3,6 +3,24 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Cổng Hitclub + Go88, Pha 3 đợt 1: plan bốn game socket mini đời B, chủ duyệt (nhánh `portal/hitgo-stack`)
+
+- **Việc:** plan nối Tài Xỉu, Mini Poker, Kim Cương, Trên Dưới cho client đời B: `docs/cong/go88/THIET-KE-SOCKET-MINI.md`, 8 bước,
+  mỗi bước có hiện vật và đột biến. Lõi và đường tiền giữ nguyên; phần mới là dây đời B do phương ngữ khai.
+- **Chủ chốt [CHỦ]: "Theo đề xuất":**
+  - Trên Dưới, lời sửa khi phiên đã hết ⇒ vá client cho về màn đầu như Sunwin. Server không đổi. Vá chờ gói tới lần build client kế.
+  - Tự quay khi đóng cửa sổ (1303) ⇒ không làm.
+  - Kim Cương:
+    - cặp tính ở hai ô bất kỳ của dòng;
+    - bảng trọng số Wild 1, Xu 1, Lam 8, Lục 18, Tím 21, Đỏ 51 được duyệt;
+    - cấp mã game chuẩn mới cho bản Hitclub; lead đăng ký số.
+- **Lead cổng đặt điều kiện cho việc viết mã:**
+  - chính sách đẩy `317` là thuộc tính phương ngữ, không rẽ theo tên cổng. Có test giữ việc Sunwin bỏ lượt slot. Chỉ đẩy sau COMMIT,
+    kể cả ở đường lỗi;
+  - `sid` lấy từ id lượt quay đã ghi sổ;
+  - vá client ghi vào nhật ký vá của cổng.
+- **Còn chờ:** số mã chuẩn Kim Cương (lead); 1.3, 2.1, 2.2 xong thì mới lên cổng.
+
 ## 2026-12-13 — Cổng Hitclub + Go88, Pha 3 đợt 1: hợp đồng dây Mini Poker, Kim Cương, Trên Dưới đời B (nhánh `portal/hitgo-stack`)
 
 - **Việc:**
