@@ -3,6 +3,29 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-12 — Lead: gộp B7 (V560) và deploy B6 + B7 lên production
+
+- **Gộp B7:** nhánh `ops/background-tasks` @ `28794a0c` (một commit, cắt từ `1d0f609d`), fast-forward vào main. Lead soát V560 (vai NOLOGIN, CHECK,
+  quyền theo cột), luồng tạm dừng của `CompactionService` / `RetentionService`, cửa admin (superadmin + CSRF, hỏi mã ở Chạy ngay / Tạm dừng),
+  `BackgroundOrderService`. Kiểm (build `--no-incremental`, pg-test, `PLATFORM_REQUIRE_DATABASE=1`, skipped 0): solution 0/0, Architecture 83/83,
+  `Platform.Admin.Tests` 47/47, `BackgroundTaskTests` + `LiveMigrationTests` + `MaintenanceVerdictTests` 41/41.
+- **Deploy chung một lần:** lead gộp B7 khi B6 chưa lên prod, mà `tools/vps.sh deploy` chỉ lấy đầu main ⇒ không deploy riêng B6 được nữa (làn
+  đề nghị B6 trước). Cả hai chỉ thêm bảng / vai / hàm, chạm host admin + worker, không game hay tiền ⇒ deploy chung.
+- **Duyệt:** chủ "duyệt deploy bỏ CI" (12/12). Lệnh `bash tools/vps.sh deploy --without-staging --without-ci` từ main sạch `28794a0c`, 18:18 VN
+  (ngoài khung nén 04:30–05:15).
+- **Kiểm trên prod (hiện vật):**
+  - exit 0; game-probe PASS 60; `/health/version` = `28794a0c`; container api, admin, worker, gamehost-blue đều image `28794a0c`, healthy.
+  - migration mới nhất `20261212100000_BackgroundTasks`, trước đó `20261211130000_SessionStepUp`.
+  - `backoffice.session.elevated_until` (timestamptz) có, `backoffice_app` có SELECT + UPDATE trên cột.
+  - `report.background_task` 2 dòng, worker đã nói lịch lúc 11:22:08 UTC: nén bật 04:30, lần kế 21:30 UTC; dọn bật 05:15, lần kế 22:15 UTC;
+    không tác vụ nào dừng. `report.background_order` 0 dòng.
+  - `report.admin_order_background` thuộc `background_task_admin`, SECURITY DEFINER; vai NOLOGIN, không superuser, 0 thành viên hai chiều.
+  - đối soát 10784 (sau deploy) sạch; worker, gamehost, admin 0 dòng lỗi trong mấy phút đầu.
+  - chưa đăng nhập: `GET /api/admin/background-tasks`, `POST /api/admin/step-up`, `POST …/background-tasks/compaction/run` đều 401.
+  - B4 giữ log 5 container của lần deploy (admin, api, gamehost-blue, migrator, worker).
+- **Chủ cần biết:** thao tác nguy hiểm trên trang admin giờ hỏi mã TOTP mới (5 phút một lần nâng). Mã vừa dùng để đăng nhập không dùng lại
+  được: chờ mã kế (≤ 30 s). Trang mới: Hệ thống › Tác vụ nền — chủ tự thử theo `VAN-HANH.md` mục "Trang tác vụ nền".
+
 ## 2026-12-12 — Trang tác vụ nền (B7, V560)
 
 - **Việc:** B7 của kế hoạch nâng vận hành (mục 4.1 + 2.4 bản lead casino; chủ "Làm tiếp" 12/12).
