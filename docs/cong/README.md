@@ -1,0 +1,64 @@
+# Nhiều cổng — một mã nguồn, mỗi cổng chạy riêng
+
+Ngày: 2026-12-12 · Trạng thái: HIỆN HÀNH — cổng là gì, các cổng, họ client, và khuôn tài liệu khi thêm một cổng.
+
+Chủ dự án chốt 2026-12-12: **chung mã nguồn, chạy riêng từng cổng**; làm Hitclub và Go88 trước. Luật: `CLAUDE.md` §9.
+
+## 1. Cổng là gì
+
+- **Cổng** = một bản triển khai của MỘT thương hiệu client: client build riêng, tên miền riêng, PostgreSQL riêng, `.env`
+  riêng, tài khoản và sổ cái riêng. Trong mã: `Portal`.
+- Hai cổng không bao giờ chung database, sổ cái, tài khoản, khoá hay bí mật. Muốn chạy mỗi Sunwin thì chỉ dựng stack Sunwin;
+  thêm Hitclub không đụng dữ liệu Sunwin.
+- **Đừng nhầm** với hai thứ cũng từng được gọi là "cổng":
+  - **nguồn live**: nhà cái mà ta đọc luồng Dealer cho các game Live (Sunwin, 789Club, HITCLUB, B52, HK79, SXX…), xem
+    `../THIET-KE-LIVE.md` và `deploy/live-monitor/`. Đó là nguồn dữ liệu, không phải một bản triển khai của ta;
+  - **lối socket** của client: socket cc30, Dual, gf, C5. Tài liệu cũ viết "cổng cc30", "cổng Dual"; chữ viết mới gọi là socket.
+
+## 2. Các cổng
+
+| Cổng | Client (nguồn) | Họ client | Vai trò |
+|---|---|---|---|
+| Sunwin | `Client/` — repo git riêng | A | Cổng đầu tiên, production. Tài liệu: [`sunwin/README.md`](sunwin/README.md) |
+| Hitclub | `H:\out\hitclub_PROJECT` | B | Giai đoạn 1, cùng Go88 |
+| Go88 | `H:\out\go88_moi_PROJECT` | B | Giai đoạn 1, cùng Hitclub |
+| 789Club | `H:\out\club789_PROJECT` | A (gần Sunwin) | Sau |
+| Rikvip · Haywin | `H:\out\rikvip_PROJECT` · `H:\out\haywin_PROJECT` | B (cùng một nhà, khác giao diện) | Sau |
+| iWin | `H:\out\iwin_PROJECT` | B | Sau |
+| Kclub | `H:\out\kclub_pub_PROJECT` | chưa xác minh | Sau |
+
+Cổng đổi vai trò (bắt đầu làm, lên production) ⇒ sửa bảng này trong cùng commit.
+
+## 3. Họ client "Simms" — đời A, đời B
+
+Mọi client đã đo đều là phương ngữ của cùng một nền tảng nhà cung cấp, "Simms": WebSocket thô, phong bì mảng
+`[type, zone, …]`, khung đăng nhập `[1,"Simms","","",{agentId,accessToken,…}]`, khung trong phòng `[5,"Simms",roomId,{cmd,…}]`;
+cạnh đó là các lối socket riêng (cc30/Mitek qua socket.io, "gf" của Bắn Cá, C5 của game Live).
+
+- **Đời A** — MessagePack (mặc định) và JSON; Cocos Creator 3.6.3. Sunwin, 789Club.
+- **Đời B** — JSON; lớp `WSHandlerBase` / `WSCardGameHandle` / `WSMiniGamesHandle`. Hitclub, Go88, Rikvip, Haywin, iWin.
+
+Cùng họ không có nghĩa cùng dây: tên ô, mã lệnh và gid là của **từng** client — lấy từ mã client đó, dẫn `file:dòng`
+(`CLAUDE.md` §5, §9). Sẵn có để tham khảo: hợp đồng giao thức Go88 của hệ cũ, lập từ bắt gói thật tháng 09/2026, mỗi khẳng định
+gắn nhãn [ĐO] (đo trên dây) · [MÃ] (đọc mã client) · [SUY] · [TRỐNG] — `_ke-thua/tai-lieu-cu/GO88-SAMLOC-HOP-DONG.md`,
+`GO88-LIENG-HOP-DONG.md`, `GO88-LIENG-GOI-GUI.md`, `GO88-MAUBINH-HOP-DONG.md`, `GO88-BACAY-HOP-DONG.md`, và `PROTOCOL.md` (mô hình
+hai tầng của SmartFoxServer mà cả Sunwin lẫn Go88 dùng).
+
+## 4. Thêm một cổng — khuôn tài liệu
+
+Mỗi cổng một thư mục `docs/cong/<cổng>/`, tên chữ thường không dấu (`sunwin`, `hitclub`, `go88`…):
+
+| Tệp | Nội dung |
+|---|---|
+| `README.md` | Client ở đâu (repo, bản build), họ client, tên miền và stack chạy, các game của cổng (bảng gid của client ↔ họ game của ta), khác biệt dây so với cổng gần nhất |
+| `HOP-DONG-<GAME>.md` | Hợp đồng dây của một game, chỉ KHI dây của cổng này khác cổng đã có; giống thì trỏ về tệp cũ, không chép |
+| `VA-CLIENT.md` | Nhật ký vá client của cổng (khuôn `docs/VA-CLIENT.md` của Sunwin) |
+
+Thiết kế server của một họ game (`THIET-KE-*`) dùng chung mọi cổng: viết một lần ở `docs/`; cổng nào khác thì ghi phần khác
+trong thư mục cổng đó.
+
+Thứ tự khi thêm một cổng:
+1. Đọc mã client, lập `README.md` của cổng: bảng gid, khác biệt dây.
+2. Kế hoạch, chủ dự án duyệt.
+3. Mã sau interface của cổng; test đầu–cuối ở cả hai mã hoá client dùng.
+4. Stack riêng, tên miền riêng, triển khai.

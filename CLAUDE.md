@@ -15,7 +15,8 @@ Dự án này là **nền tảng nghiên cứu và học tập kỹ thuật** c�
 ---
 
 Nền tảng game **Tiếp Tục Xây Dựng**: backend .NET 10 + PostgreSQL, chạy bằng Docker Compose trên Ubuntu,
-phục vụ client Cocos Creator 3.6.3 có sẵn ở `Client/`.
+phục vụ các client họ "Simms". **Một mã nguồn, mỗi cổng chạy riêng** (§9): cổng đầu tiên là Sunwin (client Cocos
+Creator 3.6.3 có sẵn ở `Client/`); các cổng khác ở `docs/cong/README.md`.
 
 Các quy tắc dưới đây ưu tiên **đúng** hơn **nhanh**. Việc thật sự vặt thì tự xử; nhưng thứ gì chạm
 tiền, giao thức, lược đồ DB, hạ tầng thì không có gì là "vặt".
@@ -26,14 +27,15 @@ tiền, giao thức, lược đồ DB, hạ tầng thì không có gì là "vặ
 
 | # | Tệp | Vì sao |
 |---|---|---|
-| 0 | `docs/README.md` | **Bản đồ docs + trạng thái dự án** (cửa vào). Chính sách sandbox: `docs/TINH-NANG-CHO-PHEP.md`. Quy ước viết docs/memory: `docs/QUY-UOC-TAI-LIEU.md` |
+| 0 | `docs/README.md` | **Bản đồ docs + danh mục game** (cửa vào). Chính sách sandbox: `docs/TINH-NANG-CHO-PHEP.md`. Quy ước viết docs/memory: `docs/QUY-UOC-TAI-LIEU.md` |
 | 1 | `docs/KE-HOACH-NEN-TANG.md` | Kế hoạch: kiến trúc, lược đồ tiền, thứ tự các pha, tiêu chí verify từng pha |
 | 2 | `docs/BAI-HOC-TU-HE-CU.md` | Sáu bảo đảm đường tiền + quy luật chốt kiểm. Là tóm tắt — đã có chỗ thiếu, xem tệp 3 |
 | 3 | `docs/KIEM-CHUNG-HE-CU.md` | Đọc lại trực tiếp mã hệ cũ, có `file:dòng`; ghi rõ chỗ tóm tắt sai |
-| 4 | `Client/_TAI_LIEU/lop-client/README.md` + `…/build-templates/web-mobile/endpoints.json` | Điểm cắm backend |
-| 5 | `Client/_TAI_LIEU/mock/mock_p7.py` | Đặc tả SỐNG của API (máy chủ giả chạy được) |
+| 4 | `Client/_TAI_LIEU/lop-client/README.md` + `…/build-templates/web-mobile/endpoints.json` | Điểm cắm backend của cổng Sunwin (tóm tắt: `docs/cong/sunwin/README.md`) |
+| 5 | `Client/_TAI_LIEU/mock/mock_p7.py` | Đặc tả SỐNG của API cổng Sunwin (máy chủ giả chạy được) |
 | 6 | `docs/NHAT-KY.md` | Việc đã làm, quyết định đã chốt — đọc để không lặp lỗi cũ. Tệp giữ tháng hiện tại; tháng đã qua ở thư mục `docs/nhat-ky/` (mỗi tháng một tệp) |
 | 7 | `docs/THUAT-NGU.md` | **Bảng thuật ngữ** (khái niệm game → tên trong mã) — tra TRƯỚC khi đặt tên (§2). Không còn tự nạp vào phiên: phải mở |
+| 8 | `docs/cong/README.md` | **Nhiều cổng** (Sunwin, Hitclub, Go88…): cổng là gì, họ client, khuôn tài liệu khi thêm một cổng. Luật: §9 |
 
 ---
 
@@ -42,6 +44,8 @@ tiền, giao thức, lược đồ DB, hạ tầng thì không có gì là "vặ
 - **Đích chạy duy nhất: Ubuntu 24.04 + `docker compose` trên VPS.** Agent làm việc ở repo này được **toàn
   quyền SSH** vào VPS (chỉ bằng khoá SSH) để cài đặt, triển khai, chạy test cần PostgreSQL. Cách làm,
   đường dẫn, người dùng: `docs/VAN-HANH.md`.
+- 🔴 **Mỗi cổng một stack riêng**: database, `.env`, bí mật, tên miền và dự án compose của riêng nó. Hai cổng không bao giờ
+  chung database, sổ cái, tài khoản hay khoá (§9).
 - 🔴 **Cấm mọi phụ thuộc Windows**: IIS, Windows Service, HTTP.SYS, registry, `System.Drawing`,
   EventLog, WMI, đường dẫn `\`. Linux **phân biệt hoa thường** trong tên tệp:
   `cau-hinh/swebv363.json` ≠ `Cau-Hinh/swebv363.json`.
@@ -278,6 +282,7 @@ không chắp vá. Cụ thể:
 - Mọi thay đổi sửa ở **nguồn** (repo `Client`: `build-templates/`, `assets/**`, `Client/_TAI_LIEU/lop-client/`),
   rồi **build lại** bằng quy trình tái lập được — không bao giờ sửa tay trong bản build. Mỗi thay đổi ghi
   vào `docs/VA-CLIENT.md`: tệp, dòng, lý do, cách kiểm.
+- Client của cổng khác Sunwin: cùng các luật này, sửa ở nguồn của client đó; nhật ký vá ở `docs/cong/<cổng>/VA-CLIENT.md` (§9).
 
 🔴 **Cấm đổi** (giới hạn kỹ thuật, không phải chính sách): tên thuộc tính trong prefab, tên hàm mà prefab
 gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi — đổi là hỏng **IM LẶNG**.
@@ -286,7 +291,7 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 
 ## 8. Ranh giới kiến trúc (chi tiết và lý do ở `docs/KE-HOACH-NEN-TANG.md`)
 
-- **Một database PostgreSQL**, tách module bằng **schema**. Không bao giờ dựa vào giao dịch xuyên
+- **Một database PostgreSQL** cho mỗi cổng (§9), tách module bằng **schema**. Không bao giờ dựa vào giao dịch xuyên
   database (PostgreSQL không làm được — hệ cũ thì dựa vào đúng điều đó).
 - **Nghiệp vụ trong C#.** SQL chỉ gồm: định nghĩa bảng, ràng buộc (kể cả trigger **chỉ để khẳng định
   bất biến**), truy vấn. Không stored procedure chứa nghiệp vụ.
@@ -303,6 +308,23 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
   êm: ngừng mở ván mới, kết thúc hoặc huỷ-hoàn ván dở, rồi mới thoát.
 - Hạ tầng thêm vào = nợ vận hành trả hằng ngày. Chưa dùng Orleans, RabbitMQ, YARP; muốn thêm phải có
   **số đo** chứng minh cần.
+
+---
+
+## 9. Nhiều cổng — chung mã nguồn, chạy riêng từng cổng
+
+Chủ dự án chốt 2026-12-12. Các cổng, họ client, khuôn tài liệu: `docs/cong/README.md`.
+
+- **Cổng** (trong mã: `Portal`) = một bản triển khai của MỘT client: Sunwin, Hitclub, Go88… Mỗi cổng có client build riêng, tên
+  miền, database, `.env`, bí mật, tài khoản và sổ cái riêng (§1). Chạy hay dừng một cổng không đụng cổng khác.
+- **Một mã nguồn**: luật game thuần (`Games.*`), sổ cái, các bảo đảm đường tiền (§3) và chốt kiểm (§4) dùng chung — sửa một lần,
+  mọi cổng được. Phần riêng một cổng (dây của client, gid, tên ô, lệnh, cấu hình khởi động client) tách khỏi phần chung bằng
+  interface; nghiệp vụ không rẽ nhánh theo tên cổng.
+- **Dây lấy từ mã client của chính cổng đó**, dẫn `file:dòng` (§2, §5). Các client đã đo cùng họ "Simms", nhưng tên ô, mã lệnh và
+  gid là của từng client: gid của một client không suy ra gid của client khác.
+- Thêm một cổng: tài liệu ở `docs/cong/<cổng>/`; kế hoạch được chủ dự án duyệt trước khi viết mã (§6).
+- **Chữ dùng**: "cổng" chỉ nói về bản triển khai này. Nhà cái mà ta đọc luồng Dealer cho game Live là **nguồn live** (tài liệu cũ:
+  "cổng live"); lối socket của client là **socket** cc30 / Dual / gf / C5 (tài liệu cũ: "cổng cc30").
 
 ---
 

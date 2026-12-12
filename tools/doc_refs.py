@@ -19,9 +19,15 @@ History is not rewritten when a doc moves (docs/QUY-UOC-TAI-LIEU.md), so file po
 history (HISTORY below) are counted but not checked. Paths into the client repository ("Client/...")
 are not checked: that repository is not tracked here.
 
+It also checks the map, docs/README.md:
+
+  4. its game catalog (section 3) has one row for every game the migrations give a switch
+     (INSERT INTO game.game_switch), and no row for a game without one;
+  5. it links every doc directly in docs/ and in docs/huong-dan-thu/.
+
 Prints how many pointers of each kind it read and every dangling one as file:line. Exits 1 when a
-pointer dangles, and also when it read none of a kind it must see (a check that read nothing proves
-nothing).
+pointer dangles or the map misses something, and also when it read none of a kind it must see (a
+check that read nothing proves nothing).
 """
 
 from __future__ import annotations
@@ -64,6 +70,12 @@ VAN_HANH_CITE = re.compile(r"VAN-HANH(?:\.md)?[`'\"]?[\s,]{0,3}§\s*(\d+)")
 MD_PATH = re.compile(r"(?<![\w/.\-\\])((?:\.\./|\./)*(?:[A-Za-z0-9_.\-]+/)+[A-Za-z0-9_.\-]+\.md)\b")
 MD_LINK = re.compile(r"\]\(\s*<?([^)\s<>#]+\.md)(?:#[^)]*)?>?\s*\)")
 BARE_NAME = re.compile(r"(?<![\w/.\-\\])([A-Z][A-Z0-9_]*(?:-[A-Z0-9_]+)+\.md)\b")
+
+MAP = "docs/README.md"
+MIGRATIONS = "backend/src/Platform.Infrastructure/Persistence/Sql"
+SWITCH_INSERT = re.compile(r"INSERT INTO game\.game_switch\b(.*?);", re.IGNORECASE | re.DOTALL)
+SWITCH_ROW = re.compile(r"\(\s*(\d+)\s*(?:,\s*(?:true|false)\b|\))", re.IGNORECASE)  # "(100, true, …" or "(305)"
+GIDS = re.compile(r"\d+(?:\s*·\s*\d+)*")
 
 
 def tracked_files(root: Path) -> list[str]:
@@ -108,6 +120,47 @@ def claude_addresses(text: str) -> tuple[set[int], set[str], list[str]]:
 
 def van_hanh_sections(text: str) -> set[str]:
     return {m.group(1) for m in re.finditer(r"^##\s+(\d+)\.", text, re.MULTILINE)}
+
+
+def switched_games(root: Path) -> set[int]:
+    """Every game the migrations give a switch: the ids in their INSERT INTO game.game_switch statements."""
+    games: set[int] = set()
+    for sql in sorted((root / MIGRATIONS).glob("V*.sql")):
+        for m in SWITCH_INSERT.finditer(sql.read_text(encoding="utf-8")):
+            games.update(int(g) for g in SWITCH_ROW.findall(m.group(1)))
+    return games
+
+
+def catalog_games(text: str) -> list[int]:
+    """The game ids of the map's catalog: the second cell of every table row in its section 3."""
+    section = re.search(r"^## 3\.(.*?)(?=^## |\Z)", text, re.MULTILINE | re.DOTALL)
+    games: list[int] = []
+    for line in section.group(1).splitlines() if section else []:
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if line.lstrip().startswith("|") and len(cells) > 1 and GIDS.fullmatch(cells[1]):
+            games += [int(g) for g in re.findall(r"\d+", cells[1])]
+    return games
+
+
+def check_map(root: Path, files: list[str], seen: Counter) -> list[str]:
+    """What the map misses: a game with a switch and no catalog row (or the other way), a doc it does not link."""
+    text = (root / MAP).read_text(encoding="utf-8")
+    missing: list[str] = []
+    switched = switched_games(root)
+    listed = catalog_games(text)
+    seen["switched game"] = len(switched)
+    seen["catalog game"] = len(listed)
+    for game in sorted(g for g, n in Counter(listed).items() if n > 1):
+        missing.append(f"{MAP}: game {game} has more than one row in the catalog")
+    for game in sorted(switched - set(listed)):
+        missing.append(f"{MAP}: game {game} has a switch in the migrations and no row in the catalog (section 3)")
+    for game in sorted(set(listed) - switched):
+        missing.append(f"{MAP}: the catalog lists game {game}, which no migration gives a switch")
+    linked = {relative(root, "docs", m.group(1)) for m in MD_LINK.finditer(text)}
+    docs = [p for p in files if re.fullmatch(r"docs/(?:huong-dan-thu/)?[^/]+\.md", p) and p != MAP]
+    seen["mapped doc"] = len(docs)
+    missing += [f"{MAP}: no link to {p}" for p in docs if p not in linked]
+    return missing
 
 
 def main() -> int:
@@ -214,12 +267,16 @@ def main() -> int:
                         continue
                 dangling.append(f"{where}: no doc named {name}")
 
+    dangling += check_map(root, files, seen)
+
     print(f"read {seen['files']} files: CLAUDE.md {seen['claude rule']} rule and {seen['claude section']} section "
           f"pointers (rules {min(rules, default=0)}–{max(rules, default=0)}, {len(sections)} sections); "
           f"VAN-HANH {seen['van-hanh section']} section pointers; doc files {seen['md path']} paths, "
-          f"{seen['md link']} links, {seen['bare name']} bare names")
+          f"{seen['md link']} links, {seen['bare name']} bare names; the map: {seen['catalog game']} games in its "
+          f"catalog against {seen['switched game']} switches in the migrations, {seen['mapped doc']} docs to link")
     blind = [kind for kind, least in (("claude rule", 100), ("claude section", 50), ("van-hanh section", 20),
-                                      ("md path", 1000), ("bare name", 1000)) if seen[kind] < least]
+                                      ("md path", 1000), ("bare name", 1000), ("switched game", 50),
+                                      ("catalog game", 50), ("mapped doc", 100)) if seen[kind] < least]
     if rule16 == 0:
         blind.append("CLAUDE.md rule 16 (cited in the code)")
     if blind:
@@ -228,7 +285,7 @@ def main() -> int:
     for line in dangling:
         print("  " + line)
     if dangling:
-        print(f"FAIL: {len(dangling)} pointers land nowhere")
+        print(f"FAIL: {len(dangling)} pointers land nowhere or the map misses them")
         return 1
     print("OK: every pointer lands")
     return 0
