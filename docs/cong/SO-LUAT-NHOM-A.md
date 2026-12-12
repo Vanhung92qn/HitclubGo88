@@ -6,7 +6,7 @@ Ngày: 2026-12-13 · Trạng thái: HIỆN HÀNH — so luật từng game nhóm
 
 Mục lục: 1 Tóm tắt · 2 Tài Xỉu (100) · 3 Tài Xỉu MD5 (101) · 4 Mini Poker (199) · 5 Kim Cương (202) · 6 Trên Dưới (206) ·
 7 Việc nối dây (ngoài làn này) · 8 Câu hỏi cho chủ dự án · 9 Các game chưa so · 10 Tiến Lên Đếm Lá (1) ·
-11 Tiến Lên Miền Nam (11)
+11 Tiến Lên Miền Nam (11) · 12 Sâm Lốc (2)
 
 Nhãn của từng khẳng định:
 - **[MÃ]** — đọc mã client hoặc mã của ta, kèm `file:dòng`;
@@ -32,6 +32,7 @@ Nhãn của từng khẳng định:
 | 202 | Kim Cương | **KHÁC** — máy khác (biểu tượng, bảng trả, cách đếm cặp) | Máy `Games.Slots/KimCuongAnyTwo/`; trọng số và cách đếm cặp chủ duyệt 2026-12-13 | Nối dây dưới mã chuẩn 2202 (§7) |
 | 206 | Trên Dưới | **KHỚP** | — | — |
 | 1 | Tiến Lên Đếm Lá | **KHÁC** — đếm lá như Sunwin, nhưng hàng phạt nặng (14 / 14 / 18), 11 loại ăn trắng cho mọi ván, chặt chồng dồn cho người chặt cuối | Bản `Games.TienLen/HeavyBombs/`; mức giữ 112 lá đã chứng minh | Nối dây (§7): mức giữ và quyết toán cùng một luật của bàn |
+| 2 | Sâm Lốc | **KHÁC** — có đôi thông; đôi 2 không bị chặt; không có hai tứ quý; heo và tứ quý còn trên tay tính khác | — (đang chờ duyệt plan và câu trả lời) | Bản mới của họ `SamLoc`, hai bước (§12.3); câu hỏi A6–A10 (§8) |
 | 11 | Tiến Lên Miền Nam | **KHÁC** — đánh tới khi đủ hạng; tiền theo hạng, tính bằng bội số cược (đơn vị nửa cược); cóng bị loại ngay; 4 đôi thông không mở vòng | Bản `Games.TienLen/StakeMultiples/`; thuật toán thứ hai của họ: ván `RoundEnding.AllPlaced`, quyết toán `PlaceSettlement`; mức giữ 16 cược đã chứng minh | Nối dây (§7): ván đánh tiếp sau người về, khung bỏ lượt cho ghế cóng; một câu hỏi (§8) |
 
 ## 2. Tài Xỉu (gid 100)
@@ -319,6 +320,11 @@ Ghi để lead cổng chia việc. Làn này không đụng GameHost, Api, sổ 
 | A3 | Tài Xỉu MD5 101 | Một người được cược **cả hai cửa** trong một ván không? Client không chặn; họ Tài Xỉu của ta thì chặn (`Games.TaiXiu/BetAdmission.cs:85`) | §3.1 | Luật thuần nhận cả hai; cổng cược quyết lúc nối dây |
 | A4 | Tài Xỉu MD5 101 | MD5 có hũ không? Nếu có, theo khung hũ ảo admin nổ như TX 100? | 2006 có `tJpV`, `iJp`, `jpV`; luật chỉ ở FAQ từ xa | Theo TX 100 [SUY] |
 | A5 | Tiến Lên Miền Nam 11 | Bài còn **hai bộ 3 đôi thông rời nhau** (vd. 33 44 55 và 99 1010 JJ) thì thối cả hai (2 × 1,5 cược), hay chỉ bộ dài nhất như hệ cũ? Câu này không chặn việc | Hệ cũ lấy một chuỗi đôi dài nhất (`_ke-thua/CardGame-rules/TienLen/Rules/TienLenQuyetToan.cs:106-109`); ảnh không ghi | Thối cả hai: cách tách hàng của họ (`CostliestBombs`), như Sunwin và Đếm Lá; chứng minh mức giữ dựa trên cách này (§11.4) |
+| A6 | Sâm Lốc 2 | Heo còn trên tay tính **10 thay cho lá đó** (còn 9 lá có một heo ⇒ 8 + 10 = 18), hay **10 cộng thêm** như Sunwin S4 (9 + 10 = 19)? | §12.2: ảnh "Heo: Thua 10 lần tiền cược cho 1 con"; bắt gói cũ của Go88 trả 1.800 ở bàn 100 cho đúng trường hợp đó [ĐO] | Đề xuất: 10 thay cho lá đó, khớp ảnh và số đo |
+| A7 | Sâm Lốc 2 | Ảnh ghi "Tính 2 và Tứ Quý nếu có" ở thắng thường và cóng, nhưng không ghi giá tứ quý. Tứ quý còn trên tay tính bao nhiêu lá? | §12.2 | Đề xuất: 10 lá thay cho bốn lá của nó, bằng giá "Tứ Quý chặt 2" và giá một heo |
+| A8 | Sâm Lốc 2 | Hàng chặt hàng có tiền không (tứ quý chặt ba đôi thông, bốn đôi thông chặt tứ quý, tứ quý lớn đè tứ quý vừa chặt heo)? Chặt chồng trả ai? | §12.2: ảnh chỉ có "Tứ Quý chặt 2: Thua 10"; client có khung hoàn tiền `rfu` | Đề xuất như Đếm Lá chủ đã chốt: giá chặt = giá thối (heo 10, tứ quý theo A7, đôi thông 0 vì ảnh không tính thối đôi thông); chuỗi trả người chặt cuối ("A không hoàn"); không gửi `rfu`. Cách khác: như Sunwin S8, chỉ chặt heo có tiền |
+| A9 | Sâm Lốc 2 | Báo 1: ai bị phạt, bao nhiêu? Ảnh Go88: "những người còn lại không ra lá bài lớn nhất mình có … sẽ bị phạt, đền tiền cho những người chơi khác", không ghi số | §12.2; ảnh Sunwin: người giữ cửa "bị bắt đền 15 lá" | Đề xuất: giữ như Sunwin S7 (chỉ người giữ cửa, hai trường hợp, 15 × số người thua). Cách khác: "đền làng": người để lọt trả thay toàn bộ tiền thua của những người thua |
+| A10 | Sâm Lốc 2 | Đôi thông có được chứa đôi 2 không (K-K-A-A-2-2)? Client nhận khi mở vòng nhưng không bao giờ gợi ý để đè | §12.1 | Đề xuất: không, như Tiến Lên |
 
 Đã trả lời (chi tiết ở mục của từng game):
 
@@ -354,7 +360,8 @@ Các game nhóm A còn lại, so theo từng đợt đã được lead duyệt:
     - Bước 1 xong 2026-12-12: tách luật Sunwin khỏi tầng họ thành bản `LightBombs`, không đổi hành vi.
     - Bước 2 xong 2026-12-13: `HeavyBombs` (gid 1), §10.
     - Bước 3 xong 2026-12-13: `StakeMultiples` (gid 11, Miền Nam), §11.
-  - Tiếp theo: Sâm 2.
+  - Sâm 2: đã so, §12. Bản mới, chờ lead duyệt plan và chủ trả lời A6–A10.
+  - Tiếp theo: Mậu Binh 4 (so trong lúc chờ).
 - **Đợt 3**, game nhà cái: Bầu Cua 14, Bầu Cua Bonus 97, Xóc Đĩa 9, Sicbo 12. Sicbo 12 phải kiểm trên CẢ HAI client, ghi "chờ
   chủ quyết".
 - **Đợt 4**: Thần Tài 204, Aviator 221, Lô Đề 1005, Keno 129873, Xì Dách 7994, Blackjack 10. Blackjack 10 phải kiểm trên cả
@@ -733,3 +740,57 @@ còn 2♦.
   | M20 | Ghế còn bài không có hạng | 11/18 |
 
   Mẫu số: 15 = `StakeMultiplesTests`; 18 = thêm 3 ván tính chất; 25 = `StakeMultiplesTests` và `StakeMultiplesMaximumLossTests`.
+
+## 12. Sâm Lốc (gid 2) — KHÁC: cần một bản mới
+
+Nguồn:
+- **Client**: bundle `samlocremake` (`subgames/samlocremake/scripts/T669/`, `T670/`), ảnh luật `Help/luatCHoiSam.png`.
+- **Hitclub**: cùng ảnh, trùng từng byte. Mã giống hệt sau khi chuẩn hoá `T###`, trừ một dòng hiển thị: `this.isDealCard = true` ở
+  `SamLocRemakeController.ts:516` của Hitclub [ĐO].
+- **Bản Sunwin**: họ `Games.SamLoc`, luật S1–S13 ([`../THIET-KE-SAM-LOC.md`](../THIET-KE-SAM-LOC.md) §2), ảnh Sunwin
+  `Client/assets/base-tableview/data/sprites/luatchoi/lc_sam.png`.
+- **Bắt gói Sâm Go88 của hệ cũ** (2026-09-24, client đời trước `samloc`): `_ke-thua/tai-lieu-cu/GO88-SAMLOC-HOP-DONG.md`. Dùng nhãn
+  của tệp đó. Bảng chặt §8.1 của nó đã được đọc lại trên mã client hiện tại.
+
+### 12.1 Luật đánh
+
+| Điều | Hitclub/Go88 [MÃ] | Sunwin (`Games.SamLoc`) | Kết luận |
+|---|---|---|---|
+| Số người, số lá | Lưới phòng 5 ghế và 2 ghế (bắt gói cũ §9) | 2–5 người, 10 lá | KHỚP |
+| Chất | Không bao giờ quyết định: đè phải hơn bậc (`T669/SamLocRemakeGetCardsHeigherHelper.ts:105`, `:127`; nhánh so chất là mã chết) | `Combination.cs:124-139` | KHỚP |
+| Sảnh | A-2-3, 2-3-4 … Q-K-A; không có K-A-2; cùng độ dài, so lá thấp nhất (`T669/SamLocRemakeCardsTypeHelper.ts:17-35`, `GetCardsHeigherHelper.ts:34-97`) | Như vậy (`Combination.cs:28`, `:174`) | KHỚP |
+| **Đôi thông** | Có ba đôi thông và bốn đôi thông (`T670/SamLocRemakeConstant.ts:128-136`, `CardsTypeHelper.ts:45-58`); client chạy hiệu ứng chặt khi đánh chúng (`T670/SamLocRemakeController.ts:776-800`). Ảnh: "Tương tự như Tiến lên đếm lá …" | Không có | **KHÁC** |
+| **Bảng chặt** | `T669/SamLocRemakeRecommendCardsHelper.ts:6-62`: lá 2 lẻ chỉ bị tứ quý chặt; **đôi 2 không gì đè được**; tứ quý bị tứ quý lớn hơn hoặc **bốn đôi thông bất kỳ** chặt; ba đôi thông bị ba đôi thông lớn hơn, bốn đôi thông bất kỳ, tứ quý bất kỳ chặt; bốn đôi thông chỉ bị bốn đôi thông lớn hơn chặt. Ảnh: "Tứ quý chỉ có thể chặt 1 quân 2" | Tứ quý chặt lá 2; **hai tứ quý chặt đôi 2**; tứ quý lớn đè tứ quý nhỏ (`Combination.cs:124-148`) | **KHÁC** |
+| Nước client cho bấm | Client bôi đen mọi lá không nằm trong gợi ý và tắt nút Đánh (`Controller.ts:734-750`), nên server phải nhận MỌI nước client gợi ý | — | Ràng buộc cho bản mới |
+| Hai tứ quý | Không phải một bộ: tám lá ấy không thành loại nào (`RecommendCardsHelper.ts:63-65`) | Một bộ, chặt đôi 2, không được mở vòng (S12) | **KHÁC** |
+| Đôi thông có lá 2 | Lúc mở vòng, client nhận K-K-A-A-2-2 là ba đôi thông, vì `forEach … return false` không có tác dụng (`CardsTypeHelper.ts:45-51`). Nhưng nó không bao giờ gợi ý đôi thông có 2 để đè (`GetCardsHeigherHelper.ts:169`) | — | [SUY] Không có 2 trong đôi thông, như Tiến Lên (§8 A10) |
+| Ăn trắng | 6 loại `wcr` 1–6: Đồng Hoa, Tứ Quý 2, Ba Xám, Năm Đôi, Sảnh Rồng, Sảnh Rồng Đồng Hoa (`Constant.ts:103-111`). Client chỉ hiện, không tự tính | Cùng 6 loại, cùng mã (`InstantWin.cs:12-28`) | KHỚP theo tên và mã |
+| Bốn đôi thông chặt tứ quý | Chặt được tứ quý BẤT KỲ. Hàm gợi ý truyền `{n: 3, s: 1}` chữ thường mà hàm nhận đọc `N`/`S` (`RecommendCardsHelper.ts:57-62`), nên phép so bậc luôn sai và bỏ qua. Bắt gói cũ gọi đây là lỗi client; nhưng nó trùng luật dân gian Tiến Lên "4 đôi thông chặt tứ quý" | — | Làm theo client: server phải nhận nước client cho bấm |
+
+### 12.2 Luật tiền
+
+| Điều | Hitclub/Go88: ảnh, nguyên văn | Sunwin (S#) | Kết luận |
+|---|---|---|---|
+| Đơn vị | "Mỗi lá bài được tính bằng 1 lần tiền cược" | lá × cược | KHỚP |
+| Ăn trắng | "Ăn Trắng: Ăn mỗi người chơi còn lại 20 lần tiền cược." | S9: 20 | KHỚP |
+| Báo Sâm | "Báo Sâm : Ăn mỗi người chơi 20 lần tiền cược (Không phạt thêm 2 và hàng)" | S1, S11 | KHỚP |
+| Báo Sâm bị chặn | "Báo Sâm thất bại: Phạt 20 lần tiền cược x số người chơi." | S2: người báo trả người chặn 20 × (n − 1) | KHỚP. Bắt gói cũ, bàn 2 người: người chặn nhận 20 × cược (§6.2 của tệp đó) [ĐO], nên "số người chơi" là số người còn lại |
+| Thắng thường | "Thắng bình thường: Số lá còn lại X Mức cược (Tính 2 và Tứ Quý nếu có)" | S3 + S4: số lá còn, mỗi lá 2 thêm 10. Không tính tứ quý | **KHÁC**: tứ quý (§8 A7); cách tính heo (dòng dưới) |
+| Heo còn trên tay | "Heo: Thua 10 lần tiền cược cho 1 con." | S4: 10 CỘNG THÊM vào lá đó (11 mỗi con) | **KHÁC** [SUY] (§8 A6). Bắt gói cũ: còn 9 lá có 2♣, bàn 100, trả 1.800 (§6.1 của tệp đó) [ĐO]. "10 thay cho lá đó" cho (8 + 10) × 100 = 1.800; S4 cho 1.900 |
+| Cóng | "Cóng: Phạt 15 lần tiền cược (Tính 2 và Tứ Quý nếu có)." | S5: 15 + 10 mỗi lá 2 | **KHÁC**: tứ quý (§8 A7) |
+| Tứ quý chặt 2 | "Tứ Quý chặt 2 : Thua 10 lần tiền cược." | S8: 10 mỗi lá 2, cả đôi 2 | KHỚP với lá 2 lẻ; ở Go88 đôi 2 không bị chặt |
+| Về bằng 2 | "Thối 2 (Về bằng quân 2): thua 15 lần tiền cược." | S6: người về trả mỗi người khác 15 | KHỚP |
+| Báo 1 | "Khi người chơi còn 1 lá bài trên tay sẽ "Báo 1", những người còn lại không ra lá bài lớn nhất mình có để chặn người "Báo 1" về, sẽ bị phạt, đền tiền cho những người chơi khác." Không ghi số. Client có dấu `DEN` = 3 (`Constant.ts:186`) | S7: chỉ người giữ cửa (ghế liền trước), hai trường hợp, trả người về 15 × số người thua; ảnh Sunwin: "bị bắt đền 15 lá" | **Chưa rõ** (§8 A9) |
+| Hàng chặt hàng, chặt chồng | Ảnh không ghi. Client có khung hoàn tiền `rfu` ở lượt đánh và cuối ván (`Controller.ts:625-628`, `:967-970`) | S8: tứ quý đè tứ quý không có tiền | **Chưa rõ** (§8 A8) |
+| Phế | Client không ghi. Bắt gói cũ: 2%, chỉ thu bên thắng, làm tròn xuống, khớp 4/4 mẫu (§6.2 của tệp đó) [ĐO] | S13: 2% | KHỚP |
+| Mức giữ | Bắt gói cũ: `guaranteed_gold` = 45 × cược ở bàn 2 ghế (§6.5 của tệp đó) [ĐO] | 45 lá ở 2 người | KHỚP ở bàn 2. Bản mới thêm tứ quý và đôi thông thì phải chứng minh lại |
+
+### 12.3 Việc phải làm
+
+Sâm Go88 là một **bản mới** của họ `SamLoc`: khác bảng chặt (có đôi thông, đôi 2 không bị chặt, không có hai tứ quý) và khác tiền. Giống
+Tiến Lên, chia hai bước (plan gửi lead cổng, chờ duyệt):
+1. Tách luật Sunwin khỏi tầng họ thành một bản, không đổi hành vi. Luật của một ván (bảng chặt, bảng giá, mức giữ) đi theo ván, như
+   `TienLenRules`. Chứng minh không đổi bằng một bản ghi vàng sinh TRƯỚC khi sửa mã.
+2. Bản Go88: đôi thông, bảng chặt của client, tiền theo các câu A6–A9; chứng minh lại mức giữ; test tính chất; đột biến ở chỗ tiền.
+
+Nợ nối dây (ghi vào §7 khi làm): não bot Sâm (`BaselineBrain`, `ExpertBrain`, `SightSearch`) đang gắn luật Sunwin; dây `rfu`, dấu `lt`.
