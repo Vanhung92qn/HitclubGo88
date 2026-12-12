@@ -166,6 +166,7 @@ Bước 0.2 đã tự đọc LCA (183 dòng) và `T583/appConfig.js:18-20` [TỰ
 - `GET`; client nối `?key=<Date.now()>` (PS:118-127) ⇒ server bỏ qua chuỗi truy vấn.
 - Lỗi mạng hay thân hỏng ⇒ client thử lại cùng URL, tối đa 3 lần (bộ đếm PS:98), rồi hiện popup "Không tải được dữ liệu, vui lòng thử lại
   sau" (PS:99). Bản gốc treo màn tải khi `readConfig` trả `null` (mục 1.2, bước 6).
+- HTTP ≥ 400 ⇒ như thân hỏng (vá GHM:307-314); bản gốc treo.
 
 **Trả lời của server**:
 - `200`, `Content-Type: application/json; charset=utf-8`, `Cache-Control: no-store`.
