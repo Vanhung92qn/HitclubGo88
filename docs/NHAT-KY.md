@@ -3,6 +3,22 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-12 — Lead: deploy B10 (lịch bảo trì, V561) lên production
+
+- **Duyệt:** chủ "duyệt deploy bỏ CI" (12/12). Lệnh `bash tools/vps.sh deploy --without-staging --without-ci` từ main sạch `68b54b4a`, 21:25 VN.
+- **Kiểm trên prod (hiện vật):**
+  - exit 0; game-probe PASS 60; revision `727c06e2` = commit `68b54b4a`.
+  - migrator: "Pending migrations: 1 [20261212110000_MaintenanceWindows]". Dòng "Schema is current" in V570 vì lấy migration có mốc lớn nhất,
+    đúng như làn báo trước. Lịch sử có đủ ba mốc của ngày: `…100000_BackgroundTasks`, `…110000_MaintenanceWindows`, `…200000_DatabasePortal`.
+  - `game.maintenance_pass` = 4 dòng: id 1–4 `admingame`…`admingame4`, kind 1. `game.maintenance_window` 0 dòng.
+  - đối soát 10821 (sau deploy) sạch; api, worker, gamehost-green, admin 0 dòng lỗi trong 5 phút đầu; `platform.portal` vẫn `sunwin`.
+  - chưa đăng nhập: `GET /api/admin/maintenance-schedule` 401.
+- **Cạm bẫy:**
+  - Deploy này chạy CÙNG LÚC với lần dựng stack `hitclub` đầu tiên của làn cổng: hai lệnh, hai khoá khác nhau, cùng một daemon. RAM còn khoảng
+    8,3 GB nên không sao. Từ đây: không deploy cổng khi Sunwin đang deploy.
+  - Hai cổng dùng chung tag image với Sunwin (`749bd7eb` lúc này). `prune-images.sh` giữ 5 image mới nhất mỗi repository; sau deploy này
+    `749bd7eb` vẫn còn. Làn cổng soát xem bước prune có bao giờ xoá image container cổng đang dùng không.
+
 ## 2026-12-12 — Lead: gộp và deploy bước 1.2 của Hitclub/Go88 (platform-edge, tạo lại caddy); gộp B10
 
 - **Gộp bước 1.2:** `portal/hitgo-stack` gồm `aa9f2070` (vá caddy-selftest), `c6218c6f` (platform-edge + 4 khối Caddyfile + `portal-guard.py` +
