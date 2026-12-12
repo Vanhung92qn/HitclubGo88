@@ -42,7 +42,7 @@ Nhãn của từng khẳng định:
 | 11 | Tiến Lên Miền Nam | **KHÁC** — đánh tới khi đủ hạng; tiền theo hạng, tính bằng bội số cược (đơn vị nửa cược); cóng bị loại ngay; 4 đôi thông không mở vòng | Bản `Games.TienLen/StakeMultiples/`; thuật toán thứ hai của họ: ván `RoundEnding.AllPlaced`, quyết toán `PlaceSettlement`; mức giữ 16 cược đã chứng minh | Nối dây (§7): ván đánh tiếp sau người về, khung bỏ lượt cho ghế cóng; một câu hỏi (§8) |
 | 9 | Xóc Đĩa | Luật ván **KHỚP** (kết cục, cửa, tỉ lệ 1%). Client có 7 cửa (bản thường Sunwin 6), MD5 và hũ tuỳ bàn | — | Câu A17 (§8); nút trợ giúp hỏng (§7) |
 | 12 | Sicbo | Không có scene ở cả hai client: không so được | — | Câu A18 (§8) |
-| 14 | Bầu Cua | **KHỚP** (trả 1 / 2 / 3, không phế). Hũ chia như Mô hình A bản 2 | — | Bốn ô slot của hũ theo Mô hình A (§18) |
+| 14 | Bầu Cua | **KHỚP** (trả 1 / 2 / 3, không phế). Hũ chia như Mô hình A bản 2 | — | Bốn ô slot của hũ: lead duyệt, bốn điều kiện (§18) |
 | 97 | Bầu Cua Bonus | **KHÁC** — bản mới: ô thưởng `{con, mc, pm}` công bố sau khi ngừng cược. Client không chứa luật tiền | — | Câu A16 (§8), rồi bản `Games.BauCua/Bonus/` |
 
 ## 2. Tài Xỉu (gid 100)
@@ -372,7 +372,8 @@ Ghi để lead cổng chia việc. Làn này không đụng GameHost, Api, sổ 
   - Nếu chủ chọn có Ù gửi: client không có kiểu kết quả riêng (`EPhomRank`) và không tự báo ù sau khi gửi. Server tự kết ván và gửi
     `fT` của Ù thường (10) [SUY].
 - **Bầu Cua 14** (§18): khung kết ván 1407 mang `jpl[0]` (`jpf`, `jpa`, `jpi`, `jpl`, `jpMS`); ảnh chụp mang `jSRs`; danh sách
-  chip `coins`. Bốn ô slot theo Mô hình A (§18).
+  chip `coins`. Bốn ô slot theo bốn điều kiện lead duyệt (§18). Riêng điều kiện 2: `jpMS`, `jpf` chỉ đi trong 1407 sau khi khoá ván;
+  `jSRs` chỉ mang ván đã xong, và chỉ gửi trong ảnh chụp ngoài pha cược. Không khung nào của pha cược mang ô slot.
 - **Bầu Cua Bonus 97** (§19): đi socket mini, lệnh 23000–23026. Danh sách chip chọn theo `brandCode` trong hồ sơ
   (`BauCuaBonusConfig.ts:10-11`): muốn chip 1K … 50 tr thì hồ sơ cổng đặt một `brandCode` của nhóm Go88 [SUY].
 - **Xóc Đĩa 9** (§20):
@@ -1265,11 +1266,23 @@ Nguồn:
 
 Việc phải làm:
 - Luật thuần không đổi. Bản đời B dùng bảng trả và lõi ván của họ `BauCua`.
-- **Bốn ô slot của hũ** là chỗ người chơi thấy. Theo Mô hình A, đề xuất [SUY]:
-  - ván thường: server rút bốn con bằng RNG mật mã, rút lại nếu cả bốn trùng nhau;
-  - ván admin nổ: bốn ô là con của cửa nổ.
+- **Bốn ô slot của hũ: lead cổng duyệt 2026-12-13**, kèm bốn điều kiện. Không cần hỏi chủ: đây là hệ quả của Mô hình A bản 2 mà
+  chủ đã duyệt cho Bầu Cua (THIET-KE-HU §14, dòng 2026-10-18). Tiền lệ: hai cuộn minislot của Lộc Thú (THIET-KE-HU §13.1). Khác Lộc
+  Thú: ở đây cửa nổ là con của bốn ô, không cần xí ngầu trùng theo.
+  1. Bốn ô là một phần kết quả ván, như cuộn Lộc Thú. Chúng được rút bằng RNG mật mã lúc mở ván, trong cùng câu ghi với xí ngầu, và
+     chỉ đổi được ở bước khoá ván (khuôn trigger GAM02). Ván admin nổ: bước khoá đặt bốn ô thành con của cửa nổ (THIET-KE-HU §4, §13).
+  2. **Không bao giờ gửi ô trước khi đóng cược.** `jpMS` và `jpf` chỉ có trong khung sau khi khoá ván; `jSRs` khi nối lại chỉ mang
+     ván đã xong. Gửi sớm thì ván admin nổ lộ cửa nổ (CLAUDE.md quy tắc 17).
+  3. Ván thường không bao giờ ra bốn ô trùng nhau. Test: RNG tiêm vào cho bốn ô trùng ở lần rút đầu thì phải rút lại; cộng một test
+     nhiều ván. Đột biến: bỏ bước rút lại thì test phải đỏ.
+  4. Ván nổ: bốn ô bằng con của cửa nổ, tiền chia theo THIET-KE-HU §5, khung khớp sổ. Đột biến: ô lệch cửa nổ thì test phải đỏ.
 
-  Đây là hệ quả của Mô hình A, không phải luật mới, nhưng là chỗ người chơi thấy: lead cổng duyệt hoặc chuyển chủ.
+  Đọc client cho điều kiện 2 [MÃ]: client không cần ô nào trong pha cược.
+  - Mở ván 1404 (`startGame`) chỉ chạy hoạt cảnh rồi đặt lại bốn cột (`BauCuaController.ts:766-771`).
+  - Ô chỉ đến ở khung kết ván 1407 (`FINISH_GAME`, `finishThisGame`), qua `jpl[0].jpMS` (`:907-935`). Khung này mang cả xí ngầu `rt`
+    và tiền, nên đi sau khoá ván.
+  - Ảnh chụp chỉ đọc `jSRs` khi ván không ở pha cược: `gS` ∈ {4, 5, 6} thì client đặt lại cột và bỏ qua `jSRs` (`:470-472`,
+    `:492-499`); ngoài pha cược mới hiện `jSRs` (`:500-503`).
 - Dây (làn Phương ngữ): khung `jpl[0]` với `jpf`, `jpa`, `jpi`, `jpl`, `jpMS`; `jSRs` khi nối lại; `coins`.
 
 ## 19. Bầu Cua Bonus (gid 97) — KHÁC: bản mới; client không chứa luật tiền, chờ chủ
