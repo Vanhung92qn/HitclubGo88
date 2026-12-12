@@ -6,7 +6,8 @@ Ngày: 2026-12-13 · Trạng thái: HIỆN HÀNH — so luật từng game nhóm
 
 Mục lục: 1 Tóm tắt · 2 Tài Xỉu (100) · 3 Tài Xỉu MD5 (101) · 4 Mini Poker (199) · 5 Kim Cương (202) · 6 Trên Dưới (206) ·
 7 Việc nối dây (ngoài làn này) · 8 Câu hỏi cho chủ dự án · 9 Các game chưa so · 10 Tiến Lên Đếm Lá (1) ·
-11 Tiến Lên Miền Nam (11) · 12 Sâm Lốc (2) · 13 Mậu Binh (4) · 14 Liêng (5) · 15 Poker (6) · 16 Xì Tố (7)
+11 Tiến Lên Miền Nam (11) · 12 Sâm Lốc (2) · 13 Mậu Binh (4) · 14 Liêng (5) · 15 Poker (6) · 16 Xì Tố (7) ·
+17 Phỏm (8)
 
 Nhãn của từng khẳng định:
 - **[MÃ]** — đọc mã client hoặc mã của ta, kèm `file:dòng`;
@@ -37,6 +38,7 @@ Nhãn của từng khẳng định:
 | 5 | Liêng | **KHỚP** luật bài: chỉ khác Q-K-A, chủ đã chốt như Sunwin, phải vá client. **Chưa rõ** số vòng cược (ảnh: "tối đa 3 vòng"). Popup Tố của client chào rộng hơn luật | Máy đo nhãn `tools/lieng-diff/go88-labels.mjs` (§14.1) | Câu A13 (§8); trần tố, lead chọn (§14.3); vá client (§7) |
 | 6 | Poker | **KHỚP** (No-Limit Hold'em, mù `b` / `2b`, nhãn `rh` 0–9) | — | Dây: `id` nồi đánh từ 1; trần tố tính cả ghế ngồi chờ (§7, §15) |
 | 7 | Xì Tố | **KHÁC**: không có trần tố 20 × như Sunwin; ảnh đọc theo chữ thì chỉ tố từ lá thứ ba (ba vòng). Còn lại khớp | — | Câu A14 (§8); nhãn tự chấm của client, đối chứng cùng Mậu Binh (§16) |
+| 8 | Phỏm | **KHÁC** bảng tiền: ăn lá thứ hai 2 cược; ù tròn và ù khan (hai ảnh Go88 ghi ngược nhau); thêm Ù gửi; điều kiện đền khác. Luật đánh khớp. Client tự báo ù, không có nút | — | Câu A15 (§8); khung ăn 853 thiếu `fP.m`, `fP.lm` (§7) |
 | 11 | Tiến Lên Miền Nam | **KHÁC** — đánh tới khi đủ hạng; tiền theo hạng, tính bằng bội số cược (đơn vị nửa cược); cóng bị loại ngay; 4 đôi thông không mở vòng | Bản `Games.TienLen/StakeMultiples/`; thuật toán thứ hai của họ: ván `RoundEnding.AllPlaced`, quyết toán `PlaceSettlement`; mức giữ 16 cược đã chứng minh | Nối dây (§7): ván đánh tiếp sau người về, khung bỏ lượt cho ghế cóng; một câu hỏi (§8) |
 
 ## 2. Tài Xỉu (gid 100)
@@ -329,7 +331,7 @@ Ghi để lead cổng chia việc. Làn này không đụng GameHost, Api, sổ 
     Q-K-A thấy "1 điểm" lúc lật, rồi "Liêng" lúc kết ván. Vá khối chấm `LiengController.ts:737-768`: ba lá khác nhau `[1, 12, 13]` cũng
     là Liêng (11). Kiểm bằng `node tools/lieng-diff/go88-labels.mjs --assets <client> --expect 0`; hôm nay ra 64.
   - **Trần tố**: lead cổng chọn (a) 2026-12-13. Dây đời B kẹp `704.b` vượt trần về đúng trần, bằng hàm trần của luật thuần; dây
-    Sunwin vẫn từ chối. Điều kiện và test PostgreSQL ở §14.3.
+    Sunwin vẫn từ chối. Chỉ kẹp phần vượt trần chip, không kẹp qua trần do luật đặt (điều kiện 6). Điều kiện và test PostgreSQL ở §14.3.
   - **Lệnh trùng**: bật ô tự "Theo" mà người trước tố hoặc tất tay, client gửi THEO hai lần cho cùng một khung 701 (`:886`, rồi `:889`).
     Tầng bàn phải bỏ bản thứ hai mà không báo lỗi cho người chơi. Nếu chủ chọn cách 2 hoặc 3 (§14.2), bản thứ hai có thể tới đúng
     lúc lượt mới của chính ghế đó và được nhận như Xem. Hệ cũ đã đo được lỗi này (`LiengBetting.cs`, phần chú thích "chốt 2").
@@ -338,14 +340,30 @@ Ghi để lead cổng chia việc. Làn này không đụng GameHost, Api, sổ 
   - **`id` của nồi đánh từ 1.** Client lấy `id − 1` làm chỉ số ô nồi (`PokerController.ts:906`, `:951`). Bản Sunwin đánh từ 0
     (`Platform.Protocol/Poker/PokerFrames.cs:197`, `:425`; [`../HOP-DONG-POKER.md`](../HOP-DONG-POKER.md) §7.3). Gửi `id` 0 cho client đời B là `listPkPots[-1]`, hỏng khung nồi. Làn Phương
     ngữ đo trên client.
-  - **Trần tố**: thanh tố tính cả ghế ngồi chờ chưa úp (§15). Cùng cách xử với Liêng: kẹp `757.b` ở dây đời B (§14.3), chờ lead
-    cổng xác nhận cho Poker. Client Poker
+  - **Trần tố**: thanh tố tính cả ghế ngồi chờ chưa úp (§15). Lead cổng đồng ý kẹp `757.b` như Liêng (2026-12-13), đủ các
+    điều kiện ở §14.3, kể cả điều kiện 6: chỉ kẹp phần vượt trần chip. Client Poker
     cũng vẽ lại từ khung server: `setBetStateForPlayer` gán `_money`, `_currentBet` từ khung lượt (`PokerController.ts:509-510`) [MÃ].
 - **Xì Tố 7** (§16):
-  - **Trần tố**: thanh tố đời B cùng công thức với Poker, tính cả ghế ngồi chờ chưa úp. Kẹp `808.b` như Liêng, chờ lead cổng xác nhận.
+  - **Trần tố**: thanh tố đời B cùng công thức với Poker, tính cả ghế ngồi chờ chưa úp. Lead cổng đồng ý kẹp `808.b` như Liêng
+    (2026-12-13), theo điều kiện 6 (§14.3): chỉ kẹp phần vượt trần chip. Nếu chủ giữ trần 20 × (A14 a) thì không được kẹp qua trần đó:
+    phải vá thanh tố client (cần chủ duyệt), hoặc dùng bản luật không có trần 20 ×.
     Client cũng vẽ lại từ khung server: `sendRaise` rồi thôi (`XiToController.ts:384`), chip và cược gán từ khung 803 (`:489-490`) [MÃ].
   - **Vòng cược đầu** theo A14: tố từ lá thứ ba thì `802` đi không `tP`, rồi `803` có `ps` mở vòng (client nhận cả hai,
     `XiToController.ts:313-326`, `:293-306`).
+- **Phỏm 8** (§17):
+  - **Khung ăn 853**: client đời B đọc `fP.m`, gán thẳng làm số dư của ghế ăn (`PhomController.ts:911`, `:923`), và `fP.lm`, hiện
+    ở ghế bị ăn (`:913`, `:981`). Khung Sunwin chỉ có `fP.uid`, `fP.puid`, `fP.mX` (`Platform.Protocol/Phom/PhomFrames.cs:125-144`), vì
+    tiền ăn chỉ ghi lúc quyết toán (giữ theo ván). Thiếu `fP.m` thì client gán `undefined` cho số dư ghế ăn. Làn Phương ngữ chọn giá
+    trị, vd. `m` = số dư đang hiện cộng `mX`, `lm` = −`mX` [SUY].
+  - **Tự báo ù**: client gửi 858 không cần người bấm, khi khung bốc, khung ăn hay khung nối lại có `sMs` từ 9 lá (`:287-289`,
+    `:864`, `:967`), và 2 s sau khi chia nếu có `cfl` (`:541-545`). Luật Sunwin đã nhận 858 đúng các lúc đó
+    ([`../HOP-DONG-PHOM.md`](../HOP-DONG-PHOM.md) §8.4). `sMs` phải là các lá trong phỏm của cách ù mỗi khi ù được, và không bao giờ
+    đủ 9 lá khi không ù được; nếu không, client tự báo ù sai rồi nhận lỗi. Bản Sunwin lấy `sMs` từ cùng hàm kiểm ù
+    (`Games.Phom/Round.cs:607-611`) [SUY].
+  - **`cmc`** (chuyển bài): client dời lá `cmc` từ chiếu nào có nó sang chiếu của ghế bị ăn (`:915`, `:952-966`). Không gửi, như
+    Sunwin, trừ khi chủ chọn khác ở A15.
+  - Nếu chủ chọn có Ù gửi: client không có kiểu kết quả riêng (`EPhomRank`) và không tự báo ù sau khi gửi. Server tự kết ván và gửi
+    `fT` của Ù thường (10) [SUY].
 - **FAQ từ xa**: nút trợ giúp của TX 100 và MD5 chỉ mở FAQ từ xa (`"taixiuBalance"`, `"taiXiuMD5"`, `"taiXiuSHA256"`,
   `"taiXiuMD5GuideCheck"`). Hồ sơ cấu hình không có mục `popupFAQRemoteConfig` tương ứng thì client báo "Không thể kết nối đến
   máy chủ. Xin Thử lại!" (`T641/CommonPrefabsManager.ts:1973-2008`). Cần nội dung FAQ, hoặc trỏ về ảnh tại chỗ.
@@ -366,6 +384,7 @@ Ghi để lead cổng chia việc. Làn này không đụng GameHost, Api, sổ 
 | A12 | Mậu Binh 4 | Binh lủng "Mỗi chi thua đền x2": nhà kia có chi được thưởng thì nhân đôi cả thưởng (vd. thua chi giữa gặp thùng phá sảnh = 40), hay cố định 6 chi cho mỗi nhà như Sunwin? | §13.1 | Đề xuất: theo ảnh, nhân đôi đúng số chi mỗi chi thua (kể cả thưởng) |
 | A13 | Liêng 5 | Ảnh Go88: "Có tối đa 3 vòng cược". Hiểu thế nào? **1** như Sunwin: một vòng, tố lại không giới hạn, hết cược khi mọi người đã bằng mức. **2** như hệ cũ: ba vòng trọn, hết vòng thì ai cũng hành động lại, hết vòng 3 mới lật bài. **3** tối đa ba vòng, nhưng một vòng không ai tố thì lật bài luôn. Ví dụ ba ghế, cược 100: A xem, B tố 100, C theo, A theo. Cách 1: lật bài. Cách 2: vòng 2 và vòng 3 cả bàn lại được Xem/Tố/Úp. Cách 3: vòng 2, cả bàn xem thì lật | §14.2: client không đếm vòng; hệ cũ cài cách 2 nhưng ghi "chưa chốt" | Đề xuất: cách 2, như hệ cũ của chủ và đúng chữ ảnh. Cách 1 không phải sửa luật thuần |
 | A14 | Xì Tố 7 | Hai chỗ ảnh Go88 khác ảnh Sunwin. **(a) Trần tố**: Sunwin giới hạn phần tố thêm 1–20 lần mức cược (trừ tố tất). Ảnh Go88 không nói, thanh tố của client cũng không giới hạn (chỉ chặn bằng chip). Go88 có giới hạn 20 × không? **(b) Vòng cược đầu**: Sunwin cược ngay sau khi lật lá tẩy (bốn vòng). Ảnh Go88: "Sau đó dùng cọc bài còn lại chia cho mỗi người 1 lá … Người chơi có thể bắt đầu tố", tức chỉ tố từ lá thứ ba (ba vòng). Go88 tố từ lúc nào? Kèm: bộ bài 32 lá (7…A) như Sunwin? | §16 | Đề xuất: (a) không giới hạn, theo client; (b) theo chữ ảnh Go88, tố từ lá thứ ba; 32 lá như Sunwin |
+| A15 | Phỏm 8 | Năm chỗ ảnh Go88 khác luật Sunwin của ta, hoặc tự mâu thuẫn. **(a) Ăn lá thường**: ảnh 2 ghi "Ăn bài lần 1: X1", "Ăn bài lần 2: X2" (ảnh Sunwin cũng ghi "ăn 2 lá = 2"); ta tính mọi lá 1. "Lần" đếm theo người ăn (lá thứ hai mà ghế đó ăn trong ván)? Lá thứ ba không phải chốt thì bao nhiêu? **(b) Ù tròn / Ù khan**: ảnh 1 ghi 10 / 5, ảnh 2 ghi 5 / 10; ta tính 5 / 5. **(c) Ù gửi X5**: ta không cho hạ và gửi làm trống tay. Ù gửi là gì? **(d) Đền**: ảnh 1 ghi "ù này xảy ra trong vòng cuối, người cuối cùng ăn bài trong vòng này (nếu có) sẽ đền"; ta: người ù đã ăn 3 lá của một ghế thì ghế đó đền. Hai cách đọc chữ ảnh, ví dụ ở §17. Go88 dùng điều kiện nào, hay cả hai? **(e) Xào khan X4**: là gì? Kèm: "Cháy X4" (ảnh 2) có phải móm không? Go88 có chuyển bài không (client nhận `cmc`)? | §17 | Đề xuất: (a) đếm theo người ăn: lá ăn đầu 1, các lá sau 2, chốt 4; (b) 10 / 5, như ảnh 1 và ảnh Sunwin; (c) trong lượt hạ, hạ và gửi xong chỉ còn lá để đánh thì ù, ván kết; (d) chưa đề xuất, giữ luật 3 lá của Sunwin tới khi chủ chọn; (e) chưa đề xuất, giữ không gửi như Sunwin; cháy = móm; không chuyển bài, như Sunwin |
 
 Đã trả lời (chi tiết ở mục của từng game):
 
@@ -408,7 +427,8 @@ Các game nhóm A còn lại, so theo từng đợt đã được lead duyệt:
   - Liêng 5: đã so 2026-12-13, §14. Luật bài khớp; số vòng cược chờ A13; trần tố chờ lead chọn.
   - Poker 6: đã so 2026-12-13, §15. KHỚP; hai việc dây ở §7.
   - Xì Tố 7: đã so 2026-12-13, §16. Trần tố 20 × và vòng cược đầu chờ A14.
-  - Tiếp theo: so Phỏm 8.
+  - Phỏm 8: đã so 2026-12-13, §17. Bảng tiền, Ù gửi và điều kiện đền chờ A15.
+  - Đợt 2 đã so đủ tám game. Tiếp theo: đợt 3.
 - **Đợt 3**, game nhà cái: Bầu Cua 14, Bầu Cua Bonus 97, Xóc Đĩa 9, Sicbo 12. Sicbo 12 phải kiểm trên CẢ HAI client, ghi "chờ
   chủ quyết".
 - **Đợt 4**: Thần Tài 204, Aviator 221, Lô Đề 1005, Keno 129873, Xì Dách 7994, Blackjack 10. Blackjack 10 phải kiểm trên cả
@@ -1048,6 +1068,12 @@ Nếu server giữ luật Sunwin mà không làm gì, ở cả ba bàn người 
   - Sau `requestRaise` (`LiengController.ts:1194`) nó không đổi gì. Khung 704 dội về bị bỏ qua (`:242-246`).
   - Chip lấy từ `fP.m` của 701 (`:851`), cược trên bàn từ `fP.cb` (`:881`), đều là số tuyệt đối.
   - Kẹp ở server vì thế hiện đúng mức trần. Nếu client tự trừ thì phải chuyển sang (b), và (b) cần chủ duyệt.
+- **Điều kiện 6** (lead cổng, 2026-12-13; áp cho Liêng, Poker, Xì Tố): chỉ kẹp phần vượt **trần chip**, tức phần không ghế nào còn
+  lại theo nổi. Chỉ phần đó tương đương tiền, vì nó vốn cũng quay về ghế đó. **Không bao giờ kẹp im lặng qua một trần do luật đặt.**
+  Ví dụ: giữ trần 20 × của Sunwin ở Xì Tố mà hạ 50 × xuống 20 × là đổi mức người chơi đã chọn, trong khi các ghế khác vẫn theo được
+  phần đó. Gặp trường hợp ấy thì phải vá thanh tố client (cần chủ duyệt), hoặc dùng bản luật không có trần đó.
+
+Poker (`757.b`) và Xì Tố (`808.b`): lead cổng đồng ý kẹp như Liêng (2026-12-13), đủ các điều kiện trên.
 
 ### 14.4 Tiền
 
@@ -1078,7 +1104,7 @@ Nguồn:
 | Người chia, vị trí mù | Ảnh: người chia "luân phiên thay đổi theo chiều kim đồng hồ"; SB bên trái người chia, BB kế bên trái SB. Client không tự suy: ghế mù và người chia đến từ server (`setBlind`, `setDealer`, `:709-728`) | R4, R5 | KHỚP [SUY]: ảnh không nói bàn hai người |
 | Kết một vòng | Ảnh: "Một vòng cược chỉ kết thúc khi tiền cược của tất cả mọi người đều ngang bằng nhau và không ai Tố tiếp." | R7 | KHỚP |
 | Tố ít nhất, các nấc | Nấc `b`, `2b`, … dưới trần, rồi chính trần; trần ≤ `b` thì chỉ có trần (`:451-462`) | R9: ≥ `b`, hoặc cả trần khi trần < `b`. Client Sunwin nới bước để ≤ 100 nấc; server nhận mọi mức trong khoảng | KHỚP |
-| **Trần tố** | Trần = chip mình sau khi theo; là ghế giàu nhất thì lấy chip-sau-khi-theo lớn thứ hai (`:435-450`). Danh sách lấy MỌI ghế đang ngồi chưa úp (`this.players`, `state != 1`), kể cả ghế ngồi chờ không được chia ván này [SUY: ghế chờ có `state` 0, `:1247`] | R8: cùng công thức, chỉ trên các ghế còn bài | Công thức KHỚP. Ghế chờ giàu nhất làm popup chào cao hơn trần: như Liêng (§14.3), lead chọn kẹp hay vá |
+| **Trần tố** | Trần = chip mình sau khi theo; là ghế giàu nhất thì lấy chip-sau-khi-theo lớn thứ hai (`:435-450`). Danh sách lấy MỌI ghế đang ngồi chưa úp (`this.players`, `state != 1`), kể cả ghế ngồi chờ không được chia ván này [SUY: ghế chờ có `state` 0, `:1247`] | R8: cùng công thức, chỉ trên các ghế còn bài | Công thức KHỚP. Ghế chờ giàu nhất làm popup chào cao hơn trần. Lead cổng chọn kẹp như Liêng, chỉ phần vượt trần chip (§14.3, điều kiện 6) |
 | Quyền tố | Nút Tố ẩn khi không còn nấc nào, không đủ để theo, hoặc ví hay chip bằng 0 (`:853-871`) | R10: theo client | KHỚP |
 | Tất tay, nồi phụ | Ảnh: người tất tay "chỉ có thể ăn được số tiền trong Pot tính đến thời điểm Tất tay". Client vẽ nhiều nồi (`setPots`, `updatePots`, `:903-1082`) | R11, R15 | KHỚP |
 | Chia nồi khi hoà | Ảnh không nói. Client không đọc người ăn từng nồi; mỗi ghế tự hiện `mX` của nó (`finishThisGame`, `:1115-1131`), nên nhiều người thắng hiện được | R16: chia đều, chip lẻ cho người hoà đầu tiên sau người chia | KHỚP [SUY] |
@@ -1123,4 +1149,71 @@ máy đối chứng Mậu Binh.
 
 Việc phải làm:
 - Bỏ trần 20 × hoặc tố từ lá thứ ba là đổi luật: một bản mới của họ `XiTo`. Làm hai bước như Tiến Lên và Sâm, sau khi chủ trả lời A14.
+- Dây đời B kẹp `808.b` chỉ phần vượt trần chip (§14.3, điều kiện 6). Nếu chủ giữ trần 20 × thì thanh tố client chào quá trần luật mà
+  không được kẹp: phải vá thanh tố (cần chủ duyệt) hoặc bỏ trần. Đây thêm một lý do cho đề xuất "không giới hạn" ở A14 (a).
 - Nếu chủ giữ cả hai như Sunwin thì luật thuần không đổi.
+
+## 17. Phỏm (gid 8) — KHÁC: bảng tiền, Ù gửi, điều kiện đền; chờ chủ
+
+Nguồn:
+- **Client**: bundle `phom` (`subgames/phom/scripts/T646/PhomController.ts`); kiểu kết quả `EPhomRank` (`T063/GameDefine.ts:195-209`).
+  Hai ảnh luật: `Help/luatCHoiPhom.png` (gọi là **ảnh 1**: luật chơi, luật tính tiền) và `Help/luatCHoiPhom_2.png` (**ảnh 2**: tính
+  cược).
+- **Hitclub**:
+  - hai ảnh trùng từng byte; `PhomMessageHandler.ts`, `PhomCardPack.ts`, `PhomRank.ts`, `PhomScene.ts` giống hệt sau khi chuẩn hoá
+    `T###` [ĐO];
+  - `PhomController.ts` là một bản dịch ngược khác: tên biến khác, vài chỗ vị trí ghế và nối lại khác. Các chỗ chạm luật dẫn dưới đây
+    (khung ăn, `cmc`, tự báo ù, đồng hồ, khung kết ván) cùng hình [ĐO];
+  - `GameDefine.ts` chỉ khác tên vài cảnh.
+- **Bản Sunwin**: họ `Games.Phom`, luật chủ duyệt 2026-10-26 ([`../HOP-DONG-PHOM.md`](../HOP-DONG-PHOM.md) §8). Ảnh Sunwin:
+  `Client/assets/base-tableview/data/sprites/luatchoi/lc_phom.png`. Bản Sunwin theo bộ luật Tá Lả phổ biến, không theo chữ ảnh Sunwin.
+- Hệ cũ không có luật Phỏm (`_ke-thua/CardGame-rules/` chỉ có Ba Cây, Liêng, Mậu Binh, Tiến Lên).
+
+Hai ảnh Go88 ghi ngược nhau ở hai dòng:
+- ảnh 1: "Ù tròn: X10 lần tiền cược", "Ù khan: X5 lần tiền cược";
+- ảnh 2: "Ù tròn: X5 lần tiền cược", "Ù khan: X10 lần tiền cược".
+
+Ảnh Sunwin ghi như ảnh 1 ("ù tròn = ăn 10 lần tiền cược của mỗi người", "ù khan = ăn 5 lần"). Mã Sunwin tính cả hai bằng 5.
+
+| Điều | Hitclub/Go88 | Sunwin | Kết luận |
+|---|---|---|---|
+| Bộ bài, điểm | Ảnh 1: 52 lá; A = 1, J / Q / K = 11 / 12 / 13 | §8.1, §8.5 | KHỚP |
+| Nọc | Client đếm nọc `4 × số ghế − 1` (`PhomController.ts:583`) | `Deal.StockSize` (§8.1) | KHỚP |
+| Lượt | Ảnh 1: ăn lá người trước vừa đánh hoặc bốc một lá từ nọc; gửi bài vào phỏm của người đã hạ | §8.1 | KHỚP |
+| Đồng hồ lượt | 20 s (`startCountDown(20)`, `:585`, `:1082`); nối lại theo `rmT` / `tft` (`:277`) | 20 s (HOP-DONG-PHOM §10). Ảnh Sunwin ghi 30 s, client Sunwin vẽ 20 s | KHỚP |
+| Hạng, Móm | Ảnh 1: về nhì 1, ba 2, bét 3; móm 4. Ảnh 2 thêm "Cháy: X4" | §8.3: 1 / 2 / 3; móm 4 (`Settlement.cs:265-268`) | KHỚP. "Cháy" là tên khác của móm [SUY], hỏi kèm A15 |
+| Bằng điểm | Ảnh không nói | Ai hạ trước thì hơn (§8.5). Ảnh Sunwin: "người hạ bài sau sẽ bị xử thua" | KHỚP [SUY] |
+| Ăn chốt | 4, cả hai ảnh | 4 (`Round.FinalEatStakes`, `Games.Phom/Round.cs:473`) | KHỚP |
+| **Ăn lá thường** | Ảnh 2: "Ăn bài lần 1: X1", "Ăn bài lần 2: X2". Ảnh Sunwin cũng ghi "ăn 2 lá = 2 lần cược của người bị ăn" | 1 mỗi lá (`Round.EatStakes`, `:470`) | **KHÁC** (A15 a) |
+| Ù thường | 5, cả hai ảnh | 5 (`Round.WinStakes`, `:467`) | KHỚP |
+| **Ù tròn, Ù khan** | Ảnh 1: 10 / 5. Ảnh 2: 5 / 10 | 5 / 5 (§8.3) | **Chưa rõ** (A15 b) |
+| **Ù gửi** | Ảnh 2: "Ù Gửi: X5". Client không có kiểu kết quả riêng cho nó (`GameDefine.ts:195-209`) | Không có: hạ và gửi không được làm trống tay (§8.1, §8.7) | **KHÁC** (A15 c) |
+| **Đền** | Ảnh 2: "Ù đền: Trả toàn bộ tiền cho người Ù". Ảnh 1 ghi điều kiện: "Nếu ván bài kết thúc với ù và ù này xảy ra trong vòng cuối, người cuối cùng ăn bài trong vòng này (nếu có) sẽ đền". Không ảnh nào nói tới ăn 3 lá | Người ù đã ăn 3 lá của cùng một ghế thì ghế đó đền 5 × (n − 1) (`Round.EatsThatCover`, `:476`; `:898-905`) | Cách trả KHỚP; **điều kiện KHÁC** (A15 d) |
+| **Xào khan** | 4, cả hai ảnh; client có kiểu 13 `XAO_KHAN` (`GameDefine.ts:208`) | Chưa chốt nghĩa, không bao giờ gửi (`ResultPlace.Undecided`, `Round.cs:205-209`) | **Chưa rõ** (A15 e) |
+| Chuyển bài | Ảnh không nói. Client nhận `cmc` ở khung ăn 853, dời lá đó sang chiếu của ghế bị ăn (`PhomController.ts:915`, `:952-966`) | Không chuyển bài, chủ chọn 2026-10-26 (§8.2). Client Sunwin cũng đọc `cmc` | Giữ như Sunwin [SUY]; hỏi kèm A15 |
+| Báo ù | Client **tự gửi** 858, không có nút để bấm (§7). Nút `btnBaoU` chỉ bị tắt (`:420`, `:1197`) | Ù là quyền của ghế; client Sunwin hiện nút (`Client/assets/phom/_restored_scripts/r000/AlonePhomFullScreenGameView.ts:1589`) | Luật thuần không đổi: ghế đời B luôn dùng quyền đó. Người chơi đời B không giữ ù lại được, vd. để chờ ù tròn |
+| Phế | Ảnh không ghi | 2% phần cuối ván, không phế tiền ăn (§8.3) | 2% [SUY], như §14.4 |
+
+Điều kiện đền của ảnh 1 có hai cách đọc chữ "người cuối cùng ăn bài":
+1. người **ăn** lá cuối cùng trong vòng cuối thì đền. Lý lẽ dân gian: ăn ở vòng cuối làm lệch thứ tự bốc, nên người sau bốc được lá ù;
+2. người **bị ăn** lá đó (người cho ăn) thì đền.
+
+Ví dụ bàn 4 người, mức cược 100. Ở vòng cuối, B ăn chốt lá của A, sau đó D bốc và ù thường:
+- cách 1: B đền 5 × 3 = 1.500 cho D; A và C không trả;
+- cách 2: A đền 1.500;
+- luật Sunwin: không ai đền, trừ khi D đã ăn 3 lá của cùng một ghế. Khi đó ghế ấy đền.
+
+Hai cách đều chưa nói trường hợp người ù tự ăn lá cuối, tức ù bằng lá vừa ăn.
+
+Việc phải làm:
+- Mỗi điểm a–e mà chủ chọn khác Sunwin là đổi luật tiền hoặc đổi luồng ván, nên cần một bản mới của họ `Phom`. Làm hai bước như Tiến
+  Lên và Sâm:
+  1. tách luật Sunwin thành một bản, có golden trước;
+  2. viết bản Go88.
+
+  Bảng tiền đi theo ván (`state.Rules`); não bot và bản ghi ván chọn luật theo gid (§12.3).
+- Mức giữ phải chứng minh lại. Hiện là 11 × (n − 1) cược (`Settlement.MaximumOwedInStakes`, `Settlement.cs:189-192`): mỗi ghế khác ăn
+  của mình tối đa 1 + 1 + 4, rồi mình đền 5 × (n − 1). Theo đề xuất ở A15 (ăn lá sau 2, ù tròn 10), mỗi ghế khác ăn tối đa 1 + 2 + 4 = 7 và
+  mình đền tới 10 × (n − 1), tức 17 × (n − 1) [SUY]. Chứng minh và đo lại khi viết bản, như §10.4 và §11.4.
+- Ù gửi đổi luồng ván: hạ và gửi được làm trống tay, ván kết bằng nước gửi. Phải sửa `Round` của bản mới, không chỉ bảng tiền.
+- Nếu chủ giữ cả năm điểm như Sunwin thì luật thuần không đổi. Việc dây vẫn còn (§7).

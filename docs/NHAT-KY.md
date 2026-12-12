@@ -3,6 +3,34 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Cổng Hitclub + Go88, so luật nhóm A, đợt 2: so Phỏm; điều kiện 6 của trần tố (nhánh `portal/rules-a`)
+
+- **Việc:** so luật Phỏm (gid client 8) của Hitclub/Go88 với họ `Games.Phom` của Sunwin. Ghi ở `docs/cong/SO-LUAT-NHOM-A.md` §17.
+  Chỉ đọc mã và viết tài liệu. Đợt 2 đã so đủ tám game.
+- **Phỏm: KHÁC ở bảng tiền và vài luật ù, chờ chủ (A15).**
+  - Luật đánh khớp: 52 lá, cách tính điểm, nọc `4n − 1`, ăn / bốc / gửi, đồng hồ 20 s. Tiền khớp ở nhì / ba / bét 1 / 2 / 3, móm 4,
+    ù thường 5, ăn chốt 4.
+  - Hai ảnh Go88 ghi ngược nhau. Ảnh 1: ù tròn 10, ù khan 5. Ảnh 2: ù tròn 5, ù khan 10. Ảnh Sunwin ghi như ảnh 1; mã Sunwin tính 5 / 5.
+  - Ảnh 2 còn ghi:
+    - ăn lá thứ hai 2 cược (ảnh Sunwin cũng vậy; mã Sunwin tính 1);
+    - Ù gửi 5;
+    - Xào khan 4.
+  - Điều kiện đền:
+    - ảnh 1: "ù này xảy ra trong vòng cuối, người cuối cùng ăn bài trong vòng này (nếu có) sẽ đền". Chữ này đọc được hai cách;
+    - Sunwin: người ù đã ăn 3 lá của một ghế thì ghế đó đền.
+  - Đổi điểm nào cũng cần một bản mới của họ `Phom`, và chứng minh lại mức giữ. Theo đề xuất ở A15, mức giữ là 17 × (n − 1) cược [SUY].
+- **Việc dây cho làn Phương ngữ (§7):**
+  - khung ăn 853 đời B cần `fP.m` và `fP.lm`. Khung Sunwin không có hai ô này, vì tiền ăn chỉ ghi lúc quyết toán;
+  - client đời B tự báo ù khi `sMs` có từ 9 lá, và tự báo ù khan sau khi chia. Vì vậy `sMs` phải khớp đúng hàm kiểm ù;
+  - client nhận `cmc` (chuyển bài). Server không gửi, trừ khi chủ chọn có.
+- **Trần tố, điều kiện 6** (lead cổng, 2026-12-13): `704.b`, `757.b`, `808.b` chỉ được kẹp phần vượt trần chip. Không bao giờ kẹp
+  âm thầm qua một trần luật, như trần 20 × của Xì Tố. Ghi ở §7, §14.3, §15, §16.
+- **Hitclub:** hai ảnh Phỏm trùng từng byte. `PhomController.ts` là một bản dịch ngược khác (tên biến khác); các chỗ chạm luật cùng hình.
+- **Cạm bẫy:** ảnh luật của chính một cổng có thể tự mâu thuẫn, như hai ảnh Phỏm Go88. Không chọn im lặng một ảnh: ghi cả hai và hỏi chủ.
+- **Còn lại:**
+  - chờ chủ trả lời A13–A15;
+  - tiếp theo là đợt 3 (Bầu Cua 14, Bầu Cua Bonus 97, Xóc Đĩa 9, Sicbo 12), và plan mã Mậu Binh gửi lead cổng.
+
 ## 2026-12-13 — Cổng Hitclub + Go88, so luật nhóm A, đợt 2: so Poker và Xì Tố (nhánh `portal/rules-a`)
 
 - **Việc:** so luật Poker (gid client 6) và Xì Tố (gid 7) của Hitclub/Go88 với họ `Games.Poker`, `Games.XiTo` của Sunwin.
