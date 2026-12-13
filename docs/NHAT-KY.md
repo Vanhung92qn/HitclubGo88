@@ -3,6 +3,38 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Lead: gộp và deploy Phương ngữ 2.1 + 2.2 (B0–B6: REST đăng nhập, captcha ảnh, sảnh đời B, V575) lên production
+
+- **Gộp:** ff `04c6b4ba` (nhánh `portal/login-lobby`, 7 commit `c40985f7`..`04c6b4ba`, 59 tệp). Cây backend `0e110cd0`.
+  Deploy riêng, không chờ Aviator: tới 03:08 VN nhánh `portal/rules-a` vẫn ở `d7511d1d`, chưa rebase lên main. Aviator lên đợt Sunwin sau.
+- **Lead soát lúc gộp:**
+  - Build 0 cảnh báo; Architecture 96/96; `LiveMigrationTests` 16/16; `doc_refs` OK.
+  - `RestDialects` chỉ ánh xạ REST đời B (`/api/user/*`, captcha, két) cho phương ngữ `SimmsJson`. Sunwin (`Original`) không nghe các tuyến này.
+  - `compose.yml:42` giữ `RegistrationOpen` "false": đăng ký đời B chạy được nhưng production đóng (chủ chốt 13/12).
+  - Thay đổi chạm Sunwin:
+    - `SunwinSocketDialect.ClosesWhenKicked = false` và `BalancesAnswer = ServerFrames.RefreshMoney` giữ hành vi cũ;
+    - `IIdentityService` thêm `VerifySessionAsync` và `AuthenticateSessionAsync`, mặc định từ chối;
+    - `CaptchaRandom` dùng `RandomNumberGenerator`.
+- **Deploy** (chủ cho phép deploy đứng), từ main sạch `04c6b4ba`, 20:08–20:14 UTC:
+  - "Pending migrations: 1 [20261212220000_IdentityCaptcha]";
+  - gamehost green phục vụ `04c6b4ba`, blue rút (thoát 0, giữ lại để đọc log); api dựng lại `04c6b4ba`; worker, admin ở `ec43cee6` vì cây của chúng không đổi sau commit đó;
+  - game-probe "PASS platform: 62 game(s)"; exit 0.
+  - Probe in `game-status exited 4` cho game 1, 2, 4 ("Timeout during reading attempt"). Thử lại sau ~10 s thì cả ba "open". Đây là lỗi probe chậm đã có trong danh sách, không phải lỗi của đợt này.
+- **Hiện vật:**
+  - `/health/version` = `04c6b4ba`. 0 dòng Error/Critical ở api, worker, admin, gamehost-green từ 20:08 UTC.
+  - Migration mới nhất `20261212220000_IdentityCaptcha`; bảng `identity.captcha` có và rỗng.
+  - Chỉ đọc, từ 20:10 tới 20:16 UTC:
+    - đã quyết toán: Tài Xỉu 6, Aviator 10, Qilin 8, Sun Rồng 7; 0 ván huỷ;
+    - bàn bài: 51 ván kết thúc;
+    - ván Live: 36 dòng cập nhật trong 2 phút.
+  - Đối soát lúc worker khởi động sạch: 42.833 tài khoản, outbox 0.
+  - Trong mạng Docker:
+    - Sunwin `GET /id?command=getConfig` trả 200, đúng kiểu Sunwin (`status` 1);
+    - `POST /api/user/login` trả 404 trên Sunwin: tuyến đời B chỉ mở ở cổng.
+- **Tiếp theo:**
+  - Làn cổng deploy lại hitclub, rồi go88, từ main này, rồi kiểm từ api: profile `/ahit` và `/8go88`, captcha 200 có ảnh, đăng ký đóng, `/ws/card` và `/ws/mini` 401, đối soát.
+  - Aviator `d7511d1d` + `5c857eea` gộp sau khi So luật A rebase lên `04c6b4ba`.
+
 ## 2026-12-14 — Cổng đời B 2.1 + 2.2, bước B6: e2e cục bộ hai cổng; 105 khi phiên hết lúc socket mở, profile gửi `cfWeb` và `configLobby` (nhánh `portal/login-lobby`)
 
 - **Việc:**
