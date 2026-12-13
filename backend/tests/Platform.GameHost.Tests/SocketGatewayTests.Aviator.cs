@@ -24,18 +24,19 @@ public sealed partial class SocketGatewayTests
         crashToEnd: TimeSpan.FromMilliseconds(200),
         rest: TimeSpan.FromMilliseconds(300));
 
-    /// <param name="lateNarrator">
-    /// The narrator's first look at the flight comes only once the automatic rate is paid (<see cref="LateFirstFlightLook"/>), as a
-    /// loaded run makes it: a look that spans the take-off and the flight up to 1.05.
+    /// <param name="late">
+    /// How late the narrator looks at the flight, as a loaded run makes it (<see cref="LateNarration"/>): its first look in the air, or
+    /// its first after the take-off, comes only once the automatic rate is paid.
     /// </param>
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    public async Task An_aviator_round_is_played_from_its_start_to_its_end(bool json, bool lateNarrator)
+    [InlineData(false, AviatorLateLook.None)]
+    [InlineData(true, AviatorLateLook.None)]
+    [InlineData(false, AviatorLateLook.FirstClosed)]
+    [InlineData(false, AviatorLateLook.FirstFlying)]
+    public async Task An_aviator_round_is_played_from_its_start_to_its_end(bool json, AviatorLateLook late)
     {
         // 1.30: about 4.6 s of flight.
-        await using var host = await AviatorHostAsync(crashRate: 130, services: lateNarrator ? LateFirstFlightLook.Register : null);
+        await using var host = await AviatorHostAsync(crashRate: 130, services: LateNarration.For(late));
         var player = await host.SignUpAsync("aviator001", "aviatorshow1");
         await using var socket = await XGameAsync(host, player, json);
 
@@ -63,14 +64,12 @@ public sealed partial class SocketGatewayTests
         Assert.Equal(1, list["uC"]!.GetValue<long>());
 
         // The take-off, then the first moment of the sky, which starts the client's rate: at 1.00, nothing passing. And the
-        // automatic rate, paid by the server to its own player, unasked; the hand's at about 1.10.
-        var (takeOff, first, auto, paidFirst) = await AviatorTakeOffAsync(socket);
+        // automatic rate, paid by the server to its own player, unasked, after both, however late the look; the hand's at about 1.10.
+        var (takeOff, first, auto) = await AviatorTakeOffAsync(socket);
         Assert.Equal("""{"cmd":912,"isR":0,"gid":506}""", takeOff.ToJsonString());
-        if (lateNarrator)
+        if (late != AviatorLateLook.None)
         {
-            // The full run's order: the payment before the take-off.
-            Assert.True(host.Services.GetRequiredKeyedService<IAviatorRoundStore>(AviatorGame.GameId) is LateFirstFlightLook { Late: true });
-            Assert.True(paidFirst, "The late look told the take-off before the payment.");
+            Assert.True(host.Services.GetRequiredKeyedService<IAviatorRoundStore>(AviatorGame.GameId) is LateNarration { Late: true });
         }
 
         Assert.Equal($$"""{"cmd":914,"sid":{{sid}},"cL":2,"aL":2,"bId":0,"aM":1,"aId":0,"gid":506}""", first.ToJsonString());
@@ -112,6 +111,66 @@ public sealed partial class SocketGatewayTests
         Assert.Equal(gold, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct));
         Assert.Equal(2, page["count"]!.GetValue<long>());
         Assert.Equal(1.3, page["items"]![0]!["mul"]!.GetValue<double>());
+    }
+
+    /// <summary>
+    /// 🔴 A narrator that saw nothing of the flight (<see cref="AviatorLateLook.NoFlight"/>): its first look after the betting finds the round
+    /// settled. The client takes a payment only in the air, which 912 then a 914 put it in (AviatorGamePlay.ts:153-165,
+    /// AviatorGamePlayBetDefault.ts:537-538): the take-off, the sky up to the moment before the crash, the payment, then the crash and the
+    /// end. At 1.00 nothing is paid: the take-off, then the crash.
+    /// </summary>
+    [Theory]
+    [InlineData(130)]
+    [InlineData(100)]
+    public async Task Aviator_A_narrator_that_saw_nothing_of_the_flight_tells_the_take_off_and_the_sky_before_the_payment(int crashRate)
+    {
+        await using var host = await AviatorHostAsync(crashRate, services: LateNarration.For(AviatorLateLook.NoFlight));
+        var player = await host.SignUpAsync("aviator016", "aviatorlate1");
+        await using var socket = await XGameAsync(host, player, json: false);
+        await AviatorJoinAsync(socket);
+        await ReceiveUntilAsync(socket, AviatorWire.StartGame);
+        await socket.SendAsync(AviatorBet(1, 20_000, 1.05));
+        await ReceiveUntilAsync(socket, AviatorWire.Bet);
+
+        // What of the round the client goes by, in the order it came, up to the end.
+        var told = new List<string>();
+        for (var frames = 0; told.LastOrDefault() != "end"; frames++)
+        {
+            Assert.True(frames < 2_000, "No end among 2,000 frames: " + string.Join(' ', told));
+            var frame = await socket.ReceiveAsync();
+            if (frame.Count > 1 && frame[1] is JsonObject body)
+            {
+                switch (body["cmd"]?.GetValue<long>())
+                {
+                    case AviatorWire.StartFlying:
+                        told.Add("take-off");
+                        break;
+                    case AviatorWire.Flying:
+                        told.Add(body["bId"]!.GetValue<long>() is 3 or 5 ? "crash" : "sky");
+                        break;
+                    case AviatorWire.CashOut:
+                        told.Add("paid");
+                        break;
+                    case AviatorWire.EndGame:
+                        told.Add("end");
+                        break;
+                }
+            }
+        }
+
+        Assert.True(host.Services.GetRequiredKeyedService<IAviatorRoundStore>(AviatorGame.GameId) is LateNarration { Late: true });
+        var sky = told.Count(moment => moment == "sky");
+        if (crashRate == 130)
+        {
+            Assert.True(sky >= 1, string.Join(' ', told));
+            Assert.Equal(["take-off", .. Enumerable.Repeat("sky", sky), "paid", "crash", "end"], told);
+            Assert.Equal(Grant - 20_000 + 21_000, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct));
+        }
+        else
+        {
+            Assert.Equal(["take-off", "crash", "end"], told);
+            Assert.Equal(Grant - 20_000, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct));
+        }
     }
 
     [Fact]
@@ -721,12 +780,19 @@ public sealed partial class SocketGatewayTests
         await ReceiveUntilAsync(socket, AviatorWire.Bet);
         Assert.True((await new AviatorJackpotAsker(host.Db.App, AviatorGame.GameId).AskAsync(AviatorGame.GameId, 0, "admin:owner", null, Ct)).Stands);
 
-        // Five feathers, then the crash: past the floor the fifth feather sets, above the 1.20 drawn.
-        var feathers = 0;
+        // Five feathers, then the crash: past the floor the fifth feather sets, above the 1.20 drawn. The take-off before them all.
+        var (tookOff, feathers) = (false, 0);
         JsonObject crash;
         while (true)
         {
-            var moment = await ReceiveFrameAsync(socket, AviatorWire.Flying);
+            var moment = await ReceiveFrameAsync(socket, AviatorWire.Flying, AviatorWire.StartFlying);
+            if (moment["cmd"]!.GetValue<long>() == AviatorWire.StartFlying)
+            {
+                tookOff = true;
+                continue;
+            }
+
+            Assert.True(tookOff, "A moment of the sky came before the take-off: " + moment.ToJsonString());
             if (moment["bId"]!.GetValue<long>() is 3 or 5)
             {
                 crash = moment;
@@ -780,19 +846,19 @@ public sealed partial class SocketGatewayTests
     // A rate as either codec brings it: -1 is a whole number, on MessagePack too.
     private static double AviatorRateOf(JsonNode rate) => double.Parse(rate.ToJsonString(), CultureInfo.InvariantCulture);
 
-    // The next frame of this cmd, however many the table told meanwhile (ReceiveUntilAsync gives up after 64).
-    private static async Task<JsonObject> ReceiveFrameAsync(TestSocket socket, long cmd)
+    // The next frame of these cmds, however many the table told meanwhile (ReceiveUntilAsync gives up after 64).
+    private static async Task<JsonObject> ReceiveFrameAsync(TestSocket socket, params long[] cmds)
     {
         for (var frames = 0; frames < 2_000; frames++)
         {
             var frame = await socket.ReceiveAsync();
-            if (frame.Count > 1 && frame[1] is JsonObject body && body["cmd"]?.GetValue<long>() == cmd)
+            if (frame.Count > 1 && frame[1] is JsonObject body && body["cmd"]?.GetValue<long>() is { } cmd && cmds.Contains(cmd))
             {
                 return body;
             }
         }
 
-        throw new InvalidOperationException($"No frame of cmd {cmd}.");
+        throw new InvalidOperationException($"No frame of cmd {string.Join(" or ", cmds)}.");
     }
 
     /// <param name="services">More registrations, after the test's own options.</param>
@@ -846,14 +912,13 @@ public sealed partial class SocketGatewayTests
     }
 
     /// <summary>
-    /// The take-off (912), the first moment of the sky (914) after it, and the automatic rate's payment (1952), each the first of its
-    /// command. The payment in whichever place it comes: a narrator tells the bets and cash-outs it reads before the sky it catches
-    /// up on (AviatorNarrator.StepAsync), so one that looked late at the flight tells the payment before the take-off — a full run
-    /// saw it, and a test that passed over it looking for the take-off waited for a 1952 that had gone by.
+    /// The take-off (912), the first moment of the sky (914) and the automatic rate's payment (1952), each the first of its command, in
+    /// the order the client needs: it takes a payment only in the air, which 912 then a 914 put it in (AviatorGamePlay.ts:153-165,
+    /// AviatorGamePlayBetDefault.ts:537-538) — however late the narrator looked, it tells the sky it catches up on before the bets it
+    /// reads (AviatorNarrator.StepAsync).
     /// </summary>
-    private static async Task<(JsonObject TakeOff, JsonObject First, JsonObject Auto, bool PaidFirst)> AviatorTakeOffAsync(TestSocket socket)
+    private static async Task<(JsonObject TakeOff, JsonObject First, JsonObject Auto)> AviatorTakeOffAsync(TestSocket socket)
     {
-        var paidFirst = false;
         JsonObject? takeOff = null;
         JsonObject? first = null;
         JsonObject? auto = null;
@@ -875,48 +940,91 @@ public sealed partial class SocketGatewayTests
                     first = body;
                     break;
                 case AviatorWire.CashOut when auto is null:
-                    paidFirst = takeOff is null;
+                    Assert.True(first is not null, $"The payment came before the bird was in the air (take-off {takeOff}): " + body.ToJsonString());
                     auto = body;
                     break;
             }
         }
 
         Assert.True(takeOff is not null && first is not null && auto is not null, $"Among 64 frames: take-off {takeOff}, first moment {first}, payment {auto}.");
-        return (takeOff, first, auto, paidFirst);
+        return (takeOff, first, auto);
+    }
+
+    /// <summary>How late the narrator looks at a flying round somebody bet in (<see cref="LateNarration"/>).</summary>
+    public enum AviatorLateLook
+    {
+        /// <summary>As it is scheduled to.</summary>
+        None,
+
+        /// <summary>Its first look in the air waits until the automatic rate is paid: one look tells the take-off, the flight up to 1.05 and the payment.</summary>
+        FirstClosed,
+
+        /// <summary>It sees the take-off; its next look waits until the automatic rate is paid: one look tells the flight up to 1.05 and the payment.</summary>
+        FirstFlying,
+
+        /// <summary>It sees nothing of the flight: its first look after the betting finds the round settled, and tells all of it.</summary>
+        NoFlight,
     }
 
     /// <summary>
-    /// The round store as the host has it, but the narrator's first look at a flying round somebody bet in (the narrator is the only
-    /// reader of the round's view) waits until the round's automatic rate is paid: it sees the take-off, the flight up to 1.05 and
-    /// the payment at once. Within the narrator's budget for a read (DatabaseWork.DatabaseBudget, 5 s).
+    /// The round store as the host has it, the narrator's looks at a flying round somebody bet in made late (the narrator is the only
+    /// reader of the round's view) — waiting for the automatic rate's payment within the narrator's budget for a read
+    /// (DatabaseWork.DatabaseBudget, 5 s), or not seeing the flight at all.
     /// </summary>
-    private sealed class LateFirstFlightLook(IAviatorRoundStore store) : IAviatorRoundStore
+    private sealed class LateNarration(IAviatorRoundStore store, AviatorLateLook mode) : IAviatorRoundStore
     {
-        private int _looked;
+        private const int Waiting = 0;
+        private const int TookOff = 1;
+        private const int Released = 2;
+        private int _state;
 
-        /// <summary>The look came late, once the automatic rate was paid: what the test is about happened.</summary>
+        /// <summary>The look came late, as asked: what the test is about happened.</summary>
         public bool Late { get; private set; }
 
-        public static void Register(IServiceCollection services)
-        {
-            var own = services.Last(service => service.ServiceType == typeof(IAviatorRoundStore) && Equals(service.ServiceKey, AviatorGame.GameId));
-            services.AddKeyedSingleton<IAviatorRoundStore>(
-                AviatorGame.GameId,
-                (provider, key) => new LateFirstFlightLook((IAviatorRoundStore)own.KeyedImplementationFactory!(provider, key)));
-        }
+        public static Action<IServiceCollection>? For(AviatorLateLook mode) =>
+            mode == AviatorLateLook.None ? null : services =>
+            {
+                var own = services.Last(service => service.ServiceType == typeof(IAviatorRoundStore) && Equals(service.ServiceKey, AviatorGame.GameId));
+                services.AddKeyedSingleton<IAviatorRoundStore>(
+                    AviatorGame.GameId,
+                    (provider, key) => new LateNarration((IAviatorRoundStore)own.KeyedImplementationFactory!(provider, key), mode));
+            };
 
         public short GameId => store.GameId;
 
         public async Task<AviatorRoundView?> ReadLatestViewAsync(CancellationToken cancellationToken)
         {
             var view = await store.ReadLatestViewAsync(cancellationToken);
-            if (view is not { Status: AviatorRoundStatus.Closed } || Volatile.Read(ref _looked) == 1
+            if (mode == AviatorLateLook.NoFlight)
+            {
+                // Nothing of the round in the air; its settlement seen, of a round somebody bet in: the look that tells all of it.
+                if (view is { Status: AviatorRoundStatus.Closed })
+                {
+                    return null;
+                }
+
+                if (view is { Status: AviatorRoundStatus.Settled } && !Late && (await store.ReadRoundBetsAsync(view.Id, cancellationToken)).Count > 0)
+                {
+                    Late = true;
+                }
+
+                return view;
+            }
+
+            if (view is not { Status: AviatorRoundStatus.Closed } || Volatile.Read(ref _state) == Released
                 || (await store.ReadRoundBetsAsync(view.Id, cancellationToken)).Count == 0)
             {
                 return view;
             }
 
-            Volatile.Write(ref _looked, 1);
+            if (mode == AviatorLateLook.FirstFlying && Volatile.Read(ref _state) == Waiting)
+            {
+                // The take-off look, the bird on the ground whatever the database says: no payment can come before it is over (below).
+                Volatile.Write(ref _state, TookOff);
+                return view with { FlyingAt = null };
+            }
+
+            Volatile.Write(ref _state, Released);
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(TimeSpan.FromSeconds(4));
             while (!(await store.ReadRoundBetsAsync(view.Id, timeout.Token)).Any(bet => bet is { Auto: true, Status: AviatorBetStatus.CashedOut }))
@@ -924,6 +1032,9 @@ public sealed partial class SocketGatewayTests
                 await Task.Delay(20, timeout.Token);
             }
 
+            // The bets the take-off look read are old enough to be read again, as a late look's are (the narrator reads them every BetsTold, on
+            // real time): the payment is told in this look, not the next.
+            await Task.Delay(AviatorNarrator.BetsTold, cancellationToken);
             Late = true;
             return await store.ReadLatestViewAsync(cancellationToken);
         }
@@ -972,8 +1083,11 @@ public sealed partial class SocketGatewayTests
         public Task<AviatorCashOutOutcome> CashOutAsync(long playerId, int panel, CancellationToken cancellationToken) =>
             store.CashOutAsync(playerId, panel, cancellationToken);
 
+        // Held while the take-off look is not over, a narrator that sees the take-off seeing no payment yet: the next look is the late one.
         public Task<IReadOnlyList<AviatorAutoPaid>> PayDueAutoCashOutsAsync(long roundId, CancellationToken cancellationToken) =>
-            store.PayDueAutoCashOutsAsync(roundId, cancellationToken);
+            mode == AviatorLateLook.FirstFlying && Volatile.Read(ref _state) != Released
+                ? Task.FromResult<IReadOnlyList<AviatorAutoPaid>>([])
+                : store.PayDueAutoCashOutsAsync(roundId, cancellationToken);
 
         public Task<AviatorAutoFate> SetAutoRateAsync(long playerId, int panel, int? rate, CancellationToken cancellationToken) =>
             store.SetAutoRateAsync(playerId, panel, rate, cancellationToken);

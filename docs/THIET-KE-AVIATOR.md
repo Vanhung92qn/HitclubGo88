@@ -231,8 +231,9 @@ Khuôn `RongHoDriver`: lease `game.lease(506)`, rào epoch, tự rào 6 s, trao 
 
 Chạy ở **mọi** host, phát cho watch trên host đó (L4 của cổng):
 
-- Đọc DB mỗi 100 ms khi bay, 250 ms pha khác, thêm gợi ý bus sau `COMMIT`.
+- Đọc DB mỗi 50 ms khi bay (`FlightLook`), 250 ms pha khác, thêm gợi ý bus sau `COMMIT`.
 - Tự kể `914` từ `SunPhungFlightScript` + `flying_at` (đo lệch đồng hồ DB lúc đọc). `aM = AtMs(now)`.
+- 🔴 Mỗi lần nhìn kể `912` và trời bay (tới bây giờ; ván đã quyết toán thì tới `crashMs − 1`) **trước** khi đọc cược. Client chỉ nhận `1952` khi đang `FLYING` (`912` rồi một `914`), nên lần nhìn muộn cũng không kể `1952` trước chúng (vá 2026-12-14, `NHAT-KY.md`).
 - `1955` và `902` từ các lệnh chốt mới, gộp mỗi 400 ms.
 - 907 sau `914` nổ 1 s; 902 cuối; `gr` thêm hệ số.
 

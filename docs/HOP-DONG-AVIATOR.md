@@ -58,6 +58,7 @@ Client tự chạy đồng hồ và **tự chuyển** `START_NEW_SESSION → BET
 
 - `904` **không đổi trạng thái**: chỉ đặt `mz` và nhãn `#sid` (GP:175-177; GPP:402-404).
 - Nút rút tiền đã hiện từ `TAKE_OFF` (GPP:551-555; BD:841-886), nhưng khung `1952` chỉ hiện thắng khi đang `FLYING` (BD:538) ⇒ server **từ chối** `1952` lúc cất cánh.
+- Cùng lý do, `1952` tự chốt server gửi luôn đi **sau** `912` và `914` đầu tiên của ván, kể cả khi người kể nhìn muộn hay chỉ thấy ván đã nổ (vá 2026-12-14; `THIET-KE-AVIATOR.md` §8.2).
 - Cược lúc không phải `BETTING` do **client tự giữ** và gửi `900` sau khi vào `BETTING` 2 s (BT:245-258; BD:770-782). "Giữ để cược tự động" cũng ở client (BD:617-620, 776).
 - Hết chuyến: `914` nổ, phượng chết khi thiên thạch chạm; rồi `907`: thu nhãn hệ số về bảng lịch sử (GP:217-222; DM:255-262).
 

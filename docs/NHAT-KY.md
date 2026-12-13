@@ -3,6 +3,46 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Aviator Sunwin (506): người kể nhìn muộn vẫn kể 912 → 914 trước 1952 (nhánh `portal/rules-a`)
+
+- **Việc:** sửa thứ tự kể theo plan lead cổng duyệt 2026-12-14. Trước đây một lần nhìn đọc cược trước, rồi mới kể cất cánh và bầu trời
+  (`AviatorNarrator.StepAsync`). Lần nhìn trễ ≥ ~1,1 s kể 1952 (rút tự động) trước 912/914. Client chỉ nhận 1952 khi đang `FLYING`:
+  912 đặt `TAKE_OFF`, 914 đầu tiên đặt `FLYING`, bảng cược bỏ 1952 ở mọi trạng thái khác (`AviatorGamePlay.ts:153-165`,
+  `AviatorGamePlayBetDefault.ts:537-538`). Vàng vẫn cập nhật (`AviatorDataManager.ts:153-157`), nhưng hoạt cảnh thắng mất. Mục 2026-12-13
+  bên dưới (vấn đề 2d) ghi lại thứ tự sai đó vào bài test như một sự thật; mục này sửa lại.
+- **Tệp chính:**
+  - `Platform.GameHost/Games/Aviator/AviatorNarrator.cs`: khối đuổi kịp đặt sau đoạn đổi kịch bản lông vũ, trước lượt đọc cược.
+    - Ván `Closed`: kể 912 (nếu chưa), rồi trời bay tới bây giờ.
+    - Ván `Settled` mà chưa kể nổ: kể 912 (nếu chưa), rồi trời bay tới `crashMs − 1`.
+    - `_stage` lên `TakingOff` ngay khi kể 912, chỉ lên `Crashed` trong `TellCrash`. Lần nhìn sau, trong lúc chờ 907, không kể lại gì.
+    - Nhánh `Closed` của `switch` không còn việc. `TellCrash` giữ nguyên làm lưới an toàn.
+  - `tests/Platform.GameHost.Tests/SocketGatewayTests.Aviator.cs`:
+    - `LateFirstFlightLook` thành `LateNarration` với ba chế độ (`AviatorLateLook`):
+      - `FirstClosed`: như cũ.
+      - `FirstFlying`: kể cất cánh xong, lần nhìn sau chờ tiền trả.
+      - `NoFlight`: giấu mọi view `Closed`.
+    - Bài ván đầy đủ thêm ca `FirstFlying`.
+    - `AviatorTakeOffAsync` đòi 1952 tới sau 912 và sau 914 đầu tiên.
+    - Bài mới `NoFlight` ở 1.30 và 1.00.
+    - Bài nổ hũ đòi 912 trước 914 đầu tiên.
+  - `docs/THIET-KE-AVIATOR.md` §8.2 thêm dòng thứ tự và sửa nhịp nhìn khi bay 100 ms → 50 ms theo mã (`FlightLook`);
+    `docs/HOP-DONG-AVIATOR.md` §3 thêm một dòng.
+- **Nghiệp vụ đổi:** không đổi tiền, không đổi byte của khung nào, không thêm hay bớt khung. Chỉ đổi thứ tự trong cùng một lần nhìn. Một
+  ván quyết toán mà người kể chưa thấy bay giờ có 912; trước đây thiếu hẳn 912.
+- **Cạm bẫy và đánh đổi:**
+  - `ManualClock` chỉ giả "bây giờ". `GetTimestamp` và mọi `Task.Delay` chạy giờ thật, nên `BetsTold` (200 ms) tính giờ thật.
+    - Ở `FirstFlying`, lần nhìn muộn có thể bỏ lượt đọc cược nếu lượt trước quá gần. Khi đó 1952 trôi sang lần sau và thứ tự đúng một
+      cách tình cờ, nên đột biến M2 có thể xanh.
+    - Cách chữa: bộ bọc chờ thêm `AviatorNarrator.BetsTold` sau khi tiền trả.
+  - `FirstFlying` giữ `PayDueAutoCashOutsAsync` (trả danh sách rỗng) tới khi lần nhìn cất cánh xong. Lần nhìn đó thấy chim còn dưới đất
+    (`FlyingAt = null`), nên tiền không được trả trước khi nó kết thúc.
+  - Đột biến (bản vá ở thư mục nháp, lead cổng chạy trên PG):
+    - M1 thứ tự cũ: đỏ ở cả ba chế độ.
+    - M2 điều kiện hẹp của bản nháp đầu (`_stage < TakingOff`): chỉ đỏ ở `FirstFlying`.
+    - M3 ván `Settled` không kể 912: đỏ ở `NoFlight`.
+  - Lane không có PG. Bài gateway Aviator do lead cổng chạy (khoảng 40 phút). Lane đã chạy: build `--no-incremental` sạch;
+    `SunPhungGoldenTests` 1/1, cả `Games.Aviator.Tests` 119/119; `AviatorCrowdTests` 11/11.
+
 ## 2026-12-14 — Lead: bài đối soát Sicbo đỏ từ V554 (thiếu `key_r`), sửa chỗ chèn dòng của test; gộp `0345c6e4`
 
 - **Việc:** `RoundReconciliationTests.Sicbo_closed_by_its_switch_is_told_once_it_has_had_a_round_and_not_before` đỏ trên main với `23502`: câu INSERT của test không có `key_r`, cột NOT NULL từ V554. Lead cổng phát hiện khi chạy lại các bài đỏ có sẵn.

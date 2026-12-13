@@ -386,7 +386,30 @@ internal sealed partial class AviatorNarrator(
         TellRoomCount();
         TellGuestChat(round);
 
-        // Bets and cash-outs first: a crash's automatic payments go out before the bird dies.
+        // 🔴 The client takes a payment (1952) only in the air: 912 sets its TAKE_OFF, a 914 its FLYING, and its bet panel drops a payment
+        // told in any other state, TAKE_OFF too (AviatorGamePlay.ts:153-165, AviatorGamePlayBetDefault.ts:537-538). So before the bets this
+        // look reads: the take-off, then the sky flown up to now, or up to the moment before the crash once settled — as the round just read
+        // from the database has them, what this narrator told already not told again. A look that finds the bird up, its flight half told or
+        // the round settled since the last tells them first. After the feathers' script above: a popping round caught up on shows them.
+        if (round.Status == AviatorRoundStatus.Closed || (round.Status == AviatorRoundStatus.Settled && _stage < Stage.Crashed))
+        {
+            if (_stage < Stage.TakingOff)
+            {
+                _stage = Stage.TakingOff;
+                OfferAll([AviatorFrames.TakeOff()]);
+            }
+
+            if (round.Status == AviatorRoundStatus.Settled)
+            {
+                TellFlight(round, (long)round.CrashMs!.Value - 1);
+            }
+            else if (round.FlyingAt is { } flyingAt)
+            {
+                TellFlight(round, (long)(round.Clock - flyingAt).TotalMilliseconds);
+            }
+        }
+
+        // Bets and cash-outs next: a crash's automatic payments go out before the bird dies.
         if (round.Status != AviatorRoundStatus.Voiding && (time.GetElapsedTime(_betsReadAt) >= BetsTold || _betsReadAt == 0 || round.Status == AviatorRoundStatus.Settled && _stage < Stage.Crashed))
         {
             await ReadBetsAsync(round, tell: true, stop);
@@ -404,17 +427,7 @@ internal sealed partial class AviatorNarrator(
                 break;
 
             case AviatorRoundStatus.Closed:
-                if (_stage < Stage.TakingOff)
-                {
-                    _stage = Stage.TakingOff;
-                    OfferAll([AviatorFrames.TakeOff()]);
-                }
-
-                if (round.FlyingAt is { } flyingAt)
-                {
-                    TellFlight(round, (long)(round.Clock - flyingAt).TotalMilliseconds);
-                }
-
+                // Its take-off and its sky are told above, before the bets.
                 break;
 
             case AviatorRoundStatus.Settled:
