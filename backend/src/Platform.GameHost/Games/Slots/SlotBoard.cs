@@ -8,26 +8,31 @@ using static Platform.GameHost.Realtime.SocketConnection;
 namespace Platform.GameHost.Games.Slots;
 
 /// <summary>
-/// The jackpots of one reading: every one by game, and for the lobby those of the open games this host's wire serves. A game it
-/// does not serve is never listed, open or not: a canonical id with no gid in this client (Kim Cương AnyTwo, 2202, on Sunwin's
-/// wire) never reaches it (docs/cong/go88/THIET-KE-SOCKET-MINI.md §4, step 1).
+/// The jackpots of one reading: every one by game, and for the lobby those of the open games this host's wire serves, each row under
+/// the gid its client names the game by. A game it does not serve is never listed, open or not: a canonical id with no gid in this
+/// client (Kim Cương AnyTwo, 2202, on Sunwin's wire) never reaches it, and on the generation-B wire 2202's rows go out as 202
+/// (docs/cong/go88/THIET-KE-SOCKET-MINI.md §3.1, §4 step 1).
 /// </summary>
 internal sealed class SlotBoardState
 {
     private readonly Dictionary<short, SlotJackpotShown[]> _byGame;
 
-    public SlotBoardState(long version, IReadOnlyList<SlotPool> pools)
+    public SlotBoardState(long version, IReadOnlyList<SlotPool> pools, SlotWireTable wires)
     {
+        ArgumentNullException.ThrowIfNull(wires);
         Version = version;
         Pools = pools;
         _byGame = pools.GroupBy(pool => pool.GameId).ToDictionary(game => game.Key, game => game.Select(Shown).ToArray());
-        Open = [.. pools.Where(pool => pool.Open && SlotWires.Of(pool.GameId) is not null).Select(Shown)];
+        Open = [.. pools.Where(pool => pool.Open).SelectMany(pool => wires.Serving(pool.GameId) is { } wire
+            ? [new SlotJackpotShown(wire.ClientGameId, pool.Stake, pool.Amount)]
+            : Array.Empty<SlotJackpotShown>())];
     }
 
     public long Version { get; }
 
     public IReadOnlyList<SlotPool> Pools { get; }
 
+    /// <summary>The lobby's rows (10000): the open games this wire serves, each under its client's gid.</summary>
     public IReadOnlyList<SlotJackpotShown> Open { get; }
 
     public IReadOnlyList<SlotJackpotShown> Of(short gameId) => _byGame.GetValueOrDefault(gameId) ?? [];
@@ -40,7 +45,7 @@ internal sealed class SlotBoardState
 /// its lock. The pool is read on a timer, not told by each spin: after a COMMIT nothing may wait or throw (CLAUDE.md §3.3), and
 /// a spin on another host moves the same pools.
 /// </summary>
-internal sealed class SlotBoard(SlotPoolReader reader, TimeProvider time)
+internal sealed class SlotBoard(SlotPoolReader reader, SlotWireTable wires, TimeProvider time)
 {
     /// <summary>How old a reading a subscription may be answered from, and how often the pump reads while a zone watches.</summary>
     public static readonly TimeSpan Every = TimeSpan.FromSeconds(2);
@@ -49,6 +54,9 @@ internal sealed class SlotBoard(SlotPoolReader reader, TimeProvider time)
     private readonly HashSet<SlotJackpotWatch> _watches = [];
     private SlotBoardState? _state;
     private long _readAt;
+
+    /// <summary>The versions this host's wire serves.</summary>
+    public SlotWireTable Wires => wires;
 
     public bool AnyWatching
     {
@@ -105,7 +113,7 @@ internal sealed class SlotBoard(SlotPoolReader reader, TimeProvider time)
                 return known;
             }
 
-            state = new SlotBoardState((_state?.Version ?? 0) + 1, pools);
+            state = new SlotBoardState((_state?.Version ?? 0) + 1, pools, wires);
             _state = state;
             toTell = [.. _watches];
         }
@@ -231,8 +239,8 @@ internal sealed class SlotJackpotWatch : IZoneWatch
             if (!_shown.TryGetValue(game, out var shown) || !shown.SequenceEqual(amounts))
             {
                 _shown[game] = amounts;
-                // Each version as its client reads 1304: a big slot's rows name their gid (docs/HOP-DONG-SLOT-LON.md §8).
-                frames.Add(SlotWires.Of(game)?.Jackpots(jackpots) ?? SlotFrames.Jackpots(game, jackpots));
+                // Each version as its client reads 1304, under its client's gid: a big slot's rows name their gid (docs/HOP-DONG-SLOT-LON.md §8).
+                frames.Add(_board.Wires.Serving(game)?.Jackpots(jackpots) ?? SlotFrames.Jackpots(game, jackpots));
             }
         }
 

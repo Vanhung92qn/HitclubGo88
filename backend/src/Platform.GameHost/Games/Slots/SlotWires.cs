@@ -1,13 +1,6 @@
 using System.Text.Json.Nodes;
 using Games.Slots;
 using Platform.Core.Ledger;
-using Platform.GameHost.Games.Slots.Avenger;
-using Platform.GameHost.Games.Slots.DragonBall;
-using Platform.GameHost.Games.Slots.HaiTac;
-using Platform.GameHost.Games.Slots.KimCuong.Classic;
-using Platform.GameHost.Games.Slots.MiniPoker;
-using Platform.GameHost.Games.Slots.ThanTai;
-using Platform.GameHost.Games.Slots.ThuyCung;
 using Platform.Infrastructure.Games.Slots;
 using Platform.Protocol.Slots;
 
@@ -16,15 +9,22 @@ namespace Platform.GameHost.Games.Slots;
 /// <summary>How one version tells a spin and a subscription: what its client reads, and no more.</summary>
 internal interface ISlotWire
 {
-    /// <summary>The version this tells; its gid is the machine's.</summary>
+    /// <summary>The version this tells; its gid is the machine's, the canonical id the stores, the bans and the admin know it by.</summary>
     ISlotMachine Machine { get; }
+
+    /// <summary>
+    /// The gid this wire's client names the game by — in its requests, and in every frame of the game it reads: 1300, 1302, 1304, its
+    /// rows of 10000. The machine's own, unless the client knows this version under another one: the generation-B Kim Cương is 202 to
+    /// its client and runs as 2202 (docs/cong/README.md §5; docs/cong/go88/THIET-KE-SOCKET-MINI.md §3.1).
+    /// </summary>
+    short ClientGameId => Machine.GameId;
 
     JsonArray Subscribed(IReadOnlyList<SlotJackpotShown> jackpots);
 
     JsonArray Spun(SlotSpinTaken spin);
 
     /// <summary>1304 as this version's client reads it: a mini slot's rows name no gid (HOP-DONG-MINI-SLOT.md §2.3).</summary>
-    JsonArray Jackpots(IReadOnlyList<SlotJackpotShown> jackpots) => SlotFrames.Jackpots(Machine.GameId, jackpots);
+    JsonArray Jackpots(IReadOnlyList<SlotJackpotShown> jackpots) => SlotFrames.Jackpots(ClientGameId, jackpots);
 }
 
 /// <summary>
@@ -52,19 +52,60 @@ internal sealed record SlotTrialSpin(long Stake, IReadOnlyList<short> Symbols, I
     public int FreeSpinsLeft { get; init; }
 }
 
-/// <summary>The version of each gid the zone serves. Another version's wire joins here.</summary>
-internal static class SlotWires
+/// <summary>
+/// The versions a host's wire serves, each under the gid its client names it by (docs/cong/go88/THIET-KE-SOCKET-MINI.md §3.1): chosen
+/// ONCE, with the host's dialect, which registers it (<c>SocketDialects</c>). A request names the client's gid; the stores, the bans and
+/// the admin know the canonical one (<see cref="ISlotWire.Machine"/>); every frame goes out under the client's
+/// (<see cref="ISlotWire.ClientGameId"/>). A gid it has no wire for is no game of this wire: never served, never listed.
+/// </summary>
+internal sealed class SlotWireTable
 {
-    public static IReadOnlyList<ISlotWire> All { get; } = [new MiniPokerWire(), new KimCuongClassicWire(), new DragonBallWire(), new ThanTaiWire(), new ThuyCungWire(), new AvengerWire(), new HaiTacWire()];
+    private readonly Dictionary<long, ISlotWire> _byClient = [];
+    private readonly Dictionary<short, ISlotWire> _byMachine = [];
 
-    public static ISlotWire? Of(long gameId) => All.FirstOrDefault(wire => wire.Machine.GameId == gameId);
+    public SlotWireTable(IReadOnlyList<ISlotWire> wires)
+    {
+        ArgumentNullException.ThrowIfNull(wires);
+        foreach (var wire in wires)
+        {
+            if (!_byClient.TryAdd(wire.ClientGameId, wire))
+            {
+                throw new ArgumentException($"Two wires name the client's gid {wire.ClientGameId}.", nameof(wires));
+            }
+
+            if (!_byMachine.TryAdd(wire.Machine.GameId, wire))
+            {
+                throw new ArgumentException($"Two wires serve the game {wire.Machine.GameId}.", nameof(wires));
+            }
+        }
+
+        All = wires;
+    }
+
+    /// <summary>Every wire, in the order given.</summary>
+    public IReadOnlyList<ISlotWire> All { get; }
+
+    /// <summary>The wire of the gid a request names; null for a gid this client does not play.</summary>
+    public ISlotWire? Of(long clientGameId) => _byClient.GetValueOrDefault(clientGameId);
+
+    /// <summary>The wire that serves a canonical id; null for a game this wire does not serve (2202 on Sunwin's).</summary>
+    public ISlotWire? Serving(short gameId) => _byMachine.GetValueOrDefault(gameId);
+
+    /// <summary>The canonical id of the gid a request names — the game a ban is read for —; a gid with no wire is left as it is.</summary>
+    public int CanonicalOf(int clientGameId) => Of(clientGameId) is { } wire ? wire.Machine.GameId : clientGameId;
+
+    /// <summary>The gid a frame of a canonical id names; one with no wire is left as it is.</summary>
+    public int ClientOf(int gameId) => gameId is >= short.MinValue and <= short.MaxValue && Serving((short)gameId) is { } wire ? wire.ClientGameId : gameId;
 }
 
 /// <summary>What the versions with lines tell alike: <c>wls</c>, one entry a line paid.</summary>
 internal static class LineWires
 {
-    public static JsonArray Spun(SlotSpinTaken spin) =>
-        SlotFrames.LinesSpun(spin.GameId, spin.Paid, spin.Symbols, spin.Lines.Select(line => new SlotLineShown(line.Line, line.Jackpot)));
+    public static JsonArray Spun(SlotSpinTaken spin) => Spun(spin.GameId, spin, spinId: null);
+
+    /// <summary>A spin as a client that names the game <paramref name="gameId"/> reads it, with the spin's id for one that reads it.</summary>
+    public static JsonArray Spun(short gameId, SlotSpinTaken spin, long? spinId) =>
+        SlotFrames.LinesSpun(gameId, spin.Paid, spin.Symbols, spin.Lines.Select(line => new SlotLineShown(line.Line, line.Jackpot)), spinId);
 }
 
 /// <summary>What the big slots tell alike: a spin with its lines' money, free spins, bonus round and X2.</summary>

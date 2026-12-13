@@ -26,6 +26,7 @@ using Platform.GameHost.Games.Slots.OngDo;
 using Platform.GameHost.Games.Slots.Santa;
 using Platform.GameHost.Games.Slots.TayDu;
 using Platform.GameHost.Games.Slots.TuThanThu;
+using Platform.GameHost.Realtime.Dialects;
 using Platform.Infrastructure.Backoffice;
 using Platform.Infrastructure.Games.Slots.Cc30;
 using Platform.Ledger.Tests.Cc30Slot;
@@ -59,7 +60,7 @@ public sealed class SlotAdminGridTests(PostgresFixture fixture)
 
         // The seven spin games: paid spins at each one's lowest stake, on every line it has.
         var spins = await SlotWorld.CreateAsync(db, Ct);
-        foreach (var wire in SlotWires.All)
+        foreach (var wire in SocketDialects.SunwinSlots.All)
         {
             var machine = wire.Machine;
             await spins.OpenAsync(machine.GameId, Ct);

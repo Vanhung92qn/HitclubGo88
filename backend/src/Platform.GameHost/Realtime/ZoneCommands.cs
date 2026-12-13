@@ -222,11 +222,16 @@ internal sealed class ZoneCommands
         new(LobbyCommands(balances, metrics, time));
 
     /// <summary>
-    /// The lobby's balance request alone (cmd 310), with its budget and folding: a wire whose lobby asks the host nothing else yet —
-    /// the tables' and the games' requests answer in frames it does not speak (docs/cong/go88/HOP-DONG-DANG-NHAP.md §4.2).
+    /// The generation-B clients' (Hitclub, Go88; docs/cong/go88/THIET-KE-SOCKET-MINI.md): the lobby's balance request alone (cmd 310),
+    /// with its budget and folding — the tables' requests answer in frames that wire does not speak (docs/cong/go88/HOP-DONG-DANG-NHAP.md
+    /// §4.2) —, and the minigame socket's games as their wire tells them: the mini slots, the table of their wires being the dialect's
+    /// (<see cref="SlotWireTable"/>). Each other game joins in its own step of Pha 3.
     /// </summary>
-    public static ZoneCommands ForBalances(BalanceReader balances, RealtimeMetrics metrics, TimeProvider time) =>
-        new([BalanceRequest(balances, metrics, time)]);
+    public static ZoneCommands ForGenerationB(BalanceReader balances, RealtimeMetrics metrics, TimeProvider time, SlotCommands slots)
+    {
+        ArgumentNullException.ThrowIfNull(slots);
+        return new([BalanceRequest(balances, metrics, time), .. slots.Declared]);
+    }
 
     /// <summary>
     /// Everything the host serves: the lobby's requests and the games'. Tài Xỉu's (zone "MiniGame", plugin "taixiuPlugin")

@@ -1,6 +1,14 @@
 using Platform.GameHost.Games.Dual;
 using Platform.GameHost.Games.House;
 using Platform.GameHost.Games.Slots;
+using Platform.GameHost.Games.Slots.Avenger;
+using Platform.GameHost.Games.Slots.DragonBall;
+using Platform.GameHost.Games.Slots.HaiTac;
+using Platform.GameHost.Games.Slots.KimCuong.AnyTwo;
+using Platform.GameHost.Games.Slots.KimCuong.Classic;
+using Platform.GameHost.Games.Slots.MiniPoker;
+using Platform.GameHost.Games.Slots.ThanTai;
+using Platform.GameHost.Games.Slots.ThuyCung;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Games.TrenDuoi;
 using Platform.Infrastructure.Hosting;
@@ -23,6 +31,16 @@ internal static class SocketDialects
             var wire => throw new InvalidOperationException($"No socket dialect speaks the wire {wire}."),
         };
 
+    /// <summary>Sunwin's slots: every version its client plays, each under its own gid (docs/HOP-DONG-MINI-SLOT.md, docs/HOP-DONG-SLOT-LON.md).</summary>
+    internal static SlotWireTable SunwinSlots { get; } = new(
+        [new MiniPokerWire(), new KimCuongClassicWire(), new DragonBallWire(), new ThanTaiWire(), new ThuyCungWire(), new AvengerWire(), new HaiTacWire()]);
+
+    /// <summary>
+    /// The generation-B clients' mini slots (docs/cong/go88/HOP-DONG-MINI-SLOT.md): Mini Poker under 199, and Kim Cương AnyTwo — 2202 —
+    /// under the client's 202; each spin tells its id. No big slot: their games on this wire are later phases'.
+    /// </summary>
+    internal static SlotWireTable SimmsJsonSlots { get; } = new([new MiniPokerSimmsJsonWire(), new KimCuongAnyTwoWire()]);
+
     /// <summary>
     /// Sunwin's: every zone request of the host's games (<see cref="ZoneCommands.ForHost"/>), the paths of house rooms only, each
     /// with its own requests (docs/HOP-DONG-PHONG-NHA.md §4) — never one of the wire's other paths — and the card tables and house
@@ -31,6 +49,7 @@ internal static class SocketDialects
     private static IServiceCollection AddSunwin(IServiceCollection services) =>
         services
             .AddSingleton<ISocketDialect>(SunwinSocketDialect.Instance)
+            .AddSingleton(SunwinSlots)
             .AddSingleton(provider => ZoneCommands.ForHost(
                 provider.GetRequiredService<BalanceReader>(),
                 provider.GetRequiredService<RealtimeMetrics>(),
@@ -50,17 +69,20 @@ internal static class SocketDialects
             .AddSingleton<SocketServices>();
 
     /// <summary>
-    /// The generation-B clients' (Hitclub, Go88): the card and minigame sockets with their LogIn, ping, LogOut and kick, and of the
-    /// zone requests the lobby's balance request alone (cmd 310, step 2.2) — any other is dropped, as one no game serves —, no house
-    /// room, no card table: their frames on this wire are Pha 3's. The admin's game bans still gate every new command.
+    /// The generation-B clients' (Hitclub, Go88): the card and minigame sockets with their LogIn, ping, LogOut and kick; of the zone
+    /// requests the lobby's balance request (cmd 310, step 2.2) and the mini slots under their wires (Pha 3 batch 1, step 1) — any other
+    /// is dropped, as one no game serves —; no house room, no card table: their frames on this wire are later steps'. The admin's game
+    /// bans still gate every new command.
     /// </summary>
     private static IServiceCollection AddSimmsJson(IServiceCollection services) =>
         services
             .AddSingleton<ISocketDialect>(SimmsJsonSocketDialect.Instance)
-            .AddSingleton(provider => ZoneCommands.ForBalances(
+            .AddSingleton(SimmsJsonSlots)
+            .AddSingleton(provider => ZoneCommands.ForGenerationB(
                 provider.GetRequiredService<BalanceReader>(),
                 provider.GetRequiredService<RealtimeMetrics>(),
-                provider.GetRequiredService<TimeProvider>()))
+                provider.GetRequiredService<TimeProvider>(),
+                provider.GetRequiredService<SlotCommands>()))
             .AddSingleton(HouseSocketPaths.None)
             .AddSingleton(provider => new SocketServices(
                 SimmsJsonSocketDialect.Instance,

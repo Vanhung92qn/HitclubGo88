@@ -14,8 +14,8 @@ namespace Platform.GameHost.Tests;
 /// (step 1.3): its two paths, admission by the subprotocol <c>["jwt", token2]</c> answered <c>jwt</c>, JSON text only, the ping
 /// <c>["7","Simms","1",n]</c>, the LogIn by <c>accessToken</c> and its answers, the LogOut, the kick — and none of Sunwin's paths.
 /// Step 2.2 (§4.1-§4.2): the lobby's cmd 100 and 104 after the card socket's LogIn, the push cmd 317, the answer to cmd 310, code
-/// 105 for a login past its time. What a host of that portal does not speak yet (the games: Pha 3) is sent to nobody. Client
-/// sources: see <see cref="Realtime.Dialects.SimmsJsonSocketDialect"/>.
+/// 105 for a login past its time. What a host of that portal does not speak yet (Pha 3's games but the mini slots, step 1B:
+/// SocketProtocolTests.GenerationBSlots.cs) is sent to nobody. Client sources: see <see cref="Realtime.Dialects.SimmsJsonSocketDialect"/>.
 /// </summary>
 public sealed partial class SocketProtocolTests
 {

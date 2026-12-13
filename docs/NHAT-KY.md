@@ -3,6 +3,43 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Pha 3 đợt 1, C1: host đời B phục vụ slot mini — bảng dây theo phương ngữ (202 ↔ 2202), `sid`, lỗi qua 1302 (nhánh `portal/mini-genb`)
+
+- **Việc** (THIET-KE-SOCKET-MINI §4 bước 1 phần B + bước 2; lead duyệt plan mã 14/12):
+  - Host đời B phục vụ Mini Poker 199 và Kim Cương 202 trên socket mini. 202 chạy máy AnyTwo, mã chuẩn 2202.
+  - Mỗi phương ngữ đăng ký MỘT bảng dây `SlotWireTable`, thay lớp tĩnh `SlotWires`:
+    - Sunwin: bảy bản như cũ, gid client = mã chuẩn;
+    - đời B: `MiniPokerSimmsJsonWire` (199) và `KimCuongAnyTwoWire` (client 202, máy 2202).
+  - Chiều vào: handler tra `Of(gid)`; cổng cấm tra lệnh cấm của mã chuẩn (`CanonicalOf`) ⇒ admin cấm 2202 là chặn được 202.
+  - Chiều ra: `ISlotWire.ClientGameId` ở 1300, 1302, 1304 và ở `Js[].gid` của 10000; lỗi của cổng cấm đi dưới `ClientOf(…)`.
+  - `sid` = id dòng `game.slot_spin`, chỉ ở dây đời B (`SlotFrames.HandSpun`/`LinesSpun` nhận `spinId`; dây Sunwin truyền `null`).
+  - `ZoneCommands.ForGenerationB` = yêu cầu số dư 310 + lệnh slot; bỏ `ForBalances` (không còn ai gọi).
+- **Tệp chính:** `Games/Slots/SlotWires.cs` (`SlotWireTable`, `ClientGameId`), `Games/Slots/KimCuong/AnyTwo/KimCuongAnyTwoWire.cs`,
+  `Games/Slots/MiniPoker/MiniPokerSimmsJsonWire.cs`, `SlotCommands.cs`, `SlotBoard.cs`, `Realtime/Dialects/SocketDialects.cs`,
+  `Realtime/ZoneCommands.cs`, `Platform.Protocol/Slots/SlotFrames.cs`.
+- **Nghiệp vụ:** không đổi đường tiền. Lượt KC đời B ghi `game_id = 2202` (cùng kho, cùng sổ, cùng quỹ hũ V571). Host Sunwin không
+  phục vụ 2202: không trả lời, không quay, không liệt kê. Khung Sunwin không đổi một byte (test cũ khẳng định nguyên chuỗi).
+- **Cạm bẫy / đánh đổi:**
+  - Lệnh 1306/1307/1309 (slot lớn) cũng nằm trong bảng lệnh đời B, nhưng bảng dây đời B không có slot lớn ⇒ handler bỏ qua.
+  - Quỹ hũ trong test đọc như `SlotPoolReader` (tài khoản sổ, không dưới mức hạt giống): `game.slot_pool` không có cột số tiền.
+- **Kiểm** (build `Platform.slnx --no-incremental` 0 cảnh báo, rồi `--no-build`, PG của làn):
+  - gateway 25/25: 10 bài slot Sunwin (cả hai codec), 4 bài đời B cũ, 3 bài mới (KC 202 trên máy 2202 + `sid` + 1304; MP `sid` + lỗi
+    1302 + 10000; host Sunwin không phục vụ 2202);
+  - SocketProtocolTests 279/279 (mới: cổng cấm đời B — cấm 2202 chặn 202, lời từ chối dưới 202; mọi lệnh tiêu ngân sách quay của host
+    đời B đều khai báo mức cược);
+  - SlotAdminGrid + SlotBotPlan + SlotBotDriver + SlotWireTableTests 16/16;
+  - Architecture 96/96; doc_refs OK.
+- **Đột biến** (mỗi phép áp riêng, build, chạy đúng bài phải đỏ, khôi phục bằng ghi tệp mới; lượt xanh sau cùng build `--no-incremental`):
+  - bảng đời B ánh xạ 202 sang máy KC Sunwin (bỏ chiều vào) ⇒ đỏ 3 bài (lượt quay đi máy 202 đang đóng: "bảo trì"; cấm 2202 không chặn;
+    bảng);
+  - 1300/1302/1304 mang mã máy 2202 (bỏ chiều ra) ⇒ đỏ (1300 ra `gid:2202`);
+  - bỏ `sid` ⇒ đỏ cả MP lẫn KC;
+  - cổng cấm tra gid client thay mã chuẩn ⇒ đỏ; lời từ chối của cổng cấm mang 2202 ⇒ đỏ;
+  - dòng 10000 mang mã chuẩn ⇒ đỏ (`2202` lọt ra sảnh).
+- **Tài liệu:** HOP-DONG-MINI-SLOT §1 (đã làm bước 1B) và §10 câu 3, 5 (đã chốt); THIET-KE-SOCKET-MINI §4 bước 1 phần B, bước 2;
+  THUAT-NGU: dòng mới `SlotWireTable` / `ClientGameId` / `KimCuongAnyTwoWire` / `MiniPokerSimmsJsonWire` / `spinId`; sửa dòng hũ sảnh
+  và dòng `ZoneCommands.ForGenerationB`.
+
 ## 2026-12-14 — Pha 3 đợt 1, C1a: Kim Cương tách hai bản `Classic` (202) / `AnyTwo` (2202) — chỉ đổi tên và chuyển chỗ (nhánh `portal/mini-genb`)
 
 - **Việc:**

@@ -87,19 +87,29 @@ public static class SlotFrames
     }
 
     /// <summary>1302 of a version without lines (MiniPokerMessageHandler.ts:57-61): <c>iJ</c> at the top. No <c>mgs</c>.</summary>
-    public static JsonArray HandSpun(short gameId, long paid, IReadOnlyList<short> symbols, bool jackpot) =>
-        Extension(new JsonObject
-        {
-            ["cmd"] = Int(SlotWire.Spin),
-            ["gid"] = Int(gameId),
-            ["aid"] = Int(SlotWire.Asset),
-            ["mX"] = Int(paid),
-            ["sbs"] = Symbols(symbols),
-            ["iJ"] = Int(jackpot ? 1 : 0),
-        });
+    /// <param name="spinId">
+    /// The spin's id as its row holds it, for a client that shows it (<c>sid</c>, "#" + sid: HOP-DONG-MINI-SLOT.md §3.1 in docs/cong/go88);
+    /// null for one that reads none.
+    /// </param>
+    public static JsonArray HandSpun(short gameId, long paid, IReadOnlyList<short> symbols, bool jackpot, long? spinId = null) =>
+        WithSpinId(
+            new JsonObject
+            {
+                ["cmd"] = Int(SlotWire.Spin),
+                ["gid"] = Int(gameId),
+                ["aid"] = Int(SlotWire.Asset),
+                ["mX"] = Int(paid),
+                ["sbs"] = Symbols(symbols),
+                ["iJ"] = Int(jackpot ? 1 : 0),
+            },
+            spinId);
 
     /// <summary>1302 of a version with lines (KimCuongMessageHandler.ts:57-61; DragonBallMessageHandler.ts:56-62): <c>iJ</c> on the line. No <c>mgs</c>.</summary>
-    public static JsonArray LinesSpun(short gameId, long paid, IReadOnlyList<short> symbols, IEnumerable<SlotLineShown> lines)
+    /// <param name="spinId">
+    /// The spin's id as its row holds it, for a client that requires it (<c>sid</c>: without it the generation-B Kim Cương throws before
+    /// its reels stop, HOP-DONG-MINI-SLOT.md §3.2 in docs/cong/go88); null for one that reads none.
+    /// </param>
+    public static JsonArray LinesSpun(short gameId, long paid, IReadOnlyList<short> symbols, IEnumerable<SlotLineShown> lines, long? spinId = null)
     {
         ArgumentNullException.ThrowIfNull(lines);
         var wls = new JsonArray();
@@ -108,15 +118,17 @@ public static class SlotFrames
             wls.Add(new JsonObject { ["lid"] = Int(line.Line), ["iJ"] = Int(line.Jackpot ? 1 : 0) });
         }
 
-        return Extension(new JsonObject
-        {
-            ["cmd"] = Int(SlotWire.Spin),
-            ["gid"] = Int(gameId),
-            ["aid"] = Int(SlotWire.Asset),
-            ["mX"] = Int(paid),
-            ["sbs"] = Symbols(symbols),
-            ["wls"] = wls,
-        });
+        return WithSpinId(
+            new JsonObject
+            {
+                ["cmd"] = Int(SlotWire.Spin),
+                ["gid"] = Int(gameId),
+                ["aid"] = Int(SlotWire.Asset),
+                ["mX"] = Int(paid),
+                ["sbs"] = Symbols(symbols),
+                ["wls"] = wls,
+            },
+            spinId);
     }
 
     /// <summary>1302 refused (MiniPokerMessageHandler.ts:53-55): a toast, and the machine stops. The spelling is the client's: <c>mgs</c>.</summary>
@@ -127,6 +139,16 @@ public static class SlotFrames
     }
 
     private static JsonValue Subscribe() => Int(SlotWire.Subscribe);
+
+    private static JsonArray WithSpinId(JsonObject body, long? spinId)
+    {
+        if (spinId is { } id)
+        {
+            body["sid"] = Int(id);
+        }
+
+        return Extension(body);
+    }
 
     private static JsonArray Js(IReadOnlyList<SlotJackpotShown> jackpots, bool withGame)
     {

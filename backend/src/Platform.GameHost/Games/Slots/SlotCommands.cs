@@ -34,6 +34,7 @@ internal static class SlotMessages
 /// docs/THIET-KE-SLOT-LON.md §8). 1301, 1303, 1305, 1308 and 10002: no path of the client sends them.
 /// </summary>
 internal sealed class SlotCommands(
+    SlotWireTable wires,
     SlotSpinCommand spin,
     SlotSubscribeCommand subscribe,
     SlotLobbySubscribeCommand lobby,
@@ -54,19 +55,26 @@ internal sealed class SlotCommands(
     /// <summary>X2's picks and stops, per PLAYER over every socket: a person picks a card a second at the most (the cards turn and the window waits).</summary>
     public static readonly RequestBudget Gambles = new("slot gambles", 5, TimeSpan.FromMilliseconds(250), PerPlayer: true);
 
+    /// <summary>
+    /// The zone table's rows. A stake's gate reads the ban of the game's canonical id and tells its refusal under the client's gid
+    /// (<see cref="SlotWireTable"/>): the admin bans 2202, the generation-B client spins and reads 202.
+    /// </summary>
     public IReadOnlyList<ZoneCommand> Declared { get; } =
     [
         new ZoneCommand(SlotWire.Zone, SlotWire.Plugin, SlotWire.Spin, QueueClass.Ordered, Spins, RequiresLogin: true, spin,
-            new ZoneStake(ZoneStake.GidOf, (game, words) => SlotFrames.SpinRefused(game, words))),
+            new ZoneStake(body => CanonicalGidOf(wires, body), (game, words) => SlotFrames.SpinRefused(wires.ClientOf(game), words))),
 
         // Ordered, never Foldable: a fold answers one request for all, by the number alone, and these name different games.
         new ZoneCommand(SlotWire.Zone, SlotWire.Plugin, SlotWire.Subscribe, QueueClass.Ordered, Subscriptions, RequiresLogin: true, subscribe),
         new ZoneCommand(SlotWire.Zone, SlotWire.LobbyPlugin, SlotWire.LobbySubscribe, QueueClass.Foldable, Subscriptions, RequiresLogin: true, lobby),
         new ZoneCommand(SlotWire.Zone, SlotWire.Plugin, BigSlotWire.Trial, QueueClass.Ordered, Spins, RequiresLogin: true, trial,
-            new ZoneStake(ZoneStake.GidOf, (game, words) => BigSlotFrames.Refused(BigSlotWire.Trial, game, words))),
+            new ZoneStake(body => CanonicalGidOf(wires, body), (game, words) => BigSlotFrames.Refused(BigSlotWire.Trial, wires.ClientOf(game), words))),
         new ZoneCommand(SlotWire.Zone, SlotWire.Plugin, BigSlotWire.Gamble, QueueClass.Ordered, Gambles, RequiresLogin: true, gamble),
         new ZoneCommand(SlotWire.Zone, SlotWire.Plugin, BigSlotWire.GambleStop, QueueClass.Ordered, Gambles, RequiresLogin: true, stop),
     ];
+
+    /// <summary>The canonical id of the game a body's <c>gid</c> names; null for none.</summary>
+    private static int? CanonicalGidOf(SlotWireTable wires, JsonObject body) => ZoneStake.GidOf(body) is { } gid ? wires.CanonicalOf(gid) : null;
 }
 
 /// <summary>
@@ -75,7 +83,7 @@ internal sealed class SlotCommands(
 /// left unanswered turns forever. A big slot with X2 first pays the player's open gamble into the wallet: its window was
 /// closed with the X, which sends nothing (docs/THIET-KE-SLOT-LON.md Q11).
 /// </summary>
-internal sealed partial class SlotSpinCommand(SlotSpinStore store, SlotGambleStore gambles, TimeProvider time) : IZoneCommandHandler, IZoneCommandRefusal
+internal sealed partial class SlotSpinCommand(SlotWireTable wires, SlotSpinStore store, SlotGambleStore gambles, TimeProvider time) : IZoneCommandHandler, IZoneCommandRefusal
 {
     /// <summary>Attempts of one order on an outcome not known, and the pause between them: the same key each time, so at most one is applied.</summary>
     private const int Attempts = 3;
@@ -87,7 +95,7 @@ internal sealed partial class SlotSpinCommand(SlotSpinStore store, SlotGambleSto
 
     public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
     {
-        if (!FrameValues.TryInteger(request.Body["gid"], out var game) || SlotWires.Of(game) is not { } wire)
+        if (!FrameValues.TryInteger(request.Body["gid"], out var game) || wires.Of(game) is not { } wire)
         {
             // No game named, no frame the client could route: nothing to answer with, and no client of this game sends it.
             return null;
@@ -110,7 +118,7 @@ internal sealed partial class SlotSpinCommand(SlotSpinStore store, SlotGambleSto
 
     /// <summary>The game's toast: too fast over the budget; busy when the minigame zone is not logged in.</summary>
     public Closing? Refuse(ZoneRequest request, Unserved why) =>
-        FrameValues.TryInteger(request.Body["gid"], out var game) && SlotWires.Of(game) is not null
+        FrameValues.TryInteger(request.Body["gid"], out var game) && wires.Of(game) is not null
             ? request.Reply(SlotFrames.SpinRefused(game, why == Unserved.OverBudget ? SlotMessages.TooFast : SlotMessages.Busy))
             : null;
 
@@ -273,7 +281,7 @@ internal sealed class SlotSubscribeCommand(SlotBoard board, SlotSpinStore spins,
 {
     public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
     {
-        if (!FrameValues.TryInteger(request.Body["gid"], out var game) || SlotWires.Of(game) is not { } wire)
+        if (!FrameValues.TryInteger(request.Body["gid"], out var game) || board.Wires.Of(game) is not { } wire)
         {
             return null;
         }
@@ -358,13 +366,13 @@ internal sealed class SlotLobbySubscribeCommand(SlotBoard board, DatabaseWork da
 /// spin them, each a win, and the client counts them down from <c>fss</c> as it counts a real spin's. ALWAYS answered, like a spin:
 /// the reels turn until it is.
 /// </summary>
-internal sealed class SlotTrialCommand(SlotBoard board, DatabaseWork database, SlotTrialSessions trials) : IZoneCommandHandler, IZoneCommandRefusal
+internal sealed class SlotTrialCommand(SlotWireTable wires, SlotBoard board, DatabaseWork database, SlotTrialSessions trials) : IZoneCommandHandler, IZoneCommandRefusal
 {
     private readonly IRandomSource _random = new CryptoRandomSource();
 
     public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
     {
-        if (!FrameValues.TryInteger(request.Body["gid"], out var game) || SlotWires.Of(game) is not IBigSlotWire wire)
+        if (!FrameValues.TryInteger(request.Body["gid"], out var game) || wires.Of(game) is not IBigSlotWire wire)
         {
             return null;
         }
@@ -430,7 +438,7 @@ internal sealed class SlotTrialCommand(SlotBoard board, DatabaseWork database, S
 
     /// <summary>As a spin's: answered, never dropped.</summary>
     public Closing? Refuse(ZoneRequest request, Unserved why) =>
-        FrameValues.TryInteger(request.Body["gid"], out var game) && SlotWires.Of(game) is IBigSlotWire
+        FrameValues.TryInteger(request.Body["gid"], out var game) && wires.Of(game) is IBigSlotWire
             ? request.Reply(BigSlotFrames.Refused(BigSlotWire.Trial, game, why == Unserved.OverBudget ? SlotMessages.TooFast : SlotMessages.Busy))
             : null;
 }
@@ -440,7 +448,7 @@ internal sealed class SlotTrialCommand(SlotBoard board, DatabaseWork database, S
 /// (docs/THIET-KE-SLOT-LON.md §5.2), answered once committed with <c>iid</c> and <c>crd</c>. A second click within the click
 /// window is the same click: not answered, its first answer is on its way.
 /// </summary>
-internal sealed partial class SlotGambleCommand(SlotGambleStore gambles, TimeProvider time) : IZoneCommandHandler, IZoneCommandRefusal
+internal sealed partial class SlotGambleCommand(SlotWireTable wires, SlotGambleStore gambles, TimeProvider time) : IZoneCommandHandler, IZoneCommandRefusal
 {
     private const int Attempts = 3;
 
@@ -448,7 +456,7 @@ internal sealed partial class SlotGambleCommand(SlotGambleStore gambles, TimePro
 
     public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
     {
-        if (!FrameValues.TryInteger(request.Body["gid"], out var game) || SlotWires.Of(game) is not IBigSlotWire { Machine.Gamble: not null } wire)
+        if (!FrameValues.TryInteger(request.Body["gid"], out var game) || wires.Of(game) is not IBigSlotWire { Machine.Gamble: not null } wire)
         {
             return null;
         }
@@ -505,7 +513,7 @@ internal sealed partial class SlotGambleCommand(SlotGambleStore gambles, TimePro
 
     /// <summary>Over the budget: the window closes with a word.</summary>
     public Closing? Refuse(ZoneRequest request, Unserved why) =>
-        FrameValues.TryInteger(request.Body["gid"], out var game) && SlotWires.Of(game) is IBigSlotWire { Machine.Gamble: not null }
+        FrameValues.TryInteger(request.Body["gid"], out var game) && wires.Of(game) is IBigSlotWire { Machine.Gamble: not null }
             ? request.Reply(BigSlotFrames.Refused(BigSlotWire.Gamble, game, why == Unserved.OverBudget ? SlotMessages.TooFast : SlotMessages.Busy))
             : null;
 
@@ -534,7 +542,7 @@ internal sealed partial class SlotGambleCommand(SlotGambleStore gambles, TimePro
 /// X2 STOP 1309, [6,"MiniGame","slotMachinePlugin",{cmd:1309,gid,aid}] (ASX2View.ts:213-223): the escrow into the wallet. The
 /// client reads no answer and refreshes its balance itself; what cannot be settled now, the next spin or the sweeper settles.
 /// </summary>
-internal sealed partial class SlotGambleStopCommand(SlotGambleStore gambles, TimeProvider time) : IZoneCommandHandler, IZoneCommandRefusal
+internal sealed partial class SlotGambleStopCommand(SlotWireTable wires, SlotGambleStore gambles, TimeProvider time) : IZoneCommandHandler, IZoneCommandRefusal
 {
     private const int Attempts = 3;
 
@@ -542,7 +550,7 @@ internal sealed partial class SlotGambleStopCommand(SlotGambleStore gambles, Tim
 
     public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
     {
-        if (!FrameValues.TryInteger(request.Body["gid"], out var game) || SlotWires.Of(game) is not IBigSlotWire { Machine.Gamble: not null } wire)
+        if (!FrameValues.TryInteger(request.Body["gid"], out var game) || wires.Of(game) is not IBigSlotWire { Machine.Gamble: not null } wire)
         {
             return null;
         }

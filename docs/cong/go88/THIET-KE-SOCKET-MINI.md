@@ -145,9 +145,12 @@ Mỗi bước: việc → hiện vật kiểm được + phép đột biến ch�
      - máy đăng ký trong `SlotMachines.All` (`SlotMachines.KimCuongAnyTwoGid`);
      - hũ ở sảnh chỉ liệt kê game mà dây của host phục vụ (`SlotBoardState.Open`), nên Sunwin không bao giờ phát 2202, kể cả khi
        2202 mở.
-     Phần B (bảng dây theo phương ngữ, ánh xạ 202 ↔ 2202) làm sau khi làn Phương ngữ gộp 1.3; bộ lọc phần A khi đó đọc bảng của
-     phương ngữ thay cho `SlotWires`.
-2. **Khung slot đời B**: `sid`; lỗi đi bằng 1302.
+   - **Phần B xong 2026-12-14**, cùng bước 2 (một commit, nhánh `portal/mini-genb`; chi tiết ở `../../NHAT-KY.md`):
+     - mỗi phương ngữ đăng ký một bảng dây `SlotWireTable`; bảng đời B có Mini Poker 199 và Kim Cương AnyTwo (client 202, máy 2202);
+     - chiều vào ở handler và ở cổng cấm (lệnh cấm đặt cho 2202 chặn được 202); chiều ra ở 1300, 1302, 1304, `Js[].gid` của 10000 và ở
+       lỗi của cổng cấm;
+     - bộ lọc phần A đọc bảng của phương ngữ thay cho `SlotWires`; host Sunwin không phục vụ 2202.
+2. **Khung slot đời B**: `sid`; lỗi đi bằng 1302. **Xong 2026-12-14** (cùng bước 1 phần B).
    - Hiện vật: e2e JSON trên socket thật cho Mini Poker và Kim Cương; `sid` khớp dòng trong database.
    - Đột biến: bỏ `sid` ⇒ đỏ.
 3. **Số dư `317`.**

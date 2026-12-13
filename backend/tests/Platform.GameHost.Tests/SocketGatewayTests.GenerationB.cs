@@ -154,10 +154,10 @@ public sealed partial class SocketGatewayTests
     }
 
     /// <summary>The fixture's databases carry Sunwin's stamp: the host is told it runs on a hitclub one (PortalGuard reads the stamp elsewhere).</summary>
-    private Task<GameHostOverDatabase> GenerationBHostAsync(int? sweepSeconds = null) =>
+    private Task<GameHostOverDatabase> GenerationBHostAsync(int? sweepSeconds = null, IReadOnlyDictionary<string, string>? settings = null) =>
         HostAsync(
             sweepSeconds,
-            settings: new Dictionary<string, string> { [Portal.ConfigurationKey] = "hitclub" },
+            settings: new Dictionary<string, string>(settings ?? new Dictionary<string, string>()) { [Portal.ConfigurationKey] = "hitclub" },
             services: services => services.AddSingleton<IPortalStampReader>(new NamedPortalStamp("hitclub")));
 
     /// <summary>Main and safe as the ledger's own rows hold them.</summary>

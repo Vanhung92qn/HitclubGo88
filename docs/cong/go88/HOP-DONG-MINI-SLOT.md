@@ -91,6 +91,16 @@ Mã của ta, dưới `backend/src/`:
   - Thiếu chiều vào ⇒ `SlotWires.Of(202)` trả về máy KC **Sunwin** (SW:58; `Platform.GameHost/Games/Slots/KimCuong/Classic/KimCuongClassicWire.cs:12`)
     ⇒ sai luật **im lặng**, vì mã 1–5 khác nghĩa giữa hai bản (mục 5.2).
   - MP 199 không cần ánh xạ vì luật khớp (SO-LUAT §4). [SUY] Lead có thể vẫn muốn cấp gid chuẩn riêng cho đồng bộ.
+  - **Đã làm ở bước 1B** (nhánh `portal/mini-genb`, 2026-12-14; mục 10 câu 3 và 5). Các dòng `file:dòng` bên trên vẫn ghim ở
+    main `a249b448`; dòng dưới đây ghim ở commit của bước 1B:
+    - mỗi phương ngữ đăng ký MỘT bảng dây `SlotWireTable` (SW:61-99): Sunwin giữ nguyên bảy bản dưới mã chuẩn; đời B chỉ có MP 199
+      (`MiniPokerSimmsJsonWire`) và KC AnyTwo, client gọi 202, chạy máy 2202 (`KimCuongAnyTwoWire`) — `SocketDialects.cs:35-42`;
+    - chiều vào: handler tra `wires.Of(gid)` (SC:98); cổng cấm tra lệnh cấm của mã chuẩn `CanonicalOf` (SC:65, 77) ⇒ admin cấm 2202
+      là chặn được 202;
+    - chiều ra: `ISlotWire.ClientGameId` (SW:20) ở 1300, 1302, 1304 (`SlotBoard.cs:243`) và ở `Js[].gid` của 10000 (`SlotBoard.cs:27`);
+      lỗi của cổng cấm đi bằng `{cmd:1302, gid: ClientOf(…), mgs}` (SC:65);
+    - MP giữ 199 (cùng bản, cùng gid); dây đặt tên theo phương ngữ;
+    - host Sunwin không phục vụ 2202: không trả lời, không quay, không liệt kê.
 
 ## 2. Lệnh client gửi
 
@@ -596,12 +606,15 @@ dòng khác:
    dù người chơi chọn ít hơn. Chọn một:
    - chấp nhận, vì đây là hành vi gốc;
    - hoặc gộp phía server, vd. trả lại lượt chưa báo trong N giây cho cùng người chơi và cùng gid. Chạm đường tiền ⇒ cần quyết.
-3. **`sid` mang giá trị gì?** Đề xuất `SpinId` (SSS:48), cũng là mã phiên trong lịch sử 7.1 (`_source.id`). Thêm vào khung chung cho mọi
+3. **Đã chốt** (lead duyệt plan Pha 3 đợt 1, 2026-12-14; làm ở bước 1B): `sid` = id dòng `game.slot_spin`, chỉ ở dây đời B
+   (`SlotFrames.HandSpun`/`LinesSpun` nhận `spinId`; dây Sunwin truyền `null`, khung Sunwin không đổi). Câu hỏi gốc:
+   **`sid` mang giá trị gì?** Đề xuất `SpinId` (SSS:48), cũng là mã phiên trong lịch sử 7.1 (`_source.id`). Thêm vào khung chung cho mọi
    cổng (client Sunwin bỏ qua ô lạ [SUY], nhưng trái nguyên tắc "chỉ thứ client đọc" của `ISlotWire`, SW:16), hay chỉ thêm ở wire đời B?
 4. **Đẩy `317` cho slot.** Đặt chính sách ở interface nào: theo cổng hay theo họ client? Có dùng đúng một cơ chế với Tài Xỉu đời B
    không? (Làn nào làm trước thì làm cho cả hai.) Ngày 2026-12-13, làn Phương ngữ đang dựng seam `ISocketDialect.RefreshMoney`
    (chưa commit) [TỰ ĐỌC]; còn phải gỡ luật bỏ `SlotSpin` ở LBP:43-46 cho đời B.
-5. **gid chuẩn của `KimCuongAnyTwo`** (lead cổng cấp, SO-LUAT §7). Ánh xạ hai chiều đặt ở phương ngữ hay ở wire đời B? MP 199 có cần gid
+5. **Đã chốt** (như câu 3): 2202 (V571); ánh xạ ở bảng dây của từng phương ngữ (`SlotWireTable`); MP 199 không cần gid chuẩn
+   riêng. Câu hỏi gốc: **gid chuẩn của `KimCuongAnyTwo`** (lead cổng cấp, SO-LUAT §7). Ánh xạ hai chiều đặt ở phương ngữ hay ở wire đời B? MP 199 có cần gid
    chuẩn riêng không?
 6. **REST lịch sử cược**:
    - `game_winlost` là **ròng** (trả − cược) hay tổng trả? [SUY: ròng, vì client tô đỏ khi < 0 và hiện "Hoà" khi = 0.]
