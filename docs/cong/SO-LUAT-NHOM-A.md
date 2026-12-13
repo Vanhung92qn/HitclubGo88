@@ -41,16 +41,16 @@ Nhãn của từng khẳng định:
 | 7 | Xì Tố | **KHÁC**: không có trần tố 20 × như Sunwin; ảnh đọc theo chữ thì chỉ tố từ lá thứ ba (ba vòng). Còn lại khớp, cả nhãn tự chấm của client trên mọi tay 2–5 lá [ĐO] | — | Bản mới của họ `XiTo`: không trần tố, tố từ lá thứ ba, chủ chốt 2026-12-13 (A14, §16) |
 | 8 | Phỏm | **KHÁC** bảng tiền: ăn lá thứ hai 2 cược; ù tròn và ù khan (hai ảnh Go88 ghi ngược nhau); thêm Ù gửi; điều kiện đền khác. Luật đánh khớp. Client tự báo ù, không có nút | — | Câu A15 (§8); khung ăn 853 thiếu `fP.m`, `fP.lm` (§7) |
 | 11 | Tiến Lên Miền Nam | **KHÁC** — đánh tới khi đủ hạng; tiền theo hạng, tính bằng bội số cược (đơn vị nửa cược); cóng bị loại ngay; 4 đôi thông không mở vòng | Bản `Games.TienLen/StakeMultiples/`; thuật toán thứ hai của họ: ván `RoundEnding.AllPlaced`, quyết toán `PlaceSettlement`; mức giữ 16 cược đã chứng minh | Nối dây (§7): ván đánh tiếp sau người về, khung bỏ lượt cho ghế cóng; một câu hỏi (§8) |
-| 9 | Xóc Đĩa | Luật ván **KHỚP** (kết cục, cửa, tỉ lệ 1%). Client có 7 cửa (bản thường Sunwin 6), MD5 và hũ tuỳ bàn | — | Câu A17 (§8); nút trợ giúp hỏng (§7) |
-| 12 | Sicbo | Không có scene ở cả hai client: không so được | — | Câu A18 (§8) |
+| 9 | Xóc Đĩa | Luật ván **KHỚP** (kết cục, cửa, tỉ lệ 1%). Bản đời B: 7 cửa, không MD5, không hũ, chủ chốt 2026-12-13 (A17) | — | Nối dây bản 7 cửa (§20); nút trợ giúp hỏng (§7) |
+| 12 | Sicbo | gid 12 là hằng còn sót: không bundle, không ô sảnh. Sicbo của sảnh là game Ktek `R3998` (Hitclub thêm `R3932`), có bundle ở cả hai client [ĐO] | — | Không mở gid 12; Sicbo Ktek thuộc mục 2.3 của kế hoạch (§21) |
 | 14 | Bầu Cua | **KHỚP** (trả 1 / 2 / 3, không phế). Hũ chia như Mô hình A bản 2 | — | Bốn ô slot của hũ: lead duyệt, bốn điều kiện (§18) |
 | 97 | Bầu Cua Bonus | **KHÁC** — bản mới: ô thưởng `{con, mc, pm}` công bố sau khi ngừng cược. Client không chứa luật tiền | — | Câu A16 (§8), rồi bản `Games.BauCua/Bonus/` |
-| 204 | Thần Tài | **KHỚP**, trừ giải 5 Wild: 8.000 (Sunwin 5.000); RTP lên ≈ 95,5% nếu không chỉnh trọng số | — | Câu A19 (§8) |
+| 204 | Thần Tài | **KHỚP**, trừ giải 5 Wild: 8.000 (Sunwin 5.000). Chủ chốt 2026-12-13 (A19): theo Go88, chỉnh trọng số giữ RTP ~93,5% | — | Bản thứ hai của máy; trọng số mới trình chủ duyệt trước khi viết mã (§22) |
 | 221 | Aviator | **KHÁC** — cùng họ với Sun Phụng 506: đường cong khác, không có lông vũ; hũ sáng khi hệ số vượt `mOdd`, không có luật chia | — | `RateCurve` theo bản; tách tên bản; câu A20 (§8) |
 | 1005 | Lô Đề · Lô Đề Siêu Tốc | Lô Đề **KHỚP** 302 (cùng mã loại cược, tỉ lệ là dữ liệu server). Siêu Tốc **KHÁC** 303: kỳ có MD5. Cả hai có **Nuôi số** (một lệnh, nhiều kỳ) | — | Câu A21 (§8); plan Nuôi số |
 | 129873 | Keno | **KHÁC** — game khác Keno 415: 20 bi trong 80, 19 cửa theo tổng, 8 bàn, không có vé. Client nói thẳng với nhà cung cấp ngoài | Xác suất chính xác và tỉ lệ đề xuất ~96% (§25) | Câu A22 (§8), rồi bản mới của họ `Keno` |
 | 7994 | Xì Dách | **KHỚP** Xì Hoàng Gia R1–R13; chỉ khác mốc tự rút 16–21 (ta 16–18) | — | Tham số mốc tự rút theo bản; dây Ktek (§7) |
-| 10 | Blackjack | Không có scene ở cả hai client: không so được | — | Câu A23 (§8) |
+| 10 | Blackjack | gid 10 (`ktcg_100` → cảnh `g7001`) không bundle, không ô sảnh ở cả hai client. Xì Dách của sảnh là 7994 (`R7994`) [ĐO] | — | Không mở gid 10 (§27) |
 
 ## 2. Tài Xỉu (gid 100)
 
@@ -391,8 +391,9 @@ Ghi để lead cổng chia việc. Làn này không đụng GameHost, Api, sổ 
 - **Xóc Đĩa 9** (§20):
   - nút trợ giúp mở `Help/PopupHelpXocDia` (`T641/CommonPrefabsManager.ts:713`), prefab không có trong cả hai client. Việc của làn
     Client đời B: thêm prefab, hoặc trỏ nút sang một ảnh luật;
-  - nếu chủ bật MD5 (A17 b), chuỗi `rsmd5` phải chứa đúng một nhãn `[xD - yT]` mà client tìm (`XocDiaController.ts:1648`).
-- **Sicbo 12** (§21): sảnh hai client không vào được gid 12 (không scene). Chỉ cần làm gì nếu chủ chọn cách 2 hoặc 3 ở A18.
+  - chủ chốt không MD5, không hũ (A17 b, c): bàn không gửi `md5`, `rsmd5`, `iJPG`, nên client ẩn ô MD5 và hũ (`:377`).
+- **Sicbo** (§21): không mở gid 12. Sicbo của sảnh là game Ktek (`R3998`; Hitclub thêm `R3932`), nối theo mục 2.3 của kế hoạch
+  ([`DOI-CHIEU-NHA-CUNG-CAP.md`](DOI-CHIEU-NHA-CUNG-CAP.md) §8).
 - **Aviator 221** (§23):
   - socket mini, zone `MiniGame`, plugin `aviatorPlugin`, lệnh 100000–100016: khác hẳn khung XGame 904 / 912 / 914 của Sun Phụng;
   - hệ số trên dây là số thực (`odd`); client đổi ngược ra thời gian bay (`calTimeFly`, `AviatorController.ts:648-650`);
@@ -413,7 +414,7 @@ Ghi để lead cổng chia việc. Làn này không đụng GameHost, Api, sổ 
   theo số client gửi.
 - **Xì Dách 7994** (§26): dây Ktek, đối chiếu với cc30 khi nối ([`DOI-CHIEU-NHA-CUNG-CAP.md`](DOI-CHIEU-NHA-CUNG-CAP.md) §8);
   `maxScore` tới 21.
-- **Blackjack 10** (§27): như Sicbo, chỉ cần làm gì nếu chủ chọn cách 2 hoặc 3 ở A23.
+- **Blackjack 10** (§27): không mở gid 10. Xì Dách của sảnh là `R7994` (mục trên).
 - **FAQ từ xa**: nút trợ giúp của TX 100 và MD5 chỉ mở FAQ từ xa (`"taixiuBalance"`, `"taiXiuMD5"`, `"taiXiuSHA256"`,
   `"taiXiuMD5GuideCheck"`). Hồ sơ cấu hình không có mục `popupFAQRemoteConfig` tương ứng thì client báo "Không thể kết nối đến
   máy chủ. Xin Thử lại!" (`T641/CommonPrefabsManager.ts:1973-2008`). Cần nội dung FAQ, hoặc trỏ về ảnh tại chỗ.
@@ -425,13 +426,9 @@ Ghi để lead cổng chia việc. Làn này không đụng GameHost, Api, sổ 
 | A5 | Tiến Lên Miền Nam 11 | Bài còn **hai bộ 3 đôi thông rời nhau** (vd. 33 44 55 và 99 1010 JJ) thì thối cả hai (2 × 1,5 cược), hay chỉ bộ dài nhất như hệ cũ? Câu này không chặn việc | Hệ cũ lấy một chuỗi đôi dài nhất (`_ke-thua/CardGame-rules/TienLen/Rules/TienLenQuyetToan.cs:106-109`); ảnh không ghi | Thối cả hai: cách tách hàng của họ (`CostliestBombs`), như Sunwin và Đếm Lá; chứng minh mức giữ dựa trên cách này (§11.4) |
 | A15 | Phỏm 8 | Năm chỗ ảnh Go88 khác luật Sunwin của ta, hoặc tự mâu thuẫn. **(a) Ăn lá thường**: ảnh 2 ghi "Ăn bài lần 1: X1", "Ăn bài lần 2: X2" (ảnh Sunwin cũng ghi "ăn 2 lá = 2"); ta tính mọi lá 1. "Lần" đếm theo người ăn (lá thứ hai mà ghế đó ăn trong ván)? Lá thứ ba không phải chốt thì bao nhiêu? **(b) Ù tròn / Ù khan**: ảnh 1 ghi 10 / 5, ảnh 2 ghi 5 / 10; ta tính 5 / 5. **(c) Ù gửi X5**: ta không cho hạ và gửi làm trống tay. Ù gửi là gì? **(d) Đền**: ảnh 1 ghi "ù này xảy ra trong vòng cuối, người cuối cùng ăn bài trong vòng này (nếu có) sẽ đền"; ta: người ù đã ăn 3 lá của một ghế thì ghế đó đền. Hai cách đọc chữ ảnh, ví dụ ở §17. Go88 dùng điều kiện nào, hay cả hai? **(e) Xào khan X4**: là gì? Kèm: "Cháy X4" (ảnh 2) có phải móm không? Go88 có chuyển bài không (client nhận `cmc`)? | §17 | Đề xuất: (a) đếm theo người ăn: lá ăn đầu 1, các lá sau 2, chốt 4; (b) 10 / 5, như ảnh 1 và ảnh Sunwin; (c) trong lượt hạ, hạ và gửi xong chỉ còn lá để đánh thì ù, ván kết; (d) chưa đề xuất, giữ luật 3 lá của Sunwin tới khi chủ chọn; (e) chưa đề xuất, giữ không gửi như Sunwin; cháy = móm; không chuyển bài, như Sunwin |
 | A16 | Bầu Cua Bonus 97 | Client chỉ cho biết hình dạng (§19): sau khi ngừng cược, server công bố vài ô thưởng `{con, mc, pm}`; con đó ra đúng `mc` viên thì "thắng thưởng x`pm`". Không có chữ nào về tiền. **(a)** Anh có biết số của Hitclub/Go88 không: mỗi ván mấy ô, `mc` và `pm` rút thế nào, "x`pm`" là tiền lời hay gồm vốn, ô thưởng có thay mức trả 1 / 2 / 3 không? **(b)** Nếu không: để agent đề xuất bảng ô thưởng theo một RTP anh chọn, anh duyệt bảng trước khi viết mã? Thưởng cộng thêm mà không hạ mức thường thì RTP dễ vượt 100% (ví dụ ở §19) | §19 | Đề xuất (b) với RTP 97% (Bầu Cua thường 92,13%): "x`pm`" là tiền lời, thay mức thường đúng trường hợp ra `mc` viên; các trường hợp khác trả như Bầu Cua thường |
-| A17 | Xóc Đĩa 9 | Bản Xóc Đĩa thường của Sunwin chốt 6 cửa, không MD5, không hũ (THIET-KE-XOC-DIA §12.1). Client đời B: **(a)** prefab có 7 cửa (có Sấp Đôi): dùng 7 hay 6? **(b)** bàn có `md5` thì hiện MD5: bật không? **(c)** bàn có `iJPG` thì hiện hũ: bật không? Nếu bật thì theo Mô hình A, admin nổ | §20 | Đề xuất: (a) 7 cửa, theo client; (b) bật, cam kết ràng buộc kết quả như Tứ Linh và Tài Xỉu MD5; (c) tắt, như Sunwin bản thường |
-| A18 | Sicbo 12 | Hai client có hằng số Sicbo gid 12 nhưng không có scene, sảnh không vào được (§21). **1** Không mở gid 12 ở hai cổng. **2** Thêm lối vào trỏ sang một Sicbo có scene (Sicbo Live 113 hoặc Sicbo C5 322). **3** Dựng scene mới | §21 | Đề xuất 1. Cách 2 là việc của làn Client đời B và lead cổng |
-| A19 | Thần Tài 204 | Bảng trả Go88 in 5 Wild = **8.000** lần cược dòng; ảnh Sunwin in 5.000, ta đang trả 5.000. Theo Go88 mà không chỉnh gì thì RTP lên ≈ 95,5% (§22). **1** 8.000, chỉnh trọng số để giữ ~93,5% đã duyệt (Q2). **2** 8.000, không chỉnh. **3** Giữ 5.000 như Sunwin | §22 | Đề xuất 1: theo luật Hitclub/Go88 như chủ chốt cho Kim Cương, giữ RTP đã duyệt |
 | A20 | Aviator 221 | Client đời B không có chữ nào về luật hũ (§23). Nó chỉ cho biết: hệ số vượt `mOdd` thì hũ sáng; kết ván báo nổ và phần của mình. Theo Mô hình A bản 2 (admin nổ): **(a)** Ai được chia? **1** Mọi cược của phiên, theo tổng cược, như Sun Phụng. **2** Chỉ lệnh còn bay lúc máy bay qua `mOdd`. **(b)** `mOdd` bằng bao nhiêu? Ván thường không được qua `mOdd`, nếu không client sáng hũ mà hũ không nổ | §23 | Đề xuất: (a) 1; (b) `mOdd` = 100, bằng trần ×100 của ván thường, nên ván thường không bao giờ sáng hũ. Ván nổ bay qua ×100, điểm nổ ít nhất lúc qua `mOdd` + 3 s (≈ ×120), như J5. Mầm, góp như Sun Phụng (50 tr · 650 phần vạn). Lệnh chưa chốt lúc nổ thua như ván thường, vì client vẽ chúng thua |
 | A21 | Lô Đề 1005 | **(a) Nuôi số**: client có nút đặt một lệnh cho nhiều kỳ (Lô Đề: nhiều đài × nhiều ngày; Siêu Tốc: 1–20 kỳ tới). Làm không? Nếu làm thì xa nhất bao lâu? **(b) MD5 của Siêu Tốc**: client hiện MD5 của kỳ đang mở và chuỗi gốc sau khi xổ; `md5` rỗng thì ẩn. Bật không? Bật thì kết quả rút lúc mở kỳ, admin đặt kết quả phải trước khi kỳ mở | §24 | Đề xuất: (a) làm; Lô Đề tới 6 ngày như 302 hiện nay, Siêu Tốc 1–20 kỳ như client; mỗi vé trừ tiền ngay lúc đặt, mỗi vé một giao dịch; (b) bật, cam kết ràng buộc kết quả như Tài Xỉu MD5 và đề xuất A17 b |
 | A22 | Keno 129873 | Keno đời B là game khác Keno 415 (§25): 20 bi trong 80, 19 cửa theo tổng, 8 bàn (Quick Keno 1–2, Max Keno 1–2, Xuân, Hạ, Thu, Đông), không có vé. Ảnh không in tỉ lệ. **(a)** Kết quả: RNG mật mã của server như Keno 415, hay kết quả Keno Vietlott thật như Lô Đề 302? **(b)** Mở mấy bàn, mỗi bàn nhịp bao lâu? **(c)** Duyệt bảng tỉ lệ §25 (~96% mọi cửa; Hòa thì Rồng, Hổ, Trên, Dưới thua)? | §25 | Đề xuất: (a) RNG như 415: không phụ thuộc nguồn ngoài, admin can thiệp được; (b) mở một bàn trước, nhịp như Keno 415; (c) bảng §25 |
-| A23 | Blackjack 10 | Hai client có hằng số Blackjack gid 10 (`ktcg_100`) nhưng không có scene, sảnh không vào được (§27). **1** Không mở gid 10. **2** Trỏ lối vào sang Xì Dách 7994 (có scene, luật khớp Xì Hoàng Gia). **3** Dựng scene mới | §27 | Đề xuất 1: Xì Dách nhà cái đã có ở 7994 |
 
 Đã trả lời (chi tiết ở mục của từng game):
 
@@ -469,6 +466,11 @@ Ghi để lead cổng chia việc. Làn này không đụng GameHost, Api, sổ 
 | Liêng 5 | A13: "tối đa 3 vòng cược" | "Ba vòng trọn" (cách 2, 2026-12-13) | §14.2 |
 | Xì Tố 7 | A14 (a): trần tố | "Không giới hạn" (2026-12-13) | §16 |
 | Xì Tố 7 | A14 (b): tố từ lúc nào | "Từ lá thứ ba, ba vòng" (2026-12-13). Câu hỏi nêu bộ 32 lá như Sunwin; chủ không chọn khác | §16 |
+| Xóc Đĩa 9 | A17 (a): 7 cửa hay 6 | "7 cửa, theo client" (2026-12-13) | §20 |
+| Xóc Đĩa 9 | A17 (b), (c): MD5, hũ | "Cả hai tắt" (2026-12-13): không MD5, không hũ | §20 |
+| Thần Tài 204 | A19: giải 5 Wild | "8.000, chỉnh trọng số" (2026-12-13): trọng số mới giữ RTP ~93,5%, trình chủ duyệt trước khi viết mã | §22 |
+| Sicbo 12 | A18: gid 12 không scene | Chủ: "Hình như bản real có mà, hay dịch ngược thiếu … xem lại thử, hay nó là prefab?" (2026-12-13). Đọc lại [ĐO]: bản thật có Sicbo, là game Ktek `R3998` (Hitclub thêm `R3932`), đủ bundle ở cả hai client; gid 12 không bundle, không ô sảnh. Kết luận báo chủ: không mở gid 12 | §21 |
+| Blackjack 10 | A23: gid 10 không scene | Cùng lời chủ ở dòng trên. Đọc lại [ĐO]: `ktcg_100` → cảnh `g7001`, không bundle, không ô sảnh; Xì Dách của sảnh là `R7994`. Kết luận báo chủ: không mở gid 10 | §27 |
 
 ## 9. Các game chưa so
 
@@ -494,18 +496,18 @@ Các game nhóm A còn lại, so theo từng đợt đã được lead duyệt:
   - Đã so 2026-12-13, §18–§21:
     - Bầu Cua 14 KHỚP;
     - Bầu Cua Bonus 97 là bản mới, chờ A16;
-    - Xóc Đĩa 9 luật ván khớp; số cửa, MD5, hũ chờ A17;
-    - Sicbo 12 không có client, chờ A18.
+    - Xóc Đĩa 9 luật ván khớp; A17 (2026-12-13): 7 cửa, không MD5, không hũ;
+    - Sicbo 12 là hằng còn sót; Sicbo của sảnh là game Ktek `R3998` / `R3932` (§21).
   - Tiếp theo: đợt 4.
 - **Đợt 4**: Thần Tài 204, Aviator 221, Lô Đề 1005, Keno 129873, Xì Dách 7994, Blackjack 10. Blackjack 10 phải kiểm trên cả
   hai client, ghi "chờ chủ quyết".
   - Đã so 2026-12-13, §22–§27:
-    - Thần Tài 204 khớp, trừ giải 5 Wild: chờ A19;
+    - Thần Tài 204 khớp, trừ giải 5 Wild; A19 (2026-12-13): 8.000, chỉnh trọng số;
     - Aviator 221 cùng họ, khác đường cong và hũ: chờ A20;
     - Lô Đề 1005: Lô Đề khớp 302; Siêu Tốc có MD5; cả hai có Nuôi số: chờ A21;
     - Keno 129873 là game khác Keno 415: chờ A22;
     - Xì Dách 7994 khớp, chỉ khác mốc tự rút;
-    - Blackjack 10 không có client ở cả hai: chờ A23.
+    - Blackjack 10 là hằng còn sót; Xì Dách của sảnh là 7994 (§27).
   - Đợt 4 là đợt cuối của nhóm A.
 
 ## 10. Tiến Lên Đếm Lá (gid 1) — KHÁC: bản `HeavyBombs`
@@ -1453,7 +1455,7 @@ Việc phải làm:
   - Test vét cạn 216 kết cục × bảng ô thưởng: RTP tính đúng tới phân số, ghim bằng test. Mức giữ tính từ `pm` lớn nhất.
 - Lead cổng cấp gid chuẩn cho bản này (như Kim Cương 2202), cùng loại tham chiếu và ký quỹ nếu cần.
 
-## 20. Xóc Đĩa (gid 9) — luật ván KHỚP; số cửa, MD5, hũ chờ chủ
+## 20. Xóc Đĩa (gid 9) — luật ván KHỚP; 7 cửa, không MD5, không hũ (chủ chốt)
 
 Nguồn:
 - **Client**: bundle `xocdia` (`subgames/xocdia/scripts/T773/XocDiaController.ts`). Nút trợ giúp mở `Help/PopupHelpXocDia`
@@ -1465,31 +1467,45 @@ Nguồn:
 | Điều | Hitclub/Go88 | Sunwin | Kết luận |
 |---|---|---|---|
 | Kết cục | `rt` 0…4 = số xu trắng (0 = 4 Đỏ … 4 = 4 Trắng) (`showResult`, `XocDiaController.ts:1192-1209`) | Như vậy (`Games.XocDia/Coins.cs`) | KHỚP |
-| **Cửa** | **7 cửa**: prefab có 7 nút cửa [ĐO: 7 thành phần `XocDiaEntryButton`]. Sáng cửa: `rt` chẵn ⇒ cửa 2, lẻ ⇒ cửa 5 (`:1211-1215`); rồi cửa `rt`, riêng `rt` = 2 ⇒ cửa 6 (`:1224-1228`). Tức 0 4 Đỏ, 1 3 Đỏ, 2 Chẵn, 3 3 Trắng, 4 4 Trắng, 5 Lẻ, 6 Sấp Đôi | Cùng bảng `eid` (THIET-KE-XOC-DIA §2). `TuLinh`: 7 cửa; `Classic`: 6 cửa, bỏ Sấp Đôi (§12.1) | Luật KHỚP. Số cửa: **chưa rõ** (A17 a) |
+| **Cửa** | **7 cửa**: prefab có 7 nút cửa [ĐO: 7 thành phần `XocDiaEntryButton`]. Sáng cửa: `rt` chẵn ⇒ cửa 2, lẻ ⇒ cửa 5 (`:1211-1215`); rồi cửa `rt`, riêng `rt` = 2 ⇒ cửa 6 (`:1224-1228`). Tức 0 4 Đỏ, 1 3 Đỏ, 2 Chẵn, 3 3 Trắng, 4 4 Trắng, 5 Lẻ, 6 Sấp Đôi | Cùng bảng `eid` (THIET-KE-XOC-DIA §2). `TuLinh`: 7 cửa; `Classic`: 6 cửa, bỏ Sấp Đôi (§12.1) | Luật KHỚP. **7 cửa, theo client** [CHỦ 2026-12-13, A17 a] |
 | Tỉ lệ | Client không có số nào: nhãn tỉ lệ nằm trên ảnh cửa | Lợi thế 1% mọi cửa: Chẵn/Lẻ 1,98, 3-1 3,96, Sấp Đôi 2,64, 4-0 15,84 gồm vốn (`Paytable.cs`). Nhãn "1:16", "1:4", "1:2.65" lấy từ ảnh Go88, chủ chốt giữ (THIET-KE-XOC-DIA §0) | KHỚP [SUY] |
-| **MD5** | Bàn có `md5` thì hiện ô MD5. Mở bát gửi `rsmd5`; client tìm một nhãn `[4T]`, `[4D]`, `[1D - 3T]` … `[3T - 1D]` trong chuỗi để cắt cho vừa ô (`updateMD5Result`, `:1646-1660`); nút chép (`:1614-1625`) | `TuLinh`: cam kết `md5(keyR + "|" + key)` ràng buộc kết quả ([`../HOP-DONG-XOC-DIA.md`](../HOP-DONG-XOC-DIA.md) §5.2). `Classic`: không hiện MD5 (§12.1) | **Chưa rõ** (A17 b) |
-| **Hũ** | Bàn có `iJPG` thì hiện hũ; ván nổ, mỗi người nhận phần `jpa` của mình (`:377`, `:605-640`). Luật nổ không có trong client | `Classic`: không hũ (THIET-KE-HU §1) | **Chưa rõ** (A17 c) |
+| **MD5** | Bàn có `md5` thì hiện ô MD5. Mở bát gửi `rsmd5`; client tìm một nhãn `[4T]`, `[4D]`, `[1D - 3T]` … `[3T - 1D]` trong chuỗi để cắt cho vừa ô (`updateMD5Result`, `:1646-1660`); nút chép (`:1614-1625`) | `TuLinh`: cam kết `md5(keyR + "|" + key)` ràng buộc kết quả ([`../HOP-DONG-XOC-DIA.md`](../HOP-DONG-XOC-DIA.md) §5.2). `Classic`: không hiện MD5 (§12.1) | **Tắt** [CHỦ 2026-12-13, A17 b]: không gửi `md5`, `rsmd5` |
+| **Hũ** | Bàn có `iJPG` thì hiện hũ; ván nổ, mỗi người nhận phần `jpa` của mình (`:377`, `:605-640`). Luật nổ không có trong client | `Classic`: không hũ (THIET-KE-HU §1) | **Tắt** [CHỦ 2026-12-13, A17 c]: không gửi `iJPG` |
 | Bàn chung | `Mu > 1000` hoặc có `md5` ⇒ chế độ bàn chung: ô số người, nút xem thêm người (`:377`, `setIsBanChung`, `:1531-1546`) | `Classic`: sáu bàn cố định theo mức, 50 chỗ | Cấu hình bàn |
 | Chip | Mặc định 100 … 1.000.000 (`:57`); server gửi `coins` thì dùng `coins` (`:1116`) | Theo bàn | Cấu hình bàn |
 | Đồng hồ | Đặt cược 20 s (`GameConfigManager.ts:342`, hồ sơ đổi được: `:1162`) | 20 s | KHỚP |
 
 Việc phải làm:
 - Luật thuần không đổi: hai bố cục (7 và 6 cửa) đã có trong họ (`Gate`, `SixGateLayout`).
-- Theo câu trả lời A17, bản đời B chọn bố cục, MD5 và hũ. Nếu có MD5, chuỗi `rsmd5` vừa ràng buộc kết quả (tiền lệ Tài Xỉu MD5 101,
-  §3) vừa chứa đúng một nhãn `[xD - yT]` của client.
+- Bản đời B theo A17: bố cục 7 cửa như `TuLinh`, không MD5 và không hũ như `Classic`. Không cần luật thuần mới; bàn chung chỉ còn
+  theo `Mu > 1000` (`:377`), vì không có `md5`.
 
-## 21. Sicbo (gid 12) — không có client để so; chờ chủ quyết
+## 21. Sicbo (gid 12) — gid 12 không có client; Sicbo của sảnh là game Ktek
 
 - Hai client đều có hằng số `SICBO = 12` và `"vgcg_12"` (`T642/MessageCardGameHandler.ts:92`, `:138`), có nhánh trong danh sách
   phòng (`T638/RoomController.ts:112`), tạo bàn (`T631/TaoBanViewController.ts:94`), bảng xếp hạng (`T611/PopupXepHangGame.ts:192`)
   và cấu hình hũ (`T588/JackpotConfigManager.ts:25`) [MÃ].
-- Nhưng **không có bundle hay scene** cho gid 12 ở cả hai client [ĐO]. Tên cảnh chỉ có `SicboLive` và `C5SicboBigWinBuild`
-  ([`go88/README.md`](go88/README.md) §4); bảng game ở đó ghi Sicbo "Vào được: Không". Bộ mã `.js` của một bàn Sicbo (`T154`–`T156`: `GameTableSicbo.js`, `ConfigSicbo.js` …) không
+- Nhưng **không có bundle hay scene** cho gid 12 ở cả hai client [ĐO]; bảng game ([`go88/README.md`](go88/README.md) §4) ghi
+  dòng gid 12 "Vào được: Không". Lần so đầu còn ghi "tên cảnh chỉ có `SicboLive` và `C5SicboBigWinBuild`": sai, vì sót hai cảnh
+  tên số `R3998`, `R3932` (đọc lại ở dưới). Bộ mã `.js` của một bàn Sicbo (`T154`–`T156`: `GameTableSicbo.js`, `ConfigSicbo.js` …) không
   được scene hay prefab nào dùng [ĐO: tìm uuid của `GameTableSicbo.js`, cả dạng nén, trong mọi `.fire` / `.prefab`: 0 chỗ].
-- Kết luận: không so được luật, vì client không chơi được game này. Câu A18 (§8).
+- **Đọc lại theo lời chủ** ("Hình như bản real có mà, hay dịch ngược thiếu … hay nó là prefab?", 2026-12-13) [ĐO]: bản thật CÓ
+  Sicbo, nhưng là game của nhà cung cấp Ktek, không phải gid 12:
+  - tên cảnh `SicBo = "R3998"`, `SicBoSuper = "R3932"` (`T063/GameDefine.ts:75-76`); bundle `ktek_rng_3998`, `ktek_rng_3932`
+    có ở cả hai client (`scripts/_bundle/GameBundleConfig.ts:53-58`, hai client cùng dòng);
+  - ô sảnh đóng gói (`_frompack/configLobby_3b7c5b6e.json`, tính từ `assets/`): Go88 có `ktrng_3998` "sicbo" → `R3998`
+    (`:722-724`); Hitclub có `ktrng_3998` (`:768-770`), `ktrng_3932` "sicboSuper" → `R3932` (`:1033-1035`) và Sicbo Live
+    (`:1203-1205`). Không cấu hình sảnh nào có `vgcg_12`;
+  - bản dịch ngược không thiếu: client web nạp cảnh qua `GameBundleConfig`, không có mục nào cho gid 12. Danh sách tải từ xa của bản cài
+    máy (`T070/BaseScene.ts:801-909` của Go88) chỉ có `SicBoSuper`, cảnh này đã có bundle;
+  - không phải prefab: `T589/MiniGameNode.ts:199-206` (Go88) chỉ là toạ độ nút nổi theo tên cảnh `SicBo` / `SicBoSuper` (tức `R3998` /
+    `R3932`).
+- Kết luận: không mở gid 12. Sicbo Ktek (`R3998`, `R3932`) chưa đối chiếu luật: thuộc mục 2.3 của kế hoạch
+  ([`DOI-CHIEU-NHA-CUNG-CAP.md`](DOI-CHIEU-NHA-CUNG-CAP.md) §8), ngoài nhóm A của làn này. Bảng game Go88 đã có hai dòng #37, #38
+  ([`go88/README.md`](go88/README.md) §4).
 - Họ `Games.Sicbo` của ta (gid Sunwin 407) không đổi.
 
-## 22. Thần Tài (gid 204) — KHỚP, trừ giải 5 Wild; chờ chủ
+## 22. Thần Tài (gid 204) — KHỚP, trừ giải 5 Wild: 8.000, chỉnh trọng số (chủ chốt)
 
 Nguồn:
 - **Client**: controller ở thư mục mã chính, `T750/ThanTaiController.ts` (bundle `thantai` không có tệp mã nào [ĐO]). Trợ giúp
@@ -1503,7 +1519,7 @@ Nguồn:
 | J · Q · K · A (3 / 4 / 5 ô) | 2/5/10 · 3/10/25 · 5/25/50 · 10/30/150 | như vậy | KHỚP |
 | Ba ký hiệu cao | Đào 12/45/275 · Bao lì xì 16/60/375 · Thần Tài 20/75/500 | Pháo · Xu · Cóc, cùng số | KHỚP (khác hình) |
 | Jackpot | 2 ×4 · 3 ×25 · 4 ×100 · 5 = hũ; mầm 500K / 5 tr / 50 tr | như vậy (Q3) | KHỚP |
-| **Wild** | 2 / 3 / 4 / 5 Wild = 8 / 50 / 1.000 / **8.000** | 8 / 50 / 1.000 / **5.000** (`ThanTaiMachine.cs:53`; ảnh Sunwin in "2 - 5000", Q4) | **KHÁC** (A19) |
+| **Wild** | 2 / 3 / 4 / 5 Wild = 8 / 50 / 1.000 / **8.000** | 8 / 50 / 1.000 / **5.000** (`ThanTaiMachine.cs:53`; ảnh Sunwin in "2 - 5000", Q4) | **KHÁC** → theo Go88 [CHỦ 2026-12-13, A19] |
 | Wild thay gì | "tất cả (trừ Scatter và Bonus)", cùng chữ ảnh Sunwin | không thay cả Jackpot (Q5) | Giữ Q5 |
 | Scatter (bất kỳ ô) | 3 / 4 / 5 ⇒ 3 / 6 / 18 lượt miễn phí | như vậy (`FreeSpinsFor`, `:116-121`) | KHỚP |
 | Bonus (bất kỳ ô) | ≥ 3 ⇒ vòng thưởng "Lì Xì Hải Lộc"; hệ số 1x-2x-3x / 2x-3x-4x / 3x-4x-5x | vòng "Dragon Treasure", cùng hệ số (`:87-92`) | KHỚP (khác tên) |
@@ -1515,9 +1531,10 @@ khác của dòng nên phần tăng chỉ là 3.000 × xác suất 5 Wild]:
 - nhân với 1,0763 (lượt miễn phí) ⇒ RTP ≈ 95,5%, thay 93,58%.
 
 Việc phải làm:
-- Chủ trả lời A19.
-- Bảng trả Wild của máy đang ghi cứng: theo đời B thì cần một bản thứ hai của máy Thần Tài.
-- Nếu giữ RTP 93,5% (Q2): chỉnh trọng số, chạy lại `ThanTaiRtpTests` và mô phỏng.
+- Chủ trả lời A19 (2026-12-13): "8.000, chỉnh trọng số".
+- Bảng trả Wild của máy đang ghi cứng, nên cần một bản thứ hai của máy Thần Tài: 5 Wild = 8.000, trọng số mới giữ RTP ~93,5% (Q2).
+- Trình chủ bảng trọng số mới TRƯỚC khi viết mã, kèm RTP tính chính xác và mô phỏng; rồi `ThanTaiRtpTests` cho bản mới. Bản Sunwin
+  không đổi.
 
 ## 23. Aviator (gid 221) — KHÁC: cùng họ, khác đường cong, không có lông vũ, hũ theo mốc hệ số; chờ chủ
 
@@ -1697,7 +1714,7 @@ Việc phải làm:
 - `AutoDraw.MostTarget` thành tham số của bản: Sunwin 18, Ktek 21. Không cần hỏi chủ: đây là lựa chọn của người chơi, đúng theo client.
 - Dây Ktek khác cc30: việc nối dây ([`DOI-CHIEU-NHA-CUNG-CAP.md`](DOI-CHIEU-NHA-CUNG-CAP.md) §8).
 
-## 27. Blackjack (gid 10) — không có client để so; chờ chủ quyết
+## 27. Blackjack (gid 10) — gid 10 không có client; Xì Dách của sảnh là 7994
 
 - Hai client có hằng số `BLACK_JACK = 10` và `"ktcg_100"` (`T642/MessageCardGameHandler.ts:94`, `:140`). Mã chỉ dùng chúng ở luật vẽ
   lá 2 (`T604/GameCardSprite.ts:139`, `T062/GameCard.ts:18`) [MÃ].
@@ -1706,4 +1723,7 @@ Việc phải làm:
   - Cảnh mang tên `XiDach` là `"g7001"` (`T063/GameDefine.ts:81`).
 - Nhưng **không có bundle hay scene** `g7001` ở cả hai client, và cấu hình sảnh kèm client không có mục `ktcg_100` [ĐO]. Bảng game
   của Go88 ghi "Vào được: Không" ([`go88/README.md`](go88/README.md) §4, dòng 15).
-- Kết luận: không so được luật, như Sicbo 12 (§21). Câu A23 (§8). Xì Dách nhà cái có thể chơi là 7994 (§26).
+- **Đọc lại theo lời chủ** (2026-12-13, như §21) [ĐO]: không cấu hình sảnh nào có `ktcg_100`; `g7001` không có trong
+  `GameBundleConfig`, cũng không có trong danh sách tải từ xa (`T070/BaseScene.ts:801-909`). Ô Xì Dách của sảnh là game Ktek: Go88
+  `xidealer` → `R7994` (`_frompack/configLobby_3b7c5b6e.json:624-626`), Hitclub `ktc_7994` → `R7994` (`:670-672`).
+- Kết luận: không mở gid 10. Xì Dách nhà cái chơi được là 7994 (§26).

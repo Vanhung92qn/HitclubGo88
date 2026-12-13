@@ -3,6 +3,25 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — So luật nhóm A: chủ trả lời A17, A19; đọc lại Sicbo 12 và Blackjack 10 theo lời chủ (nhánh `portal/rules-a`)
+
+- **Việc:** chủ trả lời trực tiếp agent làn. Ghi vào `docs/cong/SO-LUAT-NHOM-A.md` §1, §7, §8, §9, §20, §21, §22, §27. Chỉ đổi tài
+  liệu.
+- **Trả lời:**
+  - Xóc Đĩa 9: A17 (a) "7 cửa, theo client"; (b), (c) "Cả hai tắt": không MD5, không hũ. Bản đời B = bố cục 7 cửa như `TuLinh`,
+    không MD5 và không hũ như `Classic`; không cần luật thuần mới.
+  - Thần Tài 204: A19 "8.000, chỉnh trọng số". Bản thứ hai của máy; bảng trọng số mới trình chủ duyệt trước khi viết mã.
+- **Sicbo 12, Blackjack 10 (A18, A23):** chủ không chọn mà hỏi lại: "Hình như bản real có mà, hay dịch ngược thiếu … xem lại thử,
+  hay nó là prefab?". Đọc lại [ĐO]: bản thật CÓ Sicbo, nhưng là game Ktek: `SceneName.SicBo = "R3998"`, `SicBoSuper = "R3932"`
+  (`T063/GameDefine.ts:75-76`). Bundle có ở cả hai client. Ô sảnh: Go88 `ktrng_3998`; Hitclub `ktrng_3998`, `ktrng_3932`, cùng Sicbo
+  Live. gid 12 (`vgcg_12`) và gid 10 (`ktcg_100` → `g7001`) không có ô sảnh, cũng không có bundle. Dịch ngược không sót: client web
+  nạp mọi cảnh qua `GameBundleConfig`, và danh sách tải từ xa của bản cài máy chỉ có `R3932`. Cũng không phải prefab:
+  `MiniGameNode` chỉ đặt toạ độ nút nổi theo tên cảnh. Kết luận báo chủ: không mở gid 12, gid 10. Sicbo Ktek thuộc mục 2.3 của kế
+  hoạch, Xì Dách là 7994.
+  - Bài học: lần so đầu (§21) chỉ tìm tên cảnh có chữ "Sicbo" trong bảng game, nên sót `R3998` / `R3932`, vì tên cảnh của chúng là
+    số. Phải đọc bảng `SceneName` và cấu hình sảnh.
+- **Còn mở ở §8:** A5, A15, A16, A20, A21, A22.
+
 ## 2026-12-13 — So luật nhóm A: chủ trả lời A3, A4, A6–A14 và câu thêm A24 (nhánh `portal/rules-a`)
 
 - **Việc:** chủ trả lời trực tiếp agent làn (hộp chọn). Ghi vào `docs/cong/SO-LUAT-NHOM-A.md`: chuyển các câu sang bảng "Đã trả lời" ở
