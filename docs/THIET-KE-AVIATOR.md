@@ -246,7 +246,7 @@ Chạy ở **mọi** host, phát cho watch trên host đó (L4 của cổng):
 
 ### 8.4 Nhịp bay không làm trễ chốt lời
 
-Mỗi socket có một vòng việc. Khung kể đi bằng **một lượt gộp** (`_queued` của watch, khuôn `RongHoWatcher`), `1952` là `Ordered`. 914 khoảng 1 khung mỗi 1–2,5 s, 902/1955 gộp 400 ms, nên hàng việc gần như rỗng khi lệnh chốt tới.
+Mỗi socket có một vòng việc. Khung kể đi bằng **một lượt gộp** (`_queued` của watch, khuôn `RongHoWatcher`), `1952` là `Ordered`. 914 khoảng 1 khung mỗi 1–2,5 s, 902/1955 gộp 400 ms, nên hàng việc gần như rỗng khi lệnh chốt tới. Khung không bàn nào hiện (chốt lời tự động `1952`, nổ hũ `908`, chữ hoàn cược) là kept: đi sau bàn `202` đầu tiên được đọc SAU lúc kể nó, không bao giờ sau một bàn đọc trước đó (NHAT-KY 2026-12-13, khe "bàn cũ").
 
 Đo thật (2026-11-01, máy viết mã dùng chung, PostgreSQL cục bộ `fsync=on`): histogram `aviator.cashout.latency` (đọc khung → `COMMIT`) và bài `Aviator_latency_of_a_cash_out_through_the_socket_is_measured` (gửi `1952` → nhận trả lời, 30 socket đang xem):
 

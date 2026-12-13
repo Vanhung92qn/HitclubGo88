@@ -212,6 +212,63 @@ public sealed partial class SocketGatewayTests
     }
 
     /// <summary>
+    /// A refund told while a stale zone's table is being read waits for the next table (see the Aviator test of the same name): the
+    /// zone's 1950 table held in its first store read, the round refunded and told meanwhile, then the held table goes alone and the
+    /// next one brings the balance and the words.
+    /// </summary>
+    [Fact]
+    public async Task A_qilin_refund_told_while_a_stale_table_is_read_waits_for_the_next_table()
+    {
+        var hold = new StoreHold(nameof(IQilinRoundStore.ReadLatestRoundSeenAsync));
+        await using var host = await QilinHostAsync(betting: TimeSpan.FromSeconds(30), hold: hold);
+        var player = await host.SignUpAsync("qilin033", "qilinshow33");
+        await using var socket = await DualAsync(host, player, json: true);
+        // The first round takes bets for 30 s: the join finds it betting, its number in the table (no round starts before it ends).
+        var (_, table) = await QilinJoinAsync(socket);
+        Assert.Equal(5, table["gS"]!.GetValue<long>());
+        var sid = table["sid"]!.GetValue<long>();
+        await socket.SendAsync(QilinFrame(new JsonObject { ["cmd"] = QilinWire.SelfBet, ["eid"] = 6, ["v"] = 10_000 }));
+        await QilinReceiveScanningAsync(socket, QilinWire.SelfBet);
+
+        using var wait = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        wait.CancelAfter(TimeSpan.FromSeconds(30));
+        var zone = new InlineZone();
+        using var watcher = host.Services.GetRequiredService<QilinNarrator>().Watch(player.PlayerId, "qilinshow33", zone);
+        Task held;
+        try
+        {
+            held = hold.Run(() => zone.Turn(() => watcher.AnswerAsync(zone.PushCodec, Ct)));
+            await hold.Reached.WaitAsync(wait.Token);
+
+            Assert.Equal(1, await host.Db.ScalarAsync<int>(
+                $"WITH f AS (UPDATE game.qilin_round SET status = 5, closed_at = clock_timestamp() WHERE gn = {sid} AND status = 1 RETURNING 1) SELECT count(*)::int FROM f"));
+
+            // Refunded and committed: the narrator's next look tells it.
+            while (await host.Db.ScalarAsync<int>($"SELECT status::int FROM game.qilin_round WHERE gn = {sid}") != (int)QilinRoundStatus.Voided)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(20), wait.Token);
+            }
+
+            var refunded = hold.HeadReads;
+            await hold.UntilHeadReadsAsync(refunded + 2, wait.Token);
+            Assert.True(hold.HeadReads >= refunded + 2);
+        }
+        finally
+        {
+            hold.Release();
+        }
+
+        await held.WaitAsync(wait.Token);
+        Assert.Equal(1, hold.Held);
+        var frames = await zone.UntilAsync(seen => seen.Any(IsVoided), wait.Token);
+        var told = InlineZone.AssertAfterNextTable(frames, 202, IsVoided);
+        Assert.Equal(QilinWire.RefreshMoney, InlineZone.Cmd(told[^2]));
+        Assert.Equal(Grant, told[^2][1]!["m"]!.GetValue<long>());
+
+        static bool IsVoided(JsonArray frame) => InlineZone.Cmd(frame) == 1 && frame[1]!["mgs"]?.GetValue<string>() == QilinMessages.Voided;
+    }
+
+    /// <summary>
     /// A round that pops the jackpot (docs/THIET-KE-QILIN.md §11, docs/HOP-DONG-QILIN.md §8): the meter in the table (<c>J</c>) and
     /// told as a round starts (207); the qilin stops on a tile that wins the asked gate, three of its gems in the end of betting; at the
     /// settlement the pop (206: the pool back at its seed, the player's uid with its share) BEFORE the payout, whose own line carries the
@@ -415,7 +472,11 @@ public sealed partial class SocketGatewayTests
     /// <param name="betting">Longer betting than the quick rounds' 3 s: a test that sends many requests in one round.</param>
     /// <param name="open">False: the game stays closed by its migration, no round ever opens.</param>
     /// <param name="settings">The host's settings over the defaults: the lab gate and the jackpot's switch.</param>
-    private async Task<GameHostOverDatabase> QilinHostAsync(TimeSpan? betting = null, bool open = true, IReadOnlyDictionary<string, string>? settings = null)
+    private async Task<GameHostOverDatabase> QilinHostAsync(
+        TimeSpan? betting = null,
+        bool open = true,
+        IReadOnlyDictionary<string, string>? settings = null,
+        StoreHold? hold = null)
     {
         var quick = QuickQilinRounds.Schedule;
         var options = QuickQilinRounds with { Schedule = new RoundSchedule(betting ?? quick.Betting, quick.Reveal, quick.Rest, quick.JackpotRest) };
@@ -424,6 +485,7 @@ public sealed partial class SocketGatewayTests
             // In place of the host's own, under its key (the last registration is the one resolved).
             services.AddKeyedSingleton(QilinGame.GameId, options);
             services.AddKeyedSingleton<IRandomSource>(QilinGame.GameId, (_, _) => new QilinThrows(new Dice(2, 3, 4)));
+            hold?.Wrap<IQilinRoundStore>(services, QilinGame.GameId);
         });
         if (open)
         {

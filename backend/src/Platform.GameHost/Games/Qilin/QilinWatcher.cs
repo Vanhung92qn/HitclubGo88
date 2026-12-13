@@ -11,7 +11,7 @@ namespace Platform.GameHost.Games.Qilin;
 /// it in ONE turn; at most one turn of the zone waits in the socket's queue, so a bet's answer never queues behind what is told. A
 /// zone that fell behind gets a fresh table (1950) in place of what waits, never a close.
 /// </summary>
-/// <remarks>Versions are the narrator's: a table read at version V shows everything told up to V, so what waits up to V is dropped when it is shown, except a frame no table shows (a result's own line, a refund's), kept and sent after it.</remarks>
+/// <remarks>Versions are the narrator's: a table read at version V shows everything told up to V, so what waits up to V is dropped when it is shown, except a frame no table shows (a result's own line, a refund's), kept and sent after the first table read once it was told: never after an older one. Sun Rồng's watcher keeps the older order on purpose: its result line after a table that already lists its round shows the round twice (docs/NHAT-KY.md, 2026-12-13).</remarks>
 internal sealed class QilinWatcher : IZoneWatch
 {
     /// <summary>Frames a zone may have waiting; with more it is behind.</summary>
@@ -215,7 +215,8 @@ internal sealed class QilinWatcher : IZoneWatch
         lock (_gate)
         {
             // Fallen behind again while the table was read: what waits no longer follows it without a gap, and the turn queued
-            // since brings a newer one. What is KEPT goes now all the same.
+            // since brings a newer one. What is KEPT goes now if it was told by the version this table was read at; told after it
+            // (a refund told while the table was read), it waits for the newer table: never between an older table and the newer one.
             after = _stale ? TakeKept() : TakeWaiting();
         }
 
@@ -230,13 +231,16 @@ internal sealed class QilinWatcher : IZoneWatch
         _waiting.RemoveAll(narration => !narration.Kept);
     }
 
-    /// <summary>Under _gate: the frames no table shows leave with the table that is about to go alone.</summary>
+    /// <summary>
+    /// Under _gate: the frames no table shows, told by the version of the table about to go alone (<see cref="_shown"/>), leave with
+    /// it; those told after it stay for the next table.
+    /// </summary>
     private Outgoing[] TakeKept()
     {
         List<Outgoing>? kept = null;
         foreach (var narration in _waiting)
         {
-            if (narration.Kept)
+            if (narration.Kept && narration.Version <= _shown)
             {
                 (kept ??= []).AddRange(narration.Frames);
             }
@@ -247,7 +251,7 @@ internal sealed class QilinWatcher : IZoneWatch
             return [];
         }
 
-        _waiting.RemoveAll(narration => narration.Kept);
+        _waiting.RemoveAll(narration => narration.Kept && narration.Version <= _shown);
         return [.. kept];
     }
 

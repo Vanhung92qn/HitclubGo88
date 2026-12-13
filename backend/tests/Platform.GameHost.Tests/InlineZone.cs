@@ -113,6 +113,22 @@ internal sealed class InlineZone : IZoneWatches
         return all.GetRange(table, words - table + 1);
     }
 
+    /// <summary>
+    /// The words <paramref name="isWords"/> picks, told while the zone's first table (<paramref name="tableCmd"/>, frame 0) was read, came
+    /// after the NEXT table, never with the first one: the frames from that next table to the words returned.
+    /// </summary>
+    public static IReadOnlyList<JsonArray> AssertAfterNextTable(IReadOnlyList<JsonArray> frames, long tableCmd, Func<JsonArray, bool> isWords)
+    {
+        var all = frames.ToList();
+        Assert.True(all.Count > 0 && Cmd(all[0]) == tableCmd, $"The held table did not go first: cmd {string.Join(", ", all.Select(Cmd))}.");
+        var words = all.FindIndex(frame => isWords(frame));
+        Assert.True(words > 0, "No words taken.");
+        var tables = all.Take(words).Count(frame => Cmd(frame) == tableCmd);
+        Assert.True(tables >= 2, $"The words came before the table read after them: cmd {string.Join(", ", all.Take(words + 1).Select(Cmd))}.");
+        var table = all.FindLastIndex(words, frame => Cmd(frame) == tableCmd);
+        return all.GetRange(table, words - table + 1);
+    }
+
     private async Task TakeAsync(Func<ValueTask<Outgoing[]>> take)
     {
         var frames = await take();

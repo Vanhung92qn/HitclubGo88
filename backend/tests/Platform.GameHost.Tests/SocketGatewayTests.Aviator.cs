@@ -367,6 +367,65 @@ public sealed partial class SocketGatewayTests
         static bool IsVoided(JsonArray frame) => InlineZone.Cmd(frame) == 1 && frame[1]!["mgs"]?.GetValue<string>() == AviatorMessages.Voided;
     }
 
+    /// <summary>
+    /// A refund told while a stale zone's table is being read waits for the next table: the table read before it shows the round before
+    /// it, and the words between that table and the next one came before the table that shows the refund. The zone's 1950 table is held
+    /// in its first store read, its version taken; the round is refunded and told meanwhile (two loop-head reads of the narrator after
+    /// the refund's commit: the step that told it is over); then the held table goes, alone, and the next one brings the words.
+    /// </summary>
+    [Fact]
+    public async Task Aviator_a_refund_told_while_a_stale_table_is_read_waits_for_the_next_table()
+    {
+        var hold = new StoreHold(nameof(IAviatorRoundStore.ReadLatestViewAsync));
+        await using var host = await AviatorHostAsync(crashRate: 900, hold: hold);
+        var player = await host.SignUpAsync("aviator015", "aviatorshow15");
+        await using var socket = await XGameAsync(host, player, json: true);
+        await AviatorJoinAsync(socket);
+        await ReceiveUntilAsync(socket, AviatorWire.StartGame);
+        await socket.SendAsync(AviatorBet(1, 10_000, 0));
+        await ReceiveUntilAsync(socket, AviatorWire.Bet);
+        await ReceiveUntilAsync(socket, AviatorWire.Flying);
+
+        using var wait = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        wait.CancelAfter(TimeSpan.FromSeconds(30));
+        var zone = new InlineZone();
+        using var watcher = host.Services.GetRequiredService<AviatorNarrator>().Watch(player.PlayerId, "aviatorshow15", zone);
+        Task held;
+        try
+        {
+            held = hold.Run(() => zone.Turn(() => watcher.AnswerAsync(zone.PushCodec, Ct)));
+            await hold.Reached.WaitAsync(wait.Token);
+
+            long round;
+            await using (var freeze = host.Db.Admin.CreateCommand("UPDATE game.aviator_round SET status = 5 WHERE game_id = 506 AND status = 2 RETURNING id"))
+            {
+                round = (long)(await freeze.ExecuteScalarAsync(wait.Token))!;
+            }
+
+            // Refunded and committed: the narrator's next look tells it.
+            while (await host.Db.ScalarAsync<int>($"SELECT status::int FROM game.aviator_round WHERE id = {round}") != (int)AviatorRoundStatus.Voided)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(20), wait.Token);
+            }
+
+            var refunded = hold.HeadReads;
+            await hold.UntilHeadReadsAsync(refunded + 2, wait.Token);
+            Assert.True(hold.HeadReads >= refunded + 2);
+        }
+        finally
+        {
+            hold.Release();
+        }
+
+        await held.WaitAsync(wait.Token);
+        Assert.Equal(1, hold.Held);
+        var frames = await zone.UntilAsync(seen => seen.Any(IsVoided), wait.Token);
+        var told = InlineZone.AssertAfterNextTable(frames, 202, IsVoided);
+        Assert.Equal(Grant, told.Single(frame => InlineZone.Cmd(frame) == 100)[1]!["As"]!["gold"]!.GetValue<long>());
+
+        static bool IsVoided(JsonArray frame) => InlineZone.Cmd(frame) == 1 && frame[1]!["mgs"]?.GetValue<string>() == AviatorMessages.Voided;
+    }
+
     [Fact]
     public async Task A_closed_aviator_is_answered_with_its_maintenance_screen()
     {
@@ -726,13 +785,14 @@ public sealed partial class SocketGatewayTests
         throw new InvalidOperationException($"No frame of cmd {cmd}.");
     }
 
-    private async Task<GameHostOverDatabase> AviatorHostAsync(int crashRate, IReadOnlyDictionary<string, string>? settings = null)
+    private async Task<GameHostOverDatabase> AviatorHostAsync(int crashRate, IReadOnlyDictionary<string, string>? settings = null, StoreHold? hold = null)
     {
         var host = await HostAsync(settings: settings, services: services =>
         {
             // In place of the host's own, under its key (the last registration is the one resolved).
             services.AddKeyedSingleton(AviatorGame.GameId, new AviatorOptions(AviatorGame.GameId, QuickAviatorRounds, CrashPoint.DefaultEdgeBp, SunPhungRules.Version));
             services.AddKeyedSingleton<IRandomSource>(AviatorGame.GameId, (_, _) => new CrashAt(crashRate));
+            hold?.Wrap<IAviatorRoundStore>(services, AviatorGame.GameId);
         });
         Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(AviatorGame.GameId, open: true, "the tests", "open for the tests", Ct));
         host.Clock.Advance(TimeSpan.FromMinutes(2));

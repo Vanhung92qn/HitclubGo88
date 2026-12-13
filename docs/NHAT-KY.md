@@ -3,6 +3,99 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Khe "bàn cũ": chữ hoàn cược đợi bàn đọc sau nó, Aviator và Qilin (nhánh `portal/rules-a`)
+
+- **Việc:** đóng giới hạn đã biết ở mục "Sửa (B)" phía dưới (phần "Còn lại"). Lead cổng duyệt plan và chọn S1: sửa Aviator và Qilin,
+  Sun Rồng giữ nguyên (lý do ở (a)). Chưa gộp: chờ lead báo deploy Phương ngữ và 2a/2b xong.
+- **Hỏng:**
+  - Zone đã stale từ trước, và đang đọc dở một bàn ở version V (V lấy trước mọi I/O, AviatorNarrator.cs:154).
+  - Đúng lúc đó ván huỷ được kể: `Stale(R > V, chữ)`.
+  - Đọc xong mà vẫn stale ⇒ `TakeKept` cũ gửi MỌI khung kept kèm bàn V. Kết quả: chữ đứng giữa bàn cũ (trước hoàn) và bàn mới.
+- **Sửa** `AviatorWatcher`, `QilinWatcher`:
+  - Ở nhánh "vẫn stale sau khi đọc", `TakeKept` chỉ lấy khung kept có `Version <= _shown`. Lúc đó `_shown` = V, do `Shown(V)` gán
+    trước khi bàn ra. Khung kept mới hơn nằm lại cho bàn kế.
+  - Không đổi `Offer`, `Stale`, `Shown`, `FallBehind`, người kể, dây, DB, tiền. `SunRongWatcher` không đổi một dòng.
+  - Lượt kế chắc chắn có: đầu lượt đặt `_queued = 0`, nên `Queue()` trong `Stale`/`Offer` xếp được lượt mới. Hàng socket đầy thì lượt
+    tới cùng lần kể sau, như bàn mới. Đọc bàn hỏng thì có `RetryTable`.
+  - Không kẹt: mỗi lần đọc bàn thả mọi khung kept ≤ bàn đó, kể cả khi tràn 32 khung.
+  - Đổi kèm, đúng thiết kế ("khung không bàn nào hiện thì đi sau bàn"): khi zone tụt lại giữa lúc đọc, chốt lời tự động `1952`, nổ
+    hũ `908` (Aviator) và dòng trả thưởng `908` (Qilin) cũng đi sau bàn MỚI.
+- **Client Sunwin, đọc trước khi sửa (khung tới sau một bàn đã phản ánh nó):**
+  - Aviator `1952`: số dư được gán `u.gold = t.m` (AviatorDataManager.ts:153-157). Panel chỉ chạy khi đúng betId và đang FLYING,
+    và gán nhãn chứ không cộng (AviatorGamePlayBetDefault.ts:537-559).
+    - Panel không nghe `UPDATE_GAME_STATE` (:488-491). Bàn chỉ phát `UPDATE_BET_VALUE_EVENT` cho cược còn mở, panel bỏ khoản ≤ 0
+      (AviatorController.ts:201-232; panel :511-512).
+    - Vậy bàn mới không đụng panel, và `1952` tới sau vẫn hiện tiền thắng một lần.
+  - Aviator `908`: số dư gán từ `ps` (AviatorDataManager.ts:168-181); nhãn "+jW" gán (AviatorJackpotObject.ts:138-152).
+  - Qilin `908`: bàn ở OPEN_DISK hoặc PAYOUT đặt `_skipNextPayoutStatics` và `_ignorePayoutUntilNextRound`
+    (QilinGameManager.ts:419-420, 507-509). PAYOUT sau đó chỉ tô cửa thắng và gán số dư, không thêm chấm, không chạy chip
+    (:304-307, :591-605).
+- **(a) Sun Rồng không lọc:**
+  - Server công bố ván N vào lịch sử TRƯỚC khi lấy version của FINISH (SunRongNarrator.cs:555-562).
+  - Client: `setGameState` thay cả lịch sử bằng `htr` (SDBViewController.ts:551-561), còn `finishGame` `push` mà không kiểm phiên
+    (:656-679).
+  - Nên FINISH tới sau bàn mới (đã có ván N) ⇒ ván N hiện hai lần trong soi cầu. Lọc thì làm Sun Rồng tệ hơn đúng ở ca đang đọc dở.
+  - Vì vậy chữ hoàn cược Sun Rồng giữ khe "bàn cũ" đã chấp nhận ở (B): chỉ là hiển thị.
+- **(b) Việc mở, đã có trên prod từ trước:** zone tụt lại trước FINISH của Sun Rồng ⇒ bàn đọc sau đó đã có ván N, rồi FINISH kept
+  tới ⇒ ván N hiện hai lần trong soi cầu, cho tới bàn kế. Hai cách, lead và chủ chọn:
+  - S2: vá client Sun Rồng, `finishGame` bỏ `push` khi lịch sử đã có `sessionId` đó. Còn chờ quyết định của chủ về chuyện đụng client
+    Sunwin.
+  - S3: phía server, khi bàn đã có ván N thì đổi FINISH kept thành khung chỉ có số dư. Đây là đổi thiết kế người kể.
+- **(c) Số dư tuyệt đối:**
+  - Khung kept mang số dư tuyệt đối: `1952` `m`, `908` `ps.m`, Qilin `money`, Sun Rồng `m`.
+  - Nếu số dư đổi qua đường khác giữa lúc kể và lúc đọc bàn (vd. đang mở minigame Tài Xỉu), khung tới sau bàn mới gán đè một số dư
+    cũ hơn, cho tới khung số dư kế tiếp.
+  - Đường thường đã có từ trước; phép lọc nới thêm ca đang đọc dở. Chỉ là hiển thị, sổ cái đúng.
+- **(d) Việc mở, 6 watcher cùng hình dạng không sửa:** Bầu Cua Classic, Bầu Cua Lộc Thú, Rồng Hổ, Tài Xỉu (có thêm `Owe`,
+  `NoticeOf`, `closeOf`), Tài Xỉu Live, Xóc Đĩa Live.
+  - Hoàn cược ở đó không gọi `Stale`. Khe chỉ mở khi zone tụt lại vì lý do riêng (tràn, hàng đầy, "late") đúng lúc đang đọc bàn VÀ có
+    khung kept tới.
+  - Chỉ là hiển thị, tiền không sai. Không sửa vì không có bài nào giữ, và Tài Xỉu là game đông nhất.
+- **(e) Aviator, lần đọc đầu vòng thấy ván sau trước:** ván dở chỉ được `StaleAll()`, không có chữ (AviatorNarrator.cs:362-368).
+  Bài tất định lúc đó ĐỎ vì quá hạn chờ chữ, không thể xanh giả.
+- **Bài tất định (PG):** `Aviator_a_refund_told_while_a_stale_table_is_read_waits_for_the_next_table`,
+  `A_qilin_refund_told_while_a_stale_table_is_read_waits_for_the_next_table`.
+  - `StoreHold` (chỉ trong test) bọc kho ván của game bằng DispatchProxy, thay đăng ký keyed. Nó giữ đúng một lần đọc kho: lần đầu do
+    một lời gọi đánh dấu bằng AsyncLocal (`Run`). Nó cũng đếm lần đọc đầu vòng của người kể (`ReadLatestViewAsync`,
+    `ReadLatestRoundSeenAsync`); trên kho đó không ai khác gọi hai hàm này.
+  - Kịch bản:
+    1. Cược, bay hoặc đang nhận cược.
+    2. `AnswerAsync` của một zone InlineZone (stale, lấy V), bị giữ ở lần đọc kho đầu tiên.
+    3. Đóng băng ván (status 5); hỏi DB tới khi ván thành Voided (4).
+    4. Chờ thêm 2 lần đọc đầu vòng BẮT ĐẦU. Vòng của người kể tuần tự: đọc đầu vòng (AviatorNarrator.cs:299, QilinNarrator.cs:314),
+       rồi `StepAsync`, trong đó có kể hoàn cược (:451; Qilin :455, :552 qua :370), rồi `Delay`. Vì vậy lúc đó `Stale(R, chữ)` đã gọi.
+    5. Nhả lần giữ, trong `finally`.
+  - Khẳng định:
+    - đã giữ đúng 1 lần, và bộ đếm đầu vòng tăng ≥ 2;
+    - frame đầu là bàn đã giữ;
+    - trước chữ có ≥ 2 bàn ("The words came before the table read after them");
+    - số dư bằng Grant (Aviator: `100` sau bàn cuối; Qilin: `310` trước chữ).
+  - Mọi lần chờ đều có hạn 30 s, quá hạn thì ĐỎ.
+  - `StoreHoldTests` (không PG): chỉ lần đọc đầu của lời gọi bị giữ mới phải chờ; lời gọi khác và lần giữ thứ hai đọc ngay; đếm đầu
+    vòng đúng; mọi lần chờ có hạn.
+- **Đột biến:**
+  - Helper, đã chạy:
+    - M-h1, giữ bất kể ai gọi ⇒ ĐỎ (TimeoutException ở lần đọc không giữ);
+    - M-h2, không bao giờ giữ ⇒ ĐỎ (TimeoutException ở `Reached`);
+    - khôi phục bằng ghi tệp mới, build `--no-incremental`, xanh lại.
+  - `TakeKept` không lọc: thứ tự sẽ là `202`, `100`, `1`, `202`, `100` ⇒ đỏ đúng dòng "The words came before the table read after
+    them". Lead cổng chạy trên PG.
+- **Kiểm (bên làn):**
+  - build `Platform.slnx --no-incremental`: 0 cảnh báo, 0 lỗi;
+  - `StoreHoldTests` 1/1; hai bài PG mới được tìm thấy (bỏ qua khi không có PG);
+  - `Platform.Architecture.Tests`, doc_refs.
+- **Kiểm PG (lead cổng đo, `hitgo-pg-test` chạy một mình):**
+  - Cây đã đo: main `9a819284` (Phương ngữ 1.3 + sửa `stage.sh`) cộng diff của bản vá, trừ `docs/NHAT-KY.md`; backend tree
+    `e11a28001135e6a3f04cd376e1d6d990eadea2e3`. Build `Platform.slnx --no-incremental`: 0 cảnh báo, 0 lỗi. Commit sau rebase lên
+    `65c862a9` có đúng backend tree đó, nên số dưới áp cho commit này.
+  - Hai bài mới (`*waits_for_the_next_table`), ba lượt: 2/2, 2/2, 2/2, mỗi lượt khoảng 172–176 s.
+  - Gateway: mọi phương thức có từ trước của SocketGatewayTests Aviator, Qilin, Sun Rồng, 38 phương thức = 48 ca, kể cả ba bài
+    (B) `*whatever_turn_runs_in_between`: 48/48 (3360 s).
+  - GameHost `*Aviator*`, `*Qilin*`, `*SunRong*`, `*StoreHoldTests`: 111/111. Architecture: 90/90.
+  - Đột biến `TakeKept` không lọc (bản vá sha256 `e483e3ba64aa4737…`, chỉ hai watcher, 4+/4−), hai bài mới ×3: mỗi lượt 2/2 ĐỎ.
+    Aviator 3/3 đúng dòng "The words came before the table read after them: cmd 202, 100, 1."; Qilin 3/3 đúng dòng "… cmd 202,
+    310, 1.". Không bài nào đỏ vì hết giờ.
+
 ## 2026-12-13 — Lead: staging một lần cho Phương ngữ 1.3 + Aviator bước 2, rồi gộp và deploy lên production
 
 - **Thứ tự gộp (đường Y, lead cổng đề xuất):**
