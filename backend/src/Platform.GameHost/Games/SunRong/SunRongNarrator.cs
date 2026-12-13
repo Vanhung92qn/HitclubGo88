@@ -595,12 +595,10 @@ internal sealed partial class SunRongNarrator(
         var version = Interlocked.Increment(ref _version);
         foreach (var watcher in _watchers.Keys)
         {
-            if (golds.TryGetValue(watcher.PlayerId, out var gold))
-            {
-                watcher.Offer(version, Encode(watcher.Codec, [SunRongFrames.SessionInfo(SunRongMessages.Voided, gold)]), kept: true);
-            }
-
-            watcher.Stale(version);
+            // The words and the balance after the room, in one step: never before it (SunRongWatcher.Stale).
+            watcher.Stale(
+                version,
+                golds.TryGetValue(watcher.PlayerId, out var gold) ? Encode(watcher.Codec, [SunRongFrames.SessionInfo(SunRongMessages.Voided, gold)]) : null);
         }
 
         await TellMaintenanceAsync(stop);

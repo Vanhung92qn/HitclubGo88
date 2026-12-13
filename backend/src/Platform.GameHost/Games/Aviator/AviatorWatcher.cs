@@ -77,8 +77,12 @@ internal sealed class AviatorWatcher : IZoneWatch
         Queue();
     }
 
-    /// <summary>The narrator: what the zone was told no longer adds up to the game; its next turn is a table.</summary>
-    public void Stale(long version)
+    /// <summary>
+    /// The narrator: what the zone was told no longer adds up to the game; its next turn is a table, then
+    /// <paramref name="after"/>, frames no table shows, kept through it. One step under the gate: told as an Offer then a
+    /// Stale, a turn run between the two sent the frames alone, before the table that should have come first.
+    /// </summary>
+    public void Stale(long version, Outgoing[]? after = null)
     {
         lock (_gate)
         {
@@ -89,6 +93,10 @@ internal sealed class AviatorWatcher : IZoneWatch
 
             _offered = Math.Max(_offered, version);
             FallBehind();
+            if (after is { Length: > 0 })
+            {
+                _waiting.Add(new Narration(version, after, Kept: true));
+            }
         }
 
         Queue();

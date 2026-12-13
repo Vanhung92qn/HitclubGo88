@@ -408,6 +408,39 @@ public sealed partial class SocketGatewayTests
     }
 
     /// <summary>
+    /// The refund's words come after the room on every run (as Aviator's, SocketGatewayTests.Aviator.cs): a second zone of the bettor
+    /// takes each turn on the narrator's own thread the moment it is queued, so a turn between two of its calls runs whenever it can.
+    /// </summary>
+    [Fact]
+    public async Task A_sun_rong_refunds_words_follow_its_room_whatever_turn_runs_in_between()
+    {
+        await using var host = await SunRongHostAsync(betting: TimeSpan.FromSeconds(30));
+        var player = await host.SignUpAsync("sunrong022", "sunrongshow22");
+        await using var socket = await XGameAsync(host, player, json: true);
+        var sid = (await SunRongJoinAsync(socket))["sessionId"]!.GetValue<long>();
+        await socket.SendAsync(SunRongFrame(new JsonObject { ["cmd"] = SunRongWire.Bet, ["b"] = 5_000, ["eid"] = "BLUE", ["sid"] = sid }));
+        await ReceiveUntilAsync(socket, SunRongWire.Bet);
+
+        var zone = new InlineZone();
+        using var watcher = host.Services.GetRequiredService<SunRongNarrator>().Watch(player.PlayerId, "sunrongshow22", zone);
+        await zone.Turn(() => watcher.AnswerAsync(zone.PushCodec, Ct));
+        var since = zone.Frames.Count;
+        Assert.Equal(SunRongWire.Subscribe, InlineZone.Cmd(zone.Frames[0]));
+
+        Assert.Equal(1, await host.Db.ScalarAsync<int>(
+            $"WITH f AS (UPDATE game.sunrong_round SET status = 5, closed_at = clock_timestamp() WHERE gn = {sid} AND status = 1 RETURNING 1) SELECT count(*)::int FROM f"));
+
+        using var wait = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        wait.CancelAfter(TimeSpan.FromSeconds(30));
+        var frames = await zone.UntilAsync(seen => seen.Skip(since).Any(IsVoided), wait.Token);
+        var told = InlineZone.AssertAfterTable(frames, since, SunRongWire.Subscribe, IsVoided);
+        Assert.Equal(Grant, told[^1][1]!["m"]!.GetValue<long>());
+
+        static bool IsVoided(JsonArray frame) =>
+            InlineZone.Cmd(frame) == SunRongWire.UpdateSessionInfo && frame[1]!["msg"]?.GetValue<string>() == SunRongMessages.Voided;
+    }
+
+    /// <summary>
     /// 🔴 Review round 1, finding 1 (CLAUDE.md rule 10): a bet whose COMMIT went through and whose answer was lost is retried with the
     /// SAME key — found taken, never applied again. The store here commits the first attempt and then says its outcome is unknown, as
     /// a COMMIT without an answer does: one Bet transaction, one bet row, the answer the total of the one chip.

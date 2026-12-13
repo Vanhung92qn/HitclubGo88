@@ -3,6 +3,75 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Sửa (B): chữ hoàn cược của Aviator, Qilin, Sun Rồng luôn đi SAU bàn (nhánh `portal/rules-a`)
+
+- **Lỗi:** `TellRefundAsync` gọi cho từng watcher hai lệnh: `Offer(chữ, kept: true)` rồi `Stale(version)`.
+  - `Offer` xếp một lượt của vòng làm việc (`Queue` → `Waiting`). Lượt chạy GIỮA hai lệnh thấy watcher chưa stale ⇒ chữ đi một mình,
+    bàn `202` + `100` tới sau.
+  - Hợp đồng (THIET-KE-AVIATOR.md, mục huỷ-hoàn khi người lái chết): người được hoàn nhận `202` + `100`, rồi `1` "Phiên bị huỷ, đã hoàn cược".
+- **Bài test cũ xanh nhờ may:** `Aviator_a_refund_is_told_to_its_bettors_with_the_table_and_the_balance_back` xanh trên chuỗi bước 1 chỉ
+  nhờ thời điểm: vòng làm việc của socket thường chậm hơn người kể. Lead cổng đo trên main `92ea3a82`: đỏ 3/3, chuỗi socket là
+  `5/902`, `5/1` (chữ), `5/202`, `5/100`.
+- **Ảnh hưởng:** người cược có thể không thấy chữ huỷ ván. Tiền vẫn đúng: hoàn cược đã `COMMIT` trước khi kể, bàn đọc lại số dư.
+- **Sửa — một lệnh của watcher dưới `_gate` (cách 2 lead cổng đưa ra):** `Stale(version, after)`. Dưới `_gate`: `FallBehind`, rồi thêm
+  `after` vào hàng chờ dạng kept; ra khỏi `_gate` mới `Queue`. Lượt kế tiếp là bàn, rồi `after`.
+  - Lý do chọn: không lượt nào thấy được "stale" và "chữ" tách nhau, đúng do cấu trúc. Cách 1 (`Stale` trước, `Offer` kept sau) cũng đúng
+    nhưng dựa vào suy luận phiên bản (`_staleAt`, `Shown`), và người gọi sau vẫn có thể viết lại hai lệnh sai thứ tự.
+  - Watcher: `AviatorWatcher`, `QilinWatcher`, `SunRongWatcher` (ba bản sao giống hệt nhau). `Stale(version)` cũ vẫn gọi được.
+  - Người kể: ba `TellRefundAsync` gọi `watcher.Stale(version, <chữ của người cược> hoặc null)`.
+- **Quét mọi chỗ cùng hình dạng** (kept + `Stale` trong cùng một lần kể):
+  - Đã sửa: Aviator `TellRefundAsync` (`1`); Qilin `TellRefundAsync` (`310` + `1`); Sun Rồng `TellRefundAsync` (`1964`).
+  - Không cần, vì kept mà KHÔNG có `Stale` trong cùng lần kể, khung đi đúng thứ tự kể:
+    - Aviator: nổ hũ (số dư riêng); chốt lời tự động `1952` (`AviatorNarrator.cs` dòng 683 trước khi sửa).
+    - Qilin: dòng trả thưởng riêng. Sun Rồng: dòng kết thúc riêng.
+    - Rồng Hổ, Bầu Cua Classic, Bầu Cua Lộc Thú: hoàn cược kept, không `Stale`. Bầu Cua Classic: thông báo đóng phòng.
+    - Tài Xỉu Live: kết thúc, hoàn cược (`Publish` rồi kept), cược chưa rõ số phận. Xóc Đĩa Live: người kể không gọi `Stale`.
+    - Tài Xỉu: bảo trì kept. Hoàn cược đi qua `Owe()` dưới `_gate` của người kể, cùng `Retell` / `Stale(version, closeOf)`: cơ chế khác.
+    - Blackjack, Xóc Đĩa Classic, Xóc Đĩa Tứ Linh: `Stale()` không nhận khung kept.
+- **Test tất định** (không phụ thuộc thời điểm):
+  - `InlineZone` (chỉ trong test) là zone chạy lượt NGAY trên luồng xếp nó, trước khi `Waiting` trả về. Lượt xếp lúc đang có lượt chạy thì
+    nối sau, như vòng của socket.
+  - Mỗi bài mở zone thứ hai cho người cược, lấy bàn bằng `AnswerAsync` như lệnh `1950` ⇒ watcher theo kịp; rồi đóng băng ván (status 5).
+  - Mã cũ: lượt chạy ngay trong `Offer` ⇒ chữ đi trước mọi bàn ⇒ đỏ ở MỌI lần chạy. Mã mới: bàn, rồi chữ.
+  - Ba bài: `Aviator_a_refunds_words_follow_its_table_whatever_turn_runs_in_between`,
+    `A_qilin_refunds_balance_and_words_follow_its_table_whatever_turn_runs_in_between` (Qilin chưa có bài hoàn cược nào),
+    `A_sun_rong_refunds_words_follow_its_room_whatever_turn_runs_in_between`.
+- **Còn lại — giới hạn đã biết, lead chốt không sửa trong (B):** một bàn cũ (stale từ trước) đang đọc dở đúng lúc hoàn thì chữ đi sau
+  bàn CŨ đó (đọc trước khi hoàn: kept đi ngay, như thiết kế cũ) và đứng TRƯỚC bàn mới, bàn mới theo liền. Chữ vẫn sau một `202`.
+  - Phía client Sunwin, đã đọc:
+    - `202` phát `CLEAR_DATA` rồi `UPDATE_GAME_STATE` (AviatorNetWorkHandler.ts:327-329);
+    - `CLEAR_DATA` chỉ AviatorUserBetPanel nghe (AviatorUserBetPanel.ts:117);
+    - chữ nổi AviatorFloatingMessage chỉ nghe `RECEIVED_SERVER_MESSAGE` (AviatorFloatingMessage.ts:51), mờ sau 3 s; không script
+      nào khác tham chiếu nó.
+  - CHƯA kiểm: `UPDATE_GAME_STATE` có tắt nút chứa chữ hay không. Người nghe: AviatorGamePlay.ts:136 (`resetData`, `applyState`),
+    AviatorChatController, AviatorController, AviatorDataManager.
+  - Cách đóng hẳn: khi còn `_stale`, giữ các khung kept có version lớn hơn bàn vừa đọc (`_shown`) lại cho bàn kế. Kèm bài tất định:
+    `InlineZone` với `TableAsync` bị chặn đúng lúc hoàn. Việc kế của làn, sau 2b.
+- **Kiểm:**
+  - Bên làn: build `Platform.slnx --no-incremental` 0 cảnh báo, 0 lỗi; `Platform.Architecture.Tests` 85/85; ba bài mới được tìm thấy.
+  - PG, lead cổng đo:
+    - nơi đo: PostgreSQL thật (container test riêng của lead cổng); build `--no-incremental` 0 cảnh báo / 0 lỗi ở cả bản vá lẫn bản
+      đột biến;
+    - đo trên `8c7b5c7f` cộng bản sửa bài Qilin (mục bài học bên dưới); cây `backend/` của commit này đúng bằng cây đó.
+  - Bản vá:
+    - bài hoàn cũ `Aviator_a_refund_is_told_to_its_bettors_with_the_table_and_the_balance_back`: xanh 3/3 liền. Trên main `92ea3a82`
+      nó đỏ ("No frame of cmd 1 among the next 64");
+    - bài hoàn Sun Rồng `A_sun_rong_round_refunded_tells_its_bettor_its_balance`: xanh;
+    - ba bài mới: Aviator 2/2, Sun Rồng 2/2, Qilin 3/3; cả ba chạy cùng lúc, sau các lượt đột biến: 3/3;
+    - lớp GameHost `*Aviator*` 34/34; `*Qilin*` + `*SunRong*` 75/75;
+    - `SocketGatewayTests`: Aviator 21/21 (17 phương thức), Qilin 10/10 (7), Sun Rồng 17/17 (14);
+    - Identity `*AviatorCrashAdminTests` 6/6; Ledger `*Aviator*` + `*AdminDefinerTests` 102/102.
+  - Đột biến (ba người kể quay về `Offer(kept)` trước `Stale`), chạy ba bài mới. Mỗi lần đỏ đều đúng chỗ khẳng định "The words came
+    before the table":
+    - Aviator đỏ 3/3: cmd `1`; lần 3 là cmd `902`, `1`;
+    - Sun Rồng đỏ 3/3: cmd `1964`; lần 3 là cmd `1967`, `1964`;
+    - Qilin đỏ 3/3: "The words came before the table: cmd 310, 1.", 0 lần hết giờ;
+    - lượt xanh sau đột biến chạy trên worktree bản vá chưa từng bị đột biến.
+  - **Bài học:** bản đầu của bài Qilin đỏ cả trên bản vá.
+    - Bài cược 30 s. Ván #1 mở ngay lúc host khởi động, tức trước lúc vào bàn, mà bài lại chờ `StartGame` ⇒ hết patience 10 s.
+    - Sửa: lấy `sid` từ bàn `202` (QilinFrames.cs:58).
+    - Đột biến lúc đó cũng "đỏ", nhưng vì hết giờ chứ không vì thứ tự ⇒ phải đếm đúng dòng khẳng định, không đếm số bài đỏ.
+
 ## 2026-12-13 — Cổng Hitclub + Go88: phát hành client lần đầu (chủ duyệt)
 
 - **Việc:** chủ duyệt 13/12 ("Ok phát hành đi"). Bản giao của làn Client đời B vào kho client riêng của từng cổng

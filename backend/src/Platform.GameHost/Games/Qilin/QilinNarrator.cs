@@ -637,15 +637,12 @@ internal sealed partial class QilinNarrator(
         var version = Interlocked.Increment(ref _version);
         foreach (var watcher in _watchers.Keys)
         {
-            if (golds.TryGetValue(watcher.PlayerId, out var balance))
-            {
-                watcher.Offer(
-                    version,
-                    Encode(watcher.Codec, [QilinFrames.RefreshMoney(balance.Gold, balance.Safe), QilinFrames.Error(QilinMessages.Voided)]),
-                    kept: true);
-            }
-
-            watcher.Stale(version);
+            // The balance and the words after the table, in one step: never before it (QilinWatcher.Stale).
+            watcher.Stale(
+                version,
+                golds.TryGetValue(watcher.PlayerId, out var balance)
+                    ? Encode(watcher.Codec, [QilinFrames.RefreshMoney(balance.Gold, balance.Safe), QilinFrames.Error(QilinMessages.Voided)])
+                    : null);
         }
 
         guests.Refund(round.Id);

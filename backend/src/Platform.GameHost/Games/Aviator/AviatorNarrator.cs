@@ -569,12 +569,8 @@ internal sealed partial class AviatorNarrator(
         var notice = new Encoded([AviatorFrames.Error(AviatorMessages.Voided)]);
         foreach (var watcher in _watchers.Keys)
         {
-            if (refunded.Contains(watcher.PlayerId))
-            {
-                watcher.Offer(version, notice.For(watcher.Codec), kept: true);
-            }
-
-            watcher.Stale(version);
+            // The words after the table, in one step: never before it (AviatorWatcher.Stale).
+            watcher.Stale(version, refunded.Contains(watcher.PlayerId) ? notice.For(watcher.Codec) : null);
         }
     }
 

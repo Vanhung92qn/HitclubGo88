@@ -329,6 +329,44 @@ public sealed partial class SocketGatewayTests
         Assert.Equal(AviatorMessages.Voided, (await ReceiveUntilAsync(socket, 1))["mgs"]!.GetValue<string>());
     }
 
+    /// <summary>
+    /// The refund's words come after the table on every run: told as an Offer then a Stale, a turn of the zone run between the two
+    /// sent the words alone and the table after them; a socket's loop was only usually too slow to get there. Here a second zone of the
+    /// bettor takes each turn on the narrator's own thread the moment it is queued, so that turn runs whenever it can.
+    /// </summary>
+    [Fact]
+    public async Task Aviator_a_refunds_words_follow_its_table_whatever_turn_runs_in_between()
+    {
+        await using var host = await AviatorHostAsync(crashRate: 900);
+        var player = await host.SignUpAsync("aviator014", "aviatorshow14");
+        await using var socket = await XGameAsync(host, player, json: true);
+        await AviatorJoinAsync(socket);
+        await ReceiveUntilAsync(socket, AviatorWire.StartGame);
+        await socket.SendAsync(AviatorBet(1, 10_000, 0));
+        await ReceiveUntilAsync(socket, AviatorWire.Bet);
+        await ReceiveUntilAsync(socket, AviatorWire.Flying);
+
+        // Its 1950's table first, as a socket's loop answers it: from then on the zone follows the narration turn by turn.
+        var zone = new InlineZone();
+        using var watcher = host.Services.GetRequiredService<AviatorNarrator>().Watch(player.PlayerId, "aviatorshow14", zone);
+        await zone.Turn(() => watcher.AnswerAsync(zone.PushCodec, Ct));
+        var since = zone.Frames.Count;
+        Assert.Equal(202, InlineZone.Cmd(zone.Frames[0]));
+
+        await using (var freeze = host.Db.Admin.CreateCommand("UPDATE game.aviator_round SET status = 5 WHERE game_id = 506 AND status = 2"))
+        {
+            Assert.Equal(1, await freeze.ExecuteNonQueryAsync(Ct));
+        }
+
+        using var wait = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        wait.CancelAfter(TimeSpan.FromSeconds(30));
+        var frames = await zone.UntilAsync(seen => seen.Skip(since).Any(IsVoided), wait.Token);
+        var told = InlineZone.AssertAfterTable(frames, since, 202, IsVoided);
+        Assert.Equal(Grant, told.Single(frame => InlineZone.Cmd(frame) == 100)[1]!["As"]!["gold"]!.GetValue<long>());
+
+        static bool IsVoided(JsonArray frame) => InlineZone.Cmd(frame) == 1 && frame[1]!["mgs"]?.GetValue<string>() == AviatorMessages.Voided;
+    }
+
     [Fact]
     public async Task A_closed_aviator_is_answered_with_its_maintenance_screen()
     {
