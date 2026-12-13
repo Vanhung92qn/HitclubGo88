@@ -462,7 +462,7 @@ Ghi để lead cổng chia việc. Làn này không đụng GameHost, Api, sổ 
 | Sâm Lốc 2 | A7: tứ quý còn trên tay | "10 lá thay 4 lá" (2026-12-13) | §12.5 |
 | Sâm Lốc 2 | A8: hàng chặt hàng, chặt chồng | "Như Đếm Lá" (2026-12-13) | §12.5 |
 | Sâm Lốc 2 | A9: Báo 1 | "Như Sunwin S7" (2026-12-13) | §12.5 |
-| Sâm Lốc 2 | A10: đôi thông chứa đôi 2 | "Không, như Tiến Lên" (2026-12-13) | §12.5 |
+| Sâm Lốc 2 | A10: đôi thông chứa đôi 2 | Lần đầu "Không, như Tiến Lên"; câu hỏi đó nói sai về client (bốn đôi thông có 2 CÓ được gợi ý). Hỏi lại, chủ chọn "Theo client: được chứa 2" (2026-12-13) | §12.5 |
 | Sâm Lốc 2 | A24: cóng cầm heo, tứ quý (mức 15 cố định, không phải số lá) | "15 + 10 + 10 = 35": mỗi heo, mỗi tứ quý cộng 10 vào 15 (2026-12-13) | §12.5 |
 | Mậu Binh 4 | A11: sập hầm, sập làng | "Theo ảnh": thêm 1 / 2 lần tổng số chi đã thua, kể cả thưởng chi (2026-12-13) | §13.2 |
 | Mậu Binh 4 | A12: binh lủng x2 | "Nhân đôi kể cả thưởng" (2026-12-13) | §13.2 |
@@ -904,7 +904,7 @@ Nguồn:
 | **Bảng chặt** | `T669/SamLocRemakeRecommendCardsHelper.ts:6-62`: lá 2 lẻ chỉ bị tứ quý chặt; **đôi 2 không gì đè được**; tứ quý bị tứ quý lớn hơn hoặc **bốn đôi thông bất kỳ** chặt; ba đôi thông bị ba đôi thông lớn hơn, bốn đôi thông bất kỳ, tứ quý bất kỳ chặt; bốn đôi thông chỉ bị bốn đôi thông lớn hơn chặt. Ảnh: "Tứ quý chỉ có thể chặt 1 quân 2" | Tứ quý chặt lá 2; **hai tứ quý chặt đôi 2**; tứ quý lớn đè tứ quý nhỏ (`Combination.cs:124-148`) | **KHÁC** |
 | Nước client cho bấm | Client bôi đen mọi lá không nằm trong gợi ý và tắt nút Đánh (`Controller.ts:734-750`), nên server phải nhận MỌI nước client gợi ý | — | Ràng buộc cho bản mới |
 | Hai tứ quý | Không phải một bộ: tám lá ấy không thành loại nào (`RecommendCardsHelper.ts:63-65`) | Một bộ, chặt đôi 2, không được mở vòng (S12) | **KHÁC** |
-| Đôi thông có lá 2 | Lúc mở vòng, client nhận K-K-A-A-2-2 là ba đôi thông, vì `forEach … return false` không có tác dụng (`CardsTypeHelper.ts:45-51`). Nhưng nó không bao giờ gợi ý đôi thông có 2 để đè (`GetCardsHeigherHelper.ts:169`) | — | Không có 2 trong đôi thông, như Tiến Lên [CHỦ 2026-12-13] (§12.5) |
+| Đôi thông có lá 2 | Lúc mở vòng, client nhận K-K-A-A-2-2 và Q-Q-K-K-A-A-2-2, vì `forEach … return false` không có tác dụng (`CardsTypeHelper.ts:45-58`). Ba đôi thông có đôi 2 trên cùng không bao giờ được gợi ý để đè (`GetCardsHeigherHelper.ts:169`). **Bốn đôi thông thì CÓ**: `getHigherFourPairs` không loại lá 2 (`:192-219`), nên Q-Q-K-K-A-A-2-2 được gợi ý để đè bốn đôi thông thấp hơn, chặt tứ quý, chặt ba đôi thông (bản trước của dòng này chỉ đọc `:169`, nói sai) | — | Đôi thông được chứa 2, 2 đứng sau A, không vòng qua 3: theo client [CHỦ 2026-12-13] (§12.5) |
 | Ăn trắng | 6 loại `wcr` 1–6: Đồng Hoa, Tứ Quý 2, Ba Xám, Năm Đôi, Sảnh Rồng, Sảnh Rồng Đồng Hoa (`Constant.ts:103-111`). Client chỉ hiện, không tự tính | Cùng 6 loại, cùng mã (`InstantWin.cs:12-28`) | KHỚP theo tên và mã |
 | Bốn đôi thông chặt tứ quý | Chặt được tứ quý BẤT KỲ. Hàm gợi ý truyền `{n: 3, s: 1}` chữ thường mà hàm nhận đọc `N`/`S` (`RecommendCardsHelper.ts:57-62`), nên phép so bậc luôn sai và bỏ qua. Bắt gói cũ gọi đây là lỗi client; nhưng nó trùng luật dân gian Tiến Lên "4 đôi thông chặt tứ quý" | — | Làm theo client: server phải nhận nước client cho bấm |
 
@@ -936,7 +936,7 @@ Tiến Lên, chia hai bước (plan gửi lead cổng, chờ duyệt):
 
 Lead cổng duyệt plan 2026-12-13, kèm 6 điều kiện. Tên bản: `FoursOnly` (Sunwin), `PairStraights` (Go88). Bước 2 còn ba điều kiện:
 - test đối chứng: luật nhận MỌI nước client gợi ý;
-- chiều ngược lại: nước client cho bấm mà luật từ chối (K-K-A-A-2-2 mở vòng: A10 = không) có `MoveRefusal` riêng, ánh xạ ra
+- chiều ngược lại: nước client cho bấm mà luật từ chối (A10 sửa lại: đôi thông có 2 hợp lệ, nên chỗ này chỉ còn các nước khác nếu đối chứng tìm ra) có `MoveRefusal` riêng, ánh xạ ra
   mã lỗi như `FourPairStraightLead`;
 - não bot (`BaselineBrain`, `HumanPlay`, `HandAnalysis`, `SightSearch`, `ExpertBrain`) nhận luật của ván (`state.Rules`) thay cho
   `FoursOnlyRules` ghi cứng, và trang xem lại (`CardReplays`) chọn luật theo gid (lead cổng, lúc soát bước 1, 2026-12-13).
@@ -1011,7 +1011,7 @@ vì mức 15 của cóng không phải số lá.
 | A24 cóng cầm heo, tứ quý | "15 + 10 + 10 = 35" | Cóng: 15, cộng 10 cho mỗi heo và 10 cho mỗi tứ quý. Vd. cóng cầm một heo và một tứ quý mất 35 lá |
 | A8 hàng chặt hàng, chặt chồng | "Như Đếm Lá" | Giá chặt = giá thối: heo 10, tứ quý 10, đôi thông 0 (ảnh không tính thối đôi thông). Chặt chồng theo "A không hoàn" (§10.2): mỗi ghế trả giá lá của chính nó cho người chặt cuối của chuỗi. Không có hoàn tiền, server không bao giờ gửi `rfu` |
 | A9 Báo 1 | "Như Sunwin S7" | Chỉ người giữ cửa (ghế liền trước người báo) bị bắt, hai trường hợp như S7, trả người về 15 × số người thua |
-| A10 đôi thông chứa đôi 2 | "Không, như Tiến Lên" | K-K-A-A-2-2 không phải đôi thông. Client cho bấm nó khi mở vòng, nên luật từ chối bằng một `MoveRefusal` riêng (§12.3) |
+| A10 đôi thông chứa đôi 2 | Lần đầu "Không, như Tiến Lên". Câu hỏi đó nói client không bao giờ gợi ý đôi thông có 2 để đè: sai với bốn đôi thông (§12.1). Hỏi lại: "Theo client: được chứa 2" | Đôi thông là các đôi liên tiếp theo bậc 3…K, A, 2 (2 sau A, không vòng): K-K-A-A-2-2 và Q-Q-K-K-A-A-2-2 là đôi thông, đánh, đè, chặt như mọi đôi thông. A-A-2-2-3-3 không phải. Không cần `MoveRefusal` riêng cho đôi thông có 2 |
 
 Ví dụ chặt chồng (A8), bàn 1.000: A đánh 2♥, B chặt bằng tứ quý, C chặt B bằng bốn đôi thông. A trả C 10.000 (heo), B trả C 10.000
 (tứ quý); B không nhận gì từ A.

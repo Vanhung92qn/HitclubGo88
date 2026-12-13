@@ -10,7 +10,10 @@ Mục mới nhất ở trên cùng.
 - **Trả lời:**
   - Tài Xỉu MD5 101: A3 "Chặn hai cửa" (cổng cược của họ, `BetRefusal.OtherSide`; luật thuần MD5 không đổi); A4 "không hũ".
   - Sâm 2: A6 "10 thay lá đó"; A7 "10 lá thay 4 lá"; A8 "Như Đếm Lá" (giá chặt = giá thối, "A không hoàn", không `rfu`); A9 "Như
-    Sunwin S7"; A10 "Không, như Tiến Lên". Bảng luật bước 2 ở §12.5 mới.
+    Sunwin S7". Bảng luật bước 2 ở §12.5 mới.
+  - A10 hỏi hai lần. Lần đầu chủ chọn "Không, như Tiến Lên", nhưng câu hỏi nói client không bao giờ gợi ý đôi thông có 2 để đè: chỉ
+    đúng với ba đôi thông (`GetCardsHeigherHelper.ts:169`). `getHigherFourPairs` (`:192-219`) không loại lá 2, nên Q-Q-K-K-A-A-2-2
+    được gợi ý để đè và chặt. Hỏi lại với dữ kiện đúng: chủ chọn "Theo client: được chứa 2". Dòng §12.1 cũ sai đã sửa.
   - A24 (câu thêm): A6/A7 áp vào cóng có hai nghĩa, vì mức 15 của cóng không phải số lá. Chủ chọn "15 + 10 + 10 = 35": mỗi heo, mỗi
     tứ quý cộng 10 vào 15.
   - Mậu Binh 4: A11 "Theo ảnh"; A12 "Nhân đôi kể cả thưởng".
