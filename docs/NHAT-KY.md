@@ -3,6 +3,66 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Cổng Hitclub + Go88: deploy lại hai cổng sau hai đợt Sunwin (Aviator bước 1 + sửa (B), rồi Phương ngữ 1.3 + Aviator bước 2); hai cổng chạy dây đời B (nhánh `portal/hitgo-stack`)
+
+- **Việc:** theo quy ước "sau mỗi deploy Sunwin, deploy lại hai cổng", làn cổng deploy lại hitclub rồi go88 bằng
+  `bash tools/vps.sh portal <cổng> deploy`, chốt "HEAD = đúng commit lead báo". Trước mỗi lần kiểm `flock -n ~/deploy-state/production.lock`.
+  1. Sau Aviator bước 1 + sửa (B) (lead deploy `7a29b3d1`, nhật ký `10d2f4f9`): hai cổng lên `10d2f4f9`.
+  2. Sau Phương ngữ 1.3 + Aviator bước 2 (lead deploy `9a819284`, main `65c862a9`): hai cổng lên `65c862a9`. Đây là lần đầu hai cổng
+     chạy mã phương ngữ: host của cổng chọn dây `SimmsJson` theo `Platform:Portal` (bước 1.3).
+- **Hiện vật đợt 1 (`10d2f4f9`):**
+  - hitclub, khoá rỗi lúc 02:32:44Z:
+    - exit 0; portal-guard ok;
+    - migrator "Pending migrations: 0", "280 migrations applied";
+    - gamehost chạy image `7a29b3d1`, đổi green → blue; api, worker, admin, migrator giữ `c14beff3` (thẻ theo nội dung, trùng Sunwin);
+    - game-probe "PASS hitclub: 61 game(s)", 2202 "closed by migration V571".
+  - go88, khoá rỗi lúc 02:34:50Z: như hitclub; gamehost đổi blue → green; "PASS go88: 61 game(s)".
+  - DB mỗi cổng, đọc bằng psql `platform_owner` như game-probe, chỉ đọc: 2202 `open = f`, `changed_by = migration V571`; 3 quỹ 2202;
+    61 công tắc.
+  - `/health/version` hai cổng = `c14beff3` (revision của api). Năm tên miền (hitclub, go88, adminhitclub, admingo88, varder4.online)
+    trả 200, ssl_verify 0.
+  - Profile `/ahit`, `/ahitdemo`, `/8go88`, `/8go88demo` có `popupFAQRemoteConfig = {}`. `client-status`: hitclub `3935469580c53d0f`,
+    go88 `7c042caa40d36bee`, đúng hai bản phát hành lần đầu.
+- **Hiện vật đợt 2 (`65c862a9`):**
+  - hitclub, khoá rỗi lúc 06:25:17Z; go88, khoá rỗi lúc 06:27:32Z. Mỗi cổng:
+    - exit 0; portal-guard ok; "Pending migrations: 0", vẫn 280 migration;
+    - api và gamehost chạy image `1e608b86`, worker và admin `4f12c5b9`. Thẻ trùng Sunwin;
+    - gamehost đổi màu: hitclub blue → green, go88 green → blue;
+    - game-probe "PASS <cổng>: 61 game(s)"; 2202 vẫn "closed by migration V571"; log deploy 0 dòng Error/Critical.
+  - Dây đã đổi. Đo bên trong mạng của cổng: `wget` từ container caddy của cổng, khung bắt tay WebSocket với
+    `Sec-WebSocket-Protocol: jwt, x`, tức handle giả. Hai cổng ra cùng một kết quả:
+
+    | Đường | Trước deploy | Sau deploy |
+    |---|---|---|
+    | gamehost `/ws/card`, `/ws/mini` (đời B) | 404 | 401 |
+    | gamehost `/ws/cardgame`, `/ws/minigame` (Sunwin) | 401 | 404 |
+    | api `/gw/distributor` | 400 | 404 |
+    | api `/id` | 200 | 404 |
+    | api `/health/version` | 200 | 200 |
+
+    - Gamehost của cổng phục vụ đúng hai đường của đời B và từ chối handle giả.
+    - Không còn đường socket nào của Sunwin.
+    - Api của cổng không còn REST client của Sunwin (`RestDialects`); REST đời B là việc của 2.1.
+  - Đăng nhập đời B thật trên cổng đã deploy: chưa làm được trước 2.1.
+    - Cửa cổng chưa có đường tới `/ws/*` hay REST của api; Pha 2 mới thêm.
+    - Host chưa có REST đăng nhập đời B; api của cổng giờ cũng không còn `/id` của Sunwin.
+    - Tự tạo thông tin đăng nhập là ghi tay DB prod, phải hỏi chủ.
+    - Đăng nhập đời B đã kiểm ở làn Phương ngữ, trên PostgreSQL thật với host cổng `hitclub` (`SocketGatewayTests.GenerationB`, mục bước 1.3).
+  - DB mỗi cổng, chỉ đọc:
+    - 2202 `open = f`, `changed_by = migration V571`; 3 quỹ 2202; 61 công tắc;
+    - relay Live sau khi worker đổi image: đủ 13 game Live (305, 306, 313, 320–325, 327–329, 435) có ván cập nhật trong `game.live_round`
+      sau 06:20Z, mới nhất 06:29–06:30Z. Số dòng mỗi game giống nhau ở hai cổng.
+  - Log từ 06:25Z: worker, api và gamehost mới của mỗi cổng 0 dòng Error/Critical.
+  - `/health/version` hai cổng = `1e608b86`. Năm tên miền trả 200, ssl_verify 0; `app-config.json` 200 (tệp tĩnh của bản client).
+  - Profile `/ahit`, `/ahitdemo`, `/8go88`, `/8go88demo`: `popupFAQRemoteConfig = {}`, `profileSource = portal-door-temporary`.
+  - `client-status`: hitclub `3935469580c53d0f`, go88 `7c042caa40d36bee`, không đổi.
+  - Khoá rỗi sau go88 (06:30:35Z). VPS còn 7.429 MB RAM; đĩa trống 17G (81%).
+- **Cạm bẫy:**
+  - Trước Pha 2, từ ngoài không thấy cổng đổi dây: cửa chỉ có `/health`, profile tĩnh và tệp client. Muốn kiểm phải đo trong mạng của cổng
+    như trên. Khi 2.1 thêm proxy sang api, phép kiểm này đi được từ ngoài.
+  - Probe in lease 506 "for 43467.6 s" (epoch 7) ở đợt 1, rồi "for 57417.9 s" (epoch 8) ở hitclub đợt 2: `acquired_at` không đặt lại
+    khi gamehost đổi màu. Lead đã ghi, chưa giao ai.
+
 ## 2026-12-13 — Khe "bàn cũ": chữ hoàn cược đợi bàn đọc sau nó, Aviator và Qilin (nhánh `portal/rules-a`)
 
 - **Việc:** đóng giới hạn đã biết ở mục "Sửa (B)" phía dưới (phần "Còn lại"). Lead cổng duyệt plan và chọn S1: sửa Aviator và Qilin,
