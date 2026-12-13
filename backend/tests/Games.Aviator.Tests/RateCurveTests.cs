@@ -1,3 +1,4 @@
+using Games.Aviator.Classic;
 using Games.Aviator.SunPhung;
 
 namespace Games.Aviator.Tests;
@@ -54,11 +55,11 @@ public sealed class RateCurveTests
         Assert.Throws<ArgumentOutOfRangeException>(() => SunPhungRules.Curve.MsOf(10_001));
     }
 
-    /// <summary>A curve is its two numbers and nothing of Sun Phung's: an undamped e^(0.06 s), worked outside .NET, climbs on its own table.</summary>
+    /// <summary>A curve is its two numbers and nothing of another version's: Classic's undamped e^(0.06 s), worked outside .NET, climbs on its own table.</summary>
     [Fact]
     public void A_curve_climbs_on_its_own_two_numbers()
     {
-        var undamped = new RateCurve(speedPerSecond: 0.06, dampingPerSecond: 0);
+        var undamped = ClassicRules.Curve;
 
         Assert.Equal((0.06, 0.0), (undamped.Speed, undamped.Damping));
         Assert.Equal(182, undamped.AtMs(10_000));

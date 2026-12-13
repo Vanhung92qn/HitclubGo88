@@ -3,6 +3,28 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Aviator bước 2b: luật bản Classic (đời B), đường cong của client (nhánh `portal/rules-a`)
+
+- **Việc:** bước 2b của plan Aviator bước 2, lead cổng duyệt. Chỉ luật, chưa nối dây. Mã chuẩn 2506 ở bảng `docs/cong/README.md` §5;
+  mã luật không ghi gid.
+- **Mã:** `Games.Aviator/Classic/ClassicRules.cs`:
+  - `Curve` = `RateCurve(0.06, 0)`. Client Go88 có `calHeSo(t) = Math.pow(Math.E, 6e-5 * t)` (T651/AviatorController.ts:645-647);
+    AviatorController của Hitclub giống hệt. Tốc độ ghi cứng trong client, không có `gsr`. Tới trần lúc 76.753 ms;
+  - `Version` = đường cong, `Jackpot` null (hũ đời B chờ A20, lead chốt cho phép null ở 2a).
+- **Bài:** `ClassicRulesTests`:
+  - mốc lấy từ máy Node chạy chính `calHeSo` của client (chép từ mã khôi phục, chỉ đọc) trên mọi ms 0…76.753. Chín mốc trong
+    chuyến bay là chỗ 100·calHeSo nằm sát dưới một số nguyên, mỗi phần mười chuyến bay lấy chỗ sát nhất (phần mười đầu không có chỗ
+    nào lật được). Thêm 0, 10.000, 76.752 (9.999), 76.753 (10.000);
+  - `FullFlightMs` = 76.753, vét `MsOf` 100…10.000; `Version` không hũ;
+  - bài `A_curve_climbs_on_its_own_two_numbers` của bước 1 giờ dùng `ClassicRules.Curve`.
+- **So C# với Node, một lần, không commit:** `RateCurve(0.06, 0).AtMs` so với `floor(100 · calHeSo(ms))` của Node trên 76.754 ms
+  (0…76.753): **0 lệch**. Đi qua bảng Node xuất ra tệp, so bằng một ứng dụng một tệp `dotnet run` ngoài repo.
+- **Đột biến lead đặt:** speed 0,0600001 ⇒ ĐỎ 9/9 mốc chọn từ máy Node. Bốn mốc biên, `FullFlightMs` và vét `MsOf` vẫn xanh: đột
+  biến không đổi trần (vẫn 76.753) và không đổi 76.752. Vì vậy mốc chọn theo phần lẻ là thứ bắt được nó. Khôi phục bằng ghi tệp mới,
+  build `--no-incremental`, xanh lại.
+- **Kiểm:** build `Platform.slnx --no-incremental`: 0 cảnh báo, 0 lỗi; `Games.Aviator.Tests` 119/119, bản ghi vàng giữ băm
+  `553dd16f…`; `Platform.Architecture.Tests` 86/86. Không có mã PG mới.
+
 ## 2026-12-13 — Aviator bước 2a: luật của bản vào store tầng họ bằng một record, bản có thể không có hũ (nhánh `portal/rules-a`)
 
 - **Việc:** bước 2a của plan Aviator bước 2, lead cổng duyệt kèm chỉnh: seam B một record, hũ được null, ghim 7 s của 506. Không

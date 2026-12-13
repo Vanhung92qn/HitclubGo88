@@ -1518,7 +1518,7 @@ Việc phải làm:
   dùng lại. Bản đời B không có lông vũ.
 - **Tên**: đây là bản thứ hai của họ `Aviator` ⇒ tách tên bản ngay trong cùng đợt (CLAUDE.md §2), kể cả Sun Phụng.
 - **Hũ**: theo A20. Lệnh chưa chốt của ván nổ hũ thì thua như ván thường, vì client vẽ chúng thua. Khác Sun Phụng J6 [SUY].
-- Lead cổng cấp gid chuẩn (đời B 221, Sunwin 506).
+- Lead cổng cấp gid chuẩn (đời B 221, Sunwin 506). Mã chuẩn của bản Classic: 2506, bảng `docs/cong/README.md` §5. Mã luật không ghi gid.
 
 Bước 1, lead cổng duyệt 2026-12-13 (mã viết sau khi chuỗi Miền Nam, Sâm vào main; không đổi hành vi):
 - **Bản ghi vàng trước**, commit riêng: đường cong, bầu trời lông vũ, sàn điểm nổ, điểm nổ, quyết toán, tiền trả của Sun Phụng.
@@ -1537,6 +1537,8 @@ Bước 1 đã viết 2026-12-13, nhánh `portal/rules-a`: bản ghi vàng giữ
   - Bước 2a (2026-12-13) làm xong điều kiện này: store nhận `AviatorVersion(Curve, Jackpot)`, với `Jackpot` là
     `AviatorJackpotRule(Crash, Rest)` hoặc null. Nghỉ 7 s của hũ chuyển từ `RoundSchedule` về `SunPhungRules.JackpotRest`.
     Bản đời B tạm `Jackpot = null` cho tới khi A20 chốt.
+  - Bước 2b (2026-12-13): `Games.Aviator/Classic/ClassicRules.cs`. `Curve` = (0,06; 0), tức `calHeSo` của client
+    (T651/AviatorController.ts:645-647), tới trần lúc 76.753 ms; `Version` = đường cong, không hũ. Chưa nối dây.
 - `FlightEvent` / `FlightEventKind` (khung 914 của Sun Phụng) thành `SunPhungFlightEvent` / `SunPhungFlightEventKind`, trong
   `Games.Aviator.SunPhung`. Đời B không có khái niệm này.
 - `AviatorCrashAdmin.SetAsync` nhận đường cong của game được hỏi; trang admin truyền `SunPhungRules.Curve` cạnh hằng 506 của nó.

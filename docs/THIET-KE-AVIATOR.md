@@ -51,7 +51,10 @@ Họ và bản (bước 1 tách Sun Phụng, bước 2a nối luật của bản
 
 ### 3.1 `RateCurve`
 
-- Lớp nhận hai tham số `RateCurve(speed, damping)` (từ 2026-12-13). Tầng họ không có đường cong mặc định; mỗi bản khai đường cong của mình. Sun Phụng: `SunPhungRules.Curve` = (0,058; 0,0001).
+- Lớp nhận hai tham số `RateCurve(speed, damping)` (từ 2026-12-13). Tầng họ không có đường cong mặc định; mỗi bản khai đường cong của mình.
+  - Sun Phụng: `SunPhungRules.Curve` = (0,058; 0,0001).
+  - Classic (đời B): `ClassicRules.Curve` = (0,06; 0), `calHeSo` của client Go88 (T651/AviatorController.ts:645-647), ghi cứng trong client,
+    không có `gsr`. Tới trần lúc 76.753 ms.
 - `AtMs(ms)` = `floor(100 × exp(speed × (1 − damping·t) × t))`, `t = ms/1000`, chặn trên 10.000 (`HOP-DONG-AVIATOR.md` §7).
 - `MsOf(rate)`: mili giây **nhỏ nhất** có `AtMs ≥ rate`, tìm nhị phân; đơn điệu trong dải bay (Sun Phụng ≤ 80,04 s). Đường cong quay đầu trước trần, hoặc quá 10 phút chưa tới trần, bị từ chối ngay lúc dựng.
 - Dùng `Math.Exp` duy nhất ở đây, để dựng bảng một lần cho mỗi đường cong. Đầu ra là số nguyên, cái đi vào DB và sổ cái là số nguyên đã lưu, không ai tính lại từ `double`.
