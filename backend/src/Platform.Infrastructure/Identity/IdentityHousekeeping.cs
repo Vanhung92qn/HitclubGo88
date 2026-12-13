@@ -8,8 +8,8 @@ namespace Platform.Infrastructure.Identity;
 
 /// <summary>
 /// Hourly: deletes access tokens a day after they expired, the remaining credentials of logins that ended a week ago,
-/// and logins themselves half a year after they ended (kept that long for support: who signed in from where). Players
-/// are never deleted.
+/// and logins themselves half a year after they ended (kept that long for support: who signed in from where); image captchas an
+/// hour after they expired (<see cref="CaptchaPolicy.Retention"/>). Players are never deleted.
 /// </summary>
 public sealed partial class IdentityHousekeeping(NpgsqlDataSource dataSource, TimeProvider time, ILogger<IdentityHousekeeping> logger)
     : BackgroundService
@@ -27,7 +27,7 @@ public sealed partial class IdentityHousekeeping(NpgsqlDataSource dataSource, Ti
             try
             {
                 var swept = await SweepAsync(stoppingToken).ConfigureAwait(false);
-                Log.Swept(logger, swept.AccessTokens, swept.RefreshTokens, swept.Signatures, swept.Logins);
+                Log.Swept(logger, swept.AccessTokens, swept.RefreshTokens, swept.Signatures, swept.Logins, swept.Captchas);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -75,6 +75,7 @@ public sealed partial class IdentityHousekeeping(NpgsqlDataSource dataSource, Ti
                     """,
                     now - EndedLoginRetention,
                     now - LoginPolicy.IdleLimit - EndedLoginRetention),
+                Delete("DELETE FROM identity.captcha WHERE expires_at < $1", now - CaptchaPolicy.Retention),
             },
         };
 
@@ -85,7 +86,8 @@ public sealed partial class IdentityHousekeeping(NpgsqlDataSource dataSource, Ti
             commands[0].RecordsAffected,
             commands[1].RecordsAffected,
             commands[2].RecordsAffected,
-            commands[3].RecordsAffected);
+            commands[3].RecordsAffected,
+            commands[4].RecordsAffected);
     }
 
     private static NpgsqlBatchCommand Delete(string sql, params DateTimeOffset[] cutoffs)
@@ -99,13 +101,13 @@ public sealed partial class IdentityHousekeeping(NpgsqlDataSource dataSource, Ti
         return command;
     }
 
-    public sealed record SweepResult(long AccessTokens, long RefreshTokens, long Signatures, long Logins);
+    public sealed record SweepResult(long AccessTokens, long RefreshTokens, long Signatures, long Logins, long Captchas);
 
     private static partial class Log
     {
         [LoggerMessage(Level = LogLevel.Information,
-            Message = "Identity housekeeping deleted {AccessTokens} access tokens, {RefreshTokens} refresh tokens, {Signatures} signatures, {Logins} logins")]
-        public static partial void Swept(ILogger logger, long accessTokens, long refreshTokens, long signatures, long logins);
+            Message = "Identity housekeeping deleted {AccessTokens} access tokens, {RefreshTokens} refresh tokens, {Signatures} signatures, {Logins} logins, {Captchas} captchas")]
+        public static partial void Swept(ILogger logger, long accessTokens, long refreshTokens, long signatures, long logins, long captchas);
 
         [LoggerMessage(Level = LogLevel.Error, Message = "Identity housekeeping failed; retrying at the next tick")]
         public static partial void SweepFailed(ILogger logger, Exception exception);

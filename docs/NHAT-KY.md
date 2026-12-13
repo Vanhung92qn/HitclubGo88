@@ -3,6 +3,50 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Cổng đời B 2.1 + 2.2, bước B2: captcha ảnh — kho V575, bộ ghi PNG, vẽ chữ DejaVu (nhánh `portal/login-lobby`)
+
+- **Việc:** captcha ảnh cho đăng nhập và đăng ký đời B. Chủ duyệt Q7 + Q8 ngày 13/12 (lead cổng chuyển): *"đồng ý duyệt"*. Bước này chưa
+  có đường REST nào gọi tới (B3 làm).
+- **Tệp:**
+  - `Platform.Core/Identity/` (thuần):
+    - `CaptchaAlphabet` (bảng gập 31 ký hiệu, `Fold`, `NewAnswer`);
+    - `CaptchaPainter` (ảnh 200 × 50);
+    - `PngEncoder`;
+    - `ICaptchaRandom` / `SecureCaptchaRandom`;
+    - `ICaptchaStore` / `IssuedCaptcha` / `CaptchaPolicy`;
+    - `CaptchaGlyphs` + `CaptchaGlyphs.g.cs` (sinh) + `CaptchaGlyphs.LICENSE-DejaVu.txt` (nguyên văn).
+  - `Platform.Infrastructure/Identity/CaptchaStore.cs`; `IdentityHousekeeping` (dọn captcha 1 giờ sau khi hết hạn; `SweepResult` thêm
+    `Captchas`).
+  - `V575_identity_captcha.sql` + vỏ EF `20261212220000_IdentityCaptcha` (số và mốc lead cấp).
+  - `tools/captcha/extract_glyphs.py`.
+  - Test: `CaptchaAlphabetTests`, `PngEncoderTests`, `CaptchaPainterTests` (Core); `CaptchaStoreTests` (PG); `HousekeepingTests` và
+    `LiveMigrationTests` (thêm migration mới vào danh sách).
+- **Nghiệp vụ:**
+  - Token `cp_` + 32 byte, chỉ lưu SHA-256. Hạn 240 s.
+  - Tiêu bằng MỘT `UPDATE … WHERE used_at IS NULL AND expires_at > now RETURNING answer`, rồi so bằng `FixedTimeEquals` trên dạng gập.
+    Sai đáp án (kể cả gõ ngoài bảng, hay không gõ) thì captcha vẫn đã bị tiêu.
+  - Không cột mục đích: một loại captcha cho cả đăng nhập lẫn đăng ký (lead bỏ mục đích 1/2).
+- **Cạm bẫy và cách tránh:**
+  - Golden băm điểm ảnh RGBA, không băm byte PNG (zlib khác giữa các runtime).
+  - Ảnh chỉ dùng phép tính IEEE: hàm sin tự viết, vì `Math.Sin` gọi libm của hệ (glibc khác MSVC ở bit cuối). Đã chạy cùng bài golden
+    trong container `mcr.microsoft.com/dotnet/sdk:10.0` (Linux x86_64, .NET 10.0.404): 27/27 xanh, cùng băm với Windows.
+  - Bản thử trong scratchpad để chữ hoa cao (`W`) chạm mép trên bị cắt. Bản repo dời chữ vào trong khung (không đổi cỡ).
+  - Điểm ảnh có alpha làm tròn về 0 thì xoá màu (trong suốt thật).
+  - Quy tắc phân tích chặn tên `Next` trên interface (CA1716) ⇒ `NextBelow`.
+- **Phông:**
+  - DejaVu Sans "Version 2.35", `DejaVuSans.ttf` sha256 `3fdf69ca…1e0d22` (bản matplotlib 3.11.2 mang theo), trích bằng fontTools 4.69.1;
+    công cụ từ chối tệp khác sha256.
+  - Giấy phép giữ đúng từng byte (sha256 `d75938de…4d9b0e`).
+  - Chi tiết: `docs/cong/go88/HOP-DONG-DANG-NHAP.md` §2.7.
+- **Kiểm:**
+  - Core 27/27 (Windows và Linux);
+  - PG: `CaptchaStoreTests`, `HousekeepingTests`, `IdentitySchemaTests`, `GenBSessionTests`, `LoginStateMatrixTests` 55/55 trên build
+    `--no-incremental`;
+  - `LiveMigrationTests` 16/16; `Platform.Architecture.Tests` 90/90; cả solution build 0 lỗi, 0 cảnh báo.
+- **Đột biến** (đỏ rồi khôi phục bằng ghi tệp mới, xanh lại trên `--no-incremental`):
+  1. bỏ `used_at IS NULL` ⇒ 3 bài đỏ (bài đua 12 lần cùng lúc, bài "một lần", bài "sai là tiêu");
+  2. bỏ điều kiện hạn ⇒ bài hết hạn đỏ.
+
 ## 2026-12-13 — Cổng đời B 2.1 + 2.2, bước B1: phiên đời B trong identity (nhánh `portal/login-lobby`)
 
 - **Việc:** hai hàm mới của `IIdentityService` cho dây đời B, nơi `session_id` = refresh token của login và không bao giờ xoay vòng

@@ -18,13 +18,13 @@ public sealed class HousekeepingTests(PostgresFixture fixture)
 
         // Within every retention: nothing is deleted.
         var early = await h.Housekeeping.SweepAsync(Ct);
-        Assert.Equal(new IdentityHousekeeping.SweepResult(0, 0, 0, 0), early);
+        Assert.Equal(new IdentityHousekeeping.SweepResult(0, 0, 0, 0, 0), early);
 
         // A week later: the ended login's credentials go (its access token expired more than a day ago).
         h.Clock.Advance(IdentityHousekeeping.EndedLoginCredentialRetention + TimeSpan.FromMinutes(1));
         var live = (await h.Service.SignInAsync("sweep0001", "secret123", IdentityHarness.Client, Ct)).Value!.Tokens;
         var week = await h.Housekeeping.SweepAsync(Ct);
-        Assert.Equal(new IdentityHousekeeping.SweepResult(1, 1, 1, 0), week);
+        Assert.Equal(new IdentityHousekeeping.SweepResult(1, 1, 1, 0, 0), week);
         Assert.NotNull(await h.Service.AuthenticateAccessTokenAsync(live.AccessToken, Ct));
         Assert.True((await h.Service.ResumeAsync(live.RefreshToken, Ct)).Succeeded);
 

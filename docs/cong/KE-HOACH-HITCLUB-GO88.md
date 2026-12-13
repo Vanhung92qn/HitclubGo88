@@ -467,7 +467,9 @@ Hiện vật: mỗi cái một bảng giống/khác, dẫn `file:dòng` ở cả
       `ck_player_display_name_not_username`). Server tự sinh tên hiển thị: qua được `IsValidDisplayName`, không lấy từ kho tên bot,
       thử lại có giới hạn khi trùng;
     - Q6: giữ luật mật khẩu chung của server (6–30 ký tự, có chữ và số); client đời B chỉ đòi ≥ 6.
-  - Q7 (bộ ký tự captcha), Q8 (cách vẽ ảnh): chờ chủ chốt, kèm ảnh mẫu.
+  - Q7 (bộ ký tự captcha), Q8 (cách vẽ ảnh): chủ duyệt 13/12, lead cổng chuyển nguyên văn: *"đồng ý duyệt"*. Ảnh kiểu A2 (chữ đặc
+    DejaVu Sans, như bảng mẫu đã gửi); 4 ký tự, gõ hoa hay thường đều được; bỏ `0 O o 1 l I i`; bảng gập 31 ký hiệu (23 chữ + số 2–9).
+    Chi tiết: [`go88/HOP-DONG-DANG-NHAP.md`](go88/HOP-DONG-DANG-NHAP.md) §2.7.
 - BẮT BUỘC (lead cổng 13/12):
   - profile có khoá `popupFAQRemoteConfig` kiểu object, tối thiểu `{}`. Thiếu nó thì mọi nút trợ giúp ném `TypeError` (đo trên build
     Hitclub; profile tạm c168b0b9). e2e gọi `/8go88` và `/ahit`, đòi khoá có mặt và là object; đột biến bỏ khoá ⇒ đỏ.

@@ -479,14 +479,33 @@ vá (`H:\clients\go88-m1`) cùng mã. PDK = `T619/PopupDangKy.ts`. Quyết đị
 - Không log: mật khẩu, đáp án captcha, token captcha, `session_id`, signature, `token2` / handle, `fg` / `fg_id`, `Sec-WebSocket-Protocol`.
 
 **Captcha** (luôn hiện khi đăng nhập):
-- Ảnh: PNG RGBA 200×50 nền trong suốt, 4 ký tự; client ghép `"data:image/jpg;base64," + b64` (`T024/Captcha.ts`) và trình duyệt tự nhận
-  PNG. Bộ ký tự và cách vẽ: chờ chủ (Q7, Q8 của KE-HOACH 2.1).
-- Kho `identity.captcha`: khoá chính là SHA-256 của token (token 32 byte ngẫu nhiên); đáp án lưu dạng rõ đã gập chữ thường. Đề xuất
-  (chờ Q7): so không phân biệt hoa thường, bỏ ký tự dễ nhầm; gập xong còn 31 ký hiệu (23 chữ + 8 số; bỏ `0 1 i l o`) ⇒ khoảng 0,92 triệu
-  đáp án: băm cũng dò lại được ngay, nên băm không che gì;
-  dòng sống 4 phút và chỉ dùng một lần. Ràng buộc cột và bộ sinh dùng chung MỘT bảng ký hiệu; ảnh chỉ vẽ dạng hoa hay thường của nó.
+- Chủ duyệt Q7 + Q8 (13/12, lead cổng chuyển): *"đồng ý duyệt"*. Nghĩa là:
+  - ảnh kiểu A2: chữ đặc lấy từ đường viền DejaVu Sans, như bảng mẫu đã gửi chủ;
+  - 4 ký tự, gõ chữ hoa hay chữ thường đều được;
+  - bỏ các ký tự dễ nhầm `0 O o 1 l I i`;
+  - bảng gập: loại một chữ cái là loại cả hai dạng ⇒ 23 chữ (a–z trừ i, l, o; mỗi chữ hiện ra dạng hoa hoặc thường) cộng các số 2–9,
+    tức 31 ký hiệu (`CaptchaAlphabet.Symbols`).
+- Ảnh (`CaptchaPainter`): PNG RGBA 200×50 nền trong suốt. Mỗi ký tự một màu đậm, cỡ 40–56 px, độ cao và độ nghiêng lệch nhau, dời vào
+  trong khung nếu chạm mép; thêm 1–2 đường sóng mảnh và 170 chấm màu. Client ghép `"data:image/jpg;base64," + b64` (`T024/Captcha.ts`) và
+  trình duyệt tự nhận PNG.
+  - Bộ ghi PNG tự viết (`PngEncoder`: `ZLibStream` của .NET, CRC-32 tự viết); không `System.Drawing`, không gói NuGet.
+  - Vẽ chỉ bằng phép tính IEEE (hàm sin tự viết, không `Math.Sin`) và nguồn ngẫu nhiên tiêm vào (`ICaptchaRandom`; production dùng
+    `RandomNumberGenerator`) ⇒ cùng nguồn thì cùng điểm ảnh trên mọi máy. Bài golden băm điểm ảnh RGBA, không băm byte PNG (byte nén có
+    thể khác giữa các runtime). Đã chạy cùng golden trên Windows và Linux x86_64.
+  - Phông: đường viền của DejaVu Sans "Version 2.35", trích từ `DejaVuSans.ttf` (sha256
+    `3fdf69cabf06049ea70a00b5919340e2ce1e6d02b0cc3c4b44fb6801bd1e0d22`, bản matplotlib 3.11.2 mang theo) bằng
+    `tools/captcha/extract_glyphs.py` (fontTools 4.69.1; tệp phông khác sha256 bị từ chối). Mỗi đường cong thành 8 đoạn thẳng, điểm làm
+    tròn về đơn vị phông; hình chữ không sửa. Dữ liệu ở `backend/src/Platform.Core/Identity/CaptchaGlyphs.g.cs`.
+  - Giấy phép phông (Bitstream Vera, kèm ghi chú DejaVu và Arev) giữ NGUYÊN VĂN cạnh dữ liệu:
+    `backend/src/Platform.Core/Identity/CaptchaGlyphs.LICENSE-DejaVu.txt`, đúng từng byte tệp `LICENSE_DEJAVU` của bản đó (sha256
+    `d75938dec098f06f0ac3c00853065d94f020be1c3c62ef1dc2975ba15b4d9b0e`). Ta không phát tệp phông nào, và tên dữ liệu không chứa "Bitstream"
+    hay "Vera".
+- Kho `identity.captcha` (V575): khoá chính là SHA-256 của token (token `cp_` + 32 byte ngẫu nhiên); đáp án lưu dạng rõ đã gập chữ
+  thường. Khoảng 31⁴ ≈ 0,92 triệu đáp án: băm cũng dò lại được ngay, nên băm không che gì; dòng sống 4 phút và chỉ dùng một lần.
+  Ràng buộc cột `ck_captcha_answer` và bộ sinh dùng chung MỘT bảng ký hiệu (bài test thử đủ 94 ký tự in được); ảnh chỉ vẽ dạng hoa hay
+  thường của nó.
 - Hạn 240 s (client tự báo hết hạn sau 180 s, CAP `timeCaptchaExpired`); một lần dùng bằng cập nhật có điều kiện (kiểm số dòng = 1); so
-  bằng phép so thời gian hằng; sai đáp án thì captcha VẪN đã bị tiêu.
+  bằng phép so thời gian hằng; sai đáp án thì captcha VẪN đã bị tiêu. `IdentityHousekeeping` xoá dòng 1 giờ sau khi hết hạn.
 - Một loại captcha cho cả đăng nhập lẫn đăng ký: PDK:53 chỉ chạy `start()` một lần mỗi vòng đời node, và đóng popup đăng ký thì client
   chuyển loại về Login (PDK:282). `?register=get-captcha` được nhận và bỏ qua.
 - Không cửa sau: không cờ bỏ captcha, không đáp án cố định, không đường test trong mã production. Bài test đọc đáp án trong DB thử.
