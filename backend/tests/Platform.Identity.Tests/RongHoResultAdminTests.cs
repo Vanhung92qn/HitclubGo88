@@ -178,7 +178,12 @@ public sealed class RongHoResultAdminTests(PostgresFixture fixture)
             Db = db;
             Backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
             var configuration = new ConfigurationBuilder()
-                .AddInMemoryCollection(new Dictionary<string, string?> { ["Identity:RegistrationOpen"] = signUpOpen ? "true" : "false" })
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["Identity:RegistrationOpen"] = signUpOpen ? "true" : "false",
+                    // The game's jackpot switch, as production's compose sets it: the panel's pop is refused while it is off (JackpotPopAdmin).
+                    [$"Jackpot:Games:{GameId}:Enabled"] = "true",
+                })
                 .Build();
             Configuration = configuration;
             Admin = new RongHoResultAdmin(Backoffice, configuration);

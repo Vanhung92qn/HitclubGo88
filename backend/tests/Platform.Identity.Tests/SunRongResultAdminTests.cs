@@ -112,7 +112,12 @@ public sealed class SunRongResultAdminTests(PostgresFixture fixture)
             Db = db;
             Backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
             Configuration = new ConfigurationBuilder()
-                .AddInMemoryCollection(new Dictionary<string, string?> { ["Identity:RegistrationOpen"] = signUpOpen ? "true" : "false" })
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["Identity:RegistrationOpen"] = signUpOpen ? "true" : "false",
+                    // The game's jackpot switch, as production's compose sets it: the panel's pop is refused while it is off (JackpotPopAdmin).
+                    [$"Jackpot:Games:{GameId}:Enabled"] = "true",
+                })
                 .Build();
             Admin = new SunRongResultAdmin(Backoffice, Configuration);
         }

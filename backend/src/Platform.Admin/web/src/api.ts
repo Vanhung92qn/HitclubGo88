@@ -72,6 +72,10 @@ export const STEP_UP_REQUIRED = 'step_up_required'
 /** What a page says when the admin closed the dialog without a code: nothing was done. */
 export const STEP_UP_WORDS = 'Thao tác này cần nhập lại mã TOTP. Chưa nhập mã nên chưa làm gì.'
 
+/** What a page says when a jackpot pop is refused as "disabled" (409): the game's jackpot switch is off, or public sign-up is open —
+ * which of the two, the audit row says (jackpot.pop.refused: jackpot_off / sign_up_open). */
+export const JACKPOT_OFF_WORDS = 'Hũ đang tắt (công tắc hũ của game đang tắt, hoặc đăng ký đang mở).'
+
 type StepUpPrompt = () => Promise<boolean>
 
 let stepUpPrompt: StepUpPrompt | null = null

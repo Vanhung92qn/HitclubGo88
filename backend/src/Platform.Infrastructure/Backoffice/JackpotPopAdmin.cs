@@ -5,6 +5,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Identity;
 
 namespace Platform.Infrastructure.Backoffice;
@@ -17,7 +18,7 @@ public enum JackpotPopAskResult
     /// <summary>No open round, or a pop was already asked/popped for the open round.</summary>
     NotAsked,
 
-    /// <summary>Sign-up is open: the jackpot pop (LAB) is off.</summary>
+    /// <summary>Sign-up is open, or the game's jackpot switch is off (JackpotSwitch): the jackpot pop (LAB) is off.</summary>
     Disabled,
 }
 
@@ -34,7 +35,8 @@ public sealed record JackpotPopAsked(JackpotPopAskResult Result, string? Refused
 /// backoffice_app. It asks a pop of the game's open round through the narrow SECURITY DEFINER function
 /// <c>game.admin_ask_baucua_jackpot</c> (so this role never reads game.baucua_round or writes game.jackpot_pop itself); the
 /// game's next close with no wallet bet decides it and divides the pool to the virtual table's names. Refused while public
-/// sign-up is open. Every ask writes an audit.event row.
+/// sign-up is open, and for a game whose jackpot switch is off (JackpotSwitch, the setting its host reads). Every ask writes an
+/// audit.event row.
 /// </summary>
 public sealed class JackpotPopAdmin(NpgsqlDataSource dataSource, IConfiguration configuration)
 {
@@ -69,6 +71,17 @@ public sealed class JackpotPopAdmin(NpgsqlDataSource dataSource, IConfiguration 
             await BackofficeAudit.WriteAsync(
                 connection, transaction, actorUserId, "jackpot.pop.refused", $"game:{gameId}",
                 $"{{\"gate\":{gate},\"reason\":\"sign_up_open\"}}", ip, cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+            return new JackpotPopAsked(JackpotPopAskResult.Disabled);
+        }
+
+        // The game's own switch, as its host reads it (JackpotSwitch: Jackpot:Games:<gid>:Enabled true AND sign-up closed): a game
+        // whose jackpot does not run has no close to decide an ask, which would stand for ever. Refused before its ask function.
+        if (!JackpotSwitch.Read(configuration, gameId).On)
+        {
+            await BackofficeAudit.WriteAsync(
+                connection, transaction, actorUserId, "jackpot.pop.refused", $"game:{gameId}",
+                $"{{\"gate\":{gate},\"reason\":\"jackpot_off\"}}", ip, cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
             return new JackpotPopAsked(JackpotPopAskResult.Disabled);
         }

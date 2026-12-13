@@ -1090,7 +1090,7 @@ export default function SunRong({ onExpired }: { onExpired: () => void }): React
     setBusy(false)
     if (!r.ok) {
       if (r.status === 401) onExpired()
-      else if (r.error === 'disabled') toast('err', 'Chỉ nổ được khi đăng ký đóng.')
+      else if (r.error === 'disabled') toast('err', api.JACKPOT_OFF_WORDS)
       else if (r.error === 'forbidden') toast('err', 'Cần quyền Super Admin.')
       else toast('err', 'Không hẹn nổ được.')
       return

@@ -79,6 +79,10 @@ Game mới (Aviator…) cắm vào lõi này: nó đã ở `main`.
   cả tiền ván theo bảng trả của game.
 - Công cụ: worker `jackpot-pop <gid> --gate <cửa> --by <tên> [--note …]` và `jackpot-status <gid>` (`VAN-HANH.md` §20); nút nổ
   trên trang admin của game (`JackpotPopAdmin`).
+- Nút admin từ chối (409 `disabled`, nhật ký `jackpot.pop.refused`, không ghi lệnh) theo thứ tự: đăng ký mở (`sign_up_open`), rồi
+  công tắc hũ của game tắt (`jackpot_off`) — công tắc đọc đúng như host của game đọc (`JackpotSwitch`: khoá
+  `Jackpot:Games:<gid>:Enabled` = true VÀ đăng ký đóng; thiếu khoá = tắt). Game có hũ tắt không có lần khoá nào quyết lệnh, nên
+  lệnh sẽ đứng mãi. Keno 415 có nút và phép kiểm riêng (`KenoResultAdmin`).
 
 ## 5. Chia thưởng
 

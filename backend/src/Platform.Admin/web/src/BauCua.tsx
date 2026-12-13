@@ -119,7 +119,7 @@ export default function BauCua({ onExpired }: { onExpired: () => void }): ReactN
       ? `Đã hẹn nổ hũ cửa ${ANIMALS[popGate].name} — ván đang chạy sẽ nổ khi chốt (nếu không có cược ví).`
       : 'Chưa nổ được (chưa có ván đang chạy / đã hẹn rồi).')
     else if (r.status === 401) onExpired()
-    else if (r.error === 'disabled') toast('err', 'Chỉ nổ được khi đăng ký đóng.')
+    else if (r.error === 'disabled') toast('err', api.JACKPOT_OFF_WORDS)
     else toast('err', 'Không nổ được hũ.')
   }
 

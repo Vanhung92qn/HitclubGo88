@@ -3,6 +3,46 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Pha 3 đợt 1, J: nút nổ hũ admin kiểm công tắc hũ của game cho MỌI gid (nhánh `portal/mini-genb`)
+
+- **Việc** (Q4 của plan C4, lead gốc đổi 14/12): commit riêng TRƯỚC C4a. `JackpotPopAdmin.AskAsync` từ chối khi công tắc hũ của game tắt,
+  đọc đúng như host của game đọc (`JackpotSwitch.Read(configuration, gameId).On`: khoá `Jackpot:Games:<gid>:Enabled` = true VÀ đăng ký
+  đóng; thiếu khoá = tắt). Trước đây chỉ kiểm đăng ký mở: game có hũ tắt vẫn nhận lệnh, mà không lần khoá nào quyết lệnh đó ⇒ đứng mãi.
+  - Thứ tự: đăng ký mở ⇒ `sign_up_open` như cũ; rồi công tắc ⇒ `jackpot_off`. Cả hai: `Disabled` (409 `disabled`), nhật ký
+    `jackpot.pop.refused`, không gọi hàm hỏi nổ, 0 dòng `jackpot_pop`.
+  - Gid không có khoá (Tài Xỉu 100 trước C4a, gid lạ) dừng ở công tắc, không bao giờ tới nhánh mặc định (`admin_ask_baucua_jackpot`).
+    Nhánh 100 của C4a sẽ đi qua đúng cơ chế này.
+  - Đã chứng minh từng host THẬT đọc `JackpotSwitch` (dẫn `file:dòng`, gửi lead trước khi viết): 16, 12, 14, 427, 501, 506, 507, 508.
+    Keno 415 có nút và phép kiểm riêng (`KenoResultAdmin`), không đổi.
+- **Tệp chính:** `JackpotPopAdmin.cs`; `JackpotPopAdminSwitchTests.cs` (mới); harness của `QilinResultAdminTests`, `RongHoResultAdminTests`,
+  `SunRongResultAdminTests`; `api.ts` + 7 trang có nút nổ (`Aviator`, `BauCua`, `Qilin`, `RongHo`, `Roulette`, `SunRong`, `XocDia`);
+  `THIET-KE-HU.md` §4 (nút admin từ chối theo thứ tự nào); `THUAT-NGU.md` một dòng.
+- **Nghiệp vụ:** nút nổ hũ admin của game có hũ tắt giờ bị từ chối. Production không đổi gì thấy được: compose bật đủ 8 gid (bài đối chiếu
+  bên dưới). **Image admin phải dựng lại** (chữ trang đổi).
+- **Harness 3 bài cũ đổi — lý do: hành vi đổi.** Qilin / Rồng Hổ / Sun Rồng hỏi nổ qua `JackpotPopAdmin` với cấu hình chỉ có
+  `Identity:RegistrationOpen`; giờ thiếu khoá công tắc là tắt ⇒ thêm `Jackpot:Games:<gid>:Enabled = true` vào cấu hình harness. Không đổi
+  khẳng định nào.
+- **Chữ UI** (lead duyệt): "Hũ đang tắt (công tắc hũ của game đang tắt, hoặc đăng ký đang mở)." — hằng chung `api.JACKPOT_OFF_WORDS`,
+  thay chữ cũ "Chỉ nổ được khi đăng ký đóng." ở cả 7 trang (còn 0 chỗ chữ cũ). Kiểm kiểu bằng `tsc --noEmit` trên bản chép của `web/`
+  trong scratchpad: exit 0; viết sai tên hằng ở một trang ⇒ exit 2 (TS2551).
+- **Bài mới** (`JackpotPopAdminSwitchTests`, PG thật, vai `backoffice_app`, mỗi game một ván đang nhận cược dựng bằng chủ DB):
+  - mỗi gid trong 8: tắt (không khoá, rồi `false`) ⇒ `Disabled` ×2, 2 nhật ký `jackpot_off`, 0 nhật ký hỏi, 0 `jackpot_pop`; bật ⇒ `Asked`,
+    1 dòng lệnh;
+  - gid 100 và 999 không khoá ⇒ `Disabled` + `jackpot_off`, 0 `jackpot_pop`;
+  - đăng ký mở, công tắc bật ⇒ `Disabled` với lý do `sign_up_open`;
+  - đối chiếu `deploy/compose.yml` THẬT: chỉ đọc khối `environment: &app-env` (dừng ở dòng thụt lại 2 dấu cách), đòi đăng ký `false` và đủ
+    8 gid `true`, danh sách `JackpotSwitch.On` = 12, 14, 16, 415, 427, 501, 506, 507, 508; khối service `admin:` có `<<: *app-env`, có dòng
+    `Admin__TotpKey` (chứng minh đã đọc đúng khối) và KHÔNG ghi đè khoá `Jackpot__*` / `Identity__RegistrationOpen` nào; mở ván cả 8 game,
+    hỏi nổ với cấu hình đó ⇒ đều `Asked`.
+- **Kiểm** (PG của làn; build `--no-incremental` 0/0; lượt xanh cuối trên cây sạch tại commit này): `JackpotPopAdminSwitchTests` 12/12;
+  cùng `Qilin`/`RongHo`/`SunRong`/`KenoResultAdminTests`; Architecture.
+- **Đột biến** (mỗi phép áp riêng, khôi phục bằng ghi tệp mới; lượt xanh sau cùng build `--no-incremental`):
+  - bỏ kiểm công tắc ⇒ đỏ 10/12: 8 bài tắt (`Asked` thay `Disabled`), gid 100/999 lọt xuống nhánh mặc định (`NotAsked`);
+  - đọc công tắc của game khác (16) ⇒ đỏ 7/12 (bật mà vẫn `Disabled`);
+  - bỏ kiểm đăng ký mở ⇒ đỏ bài đăng ký mở (lý do thành `jackpot_off`);
+  - service `admin:` ghi đè `Jackpot__Games__16__Enabled: "false"` ⇒ đỏ bài compose (`DoesNotContain`);
+  - anchor đổi 507 thành `"false"` ⇒ đỏ bài compose.
+
 ## 2026-12-14 — Cổng Hitclub + Go88: deploy lại hai cổng sau đợt Sunwin C3 + T (dây Tài Xỉu đời B, V576) (nhánh `portal/hitgo-stack`)
 
 - **Việc:** lead cổng deploy lại hai cổng từ main sạch `7ec25048`, sau khi lead đã deploy Sunwin (C3 + T).
@@ -80,6 +120,7 @@ Mục mới nhất ở trên cùng.
   - cân cửa hoàn từ cược ĐẦU của bên nặng (`RoundRules.Resolve`) ⇒ đỏ: refund rơi vào cược Tài đầu thay vì cược sau;
   - phế ghi vào HouseCapital (31) thay HouseRake (30) ⇒ đỏ: tập bút toán có `31:-:800`;
   - khoá ván Sunwin cộng 1 vào dòng hũ 100 (hình của "tắt mà vẫn góp") ⇒ đỏ: dòng hũ đổi `amount` và `last_round_id`.
+  - T, lead cổng: `PayOutAsync` ghi huỷ bằng `TransactionKind.Settle` thay `VoidRefund` ⇒ bài huỷ đỏ (Expected `"22:2:1"`). Ghi ở commit J.
 
 ## 2026-12-14 — Pha 3 đợt 1, C3: Tài Xỉu đời B bước 4a — dây theo phương ngữ, `cmd` dạng chuỗi, V576 dòng quỹ hũ ảo (nhánh `portal/mini-genb`)
 
