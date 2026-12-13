@@ -1,4 +1,5 @@
 using Games.SamLoc.FoursOnly;
+using Games.SamLoc.PairStraights;
 using static Games.SamLoc.Tests.TestCards;
 
 namespace Games.SamLoc.Tests;
@@ -11,9 +12,11 @@ namespace Games.SamLoc.Tests;
 public sealed class SamLocShapeTests
 {
     // FoursOnly: 13 singles, pairs, threes and fours; two fours of a kind of 12 low ranks; straights of 3 to 10 cards from
-    // the ace read low to the ace, 12 + 11 + … + 5 = 68.
+    // the ace read low to the ace, 12 + 11 + … + 5 = 68. PairStraights: the same less the two fours of a kind, and three pairs
+    // in a row from 3 to K (11) and four from 3 to Q (10): 52 + 68 + 21 = 141.
     [Theory]
     [InlineData("FoursOnly", 132)]
+    [InlineData("PairStraights", 141)]
     public void Every_play_of_one_shape_gets_the_same_answers_from_the_rules(string variant, int shapesPlayed)
     {
         var rules = RulesOf(variant);
@@ -56,6 +59,7 @@ public sealed class SamLocShapeTests
 
     [Theory]
     [InlineData("FoursOnly")]
+    [InlineData("PairStraights")]
     public void A_faster_answer_to_whether_a_hand_beats_a_play_is_what_asking_of_every_part_of_the_hand_answers(string variant)
     {
         var rules = RulesOf(variant);
@@ -64,8 +68,9 @@ public sealed class SamLocShapeTests
         var (yes, no) = (0, 0);
         for (var round = 0; round < 3_000; round++)
         {
-            // Hands of every size a seat answers with, of none of the table's cards: a third of them hold a four of a kind, a third
-            // the other suits of the table's own ranks — as many of a rank as the table, which beat nothing.
+            // Hands of every size a seat answers with, of none of the table's cards: a quarter of them hold a four of a kind, a
+            // quarter the other suits of the table's own ranks — as many of a rank as the table, which beat nothing —, a quarter
+            // pairs in a row.
             var table = tables[random.NextBelow(tables.Length)];
             var hand = RandomHand(random, 1 + random.NextBelow(Deal.HandSize), table.Cards);
             var answer = rules.HasPlayOn(hand, table);
@@ -73,15 +78,28 @@ public sealed class SamLocShapeTests
             (yes, no) = answer ? (yes + 1, no) : (yes, no + 1);
         }
 
-        foreach (var (hand, table) in new[] { ("3s 3c 3d 3h 9s", "2s"), ("3s 3c 3d 3h 9s 9c 9d 9h", "2s 2c"), ("4s 5c 6d 7h", "3s 4c 5d"), ("As 2c 3d", "3s 4c 5d"), ("5d 5h 9s", "5s 5c") })
+        var cases = new[]
         {
-            Assert.Equal(rules.HasPlayOnBySubsets(Cards(hand), Combo(table)), rules.HasPlayOn(Cards(hand), Combo(table)));
+            ("3s 3c 3d 3h 9s", "2s"), ("3s 3c 3d 3h 9s 9c 9d 9h", "2s 2c"), ("4s 5c 6d 7h", "3s 4c 5d"), ("As 2c 3d", "3s 4c 5d"), ("5d 5h 9s", "5s 5c"),
+            ("Qs Qc Ks Kc As Ac 2s 2c", "Jd Jh Qd Qh Kd Kh"), ("10s 10c Js Jc Qs Qc Ks Kc", "10d 10h Jd Jh Qd Qh"), ("Ks Kc As Ac 2s 2c", "3d 3h 4d 4h 5d 5h"),
+            ("Ks Kc As Ac 2s 2c 7d", "Qd Qh Kd Kh Ad Ah"), ("9s 9c 10s 10c Js Jc Qs Qc", "10d 10h Jd Jh Qd Qh"), ("9s 9c 9d 9h", "Qd Qh Kd Kh Ad Ah"),
+        };
+        foreach (var (hand, table) in cases)
+        {
+            if (rules.Classify(Cards(table)) is { } onTable)
+            {
+                Assert.Equal(rules.HasPlayOnBySubsets(Cards(hand), onTable), rules.HasPlayOn(Cards(hand), onTable));
+            }
         }
 
         Assert.True(yes > 300 && no > 300, $"{yes} hands beat the table and {no} did not.");
     }
 
-    private static readonly Dictionary<string, SamLocRules> ByName = new(StringComparer.Ordinal) { ["FoursOnly"] = FoursOnlyRules.Rules };
+    private static readonly Dictionary<string, SamLocRules> ByName = new(StringComparer.Ordinal)
+    {
+        ["FoursOnly"] = FoursOnlyRules.Rules,
+        ["PairStraights"] = PairStraightsRules.Rules,
+    };
 
     private static SamLocRules RulesOf(string variant) => ByName[variant];
 
@@ -166,7 +184,7 @@ public sealed class SamLocShapeTests
     private static CardSet RandomHand(SeededShuffleSource random, int count, CardSet table)
     {
         var hand = CardSet.Empty;
-        var start = random.NextBelow(3);
+        var start = random.NextBelow(4);
         var rank = Card.LowestRank + random.NextBelow(Card.RankCount);
         var four = Of(rank, 0).Union(Of(rank, 1)).Union(Of(rank, 2)).Union(Of(rank, 3));
         if (start == 0 && count >= Card.SuitCount && !four.Overlaps(table))
@@ -178,6 +196,14 @@ public sealed class SamLocShapeTests
             foreach (var card in CardSet.FullDeck.Except(table).Where(card => table.CountOfRank(card.Rank) > 0).Take(count))
             {
                 hand = hand.Union(CardSet.Of(card));
+            }
+        }
+        else if (start == 2)
+        {
+            // Pairs in a row from a random rank, as many as fit, the suits the table left.
+            for (var next = Card.LowestRank + random.NextBelow(Card.RankCount - 2); next <= Card.TwoRank && hand.Count + 2 <= count; next++)
+            {
+                hand = hand.Union(CardSet.Of([.. CardSet.AllOfRank(next).Except(table).Take(2)]));
             }
         }
 

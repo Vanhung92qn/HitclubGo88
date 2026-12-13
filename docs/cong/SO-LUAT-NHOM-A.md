@@ -926,7 +926,7 @@ Nguồn:
 | Báo 1 | "Khi người chơi còn 1 lá bài trên tay sẽ "Báo 1", những người còn lại không ra lá bài lớn nhất mình có để chặn người "Báo 1" về, sẽ bị phạt, đền tiền cho những người chơi khác." Không ghi số. Client có dấu `DEN` = 3 (`Constant.ts:186`) | S7: chỉ người giữ cửa (ghế liền trước), hai trường hợp, trả người về 15 × số người thua; ảnh Sunwin: "bị bắt đền 15 lá" | Như Sunwin S7 [CHỦ 2026-12-13] (§12.5) |
 | Hàng chặt hàng, chặt chồng | Ảnh không ghi. Client có khung hoàn tiền `rfu` ở lượt đánh và cuối ván (`Controller.ts:625-628`, `:967-970`) | S8: tứ quý đè tứ quý không có tiền | Như Đếm Lá: giá chặt = giá thối, "A không hoàn", không `rfu` [CHỦ 2026-12-13] (§12.5) |
 | Phế | Client không ghi. Bắt gói cũ: 2%, chỉ thu bên thắng, làm tròn xuống, khớp 4/4 mẫu (§6.2 của tệp đó) [ĐO] | S13: 2% | KHỚP |
-| Mức giữ | Bắt gói cũ: `guaranteed_gold` = 45 × cược ở bàn 2 ghế (§6.5 của tệp đó) [ĐO] | 45 lá ở 2 người | KHỚP ở bàn 2. Bản mới thêm tứ quý và đôi thông thì phải chứng minh lại |
+| Mức giữ | Bắt gói cũ: `guaranteed_gold` = 45 × cược ở bàn 2 ghế (§6.5 của tệp đó) [ĐO] | 45 lá ở 2 người | KHỚP ở bàn 2 với Sunwin. Bản mới: 55 / 70 / 85 / 100 lá cho 2–5 người, vì heo và tứ quý tính 10 lá (§12.6); khác số đo cũ ở bàn 2 (nợ nối dây §7) |
 
 ### 12.3 Việc phải làm
 
@@ -1017,6 +1017,111 @@ vì mức 15 của cóng không phải số lá.
 
 Ví dụ chặt chồng (A8), bàn 1.000: A đánh 2♥, B chặt bằng tứ quý, C chặt B bằng bốn đôi thông. A trả C 10.000 (heo), B trả C 10.000
 (tứ quý); B không nhận gì từ A.
+
+### 12.6 Bước 2c — luật bản `PairStraights` [MÃ]
+
+Xong phần luật, tiền, mức giữ 2026-12-13. Não bot cho bản này làm tiếp trong 2c. Nối dây (gid, mã lỗi, `CardReplays`) ở §7. Luật Sunwin
+không đổi: hai golden giữ nguyên băm (luật `3e52b0fa…`, bot `debad679…`).
+
+Mã (`backend/src/Games.SamLoc/`):
+- `Combination.cs`: thêm `CombinationKind.ThreePairStraight = 7` và `FourPairStraight = 8` (thêm vào cuối, số cũ giữ nguyên). Hàm dựng
+  `Combination.PairStraight`: 6 hoặc 8 lá, hai lá mỗi bậc, các bậc liền nhau từ 3 tới 2, không vòng.
+- `SamLocRules.cs`: `RefusalOn(play, onTable)` (ảo, mặc định `DoesNotBeat`) để một bản đặt tên cho nước không đè được. `HasRankAbove` và
+  `HasStraightAbove` chuyển từ `FoursOnlyRules` lên lớp gốc, thân không đổi.
+- `Round.cs`: `CheckPlay(rules, onTable, cards)`, hàm thuần mà `Check` gọi sau khi kiểm lượt và lá trên tay. Thêm ba `MoveRefusal` (bảng dưới).
+- `PairStraights/PairStraightsRules.cs` (mới): bảng nước, bảng giá, mức giữ.
+
+Luật đánh, theo client (`getRecommendCards`, `T669/SamLocRemakeRecommendCardsHelper.ts:6-62`; các hàm nó gọi ở
+`T669/SamLocRemakeGetCardsHeigherHelper.ts`):
+
+| Trên bàn | Đè được bằng | Chặt? | Giá chặt (lá) |
+|---|---|---|---|
+| Lá lẻ, đôi, sám | Cùng loại, bậc cao hơn | Không | — |
+| Lá 2 lẻ | Chỉ tứ quý (`:39-42`) | Có | 10 |
+| Đôi 2, sám 2 | Không gì | — | — |
+| Sảnh | Sảnh cùng độ dài, lá thấp cao hơn | Không | — |
+| Tứ quý | Tứ quý lớn hơn, bốn đôi thông BẤT KỲ (`:57-62`, lỗi `{n: 3, s: 1}`) | Có | 10 |
+| Ba đôi thông | Ba đôi thông lớn hơn không có đôi 2 trên cùng (`GetCardsHeigherHelper.ts:169`), tứ quý bất kỳ, bốn đôi thông trừ hai loại 17, 18 | Có | 0 |
+| Bốn đôi thông | Bốn đôi thông lớn hơn | Có | 0 |
+
+Mọi bộ mở vòng được, kể cả đôi thông có 2 (A10). Hai tứ quý không phải một bộ. Chặt giá 0 vẫn nối chuỗi: người chặt cuối nhận tiền của cả
+chuỗi trước nó (A8, "A không hoàn").
+
+Nước client không cho gửi, luật từ chối có tên:
+
+| `MoveRefusal` | Nước | Vì sao client không gửi |
+|---|---|---|
+| `ThreePairStraightWithTwos = 16` | K-K-A-A-2-2 trên ba đôi thông thấp hơn | Nút Đánh chỉ gửi 6 lá khi `getRecommendCards` trả lại đủ 6 (`T670/SamLocRemakeController.ts:1149-1151`); `getHigherThreePairs` bỏ đôi 2 trên cùng (`GetCardsHeigherHelper.ts:169`) |
+| `FourPairStraightWithTwosOnLowerThreePairs = 17` | Q-Q-K-K-A-A-2-2 trên ba đôi thông có đôi thấp nhất dưới Q | Trên ba đôi thông, client tìm ba đôi thông lớn hơn trước, bốn đôi thông chỉ khi không có (`RecommendCardsHelper.ts:23-30`). Tập 8 lá này trả về Q-Q-K-K-A-A, nên đôi 2 tối; lá tối không chọn được (`T604/GameCardSprite.ts:413`) |
+| `FourPairStraightFromTheTablesLowestPair = 18` | Bốn đôi thông có đôi thấp nhất p < Q, trên ba đôi thông cùng đôi thấp nhất p | Tập 8 lá trả về ba đôi thông từ p + 1 (`GetCardsHeigherHelper.ts:161-187`), nên đôi p tối |
+
+Phát hiện và quyết định (17, 18):
+- Máy đối chứng (dưới) tìm 118 nước luật nhận mà client không cho gửi (R \ B), đều là bốn đôi thông trên ba đôi thông: 113 ca loại 17,
+  5 ca loại 18.
+- Ba cách: A thêm hai lời từ chối có tên, luật vẫn chỉ hỏi (nước, bàn); B chép cách client làm sáng lá sang C#, luật phụ thuộc phần còn lại
+  của tay; C luật nhận, vá client đời B cho sáng đủ, bot tránh các nước này tới khi bản vá phát hành.
+- **Lead cổng chọn A, 2026-12-13. Chủ có thể đổi sang C.**
+- Client vẫn gửi được hai nước này, nhưng chỉ từ một tay thắng trắng lúc chia, nên không tay nào như vậy tới bàn [ĐO, bảng B \ R dưới]:
+  - 18: đôi p chỉ sáng khi tay có bốn đôi thông từ p − 1, và đôi p + 3 sáng nhờ ba đôi thông từ p + 1. Tay phải là năm đôi liền từ p − 1:
+    ăn trắng Năm Đôi. Không thể có tứ quý p, vì bàn giữ hai lá p.
+  - 17: đôi 2 chỉ sáng khi tay có tứ quý 2: ăn trắng Tứ Quý 2.
+
+Tiền (§12.5), bàn × số lá:
+- Thắng thường: mỗi lá còn 1; mỗi heo 10 thay lá đó (`CardsPerHeldTwo` = 9 cộng thêm); mỗi tứ quý 10 thay bốn lá (`CardsPerHeldFour` = 6).
+- Cóng: 15, cộng 10 mỗi heo và 10 mỗi tứ quý.
+- Chặt: heo 10, tứ quý 10, đôi thông 0. Chặt chồng trả người chặt cuối (`ChainedChopPayee.LastChopper`). Ghế chặt lại người vừa chặt mình và
+  kết chuỗi thì không nợ chính mình (không ra dòng).
+- Về bằng 2: 15 mỗi ghế khác. Giữ cửa: 15 × số người thua. Báo Sâm: 20. Ăn trắng: 20. Phế 2%.
+
+Mức giữ 55 / 70 / 85 / 100 lá cho 2–5 người (`PairStraightsRules.MaximumBillInCards`):
+- Một tay có nhiều nhất 3 heo và 1 tứ quý, hoặc 1 heo và 2 tứ quý, tính cả lá đã bị chặt. 4 heo là ăn trắng; 2 heo và 2 tứ quý là Năm Đôi
+  (tứ quý tính hai đôi); 3 heo và 2 tứ quý là 11 lá. Heo và tứ quý đều 10 lá, giữ hay bị chặt, nên tối đa 3 × 10 + 10 = 40.
+- Cóng: 15 + 40 = 55. Người thua đã đánh: tối đa 43 (9 lá còn có 2 heo và tứ quý, heo thứ ba bị chặt: 9 + 18 + 6 + 10).
+- Giữ cửa: 15 (n − 1) + 40. Về bằng 2: 15 (n − 1) + 30 (lá về là heo, nên còn tối đa 2 heo bị chặt và tứ quý). Báo Sâm bị chặn: 20 (n − 1).
+  Ghế khác: chỉ tiền bị chặt, tối đa 40.
+- Lớn nhất: 55 ở 2 người (cóng hoặc giữ cửa), 15 (n − 1) + 40 từ 3 người (giữ cửa).
+- `MaximumLossTests`: mọi đường nợ với 2–5 người, có cả chuỗi chặt; ván thật 2 người cóng mất 55; ván thật 5 người giữ cửa mất 100.
+
+Đối chứng client [ĐO] (`tools/sam-diff/go88-recommend.mjs`, kho đóng băng `TestData/go88-recommend.txt`, test
+`PairStraightsClientCorpusTests`):
+- Máy chạy NGUYÊN mã client trong ngữ cảnh rỗng: 5 module helper của `samlocremake`, thân `checkRecommend` (`Controller.ts:734-749`) và
+  `onBtnDanhBai` (`:1145-1168`), `decodeCard`. Tay hiện từ yếu tới mạnh: client không sắp tay, nó hiện thứ tự server gửi (nợ nối dây §7).
+- Ba tập cho mỗi (bàn, tay): G client gợi ý; B nút Đánh gửi (mọi cách chọn trong các lá sáng); R luật nhận (`Round.CheckPlay` trên mọi
+  tập con của tay).
+- Kho: 8.000 bàn ngẫu nhiên đủ mọi loại, 17 bàn dựng (tay thắng trắng, loại 17 và 18), 1.200 tay mở vòng.
+- Hitclub `check` cho đúng từng dòng (body sha256 `a1eb38f926c17bca`).
+- Kết quả:
+  - G ⊆ R: 0 lệch (11.291 nước gợi ý).
+  - R ⊆ B: 0 lệch.
+  - Mở vòng R = B: 0 lệch (43.983 nước).
+  - Lời từ chối có tên đếm được: 16 = 574, 17 = 167, 18 = 13.
+  - B \ R: đúng ba loại có tên:
+
+    | Loại | Ca | Tới bàn được? |
+    |---|---|---|
+    | Một lá trên heo lẻ: client làm sáng các tứ quý, nút Đánh không kiểm một lá trên một lá (`Controller.ts:1162-1164`) | 1.104 | Có. Server từ chối `DoesNotBeat` |
+    | 18 từ tay năm đôi liền | 8 (bàn dựng) | Không: ăn trắng Năm Đôi |
+    | 17 từ tay có tứ quý 2 | 54 (bàn dựng) | Không: ăn trắng Tứ Quý 2 |
+
+Đột biến, đều ĐỎ (khôi phục bằng ghi tệp mới, build `--no-incremental`):
+
+| Mã | Đột biến | Chốt bắt |
+|---|---|---|
+| P1 | Heo của người thua đã đánh: 11 lá thay 10 | `PairStraightsTests` A6; `MaximumLossTests` (2–5 người) |
+| P2 | Bỏ dòng thối tứ quý | A7, A24; `MaximumLossTests`, cả ván thật 2 người mất 55 |
+| P3 | Heo của người cóng: 9 lá thay 10 | A24; `MaximumLossTests`, cả ván thật 2 người |
+| P4 | Tứ quý bị chặt giá 0 | A8, ván chặt lại người vừa chặt mình, bảng giá chặt; `MaximumLossTests`, cả ván thật 5 người mất 100 |
+| P5 | Chặt chồng trả từng người chặt (`EachChopper`) | A8; ván chặt lại người vừa chặt mình |
+| P6 | Bốn đôi thông hết chặt tứ quý | `What_beats_what`; A8; ván chặt lại; đối chứng client |
+| P7 | Đôi thông có 2 không còn là bộ | 11 bài: hình bộ, `What_beats_what`, ca biên 17, cả hai bài đối chứng client |
+| P8 | Mức giữ thấp hơn 1 lá | `MaximumLossTests` 10 bài, cả hai ván thật |
+| P9 | Quyết toán dùng bảng giá `FoursOnly` | A6, A7, A24; `MaximumLossTests` |
+| P10 | `PayeesOf` trả từng người chặt (nhánh `LastChopper` của quyết toán) | A8; ván chặt lại người vừa chặt mình |
+| P11 | Dòng thối tứ quý ra cả khi giá 0 | `FoursOnlyGoldenTests` (Sunwin giá 0) |
+| P12 | Chặt giá 0 vẫn ra dòng | `Pairs_in_a_row_chopped_cost_nothing_and_make_no_line` |
+| P13 | Ghế nợ chính mình tiền chặt | `A_seat_that_chops_back_the_seat_that_chopped_it_owes_its_own_chop_to_nobody` |
+| P17 | Bỏ lời từ chối 17 | 2 ca biên 17; đối chứng client (R \ B khác 0) |
+| P18 | Bỏ lời từ chối 18 | 3 ca biên 18; ván dựng 18; đối chứng client |
 
 ## 13. Mậu Binh (gid 4) — KHÁC: cần một bản mới
 

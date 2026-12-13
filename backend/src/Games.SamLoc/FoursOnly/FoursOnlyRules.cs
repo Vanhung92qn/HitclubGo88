@@ -167,39 +167,4 @@ public sealed class FoursOnlyRules : SamLocRules
             _ => false,
         };
     }
-
-    private static bool HasRankAbove(CardSet cards, int rank, int count)
-    {
-        for (var higher = rank + 1; higher <= Card.TwoRank; higher++)
-        {
-            if (cards.CountOfRank(higher) >= count)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    // A straight of the same length starting at a higher value. Values as a straight reads them: the two is 2, right after
-    // the ace read low (1), and the ace is 14 above the king; a straight above a value of 1 or more starts at 2 at the
-    // lowest, so it never holds the ace read low.
-    private static bool HasStraightAbove(CardSet cards, int lowValue, int length)
-    {
-        for (var start = Math.Max(lowValue + 1, Combination.TwoValue); start + length - 1 <= Card.AceRank; start++)
-        {
-            var whole = true;
-            for (var value = start; value < start + length && whole; value++)
-            {
-                whole = cards.CountOfRank(value == Combination.TwoValue ? Card.TwoRank : value) > 0;
-            }
-
-            if (whole)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
 }

@@ -49,6 +49,34 @@ public enum MoveRefusal
 
     /// <summary>A declaration when another seat has declared already: one seat declares at most.</summary>
     SamTaken = 15,
+
+    /// <summary>
+    /// Three pairs in a row whose top pair is twos (K-K-A-A-2-2) played on lower three pairs in a row, under PairStraights: the
+    /// gen-B client never sends it — its PLAY button sends six cards on a table only when getRecommendCards gives all six back
+    /// (SamLocRemakeController.ts:1149-1151), and getHigherThreePairs passes over a top pair of twos
+    /// (SamLocRemakeGetCardsHeigherHelper.ts:169) —, so no seat may (lead cổng, 2026-12-13). It leads, and four pairs in a row
+    /// with twos beat as any other (getHigherFourPairs, :192-219).
+    /// </summary>
+    ThreePairStraightWithTwos = 16,
+
+    /// <summary>
+    /// Four pairs in a row with twos on top (Q-Q-K-K-A-A-2-2) played on three pairs in a row below Q-Q-K-K-A-A, under
+    /// PairStraights: on three pairs in a row the gen-B client suggests the higher three pairs inside four pairs before the four
+    /// pairs themselves (SamLocRemakeRecommendCardsHelper.ts:23-30), here Q-Q-K-K-A-A — K-K-A-A-2-2 has twos on top
+    /// (SamLocRemakeGetCardsHeigherHelper.ts:169) —, so the twos stay dark and a dark card is never picked (GameCardSprite.ts:413).
+    /// Only the four twos would light them, and they win at the deal: no player can send it; no seat may (lead cổng, 2026-12-13,
+    /// option A).
+    /// </summary>
+    FourPairStraightWithTwosOnLowerThreePairs = 17,
+
+    /// <summary>
+    /// Four pairs in a row below Q-Q-K-K-A-A-2-2 played on three pairs in a row from the same lowest pair, under PairStraights:
+    /// the client suggests the three pairs from the next rank up inside them (SamLocRemakeGetCardsHeigherHelper.ts:168-187), so
+    /// the lowest pair stays dark unless four pairs from the rank below light it, and with the three pairs above lighting the rest
+    /// that is a hand of five pairs in a row, which wins at the deal. Refused whatever the rest of the hand, so that the rules ask
+    /// of the play and the table alone (lead cổng, 2026-12-13, option A).
+    /// </summary>
+    FourPairStraightFromTheTablesLowestPair = 18,
 }
 
 /// <summary>Where a round is.</summary>
@@ -541,17 +569,26 @@ public static class Round
             return MoveRefusal.CardNotHeld;
         }
 
-        if (state.Rules.Classify(move.Cards) is not { } play)
+        return CheckPlay(state.Rules, state.OnTable, move.Cards);
+    }
+
+    /// <summary>
+    /// Why <paramref name="cards"/> may not be played on <paramref name="onTable"/> — null: to lead — under <paramref name="rules"/>,
+    /// or null when they may: what <see cref="Check"/> asks of the rules alone, once the seat may act and holds the cards.
+    /// </summary>
+    internal static MoveRefusal? CheckPlay(SamLocRules rules, Combination? onTable, CardSet cards)
+    {
+        if (rules.Classify(cards) is not { } play)
         {
             return MoveRefusal.NotACombination;
         }
 
-        if (state.OnTable is not { } onTable)
+        if (onTable is null)
         {
-            return state.Rules.CanLead(play) ? null : MoveRefusal.CannotLead;
+            return rules.CanLead(play) ? null : MoveRefusal.CannotLead;
         }
 
-        return state.Rules.Beats(play, onTable) ? null : MoveRefusal.DoesNotBeat;
+        return rules.Beats(play, onTable) ? null : rules.RefusalOn(play, onTable);
     }
 
     /// <summary>Makes the move, or refuses it and changes nothing.</summary>

@@ -57,6 +57,12 @@ public abstract class SamLocRules
     public abstract bool Beats(Combination play, Combination onTable);
 
     /// <summary>
+    /// Why <paramref name="play"/>, which does not <see cref="Beats"/> <paramref name="onTable"/>, is refused:
+    /// <see cref="MoveRefusal.DoesNotBeat"/>, or a reason of the variant's own that names what its client never sends.
+    /// </summary>
+    internal virtual MoveRefusal RefusalOn(Combination play, Combination onTable) => MoveRefusal.DoesNotBeat;
+
+    /// <summary>
     /// Whether playing <paramref name="play"/> on <paramref name="onTable"/> is a chop: the seat that played
     /// <paramref name="onTable"/> then owes the chopper <see cref="ChopPriceInCards"/> of it. Only a play that
     /// <see cref="Beats"/> it, and never in a round where a seat declared Sâm (<see cref="Round"/>).
@@ -105,6 +111,44 @@ public abstract class SamLocRules
 
     /// <summary>What the server holds of each seat at the deal (<see cref="SamLocPrices.MaximumLoss"/>).</summary>
     public long MaximumLoss(long stake, int players) => Prices.MaximumLoss(stake, players);
+
+    /// <summary>Whether <paramref name="cards"/> hold <paramref name="count"/> cards of one rank above <paramref name="rank"/>.</summary>
+    private protected static bool HasRankAbove(CardSet cards, int rank, int count)
+    {
+        for (var higher = rank + 1; higher <= Card.TwoRank; higher++)
+        {
+            if (cards.CountOfRank(higher) >= count)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="cards"/> hold a straight of <paramref name="length"/> cards starting at a value above
+    /// <paramref name="lowValue"/>. Values as a straight reads them: the two is 2, right after the ace read low (1), and the ace
+    /// is 14 above the king; a straight above a value of 1 or more starts at 2 at the lowest, so it never holds the ace read low.
+    /// </summary>
+    private protected static bool HasStraightAbove(CardSet cards, int lowValue, int length)
+    {
+        for (var start = Math.Max(lowValue + 1, Combination.TwoValue); start + length - 1 <= Card.AceRank; start++)
+        {
+            var whole = true;
+            for (var value = start; value < start + length && whole; value++)
+            {
+                whole = cards.CountOfRank(value == Combination.TwoValue ? Card.TwoRank : value) > 0;
+            }
+
+            if (whole)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }
 
 /// <summary>

@@ -55,16 +55,16 @@ internal static class TestRounds
 
     public static Move Play(string cards) => Games.SamLoc.Move.Play(Cards(cards));
 
-    /// <summary>The round of a deal that has no instant win: these rounds are about play.</summary>
-    public static SamLocRoundState Started(Deal deal)
+    /// <summary>The round of a deal that has no instant win, under <paramref name="rules"/> (Sunwin's when none): these rounds are about play.</summary>
+    public static SamLocRoundState Started(Deal deal, SamLocRules? rules = null)
     {
-        var start = Round.Start(deal, FoursOnlyRules.Rules);
+        var start = Round.Start(deal, rules ?? FoursOnlyRules.Rules);
         Assert.True(start.State.Phase == RoundPhase.Declaring, $"The deal wins at once: {start.State.Outcome?.InstantWin}.");
         return start.State;
     }
 
     /// <summary>The round of a deal, nobody declaring: the play started.</summary>
-    public static SamLocRoundState Playing(Deal deal) => Round.OpenPlay(Started(deal)).State;
+    public static SamLocRoundState Playing(Deal deal, SamLocRules? rules = null) => Round.OpenPlay(Started(deal, rules)).State;
 
     /// <summary>A move as a client sends it: card codes for a play, <see cref="Pass"/>, <see cref="Declare"/> or <see cref="Decline"/>.</summary>
     public static MoveResult Move(this SamLocRoundState state, int seat, string move) => move switch

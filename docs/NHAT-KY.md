@@ -3,6 +3,46 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Sâm bước 2c (phần luật): bản `PairStraights` cho cổng đời B, giữ bằng chính mã client (nhánh `portal/rules-a`)
+
+- **Việc:** luật, tiền và mức giữ của Sâm Hitclub/Go88 (lead cổng duyệt plan bước 2; quyết định R \ B: phương án A). Não bot cho bản
+  này làm tiếp trong 2c; nối dây ở `docs/cong/SO-LUAT-NHOM-A.md` §7. Chi tiết, bảng luật và chứng minh mức giữ: §12.6 của tệp đó.
+- **Tệp chính:**
+  - `Games.SamLoc/Combination.cs`: `CombinationKind.ThreePairStraight = 7`, `FourPairStraight = 8`; `Combination.PairStraight`.
+  - `Games.SamLoc/SamLocRules.cs`: `RefusalOn` (ảo); `HasRankAbove`, `HasStraightAbove` chuyển lên lớp gốc.
+  - `Games.SamLoc/Round.cs`: `Round.CheckPlay` (hàm thuần của luật, nước, bàn); `MoveRefusal` 16, 17, 18.
+  - `Games.SamLoc/PairStraights/PairStraightsRules.cs` (mới).
+  - `tools/sam-diff/go88-recommend.mjs` (mới): máy đối chứng chạy nguyên mã client đời B; kho đóng băng
+    `Games.SamLoc.Tests/TestData/go88-recommend.txt`.
+  - Test: `PairStraightsTests`, `PairStraightsClientCorpusTests` (mới); `MaximumLossTests`, `RoundPropertyTests`, `SamLocShapeTests`
+    chạy cả hai bản.
+- **Nghiệp vụ:**
+  - Đôi thông 3 và 4 đôi (được chứa 2, không vòng); bảng chặt của client (lá 2 lẻ chỉ tứ quý chặt, đôi 2 không gì đè, bốn đôi thông bất kỳ
+    chặt tứ quý); không có hai tứ quý.
+  - Tiền theo A6–A9, A24: heo 10 thay lá, tứ quý 10 thay bốn lá, cóng 15 + 10 mỗi heo + 10 mỗi tứ quý; chặt heo 10, tứ quý 10, đôi thông 0;
+    chặt chồng trả người chặt cuối. Mức giữ 55 / 70 / 85 / 100 lá cho 2–5 người.
+  - Ba nước client không bao giờ cho gửi bị từ chối có tên: 16 (K-K-A-A-2-2 trên ba đôi thông thấp hơn), 17 (Q..2 trên ba đôi thông dưới
+    Q), 18 (bốn đôi thông cùng đôi thấp nhất với ba đôi thông trên bàn, dưới Q). Lead cổng chọn A 2026-12-13; chủ có thể đổi sang C (luật
+    nhận, vá client).
+- **Cạm bẫy và đánh đổi:**
+  - B \ R mà lead dự kiến ("18 khi tay có đôi p − 1") không có ca nào trong 8.000 bàn ngẫu nhiên. Đọc mã client: đôi p chỉ sáng khi tay là
+    năm đôi liền từ p − 1, tức ăn trắng lúc chia. Thêm 17 bàn dựng để chính client chứng minh, và tìm thêm loại 17 từ tay có tứ quý 2 (cũng
+    ăn trắng). Vậy trong ván thật B \ R chỉ còn "một lá trên heo lẻ".
+  - Chuỗi chặt chồng cần hai "bom" trong một vòng: ván ngẫu nhiên 2–4 người không có ca nào trong vài nghìn ván, nên `RoundPropertyTests`
+    chỉ đòi chuỗi ở hàng 5 người; chuỗi có ván dựng trong `PairStraightsTests`.
+  - Tay hiện theo thứ tự server gửi: client không sắp tay, và `isThreePairsStraight` đọc lá theo thứ tự đưa vào. Máy giả định server chia
+    tay từ yếu tới mạnh: nợ nối dây.
+- **Đột biến** (15 phép, đều đỏ; khôi phục bằng ghi tệp mới rồi build `--no-incremental`; bảng ở SO-LUAT §12.6):
+  - tiền: giá heo của người đã đánh và của người cóng; dòng thối tứ quý bỏ đi, hoặc ra cả khi giá 0; tứ quý bị chặt giá 0; chặt chồng trả
+    từng người chặt (ở luật và ở `PayeesOf`); chặt giá 0 ra dòng; ghế nợ chính mình; quyết toán dùng giá `FoursOnly`; mức giữ thấp 1 lá;
+  - luật: bốn đôi thông hết chặt tứ quý; đôi thông có 2 không còn là bộ; bỏ lời từ chối 17; bỏ 18.
+- **Kiểm:**
+  - `Games.SamLoc.Tests` 289/289; hai golden giữ nguyên băm.
+  - GameHost không cần PG (`SamLocBotPlayerTests`, `SamLocChopAmountCorpusTests`, `SamLocFramesTests`, `SamLocGameTests`) 45/45.
+  - `Platform.Architecture.Tests` 90/90. Build cả `Platform.slnx`: 0 lỗi, 0 cảnh báo.
+  - Máy đối chứng: `check` Go88 và Hitclub cho đúng từng dòng kho (body sha256 `a1eb38f926c17bca`).
+  - Bài cần PostgreSQL do lead chạy (bước này không đổi đường tiền của host).
+
 ## 2026-12-13 — Sâm bước 2b: luật của bản chảy tới não bot, tìm kiếm và quyết toán; Sunwin không đổi một nước (nhánh `portal/rules-a`)
 
 - **Việc:** bước 2b của plan Sâm bước 2 (lead cổng duyệt thứ tự 2a → 2b → 2c → 2d). Chỉ mở đường nối, chưa có bản luật mới. Hai

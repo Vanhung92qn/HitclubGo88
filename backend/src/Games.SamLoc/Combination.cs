@@ -4,7 +4,9 @@ namespace Games.SamLoc;
 /// The shapes of the family — Sunwin's rule sheet "KHÁI NIỆM VỀ QUÂN BÀI VÀ TỔ HỢP BÀI" (lc_sam.png) and exactly the
 /// shapes Sunwin's PLAY button accepts (SamFullScreenGameView.ts:467): one card, a pair, three or four of a rank, a
 /// straight, and two fours of a kind together. Sunwin's Sâm has no pair-straights: its client has no test for one
-/// (Sam_CardLib.ts) and its sheet names none. Which shapes a round takes is its variant's (<see cref="SamLocRules.Classify"/>).
+/// (Sam_CardLib.ts) and its sheet names none; the gen-B clients (Go88, Hitclub) have three and four pairs in a row, and no two
+/// fours of a kind. Which shapes a round takes is its variant's (<see cref="SamLocRules.Classify"/>). The numbers stay in
+/// this assembly: they are on no wire and in no table.
 /// </summary>
 public enum CombinationKind : byte
 {
@@ -33,6 +35,16 @@ public enum CombinationKind : byte
     /// (SamFullScreenGameView.ts:467); FoursOnly takes it only on a pair of twos — never to lead (owner, answer S12).
     /// </summary>
     TwoFoursOfAKind = 6,
+
+    /// <summary>
+    /// "Ba đôi thông": three pairs of consecutive ranks, six cards — the two after the ace, never round to the three: K-K-A-A-2-2
+    /// is one, A-A-2-2-3-3 is not (gen-B client, CardsTypeHelper.ts:45-51; owner, answer A10). Sunwin's Sâm has none; a variant
+    /// that plays it builds it with <see cref="Combination.PairStraight"/>.
+    /// </summary>
+    ThreePairStraight = 7,
+
+    /// <summary>"Bốn đôi thông": four pairs of consecutive ranks, eight cards, as <see cref="ThreePairStraight"/> (CardsTypeHelper.ts:52-58).</summary>
+    FourPairStraight = 8,
 }
 
 /// <summary>A set of cards that is one of the playable shapes. Only <see cref="Classify"/> makes one.</summary>
@@ -48,6 +60,10 @@ public sealed record Combination
     public const int TwoValue = 2;
 
     private const int TwoFours = 2 * Card.SuitCount;
+
+    private const int ThreePairs = 6;
+
+    private const int FourPairs = 8;
 
     private Combination(CombinationKind kind, CardSet cards, int lowValue)
     {
@@ -66,7 +82,7 @@ public sealed record Combination
     /// What two combinations of one kind are compared by. A single, a pair, three or four of a kind: its rank (3 to 15).
     /// A straight: the value of its lowest card, the ace counted 1 when the straight holds a two and 14 otherwise, the two
     /// counted 2 (Sam_CardLib.ts:232-270: "sảnh phải LỚN HƠN và có ĐỘ DÀI BẰNG sảnh của người đi trước"). Two fours of a
-    /// kind: the rank of the lower one (never compared: nothing of its kind is played on it).
+    /// kind: the rank of the lower one (never compared: nothing of its kind is played on it). A pair-straight: its lowest rank.
     /// </summary>
     public int LowValue { get; }
 
@@ -104,6 +120,38 @@ public sealed record Combination
         }
 
         return StraightLowValue(cards) is { } low ? new Combination(CombinationKind.Straight, cards, low) : null;
+    }
+
+    /// <summary>
+    /// The pair-straight these cards make, or null when they make none: three or four pairs of consecutive ranks, two cards of
+    /// each rank, on the game's scale where the two (15) comes right after the ace (14) and nothing comes after the two — so
+    /// K-K-A-A-2-2 and Q-Q-K-K-A-A-2-2 are pair-straights and A-A-2-2-3-3 is none. <see cref="LowValue"/> is its lowest rank.
+    /// The family's <see cref="Classify"/> never makes one: a variant that plays them asks here.
+    /// </summary>
+    internal static Combination? PairStraight(CardSet cards)
+    {
+        var kind = cards.Count switch
+        {
+            ThreePairs => CombinationKind.ThreePairStraight,
+            FourPairs => CombinationKind.FourPairStraight,
+            _ => (CombinationKind?)null,
+        };
+        if (kind is not { } pairs)
+        {
+            return null;
+        }
+
+        var lowest = cards.LowestRank;
+        var ranks = cards.Count / 2;
+        for (var rank = lowest; rank < lowest + ranks; rank++)
+        {
+            if (rank > Card.TwoRank || cards.CountOfRank(rank) != 2)
+            {
+                return null;
+            }
+        }
+
+        return new Combination(pairs, cards, lowest);
     }
 
     // Eight cards, two ranks, four of each.

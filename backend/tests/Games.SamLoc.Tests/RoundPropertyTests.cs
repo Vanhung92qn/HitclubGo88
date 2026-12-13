@@ -1,25 +1,34 @@
 using Games.SamLoc.FoursOnly;
+using Games.SamLoc.PairStraights;
 
 namespace Games.SamLoc.Tests;
 
 /// <summary>
-/// Ten thousand whole rounds played at random from seeded deals — two to five players on seats of any number, answers to
-/// "Báo Sâm?" at random, the machine's move now and then. The client never ends or unblocks a round by itself: a state
+/// Ten thousand whole rounds of each variant played at random from seeded deals — two to five players on seats of any number,
+/// answers to "Báo Sâm?" at random, the machine's move now and then. The client never ends or unblocks a round by itself: a state
 /// machine that gets stuck is a frozen table with money inside, and no error anywhere. Every round is settled, its
 /// transcript written, read back and played again.
 /// </summary>
 public sealed class RoundPropertyTests
 {
     [Theory]
-    [InlineData(2, 3_000)]
-    [InlineData(3, 2_500)]
-    [InlineData(4, 2_500)]
-    [InlineData(5, 2_000)]
-    public void Every_random_round_ends_keeps_its_52_cards_balances_and_owes_no_seat_more_than_its_hold(int players, int rounds)
+    [InlineData("FoursOnly", 2, 3_000)]
+    [InlineData("FoursOnly", 3, 2_500)]
+    [InlineData("FoursOnly", 4, 2_500)]
+    [InlineData("FoursOnly", 5, 2_000)]
+    [InlineData("PairStraights", 2, 3_000)]
+    [InlineData("PairStraights", 3, 2_500)]
+    [InlineData("PairStraights", 4, 2_500)]
+    [InlineData("PairStraights", 5, 2_000)]
+    public void Every_random_round_ends_keeps_its_52_cards_balances_and_owes_no_seat_more_than_its_hold(string variant, int players, int rounds)
     {
-        var random = new Random(20261026 + players);
+        var (rules, rake) = variant == "FoursOnly"
+            ? ((SamLocRules)FoursOnlyRules.Rules, FoursOnlyRules.DefaultRakeBasisPoints)
+            : (PairStraightsRules.Rules, PairStraightsRules.DefaultRakeBasisPoints);
+        var random = new Random((variant == "FoursOnly" ? 20261026 : 20261213) + players);
         var endings = Enum.GetValues<RoundEnding>().ToDictionary(ending => ending, _ => 0);
         var chops = 0;
+        var chained = 0;
         var timeouts = 0;
         var resets = 0;
 
@@ -31,7 +40,7 @@ public sealed class RoundPropertyTests
             var deal = Deal.Shuffle(seats, new SeededShuffleSource(random.Next()), previous);
             Assert.True(previous is null || deal.FirstSeat == previous, context);
 
-            var start = Round.Start(deal, FoursOnlyRules.Rules);
+            var start = Round.Start(deal, rules);
             var state = start.State;
             var transcript = new SamLocRoundTranscript(deal);
 
@@ -98,18 +107,21 @@ public sealed class RoundPropertyTests
                 }
                 else
                 {
-                    var play = Combination.Classify(move.Cards) ?? throw new Xunit.Sdk.XunitException($"{context}: {move.Cards} was accepted");
+                    var play = rules.Classify(move.Cards) ?? throw new Xunit.Sdk.XunitException($"{context}: {move.Cards} was accepted");
                     Assert.True(state.OnTable is null ? state.Rules.CanLead(play) : state.Rules.Beats(play, state.OnTable), $"{context}: {play.Cards} was accepted on {state.OnTable?.Cards}");
                     Assert.True(state.HandOf(seat).ContainsAll(move.Cards) && !pile.Overlaps(move.Cards), context);
                     pile = pile.Union(move.Cards);
 
-                    // A chop is a four of a kind (or two) on twos, in a round nobody declared, owed by the seat that played them.
+                    // A chop is what the rules call one, in a round nobody declared, owed by the seat that played what it chopped at
+                    // the rules' price of it; it chops a chop when what it chopped was one.
                     var chopped = state.DeclarerSeat is null && state.OnTable is { } onTable && state.Rules.IsChopOf(play, onTable);
                     Assert.True(chopped == (result.Chop is not null), $"{context}: a chop that is not one, or one missed");
                     if (result.Chop is { } chop)
                     {
                         chops++;
-                        Assert.True(chop.ChopperSeat == seat && chop.ChoppedSeat == state.OnTableSeat && chop.PriceInCards == 10 * state.OnTable!.Length, context);
+                        chained += chop.ChopsAChop ? 1 : 0;
+                        Assert.True(chop.ChopperSeat == seat && chop.ChoppedSeat == state.OnTableSeat && chop.PriceInCards == rules.ChopPriceInCards(state.OnTable!), context);
+                        Assert.True(chop.ChopsAChop == state.OnTableIsAChop, context);
                     }
 
                     var told = Assert.Single(result.Events);
@@ -135,13 +147,13 @@ public sealed class RoundPropertyTests
             var outcome = state.Outcome!;
             endings[outcome.Ending]++;
             AssertEnding(outcome, deal, context);
-            AssertMoney(outcome, players, random.Next(1, 1_000_000), context);
+            AssertMoney(outcome, players, random.Next(1, 1_000_000), rake, context);
 
             // The record: written, read back to the same bytes, played again to the same end.
             var bytes = transcript.Encode();
             var read = SamLocRoundTranscript.Decode(SamLocRoundTranscript.Format, bytes);
             Assert.True(read.Encode().AsSpan().SequenceEqual(bytes), context);
-            var replayed = read.Replay(FoursOnlyRules.Rules).Outcome ?? throw new Xunit.Sdk.XunitException($"{context}: the replay does not end the round");
+            var replayed = read.Replay(rules).Outcome ?? throw new Xunit.Sdk.XunitException($"{context}: the replay does not end the round");
             Assert.True(
                 replayed.Ending == outcome.Ending && replayed.FinisherSeat == outcome.FinisherSeat && replayed.GatekeeperSeat == outcome.GatekeeperSeat
                 && replayed.Hands.SequenceEqual(outcome.Hands) && replayed.Chops.SequenceEqual(outcome.Chops),
@@ -151,6 +163,9 @@ public sealed class RoundPropertyTests
         // The run met every way a round can end, chops, the machine's moves and new tricks: it looked at what it checks.
         Assert.All(endings, pair => Assert.True(pair.Value > 0, $"{players} players: no round ended {pair.Key} ({string.Join(", ", endings)})"));
         Assert.True(chops > 0 && timeouts > 0 && resets > 0, $"chops {chops}, timeouts {timeouts}, resets {resets}");
+        // A chop of a chop takes two bombs in one trick: FoursOnly chops nothing but twos, so never; at random, fewer than five
+        // players hold too few bombs for one in a few thousand rounds — the five-player row sees them, PairStraightsTests builds them.
+        Assert.True(rules.ChainedChops == ChainedChopPayee.EachChopper ? chained == 0 : players < Deal.MaximumPlayers || chained > 0, $"{variant}: {chained} chops of a chop");
     }
 
     // The asking: each seat, in a random order, declares now and then, declines often, says nothing sometimes; the play
@@ -208,14 +223,14 @@ public sealed class RoundPropertyTests
     }
 
     // The money of the round: nothing created, nothing lost, nobody above the amount held at the deal.
-    private static void AssertMoney(RoundOutcome outcome, int players, long stake, string context)
+    private static void AssertMoney(RoundOutcome outcome, int players, long stake, int rake, string context)
     {
-        var hold = FoursOnlyRules.Rules.MaximumLoss(stake, players);
-        var settled = Settlement.Settle(outcome, stake, FoursOnlyRules.DefaultRakeBasisPoints);
+        var hold = outcome.Rules.MaximumLoss(stake, players);
+        var settled = Settlement.Settle(outcome, stake, rake);
         Assert.True(settled.Seats.Sum(s => s.Net) + settled.Rake == 0, context);
-        Assert.True(settled.Seats.All(s => s.OwedInCards <= FoursOnlyRules.Rules.Prices.MaximumBillInCards(players) && s.Net >= -hold), context);
+        Assert.True(settled.Seats.All(s => s.OwedInCards <= outcome.Rules.Prices.MaximumBillInCards(players) && s.Net >= -hold), context);
         Assert.True(settled.Collected >= 0 && settled.Collected <= (players - 1) * hold, context);
-        Assert.True(settled.Rake >= 0 && settled.Rake <= Settlement.RakeOf(settled.Collected, FoursOnlyRules.DefaultRakeBasisPoints), context);
+        Assert.True(settled.Rake >= 0 && settled.Rake <= Settlement.RakeOf(settled.Collected, rake), context);
         Assert.True(settled.Seats.Length == players, context);
     }
 }
