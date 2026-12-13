@@ -3,6 +3,76 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Cổng Hitclub + Go88, bước 1.3: rebase lên main, kiểm cửa, game-probe hai cổng, đăng nhập đời B trên DB thật (nhánh `portal/dialect`)
+
+- **Việc:** bước cuối của 1.3: đưa (a), (b), (c) lên main `17759526`, ghi quyết định vào `docs/cong/KE-HOACH-HITCLUB-GO88.md`, kiểm theo
+  yêu cầu bước 6 của lead cổng.
+- **Rebase:** chỉ xung đột ở `NHAT-KY.md` và `THUAT-NGU.md` (hai bên cùng thêm; giữ cả hai). `deploy/portal/Caddyfile` tự gộp: còn khối
+  `@profile` với `"popupFAQRemoteConfig": {}` (c168b0b9), và comment về header `Sec-WebSocket-Protocol` của (b).
+- **KE-HOACH:**
+  - §3.3 ghi đã chốt A.
+  - §5 1.3 trỏ về ba mục nhật ký và danh sách khung đời B chưa nói.
+  - 2.1 BẮT BUỘC: `popupFAQRemoteConfig`; FAQ từ xa; bật `isSubProtocol`; `token2` và `token` của đăng nhập REST.
+  - 2.2 BẮT BUỘC: 100, 104, 317 cùng một đợt, kèm các câu hỏi riêng.
+  - Pha 3: phần chung, đợt 2 và đợt 3–4, dẫn về `SO-LUAT-NHOM-A.md` theo mục (không chép lại).
+- **Phát hiện — client đời B thật chưa mở được `/ws/card` trước 2.1:**
+  - Client chỉ mở socket card sau đăng nhập REST (`login_url`), khi đã có `token` và `token2`. Host đời B chưa có REST đó.
+  - Client chỉ gửi `["jwt", token2]` khi profile bật `isSubProtocol` (`WebSocketConnecter.ts:31`; cờ đọc ở `GameConfigManager.ts:819`,
+    `:827`). Profile tạm của cửa đang để `false` ⇒ socket mở không có handle ⇒ 401, vì phương ngữ đời B không đọc `?token=`. Đã ghi vào
+    2.1.
+  - Vì vậy e2e trình duyệt tới `/ws/card` thuộc về 2.1. Ở 1.3 thay bằng bài trên PostgreSQL thật dưới đây.
+- **Bài mới** `SocketGatewayTests.GenerationB.cs` (DB thật, host cổng `hitclub`):
+  - đăng ký và đăng nhập thật;
+  - handle thật để ở `?token=` ⇒ 401;
+  - `accessToken` sai ⇒ `[1,false,0,null,null,…]`;
+  - mở `/ws/card` với `["jwt", WsToken]` ⇒ server trả subprotocol `jwt`; khung đăng nhập của client với `accessToken` = `Signature` ⇒
+    `[1,true]`; `["7","Simms","1",3]` ⇒ `[6,0,3]`. Không khung nào chen giữa.
+  - Đột biến `accessToken` ⇒ `accesstoken` trong phương ngữ ⇒ đỏ (`[1,false,…]` thay cho `[1,true]`), rồi khôi phục.
+- **Kiểm** (sau rebase; build `Platform.slnx --no-incremental`: 0 cảnh báo, 0 lỗi):
+  - Architecture 89/89; Api.Tests 104/104; `WireDialectTests` 5/5; `PortalGuardHostTests` 1/1.
+  - `SocketGatewayTests.The_lobby_is_never_told_the_jackpots_of_a_game_its_wire_does_not_serve_even_open` 2/2.
+  - Lớp `SocketProtocolTests` 263/264, không bài nào treo. Bài đỏ: `The_sweep_finds_a_login_ended_without_an_event_and_records_the_use_of_the_live_ones`
+    (`Assert.Contains`, `Touched` rỗng).
+    - Trên main `17759526` cùng commit: chạy riêng đỏ 3/5 lượt, cùng assertion; trên nhánh chạy riêng xanh 5/5 ⇒ chập chờn có từ trước.
+    - Lượt cả lớp trên main 227/228, đỏ một bài chập chờn khác đã ghi ở mục B10 (`The_hosts_read_of_the_bans_…`).
+  - Bài DB đời B, cùng `A_lobby_login_answers_true_…` ở hai codec: 3/3 trên bản build sạch sau đột biến.
+  - Cửa cổng: `caddy validate` (caddy:2) hợp lệ. Caddy local trả 200 `application/json` cho `/8go88`, `/8go88demo`, `/ahit`, `/ahitdemo`;
+    `popupFAQRemoteConfig` là object rỗng.
+  - game-probe trên máy này, phán bằng `deploy/scripts/game-probe.py` thật:
+    - Dựng: DB mới migrate bằng migrator thật (dấu `hitclub`, rồi DB khác dấu `sunwin`), GameHost và Worker thật của cổng đó, `game-status`
+      từng game có công tắc.
+    - Kết quả: cả hai PASS, 61 game. Từng dòng phán giống hệt nhau giữa hai cổng (bỏ mốc giờ): game 100 chạy (lease epoch 1, ván mở);
+      30 game đóng có driver tôn trọng công tắc; 30 game đóng không theo lease.
+    - Kết luận: driver đăng ký độc lập phương ngữ; host đời B chạy đúng bộ driver của Sunwin.
+- **Kiểm lại trên main `d5c2bff7`** (đã có Aviator 2a/2b; điều kiện 4 của lead, vì hai thay đổi giao nhau ở socket gateway):
+  - Phần mã của nhánh giống từng byte so với trước rebase: sha256 của diff `-- backend deploy tools e2e Client` như nhau.
+  - Build `Platform.slnx --no-incremental`: 0 cảnh báo, 0 lỗi.
+  - Architecture 90/90 (có `AviatorVersionSeamTests` của 2a); Api.Tests 104/104; `WireDialectTests` 5/5; `PortalGuardHostTests` 1/1.
+  - Lớp `SocketProtocolTests` 264/264.
+  - Bài DB đời B, `A_lobby_login_answers_true_…` hai codec, bài jackpot hai codec, refund Qilin và Sun Rồng: 7/7.
+  - Gateway Aviator: mọi phương thức của `SocketGatewayTests.Aviator.cs` (17 phương thức, 21 ca), chạy liền một mình với `--timeout 40m`:
+    20/21 trong 28 phút 18 giây.
+    - Ca đỏ: `An_aviator_round_is_played_from_its_start_to_its_end(json: False)`, "No frame of cmd 1952 among the next 64" ở
+      `SocketGatewayTests.Aviator.cs:66`.
+    - Chập chờn, chưa tái hiện: chạy riêng xen kẽ, nhánh 6/6 ca xanh, main `d5c2bff7` 6/6 ca xanh. Hai lượt đầy đủ của lead cổng 21/21
+      chạy trên cây 2a `1834ce4f` và cây (B) `8c7b5c7f`, không phải trên main `d5c2bff7`.
+    - Lead cổng đọc mã: nhánh không chạm đường khung game Aviator (người kể → watcher → codec đẩy), 2a không đổi phép tính tự rút.
+  - Lượt chạy đầu bị cắt ở `--timeout 20m` khi mới 15/21 ca. Bộ này chạy khoảng 28 phút: phải cho nó 40 phút.
+- **Seam đông cứng đã chạm:** không (`TableStoreContract.cs`, `TableGame.cs`, `RoomGateway.cs` không đổi).
+- **Còn lại:** điều kiện 1–2 của giao việc (e2e Sunwin cho mọi lệnh đã chuyển, cả MessagePack lẫn JSON) CHƯA chạy ở làn.
+  - Không chạy trên production được: mọi bài trong `e2e/run.sh` đều đăng ký người chơi mới (`run.sh:7`, `:65`, `:537–552`), mà production
+    đóng đăng ký.
+  - Chủ chọn 13/12: chạy một lượt `tools/vps.sh stage`, chỉ để kiểm, không bật lại staging cho mọi deploy.
+    - Lead chạy, từ worktree sạch ở đúng commit sẽ gộp ff.
+    - Lượt đó dùng stack tạm và DB bỏ đi, chạy mọi bộ e2e ở cả hai codec.
+    - Main đi thêm sau lượt stage mà chỉ có docs thì làn rebase. `git diff <đã stage> <mới> -- backend deploy tools e2e Client` phải
+      rỗng; khác dù một dòng thì stage lại.
+  - Kết quả (PASS, hay bộ nào đỏ) lead ghi ở mục deploy của lead. Đỏ thì trả về làn kèm artifacts.
+- **Cạm bẫy:**
+  - Ghép `--filter-method` với `--filter-class` thì lấy giao của hai bộ lọc: ra 0 bài, exit 8. Đó không phải xanh.
+  - `tail -N` với hai tệp trong Git Bash báo lỗi "invalid context", làm cả lệnh exit 1 dù các bước trước đều đạt.
+  - Đọc đầu ra `dotnet … game-status` bằng Python trên Windows phải đặt `encoding="utf-8"`. Mặc định cp1252 làm vỡ kịch bản giữa chừng.
+
 ## 2026-12-13 — Cổng Hitclub + Go88, bước 1.3 (c): luật kiến trúc — ngoài tầng cổng/phương ngữ không mã nào gọi tên cổng (nhánh `portal/dialect`)
 
 - **Việc:** phần (c) của bước 1.3: một luật Architecture giữ CLAUDE.md §9 ("nghiệp vụ không rẽ nhánh theo tên cổng"). Biết cổng là gì và

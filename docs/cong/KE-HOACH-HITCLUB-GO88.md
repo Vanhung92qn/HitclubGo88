@@ -175,14 +175,15 @@ Nghiệp vụ không rẽ nhánh theo tên cổng hay tên phương ngữ. Phư�
 
 ### 3.3 Tiến trình game — A/B
 
-- **A (đề xuất)**: một `Platform.GameHost` cho mọi phương ngữ, phương ngữ do cấu hình của cổng chọn lúc khởi động.
+- **A (đã chốt 13/12)**: một `Platform.GameHost` cho mọi phương ngữ, phương ngữ do cấu hình của cổng chọn lúc khởi động.
   - Một image, một CI, một bộ test khung (lease, bus, sổ socket, xả `SIGTERM`).
   - Giá phải trả: lớp dây Sunwin hiện gắn trong `Platform.GameHost/Realtime/` (`SocketSession`, `ServerFrames`) phải tách ra sau
     interface.
 - **B**: một host riêng cho đời B.
   - Tách sạch hơn, nhưng nhân đôi phần khung và có hai image phải nuôi.
 
-Quyết ở 1.3, sau khi đọc kỹ chỗ dây Sunwin dính vào khung.
+Lead cổng và lead chung chốt A ở 1.3, sau khi đọc chỗ dây Sunwin dính vào khung. Seam là `ISocketDialect` (GameHost) và
+`RestDialects` (Api); lý do và chỗ đã tách: `docs/NHAT-KY.md`, mục bước 1.3 (a).
 
 ### 3.4 Mỗi cổng một stack
 
@@ -417,6 +418,12 @@ Hiện vật: mỗi cái một bảng giống/khác, dẫn `file:dòng` ở cả
   - e2e Sunwin xanh;
   - luật mới trong `Platform.Architecture.Tests`: ngoài tầng cổng, mã không nhắc tên cổng.
 - Đột biến: thêm một `if` theo tên cổng vào nghiệp vụ ⇒ đỏ.
+- Làm 13/12 trên nhánh `portal/dialect`, ba commit; chi tiết, hiện vật và đột biến ở `docs/NHAT-KY.md`, các mục bước 1.3:
+  - (a) dây Sunwin vào sau `ISocketDialect` (refactor thuần);
+  - (b) chọn phương ngữ theo `Platform:Portal`, dây đời B: phong bì, cửa vào `jwt`, ping, đăng nhập, đăng xuất, đá;
+  - (c) luật `PortalNeutralityTests`.
+- Khung đời B chưa nói (100, 104, 317, yêu cầu zone loại 6…) và lý do: danh sách ở mục (b) của nhật ký; đó là điều kiện gộp.
+  Trước 2.2, client đời B kẹt ở màn tải.
 
 **1.4 Live qua relay**: stack cổng là server nhận; nguồn là Sunwin trên cùng máy (chủ chốt "có live đầy đủ").
 - Khoá relay: mỗi cổng một khoá (tên `hitclub`, `go88`). Làn báo lead lúc bắt đầu 1.4; chủ duyệt; lead chạy
@@ -436,9 +443,28 @@ Hiện vật: mỗi cái một bảng giống/khác, dẫn `file:dòng` ở cả
   - cửa cổng (`deploy/portal/Caddyfile`) phát một profile TĨNH ở `/8go88`, `/8go88demo`, `/ahit`, `/ahitdemo`;
   - URL trong profile chỉ giữ chỗ (`/api/user/*`, `/ws/card`, `/ws/mini`);
   - 2.1 thay khối đó bằng proxy sang api.
+- BẮT BUỘC (lead cổng 13/12):
+  - profile có khoá `popupFAQRemoteConfig` kiểu object, tối thiểu `{}`. Thiếu nó thì mọi nút trợ giúp ném `TypeError` (đo trên build
+    Hitclub; profile tạm c168b0b9). e2e gọi `/8go88` và `/ahit`, đòi khoá có mặt và là object; đột biến bỏ khoá ⇒ đỏ.
+    Không tự điền URL FAQ.
+  - FAQ từ xa (`taixiuBalance`, `taiXiuMD5`, `taiXiuSHA256`, `taiXiuMD5GuideCheck`, `updown`) phải có nội dung và ảnh tại chỗ
+    ([`SO-LUAT-NHOM-A.md`](SO-LUAT-NHOM-A.md) §18–§27).
+  - Profile 2.1 bật `server_vg.card_game.isSubProtocol` và `server_vg.mini_game.isSubProtocol`. Tắt thì bản web mở socket không kèm
+    `["jwt", token2]` (`WebSocketConnecter.ts:31`, cờ đọc ở `GameConfigManager.ts:819`, `:827`). Handle khi đó rỗng, mọi socket bị 401
+    (phương ngữ đời B không đọc `?token=`). Profile tạm của cửa đang để `false`: vô hại, vì trước 2.1 client không mở socket nào.
+  - Đăng nhập REST trả `token2` = handle của socket (`WsToken`), và `token` = thông tin xác thực của khung đăng nhập (client gửi nó làm
+    `accessToken`, `LoadingScene.ts:610-620`; host xác thực như `signature` của Sunwin).
 
 **2.2 Socket đời B**: khung đăng nhập JSON và các socket theo nhóm (game bài, mini, live…).
 - Hiện vật: mỗi loại khung có ít nhất một bài đi thật đầu–cuối (`CLAUDE.md` §4); nhật ký CSP sạch.
+- BẮT BUỘC, cùng MỘT đợt (lead cổng chốt 13/12; không đợt nào cho client vào sảnh mà 317 còn `null`):
+  - cmd 100 (USER_INFO): client chỉ rời màn tải khi nhận nó;
+  - cmd 104 (`bcm`, chữ chạy);
+  - cmd 317 `As:{vip, gold, chip, safe}`: số dư sổ cái thật, không phải số dựng trong RAM. e2e trên cả hai cổng, kèm đột biến bỏ
+    317 ⇒ đỏ.
+- Câu hỏi riêng của plan 2.2, không đoán: nghĩa của `As.vip` và `As.chip`; nguồn của `id`, `uid`, `u`, `a`, `pvr`
+  ([`go88/HOP-DONG-DANG-NHAP.md`](go88/HOP-DONG-DANG-NHAP.md) §4.2). Mã 105 (token hết hạn): Q4.
+- Mọi khung đời B 1.3 để `null` hay chưa nói: `docs/NHAT-KY.md`, mục bước 1.3 (b).
 
 **2.3 Tài khoản riêng mỗi cổng.** Đăng ký vẫn đóng; tài khoản chủ tạo bằng `create-account --owner-account`.
 - Hiện vật: tài khoản Sunwin đăng nhập vào cổng Hitclub ⇒ bị từ chối (database khác).
@@ -449,6 +475,38 @@ Mỗi đợt một plan ngắn. Mỗi game chỉ xong khi:
 - e2e trên client thật của **cả hai** cổng;
 - đối soát sổ cái sạch;
 - cần gạt admin chạy trên cổng mới.
+
+Phần chung cho mọi đợt, ghi từ 1.3 (lead cổng 13/12):
+- Phần riêng của đời B nằm trong phương ngữ, đăng ký ở `SocketDialects`; nghiệp vụ không rẽ nhánh theo tên cổng (luật
+  `PortalNeutralityTests`).
+  - `RefreshMoney` của đời B = khung 317 ([`go88/HOP-DONG-MINI-SLOT.md`](go88/HOP-DONG-MINI-SLOT.md)); slot đời B không hỏi số dư.
+  - Có đẩy số dư sau `SlotSpin` hay không là thuộc tính của phương ngữ, không phải nhánh theo cổng ở `LedgerBalancePublisher`.
+    Sunwin giữ cách bỏ `SlotSpin`.
+  - Bảng slot theo phương ngữ là phần B của lead cổng (`SlotBoard` lọc hũ bằng `SlotWires.Of`).
+- REST và socket riêng từng game Sunwin trên GameHost (cc30, C5 live, REST game, Bắn Cá) vẫn map trên host đời B: lập danh mục
+  theo cổng ở đợt đầu.
+- Bảng gid client ↔ mã chuẩn (mục 3.2): làm ở đợt đầu có khung game đời B mang gid, không viết trước.
+- Bảng chữ theo phương ngữ: `MaintenanceWords` đang ghi "Game #2202" (không gấp).
+- Game bài đợt 2 (Liêng, Poker, Xì Tố, Phỏm): nguồn [`SO-LUAT-NHOM-A.md`](SO-LUAT-NHOM-A.md) §7, §14–§17. Không dùng bản
+  1c494742 của nhánh so luật: câu `fP.m` cũ trái quy tắc 12. Hitclub cùng hình ⇒ một bảng dây đời B cho cả hai.
+  - Kẹp mức tố (704.b, 757.b, 808.b) là thuộc tính phương ngữ (§14.3, §16): chỉ kẹp phần vượt trần chip, theo hàm trần của
+    luật; Sunwin vẫn từ chối. PG test và đột biến hai chiều. Trần Xì Tố chờ A14.
+  - Poker: nồi đời B đánh số từ 1, Sunwin từ 0 (§15).
+  - Xì Tố A14 b: 802 không có `tP`, 803 có `ps` (§16).
+  - Phỏm 853: `fP.m` = số dư sổ thật (quy tắc 12), kèm `fP.lm`; 858 do client tự gửi ⇒ `sMs` từ hàm kiểm ù của luật; `cmc` chỉ
+    khi chủ chọn (A15) (§17).
+  - Liêng: client gửi THEO hai lần cho một khung 701 ⇒ bỏ im bản trùng, chống trùng theo lượt và vòng. Rủi ro A13: bản thứ hai
+    rơi vào lượt mới thì thành Xem (§7, §14.2). Không đặt ở `ISocketDialect`: tầng bàn là seam đông cứng.
+- Đợt 3–4: nguồn [`SO-LUAT-NHOM-A.md`](SO-LUAT-NHOM-A.md) §7, §18–§27; mỗi mục một dòng:
+  - Bầu Cua 14 (§18): ô hũ chỉ trong 1407 sau khoá ván; không khung pha cược nào mang ô slot (lộ cửa nổ).
+  - Bầu Cua Bonus 97 (§19): socket mini 23000–23026; chip theo `brandCode` của hồ sơ 2.1.
+  - Xóc Đĩa 9 (§20): nếu A17 b, `rsmd5` chứa đúng một nhãn `[xD - yT]`.
+  - Aviator 221 (§23): `aviatorPlugin` 100000–100016 trên socket mini; nhịp 100009 theo `timeWaitMoveNextHeSo`; `eI.mOdd` theo A20.
+  - Lô Đề 1005 (§24): REST `/lotte/*` và `urlLodeSTMd5`; tiền theo nghìn; `rows.rates` đủ mọi `category_id`.
+  - Keno 129873 (§25): server đứng chỗ nhà cung cấp; tỉ lệ client gửi lệch tỉ lệ đang mở ⇒ từ chối.
+  - Xì Dách 7994 (§26): dây Ktek, đối chiếu cc30 ([`DOI-CHIEU-NHA-CUNG-CAP.md`](DOI-CHIEU-NHA-CUNG-CAP.md) §8); mốc tự rút là
+    tham số bản.
+  - Sicbo 12, Blackjack 10 (§21, §27): chỉ khi chủ chọn cách 2 hoặc 3 (A18, A23).
 
 Thứ tự đề xuất:
 1. Tài Xỉu (100), Mini Poker, Kim Cương, Trên Dưới — socket mini.
