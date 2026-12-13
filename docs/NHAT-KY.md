@@ -50,7 +50,15 @@ Mục mới nhất ở trên cùng.
       trong quãng nghỉ: bàn có N. Đột biến `TookKept` luôn sai ⇒ đỏ ở "lost round … from the soi cầu".
     - `A_sun_rong_refund_told_while_a_stale_table_is_read_waits_for_the_next_table` (S1, khuôn aviator015/qilin033). Đột biến S1 tắt ⇒
       đỏ ở "The words came before the table read after them".
-  - Số PG: chờ lead.
+  - Số PG (lead cổng, `hitgo-pg-test`, cây `c290824b`, backend `29d25e94`; mỗi cây một worktree riêng, không bẫy mtime):
+    - ba bài mới chạy chung ×3: 3/3, 3/3, 3/3 (mỗi lượt ~202–205 s);
+    - đột biến ×3, mỗi bản chỉ chạy bài nó phải làm đỏ, không lần nào đỏ vì hết giờ: S4b tắt ⇒ T1 đỏ 3/3 ở "Round N twice in the
+      soi cầu: in the table's (1) and added by the 1956 after it (1)"; `TookKept` luôn sai ⇒ T2 đỏ 3/3 ở "The table after the 1956
+      went out lost round N from the soi cầu"; S1 tắt ⇒ bài StoreHold đỏ 3/3 ở "The words came before the table read after them:
+      cmd 1950, 1964";
+    - gateway Sun Rồng đủ 17 phương thức (14 cũ + 3 mới, 20 ca, gồm (B)) 20/20; GameHost `*SunRong*` 45/45; Architecture 90/90;
+    - nhiễu không liên quan: ở hai lượt đỏ của S4b tắt, log có "Tài Xỉu's narrator failed" `3D000` (DB test vừa xoá) SAU "Drained",
+      lúc dọn host.
 
 ## 2026-12-13 — Cổng Hitclub + Go88: deploy lại hai cổng sau hai đợt Sunwin (Aviator bước 1 + sửa (B), rồi Phương ngữ 1.3 + Aviator bước 2); hai cổng chạy dây đời B (nhánh `portal/hitgo-stack`)
 
