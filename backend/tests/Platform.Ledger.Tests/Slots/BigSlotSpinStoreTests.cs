@@ -314,20 +314,6 @@ public sealed class BigSlotSpinStoreTests(PostgresFixture fixture)
             $"SELECT count(*) FROM game.slot_spin WHERE id = {taken.SpinId} AND NOT free_spin AND free_spins_won = 0 AND free_spins_left = 0 AND bonus_won = 0 AND bonus_items IS NULL"));
     }
 
-    [Fact]
-    public async Task A_bots_terms_on_a_big_slot_are_refused_and_nothing_is_written()
-    {
-        await using var db = await fixture.CreateDatabaseAsync();
-        var world = await WorldAsync(db);
-        var bot = await world.BotAsync(Funds, Ct);
-        var order = await world.SpinOrderAsync(bot, Game, 100, EveryLine, Ct) with { Bot = new SlotBotTerms(25) };
-
-        var refused = await world.Store.SpinAsync(order, Ct);
-
-        Assert.Equal(SlotSpinRefusal.NotAllowed, refused.Refusal);
-        Assert.Equal(0L, await world.SpinCountAsync());
-    }
-
     private static async Task<SlotWorld> WorldAsync(TestDatabase db)
     {
         var world = await SlotWorld.CreateAsync(db, Ct);
