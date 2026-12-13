@@ -3,6 +3,23 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Cổng Hitclub + Go88: deploy lại hai cổng sau đợt Sunwin C2 (`317` cho slot mini đời B, `317` cuối chuỗi đăng nhập card) (nhánh `portal/hitgo-stack`)
+
+- **Việc:** lead cổng deploy lại hai cổng từ main sạch `762a233f`, sau khi lead đã deploy Sunwin `b01ceb87` (C2).
+  - Hitclub 21:33:24–21:34:58 UTC; Go88 21:35:32–21:37:00 UTC.
+  - C2 đổi Core + Infrastructure nên mọi image .NET đổi. Lượt cổng dùng lại image `b01ceb87` lead đã dựng cho Sunwin (kiểm
+    `docker images` trên VPS trước khi deploy), không dựng gì.
+- **Hiện vật, mỗi cổng:**
+  - exit 0; "Pending migrations: 0"; game-probe PASS 62.
+  - Gamehost đổi màu (Hitclub green → blue, Go88 blue → green) chạy `b01ceb87`; `/health/version` = `b01ceb87`.
+  - Worker ghi "Outbox relay started … handlers ledger.transaction.applied": bộ phát số dư dựng được với chính sách đời B, không lỗi DI.
+  - Profile, captcha PNG 200×50, `/ws/*` 401 như trước. Công tắc 2/202/2002/2202 đóng; 0 tài khoản người chơi; outbox 0; đăng ký đóng.
+  - 0 dòng Error/Critical ở admin, api, gamehost, worker; đối soát sạch; client không đổi.
+- **Chưa kiểm được trên production:** hành vi mới của C2 trên cổng (317 sau 104 lúc đăng nhập; 317 sau lượt slot). Lý do: hai cổng chưa
+  có tài khoản nào (2.3 chờ chủ), và slot mini đời B còn đóng. Bộ kiểm PG của C2 đã chạy (mục C2 bên dưới).
+- **Tải VPS lúc deploy:** 15–18 trên 8 nhân. Nguồn tải: chrome của `hit-keeper` (~190–275% CPU), một container chrome tên tự sinh
+  `objective_buck` (~290%, tự thôi trong khoảng 1 phút), Postgres Sunwin (~140–220%). Lượt cổng không dựng image và không gặp lỗi hết giờ.
+
 ## 2026-12-14 — Lead: gộp và deploy Pha 3 đợt 1, C2 (số dư `317` cho slot mini đời B và cuối đăng nhập card đời B) lên production
 
 - **Gộp:** ff `b01ceb87` (nhánh `portal/mini-genb`, rebase của `da30c0b6` lên `8fd92e56`, cây backend `7fb74259` như bản lead cổng chạy PG).
