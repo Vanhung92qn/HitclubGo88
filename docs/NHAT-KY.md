@@ -3,6 +3,37 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Lead: gộp và deploy Aviator bước 1 + sửa (B) chữ hoàn cược lên production
+
+- **Gộp** (đều ff, push):
+  - `17759526`: Aviator bước 1 (`985b0f2f` tệp vàng Sun Phụng, commit chỉ có test; `a4a3514e` tách bản; `c14beff3` đổi tên
+    `SunPhungFlightEvent`; tài liệu).
+  - `fe5f82fd`: dòng 2506 (Aviator Classic của đời B) vào bảng gid ở `docs/cong/README.md` §5.
+  - `ee80a2a7`, `3ccea38b`: nhật ký phát hành client hai cổng, ngân sách đĩa ở KE-HOACH §3.5, VA-CLIENT của hai cổng.
+  - `7a29b3d1`: sửa (B), mục của làn ngay dưới. Không migration.
+- **Test lúc gộp** (worktree tạm, pg-test 55433):
+  - Bước 1: build 0 cảnh báo; `Games.Aviator.Tests` 102/102; Architecture 85/85; GameHost `*Aviator*` 34/34; Identity
+    `AviatorCrashAdmin` 6/6; Ledger `*Aviator*` + `AdminDefiner` 102/102.
+  - (B): build 0 cảnh báo, 0 lỗi; Architecture 85/85; ba bài tất định mới + bài hoàn cược cũ
+    `Aviator_a_refund_is_told_to_its_bettors_with_the_table_and_the_balance_back` 4/4. Bài cũ này đỏ trên main `1de72d99` khi chạy riêng,
+    trước (B); giờ xanh. Đột biến làn đã làm và ghi ở mục của làn; lead không làm lại.
+- **Deploy** (chủ cho phép deploy đứng): từ main sạch `7a29b3d1`, xong 02:29 UTC (09:29 VN). Trước đó khoá deploy trống; cổng và các
+  làn được dặn đứng yên.
+- **Hiện vật:**
+  - deploy exit 0; "Pending migrations: 0", "Schema is current: 280 migrations"; game-probe "PASS platform: 61 game(s)", lần này không
+    có dòng `game-status exited 4`.
+  - api, worker, admin dựng lại theo thẻ nội dung `c14beff3` (bước 1 chạm `Platform.Infrastructure`); `/health/version` = `c14beff3`
+    (commit `7a29b3d1`). Gamehost green chạy `7a29b3d1`; blue chờ 35 ván xong thì dừng, giữ lại để đọc log.
+  - 0 dòng Error/Critical ở api, worker, admin, gamehost-green từ 02:24 UTC.
+  - Ván sau deploy, chỉ đọc, tới 02:31 UTC: Aviator 506 quyết toán 14 ván, Qilin 508 9 ván, Sun Rồng 501 7 ván; 0 ván huỷ. Bàn bài:
+    66 ván đang giữ trên slot 2 (green); 47 ván của slot 1 đã kết thúc.
+  - Đối soát lúc worker khởi động 02:28:40 sạch (41.849 tài khoản, 2.957.374 giao dịch, outbox 0).
+- **Cạm bẫy:** lease của game 506 tăng epoch qua mỗi lần chuyển host (115 → 116 → 117 trong ba lần deploy đêm nay), nhưng
+  `acquired_at` vẫn là 2026-12-09 04:19 UTC. Vì vậy game-probe in "for 338968 s". Game 9, 501, 508 thì `acquired_at` mới. Chỉ ảnh hưởng
+  con số probe in ra, không ảnh hưởng ván; ghi lại, chưa giao.
+- **Còn mở:** khe hở đã biết của (B) (bàn cũ đang đọc dở đúng lúc hoàn) là việc kế của làn, sau Aviator 2b.
+- **Tiếp theo:** làn cổng deploy lại hitclub, go88 từ main này; làn Phương ngữ rebase lên main này rồi chạy staging một lần (chủ duyệt).
+
 ## 2026-12-13 — Sửa (B): chữ hoàn cược của Aviator, Qilin, Sun Rồng luôn đi SAU bàn (nhánh `portal/rules-a`)
 
 - **Lỗi:** `TellRefundAsync` gọi cho từng watcher hai lệnh: `Offer(chữ, kept: true)` rồi `Stale(version)`.
