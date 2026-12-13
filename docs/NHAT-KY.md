@@ -3,6 +3,35 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Lead: gộp và deploy Pha 3 đợt 1, C2 (số dư `317` cho slot mini đời B và cuối đăng nhập card đời B) lên production
+
+- **Gộp:** ff `b01ceb87` (nhánh `portal/mini-genb`, rebase của `da30c0b6` lên `8fd92e56`, cây backend `7fb74259` như bản lead cổng chạy PG).
+  Trước đó còn gộp ff `8fd92e56`: nhật ký hai cổng deploy lại một lần sau C1a + C1 + C1b.
+- **Lead soát lúc gộp** (đường sau COMMIT, một vòng):
+  - Không có bút toán mới, không đổi giao dịch nào, không migration.
+  - `LedgerBalancePublisher.cs:46` chỉ thêm điều kiện `!policy.PushesSlotSpins`; cách xác nhận outbox không đổi.
+  - `WireDialects.BalancePushOf`: Sunwin false, SimmsJson true, dây khác ném lỗi (đóng khi hỏng).
+  - `AddPlatformDefaults` đăng ký chính sách ngay sau `Portal.From`. Mọi host vốn đã parse cổng ở dòng trên, nên không thêm kiểu chết lúc khởi động nào mới.
+  - `317` cuối LogIn card đời B dùng đúng `view.Balances` của cmd 100, không đọc sổ thêm.
+  - Build `--no-incremental` 0 cảnh báo; Architecture 96/96; PG 55433 `LedgerBalancePublisherTests` + `WireDialectTests` 20/20; `doc_refs` OK.
+  - Đột biến: dựa vào bốn phép của làn (mục C2 dưới đây), cộng phép 1 lead cổng tự chạy lại; lead không chạy lại.
+- **Deploy** (chủ cho phép deploy đứng), từ main sạch `b01ceb87`, 21:24–21:30 UTC:
+  - "Pending migrations: 0"; mọi image .NET dựng lại `b01ceb87` (Core + Infrastructure đổi); gamehost green phục vụ, blue rút;
+  - game-probe "PASS platform: 62 game(s)"; exit 0. Game 1, 2, 4 có `exited 4` do đọc hết giờ, thử lại thì "open" (lỗi probe chậm cũ).
+- **Hiện vật:**
+  - `/health/version` = `b01ceb87`.
+  - 0 dòng Error/Critical ở api, worker, admin, gamehost-green và gamehost-blue (host cũ chạy suốt lúc dựng) từ 21:24 UTC. Lần này DB không nghẽn (tải lúc bắt đầu 6–11).
+  - Relay outbox khởi động với `ledger.transaction.applied -> LedgerBalancePublisher`; đối soát sạch (42.902 tài khoản, outbox 0).
+  - Chỉ đọc, từ 21:28 UTC:
+    - đã quyết toán: Tài Xỉu 3, Aviator 6, Qilin 4, Sun Rồng 3; 0 ván huỷ;
+    - bàn bài: 4 ván kết thúc;
+    - slot: 199 có 5 lượt, 202 có 2 lượt (lần này bot quay ngay sau khi đổi host);
+    - ván Live: 37 dòng cập nhật trong 2 phút.
+- **Tiếp theo:**
+  - Làn cổng deploy lại hitclub, go88 từ main này.
+  - e2e `genb-wire.mjs` (thứ tự 1003 / 317) chờ tài khoản 2.3 hoặc e2e cục bộ.
+  - Aviator chờ So luật A rebase.
+
 ## 2026-12-14 — Pha 3 đợt 1, C2: số dư `317` sau lượt slot mini đời B, và `317` khi đăng nhập socket card đời B (nhánh `portal/mini-genb`)
 
 - **Việc** (THIET-KE-SOCKET-MINI §4 bước 3; lead duyệt điều kiện A và phương án (a) 14/12):
