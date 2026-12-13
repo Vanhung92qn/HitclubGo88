@@ -56,8 +56,8 @@ Mã của ta, dưới `backend/src/`:
 | SSS | `Platform.Infrastructure/Games/Slots/SlotSpinStore.cs` |
 | SHS | `Platform.Infrastructure/Games/Slots/SlotHistoryStore.cs` |
 | LBP | `Platform.Infrastructure/Outbox/LedgerBalancePublisher.cs` |
-| KAT | `Games.Slots/KimCuongAnyTwo/KimCuongAnyTwoMachine.cs` |
-| KL | `Games.Slots/KimCuongLines.cs` |
+| KAT | `Games.Slots/KimCuong/AnyTwo/KimCuongAnyTwoMachine.cs` |
+| KL | `Games.Slots/KimCuong/KimCuongLines.cs` |
 
 ## 1. Phong bì và định tuyến
 
@@ -88,7 +88,7 @@ Mã của ta, dưới `backend/src/`:
     - chiều ra: gid chuẩn → 202, ở 1300, 1302, 1304 và ở `Js[].gid` của 10000. JC:39-46 so `Js[e].gid.toString()` với
       `gameIdJackpot`; MGD:110-135 gom dòng theo `gid`.
   - Thiếu chiều ra ⇒ client bỏ khung ⇒ máy quay mãi.
-  - Thiếu chiều vào ⇒ `SlotWires.Of(202)` trả về máy KC **Sunwin** (SW:58; `Platform.GameHost/Games/Slots/KimCuong/KimCuongWire.cs:12`)
+  - Thiếu chiều vào ⇒ `SlotWires.Of(202)` trả về máy KC **Sunwin** (SW:58; `Platform.GameHost/Games/Slots/KimCuong/Classic/KimCuongClassicWire.cs:12`)
     ⇒ sai luật **im lặng**, vì mã 1–5 khác nghĩa giữa hai bản (mục 5.2).
   - MP 199 không cần ánh xạ vì luật khớp (SO-LUAT §4). [SUY] Lead có thể vẫn muốn cấp gid chuẩn riêng cho đồng bộ.
 

@@ -1,4 +1,4 @@
-namespace Games.Slots;
+namespace Games.Slots.KimCuong;
 
 /// <summary>
 /// The twenty lines of every Kim Cương version, as <see cref="LineGrid.Cell"/> reads a grid: each line's row on each reel, by

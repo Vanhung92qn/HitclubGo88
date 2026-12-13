@@ -103,13 +103,13 @@ public static class SlotMachines
     public static IReadOnlyList<ISlotMachine> All { get; } =
     [
         new MiniPoker.MiniPokerMachine(),
-        new KimCuong.KimCuongMachine(),
+        new KimCuong.Classic.KimCuongClassicMachine(),
         new DragonBall.DragonBallMachine(),
         new ThanTai.ThanTaiMachine(),
         new ThuyCung.ThuyCungMachine(),
         new Avenger.AvengerMachine(),
         new HaiTac.HaiTacMachine(),
-        new KimCuongAnyTwo.KimCuongAnyTwoMachine(KimCuongAnyTwoGid),
+        new KimCuong.AnyTwo.KimCuongAnyTwoMachine(KimCuongAnyTwoGid),
     ];
 
     /// <summary>

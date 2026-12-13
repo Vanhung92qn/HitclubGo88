@@ -1,5 +1,5 @@
 using System.Globalization;
-using Games.Slots.KimCuong;
+using Games.Slots.KimCuong.Classic;
 using Games.Slots.MiniPoker;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.Slots;
@@ -37,9 +37,9 @@ public sealed class SlotCompactionTests(PostgresFixture fixture)
         await slots.SpinAsync(player, MiniPokerMachine.Gid, 100, SlotWorld.OneLine, Ct);
         var newestPoker = (await slots.SpinAsync(player, MiniPokerMachine.Gid, 100, SlotWorld.OneLine, Ct)).Taken!.SpinId;
 
-        await slots.OrderAsync(player, KimCuongMachine.Gid, SlotWorld.TwoPurpleGrid, Ct);
-        await slots.SpinAsync(player, KimCuongMachine.Gid, 100, SlotWorld.TwentyLines, Ct);
-        var newestKim = (await slots.SpinAsync(player, KimCuongMachine.Gid, 100, SlotWorld.TwentyLines, Ct)).Taken!.SpinId;
+        await slots.OrderAsync(player, KimCuongClassicMachine.Gid, SlotWorld.TwoPurpleGrid, Ct);
+        await slots.SpinAsync(player, KimCuongClassicMachine.Gid, 100, SlotWorld.TwentyLines, Ct);
+        var newestKim = (await slots.SpinAsync(player, KimCuongClassicMachine.Gid, 100, SlotWorld.TwentyLines, Ct)).Taken!.SpinId;
 
         var balances = await world.BalancesAsync();
         var lifetimes = await world.LifetimesAsync();

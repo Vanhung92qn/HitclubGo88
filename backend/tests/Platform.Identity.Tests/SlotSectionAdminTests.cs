@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Games.Slots;
 using Games.Slots.Cc30;
-using Games.Slots.KimCuong;
+using Games.Slots.KimCuong.Classic;
 using Games.Slots.NaTra;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -67,12 +67,12 @@ public sealed class SlotSectionAdminTests(PostgresFixture fixture)
         var spinner = await h.PlayerAsync();
         for (var i = 0; i < 6; i++)
         {
-            Assert.NotNull((await h.SpinAsync(spinner, KimCuongMachine.Gid)).Taken);
+            Assert.NotNull((await h.SpinAsync(spinner, KimCuongClassicMachine.Gid)).Taken);
         }
 
         var bot = await h.BotAsync();
         await h.ExecAsync("INSERT INTO game.slot_bots (game_id, enabled, changed_by) VALUES (202, true, 'the tests')");
-        await h.BotSpinAsync(bot, KimCuongMachine.Gid, contribution: 11);
+        await h.BotSpinAsync(bot, KimCuongClassicMachine.Gid, contribution: 11);
 
         // An order opens Thiên Kiếp at the next paid spin: the session waits for a pick, its board drawn ahead.
         var picker = await h.PlayerAsync();
@@ -87,14 +87,14 @@ public sealed class SlotSectionAdminTests(PostgresFixture fixture)
         Assert.Equal(18, tiles.Count);
         Assert.False(tiles[2202].GetProperty("open").GetBoolean());
 
-        var kimCuong = tiles[KimCuongMachine.Gid];
+        var kimCuong = tiles[KimCuongClassicMachine.Gid];
         Assert.Equal("spin", kimCuong.GetProperty("family").GetString());
         var people = kimCuong.GetProperty("people");
         var raw = await h.Db.ScalarAsync<string>(
             $"""
             SELECT count(*) || ' ' || sum(CASE WHEN s.free_spin THEN 0 ELSE s.total_bet END) || ' ' || sum(s.won + s.bonus_won + s.jackpot_won)
               FROM game.slot_spin AS s JOIN identity.player AS p ON p.id = s.player_id AND p.kind <> 2
-             WHERE s.game_id = {KimCuongMachine.Gid}
+             WHERE s.game_id = {KimCuongClassicMachine.Gid}
             """);
         Assert.Equal(raw, $"{people.GetProperty("plays").GetInt64()} {people.GetProperty("bet").GetInt64()} {people.GetProperty("paid").GetInt64()}");
         Assert.Equal(1, people.GetProperty("players").GetInt32());
@@ -142,7 +142,7 @@ public sealed class SlotSectionAdminTests(PostgresFixture fixture)
         var spins = new List<long>();
         for (var i = 0; i < 3; i++)
         {
-            spins.Add((await h.SpinAsync(spinner, KimCuongMachine.Gid)).Taken!.SpinId);
+            spins.Add((await h.SpinAsync(spinner, KimCuongClassicMachine.Gid)).Taken!.SpinId);
         }
 
         var picker = await h.PlayerAsync();
@@ -161,12 +161,12 @@ public sealed class SlotSectionAdminTests(PostgresFixture fixture)
             Assert.Equal((int)OutcomeSource.Forced, lines[0].GetProperty("source").GetInt32());
         }
 
-        using (var mine = JsonDocument.Parse(await h.Section.PlaysAsync(today, today, [KimCuongMachine.Gid], spinner.Username, 100, 1, false, false, null, 0, 50, Ct)))
+        using (var mine = JsonDocument.Parse(await h.Section.PlaysAsync(today, today, [KimCuongClassicMachine.Gid], spinner.Username, 100, 1, false, false, null, 0, 50, Ct)))
         {
             Assert.Equal(3, mine.RootElement.GetProperty("page").GetProperty("total").GetInt32());
         }
 
-        using (var none = JsonDocument.Parse(await h.Section.PlaysAsync(today, today, [KimCuongMachine.Gid], picker.Username, null, null, false, false, null, 0, 50, Ct)))
+        using (var none = JsonDocument.Parse(await h.Section.PlaysAsync(today, today, [KimCuongClassicMachine.Gid], picker.Username, null, null, false, false, null, 0, 50, Ct)))
         {
             Assert.Equal(0, none.RootElement.GetProperty("page").GetProperty("total").GetInt32());
         }
@@ -212,7 +212,7 @@ public sealed class SlotSectionAdminTests(PostgresFixture fixture)
         var past = await h.PlayerAsync();
         for (var i = 0; i < 3; i++)
         {
-            Assert.NotNull((await h.SpinAsync(past, KimCuongMachine.Gid)).Taken);
+            Assert.NotNull((await h.SpinAsync(past, KimCuongClassicMachine.Gid)).Taken);
         }
 
         var calendar = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId);
@@ -228,13 +228,13 @@ public sealed class SlotSectionAdminTests(PostgresFixture fixture)
         var now = await h.PlayerAsync();
         for (var i = 0; i < 2; i++)
         {
-            Assert.NotNull((await h.SpinAsync(now, KimCuongMachine.Gid)).Taken);
+            Assert.NotNull((await h.SpinAsync(now, KimCuongClassicMachine.Gid)).Taken);
         }
 
         var nowBet = await h.Db.ScalarAsync<long>($"SELECT sum(total_bet)::bigint FROM game.slot_spin WHERE player_id = {now.Test.Id}");
         var nowPaid = await h.Db.ScalarAsync<long>($"SELECT sum(won + bonus_won + jackpot_won)::bigint FROM game.slot_spin WHERE player_id = {now.Test.Id}");
 
-        using var stats = JsonDocument.Parse(await h.Section.StatsAsync(day, today, [KimCuongMachine.Gid], Ct));
+        using var stats = JsonDocument.Parse(await h.Section.StatsAsync(day, today, [KimCuongClassicMachine.Gid], Ct));
         var days = stats.RootElement.GetProperty("stats").GetProperty("days").EnumerateArray().ToDictionary(d => d.GetProperty("day").GetString()!);
         var built = days[day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)];
         Assert.Equal("built", built.GetProperty("kind").GetString());
@@ -251,7 +251,7 @@ public sealed class SlotSectionAdminTests(PostgresFixture fixture)
         Assert.Equal(nowBet, lines[0].GetProperty("bet").GetInt64());
 
         using var one = JsonDocument.Parse((await h.Section.PlayerAsync(now.Test.Id, today, today, Ct))!);
-        Assert.Equal([(int)KimCuongMachine.Gid], one.RootElement.GetProperty("games").EnumerateArray().Select(g => g.GetProperty("gameId").GetInt32()));
+        Assert.Equal([(int)KimCuongClassicMachine.Gid], one.RootElement.GetProperty("games").EnumerateArray().Select(g => g.GetProperty("gameId").GetInt32()));
         Assert.Null(await h.Section.PlayerAsync(-1, today, today, Ct));
     }
 
@@ -338,7 +338,7 @@ public sealed class SlotSectionAdminTests(PostgresFixture fixture)
         {
             var harness = new Harness(await fixture.CreateDatabaseAsync());
             var switches = new GameSwitchStore(harness.Db.App);
-            await switches.SetAsync(KimCuongMachine.Gid, open: true, "the tests", null, Ct);
+            await switches.SetAsync(KimCuongClassicMachine.Gid, open: true, "the tests", null, Ct);
             await switches.SetAsync(NaTraGame.Gid, open: true, "the tests", null, Ct);
             return harness;
         }

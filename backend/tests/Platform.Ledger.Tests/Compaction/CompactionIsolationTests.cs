@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Reflection;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using Games.Slots.KimCuong;
+using Games.Slots.KimCuong.Classic;
 using Games.Slots.NaTra;
 using Games.TrenDuoi;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -274,7 +274,7 @@ public sealed class CompactionIsolationTests(PostgresFixture fixture)
         var spinner = await slots.Players.PlayerAsync(Funds, Ct);
         for (var i = 0; i < 4; i++)
         {
-            Assert.NotNull((await slots.SpinAsync(spinner, KimCuongMachine.Gid, 100, SlotWorld.OneLine, Ct)).Taken);
+            Assert.NotNull((await slots.SpinAsync(spinner, KimCuongClassicMachine.Gid, 100, SlotWorld.OneLine, Ct)).Taken);
         }
 
         var trenduoi = await TrenDuoiWorld.CreateAsync(db, Ct);

@@ -4,7 +4,7 @@ using Platform.Core.Ledger;
 using Platform.GameHost.Games.Slots.Avenger;
 using Platform.GameHost.Games.Slots.DragonBall;
 using Platform.GameHost.Games.Slots.HaiTac;
-using Platform.GameHost.Games.Slots.KimCuong;
+using Platform.GameHost.Games.Slots.KimCuong.Classic;
 using Platform.GameHost.Games.Slots.MiniPoker;
 using Platform.GameHost.Games.Slots.ThanTai;
 using Platform.GameHost.Games.Slots.ThuyCung;
@@ -55,7 +55,7 @@ internal sealed record SlotTrialSpin(long Stake, IReadOnlyList<short> Symbols, I
 /// <summary>The version of each gid the zone serves. Another version's wire joins here.</summary>
 internal static class SlotWires
 {
-    public static IReadOnlyList<ISlotWire> All { get; } = [new MiniPokerWire(), new KimCuongWire(), new DragonBallWire(), new ThanTaiWire(), new ThuyCungWire(), new AvengerWire(), new HaiTacWire()];
+    public static IReadOnlyList<ISlotWire> All { get; } = [new MiniPokerWire(), new KimCuongClassicWire(), new DragonBallWire(), new ThanTaiWire(), new ThuyCungWire(), new AvengerWire(), new HaiTacWire()];
 
     public static ISlotWire? Of(long gameId) => All.FirstOrDefault(wire => wire.Machine.GameId == gameId);
 }

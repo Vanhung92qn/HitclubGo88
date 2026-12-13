@@ -1,6 +1,6 @@
 using System.Globalization;
 using Games.Slots.Cc30;
-using Games.Slots.KimCuong;
+using Games.Slots.KimCuong.Classic;
 using Games.Slots.NaTra;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -52,12 +52,12 @@ public sealed class SlotDayTests(PostgresFixture fixture)
 
         // What the summary says is what the raw rows add up to: the people's Kim Cương spins of the day, one row a source.
         Assert.Equal(
-            await db.ScalarAsync<long>($"SELECT sum(CASE WHEN free_spin THEN 0 ELSE total_bet END)::bigint FROM game.slot_spin WHERE game_id = {KimCuongMachine.Gid}"),
-            await db.ScalarAsync<long>($"SELECT sum(bet)::bigint FROM report.slot_day WHERE game_id = {KimCuongMachine.Gid}"));
+            await db.ScalarAsync<long>($"SELECT sum(CASE WHEN free_spin THEN 0 ELSE total_bet END)::bigint FROM game.slot_spin WHERE game_id = {KimCuongClassicMachine.Gid}"),
+            await db.ScalarAsync<long>($"SELECT sum(bet)::bigint FROM report.slot_day WHERE game_id = {KimCuongClassicMachine.Gid}"));
         Assert.Equal(
             await db.ScalarAsync<long>($"SELECT sum(won)::bigint FROM game.cc30_slot_session WHERE game_id = {NaTraGame.Gid}"),
             await db.ScalarAsync<long>($"SELECT sum(paid)::bigint FROM report.slot_day WHERE game_id = {NaTraGame.Gid}"));
-        Assert.Equal(2, await db.ScalarAsync<int>($"SELECT players FROM report.slot_day_game WHERE game_id = {KimCuongMachine.Gid} AND NOT bot"));
+        Assert.Equal(2, await db.ScalarAsync<int>($"SELECT players FROM report.slot_day_game WHERE game_id = {KimCuongClassicMachine.Gid} AND NOT bot"));
 
         // Nothing moved after the build: the hourly tick leaves the day as it is.
         var builtAt = await db.ScalarAsync<DateTime>("SELECT built_at FROM report.slot_day_build");
@@ -76,10 +76,10 @@ public sealed class SlotDayTests(PostgresFixture fixture)
 
         // A row of the summary gone: named too.
         await builder.BuildAsync(day, since, until, Ct);
-        await ExecAsync(db, $"DELETE FROM report.slot_day WHERE game_id = {KimCuongMachine.Gid}");
+        await ExecAsync(db, $"DELETE FROM report.slot_day WHERE game_id = {KimCuongClassicMachine.Gid}");
         Assert.Contains(
             (await Reconciler(db).RunAsync(Ct)).Violations,
-            v => v.Check == ReconciliationCheck.SlotDayMatchesItsRawRows && v.Detail.Contains($"game {KimCuongMachine.Gid}", StringComparison.Ordinal));
+            v => v.Check == ReconciliationCheck.SlotDayMatchesItsRawRows && v.Detail.Contains($"game {KimCuongClassicMachine.Gid}", StringComparison.Ordinal));
 
         // Built again from the raw rows: clean.
         await builder.BuildAsync(day, since, until, Ct);
@@ -98,7 +98,7 @@ public sealed class SlotDayTests(PostgresFixture fixture)
         // A compaction run whose horizon passed the day: its raw rows may be going; what was built stays as it is.
         await ExecAsync(db, string.Create(CultureInfo.InvariantCulture,
             $"INSERT INTO ledger.compaction_run (started_by, cutoff, finished_at, compacted_until) VALUES ('the tests', '{until.UtcDateTime:O}', clock_timestamp(), '{until.UtcDateTime:O}')"));
-        await ExecAsync(db, $"DELETE FROM game.slot_spin WHERE game_id = {KimCuongMachine.Gid} AND id = (SELECT min(id) FROM game.slot_spin)");
+        await ExecAsync(db, $"DELETE FROM game.slot_spin WHERE game_id = {KimCuongClassicMachine.Gid} AND id = (SELECT min(id) FROM game.slot_spin)");
         Assert.Null(await builder.BuildAsync(day, since, until, Ct));
         Assert.Equal(built, await db.ScalarAsync<string>(Rows));
 
@@ -200,11 +200,11 @@ public sealed class SlotDayTests(PostgresFixture fixture)
         var b = await spins.Players.PlayerAsync(Funds, Ct);
         for (var i = 0; i < 4; i++)
         {
-            Assert.NotNull((await spins.SpinAsync(a, KimCuongMachine.Gid, 100, SlotWorld.OneLine, Ct)).Taken);
+            Assert.NotNull((await spins.SpinAsync(a, KimCuongClassicMachine.Gid, 100, SlotWorld.OneLine, Ct)).Taken);
         }
 
-        await spins.SetAutoLoseAsync(KimCuongMachine.Gid, 10_000, Ct);
-        Assert.NotNull((await spins.SpinAsync(b, KimCuongMachine.Gid, 1000, SlotWorld.OneLine, Ct)).Taken);
+        await spins.SetAutoLoseAsync(KimCuongClassicMachine.Gid, 10_000, Ct);
+        Assert.NotNull((await spins.SpinAsync(b, KimCuongClassicMachine.Gid, 1000, SlotWorld.OneLine, Ct)).Taken);
 
         var sessions = await Cc30SlotWorld.CreateAsync(db, Ct);
         var c = await sessions.Players.PlayerAsync(Funds, Ct);

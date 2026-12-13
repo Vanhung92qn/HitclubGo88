@@ -1,5 +1,5 @@
 using System.Globalization;
-using Games.Slots.KimCuongAnyTwo;
+using Games.Slots.KimCuong.AnyTwo;
 
 namespace Games.Slots.Tests;
 

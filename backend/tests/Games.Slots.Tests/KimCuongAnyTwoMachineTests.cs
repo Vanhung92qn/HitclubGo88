@@ -1,5 +1,5 @@
-using Games.Slots.KimCuong;
-using Games.Slots.KimCuongAnyTwo;
+using Games.Slots.KimCuong.Classic;
+using Games.Slots.KimCuong.AnyTwo;
 
 namespace Games.Slots.Tests;
 
@@ -52,7 +52,7 @@ public sealed class KimCuongAnyTwoMachineTests
         }
 
         // The same twenty lines as the Sunwin machine, in the same order.
-        Assert.Equal(new KimCuongMachine().Lines, Machine.Lines);
+        Assert.Equal(new KimCuongClassicMachine().Lines, Machine.Lines);
     }
 
     [Theory]

@@ -1,11 +1,12 @@
-namespace Games.Slots.KimCuong;
+namespace Games.Slots.KimCuong.Classic;
 
 /// <summary>
 /// Kim Cương (gid 202, the client's TRUNGPS, bundle slot_kimcuong): three reels of three rows, twenty lines picked by the
 /// player, paid per line (slot_kimcuong/data/sprites/main/lc_kc.png). The sample of its history popup holds the table to
-/// account: stake 100, 20 lines, total 2,000, two lines paid, 80 won.
+/// account: stake 100, 20 lines, total 2,000, two lines paid, 80 won. The family's Classic version, the one the Sunwin client plays;
+/// the generation-B clients play <see cref="AnyTwo.KimCuongAnyTwoMachine"/>.
 /// </summary>
-public sealed class KimCuongMachine : ISlotMachine
+public sealed class KimCuongClassicMachine : ISlotMachine
 {
     public const short Gid = 202;
 

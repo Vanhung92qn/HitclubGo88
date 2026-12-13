@@ -1,5 +1,5 @@
 using Games.Slots;
-using Games.Slots.KimCuong;
+using Games.Slots.KimCuong.Classic;
 using Games.Slots.MiniPoker;
 using Games.Slots.ThanTai;
 using Microsoft.Extensions.Configuration;
@@ -47,7 +47,7 @@ public sealed class SlotBotDriverTests(PostgresFixture fixture) : IAsyncDisposab
 
         var player = await world.Players.PlayerAsync(Funds, Ct);
         await world.SetBotsAsync(MiniPokerMachine.Gid, enabled: true, Ct);
-        await world.SetBotsAsync(KimCuongMachine.Gid, enabled: false, Ct);
+        await world.SetBotsAsync(KimCuongClassicMachine.Gid, enabled: false, Ct);
         var books = await world.BooksAsync();
         var clock = new FakeTimeProvider(Peak);
         await using var driver = Driver(world, clock, SlotWorld.SignUpClosed, seed: 7);

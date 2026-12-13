@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
 using Games.Slots.DragonBall;
-using Games.Slots.KimCuong;
+using Games.Slots.KimCuong.Classic;
 using Games.Slots.MiniPoker;
 using Npgsql;
 using NpgsqlTypes;
@@ -27,9 +27,9 @@ public sealed partial class SocketGatewayTests
 
     private static readonly short[] TwoPurple =
     [
-        KimCuongMachine.Purple, KimCuongMachine.Purple, KimCuongMachine.Red,
-        KimCuongMachine.Red, KimCuongMachine.Red, KimCuongMachine.Red,
-        KimCuongMachine.Red, KimCuongMachine.Red, KimCuongMachine.Red,
+        KimCuongClassicMachine.Purple, KimCuongClassicMachine.Purple, KimCuongClassicMachine.Red,
+        KimCuongClassicMachine.Red, KimCuongClassicMachine.Red, KimCuongClassicMachine.Red,
+        KimCuongClassicMachine.Red, KimCuongClassicMachine.Red, KimCuongClassicMachine.Red,
     ];
 
     /// <summary>The example Dragon Ball prints: 4 lines of Piccolo, ×10 ×10, stake 100: 14,000.</summary>
@@ -51,7 +51,7 @@ public sealed partial class SocketGatewayTests
         await mini.SendAsync(SlotSubscribe(MiniPokerMachine.Gid));
         Assert.Equal($$"""[5,{"cmd":1300,"gid":199,"Js":[{{Seeds}}]}]""", (await mini.ReceiveAsync()).ToJsonString());
 
-        await mini.SendAsync(SlotSubscribe(KimCuongMachine.Gid));
+        await mini.SendAsync(SlotSubscribe(KimCuongClassicMachine.Gid));
         Assert.Equal($$"""[5,{"cmd":1300,"gid":202,"Js":[{{Seeds}}]}]""", (await mini.ReceiveAsync()).ToJsonString());
 
         await mini.SendAsync(SlotSubscribe(DragonBallMachine.Gid));
@@ -73,7 +73,7 @@ public sealed partial class SocketGatewayTests
         await using var mini = await MiniGameAsync(host, player, json: false);
 
         await mini.SendAsync(SlotSubscribe(MiniPokerMachine.Gid));
-        await mini.SendAsync(SlotSubscribe(KimCuongMachine.Gid));
+        await mini.SendAsync(SlotSubscribe(KimCuongClassicMachine.Gid));
         await mini.SendAsync(SlotSubscribe(DragonBallMachine.Gid));
 
         Assert.Equal(199, (await mini.ReceiveAsync())[1]!["gid"]!.GetValue<long>());
@@ -95,8 +95,8 @@ public sealed partial class SocketGatewayTests
         Assert.Equal("""[5,{"cmd":1302,"gid":199,"aid":1,"mX":250,"sbs":[44,45,28,22,9],"iJ":0}]""", (await mini.ReceiveAsync()).ToJsonString());
         Assert.Equal(Grant + 150, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct));
 
-        await SlotOrderAsync(host, player.PlayerId, KimCuongMachine.Gid, TwoPurple);
-        await mini.SendAsync(SlotSpin(KimCuongMachine.Gid, 100, [.. Enumerable.Range(0, 20)]));
+        await SlotOrderAsync(host, player.PlayerId, KimCuongClassicMachine.Gid, TwoPurple);
+        await mini.SendAsync(SlotSpin(KimCuongClassicMachine.Gid, 100, [.. Enumerable.Range(0, 20)]));
         Assert.Equal(
             """[5,{"cmd":1302,"gid":202,"aid":1,"mX":80,"sbs":[5,5,2,2,2,2,2,2,2],"wls":[{"lid":2,"iJ":0},{"lid":14,"iJ":0}]}]""",
             (await mini.ReceiveAsync()).ToJsonString());
@@ -127,8 +127,8 @@ public sealed partial class SocketGatewayTests
         Assert.Equal(1, poker["iJ"]!.GetValue<long>());
         Assert.Equal(500_001, poker["mX"]!.GetValue<long>());
 
-        await SlotOrderAsync(host, player.PlayerId, KimCuongMachine.Gid, null);
-        await mini.SendAsync(SlotSpin(KimCuongMachine.Gid, 100, [.. Enumerable.Range(0, 20)]));
+        await SlotOrderAsync(host, player.PlayerId, KimCuongClassicMachine.Gid, null);
+        await mini.SendAsync(SlotSpin(KimCuongClassicMachine.Gid, 100, [.. Enumerable.Range(0, 20)]));
         var kim = (await mini.ReceiveAsync())[1]!;
         Assert.Contains(kim["wls"]!.AsArray(), line => line!["iJ"]!.GetValue<long>() == 1);
         Assert.True(kim["mX"]!.GetValue<long>() > 500_000);
@@ -152,7 +152,7 @@ public sealed partial class SocketGatewayTests
             """[5,{"cmd":1302,"gid":199,"mgs":"Bet không hợp lệ!"}]""",
             System.Text.Json.JsonSerializer.Serialize(await SpinAnswerAsync(mini, SlotSpin(MiniPokerMachine.Gid, 150, 0)), Unescaped));
         Assert.Equal("Bet không hợp lệ!", await SlotRefusalAsync(mini, SlotSpin(MiniPokerMachine.Gid, 100, 1)));
-        Assert.Equal("Bet không hợp lệ!", await SlotRefusalAsync(mini, SlotSpin(KimCuongMachine.Gid, 100, [20])));
+        Assert.Equal("Bet không hợp lệ!", await SlotRefusalAsync(mini, SlotSpin(KimCuongClassicMachine.Gid, 100, [20])));
         Assert.Equal("Bet không hợp lệ!", await SlotRefusalAsync(mini, SlotSpin(DragonBallMachine.Gid, 100, [0])));
 
         var bare = new JsonObject { ["cmd"] = 1302, ["gid"] = (long)MiniPokerMachine.Gid, ["b"] = 100, ["ls"] = new JsonArray(0) };
@@ -160,7 +160,7 @@ public sealed partial class SocketGatewayTests
 
         // 20 lines of 10,000 are 200,000; drain the player down to less.
         await DrainAsync(host, player.PlayerId);
-        Assert.Equal("Số dư không đủ.", await SlotRefusalAsync(mini, SlotSpin(KimCuongMachine.Gid, 10_000, [.. Enumerable.Range(0, 20)])));
+        Assert.Equal("Số dư không đủ.", await SlotRefusalAsync(mini, SlotSpin(KimCuongClassicMachine.Gid, 10_000, [.. Enumerable.Range(0, 20)])));
 
         await new GameSwitchStore(host.Db.App).SetAsync(MiniPokerMachine.Gid, open: false, "the tests", null, Ct);
         Assert.Equal("Game đang tạm dừng để bảo trì. Vui lòng quay lại sau.", await SlotRefusalAsync(mini, SlotSpin(MiniPokerMachine.Gid, 100, 0)));
@@ -189,7 +189,7 @@ public sealed partial class SocketGatewayTests
     public async Task The_lobby_is_told_the_open_games_jackpots_each_row_naming_its_game(bool json)
     {
         await using var host = await HostAsync();
-        await new GameSwitchStore(host.Db.App).SetAsync(KimCuongMachine.Gid, open: true, "the tests", null, Ct);
+        await new GameSwitchStore(host.Db.App).SetAsync(KimCuongClassicMachine.Gid, open: true, "the tests", null, Ct);
         var player = await host.SignUpAsync("slotlob01", "slotlobshow1");
         await using var mini = await MiniGameAsync(host, player, json);
 
@@ -210,7 +210,7 @@ public sealed partial class SocketGatewayTests
     {
         await using var host = await HostAsync();
         var switches = new GameSwitchStore(host.Db.App);
-        await switches.SetAsync(KimCuongMachine.Gid, open: true, "the tests", null, Ct);
+        await switches.SetAsync(KimCuongClassicMachine.Gid, open: true, "the tests", null, Ct);
         await switches.SetAsync(global::Games.Slots.SlotMachines.KimCuongAnyTwoGid, open: true, "the tests", null, Ct);
         Assert.Equal(
             "100,1000,10000",
@@ -240,7 +240,7 @@ public sealed partial class SocketGatewayTests
         await watching.ReceiveAsync();
 
         // A spin of another game first: nothing for this zone. Then its own: 1% of 1,000 on top of the seed.
-        await spinning.SendAsync(SlotSpin(KimCuongMachine.Gid, 100, 0));
+        await spinning.SendAsync(SlotSpin(KimCuongClassicMachine.Gid, 100, 0));
         await spinning.ReceiveAsync();
         await spinning.SendAsync(SlotSpin(MiniPokerMachine.Gid, 1_000, 0));
         await spinning.ReceiveAsync();
@@ -327,7 +327,7 @@ public sealed partial class SocketGatewayTests
     private static async Task OpenSlotsAsync(GameHostOverDatabase host)
     {
         var switches = new GameSwitchStore(host.Db.App);
-        foreach (var game in new[] { MiniPokerMachine.Gid, KimCuongMachine.Gid, DragonBallMachine.Gid })
+        foreach (var game in new[] { MiniPokerMachine.Gid, KimCuongClassicMachine.Gid, DragonBallMachine.Gid })
         {
             Assert.NotNull(await switches.SetAsync(game, open: true, "the tests", "open for the tests", Ct));
         }

@@ -2,7 +2,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Games.Slots;
 using Games.Slots.DragonBall;
-using Games.Slots.KimCuong;
+using Games.Slots.KimCuong.Classic;
 using Games.Slots.MiniPoker;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
@@ -26,9 +26,9 @@ public sealed class SlotEndpointContractTests(PostgresFixture fixture)
 
     private static readonly short[] TwoPurple =
     [
-        KimCuongMachine.Purple, KimCuongMachine.Purple, KimCuongMachine.Red,
-        KimCuongMachine.Red, KimCuongMachine.Red, KimCuongMachine.Red,
-        KimCuongMachine.Red, KimCuongMachine.Red, KimCuongMachine.Red,
+        KimCuongClassicMachine.Purple, KimCuongClassicMachine.Purple, KimCuongClassicMachine.Red,
+        KimCuongClassicMachine.Red, KimCuongClassicMachine.Red, KimCuongClassicMachine.Red,
+        KimCuongClassicMachine.Red, KimCuongClassicMachine.Red, KimCuongClassicMachine.Red,
     ];
 
     /// <summary>A Dragon Ball grid of distinct columns, row by row as a spin's <c>sbs</c>: bottom row, middle row, top row.</summary>
@@ -61,13 +61,13 @@ public sealed class SlotEndpointContractTests(PostgresFixture fixture)
         var world = await WorldAsync(api, "slothist1");
         var before = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
-        await world.SpinAsync(KimCuongMachine.Gid, 100, [.. Enumerable.Range(0, 20)], TwoPurple);
+        await world.SpinAsync(KimCuongClassicMachine.Gid, 100, [.. Enumerable.Range(0, 20)], TwoPurple);
         await world.SpinAsync(MiniPokerMachine.Gid, 100, [0], Nothing);
         var queens = await world.SpinAsync(MiniPokerMachine.Gid, 1_000, [0], Queens);
         await world.SpinAsync(DragonBallMachine.Gid, 100, [.. Enumerable.Range(0, 27)], DragonGrid);
         var after = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
-        using var kim = JsonDocument.Parse(await GetAsync(client, History(KimCuongMachine.Gid, 0), access));
+        using var kim = JsonDocument.Parse(await GetAsync(client, History(KimCuongClassicMachine.Gid, 0), access));
         var data = kim.RootElement.GetProperty("data");
         Assert.Equal(1, data.GetProperty("count").GetInt64());
         var item = data.GetProperty("items")[0];
@@ -116,7 +116,7 @@ public sealed class SlotEndpointContractTests(PostgresFixture fixture)
         await world.SpinAsync(MiniPokerMachine.Gid, 100, [0], Nothing);
         await world.SpinAsync(MiniPokerMachine.Gid, 100, [0], Queens);
         await world.SpinAsync(MiniPokerMachine.Gid, 100, [0], Pop);
-        await world.SpinAsync(KimCuongMachine.Gid, 100, [.. Enumerable.Range(0, 20)], TwoPurple);
+        await world.SpinAsync(KimCuongClassicMachine.Gid, 100, [.. Enumerable.Range(0, 20)], TwoPurple);
 
         using var top = JsonDocument.Parse(await GetAsync(client, $"/gw/sa/?command=fetchTopSlotMachine&gameId={MiniPokerMachine.Gid}&limit=6&skip=0", access));
 
@@ -133,7 +133,7 @@ public sealed class SlotEndpointContractTests(PostgresFixture fixture)
         Assert.Equal("Đôi J+", second.GetProperty("description").GetString());
         Assert.Equal(250, second.GetProperty("money").GetInt64());
 
-        using var kim = JsonDocument.Parse(await GetAsync(client, $"/gw/sa/?command=fetchTopSlotMachine&gameId={KimCuongMachine.Gid}&limit=6&skip=0", access));
+        using var kim = JsonDocument.Parse(await GetAsync(client, $"/gw/sa/?command=fetchTopSlotMachine&gameId={KimCuongClassicMachine.Gid}&limit=6&skip=0", access));
         Assert.Equal("Thắng", kim.RootElement.GetProperty("data").GetProperty("items")[0].GetProperty("description").GetString());
 
         using var unknown = JsonDocument.Parse(await GetAsync(client, "/gw/sa/?command=fetchTopSlotMachine&gameId=999&limit=6&skip=0", access));
@@ -164,7 +164,7 @@ public sealed class SlotEndpointContractTests(PostgresFixture fixture)
         var access = await SignUpAsync(client, "slotprof1");
         var world = await WorldAsync(api, "slotprof1");
         var queens = await world.SpinAsync(MiniPokerMachine.Gid, 100, [0], Queens);
-        var lines = await world.SpinAsync(KimCuongMachine.Gid, 100, [.. Enumerable.Range(0, 20)], TwoPurple);
+        var lines = await world.SpinAsync(KimCuongClassicMachine.Gid, 100, [.. Enumerable.Range(0, 20)], TwoPurple);
 
         using var page = JsonDocument.Parse(await GetAsync(client, "/gw/sa/?command=fetch-user-transaction3&limit=5&skip=0&assetName=gold", access));
 
@@ -183,7 +183,7 @@ public sealed class SlotEndpointContractTests(PostgresFixture fixture)
     private static async Task<SpinWorld> WorldAsync(ApiOverDatabase api, string username)
     {
         var switches = new GameSwitchStore(api.Db.App);
-        foreach (var game in new[] { MiniPokerMachine.Gid, KimCuongMachine.Gid, DragonBallMachine.Gid })
+        foreach (var game in new[] { MiniPokerMachine.Gid, KimCuongClassicMachine.Gid, DragonBallMachine.Gid })
         {
             await switches.SetAsync(game, open: true, "the tests", null, Ct);
         }

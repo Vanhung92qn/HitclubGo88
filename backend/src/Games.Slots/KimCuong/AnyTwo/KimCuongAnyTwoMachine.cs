@@ -1,4 +1,4 @@
-namespace Games.Slots.KimCuongAnyTwo;
+namespace Games.Slots.KimCuong.AnyTwo;
 
 /// <summary>
 /// Kim Cương as the Hitclub and Go88 clients play it (docs/cong/SO-LUAT-NHOM-A.md, Kim Cương): three reels of three rows,

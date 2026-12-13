@@ -31,7 +31,7 @@ Nhãn của từng khẳng định:
 | 100 | Tài Xỉu | **KHỚP** luật ván (cân cửa, Tài > 10). **KHÁC** phế: 1% [SUY] so với 2% của Sunwin | — (phế là cấu hình) | Đặt phế 1% trong cấu hình stack; hũ ảo (§2.3) |
 | 101 | Tài Xỉu MD5 | **KHÁC** — bản mới: không cân cửa, thắng 1,98×, cam kết MD5 ràng buộc kết quả | Luật thuần `Games.TaiXiu/Md5/` | Nối dây (chặn cược hai cửa, không hũ: §3.2); tài khoản nhà cái |
 | 199 | Mini Poker | **KHỚP** | — | — |
-| 202 | Kim Cương | **KHÁC** — máy khác (biểu tượng, bảng trả, cách đếm cặp) | Máy `Games.Slots/KimCuongAnyTwo/`; trọng số và cách đếm cặp chủ duyệt 2026-12-13 | Nối dây dưới mã chuẩn 2202 (§7) |
+| 202 | Kim Cương | **KHÁC** — máy khác (biểu tượng, bảng trả, cách đếm cặp) | Máy `Games.Slots/KimCuong/AnyTwo/`; trọng số và cách đếm cặp chủ duyệt 2026-12-13 | Nối dây dưới mã chuẩn 2202 (§7) |
 | 206 | Trên Dưới | **KHỚP** | — | — |
 | 1 | Tiến Lên Đếm Lá | **KHÁC** — đếm lá như Sunwin, nhưng hàng phạt nặng (14 / 14 / 18), 11 loại ăn trắng cho mọi ván, chặt chồng dồn cho người chặt cuối | Bản `Games.TienLen/HeavyBombs/`; mức giữ 112 lá đã chứng minh | Nối dây (§7): mức giữ và quyết toán cùng một luật của bàn |
 | 2 | Sâm Lốc | **KHÁC** — có đôi thông; đôi 2 không bị chặt; không có hai tứ quý; heo và tứ quý còn trên tay tính khác | Bước 1: luật Sunwin tách thành bản `Games.SamLoc/FoursOnly/`, luật đi theo ván (§12.4) | Bước 2: bản `PairStraights` (§12.6), mã chuẩn 2002, nối host ở 2d (§12.7); công tắc 2002 ĐÓNG; còn nợ Pha 3: ánh xạ gid 2 ↔ 2002 (§7) |
@@ -172,7 +172,7 @@ Nhãn của từng khẳng định:
 
 ### 5.1 So hai máy
 
-| | Sunwin: `Games.Slots/KimCuong/KimCuongMachine.cs` | Hitclub/Go88 [MÃ] `Help/luatCHoiKimCuong.png` |
+| | Sunwin: `Games.Slots/KimCuong/Classic/KimCuongClassicMachine.cs` | Hitclub/Go88 [MÃ] `Help/luatCHoiKimCuong.png` |
 |---|---|---|
 | Biểu tượng (mã) | 0 Wild, 1 Lam, 2 Đỏ (không trả), 3 Cam, 4 Lục, 5 Tím | 0 Wild, 1 Xu vàng, 2 Lam, 3 Lục, 4 Tím, 5 Đỏ [ĐO: khung `icDiamond0..5`, `icDiamondWild` của `kimcuong.plist`]. Client đổi mã 0 thành 6 = "Wild" để vẽ (`T089/KimCuongController.ts:248-252`) |
 | Bộ ba | Lam 85, Cam 20, Lục 7, Tím 3 (`:28-37`) | Wild×3 nổ hũ, Xu 85, Lam 40, Lục 20, Tím 8, Đỏ 3 |
@@ -199,7 +199,7 @@ Nhãn của từng khẳng định:
   1. Ba ô đọc được thành cùng một biểu tượng (Wild thay được) thì trả bộ ba cao nhất, và chỉ bộ ba đó.
   2. Nếu không có bộ ba, cộng mọi cặp Tím / Đỏ có ít nhất hai ô (tính cả Wild) ở bất kỳ vị trí nào trên dòng.
 - Chưa có mẫu ván thật để đối chiếu. Chủ duyệt cách đếm này 2026-12-13 (§8, "Theo đề xuất").
-- Mã: `Games.Slots/KimCuongAnyTwo/KimCuongAnyTwoMachine.cs:25-38` (bảng), `:119-135` (đọc một dòng).
+- Mã: `Games.Slots/KimCuong/AnyTwo/KimCuongAnyTwoMachine.cs:25-38` (bảng), `:119-135` (đọc một dòng).
 
 ### 5.3 Đường
 
@@ -208,7 +208,7 @@ Nhãn của từng khẳng định:
 - `sbs[i]` vào cuộn `i % 3`: `T075/RollerController.ts:259-270`.
 - Vậy hàng `r` của client là hàng `2 − r` theo `symbols[row * 3 + reel]`. Đổi xong thì trùng đúng 20 đường của máy Sunwin, cùng
   thứ tự [ĐO: test `Its_lines_are_the_clients_lines_with_rows_counted_from_the_bottom`].
-- Bảng đường chuyển về tầng họ để hai bản dùng chung: `Games.Slots/KimCuongLines.cs`.
+- Bảng đường chuyển về tầng họ để hai bản dùng chung: `Games.Slots/KimCuong/KimCuongLines.cs`.
 
 ### 5.4 Trọng số đề xuất — chủ duyệt 2026-12-13
 
@@ -266,7 +266,7 @@ Ghi để lead cổng chia việc. Làn này không đụng GameHost, Api, sổ 
   - popup lịch sử, lead cổng đo 2026-12-13 ([`go88/HOP-DONG-MINI-SLOT.md`](go88/HOP-DONG-MINI-SLOT.md) §5.2):
     - thứ tự 9 ô trùng `sbs`, hàng dưới trước [ĐO]: `listKc[0..2]` ở y = −75, `[3..5]` ở y = 0, `[6..8]` ở y = +75
       (`contentLscNew_cf38feb9.prefab`; `contentLshPortrait_f376d4af` cũng vậy). Nên `HistorySymbols` trả nguyên `symbols`, như
-      đang làm (`Games.Slots/KimCuongAnyTwo/KimCuongAnyTwoMachine.cs:115`), là đúng cho đời B;
+      đang làm (`Games.Slots/KimCuong/AnyTwo/KimCuongAnyTwoMachine.cs:115`), là đúng cho đời B;
     - đời B không đọc chữ "Loại" nào cho Mini Poker và Kim Cương: "Nổ hũ" là chữ tĩnh, `lbLoai` chỉ bật/tắt
       (`T074/TableCellLSH.ts:56-57`, `:79-80`). Nên `Describe` (`KimCuongAnyTwoMachine.cs:113`) không lên dây đời B;
   - việc dây, không phải luật: client đọc `"#" + sid.toString()` trước khi máy dừng (`T089/KimCuongController.ts:255`), nên khung

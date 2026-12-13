@@ -3,6 +3,39 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Pha 3 đợt 1, C1a: Kim Cương tách hai bản `Classic` (202) / `AnyTwo` (2202) — chỉ đổi tên và chuyển chỗ (nhánh `portal/mini-genb`)
+
+- **Việc:**
+  - Kim Cương có bản thứ hai từ bước 1A. CLAUDE.md §2 đòi tách ngay khi bản thứ hai tới.
+  - Lead cổng duyệt tên bản 14/12: `Classic` (máy Sunwin, gid 202) và `AnyTwo` (máy đời B, mã chuẩn 2202).
+  - Tách cả tầng luật lẫn dây GameHost trong một commit riêng, trước C1. Không đổi hành vi.
+- **Tệp** (`git mv`):
+  - `Games.Slots/KimCuong/KimCuongMachine.cs` → `Games.Slots/KimCuong/Classic/KimCuongClassicMachine.cs`, lớp `KimCuongClassicMachine`;
+  - `Games.Slots/KimCuongAnyTwo/KimCuongAnyTwoMachine.cs` → `Games.Slots/KimCuong/AnyTwo/KimCuongAnyTwoMachine.cs`, namespace
+    `Games.Slots.KimCuong.AnyTwo`;
+  - `Games.Slots/KimCuongLines.cs` → `Games.Slots/KimCuong/KimCuongLines.cs`, namespace `Games.Slots.KimCuong`: tầng họ, dùng chung hai
+    bản, không ghi gid;
+  - `Platform.GameHost/Games/Slots/KimCuong/KimCuongWire.cs` → `…/KimCuong/Classic/KimCuongClassicWire.cs`, lớp `KimCuongClassicWire`.
+- Gid ở tầng bản: 202 ở `KimCuongClassicMachine.Gid`; 2202 truyền vào `KimCuongAnyTwoMachine` từ `SlotMachines.KimCuongAnyTwoGid`. Đây
+  là hằng của sổ mã, như LocThu giữ 16.
+- Test (16 tệp) chỉ đổi `using` và tên kiểu; không giá trị kỳ vọng nào đổi.
+- **Không giá trị nào ra ngoài đổi.**
+  - Đã grep `nameof(`, `typeof(…).Name`, `GetType().Name` và đường dẫn tệp trong mã: không chỗ nào đưa tên lớp Kim Cương ra log, nhãn
+    metrics, DB, cấu hình hay dây.
+  - Gid, mã ký hiệu, khung dây giữ nguyên.
+- **Tài liệu sửa theo:**
+  - `cong/go88/HOP-DONG-MINI-SLOT.md` (bảng viết tắt KAT, KL; đường dây Kim Cương);
+  - `cong/SO-LUAT-NHOM-A.md` (năm chỗ);
+  - `THUAT-NGU.md`: dòng Kim Cương ghi hai bản và tên lớp mới; dòng `ISlotWire`;
+  - `Platform.Admin/web/public/minislot/SOURCES.md` (dòng 13-21 và 33-41: chú thích máy thêm một dòng nói tên bản).
+  - Nhật ký cũ giữ đường dẫn cũ (lịch sử không viết lại).
+- **Kiểm** (build `Platform.slnx --no-incremental` 0 cảnh báo, rồi `--no-build`):
+  - Games.Slots.Tests 549/549;
+  - 10 bài gateway slot, 16 lượt cả hai codec, trên PG của làn: 16/16;
+  - SlotAdminGrid + SlotBotPlan + SlotBotDriver 13/13;
+  - Architecture 96/96;
+  - doc_refs OK.
+
 ## 2026-12-14 — Cổng Hitclub + Go88: deploy lại hai cổng sau đợt Sunwin `04c6b4ba` (2.1 + 2.2, B0–B6, V575) — REST đời B, captcha và socket chạy thật trên cổng (nhánh `portal/hitgo-stack`)
 
 - **Deploy:**

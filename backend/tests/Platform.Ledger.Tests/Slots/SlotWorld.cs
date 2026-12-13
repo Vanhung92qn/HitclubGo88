@@ -1,6 +1,6 @@
 using Games.Slots;
 using Games.Slots.DragonBall;
-using Games.Slots.KimCuong;
+using Games.Slots.KimCuong.Classic;
 using Games.Slots.MiniPoker;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
@@ -36,9 +36,9 @@ internal sealed class SlotWorld
     /// <summary>The sample of Kim Cương's history popup: two lines of two purple pay 80 at stake 100.</summary>
     public static readonly short[] TwoPurpleGrid =
     [
-        KimCuongMachine.Purple, KimCuongMachine.Purple, KimCuongMachine.Red,
-        KimCuongMachine.Red, KimCuongMachine.Red, KimCuongMachine.Red,
-        KimCuongMachine.Red, KimCuongMachine.Red, KimCuongMachine.Red,
+        KimCuongClassicMachine.Purple, KimCuongClassicMachine.Purple, KimCuongClassicMachine.Red,
+        KimCuongClassicMachine.Red, KimCuongClassicMachine.Red, KimCuongClassicMachine.Red,
+        KimCuongClassicMachine.Red, KimCuongClassicMachine.Red, KimCuongClassicMachine.Red,
     ];
 
     /// <summary>The lab's production: levers apply only with public sign-up closed.</summary>
@@ -63,7 +63,7 @@ internal sealed class SlotWorld
     public static async Task<SlotWorld> CreateAsync(TestDatabase db, CancellationToken cancellationToken)
     {
         var switches = new GameSwitchStore(db.App);
-        foreach (var game in new[] { MiniPokerMachine.Gid, KimCuongMachine.Gid, DragonBallMachine.Gid })
+        foreach (var game in new[] { MiniPokerMachine.Gid, KimCuongClassicMachine.Gid, DragonBallMachine.Gid })
         {
             Assert.NotNull(await switches.SetAsync(game, open: true, "the tests", "open for the tests", cancellationToken));
         }

@@ -1,5 +1,5 @@
 using Games.Slots.DragonBall;
-using Games.Slots.KimCuong;
+using Games.Slots.KimCuong.Classic;
 using Games.Slots.MiniPoker;
 
 namespace Games.Slots.Tests;
@@ -12,7 +12,7 @@ public sealed class MachineTests
     private static readonly int[] TheMiniPokerLine = [0];
 
     private static readonly MiniPokerMachine MiniPoker = new();
-    private static readonly KimCuongMachine KimCuong = new();
+    private static readonly KimCuongClassicMachine KimCuong = new();
     private static readonly DragonBallMachine DragonBall = new();
 
     // suit: 0 Bích, 1 Tép, 2 Rô, 3 Cơ (MauBinh_CardLib.ts:67-69); number 1 is the Ace, as the client's code has it.
@@ -103,9 +103,9 @@ public sealed class MachineTests
         // Lines 2 [0,0,0] and 14 [0,0,1] both read purple, purple, then red on either third reel; no other line pays.
         short[] grid =
         [
-            KimCuongMachine.Purple, KimCuongMachine.Purple, KimCuongMachine.Red,
-            KimCuongMachine.Red, KimCuongMachine.Red, KimCuongMachine.Red,
-            KimCuongMachine.Red, KimCuongMachine.Red, KimCuongMachine.Red,
+            KimCuongClassicMachine.Purple, KimCuongClassicMachine.Purple, KimCuongClassicMachine.Red,
+            KimCuongClassicMachine.Red, KimCuongClassicMachine.Red, KimCuongClassicMachine.Red,
+            KimCuongClassicMachine.Red, KimCuongClassicMachine.Red, KimCuongClassicMachine.Red,
         ];
         var outcome = KimCuong.Evaluate(grid, 100, EveryKimCuongLine);
         Assert.Equal(2_000, KimCuong.TotalBet(100, EveryKimCuongLine));
@@ -114,26 +114,26 @@ public sealed class MachineTests
     }
 
     [Theory]
-    [InlineData(KimCuongMachine.Blue, KimCuongMachine.Blue, KimCuongMachine.Blue, 8_500)]
-    [InlineData(KimCuongMachine.Orange, KimCuongMachine.Orange, KimCuongMachine.Orange, 2_000)]
-    [InlineData(KimCuongMachine.Green, KimCuongMachine.Green, KimCuongMachine.Green, 700)]
-    [InlineData(KimCuongMachine.Purple, KimCuongMachine.Purple, KimCuongMachine.Purple, 300)]
-    [InlineData(KimCuongMachine.Green, KimCuongMachine.Green, KimCuongMachine.Red, 80)]
-    [InlineData(KimCuongMachine.Purple, KimCuongMachine.Purple, KimCuongMachine.Red, 40)]
-    [InlineData(KimCuongMachine.Red, KimCuongMachine.Red, KimCuongMachine.Red, 0)]
-    [InlineData(KimCuongMachine.Blue, KimCuongMachine.Blue, KimCuongMachine.Red, 0)]
-    [InlineData(KimCuongMachine.Red, KimCuongMachine.Green, KimCuongMachine.Green, 0)]
-    [InlineData(KimCuongMachine.Wild, KimCuongMachine.Blue, KimCuongMachine.Blue, 8_500)]
-    [InlineData(KimCuongMachine.Wild, KimCuongMachine.Wild, KimCuongMachine.Red, 80)]
-    [InlineData(KimCuongMachine.Wild, KimCuongMachine.Red, KimCuongMachine.Red, 0)]
+    [InlineData(KimCuongClassicMachine.Blue, KimCuongClassicMachine.Blue, KimCuongClassicMachine.Blue, 8_500)]
+    [InlineData(KimCuongClassicMachine.Orange, KimCuongClassicMachine.Orange, KimCuongClassicMachine.Orange, 2_000)]
+    [InlineData(KimCuongClassicMachine.Green, KimCuongClassicMachine.Green, KimCuongClassicMachine.Green, 700)]
+    [InlineData(KimCuongClassicMachine.Purple, KimCuongClassicMachine.Purple, KimCuongClassicMachine.Purple, 300)]
+    [InlineData(KimCuongClassicMachine.Green, KimCuongClassicMachine.Green, KimCuongClassicMachine.Red, 80)]
+    [InlineData(KimCuongClassicMachine.Purple, KimCuongClassicMachine.Purple, KimCuongClassicMachine.Red, 40)]
+    [InlineData(KimCuongClassicMachine.Red, KimCuongClassicMachine.Red, KimCuongClassicMachine.Red, 0)]
+    [InlineData(KimCuongClassicMachine.Blue, KimCuongClassicMachine.Blue, KimCuongClassicMachine.Red, 0)]
+    [InlineData(KimCuongClassicMachine.Red, KimCuongClassicMachine.Green, KimCuongClassicMachine.Green, 0)]
+    [InlineData(KimCuongClassicMachine.Wild, KimCuongClassicMachine.Blue, KimCuongClassicMachine.Blue, 8_500)]
+    [InlineData(KimCuongClassicMachine.Wild, KimCuongClassicMachine.Wild, KimCuongClassicMachine.Red, 80)]
+    [InlineData(KimCuongClassicMachine.Wild, KimCuongClassicMachine.Red, KimCuongClassicMachine.Red, 0)]
     public void Kim_cuong_reads_one_line_by_its_best_row(short first, short second, short third, long won)
     {
         // Line 1 is the middle row; the other two rows are all red and pay nothing on it.
         short[] grid =
         [
-            KimCuongMachine.Red, KimCuongMachine.Red, KimCuongMachine.Red,
+            KimCuongClassicMachine.Red, KimCuongClassicMachine.Red, KimCuongClassicMachine.Red,
             first, second, third,
-            KimCuongMachine.Red, KimCuongMachine.Red, KimCuongMachine.Red,
+            KimCuongClassicMachine.Red, KimCuongClassicMachine.Red, KimCuongClassicMachine.Red,
         ];
         Assert.Equal(won, KimCuong.Evaluate(grid, 100, [1]).Won);
     }
@@ -143,9 +143,9 @@ public sealed class MachineTests
     {
         short[] top =
         [
-            KimCuongMachine.Red, KimCuongMachine.Red, KimCuongMachine.Red,
-            KimCuongMachine.Red, KimCuongMachine.Red, KimCuongMachine.Red,
-            KimCuongMachine.Wild, KimCuongMachine.Wild, KimCuongMachine.Wild,
+            KimCuongClassicMachine.Red, KimCuongClassicMachine.Red, KimCuongClassicMachine.Red,
+            KimCuongClassicMachine.Red, KimCuongClassicMachine.Red, KimCuongClassicMachine.Red,
+            KimCuongClassicMachine.Wild, KimCuongClassicMachine.Wild, KimCuongClassicMachine.Wild,
         ];
         var pop = KimCuong.Evaluate(top, 100, [0]);
         Assert.True(pop.Jackpot);
@@ -155,9 +155,9 @@ public sealed class MachineTests
         // Lines 0 and 11 share the first two reels; a second line of three Wilds pays as the best the Wilds stand for.
         short[] twoLines =
         [
-            KimCuongMachine.Red, KimCuongMachine.Red, KimCuongMachine.Red,
-            KimCuongMachine.Red, KimCuongMachine.Red, KimCuongMachine.Wild,
-            KimCuongMachine.Wild, KimCuongMachine.Wild, KimCuongMachine.Wild,
+            KimCuongClassicMachine.Red, KimCuongClassicMachine.Red, KimCuongClassicMachine.Red,
+            KimCuongClassicMachine.Red, KimCuongClassicMachine.Red, KimCuongClassicMachine.Wild,
+            KimCuongClassicMachine.Wild, KimCuongClassicMachine.Wild, KimCuongClassicMachine.Wild,
         ];
         var both = KimCuong.Evaluate(twoLines, 100, [0, 11]);
         Assert.True(both.Jackpot);
@@ -317,7 +317,7 @@ public sealed class MachineTests
         Assert.Throws<ArgumentException>(() => DragonBall.HistorySymbols([.. spun.Take(9)]));
 
         short[] grid = [.. Enumerable.Range(0, 9).Select(cell => (short)cell)];
-        Assert.Equal(grid, SlotMachines.Of(KimCuongMachine.Gid)!.HistorySymbols(grid));
+        Assert.Equal(grid, SlotMachines.Of(KimCuongClassicMachine.Gid)!.HistorySymbols(grid));
         short[] hand = [1, 2, 3, 4, 5];
         Assert.Equal(hand, SlotMachines.Of(MiniPokerMachine.Gid)!.HistorySymbols(hand));
     }

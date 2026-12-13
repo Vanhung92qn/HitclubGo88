@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using Games.Slots.DragonBall;
-using Games.Slots.KimCuong;
+using Games.Slots.KimCuong.Classic;
 using Games.Slots.MiniPoker;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
@@ -135,9 +135,9 @@ public sealed class SlotSpinStoreTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await SlotWorld.CreateAsync(db, Ct);
         var player = await world.Players.PlayerAsync(Funds, Ct);
-        await world.OrderAsync(player, KimCuongMachine.Gid, SlotWorld.TwoPurpleGrid, Ct);
+        await world.OrderAsync(player, KimCuongClassicMachine.Gid, SlotWorld.TwoPurpleGrid, Ct);
 
-        var taken = (await world.SpinAsync(player, KimCuongMachine.Gid, 100, SlotWorld.TwentyLines, Ct)).Taken!;
+        var taken = (await world.SpinAsync(player, KimCuongClassicMachine.Gid, 100, SlotWorld.TwentyLines, Ct)).Taken!;
 
         Assert.Equal(2_000, taken.TotalBet);
         Assert.Equal(80, taken.Paid);
@@ -190,23 +190,23 @@ public sealed class SlotSpinStoreTests(PostgresFixture fixture)
         var player = await world.Players.PlayerAsync(Funds, Ct);
         for (var i = 0; i < 5; i++)
         {
-            await world.OrderAsync(player, KimCuongMachine.Gid, SlotWorld.TwoPurpleGrid, Ct);
-            await world.SpinAsync(player, KimCuongMachine.Gid, 100, SlotWorld.TwentyLines, Ct);
+            await world.OrderAsync(player, KimCuongClassicMachine.Gid, SlotWorld.TwoPurpleGrid, Ct);
+            await world.SpinAsync(player, KimCuongClassicMachine.Gid, 100, SlotWorld.TwentyLines, Ct);
         }
 
-        var grown = await world.PoolAsync(KimCuongMachine.Gid, 100, Ct);
+        var grown = await world.PoolAsync(KimCuongClassicMachine.Gid, 100, Ct);
         Assert.Equal(500_000 + (5 * 20), grown);
 
         // A forced pop lands on a line played, wherever it may be.
-        await world.OrderAsync(player, KimCuongMachine.Gid, null, Ct);
+        await world.OrderAsync(player, KimCuongClassicMachine.Gid, null, Ct);
         var balance = await world.Players.BalanceAsync(player.Main, Ct);
-        var taken = (await world.SpinAsync(player, KimCuongMachine.Gid, 100, SlotWorld.TwentyLines, Ct)).Taken!;
+        var taken = (await world.SpinAsync(player, KimCuongClassicMachine.Gid, 100, SlotWorld.TwentyLines, Ct)).Taken!;
 
         Assert.True(taken.Jackpot);
         Assert.Single(taken.Lines, line => line.Jackpot);
         Assert.Equal(grown + 20, taken.JackpotWon);
         Assert.Equal(balance - 2_000 + taken.Paid, await world.Players.BalanceAsync(player.Main, Ct));
-        Assert.Equal(500_000, await world.PoolAsync(KimCuongMachine.Gid, 100, Ct));
+        Assert.Equal(500_000, await world.PoolAsync(KimCuongClassicMachine.Gid, 100, Ct));
     }
 
     [Theory]
@@ -234,7 +234,7 @@ public sealed class SlotSpinStoreTests(PostgresFixture fixture)
         // The first line alone costs what it has; twenty do not.
         var player = await world.Players.PlayerAsync(1_999, Ct);
 
-        var result = await world.SpinAsync(player, KimCuongMachine.Gid, 100, SlotWorld.TwentyLines, Ct);
+        var result = await world.SpinAsync(player, KimCuongClassicMachine.Gid, 100, SlotWorld.TwentyLines, Ct);
 
         Assert.Equal(SlotSpinRefusal.InsufficientFunds, result.Refusal);
         Assert.Equal(1_999, await world.Players.BalanceAsync(player.Main, Ct));
@@ -264,8 +264,8 @@ public sealed class SlotSpinStoreTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await SlotWorld.CreateAsync(db, Ct);
         var player = await world.Players.PlayerAsync(Funds, Ct);
-        await world.OrderAsync(player, KimCuongMachine.Gid, SlotWorld.TwoPurpleGrid, Ct);
-        var order = await world.SpinOrderAsync(player, KimCuongMachine.Gid, 100, SlotWorld.TwentyLines, Ct);
+        await world.OrderAsync(player, KimCuongClassicMachine.Gid, SlotWorld.TwoPurpleGrid, Ct);
+        var order = await world.SpinOrderAsync(player, KimCuongClassicMachine.Gid, 100, SlotWorld.TwentyLines, Ct);
 
         var first = (await world.Store.SpinAsync(order, Ct)).Taken!;
         var balance = await world.Players.BalanceAsync(player.Main, Ct);
@@ -409,7 +409,7 @@ public sealed class SlotSpinStoreTests(PostgresFixture fixture)
 
         // Another player's spin and this player's other game leave it waiting.
         await world.SpinAsync(other, MiniPokerMachine.Gid, 100, SlotWorld.OneLine, Ct);
-        var inKim = (await world.SpinAsync(player, KimCuongMachine.Gid, 100, SlotWorld.OneLine, Ct)).Taken!;
+        var inKim = (await world.SpinAsync(player, KimCuongClassicMachine.Gid, 100, SlotWorld.OneLine, Ct)).Taken!;
         Assert.Equal((short)1, await db.ScalarAsync<short>($"SELECT outcome_from FROM game.slot_spin WHERE id = {inKim.SpinId}"));
         Assert.Equal((short)1, await db.ScalarAsync<short>("SELECT status FROM game.slot_force"));
 
@@ -426,11 +426,11 @@ public sealed class SlotSpinStoreTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await SlotWorld.CreateAsync(db, Ct);
         var player = await world.Players.PlayerAsync(Funds, Ct);
-        await world.SetAutoLoseAsync(KimCuongMachine.Gid, 10_000, Ct);
+        await world.SetAutoLoseAsync(KimCuongClassicMachine.Gid, 10_000, Ct);
 
         for (var i = 0; i < 25; i++)
         {
-            Assert.Equal(0, (await world.SpinAsync(player, KimCuongMachine.Gid, 100, SlotWorld.TwentyLines, Ct)).Taken!.Paid);
+            Assert.Equal(0, (await world.SpinAsync(player, KimCuongClassicMachine.Gid, 100, SlotWorld.TwentyLines, Ct)).Taken!.Paid);
         }
 
         Assert.Equal(25L, await db.ScalarAsync<long>("SELECT count(*) FROM game.slot_spin WHERE outcome_from = 3"));

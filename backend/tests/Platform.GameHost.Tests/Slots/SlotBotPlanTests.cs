@@ -2,7 +2,7 @@ using Games.Slots;
 using Games.Slots.Avenger;
 using Games.Slots.DragonBall;
 using Games.Slots.HaiTac;
-using Games.Slots.KimCuong;
+using Games.Slots.KimCuong.Classic;
 using Games.Slots.MiniPoker;
 using Games.Slots.ThanTai;
 using Games.Slots.ThuyCung;
@@ -71,7 +71,7 @@ public sealed class SlotBotPlanTests
         var peak = SlotBotPlan.PeakSecondsADay(Zone);
 
         Assert.Equal(100, SlotBotPlan.For(SlotMachines.Of(MiniPokerMachine.Gid)!, 100, 500_000, peak).TotalBet);
-        Assert.Equal(2_000, SlotBotPlan.For(SlotMachines.Of(KimCuongMachine.Gid)!, 100, 500_000, peak).TotalBet);
+        Assert.Equal(2_000, SlotBotPlan.For(SlotMachines.Of(KimCuongClassicMachine.Gid)!, 100, 500_000, peak).TotalBet);
         Assert.Equal(100, SlotBotPlan.For(SlotMachines.Of(DragonBallMachine.Gid)!, 100, 500_000, peak).TotalBet);
         Assert.Equal(2_500, SlotBotPlan.For(SlotMachines.Of(ThanTaiMachine.Gid)!, 100, 500_000, peak).TotalBet);
         Assert.Equal(2_000, SlotBotPlan.For(SlotMachines.Of(ThuyCungMachine.Gid)!, 100, 500_000, peak).TotalBet);

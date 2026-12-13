@@ -108,8 +108,8 @@ Bằng chứng:
 1. Ô `sbs` đi vào `receiveData`: `slot_kimcuong/_restored_scripts/r000/KimCuongMessageHandler.ts:60-61`.
 2. Mỗi mã thành `KimCuongItem.decodeItem(mã)`: `KimCuongGameView.ts:297-303`.
 3. Tên ảnh `tps_symbol_<mã>`: `KimCuong_SlotMachineItemView.ts:25-31`; máy vẽ frame `loaded_item_normal` cùng tên: `:75-83` (khai báo `KimCuongGameView.ts:96`). Hai prefab (`prefab_kimcuong.prefab`, `prefab_kimcuong_portrait.prefab`) điền đúng `slot_kimcuong/data/sprites/symbol/tps_symbol_0..5.png`, theo thứ tự mã.
-4. Tên server: `backend/src/Games.Slots/KimCuong/KimCuongMachine.cs:12-20`.
-5. Màu: đã mở cả 6 ảnh xem. Bảng trả trong ảnh hướng dẫn của client `slot_kimcuong/data/sprites/main/lc_kc.png` (đọc trên vùng cắt ra nền đen) khớp `KimCuongMachine.cs:32-40`: WILD×3 = JACKPOT, "Thay thế được cho mọi symbol khác" · xanh dương×3 X85 · cam×3 X20 · xanh lá×3 X7, ×2 X0.8 · tím×3 X3, ×2 X0.4 · đỏ không có dòng nào.
+4. Tên server: `backend/src/Games.Slots/KimCuong/Classic/KimCuongClassicMachine.cs:13-21`.
+5. Màu: đã mở cả 6 ảnh xem. Bảng trả trong ảnh hướng dẫn của client `slot_kimcuong/data/sprites/main/lc_kc.png` (đọc trên vùng cắt ra nền đen) khớp `KimCuongClassicMachine.cs:33-41`: WILD×3 = JACKPOT, "Thay thế được cho mọi symbol khác" · xanh dương×3 X85 · cam×3 X20 · xanh lá×3 X7, ×2 X0.8 · tím×3 X3, ×2 X0.4 · đỏ không có dòng nào.
 
 | Mã | Server | Tệp | Nguồn | px | byte | Hình gì | sha256 |
 |---|---|---|---|---|---|---|---|

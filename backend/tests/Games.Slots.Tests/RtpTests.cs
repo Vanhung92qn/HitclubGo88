@@ -1,6 +1,6 @@
 using System.Globalization;
 using Games.Slots.DragonBall;
-using Games.Slots.KimCuong;
+using Games.Slots.KimCuong.Classic;
 using Games.Slots.MiniPoker;
 
 namespace Games.Slots.Tests;
@@ -45,9 +45,9 @@ public sealed class RtpTests
     [Fact]
     public void Kim_cuong_returns_the_approved_rate_over_every_line_reading()
     {
-        var machine = new KimCuongMachine();
-        var table = KimCuongMachine.Reel.Weights;
-        var total = KimCuongMachine.Reel.Total;
+        var machine = new KimCuongClassicMachine();
+        var table = KimCuongClassicMachine.Reel.Weights;
+        var total = KimCuongClassicMachine.Reel.Total;
         decimal won = 0;
         decimal pop = 0;
         decimal ways = 0;
@@ -119,7 +119,7 @@ public sealed class RtpTests
 
     [Theory]
     [InlineData(MiniPokerMachine.Gid)]
-    [InlineData(KimCuongMachine.Gid)]
+    [InlineData(KimCuongClassicMachine.Gid)]
     [InlineData(DragonBallMachine.Gid)]
     public void A_simulation_of_the_real_draw_meets_the_exact_return(short gid)
     {
@@ -147,7 +147,7 @@ public sealed class RtpTests
         var exact = gid switch
         {
             MiniPokerMachine.Gid => 2_441_416.0 / 2_598_960,
-            KimCuongMachine.Gid => 0.9204,
+            KimCuongClassicMachine.Gid => 0.9204,
             _ => 0.9196,
         };
         Report($"{machine.GetType().Name} simulated, {spins} spins", mean, (double)pops / spins, deviation, (double)hits / spins);

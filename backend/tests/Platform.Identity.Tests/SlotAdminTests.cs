@@ -5,7 +5,7 @@ using Games.Slots;
 using Games.Slots.Avenger;
 using Games.Slots.DragonBall;
 using Games.Slots.HaiTac;
-using Games.Slots.KimCuong;
+using Games.Slots.KimCuong.Classic;
 using Games.Slots.MiniPoker;
 using Games.Slots.ThanTai;
 using Games.Slots.ThuyCung;
@@ -70,7 +70,7 @@ public sealed class SlotAdminTests(PostgresFixture fixture)
         var player = await h.PlayerAsync();
 
         Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(MiniPokerMachine.Gid, player.Username, [0, 0, 1, 2, 3], actor, "smokeadmin", Ip, Ct));
-        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(KimCuongMachine.Gid, player.Username, Queens, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(KimCuongClassicMachine.Gid, player.Username, Queens, actor, "smokeadmin", Ip, Ct));
         Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(999, player.Username, null, actor, "smokeadmin", Ip, Ct));
         Assert.Equal(SlotOrderResult.NoSuchPlayer, await h.Admin.OrderAsync(MiniPokerMachine.Gid, "nobody", null, actor, "smokeadmin", Ip, Ct));
         Assert.Equal(0L, await h.Db.ScalarAsync<long>("SELECT count(*) FROM game.slot_force"));
@@ -91,17 +91,17 @@ public sealed class SlotAdminTests(PostgresFixture fixture)
         var actor = await h.InsertAdminAsync();
         var player = await h.PlayerAsync();
 
-        Assert.Equal(SlotOrderResult.Refused, await h.Admin.SetAutoLoseAsync(KimCuongMachine.Gid, 10_001, actor, "smokeadmin", Ip, Ct));
-        Assert.Equal(SlotOrderResult.Ok, await h.Admin.SetAutoLoseAsync(KimCuongMachine.Gid, 10_000, actor, "smokeadmin", Ip, Ct));
-        Assert.Equal(10_000, await h.Db.ScalarAsync<int>($"SELECT auto_lose_bp FROM game.slot_lever WHERE game_id = {KimCuongMachine.Gid}"));
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.SetAutoLoseAsync(KimCuongClassicMachine.Gid, 10_001, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.SetAutoLoseAsync(KimCuongClassicMachine.Gid, 10_000, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(10_000, await h.Db.ScalarAsync<int>($"SELECT auto_lose_bp FROM game.slot_lever WHERE game_id = {KimCuongClassicMachine.Gid}"));
 
         for (var i = 0; i < 10; i++)
         {
-            Assert.Equal(0, (await h.SpinAsync(player, KimCuongMachine.Gid)).Taken!.Paid);
+            Assert.Equal(0, (await h.SpinAsync(player, KimCuongClassicMachine.Gid)).Taken!.Paid);
         }
 
-        Assert.Equal(SlotOrderResult.Ok, await h.Admin.SetAutoLoseAsync(KimCuongMachine.Gid, 0, actor, "smokeadmin", Ip, Ct));
-        var plain = (await h.SpinAsync(player, KimCuongMachine.Gid)).Taken!;
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.SetAutoLoseAsync(KimCuongClassicMachine.Gid, 0, actor, "smokeadmin", Ip, Ct));
+        var plain = (await h.SpinAsync(player, KimCuongClassicMachine.Gid)).Taken!;
         Assert.Equal((short)1, await h.Db.ScalarAsync<short>($"SELECT outcome_from FROM game.slot_spin WHERE id = {plain.SpinId}"));
     }
 
@@ -200,7 +200,7 @@ public sealed class SlotAdminTests(PostgresFixture fixture)
 
         Assert.Equal(SlotOrderResult.Ok, await h.Admin.SetBotsAsync(MiniPokerMachine.Gid, false, actor, "smokeadmin", Ip, Ct));
         Assert.False(await h.Db.ScalarAsync<bool>($"SELECT enabled FROM game.slot_bots WHERE game_id = {MiniPokerMachine.Gid}"));
-        using (var off = JsonDocument.Parse(await h.Admin.BoardAsync(KimCuongMachine.Gid, today, today, Ct)))
+        using (var off = JsonDocument.Parse(await h.Admin.BoardAsync(KimCuongClassicMachine.Gid, today, today, Ct)))
         {
             Assert.False(off.RootElement.GetProperty("botsOn").GetBoolean());
         }
@@ -242,7 +242,7 @@ public sealed class SlotAdminTests(PostgresFixture fixture)
 
         // b spun ten minutes ago: of the day, not playing now. The bot spun fifteen seconds ago: counted, never listed.
         await h.SpunAtAsync((await h.SpinAsync(b, MiniPokerMachine.Gid)).Taken!.SpinId, now.AddMinutes(-10));
-        await h.SpunAtAsync((await h.SpinAsync(c, KimCuongMachine.Gid)).Taken!.SpinId, now.AddSeconds(-30));
+        await h.SpunAtAsync((await h.SpinAsync(c, KimCuongClassicMachine.Gid)).Taken!.SpinId, now.AddSeconds(-30));
         await h.SpunAtAsync((await h.BotSpinAsync(bot, MiniPokerMachine.Gid, contribution: 11)).Taken!.SpinId, now.AddSeconds(-15));
 
         using var watch = JsonDocument.Parse(await h.Admin.WatchAsync(null, now, new DateOnly(2026, 11, 5), new DateOnly(2026, 11, 5), Ct));
@@ -254,7 +254,7 @@ public sealed class SlotAdminTests(PostgresFixture fixture)
         var players = live.GetProperty("players").EnumerateArray().ToList();
         Assert.Equal([c.Test.Id, a.Test.Id], players.Select(p => p.GetProperty("playerId").GetInt64()));
         Assert.True(players[0].GetProperty("test").GetBoolean());
-        Assert.Equal(KimCuongMachine.Gid, players[0].GetProperty("gameId").GetInt16());
+        Assert.Equal(KimCuongClassicMachine.Gid, players[0].GetProperty("gameId").GetInt16());
 
         var row = players[1];
         Assert.False(row.GetProperty("test").GetBoolean());
@@ -269,18 +269,18 @@ public sealed class SlotAdminTests(PostgresFixture fixture)
 
         // Today game by game: the people's spins, the bot's left out; every mini slot listed, those nobody spun too.
         var today = root.GetProperty("todayByGame").EnumerateArray().ToDictionary(g => g.GetProperty("gameId").GetInt16());
-        Assert.Equal([MiniPokerMachine.Gid, KimCuongMachine.Gid, ThanTaiMachine.Gid, ThuyCungMachine.Gid, HaiTacMachine.Gid, AvengerMachine.Gid, DragonBallMachine.Gid], today.Keys);
+        Assert.Equal([MiniPokerMachine.Gid, KimCuongClassicMachine.Gid, ThanTaiMachine.Gid, ThuyCungMachine.Gid, HaiTacMachine.Gid, AvengerMachine.Gid, DragonBallMachine.Gid], today.Keys);
         Assert.Equal(4, today[MiniPokerMachine.Gid].GetProperty("spins").GetInt32());
         Assert.Equal(2, today[MiniPokerMachine.Gid].GetProperty("players").GetInt32());
         Assert.Equal(
             await h.Db.ScalarAsync<long>($"SELECT sum(total_bet - won - jackpot_won)::bigint FROM game.slot_spin WHERE game_id = {MiniPokerMachine.Gid} AND player_id IN ({a.Test.Id}, {b.Test.Id})"),
             today[MiniPokerMachine.Gid].GetProperty("houseNet").GetInt64());
-        Assert.Equal(1, today[KimCuongMachine.Gid].GetProperty("spins").GetInt32());
+        Assert.Equal(1, today[KimCuongClassicMachine.Gid].GetProperty("spins").GetInt32());
         Assert.Equal(0, today[DragonBallMachine.Gid].GetProperty("spins").GetInt32());
 
         // The tiles: every slot of the family, by gid, its switch, its jackpots.
         var games = root.GetProperty("games").EnumerateArray().ToList();
-        Assert.Equal([MiniPokerMachine.Gid, KimCuongMachine.Gid, ThanTaiMachine.Gid, ThuyCungMachine.Gid, HaiTacMachine.Gid, AvengerMachine.Gid, DragonBallMachine.Gid], games.Select(g => g.GetProperty("gameId").GetInt16()));
+        Assert.Equal([MiniPokerMachine.Gid, KimCuongClassicMachine.Gid, ThanTaiMachine.Gid, ThuyCungMachine.Gid, HaiTacMachine.Gid, AvengerMachine.Gid, DragonBallMachine.Gid], games.Select(g => g.GetProperty("gameId").GetInt16()));
         Assert.True(games[0].GetProperty("open").GetBoolean());
         Assert.False(games[4].GetProperty("open").GetBoolean());
         Assert.Equal(3, games[4].GetProperty("jackpots").GetArrayLength());
@@ -403,7 +403,7 @@ public sealed class SlotAdminTests(PostgresFixture fixture)
             var harness = new Harness(await fixture.CreateDatabaseAsync(), signUpOpen);
             var switches = new GameSwitchStore(harness.Db.App);
             await switches.SetAsync(MiniPokerMachine.Gid, open: true, "the tests", null, Ct);
-            await switches.SetAsync(KimCuongMachine.Gid, open: true, "the tests", null, Ct);
+            await switches.SetAsync(KimCuongClassicMachine.Gid, open: true, "the tests", null, Ct);
             return harness;
         }
 
