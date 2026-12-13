@@ -12,10 +12,11 @@
 -- CHECK of the card tables lists games, nothing to open. Here: its row of game.card_game (money model 1, the default: a hold per
 -- round, as Sunwin's Sâm Lốc) and its switch CLOSED. No row of game.card_bot_settings (no row: its bots off) nor of
 -- game.card_deal_bias: the admin writes them when a portal turns them on. Money never moves here, and no ledger account is made.
--- Live-safe: new rows only, no table altered, nothing a running round reads or holds is locked.
-
-INSERT INTO game.card_game (game_id) VALUES (2002);
+-- Live-safe: new rows only, no table altered, nothing a running round reads or holds is locked. The switch goes first, as in V051:
+-- game.card_game.game_id refers to game.game_switch (V013).
 
 INSERT INTO game.game_switch (game_id, open, changed_at, changed_by, note)
 VALUES (2002, false, now(), 'migration V572',
         'Sam Loc PairStraights, for the gen-B portals, is brought in closed: it opens with game-switch 2002 open');
+
+INSERT INTO game.card_game (game_id) VALUES (2002);

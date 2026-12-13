@@ -28,6 +28,10 @@ Mục mới nhất ở trên cùng.
   - Thứ tự lá: client đời B không sắp tay chia, mà host vốn gửi từ yếu tới mạnh; không đổi khung, chỉ thêm bài ghim mã lá viết tay.
   - `using Games.SamLoc` trong vài tệp test bot mơ hồ với `Games.TienLen` (CS0104): dùng tên đầy đủ `global::Games.SamLoc…`.
   - Bài PostgreSQL (OnPostgres, TableRun, CardBotTableTests, hai golden, Architecture, LiveMigrationTests) do lead cổng chạy.
+  - Bản đầu (f5186bd0) chèn `game.card_game` TRƯỚC `game.game_switch`. `card_game.game_id` là khoá ngoại tới `game_switch` (V013), nên
+    migrate chết `23503`. Fixture PG cấp assembly nên đỏ toàn bộ GameHost, LiveMigrationTests và Admin; production sẽ dừng deploy ở
+    V572. Lead cổng bắt được trên PG. Sửa: công tắc trước, như V051. Bài lane chạy không có PG không bao giờ chạy migration: một
+    migration chỉ được coi là đã kiểm khi chạy trên PostgreSQL.
 
 ## 2026-12-13 — Sâm bước 2c (phần bot): não bot của bản `PairStraights` thấy chuỗi chặt chồng và giữ đôi thông (nhánh `portal/rules-a`)
 

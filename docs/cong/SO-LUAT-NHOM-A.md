@@ -1180,7 +1180,8 @@ trên mọi host, công tắc ĐÓNG; client đời B vào được khi Phương
     của bàn đánh luật của bản. `CardReplays` phát lại theo `game_id` của ván.
   - `CardTableHosting`: mọi host đăng ký cả hai bàn và cả hai bot (vòng lặp trên `SamLocVariants.All`). Không thêm gì vào
     `ISocketDialect`.
-- **Migration V572** (`20261212202000_SamLocPairStraights`): hai INSERT, `game.card_game (2002)` và `game.game_switch (2002, đóng)`.
+- **Migration V572** (`20261212202000_SamLocPairStraights`): hai INSERT, `game.game_switch (2002, đóng)` rồi `game.card_game (2002)`
+  (khoá ngoại của V013: công tắc trước, như V051).
   Không UPDATE, không tài khoản quỹ. Đã grep: không CHECK nào liệt kê game_id của bàn bài; bảng ván, bản ghi ván và cài đặt bot nối
   `game.card_game` bằng khoá ngoại. `card_bot_settings` không có dòng 2002, nên bot 2002 tắt tới khi admin lưu. Sáu danh sách
   migration của `LiveMigrationTests` có V572.
