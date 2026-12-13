@@ -154,6 +154,20 @@ public sealed class LoginStateMatrixTests(PostgresFixture fixture)
             Assert.Equal(live, await h.Service.AuthenticateAccessTokenAsync(t.AccessToken, Ct) is not null);
         }
 
+        // A gen-B session (its session_id is the refresh token, docs/cong/go88/HOP-DONG-DANG-NHAP.md §2.7): X-TOKEN, and the verify,
+        // which writes a signature only while the login lives and tells a locked player so.
+        Assert.Equal(live, await h.Service.AuthenticateSessionAsync(t.RefreshToken, Ct) is not null);
+        var signaturesBefore = await h.CountAsync($"SELECT count(*) FROM identity.socket_signature WHERE login_id = {subject.LoginId}");
+        var verified = await h.Service.VerifySessionAsync(t.RefreshToken, Ct);
+        Assert.Equal(live, verified.Succeeded);
+        Assert.Equal(
+            signaturesBefore + (live ? 1 : 0),
+            await h.CountAsync($"SELECT count(*) FROM identity.socket_signature WHERE login_id = {subject.LoginId}"));
+        if (!live)
+        {
+            Assert.Equal(subject.Expected == LoginEnd.Locked ? IdentityFailure.Locked : IdentityFailure.SessionEnded, verified.Error?.Failure);
+        }
+
         var resumed = await h.Service.ResumeAsync(t.RefreshToken, Ct);
         Assert.Equal(live, resumed.Succeeded);
         if (!live)

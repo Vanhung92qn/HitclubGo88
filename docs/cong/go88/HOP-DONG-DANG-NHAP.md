@@ -447,7 +447,8 @@ vá (`H:\clients\go88-m1`) cùng mã. PDK = `T619/PopupDangKy.ts`. Quyết đị
   - trả lại đúng `session_id` đã nhận, `token2` = handle không đổi.
 - `X-TOKEN` (`IIdentityService.AuthenticateSessionAsync`) kiểm y như trên, không ghi gì.
 - Signature không có hạn riêng, sống cùng login: xác thực socket chỉ hỏi login còn sống không. Mỗi lần xác thực phiên thêm một dòng
-  signature; dọn dẹp xoá chúng khi login kết thúc. Nhờ vậy socket mini đang giữ signature cũ vẫn nối lại được.
+  signature; `IdentityHousekeeping` xoá chúng sau khi login kết thúc (quá thời gian giữ của nó). Nhờ vậy socket mini đang giữ signature cũ
+  vẫn nối lại được.
 - Thân của `auth_url` có thể mang `session_id` ở ô `token` hoặc `"x-token"` (CAP:99-108): server bỏ qua, không đọc, không log.
 
 **Các đường** (đặt theo profile tạm của cửa; mục 1.5):
@@ -472,7 +473,9 @@ vá (`H:\clients\go88-m1`) cùng mã. PDK = `T619/PopupDangKy.ts`. Quyết đị
   Content-Type JSON (như `/id` của Sunwin); thân tối đa 16 KiB. Captcha và đăng ký đi không Content-Type (simple request, không
   preflight) ⇒ server đọc JSON bất kể Content-Type.
 - Giới hạn theo địa chỉ: cấp captcha 30 lần/phút (client tự giãn 2 s mỗi lần); đăng nhập, xác thực phiên, đăng xuất, safe-load chung một
-  nhóm; đăng ký thêm giới hạn đăng ký có sẵn. Khoá tài khoản sau 10 lần sai mật khẩu mỗi 15 phút giữ nguyên.
+  nhóm; đăng ký thêm giới hạn đăng ký có sẵn. Giới hạn đoán mật khẩu theo tài khoản giữ nguyên (`SignInThrottle`): quá 10 lần không đúng
+  mật khẩu trong 15 phút kể từ lần đầu thì mọi lần đăng nhập vào tài khoản đó bị từ chối tới hết khung 15 phút, kể cả khi đúng mật khẩu.
+  Tài khoản không bị khoá.
 - Không log: mật khẩu, đáp án captcha, token captcha, `session_id`, signature, `token2` / handle, `fg` / `fg_id`, `Sec-WebSocket-Protocol`.
 
 **Captcha** (luôn hiện khi đăng nhập):

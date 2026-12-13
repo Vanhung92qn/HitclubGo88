@@ -3,6 +3,36 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Cổng đời B 2.1 + 2.2, bước B1: phiên đời B trong identity (nhánh `portal/login-lobby`)
+
+- **Việc:** hai hàm mới của `IIdentityService` cho dây đời B, nơi `session_id` = refresh token của login và không bao giờ xoay vòng
+  (`docs/cong/go88/HOP-DONG-DANG-NHAP.md` §2.7). Hai hàm có cài mặc định (từ chối, null), nên test double không vỡ. Đường Sunwin không
+  đổi hành vi.
+- **Tệp:**
+  - `Platform.Core/Identity/IdentityContracts.cs`: `VerifySessionAsync`, `AuthenticateSessionAsync`, record `VerifiedSession`;
+  - `Platform.Infrastructure/Identity/PostgresIdentityService.cs`: cài đặt, kèm `SignatureCommand` tách từ `AddIssueCommands`
+    (một chỗ định nghĩa câu INSERT signature, byte SQL như cũ);
+  - test: `GenBSessionTests` (mới), `LoginStateMatrixTests` (thêm hai đường vào ma trận).
+- **Nghiệp vụ:**
+  - `VerifySessionAsync` đọc bằng `RefreshTokenRowSql` + `LoginStateSql` (chung với `ResumeAsync`), giữ dòng token `FOR SHARE`;
+  - bị khoá ⇒ câu chữ khoá; login không sống ⇒ từ chối;
+  - token đã đổi trên đường Sunwin (`used_at` khác NULL) ⇒ từ chối, không thu hồi gì;
+  - còn lại: phát MỘT signature + cập nhật `last_used_at` trong MỘT giao dịch; trả đúng token đã nhận, handle không đổi; không phát
+    refresh/access token.
+  - `AuthenticateSessionAsync` (`X-TOKEN`): cùng phép kiểm, chỉ đọc.
+- **Vì sao `FOR SHARE`:** các lần xác thực song song của một phiên chạy cùng lúc. Một lần đổi token của `ResumeAsync` (`FOR UPDATE`)
+  phải chờ chúng, hoặc chúng chờ nó rồi thấy `used_at`. Không có signature nào phát trên một token vừa bị tiêu.
+- **Kiểm** (PG thật, làn `dialect-pg-test`):
+  - `GenBSessionTests`, `LoginStateMatrixTests`, `LoginLifecycleTests`, `SignInTests`, `HousekeepingTests`, `OneLiveLoginTests`: 54/54
+    xanh trên build `--no-incremental`;
+  - cả solution build 0 lỗi, 0 cảnh báo.
+- **Đột biến** (đỏ rồi khôi phục bằng ghi tệp mới, chạy xanh lại trên build `--no-incremental`):
+  1. verify xoay vòng refresh token (thêm `UPDATE … used_at`) ⇒ 3/5 bài `GenBSessionTests` đỏ;
+  2. verify nhận login đã kết thúc (bỏ `row.End != None`) ⇒ 9 hàng của ma trận đỏ (đăng xuất, bị thay, hết tuổi, nhàn rỗi, admin, bảo
+     trì, mã lạ…). Hàng bị khoá vẫn xanh nhờ phép kiểm khoá đứng trước, đúng ý.
+- **Sửa chữ HĐĐN §2.7** (lead): `SignInThrottle` không khoá tài khoản. Nó từ chối đăng nhập vào tài khoản tới hết khung 15 phút, kể cả
+  khi đúng mật khẩu.
+
 ## 2026-12-13 — Cổng đời B 2.1 + 2.2, bước B0: quyết định của chủ và hợp đồng phía server (nhánh `portal/login-lobby`)
 
 - **Việc:** lead cổng duyệt có điều kiện plan 2.1 + 2.2 của làn Phương ngữ (đăng nhập, đăng ký, captcha, sảnh đời B). B0 chỉ có docs.

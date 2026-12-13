@@ -31,6 +31,22 @@ public interface IIdentityService
     /// </summary>
     Task<IdentityResult<string>> RefreshAccessTokenAsync(string refreshToken, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// A gen-B client's session check (<c>verify_token_url?token=</c>, docs/cong/go88/HOP-DONG-DANG-NHAP.md §2.7). Its
+    /// <c>session_id</c> is the login's refresh token, which the gen-B wire never rotates. While the login lives and the token
+    /// was never exchanged, issues ONE new socket signature and records the login in use, in one transaction, and returns the
+    /// same token with the login's unchanged handle; no refresh or access token is issued. A token exchanged on the Sunwin
+    /// path is no gen-B session: refused, nothing revoked. A locked player is told so. A test double inherits a refusal.
+    /// </summary>
+    Task<IdentityResult<VerifiedSession>> VerifySessionAsync(string sessionToken, CancellationToken cancellationToken) =>
+        Task.FromResult(IdentityResult.Fail<VerifiedSession>(IdentityFailure.SessionEnded, IdentityMessages.SessionEnded));
+
+    /// <summary>
+    /// The session of a gen-B <c>X-TOKEN</c> (the same session token), by the checks of <see cref="VerifySessionAsync"/>, or
+    /// null. Writes nothing. A test double inherits null.
+    /// </summary>
+    Task<Session?> AuthenticateSessionAsync(string sessionToken, CancellationToken cancellationToken) => Task.FromResult<Session?>(null);
+
     /// <summary>Ends the login that either credential belongs to; every token of it stops working at once.</summary>
     Task SignOutAsync(string? refreshToken, string? accessToken, CancellationToken cancellationToken);
 
@@ -189,6 +205,12 @@ public sealed record SignupRequest(string Username, string Password, string Disp
 public sealed record LoginTokens(string AccessToken, string RefreshToken, string Signature, string WsToken);
 
 public sealed record SignedIn(long PlayerId, string Username, string DisplayName, LoginTokens Tokens);
+
+/// <summary>
+/// A gen-B session that verified (<see cref="IIdentityService.VerifySessionAsync"/>): the session token as it came, the new socket
+/// signature (the client's <c>token</c>) and the login's handle (<c>token2</c>).
+/// </summary>
+public sealed record VerifiedSession(long PlayerId, string Username, string DisplayName, string SessionToken, string Signature, string WsToken);
 
 /// <summary>An authenticated caller: the player, and the login its credential belongs to.</summary>
 public sealed record Session(long PlayerId, long LoginId, string Username, string DisplayName)

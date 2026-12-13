@@ -539,6 +539,79 @@ public sealed partial class PostgresIdentityService(
         return IdentityResult.Ok(accessToken);
     }
 
+    public async Task<IdentityResult<VerifiedSession>> VerifySessionAsync(string sessionToken, CancellationToken cancellationToken)
+    {
+        if (!Credentials.IsSecret(sessionToken, Credentials.RefreshPrefix))
+        {
+            return Fail<VerifiedSession>(IdentityFailure.SessionEnded, IdentityMessages.SessionEnded);
+        }
+
+        var now = time.GetUtcNow();
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection
+            .BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken)
+            .ConfigureAwait(false);
+
+        // FOR SHARE OF the token: verifies of one session run side by side, but an exchange of it on the Sunwin path (ResumeAsync
+        // takes it FOR UPDATE) waits for them, or they for it and then see its used_at — no signature on a token it spent.
+        RefreshTokenRow? row;
+        await using (var select = new NpgsqlCommand(RefreshTokenRowSql + " FOR SHARE OF rt", connection, transaction))
+        {
+            AddRefreshTokenRowParameters(select, sessionToken, now);
+            row = await ReadRefreshTokenRowAsync(select, cancellationToken).ConfigureAwait(false);
+        }
+
+        // A locked player is told so, the login live or not, as ResumeAsync tells it.
+        if (row?.End == LoginEnd.Locked)
+        {
+            return Fail<VerifiedSession>(
+                IdentityFailure.Locked, LockedWords(await LockedUntilAsync(connection, transaction, row.PlayerId, cancellationToken).ConfigureAwait(false)));
+        }
+
+        // An exchanged token is no gen-B session (the gen-B wire never exchanges it): refused, and nothing revoked — the
+        // exchange was the Sunwin path's, whose holder keeps the new token.
+        if (row is null || row.End != LoginEnd.None || row.UsedAt is not null)
+        {
+            return Fail<VerifiedSession>(IdentityFailure.SessionEnded, IdentityMessages.SessionEnded);
+        }
+
+        var signature = Credentials.NewSecret(Credentials.SignaturePrefix);
+        await using (var batch = new NpgsqlBatch(connection, transaction))
+        {
+            batch.BatchCommands.Add(SignatureCommand(row.LoginId, signature, now));
+            batch.BatchCommands.Add(Command(
+                "UPDATE identity.login SET last_used_at = $2 WHERE id = $1",
+                Bigint(row.LoginId),
+                Time(now)));
+            await batch.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return IdentityResult.Ok(new VerifiedSession(row.PlayerId, row.Username, row.DisplayName, sessionToken, signature, row.Handle));
+    }
+
+    public async Task<Session?> AuthenticateSessionAsync(string sessionToken, CancellationToken cancellationToken)
+    {
+        if (!Credentials.IsSecret(sessionToken, Credentials.RefreshPrefix))
+        {
+            return null;
+        }
+
+        // VerifySessionAsync's checks: a live login, a token never exchanged.
+        await using var command = dataSource.CreateCommand(
+            $"""
+            SELECT l.player_id, l.id, p.username, p.display_name, p.avatar_id
+              FROM identity.refresh_token AS rt
+              JOIN identity.login AS l ON l.id = rt.login_id
+              JOIN identity.player AS p ON p.id = l.player_id
+             WHERE rt.hash = $1
+               AND rt.used_at IS NULL
+               AND {LoginStateSql.IsLive("$2", "$3")}
+            """);
+        AddRefreshTokenRowParameters(command, sessionToken, time.GetUtcNow());
+        return await ReadSessionAsync(command, cancellationToken).ConfigureAwait(false);
+    }
+
     public async Task SignOutAsync(string? refreshToken, string? accessToken, CancellationToken cancellationToken)
     {
         var refreshHash = Credentials.IsSecret(refreshToken, Credentials.RefreshPrefix) ? Credentials.Hash(refreshToken!) : null;
@@ -1091,12 +1164,14 @@ public sealed partial class PostgresIdentityService(
             Bytes(Credentials.Hash(tokens.AccessToken)),
             Bigint(loginId),
             Time(now + LoginPolicy.AccessTokenLifetime)));
-        batch.BatchCommands.Add(Command(
-            "INSERT INTO identity.socket_signature (hash, login_id, created_at) VALUES ($1, $2, $3)",
-            Bytes(Credentials.Hash(tokens.Signature)),
-            Bigint(loginId),
-            Time(now)));
+        batch.BatchCommands.Add(SignatureCommand(loginId, tokens.Signature, now));
     }
+
+    private static NpgsqlBatchCommand SignatureCommand(long loginId, string signature, DateTimeOffset now) => Command(
+        "INSERT INTO identity.socket_signature (hash, login_id, created_at) VALUES ($1, $2, $3)",
+        Bytes(Credentials.Hash(signature)),
+        Bigint(loginId),
+        Time(now));
 
     private static async Task RevokeAsync(
         NpgsqlConnection connection,
