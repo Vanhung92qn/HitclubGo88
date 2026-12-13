@@ -215,6 +215,10 @@ Bước 0.2 đã tự đọc LCA (183 dòng) và `T583/appConfig.js:18-20` [TỰ
 mục 2.1):
 - Api phát, thay profile tĩnh mà cửa cổng phát tạm từ 13/12 (`deploy/portal/Caddyfile`, commit c168b0b9). Cùng bốn đường `/8go88`,
   `/8go88demo`, `/ahit`, `/ahitdemo` ở mọi cổng đời B; URL dựng từ `Platform:PublicOrigin`; không rẽ nhánh theo tên cổng.
+- Cửa cổng (B5, `deploy/portal/Caddyfile`): bốn đường profile, `/api/user/*` và `/api/pay/safe-load` tới api; `/ws/card`, `/ws/mini` tới
+  màu gamehost đang chạy (như `/ws/*` của Sunwin). Không đường nào khác của api ra ngoài (relay Live, `/health/ready` ở trong). Không
+  access log: `verify?token=` mang `session_id`, `Sec-WebSocket-Protocol` mang `token2`. `DeployConsistencyTests` đối chiếu các đường
+  này với hằng số trong mã.
 - So từng khoá với profile tạm, CHỈ khác bốn chỗ (bài test so cây JSON, đòi đúng tập khác biệt này):
 
 | Khoá | Profile tạm | Profile 2.1 | Vì sao |
@@ -644,8 +648,16 @@ Cả đối tượng được giữ ở `loginDict`. Sau đó LS GET `logDeviceU
   hơn số đã hiện). Đây là yêu cầu zone duy nhất host đời B phục vụ: 300 / 307 / 308 / 313 / 315 bị bỏ qua tới Pha 3 (khung trả lời của
   chúng là của Sunwin).
 - Từ chối đăng nhập socket: mã 105 cho login hết tuổi hoặc nhàn rỗi quá hạn, ở cả hai socket (client gọi `onTokenExpired`, đặt cho mọi
-  socket ở BS:89-91; cờ `isCallExpireCallback` cho nó chạy một lần); mọi lý do khác mã 0 kèm câu chữ (mục 3). Mã 104 của client (bảo trì,
-  đóng socket không nối lại) chưa dùng: bảo trì cũng mã 0 theo Q3.
+  socket ở BS:89-91; cờ `isCallExpireCallback` cho nó chạy một lần); mọi lý do khác mã 0 kèm câu chữ (mục 3).
+- Bảo trì (`LoginEnd.Maintenance`) cũng mã 0, KHÔNG dùng mã 104 của client (lead cổng chốt 13/12). Dòng client ở [H] (`H:\clients\hitclub`):
+  - `LoginEnd.Maintenance` là login bị THU HỒI trong đợt bảo trì toàn site (V561): xong bảo trì người chơi phải đăng nhập lại.
+  - Mã 104 chỉ phát sự kiện `ON_LOGIN_FAIL` rồi `closeSocket(false)` (`T643/WSHandlerBase.ts`:431-437). Chỉ cảnh tải nghe sự kiện đó
+    (`T592/LoadingScene.ts`:263; popup ở :1073-1079). Lệnh `off` ở :313 truyền một hàm `bind` mới nên không gỡ được thật, nhưng nó vẫn chỉ
+    gọi vào cảnh tải, không phải xử lý của sảnh.
+  - Hệ quả: socket nối lại ở sảnh (lỡ cú đá lúc mạng rớt) mà nhận 104 sẽ đóng im lặng — sảnh đứng hình, không popup, không nối lại.
+  - Mã 0 vào `loginFailed` của socket card (`T643/WSCardGameHandle.ts`:271-300): popup kèm câu chữ của server, xoá `session_id`, bấm OK
+    về màn đăng nhập — đúng với một login đã bị thu hồi. Socket mini thử lại (WMH:89-93) tới khi trang rời sảnh, như mọi lý do mã 0
+    khác từ bước 1.3.
 
 ### 4.3 VIP [AGENT]
 

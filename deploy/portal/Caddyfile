@@ -1,13 +1,15 @@
 # A portal's door (deploy/compose.portal.yml): this portal's own Caddy, on its stack's network and on platform-edge, where Sunwin's Caddy —
 # which holds 80/443 for the machine and terminates TLS for the portal's domains (deploy/caddy/Caddyfile, the portals' sites) — reaches it
 # as <portal>-door. Plain HTTP, no certificate of its own, every header of the portal's sites set here:
-#   :8080  the game site, <portal>.<host>: the api's public health, then the portal's client release (Pha 2 adds the gen B client's routes)
+#   :8080  the game site, <portal>.<host>: the api's public health, the gen B client's REST (the api) and sockets (the game host), then the
+#          portal's client release
 #   :8081  the admin site, admin<portal>.<host>: the admin host
 # Sunwin's Caddy sends X-Forwarded-For (the browser's address) and X-Forwarded-Proto (https). This Caddy trusts the private ranges it comes
 # from and hands its upstreams the browser's address ALONE: the hosts read the rightmost address (UsePlatformForwardedHeaders, ForwardLimit
-# 1), which would otherwise be Sunwin's Caddy. No access log: the client's credentials ride in queries (deploy/caddy/Caddyfile, /id), and
-# the gen B client's login token rides in the Sec-WebSocket-Protocol header (["jwt", <token>], SimmsJsonSocketDialect): wherever a log is
-# turned on, that header must be filtered out of it too.
+# 1), which would otherwise be Sunwin's Caddy. No access log: the client's credentials ride in queries (deploy/caddy/Caddyfile, /id) —
+# on this site the gen B client's session check, /api/user/verify?token=<session_id>, its session_id the login's refresh token — and the
+# gen B client's socket handle rides in the Sec-WebSocket-Protocol header (["jwt", <token2>], SimmsJsonSocketDialect): wherever a log is
+# turned on, that query and that header must be filtered out of it too.
 {
 	auto_https off
 	servers {
@@ -42,34 +44,34 @@ http://:8080 {
 		import upstream api:8080
 	}
 
-	# TEMPORARY, until the gen B REST (Pha 2.1): the patched client's profile, static, so the client reaches its login screen on the
-	# portal's own domain (docs/cong/go88/HOP-DONG-DANG-NHAP.md 1.5). Go88 reads /8go88 and Hitclub /ahit, each with ?key=<now> (ignored
-	# here); the demo overlay adds "demo". The keys are the ones the client lane served in Preview; the URLs only hold places on this
-	# origin, with nothing behind them yet: at the login screen the client opens no socket and only POSTs auth_url, whose failure it
-	# drops without a word. Pha 2.1 replaces this block with a proxy to the api, which then serves the profile.
-	# popupFAQRemoteConfig is an object, empty while no remote FAQ is served: without the key every help button of the client throws on
-	# its first line (CommonPrefabsManager.showPopupHelpImage and showPopupFAQRemote read popupFAQRemoteConfig[...] off a null).
-	@profile path /8go88 /8go88demo /ahit /ahitdemo
-	handle @profile {
-		header Content-Type "application/json; charset=utf-8"
-		respond <<JSON
-			{
-			 "user": {
-			  "login_url": "https://{$PLATFORM_SITE_HOST}/api/user/login",
-			  "verify_token_url": "https://{$PLATFORM_SITE_HOST}/api/user/verify",
-			  "logout_url": "https://{$PLATFORM_SITE_HOST}/api/user/logout",
-			  "auth_url": "https://{$PLATFORM_SITE_HOST}/api/user/auth"
-			 },
-			 "server_vg": {
-			  "card_game": {"uri": "wss://{$PLATFORM_SITE_HOST}/ws/card", "isSubProtocol": false, "isNeedVerifyTokenFirst": false, "isSkipVerifyWhenLogin": false},
-			  "mini_game": {"uri": "wss://{$PLATFORM_SITE_HOST}/ws/mini", "isSubProtocol": false}
-			 },
-			 "pay": {"urls": {"postSafeLoad": "https://{$PLATFORM_SITE_HOST}/api/pay/safe-load"}},
-			 "isEnableRecaptcha": 0,
-			 "popupFAQRemoteConfig": {},
-			 "profileSource": "portal-door-temporary"
+	# The gen B client's REST (Pha 2.1; docs/cong/go88/HOP-DONG-DANG-NHAP.md §1.5, §2.7), the api's: the profile the client reads at boot —
+	# Go88 /8go88, Hitclub /ahit, each with ?key=<now>, the demo overlay adding "demo" —, /api/user/* (auth: the captcha; login, register,
+	# verify, logout) and the safe's balance. The api builds the profile from the portal's origin (Platform:PublicOrigin). No other path of
+	# the api is public here: its live relay and its readiness stay inside.
+	@genbRest path /8go88 /8go88demo /ahit /ahitdemo /api/user/* /api/pay/safe-load
+	handle @genbRest {
+		import upstream api:8080
+	}
+
+	# The gen B client's sockets (Pha 2.2; HOP-DONG-DANG-NHAP.md §3): the card and the minigame, at the URIs the profile names (server_vg),
+	# to whichever game host colour runs — as Sunwin's /ws/* (deploy/caddy/Caddyfile): the colours' shared alias read from Docker's DNS
+	# each second, an opening refused by a draining colour tried on another for up to 5 s, sockets kept 5 min past a reload, 4 KiB copy
+	# buffers.
+	@genbSockets path /ws/card /ws/mini
+	handle @genbSockets {
+		reverse_proxy {
+			header_up X-Forwarded-For {client_ip}
+			dynamic a {
+				name gamehost
+				port 8080
+				refresh 1s
+				versions ipv4
 			}
-			JSON 200
+			lb_try_duration 5s
+			fail_duration 2s
+			stream_close_delay 5m
+			stream_buffer_size 4KiB
+		}
 	}
 
 	# The portal's client release: `current`, a symlink switched between releases (portal.sh init leaves a placeholder page).

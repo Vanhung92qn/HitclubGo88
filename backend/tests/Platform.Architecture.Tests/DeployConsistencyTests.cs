@@ -9,7 +9,7 @@ namespace Platform.Architecture.Tests;
 /// The Caddyfile takes both of its from <c>PLATFORM_SITE_HOST</c>, so each stack — production (deploy/compose.yml) and
 /// staging (deploy/compose.staging.yml, an overlay of it) — sets the host twice, and the two must agree.
 /// </summary>
-public sealed class DeployConsistencyTests
+public sealed partial class DeployConsistencyTests
 {
     private const string OriginKey = "Platform__PublicOrigin:";
     private const string SiteHostKey = "PLATFORM_SITE_HOST:";

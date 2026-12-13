@@ -3,6 +3,52 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Cổng đời B 2.1 + 2.2, bước B5: cửa cổng chuyển REST và socket đời B, đăng ký production giữ đóng (nhánh `portal/login-lobby`)
+
+- **Việc:** cửa của cổng đời B (`deploy/portal/Caddyfile`, Caddy riêng của mỗi cổng) bỏ profile tĩnh của bước 1.2 và chuyển đường của client
+  đời B tới api và gamehost. Thêm bài kiểm cấu hình deploy để cổng không mở đăng ký.
+- **Tệp:**
+  - `deploy/portal/Caddyfile`:
+    - `@genbRest` (`/8go88 /8go88demo /ahit /ahitdemo /api/user/* /api/pay/safe-load`) tới `api:8080`;
+    - `@genbSockets` (`/ws/card /ws/mini`) tới màu gamehost đang chạy, cùng cài đặt với `/ws/*` của Sunwin;
+    - ghi chú "No access log" thêm `/api/user/verify?token=<session_id>` (refresh token của login), lead nhắc ở B3.
+  - `DeployConsistencyTests.PortalDoor.cs` (mới; lớp `DeployConsistencyTests` thành `partial`): ba bài, dưới đây.
+  - HĐĐN §1.5 ghi đường của cửa; §4.2 ghi lý do bảo trì giữ mã 0 kèm dòng client (lead cổng chốt khi duyệt B4).
+- **Nghiệp vụ:**
+  - Không đường nào khác của api ra ngoài qua cửa: relay Live (`/gw/live-relay/…`) và `/health/ready` ở trong.
+  - Không đổi gì ở Caddy của Sunwin (vẫn chỉ chuyển tên miền cổng tới cửa).
+  - Đăng ký: `Identity__RegistrationOpen: "false"` của `deploy/compose.yml` (một dòng, giá trị cố định, trong `app-env`) tới được mọi host
+    của cổng; overlay cổng không nhắc tới, không thay cả khối `environment`.
+- **Bài kiểm mới** (đọc mã và tệp deploy lúc chạy):
+  1. mọi đường REST và profile đời B (đọc từ hằng số của `SimmsJsonRest`, `SimmsJsonProfile`) đều qua `@genbRest` tới api, và mỗi mục của
+     `@genbRest` khớp ít nhất một đường đó; cửa không còn `respond`;
+  2. hai URI socket trong profile = các đường `SimmsJsonSocketDialect` phục vụ = `@genbSockets`, tới alias `gamehost`;
+  3. công tắc đăng ký: một dòng `"false"` cố định trong `app-env`, api gộp `app-env`; `compose.portal.yml` và `compose.relay.yml` không nhắc
+     `RegistrationOpen`, không `environment: !override` / `!reset`.
+- **Cạm bẫy:**
+  1. `environment` của nhiều tệp compose GỘP theo từng khoá, nên công tắc của `compose.yml` tới được api của cổng dù overlay viết
+     `environment: *portal-app-env`. Một `!override` thì mất công tắc, và host không có khoá coi đăng ký là MỞ: bài 3 bắt trường hợp này.
+  2. Số dòng `deploy/portal/Caddyfile:33` trong hai tệp VA-CLIENT (Go88, Hitclub) đã lệch trước B5 (CSP ở :35 tại `b656c3a8`, :37 bây giờ).
+     Đó là bản ghi của làn client: không sửa, đã báo lead.
+- **Kiểm:**
+  - `caddy validate` (image `caddy:2`, cục bộ): Valid configuration.
+  - `docker compose -p hitclub -f compose.yml -f compose.portal.yml [-f compose.relay.yml] config`, với `.env` giả (không bí mật):
+    `Identity__RegistrationOpen` = `false` ở api, worker, admin, `gamehost-blue`, `gamehost-green`.
+  - `Platform.Architecture.Tests` 96/96 (build `--no-incremental`, 0 cảnh báo); `doc_refs` OK; tệp deploy LF, không BOM.
+- **Đột biến** (tệp deploy, đỏ rồi khôi phục bằng ghi tệp mới):
+  1. bỏ `/api/user/*` khỏi cửa ⇒ bài 1 đỏ;
+  2. thêm `/gw/*` (relay Live) vào cửa ⇒ bài 1 đỏ;
+  3. socket tới api ⇒ bài 2 đỏ;
+  4. giữ một khối `respond` ⇒ bài 1 đỏ;
+  5. overlay cổng đặt `Identity__RegistrationOpen: "true"` ⇒ bài 3 đỏ;
+  6. công tắc lấy từ `.env` (`${REGISTRATION_OPEN:-false}`) ⇒ bài 3 đỏ;
+  7. api của cổng `environment: !override` ⇒ bài 3 đỏ.
+- **Khi deploy hai cổng:** không có việc tay trên VPS. `portal.sh deploy` chạy `rollout.sh`: migrator áp V575 (bảng captcha), Caddy của
+  cửa nạp lại `deploy/portal/Caddyfile` từ checkout (`caddy reload`), gamehost đổi màu. Không biến `.env` mới, không bí mật mới. Sau deploy,
+  profile bật `isSubProtocol`: client mở socket kèm `["jwt", token2]`. Đăng ký vẫn đóng; đăng nhập cần tài khoản tạo bằng
+  `create-account --owner-account` trên DB của cổng (bước 2.3).
+- **Tệp chạm Sunwin:** `DeployConsistencyTests.cs` (chỉ thêm `partial`). Không tệp deploy nào của Sunwin đổi.
+
 ## 2026-12-13 — Cổng đời B 2.1 + 2.2, bước B4: socket sảnh đời B — cmd 100, 104, 317, trả lời 310, mã 105 (nhánh `portal/login-lobby`)
 
 - **Việc:** host game của cổng đời B nói các khung sảnh của client đời B, theo `docs/cong/go88/HOP-DONG-DANG-NHAP.md` §4.1-§4.2 (lead
