@@ -23,7 +23,7 @@ public sealed class AviatorDriverTests(PostgresFixture fixture)
             crashToEnd: TimeSpan.FromMilliseconds(100),
             rest: TimeSpan.FromMilliseconds(100)),
         CrashPoint.DefaultEdgeBp,
-        SunPhungRules.Curve);
+        SunPhungRules.Version);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

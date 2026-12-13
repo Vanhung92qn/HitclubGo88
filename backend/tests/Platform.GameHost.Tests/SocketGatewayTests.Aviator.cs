@@ -731,7 +731,7 @@ public sealed partial class SocketGatewayTests
         var host = await HostAsync(settings: settings, services: services =>
         {
             // In place of the host's own, under its key (the last registration is the one resolved).
-            services.AddKeyedSingleton(AviatorGame.GameId, new AviatorOptions(AviatorGame.GameId, QuickAviatorRounds, CrashPoint.DefaultEdgeBp, SunPhungRules.Curve));
+            services.AddKeyedSingleton(AviatorGame.GameId, new AviatorOptions(AviatorGame.GameId, QuickAviatorRounds, CrashPoint.DefaultEdgeBp, SunPhungRules.Version));
             services.AddKeyedSingleton<IRandomSource>(AviatorGame.GameId, (_, _) => new CrashAt(crashRate));
         });
         Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(AviatorGame.GameId, open: true, "the tests", "open for the tests", Ct));

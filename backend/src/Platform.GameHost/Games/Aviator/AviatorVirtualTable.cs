@@ -192,7 +192,7 @@ internal sealed class AviatorVirtualTable(AviatorCrowd crowd, [FromKeyedServices
             var cashed = new List<AviatorGuestCashOut>();
             if (flownMs is { } flown)
             {
-                foreach (var bet in _waiting.Where(bet => flown >= options.Curve.MsOf(bet.TargetRate) + (long)TellGrace.TotalMilliseconds).OrderBy(bet => bet.TargetRate).ToList())
+                foreach (var bet in _waiting.Where(bet => flown >= options.Version.Curve.MsOf(bet.TargetRate) + (long)TellGrace.TotalMilliseconds).OrderBy(bet => bet.TargetRate).ToList())
                 {
                     _waiting.Remove(bet);
                     var won = Payout.Won(bet.Stake, bet.TargetRate);

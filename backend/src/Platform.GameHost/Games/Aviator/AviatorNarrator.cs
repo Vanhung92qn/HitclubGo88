@@ -174,7 +174,7 @@ internal sealed partial class AviatorNarrator(
             round.Gn,
             remaining,
             flown,
-            options.Curve.AtMs(flownMs),
+            options.Version.Curve.AtMs(flownMs),
             flown is null ? SunPhungFlightScript.FirstLane : script.LaneAt(flownMs),
             flown is null ? 0 : script.FeathersBy(flownMs),
             told.Results,
@@ -462,7 +462,7 @@ internal sealed partial class AviatorNarrator(
     {
         foreach (var moment in _script!.Between(_toldUpToMs, flownMs))
         {
-            OfferAll([AviatorFrames.Flying(round.Gn, Wire(moment), options.Curve.AtMs(moment.Ms))]);
+            OfferAll([AviatorFrames.Flying(round.Gn, Wire(moment), options.Version.Curve.AtMs(moment.Ms))]);
         }
 
         _toldUpToMs = Math.Max(_toldUpToMs, flownMs);

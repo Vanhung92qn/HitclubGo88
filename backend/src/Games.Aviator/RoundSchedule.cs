@@ -27,13 +27,6 @@ public sealed record RoundSchedule
         crashToEnd: TimeSpan.FromSeconds(1),
         rest: TimeSpan.FromSeconds(3));
 
-    /// <summary>
-    /// How much longer a round that popped the jackpot rests after its end: the client counts its rest and its jackpot's time then
-    /// (<c>tFS</c> + <c>tfjp</c>, AviatorGamePlay.ts:165), and a round opened before that cuts the jackpot short (AviatorJackpotObject.ts:173-177).
-    /// The client's own number (AviatorController.ts:95), sent as <c>tfjp</c>.
-    /// </summary>
-    public static readonly TimeSpan JackpotRest = TimeSpan.FromSeconds(7);
-
     /// <summary>From the round's opening to betting's close.</summary>
     public TimeSpan Betting { get; }
 

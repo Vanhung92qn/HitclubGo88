@@ -23,7 +23,7 @@ internal sealed class AviatorWorld
     private AviatorWorld(TestDatabase db, IConfiguration? configuration)
     {
         Db = db;
-        Store = new AviatorRoundStore(db.App, db.Ledger, TimeProvider.System, GameId, SunPhungRules.Curve, configuration);
+        Store = new AviatorRoundStore(db.App, db.Ledger, TimeProvider.System, GameId, SunPhungRules.Version, configuration);
         History = new AviatorHistoryStore(db.App, GameId);
         Players = new TaiXiuWorld(db);
     }

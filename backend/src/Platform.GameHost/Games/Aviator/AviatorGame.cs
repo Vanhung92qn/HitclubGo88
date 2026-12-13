@@ -11,18 +11,21 @@ internal static class AviatorGame
     /// <summary>The client's gid (AviatorWire.GameId), as the keyed services and the database's rows name it.</summary>
     public const short GameId = (short)AviatorWire.GameId;
 
-    public static AviatorOptions Production { get; } = new(GameId, RoundSchedule.Default, CrashPoint.DefaultEdgeBp, SunPhungRules.Curve);
+    public static AviatorOptions Production { get; } = new(GameId, RoundSchedule.Default, CrashPoint.DefaultEdgeBp, SunPhungRules.Version);
 }
 
 /// <summary>
 /// What Aviator's rounds are played under: the schedule (copied into each round's row), the house's edge (read when it flies) and the
-/// version's curve (the rate its client draws).
+/// version's rules (its curve, the rate its client draws; its jackpot).
 /// </summary>
-internal sealed record AviatorOptions(short GameId, RoundSchedule Schedule, int EdgeBp, RateCurve Curve)
+internal sealed record AviatorOptions(short GameId, RoundSchedule Schedule, int EdgeBp, AviatorVersion Version)
 {
-    /// <summary>The numbers a table pins the client's own counts to.</summary>
+    /// <summary>The numbers a table pins the client's own counts to: no jackpot time for a version without a jackpot.</summary>
     public AviatorPace Pace => new(
-        Curve.Speed, (long)Schedule.Rest.TotalMilliseconds, (long)Schedule.Betting.TotalMilliseconds, (long)RoundSchedule.JackpotRest.TotalMilliseconds);
+        Version.Curve.Speed,
+        (long)Schedule.Rest.TotalMilliseconds,
+        (long)Schedule.Betting.TotalMilliseconds,
+        Version.Jackpot is { } jackpot ? (long)jackpot.Rest.TotalMilliseconds : 0);
 }
 
 /// <summary>What a player reads in the floating words (ERROR_MESSAGE): the words the owner approved 2026-11-01 (docs/HOP-DONG-AVIATOR.md §9).</summary>

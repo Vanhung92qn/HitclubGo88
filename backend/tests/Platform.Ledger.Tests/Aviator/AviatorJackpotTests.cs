@@ -46,7 +46,8 @@ public sealed class AviatorJackpotTests(PostgresFixture fixture)
         Assert.True(flown.Jackpot);
         Assert.True(crash > 120);
         Assert.Equal(crash, flown.CrashRate);
-        Assert.Equal(RoundSchedule.Default.Rest + RoundSchedule.JackpotRest, TimeSpan.FromMilliseconds(flown.RestMs));
+        // Sunwin's own JACKPOT_TIME, 7 s (AviatorController.ts:95), written out: not Sun Phung's number read back.
+        Assert.Equal(RoundSchedule.Default.Rest + TimeSpan.FromMilliseconds(7_000), TimeSpan.FromMilliseconds(flown.RestMs));
 
         // The pool with the round's stakes in it (15,000 of the wallet, 30,000 of the guest), shared by stake to the coin, back to its seed.
         var pool = Seed + (45_000L * 650 / 10_000);
@@ -359,6 +360,35 @@ public sealed class AviatorJackpotTests(PostgresFixture fixture)
         await CorruptAsync(db, $"UPDATE game.aviator_round SET jackpot = true WHERE id = {round.Id}");
 
         await AssertOnlyAsync(db, ReconciliationCheck.AviatorPopRoundIsItsPopAndLosesNoBet, round.Id);
+    }
+
+    /// <summary>
+    /// A version without a jackpot (Classic's, until its jackpot is decided: SO-LUAT A20), its table showing a stake and an ask standing:
+    /// its take-off flies what was drawn, adds nothing to the pool, leaves the ask as it stands, marks no pop and rests no longer.
+    /// </summary>
+    [Fact]
+    public async Task A_version_without_a_jackpot_takes_off_without_feeding_the_pool_deciding_the_ask_or_popping()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await AviatorWorld.CreateAsync(db, Ct);
+        var plain = new AviatorRoundStore(db.App, db.Ledger, TimeProvider.System, AviatorWorld.GameId, new AviatorVersion(SunPhungRules.Curve, jackpot: null));
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var player = await world.Players.PlayerAsync(100_000, Ct);
+        var round = await world.OpenAsync(lease, Ct);
+        Assert.Null((await plain.PlaceBetAsync(AviatorWorld.Bet(player, 1, 10_000), Ct)).Refusal);
+        Assert.True((await new AviatorJackpotAsker(db.App, AviatorWorld.GameId).AskAsync(AviatorWorld.GameId, 0, "admin:owner", null, Ct)).Stands);
+        const string Pops = "SELECT string_agg(status::text, ',' ORDER BY id) FROM game.jackpot_pop WHERE game_id = 506";
+        Assert.Equal("1", await db.ScalarAsync<string>(Pops));
+
+        await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(12), Ct);
+        Assert.True(await plain.CloseAsync(lease, round.Id, Ct));
+        Assert.True(await plain.FlyAsync(lease, round.Id, new AviatorFlightDraw(120, 0), Guest(30_000), Ct));
+
+        var flown = (await plain.ReadRoundAsync(round.Id, Ct))!;
+        Assert.Equal((false, 120, RoundSchedule.Default.Rest), (flown.Jackpot, flown.CrashRate, TimeSpan.FromMilliseconds(flown.RestMs)));
+        Assert.Equal(Seed, await db.ScalarAsync<long>("SELECT amount FROM game.jackpot_pool WHERE game_id = 506"));
+        Assert.Equal("1", await db.ScalarAsync<string>(Pops));
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.jackpot_share"));
     }
 
     // Closes the round and takes off with the drawn crash and what the virtual table showed: the take-off decides the ask.

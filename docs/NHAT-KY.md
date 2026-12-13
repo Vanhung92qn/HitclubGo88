@@ -3,6 +3,61 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Aviator bước 2a: luật của bản vào store tầng họ bằng một record, bản có thể không có hũ (nhánh `portal/rules-a`)
+
+- **Việc:** bước 2a của plan Aviator bước 2, lead cổng duyệt kèm chỉnh: seam B một record, hũ được null, ghim 7 s của 506. Không
+  đổi hành vi 506.
+- **Kiểu mới ở họ `Games.Aviator`** (`AviatorVersion.cs`):
+  - `JackpotCrash(crashRate, scriptSeed)`: delegate tính điểm nổ của ván nổ hũ;
+  - `AviatorJackpotRule(Crash, Rest)`: `Crash` khác null, `Rest` > 0;
+  - `AviatorVersion(Curve, Jackpot)`: `Curve` khác null; `Jackpot` null là bản không có hũ.
+- **Sun Phụng:** `SunPhungRules.JackpotRest` = 7 s (chuyển từ `RoundSchedule.JackpotRest`, dẫn `JACKPOT_TIME` 7,
+  AviatorController.ts:95 của client Sunwin). `SunPhungRules.Version` = đường cong + hũ (sàn lông vũ, nghỉ 7 s).
+- **Store** `AviatorRoundStore(…, gameId, AviatorVersion version, …)`:
+  - bỏ `using Games.Aviator.SunPhung`; nổ hũ gọi `Jackpot.Crash`, nghỉ thêm `Jackpot.Rest`;
+  - `Jackpot` null: `FlyAsync` bỏ qua `JackpotClose` được truyền vào, nên không đọc lệnh, không giữ auto thua, không nạp hũ, không
+    quyết lệnh, không nổ, không ném lỗi (cất cánh ném lỗi thì bị thử lại mãi). Ván bay theo cần gạt hoặc điểm rút, `jackpot` = false,
+    `rest_ms` giữ nguyên;
+  - `PayWalletSharesAsync` lúc quyết toán / huỷ vẫn gọi: chỉ đọc, không có lần nổ thì không làm gì. Giữ để lần nổ đã quyết luôn được
+    trả, ván kết thúc kiểu nào cũng vậy.
+- **GameHost:** `AviatorOptions(GameId, Schedule, EdgeBp, Version)`; mọi chỗ `Curve` thành `Version.Curve`. `Pace` lấy `tfjp` từ
+  `Version.Jackpot.Rest`, bản không có hũ thì 0 (khung bàn bỏ `tfjp`).
+- **Chốt mới:**
+  - `AviatorVersionSeamTests` (Architecture): Platform.Infrastructure không có chữ `SunPhung…`, kể cả `cref`. Chốt phải thấy dữ liệu:
+    hơn 100 tệp, có `AviatorRoundStore.cs`, và cùng phép quét thấy ≥ 1 tệp ở `Platform.GameHost/Games/Aviator`.
+  - `AviatorVersionTests` (thuần): `SunPhungRules.Version.Jackpot.Crash` bằng `SunPhungJackpotFlight.Crash` trên 2.000 bầu trời
+    nổ hũ của bản ghi vàng (nguồn 5062) × 5 điểm rút, có ván được nâng điểm; và các ràng buộc của hai record.
+  - Ghim 7 s của 506 bằng số viết tay, không đọc lại hằng của Sun Phụng:
+    - `AviatorJackpotTests` (PG): `rest_ms` = nghỉ thường + 7.000 ms;
+    - `AviatorFramesTests`: bàn 506 có `"tfjp":7000`; bàn của bản không có hũ không có `tfjp`.
+  - `A_version_without_a_jackpot_takes_off_without_feeding_the_pool_deciding_the_ask_or_popping` (PG): store với bản không có hũ, có
+    lệnh hũ đang chờ, `FlyAsync` với `JackpotClose` có cược khách. Kỳ vọng: bay đúng 120, `jackpot` false, `rest_ms` không thêm, hũ
+    vẫn bằng seed, lệnh vẫn ở trạng thái 1, không có dòng `jackpot_share`.
+- **Đột biến bên làn (không PG)**, khôi phục bằng ghi tệp mới, build `--no-incremental`, chạy lại xanh:
+  - M1 thêm lại `using Games.Aviator.SunPhung` vào store ⇒ `AviatorVersionSeamTests` đỏ, chỉ đúng tệp đó;
+  - M2 `SunPhungRules.JackpotRest` 6 s ⇒ bài `tfjp` đỏ;
+  - M3 delegate trả nguyên `crashRate` ⇒ bài bầu trời vàng đỏ.
+- **Đột biến PG (lead cổng đo)**, mỗi bản vá đỏ đúng bài nó nhắm, các bài khác giữ xanh:
+  - M2 (`JackpotRest` 7 → 6 s) đỏ đúng 2 bài (Ledger `AviatorJackpotTests` 10/11, `AviatorFramesTests` 13/14):
+    - `A_pop_shares_the_pool_to_everyone_who_bet_pays_the_real_ones_after_the_crash_and_loses_no_bet`: rest kỳ vọng 00:00:10, thực tế
+      00:00:09;
+    - `Sun_phungs_table_says_the_clients_seven_seconds_of_jackpot_and_a_version_without_one_says_none`: bàn `202` thiếu `"tfjp":7000`.
+  - M4 (bản không hũ bị chơi như có hũ trả nguyên điểm, nghỉ 1 ms) đỏ đúng 1 bài,
+    `A_version_without_a_jackpot_takes_off_without_feeding_the_pool_deciding_the_ask_or_popping`: kỳ vọng (False, 120, 00:00:03), thực
+    tế (True, 120, 00:00:03.001), tức nó nổ hũ.
+- **Kiểm:**
+  - Bên làn: build `Platform.slnx --no-incremental` 0 cảnh báo, 0 lỗi; `Games.Aviator.Tests` 104/104, bản ghi vàng giữ băm
+    `553dd16f…`; `Platform.Architecture.Tests` 86/86; `AviatorFramesTests` 14/14.
+  - PG, lead cổng đo trên `1834ce4f` (cây `backend/` bằng cây của commit này), PostgreSQL thật (container test riêng của lead cổng),
+    build `--no-incremental` 0/0:
+    - Ledger `*Aviator*` + `*AdminDefinerTests` 103/103;
+    - lớp GameHost `*Aviator*` 35/35;
+    - Identity `*AviatorCrashAdminTests` 6/6;
+    - `SocketGatewayTests` Aviator 21/21 (17 phương thức).
+  - Lead cổng đo trên đỉnh 2b: `Games.Aviator.Tests` 119/119. `TestData/sun-phung-golden.txt` không đổi từ `17759526`, sha256
+    `553dd16f454af115…`. `git grep SunPhung -- backend/src/Platform.Infrastructure` ra 0 dòng.
+- **Còn ngoài 2a:** `RoundSchedule.Default` (8/3/1/3 s, số của client Sunwin) vẫn nằm ở họ. Lịch của Classic là câu hỏi Q-C3.
+
 ## 2026-12-13 — Lead: gộp và deploy Aviator bước 1 + sửa (B) chữ hoàn cược lên production
 
 - **Gộp** (đều ff, push):

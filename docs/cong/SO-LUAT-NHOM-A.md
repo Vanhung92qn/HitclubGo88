@@ -1534,6 +1534,9 @@ Bước 1 đã viết 2026-12-13, nhánh `portal/rules-a`: bản ghi vàng giữ
 - `AviatorRoundStore` (tầng họ) vẫn gọi sàn điểm nổ lông vũ của Sun Phụng lúc nổ hũ. Chỗ này đổi khi A20 chốt hũ của đời B.
   Điều kiện lead cổng đặt cho bước 2: hết bước 2, `Platform.Infrastructure/Games/Aviator` không còn `using Games.Aviator.SunPhung`.
   Luật nổ hũ lấy từ bản, vd. một delegate truyền vào store cạnh đường cong (`docs/THIET-KE-AVIATOR.md` §2).
+  - Bước 2a (2026-12-13) làm xong điều kiện này: store nhận `AviatorVersion(Curve, Jackpot)`, với `Jackpot` là
+    `AviatorJackpotRule(Crash, Rest)` hoặc null. Nghỉ 7 s của hũ chuyển từ `RoundSchedule` về `SunPhungRules.JackpotRest`.
+    Bản đời B tạm `Jackpot = null` cho tới khi A20 chốt.
 - `FlightEvent` / `FlightEventKind` (khung 914 của Sun Phụng) thành `SunPhungFlightEvent` / `SunPhungFlightEventKind`, trong
   `Games.Aviator.SunPhung`. Đời B không có khái niệm này.
 - `AviatorCrashAdmin.SetAsync` nhận đường cong của game được hỏi; trang admin truyền `SunPhungRules.Curve` cạnh hằng 506 của nó.

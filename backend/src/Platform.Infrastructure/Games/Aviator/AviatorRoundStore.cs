@@ -1,7 +1,6 @@
 using System.Data;
 using System.Globalization;
 using Games.Aviator;
-using Games.Aviator.SunPhung;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -28,10 +27,13 @@ namespace Platform.Infrastructure.Games.Aviator;
 /// for the cash-outs that came first, and those after it find the round settled. And since the crash time is in the row, a late
 /// driver changes nothing: past it no hand cashes out, whether or not the round has been closed yet.
 /// </remarks>
-/// <param name="curve">The version's curve: a round's full flight, and the rate the bird has reached when a hand cashes out.</param>
+/// <param name="version">
+/// The version's rules (<see cref="AviatorVersion"/>): its curve, a round's full flight and the rate the bird has reached when a hand
+/// cashes out; its jackpot, the crash and longer rest of a round that pops, or none.
+/// </param>
 /// <param name="configuration">Where the lab gate is read: the admin's levers apply only while public sign-up is closed. Null (tests) is a store without levers.</param>
 /// <param name="logger">Where a lever the database refused is told: the round flies what was drawn, and the admin must be able to find out why.</param>
-public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedger ledger, TimeProvider time, short gameId, RateCurve curve, IConfiguration? configuration = null, ILogger? logger = null) : IAviatorRoundStore
+public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedger ledger, TimeProvider time, short gameId, AviatorVersion version, IConfiguration? configuration = null, ILogger? logger = null) : IAviatorRoundStore
 {
     private static readonly Action<ILogger, long, string, Exception?> LeversRefused = LoggerMessage.Define<long, string>(
         LogLevel.Error, default, "Aviator: the database refused the levers of round {RoundId} (SQLSTATE {SqlState}): it flies what was drawn");
@@ -48,7 +50,9 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
     /// <summary>The lease's statements and the driver's reads: one row by its key, bounded as the other games' are (two seconds).</summary>
     public static readonly TimeSpan QuickStatement = TimeSpan.FromSeconds(2);
 
-    private readonly RateCurve _curve = curve ?? throw new ArgumentNullException(nameof(curve));
+    private readonly RateCurve _curve = (version ?? throw new ArgumentNullException(nameof(version))).Curve;
+
+    private readonly AviatorJackpotRule? _jackpot = version.Jackpot;
 
     /// <inheritdoc />
     public short GameId { get; } = gameId > 0 ? gameId : throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "A game id is positive.");
@@ -271,15 +275,22 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
     /// staked in the round (docs/THIET-KE-HU.md version 2; docs/THIET-KE-AVIATOR.md §17). Under the round's lock every bet is in and
     /// none can follow: the wallets' bets are read afresh, the admin's set crash comes first and cancels the ask, an ask about to pop
     /// holds auto-lose back, and <see cref="JackpotStore.CloseRoundWithinAsync(NpgsqlConnection, NpgsqlTransaction, short, long, long, long, IReadOnlyDictionary{int, IReadOnlyList{JackpotStake}}, bool, JackpotClose, Func{int, IReadOnlyList{int}}, CancellationToken)"/>
-    /// adds the round to the pool and decides the ask — gate 0, every bet of the round. A round that pops is marked so with its
-    /// crash: its sky has five feathers, its crash is raised to the floor they need (<see cref="SunPhungJackpotFlight"/>), its rest is
-    /// longer (<see cref="RoundSchedule.JackpotRest"/>); its real players' shares are paid at the settlement. A statement of the
-    /// jackpot's the database refuses rolls back to its savepoint: the round flies without it, the next take-off cancels the ask.
-    /// No money moves.
+    /// adds the round to the pool and decides the ask — gate 0, every bet of the round. A round that pops is marked so with the
+    /// version's crash (<see cref="AviatorJackpotRule.Crash"/>) and its longer rest (<see cref="AviatorJackpotRule.Rest"/>); its real
+    /// players' shares are paid at the settlement. A statement of the jackpot's the database refuses rolls back to its savepoint: the
+    /// round flies without it, the next take-off cancels the ask. A version without a jackpot sees none of this whatever is given:
+    /// the round flies the levers' crash or what was drawn, adds nothing to a pool and leaves the ask as it stands. No money moves.
     /// </summary>
     public async Task<bool> FlyAsync(AviatorLease lease, long roundId, AviatorFlightDraw draw, JackpotClose? jackpot, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(lease);
+        // A version without a jackpot: no pool fed, no ask decided, no pop — never a throw, a take-off that threw is tried again for ever.
+        var rule = _jackpot;
+        if (rule is null)
+        {
+            jackpot = null;
+        }
+
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
         long gn;
@@ -340,7 +351,7 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
         }
 
         var popped = false;
-        if (jackpot is not null && sight is not null)
+        if (rule is not null && jackpot is not null && sight is not null)
         {
             await transaction.SaveAsync(JackpotSavepoint, cancellationToken).ConfigureAwait(false);
             try
@@ -350,8 +361,7 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
                     connection, transaction, GameId, roundId, gn, sight.WalletStake, sight.Wallets, ordered, jackpot,
                     _ =>
                     {
-                        // Sun Phung's feathers: the pop's floor is that version's own, the jackpot's place for other versions waits (SO-LUAT A20).
-                        popCrash = SunPhungJackpotFlight.Crash(crashRate, SunPhungFlightScript.Of(seed, jackpot: true));
+                        popCrash = rule.Crash(crashRate, seed);
                         return [popCrash];
                     },
                     cancellationToken).ConfigureAwait(false);
@@ -387,7 +397,7 @@ public sealed class AviatorRoundStore(NpgsqlDataSource dataSource, PostgresLedge
             fly.Parameters.Add(Integer((int)_curve.MsOf(crashRate)));
             fly.Parameters.Add(Integer(crashRate));
             fly.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = popped });
-            fly.Parameters.Add(Integer(popped ? Milliseconds(RoundSchedule.JackpotRest) : 0));
+            fly.Parameters.Add(Integer(popped && rule is not null ? Milliseconds(rule.Rest) : 0));
             if (await fly.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
             {
                 throw new InvalidOperationException($"Aviator round {roundId} was locked to fly and did not.");

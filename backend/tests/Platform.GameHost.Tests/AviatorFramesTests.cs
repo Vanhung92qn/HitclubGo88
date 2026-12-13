@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Games.Aviator;
 using Games.Aviator.SunPhung;
+using Platform.GameHost.Games.Aviator;
 using Platform.Protocol;
 using Platform.Protocol.Aviator;
 
@@ -35,6 +36,19 @@ public sealed class AviatorFramesTests
         Assert.Equal(
             """[5,{"cmd":202,"gS":6,"sid":77,"rmT":0,"rs":2.05,"cL":3,"cji":2,"gr":[1,2.35,99.77],"r":[{"uid":"9","dn":"An","b":5000,"eid":2,"mul":1.5,"wm":7500},{"uid":"","dn":"Binh","b":1000,"eid":1,"mul":-1,"wm":-1}],"tb":6000,"twm":7500,"uC":2,"ruc":41,"ps":[{"eid":1,"v":1000}],"gsr":0.058,"tFS":3000,"tfb":8000,"mz":5,"T":12.5,"gid":506}]""",
             Json(AviatorFrames.Table(InFlight, Pace)));
+    }
+
+    /// <summary>
+    /// 506's table tells its client the jackpot's time, Sunwin's own JACKPOT_TIME of 7 s (AviatorController.ts:95), written out here:
+    /// <c>tfjp</c> 7000, read from Sun Phung's version. A version without a jackpot sends none.
+    /// </summary>
+    [Fact]
+    public void Sun_phungs_table_says_the_clients_seven_seconds_of_jackpot_and_a_version_without_one_says_none()
+    {
+        Assert.Contains("\"tfjp\":7000,", Json(AviatorFrames.Table(InFlight, AviatorGame.Production.Pace)), StringComparison.Ordinal);
+
+        var plain = AviatorGame.Production with { Version = new AviatorVersion(SunPhungRules.Curve, jackpot: null) };
+        Assert.DoesNotContain("tfjp", Json(AviatorFrames.Table(InFlight, plain.Pace)), StringComparison.Ordinal);
     }
 
     [Fact]

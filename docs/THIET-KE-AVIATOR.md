@@ -35,11 +35,15 @@ Năm điều định hình thiết kế, đều rút từ mã client:
 | Host | `Platform.GameHost/Games/Aviator/` | `AviatorDriver`, `AviatorNarrator`, `AviatorWatcher`, `AviatorCommands` (`IDualGame`), `AviatorMetrics`, `AviatorHosting` |
 | Đối soát | `LedgerReconciler.Aviator.cs` | §6.5 |
 
-Họ và bản (bước 1 tách Sun Phụng, 2026-12-13; lead cổng chốt điều kiện cho bước 2):
-- Sau bước 1, `AviatorRoundStore` (tầng họ) vẫn gọi `SunPhungJackpotFlight` để tính sàn điểm nổ khi nổ hũ. Không đổi hành vi, có
-  comment chờ A20.
-- 🔴 Hết bước 2, `Platform.Infrastructure/Games/Aviator` không còn `using Games.Aviator.SunPhung`. Luật nổ hũ lấy từ bản, vd. một
-  delegate truyền vào store cạnh đường cong, do options của bản cấp.
+Họ và bản (bước 1 tách Sun Phụng, bước 2a nối luật của bản vào store, 2026-12-13):
+- Store tầng họ nhận luật của bản qua một record `AviatorVersion(Curve, Jackpot)`, do options của bản cấp (`AviatorOptions.Version`).
+- Luật hũ của bản là `AviatorJackpotRule(Crash, Rest)`:
+  - `Crash` là điểm nổ của ván nổ hũ, tính từ điểm sẽ bay và seed bầu trời;
+  - `Rest` là thời gian nghỉ thêm sau ván nổ, cũng là `tfjp` của bàn;
+  - Sun Phụng: `SunPhungRules.Version` (sàn lông vũ `SunPhungJackpotFlight`, nghỉ 7 s `SunPhungRules.JackpotRest`).
+- `Jackpot` null là bản không có hũ: store không nạp hũ, không quyết lệnh, không nổ, không ném lỗi. Ván bay theo cần gạt hoặc điểm rút;
+  bàn không gửi `tfjp`.
+- 🔴 `Platform.Infrastructure` không nhắc tên gì của Sun Phụng, kể cả trong `cref`. Chốt: `AviatorVersionSeamTests` (Platform.Architecture.Tests).
 
 ## 3. Luật thuần (`Games.Aviator`)
 
@@ -51,7 +55,7 @@ Họ và bản (bước 1 tách Sun Phụng, 2026-12-13; lead cổng chốt đi�
 - `AtMs(ms)` = `floor(100 × exp(speed × (1 − damping·t) × t))`, `t = ms/1000`, chặn trên 10.000 (`HOP-DONG-AVIATOR.md` §7).
 - `MsOf(rate)`: mili giây **nhỏ nhất** có `AtMs ≥ rate`, tìm nhị phân; đơn điệu trong dải bay (Sun Phụng ≤ 80,04 s). Đường cong quay đầu trước trần, hoặc quá 10 phút chưa tới trần, bị từ chối ngay lúc dựng.
 - Dùng `Math.Exp` duy nhất ở đây, để dựng bảng một lần cho mỗi đường cong. Đầu ra là số nguyên, cái đi vào DB và sổ cái là số nguyên đã lưu, không ai tính lại từ `double`.
-- Tốc độ của bản gửi xuống qua `gsr` (`AviatorOptions.Curve.Speed`) cho chắc khớp.
+- Tốc độ của bản gửi xuống qua `gsr` (`AviatorOptions.Version.Curve.Speed`) cho chắc khớp.
 
 ### 3.2 `CrashPoint`
 
