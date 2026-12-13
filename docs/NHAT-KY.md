@@ -3,6 +3,130 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Bộ test GameHost đáng tin: host test dừng trong vài giây, các bài đỏ chập chờn (nhánh `lane/gamehost-test-infra`)
+
+- **Việc:** lead giao: sửa gốc, không thử lại, không `[Skip]`, không nới thời hạn để che đua. Chỉ sửa mã test và fixture; không
+  đổi mã production.
+- **Vấn đề 1 — host test "treo" lúc dừng.** Gốc:
+  - `SocketDrain` cho các bên drain chạy **lần lượt** (`Realtime/SocketDrain.cs:128`) trong phần 60 s của đồng hồ host
+    (`SocketDrain.cs:126`). Mỗi driver giữ lease chào lease rồi chờ màu kế tiếp `HandOverWait` 3 s, hỏi lại mỗi 200 ms
+    (`TaiXiu/RoundDriver.cs:178,181`). Cùng hình ở 15 driver khác, vd. `Xeng/XengDriver.cs:284`,
+    `LoDe/Classic/LoDeClassicDriver.cs:281`. Ở host test không ai nhận lease ⇒ 16 lượt × ~3,1 s ≈ **50 s mỗi lần dừng**
+    (đo: bài đăng nhập sảnh, 50,4 s dừng / 0,3 s thân bài). Số này sát phần 60 s và dài thêm 3 s mỗi game lease mới. Dump thấy
+    driver nằm ở `Task.Delay` nên trông như treo.
+  - Host chạy đồng hồ giả mà không ai vặn: chờ tới giới hạn 75 s của host (`SocketDrain.cs:34`, đặt ở `RealtimeEndpoints.cs:86`).
+  - Host vặn đồng hồ giả 100 lần nhanh hơn giờ thật (`TableHostOnPostgresTests`, `RoomHost`, `RoomTileTests`,
+    `TableHostSocketTests`, `FakeHost`): phần 60 s tiêu hết trong < 1 s thật, trong khi các driver làm truy vấn thật ⇒ các bên sau
+    bị cắt ở token ("Drain participant LoDeClassicDriver gave up at its token…"). Bài đổi màu
+    `A_colour_switch_lets_the_round_in_progress_play_out…` vì vậy đỏ sẵn trên main (đo lại: đỏ 1/1 trước khi sửa).
+  - **Kết luận: driver đúng.** Một host một mình chờ màu kế tiếp là hành vi deploy xanh/lục (`docs/THIET-KE-P4.md` §4.7.1). Sửa ở
+    khung test.
+- **Sửa (khung test):** `GameHostFactory` mới. 34 host test của GameHost.Tests kế thừa nó thay cho `WebApplicationFactory<Program>`:
+  - **người kế nhiệm** `LeaseSuccessor`: trong lượt drain, cứ 20 ms nhận mọi lease đang chào (holder mới, epoch + 1 như màu kế
+    tiếp ghi, hết hạn ngay). Chỉ chạy trên DB `platform_test_…` của fixture. Driver thấy lease đã sang tay ở lượt hỏi kế và bàn
+    giao như production;
+  - **đồng hồ giả của host vặn theo giờ thật** tới khi drain liệt kê xong socket (`SocketDrain.Listed`), sau đó mới nhanh (500 ms
+    mỗi 5 ms) qua cửa sổ đóng socket. Bỏ năm bộ vặn 100 lần riêng;
+  - **giới hạn dừng** `StopLimit` 30 s: quá thì bài đỏ với `TimeoutException` nói drain đang ở đâu, không giữ runner;
+  - đọc `SocketDrain` và nguồn DB ngay lúc tạo host, vì có bài tự dừng host bằng `StopApplication` làm `Services` bị huỷ trước.
+  - Kết quả đo: dừng 50,4 s → 3,7 s (bài sảnh 2 ca: 24 s thay vì 108 s); `TableHostOnPostgresTests` 4/4 xanh.
+- **Vấn đề 2a — `An_opening_whose_admission_query_fails_…(ws_slow)` (503).** Gốc: bài vặn đồng hồ giả 40 × 250 ms ngay sau khi mở
+  socket. Nhưng ngân sách 5 s của lượt nhận chỉ bắt đầu khi yêu cầu tới endpoint (`RealtimeEndpoints.cs:206`), trên luồng của
+  server. Lượt chạy nặng: yêu cầu tới sau 40 bước ⇒ ngân sách bắt đầu sau chỗ đã vặn, không bao giờ hết ⇒ socket treo,
+  `WaitAsync(10 s)` hết giờ: "The operation has timed out", không có "503". Sửa: chờ (giờ thật) tới khi lượt nhận đã hỏi
+  (`HandleChecks > 0`) rồi mới vặn. Thêm ca `late: true`: `FakeHost(arrival:)` giữ yêu cầu ở đầu pipeline tới khi đồng hồ đã vặn
+  10 s, hoặc đã qua 2 s thật.
+- **Vấn đề 2d — `An_aviator_round_is_played_from_its_start_to_its_end(json: False)`.** Gốc: người kể đọc cược và lần rút trước khi
+  kể cất cánh và bầu trời (`Aviator/AviatorNarrator.cs:392` trước `:410`). Một lần nhìn trễ ≥ ~1,1 s (cất cánh 300 ms + bay tới
+  1,05) kể 1952 (rút tự động) TRƯỚC 912/914. Bài tìm 912 rồi 914 bằng `ReceiveUntilAsync`, bỏ qua 1952 trên đường, rồi đợi một 1952
+  đã đi qua: "No frame of cmd 1952 among the next 64". Sửa: `AviatorTakeOffAsync` nhận 912 đầu tiên, 914 đầu tiên (sau 912) và 1952
+  đầu tiên theo thứ tự nào cũng được. Thêm ca `lateNarrator: true` tất định: `LateFirstFlightLook` bọc store của Aviator; lần đọc view
+  đầu tiên của ván đang bay có cược chờ tới khi hệ số tự động đã trả. Bài khẳng định lần nhìn trễ đã xảy ra và 1952 tới trước 912.
+- **Vấn đề 2b, 2c — chưa tìm ra gốc chắc chắn.** Hai bài: `With_the_rong_ho_jackpot_on_the_table_…(json: True)` và
+  `An_ask_of_a_round_no_wallet_bet_in_pops_…`. Tên đầu thứ hai có ở hai chỗ: `SocketGatewayTests.BauCuaJackpot.cs:32` và
+  `XocDiaTuLinhGatewayTests.Jackpot.cs:24`. Không có thông báo lỗi của lượt đỏ. Đã loại / đã thấy:
+  - bàn của lệnh 1950 Rồng Hổ: người xem bắt đầu ở trạng thái cần bàn, bàn hoãn vẫn ra 207 rồi 202 — thứ tự giữ;
+  - hai chỗ chỉ đúng khi máy rảnh. Một: đọc hũ của người kể có ngân sách 1 s giờ thật (`RongHo/RongHoJackpot.cs:20`,
+    `BauCua/BauCuaJackpot.cs:21`); quá thì kể ván không có 206, đúng thiết kế. Hai: lệnh hỏi hũ phải tới trước khi ván đóng (cửa
+    cược 4 s). Thử khoá `game.jackpot_share` để tái hiện thì khoá luôn cả quyết toán của driver ⇒ không tách được, bỏ;
+  - nguồn tải lớn nhất của lượt chạy trọn bộ là các host sống thêm 50 s lúc dừng, mọi người kể vẫn hỏi DB: đã bỏ (vấn đề 1).
+  - Lượt trọn bộ 2 (sau mọi bản sửa): cả hai xanh, cả hai codec của bài Rồng Hổ. Chưa đủ để nói đã hết: một lượt xanh không chứng
+    minh gốc.
+- **Thêm, thấy trong lượt chạy trọn bộ (không thuộc bốn bài lead nêu):**
+  - `TayDuGatewayTests.A_player_opens_tiec_ban_dao_…`: "Expected (30, 15), Actual (30, 20)". Gốc: lệnh "không gì" cho một ván trắng
+    (`TayDuSpin.DrawBlank`: không thắng, không free game, không Tiệc Bàn Đào), nhưng Kim Đan ở cuộn 2 vẫn có thể mở hàng thứ tư
+    không trả gì: 545/20.000 ván trắng (2,7 %) hiện bốn hàng. Bài khẳng định cứng ba hàng ⇒ đỏ ngẫu nhiên, không do tải. Sửa: đọc
+    số hàng từ khung (`mx` / 5, trong 3…5) và khẳng định `mx` là các hàng dưới cùng của từng cuộn trong `mx0`.
+  - `SicboBotKnobsTests.The_tops_leader_goes_by_the_settings_…`: "Assert.Single() Failure: The collection was empty". Gốc: id của
+    tên đám đông duy nhất lấy từ bộ đếm `static` dùng chung cả tiến trình test (`TaiXiuWorld.cs:46`) ⇒ phụ thuộc số người chơi các
+    bài trước đã tạo. 1 % id là "tên lớn" (`CrowdBigNames.IsBigName`, `CrowdMix.cs:33`), tên lớn không đua top nào
+    (`CrowdNames.cs:300`) ⇒ top rỗng. Chạy riêng được 9001 (không lớn). Tái hiện: tạo trước 9 người để tên nhận 9010 (tên lớn) ⇒ đỏ
+    đúng thông báo; có bản sửa (bỏ qua id là tên lớn) ⇒ xanh.
+  - **`DROP DATABASE` hết giờ lúc dọn DB thử** (`TestDatabase.cs:60` → `PostgresFixture.cs:255`, Npgsql "Timeout during reading
+    attempt"): 23 bài đỏ ở phần dọn dù thân bài đã xanh. Gốc: PostgreSQL bắt `DROP DATABASE` ép một checkpoint của cả cụm và chờ nó,
+    rồi chờ mọi tiến trình (kể cả checkpointer) nhả tệp. Ở cụm `C:\pg-test` (Windows, `fsync` bật), checkpointer bận
+    `DataFileSync` liên tục; DROP chờ 10–23 s rồi vượt 30 s (hạn mặc định của Npgsql) ⇒ bị huỷ. Mỗi lần huỷ để lại một DB ở trạng
+    thái invalid (81 cái trong cụm ngày 13/12). Toàn bộ 59 kết nối tới 55433 lúc đó là của tiến trình test này: tải do chính bộ
+    test. Vì host dừng nhanh (vấn đề 1), các lớp chạy nhanh hơn nhiều ⇒ tạo/xoá DB dày hơn ⇒ lộ giới hạn checkpoint. Sửa: mọi DROP
+    của fixture đi qua `PostgresFixture.DropDatabaseAsync` với hạn `DropBound` 5 phút. Đây không phải chờ của bài test nào và không
+    che đua: thời gian DROP là của checkpointer cả cụm, và huỷ DROP chỉ đổi chậm thành rò DB. 5 phút chỉ để DROP treo thật thì đỏ.
+    Lượt trọn bộ 2: mẫu mỗi giây thấy 488 lần DROP, trung vị 11,9 s, p90 27,4 s, lâu nhất 41,7 s, 29 lần quá 30 s (đều sẽ bị huỷ
+    với hạn cũ); 0 lần hỏng, số DB invalid giữ 78 từ đầu tới cuối lượt.
+- **Đột biến** (khôi phục bằng ghi tệp mới, build `--no-incremental`, chạy lại xanh):
+  - M1 bỏ `LeaseSuccessor` ⇒ bài sảnh 2/2 và `A_host_on_its_database_stops_with_every_lease…` ĐỎ: "The test host did not stop
+    within 30 s: its drain was still in a participant's turn…";
+  - M2 bỏ giới hạn dừng ⇒ `A_host_whose_drivers_wait_on_a_clock_nobody_moves…` ĐỎ (WaitAsync 20 s của bài hết giờ thay vì thông
+    báo của khung);
+  - M3 vặn đồng hồ 100 lần suốt lượt dừng ⇒ `A_host_on_a_fake_clock_counts_the_share…` ĐỎ: "Drain participant RealWork gave up at
+    its token…". Lớp `TableHostOnPostgresTests` thì vẫn xanh khi có người kế nhiệm: máy rảnh thì đủ nhanh;
+  - ws_slow bỏ phép chờ `HandleChecks` ⇒ ca `late: true` ĐỎ: "Assert.Contains() Failure … The operation has timed out";
+  - Aviator trả lại thứ tự cứng 912 → 914 → 1952 ⇒ ca `lateNarrator: true` ĐỎ: "No frame of cmd 1952 among the next 64" (đúng
+    thông báo của lượt trọn bộ);
+  - Sicbo: id 9010 (tên lớn) không có bản sửa ⇒ ĐỎ "The collection was empty"; có bản sửa ⇒ xanh;
+  - DROP: không phải một phép kiểm mới. Bản cũ (hạn 30 s) chính là lượt trọn bộ 1: 23 DROP bị huỷ; bản mới là lượt 2: 29 DROP
+    quá 30 s, đều xong.
+- **Kiểm:**
+  - build `Platform.slnx --no-incremental`: 0 cảnh báo, 0 lỗi (trước và sau khi rebase lên main `83eb59d6`).
+  - Lượt trọn bộ GameHost 1 (khung mới, fixture cũ; dừng tay ở đuôi lớp `SocketGatewayTests` chạy một mình): 4.659 bài xong, 25 đỏ =
+    23 DROP hết giờ + Tây Du + Sicbo. Không bài nào treo.
+  - Lượt trọn bộ GameHost 2 (mọi bản sửa, trước rebase): **4.871 bài, 2 đỏ, 8 bỏ qua** (bộ đo cần biến môi trường), 81 phút. Bốn bài
+    lead nêu xanh (ws_slow cả hai ca, Rồng Hổ cả hai codec, cả hai bài "An_ask_…", Aviator cả ba ca); bài đổi màu
+    `TableHostOnPostgresTests` xanh; Tây Du, Sicbo xanh. Hai bài đỏ là bài mới thấy, ghi ở dưới.
+  - Trước đó, chạy riêng từng phần: `Rooms` + `Tables` 788/788 (173 s); `TableHostOnPostgresTests` 4/4; `SocketProtocolTests`
+    228/228 sau khi sửa hai bài đọc `Services` đã huỷ; `GameHostFactoryTests` 3/3; Aviator 3/3; bài sảnh 2/2.
+  - Sau rebase lên `83eb59d6` (xung đột ở `THUAT-NGU.md`, `SocketProtocolTests.cs` (tham số `portal` của main + `arrival`),
+    `SocketGatewayTests.Aviator.cs` (tham số `hold` của main + `services`): giữ cả hai), build lại `--no-incremental` rồi chạy:
+    `GameHostFactoryTests` + `SocketProtocolTests` + `TayDuGatewayTests` + `SicboBotKnobsTests` 273/273; mọi bài Aviator của
+    `SocketGatewayTests` 23/23 (kể cả bài `StoreHold` mới của main); `Rooms` + `Tables` 788/788; fixture: Ledger
+    (`LedgerBypassTests`, `PortalStampTests`: DROP của `MigrateNewDatabaseWhileAsync`, `WithMigrationsPendingAfterAsync`) 41/41,
+    Identity (`MaintenanceWindowTests`: DROP của `MigrateThroughAsync`) 10/10.
+  - Lặp, cùng build sau rebase: bài ws_slow (3 ca) 10 lượt × 3 = 30/30; bài vòng Aviator (3 ca) 3 lượt × 3 = 9/9; cả hai còn chạy
+    trong lớp của chúng ở trên (`SocketProtocolTests` trọn lớp, mọi bài Aviator) và trong lượt trọn bộ 2.
+- **Ghi cho lead (không sửa ở đây):**
+  - **Hai bài đỏ mới ở lượt trọn bộ 2, chưa sửa** (ngoài bốn bài được giao):
+    - `CardBotTableTests.No_bot_moves_before_a_page_has_shown_the_deal`: "Collection was modified; enumeration operation may not
+      execute" ở `Tables/RecordingWatch.cs:239` (`Of`). Gốc đã thấy: hàm `done()` của `World.RunAsync` (`CardBotTableTests.cs:200`)
+      đọc `_frames` trên luồng của bài, trong khi actor của bàn ghi thêm qua `Record` (`RecordingWatch.cs:270`) trên luồng khác,
+      không khoá. Sửa đúng là khoá danh sách khung của `RecordingWatch` (cả lúc ghi lẫn lúc đọc); nhưng `Frames`/`Bytes` đang trả
+      danh sách sống cho rất nhiều bài `Tables`, nên cần một làn riêng.
+    - `SocketGatewayTests.A_c5_room_tells_its_lines_to_every_socket_…`: dòng của Alice không quay về socket của chính Alice trong 15 s
+      (`SocketGatewayTests.C5Live.cs:140`). Chạy lúc đuôi lượt (tải thấp), log không có cảnh báo nào; chạy riêng 3/3 xanh. Gốc chưa
+      tìm ra. Nghi vấn chưa chứng minh: bài không chờ `LivestreamChat.Begun` như `LivestreamChatTests.cs:219` có chờ; nếu lượt đọc
+      đầu tiên của bộ đọc (`_after = NewestIdAsync`, `LivestreamChat.cs:504`) tới sau khi dòng đã ghi, dòng thành "lịch sử" và
+      không bao giờ được kể. Cần lượt đọc đầu chậm hơn ~1 s mới xảy ra, chưa tái hiện được.
+  - Người kể Aviator đi trễ kể 1952 trước 912/914, dù tóm tắt `StepAsync` nói "told, in order"; client thấy rút tiền trước khi máy
+    bay cất cánh. Đổi thứ tự (kể cất cánh + bầu trời trước khi đọc cược, chỉ ở trạng thái Closed) là đổi thứ người chơi thấy ⇒ cần
+    duyệt.
+  - Aviator bàn giao lease ghi Warning "lease epoch … was taken by another host" (`AviatorDriver.cs:184` → `GiveUp`, thông báo ở
+    `:618`), trong khi các driver khác ghi Information "handed over to another host": mỗi lần deploy có màu kế tiếp sẽ có một dòng
+    Warning.
+  - Production không có màu kế tiếp (một host dừng hẳn): drain tuần tự vẫn ≈ 16 × 3 s ≈ 50 s trong phần 60 s, mỗi game lease mới
+    thêm 3 s. Chạm `SocketDrain`/driver (cạnh đường tiền) ⇒ ngoài phạm vi, báo để lead quyết.
+  - Cụm `C:\pg-test` đang giữ DB rò từ các lượt trước: 81 DB invalid (DROP bị huỷ), 144 `platform_test_*`, 47
+    `platform_template_*` (27 MB mỗi cái). Không xoá vì cụm dùng chung; dọn hay không là việc của lead.
+  - `TaiXiuWorld._nextPlayer` là `static` ⇒ id người chơi của mọi bài phụ thuộc thứ tự chạy. Đã sửa bài duy nhất thấy đỏ; các bài
+    khác dựa vào id của một tên đám đông (tên lớn, lượt đua, ca) có cùng rủi ro, chưa rà hết.
+
 ## 2026-12-13 — Cổng Hitclub + Go88: deploy lại hai cổng sau đợt Sunwin `83eb59d6` (watcher Aviator/Qilin S1, Sun Rồng S4 + S4b + S1); chỉ gamehost đổi (nhánh `portal/hitgo-stack`)
 
 - **Việc:** lead deploy Sunwin `83eb59d6` (mục trên). Làn cổng deploy lại hitclub rồi go88 từ main sạch `20c40355` bằng
