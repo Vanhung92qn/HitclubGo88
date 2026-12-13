@@ -3,6 +3,41 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Lead: gộp và deploy Pha 3 đợt 1, C3 (dây Tài Xỉu đời B, V576) + T (ghim quyết toán Sunwin) lên production; duyệt plan C4
+
+- **Gộp:** ff `6f0104a5` C3, rồi ff `5899f6dd` T (chỉ test, cha là C3), nhánh `portal/mini-genb`. Cây backend của C3 là `c86576b5`.
+  Trước đó còn gộp ff `579179f9`: nhật ký hai cổng deploy lại sau C2.
+- **Lead soát lúc gộp:**
+  - V576 (`V576_taixiu_jackpot_pool.sql`) chỉ INSERT một dòng `game.jackpot_pool` cho gid 100: mầm 1e9, góp 100 bps, trần 5e10, là số đề xuất của làn, chờ chủ. Dòng trạng thái, không TK sổ cái, không bút toán.
+  - Kiểm câu "mọi chỗ đọc đều lọc theo game" của header:
+    - mọi chỗ đọc `game.jackpot_pool` trong src đều có `game_id = $1` hoặc `ANY($1)`;
+    - `PublicJackpots.ReadPoolsAsync` đọc theo danh sách `Games` đã cấu hình, nên hũ 100 không lên sảnh Sunwin.
+  - Build `--no-incremental` 0 cảnh báo; Architecture 96/96.
+  - PG 55433: `LiveMigrationTests` + `TaiXiuJackpotPoolSchemaTests` 18/18; `TaiXiuSunwinSettlementTests` 2/2.
+  - Bộ PG đầy đủ và đột biến do lead cổng chạy (mục C3 và T dưới đây). Bài gateway `A_sunwin_host_routes_no_cmd_written_as_a_string` từng xanh dưới đột biến (lệnh mốc trả cùng khung 1007); đã đổi mốc sang 1009 và giờ đỏ đúng.
+- **Deploy** (chủ cho phép deploy đứng), từ main sạch `5899f6dd`, 23:12–23:20 UTC:
+  - "Pending migrations: 1 [20261212221000_TaiXiuJackpotPool]"; mọi image .NET dựng lại `6f0104a5` (T không đổi image); gamehost blue phục vụ, green rút;
+  - game-probe "PASS platform: 62 game(s)"; exit 0.
+- **Hiện vật:**
+  - `/health/version` cho commit `5899f6dd`. 0 dòng Error/Critical ở api, worker, admin, gamehost blue và green từ 23:12 UTC.
+  - Dòng hũ 100: amount = seed = 1.000.000.000, góp 100 bps, trần 50.000.000.000, `last_round_id` 0; 0 `jackpot_pop` của 100 (Sunwin không cộng dồn: công tắc hũ 100 không có).
+  - Chỉ đọc, từ 23:18 UTC:
+    - đã quyết toán: Tài Xỉu 3 (cả 3 là gid 100), Aviator 6, Qilin 3, Sun Rồng 3; 0 ván huỷ;
+    - bàn bài: 1 ván kết thúc; slot: 4 lượt;
+    - ván Live: 42 dòng cập nhật trong 2 phút.
+  - Đối soát sạch: 41.665 tài khoản, 2.947.382 giao dịch, outbox 0.
+- **Cạm bẫy:** số tài khoản/giao dịch của đối soát GIẢM so với lượt 21:2x (42.902 / 3.037.347). Không phải mất dữ liệu: lượt nén sổ cái số 21 (`ledger.compaction_run`) chạy 21:32–21:34 UTC, mốc 2026-11-13, nén thêm một ngày cũ. So số đối soát giữa hai lượt deploy thì phải nhìn `ledger.compaction_run` trước.
+- **Plan C4 (hũ ảo Tài Xỉu, V577):** lead duyệt có điều kiện lúc 14/12:
+  - ví = `identity.player.kind = 1`;
+  - gốc góp theo THIET-KE-HU §3; câu "có tính đám đông không" gộp vào câu hỏi chủ về số quỹ;
+  - hũ trên cổng ghi "false" tường minh, bật là commit riêng sau khi chủ duyệt;
+  - J (JackpotPopAdmin kiểm công tắc cho MỌI gid, chứng minh host từng gid đọc khoá) đi trước C4a;
+  - không rò trạng thái từ savepoint đã quay lại (xúc xắc mẫu chỉ có hiệu lực sau RELEASE), kèm đột biến;
+  - catch của savepoint hẹp, không bắt lỗi kết nối hay huỷ;
+  - hàm definer V577 kiểm thành viên cả hai chiều.
+  - C4 không gộp trước khi chủ chốt số quỹ.
+- **Tiếp theo:** làn cổng deploy lại hitclub, go88 từ main này; J, rồi C4a, C4b.
+
 ## 2026-12-14 — Pha 3 đợt 1, T: ghim quyết toán / huỷ Tài Xỉu Sunwin tới từng xu trước hũ ảo (nhánh `portal/mini-genb`)
 
 - **Việc** (điều kiện G.2 của lead cho plan C4, 14/12): một commit CHỈ có test, đứng trước bước 4b (hũ ảo Tài Xỉu, C4a/C4b), để chứng minh
