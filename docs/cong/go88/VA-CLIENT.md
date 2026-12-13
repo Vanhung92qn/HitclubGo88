@@ -337,6 +337,86 @@ Chủ chốt 13/12: Hitclub build trước (bản build `a4589828e`, `../hitclub
     - Hai lượt editor đều ra 0 dòng "Backup unused meta file", builtin-extensions không đổi, cây sạch.
   - Tĩnh, cả bốn vá: biên dịch TS 0 lỗi (V17 là tệp JS); không CR, không BOM. Trong bốn tệp V14 chỉ còn đúng một host nhà cung cấp:
     URL setting của Sportsbook (cố ý giữ). Cùng vá với Hitclub (`../hitclub/VA-CLIENT.md`, trừ V16). Vào lần build gộp kế.
+- **C1 và C2 — hai lỗi sau đăng nhập** (lead cổng duyệt 14/12). E2e B6 của làn Phương ngữ bắt được cả hai trên Hitclub `a4589828e`;
+  Go88 có cùng mã, cùng tệp. Gốc ở client, không ở dữ liệu server. Cùng vá với Hitclub (`../hitclub/VA-CLIENT.md`, mục C1, C2).
+  - **C1, tắt chợ P2P của chủ cũ** (loại "sửa thẳng", CLAUDE.md §7), commit `19850d2c8` trên `portal/go88-m1`:
+    - Lỗi: sau mỗi lần đăng nhập, sảnh hỏi `hit-exchange.sgame.us` hai giao dịch P2P gần nhất, và CSP cổng chặn. Đường gọi:
+      `T589/LobbyViewController.ts:975` → `T589/LobbyPopupHandler.ts:93-97` → `T716/TaGameUtils.ts:10-30` →
+      `TaDataService.getTransactionListDefault`. Đóng `T636/PopupRut.ts` cũng gọi hàm nhắc này (:298).
+    - Không có chỗ nào trên cổng để trỏ về. Màn chợ không có trong client: `TaMainScene`, `TaLogin`, `TaLoadingPortrait` không có tệp
+      `.fire`. Backend cũng không có API cho nó.
+    - Sửa `T607/RMCTradingAppConfig.ts`:
+      - `isShowReminderWithdraw` mặc định `false` (:70);
+      - 24 URL trong `domains` thành `""`, giữ khoá (:6-31): 22 https và 1 ws tới `hit-exchange.sgame.us`, 1 tới `web.hitclub.fun`.
+    - Các lối gọi còn lại rơi vào nhánh "không có URL" sẵn có của client (c90011). Riêng guard dạng `x && x.length || null == cb`, khi
+      không có callback, gửi tới `""`, tức chính trang.
+    - Profile vẫn ghi đè được `tradingApp`, vì phép trộn là nông (:73-76).
+    - Người chơi không thấy khác: popup nhắc chỉ hiện khi có lệnh rút P2P đang treo, mà ở đây không thể có.
+  - **C2, sảnh tìm prefab theo tên gốc** (lỗi của bản dịch ngược), commit `7f529b1e7`:
+    - Lỗi: đội dịch ngược đặt tên các prefab trong `_frompack` là `<tên>_<8 ký tự đầu uuid>`. Cocos 2.4 lấy tên asset từ tên tệp, nên
+      `mapPrefabLobby` giữ khoá `"Icoline_e2d28446"`, trong khi sảnh hỏi `"Icoline"`.
+    - Hệ quả 1: `sortTab` ném "Cannot set properties of null (setting 'y')" ở dòng "line" đầu tiên (:721).
+    - Hệ quả 2: `initGameIcons` (:335, tra ở :343) không tạo icon nào, vì `map.get(nodeType)` ra null với mọi loại ô.
+    - Sửa `initMaps` (:296, khoá ở :302-312): khoá mỗi prefab bằng tên bỏ hậu tố, chỉ khi hậu tố đúng bằng `_uuid[:8]` của chính
+      asset. Tên gốc tình cờ kết thúc bằng `_<8 hex>` không bị cắt; tệp đổi lại tên gốc vẫn chạy.
+    - `_uuid` đọc được lúc chạy, cả ở Preview lẫn bản build. 18 tên gốc sau khi cắt không trùng nhau.
+  - Kiểm bằng Preview (14/12, Go88 `7f529b1e7`), trang `http://127.0.0.1:8198`, CSP `connect-src` của cổng:
+    - C1:
+      - cấu hình đọc được: `isShowReminderWithdraw` false; 24 khoá `domains`, 0 khoá có giá trị;
+      - gọi hàm nhắc như sảnh: 0 XHR; ép cờ bật: vẫn 0 XHR;
+      - `getTransactionListDefault` có callback lỗi ⇒ nhánh c90011 "Không lấy được URL từ config", 0 XHR;
+      - `getOrders` không callback ⇒ đúng một `GET ""`, tới `http://127.0.0.1:8198`, tức cùng origin; 0 lỗi mới;
+      - 0 vi phạm CSP.
+    - C2: dựng `NewLobby` mà không gắn vào scene, rồi chạy `initMaps` + `initGameIcons` thật:
+      - `get` của `Icoline`, `Empty`, `NodeSpine`, `NodeSpineMini`, `NodeSpriteLarge`, `NodeSpriteMini`, `ToggleFavoriteGame`,
+        `NewMiniGameJackPot` đều có;
+      - `instantiate(Icoline).y = -250` không ném lỗi;
+      - icon: 47/47 mục `lobbyInfo` đóng gói.
+    - 0 lỗi, 0 rejection trong lúc chạy kịch bản.
+    - Lượt editor: 0 dòng "Backup unused meta file", builtin-extensions không đổi, cây sạch. Log có thêm `stashScene … 'name' of null`:
+      lỗi nội bộ của editor (`app.asar`, lúc Preview xin scene), không phải mã dự án.
+  - Đối chứng (thay đột biến): chạy cùng kịch bản trên bản phát hành chưa vá `41bdc9a86`, dưới CSP đầy đủ của cổng:
+    - C1: hàm nhắc gửi `https://hit-exchange.sgame.us/exchange/api/v1/transaction?page=0&limit=2`; 4 vi phạm `connect-src`.
+    - C2: cả 8 tên ra null; đúng câu lỗi "Cannot set properties of null (setting 'y')"; 0/47 icon. Sảnh của bản phát hành không có
+      icon game nào.
+  - Tĩnh: biên dịch TS 2 tệp 0 lỗi; không CR, không BOM. Host bên thứ ba trong mã: 66 ⇒ 64 (bớt `hit-exchange.sgame.us`,
+    `web.hitclub.fun`; đếm thô bằng lệnh ở mục Pha 3 của `../hitclub/VA-CLIENT.md`).
+  - Cách kiểm sau lần build gộp kế:
+    - e2e B6 không còn đỏ ở cả ba chốt chung: CSP, origin lạ, lỗi không bắt;
+    - làn Phương ngữ gỡ hai miễn trừ đích danh của C1 và C2.
+- **C4 — popup người dùng ném lỗi khi hồ sơ không có `eAuthenticator`** (lead cổng giao 14/12; e2e B6 của làn Phương ngữ bắt trên
+  Hitclub `a4589828e`, Go88 cùng mã). Commit `290420f1f` trên `portal/go88-m1`. Cùng vá với Hitclub `171596ecc`.
+  - Lỗi: mở popup người dùng thì ném `TypeError: Cannot read properties of null (reading 'info')`. Chuỗi gọi:
+    `T626/PopupUserInfo.ts:98` `layerSecurity.init` → `T626/LayerUserSecurityEAuthen.ts` `getQRCode`.
+    - `eAuthenticator` mặc định `null` (`T606/GameConfigManager.ts:365`); chỉ được gán khi hồ sơ có khoá đó (:770).
+    - Hồ sơ cổng không gửi khoá này, và sẽ không gửi (lead cổng chốt 14/12).
+    - `onLoad` dừng ở :98, nên :99-102 không chạy: `iconVerifyKYC` và `btnRequestKYC` giữ trạng thái mặc định của prefab.
+  - Sửa: 7 chỗ đọc, mỗi chỗ trả về trước khi đụng giá trị nếu nó là `null`. Không gửi yêu cầu, ô QR để trống, bấm nút không làm gì.
+    - `T626/LayerUserSecurityEAuthen.ts`: `unbind` (:64), `register` (:96), `info` (:138), `faqUrl.eAuthenticator` (:165; `faqUrl`
+      mặc định `null`, `T606/GameConfigManager.ts:99`), `openDownloadApp` (:175).
+    - `T628/PopupVerifyEAuthenticator.ts`: `getSecretNumber` (:164), `result` (:196).
+    - Chặn `register` ĐẶT TRƯỚC `showLoading`. Trước vá, nút "Kích hoạt" bật lớp loading rồi mới ném lỗi, nên lớp loading kẹt lại; sau
+      vá thì không bật. `onResendClick` cũng trả về trước `delayActiveResend`, nên nút gửi lại không bị khoá 10 giây.
+  - Không ẩn tab Bảo mật, không thêm thông báo. Hai việc đó là thay đổi người chơi thấy, phải đề xuất chủ riêng (§7).
+  - Kiểm bằng Preview (14/12, Go88 `290420f1f`): mở `PopupUserInfo` ở màn Login, gắn vào `Canvas` (ở Login `MiniGameNode` còn tắt, nên
+    con của `popupNode` không chạy `onLoad`), rồi bấm mọi lối đọc `eAuthenticator` / `faqUrl`. Hồ sơ thử không có hai khoá này.
+    - Sau vá:
+      - `onLoad` chạy hết; `iconVerifyKYC` và `btnRequestKYC` TẮT; `btnChangePassword`, `btnLogout` vẫn bật
+        (`isShowBtnChangePassword` = true, `T626/PopupUserInfo.ts:52`, không chỗ nào khác ghi);
+      - 0 exception, 0 lỗi cửa sổ, 0 rejection; `showLoading` 0 lần;
+      - yêu cầu duy nhất ngoài tài nguyên: `GET /loyalty/ext/v1/profile` cùng origin, của tab khác trong popup, trước và sau vá như nhau.
+    - Đối chứng (thay đột biến): cùng kịch bản trên bản phát hành `41bdc9a86`:
+      - `onLoad` ném lỗi không bắt được "Cannot read properties of null (reading 'info')";
+      - cả 7 lối ném TypeError; nút "Kích hoạt" gọi `showLoading` 1 lần trước khi ném;
+      - `iconVerifyKYC`, `btnRequestKYC` BẬT (giữ mặc định prefab).
+      - Hitclub cho kết quả giống hệt, cả trước lẫn sau vá (`../hitclub/VA-CLIENT.md`, mục C4).
+    - Bảng sha256 của bản phát hành kiểm lại sau lượt đọc: không đổi (`0e8be594…`). Lượt editor: 0 dòng "Backup unused meta file",
+      builtin-extensions không đổi, cây sạch.
+  - Tĩnh: biên dịch TS 2 tệp 0 lỗi; không CR, không BOM. Mã vá giống Hitclub từng dòng.
+  - Cách kiểm sau lần build gộp kế: e2e B6 mở popup người dùng không còn lỗi; làn Phương ngữ gỡ miễn trừ đích danh của C4.
+- **C3 (đề xuất, chưa duyệt): hoạt cảnh gọi theo tên không chạy.** Cùng gốc với C2: 248 clip `.anim` trong `_frompack` mang tên
+  `<uuid8>_<uuid8>`. Go88 có cùng 248 clip; 1.491 asset `_frompack` (hơn Hitclub 1 tệp `.csv`). Plan và số đo: mục "Đề xuất C3" của
+  [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md). Lead cổng đưa chủ chọn người làm.
 
 ### Đề xuất cho chủ, chưa làm
 
@@ -363,7 +443,7 @@ Các host này chỉ được gọi khi người chơi mở game đó, hoặc kh
 | Lô Đề | `T590/LodeRequestHander.ts:13` | `api-sg.apixld.com` (bị thay bằng `urlLode` của profile) | mở Lô Đề |
 | Number game | `T644/NumberGameController.ts:160` | `nbg.vngapi.info`, `dev-webnbg.gamingon.net` (bị thay bằng `numberGameApi`) | mở game số |
 | Nạp code | `T636/NapCodePay.ts:445`, `NapCodePay3.ts:400`, `NapCodePayExtProvider.ts:434` | `w001gw-pm.sgame.us` | nạp bằng code |
-| RMC | `T607/RMCTradingAppConfig.ts:5-28` | `hit-exchange.sgame.us`, `web.hitclub.fun` | mở RMC (`T722`, `T730`, `T731`, `T734` đọc `getTradingAppConfig`). Tệp CSV chữ trên `web.hit.club` lúc khởi động: đã gỡ (vá 10) |
+| RMC (gỡ ở C1, chờ gói) | `T607/RMCTradingAppConfig.ts:5-28` (trước C1), 24 URL | `hit-exchange.sgame.us`, `web.hitclub.fun` | sau mỗi lần đăng nhập (nhắc lệnh rút P2P, xem C1 ở mục "Chờ gói") và khi đóng `PopupRut`; `T722`, `T730`, `T731`, `T734` cũng đọc `getTradingAppConfig`. Tệp CSV chữ trên `web.hit.club` lúc khởi động: đã gỡ (vá 10) |
 | Trợ giúp | `T631/PopupHelp.ts:17` | `gamebai.club` (webview) | mở popup luật |
 | Liên kết người chơi bấm | `T615`, `T626`, `T622`, `T628` | `apps.apple.com`, `play.google.com`, `telegram.org`, `t.me`, `one.one.one.one` | bấm nút |
 | Công cụ thử của chủ cũ | `T734/TestDataService.ts:27`, `T641/TestLayerPopup.ts:20` | `gw-staging.stgame.win`, `www.google.com` | không có đường từ sảnh [SUY] |

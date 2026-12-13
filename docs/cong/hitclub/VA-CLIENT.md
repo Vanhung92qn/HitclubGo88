@@ -226,6 +226,122 @@ Trình duyệt dưới CSP cổng: máy chủ tĩnh của làn, CSP như `deploy
       file", builtin-extensions không đổi, cây sạch.
   - Tĩnh: biên dịch TS 0 lỗi; không CR, không BOM. Vào lần build gộp kế.
 
+### Chờ gói (lần build gộp kế, sau bản build `a4589828e`)
+
+- **C1 và C2 — hai lỗi sau đăng nhập** (lead cổng duyệt 14/12). E2e B6 của làn Phương ngữ bắt được cả hai trên bản build `a4589828e`.
+  Gốc ở client, không ở dữ liệu server; vẫn còn khi server gửi `configLobby: {}`. Cùng vá với Go88 (mục C1, C2 trong "Chờ gói" của
+  [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, cách sửa và lý do ghi ở đó). Ở Hitclub chỉ khác số dòng và số tệp:
+  - **C1, tắt chợ P2P của chủ cũ**, commit `a2f5a1197` trên `portal/hitclub-m1`:
+    - Đường gọi: `T589/LobbyViewController.ts:809` → `T589/LobbyPopupHandler.ts:93-97` → `T717/TaGameUtils.ts:10-30` →
+      `TaDataService.getTransactionListDefault` (`T717/TaDataService.ts`). Đóng `T637/PopupRut.ts` cũng gọi hàm nhắc này (:298).
+    - Sửa `T607/RMCTradingAppConfig.ts`, cùng dòng như Go88: `isShowReminderWithdraw` `false` (:70); 24 URL trong `domains` thành
+      `""` (:6-31).
+  - **C2, sảnh tìm prefab theo tên gốc**, commit `45cc85cab`:
+    - `sortTab` ném lỗi ở :676; `initGameIcons` ở :386 (tra ở :394).
+    - Sửa `initMaps` (:350, khoá ở :356-366), như Go88.
+  - Kiểm bằng Preview (14/12, Hitclub `45cc85cab`), trang `http://127.0.0.1:8198`, CSP `connect-src` của cổng, cùng kịch bản như Go88:
+    - C1:
+      - cấu hình: `isShowReminderWithdraw` false; 24 khoá `domains`, 0 khoá có giá trị;
+      - hàm nhắc như sảnh: 0 XHR; ép cờ bật: 0 XHR của client (lượt này có 2 yêu cầu `socket.io` cùng origin: kênh tải lại của chính
+        Preview, không phải mã client);
+      - `getTransactionListDefault` ⇒ c90011; `getOrders` không callback ⇒ đúng một `GET ""`, cùng origin; 0 vi phạm CSP.
+    - C2: đủ 8 tên prefab; `instantiate(Icoline).y = -250` không ném lỗi; icon 64/64 mục `lobbyInfo` đóng gói.
+    - 0 lỗi, 0 rejection trong lúc chạy kịch bản. Lượt editor: 0 dòng "Backup unused meta file"; console chỉ có các lỗi lúc Preview
+      khởi tạo, đã có ở các lượt trước.
+  - Đối chứng (thay đột biến): cùng kịch bản trên chính bản build `a4589828e`, dưới CSP đầy đủ của cổng:
+    - C1: hàm nhắc gửi `https://hit-exchange.sgame.us/exchange/api/v1/transaction?page=0&limit=2`; 4 vi phạm `connect-src`.
+    - C2: cả 8 tên ra null; đúng câu lỗi "Cannot set properties of null (setting 'y')"; 0/64 icon. Sảnh của bản build `a4589828e`
+      không có icon game nào. Bảng sha256 của bản build kiểm lại sau lượt đọc: không đổi (`1191f26b…`).
+  - Tĩnh: biên dịch TS 2 tệp 0 lỗi; không CR, không BOM. Host bên thứ ba trong mã: 67 ⇒ 65 (mục Pha 3 dưới).
+  - Cách kiểm sau lần build gộp kế:
+    - e2e B6 không còn đỏ ở cả ba chốt chung: CSP, origin lạ, lỗi không bắt;
+    - làn Phương ngữ gỡ hai miễn trừ đích danh của C1 và C2.
+- **C4 — popup người dùng ném lỗi khi hồ sơ không có `eAuthenticator`** (lead cổng giao 14/12). E2e B6 của làn Phương ngữ bắt trên
+  bản build `a4589828e`. Commit `171596ecc` trên `portal/hitclub-m1`. Cùng vá với Go88 (mục C4 trong "Chờ gói" của
+  [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, cách sửa và lý do ghi ở đó). Mã giống Go88 từng dòng ở hai tệp vá, chỉ khác thư mục:
+  - `T627/PopupUserInfo.ts:98` → `T627/LayerUserSecurityEAuthen.ts`. `eAuthenticator` mặc định `null` ở `T606/GameConfigManager.ts:386`,
+    được gán ở :759; `faqUrl` mặc định `null` ở :374.
+  - `T627/LayerUserSecurityEAuthen.ts`: `unbind` (:64), `register` (:96), `info` (:138), `faqUrl.eAuthenticator` (:165), `openDownloadApp` (:175).
+  - `T629/PopupVerifyEAuthenticator.ts`: `getSecretNumber` (:164), `result` (:196).
+  - Kiểm bằng Preview (14/12, Hitclub `171596ecc`): mở `PopupUserInfo` ở màn Login, gắn vào `Canvas` (ở Login `MiniGameNode` còn tắt,
+    nên con của `popupNode` không chạy `onLoad`), rồi bấm mọi lối đọc `eAuthenticator` / `faqUrl`. Hồ sơ thử không có hai khoá này.
+    - Trước vá (cùng phiên Preview, mã chưa vá; và trên bản build `a4589828e`):
+      - `onLoad` ném lỗi không bắt được "Cannot read properties of null (reading 'info')";
+      - cả 7 lối ném TypeError;
+      - nút "Kích hoạt" gọi `showLoading` 1 lần trước khi ném lỗi;
+      - `iconVerifyKYC` và `btnRequestKYC` BẬT (giữ mặc định prefab); `btnChangePassword`, `btnLogout` bật.
+    - Sau vá:
+      - `onLoad` chạy hết; `iconVerifyKYC` và `btnRequestKYC` TẮT; `btnChangePassword`, `btnLogout` vẫn bật
+        (`isShowBtnChangePassword` = true, `T627/PopupUserInfo.ts:52`);
+      - 0 exception, 0 lỗi cửa sổ, 0 rejection; `showLoading` 0 lần;
+      - yêu cầu duy nhất ngoài tài nguyên: `GET /loyalty/ext/v1/profile` cùng origin, của tab khác trong popup, trước và sau vá như nhau.
+    - Lượt editor: 0 dòng "Backup unused meta file", builtin-extensions không đổi, cây sạch.
+  - Cách kiểm sau lần build gộp kế: e2e B6 mở popup người dùng không còn lỗi; làn Phương ngữ gỡ miễn trừ đích danh của C4.
+- Bản build `a4589828e` vẫn đi phát hành nếu chủ duyệt (lead cổng chốt 14/12). C1, C2, C4 và C3 dưới đây chỉ lộ ra sau đăng nhập, mà
+  production chưa đăng nhập được.
+
+### Đề xuất C3 — đổi asset `_frompack` về tên gốc (chưa duyệt; lead cổng đưa chủ chọn người làm)
+
+**Lỗi.** Đội dịch ngược đặt mọi asset không rõ đường dẫn gốc vào 64 thư mục `_frompack`, tên `<tên gốc>_<8 ký tự đầu uuid>`; riêng
+248 clip `.anim` thì tên `<uuid8>_<uuid8>`. Cocos 2.4.15 lấy `asset.name` từ tên tệp, kể cả lúc build (`_name` trong tệp nguồn bị ghi đè).
+- [ĐO] trên bản build `a4589828e`: clip `aef63429` có `name` = `"aef63429_aef63429"`; `cc.Animation.play("animLoading")` trả `null`, còn
+  `play("aef63429_aef63429")` thì chạy. Không có lỗi nào ném ra: hoạt cảnh lặng lẽ đứng im.
+- Mỗi client có 248 clip, 100 % nằm trong `_frompack`; ngoài `_frompack` không có tệp `.anim` nào. Chúng mang 232 tên gốc khác nhau.
+- Có 89 lời `play` / `stop` / `getAnimationState` theo tên trong `.ts` / `.js`, mà tên chỉ có ở clip bị đổi tên. Ví dụ: sảnh chọn phòng
+  (`ChooseRooms` `animShow`), Aviator (`PlaneControll` `fly` / `loop`), lịch sử ván (`BaseHistory` `animLoading`), Xì Tố
+  (`RevealCardPopupController`), nhiều slot ktek, Bắn Cá 1999. Clip mặc định chạy bằng `playOnLoad` thì không bị ảnh hưởng.
+- Cùng một gốc với C2 (prefab sảnh). C2 đã vá bằng mã (khoá map bỏ hậu tố); clip thì không vá được bằng mã, vì tên gốc không còn trong
+  bản build.
+- Số asset (Hitclub; Go88 hơn 1 tệp `.csv`): 1.490 = 994 prefab, 248 anim, 116 json, 44 mtl, 35 plist, 29 effect, 12 csv, 12 txt.
+  Hậu tố trùng `uuid[:8]` của chính asset ở cả 1.490 tệp. Không tên gốc nào chứa ký tự cấm trên Windows/Linux.
+- Client Sunwin không có `_frompack` (lead cổng đã kiểm): lỗi chỉ có ở hai client đời B.
+
+**Bất biến cho mọi cách.** Đổi tên tệp và `.meta` của nó cùng lúc; uuid trong `.meta` giữ nguyên. Mọi tham chiếu từ prefab, scene, clip
+đều theo uuid nên còn nguyên. Không mã nào nạp `_frompack` theo đường dẫn: `git grep -n "_frompack" HEAD -- '*.ts' '*.js'` ra 0 dòng.
+Không sửa tệp `.prefab` / `.fire` / `.anim` nào. Đổi tên làm khi editor đóng; tên mới lấy từ `_name` (clip) hoặc từ tên tệp bỏ hậu tố.
+
+**Cách (i) — chỉ 248 clip, mỗi clip một thư mục con.**
+- Ví dụ: `_frompack/aef63429_aef63429.anim` → `_frompack/aef63429/animLoading.anim`. Thư mục con để tránh trùng tên, vì 248 clip chỉ
+  có 232 tên.
+- Kịch bản đọc `_name` của từng clip rồi đổi tên tệp + `.meta`. Cần thêm `.meta` cho 248 thư mục con mới (Cocos tự tạo khi mở; nếu để
+  editor tự tạo thì phải commit chúng).
+- Bảng băm build [SUY, đếm tên trong bản build `a4589828e`]: khoảng 145 tệp import JSON chứa tên clip, cộng `config` của 25 bundle và
+  `settings`. Tức khoảng 170 trên 12.323 tệp. Ảnh, âm thanh, script không đổi.
+- C2-A giữ nguyên (prefab vẫn mang hậu tố).
+
+**Cách (ii) — cả 1.490 asset về tên gốc.**
+- Chữa luôn C2 ở nguồn; C2-A khi đó thừa nhưng vô hại (hậu tố không còn để cắt).
+- Sau khi đổi, có 39 nhóm trùng tên trong cùng một thư mục (89 tệp, trong đó 12 clip). Tệp trùng đi vào thư mục con `<uuid8>/`, tệp còn
+  lại đổi tại chỗ. Hoặc cho tất cả vào thư mục con: đơn giản hơn, nhưng thêm khoảng 1.490 `.meta` thư mục.
+- Bảng băm build [SUY]: khoảng 919 tệp import JSON, `config` của 63 bundle, `settings`. Tức khoảng 985 trên 12.323 tệp.
+- Rủi ro thêm: `.effect` (29) và `.mtl` (44) cũng đổi tên. Cần soát lại xem có mã nào tra effect/material theo tên không (lần quét C2
+  chỉ ra 4 tên, đều của map prefab sảnh).
+
+**Rủi ro chung và cách chặn.**
+- Editor nhập lại: thư mục `library` lưu theo uuid. Chưa rõ editor có nhập lại để ghi `_name` mới hay giữ bản cũ. Bước thử (bên dưới)
+  đo điều này. Nếu nó giữ bản cũ thì xoá đúng `library/imports/<2 ký tự>/<uuid>*` của các asset đã đổi, để buộc nhập lại; không xoá cả
+  `library`.
+- Thời gian nhập lại: chưa đo. Bước thử đo trên 1 clip rồi trên toàn bộ, và ghi vào VA.
+- Đội dịch ngược còn tạo lại `_frompack` từ quy trình của họ: nếu họ xuất lại client, lỗi quay về. Vì vậy tốt nhất họ sửa ở quy trình.
+  Nếu ta làm, ghi kịch bản vào VA để chạy lại được.
+- Người chơi thấy khác: hoạt cảnh chạy lại đúng như bản gốc. Cách (ii) không thêm thay đổi nhìn thấy nào ngoài (i) và C2.
+
+**Các bước (cho người làm, ai cũng được).**
+1. Thử 1 clip (`aef63429` → `animLoading`) trên một client. → kiểm: Preview, `loadAny` ra `name` = `"animLoading"`,
+   `play("animLoading")` trả state. Ghi editor có nhập lại hay không, và mất bao lâu.
+2. Chạy kịch bản cho toàn bộ (i) hoặc (ii) trên cả hai client, mỗi client một commit. → kiểm:
+   - mọi `.meta` giữ uuid cũ: so danh sách uuid trước/sau, bằng nhau;
+   - 0 tệp `.prefab` / `.fire` / `.anim` đổi nội dung (`git diff --stat` chỉ có đổi tên + `.meta` thư mục mới);
+   - `git grep` tên cũ còn 0.
+3. Preview, lấy khoá editor. → kiểm:
+   - với mỗi clip, tên gốc có trong bundle của nó (đếm được bao nhiêu trong 89 chỗ gọi đã có clip; phải là 89);
+   - `play("animLoading")` trả state;
+   - xem tận mắt Aviator `fly` / `loop`, `ChooseRooms` `animShow`, `BaseHistory` `animLoading`.
+   - Với (ii): `mapPrefabLobby.get("Icoline")` có, ngay cả khi tạm bỏ C2-A.
+4. Đối chứng: chạy cùng kịch bản kiểm trên bản build cũ (`a4589828e` Hitclub, `41bdc9a86` Go88) → `play` ra `null`, `name` mang hậu
+   tố. Không cần đột biến riêng: bản cũ là đối chứng.
+5. Build gộp kế. → kiểm: số tệp đổi trong bảng băm nằm trong khoảng ước ở trên; e2e B6 không đỏ.
+
 ### Đề xuất cho chủ, chưa làm
 
 - **Bảng hũ ẩn Tài Xỉu khi quỹ dưới 1.000.000.000** (lead cổng 14/12, Pha 3 C6; người chơi thấy ⇒ phải chủ duyệt, `CLAUDE.md` §7).
@@ -244,4 +360,5 @@ Như bảng Pha 3 của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md). Đo cùn
 - Hitclub `c05daabee`: 68 host; Go88 `fe4bbfc2d`: 67.
 - Sau vá 10 (bớt đúng `web.hit.club`): Hitclub `e62ccff6c` 67 host; Go88 `e90d121e5` 66.
 - Sau gói vá 2: Hitclub `a4589828e` 67, Go88 `05420e26a` 66, không đổi (host Sportsbook còn ở chỗ khác).
+- Sau C1 (chờ gói): Hitclub `45cc85cab` 65, Go88 `7f529b1e7` 64 (bớt `hit-exchange.sgame.us`, `web.hitclub.fun`).
 - Chỉ Hitclub: `gamego88.club` (`taiApp`), `play.hit21.club` (`currDomain`). Chỉ Go88: `play.go88q.com` (`currDomain`).
