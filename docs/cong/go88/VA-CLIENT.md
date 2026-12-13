@@ -203,7 +203,10 @@ Các chỗ dưới đây là mã chết, hoặc chỉ chạy khi profile có kho
 - **2 meta thư mục còn lại**: `assets/c6-resources/c6-aztec.meta` và `assets/c6-resources.meta`.
   - Trên máy làn, `c6-resources/c6-aztec/` còn là thư mục rỗng nên editor không dời hai meta này.
   - Checkout mới không có thư mục rỗng ⇒ editor sẽ dời chúng ở hai lần mở kế, và cây lại bẩn.
-  - Xoá trong gói kế. Hitclub đã xoá trọn chuỗi ở `bba0a25d4`.
+  - Đã xoá 13/12, commit `2aa5a4eb0` trên `portal/go88-m1`: hai meta (uuid của chúng không tệp nào nhắc tới) cùng hai thư mục rỗng.
+    Hitclub đã xoá trọn chuỗi ở `bba0a25d4`.
+  - Kiểm tĩnh sau commit, cả hai client: 0 meta nào thiếu tài nguyên (Go88: 25.092 meta được git theo dõi); 0 thư mục thiếu meta;
+    0 thư mục rỗng. Lần mở editor kế (lượt build gộp) phải ra 0 dòng "Backup unused meta file" và cây sạch.
 - **Profile hỏng thì màn Login đứng im** (ghi nhận, không phải lỗi của vá):
   - Sau 3 lần thử, client đứng ở màn Login không có nút và không báo gì.
   - Bản gốc cũng không báo: treo ở màn tải, hoặc gọi đúng hàm lỗi này.
@@ -215,6 +218,8 @@ Các chỗ dưới đây là mã chết, hoặc chỉ chạy khi profile có kho
   xử ở Pha 3.
 - **Nền của nhánh**: bản build này dựng trên `943b859c0`. Giao xong mới chuyển `portal/go88` lên `e50fabe2a` của đội dịch ngược
   (commit này chỉ sửa một câu trong tài liệu bàn giao số 00 của repo client, không chạm mã). Lead cổng đồng ý 13/12.
+  - Đã chuyển 13/12: `portal/go88` (thư mục làm việc `H:/clients/go88`) tiến thẳng lên `e50fabe2a`, lấy từ kho gốc của đội dịch ngược.
+  - `portal/go88-m1` giữ nền `943b859c0`, không rebase. Phần khác nhau chỉ là tài liệu, không vào bản build.
 - **Trên Dưới, 3 vá** (lead cổng giao 13/12, duyệt kết quả 13/12; nguồn [`HOP-DONG-TREN-DUOI.md`](HOP-DONG-TREN-DUOI.md) §4.2, §4.3,
   plan [`THIET-KE-SOCKET-MINI.md`](THIET-KE-SOCKET-MINI.md) §3.4). Mỗi vá một commit trên `portal/go88-m1`: `abf017995`, `802062ef7`,
   `009f2bd0e`. Cả ba ở `T088/CaoThapGame.ts` (CTG). Dòng ghi dưới đây là dòng sau vá.
