@@ -336,11 +336,15 @@ Ghi để lead cổng chia việc. Làn này không đụng GameHost, Api, sổ 
     (`Replay(rules)`). Hôm nay gid 2 cố định là `FoursOnlyRules` ở hai chỗ: `SamLocGame` (`SamLocRound.Dealt`, phế, `HoldFor`) và
     `Platform.Admin/CardReplays.cs`. Bàn Go88 phải truyền bản của nó ở cả hai chỗ. Chọn sai bản thì phát lại báo "nước bị từ chối"
     hoặc tính tiền theo bảng khác.
-  - **Não bot giữ `FoursOnly`.** `BaselineBrain`, `ExpertBrain`, `HandAnalysis`, `HumanPlay`, `SightSearch` gọi thẳng
-    `FoursOnlyRules`, và `SightSearch` có bảng đè riêng của Sunwin. **Chưa bàn `PairStraights` nào có bot cho tới khi nối dây.**
-    Bot ở bàn Go88 sẽ đánh nước luật Go88 từ chối (hai tứ quý), và bỏ sót đôi thông.
-  - **Mức giữ** của bàn Go88 lấy từ bảng giá của bản đó (`SamLocPrices.MaximumBillInCards`), chứng minh lại ở bước 2. Không dùng
-    45/60/75/90 của Sunwin.
+  - **Não bot theo bản.** Từ bước 2b, não bot, tìm kiếm và quyết toán nhận luật của bản. Bước 2c thêm bot đời B: chuỗi chặt chồng và
+    giữ đôi thông (§12.6). Host còn hai chỗ phải nối:
+    - `SamLocBotGame.NewPlayer` cố định `FoursOnlyRules`. Bàn Go88 truyền bản của nó, cùng bản với `SamLocGame`.
+    - `SamLocBotPlayer` chưa đọc chuỗi chặt chồng. Bộ đọc lấy từ khung 703 công khai: nước chặt bộ trên bàn thì nối (người đánh, bộ trên
+      bàn) vào chuỗi; nước không chặt hoặc hết vòng thì xoá. Rồi điền `SeatMemory.ChopChain` và `TableSight.ChopChain`. Thiếu bộ đọc thì
+      bot đời B vẫn chỉ gửi nước luật nhận, nhưng tính sai tiền khi chặt một chuỗi. Sau khi vào lại bàn (`ldc`) thì không biết ai đánh,
+      nên chuỗi để trống.
+  - **Mức giữ** của bàn Go88 lấy từ bảng giá của bản đó (`SamLocPrices.MaximumBillInCards`). Bước 2c chứng minh 55 / 70 / 85 / 100 lá
+    cho 2–5 người (§12.6). Không dùng 45/60/75/90 của Sunwin.
   - Dây `rfu` và dấu `lt` (§12.2): A8 chốt không có hoàn tiền, server không bao giờ gửi `rfu`; A9 chốt Báo 1 như Sunwin S7 (§12.5).
 - **Liêng 5** (§14):
   - **Vá nhãn Q-K-A ở client** (làn Client đời B). Chủ đã chốt Q-K-A là Liêng (§14.1), nhưng client chấm nó "1 điểm": người cầm
@@ -999,7 +1003,7 @@ Kiểm chứng:
   bản thứ hai. Đột biến đổi một số sang số bằng nó (vd. Sâm thắng trả `InstantWinCards` thay `SamCards`, cùng 20) không làm đỏ:
   hành vi không đổi.
 
-Nợ nối dây (ghi vào §7 khi làm): não bot Sâm (`BaselineBrain`, `ExpertBrain`, `SightSearch`) đang gắn luật Sunwin; dây `rfu`, dấu `lt`.
+Nợ nối dây (§7): dây `rfu`, dấu `lt`. Não bot Sâm gắn luật Sunwin ở bước này; bước 2b đã cho não bot nhận luật của bản.
 
 ### 12.5 Câu trả lời của chủ dự án [CHỦ]
 
