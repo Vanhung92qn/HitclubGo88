@@ -1,9 +1,9 @@
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
 using Platform.Core.Cluster;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
@@ -164,10 +164,9 @@ public sealed class TableHostSocketTests
     /// The real game host on an in-memory server with <c>Tables:Slot</c> set: everything the program registers, with the
     /// fake store below seam 1, the slot's claim and sweep scripted, the game's switch open, and the deals a test plans.
     /// </summary>
-    private sealed class SliceHost : WebApplicationFactory<Program>
+    private sealed class SliceHost : GameHostFactory
     {
         private readonly HashSet<long> _funded = [];
-        private bool _disposed;
 
         public SliceHost()
         {
@@ -245,27 +244,8 @@ public sealed class TableHostSocketTests
             }
         }
 
-        /// <summary>The host's stop drains over a window of its clock: the clock moves while it stops. Once.</summary>
-        public override async ValueTask DisposeAsync()
-        {
-            if (_disposed)
-            {
-                return;
-            }
-
-            _disposed = true;
-            using var moving = new CancellationTokenSource();
-            var mover = MoveClockAsync(moving.Token);
-            try
-            {
-                await base.DisposeAsync();
-            }
-            finally
-            {
-                await moving.CancelAsync();
-                await mover;
-            }
-        }
+        /// <summary>The host's stop drains over a window of its clock: the clock moves while it stops (<see cref="GameHostFactory"/>).</summary>
+        protected override FakeTimeProvider StoppingClock => Clock;
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
@@ -301,22 +281,6 @@ public sealed class TableHostSocketTests
                 services.AddSingleton<IGameSwitches>(Switches);
                 services.AddSingleton<IRandomSource>(Dealing);
             });
-        }
-
-        private async Task MoveClockAsync(CancellationToken cancellationToken)
-        {
-            try
-            {
-                while (true)
-                {
-                    Clock.Advance(TimeSpan.FromMilliseconds(500));
-                    await Task.Delay(5, cancellationToken);
-                }
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                // The host stopped.
-            }
         }
     }
 }

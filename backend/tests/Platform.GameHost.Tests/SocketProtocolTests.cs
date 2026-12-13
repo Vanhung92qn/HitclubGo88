@@ -5,7 +5,6 @@ using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -3740,7 +3739,7 @@ public sealed partial class SocketProtocolTests
         }
     }
 
-    private sealed class FakeHost : WebApplicationFactory<Program>
+    private sealed class FakeHost : GameHostFactory
     {
         private readonly IReadOnlyDictionary<string, string?> _settings;
         private readonly RetryJitter _jitter;
@@ -3786,38 +3785,9 @@ public sealed partial class SocketProtocolTests
 
         /// <summary>
         /// The host's stop drains its sockets over a window of the host's clock (SocketDrain): the clock moves while the
-        /// host stops, as real time would.
+        /// host stops, as real time would (<see cref="GameHostFactory"/>).
         /// </summary>
-        public override async ValueTask DisposeAsync()
-        {
-            using var moving = new CancellationTokenSource();
-            var mover = MoveClockAsync(moving.Token);
-            try
-            {
-                await base.DisposeAsync();
-            }
-            finally
-            {
-                await moving.CancelAsync();
-                await mover;
-            }
-        }
-
-        private async Task MoveClockAsync(CancellationToken cancellationToken)
-        {
-            try
-            {
-                while (true)
-                {
-                    Clock.Advance(TimeSpan.FromMilliseconds(500));
-                    await Task.Delay(5, cancellationToken);
-                }
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                // The host stopped.
-            }
-        }
+        protected override FakeTimeProvider StoppingClock => Clock;
 
         public CapturedLogs Logs { get; } = new();
 

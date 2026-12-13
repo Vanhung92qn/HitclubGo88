@@ -7,7 +7,6 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Games.XocDia;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -557,7 +556,7 @@ public sealed partial class XocDiaTuLinhGatewayTests(PostgresFixture fixture)
     /// The real game host on an in-memory server and a fresh database, Xóc Đĩa on the short schedule — with its virtual table
     /// when asked, the game the only one that shows bots, its guests' chat, as fast as it goes, and its virtual top.
     /// </summary>
-    private sealed class XocDiaHost : WebApplicationFactory<Program>
+    private sealed class XocDiaHost : GameHostFactory
     {
         private readonly bool _virtualTable;
         private readonly bool _chat;

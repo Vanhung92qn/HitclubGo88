@@ -4,7 +4,6 @@ using System.Text.Json.Nodes;
 using Games.Slots.Cc30;
 using Games.Slots.Momotaro;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -290,7 +289,7 @@ public sealed class MomotaroGatewayTests(PostgresFixture fixture)
     }
 
     /// <summary>The real game host on an in-memory server and a fresh database; public sign-up closed, so an operator's order is laid.</summary>
-    private sealed class MomotaroHost : WebApplicationFactory<Program>
+    private sealed class MomotaroHost : GameHostFactory
     {
         public MomotaroHost(TestDatabase db)
         {

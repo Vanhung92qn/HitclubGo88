@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -494,7 +493,7 @@ public sealed class XiDachGatewayTests(PostgresFixture fixture)
     }
 
     /// <summary>The real game host on an in-memory server and a fresh database; its cards from <c>cards</c> when given, else the host's own source.</summary>
-    private sealed class XiDachHost : WebApplicationFactory<Program>
+    private sealed class XiDachHost : GameHostFactory
     {
         private readonly XiDachRules.IRandomSource? _cards;
         private readonly bool _guests;

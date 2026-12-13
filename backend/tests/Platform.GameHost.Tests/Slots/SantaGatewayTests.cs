@@ -4,7 +4,6 @@ using System.Text.Json.Nodes;
 using Games.Slots.Cc30;
 using Games.Slots.Santa;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Platform.Core.Identity;
@@ -202,7 +201,7 @@ public sealed class SantaGatewayTests(PostgresFixture fixture)
     }
 
     /// <summary>The real game host on an in-memory server and a fresh database; public sign-up closed, so an operator's order is laid.</summary>
-    private sealed class SantaHost : WebApplicationFactory<Program>
+    private sealed class SantaHost : GameHostFactory
     {
         public SantaHost(TestDatabase db)
         {

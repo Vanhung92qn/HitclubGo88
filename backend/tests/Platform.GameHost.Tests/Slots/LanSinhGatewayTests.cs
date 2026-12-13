@@ -4,7 +4,6 @@ using System.Text.Json.Nodes;
 using Games.Slots.Cc30;
 using Games.Slots.LanSinh;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Platform.Core.Identity;
@@ -228,7 +227,7 @@ public sealed class LanSinhGatewayTests(PostgresFixture fixture)
     }
 
     /// <summary>The real game host on an in-memory server and a fresh database; public sign-up closed, so an operator's order is laid.</summary>
-    private sealed class LanSinhHost : WebApplicationFactory<Program>
+    private sealed class LanSinhHost : GameHostFactory
     {
         public LanSinhHost(TestDatabase db)
         {

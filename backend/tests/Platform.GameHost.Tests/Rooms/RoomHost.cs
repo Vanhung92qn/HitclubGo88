@@ -1,11 +1,11 @@
 using System.Net.WebSockets;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
 using Platform.Core.Cluster;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
@@ -26,7 +26,7 @@ namespace Platform.GameHost.Tests.Rooms;
 /// (<see cref="ScriptedRooms"/>). Identity, ledger and bus are fakes and time moves by hand, as in SocketProtocolTests,
 /// whose host this is a sibling of: nothing here waits on real time for what it asserts.
 /// </summary>
-internal sealed class RoomHost : WebApplicationFactory<Program>
+internal sealed class RoomHost : GameHostFactory
 {
     /// <summary>What a player is funded with before its first socket: enough for any toy table.</summary>
     public const long Funds = 1_000_000;
@@ -254,23 +254,21 @@ internal sealed class RoomHost : WebApplicationFactory<Program>
         await Bus.DeliverAsync(new LoginsEnded([login], reason));
     }
 
-    /// <summary>The host's stop drains its sockets over a window of its clock (SocketDrain): the clock moves while it stops.</summary>
+    /// <summary>The host's stop drains its sockets over a window of its clock (SocketDrain): the clock moves while it stops (<see cref="GameHostFactory"/>).</summary>
     public override async ValueTask DisposeAsync()
     {
-        using var moving = new CancellationTokenSource();
-        var mover = MoveClockAsync(moving.Token);
         try
         {
             await base.DisposeAsync();
         }
         finally
         {
-            await moving.CancelAsync();
-            await mover;
             _realtime?.Dispose();
             await Bench.DisposeAsync();
         }
     }
+
+    protected override FakeTimeProvider StoppingClock => Clock;
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -335,22 +333,6 @@ internal sealed class RoomHost : WebApplicationFactory<Program>
                     Logs));
             }
         });
-    }
-
-    private async Task MoveClockAsync(CancellationToken cancellationToken)
-    {
-        try
-        {
-            while (true)
-            {
-                Clock.Advance(TimeSpan.FromMilliseconds(500));
-                await Task.Delay(5, cancellationToken);
-            }
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            // The host stopped.
-        }
     }
 }
 

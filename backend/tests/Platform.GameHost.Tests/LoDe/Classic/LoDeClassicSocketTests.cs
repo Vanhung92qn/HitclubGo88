@@ -5,7 +5,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Games.LoDe;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -147,7 +146,7 @@ public sealed class LoDeClassicSocketTests(PostgresFixture fixture)
     private async Task<SocketHost> HostAsync() => new(await fixture.CreateDatabaseAsync());
 
     /// <summary>The real game host on an in-memory server and a fresh database (Lô Đề's switch closed by V130: its driver idles).</summary>
-    private sealed class SocketHost : WebApplicationFactory<Program>
+    private sealed class SocketHost : GameHostFactory
     {
         public SocketHost(TestDatabase db)
         {

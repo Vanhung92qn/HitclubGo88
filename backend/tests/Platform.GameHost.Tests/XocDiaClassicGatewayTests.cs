@@ -4,7 +4,6 @@ using System.Net.WebSockets;
 using System.Text.Json.Nodes;
 using Games.XocDia;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Platform.Core.Identity;
@@ -354,7 +353,7 @@ public sealed partial class XocDiaClassicGatewayTests(PostgresFixture fixture)
     /// The real game host on an in-memory server and a fresh database, the classic game on the short schedule — its virtual table
     /// on when <paramref name="virtualTable"/> says so, every balance read then watched for a guest's id.
     /// </summary>
-    private sealed class ClassicHost(TestDatabase db, long grant, ClassicVirtual? virtualTable = null, IBotKnobs? knobs = null) : WebApplicationFactory<Program>
+    private sealed class ClassicHost(TestDatabase db, long grant, ClassicVirtual? virtualTable = null, IBotKnobs? knobs = null) : GameHostFactory
     {
         private static readonly ClientInfo Device = new("device-xdclassic", 4, IPAddress.Loopback, "test-agent/1.0");
 

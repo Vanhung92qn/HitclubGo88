@@ -4,7 +4,6 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Games.Sicbo;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -759,7 +758,7 @@ public sealed class SicboGatewayTests(PostgresFixture fixture)
     }
 
     /// <summary>The real game host on an in-memory server and a fresh database, Sicbo on the short schedule.</summary>
-    private sealed class SicboHost : WebApplicationFactory<Program>
+    private sealed class SicboHost : GameHostFactory
     {
         private readonly bool _virtualTable;
         private readonly bool _botChat;

@@ -7,7 +7,6 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -1003,7 +1002,7 @@ public sealed partial class LoadGeneratorTests(PostgresFixture fixture)
     }
 
     /// <summary>The real game host on an in-memory server over the test database, with any <paramref name="settings"/>.</summary>
-    private sealed class GameHostOver(TestDatabase db, IReadOnlyDictionary<string, string>? settings = null) : WebApplicationFactory<Program>
+    private sealed class GameHostOver(TestDatabase db, IReadOnlyDictionary<string, string>? settings = null) : GameHostFactory
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {

@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.WebSockets;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -1082,7 +1081,7 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
     }
 
     /// <summary>The real game host on an in-memory server and a fresh database.</summary>
-    private sealed class BanCaHost : WebApplicationFactory<Program>
+    private sealed class BanCaHost : GameHostFactory
     {
         private readonly long _grant;
         private readonly int? _seatHoldMs;

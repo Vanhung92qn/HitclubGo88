@@ -4,7 +4,6 @@ using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using Games.Chan;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -341,7 +340,7 @@ public sealed class ChanGatewayTests(PostgresFixture fixture)
     }
 
     /// <summary>The real game host on an in-memory server and a fresh database, its deck scripted.</summary>
-    private sealed class ChanHost : WebApplicationFactory<Program>
+    private sealed class ChanHost : GameHostFactory
     {
         private readonly IRandomSource _deck;
         private readonly ICardBotReserve? _reserve;

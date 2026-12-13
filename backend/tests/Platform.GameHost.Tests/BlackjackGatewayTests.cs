@@ -5,7 +5,6 @@ using System.Net.WebSockets;
 using System.Text.Json.Nodes;
 using Games.Blackjack;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -386,7 +385,7 @@ public sealed class BlackjackGatewayTests(PostgresFixture fixture)
         public int NextBelow(int exclusiveMax) => Now.NextBelow(exclusiveMax);
     }
 
-    private sealed class BlackjackHost(TestDatabase db, long grant) : WebApplicationFactory<Program>
+    private sealed class BlackjackHost(TestDatabase db, long grant) : GameHostFactory
     {
         private static readonly ClientInfo Device = new("device-blackjack", 4, IPAddress.Loopback, "test-agent/1.0");
 

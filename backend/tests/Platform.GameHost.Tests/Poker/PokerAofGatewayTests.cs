@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -173,7 +172,7 @@ public sealed class PokerAofGatewayTests(PostgresFixture fixture)
     }
 
     /// <summary>The real game host on an in-memory server and a fresh database.</summary>
-    private sealed class PokerAofHost : WebApplicationFactory<Program>
+    private sealed class PokerAofHost : GameHostFactory
     {
         public PokerAofHost(TestDatabase db)
         {

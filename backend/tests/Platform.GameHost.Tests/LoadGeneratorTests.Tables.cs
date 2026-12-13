@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Platform.GameHost.Tables;
@@ -75,7 +74,7 @@ public sealed partial class LoadGeneratorTests
     /// The real game host on an in-memory server over the test database, its card tables switched on (<c>Tables:Slot</c> 1),
     /// on real time: the operator opens Tiến Lên and makes slot 1 serve, as staging does (stage.sh --tables).
     /// </summary>
-    private sealed class TablesHostOver(TestDatabase db) : WebApplicationFactory<Program>
+    private sealed class TablesHostOver(TestDatabase db) : GameHostFactory
     {
         /// <summary>The slot claimed and swept, the game opened, the slot serving: new seats are taken.</summary>
         public async Task ServingAsync()

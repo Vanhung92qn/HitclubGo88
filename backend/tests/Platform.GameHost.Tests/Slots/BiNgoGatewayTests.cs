@@ -4,7 +4,6 @@ using System.Text.Json.Nodes;
 using Games.Slots.BiNgo;
 using Games.Slots.Cc30;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -310,7 +309,7 @@ public sealed class BiNgoGatewayTests(PostgresFixture fixture)
     }
 
     /// <summary>The real game host on an in-memory server and a fresh database; public sign-up closed, so an operator's order is laid.</summary>
-    private sealed class BiNgoHost : WebApplicationFactory<Program>
+    private sealed class BiNgoHost : GameHostFactory
     {
         public BiNgoHost(TestDatabase db)
         {

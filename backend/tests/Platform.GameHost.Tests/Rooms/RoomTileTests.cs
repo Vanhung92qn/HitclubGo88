@@ -2,10 +2,10 @@ using System.Collections.Immutable;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
 using Platform.Core.Cluster;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
@@ -720,10 +720,9 @@ public sealed class RoomTileTests
     /// gateway, the lobby, the host of the slot, the frame's core and the real Tiến Lên — over the fake store, with the
     /// slot's claim and sweep scripted, the slots as the lobby reads them scripted, and the game's switch open.
     /// </summary>
-    private sealed class LobbySliceHost : WebApplicationFactory<Program>
+    private sealed class LobbySliceHost : GameHostFactory
     {
         private readonly HashSet<long> _funded = [];
-        private bool _disposed;
 
         public LobbySliceHost()
         {
@@ -781,27 +780,8 @@ public sealed class RoomTileTests
             return new RoomClient(socket, json, playerId);
         }
 
-        /// <summary>The host's stop drains over a window of its clock: the clock moves while it stops. Once.</summary>
-        public override async ValueTask DisposeAsync()
-        {
-            if (_disposed)
-            {
-                return;
-            }
-
-            _disposed = true;
-            using var moving = new CancellationTokenSource();
-            var mover = MoveClockAsync(moving.Token);
-            try
-            {
-                await base.DisposeAsync();
-            }
-            finally
-            {
-                await moving.CancelAsync();
-                await mover;
-            }
-        }
+        /// <summary>The host's stop drains over a window of its clock: the clock moves while it stops (<see cref="GameHostFactory"/>).</summary>
+        protected override FakeTimeProvider StoppingClock => Clock;
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
@@ -836,22 +816,6 @@ public sealed class RoomTileTests
                 services.AddKeyedSingleton<ITableSlots>(Platform.GameHost.Games.CardTableHosting.HeartbeatKey, Slots);
                 services.AddSingleton<IGameSwitches>(Switches);
             });
-        }
-
-        private async Task MoveClockAsync(CancellationToken cancellationToken)
-        {
-            try
-            {
-                while (true)
-                {
-                    Clock.Advance(TimeSpan.FromMilliseconds(500));
-                    await Task.Delay(5, cancellationToken);
-                }
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                // The host stopped.
-            }
         }
     }
 

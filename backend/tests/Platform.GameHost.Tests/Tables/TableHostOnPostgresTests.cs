@@ -1,10 +1,10 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
 using Platform.GameHost.Games.TienLen;
@@ -282,10 +282,9 @@ public sealed class TableHostOnPostgresTests(PostgresFixture fixture)
     /// The real game host on an in-memory server, over a database of its own, with <c>Tables:Slot</c> = 1: the store, the
     /// ledger and the identity service are the real ones. The clock is the test's, and the deals are the ones it plans.
     /// </summary>
-    private sealed class SliceOnPostgres(TestDatabase db, int slot = 1) : WebApplicationFactory<Program>
+    private sealed class SliceOnPostgres(TestDatabase db, int slot = 1) : GameHostFactory
     {
         private static readonly ClientInfo Device = new("device-0001", 4, IPAddress.Loopback, "test-agent/1.0");
-        private bool _disposed;
 
         public StagedClock Clock { get; } = new(DateTimeOffset.UtcNow);
 
@@ -385,27 +384,8 @@ public sealed class TableHostOnPostgresTests(PostgresFixture fixture)
             }
         }
 
-        /// <summary>The host's stop drains over a window of its clock: the clock moves while it stops. Once.</summary>
-        public override async ValueTask DisposeAsync()
-        {
-            if (_disposed)
-            {
-                return;
-            }
-
-            _disposed = true;
-            using var moving = new CancellationTokenSource();
-            var mover = MoveClockAsync(moving.Token);
-            try
-            {
-                await base.DisposeAsync();
-            }
-            finally
-            {
-                await moving.CancelAsync();
-                await mover;
-            }
-        }
+        /// <summary>The host's stop drains over a window of its clock: the clock moves while it stops (<see cref="GameHostFactory"/>).</summary>
+        protected override FakeTimeProvider StoppingClock => Clock;
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
@@ -423,22 +403,6 @@ public sealed class TableHostOnPostgresTests(PostgresFixture fixture)
                 services.AddSingleton(RetryJitter.None);
                 services.AddSingleton<IRandomSource>(Dealing);
             });
-        }
-
-        private async Task MoveClockAsync(CancellationToken cancellationToken)
-        {
-            try
-            {
-                while (true)
-                {
-                    Clock.Advance(TimeSpan.FromMilliseconds(500));
-                    await Task.Delay(5, cancellationToken);
-                }
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                // The host stopped.
-            }
         }
     }
 }

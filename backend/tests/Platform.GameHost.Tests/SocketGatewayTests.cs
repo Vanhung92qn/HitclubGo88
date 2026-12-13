@@ -3,7 +3,6 @@ using System.Net;
 using System.Net.WebSockets;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -319,7 +318,7 @@ public sealed partial class SocketGatewayTests(PostgresFixture fixture)
         new(await fixture.CreateDatabaseAsync(), sweepSeconds, budgetClock, settings, services);
 
     /// <summary>The real game host on an in-memory server, a fresh database, and a clock the test moves.</summary>
-    private sealed class GameHostOverDatabase : WebApplicationFactory<Program>
+    private sealed class GameHostOverDatabase : GameHostFactory
     {
         private readonly int? _sweepSeconds;
         private readonly TimeProvider? _budgetClock;

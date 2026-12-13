@@ -1,6 +1,5 @@
 using System.Net;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Platform.Infrastructure.Hosting;
 using Platform.Infrastructure.Persistence;
 using Platform.Ledger.Tests.Infrastructure;
@@ -84,7 +83,7 @@ public sealed class PortalGuardHostTests(PostgresFixture fixture)
         _ => Innermost<T>(failure.InnerException),
     };
 
-    private sealed class PortalHost(TestDatabase db, string? portal) : WebApplicationFactory<Program>
+    private sealed class PortalHost(TestDatabase db, string? portal) : GameHostFactory
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {

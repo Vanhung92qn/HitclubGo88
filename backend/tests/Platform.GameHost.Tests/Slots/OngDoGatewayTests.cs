@@ -4,7 +4,6 @@ using System.Text.Json.Nodes;
 using Games.Slots.Cc30;
 using Games.Slots.OngDo;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -273,7 +272,7 @@ public sealed class OngDoGatewayTests(PostgresFixture fixture)
     }
 
     /// <summary>The real game host on an in-memory server and a fresh database; public sign-up closed, so an operator's order is laid.</summary>
-    private sealed class OngDoHost : WebApplicationFactory<Program>
+    private sealed class OngDoHost : GameHostFactory
     {
         public OngDoHost(TestDatabase db)
         {

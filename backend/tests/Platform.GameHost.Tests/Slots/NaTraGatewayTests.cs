@@ -6,7 +6,6 @@ using Games.Slots;
 using Games.Slots.Cc30;
 using Games.Slots.NaTra;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -586,7 +585,7 @@ public sealed class NaTraGatewayTests(PostgresFixture fixture)
     }
 
     /// <summary>The real game host on an in-memory server and a fresh database; public sign-up closed, so an operator's order is laid.</summary>
-    private sealed class NaTraHost : WebApplicationFactory<Program>
+    private sealed class NaTraHost : GameHostFactory
     {
         private readonly IRandomSource? _trialRandom;
         private readonly TimeProvider? _socketTime;
