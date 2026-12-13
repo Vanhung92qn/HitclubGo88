@@ -3,6 +3,29 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Cổng Hitclub + Go88: deploy lại hai cổng sau đợt Sunwin J (nút nổ hũ admin kiểm công tắc hũ của mọi gid) (nhánh `portal/hitgo-stack`)
+
+- **Việc:** lead cổng deploy lại hai cổng từ main sạch `e50af238`, sau khi lead đã deploy Sunwin J (`4b32d7b2`).
+  - Hitclub 23:47:59–23:49:33 UTC; Go88 23:49:54–23:51:26 UTC.
+  - `tools/service_tags.py` ở `e50af238` cho mọi image tag `4b32d7b2`. Đã kiểm trên VPS đủ 5 image trước khi deploy. Lượt cổng không
+    dựng gì.
+- **Hiện vật, mỗi cổng:**
+  - exit 0; "Pending migrations: 0"; vẫn 283 migration (mới nhất V576); game-probe PASS 62.
+  - Gamehost đổi màu (Hitclub green → blue, Go88 blue → green), chạy `4b32d7b2`; `/health/version` = `4b32d7b2`. Game 100 vẫn quay ván.
+  - Env của container admin (chỉ lọc khoá): `Jackpot__Games__{12,14,16,415,427,501,506,507,508}__Enabled=true` và
+    `Identity__RegistrationOpen=false`. Đủ 8 gid có nút nổ hũ, nên J không khoá nhầm nút nào trên cổng. Cổng thừa hưởng các khoá này
+    từ `&app-env` của `deploy/compose.yml`: `compose.portal.yml` gộp env theo từng khoá.
+  - Gói JS của trang admin (tải từ tên miền admin của cổng): có câu mới "Hũ đang tắt (công tắc hũ của game đang tắt, hoặc đăng ký đang
+    mở)." 1 lần (hằng chung `api.JACKPOT_OFF_WORDS`), 0 lần câu cũ "Chỉ nổ được khi đăng ký đóng.". Câu riêng của Keno có mặt, chứng tỏ
+    phép quét đã đọc tới chuỗi của các trang.
+  - Dòng hũ 100 không đổi (1e9 / 1e9 / 100 bps / trần 5e10), 0 lần nổ.
+  - Profile, captcha PNG 200×50, `/ws/*` 401 như trước. Công tắc 2/202/2002/2202 đóng; 0 tài khoản người chơi; outbox 0; đăng ký đóng.
+  - 0 dòng Error/Critical ở admin, api, gamehost, worker.
+  - Đối soát sạch: 22 TK, 1 giao dịch, như lượt trước; 0 lượt nén.
+  - Client không đổi.
+- **Chưa bấm thử trên production:** nút nổ hũ của admin cổng. Nút cần ván đang nhận cược, mà các game có hũ trên cổng đang đóng.
+  Phép kiểm PG của J có trong mục J bên dưới.
+
 ## 2026-12-14 — Lead: gộp và deploy Pha 3 đợt 1, J (nút nổ hũ kiểm công tắc cho mọi gid) lên production
 
 - **Gộp:** ff `4b32d7b2` (nhánh `portal/mini-genb`, rebase của `781832e9` lên `344e38ba`, cây backend `398dd0d5` như bản lead cổng chạy PG).
