@@ -59,6 +59,12 @@ internal interface ISocketDialect
     /// <summary>[type, zone, …]: false when the frame is not that shape — it did not come from the client.</summary>
     bool TryReadHead(JsonArray items, out long type, out string zone);
 
+    /// <summary>
+    /// The <c>cmd</c> of a zone request's body as this client writes it: Sunwin a number; gen B a number, or its digits in a
+    /// string for some requests (Tài Xỉu's 1007 and 1013, docs/cong/go88/HOP-DONG-TAI-XIU.md section 1). False for anything else.
+    /// </summary>
+    bool TryReadCommand(JsonNode? cmd, out long command);
+
     /// <summary>The answer to a ping that came the slow way (decoded).</summary>
     JsonArray PongTo(JsonArray ping);
 

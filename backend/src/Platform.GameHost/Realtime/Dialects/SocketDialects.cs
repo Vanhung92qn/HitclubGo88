@@ -50,6 +50,7 @@ internal static class SocketDialects
         services
             .AddSingleton<ISocketDialect>(SunwinSocketDialect.Instance)
             .AddSingleton(SunwinSlots)
+            .AddSingleton<ITaiXiuWire>(TaiXiuSunwinWire.Instance)
             .AddSingleton(provider => ZoneCommands.ForHost(
                 provider.GetRequiredService<BalanceReader>(),
                 provider.GetRequiredService<RealtimeMetrics>(),
@@ -70,19 +71,21 @@ internal static class SocketDialects
 
     /// <summary>
     /// The generation-B clients' (Hitclub, Go88): the card and minigame sockets with their LogIn, ping, LogOut and kick; of the zone
-    /// requests the lobby's balance request (cmd 310, step 2.2) and the mini slots under their wires (Pha 3 batch 1, step 1) — any other
-    /// is dropped, as one no game serves —; no house room, no card table: their frames on this wire are later steps'. The admin's game
+    /// requests the lobby's balance request (cmd 310, step 2.2), the mini slots under their wires (Pha 3 batch 1, step 1) and Tài Xỉu on
+    /// its wire (step 4) — any other is dropped, as one no game serves —; no house room, no card table: their frames on this wire are later steps'. The admin's game
     /// bans still gate every new command.
     /// </summary>
     private static IServiceCollection AddSimmsJson(IServiceCollection services) =>
         services
             .AddSingleton<ISocketDialect>(SimmsJsonSocketDialect.Instance)
             .AddSingleton(SimmsJsonSlots)
+            .AddSingleton<ITaiXiuWire>(TaiXiuSimmsJsonWire.Instance)
             .AddSingleton(provider => ZoneCommands.ForGenerationB(
                 provider.GetRequiredService<BalanceReader>(),
                 provider.GetRequiredService<RealtimeMetrics>(),
                 provider.GetRequiredService<TimeProvider>(),
-                provider.GetRequiredService<SlotCommands>()))
+                provider.GetRequiredService<SlotCommands>(),
+                provider.GetRequiredService<TaiXiuCommands>()))
             .AddSingleton(HouseSocketPaths.None)
             .AddSingleton(provider => new SocketServices(
                 SimmsJsonSocketDialect.Instance,

@@ -198,7 +198,7 @@ public sealed partial class TaiXiuNarratorTests
         var rounds = AfterARefundNobodySaw();
         await using var harness = await NarratorHarness.StartedAsync(rounds, new SteppedClock(Opened + TimeSpan.FromSeconds(1)));
         await harness.SubscribeAsync(9);
-        var command = new TaiXiuSubscribeCommand(harness.Narrator);
+        var command = new TaiXiuSubscribeCommand(harness.Narrator, TaiXiuSunwinWire.Instance);
 
         // A socket that takes nothing more: the answer, with the notice in it, does not fit.
         var full = new SocketConnection(null!, TimeProvider.System, NullLogger.Instance, RealtimeMetrics.Unread, SunwinSocketDialect.Instance);

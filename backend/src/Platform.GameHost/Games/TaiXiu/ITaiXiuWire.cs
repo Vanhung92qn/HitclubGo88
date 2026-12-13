@@ -1,0 +1,61 @@
+using System.Text.Json.Nodes;
+using Platform.Protocol.TaiXiu;
+
+namespace Platform.GameHost.Games.TaiXiu;
+
+/// <summary>
+/// Tài Xỉu's frames as one family of clients reads them, chosen ONCE for a host with its socket dialect (SocketDialects): Sunwin's
+/// (docs/HOP-DONG-TAI-XIU.md, <see cref="TaiXiuSunwinWire"/>) or the generation-B clients' (docs/cong/go88/HOP-DONG-TAI-XIU.md,
+/// <see cref="TaiXiuSimmsJsonWire"/>). The game is one — its rounds, its bets, its money —; the narrator, the requests and the
+/// queries build every frame they send through this, and nothing in them asks which client it is.
+/// </summary>
+internal interface ITaiXiuWire
+{
+    /// <summary>
+    /// Whether the frames show the game's jackpot (<c>tJpV</c>): the narrator reads the pool only for a wire that shows it, and hands
+    /// what it read to <see cref="Snapshot"/> and <see cref="Result"/>.
+    /// </summary>
+    bool ShowsJackpot { get; }
+
+    /// <summary>A whole number in a request's body (the <c>sid</c> and <c>aid</c> of 1007), as this client writes it.</summary>
+    bool TryReadNumber(JsonNode? node, out long value);
+
+    /// <summary>1005, the snapshot.</summary>
+    JsonArray Snapshot(TaiXiuSnapshot snapshot);
+
+    /// <summary>1002, a new round.</summary>
+    JsonArray NewRound(long sid);
+
+    /// <summary>1003, the dice; <paramref name="jackpotShown"/> the pool after the close, for a wire that shows it.</summary>
+    JsonArray Result(int die1, int die2, int die3, long? jackpotShown);
+
+    /// <summary>1004 to a player who bet.</summary>
+    JsonArray SettlementForBettor(long returned, long refund, long stake, long matched);
+
+    /// <summary>1004 to everyone else.</summary>
+    JsonArray SettlementForWatcher(long matched);
+
+    /// <summary>1008, the live totals.</summary>
+    JsonArray Totals(TaiXiuSideTotals tai, TaiXiuSideTotals xiu);
+
+    /// <summary>1000, a bet taken.</summary>
+    JsonArray BetAccepted(int side, long playerSideStake, long sideStake, long sidePlayers);
+
+    /// <summary>The error frame (cmd 1) of a bet refused.</summary>
+    JsonArray BetRefused(string message);
+
+    /// <summary>The error frame (cmd 1) of anything else the game's window is told: a chat refused, the maintenance, a refund.</summary>
+    JsonArray Error(string message);
+
+    /// <summary>1007 for a finished round.</summary>
+    JsonArray SessionDetail(long sid, int die1, int die2, int die3, long openedAtUnixMilliseconds, IReadOnlyList<TaiXiuSessionBet> bets);
+
+    /// <summary>1007 for a round without a result, or a request not served; <paramref name="sid"/> a session the client takes as not ended.</summary>
+    JsonArray SessionNotEnded(long sid);
+
+    /// <summary>1009, the player's bet history.</summary>
+    JsonArray BetHistory(IReadOnlyList<TaiXiuHistoryItem> items);
+
+    /// <summary>1011, a chat line told live.</summary>
+    JsonArray Chat(string from, string message);
+}

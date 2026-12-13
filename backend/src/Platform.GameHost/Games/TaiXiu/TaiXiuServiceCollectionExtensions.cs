@@ -79,6 +79,7 @@ internal static class TaiXiuServiceCollectionExtensions
             .AddSingleton<TaiXiuCrowdDirector>()
             .AddHostedService(provider => provider.GetRequiredService<TaiXiuCrowdDirector>())
             .AddSingleton<TaiXiuSubscribeCommand>()
+            .AddSingleton<TaiXiuUnsubscribeCommand>()
             .AddSingleton<TaiXiuSessionDetailCommand>()
             .AddSingleton<TaiXiuBetHistoryCommand>()
             .AddSingleton<TaiXiuChatCommand>()

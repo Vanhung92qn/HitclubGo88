@@ -8,6 +8,7 @@ using Platform.GameHost.Games.House;
 using Platform.GameHost.Games.Slots;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Games.TrenDuoi;
+using Platform.GameHost.Realtime.Dialects;
 using Platform.Protocol.Tables;
 
 namespace Platform.GameHost.Realtime;
@@ -225,12 +226,14 @@ internal sealed class ZoneCommands
     /// The generation-B clients' (Hitclub, Go88; docs/cong/go88/THIET-KE-SOCKET-MINI.md): the lobby's balance request alone (cmd 310),
     /// with its budget and folding — the tables' requests answer in frames that wire does not speak (docs/cong/go88/HOP-DONG-DANG-NHAP.md
     /// §4.2) —, and the minigame socket's games as their wire tells them: the mini slots, the table of their wires being the dialect's
-    /// (<see cref="SlotWireTable"/>). Each other game joins in its own step of Pha 3.
+    /// (<see cref="SlotWireTable"/>), and Tài Xỉu's requests of that client (<see cref="TaiXiuCommands.DeclaredForGenerationB"/>), its
+    /// frames the dialect's wire (<see cref="ITaiXiuWire"/>). Each other game joins in its own step of Pha 3.
     /// </summary>
-    public static ZoneCommands ForGenerationB(BalanceReader balances, RealtimeMetrics metrics, TimeProvider time, SlotCommands slots)
+    public static ZoneCommands ForGenerationB(BalanceReader balances, RealtimeMetrics metrics, TimeProvider time, SlotCommands slots, TaiXiuCommands taiXiu)
     {
         ArgumentNullException.ThrowIfNull(slots);
-        return new([BalanceRequest(balances, metrics, time), .. slots.Declared]);
+        ArgumentNullException.ThrowIfNull(taiXiu);
+        return new([BalanceRequest(balances, metrics, time), .. slots.Declared, .. taiXiu.DeclaredForGenerationB]);
     }
 
     /// <summary>
@@ -335,12 +338,15 @@ internal sealed class ZoneCommands
     private static IZoneCommandHandler ForHouses(long command, IZoneCommandHandler lobby, HouseRooms? houses, IReadOnlySet<long>? houseGames) =>
         houses is { Any: true } && HouseRooms.LobbyRequests.Contains(command) ? houses.LobbyDispatch(command, lobby, houseGames) : lobby;
 
-    /// <summary>The declared command a zone request names, or -1: [6, zone, plugin, {cmd, …}] read as the client writes it.</summary>
-    public int Find(string zone, JsonArray items) =>
+    /// <summary>
+    /// The declared command a zone request names, or -1: [6, zone, plugin, {cmd, …}] read as the client writes it — its cmd as
+    /// <paramref name="dialect"/> reads one (<see cref="ISocketDialect.TryReadCommand"/>).
+    /// </summary>
+    public int Find(string zone, JsonArray items, ISocketDialect dialect) =>
         items.Count > 3
         && FrameValues.TryText(items[2], out var plugin)
         && items[3] is JsonObject body
-        && FrameValues.TryInteger(body["cmd"], out var command)
+        && dialect.TryReadCommand(body["cmd"], out var command)
         && _index.TryGetValue((zone, plugin, command), out var index)
             ? index
             : -1;

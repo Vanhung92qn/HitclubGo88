@@ -31,6 +31,7 @@ internal sealed partial class TaiXiuNarrator(
     ITaiXiuRoundStore store,
     IGameSwitches switches,
     ITaiXiuChat chat,
+    ITaiXiuWire wire,
     DatabaseWork database,
     RetryJitter jitter,
     WakePump pump,
@@ -390,7 +391,7 @@ internal sealed partial class TaiXiuNarrator(
         // zone gets.
         var frames = own is null && ownChat is null
             ? SnapshotWithoutBet(told, version, now).In(codec)
-            : Encode(codec, TaiXiuFrames.Snapshot(Describe(told, own, now, ownChat)));
+            : Encode(codec, wire.Snapshot(Describe(told, own, now, ownChat)));
         if (told.Round is { Status: RoundStatus.Closed, Matched: { } matched } closed)
         {
             // A bettor whose zone is told the close of a round closed and not settled by THIS snapshot — it never took the
@@ -405,7 +406,7 @@ internal sealed partial class TaiXiuNarrator(
             // (the narrator's second batch, N2C-1: the close's frames waited in it, and that snapshot dropped them).
             if ((!asked || watcher.OfferedClose(closed.Id)) && own is { Refund: { } refund, Payout: { } payout } && !watcher.ToldClose(closed.Id))
             {
-                frames = [.. Encode(codec, TaiXiuFrames.SettlementForBettor(refund + payout, refund, own.Stake, matched)), .. frames];
+                frames = [.. Encode(codec, wire.SettlementForBettor(refund + payout, refund, own.Stake, matched)), .. frames];
             }
 
             watcher.CloseShown(closed.Id);
@@ -595,7 +596,7 @@ internal sealed partial class TaiXiuNarrator(
                 return shared.Frames;
             }
 
-            var frames = Shared.Of(TaiXiuFrames.Snapshot(Describe(told, null, now)));
+            var frames = Shared.Of(wire.Snapshot(Describe(told, null, now)));
             _shared = new SharedSnapshot(version, now, frames);
             return frames;
         }
@@ -659,7 +660,7 @@ internal sealed partial class TaiXiuNarrator(
                 if (own is not null)
                 {
                     var refund = own.Refund ?? throw new InvalidOperationException($"Round {round.Id} is closed without player {own.PlayerId}'s refund.");
-                    bet = new TaiXiuOwnBet((int)own.Side, own.Stake - refund);
+                    bet = new TaiXiuOwnBet((int)own.Side, own.Stake - refund, own.Payout is { } payout ? refund + payout : null);
                 }
 
                 break;
@@ -680,7 +681,8 @@ internal sealed partial class TaiXiuNarrator(
             tai,
             xiu,
             bet,
-            [.. (chat ?? told.Chat).Select(line => new TaiXiuChatLine(line.DisplayName, line.Body))]);
+            [.. (chat ?? told.Chat).Select(line => new TaiXiuChatLine(line.DisplayName, line.Body))],
+            told.JackpotShown);
     }
 
     private static TimeSpan Max(TimeSpan a, TimeSpan b) => a > b ? a : b;
@@ -775,7 +777,7 @@ internal sealed partial class TaiXiuNarrator(
     /// <summary>
     /// The game closed from the operator switch: once the last round is done (settled with its result and balance out, or
     /// refunded) and no next round opens, the zones watching are told the maintenance notice once — reusing the error toast
-    /// the client already shows (<see cref="TaiXiuFrames.Error"/>, cmd 1), no kick, for the window is a panel inside the
+    /// the client already shows (<see cref="ITaiXiuWire.Error"/>, cmd 1), no kick, for the window is a panel inside the
     /// lobby. From then a 1005 is answered the same notice (<see cref="Closed"/>). The switch is read at most once a second
     /// while a round is done but a next one could still open, only with a zone watching, and not at all once told; a read
     /// that throws is tried at the next step. A round taking bets again clears it.
@@ -809,7 +811,7 @@ internal sealed partial class TaiXiuNarrator(
 
         _closedToldFor = current.Sid;
         Volatile.Write(ref _closed, 1);
-        var notice = Shared.Of(TaiXiuFrames.Error(TaiXiuMessages.Maintenance));
+        var notice = Shared.Of(wire.Error(TaiXiuMessages.Maintenance));
         notice.EncodeBoth();
         TellMaintenance(notice);
     }
@@ -857,9 +859,21 @@ internal sealed partial class TaiXiuNarrator(
         }
 
         var refunds = await RefundsAsync(history, current, positions, stop);
-        Retell(new Told(current, History(history), totals, lines), positions, refunds);
+        var jackpot = await JackpotShownAsync(stop);
+        Retell(new Told(current, History(history), totals, lines, jackpot), positions, refunds);
         _totalsDue = time.GetUtcNow() + TotalsInterval;
     }
+
+    /// <summary>
+    /// The jackpot a wire that shows one is told (<see cref="ITaiXiuWire.ShowsJackpot"/>), read now; null for a wire that shows none,
+    /// which reads nothing. A database without the game's pool fails the step (V576 writes it on every database): never a frame
+    /// that runs the client's label to NaN.
+    /// </summary>
+    private async Task<long?> JackpotShownAsync(CancellationToken stop) =>
+        wire.ShowsJackpot
+            ? await database.BackgroundAsync(token => store.ReadJackpotShownAsync(token), stop)
+                ?? throw new InvalidOperationException($"No jackpot pool for game {TaiXiuRoundStore.GameId}: its frames on this wire show one.")
+            : null;
 
     /// <summary>A change of the same round.</summary>
     private async Task AdvanceAsync(RoundRecord told, RoundRecord current, CancellationToken stop)
@@ -926,7 +940,7 @@ internal sealed partial class TaiXiuNarrator(
         // With its totals, 0: the client keeps both sides' totals apart from its labels and replaces them only from a 1005 or
         // a 1008 — 1002 zeroes the labels alone. Until a 1008, the first bet's answer redrew the other side from the last
         // round's balanced total (TaiXiuGameView.updateThisPlayerBetting; seen by the e2e harness on staging, 2026-10-09).
-        var newRound = Shared.Of(TaiXiuFrames.NewRound(current.Sid), TaiXiuFrames.Totals(default, default));
+        var newRound = Shared.Of(wire.NewRound(current.Sid), wire.Totals(default, default));
         // Its positions are known as of its opening — none, and then the bets this host takes (BetTaken): a zone whose turn
         // comes too late for the 1002 is served from them. Left unknown, each such zone read its own by key: after one
         // pause of the process at an opening, a read and a snapshot for every zone of the room (review P5.6 round 2, NC-2).
@@ -956,8 +970,10 @@ internal sealed partial class TaiXiuNarrator(
 
         // One read: the positions are every player's outcome, and each side's players (the totals need no read of theirs).
         var positions = await database.BackgroundAsync(token => store.ReadPositionsAsync(round.Id, token), stop);
+        // What the close added to the jackpot shows with its dice: read after the close committed, for a wire that shows it.
+        var jackpot = wire.ShowsJackpot ? await JackpotShownAsync(stop) : null;
         var told = _told!;
-        var closed = told with { Round = round, History = Appended(told.History, round), Totals = TotalsOf(positions) };
+        var closed = told with { Round = round, History = Appended(told.History, round), Totals = TotalsOf(positions), JackpotShown = jackpot ?? told.JackpotShown };
         var lag = view.Since(closedAt);
         if (round.Status == RoundStatus.Settled || lag > RetoldAfter)
         {
@@ -970,9 +986,9 @@ internal sealed partial class TaiXiuNarrator(
             return;
         }
 
-        var result = TaiXiuFrames.Result(dice.First, dice.Second, dice.Third);
-        var forWatcher = Shared.Of(TaiXiuFrames.SettlementForWatcher(matched), result);
-        var forBettors = ForBettors(round, matched, positions, watching, Shared.Of(result));
+        var result = wire.Result(dice.First, dice.Second, dice.Third, closed.JackpotShown);
+        var forWatcher = Shared.Of(wire.SettlementForWatcher(matched), result);
+        var forBettors = ForBettors(wire, round, matched, positions, watching, Shared.Of(result));
         Tell(closed, forWatcher, positions, forBettors, watching, staleAfter: StampAfter(ToldLateAfter - lag), closeOf: round.Id);
         metrics.Narrated("close");
         // Read once every zone was offered its frames, as an opening's is.
@@ -987,6 +1003,7 @@ internal sealed partial class TaiXiuNarrator(
     /// front of the tell — for the few thousand zones that take one (review P5.6 round 2, NC-5).
     /// </summary>
     private static Dictionary<(long PlayerId, WebSocketMessageType Codec), Outgoing[]> ForBettors(
+        ITaiXiuWire wire,
         RoundRecord round, long matched, IReadOnlyList<PositionRecord> positions, TaiXiuWatcher[] watching, Shared dice1003)
     {
         var spoken = new HashSet<(long PlayerId, WebSocketMessageType Codec)>(watching.Length);
@@ -1009,7 +1026,7 @@ internal sealed partial class TaiXiuNarrator(
                 var payout = position.Payout ?? throw new InvalidOperationException($"Round {round.Id} is closed without player {position.PlayerId}'s payout.");
                 frames.Add(
                     (position.PlayerId, codec),
-                    [.. Encode(codec, TaiXiuFrames.SettlementForBettor(refund + payout, refund, position.Stake, matched)), .. dice1003.In(codec)]);
+                    [.. Encode(codec, wire.SettlementForBettor(refund + payout, refund, position.Stake, matched)), .. dice1003.In(codec)]);
             }
         }
 
@@ -1043,9 +1060,9 @@ internal sealed partial class TaiXiuNarrator(
     }
 
     /// <summary>The notice of a refunded round (E8-i), encoded before the round is shown as refunded — like every frame told.</summary>
-    private static Shared VoidNotice(long sid)
+    private Shared VoidNotice(long sid)
     {
-        var notice = Shared.Of(TaiXiuFrames.Error(TaiXiuMessages.Voided(sid)));
+        var notice = Shared.Of(wire.Error(TaiXiuMessages.Voided(sid)));
         notice.EncodeBoth();
         return notice;
     }
@@ -1193,7 +1210,7 @@ internal sealed partial class TaiXiuNarrator(
             return;
         }
 
-        var frame = Shared.Of(TaiXiuFrames.Totals(
+        var frame = Shared.Of(wire.Totals(
             new TaiXiuSideTotals(totals.TaiStake, totals.TaiPlayers),
             new TaiXiuSideTotals(totals.XiuStake, totals.XiuPlayers)));
         Tell(told with { Totals = totals }, frame, canWait: true);
@@ -1235,7 +1252,7 @@ internal sealed partial class TaiXiuNarrator(
         if (turn.Live.Length > 0 || turn.Held.Length > 0)
         {
             // Everything is built and encoded before the turn counts: a fault here leaves it for the next read, whole.
-            var frames = turn.Live.Length == 0 ? null : Shared.Of([.. turn.Live.Select(line => TaiXiuFrames.Chat(line.DisplayName, line.Body))]);
+            var frames = turn.Live.Length == 0 ? null : Shared.Of([.. turn.Live.Select(line => wire.Chat(line.DisplayName, line.Body))]);
             frames?.EncodeBoth();
             var own = ToWriters(turn);
             var ownChat = OwnChatsAfter(told.Chat, turn);
@@ -1273,7 +1290,7 @@ internal sealed partial class TaiXiuNarrator(
     /// line left its writer an emptied box and no word why — and a second try, a third, answered "too fast" (review P5.6
     /// round 2, NR-2). Nobody else's frames change.
     /// </summary>
-    private static Dictionary<(long PlayerId, WebSocketMessageType Codec), Outgoing[]>? ToWriters(LiveChat.Turn turn)
+    private Dictionary<(long PlayerId, WebSocketMessageType Codec), Outgoing[]>? ToWriters(LiveChat.Turn turn)
     {
         if (turn.Held.Length == 0)
         {
@@ -1283,7 +1300,7 @@ internal sealed partial class TaiXiuNarrator(
         var own = new Dictionary<(long PlayerId, WebSocketMessageType Codec), Outgoing[]>();
         foreach (var writer in turn.Held.GroupBy(line => line.PlayerId))
         {
-            JsonArray[] frames = [.. writer.Concat(turn.Live).Select(line => TaiXiuFrames.Chat(line.DisplayName, line.Body))];
+            JsonArray[] frames = [.. writer.Concat(turn.Live).Select(line => wire.Chat(line.DisplayName, line.Body))];
             foreach (var codec in Codecs)
             {
                 own.Add((writer.Key, codec), Encode(codec, frames));
@@ -1520,7 +1537,10 @@ internal sealed partial class TaiXiuNarrator(
     /// What the narrator shows: the round, the results before it (with it, once closed), its totals, the last chat lines
     /// (by id, oldest first).
     /// </summary>
-    internal sealed record Told(RoundRecord Round, IReadOnlyList<TaiXiuPastResult> History, SideTotals Totals, IReadOnlyList<ChatLineRecord> Chat);
+    /// <param name="JackpotShown">The game's jackpot as last read — for a wire that shows it alone (<see cref="ITaiXiuWire.ShowsJackpot"/>):
+    /// read when the narration begins and at every close, which is where a round adds to it.</param>
+    internal sealed record Told(
+        RoundRecord Round, IReadOnlyList<TaiXiuPastResult> History, SideTotals Totals, IReadOnlyList<ChatLineRecord> Chat, long? JackpotShown = null);
 
     /// <summary>A refunded round, its notice, and the bettors still owed it (<see cref="NoticesAnswered"/>).</summary>
     private sealed record Refund(long Sid, DateTimeOffset VoidedAt, HashSet<long> Owed, Shared Notice);

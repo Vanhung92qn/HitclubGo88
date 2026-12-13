@@ -16,7 +16,7 @@ namespace Platform.GameHost.Games.TaiXiu;
 /// characters, sends none of them by typing (review P5.6, N-8). A tab is the exception: the box keeps a pasted one, and
 /// it is written as a space.
 /// </summary>
-internal sealed class TaiXiuChatCommand(ITaiXiuChat chat, DatabaseWork database) : IZoneCommandHandler, IZoneCommandRefusal
+internal sealed class TaiXiuChatCommand(ITaiXiuChat chat, DatabaseWork database, ITaiXiuWire wire) : IZoneCommandHandler, IZoneCommandRefusal
 {
     /// <summary>The client's input box takes 50 characters (prefab mini_game_node); game.chat_message holds as many.</summary>
     public const int MaxLength = 50;
@@ -75,7 +75,7 @@ internal sealed class TaiXiuChatCommand(ITaiXiuChat chat, DatabaseWork database)
 
         if (line.Length > MaxLength)
         {
-            return request.Reply(TaiXiuFrames.Error(TaiXiuMessages.ChatTooLong));
+            return request.Reply(wire.Error(TaiXiuMessages.ChatTooLong));
         }
 
         try
@@ -91,7 +91,7 @@ internal sealed class TaiXiuChatCommand(ITaiXiuChat chat, DatabaseWork database)
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             TaiXiuLog.QueryFailed(request.Logger, TaiXiuWire.Chat, ex);
-            return request.Reply(TaiXiuFrames.Error(TaiXiuMessages.Busy));
+            return request.Reply(wire.Error(TaiXiuMessages.Busy));
         }
 
         return null;
@@ -192,5 +192,5 @@ internal sealed class TaiXiuChatCommand(ITaiXiuChat chat, DatabaseWork database)
 
     /// <summary>Too fast (E8-g) over the budget; a zone not logged in has nobody to name, and its line is dropped.</summary>
     public Closing? Refuse(ZoneRequest request, Unserved why) =>
-        why == Unserved.OverBudget ? request.Reply(TaiXiuFrames.Error(TaiXiuMessages.ChatTooFast)) : null;
+        why == Unserved.OverBudget ? request.Reply(wire.Error(TaiXiuMessages.ChatTooFast)) : null;
 }

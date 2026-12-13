@@ -1,0 +1,125 @@
+using System.Text.Json.Nodes;
+using Platform.GameHost.Realtime;
+using Platform.Protocol.TaiXiu;
+
+namespace Platform.GameHost.Games.TaiXiu;
+
+/// <summary>
+/// Tài Xỉu on the generation-B clients' wire (Hitclub, Go88; docs/cong/go88/HOP-DONG-TAI-XIU.md section 3, the comparison in its
+/// section 7): Sunwin's frames, field for field, with what this client reads besides. Abbreviations are the contract's (TXC =
+/// <c>T095/TXController.ts</c>, MGN = <c>T589/MiniGameNode.ts</c>, TRH = <c>T096/TaiXiuRequestHandler.ts</c>).
+/// <list type="bullet">
+/// <item>The jackpot (<c>tJpV</c>) in every 1005 and every 1003: the client sets its label from a 1003 unconditionally (TXC:729) and
+/// runs it to that number when it reveals the dice (TXC:1193-1196) — a 1003 without it runs the label to NaN.</item>
+/// <item>A 1005 in the result phase carries the dice at its root (without them the client redraws neither the history nor the totals,
+/// TXC:672-707) and, in the player's own bet, <c>GX</c>: what the round returned to them, as the 1004's <c>GX</c> (the lead's default,
+/// 2026-12-14).</item>
+/// <item>A chat line told live says <c>c:0</c>: anything else is a red system line showing its text alone (TXC:772-799).</item>
+/// <item>The error frame says where it is shown (<c>c</c>, MGN:943-968): 1001 for a bet refused — the window unlocks its bet button
+/// (TXC:213-214) —, 1005 for the window's toast.</item>
+/// <item>A 1007 "not ended" names a session: the client takes <c>sid</c> at or past the one it shows for "Phiên chưa kết thúc"
+/// (TXC:800-814), and reads <c>bs</c> whatever it is told.</item>
+/// <item>The 1007 request writes its <c>sid</c> and <c>aid</c> as strings (TRH:54-61).</item>
+/// </list>
+/// </summary>
+internal sealed class TaiXiuSimmsJsonWire : ITaiXiuWire
+{
+    /// <summary><c>c</c> of a bet's refusal: the window's error handler unlocks its bet button (TXC:213-214), then the popup shows.</summary>
+    public const long BetErrorCode = 1001;
+
+    /// <summary><c>c</c> of anything else: a toast inside the Tài Xỉu window (MGN:943-968).</summary>
+    public const long WindowErrorCode = 1005;
+
+    public static TaiXiuSimmsJsonWire Instance { get; } = new();
+
+    private TaiXiuSimmsJsonWire()
+    {
+    }
+
+    public bool ShowsJackpot => true;
+
+    public bool TryReadNumber(JsonNode? node, out long value) => FrameValues.TryIntegerOrDigits(node, out value);
+
+    public JsonArray Snapshot(TaiXiuSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        var frame = TaiXiuFrames.Snapshot(snapshot);
+        var body = BodyOf(frame);
+        body["tJpV"] = Int(Shown(snapshot.JackpotShown));
+        if (snapshot.Phase == TaiXiuPhase.Result)
+        {
+            // The last of htr IS this round in the result phase (TaiXiuSnapshot.History).
+            if (snapshot.History is [.., var last] && last.Sid == snapshot.Sid)
+            {
+                body["d1"] = Int(last.Die1);
+                body["d2"] = Int(last.Die2);
+                body["d3"] = Int(last.Die3);
+            }
+
+            if (snapshot.Own is { Returned: { } returned } && body["gi"] is JsonArray { Count: 1 } info && info[0]?["b"] is JsonObject own)
+            {
+                own["GX"] = Int(returned);
+            }
+        }
+
+        return frame;
+    }
+
+    public JsonArray NewRound(long sid) => TaiXiuFrames.NewRound(sid);
+
+    public JsonArray Result(int die1, int die2, int die3, long? jackpotShown)
+    {
+        var frame = TaiXiuFrames.Result(die1, die2, die3);
+        BodyOf(frame)["tJpV"] = Int(Shown(jackpotShown));
+        return frame;
+    }
+
+    public JsonArray SettlementForBettor(long returned, long refund, long stake, long matched) =>
+        TaiXiuFrames.SettlementForBettor(returned, refund, stake, matched);
+
+    public JsonArray SettlementForWatcher(long matched) => TaiXiuFrames.SettlementForWatcher(matched);
+
+    public JsonArray Totals(TaiXiuSideTotals tai, TaiXiuSideTotals xiu) => TaiXiuFrames.Totals(tai, xiu);
+
+    public JsonArray BetAccepted(int side, long playerSideStake, long sideStake, long sidePlayers) =>
+        TaiXiuFrames.BetAccepted(side, playerSideStake, sideStake, sidePlayers);
+
+    public JsonArray BetRefused(string message) => WithCode(TaiXiuFrames.Error(message), BetErrorCode);
+
+    public JsonArray Error(string message) => WithCode(TaiXiuFrames.Error(message), WindowErrorCode);
+
+    public JsonArray SessionDetail(long sid, int die1, int die2, int die3, long openedAtUnixMilliseconds, IReadOnlyList<TaiXiuSessionBet> bets) =>
+        TaiXiuFrames.SessionDetail(sid, die1, die2, die3, openedAtUnixMilliseconds, bets);
+
+    public JsonArray SessionNotEnded(long sid)
+    {
+        var frame = TaiXiuFrames.SessionNotEnded();
+        var body = BodyOf(frame);
+        body["sid"] = Int(sid);
+        body["bs"] = new JsonArray();
+        return frame;
+    }
+
+    public JsonArray BetHistory(IReadOnlyList<TaiXiuHistoryItem> items) => TaiXiuFrames.BetHistory(items);
+
+    public JsonArray Chat(string from, string message)
+    {
+        var frame = TaiXiuFrames.Chat(from, message);
+        BodyOf(frame)["c"] = Int(0);
+        return frame;
+    }
+
+    /// <summary>The jackpot a frame shows: the narrator reads it for this wire (<see cref="ShowsJackpot"/>), so none is a fault.</summary>
+    private static long Shown(long? jackpotShown) =>
+        jackpotShown ?? throw new InvalidOperationException("A generation-B Tài Xỉu frame shows the jackpot, and none was read.");
+
+    private static JsonArray WithCode(JsonArray frame, long code)
+    {
+        BodyOf(frame)["c"] = Int(code);
+        return frame;
+    }
+
+    private static JsonObject BodyOf(JsonArray frame) => (JsonObject)frame[1]!;
+
+    private static JsonValue Int(long value) => JsonValue.Create(value);
+}

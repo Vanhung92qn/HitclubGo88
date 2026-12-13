@@ -246,6 +246,14 @@ các socket đã gửi `10001` (câu hỏi 1, mục 9).
 ⇒ Server **đẩy** `[5,{cmd:317,As:{vip,gold,chip,safe}}]` trên **socket card** mỗi khi số dư đổi: sau mỗi cược được nhận và sau
 quyết toán. Sunwin đẩy `310` trên socket sảnh (`../../HOP-DONG-DANG-NHAP.md` §4.3); `vip` và `chip` là ô mới.
 
+Thứ tự `1003` và `317` của quyết toán (đo 2026-12-14, bài thử socket đời B trên PostgreSQL, Pha 3 bước 4a): `1003` tới ~1,06 s sau khi
+ván đến hạn đóng; `317` của quyết toán ~10,15 s — tiền chỉ chuyển ở bước quyết toán, `RoundDriver.SettleDelay` (9 s) sau lúc đóng. Vậy
+`317` luôn tới sau `1003` và sau lúc client lộ xúc xắc (4,15 s, mục 4): nhãn số dư không lộ kết quả sớm.
+
+Vì sao `317` tới sau `1003` là vô hại (Go88 `e50fabe2a` [TỰ ĐỌC]): `317` được lưu làm `refreshMoneyData` và vẫn được chuyển cho
+`BaseScene` (WCH:364), nơi `gold`… luôn được gán; nhưng nhãn số dư chỉ vẽ lại khi cờ `isCanGetREFRESH_MONEY` bật (BS:298-299), mà `1003`
+tắt cờ này (TXC:727); hết hoạt cảnh kết quả, `refreshMoneyUI` bật lại cờ và phát lại `317` đã lưu (TXC:1189 ⇒ GPM:1001-1005). Ngược lại, `317` tới **trước** `1003` thì cờ còn bật, nhãn vẽ ngay ⇒ lộ kết quả.
+
 ## 6. REST
 
 Gọi từ client [AGENT]; địa chỉ lấy từ cấu hình khởi động (`HOP-DONG-DANG-NHAP.md` mục 1).
@@ -302,16 +310,22 @@ Gọi từ client [AGENT]; địa chỉ lấy từ cấu hình khởi động (`
 
 ## 9. Câu hỏi mở
 
-Cho thiết kế dây đời B của Tài Xỉu (Pha 3, đợt 1):
+Cho thiết kế dây đời B của Tài Xỉu (Pha 3, đợt 1). Các mục ghi **Chốt** là mặc định lead chốt 14/12, đổi sau khi chủ thử; server
+làm theo từ bước 4a (`TaiXiuSimmsJsonWire`).
 1. **Icon sảnh.** Server có đẩy `1015`/`1016` cho các socket đã gửi `10001` không, và nhịp nào? Không đẩy thì icon sảnh đứng yên khi
-   cửa sổ đóng.
+   cửa sổ đóng. — Còn mở: làm ở bước cuối của đợt 1 (C8), báo cỡ trước.
 2. **Hũ Tài Xỉu.** `1003` buộc phải có `tJpV`. Chạy hũ thật cho đời B, hay gửi một số cố định? Một số khác rỗng ở `1005` làm nút lịch
-   sử hũ bấm được (TXC:1611).
-3. `b.GX` ở ảnh chụp gS 3 là tổng trả về hay chỉ phần thắng?
-4. `tst` của `1011` mang giá trị gì? Server gửi giá trị riêng cho mỗi dòng, hay bỏ hẳn ô này?
-5. Độ dài tối đa ô chat, chữ báo lỗi của `1007` khi `ended:false`, chữ mặc định của nhãn hũ: nằm trong prefab, chưa đọc.
-6. Bảng mã `c` của khung lỗi: client chỉ xử lý riêng 1001 và 1005 [SUY: 1001 là lỗi cược].
-7. `fbn`, `fba`, `ag`, `ac` của `1005`: đọc nhưng không dùng; nghĩa chưa rõ.
+   sử hũ bấm được (TXC:1611). — **Chủ chốt 13/12** ("Theo đề xuất"): hũ ảo, admin cho nổ (`../../THIET-KE-HU.md` bản 2). Dòng quỹ
+   gid 100 ở V576: mầm 1.000.000.000, góp 100 phần vạn, trần 50.000.000.000 (đề xuất của làn, chờ chủ — lead hỏi 14/12). `tJpV` ở mọi `1005`
+   và `1003` là số của dòng đó; cộng dồn và nổ: bước 4b.
+3. `b.GX` ở ảnh chụp gS 3 là tổng trả về hay chỉ phần thắng? — **Chốt**: tổng trả về, như `GX` của `1004` (hoàn cân cửa + tiền thắng).
+4. `tst` của `1011` mang giá trị gì? Server gửi giá trị riêng cho mỗi dòng, hay bỏ hẳn ô này? — **Chốt**: không gửi `tst`; `1005` cũng
+   không gửi `hst` (chỉ `htr`).
+5. Độ dài tối đa ô chat, chữ báo lỗi của `1007` khi `ended:false`, chữ mặc định của nhãn hũ: nằm trong prefab, chưa đọc. — **Chốt** cho
+   `1007` chưa kết thúc: `{cmd:1007, ended:false, sid, bs:[]}`, `sid` = số lớn hơn giữa phiên client hỏi và phiên đang chạy.
+6. Bảng mã `c` của khung lỗi: client chỉ xử lý riêng 1001 và 1005 [SUY: 1001 là lỗi cược]. — **Chốt**: lỗi cược `c:1001` (mở khoá
+   nút cược, TXC:213-214), mọi lỗi khác `c:1005` (toast trong cửa sổ Tài Xỉu, MGN:943-968).
+7. `fbn`, `fba`, `ag`, `ac` của `1005`: đọc nhưng không dùng; nghĩa chưa rõ. — Không gửi.
 
 Tài Xỉu MD5 (gid 101) dùng plugin `taixiuKCBPlugin`, lệnh 2000–2010, khung khác `1005` ở vài ô (`bs` thay `gi`, `md5`/`rs`/`ets`, `wm`)
 [AGENT: MCH:57-69; `T104/TaiXiuMD5RequestHandle.ts`; `T105/TaiXiuMd5Controller.ts:711-865`]. Hợp đồng riêng khi làm game đó.

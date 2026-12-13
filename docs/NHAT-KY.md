@@ -3,6 +3,63 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Pha 3 đợt 1, C3: Tài Xỉu đời B bước 4a — dây theo phương ngữ, `cmd` dạng chuỗi, V576 dòng quỹ hũ ảo (nhánh `portal/mini-genb`)
+
+- **Việc** (THIET-KE-SOCKET-MINI §4 bước 4a; lead duyệt F, G.5 ngày 14/12; số quỹ (E.1) chờ chủ; mặc định HDTX §9 lead chốt 14/12, đổi sau khi chủ thử):
+  - `ITaiXiuWire`: mọi khung người kể và các lệnh Tài Xỉu ghi qua dây của phương ngữ, chọn MỘT lần ở `SocketDialects`.
+    `TaiXiuSunwinWire` chỉ gọi `TaiXiuFrames` (Sunwin không đổi một byte). `TaiXiuSimmsJsonWire` (HDTX §3): `tJpV` ở mọi `1005` và `1003`;
+    `1005` gS 3 có `d1..d3` ở gốc và `b.GX` = tổng ván trả về; khung lỗi có `c` (1001 lỗi cược, 1005 còn lại); dòng chat `c:0`; `1007`
+    chưa kết thúc `{ended:false, sid, bs:[]}` với `sid` = số lớn hơn giữa phiên hỏi và phiên đang chạy. Không `tst`, không `hst`.
+  - `ISocketDialect.TryReadCommand` + `FrameValues.TryIntegerOrDigits`: dây đời B đọc `cmd`, `sid`, `aid` viết bằng chuỗi chữ số (TRH:54-61),
+    type `"6"` cũng qua đó (tối đa 4 chữ số). `ZoneCommands.Find` đọc `cmd` qua phương ngữ; host Sunwin vẫn chỉ đọc số.
+  - Lệnh đời B (`TaiXiuCommands.DeclaredForGenerationB`, vào `ZoneCommands.ForGenerationB`): 1000, 1005, **1006** (mới:
+    `TaiXiuUnsubscribeCommand` — bỏ theo dõi, không trả lời, ngân sách riêng 3 lần/2 s), 1007, 1011. Không 1009; 1013 chờ C4.
+  - Người kể đọc số hũ (`ITaiXiuRoundStore.ReadJackpotShownAsync`) lúc mở ván và lúc đóng ván, chỉ khi dây hiện hũ; thiếu dòng quỹ ⇒ bước
+    đọc lỗi và thử lại (không bao giờ gửi `1003` thiếu `tJpV`, thiếu thì nhãn client chạy tới NaN).
+  - **V576** (`20261212221000_TaiXiuJackpotPool`): dòng `game.jackpot_pool` gid 100 — mầm 1.000.000.000, góp 100 phần vạn, trần
+    50.000.000.000. Dòng trạng thái hũ ảo, không TK sổ cái, không số dư, không bút toán khởi đầu. Chạy trên mọi database (Sunwin có dòng
+    nhưng dây Sunwin không đọc). Chưa cộng dồn, chưa ai nổ được gid 100 (C4).
+- **Tệp chính:** `Platform.GameHost/Games/TaiXiu/{ITaiXiuWire,TaiXiuSunwinWire,TaiXiuSimmsJsonWire}.cs` (mới), `TaiXiuNarrator.cs`,
+  `TaiXiuCommands.cs`, `TaiXiuQueries.cs`, `TaiXiuChatCommand.cs`; `Realtime/FrameValues.cs`, `Realtime/ZoneCommands.cs`,
+  `Realtime/SocketSession.cs`, `Realtime/Dialects/{ISocketDialect,SunwinSocketDialect,SimmsJsonSocketDialect,SocketDialects}.cs`;
+  `Platform.Protocol/TaiXiu/TaiXiuWire.cs`; `Platform.Infrastructure/Games/TaiXiu/{ITaiXiuRoundStore,TaiXiuRoundStore}.cs`;
+  `Persistence/Sql/V576_taixiu_jackpot_pool.sql` + migration EF.
+- **Nghiệp vụ:** không đổi đường tiền — không bút toán mới, không đổi giao dịch nào; lệnh cược chỉ đổi cách dựng khung trả lời. Tài Xỉu chạy
+  được trên host đời B (chơi được hay không tuỳ công tắc game 100 ở database cổng).
+- **Cạm bẫy / đánh đổi:**
+  - Bài socket trên PG không thấy được `1002` đúng giờ: `PlayOutAsync` đẩy đồng hồ host đi trước 2 phút, nên người kể coi ván kế "tới muộn"
+    và kể lại bằng `1005` (thiết kế có sẵn, `TaiXiuNarrator.NextRoundAsync`). `1002` đúng giờ của dây đời B kiểm ở bài người kể trên PG
+    (`TaiXiuNarrationTests`), nơi đồng hồ do bài điều khiển.
+  - `JsonValue.Create(1005)` (số `int` dựng trong mã) không đọc được bằng `TryGetValue<long>`; khung thật luôn được parse từ dây nên không
+    gặp. Bài đơn vị dùng `JsonNode.Parse`.
+  - Thứ tự `1003` / `317` (lead hỏi): đo trong bài socket đời B — `1003` ~1,06 s sau khi ván đến hạn đóng, `317` của quyết toán ~10,15 s
+    (`RoundDriver.SettleDelay` 9 s). `317` luôn sau `1003` và sau lúc lộ (4,15 s): không có gì phải vá; ghi ở HDTX §5.
+- **Kiểm** (build `Platform.slnx --no-incremental` 0 cảnh báo, rồi `--no-build`, PG của làn; lượt xanh cuối trên cây sạch tại commit này):
+  - bài đơn vị 40/40: `TaiXiuSimmsJsonWireTests` (từng tên ô đời B; Sunwin giữ từng byte của `TaiXiuFrames` kể cả khi ảnh chụp mang số
+    hũ) + `CommandReadingTests` (chuỗi chữ số; dấu, khoảng trắng, số mũ, 19 chữ số, chữ số toàn khổ bị từ chối) + `TaiXiuFramesTests`;
+  - ledger 96/96: `TaiXiuJackpotPoolSchemaTests` (mới: số V576 + kho đọc 1e9; V576 qua `MigrateThroughAsync` trên database có quỹ đã lớn,
+    lệnh nổ đủ ba trạng thái và một suất chia — mọi dòng cũ giữ nguyên, sổ cái đếm y hệt trước/sau: số TK, tổng số dư, số giao dịch, số
+    bút toán) + `TaiXiuRoundStoreTests` + `LiveMigrationTests` (V576 cuối 6 danh sách);
+  - người kể 221/221: `TaiXiuNarratorTests`, `TaiXiuNarrationTests` (2 bài mới trên PG với dây đời B: vòng ván đủ, `1002` đúng giờ; ván
+    huỷ-hoàn báo bằng `c:1005`), `TaiXiuLoopSupervisionTests`, `TaiXiuRequestsTests`;
+  - socket 36/36 (mọi bài Tài Xỉu, đời B, slot đời B, số dư slot), gồm 2 bài mới: vòng ván đời B trên PG (`1005` → cược `1000` + `317` →
+    `1008` → `1004` trước `1003` → ảnh chụp gS 3; lỗi cược `c:1001`, chat `c:0`, chat quá dài `c:1005`; `"1007"` chuỗi trả lời "chưa kết
+    thúc" với `sid` rồi chi tiết khi xong; `1006` ⇒ dòng chat sau đó không tới) + host Sunwin không nhận `"1007"`/`"1005"` chuỗi;
+  - SocketProtocolTests 280/280; Architecture 96/96; doc_refs OK.
+- **Đột biến** (mỗi phép áp riêng, build 0/0, chạy đúng bài phải đỏ, khôi phục bằng ghi tệp mới; lượt xanh sau cùng build `--no-incremental`):
+  - `1003` đời B bỏ `tJpV` (vẫn kiểm null) ⇒ đỏ: bài dây (`1003` thiếu `tJpV`), bài người kể trên PG (khung thứ hai của lượt), bài socket;
+  - dây đời B đọc `cmd` chỉ bằng `TryInteger` ⇒ đỏ: `CommandReadingTests`, bài socket (`"1007"` không ai trả lời, hết hạn ở dòng đầu hỏi);
+  - `1007` chưa kết thúc bỏ `sid` ⇒ đỏ: bài dây, bài socket (`{"cmd":1007,"ended":false,"bs":[]}`);
+  - host Sunwin đọc `cmd` bằng `TryIntegerOrDigits` ⇒ đỏ: `CommandReadingTests` (Assert.False), bài socket Sunwin (khung đầu là
+    `{"cmd":1007,"ended":false}` thay vì `1009`). Lead cổng bắt được: bản đầu của bài socket này là chốt trang trí — mốc của nó là `1007`
+    số, cho ra CÙNG khung với `"1007"` chuỗi được định tuyến, nên đột biến vẫn xanh. Sửa: mốc là `1009` số (lịch sử cược), câu trả lời
+    khác mọi thứ hai lệnh chuỗi sinh ra; lệnh xử lý theo thứ tự nên tới khung `1009` thì `"1005"` chuỗi đã xử lý xong ⇒ `Watching == 0`
+    mới chắc.
+- **Tài liệu:** HOP-DONG-TAI-XIU §5 (số đo `1003`/`317`, vì sao `317` sau `1003` vô hại) và §9 (các mục lead chốt 14/12; hũ: chủ chốt 13/12 + số V576); THIET-KE-SOCKET-MINI
+  §4 bước 4 (4a xong, 4b là C4); THIET-KE-HU §1 (dòng Tài Xỉu cổng đời B), §13.8 (mới), §14; THUAT-NGU: `TryReadCommand` /
+  `TryIntegerOrDigits` / `ITaiXiuWire` / `TaiXiuSunwinWire` / `TaiXiuSimmsJsonWire` / `DeclaredForGenerationB` / `TaiXiuUnsubscribeCommand` /
+  `ReadJackpotShownAsync` / `Told.JackpotShown` / `TaiXiuOwnBet.Returned`.
+
 ## 2026-12-14 — Cổng Hitclub + Go88: deploy lại hai cổng sau đợt Sunwin C2 (`317` cho slot mini đời B, `317` cuối chuỗi đăng nhập card) (nhánh `portal/hitgo-stack`)
 
 - **Việc:** lead cổng deploy lại hai cổng từ main sạch `762a233f`, sau khi lead đã deploy Sunwin `b01ceb87` (C2).

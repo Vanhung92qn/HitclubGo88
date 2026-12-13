@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 
 namespace Platform.GameHost.Realtime;
@@ -26,6 +27,23 @@ internal static class FrameValues
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// A whole number written as a number or as its digits in a string: the gen-B clients send <c>"6"</c> for a type and
+    /// <c>"1007"</c>, <c>"1"</c> for a cmd, an aid and a sid (docs/cong/go88/HOP-DONG-TAI-XIU.md section 1, TRH:54-74). Digits
+    /// only — no sign, no space, at most <paramref name="maxDigits"/> of them.
+    /// </summary>
+    public static bool TryIntegerOrDigits(JsonNode? node, out long value, int maxDigits = 18)
+    {
+        if (TryInteger(node, out value))
+        {
+            return true;
+        }
+
+        return TryText(node, out var text)
+            && text.Length > 0 && text.Length <= maxDigits
+            && long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value);
     }
 
     public static bool TryText(JsonNode? node, out string value)

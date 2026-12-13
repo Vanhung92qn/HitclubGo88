@@ -144,7 +144,8 @@ public sealed class TaiXiuLoopSupervisionTests(PostgresFixture fixture)
         await using var view = new TaiXiuRoundView(rounds, database, TimeProvider.System, NullLogger<TaiXiuRoundView>.Instance);
         var log = new LineThatThrows<TaiXiuNarrator>("Tài Xỉu's narrator failed") { Armed = true };
         await using var narrator = new TaiXiuNarrator(
-            view, rounds, new OpenGameSwitches(), new ScriptedChat(), database, RetryJitter.None, new WakePump(TimeProvider.System), TimeProvider.System, TaiXiuMetrics.Unread, log);
+            view, rounds, new OpenGameSwitches(), new ScriptedChat(), TaiXiuSunwinWire.Instance, database, RetryJitter.None, new WakePump(TimeProvider.System), TimeProvider.System,
+            TaiXiuMetrics.Unread, log);
 
         await view.StartAsync(Ct);
         await narrator.StartAsync(Ct);

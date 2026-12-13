@@ -333,7 +333,7 @@ internal sealed partial class SocketSession(
         switch (type)
         {
             case LogInRequest or LogOutRequest or ZonePluginRequest:
-                var command = type == ZonePluginRequest ? _commands.Find(zone, items) : -1;
+                var command = type == ZonePluginRequest ? _commands.Find(zone, items, _dialect) : -1;
                 var queue = command >= 0 ? _commands[command].Queue : QueueClass.Droppable;
                 if (queue == QueueClass.Foldable && Interlocked.Exchange(ref Folded[command], 1) == 1)
                 {
@@ -758,7 +758,7 @@ internal sealed partial class SocketSession(
         if (work.Command < 0)
         {
             var plugin = items.Count > 2 && FrameValues.TryText(items[2], out var name) ? name : "";
-            var number = items.Count > 3 && items[3] is JsonObject body && FrameValues.TryInteger(body["cmd"], out var cmd) ? cmd : -1;
+            var number = items.Count > 3 && items[3] is JsonObject body && _dialect.TryReadCommand(body["cmd"], out var cmd) ? cmd : -1;
             Log.IgnoredPlugin(logger, zone, plugin, number);
             return null;
         }

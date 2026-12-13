@@ -101,4 +101,74 @@ public sealed class TaiXiuNarrationTests(PostgresFixture fixture)
         Assert.Equal([$$"""[5,{"cmd":1002,"sid":{{next.Sid}}}]"""], await onlooker.UntilAsync("""[5,{"cmd":1002,"""));
         Assert.Equal(10_000, await world.BalanceAsync(bettor.Main, Ct));
     }
+
+    /// <summary>
+    /// The first test's round on the generation-B wire (docs/cong/go88/HOP-DONG-TAI-XIU.md section 3; Pha 3 step 4a), over JSON as its
+    /// client reads it: the jackpot label in the snapshot and the 1003 (V576's pool, at its seed), 1004 before 1003, the dice at the
+    /// root of a result-phase snapshot with what the round returned as <c>GX</c>, then 1002 on time.
+    /// </summary>
+    [Fact]
+    public async Task A_generation_b_round_is_told_with_the_jackpot_label_1004_before_1003_and_1002_on_time()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = new TaiXiuWorld(db);
+        var tai = await world.PlayerAsync(10_000, Ct);
+        var xiu = await world.PlayerAsync(10_000, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var round = await world.OpenAsync(lease, Ct);
+        var clock = Off(TimeSpan.Zero);
+        await using var harness = await NarratorHarness.StartedAsync(world.Store, clock, wire: TaiXiuSimmsJsonWire.Instance);
+        var taiZone = await harness.SubscribeAsync(tai.Id, WebSocketMessageType.Text);
+        var onlooker = await harness.SubscribeAsync(Onlooker, WebSocketMessageType.Text);
+        Assert.StartsWith($$"""[5,{"cmd":1005,"sid":{{round.Sid}},"gS":2,""", onlooker.Snapshot, StringComparison.Ordinal);
+        Assert.EndsWith(""","cH":[],"tJpV":1000000000}]""", onlooker.Snapshot, StringComparison.Ordinal);
+
+        await world.Store.PostBetBatchAsync(
+            TaiXiuWorld.Batch(round.Id, TaiXiuWorld.Bet(tai, Side.Tai, 5_000), TaiXiuWorld.Bet(xiu, Side.Xiu, 3_000)), Ct);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal(["""[5,{"cmd":1008,"gi":[{"aid":1,"B":{"tB":5000,"tU":1},"S":{"tB":3000,"tU":1}}]}]"""], await onlooker.TurnAsync());
+
+        await world.MakeDueAsync(round.Id, Ct);
+        Assert.True(await world.Store.CloseAsync(lease, round.Id, new Dice(2, 5, 6), Ct));
+
+        // TXC:729: the label set from every 1003; HDTX §3.3: the 1004 first.
+        const string Dice = """[5,{"cmd":1003,"d1":2,"d2":5,"d3":6,"tJpV":1000000000}]""";
+        Assert.Equal(["""[5,{"cmd":1004,"G":0,"GX":7940,"gR":2000,"gB":5000,"gBB":3000}]""", Dice], await taiZone.TurnBeyondTotalsAsync());
+        Assert.Equal(["""[5,{"cmd":1004,"gBB":3000}]""", Dice], await onlooker.TurnBeyondTotalsAsync());
+
+        // HDTX §3.1, gS 3: the dice at the root, the player's own bet with what the round returned (7,940: 2,000 back and 5,940 won).
+        var tab = await harness.SubscribeAsync(tai.Id, WebSocketMessageType.Text);
+        Assert.Contains(""","gS":3,""", tab.Snapshot, StringComparison.Ordinal);
+        Assert.Contains(""","gi":[{"aid":1,"B":{"tB":3000,"tU":1},"S":{"tB":3000,"tU":1},"b":{"eid":1,"v":3000,"GX":7940}}]""", tab.Snapshot, StringComparison.Ordinal);
+        Assert.EndsWith(""","tJpV":1000000000,"d1":2,"d2":5,"d3":6}]""", tab.Snapshot, StringComparison.Ordinal);
+
+        Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
+        var next = await world.OpenAsync(lease, Ct);
+        foreach (var zone in new[] { taiZone, onlooker, tab })
+        {
+            Assert.Equal([$$"""[5,{"cmd":1002,"sid":{{next.Sid}}}]"""], await zone.TurnBeyondTotalsAsync());
+        }
+    }
+
+    /// <summary>A refunded round on the generation-B wire: its bettors' notice is the window's toast (c:1005, MGN:943-968).</summary>
+    [Fact]
+    public async Task A_generation_b_round_refunded_tells_its_bettors_in_the_windows_toast()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = new TaiXiuWorld(db);
+        var bettor = await world.PlayerAsync(10_000, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var round = await world.OpenAsync(lease, Ct);
+        await using var harness = await NarratorHarness.StartedAsync(world.Store, Off(TimeSpan.Zero), wire: TaiXiuSimmsJsonWire.Instance);
+        var bettorZone = await harness.SubscribeAsync(bettor.Id, WebSocketMessageType.Text);
+        await world.Store.PostBetBatchAsync(TaiXiuWorld.Batch(round.Id, TaiXiuWorld.Bet(bettor, Side.Tai, 4_000)), Ct);
+
+        Assert.True(await world.Store.FreezeForVoidAsync(lease, round.Id, Ct));
+        Assert.True(await world.Store.VoidAsync(lease, round.Id, Ct));
+        var next = await world.OpenAsync(lease, Ct);
+
+        Assert.Equal(
+            [$$"""[5,{"cmd":1,"mgs":"Phiên #{{round.Sid}} đã bị huỷ do sự cố máy chủ. Tiền cược đã được hoàn lại.","c":1005}]""", $$"""[5,{"cmd":1002,"sid":{{next.Sid}}}]"""],
+            await bettorZone.UntilAsync("""[5,{"cmd":1002,"""));
+    }
 }

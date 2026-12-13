@@ -1268,6 +1268,13 @@ public sealed class TaiXiuRoundStore(NpgsqlDataSource dataSource, PostgresLedger
         return rounds;
     }
 
+    public async Task<long?> ReadJackpotShownAsync(CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand("SELECT amount FROM game.jackpot_pool WHERE game_id = $1");
+        command.Parameters.Add(Smallint(GameId));
+        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is long amount ? amount : null;
+    }
+
     public async Task<SessionDetailRecord?> ReadSessionDetailAsync(long sid, int limit, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);

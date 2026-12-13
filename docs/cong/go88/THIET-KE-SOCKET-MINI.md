@@ -165,6 +165,14 @@ Mỗi bước: việc → hiện vật kiểm được + phép đột biến ch�
 4. **Tài Xỉu đời B.**
    - Hiện vật: e2e JSON (cược, đóng, lộ, trả); admin nổ hũ ảo ⇒ có `iJp` và `1013`; đối soát sạch.
    - Đột biến: bỏ `tJpV` khỏi `1003` ⇒ đỏ.
+   - **Bước 4a xong 2026-12-14** (C3, nhánh `portal/mini-genb`; chi tiết ở `../../NHAT-KY.md`):
+     - dây Tài Xỉu theo phương ngữ (`ITaiXiuWire`): Sunwin giữ nguyên từng byte; đời B thêm `tJpV` ở `1005` và `1003`, `d1..d3` ở gốc
+       `1005` gS 3, `b.GX`, `c` của khung lỗi (1001 lỗi cược, 1005 còn lại), `c:0` ở dòng chat, `{sid, bs:[]}` ở `1007` chưa kết thúc;
+     - `cmd`, `sid`, `aid` dạng chuỗi số được đọc trên dây đời B (`ISocketDialect.TryReadCommand`); host Sunwin vẫn không nhận;
+     - lệnh đời B: 1000, 1005, 1006 (mới: huỷ đăng ký), 1007, 1011; không có 1009; 1013 chờ bước 4b;
+     - V576: dòng quỹ hũ ảo gid 100 trong `game.jackpot_pool` (mầm 1e9, góp 100 phần vạn, trần 5e10) — dòng trạng thái, không phải TK
+       sổ cái. Chưa cộng dồn, chưa nổ.
+   - **Bước 4b** (C4, V577): cộng dồn, admin nổ hũ ảo, `iJp`, `1013`. Plan ngắn gửi lead trước khi viết.
 5. **Trên Dưới đời B.**
    - Hiện vật: e2e (bắt đầu, đoán, dừng, hết giờ máy đoán thay). Lệnh lỗi thời sau khi phiên hết ⇒ server trả 1500 không có `ss`,
      như Sunwin. Phần client của câu 1 kiểm trong Preview, cùng gói vá client kế.

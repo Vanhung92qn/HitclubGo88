@@ -98,6 +98,12 @@ internal sealed class SimmsJsonSocketDialect : ISocketDialect
         return items.Count >= 2 && TryType(items[0], out type) && FrameValues.TryText(items[1], out zone);
     }
 
+    /// <summary>
+    /// A number, or its digits in a string: Tài Xỉu's 1007 and 1013 send <c>"cmd":"1007"</c> (TRH:54-74), the other requests a
+    /// number (docs/cong/go88/HOP-DONG-TAI-XIU.md section 1).
+    /// </summary>
+    public bool TryReadCommand(JsonNode? cmd, out long command) => FrameValues.TryIntegerOrDigits(cmd, out command);
+
     /// <summary>[6, 0, n]: the client reads n at index 2 and compares it with nothing (WHB:481-499).</summary>
     public JsonArray PongTo(JsonArray ping) =>
         new() { Int(PingResponse), Int(0), Int(ping.Count > 3 && FrameValues.TryInteger(ping[3], out var n) ? n : 0) };
@@ -251,17 +257,7 @@ internal sealed class SimmsJsonSocketDialect : ISocketDialect
     /// <summary>[5, payload]: the payload at index 1 (WHB:463-465).</summary>
     private static JsonArray Extension(JsonObject payload) => new() { Int(ExtensionResponse), payload };
 
-    private static bool TryType(JsonNode? node, out long type)
-    {
-        if (FrameValues.TryInteger(node, out type))
-        {
-            return true;
-        }
-
-        return FrameValues.TryText(node, out var text)
-            && text.Length is > 0 and <= 4
-            && long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out type);
-    }
+    private static bool TryType(JsonNode? node, out long type) => FrameValues.TryIntegerOrDigits(node, out type, maxDigits: 4);
 
     private static List<string> RequestedProtocols(HttpRequest request)
     {

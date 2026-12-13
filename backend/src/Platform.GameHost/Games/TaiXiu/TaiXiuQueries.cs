@@ -15,7 +15,8 @@ namespace Platform.GameHost.Games.TaiXiu;
 /// own number — the popup shows what it is told (TaiXiuSessionAnalyticsView.ts:267-281), and its "&lt;" goes on from
 /// there (review P5.6, C-12).
 /// </summary>
-internal sealed class TaiXiuSessionDetailCommand(ITaiXiuRoundStore rounds, DatabaseWork database) : IZoneCommandHandler, IZoneCommandRefusal
+internal sealed class TaiXiuSessionDetailCommand(ITaiXiuRoundStore rounds, DatabaseWork database, TaiXiuRoundView view, ITaiXiuWire wire)
+    : IZoneCommandHandler, IZoneCommandRefusal
 {
     /// <summary>
     /// Every bet of the round, up to a bound no round is meant to reach (P7c Q5, 2026-10-13, replacing E9's 2,000 newest):
@@ -27,10 +28,10 @@ internal sealed class TaiXiuSessionDetailCommand(ITaiXiuRoundStore rounds, Datab
 
     public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
     {
-        if (!FrameValues.TryInteger(request.Body["sid"], out var sid)
-            || !FrameValues.TryInteger(request.Body["aid"], out var asset) || asset != TaiXiuWire.Asset)
+        if (!wire.TryReadNumber(request.Body["sid"], out var sid)
+            || !wire.TryReadNumber(request.Body["aid"], out var asset) || asset != TaiXiuWire.Asset)
         {
-            return request.Reply(TaiXiuFrames.SessionNotEnded());
+            return request.Reply(NotEnded(request));
         }
 
         SessionDetailRecord? detail;
@@ -42,17 +43,17 @@ internal sealed class TaiXiuSessionDetailCommand(ITaiXiuRoundStore rounds, Datab
         {
             // Never shown wrong (P7c §6.2): the client's totals are the sum of the rows.
             TaiXiuLog.CrowdDisplayBroken(request.Logger, ex, sid);
-            return request.Reply(TaiXiuFrames.SessionNotEnded());
+            return request.Reply(NotEnded(request));
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             TaiXiuLog.QueryFailed(request.Logger, TaiXiuWire.SessionDetail, ex);
-            return request.Reply(TaiXiuFrames.SessionNotEnded());
+            return request.Reply(NotEnded(request));
         }
 
         if (detail is not { Round: { Dice: { } dice } round })
         {
-            return request.Reply(TaiXiuFrames.SessionNotEnded());
+            return request.Reply(NotEnded(request));
         }
 
         if (detail.Bets.Count >= MaxBets)
@@ -60,7 +61,7 @@ internal sealed class TaiXiuSessionDetailCommand(ITaiXiuRoundStore rounds, Datab
             TaiXiuLog.SessionDetailAtBound(request.Logger, round.Sid, MaxBets);
         }
 
-        return request.Reply(TaiXiuFrames.SessionDetail(
+        return request.Reply(wire.SessionDetail(
             round.Sid,
             dice.First,
             dice.Second,
@@ -70,7 +71,18 @@ internal sealed class TaiXiuSessionDetailCommand(ITaiXiuRoundStore rounds, Datab
     }
 
     /// <summary>Over the budget, or from a zone not logged in: <c>{ended:false}</c> all the same (V14).</summary>
-    public Closing? Refuse(ZoneRequest request, Unserved why) => request.Reply(TaiXiuFrames.SessionNotEnded());
+    public Closing? Refuse(ZoneRequest request, Unserved why) => request.Reply(NotEnded(request));
+
+    /// <summary>
+    /// "Not ended" under the session asked for, or the round this host shows when that is later — or when none could be read: a wire
+    /// that names the session (generation B) has its client say "Phiên chưa kết thúc" for one at or past the round it shows
+    /// (TXC:800-814). Sunwin's names none.
+    /// </summary>
+    private JsonArray NotEnded(ZoneRequest request)
+    {
+        var asked = wire.TryReadNumber(request.Body["sid"], out var sid) ? sid : 0;
+        return wire.SessionNotEnded(Math.Max(asked, view.Current?.Sid ?? 0));
+    }
 }
 
 /// <summary>
@@ -78,7 +90,7 @@ internal sealed class TaiXiuSessionDetailCommand(ITaiXiuRoundStore rounds, Datab
 /// (TaiXiuGameView.ts:805-815): the player's settled rounds, newest first, one item each. Its overlay has no deadline
 /// either: whatever happens, it is answered — with no item when nothing can be read.
 /// </summary>
-internal sealed class TaiXiuBetHistoryCommand(ITaiXiuRoundStore rounds, DatabaseWork database) : IZoneCommandHandler, IZoneCommandRefusal
+internal sealed class TaiXiuBetHistoryCommand(ITaiXiuRoundStore rounds, DatabaseWork database, ITaiXiuWire wire) : IZoneCommandHandler, IZoneCommandRefusal
 {
     /// <summary>Rounds an answer holds at most (E9): ~40 KB.</summary>
     public const int MaxItems = 500;
@@ -87,7 +99,7 @@ internal sealed class TaiXiuBetHistoryCommand(ITaiXiuRoundStore rounds, Database
     {
         if (!TryReadPage(request.Body, out var skip, out var take))
         {
-            return request.Reply(TaiXiuFrames.BetHistory([]));
+            return request.Reply(wire.BetHistory([]));
         }
 
         IReadOnlyList<BetHistoryRecord> items;
@@ -98,11 +110,11 @@ internal sealed class TaiXiuBetHistoryCommand(ITaiXiuRoundStore rounds, Database
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             TaiXiuLog.QueryFailed(request.Logger, TaiXiuWire.BetHistory, ex);
-            return request.Reply(TaiXiuFrames.BetHistory([]));
+            return request.Reply(wire.BetHistory([]));
         }
 
         // po is what the round paid out (0 on a loss), never a net (E9).
-        return request.Reply(TaiXiuFrames.BetHistory(
+        return request.Reply(wire.BetHistory(
             [.. items.Select(item => new TaiXiuHistoryItem(
                 item.Sid,
                 (int)item.Side,
@@ -116,7 +128,7 @@ internal sealed class TaiXiuBetHistoryCommand(ITaiXiuRoundStore rounds, Database
     }
 
     /// <summary>Over the budget, or from a zone not logged in: no item, but an answer (V14).</summary>
-    public Closing? Refuse(ZoneRequest request, Unserved why) => request.Reply(TaiXiuFrames.BetHistory([]));
+    public Closing? Refuse(ZoneRequest request, Unserved why) => request.Reply(wire.BetHistory([]));
 
     /// <summary>
     /// The page asked for: <c>S</c> rounds skipped, then <c>L</c> — never more than <see cref="MaxItems"/>. False for a page

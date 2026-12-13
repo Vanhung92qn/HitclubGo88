@@ -16,6 +16,9 @@ public static class TaiXiuWire
     public const long Bet = 1000;
     public const long Subscribe = 1005;
     public const long SessionDetail = 1007;
+
+    /// <summary>The generation-B clients' "stop watching", sent when the window closes (docs/cong/go88/HOP-DONG-TAI-XIU.md §2, TRH:40-43).</summary>
+    public const long Unsubscribe = 1006;
     public const long BetHistory = 1009;
     public const long Chat = 1011;
 
@@ -60,8 +63,12 @@ public readonly record struct TaiXiuSideTotals(long Stake, long Players);
 /// <summary>One finished round in <c>htr</c>, the trend strip and the session history.</summary>
 public readonly record struct TaiXiuPastResult(long Sid, int Die1, int Die2, int Die3);
 
-/// <summary>The receiving player's own bet in this round (<c>gi[0].b</c>): its side's <c>eid</c> and amount.</summary>
-public readonly record struct TaiXiuOwnBet(int Side, long Amount);
+/// <summary>
+/// The receiving player's own bet in this round (<c>gi[0].b</c>): its side's <c>eid</c> and amount; once the round is closed, what
+/// it returned to the player (refund + payout) — <c>b.GX</c> on the generation-B wire (docs/cong/go88/HOP-DONG-TAI-XIU.md §3.1), not
+/// on Sunwin's.
+/// </summary>
+public readonly record struct TaiXiuOwnBet(int Side, long Amount, long? Returned = null);
 
 /// <summary>A chat line: who wrote it (display name) and what.</summary>
 public readonly record struct TaiXiuChatLine(string From, string Message);
@@ -69,6 +76,7 @@ public readonly record struct TaiXiuChatLine(string From, string Message);
 /// <summary>Everything a 1005 snapshot carries (TaiXiuMessageHandler.ts:59-85).</summary>
 /// <param name="RemainingMilliseconds">Of the current phase, never negative: −1000 reads as "a new round" (TaiXiuGameView.ts:441, 450).</param>
 /// <param name="History">Oldest first; in <see cref="TaiXiuPhase.Result"/>, the last one IS this round.</param>
+/// <param name="JackpotShown">The game's jackpot, on a wire that shows one (<c>tJpV</c>, generation B); Sunwin's shows none.</param>
 public sealed record TaiXiuSnapshot(
     long Sid,
     TaiXiuPhase Phase,
@@ -79,7 +87,8 @@ public sealed record TaiXiuSnapshot(
     TaiXiuSideTotals Tai,
     TaiXiuSideTotals Xiu,
     TaiXiuOwnBet? Own,
-    IReadOnlyList<TaiXiuChatLine> Chat);
+    IReadOnlyList<TaiXiuChatLine> Chat,
+    long? JackpotShown = null);
 
 /// <summary>One bet in a 1007 session detail; times are Unix milliseconds (the client builds a Date from them).</summary>
 public readonly record struct TaiXiuSessionBet(int Side, string DisplayName, long Amount, long Refund, long PlacedAtUnixMilliseconds);

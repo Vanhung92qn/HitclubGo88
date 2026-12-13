@@ -35,7 +35,8 @@ Số hũ là cấu hình trong `game.jackpot_pool`, đổi không cần sửa m�
 | Kỳ Lân / Sun Lân (508) | 50.000.000 · 650 phần vạn · không trần (V293; Q8 của chủ dự án) | bản 2 từ đầu, xong trên nhánh `game/qilin` 2026-11-06 (V293), chờ lead gộp (`THIET-KE-QILIN.md` §11) |
 | Mini Slot (199, 202, 219), Trên Dưới (206) | — | **hũ thật trong sổ cái**, nổ tự nhiên, người trúng nhận cả hũ (chủ dự án duyệt 2026-11-01): `THIET-KE-MINI-SLOT.md` §6, `THIET-KE-TREN-DUOI.md` §8 |
 | Baccarat Kim Tài (420) | — | không hũ (chủ dự án chốt 2026-10-29) |
-| Tài Xỉu, Sicbo, Xóc Đĩa thường (9) và 3 phòng khác của Tứ Linh, Blackjack, game bài, Lô Đề | — | không hũ |
+| Tài Xỉu (100), chỉ cổng đời B (Hitclub, Go88) | 1.000.000.000 · 100 phần vạn · trần 50.000.000.000 (V576; đề xuất của làn Phương ngữ, chờ chủ — lead hỏi 2026-12-14) | bản 2 (chủ dự án chốt 2026-12-13, "Theo đề xuất"). Có dòng quỹ và hiện `tJpV` từ bước 4a (2026-12-14); cộng dồn và nổ ở bước 4b (§13.8). Dây Sunwin không hiện hũ |
+| Tài Xỉu trên Sunwin, Sicbo, Xóc Đĩa thường (9) và 3 phòng khác của Tứ Linh, Blackjack, game bài, Lô Đề | — | không hũ |
 
 Lõi bản 2 (trên `main` và production `0a78507` từ 2026-11-05, migration V270):
 - `JackpotStore.CloseRoundWithinAsync` (bản nhận `wallets`): cược ví theo người ở cửa nổ được chia cùng tên bàn ảo.
@@ -251,6 +252,15 @@ Mỗi lần nổ có người thật được chia: **một giao dịch sổ cá
 - Dây: `207`, `206`, `1963` — `HOP-DONG-QILIN.md` §8. Danh sách hũ của sảnh hiện số hũ như game đã kể (lần nổ có lúc đóng, trước khi kỳ
   lân dừng); đường lịch sử nổ không liệt kê 508 (`PublicJackpots.PoppedBeforeTheResult`).
 
+### 13.8 Tài Xỉu (100, cổng đời B)
+
+- Chỉ dây đời B hiện hũ (`ITaiXiuWire.ShowsJackpot`): client đời B đặt nhãn hũ từ **mọi** `1003` (TXC:729) và từ `1005`
+  (`../cong/go88/HOP-DONG-TAI-XIU.md` §3.1, §3.4). Dây Sunwin không có ô hũ; database Sunwin vẫn có dòng quỹ (V576 chạy trên mọi
+  database, `CLAUDE.md` §9) nhưng không ai đọc.
+- Bước 4a (2026-12-14): dòng `game.jackpot_pool` gid 100 là **dòng trạng thái**, không phải TK sổ cái, không số dư, không bút toán
+  khởi đầu. Người kể đọc số của dòng lúc mở ván và lúc đóng ván, gửi trong `tJpV`. Chưa cộng dồn, chưa có lệnh nổ nào phục vụ gid 100.
+- Luật nổ, chia, `iJp`, `1013`: bước 4b (C4, V577) — plan ngắn gửi lead trước khi viết mã.
+
 ## 14. Lịch sử quyết định
 
 - **2026-10-17** — chủ dự án chốt Mô hình A bản 1 (commit `55d4583f` của repo cũ): hũ ảo tách sổ cái, chỉ nổ khi admin đặt, chỉ chia
@@ -263,5 +273,7 @@ Mỗi lần nổ có người thật được chia: **một giao dịch sổ cá
 - **2026-11-01** — Roulette có hũ Mô hình A (cổng theo cửa). Mini Slot và Trên Dưới chọn hũ thật riêng.
 - **2026-11-05** — **bản 2** (chủ dự án duyệt): chia cả người thật theo cùng luật, nhà cái trả qua sổ cái, bỏ cổng chặn, thứ tự §7.
   Bỏ đề xuất trần thưởng theo cược + "đại gia ảo dồn cửa": hũ không tự nổ nên không cần pha loãng.
+- **2026-12-13** — Tài Xỉu cổng đời B có hũ ảo bản 2, admin cho nổ (chủ dự án chọn "Theo đề xuất" cho Pha 3 đợt 1); Sunwin vẫn
+  không hũ. Số quỹ (V576): đề xuất của làn, chờ chủ (lead hỏi 2026-12-14).
 
 Nguyên văn bản 1 (cả Mô hình B, các mục B1–B5) còn trong git: `git show 5b76025:docs/THIET-KE-HU.md`.

@@ -14,9 +14,11 @@ namespace Platform.GameHost.Games.TaiXiu;
 internal sealed class TaiXiuCommands(
     TaiXiuBetCommand bet,
     TaiXiuSubscribeCommand subscribe,
+    TaiXiuUnsubscribeCommand unsubscribe,
     TaiXiuSessionDetailCommand sessionDetail,
     TaiXiuBetHistoryCommand betHistory,
-    TaiXiuChatCommand chat)
+    TaiXiuChatCommand chat,
+    ITaiXiuWire wire)
 {
     /// <summary>
     /// Bets per socket: 10 at once, then one more every half second — the old system allowed 2 a second. A player clicks
@@ -48,16 +50,49 @@ internal sealed class TaiXiuCommands(
     /// </summary>
     public static readonly RequestBudget Chat = new("taixiu chat", 2, TimeSpan.FromSeconds(3), PerPlayer: true);
 
-    public IReadOnlyList<ZoneCommand> Declared { get; } =
+    /// <summary>
+    /// Stops watching (1006, generation B): 3 at once, then one every 2 s, as the subscriptions. Over it the zone stops watching all the
+    /// same (<see cref="TaiXiuUnsubscribeCommand.Refuse"/>): leaving costs nothing.
+    /// </summary>
+    public static readonly RequestBudget Unsubscriptions = new("taixiu unsubscriptions", 3, TimeSpan.FromSeconds(2));
+
+    /// <summary>Sunwin's requests (docs/HOP-DONG-TAI-XIU.md): bet, subscribe, session detail, bet history, chat.</summary>
+    public IReadOnlyList<ZoneCommand> Declared =>
     [
-        new ZoneCommand(TaiXiuWire.Zone, TaiXiuWire.Plugin, TaiXiuWire.Bet, QueueClass.Ordered, Bets, RequiresLogin: true, bet,
-            new ZoneStake(_ => Platform.Infrastructure.Games.TaiXiu.TaiXiuRoundStore.GameId, (_, words) => TaiXiuFrames.Error(words))),
-        new ZoneCommand(TaiXiuWire.Zone, TaiXiuWire.Plugin, TaiXiuWire.Subscribe, QueueClass.Foldable, Subscriptions, RequiresLogin: true, subscribe),
-        new ZoneCommand(TaiXiuWire.Zone, TaiXiuWire.Plugin, TaiXiuWire.SessionDetail, QueueClass.Ordered, Queries, RequiresLogin: true, sessionDetail),
+        BetDeclared(),
+        SubscribeDeclared(),
+        SessionDetailDeclared(),
         new ZoneCommand(TaiXiuWire.Zone, TaiXiuWire.Plugin, TaiXiuWire.BetHistory, QueueClass.Ordered, Queries, RequiresLogin: true, betHistory),
-        new ZoneCommand(TaiXiuWire.Zone, TaiXiuWire.Plugin, TaiXiuWire.Chat, QueueClass.Droppable, Chat, RequiresLogin: true, chat,
-            Chat: new ZoneChat(_ => Platform.Infrastructure.Games.TaiXiu.TaiXiuRoundStore.GameId, (_, words) => TaiXiuFrames.Error(words))),
+        ChatDeclared(),
     ];
+
+    /// <summary>
+    /// The generation-B clients' requests (docs/cong/go88/HOP-DONG-TAI-XIU.md §2): Sunwin's but the bet history — they read it over
+    /// REST, and never send 1009 (TRH:19-21) — with "stop watching" (1006) when the window closes. Their 1013 (the jackpot's history)
+    /// comes with the jackpot pops.
+    /// </summary>
+    public IReadOnlyList<ZoneCommand> DeclaredForGenerationB =>
+    [
+        BetDeclared(),
+        SubscribeDeclared(),
+        new ZoneCommand(TaiXiuWire.Zone, TaiXiuWire.Plugin, TaiXiuWire.Unsubscribe, QueueClass.Ordered, Unsubscriptions, RequiresLogin: true, unsubscribe),
+        SessionDetailDeclared(),
+        ChatDeclared(),
+    ];
+
+    private ZoneCommand BetDeclared() =>
+        new(TaiXiuWire.Zone, TaiXiuWire.Plugin, TaiXiuWire.Bet, QueueClass.Ordered, Bets, RequiresLogin: true, bet,
+            new ZoneStake(_ => Platform.Infrastructure.Games.TaiXiu.TaiXiuRoundStore.GameId, (_, words) => wire.BetRefused(words)));
+
+    private ZoneCommand SubscribeDeclared() =>
+        new(TaiXiuWire.Zone, TaiXiuWire.Plugin, TaiXiuWire.Subscribe, QueueClass.Foldable, Subscriptions, RequiresLogin: true, subscribe);
+
+    private ZoneCommand SessionDetailDeclared() =>
+        new(TaiXiuWire.Zone, TaiXiuWire.Plugin, TaiXiuWire.SessionDetail, QueueClass.Ordered, Queries, RequiresLogin: true, sessionDetail);
+
+    private ZoneCommand ChatDeclared() =>
+        new(TaiXiuWire.Zone, TaiXiuWire.Plugin, TaiXiuWire.Chat, QueueClass.Droppable, Chat, RequiresLogin: true, chat,
+            Chat: new ZoneChat(_ => Platform.Infrastructure.Games.TaiXiu.TaiXiuRoundStore.GameId, (_, words) => wire.Error(words)));
 }
 
 /// <summary>
@@ -67,19 +102,19 @@ internal sealed class TaiXiuCommands(
 /// not stop betting at "00" and has no pending state: every refusal is the server's. A bet learnt after its round gets
 /// no 1000: its zone is answered with the game as it stands, as its own 1005 is.
 /// </summary>
-internal sealed class TaiXiuBetCommand(TaiXiuRoundView rounds, BetWriter writer, TaiXiuNarrator narrator) : IZoneCommandHandler, IZoneCommandRefusal
+internal sealed class TaiXiuBetCommand(TaiXiuRoundView rounds, BetWriter writer, TaiXiuNarrator narrator, ITaiXiuWire wire) : IZoneCommandHandler, IZoneCommandRefusal
 {
     public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
     {
         var session = request.Session!;
         if (!TryRead(request.Body, out var sid, out var side, out var amount))
         {
-            return request.Reply(TaiXiuFrames.Error(TaiXiuMessages.InvalidBet));
+            return request.Reply(wire.BetRefused(TaiXiuMessages.InvalidBet));
         }
 
         if (rounds.BettingRound(sid) is not { } round)
         {
-            return request.Reply(TaiXiuFrames.Error(TaiXiuMessages.BettingClosed));
+            return request.Reply(wire.BetRefused(TaiXiuMessages.BettingClosed));
         }
 
         // Taken while its round was open, the bet is told to the narrator by the writer itself, before this answer
@@ -103,16 +138,16 @@ internal sealed class TaiXiuBetCommand(TaiXiuRoundView rounds, BetWriter writer,
         return request.Reply(placed switch
         {
             // The side's players as the room shows them: the positions the batch read, the crowd's names for its pool (P7c §7).
-            { Receipt: { } receipt } => TaiXiuFrames.BetAccepted(
+            { Receipt: { } receipt } => wire.BetAccepted(
                 (int)side, receipt.PlayerSideStake, receipt.SideStake, receipt.SidePlayers + narrator.CrowdPlayers(round.Id, side)),
-            { Refusal: { } refusal } => TaiXiuFrames.Error(TaiXiuMessages.For(refusal, round.Parameters.MinimumStake)),
-            _ => TaiXiuFrames.Error(TaiXiuMessages.Busy),
+            { Refusal: { } refusal } => wire.BetRefused(TaiXiuMessages.For(refusal, round.Parameters.MinimumStake)),
+            _ => wire.BetRefused(TaiXiuMessages.Busy),
         });
     }
 
     /// <summary>Too fast (E8-f) over the budget; busy (E8-h) when the minigame zone is not logged in.</summary>
     public Closing? Refuse(ZoneRequest request, Unserved why) =>
-        request.Reply(TaiXiuFrames.Error(why == Unserved.OverBudget ? TaiXiuMessages.TooFast : TaiXiuMessages.Busy));
+        request.Reply(wire.BetRefused(why == Unserved.OverBudget ? TaiXiuMessages.TooFast : TaiXiuMessages.Busy));
 
     /// <summary>
     /// <c>b</c> a whole amount within the JavaScript-safe range, <c>aid</c> 1 (the one asset the client knows), <c>sid</c> a
@@ -142,7 +177,7 @@ internal sealed class TaiXiuBetCommand(TaiXiuRoundView rounds, BetWriter writer,
 /// waiting answers for those sent meanwhile (Foldable). Not logged in, it is dropped: the client sends it again after its
 /// LogIn. Over its budget (<see cref="TaiXiuCommands.Subscriptions"/>) it is dropped too: the zone already watches.
 /// </summary>
-internal sealed class TaiXiuSubscribeCommand(TaiXiuNarrator narrator) : IZoneCommandHandler, IZoneCommandRefusal
+internal sealed class TaiXiuSubscribeCommand(TaiXiuNarrator narrator, ITaiXiuWire wire) : IZoneCommandHandler, IZoneCommandRefusal
 {
     public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
     {
@@ -150,7 +185,7 @@ internal sealed class TaiXiuSubscribeCommand(TaiXiuNarrator narrator) : IZoneCom
         // zone already watching keeps its watch and resumes on the next round's 1002 when the game is opened again.
         if (narrator.Closed)
         {
-            return request.Reply(TaiXiuFrames.Error(TaiXiuMessages.Maintenance));
+            return request.Reply(wire.Error(TaiXiuMessages.Maintenance));
         }
 
         // A new watcher in the place of the one the zone had, and its first take: the snapshot read by key, with what
@@ -202,4 +237,26 @@ internal sealed class TaiXiuSubscribeCommand(TaiXiuNarrator narrator) : IZoneCom
 
         return null;
     }
+}
+
+/// <summary>
+/// STOP WATCHING 1006, ["6","MiniGame","taixiuPlugin",{cmd:1006}] — the generation-B client closing its window (TRH:40-43; docs/cong/
+/// go88/HOP-DONG-TAI-XIU.md §1): the zone watches the game no longer, and is told nothing of it until its next 1005. No answer: the
+/// client waits for none. Not logged in, or over its budget, the zone stops watching all the same — leaving costs nothing.
+/// </summary>
+internal sealed class TaiXiuUnsubscribeCommand : IZoneCommandHandler, IZoneCommandRefusal
+{
+    public Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
+    {
+        Leave(request);
+        return Task.FromResult<Closing?>(null);
+    }
+
+    public Closing? Refuse(ZoneRequest request, Unserved why)
+    {
+        Leave(request);
+        return null;
+    }
+
+    private static void Leave(ZoneRequest request) => request.Watches?.Unwatch(TaiXiuWire.Plugin);
 }

@@ -481,7 +481,8 @@ public sealed partial class TaiXiuNarratorTests
         var paying = TaiXiuNarrator.Describe(new(closed, results, totals, []), position, Opened + TimeSpan.FromSeconds(56));
         Assert.Equal((TaiXiuPhase.Result, 9_000L), (paying.Phase, paying.RemainingMilliseconds));
         Assert.Equal((new TaiXiuSideTotals(40_000, 3), new TaiXiuSideTotals(40_000, 2)), (paying.Tai, paying.Xiu));
-        Assert.Equal(new TaiXiuOwnBet(TaiXiuWire.Tai, 40_000), paying.Own);
+        // What the round returned to the player — 30,000 back and 79,200 won —, the generation-B wire's b.GX; Sunwin's frame does not show it.
+        Assert.Equal(new TaiXiuOwnBet(TaiXiuWire.Tai, 40_000, Returned: 109_200), paying.Own);
 
         // The next round is late: 0, never less.
         var overdue = TaiXiuNarrator.Describe(new(closed with { Status = RoundStatus.Settled }, results, totals, []), null, Opened + TimeSpan.FromSeconds(70));

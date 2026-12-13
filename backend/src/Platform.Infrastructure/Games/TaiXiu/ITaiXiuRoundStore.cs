@@ -31,6 +31,13 @@ public interface ITaiXiuRoundStore
     /// <summary>The game's last <paramref name="count"/> rounds with dice (closed or settled), oldest first.</summary>
     Task<IReadOnlyList<RoundRecord>> ReadHistoryAsync(int count, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The game's jackpot as it shows now — the amount of its row in game.jackpot_pool (V576): a number beside the game, never money
+    /// (docs/THIET-KE-HU.md). Null when the database holds no pool for the game. Read for a wire that shows the jackpot alone
+    /// (generation B's <c>tJpV</c>).
+    /// </summary>
+    Task<long?> ReadJackpotShownAsync(CancellationToken cancellationToken);
+
     Task<SideTotals> ReadSideTotalsAsync(long roundId, CancellationToken cancellationToken);
 
     /// <summary>Every position of a round, by player.</summary>

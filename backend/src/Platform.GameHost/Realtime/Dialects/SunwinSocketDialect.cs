@@ -91,6 +91,9 @@ internal sealed class SunwinSocketDialect : ISocketDialect
         return items.Count >= 2 && FrameValues.TryInteger(items[0], out type) && FrameValues.TryText(items[1], out zone);
     }
 
+    /// <summary>A number, as every Sunwin request writes its cmd: digits in a string are no cmd (docs/HOP-DONG-TAI-XIU.md).</summary>
+    public bool TryReadCommand(JsonNode? cmd, out long command) => FrameValues.TryInteger(cmd, out command);
+
     /// <summary>[7, "Simms", n, 0] on BOTH sockets — the minigame socket pings with zone "Simms" too (MGNH:103-114); id at index 2.</summary>
     public JsonArray PongTo(JsonArray ping) =>
         ServerFrames.Pong(ping.Count > 2 && FrameValues.TryInteger(ping[2], out var id) ? id : 0);

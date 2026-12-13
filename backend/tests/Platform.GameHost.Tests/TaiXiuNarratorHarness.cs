@@ -29,12 +29,14 @@ internal sealed class NarratorHarness : IAsyncDisposable
     private readonly DatabaseGate _gate = new(RealtimeMetrics.Unread, TimeProvider.System);
     private readonly TaiXiuRoundView _view;
 
-    private NarratorHarness(ITaiXiuRoundStore store, ITaiXiuChat chat, TimeProvider clock, TaiXiuMetrics metrics, TimeProvider pumpClock)
+    private NarratorHarness(ITaiXiuRoundStore store, ITaiXiuChat chat, TimeProvider clock, TaiXiuMetrics metrics, TimeProvider pumpClock, ITaiXiuWire wire)
     {
         var database = new DatabaseWork(new NoLedger(), TimeProvider.System, _gate);
         _view = new TaiXiuRoundView(store, database, clock, NullLogger<TaiXiuRoundView>.Instance);
         Pump = new WakePump(pumpClock);
-        Narrator = new TaiXiuNarrator(_view, store, store as IGameSwitches ?? new OpenGameSwitches(), chat, database, RetryJitter.None, Pump, clock, metrics, NullLogger<TaiXiuNarrator>.Instance);
+        Narrator = new TaiXiuNarrator(
+            _view, store, store as IGameSwitches ?? new OpenGameSwitches(), chat, wire, database, RetryJitter.None, Pump, clock, metrics,
+            NullLogger<TaiXiuNarrator>.Instance);
     }
 
     public TaiXiuNarrator Narrator { get; }
@@ -50,8 +52,9 @@ internal sealed class NarratorHarness : IAsyncDisposable
     /// <param name="chat">The chat the narrator reads: none written when not given.</param>
     /// <param name="metrics">Where the narrator counts: nowhere read when not given.</param>
     /// <param name="pumpClock">The clock the wake pump paces by: real time when not given; a test's, to move its ticks by hand.</param>
+    /// <param name="wire">The frames the narrator writes: Sunwin's when not given.</param>
     public static async Task<NarratorHarness> StartedAsync(
-        ITaiXiuRoundStore store, TimeProvider clock, ITaiXiuChat? chat = null, TaiXiuMetrics? metrics = null, TimeProvider? pumpClock = null)
+        ITaiXiuRoundStore store, TimeProvider clock, ITaiXiuChat? chat = null, TaiXiuMetrics? metrics = null, TimeProvider? pumpClock = null, ITaiXiuWire? wire = null)
     {
         if (store is ScriptedRounds scripted)
         {
@@ -64,7 +67,8 @@ internal sealed class NarratorHarness : IAsyncDisposable
             written.Clock ??= clock;
         }
 
-        var harness = new NarratorHarness(store, chat ?? new ScriptedChat { Clock = clock }, clock, metrics ?? TaiXiuMetrics.Unread, pumpClock ?? TimeProvider.System);
+        var harness = new NarratorHarness(
+            store, chat ?? new ScriptedChat { Clock = clock }, clock, metrics ?? TaiXiuMetrics.Unread, pumpClock ?? TimeProvider.System, wire ?? TaiXiuSunwinWire.Instance);
         await harness._view.StartAsync(Ct);
         await harness.Narrator.StartAsync(Ct);
         return harness;
@@ -517,6 +521,11 @@ internal sealed class ScriptedRounds : ITaiXiuRoundStore
             return Task.FromResult(_rounds.GetValueOrDefault(roundId));
         }
     }
+
+    /// <summary>The jackpot the store shows (game.jackpot_pool's amount): read by a narrator whose wire shows one.</summary>
+    public long? JackpotShown { get; set; } = 1_000_000_000;
+
+    public Task<long?> ReadJackpotShownAsync(CancellationToken cancellationToken) => Task.FromResult(JackpotShown);
 
     public Task<IReadOnlyList<RoundRecord>> ReadHistoryAsync(int count, CancellationToken cancellationToken)
     {
