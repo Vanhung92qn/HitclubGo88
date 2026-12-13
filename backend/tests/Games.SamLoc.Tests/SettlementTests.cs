@@ -147,7 +147,12 @@ public sealed class SettlementTests
             Outcome(RoundEnding.WentOut, 0, "Kh", "", "5s") with { Chops = [new Chop(1, 0, Combo("2s"), 20)] }, Stake, Rake));
         Assert.Throws<ArgumentException>(() => Settlement.Settle(
             Outcome(RoundEnding.WentOut, 0, "Kh", "", "2s 5s") with { Chops = [new Chop(1, 0, Combo("2s"), 10)] }, Stake, Rake));
-        Assert.Throws<ArgumentException>(() => FoursOnlyRules.Rules.Prices.ChopPriceInCards(Combo("As")));
+        Assert.Throws<ArgumentException>(() => Settlement.Settle(
+            Outcome(RoundEnding.WentOut, 0, "Kh", "", "5s") with { Chops = [new Chop(1, 0, Combo("As"), 0)] }, Stake, Rake));
+        Assert.Throws<ArgumentException>(() => Settlement.Settle(
+            Outcome(RoundEnding.WentOut, 0, "Kh", "", "5s") with { Chops = [new Chop(1, 0, Combo("2s"), 10) { ChopsAChop = true }] }, Stake, Rake));
+        Assert.Null(FoursOnlyRules.Rules.ChopPriceInCards(Combo("As")));
+        Assert.Null(FoursOnlyRules.Rules.ChopPriceInCards(Combo("3s 3c 3d 3h")));
     }
 
     [Theory]

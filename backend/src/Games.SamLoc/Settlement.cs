@@ -4,7 +4,7 @@ namespace Games.SamLoc;
 
 /// <summary>
 /// Why a seat owes or receives cards; every line of a settlement carries one, so a screen or an audit can show a seat's sum
-/// by its parts. 1 to 8 are end-of-round bills; 9 and 10 are chop money; 11 is what a seat collects of the bills.
+/// by its parts. 1 to 8 and 12 are end-of-round bills; 9 and 10 are chop money; 11 is what a seat collects of the bills.
 /// </summary>
 public enum SettlementReason
 {
@@ -14,7 +14,10 @@ public enum SettlementReason
     /// <summary>"Cóng: Tính 15 lá": the loser never played a card; this replaces <see cref="CardsLeft"/> (answer S5).</summary>
     NeverPlayed = 2,
 
-    /// <summary>"Thối 2: Tính 10 lá": for each two a loser still holds, on top of the count (answer S4).</summary>
+    /// <summary>
+    /// "Thối 2: Tính 10 lá": for each two a loser still holds, on top of the count (answer S4) — or on top of
+    /// <see cref="NeverPlayed"/>, at <see cref="SamLocPrices.CardsPerHeldTwoNeverPlayed"/>.
+    /// </summary>
     HeldTwo = 3,
 
     /// <summary>"Về nhất bằng 2 sẽ bị tính đền 15 lá": the seat that went out on a two pays each other seat (answer S6).</summary>
@@ -32,14 +35,20 @@ public enum SettlementReason
     /// <summary>"Khi người chơi báo sâm có người bắt được thua 20 lá": the declarer pays the blocker twenty for each other seat (answer S2).</summary>
     SamCaught = 8,
 
-    /// <summary>"Tứ quý chém 2": the seat's two or pair of twos was chopped, it owes the chopper. One line for every chop it suffered.</summary>
+    /// <summary>"Tứ quý chém 2": the seat's play was chopped, it owes the price of it (<see cref="Chop.PriceInCards"/>). One line for every chop it suffered.</summary>
     ChopPaid = 9,
 
-    /// <summary>The seat chopped twos: it is owed their price. One line for every chop it made.</summary>
+    /// <summary>The seat is paid for chops: its own, or under <see cref="ChainedChopPayee.LastChopper"/> every link of a chain it ended. One line for all of them.</summary>
     ChopReceived = 10,
 
-    /// <summary>What the end-of-round bills (reasons 1 to 8) pay this seat — what its rake is taken from.</summary>
+    /// <summary>What the end-of-round bills (reasons 1 to 8 and 12) pay this seat — what its rake is taken from.</summary>
     Collected = 11,
+
+    /// <summary>
+    /// For each four of a kind a loser still holds, on top of the count or of <see cref="NeverPlayed"/>, where the variant
+    /// prices it (<see cref="SamLocPrices.CardsPerHeldFour"/>); never where a four held costs nothing.
+    /// </summary>
+    HeldFour = 12,
 }
 
 /// <summary>
@@ -198,7 +207,8 @@ public sealed record RoundSettlement
 /// <see cref="RoundOutcome.Rules"/>). At the end of a round the seats pay, by how it ended:
 /// <list type="bullet">
 /// <item>a seat went out — every other seat pays it its cards left, or <see cref="SamLocPrices.NeverPlayedCards"/> when it
-///   never played, and <see cref="SamLocPrices.CardsPerHeldTwo"/> more for every two it still holds;</item>
+///   never played, and more for every two and every four of a kind it still holds (<see cref="SamLocPrices.HeldExtraInCards"/>:
+///   a held four costs nothing where its price is zero);</item>
 /// <item>it went out on a two — it pays every other seat <see cref="SamLocPrices.WentOutOnTwoCards"/>, and nobody pays it;</item>
 /// <item>it went out right after its gatekeeper let it — the gatekeeper pays it <see cref="SamLocPrices.GatekeeperCards"/> for
 ///   every loser, and nobody else pays;</item>
@@ -206,9 +216,11 @@ public sealed record RoundSettlement
 ///   the declarer pays the blocker <see cref="SamLocPrices.SamCards"/> for every other seat;</item>
 /// <item>a seat won at the deal — every other seat pays it <see cref="SamLocPrices.InstantWinCards"/>.</item>
 /// </list>
-/// Chop money comes on top, seat to seat, whoever wins: for every chop the chopped seat owes the chopper
-/// <see cref="Chop.PriceInCards"/> stakes. A seat that collects pays the rake on what it collects of the end-of-round bills,
-/// rounded down — never on chop money.
+/// Chop money comes on top, seat to seat, whoever wins: for every chop the chopped seat owes <see cref="Chop.PriceInCards"/>
+/// stakes to the chopper — or, where the rules pay a chain of chops to its last chopper (<see cref="ChainedChopPayee.LastChopper"/>),
+/// to the chopper of the chain's last link. A chop that costs nothing, and a debt a seat would owe itself (it chopped back
+/// the seat that chopped it, and ended the chain), make no line. A seat that collects pays the rake on what it collects of
+/// the end-of-round bills, rounded down — never on chop money.
 /// </summary>
 public static class Settlement
 {
@@ -228,8 +240,9 @@ public static class Settlement
             throw new ArgumentOutOfRangeException(nameof(rakeBasisPoints), rakeBasisPoints, "The rake is 0 to 10,000 basis points.");
         }
 
-        RequireOutcome(outcome, prices);
+        RequireOutcome(outcome);
         var bills = BillsOf(outcome, prices);
+        var payees = PayeesOf(outcome.Chops, outcome.Rules.ChainedChops);
 
         var seats = ImmutableArray.CreateBuilder<SeatSettlement>(players);
         long collected = 0;
@@ -254,8 +267,8 @@ public static class Settlement
             // Building the seat is where the hold is guarded (SeatSettlement).
             seats.Add(new SeatSettlement(
                 seat,
-                WithChopLine(owes.ToImmutable(), SettlementReason.ChopPaid, outcome.Chops, seat, stake),
-                WithChopLine(collects, SettlementReason.ChopReceived, outcome.Chops, seat, stake),
+                WithChopLine(owes.ToImmutable(), SettlementReason.ChopPaid, outcome.Chops, payees, seat, stake),
+                WithChopLine(collects, SettlementReason.ChopReceived, outcome.Chops, payees, seat, stake),
                 seatRake,
                 MarkOf(outcome, seat),
                 prices,
@@ -284,13 +297,21 @@ public static class Settlement
             case RoundEnding.WentOut:
                 foreach (var (seat, hand) in outcome.Hands.Where(h => h.Seat != finisher))
                 {
-                    bills.Add(hand.Count == Deal.HandSize
+                    var neverPlayed = hand.Count == Deal.HandSize;
+                    bills.Add(neverPlayed
                         ? new Bill(seat, finisher!.Value, SettlementReason.NeverPlayed, 1, prices.NeverPlayedCards)
                         : new Bill(seat, finisher!.Value, SettlementReason.CardsLeft, hand.Count, hand.Count));
                     var twos = hand.CountOfRank(Card.TwoRank);
                     if (twos > 0)
                     {
-                        bills.Add(new Bill(seat, finisher.Value, SettlementReason.HeldTwo, twos, twos * prices.CardsPerHeldTwo));
+                        bills.Add(new Bill(seat, finisher.Value, SettlementReason.HeldTwo, twos, twos * (neverPlayed ? prices.CardsPerHeldTwoNeverPlayed : prices.CardsPerHeldTwo)));
+                    }
+
+                    var perFour = neverPlayed ? prices.CardsPerHeldFourNeverPlayed : prices.CardsPerHeldFour;
+                    var fours = SamLocPrices.FoursOfAKindIn(hand);
+                    if (perFour > 0 && fours > 0)
+                    {
+                        bills.Add(new Bill(seat, finisher.Value, SettlementReason.HeldFour, fours, fours * perFour));
                     }
                 }
 
@@ -328,18 +349,36 @@ public static class Settlement
         _ => ResultMark.None,
     };
 
-    // The lines, and one more for all the chops the seat suffered (ChopPaid) or made (ChopReceived) when there is any.
+    // The seat each chop is paid to: its chopper, or under LastChopper the chopper of the last link of its chain — the chops
+    // after it that each chopped the one before (Chop.ChopsAChop, checked by RequireOutcome).
+    private static int[] PayeesOf(ImmutableArray<Chop> chops, ChainedChopPayee chainedChops)
+    {
+        var payees = new int[chops.Length];
+        for (var i = chops.Length - 1; i >= 0; i--)
+        {
+            var chained = chainedChops == ChainedChopPayee.LastChopper && i + 1 < chops.Length && chops[i + 1].ChopsAChop;
+            payees[i] = chained ? payees[i + 1] : chops[i].ChopperSeat;
+        }
+
+        return payees;
+    }
+
+    // The lines, and one more for all the chops the seat owes (ChopPaid: the prices of its own plays chopped) or is paid
+    // (ChopReceived) when there is any. A chop that costs nothing moves nothing, and a seat that ended the chain its own play
+    // was chopped in owes that price to nobody: neither makes a line, so every line is above zero and the hold counts no debt
+    // a seat owes itself.
     private static ImmutableArray<SettlementLine> WithChopLine(
-        ImmutableArray<SettlementLine> lines, SettlementReason reason, ImmutableArray<Chop> chops, int seat, long stake)
+        ImmutableArray<SettlementLine> lines, SettlementReason reason, ImmutableArray<Chop> chops, int[] payees, int seat, long stake)
     {
         var count = 0;
         var cards = 0;
-        foreach (var chop in chops)
+        for (var i = 0; i < chops.Length; i++)
         {
-            if ((reason == SettlementReason.ChopPaid ? chop.ChoppedSeat : chop.ChopperSeat) == seat)
+            if (chops[i].PriceInCards > 0 && chops[i].ChoppedSeat != payees[i]
+                && (reason == SettlementReason.ChopPaid ? chops[i].ChoppedSeat : payees[i]) == seat)
             {
                 count++;
-                cards += chop.PriceInCards;
+                cards += chops[i].PriceInCards;
             }
         }
 
@@ -348,9 +387,11 @@ public static class Settlement
 
     // An outcome no round can end in is an error of the caller, never a debt. What every round guarantees, asked here:
     // the seats are each once, the ending has the seats it names, the seat that went out holds nothing and the others hold
-    // something, a declared round has no chop, and every chop is between two seats of the round, of a two or a pair of
-    // twos at its own price, of cards that left every hand and are chopped once.
-    private static void RequireOutcome(RoundOutcome outcome, SamLocPrices prices)
+    // something, a declared round has no chop, and every chop is between two seats of the round, of a play the rules price
+    // at its own price, of cards that left every hand and are chopped once. A chop that chopped a chop (Chop.ChopsAChop)
+    // chopped the play of the chop just before it: the seat chopped is the chopper before, and what it chopped is a chop of
+    // what was chopped before — who a chain pays rests on this.
+    private static void RequireOutcome(RoundOutcome outcome)
     {
         var seats = outcome.Hands.Select(h => h.Seat).ToArray();
         if (seats.Distinct().Count() != seats.Length || outcome.Chops.IsDefault)
@@ -384,16 +425,26 @@ public static class Settlement
         }
 
         var gone = CardSet.Empty;
-        foreach (var chop in outcome.Chops)
+        for (var index = 0; index < outcome.Chops.Length; index++)
         {
+            var chop = outcome.Chops[index];
             if (chop.ChopperSeat == chop.ChoppedSeat || !Has(chop.ChopperSeat) || !Has(chop.ChoppedSeat))
             {
                 throw new ArgumentException($"A chop is between two seats of the round, not seats {chop.ChopperSeat} and {chop.ChoppedSeat}.", nameof(outcome));
             }
 
-            if (chop.PriceInCards != prices.ChopPriceInCards(chop.Chopped))
+            if (outcome.Rules.ChopPriceInCards(chop.Chopped) is not { } price || chop.PriceInCards != price)
             {
-                throw new ArgumentException($"{chop.Chopped.Cards} chopped costs {prices.ChopPriceInCards(chop.Chopped)} cards, not {chop.PriceInCards}.", nameof(outcome));
+                throw new ArgumentException(
+                    $"{chop.Chopped.Cards} chopped costs {outcome.Rules.ChopPriceInCards(chop.Chopped)} cards (none: nothing chops it), not {chop.PriceInCards}.", nameof(outcome));
+            }
+
+            if (chop.ChopsAChop && (index == 0
+                || chop.ChoppedSeat != outcome.Chops[index - 1].ChopperSeat
+                || !outcome.Rules.IsChopOf(chop.Chopped, outcome.Chops[index - 1].Chopped)))
+            {
+                throw new ArgumentException(
+                    $"{chop.Chopped.Cards} of seat {chop.ChoppedSeat} is said to be a chop: it would be the play of the chop just before, and it is not.", nameof(outcome));
             }
 
             if (chop.Chopped.Cards.Overlaps(gone) || outcome.Hands.Any(h => h.Hand.Overlaps(chop.Chopped.Cards)))

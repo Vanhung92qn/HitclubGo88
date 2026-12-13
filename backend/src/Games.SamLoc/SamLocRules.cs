@@ -1,7 +1,24 @@
 using System.Collections.Immutable;
+using System.Numerics;
 using Platform.Core.Ledger;
 
 namespace Games.SamLoc;
+
+/// <summary>
+/// Who a chop of a chop pays: the seat chopped first owes its price to its own chopper, or to the last chopper of the chain
+/// (<see cref="Chop.ChopsAChop"/>), as the variant's rules say.
+/// </summary>
+public enum ChainedChopPayee
+{
+    /// <summary>Every chop is paid to the seat that made it, chain or not.</summary>
+    EachChopper = 1,
+
+    /// <summary>
+    /// "A không hoàn": a chain of chops is paid to its last chopper. Every seat chopped in it owes the price of its own play to
+    /// that seat, and a seat that chopped and was chopped back receives nothing for its own chop.
+    /// </summary>
+    LastChopper = 2,
+}
 
 /// <summary>
 /// The rules a round of Sâm is played under, where the variants differ: what the seats may play and what beats what — the
@@ -12,14 +29,23 @@ namespace Games.SamLoc;
 /// </summary>
 public abstract class SamLocRules
 {
-    private protected SamLocRules(SamLocPrices prices)
+    private protected SamLocRules(SamLocPrices prices, ChainedChopPayee chainedChops)
     {
         ArgumentNullException.ThrowIfNull(prices);
+        if (!Enum.IsDefined(chainedChops))
+        {
+            throw new ArgumentOutOfRangeException(nameof(chainedChops), chainedChops, "Every chop to its chopper, or a chain to its last chopper.");
+        }
+
         Prices = prices;
+        ChainedChops = chainedChops;
     }
 
     /// <summary>What the round costs, in cards, and the hold.</summary>
     public SamLocPrices Prices { get; }
+
+    /// <summary>Who a chain of chops pays (<see cref="Chop.ChopsAChop"/>).</summary>
+    public ChainedChopPayee ChainedChops { get; }
 
     /// <summary>The shape these cards make under the variant, or null when it plays no such shape (no card at all included).</summary>
     public abstract Combination? Classify(CardSet cards);
@@ -32,10 +58,50 @@ public abstract class SamLocRules
 
     /// <summary>
     /// Whether playing <paramref name="play"/> on <paramref name="onTable"/> is a chop: the seat that played
-    /// <paramref name="onTable"/> then owes the chopper <see cref="SamLocPrices.ChopPriceInCards"/> of it. Only a play that
+    /// <paramref name="onTable"/> then owes the chopper <see cref="ChopPriceInCards"/> of it. Only a play that
     /// <see cref="Beats"/> it, and never in a round where a seat declared Sâm (<see cref="Round"/>).
     /// </summary>
     public abstract bool IsChopOf(Combination play, Combination onTable);
+
+    /// <summary>
+    /// What the seat that played <paramref name="play"/> owes the seat that chops it, in cards: zero for a chop that costs
+    /// nothing; null for a play nothing chops under these rules.
+    /// </summary>
+    public abstract int? ChopPriceInCards(Combination play);
+
+    /// <summary>
+    /// Whether <paramref name="cards"/>, another seat's hand, hold a play that <see cref="Beats"/> <paramref name="onTable"/>.
+    /// A variant answers it faster than by asking of every part of the hand; what it answers is what that asking would
+    /// (<see cref="HasPlayOnBySubsets"/>).
+    /// </summary>
+    public virtual bool HasPlayOn(CardSet cards, Combination onTable) => HasPlayOnBySubsets(cards, onTable);
+
+    /// <summary>What <see cref="HasPlayOn"/> answers, by asking of every part of the hand: what a variant's faster answer is held to.</summary>
+    internal bool HasPlayOnBySubsets(CardSet cards, Combination onTable)
+    {
+        ArgumentNullException.ThrowIfNull(onTable);
+        if (cards.Count > Deal.HandSize)
+        {
+            throw new ArgumentException($"A hand is {Deal.HandSize} cards at most, not {cards.Count}.", nameof(cards));
+        }
+
+        Card[] held = [.. cards];
+        for (var mask = 1; mask < 1 << held.Length; mask++)
+        {
+            var part = CardSet.Empty;
+            for (var bits = (uint)mask; bits != 0; bits &= bits - 1)
+            {
+                part = part.Union(CardSet.Of(held[BitOperations.TrailingZeroCount(bits)]));
+            }
+
+            if (Classify(part) is { } play && Beats(play, onTable))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>What the server holds of each seat at the deal (<see cref="SamLocPrices.MaximumLoss"/>).</summary>
     public long MaximumLoss(long stake, int players) => Prices.MaximumLoss(stake, players);
@@ -53,6 +119,9 @@ public sealed record SamLocPrices
 {
     /// <param name="neverPlayedCards">A loser that never played ("Cóng"), in place of its cards left.</param>
     /// <param name="cardsPerHeldTwo">Each two a loser still holds, on top of its count ("Thối 2").</param>
+    /// <param name="cardsPerHeldTwoNeverPlayed">Each two a loser that never played holds, on top of <paramref name="neverPlayedCards"/>.</param>
+    /// <param name="cardsPerHeldFour">Each four of a kind a loser still holds, on top of its count; zero where a four held costs nothing.</param>
+    /// <param name="cardsPerHeldFourNeverPlayed">Each four of a kind a loser that never played holds, on top of <paramref name="neverPlayedCards"/>; zero where it costs nothing.</param>
     /// <param name="cardsPerChoppedTwo">Each two chopped, owed by the seat that played it to the chopper.</param>
     /// <param name="wentOutOnTwoCards">What the seat that went out on a two pays each other seat.</param>
     /// <param name="gatekeeperCards">What the gatekeeper pays for each loser ("Báo 1").</param>
@@ -62,6 +131,9 @@ public sealed record SamLocPrices
     public SamLocPrices(
         int neverPlayedCards,
         int cardsPerHeldTwo,
+        int cardsPerHeldTwoNeverPlayed,
+        int cardsPerHeldFour,
+        int cardsPerHeldFourNeverPlayed,
         int cardsPerChoppedTwo,
         int wentOutOnTwoCards,
         int gatekeeperCards,
@@ -71,6 +143,9 @@ public sealed record SamLocPrices
     {
         NeverPlayedCards = Positive(neverPlayedCards, nameof(neverPlayedCards));
         CardsPerHeldTwo = Positive(cardsPerHeldTwo, nameof(cardsPerHeldTwo));
+        CardsPerHeldTwoNeverPlayed = Positive(cardsPerHeldTwoNeverPlayed, nameof(cardsPerHeldTwoNeverPlayed));
+        CardsPerHeldFour = NotNegative(cardsPerHeldFour, nameof(cardsPerHeldFour));
+        CardsPerHeldFourNeverPlayed = NotNegative(cardsPerHeldFourNeverPlayed, nameof(cardsPerHeldFourNeverPlayed));
         CardsPerChoppedTwo = Positive(cardsPerChoppedTwo, nameof(cardsPerChoppedTwo));
         WentOutOnTwoCards = Positive(wentOutOnTwoCards, nameof(wentOutOnTwoCards));
         GatekeeperCards = Positive(gatekeeperCards, nameof(gatekeeperCards));
@@ -87,6 +162,12 @@ public sealed record SamLocPrices
     public int NeverPlayedCards { get; }
 
     public int CardsPerHeldTwo { get; }
+
+    public int CardsPerHeldTwoNeverPlayed { get; }
+
+    public int CardsPerHeldFour { get; }
+
+    public int CardsPerHeldFourNeverPlayed { get; }
 
     public int CardsPerChoppedTwo { get; }
 
@@ -121,16 +202,28 @@ public sealed record SamLocPrices
         return MaximumBillInCards(players) * stake;
     }
 
-    /// <summary>What the seat whose twos are chopped owes the chopper, in cards: <see cref="CardsPerChoppedTwo"/> for each two.</summary>
-    public int ChopPriceInCards(Combination chopped)
+    /// <summary>
+    /// What a loser's twos and fours of a kind cost on top of its count, or on top of <see cref="NeverPlayedCards"/> when it
+    /// <paramref name="neverPlayed"/>: <see cref="CardsPerHeldTwo"/> and <see cref="CardsPerHeldFour"/> for each, or their
+    /// never-played prices. Four twos win at the deal, so a hand of a round played holds no four of twos.
+    /// </summary>
+    public int HeldExtraInCards(CardSet hand, bool neverPlayed)
     {
-        ArgumentNullException.ThrowIfNull(chopped);
-        if (!chopped.IsSingleTwo && !chopped.IsPairOfTwos)
+        var perFour = neverPlayed ? CardsPerHeldFourNeverPlayed : CardsPerHeldFour;
+        return (hand.CountOfRank(Card.TwoRank) * (neverPlayed ? CardsPerHeldTwoNeverPlayed : CardsPerHeldTwo))
+            + (perFour == 0 ? 0 : FoursOfAKindIn(hand) * perFour);
+    }
+
+    /// <summary>How many fours of a kind <paramref name="hand"/> holds.</summary>
+    public static int FoursOfAKindIn(CardSet hand)
+    {
+        var fours = 0;
+        for (var rank = Card.LowestRank; rank <= Card.TwoRank; rank++)
         {
-            throw new ArgumentException($"Only a two or a pair of twos is chopped, not {chopped.Cards}.", nameof(chopped));
+            fours += hand.CountOfRank(rank) == Card.SuitCount ? 1 : 0;
         }
 
-        return chopped.Length * CardsPerChoppedTwo;
+        return fours;
     }
 
     internal static void RequirePlayers(int players)
@@ -154,4 +247,7 @@ public sealed record SamLocPrices
 
     private static int Positive(int cards, string name) =>
         cards > 0 ? cards : throw new ArgumentOutOfRangeException(name, cards, "A price is above zero.");
+
+    private static int NotNegative(int cards, string name) =>
+        cards >= 0 ? cards : throw new ArgumentOutOfRangeException(name, cards, "A price is zero or above.");
 }

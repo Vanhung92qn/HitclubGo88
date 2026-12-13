@@ -43,14 +43,17 @@ public sealed class SuperExpertBrain
     /// <summary>The positions a decision weighs where only bots sit — a round staged for a person nobody is watching yet.</summary>
     public const int AloneNodes = 2_000;
 
+    private readonly SamLocRules _rules;
     private readonly int _nodes;
     private readonly int _aloneNodes;
 
-    public SuperExpertBrain(int nodes = DefaultNodes, int aloneNodes = AloneNodes)
+    /// <param name="rules">The rules of the rounds it plays: what it proposes, searches and pays by.</param>
+    public SuperExpertBrain(SamLocRules rules, int nodes = DefaultNodes, int aloneNodes = AloneNodes)
     {
+        ArgumentNullException.ThrowIfNull(rules);
         ArgumentOutOfRangeException.ThrowIfLessThan(nodes, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(aloneNodes, 1);
-        (_nodes, _aloneNodes) = (nodes, aloneNodes);
+        (_rules, _nodes, _aloneNodes) = (rules, nodes, aloneNodes);
     }
 
     /// <summary>
@@ -71,24 +74,24 @@ public sealed class SuperExpertBrain
             sight.Seats.Where((_, at) => at != sight.Me).Select(seat => seat.Hand.Count).ToImmutableArray(),
             sight.OnTableBy is { } by ? sight.Seats[by].Hand.Count : null,
             next.Hand.Count == 1 && !next.HasPassed);
-        var proposals = HumanPlay.Propose(sight.Seats[sight.Me].Hand, sight.OnTable, table, style, random);
+        var proposals = HumanPlay.Propose(sight.Seats[sight.Me].Hand, sight.OnTable, table, style, random, _rules);
 
         // Nothing to choose between; or only bots here, with nobody's money to take and nothing to keep from anybody.
-        return proposals.Length == 1 || !sight.Seats.Any(seat => seat.IsPerson) ? proposals[0] : new SightSearch(sight, intent).Chosen(proposals, _nodes);
+        return proposals.Length == 1 || !sight.Seats.Any(seat => seat.IsPerson) ? proposals[0] : new SightSearch(sight, intent, _rules).Chosen(proposals, _nodes);
     }
 
     /// <summary>The best move the search finds for the seat to act, with no thought for how it looks: the strength <see cref="Decide"/> is measured against.</summary>
     public Move Best(TableSight sight, RoundIntent intent)
     {
         ArgumentNullException.ThrowIfNull(sight);
-        return new SightSearch(sight, intent).Best(Budget(sight));
+        return new SightSearch(sight, intent, _rules).Best(Budget(sight));
     }
 
     /// <summary>Whether <see cref="TableSight.Me"/> declares Sâm, asked once after the deal: only when nothing the others hold can stop it.</summary>
     public bool Declares(TableSight sight, RoundIntent intent)
     {
         ArgumentNullException.ThrowIfNull(sight);
-        return intent == RoundIntent.Win && new SightSearch(sight with { Declarer = sight.Me }, RoundIntent.Win).DeclarationHolds(Budget(sight));
+        return intent == RoundIntent.Win && new SightSearch(sight with { Declarer = sight.Me }, RoundIntent.Win, _rules).DeclarationHolds(Budget(sight));
     }
 
     private int Budget(TableSight sight) => sight.Seats.Any(seat => seat.IsPerson) ? _nodes : _aloneNodes;

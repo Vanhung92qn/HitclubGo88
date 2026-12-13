@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using Games.SamLoc.FoursOnly;
 
 namespace Games.SamLoc;
 
@@ -102,16 +101,17 @@ public static class HumanPlay
 
     private const int KingOrder = Card.AceRank - Card.LowestRank - 1;
 
-    /// <summary>The moves a person holding <paramref name="hand"/> would think of, the most natural first: at least one.</summary>
-    public static ImmutableArray<Move> Propose(CardSet hand, Combination? onTable, OpenTable table, PlayStyle style, IShuffleSource random)
+    /// <summary>The moves a person holding <paramref name="hand"/> would think of under <paramref name="rules"/>, the most natural first: at least one.</summary>
+    public static ImmutableArray<Move> Propose(CardSet hand, Combination? onTable, OpenTable table, PlayStyle style, IShuffleSource random, SamLocRules rules)
     {
         ArgumentNullException.ThrowIfNull(random);
+        ArgumentNullException.ThrowIfNull(rules);
         if (hand.IsEmpty)
         {
             throw new ArgumentException("A seat with no card left has no move to make.", nameof(hand));
         }
 
-        var analysis = new HandAnalysis(hand);
+        var analysis = new HandAnalysis(hand, rules);
         var legal = analysis.Legal(onTable).ToList();
 
         // Going out wins the round — on a two it pays for it, and that is weighed as any other play.
@@ -229,7 +229,7 @@ public static class HumanPlay
         var count = read.Hand.Count;
         var worth = CatchWorth - (read.Broken(play) * CatchPerBrokenTurn) - (top * CatchPerTopRank)
             - ((play.Cards.HighestRank - onTable.Cards.HighestRank) * CatchPerRankOver);
-        if (FoursOnlyRules.Rules.IsChopOf(play, onTable))
+        if (read.Analysis.Rules.IsChopOf(play, onTable))
         {
             // The chopped seat pays ten cards for each two.
             worth += ChopWorth;

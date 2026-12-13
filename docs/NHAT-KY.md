@@ -3,6 +3,69 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Sâm bước 2b: luật của bản chảy tới não bot, tìm kiếm và quyết toán; Sunwin không đổi một nước (nhánh `portal/rules-a`)
+
+- **Việc:** bước 2b của plan Sâm bước 2 (lead cổng duyệt thứ tự 2a → 2b → 2c → 2d). Chỉ mở đường nối, chưa có bản luật mới. Hai
+  golden giữ nguyên băm: luật `fours-only-golden.txt` `3e52b0fa…`, bot `fours-only-bot-golden.txt` `debad679…`.
+- **Tệp chính:**
+  - `Games.SamLoc/SamLocRules.cs`:
+    - thêm `ChainedChopPayee` (`EachChopper`, `LastChopper`);
+    - `ChopPriceInCards` chuyển từ bảng giá sang luật: null là không gì chặt được, 0 là chặt không mất tiền;
+    - thêm `HasPlayOn` (ảo; mặc định hỏi mọi tập con, `HasPlayOnBySubsets`).
+  - `SamLocPrices` thêm `CardsPerHeldTwoNeverPlayed`, `CardsPerHeldFour`, `CardsPerHeldFourNeverPlayed`, `HeldExtraInCards`,
+    `FoursOfAKindIn`.
+  - `FoursOnly/FoursOnlyRules.cs`: thối tứ quý giá 0; thối 2 khi cóng 10 như thường; `EachChopper`. `HasPlayOn` nhanh chuyển từ
+    `SamOdds` sang đây.
+  - Não bot (`NoviceBrain`, `BaselineBrain`, `ExpertBrain`, `SuperExpertBrain`, `HumanPlay`, `HandAnalysis`, `SamOdds`): nhận
+    `SamLocRules` qua hàm dựng, không còn gọi thẳng `FoursOnlyRules`.
+  - `SightSearch.cs`:
+    - nhận luật qua hàm dựng;
+    - `ShapeTable` hỏi luật một lần cho mỗi cặp hình dạng (loại, độ dài, giá trị thấp) mà tìm kiếm gặp, và chỉ hỏi khi gặp;
+    - số `table` giữ nguyên từng bit, nên khoá bảng chuyển vị không đổi;
+    - hoá đơn cuối ván (`Bill`, `HeldExtra`) đọc bảng giá.
+  - `Round.cs`: `Chop.ChopsAChop`, `SamLocRoundState.OnTableIsAChop`; giá chặt lấy từ luật.
+  - `Settlement.cs`:
+    - dòng `HeldTwo` tính theo giá cóng hoặc không cóng;
+    - lý do mới `SettlementReason.HeldFour = 12`, chỉ ra dòng khi giá > 0;
+    - người nhận tiền chặt theo `ChainedChops`, cùng khuôn `TienLenSettlement.PayeesOf`;
+    - chặt giá 0 không ra dòng;
+    - `RequireOutcome` kiểm giá theo luật (null ⇒ từ chối) và kiểm `ChopsAChop`: ghế bị chặt là người chặt lần trước, và bài bị
+      chặt là một lần chặt bài của lần trước.
+  - Host: `SamLocBotGame` dựng mọi não bằng `FoursOnlyRules.Rules`. `SamLocBotPlayer` nhận luật và đọc bài trên bàn bằng
+    `rules.Classify`.
+- **Nghiệp vụ:**
+  - Sunwin không đổi: hai golden chứng minh từng quyết định của bot và từng ván luật.
+  - Đường cho bản `PairStraights` (2c) đã mở nhưng chưa bản nào dùng. Nhánh `LastChopper`, `HeldFour` và chặt giá 0 chỉ được kiểm ở
+    2c, cùng bản luật dùng chúng.
+  - Quyết định khác Tiến Lên: một khoản nợ chính mình không ra dòng. Trường hợp: ghế chặt lại người vừa chặt mình và kết chuỗi
+    `LastChopper`. Ở Tiến Lên hai dòng đó tự triệt tiêu. Ở Sâm, mức giữ đếm `OwedInCards`, nên khoản nợ chính mình sẽ làm phồng mức
+    giữ.
+- **Chốt và test mới:**
+  - `SamLocShapeTests`:
+    - mọi bộ cùng hình dạng được luật trả lời giống nhau; FoursOnly có đúng 132 hình dạng;
+    - `HasPlayOn` nhanh trả lời giống hỏi mọi tập con, trên 3.000 tay ngẫu nhiên.
+  - `SettlementTests`: chặt một bộ luật không định giá bị từ chối; `ChopsAChop` ở lần chặt đầu tiên bị từ chối.
+- **Đột biến** (đều đỏ; khôi phục bằng ghi tệp mới rồi build `--no-incremental`):
+  - M1: `Settlement` coi bộ không giá là chặt 0 đồng ⇒ đỏ `SettlementTests.cs:150`.
+  - M2: bỏ kiểm `ChopsAChop` ⇒ đỏ `SettlementTests.cs:152`.
+  - M3: giá chặt đọc chất (heo cơ +1) ⇒ đỏ `SamLocShapeTests.cs:39`.
+  - M4: `HasRankAbove` nhận cả cùng hạng. Lần đầu bản đột biến SỐNG, vì tay ngẫu nhiên hầu như không giữ hai chất còn lại của đôi
+    trên bàn. Sửa bộ sinh tay: một phần ba số tay giữ các chất khác của chính hạng trên bàn; thêm ca cố định `5d 5h 9s` trên
+    `5s 5c`. Sau sửa ⇒ đỏ `SamLocShapeTests.cs:72`.
+- **Kiểm:**
+  - `Games.SamLoc.Tests` 216/216.
+  - GameHost không cần PG (`SamLocBotPlayerTests`, `SamLocChopAmountCorpusTests`, `SamLocFramesTests`, `SamLocGameTests`) 45/45.
+  - `Platform.Architecture.Tests` 90/90.
+  - Build cả `Platform.slnx`: 0 lỗi, 0 cảnh báo.
+  - Bài cần PostgreSQL (bàn bot, `SamLocOnPostgresTests`) do lead chạy.
+- **Cạm bẫy và đánh đổi:**
+  - `SightSearch` từ chối luật `LastChopper` (`NotSupportedException`). Giá trị một lần chặt trong tìm kiếm vẫn là giá bàn trả cho
+    người chặt. 2c định giá chuỗi rồi gỡ chốt này.
+  - `ExpertBrain` dựng `SamLocRoundState` từ góc nhìn, với `onTableIsAChop` mặc định false. Đúng cho Sunwin (không có chặt chồng);
+    2c phải truyền cờ này khi luật có chuỗi.
+  - `CombinationKind` 7/8 (đôi thông) dời sang 2c, nơi dùng tới. Số cũ giữ nguyên (điều kiện 4 của lead).
+  - Lệch plan: host (`SamLocBotGame`, `SamLocBotPlayer`) bị chạm để truyền luật; hành vi không đổi.
+
 ## 2026-12-13 — So luật nhóm A: chủ trả lời A17, A19; đọc lại Sicbo 12 và Blackjack 10 theo lời chủ (nhánh `portal/rules-a`)
 
 - **Việc:** chủ trả lời trực tiếp agent làn. Ghi vào `docs/cong/SO-LUAT-NHOM-A.md` §1, §7, §8, §9, §20, §21, §22, §27. Chỉ đổi tài

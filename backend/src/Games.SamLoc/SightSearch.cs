@@ -1,6 +1,5 @@
 using System.Buffers;
 using System.Numerics;
-using Games.SamLoc.FoursOnly;
 
 namespace Games.SamLoc;
 
@@ -11,8 +10,10 @@ namespace Games.SamLoc;
 /// <see cref="BaselineBrain"/> and paid in cards. A seat's cards are bits of a 10-bit mask, so a position costs no allocation.
 /// </summary>
 /// <remarks>
-/// <para>Everything here restates the rules for speed: what beats what, who acts next, whose fault a "Báo 1" is, what each end
-/// of a round costs whom. SightSearchTests holds each of them to <see cref="Round"/> and <see cref="Settlement"/> on random rounds.</para>
+/// <para>Everything here restates the round for speed: who acts next, whose fault a "Báo 1" is, what each end of a round costs
+/// whom. What beats, leads and chops what is the variant's own answer (<see cref="SamLocRules"/>), asked once for each pair of
+/// shapes a search meets: a shape — kind, length, low value — is all the rules read of a play (SamLocShapeTests). SightSearchTests
+/// holds the rest to <see cref="Round"/> and <see cref="Settlement"/> on random rounds.</para>
 /// <para>Told to give the round (<see cref="RoundIntent.Give"/>), the bots still search, but a person's replies are not searched:
 /// a person is expected to play as a player does (the fast baseline), and the bots look for what lets that person win, then
 /// for what leaves them the smallest bills. The bots' own moves stay real ones: a bot that can go out does.</para>
@@ -64,7 +65,11 @@ internal sealed class SightSearch
     private const int KindBits = 7;
     private const int LengthBits = 15;
     private const int LowBits = 15;
+    private const int ShapeMask = (1 << PriceShift) - 1;
 
+    private readonly SamLocRules _rules;
+    private readonly SamLocPrices _prices;
+    private readonly ShapeTable _shapes;
     private readonly SeatTables[] _seats;
     private readonly int[] _hands;
     private readonly bool[] _side;
@@ -84,9 +89,16 @@ internal sealed class SightSearch
     private bool _looked;
     private int _bestValue;
 
-    public SightSearch(TableSight sight, RoundIntent intent)
+    public SightSearch(TableSight sight, RoundIntent intent, SamLocRules rules)
     {
         ArgumentNullException.ThrowIfNull(sight);
+        ArgumentNullException.ThrowIfNull(rules);
+        if (rules.ChainedChops != ChainedChopPayee.EachChopper)
+        {
+            // A chop's worth here is the table's own price, paid to its chopper: a chain paid to its last chopper is not weighed yet.
+            throw new NotSupportedException($"The search prices every chop to its chopper, not as {rules.ChainedChops}.");
+        }
+
         var count = sight.Seats.Length;
         if (count is < Deal.MinimumPlayers or > Deal.MaximumPlayers || (uint)sight.Me >= (uint)count)
         {
@@ -98,6 +110,9 @@ internal sealed class SightSearch
             throw new ArgumentException("A play on the table has a seat that played it.", nameof(sight));
         }
 
+        _rules = rules;
+        _prices = rules.Prices;
+        _shapes = new ShapeTable(rules);
         _seats = new SeatTables[count];
         _hands = new int[count];
         _side = new bool[count];
@@ -109,7 +124,7 @@ internal sealed class SightSearch
         for (var at = 0; at < count; at++)
         {
             var seat = sight.Seats[at];
-            _seats[at] = new SeatTables(seat.Hand);
+            _seats[at] = new SeatTables(seat.Hand, this);
             _hands[at] = (1 << seat.Hand.Count) - 1;
 
             // The bots play as one side where a person sits: the money between them stays the house's.
@@ -119,6 +134,12 @@ internal sealed class SightSearch
 
         _rootLeader = sight.OnTableBy ?? NoSeat;
         _rootTable = sight.OnTable is { } onTable ? TableOf(onTable) : NoTable;
+        if (sight.OnTable is { } play)
+        {
+            _shapes.Add(play, _rootTable);
+        }
+
+        _shapes.Seal();
     }
 
     /// <summary>The move of the seat to act, weighing about <paramref name="budget"/> positions.</summary>
@@ -214,10 +235,10 @@ internal sealed class SightSearch
     internal int EndValue(RoundEnding ending, int finisher, int gatekeeper) => ending switch
     {
         RoundEnding.WentOut => WentOutBills(finisher),
-        RoundEnding.WentOutOnTwo => OnEachOther(finisher, FoursOnlyRules.WentOutOnTwoCards, finisherPays: true),
-        RoundEnding.GatekeeperPays => Pays(gatekeeper, finisher, FoursOnlyRules.GatekeeperCards * (_hands.Length - 1)),
-        RoundEnding.SamWon => OnEachOther(finisher, FoursOnlyRules.SamCards, finisherPays: false),
-        RoundEnding.SamBlocked => Pays(_declarer, finisher, FoursOnlyRules.SamCards * (_hands.Length - 1)),
+        RoundEnding.WentOutOnTwo => OnEachOther(finisher, _prices.WentOutOnTwoCards, finisherPays: true),
+        RoundEnding.GatekeeperPays => Pays(gatekeeper, finisher, _prices.GatekeeperCards * (_hands.Length - 1)),
+        RoundEnding.SamWon => OnEachOther(finisher, _prices.SamCards, finisherPays: false),
+        RoundEnding.SamBlocked => Pays(_declarer, finisher, _prices.SamCards * (_hands.Length - 1)),
         _ => throw new ArgumentOutOfRangeException(nameof(ending), ending, "Not an end of a round played."),
     };
 
@@ -493,7 +514,7 @@ internal sealed class SightSearch
         ref readonly var played = ref _seats[turn].Moves[move];
         if (_declarer != NoSeat && _declarer != turn)
         {
-            return Ended(Pays(_declarer, turn, FoursOnlyRules.SamCards * (_hands.Length - 1)), winner: turn);
+            return Ended(Pays(_declarer, turn, _prices.SamCards * (_hands.Length - 1)), winner: turn);
         }
 
         var chop = IsChop(played, table) ? ChopValue(turn, leader, table) : 0;
@@ -622,7 +643,7 @@ internal sealed class SightSearch
             ref readonly var played = ref _seats[turn].Moves[move];
             if (_declarer != NoSeat && _declarer != turn)
             {
-                total += Ended(Pays(_declarer, turn, FoursOnlyRules.SamCards * (_hands.Length - 1)), winner: turn);
+                total += Ended(Pays(_declarer, turn, _prices.SamCards * (_hands.Length - 1)), winner: turn);
                 break;
             }
 
@@ -672,7 +693,7 @@ internal sealed class SightSearch
         var after = (turn + 1) % _hands.Length;
         var guarded = BitOperations.PopCount((uint)_hands[after]) == 1 && (passed & (1 << after)) == 0;
         var twos = BitOperations.PopCount((uint)(hand & tables.TwoMask));
-        var outOnTwo = FoursOnlyRules.WentOutOnTwoCards * (_hands.Length - 1) < held + (FoursOnlyRules.CardsPerHeldTwo * twos);
+        var outOnTwo = _prices.WentOutOnTwoCards * (_hands.Length - 1) < held + tables.HeldExtra(hand, neverPlayed: false);
         var declared = _declarer != NoSeat;
 
         int any = NoMove, wanted = NoMove, chop = NoMove, strongest = NoMove, cheapest = NoMove, many = NoMove, twoPlay = NoMove, single = NoMove, cheapestLegal = NoMove, highest = NoMove;
@@ -902,8 +923,7 @@ internal sealed class SightSearch
         throw new InvalidOperationException("No seat is left to answer: the trick should have been reset.");
     }
 
-    private bool IsChop(in PlayMove move, int table) =>
-        table != NoTable && _declarer == NoSeat && (table >> PriceShift) > 0 && move.Kind is CombinationKind.FourOfAKind or CombinationKind.TwoFoursOfAKind && Beats(move, table);
+    private bool IsChop(in PlayMove move, int table) => table != NoTable && _declarer == NoSeat && _shapes.Chops(move.Shape, table);
 
     private int ChopValue(int chopper, int chopped, int table) => Pays(chopped, chopper, table >> PriceShift);
 
@@ -955,24 +975,24 @@ internal sealed class SightSearch
     {
         if (_declarer == finisher)
         {
-            return Ended(OnEachOther(finisher, FoursOnlyRules.SamCards, finisherPays: false), finisher);
+            return Ended(OnEachOther(finisher, _prices.SamCards, finisherPays: false), finisher);
         }
 
         if (onTwo)
         {
-            var paid = OnEachOther(finisher, FoursOnlyRules.WentOutOnTwoCards, finisherPays: true);
+            var paid = OnEachOther(finisher, _prices.WentOutOnTwoCards, finisherPays: true);
             return _give && !_side[finisher] ? paid - GiveWorth : paid;
         }
 
         if (fault != NoSeat && (fault + 1) % _hands.Length == finisher)
         {
-            return Ended(Pays(fault, finisher, FoursOnlyRules.GatekeeperCards * (_hands.Length - 1)), finisher);
+            return Ended(Pays(fault, finisher, _prices.GatekeeperCards * (_hands.Length - 1)), finisher);
         }
 
         return Ended(WentOutBills(finisher), finisher);
     }
 
-    private static bool Legal(in PlayMove move, int table) => table == NoTable ? move.Kind != CombinationKind.TwoFoursOfAKind : Beats(move, table);
+    private bool Legal(in PlayMove move, int table) => table == NoTable ? _shapes.Leads(move.Shape) : Beats(move, table);
 
     private ulong KeyOf(int turn, int table, int leader, int passed, int fault)
     {
@@ -986,22 +1006,10 @@ internal sealed class SightSearch
         return (hands * 0x9E3779B97F4A7C15UL) ^ (rest * 0xC2B2AE3D27D4EB4FUL) ^ (hands >> 29);
     }
 
-    private static bool Beats(in PlayMove move, int table)
-    {
-        var kind = (CombinationKind)(table & KindBits);
-        var low = (table >> LowShift) & LowBits;
-        var twoOnTable = low == Card.TwoRank && kind is CombinationKind.SingleCard or CombinationKind.Pair;
-        if (twoOnTable)
-        {
-            return (move.Kind == CombinationKind.FourOfAKind && kind == CombinationKind.SingleCard)
-                || (move.Kind == CombinationKind.TwoFoursOfAKind && kind == CombinationKind.Pair);
-        }
+    private bool Beats(in PlayMove move, int table) => _shapes.Beats(move.Shape, table);
 
-        return move.Kind == kind && move.Length == ((table >> LengthShift) & LengthBits) && move.Kind != CombinationKind.TwoFoursOfAKind && move.Low > low;
-    }
-
-    private static int TableOf(Combination play) =>
-        TableOf(play.Kind, play.Length, play.LowValue, play.IsSingleTwo || play.IsPairOfTwos ? FoursOnlyRules.Rules.Prices.ChopPriceInCards(play) : 0);
+    // A play as a position's table holds it: its shape, and what chopping it costs (nothing where nothing chops it).
+    private int TableOf(Combination play) => TableOf(play.Kind, play.Length, play.LowValue, _rules.ChopPriceInCards(play) ?? 0);
 
     private static int TableOf(CombinationKind kind, int length, int low, int price) =>
         (int)kind | (length << LengthShift) | (low << LowShift) | (price << PriceShift);
@@ -1025,23 +1033,35 @@ internal sealed class SightSearch
     /// <summary>A play of a seat's hand, ready for a position.</summary>
     /// <param name="Same">Its number among the hand's plays that are one to the rules: suits never count here, so plays of one <paramref name="Same"/> come together and the first at hand stands for all.</param>
     /// <param name="Table">The play as a position's table holds it.</param>
-    private readonly record struct PlayMove(int Mask, CombinationKind Kind, byte Length, byte Low, bool Two, short Same, int Table);
+    /// <param name="Shape">Its shape's number in the search's <see cref="ShapeTable"/>.</param>
+    private readonly record struct PlayMove(int Mask, CombinationKind Kind, byte Length, byte Low, bool Two, short Same, int Table, short Shape);
 
     /// <summary>What a search knows of one seat's hand: its plays, the turns each part of it needs, and what each part costs held at the end.</summary>
     private sealed class SeatTables
     {
         private readonly Card[] _cards;
+        private readonly SamLocPrices _prices;
+        private readonly int[] _fours;
 
-        public SeatTables(CardSet hand)
+        public SeatTables(CardSet hand, SightSearch search)
         {
             _cards = [.. hand];
+            _prices = search._prices;
+            var fours = new List<int>();
             for (var i = 0; i < _cards.Length; i++)
             {
                 TwoMask |= _cards[i].IsTwo ? 1 << i : 0;
+
+                // The cards come weakest first: a four of a kind is four in a row of one rank.
+                if (i >= Card.SuitCount - 1 && _cards[i - Card.SuitCount + 1].Rank == _cards[i].Rank)
+                {
+                    fours.Add(((1 << Card.SuitCount) - 1) << (i - Card.SuitCount + 1));
+                }
             }
 
-            Moves = MovesOf(_cards);
-            Turns = TurnsOf(_cards.Length, Moves);
+            _fours = [.. fours];
+            Moves = MovesOf(_cards, search);
+            Turns = TurnsOf(_cards.Length, Moves, search._shapes);
         }
 
         public PlayMove[] Moves { get; }
@@ -1068,12 +1088,28 @@ internal sealed class SightSearch
         /// <summary>What a seat holding <paramref name="mask"/> pays the seat that went out, in cards (<see cref="Settlement"/>'s lines added up).</summary>
         public int Bill(int mask)
         {
-            var count = BitOperations.PopCount((uint)mask);
-            return (count == Deal.HandSize ? FoursOnlyRules.NeverPlayedCards : count) + (BitOperations.PopCount((uint)(mask & TwoMask)) * FoursOnlyRules.CardsPerHeldTwo);
+            var neverPlayed = BitOperations.PopCount((uint)mask) == Deal.HandSize;
+            return (neverPlayed ? _prices.NeverPlayedCards : BitOperations.PopCount((uint)mask)) + HeldExtra(mask, neverPlayed);
         }
 
-        // Two fours of a kind are no step of the count: they never lead (HandAnalysis).
-        private static sbyte[] TurnsOf(int cards, PlayMove[] moves)
+        /// <summary>What the twos and fours of a kind of <paramref name="mask"/> cost held at the end (<see cref="SamLocPrices.HeldExtraInCards"/>).</summary>
+        public int HeldExtra(int mask, bool neverPlayed)
+        {
+            var extra = BitOperations.PopCount((uint)(mask & TwoMask)) * (neverPlayed ? _prices.CardsPerHeldTwoNeverPlayed : _prices.CardsPerHeldTwo);
+            var perFour = neverPlayed ? _prices.CardsPerHeldFourNeverPlayed : _prices.CardsPerHeldFour;
+            if (perFour != 0)
+            {
+                foreach (var four in _fours)
+                {
+                    extra += (mask & four) == four ? perFour : 0;
+                }
+            }
+
+            return extra;
+        }
+
+        // A play that may not lead is no step of the count (HandAnalysis): two fours of a kind, where the variant says so.
+        private static sbyte[] TurnsOf(int cards, PlayMove[] moves, ShapeTable shapes)
         {
             var byWeakest = new List<int>[cards];
             for (var i = 0; i < cards; i++)
@@ -1083,7 +1119,7 @@ internal sealed class SightSearch
 
             foreach (var move in moves)
             {
-                if (move.Kind != CombinationKind.TwoFoursOfAKind)
+                if (shapes.Leads(move.Shape))
                 {
                     byWeakest[BitOperations.TrailingZeroCount(move.Mask)].Add(move.Mask);
                 }
@@ -1108,16 +1144,17 @@ internal sealed class SightSearch
         }
 
         // Every play of the hand there is, by kind, length and low value: ten cards are 1,024 subsets, asked of the rules once.
-        private static PlayMove[] MovesOf(Card[] cards)
+        private static PlayMove[] MovesOf(Card[] cards, SightSearch search)
         {
             var plays = new List<PlayMove>();
             var sets = new CardSet[1 << cards.Length];
             for (var mask = 1; mask < sets.Length; mask++)
             {
                 sets[mask] = sets[mask & (mask - 1)].Union(CardSet.Of(cards[BitOperations.TrailingZeroCount(mask)]));
-                if (FoursOnlyRules.Rules.Classify(sets[mask]) is { } play)
+                if (search._rules.Classify(sets[mask]) is { } play)
                 {
-                    plays.Add(new PlayMove(mask, play.Kind, (byte)play.Length, (byte)play.LowValue, sets[mask].CountOfRank(Card.TwoRank) > 0, 0, TableOf(play)));
+                    var table = search.TableOf(play);
+                    plays.Add(new PlayMove(mask, play.Kind, (byte)play.Length, (byte)play.LowValue, sets[mask].CountOfRank(Card.TwoRank) > 0, 0, table, search._shapes.Add(play, table)));
                 }
             }
 
@@ -1134,6 +1171,81 @@ internal sealed class SightSearch
             }
 
             return [.. plays];
+        }
+    }
+
+    /// <summary>
+    /// The variant's answers for the shapes of one search: what leads, what beats and what chops what. A shape is a play's kind,
+    /// length and low value — the table int below its price —, and the rules read no more of a play (SamLocShapeTests), so one
+    /// play of each shape stands for all of it and each pair is asked of the rules once, when the search first meets it.
+    /// </summary>
+    private sealed class ShapeTable
+    {
+        private const byte Unknown = 0;
+        private const byte No = 1;
+        private const byte Yes = 2;
+
+        private readonly SamLocRules _rules;
+        private readonly short[] _index = new short[ShapeMask + 1];
+        private readonly List<Combination> _plays = [];
+        private readonly List<bool> _leads = [];
+        private byte[] _beats = [];
+        private byte[] _chops = [];
+
+        public ShapeTable(SamLocRules rules)
+        {
+            _rules = rules;
+            Array.Fill(_index, (short)-1);
+        }
+
+        /// <summary>The number of the shape of <paramref name="play"/>, held as <paramref name="table"/>: a new one until <see cref="Seal"/>.</summary>
+        public short Add(Combination play, int table)
+        {
+            ref var known = ref _index[table & ShapeMask];
+            if (known < 0)
+            {
+                if (_beats.Length > 0)
+                {
+                    throw new InvalidOperationException("The search's shapes are all known before it searches.");
+                }
+
+                known = (short)_plays.Count;
+                _plays.Add(play);
+                _leads.Add(_rules.CanLead(play));
+            }
+
+            return known;
+        }
+
+        /// <summary>Every shape of the search is known: the answers between them may be asked.</summary>
+        public void Seal()
+        {
+            _beats = new byte[Math.Max(1, _plays.Count * _plays.Count)];
+            _chops = new byte[_beats.Length];
+        }
+
+        public bool Leads(short shape) => _leads[shape];
+
+        public bool Beats(short shape, int table) => Ask(_beats, shape, table, chop: false);
+
+        public bool Chops(short shape, int table) => Ask(_chops, shape, table, chop: true);
+
+        private bool Ask(byte[] answers, short shape, int table, bool chop)
+        {
+            var onTable = _index[table & ShapeMask];
+            if (onTable < 0)
+            {
+                throw new InvalidOperationException($"The table {table} is no shape of this search.");
+            }
+
+            ref var answer = ref answers[(shape * _plays.Count) + onTable];
+            if (answer == Unknown)
+            {
+                var play = _plays[shape];
+                answer = (chop ? _rules.IsChopOf(play, _plays[onTable]) : _rules.Beats(play, _plays[onTable])) ? Yes : No;
+            }
+
+            return answer == Yes;
         }
     }
 }

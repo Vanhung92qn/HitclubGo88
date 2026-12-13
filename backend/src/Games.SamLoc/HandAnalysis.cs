@@ -1,14 +1,13 @@
 using System.Collections.Immutable;
 using System.Numerics;
-using Games.SamLoc.FoursOnly;
 
 namespace Games.SamLoc;
 
 /// <summary>
-/// Everything a hand can play, and how few plays empty it — the measure a strong player reads a hand by
-/// (docs/THIET-KE-BOT-GAME-BAI.md §5.2), as Tiến Lên's bots read theirs. Every subset of the hand is classified once — a
-/// hand is ten cards, 1,024 subsets — and the fewest plays of every subset is solved once, on first asking. Two fours of a
-/// kind are no step of that count: they never lead (owner, answer S12), so they empty nothing — each four leads alone.
+/// Everything a hand can play under the round's rules, and how few plays empty it — the measure a strong player reads a hand
+/// by (docs/THIET-KE-BOT-GAME-BAI.md §5.2), as Tiến Lên's bots read theirs. Every subset of the hand is classified once — a
+/// hand is ten cards, 1,024 subsets — and the fewest plays of every subset is solved once, on first asking. A play that may
+/// not lead is no step of that count (Sunwin's two fours of a kind, owner answer S12): it empties nothing.
 /// </summary>
 public sealed class HandAnalysis
 {
@@ -23,14 +22,16 @@ public sealed class HandAnalysis
     // The fewest plays that empty each subset, by mask; solved on first asking.
     private int[]? _turns;
 
-    public HandAnalysis(CardSet hand)
+    public HandAnalysis(CardSet hand, SamLocRules rules)
     {
+        ArgumentNullException.ThrowIfNull(rules);
         if (hand.Count > Deal.HandSize)
         {
             throw new ArgumentException($"A hand is {Deal.HandSize} cards at most, not {hand.Count}.", nameof(hand));
         }
 
         Hand = hand;
+        Rules = rules;
         _cards = [.. hand];
         _byWeakest = new List<int>[_cards.Length];
         for (var i = 0; i < _cards.Length; i++)
@@ -46,13 +47,13 @@ public sealed class HandAnalysis
         {
             var weakest = BitOperations.TrailingZeroCount(mask);
             sets[mask] = sets[mask & (mask - 1)].Union(CardSet.Of(_cards[weakest]));
-            if (FoursOnlyRules.Rules.Classify(sets[mask]) is not { } combination)
+            if (rules.Classify(sets[mask]) is not { } combination)
             {
                 continue;
             }
 
             combinations.Add(combination);
-            if (FoursOnlyRules.Rules.CanLead(combination))
+            if (rules.CanLead(combination))
             {
                 _leads[mask] = combination;
                 _byWeakest[weakest].Add(mask);
@@ -64,7 +65,10 @@ public sealed class HandAnalysis
 
     public CardSet Hand { get; }
 
-    /// <summary>Every combination the hand can play, each set of cards once — two fours of a kind included.</summary>
+    /// <summary>The rules the hand is read by.</summary>
+    public SamLocRules Rules { get; }
+
+    /// <summary>Every combination the hand can play, each set of cards once — those that may not lead included.</summary>
     public ImmutableArray<Combination> Combinations { get; }
 
     /// <summary>The fewest plays that empty the whole hand.</summary>
@@ -72,7 +76,7 @@ public sealed class HandAnalysis
 
     /// <summary>The plays that may go on <paramref name="onTable"/>: when the seat leads, everything that may lead.</summary>
     public IEnumerable<Combination> Legal(Combination? onTable) =>
-        onTable is null ? Combinations.Where(FoursOnlyRules.Rules.CanLead) : Combinations.Where(play => FoursOnlyRules.Rules.Beats(play, onTable));
+        onTable is null ? Combinations.Where(Rules.CanLead) : Combinations.Where(play => Rules.Beats(play, onTable));
 
     /// <summary>The fewest plays that empty what is left of the hand after <paramref name="play"/>, which must be cards of the hand.</summary>
     public int TurnsAfter(CardSet play)

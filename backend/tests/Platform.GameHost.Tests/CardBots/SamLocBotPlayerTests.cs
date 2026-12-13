@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text.Json.Nodes;
 using Games.SamLoc;
+using Games.SamLoc.FoursOnly;
 using Platform.GameHost.CardBots;
 using Platform.GameHost.Games.SamLoc;
 using Platform.Protocol.SamLoc;
@@ -88,7 +89,7 @@ public sealed class SamLocBotPlayerTests
         bot.Read(Wire(SamLocFrames.Played(Other, [44], nextPlayerId: Me)));
 
         var move = Assert.IsType<CardBotIntent>(bot.Want(Now.AddSeconds(5)));
-        var expected = new BaselineBrain().Decide(
+        var expected = new BaselineBrain(FoursOnlyRules.Rules).Decide(
             new SeatMemory(CardsOf(Weak), HasPlayed: false, [new Opponent(Other, 9, HasPassed: false)], Combination.Classify(CardsOf([44])), Other, CardsOf([44]), Declaration.None),
             new CryptoShuffleSource());
         Assert.Equal(SamLocWire.Play, move.Command);
@@ -246,7 +247,7 @@ public sealed class SamLocBotPlayerTests
         Assert.Equal((false, (CardBotIntent?)null), (watcher.InRound, watcher.Want(Now)));
     }
 
-    private static SamLocBotPlayer Bot() => new(Me, new BaselineBrain(), new CryptoShuffleSource());
+    private static SamLocBotPlayer Bot() => new(Me, FoursOnlyRules.Rules, new BaselineBrain(FoursOnlyRules.Rules), new CryptoShuffleSource());
 
     private static TableSnapshot Snapshot(TablePhase phase, long owner) => new(
         Stake: 1_000,

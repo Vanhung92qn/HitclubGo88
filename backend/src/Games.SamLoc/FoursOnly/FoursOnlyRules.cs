@@ -39,15 +39,20 @@ public sealed class FoursOnlyRules : SamLocRules
     public const int MostTwosOfAPlayedHand = 3;
 
     private FoursOnlyRules()
-        : base(new SamLocPrices(
+        : base(
+            new SamLocPrices(
             NeverPlayedCards,
             CardsPerHeldTwo,
+            cardsPerHeldTwoNeverPlayed: CardsPerHeldTwo,
+            cardsPerHeldFour: 0,
+            cardsPerHeldFourNeverPlayed: 0,
             CardsPerChoppedTwo,
             WentOutOnTwoCards,
             GatekeeperCards,
             SamCards,
             InstantWinCards,
-            [.. Enumerable.Range(Deal.MinimumPlayers, Deal.MaximumPlayers - Deal.MinimumPlayers + 1).Select(MaximumBillInCards)]))
+            [.. Enumerable.Range(Deal.MinimumPlayers, Deal.MaximumPlayers - Deal.MinimumPlayers + 1).Select(MaximumBillInCards)]),
+            ChainedChopPayee.EachChopper)
     {
     }
 
@@ -127,5 +132,74 @@ public sealed class FoursOnlyRules : SamLocRules
         ArgumentNullException.ThrowIfNull(play);
         ArgumentNullException.ThrowIfNull(onTable);
         return (play.Kind == CombinationKind.FourOfAKind && onTable.IsSingleTwo) || (play.Kind == CombinationKind.TwoFoursOfAKind && onTable.IsPairOfTwos);
+    }
+
+    /// <summary>
+    /// Only twos are chopped: <see cref="CardsPerChoppedTwo"/> for each two of a single two or a pair of twos. Nothing chops a
+    /// chop here — a four of a kind on a four beats it for nothing —, so every chop is paid to its chopper
+    /// (<see cref="ChainedChopPayee.EachChopper"/>).
+    /// </summary>
+    public override int? ChopPriceInCards(Combination play)
+    {
+        ArgumentNullException.ThrowIfNull(play);
+        return play.IsSingleTwo || play.IsPairOfTwos ? play.Length * Prices.CardsPerChoppedTwo : null;
+    }
+
+    /// <summary>
+    /// A higher rank of as many cards, a higher straight of the same length, a four of a kind on a single two, two fours of a
+    /// kind on a pair of twos. Nothing beats three twos, nor two fours of a kind.
+    /// </summary>
+    public override bool HasPlayOn(CardSet cards, Combination onTable)
+    {
+        ArgumentNullException.ThrowIfNull(onTable);
+        if (cards.IsEmpty)
+        {
+            return false;
+        }
+
+        return onTable.Kind switch
+        {
+            CombinationKind.SingleCard => onTable.IsSingleTwo ? SamLocPrices.FoursOfAKindIn(cards) >= 1 : cards.HighestRank > onTable.LowValue,
+            CombinationKind.Pair => onTable.IsPairOfTwos ? SamLocPrices.FoursOfAKindIn(cards) >= 2 : HasRankAbove(cards, onTable.LowValue, 2),
+            CombinationKind.Triple => HasRankAbove(cards, onTable.LowValue, 3),
+            CombinationKind.FourOfAKind => HasRankAbove(cards, onTable.LowValue, Card.SuitCount),
+            CombinationKind.Straight => HasStraightAbove(cards, onTable.LowValue, onTable.Length),
+            _ => false,
+        };
+    }
+
+    private static bool HasRankAbove(CardSet cards, int rank, int count)
+    {
+        for (var higher = rank + 1; higher <= Card.TwoRank; higher++)
+        {
+            if (cards.CountOfRank(higher) >= count)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // A straight of the same length starting at a higher value. Values as a straight reads them: the two is 2, right after
+    // the ace read low (1), and the ace is 14 above the king; a straight above a value of 1 or more starts at 2 at the
+    // lowest, so it never holds the ace read low.
+    private static bool HasStraightAbove(CardSet cards, int lowValue, int length)
+    {
+        for (var start = Math.Max(lowValue + 1, Combination.TwoValue); start + length - 1 <= Card.AceRank; start++)
+        {
+            var whole = true;
+            for (var value = start; value < start + length && whole; value++)
+            {
+                whole = cards.CountOfRank(value == Combination.TwoValue ? Card.TwoRank : value) > 0;
+            }
+
+            if (whole)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

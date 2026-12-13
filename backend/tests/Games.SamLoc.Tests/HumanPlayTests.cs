@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Games.SamLoc.FoursOnly;
 
 namespace Games.SamLoc.Tests;
 
@@ -28,14 +29,14 @@ public sealed class HumanPlayTests(ITestOutputHelper output)
     private static List<Move> Firsts(string hand, string? onTable, int[] others, int? by = null, bool guarding = false)
     {
         var table = onTable is null ? null : Combination.Classify(H(onTable));
-        return [.. Enumerable.Range(0, Draws).Select(seed => HumanPlay.Propose(H(hand), table, new OpenTable([.. others], by, guarding), Plain, new SeededShuffleSource(seed))[0])];
+        return [.. Enumerable.Range(0, Draws).Select(seed => HumanPlay.Propose(H(hand), table, new OpenTable([.. others], by, guarding), Plain, new SeededShuffleSource(seed), FoursOnlyRules.Rules)[0])];
     }
 
     [Fact]
     public void A_hand_that_goes_out_goes_out_and_one_that_beats_nothing_passes()
     {
-        Assert.Equal([Move.Play(H("5s 5h"))], HumanPlay.Propose(H("5s 5h"), null, new OpenTable([8], null, false), Plain, new SeededShuffleSource(1)));
-        Assert.Equal([Move.Pass], HumanPlay.Propose(H("3s 4h 7d"), Combination.Classify(H("9h")), new OpenTable([8], 8, false), Plain, new SeededShuffleSource(1)));
+        Assert.Equal([Move.Play(H("5s 5h"))], HumanPlay.Propose(H("5s 5h"), null, new OpenTable([8], null, false), Plain, new SeededShuffleSource(1), FoursOnlyRules.Rules));
+        Assert.Equal([Move.Pass], HumanPlay.Propose(H("3s 4h 7d"), Combination.Classify(H("9h")), new OpenTable([8], 8, false), Plain, new SeededShuffleSource(1), FoursOnlyRules.Rules));
     }
 
     [Fact]
@@ -86,8 +87,8 @@ public sealed class HumanPlayTests(ITestOutputHelper output)
     {
         var sight = new TableSight([new SeenSeat(H("As 5s"), false, false), new SeenSeat(H("Ks"), false, true)], 0, Combination.Classify(H("3s")), 1, null);
         var ace = Move.Play(H("As"));
-        Assert.Equal(ace, new SightSearch(sight, RoundIntent.Win).Chosen([Move.Pass, ace], 2_000));
-        Assert.False(new SightSearch(sight, RoundIntent.Win).Chosen([Move.Pass], 2_000).IsPass);
+        Assert.Equal(ace, new SightSearch(sight, RoundIntent.Win, FoursOnlyRules.Rules).Chosen([Move.Pass, ace], 2_000));
+        Assert.False(new SightSearch(sight, RoundIntent.Win, FoursOnlyRules.Rules).Chosen([Move.Pass], 2_000).IsPass);
     }
 
     /// <summary>What the owner saw and asked to change, on whole rounds through the real rules: and the bots still take the round from the person.</summary>
@@ -137,8 +138,8 @@ public sealed class HumanPlayTests(ITestOutputHelper output)
     private static (int PersonWins, long PersonNet) PlayRounds(int seats, int rounds, RoundIntent intent, int nodes, int seed, Action<SamLocRoundState, int, Move>? seen = null)
     {
         var random = new SeededShuffleSource(seed);
-        var brain = new SuperExpertBrain(nodes: nodes);
-        var person = new BaselineBrain();
+        var brain = new SuperExpertBrain(FoursOnlyRules.Rules, nodes: nodes);
+        var person = new BaselineBrain(FoursOnlyRules.Rules);
         var (personWins, personNet) = (0, 0L);
         for (var round = 0; round < rounds; round++)
         {

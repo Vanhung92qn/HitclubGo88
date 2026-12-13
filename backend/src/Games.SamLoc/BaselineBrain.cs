@@ -1,5 +1,3 @@
-using Games.SamLoc.FoursOnly;
-
 namespace Games.SamLoc;
 
 /// <summary>
@@ -9,7 +7,8 @@ namespace Games.SamLoc;
 /// ten ("thối 2"), going out on a two costs fifteen to every other seat, and the seat before one holding a single card pays
 /// for every loser should it let it out ("Báo 1"). It declares Sâm when the hand goes through in most deals of the cards it
 /// has not seen (<see cref="SamOdds"/>), and plays every seat's declaration as the rules price it: the declarer leads its
-/// way through, everybody else beats the declarer the moment it can. The baseline the expert must beat.
+/// way through, everybody else beats the declarer the moment it can. The baseline the expert must beat. What may be played on
+/// what, and what each bill costs, are the round's rules.
 /// </summary>
 public sealed class BaselineBrain : ISeatBrain
 {
@@ -32,8 +31,16 @@ public sealed class BaselineBrain : ISeatBrain
     // Above this many cards a two is kept back for control.
     private const int ShortHand = 4;
 
+    private readonly SamLocRules _rules;
+
+    public BaselineBrain(SamLocRules rules)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        _rules = rules;
+    }
+
     public bool Declares(CardSet hand, int players, IShuffleSource random) =>
-        SamOdds.Best(hand, CardSet.FullDeck.Except(hand), players - 1, Deals, random).Odds >= DeclareOdds;
+        SamOdds.Best(hand, CardSet.FullDeck.Except(hand), players - 1, Deals, random, _rules).Odds >= DeclareOdds;
 
     public Move Decide(SeatMemory memory, IShuffleSource random)
     {
@@ -44,7 +51,7 @@ public sealed class BaselineBrain : ISeatBrain
             throw new ArgumentException("A seat with no card left has no move to make.", nameof(memory));
         }
 
-        var hand = new HandAnalysis(memory.Hand);
+        var hand = new HandAnalysis(memory.Hand, _rules);
         var legal = hand.Legal(memory.OnTable).ToList();
         switch (memory.Declared)
         {
@@ -57,7 +64,7 @@ public sealed class BaselineBrain : ISeatBrain
 
         // Going out on a two pays fifteen to every other seat: only when holding the twos would cost more. A seat that leads
         // has to play something all the same.
-        var outOnTwo = OutOnTwoIsCheaper(memory);
+        var outOnTwo = OutOnTwoIsCheaper(memory, _rules.Prices);
         var allowed = legal.FindAll(play => play.Length < memory.Hand.Count || !HasTwo(play) || outOnTwo);
         if (allowed.Count == 0 && memory.OnTable is null)
         {
@@ -90,7 +97,7 @@ public sealed class BaselineBrain : ISeatBrain
         }
 
         var plan = memory.Opponents.Length > 0
-            ? SamOdds.Best(memory.Hand, memory.Unseen, memory.Opponents.Length, Deals, random)
+            ? SamOdds.Best(memory.Hand, memory.Unseen, memory.Opponents.Length, Deals, random, hand.Rules)
             : SamPlan.None;
         return plan.Plays.IsEmpty ? legal.OrderBy(play => hand.TurnsAfter(play.Cards)).ThenByDescending(play => play.LowValue).First() : plan.Plays[0];
     }
@@ -132,7 +139,7 @@ public sealed class BaselineBrain : ISeatBrain
     private static Combination? Follow(List<Combination> legal, HandAnalysis hand, SeatMemory memory, Combination onTable, bool guarded, bool danger)
     {
         // A two or a pair of twos is chopped when it can be: the chopped seat pays ten cards for each.
-        var chops = legal.FindAll(play => FoursOnlyRules.Rules.IsChopOf(play, onTable));
+        var chops = legal.FindAll(play => hand.Rules.IsChopOf(play, onTable));
         if (chops.Count > 0)
         {
             return Cheapest(chops);
@@ -184,11 +191,11 @@ public sealed class BaselineBrain : ISeatBrain
         return hand.TurnsAfter(play.Cards) + (!rest.IsEmpty && rest.CountOfRank(Card.TwoRank) == rest.Count ? 2 : 0);
     }
 
-    // Going out on a two pays fifteen to every other seat; holding the hand costs its cards and ten for every two, to the one
-    // seat that goes out.
-    private static bool OutOnTwoIsCheaper(SeatMemory memory) =>
-        FoursOnlyRules.WentOutOnTwoCards * memory.Opponents.Length
-            < memory.Hand.Count + (FoursOnlyRules.CardsPerHeldTwo * memory.Hand.CountOfRank(Card.TwoRank));
+    // Going out on a two pays fifteen to every other seat; holding the hand costs its cards and what its twos (and, where they
+    // cost, its fours) add, to the one seat that goes out.
+    private static bool OutOnTwoIsCheaper(SeatMemory memory, SamLocPrices prices) =>
+        prices.WentOutOnTwoCards * memory.Opponents.Length
+            < memory.Hand.Count + prices.HeldExtraInCards(memory.Hand, neverPlayed: false);
 
     private static Combination Cheapest(List<Combination> plays) =>
         plays.OrderBy(play => play.LowValue).ThenBy(play => play.Length).First();

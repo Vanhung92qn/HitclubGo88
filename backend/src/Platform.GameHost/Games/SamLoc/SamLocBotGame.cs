@@ -1,4 +1,5 @@
 using Games.SamLoc;
+using Games.SamLoc.FoursOnly;
 using Platform.GameHost.CardBots;
 using Platform.Protocol.SamLoc;
 
@@ -17,17 +18,22 @@ internal sealed class SamLocBotGame : ICardBotGame
 
     /// <remarks>
     /// The one brain of the seated bots is the super-expert (<see cref="SuperExpertBrain"/>, docs/THIET-KE-BOT-GAME-BAI.md §4.9); the
-    /// admin's skill names the brain that decides only when the table showed no truth that fits.
+    /// admin's skill names the brain that decides only when the table showed no truth that fits. Every brain plays the rules the
+    /// table's rounds are played under (SamLocGame.Round).
     /// </remarks>
-    public ICardBotPlayer NewPlayer(long playerId, CardBotSkill skill, long buyIn) =>
-        new SamLocBotPlayer(
+    public ICardBotPlayer NewPlayer(long playerId, CardBotSkill skill, long buyIn)
+    {
+        var rules = FoursOnlyRules.Rules;
+        return new SamLocBotPlayer(
             playerId,
+            rules,
             skill switch
             {
-                CardBotSkill.Novice => new NoviceBrain(),
-                CardBotSkill.Baseline => new BaselineBrain(),
-                _ => new ExpertBrain(),
+                CardBotSkill.Novice => new NoviceBrain(rules),
+                CardBotSkill.Baseline => new BaselineBrain(rules),
+                _ => new ExpertBrain(rules),
             },
             new CryptoShuffleSource(),
-            new SuperExpertBrain());
+            new SuperExpertBrain(rules));
+    }
 }

@@ -26,13 +26,13 @@ public sealed class BotBrainTests(ITestOutputHelper output)
     [InlineData("3s 5c 7d 9h Js", 5)]
     public void A_hand_needs_the_fewest_plays_its_best_split_makes(string hand, int turns)
     {
-        Assert.Equal(turns, new HandAnalysis(Cards(hand)).Turns);
+        Assert.Equal(turns, new HandAnalysis(Cards(hand), FoursOnlyRules.Rules).Turns);
     }
 
     [Fact]
     public void Two_fours_of_a_kind_answer_a_pair_of_twos_and_never_lead()
     {
-        var hand = new HandAnalysis(Cards("3s 3c 3d 3h 4s 4c 4d 4h 9s"));
+        var hand = new HandAnalysis(Cards("3s 3c 3d 3h 4s 4c 4d 4h 9s"), FoursOnlyRules.Rules);
         Assert.DoesNotContain(hand.Legal(null), play => play.Kind == CombinationKind.TwoFoursOfAKind);
         Assert.Equal(["3s 3c 3d 3h 4s 4c 4d 4h"], hand.Legal(Combo("2s 2c")).Select(play => Text(play.Cards)));
         Assert.Equal(2, hand.TurnsAfter(Cards("9s")));
@@ -55,17 +55,17 @@ public sealed class BotBrainTests(ITestOutputHelper output)
     [InlineData("Qs Kc Ad", "2s 3c 4d 5s Jc Qd Kh Ac", false)]
     public void Another_seat_beats_a_play_only_with_what_the_rules_let_it_play_on_it(string play, string cards, bool beats)
     {
-        Assert.Equal(beats, SamOdds.CanBeat(Cards(cards), Combo(play)));
+        Assert.Equal(beats, SamOdds.CanBeat(Cards(cards), Combo(play), FoursOnlyRules.Rules));
     }
 
     [Fact]
     public void A_hand_that_goes_through_is_declared_and_one_that_cannot_is_not()
     {
-        var brain = new BaselineBrain();
+        var brain = new BaselineBrain(FoursOnlyRules.Rules);
 
         // A straight of nine nobody holds the like of, and a two that comes last: the round is over when it is down.
         var strong = Cards("5s 6c 7d 8h 9s 10c Jd Qh Ks 2s");
-        var plan = SamOdds.Best(strong, CardSet.FullDeck.Except(strong), opponents: 3, deals: 300, new SeededShuffleSource(1));
+        var plan = SamOdds.Best(strong, CardSet.FullDeck.Except(strong), opponents: 3, deals: 300, new SeededShuffleSource(1), FoursOnlyRules.Rules);
         Assert.True(plan.Odds > 0.9, $"Odds {plan.Odds}");
         Assert.Equal("2s", Text(plan.Plays[^1].Cards));
         Assert.True(brain.Declares(strong, players: 4, new SeededShuffleSource(2)));
@@ -73,9 +73,9 @@ public sealed class BotBrainTests(ITestOutputHelper output)
         // Four plays and more, or three plays anybody beats (two low straights of three and a short one): never declared.
         Assert.False(brain.Declares(Cards("3s 3c 5d 7h 9s Jc Kd 4h 8s 10c"), players: 4, new SeededShuffleSource(3)));
         var weak = Cards("3s 3c 4d 4h 5s 5c 7d 8h 9s 10c");
-        Assert.True(SamOdds.Best(weak, CardSet.FullDeck.Except(weak), opponents: 4, deals: 300, new SeededShuffleSource(4)).Odds < 0.2);
+        Assert.True(SamOdds.Best(weak, CardSet.FullDeck.Except(weak), opponents: 4, deals: 300, new SeededShuffleSource(4), FoursOnlyRules.Rules).Odds < 0.2);
         Assert.False(brain.Declares(weak, players: 5, new SeededShuffleSource(4)));
-        Assert.False(new NoviceBrain().Declares(strong, players: 4, new SeededShuffleSource(5)));
+        Assert.False(new NoviceBrain(FoursOnlyRules.Rules).Declares(strong, players: 4, new SeededShuffleSource(5)));
     }
 
     [Fact]
@@ -148,7 +148,7 @@ public sealed class BotBrainTests(ITestOutputHelper output)
     public void A_declarer_leads_its_way_through_with_the_play_most_often_beaten_last()
     {
         var memory = Memory("5s 6c 7d 8h 9s 10c Jd Qh Ks 2s", opponents: [10, 10, 10], declared: Declaration.Mine);
-        var move = new BaselineBrain().Decide(memory, new SeededShuffleSource(7));
+        var move = new BaselineBrain(FoursOnlyRules.Rules).Decide(memory, new SeededShuffleSource(7));
         Assert.Equal("5s 6c 7d 8h 9s 10c Jd Qh Ks", Text(move.Cards));
     }
 
@@ -157,10 +157,10 @@ public sealed class BotBrainTests(ITestOutputHelper output)
     [InlineData(5)]
     public void The_baseline_beats_the_novice_by_far_through_the_real_rules_and_settlement(int seats)
     {
-        List<(string, ISeatBrain)> contestants = [("baseline", new BaselineBrain())];
+        List<(string, ISeatBrain)> contestants = [("baseline", new BaselineBrain(FoursOnlyRules.Rules))];
         for (var i = 1; i < seats; i++)
         {
-            contestants.Add(($"novice{i}", new NoviceBrain()));
+            contestants.Add(($"novice{i}", new NoviceBrain(FoursOnlyRules.Rules)));
         }
 
         var standings = BrainArena.Run(contestants, rounds: 300, seed: 20261028);
@@ -185,11 +185,11 @@ public sealed class BotBrainTests(ITestOutputHelper output)
     [InlineData(5)]
     public void The_expert_beats_the_baseline_beyond_chance_through_the_real_rules_and_settlement(int seats)
     {
-        var timed = new TimedBrain(new ExpertBrain());
+        var timed = new TimedBrain(new ExpertBrain(FoursOnlyRules.Rules));
         List<(string, ISeatBrain)> contestants = [("expert", timed)];
         for (var i = 1; i < seats; i++)
         {
-            contestants.Add(($"baseline{i}", new BaselineBrain()));
+            contestants.Add(($"baseline{i}", new BaselineBrain(FoursOnlyRules.Rules)));
         }
 
         var expertNets = new List<long>();
@@ -211,20 +211,20 @@ public sealed class BotBrainTests(ITestOutputHelper output)
     [Fact]
     public void The_expert_plays_a_declared_round_and_a_trick_it_cannot_rebuild_as_the_baseline_does()
     {
-        var expert = new ExpertBrain();
+        var expert = new ExpertBrain(FoursOnlyRules.Rules);
         foreach (var memory in new[]
         {
             Memory("3s 3c 9d Jh 2h", onTable: "8s", opponents: [9], declared: Declaration.Another),
             Memory("3s 5c 8d 9h 2h", onTable: "10s", opponents: [6, 9]) with { OnTableBy = null },
         })
         {
-            Assert.Equal(new BaselineBrain().Decide(memory, NoRandom), expert.Decide(memory, NoRandom));
+            Assert.Equal(new BaselineBrain(FoursOnlyRules.Rules).Decide(memory, NoRandom), expert.Decide(memory, NoRandom));
         }
     }
 
     private static string Played(SeatMemory memory)
     {
-        var move = new BaselineBrain().Decide(memory, NoRandom);
+        var move = new BaselineBrain(FoursOnlyRules.Rules).Decide(memory, NoRandom);
         return move.IsPass ? "pass" : Text(move.Cards);
     }
 

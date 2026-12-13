@@ -23,8 +23,10 @@ namespace Platform.GameHost.Games.SamLoc;
 /// docs/THIET-KE-BOT-GAME-BAI.md §4.9): every hand, and whether the round is one to give away. Without a truth that fits what its
 /// frames say — one the seat's queue dropped — it decides as a seat that sees its own hand (<paramref name="brain"/>).
 /// </para>
+/// <para>What its frames' plays are, and what it may play, it reads by the table's rules (<paramref name="rules"/>): its brains are
+/// made with the same.</para>
 /// </summary>
-internal sealed class SamLocBotPlayer(long playerId, ISeatBrain brain, IShuffleSource random, SuperExpertBrain? sees = null) : ICardBotPlayer
+internal sealed class SamLocBotPlayer(long playerId, SamLocRules rules, ISeatBrain brain, IShuffleSource random, SuperExpertBrain? sees = null) : ICardBotPlayer
 {
     // fP.pS of a 703 (SamLocFrames): 1 a play, 2 a pass.
     private const long PlayedCards = 1;
@@ -307,7 +309,7 @@ internal sealed class SamLocBotPlayer(long playerId, ISeatBrain brain, IShuffleS
             _declared = declarer is null ? Declaration.None : declarer == _me ? Declaration.Mine : Declaration.Another;
             _declarer = declarer;
             _order = dealt.ToImmutable();
-            _onTable = payload["ldc"] is JsonArray onTable && onTable.Count > 0 ? Combination.Classify(Cards(onTable)) : null;
+            _onTable = payload["ldc"] is JsonArray onTable && onTable.Count > 0 ? rules.Classify(Cards(onTable)) : null;
             _onTableBy = null;
             _played = CardSet.Empty;
             _hasPlayed = _hand.Count < SamLocWire.HandSize;
@@ -419,7 +421,7 @@ internal sealed class SamLocBotPlayer(long playerId, ISeatBrain brain, IShuffleS
             if (kind == PlayedCards && moved["dCs"] is JsonArray codes)
             {
                 var cards = Cards(codes);
-                _onTable = Combination.Classify(cards);
+                _onTable = rules.Classify(cards);
                 _onTableBy = uid;
                 _played = _played.Union(cards);
                 if (uid == _me)
@@ -536,7 +538,7 @@ internal sealed class SamLocBotPlayer(long playerId, ISeatBrain brain, IShuffleS
     // bomb on the table, and a catch let go; little over the last cards and the one play there is.
     private CardBotEffort EffortOf(Move move)
     {
-        var legal = new HandAnalysis(_hand).Legal(_onTable).Count();
+        var legal = new HandAnalysis(_hand, rules).Legal(_onTable).Count();
         if (move.IsPass)
         {
             return legal == 0 ? CardBotEffort.Nothing : CardBotEffort.Hard;
@@ -547,7 +549,7 @@ internal sealed class SamLocBotPlayer(long playerId, ISeatBrain brain, IShuffleS
             return CardBotEffort.Easy;
         }
 
-        var spendsMuch = _onTable is not null && (move.Cards.HighestRank == Card.TwoRank || Combination.Classify(move.Cards) is { Kind: CombinationKind.FourOfAKind or CombinationKind.TwoFoursOfAKind });
+        var spendsMuch = _onTable is not null && (move.Cards.HighestRank == Card.TwoRank || rules.Classify(move.Cards) is { Kind: CombinationKind.FourOfAKind or CombinationKind.TwoFoursOfAKind });
         return spendsMuch || (_onTable is null && _hand.Count >= LongHand) ? CardBotEffort.Hard : CardBotEffort.Usual;
     }
 

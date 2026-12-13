@@ -123,14 +123,22 @@ public readonly record struct Move
 }
 
 /// <summary>
-/// "Tứ quý chém 2": <paramref name="ChopperSeat"/> played a four of a kind on a single two of
-/// <paramref name="ChoppedSeat"/> — or two fours of a kind on its pair of twos. The chopped seat owes the chopper
-/// <paramref name="PriceInCards"/> stakes whoever wins the round; it is told at once (<c>703 fP.mX</c>) and paid in the
-/// round's one settlement (owner, answer S8). Never in a round where a seat declared Sâm (answer S11).
+/// A chop (<see cref="SamLocRules.IsChopOf"/>) — at Sunwin "Tứ quý chém 2": <paramref name="ChopperSeat"/> played a four of
+/// a kind on a single two of <paramref name="ChoppedSeat"/>, or two fours of a kind on its pair of twos. The chopped seat owes
+/// <paramref name="PriceInCards"/> stakes whoever wins the round — to the chopper, or to the last chopper of a chain where
+/// the rules say so (<see cref="SamLocRules.ChainedChops"/>); it is told at once (<c>703 fP.mX</c>) and paid in the round's
+/// one settlement (owner, answer S8). Never in a round where a seat declared Sâm (answer S11).
 /// </summary>
-/// <param name="Chopped">What was on the table: a single two or a pair of twos.</param>
-/// <param name="PriceInCards"><see cref="SamLocPrices.ChopPriceInCards"/> of <paramref name="Chopped"/>, by the round's rules.</param>
-public sealed record Chop(int ChopperSeat, int ChoppedSeat, Combination Chopped, int PriceInCards);
+/// <param name="Chopped">What was on the table: at Sunwin a single two or a pair of twos.</param>
+/// <param name="PriceInCards"><see cref="SamLocRules.ChopPriceInCards"/> of <paramref name="Chopped"/>, by the round's rules: zero for a chop that costs nothing.</param>
+public sealed record Chop(int ChopperSeat, int ChoppedSeat, Combination Chopped, int PriceInCards)
+{
+    /// <summary>
+    /// Whether <see cref="Chop.Chopped"/> was itself a chop — the play of the chop just before, by <see cref="Chop.ChoppedSeat"/>:
+    /// this chop is then a link of a chain (<see cref="ChainedChopPayee"/>). Never at Sunwin, where nothing chops a chop.
+    /// </summary>
+    public bool ChopsAChop { get; init; }
+}
 
 /// <summary>A seat during a round: what it holds, whether it has passed in the current trick, and its answer to "Báo Sâm?".</summary>
 public readonly record struct SeatState(int Seat, CardSet Hand, bool HasPassed, SamAnswer Answer);
@@ -246,7 +254,8 @@ public sealed class SamLocRoundState
         int? onTableSeat,
         int? gatekeeperAtFault,
         ImmutableArray<Chop> chops,
-        RoundOutcome? outcome)
+        RoundOutcome? outcome,
+        bool onTableIsAChop = false)
     {
         ArgumentNullException.ThrowIfNull(rules);
         Rules = rules;
@@ -260,6 +269,7 @@ public sealed class SamLocRoundState
         GatekeeperAtFault = gatekeeperAtFault;
         Chops = chops;
         Outcome = outcome;
+        OnTableIsAChop = onTable is not null && onTableIsAChop;
     }
 
     /// <summary>The rules the round is played under, from its start to its end.</summary>
@@ -284,6 +294,9 @@ public sealed class SamLocRoundState
 
     /// <summary>The seat that played <see cref="OnTable"/>.</summary>
     public int? OnTableSeat { get; }
+
+    /// <summary>Whether <see cref="OnTable"/> was a chop: a chop of it is then a link of a chain (<see cref="Chop.ChopsAChop"/>).</summary>
+    public bool OnTableIsAChop { get; }
 
     /// <summary>
     /// The seat whose move — the LAST move of the round — let the seat after it, which holds one card, go out: it led a
@@ -741,9 +754,16 @@ public static class Round
             return Finished(state, seats, RoundEnding.SamBlocked, seat, play, gatekeeperSeat: null, state.Chops, chop: null);
         }
 
-        // Twos chopped are owed the moment they are chopped — never in a declared round (answer S11).
+        // A chop is owed the moment it is made — never in a declared round (answer S11).
         var chop = state.DeclarerSeat is null && state.OnTable is { } onTable && state.Rules.IsChopOf(play, onTable)
-            ? new Chop(seat, state.OnTableSeat ?? throw new InvalidOperationException("A play on the table has a seat that played it."), onTable, state.Rules.Prices.ChopPriceInCards(onTable))
+            ? new Chop(
+                seat,
+                state.OnTableSeat ?? throw new InvalidOperationException("A play on the table has a seat that played it."),
+                onTable,
+                state.Rules.ChopPriceInCards(onTable) ?? throw new InvalidOperationException($"The rules chop {onTable.Cards} and price it at nothing."))
+            {
+                ChopsAChop = state.OnTableIsAChop,
+            }
             : null;
         var chops = chop is null ? state.Chops : state.Chops.Add(chop);
 
@@ -761,7 +781,7 @@ public static class Round
 
         var next = NextSeatInTrick(seats, index);
         return new MoveResult(
-            new SamLocRoundState(state.Rules, seats, RoundPhase.Playing, state.FirstSeat, state.DeclarerSeat, next, play, seat, GatekeeperFault(state, seat, Move.Play(cards)), chops, outcome: null),
+            new SamLocRoundState(state.Rules, seats, RoundPhase.Playing, state.FirstSeat, state.DeclarerSeat, next, play, seat, GatekeeperFault(state, seat, Move.Play(cards)), chops, outcome: null, onTableIsAChop: chop is not null),
             Refusal: null,
             [new CardsPlayed(seat, play, left.Count, next)]) { Chop = chop };
     }
@@ -784,7 +804,7 @@ public static class Round
 
         var next = NextSeatInTrick(seats, index);
         return new MoveResult(
-            new SamLocRoundState(state.Rules, seats, RoundPhase.Playing, state.FirstSeat, state.DeclarerSeat, next, state.OnTable, state.OnTableSeat, fault, state.Chops, outcome: null),
+            new SamLocRoundState(state.Rules, seats, RoundPhase.Playing, state.FirstSeat, state.DeclarerSeat, next, state.OnTable, state.OnTableSeat, fault, state.Chops, outcome: null, state.OnTableIsAChop),
             Refusal: null,
             [new TurnPassed(seat, next)]);
     }

@@ -22,8 +22,8 @@ public sealed class SightSearchTests(ITestOutputHelper output)
             var deal = Deal.Shuffle([0, 1], random, previousWinner: null);
             var hand = Thin(deal.Hands[0].Hand, 1 + random.NextBelow(Deal.HandSize), random);
             var sight = new TableSight([new SeenSeat(hand, false, false), new SeenSeat(deal.Hands[1].Hand, false, true)], 0, null, null, null);
-            var search = new SightSearch(sight, RoundIntent.Win);
-            var known = new HandAnalysis(hand);
+            var search = new SightSearch(sight, RoundIntent.Win, FoursOnlyRules.Rules);
+            var known = new HandAnalysis(hand, FoursOnlyRules.Rules);
             Assert.Equal(known.Combinations.Select(play => play.Cards).Order(ByCards), search.PlaysOf(0).Order(ByCards));
             Assert.Equal(known.Turns, search.TurnsOf(0));
         }
@@ -46,8 +46,8 @@ public sealed class SightSearchTests(ITestOutputHelper output)
                 {
                     var seat = state.TurnSeat!.Value;
                     var person = (seat + 1) % seats;
-                    var search = new SightSearch(SightArena.SightOf(state, seat, person), RoundIntent.Win);
-                    var analysis = new HandAnalysis(state.HandOf(seat));
+                    var search = new SightSearch(SightArena.SightOf(state, seat, person), RoundIntent.Win, FoursOnlyRules.Rules);
+                    var analysis = new HandAnalysis(state.HandOf(seat), FoursOnlyRules.Rules);
                     var legal = analysis.Legal(state.OnTable).ToList();
                     if (state.OnTable is { } table)
                     {
@@ -103,7 +103,7 @@ public sealed class SightSearchTests(ITestOutputHelper output)
                 while (!state.IsFinished)
                 {
                     var seat = state.TurnSeat!.Value;
-                    var legal = new HandAnalysis(state.HandOf(seat)).Legal(state.OnTable).ToList();
+                    var legal = new HandAnalysis(state.HandOf(seat), FoursOnlyRules.Rules).Legal(state.OnTable).ToList();
                     var move = state.OnTable is not null && (legal.Count == 0 || random.NextBelow(3) > 0)
                         ? Move.Pass
                         : Move.Play(legal[random.NextBelow(legal.Count)].Cards);
@@ -129,7 +129,7 @@ public sealed class SightSearchTests(ITestOutputHelper output)
                     var endOf = settled.Seats.Single(line => line.Seat == person);
                     var chopMoney = endOf.Receives.Where(line => line.Reason == SettlementReason.ChopReceived).Sum(line => line.Amount)
                         - endOf.Owes.Where(line => line.Reason == SettlementReason.ChopPaid).Sum(line => line.Amount);
-                    var value = new SightSearch(sight, RoundIntent.Win).EndValue(outcome.Ending, outcome.FinisherSeat!.Value, outcome.GatekeeperSeat ?? -1);
+                    var value = new SightSearch(sight, RoundIntent.Win, FoursOnlyRules.Rules).EndValue(outcome.Ending, outcome.FinisherSeat!.Value, outcome.GatekeeperSeat ?? -1);
                     Assert.Equal(-(endOf.Net - chopMoney), value);
                 }
             }
@@ -144,7 +144,7 @@ public sealed class SightSearchTests(ITestOutputHelper output)
     [InlineData(4)]
     public void Bots_that_see_beat_the_strongest_brain_that_cannot(int seats)
     {
-        var standing = SightArena.Run(seats, new ExpertBrain(), new SuperExpertBrain(nodes: 8_000), RoundIntent.Win, rounds: 60, seed: 20261103);
+        var standing = SightArena.Run(seats, new ExpertBrain(FoursOnlyRules.Rules), new SuperExpertBrain(FoursOnlyRules.Rules, nodes: 8_000), RoundIntent.Win, rounds: 60, seed: 20261103);
         output.WriteLine($"{seats} seats, the person's seat (expert): won {standing.Wins}/{standing.Rounds}, {standing.Net / (double)standing.Rounds:N1} cards a round; {standing.Timing}");
         Assert.True(standing.Wins * seats < standing.Rounds, $"The person won {standing.Wins} of {standing.Rounds}: no fewer than a fair share.");
         Assert.True(standing.Net < 0, $"The person took {standing.Net} cards.");
@@ -155,7 +155,7 @@ public sealed class SightSearchTests(ITestOutputHelper output)
     [InlineData(4)]
     public void Bots_told_to_give_the_round_let_the_person_win_with_small_bills(int seats)
     {
-        var standing = SightArena.Run(seats, new BaselineBrain(), new SuperExpertBrain(nodes: 8_000), RoundIntent.Give, rounds: 60, seed: 20261104);
+        var standing = SightArena.Run(seats, new BaselineBrain(FoursOnlyRules.Rules), new SuperExpertBrain(FoursOnlyRules.Rules, nodes: 8_000), RoundIntent.Give, rounds: 60, seed: 20261104);
         output.WriteLine($"{seats} seats, the person's seat (baseline) given the round: won {standing.Wins}/{standing.Rounds}, {standing.Net / (double)standing.Rounds:N1} cards a round; {standing.Timing}");
         Assert.True(standing.Wins * 10 >= standing.Rounds * 6, $"The person won {standing.Wins} of {standing.Rounds}.");
     }
@@ -167,7 +167,7 @@ public sealed class SightSearchTests(ITestOutputHelper output)
         var strong = new SeenSeat(Cards("9s 10c Jd Qh Ks As Ac Ad Ah 2s"), false, false);
         var weak = new SeenSeat(Cards("3s 3c 4d 5h 6s 7c 8d 3d 4c 5s"), false, true);
         var sight = new TableSight([strong, weak], 0, null, null, null);
-        var brain = new SuperExpertBrain(nodes: 8_000);
+        var brain = new SuperExpertBrain(FoursOnlyRules.Rules, nodes: 8_000);
         Assert.True(brain.Declares(sight, RoundIntent.Win));
         Assert.False(brain.Declares(sight, RoundIntent.Give));
 

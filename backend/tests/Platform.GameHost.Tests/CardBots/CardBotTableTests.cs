@@ -28,6 +28,7 @@ using MauBinhRules = Games.MauBinh;
 using PhomRules = Games.Phom;
 using PokerRules = Games.Poker;
 using SamLocRules = Games.SamLoc;
+using SamLocFoursOnly = Games.SamLoc.FoursOnly.FoursOnlyRules;
 
 namespace Platform.GameHost.Tests.CardBots;
 
@@ -256,7 +257,7 @@ public sealed partial class CardBotTableTests
         var director = world.Director(botsPerTable: 3, 3, rounds: 30, think: 12_000);
         await world.RunAsync(director, person: null, () => world.Seated(person.Binding.TableId).Count(Bots.Contains) == 3 && ReadyFrom(person.Watch).Where(Bots.Contains).Distinct().Count() == 3, "three bots seated and ready");
 
-        var client = new SamLocBotPlayer(Person, new SamLocRules.NoviceBrain(), new SamLocRules.CryptoShuffleSource());
+        var client = new SamLocBotPlayer(Person, SamLocFoursOnly.Rules, new SamLocRules.NoviceBrain(SamLocFoursOnly.Rules), new SamLocRules.CryptoShuffleSource());
         var deals = 0;
         var dealtAt = default(DateTimeOffset);
         TimeSpan? asked = null;
@@ -297,7 +298,7 @@ public sealed partial class CardBotTableTests
 
         public TimeSpan DealAnimation => SamLocClock.DealAnimation;
 
-        public ICardBotPlayer NewPlayer(long playerId, CardBotSkill skill, long buyIn) => new SamLocBotPlayer(playerId, new SamLocRules.NoviceBrain(), new SamLocRules.CryptoShuffleSource());
+        public ICardBotPlayer NewPlayer(long playerId, CardBotSkill skill, long buyIn) => new SamLocBotPlayer(playerId, SamLocFoursOnly.Rules, new SamLocRules.NoviceBrain(SamLocFoursOnly.Rules), new SamLocRules.CryptoShuffleSource());
     }
 
     /// <summary>
@@ -572,7 +573,7 @@ public sealed partial class CardBotTableTests
         var director = world.Director(botsPerTable: 3, skill);
         await world.RunAsync(director, person: null, () => world.Seated(tableId).Count(Bots.Contains) == 3 && ReadyFrom(person.Watch).Where(Bots.Contains).Distinct().Count() == 3, "three bots seated and ready");
 
-        var client = new SamLocBotPlayer(Person, new SamLocRules.NoviceBrain(), new SamLocRules.CryptoShuffleSource());
+        var client = new SamLocBotPlayer(Person, SamLocFoursOnly.Rules, new SamLocRules.NoviceBrain(SamLocFoursOnly.Rules), new SamLocRules.CryptoShuffleSource());
         await world.RunAsync(director, (person, client), () => Commands(person.Watch).Contains(SamLocWire.Finish), "the round's result");
 
         // A win at the deal ends the round before anybody is asked (one deal in a hundred or so): nothing to answer or play.

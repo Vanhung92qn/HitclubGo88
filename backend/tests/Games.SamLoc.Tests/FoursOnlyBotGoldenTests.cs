@@ -32,13 +32,13 @@ public sealed class FoursOnlyBotGoldenTests
 
     private const int MostMovesInARound = 400;
 
-    private static readonly NoviceBrain Novice = new();
+    private static readonly NoviceBrain Novice = new(FoursOnlyRules.Rules);
 
-    private static readonly BaselineBrain Baseline = new();
+    private static readonly BaselineBrain Baseline = new(FoursOnlyRules.Rules);
 
-    private static readonly ExpertBrain Expert = new(deals: 2, moves: 3);
+    private static readonly ExpertBrain Expert = new(FoursOnlyRules.Rules, deals: 2, moves: 3);
 
-    private static readonly SuperExpertBrain SuperExpert = new(nodes: 600, aloneNodes: 200);
+    private static readonly SuperExpertBrain SuperExpert = new(FoursOnlyRules.Rules, nodes: 600, aloneNodes: 200);
 
     /// <summary>Who plays a seat: its index in the round plus the round's number picks one, so every brain plays every seat.</summary>
     private enum Role
@@ -166,7 +166,7 @@ public sealed class FoursOnlyBotGoldenTests
             var novice = Novice.Decide(memory, Source());
             var baseline = Baseline.Decide(memory, Source());
             var expert = Expert.Decide(memory, Source());
-            var proposals = HumanPlay.Propose(state.HandOf(seat), state.OnTable, OpenTableOf(sight), style, Source());
+            var proposals = HumanPlay.Propose(state.HandOf(seat), state.OnTable, OpenTableOf(sight), style, Source(), FoursOnlyRules.Rules);
             var superExpert = SuperExpert.Decide(sight, intent, style, Source());
             var best = SuperExpert.Best(sight, intent);
             record.Append(CultureInfo.InvariantCulture,

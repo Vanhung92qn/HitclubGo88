@@ -28,11 +28,12 @@ public static class SamOdds
     /// <summary>
     /// The best way for <paramref name="hand"/> to go through as a declaration, against <paramref name="opponents"/> seats of
     /// ten cards drawn from <paramref name="unseen"/>, measured over <paramref name="deals"/> deals; <see cref="SamPlan.None"/>
-    /// for a hand that needs more than <see cref="MostPlays"/> plays.
+    /// for a hand that needs more than <see cref="MostPlays"/> plays. Plays and what beats them are those of <paramref name="rules"/>.
     /// </summary>
-    public static SamPlan Best(CardSet hand, CardSet unseen, int opponents, int deals, IShuffleSource random)
+    public static SamPlan Best(CardSet hand, CardSet unseen, int opponents, int deals, IShuffleSource random, SamLocRules rules)
     {
         ArgumentNullException.ThrowIfNull(random);
+        ArgumentNullException.ThrowIfNull(rules);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(deals);
         if (opponents is < Deal.MinimumPlayers - 1 or > Deal.MaximumPlayers - 1)
         {
@@ -44,7 +45,7 @@ public static class SamOdds
             return SamPlan.None;
         }
 
-        var analysis = new HandAnalysis(hand);
+        var analysis = new HandAnalysis(hand, rules);
         if (analysis.Turns > MostPlays)
         {
             return SamPlan.None;
@@ -76,7 +77,7 @@ public static class SamOdds
                 var beaten = 0;
                 for (var play = 0; play < splits[split].Length; play++)
                 {
-                    if (hands.Any(cards => CanBeat(cards, splits[split][play])))
+                    if (hands.Any(cards => CanBeat(cards, splits[split][play], rules)))
                     {
                         beaten |= 1 << play;
                     }
@@ -110,72 +111,13 @@ public static class SamOdds
     }
 
     /// <summary>
-    /// Whether <paramref name="cards"/> — another seat's hand — hold a play that beats <paramref name="play"/> by the rules
-    /// (<see cref="Combination.Beats"/>): a higher rank of as many cards, a higher straight of the same length, a four of a
-    /// kind on a single two, two fours of a kind on a pair of twos. Nothing beats three twos, nor two fours of a kind.
+    /// Whether <paramref name="cards"/> — another seat's hand — hold a play that beats <paramref name="play"/> by
+    /// <paramref name="rules"/> (<see cref="SamLocRules.HasPlayOn"/>).
     /// </summary>
-    public static bool CanBeat(CardSet cards, Combination play)
+    public static bool CanBeat(CardSet cards, Combination play, SamLocRules rules)
     {
         ArgumentNullException.ThrowIfNull(play);
-        if (cards.IsEmpty)
-        {
-            return false;
-        }
-
-        return play.Kind switch
-        {
-            CombinationKind.SingleCard => play.IsSingleTwo ? FoursIn(cards) >= 1 : cards.HighestRank > play.LowValue,
-            CombinationKind.Pair => play.IsPairOfTwos ? FoursIn(cards) >= 2 : HasRankAbove(cards, play.LowValue, 2),
-            CombinationKind.Triple => HasRankAbove(cards, play.LowValue, 3),
-            CombinationKind.FourOfAKind => HasRankAbove(cards, play.LowValue, Card.SuitCount),
-            CombinationKind.Straight => HasStraightAbove(cards, play.LowValue, play.Length),
-            _ => false,
-        };
-    }
-
-    private static int FoursIn(CardSet cards)
-    {
-        var fours = 0;
-        for (var rank = Card.LowestRank; rank <= Card.TwoRank; rank++)
-        {
-            fours += cards.CountOfRank(rank) == Card.SuitCount ? 1 : 0;
-        }
-
-        return fours;
-    }
-
-    private static bool HasRankAbove(CardSet cards, int rank, int count)
-    {
-        for (var higher = rank + 1; higher <= Card.TwoRank; higher++)
-        {
-            if (cards.CountOfRank(higher) >= count)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    // A straight of the same length starting at a higher value. Values as a straight reads them: the two is 2, right after
-    // the ace read low (1), and the ace is 14 above the king; a straight above a value of 1 or more starts at 2 at the
-    // lowest, so it never holds the ace read low.
-    private static bool HasStraightAbove(CardSet cards, int lowValue, int length)
-    {
-        for (var start = Math.Max(lowValue + 1, Combination.TwoValue); start + length - 1 <= Card.AceRank; start++)
-        {
-            var whole = true;
-            for (var value = start; value < start + length && whole; value++)
-            {
-                whole = cards.CountOfRank(value == Combination.TwoValue ? Card.TwoRank : value) > 0;
-            }
-
-            if (whole)
-            {
-                return true;
-            }
-        }
-
-        return false;
+        ArgumentNullException.ThrowIfNull(rules);
+        return rules.HasPlayOn(cards, play);
     }
 }

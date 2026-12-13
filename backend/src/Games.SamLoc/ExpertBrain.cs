@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using Games.SamLoc.FoursOnly;
 
 namespace Games.SamLoc;
 
@@ -32,25 +31,26 @@ public sealed class ExpertBrain : ISeatBrain
     // A round played out is over long before this; one that is not is a fault of the rules or of the baseline.
     private const int MostMoves = 400;
 
-    private static readonly BaselineBrain Baseline = new();
-
+    private readonly SamLocRules _rules;
+    private readonly BaselineBrain _baseline;
     private readonly int _deals;
     private readonly int _moves;
 
-    public ExpertBrain(int deals = DefaultDeals, int moves = DefaultMoves)
+    public ExpertBrain(SamLocRules rules, int deals = DefaultDeals, int moves = DefaultMoves)
     {
+        ArgumentNullException.ThrowIfNull(rules);
         ArgumentOutOfRangeException.ThrowIfLessThan(deals, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(moves, 2);
-        (_deals, _moves) = (deals, moves);
+        (_rules, _baseline, _deals, _moves) = (rules, new BaselineBrain(rules), deals, moves);
     }
 
-    public bool Declares(CardSet hand, int players, IShuffleSource random) => Baseline.Declares(hand, players, random);
+    public bool Declares(CardSet hand, int players, IShuffleSource random) => _baseline.Declares(hand, players, random);
 
     public Move Decide(SeatMemory memory, IShuffleSource random)
     {
         ArgumentNullException.ThrowIfNull(memory);
         ArgumentNullException.ThrowIfNull(random);
-        var baseline = Baseline.Decide(memory, random);
+        var baseline = _baseline.Decide(memory, random);
         if (memory.Declared != Declaration.None
             || (!baseline.IsPass && baseline.Cards.Count == memory.Hand.Count)
             || (memory.OnTable is not null && !memory.Opponents.Any(opponent => opponent.PlayerId == memory.OnTableBy)))
@@ -95,7 +95,7 @@ public sealed class ExpertBrain : ISeatBrain
             moves.Add(Move.Pass);
         }
 
-        var hand = new HandAnalysis(memory.Hand);
+        var hand = new HandAnalysis(memory.Hand, _rules);
         foreach (var play in hand.Legal(memory.OnTable).OrderBy(play => hand.TurnsAfter(play.Cards)).ThenBy(play => play.LowValue).ThenByDescending(play => play.Length))
         {
             if (moves.Count >= _moves)
@@ -145,7 +145,7 @@ public sealed class ExpertBrain : ISeatBrain
     /// What <paramref name="move"/> comes to for the seat in one deal: the round from now — nobody declared, so every seat
     /// answered "no" — the seat as seat 0 and the others as 1, 2… in the order of play, played out by the baseline and settled.
     /// </summary>
-    private static long PlayOut(SeatMemory memory, CardSet[] hands, Move move, IShuffleSource random)
+    private long PlayOut(SeatMemory memory, CardSet[] hands, Move move, IShuffleSource random)
     {
         var opponents = memory.Opponents;
         var seats = ImmutableArray.CreateBuilder<SeatState>(opponents.Length + 1);
@@ -164,7 +164,7 @@ public sealed class ExpertBrain : ISeatBrain
         }
 
         var state = new SamLocRoundState(
-            FoursOnlyRules.Rules,
+            _rules,
             seats.MoveToImmutable(), RoundPhase.Playing, firstSeat: 0, declarerSeat: null, turnSeat: 0, memory.OnTable,
             memory.OnTable is null ? null : onTableSeat, gatekeeperAtFault: null, [], outcome: null);
         var played = memory.Played;
@@ -204,7 +204,7 @@ public sealed class ExpertBrain : ISeatBrain
             }
 
             var turn = state.TurnSeat!.Value;
-            next = Baseline.Decide(MemoryOf(state, turn, hasPlayed[turn], played), random);
+            next = _baseline.Decide(MemoryOf(state, turn, hasPlayed[turn], played), random);
         }
     }
 

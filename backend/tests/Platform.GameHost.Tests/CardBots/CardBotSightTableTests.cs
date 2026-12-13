@@ -22,6 +22,7 @@ using MauBinhRules = Games.MauBinh;
 using PhomRules = Games.Phom;
 using PokerRules = Games.Poker;
 using SamLocRules = Games.SamLoc;
+using SamLocFoursOnly = Games.SamLoc.FoursOnly.FoursOnlyRules;
 
 namespace Platform.GameHost.Tests.CardBots;
 
@@ -73,7 +74,7 @@ public sealed partial class CardBotTableTests
         var director = world.Director(botsPerTable: 3, 3);
         await world.RunAsync(director, person: null, () => world.Seated(tableId).Count(Bots.Contains) == 3 && ReadyFrom(person.Watch).Where(Bots.Contains).Distinct().Count() == 3, "three bots ready");
 
-        var client = new SamLocBotPlayer(Person, new SamLocRules.NoviceBrain(), new SamLocRules.CryptoShuffleSource());
+        var client = new SamLocBotPlayer(Person, SamLocFoursOnly.Rules, new SamLocRules.NoviceBrain(SamLocFoursOnly.Rules), new SamLocRules.CryptoShuffleSource());
         await world.RunAsync(director, (person, client), () => Commands(person.Watch).Contains(SamLocWire.Finish), "a round played to its result");
 
         Assert.Equal(0, game.Blind);
@@ -197,7 +198,7 @@ public sealed partial class CardBotTableTests
         await using var world = await World.StartAsync(new SamLocGame(), new SamLocBotGame(), seats: 2, dealer: new TableDealer(levers, NullLogger.Instance));
         var person = await world.JoinAsync(Person);
         world.FundBots(3);
-        var client = new SamLocBotPlayer(Person, new SamLocRules.BaselineBrain(), new SamLocRules.CryptoShuffleSource());
+        var client = new SamLocBotPlayer(Person, SamLocFoursOnly.Rules, new SamLocRules.BaselineBrain(SamLocFoursOnly.Rules), new SamLocRules.CryptoShuffleSource());
         await world.RunAsync(world.Director(botsPerTable: 1, 3, rounds: 30), (person, client), () => client.RoundsPlayed >= 6, "six rounds");
 
         var nets = PersonsNets(world);
@@ -463,11 +464,11 @@ public sealed partial class CardBotTableTests
         public TimeSpan DealAnimation => TimeSpan.FromMilliseconds(2_500);
 
         public ICardBotPlayer NewPlayer(long playerId, CardBotSkill skill, long buyIn) =>
-            new SamLocBotPlayer(playerId, new CountingBrain(this), new SamLocRules.CryptoShuffleSource(), new SamLocRules.SuperExpertBrain(nodes: 2_000));
+            new SamLocBotPlayer(playerId, SamLocFoursOnly.Rules, new CountingBrain(this), new SamLocRules.CryptoShuffleSource(), new SamLocRules.SuperExpertBrain(SamLocFoursOnly.Rules, nodes: 2_000));
 
         private sealed class CountingBrain(SeeingSamBots game) : SamLocRules.ISeatBrain
         {
-            private readonly SamLocRules.BaselineBrain _plays = new();
+            private readonly SamLocRules.BaselineBrain _plays = new(SamLocFoursOnly.Rules);
 
             public bool Declares(SamLocRules.CardSet hand, int players, SamLocRules.IShuffleSource random)
             {
