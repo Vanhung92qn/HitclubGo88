@@ -3,6 +3,33 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Cổng Hitclub + Go88: phát hành client lần đầu (chủ duyệt)
+
+- **Việc:** chủ duyệt 13/12 ("Ok phát hành đi"). Bản giao của làn Client đời B vào kho client riêng của từng cổng
+  (`tools/vps.sh portal <cổng> client`). Kho Sunwin và `/opt/platform` không đụng; `production.lock` trống trước mỗi lần gửi.
+  - Go88: bản `7c042caa40d36bee` (build `41bdc9a8`, 12.306 tệp, 1.171,8 MB, 11.723 đối tượng), gửi 107 s.
+  - Hitclub: bản `3935469580c53d0f` (build `d647d3f4`, 12.323 tệp, 1.144,2 MB, 11.744 đối tượng), gửi 109 s.
+  - Thử khô lại ngay trước khi gửi: cùng mã bản với lần thử khô đã kiểm, tức nội dung build không đổi.
+- **Kiểm bằng hiện vật:**
+  - `client-status`: mỗi cổng chạy đúng bản trên, một lần kích hoạt.
+  - Băm: mỗi cổng tải từ web 62 tệp (`index.html`, `app-config.json`, 60 tệp rút ngẫu nhiên, hạt giống 20261213); sha256 khớp bảng
+    build 62/62.
+  - Trình duyệt: Chrome headless riêng qua CDP, listener `securitypolicyviolation` gắn trước mọi script của trang, chờ 50 s. Cả hai tới
+    cảnh Cocos `Login` (nút ĐĂNG KÝ / ĐĂNG NHẬP, bản 3.26.0). Go88 163, Hitclub 194 yêu cầu, tất cả cùng host. 0 vi phạm CSP, 0 issue
+    CSP, 0 exception.
+  - Console và log còn lại:
+    - `SKIPPED Trying to set empty mapping` (mức error): `NativeInterop.setMapping` (client, `T024/GameUtils.ts:133`) gọi từ
+      `LoadingScene.ts:799`. Cầu nối app gốc rỗng trên web nên client chỉ ghi log.
+    - Cảnh báo meta `apple-mobile-web-app-capable` đã cũ.
+    - 404 `/api/user/auth`: REST 2.1 chưa có.
+- **Lỗi đã biết, sửa ở bản build kế:** Go88 bấm OK đăng nhập thì ném `fb2 is not defined` (vá 3 xoá nhầm thư viện; vá 11 CHỜ GÓI).
+  Hitclub đã có vá 11. Đăng nhập cả hai chưa chạy được cho tới khi có REST 2.1.
+- **Ổ:** trước 18 GB trống / 87 GB (80 %), sau 16 GB (83 %); kho go88 1,2 GB, hitclub 1,1 GB. Ngân sách ổ:
+  `docs/cong/KE-HOACH-HITCLUB-GO88.md` §3.5 thêm dòng kho client.
+- **Bẫy:** hồ sơ chrome-devtools MCP đang do phiên khác giữ ("browser is already running"). Không giết nó; dùng Chrome riêng
+  (`--remote-debugging-port`, thư mục hồ sơ trong scratchpad) và script Node nói giao thức DevTools.
+- **Từ giờ:** vá client gom lại, thử bằng Preview ở máy, build một lần rồi phát hành (chủ chốt 13/12).
+
 ## 2026-12-13 — Aviator bước 1: tách bản Sun Phụng, đường cong nhận tham số, tầng họ không ghi gid (nhánh `portal/rules-a`)
 
 - **Việc:** bước 1 của plan Aviator, lead cổng duyệt (`docs/cong/SO-LUAT-NHOM-A.md` §23). Hai commit, làm như Sâm bước 1:

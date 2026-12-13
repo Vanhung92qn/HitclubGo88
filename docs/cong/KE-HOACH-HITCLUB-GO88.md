@@ -240,10 +240,12 @@ Máy: 8 vCPU, 16 GB RAM, swap 4 GB, 87 GB đĩa (`../VAN-HANH.md` §1). Số đo
   chỉ lớp ứng dụng tốn thêm);
 - volume `postgres`: 2 GB. Gương ván Live nhận qua relay chỉ gồm các game Live của cổng đó, giữ 30 ngày khi bật lịch dọn dữ liệu
   (`Retention:ScheduleEnabled`);
-- log: 1,25 GB (5 container × 250 MB).
+- log: 1,25 GB (5 container × 250 MB);
+- kho client (`/home/deploy/portals/<cổng>/client`): lần phát hành đầu [ĐO 13/12, `du -sh`] go88 1,2 GB, hitclub 1,1 GB. Kho lưu theo
+  nội dung: bản sau chỉ thêm các tệp đã đổi; giữ 5 bản gần nhất (`DEFAULT_KEEP`, `tools/client_release.py`).
 
-Tổng tối đa 4,25 GB mỗi cổng, 8,5 GB cho hai cổng trên 17 GB còn trống. Mỗi tuần đọc trang "Hệ thống › Máy chủ"; vượt ngân sách
-thì lead đưa chủ quyết.
+Tổng tối đa 4,25 GB mỗi cổng, 8,5 GB cho hai cổng trên 17 GB còn trống; tính cả kho client [ĐO 13/12] là 10,8 GB. Sau lần phát hành
+đầu (13/12) ổ còn 16 GB. Mỗi tuần đọc trang "Hệ thống › Máy chủ"; vượt ngân sách thì lead đưa chủ quyết.
 
 **Cửa trước (80/443) — phương án A** (lead duyệt 12/12): Caddy của Sunwin thêm khối site cho bốn tên miền, proxy vào stack cổng qua
 một mạng Docker dùng chung, `platform-edge`. Điều kiện của lead:
