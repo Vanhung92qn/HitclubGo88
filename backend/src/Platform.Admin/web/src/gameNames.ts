@@ -62,6 +62,7 @@ export const GAME_NAMES: Readonly<Record<number, string>> = {
   506: 'Aviator',
   507: 'Rồng Hổ',
   508: 'Kỳ Lân',
+  2202: 'Kim Cương AnyTwo',
 }
 
 // The families: the versions of one game (CLAUDE.md, "họ game và bản game"), and the slots by their frame — the ban dialog's "cả họ".

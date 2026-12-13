@@ -3,6 +3,20 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Hai bài đỏ sẵn trên main: admin gọi tên 2202, bỏ bài bot slot lớn đã lỗi thời (nhánh `portal/mini-genb`, root lead chốt)
+
+- **Việc** (root lead chốt 14/12, hai commit riêng trên c08417c9, trước C2):
+  - Commit test: xoá `BigSlotSpinStoreTests.A_bots_terms_on_a_big_slot_are_refused_and_nothing_is_written`. Từ F1 (ec8ccc16, 08/11) mọi
+    máy slot đều quay bot hũ (`JackpotBots => true`, SlotMachine.cs:97, không máy nào ghi đè). SlotSpinStore.cs:142 chỉ còn từ chối điều
+    kiện bot khi đăng ký mở ⇒ bài này đỏ trên main từ đó. Bài thay thế: SlotBotSpinTests.cs:158.
+  - Commit admin: `gameNames.ts` thêm `2202: 'Kim Cương AnyTwo'` (cả ba admin đang hiện "Game 2202"). Không thêm vào `GAME_FAMILIES`
+    hay `AutoLose.tsx` — để quyết sau. `SlotAdminTests` chờ 2202 đứng cuối (ORDER BY game_id) ở "hôm nay theo game" và ở ô game;
+    ô 2202 đóng, có đúng 3 hũ như V571 chèn (V571_kimcuong_anytwo.sql:22-24).
+- **Nghiệp vụ:** không đổi. Ô 2202 đóng trên admin Sunwin là hệ quả của V571 (migration chung mọi cổng), lead chấp nhận. Commit admin đổi
+  bản build admin ⇒ đi qua lead gộp + deploy như thường.
+- **Kiểm** (build `Platform.slnx --no-incremental`, PG của làn): BigSlotSpinStoreTests 14/14; SlotAdminTests 8/8. Không đột biến
+  (chỉ sửa kỳ vọng cũ, không phải mã tiền — lead dặn).
+
 ## 2026-12-14 — Pha 3 đợt 1, C1: host đời B phục vụ slot mini — bảng dây theo phương ngữ (202 ↔ 2202), `sid`, lỗi qua 1302 (nhánh `portal/mini-genb`)
 
 - **Việc** (THIET-KE-SOCKET-MINI §4 bước 1 phần B + bước 2; lead duyệt plan mã 14/12):

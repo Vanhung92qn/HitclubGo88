@@ -269,7 +269,7 @@ public sealed class SlotAdminTests(PostgresFixture fixture)
 
         // Today game by game: the people's spins, the bot's left out; every mini slot listed, those nobody spun too.
         var today = root.GetProperty("todayByGame").EnumerateArray().ToDictionary(g => g.GetProperty("gameId").GetInt16());
-        Assert.Equal([MiniPokerMachine.Gid, KimCuongClassicMachine.Gid, ThanTaiMachine.Gid, ThuyCungMachine.Gid, HaiTacMachine.Gid, AvengerMachine.Gid, DragonBallMachine.Gid], today.Keys);
+        Assert.Equal([MiniPokerMachine.Gid, KimCuongClassicMachine.Gid, ThanTaiMachine.Gid, ThuyCungMachine.Gid, HaiTacMachine.Gid, AvengerMachine.Gid, DragonBallMachine.Gid, SlotMachines.KimCuongAnyTwoGid], today.Keys);
         Assert.Equal(4, today[MiniPokerMachine.Gid].GetProperty("spins").GetInt32());
         Assert.Equal(2, today[MiniPokerMachine.Gid].GetProperty("players").GetInt32());
         Assert.Equal(
@@ -280,7 +280,7 @@ public sealed class SlotAdminTests(PostgresFixture fixture)
 
         // The tiles: every slot of the family, by gid, its switch, its jackpots.
         var games = root.GetProperty("games").EnumerateArray().ToList();
-        Assert.Equal([MiniPokerMachine.Gid, KimCuongClassicMachine.Gid, ThanTaiMachine.Gid, ThuyCungMachine.Gid, HaiTacMachine.Gid, AvengerMachine.Gid, DragonBallMachine.Gid], games.Select(g => g.GetProperty("gameId").GetInt16()));
+        Assert.Equal([MiniPokerMachine.Gid, KimCuongClassicMachine.Gid, ThanTaiMachine.Gid, ThuyCungMachine.Gid, HaiTacMachine.Gid, AvengerMachine.Gid, DragonBallMachine.Gid, SlotMachines.KimCuongAnyTwoGid], games.Select(g => g.GetProperty("gameId").GetInt16()));
         Assert.True(games[0].GetProperty("open").GetBoolean());
         Assert.False(games[4].GetProperty("open").GetBoolean());
         Assert.Equal(3, games[4].GetProperty("jackpots").GetArrayLength());
@@ -288,6 +288,10 @@ public sealed class SlotAdminTests(PostgresFixture fixture)
         Assert.Equal(3, games[5].GetProperty("jackpots").GetArrayLength());
         Assert.False(games[6].GetProperty("open").GetBoolean());
         Assert.Equal(3, games[0].GetProperty("jackpots").GetArrayLength());
+
+        // Kim Cương AnyTwo (2202) as V571 brings it to every database: closed, its three jackpots (V571_kimcuong_anytwo.sql:22-24).
+        Assert.False(games[7].GetProperty("open").GetBoolean());
+        Assert.Equal(3, games[7].GetProperty("jackpots").GetArrayLength());
 
         // The readers are admin_board_reader's, run by the backoffice and by no runtime role.
         Assert.Equal(
