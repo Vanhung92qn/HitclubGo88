@@ -6,8 +6,8 @@ namespace Platform.Api.Tests.Dialects;
 
 /// <summary>
 /// The REST of the portal's wire, chosen once as the API is built (RestDialects, step 1.3): an API of a generation-B portal serves none
-/// of the Sunwin client's routes — its own come with step 2.1 — while what is no client's (health, the live relay) is served on every
-/// wire. On the original portal the client's routes answer as they always did.
+/// of the Sunwin client's routes — its own, step 2.1's, are GenerationBRestTests' — while what is no client's (health, the live relay) is
+/// served on every wire. On the original portal the client's routes answer as they always did.
 /// </summary>
 public sealed class RestDialectTests
 {

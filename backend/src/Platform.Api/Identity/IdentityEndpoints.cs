@@ -261,19 +261,6 @@ public static partial class IdentityEndpoints
         return lease.IsAcquired;
     }
 
-    /// <summary>Sign-ups per client address — farming accounts — on top of the per-address request limit.</summary>
-    private sealed class SignupLimiter : IDisposable
-    {
-        private readonly PartitionedRateLimiter<string> _limiter = PartitionedRateLimiter.Create<string, string>(address =>
-            RateLimitPartition.GetFixedWindowLimiter(
-                address,
-                _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromHours(1), QueueLimit = 0 }));
-
-        public ValueTask<RateLimitLease> AcquireAsync(string address, CancellationToken ct) => _limiter.AcquireAsync(address, 1, ct);
-
-        public void Dispose() => _limiter.Dispose();
-    }
-
     private static ClientInfo ClientOf(HttpContext http, IdRequest request) =>
         new(request.DeviceId, request.PlatformId, http.Connection.RemoteIpAddress, http.Request.Headers.UserAgent.ToString());
 

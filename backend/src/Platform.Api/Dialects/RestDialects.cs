@@ -1,4 +1,5 @@
 using Platform.Api.ClientConfig;
+using Platform.Api.Dialects.SimmsJson;
 using Platform.Api.Identity;
 using Platform.Api.Live;
 using Platform.Api.Lobby;
@@ -14,8 +15,8 @@ namespace Platform.Api.Dialects;
 /// <list type="bullet">
 /// <item>Sunwin's: its five groups, in the order they always had — the client's boot configuration, <c>/id</c>, the lobby's, the payment
 /// gateway's and the live pages'.</item>
-/// <item>The generation-B clients' (Hitclub, Go88): none yet — their profile, login and token routes are step 2.1's
-/// (docs/cong/go88/HOP-DONG-DANG-NHAP.md). Not one of Sunwin's is served to them.</item>
+/// <item>The generation-B clients' (Hitclub, Go88): their profile, captcha, login, sign-up, session check, logout and safe's balance
+/// (<see cref="SimmsJsonRest"/>, step 2.1; docs/cong/go88/HOP-DONG-DANG-NHAP.md §2.7). Not one of Sunwin's is served to them.</item>
 /// </list>
 /// </summary>
 internal static class RestDialects
@@ -33,6 +34,7 @@ internal static class RestDialects
                 builder.AddLiveEndpoints();
                 return builder;
             case WireDialect.SimmsJson:
+                builder.AddSimmsJsonRest();
                 return builder;
             case var wire:
                 throw new InvalidOperationException($"No REST dialect speaks the wire {wire}.");
@@ -52,6 +54,7 @@ internal static class RestDialects
                 app.MapLiveEndpoints();
                 return app;
             case WireDialect.SimmsJson:
+                app.MapSimmsJsonRest();
                 return app;
             case var wire:
                 throw new InvalidOperationException($"No REST dialect speaks the wire {wire}.");

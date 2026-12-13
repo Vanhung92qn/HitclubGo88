@@ -1,0 +1,217 @@
+using System.Net;
+using System.Reflection;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using Platform.Core.Identity;
+
+namespace Platform.Api.Tests.Dialects;
+
+/// <summary>
+/// The generation-B REST as a host serves it, without a database (step 2.1; docs/cong/go88/HOP-DONG-DANG-NHAP.md §1.5, §2.7): the profile
+/// against the temporary one the portal's door served, key by key; the routes of a generation-B API, exactly; none of them on Sunwin's;
+/// and what a failure the server cannot answer looks like. The flows themselves run on PostgreSQL (Platform.Identity.Tests' GenBRestTests).
+/// </summary>
+public sealed class GenerationBRestTests
+{
+    /// <summary>
+    /// The door's temporary profile, verbatim from deploy/portal/Caddyfile at commit c168b0b9 (its <c>respond &lt;&lt;JSON</c> block), with
+    /// <c>{$PLATFORM_SITE_HOST}</c> standing for the portal's host. Kept here: step 2.1's door no longer serves it.
+    /// </summary>
+    private const string TemporaryProfile = """
+        {
+         "user": {
+          "login_url": "https://{$PLATFORM_SITE_HOST}/api/user/login",
+          "verify_token_url": "https://{$PLATFORM_SITE_HOST}/api/user/verify",
+          "logout_url": "https://{$PLATFORM_SITE_HOST}/api/user/logout",
+          "auth_url": "https://{$PLATFORM_SITE_HOST}/api/user/auth"
+         },
+         "server_vg": {
+          "card_game": {"uri": "wss://{$PLATFORM_SITE_HOST}/ws/card", "isSubProtocol": false, "isNeedVerifyTokenFirst": false, "isSkipVerifyWhenLogin": false},
+          "mini_game": {"uri": "wss://{$PLATFORM_SITE_HOST}/ws/mini", "isSubProtocol": false}
+         },
+         "pay": {"urls": {"postSafeLoad": "https://{$PLATFORM_SITE_HOST}/api/pay/safe-load"}},
+         "isEnableRecaptcha": 0,
+         "popupFAQRemoteConfig": {},
+         "profileSource": "portal-door-temporary"
+        }
+        """;
+
+    /// <summary>The generation-B client's routes (method and path), step 2.1's: profile, captcha, login, sign-up, session check, logout, safe.</summary>
+    private static readonly string[] GenerationBRoutes =
+    [
+        "GET /8go88", "GET /8go88demo", "GET /ahit", "GET /ahitdemo",
+        "POST /api/user/auth", "POST /api/user/login", "POST /api/user/register", "GET /api/user/verify", "POST /api/user/logout",
+        "POST /api/pay/safe-load",
+    ];
+
+    /// <summary>What is no client's, on every wire: health, the live relay.</summary>
+    private static readonly string[] EveryWireRoutes = ["* /health/live", "* /health/ready", "GET /health/version", "GET /gw/live-relay/v1/changes"];
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    public static TheoryData<string, string> PortalsAndProfiles => new()
+    {
+        { "hitclub", "/ahit" }, { "hitclub", "/ahitdemo" }, { "hitclub", "/8go88" }, { "hitclub", "/8go88demo" },
+        { "go88", "/8go88" }, { "go88", "/8go88demo" }, { "go88", "/ahit" }, { "go88", "/ahitdemo" },
+    };
+
+    [Theory]
+    [MemberData(nameof(PortalsAndProfiles))]
+    public async Task The_profile_differs_from_the_doors_temporary_one_in_exactly_four_keys(string portal, string path)
+    {
+        await using var api = ApiHost.Create(portal: portal);
+        using var client = api.CreateClient();
+
+        using var response = await client.GetAsync(new Uri($"{path}?key=1765600000000", UriKind.Relative), Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("application/json; charset=utf-8", response.Content.Headers.ContentType?.ToString());
+        Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
+        var bytes = await response.Content.ReadAsByteArrayAsync(Ct);
+        Assert.False(bytes is [0xEF, 0xBB, 0xBF, ..], "The profile starts with a BOM.");
+        var served = Leaves(JsonNode.Parse(bytes)!);
+        var temporary = Leaves(JsonNode.Parse(TemporaryProfile.Replace("{$PLATFORM_SITE_HOST}", "lab.example", StringComparison.Ordinal))!);
+
+        var differences = served.Keys.Union(temporary.Keys)
+            .Where(key => !served.TryGetValue(key, out var now) || !temporary.TryGetValue(key, out var then) || now != then)
+            .Select(key => $"{key}: {temporary.GetValueOrDefault(key, "(absent)")} -> {served.GetValueOrDefault(key, "(absent)")}")
+            .Order(StringComparer.Ordinal);
+
+        Assert.Equal(
+            [
+                "profileSource: \"portal-door-temporary\" -> (absent)",
+                "server_vg.card_game.isSubProtocol: false -> true",
+                "server_vg.mini_game.isSubProtocol: false -> true",
+                "user.register_url: (absent) -> \"https://lab.example/api/user/register\"",
+            ],
+            differences);
+        // Every help button reads popupFAQRemoteConfig[...]: an object, even empty. No public lobby (the owner, 13/12).
+        Assert.Equal("{}", served["popupFAQRemoteConfig"]);
+        Assert.DoesNotContain(served.Keys, key => key.StartsWith("activePublicLobby", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("hitclub")]
+    [InlineData("go88")]
+    public async Task A_generation_b_api_serves_exactly_its_clients_routes_and_what_every_wire_has(string portal)
+    {
+        await using var api = ApiHost.Create(portal: portal);
+        using var client = api.CreateClient();
+        using var started = await client.GetAsync(new Uri("/health/live", UriKind.Relative), Ct);
+
+        Assert.Equal(GenerationBRoutes.Concat(EveryWireRoutes).Order(StringComparer.Ordinal), RoutesOf(api));
+    }
+
+    [Fact]
+    public async Task The_original_portal_serves_none_of_the_generation_b_routes()
+    {
+        await using var api = ApiHost.Create();
+        using var client = api.CreateClient();
+
+        foreach (var route in GenerationBRoutes)
+        {
+            var (method, path) = (route.Split(' ')[0], route.Split(' ')[1]);
+            using var request = new HttpRequestMessage(new HttpMethod(method), new Uri(path, UriKind.Relative));
+            using var response = await client.SendAsync(request, Ct);
+            Assert.True(response.StatusCode == HttpStatusCode.NotFound, $"{route}: {response.StatusCode}");
+        }
+
+        Assert.DoesNotContain(RoutesOf(api), route => GenerationBRoutes.Contains(route));
+    }
+
+    /// <summary>
+    /// A session check the server could not answer is an HTTP 503: the card socket's handler signs the player out on any body without
+    /// data, but leaves an HTTP error alone (WSCardGameHandle.onVerifyTokenError). Any other call answers "busy" with HTTP 200, no data.
+    /// </summary>
+    [Fact]
+    public async Task A_failure_the_server_cannot_answer_is_a_503_for_the_session_check_and_a_busy_toast_elsewhere()
+    {
+        await using var api = ApiHost.Create(portal: "hitclub").WithWebHostBuilder(web => web.ConfigureServices(services =>
+        {
+            services.AddSingleton(DispatchProxy.Create<IIdentityService, FailingProxy>());
+            services.AddSingleton<ICaptchaStore>(new AcceptingCaptchas());
+        }));
+        using var client = api.CreateClient();
+
+        using var verify = await client.GetAsync(new Uri("/api/user/verify?token=rt_x", UriKind.Relative), Ct);
+        using var login = await client.PostAsync(
+            new Uri("/api/user/login", UriKind.Relative),
+            new StringContent("""{"username":"anyone01","password":"secret123","token":"cp_x","captcha":"abcd"}""", Encoding.UTF8, "application/json"),
+            Ct);
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, verify.StatusCode);
+        AssertBusy(await verify.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        AssertBusy(await login.Content.ReadAsStringAsync(Ct));
+    }
+
+    private static void AssertBusy(string body)
+    {
+        using var reply = JsonDocument.Parse(body);
+        Assert.Equal(["code", "message", "status"], reply.RootElement.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
+        Assert.Equal("FAIL", reply.RootElement.GetProperty("status").GetString());
+        Assert.Equal(1, reply.RootElement.GetProperty("code").GetInt32());
+        Assert.Equal(IdentityMessages.Busy, reply.RootElement.GetProperty("message").GetString());
+    }
+
+    /// <summary>"METHOD /path" of every route the host maps; "*" for a route of any method.</summary>
+    private static List<string> RoutesOf(WebApplicationFactory<Program> api) =>
+        api.Services.GetRequiredService<EndpointDataSource>().Endpoints
+            .OfType<RouteEndpoint>()
+            .SelectMany(endpoint => (endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? ["*"])
+                .Select(method => $"{method} {endpoint.RoutePattern.RawText}"))
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+    /// <summary>Every leaf of the tree by its dotted path, as JSON text; an empty object or array is a leaf.</summary>
+    private static Dictionary<string, string> Leaves(JsonNode root)
+    {
+        var leaves = new Dictionary<string, string>(StringComparer.Ordinal);
+        Walk(root, "");
+        return leaves;
+
+        void Walk(JsonNode? node, string path)
+        {
+            switch (node)
+            {
+                case JsonObject obj when obj.Count > 0:
+                    foreach (var (key, child) in obj)
+                    {
+                        Walk(child, path.Length == 0 ? key : $"{path}.{key}");
+                    }
+
+                    break;
+                case JsonArray array when array.Count > 0:
+                    for (var i = 0; i < array.Count; i++)
+                    {
+                        Walk(array[i], $"{path}[{i}]");
+                    }
+
+                    break;
+                default:
+                    leaves[path] = node?.ToJsonString() ?? "null";
+                    break;
+            }
+        }
+    }
+
+    /// <summary>An identity service whose every call fails, as one would on a database that does not answer.</summary>
+    public class FailingProxy : DispatchProxy
+    {
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) =>
+            throw new InvalidOperationException("The database does not answer (test).");
+    }
+
+    /// <summary>Takes any captcha: here only to reach the sign-in that fails.</summary>
+    private sealed class AcceptingCaptchas : ICaptchaStore
+    {
+        public Task<IssuedCaptcha> IssueAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<bool> ConsumeAsync(string? token, string? typed, CancellationToken cancellationToken) => Task.FromResult(true);
+    }
+}

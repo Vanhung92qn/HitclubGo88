@@ -8,7 +8,9 @@ namespace Platform.Identity.Tests;
 
 /// <summary>The real API (Program.cs) on an in-memory server, connected to a fresh database as the runtime role.</summary>
 /// <param name="settings">More configuration for this API (the Bot API's address and the bot key of the phone verification tests).</param>
-internal sealed class ApiOverDatabase(TestDatabase db, CapturedLogs? logs, IReadOnlyDictionary<string, string?>? settings = null)
+/// <param name="services">Services in place of the API's own (a generation-B portal's stamp, a fixed source of display names).</param>
+internal sealed class ApiOverDatabase(
+    TestDatabase db, CapturedLogs? logs, IReadOnlyDictionary<string, string?>? settings = null, Action<IServiceCollection>? services = null)
     : WebApplicationFactory<Program>
 {
     public TestDatabase Db { get; } = db;
@@ -21,6 +23,11 @@ internal sealed class ApiOverDatabase(TestDatabase db, CapturedLogs? logs, IRead
         foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
         {
             builder.UseSetting(key, value);
+        }
+
+        if (services is not null)
+        {
+            builder.ConfigureServices(services);
         }
 
         if (logs is not null)

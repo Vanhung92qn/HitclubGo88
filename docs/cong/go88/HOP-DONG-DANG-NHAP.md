@@ -455,23 +455,29 @@ vá (`H:\clients\go88-m1`) cùng mã. PDK = `T619/PopupDangKy.ts`. Quyết đị
 
 | Đường | Client gọi | Server làm | Trả |
 |---|---|---|---|
-| `POST /api/user/auth` (cả `?register=get-captcha`) | nạp profile, mở popup đăng nhập / đăng ký, bấm làm mới | cấp một captcha | `{auth: 1, c: {color: 0, token, b64, message}}` |
+| `POST /api/user/auth` (cả `?register=get-captcha`) | nạp profile, mở popup đăng nhập / đăng ký, bấm làm mới | cấp một captcha; không đọc thân | `{auth: 1, c: {color: 0, token, b64, message: ""}}` |
 | `POST /api/user/login` | [H] PDN | captcha trước, rồi đăng nhập | `data: [{session_id, token, token2, username, fullname}]` |
 | `POST /api/user/register` | [H] PDK | công tắc đăng ký, captcha, rồi `SignUpAsync` | như đăng nhập |
-| `GET /api/user/verify?token=&fg=` | mục 2.6 | `VerifySessionAsync` | sống: như đăng nhập; hết: `{status: "FAIL", code: 401, message, data: []}` |
-| `POST /api/user/logout` (`X-TOKEN`) | đăng xuất | `SignOutAsync` với `session_id` | `{status: "OK", code: 200}` |
-| `POST /api/pay/safe-load` (`X-TOKEN`) | mục 2.5 | ĐỌC số dư két trong sổ cái, không ghi gì | `{status: "OK", code: 200, data: [{extra_balance}]}` |
+| `GET /api/user/verify?token=&fg=` | mục 2.6 | `VerifySessionAsync` | sống: như đăng nhập; hết hay bị khoá: `{status: "FAIL", code: 401, message, data: []}`; không rõ: HTTP 503 (dưới đây) |
+| `POST /api/user/logout` (`X-TOKEN`) | đăng xuất | `SignOutAsync` với `session_id` | `{status: "OK", code: 200, message: ""}` |
+| `POST /api/pay/safe-load` (`X-TOKEN`) | mục 2.5 | ĐỌC số dư két trong sổ cái, không ghi gì | `{status: "OK", code: 200, message: "", data: [{extra_balance}]}`; phiên hết: `{status: "FAIL", code: 401, message}` |
 
 - Mọi trả lời là HTTP 200 kèm `{status, code, message, …}`, kể cả khi vượt giới hạn tần suất (KHÔNG 429): client chỉ đọc thân và bật lại
-  nút khi HTTP 200–399 ([H] PDN:492-493, PDK:159).
+  nút khi HTTP 200–399 ([H] PDN:492-493, PDK:159). `code` trong thân: 200 thành công; 400 kèm `auth: 1` thiếu captcha; 203 captcha sai;
+  1 lỗi nghiệp vụ (câu chữ trong `message`); 401 phiên hết; 403 `Origin` lạ; 429 vượt giới hạn.
+- Ngoại lệ duy nhất: xác thực phiên mà server không trả lời được (DB lỗi, vượt giới hạn) ⇒ **HTTP 503**, thân `{status: "FAIL", code,
+  message}`. Lý do: khi socket card kết nối, client đăng xuất nếu thân không có `data` hoặc `data` rỗng, nhưng KHÔNG làm gì nếu HTTP lỗi
+  ([H] `T643/WSCardGameHandle.ts`:156-181, `onVerifyTokenError` rỗng). Trả HTTP 200 thì một lúc trục trặc sẽ đăng xuất oan. Lúc mở trang,
+  hai trường hợp như nhau: về màn đăng nhập ([H] LS:476-483).
 - 🔴 Trả lời LỖI của `login` và `register` không bao giờ có khoá `data`: PDK coi mọi `data` là thành công (PDK:162-163) rồi đọc
   `data[0].token`.
 - Không gửi trong trả lời đăng nhập: `username_tmp` / `changed_username` (ép đổi tên), `force_up`, `otps`, `deny_game_ids`, `p`.
 - `fullname` = tên hiển thị, `username` = tên đăng nhập.
 - Không kiểm `sign` / `time` (mục 2.2): muối nằm trong mã client, ai cũng đọc được. `fg` / `fg_id`: server không cần, không lưu, không log.
-- Chống CSRF (câu hỏi mở 9): mọi POST của `/api/*` bị từ chối khi `Origin` có mặt mà khác origin của cổng; đăng nhập đòi thêm
-  Content-Type JSON (như `/id` của Sunwin); thân tối đa 16 KiB. Captcha và đăng ký đi không Content-Type (simple request, không
-  preflight) ⇒ server đọc JSON bất kể Content-Type.
+- Chống CSRF (câu hỏi mở 9): mọi POST của `/api/*` bị từ chối khi `Origin` có mặt mà khác origin của cổng (so đúng từng ký tự với
+  `Platform:PublicOrigin`) ⇒ `{status: "FAIL", code: 403, message}`, không chạy gì (không cấp captcha, không tiêu captcha, không đăng
+  xuất). Đăng nhập đòi thêm Content-Type JSON (như `/id` của Sunwin); thân tối đa 16 KiB. Captcha và đăng ký đi không Content-Type
+  (simple request, không preflight) ⇒ server đọc JSON bất kể Content-Type.
 - Giới hạn theo địa chỉ: cấp captcha 30 lần/phút (client tự giãn 2 s mỗi lần); đăng nhập, xác thực phiên, đăng xuất, safe-load chung một
   nhóm; đăng ký thêm giới hạn đăng ký có sẵn. Giới hạn đoán mật khẩu theo tài khoản giữ nguyên (`SignInThrottle`): quá 10 lần không đúng
   mật khẩu trong 15 phút kể từ lần đầu thì mọi lần đăng nhập vào tài khoản đó bị từ chối tới hết khung 15 phút, kể cả khi đúng mật khẩu.
@@ -523,11 +529,17 @@ vá (`H:\clients\go88-m1`) cùng mã. PDK = `T619/PopupDangKy.ts`. Quyết đị
 Mở lại trang bằng `session_id` đã lưu: đi qua xác thực phiên, không qua captcha.
 
 **Đăng ký** (chạy thật; production ĐÓNG):
-- Công tắc `Identity:RegistrationOpen`, mặc định đóng. Đóng ⇒ VẪN tiêu captcha trước: đúng đáp án thì trả câu chữ "đăng ký đã đóng", sai
-  thì 203; không tạo dòng nào.
+- Công tắc `Identity:RegistrationOpen` (cùng công tắc với `/id` của Sunwin). Trong mã, không đặt nghĩa là mở; production đóng vì
+  `deploy/compose.yml` ghi `"false"` và stack cổng thừa hưởng giá trị đó. Đóng ⇒ VẪN tiêu captcha trước: đúng đáp án thì trả câu chữ
+  "đăng ký đã đóng", sai thì 203; không tạo dòng nào.
 - Mở ⇒ `SignUpAsync`, cùng đường với `create-account`: người chơi, tài khoản sổ cái và khoản thưởng đăng ký trong một giao dịch.
 - Luật client (PDK:82-131): tên không dấu, không ký tự đặc biệt, 6–15; mật khẩu ≥ 6 và nhập lại khớp; `fullname` = tên đăng nhập. Luật
-  server giữ nguyên (tên 6–20 chữ thường/số; mật khẩu 6–30, có chữ và số). Tên hiển thị do server sinh, khác tên đăng nhập (tạm, Q5).
+  server giữ nguyên (tên 6–20 chữ thường/số; mật khẩu 6–30, có chữ và số).
+- Tên hiển thị do server sinh (Q5(b), lead cổng 13/12; hoãn tới ngày mở đăng ký): `player` + 8 chữ số ngẫu nhiên, không lấy từ bộ sinh tên
+  của bot và đám đông. Bị chiếm thì rút tên khác, tối đa 4 lần, rồi trả câu chữ "hệ thống bận" và không tạo dòng nào. Client nhận tên đó ở
+  `fullname`. Không đọc `fullname` và `avatar` client gửi.
+- `aff_id` (query `?a=` của trang) là mã giới thiệu, như `affId` của Sunwin; mã lạ thì đăng ký không có người giới thiệu.
+- Cùng bộ giới hạn đăng ký theo địa chỉ với `/id` của Sunwin (`SignupLimiter`, 30 lần/giờ mỗi địa chỉ), cộng giới hạn chung 120 lần/phút.
 - Lỗi ⇒ client toast `message` và tự xin captcha mới.
 
 ## 3. Socket card

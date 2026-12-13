@@ -151,8 +151,10 @@ public sealed class CaptchaStoreTests(PostgresFixture fixture)
 
         // 94 printable characters tried: the CHECK takes exactly the generator's table (and only its length, below).
         Assert.Equal(CaptchaAlphabet.Symbols, string.Concat(admitted));
-        await Assert.ThrowsAsync<PostgresException>(() => h.Db.ScalarAsync<long>(
+        var tooShort = await Assert.ThrowsAsync<PostgresException>(() => h.Db.ScalarAsync<long>(
             "INSERT INTO identity.captcha (token_hash, answer, created_at, expires_at) VALUES (sha256('x'), 'abc', now(), now() + interval '1 minute') RETURNING 1"));
+        Assert.Equal(PostgresErrorCodes.CheckViolation, tooShort.SqlState);
+        Assert.Equal("ck_captcha_answer", tooShort.ConstraintName);
     }
 
     [Fact]

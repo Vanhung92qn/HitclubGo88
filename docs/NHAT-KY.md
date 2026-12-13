@@ -3,6 +3,64 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Cổng đời B 2.1 + 2.2, bước B3: REST đời B — hồ sơ, captcha, đăng nhập, đăng ký, xác thực phiên, đăng xuất, két (nhánh `portal/login-lobby`)
+
+- **Việc:** api của cổng đời B (Hitclub, Go88) phục vụ REST của client đời B, theo hợp đồng `docs/cong/go88/HOP-DONG-DANG-NHAP.md` §2.7.
+  Chưa đổi cửa cổng (B5): trên production cửa vẫn phát profile tĩnh cho tới khi B5 gộp.
+- **Tệp:**
+  - `Platform.Api/Dialects/SimmsJson/`:
+    - `SimmsJsonRest` (đường, DI, giới hạn tần suất);
+    - `SimmsJsonProfile` (profile dựng từ `Platform:PublicOrigin`);
+    - `SimmsJsonWireModels` (tên ô tường minh).
+  - `RestDialects`: nhánh `SimmsJson` gọi `AddSimmsJsonRest` / `MapSimmsJsonRest`.
+  - `Platform.Api/Identity/SignupLimiter.cs`: chuyển nguyên văn ra khỏi `IdentityEndpoints` (tệp Sunwin) để hai phương ngữ dùng chung.
+  - `Platform.Core/Identity/DisplayNames.cs`: `IDisplayNameSource` / `RandomDisplayNames`.
+  - Test:
+    - `GenBRestTests` (PG, 12 bài);
+    - `GenerationBRestTests` (Api, không DB): so profile, bảng đường, host Sunwin 404, lỗi không rõ;
+    - `GenerationBCaptchaTests` (Architecture);
+    - `ApiOverDatabase` nhận thêm dịch vụ thay thế;
+    - `CaptchaStoreTests`: bài INSERT `'abc'` đòi đúng `ck_captcha_answer` (lead nhắc khi duyệt B2).
+- **Nghiệp vụ:**
+  - Mọi trả lời HTTP 200 `{status, code, message, …}`; lỗi đăng nhập / đăng ký không bao giờ có ô `data`.
+  - Ngoại lệ: xác thực phiên mà server không trả lời được (DB lỗi, vượt giới hạn) ⇒ HTTP 503. Lý do ở dưới (cạm bẫy 1).
+  - Đăng nhập: thiếu captcha ⇒ 400 + `auth: 1`; captcha sai / lạ / hết hạn / đã dùng ⇒ 203; rồi mới thử mật khẩu ⇒ code 1 + câu chữ.
+    Captcha bị tiêu trước khi thử mật khẩu.
+  - Đăng ký: captcha (tiêu trước) → công tắc → `SignupLimiter` → `SignUpAsync`. Tên hiển thị do server sinh (`player` + 8 chữ số), bị
+    chiếm thì rút lại, tối đa 4 lần. `aff_id` là mã giới thiệu.
+  - `X-TOKEN` = `session_id` (refresh token, không xoay vòng). Két: đọc `ledger.account` loại két, không ghi gì; không có két thì ném lỗi
+    (quy tắc 20), không trả 0.
+  - `Origin` có mặt mà khác origin cổng ⇒ 403 trong thân, không chạy gì.
+  - Giới hạn theo địa chỉ: captcha 30/phút; đăng nhập, đăng ký, xác thực phiên, đăng xuất, két chung 120/phút.
+  - Thân của `auth_url` không được đọc (có thể mang `session_id`).
+- **Cạm bẫy và cách tránh:**
+  1. Điều kiện 7 của lead (vượt giới hạn trả HTTP 200) sẽ đăng xuất oan ở xác thực phiên: khi socket card kết nối, client đăng xuất nếu thân
+     không có `data` hoặc `data` rỗng, nhưng bỏ qua lỗi HTTP (`T643/WSCardGameHandle.ts`:156-181). Nên riêng xác thực phiên trả HTTP 503
+     khi không rõ (DB lỗi hay vượt giới hạn); lúc mở trang thì hai đường như nhau (về màn đăng nhập). Đã báo lead.
+  2. `IdentityOptions.RegistrationOpen` khi không đặt là MỞ (không phải đóng như B0 ghi); production đóng nhờ `deploy/compose.yml`. Đã sửa
+     HĐĐN §2.7. Các bài PG đặt công tắc tường minh.
+  3. `PortalNeutralityTests` cấm nhắc tên mọi lớp khai báo trong thư mục `Dialects` ở ngoài tầng cổng ⇒ lớp log lồng trong `SimmsJsonRest`
+     đặt tên riêng (`SimmsJsonRestLog`), không dùng `Log`.
+  4. CA1716 chặn tên `Next` trên interface ⇒ `IDisplayNameSource.Draw`.
+- **Kiểm** (build `--no-incremental` cả solution, 0 lỗi, 0 cảnh báo):
+  - PG (`dialect-pg-test`): `GenBRestTests`, `CaptchaStoreTests`, `IdEndpointContractTests`, `GenBSessionTests`, `AvatarEndpointTests`,
+    `EmailEndpointTests`, `HousekeepingTests` 59/59;
+  - `Platform.Api.Tests` trọn dự án 116/116 (gồm golden khởi động của Sunwin, `RestDialectTests`);
+  - `Platform.Architecture.Tests` 93/93; `doc_refs` OK.
+- **Đột biến** (đỏ rồi khôi phục bằng ghi tệp mới, xanh lại trên `--no-incremental`):
+  1. bỏ bước tiêu captcha ⇒ 2 bài đỏ (đăng nhập, đăng ký đóng);
+  2. bỏ phép kiểm công tắc đăng ký ⇒ bài đăng ký đóng đỏ (COUNT người chơi);
+  3. bỏ phép kiểm `Origin` ⇒ bài `Origin` lạ đỏ;
+  4. log `X-TOKEN` ⇒ bài log đỏ;
+  5. bỏ `popupFAQRemoteConfig` ⇒ 8 bài so profile đỏ;
+  6. `isSubProtocol` của socket card về `false` ⇒ 8 bài so profile đỏ;
+  7. đổi tên `token2` ⇒ 7 bài đỏ;
+  8. xác thực phiên hết trả lời không có `data` ⇒ 3 bài đỏ;
+  9. thêm cờ cấu hình bỏ captcha ⇒ bài Architecture đỏ;
+  10. lỗi đăng nhập mang `data: []` ⇒ bài đăng nhập đỏ.
+- **Tệp chạm Sunwin:** `IdentityEndpoints.cs` (chỉ chuyển `SignupLimiter` ra tệp riêng, không đổi hành vi; `IdEndpointContractTests`,
+  golden khởi động xanh nguyên).
+
 ## 2026-12-13 — Cổng đời B 2.1 + 2.2, bước B2: captcha ảnh — kho V575, bộ ghi PNG, vẽ chữ DejaVu (nhánh `portal/login-lobby`)
 
 - **Việc:** captcha ảnh cho đăng nhập và đăng ký đời B. Chủ duyệt Q7 + Q8 ngày 13/12 (lead cổng chuyển): *"đồng ý duyệt"*. Bước này chưa
