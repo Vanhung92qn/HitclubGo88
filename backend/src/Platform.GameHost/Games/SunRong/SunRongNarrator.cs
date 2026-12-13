@@ -79,6 +79,11 @@ internal sealed partial class SunRongNarrator(
     // What tables read: swapped whole.
     private Told? _told;
     private long _version;
+
+    // A result's version and the soi cầu with it are taken under it, and a table reads the version and what it shows under it: a table
+    // read before the result has neither, one read after has both (TellFinishAsync). Only reads and writes of fields under it, never an
+    // await or I/O.
+    private readonly Lock _tellGate = new();
     private int _disposed;
     private Task? _loop;
     private Task? _supervised;
@@ -155,8 +160,15 @@ internal sealed partial class SunRongNarrator(
     public async Task<Outgoing[]?> TableAsync(SunRongWatcher watcher, WebSocketMessageType codec, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(watcher);
-        var version = Volatile.Read(ref _version);
-        if (Volatile.Read(ref _told) is not { } told)
+        long version;
+        Told? read;
+        lock (_tellGate)
+        {
+            version = Volatile.Read(ref _version);
+            read = Volatile.Read(ref _told);
+        }
+
+        if (read is not { } told)
         {
             return null;
         }
@@ -169,10 +181,23 @@ internal sealed partial class SunRongNarrator(
             ? await database.BoundedAsync(token => store.ReadPlayerStakesAsync(round.Id, watcher.PlayerId, token), cancellationToken)
             : new Dictionary<int, long>();
         var pot = Volatile.Read(ref _toldPot);
-        var table = TableOf(told, clock, money, own, pot >= 0 ? pot : null);
+        var finish = told.Finish;
+        var owed = finish is not null && finish.Owed.Contains(watcher);
+        var took = finish is not null && watcher.TookKept(finish.Version);
+        var table = TableOf(told with { Results = ResultsFor(told, owed, took) }, clock, money, own, pot >= 0 ? pot : null);
         watcher.Shown(version);
         return Encode(codec, [SunRongFrames.Table(table)]);
     }
+
+    /// <summary>
+    /// The soi cầu a table shows one zone. The client adds a round to it when its 1956 comes, unchecked (SDBViewController.ts:656), and a
+    /// table replaces it whole (:551-561): a zone still owed its own line of the round's result (1956, kept through any table: it comes
+    /// after this one) sees the soi cầu before that round, the 1956 adding it; every other zone, the round in it.
+    /// </summary>
+    /// <param name="owed">The zone was told the result with its own line (<see cref="FinishTold.Owed"/>).</param>
+    /// <param name="took">A turn of the zone took that line already: it went out, the round with it.</param>
+    internal static ImmutableArray<SunRongResult> ResultsFor(Told told, bool owed, bool took) =>
+        told.Finish is { } finish && owed && !took ? finish.Before : told.Results;
 
     /// <summary>
     /// 1950 as the round stands at <paramref name="clock"/> (docs/HOP-DONG-SUN-RONG.md §5.1). 🔴 The wheel of a round that has not turned
@@ -558,16 +583,32 @@ internal sealed partial class SunRongNarrator(
             results = results.RemoveAt(0);
         }
 
-        Publish(told with { Results = results, Last = new SunRongResultRecord(round.Gn, round.Times.Opens, turn.Spin) });
+        // One copy of the watchers, for whom the result is told with its own line and for the telling below: the same zones, and only
+        // those, are owed it (a zone come since is told neither, its table shows the round).
+        SunRongWatcher[] watchers = [.. _watchers.Keys];
+        var owed = watchers.Where(watcher => positions.ContainsKey(watcher.PlayerId) && golds.ContainsKey(watcher.PlayerId)).ToImmutableHashSet();
         var shown = Math.Max(0, Volatile.Read(ref _toldPot));
-        var version = Interlocked.Increment(ref _version);
-        var plain = new Encoded([Finish(round, turn, shown, null)]);
-        foreach (var watcher in _watchers.Keys)
+        long version;
+        lock (_tellGate)
         {
-            if (positions.TryGetValue(watcher.PlayerId, out var position) && golds.TryGetValue(watcher.PlayerId, out var gold))
+            // The result into the soi cầu and the version that tells it, in one step for every table.
+            version = Interlocked.Increment(ref _version);
+            Publish(told with
             {
+                Results = results,
+                Last = new SunRongResultRecord(round.Gn, round.Times.Opens, turn.Spin),
+                Finish = new FinishTold(version, owed, told.Results),
+            });
+        }
+
+        var plain = new Encoded([Finish(round, turn, shown, null)]);
+        foreach (var watcher in watchers)
+        {
+            if (owed.Contains(watcher))
+            {
+                var position = positions[watcher.PlayerId];
                 var won = shares?.GetValueOrDefault(watcher.PlayerId) ?? 0;
-                var line = new SunRongFinishLine(watcher.PlayerId, (position.Returned ?? 0) + won, gold, won);
+                var line = new SunRongFinishLine(watcher.PlayerId, (position.Returned ?? 0) + won, golds[watcher.PlayerId], won);
                 watcher.Offer(version, Encode(watcher.Codec, [Finish(round, turn, shown, line)]), kept: true);
             }
             else
@@ -743,7 +784,10 @@ internal sealed partial class SunRongNarrator(
         }
     }
 
-    /// <summary>Published before the version that tells it is taken (<see cref="TableAsync"/> reads the version first).</summary>
+    /// <summary>
+    /// Published before the version that tells it is taken (<see cref="TableAsync"/> reads the version first); a result with its version,
+    /// under <see cref="_tellGate"/>.
+    /// </summary>
     private void Publish(Told told) => Volatile.Write(ref _told, told);
 
     private async Task RetryLaterAsync(SunRongWatcher watcher)
@@ -789,7 +833,20 @@ internal sealed partial class SunRongNarrator(
     /// <param name="ReadAt">This host's monotonic clock when it was read.</param>
     /// <param name="Results">The settled rounds shown in the soi cầu, oldest first, at most <see cref="SunRongWire.MostResults"/>.</param>
     /// <param name="Last">The newest settled round: where the wheel rests while the next one takes bets.</param>
-    internal sealed record Told(SunRongRoundRecord Round, DateTimeOffset Clock, long ReadAt, ImmutableArray<SunRongResult> Results, SunRongResultRecord? Last);
+    /// <param name="Finish">This round's result as told, once it was: gone with the next round's <see cref="Told"/>.</param>
+    internal sealed record Told(
+        SunRongRoundRecord Round,
+        DateTimeOffset Clock,
+        long ReadAt,
+        ImmutableArray<SunRongResult> Results,
+        SunRongResultRecord? Last,
+        FinishTold? Finish = null);
+
+    /// <summary>A round's result as told (1956, <see cref="TellFinishAsync"/>).</summary>
+    /// <param name="Version">The version that told it, taken with the soi cầu that has it.</param>
+    /// <param name="Owed">The zones told it with their own line, kept through any table: a copy, not the narrator's list.</param>
+    /// <param name="Before">The soi cầu before the round: what a table shows a zone still owed its line (<see cref="ResultsFor"/>).</param>
+    internal sealed record FinishTold(long Version, ImmutableHashSet<SunRongWatcher> Owed, ImmutableArray<SunRongResult> Before);
 
     /// <summary>Frames, encoded once per frame type, for every zone of that type.</summary>
     private sealed class Encoded(JsonArray[] frames)

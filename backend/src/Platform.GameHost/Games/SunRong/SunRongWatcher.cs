@@ -11,7 +11,7 @@ namespace Platform.GameHost.Games.SunRong;
 /// it in ONE turn; at most one turn of the zone waits in the socket's queue, so a bet's answer never queues behind what is told. A
 /// zone that fell behind gets a fresh table (1950) in place of what waits, never a close.
 /// </summary>
-/// <remarks>Versions are the narrator's: a table read at version V shows everything told up to V, so what waits up to V is dropped when it is shown, except a frame no table shows (a result's own line, a refund's), kept and sent after it.</remarks>
+/// <remarks>Versions are the narrator's: a table read at version V shows everything told up to V, so what waits up to V is dropped when it is shown, except a frame no table shows (a result's own line, a refund's), kept and sent after the first table read once it was told: never after an older one. A result's own line also adds its round to the soi cầu: a table read while the zone is owed it leaves the round out (<see cref="TookKept"/>; SunRongNarrator.ResultsFor).</remarks>
 internal sealed class SunRongWatcher : IZoneWatch
 {
     /// <summary>Frames a zone may have waiting; with more it is behind.</summary>
@@ -28,6 +28,9 @@ internal sealed class SunRongWatcher : IZoneWatch
     private bool _stale = true;
     private long _staleAt;
     private bool _disposed;
+
+    // Under _gate: the newest version of a frame no table shows that a turn took, −1 before the first (TookKept).
+    private long _keptTaken = -1;
 
     // 1 while a turn of the work loop is queued for the zone.
     private int _queued;
@@ -114,6 +117,18 @@ internal sealed class SunRongWatcher : IZoneWatch
             }
 
             _waiting.RemoveAll(narration => !narration.Kept && narration.Version <= _shown);
+        }
+    }
+
+    /// <summary>
+    /// The narrator, reading a table: whether the frame no table shows told at <paramref name="version"/> went out yet, a turn having
+    /// taken it. Kept frames go in the order told, so a later one taken says this one went before it.
+    /// </summary>
+    public bool TookKept(long version)
+    {
+        lock (_gate)
+        {
+            return _keptTaken >= version;
         }
     }
 
@@ -215,7 +230,8 @@ internal sealed class SunRongWatcher : IZoneWatch
         lock (_gate)
         {
             // Fallen behind again while the table was read: what waits no longer follows it without a gap, and the turn queued
-            // since brings a newer one. What is KEPT goes now all the same.
+            // since brings a newer one. What is KEPT goes now if it was told by the version this table was read at; told after it
+            // (a refund told while the table was read), it waits for the newer table: never between an older table and the newer one.
             after = _stale ? TakeKept() : TakeWaiting();
         }
 
@@ -230,15 +246,19 @@ internal sealed class SunRongWatcher : IZoneWatch
         _waiting.RemoveAll(narration => !narration.Kept);
     }
 
-    /// <summary>Under _gate: the frames no table shows leave with the table that is about to go alone.</summary>
+    /// <summary>
+    /// Under _gate: the frames no table shows, told by the version of the table about to go alone (<see cref="_shown"/>), leave with
+    /// it; those told after it stay for the next table.
+    /// </summary>
     private Outgoing[] TakeKept()
     {
         List<Outgoing>? kept = null;
         foreach (var narration in _waiting)
         {
-            if (narration.Kept)
+            if (narration.Kept && narration.Version <= _shown)
             {
                 (kept ??= []).AddRange(narration.Frames);
+                _keptTaken = Math.Max(_keptTaken, narration.Version);
             }
         }
 
@@ -247,7 +267,7 @@ internal sealed class SunRongWatcher : IZoneWatch
             return [];
         }
 
-        _waiting.RemoveAll(narration => narration.Kept);
+        _waiting.RemoveAll(narration => narration.Kept && narration.Version <= _shown);
         return [.. kept];
     }
 
@@ -260,6 +280,14 @@ internal sealed class SunRongWatcher : IZoneWatch
         }
 
         _shown = Math.Max(_shown, _waiting[^1].Version);
+        foreach (var narration in _waiting)
+        {
+            if (narration.Kept)
+            {
+                _keptTaken = Math.Max(_keptTaken, narration.Version);
+            }
+        }
+
         Outgoing[] frames = _waiting.Count == 1 ? _waiting[0].Frames : [.. _waiting.SelectMany(narration => narration.Frames)];
         _waiting.Clear();
         return frames;

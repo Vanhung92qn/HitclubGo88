@@ -10,7 +10,11 @@ namespace Platform.GameHost.Tests;
 /// <see cref="Waiting"/> returns; one queued while a turn runs follows it, as on a socket's loop. Between two calls a narrator makes,
 /// nothing then runs but what the first call itself queued: an order a socket keeps only by timing is kept or broken on every run.
 /// </summary>
-internal sealed class InlineZone : IZoneWatches
+/// <param name="deaf">
+/// A deaf zone takes no turn when told: what is told waits in its watcher, falling behind as a socket that stopped reading does, until
+/// a turn the test runs (<see cref="Turn"/>).
+/// </param>
+internal sealed class InlineZone(bool deaf = false) : IZoneWatches
 {
     private readonly Lock _turns = new();
     private readonly Lock _seen = new();
@@ -48,6 +52,11 @@ internal sealed class InlineZone : IZoneWatches
 
     public bool Waiting(IZoneWatch watch)
     {
+        if (deaf)
+        {
+            return true;
+        }
+
         Turn(async () =>
         {
             var frames = await watch.TakeAsync(CancellationToken.None);

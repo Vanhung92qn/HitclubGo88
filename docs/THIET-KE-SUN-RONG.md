@@ -221,6 +221,7 @@ thì đọc lại ván trước và kể nốt `1956` / `1964` trước:
 
 Ảnh chụp `1950` theo trạng thái (hợp đồng §5.1): `BETTING` / `RESULTING` (`second` = giây tới lúc dừng) / `ENDED`; `htr` ≤ 109 ván đã
 quyết toán, **không bao giờ đúng 108**.
+Zone còn nợ dòng `1956` của chính mình (khung giữ qua bàn, chưa đi) thì `htr` của bàn đọc lúc đó **chưa có** ván vừa kết: client tự thêm ván khi `1956` tới (VC:656) và bàn thay cả soi cầu (VC:551-561), nên ván hiện đúng một lần (`SunRongNarrator.ResultsFor`; NHAT-KY 2026-12-13, Sun Rồng S4 + S4b). Khung giữ qua bàn đi sau bàn đầu tiên đọc SAU lúc kể nó.
 
 ### 7.3 🔴 Không lộ kết quả
 

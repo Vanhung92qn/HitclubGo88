@@ -441,6 +441,130 @@ public sealed partial class SocketGatewayTests
     }
 
     /// <summary>
+    /// A refund told while a stale zone's table is being read waits for the next table (see the Aviator test of the same name): the
+    /// zone's 1950 held in its first store read, the round refunded and told meanwhile, then the held table goes alone and the next one
+    /// brings the words with the balance.
+    /// </summary>
+    [Fact]
+    public async Task A_sun_rong_refund_told_while_a_stale_table_is_read_waits_for_the_next_table()
+    {
+        var hold = new StoreHold(nameof(ISunRongRoundStore.ReadLatestRoundSeenAsync));
+        await using var host = await SunRongHostAsync(betting: TimeSpan.FromSeconds(30), hold: hold);
+        var player = await host.SignUpAsync("sunrong023", "sunrongshow23");
+        await using var socket = await XGameAsync(host, player, json: true);
+        var sid = (await SunRongJoinAsync(socket))["sessionId"]!.GetValue<long>();
+        await socket.SendAsync(SunRongFrame(new JsonObject { ["cmd"] = SunRongWire.Bet, ["b"] = 5_000, ["eid"] = "BLUE", ["sid"] = sid }));
+        await ReceiveUntilAsync(socket, SunRongWire.Bet);
+
+        using var wait = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        wait.CancelAfter(TimeSpan.FromSeconds(30));
+        var zone = new InlineZone();
+        using var watcher = host.Services.GetRequiredService<SunRongNarrator>().Watch(player.PlayerId, "sunrongshow23", zone);
+        Task held;
+        try
+        {
+            held = hold.Run(() => zone.Turn(() => watcher.AnswerAsync(zone.PushCodec, Ct)));
+            await hold.Reached.WaitAsync(wait.Token);
+
+            Assert.Equal(1, await host.Db.ScalarAsync<int>(
+                $"WITH f AS (UPDATE game.sunrong_round SET status = 5, closed_at = clock_timestamp() WHERE gn = {sid} AND status = 1 RETURNING 1) SELECT count(*)::int FROM f"));
+
+            // Refunded and committed: the narrator's next look tells it.
+            while (await host.Db.ScalarAsync<int>($"SELECT status::int FROM game.sunrong_round WHERE gn = {sid}") != (int)SunRongRoundStatus.Voided)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(20), wait.Token);
+            }
+
+            var refunded = hold.HeadReads;
+            await hold.UntilHeadReadsAsync(refunded + 2, wait.Token);
+            Assert.True(hold.HeadReads >= refunded + 2);
+        }
+        finally
+        {
+            hold.Release();
+        }
+
+        await held.WaitAsync(wait.Token);
+        Assert.Equal(1, hold.Held);
+        var frames = await zone.UntilAsync(seen => seen.Any(IsVoided), wait.Token);
+        var told = InlineZone.AssertAfterNextTable(frames, SunRongWire.Subscribe, IsVoided);
+        Assert.Equal(Grant, told[^1][1]!["m"]!.GetValue<long>());
+
+        static bool IsVoided(JsonArray frame) =>
+            InlineZone.Cmd(frame) == SunRongWire.UpdateSessionInfo && frame[1]!["msg"]?.GetValue<string>() == SunRongMessages.Voided;
+    }
+
+    /// <summary>
+    /// The round a zone is owed its result line of (1956, kept through any table) is not in the soi cầu of a table read before that
+    /// line goes: the client adds the round when the 1956 comes, unchecked (SDBViewController.ts:656), and a table replaces the soi cầu
+    /// whole (:551-561), so the round shows once. Here the bettor's zone reads nothing while the round settles and its result is told
+    /// (a deaf zone), then answers its 1950: the table without the round, then the 1956 with it.
+    /// </summary>
+    [Fact]
+    public async Task A_sun_rong_table_read_before_a_zones_own_result_line_leaves_the_round_to_that_line()
+    {
+        var heads = new StoreHold(nameof(ISunRongRoundStore.ReadLatestRoundSeenAsync));
+        await using var host = await SunRongHostAsync(betting: SunRongShortBetting, result: TimeSpan.FromSeconds(30), hold: heads);
+        var player = await host.SignUpAsync("sunrong024", "sunrongshow24");
+        await using var socket = await XGameAsync(host, player, json: true);
+        var sid = await SunRongBettingAsync(socket);
+        var zone = new InlineZone(deaf: true);
+        using var watcher = host.Services.GetRequiredService<SunRongNarrator>().Watch(player.PlayerId, "sunrongshow24", zone);
+        await socket.SendAsync(SunRongFrame(new JsonObject { ["cmd"] = SunRongWire.Bet, ["b"] = 5_000, ["eid"] = "RED", ["sid"] = sid }));
+        await ReceiveUntilAsync(socket, SunRongWire.Bet);
+
+        // The result told: the socket's own zone has it; the step that told it is over two looks later (its loop: look, step, sleep).
+        using var wait = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        wait.CancelAfter(TimeSpan.FromSeconds(30));
+        Assert.Equal(sid, (await ReceiveUntilAsync(socket, SunRongWire.Finish))["sessionId"]!.GetValue<long>());
+        var told = heads.HeadReads;
+        await heads.UntilHeadReadsAsync(told + 2, wait.Token);
+
+        await zone.Turn(() => watcher.AnswerAsync(zone.PushCodec, Ct)).WaitAsync(wait.Token);
+        var frames = zone.Frames;
+        Assert.Equal(SunRongWire.Subscribe, InlineZone.Cmd(frames[0]));
+        var inTable = frames[0][1]!["htr"]!.AsArray().Count(row => row!["sessionId"]!.GetValue<long>() == sid);
+        var after = frames.Skip(1).Count(frame => InlineZone.Cmd(frame) == SunRongWire.Finish && frame[1]!["sessionId"]!.GetValue<long>() == sid);
+        Assert.False(inTable > 0 && after > 0, $"Round {sid} twice in the soi cầu: in the table's ({inTable}) and added by the 1956 after it ({after}).");
+        Assert.Equal((0, 1), (inTable, after));
+        var line = frames.Single(frame => InlineZone.Cmd(frame) == SunRongWire.Finish)[1]!["wns"]!.AsArray().Single()!;
+        Assert.Equal(player.PlayerId.ToString(CultureInfo.InvariantCulture), line["uid"]!.GetValue<string>());
+    }
+
+    /// <summary>
+    /// Once a zone's result line went out, its round is in the soi cầu of every later table: the 1956 added it, the table replaces the
+    /// soi cầu whole and must keep it. Here the bettor's zone follows the telling turn by turn, takes its 1956, then answers a 1950 in
+    /// the same rest: the round in the table.
+    /// </summary>
+    [Fact]
+    public async Task A_sun_rong_table_read_after_a_zones_own_result_line_went_out_keeps_the_round()
+    {
+        await using var host = await SunRongHostAsync(betting: SunRongShortBetting, result: TimeSpan.FromSeconds(30));
+        var player = await host.SignUpAsync("sunrong025", "sunrongshow25");
+        await using var socket = await XGameAsync(host, player, json: true);
+        var sid = await SunRongBettingAsync(socket);
+        var zone = new InlineZone();
+        using var watcher = host.Services.GetRequiredService<SunRongNarrator>().Watch(player.PlayerId, "sunrongshow25", zone);
+        await zone.Turn(() => watcher.AnswerAsync(zone.PushCodec, Ct));
+        await socket.SendAsync(SunRongFrame(new JsonObject { ["cmd"] = SunRongWire.Bet, ["b"] = 5_000, ["eid"] = "RED", ["sid"] = sid }));
+        await ReceiveUntilAsync(socket, SunRongWire.Bet);
+
+        using var wait = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        wait.CancelAfter(TimeSpan.FromSeconds(30));
+        await zone.UntilAsync(seen => seen.Any(IsOwnFinish), wait.Token);
+        var since = zone.Frames.Count;
+
+        await zone.Turn(() => watcher.AnswerAsync(zone.PushCodec, Ct)).WaitAsync(wait.Token);
+        var table = zone.Frames.Skip(since).First(frame => InlineZone.Cmd(frame) == SunRongWire.Subscribe);
+        Assert.True(
+            table[1]!["htr"]!.AsArray().Any(row => row!["sessionId"]!.GetValue<long>() == sid),
+            $"The table after the 1956 went out lost round {sid} from the soi cầu.");
+        Assert.DoesNotContain(zone.Frames.Skip(since), IsOwnFinish);
+
+        bool IsOwnFinish(JsonArray frame) => InlineZone.Cmd(frame) == SunRongWire.Finish && frame[1]!["sessionId"]!.GetValue<long>() == sid;
+    }
+
+    /// <summary>
     /// 🔴 Review round 1, finding 1 (CLAUDE.md rule 10): a bet whose COMMIT went through and whose answer was lost is retried with the
     /// SAME key — found taken, never applied again. The store here commits the first attempt and then says its outcome is unknown, as
     /// a COMMIT without an answer does: one Bet transaction, one bet row, the answer the total of the one chip.
@@ -567,10 +691,15 @@ public sealed partial class SocketGatewayTests
     /// <param name="answerLost">The first bet's COMMIT goes through and its answer is lost (<see cref="SunRongAnswerLostOnce"/>).</param>
     /// <param name="settings">The host's settings over the defaults: the lab gate and the jackpot's switch.</param>
     private async Task<GameHostOverDatabase> SunRongHostAsync(
-        TimeSpan? spin = null, TimeSpan? betting = null, bool answerLost = false, IReadOnlyDictionary<string, string>? settings = null)
+        TimeSpan? spin = null,
+        TimeSpan? betting = null,
+        bool answerLost = false,
+        IReadOnlyDictionary<string, string>? settings = null,
+        TimeSpan? result = null,
+        StoreHold? hold = null)
     {
         var quick = QuickSunRongRounds.Schedule;
-        var options = QuickSunRongRounds with { Schedule = new RoundSchedule(betting ?? quick.Betting, quick.Result, spin ?? quick.Spin) };
+        var options = QuickSunRongRounds with { Schedule = new RoundSchedule(betting ?? quick.Betting, result ?? quick.Result, spin ?? quick.Spin) };
         var host = await HostAsync(settings: settings, services: services =>
         {
             // In place of the host's own, under its key (the last registration is the one resolved).
@@ -584,6 +713,8 @@ public sealed partial class SocketGatewayTests
                     provider.GetRequiredService<TimeProvider>(),
                     SunRongGame.GameId)));
             }
+
+            hold?.Wrap<ISunRongRoundStore>(services, SunRongGame.GameId);
         });
         Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(SunRongGame.GameId, open: true, "the tests", "open for the tests", Ct));
         host.Clock.Advance(TimeSpan.FromMinutes(2));
@@ -591,6 +722,20 @@ public sealed partial class SocketGatewayTests
     }
 
     private static JsonArray SunRongFrame(JsonObject body) => Frame(6, "XGame", SunRongWire.Plugin, body);
+
+    /// <summary>
+    /// Betting long enough for a join and a bet in the first round, short enough for its end to come within a test: the first round opens
+    /// with the game, before a socket logs in.
+    /// </summary>
+    private static readonly TimeSpan SunRongShortBetting = TimeSpan.FromSeconds(8);
+
+    /// <summary>1950 answered while the first round takes bets: its number.</summary>
+    private static async Task<long> SunRongBettingAsync(TestSocket socket)
+    {
+        var table = await SunRongJoinAsync(socket);
+        Assert.Equal("BETTING", table["status"]!.GetValue<string>());
+        return table["sessionId"]!.GetValue<long>();
+    }
 
     /// <summary>1950: answered with the room (1950), returned.</summary>
     private static Task<JsonObject> SunRongJoinAsync(TestSocket socket) =>

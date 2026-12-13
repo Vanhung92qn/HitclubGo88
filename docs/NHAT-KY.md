@@ -3,6 +3,55 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Sun Rồng S4 + S4b + S1: ván vừa kết hiện đúng một lần trong soi cầu, chữ hoàn cược đợi bàn đọc sau nó (nhánh `portal/rules-a`)
+
+- **Việc:** đóng (a) và (b) của mục "Khe bàn cũ" phía dưới. Lead cổng duyệt S4 + S4b về kỹ thuật, lead chung đồng ý, kèm điều kiện:
+  không `await`/I/O trong khoá; `Owed` là bản chụp; mỗi bài một phép đột biến đỏ đúng dòng; chạy lại gateway Sun Rồng. S1 cho
+  `SunRongWatcher` đi cùng commit. Chưa deploy: lead deploy chung với `faa08e0e`.
+- **Hỏng (b), đã có trên prod:** zone tụt lại trước `1956` của ván N. Bàn đọc sau đó đã có ván N trong `htr`, rồi `1956` kept tới.
+  Client `finishGame` `push` ván mà không kiểm phiên (SDBViewController.ts:656), nên ván N hiện hai lần trong soi cầu, tới bàn kế.
+- **S4, `SunRongNarrator`:** khoá `_tellGate` (`Lock`).
+  - `TellFinishAsync`: `Interlocked.Increment(ref _version)` và `Publish` (bản kể có ván N, kèm `FinishTold`) là MỘT bước dưới khoá.
+  - `TableAsync`: đọc `_version` và `_told` dưới cùng khoá. Bàn có ván N thì version của nó ≥ version của `1956`, nên `1956` thường
+    (không kept) bị `Shown` bỏ. Không có khoá thì bàn có thể đọc version cũ mà bản kể mới: zone không nợ nhận bàn có N rồi `1956`
+    thường, N hai lần ("rách").
+  - Trong khoá chỉ có `Interlocked.Increment` + `Volatile.Write` (`Publish`) và hai `Volatile.Read`. Không `await`, không I/O.
+- **S4b:** `FinishTold(Version, Owed, Before)` gắn vào bản kể.
+  - `Owed` = các zone được kể kết quả kèm dòng của chính mình (kept). Là `ImmutableHashSet` chụp từ MỘT bản sao
+    `[.. _watchers.Keys]`; chính bản sao đó chạy vòng `Offer` bên dưới. Zone nợ và zone được kể kept luôn là một tập.
+  - `ResultsFor(told, owed, took)`: zone còn nợ (`Owed` có nó, `TookKept(Version)` sai) thấy `Before` (soi cầu trước ván N). Mọi zone
+    khác thấy soi cầu như kể. `1956` tới sau thêm ván N, nên hiện một lần.
+  - `SunRongWatcher._keptTaken` (dưới `_gate`): version mới nhất của khung kept mà một lượt đã lấy (`TakeKept` và `TakeWaiting`).
+    Khung kept đi theo thứ tự kể, nên lấy được khung sau nghĩa là khung trước đã đi.
+  - "Offer muộn": bàn đọc giữa lúc nhả khoá và lúc `Offer` tới zone đó ⇒ `took` sai ⇒ bàn thiếu N. `Offer` kept vẫn nhận dù
+    version ≤ `_shown`, nên `1956` vẫn tới và thêm N. Ca rách và ca offer muộn bị CẤU TRÚC chặn (cửa sổ vài lệnh), không có bài tất định.
+  - `FinishTold` chết cùng bản kể khi thấy ván mới (`Publish(new Told(...))`, SunRongNarrator.cs:389). Bước thường
+    (`told! with { Round … }`, :405) mang nó theo suốt quãng nghỉ kết quả.
+- **S1, `SunRongWatcher`:** như Aviator/Qilin ở mục dưới. Khi vẫn stale sau lúc đọc bàn, `TakeKept` chỉ lấy khung kept có
+  `Version <= _shown`; chữ hoàn cược kể trong lúc đọc đợi bàn kế. Trước đây không lọc được vì (a); S4b bỏ được (a).
+- **Còn lại, để nguyên (plan đã duyệt):**
+  - Zone im suốt quãng nghỉ kết quả, tới khi ván kế mở: bản kể ván mới không có `FinishTold`, bàn đọc lúc đó có N, `1956` kept tới
+    sau ⇒ N hai lần tới bàn kế.
+  - Đường `EndThePreviousAsync` (người kể thấy kết quả muộn, ván mới đã mở; vd. hoàn xong là ván kế mở ngay): `1956` được kể rồi bản
+    kể ván mới đến ngay, `FinishTold` chỉ sống vài lệnh ⇒ cùng ca trên.
+  - Vì sao để: muốn đóng thì phải mang `FinishTold` sang bản kể ván mới, trong khi soi cầu ván mới đọc lại từ DB. Zone phải im cả
+    quãng nghỉ mới gặp. Chỉ là hiển thị, bàn kế sửa lại, tiền đúng.
+- **Đổi kèm:** bỏ câu "Sun Rồng's watcher keeps the older order on purpose…" mà `faa08e0e` thêm vào ghi chú của `QilinWatcher`
+  (giờ sai).
+- **Test:**
+  - Không PG: `SunRongResultsForTests` (4 ca của `ResultsFor`). Đột biến cục bộ, mỗi phép đỏ đúng một ca: bỏ `owed &&` ⇒
+    `…owed_no_result_line_shows_the_round`; bỏ `&& !took` ⇒ `…whose_result_line_went_out_keeps_the_round`; luôn `told.Results` ⇒
+    `…still_owed_its_result_line_leaves_the_round_to_that_line`. Khôi phục bằng ghi tệp mới, build `--no-incremental`, xanh 4/4.
+  - PG (lead chạy trên `hitgo-pg-test`), `SunRongHostAsync` thêm `result` (quãng nghỉ kết quả dài) và `hold`:
+    - `A_sun_rong_table_read_before_a_zones_own_result_line_leaves_the_round_to_that_line` (T1): zone điếc (`InlineZone(deaf: true)`,
+      không lấy lượt khi được kể) đặt cược, chờ socket nhận `1956` và hai lần đọc đầu vòng, rồi trả lời `1950`: bàn không có N,
+      `1956` sau có N. Đột biến S4b tắt ⇒ đỏ ở "Round … twice in the soi cầu".
+    - `A_sun_rong_table_read_after_a_zones_own_result_line_went_out_keeps_the_round` (T2): zone đã lấy `1956` rồi trả lời `1950`
+      trong quãng nghỉ: bàn có N. Đột biến `TookKept` luôn sai ⇒ đỏ ở "lost round … from the soi cầu".
+    - `A_sun_rong_refund_told_while_a_stale_table_is_read_waits_for_the_next_table` (S1, khuôn aviator015/qilin033). Đột biến S1 tắt ⇒
+      đỏ ở "The words came before the table read after them".
+  - Số PG: chờ lead.
+
 ## 2026-12-13 — Cổng Hitclub + Go88: deploy lại hai cổng sau hai đợt Sunwin (Aviator bước 1 + sửa (B), rồi Phương ngữ 1.3 + Aviator bước 2); hai cổng chạy dây đời B (nhánh `portal/hitgo-stack`)
 
 - **Việc:** theo quy ước "sau mỗi deploy Sunwin, deploy lại hai cổng", làn cổng deploy lại hitclub rồi go88 bằng

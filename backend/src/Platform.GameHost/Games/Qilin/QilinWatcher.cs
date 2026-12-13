@@ -11,7 +11,7 @@ namespace Platform.GameHost.Games.Qilin;
 /// it in ONE turn; at most one turn of the zone waits in the socket's queue, so a bet's answer never queues behind what is told. A
 /// zone that fell behind gets a fresh table (1950) in place of what waits, never a close.
 /// </summary>
-/// <remarks>Versions are the narrator's: a table read at version V shows everything told up to V, so what waits up to V is dropped when it is shown, except a frame no table shows (a result's own line, a refund's), kept and sent after the first table read once it was told: never after an older one. Sun Rồng's watcher keeps the older order on purpose: its result line after a table that already lists its round shows the round twice (docs/NHAT-KY.md, 2026-12-13).</remarks>
+/// <remarks>Versions are the narrator's: a table read at version V shows everything told up to V, so what waits up to V is dropped when it is shown, except a frame no table shows (a result's own line, a refund's), kept and sent after the first table read once it was told: never after an older one.</remarks>
 internal sealed class QilinWatcher : IZoneWatch
 {
     /// <summary>Frames a zone may have waiting; with more it is behind.</summary>
