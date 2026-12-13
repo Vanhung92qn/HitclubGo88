@@ -215,7 +215,7 @@ Các chỗ dưới đây là mã chết, hoặc chỉ chạy khi profile có kho
 - **Bắn Cá thiếu `IPMaster1`**: vá 2 bỏ `IPMaster1` khỏi `appConfig`, nhưng Bắn Cá đọc ô này từ `getConfig()`
   (`subgames/ktek_fish_1999/scripts/T217/gfMainController.js:91`; tên khoá ở `T231/gfBaseConfig.js:25`), rồi dùng ở `:654`
   (`connectMaster` → `T236/gfNetworkParser.js:298`). Mở Bắn Cá sẽ không có máy chủ để nối. Lead cổng chốt 13/12: không chặn mốc 1,
-  xử ở Pha 3.
+  xử ở Pha 3. Phía client đã làm ở V17 (gói vá 2, dưới): cổng chỉ cần thêm `"IPMaster1": "/ws/banca"` vào `/app-config.json`.
 - **Nền của nhánh**: bản build này dựng trên `943b859c0`. Giao xong mới chuyển `portal/go88` lên `e50fabe2a` của đội dịch ngược
   (commit này chỉ sửa một câu trong tài liệu bàn giao số 00 của repo client, không chạm mã). Lead cổng đồng ý 13/12.
   - Đã chuyển 13/12: `portal/go88` (thư mục làm việc `H:/clients/go88`) tiến thẳng lên `e50fabe2a`, lấy từ kho gốc của đội dịch ngược.
@@ -248,6 +248,93 @@ Các chỗ dưới đây là mã chết, hoặc chỉ chạy khi profile có kho
     - Biên dịch TS 0 lỗi; không CR, không BOM. Nhật ký editor chỉ có lỗi đã biết, cộng một dòng của chính editor
       (`stashScene`: Preview mở khi editor chưa mở scene nào).
   - Vào lần build gộp kế.
+- **Gói vá 2 (V14–V17)** (lead cổng duyệt 13/12, để chờ gói; mỗi vá một commit trên `portal/go88-m1`). Một kịch bản kiểm chạy được cả
+  trên bản build lẫn Preview: chạy trên bản phát hành `41bdc9a86` (chưa vá) để thấy lỗi cũ, rồi chạy trên Preview đã vá. Chạy qua proxy
+  cùng host 127.0.0.1, không qua `localhost`, vì `loadConfigAsync.js` bỏ qua `/app-config.json` khi host là `localhost`. Mọi yêu cầu
+  HTTP của Volta/Sportsbook đi qua một XHR giả: nó ghi URL rồi trả 404, nên không yêu cầu nào ra khỏi trang.
+  - **V14 — Volta và Sportsbook bỏ nhánh GitHub của chủ cũ; Volta lấy setting cùng origin.** Commit `e10835b3b`.
+    - Hành vi gốc:
+      - Volta: `T768/VoConfigManager.ts` lấy setting từ nhà cung cấp (`gali.sb21.net/volta/setting` ở prod, `gali-stg.sportb2.com` ở môi trường khác).
+        `T765/VoLoginScene.ts` đọc một URL lưu trong localStorage (`akisdgajkhsgdvmjahsgdk2==`) đè lên URL đó. Gọi setting lỗi thì tải tệp
+        URL dự phòng trên `raw.githubusercontent.com` của chủ cũ và lưu URL mới vào cùng khoá, dùng cho mọi lần mở sau.
+      - Sportsbook: cùng khuôn, `T711/SbConfigManager.ts`, `T707/SbLoginScene.ts`, khoá `key_sdjfbhskdjfnng==`.
+    - Vá:
+      - `VoConfigManager.ts`: `urlGitHub = ""`. `initDefault` (`:54-59`) gán `urlSetting = "/volta/setting?agentId=" + GetAgentID()` ở mọi môi trường.
+        Bỏ hai URL oauth của nhà cung cấp vì là mã chết: `VoGameHTTPManager.checkTokenExprite()` luôn trả false, `requestNewAccessToken` rỗng.
+      - `VoLoginScene.ts`: `getProfiler` (`:101-109`) không đọc khoá cũ nữa. `onGetProfilerError` (`:114-119`) gọi thẳng popup lỗi có sẵn của client
+        "Không thể kết nối tới máy chủ!".
+      - `SbConfigManager.ts`: `urlGitHub = ""`, giữ URL setting. `SbLoginScene.ts`: `getProfiler` không đọc khoá cũ; `onGetProfilerError`
+        gọi thẳng popup lỗi. Bản gốc còn kiểm môi trường "stag" trước nhánh GitHub; nhánh này bỏ cùng.
+    - Backend: route `/volta/setting` không đọc `agentId` (`backend/src/Platform.GameHost/Games/Volta/Classic/VoltaClassicRoutes.cs:57-60`).
+      Client vẫn gửi `?agentId=1` như bản gốc.
+    - **Sportsbook vẫn gọi nhà cung cấp tới khi có plan Sportsbook**: `gali.sb21.net/setting` ở prod, `gali-stg.sportb2.com/setting` ở môi trường khác
+      (`SbConfigManager.ts:95`). Plan Sportsbook có sẵn một lối không cần sửa mã: profile có `sbConfig.urlSetting` thì client dùng URL đó
+      (`T606/GameConfigManager.ts:1098` → `SbConfigStore` → `SbConfigManager.ts:95`).
+    - CSP sạch: kiểm ở e2e của lần build gộp, vì Preview không chạy sau CSP cổng.
+    - Kiểm (gọi `getProfiler` trên một đối tượng `VoLoginScene`/`SbLoginScene`, hai lượt: chưa lưu gì, và lưu sẵn URL cũ dưới khoá cũ):
+      - Bản phát hành `41bdc9a86` (chưa vá): Volta gọi `https://gali.sb21.net/volta/setting?agentId=1`, lỗi thì gọi tệp trên
+        `raw.githubusercontent.com`. Có URL cũ lưu sẵn thì gọi URL cũ thay cho URL setting. Sportsbook y hệt (`gali.sb21.net/setting`,
+        rồi GitHub). Lượt nào cũng kết thúc bằng popup lỗi.
+      - Preview đã vá, trên cả trang http lẫn https:
+        - Volta gửi đúng một `GET /volta/setting?agentId=1` (cùng origin) ở cả hai lượt. Không gọi GitHub, không đọc URL cũ lưu sẵn,
+          rồi hiện đúng một popup lỗi.
+        - Sportsbook gửi đúng một `GET https://gali.sb21.net/setting?agentId=1` ở cả hai lượt (URL giữ có chủ ý), không gọi GitHub,
+          một popup lỗi. `urlGitHub` của cả hai rỗng.
+      - Còn trong Sportsbook, để cho plan Sportsbook:
+        - `T695/SbEventJPConfig.ts:4-7`: jackpot trên `sportb2.com`.
+        - `subgames/sportsbook/scripts/T707/SbG1Scene.ts:17`: cấu hình trên `raw.githubusercontent.com` của một tài khoản khác. Đây là
+          scene vào riêng; sảnh không đi qua nó vì sảnh vào thẳng `SbLogin` (`T063/GameDefine.ts:110`) [ĐO]. Không lời gọi `loadScene` nào
+          nhắc tên nó; chỉ có ánh xạ scene → bundle ở `_bundle/GameBundleConfig.ts:64`. Vậy nó chỉ vào được nếu sảnh do server phát liệt kê
+          tên scene này, mà sảnh do ta phát. Lệnh đo, cả hai client:
+          `git grep -n "SbG1Scene" HEAD -- 'assets/*.ts' 'assets/*.js'` ⇒ chỉ `GameBundleConfig.ts:64` và chính tệp `SbG1Scene.ts`.
+  - **V15 — TX Live hỏi cờ sub-protocol của chính Tài Xỉu.** Commit `1ed04a46f`. `T099/TXLiveController.ts:1239` (`getLiveUrl`) hỏi
+    `isSubProtocol(GAMEID.XOCDIA_LIVESTREAM)`; vá đổi thành `TAIXIU_LIVESTREAM`. Cờ này quyết định URL video có `&jwt=` hay không.
+    - Kiểm: đặt cờ khác nhau cho hai gid (TX bật và XĐ tắt, rồi ngược lại), rồi gọi `getLiveUrl` trên một đối tượng `TXLiveController`.
+    - Bản phát hành: cả hai lần đều hỏi `vgmn_109` (Xóc Đĩa), nên `&jwt=` theo cờ của Xóc Đĩa.
+    - Preview đã vá (http và https): cả hai lần đều hỏi `vgmn_110` (Tài Xỉu). `&jwt=` có mặt khi cờ TX bật, vắng khi cờ TX tắt.
+  - **V16 — socket Live đóng thì báo cho màn Live (chỉ Go88).** Commit `98423b19c`. Trong `T642/WSLiveGamesHandle.ts` (`connectWS`), Go88 gán
+    `onclose` là một hàm trả về callback mà không chạy nó. Vá chạy callback cho từng gid đã vào socket, như `T643/WSLiveGamesHandle.ts` của Hitclub.
+    - Callback làm gì: nó là `onWSLiveClose` của màn Live, chỉ đổi cờ và luồng video, không mở popup, không gửi lệnh, không tự nối lại.
+      `TXLive`/`XDLive` đặt `noNhanMess = false`. `GameLiveBaseScene` dựng lại luồng video, đặt `isGameUnsubscribing`/`isGameDisconnect`.
+      `TXST`/`XDLiveV2` đặt `noNhanMess = true` và dựng lại luồng. `PopupIdolLive`/`PopupWarningPhishing` dựng lại luồng, đặt `disConnected`.
+      `TabIdolLive` không làm gì.
+    - Callback chỉ chạy cho gid đã đăng nhập vào socket (`gameIDs` được gán trong `onLoginSuccess`). Socket bị từ chối ngay (vd. trước Pha 2,
+      khi cổng chưa có `/ws/*`) thì không có gid nào, nên callback không chạy cho màn nào.
+    - Nối lại do `T642/WSHandlerBase.ts` lo, không đổi: `connectWS` đặt chờ 5 s (`:523-525`). Mỗi lần đóng, khoảng chờ tăng 2 s, tối đa 15 s
+      (`onWSClose`, `:345-370`; `update`, `:75-85`). Không nối lại ở màn Login, khi chưa có token, hay sau khi đăng xuất. Vì vậy socket Live
+      đóng không làm client nối lại dồn dập.
+    - Kiểm: `connectWS` với một socket chết (`ws://127.0.0.1:1/…`, trình duyệt từ chối ngay). Rồi giả một gid đã vào socket, như
+      `onLoginSuccess` làm, và gọi `onWSClose`.
+    - Bản phát hành `41bdc9a86`: callback không chạy, kể cả khi gid đã vào socket.
+    - Preview đã vá (http và https): socket bị từ chối khi chưa có gid ⇒ callback không chạy. Có gid ⇒ callback chạy đúng một lần với
+      `vgmn_110`. Trong 8 s sau đó chỉ có đúng một lần mở socket (lần đầu), vì ở màn Login client không nối lại.
+    - Đối chứng, bản phát hành Hitclub `d647d3f42`: callback chạy với `vgmn_110`, như Go88 sau vá.
+  - **V17 — Bắn Cá nối socket theo `IPMaster1` tương đối (phương án B).** Commit `05420e26a`.
+    - `assets/subgames/ktek_fish_1999/scripts/T236/gfNetworkParser.js:296-305` (`connect`), ngay trước `new WebSocket`: host bắt đầu bằng một
+      dấu "/" là đường dẫn trên host của trang. Trang https thì nối `wss://`, trang http thì `ws://`. URL tuyệt đối giữ nguyên, kể cả `Server`
+      trong khung 1006 (server ta gửi `wss://{Host}/ws/banca`). Áp cho cả lần nối lại, vì nối lại cũng đi qua `connect`.
+    - Cổng phải thêm `"IPMaster1": "/ws/banca"` vào `/app-config.json`. Bắn Cá đọc ô này qua `loadConfigAsync.getConfig()`
+      (`T217/gfMainController.js:91`, tên khoá ở `T231/gfBaseConfig.js:25`).
+    - Không dựa vào việc trình duyệt mới tự hiểu URL WebSocket tương đối: WebView cũ ném `SyntaxError` với `/ws/banca`.
+    - Cấu hình đã dùng để kiểm: `/app-config.json` của trang. Máy chủ thử phục vụ vỏ
+      `build-templates/web-mobile/app-config.json` thêm `"IPMaster1": "/ws/banca"`. `loadConfigAsync` đọc đúng tệp này: `IS_FINISHED_REMOTE` là
+      true; localStorage không có `enviroment` (không phải test/staging, nên không đọc `appConfig-debug`); host là 127.0.0.1, không phải
+      `localhost`. `getConfig().IPMaster1` ra `/ws/banca`.
+    - Kiểm: dựng `NetworkSocket` (`gfNetworkParser.socketClass`) với host lấy từ `getConfig()[IPMasterName]`, như `initToken` làm.
+      Một WebSocket giả ghi lại URL.
+    - Bản phát hành: `new WebSocket("/ws/banca", …)`, nguyên đường dẫn.
+    - Preview đã vá:
+      - Trang `http://127.0.0.1:8198` ⇒ `ws://127.0.0.1:8198/ws/banca`.
+      - Trang `https://127.0.0.1:8199` (chứng chỉ tự ký) ⇒ `wss://127.0.0.1:8199/ws/banca`.
+      - `wss://…` và `ws://…` tuyệt đối, cùng `//…`, giữ nguyên ở cả hai trang.
+    - Chưa nối thật tới `/ws/banca`: Preview không có server Bắn Cá. Việc này thuộc e2e của lần build gộp.
+  - Chung mọi lượt kiểm:
+    - Mọi yêu cầu cùng host. Bảng sha256 của hai bản phát hành kiểm lại sau lượt đọc: không đổi.
+    - 0 lỗi mới trong lúc chạy kịch bản. Console chỉ có các lỗi lúc Preview khởi tạo, đã có ở các lượt trước (`RutThe`, `RutNganH`,
+      `LodeController`, `LodeSTController`).
+    - Hai lượt editor đều ra 0 dòng "Backup unused meta file", builtin-extensions không đổi, cây sạch.
+  - Tĩnh, cả bốn vá: biên dịch TS 0 lỗi (V17 là tệp JS); không CR, không BOM. Trong bốn tệp V14 chỉ còn đúng một host nhà cung cấp:
+    URL setting của Sportsbook (cố ý giữ). Cùng vá với Hitclub (`../hitclub/VA-CLIENT.md`, trừ V16). Vào lần build gộp kế.
 
 ### Còn lại cho Pha 3 — host bên thứ ba trong mã game
 
@@ -257,7 +344,7 @@ Các host này chỉ được gọi khi người chơi mở game đó, hoặc kh
 |---|---|---|---|
 | C5 (live casino) | `T067/C5GameAdapter.ts:55-128`, `subgames/c5_*` (7 game) | `*.stgame.win`, `*.sgame.us`, `streamingtp.com`, `nanocosmos.de`, `chatbox.live`, `vergo.dev`, `gameland.today`, `s2-tool.com` và vài miền khác | mở game C5 |
 | C6 | `T790/C6_CAPY_NetworkConfig.ts:9-24`, `T778`, `subgames/c6_football` | `c6gamestag.win`, `syzcgemas.net`, `c6-gbrand*.stgame.win` | mở game C6 |
-| Sportsbook, Volta | `T711/SbConfigManager.ts:84`, `T768/VoConfigManager.ts:45`, `T695`, `subgames/sportsbook` | `raw.githubusercontent.com`, `sportb2.com`, `sb21.net` | `SbLoginScene.ts:213`, `VoLoginScene.ts:113` |
+| Sportsbook (Volta đã gỡ ở V14) | `T711/SbConfigManager.ts:95` (URL setting), `T695/SbEventJPConfig.ts:4-7` (jackpot), `subgames/sportsbook/scripts/T707/SbG1Scene.ts:17` (cấu hình trên GitHub, scene sảnh không đi qua [ĐO], xem V14) | `sb21.net`, `sportb2.com`, `raw.githubusercontent.com` | mở Sportsbook (sảnh vào `SbLogin`, `T063/GameDefine.ts:110`) |
 | TX Live, XĐ Live | `T100/TaiXiuLiveApiRequestHander.ts:13`, `T774/XDLiveApiRequestHander.ts:13`; socket `T606/GameConfigManager.ts:285` | `gs.gameland.vip` | REST lấy `urlTXLive` / `urlXDLive` của profile; socket TechPlay chỉ nối từ `T099/TXLiveController.ts:293`, `T774/XDLiveController.ts:856` |
 | Keno | `T126` | `keno.vngapi.info`, `wspub-keno.ggclick.net` | mở Keno |
 | Lô Đề | `T590/LodeRequestHander.ts:13` | `api-sg.apixld.com` (bị thay bằng `urlLode` của profile) | mở Lô Đề |
@@ -270,3 +357,5 @@ Các host này chỉ được gọi khi người chơi mở game đó, hoặc kh
 
 Đo lại (64 host sau khi bỏ host tài liệu và giấy phép; 65 trước vá 10, bớt đúng `web.hit.club`):
 `git grep -I -o -E "(https?|wss?)://[A-Za-z0-9.-]+\.[A-Za-z]{2,}" HEAD -- 'assets/*.ts' 'assets/*.js'`
+
+Sau gói vá 2 (`05420e26a`), số host không đổi: `raw.githubusercontent.com`, `sb21.net`, `sportb2.com` vẫn còn ở Sportsbook (bảng trên).

@@ -154,6 +154,25 @@ Các mục "Ghi nhận, không sửa" của Go88 áp cho Hitclub: cùng mã, s�
     lỗi "Đã có lỗi xảy ra, xin vui lòng thử lại sau!". 0 lần ném, 0 lỗi mới; mọi yêu cầu cùng host. Cùng giới hạn như Go88: ở màn Login,
     `MiniGameNode` còn tắt, nên phép kiểm chứng minh đường mã, không chứng minh hình.
   - Tĩnh: biên dịch TS 3 tệp 0 lỗi; không CR, không BOM; còn 0 chỗ đọc `popupFAQRemoteConfig[` không guard. Vào lần build gộp kế.
+- **Gói vá 2 (V14, V15, V17)**: như "Gói vá 2" trong mục "Chờ gói" của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md) (lead cổng duyệt 13/12).
+  Mỗi vá một commit trên `portal/hitclub-m1`, khác vá Go88 đúng một chỗ: đường dẫn VA trong comment.
+  - V14 `a1e93410e`: `T769/VoConfigManager.ts`, `T766/VoLoginScene.ts`, `T712/SbConfigManager.ts`, `T708/SbLoginScene.ts`.
+    Cùng dòng với Go88 (`initDefault` `:54-59`, `getProfiler` `:101-109`, `onGetProfilerError` `:114-119`). Sportsbook vẫn gọi nhà cung cấp
+    tới khi có plan Sportsbook, như Go88; phần còn lại cho plan đó ở Hitclub là `T696/SbEventJPConfig.ts:4-7` và
+    `subgames/sportsbook/scripts/T708/SbG1Scene.ts:17`. CSP sạch: kiểm ở e2e của lần build gộp.
+  - V15 `3f3acb4b3`: `T099/TXLiveController.ts:1232`.
+  - Không có V16: `T643/WSLiveGamesHandle.ts` của Hitclub đã chạy callback đóng từ gốc.
+  - V17 `a4589828e`: `assets/subgames/ktek_fish_1999/scripts/T236/gfNetworkParser.js`, giống Go88 từng byte.
+  - Kiểm bằng cùng kịch bản như Go88, cùng cấu hình (`/app-config.json` của trang thêm `"IPMaster1": "/ws/banca"`, không có `enviroment`):
+    - Bản phát hành `d647d3f42` (chưa vá) cho thấy đủ lỗi cũ của V14, V15, V17, y như Go88. V16 thì callback đã chạy (`vgmn_110`).
+    - Preview đã vá, trang http và https:
+      - V14: Volta gửi đúng một `GET /volta/setting?agentId=1`; Sportsbook đúng một `GET https://gali.sb21.net/setting?agentId=1`.
+        Không gọi GitHub, không đọc URL cũ lưu sẵn; mỗi lượt một popup lỗi.
+      - V15: hỏi `vgmn_110`. `&jwt=` theo cờ của Tài Xỉu.
+      - V17: `ws://127.0.0.1:8198/ws/banca` trên http, `wss://127.0.0.1:8199/ws/banca` trên https; URL tuyệt đối và `//…` giữ nguyên.
+    - Mọi yêu cầu cùng host; 0 lỗi mới. Bảng sha256 của bản build kiểm lại sau lượt đọc: không đổi. Lượt editor: 0 dòng "Backup unused meta
+      file", builtin-extensions không đổi, cây sạch.
+  - Tĩnh: biên dịch TS 0 lỗi; không CR, không BOM. Vào lần build gộp kế.
 
 ### Còn lại cho Pha 3 — host bên thứ ba trong mã game
 
@@ -161,4 +180,5 @@ Như bảng Pha 3 của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md). Đo cùn
 `git grep -I -h -o -E "(https?|wss?)://[A-Za-z0-9.-]+\.[A-Za-z]{2,}" HEAD -- 'assets/*.ts' 'assets/*.js' | sed -E 's#^(https?|wss?)://##' | sort -u`
 - Hitclub `c05daabee`: 68 host; Go88 `fe4bbfc2d`: 67.
 - Sau vá 10 (bớt đúng `web.hit.club`): Hitclub `e62ccff6c` 67 host; Go88 `e90d121e5` 66.
+- Sau gói vá 2: Hitclub `a4589828e` 67, Go88 `05420e26a` 66, không đổi (host Sportsbook còn ở chỗ khác).
 - Chỉ Hitclub: `gamego88.club` (`taiApp`), `play.hit21.club` (`currDomain`). Chỉ Go88: `play.go88q.com` (`currDomain`).
