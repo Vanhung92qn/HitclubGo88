@@ -3,6 +3,27 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Cổng Hitclub + Go88: deploy lại hai cổng sau đợt Sunwin C1a + C1 + C1b (host đời B phục vụ slot mini, slot vẫn đóng; tên 2202 trong admin) (nhánh `portal/hitgo-stack`)
+
+- **Việc:** lead cổng deploy lại hai cổng MỘT lần từ main sạch `4a79a42c`, sau khi lead đã deploy Sunwin `c08417c9` rồi C1b. Lead dặn gom
+  hai đợt Sunwin vào một lượt deploy cổng.
+  - Hitclub 21:05:15–21:06:39 UTC; Go88 21:07:15–21:08:57 UTC; không đổi màu hai cổng cùng lúc.
+  - Image dùng lại đúng image lead đã dựng cho Sunwin (`docker images` trên VPS trước khi deploy), nên lượt deploy cổng không dựng
+    image nào: gamehost `c08417c9`; api, worker, migrator `e498be95`; admin `19f2cdd4`.
+- **Hiện vật, mỗi cổng** (kịch bản kiểm sau deploy của lead cổng):
+  - exit 0; "Pending migrations: 0" (282 migration, mới nhất `20261212220000_IdentityCaptcha`); game-probe PASS 62.
+  - Gamehost đổi màu: Hitclub blue → green, Go88 green → blue, cùng phục vụ `c08417c9`; host cũ rút xong.
+  - Hồ sơ `/ahit`, `/8go88`: 7 khoá, cfWeb tắt hết, 8 URL trên đúng host. Captcha 200, PNG 200×50. `/ws/card`, `/ws/mini` với
+    handle giả trả 401.
+  - Công tắc 2, 202, 2002, 2202 đóng, nên slot mini đời B chưa ai quay được. Cũng chưa có tài khoản người chơi nào: 2.3 chờ chủ.
+  - Outbox 0; `Identity__RegistrationOpen=false`; 0 dòng Error/Critical ở admin, api, gamehost, worker từ lúc deploy; đối soát sạch.
+  - Client không đổi: Hitclub `3935469580c53d0f`, Go88 `7c042caa40d36bee`.
+- **Cạm bẫy:** lead báo đợt C1b trên Sunwin có 10 dòng Error ở worker trong 21:00:24–26. Nguyên nhân là Postgres nghẽn khoảng 7 s, do ba
+  việc chồng lên nhau: dựng image admin, chrome headless của keeper ~225% CPU, và một truy vấn kiểm toàn vẹn dài trên cùng máy. Lượt
+  cổng này không dựng image và không gặp lỗi đó.
+  - Lúc deploy cổng, đếm lỗi cả ở dịch vụ KHÔNG dựng lại.
+  - Lỗi hết giờ đọc Npgsql đúng kiểu này trong lúc dựng image thì ghi lại và báo lead, đừng coi là lỗi mã.
+
 ## 2026-12-14 — Lead: gộp và deploy Pha 3 đợt 1, C1a + C1 + C1b (Kim Cương tách Classic/AnyTwo; host đời B phục vụ slot mini; tên 2202 trong admin) lên production
 
 - **Gộp:** ff `c08417c9` (nhánh `portal/mini-genb`, 2 commit `e498be95` C1a, `c08417c9` C1). Cây backend `50c0bc92`. Không có migration.
