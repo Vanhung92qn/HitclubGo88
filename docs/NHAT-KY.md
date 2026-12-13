@@ -3,6 +3,29 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Lead: gộp và deploy hai bản sửa watcher (Aviator/Qilin S1; Sun Rồng S4 + S4b + S1)
+
+- **Gộp** (ff, push):
+  - `faa08e0e` (nhánh `portal/rules-a`): khung kept của Aviator và Qilin chỉ đi sau bàn đã có nó (`Version <= _shown`), đóng khe hở "bàn cũ" của (B).
+  - `d307f6e9`: nhật ký deploy hai cổng (chỉ docs).
+  - `c290824b` + `83eb59d6`: Sun Rồng 501 hiện một ván hai lần trên bảng cầu (S4 + S4b), kèm S1 cho Sun Rồng. Mục của làn ở dưới.
+  - Lead đồng ý S4 + S4b + S1 về kỹ thuật: sửa lỗi hiển thị để về đúng hành vi gốc, không đổi khung nào, không chạm tiền hay client.
+- **Lead soát lúc gộp:**
+  - `faa08e0e`: cây backend `e11a2800…`; diff hai watcher đúng mô tả. Build 0 cảnh báo; Architecture 90/90; hai bài `*waits_for_the_next_table` 2/2; `StoreHoldTests` 1/1.
+  - `83eb59d6`: cây backend `29d25e94…`, trùng `c290824b`.
+    - Khoá `_tellGate` chỉ bọc `Increment` + `Publish` (và lần đọc của `TableAsync`). Owed chụp từ bản sao danh sách watcher. Ván mới tạo `Told` mới nên `Finish` rỗng; đọc lại cùng ván (`told with`) giữ `Finish`.
+    - Build 0 cảnh báo; Architecture 90/90; `SunRongResultsForTests` 4/4; ba bài PG mới 3/3.
+  - Đột biến và các bộ PG dài: làn và lead cổng đã chạy (ghi ở mục của làn); lead không làm lại.
+  - Lead giữ `faa08e0e` lại để deploy cùng Sun Rồng: bớt một vòng deploy lại hai cổng.
+- **Deploy** (chủ cho phép deploy đứng): từ main sạch `83eb59d6`, 12:31–12:36 UTC (19:31–19:36 VN). Trước đó khoá deploy trống; cổng và các làn được dặn đứng yên.
+- **Hiện vật:**
+  - deploy exit 0; "Pending migrations: 0", 280 migration; game-probe "PASS platform: 61 game(s)", không có dòng `exited 4`.
+  - Chỉ dựng lại gamehost (thẻ `c290824b`); api giữ `1e608b86`, worker và admin giữ `4f12c5b9`. Green phục vụ; blue chờ 37 ván xong thì dừng.
+  - 0 dòng Error/Critical ở api, worker, admin, gamehost-green từ 12:32 UTC.
+  - Ván sau deploy, chỉ đọc, tới 12:37: Aviator 7 ván quyết toán, Qilin 4, Sun Rồng 3, Tài Xỉu 3; 0 ván huỷ. Bàn bài: 62 ván đang giữ trên slot 2; 57 ván của slot 1 đã kết thúc.
+  - Đối soát 12:33:17 sạch (42.407 tài khoản, outbox 0); lượt 12:37:27, sau khi các ván trên host mới đã quyết toán, cũng sạch (42.412 tài khoản).
+- **Tiếp theo:** làn cổng deploy lại hitclub, go88 từ main này.
+
 ## 2026-12-13 — Sun Rồng S4 + S4b + S1: ván vừa kết hiện đúng một lần trong soi cầu, chữ hoàn cược đợi bàn đọc sau nó (nhánh `portal/rules-a`)
 
 - **Việc:** đóng (a) và (b) của mục "Khe bàn cũ" phía dưới. Lead cổng duyệt S4 + S4b về kỹ thuật, lead chung đồng ý, kèm điều kiện:
