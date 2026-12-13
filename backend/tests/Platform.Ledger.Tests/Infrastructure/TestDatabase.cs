@@ -57,6 +57,6 @@ public sealed class TestDatabase : IAsyncDisposable
         _wakeUp.Dispose();
         await App.DisposeAsync();
         await Admin.DisposeAsync();
-        await PostgresFixture.ExecuteAsync(_serverConnectionString, $"DROP DATABASE IF EXISTS \"{_name}\" WITH (FORCE)");
+        await PostgresFixture.DropDatabaseAsync(_serverConnectionString, _name);
     }
 }

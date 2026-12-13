@@ -21,6 +21,12 @@ public sealed class PostgresFixture : IAsyncLifetime
     public const string LiveMonitorRolePassword = "live_monitor_reader_test";
 
     /// <summary>
+    /// How long <see cref="DropDatabaseAsync"/> lets a drop wait before it counts as hung: seven times the longest drop a full
+    /// GameHost run made (41.7 s; see there).
+    /// </summary>
+    internal static readonly TimeSpan DropBound = TimeSpan.FromMinutes(5);
+
+    /// <summary>
     /// Advisory-lock key held while a fixture changes CLUSTER-wide state: migrations alter the platform_app role, and the
     /// fixture sets its password. Several test assemblies share one cluster and run at once (the ledger and the identity
     /// tests); two concurrent ALTER ROLE of one role fail with XX000 "tuple concurrently updated", and every test of the
@@ -150,7 +156,7 @@ public sealed class PostgresFixture : IAsyncLifetime
         }
         finally
         {
-            await ExecuteAsync(_adminConnectionString, $"DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)");
+            await DropDatabaseAsync(_adminConnectionString, name);
         }
     }
 
@@ -198,7 +204,7 @@ public sealed class PostgresFixture : IAsyncLifetime
         }
         finally
         {
-            await ExecuteAsync(_adminConnectionString, $"DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)");
+            await DropDatabaseAsync(_adminConnectionString, name);
         }
     }
 
@@ -232,7 +238,7 @@ public sealed class PostgresFixture : IAsyncLifetime
         }
         finally
         {
-            await ExecuteAsync(_adminConnectionString, $"DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)");
+            await DropDatabaseAsync(_adminConnectionString, name);
         }
     }
 
@@ -241,10 +247,31 @@ public sealed class PostgresFixture : IAsyncLifetime
         if (_adminConnectionString is not null && _templateName is not null)
         {
             NpgsqlConnection.ClearAllPools();
-            await ExecuteAsync(_adminConnectionString, $"DROP DATABASE IF EXISTS \"{_templateName}\" WITH (FORCE)");
+            await DropDatabaseAsync(_adminConnectionString, _templateName);
         }
 
         _createLock.Dispose();
+    }
+
+    /// <summary>
+    /// Drops a database of the test cluster, its sessions ended first (FORCE). PostgreSQL makes a DROP DATABASE force a checkpoint
+    /// of the whole cluster and wait for it, then wait until every backend, the checkpointer among them, has let go of the dropped
+    /// files: how long it takes is the cluster's, set by everything the tests running beside it wrote, never by the test whose
+    /// database it is. Under Npgsql's default command timeout (30 s) a full GameHost run on the Windows test cluster had 23 drops
+    /// cancelled in that wait (2026-12-13), each red in the cleanup of a test that had passed and each leaving its database behind,
+    /// marked invalid (81 such in the cluster that day). In the next full run, under this bound, a once-a-second sample saw 488
+    /// drops: half waited 11.9 s or more, 29 over 30 s, the longest 41.7 s; none failed and no database was left invalid.
+    /// <see cref="DropBound"/> is no test's wait: it only makes a drop that hangs fail instead of stalling the run.
+    /// </summary>
+    internal static async Task DropDatabaseAsync(string connectionString, string name)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand($"DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)", connection)
+        {
+            CommandTimeout = (int)DropBound.TotalSeconds,
+        };
+        await command.ExecuteNonQueryAsync();
     }
 
     internal static async Task ExecuteAsync(string connectionString, string sql)
