@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -1131,15 +1132,27 @@ public sealed partial class SocketProtocolTests
     }
 
     [Theory]
-    [InlineData("ws_down", "SocketException")]                          // the connection refused
-    [InlineData("ws_slow", "no answer within the admission budget")]   // no answer within 5 s
+    [InlineData("ws_down", "SocketException", false)]                          // the connection refused
+    [InlineData("ws_slow", "no answer within the admission budget", false)]   // no answer within 5 s
+    [InlineData("ws_slow", "no answer within the admission budget", true)]    // ... reaching the host late, as in a loaded run
     public async Task An_opening_whose_admission_query_fails_is_refused_503_logged_in_one_line_and_nothing_escapes_to_the_host(
         string handle,
-        string named)
+        string named,
+        bool late)
     {
-        await using var host = new FakeHost();
+        // Late: the opening reaches the host's pipeline once the clock has moved past twice the budget, or after 2 s of
+        // real time — what a loaded run does to a request, which the server serves on its own threads.
+        await using var host = new FakeHost(arrival: late
+            ? clock => Task.WhenAny(Task.Delay(TimeSpan.FromSeconds(10), clock, Ct), Task.Delay(TimeSpan.FromSeconds(2), Ct))
+            : null);
 
         var opening = host.ConnectAsync(token: handle);
+
+        // The budget (5 s of the host's clock) starts where the admission starts, once the opening has reached the host: the
+        // clock moves after that. Moved before — the test's forty steps were over in a fraction of a second, before a
+        // loaded run's request came in — the budget began past the moves and never ran out: the opening hung, the wait
+        // below gave up, and the test failed in full runs only.
+        await WaitUntilAsync(() => host.Identity.HandleChecks > 0 || opening.IsCompleted);
         for (var i = 0; i < 40 && !opening.IsCompleted; i++)
         {
             host.Clock.Advance(TimeSpan.FromMilliseconds(250));
@@ -3747,6 +3760,7 @@ public sealed partial class SocketProtocolTests
         private readonly Func<ZoneCommands>? _commands;
         private readonly Platform.Infrastructure.Games.TaiXiu.ITaiXiuRoundStore _rounds;
         private readonly string? _portal;
+        private readonly Func<TimeProvider, Task>? _arrival;
 
         public FakeTimeProvider Clock { get; } = new(DateTimeOffset.UtcNow);
 
@@ -3760,14 +3774,17 @@ public sealed partial class SocketProtocolTests
         /// <param name="commands">The zone requests served instead of the lobby's, built as the host builds its own: once, by a factory.</param>
         /// <param name="rounds">Tài Xỉu's rounds as the host reads them: none ever opened, when not given.</param>
         /// <param name="portal">The portal the host runs for (Platform:Portal), its database stamped the same; the original's when not given.</param>
+        /// <param name="arrival">When every request reaches the host's pipeline, given its clock: at once, when not given.</param>
         public FakeHost(
             IReadOnlyDictionary<string, string?>? settings = null,
             RetryJitter? jitter = null,
             IReadOnlyList<IDrainParticipant>? participants = null,
             Func<ZoneCommands>? commands = null,
             Platform.Infrastructure.Games.TaiXiu.ITaiXiuRoundStore? rounds = null,
-            string? portal = null)
+            string? portal = null,
+            Func<TimeProvider, Task>? arrival = null)
         {
+            _arrival = arrival;
             _settings = settings ?? new Dictionary<string, string?>();
             _jitter = jitter ?? RetryJitter.None;
             _participants = participants ?? [];
@@ -3866,7 +3883,26 @@ public sealed partial class SocketProtocolTests
                 {
                     services.AddSingleton(_ => _commands());
                 }
+
+                if (_arrival is { } arrival)
+                {
+                    services.AddSingleton<IStartupFilter>(new HeldArrival(() => arrival(Clock)));
+                }
             });
+        }
+
+        /// <summary>Every request waits for <paramref name="arrival"/> before the host's own pipeline sees it.</summary>
+        private sealed class HeldArrival(Func<Task> arrival) : IStartupFilter
+        {
+            public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+            {
+                app.Use(async (context, following) =>
+                {
+                    await arrival();
+                    await following(context);
+                });
+                next(app);
+            };
         }
     }
 
