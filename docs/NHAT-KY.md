@@ -3,6 +3,29 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Lead: gộp và deploy Pha 3 đợt 1, J (nút nổ hũ kiểm công tắc cho mọi gid) lên production
+
+- **Gộp:** ff `4b32d7b2` (nhánh `portal/mini-genb`, rebase của `781832e9` lên `344e38ba`, cây backend `398dd0d5` như bản lead cổng chạy PG).
+  Trước đó còn gộp ff `344e38ba`: nhật ký hai cổng deploy lại sau C3 + T.
+- **Lead soát lúc gộp:**
+  - `JackpotPopAdmin.AskAsync` kiểm `JackpotSwitch.Read(configuration, gameId).On` sau phép kiểm đăng ký mở. Tắt thì ghi audit `jackpot.pop.refused` (`jackpot_off`) rồi trả `Disabled`, không gọi hàm hỏi nổ.
+  - Hiện vật prod: `platform-admin-1` có `Jackpot__Games__{12,14,16,415,427,501,506,507,508}__Enabled=true` và `Identity__RegistrationOpen=false`.
+    - Đọc bằng `docker inspect`, lọc ngay trên VPS chỉ lấy hai mẫu khoá đó.
+    - Đủ 8 gid có nút nổ, nên J không khoá nhầm nút nào đang dùng; 415 Keno có đường riêng.
+  - Build `--no-incremental` 0 cảnh báo; Architecture 96/96; PG 55433 `JackpotPopAdminSwitchTests` 12/12.
+  - TS: dựa vào `tsc --noEmit` của lead cổng. Image admin dựng lỗi thì deploy dừng trước khi đổi gì.
+- **Deploy** (chủ cho phép deploy đứng), từ main sạch `4b32d7b2`, 23:39–23:46 UTC:
+  - "Pending migrations: 0"; mọi image dựng lại `4b32d7b2`; gamehost green phục vụ, blue rút;
+  - game-probe "PASS platform: 62 game(s)"; exit 0.
+- **Hiện vật:**
+  - `/health/version` = `4b32d7b2`. 0 dòng Error/Critical ở api, worker, admin, gamehost blue và green từ 23:39 UTC.
+  - Chỉ đọc, từ 23:44 UTC:
+    - đã quyết toán: Tài Xỉu 3, Aviator 6, Qilin 4, Sun Rồng 3; 0 ván huỷ;
+    - bàn bài: 7 ván kết thúc; slot: 10 lượt;
+    - ván Live: 38 dòng cập nhật trong 2 phút.
+  - Đối soát sạch: 41.689 tài khoản, outbox 0.
+- **Tiếp theo:** làn cổng deploy lại hitclub, go88 từ main này. Kế là C4a, C4b; không gộp trước khi chủ chốt số quỹ.
+
 ## 2026-12-14 — Pha 3 đợt 1, J: nút nổ hũ admin kiểm công tắc hũ của game cho MỌI gid (nhánh `portal/mini-genb`)
 
 - **Việc** (Q4 của plan C4, lead gốc đổi 14/12): commit riêng TRƯỚC C4a. `JackpotPopAdmin.AskAsync` từ chối khi công tắc hũ của game tắt,
