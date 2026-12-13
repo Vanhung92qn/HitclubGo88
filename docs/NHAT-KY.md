@@ -3,6 +3,41 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Cổng Hitclub + Go88: deploy lại hai cổng sau đợt Sunwin `83eb59d6` (watcher Aviator/Qilin S1, Sun Rồng S4 + S4b + S1); chỉ gamehost đổi (nhánh `portal/hitgo-stack`)
+
+- **Việc:** lead deploy Sunwin `83eb59d6` (mục trên). Làn cổng deploy lại hitclub rồi go88 từ main sạch `20c40355` bằng
+  `tools/vps.sh portal <cổng> deploy`. Trước mỗi lần, khoá deploy trống (12:38:21Z, 12:40:02Z).
+- **Hiện vật, mỗi cổng:**
+  - Deploy: exit 0; portal-guard ok; "Pending migrations: 0", 280 migration (mới nhất `20261212201000_KimCuongAnyTwo`); game-probe
+    "PASS <cổng>: 61 game(s)"; 0 dòng Error/Critical trong log deploy.
+  - Chỉ gamehost được dựng lại, thẻ `c290824b`: hitclub green → blue, go88 blue → green; host cũ drain xong thì dừng (giữ lại để đọc log).
+    api giữ `1e608b86`; worker, admin, migrator giữ `4f12c5b9`.
+  - Dây, đo trong mạng cổng (wget từ caddy của cổng, bắt tay WebSocket với handle giả `jwt, x`):
+    - `/ws/card`, `/ws/mini`: 401; `/ws/cardgame`, `/ws/minigame`: 404;
+    - api `/gw/distributor`, `/id`: 404; `/health/version`: 200.
+    Giống hệt sau lần deploy trước.
+  - DB, chỉ đọc:
+    - 2202 open = f, `changed_by` = migration V571; 3 quỹ; 61 công tắc.
+    - Từ 12:38:30Z: Tài Xỉu (gid 100) mở 4 ván, 3 đã quyết toán, 1 đang chạy. 0 ván huỷ ở cả bốn bảng ván (`aviator_round`,
+      `qilin_round`, `sunrong_round`, `round`).
+    - `game.live_round`: đủ 13 game có cập nhật, mới nhất 12:42:51Z (hitclub) và 12:42:53Z (go88).
+  - Log từ 12:38:30Z: 0 dòng Error/Critical ở gamehost mới, gamehost đã drain, worker và api.
+  - Đối soát sau deploy: sạch (hitclub 12:40:34Z, go88 12:42:45Z); 0 lượt NOT clean, 0 vi phạm.
+  - Bên ngoài:
+    - năm tên miền trả 200, ssl_verify 0; `app-config.json` 200;
+    - `/health/version` = `1e608b86` (của api);
+    - profile `/ahit`, `/ahitdemo`, `/8go88`, `/8go88demo`: `popupFAQRemoteConfig = {}`;
+    - client-status không đổi: hitclub `3935469580c53d0f`, go88 `7c042caa40d36bee`.
+  - Khoá trống sau go88 (12:42:54Z). VPS: 7.773 MB RAM trống, đĩa trống 17G (dùng 81%).
+- **Bẫy, ghi để lần sau khỏi tìm:**
+  - Trên hai cổng, ba game của đợt sửa (Sun Rồng 501, Aviator 506, Qilin 508) đang "paused on purpose". Công tắc của chúng do
+    migration tạo ở trạng thái đóng (V230, V200, V290) và chưa ai mở trên cổng. Gamehost mới vẫn giữ lease và tôn trọng công tắc, nên
+    0 ván là đúng.
+    - Bản sửa watcher chỉ chạy thật trên cổng khi chủ mở các game này.
+    - Hiện vật của bản sửa nằm ở Sunwin (mục trên) và ở bộ PG của làn (mục Sun Rồng S4 bên dưới).
+  - `/health/version` của cổng do api trả, không cho biết gì về gamehost. Lần này chỉ gamehost đổi, nên phiên bản gamehost đọc ở thẻ
+    image (`docker ps`) và ở dòng "serves …" trong log deploy.
+
 ## 2026-12-13 — Lead: gộp và deploy hai bản sửa watcher (Aviator/Qilin S1; Sun Rồng S4 + S4b + S1)
 
 - **Gộp** (ff, push):
