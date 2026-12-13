@@ -3,7 +3,7 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
-## 2026-12-14 — Lead: gộp và deploy Pha 3 đợt 1, C1a + C1 (Kim Cương tách Classic/AnyTwo; host đời B phục vụ slot mini) lên production
+## 2026-12-14 — Lead: gộp và deploy Pha 3 đợt 1, C1a + C1 + C1b (Kim Cương tách Classic/AnyTwo; host đời B phục vụ slot mini; tên 2202 trong admin) lên production
 
 - **Gộp:** ff `c08417c9` (nhánh `portal/mini-genb`, 2 commit `e498be95` C1a, `c08417c9` C1). Cây backend `50c0bc92`. Không có migration.
   Trước đó còn gộp ff `28dd33d7`, nhật ký hai cổng deploy lại sau B0–B6.
@@ -28,9 +28,22 @@ Mục mới nhất ở trên cùng.
   - Bot slot mini trên host mới:
     - bộ lái nhận khoá lúc 20:53:08, không ghi lời từ chối nào;
     - lượt quay đầu tiên ở 20:55:47 (game 202);
-    - nhịp trước deploy khoảng 2 lượt/phút cho cả ba game 199, 202, 219.
-- **Cạm bẫy:** sau khi đổi host, bot slot quay lại chậm hơn lần trước (lần trước quay ngay trong phút nhận khoá). Nhịp quay là ngẫu nhiên theo giờ trong ngày, mà lúc này là 03:5x VN. 2,5 phút trống chưa đủ để kết luận là lỗi: phải đếm `game.slot_spin` theo phút rồi so với trước deploy.
-- **Tiếp theo:** C1b (`19c246ea` chỉ test + `19f2cdd4` tên 2202 trong admin) gộp ff ngay sau, deploy riêng (chỉ admin dựng lại). Làn cổng deploy lại hitclub, go88 một lần từ đầu main sau đợt đó. C2 vào đợt Sunwin kế.
+    - nhịp trước deploy khoảng 2 lượt/phút cho cả ba game 199, 202, 219;
+    - từ 20:55 tới 21:00 có 13 lượt, đủ ba game (199 từ 20:57), tức nhịp đã về như cũ.
+  - 450/450 bot kind 2 có phiên sống; không phiên bot nào được tạo hay bị thu hồi trong 20:05–21:05. Giả thuyết "đổi màu làm rơi phiên bot, dự trữ rỗng" bị loại.
+- **C1b** (gộp ff `19c246ea` chỉ test + `19f2cdd4` tên `2202: 'Kim Cương AnyTwo'` trong `gameNames.ts`; main `bcd9fd42`):
+  - Deploy 20:57–21:02 UTC: "Pending migrations: 0"; "gamehost: unchanged"; chỉ admin dựng lại (`19f2cdd4`); game-probe PASS 62; exit 0.
+  - Đối soát sạch, 42.874 tài khoản. Ván vẫn quyết toán; slot 7 lượt từ 21:00.
+  - Worker ghi 10 dòng Error trong 21:00:24–26, mọi vòng nền cùng lúc (tiền điều chỉnh, thư tiền, lệnh huỷ ván…). Tất cả là `Timeout during reading attempt` của Npgsql, và mỗi vòng tự chạy lại sau 1–30 s. Gamehost cùng lúc ghi cảnh báo (đọc DB hết giờ ở Roulette 427, Qilin, Live 327, Sun Rồng, Aviator) rồi chạy tiếp. Sau 21:00:27 không còn lỗi hay cảnh báo nào.
+  - Nguyên nhân: PostgreSQL nghẽn ~7 s khi máy tải 15–18 trên 8 nhân, do ba thứ chồng nhau:
+    - dựng image admin;
+    - Chrome headless của `hit-keeper` ~225% CPU (vừa khởi động lại 20:57);
+    - vòng kiểm toàn vẹn ván bài của worker, một truy vấn chạy hơn 35 s ở ~92% CPU.
+  - Không có đường tiền nào hỏng; probe `exited 4` ở các deploy trước cũng cùng kiểu hết giờ này.
+- **Cạm bẫy:**
+  - Sau khi đổi host, bot slot quay lại chậm hơn lần trước (lần trước quay ngay trong phút nhận khoá). Nhịp quay là ngẫu nhiên theo giờ trong ngày, mà lúc này là 03:5x VN. 2,5 phút trống chưa đủ để kết luận là lỗi: phải đếm `game.slot_spin` theo phút rồi so với trước deploy.
+  - Khi đếm "0 dòng Error" sau deploy, phải đếm cả dịch vụ KHÔNG dựng lại. Worker không đổi image vẫn có thể ghi lỗi vì DB nghẽn lúc dựng.
+- **Tiếp theo:** làn cổng deploy lại hitclub, go88 một lần từ main này. C2 vào đợt Sunwin kế.
 
 ## 2026-12-14 — Hai bài đỏ sẵn trên main: admin gọi tên 2202, bỏ bài bot slot lớn đã lỗi thời (nhánh `portal/mini-genb`, root lead chốt)
 
