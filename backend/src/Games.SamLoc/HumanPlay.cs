@@ -160,7 +160,8 @@ public static class HumanPlay
 
     private static bool HasTwo(Combination play) => play.Cards.CountOfRank(Card.TwoRank) > 0;
 
-    private static bool IsFour(Combination play) => play.Kind is CombinationKind.FourOfAKind or CombinationKind.TwoFoursOfAKind;
+    // A four of a kind, two of them, or pairs in a row where the rules have them: what a person keeps for chops.
+    private static bool IsFour(Combination play) => play.Kind == CombinationKind.TwoFoursOfAKind || Combination.IsBomb(play.Kind);
 
     // Of the plays of one shape and the same ranks, the first: a person does not weigh which three it is, and Sâm has no suits to weigh.
     private static IEnumerable<Combination> OfEachShape(List<Combination> legal) =>

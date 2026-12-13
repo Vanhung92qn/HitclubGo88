@@ -3,6 +3,35 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Sâm bước 2c (phần bot): não bot của bản `PairStraights` thấy chuỗi chặt chồng và giữ đôi thông (nhánh `portal/rules-a`)
+
+- **Việc:** não bot cho luật đời B (phần luật: mục dưới). Lead cổng nhắc bốn điều: golden Sunwin giữ băm; chuỗi chỉ từ nước đánh công
+  khai; bot gửi 0 nước bị từ chối; tiền cân và không vượt mức giữ. Chi tiết và bảng đột biến: `docs/cong/SO-LUAT-NHOM-A.md` §12.6, mục
+  "Não bot bản `PairStraights`".
+- **Tệp chính:**
+  - `Games.SamLoc/SuperExpertBrain.cs`: `TableSight.ChopChain` (`SeenChop`). `Games.SamLoc/SeatMemory.cs`: `SeatMemory.ChopChain`
+    (`ChoppedPlay`). Cả hai là tham số tuỳ chọn: host biên dịch không đổi.
+  - `Games.SamLoc/SightSearch.cs`: tiền chuỗi theo phe (`_chain`, `ChainOwed`, `ChainAfter`); bỏ chặn "chặt chồng trả người cuối".
+  - `Games.SamLoc/ExpertBrain.cs`: `PlayedOutFrom` dựng ván chơi thử có chuỗi.
+  - `Games.SamLoc/Combination.cs`: `IsBomb`; dùng ở `BaselineBrain`, `HumanPlay`, điểm thế bài của `SightSearch`.
+  - Test mới: `PairStraightsBotTests` (7 bài).
+- **Nghiệp vụ:** không đổi luật, tiền hay Sunwin. Bot đời B tính đúng tiền khi chặt một bộ đang là đầu chuỗi chặt chồng, và giữ đôi thông
+  lại để chặt như giữ tứ quý.
+- **Cạm bẫy và đánh đổi:**
+  - Lead đề nghị đột biến "bỏ `Hidden` khỏi `Beats`": khi đó `Round` cũng nhận nước ấy, bài chơi trọn ván không thể đỏ. Chốt của bot là B1:
+    não bot nhận nước bị từ chối có tên trong khi luật vẫn từ chối. Đột biến ở luật đã có P17, P18.
+  - Ván ngẫu nhiên hiếm chuỗi và hiếm cảnh 17/18: bài chia mỗi ghế một bom, ván lẻ chia sẵn ba đôi thông cho người dẫn và bốn đôi thông
+    bị từ chối cho ghế kế. Bài đếm và đòi số cảnh tối thiểu.
+  - B7 (ván chơi thử nhanh không trả chuỗi) là đột biến tương đương, vẫn xanh: `Search` chỉ được gọi từ `Step`, mà `Step` trả chuỗi lại.
+    Giữ phần trả chuỗi để `Rollout` để lại trạng thái như cũ.
+- **Đột biến** (9 phép; 8 đỏ, B7 tương đương; khôi phục bằng ghi tệp mới rồi build `--no-incremental`): bot nhận nước bị từ chối có tên;
+  chuỗi không nợ ai; không phân phe; còn sau khi vòng hết; bước đánh hoặc bỏ lượt không trả chuỗi; chuyên gia chơi thử chuỗi như không
+  chặt; đôi thông không là bom.
+- **Kiểm:**
+  - `Games.SamLoc.Tests` 296/296; `FoursOnlyBotGoldenTests`, `FoursOnlyGoldenTests` giữ nguyên băm (kho `TestData` không đổi).
+  - GameHost không cần PG (`SamLocBotPlayerTests`, `SamLocChopAmountCorpusTests`, `SamLocFramesTests`, `SamLocGameTests`) 45/45.
+  - `Platform.Architecture.Tests` 90/90. Build cả `Platform.slnx` `--no-incremental`: 0 lỗi, 0 cảnh báo.
+
 ## 2026-12-13 — Sâm bước 2c (phần luật): bản `PairStraights` cho cổng đời B, giữ bằng chính mã client (nhánh `portal/rules-a`)
 
 - **Việc:** luật, tiền và mức giữ của Sâm Hitclub/Go88 (lead cổng duyệt plan bước 2; quyết định R \ B: phương án A). Não bot cho bản

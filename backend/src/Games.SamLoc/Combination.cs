@@ -92,6 +92,13 @@ public sealed record Combination
     /// <summary>A pair of twos, alone.</summary>
     public bool IsPairOfTwos => Kind == CombinationKind.Pair && LowValue == Card.TwoRank;
 
+    /// <summary>
+    /// "Hàng" that a bot keeps back for chops while its hand is long: a four of a kind, or pairs in a row where the rules have them.
+    /// Not two fours of a kind: they beat a pair of twos and nothing else, and a bot plays them when they chop it.
+    /// </summary>
+    internal static bool IsBomb(CombinationKind kind) =>
+        kind is CombinationKind.FourOfAKind or CombinationKind.ThreePairStraight or CombinationKind.FourPairStraight;
+
     /// <summary>The shape these cards make, or null when they make none (no card at all included).</summary>
     public static Combination? Classify(CardSet cards)
     {

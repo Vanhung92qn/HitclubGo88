@@ -5,6 +5,9 @@ namespace Games.SamLoc;
 /// <summary>Another player of the round as one seat knows it: how many cards it holds and whether it passed in the trick on the table — never which cards.</summary>
 public readonly record struct Opponent(long PlayerId, int CardsLeft, bool HasPassed);
 
+/// <summary>A play of the chain of chops that ends in the play on the table, and who played it: null for the seat that remembers.</summary>
+public readonly record struct ChoppedPlay(long? By, Combination Play);
+
 /// <summary>Whether a seat declared Sâm, as one seat knows it: from the 703 that opened the play (<c>tP.ib</c>).</summary>
 public enum Declaration : byte
 {
@@ -31,8 +34,20 @@ public enum Declaration : byte
 /// <param name="OnTableBy">Who played <paramref name="OnTable"/>; null with it, and after a resume.</param>
 /// <param name="Played">Every card played face up this round, the seat's own included.</param>
 /// <param name="Declared">Whether a seat declared Sâm, and which.</param>
+/// <param name="ChopChain">
+/// The plays chopped before <paramref name="OnTable"/> in the chain it ends, first to last: each chopped by the next, the last by
+/// <paramref name="OnTable"/>. Empty — or default — when <paramref name="OnTable"/> chopped nothing. Where a chain is paid to its
+/// last chopper, chopping the play on the table takes the whole chain's money.
+/// </param>
 public sealed record SeatMemory(
-    CardSet Hand, bool HasPlayed, ImmutableArray<Opponent> Opponents, Combination? OnTable, long? OnTableBy, CardSet Played, Declaration Declared)
+    CardSet Hand,
+    bool HasPlayed,
+    ImmutableArray<Opponent> Opponents,
+    Combination? OnTable,
+    long? OnTableBy,
+    CardSet Played,
+    Declaration Declared,
+    ImmutableArray<ChoppedPlay> ChopChain = default)
 {
     /// <summary>The cards nobody has shown: the other players hold some of them — not all of them were dealt.</summary>
     public CardSet Unseen => CardSet.FullDeck.Except(Hand).Except(Played);

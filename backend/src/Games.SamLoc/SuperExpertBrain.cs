@@ -16,6 +16,9 @@ public enum RoundIntent
 /// <param name="IsPerson">Somebody who is not one of the platform's bots sits here.</param>
 public readonly record struct SeenSeat(CardSet Hand, bool HasPassed, bool IsPerson);
 
+/// <summary>A play of the chain of chops that ends in the play on the table, and the index of the seat that played it.</summary>
+public readonly record struct SeenChop(int Seat, Combination Play);
+
 /// <summary>
 /// The whole table at one moment (a sandbox feature the owner asked for: docs/TINH-NANG-CHO-PHEP.md). It is built by the game
 /// host, in process, from the views the table shows a machine; none of it ever reaches a socket.
@@ -25,7 +28,14 @@ public readonly record struct SeenSeat(CardSet Hand, bool HasPassed, bool IsPers
 /// <param name="OnTable">The play to beat; null when the seat leads.</param>
 /// <param name="OnTableBy">The index in <paramref name="Seats"/> of who played <paramref name="OnTable"/>; null with it.</param>
 /// <param name="Declarer">The index in <paramref name="Seats"/> of the seat that declared Sâm; null when none did.</param>
-public sealed record TableSight(ImmutableArray<SeenSeat> Seats, int Me, Combination? OnTable, int? OnTableBy, int? Declarer);
+/// <param name="ChopChain">
+/// The plays chopped before <paramref name="OnTable"/> in the chain it ends, first to last: each chopped by the next, the last by
+/// <paramref name="OnTable"/> (<see cref="Chop.ChopsAChop"/>). Empty — or default — when <paramref name="OnTable"/> chopped
+/// nothing. Rules that pay a chain to its last chopper (<see cref="ChainedChopPayee.LastChopper"/>) move its money when the play
+/// on the table is chopped in turn.
+/// </param>
+public sealed record TableSight(
+    ImmutableArray<SeenSeat> Seats, int Me, Combination? OnTable, int? OnTableBy, int? Declarer, ImmutableArray<SeenChop> ChopChain = default);
 
 /// <summary>
 /// "Siêu cao thủ", the one brain of the seated bots (docs/THIET-KE-BOT-GAME-BAI.md §4.9, part F). It reads every hand and

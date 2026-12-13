@@ -14,6 +14,8 @@ namespace Games.SamLoc;
 /// whom. What beats, leads and chops what is the variant's own answer (<see cref="SamLocRules"/>), asked once for each pair of
 /// shapes a search meets: a shape — kind, length, low value — is all the rules read of a play (SamLocShapeTests). SightSearchTests
 /// holds the rest to <see cref="Round"/> and <see cref="Settlement"/> on random rounds.</para>
+/// <para>A chop is paid as it is made. Where the rules pay a chain of chops to its last chopper, a position also carries what the
+/// chain on the table owes, by side (<c>_chain</c>), and a chop of the play on the table moves that money to the new chopper.</para>
 /// <para>Told to give the round (<see cref="RoundIntent.Give"/>), the bots still search, but a person's replies are not searched:
 /// a person is expected to play as a player does (the fast baseline), and the bots look for what lets that person win, then
 /// for what leaves them the smallest bills. The bots' own moves stay real ones: a bot that can go out does.</para>
@@ -67,6 +69,11 @@ internal sealed class SightSearch
     private const int LowBits = 15;
     private const int ShapeMask = (1 << PriceShift) - 1;
 
+    // A chain of chops on the table as a position holds it: the prices its seats of the bots' side owe, summed, in the low bits;
+    // those the other side's seats owe above ChainShift. Always 0 where each chopper is paid.
+    private const int ChainShift = 10;
+    private const int ChainMask = (1 << ChainShift) - 1;
+
     private readonly SamLocRules _rules;
     private readonly SamLocPrices _prices;
     private readonly ShapeTable _shapes;
@@ -80,6 +87,10 @@ internal sealed class SightSearch
     private readonly int _rootTable;
     private readonly int _rootLeader;
     private readonly int _rootPassed;
+    private readonly bool _chained;
+
+    // The chain of the position being weighed: the root's (from the sight), changed by a move and put back after it.
+    private int _chain;
 
     private Slot[] _slots = [];
     private int _slotMask;
@@ -93,12 +104,6 @@ internal sealed class SightSearch
     {
         ArgumentNullException.ThrowIfNull(sight);
         ArgumentNullException.ThrowIfNull(rules);
-        if (rules.ChainedChops != ChainedChopPayee.EachChopper)
-        {
-            // A chop's worth here is the table's own price, paid to its chopper: a chain paid to its last chopper is not weighed yet.
-            throw new NotSupportedException($"The search prices every chop to its chopper, not as {rules.ChainedChops}.");
-        }
-
         var count = sight.Seats.Length;
         if (count is < Deal.MinimumPlayers or > Deal.MaximumPlayers || (uint)sight.Me >= (uint)count)
         {
@@ -134,6 +139,8 @@ internal sealed class SightSearch
 
         _rootLeader = sight.OnTableBy ?? NoSeat;
         _rootTable = sight.OnTable is { } onTable ? TableOf(onTable) : NoTable;
+        _chained = rules.ChainedChops == ChainedChopPayee.LastChopper;
+        _chain = ChainOf(sight, rules);
         if (sight.OnTable is { } play)
         {
             _shapes.Add(play, _rootTable);
@@ -269,6 +276,12 @@ internal sealed class SightSearch
         var index = Array.FindIndex(moves, candidate => _seats[_me].CardsOf(candidate.Mask) == move.Cards);
         return (Next(_me, _rootPassed), false, IsChop(moves[index], _rootTable) ? ChopValue(_me, _rootLeader, _rootTable) : 0, FaultOf(_me, _rootTable, index));
     }
+
+    /// <summary>The chain of chops on the table as this search holds it — by side, see <c>ChainShift</c> — for a test: the sight's, between searches.</summary>
+    internal int Chain => _chain;
+
+    /// <summary>The chain the seat to act's move leaves, by the search's own rules, for a test.</summary>
+    internal int ChainAfter(Move move) => ChainAfter(IndexOf(move), _me, _rootTable, _rootLeader, _rootPassed);
 
     private bool Finishes(int move) => move != Pass && _seats[_me].Moves[move].Mask == _hands[_me];
 
@@ -410,7 +423,7 @@ internal sealed class SightSearch
     private static int Score(SeatTables tables, in PlayMove move, int hand)
     {
         var score = (tables.Turns[hand & ~move.Mask] * ScorePerTurn) + (BitOperations.TrailingZeroCount(move.Mask) * 2) - move.Length;
-        return move.Two || move.Kind == CombinationKind.FourOfAKind ? score + (3 * ScorePerTurn) : score;
+        return move.Two || Combination.IsBomb(move.Kind) ? score + (3 * ScorePerTurn) : score;
     }
 
     private int Search(int depth, int alpha, int beta, int turn, int table, int leader, int passed, int fault)
@@ -508,7 +521,11 @@ internal sealed class SightSearch
         {
             var nextFault = FaultOf(turn, table, Pass);
             var after = AfterPass(turn, table, leader, passed);
-            return Search(depth, alpha, beta, after.Turn, after.Table, after.Leader, after.Passed, nextFault);
+            var chain = _chain;
+            _chain = ChainAfter(Pass, turn, table, leader, passed);
+            var passedOn = Search(depth, alpha, beta, after.Turn, after.Table, after.Leader, after.Passed, nextFault);
+            _chain = chain;
+            return passedOn;
         }
 
         ref readonly var played = ref _seats[turn].Moves[move];
@@ -530,9 +547,12 @@ internal sealed class SightSearch
 
         var nowFault = FaultOf(turn, table, move);
         var nextTable = played.Table;
+        var before = _chain;
+        _chain = ChainAfter(move, turn, table, leader, passed);
         _hands[turn] = left;
         var value = chop + Search(depth, alpha - chop, beta - chop, Next(turn, passed), nextTable, turn, passed, nowFault);
         _hands[turn] = hand;
+        _chain = before;
         return value;
     }
 
@@ -629,6 +649,7 @@ internal sealed class SightSearch
     {
         Span<int> saved = stackalloc int[_hands.Length];
         _hands.CopyTo(saved);
+        var chain = _chain;
         var total = 0;
         while (true)
         {
@@ -636,6 +657,7 @@ internal sealed class SightSearch
             if (move == Pass)
             {
                 fault = FaultOf(turn, table, Pass);
+                _chain = ChainAfter(Pass, turn, table, leader, passed);
                 (turn, table, leader, passed) = AfterPass(turn, table, leader, passed);
                 continue;
             }
@@ -652,6 +674,7 @@ internal sealed class SightSearch
                 total += ChopValue(turn, leader, table);
             }
 
+            _chain = ChainAfter(move, turn, table, leader, passed);
             var nowFault = FaultOf(turn, table, move);
             _hands[turn] &= ~played.Mask;
             if (_hands[turn] == 0)
@@ -665,6 +688,7 @@ internal sealed class SightSearch
         }
 
         saved.CopyTo(_hands);
+        _chain = chain;
         return total;
     }
 
@@ -780,7 +804,7 @@ internal sealed class SightSearch
             }
 
             var kept = lead || (held > ShortHand && !nearlyOut);
-            if (!kept || (!move.Two && move.Kind != CombinationKind.FourOfAKind))
+            if (!kept || (!move.Two && !Combination.IsBomb(move.Kind)))
             {
                 var low = lead ? BitOperations.TrailingZeroCount(move.Mask) : move.Low;
                 var wantedBy = (cost << 18) | (low << 10) | ((Deal.HandSize + 2 - move.Length) << 5) | move.Low;
@@ -925,7 +949,60 @@ internal sealed class SightSearch
 
     private bool IsChop(in PlayMove move, int table) => table != NoTable && _declarer == NoSeat && _shapes.Chops(move.Shape, table);
 
-    private int ChopValue(int chopper, int chopped, int table) => Pays(chopped, chopper, table >> PriceShift);
+    // A chop's worth: the price of the play chopped, paid by the seat that played it; and where the chain on the table is paid to
+    // its last chopper, what the chain owes, moved from the seat chopped now to its chopper.
+    private int ChopValue(int chopper, int chopped, int table)
+    {
+        var price = Pays(chopped, chopper, table >> PriceShift);
+        return _chain == 0 ? price : price + ChainOwed(chopper) - ChainOwed(chopped);
+    }
+
+    // What the chain on the table pays the seat that ends it, to the bots' side: the other side's part to a seat of the bots, and
+    // the bots' part away from any other. A seat's own part it owes nobody.
+    private int ChainOwed(int payee) => _side[payee] ? _chain >> ChainShift : -(_chain & ChainMask);
+
+    // The chain once `move` of `turn` is made: a chop of the play on the table adds its price to what the side of the seat that
+    // played it owes; any other play starts no chain; a pass keeps it, until the trick is over and its last chopper keeps the money.
+    private int ChainAfter(int move, int turn, int table, int leader, int passed)
+    {
+        if (move == Pass)
+        {
+            return AfterPass(turn, table, leader, passed).Table == NoTable ? 0 : _chain;
+        }
+
+        return _chained && IsChop(_seats[turn].Moves[move], table) ? _chain + ((table >> PriceShift) << (_side[leader] ? 0 : ChainShift)) : 0;
+    }
+
+    // The chain the sight's play on the table ends, by side: nothing where each chopper is paid.
+    private int ChainOf(TableSight sight, SamLocRules rules)
+    {
+        var plays = sight.ChopChain.IsDefault ? [] : sight.ChopChain;
+        if (plays.IsEmpty)
+        {
+            return 0;
+        }
+
+        if (sight.OnTable is not { } onTable)
+        {
+            throw new ArgumentException("A chain of chops ends in a play on the table.", nameof(sight));
+        }
+
+        var chain = 0;
+        for (var i = 0; i < plays.Length; i++)
+        {
+            var (seat, play) = plays[i];
+            var chopper = i + 1 < plays.Length ? plays[i + 1].Play : onTable;
+            if ((uint)seat >= (uint)_hands.Length || !rules.IsChopOf(chopper, play))
+            {
+                throw new ArgumentException($"{play.Cards} of seat {seat} is no play of the chain {onTable.Cards} ends.", nameof(sight));
+            }
+
+            var price = rules.ChopPriceInCards(play) ?? throw new ArgumentException($"Nothing chops {play.Cards}.", nameof(sight));
+            chain += price << (_side[seat] ? 0 : ChainShift);
+        }
+
+        return _chained ? chain : 0;
+    }
 
     // What a bill between two seats is worth to the bots' side.
     private int Pays(int payer, int payee, int cards) => _side[payer] == _side[payee] ? 0 : _side[payee] ? cards : -cards;
@@ -1002,7 +1079,7 @@ internal sealed class SightSearch
             hands = (hands << Deal.HandSize) | (uint)_hands[seat];
         }
 
-        var rest = ((ulong)(uint)table << 16) | ((ulong)(uint)(fault + 1) << 11) | ((ulong)(uint)(leader + 1) << 8) | ((ulong)(uint)passed << 3) | (uint)turn;
+        var rest = ((ulong)(uint)_chain << 32) | ((ulong)(uint)table << 16) | ((ulong)(uint)(fault + 1) << 11) | ((ulong)(uint)(leader + 1) << 8) | ((ulong)(uint)passed << 3) | (uint)turn;
         return (hands * 0x9E3779B97F4A7C15UL) ^ (rest * 0xC2B2AE3D27D4EB4FUL) ^ (hands >> 29);
     }
 
@@ -1011,8 +1088,9 @@ internal sealed class SightSearch
     // A play as a position's table holds it: its shape, and what chopping it costs (nothing where nothing chops it).
     private int TableOf(Combination play) => TableOf(play.Kind, play.Length, play.LowValue, _rules.ChopPriceInCards(play) ?? 0);
 
+    // Four pairs in a row (kind 8) do not fit the kind's three bits: they are held as 0, which is no other kind.
     private static int TableOf(CombinationKind kind, int length, int low, int price) =>
-        (int)kind | (length << LengthShift) | (low << LowShift) | (price << PriceShift);
+        (kind == CombinationKind.FourPairStraight ? 0 : (int)kind) | (length << LengthShift) | (low << LowShift) | (price << PriceShift);
 
     private enum Bound : byte
     {

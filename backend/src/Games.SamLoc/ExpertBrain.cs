@@ -15,7 +15,8 @@ namespace Games.SamLoc;
 /// chose (<see cref="SamOdds"/>), and every other seat beats the declarer the moment it can — the rules end the round there
 /// and the declarer pays, so there is nothing to weigh. A move that goes out is played at once; a seat back in a round that
 /// does not know who played the cards on the table leaves the move to the baseline. Chops made before the decision are left
-/// out of the played-out rounds: each is its own bill, owed whatever happens next.
+/// out of the played-out rounds — each is its own bill, owed whatever happens next — but for the chain the play on the table
+/// ends (<see cref="SeatMemory.ChopChain"/>): where a chain is paid to its last chopper, who chops next takes its money.
 /// </remarks>
 public sealed class ExpertBrain : ISeatBrain
 {
@@ -148,25 +149,14 @@ public sealed class ExpertBrain : ISeatBrain
     private long PlayOut(SeatMemory memory, CardSet[] hands, Move move, IShuffleSource random)
     {
         var opponents = memory.Opponents;
-        var seats = ImmutableArray.CreateBuilder<SeatState>(opponents.Length + 1);
-        seats.Add(new SeatState(0, memory.Hand, HasPassed: false, SamAnswer.Declined));
-        int? onTableSeat = null;
         var hasPlayed = new bool[opponents.Length + 1];
         hasPlayed[0] = memory.HasPlayed;
         for (var at = 0; at < opponents.Length; at++)
         {
-            seats.Add(new SeatState(at + 1, hands[at], opponents[at].HasPassed, SamAnswer.Declined));
             hasPlayed[at + 1] = opponents[at].CardsLeft < Deal.HandSize;
-            if (opponents[at].PlayerId == memory.OnTableBy)
-            {
-                onTableSeat = at + 1;
-            }
         }
 
-        var state = new SamLocRoundState(
-            _rules,
-            seats.MoveToImmutable(), RoundPhase.Playing, firstSeat: 0, declarerSeat: null, turnSeat: 0, memory.OnTable,
-            memory.OnTable is null ? null : onTableSeat, gatekeeperAtFault: null, [], outcome: null);
+        var state = PlayedOutFrom(memory, hands, _rules);
         var played = memory.Played;
         var next = move;
         for (var moves = 0; ; moves++)
@@ -206,6 +196,61 @@ public sealed class ExpertBrain : ISeatBrain
             var turn = state.TurnSeat!.Value;
             next = _baseline.Decide(MemoryOf(state, turn, hasPlayed[turn], played), random);
         }
+    }
+
+    /// <summary>
+    /// The round a decision plays out from, for one deal of the unseen cards: nobody declared, the seat as seat 0 and the others as
+    /// 1, 2… in the order of play, the play on the table, and the chops of the chain that play ends — so that a chop of it moves the
+    /// chain's money as the round would (<see cref="SamLocRoundState.OnTableIsAChop"/>).
+    /// </summary>
+    internal static SamLocRoundState PlayedOutFrom(SeatMemory memory, CardSet[] hands, SamLocRules rules)
+    {
+        var opponents = memory.Opponents;
+        var seats = ImmutableArray.CreateBuilder<SeatState>(opponents.Length + 1);
+        seats.Add(new SeatState(0, memory.Hand, HasPassed: false, SamAnswer.Declined));
+        for (var at = 0; at < opponents.Length; at++)
+        {
+            seats.Add(new SeatState(at + 1, hands[at], opponents[at].HasPassed, SamAnswer.Declined));
+        }
+
+        int SeatOf(long? player)
+        {
+            if (player is null)
+            {
+                return 0;
+            }
+
+            for (var at = 0; at < opponents.Length; at++)
+            {
+                if (opponents[at].PlayerId == player)
+                {
+                    return at + 1;
+                }
+            }
+
+            throw new ArgumentException($"Player {player} played on the table and is not at it.", nameof(memory));
+        }
+
+        int? onTableSeat = memory.OnTable is null ? null
+            : SeatOf(memory.OnTableBy ?? throw new ArgumentException("Nobody knows who played on the table: a decision for the baseline.", nameof(memory)));
+        var chain = memory.ChopChain.IsDefault ? [] : memory.ChopChain;
+        if (!chain.IsEmpty && onTableSeat is null)
+        {
+            throw new ArgumentException("A chain of chops ends in a play on the table.", nameof(memory));
+        }
+
+        var chops = ImmutableArray.CreateBuilder<Chop>(chain.Length);
+        for (var i = 0; i < chain.Length; i++)
+        {
+            var chopper = i + 1 < chain.Length ? SeatOf(chain[i + 1].By) : onTableSeat!.Value;
+            var price = rules.ChopPriceInCards(chain[i].Play) ?? throw new ArgumentException($"Nothing chops {chain[i].Play.Cards}.", nameof(memory));
+            chops.Add(new Chop(chopper, SeatOf(chain[i].By), chain[i].Play, price) { ChopsAChop = i > 0 });
+        }
+
+        return new SamLocRoundState(
+            rules,
+            seats.MoveToImmutable(), RoundPhase.Playing, firstSeat: 0, declarerSeat: null, turnSeat: 0, memory.OnTable,
+            onTableSeat, gatekeeperAtFault: null, chops.MoveToImmutable(), outcome: null, onTableIsAChop: !chain.IsEmpty);
     }
 
     /// <summary>What a seat of a played-out round knows, built as the game host's reader builds it: its hand, the cards played, each other player's count and pass.</summary>

@@ -120,9 +120,9 @@ public sealed class BaselineBrain : ISeatBrain
             return Fewest(twos, hand, memory);
         }
 
-        // Twos and fours are kept back, and the lead is spent on junk: of the plays that leave the fewest turns, the one
+        // Twos and fours (and pairs in a row) are kept back, and the lead is spent on junk: of the plays that leave the fewest turns, the one
         // carrying the weakest card, then the longest.
-        var safe = legal.FindAll(play => !HasTwo(play) && play.Kind != CombinationKind.FourOfAKind);
+        var safe = legal.FindAll(play => !HasTwo(play) && !Combination.IsBomb(play.Kind));
         if (safe.Count == 0)
         {
             return Fewest(legal, hand, memory);
@@ -167,9 +167,9 @@ public sealed class BaselineBrain : ISeatBrain
                 ?? legal.MaxBy(play => play.LowValue)!;
         }
 
-        // While the hand is long and nobody is close, twos and fours are kept back for control and for chops.
+        // While the hand is long and nobody is close, twos and fours (and pairs in a row) are kept back for control and for chops.
         var keep = memory.Hand.Count > ShortHand && memory.Opponents.All(opponent => opponent.CardsLeft > NearlyOut);
-        var kept = keep ? legal.FindAll(play => !HasTwo(play) && play.Kind != CombinationKind.FourOfAKind) : legal;
+        var kept = keep ? legal.FindAll(play => !HasTwo(play) && !Combination.IsBomb(play.Kind)) : legal;
         return kept.Count == 0 ? null : Fewest(kept, hand, memory);
     }
 

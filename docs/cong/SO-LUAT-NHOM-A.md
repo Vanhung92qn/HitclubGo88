@@ -1123,6 +1123,49 @@ Mức giữ 55 / 70 / 85 / 100 lá cho 2–5 người (`PairStraightsRules.Maxim
 | P17 | Bỏ lời từ chối 17 | 2 ca biên 17; đối chứng client (R \ B khác 0) |
 | P18 | Bỏ lời từ chối 18 | 3 ca biên 18; ván dựng 18; đối chứng client |
 
+#### Não bot bản `PairStraights` [MÃ]
+
+- **Chuỗi chặt chồng.** Chặt chồng trả người chặt cuối (A8), nên ai chặt tiếp lấy tiền của cả chuỗi. Bot phải thấy chuỗi còn trên bàn:
+  - `TableSight.ChopChain` (`SeenChop`: ghế đã đánh, bộ đã đánh) và `SeatMemory.ChopChain` (`ChoppedPlay`: người đã đánh, `null` là chính
+    ghế này; bộ đã đánh), đầu chuỗi trước. Chỉ gồm nước đánh công khai (CLAUDE.md §3.2 luật 17). Host đọc chuỗi từ khung 703: nợ nối
+    dây §7.
+  - `SightSearch` giữ tiền của chuỗi theo phe người trả (`_chain`: phe bot ở 10 bit thấp, phe kia từ bit 10). Giá một nước chặt = giá bộ
+    bị chặt + phần chuỗi người chặt nhận − phần người bị chặt mất. Bỏ lượt giữ chuỗi; vòng hết thì chuỗi về 0; nước không chặt cũng về 0.
+    Chuỗi vào khoá bảng chuyển vị và được trả lại sau mỗi bước tìm.
+  - `ExpertBrain.PlayedOutFrom` dựng ván chơi thử có sẵn các lần chặt của chuỗi, `OnTableIsAChop` bật: chặt tiếp trong ván thử dời tiền
+    chuỗi như ván thật.
+  - Bản `FoursOnly` (Sunwin) không trả người cuối: `_chain` luôn 0, bảng hình bộ không đổi bit nào (bốn đôi thông mã 0). Hai golden Sunwin
+    giữ nguyên băm.
+- **Bom.** `Combination.IsBomb`: tứ quý, ba đôi thông, bốn đôi thông. Bot giữ bom lại như giữ heo (`BaselineBrain`, điểm thế bài của
+  `SightSearch`, `HumanPlay`). Hai tứ quý không phải bom: nó chỉ chặt đôi heo, có thì bot đánh.
+- **Nước bị từ chối có tên.** Não bot chỉ hỏi `Beats` của bản luật: bốn đôi thông mà client giấu (17, 18) không vào danh sách nước của bot.
+- **Bài test** (`PairStraightsBotTests`):
+  - Tìm kiếm trả chuỗi như quyết toán: 750 ván 3–5 người, bài giàu bom, nước nào cũng ưu tiên chặt. Cộng tiền chặt từng nước theo
+    `SightSearch` rồi so với dòng chặt của người chơi trong quyết toán; chuỗi sau mỗi nước khớp chuỗi đọc lại từ bàn; sau mỗi lần tìm chuỗi
+    về như cũ.
+  - Chuyên gia chơi thử từ chuỗi trên bàn (ván dựng heo bị tứ quý chặt, bốn đôi thông chặt lại).
+  - Bot nền giữ ba đôi thông lại khi dẫn.
+  - Mọi não chơi trọn ván: 108 ván 3–4 người, ghế 0 lần lượt Novice/Baseline/Expert, các ghế khác SuperExpert. Đòi: luật nhận mọi nước;
+    tiền cân; không ghế nào nợ quá mức giữ. Ván lẻ chia sẵn ba đôi thông cho người dẫn và bốn đôi thông bị từ chối có tên (17 hoặc 18) cho
+    ghế kế: bài đòi có ít nhất 6 lần ghế đến lượt cầm nước đó.
+
+Đột biến phần bot (khôi phục bằng ghi tệp mới, build `--no-incremental`):
+
+| Mã | Đột biến | Chốt bắt |
+|---|---|---|
+| B1 | Não bot nhận cả nước bị từ chối có tên (`HandAnalysis`, bảng hình bộ của `SightSearch`) | Mọi não chơi trọn ván (3 và 4 người): luật từ chối |
+| B2 | Chuỗi không nợ ai | Tìm kiếm trả chuỗi như quyết toán (3, 4, 5 người) |
+| B3 | Chuỗi không phân phe người trả | Như B2 |
+| B4 | Vòng hết mà chuỗi còn | Như B2 |
+| B5 | Bước đánh không trả chuỗi lại | Như B2 |
+| B6 | Bước bỏ lượt không trả chuỗi lại | Như B2 |
+| B7 | Ván chơi thử nhanh (`Rollout`) không trả chuỗi lại | XANH: đột biến tương đương. `Search` chỉ được gọi từ `Step`, và `Step` trả chuỗi lại ở cả hai nhánh |
+| B8 | Chuyên gia chơi thử chuỗi như không phải chặt | Chuyên gia chơi thử từ chuỗi trên bàn |
+| B9 | Đôi thông không là bom | Bot nền giữ ba đôi thông |
+
+Bỏ `Hidden` khỏi `Beats` của bản luật thì `Round` cũng nhận nước đó, nên bài chơi trọn ván không thấy được. Đột biến đó do bài ca biên
+và đối chứng client bắt (P17, P18 ở trên).
+
 ## 13. Mậu Binh (gid 4) — KHÁC: cần một bản mới
 
 Nguồn:
