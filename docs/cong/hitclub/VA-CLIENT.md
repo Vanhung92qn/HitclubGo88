@@ -23,7 +23,8 @@ Bí mật của chủ cũ (passphrase profile, site key reCAPTCHA, token Google 
 
 ## Mốc 1 — chạy trên tên miền của ta tới màn đăng nhập (2026-12-13, bản build `d647d3f42`)
 
-**Trạng thái: ĐÃ BUILD, ĐÃ KIỂM TRÊN TRÌNH DUYỆT (máy làn, dưới đúng CSP cổng), ĐÃ GIAO lead cổng; CHƯA PHÁT HÀNH.**
+**Trạng thái: ĐÃ BUILD, ĐÃ KIỂM TRÊN TRÌNH DUYỆT (máy làn, dưới đúng CSP cổng), ĐÃ GIAO lead cổng; ĐÃ PHÁT HÀNH 13/12 (chủ duyệt),
+bản `3935469580c53d0f`.** Kiểm sau phát hành: `docs/NHAT-KY.md`, mục 2026-12-13 "phát hành client lần đầu".
 - Commit giao: `d647d3f42d4958626add653a1917cd357e6da731` trên `portal/hitclub-m1`. Lần build không dời meta nào, nên cây của
   commit này đúng là cây editor đã build (khác Go88, không cần commit xoá meta sau build).
 - Bảng băm `build/sha256.txt` (12 323 tệp): `e74f4d35a2f4fdd6d72e54da1450812595d654afb790eae81aa40c9e0521283c`. Lệnh, chạy trong
@@ -119,8 +120,14 @@ Các mục "Ghi nhận, không sửa" của Go88 áp cho Hitclub: cùng mã, s�
 
 ### Chờ gói (không vào bản build mốc 1)
 
-- **Trên Dưới, 3 vá**: như mục "Chờ gói" của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md) (lead cổng giao 13/12). Ở Hitclub cùng tệp,
-  cùng thư mục: `T088/CaoThapGame.ts`, `T088/CaoThapMinigameNode.ts`; khuôn `T126/KenoController.ts`. Đi cùng lần build gộp kế.
+- **Trên Dưới, 3 vá**: như mục "Chờ gói" của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md) (lead cổng giao 13/12, duyệt kết quả
+  13/12, kể cả chỗ khác plan ở vá 2: chỉ `CaoThapGame` nghe).
+  - Mỗi vá một commit trên `portal/hitclub-m1`: `d52eeb7cc`, `b56453cb9`, `cde6348d4`. Cùng tệp `T088/CaoThapGame.ts` và cùng dòng sau vá
+    như Go88; khác vá Go88 đúng một chỗ: đường dẫn VA trong comment. Khuôn Keno ở Hitclub: `T126/KenoController.ts:172, 1070-1074`.
+  - Lỗi trước vá đo trên chính bản build Hitclub `d647d3f42`, bằng cùng kịch bản bơm khung như Go88: cả ba lỗi hiện.
+  - Preview Hitclub (đã vá) ra đúng như Go88. 1500 không `ss` ⇒ về màn đầu, PLAY hiện. Khôi phục ⇒ `mCurrentBet` 10.000, sau 1503
+    nhãn giữa "10,000". 1 listener: gửi đúng một 1500 khi cửa sổ mở, 0 khi node tắt, 0 sau destroy. 0 lỗi; mọi yêu cầu cùng host.
+  - Biên dịch TS 0 lỗi; không CR, không BOM. Bảng sha256 của bản build kiểm lại sau lượt đọc: không đổi. Đi cùng lần build gộp kế.
 - **Vá 12 — nhãn Q-K-A ở Liêng**: như vá 12 trong mục "Chờ gói" của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md) (lead cổng giao
   13/12; bản build mốc 1 không cần vá này). Ở Hitclub cùng tệp, cùng thư mục và cùng dòng: `subgames/lieng/scripts/T585/LiengController.ts:737-768`,
   `T604/GameCardSprite.ts:131-141`. Hai tệp chỉ khác Go88 ở đường import (`T640`, `T642`, `T643`, `T772` thay cho `T639`, `T641`,
@@ -144,7 +151,8 @@ Các mục "Ghi nhận, không sửa" của Go88 áp cho Hitclub: cùng mã, s�
   - Không vá: `T085/LiveStreamViewController.ts:358, :375`, như Go88.
   - Preview 13/12, hai lượt (profile không có khoá, và profile có `"popupFAQRemoteConfig": {}`) ra đúng như Go88: Xóc Đĩa 9,
     Xóc Đĩa MD5 và C5 Roulette ra popup "Không thể kết nối đến máy chủ. Xin Thử lại!"; Liêng ra `PopupHelpLieng`; Long Tu ra khung tải
-    lỗi "Đã có lỗi xảy ra, xin vui lòng thử lại sau!". 0 lần ném, 0 lỗi mới; mọi yêu cầu cùng host.
+    lỗi "Đã có lỗi xảy ra, xin vui lòng thử lại sau!". 0 lần ném, 0 lỗi mới; mọi yêu cầu cùng host. Cùng giới hạn như Go88: ở màn Login,
+    `MiniGameNode` còn tắt, nên phép kiểm chứng minh đường mã, không chứng minh hình.
   - Tĩnh: biên dịch TS 3 tệp 0 lỗi; không CR, không BOM; còn 0 chỗ đọc `popupFAQRemoteConfig[` không guard. Vào lần build gộp kế.
 
 ### Còn lại cho Pha 3 — host bên thứ ba trong mã game

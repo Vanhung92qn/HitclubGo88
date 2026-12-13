@@ -14,7 +14,9 @@ Bí mật của chủ cũ (passphrase profile, site key reCAPTCHA, token Telegra
 
 ## Mốc 1 — chạy trên tên miền của ta tới màn đăng nhập (2026-12-13, bản build `41bdc9a86`)
 
-**Trạng thái: ĐÃ BUILD, ĐÃ KIỂM TRÊN TRÌNH DUYỆT (máy làn, dưới đúng CSP cổng), ĐÃ GIAO lead cổng; CHƯA PHÁT HÀNH.**
+**Trạng thái: ĐÃ BUILD, ĐÃ KIỂM TRÊN TRÌNH DUYỆT (máy làn, dưới đúng CSP cổng), ĐÃ GIAO lead cổng; ĐÃ PHÁT HÀNH 13/12 (chủ duyệt),
+bản `7c042caa40d36bee`.** Bản này còn lỗi `fb2` ở nút đăng nhập (mục "Lỗi của vá 3"); vá 11 sửa ở bản build kế. Kiểm sau phát hành:
+`docs/NHAT-KY.md`, mục 2026-12-13 "phát hành client lần đầu".
 - Commit giao: `41bdc9a8652f253a856ff3813b12950e0e36f073` trên `portal/go88-m1`. Cây của commit này đúng là cây editor đã build (vá 7).
 - Bảng băm `build/sha256.txt` (12 306 tệp): `0e8be594c5e41ebdd083662bb00b90d0dd7a48a03c9839363eca9f7b5212c95e`. Lệnh, chạy trong
   `build/web-mobile`: `find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum -b > ../sha256.txt && sha256sum ../sha256.txt`.
@@ -193,6 +195,8 @@ Các chỗ dưới đây là mã chết, hoặc chỉ chạy khi profile có kho
     - Long Tu (`loadRes('PopupFAQ/PopupFAQRemote')`, `setGameID('longtu', 0)`, `show()`): khung tải lỗi của popup, chữ
       "Đã có lỗi xảy ra, xin vui lòng thử lại sau!".
     - 0 lần ném, 0 lỗi mới, trang không tải lại.
+    - Giới hạn: ở màn Login, `MiniGameNode` còn tắt. Popup được tạo và bật dưới `MiniGameNode/PopupNode` nhưng không hiện trên màn.
+      Phép kiểm chứng minh đường mã (không ném, chọn đúng popup), không chứng minh hình. Chưa thử trong sảnh: cần đăng nhập, chờ REST 2.1.
   - Tĩnh: biên dịch TS 3 tệp 0 lỗi; không CR, không BOM; còn 0 chỗ đọc `popupFAQRemoteConfig[` không guard.
   - Vá không đổi nội dung luật. Xóc Đĩa nên hiện luật gì là câu hỏi A17 cho chủ.
   - Cùng vá với Hitclub (`../hitclub/VA-CLIENT.md`, vá 13). Vào lần build gộp kế.
@@ -211,17 +215,34 @@ Các chỗ dưới đây là mã chết, hoặc chỉ chạy khi profile có kho
   xử ở Pha 3.
 - **Nền của nhánh**: bản build này dựng trên `943b859c0`. Giao xong mới chuyển `portal/go88` lên `e50fabe2a` của đội dịch ngược
   (commit này chỉ sửa một câu trong tài liệu bàn giao số 00 của repo client, không chạm mã). Lead cổng đồng ý 13/12.
-- **Trên Dưới, 3 vá** (lead cổng giao 13/12; nguồn [`HOP-DONG-TREN-DUOI.md`](HOP-DONG-TREN-DUOI.md) §4.2, §4.3, plan
-  `THIET-KE-SOCKET-MINI.md` §3.4 ở thư mục này, hiện trên nhánh `portal/hitgo-stack`). Không vào bản build mốc 1; đi cùng lần build gộp kế, thử bằng Preview khi
-  tới lượt. Dòng của `T088/CaoThapGame.ts` (CTG) là của `e50fabe2a` (mã giống `943b859c0`).
-  1. CTG `resInfoGame` (`:474-504`): nhận 1500 không có `ss` thì gọi `resetAll()`, như Sunwin (`TrenDuoiGameView.ts:384`). Phiên đã hết
-     mà client gửi lệnh cũ thì server trả 1500 không có `ss`; hiện client giữ lá quay mãi. Chủ duyệt 13/12. Kiểm: Preview, bắt đầu một
-     phiên, để server kết thúc phiên (thua hoặc hết giờ), gửi một 1502 cũ ⇒ client về màn đầu, nút PLAY hiện.
-  2. CTG và `T088/CaoThapMinigameNode.ts` (CTN) nghe `WS_MINIGAME_LOGIN_SUCCESS` rồi gửi lại 1500, theo khuôn
-     `T126/KenoController.ts:173, 1072-1076`. Lý do: server gắn watch theo socket ⇒ socket mini mới không nhận 1502, 1503, 1504 cho tới
-     khi client gửi một lệnh. Cùng việc với vá #21 của Sunwin; sửa kỹ thuật theo `CLAUDE.md` §7.
-  3. Khôi phục phiên thì đặt luôn `mCurrentBet = ss.b`: CTG `:479-485` đổi toggle mức cược nhưng không đổi `mCurrentBet` ⇒ lượt PLAY
-     kế có thể cược mức cũ trong khi toggle hiện mức đã khôi phục. Sửa lỗi client.
+- **Trên Dưới, 3 vá** (lead cổng giao 13/12, duyệt kết quả 13/12; nguồn [`HOP-DONG-TREN-DUOI.md`](HOP-DONG-TREN-DUOI.md) §4.2, §4.3,
+  plan [`THIET-KE-SOCKET-MINI.md`](THIET-KE-SOCKET-MINI.md) §3.4). Mỗi vá một commit trên `portal/go88-m1`: `abf017995`, `802062ef7`,
+  `009f2bd0e`. Cả ba ở `T088/CaoThapGame.ts` (CTG). Dòng ghi dưới đây là dòng sau vá.
+  1. `resInfoGame` (`:518-523`): nhận 1500 không có `ss` thì gọi `resetAll()`, như Sunwin (`TrenDuoiGameView.ts:384`). Phiên đã hết mà
+     client gửi lệnh cũ thì server trả 1500 không có `ss`; trước vá, client giữ lá quay mãi. Chủ duyệt 13/12.
+  2. Nghe `WS_MINIGAME_LOGIN_SUCCESS` rồi gửi lại 1500, theo khuôn `T126/KenoController.ts:173, 1072-1076`: đăng ký ở `onLoad`
+     (`:136-138`), gỡ ở `onDestroy` (`:150`), gửi ở `onMiniLoggedIn` (`:152-159`) khi node cửa sổ còn bật.
+     - Lý do: server gắn watch theo socket ⇒ socket mini mới không nhận 1502, 1503, 1504 cho tới khi client gửi một lệnh. Cùng việc với vá
+       #21 của Sunwin (commit `c262a413` của repo client Sunwin); sửa kỹ thuật theo `CLAUDE.md` §7.
+     - Khác plan (lead đồng ý): chỉ CTG nghe, `T088/CaoThapMinigameNode.ts` (CTN) không nghe. Cả hai cùng nghe thì mỗi lần nối lại gửi
+       hai 1500. CTG sống đúng bằng thời gian cửa sổ mở, vì CTN destroy nó khi đóng.
+  3. Khôi phục phiên thì đặt luôn `mCurrentBet = ss.b` (`:498-500`). Trước vá, `resInfoGame` đổi toggle mức cược mà không đổi
+     `mCurrentBet` ⇒ lượt PLAY kế có thể cược mức cũ trong khi toggle hiện mức đã khôi phục. Sửa lỗi client.
+  - Kiểm bằng khung bơm thẳng vào `CaoThapGame.onReceiveMessageMiniGame` (không cần server):
+    - Gắn prefab `MiniG/CaoThapGame` vào `Canvas`: ở màn Login, `MiniGameNode` còn tắt nên con của nó không chạy `onLoad`.
+    - Trạng thái PLAY và đoán đặt đúng như `reqStartGame`, `reqStartNewTurn` làm, chỉ bỏ lệnh gửi. Ở Preview, `sendData` của
+      `UpDownRequestHandle` được thay bằng bộ đếm lệnh.
+    - Bản build Hitclub `d647d3f42` (chưa vá, cùng mã) cho thấy cả ba lỗi. Đang cuộn mà nhận 1500 không `ss` ⇒ vẫn cuộn, PLAY ẩn,
+      `mIsPlaying` vẫn true. Khôi phục với `ss.b` = 10.000 ⇒ toggle 10K nhưng `mCurrentBet` 1.000, và sau 1503 nhãn giữa hiện "1,000".
+      Không có listener nào. 0 lỗi.
+    - Preview Go88 (đã vá):
+      - 1500 không `ss` ⇒ hết cuộn, PLAY hiện, chữ "Nhấn BẮT ĐẦU để chơi.".
+      - Khôi phục ⇒ `mCurrentBet` 10.000; sau 1503 nhãn giữa "10,000".
+      - 1 listener. Gửi đúng một 1500 khi cửa sổ mở, 0 khi node tắt, 0 listener và 0 lần gửi sau destroy.
+      - 0 lỗi, 0 promise bị từ chối.
+    - Biên dịch TS 0 lỗi; không CR, không BOM. Nhật ký editor chỉ có lỗi đã biết, cộng một dòng của chính editor
+      (`stashScene`: Preview mở khi editor chưa mở scene nào).
+  - Vào lần build gộp kế.
 
 ### Còn lại cho Pha 3 — host bên thứ ba trong mã game
 
