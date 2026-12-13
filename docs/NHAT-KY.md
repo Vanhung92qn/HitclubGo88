@@ -3,6 +3,38 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Lead: gộp và deploy chuỗi Sâm 2b–2d (bản PairStraights 2002, V572) lên production
+
+- **Gộp:** ff `ec070e8b` (nhánh `portal/rules-a`, 6 commit `42df7446`..`ec070e8b`). Chạm mã Sâm dùng chung với Sunwin:
+  - luật của bản đi vào bot, tìm kiếm và quyết toán;
+  - bản `PairStraights` mới cho Hitclub/Go88;
+  - nối host gid 2002, để đóng;
+  - `ec070e8b` sửa thứ tự chèn của V572.
+  Trước đó còn gộp ff `d4e6aece`: tệp vàng bot Sâm Sunwin (`fours-only-bot-golden.txt`, sha256 `debad679…`) và docs câu trả lời A3–A24 của chủ.
+- **Lead soát lúc gộp:**
+  - Cây backend `148d6325…`. Hai tệp vàng FoursOnly (luật và bot) không đổi: diff `TestData` chỉ thêm `go88-recommend.txt`.
+  - `Settlement.cs` (đường tiền) với Sunwin:
+    - `FoursOnlyRules` đặt `cardsPerHeldTwoNeverPlayed = CardsPerHeldTwo`, `cardsPerHeldFour = 0`, `cardsPerHeldFourNeverPlayed = 0`, `ChainedChopPayee.EachChopper`;
+    - vì vậy hai dòng mới `HeldFour` và trả chặt cho người chặt cuối không bao giờ sinh ra với Sunwin.
+  - V572 chèn công tắc 2002 (ĐÓNG) trước dòng `game.card_game`, như V051. Lượt PG đầu của lead cổng đã bắt bản trước đó, bản chèn `card_game` trước: khoá ngoại V013:143 làm fixture chết 23503. Lỗi lọt thì migrator production đã chết ở V572.
+  - Build 0 cảnh báo; `Games.SamLoc.Tests` 296/296; Architecture 90/90; `LiveMigrationTests` 16/16 (V572 có trong 6 danh sách); `SamLocOnPostgresTests` + `SamLocVersionsWireTests` 5/5 (Sunwin không bao giờ nghe 2002, cả hai mã hoá).
+  - Lead cổng đo ở ngân sách production (40.000/2.000 nút): bản ghi vàng bot 240 ván của `ec070e8b` giống hệt `d4e6aece` (sha256 `0e4d4d9c…`). Cả chuỗi không đổi một quyết định nào của bot Sunwin.
+  - Bài chập chờn `Rounds_the_levers_give_away…`: lead cổng ghi vết 22 lượt, 0 nước bàn đánh thay; đoán cũ "hết giờ lượt" sai. Vẫn trong danh sách test chập chờn.
+- **Deploy** (chủ cho phép deploy đứng): từ main sạch `ec070e8b`.
+  - Lần 1, 17:52–18:00 UTC:
+    - rollout xong: "Pending migrations: 1 [20261212202000_SamLocPairStraights]", 281 migration; gamehost blue phục vụ `ec070e8b`, green chờ 46 ván xong thì dừng; api, worker, admin dựng lại `ec070e8b`;
+    - game-probe FAIL ở đúng một game, 305 Tài Xỉu Live: ván mới nhất đã quyết toán 196 s, 30 s không có ván kế. Nguồn live Sunwin ngừng một quãng; 305 không thuộc đợt này;
+    - deploy exit 1 nên bản ghi commit production ở lại "unknown ec070e8b". Probe còn in `game-status exited 4` cho game 4, 5 (bẫy cũ).
+  - 18:01: `game-status 305` cho thấy ván mới đang mở; cả 13 game Live có ván cập nhật trong 10 phút.
+  - Lần 2 cùng commit, 18:02 UTC: "Pending migrations: 0"; "gamehost: unchanged"; game-probe "PASS platform: 62 game(s)"; exit 0. Bản ghi commit production đúng lại.
+- **Hiện vật:**
+  - `/health/version` = `ec070e8b`. 0 dòng Error/Critical ở api, worker, admin, gamehost-blue từ 17:57 UTC.
+  - Công tắc 2002 đóng ("migration V572"); không có dòng `card_bot_settings`.
+  - Ván bàn bài trên host mới, chỉ đọc, tới 18:03: Sâm (game 2) giữ 45–60 × cược, đúng `FoursOnly`; 2 ván đã kết thúc. Tiến Lên giữ 100 × cược.
+  - Đối soát lúc worker khởi động, 17:59:53, sạch (42.708 tài khoản, outbox 0). Lượt 18:04:26, sau khi các ván Sâm trên host mới đã quyết toán, cũng sạch (42.712 tài khoản).
+- **Cạm bẫy:** game-probe đỏ khi nguồn Live ngừng vài phút. Deploy khi đó dừng ở bước ghi bản ghi commit, dù rollout đã xong. Cách gỡ: kiểm `game-status <gid>` thấy game chạy lại, rồi chạy lại deploy trên cùng commit; lần chạy lại không đổi gì, chỉ chạy lại probe và ghi bản ghi.
+- **Tiếp theo:** làn cổng deploy lại hitclub, go88 từ main này.
+
 ## 2026-12-14 — Sâm bước 2d: bàn 2002 (bản `PairStraights`) trên mọi host, công tắc đóng; khung 703 và bot đời B nối xong (nhánh `portal/rules-a`)
 
 - **Việc:** nối host cho bản Hitclub/Go88 theo plan lead cổng duyệt 2026-12-13 (mã chuẩn 2002, V572). Chi tiết, bài test và bảng đột
