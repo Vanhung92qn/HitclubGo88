@@ -3,6 +3,35 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Lead: gộp và deploy Pha 3 đợt 1, C1a + C1 (Kim Cương tách Classic/AnyTwo; host đời B phục vụ slot mini) lên production
+
+- **Gộp:** ff `c08417c9` (nhánh `portal/mini-genb`, 2 commit `e498be95` C1a, `c08417c9` C1). Cây backend `50c0bc92`. Không có migration.
+  Trước đó còn gộp ff `28dd33d7`, nhật ký hai cổng deploy lại sau B0–B6.
+- **Lead soát lúc gộp:**
+  - Build `--no-incremental` 0 cảnh báo; Architecture 96/96; `doc_refs` OK. Bộ PG do lead cổng chạy (Games.Slots 549/549, protocol 302/302, gateway slot 47/47); lead không chạy lại.
+  - `Platform.Ledger` src không đổi; `Games.Slots` chỉ đổi tên và thư mục (`KimCuong/Classic`, `KimCuong/AnyTwo`).
+  - Dây Sunwin: `SocketDialects.SunwinSlots` giữ 7 dây cùng thứ tự như `SlotWires.All` cũ. `sid` thêm qua `WithSpinId` chỉ khi khác null, nên khung Sunwin không đổi.
+  - Cổng chặn cược đọc lệnh cấm của id chuẩn (`CanonicalOf`); lời từ chối gửi dưới gid của client (`ClientOf`).
+  - Hai bài đỏ sẵn trên main `28dd33d7`, không do C1. Lead chọn:
+    - `BigSlotSpinStoreTests.A_bots_terms_on_a_big_slot_are_refused…` đã lỗi thời từ F1 (`ec8ccc16`, 08/11). Chỉ còn `JackpotBots => true` (`SlotMachine.cs:97`), nên `SlotSpinStore.cs:142` không từ chối máy nào. Làn Phương ngữ xoá bài này trong một commit chỉ sửa test; bài thay thế là `SlotBotSpinTests.cs:158`.
+    - `SlotAdminTests.The_watch_shows…` thừa 2202 từ V571: admin cả ba cổng hiện ô "Game 2202" đóng, không có tên. Commit chỉ sửa test thêm 2202 vào danh sách và đặt tên `2202: 'Kim Cương AnyTwo'` trong `gameNames.ts`.
+- **Deploy** (chủ cho phép deploy đứng), từ main sạch `c08417c9`, 20:48–20:54 UTC:
+  - "Pending migrations: 0"; gamehost blue phục vụ `c08417c9`, green rút; api, worker, admin dựng lại ở `e498be95` vì cây của chúng không đổi sau C1a;
+  - game-probe "PASS platform: 62 game(s)"; exit 0. Game 1, 2 có `exited 4` do đọc hết giờ, thử lại thì "open" (lỗi probe chậm cũ).
+- **Hiện vật:**
+  - `/health/version` cho commit `c08417c9`. 0 dòng Error/Critical ở api, worker, admin, gamehost-blue từ 20:48 UTC.
+  - Chỉ đọc, từ 20:52 UTC:
+    - đã quyết toán: Tài Xỉu 2, Aviator 3, Qilin 3, Sun Rồng 3; 0 ván huỷ;
+    - bàn bài: 9 ván kết thúc;
+    - ván Live: 40 dòng cập nhật trong 2 phút.
+  - Đối soát sạch: 42.869 tài khoản, outbox 0.
+  - Bot slot mini trên host mới:
+    - bộ lái nhận khoá lúc 20:53:08, không ghi lời từ chối nào;
+    - lượt quay đầu tiên ở 20:55:47 (game 202);
+    - nhịp trước deploy khoảng 2 lượt/phút cho cả ba game 199, 202, 219.
+- **Cạm bẫy:** sau khi đổi host, bot slot quay lại chậm hơn lần trước (lần trước quay ngay trong phút nhận khoá). Nhịp quay là ngẫu nhiên theo giờ trong ngày, mà lúc này là 03:5x VN. 2,5 phút trống chưa đủ để kết luận là lỗi: phải đếm `game.slot_spin` theo phút rồi so với trước deploy.
+- **Tiếp theo:** C1b (`19c246ea` chỉ test + `19f2cdd4` tên 2202 trong admin) gộp ff ngay sau, deploy riêng (chỉ admin dựng lại). Làn cổng deploy lại hitclub, go88 một lần từ đầu main sau đợt đó. C2 vào đợt Sunwin kế.
+
 ## 2026-12-14 — Hai bài đỏ sẵn trên main: admin gọi tên 2202, bỏ bài bot slot lớn đã lỗi thời (nhánh `portal/mini-genb`, root lead chốt)
 
 - **Việc** (root lead chốt 14/12, hai commit riêng trên c08417c9, trước C2):
