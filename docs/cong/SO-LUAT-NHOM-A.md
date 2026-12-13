@@ -1754,8 +1754,49 @@ khác của dòng nên phần tăng chỉ là 3.000 × xác suất 5 Wild]:
 Việc phải làm:
 - Chủ trả lời A19 (2026-12-13): "8.000, chỉnh trọng số".
 - Bảng trả Wild của máy đang ghi cứng, nên cần một bản thứ hai của máy Thần Tài: 5 Wild = 8.000, trọng số mới giữ RTP ~93,5% (Q2).
-- Trình chủ bảng trọng số mới TRƯỚC khi viết mã, kèm RTP tính chính xác và mô phỏng; rồi `ThanTaiRtpTests` cho bản mới. Bản Sunwin
-  không đổi.
+- Trình chủ bảng trọng số mới TRƯỚC khi viết mã (đề xuất dưới đây, 2026-12-14, gửi lead cổng chuyển chủ); rồi `ThanTaiRtpTests` cho bản
+  mới. Bản Sunwin không đổi. Mã chuẩn của bản mới: 2204 (lead cổng cấp 2026-12-14; dòng §5 vào cùng commit migration của bản đó).
+
+#### Đề xuất trọng số cho 5 Wild = 8.000 [SUY: tính chính xác, chờ chủ]
+
+Cách tính, không mô phỏng:
+- Một công cụ nháp gọi đúng `LinePays.Read`. Dòng: đủ 11⁵ cách bày 5 ô. Scatter và Bonus: phân bố tam thức trên 15 ô. Vòng thưởng: trung
+  bình và moment bậc hai từ bảng `PickBonus`. Chuỗi miễn phí: E[T] = E[R] / (1 − E[F]); E[T²] theo cây Galton–Watson, E[R·F] qua các ô
+  chung. Phương sai dòng: E[L²] qua từng cặp dòng, điều kiện trên các ô chung.
+- Tần suất trúng: dòng thắng hay không quyết định bởi 3 cuộn đầu (công cụ tự kiểm trên đủ 11⁵). Quy hoạch động 3 cột, gộp với Scatter
+  và Bonus trên 15 ô.
+- Kiểm công cụ: bảng hôm nay cho lại đúng các số ở THIET-KE-SLOT-LON §3. Mô phỏng 3 triệu lượt chỉ để soát hai số mới: độ lệch chuẩn
+  4,286 (tính 4,29), trúng dòng 1/1,670 (tính 1/1,669).
+
+Trọng số, phần nghìn, năm cuộn như nhau; thứ tự Wild · Jackpot · Cóc · Xu · Pháo · A · K · Q · J · Scatter · Bonus:
+- Hôm nay (Sunwin, 5 Wild = 5.000): 90 · 56 · 45 · 54 · 63 · 99 · 138 · 176 · 217 · 40 · 22. Giữ bảng này mà đổi 5 Wild = 8.000 thì RTP
+  95,484%.
+- **P1, đề xuất**: 89 · 56 · 45 · **52** · 63 · 99 · 138 · 176 · **220** · 40 · 22 (Wild −1, Xu −2, J +3).
+- P2: 90 · 56 · **39 · 48 · 57 · 93** · 138 · 176 · **241** · 40 · 22 (giữ Wild; Cóc, Xu, Pháo, A mỗi loại −6; J +24).
+
+Mỗi lượt quay đủ 25 dòng; TB là tổng cược. Độ lệch chuẩn tính trên một lượt trả tiền kèm chuỗi miễn phí và vòng thưởng, hũ nổ tính ở mầm
+200 TB.
+
+| | Hôm nay | P1 | P2 |
+|---|---|---|---|
+| RTP | 93,577% | **93,574%** | 93,498% |
+| Dòng · vòng thưởng · hũ (× chuỗi miễn phí 1,0763) | 79,352 · 6,319 · 1,275 | 79,348 · 6,319 · 1,275 | 79,278 · 6,319 · 1,275 |
+| Trúng dòng | 1/1,669 lượt | 1/1,669 | 1/1,611 |
+| Có tiền hoặc tính năng | 1/1,631 | 1/1,631 | 1/1,577 |
+| Độ lệch chuẩn một lượt | 4,29 TB | 5,38 TB | 5,46 TB |
+| 5 Wild (mọi dòng) | 1/6.774 lượt | 1/7.163 | 1/6.774 |
+| Phần RTP của 5 Wild | 2,95 điểm | 4,47 điểm | 4,72 điểm |
+| Miễn phí · vòng thưởng · nổ hũ | 1/49,3 · 1/251,7 · 1/72.631 | như hôm nay | như hôm nay |
+| Giải lớn nhất một dòng | 5.000 cược dòng (200 TB) | 8.000 (320 TB) | 8.000 (320 TB) |
+| Giải lớn nhất một lượt (15 ô Wild) | 5.000 TB | 8.000 TB | 8.000 TB |
+
+Vì sao đề xuất P1:
+- RTP gần như trùng hôm nay. Chỉ ba trọng số đổi. Tần suất trúng và mọi tính năng y như hôm nay: người chơi chỉ thấy 5 Wild trả to hơn
+  và hiếm hơn một chút.
+- Wild rất nhạy: 1 phần nghìn Wild ≈ 1,7 điểm RTP (88 cho 92,09%; 89 chưa bù cho 93,77%). Phần dư 0,2 điểm bù bằng 2 Xu.
+- P2 giữ tần suất Wild, nhưng làm bốn ký hiệu cao hiếm đi và J dày lên.
+
+Cả hai phương án: giải lớn hơn thì độ dao động một lượt tăng khoảng 25%. Quỹ nhà cái lên xuống mạnh hơn; RTP dài hạn không đổi.
 
 ## 23. Aviator (gid 221) — KHÁC: cùng họ, khác đường cong, không có lông vũ, hũ theo mốc hệ số; chờ chủ
 
