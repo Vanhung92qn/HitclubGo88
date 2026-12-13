@@ -3,6 +3,29 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Pha 3 đợt 1, T: ghim quyết toán / huỷ Tài Xỉu Sunwin tới từng xu trước hũ ảo (nhánh `portal/mini-genb`)
+
+- **Việc** (điều kiện G.2 của lead cho plan C4, 14/12): một commit CHỈ có test, đứng trước bước 4b (hũ ảo Tài Xỉu, C4a/C4b), để chứng minh
+  ván Sunwin khoá và trả tiền y như hôm nay sau khi hũ vào. `TaiXiuSunwinSettlementTests` (mới, PG thật, store dựng như Sunwin: đăng ký
+  đóng, không khoá `Jackpot:Games:100`, phế 200 phần vạn của `TaiXiuOptions.DefaultRakeBasisPoints`):
+  - quyết toán: Tài 30.000, Tài 20.000 (sau), Xỉu 40.000; xúc xắc cố định (2,5,6). Khẳng định mọi dòng `CloseAsync` ghi (`bet.refund`,
+    `round_player` refund/payout/rake, `round` status/xúc xắc/matched); khoá ván tạo 0 giao dịch, 0 bút toán; `tx:settle:<round.id>` đúng
+    một giao dịch Settle (21) tham chiếu (GameRound 2, id) với ĐỦ tập bút toán theo (loại TK, chủ, số tiền); gửi lại không ghi thêm;
+    đối soát `LedgerProbe` 7 giao dịch;
+  - huỷ: đóng băng rồi `VoidAsync` ⇒ `tx:void:<round.id>` VoidRefund (22): mỗi PlayerMain + cược, escrow − tổng, không phế;
+  - cả hai: dòng hũ 100 (V576) giống hệt trước/sau, mọi cột kể cả `updated_at` (so trước/sau, không so số cố định — chủ có thể đổi số
+    bằng migration sau), 0 `jackpot_pop` của 100.
+- **Tệp chính:** `backend/tests/Platform.Ledger.Tests/TaiXiu/TaiXiuSunwinSettlementTests.cs` (mới).
+- **Nghiệp vụ:** không đổi. Từ C4a, tệp này phải xanh nguyên văn (`git diff T..C4b -- <tệp>` rỗng).
+- **Cạm bẫy:** người thua trắng không có bút toán — `LedgerCommand` gộp theo TK và bỏ số 0 ròng (`LedgerCommand.cs:5-6`), nên tập bút toán
+  so khớp không có dòng của người đó.
+- **Kiểm** (PG của làn; build `--no-incremental`; lượt xanh cuối trên cây sạch tại commit này): `TaiXiuSunwinSettlementTests` 2/2,
+  `TaiXiuRoundStoreTests` + `TaiXiuJackpotPoolSchemaTests`.
+- **Đột biến** (mỗi phép áp riêng, build 0/0, khôi phục bằng ghi tệp mới; lượt xanh sau cùng build `--no-incremental`):
+  - cân cửa hoàn từ cược ĐẦU của bên nặng (`RoundRules.Resolve`) ⇒ đỏ: refund rơi vào cược Tài đầu thay vì cược sau;
+  - phế ghi vào HouseCapital (31) thay HouseRake (30) ⇒ đỏ: tập bút toán có `31:-:800`;
+  - khoá ván Sunwin cộng 1 vào dòng hũ 100 (hình của "tắt mà vẫn góp") ⇒ đỏ: dòng hũ đổi `amount` và `last_round_id`.
+
 ## 2026-12-14 — Pha 3 đợt 1, C3: Tài Xỉu đời B bước 4a — dây theo phương ngữ, `cmd` dạng chuỗi, V576 dòng quỹ hũ ảo (nhánh `portal/mini-genb`)
 
 - **Việc** (THIET-KE-SOCKET-MINI §4 bước 4a; lead duyệt F, G.5 ngày 14/12; số quỹ (E.1) chờ chủ; mặc định HDTX §9 lead chốt 14/12, đổi sau khi chủ thử):
