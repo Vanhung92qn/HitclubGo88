@@ -3,6 +3,44 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Lead: staging một lần cho Phương ngữ 1.3 + Aviator bước 2, rồi gộp và deploy lên production
+
+- **Thứ tự gộp (đường Y, lead cổng đề xuất):**
+  - Aviator 2a `39beeb36` + 2b `d5c2bff7` gộp ff trước, chưa deploy riêng.
+  - Phương ngữ 1.3 rebase lên trên: `4f12c5b9` (a), `1e608b86` (b), `7b801319` (c), `d4fd8154` (bước 6).
+  - Lý do: một lượt staging phủ cả hai, ở cả hai codec; deploy Sunwin một lần, hai cổng deploy lại một lần.
+- **Lead soát Aviator 2a/2b lúc gộp:**
+  - cây backend của đỉnh 2b là `c796c840…`. Bốn bộ PG làn đo trên cây 2a `bca5e6cc…`. 2b chỉ thêm `Classic/ClassicRules.cs` cùng test và docs, và không chỗ nào trong `backend/src` tham chiếu lớp đó, nên lead không bắt chạy lại PG.
+  - tệp vàng Sun Phụng sha256 `553dd16f…`, không đổi từ `17759526`; `git grep SunPhung` trong `Platform.Infrastructure` = 0 dòng.
+  - build 0 cảnh báo; `Games.Aviator.Tests` 119/119; Architecture 86/86.
+- **Staging (chủ duyệt chạy MỘT lần, chỉ để kiểm client thật ở cả hai codec):**
+  - Lượt 1 ở `d4fd8154` dừng sau 8 s: `compose.yml` bắt buộc có `PLATFORM_BACKOFFICE_PASSWORD` và `ADMIN_TOTP_KEY` (từ `d8a50152`), còn `stage.sh` chưa bao giờ ghi hai biến đó. `~/stage-results` rỗng: staging chưa PASS lần nào trong repo này.
+  - Lead sửa ở `9a819284` `fix(stage): …`: thêm hai biến, mỗi biến `openssl rand -hex 32`, như `portal.sh`. Kiểm trên VPS: `docker compose … config -q` exit 0.
+  - Lượt 2, 04:18–04:34 UTC: boot-to-login đạt; taixiu-flow-msgpack 90/90. taixiu-flow-json 12/14: trang của player B không vào lobby trong 90 s, không mở socket nào.
+  - Lượt 3, 04:35–05:03 UTC: boot-to-login đạt, taixiu-flow-msgpack 90/90, taixiu-flow-json 90/90. taixiu-scenarios-msgpack 177/182.
+  - Lượt 4 (`--keep --suites … --continue`, không ghi PASS), 05:04–06:02 UTC:
+    - sicbo-flow 74/74;
+    - login-flow-msgpack 139/142; login-flow-json 176/177;
+    - baucua-flow 57/59; taixiu-scenarios-json 52/57; taixiu-scenarios-msgpack 238/250.
+  - Gỡ stack staging xong (`stage-down`).
+- **Vì sao các phép kiểm đỏ không do mã mới** (lead và lead cổng đọc độc lập):
+  - Chơi nhanh Poker (cmd 307) ở login-flow, đỏ ở cả hai codec: server trả `TableWords.GameClosed` ("Game đang tạm dừng để bảo trì…") cho game đóng, từ `7573974d` (28/10, `TableTileCommand.cs:100`). Còn `e2e/login-flow.mjs:101` vẫn chờ `NoTableYetMessage`. Bộ e2e cũ, chưa ai chạy lại.
+  - V12 "số dư không được về trước khi mở bát": tiền về 8,5–10,6 s sau close, mở bát 11,8–13 s. Server quyết toán 9 s sau close (`RoundDriver.SettleDelay`, đo 10/10 trên máy thật: mở bát 6,2–6,9 s). Trang headless trên VPS đang tải nặng mở bát trễ gấp đôi.
+  - Trang không vào lobby, trang tải lại không tự đăng nhập, cược ở "00" vẫn được nhận, soi cầu Bầu Cua thiếu ván mới nhất: đều là chậm. Load VPS 15–23 trên 8 nhân, chrome-headless của các luồng Live chiếm khoảng 220% CPU.
+  - Với Sunwin, đường đi của mã không đổi: `SunwinSocketDialect.RefreshMoney` (dòng 162) trả `ServerFrames.RefreshMoney` vô điều kiện; REST gọi đúng năm nhóm cũ theo thứ tự cũ (`RestDialects.cs` 28-34, 46-52). Cả đợt không đổi tệp nào của Tài Xỉu hay Bầu Cua.
+  - Chủ xem kết quả và chọn: deploy, kiểm sau.
+- **Lượt hai gateway Aviator của làn Phương ngữ** (trên cây đã gộp `41fafb1c`): 21/21. Ca từng đỏ một lần, `An_aviator_round_is_played_from_its_start_to_its_end` (json: False), vào danh sách test chập chờn của GameHost.
+- **Deploy:** main ff lên `9a819284`, push; deploy 06:14–06:19 UTC (13:14–13:19 VN). Trước đó khoá deploy trống; cổng và các làn được dặn đứng yên.
+- **Hiện vật:**
+  - deploy exit 0; "Pending migrations: 0", 280 migration; game-probe "PASS platform: 61 game(s)", không có dòng `exited 4`.
+  - Thẻ: api và gamehost `1e608b86`; worker và admin `4f12c5b9` (thẻ nội dung). `/health/version` = `1e608b86` (commit `9a819284`). Gamehost blue phục vụ; green chờ 40 ván xong thì dừng, giữ lại để đọc log.
+  - 0 dòng Error/Critical ở api, worker, admin, gamehost-blue từ 06:15 UTC.
+  - Ván sau deploy, chỉ đọc, tới 06:19:26: Tài Xỉu 3 ván quyết toán; Aviator 9; Qilin 4; Sun Rồng 3; 0 ván huỷ. Bàn bài: 66 ván đang giữ trên slot 1; 52 ván của slot 2 đã kết thúc.
+  - Đối soát lúc worker khởi động sạch: 42.061 tài khoản, 2.973.390 giao dịch, outbox 0.
+- **Còn mở:**
+  - Bộ e2e staging cần cập nhật: login-flow chờ `NoTableYetMessage`. Staging trên VPS đang tải nặng thì không PASS nổi các bộ đo thời điểm, nên chưa giao việc.
+  - Việc kế tiếp: `cbf111b0` (khe hở "bàn cũ" Aviator/Qilin); Sun Rồng 501 hiện ván N hai lần (S4 + S4b + S1).
+
 ## 2026-12-13 — Cổng Hitclub + Go88, bước 1.3: rebase lên main, kiểm cửa, game-probe hai cổng, đăng nhập đời B trên DB thật (nhánh `portal/dialect`)
 
 - **Việc:** bước cuối của 1.3: đưa (a), (b), (c) lên main `17759526`, ghi quyết định vào `docs/cong/KE-HOACH-HITCLUB-GO88.md`, kiểm theo
