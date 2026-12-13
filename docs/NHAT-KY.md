@@ -3,6 +3,32 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Cổng đời B 2.1 + 2.2, bước B0: quyết định của chủ và hợp đồng phía server (nhánh `portal/login-lobby`)
+
+- **Việc:** lead cổng duyệt có điều kiện plan 2.1 + 2.2 của làn Phương ngữ (đăng nhập, đăng ký, captcha, sảnh đời B). B0 chỉ có docs.
+- **Tệp:** `docs/cong/KE-HOACH-HITCLUB-GO88.md` (2.1, 2.2, 2.3, Pha 3 bước Tài Xỉu), `docs/cong/go88/HOP-DONG-DANG-NHAP.md` (§1.5 profile
+  2.1, §2.7 mới, §4.2 khung cổng gửi, §8 câu 9), `docs/THUAT-NGU.md` (một dòng: phiên đời B, kho captcha).
+- **Chủ chốt 13/12** (nguyên văn ở KE-HOACH 2.1):
+  - không bật sảnh công khai (Hitclub thật vào thẳng màn đăng nhập);
+  - captcha ảnh LUÔN hiện khi đăng nhập, đăng ký cũng có;
+  - đăng ký chạy thật trong mã, production ĐÓNG luôn; làn tự kiểm.
+- **Lead trả lời:**
+  - Q1: `As.vip`/`As.chip` = 0;
+  - Q2: `id` số, `uid` = `u` = id dạng chữ, `pvr`, `a` = `""`;
+  - Q3: mã 105 cho `Expired`/`Idle`;
+  - Q4–Q6 hoãn tới ngày mở đăng ký (mã theo đề xuất, ghi "tạm");
+  - Q7/Q8 (bộ ký tự, cách vẽ captcha) chờ chủ.
+  - Mục "FAQ có nội dung và ảnh tại chỗ" chuyển sang Pha 3 bước Tài Xỉu.
+- **Thiết kế chốt:**
+  - `session_id` đời B = refresh token của login, không xoay vòng;
+  - xác thực phiên phát một signature mới, đòi refresh token chưa dùng;
+  - mọi trả lời REST đời B là HTTP 200 (kể cả quá tần suất), lỗi của login/register không có khoá `data`;
+  - chống CSRF bằng `Origin`;
+  - kho captcha một loại, không cột mục đích.
+- **Cạm bẫy ghi lại:**
+  - Mở đăng ký là tắt mọi cần gạt lab của cổng (khoảng 60 chỗ gọi `IdentityOptions.RegistrationClosed`).
+  - Tiền đề hũ mẫu A: mọi tài khoản người là của chủ. Tài khoản lạ tạo lúc mở phải được kiểm và khoá trước khi đóng (KE-HOACH 2.3).
+
 ## 2026-12-14 — Cổng Hitclub + Go88: deploy lại hai cổng sau đợt Sunwin `ec070e8b` (Sâm 2b–2d, V572); 2002 đóng trên cả hai DB (nhánh `portal/hitgo-stack`)
 
 - **Việc:** lead deploy Sunwin `ec070e8b` (mục dưới). Làn cổng deploy lại hitclub rồi go88 từ main sạch `b133dc2f` bằng

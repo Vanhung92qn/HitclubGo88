@@ -210,6 +210,25 @@ Bước 0.2 đã tự đọc LCA (183 dòng) và `T583/appConfig.js:18-20` [TỰ
 | `newBrand.*` | GCM:786; PDN:502-514 | trỏ người chơi sang tên miền của thương hiệu khác |
 | `facebook_url`, `botTelgramURL`, `support_telegram_url`, `messenger_url`, `live_chat_url`, `liveChatOriginalUrl`, `isUseLiveChatInhouse` | GCM:870, 900, 921 | mở trang hay iframe của bên thứ ba |
 
+**Profile của bước 2.1** (plan 2.1 + 2.2 của làn Phương ngữ, lead cổng duyệt 13/12; quyết định của chủ: `../KE-HOACH-HITCLUB-GO88.md`
+mục 2.1):
+- Api phát, thay profile tĩnh mà cửa cổng phát tạm từ 13/12 (`deploy/portal/Caddyfile`, commit c168b0b9). Cùng bốn đường `/8go88`,
+  `/8go88demo`, `/ahit`, `/ahitdemo` ở mọi cổng đời B; URL dựng từ `Platform:PublicOrigin`; không rẽ nhánh theo tên cổng.
+- So từng khoá với profile tạm, CHỈ khác bốn chỗ (bài test so cây JSON, đòi đúng tập khác biệt này):
+
+| Khoá | Profile tạm | Profile 2.1 | Vì sao |
+|---|---|---|---|
+| `server_vg.card_game.isSubProtocol` | `false` | `true` | tắt thì bản web mở socket không kèm `["jwt", token2]` (WSC:29-38) ⇒ handle rỗng, socket 401 |
+| `server_vg.mini_game.isSubProtocol` | `false` | `true` | như trên |
+| `user.register_url` | không có | `https://<host>/api/user/register` | đăng ký chạy thật (mục 2.7). Thiếu thì client POST vào chính trang |
+| `profileSource` | `"portal-door-temporary"` | không có | khoá đánh dấu profile tạm, client không đọc |
+
+- Giữ nguyên: `user.{login_url, verify_token_url, logout_url, auth_url}`, `server_vg.card_game.{uri, isNeedVerifyTokenFirst: false,
+  isSkipVerifyWhenLogin: false}`, `server_vg.mini_game.uri`, `pay.urls.postSafeLoad`, `isEnableRecaptcha: 0`, `popupFAQRemoteConfig: {}`.
+- Không gửi `activePublicLobbyWeb` (chủ chốt không bật sảnh công khai), cũng không gửi các khoá REST sảnh `jackpot_url`, `top_user_url`,
+  `inbox.count`, `quest.count`, `gameStatusConfig` (chưa phục vụ). Go88 bỏ qua lời gọi khi URL rỗng; Hitclub vẫn gọi vào chính trang, thân
+  HTML ⇒ nhánh lỗi, vô hại. REST VIP (mục 4.3) trả 404 ⇒ nhánh lỗi, vô hại.
+
 Khoá của game và nhà cung cấp — `configLivestream`, `kenoSocket`, `numbergame`, `lodeConfig`, `sbConfig`, `SportsbookConfig`, `c5Config`,
 `voltaConfig`, `urlTXLive*`, `urlXDLive*`, `socketTechPlay`, `urlSocketXD`, `urlKeno`, `urlApiAuthLive`… — chỉ thêm khi game đó có
 backend của ta (Pha 3), và trỏ về origin cổng (quy tắc 1).
@@ -402,6 +421,93 @@ GET `<verify_token_url>?token=<session_id>&fg=<fg>`, không header.
   nếu `isNeedVerifyTokenFirst`; bỏ qua nếu `isSkipVerifyWhenLogin` và không phải nối lại. `data` rỗng ⇒ đăng xuất với "Phiên đăng nhập hết
   hạn, vui lòng đăng nhập lại!". Có `data[0].session_id`, `token2`, `phone` ⇒ client ghi đè giá trị đang giữ.
 
+### 2.7 Cổng phục vụ — bước 2.1 (plan làn Phương ngữ, lead cổng duyệt 13/12)
+
+Dòng ghi **[H]** ở mục này là client Hitclub ĐÃ VÁ (`H:\clients\hitclub`, HEAD `cde6348d4`), không phải Go88 gốc như phần còn lại; Go88 đã
+vá (`H:\clients\go88-m1`) cùng mã. PDK = `T619/PopupDangKy.ts`. Quyết định của chủ (captcha luôn hiện, đăng ký đóng trên production):
+`../KE-HOACH-HITCLUB-GO88.md` mục 2.1.
+
+**Ba token sau đăng nhập**:
+
+| Ô | Client dùng | Server ánh xạ |
+|---|---|---|
+| `token` | `accessToken` của khung đăng nhập socket (mục 3) | signature của login (host xác thực như `signature` của Sunwin) |
+| `token2` | subprotocol `["jwt", token2]` | handle của socket (`WsToken`) |
+| `session_id` | `X-TOKEN` của REST sau đăng nhập; `?token=` của xác thực phiên; `?xtoken=` của bảo trì | refresh token của login, **không bao giờ xoay vòng trên dây đời B** |
+
+- Vì sao không xoay vòng: client không có đường làm mới token, giữ `session_id` tới khi đăng xuất và gọi xác thực phiên mỗi lần socket card
+  kết nối (mục 2.6). Xoay vòng thì các lời gọi song song (vd. `postSafeLoad` cùng lúc với xác thực phiên) cầm token cũ; quá 60 s ân hạn,
+  phép phát hiện tái dùng thu hồi cả login (đăng xuất oan). Tuổi và thời gian nhàn rỗi của login vẫn do server quyết (30 ngày, 7 ngày).
+- Xác thực phiên (`IIdentityService.VerifySessionAsync`):
+  - đọc login bằng `session_id`, cùng phép đọc với `ResumeAsync` của Sunwin;
+  - login đã kết thúc ⇒ thất bại; bị khoá ⇒ thất bại kèm câu chữ khoá;
+  - dòng refresh token phải chưa dùng (`used_at IS NULL`). Refresh token đã xoay vòng (đường Sunwin) không còn là phiên đời B ⇒ thất bại,
+    không thu hồi gì;
+  - phát MỘT signature mới và cập nhật `last_used_at` trong MỘT giao dịch; không phát refresh token hay access token mới;
+  - trả lại đúng `session_id` đã nhận, `token2` = handle không đổi.
+- `X-TOKEN` (`IIdentityService.AuthenticateSessionAsync`) kiểm y như trên, không ghi gì.
+- Signature không có hạn riêng, sống cùng login: xác thực socket chỉ hỏi login còn sống không. Mỗi lần xác thực phiên thêm một dòng
+  signature; dọn dẹp xoá chúng khi login kết thúc. Nhờ vậy socket mini đang giữ signature cũ vẫn nối lại được.
+- Thân của `auth_url` có thể mang `session_id` ở ô `token` hoặc `"x-token"` (CAP:99-108): server bỏ qua, không đọc, không log.
+
+**Các đường** (đặt theo profile tạm của cửa; mục 1.5):
+
+| Đường | Client gọi | Server làm | Trả |
+|---|---|---|---|
+| `POST /api/user/auth` (cả `?register=get-captcha`) | nạp profile, mở popup đăng nhập / đăng ký, bấm làm mới | cấp một captcha | `{auth: 1, c: {color: 0, token, b64, message}}` |
+| `POST /api/user/login` | [H] PDN | captcha trước, rồi đăng nhập | `data: [{session_id, token, token2, username, fullname}]` |
+| `POST /api/user/register` | [H] PDK | công tắc đăng ký, captcha, rồi `SignUpAsync` | như đăng nhập |
+| `GET /api/user/verify?token=&fg=` | mục 2.6 | `VerifySessionAsync` | sống: như đăng nhập; hết: `{status: "FAIL", code: 401, message, data: []}` |
+| `POST /api/user/logout` (`X-TOKEN`) | đăng xuất | `SignOutAsync` với `session_id` | `{status: "OK", code: 200}` |
+| `POST /api/pay/safe-load` (`X-TOKEN`) | mục 2.5 | ĐỌC số dư két trong sổ cái, không ghi gì | `{status: "OK", code: 200, data: [{extra_balance}]}` |
+
+- Mọi trả lời là HTTP 200 kèm `{status, code, message, …}`, kể cả khi vượt giới hạn tần suất (KHÔNG 429): client chỉ đọc thân và bật lại
+  nút khi HTTP 200–399 ([H] PDN:492-493, PDK:159).
+- 🔴 Trả lời LỖI của `login` và `register` không bao giờ có khoá `data`: PDK coi mọi `data` là thành công (PDK:162-163) rồi đọc
+  `data[0].token`.
+- Không gửi trong trả lời đăng nhập: `username_tmp` / `changed_username` (ép đổi tên), `force_up`, `otps`, `deny_game_ids`, `p`.
+- `fullname` = tên hiển thị, `username` = tên đăng nhập.
+- Không kiểm `sign` / `time` (mục 2.2): muối nằm trong mã client, ai cũng đọc được. `fg` / `fg_id`: server không cần, không lưu, không log.
+- Chống CSRF (câu hỏi mở 9): mọi POST của `/api/*` bị từ chối khi `Origin` có mặt mà khác origin của cổng; đăng nhập đòi thêm
+  Content-Type JSON (như `/id` của Sunwin); thân tối đa 16 KiB. Captcha và đăng ký đi không Content-Type (simple request, không
+  preflight) ⇒ server đọc JSON bất kể Content-Type.
+- Giới hạn theo địa chỉ: cấp captcha 30 lần/phút (client tự giãn 2 s mỗi lần); đăng nhập, xác thực phiên, đăng xuất, safe-load chung một
+  nhóm; đăng ký thêm giới hạn đăng ký có sẵn. Khoá tài khoản sau 10 lần sai mật khẩu mỗi 15 phút giữ nguyên.
+- Không log: mật khẩu, đáp án captcha, token captcha, `session_id`, signature, `token2` / handle, `fg` / `fg_id`, `Sec-WebSocket-Protocol`.
+
+**Captcha** (luôn hiện khi đăng nhập):
+- Ảnh: PNG RGBA 200×50 nền trong suốt, 4 ký tự; client ghép `"data:image/jpg;base64," + b64` (`T024/Captcha.ts`) và trình duyệt tự nhận
+  PNG. Bộ ký tự và cách vẽ: chờ chủ (Q7, Q8 của KE-HOACH 2.1).
+- Kho `identity.captcha`: khoá chính là SHA-256 của token (token 32 byte ngẫu nhiên); đáp án lưu dạng rõ đã gập chữ thường. Đề xuất
+  (chờ Q7): so không phân biệt hoa thường, bỏ ký tự dễ nhầm; gập xong còn 31 ký hiệu (23 chữ + 8 số; bỏ `0 1 i l o`) ⇒ khoảng 0,92 triệu
+  đáp án: băm cũng dò lại được ngay, nên băm không che gì;
+  dòng sống 4 phút và chỉ dùng một lần. Ràng buộc cột và bộ sinh dùng chung MỘT bảng ký hiệu; ảnh chỉ vẽ dạng hoa hay thường của nó.
+- Hạn 240 s (client tự báo hết hạn sau 180 s, CAP `timeCaptchaExpired`); một lần dùng bằng cập nhật có điều kiện (kiểm số dòng = 1); so
+  bằng phép so thời gian hằng; sai đáp án thì captcha VẪN đã bị tiêu.
+- Một loại captcha cho cả đăng nhập lẫn đăng ký: PDK:53 chỉ chạy `start()` một lần mỗi vòng đời node, và đóng popup đăng ký thì client
+  chuyển loại về Login (PDK:282). `?register=get-captcha` được nhận và bỏ qua.
+- Không cửa sau: không cờ bỏ captcha, không đáp án cố định, không đường test trong mã production. Bài test đọc đáp án trong DB thử.
+
+**Đăng nhập**, server xét theo thứ tự:
+1. Thân không có `token` (token captcha) hay `captcha` ⇒ `code: 400, auth: 1, message: "Vui lòng nhập mã xác thực"`. Client toast rồi
+   hiện ô captcha ([H] PDN:527-533). Ngoại lệ: lúc tự đăng nhập bằng mật khẩu đã lưu (`isAutoLogin` = `"true"`, đặt sau một lần đăng ký
+   có lưu mật khẩu, PDK:200-202, hoặc đăng nhập có bật tự đăng nhập, PDN:633-637), PDN:516 bỏ qua khối đó nên client chỉ toast. e2e đòi
+   người chơi kết thúc ở popup đăng nhập có ảnh captcha, không kẹt ở màn tải.
+2. Tiêu captcha thất bại (lạ, hết hạn, đã dùng) hoặc đáp án sai ⇒ `code: 203, message: "Mã xác thực không đúng"`. Client xin captcha mới,
+   xoá ô, toast ([H] PDN:553-560).
+3. Đăng nhập lỗi (sai mật khẩu, khoá, bảo trì…) ⇒ `code: 1` kèm câu chữ. Client toast và, vì ô captcha đang hiện, tự xin captcha mới
+   ([H] PDN:516-521). Captcha đã tiêu ở bước 2 nên một ảnh không dò được nhiều mật khẩu.
+
+Mở lại trang bằng `session_id` đã lưu: đi qua xác thực phiên, không qua captcha.
+
+**Đăng ký** (chạy thật; production ĐÓNG):
+- Công tắc `Identity:RegistrationOpen`, mặc định đóng. Đóng ⇒ VẪN tiêu captcha trước: đúng đáp án thì trả câu chữ "đăng ký đã đóng", sai
+  thì 203; không tạo dòng nào.
+- Mở ⇒ `SignUpAsync`, cùng đường với `create-account`: người chơi, tài khoản sổ cái và khoản thưởng đăng ký trong một giao dịch.
+- Luật client (PDK:82-131): tên không dấu, không ký tự đặc biệt, 6–15; mật khẩu ≥ 6 và nhập lại khớp; `fullname` = tên đăng nhập. Luật
+  server giữ nguyên (tên 6–20 chữ thường/số; mật khẩu 6–30, có chữ và số). Tên hiển thị do server sinh, khác tên đăng nhập (tạm, Q5).
+- Lỗi ⇒ client toast `message` và tự xin captcha mới.
+
 ## 3. Socket card
 
 **Kết nối** [AGENT trừ chỗ ghi]:
@@ -484,6 +590,18 @@ chủ \nĐang kết nối lại".
 
 Cả đối tượng được giữ ở `loginDict`. Sau đó LS GET `logDeviceURL?fg=<fg>` kèm `X-TOKEN` (LS:646-650 [TỰ ĐỌC]).
 
+**Cổng gửi** (bước 2.2; lead cổng trả lời Q1–Q3 ngày 13/12, `../KE-HOACH-HITCLUB-GO88.md` mục 2.2):
+- Sau `[1, true]` của zone `Simms`, cùng một lần: `[5, {cmd: 100, As: {vip: 0, gold, chip: 0, safe}, id, uid, u, a: "", pvr, bcm}]` rồi
+  `[5, {cmd: 104, ur: 0, bcm, na: 0}]`. Không `lr` (cổng chưa có bàn), không `gC`.
+  - `vip`, `chip` = 0: cả hai client chỉ ghi, không chỗ nào đọc; cấp VIP ở sảnh lấy từ mục 4.3.
+  - `id` = id người chơi (số); `uid` = `u` = id dạng chữ, như Sunwin (khung chat, bàn của Pha 3 phải dùng đúng giá trị này); `pvr` = có số
+    điện thoại đã xác minh; `a` = `""`.
+  - `gold` / `safe` = số dư sổ cái đọc lúc đăng nhập.
+- 317 REFRESH_MONEY_SYN `[5, {cmd: 317, As}]`: đẩy khi sổ cái đổi số dư, mang số đọc sau khi ghi.
+- 310: trả lời yêu cầu `[6, "Simms", "channelPlugin", {cmd: 310}]` bằng `[5, {cmd: 310, As}]`, số dư đọc mới trong lệnh.
+- Từ chối đăng nhập socket: mã 105 cho login hết tuổi hoặc nhàn rỗi quá hạn (client gọi `onTokenExpired`); mọi lý do khác mã 0 kèm câu
+  chữ (mục 3).
+
 ### 4.3 VIP [AGENT]
 
 GET `<origin của verify_token_url>/loyalty/ext/v1/profile` kèm `X-TOKEN` (LYS:47-80) ⇒ `{code: 200, data: {current_level, reward:
@@ -564,4 +682,4 @@ Danh sách game nằm sẵn trong client; server chỉ bật/tắt:
 7. Profile thiếu `zoneNameLiveGames` ⇒ khung đăng nhập socket Live mang zone `undefined` — phải có khi làm Live.
 8. Lần tải profile thứ 2 và nhánh FULL của appConfig gọi GitHub của chủ cũ: vá ở client (câu 9 của plan: ai dọn client).
 9. Chống CSRF cho REST đời B: Sunwin dựa vào "POST phải mang JSON"; captcha đời B gửi không Content-Type. Cần một phép khác (vd. kiểm
-   `Origin`) — quyết ở bước làm REST (Pha 2).
+   `Origin`) — quyết ở bước làm REST (Pha 2). **Đã chốt 13/12**: kiểm `Origin` (mục 2.7).

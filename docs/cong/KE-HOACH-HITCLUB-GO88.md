@@ -443,12 +443,35 @@ Hiện vật: mỗi cái một bảng giống/khác, dẫn `file:dòng` ở cả
   - cửa cổng (`deploy/portal/Caddyfile`) phát một profile TĨNH ở `/8go88`, `/8go88demo`, `/ahit`, `/ahitdemo`;
   - URL trong profile chỉ giữ chỗ (`/api/user/*`, `/ws/card`, `/ws/mini`);
   - 2.1 thay khối đó bằng proxy sang api.
+- Chủ dự án chốt 13/12 (ghi nguyên văn):
+  - **Sảnh công khai: KHÔNG bật.** Lần đầu chủ chọn "Bật sảnh công khai", rồi đổi sau khi xem lại bản thật: *"à hình như tôi coi lại
+    trang hitclub real nó vào thẳng màn login mà đúng hân"*. Profile không gửi `activePublicLobbyWeb` (mặc định `"false"`,
+    `GameConfigManager.ts:251`).
+  - **Màn tải**: *"ý tôi là hitclub real giờ vào lại không thấy màn loading bên ngoài , ý nó có mà nhanh quá không thấy , hay do ẩn đi ,
+    chứ ngày trước có thấy á ."* Màn "ĐANG TẢI: x%" là splash HTML của vỏ trang (`index.html`, `main.js` của bản build). Bản cổng có
+    màn này, chỉ chạy nhanh khi trình duyệt đã cache. Không thuộc 2.1.
+  - **Captcha ảnh**: đăng nhập *"Luôn hiện"*; *"Còn capcha các kiểu vẫn làm chứ , ảnh đính kèm là capcha kiểu hitclub để bạn tham
+    khảo"*.
+    - Ba ảnh mẫu của chủ: 4 ký tự gồm chữ hoa, chữ thường và số; mỗi ký tự một màu, cỡ và độ cao; 1–2 đường cong mảnh; chấm màu;
+      nền trong suốt; khoảng 200×50.
+    - Bản ghi mạng của chủ: `POST …/verify/index.aspx?register=get-captcha`, thân `{token: "", fg_id: "…"}`.
+  - **Đăng ký**: lần đầu chủ chọn "Giữ đóng, form chạy như thật"; sau đó *"cứ làm đăng nhập đăng ký, làm xong mở tạm thời đăng ký để
+    tôi test đăng ký thôi, xong tôi test oke thì hẵn đóng lại"*; chốt lần cuối *"Đăng ký đóng luôn cũng được , đăng ký bạn tự test"*.
+    - Đăng ký chạy thật trong mã. Production ĐÓNG luôn, không mở tạm.
+    - Làn tự kiểm đăng ký: bài PG trên DB fixture, e2e local với công tắc mở trên DB riêng.
+- Lead cổng trả lời các câu của plan 2.1 + 2.2 (13/12):
+  - Q4 (xu của tài khoản đăng ký mới), Q5 (tên hiển thị lúc đăng ký), Q6 (luật mật khẩu): **HOÃN — tạm, chủ chốt khi có ngày mở
+    đăng ký.** Mã làm theo đề xuất của plan:
+    - Q4: khoản thưởng đăng ký là `Identity:SignupGrant` có sẵn (cổng thừa hưởng giá trị của `deploy/compose.yml`);
+    - Q5: client gửi `fullname` = tên đăng nhập, nhưng tên hiển thị phải khác tên đăng nhập (`SignUpAsync`; ràng buộc
+      `ck_player_display_name_not_username`). Server tự sinh tên hiển thị: qua được `IsValidDisplayName`, không lấy từ kho tên bot,
+      thử lại có giới hạn khi trùng;
+    - Q6: giữ luật mật khẩu chung của server (6–30 ký tự, có chữ và số); client đời B chỉ đòi ≥ 6.
+  - Q7 (bộ ký tự captcha), Q8 (cách vẽ ảnh): chờ chủ chốt, kèm ảnh mẫu.
 - BẮT BUỘC (lead cổng 13/12):
   - profile có khoá `popupFAQRemoteConfig` kiểu object, tối thiểu `{}`. Thiếu nó thì mọi nút trợ giúp ném `TypeError` (đo trên build
     Hitclub; profile tạm c168b0b9). e2e gọi `/8go88` và `/ahit`, đòi khoá có mặt và là object; đột biến bỏ khoá ⇒ đỏ.
-    Không tự điền URL FAQ.
-  - FAQ từ xa (`taixiuBalance`, `taiXiuMD5`, `taiXiuSHA256`, `taiXiuMD5GuideCheck`, `updown`) phải có nội dung và ảnh tại chỗ
-    ([`SO-LUAT-NHOM-A.md`](SO-LUAT-NHOM-A.md) §18–§27).
+    Không tự điền URL FAQ. FAQ có nội dung chuyển sang Pha 3, bước Tài Xỉu (thứ tự đề xuất, mục 1).
   - Profile 2.1 bật `server_vg.card_game.isSubProtocol` và `server_vg.mini_game.isSubProtocol`. Tắt thì bản web mở socket không kèm
     `["jwt", token2]` (`WebSocketConnecter.ts:31`, cờ đọc ở `GameConfigManager.ts:819`, `:827`). Handle khi đó rỗng, mọi socket bị 401
     (phương ngữ đời B không đọc `?token=`). Profile tạm của cửa đang để `false`: vô hại, vì trước 2.1 client không mở socket nào.
@@ -462,12 +485,29 @@ Hiện vật: mỗi cái một bảng giống/khác, dẫn `file:dòng` ở cả
   - cmd 104 (`bcm`, chữ chạy);
   - cmd 317 `As:{vip, gold, chip, safe}`: số dư sổ cái thật, không phải số dựng trong RAM. e2e trên cả hai cổng, kèm đột biến bỏ
     317 ⇒ đỏ.
-- Câu hỏi riêng của plan 2.2, không đoán: nghĩa của `As.vip` và `As.chip`; nguồn của `id`, `uid`, `u`, `a`, `pvr`
-  ([`go88/HOP-DONG-DANG-NHAP.md`](go88/HOP-DONG-DANG-NHAP.md) §4.2). Mã 105 (token hết hạn): Q4.
+- Lead cổng trả lời các câu của plan 2.2 (13/12; ô của cmd 100: [`go88/HOP-DONG-DANG-NHAP.md`](go88/HOP-DONG-DANG-NHAP.md) §4.2):
+  - Q1 `As.vip`, `As.chip`: gửi `0`. Cả hai client chỉ GHI hai ô này (`GamePlayManager.vip`/`.chip`, `PlayerModel.Profile`), không
+    chỗ nào đọc; cấp VIP ở sảnh lấy từ REST loyalty (`current_level`), không từ `As.vip`.
+  - Q2: `id` = id người chơi (số); `uid` = `u` = id người chơi dạng chữ (như `uid` của Sunwin); `pvr` = có số điện thoại đã xác minh;
+    `a` = `""` (client dùng avatar nó tự nhớ, hoặc `"Avatar0"`).
+  - Q3 mã 105: cho login hết tuổi (`Expired`) và nhàn rỗi quá hạn (`Idle`), như bản thật (client đăng xuất, popup, về lại trang). Mọi
+    lý do khác giữ mã 0 kèm câu chữ riêng.
 - Mọi khung đời B 1.3 để `null` hay chưa nói: `docs/NHAT-KY.md`, mục bước 1.3 (b).
 
 **2.3 Tài khoản riêng mỗi cổng.** Đăng ký vẫn đóng; tài khoản chủ tạo bằng `create-account --owner-account`.
 - Hiện vật: tài khoản Sunwin đăng nhập vào cổng Hitclub ⇒ bị từ chối (database khác).
+- Kiểm sau deploy rằng không ai tự tạo được tài khoản (SQL chỉ đọc trên DB của cổng):
+  `SELECT id, username, created_at FROM identity.player WHERE kind = 1 ORDER BY created_at;` chỉ ra các tài khoản tạo bằng
+  `create-account`.
+- **Nếu có ngày mở đăng ký** (chỉ ghi, không làm bây giờ):
+  - phải chốt Q4–Q6 trước (mục 2.1);
+  - phải đè `Identity__RegistrationOpen` cho MỌI host của stack cổng (api, gamehost, worker, admin); hôm nay giá trị `"false"` ghi cứng
+    ở `deploy/compose.yml`, cổng thừa hưởng;
+  - mở công tắc là TẮT MỌI cần gạt lab của cổng đó: khoảng 60 chỗ gọi `IdentityOptions.RegistrationClosed` (set kết quả mọi game, chia
+    bài, slot, Bắn Cá, bot slot và Trên Dưới, hũ…), vì chúng chỉ chạy khi sandbox kín (fail-closed);
+  - tiền đề của hũ: khi hũ một game đang bật, `create-account` chỉ tạo tài khoản kèm `--owner-account`
+    (`Platform.Worker/CreateAccountCommand.cs`, `JackpotCommands.RefusesAnAccount`), vì hũ mẫu A coi mọi tài khoản người (kind 1) là của
+    chủ ([`../THIET-KE-HU.md`](../THIET-KE-HU.md)). Tài khoản lạ tạo ra trong lúc mở phải được kiểm và khoá TRƯỚC khi đóng lại.
 
 ### Pha 3 — Game, theo đợt
 
@@ -514,6 +554,10 @@ Thứ tự đề xuất:
      [`go88/HOP-DONG-MINI-SLOT.md`](go88/HOP-DONG-MINI-SLOT.md) (199, 202), [`go88/HOP-DONG-TREN-DUOI.md`](go88/HOP-DONG-TREN-DUOI.md) (206).
    - Hitclub dùng chung ba hợp đồng này: dây giống Go88 sau khi bỏ số thư mục `T###`.
    - Plan đợt 1: [`go88/THIET-KE-SOCKET-MINI.md`](go88/THIET-KE-SOCKET-MINI.md); chủ duyệt trước khi viết mã.
+   - BẮT BUỘC, chuyển từ 2.1 (lead cổng 13/12): FAQ từ xa (`taixiuBalance`, `taiXiuMD5`, `taiXiuSHA256`, `taiXiuMD5GuideCheck`,
+     `updown`) phải có nội dung và ảnh tại chỗ ([`SO-LUAT-NHOM-A.md`](SO-LUAT-NHOM-A.md) §18–§27). Lý do chuyển: chỉ nút trợ giúp của
+     Tài Xỉu 100 và MD5 mở FAQ từ xa (`SO-LUAT-NHOM-A.md` mục "FAQ từ xa"), mà các game đó thuộc đợt này. Ở 2.1 profile giữ
+     `popupFAQRemoteConfig: {}`.
 2. Khung chung game bài đời B (làm một lần), rồi từng game: Tiến Lên (1 · 11), Sâm (2), Mậu Binh (4), Liêng (5), Phỏm (8),
    Poker (6), Xì Tố (7).
 3. Nhà cái: Bầu Cua (14), Xóc Đĩa (9), Sicbo (12).
