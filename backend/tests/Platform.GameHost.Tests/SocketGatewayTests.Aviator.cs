@@ -24,12 +24,18 @@ public sealed partial class SocketGatewayTests
         crashToEnd: TimeSpan.FromMilliseconds(200),
         rest: TimeSpan.FromMilliseconds(300));
 
+    /// <param name="lateNarrator">
+    /// The narrator's first look at the flight comes only once the automatic rate is paid (<see cref="LateFirstFlightLook"/>), as a
+    /// loaded run makes it: a look that spans the take-off and the flight up to 1.05.
+    /// </param>
     [Theory]
-    [MemberData(nameof(BothCodecs))]
-    public async Task An_aviator_round_is_played_from_its_start_to_its_end(bool json)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task An_aviator_round_is_played_from_its_start_to_its_end(bool json, bool lateNarrator)
     {
         // 1.30: about 4.6 s of flight.
-        await using var host = await AviatorHostAsync(crashRate: 130);
+        await using var host = await AviatorHostAsync(crashRate: 130, services: lateNarrator ? LateFirstFlightLook.Register : null);
         var player = await host.SignUpAsync("aviator001", "aviatorshow1");
         await using var socket = await XGameAsync(host, player, json);
 
@@ -56,14 +62,18 @@ public sealed partial class SocketGatewayTests
         var list = await ReceiveUntilAsync(socket, AviatorWire.TotalsAndBets);
         Assert.Equal(1, list["uC"]!.GetValue<long>());
 
-        Assert.Equal("""{"cmd":912,"isR":0,"gid":506}""", (await ReceiveUntilAsync(socket, AviatorWire.StartFlying)).ToJsonString());
+        // The take-off, then the first moment of the sky, which starts the client's rate: at 1.00, nothing passing. And the
+        // automatic rate, paid by the server to its own player, unasked; the hand's at about 1.10.
+        var (takeOff, first, auto, paidFirst) = await AviatorTakeOffAsync(socket);
+        Assert.Equal("""{"cmd":912,"isR":0,"gid":506}""", takeOff.ToJsonString());
+        if (lateNarrator)
+        {
+            // The full run's order: the payment before the take-off.
+            Assert.True(host.Services.GetRequiredKeyedService<IAviatorRoundStore>(AviatorGame.GameId) is LateFirstFlightLook { Late: true });
+            Assert.True(paidFirst, "The late look told the take-off before the payment.");
+        }
 
-        // The first moment of the sky starts the client's rate: at 1.00, nothing passing.
-        var first = await ReceiveUntilAsync(socket, AviatorWire.Flying);
         Assert.Equal($$"""{"cmd":914,"sid":{{sid}},"cL":2,"aL":2,"bId":0,"aM":1,"aId":0,"gid":506}""", first.ToJsonString());
-
-        // The automatic rate, paid by the server to its own player, unasked; the hand's at about 1.10.
-        var auto = await ReceiveUntilAsync(socket, AviatorWire.CashOut);
         Assert.Equal(2, auto["eid"]!.GetValue<long>());
         Assert.Equal(1.05, auto["rs"]!.GetValue<double>());
         Assert.Equal(21_000, auto["wm"]!.GetValue<long>());
@@ -785,14 +795,17 @@ public sealed partial class SocketGatewayTests
         throw new InvalidOperationException($"No frame of cmd {cmd}.");
     }
 
-    private async Task<GameHostOverDatabase> AviatorHostAsync(int crashRate, IReadOnlyDictionary<string, string>? settings = null, StoreHold? hold = null)
+    /// <param name="services">More registrations, after the test's own options.</param>
+    private async Task<GameHostOverDatabase> AviatorHostAsync(
+        int crashRate, IReadOnlyDictionary<string, string>? settings = null, StoreHold? hold = null, Action<IServiceCollection>? services = null)
     {
-        var host = await HostAsync(settings: settings, services: services =>
+        var host = await HostAsync(settings: settings, services: registered =>
         {
             // In place of the host's own, under its key (the last registration is the one resolved).
-            services.AddKeyedSingleton(AviatorGame.GameId, new AviatorOptions(AviatorGame.GameId, QuickAviatorRounds, CrashPoint.DefaultEdgeBp, SunPhungRules.Version));
-            services.AddKeyedSingleton<IRandomSource>(AviatorGame.GameId, (_, _) => new CrashAt(crashRate));
-            hold?.Wrap<IAviatorRoundStore>(services, AviatorGame.GameId);
+            registered.AddKeyedSingleton(AviatorGame.GameId, new AviatorOptions(AviatorGame.GameId, QuickAviatorRounds, CrashPoint.DefaultEdgeBp, SunPhungRules.Version));
+            registered.AddKeyedSingleton<IRandomSource>(AviatorGame.GameId, (_, _) => new CrashAt(crashRate));
+            hold?.Wrap<IAviatorRoundStore>(registered, AviatorGame.GameId);
+            services?.Invoke(registered);
         });
         Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(AviatorGame.GameId, open: true, "the tests", "open for the tests", Ct));
         host.Clock.Advance(TimeSpan.FromMinutes(2));
@@ -830,6 +843,140 @@ public sealed partial class SocketGatewayTests
         await socket.SendAsync(AviatorFrame(new JsonObject { ["cmd"] = 1950 }));
         Assert.Equal("""[5,{"cmd":1950,"gid":506}]""", (await socket.ReceiveAsync()).ToJsonString());
         return await ReceiveUntilAsync(socket, 202);
+    }
+
+    /// <summary>
+    /// The take-off (912), the first moment of the sky (914) after it, and the automatic rate's payment (1952), each the first of its
+    /// command. The payment in whichever place it comes: a narrator tells the bets and cash-outs it reads before the sky it catches
+    /// up on (AviatorNarrator.StepAsync), so one that looked late at the flight tells the payment before the take-off — a full run
+    /// saw it, and a test that passed over it looking for the take-off waited for a 1952 that had gone by.
+    /// </summary>
+    private static async Task<(JsonObject TakeOff, JsonObject First, JsonObject Auto, bool PaidFirst)> AviatorTakeOffAsync(TestSocket socket)
+    {
+        var paidFirst = false;
+        JsonObject? takeOff = null;
+        JsonObject? first = null;
+        JsonObject? auto = null;
+        for (var frames = 0; frames < 64 && (takeOff is null || first is null || auto is null); frames++)
+        {
+            var frame = await socket.ReceiveAsync();
+            if (frame.Count < 2 || frame[1] is not JsonObject body)
+            {
+                continue;
+            }
+
+            switch (body["cmd"]?.GetValue<long>())
+            {
+                case AviatorWire.StartFlying:
+                    takeOff ??= body;
+                    break;
+                case AviatorWire.Flying when first is null:
+                    Assert.True(takeOff is not null, "A moment of the sky came before the take-off: " + body.ToJsonString());
+                    first = body;
+                    break;
+                case AviatorWire.CashOut when auto is null:
+                    paidFirst = takeOff is null;
+                    auto = body;
+                    break;
+            }
+        }
+
+        Assert.True(takeOff is not null && first is not null && auto is not null, $"Among 64 frames: take-off {takeOff}, first moment {first}, payment {auto}.");
+        return (takeOff, first, auto, paidFirst);
+    }
+
+    /// <summary>
+    /// The round store as the host has it, but the narrator's first look at a flying round somebody bet in (the narrator is the only
+    /// reader of the round's view) waits until the round's automatic rate is paid: it sees the take-off, the flight up to 1.05 and
+    /// the payment at once. Within the narrator's budget for a read (DatabaseWork.DatabaseBudget, 5 s).
+    /// </summary>
+    private sealed class LateFirstFlightLook(IAviatorRoundStore store) : IAviatorRoundStore
+    {
+        private int _looked;
+
+        /// <summary>The look came late, once the automatic rate was paid: what the test is about happened.</summary>
+        public bool Late { get; private set; }
+
+        public static void Register(IServiceCollection services)
+        {
+            var own = services.Last(service => service.ServiceType == typeof(IAviatorRoundStore) && Equals(service.ServiceKey, AviatorGame.GameId));
+            services.AddKeyedSingleton<IAviatorRoundStore>(
+                AviatorGame.GameId,
+                (provider, key) => new LateFirstFlightLook((IAviatorRoundStore)own.KeyedImplementationFactory!(provider, key)));
+        }
+
+        public short GameId => store.GameId;
+
+        public async Task<AviatorRoundView?> ReadLatestViewAsync(CancellationToken cancellationToken)
+        {
+            var view = await store.ReadLatestViewAsync(cancellationToken);
+            if (view is not { Status: AviatorRoundStatus.Closed } || Volatile.Read(ref _looked) == 1
+                || (await store.ReadRoundBetsAsync(view.Id, cancellationToken)).Count == 0)
+            {
+                return view;
+            }
+
+            Volatile.Write(ref _looked, 1);
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(4));
+            while (!(await store.ReadRoundBetsAsync(view.Id, timeout.Token)).Any(bet => bet is { Auto: true, Status: AviatorBetStatus.CashedOut }))
+            {
+                await Task.Delay(20, timeout.Token);
+            }
+
+            Late = true;
+            return await store.ReadLatestViewAsync(cancellationToken);
+        }
+
+        public Task<AviatorLease?> TryAcquireLeaseAsync(string host, Guid holderId, TimeSpan lifetime, CancellationToken cancellationToken) =>
+            store.TryAcquireLeaseAsync(host, holderId, lifetime, cancellationToken);
+
+        public Task<bool> RenewLeaseAsync(AviatorLease lease, TimeSpan lifetime, CancellationToken cancellationToken) =>
+            store.RenewLeaseAsync(lease, lifetime, cancellationToken);
+
+        public Task<bool> OfferLeaseAsync(AviatorLease lease, CancellationToken cancellationToken) => store.OfferLeaseAsync(lease, cancellationToken);
+
+        public Task<AviatorRoundRecord?> ReadLatestRoundAsync(CancellationToken cancellationToken) => store.ReadLatestRoundAsync(cancellationToken);
+
+        public Task<AviatorRoundRecord?> ReadRoundAsync(long roundId, CancellationToken cancellationToken) => store.ReadRoundAsync(roundId, cancellationToken);
+
+        public Task<IReadOnlyList<AviatorBetRow>> ReadRoundBetsAsync(long roundId, CancellationToken cancellationToken) =>
+            store.ReadRoundBetsAsync(roundId, cancellationToken);
+
+        public Task<AviatorRoundRecord?> OpenAsync(AviatorLease lease, RoundSchedule schedule, long scriptSeed, CancellationToken cancellationToken) =>
+            store.OpenAsync(lease, schedule, scriptSeed, cancellationToken);
+
+        public Task<bool> CloseAsync(AviatorLease lease, long roundId, CancellationToken cancellationToken) => store.CloseAsync(lease, roundId, cancellationToken);
+
+        public Task<bool> FlyAsync(AviatorLease lease, long roundId, AviatorFlightDraw draw, CancellationToken cancellationToken) =>
+            store.FlyAsync(lease, roundId, draw, cancellationToken);
+
+        public Task<bool> FlyAsync(AviatorLease lease, long roundId, AviatorFlightDraw draw, Platform.Infrastructure.Games.Jackpot.JackpotClose? jackpot, CancellationToken cancellationToken) =>
+            store.FlyAsync(lease, roundId, draw, jackpot, cancellationToken);
+
+        public Task<bool> FreezeAbsentAsync(AviatorLease lease, long roundId, CancellationToken cancellationToken) =>
+            store.FreezeAbsentAsync(lease, roundId, cancellationToken);
+
+        public Task<bool> FreezeForDrainAsync(AviatorLease lease, long roundId, CancellationToken cancellationToken) =>
+            store.FreezeForDrainAsync(lease, roundId, cancellationToken);
+
+        public Task<bool> SettleAsync(AviatorLease lease, long roundId, CancellationToken cancellationToken) => store.SettleAsync(lease, roundId, cancellationToken);
+
+        public Task<bool> VoidAsync(AviatorLease lease, long roundId, CancellationToken cancellationToken) => store.VoidAsync(lease, roundId, cancellationToken);
+
+        public Task<long?> ReadBettingRoundAsync(CancellationToken cancellationToken) => store.ReadBettingRoundAsync(cancellationToken);
+
+        public Task<AviatorBetOutcome> PlaceBetAsync(AviatorBetRequest request, long roundId, CancellationToken cancellationToken) =>
+            store.PlaceBetAsync(request, roundId, cancellationToken);
+
+        public Task<AviatorCashOutOutcome> CashOutAsync(long playerId, int panel, CancellationToken cancellationToken) =>
+            store.CashOutAsync(playerId, panel, cancellationToken);
+
+        public Task<IReadOnlyList<AviatorAutoPaid>> PayDueAutoCashOutsAsync(long roundId, CancellationToken cancellationToken) =>
+            store.PayDueAutoCashOutsAsync(roundId, cancellationToken);
+
+        public Task<AviatorAutoFate> SetAutoRateAsync(long playerId, int panel, int? rate, CancellationToken cancellationToken) =>
+            store.SetAutoRateAsync(playerId, panel, rate, cancellationToken);
     }
 
     private static async Task<JsonObject> ReceiveUntilCrashAsync(TestSocket socket)

@@ -739,5 +739,6 @@ Tài liệu viết trước ngày đó ghi "bảng cuối `CLAUDE.md`": nghĩa l
 | tầng cổng/phương ngữ (chỗ DUY NHẤT gọi tên một cổng, khoá cấu hình chọn cổng, kiểu của cổng và các phương ngữ cụ thể; ngoài tầng này mã không rẽ nhánh theo cổng; khác "lớp cổng WebSocket" của P4.1) / nguồn live trùng tên một cổng (liệt kê theo tệp + literal) | `PortalNeutralityTests` (`PortalLayerFiles`, `PortalLayerFolders`) / `PortalNeutralityTests.LiveSources` | | | |
 | kết quả Sun Rồng đã kể (version kể, các zone còn nợ dòng `1956` riêng, soi cầu trước ván đó) / soi cầu một bàn cho một zone (zone còn nợ dòng của mình thấy soi cầu chưa có ván) / zone đã nhận khung giữ qua bàn chưa | `SunRongNarrator.FinishTold` (`Version`, `Owed`, `Before`) / `SunRongNarrator.ResultsFor` / `SunRongWatcher.TookKept` | | | |
 | host test dừng như một lần đổi màu (bài test): người nhận lease thay màu kế tiếp / đồng hồ giả chạy theo giờ thật tới khi các bên drain xong, giới hạn thời gian dừng | `LeaseSuccessor` / `GameHostFactory` (`StoppingClock`, `StopLimit`, `HostStop`) | | | |
+| lần nhìn đầu tiên của người kể Aviator tới trễ, sau khi hệ số tự động đã trả (bài test) | `LateFirstFlightLook` | | | |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.
