@@ -69,7 +69,7 @@ Kiểm sau build (bộ kiểm của làn, như Go88):
   - Mọi bundle con trùng từng byte: các vá chỉ chạm script của bundle main.
 
 Trình duyệt (Chrome qua CDP). Máy chủ tĩnh của làn phục vụ `build/web-mobile` với đúng CSP, `nosniff` và Referrer-Policy của
-`deploy/portal/Caddyfile:33`. Profile `/ahit` là bản cục bộ cùng khoá với profile tạm của cổng.
+`deploy/portal/Caddyfile:35`. Profile `/ahit` là bản cục bộ cùng khoá với profile tạm của cổng.
 - 3 lượt ≥ 65 s, hai ở `127.0.0.1` và một ở IP LAN, mỗi lượt một ngữ cảnh trình duyệt mới. Kết quả: scene `Login`, có bốn nút
   (Đăng ký, Đăng nhập, Tải app, Hỗ trợ); 0 vi phạm CSP, 0 lỗi trang, 0 promise bị từ chối, 0 WebSocket.
 - 193/193 tài nguyên cùng origin. Nhật ký máy chủ chỉ thấy host của trang. `app-config.json` và `/ahit` trả 200; `dkm` là chuỗi (vỏ đã nạp).
@@ -118,7 +118,59 @@ Các mục "Ghi nhận, không sửa" của Go88 áp cho Hitclub: cùng mã, s�
   `fsc/cmn.js:683`, `:767` (`/images/rect_Panel.png`, `/images/rect_Scoll.png`). Các tệp này không có trong vỏ gốc. Không ra ngoài
   origin; không phải lỗi của vá.
 
-### Chờ gói (không vào bản build mốc 1)
+## Bản build `a4589828e` — gom các vá chờ gói (2026-12-14)
+
+Chủ ra lệnh 13/12: build Hitclub trước, Go88 dồn sang lần build sau. Bản này gom mọi vá của mục "Các vá trong bản build này" dưới đây:
+vá 12, vá 13, 3 vá Trên Dưới, V14, V15, V17. Vá 11 đã có từ `d647d3f42`.
+- Lead cổng xác nhận 13/12: không làn nào còn vá client Hitclub chưa gộp. Kho của đội dịch ngược không có commit mới nào chưa vào nhánh.
+- Không thêm `IPMaster1` vào `app-config.json`: cổng chưa có `/ws/banca`, để Pha 3 (lead cổng chốt 13/12). Vì vậy Bắn Cá vẫn chưa có máy
+  chủ để nối.
+- Chưa phát hành. Lead cổng chạy thử khô, rồi phát hành khi chủ đồng ý.
+
+### Kết quả build và trình duyệt (bản build `a4589828e`, 2026-12-14)
+
+Build bằng dòng lệnh như bản trước (`platform=web-mobile;debug=false;md5Cache=true`), 22:53:09–00:15:09, exit 0. Kiểm trước build
+đạt hết: editor chính hãng (không `repack.json`), cây sạch, `temp/` đã xoá. Khoá `editor-build` của văn phòng chung do làn giữ.
+- Kiểm sau build đạt như bản trước:
+  - builtin-extensions không đổi;
+  - nhật ký 1 037 dòng, "Generating html" đúng 1 lần, 0 dòng `error` / `failed` ngoài các dòng đã biết, 58 gói;
+  - 0 dòng "Backup unused meta file", HEAD không đổi, cây sạch;
+  - 12 323 tệp, 0 dấu `RB_INIT` / `rbInitialization` / `RB1003`;
+  - `index.html` không script nội tuyến, 8 `script src` đều có tệp;
+  - `app-config.json` ở gốc, không có `IPMaster1`.
+- Bảng băm. Lệnh: `cd build/web-mobile && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum -b > ../sha256.txt && sha256sum ../sha256.txt`
+  ⇒ `1191f26b530fabbad8876c0be245cccd03c54dc9a43b00836e2c777f2082adee`.
+- `build-info.json`: commit `a4589828e03ff884bc5aeede1fd1876cf9d5e499`, `dirty` false, `platformCommit` `30dc6307…`,
+  `enginePatchSha256` `f47e884b2957…` (như bản trước), `sha256Table` như trên.
+- So với bản phát hành `d647d3f42` (bảng `e74f4d35…`): 12 314 tệp trùng từng byte, 17 tệp khác, đúng các chỗ có vá.
+  - Khác nội dung: `index.html` (trỏ tên băm mới).
+  - Đổi tên băm (8 cũ, 8 mới): config và index của bundle `main` (vá 13, Trên Dưới, V14, V15), `lieng` (vá 12), `ktek_fish_1999` (V17),
+    cùng `main.*.js` và `src/settings.*.js`.
+  - Engine và mọi bundle khác trùng từng byte.
+
+Trình duyệt dưới CSP cổng: máy chủ tĩnh của làn, CSP như `deploy/portal/Caddyfile:35`, mỗi lượt một ngữ cảnh mới.
+- `127.0.0.1` và IP LAN, mỗi lượt:
+  - scene `Login` sau 26 s;
+  - 0 vi phạm CSP, 0 lỗi trang, 0 promise bị từ chối, 0 WebSocket;
+  - 193/193 tài nguyên cùng origin; yêu cầu không 200 duy nhất là `POST /api/user/auth` 404 (máy thử không có backend).
+- Các vá chạy đúng trong bản build, bằng cùng kịch bản như Preview (đọc module bằng `window.__require`):
+  - V14 với XHR giả: Volta đúng một `GET /volta/setting?agentId=1`, Sportsbook đúng một `GET https://gali.sb21.net/setting?agentId=1`.
+    Không gọi GitHub, không đọc URL cũ lưu sẵn.
+  - V14 với XHR thật (CSP sạch):
+    - Volta tới máy chủ của trang (404), 0 vi phạm CSP, rồi hiện popup lỗi.
+    - Sportsbook bị `connect-src` chặn trước khi ra mạng, rồi hiện popup lỗi; Sportsbook tự ghi "init domains fail"
+      (`T712/SbConfigManager.ts:175`). Tới plan Sportsbook, Sportsbook trên cổng chỉ ra popup lỗi.
+  - V15: hỏi `vgmn_110`, `&jwt=` theo cờ của Tài Xỉu. V16 (gốc Hitclub): callback chạy với gid đã vào socket.
+  - V17: `/ws/banca` ⇒ `ws://127.0.0.1:8093/ws/banca`; URL tuyệt đối và `//…` giữ nguyên. Không có `IPMaster1` thì host là `undefined`, như
+    bản trước (Pha 3).
+  - Trên Dưới, cả ba vá:
+    - 1500 không có `ss` ⇒ về màn đầu;
+    - khôi phục ⇒ `mCurrentBet` 10.000, sau 1503 nhãn giữa "10,000";
+    - 1 listener khi cửa sổ mở, 0 sau destroy.
+    - Bản build không có bộ đếm lệnh gửi, như lượt đo trên bản cũ.
+- Bảng băm kiểm lại sau các lượt trình duyệt: không đổi.
+
+### Các vá trong bản build này (chờ gói tới 14/12)
 
 - **Trên Dưới, 3 vá**: như mục "Chờ gói" của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md) (lead cổng giao 13/12, duyệt kết quả
   13/12, kể cả chỗ khác plan ở vá 2: chỉ `CaoThapGame` nghe).
