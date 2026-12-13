@@ -34,7 +34,7 @@ Nhãn của từng khẳng định:
 | 202 | Kim Cương | **KHÁC** — máy khác (biểu tượng, bảng trả, cách đếm cặp) | Máy `Games.Slots/KimCuongAnyTwo/`; trọng số và cách đếm cặp chủ duyệt 2026-12-13 | Nối dây dưới mã chuẩn 2202 (§7) |
 | 206 | Trên Dưới | **KHỚP** | — | — |
 | 1 | Tiến Lên Đếm Lá | **KHÁC** — đếm lá như Sunwin, nhưng hàng phạt nặng (14 / 14 / 18), 11 loại ăn trắng cho mọi ván, chặt chồng dồn cho người chặt cuối | Bản `Games.TienLen/HeavyBombs/`; mức giữ 112 lá đã chứng minh | Nối dây (§7): mức giữ và quyết toán cùng một luật của bàn |
-| 2 | Sâm Lốc | **KHÁC** — có đôi thông; đôi 2 không bị chặt; không có hai tứ quý; heo và tứ quý còn trên tay tính khác | Bước 1: luật Sunwin tách thành bản `Games.SamLoc/FoursOnly/`, luật đi theo ván (§12.4) | Bước 2: bản `PairStraights`; chủ trả lời A6–A10, A24 ngày 2026-12-13 (§12.5); plan mã chờ lead cổng duyệt |
+| 2 | Sâm Lốc | **KHÁC** — có đôi thông; đôi 2 không bị chặt; không có hai tứ quý; heo và tứ quý còn trên tay tính khác | Bước 1: luật Sunwin tách thành bản `Games.SamLoc/FoursOnly/`, luật đi theo ván (§12.4) | Bước 2: bản `PairStraights` (§12.6), mã chuẩn 2002, nối host ở 2d (§12.7); công tắc 2002 ĐÓNG; còn nợ Pha 3: ánh xạ gid 2 ↔ 2002 (§7) |
 | 4 | Mậu Binh | **KHÁC** — bảng thưởng chi của Go88 (6 / 4 / 8 / 16 / 10 / 20); sập và lủng tính theo "tổng số chi đã thua"; client báo "Binh lủng" khác server khi hai chi bằng điểm. Bộ chấm chi và cách nhận Mậu Binh của client KHỚP server [ĐO] | — | Bản mới của họ `MauBinh` (§13.2); sập và lủng theo ảnh, chủ chốt 2026-12-13 (A11, A12) |
 | 5 | Liêng | **KHỚP** luật bài: chỉ khác Q-K-A, chủ đã chốt như Sunwin, phải vá client. Số vòng cược: ba vòng trọn, chủ chốt 2026-12-13 (A13). Popup Tố của client chào rộng hơn luật | Máy đo nhãn `tools/lieng-diff/go88-labels.mjs` (§14.1) | Bản mới của máy cược (§14.2); trần tố, lead chọn (§14.3); vá client (§7) |
 | 6 | Poker | **KHỚP** (No-Limit Hold'em, mù `b` / `2b`, nhãn `rh` 0–9) | — | Dây: `id` nồi đánh từ 1; trần tố tính cả ghế ngồi chờ (§7, §15) |
@@ -331,20 +331,18 @@ Ghi để lead cổng chia việc. Làn này không đụng GameHost, Api, sổ 
     này.
   - **Số chặt trên bàn** (khung lượt đánh): `TienLenSettlement.TransferInUnits(rules, chops, i)`, đổi ra tiền bằng
     `TienLenRules.AmountOf`. Không nhân với cược trực tiếp: một đơn vị là nửa cược.
-- **Sâm Lốc 2** (bước 1 đã tách bản Sunwin, §12.4; bước 2 thêm bản `PairStraights`):
-  - **Bản theo gid.** Bản ghi ván (`SamLocRoundTranscript`) không ghi bản luật, giống Tiến Lên. Bên phát lại phải chọn luật theo gid
-    (`Replay(rules)`). Hôm nay gid 2 cố định là `FoursOnlyRules` ở hai chỗ: `SamLocGame` (`SamLocRound.Dealt`, phế, `HoldFor`) và
-    `Platform.Admin/CardReplays.cs`. Bàn Go88 phải truyền bản của nó ở cả hai chỗ. Chọn sai bản thì phát lại báo "nước bị từ chối"
-    hoặc tính tiền theo bảng khác.
-  - **Não bot theo bản.** Từ bước 2b, não bot, tìm kiếm và quyết toán nhận luật của bản. Bước 2c thêm bot đời B: chuỗi chặt chồng và
-    giữ đôi thông (§12.6). Host còn hai chỗ phải nối:
-    - `SamLocBotGame.NewPlayer` cố định `FoursOnlyRules`. Bàn Go88 truyền bản của nó, cùng bản với `SamLocGame`.
-    - `SamLocBotPlayer` chưa đọc chuỗi chặt chồng. Bộ đọc lấy từ khung 703 công khai: nước chặt bộ trên bàn thì nối (người đánh, bộ trên
-      bàn) vào chuỗi; nước không chặt hoặc hết vòng thì xoá. Rồi điền `SeatMemory.ChopChain` và `TableSight.ChopChain`. Thiếu bộ đọc thì
-      bot đời B vẫn chỉ gửi nước luật nhận, nhưng tính sai tiền khi chặt một chuỗi. Sau khi vào lại bàn (`ldc`) thì không biết ai đánh,
-      nên chuỗi để trống.
-  - **Mức giữ** của bàn Go88 lấy từ bảng giá của bản đó (`SamLocPrices.MaximumBillInCards`). Bước 2c chứng minh 55 / 70 / 85 / 100 lá
-    cho 2–5 người (§12.6). Không dùng 45/60/75/90 của Sunwin.
+- **Sâm Lốc 2** (bước 1 tách bản Sunwin, §12.4; bước 2 thêm bản `PairStraights`, §12.6; bước 2d nối host, §12.7):
+  - **Bản theo mã chuẩn: xong ở 2d.** `SamLocVariants` (`Games.SamLoc`) là chỗ duy nhất chọn luật theo mã chuẩn: 2 là `FoursOnlyRules`
+    (Sunwin), 2002 là `PairStraightsRules` (Hitclub, Go88). `SamLocGame(gameId)` (mức giữ, phế, `Round`), `SamLocBotGame(gameId)` và
+    `Platform.Admin/CardReplays.cs` đều lấy luật ở đó. Mã lạ thì ném lỗi, không mặc định bản nào. Mọi host đăng ký cả hai bàn
+    (`CardTableHosting`): sảnh chỉ trả lời gid client hỏi, và client Sunwin không bao giờ hỏi 2002 (bài `SamLocVersionsWireTests`).
+  - 🔴 **Nợ Pha 3 (Phương ngữ).** Client đời B gửi gid 2. Tới khi phương ngữ ánh xạ 2 ↔ 2002 (cùng tên ô đời B, cả `lm`), công tắc 2
+    trên stack cổng Hitclub và Go88 phải giữ ĐÓNG: client đời B gửi gid 2 sẽ vào bàn `FoursOnly`. Công tắc 2002 vào ĐÓNG (V572), chủ
+    duyệt mới mở.
+  - **Số dư tối thiểu** vào bàn 2002 là mức giữ của bản đó (55 / 70 / 85 / 100 lá cho 2–5 người): 55/45 ≈ 1,22× Sunwin ở bàn 2 ghế,
+    100/90 ≈ 1,11× ở bàn 5 ghế. Lead cổng báo chủ lúc xin mở 2002.
+  - **Khung 703 và bot: xong ở 2d** (§12.7). `mX` là tiền nước chặt dời đi (dưới chặt chồng trả người cuối là giá cả chuỗi); bot đời B
+    đọc chuỗi chặt chồng từ khung công khai.
   - Dây `rfu` và dấu `lt` (§12.2): A8 chốt không có hoàn tiền, server không bao giờ gửi `rfu`; A9 chốt Báo 1 như Sunwin S7 (§12.5).
 - **Liêng 5** (§14):
   - **Vá nhãn Q-K-A ở client** (làn Client đời B). Chủ đã chốt Q-K-A là Liêng (§14.1), nhưng client chấm nó "1 điểm": người cầm
@@ -930,7 +928,7 @@ Nguồn:
 | Báo 1 | "Khi người chơi còn 1 lá bài trên tay sẽ "Báo 1", những người còn lại không ra lá bài lớn nhất mình có để chặn người "Báo 1" về, sẽ bị phạt, đền tiền cho những người chơi khác." Không ghi số. Client có dấu `DEN` = 3 (`Constant.ts:186`) | S7: chỉ người giữ cửa (ghế liền trước), hai trường hợp, trả người về 15 × số người thua; ảnh Sunwin: "bị bắt đền 15 lá" | Như Sunwin S7 [CHỦ 2026-12-13] (§12.5) |
 | Hàng chặt hàng, chặt chồng | Ảnh không ghi. Client có khung hoàn tiền `rfu` ở lượt đánh và cuối ván (`Controller.ts:625-628`, `:967-970`) | S8: tứ quý đè tứ quý không có tiền | Như Đếm Lá: giá chặt = giá thối, "A không hoàn", không `rfu` [CHỦ 2026-12-13] (§12.5) |
 | Phế | Client không ghi. Bắt gói cũ: 2%, chỉ thu bên thắng, làm tròn xuống, khớp 4/4 mẫu (§6.2 của tệp đó) [ĐO] | S13: 2% | KHỚP |
-| Mức giữ | Bắt gói cũ: `guaranteed_gold` = 45 × cược ở bàn 2 ghế (§6.5 của tệp đó) [ĐO] | 45 lá ở 2 người | KHỚP ở bàn 2 với Sunwin. Bản mới: 55 / 70 / 85 / 100 lá cho 2–5 người, vì heo và tứ quý tính 10 lá (§12.6); khác số đo cũ ở bàn 2 (nợ nối dây §7) |
+| Mức giữ | Bắt gói cũ: `guaranteed_gold` = 45 × cược ở bàn 2 ghế (§6.5 của tệp đó) [ĐO] | 45 lá ở 2 người | KHỚP ở bàn 2 với Sunwin. Bản mới: 55 / 70 / 85 / 100 lá cho 2–5 người, vì heo và tứ quý tính 10 lá (§12.6); khác số đo cũ ở bàn 2 (số dư tối thiểu vào bàn 2002: §7) |
 
 ### 12.3 Việc phải làm
 
@@ -964,9 +962,9 @@ Mã (`backend/src/Games.SamLoc/`):
   `TakePlay` hỏi luật của ván.
 - `Settlement.cs`: đọc số từ `outcome.Rules.Prices`. Chốt giữ ở `SeatSettlement` nhận bảng giá của ván.
 - `SamLocRoundTranscript.Replay(rules)`: byte bản ghi không đổi.
-- Não bot gọi thẳng `FoursOnlyRules` (điều kiện 4; nợ ở §7).
+- Não bot gọi thẳng `FoursOnlyRules` (điều kiện 4). Bước 2b–2c đổi sang luật của ván (§12.6).
 - Host chỉ chọn bản: `SamLocGame` truyền `FoursOnlyRules.Rules` vào `SamLocRound.Dealt`; `Platform.Admin/CardReplays.cs` phát lại
-  gid 2 bằng `FoursOnlyRules`.
+  gid 2 bằng `FoursOnlyRules`. Bước 2d thay cả hai bằng `SamLocVariants` (§12.7).
 
 Kiểm chứng:
 - **Bản ghi vàng** `FoursOnlyGoldenTests` (điều kiện 2):
@@ -1089,7 +1087,7 @@ Mức giữ 55 / 70 / 85 / 100 lá cho 2–5 người (`PairStraightsRules.Maxim
 Đối chứng client [ĐO] (`tools/sam-diff/go88-recommend.mjs`, kho đóng băng `TestData/go88-recommend.txt`, test
 `PairStraightsClientCorpusTests`):
 - Máy chạy NGUYÊN mã client trong ngữ cảnh rỗng: 5 module helper của `samlocremake`, thân `checkRecommend` (`Controller.ts:734-749`) và
-  `onBtnDanhBai` (`:1145-1168`), `decodeCard`. Tay hiện từ yếu tới mạnh: client không sắp tay, nó hiện thứ tự server gửi (nợ nối dây §7).
+  `onBtnDanhBai` (`:1145-1168`), `decodeCard`. Tay hiện từ yếu tới mạnh: client không sắp tay, nó hiện thứ tự server gửi. Host gửi từ yếu tới mạnh; 2d ghim bằng bài (§12.7).
 - Ba tập cho mỗi (bàn, tay): G client gợi ý; B nút Đánh gửi (mọi cách chọn trong các lá sáng); R luật nhận (`Round.CheckPlay` trên mọi
   tập con của tay).
 - Kho: 8.000 bàn ngẫu nhiên đủ mọi loại, 17 bàn dựng (tay thắng trắng, loại 17 và 18), 1.200 tay mở vòng.
@@ -1131,8 +1129,8 @@ Mức giữ 55 / 70 / 85 / 100 lá cho 2–5 người (`PairStraightsRules.Maxim
 
 - **Chuỗi chặt chồng.** Chặt chồng trả người chặt cuối (A8), nên ai chặt tiếp lấy tiền của cả chuỗi. Bot phải thấy chuỗi còn trên bàn:
   - `TableSight.ChopChain` (`SeenChop`: ghế đã đánh, bộ đã đánh) và `SeatMemory.ChopChain` (`ChoppedPlay`: người đã đánh, `null` là chính
-    ghế này; bộ đã đánh), đầu chuỗi trước. Chỉ gồm nước đánh công khai (CLAUDE.md §3.2 luật 17). Host đọc chuỗi từ khung 703: nợ nối
-    dây §7.
+    ghế này; bộ đã đánh), đầu chuỗi trước. Chỉ gồm nước đánh công khai (CLAUDE.md §3.2 luật 17). Host đọc chuỗi từ khung 703 (bước
+    2d, §12.7).
   - `SightSearch` giữ tiền của chuỗi theo phe người trả (`_chain`: phe bot ở 10 bit thấp, phe kia từ bit 10). Giá một nước chặt = giá bộ
     bị chặt + phần chuỗi người chặt nhận − phần người bị chặt mất. Bỏ lượt giữ chuỗi; vòng hết thì chuỗi về 0; nước không chặt cũng về 0.
     Chuỗi vào khoá bảng chuyển vị và được trả lại sau mỗi bước tìm.
@@ -1169,6 +1167,76 @@ Mức giữ 55 / 70 / 85 / 100 lá cho 2–5 người (`PairStraightsRules.Maxim
 
 Bỏ `Hidden` khỏi `Beats` của bản luật thì `Round` cũng nhận nước đó, nên bài chơi trọn ván không thấy được. Đột biến đó do bài ca biên
 và đối chứng client bắt (P17, P18 ở trên).
+
+### 12.7 Bước 2d — nối host cho bản `PairStraights` [MÃ]
+
+Lead cổng duyệt plan 2026-12-13 (bước 1 theo phương án A), cấp mã chuẩn 2002 (docs/cong/README.md §5) và V572. Bàn 2002 chơi được
+trên mọi host, công tắc ĐÓNG; client đời B vào được khi Phương ngữ ánh xạ gid 2 ↔ 2002 (nợ Pha 3, §7).
+
+- **Một chỗ chọn luật** (`Games.SamLoc/SamLocVariants.cs`, giống `SlotMachines.All` của Kim Cương 2202):
+  - `SamLocVariant(GameId, Rules, RakeBasisPoints)`. `All`: 2 là `FoursOnlyRules`, 2002 là `PairStraightsRules`. `Of(gameId)` ném
+    `ArgumentOutOfRangeException` với mã lạ; `Find` trả `null` (trang admin: không phát lại).
+  - `SamLocGame(gameId)`: `GameId`, phế, `HoldFor` (`Rules.MaximumLoss`) và `Round` lấy cùng một bản. `SamLocBotGame(gameId)`: não bot
+    của bàn đánh luật của bản. `CardReplays` phát lại theo `game_id` của ván.
+  - `CardTableHosting`: mọi host đăng ký cả hai bàn và cả hai bot (vòng lặp trên `SamLocVariants.All`). Không thêm gì vào
+    `ISocketDialect`.
+- **Migration V572** (`20261212202000_SamLocPairStraights`): hai INSERT, `game.card_game (2002)` và `game.game_switch (2002, đóng)`.
+  Không UPDATE, không tài khoản quỹ. Đã grep: không CHECK nào liệt kê game_id của bàn bài; bảng ván, bản ghi ván và cài đặt bot nối
+  `game.card_game` bằng khoá ngoại. `card_bot_settings` không có dòng 2002, nên bot 2002 tắt tới khi admin lưu. Sáu danh sách
+  migration của `LiveMigrationTests` có V572.
+- **Khung 703** (`SamLocRound.ChopAmount`): `mX` là tiền nước chặt dời đi.
+  - Dưới `LastChopper`: giá cả chuỗi (gồm bộ vừa bị chặt) × cược. Mỗi lần chặt chồng, mọi món của chuỗi chuyển từ người bị chặt sang
+    người chặt; chủ các món cũ không đổi gì. Cộng theo ghế suốt ván thì ra đúng dòng chặt của quyết toán.
+  - Tổng bằng 0 (đôi thông chặt đôi thông và chuỗi toàn giá 0) thì bỏ ô `mX`: client đời B chỉ hiện số khi ô có mặt và khác 0
+    (`SamLocRemakeController.ts:691`). Số âm vẫn ném lỗi.
+  - Dưới `EachChopper` (Sunwin) số không đổi, khung giữ từng byte (bài kho chặt `SamLocChopAmountCorpusTests`, hai golden).
+  - Ca lead nêu (bốn đôi thông chặt ba đôi thông vừa chặt heo) không xảy ra được: ở bản này chỉ tứ quý chặt heo lẻ
+    (`PairStraightsRules.Beats`). Ca ghim cùng hình: bốn đôi thông cao chặt bốn đôi thông vừa chặt tứ quý. Bộ bị chặt giá 0, `mX` =
+    10 × cược và có mặt.
+- **Lời từ chối có tên** 16 / 17 / 18 ra `SamLocWords.BadPlay`, như mọi nước không chặn được; mỗi lời một nhánh viết rõ.
+- **Bộ đọc chuỗi của bot** (`SamLocBotPlayer`):
+  - nhận nước chặt bằng luật (`rules.IsChopOf(nước, bộ trên bàn)`), không bằng ô `mX` (chặt giá 0 không có `mX`);
+  - nước không chặt, hết vòng, ván mới, vào lại bàn: chuỗi trống;
+  - chỉ đưa chuỗi cho não khi bản trả người chặt cuối, nên đầu vào bot Sunwin y nguyên;
+  - chuỗi không khớp bàn (người đánh không trong ván, `IsChopOf` sai) thì trống: não ném lỗi với chuỗi sai, và ghế bot sẽ chết giữa ván
+    (`CardBotSeat.cs:246`);
+  - `spendsMuch` dùng `IsBomb`, giữ hai tứ quý.
+- **Thứ tự lá** (bước 5, kiểm trước): client đời B không sắp tay chia (`setListGameCard` của lớp CardSet dùng chung đặt lá theo thứ tự
+  nhận). Host đã gửi từ yếu tới mạnh (`CardSet` liệt kê theo `Card.Order`). Không đổi khung; thêm một bài ghim mã lá viết tay.
+
+Bài test (không cần PostgreSQL):
+- `SamLocGameTests`, phần `PairStraights`:
+  - mức giữ của hai bản, mã lạ bị từ chối;
+  - ván 2002 chơi, ghi, phát lại theo bản; bàn Sunwin từ chối nước của nó;
+  - ba lời từ chối có tên ra `BadPlay`;
+  - khung chia 2002 từ yếu tới mạnh; ca ghim chuỗi;
+  - bot Sunwin không có chuỗi, bot 2002 có (bot lấy qua `SamLocBotGame`, như bàn ngồi nó);
+  - 520 ván ngẫu nhiên giàu bom, 2–5 người: cộng `mX` theo ghế bằng dòng chặt của quyết toán; chuỗi bộ đọc dựng bằng chuỗi của `Round`
+    sau MỌI nước.
+- `SamLocVersionsWireTests`, cả JSON lẫn MessagePack: host có cả hai bàn mở. Client Sunwin hỏi 300, 313, 307, 308 cho gid 2 rồi vào
+  bàn. Quét đệ quy mọi khung: có 2, không có 2002. Đối chứng: hỏi 313 cho 2002 thì thấy 2002.
+- `CardReplaySamLocTests` (Admin): ván 2002 phát lại được theo 2002; cùng bản ghi dưới gid 2 báo nước bị từ chối.
+
+Bài PostgreSQL do lead cổng chạy: OnPostgres, TableRun, CardBotTableTests, hai golden, Architecture, LiveMigrationTests.
+
+Đột biến 2d (khôi phục bằng ghi tệp mới, build `--no-incremental`):
+
+| Mã | Đột biến | Chốt bắt |
+|---|---|---|
+| V1 | `SamLocVariants` trả `FoursOnlyRules` cho 2002 | 11 bài host (mức giữ, ván 2002, ca ghim, bot, 4 cỡ bàn ngẫu nhiên, 3 lời từ chối) và bài phát lại Admin |
+| V2 | `HoldFor` giữ theo `FoursOnlyRules` | Mức giữ của hai bản |
+| V3 | `Round` chơi `FoursOnlyRules` | 10 bài host như V1 |
+| V4 | Admin phát lại theo `FoursOnlyRules` | `CardReplaySamLocTests` |
+| V5 | Bot game đánh `FoursOnlyRules` | Bot Sunwin / bot 2002 (bot lấy qua `SamLocBotGame`); bài mức giữ và mã (mã lạ không còn bị từ chối) |
+| C1 | `mX` chỉ lấy giá bộ vừa bị chặt | Ca ghim chuỗi; 4 cỡ bàn ngẫu nhiên (cộng `mX` ≠ quyết toán) |
+| C2 | Cộng chuỗi cả dưới `EachChopper` | XANH: đột biến tương đương. Bản Sunwin không có chặt chồng: tứ quý đè tứ quý không phải chặt (`FoursOnlyRules.IsChopOf`), nên `ChopsAChop` không bao giờ bật |
+| C3 | Có `mX` cả khi không dời gì | 4 cỡ bàn ngẫu nhiên (khung ném lỗi với số 0) |
+| R1–R3 | Lời từ chối 16 / 17 / 18 ra `NotYourTurn` | Ca tương ứng của bài ba lời từ chối |
+| B1 | Bộ đọc không xoá chuỗi khi hết vòng | XANH: đột biến tương đương. Hết vòng thì bàn trống: `ChainSeen` trả trống, và nước dẫn kế tiếp không chặt nên xoá chuỗi |
+| B2 | Bỏ cả hai chỗ xoá (hết vòng, nước không chặt) | 4 cỡ bàn ngẫu nhiên (chuỗi bộ đọc ≠ chuỗi `Round`) |
+| B3 | Bộ đọc nhận chặt bằng ô `mX` | 4 cỡ bàn ngẫu nhiên (chặt giá 0 không nối chuỗi) |
+| B4 | Đưa chuỗi cho não cả dưới `EachChopper` | Bot Sunwin / bot 2002 |
+| W1 | Sảnh host Sunwin ánh xạ gid 2 sang bàn 2002 | `SamLocVersionsWireTests`, cả JSON lẫn MessagePack |
 
 ## 13. Mậu Binh (gid 4) — KHÁC: cần một bản mới
 

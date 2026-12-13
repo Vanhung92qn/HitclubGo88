@@ -195,7 +195,7 @@ public sealed class SamLocOnPostgresTests(PostgresFixture fixture)
             {
                 ChatLine = Platform.GameHost.Games.TaiXiu.TaiXiuChatCommand.Line,
             };
-            Table = new TableActor(new TableIdentity(tableId, new SamLocGame(), Stake, places, cards.Host), services, (_, _) => { });
+            Table = new TableActor(new TableIdentity(tableId, new SamLocGame(SamLocVariants.FoursOnlyGameId), Stake, places, cards.Host), services, (_, _) => { });
         }
 
         public StagedClock Time { get; } = new(new DateTimeOffset(2026, 10, 26, 9, 0, 0, TimeSpan.Zero));

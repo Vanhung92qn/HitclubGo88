@@ -65,12 +65,14 @@ public static class CardReplays
             return gameId switch
             {
                 1 => OfTienLen(format, record, parameters),
-                2 => OfSamLoc(format, record),
                 4 => OfMauBinh(format, record),
                 5 => OfLieng(format, record),
                 6 => OfPoker(format, record),
                 7 => OfXiTo(format, record),
                 8 => OfPhom(format, record),
+
+                // Each version of Sâm Lốc (Sunwin's 2, Hitclub's and Go88's 2002) played again under its own rules.
+                _ when SamLoc.SamLocVariants.Find(gameId) is { } samLoc => OfSamLoc(samLoc.Rules, format, record),
                 _ => null,
             };
         }
@@ -94,7 +96,7 @@ public static class CardReplays
         return new CardReplay(deal, [], transcript.Deal.FirstSeat, null, null, null, steps, [], problem is null, problem);
     }
 
-    private static CardReplay OfSamLoc(short format, byte[] record)
+    private static CardReplay OfSamLoc(SamLoc.SamLocRules rules, short format, byte[] record)
     {
         var transcript = SamLoc.SamLocRoundTranscript.Decode(format, record);
         var deal = transcript.Deal.Hands.Select(h => new ReplaySeat(h.Seat, Codes(h.Hand.Select(c => c.Code)), null)).ToList();
@@ -114,7 +116,7 @@ public static class CardReplays
                 m.ByMachine,
                 null))
             .ToList();
-        var problem = Try(() => transcript.Replay(SamLoc.FoursOnly.FoursOnlyRules.Rules));
+        var problem = Try(() => transcript.Replay(rules));
         return new CardReplay(deal, [], transcript.Deal.FirstSeat, null, null, null, steps, [], problem is null, problem);
     }
 

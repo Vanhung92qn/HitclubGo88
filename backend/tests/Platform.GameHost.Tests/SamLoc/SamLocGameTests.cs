@@ -18,9 +18,9 @@ namespace Platform.GameHost.Tests.SamLoc;
 /// player sends, the two clocks of the asking and the turn's, a seat's snapshot, and its end. The same game at a real
 /// table is <see cref="SamLocTableRunTests"/>.
 /// </summary>
-public sealed class SamLocGameTests
+public sealed partial class SamLocGameTests
 {
-    private static readonly SamLocGame Game = new();
+    private static readonly SamLocGame Game = new(SamLocVariants.FoursOnlyGameId);
 
     // Two seats, nothing in either hand that wins at the deal: seat 0 leads its 2♠, seat 1 chops it with four sevens and
     // goes out on single cards that seat 0 cannot beat when seat 1 is down to one.

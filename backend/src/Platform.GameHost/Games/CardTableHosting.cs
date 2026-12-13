@@ -1,3 +1,4 @@
+using Games.SamLoc;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Platform.Core.Time;
@@ -99,7 +100,13 @@ internal static class CardTableHosting
         services.AddSingleton<ISeatRegistry>(provider => provider.GetRequiredKeyedService<CardTableStore>(SeatBookKey));
         services.TryAddSingleton<IGameSwitches, GameSwitchStore>();
         services.AddSingleton<ITableGame, TienLenGame>();
-        services.AddSingleton<ITableGame, SamLocGame>();
+        foreach (var variant in SamLocVariants.All)
+        {
+            // Every version on every host (Sunwin's 2, Hitclub's and Go88's 2002): a lobby answers only the game a client asks for,
+            // a wire tells only the ids it serves, and a version no portal opens stays closed (its switch, V051 / V572).
+            services.AddSingleton<ITableGame>(new SamLocGame(variant.GameId));
+        }
+
         services.AddSingleton<ITableGame, MauBinhGame>();
         services.AddSingleton<ITableGame, LiengGame>();
         services.AddSingleton<ITableGame, PhomGame>();
@@ -194,7 +201,11 @@ internal static class CardTableHosting
         services.AddSingleton<ICardBotSettings>(provider => new CardBotSettingsStore(provider.GetRequiredService<NpgsqlDataSource>()));
         services.AddSingleton<ICardBotReserve>(provider => new CardBotReserveStore(provider.GetRequiredService<NpgsqlDataSource>(), provider.GetRequiredService<TimeProvider>()));
         services.AddSingleton<ICardBotGame, TienLenBotGame>();
-        services.AddSingleton<ICardBotGame, SamLocBotGame>();
+        foreach (var variant in SamLocVariants.All)
+        {
+            services.AddSingleton<ICardBotGame>(new SamLocBotGame(variant.GameId));
+        }
+
         services.AddSingleton<ICardBotGame, MauBinhBotGame>();
         services.AddSingleton<ICardBotGame, LiengBotGame>();
         services.AddSingleton<ICardBotGame, PhomBotGame>();

@@ -27,7 +27,7 @@ public sealed class SamLocChopAmountCorpusTests
     // "Tứ Quý chém 2: Tính 10 lá": stakes for each two chopped.
     private const int StakesPerChoppedTwo = 10;
 
-    private static readonly SamLocGame Game = new();
+    private static readonly SamLocGame Game = new(SamLocVariants.FoursOnlyGameId);
 
     [Fact]
     public void Every_chop_a_703_tells_is_ten_stakes_a_two_in_json_and_in_messagepack_and_no_other_703_has_an_amount()

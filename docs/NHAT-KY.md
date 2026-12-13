@@ -3,6 +3,32 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Sâm bước 2d: bàn 2002 (bản `PairStraights`) trên mọi host, công tắc đóng; khung 703 và bot đời B nối xong (nhánh `portal/rules-a`)
+
+- **Việc:** nối host cho bản Hitclub/Go88 theo plan lead cổng duyệt 2026-12-13 (mã chuẩn 2002, V572). Chi tiết, bài test và bảng đột
+  biến: `docs/cong/SO-LUAT-NHOM-A.md` §12.7; nợ còn lại ở §7.
+- **Tệp chính:**
+  - `Games.SamLoc/SamLocVariants.cs` (mới): một chỗ chọn luật và phế theo mã chuẩn (2 `FoursOnly`, 2002 `PairStraights`); mã lạ ném
+    lỗi. `Combination.IsBomb` thành public cho host.
+  - `Platform.GameHost/Games/SamLoc/SamLocGame.cs`, `SamLocBotGame.cs`: nhận `gameId`; `CardTableHosting.cs` đăng ký cả hai bản trên
+    mọi host. `Platform.Admin/CardReplays.cs`: phát lại theo `game_id` của ván.
+  - `SamLocRound.cs`: `ChopAmount` (ô `mX` = tiền nước chặt dời đi; chặt chồng trả người cuối thì là giá cả chuỗi; 0 thì không có ô);
+    lời từ chối 16/17/18 ra `BadPlay`.
+  - `SamLocBotPlayer.cs`: đọc chuỗi chặt chồng từ khung 703 công khai, nhận chặt bằng luật; `spendsMuch` theo `IsBomb`.
+  - Migration V572 `20261212202000_SamLocPairStraights` (+ `.Designer.cs`): `game.card_game` và `game.game_switch` (2002, đóng).
+    `LiveMigrationTests`: V572 trong sáu danh sách. `docs/cong/README.md` §5: dòng 2002 nguyên văn của lead cổng; `docs/README.md`: danh mục.
+- **Nghiệp vụ đổi:** Sunwin không đổi (gid 2 vẫn `FoursOnly`; khung 703 của Sunwin giữ từng byte). Bàn 2002 có trên mọi host nhưng
+  công tắc đóng, bot tắt (không có dòng `card_bot_settings`). Client đời B vẫn gửi gid 2: tới khi Phương ngữ ánh xạ 2 ↔ 2002 (Pha 3),
+  công tắc 2 trên cổng Hitclub/Go88 phải giữ ĐÓNG. Số dư tối thiểu vào bàn 2002 cao hơn Sunwin: 1,22× ở bàn 2 ghế, 1,11× ở bàn 5 ghế.
+- **Cạm bẫy và đánh đổi:**
+  - Ca ghim lead nêu (bốn đôi thông chặt ba đôi thông vừa chặt heo) không xảy ra được: ở bản này chỉ tứ quý chặt heo lẻ. Ghim ca cùng
+    hình: bốn đôi thông cao chặt bốn đôi thông vừa chặt tứ quý (bộ bị chặt giá 0, `mX` = 10 × cược).
+  - Hai đột biến xanh vì tương đương: Sunwin không có chặt chồng (C2); bộ đọc xoá chuỗi hai lần, khi hết vòng và ở nước dẫn kế (B1). Bỏ
+    cả hai chỗ xoá (B2) thì đỏ.
+  - Thứ tự lá: client đời B không sắp tay chia, mà host vốn gửi từ yếu tới mạnh; không đổi khung, chỉ thêm bài ghim mã lá viết tay.
+  - `using Games.SamLoc` trong vài tệp test bot mơ hồ với `Games.TienLen` (CS0104): dùng tên đầy đủ `global::Games.SamLoc…`.
+  - Bài PostgreSQL (OnPostgres, TableRun, CardBotTableTests, hai golden, Architecture, LiveMigrationTests) do lead cổng chạy.
+
 ## 2026-12-13 — Sâm bước 2c (phần bot): não bot của bản `PairStraights` thấy chuỗi chặt chồng và giữ đôi thông (nhánh `portal/rules-a`)
 
 - **Việc:** não bot cho luật đời B (phần luật: mục dưới). Lead cổng nhắc bốn điều: golden Sunwin giữ băm; chuỗi chỉ từ nước đánh công

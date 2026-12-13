@@ -1,14 +1,15 @@
 using Games.SamLoc;
-using Games.SamLoc.FoursOnly;
 using Platform.GameHost.CardBots;
-using Platform.Protocol.SamLoc;
 
 namespace Platform.GameHost.Games.SamLoc;
 
 /// <summary>Sâm Lốc's bots (docs/THIET-KE-BOT-GAME-BAI.md §5.2): a player per bot, with the brain of its skill.</summary>
-internal sealed class SamLocBotGame : ICardBotGame
+/// <param name="gameId">The version's canonical game id (<see cref="SamLocVariants"/>): its bots play its rules. One no version has throws.</param>
+internal sealed class SamLocBotGame(int gameId) : ICardBotGame
 {
-    public int GameId => SamLocWire.GameId;
+    private readonly SamLocRules _rules = SamLocVariants.Of(gameId).Rules;
+
+    public int GameId => gameId;
 
     /// <summary>The client's turn bar is 20 s and the table's turn a margin longer: a bot never thinks past 12 s.</summary>
     public TimeSpan MostThink { get; } = TimeSpan.FromSeconds(12);
@@ -23,7 +24,7 @@ internal sealed class SamLocBotGame : ICardBotGame
     /// </remarks>
     public ICardBotPlayer NewPlayer(long playerId, CardBotSkill skill, long buyIn)
     {
-        var rules = FoursOnlyRules.Rules;
+        var rules = _rules;
         return new SamLocBotPlayer(
             playerId,
             rules,

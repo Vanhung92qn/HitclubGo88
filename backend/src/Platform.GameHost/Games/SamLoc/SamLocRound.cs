@@ -271,7 +271,7 @@ internal sealed class SamLocRound : ITableRound, IWatchedRound, IRecordedRound
                     tell.Add(new Narration.Public(new OpenedFrame(opened, _seats)));
                     break;
                 case CardsPlayed played:
-                    tell.Add(new Narration.Public(new PlayedFrame(played, _seats, chop is null ? null : checked(chop.PriceInCards * _stake))));
+                    tell.Add(new Narration.Public(new PlayedFrame(played, _seats, chop is null ? null : ChopAmount(state, chop))));
                     break;
                 case TurnPassed passed:
                     tell.Add(new Narration.Public(new PassedFrame(Player(passed.Seat), Player(passed.NextSeat))));
@@ -319,6 +319,33 @@ internal sealed class SamLocRound : ITableRound, IWatchedRound, IRecordedRound
             new SamLocResult(finished, _seats, [.. settled.Seats.Select(seat => new SeatMark(seat.Seat, seat.Mark))]));
     }
 
+    /// <summary>
+    /// What a chop moves from the seat chopped to its chopper, for its 703 (<c>fP.mX</c>, shown on the chopper): the price of the
+    /// play chopped; and where the rules pay a chain of chops to its last chopper (Hitclub's and Go88's), the price of every play of
+    /// the chain it ends, for each of them passes from the seat chopped to the new chopper — what the seats' chop lines add up to at
+    /// the settlement. Null when nothing moves (pairs in a row alone cost nothing): the gen-B client shows no amount of 0
+    /// (SamLocRemakeController.ts:691), and the frame takes none.
+    /// </summary>
+    private long? ChopAmount(SamLocRoundState state, Chop chop)
+    {
+        var cards = chop.PriceInCards;
+        if (state.Rules.ChainedChops == ChainedChopPayee.LastChopper)
+        {
+            var chops = state.Chops;
+            if (chops.IsEmpty || chops[^1] != chop)
+            {
+                throw new InvalidOperationException($"The chop of {chop.Chopped.Cards} is not the round's last.");
+            }
+
+            for (var i = chops.Length - 1; chops[i].ChopsAChop; i--)
+            {
+                cards = checked(cards + chops[i - 1].PriceInCards);
+            }
+        }
+
+        return cards == 0 ? null : checked(cards * _stake);
+    }
+
     private static RoundStep.Refused Refused(MoveRefusal refusal) => new(refusal switch
     {
         MoveRefusal.NotYourTurn => SamLocWords.NotYourTurn,
@@ -327,6 +354,12 @@ internal sealed class SamLocRound : ITableRound, IWatchedRound, IRecordedRound
         MoveRefusal.DeclaringOver => SamLocWords.DeclaringOver,
         MoveRefusal.SamTaken => SamLocWords.SamTaken,
         MoveRefusal.AlreadyAnswered => SamLocWords.AlreadyAnswered,
+
+        // Plays the gen-B client never lets anybody send (Hitclub's and Go88's rules, docs/cong/SO-LUAT-NHOM-A.md §12.6): a play
+        // that does not beat, as any other.
+        MoveRefusal.ThreePairStraightWithTwos => SamLocWords.BadPlay,
+        MoveRefusal.FourPairStraightWithTwosOnLowerThreePairs => SamLocWords.BadPlay,
+        MoveRefusal.FourPairStraightFromTheTablesLowestPair => SamLocWords.BadPlay,
         _ => SamLocWords.BadPlay,
     });
 

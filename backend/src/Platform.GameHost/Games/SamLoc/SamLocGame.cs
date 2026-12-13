@@ -2,7 +2,6 @@ using System.Collections.Frozen;
 using System.Collections.Immutable;
 using System.Text.Json.Nodes;
 using Games.SamLoc;
-using Games.SamLoc.FoursOnly;
 using Platform.GameHost.Tables;
 using Platform.Protocol.SamLoc;
 using Platform.Protocol.Tables;
@@ -13,14 +12,17 @@ namespace Platform.GameHost.Games.SamLoc;
 /// <summary>
 /// Sâm Lốc as the card tables host it (docs/THIET-KE-SAM-LOC.md §6; contract: docs/HOP-DONG-SAM-LOC.md): what the game
 /// states of its tables, the deal, and its table snapshot (the plain 202 with <c>tfbs</c>). Everything of a round in
-/// progress is <see cref="SamLocRound"/>; every rule is <c>Games.SamLoc</c>'s. One instance serves every table: it holds
-/// nothing.
+/// progress is <see cref="SamLocRound"/>; every rule is <c>Games.SamLoc</c>'s. One instance serves every table of its version:
+/// it holds nothing but the version.
 /// </summary>
 /// <remarks>
 /// It knows no socket, no ledger and no database: the frame holds the money (<see cref="HoldFor"/> says how much), owns
 /// the clocks and tells the frames; this class and its round only say WHAT is dealt, told, asked and paid.
+/// <para>A version per canonical game id (<see cref="SamLocVariants"/>): Sunwin's under 2, Hitclub's and Go88's under 2002. Its hold,
+/// its rounds, their settlement and its rake are all of the one version the id names.</para>
 /// </remarks>
-internal sealed class SamLocGame : ITableGame, ISteerableDeal
+/// <param name="gameId">The version's canonical game id; one no version has throws.</param>
+internal sealed class SamLocGame(int gameId) : ITableGame, ISteerableDeal
 {
     /// <summary>The named hand of a set hand (docs/THIET-KE-CAN-THIEP-GAME-BAI.md §5): the seat WINS at the deal ("tới trắng").</summary>
     public const string InstantWinHand = "instant_win";
@@ -41,7 +43,9 @@ internal sealed class SamLocGame : ITableGame, ISteerableDeal
     private static readonly long[] Stakes =
         [100, 500, 1_000, 2_000, 5_000, 10_000, 20_000, 50_000, 100_000, 200_000, 500_000, 1_000_000, 2_000_000, 5_000_000, 10_000_000];
 
-    public int GameId => SamLocWire.GameId;
+    private readonly SamLocVariant _variant = SamLocVariants.Of(gameId);
+
+    public int GameId => _variant.GameId;
 
     public TableRules Rules { get; } = new(
         [.. TableSizes],
@@ -49,7 +53,7 @@ internal sealed class SamLocGame : ITableGame, ISteerableDeal
         SamLocRules.Deal.MinimumPlayers,
         new StartPolicy.OwnerStarts(),
         RulesVersion,
-        FoursOnlyRules.DefaultRakeBasisPoints,
+        SamLocVariants.Of(gameId).RakeBasisPoints,
         SamLocClock.ResultDisplay,
         TableListing.PoolsWithPlayers);
 
@@ -60,12 +64,13 @@ internal sealed class SamLocGame : ITableGame, ISteerableDeal
     public IReadOnlySet<long> RoomCommands { get; } = FrozenSet.Create(SamLocWire.Declare, SamLocWire.Play, SamLocWire.Pass);
 
     /// <summary>
-    /// 45, 60, 75 or 90 stakes for two to five seats dealt in: the most a seat can owe — its end-of-round bill and its chop
-    /// debts together (<c>FoursOnlyRules.MaximumBillInCards</c>, proven on every hand there is: MaximumLossTests). For any
-    /// other number of seats, or a stake no amount on the wire could carry, it THROWS (<see cref="ArgumentOutOfRangeException"/>)
-    /// rather than name a hold nothing was proven for.
+    /// The most a seat can owe — its end-of-round bill and its chop debts together — under the version's own prices
+    /// (<c>SamLocPrices.MaximumBillInCards</c>, proven on every hand there is: MaximumLossTests): 45, 60, 75 or 90 stakes for two
+    /// to five seats dealt in at Sunwin's, 55, 70, 85 or 100 at Hitclub's and Go88's. For any other number of seats, or a stake no
+    /// amount on the wire could carry, it THROWS (<see cref="ArgumentOutOfRangeException"/>) rather than name a hold nothing was
+    /// proven for.
     /// </summary>
-    public long HoldFor(long stake, int dealt) => FoursOnlyRules.Rules.MaximumLoss(stake, dealt);
+    public long HoldFor(long stake, int dealt) => _variant.Rules.MaximumLoss(stake, dealt);
 
     /// <summary>The seat whose previous winner leads when nobody declares, as the text the round is stored with.</summary>
     public string ParametersOf(DealRequest request) =>
@@ -87,7 +92,7 @@ internal sealed class SamLocGame : ITableGame, ISteerableDeal
         return SamLocRules.Deal.Shuffle([.. request.Seats.Select(dealt => dealt.Seat)], new Shuffle(random), PreviousWinner(request));
     }
 
-    public ITableRound Round(DealRequest request, object drawn) => SamLocRound.Dealt(request, (SamLocRules.Deal)drawn, FoursOnlyRules.Rules, Rules.RakeBasisPoints);
+    public ITableRound Round(DealRequest request, object drawn) => SamLocRound.Dealt(request, (SamLocRules.Deal)drawn, _variant.Rules, Rules.RakeBasisPoints);
 
     public long Strength(object drawn, int seat) => SamLocStrength.Of(((SamLocRules.Deal)drawn).Hands.Single(hand => hand.Seat == seat).Hand);
 

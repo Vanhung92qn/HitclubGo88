@@ -247,7 +247,7 @@ public sealed partial class CardBotTableTests
     [Fact]
     public async Task The_slowest_bot_answers_bao_sam_while_the_bar_still_runs()
     {
-        await using var world = await World.StartAsync(new SamLocGame(), new InstantSamBots(), seats: 5);
+        await using var world = await World.StartAsync(new SamLocGame(global::Games.SamLoc.SamLocVariants.FoursOnlyGameId), new InstantSamBots(), seats: 5);
         var person = await world.JoinAsync(Person);
         foreach (var bot in Bots)
         {
@@ -561,7 +561,7 @@ public sealed partial class CardBotTableTests
     [InlineData(3)]
     public async Task At_a_sam_table_the_bots_answer_bao_sam_play_a_round_the_table_takes_and_leave_once_played(short skill)
     {
-        await using var world = await World.StartAsync(new SamLocGame(), new SamLocBotGame(), seats: 5);
+        await using var world = await World.StartAsync(new SamLocGame(global::Games.SamLoc.SamLocVariants.FoursOnlyGameId), new SamLocBotGame(global::Games.SamLoc.SamLocVariants.FoursOnlyGameId), seats: 5);
         var person = await world.JoinAsync(Person);
         var tableId = person.Binding.TableId;
         foreach (var bot in Bots)

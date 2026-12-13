@@ -88,6 +88,10 @@ internal sealed class SamLocBotPlayer(long playerId, SamLocRules rules, ISeatBra
     private ImmutableArray<string> _order = [];
     private Combination? _onTable;
     private string? _onTableBy;
+
+    // The chain of chops the play on the table ends, read from the public 703s alone: each play chopped and who played it, first
+    // to last. Only told to the brains where the rules pay a chain to its last chopper (ChainSeen).
+    private readonly List<(string By, Combination Play)> _chain = [];
     private string? _turn;
 
     // The whole truth of the round, the last the table showed.
@@ -311,6 +315,7 @@ internal sealed class SamLocBotPlayer(long playerId, SamLocRules rules, ISeatBra
             _order = dealt.ToImmutable();
             _onTable = payload["ldc"] is JsonArray onTable && onTable.Count > 0 ? rules.Classify(Cards(onTable)) : null;
             _onTableBy = null;
+            _chain.Clear();
             _played = CardSet.Empty;
             _hasPlayed = _hand.Count < SamLocWire.HandSize;
             NewTurn();
@@ -389,6 +394,7 @@ internal sealed class SamLocBotPlayer(long playerId, SamLocRules rules, ISeatBra
         _passed.Clear();
         _onTable = null;
         _onTableBy = null;
+        _chain.Clear();
         _played = CardSet.Empty;
         _hasPlayed = false;
         _turn = null;
@@ -421,7 +427,20 @@ internal sealed class SamLocBotPlayer(long playerId, SamLocRules rules, ISeatBra
             if (kind == PlayedCards && moved["dCs"] is JsonArray codes)
             {
                 var cards = Cards(codes);
-                _onTable = rules.Classify(cards);
+                var play = rules.Classify(cards);
+
+                // A chop of the play on the table, by the rules (a chop that costs nothing carries no mX), links the chain; any other
+                // play, or a play on the table of nobody known (after a resume), ends it. Under a declaration nothing is a chop.
+                if (play is not null && _declared == Declaration.None && _onTable is { } chopped && _onTableBy is { } by && rules.IsChopOf(play, chopped))
+                {
+                    _chain.Add((by, chopped));
+                }
+                else
+                {
+                    _chain.Clear();
+                }
+
+                _onTable = play;
                 _onTableBy = uid;
                 _played = _played.Union(cards);
                 if (uid == _me)
@@ -443,6 +462,7 @@ internal sealed class SamLocBotPlayer(long playerId, SamLocRules rules, ISeatBra
                 {
                     _onTable = null;
                     _onTableBy = null;
+                    _chain.Clear();
                     _passed.Clear();
                 }
             }
@@ -485,6 +505,7 @@ internal sealed class SamLocBotPlayer(long playerId, SamLocRules rules, ISeatBra
         _passed.Clear();
         _onTable = null;
         _onTableBy = null;
+        _chain.Clear();
         _turn = null;
         _played = CardSet.Empty;
         _readyEchoed = false;
@@ -519,7 +540,7 @@ internal sealed class SamLocBotPlayer(long playerId, SamLocRules rules, ISeatBra
     {
         var move = sees is not null && _sight is { } sight && TableOf(sight) is { } table
             ? sees.Decide(table, sight.Give ? RoundIntent.Give : RoundIntent.Win, _style, random)
-            : brain.Decide(new SeatMemory(_hand, _hasPlayed, Opponents(), _onTable, PlayerOf(_onTableBy), _played, _declared), random);
+            : brain.Decide(MemoryNow(), random);
         if (move.IsPass)
         {
             return new CardBotIntent("pass", SamLocWire.Pass, new JsonObject { ["cmd"] = SamLocWire.Pass }, CardBotPace.Move, EffortOf(move));
@@ -532,6 +553,44 @@ internal sealed class SamLocBotPlayer(long playerId, SamLocRules rules, ISeatBra
             CardBotPace.Move,
             EffortOf(move),
             move.Cards.Count);
+    }
+
+    // What the seat knows now, as its brain is given it: the chain of chops on the table only where the rules pay it to its last
+    // chopper and it fits the table, so that the brains of Sunwin's tables are given exactly what they always were.
+    internal SeatMemory MemoryNow()
+    {
+        var memory = new SeatMemory(_hand, _hasPlayed, Opponents(), _onTable, PlayerOf(_onTableBy), _played, _declared);
+        var chain = ChainSeen();
+        return chain.IsEmpty
+            ? memory
+            : memory with { ChopChain = [.. chain.Select(link => new ChoppedPlay(link.By == _me ? null : PlayerOf(link.By), link.Play))] };
+    }
+
+    // The chain as the brains are given it: where the rules pay a chain to its last chopper, and only when it fits the table — each
+    // play chopped by the next and the last by the play on the table, each played by a player dealt in. A chain that does not fit
+    // is none: a brain refuses one (ArgumentException), and the bot's seat would stop mid-round.
+    private ImmutableArray<(int Seat, string By, Combination Play)> ChainSeen()
+    {
+        if (rules.ChainedChops != ChainedChopPayee.LastChopper || _chain.Count == 0 || _onTable is not { } onTable || _onTableBy is null)
+        {
+            return [];
+        }
+
+        var links = ImmutableArray.CreateBuilder<(int Seat, string By, Combination Play)>(_chain.Count);
+        for (var i = 0; i < _chain.Count; i++)
+        {
+            var (by, play) = _chain[i];
+            var seat = _order.IndexOf(by);
+            var chopper = i + 1 < _chain.Count ? _chain[i + 1].Play : onTable;
+            if (seat < 0 || (by != _me && PlayerOf(by) is null) || !rules.IsChopOf(chopper, play))
+            {
+                return [];
+            }
+
+            links.Add((seat, by, play));
+        }
+
+        return links.MoveToImmutable();
     }
 
     // What the move asks of a person: nothing, with no play that beats the table; a while over the opening of a long hand, a two or a
@@ -549,7 +608,8 @@ internal sealed class SamLocBotPlayer(long playerId, SamLocRules rules, ISeatBra
             return CardBotEffort.Easy;
         }
 
-        var spendsMuch = _onTable is not null && (move.Cards.HighestRank == Card.TwoRank || rules.Classify(move.Cards) is { Kind: CombinationKind.FourOfAKind or CombinationKind.TwoFoursOfAKind });
+        var spendsMuch = _onTable is not null
+            && (move.Cards.HighestRank == Card.TwoRank || rules.Classify(move.Cards) is { } spent && (Combination.IsBomb(spent.Kind) || spent.Kind == CombinationKind.TwoFoursOfAKind));
         return spendsMuch || (_onTable is null && _hand.Count >= LongHand) ? CardBotEffort.Hard : CardBotEffort.Usual;
     }
 
@@ -586,12 +646,14 @@ internal sealed class SamLocBotPlayer(long playerId, SamLocRules rules, ISeatBra
             seats.Add(new SeenSeat(hand, _passed.Contains(uid), PlayerOf(uid) is not { } player || !sight.IsBot(player)));
         }
 
+        var chain = ChainSeen();
         return new TableSight(
             seats.MoveToImmutable(),
             me,
             _onTable,
             _onTableBy is null ? null : _order.IndexOf(_onTableBy),
-            _declarer is null ? null : _order.IndexOf(_declarer));
+            _declarer is null ? null : _order.IndexOf(_declarer),
+            chain.IsEmpty ? default : [.. chain.Select(link => new SeenChop(link.Seat, link.Play))]);
     }
 
     // The other players dealt in, in the order of play from the seat after this one.

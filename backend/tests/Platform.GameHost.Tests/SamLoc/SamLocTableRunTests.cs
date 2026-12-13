@@ -70,7 +70,7 @@ public sealed class SamLocTableRunTests
     public async Task A_round_of_two_seats_opens_when_the_deal_animation_is_over_and_pays_its_chop_in_its_one_settlement()
     {
         var dealing = new DealingSource();
-        await using var world = await TableWorld.CreateAsync(new SamLocGame(), stake: 1_000, seats: 2, random: dealing);
+        await using var world = await TableWorld.CreateAsync(new SamLocGame(SamLocVariants.FoursOnlyGameId), stake: 1_000, seats: 2, random: dealing);
         var first = await world.SitAsync(1001);
         var second = await world.SitAsync(1002);
         await world.AdvanceAsync(TimeSpan.FromSeconds(1));
@@ -135,7 +135,7 @@ public sealed class SamLocTableRunTests
     public async Task Silence_opens_the_play_when_the_bar_has_run_out_and_the_machine_plays_a_turn_that_runs_out()
     {
         var dealing = new DealingSource();
-        await using var world = await TableWorld.CreateAsync(new SamLocGame(), stake: 100, seats: 5, random: dealing);
+        await using var world = await TableWorld.CreateAsync(new SamLocGame(SamLocVariants.FoursOnlyGameId), stake: 100, seats: 5, random: dealing);
         TestSeat[] seats = [await world.SitAsync(1001), await world.SitAsync(1002), await world.SitAsync(1003), await world.SitAsync(1004)];
         await world.AdvanceAsync(TimeSpan.FromSeconds(1));
         await world.ReadyAsync(seats[1]);
@@ -180,7 +180,7 @@ public sealed class SamLocTableRunTests
     public async Task A_declaration_after_the_animation_opens_the_play_at_once_and_a_block_ends_the_round_in_one_settlement()
     {
         var dealing = new DealingSource();
-        await using var world = await TableWorld.CreateAsync(new SamLocGame(), stake: 1_000, seats: 5, random: dealing);
+        await using var world = await TableWorld.CreateAsync(new SamLocGame(SamLocVariants.FoursOnlyGameId), stake: 1_000, seats: 5, random: dealing);
         TestSeat[] seats = [await world.SitAsync(1001), await world.SitAsync(1002), await world.SitAsync(1003)];
         await world.AdvanceAsync(TimeSpan.FromSeconds(1));
         await world.ReadyAsync(seats[1]);
@@ -343,7 +343,7 @@ internal sealed class SamLocRun : IAsyncDisposable
         var places = random.Next(4) == 0 ? 2 : 5;
         var stake = Stakes[random.Next(Stakes.Length)];
         var dealing = new DealingSource();
-        var world = await TableWorld.CreateAsync(new SamLocGame(), stake, places, random: dealing);
+        var world = await TableWorld.CreateAsync(new SamLocGame(SamLocVariants.FoursOnlyGameId), stake, places, random: dealing);
         return new SamLocRun(world, dealing, random, tally, seed);
     }
 
@@ -1208,7 +1208,7 @@ internal sealed class SamLocRun : IAsyncDisposable
     private async Task<Dictionary<(long Player, int Socket), TestSeat>> ReplayAsync(int inputs, int number, Deal other)
     {
         var dealing = new DealingSource();
-        await using var world = await TableWorld.CreateAsync(new SamLocGame(), World.Stake, World.Places, random: dealing);
+        await using var world = await TableWorld.CreateAsync(new SamLocGame(SamLocVariants.FoursOnlyGameId), World.Stake, World.Places, random: dealing);
         var sockets = new Dictionary<long, List<TestSeat>>();
         var deals = 0;
         foreach (var input in _script.Take(inputs))
