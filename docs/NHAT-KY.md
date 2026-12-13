@@ -3,6 +3,26 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Cổng Hitclub + Go88: deploy lại hai cổng sau đợt Sunwin C3 + T (dây Tài Xỉu đời B, V576) (nhánh `portal/hitgo-stack`)
+
+- **Việc:** lead cổng deploy lại hai cổng từ main sạch `7ec25048`, sau khi lead đã deploy Sunwin (C3 + T).
+  - Hitclub 23:22:13–23:24:01 UTC; Go88 23:24:31–23:26:06 UTC.
+  - `tools/service_tags.py` ở `7ec25048` cho mọi image tag `6f0104a5`: T và nhật ký không đổi đầu vào image. Đã kiểm trên VPS đủ 5
+    image `6f0104a5` (api, gamehost, migrator, worker, admin) trước khi deploy. Lượt cổng không dựng gì.
+- **Hiện vật, mỗi cổng:**
+  - exit 0; "Pending migrations: 1 [20261212221000_TaiXiuJackpotPool]"; "Schema is current: 283 migrations applied"; game-probe PASS 62.
+  - Gamehost đổi màu (Hitclub blue → green, Go88 green → blue), chạy `6f0104a5`; `/health/version` = `6f0104a5`.
+  - Game 100 vẫn quay ván sau deploy (probe: Hitclub ván #1822 mở, Go88 ván #1818 mở).
+  - Dòng V576 đọc trên DB mỗi cổng: `game.jackpot_pool` gid 100 = amount 1e9, seed 1e9, 100 bps, trần 5e10.
+    0 dòng `game.jackpot_pop` cho gid 100. Bảng có 11 dòng: dòng gid 100 và 10 dòng của các game khác (V576 chỉ chèn một dòng).
+  - Profile, captcha PNG 200×50, `/ws/*` 401 như trước. Công tắc 2/202/2002/2202 đóng; 0 tài khoản người chơi; outbox 0; đăng ký đóng.
+  - 0 dòng Error/Critical ở admin, api, gamehost, worker.
+  - Đối soát sạch: 22 TK, 1 giao dịch, 2 bút toán, bằng đúng lượt deploy `762a233f` trước. `ledger.compaction_run` có 0 lượt nén, nên
+    số đối soát hai lần deploy so thẳng được.
+  - Client không đổi.
+- **Chưa kiểm được trên production:** dây Tài Xỉu đời B (tJpV trong 1005/1003, d1..d3 ở 1005 pha kết quả, cmd chuỗi). Lý do: hai cổng
+  chưa có tài khoản (2.3 chờ chủ). Bộ kiểm PG của C3 đã chạy (mục C3 bên dưới).
+
 ## 2026-12-14 — Lead: gộp và deploy Pha 3 đợt 1, C3 (dây Tài Xỉu đời B, V576) + T (ghim quyết toán Sunwin) lên production; duyệt plan C4
 
 - **Gộp:** ff `6f0104a5` C3, rồi ff `5899f6dd` T (chỉ test, cha là C3), nhánh `portal/mini-genb`. Cây backend của C3 là `c86576b5`.
