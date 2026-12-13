@@ -94,6 +94,12 @@ internal interface ISocketDialect
     /// <summary>The lobby's balances, pushed when the ledger moved them; null when this wire has no such push yet.</summary>
     JsonArray? RefreshMoney(long gold, long safe);
 
+    /// <summary>
+    /// The answer to the lobby's own balance request (cmd 310, <see cref="RefreshMoneyCommand"/>): the balances read for it. Not
+    /// always the push's frame: a wire may push under another command than the one it answers with.
+    /// </summary>
+    JsonArray BalancesAnswer(long gold, long safe);
+
     /// <summary>The lobby's ticker lines with its bell and news mark, pushed when they change; null when this wire has no such push yet.</summary>
     JsonArray? MessagesAndNews(long unread, IReadOnlyList<string> tickerLines, long newNews);
 }

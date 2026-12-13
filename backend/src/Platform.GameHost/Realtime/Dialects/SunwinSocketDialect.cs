@@ -161,6 +161,9 @@ internal sealed class SunwinSocketDialect : ISocketDialect
 
     public JsonArray? RefreshMoney(long gold, long safe) => ServerFrames.RefreshMoney(gold, safe);
 
+    /// <summary>The push's own frame, cmd 310: the client reads both the same way (C12).</summary>
+    public JsonArray BalancesAnswer(long gold, long safe) => ServerFrames.RefreshMoney(gold, safe);
+
     public JsonArray? MessagesAndNews(long unread, IReadOnlyList<string> tickerLines, long newNews) =>
         ServerFrames.MessagesAndNews(unread, tickerLines, newNews);
 

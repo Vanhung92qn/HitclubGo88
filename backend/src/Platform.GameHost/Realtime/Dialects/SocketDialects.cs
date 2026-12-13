@@ -50,14 +50,17 @@ internal static class SocketDialects
             .AddSingleton<SocketServices>();
 
     /// <summary>
-    /// The generation-B clients' (Hitclub, Go88): the card and minigame sockets with their LogIn, ping, LogOut and kick — no zone
-    /// request (a request is dropped, as one no game serves), no house room, no card table: their frames on this wire are Pha 3's.
-    /// The admin's game bans still gate every new command.
+    /// The generation-B clients' (Hitclub, Go88): the card and minigame sockets with their LogIn, ping, LogOut and kick, and of the
+    /// zone requests the lobby's balance request alone (cmd 310, step 2.2) — any other is dropped, as one no game serves —, no house
+    /// room, no card table: their frames on this wire are Pha 3's. The admin's game bans still gate every new command.
     /// </summary>
     private static IServiceCollection AddSimmsJson(IServiceCollection services) =>
         services
             .AddSingleton<ISocketDialect>(SimmsJsonSocketDialect.Instance)
-            .AddSingleton(_ => new ZoneCommands([]))
+            .AddSingleton(provider => ZoneCommands.ForBalances(
+                provider.GetRequiredService<BalanceReader>(),
+                provider.GetRequiredService<RealtimeMetrics>(),
+                provider.GetRequiredService<TimeProvider>()))
             .AddSingleton(HouseSocketPaths.None)
             .AddSingleton(provider => new SocketServices(
                 SimmsJsonSocketDialect.Instance,

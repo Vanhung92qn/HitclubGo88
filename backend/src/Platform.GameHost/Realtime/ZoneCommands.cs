@@ -222,6 +222,13 @@ internal sealed class ZoneCommands
         new(LobbyCommands(balances, metrics, time));
 
     /// <summary>
+    /// The lobby's balance request alone (cmd 310), with its budget and folding: a wire whose lobby asks the host nothing else yet —
+    /// the tables' and the games' requests answer in frames it does not speak (docs/cong/go88/HOP-DONG-DANG-NHAP.md §4.2).
+    /// </summary>
+    public static ZoneCommands ForBalances(BalanceReader balances, RealtimeMetrics metrics, TimeProvider time) =>
+        new([BalanceRequest(balances, metrics, time)]);
+
+    /// <summary>
     /// Everything the host serves: the lobby's requests and the games'. Tài Xỉu's (zone "MiniGame", plugin "taixiuPlugin")
     /// are declared in <see cref="TaiXiuCommands"/> (docs/THIET-KE-P5.md §4.10); the Dual socket's games' (zone
     /// "ShakeDisk") through <see cref="DualGateway"/> (docs/HOP-DONG-DUAL.md).
@@ -279,8 +286,7 @@ internal sealed class ZoneCommands
         HouseRooms? houses = null,
         IReadOnlySet<long>? houseGames = null) =>
         [
-            new ZoneCommand(
-                "Simms", "channelPlugin", 310, QueueClass.Foldable, Refresh, RequiresLogin: true, new RefreshMoneyCommand(balances, metrics, time)),
+            BalanceRequest(balances, metrics, time),
             new ZoneCommand(
                 "Simms",
                 "channelPlugin",
@@ -302,6 +308,9 @@ internal sealed class ZoneCommands
                         "Simms", "channelPlugin", TableWire.CancelBooking, QueueClass.Droppable, LobbyQuery, RequiresLogin: true, new CancelBookingCommand(tables)),
                 ],
         ];
+
+    private static ZoneCommand BalanceRequest(BalanceReader balances, RealtimeMetrics metrics, TimeProvider time) =>
+        new("Simms", "channelPlugin", 310, QueueClass.Foldable, Refresh, RequiresLogin: true, new RefreshMoneyCommand(balances, metrics, time));
 
     private static ZoneCommand Tile(long command, LobbyTables? tables, HouseRooms? houses = null, IReadOnlySet<long>? houseGames = null) => tables is null
         ? new ZoneCommand(
@@ -370,7 +379,7 @@ internal sealed class RefreshMoneyCommand(BalanceReader balances, RealtimeMetric
 
     private static Closing? Answer(ZoneRequest request, PlayerBalances shown)
     {
-        return request.Reply(ServerFrames.RefreshMoney(shown.Gold, shown.Safe));
+        return request.Reply(request.Connection.Dialect.BalancesAnswer(shown.Gold, shown.Safe));
     }
 }
 

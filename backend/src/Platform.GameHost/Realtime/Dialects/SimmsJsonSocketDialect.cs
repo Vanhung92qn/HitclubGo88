@@ -11,12 +11,14 @@ namespace Platform.GameHost.Realtime.Dialects;
 /// only; the card socket (zone "Simms") and the minigame socket (zone "MiniGame"), each at the full URL the profile gives
 /// (<c>server_vg.card_game.uri</c>, <c>.mini_game.uri</c>, GCM:808-813, opened as given, WHB:191); admitted by the subprotocol
 /// <c>["jwt", token2]</c> (WSC:29-38). Step 1.3: the envelope, the ping, the LogIn and its answers, the LogOut and the kick.
-/// Not spoken yet, all three together in step 2.2 (HOP-DONG-DANG-NHAP.md §3-§4): USER_INFO cmd 100, without which the client never
-/// leaves its loading screen (LS:651-706) — so no client of this wire reaches a lobby before then —, cmd 104's ticker and the balance
-/// push cmd 317 (BS:287-299, WCH:364), the ledger's own balance. Every game's frames are Pha 3's. Client sources under
+/// Step 2.2 (HOP-DONG-DANG-NHAP.md §4.1-§4.2): the lobby's frames — USER_INFO cmd 100, without which the client never leaves its
+/// loading screen (LS:651-706), cmd 104's ticker, the balance push cmd 317 and the answer to cmd 310 (BS:287-299, WCH:349-364), the
+/// ledger's own balance — and code 105 for a login past its time. Every game's frames are Pha 3's. Client sources under
 /// H:\out\go88_moi_PROJECT\assets\scripts\: WSC = T020/WebSocketConnecter.ts, WHB = T642/WSHandlerBase.ts, WCH =
 /// T642/WSCardGameHandle.ts, WMH = T642/WSMiniGamesHandle.ts, MGN = T589/MiniGameNode.ts, LS = T592/LoadingScene.ts, GCM =
-/// T606/GameConfigManager.ts, BS = T070/BaseScene.ts.
+/// T606/GameConfigManager.ts, BS = T070/BaseScene.ts, BC = T602/BroadCast.ts, MCH = T642/MessageCardGameHandler.ts, CGR =
+/// T642/CardGameCommonRequest.ts. Hitclub's (H:\out\hitclub_PROJECT) reads these frames the same way, at T643 for T642 and
+/// BaseScene's lines a few lower, its BaseScene without <c>chip</c>.
 /// </summary>
 internal sealed class SimmsJsonSocketDialect : ISocketDialect
 {
@@ -28,7 +30,17 @@ internal sealed class SimmsJsonSocketDialect : ISocketDialect
     // Response types (WHB:420-468).
     private const long LogInResponse = 1;
     private const long LogOutResponse = 2;
+    private const long ExtensionResponse = 5;
     private const long PingResponse = 6;
+
+    // The lobby's commands (Global_Message, MCH:209-231).
+    private const long UserInfoCommand = 100;
+    private const long MessagesAndNewsCommand = 104;
+    private const long BalancesCommand = 310;
+    private const long BalancesPushCommand = 317;
+
+    /// <summary>A LogIn's code for a token past its time: <c>tokenExpireCallback</c>, set on every socket (BS:89-91; WHB:428-430).</summary>
+    private const long TokenExpiredCode = 105;
 
     /// <summary>
     /// The card socket and the minigame socket, at the paths the profile of this portal will name (step 2.1): the client takes the
@@ -107,12 +119,14 @@ internal sealed class SimmsJsonSocketDialect : ISocketDialect
     public JsonArray LogInSucceeded() => new() { Int(LogInResponse), true };
 
     /// <summary>
-    /// [1, false, 0, null, null, words]: code 0 is none of the client's own branches — 105 a token expired, 104 a maintenance that
-    /// closes the socket for good, 4003 the native attest (WHB:428-445) — so the client fails the LogIn: it keeps index 5 and shows
-    /// the LAST element, the words (WCH:271-313); the minigame socket closes and logs in again (WMH:89-93).
+    /// [1, false, code, null, null, words]. A login past its time or idle too long (lead's Q3, 13/12) is code 105, the client's own
+    /// "token expired" (WHB:428-430): whichever socket hears it first, the page closes its sockets once and goes back to its sign-in
+    /// with its own words (BS:145-170). Every other end is code 0, none of the client's branches — 104 a maintenance that closes the
+    /// socket for good, 4003 the native attest (WHB:431-445) —, so the client fails the LogIn: it keeps index 5 and shows the LAST
+    /// element, the words (WCH:271-313); the minigame socket closes and logs in again (WMH:89-93).
     /// </summary>
     public JsonArray LogInRefused(string zone, bool livePage, LoginEnd end, string words) =>
-        new() { Int(LogInResponse), false, Int(0), null, null, words };
+        new() { Int(LogInResponse), false, Int(end is LoginEnd.Expired or LoginEnd.Idle ? TokenExpiredCode : 0), null, null, words };
 
     /// <summary>[2, true, 0]: the card socket's handler logs out (MGN:505-525).</summary>
     public JsonArray LoggedOut() => new() { Int(LogOutResponse), true, Int(0) };
@@ -124,17 +138,28 @@ internal sealed class SimmsJsonSocketDialect : ISocketDialect
     public JsonArray? Kicked(string zone, LoginEnd reason) =>
         zone == SocketSession.LobbyZone ? new JsonArray { Int(LogOutResponse), true, Int(KickCodeOf(reason)) } : null;
 
-    /// <summary>"Logged in", alone: USER_INFO cmd 100 and cmd 104 after it are step 2.2's (HOP-DONG-DANG-NHAP.md §4.1-§4.2).</summary>
-    public JsonArray[] LoggedIn(string zone, bool livePage, LoggedInView view) => [LogInSucceeded()];
+    /// <summary>
+    /// The card socket (zone "Simms"): [1, true], USER_INFO cmd 100 — the loading screen goes on to the lobby only on one without
+    /// <c>lr</c> (LS:651-706), and nothing of the client asks for it — and cmd 104, the ticker. No <c>lr</c>: the page would join
+    /// that room back (BS:319-329), and no table of this wire exists before Pha 3; no notice either, notices come with the card
+    /// tables. The minigame socket: [1, true] alone (WCH:252-270).
+    /// </summary>
+    public JsonArray[] LoggedIn(string zone, bool livePage, LoggedInView view) =>
+        zone == SocketSession.LobbyZone
+            ? [LogInSucceeded(), UserInfo(view), News(unread: 0, view.TickerLines, newNews: 0)]
+            : [LogInSucceeded()];
+
+    /// <summary>cmd 317 REFRESH_MONEY_SYN, the ledger's balances after it moved them (BS:287-299, MGN:873-884; WCH:364 keeps it).</summary>
+    public JsonArray? RefreshMoney(long gold, long safe) => Extension(BalancesPushCommand, gold, safe);
+
+    /// <summary>cmd 310 REFRESH_MONEY: the client sends it on every focus regained (CGR:146-154) and reads the answer as cmd 317 (BS:287-299).</summary>
+    public JsonArray BalancesAnswer(long gold, long safe) => Extension(BalancesCommand, gold, safe);
 
     /// <summary>
-    /// Not yet: cmd 317 <c>As:{vip, gold, chip, safe}</c> (BS:287-299) comes in step 2.2 with cmd 100 — what <c>vip</c> and
-    /// <c>chip</c> carry is that step's question. No lobby of this wire exists before then to show a stale balance.
+    /// cmd 104 MESSAGES_AND_NEWS: the client keeps <c>bcm</c>, the ticker lines, and reads <c>ur</c> and <c>na</c> for nothing
+    /// (WCH:349-353) — its bell is the inbox's REST count (HOP-DONG-DANG-NHAP.md §4.6). Sent as they are.
     /// </summary>
-    public JsonArray? RefreshMoney(long gold, long safe) => null;
-
-    /// <summary>Not yet: cmd 104, of which this client reads only <c>bcm</c>, the ticker (HOP-DONG-DANG-NHAP.md §3, §4.6), step 2.2.</summary>
-    public JsonArray? MessagesAndNews(long unread, IReadOnlyList<string> tickerLines, long newNews) => null;
+    public JsonArray? MessagesAndNews(long unread, IReadOnlyList<string> tickerLines, long newNews) => News(unread, tickerLines, newNews);
 
     /// <summary>
     /// The kick's code as MGN:540-541 words it: 4 "signed in on another device" for a login replaced, 2 "removed from the system" for
@@ -147,6 +172,59 @@ internal sealed class SimmsJsonSocketDialect : ISocketDialect
         LoginEnd.RefreshTokenReplayed or LoginEnd.Locked or LoginEnd.AdminEnded => 2,
         _ => 0,
     };
+
+    /// <summary>
+    /// cmd 100 as BS:305-346 reads it (lead's Q1-Q2, 13/12): <c>As</c>; <c>id</c> the customer id; <c>uid</c> the user id — also the
+    /// key of the avatar the page keeps, <c>&lt;uid&gt;UserAvarta</c> — and <c>u</c>, both the id as text, as Sunwin's <c>uid</c>; <c>a</c>
+    /// "" (the avatar kept, or "Avatar0"); <c>pvr</c> whether a number is verified; <c>bcm</c> the ticker — an array, never missing:
+    /// the ticker picks one of its lines by its length (BC:94-96).
+    /// </summary>
+    private static JsonArray UserInfo(LoggedInView view)
+    {
+        var playerId = view.Session.PlayerId;
+        var id = playerId.ToString(CultureInfo.InvariantCulture);
+        return Extension(new JsonObject
+        {
+            ["cmd"] = Int(UserInfoCommand),
+            ["As"] = Balances(view.Balances.Gold, view.Balances.Safe),
+            ["id"] = Int(playerId),
+            ["uid"] = id,
+            ["u"] = id,
+            ["a"] = "",
+            ["pvr"] = view.Session.Phone is not null,
+            ["bcm"] = Lines(view.TickerLines),
+        });
+    }
+
+    private static JsonArray News(long unread, IReadOnlyList<string> tickerLines, long newNews) =>
+        Extension(new JsonObject
+        {
+            ["cmd"] = Int(MessagesAndNewsCommand), ["ur"] = Int(unread), ["bcm"] = Lines(tickerLines), ["na"] = Int(newNews),
+        });
+
+    private static JsonArray Extension(long command, long gold, long safe) =>
+        Extension(new JsonObject { ["cmd"] = Int(command), ["As"] = Balances(gold, safe) });
+
+    /// <summary>
+    /// <c>As</c> as BS:287-299 and MGN:873-884 read it. <c>vip</c> and <c>chip</c> are 0 (lead's Q1, 13/12): both clients only store
+    /// them — the lobby's VIP level is the loyalty REST's (HOP-DONG-DANG-NHAP.md §4.3) — and Hitclub's BaseScene reads no <c>chip</c>.
+    /// </summary>
+    private static JsonObject Balances(long gold, long safe) =>
+        new() { ["vip"] = Int(0), ["gold"] = Int(gold), ["chip"] = Int(0), ["safe"] = Int(safe) };
+
+    private static JsonArray Lines(IReadOnlyList<string> tickerLines)
+    {
+        var lines = new JsonArray();
+        foreach (var line in tickerLines)
+        {
+            lines.Add(line);
+        }
+
+        return lines;
+    }
+
+    /// <summary>[5, payload]: the payload at index 1 (WHB:463-465).</summary>
+    private static JsonArray Extension(JsonObject payload) => new() { Int(ExtensionResponse), payload };
 
     private static bool TryType(JsonNode? node, out long type)
     {

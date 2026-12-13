@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.TestHost;
 using Platform.Core.Cluster;
 using Platform.Core.Identity;
+using Platform.Core.Ledger;
 using Platform.Protocol;
 
 namespace Platform.GameHost.Tests;
@@ -12,14 +13,24 @@ namespace Platform.GameHost.Tests;
 /// The generation-B wire (Hitclub, Go88: docs/cong/go88/HOP-DONG-DANG-NHAP.md §3) on a host of the hitclub portal, end to end
 /// (step 1.3): its two paths, admission by the subprotocol <c>["jwt", token2]</c> answered <c>jwt</c>, JSON text only, the ping
 /// <c>["7","Simms","1",n]</c>, the LogIn by <c>accessToken</c> and its answers, the LogOut, the kick — and none of Sunwin's paths.
-/// What a host of that portal does not speak yet (cmd 100, 104, 317: step 2.2; the games: Pha 3) is sent to nobody. Client sources:
-/// see <see cref="Realtime.Dialects.SimmsJsonSocketDialect"/>.
+/// Step 2.2 (§4.1-§4.2): the lobby's cmd 100 and 104 after the card socket's LogIn, the push cmd 317, the answer to cmd 310, code
+/// 105 for a login past its time. What a host of that portal does not speak yet (the games: Pha 3) is sent to nobody. Client
+/// sources: see <see cref="Realtime.Dialects.SimmsJsonSocketDialect"/>.
 /// </summary>
 public sealed partial class SocketProtocolTests
 {
     private const string CardPath = "/ws/card";
 
     private const string MiniPath = "/ws/mini";
+
+    /// <summary>
+    /// cmd 100 of player 42 as the fake ledger reads it (1,000 in main, nothing in the safe), no verified number, no ticker line: every
+    /// key BS:305-346 reads, vip and chip 0 (§4.2).
+    /// </summary>
+    private const string GenerationBUserInfo =
+        """[5,{"cmd":100,"As":{"vip":0,"gold":1000,"chip":0,"safe":0},"id":42,"uid":"42","u":"42","a":"","pvr":false,"bcm":[]}]""";
+
+    private const string GenerationBNews = """[5,{"cmd":104,"ur":0,"bcm":[],"na":0}]""";
 
     [Fact]
     public async Task A_generation_b_socket_logs_in_by_its_access_token_pings_as_text_and_logs_out()
@@ -31,25 +42,56 @@ public sealed partial class SocketProtocolTests
         Assert.Equal("jwt", card.SubProtocol);
         await SendTextRawAsync(card, """[1,"Simms","","",{"agentId":"1","accessToken":"sg_fake","reconnect":false}]""");
         Assert.Equal("""[1,true]""", (await ReceiveTextAsync(card)).ToJsonString());
+        // LS:651-706: the loading screen goes on to the lobby on cmd 100 without lr — nothing of the client asks for it.
+        Assert.Equal(GenerationBUserInfo, (await ReceiveTextAsync(card)).ToJsonString());
+        Assert.Equal(GenerationBNews, (await ReceiveTextAsync(card)).ToJsonString());
 
         // WHB:481-499: type and zone as text, n at index 3; the pong's n at index 2.
         await SendTextRawAsync(card, """["7","Simms","1",12]""");
         Assert.Equal("""[6,0,12]""", (await ReceiveTextAsync(card)).ToJsonString());
 
-        // Zone requests no game of this wire serves yet, their type a number (the slots', SlotRequestHandle.ts:21) and as text (Tài
-        // Xỉu's and Trên Dưới's): each read, then dropped — not closed as a malformed frame — and the LogOut after them, through the
-        // same work loop, answers first.
-        await SendTextRawAsync(card, """[6,"Simms","channelPlugin",{"cmd":310}]""");
-        await SendTextRawAsync(card, """["6","Simms","channelPlugin",{"cmd":310}]""");
+        // Zone requests no game of this wire serves yet — the table list among them, the lobby's own but answered in Sunwin's words —,
+        // their type a number (the slots', SlotRequestHandle.ts:21) and as text (Tài Xỉu's and Trên Dưới's): each read, then dropped —
+        // not closed as a malformed frame — and the LogOut after them, through the same work loop, answers first.
+        await SendTextRawAsync(card, """[6,"Simms","channelPlugin",{"cmd":300,"gid":1,"aid":1}]""");
+        await SendTextRawAsync(card, """["6","Simms","channelPlugin",{"cmd":307,"gid":1,"aid":1,"b":100}]""");
         await SendTextRawAsync(card, """[2,"Simms"]""");
         Assert.Equal("""[2,true,0]""", (await ReceiveTextAsync(card)).ToJsonString());
 
-        // The minigame socket the same way, its zone "MiniGame" (WCH:252-270); its type as a number is read as well.
+        // The minigame socket the same way, its zone "MiniGame" (WCH:252-270), told nothing after [1,true]; its type as a number is read
+        // as well.
         using var mini = await host.ConnectJwtAsync(MiniPath, "ws_fake");
         await SendTextRawAsync(mini, """[1,"MiniGame","","",{"agentId":"1","accessToken":"sg_fake","reconnect":true}]""");
         Assert.Equal("""[1,true]""", (await ReceiveTextAsync(mini)).ToJsonString());
         await SendTextRawAsync(mini, """[7,"Simms","1",3]""");
         Assert.Equal("""[6,0,3]""", (await ReceiveTextAsync(mini)).ToJsonString());
+    }
+
+    [Fact]
+    public async Task A_generation_b_balance_request_is_answered_as_cmd_310_from_a_fresh_read_never_from_the_login()
+    {
+        await using var host = new FakeHost(portal: "hitclub");
+        using var card = await LogInGenerationBAsync(host);
+
+        await SendTextRawAsync(card, """[6,"Simms","channelPlugin",{"cmd":310}]""");
+        Assert.Equal("""[5,{"cmd":310,"As":{"vip":0,"gold":1000,"chip":0,"safe":0}}]""", (await ReceiveTextAsync(card)).ToJsonString());
+
+        // The ledger moved since the LogIn, and told nobody: the request reads it again (CGR:146-154, sent on every focus regained).
+        host.Ledger.Hold(new PlayerBalances(42, Gold: 2_500, GoldSeq: 2, Safe: 500, SafeSeq: 1));
+        await SendTextRawAsync(card, """["6","Simms","channelPlugin",{"cmd":310}]""");
+        Assert.Equal("""[5,{"cmd":310,"As":{"vip":0,"gold":2500,"chip":0,"safe":500}}]""", (await ReceiveTextAsync(card)).ToJsonString());
+    }
+
+    [Fact]
+    public async Task A_generation_b_login_reply_the_server_cannot_encode_closes_the_socket_with_1011()
+    {
+        await using var host = new FakeHost(portal: "hitclub");
+        using var card = await host.ConnectJwtAsync(CardPath, "ws_fake");
+
+        // Player 43's balance is beyond what the client can hold: cmd 100 cannot carry it, in JSON text as in MessagePack.
+        await SendTextRawAsync(card, """[1,"Simms","","",{"agentId":"1","accessToken":"sg_huge","reconnect":false}]""");
+
+        Assert.Equal((WebSocketCloseStatus.InternalServerError, "server error"), await ReceiveCloseAsync(card));
     }
 
     [Fact]
@@ -73,6 +115,30 @@ public sealed partial class SocketProtocolTests
     }
 
     [Theory]
+    [InlineData("sg_ended_expired", LoginEnd.Expired, 105)]
+    [InlineData("sg_ended_idle", LoginEnd.Idle, 105)]
+    [InlineData("sg_ended_signed_out", LoginEnd.SignedOut, 0)]
+    [InlineData("sg_ended_replaced", LoginEnd.Replaced, 0)]
+    [InlineData("sg_ended_replayed", LoginEnd.RefreshTokenReplayed, 0)]
+    [InlineData("sg_ended_maintenance", LoginEnd.Maintenance, 0)]
+    public async Task A_generation_b_login_past_its_time_is_refused_with_code_105_on_both_sockets_and_any_other_end_with_0(
+        string signature, LoginEnd end, int code)
+    {
+        await using var host = new FakeHost(portal: "hitclub");
+        using var card = await host.ConnectJwtAsync(CardPath, "ws_fake");
+        using var mini = await host.ConnectJwtAsync(MiniPath, "ws_fake");
+
+        await SendTextRawAsync(card, $$"""[1,"Simms","","",{"agentId":"1","accessToken":"{{signature}}","reconnect":true}]""");
+        await SendTextRawAsync(mini, $$"""[1,"MiniGame","","",{"agentId":"1","accessToken":"{{signature}}","reconnect":true}]""");
+
+        // WHB:428-430: 105 is the client's own "token expired" — the page back to its sign-in, once (BS:89-91, 145-170) —; the words
+        // stay at the last element for every code.
+        var expected = $"""[1,false,{code},null,null,"{IdentityMessages.WhyLoginEnded(end)}"]""";
+        Assert.Equal(expected, (await ReceiveTextAsync(card)).ToJsonString(Unescaped));
+        Assert.Equal(expected, (await ReceiveTextAsync(mini)).ToJsonString(Unescaped));
+    }
+
+    [Theory]
     [InlineData(LoginEnd.Replaced, 4)]
     [InlineData(LoginEnd.Locked, 2)]
     [InlineData(LoginEnd.AdminEnded, 2)]
@@ -86,6 +152,8 @@ public sealed partial class SocketProtocolTests
         using var mini = await host.ConnectJwtAsync(MiniPath, "ws_fake");
         await SendTextRawAsync(card, """[1,"Simms","","",{"agentId":"1","accessToken":"sg_fake","reconnect":false}]""");
         Assert.Equal("""[1,true]""", (await ReceiveTextAsync(card)).ToJsonString());
+        Assert.Equal(GenerationBUserInfo, (await ReceiveTextAsync(card)).ToJsonString());
+        Assert.Equal(GenerationBNews, (await ReceiveTextAsync(card)).ToJsonString());
         await SendTextRawAsync(mini, """[1,"MiniGame","","",{"agentId":"1","accessToken":"sg_fake","reconnect":false}]""");
         Assert.Equal("""[1,true]""", (await ReceiveTextAsync(mini)).ToJsonString());
 
@@ -99,19 +167,25 @@ public sealed partial class SocketProtocolTests
     }
 
     [Fact]
-    public async Task A_generation_b_host_pushes_nothing_it_does_not_speak_yet()
+    public async Task A_generation_b_lobby_is_pushed_the_ticker_as_cmd_104_and_moved_balances_as_cmd_317_and_its_minigame_socket_neither()
     {
         await using var host = new FakeHost(portal: "hitclub");
-        using var card = await host.ConnectJwtAsync(CardPath, "ws_fake");
-        await SendTextRawAsync(card, """[1,"Simms","","",{"agentId":"1","accessToken":"sg_fake","reconnect":false}]""");
-        Assert.Equal("""[1,true]""", (await ReceiveTextAsync(card)).ToJsonString());
+        using var card = await LogInGenerationBAsync(host);
+        using var mini = await host.ConnectJwtAsync(MiniPath, "ws_fake");
+        await SendTextRawAsync(mini, """[1,"MiniGame","","",{"agentId":"1","accessToken":"sg_fake","reconnect":false}]""");
+        Assert.Equal("""[1,true]""", (await ReceiveTextAsync(mini)).ToJsonString());
 
-        // cmd 104 and 317 are step 2.2's, with cmd 100: the ticker changing and the balances moving send nothing.
         await host.Bus.DeliverAsync(new LobbyTickerChanged(["Chào mừng"]));
         await host.Bus.DeliverAsync(Balances(gold: 700, goldSeq: 9, safe: 300, safeSeq: 9));
-        await SendTextRawAsync(card, """[2,"Simms"]""");
 
-        Assert.Equal("""[2,true,0]""", (await ReceiveTextAsync(card)).ToJsonString());
+        // WCH:349-353 keeps bcm; BS:287-299 and MGN:873-884 read As, the ledger's balances after the move.
+        Assert.Equal("""[5,{"cmd":104,"ur":0,"bcm":["Chào mừng"],"na":0}]""", (await ReceiveTextAsync(card)).ToJsonString(Unescaped));
+        Assert.Equal("""[5,{"cmd":317,"As":{"vip":0,"gold":700,"chip":0,"safe":300}}]""", (await ReceiveTextAsync(card)).ToJsonString());
+        // A balance request after the push shows no older balances than it did (the read says 1,000 at position 1).
+        await SendTextRawAsync(card, """[6,"Simms","channelPlugin",{"cmd":310}]""");
+        Assert.Equal("""[5,{"cmd":310,"As":{"vip":0,"gold":700,"chip":0,"safe":300}}]""", (await ReceiveTextAsync(card)).ToJsonString());
+        await SendTextRawAsync(mini, """[2,"MiniGame"]""");
+        Assert.Equal("""[2,true,0]""", (await ReceiveTextAsync(mini)).ToJsonString());
     }
 
     [Fact]
@@ -150,6 +224,17 @@ public sealed partial class SocketProtocolTests
         var refused = await Assert.ThrowsAnyAsync<Exception>(() => host.ConnectAsync(CardPath, token: "ws_fake"));
 
         Assert.Contains("401", refused.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>The card socket of player 42 logged in, its cmd 100 and 104 taken.</summary>
+    private static async Task<WebSocket> LogInGenerationBAsync(FakeHost host)
+    {
+        var card = await host.ConnectJwtAsync(CardPath, "ws_fake");
+        await SendTextRawAsync(card, """[1,"Simms","","",{"agentId":"1","accessToken":"sg_fake","reconnect":false}]""");
+        Assert.Equal("""[1,true]""", (await ReceiveTextAsync(card)).ToJsonString());
+        Assert.Equal(GenerationBUserInfo, (await ReceiveTextAsync(card)).ToJsonString());
+        Assert.Equal(GenerationBNews, (await ReceiveTextAsync(card)).ToJsonString());
+        return card;
     }
 
     private static Task SendTextRawAsync(WebSocket socket, string frame) =>

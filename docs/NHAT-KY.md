@@ -3,6 +3,62 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — Cổng đời B 2.1 + 2.2, bước B4: socket sảnh đời B — cmd 100, 104, 317, trả lời 310, mã 105 (nhánh `portal/login-lobby`)
+
+- **Việc:** host game của cổng đời B nói các khung sảnh của client đời B, theo `docs/cong/go88/HOP-DONG-DANG-NHAP.md` §4.1-§4.2 (lead
+  cổng trả lời Q1–Q3 ngày 13/12). Trước bước này client đời B kẹt ở màn tải (thiếu cmd 100).
+- **Tệp:**
+  - `Platform.GameHost/Realtime/Dialects/SimmsJsonSocketDialect.cs`: khung 100, 104, 317, 310; mã 105.
+  - `ISocketDialect`: thêm `BalancesAnswer` (trả lời cmd 310); `SunwinSocketDialect.BalancesAnswer` = `ServerFrames.RefreshMoney`, y như
+    trước.
+  - `SocketConnection.Dialect` (phương ngữ của socket); `RefreshMoneyCommand` trả lời bằng `request.Connection.Dialect.BalancesAnswer`.
+  - `ZoneCommands.ForBalances` (chỉ cmd 310) và `BalanceRequest` (khai báo 310 dùng chung, Sunwin không đổi); `SocketDialects.AddSimmsJson`
+    dùng `ForBalances` thay bảng rỗng.
+  - Test:
+    - `SocketProtocolTests.SimmsJson` (không DB): 100 + 104 sau `[1,true]`, mini chỉ `[1,true]`; 310 đọc mới (không lấy số lúc đăng
+      nhập); số dư vượt 2^53 − 1 ⇒ 1011; 105 cho hết tuổi / nhàn rỗi ở cả hai socket, mã 0 cho các lý do khác; 104 và 317 khi đẩy, mini
+      không nhận gì;
+    - `SocketGatewayTests.GenerationB` (PG): 100 so với dòng `ledger.account`; chuyển tiền thật qua outbox + bus ⇒ 317 = SQL, rồi 310 =
+      SQL; `pvr` = true khi có `identity.phone_link`; 105 cho login hết tuổi và nhàn rỗi (đồng hồ của host);
+    - `GenerationBCaptchaTests` (Architecture): quét "không đọc cấu hình / môi trường" mở rộng sang `CaptchaStore.cs` và
+      `Platform.Core/Identity/Captcha*.cs` (lead gợi ý khi duyệt B3).
+  - Tài liệu: HĐĐN §4.2 "Cổng gửi" ghi đúng điều đã làm; §3 sửa câu `chip` của Hitclub; §2.7 thêm lý do BaseScene cho HTTP 503 và điều
+    kiện `isNeedVerifyTokenFirst = false` (lead nhắc khi duyệt B3); bảng viết tắt thêm BC, MCH; THUAT-NGU thêm một dòng.
+- **Nghiệp vụ:**
+  - Sau `[1,true]` của zone `Simms`, cùng một lần gửi: cmd 100 `As {vip: 0, gold, chip: 0, safe}` (số đọc từ sổ cái lúc đăng nhập), `id`,
+    `uid` = `u` = id dạng chữ, `a: ""`, `pvr`, `bcm`; rồi cmd 104 `{ur: 0, bcm, na: 0}`. Không `lr`, không `gC`, không thông báo người chơi
+    (chúng đi cùng bàn bài; host đời B chưa có bàn).
+  - Sổ cái đổi số dư ⇒ đẩy cmd 317 `As` (số đọc sau khi ghi). Yêu cầu cmd 310 ⇒ trả cmd 310 `As`, đọc mới, không bao giờ cũ hơn số đã hiện.
+  - cmd 310 là yêu cầu zone duy nhất host đời B phục vụ; 300 / 307 / 308 / 313 / 315 bị bỏ qua tới Pha 3 (khung của chúng là của Sunwin).
+  - Từ chối đăng nhập socket: `Expired` / `Idle` ⇒ mã 105 (client gọi `onTokenExpired`, về màn đăng nhập một lần); lý do khác ⇒ mã 0 kèm
+    câu chữ, như 1.3.
+  - Sunwin: không đổi byte nào (golden 310 và 100 xanh nguyên).
+- **Cạm bẫy và cách tránh:**
+  1. `bcm` trong cmd 100 phải luôn là mảng: client gán thẳng vào danh sách chữ chạy rồi chọn dòng theo `.length` (`T602/BroadCast.ts`:94-96);
+     thiếu ô thì lỗi `TypeError` cho tới khi cmd 104 tới.
+  2. Đời B đẩy bằng 317 nhưng trả lời yêu cầu bằng 310 — khác Sunwin (một lệnh cho cả hai). Vì vậy phương ngữ có hai hàm `RefreshMoney`
+     (đẩy) và `BalancesAnswer` (trả lời).
+  3. Hitclub CÓ đọc `chip` ở `MiniGameNode` (317); chỉ `BaseScene` của nó không đọc. Tài liệu cũ ghi "Hitclub không đọc chip" — đã sửa.
+  4. Mở socket nhận handle bất kể phiên còn sống (`IsKnownHandleAsync`) ⇒ client nhận được mã 105 trong khung đăng nhập, không bị 401 lúc
+     nâng cấp.
+  5. Client có mã 104 "bảo trì" (đóng socket, không nối lại); theo Q3 bảo trì vẫn mã 0 — hỏi lead khi báo B4.
+- **Kiểm** (build `--no-incremental` cả solution, 0 lỗi, 0 cảnh báo):
+  - `SocketProtocolTests` (trọn lớp, gồm golden Sunwin) + `BalanceReaderTests` + `ZoneCommandsTests`: 322/322;
+  - PG (`dialect-pg-test`): 4 bài đời B của `SocketGatewayTests` + 3 bài Sunwin 100/310/317-qua-bus (5 lượt chạy): 9/9;
+  - `Platform.Architecture.Tests`: 93/93 (gồm `GenerationBCaptchaTests` mở rộng, `PortalNeutralityTests`); `doc_refs` OK; CR/BOM 0.
+- **Đột biến** (đỏ rồi khôi phục bằng ghi tệp mới, xanh lại trên `--no-incremental`):
+  1. phương ngữ đời B không đẩy 317 (`RefreshMoney` trả `null`) ⇒ 2 bài đỏ (đẩy ở bộ giả, chuyển tiền thật trên PG);
+  2. cmd 310 không đọc mới, trả số đã hiện từ lúc đăng nhập ⇒ bài 310 đỏ (ra 1000/0 thay vì 2500/500);
+  3. bỏ cmd 100 khỏi trả lời đăng nhập ⇒ 12 bài đỏ;
+  4. Sunwin trả 310 bằng khung đời B ⇒ 4 bài golden Sunwin đỏ (2 bộ giả, 2 PG);
+  5. không bao giờ gửi mã 105 ⇒ 4 bài đỏ (hết tuổi / nhàn rỗi, bộ giả và PG);
+  6. `pvr` luôn `false` ⇒ bài PG có số điện thoại đỏ;
+  7. bỏ `bcm` khỏi cmd 100 ⇒ 11 bài đỏ;
+  8. thêm công tắc môi trường bỏ captcha trong `CaptchaStore.ConsumeAsync` ⇒ bài Architecture đỏ (phần quét mới).
+- **Tệp chạm Sunwin** (gateway socket dùng chung): `ISocketDialect.cs`, `SunwinSocketDialect.cs` (thêm `BalancesAnswer` trả đúng khung cũ),
+  `SocketConnection.cs` (thêm thuộc tính `Dialect`), `ZoneCommands.cs` (`RefreshMoneyCommand` lấy khung qua phương ngữ; tách
+  `BalanceRequest`; thêm `ForBalances`), `SocketDialects.cs` (chỉ nhánh đời B). Golden Sunwin xanh nguyên.
+
 ## 2026-12-13 — Cổng đời B 2.1 + 2.2, bước B3: REST đời B — hồ sơ, captcha, đăng nhập, đăng ký, xác thực phiên, đăng xuất, két (nhánh `portal/login-lobby`)
 
 - **Việc:** api của cổng đời B (Hitclub, Go88) phục vụ REST của client đời B, theo hợp đồng `docs/cong/go88/HOP-DONG-DANG-NHAP.md` §2.7.

@@ -7,8 +7,8 @@ namespace Platform.Architecture.Tests;
 /// path; a test reads the answer from its own database). A switch that skips it would be off by default, so no test of the flows would
 /// ever see it; this one reads the code instead:
 /// <list type="bullet">
-/// <item>the generation-B REST reads no setting but the portal's origin, and nothing of its environment: there is nothing to turn the
-/// captcha off with;</item>
+/// <item>the generation-B REST reads no setting but the portal's origin, and nothing of its environment — nor do the captcha's
+/// store, its random and its painter, outside that folder: there is nothing to turn the captcha off with;</item>
 /// <item>login and sign-up each ask the captcha before the password sign-in or the sign-up.</item>
 /// </list>
 /// </summary>
@@ -16,22 +16,32 @@ public sealed partial class GenerationBCaptchaTests
 {
     private const string Folder = "backend/src/Platform.Api/Dialects/SimmsJson";
 
+    /// <summary>The captcha's own code outside the folder: its store (the answer, its use) and its alphabet, random and painter.</summary>
+    private const string StoreFile = "backend/src/Platform.Infrastructure/Identity/CaptchaStore.cs";
+
+    private const string CoreFolder = "backend/src/Platform.Core/Identity";
+
     [Fact]
     public void The_generation_b_rest_reads_no_setting_but_its_origin_and_nothing_of_its_environment()
     {
-        var sources = Directory.EnumerateFiles(Path.Combine(RepositoryLayout.RepositoryRoot, Folder), "*.cs")
+        var root = RepositoryLayout.RepositoryRoot;
+        var sources = Directory.EnumerateFiles(Path.Combine(root, Folder), "*.cs")
+            .Append(Path.Combine(root, StoreFile))
+            .Concat(Directory.EnumerateFiles(Path.Combine(root, CoreFolder), "Captcha*.cs"))
             .Select(file => (Path: RepositoryLayout.Relative(file), Code: File.ReadAllText(file)))
             .ToList();
 
-        // It saw the code: the REST and the one setting it reads.
+        // It saw the code: the REST and the one setting it reads, the store, the painter.
         Assert.Contains(sources, source => source.Path.EndsWith("/SimmsJsonRest.cs", StringComparison.Ordinal));
+        Assert.Contains(sources, source => source.Path == StoreFile);
+        Assert.Contains(sources, source => source.Path == CoreFolder + "/CaptchaPainter.cs");
         var settings = sources.SelectMany(source => SettingRead().Matches(source.Code).Select(read => $"{source.Path}: {read.Value}")).ToList();
         Assert.Equal(["backend/src/Platform.Api/Dialects/SimmsJson/SimmsJsonRest.cs: Configuration[PublicOrigin.ConfigurationKey]"], settings);
 
         var other = sources
             .SelectMany(source => OtherSource().Matches(source.Code).Select(found => $"{source.Path}: {found.Value}"))
             .ToList();
-        Assert.True(other.Count == 0, "The generation-B REST reads a setting or its environment:\n" + string.Join('\n', other));
+        Assert.True(other.Count == 0, "The generation-B REST or its captcha reads a setting or its environment:\n" + string.Join('\n', other));
     }
 
     [Theory]

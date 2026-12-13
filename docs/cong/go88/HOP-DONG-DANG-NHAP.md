@@ -32,6 +32,7 @@ Viết tắt (dưới `assets/scripts/`):
 | PDN | `T619/PopupDangNhap.ts` | MGN | `T589/MiniGameNode.ts` |
 | PD | `T636/PaymentDefine.ts` | LYS | `T626/LoyaltyService.ts` |
 | LCA | `T256/loadConfigAsync.js` | GD | `T063/GameDefine.ts` |
+| BC | `T602/BroadCast.ts` | MCH | `T642/MessageCardGameHandler.ts` |
 
 Cờ `isLoginWebcc` / `isLoginWebccNoWallet` (chế độ nhúng cho đối tác) chỉ được khai `false` (GCM:310-311) và không chỗ nào gán `true`
 [AGENT] ⇒ mọi nhánh "webcc" là mã chết, tài liệu bỏ qua.
@@ -466,9 +467,12 @@ vá (`H:\clients\go88-m1`) cùng mã. PDK = `T619/PopupDangKy.ts`. Quyết đị
   nút khi HTTP 200–399 ([H] PDN:492-493, PDK:159). `code` trong thân: 200 thành công; 400 kèm `auth: 1` thiếu captcha; 203 captcha sai;
   1 lỗi nghiệp vụ (câu chữ trong `message`); 401 phiên hết; 403 `Origin` lạ; 429 vượt giới hạn.
 - Ngoại lệ duy nhất: xác thực phiên mà server không trả lời được (DB lỗi, vượt giới hạn) ⇒ **HTTP 503**, thân `{status: "FAIL", code,
-  message}`. Lý do: khi socket card kết nối, client đăng xuất nếu thân không có `data` hoặc `data` rỗng, nhưng KHÔNG làm gì nếu HTTP lỗi
-  ([H] `T643/WSCardGameHandle.ts`:156-181, `onVerifyTokenError` rỗng). Trả HTTP 200 thì một lúc trục trặc sẽ đăng xuất oan. Lúc mở trang,
-  hai trường hợp như nhau: về màn đăng nhập ([H] LS:476-483).
+  message}`. Lý do: ở hai chỗ client đăng xuất nếu thân không có `data` hoặc `data` rỗng, nhưng KHÔNG làm gì nếu HTTP lỗi — khi socket card
+  kết nối ([H] `T643/WSCardGameHandle.ts`:156-181) và mỗi lần trang lấy lại focus khi chưa có lệnh đăng xuất ([H] `T070/BaseScene.ts`:229-231
+  gọi `verifyToken`, :108-142: `data` thiếu ⇒ `onTokenExpired`, HTTP lỗi ⇒ `onVerifyTokenError`, :145 rỗng). Trả HTTP 200 thì một lúc trục
+  trặc sẽ đăng xuất oan. Lúc mở trang, hai trường hợp như nhau: về màn đăng nhập ([H] LS:476-483).
+- Điều kiện của ngoại lệ trên: profile để `server_vg.card_game.isNeedVerifyTokenFirst = false` (mục 1.5) — socket mở song song, không chờ
+  xác thực (WCH:219-241). Bật nó thì lỗi xác thực chặn việc mở socket và mã 503 phải xét lại.
 - 🔴 Trả lời LỖI của `login` và `register` không bao giờ có khoá `data`: PDK coi mọi `data` là thành công (PDK:162-163) rồi đọc
   `data[0].token`.
 - Không gửi trong trả lời đăng nhập: `username_tmp` / `changed_username` (ép đổi tên), `force_up`, `otps`, `deny_game_ids`, `p`.
@@ -594,7 +598,7 @@ chủ \nĐang kết nối lại".
 | 100 USER_INFO | mục 4.2 | |
 | 104 MESSAGES_AND_NEWS | `bcm` (`na`, `ur` đọc rồi bỏ) | danh sách chữ chạy |
 | 300, 305, 307/313, 308, 311, 315 | | bàn, mời, chơi nhanh, đặt phòng |
-| 310 / 317 REFRESH_MONEY | `As.{vip, gold, chip, safe}` | số dư (BS:287-299); Hitclub không đọc `chip` |
+| 310 / 317 REFRESH_MONEY | `As.{vip, gold, chip, safe}` | số dư (BS:287-299; 317 cả ở MGN:873-884); BaseScene của Hitclub không đọc `chip`, MGN của nó có |
 
 ## 4. Sảnh sau đăng nhập
 
@@ -624,17 +628,24 @@ chủ \nĐang kết nối lại".
 
 Cả đối tượng được giữ ở `loginDict`. Sau đó LS GET `logDeviceURL?fg=<fg>` kèm `X-TOKEN` (LS:646-650 [TỰ ĐỌC]).
 
-**Cổng gửi** (bước 2.2; lead cổng trả lời Q1–Q3 ngày 13/12, `../KE-HOACH-HITCLUB-GO88.md` mục 2.2):
+**Cổng gửi** (bước 2.2, làm ở B4; lead cổng trả lời Q1–Q3 ngày 13/12, `../KE-HOACH-HITCLUB-GO88.md` mục 2.2; mã:
+`SimmsJsonSocketDialect`):
 - Sau `[1, true]` của zone `Simms`, cùng một lần: `[5, {cmd: 100, As: {vip: 0, gold, chip: 0, safe}, id, uid, u, a: "", pvr, bcm}]` rồi
-  `[5, {cmd: 104, ur: 0, bcm, na: 0}]`. Không `lr` (cổng chưa có bàn), không `gC`.
+  `[5, {cmd: 104, ur: 0, bcm, na: 0}]`. Không `lr` (cổng chưa có bàn), không `gC`, không thông báo người chơi (chúng đi cùng bàn bài —
+  host đời B chưa có bàn). `bcm` luôn là mảng, kể cả rỗng: chữ chạy chọn dòng theo `.length` (BC:94-96). Socket mini: chỉ `[1, true]`.
   - `vip`, `chip` = 0: cả hai client chỉ ghi, không chỗ nào đọc; cấp VIP ở sảnh lấy từ mục 4.3.
   - `id` = id người chơi (số); `uid` = `u` = id dạng chữ, như Sunwin (khung chat, bàn của Pha 3 phải dùng đúng giá trị này); `pvr` = có số
     điện thoại đã xác minh; `a` = `""`.
   - `gold` / `safe` = số dư sổ cái đọc lúc đăng nhập.
+- 104 đẩy lại mỗi khi chữ chạy đổi, và thêm một lần sau đăng nhập nếu có thư chưa đọc hay tin mới; `ur` / `na` mang đúng số như Sunwin
+  (client đọc rồi bỏ, mục 4.6).
 - 317 REFRESH_MONEY_SYN `[5, {cmd: 317, As}]`: đẩy khi sổ cái đổi số dư, mang số đọc sau khi ghi.
-- 310: trả lời yêu cầu `[6, "Simms", "channelPlugin", {cmd: 310}]` bằng `[5, {cmd: 310, As}]`, số dư đọc mới trong lệnh.
-- Từ chối đăng nhập socket: mã 105 cho login hết tuổi hoặc nhàn rỗi quá hạn (client gọi `onTokenExpired`); mọi lý do khác mã 0 kèm câu
-  chữ (mục 3).
+- 310: trả lời yêu cầu `[6, "Simms", "channelPlugin", {cmd: 310}]` bằng `[5, {cmd: 310, As}]`, số dư đọc mới trong lệnh (không bao giờ cũ
+  hơn số đã hiện). Đây là yêu cầu zone duy nhất host đời B phục vụ: 300 / 307 / 308 / 313 / 315 bị bỏ qua tới Pha 3 (khung trả lời của
+  chúng là của Sunwin).
+- Từ chối đăng nhập socket: mã 105 cho login hết tuổi hoặc nhàn rỗi quá hạn, ở cả hai socket (client gọi `onTokenExpired`, đặt cho mọi
+  socket ở BS:89-91; cờ `isCallExpireCallback` cho nó chạy một lần); mọi lý do khác mã 0 kèm câu chữ (mục 3). Mã 104 của client (bảo trì,
+  đóng socket không nối lại) chưa dùng: bảo trì cũng mã 0 theo Q3.
 
 ### 4.3 VIP [AGENT]
 

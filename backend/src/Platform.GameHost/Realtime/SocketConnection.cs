@@ -61,6 +61,9 @@ internal sealed class SocketConnection(WebSocket socket, TimeProvider time, ILog
 
     public static readonly TimeSpan FrameInterval = TimeSpan.FromMilliseconds(100);
 
+    /// <summary>The wire this socket speaks: a request's answer is in its words (the lobby's balances, <see cref="RefreshMoneyCommand"/>).</summary>
+    public ISocketDialect Dialect => dialect;
+
     /// <summary>Replies waiting for a slow client. Full means it stopped reading: it is disconnected, nothing else waits.</summary>
     internal const int SendQueueCapacity = 256;
 
