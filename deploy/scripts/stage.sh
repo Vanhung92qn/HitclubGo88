@@ -304,6 +304,9 @@ if [ "$reuse" -eq 0 ]; then
     {
       echo "POSTGRES_PASSWORD=$(openssl rand -hex 32)"
       echo "PLATFORM_APP_PASSWORD=$(openssl rand -hex 32)"
+      # compose.yml requires both (${…:?}) for the admin and the migrator: without them Compose refuses the whole file.
+      echo "PLATFORM_BACKOFFICE_PASSWORD=$(openssl rand -hex 32)"
+      echo "ADMIN_TOTP_KEY=$(openssl rand -hex 32)"
       echo "STAGING_DIR=$STAGING_DIR"
       echo "STAGING_UID=$(id -u)"
       echo "STAGING_GID=$(id -g)"
