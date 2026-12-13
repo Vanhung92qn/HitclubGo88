@@ -130,7 +130,7 @@ Các chỗ dưới đây là mã chết, hoặc chỉ chạy khi profile có kho
 ### Chờ gói (không chặn mốc 1)
 
 - **Vá 11 — bỏ `fb2` ở nút đăng nhập và hai bộ HTTP** (lead cổng duyệt 13/12). Sửa lỗi của vá 3 (mục "Lỗi của vá 3").
-  Commit `93862f27b` trên `portal/go88-m1`, sau commit giao `41bdc9a86` (theo lead). Thử bằng Preview khi editor rảnh, vào lần build gộp kế.
+  Commit `93862f27b` trên `portal/go88-m1`, sau commit giao `41bdc9a86` (theo lead). Preview đạt 13/12 (dòng "Kiểm bằng Preview" dưới); vào lần build gộp kế.
   Cùng vá với Hitclub `d647d3f42` (`../hitclub/VA-CLIENT.md`, vá 11). Tĩnh, đã làm: biên dịch TS 4 tệp 0 lỗi; không CR, không BOM;
   `fb2.getXMLHttpRequest` còn 0 lần; mọi chỗ dùng `fb2` còn lại đều có kiểm `typeof fb2` (trực tiếp, hoặc qua `_vlogShouldLog` ở `T020/WebSocketConnecter.ts:16-18`).
   - `T619/PopupDangNhap.ts:482`, `T606/GameHTTPManager.ts:178`, `T713/TaGameHTTPManager.ts:186`: `fb2.getXMLHttpRequest()` →
@@ -141,6 +141,8 @@ Các chỗ dưới đây là mã chết, hoặc chỉ chạy khi profile có kho
   - Kiểm bằng Preview: bấm OK ⇒ đúng một `POST /api/user/login` cùng host, có `Content-Type: application/json`, quá hạn 5000 ms;
     không `ReferenceError`; nút OK bật lại. Gọi thử `sendPostHttpRequestUseFb` (đường của `LoyaltyService:92` và `RutNganH:281`).
     Preview không nạp vỏ, nên phải đặt `window.dkm = ""` trước khi tải để thay `lib/boot.js:6`.
+  - Kết quả Preview 13/12 (editor 2.4.15, proxy cùng host): đúng một `POST /api/user/login`, `Content-Type: application/json`,
+    quá hạn 5000 ms, server giả trả 404. `fb2` là `undefined` mà không ném gì; nút OK bật lại sau 8 s; 0 lỗi, 0 promise bị từ chối.
 - **Vá 12 — nhãn Q-K-A ở Liêng** (lead cổng giao 13/12; không build riêng vì vá này). Commit `77e88730c` trên `portal/go88-m1`.
   - Lỗi: ở Liêng client giữ A = 1 (`T604/GameCardSprite.ts:131-141`). Khối chấm của `flipAllCard`
     (`subgames/lieng/scripts/T585/LiengController.ts:737-768`) vì vậy nhận A-2-3 là Liêng nhưng chấm Q-K-A là "1 điểm". Server
@@ -155,7 +157,45 @@ Các chỗ dưới đây là mã chết, hoặc chỉ chạy khi profile có kho
     - Sau vá: 0 bộ khác. Nhãn "1" giảm từ 2.144 xuống 2.080 bộ, Liêng tăng từ 704 lên 768 bộ.
     - Đột biến trên bản chép (`13` thành `14` ở nhánh mới): lại 64 bộ, máy đỏ với `--expect 0`.
     - Biên dịch TS 0 lỗi; không CR, không BOM.
-  - Cùng vá với Hitclub (`../hitclub/VA-CLIENT.md`, vá 12). Thử bằng Preview khi editor rảnh, vào lần build gộp kế.
+  - Cùng vá với Hitclub (`../hitclub/VA-CLIENT.md`, vá 12). Preview không chơi được ván Liêng (cần server game), nên phép kiểm là
+    máy đo ở trên. Vào lần build gộp kế.
+- **Vá 13 — nút luật chơi ra popup lỗi của client, không ném `TypeError`** (lead cổng duyệt 13/12: chỉ đổi đường lỗi).
+  Commit `bc61cb259` và `82443d1c3` trên `portal/go88-m1`.
+  - Lỗi:
+    - `popupFAQRemoteConfig` mặc định là `null` (`T606/GameConfigManager.ts:374`). Nó chỉ được gán khi profile có khoá này (`:1254-1255`).
+    - Profile không có khoá ⇒ bấm nút luật chơi ném `TypeError` ("reading 'XOCDIA'", "reading 'LIENG'"), không hiện popup nào.
+    - Có khoá rỗng `{}` thì Xóc Đĩa 9 vẫn ném `TypeError` ("setting 'parent'"). Build không có prefab luật Xóc Đĩa, nên `loadRes`
+      trả `undefined`, mà mã chỉ kiểm `null`.
+    - Đo trên bản build Hitclub `d647d3f42` trước vá (cùng mã).
+  - Ba chỗ lead duyệt:
+    - `T641/CommonPrefabsManager.ts:671-675` (`showPopupHelpImage`) và `:1978-1980` (`showPopupFAQRemote`): đọc
+      `(popupFAQRemoteConfig || {})[id]`.
+    - `:814`, callback `loadRes` của prefab luật: `!o` thay `null === o`. Thiếu prefab thì hiện popup có sẵn của client
+      "Không thể kết nối đến máy chủ. Xin Thử lại!".
+  - Hai chỗ làn thêm khi quét, cùng hình dạng (báo lead):
+    - `T067/C5GameAdapter.ts:551-553` (`showGuide`, luật các game C5): cùng phép đọc có guard.
+    - `T616/PopupFAQRemote.ts:102-111` (`show`): game không có mục thì hiện ngay khung "tải lỗi" của chính popup.
+    - Vì sao cần chỗ thứ hai: `createButtonClickable` và `setPageUI` đọc `this.config` trước phép kiểm có sẵn, và nút luật của
+      Long Tu mở popup này thẳng, không qua `CommonPrefabsManager`.
+    - Commit `82443d1c3` là phần trả sớm ở `show`. Guard ở `:105` một mình không đủ: Preview vẫn ném `TypeError`
+      ("reading 'openLinksAction'") rồi trang tự tải lại.
+  - Không vá, vì khác hình dạng:
+    - `T085/LiveStreamViewController.ts:358, :375` đọc `popupFAQRemoteConfig.url`, chỉ khi `configLive` có ảnh nền riêng.
+    - Profile tạm của lead có `"popupFAQRemoteConfig": {}` (`c168b0b9` trên `portal/hitgo-stack`). Khi đó hai dòng này chỉ ra URL
+      hỏng, không ném.
+    - `PopupFAQRemote.ts:152` chỉ chạy khi đã có `this.config`.
+  - Kiểm bằng Preview 13/12 (editor 2.4.15, proxy cùng host, `window.dkm = ""`), hai lượt: profile không có khoá, và profile có
+    `"popupFAQRemoteConfig": {}`. Hai lượt ra giống nhau:
+    - `showPopupHelpImage(9)` (Xóc Đĩa 9): popup "Không thể kết nối đến máy chủ. Xin Thử lại!".
+    - `showPopupHelpImage(5)` (Liêng): `PopupHelpLieng`, vì prefab này có trong build.
+    - `showPopupFAQRemote('xocDia', 1)` (Xóc Đĩa MD5): popup "Không thể kết nối…".
+    - `C5GameAdapter.getInstance().showGuide(Roulette)`: popup "Không thể kết nối…".
+    - Long Tu (`loadRes('PopupFAQ/PopupFAQRemote')`, `setGameID('longtu', 0)`, `show()`): khung tải lỗi của popup, chữ
+      "Đã có lỗi xảy ra, xin vui lòng thử lại sau!".
+    - 0 lần ném, 0 lỗi mới, trang không tải lại.
+  - Tĩnh: biên dịch TS 3 tệp 0 lỗi; không CR, không BOM; còn 0 chỗ đọc `popupFAQRemoteConfig[` không guard.
+  - Vá không đổi nội dung luật. Xóc Đĩa nên hiện luật gì là câu hỏi A17 cho chủ.
+  - Cùng vá với Hitclub (`../hitclub/VA-CLIENT.md`, vá 13). Vào lần build gộp kế.
 - **2 meta thư mục còn lại**: `assets/c6-resources/c6-aztec.meta` và `assets/c6-resources.meta`.
   - Trên máy làn, `c6-resources/c6-aztec/` còn là thư mục rỗng nên editor không dời hai meta này.
   - Checkout mới không có thư mục rỗng ⇒ editor sẽ dời chúng ở hai lần mở kế, và cây lại bẩn.

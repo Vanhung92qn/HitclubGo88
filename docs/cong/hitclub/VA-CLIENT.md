@@ -130,7 +130,22 @@ Các mục "Ghi nhận, không sửa" của Go88 áp cho Hitclub: cùng mã, s�
     ở Go88. Khác vá Go88 đúng một dòng: đường dẫn VA trong comment.
   - Trước vá (`d647d3f42`): `node tools/lieng-diff/go88-labels.mjs --assets H:/clients/hitclub/assets` cho 64 bộ khác, cả 64 là A-Q-K.
   - Sau vá, cùng lệnh với `--expect 0`: 0 bộ khác; số nhãn từng loại bằng đúng Go88 sau vá. Đột biến trên bản chép (`13` thành `14`): 64 bộ,
-    máy đỏ. Biên dịch TS 0 lỗi; không CR, không BOM. Thử bằng Preview khi editor rảnh, vào lần build gộp kế.
+    máy đỏ. Biên dịch TS 0 lỗi; không CR, không BOM. Preview không chơi được ván Liêng (cần server game), nên phép kiểm là máy đo.
+    Vào lần build gộp kế.
+- **Vá 13 — nút luật chơi ra popup lỗi của client, không ném `TypeError`**: như vá 13 trong mục "Chờ gói" của
+  [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md) (lead cổng duyệt 13/12: chỉ đổi đường lỗi). Lỗi được đo trên chính bản build
+  Hitclub `d647d3f42`.
+  - Commit `741897958` và `d06b17a97` trên `portal/hitclub-m1`, sau commit giao `d647d3f42`. Khác vá Go88 đúng một chỗ: đường dẫn VA
+    trong comment.
+  - Dòng ở Hitclub:
+    - `T642/CommonPrefabsManager.ts:691-695` (`showPopupHelpImage`), `:834` (callback `loadRes`), `:2126-2128` (`showPopupFAQRemote`).
+    - `T067/C5GameAdapter.ts:551-553` (`showGuide`) và `T616/PopupFAQRemote.ts:102-111` (`show`) cùng dòng với Go88.
+    - Mặc định `null` ở `T606/GameConfigManager.ts:311`; gán từ profile ở `:1278-1279`.
+  - Không vá: `T085/LiveStreamViewController.ts:358, :375`, như Go88.
+  - Preview 13/12, hai lượt (profile không có khoá, và profile có `"popupFAQRemoteConfig": {}`) ra đúng như Go88: Xóc Đĩa 9,
+    Xóc Đĩa MD5 và C5 Roulette ra popup "Không thể kết nối đến máy chủ. Xin Thử lại!"; Liêng ra `PopupHelpLieng`; Long Tu ra khung tải
+    lỗi "Đã có lỗi xảy ra, xin vui lòng thử lại sau!". 0 lần ném, 0 lỗi mới; mọi yêu cầu cùng host.
+  - Tĩnh: biên dịch TS 3 tệp 0 lỗi; không CR, không BOM; còn 0 chỗ đọc `popupFAQRemoteConfig[` không guard. Vào lần build gộp kế.
 
 ### Còn lại cho Pha 3 — host bên thứ ba trong mã game
 
