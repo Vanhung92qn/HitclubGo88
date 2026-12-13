@@ -52,11 +52,21 @@ public sealed class TayDuGatewayTests(PostgresFixture fixture)
             Assert.Equal(2_500_000, pools["9956_5_MINOR"]!.GetValue<long>());
             Assert.Null(join[userId]);
 
-            // A paid spin of "50" that pays nothing: thirty stopped cells, three rows shown.
+            // A paid spin of "50" that pays nothing: thirty stopped cells, and the bottom rows of each reel shown. The order of nothing
+            // opens nothing, but a Kim Đan may still open a row that pays nothing: one blank draw in about 37 shows four rows, not three
+            // (TayDuSpin.DrawBlank, 545 of 20,000 draws on 2026-12-13). So the rows are read from the frame, never assumed.
             await host.OrderAsync(player.PlayerId, TayDuOrders.Nothing);
             var spin = await StepAsync(first, token, "ng", new JsonObject { ["bId"] = "50" });
             Assert.Equal((1, 1, Service, "50", "T"), (spin["v"]!.GetValue<int>(), spin["s"]!.GetValue<int>(), spin["sId"]!.GetValue<string>(), spin["bId"]!.GetValue<string>(), spin["isF"]!.GetValue<string>()));
-            Assert.Equal((30, 15), (spin["mx0"]!.AsArray().Count, spin["mx"]!.AsArray().Count));
+            var stopped = spin["mx0"]!.AsArray().Select(cell => cell!.GetValue<string>()).ToList();
+            var shown = spin["mx"]!.AsArray().Select(cell => cell!.GetValue<string>()).ToList();
+            var rows = shown.Count / TayDuSpin.Reels;
+            Assert.Equal(TayDuSpin.Reels * TayDuSpin.AllRows, stopped.Count);
+            Assert.InRange(rows, TayDuSpin.LeastRows, TayDuSpin.AllRows - 1);
+            var bottomRows = Enumerable.Range(0, TayDuSpin.Reels)
+                .SelectMany(reel => stopped.Skip((reel * TayDuSpin.AllRows) + TayDuSpin.AllRows - rows).Take(rows))
+                .ToList();
+            Assert.Equal(bottomRows, shown);
             Assert.Null(spin["pl"]);
             spinId = spin["id"]!.GetValue<string>();
 
