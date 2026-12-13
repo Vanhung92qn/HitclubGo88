@@ -3,6 +3,22 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-13 — So luật nhóm A: chủ trả lời A3, A4, A6–A14 và câu thêm A24 (nhánh `portal/rules-a`)
+
+- **Việc:** chủ trả lời trực tiếp agent làn (hộp chọn). Ghi vào `docs/cong/SO-LUAT-NHOM-A.md`: chuyển các câu sang bảng "Đã trả lời" ở
+  §8, kèm ngày và đúng chữ chủ chọn; sửa kết luận ở §1, §3.2, §7, §9, §12, §13, §14, §16. Chỉ đổi tài liệu, chưa đổi mã.
+- **Trả lời:**
+  - Tài Xỉu MD5 101: A3 "Chặn hai cửa" (cổng cược của họ, `BetRefusal.OtherSide`; luật thuần MD5 không đổi); A4 "không hũ".
+  - Sâm 2: A6 "10 thay lá đó"; A7 "10 lá thay 4 lá"; A8 "Như Đếm Lá" (giá chặt = giá thối, "A không hoàn", không `rfu`); A9 "Như
+    Sunwin S7"; A10 "Không, như Tiến Lên". Bảng luật bước 2 ở §12.5 mới.
+  - A24 (câu thêm): A6/A7 áp vào cóng có hai nghĩa, vì mức 15 của cóng không phải số lá. Chủ chọn "15 + 10 + 10 = 35": mỗi heo, mỗi
+    tứ quý cộng 10 vào 15.
+  - Mậu Binh 4: A11 "Theo ảnh"; A12 "Nhân đôi kể cả thưởng".
+  - Liêng 5: A13 "Ba vòng trọn".
+  - Xì Tố 7: A14 (a) "Không giới hạn", (b) "Từ lá thứ ba, ba vòng". Câu hỏi nêu bộ 32 lá như Sunwin, chủ không chọn khác.
+- **Còn mở ở §8:** A5, A15–A23.
+- **Tiếp:** plan mã Sâm bước 2 (`PairStraights`) gửi lead cổng duyệt; rồi Mậu Binh, Liêng, Xì Tố (mỗi game một bản mới, hai bước).
+
 ## 2026-12-13 — Bộ test GameHost đáng tin: host test dừng trong vài giây, các bài đỏ chập chờn (nhánh `lane/gamehost-test-infra`)
 
 - **Việc:** lead giao: sửa gốc, không thử lại, không `[Skip]`, không nới thời hạn để che đua. Chỉ sửa mã test và fixture; không
