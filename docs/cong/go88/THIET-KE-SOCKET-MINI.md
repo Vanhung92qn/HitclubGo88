@@ -86,10 +86,15 @@ bất kỳ, A2 duyệt bảng trọng số, cấp mã chuẩn mới cho Kim Cư�
 
 - Client đời B không hỏi số dư. Nó chỉ hiện khung `317` cuối cùng mà server đẩy trên socket card (`HOP-DONG-MINI-SLOT.md` §6,
   `HOP-DONG-TAI-XIU.md` §5).
-- "Giao dịch nào thì đẩy số dư" là thuộc tính do phương ngữ khai:
+- "Giao dịch nào thì đẩy số dư" là thuộc tính theo dây của cổng (`BalancePushPolicy`, chọn ở tầng cổng từ `WireDialects`):
   - đời B đẩy cả lượt slot;
   - Sunwin vẫn bỏ lượt slot (`LedgerBalancePublisher`), có test giữ điều này.
-- Đẩy sau COMMIT, qua outbox. Đường lỗi cũng đẩy số dư đọc lại (quy tắc 12, 19).
+- Đẩy sau COMMIT, qua outbox: lượt mà lệnh không biết kết quả nhưng đã ghi vẫn được đẩy.
+- Lượt bị từ chối không ghi gì nên không đẩy gì. Client tự lành bằng cách phát lại khung `317` cuối khi máy dừng
+  (`HOP-DONG-MINI-SLOT.md` §4, §6). Bên nhận chỉ hiện số dư có `entry_seq` mới hơn, nên đọc lại rồi phát cũng không tới client (lead,
+  14/12).
+- Đăng nhập socket card đời B kết thúc bằng một `317` mang đúng số dư của `100` (cùng một lần đọc). Client chỉ lưu `317` để phát lại,
+  nên không có nó thì lượt bị từ chối đầu tiên không tự lành được (lead duyệt 14/12; `HOP-DONG-DANG-NHAP.md` §4).
 
 ### 3.3 Tài Xỉu
 
@@ -153,7 +158,7 @@ Mỗi bước: việc → hiện vật kiểm được + phép đột biến ch�
 2. **Khung slot đời B**: `sid`; lỗi đi bằng 1302. **Xong 2026-12-14** (cùng bước 1 phần B).
    - Hiện vật: e2e JSON trên socket thật cho Mini Poker và Kim Cương; `sid` khớp dòng trong database.
    - Đột biến: bỏ `sid` ⇒ đỏ.
-3. **Số dư `317`.**
+3. **Số dư `317`.** **Xong 2026-12-14** (C2; chi tiết ở `../../NHAT-KY.md`).
    - Hiện vật: test trên PostgreSQL thật. Sau một lượt quay, `317` tới socket card với `gold` bằng số dư trong database. Host Sunwin
      không đẩy lượt slot.
    - Đột biến: đẩy trước COMMIT ⇒ đỏ; host Sunwin đẩy lượt slot ⇒ đỏ.

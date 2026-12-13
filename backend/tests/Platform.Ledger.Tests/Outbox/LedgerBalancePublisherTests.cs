@@ -19,6 +19,9 @@ namespace Platform.Ledger.Tests.Outbox;
 /// </summary>
 public sealed class LedgerBalancePublisherTests(PostgresFixture fixture)
 {
+    /// <summary>Sunwin's: a mini slot's spin is not told (<see cref="BalancePushPolicy"/>).</summary>
+    private static readonly BalancePushPolicy SpinsUntold = new(PushesSlotSpins: false);
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -28,7 +31,7 @@ public sealed class LedgerBalancePublisherTests(PostgresFixture fixture)
         var (alice, bob) = await TwoPlayersAsync(db);
         var transfer = await db.Ledger.PostAsync(Transfer("transfer:balances:alice-bob", alice, bob, 400), Ct);
         var bus = new RecordingBus();
-        var publisher = new LedgerBalancePublisher(db.Ledger, bus, NullLogger<LedgerBalancePublisher>.Instance);
+        var publisher = new LedgerBalancePublisher(db.Ledger, bus, SpinsUntold, NullLogger<LedgerBalancePublisher>.Instance);
 
         // Anyone holding the runtime role can write a message: amounts in it are claims, only the transaction id is read.
         await publisher.HandleAsync(Message(1, $$"""{"transactionId":{{transfer.TransactionId}},"entries":[{"accountId":1,"amount":999999,"balanceAfter":999999}]}"""), Ct);
@@ -38,9 +41,15 @@ public sealed class LedgerBalancePublisherTests(PostgresFixture fixture)
             bus.Published.Cast<PlayerBalancesChanged>().Select(e => e.Balances));
     }
 
-    /// <summary>The label must not tell a spin's result while the reels turn: the client asks when the machine stops.</summary>
-    [Fact]
-    public async Task A_spin_publishes_nothing_though_it_touched_its_player()
+    /// <summary>
+    /// Sunwin's label must not tell a spin's result while the reels turn: its client asks when the machine stops. The generation-B
+    /// clients' label is locked until the stop and shows the last pushed balance then: the spin is told like any transaction, its
+    /// balances read from the ledger after its COMMIT (docs/cong/go88/HOP-DONG-MINI-SLOT.md §6).
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_spin_publishes_its_players_balances_only_where_the_portal_tells_spins(bool pushesSlotSpins)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await Slots.SlotWorld.CreateAsync(db, Ct);
@@ -49,11 +58,19 @@ public sealed class LedgerBalancePublisherTests(PostgresFixture fixture)
         var payload = await db.ScalarAsync<string>(
             $"SELECT m.payload::text FROM outbox.message AS m WHERE (m.payload -> 'reference' ->> 'kind')::smallint = {LedgerReferenceKind.SlotSpin} AND (m.payload -> 'reference' ->> 'id')::bigint = {taken.SpinId}");
         var bus = new RecordingBus();
-        var publisher = new LedgerBalancePublisher(db.Ledger, bus, NullLogger<LedgerBalancePublisher>.Instance);
+        var publisher = new LedgerBalancePublisher(db.Ledger, bus, new BalancePushPolicy(pushesSlotSpins), NullLogger<LedgerBalancePublisher>.Instance);
 
         await publisher.HandleAsync(Message(1, payload), Ct);
 
-        Assert.Empty(bus.Published);
+        if (!pushesSlotSpins)
+        {
+            Assert.Empty(bus.Published);
+            return;
+        }
+
+        var told = Assert.Single(bus.Published.Cast<PlayerBalancesChanged>()).Balances;
+        Assert.Equal(player.Id, told.PlayerId);
+        Assert.Equal(await db.ScalarAsync<long>($"SELECT balance FROM ledger.account WHERE id = {player.Main.Value}"), told.Gold);
     }
 
     [Fact]
@@ -67,7 +84,7 @@ public sealed class LedgerBalancePublisherTests(PostgresFixture fixture)
             Ct);
         var bus = new RecordingBus();
 
-        await new LedgerBalancePublisher(db.Ledger, bus, NullLogger<LedgerBalancePublisher>.Instance)
+        await new LedgerBalancePublisher(db.Ledger, bus, SpinsUntold, NullLogger<LedgerBalancePublisher>.Instance)
             .HandleAsync(Message(1, $$"""{"transactionId":{{issue.TransactionId}}}"""), Ct);
 
         Assert.Empty(bus.Published);
@@ -86,7 +103,7 @@ public sealed class LedgerBalancePublisherTests(PostgresFixture fixture)
         var bus = new RecordingBus();
         var log = new RecordingLogger<LedgerBalancePublisher>();
 
-        await new LedgerBalancePublisher(db.Ledger, bus, log).HandleAsync(Message(7, payload), Ct);
+        await new LedgerBalancePublisher(db.Ledger, bus, SpinsUntold, log).HandleAsync(Message(7, payload), Ct);
 
         Assert.Equal(0, bus.Calls);
         Assert.Contains(log.Records, r => r.Level == LogLevel.Error && r.Message.Contains("Outbox message 7 names no ledger transaction", StringComparison.Ordinal));
@@ -104,7 +121,7 @@ public sealed class LedgerBalancePublisherTests(PostgresFixture fixture)
         var options = FastOptions();
         options.RetryBaseDelay = TimeSpan.FromMilliseconds(100);
 
-        await using (await RunningRelay.StartAsync(db.App, options, new LedgerBalancePublisher(db.Ledger, bus, NullLogger<LedgerBalancePublisher>.Instance)))
+        await using (await RunningRelay.StartAsync(db.App, options, new LedgerBalancePublisher(db.Ledger, bus, SpinsUntold, NullLogger<LedgerBalancePublisher>.Instance)))
         {
             var final = await EventuallyAsync(() => ReadMessageAsync(db, messageId), row => row.Processed, "the message to be processed");
 
@@ -132,7 +149,7 @@ public sealed class LedgerBalancePublisherTests(PostgresFixture fixture)
             var subscriber = new BalanceSubscriber();
             using var subscription = receiver.Subscribe(subscriber);
             await subscriber.Listening.Task.WaitAsync(TimeSpan.FromSeconds(15), Ct);
-            await using var relay = await RunningRelay.StartAsync(db.App, FastOptions(), new LedgerBalancePublisher(db.Ledger, sender, NullLogger<LedgerBalancePublisher>.Instance));
+            await using var relay = await RunningRelay.StartAsync(db.App, FastOptions(), new LedgerBalancePublisher(db.Ledger, sender, SpinsUntold, NullLogger<LedgerBalancePublisher>.Instance));
 
             await db.Ledger.PostAsync(Transfer("transfer:balances:end-to-end", alice, bob, 250), Ct);
 

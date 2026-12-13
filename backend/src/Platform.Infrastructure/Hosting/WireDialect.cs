@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Configuration;
+using Platform.Core.Cluster;
 
 namespace Platform.Infrastructure.Hosting;
 
@@ -39,4 +40,15 @@ public static class WireDialects
 
     /// <inheritdoc cref="Of"/>
     public static WireDialect From(IConfiguration configuration) => Of(Portal.From(configuration));
+
+    /// <summary>
+    /// What a portal's balance publisher tells the lobbies, by the wire its client speaks (<see cref="BalancePushPolicy"/>): the
+    /// generation-B clients are told every spin of a mini slot (docs/cong/go88/HOP-DONG-MINI-SLOT.md §6), Sunwin's none.
+    /// </summary>
+    public static BalancePushPolicy BalancePushOf(WireDialect dialect) => dialect switch
+    {
+        WireDialect.Sunwin => new BalancePushPolicy(PushesSlotSpins: false),
+        WireDialect.SimmsJson => new BalancePushPolicy(PushesSlotSpins: true),
+        _ => throw new InvalidOperationException($"No balance push policy is set for the wire {dialect}. Refusing to start."),
+    };
 }

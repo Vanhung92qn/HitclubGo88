@@ -32,6 +32,9 @@ public sealed partial class SocketProtocolTests
 
     private const string GenerationBNews = """[5,{"cmd":104,"ur":0,"bcm":[],"na":0}]""";
 
+    /// <summary>cmd 317 after a LogIn of player 42: cmd 100's very balances (§4.2; HOP-DONG-MINI-SLOT.md §6).</summary>
+    private const string GenerationBLoginBalances = """[5,{"cmd":317,"As":{"vip":0,"gold":1000,"chip":0,"safe":0}}]""";
+
     [Fact]
     public async Task A_generation_b_socket_logs_in_by_its_access_token_pings_as_text_and_logs_out()
     {
@@ -45,6 +48,7 @@ public sealed partial class SocketProtocolTests
         // LS:651-706: the loading screen goes on to the lobby on cmd 100 without lr — nothing of the client asks for it.
         Assert.Equal(GenerationBUserInfo, (await ReceiveTextAsync(card)).ToJsonString());
         Assert.Equal(GenerationBNews, (await ReceiveTextAsync(card)).ToJsonString());
+        Assert.Equal(GenerationBLoginBalances, (await ReceiveTextAsync(card)).ToJsonString());
 
         // WHB:481-499: type and zone as text, n at index 3; the pong's n at index 2.
         await SendTextRawAsync(card, """["7","Simms","1",12]""");
@@ -114,6 +118,36 @@ public sealed partial class SocketProtocolTests
         Assert.Equal($"""[1,false,0,null,null,"{IdentityMessages.Unsupported}"]""", dual.ToJsonString(Unescaped));
     }
 
+    /// <summary>
+    /// The card socket's LogIn ends with cmd 317 of cmd 100's very balances, one reading for both: the client keeps only a 317 to replay
+    /// when a mini slot stops (WCH:364; GPM:1001-1006), and clears it on every loading screen (LoadingScene.ts:260). The minigame socket
+    /// is told none.
+    /// </summary>
+    [Fact]
+    public async Task A_generation_b_card_login_ends_with_cmd_317_of_cmd_100s_very_balances_and_the_minigame_socket_gets_none()
+    {
+        await using var host = new FakeHost(portal: "hitclub");
+        host.Ledger.Hold(new PlayerBalances(42, 12_345, 7, 678, 3));
+        using var card = await host.ConnectJwtAsync(CardPath, "ws_fake");
+        await SendTextRawAsync(card, """[1,"Simms","","",{"agentId":"1","accessToken":"sg_fake","reconnect":false}]""");
+        Assert.Equal("""[1,true]""", (await ReceiveTextAsync(card)).ToJsonString());
+
+        var userInfo = await ReceiveTextAsync(card);
+        Assert.Equal(100, userInfo[1]!["cmd"]!.GetValue<long>());
+        Assert.Equal("""{"vip":0,"gold":12345,"chip":0,"safe":678}""", userInfo[1]!["As"]!.ToJsonString());
+        Assert.Equal(GenerationBNews, (await ReceiveTextAsync(card)).ToJsonString());
+        Assert.Equal($$"""[5,{"cmd":317,"As":{{userInfo[1]!["As"]!.ToJsonString()}}}]""", (await ReceiveTextAsync(card)).ToJsonString());
+        // One reading: the ledger was asked once for the LogIn.
+        Assert.Equal(1, host.Ledger.Reads);
+
+        // The minigame socket: [1, true], then the pong of its first ping — no 317 between.
+        using var mini = await host.ConnectJwtAsync(MiniPath, "ws_fake");
+        await SendTextRawAsync(mini, """[1,"MiniGame","","",{"agentId":"1","accessToken":"sg_fake","reconnect":false}]""");
+        Assert.Equal("""[1,true]""", (await ReceiveTextAsync(mini)).ToJsonString());
+        await SendTextRawAsync(mini, """["7","MiniGame","1",1]""");
+        Assert.Equal("""[6,0,1]""", (await ReceiveTextAsync(mini)).ToJsonString());
+    }
+
     [Theory]
     [InlineData("sg_ended_expired", LoginEnd.Expired, 105)]
     [InlineData("sg_ended_idle", LoginEnd.Idle, 105)]
@@ -154,6 +188,7 @@ public sealed partial class SocketProtocolTests
         Assert.Equal("""[1,true]""", (await ReceiveTextAsync(card)).ToJsonString());
         Assert.Equal(GenerationBUserInfo, (await ReceiveTextAsync(card)).ToJsonString());
         Assert.Equal(GenerationBNews, (await ReceiveTextAsync(card)).ToJsonString());
+        Assert.Equal(GenerationBLoginBalances, (await ReceiveTextAsync(card)).ToJsonString());
         await SendTextRawAsync(mini, """[1,"MiniGame","","",{"agentId":"1","accessToken":"sg_fake","reconnect":false}]""");
         Assert.Equal("""[1,true]""", (await ReceiveTextAsync(mini)).ToJsonString());
 
@@ -181,6 +216,7 @@ public sealed partial class SocketProtocolTests
         Assert.Equal("""[1,true]""", (await ReceiveTextAsync(card)).ToJsonString());
         Assert.Equal(GenerationBUserInfo, (await ReceiveTextAsync(card)).ToJsonString());
         Assert.Equal(GenerationBNews, (await ReceiveTextAsync(card)).ToJsonString());
+        Assert.Equal(GenerationBLoginBalances, (await ReceiveTextAsync(card)).ToJsonString());
         await SendTextRawAsync(mini, """[1,"MiniGame","","",{"agentId":"1","accessToken":"sg_fake","reconnect":false}]""");
         Assert.Equal("""[1,true]""", (await ReceiveTextAsync(mini)).ToJsonString());
 
@@ -256,7 +292,7 @@ public sealed partial class SocketProtocolTests
         Assert.Contains("401", refused.Message, StringComparison.Ordinal);
     }
 
-    /// <summary>The card socket of player 42 logged in, its cmd 100 and 104 taken.</summary>
+    /// <summary>The card socket of player 42 logged in, its cmd 100, 104 and 317 taken.</summary>
     private static async Task<WebSocket> LogInGenerationBAsync(FakeHost host)
     {
         var card = await host.ConnectJwtAsync(CardPath, "ws_fake");
@@ -264,6 +300,7 @@ public sealed partial class SocketProtocolTests
         Assert.Equal("""[1,true]""", (await ReceiveTextAsync(card)).ToJsonString());
         Assert.Equal(GenerationBUserInfo, (await ReceiveTextAsync(card)).ToJsonString());
         Assert.Equal(GenerationBNews, (await ReceiveTextAsync(card)).ToJsonString());
+        Assert.Equal(GenerationBLoginBalances, (await ReceiveTextAsync(card)).ToJsonString());
         return card;
     }
 

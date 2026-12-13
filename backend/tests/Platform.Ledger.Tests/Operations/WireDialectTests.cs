@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Configuration;
+using Platform.Core.Cluster;
 using Platform.Infrastructure.Hosting;
 
 namespace Platform.Ledger.Tests.Operations;
@@ -17,6 +18,17 @@ public sealed class WireDialectTests
     public void Each_portal_speaks_its_clients_dialect(string? portal, WireDialect expected)
     {
         Assert.Equal(expected, WireDialects.From(Configuration(portal)));
+    }
+
+    /// <summary>A mini slot's spin is pushed to the generation-B lobbies only (docs/cong/go88/HOP-DONG-MINI-SLOT.md §6).</summary>
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("sunwin", false)]
+    [InlineData("hitclub", true)]
+    [InlineData("go88", true)]
+    public void Each_portals_balance_publisher_tells_spins_only_to_a_client_that_keeps_them(string? portal, bool pushesSlotSpins)
+    {
+        Assert.Equal(new BalancePushPolicy(pushesSlotSpins), WireDialects.BalancePushOf(WireDialects.From(Configuration(portal))));
     }
 
     [Fact]

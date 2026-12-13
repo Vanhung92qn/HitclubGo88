@@ -3,6 +3,55 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Pha 3 đợt 1, C2: số dư `317` sau lượt slot mini đời B, và `317` khi đăng nhập socket card đời B (nhánh `portal/mini-genb`)
+
+- **Việc** (THIET-KE-SOCKET-MINI §4 bước 3; lead duyệt điều kiện A và phương án (a) 14/12):
+  - `BalancePushPolicy(PushesSlotSpins)` (Platform.Core.Cluster) nói bộ phát số dư báo những giao dịch nào. Chính sách được chọn MỘT lần ở
+    tầng cổng theo dây của client: `WireDialects.BalancePushOf` (Sunwin: không báo lượt slot; đời B: có), đăng ký trong `AddPlatformDefaults`.
+    Dây chưa khai chính sách ⇒ từ chối khởi động.
+  - `LedgerBalancePublisher` bỏ lượt slot (loại tham chiếu 15) chỉ khi chính sách không báo lượt slot. Đẩy vẫn đi sau COMMIT qua outbox,
+    nên lượt mà lệnh không biết kết quả nhưng đã ghi vẫn tới client với số dư trong database.
+  - Lượt bị từ chối không ghi gì nên không đẩy gì. Bỏ ý "đường lỗi đọc lại rồi phát": `LobbyMember` chỉ hiện số dư có `entry_seq` mới
+    hơn, đọc lại không bao giờ tới client. Client đời B tự lành: khi máy dừng nó phát lại khung `317` cuối nó đã lưu (HOP-DONG-MINI-SLOT §6).
+  - Đăng nhập socket card đời B kết thúc bằng MỘT `317` mang đúng số dư của `100`, từ cùng một lần đọc, đi trong chuỗi trả lời LogIn
+    (không qua `LobbyMember`). Client chỉ lưu `317` để phát lại và xoá nó ở màn tải, nên thiếu khung này thì lượt bị từ chối đầu tiên
+    không tự lành được. Socket mini không nhận; Sunwin không đổi.
+- **Tệp chính:** `Platform.Core/Cluster/BalancePushPolicy.cs`, `Platform.Infrastructure/Hosting/WireDialect.cs`,
+  `Platform.Infrastructure/Hosting/PlatformHostingExtensions.cs`, `Platform.Infrastructure/Outbox/LedgerBalancePublisher.cs`,
+  `Platform.GameHost/Realtime/Dialects/SimmsJsonSocketDialect.cs`; test mới `SocketGatewayTests.SlotBalances.cs`.
+- **Nghiệp vụ:** không đổi đường tiền (không bút toán mới, không đổi giao dịch). Sunwin không đổi một byte: host Sunwin vẫn không đẩy lượt
+  slot, đăng nhập Sunwin không có `317`.
+- **Cạm bẫy / đánh đổi:**
+  - Đột biến "đẩy trước COMMIT": lệnh đẩy số dư đọc trước lượt quay thì cùng `entry_seq` với số dư đang hiện ⇒ `LobbyMember` vứt đi, không
+    quan sát được. Phép đột biến vì vậy giả số dư đã trừ cược với `entry_seq + 1` (đúng điều một đường đẩy sớm sẽ làm) để nó tới client.
+  - Ghi chú của lead nêu `T075/RollerController` cho Mini Poker; Mini Poker thật dùng `RollerControllerMini` (kế thừa `stop` của
+    `RollerController`, không ghi đè) — HOP-DONG-MINI-SLOT §6 ghi đúng chuỗi.
+  - Bài fake khẳng định đăng nhập đời B đọc số dư đúng MỘT lần (`Ledger.Reads == 1`): `100` và `317` cùng một lần đọc, không phải hai
+    lần đọc trùng số.
+- **Kiểm** (build `Platform.slnx --no-incremental` 0 cảnh báo, rồi `--no-build`, PG của làn; lượt xanh cuối trên cây sạch tại commit này):
+  - ledger 20/20: `LedgerBalancePublisherTests` (lượt slot: chính sách đời B phát MỘT số dư bằng số dư trong database, chính sách Sunwin
+    không phát) + `WireDialectTests` (null/sunwin không báo lượt slot; hitclub/go88 có);
+  - gateway 14/14, gồm 2 bài mới:
+    - đời B: lượt Mini Poker ⇒ `317` = database; lượt bị từ chối ⇒ đúng khung `[5,{"cmd":1302,"gid":199,"mgs":…}]`, database không
+      đổi, KHÔNG `317` mới (khung kế tiếp trên socket card là `317` của lần chuyển két sau đó); lượt "không rõ" đã ghi (chỉ qua kho) ⇒
+      `317` với số dư database;
+    - Sunwin: lượt quay không đẩy, khung sảnh kế tiếp là `310` của lần chuyển két;
+    - 3 bài đời B cũ đọc thêm `317` sau `104`, so với số dư database;
+  - SocketProtocolTests 280/280 (mới: `317` của đăng nhập card đời B = `gold`/`safe` của `100`, một lần đọc, socket mini không nhận);
+  - Architecture 96/96; doc_refs OK; `e2e/genb-wire.mjs` đọc thêm `317` sau 104 và so số dư với `100` (`node --check` OK).
+- **Đột biến** (mỗi phép áp riêng, build, chạy đúng bài phải đỏ, khôi phục bằng ghi tệp mới; lượt xanh sau cùng build `--no-incremental`):
+  - bộ phát bỏ lượt slot bất kể chính sách ⇒ đỏ: Theory của `LedgerBalancePublisherTests` (đời B không phát gì) + bài đẩy đời B (chờ `317`
+    sau lượt quay, hết hạn). Lần đầu phép này không build được (CS9113: tham số `policy` thành không ai đọc ⇒ test chạy DLL cũ, "xanh"
+    giả); chạy lại với bản vẫn đọc chính sách nhưng bỏ qua giá trị;
+  - chính sách Sunwin báo lượt slot ⇒ đỏ: `WireDialectTests` (sunwin) + bài Sunwin (khung sảnh kế tiếp là `310` của lượt quay — gold
+    10.000.150, safe 0 — thay vì của lần chuyển két);
+  - bỏ `317` ở đăng nhập card đời B ⇒ đỏ: bài fake mới + bài B4 trên PG (chờ `317` sau `104`, hết hạn);
+  - lệnh đẩy trước COMMIT ⇒ đỏ: bài đẩy đời B (`317` mang 9.999.900 = số dư trừ cược trước khi máy chạy, thay vì 10.000.150 sau COMMIT).
+- **Tài liệu:** THIET-KE-SOCKET-MINI §3.2 (viết lại: chính sách theo cổng, bỏ đọc lại ở đường lỗi, `317` khi đăng nhập) và §4 bước 3 (xong);
+  HOP-DONG-MINI-SLOT §4 ([SUY] → [TỰ ĐỌC 14/12]), §6 (chuỗi tự lành có `file:dòng`; phía ta từ C2), §10 câu 4 (đã làm);
+  HOP-DONG-DANG-NHAP §4.2 (chuỗi đăng nhập card có `317`, lý do: WCH:364, GPM:1001-1006, LoadingScene.ts:260);
+  THUAT-NGU: dòng mới `BalancePushPolicy` / `WireDialects.BalancePushOf` / `refreshMoneyData` / phần tử cuối của `SimmsJsonSocketDialect.LoggedIn`.
+
 ## 2026-12-14 — Cổng Hitclub + Go88: deploy lại hai cổng sau đợt Sunwin C1a + C1 + C1b (host đời B phục vụ slot mini, slot vẫn đóng; tên 2202 trong admin) (nhánh `portal/hitgo-stack`)
 
 - **Việc:** lead cổng deploy lại hai cổng MỘT lần từ main sạch `4a79a42c`, sau khi lead đã deploy Sunwin `c08417c9` rồi C1b. Lead dặn gom

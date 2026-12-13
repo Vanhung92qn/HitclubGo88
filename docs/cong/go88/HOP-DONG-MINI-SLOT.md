@@ -244,7 +244,7 @@ Khung 10000:
 
 **Lỗi khi đang tự quay**
 - MP gọi `roller.stop(true)`, KC gọi `stopWithMsg`; cả hai không tắt nút tự quay. Vòng tự quay chạy tiếp sau 0,2 s, mỗi vòng một
-  popup [SUY: callback dừng vẫn chạy khi dừng vì lỗi].
+  popup. Callback dừng vẫn chạy khi dừng vì lỗi [TỰ ĐỌC 14/12]: đường đi ở mục 6, "Tự lành sau lượt bị từ chối".
 - Chỉ phép kiểm `gold` cục bộ mới tắt tự quay.
 - Server từ chối dai dẳng (bảo trì; sổ báo không đủ tiền trong khi `gold` cục bộ còn đủ) ⇒ client hỏi lại liên tục. Ngân sách 5 lần
   liền rồi 1 lần mỗi 250 ms (SC:49) vẫn trả lời từng lệnh (`Refuse`, SC:112-115) [AGENT].
@@ -385,12 +385,31 @@ số dư khác (như HDTX §5). Không đẩy thì:
 - [SUY] Ngoại lệ hiếm: một game khác gọi `refreshMoneyUI()` giữa lúc máy MP/KC đang quay (vd. Tài Xỉu lộ xúc xắc, `T095/TXController.ts:1189`)
   ⇒ nhãn nhảy sớm. Chỉ ảnh hưởng hình.
 
-**Phía ta hôm nay**
-- `LedgerBalancePublisher` bỏ hẳn RefKind `SlotSpin`, cho mọi cổng (LBP:43-46) [TỰ ĐỌC].
-- `LobbyPush` đẩy `310` (`Platform.GameHost/Realtime/LobbyPush.cs:10, 67`) [AGENT], mà đời B **không lưu** `310` để phát lại.
-- ⇒ Cần một chính sách số dư theo cổng, đặt sau interface (CLAUDE.md §9), dùng chung với Tài Xỉu đời B (HDTX §5): đời B đẩy `317` trên
-  socket card, kể cả lượt slot; Sunwin giữ nguyên.
-- Đẩy qua outbox (sau COMMIT) cũng tự lo ca `OutcomeUnknown`: nếu lượt đã ghi thì số dư đúng vẫn tới [SUY].
+**Tự lành sau lượt bị từ chối** [TỰ ĐỌC 14/12, Go88 `e50fabe2a`; RC = `T075/RollerController.ts`]
+- MP: `mgs` không rỗng ⇒ popup rồi `roller.stop(true)` (MPC:321-324).
+  - `RollerControllerMini` kế thừa `stop` của RC, không viết đè (`T093/RollerControllerMini.ts:9`).
+  - RC:169-223: cột cuối dừng thì gọi `onRollDone`; không cột nào đang chạy thì gọi thẳng (RC:218-222).
+  - `onRollDone` = `RollingDoneCallback` (MPC:85) ⇒ `refreshMoneyUI()` (MPC:399).
+- KC: có khoá `mgs` ⇒ `stopWithMsg` (KCC:322-324).
+  - Máy đang quay ⇒ popup rồi `btnRollClick(null)` (KCC:195-200) ⇒ `rollerCtrl.stop(…)` (KCC:151-159) ⇒ RC:169-223.
+  - `onRollDone` (KCC:111-130) ⇒ `refreshMoneyUI()` (KCC:129).
+- `refreshMoneyUI()` phát lại `317` cuối đã lưu (GPM:1001-1006); bộ xử lý ghi lại `gold` (BS:295). Vậy `gold` cục bộ, đã tự trừ cược
+  lúc bấm quay, trở về số của `317` cuối — đúng, vì lượt bị từ chối không ghi gì.
+- Điều kiện: phải có ít nhất MỘT `317` kể từ lúc đăng nhập.
+  - `refreshMoneyData` về null mỗi lần vào màn tải (`T592/LoadingScene.ts:260`), và chỉ `317` được lưu (WCH:364).
+  - ⇒ Đăng nhập socket card đời B kết thúc bằng một `317` mang đúng số dư của `100`. Đây là lựa chọn của ta (lead duyệt 14/12;
+    `HOP-DONG-DANG-NHAP.md` §4).
+- Server KHÔNG đọc lại số dư rồi phát khi từ chối: bên nhận chỉ hiện số dư có `entry_seq` mới hơn (P4.6), nên số đọc lại bằng số cũ
+  không bao giờ tới client (lead, 14/12).
+
+**Phía ta**
+- Lúc đọc (main `a249b448`): `LedgerBalancePublisher` bỏ hẳn RefKind `SlotSpin`, cho mọi cổng (LBP:43-46); `LobbyPush` đẩy `310`, mà đời
+  B không lưu `310` để phát lại.
+- Từ C2 (2026-12-14):
+  - `LedgerBalancePublisher` chỉ bỏ `SlotSpin` khi `BalancePushPolicy.PushesSlotSpins` tắt. Chính sách chọn ở tầng cổng
+    (`WireDialects.BalancePushOf`): đời B bật, Sunwin tắt.
+  - `LobbyPush` của host đời B đẩy `317` (phương ngữ, bước 2.2).
+  - Đẩy qua outbox, sau COMMIT: lượt mà lệnh không biết kết quả nhưng đã ghi vẫn được đẩy (test PG `SocketGatewayTests.SlotBalances`).
 
 ## 7. REST
 
@@ -610,7 +629,8 @@ dòng khác:
    (`SlotFrames.HandSpun`/`LinesSpun` nhận `spinId`; dây Sunwin truyền `null`, khung Sunwin không đổi). Câu hỏi gốc:
    **`sid` mang giá trị gì?** Đề xuất `SpinId` (SSS:48), cũng là mã phiên trong lịch sử 7.1 (`_source.id`). Thêm vào khung chung cho mọi
    cổng (client Sunwin bỏ qua ô lạ [SUY], nhưng trái nguyên tắc "chỉ thứ client đọc" của `ISlotWire`, SW:16), hay chỉ thêm ở wire đời B?
-4. **Đẩy `317` cho slot.** Đặt chính sách ở interface nào: theo cổng hay theo họ client? Có dùng đúng một cơ chế với Tài Xỉu đời B
+4. **Đã làm** (C2, 2026-12-14; mục 6): `BalancePushPolicy` chọn ở tầng cổng theo dây; đời B đẩy cả lượt slot, Sunwin không. Câu hỏi gốc:
+   **Đẩy `317` cho slot.** Đặt chính sách ở interface nào: theo cổng hay theo họ client? Có dùng đúng một cơ chế với Tài Xỉu đời B
    không? (Làn nào làm trước thì làm cho cả hai.) Ngày 2026-12-13, làn Phương ngữ đang dựng seam `ISocketDialect.RefreshMoney`
    (chưa commit) [TỰ ĐỌC]; còn phải gỡ luật bỏ `SlotSpin` ở LBP:43-46 cho đời B.
 5. **Đã chốt** (như câu 3): 2202 (V571); ánh xạ ở bảng dây của từng phương ngữ (`SlotWireTable`); MP 199 không cần gid chuẩn

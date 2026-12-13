@@ -653,8 +653,8 @@ Cả đối tượng được giữ ở `loginDict`. Sau đó LS GET `logDeviceU
 
 **Cổng gửi** (bước 2.2, làm ở B4; lead cổng trả lời Q1–Q3 ngày 13/12, `../KE-HOACH-HITCLUB-GO88.md` mục 2.2; mã:
 `SimmsJsonSocketDialect`):
-- Sau `[1, true]` của zone `Simms`, cùng một lần: `[5, {cmd: 100, As: {vip: 0, gold, chip: 0, safe}, id, uid, u, a: "", pvr, bcm}]` rồi
-  `[5, {cmd: 104, ur: 0, bcm, na: 0}]`. Không `lr` (cổng chưa có bàn), không `gC`, không thông báo người chơi (chúng đi cùng bàn bài —
+- Sau `[1, true]` của zone `Simms`, cùng một lần: `[5, {cmd: 100, As: {vip: 0, gold, chip: 0, safe}, id, uid, u, a: "", pvr, bcm}]`,
+  `[5, {cmd: 104, ur: 0, bcm, na: 0}]`, rồi `[5, {cmd: 317, As}]` cùng số dư với cmd 100 (từ C2, xem dòng 317 dưới đây). Không `lr` (cổng chưa có bàn), không `gC`, không thông báo người chơi (chúng đi cùng bàn bài —
   host đời B chưa có bàn). `bcm` luôn là mảng, kể cả rỗng: chữ chạy chọn dòng theo `.length` (BC:94-96). Socket mini: chỉ `[1, true]`.
   - `vip`, `chip` = 0: cả hai client chỉ ghi, không chỗ nào đọc; cấp VIP ở sảnh lấy từ mục 4.3.
   - `id` = id người chơi (số); `uid` = `u` = id dạng chữ, như Sunwin (khung chat, bàn của Pha 3 phải dùng đúng giá trị này); `pvr` = có số
@@ -663,6 +663,15 @@ Cả đối tượng được giữ ở `loginDict`. Sau đó LS GET `logDeviceU
 - 104 đẩy lại mỗi khi chữ chạy đổi, và thêm một lần sau đăng nhập nếu có thư chưa đọc hay tin mới; `ur` / `na` mang đúng số như Sunwin
   (client đọc rồi bỏ, mục 4.6).
 - 317 REFRESH_MONEY_SYN `[5, {cmd: 317, As}]`: đẩy khi sổ cái đổi số dư, mang số đọc sau khi ghi.
+- Thêm MỘT 317 ngay sau 104 khi đăng nhập socket card, mang đúng `As` của cmd 100 (cùng một lần đọc, gửi cùng chuỗi trả lời đăng nhập).
+  Đây là **lựa chọn của ta**, không lấy từ bản bắt gói (C2, lead cổng duyệt 14/12):
+  - client chỉ lưu khung 317 để phát lại (`refreshMoneyData`, WCH:364); cmd 100 và 310 không được lưu;
+  - `refreshMoneyData` về null mỗi lần vào màn tải (`T592/LoadingScene.ts:260`), và `refreshMoneyUI()` không làm gì khi nó null
+    (GPM:1001-1006);
+  - slot mini gọi `refreshMoneyUI()` khi máy dừng, kể cả khi dừng vì lượt bị từ chối. Không có 317 nào từ lúc đăng nhập thì `gold` cục bộ,
+    đã tự trừ cược lúc bấm, hụt một mức cược tới lần số dư đổi kế (`HOP-DONG-MINI-SLOT.md` §6, "Tự lành sau lượt bị từ chối");
+  - khung này không đi qua thành viên sảnh của host, nên luật "chỉ hiện số dư mới hơn" giữ nguyên; số dư mới hơn tới giữa lúc đăng nhập
+    vẫn đi sau, theo đường đẩy thường. Socket mini không có 317; host Sunwin không bao giờ gửi 317.
 - 310: trả lời yêu cầu `[6, "Simms", "channelPlugin", {cmd: 310}]` bằng `[5, {cmd: 310, As}]`, số dư đọc mới trong lệnh (không bao giờ cũ
   hơn số đã hiện). Đây là yêu cầu zone duy nhất host đời B phục vụ: 300 / 307 / 308 / 313 / 315 bị bỏ qua tới Pha 3 (khung trả lời của
   chúng là của Sunwin).

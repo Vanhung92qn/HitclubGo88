@@ -8,6 +8,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Platform.Core.Cluster;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
 using Platform.GameHost.Realtime;
@@ -383,7 +384,7 @@ public sealed partial class SocketGatewayTests(PostgresFixture fixture)
         {
             var relay = new OutboxRelay(
                 Db.App,
-                [new LedgerBalancePublisher(Db.Ledger, Bus, NullLogger<LedgerBalancePublisher>.Instance)],
+                [new LedgerBalancePublisher(Db.Ledger, Bus, Services.GetRequiredService<BalancePushPolicy>(), NullLogger<LedgerBalancePublisher>.Instance)],
                 Options.Create(new OutboxRelayOptions { PollInterval = TimeSpan.FromMilliseconds(100) }),
                 TimeProvider.System,
                 NullLogger<OutboxRelay>.Instance);

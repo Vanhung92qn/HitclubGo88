@@ -156,13 +156,19 @@ internal sealed class SimmsJsonSocketDialect : ISocketDialect
 
     /// <summary>
     /// The card socket (zone "Simms"): [1, true], USER_INFO cmd 100 — the loading screen goes on to the lobby only on one without
-    /// <c>lr</c> (LS:651-706), and nothing of the client asks for it — and cmd 104, the ticker. No <c>lr</c>: the page would join
-    /// that room back (BS:319-329), and no table of this wire exists before Pha 3; no notice either, notices come with the card
-    /// tables. The minigame socket: [1, true] alone (WCH:252-270).
+    /// <c>lr</c> (LS:651-706), and nothing of the client asks for it —, cmd 104, the ticker, then cmd 317 with the very balances of
+    /// that cmd 100 (one reading, <see cref="LoggedInView.Balances"/>). No <c>lr</c>: the page would join that room back (BS:319-329),
+    /// and no table of this wire exists before Pha 3; no notice either, notices come with the card tables. The minigame socket:
+    /// [1, true] alone (WCH:252-270).
+    /// <para>The 317 is ours to send (lead, 14/12): the client keeps ONLY a 317 to replay (WCH:364) — cleared on every loading screen
+    /// (LoadingScene.ts:260) — and replays it when a mini slot stops (GPM:1001-1006), its own refused spin among them; a cmd 100 is never
+    /// kept. Without one since the LogIn, a refused spin would leave the client's <c>gold</c> short of its stake until the ledger moves
+    /// (docs/cong/go88/HOP-DONG-MINI-SLOT.md §6). Sent with the LogIn's answer, never offered to the lobby's member: a balance newer than
+    /// it still follows as any push does.</para>
     /// </summary>
     public JsonArray[] LoggedIn(string zone, bool livePage, LoggedInView view) =>
         zone == SocketSession.LobbyZone
-            ? [LogInSucceeded(), UserInfo(view), News(unread: 0, view.TickerLines, newNews: 0)]
+            ? [LogInSucceeded(), UserInfo(view), News(unread: 0, view.TickerLines, newNews: 0), Extension(BalancesPushCommand, view.Balances.Gold, view.Balances.Safe)]
             : [LogInSucceeded()];
 
     /// <summary>cmd 317 REFRESH_MONEY_SYN, the ledger's balances after it moved them (BS:287-299, MGN:873-884; WCH:364 keeps it).</summary>

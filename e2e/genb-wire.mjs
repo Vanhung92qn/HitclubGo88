@@ -6,8 +6,8 @@
 //   2. POST /api/user/auth with no Content-Type, as GameHTTPManager sends it: a captcha, its PNG 200 x 50
 //   3. POST /api/user/login (JSON) with that captcha's answer, read from the test database: session_id, token, token2
 //   4. GET /api/user/verify?token=<session_id>&fg=…: the same session; POST /api/pay/safe-load with X-TOKEN: the safe in the ledger
-//   5. /ws/card and /ws/mini opened with ["jwt", token2], LogIn with the token: accepted; cmd 100 (the ledger's balances) and 104 on the
-//      card socket, none on the minigame's
+//   5. /ws/card and /ws/mini opened with ["jwt", token2], LogIn with the token: accepted; cmd 100 (the ledger's balances), 104 and a 317
+//      of cmd 100's balances on the card socket, none on the minigame's
 //   6. a transfer in the ledger (the worker's e2e-transfer): cmd 317 with the ledger's balances; cmd 310 asked and answered alike
 //   7. LogOut on the card socket, then POST /api/user/logout with X-TOKEN: the login revoked as signed out; the session check now 401
 // Nothing prints a token, a password, a handle or an answer: they live in this process's variables alone.
@@ -162,8 +162,11 @@ async function main() {
   const cardIn = await card.next((f) => Array.isArray(f) && f[0] === 1);
   const userInfo = await card.next(cmd(100));
   const news = await card.next(cmd(104));
-  step('the card socket: LogIn accepted, cmd 100 with the ledger\'s balances, cmd 104', cardIn?.[1] === true && JSON.stringify(balancesOf(userInfo)) === JSON.stringify({ ...before, vip: 0, chip: 0 })
-    && String(userInfo[1].id) === playerId && userInfo[1].uid === playerId && Array.isArray(userInfo[1].bcm) && Boolean(news), { cmd100: balancesOf(userInfo), ledger: before, news: Boolean(news) });
+  // The LogIn's own 317, cmd 100's very balances: the one the client replays when a mini slot stops (WCH:364; GPM:1001-1006).
+  const loginPush = await card.next(cmd(317));
+  step('the card socket: LogIn accepted, cmd 100 with the ledger\'s balances, cmd 104, then cmd 317 of the same balances', cardIn?.[1] === true && JSON.stringify(balancesOf(userInfo)) === JSON.stringify({ ...before, vip: 0, chip: 0 })
+    && String(userInfo[1].id) === playerId && userInfo[1].uid === playerId && Array.isArray(userInfo[1].bcm) && Boolean(news)
+    && JSON.stringify(balancesOf(loginPush)) === JSON.stringify(balancesOf(userInfo)), { cmd100: balancesOf(userInfo), ledger: before, news: Boolean(news), cmd317: balancesOf(loginPush) });
   const miniIn = await mini.next((f) => Array.isArray(f) && f[0] === 1);
   await new Promise((r) => setTimeout(r, 1_000));
   step('the minigame socket: LogIn accepted, no cmd 100 or 104 on it', miniIn?.[1] === true && !mini.frames.some((f) => cmd(100)(f) || cmd(104)(f)));

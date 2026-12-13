@@ -40,6 +40,7 @@ public sealed partial class SocketGatewayTests
         // LS:651-706: the lobby opens on cmd 100 — its balances the ledger's rows, the grant of the sign-up — then the ticker.
         Assert.Equal(await UserInfoAsync(host, player.PlayerId, verified: false), await ReceiveTextAsync(card));
         Assert.Equal("""[5,{"cmd":104,"ur":0,"bcm":[],"na":0}]""", await ReceiveTextAsync(card));
+        Assert.Equal(await BalancesPushedAsync(host, player.PlayerId), await ReceiveTextAsync(card));
 
         // WHB:481-499: the type and the round as text, every 5 s.
         await SendTextAsync(card, """["7","Simms","1",3]""");
@@ -64,6 +65,7 @@ public sealed partial class SocketGatewayTests
         Assert.Equal("[1,true]", await ReceiveTextAsync(card));
         Assert.Equal(await UserInfoAsync(host, player.PlayerId, verified: true), await ReceiveTextAsync(card));
         Assert.Equal("""[5,{"cmd":104,"ur":0,"bcm":[],"na":0}]""", await ReceiveTextAsync(card));
+        Assert.Equal(await BalancesPushedAsync(host, player.PlayerId), await ReceiveTextAsync(card));
         await using var consumer = await host.StartLedgerConsumerAsync();
         var main = await host.Db.Ledger.EnsureAccountAsync(AccountKind.PlayerMain, player.PlayerId, Ct);
         var safe = await host.Db.Ledger.EnsureAccountAsync(AccountKind.PlayerSafe, player.PlayerId, Ct);
@@ -126,6 +128,7 @@ public sealed partial class SocketGatewayTests
         Assert.Equal("[1,true]", await ReceiveTextAsync(card));
         Assert.Equal(await UserInfoAsync(host, player.PlayerId, verified: false), await ReceiveTextAsync(card));
         Assert.Equal("""[5,{"cmd":104,"ur":0,"bcm":[],"na":0}]""", await ReceiveTextAsync(card));
+        Assert.Equal(await BalancesPushedAsync(host, player.PlayerId), await ReceiveTextAsync(card));
         await SendTextAsync(mini, $$"""[1,"MiniGame","","",{"agentId":"1","accessToken":"{{player.Tokens.Signature}}","reconnect":false}]""");
         Assert.Equal("[1,true]", await ReceiveTextAsync(mini));
         if (end == "expired")
@@ -159,6 +162,16 @@ public sealed partial class SocketGatewayTests
             sweepSeconds,
             settings: new Dictionary<string, string>(settings ?? new Dictionary<string, string>()) { [Portal.ConfigurationKey] = "hitclub" },
             services: services => services.AddSingleton<IPortalStampReader>(new NamedPortalStamp("hitclub")));
+
+    /// <summary>
+    /// cmd 317 as BS:287-299 reads it, its balances the ledger's rows now: the one a card socket's LogIn ends with, as its cmd 100 told
+    /// them (HOP-DONG-DANG-NHAP.md §4.2), and each push after the ledger moved them.
+    /// </summary>
+    private static async Task<string> BalancesPushedAsync(GameHostOverDatabase host, long playerId)
+    {
+        var (gold, safe) = await LedgerBalancesAsync(host, playerId);
+        return $$$"""[5,{"cmd":317,"As":{"vip":0,"gold":{{{gold}}},"chip":0,"safe":{{{safe}}}}}]""";
+    }
 
     /// <summary>Main and safe as the ledger's own rows hold them.</summary>
     private static async Task<(long Gold, long Safe)> LedgerBalancesAsync(GameHostOverDatabase host, long playerId) =>

@@ -21,11 +21,14 @@ namespace Platform.Infrastructure.Outbox;
 /// </list>
 /// A message without a readable <c>transactionId</c> can never be delivered: it is logged as an error and acknowledged, not
 /// retried forever. A transaction that touched no player publishes nothing.
-/// <para>A mini slot's spin publishes nothing either: its COMMIT comes before the reels stop, and a label that moves at once
-/// tells the result while they still turn (a pop's above all). The client asks for its balance when the machine stops
-/// (MiniPokerGameView.ts:177, KimCuongGameView.ts:196, DragonBallGameView.ts:196), and a label's next push shows the newest anyway.</para>
+/// <para>A mini slot's spin publishes only where the portal's <see cref="BalancePushPolicy"/> says so. Sunwin's: nothing — its COMMIT
+/// comes before the reels stop, and a label that moves at once tells the result while they still turn (a pop's above all); the client
+/// asks for its balance when the machine stops (MiniPokerGameView.ts:177, KimCuongGameView.ts:196, DragonBallGameView.ts:196), and a
+/// label's next push shows the newest anyway. The generation-B clients': like any other transaction — their label is locked from the
+/// click to the stop, and the last pushed balance is what they show then, never asking for one (docs/cong/go88/HOP-DONG-MINI-SLOT.md §6).</para>
 /// </summary>
-public sealed partial class LedgerBalancePublisher(ILedgerAccounts ledger, IClusterBus bus, ILogger<LedgerBalancePublisher> logger)
+public sealed partial class LedgerBalancePublisher(
+    ILedgerAccounts ledger, IClusterBus bus, BalancePushPolicy policy, ILogger<LedgerBalancePublisher> logger)
     : IOutboxHandler
 {
     public string Topic => PostgresLedger.OutboxTopic;
@@ -40,7 +43,7 @@ public sealed partial class LedgerBalancePublisher(ILedgerAccounts ledger, IClus
             return;
         }
 
-        if (ReferenceKindOf(message.Payload) == LedgerReferenceKind.SlotSpin)
+        if (!policy.PushesSlotSpins && ReferenceKindOf(message.Payload) == LedgerReferenceKind.SlotSpin)
         {
             return;
         }

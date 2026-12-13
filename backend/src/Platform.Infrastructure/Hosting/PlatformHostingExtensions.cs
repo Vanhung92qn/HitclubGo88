@@ -74,6 +74,10 @@ public static class PlatformHostingExtensions
         builder.Services.AddSingleton<PortalGuard>();
         builder.Services.AddHostedService(services => services.GetRequiredService<PortalGuard>());
 
+        // What the ledger's balance publisher tells the lobbies, by the wire the portal's client speaks: a portal of no known wire stops
+        // here, as its host would.
+        builder.Services.AddSingleton(WireDialects.BalancePushOf(WireDialects.From(builder.Configuration)));
+
         // Resolved NOW, not lazily: a host without time zone data must die at startup,
         // not compute a wrong business day at the first daily reset.
         var timeZoneId = builder.Configuration["BusinessCalendar:TimeZoneId"] ?? BusinessCalendar.DefaultTimeZoneId;
