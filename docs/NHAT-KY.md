@@ -3,6 +3,35 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Cổng Hitclub + Go88: deploy lại hai cổng sau đợt Sunwin `ec070e8b` (Sâm 2b–2d, V572); 2002 đóng trên cả hai DB (nhánh `portal/hitgo-stack`)
+
+- **Việc:** lead deploy Sunwin `ec070e8b` (mục dưới). Làn cổng deploy lại hitclub rồi go88 từ main sạch `b133dc2f` bằng
+  `tools/vps.sh portal <cổng> deploy`. Khoá deploy trống trước mỗi lần và sau lần go88.
+- **Hiện vật, mỗi cổng:**
+  - Deploy:
+    - exit 0; portal-guard ok;
+    - "Pending migrations: 1 [20261212202000_SamLocPairStraights]", rồi "Schema is current: 281 migrations applied";
+    - game-probe "PASS <cổng>: 62 game(s)";
+    - log deploy 144 dòng: 17 dòng Information, 0 Warning/Error/Critical.
+  - Mọi image lên thẻ `ec070e8b` (gamehost, api, worker, admin, migrator).
+    - Gamehost: hitclub blue → green, go88 green → blue; hai cổng không đổi màu cùng lúc.
+    - Host cũ (`c290824b`) drain với 0 ván đang chơi rồi dừng; giữ lại để đọc log.
+  - DB, chỉ đọc:
+    - công tắc 2002: open = f, `changed_by` = migration V572 (hitclub 18:06:33Z, go88 18:09:29Z);
+    - có dòng `game.card_game` 2002; 0 dòng `card_bot_settings` cho 2002;
+    - 62 công tắc; game 2 vẫn đóng;
+    - `game.live_round`: đủ 13 game cập nhật trong 10 phút, mới nhất 18:13:04Z.
+  - Log từ 18:05Z: 0 dòng Error/Critical ở gamehost mới, api, worker, admin.
+  - Đối soát sau deploy: sạch (go88 18:09:34Z, hitclub 18:11:37Z), outbox 0.
+  - Bên ngoài:
+    - bốn tên miền (hai cổng, hai trang admin) trả 200, ssl_verify 0;
+    - `/health/version` = `ec070e8b`. Đây là phiên bản của api; `b133dc2f` chỉ thêm NHAT-KY nên image giữ thẻ `ec070e8b`;
+    - client-status không đổi: hitclub `3935469580c53d0f`, go88 `7c042caa40d36bee`.
+  - VPS sau deploy: 7.616 MB RAM khả dụng, đĩa trống 18G (dùng 80%).
+- **Bẫy:** đếm dòng lỗi trong log JSON phải khớp đúng khoá `"LogLevel":"Error"`. Mẫu `"Level":"Error"` không bao giờ khớp, nên cho
+  số 0 giả; lần này lượt đếm đầu đã vấp đúng chỗ đó. Đếm kèm số dòng Information để chứng minh mẫu có thấy dữ liệu (§4).
+- **Tiếp theo:** phát hành client Hitclub `a4589828e` vẫn chờ chủ duyệt ở phiên cổng.
+
 ## 2026-12-14 — Lead: gộp và deploy chuỗi Sâm 2b–2d (bản PairStraights 2002, V572) lên production
 
 - **Gộp:** ff `ec070e8b` (nhánh `portal/rules-a`, 6 commit `42df7446`..`ec070e8b`). Chạm mã Sâm dùng chung với Sunwin:
