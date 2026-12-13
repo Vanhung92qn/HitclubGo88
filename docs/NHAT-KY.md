@@ -3,6 +3,48 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Cổng Hitclub + Go88: deploy lại hai cổng sau đợt Sunwin `04c6b4ba` (2.1 + 2.2, B0–B6, V575) — REST đời B, captcha và socket chạy thật trên cổng (nhánh `portal/hitgo-stack`)
+
+- **Deploy:**
+  - Từ main `cc78560a`, cây sạch, `tools/vps.sh portal <cổng> deploy`. Khoá production rảnh trước mỗi lần.
+  - Hitclub 20:18:29–20:19:51Z, rồi Go88 20:20:54–20:22:21Z. Hai cổng không đổi màu cùng lúc.
+  - Kết quả mỗi cổng:
+    - exit 0;
+    - migrator báo "Pending migrations: 1 [20261212220000_IdentityCaptcha]" và "Schema is current: 282 migrations applied";
+    - game-probe PASS 62.
+  - Image: api + gamehost `04c6b4ba`; worker + admin + migrator `ec43cee6`.
+  - Gamehost Hitclub chuyển green → blue, Go88 blue → green; host cũ (`ec070e8b`) xả, 0 ván dở.
+  - `/health/version` = `04c6b4ba` trên cả hai tên miền.
+- **Kiểm sau deploy (hiện vật, cả hai cổng):**
+  - **Hồ sơ `/ahit`, `/8go88` do api phát:**
+    - 7 khoá, không còn `profileSource` của route tạm ⇒ cửa đã nạp Caddyfile mới (B5);
+    - `cfWeb` bốn ô false; `configLobby` {}; `popupFAQRemoteConfig` {};
+    - 8 URL, đều trên tên miền của cổng.
+  - **Captcha `POST /api/user/auth`:** HTTP 200, `auth` 1, ảnh PNG 200×50 (Hitclub 3.709 byte, Go88 4.774 byte). Không in token.
+  - **Socket:** `/ws/card` và `/ws/mini` với handle giả trả 401.
+  - **Đăng ký đóng:**
+    - api có `Identity__RegistrationOpen=false`;
+    - `identity.player` 0 dòng trên cả hai DB: chưa có tài khoản người chơi nào.
+  - **DB:**
+    - 62 công tắc; 2, 202, 2002, 2202 đều đóng;
+    - `identity.captcha` có 1 dòng, là ảnh của chính phép kiểm;
+    - outbox 0 việc chờ.
+  - **Log từ lúc deploy:** 0 dòng Error/Critical ở api, worker, admin, gamehost. Đếm kèm dòng Information (26–264 mỗi container) để chứng minh mẫu đếm có thấy dữ liệu.
+  - **Đối soát sạch cả hai:** "examined 22 accounts, 1 transactions, 2 entries; outbox 0 pending".
+  - **Còn lại:**
+    - hitclub, adminhitclub, go88, admingo88 trả 200, ssl_verify 0;
+    - client cổng không đổi: Hitclub `3935469580c53d0f`, Go88 `7c042caa40d36bee`;
+    - VPS: RAM còn khoảng 7,8 GB, ổ còn 18G (dùng 81%);
+    - khoá production rảnh sau deploy.
+- **Cạm bẫy (kịch bản kiểm):**
+  - Câu SQL gửi qua `ssh "…"`, rồi `sh -c`, rồi `psql -c` có `'…'` bị đổi thành `"…"` ⇒ psql hiểu là tên cột ("column ":" does not exist").
+    Gửi câu SQL qua stdin (`ssh … 'bash -s' <<'EOF'`, `psql` đọc stdin) thì khỏi lồng trích dẫn.
+  - Image api không có `printenv` (OCI exec failed). Đọc biến môi trường bằng `docker inspect --format '{{range .Config.Env}}…'` rồi `grep` đúng một khoá.
+- **Tiếp theo:**
+  - Chủ chưa đăng nhập được cổng vì DB cổng chưa có tài khoản người chơi. Tạo tài khoản (2.3) là ghi DB production ⇒ chờ chủ duyệt.
+  - Aviator (`5c857eea` + `d7511d1d`) rebase lên main rồi đi đợt Sunwin sau.
+  - Phát hành client Hitclub `a4589828e` vẫn chờ chủ.
+
 ## 2026-12-14 — Lead: gộp và deploy Phương ngữ 2.1 + 2.2 (B0–B6: REST đăng nhập, captcha ảnh, sảnh đời B, V575) lên production
 
 - **Gộp:** ff `04c6b4ba` (nhánh `portal/login-lobby`, 7 commit `c40985f7`..`04c6b4ba`, 59 tệp). Cây backend `0e110cd0`.
