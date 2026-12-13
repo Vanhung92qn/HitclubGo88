@@ -13,6 +13,12 @@ internal readonly record struct Closing(WebSocketCloseStatus Status, string? Rea
 
     /// <summary>Its login ended while its work queue was full: the kick could not wait its turn (docs/THIET-KE-P4.md §4.5.3).</summary>
     public static readonly Closing LoginEnded = new(WebSocketCloseStatus.PolicyViolation, "login ended");
+
+    /// <summary>
+    /// Kicked from its last zone, and its dialect closes such a socket once what it was told has gone out
+    /// (<see cref="Dialects.ISocketDialect.ClosesWhenKicked"/>: the generation-B wire's code 105).
+    /// </summary>
+    public static readonly Closing KickedOut = new(WebSocketCloseStatus.PolicyViolation, "kicked");
     public static readonly Closing Malformed = new(WebSocketCloseStatus.InvalidPayloadData, "malformed frame");
     public static readonly Closing ServerError = new(WebSocketCloseStatus.InternalServerError, "server error");
     public static readonly Closing FrameTooBig = new(WebSocketCloseStatus.MessageTooBig, "frame too big");

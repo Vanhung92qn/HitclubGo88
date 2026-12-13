@@ -126,17 +126,33 @@ internal sealed class SimmsJsonSocketDialect : ISocketDialect
     /// element, the words (WCH:271-313); the minigame socket closes and logs in again (WMH:89-93).
     /// </summary>
     public JsonArray LogInRefused(string zone, bool livePage, LoginEnd end, string words) =>
-        new() { Int(LogInResponse), false, Int(end is LoginEnd.Expired or LoginEnd.Idle ? TokenExpiredCode : 0), null, null, words };
+        new() { Int(LogInResponse), false, Int(EndsByTime(end) ? TokenExpiredCode : 0), null, null, words };
 
     /// <summary>[2, true, 0]: the card socket's handler logs out (MGN:505-525).</summary>
     public JsonArray LoggedOut() => new() { Int(LogOutResponse), true, Int(0) };
 
     /// <summary>
-    /// The card socket is told [2, true, code] — its popup by code, then back to the site (MGN:537-560); the minigame socket has no
-    /// handler for it (WHB:12, only the card socket's is set, MGN:372): logged out silently.
+    /// A login past its time or idle too long (the portal lead's S1, 14/12): EVERY socket, the card's and the minigame's, is told
+    /// [1, false, 105, null, null, words], the LogIn answer of a token expired — both sockets read it in WHB.onWsReciveMessage
+    /// (Go88 T642/WSHandlerBase.ts:428-429, Hitclub T643/WSHandlerBase.ts:428-429; the card's handler calls it, WCH:114-117), and
+    /// <c>tokenExpireCallback</c> is set on all three (BS:89-91). Its <c>onTokenExpired</c> runs once whichever socket hears it first —
+    /// the latch <c>isCallExpireCallback</c> (Go88 BS:145-147, Hitclub BS:146-148) — closes every socket, and shows one popup. Both
+    /// sockets are told, so the page leaves the same way whichever it reads first.
+    /// <para>
+    /// Every other end: the card socket is told [2, true, code] — its popup by code, then back to the site (MGN:537-560); the
+    /// minigame socket has no handler for it (WHB:12, only the card socket's is set, MGN:372): logged out silently.
+    /// </para>
     /// </summary>
     public JsonArray? Kicked(string zone, LoginEnd reason) =>
-        zone == SocketSession.LobbyZone ? new JsonArray { Int(LogOutResponse), true, Int(KickCodeOf(reason)) } : null;
+        EndsByTime(reason)
+            ? LogInRefused(zone, livePage: false, reason, IdentityMessages.WhyLoginEnded(reason))
+            : zone == SocketSession.LobbyZone ? new JsonArray { Int(LogOutResponse), true, Int(KickCodeOf(reason)) } : null;
+
+    /// <summary>
+    /// A login past its time or idle: the socket is closed once its 105 went out — the page closes it anyway (BS:146-160), and it
+    /// has nothing left to log in with. Every other kick leaves it open, as Sunwin's.
+    /// </summary>
+    public bool ClosesWhenKicked(LoginEnd reason) => EndsByTime(reason);
 
     /// <summary>
     /// The card socket (zone "Simms"): [1, true], USER_INFO cmd 100 — the loading screen goes on to the lobby only on one without
@@ -160,6 +176,9 @@ internal sealed class SimmsJsonSocketDialect : ISocketDialect
     /// (WCH:349-353) — its bell is the inbox's REST count (HOP-DONG-DANG-NHAP.md §4.6). Sent as they are.
     /// </summary>
     public JsonArray? MessagesAndNews(long unread, IReadOnlyList<string> tickerLines, long newNews) => News(unread, tickerLines, newNews);
+
+    /// <summary>The ends the client's code 105 is for (the lead's Q3, 13/12): a login past its lifetime, or idle too long.</summary>
+    private static bool EndsByTime(LoginEnd end) => end is LoginEnd.Expired or LoginEnd.Idle;
 
     /// <summary>
     /// The kick's code as MGN:540-541 words it: 4 "signed in on another device" for a login replaced, 2 "removed from the system" for

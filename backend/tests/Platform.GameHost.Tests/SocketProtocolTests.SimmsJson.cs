@@ -164,6 +164,36 @@ public sealed partial class SocketProtocolTests
         Assert.Equal($"[2,true,{code}]", (await ReceiveTextAsync(card)).ToJsonString());
         await SendTextRawAsync(mini, """[2,"MiniGame"]""");
         Assert.Equal("""[2,true,0]""", (await ReceiveTextAsync(mini)).ToJsonString());
+        // Only an end by time closes the sockets: this one stays for the next LogIn.
+        await SendTextRawAsync(card, """["7","Simms","1",5]""");
+        Assert.Equal("[6,0,5]", (await ReceiveTextAsync(card)).ToJsonString());
+    }
+
+    [Theory]
+    [InlineData(LoginEnd.Expired)]
+    [InlineData(LoginEnd.Idle)]
+    public async Task A_generation_b_login_that_ends_by_time_tells_both_sockets_105_once_and_closes_them(LoginEnd end)
+    {
+        await using var host = new FakeHost(portal: "hitclub");
+        using var card = await host.ConnectJwtAsync(CardPath, "ws_fake");
+        using var mini = await host.ConnectJwtAsync(MiniPath, "ws_fake");
+        await SendTextRawAsync(card, """[1,"Simms","","",{"agentId":"1","accessToken":"sg_fake","reconnect":false}]""");
+        Assert.Equal("""[1,true]""", (await ReceiveTextAsync(card)).ToJsonString());
+        Assert.Equal(GenerationBUserInfo, (await ReceiveTextAsync(card)).ToJsonString());
+        Assert.Equal(GenerationBNews, (await ReceiveTextAsync(card)).ToJsonString());
+        await SendTextRawAsync(mini, """[1,"MiniGame","","",{"agentId":"1","accessToken":"sg_fake","reconnect":false}]""");
+        Assert.Equal("""[1,true]""", (await ReceiveTextAsync(mini)).ToJsonString());
+
+        host.Identity.Ended[1] = end;
+        await host.Bus.DeliverAsync(new LoginsEnded([1], end));
+
+        // WHB:428-429 on both sockets: the page's onTokenExpired, once (BS:145-147), whichever reads it first. Then the close, the
+        // frame sent before it: nothing else between.
+        var expected = $"""[1,false,105,null,null,"{IdentityMessages.WhyLoginEnded(end)}"]""";
+        Assert.Equal(expected, (await ReceiveTextAsync(card)).ToJsonString(Unescaped));
+        Assert.Equal((WebSocketCloseStatus.PolicyViolation, "kicked"), await ReceiveCloseAsync(card));
+        Assert.Equal(expected, (await ReceiveTextAsync(mini)).ToJsonString(Unescaped));
+        Assert.Equal((WebSocketCloseStatus.PolicyViolation, "kicked"), await ReceiveCloseAsync(mini));
     }
 
     [Fact]

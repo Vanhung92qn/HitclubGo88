@@ -9,10 +9,11 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// <c>location.origin + "/" + configName</c>. Every URL is on the portal's own origin (<c>Platform:PublicOrigin</c>), the same for
 /// every generation-B portal: the client reads the paths it was given, so no portal is named here.
 /// <para>
-/// Against the temporary profile the portal's door served before this (deploy/portal/Caddyfile at c168b0b9), exactly four keys differ —
+/// Against the temporary profile the portal's door served before this (deploy/portal/Caddyfile at c168b0b9), exactly six keys differ —
 /// both sockets' <c>isSubProtocol</c> is true (without it the web build opens its sockets without <c>["jwt", token2]</c>, and the host
-/// refuses a socket with no handle), <c>user.register_url</c> is given (sign-up runs; production keeps it closed), and the door's marker
-/// <c>profileSource</c> is gone. Not sent: <c>activePublicLobbyWeb</c> (the owner, 13/12: no public lobby, as the real Hitclub), the
+/// refuses a socket with no handle), <c>user.register_url</c> is given (sign-up runs; production keeps it closed), <c>cfWeb</c> is sent
+/// with every switch off and <c>configLobby</c> as an empty object (each below says what the client does without it), and the door's
+/// marker <c>profileSource</c> is gone. Not sent: <c>activePublicLobbyWeb</c> (the owner, 13/12: no public lobby, as the real Hitclub), the
 /// lobby REST keys nothing serves yet (<c>jackpot_url</c>, <c>top_user_url</c>, <c>inbox</c>, <c>quest</c>, <c>gameStatusConfig</c>)
 /// and every third party's (§1.5's table).
 /// </para>
@@ -59,6 +60,24 @@ internal static class SimmsJsonProfile
             // An object, empty while no remote FAQ is served: without it every help button throws on its first line
             // (CommonPrefabsManager.showPopupHelpImage and showPopupFAQRemote read popupFAQRemoteConfig[...] off a null).
             ["popupFAQRemoteConfig"] = new JsonObject(),
+            // Every switch off, all four named: the client takes the object whole (Hitclub GCM:815, Go88 GCM:803), so a switch left
+            // out is undefined. Not sent, its own defaults (Hitclub GCM:151-156, Go88 GCM:170-175) have isEnabled and
+            // isEnabledForRegister on, and a sign-up calls getSignedInUser (PopupDangKy.ts:221), which no build of ours defines:
+            // a ReferenceError, the sign-up never sent. PopupDangNhap.ts:474 reads isEnabledForLogin the same way. GCM =
+            // T606/GameConfigManager.ts of the patched sources the releases are built from (Hitclub a4589828e, Go88 41bdc9a8); the
+            // client turns isEnabled off itself only on localhost and 127.0.0.1, and only when cfWeb is sent (the same line).
+            ["cfWeb"] = new JsonObject
+            {
+                ["isEnabled"] = false,
+                ["isEnabledForRegister"] = false,
+                ["isEnabledForLogin"] = false,
+                ["isEnabledForVerifyToken"] = false,
+            },
+            // An object, empty: the client keeps null without one (Hitclub GCM:366 and :1272-1273, Go88 GCM:357 and :1251-1252),
+            // and the lobby's jackpot node reads configLobby.configJackpotsNode off it unchecked (JackpotsNode.ts:40-41). Every
+            // other reader checks it and falls back to the lobby's JSON packed in the build (LobbyViewController.ts:379-381 in
+            // Hitclub, :328-330 in Go88).
+            ["configLobby"] = new JsonObject(),
         };
         return JsonSerializer.SerializeToUtf8Bytes(profile);
     }

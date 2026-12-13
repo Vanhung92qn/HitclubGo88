@@ -87,6 +87,12 @@ internal interface ISocketDialect
     /// <summary>What a zone kicked from its login is told, or null: that zone is logged out silently.</summary>
     JsonArray? Kicked(string zone, LoginEnd reason);
 
+    /// <summary>
+    /// Whether a socket a kick for <paramref name="reason"/> left with no zone logged in is closed once what it was told has gone out,
+    /// instead of being left to log in again within the login deadline.
+    /// </summary>
+    bool ClosesWhenKicked(LoginEnd reason);
+
     /// <summary>A LogIn's answer, every frame of it (encoded together: one that cannot be encoded sends none).</summary>
     /// <param name="livePage">The socket spoke as a live page.</param>
     JsonArray[] LoggedIn(string zone, bool livePage, LoggedInView view);

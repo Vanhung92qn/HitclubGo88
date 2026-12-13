@@ -28,6 +28,7 @@ public sealed partial class SocketProtocolTests
                 rows.Add(LoginEnd.AdminEnded, 1, json);
                 rows.Add(LoginEnd.SignedOut, 0, json);
                 rows.Add(LoginEnd.Expired, 0, json);
+                rows.Add(LoginEnd.Idle, 0, json);
                 rows.Add(LoginEnd.Maintenance, 0, json);
             }
 
@@ -75,6 +76,10 @@ public sealed partial class SocketProtocolTests
         // The minigame was told nothing (C4): the first frame it gets is its own LogOut's answer.
         await SendAsync(miniGame, Frame(2, "MiniGame"), json);
         Assert.Equal("""[2,true,0]""", (await ReceiveAsync(miniGame, json)).ToJsonString());
+        // Whatever the end — a login past its time or idle among them: the generation-B wire's code 105 and its close are not
+        // Sunwin's — the lobby's socket stays open for the next LogIn.
+        await SendAsync(lobby, Ping(9), json);
+        Assert.Equal("[6,9]", (await ReceiveAsync(lobby, json)).ToJsonString());
     }
 
     [Theory]

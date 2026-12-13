@@ -131,6 +131,9 @@ internal sealed class SunwinSocketDialect : ISocketDialect
     public JsonArray? Kicked(string zone, LoginEnd reason) =>
         zone == SocketSession.MiniGameZone ? null : ServerFrames.LoggedOut(LogOutReasonOf(reason));
 
+    /// <summary>Never: a kicked socket stays open for the next LogIn, as it always did (docs/THIET-KE-P4.md §4.5.2).</summary>
+    public bool ClosesWhenKicked(LoginEnd reason) => false;
+
     /// <summary>
     /// The Dual zone is answered as the minigame's: no USER_INFO — its games close on one carrying lr (docs/HOP-DONG-DUAL.md §1).
     /// A Sunwin live page is on the Dual zone too, but it reads SET_USER_INFO to show the player's name and avatar

@@ -2,8 +2,10 @@ using System.Globalization;
 using System.Net.WebSockets;
 using System.Text;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
+using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Hosting;
 
 namespace Platform.GameHost.Tests;
@@ -13,7 +15,7 @@ namespace Platform.GameHost.Tests;
 /// made, carried as the web client carries it — the handle after <c>jwt</c> in <c>Sec-WebSocket-Protocol</c> (WSC:29-38), the
 /// credential as the LogIn's <c>accessToken</c> (LS:615-620) — then the lobby's frames: cmd 100 and 104 after <c>[1,true]</c>, cmd 317
 /// when the ledger moves the balances, cmd 310's answer, each balance as the ledger's own row holds it; and code 105 for a login past
-/// its time.
+/// its time — at its LogIn, and on both sockets, then closed, when the sweep finds it ended while they were open (the lead's S1).
 /// </summary>
 public sealed partial class SocketGatewayTests
 {
@@ -109,9 +111,52 @@ public sealed partial class SocketGatewayTests
         Assert.Equal($"""[1,false,105,null,null,"{words}"]""", Unescape(await ReceiveTextAsync(card)));
     }
 
+    [Theory]
+    [InlineData("expired")]
+    [InlineData("idle")]
+    public async Task A_generation_b_login_the_sweep_finds_ended_by_time_tells_each_open_socket_105_once_then_closes_it(string end)
+    {
+        // The sweep run by the test, its own timer at 300 s: a round that checked before the clock moved would record the login's use
+        // after it, and the login would never be found idle.
+        await using var host = await GenerationBHostAsync(sweepSeconds: 300);
+        var player = await host.SignUpAsync(end == "expired" ? "genbcard05" : "genbcard06", "genbshow5");
+        using var card = await ConnectJwtAsync(host, player.Tokens.WsToken);
+        using var mini = await ConnectJwtAsync(host, player.Tokens.WsToken, "/ws/mini");
+        await SendTextAsync(card, $$"""[1,"Simms","","",{"agentId":"1","accessToken":"{{player.Tokens.Signature}}","reconnect":false}]""");
+        Assert.Equal("[1,true]", await ReceiveTextAsync(card));
+        Assert.Equal(await UserInfoAsync(host, player.PlayerId, verified: false), await ReceiveTextAsync(card));
+        Assert.Equal("""[5,{"cmd":104,"ur":0,"bcm":[],"na":0}]""", await ReceiveTextAsync(card));
+        await SendTextAsync(mini, $$"""[1,"MiniGame","","",{"agentId":"1","accessToken":"{{player.Tokens.Signature}}","reconnect":false}]""");
+        Assert.Equal("[1,true]", await ReceiveTextAsync(mini));
+        if (end == "expired")
+        {
+            host.Clock.Advance(LoginPolicy.LoginLifetime + TimeSpan.FromSeconds(1));
+            // In use until the end: only its lifetime ended it, not idleness.
+            await using var used = host.Db.Admin.CreateCommand($"UPDATE identity.login SET last_used_at = $1 WHERE player_id = {player.PlayerId}");
+            used.Parameters.Add(new Npgsql.NpgsqlParameter { Value = host.Clock.GetUtcNow() });
+            await used.ExecuteNonQueryAsync(Ct);
+        }
+        else
+        {
+            host.Clock.Advance(LoginPolicy.IdleLimit + TimeSpan.FromSeconds(1));
+        }
+
+        await host.Services.GetServices<IHostedService>().OfType<LoginSweep>().Single().SweepAsync(Ct);
+
+        // WHB:428-429 on each socket — the page's onTokenExpired, once whichever it reads first (BS:145-147) —, then the close, the
+        // frame sent before it: nothing between, nothing after.
+        var words = IdentityMessages.WhyLoginEnded(end == "expired" ? LoginEnd.Expired : LoginEnd.Idle);
+        foreach (var socket in new[] { card, mini })
+        {
+            Assert.Equal($"""[1,false,105,null,null,"{words}"]""", Unescape(await ReceiveTextAsync(socket)));
+            Assert.Equal((WebSocketCloseStatus.PolicyViolation, "kicked"), await ReceiveCloseFrameAsync(socket));
+        }
+    }
+
     /// <summary>The fixture's databases carry Sunwin's stamp: the host is told it runs on a hitclub one (PortalGuard reads the stamp elsewhere).</summary>
-    private Task<GameHostOverDatabase> GenerationBHostAsync() =>
+    private Task<GameHostOverDatabase> GenerationBHostAsync(int? sweepSeconds = null) =>
         HostAsync(
+            sweepSeconds,
             settings: new Dictionary<string, string> { [Portal.ConfigurationKey] = "hitclub" },
             services: services => services.AddSingleton<IPortalStampReader>(new NamedPortalStamp("hitclub")));
 
@@ -130,12 +175,22 @@ public sealed partial class SocketGatewayTests
 
     private static string Unescape(string frame) => System.Text.Json.Nodes.JsonNode.Parse(frame)!.ToJsonString(Unescaped);
 
-    private static async Task<WebSocket> ConnectJwtAsync(GameHostOverDatabase host, string handle)
+    private static async Task<WebSocket> ConnectJwtAsync(GameHostOverDatabase host, string handle, string path = "/ws/card")
     {
         var client = host.Server.CreateWebSocketClient();
         client.SubProtocols.Add("jwt");
         client.SubProtocols.Add(handle);
-        return await client.ConnectAsync(new Uri(host.Server.BaseAddress, "/ws/card"), Ct);
+        return await client.ConnectAsync(new Uri(host.Server.BaseAddress, path), Ct);
+    }
+
+    /// <summary>The next message, which must be the close: its status and reason.</summary>
+    private static async Task<(WebSocketCloseStatus? Status, string? Reason)> ReceiveCloseFrameAsync(WebSocket socket)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(15));
+        var result = await socket.ReceiveAsync(new byte[1024], timeout.Token);
+        Assert.Equal(WebSocketMessageType.Close, result.MessageType);
+        return (socket.CloseStatus, socket.CloseStatusDescription);
     }
 
     private static Task SendTextAsync(WebSocket socket, string frame) =>

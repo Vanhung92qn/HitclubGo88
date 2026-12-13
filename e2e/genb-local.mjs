@@ -1,0 +1,383 @@
+#!/usr/bin/env node
+// Runs e2e/genb-flow.mjs on this machine for ONE gen B portal (Pha 2.1 + 2.2, docs/cong/go88/HOP-DONG-DANG-NHAP.md; nothing leaves the
+// machine): a database of its own on the test cluster, migrated — and stamped with the portal (V570) — by the real migrator, the real API,
+// game host and worker run as that portal, and in front of them what the portal's door does on the VPS (deploy/portal/Caddyfile, :8080):
+// its headers and CSP, its public health, the gen B client's REST to the api, its two sockets to the game host, every other path a file of
+// the portal's client release. The routes, the headers and the CSP are READ from the Caddyfile, not copied here: the door changes, the run
+// follows. The release is the client lane's build, served file for file as tools/client_release.py --portal publishes it (nothing added).
+// The flow runs twice: sign-up closed (production's switch, deploy/compose.yml), then the api restarted with it open. Once both are over,
+// the worker's own reconciliation of the books must find them clean. Nothing here is the VPS's.
+//
+// Environment:
+//   E2E_PORTAL          go88 | hitclub — the portal the hosts serve (Platform:Portal) and the client's profile path (/8go88, /ahit)
+//   E2E_CLIENT_ROOT     the portal client's web build (required; read only): H:/clients/go88-m1/build/web-mobile, H:/clients/hitclub/build/web-mobile
+//   E2E_ADMIN_PG        libpq URL of the cluster's admin role (the test cluster's: it creates and drops one database)
+//   E2E_APP_PASSWORD    the runtime role's password on that cluster (the migrator sets it)
+//   E2E_BACKOFFICE_PASSWORD  likewise the admin role's (the migrator sets it; no admin host runs here)
+//   E2E_ARTIFACTS_DIR   the hosts' logs and the flow's artifacts (required: keep them out of the repo)
+//   E2E_PSQL            psql (default C:/pg-test/pgsql/bin/psql.exe)
+//   E2E_OPENSSL         openssl (default on the PATH): the site's throwaway certificate (the door's site is https behind Sunwin's Caddy)
+//   E2E_PHASES          what to run, comma separated (default closed,open): closed and open are genb-flow.mjs (a browser) with sign-up closed,
+//                       then open; wire is genb-wire.mjs (no browser: the client's requests, in its order, with the site's Origin)
+//   E2E_UNTIL           captcha: the browser flow stops after its captcha steps (a build that cannot log in yet: Go88's 41bdc9a8)
+//   E2E_SITE_HOST       the site's name (default genb.test), mapped to 127.0.0.1 for the browser (Chrome's --host-resolver-rules) and
+//                       in the certificate; never localhost nor 127.0.0.1: on those the client turns off cfWeb.isEnabled as it reads a
+//                       profile that sends cfWeb (patched sources: Hitclub GCM:815, Go88 GCM:803), so a run there never sees what cfWeb does on the
+//                       portal's real name (the portal lead's S2, 14/12)
+//   E2E_KEEP            1: leave the hosts running at the end, for a person to look at the site
+// The player of the flow is made here by the worker's create-account, as an operator makes one while sign-up is closed; its password is
+// made for this run and handed to the flow in its environment alone, never written anywhere.
+import { spawn, spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import http from 'node:http';
+import https from 'node:https';
+import net from 'node:net';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const backend = path.join(here, '..', 'backend');
+const psql = process.env.E2E_PSQL ?? 'C:/pg-test/pgsql/bin/psql.exe';
+const adminUrl = process.env.E2E_ADMIN_PG;
+const appPassword = process.env.E2E_APP_PASSWORD;
+const backofficePassword = process.env.E2E_BACKOFFICE_PASSWORD;
+const artifacts = process.env.E2E_ARTIFACTS_DIR;
+const portal = process.env.E2E_PORTAL;
+const clientRoot = process.env.E2E_CLIENT_ROOT;
+// Each portal's profile path, as its patched client reads it (HOP-DONG-DANG-NHAP.md §1.5: GCM:90 of each client).
+const PROFILE_PATHS = { go88: '/8go88', hitclub: '/ahit' };
+const phases = (process.env.E2E_PHASES ?? 'closed,open').split(',').map((p) => p.trim()).filter(Boolean);
+if (!adminUrl || !appPassword || !backofficePassword || !artifacts || !PROFILE_PATHS[portal] || !clientRoot) {
+  console.error('E2E_PORTAL (go88|hitclub), E2E_CLIENT_ROOT, E2E_ADMIN_PG, E2E_APP_PASSWORD, E2E_BACKOFFICE_PASSWORD and E2E_ARTIFACTS_DIR are required');
+  process.exit(2);
+}
+if (phases.length === 0 || phases.some((p) => !['closed', 'open', 'wire'].includes(p))) {
+  console.error(`E2E_PHASES names closed, open and/or wire (got ${process.env.E2E_PHASES})`);
+  process.exit(2);
+}
+if (!fs.existsSync(path.join(clientRoot, 'index.html'))) {
+  console.error(`no client build at ${clientRoot} (index.html missing: a build in progress?)`);
+  process.exit(2);
+}
+// The build's own record, beside web-mobile (the client lane's build script): its commit decides which known defects the flow excuses.
+const buildInfoFile = path.join(clientRoot, '..', 'build-info.json');
+const buildInfo = fs.existsSync(buildInfoFile) ? JSON.parse(fs.readFileSync(buildInfoFile, 'utf8')) : {};
+if (buildInfo.portal !== undefined && buildInfo.portal !== portal) {
+  console.error(`the build at ${clientRoot} is ${buildInfo.portal}'s, not ${portal}'s`);
+  process.exit(2);
+}
+
+const DATABASE = `genb_${portal}_e2e`;
+const SITE_PORT = 18700;
+const API_PORT = 18701;
+const HOST_PORT = 18702;
+// The worker serves its health on a port of its own: on Kestrel's default it dies when something else holds 5000, and with it the outbox
+// relay — no balance would reach a socket (cmd 317) after a transfer.
+const WORKER_PORT = 18703;
+
+const admin = new URL(adminUrl);
+const adminAt = (database) => {
+  const url = new URL(adminUrl);
+  url.pathname = `/${database}`;
+  return url.toString();
+};
+const sql = (database, statement) => {
+  const run = spawnSync(psql, [adminAt(database), '-v', 'ON_ERROR_STOP=1', '-Atc', statement], { encoding: 'utf8' });
+  if (run.status !== 0) throw new Error(`psql ${statement}: ${run.stderr}`);
+  return run.stdout.trim();
+};
+const connection = (user, password) =>
+  `Host=${admin.hostname};Port=${admin.port};Database=${DATABASE};Username=${user};Password=${password};GSS Encryption Mode=Disable`;
+
+const SITE_HOST = process.env.E2E_SITE_HOST ?? 'genb.test';
+if (['localhost', '127.0.0.1', '::1', '[::1]'].includes(SITE_HOST) || SITE_HOST.endsWith('.localhost')) {
+  console.error(`E2E_SITE_HOST must not be a loopback name (got ${SITE_HOST}): the client treats cfWeb differently there`);
+  process.exit(2);
+}
+const SITE = `https://${SITE_HOST}:${SITE_PORT}`;
+// Where the site really listens: the name above is only the browser's and the certificate's.
+const SITE_ADDRESS = `https://127.0.0.1:${SITE_PORT}`;
+const common = {
+  Platform__Portal: portal,
+  Platform__PublicOrigin: SITE,
+  BusinessCalendar__TimeZoneId: 'Asia/Ho_Chi_Minh',
+  Identity__SignupGrant: '10000000',
+  ASPNETCORE_ENVIRONMENT: 'Production',
+  DOTNET_ENVIRONMENT: 'Production',
+  TaiXiu__Bots__Enabled: 'false',
+  TaiXiu__Bots__ChatEnabled: 'false',
+  // As compose.portal.yml: a portal never opens an operator's socket.
+  Live__Enabled: 'false',
+  NO_COLOR: '1',
+};
+const appConnection = connection('platform_app', appPassword);
+const appEnv = { ...process.env, ...common, ConnectionStrings__Platform: appConnection };
+
+const dll = (project) => path.join(backend, 'src', project, 'bin', 'Debug', 'net10.0', `${project}.dll`);
+const children = new Map();
+fs.mkdirSync(artifacts, { recursive: true });
+let stopping = false;
+const stoppedEarly = [];
+function start(project, env, label = project) {
+  const out = fs.openSync(path.join(artifacts, `${label}.log`), 'a');
+  const child = spawn('dotnet', [dll(project)], { env, cwd: path.dirname(dll(project)), stdio: ['ignore', out, out] });
+  children.set(label, child);
+  child.on('exit', (code) => {
+    console.log(`${label} exited ${code}`);
+    if (!stopping && !child.stoppedOnPurpose) stoppedEarly.push(`${label} (${code})`);
+  });
+  return child;
+}
+async function stop(label) {
+  const child = children.get(label);
+  if (!child || child.exitCode !== null) return;
+  child.stoppedOnPurpose = true;
+  const exited = new Promise((resolve) => child.on('exit', resolve));
+  child.kill();
+  await exited;
+}
+const stopAll = () => {
+  stopping = true;
+  children.forEach((child) => child.kill());
+};
+
+// ---- The database, stamped with the portal by the migrator (V570).
+sql('postgres', `DROP DATABASE IF EXISTS ${DATABASE} WITH (FORCE)`);
+sql('postgres', `CREATE DATABASE ${DATABASE}`);
+// The migrator logs every command: past spawnSync's default 1 MiB, node kills it halfway (ENOBUFS).
+const HOST_OUTPUT_LIMIT = 64 * 1024 * 1024;
+const migrated = spawnSync('dotnet', [dll('Platform.Migrator')], {
+  encoding: 'utf8',
+  maxBuffer: HOST_OUTPUT_LIMIT,
+  cwd: path.dirname(dll('Platform.Migrator')),
+  env: {
+    ...process.env,
+    ...common,
+    ConnectionStrings__Platform: `Host=${admin.hostname};Port=${admin.port};Database=${DATABASE};Username=${decodeURIComponent(admin.username)};Password=${decodeURIComponent(admin.password)};GSS Encryption Mode=Disable`,
+    Database__AppRolePassword: appPassword,
+    Database__BackofficeRolePassword: backofficePassword,
+  },
+});
+if (migrated.status !== 0) {
+  console.error('the migrator failed', { status: migrated.status, signal: migrated.signal, error: migrated.error?.code }, migrated.stdout.slice(-2000), migrated.stderr.slice(-2000));
+  process.exit(1);
+}
+const stamped = sql(DATABASE, 'SELECT name FROM platform.portal');
+if (stamped !== portal) {
+  console.error(`FAIL the database is stamped ${JSON.stringify(stamped)}, not ${portal}`);
+  process.exit(1);
+}
+
+// ---- The flow's player, made as an operator makes one while sign-up is closed.
+// e2e + 9 digits: the only names the worker's e2e-transfer moves coins for (HarnessTransfer).
+const username = `e2e${crypto.randomInt(100000000, 999999999)}`;
+const password = `${crypto.randomBytes(9).toString('base64url').replace(/[^A-Za-z0-9]/g, 'x')}7q`;
+const made = spawnSync('dotnet', [dll('Platform.Worker'), 'create-account', username, password, `Genb${portal}`, '5000000', '--owner-account'], {
+  encoding: 'utf8', maxBuffer: HOST_OUTPUT_LIMIT, cwd: path.dirname(dll('Platform.Worker')), env: appEnv,
+});
+if (made.status !== 0) {
+  console.error(`FAIL create-account (${made.status}): ${(made.stdout ?? '').slice(-400)} ${(made.stderr ?? '').slice(-800)}`);
+  process.exit(1);
+}
+
+// ---- The door (deploy/portal/Caddyfile, its game site :8080), read from the file itself.
+const caddyfile = fs.readFileSync(path.join(here, '..', 'deploy', 'portal', 'Caddyfile'), 'utf8').replace(/\r\n/g, '\n');
+const siteBlock = (() => {
+  const from = caddyfile.indexOf('http://:8080 {');
+  const to = caddyfile.indexOf('\nhttp://:8081 {');
+  if (from < 0 || to < from) throw new Error('deploy/portal/Caddyfile: no http://:8080 site before the :8081 one');
+  return caddyfile.slice(from, to);
+})();
+const matcher = (name) => {
+  const line = siteBlock.split('\n').find((l) => l.trim().startsWith(`@${name} path `));
+  if (!line) throw new Error(`deploy/portal/Caddyfile: no matcher @${name}`);
+  return line.trim().slice(`@${name} path `.length).split(/\s+/);
+};
+const HEALTH = matcher('publicHealth');
+const REST = matcher('genbRest');
+const SOCKETS = matcher('genbSockets');
+// Caddy's path matcher: exact, or a prefix when the pattern ends in *.
+const matches = (patterns, pathname) => patterns.some((p) => (p.endsWith('*') ? pathname.startsWith(p.slice(0, -1)) : pathname === p));
+const DOOR_HEADERS = (() => {
+  const from = siteBlock.indexOf('\theader {\n');
+  const to = siteBlock.indexOf('\n\t}', from);
+  if (from < 0 || to < 0) throw new Error('deploy/portal/Caddyfile: no header block in the :8080 site');
+  const headers = {};
+  for (const line of siteBlock.slice(from + '\theader {\n'.length, to).split('\n')) {
+    const m = /^\s*([A-Za-z-]+)\s+"(.*)"\s*$/.exec(line);
+    if (m) headers[m[1]] = m[2].replace('{$PLATFORM_SITE_HOST}', `${SITE_HOST}:${SITE_PORT}`);
+  }
+  if (!headers['Content-Security-Policy']?.includes(`wss://${SITE_HOST}:${SITE_PORT}`)) throw new Error('the door\'s CSP names no wss origin of the site');
+  return headers;
+})();
+if (!siteBlock.includes('header Cache-Control "no-cache"')) throw new Error('deploy/portal/Caddyfile: the release is no longer served no-cache');
+
+const TYPES = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.css': 'text/css; charset=utf-8',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon', '.wasm': 'application/wasm', '.bin': 'application/octet-stream', '.txt': 'text/plain; charset=utf-8', '.mp3': 'audio/mpeg',
+  '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.mp4': 'video/mp4', '.ttf': 'font/ttf', '.otf': 'font/otf', '.woff': 'font/woff', '.woff2': 'font/woff2',
+};
+const key = path.join(artifacts, 'site.key');
+const certificate = path.join(artifacts, 'site.crt');
+const cert = spawnSync(process.env.E2E_OPENSSL ?? 'openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', `/CN=${SITE_HOST}`, '-addext', `subjectAltName=DNS:${SITE_HOST},IP:127.0.0.1`, '-keyout', key, '-out', certificate], { encoding: 'utf8' });
+if (cert.status !== 0) throw new Error(`openssl: ${cert.stderr}`);
+
+const proxyTo = (port, request, response) => {
+  // As the door hands its upstreams the browser's address alone, behind Sunwin's Caddy that terminated TLS.
+  const headers = { ...request.headers, 'x-forwarded-for': '127.0.0.1', 'x-forwarded-proto': 'https' };
+  const proxied = http.request({ host: '127.0.0.1', port, path: request.url, method: request.method, headers }, (answer) => {
+    response.writeHead(answer.statusCode, { ...answer.headers, ...DOOR_HEADERS });
+    answer.pipe(response);
+  });
+  // The upstream gone before it answered: 502, as the door's. Gone mid-answer (the api restarted between phases with a request in
+  // flight): the head is out, so the browser's connection is cut, as a proxy's must be.
+  proxied.on('error', () => {
+    if (response.headersSent) {
+      response.destroy();
+      return;
+    }
+    response.writeHead(502, DOOR_HEADERS);
+    response.end();
+  });
+  request.pipe(proxied);
+};
+const root = path.resolve(clientRoot);
+const site = https.createServer({ key: fs.readFileSync(key), cert: fs.readFileSync(certificate) }, (request, response) => {
+  const pathname = new URL(request.url, 'http://x').pathname;
+  if (matches(HEALTH, pathname) || matches(REST, pathname)) {
+    proxyTo(API_PORT, request, response);
+    return;
+  }
+  // A socket's path asked without an upgrade, or any other path: the release's files (the door's last handle), no-cache.
+  let decoded;
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    response.writeHead(400, DOOR_HEADERS);
+    response.end();
+    return;
+  }
+  let file = path.resolve(root, `.${decoded}`);
+  if (file !== root && !file.startsWith(root + path.sep)) {
+    response.writeHead(403, DOOR_HEADERS);
+    response.end();
+    return;
+  }
+  if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
+  fs.readFile(file, (error, body) => {
+    if (error) {
+      response.writeHead(404, DOOR_HEADERS);
+      response.end();
+      return;
+    }
+    response.writeHead(200, { ...DOOR_HEADERS, 'content-type': TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream', 'cache-control': 'no-cache' });
+    response.end(body);
+  });
+});
+site.on('upgrade', (request, socket, head) => {
+  const pathname = new URL(request.url, 'http://x').pathname;
+  if (!matches(SOCKETS, pathname)) {
+    socket.end('HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n');
+    return;
+  }
+  const upstream = net.connect(HOST_PORT, '127.0.0.1', () => {
+    const headers = { ...request.headers, 'x-forwarded-for': '127.0.0.1', 'x-forwarded-proto': 'https' };
+    upstream.write(`${request.method} ${request.url} HTTP/1.1\r\n${Object.entries(headers).map(([k, v]) => `${k}: ${v}`).join('\r\n')}\r\n\r\n`);
+    upstream.write(head);
+    socket.pipe(upstream);
+    upstream.pipe(socket);
+  });
+  upstream.on('error', () => socket.destroy());
+  socket.on('error', () => upstream.destroy());
+});
+await new Promise((resolve) => site.listen(SITE_PORT, '127.0.0.1', resolve));
+
+async function ready(port, pathname) {
+  for (let i = 0; i < 240; i++) {
+    const code = await new Promise((resolve) => {
+      const ask = http.get({ host: '127.0.0.1', port, path: pathname, timeout: 2_000 }, (answer) => {
+        answer.resume();
+        resolve(answer.statusCode);
+      });
+      ask.on('error', () => resolve(0));
+      ask.on('timeout', () => {
+        ask.destroy();
+        resolve(0);
+      });
+    });
+    if (code === 200) return true;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  return false;
+}
+
+// ---- The hosts. The game host sweeps its logins every 2 s (production: 30 s), so a login ended in the database reaches its sockets
+// (code 105) within the flow's wait; nothing else differs from a portal's stack.
+const apiEnv = (open) => ({ ...appEnv, ASPNETCORE_URLS: `http://127.0.0.1:${API_PORT}`, Identity__RegistrationOpen: open ? 'true' : 'false' });
+start('Platform.GameHost', { ...appEnv, ASPNETCORE_URLS: `http://127.0.0.1:${HOST_PORT}`, Identity__RegistrationOpen: 'false', Realtime__SweepSeconds: '2' });
+start('Platform.Worker', { ...appEnv, ASPNETCORE_URLS: `http://127.0.0.1:${WORKER_PORT}`, Identity__RegistrationOpen: 'false' });
+
+let code = 0;
+if (!await ready(HOST_PORT, '/health/live') || !await ready(WORKER_PORT, '/health/live')) {
+  console.error(`FAIL a host did not come up: see ${artifacts}`);
+  code = 1;
+}
+for (const phase of code === 0 ? phases : []) {
+  const open = phase === 'open';
+  await stop('api');
+  start('Platform.Api', apiEnv(open), 'api');
+  if (!await ready(API_PORT, '/health/live')) {
+    console.error(`FAIL the api did not come up (${phase}): see ${artifacts}`);
+    code = 1;
+    break;
+  }
+  console.log(phase === 'wire' ? `---- ${portal}: the client's requests without a browser` : `---- ${portal}: the flow with sign-up ${phase}`);
+  const flow = spawn('node', [path.join(here, phase === 'wire' ? 'genb-wire.mjs' : 'genb-flow.mjs')], {
+    stdio: 'inherit',
+    cwd: here,
+    env: {
+      ...process.env,
+      // The site's throwaway certificate, trusted by node's own fetch and WebSocket (genb-wire.mjs); the browser ignores it (its context).
+      NODE_EXTRA_CA_CERTS: certificate,
+      BASE_URL: `${SITE}/`,
+      // The browser maps the site's name to the address (genb-flow.mjs); node connects to the address with the site's Origin (genb-wire.mjs).
+      E2E_SITE_ADDRESS: SITE_ADDRESS,
+      E2E_CLIENT_COMMIT: buildInfo.commit ?? '',
+      E2E_PHASE: phase,
+      E2E_PORTAL: portal,
+      E2E_PROFILE_PATH: PROFILE_PATHS[portal],
+      E2E_PG: adminAt(DATABASE),
+      E2E_PSQL: psql,
+      E2E_USERNAME: username,
+      E2E_PASSWORD: password,
+      E2E_ARTIFACTS_DIR: artifacts,
+      E2E_WORKER_DLL: dll('Platform.Worker'),
+      E2E_APP_CONNECTION: appConnection,
+    },
+  });
+  const flowCode = await new Promise((resolve) => flow.on('exit', resolve));
+  if (flowCode !== 0) code = 1;
+}
+
+if (code === 0 || phases.length > 0) {
+  // The books, as the worker's job reads them.
+  const reconciled = spawnSync('dotnet', [dll('Platform.Worker'), 'reconcile'], { encoding: 'utf8', maxBuffer: HOST_OUTPUT_LIMIT, cwd: path.dirname(dll('Platform.Worker')), env: appEnv });
+  fs.writeFileSync(path.join(artifacts, 'reconcile.txt'), `${reconciled.stdout ?? ''}\n${reconciled.stderr ?? ''}`);
+  console.log(`${reconciled.status === 0 ? 'ok  ' : 'FAIL'} the worker's reconciliation: ${(reconciled.stdout ?? '').trim().slice(0, 300)}`);
+  if (reconciled.status !== 0) code = 1;
+}
+if (stoppedEarly.length > 0) {
+  console.error(`FAIL a host stopped before the flow was over: ${stoppedEarly.join(', ')} — see ${artifacts}`);
+  code = 1;
+}
+console.log(`${code === 0 ? 'PASS' : 'FAIL'} ${portal}: ${phases.join(' + ')}`);
+
+if (process.env.E2E_KEEP === '1') {
+  console.log(`hosts left running at ${SITE}/ (${SITE_HOST} is 127.0.0.1: map it in the browser, as genb-flow.mjs does)`);
+} else {
+  stopAll();
+  site.close();
+  process.exit(code);
+}

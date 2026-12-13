@@ -62,7 +62,7 @@ public sealed class GenerationBRestTests
 
     [Theory]
     [MemberData(nameof(PortalsAndProfiles))]
-    public async Task The_profile_differs_from_the_doors_temporary_one_in_exactly_four_keys(string portal, string path)
+    public async Task The_profile_differs_from_the_doors_temporary_one_in_exactly_six_keys(string portal, string path)
     {
         await using var api = ApiHost.Create(portal: portal);
         using var client = api.CreateClient();
@@ -82,14 +82,29 @@ public sealed class GenerationBRestTests
             .Select(key => $"{key}: {temporary.GetValueOrDefault(key, "(absent)")} -> {served.GetValueOrDefault(key, "(absent)")}")
             .Order(StringComparer.Ordinal);
 
+        // Six keys: cfWeb's four switches are one of them.
         Assert.Equal(
             [
+                "cfWeb.isEnabled: (absent) -> false",
+                "cfWeb.isEnabledForLogin: (absent) -> false",
+                "cfWeb.isEnabledForRegister: (absent) -> false",
+                "cfWeb.isEnabledForVerifyToken: (absent) -> false",
+                "configLobby: (absent) -> {}",
                 "profileSource: \"portal-door-temporary\" -> (absent)",
                 "server_vg.card_game.isSubProtocol: false -> true",
                 "server_vg.mini_game.isSubProtocol: false -> true",
                 "user.register_url: (absent) -> \"https://lab.example/api/user/register\"",
             ],
             differences);
+        // Byte for byte, as the client reads them (JSON only: the profile is REST). cfWeb whole — the client takes the object as it
+        // comes, a switch left out undefined (Hitclub GCM:815, Go88 GCM:803), its own defaults a sign-up that throws (PopupDangKy.ts:221)
+        // —; configLobby an object, never null (JackpotsNode.ts:40-41 reads it unchecked).
+        var text = Encoding.UTF8.GetString(bytes);
+        Assert.Contains(
+            "\"cfWeb\":{\"isEnabled\":false,\"isEnabledForRegister\":false,\"isEnabledForLogin\":false,\"isEnabledForVerifyToken\":false}",
+            text,
+            StringComparison.Ordinal);
+        Assert.Contains("\"configLobby\":{}", text, StringComparison.Ordinal);
         // Every help button reads popupFAQRemoteConfig[...]: an object, even empty. No public lobby (the owner, 13/12).
         Assert.Equal("{}", served["popupFAQRemoteConfig"]);
         Assert.DoesNotContain(served.Keys, key => key.StartsWith("activePublicLobby", StringComparison.Ordinal));

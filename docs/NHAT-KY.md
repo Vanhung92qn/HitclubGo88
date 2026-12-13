@@ -3,6 +3,162 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Cổng đời B 2.1 + 2.2, bước B6: e2e cục bộ hai cổng; 105 khi phiên hết lúc socket mở, profile gửi `cfWeb` và `configLobby` (nhánh `portal/login-lobby`)
+
+- **Việc:**
+  - e2e cục bộ cho hai cổng đời B, chạy với bản build thật của làn client (chỉ đọc).
+  - Ba sửa phía server mà e2e lộ ra, lead cổng duyệt ngày 14/12: S1, S2, S3 (dưới đây).
+  - Ba lỗi của bản build client giao làn Client: C1, C2, C3 (bên làn Client đặt tên C4). B6 đóng với ba lỗi này ghi đích danh.
+- **Tệp:**
+  - `e2e/genb-local.mjs` (mới) dựng cho MỘT cổng:
+    - DB riêng `genb_<cổng>_e2e` trên PG của làn, migrator thật (đóng dấu cổng, V570);
+    - api, gamehost, worker thật, mang `Platform__Portal`;
+    - phía trước là "cửa" đọc từ `deploy/portal/Caddyfile`: matcher `@genbRest`, `@genbSockets`, khối header và CSP. Không chép tay, cửa
+      đổi thì e2e đổi theo;
+    - người chơi tạo bằng `create-account --owner-account`, mật khẩu sinh cho lượt chạy, chỉ trao qua biến môi trường;
+    - đọc `build-info.json` cạnh bản build: cổng phải khớp, commit đưa cho luồng (miễn trừ lỗi đã biết theo commit);
+    - các lượt chạy: `closed` (đăng ký đóng), `open` (api khởi động lại với đăng ký mở), `wire`;
+    - cuối lượt chạy `reconcile` của worker.
+  - `e2e/genb-flow.mjs` (mới): trình duyệt (Chrome của máy, ngữ cảnh `Pixel 7 landscape`), lái bằng chính component của client. Mười bước
+    ghi ở đầu tệp. Đáp án captcha đọc từ DB thử theo SHA-256 của token; không cửa sau.
+  - `e2e/genb-wire.mjs` (mới): kịch bản không trình duyệt, gửi đúng Origin của site. Theo thứ tự:
+    - profile;
+    - `/api/user/auth`;
+    - login, verify, két;
+    - `/ws/card`, `/ws/mini` với `["jwt", token2]`: 100/104, rồi 317 khi tiền đổi, 310;
+    - logout, rồi verify trả 401.
+
+    Không in token, mật khẩu hay đáp án ra log.
+  - S1: `ISocketDialect.ClosesWhenKicked` (mới), `SimmsJsonSocketDialect.Kicked`, `SunwinSocketDialect`, `SocketSession.Kicked`,
+    `Closing.KickedOut`.
+  - S2, S3: `SimmsJsonProfile`.
+  - Test: `SocketProtocolTests.SimmsJson.cs`, `SocketProtocolTests.Dialect.cs`, `SocketGatewayTests.GenerationB.cs`,
+    `GenerationBRestTests.cs`.
+  - HĐĐN §1.3 (`eAuthenticator` không gửi, lỗi C3), §1.5 (`cfWeb`: sửa câu sai; bảng profile sáu chỗ), §2.7 (điều kiện 12: đường đi thật của client), §4.2 (105 lúc socket mở), câu
+    hỏi mở 4 (đã giải).
+  - THUAT-NGU: một dòng.
+- **Nghiệp vụ:**
+  - S1 — login hết tuổi hoặc nhàn rỗi quá hạn KHI socket đang mở (vòng quét tìm ra):
+    - MỌI socket đời B của login đó, card lẫn mini, nhận `[1,false,105,null,null,"<câu chữ>"]` rồi bị đóng (1008 `kicked`, hàng gửi xả
+      trước). Trước đây socket card nhận `[2,true,0]`, socket mini không nhận gì.
+    - Client: `onTokenExpired`, một lần nhờ chốt `isCallExpireCallback`; xoá `session_id`, tự đóng ba socket.
+    - Người chơi thấy CÙNG chữ với cú đá, "Tài khoản đã bị đăng xuất": `t[2]` là chuỗi (MGN:532-536 Hitclub). Câu "Phiên đăng nhập hết
+      hạn…" chỉ nằm ở `MessageLogOut[2]`.
+    - Lý do khác giữ `[2,true,code]`. Dây Sunwin không đổi: `ClosesWhenKicked` của Sunwin là false.
+    - Lý do đóng là `KickedOut` mới, không dùng lại `LoginEnded`: `LoginEnded` ghi log "work queue was full", sai với trường hợp này.
+  - S2 — profile gửi `cfWeb` tắt cả bốn ô:
+    - không gửi thì mặc định của client BẬT `isEnabled` và `isEnabledForRegister` (Hitclub GCM:151-156, Go88 GCM:170-175);
+    - khi đó đăng ký gọi `getSignedInUser` (PDK:221), hàm mà bản build không có ⇒ `ReferenceError`, không gửi gì;
+    - client thay cả đối tượng (Hitclub GCM:815, Go88 GCM:803) ⇒ gửi đủ bốn ô.
+  - S3 — profile gửi `configLobby: {}`:
+    - không gửi thì client giữ `null`, và `JackpotsNode.ts:40-41` đọc mà không kiểm ⇒ `TypeError`;
+    - mọi chỗ đọc khác có kiểm và rơi về JSON đóng gói trong bản build.
+- **Cạm bẫy:**
+  1. Bẫy localhost của `cfWeb` đi NGƯỢC chiều với điều lead nghĩ lúc đầu (lead xác nhận). Phần client tự tắt `isEnabled` trên `localhost` và
+     `127.0.0.1` nằm TRONG nhánh có `cfWeb` (GCM:815/803).
+     - Không gửi `cfWeb`: lỗi hiện ở mọi tên máy, kể cả 127.0.0.1 (lượt đầu bắt được lỗi ở đó).
+     - Gửi `cfWeb` mà `isEnabled` true: 127.0.0.1 che lỗi.
+     - Vì vậy e2e chạy ở `genb.test` (`--host-resolver-rules` của Chrome, chứng chỉ có `DNS:genb.test` và `IP:127.0.0.1`).
+       `genb-local.mjs` từ chối mọi tên loopback.
+  2. Hai cách ghi số dòng client:
+     - nguồn GỐC (`H:\out\…`) và nguồn ĐÃ VÁ mà bản build dựng từ đó (`H:\clients\…`) lệch nhau ở GCM: Hitclub :813 so với :815, Go88 :808
+       so với :803;
+     - mã và HĐĐN mới dẫn nguồn đã vá, ghi rõ commit (Hitclub a4589828e, Go88 41bdc9a8). Bảng khoá profile §1.3 của HĐĐN vẫn dẫn cây
+       gốc như cả mục 1;
+     - cây đã vá đang được làn Client sửa tiếp: số dòng đọc bằng `git show <commit của bản build>:<tệp>`, không đọc cây làm việc;
+     - các dòng BaseScene, MiniGameNode, WSHandlerBase trùng nhau ở cả hai cây.
+  3. 310 khi lấy lại focus và tự đăng nhập bằng mật khẩu đã lưu chỉ chạy trên điện thoại (`cc.sys.isMobile`; LS:577 xoá mật khẩu trên
+     trình duyệt máy tính). Vì vậy luồng chạy trong ngữ cảnh `Pixel 7 landscape`.
+     - Profile của ta không gửi `autoSavePassWordConfig.allowSave`, nên client không tự lưu mật khẩu.
+     - Bước 8 (điều kiện 12) đặt sẵn localStorage, như một bản build đã từng lưu mật khẩu.
+  4. Điều kiện 12 — client KHÔNG tự hiện popup đăng nhập (lượt đầu của bước 8 đỏ vì đoán vậy). Đường đi thật (LS của Hitclub đã vá):
+     - verify trả 401 ⇒ `resettoken` rồi `showLoginUi` (LS:476-482);
+     - không có phiên, không có sảnh công khai ⇒ `showUiLogin` (LS:1069, 542-555): tắt thanh tải, hiện các nút đăng nhập;
+     - chỉ khi bấm "Đăng nhập" (`onClickDangNhap`), `needAuth()` (captcha bắt buộc) mới đặt `isAutoLogin` false và hiện popup (LS:584).
+       Đăng nhập ngầm bằng mật khẩu đã lưu chỉ xảy ra nếu bấm trước khi câu trả lời `/api/user/auth` về.
+
+     Bước 8 giờ kiểm: verify 401, phiên bị xoá, nút đăng nhập hiện mà không kẹt sau thanh tải; bấm thì có popup với ảnh captcha; lần đăng
+     nhập ngầm (nếu có) bị trả 400 hoặc 203.
+  5. Đăng xuất từ popup người dùng: client nhận `[2,true,0]` ⇒ `onWSCardLogOut` POST `logout_url` rồi, vì đăng xuất từ giao diện, đặt
+     `location.href = currDomain` NGAY (MGN:475-520). Chính trang tự chuyển hướng nên câu trả lời của POST bị bỏ; server vẫn làm xong
+     (log api: `POST /api/user/logout` 20 ms). Bước 9 kiểm yêu cầu đã GỬI và việc server làm trong DB (login bị thu hồi, `revoke_reason` 1),
+     không kiểm câu trả lời mà trang không bao giờ đọc.
+  6. Client bỏ lần bấm đăng nhập thứ hai trong vòng 1 s (`PopupDangNhap.checkTimeLogin`). Luồng chờ 1,2 s.
+  7. Prefab đăng nhập của Hitclub không có nút đăng ký. Luồng đóng popup đăng nhập (`onClickClose`) rồi bấm `onClickDangKy` của
+     LoadingScene, như người chơi làm.
+  8. Ảnh captcha nằm trong atlas động 2048×2048: đọc kích thước thật ở `frame._original._texture`.
+  9. GamePlayManager và GameConfigManager không phải `@ccclass`: lấy qua `window.__require(<tên>).default.getInstance()`.
+  10. Ghi nhật ký của e2e (bản ghi khung, REST, bắt tay) che mọi ô bí mật và mọi chuỗi giống token từ 24 ký tự trở lên. Bắt tay chỉ ghi
+      `jwt` có đúng chỗ không và handle có rỗng không.
+  11. Bộ chuyển tiếp HTTP của `genb-local.mjs` từng chết giữa hai lượt chạy (`ERR_HTTP_HEADERS_SENT`). Nguyên nhân: api khởi động lại khi
+      một yêu cầu đang dở, header đã gửi, nhưng nhánh lỗi vẫn gọi `writeHead(502)`. Giờ nhánh đó cắt kết nối phía trình duyệt, như một
+      proxy phải làm. Lượt chạy trước đó không gặp: lỗi chỉ hiện khi trúng thời điểm.
+- **Lỗi của bản build, miễn trừ có hạn** (lead cổng duyệt 14/12): `KNOWN_DEFECTS` của `genb-flow.mjs`. Miễn trừ CHỈ áp khi
+  `build-info.json` của bản build có commit `a4589828e03ff884…` (Hitclub). Bản build khác không được miễn gì. Mỗi lỗi chỉ được miễn khi
+  đi TRỌN BỘ như lỗi gốc tạo ra; lệch số đếm thì không miễn gì.
+  - C1 (giao làn Client): URL mặc định của app giao dịch, `hit-exchange.sgame.us/exchange/api/v1/transaction?page=0&limit=2`
+    (`T607/RMCTradingAppConfig.ts`), bị CSP chặn.
+    - Chỉ miễn đúng URL đó, và chỉ khi nó đi trọn bộ: mỗi lần là một vi phạm `connect-src` của trang, một issue CDP, một yêu cầu ra origin
+      đó.
+    - Số lần không quá số lần vào sảnh (cmd 100).
+  - C2 (giao làn Client): `TypeError: Cannot set properties of null (setting 'y')`, ném tại `LobbyViewController.sortTab` (theo stack).
+    Miễn khi số lỗi của trang bằng số lần `cc._throw`, không quá số lần vào sảnh.
+  - C3 (giao làn Client, bên đó tên **C4**; lead giao 14/12, CHỜ GÓI cùng C1/C2): `TypeError: Cannot read properties of null (reading
+    'info')`, ném tại `LayerUserSecurityEAuthen.getQRCode`.
+    - Đường đi (a4589828e): `PopupUserInfo.onLoad` → `layerSecurity.init` (T627/PopupUserInfo.ts:98) → `getQRCode` đọc
+      `GameConfigManager.eAuthenticator.info` (T627/LayerUserSecurityEAuthen.ts:126-128). `eAuthenticator` mặc định `null` (GCM:386) và
+      profile không gửi.
+    - Miễn khi số lỗi của trang bằng số lần `cc._throw`, cả hai có khung đầu `getQRCode`, không quá số lần popup người dùng được dựng
+      (luồng móc `PopupUserInfo.prototype.onLoad` trong trang, đếm qua binding nên không mất khi trang chuyển hướng; không móc được thì
+      không miễn gì).
+    - Lead bỏ cách S4 (profile gửi `eAuthenticator`): gửi `{}` thì client gọi GET `/undefined`; gửi URL thật thì trỏ vào 2FA mà không ai
+      phục vụ — cả hai là nối dây vào chỗ trống.
+    - Hậu quả trên bản build này (lead đọc lại): lỗi ném giữa `onLoad` nên PopupUserInfo.ts:99-102 không chạy; bốn nút giữ trạng thái của
+      prefab (`iconVerifyKYC`, `btnRequestKYC`, `btnChangePassword`, `btnLogout`). Cocos bắt lỗi qua `cc._throw` và vẫn gọi `onLoad` của
+      component khác. Sau vá C4, :102 chạy với `isShowBtnChangePassword` = true (:52) ⇒ bước 9 không đổi; nhưng icon và nút KYC sẽ TẮT,
+      đúng ý bản gốc — e2e trên bản build kế đừng dựa vào hai thứ đó.
+  - Vi phạm, origin hay lỗi nào khác vẫn ĐỎ. 🔴 **Gỡ cả ba mục khi bản build kế có vá C1/C2 và C4 (làn Client).** Hitclub `45cc85cab` =
+    a4589828e + C1/C2; `171596ecc` = C4; chưa có bản build mang chúng.
+  - Go88 41bdc9a8 dừng ở bước captcha (`E2E_UNTIL=captcha`): bản build thiếu vá 11 (`fb2`), lỗi đã biết trong VA-CLIENT. Lead chạy lại
+    e2e đăng nhập Go88 khi có bản build kế.
+- **Kiểm:**
+  - `dotnet build Platform.slnx --no-incremental`: 0 cảnh báo, 0 lỗi. `dotnet test --no-build`:
+    - SocketProtocolTests (FakeHost) 277/277;
+    - PG (PG của làn, 127.0.0.1:55453) gen B + các cú đá Sunwin qua vòng quét và bus: 8/8;
+    - GenerationBRestTests 12/12;
+    - Platform.Architecture.Tests 96/96 (seam đông cứng: `ClosesWhenKicked` là thành viên mới của `ISocketDialect`).
+  - e2e Hitclub a4589828e (`genb.test`), lượt cuối sau build sạch: `closed` (mười bước) + `open` + `wire` ĐẠT.
+    - Miễn trừ ở `closed`: C1 3/3, C2 3/3 (ba lần vào sảnh), C3 1/1 (một popup người dùng). Ở `open`: C1 1/1, C2 1/1, C3 0.
+    - reconcile sạch: 26 tài khoản, 4 giao dịch, 8 bút toán, outbox 0.
+  - e2e Go88 41bdc9a8: `closed` tới bước captcha + `wire` (100/104, 317, 310, logout ⇒ verify 401) ĐẠT; reconcile sạch (24 tài khoản,
+    2 giao dịch, 4 bút toán, outbox 0).
+  - `doc_refs.py` OK; tệp mới và tệp đổi không BOM, không CR.
+- **Đột biến** (mỗi phép khôi phục bằng một lần GHI MỚI, mtime = bây giờ; phép trên `.cs` build lại `--no-incremental`):
+  - Server:
+    - `genb-kick0` (`Kicked` của đời B coi hết giờ như cú đá thường, `[2,true,0]`) ⇒ 4 đỏ: bài FakeHost 105 (Expired, Idle) + bài PG vòng
+      quét (expired, idle).
+    - `no-close` (`SocketSession` bỏ qua `ClosesWhenKicked`) ⇒ 4 đỏ, cùng bốn bài.
+    - `sunwin-105` (105 lọt lên dây Sunwin khi hết giờ) ⇒ 6 đỏ: `KickedLobbies` Expired/Idle ở cả MessagePack và JSON +
+      `A_kicked_lobby_is_told…` Expired/Idle.
+    - `sunwin-closes` (Sunwin đóng socket khi hết giờ) ⇒ 4 đỏ: `KickedLobbies` Expired/Idle ở hai mã hoá (bài ping sau cú đá).
+    - `no-cfweb` ⇒ 8/8 đỏ; `configlobby-null` ⇒ 8/8 đỏ (bài "sáu khác biệt", ghim từng byte).
+  - e2e (trình duyệt hoặc dây thật):
+    - `accessToken` đổi tên trên dây Go88 (`wire`) ⇒ socket card: LogIn không được nhận, không có cmd 100.
+    - bỏ 317 (`wire` Go88) ⇒ chuyển tiền trong sổ không có cmd 317.
+    - `isSubProtocol` false (Hitclub `closed`) ⇒ bước profile đỏ (socket mở thiếu `["jwt", token2]`).
+    - bỏ `pay.urls.postSafeLoad` (thay cho bỏ `popupFAQRemoteConfig`, vì client chịu được khi thiếu khoá đó; Hitclub `closed`) ⇒ bước sảnh
+      đỏ + lỗi `Cannot read properties of null (reading 'postSafeLoad')` tại `loginWithToken`.
+    - `genb-kick0` trong trình duyệt (Hitclub `closed`) ⇒ bước 7 đỏ: card/mini không có 105, chỉ nhận `[2,true,0]`.
+    - `cfweb-on` (bật `isEnabled`/`isEnabledForRegister`, Hitclub `open` trên `genb.test`) ⇒ `ReferenceError: getSignedInUser is not
+      defined`.
+    - `inject` (pha `open`: một lỗi đúng chữ của C2 nhưng ném nơi khác + một yêu cầu tới origin của C1 ở đường khác) ⇒ ba phép kiểm CSP
+      trang, CSP CDP, lỗi chưa bắt đều ĐỎ, chỉ liệt kê đúng các mục tiêm; NOTE vẫn miễn C1/C2 1/1.
+    - `inject-closed` (pha `closed`, sau bước 9: một lỗi đúng chữ của C3 nhưng ném nơi khác) ⇒ "lỗi chưa bắt" ĐỎ, chỉ liệt kê
+      đúng lỗi tiêm (khung `eval`); NOTE vẫn miễn C1 3/3, C2 3/3, C3 1/1.
+- **Tệp chạm Sunwin:** `ISocketDialect.cs`, `SunwinSocketDialect.cs` (thêm `ClosesWhenKicked` → false), `SocketSession.cs` (đóng khi
+  phương ngữ đòi), `Closing.cs` (thêm `KickedOut`), `SocketProtocolTests.Dialect.cs` (ghim thêm Idle, socket còn mở sau cú đá: ping
+  được trả lời).
+
 ## 2026-12-13 — Cổng đời B 2.1 + 2.2, bước B5: cửa cổng chuyển REST và socket đời B, đăng ký production giữ đóng (nhánh `portal/login-lobby`)
 
 - **Việc:** cửa của cổng đời B (`deploy/portal/Caddyfile`, Caddy riêng của mỗi cổng) bỏ profile tĩnh của bước 1.2 và chuyển đường của client

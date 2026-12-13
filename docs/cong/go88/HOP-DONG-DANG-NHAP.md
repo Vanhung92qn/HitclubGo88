@@ -112,7 +112,7 @@ lớp: mọi lần đọc sâu đều đứng sau phép kiểm `null`/`undefined
 | `gameStatusConfig.{urlAPIMaintenance, lsBaoTri, lsCommingSoon, lsHot, lsNew}` | GCM:769 | bảo trì từng game (mục 4.5) | [AGENT] |
 | `configLivestream.*`, `lodeConfig.*`, `kenoSocket`, `numbergame.*` | GCM:921-1239 | socket riêng (mục 5) | [AGENT] |
 | `reCaptchaInfo.{siteK, actLogin}`, `isEnableRecaptcha` | GCM:921; `T024/ReCaptchaManager2.ts:19-31` | reCAPTCHA (mục 2.1) | [AGENT] |
-| `cfWeb.{isEnabled, isEnabledForLogin}` | GCM:808 | thêm ô `d` (wasm) vào thân đăng nhập. Client tự tắt trên app native và trên `localhost`, `127.0.0.1` (GCM:808 [TỰ ĐỌC]) ⇒ e2e chạy ở `localhost` không bao giờ gửi `d` | [AGENT] |
+| `cfWeb.{isEnabled, isEnabledForRegister, isEnabledForLogin, isEnabledForVerifyToken}` | GCM:169-174, 808; PDK:221; PDN:474 | mặc định của client là BẬT: `isEnabled` và `isEnabledForRegister` true, hai ô kia false (GCM:169-174). Bật thì thân đăng ký (PDK:221) và thân đăng nhập (PDN:474) thêm ô `d` = `getSignedInUser(...)` của wasm. Profile có `cfWeb` thì client thay CẢ đối tượng (GCM:808), ô thiếu thành `undefined`; chỉ trong nhánh đó nó mới tự tắt `isEnabled` trên app native và trên `localhost`, `127.0.0.1` (cùng dòng). Không gửi `cfWeb` ⇒ đăng ký gọi `getSignedInUser` ở MỌI tên máy (mục 2.7) | [TỰ ĐỌC] |
 | `fgIDConfig.pathInternals` | FGM:15 | header `X-FG-ID` | [AGENT] |
 | `broadcast` | GCM:764-766 | chữ chạy mặc định, tách theo `\n` | [TỰ ĐỌC] |
 
@@ -123,6 +123,12 @@ Khoá chỉ phục vụ giao diện hay nội dung (đọc trong GCM:743-1309) [
 
 **Profile của ta quyết dấu vết bên thứ ba** [SUY từ các dòng [TỰ ĐỌC] trên]: client chỉ POST `collect_url`, chỉ GET `jackpot_url` /
 `logDeviceURL` khi khoá có giá trị ⇒ bỏ khoá khỏi profile là đủ, không phải vá client. `firebaseConfig` cũng thế [AGENT].
+
+**`eAuthenticator` không gửi** (lead cổng chốt 14/12, bước B6) [TỰ ĐỌC]:
+- Lý do: gửi `{}` thì client gọi GET `/undefined`; gửi URL thật thì nó trỏ vào xác thực hai lớp mà không ai phục vụ.
+- Hệ quả trên Hitclub a4589828e: client đọc khoá này mà không kiểm. Mở popup người dùng thì `PopupUserInfo.onLoad` →
+  `LayerUserSecurityEAuthen.getQRCode` ném `TypeError` (`T627/PopupUserInfo.ts:98`, `T627/LayerUserSecurityEAuthen.ts:126-128`).
+- Mỗi client có bảy chỗ đọc như vậy; làn Client vá dưới tên C4. Trước khi có bản build mang vá, e2e miễn đúng lỗi này (NHAT-KY, B6).
 
 ### 1.4 appConfig / `config-enc-v2.json` — ngoài đường đăng nhập
 
@@ -206,7 +212,7 @@ Bước 0.2 đã tự đọc LCA (183 dòng) và `T583/appConfig.js:18-20` [TỰ
 | `analyticConfig` (`enable`, `endpoints`) | GCM:754; `T000/AnalyticService.ts:58-75`; LS:809 | gửi sự kiện tới `endpoints` |
 | `cfTestCon` | GCM:754 (mặc định GCM:402-411) | đo kết nối tới URL trong khoá |
 | `reCaptchaInfo`; `isEnableRecaptcha` = 1 | GCM:921; PDN:385; `T024/ReCaptchaManager2.ts:19-31` | reCAPTCHA của Google. Vỏ trang vá bỏ script reCAPTCHA ⇒ bật lên là hỏng đăng nhập |
-| `cfWeb` có `isEnabled` | GCM:808; PDN:474-480 | thêm ô `d` từ `wasm/main.wasm` của chủ cũ. Client vá gỡ tệp wasm này (lead cổng 12/12) ⇒ bật lên là hỏng đăng nhập (`getSignedInUser` không tồn tại) |
+| `cfWeb` có `isEnabled`, hoặc KHÔNG có `cfWeb` (mặc định bật, GCM:169-174) | GCM:808; PDK:221; PDN:474-480 | thêm ô `d` từ `wasm/main.wasm` của chủ cũ. Client vá gỡ tệp wasm này (lead cổng 12/12) ⇒ `getSignedInUser` không tồn tại: đăng ký ném `ReferenceError`, không gửi gì. Profile 2.1 gửi `cfWeb` tắt cả bốn ô |
 | `splitCf` | GCM:743-753 | profile tự sửa theo hệ máy |
 | `newBrand.*` | GCM:786; PDN:502-514 | trỏ người chơi sang tên miền của thương hiệu khác |
 | `facebook_url`, `botTelgramURL`, `support_telegram_url`, `messenger_url`, `live_chat_url`, `liveChatOriginalUrl`, `isUseLiveChatInhouse` | GCM:870, 900, 921 | mở trang hay iframe của bên thứ ba |
@@ -219,7 +225,10 @@ mục 2.1):
   màu gamehost đang chạy (như `/ws/*` của Sunwin). Không đường nào khác của api ra ngoài (relay Live, `/health/ready` ở trong). Không
   access log: `verify?token=` mang `session_id`, `Sec-WebSocket-Protocol` mang `token2`. `DeployConsistencyTests` đối chiếu các đường
   này với hằng số trong mã.
-- So từng khoá với profile tạm, CHỈ khác bốn chỗ (bài test so cây JSON, đòi đúng tập khác biệt này):
+- So từng khoá với profile tạm, CHỈ khác sáu chỗ (bài test so cây JSON, đòi đúng tập khác biệt này, và ghim nguyên byte `cfWeb`,
+  `configLobby`; profile chỉ đi bằng JSON nên chỉ có một mã hoá). Hai chỗ `cfWeb`, `configLobby` thêm ở B6 (lead cổng duyệt S2, S3 ngày
+  14/12) sau khi e2e trên bản build Hitclub a4589828e bắt được lỗi; dòng client dẫn theo nguồn đã vá của bản build đó (Hitclub `H:\clients\hitclub`
+  a4589828e, Go88 `H:\clients\go88-m1` 41bdc9a8):
 
 | Khoá | Profile tạm | Profile 2.1 | Vì sao |
 |---|---|---|---|
@@ -227,6 +236,8 @@ mục 2.1):
 | `server_vg.mini_game.isSubProtocol` | `false` | `true` | như trên |
 | `user.register_url` | không có | `https://<host>/api/user/register` | đăng ký chạy thật (mục 2.7). Thiếu thì client POST vào chính trang |
 | `profileSource` | `"portal-door-temporary"` | không có | khoá đánh dấu profile tạm, client không đọc |
+| `cfWeb` | không có | `{"isEnabled": false, "isEnabledForRegister": false, "isEnabledForLogin": false, "isEnabledForVerifyToken": false}` | không gửi thì mặc định của client bật (Hitclub GCM:151-156, Go88 GCM:170-175) ⇒ đăng ký ném `ReferenceError: getSignedInUser` (PDK:221). Client thay cả đối tượng (Hitclub GCM:815, Go88 GCM:803) ⇒ gửi đủ bốn ô, đúng tên |
+| `configLobby` | không có | `{}` | không gửi thì client giữ `null` (Hitclub GCM:366, Go88 GCM:357) và nút hũ của sảnh đọc `configLobby.configJackpotsNode` không kiểm (`T588/JackpotsNode.ts`:40-41) ⇒ `TypeError`. Mọi chỗ đọc khác có kiểm và rơi về JSON đóng gói trong bản build (`T589/LobbyViewController.ts`:379-381 Hitclub, :328-330 Go88) |
 
 - Giữ nguyên: `user.{login_url, verify_token_url, logout_url, auth_url}`, `server_vg.card_game.{uri, isNeedVerifyTokenFirst: false,
   isSkipVerifyWhenLogin: false}`, `server_vg.mini_game.uri`, `pay.urls.postSafeLoad`, `isEnableRecaptcha: 0`, `popupFAQRemoteConfig: {}`.
@@ -528,7 +539,15 @@ vá (`H:\clients\go88-m1`) cùng mã. PDK = `T619/PopupDangKy.ts`. Quyết đị
 1. Thân không có `token` (token captcha) hay `captcha` ⇒ `code: 400, auth: 1, message: "Vui lòng nhập mã xác thực"`. Client toast rồi
    hiện ô captcha ([H] PDN:527-533). Ngoại lệ: lúc tự đăng nhập bằng mật khẩu đã lưu (`isAutoLogin` = `"true"`, đặt sau một lần đăng ký
    có lưu mật khẩu, PDK:200-202, hoặc đăng nhập có bật tự đăng nhập, PDN:633-637), PDN:516 bỏ qua khối đó nên client chỉ toast. e2e đòi
-   người chơi kết thúc ở popup đăng nhập có ảnh captcha, không kẹt ở màn tải.
+   người chơi kết thúc ở popup đăng nhập có ảnh captcha, không kẹt ở màn tải (`e2e/genb-flow.mjs` bước 8, chạy bằng `e2e/genb-local.mjs`).
+   Phiên đã lưu mà hết (Hitclub đã vá, B6 đo thật):
+   - xác thực phiên trả 401 ⇒ client xoá phiên đã lưu (`resettoken`), hết phiên thì không tự đăng nhập, đi `loadPublicLobby`, không có sảnh
+     công khai ⇒ `showUiLogin`: tắt thanh tải, hiện các nút đăng nhập ([H] LS:476-482, 1069, 542-555);
+   - người chơi bấm "Đăng nhập": captcha luôn bị đòi (`needAuth`) nên `onClickDangNhap` tắt `isAutoLogin` và hiện popup như thường, có
+     ảnh ([H] LS:584);
+   - lần đăng nhập ẩn bằng mật khẩu đã lưu chỉ xảy ra nếu bấm trước khi trả lời `auth` về; khi đó server trả 400 `auth: 1`.
+   Client chỉ lưu mật khẩu khi profile có `autoSavePassWordConfig.allowSave` và máy không phải trình duyệt máy tính
+   (`T607/RMCAutoSavePassword.ts`); profile của ta không gửi khoá đó, nên bước 8 tự đặt sẵn localStorage như một bản build từng lưu mật khẩu.
 2. Tiêu captcha thất bại (lạ, hết hạn, đã dùng) hoặc đáp án sai ⇒ `code: 203, message: "Mã xác thực không đúng"`. Client xin captcha mới,
    xoá ô, toast ([H] PDN:553-560).
 3. Đăng nhập lỗi (sai mật khẩu, khoá, bảo trì…) ⇒ `code: 1` kèm câu chữ. Client toast và, vì ô captcha đang hiện, tự xin captcha mới
@@ -649,6 +668,21 @@ Cả đối tượng được giữ ở `loginDict`. Sau đó LS GET `logDeviceU
   chúng là của Sunwin).
 - Từ chối đăng nhập socket: mã 105 cho login hết tuổi hoặc nhàn rỗi quá hạn, ở cả hai socket (client gọi `onTokenExpired`, đặt cho mọi
   socket ở BS:89-91; cờ `isCallExpireCallback` cho nó chạy một lần); mọi lý do khác mã 0 kèm câu chữ (mục 3).
+- Login hết tuổi hoặc nhàn rỗi quá hạn KHI socket đang mở (vòng quét của gamehost tìm ra; B6, lead cổng duyệt S1 ngày 14/12): MỌI socket
+  của login đó — card lẫn mini — nhận `[1, false, 105, null, null, "<câu chữ>"]`, khung trả lời đăng nhập của token hết hạn, rồi server đóng
+  socket (1008 `kicked`) sau khi đã xả hàng gửi. Không gửi cú đá `[2, true, 0]` như các lý do khác.
+  - Cả hai socket đọc khung này ở `WSHandlerBase.onWsReciveMessage` (WHB:428-429, cả hai cổng). Socket nào đọc trước thì
+    `BaseScene.onTokenExpired` chạy, một lần (Go88 BS:145-147, Hitclub BS:146-148).
+  - Người chơi thấy CÙNG chữ với cú đá: `onTokenExpired` gọi `onWSCardLogOut([2, true, "Phiên đăng nhập hết hạn, vui lòng đăng nhập
+    lại!"])` (Go88 BS:156, Hitclub BS:157). `showPopupYouAreLogout` nhận `t[2]` là chuỗi, không phải 2 hay 4, nên hiện "Tài khoản đã bị
+    đăng xuất" (Go88 MGN:537-541, Hitclub MGN:532-536).
+  - Câu "Phiên đăng nhập hết hạn…" chỉ nằm ở `GamePlayManager.MessageLogOut[2]` (Go88 MGN:498-500, Hitclub MGN:493-495). Nó cũng được ghi vào localStorage
+    `message`, nhưng chỉ trên trình duyệt di động khi `ishtml` là `"true"`, và không chỗ nào của client đọc lại khoá đó.
+  - Khác cú đá ở phía client: `onTokenExpired` xoá `<env>session_id` trong localStorage, tắt nối lại và tự đóng cả ba socket.
+  - Gửi cho cả hai socket để trang rời sảnh cùng một đường, bất kể socket nào đọc trước.
+  - Bấm OK ⇒ `currDomain` (trang hiện tại, bỏ query; Go88 GCM:546) ⇒ popup đăng nhập có ảnh captcha.
+  - Dây Sunwin không đổi: `ISocketDialect.ClosesWhenKicked` của Sunwin là false. Có bài ghim khung và việc socket còn mở với Expired và Idle,
+    ở cả hai mã hoá.
 - Bảo trì (`LoginEnd.Maintenance`) cũng mã 0, KHÔNG dùng mã 104 của client (lead cổng chốt 13/12). Dòng client ở [H] (`H:\clients\hitclub`):
   - `LoginEnd.Maintenance` là login bị THU HỒI trong đợt bảo trì toàn site (V561): xong bảo trì người chơi phải đăng nhập lại.
   - Mã 104 chỉ phát sự kiện `ON_LOGIN_FAIL` rồi `closeSocket(false)` (`T643/WSHandlerBase.ts`:431-437). Chỉ cảnh tải nghe sự kiện đó
@@ -732,8 +766,8 @@ Danh sách game nằm sẵn trong client; server chỉ bật/tắt:
 3. `config-enc-v2.json`: nhánh FULL trỏ GitHub của chủ cũ; tệp mã hoá thì `decode_config` không tồn tại. Đội client xử lý thế nào (chỉ
    ảnh hưởng game nhúng)? Một cách không cần tệp mã hoá: client để FULL rỗng, trang của ta đặt `window.dataConfigM` bằng JSON thường
    (LCA:43-48, mục 1.4).
-4. Wasm gán `dkm` (ô `csrf`) và `getSignedInUser` (ô `d`) làm gì: chưa đọc được `main.wasm`. Đề nghị profile để `cfWeb` tắt; backend
-   không đòi `csrf`.
+4. Wasm gán `dkm` (ô `csrf`) và `getSignedInUser` (ô `d`) làm gì: chưa đọc được `main.wasm`. Backend không đòi `csrf`. Đã giải ở B6:
+   profile gửi `cfWeb` tắt cả bốn ô (mục 1.5) — không gửi thì mặc định của client là BẬT.
 5. USER_INFO phải đẩy ngay sau `[1, true]` — kết luận từ grep; xác nhận bằng client thật.
 6. Socket XD và TechPlay có thật là mã chết? Xác nhận trước khi quyết định không làm.
 7. Profile thiếu `zoneNameLiveGames` ⇒ khung đăng nhập socket Live mang zone `undefined` — phải có khi làm Live.

@@ -917,7 +917,8 @@ internal sealed partial class SocketSession(
     /// A kick in its turn (docs/THIET-KE-P4.md §4.5.2): each zone still logged in with that login is logged out — told as the
     /// dialect says, in the frame type it logged in with, or silently (Sunwin: the lobby and the Dual zone with [2,true,R], the
     /// minigame silently, C4) — each remembered signature forgotten with its session. A socket left with no zone logged in must log in again within
-    /// <see cref="LoginDeadline"/>. A zone already logged out, or logged in since with another login, is left alone.
+    /// <see cref="LoginDeadline"/>, unless the dialect closes it for that reason (the generation-B wire, for a login ended by time). A zone
+    /// already logged out, or logged in since with another login, is left alone.
     /// </summary>
     private Closing? Kicked(long loginId, LoginEnd reason)
     {
@@ -950,6 +951,13 @@ internal sealed partial class SocketSession(
         {
             _metrics.Kicked(reason);
             Log.Kicked(logger, loginId, reason);
+
+            // Closed, if the dialect says so, once no zone is logged in: what the kick told goes out first (CloseAsync sends the
+            // queued frames before its close). A zone still logged in with another login keeps the socket.
+            if (closing is null && _lobby is null && _miniGame is null && _dual is null && _dialect.ClosesWhenKicked(reason))
+            {
+                closing = Closing.KickedOut;
+            }
         }
 
         return closing;
