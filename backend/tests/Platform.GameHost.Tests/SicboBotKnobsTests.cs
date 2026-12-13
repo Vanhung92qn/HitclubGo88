@@ -55,7 +55,16 @@ public sealed class SicboBotKnobsTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await SicboWorld.CreateAsync(db, Ct);
+        // The lone crowd name is not a big name: a big name races in no top (CrowdBigNames), one id in a hundred is one, and the ids
+        // of TaiXiuWorld come from one counter for the whole test process, so the id this test gets depends on how many players the
+        // tests before it made. Alone it gets 9001; in a full run it can be a big name's, and the top comes out empty (red once on
+        // 2026-12-13; made red again by taking id 9010, a big name).
         var name = await world.Players.PlayerAsync(0, Ct);
+        while (CrowdBigNames.IsBigName(name.Id))
+        {
+            name = await world.Players.PlayerAsync(0, Ct);
+        }
+
         await using (var kind = db.Admin.CreateCommand($"UPDATE identity.player SET kind = 3 WHERE id = {name.Id}"))
         {
             await kind.ExecuteNonQueryAsync(Ct);
