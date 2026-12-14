@@ -85,6 +85,7 @@ Server chỉ biết một bộ mã game: **mã chuẩn** (`game_id` trong databa
 
 | Mã chuẩn | Họ · bản | Máy / luật | Gid client | Cấp |
 |---|---|---|---|---|
+| 2001 | Tiến Lên · bản Hitclub/Go88 Đếm Lá | `HeavyBombs` (`Games.TienLen.HeavyBombs`, `HeavyBombsRules`; `TienLenVariants`; host chạy trên mọi cổng, V583 đóng; dây đời B: làn Bàn game bài, B4) | Hitclub, Go88: 1 (trùng gid Sunwin của bản `LightBombs`) | lead cổng 2026-12-14, lead chung xác nhận 14/12 (2000 + 1, gid Sunwin của Tiến Lên) |
 | 2002 | Sâm Lốc · bản Hitclub/Go88 | `PairStraights` (`Games.SamLoc.PairStraights`, `PairStraightsRules`) | Hitclub, Go88: 2 (trùng gid Sunwin của bản `FoursOnly`) | lead cổng, 2026-12-13 (2000 + 2, gid Sunwin của Sâm Lốc) |
 | 2004 | Mậu Binh · bản Hitclub/Go88 | `ScaledScoops` (`Games.MauBinh.ScaledScoops`, `ScaledScoopsRules`; `MauBinhVariants`; host chạy trên mọi cổng, V580 đóng; chưa có dây đời B) | Hitclub, Go88: 4 (trùng gid Sunwin của bản `FlatScoops`) | lead cổng, 2026-12-14 (2000 + 4, gid Sunwin của Mậu Binh) |
 | 2008 | Phỏm · bản Hitclub/Go88 | `RisingEats` (`Games.Phom.RisingEats`, `RisingEatsRules`; `PhomVariants`; host chạy trên mọi cổng, V579 đóng; dây đời B: làn Game bài 2) | Hitclub, Go88: 8 (trùng gid Sunwin của bản `FlatEats`) | lead cổng, 2026-12-14 (2000 + 8, gid Sunwin của Phỏm); lead chung xác nhận 14/12 |

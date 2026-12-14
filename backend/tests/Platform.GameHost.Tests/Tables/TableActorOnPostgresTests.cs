@@ -10,6 +10,7 @@ using Platform.GameHost.Games.TienLen;
 using Platform.GameHost.Realtime;
 using Platform.GameHost.Tables;
 using Platform.GameHost.Tests.TienLen;
+using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Tables;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.Tables;
@@ -320,19 +321,30 @@ public sealed class TableActorOnPostgresTests(PostgresFixture fixture)
 
         public TableActor Table { get; }
 
-        /// <param name="game">A version of Tiến Lên (<see cref="TienLenVariants"/>). One with no row of its own yet — 2001 and 3001, which V583 /
-        /// V584 bring in — is given its switch, open, and its row of game.card_game here, as the owner, on this database alone.</param>
+        /// <param name="game">
+        /// A version of Tiến Lên (<see cref="TienLenVariants"/>). One its migration brought in closed (2001, V583) is opened as the operator
+        /// opens it; one with no row of its own yet — 3001, which V584 brings in — is given its switch, open, and its row of game.card_game
+        /// here, as the owner, on this database alone.
+        /// </param>
         public static async Task<RealTable> OpenAsync(TestDatabase db, int places, int game = TienLenVariants.LightBombsGameId)
         {
             var cards = await CardTableWorld.CreateAsync(db);
             if (game != CardTableWorld.Game)
             {
-                await using var command = db.Admin.CreateCommand(
-                    $"""
-                    INSERT INTO game.game_switch (game_id, open, changed_at, changed_by, note) VALUES ({game}, true, now(), 'test', 'what V583 / V584 bring in, opened');
-                    INSERT INTO game.card_game (game_id) VALUES ({game});
-                    """);
-                await command.ExecuteNonQueryAsync(Ct);
+                var switches = new GameSwitchStore(db.App);
+                if (await switches.ReadAsync((short)game, Ct) is null)
+                {
+                    await using var command = db.Admin.CreateCommand(
+                        $"""
+                        INSERT INTO game.game_switch (game_id, open, changed_at, changed_by, note) VALUES ({game}, true, now(), 'test', 'what V584 brings in, opened');
+                        INSERT INTO game.card_game (game_id) VALUES ({game});
+                        """);
+                    await command.ExecuteNonQueryAsync(Ct);
+                }
+                else
+                {
+                    Assert.NotNull(await switches.SetAsync((short)game, open: true, "the operator", null, Ct));
+                }
             }
 
             var real = new RealTable(cards, await cards.TableAsync(seats: places, stake: Stake, game: game), places, game);

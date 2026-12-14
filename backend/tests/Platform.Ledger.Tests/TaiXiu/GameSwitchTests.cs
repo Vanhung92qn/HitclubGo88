@@ -71,7 +71,8 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And the gen-B portals' two live games (2305, 2306, V587), closed too, each with its lease row.
         // And Tài Xỉu MD5 (2100, V581), closed too, with its lease row; and Phỏm RisingEats (2008, V579), closed too.
         // And Bắn Cá Hải Thần (2400, V590), closed too.
-        Assert.Equal(69L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        // And Tiến Lên HeavyBombs (2001, V583), closed too.
+        Assert.Equal(70L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
         Assert.False((await switches.ReadAsync(404, Ct))!.Open);
         Assert.False((await switches.ReadAsync(2, Ct))!.Open);
         Assert.False((await switches.ReadAsync(4, Ct))!.Open);
@@ -142,6 +143,13 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         Assert.Equal("migration V579", risingEats.ChangedBy);
         Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.card_game WHERE game_id = 2008"));
         Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.lease WHERE game_id = 2008"));
+
+        // Tiến Lên HeavyBombs (V583), Đếm Lá of the gen-B portals, comes in closed the same way: its row of game.card_game, no lease.
+        var heavyBombs = (await switches.ReadAsync(2001, Ct))!;
+        Assert.False(heavyBombs.Open);
+        Assert.Equal("migration V583", heavyBombs.ChangedBy);
+        Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.card_game WHERE game_id = 2001"));
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.lease WHERE game_id = 2001"));
 
         // The gen-B portals' Live Tài Xỉu and Live Xóc Đĩa (V587) come in closed the same way, each with its lease row.
         foreach (short game in new short[] { 2305, 2306 })
@@ -286,7 +294,8 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And the gen-B portals' two live games' (V587).
         // And Tài Xỉu MD5's (V581), and Phỏm RisingEats' (V579).
         // And Bắn Cá Hải Thần's (V590).
-        Assert.Equal(69L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        // And Tiến Lên HeavyBombs' (V583).
+        Assert.Equal(70L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
     }
 
     /// <summary>
