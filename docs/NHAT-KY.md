@@ -3,6 +3,46 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Live đời B, C5 bước C4: số dư cho trang đời B; số ván Dealer làm `roundId` ở XD, TXJ, BC (nhánh `portal/live-genb`)
+
+- **Việc**: bước C4 của [`cong/THIET-KE-C5-DOI-B.md`](cong/THIET-KE-C5-DOI-B.md) (lead cổng chọn A 15/12, kèm điều kiện tiền và điều kiện `roundId`).
+  - Chỗ rẽ `IC5Dialect.ExtrasOf` ⇒ `C5Extras(Balance, RoundId)`: Sunwin `None` ở mọi bàn; đời B `Balance` ở 8 bundle, `RoundId` ở XD, TXJ, BC.
+    Ghế hỏi `C5LiveSocket.Extras` (trang đọc gì), không hỏi cổng nào.
+  - 5 bàn trước đây không báo số dư (320, 322, 324, 327, 328), chỉ phía đời B: `balance` trong 100; 102 ngay sau 103 của cược nhận và sau
+    lời nhận tip (số dư giao dịch của chính khoản tiền đưa lại); 102 ngay sau 104 của ván người chơi có tiền (đọc sau `COMMIT` quyết toán /
+    hoàn); SBW thêm 102 sau báo huỷ ván. 321, 323, 435 đã báo số dư mọi cổng từ trước — không đổi.
+  - 321, 323, 327 đời B: `roundId` = số ván Dealer dạng chuỗi ở 100 / 101 / 104 (`C5LiveSocket.WithRoundId`; không gửi số 0).
+  - `ILedgerAccounts` tiêm vào 5 game (`Ledger`); `C5Balance.ReadAsync` đọc một lần có hạn, hỏng ⇒ null + cảnh báo của ghế, không 0.
+- **Điều kiện lead** (luật 12, 19, 20), làm và đo ở §2.7:
+  - 102 sau cược / tip = `said.Balance` / `answer.Balance`; null (đọc lại ngoài giao dịch) ⇒ không 102.
+  - 102 sau 104 đọc sau `COMMIT`: ghế chỉ hiện kết quả khi ván của ta `Settled` / `Voided`. Bài giữ dòng `game.live_bet_round` chứng minh.
+  - Đọc hỏng ⇒ không 102, không 0, không số cũ; cảnh báo `<Game>.Log.ReadFailed` (game + người chơi, không token).
+  - 100 khi đọc số dư hỏng: chưa gửi, nhịp kể sau đọc lại; client trong lúc đó (file:dòng ở §2.7): không gửi cược, im 30 s ⇒ nối lại, SBW
+    đòi 100 trong hạn rồi tự nối lại; ghế RH gửi 101 `waiting`.
+  - `roundId`: không thấy quay vòng hay về 0 (số `roundNumber` upstream; khoá `game.live_round`; shoe mới không về 0; ván kế = số + 1).
+    Ghi rõ lệch khỏi đề xuất §8 câu 6 ("id ván của ta") ở §2.7 và §8.1 câu 6.
+- **Bài**: `C5DialectExtrasTests` (3); 4 bài đi thật mới (5 bàn số dư; 3 bàn `roundId`; Sunwin 7 bàn không gì; RH khoá sổ / khoá dòng ván);
+  bài huỷ ván Sicbo của C3 thêm 102 sau 103 rỗng.
+- **Kiểm**: trên main `5fde9dcb` (nhánh dựng lại bằng cherry-pick; dòng ± của commit mã trùng bản trước, md5 `df663cd7e236`):
+  - build cả solution `--no-incremental`: 0 cảnh báo, 0 lỗi;
+  - `*c5*` / `*C5*` / `*_page_is_told_the_table_bets_*` / `*voided*` + 2 bài mới tên không chứa `c5`: 154/154 (147 bài lead cổng chạy ở C3
+    + 7 bài mới), không sửa dòng nào của bài Sunwin; bài huỷ ván Sicbo C3 thêm một dòng (102 sau 103 rỗng);
+  - bài kiến trúc 96/96; `doc_refs` OK.
+- **Đột biến** (mỗi phép build `--no-incremental` rồi khôi phục bằng `git checkout --`): cả 6 ĐỎ đúng lý do.
+  1. `RongHoLiveFrames.SceneOf` hiện kết quả không chờ ván `Settled` / `Voided` (:98) ⇒ bài khoá đỏ: thấy 104 trong lúc quyết toán còn bị
+     chặn. Lần chạy đầu bài cũng đỏ nhưng ở chỗ khác — kiểm số dư DB sau 104 (9 990 000, trang đã nhận 104 + 102 trước `COMMIT`): đoạn "3 lần
+     kể" đọc khung 101 đệm từ lúc đóng ván, không thấy khung gửi trong lúc giữ. Sửa bài: chờ bàn có kết quả Dealer với ván còn `Closed`, rồi đọc
+     MỌI khung tới hết 3 s; chạy lại đột biến ⇒ đỏ đúng chỗ.
+  2. BAC (324) bỏ 102 sau 104 ⇒ bài 5 bàn đỏ: "101" thay "102 10009500".
+  3. `SunwinC5Dialect.ExtrasOf` bật số dư và `roundId` ⇒ bài Sunwin đỏ (320: 100 có `balance`) + bài `C5DialectExtrasTests` Sunwin đỏ.
+  4. XD bỏ `roundId` ở 101 ⇒ bài `roundId` đỏ (321: null thay số ván).
+  5. `C5Balance.ReadAsync` trả 0 khi đọc hỏng ⇒ bài unit đỏ (0 thay null) + bài khoá đỏ ("100  True": trang nhận 100 có `balance` khi sổ bị khoá).
+  6. SBW bỏ 102 sau hoàn tiền ⇒ bài huỷ ván 322 đỏ ("101" thay "102 10000000").
+- **Tải máy**: trước lượt đột biến CPU 48 %, RAM trống 2,9 GB, 2 tiến trình dotnet; giữa lượt CPU 100 %, 4,9 GB, 20 (việc khác trên máy).
+  Lượt xanh: trước CPU 87 %, 1 GB, 22; sau build 63 %, 6,4 GB, 2; giữa bộ C5 43 %, 6,9 GB, 3; sau 100 %, 4,6 GB, 21 (việc khác). Build
+  `-nodeReuse:false`, mỗi lần một tiến trình test, lọc theo tên phương thức.
+- **Kế**: C5 (chat đời B: chữ ký `sg_…`, PING ⇒ PONG). Công tắc 320–435 vẫn đóng.
+
 ## 2026-12-15 — Bàn game bài đời B: B2→B5 rebase lên M5 `5fde9dcb`, bài ghim host Sunwin, game-probe với 2001/3001 (nhánh `portal/card-table-b45`)
 
 - **Việc:** lead cổng đổi cách gộp B4 + B5: gộp khi rebase xong và PG xanh; công tắc 2001 / 3001 vẫn ĐÓNG. Lead gốc đồng ý kèm 6 điều kiện
