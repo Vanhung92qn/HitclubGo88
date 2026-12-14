@@ -3,6 +3,33 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Live đời B: bài *Guests* C5 không còn phụ thuộc giờ chạy (nhánh `portal/live-genb`, chỉ sửa test)
+
+- **Việc**: lead cổng duyệt hướng 2 kèm 5 điều kiện (15/12). Hai commit chỉ sửa test: `cd4ec441` chờ khách theo đồng hồ (2 phút, ba lần liền) thay vì 30 lần
+  kiểm; `d451d1be` cho năm bài 324, 328, 323, 321, 435 tự đăng ký `CrowdTimeline` (`CrowdUses.Of`) với **ngày đầy** (mọi giờ = 1000 ‰).
+  - Gốc lỗi: số khách = Size × đường ngày chung (`CrowdDay.Shared`) của giờ thật VN — 04–05h chỉ còn ~28 % đỉnh. Kế hoạch ván vẽ MỘT lần lúc ván
+    mở, mỗi khách cược với xác suất 0,9 ⇒ ván không có phỉnh với P = E[0,1^k]. Đo trên chính bộ chia của host (`CrowdNames.InUse`, 40 bộ tên × 30
+    ngày, mỗi 5 phút): với đường chung P(0 khách) 4,2–5,1 % lúc 05h ở cấu hình 20/10 ⇒ Baccarat Live đỏ ở :79 lúc 06:12 VN.
+  - Ngày đầy vẫn chưa đủ: 20/10 còn 4,96e-6 (Baccarat), 3,95e-6 (Long Bảo), 6,33e-6 (Bầu Cua), 1,10e-6 (XĐ 30/12), 1,15e-5 (Roulette) —
+    chưa dưới 1e-6. Thay vì chờ thêm ván (mỗi bài chỉ có MỘT ván, kế hoạch vẽ một lần), **gấp đôi đám đông** (40/20; XĐ 60/24, 5 người đua):
+    9,1e-12 / 1,5e-11 / 1,7e-12 / 1,9e-14 / 1,4e-11 mỗi lần chạy, ở mọi giờ. Phép tính ghi ngay trên hằng số của từng bài.
+  - Chốt kiểm đọc `CrowdTimeline` từ **container của host** (`host.Services`) và khẳng định `Fullness(gid, Guests) == 1` ở cả 24 giờ của
+    hôm nay theo `BusinessCalendar` của host ⇒ chứng minh đăng ký của bài thắng `TryAddSingleton` của host (bản host đỏ ở 00:00 = 0,62).
+  - `knowAgain`: ở bốn bài 324/328/323/435 host khởi động SAU khi tạo tên (dịch vụ đầu tiên được hỏi sau vòng tạo tên) ⇒ lần đọc đầu của roster đã
+    thấy tên — vì vậy đột biến bỏ `knowAgain()` hôm trước vẫn xanh, và chú thích cũ "roster đọc khi host khởi động — trước khi có tên" là SAI
+    (đã sửa). Bài XĐ 321 giờ khởi động host TRƯỚC khi tạo tên, chờ `crowd.Ready` (roster đọc xong, 0 tên; đọc lại sau 5 phút) và khẳng định bàn
+    trống ⇒ chỉ lần đọc của bài (`knowAgain`) đưa khách lên bàn.
+- **Đột biến** (build `--no-incremental` rồi khôi phục): 3 phép, đều đỏ đúng chỗ, đều ngoài 21–22h VN:
+  - gs1 tiêm đường `CrowdDay.Shared` vào helper (06:34–06:35 VN) ⇒ Baccarat 324 đỏ ở `AssertGuestsFullAllDay`: "game 324's guests at 00:00: 0.62 of
+    the peak".
+  - gs2 bài không đăng ký `CrowdTimeline` (host dùng bản của nó; 06:39–06:41 VN) ⇒ XĐ 321 đỏ cùng chỗ: "game 321's guests at 00:00: 0.62".
+  - gm2 bỏ `knowAgain()` trong `UntilGuestsStandAsync` ⇒ XĐ 321 đỏ sau 2 phút: "the crowd's names never stood at the table three checks in a row".
+- **Kiểm**: build `Platform.GameHost.Tests` `--no-incremental` 0 lỗi; năm bài (324, 328, 323, 321, 435) xanh 5/5 HAI lần (06:32–06:34 và, sau
+  các đột biến, 06:45–06:47 VN — đúng khung giờ thấp đã làm Baccarat đỏ lúc 06:12 sáng nay).
+- **Cạm bẫy**: kịch bản đột biến khôi phục bằng `git checkout --` ⇒ chạy trên tệp CHƯA commit thì nó xoá luôn phần sửa chưa commit (lần đầu: gs1 chạy
+  đúng, rồi helper mới trong `SocketGatewayTests.Live.cs` mất, gs2 "0 matches", gm2 không build). Commit trước, đột biến sau.
+- **Tải máy**: trước 77 % CPU / 6,0 GB trống / 4 dotnet; lúc build 82 % / 4,4 GB; lúc chạy xanh 10–28 % / 4,9–5,9 GB; lúc đột biến 25–69 % /
+  2,7–6,4 GB (đỉnh 23 dotnet trong lúc build gs1); sau 34 % / 7,1 GB / 4 dotnet.
 
 ## 2026-12-15 — Bắn Cá đời B, B4.2: 1031 phải mang `gmId` "1999", phòng theo bản, bộ gieo mầm chỉ gieo phòng có hũ của bản (nhánh `wip/b4`)
 
