@@ -1,6 +1,6 @@
 # Thiết kế: C5 8 bàn đời B (Hitclub, Go88) trên lõi Live chung
 
-Ngày: 2026-12-15 · Trạng thái: PLAN — chờ lead cổng duyệt (việc 2 của làn Live đời B, `H:\giao-viec\hitgo-live-doi-b.md`). Chưa viết mã.
+Ngày: 2026-12-15 · Trạng thái: HIỆN HÀNH — lead cổng DUYỆT hướng 15/12 (§8.1 câu chốt); C1 viết được; C2–C4 chờ lead gốc (câu 2). Việc 2 của làn Live đời B (`H:\giao-viec\hitgo-live-doi-b.md`).
 Nối 8 bundle C5 của client đời B vào 8 bàn C5 đã chạy trên Sunwin (320, 321, 322, 323, 324, 327, 328, 435), cùng lớp tiền Live chung, ván
 lấy qua relay như hôm nay. Gốc: [`DOI-CHIEU-NHA-CUNG-CAP.md`](DOI-CHIEU-NHA-CUNG-CAP.md) §4, §7. Mẫu: [`THIET-KE-LIVE-DOI-B.md`](THIET-KE-LIVE-DOI-B.md).
 
@@ -246,6 +246,30 @@ và GD; bỏ host nhà vận hành cũ ở FALLBACK (AD:49-134; `CLAUDE.md` §7:
     ảnh luật ta tự làm theo luật đang chạy (5 khoá AD:136-142; TXJ không khoá — cần `faqKey` trong `c5Config`, AD:399). Không đổi luật.
 11. **Siêu thắng lớn** (DOI-CHIEU §7.1 câu 6, trước ghi là câu cho chủ): client không có ảnh luật nó ⇒ theo luật chủ 14/12 thành câu của lead.
     Đề xuất giữ không trả, không gửi `multipliers` (§3).
+
+### 8.1 Lead cổng chốt 15/12
+
+1. **A** (IC5Dialect). B loại: tra theo chữ thì sai im lặng.
+2. Ghế dùng chung: không đổi hành vi Sunwin (byte giữ nguyên, bộ C5 Sunwin chạy lại không sửa dòng) ⇒ ý lead cổng: lead cổng + lead gốc là đủ,
+   không cần chủ. **C2–C4 chờ lời lead gốc.**
+3. Bảng mã **DUYỆT**, hai điều kiện: (a) bảng là một hàm tra theo KIỂU (`LiveBetRefusal` / `LiveTipRefusal`) cho từng bundle; một bài liệt kê
+   MỌI giá trị enum × 8 bundle khẳng định không ô nào ra `code 1`, không ô nào ra {401, 403, 411, 414, 415}, BAC2 không bao giờ ra 407 — thêm
+   kiểu từ chối mới mà quên bảng ⇒ đỏ; (b) tip hỏng ra 400 + chữ ở XD là im lặng (XD không có `default`): chấp nhận vì tip không để cược treo;
+   ghi rõ trong hợp đồng.
+4. Video: đợt đầu **(a) tắt**. (b) là bước riêng sau C8, plan nhỏ gửi lead trước.
+5. Ô sảnh: **làn này, bước C7b**, phối hợp làn Phương ngữ (chủ `SimmsJsonProfile` / sảnh). `lobbyInfo` dựng TỪ tệp sảnh đóng gói của client
+   cộng 8 ô C5; bài so: mọi ô không phải C5 giống từng ô bản đóng gói, mỗi cổng một tệp, sai một ô ⇒ đỏ. Biểu tượng 7 ô: tìm trong 8 bundle /
+   atlas trước; không có thì báo lead, không tự vẽ, không mượn ảnh khác. Chủ đã bảo "mở hiện full".
+6. `roundId` ở 321, 323, 327: **DUYỆT**, chỉ đời B, trong C4; bài khẳng định Sunwin không có ở 3 bàn đó.
+7. Công tắc (lead kiểm chỉ đọc, cả hai cổng): 320, 321, 322, 323, 324, 327, 329 đóng bởi V356; 328, 435 đóng bởi V450. Giữ đóng tới khi C1–C7
+   lên main và deploy; rồi mở theo luật "game xong thì mở". 329 không bundle ⇒ không mở.
+8. Đồng hồ hũ sảnh từ quỹ 324, khung 10000: **DUYỆT**, bước nhỏ sau C7; dòng hũ phải có `J` thật (bài học L4d).
+9. Xếp hạng: ĐÚNG cách Sunwin xếp C5, cùng nguồn, cùng luật bàn ảo; tuần từ thứ Hai 00:00 Việt Nam qua `BusinessCalendar`; không luật riêng cổng.
+10. LUẬT CHƠI: đợt đầu rỗng; ảnh tự làm là việc sau, gửi lead danh sách nội dung từng ảnh trước.
+11. Siêu thắng lớn: giữ không trả, không gửi `multipliers`; không migration.
+
+Thêm: §9 đúng (lead báo làn Phương ngữ về cửa `at_` ở Bắn Cá). Thứ tự gộp C1 → C7 từng bước, công tắc đóng suốt. Sửa `SimmsJsonRest.History.cs`
+/ `SimmsJsonProfile.cs` thì thêm ở CUỐI khối (như L4d).
 
 ## 9. Đính chính tài liệu
 
