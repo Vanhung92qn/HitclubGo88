@@ -3,6 +3,26 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — So luật nhóm A: ghi bốn câu chủ trả lời A16, A20, A21, A22 (nhánh `portal/rules-a-3`)
+
+- **Việc:** chủ trả lời lead cổng bốn câu còn mở ở `docs/cong/SO-LUAT-NHOM-A.md` §8. Ghi vào bảng "Đã trả lời" của §8, dòng
+  tóm tắt §1, danh sách §9 và mục của từng game, mỗi chỗ có nhãn [CHỦ 2026-12-14] và tên lựa chọn chủ bấm.
+  - A16 Bầu Cua Bonus 97 (§19): "Agent đề xuất, RTP 97 %". Làn làm game đề xuất bảng tiền ô thưởng theo RTP 97%, chủ duyệt bảng trước
+    khi viết mã.
+  - A20 Aviator 221 (§23): chủ chọn "Như Sun Phụng, mOdd 100", rồi nói thêm (nguyên văn): "nhưng mà aviator của go88 hitclub khác
+    sunwin , của go88 hitclub là tàu bay 1,000X sẽ Nổ Hũ". Ghi `mOdd` = 1.000, đúng mặc định của client
+    (`T651/AviatorController.ts:140`, server ghi đè ở `:222`). Phần còn lại như Sun Phụng 506: chia mọi cược của phiên theo tổng cược,
+    mầm 50 triệu, góp 650 phần vạn, admin nổ hũ.
+  - A21 Lô Đề 1005 (§24): "Làm cả hai": Nuôi số, và MD5 cho Siêu Tốc.
+  - A22 Keno 129873 (§25): "RNG, 1 bàn trước".
+- **Còn mở ở A20** (§23; làn làm Aviator đời B giải trong plan, chủ chọn):
+  - trần ×100 của họ (`RateCurve.Most`) là của client Sun Phụng; bản Classic cần trần riêng, ít nhất 1.000×;
+  - ván thường có được chạm 1.000× (hũ nổ tự nhiên), hay chỉ ván admin chọn mới nổ.
+- **Không sửa:** các dòng lịch sử "chờ A20" ở §23 (ghi lại trạng thái lúc làm bản 221), mục nhật ký cũ, và
+  `docs/cong/KE-HOACH-HITCLUB-GO88.md` (tệp của lead cổng; dòng "`eI.mOdd` theo A20" đã báo lead).
+- **Cạm bẫy:** nhãn lựa chọn chủ bấm ("mOdd 100") khác lời chủ nói thêm (1.000×). Ghi cả hai, nguyên văn, và lấy số từ lời nói
+  thêm khớp mã client. Không viết "lead chốt" cho quyết định của chủ.
+
 ## 2026-12-14 — Cổng Hitclub/Go88, làn Live đời B: L2b — luật Tài Xỉu Live 2305 và Xóc Đĩa Live 2306 theo ảnh luật client
 
 - **Việc:** hai bản `ILiveRules` cho hai game Live đời B (`docs/cong/THIET-KE-LIVE-DOI-B.md` §4 L2b), hai dòng `LiveRulesCatalog`. Công tắc

@@ -44,11 +44,11 @@ Nhãn của từng khẳng định:
 | 9 | Xóc Đĩa | Luật ván **KHỚP** (kết cục, cửa, tỉ lệ 1%). Bản đời B: 7 cửa, không MD5, không hũ, chủ chốt 2026-12-13 (A17) | — | Nối dây bản 7 cửa (§20); nút trợ giúp hỏng (§7) |
 | 12 | Sicbo | gid 12 là hằng còn sót: không bundle, không ô sảnh. Sicbo của sảnh là game Ktek `R3998` (Hitclub thêm `R3932`), có bundle ở cả hai client [ĐO] | — | Không mở gid 12; Sicbo Ktek thuộc mục 2.3 của kế hoạch (§21) |
 | 14 | Bầu Cua | **KHỚP** (trả 1 / 2 / 3, không phế). Hũ chia như Mô hình A bản 2 | — | Bốn ô slot của hũ: lead duyệt, bốn điều kiện (§18) |
-| 97 | Bầu Cua Bonus | **KHÁC** — bản mới: ô thưởng `{con, mc, pm}` công bố sau khi ngừng cược. Client không chứa luật tiền | — | Câu A16 (§8), rồi bản `Games.BauCua/Bonus/` |
+| 97 | Bầu Cua Bonus | **KHÁC** — bản mới: ô thưởng `{con, mc, pm}` công bố sau khi ngừng cược. Client không chứa luật tiền | — | A16 [CHỦ 2026-12-14] "Agent đề xuất, RTP 97 %": chủ duyệt bảng ô thưởng, rồi bản `Games.BauCua/Bonus/` |
 | 204 | Thần Tài | **KHÁC** hai chỗ: giải 5 Wild 8.000 (Sunwin 5.000), chủ chốt 2026-12-13 (A19); Wild thay cả Jackpot theo ảnh (Sunwin Q5 không thay), lead chốt 14/12 | — | Bản 2204; trọng số phương án B, lead chốt 14/12 (§22); plan 2204 gửi lead cổng |
-| 221 | Aviator | **KHÁC** — cùng họ với Sun Phụng 506: đường cong khác, không có lông vũ; hũ sáng khi hệ số vượt `mOdd`, không có luật chia | — | `RateCurve` theo bản; tách tên bản; câu A20 (§8) |
-| 1005 | Lô Đề · Lô Đề Siêu Tốc | Lô Đề **KHỚP** 302 (cùng mã loại cược, tỉ lệ là dữ liệu server). Siêu Tốc **KHÁC** 303: kỳ có MD5. Cả hai có **Nuôi số** (một lệnh, nhiều kỳ) | — | Câu A21 (§8); plan Nuôi số |
-| 129873 | Keno | **KHÁC** — game khác Keno 415: 20 bi trong 80, 19 cửa theo tổng, 8 bàn, không có vé. Client nói thẳng với nhà cung cấp ngoài | Xác suất chính xác và tỉ lệ đề xuất ~96% (§25) | Câu A22 (§8), rồi bản mới của họ `Keno` |
+| 221 | Aviator | **KHÁC** — cùng họ với Sun Phụng 506: đường cong khác, không có lông vũ; hũ sáng khi hệ số vượt `mOdd`, không có luật chia | — | `RateCurve` theo bản; tách tên bản; hũ theo A20 [CHỦ 2026-12-14]: nổ ở 1.000× (`mOdd`), chia như Sun Phụng |
+| 1005 | Lô Đề · Lô Đề Siêu Tốc | Lô Đề **KHỚP** 302 (cùng mã loại cược, tỉ lệ là dữ liệu server). Siêu Tốc **KHÁC** 303: kỳ có MD5. Cả hai có **Nuôi số** (một lệnh, nhiều kỳ) | — | A21 [CHỦ 2026-12-14] "Làm cả hai": plan Nuôi số và Siêu Tốc MD5 |
+| 129873 | Keno | **KHÁC** — game khác Keno 415: 20 bi trong 80, 19 cửa theo tổng, 8 bàn, không có vé. Client nói thẳng với nhà cung cấp ngoài | Xác suất chính xác và tỉ lệ ~96%, chủ duyệt 2026-12-14 (§25) | A22 [CHỦ 2026-12-14] "RNG, 1 bàn trước", rồi bản mới của họ `Keno` |
 | 7994 | Xì Dách | **KHỚP** Xì Hoàng Gia R1–R13; chỉ khác mốc tự rút 16–21 (ta 16–18) | — | Tham số mốc tự rút theo bản; dây Ktek (§7) |
 | 10 | Blackjack | gid 10 (`ktcg_100` → cảnh `g7001`) không bundle, không ô sảnh ở cả hai client. Xì Dách của sảnh là 7994 (`R7994`) [ĐO] | — | Không mở gid 10 (§27) |
 
@@ -418,7 +418,7 @@ Ghi để lead cổng chia việc. Làn này không đụng GameHost, Api, sổ 
   - **nhịp hệ số**: client tự chạy hệ số từ `odd` của khung 100009. Quá `timeWaitMoveNextHeSo` mà không có khung mới thì hệ số đứng
     (`:598-617`). Mặc định 1 s; server đổi được bằng `iUC` (ms) nếu hồ sơ bật `allowSetTimeHeSoByBE` (`:221`, `:275`). Người kể phải
     gửi 100009 dày hơn mức đó, khác nhịp 1–2,5 s của Sun Phụng;
-  - `eI.mOdd` theo A20.
+  - `eI.mOdd` = 1.000 (A20 [CHỦ 2026-12-14]), đúng mặc định của client (`T651/AviatorController.ts:140`).
 - **Lô Đề 1005** (§24):
   - REST `/lotte/*` (Lô Đề) và REST ở `urlLodeSTMd5` (Siêu Tốc) khác hẳn REST của client Sunwin. Client chọn loại cược theo `code` (Lô
     Đề) và theo `id` số (Siêu Tốc), không theo vị trí như client Sunwin;
@@ -443,10 +443,6 @@ Ghi để lead cổng chia việc. Làn này không đụng GameHost, Api, sổ 
 |---|---|---|---|---|
 | A5 | Tiến Lên Miền Nam 11 | Bài còn **hai bộ 3 đôi thông rời nhau** (vd. 33 44 55 và 99 1010 JJ) thì thối cả hai (2 × 1,5 cược), hay chỉ bộ dài nhất như hệ cũ? Câu này không chặn việc | Hệ cũ lấy một chuỗi đôi dài nhất (`_ke-thua/CardGame-rules/TienLen/Rules/TienLenQuyetToan.cs:106-109`); ảnh không ghi | Thối cả hai: cách tách hàng của họ (`CostliestBombs`), như Sunwin và Đếm Lá; chứng minh mức giữ dựa trên cách này (§11.4) |
 | A15 | Phỏm 8 | **Không còn hỏi chủ.** Luật chủ 14/12: ảnh có ghi thì bắt buộc ⇒ lead cổng chốt F1–F4 và ù tròn / ù khan ngày 14/12 (§17.1). Lead hỏi chủ riêng một việc: có cho vá ảnh 2 (ghi ù tròn / ù khan ngược ảnh 1) không | §17 | §17.1 |
-| A16 | Bầu Cua Bonus 97 | Client chỉ cho biết hình dạng (§19): sau khi ngừng cược, server công bố vài ô thưởng `{con, mc, pm}`; con đó ra đúng `mc` viên thì "thắng thưởng x`pm`". Không có chữ nào về tiền. **(a)** Anh có biết số của Hitclub/Go88 không: mỗi ván mấy ô, `mc` và `pm` rút thế nào, "x`pm`" là tiền lời hay gồm vốn, ô thưởng có thay mức trả 1 / 2 / 3 không? **(b)** Nếu không: để agent đề xuất bảng ô thưởng theo một RTP anh chọn, anh duyệt bảng trước khi viết mã? Thưởng cộng thêm mà không hạ mức thường thì RTP dễ vượt 100% (ví dụ ở §19) | §19 | Đề xuất (b) với RTP 97% (Bầu Cua thường 92,13%): "x`pm`" là tiền lời, thay mức thường đúng trường hợp ra `mc` viên; các trường hợp khác trả như Bầu Cua thường |
-| A20 | Aviator 221 | Client đời B không có chữ nào về luật hũ (§23). Nó chỉ cho biết: hệ số vượt `mOdd` thì hũ sáng; kết ván báo nổ và phần của mình. Theo Mô hình A bản 2 (admin nổ): **(a)** Ai được chia? **1** Mọi cược của phiên, theo tổng cược, như Sun Phụng. **2** Chỉ lệnh còn bay lúc máy bay qua `mOdd`. **(b)** `mOdd` bằng bao nhiêu? Ván thường không được qua `mOdd`, nếu không client sáng hũ mà hũ không nổ | §23 | Đề xuất: (a) 1; (b) `mOdd` = 100, bằng trần ×100 của ván thường, nên ván thường không bao giờ sáng hũ. Ván nổ bay qua ×100, điểm nổ ít nhất lúc qua `mOdd` + 3 s (≈ ×120), như J5. Mầm, góp như Sun Phụng (50 tr · 650 phần vạn). Lệnh chưa chốt lúc nổ thua như ván thường, vì client vẽ chúng thua |
-| A21 | Lô Đề 1005 | **(a) Nuôi số**: client có nút đặt một lệnh cho nhiều kỳ (Lô Đề: nhiều đài × nhiều ngày; Siêu Tốc: 1–20 kỳ tới). Làm không? Nếu làm thì xa nhất bao lâu? **(b) MD5 của Siêu Tốc**: client hiện MD5 của kỳ đang mở và chuỗi gốc sau khi xổ; `md5` rỗng thì ẩn. Bật không? Bật thì kết quả rút lúc mở kỳ, admin đặt kết quả phải trước khi kỳ mở | §24 | Đề xuất: (a) làm; Lô Đề tới 6 ngày như 302 hiện nay, Siêu Tốc 1–20 kỳ như client; mỗi vé trừ tiền ngay lúc đặt, mỗi vé một giao dịch; (b) bật, cam kết ràng buộc kết quả như Tài Xỉu MD5 và đề xuất A17 b |
-| A22 | Keno 129873 | Keno đời B là game khác Keno 415 (§25): 20 bi trong 80, 19 cửa theo tổng, 8 bàn (Quick Keno 1–2, Max Keno 1–2, Xuân, Hạ, Thu, Đông), không có vé. Ảnh không in tỉ lệ. **(a)** Kết quả: RNG mật mã của server như Keno 415, hay kết quả Keno Vietlott thật như Lô Đề 302? **(b)** Mở mấy bàn, mỗi bàn nhịp bao lâu? **(c)** Duyệt bảng tỉ lệ §25 (~96% mọi cửa; Hòa thì Rồng, Hổ, Trên, Dưới thua)? | §25 | Đề xuất: (a) RNG như 415: không phụ thuộc nguồn ngoài, admin can thiệp được; (b) mở một bàn trước, nhịp như Keno 415; (c) bảng §25 |
 
 Đã trả lời (chi tiết ở mục của từng game):
 
@@ -491,6 +487,10 @@ Ghi để lead cổng chia việc. Làn này không đụng GameHost, Api, sổ 
 | Thần Tài 204 | A19: giải 5 Wild | "8.000, chỉnh trọng số" (2026-12-13): trọng số mới giữ RTP ~93,5%, trình chủ duyệt trước khi viết mã | §22 |
 | Sicbo 12 | A18: gid 12 không scene | Chủ: "Hình như bản real có mà, hay dịch ngược thiếu … xem lại thử, hay nó là prefab?" (2026-12-13). Đọc lại [ĐO]: bản thật có Sicbo, là game Ktek `R3998` (Hitclub thêm `R3932`), đủ bundle ở cả hai client; gid 12 không bundle, không ô sảnh. Kết luận báo chủ: không mở gid 12 | §21 |
 | Blackjack 10 | A23: gid 10 không scene | Cùng lời chủ ở dòng trên. Đọc lại [ĐO]: `ktcg_100` → cảnh `g7001`, không bundle, không ô sảnh; Xì Dách của sảnh là `R7994`. Kết luận báo chủ: không mở gid 10 | §27 |
+| Bầu Cua Bonus 97 | A16: tiền của ô thưởng `{con, mc, pm}` | "Agent đề xuất, RTP 97 %" [CHỦ 2026-12-14] (trả lời trực tiếp lead cổng): agent đề xuất bảng ô thưởng theo RTP 97% (Bầu Cua thường 92,13%); "x`pm`" là tiền lời, thay mức thường đúng khi ra `mc` viên; trường hợp khác trả như Bầu Cua thường; chủ duyệt bảng trước khi viết mã | §19 |
+| Aviator 221 | A20: ai được chia hũ, `mOdd` bao nhiêu | Chủ chọn "Như Sun Phụng, mOdd 100" [CHỦ 2026-12-14], rồi nói thêm (nguyên văn, 14/12): "nhưng mà aviator của go88 hitclub khác sunwin , của go88 hitclub là tàu bay 1,000X sẽ Nổ Hũ" ⇒ `mOdd` = 1.000, đúng mặc định của client (`T651/AviatorController.ts:140`). Còn lại như Sun Phụng 506: hũ chia cho mọi cược của phiên theo tổng cược; mầm 50 triệu, góp 650 phần vạn; admin nổ hũ. Còn mở: trần hệ số và ván thường có chạm 1.000× không (§23) | §23 |
+| Lô Đề 1005 | A21: Nuôi số; MD5 của Siêu Tốc | "Làm cả hai" [CHỦ 2026-12-14]: Nuôi số Lô Đề tới 6 ngày như 302, Siêu Tốc 1–20 kỳ, mỗi vé trừ tiền ngay lúc đặt, mỗi vé một giao dịch; Siêu Tốc MD5 bật: kết quả rút lúc mở kỳ, cam kết ràng buộc kết quả, admin đặt kết quả cho kỳ kế như Tài Xỉu MD5 | §24 |
+| Keno 129873 | A22: nguồn kết quả, số bàn, bảng tỉ lệ | "RNG, 1 bàn trước" [CHỦ 2026-12-14]: kết quả do server rút bằng RNG mật mã như Keno 415 (không phụ thuộc nguồn ngoài, admin can thiệp được); mở một bàn trước, nhịp như 415; bảng tỉ lệ §25 (~96% mọi cửa; Hòa thì Rồng / Hổ / Trên / Dưới thua) | §25 |
 
 ## 9. Các game chưa so
 
@@ -515,7 +515,7 @@ Các game nhóm A còn lại, so theo từng đợt đã được lead duyệt:
   chủ quyết".
   - Đã so 2026-12-13, §18–§21:
     - Bầu Cua 14 KHỚP;
-    - Bầu Cua Bonus 97 là bản mới, chờ A16;
+    - Bầu Cua Bonus 97 là bản mới; A16 [CHỦ 2026-12-14]: agent đề xuất bảng ô thưởng theo RTP 97%, chủ duyệt bảng;
     - Xóc Đĩa 9 luật ván khớp; A17 (2026-12-13): 7 cửa, không MD5, không hũ;
     - Sicbo 12 là hằng còn sót; Sicbo của sảnh là game Ktek `R3998` / `R3932` (§21).
   - Tiếp theo: đợt 4.
@@ -524,9 +524,9 @@ Các game nhóm A còn lại, so theo từng đợt đã được lead duyệt:
   - Đã so 2026-12-13, §22–§27:
     - Thần Tài 204 khớp, trừ giải 5 Wild; A19 (2026-12-13): 8.000, chỉnh trọng số. Soát theo ảnh 2026-12-14: Wild thay cả Jackpot
       (lead chốt), trọng số tính lại;
-    - Aviator 221 cùng họ, khác đường cong và hũ: chờ A20;
-    - Lô Đề 1005: Lô Đề khớp 302; Siêu Tốc có MD5; cả hai có Nuôi số: chờ A21;
-    - Keno 129873 là game khác Keno 415: chờ A22;
+    - Aviator 221 cùng họ, khác đường cong và hũ; A20 [CHỦ 2026-12-14]: hũ nổ ở 1.000×, chia như Sun Phụng;
+    - Lô Đề 1005: Lô Đề khớp 302; Siêu Tốc có MD5; cả hai có Nuôi số; A21 [CHỦ 2026-12-14]: làm cả Nuôi số và Siêu Tốc MD5;
+    - Keno 129873 là game khác Keno 415; A22 [CHỦ 2026-12-14]: RNG mật mã, một bàn trước, bảng §25;
     - Xì Dách 7994 khớp, chỉ khác mốc tự rút;
     - Blackjack 10 là hằng còn sót; Xì Dách của sảnh là 7994 (§27).
   - Đợt 4 là đợt cuối của nhóm A.
@@ -1923,7 +1923,7 @@ Việc phải làm:
     `:492-499`); ngoài pha cược mới hiện `jSRs` (`:500-503`).
 - Dây (làn Phương ngữ): khung `jpl[0]` với `jpf`, `jpa`, `jpi`, `jpl`, `jpMS`; `jSRs` khi nối lại; `coins`.
 
-## 19. Bầu Cua Bonus (gid 97) — KHÁC: bản mới; client không chứa luật tiền, chờ chủ
+## 19. Bầu Cua Bonus (gid 97) — KHÁC: bản mới; client không chứa luật tiền; bảng ô thưởng agent đề xuất, RTP 97% (chủ chốt)
 
 Nguồn:
 - **Client**: bundle `baucuabonus` (`subgames/baucuabonus/scripts/T010/BauCuaBonusController.ts` và các tệp cùng thư mục); kiểu dữ liệu
@@ -1958,8 +1958,13 @@ Không biết, vì server quyết hết:
 `mc` = 2, `pm` = 10, rơi đều vào sáu con. Cửa nào cũng có 1/6 cơ hội mang ô đó; ra đúng hai viên với xác suất 15/216, khi ấy trả thêm
 10 − 2 = 8 lần cược. RTP thành (199 + 15 × 8 / 6) / 216 = 219/216 ≈ 101,4%. Bầu Cua thường là 199/216 ≈ 92,13%.
 
-Việc phải làm:
-- Chủ trả lời A16 (§8), rồi viết bản `Bonus` của họ `BauCua` (thư mục `Games.BauCua/Bonus/`).
+Chủ trả lời A16 [CHỦ 2026-12-14], chọn "Agent đề xuất, RTP 97 %" (đúng phương án đề xuất ở §8):
+- agent đề xuất bảng ô thưởng sao cho RTP 97%;
+- "x`pm`" là tiền lời, thay mức thường đúng khi con đó ra `mc` viên; các trường hợp khác trả như Bầu Cua thường;
+- chủ duyệt bảng trước khi viết mã.
+
+Việc phải làm (giao làn mới trên Laptop B của chủ; làn này không viết mã):
+- Đề xuất bảng ô thưởng theo RTP 97%, chủ duyệt; rồi viết bản `Bonus` của họ `BauCua` (thư mục `Games.BauCua/Bonus/`).
   - Luật thuần nhận RNG tiêm vào để rút ô thưởng.
   - Bảng trả nhận ô thưởng của ván.
   - Test vét cạn 216 kết cục × bảng ô thưởng: RTP tính đúng tới phân số, ghim bằng test. Mức giữ tính từ `pm` lớn nhất.
@@ -2167,7 +2172,7 @@ Vì sao đề xuất P1:
 
 Cả hai phương án: giải lớn hơn thì độ dao động một lượt tăng khoảng 25%. Quỹ nhà cái lên xuống mạnh hơn; RTP dài hạn không đổi.
 
-## 23. Aviator (gid 221) — KHÁC: cùng họ, khác đường cong, không có lông vũ, hũ theo mốc hệ số; chờ chủ
+## 23. Aviator (gid 221) — KHÁC: cùng họ, khác đường cong, không có lông vũ, hũ theo mốc hệ số; hũ nổ ở 1.000×, chia như Sun Phụng (chủ chốt)
 
 Nguồn:
 - **Client**: scene `subgames/r_aviator/R_Aviator/MainAviator.fire`. Mã ở thư mục mã chính: `T651/AviatorController.ts`,
@@ -2193,7 +2198,17 @@ Việc phải làm:
 - **Luật thuần**: `RateCurve` nhận tham số (tốc độ, hệ số hãm; đời B: 0,06 / s, không hãm). `CrashPoint`, `Payout`, `BetAdmission`
   dùng lại. Bản đời B không có lông vũ.
 - **Tên**: đây là bản thứ hai của họ `Aviator` ⇒ tách tên bản ngay trong cùng đợt (CLAUDE.md §2), kể cả Sun Phụng.
-- **Hũ**: theo A20. Lệnh chưa chốt của ván nổ hũ thì thua như ván thường, vì client vẽ chúng thua. Khác Sun Phụng J6 [SUY].
+- **Hũ**: A20 [CHỦ 2026-12-14]. Chủ chọn "Như Sun Phụng, mOdd 100" (phương án đề xuất ở §8), rồi nói thêm (nguyên văn, 14/12): "nhưng
+  mà aviator của go88 hitclub khác sunwin , của go88 hitclub là tàu bay 1,000X sẽ Nổ Hũ". Chốt:
+  - `mOdd` = 1.000, đúng mặc định của client (`minOddToTriggerJackpot = 1e3`, `T651/AviatorController.ts:140`; server ghi đè qua
+    `eI.mOdd`, `:222`);
+  - còn lại như Sun Phụng 506: hũ chia cho mọi cược của phiên theo tổng cược; mầm 50 triệu, góp 650 phần vạn; admin nổ hũ (Mô hình A
+    bản 2);
+  - lệnh chưa chốt của ván nổ hũ thì thua như ván thường, vì client vẽ chúng thua. Khác Sun Phụng J6 [SUY].
+  - Còn mở; làn Laptop B giải trong plan, chủ chọn:
+    - trần ×100 của họ (`RateCurve.Most`) là của client Sun Phụng; bản Classic cần trần riêng, ít nhất 1.000×;
+    - ván thường có được chạm 1.000× (hũ nổ tự nhiên) hay chỉ ván admin chọn mới nổ.
+- Phần còn lại của 221 (hũ, dây đời B) giao làn mới trên Laptop B của chủ; làn này không viết mã.
 - Lead cổng cấp gid chuẩn (đời B 221, Sunwin 506). Mã chuẩn của bản Classic: 2506, bảng `docs/cong/README.md` §5. Mã luật không ghi gid.
 
 Bước 1, lead cổng duyệt 2026-12-13 (mã viết sau khi chuỗi Miền Nam, Sâm vào main; không đổi hành vi):
@@ -2267,15 +2282,18 @@ Hai game mang số 1005:
 
 Việc phải làm:
 - Luật vé và bảng giải không đổi.
-- **Nuôi số** (cả hai bản), sau khi chủ trả lời A21 a: cần plan đường tiền và dây, lead cổng duyệt.
+- Chủ trả lời A21 [CHỦ 2026-12-14], chọn "Làm cả hai" (đúng phương án đề xuất ở §8). Giao làn mới trên Laptop A của chủ; làn này
+  không viết mã.
+- **Nuôi số** (cả hai bản), A21 a: Lô Đề tới 6 ngày như 302, Siêu Tốc 1–20 kỳ; mỗi vé trừ tiền ngay lúc đặt, mỗi vé một giao dịch.
+  Cần plan đường tiền và dây, lead cổng duyệt.
   - Mỗi vé vẫn là một giao dịch `Bet` riêng; một lệnh nuôi số là nhiều vé, và có thể chỉ thành công một phần.
   - Khoá chống trùng của từng vé phải sinh từ lệnh. Client không gửi mã lệnh: bấm hai lần là hai lệnh [SUY].
   - Bản 303 phải nhận vé cho kỳ chưa mở. Hiện mỗi dòng kỳ chỉ có một kỳ mở (V130).
-- **Siêu Tốc MD5**, nếu chủ bật (A21 b):
+- **Siêu Tốc MD5**, chủ bật (A21 b):
   - kết quả rút lúc **mở** kỳ, cam kết ràng buộc kết quả (tiền lệ Tài Xỉu MD5, §3.2);
-  - admin đặt kết quả trước khi kỳ mở, không còn lúc đóng.
+  - admin đặt kết quả cho kỳ kế, trước khi kỳ đó mở, như Tài Xỉu MD5; không còn đặt lúc đóng.
 
-## 25. Keno (gid 129873) — KHÁC: game khác (20 bi trong 80, 19 cửa, 8 bàn, không có vé); chờ chủ
+## 25. Keno (gid 129873) — KHÁC: game khác (20 bi trong 80, 19 cửa, 8 bàn, không có vé); RNG, một bàn trước (chủ chốt)
 
 Nguồn:
 - **Client**: lối vào `vgkn_1003`, `KENO = 129873` (`T589/LobbyConstants.ts:27`, `T642/MessageCardGameHandler.ts:105`), bundle `keno`.
@@ -2324,8 +2342,12 @@ Xác suất chính xác và tỉ lệ đề xuất. Xác suất tính bằng cá
 
 Ra Hòa thì Rồng, Hổ, Trên, Dưới đều thua, như Keno 415 (RTP ở bảng đã tính như vậy).
 
-Việc phải làm:
-- Chủ trả lời A22.
+Chủ trả lời A22 [CHỦ 2026-12-14], chọn "RNG, 1 bàn trước" (đúng phương án đề xuất ở §8):
+- kết quả do server rút bằng RNG mật mã như Keno 415: không phụ thuộc nguồn ngoài, admin can thiệp được;
+- mở một bàn trước, nhịp như Keno 415;
+- bảng tỉ lệ trên được duyệt (~96% mọi cửa; ra Hòa thì Rồng / Hổ / Trên / Dưới thua).
+
+Việc phải làm (giao làn mới trên Laptop A của chủ; làn này không viết mã):
 - Bản mới của họ `Keno`: luật thuần rút 20 trong 80 bằng RNG tiêm vào, xếp loại tổng, bảng tỉ lệ là dữ liệu. Test ghim các xác suất
   trên tới phân số.
 - Lead cổng cấp gid chuẩn.
