@@ -301,8 +301,8 @@ Bấm nút phòng 4 ("Đón Lộc Thần Tiền") ⇒ client gửi `1006 {kind:"
 | Thứ | Client khi không có |
 |---|---|
 | Phòng 4 Đón Lộc Thần Tiền (39, 79, 1012/2034, `jpifn`, `dur`, 2042–2044, 2057 của Thần) | mục 8.1 |
-| Dây mini boss 33 "Trấn Hải Thần" và hộ vệ 34–37 (luật B3b; dây B4) | không xuất hiện; popup tự bắn vẫn liệt kê ô của chúng (chọn cũng vô hại) |
-| Dây cá may mắn `mul` x2..x5 (luật B3b; dây B4) | không vòng hệ số |
+| Dây mini boss 33 "Trấn Hải Thần" và hộ vệ 34–37 (luật B3b-1, bàn + tiền + DB V601/V602 B3b-2; dây B4) | không xuất hiện; popup tự bắn vẫn liệt kê ô của chúng (chọn cũng vô hại) |
+| Dây cá may mắn `mul` x2..x5 (luật B3b-1, tiền `banca_kill.lucky` B3b-2; dây B4) | không vòng hệ số |
 | Đóng băng (`iInf`, 2045–2047), săn nhanh (`rkProm`, 2200), đạn khuyến mãi (`promf`, 2100/2101) | nút tắt / ẩn |
 
 **B3b** (lead cổng chốt 14/12): mini boss, hộ vệ và cá may mắn có luật trong ảnh ⇒ bắt buộc theo ảnh; làm ngay sau B3, trước phòng 4;

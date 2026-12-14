@@ -128,23 +128,34 @@ public sealed record BanCaHit(long BulletId, long FishId, int FishKind, int Mult
 
     /// <summary>The gun's multiplier drawn for a free bullet's catch (Games.BanCa.FrogCannon); 1 for a miss and for a bought bullet.</summary>
     public int Boost { get; init; } = 1;
+
+    /// <summary>
+    /// The times of the lucky fish a bought bullet caught (Games.BanCa.LuckyFish, docs/THIET-KE-BAN-CA.md §2.8), already in
+    /// <see cref="Multiplier"/>: 1 for every other hit — a miss, a fish that is not lucky, a catch with something along.
+    /// </summary>
+    public int Lucky { get; init; } = LuckyFish.None;
 }
 
-/// <summary>What a bullet won from a boss: a dragon ball (1), a yin-yang coin (2), a frog's stage (3) — game.banca_award.</summary>
+/// <summary>
+/// What a bullet won from a boss: a dragon ball (1), a yin-yang coin (2), a frog's stage (3), a piece of Trấn Hải Thần (4: its ordinal
+/// the client's ItemID, Games.BanCa.MiniBossItem — a fin, or a piece of armour broken) — game.banca_award.
+/// </summary>
 public enum BanCaAwardKind : short
 {
     Ball = 1,
     Coin = 2,
     FrogStage = 3,
+    BossItem = 4,
 }
 
 /// <summary>
-/// An award as decided: its kind, its number (a ball's 1–6 in its visit; the stage reached), a ball's chance and the return it is
-/// paid at, a coin's or a stage's multiplier; a frog's stage names the stage it was decided at, for the conditional update.
+/// An award as decided: its kind, its number (a ball's 1–6 in its visit; the stage reached; a piece's ItemID), a ball's chance and
+/// the return it is paid at, a coin's, a stage's or a piece's multiplier; a frog's stage and a piece of armour name the stage they
+/// were decided at, for the conditional update.
 /// </summary>
 public sealed record BanCaAward(BanCaAwardKind Kind, int Ordinal, int? ChanceBasisPoints, int? RtpBasisPoints, int? Multiplier)
 {
-    /// <summary>The frog's stage the award was decided at (a stage's), or null.</summary>
+    /// <summary>The frog's stage, or the pieces of Trấn Hải Thần broken, the award was decided at (a stage's, a piece of armour's), or null.</summary>
     public int? FromStage { get; init; }
 
     /// <summary>What it pays a bullet of <paramref name="bet"/>: a ball the return over its chance; a coin, a stage its multiplier; the roar nothing (its fish pay).</summary>
@@ -262,6 +273,12 @@ public sealed record BanCaBatch(long SessionId, long DeskId, int Seq, IReadOnlyL
         foreach (var hit in Hits)
         {
             text.Append(CultureInfo.InvariantCulture, $";{hit.BulletId}:{hit.FishId}:{hit.FishKind}:{hit.Multiplier}");
+            if (hit.Lucky != LuckyFish.None)
+            {
+                // Only a lucky fish's times: every intent written before them stays byte for byte what it was.
+                text.Append(CultureInfo.InvariantCulture, $"x{hit.Lucky}");
+            }
+
             foreach (var victim in hit.Along)
             {
                 text.Append(CultureInfo.InvariantCulture, $"+{victim.FishId}/{victim.Kind}/{victim.Multiplier}");
@@ -306,6 +323,10 @@ public sealed record BanCaBatch(long SessionId, long DeskId, int Seq, IReadOnlyL
                 foreach (var victim in laser.Beam)
                 {
                     text.Append(CultureInfo.InvariantCulture, $"+{victim.FishId}/{victim.Kind}/{victim.Multiplier}");
+                    if (victim.Lucky != LuckyFish.None)
+                    {
+                        text.Append(CultureInfo.InvariantCulture, $"x{victim.Lucky}");
+                    }
                 }
             }
         }

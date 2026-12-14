@@ -794,6 +794,12 @@ public enum ReconciliationCheck
     /// <summary>Each Bắn Cá free bullet goes one way, once - missed, caught or dropped; flying only while its session is open; caught exactly when it has its catch, a plain fish.</summary>
     BanCaCannonShotGoesOneWay,
 
+    /// <summary>A Bắn Cá Trấn Hải Thần only at a desk of a version that has it: each piece of its armour once, in its order, within its row's stage; caught (its gem, by a bullet) only with its row so (docs/THIET-KE-BAN-CA.md §2.8).</summary>
+    BanCaMiniBossBrokeInOrder,
+
+    /// <summary>A Bắn Cá lucky fish only of a version and room whose world draws them, a plain fish of it, caught by a bullet or a laser's beam - never taken along (docs/THIET-KE-BAN-CA.md §2.8).</summary>
+    BanCaLuckyFishOfItsVersion,
+
     // The live games' ONE money layer (docs/THIET-KE-LIVE.md §5.9; "Livestream", for "LiveRound" already says "a round not ended").
 
     /// <summary>A live round of ours settled or refunded has emptied its escrow.</summary>

@@ -947,6 +947,10 @@ public sealed partial class LedgerReconciler(
                 .ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.BanCaCannonShotGoesOneWay, BanCaCannonShotSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.BanCaMiniBossBrokeInOrder, BanCaMiniBossSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.BanCaLuckyFishOfItsVersion, BanCaLuckySql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
 
             // The Tài Xỉu crowd (LedgerReconciler.Crowd.cs).
             await CollectAsync(connection, transaction, ReconciliationCheck.CrowdShownAsItBet, CrowdShownAsItBetSql, violations, clock, cancellationToken)

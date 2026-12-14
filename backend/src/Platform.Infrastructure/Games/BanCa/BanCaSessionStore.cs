@@ -53,6 +53,9 @@ public sealed partial class BanCaSessionStore(
     /// <summary>A batch or a close may switch between the ledger's path and the ordinary one this many times before giving up.</summary>
     private const int PathAttempts = 4;
 
+    /// <summary>Trấn Hải Thần's stage once caught (game.banca_miniboss): above its four pieces broken.</summary>
+    private const int MiniBossCaught = 5;
+
     private const string SessionColumns =
         "s.id, s.player_id, s.login_id, s.desk_id, s.seat, s.status, s.batch_seq, s.buy_in, s.top_ups, s.top_up_count, s.staked, s.won, s.refunded, s.cashed_out, s.held_until, s.opened_at, s.game_id";
 
@@ -300,6 +303,18 @@ public sealed partial class BanCaSessionStore(
         }
 
         return new BanCaDragonRows(balls, pop);
+    }
+
+    /// <summary>
+    /// The pieces of Trấn Hải Thần <paramref name="bossFishId"/> broken at a desk as its row holds them, any host's (docs/THIET-KE-BAN-CA.md
+    /// §2.8) — a desk reads it each second while the boss marches: 0–4, 5 once caught; null while nothing of it was written.
+    /// </summary>
+    public async Task<int?> ReadMiniBossAsync(long deskId, long bossFishId, CancellationToken cancellationToken)
+    {
+        await using var row = dataSource.CreateCommand("SELECT stage FROM game.banca_miniboss WHERE desk_id = $1 AND boss_fish_id = $2");
+        row.Parameters.Add(Bigint(deskId));
+        row.Parameters.Add(Bigint(bossFishId));
+        return await row.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is short stage ? stage : null;
     }
 
     /// <summary>
@@ -657,6 +672,27 @@ public sealed partial class BanCaSessionStore(
                 : hit.Boost != 1))
         {
             throw new ArgumentException("A free bullet catches a plain fish at one of the frog gun's multipliers, and nothing else.", nameof(batch));
+        }
+
+        // A lucky fish (docs/THIET-KE-BAN-CA.md §2.8): a bought bullet's plain catch alone — nothing along, no laser, no boss, no free
+        // bullet — or a laser's, its times 2–5 already in its multiplier. Nothing a catch takes along is lucky.
+        if (batch.Hits.Any(hit => !LuckyIn(hit.Lucky, hit.Multiplier)
+                || (hit.Lucky != LuckyFish.None && (hit.Cannon || hit.Along.Count > 0 || hit.GrantsLaser != 0 || hit.Award is not null || hit.Pop is not null))
+                || hit.Along.Any(victim => victim.Lucky != LuckyFish.None))
+            || batch.Lasers.Any(laser => laser.Beam.Any(victim => !LuckyIn(victim.Lucky, victim.Multiplier))))
+        {
+            throw new ArgumentException("A lucky fish is a bought bullet's plain catch or a laser's, its times 1 to 5 within its multiplier; nothing taken along is lucky.", nameof(batch));
+        }
+
+        // Trấn Hải Thần (docs §2.8): a hit on it wins a fin, its next piece of armour from the pieces broken (MiniBoss.BreakOrder) —
+        // or strikes its gem: its catch, ×150, its guards still alive along. Nothing else of it, and no other fish's award of the kind.
+        if (batch.Hits.Any(hit => hit.Award is { Kind: BanCaAwardKind.BossItem } item
+                ? hit.FishKind != MiniBoss.Kind || !IsBossItem(item)
+                : hit.FishKind == MiniBoss.Kind && hit.Multiplier != 0
+                  && (hit.Multiplier != MiniBoss.GemMultiplier || hit.Cannon || hit.GrantsLaser != 0 || hit.Along.Count > MiniBoss.GuardKinds.Count
+                      || hit.Along.Any(victim => !MiniBoss.GuardKinds.Contains(victim.Kind)))))
+        {
+            throw new ArgumentException("A hit on Trấn Hải Thần wins a fin, its next piece or its gem, as its rules price them, and nothing else.", nameof(batch));
         }
 
         // The batch's content, once for every attempt and either path (rule 10).
@@ -1125,13 +1161,19 @@ public sealed partial class BanCaSessionStore(
 
             var pays = new CatchOutcome(true, hit.Multiplier).PayFor(bet);
             bool first;
-            await using (var kill = commandOf(
-                """
-                INSERT INTO game.banca_kill (desk_id, fish_id, session_id, bullet_id, seq, fish_kind, bet, multiplier, won)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-                ON CONFLICT (desk_id, fish_id) DO NOTHING
-                """))
+            if (hit.FishKind == MiniBoss.Kind && !await MiniBossCaughtAsync(commandOf, batch, hit.FishId, cancellationToken).ConfigureAwait(false))
             {
+                // Trấn Hải Thần caught already — by anyone, on any host (its row arbitrates): a miss for this bullet.
+                first = false;
+            }
+            else
+            {
+                await using var kill = commandOf(
+                    """
+                    INSERT INTO game.banca_kill (desk_id, fish_id, session_id, bullet_id, seq, fish_kind, bet, multiplier, won, lucky)
+                    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+                    ON CONFLICT (desk_id, fish_id) DO NOTHING
+                    """);
                 kill.Parameters.Add(Bigint(batch.DeskId));
                 kill.Parameters.Add(Bigint(hit.FishId));
                 kill.Parameters.Add(Bigint(batch.SessionId));
@@ -1141,7 +1183,12 @@ public sealed partial class BanCaSessionStore(
                 kill.Parameters.Add(Bigint(bet));
                 kill.Parameters.Add(Integer(hit.Multiplier));
                 kill.Parameters.Add(Bigint(pays));
+                kill.Parameters.Add(Smallint((short)hit.Lucky));
                 first = await kill.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
+                if (!first && hit.FishKind == MiniBoss.Kind)
+                {
+                    throw new InvalidOperationException($"Desk {batch.DeskId}: Trấn Hải Thần {hit.FishId} was caught by its row, but its fish's row was taken.");
+                }
             }
 
             await using (var resolve = commandOf(
@@ -1290,6 +1337,44 @@ public sealed partial class BanCaSessionStore(
 
     private static bool IsRoar(BanCaAward? award) => award is { Kind: BanCaAwardKind.FrogStage, Ordinal: 1 };
 
+    /// <summary>A fish's times (1: not lucky; 2–5) and the multiplier they are in: a miss is never lucky.</summary>
+    private static bool LuckyIn(int lucky, int multiplier) =>
+        lucky == LuckyFish.None || (lucky is >= LuckyFish.Least and <= LuckyFish.Most && multiplier > 0 && multiplier % lucky == 0);
+
+    /// <summary>
+    /// An award of Trấn Hải Thần as its rules price it (docs §2.8): a fin ×2–×10, decided at no stage; a piece of armour, the next one
+    /// from the pieces broken it was decided at, at its multiplier.
+    /// </summary>
+    private static bool IsBossItem(BanCaAward award) =>
+        award.ChanceBasisPoints is null && award.RtpBasisPoints is null
+        && (award.Ordinal == (int)MiniBossItem.Fin
+            ? award.FromStage is null && award.Multiplier is >= MiniBoss.FinLeast and <= MiniBoss.FinMost
+            : award.FromStage is int from && from >= 0 && from < MiniBoss.BreakOrder.Count && award.Ordinal == (int)MiniBoss.BreakOrder[from]
+              && award.Multiplier == MiniBoss.MultiplierOf(MiniBoss.BreakOrder[from]));
+
+    /// <summary>Trấn Hải Thần's row at its desk (game.banca_miniboss), made at its first piece or its catch: nothing broken yet.</summary>
+    private static async Task EnsureMiniBossAsync(Func<string, NpgsqlCommand> commandOf, long deskId, long bossFishId, CancellationToken cancellationToken)
+    {
+        await using var made = commandOf("INSERT INTO game.banca_miniboss (desk_id, boss_fish_id) VALUES ($1, $2) ON CONFLICT (desk_id, boss_fish_id) DO NOTHING");
+        made.Parameters.Add(Bigint(deskId));
+        made.Parameters.Add(Bigint(bossFishId));
+        await made.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Trấn Hải Thần caught — its gem struck — from whatever pieces are broken: its row's stage to <see cref="MiniBossCaught"/>, once
+    /// (rule 18; another seat's catch, or a host's that learnt it late, finds it caught). False: caught before.
+    /// </summary>
+    private static async Task<bool> MiniBossCaughtAsync(Func<string, NpgsqlCommand> commandOf, BanCaBatch batch, long bossFishId, CancellationToken cancellationToken)
+    {
+        await EnsureMiniBossAsync(commandOf, batch.DeskId, bossFishId, cancellationToken).ConfigureAwait(false);
+        await using var caught = commandOf(
+            $"UPDATE game.banca_miniboss SET stage = {MiniBossCaught}, version = version + 1 WHERE desk_id = $1 AND boss_fish_id = $2 AND stage < {MiniBossCaught}");
+        caught.Parameters.Add(Bigint(batch.DeskId));
+        caught.Parameters.Add(Bigint(bossFishId));
+        return await caught.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
+    }
+
     private static async Task<long?> FlyingBetAsync(Func<string, NpgsqlCommand> commandOf, BanCaBatch batch, long bulletId, CancellationToken cancellationToken)
     {
         await using var bullet = commandOf("SELECT bet FROM game.banca_bullet WHERE session_id = $1 AND bullet_id = $2 AND outcome IS NULL");
@@ -1334,6 +1419,22 @@ public sealed partial class BanCaSessionStore(
             step.Parameters.Add(Smallint((short)award.Ordinal));
             step.Parameters.Add(Integer(life));
             if (await step.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
+            {
+                return null;
+            }
+        }
+
+        if (award is { Kind: BanCaAwardKind.BossItem, FromStage: int from })
+        {
+            // A piece of Trấn Hải Thần's armour: only from the pieces broken it was decided at — another seat's hit that broke it first, or
+            // the boss's catch, wins (rule 18). A fin (no stage) always stands, as the frog's coin.
+            await EnsureMiniBossAsync(commandOf, batch.DeskId, hit.FishId, cancellationToken).ConfigureAwait(false);
+            await using var broke = commandOf("UPDATE game.banca_miniboss SET stage = $4, version = version + 1 WHERE desk_id = $1 AND boss_fish_id = $2 AND stage = $3");
+            broke.Parameters.Add(Bigint(batch.DeskId));
+            broke.Parameters.Add(Bigint(hit.FishId));
+            broke.Parameters.Add(Smallint((short)from));
+            broke.Parameters.Add(Smallint((short)(from + 1)));
+            if (await broke.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
             {
                 return null;
             }
@@ -1601,8 +1702,8 @@ public sealed partial class BanCaSessionStore(
     {
         await using var kill = commandOf(
             """
-            INSERT INTO game.banca_kill (desk_id, fish_id, session_id, bullet_id, seq, fish_kind, bet, multiplier, won, cause_fish_id, laser_id, via)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+            INSERT INTO game.banca_kill (desk_id, fish_id, session_id, bullet_id, seq, fish_kind, bet, multiplier, won, cause_fish_id, laser_id, via, lucky)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
             ON CONFLICT (desk_id, fish_id) DO NOTHING
             """);
         kill.Parameters.Add(Bigint(batch.DeskId));
@@ -1617,6 +1718,7 @@ public sealed partial class BanCaSessionStore(
         kill.Parameters.Add(NullableBigint(cause?.FishId));
         kill.Parameters.Add(NullableBigint(laserId));
         kill.Parameters.Add(Smallint(via));
+        kill.Parameters.Add(Smallint((short)victim.Lucky));
         return await kill.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
     }
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Games.BanCa;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.BanCa;
@@ -195,30 +196,30 @@ public sealed partial class LedgerReconciler
          LIMIT $1
         """;
 
-    // What a catch took along came with a special fish that takes fish along, by its rule (docs/THIET-KE-BAN-CA.md §9.1): the bomb's
-    // blast plain fish only, at most its largest budget; the king its soldiers, at most eight; a school's leader its own followers,
-    // at most its school. (Its bullet, its bet and its batch are the catch's: the foreign key holds them.) One pass: each fish taken
-    // along joined to its catch by the catch's primary key — not every catch of the desk scanned for each catch, K² a desk.
+    // What a catch took along came with a special fish of its desk's version that takes fish along, by its rule (docs/THIET-KE-BAN-CA.md
+    // §9.1, §2.8): the bomb's blast the version's plain fish only, at most its largest budget; the king its soldiers, at most eight; a
+    // school's leader its own followers, at most its school; Trấn Hải Thần its four guards. Each version by its own rules
+    // (BanCaAlongRows, BanCaAlongBounds: the desk's game id), never the union of the versions'. (Its bullet, its bet and its batch are the
+    // catch's: the foreign key holds them.) One pass: each fish taken along joined to its catch by the catch's primary key — not every
+    // catch of the desk scanned for each catch, K² a desk.
     private static readonly string BanCaAlongSql = $$"""
         SELECT a.session_id,
-               format('Bắn Cá session %s: fish %s (kind %s) caught in batch %s took along %s fish worth %s, %s of a kind it does not take',
-                      a.session_id, a.fish_id, a.fish_kind, a.seq, a.fish, a.worth, a.strangers),
+               format('Bắn Cá session %s: fish %s (kind %s, game %s) caught in batch %s took along %s fish worth %s, %s of a kind it does not take',
+                      a.session_id, a.fish_id, a.fish_kind, a.game_id, a.seq, a.fish, a.worth, a.strangers),
                count(*) OVER ()
-          FROM (SELECT c.session_id, c.fish_id, c.fish_kind, c.seq,
+          FROM (SELECT c.session_id, c.fish_id, c.fish_kind, c.seq, d.game_id,
                        count(*) AS fish, coalesce(sum(x.multiplier), 0) AS worth,
-                       count(*) FILTER (WHERE NOT CASE c.fish_kind
-                                                  WHEN {{FishKinds.BombFish}} THEN x.fish_kind IN ({{BlastableKinds}})
-                                                  WHEN {{FishKinds.KingFish}} THEN x.fish_kind = {{SpecialFish.SoldierKind}}
-                                                  {{LeaderFollowerCases}}
-                                                  ELSE false END) AS strangers
+                       count(*) FILTER (WHERE r.along_kind IS NULL) AS strangers
                   FROM game.banca_kill AS x
                   JOIN game.banca_kill AS c ON c.desk_id = x.desk_id AND c.fish_id = x.cause_fish_id
+                  JOIN game.banca_desk AS d ON d.id = c.desk_id
+                  LEFT JOIN (VALUES {{BanCaAlongRows}}) AS r(game_id, cause_kind, along_kind)
+                         ON r.game_id = d.game_id AND r.cause_kind = c.fish_kind AND r.along_kind = x.fish_kind
                  WHERE x.cause_fish_id IS NOT NULL
-                 GROUP BY c.desk_id, c.fish_id, c.session_id, c.fish_kind, c.seq) AS a
-         WHERE a.strangers > 0
-            OR (a.fish_kind = {{FishKinds.BombFish}} AND a.worth > {{SpecialFish.BombMostBudget}})
-            OR (a.fish_kind = {{FishKinds.KingFish}} AND a.fish > {{SpecialFish.KingSoldiers}})
-            {{LeaderSchoolBounds}}
+                 GROUP BY c.desk_id, c.fish_id, c.session_id, c.fish_kind, c.seq, d.game_id) AS a
+          LEFT JOIN (VALUES {{BanCaAlongBounds}}) AS b(game_id, cause_kind, most_fish, most_worth)
+                 ON b.game_id = a.game_id AND b.cause_kind = a.fish_kind
+         WHERE a.strangers > 0 OR a.fish > b.most_fish OR a.worth > b.most_worth
          ORDER BY a.session_id, a.fish_id
          LIMIT $1
         """;
@@ -287,16 +288,18 @@ public sealed partial class LedgerReconciler
          LIMIT $1
         """;
 
-    // The golden frog's roar (its first stage, docs §10.1) killed the screen's fish as the bomb's blast does: plain fish only, worth at
-    // most the roar's budget, its award's ×60. (Its fish name the roar of their bullet: the trigger trg_banca_kill_roar holds that.)
+    // The golden frog's roar (its first stage, docs §10.1) killed the screen's fish as the bomb's blast does: its desk's version's plain
+    // fish only, worth at most the roar's budget, its award's ×60. (Its fish name the roar of their bullet: the trigger trg_banca_kill_roar
+    // holds that.)
     private static readonly string BanCaRoarSql = $$"""
         SELECT w.session_id,
                format('Bắn Cá session %s: the frog''s roar of bullet %s (batch %s, budget %s) killed %s fish worth %s, %s of a kind it does not take',
                       w.session_id, w.bullet_id, w.seq, w.multiplier, k.fish, k.worth, k.strangers),
                count(*) OVER ()
           FROM game.banca_award AS w
+          JOIN game.banca_desk AS d ON d.id = w.desk_id
          CROSS JOIN LATERAL (SELECT count(*) AS fish, coalesce(sum(x.multiplier), 0) AS worth,
-                                    count(*) FILTER (WHERE x.fish_kind NOT IN ({{BlastableKinds}})) AS strangers
+                                    count(*) FILTER (WHERE NOT {{PlainOfVersion("d.game_id", "x.fish_kind")}}) AS strangers
                                FROM game.banca_kill AS x
                               WHERE x.session_id = w.session_id AND x.seq = w.seq AND x.bullet_id = w.bullet_id AND x.via = 3) AS k
          WHERE w.kind = {{(short)BanCaAwardKind.FrogStage}} AND w.ordinal = 1 AND (k.worth > w.multiplier OR k.strangers > 0)
@@ -333,7 +336,8 @@ public sealed partial class LedgerReconciler
 
     // Each free bullet goes one way, once: missed (1), caught (2) or dropped (3), no earlier than the batch that fired it and no later
     // than the batch its session stands at; one still flying only while its session is open. A caught one has its catch (via 4) — and
-    // only a caught one: in the batch that resolved it, a plain fish (the row's CHECK holds the pay and the gun's multiplier).
+    // only a caught one: in the batch that resolved it, a plain fish of its desk's version (the row's CHECK holds the pay and the gun's
+    // multiplier).
     private static readonly string BanCaCannonShotSql = $$"""
         SELECT x.session_id,
                format('Bắn Cá session %s (%s, batch %s) free bullet %s (gun %s, fired in batch %s): outcome %s, resolved in batch %s, its catch %s',
@@ -343,13 +347,66 @@ public sealed partial class LedgerReconciler
                count(*) OVER ()
           FROM game.banca_cannon_shot AS x
           JOIN game.banca_session AS s ON s.id = x.session_id
+          JOIN game.banca_desk AS d ON d.id = s.desk_id
           LEFT JOIN game.banca_kill AS k ON k.session_id = x.session_id AND k.cannon_bullet_id = x.bullet_id AND k.via = 4
          WHERE x.fired_seq NOT BETWEEN 1 AND s.batch_seq
             OR (x.outcome IS NULL AND s.status <> 1)
             OR x.resolved_seq > s.batch_seq
             OR coalesce(x.outcome = 2, false) <> (k.cannon_bullet_id IS NOT NULL)
-            OR (k.cannon_bullet_id IS NOT NULL AND (k.seq IS DISTINCT FROM x.resolved_seq OR k.fish_kind NOT IN ({{BlastableKinds}})))
+            OR (k.cannon_bullet_id IS NOT NULL AND (k.seq IS DISTINCT FROM x.resolved_seq OR NOT {{PlainOfVersion("d.game_id", "k.fish_kind")}}))
          ORDER BY x.session_id, x.bullet_id
+         LIMIT $1
+        """;
+
+    // Trấn Hải Thần (docs/THIET-KE-BAN-CA.md §2.8, V601) only at a desk of a version that has it (BanCaRules.HasKind): each piece of its
+    // armour (an award of kind 4 above the fin's 1) broken once — V602's index —, in its order (shield, trident, bracer, helmet: their
+    // ItemIDs 5, 4, 2, 3), one after another in time; its row (game.banca_miniboss) there with any piece, its stage at least the last
+    // piece in that order (a compaction takes a session's pieces with it, the stage keeps them); caught (its kill, the gem's ×150 by a
+    // bullet, never lucky) only with its row at 5. Read from its awards and its rows — a few a parade —, its kill by its primary key.
+    // Named by its desk.
+    private static readonly string BanCaMiniBossSql = $$"""
+        SELECT b.desk_id,
+               format('Bắn Cá desk %s (game %s) Trấn Hải Thần %s: its row %s; its pieces (ItemIDs, in the order written) %s, %s of them out of order; its catch %s',
+                      b.desk_id, d.game_id, b.boss_fish_id, coalesce('at stage ' || m.stage::text, 'none'), coalesce(w.ordinals, 'none'), w.reversed,
+                      CASE WHEN k.fish_id IS NULL THEN 'none' ELSE format('kind %s via %s x%s lucky %s', k.fish_kind, k.via, k.multiplier, k.lucky) END),
+               count(*) OVER ()
+          FROM (SELECT desk_id, boss_fish_id FROM game.banca_award WHERE kind = {{(short)BanCaAwardKind.BossItem}}
+                UNION
+                SELECT desk_id, boss_fish_id FROM game.banca_miniboss) AS b
+          JOIN game.banca_desk AS d ON d.id = b.desk_id
+          LEFT JOIN game.banca_miniboss AS m ON m.desk_id = b.desk_id AND m.boss_fish_id = b.boss_fish_id
+         CROSS JOIN LATERAL (SELECT count(*) AS pieces, count(DISTINCT y.place) AS places, coalesce(max(y.place), 0) AS last,
+                                    count(*) FILTER (WHERE y.place < y.before) AS reversed,
+                                    string_agg(y.ordinal::text, ',' ORDER BY y.won_at, y.bullet_id) AS ordinals
+                               FROM (SELECT x.ordinal, x.won_at, x.bullet_id, array_position({{MiniBossOrderSql}}, x.ordinal::integer) AS place,
+                                            lag(array_position({{MiniBossOrderSql}}, x.ordinal::integer)) OVER (ORDER BY x.won_at, x.bullet_id) AS before
+                                       FROM game.banca_award AS x
+                                      WHERE x.desk_id = b.desk_id AND x.boss_fish_id = b.boss_fish_id
+                                        AND x.kind = {{(short)BanCaAwardKind.BossItem}} AND x.ordinal <> {{(int)MiniBossItem.Fin}}) AS y) AS w
+          LEFT JOIN game.banca_kill AS k ON k.desk_id = b.desk_id AND k.fish_id = b.boss_fish_id
+         WHERE d.game_id NOT IN ({{MiniBossVersions}})
+            OR (w.pieces > 0 AND m.desk_id IS NULL)
+            OR w.places <> w.pieces OR w.reversed > 0
+            OR w.last > coalesce(m.stage, 0)
+            OR (k.fish_id IS NOT NULL AND (m.stage IS DISTINCT FROM {{MiniBoss.BreakOrder.Count + 1}} OR k.fish_kind <> {{MiniBoss.Kind}} OR k.via <> 0
+                                           OR k.multiplier <> {{MiniBoss.GemMultiplier}} OR k.lucky <> {{LuckyFish.None}}))
+         ORDER BY 1, b.boss_fish_id
+         LIMIT $1
+        """;
+
+    // A lucky fish (docs/THIET-KE-BAN-CA.md §2.8, V601): only at a desk of a version and room whose world draws them (WorldPlan.LuckyPercent),
+    // a plain fish of that version, caught by a bullet (via 0) or a laser's beam (via 2) — never taken along: a bomb spares it (the row's
+    // CHECK says so too). Its times are in its multiplier (the CHECK). Read through ix_banca_kill_lucky (V602): the lucky fish only.
+    private static readonly string BanCaLuckySql = $$"""
+        SELECT k.session_id,
+               format('Bắn Cá session %s: fish %s (kind %s, x%s, lucky %s, via %s) at a desk of game %s room %s, where no such fish is lucky',
+                      k.session_id, k.fish_id, k.fish_kind, k.multiplier, k.lucky, k.via, d.game_id, d.room_kind),
+               count(*) OVER ()
+          FROM game.banca_kill AS k
+          JOIN game.banca_desk AS d ON d.id = k.desk_id
+         WHERE k.lucky > {{LuckyFish.None}}
+           AND (k.via NOT IN (0, 2) OR (d.game_id, d.room_kind, k.fish_kind) NOT IN (VALUES {{BanCaLuckyRows}}))
+         ORDER BY k.session_id, k.fish_id
          LIMIT $1
         """;
 
@@ -360,28 +417,68 @@ public sealed partial class LedgerReconciler
     private static string BanCaJackpotOwnerRanges => string.Join(", ", BanCaVersions.All.Select(game =>
         $"({game}::smallint, {BanCaGame.JackpotOwnerBaseOf(game)}::bigint, {BanCaGame.JackpotOwnerBaseOf((short)(game + 1))}::bigint)"));
 
-    // What a blast or a beam takes, in every version (docs/THIET-KE-BAN-CA.md §2.6): the union of the versions' plain fish, each kind
-    // once, in the order the versions list them. A version's own blast is within it.
-    private static string BlastableKinds => string.Join(", ", BanCaRules.All
-        .SelectMany(rules => rules.Kinds.Where(kind => SpecialFish.Blastable(rules, kind.Kind)))
-        .Select(kind => kind.Kind)
-        .Distinct());
+    // Whether a fish of kind <kind> is plain in the version of game <game> (docs/THIET-KE-BAN-CA.md §2.6, SpecialFish.Blastable): what its
+    // blast, its beam, its roar and its free bullets take. SQL over the versions' rows (game id, kind), never the union of their kinds.
+    private static string PlainOfVersion(string game, string kind) => $"({game}, {kind}) IN (VALUES {BanCaPlainRows})";
 
-    private static string LeaderFollowerCases => string.Join(" ", LeaderSchools.Select(school =>
-        $"WHEN {school.Leader} THEN x.fish_kind = {school.Follower}"));
+    private static string BanCaPlainRows => string.Join(", ", BanCaRules.All.SelectMany(rules => rules.Kinds
+        .Where(kind => SpecialFish.Blastable(rules, kind.Kind))
+        .Select(kind => $"({rules.GameId}::smallint, {kind.Kind})")));
 
-    private static string LeaderSchoolBounds => string.Join(" ", LeaderSchools.Select(school =>
-        $"OR (a.fish_kind = {school.Leader} AND a.fish > {school.Followers})"));
+    // What a catch takes along in each version, as SQL rows (game id, the caught kind, a kind it takes): the bomb the version's plain fish,
+    // the king its soldiers, a school's leader its followers, Trấn Hải Thần its guards — each where the version has it.
+    private static string BanCaAlongRows => string.Join(", ", AlongRules.SelectMany(rule => rule.Takes
+        .Select(along => $"({rule.GameId}::smallint, {rule.Cause}, {along})")));
 
-    // Every version's schools (Thiềm Thừ's parade 4): a leader's kind, its followers' kind, the most of them in any of its parades. A
-    // leader that took another kind along in another version would make one CASE wrong for one of them: none may.
-    private static IEnumerable<(int Leader, int Follower, int Followers)> LeaderSchools => BanCaRules.All
-        .SelectMany(rules => rules.Parades.SelectMany(shape => shape.Schools.Select(school =>
-            (Leader: shape.SlotKinds[school.LeaderSlot], Follower: shape.SlotKinds[school.FirstFollower], school.Followers))))
-        .GroupBy(school => school.Leader)
-        .Select(group => group.Select(school => school.Follower).Distinct().Count() == 1
-            ? (group.Key, group.First().Follower, group.Max(school => school.Followers))
-            : throw new InvalidOperationException($"School leader {group.Key} takes two kinds along in the versions' parades."));
+    // The most each takes, as SQL rows (game id, the caught kind, the most fish, the most worth; null: no bound of its own): the bomb its
+    // largest budget, the king eight soldiers, a leader its school, Trấn Hải Thần its four guards.
+    private static string BanCaAlongBounds => string.Join(", ", AlongRules.Select(rule =>
+        $"({rule.GameId}::smallint, {rule.Cause}, {rule.MostFish?.ToString(CultureInfo.InvariantCulture) ?? "NULL"}::bigint, {rule.MostWorth?.ToString(CultureInfo.InvariantCulture) ?? "NULL"}::bigint)"));
+
+    // Each version's rules of what comes along a catch (docs §9.1, §2.8): its own kinds, its own parades' schools. A leader that takes two
+    // kinds along in one version's parades has no one rule: none may.
+    private static IEnumerable<(short GameId, int Cause, IReadOnlyList<int> Takes, int? MostFish, int? MostWorth)> AlongRules => BanCaRules.All
+        .SelectMany(rules =>
+        {
+            var plain = rules.Kinds.Where(kind => SpecialFish.Blastable(rules, kind.Kind)).Select(kind => kind.Kind).ToList();
+            var schools = rules.Parades
+                .SelectMany(shape => shape.Schools.Select(school =>
+                    (Leader: shape.SlotKinds[school.LeaderSlot], Follower: shape.SlotKinds[school.FirstFollower], school.Followers)))
+                .GroupBy(school => school.Leader)
+                .Select(group => group.Select(school => school.Follower).Distinct().Count() == 1
+                    ? (rules.GameId, Cause: group.Key, Takes: (IReadOnlyList<int>)new List<int> { group.First().Follower }, MostFish: (int?)group.Max(school => school.Followers), MostWorth: (int?)null)
+                    : throw new InvalidOperationException($"School leader {group.Key} of game {rules.GameId} takes two kinds along."));
+            var rest = new List<(short GameId, int Cause, IReadOnlyList<int> Takes, int? MostFish, int? MostWorth)>();
+            if (rules.HasKind(FishKinds.BombFish))
+            {
+                rest.Add((rules.GameId, FishKinds.BombFish, plain, null, SpecialFish.BombMostBudget));
+            }
+
+            if (rules.HasKind(FishKinds.KingFish))
+            {
+                rest.Add((rules.GameId, FishKinds.KingFish, [SpecialFish.SoldierKind], SpecialFish.KingSoldiers, null));
+            }
+
+            if (rules.HasKind(MiniBoss.Kind))
+            {
+                rest.Add((rules.GameId, MiniBoss.Kind, MiniBoss.GuardKinds, MiniBoss.GuardKinds.Count, null));
+            }
+
+            return rest.Concat(schools);
+        });
+
+    // The versions that have Trấn Hải Thần, as SQL (their game ids), and its pieces' order (their ItemIDs) as an SQL array.
+    private static string MiniBossVersions => string.Join(", ", BanCaRules.All.Where(rules => rules.HasKind(MiniBoss.Kind)).Select(rules => rules.GameId));
+
+    private static string MiniBossOrderSql => $"ARRAY[{string.Join(", ", MiniBoss.BreakOrder.Select(item => (int)item))}]";
+
+    // Where a fish may be lucky, as SQL rows (game id, room, kind): each room whose world draws lucky fish (WorldPlan.LuckyPercent), its
+    // version's plain fish of a normal phase (FishSchedule.LuckOf: a fixed or a ranged one).
+    private static string BanCaLuckyRows => string.Join(", ", BanCaRules.All.SelectMany(rules => rules.Rooms
+        .Where(room => rules.PlanOf(room).LuckyPercent > 0)
+        .SelectMany(room => rules.Kinds
+            .Where(kind => kind.Role is FishRole.Fixed or FishRole.Ranged)
+            .Select(kind => $"({rules.GameId}::smallint, {(short)room}::smallint, {kind.Kind})"))));
 
     // A seat that stops firing is sent away after minutes (Q10) and the sweep closes a session nobody holds: one open half an hour
     // with no batch means no host serves it — told every run, for an operator to look at; its money is safe in its escrow, so it

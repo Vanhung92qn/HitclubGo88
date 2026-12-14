@@ -244,7 +244,59 @@ Dây (2022 ô 0–4 với `lItm`, `mul` trên 2006, 2007 `mnbi`) là việc củ
     615 000 000 < 2^31, trả ≤ 2 500 ≤ `CatchOdds.MostMultiplier`.
   - Bom KHÔNG giết cá may mắn (ảnh). Tia: **được hết hoặc không gì** — v·L vừa ngân sách thì chết và trả v·L, không vừa thì bỏ qua như
     mọi cá; không bao giờ trả v thiếu L (`SpecialFish.Spend` có thêm số lần của cá).
-- **Bàn, tiền, DB, đối soát**: B3b-2 (V601, V602).
+- **Bàn** (B3b-2, `BanCaDesk`):
+  - Phát vào boss: `DecideMiniBossLocked`. Món vỡ **ngay ở bàn** (lạc quan), bàn đếm món đang ghi và số lần đổi như ếch (§10.1).
+  - Ngọc là quyết định bắt (33, ×150, đi kèm = hộ vệ còn sống, hệ số của loại). Vảy là phần thưởng loại 4 thứ tự 1, không đổi chặng.
+  - Trong lúc boss đi, bàn đọc dòng của nó mỗi `Refresh` (`ReadMiniBossAsync`). Số món nhiều hơn thì nhận từ mọi lần đọc. Số món ít hơn chỉ
+    nhận khi lần đọc **yên**: không món nào của host đang ghi trước và sau lần đọc. Nhờ vậy một món đã quyết mà không đứng thì liền lại;
+    một lần đọc bị món mới vượt thì không phải sự thật.
+  - Cá thường: `CatchOdds.Decide(kind, L, …)`, quyết định mang `Lucky`. Bom: `OnScreenLocked` bỏ cá L ≠ 1. Tia: `Spend` nhận số lần của
+    từng cá.
+- **Tiền** (`BanCaSessionStore`, luật 18 như `banca_frog`):
+  - **Món**: phần thưởng loại 4, thứ tự = ItemID, kèm `FromStage`. Món chỉ đứng khi
+    `UPDATE banca_miniboss SET stage = from + 1 WHERE stage = from` đổi đúng 1 dòng. Không đứng (ghế khác phá trước) ⇒ viên chỉ trượt,
+    không trả gì.
+  - **Vảy**: luôn đứng, như đồng xu của ếch.
+  - **Ngọc**: `SET stage = 5 WHERE stage < 5` đổi đúng 1 dòng ⇒ kill 33 (via 0, ×150) và hộ vệ (via 1). Đổi 0 dòng ⇒ trượt. Dòng nâng
+    rồi mà kill boss đã có ⇒ ném lỗi (không có đường nào tới đó).
+  - **Cá may mắn**: cột `banca_kill.lucky`, chỉ ở kill do đạn (via 0) hoặc tia (via 2). Khoá nội dung của lô chỉ thêm `x{L}` khi L ≠ 1
+    ⇒ lô của 400 giữ nguyên từng byte.
+  - Store từ chối (`ArgumentException`, chưa ghi gì):
+    - L ngoài 1..5, hoặc hệ số không chia hết cho L;
+    - L ≠ 1 đi cùng pháo, đi kèm, tia được cấp, phần thưởng hay nổ hũ; cá đi kèm có L ≠ 1;
+    - phần thưởng loại 4 không phải của loại 33, hoặc sai cặp thứ tự ↔ hệ số;
+    - kill 33 khác ×150, do pháo hay tia, đi kèm quá 4 con hoặc ngoài 34–37.
+- **DB**:
+  - **V601** (`20261215092000`):
+    - Bảng `game.banca_miniboss` (desk_id, game_id = 2400, boss_fish_id, stage 0–5, version). Khoá chính (bàn, boss); khoá ngoại
+      (bàn, bản) → bàn.
+    - Trigger `AFTER UPDATE` khẳng định stage và version chỉ tăng, khoá không đổi.
+    - CHECK phần thưởng nhận thêm loại 4 với cặp thứ tự ↔ hệ số: 1 ↔ 2..10, 5 ↔ 120, 4 ↔ 90, 2 ↔ 60, 3 ↔ 30.
+    - Cột `banca_kill.lucky smallint NOT NULL DEFAULT 1` và `ck_banca_kill_lucky`: L 1..5, hệ số chia hết cho L, L > 1 chỉ ở via 0/2.
+    - Cả hai CHECK đều NOT VALID. Quyền theo từng cột cho `platform_app`.
+  - **V602** (`20261215093000`), mỗi câu chạy riêng, ngoài giao dịch:
+    - VALIDATE hai CHECK;
+    - `uq_banca_award_piece (desk_id, boss_fish_id, ordinal) WHERE kind = 4 AND ordinal > 1`: mỗi món một lần mỗi boss;
+    - `ix_banca_kill_lucky (session_id) WHERE lucky > 1` — chỉ mục cho phép đối soát cá may mắn; **thêm ngoài danh sách lead duyệt**.
+    - Mỗi chỉ mục: `DROP INDEX CONCURRENTLY IF EXISTS` (bỏ chỉ mục INVALID một lần dựng hỏng để lại) rồi `CREATE … CONCURRENTLY IF NOT EXISTS`.
+  - **Nén**: `banca_miniboss` là bảng cấp bàn, như `banca_frog`. `compact_rounds` không xoá nó; kill và phần thưởng đi theo phiên như
+    trước. SQL nén không đổi.
+- **Đối soát** (`LedgerReconciler.BanCa.cs`):
+  - Hai phép kiểm mới:
+
+    | Phép kiểm | Đối tượng | Kiểm gì |
+    |---|---|---|
+    | `BanCaMiniBossBrokeInOrder` | bàn | phần thưởng loại 4 chỉ ở bàn 2400; món theo thời gian đúng thứ tự khiên → đinh ba → giáp tay → mũ, không trùng; món cuối ≤ stage của dòng; có món thì phải có dòng; kill 33 chỉ khi stage = 5, via 0, ×150, L = 1 |
+    | `BanCaLuckyFishOfItsVersion` | phiên | kill L > 1 chỉ ở via 0/2, và chỉ ở (bản, phòng, loại) có cá may mắn: phòng 2400 có `LuckyPercent` > 0 × cá `Fixed`/`Ranged` |
+
+    Phiên bị nén một phần thì `BanCaMiniBossBrokeInOrder` chỉ kiểm các món còn lại nằm trong stage, không đòi số món = stage.
+  - Đi kèm, roar, pháo nay đối soát **theo bản** của bàn (nối `d.game_id`):
+    - bom → cá thường của bản, tổng hệ số ≤ ngân sách lớn nhất (500);
+    - vua → loại 11, tối đa 8 con (chỉ 400);
+    - 33 → 34–37, tối đa 4 con (chỉ 2400);
+    - đàn theo bản.
+
+    ⚠ Phần này đổi đối soát của 400: lead soát riêng.
 
 ## 3. Kiến trúc
 

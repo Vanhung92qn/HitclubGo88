@@ -77,6 +77,16 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
     // (another seat's came first, its batch was refused, its order was gone) is undone, never left to stall the frog.
     private readonly Dictionary<long, int> _frogWriting = [];
     private long _frogMoves;
+
+    /// <summary>
+    /// Hải Thần's Trấn Hải Thần (docs/THIET-KE-BAN-CA.md §2.8): the pieces broken of each boss as this desk holds them (its fish id; 5
+    /// caught), its pieces decided here and being written (a session's count), and a count of this host's moves of them — a read of the
+    /// database lowers a boss's pieces only when none of this host's was being written before or after it (as the frog's steps).
+    /// </summary>
+    private readonly Dictionary<long, int> _bossStages = [];
+    private readonly Dictionary<long, int> _bossWriting = [];
+    private long _bossMoves;
+    private long _bossReadAt;
     private readonly long _worldStart = row.WorldStartedAt.ToUnixTimeMilliseconds();
     private readonly Dictionary<long, Watch> _watches = [];
     private readonly Dictionary<long, BanCaSeat> _players = [];
@@ -308,7 +318,8 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
     /// §9.1): the fish of this world, within its window, not caught nor dying — then a cryptographic draw at the room's return. A
     /// plain fish by <see cref="CatchOdds.Decide"/>; a special one by what the hit is worth in all (<see cref="CatchOdds.CatchesWorth"/>):
     /// the squid with its laser unless <paramref name="holdsLaser"/>, the bomb with a blast of the screen's plain fish within a budget
-    /// drawn now, the king with its payout and its soldiers alive, a school's leader with its followers alive. A boss: never here.
+    /// drawn now, the king with its payout and its soldiers alive, a school's leader with its followers alive; Hải Thần's Trấn Hải Thần
+    /// by <see cref="MiniBoss.Hit"/>; a lucky fish by its times (§2.8). The dragon and the frog by their own decisions.
     /// A catch makes its fish and everything it takes along dying for every other hit here until its batch says; a hit on the king
     /// that does not catch it grows its payout, told to the desk at once (2055: a label, no money).
     /// </summary>
@@ -343,8 +354,9 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
             switch (kind.Role)
             {
                 case FishRole.Fixed or FishRole.Ranged:
-                    var outcome = CatchOdds.Decide(kind, _rules.RtpBasisPoints, services.Draws);
-                    decision = outcome.Caught ? new BanCaDecision(kind.Kind, outcome.Multiplier, [], 0) : BanCaDecision.Missed(kind.Kind);
+                    // A lucky fish (docs §2.8): caught L times less often, paid L times its multiplier.
+                    var outcome = CatchOdds.Decide(kind, sighting.Lucky, _rules.RtpBasisPoints, services.Draws);
+                    decision = outcome.Caught ? new BanCaDecision(kind.Kind, outcome.Multiplier, [], 0) { Lucky = sighting.Lucky } : BanCaDecision.Missed(kind.Kind);
                     break;
 
                 case FishRole.LaserSquid:
@@ -386,6 +398,10 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
 
                 case FishRole.Boss when kind.Kind == FishKinds.Dragon:
                     decision = DecideDragonLocked(fishId, sessionId, bet, ordered);
+                    break;
+
+                case FishRole.MiniBoss:
+                    decision = DecideMiniBossLocked(fishId, sessionId, worldNow);
                     break;
 
                 case FishRole.SchoolLeader:
@@ -457,6 +473,61 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
 
         _dragonPopWriting = sessionId;
         return missed with { Pop = new BanCaPopAsk((short)RoomKind.Dragon, BanCaPopCause.DragonBall, null) { OrderId = ordered?.OrderId } };
+    }
+
+    /// <summary>
+    /// A hit on Trấn Hải Thần (docs/THIET-KE-BAN-CA.md §2.8, <see cref="MiniBoss.Hit"/>) at the pieces broken this desk holds: a fin;
+    /// its next piece — the desk's boss a piece further at once, the database arbitrating two seats (the piece names the pieces it was
+    /// decided at); or its gem, worth 150 and its guards still alive, which catches it with them.
+    /// </summary>
+    private BanCaDecision DecideMiniBossLocked(long fishId, long sessionId, long worldNow)
+    {
+        var missed = BanCaDecision.Missed(MiniBoss.Kind);
+        var broken = _bossStages.GetValueOrDefault(fishId);
+        if (broken > MiniBoss.BreakOrder.Count)
+        {
+            return missed;
+        }
+
+        var guards = GuardsLocked(fishId, worldNow);
+        var hit = MiniBoss.Hit(broken, MiniBoss.GemWorth(Version, guards.Select(guard => guard.Kind)), _rules.RtpBasisPoints, services.Draws);
+        switch (hit.Item)
+        {
+            case MiniBossItem.None:
+                return missed;
+
+            case MiniBossItem.Fin:
+                return missed with { Award = new BanCaAward(BanCaAwardKind.BossItem, (int)MiniBossItem.Fin, null, null, hit.Multiplier) };
+
+            case MiniBossItem.Gem:
+                return new BanCaDecision(MiniBoss.Kind, hit.Multiplier, guards, 0);
+
+            default:
+                _bossStages[fishId] = broken + 1;
+                _bossWriting[sessionId] = _bossWriting.GetValueOrDefault(sessionId) + 1;
+                _bossMoves++;
+                return missed with { Award = new BanCaAward(BanCaAwardKind.BossItem, (int)hit.Item, null, null, hit.Multiplier) { FromStage = broken } };
+        }
+    }
+
+    /// <summary>Trấn Hải Thần's guards still alive: the fish of its parade of the guards' kinds (parade 0: its slots 1–4).</summary>
+    private List<Victim> GuardsLocked(long bossId, long worldNow)
+    {
+        var guards = new List<Victim>();
+        if (_world.Phase(FishSchedule.PhaseOf(bossId)).Parade is not { } parade)
+        {
+            return guards;
+        }
+
+        foreach (var slot in parade.Slots)
+        {
+            if (MiniBoss.GuardKinds.Contains(slot.Kind) && _world.Find(slot.FishId) is { } sighting && AliveLocked(slot.FishId, sighting, worldNow))
+            {
+                guards.Add(new Victim(slot.FishId, slot.Kind, Version.KindOf(slot.Kind).Multiplier));
+            }
+        }
+
+        return guards;
     }
 
     /// <summary>The frog's entrance (stt 0 within 4 s of its BuildTick: GoldenFrog1993.ts:142-213): it cannot be hit before it ends.</summary>
@@ -807,6 +878,20 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
                     hostNow);
             }
 
+            // Trấn Hải Thần: the pieces the batch broke, its catch.
+            foreach (var award in written.Awards)
+            {
+                if (award.Award is { Kind: BanCaAwardKind.BossItem, FromStage: int from })
+                {
+                    _bossStages[award.BossFishId] = Math.Max(_bossStages.GetValueOrDefault(award.BossFishId), from + 1);
+                }
+            }
+
+            foreach (var @catch in written.Caught.Where(@catch => @catch.FishKind == MiniBoss.Kind))
+            {
+                _bossStages[@catch.FishId] = MiniBoss.BreakOrder.Count + 1;
+            }
+
             if (_visit is { } visit)
             {
                 var worldNow = WorldAt(services.Time.GetUtcNow().ToUnixTimeMilliseconds());
@@ -847,6 +932,21 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
             _frogMoves++;
         }
 
+        var bossSteps = batch.Hits.Count(hit => hit.Award is { Kind: BanCaAwardKind.BossItem, FromStage: not null });
+        if (bossSteps > 0 && _bossWriting.TryGetValue(sessionId, out var writingPieces))
+        {
+            if (writingPieces <= bossSteps)
+            {
+                _bossWriting.Remove(sessionId);
+            }
+            else
+            {
+                _bossWriting[sessionId] = writingPieces - bossSteps;
+            }
+
+            _bossMoves++;
+        }
+
         if (_dragonPopWriting == sessionId && batch.Hits.Any(hit => hit.Pop is { Room: (short)RoomKind.Dragon }))
         {
             _dragonPopWriting = null;
@@ -866,7 +966,8 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
 
     /// <summary>
     /// A laser's beam (2014 up, docs §9.1): of the fish its client named, in its order, the ones of this world alive and plain, spent
-    /// against <paramref name="budget"/> — a ranged one's pay drawn now. They are dying for every other hit here until the batch says.
+    /// against <paramref name="budget"/> — a ranged one's pay drawn now, a lucky one's whole pay or none (docs §2.8). They are dying for
+    /// every other hit here until the batch says.
     /// </summary>
     public IReadOnlyList<Victim> Beam(IReadOnlyList<long> fishIds, int budget, long sessionId, long hostNow)
     {
@@ -874,12 +975,12 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
         lock (_lock)
         {
             var worldNow = WorldAt(hostNow);
-            var candidates = new List<(long FishId, int Kind)>();
+            var candidates = new List<(long FishId, int Kind, int Lucky)>();
             foreach (var fishId in fishIds.Distinct())
             {
                 if (FindLocked(fishId, worldNow) is { } sighting && AliveLocked(fishId, sighting, worldNow) && SpecialFish.Blastable(Version, sighting.Kind))
                 {
-                    candidates.Add((fishId, sighting.Kind));
+                    candidates.Add((fishId, sighting.Kind, sighting.Lucky));
                 }
             }
 
@@ -939,6 +1040,51 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
         }
     }
 
+    /// <summary>
+    /// A read of Trấn Hải Thần's row begins, while one marches in the parade now (Hải Thần's parade 0) and is not caught here: its fish
+    /// id, and the count of this host's moves it starts from (−1: one of them is being written). Null: no boss to read.
+    /// </summary>
+    internal (long BossFishId, long Moves)? MiniBossReadStarts(long worldNow)
+    {
+        lock (_lock)
+        {
+            if (!Version.HasKind(MiniBoss.Kind) || _world.PhaseAt(Math.Max(worldNow, 0)).Parade is not { } parade
+                || parade.Slots.FirstOrDefault(slot => slot.Kind == MiniBoss.Kind) is not { } boss || _killed.Contains(boss.FishId))
+            {
+                return null;
+            }
+
+            return (boss.FishId, _bossWriting.Count == 0 ? _bossMoves : -1);
+        }
+    }
+
+    /// <summary>
+    /// Trấn Hải Thần's row read (<paramref name="stage"/>: null, nothing of it written): more pieces broken are taken from any read; fewer
+    /// only when none of this host's was being written before or after it — a piece decided here that did not stand is whole again.
+    /// </summary>
+    internal void MiniBossRead((long BossFishId, long Moves) reading, int? stage)
+    {
+        lock (_lock)
+        {
+            var settled = reading.Moves >= 0 && reading.Moves == _bossMoves && _bossWriting.Count == 0;
+            var held = _bossStages.GetValueOrDefault(reading.BossFishId);
+            var read = stage ?? 0;
+            if (read > held || (settled && read < held))
+            {
+                _bossStages[reading.BossFishId] = read;
+            }
+        }
+    }
+
+    /// <summary>The pieces of Trấn Hải Thần <paramref name="bossFishId"/> broken as this desk holds them now (tests).</summary>
+    internal int MiniBossStageHeld(long bossFishId)
+    {
+        lock (_lock)
+        {
+            return _bossStages.GetValueOrDefault(bossFishId);
+        }
+    }
+
     /// <summary>The seats as a read of the database says (tests; the desk's own turns read them).</summary>
     internal void SeatsRead(IReadOnlyList<BanCaSeatRow> seats, long hostNow)
     {
@@ -974,7 +1120,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
 
     /// <summary>
     /// The plain fish a bomb's blast reaches (docs §9.1: "toàn bộ cá trên màn hình"): in a normal phase the fish whose path puts
-    /// them on the widest screen now, in a parade every fish of it once it shows — alive, never a special fish.
+    /// them on the widest screen now, in a parade every fish of it once it shows — alive, never a special fish, never a lucky one (§2.8).
     /// </summary>
     private List<(long FishId, int Kind)> OnScreenLocked(long worldNow)
     {
@@ -990,7 +1136,8 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
 
         foreach (var spawn in phase.Spawns)
         {
-            if (spawn.AtMs > worldNow || worldNow >= spawn.EndMs || !SpecialFish.Blastable(Version, spawn.Kind) || _killed.Contains(spawn.FishId) || _dying.ContainsKey(spawn.FishId))
+            if (spawn.AtMs > worldNow || worldNow >= spawn.EndMs || !SpecialFish.Blastable(Version, spawn.Kind) || spawn.Lucky != LuckyFish.None
+                || _killed.Contains(spawn.FishId) || _dying.ContainsKey(spawn.FishId))
             {
                 continue;
             }
@@ -1243,6 +1390,13 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
             FrogRead(reading, rows, hostNow);
         }
 
+        if (hostNow - _bossReadAt >= Refresh.TotalMilliseconds && MiniBossReadStarts(worldNow) is { } bossReading)
+        {
+            _bossReadAt = hostNow;
+            var stage = await services.Database.BackgroundAsync(ct => services.Store.ReadMiniBossAsync(row.Id, bossReading.BossFishId, ct), cancellationToken).ConfigureAwait(false);
+            MiniBossRead(bossReading, stage);
+        }
+
         lock (_lock)
         {
             FollowFrogLocked(hostNow);
@@ -1363,6 +1517,11 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
         _refreshedAt = hostNow;
         var from = BanCaNarration.RecentFishFrom(_world, WorldAt(hostNow));
         _killed.RemoveWhere(fishId => fishId < from);
+        foreach (var boss in _bossStages.Keys.Where(fishId => fishId < from).ToList())
+        {
+            _bossStages.Remove(boss);
+        }
+
         _killed.UnionWith(kills);
         foreach (var fishId in kills)
         {
@@ -1419,6 +1578,11 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
         if (_frogWriting.Remove(sessionId))
         {
             _frogMoves++;
+        }
+
+        if (_bossWriting.Remove(sessionId))
+        {
+            _bossMoves++;
         }
 
         if (_dragonPopWriting == sessionId)
@@ -1510,7 +1674,7 @@ internal sealed record BanCaDecision(int Kind, int Multiplier, IReadOnlyList<Vic
 {
     public static BanCaDecision Missed(int kind) => new(kind, 0, [], 0);
 
-    /// <summary>What a hit on a boss won — a dragon ball, a coin, a frog's stage (docs §10.1) — or null.</summary>
+    /// <summary>What a hit on a boss won — a dragon ball, a coin, a frog's stage (docs §10.1), a fin or a piece of Trấn Hải Thần (§2.8) — or null.</summary>
     public BanCaAward? Award { get; init; }
 
     /// <summary>The jackpot a hit on a boss pops, or null.</summary>
@@ -1518,6 +1682,9 @@ internal sealed record BanCaDecision(int Kind, int Multiplier, IReadOnlyList<Vic
 
     /// <summary>The frog gun's multiplier drawn for a free bullet's catch; 1 otherwise.</summary>
     public int Boost { get; init; } = 1;
+
+    /// <summary>The times of a lucky fish caught (docs §2.8), already in <see cref="Multiplier"/>; 1 otherwise.</summary>
+    public int Lucky { get; init; } = LuckyFish.None;
 }
 
 /// <summary>

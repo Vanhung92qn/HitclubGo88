@@ -3,6 +3,61 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Bắn Cá đời B, B3b-2: Trấn Hải Thần và cá may mắn ở bàn, tiền, V601 + V602, đối soát theo bản (nhánh `wip/b3b`)
+
+- **Việc**: nửa sau của B3b (lead cổng duyệt plan 15/12, điều kiện V601/V602 và đối soát). Luật thuần là B3b-1 (01fc0f89). Dây là B4;
+  công tắc 2400 đóng tới hết B4. Thiết kế: `docs/THIET-KE-BAN-CA.md` §2.8 (mục Bàn, Tiền, DB, Đối soát).
+- **Tệp chính**:
+  - `BanCaDesk`: nhánh `FishRole.MiniBoss` (`DecideMiniBossLocked`, `GuardsLocked`); stage của boss giữ lạc quan, đếm món đang ghi
+    như ếch; đọc DB mỗi `Refresh` (`MiniBossReadStarts`/`MiniBossRead`); cá thường quyết theo số lần; bom bỏ cá may mắn; tia bộ ba.
+  - `BanCaSessionStore`: kiểm số lần và phát vào boss trước khi ghi; món bằng cập nhật có điều kiện trên `banca_miniboss`; ngọc
+    `stage < 5 → 5`; cột `lucky` ở kill via 0/2; `ReadMiniBossAsync`. `BanCaRecords`: `BanCaHit.Lucky`, `BanCaAwardKind.BossItem`,
+    khoá nội dung thêm `x{L}` chỉ khi L ≠ 1.
+  - `V601_banca_mini_boss.sql`, `V602_banca_mini_boss_validate.sql` + hai migration EF (`20261215092000`, `20261215093000`; mốc lead cấp lại sau khi V582 `20261215090000` vào main trước).
+  - `LedgerReconciler.BanCa.cs`: đi kèm / roar / pháo theo bản; `BanCaMiniBossBrokeInOrder`, `BanCaLuckyFishOfItsVersion`.
+- **Nghiệp vụ**:
+  - Món vỡ chỉ khi dòng boss còn ở chặng nó được quyết (luật 18); hai ghế cùng phá ⇒ một ghế được, ghế kia chỉ trượt. Vảy luôn đứng.
+  - Ngọc hạ boss một lần: dòng lên 5 trong cùng giao dịch với kill 33 và hộ vệ.
+  - Cá may mắn trả v·L, chỉ khi chết vì đạn hoặc tia; bom không giết nó; tia được hết hoặc không gì.
+  - DB khẳng định: cặp thứ tự ↔ hệ số của món, mỗi món một lần mỗi boss, stage chỉ tăng, L chia hết hệ số và chỉ ở via 0/2, dòng boss
+    chỉ ở bàn 2400.
+- **Cạm bẫy và đánh đổi**:
+  - Store mới ghi cột `lucky` ⇒ ở lược đồ V600 nó không ghi kill được. Bài migration gieo kill bằng câu INSERT của vai runtime đúng như
+    host V600 ghi (via 0/1/2/3), chỉ via 4 đi qua store (đường pháo không ghi `lucky`).
+  - Chỉ mục `ix_banca_kill_lucky` là thêm ngoài danh sách lead duyệt (để phép kiểm cá may mắn không quét cả `banca_kill`) — nêu trong gói.
+  - Đối soát đi kèm của 400 đổi dạng (nối `d.game_id`, bảng theo bản) — lead soát riêng.
+  - Phép kiểm boss chịu được nén một phần: chỉ đòi món còn lại nằm trong chặng của dòng, không đòi số món = chặng.
+  - Dòng thử của bài từ chối phải chỉ vướng ĐÚNG ràng buộc nó nhắm: "hộ vệ mang số lần" trỏ vào kill boss có thật (viên 6, lô 4),
+    "món sai giá" dùng viên chưa có phần thưởng — nếu không, khoá ngoại / khoá chính chặn trước và đột biến đỏ sai lý do (M2 lần đầu).
+- **Bài mới**:
+  - `BanCaMiniBossStoreTests` (PG): món vỡ theo thứ tự, ngọc hạ boss cùng hộ vệ còn sống, ghế sau chỉ trượt; hai ghế phá cùng món cùng
+    lúc (5 vòng song song) ⇒ một ghế được; cá may mắn qua đạn và tia, lô gửi lại, lô "không may mắn" cùng số ⇒ `Stale`; store và DB
+    từ chối điều không luật nào ghi; mỗi phép kiểm đối soát gọi đúng bàn/phiên hỏng (cả bom 400 lấy loại 34); nén phiên boss giữ dòng,
+    sổ sạch.
+  - `BanCaMiniBossMigrationTests` (PG): ở V600 gieo phần thưởng loại 1/2/3 và kill via 0–4 của cả hai bản ⇒ sau V601 + V602 mọi dòng
+    giữ nguyên (JSON trừ cột mới), mọi kill L = 1, hai CHECK `convalidated`, hai chỉ mục `indisvalid`; chỉ mục INVALID do một lần dựng
+    hỏng để lại ⇒ V602 dựng lại hợp lệ.
+  - `BanCaHaiThanDeskTests` (không DB): vảy, khiên, đinh ba, trượt, ngọc với ba hộ vệ còn sống; món không đứng liền lại ở lần đọc yên;
+    cá may mắn bắt khó hơn L lần và trả L lần; mọi con bom của 60 pha thường lúc có cá may mắn trên màn (ngân sách 500) ⇒ không con cá may mắn nào bị lấy; tia được hết hoặc bỏ qua.
+  - `LiveMigrationTests`: mô tả khoá V601, V602; sáu danh sách nối sau `BanCaHaiThanLevels`.
+- **Lượt cuối** (`wip/b3b`, build `--no-incremental` 0/0):
+  - hồi quy: Games.BanCa 160/162 (2 `Explicit`), Architecture 96/96, GameHost *BanCa* PG 97/97, Ledger *BanCa* + *Reconcil* +
+    *LiveMigration* PG 437/438 (1 bỏ qua = `BanCaBatchBenchmarkTests`), Ledger nén (`CompactionForeignKey`, `KeptJackpotPop`,
+    `LedgerCompaction`, `TaiXiuMd5Compaction`) 34/34; CPU 37–87 %, RAM trống 2,4–6,2/31,8 GB;
+  - sau đột biến (bài sửa dòng thử): Ledger *BanCaMiniBoss* 8/8, GameHost bàn 19/19, CPU 25 %.
+  - dựng lại trên `8a0cae11` (main `e651f5b1` + V582 trong các danh sách của `LiveMigrationTests`), mốc lead cấp lại: build cả solution
+    `--no-incremental` 0/0; Games.BanCa 160/162, Architecture 96/96, GameHost *BanCa* 97/97, Ledger *BanCa* + *Reconcil* +
+    *LiveMigration* 437/438 (`LiveMigrationTests` 16/16), nén + *HouseFund* 43/43; CPU 33–97 %, RAM trống 4,8–7,7 GB.
+- **Đột biến** (mỗi phép từ cây gốc, khôi phục bằng ghi tệp mới):
+  - M1 món bỏ `AND stage = $3` ⇒ ĐỎ 2 bài (hai ghế; ghế sau): trigger `trg_banca_miniboss_guard` chặn bước ghi không tăng (23514) —
+    lớp DB giữ được cả khi store sai;
+  - M2 CHECK phần thưởng bỏ cặp thứ tự ↔ hệ số ⇒ ĐỎ bài từ chối. Lần đầu ĐỎ SAI LÝ DO (dòng thử dùng viên đã có phần thưởng ⇒
+    khoá chính chặn); dời sang viên 6 rồi chạy lại: ĐỎ vì ghi lọt;
+  - M3 đối soát bỏ luật đi kèm của 33 ⇒ ĐỎ 3 bài (`BanCaAlongComesWithItsFeature` trên phiên hạ boss);
+  - M4 `ck_banca_kill_lucky` bỏ điều kiện via ⇒ ĐỎ bài từ chối (hộ vệ mang L = 2 ghi lọt);
+  - M5 khoá nội dung bỏ `x{L}` ⇒ ĐỎ bài cá may mắn (lô "không may mắn" được nhận thay vì `Stale`);
+  - M6 bom không lọc cá may mắn ⇒ ĐỎ bài bom: bom lấy cá may mắn 88 và trả nó như cá thường (×5, L = 1) — đúng mối nguy.
+
 ## 2026-12-15 — Bắn Cá đời B, B3b-1: Trấn Hải Thần (33) + bốn hộ vệ trong đàn 0 của 2400, cá may mắn — luật thuần và thế giới (nhánh `wip/b3b`)
 
 - **Việc**: phần luật thuần của B3b (lead cổng duyệt plan 15/12, Q1–Q6). Bàn, tiền, V601/V602 và đối soát là B3b-2; dây là B4; công

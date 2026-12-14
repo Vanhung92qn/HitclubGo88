@@ -233,6 +233,7 @@ internal sealed partial class BanCaSeat
                 GrantsLaser = decision.GrantsLaser,
                 Award = decision.Award,
                 Pop = decision.Pop,
+                Lucky = decision.Lucky,
             });
             _grantPending |= decision.GrantsLaser > 0;
             Pending(hostNow, hit: true);
