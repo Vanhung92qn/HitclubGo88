@@ -3,6 +3,20 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — `LiveMigrationTests` biết migration của V582 (chỉ test; làn Phương ngữ, thấy khi rebase B3b)
+
+- **Việc**: V582 (`20261215090000_HouseFundAdmin`) vào main mà sáu danh sách "đã áp sau X" của `LiveMigrationTests` không có nó. Mỗi bài
+  migrate tới cuối rồi so danh sách đọc từ `__EFMigrationsHistory` (`MigrationId > X`, theo thứ tự) với danh sách ghim ⇒ năm bài đỏ:
+  `A_migration_stamped_before_one_already_applied_is_still_pending_and_applied`,
+  `The_kept_pops_migration_gives_way_to_a_compaction_run_then_applies`,
+  `An_index_built_concurrently_gives_way_to_an_old_snapshot_and_the_next_run_builds_it`,
+  `A_migration_gives_way_to_a_session_that_holds_its_table_and_is_applied_once_the_table_is_free`,
+  `A_migration_that_meets_a_close_in_flight_gives_way_and_no_one_is_the_victim_of_a_deadlock`. Thông báo: "Actual … `HouseFundAdmin`" thừa
+  ở cuối so với "Expected". Đỏ đo trên nhánh B3b đã rebase lên `e651f5b1`. Trên main suy từ mã: cùng các danh sách, cùng migration
+  thừa; chưa chạy riêng trên main.
+- **Vá**: hằng `HouseFundAdmin` có mô tả khoá, lấy từ chú thích "Live-safe" của V582. Nối vào sáu danh sách sau `BanCaHaiThanLevels`.
+- **Bài học**: gói có migration mới thì chạy `*LiveMigration*` cùng lượt kiểm của nó. Mỗi migration mới phải vào các danh sách đó.
+
 ## 2026-12-15 — Lead: gộp và deploy V582 (Tài Xỉu MD5 M4: admin 2100, lệnh quỹ qua trang, cửa sổ đối soát N1; 2100 vẫn đóng)
 
 - **Gộp:** gói M4 của nhánh `portal/tx-md5`, cherry-pick lên `ac3a5325` thành 7 commit `fec3771f` … `2a76501d` (M4.0 bảng "cổng chạy game
