@@ -2421,6 +2421,61 @@ mốc: không làm. Không migration, không chỉ mục, không bớt hay nới
   `HaiThan` giữ (lead chốt), nghĩa là theo mini boss. Đã sửa DOI-CHIEU, bảng mã chuẩn, hợp đồng.
 - **Kiểm**: `tools/doc_refs.py` sạch; tệp LF.
 
+## 2026-12-14 — Bàn game bài đời B, B2: e2e client thật trên site cục bộ của hai cổng (nhánh `portal/card-table`)
+
+- **Việc:** phép kiểm đầu–cuối mà mục B2 bên dưới còn ghi "chưa". Thêm hai pha vào `e2e/genb-local.mjs`. Mỗi lần chạy dựng một DB riêng của
+  cổng, chạy host thật (api, gamehost có `Tables__Slot`, worker) và site HTTPS cục bộ; không đụng VPS.
+  - `cardswire` (`e2e/genb-cards-wire.mjs`): hai người chơi chạy trên node, không có trình duyệt. Gửi khung đúng thứ tự của client trên `/ws/card`,
+    kèm Origin của site: 311 → 307 → vào bàn → 202 → 300 → sẵn sàng → bắt đầu → 700 → 704 → đánh. Giữa ván cắt socket của khách rồi nối lại bằng
+    `lr` của cmd 100.
+  - `cards` (một pha của `e2e/genb-flow.mjs`): một ván Sâm qua trang của client thật, bấm bằng chính nút của client (clickEvents của prefab, như
+    một lần chạm): ô Sâm ở sảnh → Chơi nhanh → Bắt đầu → đánh / bỏ lượt → tải lại trang giữa ván → 701. Ghế thứ hai chạy trên node.
+- **Tệp chính**
+  - `e2e/genb-socket.mjs` (mới): đăng nhập REST, socket card của một ghế, `roundNet` / `roundMoved`; dùng chung cho cả hai pha.
+  - `e2e/genb-cards-wire.mjs` (mới); `e2e/genb-flow.mjs` (pha `cards`).
+  - `e2e/genb-local.mjs`:
+    - hai pha mới; người chơi thứ hai;
+    - `tables-switch --to 1` để slot 1 nhận bàn;
+    - `game-switch 2002 open` chỉ trên DB của chính lần chạy; công tắc trên cổng thật giữ nguyên;
+    - dừng host trước bước đối soát.
+- **Kiểm tiền theo ván** (thay cho "tổng xu không đổi"):
+  - Sổ kép nên tổng số dư toàn sổ luôn bằng 0. Phép kiểm cũ vì vậy không bao giờ đỏ được.
+  - Phép kiểm mới lấy hai giao dịch của chính ván (khoá `tx:card-hold:{round}`, `tx:card-settle:{round}`) và cộng theo từng tài khoản. Kết quả
+    phải đúng 3 tài khoản: `player_main` của hai ghế (một bên +, một bên −) và một `house_rake_pending` > 0, tổng bằng 0. Thêm điều kiện:
+    trong lúc chơi, số dư hai ghế không đổi vì việc nào khác.
+  - Không đòi "trên cả sổ chỉ 3 tài khoản đổi": việc nạp quỹ nhà cái của worker (`house-topup`) có thể chạy đúng giữa ván. Lần đo đã thấy
+    `house_capital` +1.000.000.000 và `coin_issuance` −1.000.000.000.
+- **Kết quả** (hiện vật ở scratchpad của làn, không đưa vào repo):
+
+  | Pha | Hitclub | Go88 |
+  |---|---|---|
+  | `cardswire` | 18 PASS, đối soát của worker sạch | 18 PASS, đối soát của worker sạch |
+  | `cards` | chờ bản build có C2 (bản `a4589828` có 0 ô ở sảnh: `sortTab` gặp `mapPrefabLobby.get("Icoline")` = null nên `onLoad` dừng) | bản `b29a73f3`: 20 PASS, đối soát sạch |
+
+  Chi tiết lần chạy `cards` trên Go88:
+  - Vào lại sau khi tải trang (tay còn 5 lá): `lr {gid 2, rid 1}` → `[3,"Simms",1,"",true]` → 202 có `re:true`, `gS 4`, màn hình hiện đúng tay bài cũ.
+  - 701: chủ bàn 5.735.000, khách 4.250.000 (ván: khách −750.000, chủ bàn +735.000, phế 15.000); màn hình hiện 5,73M.
+  - K3: trang được báo bài của chính mình 2 lần, 0 lá của ghế kia. K8: 300 gửi ở màn Sâm mang gid `[2, 2]`.
+- **Đột biến**
+  - k3b (chép bài của mình vào mọi dòng của 202 lúc vào lại): bước vào lại ĐỎ. Bỏ vế kiểm dòng ở bước đó thì phép kiểm K3 cuối ĐỎ (lộ bài
+    qua 202 tới uid 1). Khôi phục bằng `git checkout`, build `--no-incremental`, chạy lại xanh trên cả hai cổng.
+  - `roundMoved`: đúng trên một ván thật của Go88. Sai trên cả 5 biến thể hỏng: tiền một ghế đổi ở chỗ khác, ván in thêm xu, không có phế,
+    phế vào sai loại tài khoản, chỉ có một giao dịch.
+- **Cạm bẫy**
+  - L1 của bản Go88 `b29a73f3`:
+    - Sau mỗi USER_INFO, `LoadingScene.onUserInfoRespone` (`LoadingScene.ts:642-645`) gọi `logDeviceURL + "?fg=…"` khi khoá này khác null.
+      Giá trị mặc định của khoá là `""` (`GameConfigManager`), nên trang tự gọi `/?fg=…`, nhận về `index.html`, rồi `JSON.parse` ném lỗi.
+    - Câu "bỏ khoá khỏi profile là đủ" trong hợp đồng đăng nhập sai với đường gọi này. Đã báo lead cổng.
+    - e2e tha lỗi này chỉ cho đúng bản `b29a73f3`, và chỉ khi khớp trọn: số lỗi = số câu trả HTML dưới `/?fg=`, và không quá số cmd 100.
+  - Đối soát hết khe kết nối: `53300`. Lúc chạy, gamehost giữ khoảng 55 kết nối (các vòng game Live, Aviator, Xì Dách…; bàn bài chỉ 3–5),
+    worker khoảng 23, trong khi container test có 100 khe. Đối soát là một tiến trình riêng nên thỉnh thoảng không còn khe ⇒ `genb-local.mjs`
+    giờ dừng hẳn các host rồi mới đối soát. Không phải lỗi của mã bàn.
+  - Máy tải 97% (đang build client): có một lần bước khởi động chờ hết 150 s mà không nhận ra popup đăng nhập, dù ảnh chụp có popup và
+    captcha. Chạy lại thì xanh. Bước này giờ ghi đủ `login` (`seen`, `box`, ảnh, `loading`) để lần sau biết vế nào trượt.
+  - "Bàn:514" trên màn hình trong khi rid = 1: client tự gắn hai chữ số ngẫu nhiên vào hai đầu `roomID`
+    (`CardGameTableController.ts:175-184`), không phải lỗi server.
+  - Không dùng `cc.director.loadScene` làm bằng chứng (lead): ô sảnh phải bấm được thật.
+
 ## 2026-12-14 — Bàn game bài đời B, B2: khung bàn chung và Sâm 2002 trên socket card (nhánh `portal/card-table`)
 
 - **Việc** (bước B2 của `cong/go88/THIET-KE-BAN-CHOI.md`; hợp đồng `cong/go88/HOP-DONG-BAN-CHOI.md`): client Go88 / Hitclub chơi bàn game

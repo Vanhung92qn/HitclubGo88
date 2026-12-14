@@ -193,6 +193,8 @@ tools/doc_refs.py` OK; LF, UTF-8 không BOM.
   - Sunwin bàn 2 golden không đổi (MessagePack + JSON);
   - PG thật: quyết toán Sâm 2002 qua đường đời B, đối soát sổ cái sạch;
   - e2e client thật hai cổng (`e2e/genb-*.mjs`): Hitclub qua giao diện, Go88 qua dây (bản Go88 `41bdc9a86` thiếu vá 11).
+    Đã làm (14/12): pha `cardswire` (qua dây) ở cả hai cổng; pha `cards` (qua giao diện) trên bản Go88 `b29a73f3` (có vá C2). Hitclub qua
+    giao diện chờ bản build có C2: bản `a4589828` không có ô Sâm ở sảnh. Kết quả: mục e2e của B2 trong `NHAT-KY.md`.
 - **Đột biến:**
   - bảng gid đời B trả mã chuẩn 2 cho gid 2 ⇒ đỏ;
   - bỏ `As` khỏi dòng ghế đời B ⇒ đỏ;
