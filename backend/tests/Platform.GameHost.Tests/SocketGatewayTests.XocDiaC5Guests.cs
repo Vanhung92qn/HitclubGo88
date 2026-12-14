@@ -26,10 +26,17 @@ namespace Platform.GameHost.Tests;
 /// </summary>
 public sealed partial class SocketGatewayTests
 {
-    private const int XocDiaC5Names = 30;
+    // A page needs a chip on the one round the test opens: its plan is drawn once, from the guests standing as it opens, and each of the k
+    // guests bets with 0.9 — no chip with P = E[0.1^k]. Measured on the host's own split (CrowdNames.InUse; 40 sets of names x 30 days, every
+    // 5 min): 1.10e-6 at 30 names / 12 guests even on a full day, 1.9e-14 at 60 / 24 (5 racers both). One round in the wait, so the test
+    // fails for want of a chip with P ~ 1.9e-14 a run, at any hour (the host's shared day made it ~2.5 % at 04-05h VN).
+    private const int XocDiaC5Names = 60;
 
     /// <summary>How many of them stand at the table at the audience's peak (a place may not take more names than there are).</summary>
-    private const int XocDiaC5GuestsAtPeak = 12;
+    private const int XocDiaC5GuestsAtPeak = 24;
+
+    /// <summary>How many of them race in the table's virtual top a day.</summary>
+    private const int XocDiaC5Racers = 5;
 
     [Fact]
     public async Task Xoc_dia_c5_guests_bet_on_the_shown_table_tip_the_dealer_and_race_shown_only_never_a_row_nor_the_ledger()
@@ -47,10 +54,20 @@ public sealed partial class SocketGatewayTests
             // The guests stand for their whole stint: as many at the table at any hour.
             [$"{CrowdUses.UsesKey}:{XocDiaTechplay}:Guests:Size"] = XocDiaC5GuestsAtPeak.ToString(CultureInfo.InvariantCulture),
             [$"{CrowdUses.UsesKey}:{XocDiaTechplay}:Guests:StayMinutes"] = CrowdNames.StintMinutes.ToString(CultureInfo.InvariantCulture),
-            [$"{CrowdUses.UsesKey}:{XocDiaTechplay}:Racers:Size"] = "5",
+            [$"{CrowdUses.UsesKey}:{XocDiaTechplay}:Racers:Size"] = XocDiaC5Racers.ToString(CultureInfo.InvariantCulture),
         };
 
-        await using var host = await HostAsync(settings: settings, services: services => services.AddSingleton(TimeProvider.System));
+        await using var host = await HostAsync(settings: settings, services: services =>
+        {
+            services.AddSingleton(TimeProvider.System);
+            AddFullDayGuests(services, XocDiaTechplay, XocDiaC5Names, XocDiaC5GuestsAtPeak, XocDiaC5Racers);
+        });
+
+        // The host starts here, BEFORE the crowd's names are made: the split it resolved is the test's full day, and its roster's first read
+        // — over once the crowd is ready — finds no name; it reads again only in five minutes (XocDiaC5Crowd.RosterEvery).
+        AssertGuestsFullAllDay(host, XocDiaTechplay);
+        var crowd = host.Services.GetRequiredService<XocDiaC5Crowd<XocDiaC5Live>>();
+        await UntilLiveAsync(() => crowd.Ready ? crowd : null);
         var guests = new Dictionary<long, string>();
         for (var i = 1; i <= XocDiaC5Names; i++)
         {
@@ -59,13 +76,12 @@ public sealed partial class SocketGatewayTests
             guests[provisioned.Value] = $"xdguestshow{i:00}";
         }
 
-        // The roster read the crowd's names when the host started — before they were made — and reads again in five minutes: read them now
-        // through the lane's own store, as it does, and wait until the table has its guests.
-        var crowd = host.Services.GetRequiredService<XocDiaC5Crowd<XocDiaC5Live>>();
+        // So no guest stands at the table until the test reads the names through the lane's own store, as the roster does, and makes them
+        // known — UntilGuestsStandAsync's knowAgain, the only way they get there now: a mutation that drops it leaves the table empty for the
+        // whole wait. The round's plan is drawn once, so the guests must stand three seconds in a row before the round opens.
         var names = await new XocDiaC5CrowdStore(host.Db.App).ReadCrowdNamesAsync(Ct);
         Assert.Equal(guests.Keys.Order(), names.Select(name => name.Id).Where(guests.ContainsKey).Order());
-        // The roster's own first read, made at the host's start when there were no names yet, may land after ours and wipe them: the
-        // round's plan is drawn once, so the guests must stand three seconds in a row before the round opens (read again if wiped).
+        Assert.Empty(crowd.GuestsAt(DateTimeOffset.UtcNow));
         await UntilGuestsStandAsync(() => crowd.GuestsAt(DateTimeOffset.UtcNow).Count > 0, () => crowd.Know(names));
 
         Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(XocDiaTechplay, open: true, "the tests", "open for the tests", Ct));

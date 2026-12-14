@@ -26,10 +26,14 @@ namespace Platform.GameHost.Tests;
 /// </summary>
 public sealed partial class SocketGatewayTests
 {
-    private const int BauCuaLiveNames = 20;
+    // A page needs a chip on the one round the test opens: its plan is drawn once, from the guests standing as it opens, and each of the k
+    // guests bets with 0.9 — no chip with P = E[0.1^k]. Measured on the host's own split (CrowdNames.InUse; 40 sets of names x 30 days, every
+    // 5 min): 6.33e-6 at 20 names / 10 guests even on a full day, 1.7e-12 at 40 / 20. One round in the wait, so the test fails for want of a chip
+    // with P ~ 1.7e-12 a run, at any hour (the host's shared day made it ~5 % at 04-05h VN).
+    private const int BauCuaLiveNames = 40;
 
     /// <summary>How many of them stand at the table at the audience's peak: half (a place may not take more names than there are).</summary>
-    private const int BauCuaLiveGuestsAtPeak = 10;
+    private const int BauCuaLiveGuestsAtPeak = 20;
 
     /// <summary>How many of the guests' tips the test waits to hear.</summary>
     private const int BauCuaLiveGuestTipsHeard = 6;
@@ -51,7 +55,11 @@ public sealed partial class SocketGatewayTests
         };
 
         // The drivers', the tables' and the chatter's loops on real time: this test moves no clock.
-        await using var host = await HostAsync(settings: settings, services: services => services.AddSingleton(TimeProvider.System));
+        await using var host = await HostAsync(settings: settings, services: services =>
+        {
+            services.AddSingleton(TimeProvider.System);
+            AddFullDayGuests(services, BauCuaLive, BauCuaLiveNames, BauCuaLiveGuestsAtPeak);
+        });
         var guests = new Dictionary<long, string>();
         for (var i = 1; i <= BauCuaLiveNames; i++)
         {
@@ -60,6 +68,9 @@ public sealed partial class SocketGatewayTests
             guests[provisioned.Value] = $"bcguestshow{i:00}";
         }
 
+        // The host starts here, its names made: the split it resolved is the test's full day.
+        AssertGuestsFullAllDay(host, BauCuaLive);
+
         Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(BauCuaLive, open: true, "the tests", "open for the tests", Ct));
         var feed = new LiveFakeFeed(new LiveRoundStore(host.Db.App), TimeProvider.System);
         var desk = host.Services.GetRequiredService<ILiveBetDesk>();
@@ -67,14 +78,13 @@ public sealed partial class SocketGatewayTests
         await feed.OpenAsync(BauCuaLive, session, TimeSpan.FromMinutes(1), Ct);
         await UntilLiveAsync(() => desk.TableOf(BauCuaLive)?.Table.Round is { Status: LiveBetRoundStatus.Open } open && open.SessionId == session ? open : null);
 
-        // The roster read the crowd's names when the host started — before they were made — and reads again in five minutes: read them now,
+        // The host started after the names were made, so its roster's first read saw them (it reads again in five minutes): read them too,
         // as it does.
         var crowd = host.Services.GetRequiredService<BauCuaLiveCrowd>();
         var names = await new BauCuaHistoryStore(host.Db.App, BauCuaLive).ReadCrowdIdentitiesAsync(Ct);
         Assert.Equal(guests.Keys.Order(), names.Select(name => name.Id).Where(guests.ContainsKey).Order());
-        // The roster's own first read, made at the host's start when there were no names yet, may land after ours and wipe them: no guest at
-        // the table, no tip, and the test would wait for one in vain. The guests must stand three seconds in a row (read again if wiped) — the
-        // way 321's guest test waits, whose lane found this.
+        // The guests must stand three seconds in a row (read again if none do) — the way 321's guest test waits, whose roster reads before
+        // its names are made.
         await UntilGuestsStandAsync(() => crowd.GuestsAt(DateTimeOffset.UtcNow).Count > 0, () => crowd.Know(names));
 
         // A page: its game socket makes the guests' audience (told the table every second), its chat socket hears the room.

@@ -26,8 +26,12 @@ namespace Platform.GameHost.Tests;
 /// </summary>
 public sealed partial class SocketGatewayTests
 {
-    private const int BaccaratLiveNames = 20;
-    private const int BaccaratLiveGuestsAtPeak = 10;
+    // A page needs a chip on the one round the test opens: its plan is drawn once, from the guests standing as it opens, and each of the k
+    // guests bets with 0.9 — no chip with P = E[0.1^k]. Measured on the host's own split (CrowdNames.InUse; 40 sets of names x 30 days, every
+    // 5 min): 4.96e-6 at 20 names / 10 guests even on a full day, 9.1e-12 at 40 / 20. One round in the wait, so the test fails for want of a chip
+    // with P ~ 9.1e-12 a run, at any hour (the host's shared day made it ~5 % at 04-05h VN).
+    private const int BaccaratLiveNames = 40;
+    private const int BaccaratLiveGuestsAtPeak = 20;
     private const int BaccaratLiveGuestTipsHeard = 6;
 
     // The guests talk every second, so a wait for a frame that never comes must have its own end (ReceiveChatByAsync, 323's).
@@ -47,7 +51,11 @@ public sealed partial class SocketGatewayTests
             [$"{CrowdUses.UsesKey}:{BaccaratLive}:Guests:Size"] = BaccaratLiveGuestsAtPeak.ToString(CultureInfo.InvariantCulture),
             [$"{CrowdUses.UsesKey}:{BaccaratLive}:Guests:StayMinutes"] = CrowdNames.StintMinutes.ToString(CultureInfo.InvariantCulture),
         };
-        await using var host = await HostAsync(settings: settings, services: services => services.AddSingleton(TimeProvider.System));
+        await using var host = await HostAsync(settings: settings, services: services =>
+        {
+            services.AddSingleton(TimeProvider.System);
+            AddFullDayGuests(services, BaccaratLive, BaccaratLiveNames, BaccaratLiveGuestsAtPeak);
+        });
         var guests = new Dictionary<long, string>();
         for (var i = 1; i <= BaccaratLiveNames; i++)
         {
@@ -56,6 +64,9 @@ public sealed partial class SocketGatewayTests
             guests[provisioned.Value] = $"bcrguestshow{i:00}";
         }
 
+        // The host starts here, its names made: the split it resolved is the test's full day.
+        AssertGuestsFullAllDay(host, BaccaratLive);
+
         Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(BaccaratLive, open: true, "the tests", "open for the tests", Ct));
         var feed = new LiveFakeFeed(new LiveRoundStore(host.Db.App), TimeProvider.System);
         var desk = host.Services.GetRequiredService<ILiveBetDesk>();
@@ -63,13 +74,12 @@ public sealed partial class SocketGatewayTests
         await feed.OpenAsync(BaccaratLive, session, TimeSpan.FromMinutes(1), Ct);
         await UntilLiveAsync(() => desk.TableOf(BaccaratLive)?.Table.Round is { Status: LiveBetRoundStatus.Open } open && open.SessionId == session ? open : null);
 
-        // The roster read the crowd's names when the host started — before they were made: read them now, as it does.
+        // The host started after the names were made, so its roster's first read saw them: read them too, as it does.
         var crowd = host.Services.GetRequiredService<BaccaratLiveCrowd>();
         var names = await new BaccaratHistoryStore(host.Db.App, BaccaratLive).ReadCrowdNamesAsync(Ct);
         Assert.Equal(guests.Keys.Order(), names.Select(name => name.PlayerId).Where(guests.ContainsKey).Order());
-        // The roster's own first read, made at the host's start when there were no names yet, may land after ours and wipe them (Know replaces
-        // the whole set): no guest at the table, and the test would wait in vain. The guests must stand three seconds in a row (known again if
-        // wiped) — the way 321's and 323's guest tests wait.
+        // The guests must stand three seconds in a row (known again if none do: Know replaces the whole set) — the way 321's and 323's guest
+        // tests wait; 321's is the one whose roster reads before the names are made.
         await UntilGuestsStandAsync(() => crowd.GuestsAt(DateTimeOffset.UtcNow).Count > 0, () => crowd.Know(names));
 
         // A page: it sees the guests' chips on our round (nobody of ours has bet), and makes the guests' audience.

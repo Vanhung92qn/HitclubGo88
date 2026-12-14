@@ -25,8 +25,12 @@ namespace Platform.GameHost.Tests;
 /// </summary>
 public sealed partial class SocketGatewayTests
 {
-    private const int LongBaoNames = 20;
-    private const int LongBaoGuestsAtPeak = 10;
+    // A page needs a chip on the one round the test opens: its plan is drawn once, from the guests standing as it opens, and each of the k
+    // guests bets with 0.9 — no chip with P = E[0.1^k]. Measured on the host's own split (CrowdNames.InUse; 40 sets of names x 30 days, every
+    // 5 min): 3.95e-6 at 20 names / 10 guests even on a full day, 1.5e-11 at 40 / 20. One round in the wait, so the test fails for want of a chip
+    // with P ~ 1.5e-11 a run, at any hour (the host's shared day made it ~5 % at 04-05h VN).
+    private const int LongBaoNames = 40;
+    private const int LongBaoGuestsAtPeak = 20;
     private const int LongBaoGuestTipsHeard = 6;
 
     private static readonly TimeSpan LongBaoChatWait = TimeSpan.FromSeconds(90);
@@ -45,7 +49,11 @@ public sealed partial class SocketGatewayTests
             [$"{CrowdUses.UsesKey}:{LongBao}:Guests:Size"] = LongBaoGuestsAtPeak.ToString(CultureInfo.InvariantCulture),
             [$"{CrowdUses.UsesKey}:{LongBao}:Guests:StayMinutes"] = CrowdNames.StintMinutes.ToString(CultureInfo.InvariantCulture),
         };
-        await using var host = await HostAsync(settings: settings, services: services => services.AddSingleton(TimeProvider.System));
+        await using var host = await HostAsync(settings: settings, services: services =>
+        {
+            services.AddSingleton(TimeProvider.System);
+            AddFullDayGuests(services, LongBao, LongBaoNames, LongBaoGuestsAtPeak);
+        });
         var guests = new Dictionary<long, string>();
         for (var i = 1; i <= LongBaoNames; i++)
         {
@@ -54,6 +62,9 @@ public sealed partial class SocketGatewayTests
             guests[provisioned.Value] = $"lgbguestshow{i:00}";
         }
 
+        // The host starts here, its names made: the split it resolved is the test's full day.
+        AssertGuestsFullAllDay(host, LongBao);
+
         Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(LongBao, open: true, "the tests", "open for the tests", Ct));
         var feed = new LiveFakeFeed(new LiveRoundStore(host.Db.App), TimeProvider.System);
         var desk = host.Services.GetRequiredService<ILiveBetDesk>();
@@ -61,7 +72,7 @@ public sealed partial class SocketGatewayTests
         await feed.OpenAsync(LongBao, session, TimeSpan.FromMinutes(1), Ct);
         await UntilLiveAsync(() => desk.TableOf(LongBao)?.Table.Round is { Status: LiveBetRoundStatus.Open } open && open.SessionId == session ? open : null);
 
-        // The roster read the crowd's names when the host started — before they were made: read them now, as it does, until they stand.
+        // The host started after the names were made, so its roster's first read saw them: read them too, as it does, until they stand.
         var crowd = host.Services.GetRequiredService<BaccaratLongBaoCrowd>();
         var names = await new BaccaratHistoryStore(host.Db.App, LongBao).ReadCrowdNamesAsync(Ct);
         Assert.Equal(guests.Keys.Order(), names.Select(name => name.PlayerId).Where(guests.ContainsKey).Order());

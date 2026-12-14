@@ -25,10 +25,14 @@ namespace Platform.GameHost.Tests;
 /// </summary>
 public sealed partial class SocketGatewayTests
 {
-    private const int RouletteLiveNames = 20;
+    // A page needs a chip on the one round the test opens: its plan is drawn once, from the guests standing as it opens, and each of the k
+    // guests bets with 0.9 — no chip with P = E[0.1^k]. Measured on the host's own split (CrowdNames.InUse; 40 sets of names x 30 days, every
+    // 5 min): 1.15e-5 at 20 names / 10 guests even on a full day, 1.4e-11 at 40 / 20. One round in the wait, so the test fails for want of a chip
+    // with P ~ 1.4e-11 a run, at any hour (the host's shared day made it ~5 % at 04-05h VN).
+    private const int RouletteLiveNames = 40;
 
     /// <summary>How many of them stand at the table at the audience's peak: half (a place may not take more names than there are).</summary>
-    private const int RouletteLiveGuestsAtPeak = 10;
+    private const int RouletteLiveGuestsAtPeak = 20;
 
     /// <summary>How many of the guests' tips the test waits to hear.</summary>
     private const int RouletteLiveGuestTipsHeard = 6;
@@ -48,7 +52,11 @@ public sealed partial class SocketGatewayTests
             [$"{CrowdUses.UsesKey}:{RouletteLive}:Guests:StayMinutes"] = CrowdNames.StintMinutes.ToString(CultureInfo.InvariantCulture),
         };
 
-        await using var host = await HostAsync(settings: settings, services: services => services.AddSingleton(TimeProvider.System));
+        await using var host = await HostAsync(settings: settings, services: services =>
+        {
+            services.AddSingleton(TimeProvider.System);
+            AddFullDayGuests(services, RouletteLive, RouletteLiveNames, RouletteLiveGuestsAtPeak);
+        });
         var guests = new Dictionary<long, string>();
         for (var i = 1; i <= RouletteLiveNames; i++)
         {
@@ -57,6 +65,9 @@ public sealed partial class SocketGatewayTests
             guests[provisioned.Value] = $"rlguestshow{i:00}";
         }
 
+        // The host starts here, its names made: the split it resolved is the test's full day.
+        AssertGuestsFullAllDay(host, RouletteLive);
+
         Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(RouletteLive, open: true, "the tests", "open for the tests", Ct));
         var feed = new LiveFakeFeed(new LiveRoundStore(host.Db.App), TimeProvider.System);
         var desk = host.Services.GetRequiredService<ILiveBetDesk>();
@@ -64,7 +75,7 @@ public sealed partial class SocketGatewayTests
         await feed.OpenAsync(RouletteLive, session, TimeSpan.FromMinutes(1), Ct);
         await UntilLiveAsync(() => desk.TableOf(RouletteLive)?.Table.Round is { Status: LiveBetRoundStatus.Open } open && open.SessionId == session ? open : null);
 
-        // The roster read the crowd's names when the host started — before they were made —: read them now, as it does, until they stand.
+        // The host started after the names were made, so its roster's first read saw them: read them too, as it does, until they stand.
         var crowd = host.Services.GetRequiredService<RouletteLiveCrowd>();
         var names = await new RouletteHistoryStore(host.Db.App, RouletteLive).ReadCrowdNamesAsync(Ct);
         Assert.Equal(guests.Keys.Order(), names.Select(name => name.PlayerId).Where(guests.ContainsKey).Order());

@@ -1,10 +1,12 @@
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Platform.Core.Live;
+using Platform.Core.Time;
 using Platform.GameHost.Games.Dual;
 using Platform.GameHost.Games.Live.Shell;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.Live;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Ledger.Tests.Live.Money;
@@ -112,6 +114,37 @@ public sealed partial class SocketGatewayTests
             }
 
             await Task.Delay(TimeSpan.FromSeconds(1), Ct);
+        }
+    }
+
+    /// <summary>
+    /// A guest test's crowd split, registered in place of the host's (the last registration is the one resolved): <paramref name="names"/>
+    /// in reserve, <paramref name="guests"/> standing at <paramref name="game"/>'s table for their whole stint, on a FULL day — every hour at
+    /// the room's fullest. The host's own split goes by the shared day (<see cref="CrowdDay.Shared"/>, ~28 % of the peak at 04–05h VN), so a
+    /// test's guests, and its chance of a round with no chip, hung on the hour the test ran.
+    /// </summary>
+    private static void AddFullDayGuests(IServiceCollection services, long game, long names, long guests, long racers = 0) =>
+        services.AddSingleton<CrowdTimeline>(CrowdUses.Of(
+            names,
+            [new CrowdUse(game, CrowdPlace.None, new CrowdPlace(guests, CrowdNames.StintMinutes), racers)],
+            new Dictionary<long, IReadOnlyList<short>> { [game] = [.. Enumerable.Repeat((short)CrowdDay.Full, CrowdDay.Hours)] },
+            []));
+
+    /// <summary>
+    /// The split the HOST resolved (its container, not the test's own object) fills <paramref name="game"/>'s guests at every hour of
+    /// today in its business zone: the test's full day beat the host's registration. The host's own would fail at 00:00 (620 ‰).
+    /// </summary>
+    private static void AssertGuestsFullAllDay(GameHostOverDatabase host, long game)
+    {
+        var calendar = host.Services.GetRequiredService<BusinessCalendar>();
+        var uses = host.Services.GetRequiredService<CrowdTimeline>().Newest;
+        var today = calendar.StartOf(calendar.BusinessDayOf(DateTimeOffset.UtcNow));
+        for (var hour = 0; hour < CrowdDay.Hours; hour++)
+        {
+            var at = today.AddHours(hour);
+            Assert.True(
+                uses.Fullness(game, CrowdUseKind.Guests, at, calendar.TimeZone) == 1,
+                $"game {game}'s guests at {calendar.LocalTimeOf(at):HH:mm}: {uses.Fullness(game, CrowdUseKind.Guests, at, calendar.TimeZone)} of the peak, not all of it");
         }
     }
 
