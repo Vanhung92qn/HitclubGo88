@@ -172,7 +172,9 @@ Mục mới nhất ở trên cùng.
   `clock_timestamp()` của container PG kẹp giữa hai lần đọc giờ Windows ⇒ VM Docker chậm 1,0–1,3 s. Production một nhân Linux ⇒ không lệch;
   mã feed đúng.
 - **Sửa** (chỉ bài): `ClockSkewAsync` đo độ lệch trong bài rồi trừ ra ở cả ba phép so; chú thích bài ghi số đo và nguyên nhân.
-- **Kiểm:** `Live.Hit` 46 / 46 ba lần liền.
+- **Kiểm:** `Live.Hit` 46 / 46 ba lần liền. Bài nới ra vẫn bắt lỗi (đột biến mã feed, build `--no-incremental`): hạn của khung mở ván tính
+  bằng giây ⇒ 4 đỏ (có bài PG mở ván); bỏ kiểm `gS` ⇒ 4 (có bài PG "đã hết cược"); hạn của khung trạng thái tính bằng giây ⇒ 3 (có bài PG
+  "đóng ở phần còn lại").
 
 ## 2026-12-14 — Cổng Hitclub/Go88, làn Live đời B: L2b — luật Tài Xỉu Live 2305 và Xóc Đĩa Live 2306 theo ảnh luật client
 
@@ -236,7 +238,8 @@ Mục mới nhất ở trên cùng.
   - Đọc lại CẢ tệp ngay trong bộ ghi (lead cổng 14/12: kiểm tệp ở chỗ nó nằm, trước khi ai mang về): khi đóng một ván đã ghi và khi tệp chạm
     trần, mọi dòng qua `HoldsSecret` với mọi cặp token / uid đã gặp từ lúc monitor chạy. Log chỉ có số dòng và kích thước; người lấy tệp so
     với `wc -l` và `stat`, lệch ⇒ không lấy (chốt "đã nhìn thấy dữ liệu", `CLAUDE.md` §4). Dòng còn bí mật hoặc không đọc được ⇒ Warning
-    "do not take the file", game dừng ghi.
+    "do not take the file", game dừng ghi. Bài 3; `Live.Hit` 46 / 46. Đột biến: không đọc lại ⇒ 3 đỏ; đọc lại mà không kiểm bí mật ⇒ 2;
+    chỉ giữ cặp bí mật của kết nối mới nhất ⇒ 1; không nói kích thước ⇒ 1; dòng không đọc được ném vào feed ⇒ 1. Khôi phục 46 / 46.
 
 - **Vì sao:** L5 (hũ Live đời B theo ảnh luật) cần khung nổ thật của HITCLUB (`docs/cong/THIET-KE-LIVE-DOI-B.md` §7 đo 8); không có bản ghi sẵn.
   Lead chung bật bộ ghi khi publish lại monitor sau khi L2c vào main.
