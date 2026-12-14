@@ -39,13 +39,13 @@ Nhãn của từng khẳng định:
 | 5 | Liêng | **KHỚP** luật bài: chỉ khác Q-K-A, chủ đã chốt như Sunwin, phải vá client. Số vòng cược: ba vòng trọn, chủ chốt 2026-12-13 (A13). Popup Tố của client chào rộng hơn luật | Máy đo nhãn `tools/lieng-diff/go88-labels.mjs` (§14.1) | Bản mới của máy cược (§14.2); trần tố, lead chọn (§14.3); vá client (§7) |
 | 6 | Poker | **KHỚP** (No-Limit Hold'em, mù `b` / `2b`, nhãn `rh` 0–9), cả chiều người chia và mù theo ảnh [ĐO]. Hai chỗ ảnh mơ hồ (P1 "1/10 Tẩy", P2 bàn hai người): lead chốt 14/12 giữ như server | — | Dây: `id` nồi đánh từ 1; trần tố tính cả ghế ngồi chờ (§7, §15) |
 | 7 | Xì Tố | **KHÁC**: không có trần tố 20 × như Sunwin; ảnh đọc theo chữ thì chỉ tố từ lá thứ ba (ba vòng). Còn lại khớp, cả nhãn tự chấm của client trên mọi tay 2–5 lá [ĐO] | — | Bản mới của họ `XiTo`: không trần tố, tố từ lá thứ ba, chủ chốt 2026-12-13 (A14, §16) |
-| 8 | Phỏm | **KHÁC** bảng tiền: ăn lá thứ hai 2 cược; ù tròn và ù khan (hai ảnh Go88 ghi ngược nhau); thêm Ù gửi; điều kiện đền khác. Luật đánh khớp. Client tự báo ù, không có nút | — | Ảnh buộc (luật chủ 14/12) ⇒ bản `Phom` mới; lead chốt F1–F4 và ù tròn 10 / ù khan 5 ngày 14/12 (§17.1); plan gửi lead duyệt trước khi viết mã. Khung ăn 853 thiếu `fP.m`, `fP.lm` (§7) |
+| 8 | Phỏm | **KHÁC** bảng tiền: ăn lá thứ hai 2 cược; ù tròn và ù khan (hai ảnh Go88 ghi ngược nhau); thêm Ù gửi; điều kiện đền khác. Luật đánh khớp. Client tự báo ù, không có nút | — | Ảnh buộc (luật chủ 14/12) ⇒ bản `Phom` mới; lead chốt F1–F4 và ù tròn 10 / ù khan 5 ngày 14/12 (§17.1); plan lead cổng duyệt 14/12, kèm định nghĩa vòng cuối và mức giữ (§17.1, §17.2). Khung ăn 853 thiếu `fP.m`, `fP.lm` (§7) |
 | 11 | Tiến Lên Miền Nam | **KHÁC** — đánh tới khi đủ hạng; tiền theo hạng, tính bằng bội số cược (đơn vị nửa cược); cóng bị loại ngay; 4 đôi thông không mở vòng | Bản `Games.TienLen/StakeMultiples/`; thuật toán thứ hai của họ: ván `RoundEnding.AllPlaced`, quyết toán `PlaceSettlement`; mức giữ 16 cược đã chứng minh | Nối dây (§7): ván đánh tiếp sau người về, khung bỏ lượt cho ghế cóng; một câu hỏi (§8) |
 | 9 | Xóc Đĩa | Luật ván **KHỚP** (kết cục, cửa, tỉ lệ 1%). Bản đời B: 7 cửa, không MD5, không hũ, chủ chốt 2026-12-13 (A17) | — | Nối dây bản 7 cửa (§20); nút trợ giúp hỏng (§7) |
 | 12 | Sicbo | gid 12 là hằng còn sót: không bundle, không ô sảnh. Sicbo của sảnh là game Ktek `R3998` (Hitclub thêm `R3932`), có bundle ở cả hai client [ĐO] | — | Không mở gid 12; Sicbo Ktek thuộc mục 2.3 của kế hoạch (§21) |
 | 14 | Bầu Cua | **KHỚP** (trả 1 / 2 / 3, không phế). Hũ chia như Mô hình A bản 2 | — | Bốn ô slot của hũ: lead duyệt, bốn điều kiện (§18) |
 | 97 | Bầu Cua Bonus | **KHÁC** — bản mới: ô thưởng `{con, mc, pm}` công bố sau khi ngừng cược. Client không chứa luật tiền | — | Câu A16 (§8), rồi bản `Games.BauCua/Bonus/` |
-| 204 | Thần Tài | **KHÁC** hai chỗ: giải 5 Wild 8.000 (Sunwin 5.000), chủ chốt 2026-12-13 (A19); Wild thay cả Jackpot theo ảnh (Sunwin Q5 không thay), lead chốt 14/12 | — | Bản 2204; trọng số tính lại theo cả hai điểm, lead xem rồi trình chủ duyệt trước khi viết mã (§22) |
+| 204 | Thần Tài | **KHÁC** hai chỗ: giải 5 Wild 8.000 (Sunwin 5.000), chủ chốt 2026-12-13 (A19); Wild thay cả Jackpot theo ảnh (Sunwin Q5 không thay), lead chốt 14/12 | — | Bản 2204; trọng số phương án B, lead chốt 14/12 (§22); plan 2204 gửi lead cổng |
 | 221 | Aviator | **KHÁC** — cùng họ với Sun Phụng 506: đường cong khác, không có lông vũ; hũ sáng khi hệ số vượt `mOdd`, không có luật chia | — | `RateCurve` theo bản; tách tên bản; câu A20 (§8) |
 | 1005 | Lô Đề · Lô Đề Siêu Tốc | Lô Đề **KHỚP** 302 (cùng mã loại cược, tỉ lệ là dữ liệu server). Siêu Tốc **KHÁC** 303: kỳ có MD5. Cả hai có **Nuôi số** (một lệnh, nhiều kỳ) | — | Câu A21 (§8); plan Nuôi số |
 | 129873 | Keno | **KHÁC** — game khác Keno 415: 20 bi trong 80, 19 cửa theo tổng, 8 bàn, không có vé. Client nói thẳng với nhà cung cấp ngoài | Xác suất chính xác và tỉ lệ đề xuất ~96% (§25) | Câu A22 (§8), rồi bản mới của họ `Keno` |
@@ -1826,6 +1826,24 @@ Server hiện trả ù tròn, ù khan 5 / 5: sai theo cả hai ảnh, sửa tron
 Ví dụ F3, bàn 4 người, mức cược 100: ở vòng cuối, B ăn chốt lá của A, rồi D bốc và ù thường. B đền 5 × 3 = 1.500 cho D; A và C không trả.
 Nếu chính D là người ăn cuối của vòng đó thì không ai đền: A, B, C mỗi ghế trả D 500.
 
+Định nghĩa "vòng cuối" [lead chốt 14/12]. Ảnh không định nghĩa "vòng". Mã đã định nghĩa cây chốt theo lượt hạ của từng ghế
+(`Round.cs:715`; lượt hạ ở `:840`, theo luật không chuyển bài chủ chọn 26/10). Dùng một định nghĩa cho cả ×4 và đền:
+- "Ù trong vòng cuối" là ù xảy ra trong lượt hạ của người ù, kể cả ù gửi và ù tròn.
+- Người đền là ghế ăn cây chốt cuối cùng, tính theo thứ tự xảy ra trong ván.
+- Không ai ăn chốt thì không ai đền. Người ù chính là người ăn chốt cuối thì không ai đền (F3 iii).
+- Ù ngoài lượt hạ của người ù (vd. ù khan lúc chia) thì không đền.
+
+Ví dụ, bàn 4: A, B đã vào lượt hạ. C bị ăn một lá trước đó nên còn ở lượt thường; C ăn lá của B (giá 1 hoặc 2, không phải cây chốt).
+Rồi D, trong lượt hạ của D, bốc và ù. Theo định nghĩa trên, C không đền. Ghế ăn cây chốt cuối cùng trước đó (nếu có) đền; không ai ăn
+chốt thì không ai đền. Cách đọc khác ("vòng cuối" bắt đầu khi ghế đầu tiên vào lượt hạ, người đền là ghế ăn cuối cùng từ đó) sẽ bắt C
+đền vì một cây giá 1–2; không dùng.
+
+Ù gửi và hạ còn một lá [lead chốt 14/12]:
+- Hạ xong (không gửi) mà còn đúng 1 lá thì ù, trả 5, kiểu kết quả 10.
+- Ù gửi chỉ có trong lượt hạ, theo chữ ảnh. Lượt thêm sau khi đã hạ (do bài bị ăn) mà gửi còn 1 lá thì không ù.
+- Ù gửi nằm trong lượt hạ của người ù nên bị đền theo định nghĩa trên. Người đền trả 5 × (n − 1).
+- Hạ hoặc gửi để lại 0 lá: mã hôm nay từ chối (hạ trọn tay, `Round.cs:759`; gửi hết tay, `:786`). Bản mới giữ từ chối.
+
 ### 17.2 Việc phải làm
 
 - Bản mới của họ `Phom`, hai bước như Tiến Lên và Sâm:
@@ -1837,7 +1855,31 @@ Nếu chính D là người ăn cuối của vòng đó thì không ai đền: A
 - Mức giữ phải chứng minh lại. Hiện là 11 × (n − 1) cược (`Settlement.MaximumOwedInStakes`, `Settlement.cs:189-192`): mỗi ghế khác ăn
   của mình tối đa 1 + 1 + 4, rồi mình đền 5 × (n − 1). Theo §17.1, mỗi ghế khác ăn của mình tối đa 1 + 2 + 4 = 7 và người đền trả tới
   10 × (n − 1) (ù tròn). Chứng minh và đo lại trong bản mới, như §10.4 và §11.4.
-- Plan gửi lead cổng duyệt trước khi viết mã; số migration xin lead cổng.
+- Mức giữ bản mới: 17 × (n − 1) cược. Đây là chặn bằng lập luận, không phải số tìm ra:
+  - mỗi ghế khác ăn của mình tối đa 7;
+  - cuối ván mình trả tối đa 10 × (n − 1).
+  Đạt tới hay chỉ giữ dư:
+  - Bàn 2: đạt đúng 17. Đối thủ ăn ba lá của mình (1, 2, rồi chốt 4), rồi ù tròn trong lượt hạ đó: 7 + 10.
+  - Bàn 3, 4: không bao giờ đạt, chỉ là giữ dư an toàn, cùng dạng 11 × (n − 1) của Sunwin.
+    - Khi mình đền, người ù không ăn chốt. Chốt chỉ ăn trong lượt hạ. Ăn chốt mà không ù thì phải hạ ngay trong lượt đó
+      (`Round.cs:824`). Đã hạ thì không báo ù được nữa (`:730`), chỉ còn ù gửi trong chính lượt hạ ấy. Nên người ù có ăn chốt thì là
+      trong chính lượt ù, và họ là người ăn chốt cuối ⇒ không ai đền (F3 iii).
+    - Vì vậy người ù lấy của mình tối đa 1 + 2 + 2 = 5. Mình lỗ tối đa 7 × (n − 2) + 5 + 10 × (n − 1), tức 32 ở bàn 3 và 49 ở bàn 4, dưới
+      34 và 51.
+    - Không đền thì mình lỗ tối đa 7 × (n − 1) + 10, tức 24 và 31.
+  - Nhiều ghế cùng ăn được lá của mình: chỉ ghế đi ngay sau mình ăn lá mình đánh (`Round.cs:701`). Ghế đó đã đi đủ lượt thì ghế kế tiếp
+    ăn (`NextToPlay`, `:846`); ghế kế tiếp còn lượt khi chính nó bị ăn bài (không chuyển bài). Nên mức giữ phải tính mọi ghế khác, không
+    chỉ một.
+  - Tính tay bàn 4, một ghế ăn của mình: ăn 7 + đền ù tròn 30 = 37, so với 51.
+  - Test: bàn 2 dựng ván chạm đúng 17; bàn 3 và 4 tìm ngẫu nhiên không bao giờ vượt, in ra mức lỗ lớn nhất đã thấy.
+- Plan lead cổng duyệt 2026-12-14:
+  - tên `FlatEats` (Sunwin), `RisingEats` (bản mới), lớp luật `PhomRuleSet`;
+  - migration V579;
+  - mã chuẩn 2008 = 2000 + 8, chờ lead chung xác nhận rồi mới ghi vào bảng §5.
+  Thứ tự:
+  - bước 1 tách luật Sunwin, bản ghi vàng đi trước; gộp và deploy riêng;
+  - bước 2 luật bản mới;
+  - bước 3 cắm host.
 - Việc dây vẫn còn (§7).
 
 ## 18. Bầu Cua (gid 14) — KHỚP; hũ theo Mô hình A bản 2
@@ -2006,14 +2048,84 @@ Việc phải làm:
   theo ảnh (bảng trên). Bản Sunwin 204 giữ Q5.
 - Bảng trả Wild và luật đọc dòng của máy đang ghi cứng (`LinePays` cấm Wild thay ký hiệu hũ), nên cần một bản thứ hai của máy Thần Tài:
   5 Wild = 8.000, Wild thay cả Jackpot, trọng số mới giữ RTP ~93,5% (Q2).
-- Tính lại bảng trọng số theo luật này bằng cùng công cụ, liệt kê đúng; gửi lead cổng bảng mới, RTP và tần suất nổ hũ. Rồi plan bản 2204
-  gửi lead cổng, rồi `ThanTaiRtpTests` cho bản mới. Bản Sunwin không đổi. Mã chuẩn của bản mới: 2204 (lead cổng cấp 2026-12-14; dòng §5
-  vào cùng commit migration của bản đó).
+- Tính lại bảng trọng số theo luật này: xong 2026-12-14, lead cổng chốt phương án B (mục dưới).
+- Plan bản 2204 gửi lead cổng, rồi `ThanTaiRtpTests` cho bản mới. Bản Sunwin không đổi. Mã chuẩn của bản mới: 2204 (lead cổng cấp
+  2026-12-14; dòng §5 vào cùng commit migration của bản đó, V574).
+
+#### Trọng số bản 2204 theo ảnh [lead chốt 14/12: phương án B]
+
+Luật đọc dòng của bản 2204 (theo ảnh và A19):
+- Wild thay mọi ký hiệu trừ Scatter và Bonus, kể cả Jackpot.
+- Dòng đủ 5 ô gồm Jackpot và Wild, có ít nhất một Jackpot: nổ hũ.
+- Dòng 5 Wild lấy giá cao hơn giữa 8.000 × cược dòng và hũ. Nổ hũ chỉ khi hũ lớn hơn 8.000 cược dòng.
+- Một lượt nổ tối đa một lần (Q3). Dòng nổ thứ hai trả theo giá đọc khi không nổ. Vd. W W W W J đọc 1.000 (4 Wild).
+
+Hũ:
+- Mầm 5.000 cược dòng (200 TB). Mỗi lượt góp 1% tổng cược, tức 0,25 cược dòng, kể cả lượt miễn phí (Q8).
+- Sau một lần nổ, hũ vượt 8.000 cược dòng sau 12.000 lượt không nổ. Từ đó dòng 5 Wild cũng nổ.
+
+Giữ bảng hôm nay mà đọc theo ảnh thì RTP 138,8% và nổ hũ 1/662 lượt. Phải đổi trọng số.
+
+Trọng số, phần nghìn, năm cuộn như nhau. Chỉ ba loại đổi: Wild, Jackpot, J. Còn lại như hôm nay: Cóc 45 · Xu 54 · Pháo 63 · A 99 · K 138 ·
+Q 176 · Scatter 40 · Bonus 22.
+
+| | Hôm nay (204, Q5, 5 Wild 5.000) | A | **B (chốt)** | C |
+|---|---|---|---|---|
+| Wild · Jackpot · J | 90 · 56 · 217 | 85 · 4 · 274 | **83 · 19 · 261** | 80 · 33 · 250 |
+| RTP | 93,566% | 93,559% | **93,582%** | 93,663% |
+| Dòng · 5 Wild nhà trả · vòng thưởng · hũ (× chuỗi miễn phí 1,0763) | 79,352 · — · 6,319 · 1,264 | 75,952 · 2,392 · 6,319 · 2,266 | 73,282 · 2,883 · 6,319 · 4,467 | 70,166 · 2,592 · 6,319 · 7,949 |
+| Nổ hũ | 1/75.627 lượt | 1/15.795 | **1/5.769** | 1/2.878 |
+| Phần nổ do 5 Wild | — | 57% | 4,8% | 0,2% |
+| Thời gian hũ dưới 8.000 cược dòng | — (5 Wild không nổ) | 64,8% | 90,6% | 98,7% |
+| Hũ trung bình khi nổ (≈ 200 TB + 1% × số lượt giữa hai lần nổ) | 956 TB | 358 TB | 258 TB | 229 TB |
+| 5 Wild (mọi dòng) | 1/6.774 lượt | 1/9.015 | 1/10.155 | 1/12.207 |
+| Lượt có ít nhất một ô Jackpot trên màn | 57,9% | 5,8% | 25,0% | 39,5% |
+| Trúng dòng · có tiền hoặc tính năng | 1/1,669 · 1/1,631 | 1/1,551 · 1/1,521 | 1/1,592 · 1/1,559 | 1/1,633 · 1/1,597 |
+| Độ lệch chuẩn một lượt | 4,29 TB | 4,99 TB | 5,56 TB | 6,25 TB |
+| Miễn phí · vòng thưởng | 1/49,3 · 1/251,7 | như hôm nay | như hôm nay | như hôm nay |
+
+Hệ quả của từng phương án:
+- A: hũ nổ chủ yếu do 5 Wild (57%), ô Jackpot gần như không hiện.
+- C: hũ trả gần 8% tiền cược, độ dao động lớn nhất.
+- B ở giữa: hũ nổ khoảng gấp 13 lần hôm nay, hầu hết do dòng có Jackpot.
+
+Cách tính, không mô phỏng (công cụ nháp như mục Q5 dưới):
+- Đọc dòng: bản sao `LinePays.Read` thêm "Wild thay Jackpot". Công cụ tự kiểm:
+  - đọc theo Q5 trùng `LinePays.Read` trên đủ 11⁵ = 161.051 cách bày 5 ô;
+  - các dòng tính tay đọc đúng.
+- Tần suất nổ một lượt = xác suất có ÍT NHẤT MỘT trong 25 dòng nổ.
+  - Không lấy 25 × xác suất nổ của một dòng: các dòng chung ô nên cách đó đếm trùng.
+  - Tính bằng liệt kê mỗi ô trong 15 ô là {khác, Wild, Jackpot}, cột từng cột (27 trạng thái một cột), cắt nhánh khi không dòng nào còn
+    nổ được.
+- Hũ theo vòng làm mới. Gọi a là xác suất một lượt có dòng có Jackpot nổ, b là xác suất có dòng 5 Wild mà không có dòng nào như vậy,
+  D = 12.000 lượt dưới giải:
+  - số lượt trung bình dưới giải t1 = (1 − (1 − a)^D) / a;
+  - trên giải t2 = (1 − a)^D / (a + b);
+  - tần suất nổ = 1 / (t1 + t2);
+  - phần hũ của RTP = 1% (góp) + tần suất nổ × 200 TB (mầm nhà bù).
+- 5 Wild không nổ thì nhà trả 8.000 cược dòng.
+- Chuỗi miễn phí và vòng thưởng như mục Q5 dưới.
+
+Soát bằng mô phỏng (máy chạy hũ thật: mầm, góp, nổ về mầm; chỉ lượt trả tiền, hạt cố định). Mỗi ô ghi "tính · mô phỏng":
+
+| | A, 60 triệu lượt | B, 30 triệu lượt | C, 30 triệu lượt |
+|---|---|---|---|
+| Dòng (% cược) | 75,952 · 75,911 | 73,282 · 73,252 | 70,166 · 70,117 |
+| 5 Wild nhà trả | 2,392 · 2,424 | 2,883 · 2,875 | 2,592 · 2,608 |
+| Nổ hũ | 1/15.795 · 1/15.773 | 1/5.769 · 1/5.739 | 1/2.878 · 1/2.879 |
+| Phần nổ do 5 Wild | 57% · 58,7% | 4,8% · 5,3% | 0,2% · 0,2% |
+| Thời gian hũ dưới giải | 64,8% · 64,7% | 90,6% · 90,2% | 98,7% · 98,7% |
+| Hũ trả (% cược) | 2,266 · — | 4,467 · 4,485 | 7,949 · 7,948 |
+
+Bản đầu của công cụ tính tần suất nổ bằng 25 × một dòng; mô phỏng lệch (1/15.231 so với 1/15.773 ở A) nên đã sửa sang "ít nhất một
+dòng". Cũng cách đếm đó, bảng hôm nay ra 1/75.627 và RTP 93,566%; `ThanTaiRtpTests` của 204 ghim 1/72.631 và 93,577% (25 × một dòng).
+Bài 204 không sửa ở làn này (NHAT-KY 2026-12-14).
 
 #### Đề xuất trọng số cho 5 Wild = 8.000 [SUY: tính chính xác theo Q5 — ĐÃ THAY, lead cổng giữ, không chuyển chủ]
 
 Bảng này tính khi Wild chưa thay Jackpot (Q5). Lead cổng chốt 14/12 cho bản 2204 theo ảnh: Wild thay cả Jackpot. Vì vậy bảng dưới không
-còn dùng; bảng mới tính theo luật đó sẽ thay nó. Giữ lại để đối chiếu cách tính.
+còn dùng; bảng dùng là mục trên. Giữ lại để đối chiếu cách tính. Tần suất nổ ở bảng dưới đếm theo 25 × một dòng (1/72.631); cách "ít
+nhất một dòng" ra 1/75.627 (mục trên).
 
 Cách tính, không mô phỏng:
 - Một công cụ nháp gọi đúng `LinePays.Read`. Dòng: đủ 11⁵ cách bày 5 ô. Scatter và Bonus: phân bố tam thức trên 15 ô. Vòng thưởng: trung

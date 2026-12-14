@@ -3,6 +3,42 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Thần Tài 2204: trọng số phương án B; Phỏm bản mới: vòng cuối, Ù gửi, mức giữ (nhánh `portal/rules-a-2`)
+
+- **Việc:** ghi vào tài liệu hai chốt của lead cổng ngày 14/12. Chỉ sửa tài liệu, không đổi mã. Plan mã của hai việc gửi lead cổng riêng.
+- **Tệp chính:** `docs/cong/SO-LUAT-NHOM-A.md`:
+  - §22: luật đọc dòng bản 2204, bảng ba phương án trọng số, cách tính, bảng soát bằng mô phỏng;
+  - §17.1: định nghĩa "vòng cuối", Ù gửi, hạ còn một lá;
+  - §17.2: mức giữ 17 × (n − 1) có chứng minh, plan đã duyệt.
+- **Nghiệp vụ:**
+  - **Thần Tài 2204** [lead chốt 14/12]: Wild 83 · Jackpot 19 · J 261, các loại khác như 204.
+    - RTP 93,582%.
+    - Nổ hũ 1/5.769 lượt, 4,8% trong đó do 5 Wild.
+    - Độ lệch chuẩn 5,56 TB.
+    - Giữ bảng 204 mà đọc theo ảnh thì RTP 138,8%.
+  - **Phỏm bản mới** [lead chốt 14/12]:
+    - ù trong lượt hạ của người ù mới bị đền;
+    - người đền là ghế ăn cây chốt cuối cùng;
+    - Ù gửi chỉ trong lượt hạ;
+    - hạ còn một lá là ù;
+    - hạ hoặc gửi hết tay vẫn bị từ chối như hôm nay.
+  - **Mức giữ Phỏm bản mới:** 17 × (n − 1) cược.
+    - Bàn 2 chạm đúng.
+    - Bàn 3, 4 không bao giờ chạm: khi một ghế đền thì người ù không ăn chốt. Lỗ tối đa 32 và 49, so với mức giữ 34 và 51.
+- **Thấy thì báo (không sửa ở làn này, lead cổng chuyển):** `ThanTaiRtpTests` của 204 tính tần suất nổ bằng 25 × xác suất một dòng
+  (`ThanTaiRtpTests.cs:203`). Các dòng chung ô nên cách đó đếm trùng.
+  - Bài ghim 1/72.631 lượt và RTP 93,577%.
+  - Tính "ít nhất một dòng nổ mỗi lượt" ra 1/75.627 và 93,566%.
+  - Máy không đổi, chỉ con số trong bài và trong `THIET-KE-SLOT-LON.md` §3 lệch.
+- **Cạm bẫy:**
+  - Tần suất nổ một lượt không phải 25 × xác suất một dòng.
+    - Bản đầu của công cụ nháp đếm như vậy, ra 1/15.231 ở phương án A. Mô phỏng 60 triệu lượt cho 1/15.773.
+    - Tính đúng: liệt kê trạng thái {khác, Wild, Jackpot} của 15 ô, ra 1/15.795.
+    - Lệch nhỏ (3–4%) nhưng đủ để chọn sai phương án.
+  - Đã gửi lead cổng số "59%" cho phần nổ do 5 Wild của phương án A. Số đúng là 57%; đã gửi đính chính.
+  - Mức giữ Phỏm: chỉ ghế đi ngay sau mình ăn được lá mình đánh. Nhưng không chuyển bài thì ghế bị ăn đi chậm lại, ghế kế tiếp có thể ăn lá
+    mình khi ghế liền sau đã xong. Vì vậy "một người ăn 7 + đền" (37 ở bàn 4) chưa phải chặn trên.
+
 ## 2026-12-14 — Soát luật theo ảnh, phần còn lại của nhóm A: nguồn từng dòng; Phỏm và Thần Tài lệch ảnh (nhánh `portal/rules-a`)
 
 - **Việc:** ghi vào tài liệu các chốt của lead cổng ngày 14/12 cho mọi game nhóm A còn lại. Luật chủ 14/12: ảnh luật client Go88 / Hitclub
