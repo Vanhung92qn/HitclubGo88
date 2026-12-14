@@ -1,0 +1,357 @@
+# Hợp đồng dây — Tài Xỉu MD5 đời B (Go88, Hitclub; gid client 101, mã chuẩn 2100)
+
+Ngày: 2026-12-14 · Trạng thái: ĐÃ SOÁT — lead cổng duyệt hướng ngày 2026-12-14 (bước M2 của làn TX MD5); mã dây viết ở M3.
+
+Mục lục: 0 Luật và quyết định · 1 Socket, phong bì, định tuyến · 2 Lệnh client gửi · 3 Khung server gửi · 4 Nhịp ván · 5 Chuỗi MD5 ·
+6 Không lộ · 7 Số dư · 8 REST và cấu hình · 9 So với Tài Xỉu 100 đời B · 10 Hitclub khác gì · 11 Câu hỏi mở
+
+**Nguồn:**
+- Go88 `H:\out\go88_moi_PROJECT` (HEAD `e50fabe2a`), gốc `assets/scripts/`.
+- Hitclub `H:\out\hitclub_PROJECT` (HEAD `a2227eca9`), cùng gốc.
+
+Ở năm tệp MD5 (TXM, TXR, TKP5, LSH5, GRV), hai client chỉ khác dòng `import`; TXN5 khác 6 dòng, cũng ngoài dây (đã `diff` ngày
+2026-12-14). Vì vậy dòng dẫn dưới đây dùng chung cho cả hai cổng; chỗ lệch số dòng ở mục 10.
+
+Ký hiệu:
+- **[TỰ ĐỌC]** — người lập đã mở dòng đó ngày 2026-12-14;
+- **[SUY]** — rút từ dòng đã đọc, chưa kiểm bằng client chạy thật.
+
+Hợp đồng Tài Xỉu thường đời B (gid 100), cùng socket mini: `HOP-DONG-TAI-XIU.md` trong thư mục này. Tệp này dẫn về đó những gì
+dùng chung (socket mini, đăng nhập, ping, `317`).
+
+Viết tắt (dưới `assets/scripts/`; Hitclub thay `T642` bằng `T643`):
+
+| Viết tắt | Tệp | Viết tắt | Tệp |
+|---|---|---|---|
+| TXM | `T105/TaiXiuMd5Controller.ts` | TXR | `T104/TaiXiuMD5RequestHandle.ts` |
+| TXN5 | `T103/TXMd5MinigameNode.ts` | TKP5 | `T106/TKPTXMD5.ts` |
+| LSH5 | `T106/PopupTaiXIuLSHuMD5.ts` | CHC5 | `T106/ChatControllerMD5.ts` |
+| MCH | `T642/MessageCardGameHandler.ts` | WMH | `T642/WSMiniGamesHandle.ts` |
+| MGN | `T589/MiniGameNode.ts` | GRV | `T607/GameReplaceVariant.ts` |
+| GPM | `T606/GamePlayManager.ts` | | |
+
+## 0. Luật và quyết định
+
+**Client không có ảnh luật MD5** — lead chốt luật 14/12.
+- Không có ảnh luật tại chỗ:
+  - prefab `MiniG/TaiXiuMD5*.prefab`, `TX/*MD5*.prefab` chỉ có nhãn ("Chuỗi Hash:", "Chuỗi Kết Quả:", "Phiên lỗi - Hoàn tiền",
+    "Nổ Tài:", "Nổ Xỉu:"…);
+  - atlas `_atlas/txmd5.plist` chỉ có khung, xúc xắc và phỉnh `1K` … `50M`;
+  - không nơi nào ghi tỉ lệ trả.
+- Nút trợ giúp tải ảnh từ xa theo khoá `taiXiuMD5` / `taiXiuMD5GuideCheck` (TXM:539-556, 1794-1809 [TỰ ĐỌC]); `popupFAQRemoteConfig`
+  của ta là `{}` (mục 8).
+- Theo chủ (14/12): "Luật thì theo ảnh client go88 , hitclub , còn nếu trong ảnh luật nó không có thì theo ý của bạn , còn nó có bất
+  buộc theo nó không tự sửa" ⇒ **client không có ảnh luật ⇒ lead chốt 14/12**.
+- Cũng theo chủ (14/12, lead chuyển lời): "không phải bắt buộc gì cũng theo client… client cùi thì nâng cấp…" ⇒ mặc định theo backend,
+  vá client cho khớp.
+
+Luật lead chốt 14/12:
+
+| Mục | Luật |
+|---|---|
+| Cửa | Tài (tổng > 10, `eid` 1) / Xỉu (`eid` 2). Mỗi ván một cửa mỗi người (khoá vị thế của họ, như TX 100) |
+| Trả | Cược thắng trả **1,98 × tiền cược, gồm vốn**, làm tròn xuống từng cược (`Md5Settlement.ReturnOf`: 19.800 phần vạn). Thua mất cược |
+| Cân cửa | **Không** (nhà cái nhận hết, khác TX 100); không phế |
+| Hũ | **Không** (`tJpV` 0, `iJp` false). Khung hũ của client đã ẩn sẵn trong prefab (mục 3.8) |
+| Tối thiểu | 1.000 (C4); client tự chặn `gold < 1000` (TXM:649-651 [TỰ ĐỌC]) |
+| Trần | `TaiXiu:Md5:*`: mặc định 500.000.000 mỗi lệnh, 1.000.000.000 mỗi người mỗi ván (C2) |
+| Tất tay (`a`) vượt trần | **Từ chối**, không hạ về trần (C3) |
+| Quỹ nhà cái | Một tài khoản quỹ của 2100. Cược làm quỹ không còn đủ phần giữ chỗ ⇒ từ chối lúc nhận cược (plan M1 e) |
+| Giờ | 50 s cược + 15 s trả (C5) |
+
+Can thiệp (chủ chốt 14/12, nguyên văn):
+- "Set kết quả ván hiện tại chấp nhận khi chỉnh md5 không khớp . và auto cũng thế chấp nhận đánh đổi".
+- Set kết quả áp cho **ván đang chạy, lúc đóng**. Thứ tự khi đóng: lệnh set → auto thua (AL1) → xúc xắc đã rút; chỉ lái khi cần.
+- Auto thua AL1 = lái lúc đóng như TX 100. Tiền lệ đã chấp nhận "lái là lộ": Sicbo (`docs/NHAT-KY.md`, 2026-12-10).
+- Ván bị lái: `rs` mang xúc xắc **hiện** (xúc xắc trả tiền) ⇒ MD5(`rs`) ≠ `md5` đã công bố. Chủ đã chấp nhận đánh đổi này. Dòng cam kết
+  trong DB giữ nguyên xúc xắc rút.
+
+## 1. Socket, phong bì, định tuyến
+
+- Socket mini, đăng nhập, ping/pong, mất kết nối: như TX 100, xem mục 1 của `HOP-DONG-TAI-XIU.md`.
+- Client gửi `["6","MiniGame","taixiuKCBPlugin",{cmd,…}]` bằng JSON; type là **chuỗi** `"6"` (TXR:20-76 [TỰ ĐỌC]).
+- Server gửi `[5,{cmd,…}]`.
+- Plugin, gid và số lệnh đến từ `GameReplace.TaiXiuMD5Variant` (GRV:62 [TỰ ĐỌC]): plugin `taixiuKCBPlugin`, gốc lệnh 2000, gid 101.
+  - Khoá cấu hình `gameReplaceConfig.taiXiuMd5` có thể đè các giá trị này (GRV:1-60 [TỰ ĐỌC]).
+  - Ta **không gửi** khoá đó ⇒ `toWireCmd` là ánh xạ đồng nhất.
+- Định tuyến (CLAUDE.md §8): zone `MiniGame`, plugin `taixiuKCBPlugin` → game 2100. Không va TX 100 (`taixiuPlugin`, lệnh 1000–1016).
+- Số lệnh: MCH:57-69 (enum `TAIXIU_MD5`); gid: MCH:101 (`GAME.TAIXIU_MD5 = 101`), MCH:147 (`"vgmn_101"`) [TỰ ĐỌC].
+
+| Tên client | cmd | Chiều |
+|---|---|---|
+| `SUBSCRIBLE` | 2000 | gửi lên; trả ảnh chụp |
+| `UNSUBSCRIBLE` | 2001 | gửi lên; cũng là `c` của khung lỗi MD5 (mục 3.9) |
+| `ADD_BETTING` | 2002 | gửi lên; trả xác nhận |
+| `BATCH_BETTING` | 2003 | không ai dùng |
+| `FETCH_BETTING_HISTORY` | 2004 | có hàm gửi, không ai gọi |
+| `START_BETTING` | 2005 | server → client |
+| `END_GAME` | 2006 | server → client |
+| `UPDATE_BETTING` | 2007 | server → client |
+| `CHAT` | 2008 | hai chiều |
+| `FETCH_SESSION_DETAIL` | 2009 | gửi lên; trả chi tiết phiên |
+| `FETCH_JACKPOT_HISTORY` | 2010 | gửi lên; trả lịch sử hũ |
+| `SUBSCRIBLE_TAIXIU_MD5_LOBBY` | 2011 | chỉ icon sảnh đọc; client không gửi (mục 3.10) |
+
+## 2. Lệnh client gửi
+
+| cmd | Thân | Gửi khi | Nguồn |
+|---|---|---|---|
+| 2000 | `{cmd}` | Mở cửa sổ (`SubscribeTaiXiu(true)`: TXN5:68, 90); trang lấy lại focus (TXN5:126); mỗi lần socket mini đăng nhập **nếu cửa sổ đang mở** (WMH:127-136); nút SUB (TXM:1810-1813). Chỉ gửi khi cờ "đã đăng ký" tắt, trừ lần ép | TXR:38-45 [TỰ ĐỌC] |
+| 2001 | `{cmd}` | Đóng cửa sổ (TXM:445), nút UNSUB (TXM:1814-1817). Không chờ trả lời | TXR:46-51 [TỰ ĐỌC] |
+| 2002 | `{cmd,b,sid,aid:1,eid,sqe,a}` | Bấm "Đặt" (TXM:589-628) | TXR:20-30 [TỰ ĐỌC] |
+| 2008 | `{cmd,mgs}` | Gửi chat. Client không tự hiện dòng của mình: chờ server phát lại | TXR:55-60; CHC5:66-69 [TỰ ĐỌC] |
+| 2009 | `{cmd,sid:"<n>",aid:"1"}` — `sid`, `aid` là **chuỗi** | Nút thống kê: `sid` = phiên hiện tại − 1 (TXM:501); nút `<` `>` trong popup (TKP5:388, 393) | TXR:61-67 [TỰ ĐỌC] |
+| 2010 | `{cmd,aid:"1"}` | Nút lịch sử hũ, chỉ khi nhãn hũ khác rỗng (TXM:1829-1836) | TXR:68-73 [TỰ ĐỌC] |
+| 2004 | `{cmd,L:13,aid:1}` | **Không ai gọi** `getBetHistory` (grep `getBetHistory` dưới `assets/scripts`: chỉ có chỗ định nghĩa). Lịch sử cược đi REST (mục 8) | TXR:31-37 [TỰ ĐỌC] |
+
+**Ô của `2002`** (TXM:589-628 [TỰ ĐỌC]):
+- `b`: số tiền cộng dồn các phỉnh đã chọn (`inputingMoney`). Phỉnh: `listDataBet` (TXM:118, 300-302).
+- `sid`: phiên đang hiện.
+- `eid`: 1 Tài, 2 Xỉu, theo nút đang chọn (TXM:614-617).
+- `sqe`: chế độ nặn (`isNan`), chỉ hiển thị ⇒ server bỏ qua.
+- `a`: tất tay, `true` khi `b == gold` (TXM:618-622).
+
+**Client tự chặn trước khi gửi `2002`** (TXM:589-628, 649-657 [TỰ ĐỌC]):
+- đang chờ trả lời cược ⇒ khoá tối đa 3 s;
+- ván chưa mở (`playing` tắt) ⇒ "Phiên mới chưa bắt đầu!";
+- chưa chọn tiền ⇒ "Vui lòng nhập tiền đặt!";
+- mạng hoặc socket không ổn ⇒ thông báo mạng;
+- đồng hồ cược đã hết ⇒ "Vui lòng chờ!";
+- `gold < 1000` ⇒ "Bạn không đủ số dư";
+- `b > gold` ⇒ hạ về `gold` rồi gửi kèm `a: true` ("Bạn không đủ số dư. Đặt tất tay.").
+
+Cờ chờ trả lời (`isWaitingBetReponse`) chỉ được nhả khi nhận `2002` thành công (`updateInputingMoney`, TXM:1527-1539 [TỰ ĐỌC]).
+Cược bị từ chối thì nút khoá tới hết 3 s. Lead 14/12: ghi nhận, đo ở M3; không vá nếu client tự mở lại sau 3 s.
+
+## 3. Khung server gửi
+
+Mọi khung là `[5,{cmd,…}]`. Client bỏ qua khung khi thân là `null` (TXM:709 [TỰ ĐỌC]). Trừ `2000`, `2009`, `2010`, mọi khung bị bỏ
+khi cờ `isSubscrite` tắt (TXM:767, 781, 806, 813 [TỰ ĐỌC]).
+
+### 3.1 `2000` — ảnh chụp
+
+Đọc ở TXM:711-765, `resetSession` TXM:886-911, `updateBetInfo` TXM:989-1023; icon sảnh đọc cùng khung ở TXN5:185, 254-282 [TỰ ĐỌC].
+
+| Ô | Kiểu / ví dụ | Server gửi | Nghĩa |
+|---|---|---|---|
+| `sid` | 1201 | luôn | Phiên hiện tại |
+| `gS` | 2 · 3 | luôn | 2: đang nhận cược. 3: đã đóng, đang hiện kết quả / trả. (1: chỉ vẽ lịch sử — ta không gửi) |
+| `rmT` | ms | luôn | gS 2: thời gian cược còn lại. gS 3: thời gian tới phiên sau |
+| `tFB`, `tFP` | ms | luôn | Độ dài pha cược và pha trả. Client trừ 2.500 ms khỏi `tFB` (TXM:736) |
+| `htr` | `[{sid,d1,d2,d3}]`, cũ → mới | luôn | Lịch sử **các ván đã đóng**. Ở gS 3 phần tử cuối là phiên này; client cắt nó ra (TXM:899) |
+| `hst` | `[{s,d:"d1d2d3"}]` | **không** | Dạng thay thế của `htr` (TXM:962-984); có `hst` thì client bỏ `htr` (TXM:740) |
+| `bs` | `[{eid,v,bc,b}]` | luôn | Mỗi cửa: `v` tổng tiền, `bc` số người, `b` cược của chính người nhận. Phần tử thiếu `bc` bị bỏ qua (TXM:995) |
+| `md5` | 32 hex thường | **chỉ gS 2** | Băm của ván đang mở; client chỉ đọc khi **không** có `rs` (TXM:750) |
+| `rs` | `#1201{3-4-5}<key>` | **chỉ gS 3** | Chuỗi kết quả (mục 5) |
+| `d1`..`d3` | 1–6 | **chỉ gS 3** | Xúc xắc hiện. Cửa sổ hiện ngay (TXM:900-902); icon sảnh tô Tài/Xỉu (TXN5:255-259) |
+| `wm` | số | gS 3 | Tổng trả về (gồm vốn) của chính người nhận ở phiên này; 0 nếu không thắng hay chỉ xem (TXM:759) |
+| `cH` | `[{fu,mgs,uid?}]` | luôn | Lịch sử chat, **bắt buộc là mảng** (CHC5:97-130: `loadChatHistory`, `creatChatHistory`). `fu` là chuỗi |
+| `tJpV` | 0 | luôn | Nhãn hũ (TXM:764). Không hũ ⇒ 0 |
+| `ets` | — | **không** | `"SHA256"` chỉ đổi nhãn và khoá FAQ (TXM:741-743). Thiếu ⇒ chế độ MD5 |
+| `enableEvent`, `eventMgs`, `eventUrl` | — | **không** | Banner sự kiện (TXM:751-757) |
+| `ag`, `ac`, `fbn`, `fba` | — | **không** | Được đọc vào biến nhưng `resetSession` không dùng (TXM:746-749, 886) |
+
+### 3.2 `2005` — phiên mới
+
+`{cmd:2005, sid, md5}` (TXM:766-779 [TỰ ĐỌC]):
+- client mở ván (`startNewGame`: TXM:1129-1145), đặt `md5`;
+- gọi top theo `top_user_url` (mục 8).
+
+Thời gian cược client lấy từ `tFB` của ảnh chụp gần nhất (TXM:736, 762). Gửi **sau** khi giao dịch mở ván đã COMMIT.
+
+### 3.3 `2006` — kết quả
+
+**Một khung riêng cho mỗi socket** (vì có `wm`). Đọc ở TXM:780-804 [TỰ ĐỌC]; icon sảnh ở TXN5:284-295.
+
+| Ô | Server gửi | Nghĩa |
+|---|---|---|
+| `d1`..`d3` | luôn | Xúc xắc **hiện** (xúc xắc trả tiền). Cửa sổ lộ ngay, không lắc (`showResult`: TXM:1278-1318); chế độ nặn giữ bát tới khi người chơi mở |
+| `rs` | luôn | Chuỗi kết quả (mục 5) |
+| `wm` | luôn | Tổng trả về gồm vốn của chính người nhận; 0 với người thua và người chỉ xem. Lúc lộ, client hiện số này (`showDices`) |
+| `tJpV` | luôn, 0 | Gán **vô điều kiện** (TXM:784); nhãn hũ chạy tới số này lúc lộ ⇒ thiếu thì thành NaN |
+| `iJp` | luôn, `false` | `true` ⇒ hoạt cảnh nổ hũ (TXM:1362-1375) |
+| `jpV` | luôn, 0 | Chỉ cất (TXM:784) |
+| `tUB`, `tUS` | luôn | Số người Tài / Xỉu; chỉ dùng khi có **cả hai** (TXM:795-803) |
+| `gBB` | **không** | Khác 0 ⇒ ghi đè nhãn tổng **cả hai** cửa bằng cùng một số (TXM:793-794): dấu vết cân cửa, MD5 không có |
+| `ended`, `errMsg` | chỉ ván **huỷ** | `ended:false` + `errMsg` ⇒ popup thông báo trong cửa sổ, không vẽ soi cầu (TXM:784) |
+
+Nhận `2006` ở chế độ nặn, client khoá nhãn số dư (`isCanGetREFRESH_MONEY = false`, TXM:784) tới lúc lộ.
+
+`wm` là số tiền quyết toán **sẽ** trả, tính bằng đúng `Md5Settlement.ReturnOf` trên vị thế của ván đã đóng. Tiền thật đi khi quyết toán
+COMMIT; số dư báo bằng `317` sau đó (mục 7). Tiền lệ: `1004` của TX 100 đời B báo `GX` lúc đóng, trước khi quyết toán.
+
+Điều kiện (lead 14/12):
+- quyết toán là hàm tất định của ván đã đóng; lỗi thì gửi lại **cùng khoá** tới khi COMMIT — không bao giờ khoá mới, không huỷ ván đã báo
+  thắng;
+- `317` và số dư chỉ gửi sau COMMIT quyết toán;
+- test: quyết toán lỗi một lần ⇒ lần sau trả đúng số `wm` đã gửi, đúng một lần.
+
+**Ván huỷ** (hoàn cược): `2006` mang `ended:false`, `errMsg`, **không** mang `d1`..`d3`, `rs`; `wm` 0. Gửi sau khi hoàn tiền đã COMMIT. Popup chi tiết phiên của ván đó hiện
+"Phiên lỗi - Hoàn tiền" (mục 3.7).
+
+### 3.4 `2002` — xác nhận cược
+
+`{cmd:2002, bs:[{eid, b}]}`, gửi **sau** COMMIT (TXM:805-811, `updateMyPlayerBetting` TXM:1464-1486 [TỰ ĐỌC]):
+- `b` = tổng cược **của chính người chơi** ở cửa `eid` trong ván này (client đặt nhãn bằng `b`, không cộng dồn);
+- có ít nhất một `b > 0` ⇒ "Đặt cược thành công!";
+- client xoá số đang nhập và nhả cờ chờ trả lời.
+
+Bị từ chối ⇒ khung lỗi (mục 3.9), không gửi `2002`.
+
+### 3.5 `2007` — tổng cược
+
+`{cmd:2007, bs:[{eid, v, bc}]}` (TXM:812-820 → `updateBetInfo` [TỰ ĐỌC]): `v` tổng tiền, `bc` số người mỗi cửa. Nhịp như `1008`
+của TX 100.
+
+Client bỏ khung khi đồng hồ cược ≥ `timeForBetting` hoặc = 0 (TXM:816). Vì vậy không gửi `2007` ngoài pha cược.
+
+### 3.6 `2008` — chat
+
+`{cmd:2008, c:0, fu, mgs, uid?}` phát cho mọi socket đang theo dõi (TXM:821-845 [TỰ ĐỌC]):
+- `c ≠ 0` ⇒ dòng hệ thống;
+- `tst` không rỗng ⇒ lọc trùng theo `tst`. Ta **không gửi** `tst`.
+- Phòng chat riêng của 2100 (`TaiXiuChatStore` theo gid, M0).
+
+### 3.7 `2009` — chi tiết phiên
+
+Đọc ở TXM:846-861 và `TKP5.showPopUp` TKP5:127-243 [TỰ ĐỌC].
+
+| Ô | Nghĩa |
+|---|---|
+| `sid` | Phiên. `sid ≥` phiên client đang hiện ⇒ client báo "Phiên chưa kết thúc", không mở popup (TXM:847-850) |
+| `ended` | `false` ⇒ hiện "Phiên lỗi - Hoàn tiền" thay cho xúc xắc (TKP5:128) |
+| `d1`..`d3` | Xúc xắc hiện |
+| `st` | Giờ bắt đầu phiên, ms (TKP5:145-146) |
+| `md5` | Băm đã công bố; rỗng ⇒ nút copy tắt (TKP5:223-232) |
+| `rs` | Chuỗi kết quả; rỗng ⇒ nút copy tắt (TKP5:233-242) |
+| `bs` | `[{dn, bs:[{eid, b, crt}]}]`: mỗi người một phần tử, mỗi cược một dòng; `crt` ms. Client tách theo `eid` và sắp theo `crt` hoặc `b` (TKP5:151-182) |
+
+Server chỉ trả chi tiết cho phiên **đã đóng**:
+- ván đã quyết toán: đủ ô;
+- ván huỷ: `ended:false`, không `rs`, không xúc xắc;
+- ván còn sống hay số phiên chưa có: `{sid: max(hỏi, đang chạy), ended:false, bs:[]}`. Client tự chặn, nhưng server không dựa vào đó.
+
+### 3.8 `2010` — lịch sử nổ hũ
+
+Khung hũ đã ẩn sẵn ở cả hai client [TỰ ĐỌC prefab + grep; chưa chạy client]:
+- nút `Main/borderTabble/nodeSkeleton/NodeJackpot` có `_active: false` trong `MiniG/TaiXiuMD5.prefab` và `MiniG/TaiXiuMD5_portrait.prefab`
+  của Go88 lẫn Hitclub (bản ngang hai client trùng byte);
+- con của nó là nhãn hũ `lbJp` (`lbJackpot` của TXM), hoạt cảnh `gold` (`goldSpine`) và nút `Jackpot`, nút duy nhất gọi
+  `showPopupLichSuHu` (gửi `2010`);
+- không script nào nhắc `NodeJackpot` (grep dưới `assets/scripts`); TXM chỉ bật / tắt con `goldSpine` (TXM:691, 1167, 1372), vẫn ẩn vì
+  cha tắt.
+
+Vì vậy client không bao giờ gửi `2010`, và nhãn hũ không hiện. Server vẫn trả `{cmd:2010, jpL:[]}` nếu nhận được.
+
+**Không** gửi `pBig`, `pSl`: có thì client tính `100·pBig/(pBig+pSl)`, và cả hai bằng 0 ⇒ "NaN%" (LSH5:35-41 [TỰ ĐỌC]). Client luôn
+mở popup khi nhận khung này (TXM:864-882).
+
+### 3.9 Khung lỗi
+
+`[5,{cmd:1, c:2001, mgs:"…"}]`:
+- `c == toWireCmd(UNSUBSCRIBLE)` (2001) ⇒ client phát `PopupMessageType.TaiXiuMD5` (MGN:947-949 [TỰ ĐỌC]); cửa sổ MD5 hiện `mgs`
+  (`onReceveiMessageUtil`: TXM:268, 286);
+- chuỗi "Lỗi khi thực hiện số dư" bị client đổi thành "Bạn không đủ số dư" (MGN:947);
+- `mgs` rỗng ⇒ không hiện gì.
+
+Dùng cho mọi lệnh MD5 bị từ chối (cược, chat, chi tiết phiên…). Câu chữ theo `TaiXiuMessages` của họ. Thêm hai câu mới (M3, người chơi
+thấy): quỹ hết hạn mức, vượt trần.
+
+### 3.10 `2011` và `1015` — icon sảnh
+
+TXN5:184-253 [TỰ ĐỌC]:
+- icon sảnh đọc `2011` (`SUBSCRIBLE_TAIXIU_MD5_LOBBY`, MCH:251) như một ảnh chụp;
+- icon sảnh đọc `1015` (`UPDATE_TO_ZONE` của TX, MCH:55) bọc `{d:{cmd:2007|2005|2006,…}}`.
+
+Client **không gửi** lệnh nào để nhận các khung này (grep `SUBSCRIBLE_TAIXIU_MD5_LOBBY`: chỉ TXN5:185 và MCH). Thuộc C8 icon sảnh
+của làn Phương ngữ (lead L7). Làn này không làm, trừ khi lead giao.
+
+## 4. Nhịp ván
+
+Mặc định 50 s cược + 15 s trả (C5).
+
+| Mốc | Server | Client |
+|---|---|---|
+| Mở | COMMIT ván + dòng cam kết ⇒ `2005 {sid, md5}` | `startNewGame`: lắc 2 s + 0,15 s rồi mới đếm (TXM:1220-1223); đồng hồ = `tFB − 2,5 s` |
+| Cược | nhận `2002` tới hết giờ server; `2007` theo nhịp | Đồng hồ client hết ≈ 0,35 s trước giờ đóng của server [SUY từ hai dòng trên] |
+| Đóng | COMMIT đóng (xúc xắc hiện chốt) ⇒ `2006` từng socket | Lộ xúc xắc ngay; nặn thì chờ người mở |
+| Quyết toán | sau `SettleDelay` như TX 100; COMMIT ⇒ `317` | Nhãn số dư vẽ lại khi lộ (nặn) hoặc khi `317` tới |
+| Hết pha trả | mở ván kế | `prepareForNewGame(tFP)` (TXM:1454-1456) |
+
+Nối lại giữa chừng: ảnh chụp gS 2 hay gS 3 như mục 3.1. Ở gS 3, cửa sổ hiện kết quả ngay (TXM:900-910).
+
+## 5. Chuỗi MD5
+
+- Chuỗi kết quả `rs` = `#<sid>{<d1>-<d2>-<d3>}<key>`, ví dụ `#1201{3-4-5}aZ09…`; `key` 32 ký tự `0-9A-Za-z`, sinh bằng RNG mật mã lúc mở.
+  - Client tách `rs` bằng `^(.+?){(\d+-\d+-\d+)}(.+)$` (TXM:1048-1075; TKP5:245) để rút gọn khi hiện.
+  - Client **không tự băm**: người chơi copy `rs` ra ngoài để kiểm.
+- `md5` = MD5(`rs`) của xúc xắc **rút**, 32 hex chữ thường. Công bố ở `2005` và ở ảnh chụp gS 2. Client hiện tối đa 35 ký tự
+  (TXM:1024-1046).
+- Dòng cam kết trong DB (`game.taixiu_md5_round`, V581) giữ xúc xắc rút, `key`, `md5`.
+  - `CHECK md5 = md5('#'||sid||'{'||die1||'-'||die2||'-'||die3||'}'||key)`: cam kết luôn khớp chính nó.
+  - Không UPDATE được (plan M1 k.12).
+- Ván không bị lái: `rs` của `2006` / `2009` băm ra đúng `md5` đã công bố.
+- Ván bị lái (set kết quả, auto thua): `rs` mang xúc xắc **hiện** ⇒ không khớp. Chủ chấp nhận (mục 0).
+
+## 6. Không lộ
+
+- Trước `2006`, không khung nào mang `d1`..`d3`, `rs` hay `key` của ván đang mở: ảnh chụp gS 2, `2005`, `2007`, `2002`, `2009`,
+  `10000`, REST.
+- Mọi đường đọc (lịch sử, chi tiết phiên, sảnh, admin, REST, bot, người kể) chỉ lấy xúc xắc / `key` của ván **đã đóng**; ván sống chỉ lấy
+  `md5`. Mỗi đường một test, kèm đột biến "đọc ván sống ⇒ đỏ" (plan M1 j).
+- Cổng cược không đọc xúc xắc rút (phơi nhiễm đối xứng: plan M1 e).
+- Log không ghi `key`.
+- Soi cầu sảnh (`lRs` của `10000`, nếu C8 thêm dòng 101): chỉ ván **đã quyết toán**, như dòng 100 (`HOP-DONG-TAI-XIU.md` mục 1).
+  - Cửa sổ MD5 phát `FetchResultGameSoiCau` mở ở `2005` / ảnh chụp gS 2 và đóng ở `2006` (TXM:728-731, 771-774, 784).
+
+## 7. Số dư
+
+Như TX 100 (`HOP-DONG-TAI-XIU.md` mục 5): `[5,{cmd:317,As:{vip,gold,chip,safe}}]` trên socket card, sau mỗi cược nhận (COMMIT lô) và
+sau quyết toán / hoàn (COMMIT).
+
+Chế độ nặn: `2006` khoá vẽ số dư tới lúc lộ (TXM:784) ⇒ `317` của quyết toán không lộ kết quả cho người đang nặn.
+
+## 8. REST và cấu hình
+
+| Thứ | Client | Ta |
+|---|---|---|
+| Lịch sử cược (nút LSC) | `SlotLSCView.showData("vgmn_101")` (TXM:525-537) | REST lịch sử cược đời B của làn Phương ngữ (C7a) rẽ theo gid. Thêm nhánh `vgmn_101` ở M3 (đọc ván 2100 đã quyết toán; dòng huỷ = hoàn) |
+| Xếp hạng (nút Rank) | `showPopupXepHangGame(101)` (TXM:454-459) ⇒ `rankingConfig.urlRanking` theo gid | Hai tuyến xếp hạng đời B của làn Phương ngữ (C7c: `RankingWinsAsync`, `RankingJackpotsAsync`, rẽ theo gid; gid chưa phục vụ ⇒ rỗng). M3: nhánh 101 ở tab Tổng thắng (nguồn đọc ván 2100 đã quyết toán, cộng bằng `TaiXiuWinnersAsync`); tab hũ để rỗng (không hũ) |
+| Top (màu chat) | `GPM.getTopTXMd5` gọi `top_user_url?type=turnover&from=0&size=20&gid=vgmn_101` mỗi `2005` (GPM:859-891) | `top_user_url` không phục vụ (lối webcc tắt) ⇒ client không gọi. Không làm |
+| FAQ luật / hướng dẫn kiểm | `showPopupFAQRemote("taiXiuMD5")`, `("taiXiuMD5GuideCheck")` (TXM:539-556, 1794-1809) | `popupFAQRemoteConfig` = `{}` (C7b) ⇒ nút không có nội dung. Ảnh luật mới = người chơi thấy ⇒ chủ duyệt (mục 11) |
+| `gameReplaceConfig.taiXiuMd5` | GRV:1-60 | Không gửi: mặc định của client đúng |
+
+## 9. So với Tài Xỉu 100 đời B
+
+| Hạng mục | TX 100 (`taixiuPlugin`) | MD5 (`taixiuKCBPlugin`) |
+|---|---|---|
+| Lệnh | 1000–1016 | 2000–2011 |
+| Cân cửa | có (`gR`, `gBB`) | không; không gửi `gBB` |
+| Hũ | có (công tắc) | không: `tJpV` 0, `iJp` false, `jpL` [] |
+| Tiền lúc đóng | `1004` riêng, rồi `1003` | gộp vào `2006` (`wm`), một khung mỗi socket |
+| Lắc khi đóng | ~4 s sau `1003` | không: lộ ngay ở `2006` |
+| Băm | không | `md5` lúc mở, `rs` lúc đóng |
+| Chi tiết phiên | `1007`, ô kiểu TX | `2009`: `bs` gom theo người, có `md5`, `rs`, `st` |
+| Lịch sử trong ảnh chụp | `htr` | `htr` (không dùng `hst`) |
+
+## 10. Hitclub khác gì
+
+Không khác ở dây MD5. `diff` ngày 2026-12-14:
+- TXM, TXR, TKP5, LSH5: chỉ khác `import` (`T639/T641/T642` → `T640/T642/T643`); số dòng trùng.
+- GRV: chỉ khác một `import`.
+- TXN5: 6 dòng, ngoài dây.
+- MGN: bảng toạ độ icon theo màn. Lệch số dòng −5 ở chỗ chuyển lỗi: Go88 MGN:947-949 = Hitclub MGN:942-944.
+- MCH (Hitclub `T643/`): enum `TAIXIU_MD5` cùng dòng 57-68, `TAIXIU_MD5 = 101` cùng dòng 101, `"vgmn_101"` dòng 147.
+  - `SUBSCRIBLE_TAIXIU_MD5_LOBBY = 2011`: Go88 dòng 251, Hitclub dòng 249.
+
+## 11. Câu hỏi mở
+
+1. **Giấu khung hũ** (C7b): khung hũ đã ẩn sẵn trong prefab (mục 3.8) ⇒ **không vá client** (lead đồng ý 14/12).
+   - Server vẫn gửi `tJpV` 0, `iJp` false.
+   - Kiểm ở M3 bằng Preview của editor: mở cửa sổ MD5 ngang và dọc, không thấy khung hũ; chụp làm hiện vật.
+2. **Câu chữ mới** "quỹ hết hạn mức", "vượt trần": người chơi thấy. Gửi lead chữ trước, chốt ở M3.
+3. **Ảnh luật MD5** cho `popupFAQRemoteConfig`: ảnh của ta, phải ghi 1,98× gồm vốn, không cân cửa, không hũ, tối thiểu, trần, cách kiểm
+   `rs`. Người chơi thấy ⇒ chủ duyệt; chưa có thì để trống như C7b.
+4. **Icon sảnh** `2011` / `1015` và dòng 101 của `10000`: C8 của làn Phương ngữ (lead L7).
+5. **Nút cược khoá 3 s sau khi bị từ chối** (mục 2): đo ở M3, ghi lại. Khó chịu thì vá client theo §9 của phiếu chung (ghi "người chơi
+   thấy gì khác"), không cần hỏi chủ.
