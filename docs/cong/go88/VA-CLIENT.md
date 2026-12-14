@@ -998,7 +998,7 @@ Các host này chỉ được gọi khi người chơi mở game đó, hoặc kh
 | Nạp code | `T636/NapCodePay.ts:445`, `NapCodePay3.ts:400`, `NapCodePayExtProvider.ts:434` | `w001gw-pm.sgame.us` | không có đường người chơi: nút ẩn (lượt 0 dưới) |
 | RMC (gỡ ở C1, chờ gói) | `T607/RMCTradingAppConfig.ts:5-28` (trước C1), 24 URL | `hit-exchange.sgame.us`, `web.hitclub.fun` | sau mỗi lần đăng nhập (nhắc lệnh rút P2P, xem C1 ở mục "Các vá trong bản build này") và khi đóng `PopupRut`; `T722`, `T730`, `T731`, `T734` cũng đọc `getTradingAppConfig`. Tệp CSV chữ trên `web.hit.club` lúc khởi động: đã gỡ (vá 10) |
 | Trợ giúp | `T631/PopupHelp.ts:17` | `gamebai.club` (webview) | mở popup luật |
-| Liên kết người chơi bấm | `T615`, `T626`, `T622`, `T628` | `apps.apple.com`, `play.google.com`, `telegram.org`, `t.me`, `one.one.one.one` | bấm nút |
+| Liên kết người chơi bấm | `T615`, `T626`, `T622`, `T628` | `apps.apple.com`, `play.google.com`, `telegram.org`, `t.me`, `one.one.one.one` | bấm nút; đo và vá ở lượt 2 (dưới) |
 | Công cụ thử của chủ cũ | `T734/TestDataService.ts:27`, `T641/TestLayerPopup.ts:20` | `gw-staging.stgame.win`, `www.google.com` | không có đường (lượt 0 dưới) |
 
 Đo lại (64 host sau khi bỏ host tài liệu và giấy phép; 65 trước vá 10, bớt đúng `web.hit.club`):
@@ -1042,6 +1042,46 @@ Kết quả:
 - Lô Đề, Lô Đề siêu tốc, game số, LiveStream: mở cảnh không gửi gì ra ngoài origin. Lô Đề siêu tốc mở socket về chính origin.
 - Còn lại cho lượt 2: một danh sách câu hỏi cho chủ (liên kết người chơi bấm: Facebook, Telegram, `one.one.one.one`, trang băm MD5 / SHA-256;
   và `taiApp` của Hitclub). Lead cổng gửi một lần.
+
+#### Lượt 2 — liên kết người chơi bấm (lead cổng chốt 15/12)
+
+Đo trên Go88 `6c6370ff7` và Hitclub `7c84fc633`, đọc mã và prefab (trạng thái `active`, `interactable` trong prefab, điều kiện bật trong mã);
+D-1 và D-3 đo thêm trên trình duyệt (mục "Chờ gói" sau bản build `6c6370ff7`, cuối tệp). Profile cổng không gửi `urlFp`, `facebook_url`,
+`support_telegram_url`, `botTelgramURL`, `botTeleName`, `bannerInfo`, `remoteconfig`, `configOTPTeleReward`: `git grep` trong `backend/src`
+(`*.cs`, `*.json`) ra 0 dòng mỗi khoá. Hitclub chỉ khác ở những chỗ ghi rõ.
+
+- **D-1 Facebook / Telegram ở menu Hỗ trợ — vá** (mục "Chờ gói" cuối tệp).
+  - Trước vá: `urlFp` và `support_telegram_url` rỗng ⇒ `initSupportButtons` (`T589/LobbyViewController.ts:616-644` trước vá) đặt
+    `interactable = false` cho `IconFb`, `IconTelegram`. Nút có transition SCALE, không autogray ⇒ trông bình thường, bấm không ăn.
+  - Hitclub: `setSupportButton` (`T589/LobbyViewController.ts:629-635` trước vá) chỉ chạy khi liên kết khác rỗng, nên với `""` nó không đụng
+    gì; `IconFb`, `IconTelegram` đã có `interactable` false sẵn trong prefab sảnh. Kết quả như Go88 (đo: hiện, `interactable` false, opacity 255).
+  - Ẩn luôn mục "Cộng đồng" (`boderSetting/IconHoTro`) thì để một ô trống chừng 85 px giữa hai vạch, vì `boderSetting` không có Layout
+    (Hitclub cũng không). Lead cổng chọn cách (c): giữ mục, bấm ra toast.
+  - Đường khác tới `onClickMenuListHoTro`: `T614/PopupRemoteBanner.ts:166-167`, action `support247` của popup banner. Popup này lấy action
+    từ `remotePopupBanner.popupOpenID` (`:57`), tức khoá `remoteconfig` của profile (`T606/GameConfigManager.ts:993`, `:1006-1007`; Hitclub
+    `:1021-1022`), và được mở từ `T588/BannerActionHandler.ts:62`, `T587/TabEventController.ts:103`. Cổng không gửi `remoteconfig` ⇒ **hiện
+    không tới được từ cổng**.
+  - `support247` của `T588/BannerActionHandler.ts:91-92` gọi `headerUi.onClickMenu` (mở menu), không phải hàm này.
+  - BannerAction của cổng (`backend/src/Platform.Infrastructure/Lobby/BannerCommands.cs:8-16`): `Nothing`, `Link`, `Game`, `Deposit`,
+    `Withdrawal`, `PhoneActivation`. `CommandOf` (`:72-79`) ra `""`, `*openurl*…`, `banner_game_NN_`, `banner_slot_NNN`, `banner_cashin`,
+    `banner_cashout_`, `banner_activate`: lệnh của banner sảnh (`fetchBanner`, `BannerView`), không qua `BannerActionHandler`. Không có
+    `support247`.
+- **D-2 Telegram trong Bảo mật — không vá.** Ba đường tới `PopupBaoMat`, đường nào cũng bị chặn (đọc mã và prefab):
+  - `PopupUserInfo.onBtnBaoMatClicked` (`T626/PopupUserInfo.ts:260-273`, Hitclub `T627`): cần `botTeleName` (cổng không gửi), thiếu thì toast
+    "Tính năng sắp ra mắt". Không prefab hay cảnh nào gọi hàm này (`git grep` trong `*.prefab`, `*.fire`: 0).
+  - Banner action `otp` (`T588/BannerActionHandler.ts:102-103`): banner lấy từ profile `bannerInfo`, thiếu thì từ
+    `_frompack/configBanner.json` (`T588/BannerController.ts:64-73`). Tệp đó (hai client như nhau) chỉ có một banner, `support247`, không có ô
+    `action` ⇒ `isEnabledForPlatform` (`:74-80`) bỏ ⇒ không banner nào hiện.
+  - Chỉ Hitclub: `PopupRewardTeleOTP` (`T624/RewardTeleOTPManager.ts:28`), cần `configOTPTeleReward` (`T606/GameConfigManager.ts:1165`; cổng
+    không gửi).
+  - Trong `LayerUserSecurity` (`T626/LayerUserSecurity.ts:29-33`): tab Telegram chỉ hiện khi `UserInfo.isActiveTelegramOTP`.
+- **D-3 one.one.one.one — vá** (mục "Chờ gói" cuối tệp).
+  - `PopupDownloadAppLoyalty` còn chữ HIT.CLUB và 1.1.1.1 nhưng không còn đường tới trên web (sau vá D-3).
+  - **Chờ backend:** khi cổng có Loyalty, bản web gọi `requestClaimReward` như bản native và gỡ vá D-3.
+- **D-4 trang băm MD5 / SHA-256** (`md5hashgenerator.com`, `sha256generator.com`; chỉ trong popup luật Ktek RNG 3998 / 3919 / 3932 và C6
+  bóng đá): không làm; xét lại khi cổng làm 3998 / 3919 / 3932 / C6.
+- **C-3 `taiApp` mặc định của Hitclub — vá** (chỉ Hitclub, mục "Chờ gói" của [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md)). Go88 đã
+  là `""` từ gốc.
 
 ## Bản build `6c6370ff7` — gói vá 15/12 (2026-12-15)
 
@@ -1110,6 +1150,103 @@ kịch bản như Preview; module đọc bằng `window.__require`.
   - `g9967`, `ChanScene`: vẫn Cocos 1209, không có trong bản build.
   - `R3998` và phần sau cảnh nạp của Ktek: vẫn **[CHƯA ĐO]**. Cần đăng nhập thật; máy thử của làn không có backend
     (`POST /api/user/auth` 404). Đo được khi bản build chạy trên một cổng có backend.
+
+### Chờ gói (lần build gộp kế, sau bản build `6c6370ff7`)
+
+Bốn vá, mỗi vá một commit trên nhánh `portal/go88-m1`, sau `6c6370ff7`. Commit sau khi bản build Hitclub `7c84fc633` xong (trong lúc build, hai
+cây client đứng yên), rồi Preview kèm đối chứng (lead cổng duyệt 15/12). Hitclub có cùng bốn vá, cộng C-3 (mục cùng tên của
+[`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md)). Chưa build, chưa phát hành.
+
+Cách kiểm chung (Preview 15/12, khoá `editor-build` 05:56–06:28, Go88 rồi Hitclub, lần lượt):
+- "Trước" là bản build chưa vá `6c6370ff7` dưới máy chủ tĩnh của làn (CSP cổng, `127.0.0.1:8094`); "sau" là Preview của editor trên HEAD của
+  nhánh. Cùng kịch bản, chạy hàm thật đã biên dịch của client; module đọc bằng `window.__require` (bản build) hay
+  `__quick_compile_project__` (Preview).
+- Kịch bản móc `XMLHttpRequest`, `fetch`, `window.open`, bấm thẻ `a`, `showPopupMessageUtil` và `showPopupDownloadAppLoyalty` để đếm.
+- Tĩnh: biên dịch TS 0 lỗi; không CR, không BOM.
+- Sau lượt editor: builtin-extensions không đổi; `settings/project.json` trả về cảnh khởi động `current`; cây sạch.
+- Lỗi nền ở sảnh, có cả trước và sau, không thuộc các vá: đọc `configJackpotsNode` của null; ở bản build thêm chuỗi "not found" không
+  phải JSON (máy chủ tĩnh trả 404).
+
+- **Vá TLDL — Đếm Lá (gid 2001): ván có người ăn trắng thì không đoán cóng / thối** (làn Bàn game bài nêu; lead cổng duyệt cách (a) 15/12).
+  Commit `471c9ebbd` (Hitclub `c49550542`, thư mục `T737`, cùng dòng). Tệp `subgames/tldl/scripts/T736/TLDLController.ts`.
+  - Lỗi (đọc mã): `runAnimationFinishGame` (`:911`) gặp người ăn trắng (dòng `ps` có `whR`, chữ ở `:961-994`) thì chia lại đủ 13 lá cho
+    mọi ghế để khoe bài (`dealCards`, `:1002`). Sau đó với từng người thua (dòng không có `whR`), hai phép đoán ở `:1037-1043` vẫn chạy:
+    `remainingCards` là 13 ⇒ hiệu ứng CÓNG; `checkThoi` trên bài trên tay ⇒ hiệu ứng THỐI. Server chỉ tính giá ăn trắng.
+  - Vá: điều kiện `:1036` đổi từ "dòng này không có `whR`" thành "không dòng nào có `whR`" (`!e.ps.some(…)`; chú thích `:1033-1035`). Ván có
+    người ăn trắng ⇒ bỏ cả hai phép đoán. Ván thường y nguyên. Đúng ảnh luật "Tới trắng: mỗi người còn lại bị phạt 26 lá" (lead cổng 15/12).
+  - **Người chơi thấy gì khác:** ván có người ăn trắng, người thua không còn hiện hiệu ứng cóng / thối; chữ ăn trắng của người thắng vẫn
+    hiện. Ván thường như cũ.
+  - Preview 15/12: hàm thật `runAnimationFinishGame` chạy trên bàn dựng tạm (`checkThoi` giả: bài đánh dấu "thối" ⇒ 1), chờ tới khi gọi
+    `endGame`:
+    - ván ăn trắng (A `whR` 6; B, C mỗi người 13 lá, B có bài thối): trước ⇒ 3 hiệu ứng (B thối, B cóng, C cóng); sau ⇒ 0. Chữ "4 Đôi Thông
+      có 3 Bích" của A vẫn hiện, `dealCards` 1 lần;
+    - ván thường (A hết bài; B 13 lá có bài thối; C 5 lá): trước và sau đều 2 (B thối, B cóng);
+    - Hitclub ra cùng số. Lượt Preview đầu của Hitclub chưa thấy chữ của A (chờ cố định 4 s, Preview chậm hơn) nên không kết luận; kịch bản
+      giờ chờ `endGame` (Hitclub 6 417 ms), lượt lại thấy chữ, 0 hiệu ứng.
+  - Chờ e2e trên server đời B, ở lần build có vá này.
+
+- **Vá D-3 — VIP: nhận thưởng trên web ra toast "sắp ra mắt", không mời tải app** (Pha 3 lượt 2; lead cổng chọn cách (b) 15/12). Commit
+  `d222f755c` (Hitclub `d604683b5`, thư mục `T627`, cùng dòng). Tệp `T626/LayerLoyalty.ts`.
+  - Lỗi: `claimReward` (`:247`) trên bản native gọi `requestClaimReward`; trên web nó mở `PopupDownloadAppLoyalty` (`T615`), popup mời tải
+    app của chủ cũ (chữ HIT.CLUB, tải 1.1.1.1 ở `one.one.one.one`).
+  - Vá: nhánh web (`:269-271`) gọi `showPopupMessageUtil("Tính năng sắp ra mắt")`, cùng hàm và cùng chữ client đã dùng
+    (`T626/PopupUserInfo.ts:262`, `:272`). Nhánh native không đổi.
+  - **Người chơi thấy gì khác:** bấm nhận thưởng VIP trên web ra toast "Tính năng sắp ra mắt" thay cho popup tải app. Hiện tab VIP ẩn (số đo
+    dưới), nên người chơi chưa tới được nút này.
+  - `PopupDownloadAppLoyalty` còn chữ HIT.CLUB và 1.1.1.1 nhưng không còn đường tới trên web (sau vá D-3).
+  - **Chờ backend:** khi cổng có Loyalty, bản web gọi `requestClaimReward` như bản native và gỡ vá D-3.
+  - Preview 15/12, gọi thẳng `claimReward("TURN")` trên `LayerLoyalty`: trước ⇒ popup tải app 1 lần, có trong cảnh; sau ⇒ toast "Tính năng
+    sắp ra mắt", 0 popup, 0 yêu cầu mạng. Hitclub cùng số.
+  - Tab VIP, đo trên hai bản build 15/12 (Go88 `6c6370ff7`, Hitclub `7c84fc633`):
+    - profile cổng không có khoá `loyalty` (`getConfig("loyalty")` ra null) ⇒ `LoyaltyConfigManager.config.active` false
+      (`T626/LoyaltyConfigManager.ts:13`) ⇒ `updateVipBadge` (`T626/PopupUserInfo.ts:161-163`) ẩn tab VIP ⇒ `LayerLoyalty` và hai nút nhận
+      thưởng (`levelUpRewardActiveNode`, `toRewardNode`) không ở trong cảnh. Vá D-3 vì vậy chỉ kiểm được bằng gọi thẳng hàm;
+    - mở popup thông tin người chơi một lần: client vẫn gửi 2 lần GET `<origin>/loyalty/ext/v1/profile` (`T626/LoyaltyService.ts:66`) và
+      nhận 404, không hiện gì. Backend chưa có tuyến này (hợp đồng ở [`HOP-DONG-DANG-NHAP.md`](HOP-DONG-DANG-NHAP.md) §4.3; `loyalty` trong
+      `backend/src` chỉ ở một dòng chú thích).
+
+- **Vá D-1 — menu Hỗ trợ: liên kết rỗng thì ẩn icon; không còn liên kết nào thì "Cộng đồng" ra toast** (Pha 3 lượt 2; lead cổng chọn cách
+  (c) 15/12). Commit `e31220967` (Hitclub `7c3bbf652`, mã khác, xem mục Hitclub). Tệp `T589/LobbyViewController.ts`.
+  - Lỗi: cổng không gửi `urlFp`, `support_telegram_url` (lượt 2, mục Pha 3 ở trên) ⇒ `initSupportButtons` đặt `interactable = false` cho
+    `IconFb`, `IconTelegram`: trông bình thường mà bấm không ăn. Bấm "Cộng đồng" (`boderSetting/IconHoTro`) mở khung `boderHoTro` chỉ có hai
+    icon chết đó.
+  - Vá, chỉ đổi thân hàm (không ẩn hay dời node prefab, không đổi tên):
+    - `initSupportButtons` (`:616-647`): liên kết rỗng (cùng phép thử `trim().length > 0` của bản gốc) ⇒ `node.active = false` thay cho
+      `interactable = false` (Telegram `:621-622`, Facebook `:643-644`). Messenger, Hotline giữ nguyên;
+    - `onClickMenuListHoTro` (`:1459-1470`): cả hai icon đều ẩn (`portalSupportLinksHidden`, `:1471-1475`) ⇒ toast "Tính năng sắp ra mắt"
+      (cùng hàm, cùng chữ với vá D-3) và không mở khung. Còn lại bật / tắt khung như cũ.
+  - Đường khác tới `onClickMenuListHoTro`: `T614/PopupRemoteBanner.ts:166-167`, hiện không tới được từ cổng (lượt 2).
+  - **Người chơi thấy gì khác:** mục "Cộng đồng" vẫn còn trong menu; bấm ra toast "Tính năng sắp ra mắt" thay vì khung có hai icon bấm không
+    ăn. Khi cổng gửi một liên kết, khung mở với đúng icon đó.
+    - Ảnh trong `H:\clients\_anh-preview\l2-d1\`: `go88-menu-truoc.png` (menu, trước), `go88-hotro-goc.png` (trước: khung Hỗ trợ mở với hai
+      icon chết), `go88-congdong-sau.png` (sau: bấm "Cộng đồng" ra toast, khung đóng).
+    - Hai cách bị bỏ, cũng ở đó: `go88-menu-sau.png` (ẩn mục "Cộng đồng": ô trống giữa hai vạch) và `go88-hotro-rong.png` (ẩn icon mà khung
+      vẫn mở: khung rỗng).
+  - Preview 15/12, profile rỗng:
+    - vào sảnh: trước ⇒ `IconFb`, `IconTelegram` hiện, `interactable` false, opacity 255; sau ⇒ cả hai ẩn;
+    - bấm "Cộng đồng": trước ⇒ khung mở, không toast; sau ⇒ toast "Tính năng sắp ra mắt", khung đóng. Mạng: chỉ tài nguyên âm thanh của
+      nút, như trước;
+    - `PopupRemoteBanner.onClickBanner("support247")`: trước ⇒ khung mở; sau ⇒ toast;
+    - đối chứng, profile có `urlFp` (`https://fanpage.example/portal-test`), nạp lại sảnh: trước ⇒ khung có `IconTelegram` và `IconFb`; sau
+      ⇒ chỉ `IconFb`. Bấm Facebook ⇒ mở đúng URL đó (thẻ `a`, `_blank`) ở cả hai.
+  - Hitclub cùng số (ảnh `hit-menu-truoc.png`, `hit-hotro-truoc.png`, `hit-congdong-sau.png`, cùng thư mục).
+
+- **Vá JP — hũ sảnh không ném lỗi khi khung hũ thiếu Thần Tài** (làn Tài Xỉu MD5 đời B nêu; lead cổng giao 15/12). Commit `7aa7b1547`
+  (Hitclub `6121d0047`, cùng dòng). Tệp `T588/JackpotsNode.ts`.
+  - Lỗi: khung hũ chỉ mang các game có dòng; cổng không gửi dòng Thần Tài (204). Khi đã đăng nhập, `LobbyViewController.onUpdateJackPot`
+    (`T589/LobbyViewController.ts:1086-1088`) gọi `JackpotsNode.onUpdateJackPotMini` ngay trong vế đầu của vòng `for`; hàm đó đọc
+    `t[GAME.THAN_TAI].length` không kiểm (`:85` trước vá) ⇒ TypeError ở mọi lượt cập nhật, vòng cập nhật nhãn hũ sảnh không bao giờ chạy.
+  - Vá: thêm `t[GAME.THAN_TAI] &&` vào điều kiện (`:88`; chú thích `:85-87`). Không đổi tên gì.
+  - Quét các chỗ khác đọc khung hũ theo gid: `getJackpotData` (`T589/LobbyViewController.ts:1105-1116`) đã kiểm `e[o] ? e[o] : null`;
+    `JackpotContent.onUpdateJackPot` (`T588/JackpotContent.ts:51-65`) đã kiểm `null != n`; vòng sắp xếp ở `:1088-1096` chỉ đi qua khoá có
+    trong khung. Chỉ `:85` không kiểm.
+  - **Người chơi thấy gì khác:** nhãn hũ ở sảnh cập nhật đều mỗi lượt, không còn lỗi console.
+  - Bảng hũ nổi (`JackpotsNode`) khi đã đăng nhập vẫn chỉ nạp qua đường này khi khung có dòng Thần Tài (hành vi gốc, giữ); nó còn nhận số
+    qua `updateSlotJackpot` (`T589/LobbyViewController.ts:1176`) và `onReceiveMessageMiniGame` (`T589/MiniGameNode.ts:907`). Bảng đó hiện
+    gì khi thiếu 204: chưa đo.
+  - Preview 15/12, sảnh đã đăng nhập (token giả), 4 khung hũ có dòng 199 và 206, không có 204: trước ⇒ khung 1 và 3 TypeError "reading
+    'length'", 0 lần gọi nhãn; sau ⇒ khung 1 và 3 mỗi khung 29 lần gọi nhãn, 0 lỗi. Khung 2 và 4 không làm gì ở cả hai (sảnh chỉ xử lý
+    một khung trong hai: `isCountUpdateJackpot % 2`, hành vi gốc). Hitclub cùng số.
 
 ### Chờ gói (lần build gộp kế, sau bản build `6c6370ff7`) — C8 của làn Live đời B
 

@@ -659,6 +659,8 @@ Như bảng Pha 3 của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md). Đo cùn
 - Sau gói vá 2: Hitclub `a4589828e` 67, Go88 `05420e26a` 66, không đổi (host Sportsbook còn ở chỗ khác).
 - Sau C1 (chờ gói): Hitclub `45cc85cab` 65, Go88 `7f529b1e7` 64 (bớt `hit-exchange.sgame.us`, `web.hitclub.fun`).
 - Chỉ Hitclub: `gamego88.club` (`taiApp`), `play.hit21.club` (`currDomain`). Chỉ Go88: `play.go88q.com` (`currDomain`).
+- Lượt 2 (liên kết người chơi bấm, lead cổng chốt 15/12): số đo ở mục Pha 3 của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md), kèm
+  những chỗ Hitclub khác. Vá C-3 (mục "Chờ gói" cuối tệp) bỏ `gamego88.club` khỏi mặc định `taiApp`.
 
 ## Bản build `7c84fc633` — gói vá 15/12 (2026-12-15)
 
@@ -717,6 +719,43 @@ Trình duyệt dưới CSP cổng như bản Go88, `127.0.0.1:8093`, mỗi lư�
 - Các mục [CHƯA ĐO] của lượt 0, đo lại:
   - `g9967`, `ChanScene`: vẫn Cocos 1209, không có trong bản build.
   - `R3998` và phần sau cảnh nạp của Ktek: vẫn **[CHƯA ĐO]**, như Go88. Đo được khi bản build chạy trên một cổng có backend.
+
+### Chờ gói (lần build gộp kế, sau bản build `7c84fc633`)
+
+Năm vá, mỗi vá một commit trên nhánh `portal/hitclub-m1`, sau `7c84fc633` (lead cổng duyệt 15/12). Bốn vá chung với Go88: lỗi, vá, dòng
+"Người chơi thấy gì khác", cách kiểm và kết quả Preview ghi ở mục "Chờ gói (lần build gộp kế, sau bản build `6c6370ff7`)" của
+[`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md); Hitclub ra cùng số. C-3 chỉ có ở Hitclub. Chưa build, chưa phát hành.
+- "Trước" là bản build chưa vá `7c84fc633` (`127.0.0.1:8093`); "sau" là Preview 15/12 trên HEAD của nhánh, sau Go88 trong cùng khoá
+  `editor-build` (05:56–06:28). Sau lượt editor: builtin-extensions không đổi; `settings/project.json` trả về cảnh khởi động `current`; cây
+  sạch.
+- TLDL (Đếm Lá) `c49550542`: `subgames/tldl/scripts/T737/TLDLController.ts` (Go88 `T736`), cùng dòng: điều kiện `:1036`, chú thích
+  `:1033-1035`. Preview: lượt đầu không kết luận (chờ 4 s, chưa thấy chữ ăn trắng); lượt lại chờ `endGame` (6 417 ms): chữ của A hiện, 0
+  hiệu ứng cóng / thối. Ván thường: 2, như trước.
+- **Vá C-3 — `taiApp` mặc định không còn trỏ tên miền Go88 của chủ cũ** (Pha 3 lượt 2; lead cổng chốt 15/12). Commit `d5574792a`. Tệp
+  `T606/GameConfigManager.ts`.
+  - Lỗi: mặc định `taiApp = "https://gamego88.club/"` (trước vá `:140`; mục "Ghi nhận, không sửa" ở trên). Profile chỉ ghi đè khi có
+    `app_info.download_url` (`:798-800`); cổng không gửi `app_info` (`git grep` trong `backend/src`: 0 dòng). Các chỗ đọc `taiApp`:
+    `T592/LoadingScene.ts:989`, `T592/LoadingSceneWebcc.ts:578`, `T615/PopupDownloadApp.ts:51`, `T615/PopupDownloadAppLoyalty.ts:23`, `:40`.
+  - Vá: `taiApp = ""` (`:142`, chú thích `:140-141`), như Go88 từ gốc.
+  - **Người chơi thấy gì khác:** nút tải app (nếu tới được) không còn mở `gamego88.club`; xử như Go88.
+  - Đo: bản build `7c84fc633` ⇒ `taiApp` là `https://gamego88.club/`; Preview sau vá ⇒ `""`. Go88 (bản build `6c6370ff7` và Preview) ⇒ `""`.
+- D-3 `d604683b5`: `T627/LayerLoyalty.ts` (Go88 `T626`), cùng dòng: `claimReward` `:247`, nhánh web `:269-271`. Chữ và hàm toast lấy từ
+  `T627/PopupUserInfo.ts:262`, `:272`. Tab VIP ẩn như Go88 (`T627/LoyaltyConfigManager.ts:13`, `T627/PopupUserInfo.ts:161-163`); 2 lần GET
+  `/loyalty/ext/v1/profile` (`T627/LoyaltyService.ts:66`), 404.
+- **D-1 `7c3bbf652`** — cùng hành vi với Go88, mã khác vì `initSupportButtons` của Hitclub khác. Tệp `T589/LobbyViewController.ts`.
+  - Trước vá: `initSupportButtons` (`:622-631` sau vá) gọi `setSupportButton` (`:637-643` sau vá), hàm này chỉ chạy khi liên kết khác rỗng (`t && e`)
+    nên với `""` không đụng gì. `IconFb`, `IconTelegram` có `interactable` false sẵn trong prefab sảnh (transition SCALE, không autogray) ⇒
+    trông bình thường, bấm không ăn.
+  - Vá: sau các lời gọi `setSupportButton`, `portalHideEmptySupportLink` (`:628-630` gọi, hàm `:632-636`) đặt `node.active = trim().length > 0`
+    cho Telegram và Facebook (cùng phép thử của bản gốc). `onClickMenuListHoTro` (`:1435-1446`) và `portalSupportLinksHidden`
+    (`:1447-1451`) như Go88. Toast lấy chữ và hàm của `T627/PopupUserInfo.ts:262`.
+  - Khung `boderHoTro` của Hitclub (node `BgClose copy`, có Layout) chứa `IconTelegram` và `IconFb`; `iconViber`, `IconMessenger` tắt sẵn.
+  - Preview: profile rỗng ⇒ hai icon ẩn; bấm "Cộng đồng" ⇒ toast, khung đóng; `support247` của popup banner ⇒ toast. Đối chứng có `urlFp` ⇒
+    khung chỉ có `IconFb` (trước: `IconTelegram` và `IconFb`), bấm mở đúng URL.
+  - Ảnh trong `H:\clients\_anh-preview\l2-d1\`: `hit-menu-truoc.png`, `hit-hotro-truoc.png` (trước: khung có Telegram và Facebook bấm không
+    ăn), `hit-congdong-sau.png` (sau: toast).
+- JP `6121d0047`: `T588/JackpotsNode.ts`, cùng dòng với Go88 (`:88`, chú thích `:85-87`). Preview: khung 1 và 3 mỗi khung 29 lần gọi nhãn,
+  0 lỗi; trước: TypeError, 0 lần.
 
 ### Chờ gói (lần build gộp kế, sau bản build `7c84fc633`) — C8 của làn Live đời B
 
