@@ -771,7 +771,9 @@ Số đo (điểm thiết kế; màn dọc nhìn được 720×1558, khung 390×
   - Preview Hitclub: cùng điểm, cùng chữ "Binh lủng", cùng đối chứng.
   - Ngoài Mậu Binh: Poker (`subgames/poker/scripts/T650/PokerController.ts:657-661`) chọn 5 lá sáng theo cùng điểm. Với A-2-3-4-5-6 đồng
     chất, giờ Poker sáng 2-6, đúng luật Poker. Mini Poker và Xì Tố chỉ đọc dải điểm, không đổi.
-  - Sau khi bản build có vá ra: làn So luật nhóm A đóng băng lại `go88-fouls.json`.
+  - Làn So luật nhóm A đã đóng băng lại `go88-fouls.json` từ bản build `b29a73f31` (14/12): commit `aef1e6aa` trên nhánh
+    portal/rules-a-3. Có 4 chi đổi điểm (A-2-3-4-5 đồng chất 549) và 0 nhãn đổi. Kho lấy từ bản build chưa phát hành: nếu MB1 không được
+    phát hành thì phải bỏ commit đó.
 
 - **C3 — hoạt cảnh gọi theo tên không chạy; đổi 1.491 asset `_frompack` về tên gốc** (chủ chọn cách (ii) 14/12; làm 14/12). Cùng gốc
   với C2: 248 clip `.anim` trong `_frompack` mang tên `<uuid8>_<uuid8>`. Go88 có cùng 248 clip; 1.491 asset `_frompack` (hơn Hitclub 1

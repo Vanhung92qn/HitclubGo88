@@ -173,7 +173,7 @@ Trình duyệt dưới CSP cổng: máy chủ tĩnh của làn, CSP như `deploy
 
 ### Các vá trong bản build này (chờ gói tới 14/12)
 
-- **Trên Dưới, 3 vá**: như mục "Chờ gói" của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md) (lead cổng giao 13/12, duyệt kết quả
+- **Trên Dưới, 3 vá**: như mục "Các vá trong bản build này" của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md) (lead cổng giao 13/12, duyệt kết quả
   13/12, kể cả chỗ khác plan ở vá 2: chỉ `CaoThapGame` nghe).
   - Mỗi vá một commit trên `portal/hitclub-m1`: `d52eeb7cc`, `b56453cb9`, `cde6348d4`. Cùng tệp `T088/CaoThapGame.ts` và cùng dòng sau vá
     như Go88; khác vá Go88 đúng một chỗ: đường dẫn VA trong comment. Khuôn Keno ở Hitclub: `T126/KenoController.ts:172, 1070-1074`.
@@ -181,7 +181,7 @@ Trình duyệt dưới CSP cổng: máy chủ tĩnh của làn, CSP như `deploy
   - Preview Hitclub (đã vá) ra đúng như Go88. 1500 không `ss` ⇒ về màn đầu, PLAY hiện. Khôi phục ⇒ `mCurrentBet` 10.000, sau 1503
     nhãn giữa "10,000". 1 listener: gửi đúng một 1500 khi cửa sổ mở, 0 khi node tắt, 0 sau destroy. 0 lỗi; mọi yêu cầu cùng host.
   - Biên dịch TS 0 lỗi; không CR, không BOM. Bảng sha256 của bản build kiểm lại sau lượt đọc: không đổi. Đi cùng lần build gộp kế.
-- **Vá 12 — nhãn Q-K-A ở Liêng**: như vá 12 trong mục "Chờ gói" của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md) (lead cổng giao
+- **Vá 12 — nhãn Q-K-A ở Liêng**: như vá 12 trong mục "Các vá trong bản build này" của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md) (lead cổng giao
   13/12; bản build mốc 1 không cần vá này). Ở Hitclub cùng tệp, cùng thư mục và cùng dòng: `subgames/lieng/scripts/T585/LiengController.ts:737-768`,
   `T604/GameCardSprite.ts:131-141`. Hai tệp chỉ khác Go88 ở đường import (`T640`, `T642`, `T643`, `T772` thay cho `T639`, `T641`,
   `T642`, `T771`); `enum GAME` ở `T643/MessageCardGameHandler.ts` mang cùng giá trị với Go88 `T642`. Vì vậy máy đo chạy không cần
@@ -192,7 +192,7 @@ Trình duyệt dưới CSP cổng: máy chủ tĩnh của làn, CSP như `deploy
   - Sau vá, cùng lệnh với `--expect 0`: 0 bộ khác; số nhãn từng loại bằng đúng Go88 sau vá. Đột biến trên bản chép (`13` thành `14`): 64 bộ,
     máy đỏ. Biên dịch TS 0 lỗi; không CR, không BOM. Preview không chơi được ván Liêng (cần server game), nên phép kiểm là máy đo.
     Vào lần build gộp kế.
-- **Vá 13 — nút luật chơi ra popup lỗi của client, không ném `TypeError`**: như vá 13 trong mục "Chờ gói" của
+- **Vá 13 — nút luật chơi ra popup lỗi của client, không ném `TypeError`**: như vá 13 trong mục "Các vá trong bản build này" của
   [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md) (lead cổng duyệt 13/12: chỉ đổi đường lỗi). Lỗi được đo trên chính bản build
   Hitclub `d647d3f42`.
   - Commit `741897958` và `d06b17a97` trên `portal/hitclub-m1`, sau commit giao `d647d3f42`. Khác vá Go88 đúng một chỗ: đường dẫn VA
@@ -207,7 +207,7 @@ Trình duyệt dưới CSP cổng: máy chủ tĩnh của làn, CSP như `deploy
     lỗi "Đã có lỗi xảy ra, xin vui lòng thử lại sau!". 0 lần ném, 0 lỗi mới; mọi yêu cầu cùng host. Cùng giới hạn như Go88: ở màn Login,
     `MiniGameNode` còn tắt, nên phép kiểm chứng minh đường mã, không chứng minh hình.
   - Tĩnh: biên dịch TS 3 tệp 0 lỗi; không CR, không BOM; còn 0 chỗ đọc `popupFAQRemoteConfig[` không guard. Vào lần build gộp kế.
-- **Gói vá 2 (V14, V15, V17)**: như "Gói vá 2" trong mục "Chờ gói" của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md) (lead cổng duyệt 13/12).
+- **Gói vá 2 (V14, V15, V17)**: như "Gói vá 2" trong mục "Các vá trong bản build này" của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md) (lead cổng duyệt 13/12).
   Mỗi vá một commit trên `portal/hitclub-m1`, khác vá Go88 đúng một chỗ: đường dẫn VA trong comment.
   - V14 `a1e93410e`: `T769/VoConfigManager.ts`, `T766/VoLoginScene.ts`, `T712/SbConfigManager.ts`, `T708/SbLoginScene.ts`.
     Cùng dòng với Go88 (`initDefault` `:54-59`, `getProfiler` `:101-109`, `onGetProfilerError` `:114-119`). Sportsbook vẫn gọi nhà cung cấp
@@ -227,10 +227,78 @@ Trình duyệt dưới CSP cổng: máy chủ tĩnh của làn, CSP như `deploy
       file", builtin-extensions không đổi, cây sạch.
   - Tĩnh: biên dịch TS 0 lỗi; không CR, không BOM. Vào lần build gộp kế.
 
-### Chờ gói (lần build gộp kế, sau bản build `a4589828e`)
+## Bản build `d92db989d` — gom mọi vá chờ gói (2026-12-14)
+
+Lead cổng ra lệnh 14/12: build gộp, Go88 trước (bản build `b29a73f31`, [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md)), Hitclub sau,
+lần lượt, không chạy song song. Bản này gom mọi vá của mục "Các vá trong bản build `d92db989d`" dưới đây: C1, C2, C4, C3 và gói vá
+14/12 (D, V1, V2, V3, VP-1, VX-2, VX-1, MB1).
+
+Ghi chú:
+- Docs đi cùng gói: commit `322babfb` (nhánh `portal/client`).
+- Không thêm `IPMaster1` vào `app-config.json`, như bản `a4589828e`.
+- **Chưa phát hành.** Lead cổng gom bản này với bản Go88 `b29a73f31` cùng gói, trình chủ duyệt một lần. Chủ trả lời trực tiếp.
+
+### Kết quả build và trình duyệt (bản build `d92db989d`, 2026-12-14)
+
+Build bằng dòng lệnh như bản trước (`platform=web-mobile;debug=false;md5Cache=true`), 19:31:21–21:56:36, exit 0, sau khi bản Go88 xong.
+- Kiểm trước build đạt hết: editor chính hãng (không `repack.json`), cây sạch, `temp/` đã xoá. Khoá `editor-build` của văn phòng chung do
+  làn giữ từ 16:21 tới 22:14, qua cả hai bản build.
+- Kiểm sau build đạt:
+  - builtin-extensions không đổi; HEAD không đổi; cây sạch; 0 dòng "Backup unused meta file";
+  - nhật ký 1 037 dòng, "Generating html" đúng 1 lần, 0 dòng `error` / `failed` ngoài các dòng đã biết, 58 gói;
+  - 12 325 tệp, 0 dấu `RB_INIT` / `rbInitialization` / `RB1003`;
+  - `index.html` không script nội tuyến, 8 `script src` đều có tệp;
+  - `app-config.json` ở gốc, không có `IPMaster1`; không có `config-enc-v2.json`, `wasm` hay profile `/ahit`.
+- Bảng băm. Lệnh: `cd build/web-mobile && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum -b > ../sha256.txt && sha256sum ../sha256.txt`
+  ⇒ `241d60eefef3c916596352bd9ee6c8015ea740249a3d21aff90e5138962227e1`. Kiểm lại sau mọi lượt trình duyệt: không đổi.
+- `build-info.json`: commit `d92db989d23bd4e17460c962812fc1b98b264a9a`, `dirty` false, `platformCommit` `322babfb…`,
+  `enginePatchSha256` `f47e884b2957…` (như bản trước), `sha256Table` như trên.
+- So với bản phát hành `a4589828e` (bảng `1191f26b…`):
+  - 11 266 tệp trùng từng byte, engine trùng;
+  - khác nội dung: `index.html`;
+  - đổi tên băm: 1 055 tệp (config, index, import) ở 68 bundle;
+  - bundle `resources`: 3 tệp mới, 1 tệp mất. Đó là ảnh của VX-1 (`native/86/86ab2886…`, cùng uuid với Go88) và JSON import đóng gói lại.
+  - Tổng 12 323 ⇒ 12 325 tệp. Số tệp đổi (khoảng 1 058) gần ước của C3 (mục C3 dưới), như bản Go88.
+
+Trình duyệt dưới CSP cổng: máy chủ tĩnh của làn, CSP như `deploy/portal/Caddyfile:37`, `127.0.0.1:8093`, profile `/ahit`.
+- Mỗi lượt khởi động:
+  - scene `Login` sau 25 s;
+  - 0 vi phạm CSP, 0 lỗi trang, 0 promise bị từ chối, 0 WebSocket;
+  - 192/192 tài nguyên cùng origin;
+  - yêu cầu không 200 duy nhất là `POST /api/user/auth` 404 (máy thử không có backend).
+- Các vá chạy đúng trong bản build, bằng cùng kịch bản như bản Go88 (module đọc bằng `window.__require`):
+  - Vá 11, vá 13, Trên Dưới (3 vá), V14 (XHR thật, có CSP), V15, V16: cùng kết quả như bản Go88.
+  - V17, lượt riêng với `/app-config.json` của trang thêm `"IPMaster1": "/ws/banca"`: `ws://127.0.0.1:8093/ws/banca`; URL tuyệt đối và
+    `//…` giữ nguyên.
+  - C1: 0 XHR ra ngoài, 0 vi phạm CSP.
+  - C2: đủ 8 tên prefab, icon 64/64. Trên bản `a4589828e` sảnh trống, 0/64 icon; làn Bàn game bài đo lại lỗi này 14/12.
+  - C3: tên prefab về tên gốc; 5/5 clip chạy theo tên gốc. Phải nạp `game_chung` trước các scene của Hitclub, và `ktek_slot_core` trước
+    clip của `ktek_slot_9831`, như game nạp.
+  - C4: 0 lần ném; `iconVerifyKYC`, `btnRequestKYC` tắt.
+  - D:
+    - Màn ngang 1560×878: ba game góc 0, ảnh và nút X thấy 100 %.
+    - Màn dọc (trang 500×844, vùng thấy 720×1215): xoay 90°, ảnh và nút X thấy 100 %.
+    - Mọi điểm chạm cho đúng kết quả như bản Go88; 0 lần chạm rơi xuống `Canvas`. Khoá FAQ chuyển sang FAQ.
+  - V1: 6/6 ca.
+  - V2: 11 game không còn ô mật khẩu. Đối chứng hỏi lại ở 1, 2, 11, 4, 8, 18.
+  - V3: "Không đúng lượt" hiện. VP-1: `isClick` false.
+  - VX-2: dòng không hũ hiện 1K / 20K; dòng có `jpa` ẩn mức.
+  - VX-1:
+    - `PopupHelpXocDia` mở với khung `luatCHoiXocDia` 1195×668, texture đúng uuid mới; ảnh và nút X thấy 100 % ở 1560×878.
+    - Chạm giữa ảnh: vẫn mở. Bấm X: đóng. Chạm ngoài ảnh (80, 60): đóng. 0 lần chạm rơi xuống.
+    - Khoá `XOCDIA` / `xocDia` chuyển sang FAQ.
+  - MB1: A-5 đồng chất 549, 2-6 550, 9-K 557, 10-A 558; chữ "Binh lủng" đúng cả hai chiều.
+  - Ảnh chụp: `H:\clients\_anh-preview\d92db989d\`.
+- Giữa lượt C1/C2, trang tự nạp lại một lần. Đó là mã gốc, không phải vá: `T070/BaseScene.ts:213-217` (`onFocus`) nạp lại trang khi tab
+  lấy lại focus sau thời gian ẩn ≥ `reloadTime` (mặc định 3600, `T606/GameConfigManager.ts:95`; profile ghi đè ở :754).
+  C1/C2 đã chạy xong trước lúc đó; các phép sau chạy lại trên trang mới.
+- Đối chứng cho gói sau, trên chính bản này (chưa vá): mức Tố lớn nhất ở Liêng là 9800 / 4900 / 4400; số `nextTurn` / 202 của Xì Tố trùng
+  Go88. Số Go88 và lỗi: mục "Chờ gói" sau bản build `b29a73f31` của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md).
+
+### Các vá trong bản build `d92db989d` (chờ gói tới 14/12, sau bản build `a4589828e`)
 
 - **C1 và C2 — hai lỗi sau đăng nhập** (lead cổng duyệt 14/12). E2e B6 của làn Phương ngữ bắt được cả hai trên bản build `a4589828e`.
-  Gốc ở client, không ở dữ liệu server; vẫn còn khi server gửi `configLobby: {}`. Cùng vá với Go88 (mục C1, C2 trong "Chờ gói" của
+  Gốc ở client, không ở dữ liệu server; vẫn còn khi server gửi `configLobby: {}`. Cùng vá với Go88 (mục C1, C2 trong "Các vá trong bản build này" của
   [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, cách sửa và lý do ghi ở đó). Ở Hitclub chỉ khác số dòng và số tệp:
   - **C1, tắt chợ P2P của chủ cũ**, commit `a2f5a1197` trên `portal/hitclub-m1`:
     - Đường gọi: `T589/LobbyViewController.ts:809` → `T589/LobbyPopupHandler.ts:93-97` → `T717/TaGameUtils.ts:10-30` →
@@ -258,7 +326,7 @@ Trình duyệt dưới CSP cổng: máy chủ tĩnh của làn, CSP như `deploy
     - e2e B6 không còn đỏ ở cả ba chốt chung: CSP, origin lạ, lỗi không bắt;
     - làn Phương ngữ gỡ hai miễn trừ đích danh của C1 và C2.
 - **C4 — popup người dùng ném lỗi khi hồ sơ không có `eAuthenticator`** (lead cổng giao 14/12). E2e B6 của làn Phương ngữ bắt trên
-  bản build `a4589828e`. Commit `171596ecc` trên `portal/hitclub-m1`. Cùng vá với Go88 (mục C4 trong "Chờ gói" của
+  bản build `a4589828e`. Commit `171596ecc` trên `portal/hitclub-m1`. Cùng vá với Go88 (mục C4 trong "Các vá trong bản build này" của
   [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, cách sửa và lý do ghi ở đó). Mã giống Go88 từng dòng ở hai tệp vá, chỉ khác thư mục:
   - `T627/PopupUserInfo.ts:98` → `T627/LayerUserSecurityEAuthen.ts`. `eAuthenticator` mặc định `null` ở `T606/GameConfigManager.ts:386`,
     được gán ở :759; `faqUrl` mặc định `null` ở :374.
@@ -279,7 +347,7 @@ Trình duyệt dưới CSP cổng: máy chủ tĩnh của làn, CSP như `deploy
     - Lượt editor: 0 dòng "Backup unused meta file", builtin-extensions không đổi, cây sạch.
   - Cách kiểm sau lần build gộp kế: e2e B6 mở popup người dùng không còn lỗi; làn Phương ngữ gỡ miễn trừ đích danh của C4.
 - **Gói vá 14/12 — đi cùng lần build gộp kế, cả hai client.** Mỗi vá một commit trên `portal/hitclub-m1`, sau C3 `8d077b1a1`. Lỗi, cách
-  sửa, dòng "Người chơi thấy gì khác" và phép thử: mục "Gói vá 14/12" trong "Chờ gói" của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md).
+  sửa, dòng "Người chơi thấy gì khác" và phép thử: mục "Gói vá 14/12" trong "Các vá trong bản build này" của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md).
   Mã vá giống Go88 từng dòng. Ở Hitclub chỉ khác số thư mục, vài số dòng và commit:
 
   | Vá | Commit Hitclub | Tệp Hitclub (dòng như Go88 trừ chỗ ghi) | Commit Go88 |
@@ -301,6 +369,9 @@ Trình duyệt dưới CSP cổng: máy chủ tĩnh của làn, CSP như `deploy
     - PopupHelpImage của Hitclub cho đóng sau 0,35 giây (`T632/PopupHelpImage.ts:28-30`; Go88 1 giây). Phép thử chờ 1,3 giây trước khi chạm.
     - V2 (một dòng cho mọi game), MB1, VX-1: Preview ở Hitclub, kết quả ghi ở mục từng vá bên Go88. Go88 kiểm V2, VX-1 bằng e2e ở
       bản build (mã và tệp giống từng dòng, từng byte).
+  - MB1: làn So luật nhóm A chạy máy đo `go88-labels.mjs` trên nguồn Hitclub `d92db989d` (14/12, commit `58c32936` của làn đó). Kết
+    quả trùng mọi số của Go88, gồm 4 chi đổi điểm (A-2-3-4-5 đồng chất 549) và 0 nhãn. Không đóng băng riêng: kho đóng băng là của Go88
+    (`aef1e6aa`). `T071/MauBinhCheckCard.ts` của Hitclub khác Go88 đúng một dòng chú thích (đường dẫn VA).
 
 - **Số đo màn dọc của nút luật Mini Poker, Kim Cương, Trên Dưới** (lead cổng 14/12: đo trước khi chọn; đã chọn D, xem bảng "Gói vá 14/12"
   ở trên). Bảng số đo và các cách A–E: mục cùng tên ở [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md). Số đo Hitclub trùng Go88 từng điểm.
@@ -362,7 +433,7 @@ Trình duyệt dưới CSP cổng: máy chủ tĩnh của làn, CSP như `deploy
     `:1538-1552`, `getLiveUrl` `:1541-1577` (trước vá). `StringUtil` ở `T640` (đã import, TX `:10`, XĐ `:7`).
   - **L2 — ô lịch sử cược XĐ: BỎ**, như Go88 (server ghi kết quả trong `game_your_bet`).
 
-### C3 — đổi asset `_frompack` về tên gốc (chủ chọn cách (ii) 14/12; đã làm, chờ gói)
+### C3 — đổi asset `_frompack` về tên gốc (chủ chọn cách (ii) 14/12; trong bản build `d92db989d`)
 
 **Lỗi.** Đội dịch ngược đặt mọi asset không rõ đường dẫn gốc vào 64 thư mục `_frompack`, tên `<tên gốc>_<8 ký tự đầu uuid>`; riêng
 248 clip `.anim` thì tên `<uuid8>_<uuid8>`. Cocos 2.4.15 lấy `asset.name` từ tên tệp, kể cả lúc build (`_name` trong tệp nguồn bị ghi đè).
@@ -513,6 +584,13 @@ Không sửa tệp `.prefab` / `.fire` / `.anim` nào. Đổi tên làm khi edit
   - Bảng sha256 hai bản build cũ kiểm lại sau lượt đọc: không đổi (`1191f26b…`, `0e8be594…`).
 - 62 lời gọi theo tên khác thì không trùng tên clip nào: âm thanh `click`, spine, hoặc clip không có trong mã dịch ngược (vd.
   `Dice_Box_Stand_Open`, `winEff9988`). C3 không đổi gì ở đó. Ghi lại, không sửa.
+
+### Chờ gói (lần build gộp kế, sau bản build `d92db989d`)
+
+Cùng danh sách với mục "Chờ gói (lần build gộp kế, sau bản build `b29a73f31`)" của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md):
+VL-1 (Liêng), VXT-1 và VXT-2 (Xì Tố), Live Tài Xỉu / Xóc Đĩa đời B ẩn TV video. Chưa làm. Tệp ở Hitclub:
+- Liêng: `subgames/lieng/scripts/T585/LiengController.ts`, cùng thư mục với Go88.
+- Xì Tố: `subgames/xito/scripts/T772/XiToController.ts` (Go88 `T771`).
 
 ### Đề xuất cho chủ, chưa làm
 
