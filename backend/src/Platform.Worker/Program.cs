@@ -1,3 +1,4 @@
+using Platform.Infrastructure.Games.HouseFund;
 using Platform.Infrastructure.Games.Live;
 using Platform.Infrastructure.Hosting;
 using Platform.Infrastructure.Identity;
@@ -135,6 +136,9 @@ builder.Services.AddCardTableDoubtResolver();
 builder.Services.AddCardVoidOrders();
 // The admin's money adjustments (docs/THIET-KE-NAP-RUT.md §2, V475): the admin host writes the order, the worker moves the coins.
 builder.Services.AddMoneyAdjustments();
+// The house fund moves (V581, Tài Xỉu MD5 2100): a move written waiting (the admin's page, M4), the worker moves the coins. On every
+// database: none waits where no game has a fund.
+builder.Services.AddHouseFundMoves();
 // The admin's news/mail posting orders and news schedules (docs/HOP-DONG-TAI-KHOAN-SANH.md §3, V480): the admin host writes the
 // order, the worker carries it out through the LobbyNews/LobbyMailbox services (News & Mail lane).
 builder.Services.AddLobbyPosting();

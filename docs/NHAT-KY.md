@@ -3,6 +3,34 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Tài Xỉu MD5 bước M3d, commit 1: worker thực hiện lệnh chuyển quỹ nhà cái (`HouseFundMoveService`) (nhánh `portal/tx-md5`)
+
+- **Vì sao bây giờ:** e2e trọn một ván MD5 cần quỹ 2100 có tiền. Quỹ chỉ vào qua dòng `game.house_fund_move` + `HouseFundStore.MoveAsync`
+  (M1), mà chưa có gì thực hiện dòng chờ. Lead cổng chốt (A) 14/12: kéo job này từ M4 lên M3d, commit riêng trong gói M3b–M3d.
+- **Tệp:** `HouseFundMoveService` (Infrastructure, `Games/HouseFund`); `Program.cs` của worker (`AddHouseFundMoves`); bài
+  `HouseFundMoveServiceTests` (Ledger).
+- **Nghiệp vụ:** mỗi giây, tối đa 20 dòng chờ, cũ trước; mỗi dòng gọi `MoveAsync`. Job không có câu SQL tiền nào riêng, không tự đổi
+  `status`: chuyển tiền và trả lời dòng là MỘT giao dịch sổ cái của kho (M1), theo khoá `tx:house-fund-move:<id>`.
+  - Done / Refused / Stuck: kho đã trả lời dòng. Stuck là dòng log `Critical` của kho, không bù trừ.
+  - Gone: lượt khác đã trả lời trước.
+  - Unknown / Unavailable: để nguyên dòng chờ; lượt sau gửi lại CÙNG khoá. Các dòng sau vẫn đi tiếp.
+  - Lỗi kho không đặt tên: dừng lượt ở dòng đó (không nuốt rồi đi tiếp); dòng đó và các dòng sau chờ lượt sau, cùng khoá.
+  - Chạy trên MỌI worker, kể cả Sunwin: bảng có ở mọi DB (V581); không game nào khác có quỹ ⇒ mỗi giây đọc một chỉ mục rỗng, không làm gì.
+- **Bài PG** (`HouseFundMoveServiceTests`, 4 bài):
+  - hai lượt chạy song song trên cùng các dòng chờ, 5 lần × 3 dòng: quỹ = tổng một lần, mỗi dòng một giao dịch theo đúng khoá;
+  - lượt chậm đọc dòng trước khi lượt khác làm xong: gửi lại ra Done (replayed), quỹ không đổi; lượt sau không còn dòng chờ;
+  - dòng bị từ chối (rút 1 khi quỹ 0) không chặn dòng nạp sau nó;
+  - lỗi lạ (tài khoản quỹ hỏng chủ, `FundOfAsync` ném): lượt ném lỗi, cả hai dòng còn chờ; sửa lại thì lượt sau làm cả hai.
+- **Đột biến** (mỗi phép ĐỎ, khôi phục bằng ghi tệp mới):
+  - J1: `ReadWaitingAsync` bỏ `status = Waiting` ⇒ bài song song và bài lượt chậm ĐỎ;
+  - J2: khoá đổi theo mỗi lần gọi ⇒ cả 4 bài ĐỎ (hai bài khoá / số lượt, hai bài đối soát: khoá lạ);
+  - J3: job nuốt lỗi lạ rồi đi tiếp ⇒ bài lỗi lạ ĐỎ ("No exception was thrown").
+- **Kiểm:** build `Platform.slnx --no-incremental` 0 / 0; Architecture 96/96; Ledger `HouseFundMoveServiceTests` +
+  `TaiXiuMd5RoundStoreTests` + `MoneyAdjustmentTests` 70/70.
+- 🔴 **Production trước M4** (lead 14/12): chưa có đường nạp quỹ 2100 nào ngoài ghi tay DB, và ghi tay cần chủ duyệt trực tiếp. Vì vậy
+  công tắc 2100 chỉ mở SAU M4 (trang admin + quyền INSERT ở V582), kể cả khi dây đã xong. Quỹ 0 thì người chơi vào chỉ thấy câu "Phiên
+  này đã đạt hạn mức nhận cược…". Bài quyết toán chập chờn vẫn chặn mở 2100 (mục M3b commit 3).
+
 ## 2026-12-14 — Tài Xỉu MD5 bước M3c: lịch sử cược `vgmn_101` và xếp hạng `top/vgmn_101` đọc ván 2100 (nhánh `portal/tx-md5`)
 
 - **Việc:** hai tuyến REST đời B mà cửa sổ MD5 gọi (hợp đồng `docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md` §8). Cả hai đã có sẵn ở làn Phương
