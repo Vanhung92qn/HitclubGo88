@@ -3,6 +3,41 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Phỏm bước 1b: luật Sunwin thành bản `FlatEats`, không đổi hành vi (nhánh `portal/rules-a-2`)
+
+- **Việc:** tách phần luật khác nhau giữa hai bản Phỏm ra lớp `PhomRuleSet`; luật Sunwin hôm nay thành bản `FlatEats`. Bước 2 (bản
+  `RisingEats` của Hitclub/Go88) cắm vào lớp này. Plan: `docs/cong/SO-LUAT-NHOM-A.md` §17.2.
+- **Tệp chính:** `backend/src/Games.Phom/PhomRuleSet.cs`, `backend/src/Games.Phom/FlatEats/FlatEatsRules.cs`, `Round.cs`, `Settlement.cs`,
+  `RoundTranscript.cs`, `ExpertBrain.cs`, `SuperExpertBrain.cs`; host `PhomGame.cs`, `PhomRound.cs`, `PhomBotGame.cs`, `PhomBotPlayer.cs`;
+  `backend/src/Platform.Admin/CardReplays.cs`.
+- **Nghiệp vụ:** không đổi.
+  - Luật đi theo ván: `Round.Start(deal, rules)` → `RoundState.Rules` → `RoundOutcome.Rules`.
+  - Quyết toán đọc từ luật của ván: giá cây ăn, giá ù, ghế đền, mức giữ. `RequireOutcome` so giá TỪNG cây với luật, đếm số cây người
+    ăn đã ăn trước cây đó (bản `RisingEats` cần đếm này).
+  - Hằng Sunwin (`WinStakes`, `EatStakes`, `FinalEatStakes`, `EatsThatCover`, `MostEatenStakesPerEater`) chuyển từ `Round` và `Settlement`
+    sang `FlatEatsRules`. Mức giữ là `MostOwedPerOtherSeat` × (n − 1): FlatEats 11.
+  - Không có giá trị mặc định: người gọi phải chọn bản. Gồm `Round.Start(deal, rules)`, `RoundTranscript.Replay(rules)`,
+    `ExpertBrain(rules, …)`, `SuperExpertBrain(rules, …)`, `PhomBotPlayer(playerId, rules, …)`, `SeatSettlement(…, rules, players)`.
+    Host gid 8 và trang xem lại ván dùng `FlatEatsRules.Rules`; bước 3 chọn bản theo gid.
+  - Bot tính giá cây ăn từ luật (đếm cây của người ăn), không đọc tiền trên khung 853.
+- **Kiểm:**
+  - sha256 bản ghi vàng không đổi (`e5087f1a…36e1`);
+  - Games.Phom.Tests 71/71; host 34/34 (PhomGameTests, PhomBotPlayerTests, SteerableGamesTests); Architecture 96/96 (FrozenSeams,
+    PhomPlugIn, BackofficeReplay);
+  - bài cần PostgreSQL (PhomOnPostgres, PhomTableRun, CardBotTableTests): lead cổng chạy.
+- **Đột biến** (khôi phục bằng ghi tệp mới, `cmp` khớp bản gốc, build `--no-incremental`, chạy lại xanh):
+  - G1, giá cây ăn 1 → 2: 7 bài đỏ, gồm bản ghi vàng (dòng 1), MaximumLossTests và SettlementTests;
+  - G2, FlatEats trả ù tròn 10: bản ghi vàng đỏ. Chốt giữ ở `SeatSettlement` nổ trước khi so dòng ("Seat 2 owes 13 stakes: above the
+    maximum loss of 11"), ở một ván ù tròn có đền;
+  - G3, ngưỡng đền 3 → 2 cây: đã làm ở bước 1a;
+  - G4, mức giữ 11 → 10: 5 bài MaximumLossTests đỏ, bản ghi vàng đỏ;
+  - G5, `RequireOutcome` bỏ so giá: `SettlementTests.An_outcome_that_no_round_ends_in_is_not_paid` đỏ (bài có sẵn đưa vào một cây chốt
+    giá 1).
+- **Cạm bẫy và đánh đổi:**
+  - Tên `PhomRuleSet`, không phải `PhomRules`: host đã dùng `PhomRules` làm bí danh của namespace `Games.Phom`.
+  - `CoveringSeat` nhận cả `RoundState`: bản `RisingEats` cần biết lượt hạ và cây chốt của ván.
+  - Bước này đổi đường quyết toán Phỏm của Sunwin, nên gộp và deploy riêng, cùng chuỗi với 1a.
+
 ## 2026-12-14 — Phỏm bước 1a: bản ghi vàng luật Sunwin trước khi tách bản (nhánh `portal/rules-a-2`)
 
 - **Việc:** bản ghi vàng `FlatEatsGoldenTests` (Games.Phom.Tests), sinh trên mã hiện tại, TRƯỚC mọi sửa. Bước 1b (tách luật Sunwin

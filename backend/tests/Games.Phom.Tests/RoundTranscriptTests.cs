@@ -1,3 +1,4 @@
+using Games.Phom.FlatEats;
 using static Games.Phom.Tests.TestCards;
 
 namespace Games.Phom.Tests;
@@ -16,7 +17,7 @@ public sealed class RoundTranscriptTests
             .With(0, Move.Discard(C("Kd")), byMachine: false)
             .With(1, Move.Eat, byMachine: false)
             .With(1, Move.Discard(C("4h")), byMachine: false);
-        var state = Round.Start(TwoSeats).State;
+        var state = Round.Start(TwoSeats, FlatEatsRules.Rules).State;
         state = state.Do(0, Move.Discard(C("Kd")));
         transcript = transcript.With(0, Round.TimeoutMove(state.Do(1, Move.Eat).Do(1, Move.Discard(C("4h")))), byMachine: true);
 
@@ -25,7 +26,7 @@ public sealed class RoundTranscriptTests
         var read = RoundTranscript.Decode(RoundTranscript.Format, bytes);
         Assert.Equal(bytes, read.Encode());
         Assert.Equal(transcript.Moves, read.Moves);
-        Assert.Equal(S("Kd"), read.Replay().SeatOf(1).Eaten);
+        Assert.Equal(S("Kd"), read.Replay(FlatEatsRules.Rules).SeatOf(1).Eaten);
     }
 
     [Fact]
@@ -49,10 +50,11 @@ public sealed class RoundTranscriptTests
     public void A_move_the_rules_refuse_or_a_machine_move_that_is_not_the_machines_does_not_replay()
     {
         var refused = new RoundTranscript(TwoSeats).With(0, Move.Draw, false);
-        Assert.Contains("AlreadyTook", Assert.Throws<InvalidOperationException>(refused.Replay).Message);
+        Assert.Contains("AlreadyTook", Assert.Throws<InvalidOperationException>(() => refused.Replay(FlatEatsRules.Rules)).Message);
 
         // The machine throws the highest card left out of a meld: K♦ here, not 5♣.
         var notTheMachines = new RoundTranscript(TwoSeats).With(0, Move.Discard(C("5c")), byMachine: true);
-        Assert.Contains("machine", Assert.Throws<InvalidOperationException>(notTheMachines.Replay).Message);
+        Assert.Contains("machine", Assert.Throws<InvalidOperationException>(() => notTheMachines.Replay(FlatEatsRules.Rules)).Message
+);
     }
 }

@@ -68,7 +68,7 @@ public static class CardReplays
                 5 => OfLieng(format, record),
                 6 => OfPoker(format, record),
                 7 => OfXiTo(format, record),
-                8 => OfPhom(format, record),
+                8 => OfPhom(Phom.FlatEats.FlatEatsRules.Rules, format, record),
 
                 // Each version of Sâm Lốc (Sunwin's 2, Hitclub's and Go88's 2002) played again under its own rules.
                 _ when SamLoc.SamLocVariants.Find(gameId) is { } samLoc => OfSamLoc(samLoc.Rules, format, record),
@@ -122,7 +122,7 @@ public static class CardReplays
         return new CardReplay(deal, [], transcript.Deal.FirstSeat, null, null, null, steps, [], problem is null, problem);
     }
 
-    private static CardReplay OfPhom(short format, byte[] record)
+    private static CardReplay OfPhom(Phom.PhomRuleSet rules, short format, byte[] record)
     {
         var transcript = Phom.RoundTranscript.Decode(format, record);
         var deal = transcript.Deal.Hands.Select(h => new ReplaySeat(h.Seat, Codes(h.Hand.Select(c => c.Code)), null)).ToList();
@@ -154,8 +154,9 @@ public static class CardReplays
             steps.Add(new ReplayStep(seat, KindOf(move.Kind), cards, 0, byMachine, null));
         }
 
-        var problem = Try(() => transcript.Replay());
+        var problem = Try(() => transcript.Replay(rules));
         return new CardReplay(deal, Codes(stock.Select(c => c.Code)), transcript.Deal.FirstSeat, null, null, null, steps, [], problem is null, problem);
+
 
         static string KindOf(Phom.MoveKind kind) => kind switch
         {

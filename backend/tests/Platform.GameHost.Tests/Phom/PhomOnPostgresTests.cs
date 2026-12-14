@@ -1,5 +1,6 @@
 using System.Diagnostics.Metrics;
 using System.Text.Json.Nodes;
+using Games.Phom.FlatEats;
 using Games.Phom;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
@@ -50,7 +51,7 @@ public sealed class PhomOnPostgresTests(PostgresFixture fixture)
 
         // Dealt: the hold is on the ledger — 11 stakes for each other seat, out of the main account into the table stack.
         var round = await real.Cards.Db.ScalarAsync<long>("SELECT id FROM game.card_round");
-        var hold = Settlement.MaximumLoss(Stake, seats.Length);
+        var hold = FlatEatsRules.Rules.MaximumLoss(Stake, seats.Length);
         Assert.Equal(22 * Stake, hold);
         var held = (await real.Cards.RoundAsync(round))!;
         Assert.Equal(
@@ -79,7 +80,7 @@ public sealed class PhomOnPostgresTests(PostgresFixture fixture)
         // every number the database holds — each seat's net and rake, its balance, the rake's base, the house's rake.
         var format = await real.Cards.Db.ScalarAsync<short>($"SELECT record_format FROM game.card_round WHERE id = {round}");
         var bytes = await real.Cards.Db.ScalarAsync<byte[]>($"SELECT record FROM game.card_round WHERE id = {round}");
-        var outcome = RoundTranscript.Decode(format, bytes).Replay().Outcome ?? throw new Xunit.Sdk.XunitException("The record does not end the round.");
+        var outcome = RoundTranscript.Decode(format, bytes).Replay(FlatEatsRules.Rules).Outcome ?? throw new Xunit.Sdk.XunitException("The record does not end the round.");
         Assert.True(outcome.Eats.Length >= 2 && outcome.Eats.Any(eat => eat.IsFinal), $"Seed {Seed} no longer deals a round with eats and a final eat: {outcome.Eats.Length} eats.");
         var paid = Settlement.Settle(outcome, Stake, Settlement.DefaultRakeBasisPoints);
         Assert.Contains(paid.Seats, seat => seat.Receives.Any(line => line.Reason == SettlementReason.EatReceived));

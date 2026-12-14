@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
+using Games.Phom.FlatEats;
 using static Games.Phom.Tests.TestCards;
 
 namespace Games.Phom.Tests;
@@ -91,14 +92,14 @@ public sealed class FlatEatsGoldenTests
         for (var players = Deal.MinimumPlayers; players <= Deal.MaximumPlayers; players++)
         {
             var record = new StringBuilder();
-            record.Append(CultureInfo.InvariantCulture, $"hold {players} owed {Settlement.MaximumOwedInStakes(players)}");
+            record.Append(CultureInfo.InvariantCulture, $"hold {players} owed {FlatEatsRules.Rules.MaximumOwedInStakes(players)}");
             // The largest stake each count of seats takes, and the next one up: the hold of every other seat stays JavaScript-safe.
             foreach (var stake in new long[] { 0, 1, 74, 1_000_000, 90_981_810_653_949, 90_981_810_653_950, 204_709_073_971_386, 204_709_073_971_387, 818_836_295_885_544, 818_836_295_885_545 })
             {
                 string loss;
                 try
                 {
-                    loss = Settlement.MaximumLoss(stake, players).ToString(CultureInfo.InvariantCulture);
+                    loss = FlatEatsRules.Rules.MaximumLoss(stake, players).ToString(CultureInfo.InvariantCulture);
                 }
                 catch (ArgumentOutOfRangeException)
                 {
@@ -327,7 +328,7 @@ public sealed class FlatEatsGoldenTests
             record.Append(CultureInfo.InvariantCulture, $"hand {hand.Seat} {Cards(hand.Hand)}\n");
         }
 
-        var start = Round.Start(deal);
+        var start = Round.Start(deal, FlatEatsRules.Rules);
         record.Append(Describe(Assert.Single(start.Events))).Append('\n');
         var state = start.State;
         var transcript = new RoundTranscript(deal);
@@ -403,7 +404,7 @@ public sealed class FlatEatsGoldenTests
 
         // The transcript: its bytes, and the round played again from them.
         var bytes = transcript.Encode();
-        var replayed = RoundTranscript.Decode(RoundTranscript.Format, bytes).Replay();
+        var replayed = RoundTranscript.Decode(RoundTranscript.Format, bytes).Replay(FlatEatsRules.Rules);
         record.Append(CultureInfo.InvariantCulture, $"transcript {Convert.ToHexString(bytes)}\n");
         record.Append("replayed ").Append(Describe(replayed.Outcome!)).Append('\n');
     }
@@ -419,7 +420,7 @@ public sealed class FlatEatsGoldenTests
         saw("brain novice");
         if (random.Next(4) == 0)
         {
-            record.Append(CultureInfo.InvariantCulture, $"brain expert {Describe(new ExpertBrain(deals: 4, moves: 3).Decide(memory, new SeededShuffleSource(seed)))}\n");
+            record.Append(CultureInfo.InvariantCulture, $"brain expert {Describe(new ExpertBrain(FlatEatsRules.Rules, deals: 4, moves: 3).Decide(memory, new SeededShuffleSource(seed)))}\n");
             saw("brain expert");
 
             var count = state.Seats.Length;
@@ -428,7 +429,7 @@ public sealed class FlatEatsGoldenTests
                 .Select(other => new SeenHand(state.SeatOf(other).Hand, IsPerson: random.Next(2) == 0))
                 .ToImmutableArray();
             var intent = random.Next(2) == 0 ? RoundIntent.Win : RoundIntent.Give;
-            record.Append(CultureInfo.InvariantCulture, $"brain super {intent} {Describe(new SuperExpertBrain(deals: 3, moves: 3).Decide(memory, others, intent, new SeededShuffleSource(seed)))}\n");
+            record.Append(CultureInfo.InvariantCulture, $"brain super {intent} {Describe(new SuperExpertBrain(FlatEatsRules.Rules, deals: 3, moves: 3).Decide(memory, others, intent, new SeededShuffleSource(seed)))}\n");
             saw("brain super");
         }
     }

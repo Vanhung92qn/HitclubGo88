@@ -127,8 +127,8 @@ public enum TurnStep
 
 /// <summary>
 /// A card eaten: <paramref name="EaterSeat"/> took the card <paramref name="VictimSeat"/> had just discarded, and the
-/// victim owes it <paramref name="PriceInStakes"/> stakes, whoever wins (owner decision 2026-10-26: 1 for a card, 4 for
-/// the card eaten in the eater's laying turn — "ăn chốt"). Nothing later cancels it; the round's one settlement pays it.
+/// victim owes it <paramref name="PriceInStakes"/> stakes, whoever wins: the price the round's rules set
+/// (<see cref="PhomRuleSet.EatPriceInStakes"/>). Nothing later cancels it; the round's one settlement pays it.
 /// </summary>
 /// <param name="IsFinal">The eat was in the eater's laying turn ("cây chốt").</param>
 public sealed record Eat(int EaterSeat, int VictimSeat, Card Card, bool IsFinal, int PriceInStakes);
@@ -220,8 +220,9 @@ public sealed record RoundOutcome
 {
     internal RoundOutcome(
         RoundEnding ending, int winnerSeat, int finishingSeat, int? coveringSeat, ImmutableArray<Meld> winningMelds, Card? lastDiscard,
-        ImmutableArray<SeatResult> seats, ImmutableArray<Eat> eats, ImmutableArray<LaidMeld> table)
+        ImmutableArray<SeatResult> seats, ImmutableArray<Eat> eats, ImmutableArray<LaidMeld> table, PhomRuleSet rules)
     {
+        Rules = rules;
         Ending = ending;
         WinnerSeat = winnerSeat;
         FinishingSeat = finishingSeat;
@@ -233,6 +234,9 @@ public sealed record RoundOutcome
         Table = table;
     }
 
+    /// <summary>The rules the round was played under: they price it (<see cref="Settlement.Settle"/>).</summary>
+    public PhomRuleSet Rules { get; }
+
     public RoundEnding Ending { get; }
 
     /// <summary>"Nhất", or the seat that declared.</summary>
@@ -242,8 +246,8 @@ public sealed record RoundOutcome
     public int FinishingSeat { get; }
 
     /// <summary>
-    /// The seat that pays the whole table's share of a win ("đền làng", owner decision 2026-10-26): the seat three of whose
-    /// cards the winner ate. Null when nobody covers.
+    /// The seat that pays the whole table's share of a win ("đền làng"): the seat the round's rules name
+    /// (<see cref="PhomRuleSet.CoveringSeat"/>). Null when nobody covers.
     /// </summary>
     public int? CoveringSeat { get; }
 
@@ -272,9 +276,10 @@ public sealed record RoundOutcome
 public sealed class RoundState
 {
     internal RoundState(
-        ImmutableArray<SeatState> seats, int? turnSeat, TurnStep step, bool layingTurn, MoveKind? lastMove, ImmutableArray<Card> stock,
+        PhomRuleSet rules, ImmutableArray<SeatState> seats, int? turnSeat, TurnStep step, bool layingTurn, MoveKind? lastMove, ImmutableArray<Card> stock,
         ImmutableArray<LaidMeld> table, (int Seat, Card Card)? lastDiscard, ImmutableArray<Eat> eats, RoundOutcome? outcome, Card? drawn = null)
     {
+        Rules = rules;
         Seats = seats;
         Drawn = drawn;
         TurnSeat = turnSeat;
@@ -287,6 +292,9 @@ public sealed class RoundState
         Eats = eats;
         Outcome = outcome;
     }
+
+    /// <summary>The rules the round is played under, from its start to its end (<see cref="Round.Start"/>).</summary>
+    public PhomRuleSet Rules { get; }
 
     /// <summary>By ascending seat, which is the order of play.</summary>
     public ImmutableArray<SeatState> Seats { get; }
@@ -446,7 +454,8 @@ public sealed record MoveResult(RoundState State, MoveRefusal? Refusal, Immutabl
 }
 
 /// <summary>
-/// The round as a pure state machine — the owner's rules of 2026-10-26 (docs/HOP-DONG-PHOM.md §8):
+/// The round as a pure state machine — the owner's rules of 2026-10-26 (docs/HOP-DONG-PHOM.md §8); what a version prices
+/// and who covers the table are the round's rules (<see cref="PhomRuleSet"/>):
 /// <list type="bullet">
 /// <item>the first seat holds ten cards and starts by discarding; every other turn starts with a draw from the stock or
 ///   an eat of the card just discarded — when it makes a meld with the hand that keeps every eaten card layable, each in
@@ -463,30 +472,20 @@ public sealed record MoveResult(RoundState State, MoveRefusal? Refusal, Immutabl
 /// </summary>
 public static class Round
 {
-    /// <summary>What every other seat pays a seat that declares ("ù"), in stakes.</summary>
-    public const int WinStakes = 5;
-
-    /// <summary>The price of a card eaten, in stakes.</summary>
-    public const int EatStakes = 1;
-
-    /// <summary>The price of the card eaten in the eater's laying turn ("ăn chốt"), in stakes.</summary>
-    public const int FinalEatStakes = 4;
-
-    /// <summary>How many of one seat's cards the winner must have eaten for that seat to cover the table ("đền").</summary>
-    public const int EatsThatCover = 3;
-
     /// <summary>At most one card may be left out of a meld in a winning hand.</summary>
     private const int WinningDeadwood = 1;
 
-    public static RoundStart Start(Deal deal)
+    /// <summary>A round of <paramref name="deal"/>, played and then settled under <paramref name="rules"/>.</summary>
+    public static RoundStart Start(Deal deal, PhomRuleSet rules)
     {
         ArgumentNullException.ThrowIfNull(deal);
+        ArgumentNullException.ThrowIfNull(rules);
         ImmutableArray<SeatState> seats = [.. deal.Hands.Select(h => new SeatState(h.Seat, h.Hand, CardSet.Empty, [], LaidOrder: null, HasActed: false))];
         var mayDeclare = deal.Hands
             .Where(h => Melds.IsDryWin(h.Hand) || (h.Seat == deal.FirstSeat && Wins(h.Hand, CardSet.Empty) is not null))
             .Select(h => h.Seat)
             .ToImmutableArray();
-        var state = new RoundState(seats, deal.FirstSeat, TurnStep.Act, layingTurn: false, lastMove: null, deal.Stock, [], lastDiscard: null, [], outcome: null);
+        var state = new RoundState(rules, seats, deal.FirstSeat, TurnStep.Act, layingTurn: false, lastMove: null, deal.Stock, [], lastDiscard: null, [], outcome: null);
         return new RoundStart(state, [new RoundStarted(deal.Hands, deal.FirstSeat, deal.Stock.Length, mayDeclare)]);
     }
 
@@ -712,7 +711,8 @@ public static class Round
         }
 
         var victim = state.SeatOf(discard.Seat);
-        var eat = new Eat(seat, discard.Seat, discard.Card, state.IsLayingTurn, state.IsLayingTurn ? FinalEatStakes : EatStakes);
+        var eatenBefore = state.Eats.Count(e => e.EaterSeat == seat);
+        var eat = new Eat(seat, discard.Seat, discard.Card, state.IsLayingTurn, state.Rules.EatPriceInStakes(eatenBefore, state.IsLayingTurn));
         var seats = Replace(state.Seats, own with { Hand = hand, Eaten = eaten, HasActed = true });
         seats = Replace(seats, victim with { Discards = victim.Discards.RemoveAt(victim.Discards.Length - 1) });
         var after = With(state, seats: seats, step: TurnStep.Act, lastMove: MoveKind.Eat, lastDiscard: null, eats: state.Eats.Add(eat));
@@ -883,8 +883,8 @@ public static class Round
 
         ImmutableArray<SeatResult> results =
             [.. seats.Select(s => new SeatResult(s.Seat, s.Hand, s.Hand.Points, places.GetValueOrDefault(s.Seat, ResultPlace.NoMeld), s.HasLaid))];
-        var outcome = new RoundOutcome(RoundEnding.Played, winner, lastSeat, coveringSeat: null, [], lastDiscard, results, state.Eats, state.Table);
-        var after = new RoundState(seats, turnSeat: null, state.Step, state.IsLayingTurn, MoveKind.Discard, state.Stock, state.Table, lastDiscard: null, state.Eats, outcome);
+        var outcome = new RoundOutcome(RoundEnding.Played, winner, lastSeat, coveringSeat: null, [], lastDiscard, results, state.Eats, state.Table, state.Rules);
+        var after = new RoundState(state.Rules, seats, turnSeat: null, state.Step, state.IsLayingTurn, MoveKind.Discard, state.Stock, state.Table, lastDiscard: null, state.Eats, outcome);
         return Taken(after, new RoundFinished(outcome));
     }
 
@@ -892,26 +892,16 @@ public static class Round
     {
         var own = state.SeatOf(seat);
         var full = ending == RoundEnding.Win && melds.Sum(m => m.Cards.Count) == own.Hand.Count;
-
-        // "Đền": the winner ate three cards of one seat. A seat eats three cards at the most (three melds of their own
-        // in ten cards), so at most one seat covers.
-        int? covering = null;
-        foreach (var victim in state.Eats.Where(e => e.EaterSeat == seat).GroupBy(e => e.VictimSeat))
-        {
-            if (victim.Count() >= EatsThatCover)
-            {
-                covering = victim.Key;
-            }
-        }
+        var covering = state.Rules.CoveringSeat(state, seat);
 
         var winnerPlace = ending == RoundEnding.DryWin ? ResultPlace.DryWin
             : covering is not null ? (full ? ResultPlace.CoveredFullWin : ResultPlace.CoveredWin)
             : full ? ResultPlace.FullWin : ResultPlace.Win;
         ImmutableArray<SeatResult> results = [.. state.Seats.Select(s => new SeatResult(
             s.Seat, s.Hand, s.Hand.Points, s.Seat == seat ? winnerPlace : s.Seat == covering ? ResultPlace.CoversTable : ResultPlace.None, s.HasLaid))];
-        var outcome = new RoundOutcome(ending, seat, seat, covering, melds, lastDiscard: null, results, state.Eats, state.Table);
+        var outcome = new RoundOutcome(ending, seat, seat, covering, melds, lastDiscard: null, results, state.Eats, state.Table, state.Rules);
         var seats = Replace(state.Seats, own with { HasActed = true });
-        var after = new RoundState(seats, turnSeat: null, state.Step, state.IsLayingTurn, MoveKind.Declare, state.Stock, state.Table, lastDiscard: null, state.Eats, outcome);
+        var after = new RoundState(state.Rules, seats, turnSeat: null, state.Step, state.IsLayingTurn, MoveKind.Declare, state.Stock, state.Table, lastDiscard: null, state.Eats, outcome);
         return Taken(after, new RoundFinished(outcome));
     }
 
@@ -922,7 +912,8 @@ public static class Round
         MoveKind? lastMove = null, ImmutableArray<Card>? stock = null, ImmutableArray<LaidMeld>? table = null,
         (int Seat, Card Card)? lastDiscard = null, ImmutableArray<Eat>? eats = null, Card? drawn = null) =>
         new(
-            seats ?? state.Seats, turnSeat ?? state.TurnSeat, step ?? state.Step, layingTurn ?? state.IsLayingTurn, lastMove, stock ?? state.Stock,
+            state.Rules, seats ?? state.Seats, turnSeat ?? state.TurnSeat, step ?? state.Step, layingTurn ?? state.IsLayingTurn, lastMove, stock ?? state.Stock,
+
             table ?? state.Table, lastDiscard, eats ?? state.Eats, outcome: null, drawn);
 
     private static ImmutableArray<SeatState> Replace(ImmutableArray<SeatState> seats, SeatState seat) => seats.SetItem(IndexOf(seats, seat.Seat), seat);

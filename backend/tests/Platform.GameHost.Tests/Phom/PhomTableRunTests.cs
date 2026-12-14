@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using Games.Phom.FlatEats;
 using Games.Phom;
 using Platform.GameHost.Games.Phom;
 using Platform.GameHost.Realtime;
@@ -202,7 +203,7 @@ public sealed class PhomTableRunTests
         var record = RoundTranscript.Decode(settle.RecordFormat, settle.Record.Span);
         // What the table showed, as the round's own end holds it: every meld laid (sends in it), every discard still lying,
         // every card eaten — a card eaten was a discard. (A lay the record names with no card is the rules' own choice.)
-        var end = record.Replay();
+        var end = record.Replay(FlatEatsRules.Rules);
         var shown = end.Table.Aggregate(CardSet.Empty, (all, meld) => all.Union(meld.Meld.Cards));
         foreach (var seat in end.Seats)
         {
@@ -293,7 +294,7 @@ public sealed class PhomTableRunTests
         var settle = (SettleRequest)world.Store.Calls.Last(call => call.What == "settle" && ((SettleRequest)call.Request!).RoundId == hold.RoundId).Request!;
         Assert.Equal(RoundTranscript.Format, settle.RecordFormat);
         var record = RoundTranscript.Decode(settle.RecordFormat, settle.Record.Span);
-        var outcome = record.Replay().Outcome ?? throw new Xunit.Sdk.XunitException($"{where}: the record does not end the round");
+        var outcome = record.Replay(FlatEatsRules.Rules).Outcome ?? throw new Xunit.Sdk.XunitException($"{where}: the record does not end the round");
         Saw($"ending {outcome.Ending}");
         Saw(outcome.Eats.Any(eat => eat.IsFinal) ? "final eat" : "no final eat");
         var paid = Settlement.Settle(outcome, Stake, Settlement.DefaultRakeBasisPoints);
@@ -301,7 +302,7 @@ public sealed class PhomTableRunTests
         Assert.True((paid.Collected, paid.Rake) == (settle.Collected, settle.Rake), $"{where}: the rake's base and the rake");
         Assert.Equal(CardRoundStatus.Settled, world.Store.StatusOf(hold.RoundId));
         Assert.Equal(0, paid.Seats.Sum(seat => seat.Net) + paid.Rake);
-        Assert.Equal(Settlement.MaximumLoss(Stake, hold.Seats.Length), hold.Hold);
+        Assert.Equal(FlatEatsRules.Rules.MaximumLoss(Stake, hold.Seats.Length), hold.Hold);
 
         // What each seat ever held: its deal, the cards the stock gave it, the cards it ate.
         var seatOf = hold.Seats.ToDictionary(seat => seat.PlayerId, seat => seat.Seat);

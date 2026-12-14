@@ -61,8 +61,8 @@ internal sealed class PhomRound : ITableRound, IWatchedRound, IRecordedRound
         _clock = clock;
     }
 
-    /// <summary>The round of a deal: nothing of it is told yet.</summary>
-    public static PhomRound Dealt(DealRequest request, Deal deal, int rakeBasisPoints)
+    /// <summary>The round of a deal, played and settled under <paramref name="rules"/>: nothing of it is told yet.</summary>
+    public static PhomRound Dealt(DealRequest request, Deal deal, int rakeBasisPoints, PhomRuleSet rules)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(deal);
@@ -71,7 +71,8 @@ internal sealed class PhomRound : ITableRound, IWatchedRound, IRecordedRound
             throw new ArgumentException("The cards were dealt to other seats than the request names.", nameof(deal));
         }
 
-        var start = Round.Start(deal);
+        var start = Round.Start(deal, rules);
+
         return new PhomRound(request.Seats, request.Stake, rakeBasisPoints, start.State, new RoundTranscript(deal), start.Events, clock: 0);
     }
 

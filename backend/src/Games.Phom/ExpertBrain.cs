@@ -40,17 +40,20 @@ public sealed class ExpertBrain : ISeatBrain
 
     private static readonly BaselineBrain Baseline = new();
 
+    private readonly PhomRuleSet _rules;
     private readonly int _deals;
     private readonly int _moves;
     private readonly double _margin;
 
+    /// <param name="rules">The rules of the seat's game: the rounds it plays out are played and paid under them.</param>
     /// <param name="margin">What another move must come to above the baseline's, in stakes a deal, to be played instead.</param>
-    public ExpertBrain(int deals = DefaultDeals, int moves = DefaultMoves, double margin = DefaultMargin)
+    public ExpertBrain(PhomRuleSet rules, int deals = DefaultDeals, int moves = DefaultMoves, double margin = DefaultMargin)
     {
+        ArgumentNullException.ThrowIfNull(rules);
         ArgumentOutOfRangeException.ThrowIfLessThan(deals, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(moves, 2);
         ArgumentOutOfRangeException.ThrowIfNegative(margin);
-        (_deals, _moves, _margin) = (deals, moves, margin);
+        (_rules, _deals, _moves, _margin) = (rules, deals, moves, margin);
     }
 
     public Move Decide(SeatMemory memory, IShuffleSource random)
@@ -64,7 +67,7 @@ public sealed class ExpertBrain : ISeatBrain
         }
 
         // The moves the rules take now: whether one is allowed hangs on the seat's own cards, the same in every deal.
-        if (Rebuild(memory, table, pool, random) is not { } first)
+        if (Rebuild(_rules, memory, table, pool, random) is not { } first)
         {
             return baseline;
         }
@@ -79,7 +82,7 @@ public sealed class ExpertBrain : ISeatBrain
         var deals = 0;
         for (var deal = 0; deal < _deals; deal++)
         {
-            if ((deal == 0 ? first : Rebuild(memory, table, pool, random)) is not { } state)
+            if ((deal == 0 ? first : Rebuild(_rules, memory, table, pool, random)) is not { } state)
             {
                 continue;
             }
@@ -200,7 +203,7 @@ public sealed class ExpertBrain : ISeatBrain
     /// hand lays the cards it ate and is no dry win while it has not moved; then the stock; the rest never dealt. Null when a
     /// seat's hand could not be drawn so.
     /// </summary>
-    private static RoundState? Rebuild(SeatMemory memory, SeenTable table, CardSet pool, IShuffleSource random)
+    private static RoundState? Rebuild(PhomRuleSet rules, SeatMemory memory, SeenTable table, CardSet pool, IShuffleSource random)
     {
         var cards = pool.ToArray();
         var free = cards.Length;
@@ -248,7 +251,8 @@ public sealed class ExpertBrain : ISeatBrain
         }
 
         return new RoundState(
-            seats.MoveToImmutable(), 0, memory.Step, memory.IsLayingTurn, table.LastMove, [.. cards.AsSpan(0, table.Stock)], table.Melds,
+            rules, seats.MoveToImmutable(), 0, memory.Step,
+ memory.IsLayingTurn, table.LastMove, [.. cards.AsSpan(0, table.Stock)], table.Melds,
             table.LastDiscard, table.Eats, outcome: null, table.Drawn);
     }
 

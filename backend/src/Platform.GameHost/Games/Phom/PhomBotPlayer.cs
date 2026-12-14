@@ -20,7 +20,7 @@ namespace Platform.GameHost.Games.Phom;
 /// a full table, else after an owner's wait: <see cref="CardBotOwnerPatience"/>; the table's start policy,
 /// <c>StartPolicy.OwnerStarts</c>).
 /// </summary>
-internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSource random, SuperExpertBrain? sees = null) : ICardBotPlayer
+internal sealed class PhomBotPlayer(long playerId, PhomRuleSet rules, ISeatBrain brain, IShuffleSource random, SuperExpertBrain? sees = null) : ICardBotPlayer
 {
     // A "ready" or a start the table did not echo is said again after this.
     private static readonly TimeSpan SayAgain = TimeSpan.FromSeconds(3);
@@ -336,7 +336,7 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
         _othersMelds.Clear();
         _turn = payload["tP"] is JsonObject first ? Text(first["uid"]) : null;
         _turnBegan = null;
-        _table = _dealt ? TableSight.Dealt(payload["lpi"] as JsonArray, _turn, _me) : null;
+        _table = _dealt ? TableSight.Dealt(payload["lpi"] as JsonArray, _turn, _me, rules) : null;
 
         // The seat that plays first holds its tenth card from the deal: it acts, it does not draw.
         _step = TurnStep.Act;
@@ -630,6 +630,7 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
     /// </summary>
     private sealed class TableSight
     {
+        private readonly PhomRuleSet _rules;
         private readonly string[] _order;
         private readonly SeenSeat[] _seats;
         private readonly SortedDictionary<int, LaidMeld> _melds = [];
@@ -640,8 +641,9 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
         private Card? _drawn;
         private bool _lost;
 
-        private TableSight(string[] order, string first)
+        private TableSight(PhomRuleSet rules, string[] order, string first)
         {
+            _rules = rules;
             _order = order;
             _seats = [.. order.Select(player => new SeenSeat(player == first ? Deal.HandSize + 1 : Deal.HandSize, CardSet.Empty, [], LaidOrder: null, HasActed: false))];
             _stock = Deal.StockSize(order.Length);
@@ -658,7 +660,7 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
         /// builder sorts it, <c>DealFrame</c>; the turn every 851 passes checks it). Null when the deal does not name this
         /// seat and the one that plays first among two to four players, each once.
         /// </summary>
-        public static TableSight? Dealt(JsonArray? dealt, string? first, string me)
+        public static TableSight? Dealt(JsonArray? dealt, string? first, string me, PhomRuleSet rules)
         {
             var players = (dealt ?? []).Select(Text).ToList();
             var at = players.IndexOf(me);
@@ -668,7 +670,7 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
                 return null;
             }
 
-            return new TableSight([.. players.Skip(at).Concat(players.Take(at)).Select(player => player!)], first);
+            return new TableSight(rules, [.. players.Skip(at).Concat(players.Take(at)).Select(player => player!)], first);
         }
 
         /// <summary>851: a card onto its thrower's discards — the card the next seat may eat — and the turn to the next seat with a turn left.</summary>
@@ -723,7 +725,8 @@ internal sealed class PhomBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
             _seats[from] = thrower with { Discards = thrower.Discards.RemoveAt(thrower.Discards.Length - 1) };
             var seat = _seats[at];
             _seats[at] = seat with { Cards = seat.Cards + 1, Eaten = seat.Eaten.With(card), HasActed = true };
-            _eats.Add(new Eat(at, from, card, isFinal, isFinal ? Round.FinalEatStakes : Round.EatStakes));
+            _eats.Add(new Eat(at, from, card, isFinal, _rules.EatPriceInStakes(_eats.Count(eat => eat.EaterSeat == at), isFinal)));
+
             Moved(at, MoveKind.Eat);
         }
 

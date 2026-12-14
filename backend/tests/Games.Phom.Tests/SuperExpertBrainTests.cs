@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
+using Games.Phom.FlatEats;
 
 namespace Games.Phom.Tests;
 
@@ -14,7 +15,7 @@ public sealed class SuperExpertBrainTests(ITestOutputHelper output)
     [InlineData(4)]
     public void Bots_that_see_take_the_money_of_the_strongest_brain_that_cannot(int seats)
     {
-        var standing = Run(seats, new ExpertBrain(deals: 8), new SuperExpertBrain(deals: 6), RoundIntent.Win, rounds: 60, seed: 20261105 + seats);
+        var standing = Run(seats, new ExpertBrain(FlatEatsRules.Rules, deals: 8), new SuperExpertBrain(FlatEatsRules.Rules, deals: 6), RoundIntent.Win, rounds: 60, seed: 20261105 + seats);
         output.WriteLine($"{seats} seats, the person's seat (expert): won {standing.Wins}/{standing.Rounds}, {standing.Net / (double)standing.Rounds:N1} stakes a round; {standing.Timing}");
         Assert.True(standing.Net < 0, $"The person took {standing.Net} stakes.");
     }
@@ -24,7 +25,7 @@ public sealed class SuperExpertBrainTests(ITestOutputHelper output)
     [InlineData(4)]
     public void Bots_told_to_give_the_round_let_the_person_win_most_of_them(int seats)
     {
-        var standing = Run(seats, new BaselineBrain(), new SuperExpertBrain(deals: 6), RoundIntent.Give, rounds: 60, seed: 20261106 + seats);
+        var standing = Run(seats, new BaselineBrain(), new SuperExpertBrain(FlatEatsRules.Rules, deals: 6), RoundIntent.Give, rounds: 60, seed: 20261106 + seats);
         output.WriteLine($"{seats} seats, the person's seat (baseline) given the round: won {standing.Wins}/{standing.Rounds}, {standing.Net / (double)standing.Rounds:N1} stakes a round; {standing.Timing}");
         Assert.True(standing.Wins * 10 >= standing.Rounds * 6, $"The person won {standing.Wins} of {standing.Rounds}.");
     }
@@ -33,10 +34,10 @@ public sealed class SuperExpertBrainTests(ITestOutputHelper output)
     public void Where_the_table_is_not_known_it_plays_as_the_baseline_does()
     {
         var random = new SeededShuffleSource(3);
-        var state = Round.Start(Deal.Shuffle([0, 1], 0, random)).State;
+        var state = Round.Start(Deal.Shuffle([0, 1], 0, random), FlatEatsRules.Rules).State;
         var memory = BrainArena.MemoryOf(state, 0) with { Table = null };
         var others = ImmutableArray.Create(new SeenHand(state.SeatOf(1).Hand, IsPerson: true));
-        Assert.Equal(new BaselineBrain().Decide(memory, random), new SuperExpertBrain().Decide(memory, others, RoundIntent.Win, random));
+        Assert.Equal(new BaselineBrain().Decide(memory, random), new SuperExpertBrain(FlatEatsRules.Rules).Decide(memory, others, RoundIntent.Win, random));
     }
 
     private static Standing Run(int seats, ISeatBrain person, SuperExpertBrain bots, RoundIntent intent, int rounds, int seed)
@@ -48,7 +49,7 @@ public sealed class SuperExpertBrainTests(ITestOutputHelper output)
         for (var round = 0; round < rounds; round++)
         {
             var personSeat = round % seats;
-            var state = Round.Start(Deal.Shuffle([.. Enumerable.Range(0, seats)], round % seats, random)).State;
+            var state = Round.Start(Deal.Shuffle([.. Enumerable.Range(0, seats)], round % seats, random), FlatEatsRules.Rules).State;
             for (var moves = 0; !state.IsFinished; moves++)
             {
                 Assert.True(moves < 400, "A round that does not end.");

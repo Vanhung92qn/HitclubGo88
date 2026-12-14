@@ -1,3 +1,5 @@
+using Games.Phom.FlatEats;
+
 namespace Games.Phom.Tests;
 
 /// <summary>
@@ -25,7 +27,7 @@ public sealed class RoundPropertyTests
             var seats = Enumerable.Range(0, Deal.MaximumPlayers).OrderBy(_ => random.Next()).Take(players).ToArray();
             int? wantedFirst = random.Next(2) == 0 ? seats[random.Next(players)] : null;
             var deal = Deal.Shuffle(seats, wantedFirst, new SeededShuffleSource(random.Next()));
-            var start = Round.Start(deal);
+            var start = Round.Start(deal, FlatEatsRules.Rules);
             var state = start.State;
             var transcript = new RoundTranscript(deal);
             var outside = deal.Hands.Aggregate(CardSet.FullDeck, (deck, h) => deck.Except(h.Hand)).Except(CardSet.Of([.. deal.Stock]));
@@ -134,14 +136,14 @@ public sealed class RoundPropertyTests
             var stake = 1 + random.Next(1_000_000);
             var settlement = Settlement.Settle(outcome, stake, Settlement.DefaultRakeBasisPoints);
             Assert.True(settlement.Seats.Sum(s => s.Net) + settlement.Rake == 0, context);
-            Assert.True(settlement.Seats.All(s => s.Net >= -Settlement.MaximumLoss(stake, players)), context);
-            Assert.True(settlement.Seats.All(s => s.OwedInStakes <= Settlement.MaximumOwedInStakes(players)), context);
+            Assert.True(settlement.Seats.All(s => s.Net >= -FlatEatsRules.Rules.MaximumLoss(stake, players)), context);
+            Assert.True(settlement.Seats.All(s => s.OwedInStakes <= FlatEatsRules.Rules.MaximumOwedInStakes(players)), context);
             Saw($"most owed {settlement.Seats.Max(s => s.OwedInStakes)}");
 
             // The transcript: the same bytes read back to the same round, and the round played again to the same end.
             var decoded = RoundTranscript.Decode(RoundTranscript.Format, transcript.Encode());
             Assert.Equal(transcript.Encode(), decoded.Encode());
-            var replayed = decoded.Replay().Outcome!;
+            var replayed = decoded.Replay(FlatEatsRules.Rules).Outcome!;
             Assert.True(replayed.WinnerSeat == outcome.WinnerSeat && replayed.Ending == outcome.Ending && replayed.Seats.SequenceEqual(outcome.Seats), context);
             Assert.True(replayed.Eats.SequenceEqual(outcome.Eats), context);
         }

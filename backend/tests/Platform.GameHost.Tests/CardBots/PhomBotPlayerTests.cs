@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Games.Phom.FlatEats;
 using Games.Phom;
 using Platform.GameHost.CardBots;
 using Platform.GameHost.Games.Phom;
@@ -206,10 +207,10 @@ public sealed class PhomBotPlayerTests
             var seats = layouts[round % layouts.Length];
             var deal = Deal.Shuffle(seats, seats[random.Next(seats.Length)], new Seeded(random.Next()));
             var brains = seats.ToDictionary(seat => seat, _ => new RecordingBrain());
-            var bots = seats.ToDictionary(seat => seat, seat => new PhomBotPlayer(100 + seat, brains[seat], new CryptoShuffleSource()));
+            var bots = seats.ToDictionary(seat => seat, seat => new PhomBotPlayer(100 + seat, FlatEatsRules.Rules, brains[seat], new CryptoShuffleSource()));
             var request = new DealRequest([.. seats.Select(seat => new DealtSeat(seat, 100 + seat))], 1_000, Memory: null);
-            var step = Assert.IsType<RoundStep.Moved>(PhomRound.Dealt(request, deal, 0).Begin());
-            var state = Round.Start(deal).State;
+            var step = Assert.IsType<RoundStep.Moved>(PhomRound.Dealt(request, deal, 0, FlatEatsRules.Rules).Begin());
+            var state = Round.Start(deal, FlatEatsRules.Rules).State;
             Tell(step, bots);
             while (step.Finished is null)
             {
@@ -243,25 +244,25 @@ public sealed class PhomBotPlayerTests
         // Back in a running round: the 202 tells the seat its own cards and what the table shows now — not the eats it missed.
         var deal = PhomCards.DealOf(0, [(0, "As 2s 3s 7h 8c 9d Jc Qh Kd 5c"), (1, "Ks Kc 4h 6d 10s Js 2h 9c 5d")]);
         var request = new DealRequest([new DealtSeat(0, Other), new DealtSeat(1, Me)], 1_000, Memory: null);
-        var begun = Assert.IsType<RoundStep.Moved>(PhomRound.Dealt(request, deal, 0).Begin());
+        var begun = Assert.IsType<RoundStep.Moved>(PhomRound.Dealt(request, deal, 0, FlatEatsRules.Rules).Begin());
         var thrown = Assert.IsType<RoundStep.Moved>(begun.Next.Handle(0, PhomWire.Discard, Body(PhomWire.Discard, 50)));
         var playing = new TableSnapshot(1_000, TablePhase.Playing, 4, 5_000, [.. new[] { Other, Me }.Select((player, seat) => new TableSeat(player, seat, "player" + player, 1_000_000, IsOwner: seat == 0, "1", IsReady: false))]);
         var resumed = new RecordingBrain();
-        var back = new PhomBotPlayer(Me, resumed, new CryptoShuffleSource());
+        var back = new PhomBotPlayer(Me, FlatEatsRules.Rules, resumed, new CryptoShuffleSource());
         back.Read(Wire(thrown.Next.ViewOf(1, playing, TimeSpan.FromSeconds(10)).ToWire()));
         Assert.NotNull(back.Want(Now));
         Assert.Null(Assert.Single(resumed.Seen).Table);
 
         // Three seats: the seat after the thrower is the next to act, never another — a frame that says so loses the table.
         var followed = new RecordingBrain();
-        var bot = new PhomBotPlayer(Me, followed, new CryptoShuffleSource());
+        var bot = new PhomBotPlayer(Me, FlatEatsRules.Rules, followed, new CryptoShuffleSource());
         bot.Read(Wire(PhomFrames.Deal(new PhomDeal(Nine, FirstPlayerId: Other, [Other, 8, Me], MayDeclare: false))));
         bot.Read(Wire(PhomFrames.Turn(Other, 51, Me, mayEat: false)));
         Assert.NotNull(bot.Want(Now));
         Assert.Null(Assert.Single(followed.Seen).Table);
 
         var inTurn = new RecordingBrain();
-        bot = new PhomBotPlayer(Me, inTurn, new CryptoShuffleSource());
+        bot = new PhomBotPlayer(Me, FlatEatsRules.Rules, inTurn, new CryptoShuffleSource());
         bot.Read(Wire(PhomFrames.Deal(new PhomDeal(Nine, FirstPlayerId: Other, [Other, Me, 8], MayDeclare: false))));
         bot.Read(Wire(PhomFrames.Turn(Other, 51, Me, mayEat: false)));
         Assert.NotNull(bot.Want(Now));
@@ -271,7 +272,7 @@ public sealed class PhomBotPlayerTests
         Assert.Equal(Deal.StockSize(3), table.Stock);
     }
 
-    private static PhomBotPlayer Bot() => new(Me, new BaselineBrain(), new CryptoShuffleSource());
+    private static PhomBotPlayer Bot() => new(Me, FlatEatsRules.Rules, new BaselineBrain(), new CryptoShuffleSource());
 
     // What each seat is told of a step, as the table sends it — its own frames and the table's — as JSON, read back.
     private static void Tell(RoundStep.Moved step, Dictionary<int, PhomBotPlayer> bots)

@@ -1,3 +1,4 @@
+using Games.Phom.FlatEats;
 using static Games.Phom.Tests.TestCards;
 
 namespace Games.Phom.Tests;
@@ -18,7 +19,7 @@ public sealed class RoundViewTests
     public void A_seat_sees_its_hand_arranged_and_the_others_as_the_table_sees_them()
     {
         var deal = DealOf(0, new Dictionary<int, string> { [0] = "As 2s 3s 7h 8c 9d Jc Qh Kd 5c", [1] = "Ks Kc 4h 6d 10s Js 2h 9c 5d" });
-        var state = Round.Start(deal).State.Do(0, Move.Discard(C("Kd"))).Do(1, Move.Eat);
+        var state = Round.Start(deal, FlatEatsRules.Rules).State.Do(0, Move.Discard(C("Kd"))).Do(1, Move.Eat);
 
         var first = Round.ViewOf(state, 0);
         Assert.Equal(S("As 2s 3s 7h 8c 9d Jc Qh 5c"), first.Hand);

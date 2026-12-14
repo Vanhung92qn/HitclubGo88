@@ -268,7 +268,7 @@ Mã: `backend/src/Games.Phom/` — mỗi luật ghim bằng test (`backend/tests
 
 ## 9. Tiền trên dây và tiền giữ
 
-- **Tiền giữ lúc chia** = `Settlement.MaximumLoss(stake, n)` = **11 × (n − 1) × mức cược** (2 người 11, 3 người 22, 4 người 33): mỗi
+- **Tiền giữ lúc chia** = `FlatEatsRules.Rules.MaximumLoss(stake, n)` = **11 × (n − 1) × mức cược** (2 người 11, 3 người 22, 4 người 33): mỗi
   ghế khác ăn tối đa 3 lá của mình (1 + 1 + 4), rồi mình đền làng 5 × (n − 1). Chạm đúng ở bàn 2 người
   (`MaximumLossTests.A_seat_whose_three_cards_were_eaten_by_the_winner_owes_the_whole_hold`); 10.000 ván ngẫu nhiên không ván nào vượt.
 - Mô hình **giữ-theo-ván** của khung P6: không bút toán nào giữa ván; tiền ăn ghi vào kết cục và trả trong **một** quyết toán.
@@ -322,7 +322,8 @@ Mã: `backend/src/Games.Phom/` — mỗi luật ghim bằng test (`backend/tests
 - e2e: `e2e/phom-rules.mjs`, `e2e/phom-frames.mjs` (+ `*.test.mjs`, `node --test`; `phom-frames.test.mjs` đọc lại mọi khung vàng
   của server ở chỗ chúng được viết), `e2e/phom-flow.mjs` (khung chờ host).
 - Lớp game (cắm vào khung P6): `backend/src/Platform.GameHost/Games/Phom/` — `PhomGame` (`ITableGame`: luật bàn, `HoldFor` =
-  `Settlement.MaximumLoss`, chia, bộ nhớ "người thắng ván trước"), `PhomRound` (`ITableRound`; tệp DUY NHẤT ngoài luật giữ trạng thái
+  `FlatEatsRules.Rules.MaximumLoss`, chia,
+ bộ nhớ "người thắng ván trước"), `PhomRound` (`ITableRound`; tệp DUY NHẤT ngoài luật giữ trạng thái
   ván và biên bản, cả hai là trường riêng), `PhomFrameTypes` (khung cho MỘT ghế dựng từ góc nhìn của ghế đó; khung cho cả bàn chỉ từ sự
   kiện công khai của luật — không bao giờ từ `CardDrawn`), `PhomClock`, `PhomWords`. Đăng ký: `CardTableHosting`.
 - Migration **V070** (`Persistence/Sql/V070_phom.sql`, `20261027030000_Phom`): công tắc gid 8 chèn **ĐÓNG** + dòng `game.card_game (8)`.

@@ -22,10 +22,10 @@ public enum SettlementReason
     /// <summary>"Móm": four stakes, wherever the seat comes.</summary>
     NoMeld = 4,
 
-    /// <summary>A seat declared ("ù", "ù khan"): every other seat pays it <see cref="Round.WinStakes"/>.</summary>
+    /// <summary>A seat declared ("ù", "ù khan"): every other seat pays it the price of the win (<see cref="PhomRuleSet.WinPriceInStakes"/>).</summary>
     LostToWin = 5,
 
-    /// <summary>"Đền làng": the seat pays the whole table's share of the win, <see cref="Round.WinStakes"/> for each other seat.</summary>
+    /// <summary>"Đền làng": the seat pays the whole table's share of the win, its price for each other seat.</summary>
     CoversTable = 6,
 
     /// <summary>Cards of the seat were eaten: one line for all of them, their prices added up.</summary>
@@ -48,10 +48,11 @@ public readonly record struct SettlementLine(SettlementReason Reason, int Count,
 /// What a finished round does to ONE seat, by its parts. A net may be of either sign whoever the seat is: a seat that ate
 /// may end above zero while it lost, the winner whose cards were eaten may end below it.
 /// <para>
-/// THE GUARD AT THE HOLD is here: a seat that owes more than <see cref="Settlement.MaximumOwedInStakes"/> cannot be built,
-/// as a round that does not balance cannot (<see cref="RoundSettlement"/>). What the server held at the deal would not
-/// cover it, so it stops here, before any money moves. It cannot fire while that maximum is the maximum (the argument at
-/// <see cref="Settlement.MaximumOwedInStakes"/>); it is there for the day a rule changes and the argument was not made again.
+/// THE GUARD AT THE HOLD is here: a seat that owes more than <see cref="PhomRuleSet.MaximumOwedInStakes"/> of the round's rules
+/// cannot be built, as a round that does not balance cannot (<see cref="RoundSettlement"/>). What the server held at the deal
+/// would not cover it, so it stops here, before any money moves. It cannot fire while that maximum is the maximum (the argument
+/// at <see cref="PhomRuleSet.MostOwedPerOtherSeat"/> of each version); it is there for the day a rule changes and the argument
+/// was not made again.
 /// </para>
 /// </summary>
 public sealed record SeatSettlement
@@ -59,18 +60,20 @@ public sealed record SeatSettlement
     /// <param name="owes">What the seat pays other seats: its end-of-round line, then its eat line.</param>
     /// <param name="receives">What other seats pay it: for the winner what it collects, then its eat line.</param>
     /// <param name="rakePaid">The house's part of what the seat collects: the round's rake for the winner, 0 for any other seat.</param>
+    /// <param name="rules">The rules the round was played under: they say the most a seat may owe.</param>
     /// <param name="players">The seats of the round: the most a seat may owe depends on how many it may cover for.</param>
-    public SeatSettlement(int seat, ImmutableArray<SettlementLine> owes, ImmutableArray<SettlementLine> receives, long rakePaid, int players)
+    public SeatSettlement(int seat, ImmutableArray<SettlementLine> owes, ImmutableArray<SettlementLine> receives, long rakePaid, PhomRuleSet rules, int players)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(rakePaid);
+        ArgumentNullException.ThrowIfNull(rules);
         Seat = seat;
         Owes = owes;
         Receives = receives;
         RakePaid = rakePaid;
-        if (OwedInStakes > Settlement.MaximumOwedInStakes(players))
+        if (OwedInStakes > rules.MaximumOwedInStakes(players))
         {
             throw new InvalidOperationException(
-                $"Seat {seat} owes {OwedInStakes} stakes: above the maximum loss of {Settlement.MaximumOwedInStakes(players)} stakes of a round of {players} seats.");
+                $"Seat {seat} owes {OwedInStakes} stakes: above the maximum loss of {rules.MaximumOwedInStakes(players)} stakes of a round of {players} seats.");
         }
 
         Net = checked(AmountOf(receives) - AmountOf(owes) - rakePaid);
@@ -156,13 +159,13 @@ public sealed record RoundSettlement
 /// no rule sheet:
 /// <list type="bullet">
 /// <item>a round played out: "Nhì" pays the winner 1, "Ba" 2, "Bét" 3, and a seat that never laid ("móm") 4;</item>
-/// <item>a win ("ù", "ù tròn", "ù khan"): every other seat pays the winner <see cref="Round.WinStakes"/> — unless the
-///   winner ate three cards of one seat: that seat alone pays the whole table's share ("đền làng");</item>
-/// <item>eat money, seat to seat, whoever wins: a card eaten costs its owner <see cref="Round.EatStakes"/>, the card eaten
-///   in the eater's laying turn ("cây chốt") <see cref="Round.FinalEatStakes"/>.</item>
+/// <item>a win ("ù", "ù tròn", "ù khan"): every other seat pays the winner the price of the win — unless a seat covers the
+///   table: that seat alone pays the whole table's share ("đền làng");</item>
+/// <item>eat money, seat to seat, whoever wins: each card eaten costs its owner its price.</item>
 /// </list>
+/// The prices and the seat that covers are the round's rules' (<see cref="RoundOutcome.Rules"/>, <see cref="PhomRuleSet"/>).
 /// The rake is taken once, from what the winner collects at the end, rounded down — no rake on eat money, as none on
-/// Tiến Lên's chop money. No bill is capped: the server holds <see cref="MaximumLoss"/> at the deal.
+/// Tiến Lên's chop money. No bill is capped: the server holds <see cref="PhomRuleSet.MaximumLoss"/> at the deal.
 /// </summary>
 public static class Settlement
 {
@@ -172,43 +175,13 @@ public static class Settlement
     /// <summary>Ratios are integers in basis points (CLAUDE.md rule 8).</summary>
     public const int WholeInBasisPoints = 10_000;
 
-    /// <summary>
-    /// The most one seat's cards cost it to ONE eater: a seat eats three cards in a round at the most — each in a meld of
-    /// its own, three melds of three in its ten cards, and none once it has laid — and one of them at the most is the
-    /// final card, eaten in the laying turn in which the eater then lays.
-    /// </summary>
-    public const int MostEatenStakesPerEater = (2 * Round.EatStakes) + Round.FinalEatStakes;
-
-    /// <summary>
-    /// The most a seat can OWE in a round of <paramref name="players"/> seats, in stakes: every other seat eats three of its
-    /// cards, one of them the final card, and it then covers the table for a win, <c>5 × (players − 1)</c> — more than the
-    /// four of a seat that never laid. The bound is an argument, not a search: a seat eats at most three cards (one per
-    /// meld), never after it laid, and at most one of them final; the winner ate at most three, so one seat at most covers.
-    /// MaximumLossTests reaches it exactly at two seats; no random round of RoundPropertyTests goes beyond it.
-    /// </summary>
-    public static int MaximumOwedInStakes(int players)
-    {
-        RequirePlayers(players);
-        return (players - 1) * (MostEatenStakesPerEater + Round.WinStakes);
-    }
-
-    /// <summary>
-    /// The most a player can lose in one round at this stake — what the server holds at the deal so that everything a seat
-    /// owes is paid. What a seat RECEIVES (eat money) is not counted against it: the hold covers the worst case.
-    /// </summary>
-    public static long MaximumLoss(long stake, int players)
-    {
-        RequireStake(stake, players);
-        return MaximumOwedInStakes(players) * stake;
-    }
-
     /// <param name="stake">The table's stake.</param>
     /// <param name="rakeBasisPoints">The house's part of what the winner collects, in basis points.</param>
     public static RoundSettlement Settle(RoundOutcome outcome, long stake, int rakeBasisPoints)
     {
         ArgumentNullException.ThrowIfNull(outcome);
         var players = outcome.Seats.Length;
-        RequireStake(stake, players);
+        RequireStake(outcome.Rules, stake, players);
         if (rakeBasisPoints is < 0 or > WholeInBasisPoints)
         {
             throw new ArgumentOutOfRangeException(nameof(rakeBasisPoints), rakeBasisPoints, "The rake is 0 to 10,000 basis points.");
@@ -241,7 +214,7 @@ public static class Settlement
             var receives = WithEatLine(collects, SettlementReason.EatReceived, outcome.Eats.Where(e => e.EaterSeat == seat), stake);
 
             // Building the seat is where the hold is guarded (SeatSettlement).
-            seats.Add(new SeatSettlement(seat, owes, receives, isWinner ? rake : 0, players));
+            seats.Add(new SeatSettlement(seat, owes, receives, isWinner ? rake : 0, outcome.Rules, players));
         }
 
         return new RoundSettlement(outcome.WinnerSeat, stake, rakeBasisPoints, seats.MoveToImmutable(), outcome.Eats, collected, rake);
@@ -271,10 +244,12 @@ public static class Settlement
         }
 
         var others = outcome.Seats.Length - 1;
+        var full = outcome.SeatOf(outcome.WinnerSeat).Place is ResultPlace.FullWin or ResultPlace.CoveredFullWin;
+        var price = outcome.Rules.WinPriceInStakes(outcome.Ending, full);
         return outcome.CoveringSeat switch
         {
-            null => [Line(SettlementReason.LostToWin, 1, Round.WinStakes, stake)],
-            var covering when covering == seat.Seat => [Line(SettlementReason.CoversTable, others, others * Round.WinStakes, stake)],
+            null => [Line(SettlementReason.LostToWin, 1, price, stake)],
+            var covering when covering == seat.Seat => [Line(SettlementReason.CoversTable, others, others * price, stake)],
             _ => [],
         };
     }
@@ -309,17 +284,21 @@ public static class Settlement
             throw new InvalidOperationException($"Seat {covering} cannot cover the table for this round.");
         }
 
+        // Each eat at the price the rules set for it: by what its eater ate before it in the round, and whether it is final.
+        var eatenBefore = new Dictionary<int, int>();
         foreach (var eat in outcome.Eats)
         {
             if (eat.EaterSeat == eat.VictimSeat || !seats.Contains(eat.EaterSeat) || !seats.Contains(eat.VictimSeat)
-                || eat.PriceInStakes != (eat.IsFinal ? Round.FinalEatStakes : Round.EatStakes))
+                || eat.PriceInStakes != outcome.Rules.EatPriceInStakes(eatenBefore.GetValueOrDefault(eat.EaterSeat), eat.IsFinal))
             {
                 throw new InvalidOperationException($"An eat that is not one of this round: {eat}.");
             }
+
+            eatenBefore[eat.EaterSeat] = eatenBefore.GetValueOrDefault(eat.EaterSeat) + 1;
         }
     }
 
-    private static void RequirePlayers(int players)
+    internal static void RequirePlayers(int players)
     {
         if (players is < Deal.MinimumPlayers or > Deal.MaximumPlayers)
         {
@@ -327,13 +306,14 @@ public static class Settlement
         }
     }
 
-    private static void RequireStake(long stake, int players)
+    internal static void RequireStake(PhomRuleSet rules, long stake, int players)
     {
-        RequirePlayers(players);
-        if (stake < 1 || stake > MoneyLimits.MaxAbsoluteAmount / (MaximumOwedInStakes(players) * (players - 1)))
+        var owed = rules.MaximumOwedInStakes(players);
+        if (stake < 1 || stake > MoneyLimits.MaxAbsoluteAmount / (owed * (players - 1)))
         {
             throw new ArgumentOutOfRangeException(
-                nameof(stake), stake, $"The stake is at least 1 and small enough for {players - 1} bills of {MaximumOwedInStakes(players)} stakes to stay JavaScript-safe.");
+                nameof(stake), stake, $"The stake is at least 1 and small enough for {players - 1} bills of {owed} stakes to stay JavaScript-safe.");
         }
     }
+
 }

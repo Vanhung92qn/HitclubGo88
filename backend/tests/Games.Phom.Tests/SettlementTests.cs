@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Games.Phom.FlatEats;
 using static Games.Phom.Tests.TestCards;
 
 namespace Games.Phom.Tests;
@@ -80,10 +81,11 @@ public sealed class SettlementTests
     private static RoundOutcome Played(int winner, params (int Seat, ResultPlace Place)[] places) => PlayedWithEats(winner, [], places);
 
     private static RoundOutcome PlayedWithEats(int winner, ImmutableArray<Eat> eats, params (int Seat, ResultPlace Place)[] places) =>
-        new(RoundEnding.Played, winner, winner, coveringSeat: null, [], C("Kh"), [.. places.Select(p => new SeatResult(p.Seat, CardSet.Empty, 0, p.Place, true))], eats, []);
+        new(RoundEnding.Played, winner, winner, coveringSeat: null, [], C("Kh"), [.. places.Select(p => new SeatResult(p.Seat, CardSet.Empty, 0, p.Place, true))], eats, [], FlatEatsRules.Rules);
 
     private static RoundOutcome Won(int winner, int? covering) =>
         new(
             RoundEnding.Win, winner, winner, covering, [], lastDiscard: null,
-            [.. Enumerable.Range(0, 4).Select(seat => new SeatResult(seat, CardSet.Empty, 0, seat == winner ? ResultPlace.Win : ResultPlace.None, false))], [], []);
+            [.. Enumerable.Range(0, 4).Select(seat => new SeatResult(seat, CardSet.Empty, 0, seat == winner ? ResultPlace.Win : ResultPlace.None, false))], [], [], FlatEatsRules.Rules);
+
 }

@@ -179,7 +179,7 @@ public sealed partial class CardBotTableTests
         var director = world.Director(botsPerTable: 3, 3);
         await world.RunAsync(director, person: null, () => world.Seated(tableId).Count(Bots.Contains) == 3 && ReadyFrom(person.Watch).Where(Bots.Contains).Distinct().Count() == 3, "three bots ready");
 
-        var client = new PhomBotPlayer(Person, new PhomRules.NoviceBrain(), new PhomRules.CryptoShuffleSource());
+        var client = new PhomBotPlayer(Person, PhomRules.FlatEats.FlatEatsRules.Rules, new PhomRules.NoviceBrain(), new PhomRules.CryptoShuffleSource());
         await world.RunAsync(director, (person, client), () => Commands(person.Watch).Contains(PhomWire.Finish), "the round's result");
 
         Assert.Equal(0, game.Blind);
@@ -437,7 +437,7 @@ public sealed partial class CardBotTableTests
         public TimeSpan DealAnimation => TimeSpan.FromMilliseconds(2_500);
 
         public ICardBotPlayer NewPlayer(long playerId, CardBotSkill skill, long buyIn) =>
-            new PhomBotPlayer(playerId, new CountingBrain(this), new PhomRules.CryptoShuffleSource(), new PhomRules.SuperExpertBrain(deals: 2));
+            new PhomBotPlayer(playerId, PhomRules.FlatEats.FlatEatsRules.Rules, new CountingBrain(this), new PhomRules.CryptoShuffleSource(), new PhomRules.SuperExpertBrain(PhomRules.FlatEats.FlatEatsRules.Rules, deals: 2));
 
         private sealed class CountingBrain(SeeingPhomBots game) : PhomRules.ISeatBrain
         {

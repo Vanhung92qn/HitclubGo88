@@ -1,3 +1,4 @@
+using Games.Phom.FlatEats;
 using static Games.Phom.Tests.TestCards;
 
 namespace Games.Phom.Tests;
@@ -18,7 +19,7 @@ public sealed class RoundTests
     [Fact]
     public void The_first_seat_holds_ten_cards_and_starts_by_throwing()
     {
-        var start = Round.Start(TwoSeats);
+        var start = Round.Start(TwoSeats, FlatEatsRules.Rules);
         var state = start.State;
         var started = Assert.IsType<RoundStarted>(Assert.Single(start.Events));
         Assert.Equal(0, started.FirstSeat);
@@ -45,7 +46,7 @@ public sealed class RoundTests
     [Fact]
     public void A_round_played_out_eats_lays_and_gives_the_seat_eaten_its_turns_back()
     {
-        var state = Round.Start(TwoSeats).State.Do(0, Move.Discard(C("Kd")));
+        var state = Round.Start(TwoSeats, FlatEatsRules.Rules).State.Do(0, Move.Discard(C("Kd")));
 
         // Seat 1 eats K♦ into K♠ K♣ K♦: one stake, and the card is locked in its hand with the two that meld it.
         state.Refuses(1, Move.Discard(C("Ks")), MoveRefusal.MustTakeFirst);
@@ -124,7 +125,7 @@ public sealed class RoundTests
             0,
             new Dictionary<int, string> { [0] = "As 2s 3s 4c 4d 4h 7h 8h 10d Qs", [1] = "Ac 3c 5c 7c 9c Jc Kc 2d 6d" },
             "Kh 8d 10s Qh 9s Js 5h");
-        var state = Round.Start(deal).State;
+        var state = Round.Start(deal, FlatEatsRules.Rules).State;
         foreach (var (seat, card) in new[] { (0, "Qs"), (1, "Kh"), (0, "8d"), (1, "10s"), (0, "Qh"), (1, "9s") })
         {
             state = state.Step == TurnStep.Act ? state.Do(seat, Move.Discard(C(card))) : state.Do(seat, Move.Draw).Do(seat, Move.Discard(C(card)));
@@ -147,7 +148,7 @@ public sealed class RoundTests
     public void A_winning_hand_is_declared_and_a_hand_all_in_melds_is_a_full_win()
     {
         var win = DealOf(0, new Dictionary<int, string> { [0] = "As 2s 3s 4c 4d 4h 7h 8h 9h Kd", [1] = "Ks Kc 5h 6d 10s Js 2h 9c 5d" });
-        var start = Round.Start(win);
+        var start = Round.Start(win, FlatEatsRules.Rules);
         Assert.Equal([0], Assert.IsType<RoundStarted>(Assert.Single(start.Events)).MayDeclare);
         Assert.Equal(9, Round.ViewOf(start.State, 0).ToLay.Count);
         var declared = Round.Apply(start.State, 0, Move.Declare);
@@ -157,7 +158,7 @@ public sealed class RoundTests
         Assert.Equal(-5L, Settlement.Settle(outcome, 1, 0).Seats[1].Net);
 
         var full = DealOf(0, new Dictionary<int, string> { [0] = "As 2s 3s 4c 4d 4h 7h 8h 9h 10h", [1] = "Ks Kc 5h 6d 10s Js 2h 9c 5d" });
-        var fullWin = Round.Start(full).State.Do(0, Move.Declare).Outcome!;
+        var fullWin = Round.Start(full, FlatEatsRules.Rules).State.Do(0, Move.Declare).Outcome!;
         Assert.Equal(ResultPlace.FullWin, fullWin.SeatOf(0).Place);
         Assert.Equal(10, fullWin.WinningMelds.Sum(m => m.Cards.Count));
     }
@@ -167,7 +168,7 @@ public sealed class RoundTests
     {
         // Eight cards in melds, K♦ and Q♣ over: one card too many.
         var deal = DealOf(0, new Dictionary<int, string> { [0] = "As 2s 3s 4s 7s 7c 7d 7h Kd Qc", [1] = "Ks Kc 5h 6d 10s Js 2h 9c 5d" });
-        var start = Round.Start(deal);
+        var start = Round.Start(deal, FlatEatsRules.Rules);
         Assert.Empty(Assert.IsType<RoundStarted>(Assert.Single(start.Events)).MayDeclare);
         Assert.True(Round.ViewOf(start.State, 0).ToLay.IsEmpty);
         start.State.Refuses(0, Move.Declare, MoveRefusal.CannotDeclare);
@@ -177,7 +178,7 @@ public sealed class RoundTests
     public void A_dry_hand_wins_out_of_turn_until_the_seat_moves()
     {
         var deal = DealOf(0, new Dictionary<int, string> { [0] = "2h 3h 4h 7h 8c 9c Jc Qh Kd 5c", [1] = "As 4s 7s 10s Kc 3c 6d 9d Qd" });
-        var start = Round.Start(deal);
+        var start = Round.Start(deal, FlatEatsRules.Rules);
         Assert.Equal([1], Assert.IsType<RoundStarted>(Assert.Single(start.Events)).MayDeclare);
         Assert.True(Round.ViewOf(start.State, 1).MayDeclareDry);
 
@@ -200,7 +201,7 @@ public sealed class RoundTests
             1,
             new Dictionary<int, string> { [0] = "As 2s 3s 5h Kc Qd Jc 9s 7d", [1] = "2h 3h 4h Ks Qc Jd 10c 8s 6d 9c" },
             "Kd Qs Jh 10d 8c 7c 5d");
-        var state = Round.Start(deal).State;
+        var state = Round.Start(deal, FlatEatsRules.Rules).State;
         foreach (var (seat, card) in new[] { (1, "Ks"), (0, "Kc"), (1, "Qc"), (0, "Qd"), (1, "Jd"), (0, "Jc") })
         {
             state = state.Step == TurnStep.Act ? state.Do(seat, Move.Discard(C(card))) : state.Do(seat, Move.Draw).Do(seat, Move.Discard(C(card)));

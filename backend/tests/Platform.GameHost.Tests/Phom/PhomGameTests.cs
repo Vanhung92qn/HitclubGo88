@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.Json.Nodes;
+using Games.Phom.FlatEats;
 using Games.Phom;
 using Platform.GameHost.Games.Phom;
 using Platform.GameHost.Realtime;
@@ -38,7 +39,7 @@ public sealed class PhomGameTests
         ]);
 
     private static RoundStep.Moved Begun() =>
-        Assert.IsType<RoundStep.Moved>(PhomRound.Dealt(new DealRequest(TwoPlayers, 1_000, Memory: null), TwoSeats, 200).Begin());
+        Assert.IsType<RoundStep.Moved>(PhomRound.Dealt(new DealRequest(TwoPlayers, 1_000, Memory: null), TwoSeats, 200, FlatEatsRules.Rules).Begin());
 
     private static RoundStep.Moved Moved(RoundStep.Moved from, int seat, long command, string body = "{}") =>
         Assert.IsType<RoundStep.Moved>(from.Next.Handle(seat, command, Body(command, body)));
@@ -274,7 +275,7 @@ public sealed class PhomGameTests
     public void A_declared_win_ends_the_round_on_its_melds()
     {
         var deal = PhomCards.DealOf(0, [(0, "As 2s 3s 4c 4d 4h 7h 8h 9h Kd"), (1, "Ks Kc 5h 6d 10s Js 2h 9c 5d")]);
-        var begun = Assert.IsType<RoundStep.Moved>(PhomRound.Dealt(new DealRequest(TwoPlayers, 1_000, null), deal, 200).Begin());
+        var begun = Assert.IsType<RoundStep.Moved>(PhomRound.Dealt(new DealRequest(TwoPlayers, 1_000, null), deal, 200, FlatEatsRules.Rules).Begin());
         Assert.Contains("\"cfl\":true", Told(begun)[0], StringComparison.Ordinal);
         var won = Moved(begun, 0, PhomWire.Declare);
         var end = won.Finished!;

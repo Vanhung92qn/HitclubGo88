@@ -235,16 +235,18 @@ public sealed class RoundTranscript
     }
 
     /// <summary>
-    /// Plays the transcript again under the rules: the deal, then every move by the seat that made it. Gives the round as it
-    /// stands after the last move — over, for the transcript of a round that was settled.
+    /// Plays the transcript again under <paramref name="rules"/> — the rules of the round it records: the deal, then every
+    /// move by the seat that made it. Gives the round as it stands after the last move — over, for the transcript of a round
+    /// that was settled. The transcript does not name its rules: the game the round was played at does.
     /// </summary>
     /// <exception cref="InvalidOperationException">
     /// The transcript is not a round under the rules: a move the rules refuse (the message names its place, its seat and
     /// the refusal), or a move marked as the machine's that is not the move the machine makes.
     /// </exception>
-    public RoundState Replay()
+    public RoundState Replay(PhomRuleSet rules)
     {
-        var state = Round.Start(Deal).State;
+        var state = Round.Start(Deal, rules).State;
+
         for (var i = 0; i < Moves.Length; i++)
         {
             var (seat, move, byMachine) = Moves[i];

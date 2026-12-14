@@ -48,16 +48,19 @@ public sealed class SuperExpertBrain
 
     private static readonly BaselineBrain Baseline = new();
 
+    private readonly PhomRuleSet _rules;
     private readonly int _deals;
     private readonly int _moves;
     private readonly double _margin;
 
-    public SuperExpertBrain(int deals = DefaultDeals, int moves = DefaultMoves, double margin = DefaultMargin)
+    /// <param name="rules">The rules of the seat's game: the rounds it plays out are played and paid under them.</param>
+    public SuperExpertBrain(PhomRuleSet rules, int deals = DefaultDeals, int moves = DefaultMoves, double margin = DefaultMargin)
     {
+        ArgumentNullException.ThrowIfNull(rules);
         ArgumentOutOfRangeException.ThrowIfLessThan(deals, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(moves, 2);
         ArgumentOutOfRangeException.ThrowIfNegative(margin);
-        (_deals, _moves, _margin) = (deals, moves, margin);
+        (_rules, _deals, _moves, _margin) = (rules, deals, moves, margin);
     }
 
     /// <summary>The move of the seat <paramref name="memory"/> belongs to, seeing the other seats' cards: <paramref name="others"/>[i] is the seat i + 1 of <see cref="SeatMemory.Table"/>.</summary>
@@ -74,7 +77,7 @@ public sealed class SuperExpertBrain
         // No person left to play for or against: the baseline's own move, cheaply.
         var people = others.Any(other => other.IsPerson);
         var giving = intent == RoundIntent.Give && people;
-        var first = Rebuild(memory, table, others, pool, random);
+        var first = Rebuild(_rules, memory, table, others, pool, random);
         var natural = giving ? Taken(first, 0, GivingMove(memory, baseline), baseline) : baseline;
         if (natural.Kind is not (MoveKind.Draw or MoveKind.Eat or MoveKind.Discard))
         {
@@ -90,7 +93,7 @@ public sealed class SuperExpertBrain
         var worth = new long[moves.Count];
         for (var deal = 0; deal < _deals; deal++)
         {
-            var state = deal == 0 ? first : Rebuild(memory, table, others, pool, random);
+            var state = deal == 0 ? first : Rebuild(_rules, memory, table, others, pool, random);
             for (var at = 0; at < moves.Count; at++)
             {
                 worth[at] += PlayOut(state, moves[at], others, giving, random);
@@ -214,7 +217,7 @@ public sealed class SuperExpertBrain
     }
 
     /// <summary>The round as it is now, every hand as it is, one order of the stock drawn; the seats numbered from this one.</summary>
-    private static RoundState Rebuild(SeatMemory memory, SeenTable table, ImmutableArray<SeenHand> others, CardSet pool, IShuffleSource random)
+    private static RoundState Rebuild(PhomRuleSet rules, SeatMemory memory, SeenTable table, ImmutableArray<SeenHand> others, CardSet pool, IShuffleSource random)
     {
         var cards = pool.ToArray();
         for (var i = 0; i < table.Stock; i++)
@@ -232,7 +235,8 @@ public sealed class SuperExpertBrain
         }
 
         return new RoundState(
-            seats.MoveToImmutable(), 0, memory.Step, memory.IsLayingTurn, table.LastMove, [.. cards.AsSpan(0, table.Stock)], table.Melds,
+            rules, seats.MoveToImmutable(), 0, memory.Step,
+ memory.IsLayingTurn, table.LastMove, [.. cards.AsSpan(0, table.Stock)], table.Melds,
             table.LastDiscard, table.Eats, outcome: null, table.Drawn);
     }
 

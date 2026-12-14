@@ -321,7 +321,7 @@ public sealed partial class CardBotTableTests
         await world.RunAsync(director, person: null, () => world.Seated(person.Binding.TableId).Count(Bots.Contains) == 3 && ReadyFrom(person.Watch).Where(Bots.Contains).Distinct().Count() == 3, "three bots seated and ready");
 
         // Every turn has its own clock: a bot does not hurry through one because the one before ran long.
-        var client = new PhomBotPlayer(Person, new PhomRules.NoviceBrain(), new PhomRules.CryptoShuffleSource());
+        var client = new PhomBotPlayer(Person, PhomRules.FlatEats.FlatEatsRules.Rules, new PhomRules.NoviceBrain(), new PhomRules.CryptoShuffleSource());
         var throws = 0;
         var lastThrow = default(DateTimeOffset);
         var gaps = new List<TimeSpan>();
@@ -408,7 +408,7 @@ public sealed partial class CardBotTableTests
 
         public TimeSpan DealAnimation => TimeSpan.FromMilliseconds(2_500);
 
-        public ICardBotPlayer NewPlayer(long playerId, CardBotSkill skill, long buyIn) => new PhomBotPlayer(playerId, new PhomRules.NoviceBrain(), new PhomRules.CryptoShuffleSource());
+        public ICardBotPlayer NewPlayer(long playerId, CardBotSkill skill, long buyIn) => new PhomBotPlayer(playerId, PhomRules.FlatEats.FlatEatsRules.Rules, new PhomRules.NoviceBrain(), new PhomRules.CryptoShuffleSource());
     }
 
     /// <summary>
@@ -798,7 +798,7 @@ public sealed partial class CardBotTableTests
         await world.RunAsync(director, person: null, () => world.Seated(tableId).Count(Bots.Contains) == 3 && ReadyFrom(person.Watch).Where(Bots.Contains).Distinct().Count() == 3, "three bots seated and ready");
 
         // The person — the owner — starts, and the round is played to its end: every bot draws or eats and throws its cards.
-        var client = new PhomBotPlayer(Person, new PhomRules.NoviceBrain(), new PhomRules.CryptoShuffleSource());
+        var client = new PhomBotPlayer(Person, PhomRules.FlatEats.FlatEatsRules.Rules, new PhomRules.NoviceBrain(), new PhomRules.CryptoShuffleSource());
         await world.RunAsync(director, (person, client), () => Commands(person.Watch).Contains(PhomWire.Finish), "the round's result");
 
         Assert.Empty(world.Log.Errors);

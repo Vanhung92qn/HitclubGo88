@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Games.Phom.FlatEats;
 using static Games.Phom.Tests.TestCards;
 
 namespace Games.Phom.Tests;
@@ -77,7 +78,7 @@ public sealed class BotBrainTests(ITestOutputHelper output)
         for (var round = 0; round < 60; round++)
         {
             var seats = Enumerable.Range(0, 2 + (round % 3)).ToArray();
-            var state = Round.Start(Deal.Shuffle(seats, round % seats.Length, random)).State;
+            var state = Round.Start(Deal.Shuffle(seats, round % seats.Length, random), FlatEatsRules.Rules).State;
             while (!state.IsFinished)
             {
                 var seat = state.TurnSeat!.Value;
@@ -101,7 +102,7 @@ public sealed class BotBrainTests(ITestOutputHelper output)
     {
         var memory = Memory("As 2s 3s 9c 10d Kh", discards: 1);
         Assert.Null(memory.Table);
-        Assert.Equal(Decide(memory), new ExpertBrain().Decide(memory, NoRandom));
+        Assert.Equal(Decide(memory), new ExpertBrain(FlatEatsRules.Rules).Decide(memory, NoRandom));
     }
 
     /// <summary>
@@ -114,7 +115,7 @@ public sealed class BotBrainTests(ITestOutputHelper output)
     [InlineData(4, 600)]
     public void The_expert_beats_the_baseline_beyond_chance_through_the_real_rules_and_settlement(int seats, int rounds)
     {
-        var timed = new TimedBrain(new ExpertBrain());
+        var timed = new TimedBrain(new ExpertBrain(FlatEatsRules.Rules));
         List<(string, ISeatBrain)> contestants = [("expert", timed)];
         for (var i = 1; i < seats; i++)
         {
@@ -193,7 +194,7 @@ internal static class BrainArena
                 deal = Deal.Shuffle(seats, duplicate ? round / count % count : round % count, random);
             }
 
-            var state = Round.Start(deal!).State;
+            var state = Round.Start(deal!, FlatEatsRules.Rules).State;
             for (var moves = 0; !state.IsFinished; moves++)
             {
                 Assert.True(moves < MostMovesInARound, "A round that does not end.");

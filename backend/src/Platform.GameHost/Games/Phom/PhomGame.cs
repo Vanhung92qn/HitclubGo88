@@ -3,7 +3,9 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Games.Phom;
+using Games.Phom.FlatEats;
 using Platform.GameHost.Tables;
+
 using Platform.Protocol.Phom;
 using Platform.Protocol.Tables;
 using PhomRules = Games.Phom;
@@ -44,6 +46,9 @@ internal sealed class PhomGame : ITableGame, ISteerableDeal
     private static readonly long[] Stakes =
         [100, 500, 1_000, 2_000, 5_000, 10_000, 20_000, 50_000, 100_000, 200_000, 500_000, 1_000_000, 2_000_000, 5_000_000, 10_000_000];
 
+    // Sunwin's rules: the one version its tables play. Settled by the rules the round carries (RoundOutcome.Rules).
+    private readonly PhomRuleSet _rules = FlatEatsRules.Rules;
+
     public int GameId => PhomWire.GameId;
 
     /// <summary>
@@ -65,12 +70,12 @@ internal sealed class PhomGame : ITableGame, ISteerableDeal
         FrozenSet.Create(PhomWire.Draw, PhomWire.Eat, PhomWire.Lay, PhomWire.Send, PhomWire.Discard, PhomWire.Declare);
 
     /// <summary>
-    /// Eleven stakes for every other seat dealt in (<c>Settlement.MaximumLoss</c>): three of the seat's cards eaten by each
-    /// other seat (1 + 1 + 4), then the seat covers the table for a win (5 each). Reached exactly at two seats
-    /// (Games.Phom.Tests.MaximumLossTests). For two to four seats and a stake no amount on the wire is too small for:
+    /// Eleven stakes for every other seat dealt in (<see cref="PhomRuleSet.MaximumLoss"/> of <see cref="FlatEatsRules"/>): three of
+    /// the seat's cards eaten by each other seat (1 + 1 + 4), then the seat covers the table for a win (5 each). Reached exactly at
+    /// two seats (Games.Phom.Tests.MaximumLossTests). For two to four seats and a stake no amount on the wire is too small for:
     /// anything else THROWS rather than name a hold nothing was proven for.
     /// </summary>
-    public long HoldFor(long stake, int dealt) => Settlement.MaximumLoss(stake, dealt);
+    public long HoldFor(long stake, int dealt) => _rules.MaximumLoss(stake, dealt);
 
     /// <summary>Who won the table's last round, when that player is dealt in again: the seat that plays first. Pure.</summary>
     public string ParametersOf(DealRequest request)
@@ -97,7 +102,7 @@ internal sealed class PhomGame : ITableGame, ISteerableDeal
         return PhomRules.Deal.Shuffle([.. request.Seats.Select(dealt => dealt.Seat)], FirstSeat(request), new Shuffle(random));
     }
 
-    public ITableRound Round(DealRequest request, object drawn) => PhomRound.Dealt(request, (PhomRules.Deal)drawn, Rules.RakeBasisPoints);
+    public ITableRound Round(DealRequest request, object drawn) => PhomRound.Dealt(request, (PhomRules.Deal)drawn, Rules.RakeBasisPoints, _rules);
 
     /// <summary>
     /// The fewer points left over once the dealt cards are laid as well as they can be, the stronger (the rules' own

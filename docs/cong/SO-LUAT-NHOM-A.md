@@ -396,7 +396,7 @@ Ghi để lead cổng chia việc. Làn này không đụng GameHost, Api, sổ 
     `:864`, `:967`), và 2 s sau khi chia nếu có `cfl` (`:541-545`). Luật Sunwin đã nhận 858 đúng các lúc đó
     ([`../HOP-DONG-PHOM.md`](../HOP-DONG-PHOM.md) §8.4). `sMs` phải là các lá trong phỏm của cách ù mỗi khi ù được, và không bao giờ
     đủ 9 lá khi không ù được; nếu không, client tự báo ù sai rồi nhận lỗi. Bản Sunwin lấy `sMs` từ cùng hàm kiểm ù
-    (`Games.Phom/Round.cs:607-611`) [SUY].
+    (`Games.Phom/Round.cs:606-610`) [SUY].
   - **`cmc`** (chuyển bài): client dời lá `cmc` từ chiếu nào có nó sang chiếu của ghế bị ăn (`:915`, `:952-966`). Không gửi, như
     Sunwin, trừ khi chủ chọn khác ở A15.
   - Nếu chủ chọn có Ù gửi: client không có kiểu kết quả riêng (`EPhomRank`) và không tự báo ù sau khi gửi. Server tự kết ván và gửi
@@ -1784,14 +1784,14 @@ Hai ảnh Go88 ghi ngược nhau ở hai dòng:
 | Nọc | Client đếm nọc `4 × số ghế − 1` (`PhomController.ts:583`) | `Deal.StockSize` (§8.1) | KHỚP |
 | Lượt | Ảnh 1: ăn lá người trước vừa đánh hoặc bốc một lá từ nọc; gửi bài vào phỏm của người đã hạ | §8.1 | KHỚP |
 | Đồng hồ lượt | 20 s (`startCountDown(20)`, `:585`, `:1082`); nối lại theo `rmT` / `tft` (`:277`) | 20 s (HOP-DONG-PHOM §10). Ảnh Sunwin ghi 30 s, client Sunwin vẽ 20 s | KHỚP. Ảnh Go88 không ghi ⇒ lead chốt 14/12: 20 s như client |
-| Hạng, Móm | Ảnh 1: về nhì 1, ba 2, bét 3; móm 4. Ảnh 2 thêm "Cháy: X4" | §8.3: 1 / 2 / 3; móm 4 (`Settlement.cs:265-268`) | KHỚP. "Cháy" (ảnh 2) là móm (ảnh 1), cùng 4: lead chốt 14/12 |
+| Hạng, Móm | Ảnh 1: về nhì 1, ba 2, bét 3; móm 4. Ảnh 2 thêm "Cháy: X4" | §8.3: 1 / 2 / 3; móm 4 (`Settlement.cs:238-241`) | KHỚP. "Cháy" (ảnh 2) là móm (ảnh 1), cùng 4: lead chốt 14/12 |
 | Bằng điểm | Ảnh không nói | Ai hạ trước thì hơn (§8.5). Ảnh Sunwin: "người hạ bài sau sẽ bị xử thua" | KHỚP. Ảnh không ghi ⇒ lead chốt 14/12: ai hạ trước thì hơn |
-| Ăn chốt | 4, cả hai ảnh | 4 (`Round.FinalEatStakes`, `Games.Phom/Round.cs:473`) | KHỚP |
-| **Ăn lá thường** | Ảnh 2: "Ăn bài lần 1: X1", "Ăn bài lần 2: X2". Ảnh Sunwin cũng ghi "ăn 2 lá = 2 lần cược của người bị ăn" | 1 mỗi lá (`Round.EatStakes`, `:470`) | **KHÁC** ⇒ theo ảnh: F1 (§17.1) |
-| Ù thường | 5, cả hai ảnh | 5 (`Round.WinStakes`, `:467`) | KHỚP |
+| Ăn chốt | 4, cả hai ảnh | 4 (`FlatEatsRules.FinalEatStakes`, `Games.Phom/FlatEats/FlatEatsRules.cs:21`) | KHỚP |
+| **Ăn lá thường** | Ảnh 2: "Ăn bài lần 1: X1", "Ăn bài lần 2: X2". Ảnh Sunwin cũng ghi "ăn 2 lá = 2 lần cược của người bị ăn" | 1 mỗi lá (`FlatEatsRules.EatStakes`, `:18`) | **KHÁC** ⇒ theo ảnh: F1 (§17.1) |
+| Ù thường | 5, cả hai ảnh | 5 (`FlatEatsRules.WinStakes`, `:15`) | KHỚP |
 | **Ù tròn, Ù khan** | Ảnh 1: 10 / 5. Ảnh 2: 5 / 10 | 5 / 5 (§8.3) | **KHÁC** theo cả hai ảnh. Hai ảnh mâu thuẫn ⇒ lead chốt 14/12: 10 / 5 theo ảnh 1 (§17.1) |
 | **Ù gửi** | Ảnh 2: "Ù Gửi: X5". Client không có kiểu kết quả riêng cho nó (`GameDefine.ts:195-209`) | Không có: hạ và gửi không được làm trống tay (§8.1, §8.7) | **KHÁC** ⇒ theo ảnh: F2 (§17.1) |
-| **Đền** | Ảnh 2: "Ù đền: Trả toàn bộ tiền cho người Ù". Ảnh 1 ghi điều kiện: "Nếu ván bài kết thúc với ù và ù này xảy ra trong vòng cuối, người cuối cùng ăn bài trong vòng này (nếu có) sẽ đền". Không ảnh nào nói tới ăn 3 lá | Người ù đã ăn 3 lá của cùng một ghế thì ghế đó đền 5 × (n − 1) (`Round.EatsThatCover`, `:476`; `:898-905`) | Cách trả KHỚP; **điều kiện KHÁC** ⇒ theo ảnh 1: F3 (§17.1) |
+| **Đền** | Ảnh 2: "Ù đền: Trả toàn bộ tiền cho người Ù". Ảnh 1 ghi điều kiện: "Nếu ván bài kết thúc với ù và ù này xảy ra trong vòng cuối, người cuối cùng ăn bài trong vòng này (nếu có) sẽ đền". Không ảnh nào nói tới ăn 3 lá | Người ù đã ăn 3 lá của cùng một ghế thì ghế đó đền 5 × (n − 1) (`FlatEatsRules.EatsThatCover`, `:24`; `:67-74`) | Cách trả KHỚP; **điều kiện KHÁC** ⇒ theo ảnh 1: F3 (§17.1) |
 | **Xào khan** | 4, cả hai ảnh; client có kiểu 13 `XAO_KHAN` (`GameDefine.ts:208`) | Chưa chốt nghĩa, không bao giờ gửi (`ResultPlace.Undecided`, `Round.cs:205-209`) | Không ảnh nào định nghĩa ⇒ lead chốt 14/12: không làm (F4, §17.1) |
 | Chuyển bài | Ảnh không nói. Client nhận `cmc` ở khung ăn 853, dời lá đó sang chiếu của ghế bị ăn (`PhomController.ts:915`, `:952-966`) | Không chuyển bài, chủ chọn 2026-10-26 (§8.2). Client Sunwin cũng đọc `cmc` | Ảnh không ghi ⇒ lead chốt 14/12: không chuyển bài, như Sunwin |
 | Báo ù | Client **tự gửi** 858, không có nút để bấm (§7). Nút `btnBaoU` chỉ bị tắt (`:420`, `:1197`) | Ù là quyền của ghế; client Sunwin hiện nút (`Client/assets/phom/_restored_scripts/r000/AlonePhomFullScreenGameView.ts:1589`) | Luật thuần không đổi: ghế đời B luôn dùng quyền đó. Người chơi đời B không giữ ù lại được, vd. để chờ ù tròn |
@@ -1852,7 +1852,8 @@ chốt thì không ai đền. Cách đọc khác ("vòng cuối" bắt đầu kh
 
   Bảng tiền và các lựa chọn luật đi theo ván (`state.Rules`); não bot và bản ghi ván chọn luật theo gid (§12.3).
 - F2 đổi luồng ván: hạ và gửi được làm trống tay, ván kết bằng nước gửi. Phải sửa `Round` của bản mới, không chỉ bảng tiền.
-- Mức giữ phải chứng minh lại. Hiện là 11 × (n − 1) cược (`Settlement.MaximumOwedInStakes`, `Settlement.cs:189-192`): mỗi ghế khác ăn
+- Mức giữ phải chứng minh lại. Hiện là 11 × (n − 1) cược (`FlatEatsRules.MostOwedPerOtherSeat`, `FlatEats/FlatEatsRules.cs:47`)
+: mỗi ghế khác ăn
   của mình tối đa 1 + 1 + 4, rồi mình đền 5 × (n − 1). Theo §17.1, mỗi ghế khác ăn của mình tối đa 1 + 2 + 4 = 7 và người đền trả tới
   10 × (n − 1) (ù tròn). Chứng minh và đo lại trong bản mới, như §10.4 và §11.4.
 - Mức giữ bản mới: 17 × (n − 1) cược. Đây là chặn bằng lập luận, không phải số tìm ra:
@@ -1867,7 +1868,7 @@ chốt thì không ai đền. Cách đọc khác ("vòng cuối" bắt đầu kh
     - Vì vậy người ù lấy của mình tối đa 1 + 2 + 2 = 5. Mình lỗ tối đa 7 × (n − 2) + 5 + 10 × (n − 1), tức 32 ở bàn 3 và 49 ở bàn 4, dưới
       34 và 51.
     - Không đền thì mình lỗ tối đa 7 × (n − 1) + 10, tức 24 và 31.
-  - Nhiều ghế cùng ăn được lá của mình: chỉ ghế đi ngay sau mình ăn lá mình đánh (`Round.cs:701`). Ghế đó đã đi đủ lượt thì ghế kế tiếp
+  - Nhiều ghế cùng ăn được lá của mình: chỉ ghế đi ngay sau mình ăn lá mình đánh (`Round.cs:700`). Ghế đó đã đi đủ lượt thì ghế kế tiếp
     ăn (`NextToPlay`, `:846`); ghế kế tiếp còn lượt khi chính nó bị ăn bài (không chuyển bài). Nên mức giữ phải tính mọi ghế khác, không
     chỉ một.
   - Tính tay bàn 4, một ghế ăn của mình: ăn 7 + đền ù tròn 30 = 37, so với 51.

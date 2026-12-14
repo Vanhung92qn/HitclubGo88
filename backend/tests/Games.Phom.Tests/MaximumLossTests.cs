@@ -1,11 +1,12 @@
 using System.Collections.Immutable;
+using Games.Phom.FlatEats;
 using static Games.Phom.Tests.TestCards;
 
 namespace Games.Phom.Tests;
 
 /// <summary>
-/// The hold at the deal (<see cref="Settlement.MaximumLoss"/>) covers everything a seat can owe. The bound is argued in
-/// <see cref="Settlement.MaximumOwedInStakes"/>; RoundPropertyTests checks it on 10,000 rounds; here it is reached
+/// The hold at the deal (<see cref="PhomRuleSet.MaximumLoss"/>) covers everything a seat can owe. The bound of Sunwin's rules is
+/// argued at <see cref="FlatEatsRules.MostOwedPerOtherSeat"/>; RoundPropertyTests checks it on 10,000 rounds; here it is reached
 /// exactly at two seats, and the guard that stands behind it is seen to fire.
 /// </summary>
 public sealed class MaximumLossTests
@@ -16,10 +17,10 @@ public sealed class MaximumLossTests
     [InlineData(4, 33)]
     public void The_hold_is_eleven_stakes_for_every_other_seat(int players, int stakes)
     {
-        Assert.Equal(stakes, Settlement.MaximumOwedInStakes(players));
-        Assert.Equal(stakes * 2_000L, Settlement.MaximumLoss(2_000, players));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Settlement.MaximumLoss(0, players));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Settlement.MaximumOwedInStakes(players + 3));
+        Assert.Equal(stakes, FlatEatsRules.Rules.MaximumOwedInStakes(players));
+        Assert.Equal(stakes * 2_000L, FlatEatsRules.Rules.MaximumLoss(2_000, players));
+        Assert.Throws<ArgumentOutOfRangeException>(() => FlatEatsRules.Rules.MaximumLoss(0, players));
+        Assert.Throws<ArgumentOutOfRangeException>(() => FlatEatsRules.Rules.MaximumOwedInStakes(players + 3));
     }
 
     [Fact]
@@ -35,7 +36,7 @@ public sealed class MaximumLossTests
                 [1] = "5s 6s 9h 9d Jd Qd Ac 2d 4s",
             },
             "10h 3d 8c 5c");
-        var state = Round.Start(deal).State
+        var state = Round.Start(deal, FlatEatsRules.Rules).State
             .Do(0, Move.Discard(C("7s")))
             .Do(1, Move.Eat).Do(1, Move.Discard(C("2d")))
             .Do(0, Move.Draw).Do(0, Move.Discard(C("9c")))
@@ -51,8 +52,8 @@ public sealed class MaximumLossTests
         Assert.Equal(ResultPlace.CoversTable, outcome.SeatOf(0).Place);
 
         var settlement = Settlement.Settle(outcome, 1, 0);
-        Assert.Equal(Settlement.MaximumOwedInStakes(2), settlement.Seats[0].OwedInStakes);
-        Assert.Equal(-Settlement.MaximumLoss(1, 2), settlement.Seats[0].Net);
+        Assert.Equal(FlatEatsRules.Rules.MaximumOwedInStakes(2), settlement.Seats[0].OwedInStakes);
+        Assert.Equal(-FlatEatsRules.Rules.MaximumLoss(1, 2), settlement.Seats[0].Net);
     }
 
     [Fact]
@@ -67,7 +68,7 @@ public sealed class MaximumLossTests
                 [1] = "5s 6s 9h 9d Jd Qd Ac 2d 4s",
             },
             "10h 3d 8c 5c Kd");
-        var outcome = Round.Start(deal).State
+        var outcome = Round.Start(deal, FlatEatsRules.Rules).State
             .Do(0, Move.Discard(C("7s")))
             .Do(1, Move.Eat).Do(1, Move.Discard(C("2d")))
             .Do(0, Move.Draw).Do(0, Move.Discard(C("9c")))
@@ -86,7 +87,8 @@ public sealed class MaximumLossTests
     {
         // No round gets here; the guard is for the day a rule changes and the proof is not run again.
         ImmutableArray<SettlementLine> owes = [new(SettlementReason.CoversTable, 1, 5, 5), new(SettlementReason.EatPaid, 4, 7, 7)];
-        Assert.Throws<InvalidOperationException>(() => new SeatSettlement(0, owes, [], 0, players: 2));
-        Assert.Equal(1L - 11, new SeatSettlement(0, owes.RemoveAt(1).Add(new(SettlementReason.EatPaid, 3, 6, 6)), [new(SettlementReason.EatReceived, 1, 1, 1)], 0, 2).Net);
+        Assert.Throws<InvalidOperationException>(() => new SeatSettlement(0, owes, [], 0, FlatEatsRules.Rules, players: 2));
+        Assert.Equal(1L - 11, new SeatSettlement(0, owes.RemoveAt(1).Add(new(SettlementReason.EatPaid, 3, 6, 6)), [new(SettlementReason.EatReceived, 1, 1, 1)], 0, FlatEatsRules.Rules, 2).Net);
+
     }
 }
