@@ -33,6 +33,7 @@ khác Go88: [`../hitclub/README.md`](../hitclub/README.md).
 | Mini Poker (199), Kim Cương (202) trên socket mini | [`HOP-DONG-MINI-SLOT.md`](HOP-DONG-MINI-SLOT.md) |
 | Trên Dưới (206) trên socket mini | [`HOP-DONG-TREN-DUOI.md`](HOP-DONG-TREN-DUOI.md) |
 | Plan nối bốn game socket mini (Pha 3 đợt 1) | [`THIET-KE-SOCKET-MINI.md`](THIET-KE-SOCKET-MINI.md) |
+| Bắn Cá đời B (2400, bản `HaiThan`, bundle `ktek_fish_1999`) trên socket gf riêng | [`HOP-DONG-BAN-CA.md`](HOP-DONG-BAN-CA.md) |
 | Bảng gid: `enum GAME` (số) · `enum GAMEID` (chuỗi) | `assets/scripts/T642/MessageCardGameHandler.ts:80-125` · `:126-206` |
 
 Các socket của client: game bài (`WSCardGameHandle`), mini (`WSMiniGamesHandle`), game live (`WSLiveGamesHandle`), techplay
@@ -110,7 +111,7 @@ Cột **Vào được**:
 | 33 | Frozen | — · kts_9990 (:158) | không có | Không | — |
 | 34 | Ma Đao Lệ Ảnh | — · kts_9984 (:161) | không có | Không | — |
 | 35 | The Witcher | — · kts_9985 (:162) | ktek_slot_9985 (GBC:123) · g9985 | Có (CL:56) | như #27 |
-| 36 | Bắn Cá | — · ktf_1999 (:159) | ktek_fish_1999 (GBC:150) · ktf1999Loading | Có (CL:80) | BanCa (400), bản 1999 — khác bản 1993 của Sunwin ở lớp dây và phòng 4 ([`../DOI-CHIEU-NHA-CUNG-CAP.md`](../DOI-CHIEU-NHA-CUNG-CAP.md) §3) |
+| 36 | Bắn Cá | — · ktf_1999 (:159) | ktek_fish_1999 (GBC:150) · ktf1999Loading | Có (CL:80) | BanCa, bản `HaiThan` (mã chuẩn 2400) — khác bản `ThiemThu` (400) của Sunwin ở lớp dây, danh mục cá và phòng 4 ([`HOP-DONG-BAN-CA.md`](HOP-DONG-BAN-CA.md); [`../DOI-CHIEU-NHA-CUNG-CAP.md`](../DOI-CHIEU-NHA-CUNG-CAP.md) §3) |
 | 37 | Sicbo Dragon | — · ktrng_3998 (:163) | ktek_rng_3998 (GBC:57) · R3998 | Có (CL:722) | Sicbo, nhà cung cấp Ktek — chưa đối chiếu ([`../DOI-CHIEU-NHA-CUNG-CAP.md`](../DOI-CHIEU-NHA-CUNG-CAP.md) §8) |
 | 38 | Sicbo Super | — · ktrng_3932 (:164) | ktek_rng_3932 (GBC:53) · R3932 | Có\* | như #37 |
 | 39 | Roulette | — · ktrng_3994 (:165) | không có | Không | — |

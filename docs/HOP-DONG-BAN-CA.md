@@ -242,7 +242,7 @@ Cá là con của lớp `BelowLayer` 1280×720, gốc **dưới trái**, x sang 
 | Cá đến qua | Hành vi ở client | Hết đời |
 |---|---|---|
 | 2006, 2 điểm | **bỏ qua BuildTick**: bắt đầu từ P0 lúc nhận, chạy đủ D | lúc nhận + D |
-| 2006, 3–4 điểm | chạy cả đường trong `D − đã trôi` (tăng tốc); **không hiện** nếu đã trôi > ⅔·D (`gfMoveByThreePoints.ts:32-34`) | BuildTick + TimeFreeze/2 + D |
+| 2006, 3–4 điểm | bắt đầu từ P0 lúc nhận, **tốc độ thường** (không phải nối lại ⇒ `_timeSpent` = 0, `CC/r048/gfMoveByPoints.ts:51`); đường bị **cắt** sau `D − đã trôi` giây: cá biến mất trước điểm cuối (`gfMoveByThreePoints.ts:33, 83-84`); **không hiện** nếu đã trôi > ⅔·D (`:32-34`) | BuildTick + TimeFreeze/2 + D |
 | 2002 `RoomData.ListFish` | bắt đầu **giữa đường** tại "đã trôi", tốc độ thường | BuildTick + TimeFreeze/2 + D |
 
 ⇒ **Người vào sau, hiện lại, nối lại chỉ nhận cá qua `2002`**. Gửi lại 2006 thì cá 2 điểm chạy lại từ đầu [suy ra].

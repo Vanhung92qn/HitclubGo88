@@ -64,8 +64,9 @@ Viết tắt. Go88: `F9/` = `assets/subgames/ktek_fish_1999/scripts/` · `G/` = 
 Ta: `BC/` = `backend/src/Platform.Protocol/BanCa/` · `GH/` = `backend/src/Platform.GameHost/Games/BanCa/` · `GB/` =
 `backend/src/Games.BanCa/` · `HĐ` = [`../HOP-DONG-BAN-CA.md`](../HOP-DONG-BAN-CA.md) · `TK` = [`../THIET-KE-BAN-CA.md`](../THIET-KE-BAN-CA.md).
 
-Go88 dùng cùng khung gf với Sunwin nhưng chạy một bản game khác: `GameId` "1999" (Sunwin "1993"), và phòng 4 là Trận Hải Thần
-(Thần Vàng 79, Thần Bạc 39), không phải Thiềm Thừ (64).
+Go88 dùng cùng khung gf với Sunwin nhưng chạy một bản game khác: `GameId` "1999" (Sunwin "1993"), và phòng 4 là "Đón Lộc Thần Tiền"
+(Thần Tài vàng 79, bạc 39; LangVi1999 `txtGameMode`), không phải Thiềm Thừ (64). Mini boss 33 "Trấn Hải Thần" cùng hộ vệ 34–37 là cá trận
+của bản 1999 (ảnh `SP/Info_TranHaiThan_1.png`), không phải phòng 4.
 
 | Mục | Client Go88 | Ta | Giống / khác |
 |---|---|---|---|
@@ -84,22 +85,22 @@ Go88 dùng cùng khung gf với Sunwin nhưng chạy một bản game khác: `Ga
 | Subprotocol sảnh | `encodeURIComponent` của `token\|5\|1\|1\|1` (`F9/T217/gfMainController.js:93-101, 134-136`; `F9/T236/gfNetworkParser.js:659-663`) [ĐỌC] | lấy phần trước dấu `\|` đầu tiên (`BC/BanCaWire.cs:145-174`) | Giống |
 | Subprotocol bàn | token gửi thô (`F9/T236/gfNetworkParser.js:665-669`) [ĐỌC] | vé `bc1` + 32 hex, chỉ lưu SHA-256 (`BC/BanCaWire.cs:136-139, 176-179`) | Giống |
 | Đá, đóng | 3000 `{code 1, 2, 503}` đóng hẳn; 2019 đá vì không thao tác (`F9/T236/gfNetworkParser.js:415-467, 564-582`) [ĐỌC] | `BC/BanCaWire.cs:80, 91-104` | Giống |
-| Mở sảnh 1031 | `{PromotionCode, Language, GameId: "1999"}` (`F9/T217/gfMainController.js:286-296`; `F9/T336/Config1999.js:27`) [ĐỌC] | không đọc nội dung (`GH/BanCaLobby.cs:163-168`) | Giống |
+| Mở sảnh 1031 | `{PromotionCode, Language, GameId: "1999"}` (`F9/T217/gfMainController.js:286-296`; `F9/T336/Config1999.js:27`) [ĐỌC] | không đọc nội dung (`GH/BanCaLobby.cs:163-168`) | **Khác**: Sunwin không gửi `GameId` ⇒ `gmId` là căn cứ chọn bản (lead cổng chốt 14/12, [`go88/HOP-DONG-BAN-CA.md`](go88/HOP-DONG-BAN-CA.md) mục 0, 1.2) |
 | **Mã lệnh** | | | |
 | Bảng chung | 1001–1010, 1031, 2001–2038, 2042–2054, 2100/2101, 2200, 2500, 2800, 3001/3002, 3999, 3000 (`G/T236/gfNetworkGameEvent.js:7-121`) [ĐỌC] | `BC/BanCaWire.cs:21-92` | Giống ở mọi mã ta phục vụ |
-| Mã riêng của 1999 | 1012/2034 hũ Thần (`F9/T337/NetworkParser1999.js:24-27`); 2057 (`F9/T343/GoldenGodConfig1999.js:141-143`); lỗi 9004 (`F9/T338/NetworkGameEvent1999.js:12-15`) [ĐỌC; ĐO: không mã 4 chữ số nào khác trong `F9/`] | 1012, 2034 không có (HĐ:142, 578) | **Khác** |
+| Mã riêng của 1999 | 1012/2034 hũ Thần (`F9/T337/NetworkParser1999.js:24-27`); 2057 (`F9/T343/GoldenGodConfig1999.js:141-143`); lỗi 9004 khai báo ở `F9/T338/NetworkGameEvent1999.js:12-15` nhưng `lodash.merge` giữ giá trị nền 210 (`:8-17`; `G/T239/gfUtilities.js:98-100`) [ĐỌC; ĐO: không mã 4 chữ số nào khác trong `F9/`] | 1012, 2034 không có (HĐ:142, 578) | **Khác** |
 | 🔴 Mã 2057 | chiều xuống: Thần Vàng biến mất ở phòng khác (`F9/T343/GodManager1999.js:45, 65-69`) [ĐỌC] | súng cóc: xuống `{sid: 64, ttl}`, lên là đóng popup (`BC/BanCaWire.cs:68-69`; `GH/BanCaDeskSocket.cs:82-85`) | **Khác**: cùng số, khác nghĩa |
-| Tự bắn 2048–2050 | còn dùng: mở popup gửi 2048, bấm Start gửi 2049 (`F9/T334/PopupAutoBotSetting1999.js:267, 356-360`); client tự bắn với `fty` 4 (`F9/T334/ButtonAutoBot1999.js:61-88`) [ĐỌC] | ghi "mã chết" (HĐ:580); lệnh lạ bị bỏ qua (`GH/BanCaDeskSocket.cs:95-97`); `fty` chuyển nguyên (`GH/BanCaSeat.cs:163-188`), HĐ:330 ghi "không bao giờ 4" | Khác [SUY: không vỡ, chỉ thiếu cài đặt từ server trong popup] |
+| Tự bắn 2048–2050 | còn dùng: mở popup gửi 2048, bấm Start gửi 2049 (`F9/T334/PopupAutoBotSetting1999.js:267, 356-360`); client tự bắn với `fty` 4 (`F9/T334/ButtonAutoBot1999.js:61-88`) [ĐỌC] | ghi "mã chết" (HĐ:580); lệnh lạ bị bỏ qua (`GH/BanCaDeskSocket.cs:95-97`); `fty` chuyển nguyên (`GH/BanCaSeat.cs:163-188`), HĐ:330 ghi "không bao giờ 4" | 🔴 **Khác**: 2048 im lặng ⇒ màn chờ không hạn, kẹt UI vĩnh viễn (`F9/T334/PopupAutoBotSetting1999.js:244-270, 396-414`; `F9/T229/gfWaitingLayer.js:34-66`) ⇒ server phải trả 2048. `fty` 4 chỉ có ở 2007, 2005 lúc tự bắn mang 0 ([`go88/HOP-DONG-BAN-CA.md`](go88/HOP-DONG-BAN-CA.md) mục 3.3, 3.4, 9) |
 | Hàn Băng 2045–2047, săn nhanh 2200, súng khuyến mãi 2100/2101 | có trong client (`G/T236/gfNetworkGameEvent.js:56-58`; `F9/T341/gfButtonFreeze.js:12-17`; `F9/T338/NetworkGameEvent1999.js:9-11`) [ĐỌC] | chưa làm hoặc đã bỏ (TK:833; HĐ:453) | Giống Sunwin |
 | **Cá, đạn, trúng, quyết toán** | | | |
 | 2005 bắn | `{BulletMultiple, BulletID: Date.now(), FireType, Angle, DeskStation, isMe, LockedFishID, SkillID?}`, tối đa 20 đạn (`F9/T224/gfGameLayer.js:87-134`; `G/T231/gfBaseConfig.js:55`) [ĐỌC] | `GH/BanCaDeskSocket.cs:46-61`; HĐ:320-338 | Giống |
 | 2007 trúng | client tự tính va chạm, gửi `{FishID, Multiple, BulletID, FireType, SkillID?}` (`F9/T217/gfMainController.js:670-674`; `F9/T236/gfNetworkParser.js:938-949`) [ĐỌC] | DB phân xử cá chết, `BulletBook` (`GH/BanCaDeskSocket.cs:63-71`; TK:101-113) | Giống |
 | Laser, bom qua 2014 | 27 / `sid` 1 và 43 / `sid` 5 (`G/T231/gfBaseConfig.js:105-111`; `F9/T336/Config1999.js:75-82`) [ĐỌC] | `BC/BanCaWire.cs:42, 75-78` | Giống |
-| Danh mục cá | 0–25, 27, 30, 31, 34–37, 43 (`F9/T338/NodePoolConfig1999.js:12-285`); 31 không bao giờ được tạo (`F9/T337/FishManager1999.js:14-18`); mini boss 33 (`F9/T224/gfMiniBoss33.js:439-462`); phòng 4 thêm 39, 79 (`F9/T343/GoldenGodConfig1999.js:137-139`) [ĐỌC]; không có 911, 910 [ĐO] | có 31, 911, 90/91/92/96/910, 64 (`GB/FishKinds.cs:90-130`); 33–37 ghi "không có" (HĐ:452) | **Khác** |
+| Danh mục cá | 0–25, 27, 30, 31, 34–37, 43 (`F9/T338/NodePoolConfig1999.js:12-285`); 31 không bao giờ được tạo (`F9/T337/FishManager1999.js:14-18`); mini boss 33 "Trấn Hải Thần" (`F9/T224/gfMiniBoss33.js:439-462`; luật trong ảnh `SP/Info_TranHaiThan_1.png` chữ Việt, `_2.png` chữ Thái); phòng 4 thêm 39, 79 (`F9/T343/GoldenGodConfig1999.js:137-139`) [ĐỌC]; không có 911, 910 [ĐO] | có 31, 911, 90/91/92/96/910, 64 (`GB/FishKinds.cs:90-130`); 33–37 ghi "không có" (HĐ:452) | **Khác** |
 | Tốc độ cá | kind 0: 100 · 4: 80 · 6: 40 · 13: 40 · 16: 20 (`F9/T338/NodePoolConfig1999.js:14, 45, 61, 117, 139`) [ĐỌC] | cùng các kind đó: 100,5 · 40,2 · 80,4 · 20,1 · 60,3 (`GB/FishKinds.cs:90, 94, 96, 103, 106`) | **Khác**, không quy về một hệ số chung [ĐO] |
-| Hệ số cá | 31 nhãn trong trang thông tin, cùng tập giá trị nền với ta (x2…x300, x20~60, x30~100, x60~200, hai lần x100~500) (`LD:27624-30848`), thêm x5, x20, x40, x80 ở một nhóm nút khác (`LD:30943-31228`); ảnh `SP/Info_HeSoCa.png` [ĐO] | `GB/FishKinds.cs:87-126` | Chưa rõ nhãn nào gắn kind nào |
-| Đàn diễu hành | `pkd` 0..4 → `FishGroup01..05 1999`, lớp riêng của bản (`F9/T336/FishGroupMgr1999.js:13-48`) [ĐỌC] | HĐ:258-274 | Chưa rõ: phải đo lại từng đàn |
-| Mức đạn | ảnh đạn 0..6 (và 99), loại khác cảnh báo rồi dùng ảnh 0 (`G/T231/gfNodePoolConfig.js:290-316, 340-344`); `TotalGun = 7` (`G/T231/gfBaseConfig.js:54`) [ĐỌC]; bản 1999 không ghi đè [ĐO] | 10 mức mỗi phòng, trần 10 vì Sunwin 1993 có 10 ảnh đạn (`GB/Rooms.cs:30-41`) | **Khác** [SUY: mức 8–10 thiếu ảnh] |
+| Hệ số cá | 31 nhãn trong trang thông tin, cùng tập giá trị nền với ta (x2…x300, x20~60, x30~100, x60~200, hai lần x100~500) (`LD:27624-30848`), thêm x5, x20, x40, x80 ở một nhóm nút khác (`LD:30943-31228`); ảnh `SP/Info_HeSoCa.png` [ĐO] | `GB/FishKinds.cs:87-126` | Đã đo 14/12: ô popup tự bắn mang `fishID` + nhãn ⇒ 0–25, 30 trùng ta; x5, x20, x40, x80 là lính mini boss 34–37 ([`go88/HOP-DONG-BAN-CA.md`](go88/HOP-DONG-BAN-CA.md) mục 4.1) |
+| Đàn diễu hành | `pkd` 0..4 → `FishGroup01..05 1999`, lớp riêng của bản (`F9/T336/FishGroupMgr1999.js:13-48`) [ĐỌC] | HĐ:258-274 | **Khác**, đã đo 14/12: chỉ đàn 2 khớp; không 2032, âm dương ([`go88/HOP-DONG-BAN-CA.md`](go88/HOP-DONG-BAN-CA.md) mục 4.5) |
+| Mức đạn | ảnh đạn 0..6 (và 99), loại khác cảnh báo rồi dùng ảnh 0 (`G/T231/gfNodePoolConfig.js:290-316, 340-344`); `TotalGun = 7` (`G/T231/gfBaseConfig.js:54`) [ĐỌC]; bản 1999 không ghi đè [ĐO] | 10 mức mỗi phòng, trần 10 vì Sunwin 1993 có 10 ảnh đạn (`GB/Rooms.cs:30-41`) | **Khác**: `GunValue` chép nguyên `bc` không cắt; súng chỉ có ảnh `gun1..gun7` (`LD:22335-22360`); `TotalGun` không ai đọc ⇒ ≤ 7 mức, cùng số mức mọi phòng ([`go88/HOP-DONG-BAN-CA.md`](go88/HOP-DONG-BAN-CA.md) mục 3.1) |
 | **Tiền** | | | |
 | Ví, 2037 | cùng mô hình ví (`G/T221/gfWallet.js:20-77`); 2037 mang số dư tuyệt đối (`F9/T217/gfMainController.js:523-525`) [ĐỌC] | 2037 gửi sau `COMMIT` (HĐ:385-396) | Giống |
 | Tiền tệ | VND; đổi `Multiple`, `BulletMultiple`, `Wallet` (`F9/T236/gfNetworkParser.js:837-893`) [ĐỌC] | `toc "VND"`, `cr 1` (`BC/BanCaFrames.cs:93-94`) | Giống |
@@ -108,12 +109,12 @@ Go88 dùng cùng khung gf với Sunwin nhưng chạy một bản game khác: `Ga
 | 1007 / 2033 | một đối tượng: client gán `KindID = 32` rồi đọc `amount` (`F9/T337/MainController1999.js:34-38`; đăng ký ở `F9/T217/gfMainController.js:161, 170`) [ĐỌC] | MẢNG `[{kind, am}]` (`BC/BanCaFrames.cs:114-125`; HĐ:125-126) | **Khác** [SUY: nhãn hũ đứng yên] |
 | 1012 / 2034, `jpifn` | `{KindID, amount}` cho 79/39 (`F9/T337/MainController1999.js:24-25, 30-33`); `jpifn` là trần hũ 79/39 (`F9/T336/DataStore1999.js:73-82`) [ĐỌC] | không có | **Làm mới** |
 | `jpif` | ghi vào `jackpotDragonInfo` (`G/T217/gfDataStore.js:252-253`) [ĐỌC] | `BC/BanCaFrames.cs:95` | Giống |
-| 🔴 Thông báo 1008 / 2036 | `data = [tên, tiền, loại]`, loại ∈ {32, 79, 39} (`F9/T336/Config1999.js:85-88`); loại lạ ⇒ chuỗi rỗng ⇒ `JSON.parse("")` (`F9/T335/NotifyJackpot1999.js:22-27, 41-52`) [ĐỌC] | `[tên, 32 \| 64, tiền]` (`BC/BanCaFrames.cs:132-137`; HĐ:544) | **Khác** [SUY: dạng hiện tại làm banner ném lỗi] |
+| 🔴 Thông báo 1008 / 2036 | `data = [tên, tiền, loại]`, loại ∈ {32, 79, 39} (`F9/T336/Config1999.js:85-88`); loại lạ ⇒ chuỗi rỗng ⇒ `JSON.parse("")` lỗi trong `try` ⇒ tin bị bỏ im lặng (`F9/T335/NotifyJackpot1999.js:22-27, 41-52`; `F9/T225/gfNotifyJackpot.js:87-93`) [ĐỌC] | `[tên, 32 \| 64, tiền]` (`BC/BanCaFrames.cs:132-137`; HĐ:544) | **Khác**: dạng hiện tại ⇒ mọi tin bị bỏ; `tên` không phải chuỗi thì ném lỗi ngoài `try` ([`go88/HOP-DONG-BAN-CA.md`](go88/HOP-DONG-BAN-CA.md) mục 6) |
 | REST lịch sử hũ | `GET jackpothistory/fish?serviceId=ktf_1999&from&size&type=GRAND-MAJOR-FORTUNE&betIds&c` (`F9/T335/PopupJackpotHistory1999.js:26`; `F9/T226/gfJackpotHistory.js:54-63, 112-119`) [ĐỌC] | `jackpothistory/fish/v2?…roomType…betIDs` (`GH/BanCaRest.cs:11-20, 39-47`) | **Khác** |
 | **Phòng** | | | |
-| Phòng | "1" Thường · "3" VIP (Rồng 32) · "4" Trận Hải Thần (79/39) (`F9/T336/Config1999.js:70-82`; nút ở `F9/T225/gfLobbyLayer.js:123-176`) [ĐỌC] | 1 Normal · 3 Dragon · 4 Frog (64) (`GB/Rooms.cs:6-16`); cả ba mở cứng (`GH/BanCaLobby.cs:73`) | 1, 3 giống; **4 khác** |
+| Phòng | "1" Khám Phá Đại Dương · "3" Săn Hũ Rồng Thần (Rồng 32) · "4" Đón Lộc Thần Tiền (79/39) (LangVi1999 `txtGameMode`; `F9/T336/Config1999.js:70-82`; nút ở `F9/T225/gfLobbyLayer.js:123-176`) [ĐỌC] | 1 Normal · 3 Dragon · 4 Frog (64) (`GB/Rooms.cs:6-16`); cả ba mở cứng (`GH/BanCaLobby.cs:73`) | 1, 3 giống; **4 khác** |
 | Rồng (phòng 3) | 2042 `[{Balls, DeskStation}]`; 2043 `{wonJackpot, DeskStation, Result[…]}`; 2044 (`F9/T342/gfDragonManager.js:29-75`) [ĐỌC] | HĐ:455-489 | Giống |
-| Thần (phòng 4) | 2042 là mảng `{ItemID 1..7, DeskStation, GoldReward}` (`F9/T343/GodEffectLayer1999.js:87-99`); 2043 có `wonJackpot` thì bắt được, không thì Thần chết (`F9/T343/GodManager1999.js:55-64`); luật chỉ có trong ảnh (`SP/Info_TranHaiThan_1.png`, `_2.png`, `SP/1999_info_huvang.png`, `SP/1999_info_hubac.png`) [ĐO] | Thiềm Thừ 64 và súng cóc (HĐ:491-532) | **Làm mới** |
+| Thần (phòng 4) | 2042 là mảng `{ItemID 1..7, DeskStation, GoldReward}` (`F9/T343/GodEffectLayer1999.js:87-99`); 2043 có `wonJackpot` thì bắt được, không thì Thần chết (`F9/T343/GodManager1999.js:55-64`); luật chỉ có trong ảnh (`SP/1999_info_huvang.png` "Fortune Caishen Room", `SP/1999_info_hubac.png`) [ĐO] | Thiềm Thừ 64 và súng cóc (HĐ:491-532) | **Làm mới** |
 
 **Kết luận: dùng lại lõi, sửa lớp dây của bản 1999, làm mới phòng 4.**
 - **Dùng lại**, không đổi mã: giao vận gf (đường, msgpack, subprotocol, vé bàn, ping, 3000/2019); luồng 1031 → 1001 → 1006 → 3001 →
@@ -122,8 +123,8 @@ Go88 dùng cùng khung gf với Sunwin nhưng chạy một bản game khác: `Ga
 - **Sửa** dữ liệu và khung theo bản, không đụng đường tiền: khoá `IPMaster1`; 1007/2033 dạng đối tượng; thông báo `[tên, tiền, loại]`;
   REST `jackpothistory/fish` (`type`, `betIds`); danh mục, tốc độ và đàn của 1999; tối đa 7 mức đạn; danh sách phòng mở theo bản.
   Lý do: client tự tính va chạm theo tốc độ của nó, server dùng tốc độ khác thì phân xử "cá còn sống" lệch màn hình [SUY]; banner
-  nhận sai dạng thì ném lỗi [SUY].
-- **Làm mới** phòng 4 Trận Hải Thần (39/79, vật phẩm 2042, 2043, 2057, 1012/2034, `jpifn`, `dur`): luật không có trong mã client, chỉ
+  nhận sai dạng thì bỏ tin im lặng.
+- **Làm mới** phòng 4 Đón Lộc Thần Tiền (39/79, vật phẩm 2042, 2043, 2057, 1012/2034, `jpifn`, `dur`): luật không có trong mã client, chỉ
   trong ảnh; ta chưa có gì tương ứng. Đề xuất đợt đầu mở phòng 1 và 3; phòng 4 trả 103 (`GH/BanCaLobby.cs:203-206`) tới khi chủ dự án
   duyệt luật Thần (§7.1).
 - 🔴 Đây là **bản thứ hai** của họ `BanCa` (`CLAUDE.md` §2): phần riêng của 1993 (Thiềm Thừ, Vua Cá, danh mục và tốc độ,
@@ -145,7 +146,8 @@ Go88 dùng cùng khung gf với Sunwin nhưng chạy một bản game khác: `Ga
 5. Mức đạn: 7 mức mỗi phòng, trần theo bản → verify: `Rooms.Validate` của bản 1999 từ chối mức thứ 8.
 6. Phòng mở theo bản; phòng đóng thì 1006 `{kind: "4"}` trả 103, không mở phiên, không ký quỹ → verify: `COUNT(*)` phiên sau khi thử
    vào phòng 4 không đổi.
-7. Lệnh lạ 2048–2050, 2200, 2045: giữ cách bỏ qua hiện nay; ghi vào hợp đồng Go88 rằng `fty` 4 hợp lệ.
+7. Lệnh lạ 2049, 2050, 2200, 2045: giữ cách bỏ qua hiện nay; 🔴 **2048 phải được trả** (im lặng kẹt UI, đo 14/12); `fty` 4 chỉ ở 2007
+   ([`go88/HOP-DONG-BAN-CA.md`](go88/HOP-DONG-BAN-CA.md) mục 3.4, 9).
 8. Hợp đồng dây Bắn Cá đời B ở `go88/`: chỉ ghi phần khác HĐ, mỗi ô có `file:dòng`.
 
 ## 4. C5
@@ -397,8 +399,9 @@ Ba điều chính:
 
 ### 7.1 Cho chủ dự án (luật, tiền, thứ người chơi thấy)
 
-1. **Bắn Cá phòng 4 Trận Hải Thần**: làm (cần luật — chỉ có trong ảnh —, RTP, hũ 79 / 39) hay đóng? Đề xuất đợt đầu mở phòng 1 và 3,
-   phòng 4 trả 103. Kèm: mini boss 33 và cá 34–37 có xuất hiện không; mức đạn 7 (khớp ảnh) hay giữ 10 và chịu thiếu ảnh.
+1. ~~Bắn Cá phòng 4~~ Lead cổng chốt 14/12 khi duyệt plan Bắn Cá đời B: phòng 1 và 3 mở, phòng 4 "Đón Lộc Thần Tiền" trả 103 (plan
+   riêng sau), 7 mức đạn ([`go88/HOP-DONG-BAN-CA.md`](go88/HOP-DONG-BAN-CA.md) mục 0). Mini boss 33 "Trấn Hải Thần" + hộ vệ 34–37 và cá may mắn: luật có trong ảnh ⇒ bắt buộc,
+   bước B3b trước phòng 4, chủ duyệt bảng số và RTP trước khi viết mã (mục 11 của hợp đồng).
 2. **Live TX / XĐ đời B — bộ cửa và tỷ lệ**: TX 2 cửa trả bao nhiêu (client không có tỷ lệ)? XĐ giữ cửa 2Đ2T 1:2.65 không? Nhãn "1 : x"
    hiểu là tổng nhận lại [SUY: Chẵn ghi 1:2 mà 305 / 306 trả 19 800 phần vạn].
 3. **Live TX / XĐ đời B — video**: (a) tắt, ẩn TV; (b) dùng V-B của 305 / 306 với trang player tự host, nhưng hình không khớp ván HITCLUB;
@@ -412,7 +415,7 @@ Ba điều chính:
 
 ### 7.2 Lead cổng chốt khi lập plan nối dây (đề xuất kèm theo)
 
-1. **Bắn Cá `IPMaster1`**: (A) `/app-config.json` ghi URL tương đối `"/ws/banca"` — cần trình duyệt nhận URL tương đối trong
+1. **Bắn Cá `IPMaster1`** (đã chọn B: vá V17, có trong bản Hitclub phát hành 14/12, Go88 chờ lần build sau; [`go88/VA-CLIENT.md`](go88/VA-CLIENT.md)): (A) `/app-config.json` ghi URL tương đối `"/ws/banca"` — cần trình duyệt nhận URL tương đối trong
    `new WebSocket`, chưa thử; (B) vá client: giá trị bắt đầu bằng `/` thì dựng `wss://` + `location.host`; (C) phát `/app-config.json`
    động theo Host. Đề xuất **B**: giữ quy tắc "không URL tuyệt đối trong vỏ" ([`go88/HOP-DONG-DANG-NHAP.md`](go88/HOP-DONG-DANG-NHAP.md) mục
    tệp `/app-config.json`), chạy trên mọi trình duyệt; đi chung lần build client sau (bundle cá trùng byte ở hai client ⇒ một vá).
@@ -422,8 +425,8 @@ Ba điều chính:
    Sunwin. Không đổi được profile sang id ngắn vì `scripts/T067/C5GameLSCView.ts:6-13` chọn prefab theo chuỗi con.
 4. **Volta thân dùng chung hay tách**: đề xuất ô và thân dùng chung (chỉ THÊM ô Sunwin không đọc); xác thực, mã HTTP và chat tách theo
    phương ngữ. Thân dùng chung đổi dây Sunwin ⇒ qua lead + chủ, kèm e2e Sunwin.
-5. **Bắn Cá 2048** (cài đặt tự bắn): im lặng như hiện nay. **Tên hai bản** của họ `BanCa` (1993 / 1999): đặt khi tách, thêm
-   [`../THUAT-NGU.md`](../THUAT-NGU.md).
+5. ~~Bắn Cá 2048: im lặng như hiện nay~~ Sai: im lặng kẹt UI, server phải trả 2048 ([`go88/HOP-DONG-BAN-CA.md`](go88/HOP-DONG-BAN-CA.md) mục 9). **Tên hai bản** của họ
+   `BanCa`: `ThiemThu` (1993, 400) và `HaiThan` (1999, 2400), lead cổng chốt 14/12; thêm [`../THUAT-NGU.md`](../THUAT-NGU.md) khi tách (B1).
 
 ### 7.3 Phải đo trước khi nối dây
 
@@ -434,7 +437,8 @@ Ba điều chính:
    khoá sớm 3 s như 305 không.
 4. **Volta**: tỉ lệ trận đã quyết trong `game.volta_match` có `result_code` rỗng — Go88 không hiện kết quả cho các trận đó (tiền vẫn
    quyết toán đúng [SUY]).
-5. **Bắn Cá**: luật 5 đàn `FishGroup0x1999`; nhãn hệ số ↔ kind; hình 1012 / 2034 và `jpifn` (chỉ khi làm phòng 4).
+5. **Bắn Cá**: ~~luật 5 đàn; nhãn hệ số ↔ kind~~ đã đo 14/12 ([`go88/HOP-DONG-BAN-CA.md`](go88/HOP-DONG-BAN-CA.md) mục 4.1, 4.5); còn hình 1012 / 2034 và `jpifn` (chỉ
+   khi làm phòng 4).
 6. **Token sảnh đời B sống bao lâu, client có làm mới không** (Pha 2): socket Volta dựng URL một lần và nối lại bằng chính URL đó
    (VCM:121-122; `T753/VoWebSocketConnecter.ts:37-39`); Bắn Cá đọc `user_token` một lần lúc vào (`F9/T217/gfMainController.js:128-134`).
 

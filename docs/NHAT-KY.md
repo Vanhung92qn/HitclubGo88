@@ -3,6 +3,38 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Bắn Cá đời B, B0: hợp đồng dây bản `HaiThan` (2400, `ktek_fish_1999`) (nhánh `portal/mini-genb`)
+
+- **Việc** (plan Bắn Cá đời B B0→B5, lead cổng duyệt 14/12 kèm năm điều kiện; lead chung xác nhận mã 2400): đọc client Go88 bản 1999,
+  ghi phần khác hợp đồng Sunwin, không viết mã. Hitclub trùng byte (bundle 1195 tệp, băm danh sách `b4e023d385038224…` ở cả hai) ⇒ một
+  hợp đồng cho hai cổng.
+- **Tệp**
+  - `cong/go88/HOP-DONG-BAN-CA.md` (mới): 1031 mang `gmId` "1999" (căn cứ chọn bản), 1007/2033 `{am}`, 1008/2036 `[tên, tiền, loại]`, 1006
+    phải có `kind`, `bc` ≤ 7 mức, danh mục + hệ số + tốc độ, đàn 1999, Rồng đọc `ip`, REST `jackpothistory/fish`, mã lỗi, phòng 4 ⇒ 103
+    (câu chữ người chơi thấy, mục 8.1), mười bẫy làm client hỏng (mục 10).
+  - `cong/README.md` §5: dòng mã chuẩn 2400. `cong/go88/README.md`: dòng hợp đồng (§3), dòng Bắn Cá (§4).
+  - `cong/DOI-CHIEU-NHA-CUNG-CAP.md` §3 + §7: 1031 thành căn cứ chọn bản; 2048 im lặng là 🔴 (trước ghi "không vỡ"); thông báo sai dạng
+    bị bỏ im lặng (trước ghi "ném lỗi"); 9004 thực ra là 210; hệ số, đàn, mức đạn đã đo; câu hỏi phòng 4 / tên bản / `IPMaster1` đã chốt.
+  - `HOP-DONG-BAN-CA.md` §5.2 (Sunwin): bảng đời cá ghi "tăng tốc" cho cá 3–4 điểm là **sai**: `_timeSpent` = 0 khi không nối lại ⇒ cá
+    chạy tốc độ thường từ P0 và đường bị cắt ở `D − đã trôi` (`r048/gfMoveByPoints.ts:51`; `gfMoveByThreePoints.ts:33, 83-84`). Mốc hết
+    đời không đổi ⇒ server không phải sửa.
+- **Đo**
+  - Hệ số ↔ kind: hệ số không có trong mã (`FishMultiple: -1` mọi mục); đọc JSON cảnh nạp: mỗi ô của popup tự bắn có `fishID` + nhãn
+    `x…`. 0–25 và 30 trùng `FishKinds.cs`; thêm 34–37 (x80, x20, x5, x40).
+  - Tốc độ: = server / 1,005 trừ kind 4, 6, 13, 16. Đàn: 5 đàn đếm ô và thời lượng, chỉ đàn 2 khớp server.
+- **Phát hiện làm client hỏng** (đọc lại tận dòng): 2048 không trả ⇒ màn chờ không hạn, kẹt UI vĩnh viễn (Sunwin im lặng được);
+  `FishID` 320000 là "trượt" ở client 1999 mà server cấp được (id cuối pha 31); có `lf` mà thiếu `lpf` ⇒ lỗi lúc nối lại; thông báo
+  dạng Sunwin ⇒ mọi tin bị bỏ; gửi `iInf` ⇒ TypeError lúc vào phòng (client chép thành mảng số, nút đóng băng tìm đối tượng; server
+  hiện gửi `lItm: []`, không sao).
+- **Soát**: một lượt đọc riêng mọi dẫn chứng mục 1–12 tìm ra năm chỗ sai (subprotocol production là `|5` chứ không `|10`; `iInf`; `mnbi`
+  ở 2007 xuống chứ không lên; `dn` cắt khi > 18 ký tự; nút phòng 4 là nút con) — đã sửa, các dòng quyết định người lập đọc lại.
+- **Lead chốt** (sau gói B0): 2048 trả `{}`; bảy mức đầu Sunwin (ảnh không in mức: đã xem mọi ảnh luật); mini boss 33 + hộ vệ 34–37 và
+  cá may mắn có luật trong ảnh ⇒ bắt buộc, bước B3b sau B3, chủ duyệt bảng số + RTP trước khi viết mã.
+- **Đính chính tên**: phòng 4 là "Đón Lộc Thần Tiền" (Thần Tài 79 / 39; `txtGameMode` của LangVi1999, ảnh hũ "Fortune Caishen Room"),
+  không phải "Trận Hải Thần" như DOI-CHIEU và plan đã ghi; "Trấn Hải Thần" là mini boss 33 (ảnh `Info_TranHaiThan_1/2`). Tên bản
+  `HaiThan` giữ (lead chốt), nghĩa là theo mini boss. Đã sửa DOI-CHIEU, bảng mã chuẩn, hợp đồng.
+- **Kiểm**: `tools/doc_refs.py` sạch; tệp LF.
+
 ## 2026-12-14 — Lead: gộp và deploy V581 (Tài Xỉu MD5 M1: quỹ nhà cái, cam kết md5, hàm nén); duyệt việc 2 của làn vòng đời dữ liệu (đối soát chậm)
 
 - **Hai cửa của V581 đều ĐẠT:**

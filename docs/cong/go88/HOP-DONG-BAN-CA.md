@@ -1,0 +1,309 @@
+# Hợp đồng dây — Bắn Cá đời B (bản `HaiThan`, mã chuẩn 2400, bundle `ktek_fish_1999`)
+
+Ngày: 2026-12-14 · Trạng thái: 🟢 HIỆN HÀNH (bước B0 của plan Bắn Cá đời B, lead cổng duyệt 14/12) — chỉ ghi phần **khác** hợp đồng
+Sunwin [`../../HOP-DONG-BAN-CA.md`](../../HOP-DONG-BAN-CA.md) (gọi tắt **HĐ**). Mục nào không nhắc ở đây thì giống HĐ.
+
+**Nguồn:**
+- Client Go88 `H:\out\go88_moi_PROJECT` (chỉ đọc). Bundle cá của Hitclub (`H:\out\hitclub_PROJECT`) **trùng byte**: 1195 tệp ngoài
+  `.meta`, băm danh sách sha256 `b4e023d385038224…` ở cả hai (đo 14/12) ⇒ một hợp đồng cho cả hai cổng.
+- Hai lượt đọc song song (thế giới cá; sảnh, bàn, hũ, REST, mã lỗi). Người lập tự mở lại các dòng quyết định:
+  - `F9/T337/FishManager1999.js:14-18`, `G/T235/gfBaseFish.js:123`, `G/T224/gfFishManager.js:161`, `F9/T342/gfDragon.js:14-17, 87`;
+  - `F9/T334/PopupAutoBotSetting1999.js:396-414`, `F9/T229/gfWaitingLayer.js:34-66`;
+  - `F9/T217/gfMainController.js:243, 283-296, 341-349, 755-764`;
+  - phía server `backend/src/Platform.GameHost/Games/BanCa/BanCaDeskSocket.cs:50-65`.
+- Mọi dẫn chứng của mục 1–12 được soát lại một lượt riêng (14/12); năm chỗ sai đã sửa (subprotocol, `iInf`, chiều của `mnbi`,
+  cách cắt `dn`, nút phòng 4).
+- Bảng hệ số ↔ kind đo bằng cách đọc JSON của cảnh nạp (mục 4.1).
+- **[ĐỌC]** đọc nguyên văn · **[ĐO]** đếm/đọc dữ liệu · **[SUY]** suy ra, chưa chạy thật.
+
+| Ký hiệu | Đường dẫn (dưới `assets/` của client) |
+|---|---|
+| `F9/` | `subgames/ktek_fish_1999/scripts/` (bản 1999 + bản sao các lớp `gf*`) |
+| `G/` | `scripts/` (khung chung) |
+| `SG/` | `subgames/ktek_fish_1999/` |
+| `LD` · `LB` | `SG/KtekGames/cc-release-fish/cc-fish1-new-1999/ktf1999Loading.fire` · `…/ktf1999Lobby.fire` |
+| `LANG` | `SG/_frompack/LangVi1999_9794497b.json` (bản tiếng Việt được nạp, `LD:21446-21447`) |
+| `P/` | `SG/_frompack/` |
+
+Mục lục: 0 Quyết định đã chốt · 1 Kết nối · 2 Sảnh · 3 Bàn · 4 Thế giới cá · 5 Cá đặc biệt và Rồng · 6 Hũ và thông báo · 7 REST ·
+8 Mã lỗi · 9 Lệnh lên khác · 10 Bẫy làm client hỏng · 11 Đợt này không làm · 12 Chưa xác định
+
+## 0. Quyết định đã chốt (lead cổng 14/12; lead chung xác nhận mã 2400)
+
+- Mã chuẩn **2400** = 2000 + 400 ([`../README.md`](../README.md) §5): bản 1999 khác máy với bản `ThiemThu` (400) ở danh mục, tốc độ,
+  đàn, số mức đạn và phòng 4.
+- **Chọn bản theo `gmId` của 1031** (mục 1.2): không có ⇒ 400; `"1999"` ⇒ 2400; giá trị lạ ⇒ đóng socket. Bản được chọn phải đang mở
+  trên stack đó, không thì trả như game đóng.
+- Tên bản `HaiThan` lấy theo mini boss "Trấn Hải Thần" (cá trận riêng của bản 1999, mục 4.5), không theo tên phòng.
+- Phòng 1 và 3 mở; **phòng 4 ("Đón Lộc Thần Tiền", Thần Tài vàng 79 / bạc 39) trả `1002 {code:103}`**, không mở phiên, không ký quỹ
+  (mục 8.1). Phòng 4 làm sau, plan riêng. Tên ba chế độ: `LANG:25-29` (`txtGameMode`: "Khám Phá Đại Dương.", "Săn Hũ Rồng Thần.",
+  "Đón Lộc Thần Tiền"); ảnh hũ phòng 4 ghi "Fortune Caishen Room" (`SG/Sprites/1999_info_huvang.png`).
+- Bảy mức đạn mỗi phòng = bảy mức đầu của Sunwin (phòng 1: 100 … 10 000; phòng 3: 1 000 … 100 000), cùng số mức mọi phòng, RTP 96 %.
+  Ảnh không ghi mức ⇒ lead chốt 14/12; client có đúng 7 ảnh súng (`gun1..gun7`), `GunValue` không cắt (mục 3.1). Đã xem mọi ảnh luật
+  trong `SG/Sprites/` (`Info_HeSoCa`, `Info_KyNang`, `Info_TinhNangDacBiet_x28`, `Info_HuRong1/2`, `Info_TranHaiThan_1/2`,
+  `1999_info_huvang`, `1999_info_hubac`): không ảnh nào in mức đạn.
+- Mini boss + hộ vệ và cá may mắn: luật có trong ảnh ⇒ bắt buộc (chủ chốt 14/12), làm ở bước B3b sau B3, trước phòng 4 (mục 11).
+
+## 1. Kết nối
+
+### 1.1 Địa chỉ socket sảnh
+`IPMaster = getConfig()["IPMaster1"]` (`F9/T217/gfMainController.js:91`; tên khoá `G/T231/gfBaseConfig.js:25`). HĐ: `IPMaster88`.
+- Vá client V17: giá trị bắt đầu bằng "/" thì nối `wss://` (hoặc `ws://`) + host của trang ([`VA-CLIENT.md`](VA-CLIENT.md) V17; có trong
+  bản Hitclub phát hành 14/12, Go88 chờ lần build sau).
+- Cổng ghi `"IPMaster1": "/ws/banca"` vào `/app-config.json` (bước B5, qua làn Client).
+
+### 1.2 `1031` (lên)
+`{promC, lang, gmId:"1999"}` [ĐỌC]:
+- dựng ở `onLoginLobbyFurther` (`F9/T217/gfMainController.js:286-296`); mọi lần nối sảnh và nối lại đều đi qua đây (`:243`, `:283`);
+  điều kiện `HasCode` luôn đúng (`F9/T336/Config1999.js:31` `"|1"`);
+- `gmId` là khoá rút gọn của `GameId` (`F9/T236/gfNetworkParser.js:69`), giá trị `F9/T336/Config1999.js:27`;
+- `lang` mặc định `defaultLanguage` = `"vi"` (`F9/T225/gfLoadingScene.js:109-110`; `G/T231/gfBaseConfig.js:342`).
+
+Sunwin không bao giờ gửi `GameId`: `{PromotionCode, Language}` (Client `cc-common/_restored_scripts/r044/gfMainController.ts:232-243`;
+nhánh `IsNewLogin` `:568-585` cũng không có) — đó là căn cứ của việc chọn bản ở mục 0.
+
+### 1.3 Subprotocol
+Sảnh: `token|5|1|1|1` trên web, như Sunwin: `appConfig` đóng gói có `IS_PRODUCTION: true` (`G/T583/appConfig.js:14`) ⇒ phiên bản lấy
+`ProductVersion` "|5" (`F9/T336/Config1999.js:29`; chọn ở `F9/T217/gfMainController.js:95-100`); "|10" chỉ khi không phải production.
+Server lấy phần trước dấu `|` đầu tiên như HĐ §2.3. Bàn: vé thô, như HĐ.
+
+## 2. Sảnh
+
+### 2.1 `1001` (xuống) — khác HĐ §3.2
+| Khoá | 1999 dùng | Nguồn |
+|---|---|---|
+| `bc` | **chỉ** để dựng `betIds` của REST hũ: `listJackpotBet = values(bc).join("-")`; mức súng không lấy từ đây | `F9/T217/gfMainController.js:310-312` |
+| `jpifn` | mới: `{79: trần, 39: trần}` của hũ Thần (phòng 4); mặc định 8e7 / 1e7 | `F9/T337/NetworkParser1999.js:14-22`; `F9/T336/DataStore1999.js:37-40, 73-82` |
+| `av` | tra `avatarAtlas.getSpriteFrame(av)`, không thấy thì `"Avatar0"` ⇒ phải là **chuỗi** `"Avatar0"`…`"Avatar59"` [SUY: số nguyên như HĐ luôn ra Avatar0] | `F9/T225/gfLobbyLayer.js:177-190`; `SG/_atlas/avarta.plist.meta` |
+| `promf` | popup tặng đạn khuyến mãi — không gửi | `F9/T227/gfPopupPromotion.js:39-63` |
+
+### 2.2 `1007` (xuống) và `2033` (xuống, trong phòng)
+**Một đối tượng `{am}`**, không phải mảng `[{kind, am}]` của HĐ §3.3: handler ép `KindID = 32` rồi đọc `amount`
+(`F9/T337/MainController1999.js:34-38`; `F9/T336/DataStore1999.js:42-46`); đăng ký cho cả 1007 và 2033 (`F9/T217/gfMainController.js:161,
+170`). Không qua quy đổi tiền tệ (`F9/T337/NetworkParser1999.js:41-44`). Gửi mảng ⇒ `amount` undefined ⇒ giữ giá trị cũ
+(`jackpotValue[e] = i || jackpotValue[e]`, `F9/T336/DataStore1999.js:45`) ⇒ nhãn hũ Rồng không bao giờ chạy.
+`1012` / `2034` `{kind: 79|39, am}` là hũ Thần — chỉ phòng 4, đợt này không gửi.
+
+### 2.3 `1006` (lên / xuống) và ba nút phòng
+- Lên: `{kind:"1"|"3"|"4"}` chuỗi (`F9/T336/Config1999.js:70-74`; `F9/T225/gfLobbyLayer.js:153-166`).
+- Nút (`LB`): `BtnNormal` (`:324`, `onRoomNormalClick` `:1421`) và `BtnVip` (`:418`, `onRoomVipClick` `:1473`) lấy số phòng từ
+  `RoomKind` trong handler; nút phòng 4 là nút con `BtnGoldenRoom` (`:674`) của `btnGodRoom` (`:579`), `onRoomClick` với
+  `customEventData` "4" (`:1574-1575`). Không nút nào bị tắt. Phòng 1 và 3 bật màn chờ 30 s (`F9/T225/gfLobbyLayer.js:123-152`;
+  `G/T231/gfBaseConfig.js:251`); **phòng 4 không bật màn chờ** (mục 8.1).
+- Xuống: `{url, tok, kind}` như HĐ §3.4; **`kind` bắt buộc**: thành `currentRoom` rồi `toString()` để tra tên cảnh `Game1/3/4`
+  (`F9/T217/gfMainController.js:341-349, 755-764`; `F9/T336/Config1999.js:33-39`) — thiếu là TypeError.
+
+## 3. Bàn
+
+### 3.1 `2001` (xuống)
+- `bc` / `ubc` ⇒ `GunValue`, chép từng phần tử, **không bao giờ cắt ngắn** (`G/T217/gfDataStore.js:173-177`). Súng mức n dùng ảnh
+  `"gun" + n` (`F9/T221/gfPlayer.js:192-202`); `listGunSprite` chỉ có 8 ảnh `gun1..gun7` và `gun9` (`LD:22335-22360`, gán ở
+  `F9/T221/gfPlayerLayer.js:70`); `gun9` là súng laser (`G/T231/gfBaseConfig.js:89-91`). ⇒ **≤ 7 mức, cùng số mức mọi phòng**.
+  `TotalGun = 7` (`G/T231/gfBaseConfig.js:54`) là hằng không ai đọc [ĐO: grep cả cây; số súng thật là `GunValue.length`,
+  `G/T217/gfDataStore.js:195-197`].
+- 🔴 **Không gửi `iInf`.** Client chép `iInf.lItm` thành mảng số theo chỉ số (`listItem[ID] = amount`, `G/T217/gfDataStore.js:150-151,
+  168-171`), còn nút đóng băng tìm đối tượng (`listItem.find(e => e.ID === t)`, `:234-238`) ⇒ mảng có lỗ ⇒ `undefined.ID` ném TypeError
+  ngay khi vào phòng (`UPDATE_LIST_ITEM`, `F9/T217/gfMainFSM.js:136` → `F9/T341/gfFreezeSkill.js:94`). Server gửi `lItm: []` thẳng trong
+  2001, không bao giờ `iInf` (`backend/src/Platform.Protocol/BanCa/BanCaFrames.cs:262`) ⇒ không tìm thấy gì ⇒ nút tắt, không vỡ.
+
+### 3.2 `2002` (xuống)
+- `rkProm` bật nút "săn nhanh" (2200) — không gửi (mục 9).
+- `skInf` (súng kỹ năng của ghế) khoá nút tự bắn (`F9/T338/Player1999.js:18-31`).
+- `BulletMultiple` = 0 ⇒ client lấy lại mức cũ từ localStorage `betFish1999` (`F9/T221/gfPlayer.js:96`).
+- `rd` khác HĐ §5.3: mục 4.4.
+
+### 3.3 `2005` bắn (lên)
+Như HĐ §6.1. `fty` ∈ {0, 1, 2, 3, 5} (bảng `FIRE_TYPE_MAPPING`, `F9/T224/gfAutoFireController.js:38-47`, ghi đè `FireType` của 2005 ở
+`F9/T224/gfGameLayer.js:107, 125-133`); lúc tự bắn chạy, 2005 mang `fty` 0 (bật bot phát `IDLE_AUTO_FIRE`,
+`F9/T334/PopupAutoBotSetting1999.js:205`).
+
+### 3.4 `2007` trúng (lên / xuống)
+- Lên: `{fid, mult, bid, fty, sid?}` (`F9/T217/gfMainController.js:670-674`; `F9/T236/gfNetworkParser.js:938-949`):
+  - **`sid` bị bỏ khi bằng 0** (HĐ §7.1: gửi `sid` 0). Server đã nhận `sid` thiếu như 0 (`BanCaDeskSocket.cs:65`).
+  - `fty` ∈ {0, 4}: là `targetState` của đạn (`F9/T224/gfBulletLayer.js:37`), chỉ nhận NONE 0 hoặc AUTO_BOT 4
+    (`F9/T334/ButtonAutoBot1999.js:86-88`; `G/T231/gfBaseConfig.js:97-104`) — 0 kể cả lúc 2005 mang 2 / 3 ⇒ server
+    **không được** đòi `fty` của 2007 bằng `fty` của 2005 (server hiện không đọc `fty` của 2007).
+- Xuống: `FishID` **0 hoặc 320000** nghĩa là không bắt được (`G/T224/gfFishManager.js:161`) ⇒ server không cấp hai id này (mục 4.3).
+  2007 nhắm 32 / 39 / 79 bị client bỏ (`F9/T337/FishManager1999.js:19-26`).
+
+### 3.5 `2037` (xuống)
+Như HĐ §8.1, thêm: đang tự bắn mà ví ≤ 0 ⇒ client dừng bot, gửi 2050; ví < mức đạn ⇒ dừng bot và **mở popup tự bắn (gửi 2048)**
+(`F9/T334/PopupAutoBotSetting1999.js:334-349`).
+
+## 4. Thế giới cá
+
+### 4.1 Danh mục, hệ số, tốc độ
+- Hệ số: đo từ popup tự bắn trong `LD` — mỗi ô `FishCellAutoBot1999` có `fishID` và `textNode` trỏ nhãn `x…`
+  (`F9/T334/FishCellAutoBot1999.js:10-15`; nhãn `LD:27624-31228`) [ĐO]. Ô `Fish_Mini_0` không ghi `fishID` (Cocos bỏ giá trị mặc định 0)
+  ⇒ kind 0 [SUY]. Ảnh `SG/Sprites/Info_HeSoCa.png` (27 ô) cùng tập giá trị.
+- Tốc độ: `F9/T338/NodePoolConfig1999.js:12-285` (`FishMultiple: -1` ở mọi mục — hệ số không có trong mã) [ĐỌC]. Server ghi tốc độ client
+  × 1,005 (`backend/src/Games.BanCa/FishKinds.cs:88-130`).
+
+| kind | hệ số | tốc độ 1999 | server (`ThiemThu`) | ghi chú |
+|---|---|---|---|---|
+| 0–3 | x2, x3, x4, x5 | 100, 100, 80, 80 | 100,5 · 100,5 · 80,4 · 80,4 | |
+| 4 | x6 | **80** | 40,2 | khác |
+| 5 | x7 | 80 | 80,4 | |
+| 6 | x8 | **40** | 80,4 | khác |
+| 7–12 | x9, x10, x12, x15, x18, x20 | 60 | 60,3 | |
+| 13 | x25 | **40** | 20,1 | khác |
+| 14 | x30 | 40 | 40,2 | |
+| 15 | x20~60 | 40 | 40,2 | |
+| 16 | x50 | **20** | 60,3 | khác |
+| 17–21 | x30~100, x80, x100, x60~200, x150 | 40 | 40,2 | |
+| 22–25 | x180, x220, x100~500, x300 | 20 | 20,1 | |
+| 27 | — (mực laser) | 20 | 20,1 | |
+| 30 | x100~500 | 20 | 20,1 | |
+| 31 | — | 20 | 20,1 | **có cấu hình nhưng client không bao giờ tạo** (`F9/T337/FishManager1999.js:14-18`) |
+| 33 | ? | — | không có | mini boss (mục 4.5) |
+| 34, 35, 36, 37 | x80, x20, x5, x40 | 20 | không có | lính mini boss (`MiniBossGuardFish1999`) |
+| 43 | — (cá bom) | 20 | 20,1 | |
+
+Hệ số 0–25 và 30 **trùng** server. Server có mà 1999 không có: 911 (Vua Cá; ở 1999 kind 11 chỉ là cá thường), 90, 91, 92, 96, 910, 64. Kind lạ không có
+cấu hình ⇒ client bỏ im lặng (`G/T231/gfNodePoolConfig.js:345-348`; `G/T224/gfFishManager.js:287-297`).
+
+### 4.2 `2006` và đời cá
+- Đọc `fid`, `fkd`, `bt`, `pos` (2–4 điểm) và **`mul` / `mulier`** = cá may mắn x2..x5 (mới; `G/T235/gfBaseFish.js:114-141,
+  195-202`) — đợt này không gửi; `etf` đọc ở `G/T224/gfFishManager.js:48`.
+- **Không trừ `TimeFreeze`**: `_timeLost = max(0, (getTime() − BuildTick)/1000)` (`G/T235/gfBaseFish.js:123`); Sunwin trừ
+  (`cc-common/_restored_scripts/r048/gfBaseFish.ts:100`). Server không làm Hàn Băng ⇒ `tf` = 0 ⇒ không lệch.
+- Cá 3–4 điểm: chạy tốc độ thường từ P0 (`_timeSpent` = 0 khi không nối lại, `G/T235/gfMoveByPoint.js:35`), **đường bị cắt** ở
+  `D − đã trôi`, bỏ nếu đã trôi > ⅔·D (`G/T235/gfMoveByThreePoints.js:38-43, 100-101`) — giống Sunwin; câu "tăng tốc" của HĐ §5.2 đã sửa cùng bước này.
+
+### 4.3 Id cá
+Client bỏ `FishID` 0 và 320000 khi nhận 2007 (mục 3.4). Server đánh số `PhaseOf = (id − 1) / 10 000`
+(`backend/src/Games.BanCa/FishSchedule.cs:144, 215-218`) ⇒ 320000 là id cuối của pha 31 ⇒ bản `HaiThan` không cấp id này.
+
+### 4.4 `rd` của `2002`
+- Có `lf` thì **phải có `lpf`** (mảng, được rỗng): khi nối lại, âm thanh gọi `listFishGroup.find(kind 33)`
+  (`F9/T238/gfSoundController.js:56-68`, nhận `ListParadeFish` ở `G/T224/gfFishManager.js:191-197`) — HĐ không đòi.
+- `pkd` ngoài 0..4 ⇒ `cc.error`, không tạo đàn (`F9/T336/FishGroupMgr1999.js:13-33`).
+- Ô của `lpf`: `{fid, fkd, tf?, mul?, lItm?}`; `fkd` < 0 bị bỏ nhưng chỉ số ô vẫn tăng (`F9/T234/gfFishGroupData.js:57-61`).
+
+### 4.5 Đàn diễu hành và mini boss
+Server gửi `pkd`, `skd`, `lf` theo thứ tự ô; client tự tính mọi vị trí và thời gian. **Mốc là lúc nhận 2022**, không phải `buildTick`
+(`F9/T234/gfFishGroupHelper.js:59-63`; Sunwin `cc-common/_restored_scripts/r042/gfFishGroupHelper.ts:44-52`); cá hiện ≈ 4 s sau khi nhận
+(`:65-76, 83-113`). Không có 2032, âm dương, cá đầu đàn, 2055.
+
+| `pkd` | lớp | số ô | hết sau lúc nhận | server `ThiemThu` (`Parades.cs:65-78`) |
+|---|---|---|---|---|
+| 0 | `F9/T336/FishGroup011999.js` | 124 | ≈ 72 s | 143 ô / 65 000 ms |
+| 1 | `FishGroup021999.js` | 134 | 51 s | 75 / 54 000 |
+| 2 | `FishGroup031999.js` | 182 | 51 s | 182 / 51 000 — **khớp** |
+| 3 | `FishGroup041999.js` | 64 | 41,5 s | 127 / 66 200 |
+| 4 | `FishGroup051999.js` | 174 | ≈ 36,4 s | 59 / 45 000 (âm dương, 2032) |
+
+`tf` theo ô: đàn 02–05 trừ `tf/2`, đàn 01 không. Mini boss 33 (`F9/T224/gfMiniBoss33.js`): prefab có ở mọi phòng, đến như một ô của đàn
+[SUY mạnh: bỏ qua `pos`, đọc `buildTick` chữ thường `:146-179`]; giáp 5 món; **2007 xuống** (server) của 33 mang
+`mnbi {iid, die, bf}` (`iid` = ItemID, `bf` = BonusFish, `F9/T236/gfNetworkParser.js:146, 149`) — 2007 lên không bao giờ mang `mnbi`;
+chết ⇒ mọi cá bỏ chạy (`:261-282, 438-473`). Đợt này không gửi 33–37 (mục 11).
+
+## 5. Cá đặc biệt và Rồng
+
+- Laser: **mọi cá** có `sid` 1 trong 2007 xuống cấp súng laser, không kiểm kind 27 (`G/T235/gfBaseFish.js:258-313`).
+- Bom 43: client lưu vị trí khi nhận 2007 của con 43; `2014 {sid:5}` tới trước thì client **bỏ cả khung** (`G/T224/gfFishManager.js:56-71,
+  79-105`) ⇒ thứ tự bắt buộc 2007(43) rồi 2014.
+- Rồng 32 (phòng 3): đọc **`ip`** (PathID 1..3 → hoạt cảnh path1..path3, mặc định 1), không đọc `isL` (`F9/T342/gfDragon.js:14-17, 87`;
+  khoá `ip` `F9/T236/gfNetworkParser.js:141`). Sunwin đọc `isL` (`cc-common/_restored_scripts/r043/gfDragon.ts:58-60`). Ba đường dài
+  1261 khung / 30 fps ≈ 42 s; client không tự xoá Rồng ⇒ vẫn phải gửi 2043. 2044: nội dung không đọc.
+- Luật hũ Rồng trong ảnh 1999 (`SG/Sprites/Info_HuRong1.png`, `Info_HuRong2.png`): đủ 7 ngọc thì nổ hũ, đạn cao rơi ngọc nhiều — trùng
+  HĐ §10.2.
+
+## 6. Hũ và thông báo
+
+`1008` (sảnh) / `2036` (phòng), typ 1: **`data = [tên, tiền, loại]`** (HĐ §12.3: `[tên, 32|64, tiền]`) [ĐỌC]:
+- vị trí ba phần tử: `{userName:0, goldReward:1, jackpotType:2}` (`F9/T336/Config1999.js:85-88`);
+- `tên` phải là chuỗi: `getMessageText` chạy **ngoài** `try` (`F9/T225/gfNotifyJackpot.js:88-89`) → `formatUserName`
+  (`F9/T335/NotifyJackpot1999.js:57`; `G/T239/gfUtilities.js:68-73`) ném lỗi với số hoặc null; tin có `data[0]` trùng tên mình bị lọc
+  (`F9/T225/gfNotifyController.js:78-82`);
+- `tiền`: số, quy đổi tiền tệ rồi định dạng (`F9/T337/NetworkParser1999.js:59-72`);
+- `loại` so lỏng `==` (`F9/T225/gfNotifyJackpot.js:122-129`) với các loại chuỗi '32' (Rồng), '79', '39' (Thần) của `notifyConfig`
+  (`LD:24835`); loại khác ⇒ chuỗi mẫu rỗng ⇒ `JSON.parse` lỗi trong `try` ⇒ **tin bị bỏ im lặng** (`F9/T225/gfNotifyJackpot.js:87-93`).
+  Dạng của HĐ (`[tên, 32, tiền]`) ⇒ loại đọc ra là số tiền ⇒ mọi tin bị bỏ.
+- Câu chữ loại 32: "Chúc mừng {tên} nổ hũ thắng {tiền}" (`LANG:15`). typ 7 không bao giờ hiện (`F9/T335/NotifyJackpot1999.js:46-52`).
+
+## 7. REST lịch sử hũ
+
+| Mục | Giá trị |
+|---|---|
+| Gọi | `GET (apiUrl ‖ API_URL) + "jackpothistory/fish?" + tham số`, XHR, hạn 15 s, chỉ header `Content-Type`, **không token**; khác 200 ⇒ gọi lỗi (thân không rỗng thì gọi cả hàm thành công trước) (`G/T256/serviceRest.js:50-93`) |
+| Tham số | `serviceId=ktf_1999`, `from=(trang−1)·4`, `size=4` (`itemPerPage` 4, `LD:24976`), `type=GRAND-MAJOR-FORTUNE`, `betIds=<bc nối bằng "-">`, `c=VND` (`F9/T226/gfJackpotHistory.js:94-124`; `F9/T335/PopupJackpotHistory1999.js:11-28`) |
+| Khác HĐ §13 | không `/v2`, không `roomType`; `betIds` (I hoa; HĐ `betIDs`); `size` 4; thêm `type`; mỗi lần mở chỉ gọi một lần |
+| Trả lời | `{data:[{time, dn, betAmt, jpAmt, jpType}], total, error?}`; `error`, rỗng hoặc thiếu `data` ⇒ "Chưa có hũ nổ"; số trang ceil(total/4) (`F9/T226/gfJackpotHistory.js:80-93`) |
+| Hiển thị | `time` → "DD/MM hh:mm:ss"; `dn` dài hơn 18 ký tự thì lấy 15 ký tự + "...", `dn` không phải chuỗi ⇒ ném lỗi ở `.trim()` (`G/T249/utils.js:728-734`, gọi từ `G/T244/BaseCellHistory.js:31`); `jpType` GRAND (rồng) · MAJOR (bạc) · FORTUNE (vàng) (`P/JackpotCellHistory1999_e341dc50.prefab:279-301`) |
+| Đường | `API_URL` của cổng là "" ([`HOP-DONG-DANG-NHAP.md`](HOP-DONG-DANG-NHAP.md) mục tệp `/app-config.json`) ⇒ URL tương đối theo trang [SUY]; đo đường thật ở bước B5 |
+
+## 8. Mã lỗi (`1002` / `2029` / `2500`)
+
+Nội dung = `LANG.MessagesSystem[code]`, không có thì chính con số; thêm `"\n(Lỗi: n)"` trừ các mã 209, 212, 301, 302, 400, 9004
+(`G/T227/gfPopupPrompt.js:150-286`; `F9/T336/Config1999.js:84`). Khác HĐ §14:
+
+| Mã | 1999 |
+|---|---|
+| 103 | "Không tìm thấy loại phòng\n(Lỗi: 103)", nút "ĐỒNG Ý" chỉ đóng popup (mục 8.1) |
+| 106 | "Số dư hiện tại không khả dụng,\nvui lòng nạp thêm.\n(Lỗi: 106)" |
+| 107 | có chữ ("Tài khoản bạn không được hỗ trợ loại tiền tệ này…"), OK ⇒ tải lại trang |
+| 205 | dừng tự bắn (gửi 2050), popup hết tiền, OK ⇒ 2008 rời bàn |
+| 209 | đọc `rcode` để điền tên phòng; thiếu ⇒ chữ "undefined" |
+| 210, 211 | không có chữ ⇒ hiện "210\n(Lỗi: 210)" |
+| 212, 301, 302 | hiện con số, **không** lỗi `undefined.replace` như HĐ |
+| 104, 206 | vẫn "null" như HĐ ⇒ không gửi |
+| 9004 | khai báo nhưng giá trị thật là 210 (`lodash.merge`, `F9/T338/NetworkGameEvent1999.js:8-17`) ⇒ server không gửi |
+
+### 8.1 Phòng 4 bị từ chối: người chơi thấy gì
+Bấm nút phòng 4 ("Đón Lộc Thần Tiền") ⇒ client gửi `1006 {kind:"4"}`, **không bật màn chờ** (`F9/T225/gfLobbyLayer.js:153-166`). Server trả
+`1002 {code:103}` ⇒ `HIDE_WAITING` rồi popup (`F9/T337/MainController1999.js:54-86`; `G/T227/gfPopupPrompt.js:213-217, 282-286`):
+- tiêu đề "THÔNG BÁO" (`LANG:67`), nội dung **"Không tìm thấy loại phòng\n(Lỗi: 103)"** (`LANG:33`, "Lỗi: " ở `LANG:95`), nút
+  "ĐỒNG Ý" (`LANG:73`);
+- người chơi ở lại sảnh, socket sảnh vẫn mở, client không thử lại, không vỡ. Server im lặng thay vì trả 103 ⇒ bấm không thấy gì.
+
+## 9. Lệnh lên khác
+
+| Id | Khi nào | Server phải |
+|---|---|---|
+| **2048** `{rk}` | mở popup tự bắn: bấm nút, hoặc 2037 báo ví thấp khi bot chạy (mục 3.5) | 🔴 **trả 2048**, `{}` là đủ (`fkd` thiếu ⇒ `[]`, `ttl` thiếu ⇒ mục 1) (`F9/T334/PopupAutoBotSetting1999.js:396-414`). Client bật màn chờ **không hạn** trước khi gửi (`:244-270`; `F9/T229/gfWaitingLayer.js:34-66`) ⇒ im lặng là kẹt UI vĩnh viễn. Sunwin: im lặng (HĐ §15) |
+| 2049 `{fkd, ttl, rk}` · 2050 `{}` | bấm Start · bot dừng | im lặng được (không handler) |
+| 2045 | nút đóng băng | server không gửi `iInf` (mục 3.1) ⇒ nút tắt, không bao giờ tới |
+| 2200 | nút săn nhanh, chỉ hiện khi 2002 có `rkProm` | không gửi `rkProm` ⇒ không bao giờ tới (nếu tới mà im lặng: màn chờ 5 s rồi popup "Không thể kết nối tới máy chủ!", `F9/T224/gfQuickHuntBtn.js:31-43`) |
+| 1005 (nội dung nil) | app hiện lại khi đang ở sảnh (`F9/T217/gfMainController.js:560-561`) | như HĐ |
+
+## 10. Bẫy làm client hỏng (bắt buộc giữ)
+
+1. Trả 2048 (mục 9).
+2. `kind` trong câu trả lời 1006 (mục 2.3).
+3. `bc` ≤ 7 mức, cùng số mức mọi phòng (mục 3.1).
+4. Có `lf` thì có `lpf` (mục 4.4).
+5. 1007 / 2033 là đối tượng `{am}` (mục 2.2).
+6. Thông báo `[tên chuỗi, tiền, 32]` (mục 6); `dn` của REST hũ là chuỗi (mục 7).
+7. 2007 của cá bom trước 2014 `sid` 5 (mục 5).
+8. Không cấp `FishID` 320000; không tạo kind 31 (mục 4.1, 4.3).
+9. Không gửi `iInf` (mục 3.1).
+10. Không gửi 2057 (ở 1999 là "Thần biến mất", `F9/T343/GodManager1999.js:45, 65-69`), 9004, 104, 206.
+
+## 11. Đợt này không làm (client vẫn chạy)
+
+| Thứ | Client khi không có |
+|---|---|
+| Phòng 4 Đón Lộc Thần Tiền (39, 79, 1012/2034, `jpifn`, `dur`, 2042–2044, 2057 của Thần) | mục 8.1 |
+| Mini boss 33 "Trấn Hải Thần" và hộ vệ 34–37 (bước B3b) | không xuất hiện; popup tự bắn vẫn liệt kê ô của chúng (chọn cũng vô hại) |
+| Cá may mắn `mul` x2..x5 (bước B3b) | không vòng hệ số |
+| Đóng băng (`iInf`, 2045–2047), săn nhanh (`rkProm`, 2200), đạn khuyến mãi (`promf`, 2100/2101) | nút tắt / ẩn |
+
+**B3b** (lead cổng chốt 14/12): mini boss, hộ vệ và cá may mắn có luật trong ảnh ⇒ bắt buộc theo ảnh; làm ngay sau B3, trước phòng 4;
+RTP tính chính xác và chủ duyệt bảng số trước khi viết mã; công tắc 2400 chưa đề xuất mở cho chủ tới khi B3b xong. Nguồn từng số ghi
+tên ảnh + ngôn ngữ của ảnh:
+- `SG/Sprites/Info_TranHaiThan_1.png` (chữ Việt): "Thỉnh thoảng trong game sẽ xuất hiện một loại cá trận đặc biệt là màn hành quân của
+  Trấn Hải Thần cùng đoàn hộ vệ Long Cung." Hộ vệ x5, x20, x40, x80. "Khi bị tấn công, Hải Thần sẽ sử dụng các loại Pháp Bảo khác nhau để
+  tự vệ. Người chơi có thể phá vỡ các Pháp Bảo theo thứ tự như sau (càng còn ít Pháp Bảo thì Hải Thần càng dễ bị tiêu diệt):"
+- `SG/Sprites/Info_TranHaiThan_2.png` (chữ Thái, bảng Pháp Bảo chỉ có ở ảnh này; dịch nguyên văn ở plan B3b): khiên vàng x120, đinh ba
+  vàng x90, giáp tay vàng x60, mũ vàng x30, ngọc hồn x150 (điểm yếu), vảy cá x2~x10.
+- `SG/Sprites/Info_TinhNangDacBiet_x28.png` (chữ Khmer): cá may mắn, vòng x2 / x3 / x4 / x5.
+
+## 12. Chưa xác định
+
+1. Vị trí của 33 và lính trong đàn; nhịp thả cá và tỉ lệ kind của server gốc (server ta giữ lịch thả của `ThiemThu` với danh mục 1999).
+2. Phần luật mini boss ảnh không ghi: xác suất phá từng Pháp Bảo, chia thưởng khi nhiều người cùng bắn, nhịp xuất hiện; 33 sống bao lâu
+   (≈ 64 s, suy từ `gfMiniBoss33.js:107, 550-587`) — đề xuất kèm RTP ở plan B3b.
+3. `rk` trong 2048 / 2049 là chuỗi hay số; thời lượng thật của `ttl` 1..5.
+4. Hiển thị của Cocos khi ảnh súng thiếu (mức ≥ 8) — tránh bằng mục 10.3.
+5. Có ai nghe `LOGIN_ANOTHER_DEVICE` ngoài `G/` không (mã 104 / 206).
