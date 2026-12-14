@@ -288,15 +288,22 @@ Thứ tự gộp: L2d vào Sunwin TRƯỚC mọi thứ ghi ván 2305 / 2306 (§5
     bàn không thấy `wm`); cược sau hạn theo đồng hồ server ⇒ cmd 1 `c` 3001, không ghi gì; giữ hai cửa ⇒ từ chối; công tắc đóng ⇒ 15002
     cmd 1, không ghi gì, các khung khác `errC 10005` (câu 6). Đột biến: `wm` cho cả bàn ⇒ đỏ; bỏ kiểm hạn ⇒ đỏ; bỏ kiểm công tắc ở cược ⇒ đỏ.
     **Xong 14/12** (nhánh `portal/live-genb`, commit `f3d5f6d2`; lead cổng duyệt thiết kế 14/12). Khác plan: không `IDualGame` /
-    `LiveGameCatalog` (lệnh khai ở `ZoneCommands.ForGenerationB`, người kể riêng `TaiXiuLiveBigSmallNarrator`); công tắc đọc qua
+    `LiveGameCatalog` (lệnh khai ở `ZoneCommands.ForGenerationB`, người kể riêng — từ L4c là `LiveGenerationBNarrator<TGame>`); công tắc đọc qua
     `GameSwitchCache`, chưa đọc được ⇒ đóng (đột biến dời từ L4a); thêm bài host Sunwin không phục vụ plugin đời B; 15002 khai `ZoneStake`
     (cổng G1). `sid` = mã phiên của Dealer. Đột biến và số: `docs/NHAT-KY.md` mục L4b.
   - L4c — Xóc Đĩa Live 2306 (V1): như L4b với 14xxx, thêm 14010 (cả lô hoặc không gì; đóng ⇒ cmd 1), 14016, 606 / 202; ánh xạ `eid` 0..6
     ↔ cửa luật. Đột biến: đảo một cặp `eid` ⇒ đỏ.
-  - L4d — sảnh và REST: 10003 / 10004 trên socket mini, `lRs`; REST lịch sử `vgmn_110` / `vgmn_109`, XĐ có ô kết quả riêng (câu 7). Người theo
+    **Xong 14/12** (nhánh `portal/live-genb`, commit `e95aed06`; lead cổng duyệt thiết kế 14/12). Người kể, người xem, cách kể và lệnh của
+    L4b thành phần CHUNG của hai game (`Games/Live/GenerationB/`), mỗi game một bản generic theo game — để mỗi người kể là một dịch vụ
+    chạy nền có kiểu riêng (đăng ký bằng factory hai lần cùng một kiểu thì chỉ còn một). Phần riêng một game sau `ILiveGenerationBGame`,
+    khung sau `ILiveGenerationBWire`; byte của TX giữ nguyên. Theo lời lead: thiếu tiền ở XĐ là 3000 (3006 làm trang rời bàn); 14010 kiểm
+    từng `v`, `eid` lặp, tổng có kiểm tràn ⇒ 3001 không gửi lõi; 14016 `uid` chuỗi, `m` 0; 606 tối đa 1 khung / giây, chỉ khi mở. Không có
+    202 (client chỉ đọc `tTU` ở đó, 606 đủ). Đột biến và số: `docs/NHAT-KY.md` mục L4c.
+  - L4d — sảnh và REST: 10003 / 10004 trên socket mini, `lRs`; REST lịch sử `vgmn_110` / `vgmn_109`, XĐ ghi kết quả trong chữ `game_your_bet`
+    (câu 7 đã đổi; luật tóm ở hợp đồng §5, Preview của làn Client đời B ĐẠT 14/12). Người theo
     sau thứ hai của 10001 ⇒ tổng quát hoá một lần thành danh sách (hợp đồng mục 0, dưới bảng).
-  - L4e — hai vá client, ghi CHỜ GÓI ở `VA-CLIENT.md` của cả hai cổng (14/12): ẩn TV (bảo mật, đi trước; bắt buộc trước khi mở công tắc:
-    hợp đồng mục 6) và ô lịch sử cược XĐ (câu 7), cùng một bản build.
+  - L4e — vá client ẩn TV (bảo mật, đi trước; bắt buộc trước khi mở công tắc: hợp đồng mục 6), ghi CHỜ GÓI ở `VA-CLIENT.md` của cả hai
+    cổng. Làn Client đời B đã làm (Go88 `638326123`, Hitclub `5e696be41`, Preview ĐẠT 14/12); vá ô lịch sử XĐ (L2) BỎ (câu 7 đã đổi).
   - Sau L4 — tip ảo người chia (15017 / 14017, `tDC`; AK 74 / RK 33): bước riêng, sau L5 cũng được (câu 4).
 
 ### L5 — hũ theo ảnh luật (bước riêng sau L2; công tắc 2305 / 2306 KHÔNG mở trước khi xong)

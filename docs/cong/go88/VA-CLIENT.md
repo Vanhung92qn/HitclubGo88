@@ -457,24 +457,25 @@ Chủ chốt 13/12: Hitclub build trước (bản build `a4589828e`, `../hitclub
   - Sau khi bản build có vá ra (không trước): đóng băng lại kho `go88-fouls.json` bằng `tools/maubinh-diff/go88-labels.mjs --freeze`
     (§13.1). Bài "16 cặp dạng" của `Go88ClientOracleTests` đổi thành 0 cặp.
 
-- **L1 và L2 — Live đời B: ẩn TV, ô lịch sử cược Xóc Đĩa Live** (lead cổng chốt 14/12, [`HOP-DONG-LIVE.md`](HOP-DONG-LIVE.md) mục 0 câu 5
-  và 7; làn Live đời B nêu, CHƯA LÀM). Cùng một bản build với Hitclub (`../hitclub/VA-CLIENT.md`, cùng mục). Công tắc 2305 / 2306 KHÔNG mở
-  trước khi bản build có hai vá này phát hành.
+- **L1 — Live đời B: ẩn TV** (lead cổng chốt 14/12, [`HOP-DONG-LIVE.md`](HOP-DONG-LIVE.md) mục 0 câu 5; làn Live đời B nêu; làn Client
+  đời B ĐÃ LÀM `638326123`, Preview ĐẠT 14/12, chờ gói). Cùng một bản build với Hitclub (`../hitclub/VA-CLIENT.md`, cùng mục). Công tắc
+  2305 / 2306 KHÔNG mở trước khi bản build có vá này phát hành. (L2 — ô lịch sử cược XĐ — BỎ: xem dưới.)
   - **L1 — ẩn TV khi game không có video (bảo mật, đi trước).** `setTVUrl()` chạy mỗi lần mở game: TX `T099/TXLiveController.ts:117` (và
     `:594`, `:769`), XĐ `T774/XDLiveController.ts:369` (và `:1682`). Nó dựng `homeUrl + urlHtml + "?token=" + <access token> + …`
     (`T099/TXLiveController.ts:1233-1272`, `T774/XDLiveController.ts:1538-1577`). Hai game không có video ⇒ profile không có
     `livestreamGames[gid]` ⇒ `urlHtml` rỗng ⇒ webview TV mở trang chủ của cổng với access token trong query, mỗi lần mở game.
-    Sửa trong thân `setTVUrl` (TX `:1233-1235`, XĐ `:1538-1540`), để mọi chỗ gọi đều được: `urlHtml(gid)` rỗng ⇒ không gán `tivi.url`, ẩn
-    node TV. Có `urlHtml` ⇒ như cũ.
-  - **L2 — ô lịch sử cược XĐ Live.** `T774/LSCXDLiveItem.ts:12-65` chép từ TX: đọc `result.dice1..3`, vẽ xúc xắc, ghi Tài / Xỉu ⇒ với XĐ ô kết
-    quả rỗng. Sửa: đọc ô riêng của XĐ mà backend gửi, `result.d1` = số đồng TRẮNG như `d1` của 14006 (đo 1 xong 14/12,
-    `../THIET-KE-LIVE-DOI-B.md` §7; số đỏ = 4 − `d1`), ghi số đỏ / trắng bằng đúng chữ của `T774/TableCellLSHXocDiaLive.ts:95-111` ("4 Đỏ", "3 Đỏ - 1 Trắng", "2 Đỏ - 2 Trắng", "1 Đỏ - 3 Trắng",
-    "4 Trắng"), dòng hai "Chẵn" / "Lẻ" ở chỗ TX ghi Tài / Xỉu (`lbResult2`); không vẽ xúc xắc. Backend không bao giờ gửi `dice1..3` giả cho XĐ.
-  - **Người chơi thấy gì khác**: khung TV của TX Live và XĐ Live trống (ẩn) thay cho trang chủ thu nhỏ trong khung; ô "Kết quả" của lịch sử
-    cược XĐ Live ghi số đỏ / trắng và chẵn / lẻ thay cho ô trống.
-  - Cách kiểm (Preview): profile không `livestreamGames` ⇒ mở TX Live, XĐ Live ⇒ 0 yêu cầu tới `homeUrl` có `token=`, node TV ẩn; profile có
-    `livestreamGames[gid].urlHtml` ⇒ TV gán như cũ. Lịch sử cược XĐ với một dòng có ô kết quả XĐ ⇒ đúng chữ của số đỏ đó; dòng không có ô ⇒
-    ô trống, không lỗi.
+    Sửa trong thân `setTVUrl` (trước vá TX `:1233-1235`, XĐ `:1538-1540`; sau vá TX `:1233-1247`, XĐ `:1538-1552`), để mọi chỗ gọi đều được:
+    `urlHtml(gid)` rỗng (`StringUtil.isNullOrEmpty`) ⇒ gán `tivi.url = ""`, `disableTV(false)` (TV ra ngoài màn hình, y = 5000), tắt node TV.
+    Gán `""` thay cho "không gán" (lead cổng duyệt): mọi chỗ bật TV lại đều hỏi `"" !== this.tivi.url` (TX `:560, :584, :1202`; XĐ `:1111,
+    :1697, :1762`), `setTVCorner` gán `""` rồi gọi lại `setTVUrl(false)`; `reloadStream` chỉ bật lại node, node vẫn ngoài màn hình. Có
+    `urlHtml` ⇒ như cũ.
+  - **L2 — ô lịch sử cược XĐ Live: BỎ** (lead cổng 14/12 tối). Popup `LSCViewXDLive` / `LSCViewXDLive2` không có cột "Kết quả" (chỉ Phiên /
+    Thời Gian / Tổng Cược / Tiền Thắng / Chi Tiết Chơi); `lbResult2` đè lên "Chi Tiết Chơi". Ô "Chi Tiết Chơi" hiện NGUYÊN VĂN
+    `game_your_bet` (`T774/LSCXDLiveItem.ts:15-19`) ⇒ server ghi kết quả trong chữ đó, hai dòng (`HOP-DONG-LIVE.md` §5); làn Client đời B đã
+    Preview chuỗi dài nhất ĐẠT. Không vá client.
+  - **Người chơi thấy gì khác**: khung TV của TX Live và XĐ Live trống (ẩn) thay cho trang chủ thu nhỏ trong khung.
+  - Cách kiểm (Preview): profile không `livestreamGames` ⇒ mở TX Live, XĐ Live ⇒ 0 iframe, 0 yêu cầu mang token, 0 lỗi, 0 vi phạm CSP; profile
+    có `livestreamGames[gid].urlHtml` ⇒ TV gán như cũ (ĐẠT 14/12 ở cả hai client).
 
 ### Đề xuất cho chủ, chưa làm
 

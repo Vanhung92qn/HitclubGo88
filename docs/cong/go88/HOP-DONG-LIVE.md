@@ -1,7 +1,8 @@
 # Hợp đồng dây — Live đời B: Tài Xỉu Live (mã chuẩn 2305, `vgmn_110`) và Xóc Đĩa Live (2306, `vgmn_109`)
 
 Ngày: 2026-12-14 · Trạng thái: 🟢 lead cổng chốt bảy câu mục 0 (14/12); L4a xong 14/12 (`0798ee62`: socket, zone, profile, cửa, ảnh
-chụp bảo trì); L4b Tài Xỉu Live xong 14/12 (`f3d5f6d2`: ván, cược, `wm`, chat, công tắc), kế L4c Xóc Đĩa — plan dây bước L4 của
+chụp bảo trì); L4b Tài Xỉu Live xong 14/12 (`f3d5f6d2`: ván, cược, `wm`, chat, công tắc); L4c Xóc Đĩa Live xong 14/12 (`e95aed06`: một
+người kể và một bộ lệnh chung cho hai game, 14010, 14016, 606), kế L4d sảnh + REST — plan dây bước L4 của
 [`../THIET-KE-LIVE-DOI-B.md`](../THIET-KE-LIVE-DOI-B.md) §4. Lớp tiền, luật, nguồn ván: thiết kế đó (L2a–L2e, L2b) và
 [`../../THIET-KE-LIVE.md`](../../THIET-KE-LIVE.md).
 
@@ -28,7 +29,7 @@ Mục lục: 0 Bảy câu đã chốt · 1 Kết nối · 2 Tài Xỉu Live · 3
 | 4 | Tip người chia (15017 / 14017) | L4 không tip: không gửi `tDC` ⇒ tab tip tắt (§2.2). Tip ảo (AK 74 / RK 33) là **một bước riêng sau L4** (sau L5 cũng được), có trong plan, không phải "nếu chủ muốn" |
 | 5 | TV | Công tắc 2305 / 2306 KHÔNG mở trước vá client ẩn TV (thiết kế §6.1): không có `livestreamGames[gid]` thì TV vẫn tải `homeUrl?token=<access token>…` mỗi lần mở game (§6). Vá ghi ở `VA-CLIENT.md` của CẢ HAI cổng, đánh dấu CHỜ GÓI, là mục bảo mật đi trước |
 | 6 | Game đóng công tắc | `errC: 10005` trong 15000 / 14000 / 15005 / 15006 / 15007 ⇒ client hiện "đang bảo trì" và sảnh đánh dấu bảo trì; 15002 / 14002 / 14010 khi đóng ⇒ cmd 1, không ghi gì (§7). Bài e2e có ca "đóng" |
-| 7 | Lịch sử cược XĐ | **Vá client**: ô XĐ V1 hiện kết quả XĐ (số đỏ / trắng, cùng chữ với `TableCellLSHXocDiaLive`) thay cho `result.dice1..3` chép nhầm từ TX (§5). Backend gửi một ô riêng của XĐ: `result.d1` = số đồng TRẮNG (cửa sáng), như `d1` của 14006 (đo 1 xong 14/12: tầng dây đổi từ số đỏ của luật, `d1` = 4 − đỏ); không bao giờ giả `dice1..3`. Cùng bản build với vá TV, CHỜ GÓI |
+| 7 | Lịch sử cược XĐ | ~~Vá client, ô `result.d1`~~ — **đổi (lead cổng, 14/12 tối)**: popup lịch sử XĐ không có cột "Kết quả", `lbResult2` đè lên "Chi Tiết Chơi" ⇒ bỏ vá L2. Server ghi kết quả vào chữ `game_your_bet` (hai dòng, luật tóm ở §5); không gửi `result`, không bao giờ giả `dice1..3` |
 
 Tệp D-A chạm (câu 1). Dưới `backend/src/Platform.GameHost/`:
 - `Realtime/Dialects/SimmsJsonSocketDialect.cs`: `Served` (`:49`, thêm `live`), `ZoneOf` (`:111-115`, zone `MiniGame2` về zone Dual), `ServesZone`
@@ -40,8 +41,10 @@ Tệp D-A chạm (câu 1). Dưới `backend/src/Platform.GameHost/`:
   `FollowedFromLobby`) — để đẩy 10003 / 10004; và `Games/Slots/LobbyJackpotRows.cs` (`SimmsJsonLobbyJackpotRows`, `:48`) nếu `lRs` đi qua 10000.
   Lead cổng: nếu thêm người theo sau thứ hai của 10001 thì tổng quát hoá MỘT lần thành danh sách người theo sau (mỗi người nhận 10001 một
   lần, giữ phép đếm), ghi rõ phần chung đổi lớn cỡ nào; không lồng hàm này trong hàm kia. Bắn Cá B3 cũng thêm lệnh đời B: ai sau thì rebase.
-- Mã mới của hai game ở thư mục bản trong họ (`Games/TaiXiu/LiveBigSmall/`, `Games/XocDia/LiveSevenGates/`), không chạm tệp trên ngoài các
-  dòng đăng ký.
+- Mã mới không chạm tệp trên ngoài các dòng đăng ký. Từ L4c: phần chung của hai game (người kể, người xem, lệnh, đăng ký) ở
+  `Games/Live/GenerationB/`, mỗi game một bản (`LiveGenerationBNarrator<TGame>`, `LiveGenerationBCommands<TGame>`); phần riêng một game
+  (`ILiveGenerationBGame`: gid, cửa theo `eid`, cách viết kết quả, chữ, mã từ chối) ở thư mục bản trong họ (`Games/TaiXiu/LiveBigSmall/`,
+  `Games/XocDia/LiveSevenGates/`); khung dây (`ILiveGenerationBWire`) ở `Platform.Protocol`.
 
 Hạ tầng (lead cổng thêm khi duyệt):
 - `deploy/portal/Caddyfile:61` `@genbSockets path /ws/card /ws/mini`: thêm `/ws/live`. Không có bài tự thử Caddy cho cửa cổng:
@@ -173,6 +176,28 @@ Cửa `eid` 0..6 theo nút (`T774/XDLiveEntryButton.ts:24, 82-83`): 0 "4 Đỏ",
 - **14008**: như 15008; `fu == "SYSTEM"` tô vàng; `cH[]` thêm `iB` (khác 0 ⇒ bỏ dòng).
 - 3006 / 3007 (cmd 1): người trong `listLiveStream` thì đăng ký lại, người khác rời bàn (`:620-626`).
 
+### 3.3 Ta gửi gì (L4c, `XocDiaLiveSevenGatesFrames`, `XocDiaLiveSevenGatesGame`)
+
+- `eid` → cửa luật (`XocDiaLiveSevenGate`): 0 → 4 Đỏ (3), 1 → 3 Đỏ 1 Trắng (5), 2 → 2-2 (7), 3 → 1 Đỏ 3 Trắng (6), 4 → 4 Trắng (4),
+  5 → Chẵn (1), 6 → Lẻ (2). `bs[]` luôn đủ 7 cửa theo thứ tự `eid`.
+- Tỉ lệ trả: của luật 2306 (`XocDiaLiveSevenGatesRules`), đã so với ảnh luật của client (`assets/_atlas/XDLiveFaq.png`, khung
+  `noiDungTraThuong`, giống hệt ở G và H): Chẵn / Lẻ 1:2, 2 đỏ 2 trắng 1:2,65, 3-1 1:4, 4 cùng màu 1:16, "đã bao gồm tiền cược", phế trên
+  cửa thắng (2% phần thắng). Ví dụ 1 000 trên 3 Đỏ 1 Trắng thắng ⇒ `wm` 3 940.
+- **14000**: `sid`, `gS` (3 khi đã kể kết quả, còn lại 2; `rmT` > 0 chỉ khi ván của ta đang nhận cược), `rmT`, `tFB`, `bs[] {eid, v, b}`,
+  `d1` (chỉ ở `gS` 3), `htr[] {d1, sid}`, `dlN`, `cH[] {fu, mgs, iB: 0}`, `tTU`, `mLC` 40, `tJpV` 0, `errC` 0. Không `tDC` (tab tip tắt).
+  Đóng công tắc ⇒ ảnh chụp bảo trì `{sid:0, gS:1, rmT:0, tFB:0, htr:[], bs:[], cH:[], dlN:"", tTU:0, errC:10005}`.
+- **14002 / 14010** trả bằng 14002 `bs[] {eid, b, v}` của các cửa mình giữ (client không có xử lý riêng cho 14010).
+- **14010** (đặt lại / gấp đôi): MỘT yêu cầu tới lõi (`BetAsync` nhiều dòng), nhận cả lô hoặc từ chối cả lô. Mỗi `v` trong [1, 2^53 − 1]; mỗi
+  `eid` là một cửa và chỉ một lần (lõi gộp hai dòng cùng cửa ⇒ ta chặn trước); tổng cộng có kiểm tràn và ≤ 2^53 − 1; `b` rỗng hoặc nhiều
+  dòng hơn số cửa ⇒ sai. Sai ⇒ cmd 1 3001 im, không gửi lõi (lead cổng, 14/12). Công tắc, hạn đóng và `sid` kiểm như 14002.
+- **14007**: `bs[] {eid, v}`, `tTU`, `dlN`, `errC`. **14006**: `d1`, `sid`, `wm` (chỉ người được trả, đọc sau COMMIT; người khác 0), `jpV` 0,
+  `tJpV` 0, `iJp` false, `dlN`, `errC`; không `jPEI`.
+- **`tTU`** = số người chơi khác nhau đang xem game trên host này (14000, 14007). **606 `{tTU}`** chỉ khi số đổi, tối đa 1 khung / giây mỗi game,
+  chỉ khi công tắc mở (`:768-771`; lead cổng, 14/12).
+- **14016**: những người đang xem trên host này, mỗi người một lần: `uid` = mã người chơi dạng CHUỖI (popup so bằng `localeCompare`,
+  `T009/PopupUserBauCuaMoreNew.ts:66, 137`), `m` 0 (không lộ số dư hay tiền cược của ai cho người khác), `a` "", `dn` tên hiển thị (lead cổng, 14/12).
+- **14011**: `{jpl: []}` (trước L5). **14008**: như 15008 (§8).
+
 ## 4. Sảnh
 
 - Khi game đang mở, sảnh nghe khung Live 14000/14005/14006/14007, 15000/15005/15006/15007: `errC == 10005` ⇒ đánh dấu `qs_xocdia-102` /
@@ -191,7 +216,19 @@ Cửa `eid` 0..6 theo nút (`T774/XDLiveEntryButton.ts:24, 82-83`): 0 "4 Đỏ",
 ([`HOP-DONG-MINI-SLOT.md`](HOP-DONG-MINI-SLOT.md) mục 7, `T075/SlotLSCView.ts:57-76, 105-123`). Trả `{data: [{_source: {id, game_winlost,
 game_stake, created_time, created_time_ts, game_your_bet, game_ticket_status, game_name, amount_after, tsId}, result: {dice1, dice2, dice3}}],
 total}`. TX: `result.dice1..3`, `tsId == "1"` ⇒ nút chi tiết (`T101/LSCTXLiveItem.ts:12-56`). XĐ V1: ô bảng cũng đọc `dice1..3` và hiện
-Tài / Xỉu (`T774/LSCXDLiveItem.ts:12-65`) ⇒ chốt câu 7: vá client, ô hiện số đỏ / trắng; backend gửi ô riêng của XĐ, không giả `dice1..3`.
+Tài / Xỉu (`T774/LSCXDLiveItem.ts:12-65`); popup không có cột "Kết quả" ⇒ câu 7 (đổi): không vá client, không gửi `result`, kết quả nằm
+trong chữ `game_your_bet`, ô "Chi Tiết Chơi" (`LbCuaDat`) hiện NGUYÊN VĂN (`T774/LSCXDLiveItem.ts:15-19`).
+
+**`game_your_bet` của XĐ Live** (lead cổng 14/12; làm cùng REST ở L4d). Hai dòng, ngăn bằng `\n`; tiền viết `#,0` như lịch sử TX thường
+(`SimmsJsonRest.History.Money`, "10,000"); không bao giờ có `#` (`clickButtonDetail` tách chữ theo `#`, `:57-65`); `tsId` khác "1".
+- Dòng 1: một cửa ⇒ `Đặt <tên cửa> <tiền>`; từ 2 cửa ⇒ `Đặt N cửa: <tổng>`. Tên cửa đúng chữ `TableCellLSHXocDiaLive.ts:95-111`
+  (`XocDiaLiveSevenGatesRules.GateWords`).
+- Dòng 2: đã quyết toán ⇒ `Kết quả: <mặt> (Chẵn|Lẻ)` (mặt theo số đỏ: "4 Đỏ" … "4 Trắng"); ván huỷ-hoàn ⇒ `Ván huỷ - Hoàn trả <tiền>`;
+  chưa xong ⇒ `Chờ kết quả`.
+- Bề rộng (làn Client đời B Preview 14/12 trên popup thật `LSCViewXDLive` của cả hai client, MyriadPro-Bold 20, rộng 450 / 370 khi `tsId` "1",
+  hàng cao 84): mọi chuỗi tới 13 chữ số đều đúng 2 dòng ở cả hai bề rộng; dòng kết quả dài nhất "Kết quả: 2 Đỏ - 2 Trắng (Chẵn)" 263 px;
+  ở 370 dòng "Ván huỷ - Hoàn trả …" giữ 2 dòng tới 15 chữ số, 2^53 − 1 gãy thành 3 dòng nhưng vẫn trong hàng ⇒ không rút gọn tiền.
+  Ảnh và kịch bản: thư mục `l2-xoc-dia-live` trong `H:\clients\_anh-preview`.
 
 ## 6. TV
 
@@ -206,10 +243,11 @@ có mục mà thiếu `urlHtml` ⇒ `undefined.includes` ném. Hai game không c
   số dư" đổi thành "Bạn không đủ số dư". Mã: 3001, 3006 thiếu tiền, 3007 đá, 3010 (`T084/GameLiveBaseData.ts:11-15`).
 - Cược bị từ chối (hết giờ theo đồng hồ server, vượt trần, cấm giữ hai cửa TX, ván không còn nhận) ⇒ cmd 1 với mã và chữ; không ghi gì.
 - Game đóng công tắc (chốt câu 6): 15002 / 14002 / 14010 ⇒ cmd 1, không ghi gì; các khung 15000 / 14000 / 15005 / 15006 / 15007 mang `errC 10005`.
-- Mã cmd 1 của TX Live (L4b, `TaiXiuLiveBigSmallWords.For`):
+- Mã cmd 1 của hai game (L4b, L4c, `LiveGenerationBWords.For`; mã thiếu tiền là của game: `ILiveGenerationBGame.Refusal`):
   - 3001 "Đã hết thời gian đặt cược." (client im): hết giờ theo đồng hồ server, `sid` không phải ván đang nhận, ván không còn nhận, thân hỏng;
-  - 3006 "Bạn không đủ số dư": thiếu tiền, vượt trần cửa / ván (như Sunwin `TaiXiuLiveWords`);
-  - 3000 (mã của ta, client hiện popup): dưới mức 1 000, giữ hai cửa, phiên đăng nhập hết, quá nhanh, bận, người bị cấm game (cổng G1, trước
+  - 3006 "Bạn không đủ số dư": thiếu tiền, vượt trần cửa / ván (như Sunwin `TaiXiuLiveWords`) — CHỈ TX. XĐ gửi 3000 với cùng chữ: trên 3006 /
+    3007 trang XĐ rời bàn (`T774/XDLiveController.ts:620-626`; lead cổng, 14/12);
+  - 3000 (mã của ta, client hiện popup): dưới mức 1 000, giữ hai cửa (TX), phiên đăng nhập hết, quá nhanh, bận, người bị cấm game (cổng G1, trước
     bộ xử lý); ván của ta bị huỷ thì người đã cược nhận "Phiên #sid đã bị huỷ do sự cố. Tiền cược đã được hoàn lại.";
   - 10005 với chữ bảo trì: công tắc đóng, hoặc host chưa đọc được công tắc (đọc lỗi ngay từ đầu ⇒ đóng).
 - Công tắc là chốt DUY NHẤT ở lệnh cược: lô cược của lõi không đọc nó (chỉ bộ lái ván đọc trong SQL khi mở ván). Người kể đọc qua
@@ -225,13 +263,18 @@ có mục mà thiếu `urlHtml` ⇒ `undefined.includes` ném. Hai game không c
 - Gửi khi socket chưa mở thì mất im (`WSLiveGamesHandle.ts:74-79`).
 - `dI` của tip luôn −2; TV TX đọc cờ subprotocol của gid XĐ (G `TXLiveController.ts:1239`).
 - Chat TX Live: dòng chứa "txl" bị client tách làm dòng xúc xắc không kiểm (`T101/TXLiveChatController.ts:111-115, 286-287`); không có dấu
-  cách thì ném. Ta gửi "txl" thành "TXL" ở 15008 và `cH` (`TaiXiuLiveBigSmallNarration.ShownChat`). Luật phòng chat 2305: không đòi số dư
+  cách thì ném. Ta gửi "txl" thành "TXL" ở 15008 và `cH` (`TaiXiuLiveBigSmallGame.ShownChat`). Chat XĐ Live không có bẫy đó: dòng đi
+  nguyên văn (`T774/ChatXDLiveController.ts:205-237`). Luật phòng chat 2305 và 2306 (`LiveGenerationBHosting.ChatRules`): không đòi số dư
   tối thiểu, dài tối đa 40 (`mLC` 40).
 
 ## 9. Ngoài phạm vi L4
 
 Xóc Đĩa Live V2 (`vgmn_111`); các lối TechPlay (`socketTechPlay`, khoá `"create-game"`, `"game-result"`…, tiền × 1 000) và plugin mini
 `taiXiuLiveTipPlugin` / `xocDiaLiveTipPlugin`; REST cũ `urlTXLive` / `urlXDLive`; hũ (15100 / 14100, 15011 / 14011 có dữ liệu): L5.
+- `socketTechPlay` không dùng: profile để `""` (vá C-1 của làn Client đời B). Ô sảnh của 2305 / 2306 là loại `LiveMini`
+  (`assets/_frompack/configLobby_3b7c5b6e.json`: G `:754, :782`; H `:800, :832`), chốt mở game chỉ hỏi mạng (`T589/LobbyGameLaunchHandler.ts:139-144`);
+  chỉ loại `Live` (`:133-138`) đòi socket TechPlay mở. Profile gửi `configLobby` rỗng ⇒ sảnh dùng ô đóng gói (`T589/LobbyViewController.ts:328-331`).
+  Đừng trỏ `socketTechPlay` về `/ws/live`: TechPlay nói giao thức khác (`T642/WSTechPlayHandle.ts:59-64`).
 
 ## 10. Sửa ghi chú cũ
 

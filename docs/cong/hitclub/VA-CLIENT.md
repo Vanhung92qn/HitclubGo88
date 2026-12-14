@@ -310,13 +310,14 @@ Trình duyệt dưới CSP cổng: máy chủ tĩnh của làn, CSP như `deploy
   - Sau khi bản build có vá ra (không trước): đóng băng lại kho `go88-fouls.json` bằng `tools/maubinh-diff/go88-labels.mjs --freeze`
     (§13.1). Bài "16 cặp dạng" của `Go88ClientOracleTests` đổi thành 0 cặp.
 
-- **L1 và L2 — Live đời B: ẩn TV, ô lịch sử cược Xóc Đĩa Live** (lead cổng chốt 14/12, [`../go88/HOP-DONG-LIVE.md`](../go88/HOP-DONG-LIVE.md)
-  mục 0 câu 5 và 7; làn Live đời B nêu, CHƯA LÀM). Cùng vá với Go88 (mục L1, L2 trong "Chờ gói" của
+- **L1 — Live đời B: ẩn TV** (lead cổng chốt 14/12, [`../go88/HOP-DONG-LIVE.md`](../go88/HOP-DONG-LIVE.md) mục 0 câu 5; làn Live đời B nêu;
+  làn Client đời B ĐÃ LÀM `5e696be41`, Preview ĐẠT 14/12, chờ gói). Cùng vá với Go88 (mục L1 trong "Chờ gói" của
   [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, cách sửa, người chơi thấy gì khác và cách kiểm ghi ở đó). Công tắc 2305 / 2306 KHÔNG mở
-  trước khi bản build có hai vá này phát hành. Ở Hitclub chỉ khác số dòng và thư mục:
-  - **L1 — ẩn TV**: TX `T099/TXLiveController.ts:115` (và `:592`, `:767`), thân `setTVUrl` `:1226-1228`, `getLiveUrl` `:1229-1265`; XĐ
-    `T775/XDLiveController.ts:369` (và `:1682`), thân `setTVUrl` `:1538-1540`, `getLiveUrl` `:1541-1577`.
-  - **L2 — ô lịch sử cược XĐ**: `T775/LSCXDLiveItem.ts:12-65` (khác Go88 đúng một dòng import); chữ ở `T775/TableCellLSHXocDiaLive.ts:95-111`.
+  trước khi bản build có vá này phát hành. Ở Hitclub chỉ khác số dòng và thư mục:
+  - **L1 — ẩn TV**: TX `T099/TXLiveController.ts:115` (và `:592`, `:767`), thân `setTVUrl` trước vá `:1226-1228`, sau vá `:1226-1240`,
+    `getLiveUrl` `:1229-1265` (trước vá); XĐ `T775/XDLiveController.ts:369` (và `:1682`), thân `setTVUrl` trước vá `:1538-1540`, sau vá
+    `:1538-1552`, `getLiveUrl` `:1541-1577` (trước vá). `StringUtil` ở `T640` (đã import, TX `:10`, XĐ `:7`).
+  - **L2 — ô lịch sử cược XĐ: BỎ**, như Go88 (server ghi kết quả trong `game_your_bet`).
 
 ### C3 — đổi asset `_frompack` về tên gốc (chủ chọn cách (ii) 14/12; đã làm, chờ gói)
 

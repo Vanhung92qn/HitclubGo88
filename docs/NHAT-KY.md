@@ -3,6 +3,58 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Live đời B L4c: Xóc Đĩa Live 2306 trên socket Live đời B; người kể và lệnh chung cho hai game
+
+- **Việc:** bước L4c của `docs/cong/THIET-KE-LIVE-DOI-B.md` §4, theo `docs/cong/go88/HOP-DONG-LIVE.md` §3 / §7; lead cổng duyệt thiết kế 14/12
+  (phần A tổng quát hoá, phần B Xóc Đĩa, các điểm (a)–(e)).
+  - Tổng quát hoá MỘT lần (đã hẹn ở L4b): người kể, người xem, cách kể và lệnh của TX thành phần chung `Games/Live/GenerationB/`
+    (`LiveGenerationBNarrator<TGame>`, `LiveGenerationBWatcher`, `LiveGenerationBNarration`, `LiveGenerationBCommands<TGame>`,
+    `LiveGenerationBHosting.AddLiveGenerationB<TGame>()`). Phần riêng một game sau `ILiveGenerationBGame` (`TaiXiuLiveBigSmallGame`,
+    `XocDiaLiveSevenGatesGame`, ở thư mục bản trong họ); khung sau `ILiveGenerationBWire` (`Platform.Protocol/Live/LiveGenerationBTable.cs`;
+    `TaiXiuLiveBigSmallFrames`, `XocDiaLiveSevenGatesFrames`). Byte của TX không đổi (bài L4b xanh nguyên văn).
+  - Xoá: bốn tệp TX riêng của L4b, `XocDiaLiveSevenGatesCommands.cs`, `Games/Live/LiveMaintenanceSnapshot.cs` (hết người dùng; lead duyệt).
+- **🔴 Vì sao generic theo game:** `AddHostedService(factory)` đăng ký qua `TryAddEnumerable`, phân biệt theo KIỂU cài đặt ⇒ hai người kể cùng
+  một kiểu không generic thì cái thứ hai bị bỏ IM LẶNG (host chỉ chạy một). `LiveGenerationBNarrator<TaiXiuLiveBigSmallGame>` và
+  `<XocDiaLiveSevenGatesGame>` là hai kiểu. Nhật ký nằm ở lớp không generic `LiveGenerationBLog` (trường `{Game}`).
+- **Nghiệp vụ Xóc Đĩa Live (gid 2306):**
+  - `eid` 0..6 → cửa luật (`XocDiaLiveSevenGate`): 3, 5, 7, 6, 4, 1, 2. `d1` trên dây = số đồng TRẮNG = 4 − đỏ của luật (đo 1).
+  - Tỉ lệ trả lấy từ luật (`XocDiaLiveSevenGatesRules`), đã so với ảnh luật của client (`assets/_atlas/XDLiveFaq.png`, khung
+    `noiDungTraThuong`, giống hệt G và H): khớp, kể cả "đã bao gồm tiền cược" và phế trên cửa thắng.
+  - 14010 (đặt lại): MỘT yêu cầu nhiều dòng tới lõi, nhận cả lô hoặc không gì; mỗi `v` trong [1, 2^53 − 1], `eid` là cửa và không lặp (lõi
+    GỘP hai dòng cùng cửa — `LiveBetRequest.Merged` — nên ta chặn trước), tổng cộng có kiểm tràn ⇒ sai thì 3001 im, không gửi lõi. Trả bằng
+    14002. Công tắc, hạn đóng và `sid` kiểm chung với 14002 (`BetPlacing.PlaceAsync`).
+  - Thiếu tiền / vượt trần ở XĐ ⇒ cmd 1 3000 "Bạn không đủ số dư" (không 3006: trang XĐ rời bàn trên 3006 / 3007; lead chốt).
+  - `tTU` (14000, 14007) = số người khác nhau đang xem trên host; 606 khi số đổi, tối đa 1 khung / giây, chỉ khi công tắc mở. Không 202.
+  - 14016: người đang xem trên host, `uid` CHUỖI (popup so bằng `localeCompare`), `m` 0, `a` "", `dn`. 14011 `jpl` rỗng. Chat 14008 nguyên văn.
+  - Công tắc 2306 vẫn ĐÓNG (mở cần chủ, và vá ẩn TV L4e trước).
+- **Giới hạn đã biết, chờ việc chung (lead cổng, soát L4b):** `GameSwitchCache` đọc lỗi SAU khi đã đọc được "mở" thì giữ "mở" (như mọi bàn của
+  host); bộ lái ván vẫn không mở ván mới vì tự đọc trong SQL. Sửa là việc chung sau L4c, không trong L4c.
+- **Kiểm:** build `Platform.slnx --no-incremental` 0 cảnh báo / 0 lỗi. Bài mới `SocketGatewayTests.GenerationBXocDiaLive.cs` (PG thật, JSON):
+  - một ván đủ: cầu 3 ván bằng `d1` trắng; trang thứ hai ⇒ `tTU` 2 và 606 `tTU` 2 tới trang đầu; 14005; 14002 1 000 trên 3 Đỏ 1 Trắng;
+    14010 Chẵn 1 000 + 4 Đỏ 2 000 ⇒ 14002 ba cửa, 3 dòng `game.live_bet`; 14010 `eid` lặp / `eid` 7 / tổng quá 2^53 − 1 ⇒ 3001 im, quá số dư
+    ⇒ 3000 "Bạn không đủ số dư", ván cũ ⇒ 3001 — vẫn 3 dòng, số dư không đổi; 14007 của trang kia; 14016 hai người `uid` chuỗi; Dealer 3 đỏ
+    ⇒ `d1` 1, người cược `wm` 3 940 (3-1 1:4, phế 2% phần thắng; Chẵn, 4 Đỏ thua), trang kia 0, số dư khớp; bàn sau đó; chat; 14011;
+  - công tắc đóng giữa ván: 14002 và 14010 ⇒ cmd 1 10005 chữ XĐ, 0 dòng, sổ không đổi; 14000 đúng khung bảo trì.
+  Bài L4a đổi: 14002 XĐ lúc đóng nay trả 10005 (trước: bỏ qua). Bài host Sunwin phủ cả lệnh XĐ (14012 / 14000 / 14002 / 14010 / 14016 / 14011).
+  GameHost `*generation_b*` + `*gen_B*` + `*sunwin_host*` + G1 / C5: 65/65. Architecture 96/96. `SocketProtocolTests` 281/282: đỏ
+  `The_sweep_finds_a_login_ended_without_an_event_and_records_the_use_of_the_live_ones` dưới tải cả lớp (FakeHost Sunwin), chạy riêng 3/3
+  xanh — chập chờn, không dính L4c.
+- **Đột biến (mỗi cái một lần, commit `e95aed06`, khôi phục bằng `git checkout --`, build `--no-incremental`):**
+  - M1 `wm` cho cả bàn (người kể chung) ⇒ TX và XĐ đều đỏ: trang kia nhận 1 970 / 3 940 thay vì 0;
+  - M2 bỏ kiểm hạn + `sid` ở `PlaceAsync` ⇒ TX đỏ ở chip `sid − 1`, XĐ đỏ ở 14010 `sid − 1`;
+  - M3 bỏ kiểm công tắc ở `PlaceAsync` ⇒ 3/3 đỏ (TX đóng, TX không đọc được, XĐ đóng);
+  - M4 công tắc chưa đọc coi là mở ⇒ đỏ (bàn không là bảo trì);
+  - M5 đảo `eid` 1 ↔ 3 (3 Đỏ 1 Trắng ↔ 1 Đỏ 3 Trắng) ⇒ đỏ: `wm` 0 thay 3 940;
+  - M6 14010 bỏ kiểm công tắc (chỉ yêu cầu nhiều dòng; 14002 vẫn kiểm) ⇒ đỏ ở 14010 lúc đóng (`GenerationBXocDiaLive.cs:186`; 14002 ngay trước vẫn bị từ chối);
+  - M7 14010 bỏ kiểm hạn + `sid` (chỉ yêu cầu nhiều dòng; bài gửi 14010 trễ HAI dòng cho đúng nhánh đó) ⇒ đỏ ở 14010 `sid − 1` (`:101`).
+  M2/M3 chung dòng mã cho 15002 / 14002 / 14010 (một `PlaceAsync`); M6/M7 giới hạn đột biến ở nhánh nhiều dòng để chứng minh bài 14010 tự bắt
+  được. Lượt đầu M6 / M7 không build: điều kiện `lines.Count == 1` trên `IReadOnlyList` bị CA1859 (cảnh báo là lỗi) ⇒ viết lại
+  bằng `!lines.Skip(1).Any()`, cùng nghĩa. Sau khôi phục: `Platform.slnx --no-incremental` 0 lỗi, bộ Live đời B 65/65, cây mã sạch.
+- **Theo sau:** `game_your_bet` của XĐ (lead cổng đổi câu 7: bỏ vá L2, kết quả nằm trong chữ, hai dòng; luật tóm ở hợp đồng §5, làn Client
+  đời B Preview chuỗi dài nhất ĐẠT ở cả hai client, không cần rút gọn tiền) — commit riêng ngay sau L4c; REST lịch sử `vgmn_109` là L4d.
+  Soát vá L1 (ẩn TV) của làn Client đời B với hợp đồng §6: khớp; đặc tả ở hai `VA-CLIENT.md` sửa theo vá (gán `""`), L2 ghi BỎ.
+  `socketTechPlay` không dùng (hợp đồng §9).
+
 ## 2026-12-14 — Live đời B L4b: Tài Xỉu Live 2305 trên socket Live đời B (ván, cược, `wm` riêng, chat, công tắc)
 
 - **Việc:** bước L4b của `docs/cong/THIET-KE-LIVE-DOI-B.md` §4, theo `docs/cong/go88/HOP-DONG-LIVE.md` §2 / §7; lead cổng duyệt thiết kế 14/12.
