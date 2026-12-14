@@ -2450,7 +2450,7 @@ mốc: không làm. Không migration, không chỉ mục, không bớt hay nới
   - Thông báo (bảng `notice`) trên đời B: không gửi lúc đăng nhập, không đánh dấu đã xem; ô 307 / 308 kế tiếp trả thông báo đầu tiên.
   - Khung 8 (vào phòng theo số): không phục vụ. Nút chỉ hiện khi profile đặt `useButtonJoinRoom`; cổng không đặt ⇒ client không gửi.
     Lệch so với plan (plan ghi đọc khung 8 như khung 3) — đã sửa hợp đồng §2.6 và thiết kế §3.4.
-  - Không bật bot cho đời B (nợ, thiết kế §9). Game 2002 vào với công tắc như cũ (đóng tới khi lead bật).
+  - Không bật bot cho đời B (nợ, thiết kế §9). Công tắc game 2002 trên cổng giữ nguyên (đóng); mở cần chủ duyệt trực tiếp, riêng từng lần.
 - **Kiểm**
   - `GenerationBTableFramesTests` (10, không DB): dòng ghế đời B, `ResumeMark`, `SeatTaken`, `Chat`, `StakesToCreate`, khung chặt của Sâm
     (bóc `puid`/`lm` ra thì trùng từng byte bản Sunwin), bảng gid (trùng ⇒ ném lỗi), slot của phương ngữ.
