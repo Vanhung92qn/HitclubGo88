@@ -1,6 +1,6 @@
 # Thiết kế: C5 8 bàn đời B (Hitclub, Go88) trên lõi Live chung
 
-Ngày: 2026-12-15 · Trạng thái: HIỆN HÀNH — lead cổng DUYỆT hướng 15/12 (§8.1 câu chốt); C1 viết được; C2–C4 chờ lead gốc (câu 2). Việc 2 của làn Live đời B (`H:\giao-viec\hitgo-live-doi-b.md`).
+Ngày: 2026-12-15 · Trạng thái: HIỆN HÀNH — lead cổng DUYỆT hướng 15/12 (§8.1 câu chốt); C1–C4 viết được (lead gốc trả lời câu 2, có điều kiện). Việc 2 của làn Live đời B (`H:\giao-viec\hitgo-live-doi-b.md`).
 Nối 8 bundle C5 của client đời B vào 8 bàn C5 đã chạy trên Sunwin (320, 321, 322, 323, 324, 327, 328, 435), cùng lớp tiền Live chung, ván
 lấy qua relay như hôm nay. Gốc: [`DOI-CHIEU-NHA-CUNG-CAP.md`](DOI-CHIEU-NHA-CUNG-CAP.md) §4, §7. Mẫu: [`THIET-KE-LIVE-DOI-B.md`](THIET-KE-LIVE-DOI-B.md).
 
@@ -250,8 +250,16 @@ và GD; bỏ host nhà vận hành cũ ở FALLBACK (AD:49-134; `CLAUDE.md` §7:
 ### 8.1 Lead cổng chốt 15/12
 
 1. **A** (IC5Dialect). B loại: tra theo chữ thì sai im lặng.
-2. Ghế dùng chung: không đổi hành vi Sunwin (byte giữ nguyên, bộ C5 Sunwin chạy lại không sửa dòng) ⇒ ý lead cổng: lead cổng + lead gốc là đủ,
-   không cần chủ. **C2–C4 chờ lời lead gốc.**
+2. Ghế dùng chung: **lead gốc trả lời 15/12 — C2–C4 làm được**, lead cổng + lead gốc duyệt là đủ, không hỏi chủ (dây Sunwin giữ nguyên, tiền vẫn
+   qua `ILiveBetDesk`). Điều kiện BẮT BUỘC của lead gốc: (1) dialect chọn MỘT lần lúc dựng host (`AddC5Live`, từ `WireDialects`); ghế không rẽ
+   theo tên cổng, không kiểm "is Sunwin" (`CLAUDE.md` §9); (2) bộ C5 Sunwin chạy lại KHÔNG sửa dòng nào, ở CẢ MessagePack lẫn JSON, cộng bài
+   khẳng định byte: khung Sunwin của 8 bàn trùng từng byte trước / sau (mở ván, kết quả, từ chối cược, số dư ở 3 bàn đang báo), cộng bài
+   "không `roundId` / `balance` ở các bàn hôm nay không gửi"; (3) đột biến ghi NHAT-KY: (a) cắm dialect đời B vào host Sunwin ⇒ bộ Sunwin đỏ,
+   (b) `SunwinC5Dialect` đổi một mã từ chối ⇒ bài byte đỏ; (4) ánh xạ `LiveBetRefusal` → khung Sunwin giữ đúng khung hiện tại cho MỌI giá trị
+   enum, kể cả giá trị mới — bài lặp toàn enum, cùng bài hoặc cạnh bài 8 bundle của câu 3; (5) bước nào buộc phải đổi một byte dây Sunwin ⇒
+   DỪNG, báo lead cổng (lead gốc hỏi chủ). Mỗi bước C2–C4 gửi lead cổng kèm các số trên; lead cổng soát, rồi lead gốc soát đường tiền một vòng.
+   Build + PG 55464 của làn được chạy từ C1 (lead cổng 15/12): `-nodeReuse:false`, lọc tên bài, một tiến trình test một lúc, đo tải trước /
+   giữa / sau.
 3. Bảng mã **DUYỆT**, hai điều kiện: (a) bảng là một hàm tra theo KIỂU (`LiveBetRefusal` / `LiveTipRefusal`) cho từng bundle; một bài liệt kê
    MỌI giá trị enum × 8 bundle khẳng định không ô nào ra `code 1`, không ô nào ra {401, 403, 411, 414, 415}, BAC2 không bao giờ ra 407 — thêm
    kiểu từ chối mới mà quên bảng ⇒ đỏ; (b) tip hỏng ra 400 + chữ ở XD là im lặng (XD không có `default`): chấp nhận vì tip không để cược treo;
