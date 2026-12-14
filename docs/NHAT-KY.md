@@ -328,8 +328,18 @@ Mục mới nhất ở trên cùng.
   - Giả thuyết "errC 10005, nối lại mỗi ~2 phút" bị log bác bỏ.
   - Hướng vá cho L2c (làn Live đời B): hạn nối; nhận ra "bị đóng ngay sau khi nối" ⇒ backoff dài, log một lần, báo "seed chết";
     ghi errC một lần.
-  - Gỡ ngay chỉ có cách restart live-monitor (kéo theo sxx-collector): thay đổi production, chờ chủ.
   - Trong `game.live_round` của Sunwin không có dòng nào của 1311 / 1321; mốc "đứng từ 12/12 16:24Z" lấy từ kho của monitor.
+  - **Chủ duyệt** ("còn vá hay khởi động thì cứ làm đi"). Lead `docker restart live-monitor` lúc 10:05:45Z (giữ đối số; tệp chạy trên
+    đĩa đúng là bản 18/11 container đang chạy, nên không kéo mã mới), rồi `sxx-collector` như README quy định.
+    - 1311 sống lại: nối một lần, kể lịch sử, ván mới từ 10:06:33Z. 1321, vốn chưa từng chạy, cũng sống: ván mới từ 10:05:49Z.
+      1310 / 1320 bình thường, 0 lỗi. SXX có kết quả 5/6 bàn sau một phút.
+    - Vậy kẹt là phía ta, không phải bàn bảo trì; sẽ tái phát tới khi có vá. Hai vá (hạn nối HitFeedClient ở L2c; Live 328 "2_pairs")
+      chủ duyệt, giao làn Live đời B. Vá HitFeedClient chỉ tới monitor khi publish lại tệp chạy (README "Redeploy"); lead làm cùng
+      lúc bật bộ ghi iJp khi L2c vào main.
+- **Ổ VPS:** chủ chốt không dọn gì (giữ build cache, dump, ảnh, thư mục CI cũ) và nâng đĩa ảo 87 → 140 GB.
+  - Lead nới khi đang chạy, chủ duyệt: `growpart /dev/vda 1` (chạy khô trước: giữ điểm đầu 2099200, chỉ kéo dài) rồi `resize2fs /dev/vda1`
+    (ext4, 10:21Z).
+  - Kết quả: `/` = 135 GB, dùng 69 GB (52 %), trống 66 GB. Không khởi động lại, không dừng container; dmesg chỉ có hai dòng resize.
 - **Ràng buộc giữ:** không đọc nội dung `hit-seed.json`, kể cả chỉ để in hostname. Câu đó lead không chạy.
 
 ## 2026-12-14 — Cổng Hitclub + Go88: deploy lại hai cổng cho đợt Sunwin Mậu Binh M4 (V580); soát C7c và Mậu Binh A-5; cấp số (nhánh `portal/hitgo-stack`)
