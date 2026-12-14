@@ -2421,6 +2421,53 @@ mốc: không làm. Không migration, không chỉ mục, không bớt hay nới
   `HaiThan` giữ (lead chốt), nghĩa là theo mini boss. Đã sửa DOI-CHIEU, bảng mã chuẩn, hợp đồng.
 - **Kiểm**: `tools/doc_refs.py` sạch; tệp LF.
 
+## 2026-12-14 — Bàn game bài đời B, B2b: mua chip lúc vào bàn (nhánh `portal/card-table`)
+
+- **Việc:** client đời B (Liêng, Xì Tố, Poker) mua chip bằng chính khung vào phòng `[3,"Simms",rid,pwd,null,{m}]` (GPM:378-386) và không
+  gửi 699 sau 202. Trước B2b, `{m}` bị bỏ qua nên ghế ngồi 0 chip. Giờ socket chuyển `{m}` cho bàn, bàn mua như một 699 của chính ghế đó.
+  Lead duyệt 14/12, kèm 5 điều kiện.
+- **Tệp chính**
+  - `Realtime/Dialects/ISocketDialect.cs` (+ hai phương ngữ): cờ `BuysInAtJoin`. Đời B: có. Sunwin: không.
+  - `Realtime/SocketSession.Rooms.cs` `BuyAtJoin`: sau `[3,true,…]` của một join được nhận, nếu phần tử 5 là object thì gửi bàn lệnh
+    `TableCommands.BuyInAtJoin`, trong ngân sách 699 của người chơi.
+  - `Tables/TableCommands.cs`: `BuyInAtJoin` = −699. Nó có trong danh sách game không được giành, nhưng KHÔNG có trong bảng lệnh, nên
+    client không gọi tới được.
+  - `Tables/TableActor.Stack.cs` `OnBuyInAtJoinAsync`:
+    - bàn giữ tiền theo ván: bỏ;
+    - ghế đã mua hoặc có chip: chỉ báo số chip đang có;
+    - còn lại: `OnBuyInAsync` có sẵn.
+  - Bài: `TableStackTests` (+6 bài); `GenerationBTablesOnPostgresTests.BuyInAtJoin.cs` (mới, 6 bài PG).
+  - Docs: `HOP-DONG-BAN-CHOI.md` §2.5, `THIET-KE-BAN-CHOI.md` §8–9, `THUAT-NGU.md`.
+- **Nghiệp vụ tiền:** không có đường tiền mới.
+  - Một giao dịch `ITableMoney.BuyInAsync`. Khoá `tx:card-buyin:{ghế}:{số}`, với số = số lần mua của lượt ngồi.
+  - Chỉ lần mua ĐẦU của lượt ngồi đi qua join. Bị từ chối vẫn tính là đã dùng số đó: join lại không mua bằng số mới. `m` xấu thì không tốn số.
+  - Kết quả "không rõ" thì hỏi lại đúng số cũ (`UntilKnownAsync`), có bài riêng.
+  - Bị từ chối: ghế ngồi 0 chip, nhận câu của 699, rồi đứng dậy theo luật ghế thiếu chip (ShortSeatKept).
+- **Điều kiện của lead và hiện vật**
+  1. −699 không tới được từ client. Bài PG gửi `{cmd:-699,m}` và `{cmd:"-699",m}`: 0 dòng sổ, socket vẫn mở, sau đó 699 mua được dưới số 0.
+  2. Không có đường nạp thêm chip bằng join. Đọc mã client, ghi kèm file:dòng ở `HOP-DONG-BAN-CHOI.md` §2.5.
+  3. `Platform.Architecture.Tests` 96/96 xanh. Không đụng ba seam đông cứng.
+  4. Ánh xạ Liêng Sunwin (5) dưới gid 5 chỉ trong test (`LiengOnGenerationB`). Tên bài bắt đầu `Test_only_mapping_`; chú thích ghi
+     "test-only mapping, replaced by 2005 e2e of the Game bài 2 lane".
+  5. Đường hỏng: dưới mức / trên mức / ví thiếu ⇒ 0 chip, câu đúng, 0 dòng sổ. Đứng dậy theo ShortSeatKept (bài đơn vị). Ca "không rõ" có bài.
+- **Đột biến** (mỗi phép một lần build; khôi phục bằng `cat` để mtime mới):
+  - (a) socket không gửi lệnh mua ⇒ 3 bài PG đỏ;
+  - (b) bỏ vế "đã mua / có chip" (đổi thành `BuyIns < 0`) ⇒ 2 bài đơn vị đỏ;
+  - (c) `BuysInAtJoin` của Sunwin = true ⇒ bài dây Sunwin đỏ ở cả JSON lẫn MessagePack;
+  - (d) bỏ `|| amount > MostHold` ⇒ ca 2^53 đỏ;
+  - (e) thêm −699 vào bảng lệnh trong `TableCommands.For` ⇒ bài PG điều kiện 1 đỏ (client mua được 10.000.000).
+- **Cạm bẫy**
+  - `m` = 2^53: cả bộ giải mã JSON (`CheckDecoded`) lẫn bộ mã hoá MessagePack của test (`CheckSafe`) đều từ chối, nên khung không bao giờ tới
+    bàn. Cận của bàn là lớp thứ hai; bài đơn vị dựng thân khung trực tiếp để chạm tới nó.
+  - `if (false)` để đột biến thì không build được: cảnh báo bị coi là lỗi (CS0162).
+  - Bài PG chập chờn (đỏ 1 lần trong 3): câu trả lời cho `{m}` có thể bị giữ trong khoảng lặng 600 ms của 202, rồi được thả bằng một lần
+    đánh thức chạy bất đồng bộ sau khi đồng hồ ảo nhích (`SeatWatch.WakeAfterAsync`). Hai lần xả của `SettleAsync` có khi chạy trước nó.
+    Bài giờ xả tới khi đọc được 699 hoặc cmd 1, có giới hạn thời gian thật. Mã không sai: client thật đọc khung đó sau 600 ms.
+  - Người đang ngồi gửi join lại vào BỂ thì bị từ chối "ngồi chỗ khác"; join lại bằng id BÀN mới là đường vào lại.
+- **🔴 Nợ:**
+  - khi 2005 / 2006 / 2007 (làn "Game bài 2") lên main, e2e thật của họ phải đi qua `BuyInAtJoin`;
+  - dây đời B chưa phục vụ 315 (đặt phòng), là bước của làn "Game bài 2".
+
 ## 2026-12-14 — Bàn game bài đời B, B2: e2e client thật trên site cục bộ của hai cổng (nhánh `portal/card-table`)
 
 - **Việc:** phép kiểm đầu–cuối mà mục B2 bên dưới còn ghi "chưa". Thêm hai pha vào `e2e/genb-local.mjs`. Mỗi lần chạy dựng một DB riêng của

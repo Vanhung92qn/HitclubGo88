@@ -316,6 +316,14 @@ từ chối vào bàn (client đã chặn ví < `mMBI` ở 315, BS:393-416). Đi
 - bài PG + đột biến: `{m}` hợp lệ (bỏ chuyển 699 ⇒ đỏ); ngoài khoảng / ví thiếu ⇒ 0 chip, câu, 0 dòng sổ; `m` −1, 0, 1.5, chuỗi,
   > 2^53 − 1 ⇒ bỏ, câu "bận"; join trùng ⇒ một lần mua.
 
+**B2b đã làm (14/12):**
+- Socket: `SocketSession.BuyAtJoin`. Bàn: `TableActor.OnBuyInAtJoinAsync`. Lệnh nội bộ: `TableCommands.BuyInAtJoin` = −699, có trong
+  danh sách "game không được giành", không có trong bảng lệnh. Cờ: `ISocketDialect.BuysInAtJoin`. Hợp đồng: `HOP-DONG-BAN-CHOI.md` §2.5.
+- Khoá chống trùng lấy từ số lần mua của lượt ngồi (`seat.BuyIns`), qua `OnBuyInAsync` có sẵn: `tx:card-buyin:{ghế}:{số}`. Không có khoá mới.
+- `m` > 2^53 − 1: cả hai bộ giải mã (JSON, MessagePack) đã từ chối khung trước khi tới bàn; cận của bàn là lớp thứ hai, bài đơn vị dựng
+  thân khung trực tiếp để chạm tới nó.
+- 5 đột biến, đều đỏ (chi tiết ở `NHAT-KY.md`).
+
 **Vá client** (lead đồng ý V1–V3 14/12; V4 chỉ khi e2e thấy; làn Client làm; không hỏi chủ từng vá; ghi "người chơi thấy gì khác" trong gói gửi soát):
 
 | Vá | Chỗ | Vì sao | Người chơi thấy gì khác |
@@ -336,8 +344,13 @@ Giữ nguyên, không vá: Sâm `lt` hiện bất kể dấu `mX` (`HOP-DONG-BAN
 - Caddy dính màu: cửa cổng chia `/ws/card` ngẫu nhiên giữa hai màu; dính màu bằng cookie lúc bắt tay WS sẽ bỏ phần nối lại trong cửa sổ đổi
   màu (D1).
 - Không đá khỏi bàn: client đời B không có đường gửi / nhận (`HOP-DONG-BAN-CHOI.md` §3.4).
-- **Mua chip lúc vào bàn ở 5/6/7 (làn "Game bài 2" báo 14/12; lead duyệt 14/12 ⇒ bước B2b của làn này, sau B2, trước B3; điều
-  kiện ở mục 8):** `[3,"Simms",rid,pwd,null,{m}]`
+- **Mua chip lúc vào bàn ở 5/6/7 — ĐÃ LÀM ở B2b (mục 8).** Còn nợ:
+  - dây đời B chưa phục vụ 315 (đặt phòng), là bước của làn "Game bài 2";
+  - khi 2005 / 2006 / 2007 lên main, e2e thật của họ phải đi qua `BuyInAtJoin`. Bài PG của B2b dùng Liêng Sunwin (5) dưới gid 5, ánh xạ
+    chỉ-trong-test.
+
+  Đề xuất ban đầu (làn "Game bài 2" báo 14/12; lead duyệt 14/12 ⇒ bước B2b của làn này, sau B2, trước B3; điều
+  kiện ở mục 8): `[3,"Simms",rid,pwd,null,{m}]`
   (GPM:378-386) là lần mua duy nhất của client đời B lúc vào bàn — nó không gửi 699 sau 202. Đề xuất: không làm đường tiền mới. Join
   được nhận ở bàn của game có mua chip, khung có `{m}` ⇒ sau `[3,true,…]` và 202, session chuyển cho bàn một 699 `{m}` của chính ghế đó,
   qua đường lệnh phòng như client Sunwin tự gửi. Bàn xử bằng `OnBuyInAsync` có sẵn (`backend/src/Platform.GameHost/Tables/TableActor.Stack.cs`):

@@ -144,7 +144,28 @@ Bấm một dòng: `hpwd` ⇒ popup mật khẩu ⇒ `[3,"Simms",rid,pwd]`, khô
 **Sunwin** đọc `rid` ở chỉ số 2 (`SocketSession.Rooms.cs:184-188`) và bỏ qua phần tử sau [TỰ ĐỌC]; `rid` ≥ 2.000.000.000 là số bể
 (`TableWire.FirstPoolNumber`). ⇒ Đủ cho 1/2/11: phần tử 5, 6 không đổi gì. Mật khẩu (phần tử 3): bàn mật khẩu chưa có (`THIET-KE-BAN-CHOI.md` §9).
 **Không đủ cho 5/6/7** (làn "Game bài 2" báo 14/12): client đời B KHÔNG tự gửi 699 sau 202 (Sunwin thì gửi), nên `{m}` của khung 3 sáu
-phần tử là lần mua chip duy nhất lúc vào bàn; bỏ nó thì ghế ngồi 0 chip. Việc mở, chờ lead chốt: `THIET-KE-BAN-CHOI.md` §9.
+phần tử là lần mua chip duy nhất lúc vào bàn; bỏ nó thì ghế ngồi 0 chip.
+
+**Đã làm (B2b, `THIET-KE-BAN-CHOI.md` §8).** Trên dây đời B (`ISocketDialect.BuysInAtJoin`), khung 3 sáu phần tử mà phần tử 5 là object thì
+socket chuyển `{m}` cho bàn của ghế vừa vào, dưới lệnh nội bộ `TableCommands.BuyInAtJoin` (−699). Lệnh này không nằm trong bảng lệnh của
+game nào, nên client không gọi tới được. Bàn mua như một 699 của chính ghế: cùng số thứ tự của lượt ngồi, cùng một giao dịch
+`tx:card-buyin:{ghế}:{số}`, cùng câu từ chối. Thứ tự client đọc: `[3,true,0,bàn,""]`, rồi 202 (0 chip), rồi 699 `{uid,m}` sau khi
+COMMIT. Chỉ lần mua ĐẦU của lượt ngồi được mua. Ghế đã mua (kể cả bị từ chối) hoặc đã có chip mà gửi join lại thì chỉ được báo số chip
+đang có. `m` không phải số nguyên trong khoảng 1 … 2^53−1 ⇒ "busy", không tốn số thứ tự. Dây Sunwin bỏ qua phần tử 5.
+
+**Không có đường nạp thêm chip bằng join** (đọc mã client Go88, điều kiện 2 của lead).
+- Khung 6 phần tử chỉ gửi từ `joinRoomAndBuyIn` (GPM:378-386). Hàm này có hai chỗ gọi, đều đi sau trả lời đặt phòng (`onBookRoomResponse`):
+  - Chơi nhanh của Liêng / Xì Tố / Poker (BS:404);
+  - popup mua chip mở với `isJoinRoom = true` (BS:411 → `BuyInViewController.ts:51-52, 64-68`).
+- Trả lời đặt phòng đến sau 315, mà 315 chỉ gửi khi CHƯA ngồi:
+  - từ danh sách phòng (`TableCellRoomBinhThuong.ts:59`, `TableCellRoomFull.ts:73`, `TableCellRoomXocDia.ts:128`);
+  - từ Chơi nhanh (BS:450, `onReceiveQuickPlay`);
+  - từ lời mời lúc nạp cảnh (BS:80).
+- Nạp thêm trong bàn luôn là 699, qua `withdrawMoney` (popup với `isJoinRoom = false`) hoặc tự mua (`buyIn()`):
+  - Liêng: `LiengController.ts:1264-1268`, `:285-303`; `LiengMessageHandler.ts:116-122`;
+  - Poker: `PokerController.ts:1338-1342`, `:1377-1390`; `PokerRequestHandler.ts` `sendWithdrawMoneyCommom` (`PokerMessage.BUY_IN = 699`);
+  - Xì Tố: `XiToController.ts:1458-1465`, `:1495-1509`; `XiToRequestHandler.ts` `sendWithdrawMoneyCommom`.
+- Nối lại (BS:76-78) gửi `joinRoom(t,0,e,true)`, 5 phần tử, không có `{m}`.
 
 ### 2.6 Khung 8 — vào phòng theo số
 
