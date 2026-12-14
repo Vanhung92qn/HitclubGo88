@@ -465,6 +465,8 @@ Ghi để lead cổng chia việc. Làn này không đụng GameHost, Api, sổ 
 | Sâm Lốc 2 | A24: cóng cầm heo, tứ quý (mức 15 cố định, không phải số lá) | "15 + 10 + 10 = 35": mỗi heo, mỗi tứ quý cộng 10 vào 15 (2026-12-13) | §12.5 |
 | Mậu Binh 4 | A11: sập hầm, sập làng | "Theo ảnh": thêm 1 / 2 lần tổng số chi đã thua, kể cả thưởng chi (2026-12-13) | §13.2 |
 | Mậu Binh 4 | A12: binh lủng x2 | "Nhân đôi kể cả thưởng" (2026-12-13) | §13.2 |
+| Mậu Binh 4 | A11 hỏi rõ: sập làng cộng dồn với sập hầm hay thay sập hầm | "Cộng dồn: thêm 3 lần" (2026-12-14, trả lời trực tiếp agent làn): nhà bị sập làng trả số chi đã thua + 1 lần + 2 lần | §13.3 |
+| Mậu Binh 4 | A12 hỏi rõ: nhà lủng có bị phạt sập thêm không | "Theo bạn chọn theo luật dân gian cho hợp lý" (2026-12-14) ⇒ agent chọn: không phạt sập thêm, nhà lủng không tính vào sập làng của ai | §13.3 |
 | Liêng 5 | A13: "tối đa 3 vòng cược" | "Ba vòng trọn" (cách 2, 2026-12-13) | §14.2 |
 | Xì Tố 7 | A14 (a): trần tố | "Không giới hạn" (2026-12-13) | §16 |
 | Xì Tố 7 | A14 (b): tố từ lúc nào | "Từ lá thứ ba, ba vòng" (2026-12-13). Câu hỏi nêu bộ 32 lá như Sunwin; chủ không chọn khác | §16 |
@@ -1333,6 +1335,71 @@ sập làng phạt thêm 1 / 2 lần tổng số chi đã thua, kể cả thư�
 - (b) Giữ phép thử Sunwin, vá client theo. Không nên: phải chép vào client cả lỗi "K-Q-9 bằng K-Q-8".
 - (c) Server so theo luật thường, vá `updateTextBinh` cho nhóm Thú / Thú. Đây là vá người chơi thấy, cần chủ duyệt; server thêm phép so
   mới.
+
+### 13.3 Luật tiền bản Go88 và ma trận cặp [CHỦ 2026-12-14]
+
+**Trả lời của chủ** (hỏi rõ A11, A12, 2026-12-14; bảng §8):
+- **"Tổng số chi đã thua"** tính riêng cho từng nhà thắng sập. Đó là tổng chi ba hàng mà nhà bị sập thua đúng nhà ấy, gồm thưởng chi; gọi
+  là R. Không lấy cả ván.
+- **Sập hầm**: nhà bị sập trả thêm 1 × R.
+- **Sập làng**: trả thêm 2 × R với mỗi nhà bị sập, cộng dồn với sập hầm ("Cộng dồn: thêm 3 lần"). Vậy nhà bị sập làng trả R + R + 2R = 4R.
+  Điều kiện giữ như Sunwin: sập mọi nhà so chi với mình, ít nhất hai nhà.
+- **Binh lủng**: chủ giao agent chọn theo luật dân gian. Agent chọn như sau:
+  - nhà lủng trả mỗi nhà so chi 2 × tổng hệ số ba chi của nhà đó, gồm thưởng. Khi không có thưởng, số này là 6, bằng Sunwin;
+  - không phạt sập thêm;
+  - nhà lủng không tính vào sập làng của ai, như Sunwin.
+
+  Lý do: lủng đã là "thua cả ba chi, đền gấp đôi"; phạt sập thêm nữa thì tính hai lần cùng một lỗi.
+
+**Mức giữ ×1,44 (báo chủ).**
+- Sunwin: một nhà mất tối đa 100 chi cho một nhà khác (Sảnh Rồng Đồng Hoa); giữ 300 × cược ở bàn 4.
+- Go88: một nhà mất tối đa 144 chi cho một nhà khác, giữ 432 × cược ở bàn 4. Cách tính: hàng tối đa 36 (TPS chi đầu 10, TPS chi giữa 20,
+  xám chi cuối 6), cộng sập hầm 36 và sập làng 72.
+- Hệ quả: số dư tối thiểu để vào một bàn Mậu Binh Go88 cao gấp 1,44 lần bàn Sunwin cùng mức cược.
+- Ván "mức giữ" ở bảng dưới chạm đúng 144 chi mỗi nhà, 432 cả bàn.
+
+**Ma trận cặp.** Sunwin là luật đang chạy; Go88 là luật sẽ viết ở bước M3.
+
+| Cặp | Sunwin hôm nay | Go88 (M3) |
+|---|---|---|
+| Mậu Binh × Mậu Binh | Mậu Binh ăn cao hơn ăn đúng mức ăn của nó; bằng nhau thì hoà | Như Sunwin |
+| Mậu Binh × lủng | Chỉ mức ăn của Mậu Binh | Như Sunwin |
+| Mậu Binh × so chi | Mức ăn của Mậu Binh | Như Sunwin |
+| Lủng × lủng | 0 | Như Sunwin |
+| Lủng × so chi | 6 | 2 × tổng hệ số ba chi của nhà so chi |
+| So chi × so chi, không sập | Mỗi chi thắng ăn hệ số chi của mình: bảng L1 | Như vậy, bảng của ảnh |
+| So chi × so chi, sập hầm | Hàng + 3 | R + R |
+| Sập làng | Hàng + 3 + 6 với mỗi nhà | R + R + 2R với mỗi nhà |
+| Lủng ở bàn có sập làng | Nhà lủng không tính vào sập làng; trả 6 cho mỗi nhà so chi | Không tính vào sập làng; trả 2 × tổng hệ số cho mỗi nhà so chi |
+
+**Ván dựng tay.** Mỗi ô ghi `tp` của từng ghế, theo thứ tự ghế; số tính tay.
+- Bài nằm ở `HandBuiltRounds`, dùng chung cho mọi bản. Sunwin được giữ bằng `FlatScoopsGoldenTests` từ bước M1; Go88 thêm bài ở bước M3.
+- Ván thưởng chi hai ghế: ghế 0 thắng chi có thưởng, thua hai chi kia, nên không ai bị sập.
+
+| Ván | Sunwin | Go88 (M3) |
+|---|---|---|
+| Thưởng: tứ quý chi đầu | 2 / −2 | 6 / −6 |
+| Thưởng: TPS chi đầu | 3 / −3 | 8 / −8 |
+| Thưởng: cù lũ chi giữa | 0 / 0 | 2 / −2 |
+| Thưởng: tứ quý chi giữa (thắng cả tứ quý chi đầu) | 10 / −10 | 23 / −23 |
+| Thưởng: TPS chi giữa (TPS chi đầu thua một TPS lớn hơn) | 3 / −3 | 9 / −9 |
+| Thưởng: xám chi cuối | 1 / −1 | 4 / −4 |
+| Một chi hoà, không sập | −2 / 2 | −2 / 2 |
+| Sập hầm | 6 / −6 | 6 / −6 |
+| Sập hầm có thưởng chi (tứ quý, cù lũ, xám) | 12 / −12 | 36 / −36 |
+| Sập làng | 24 / −13 / −11 | 24 / −13 / −11 |
+| Sập làng có thưởng chi | 36 / −24 / −12 | 144 / −78 / −66 |
+| Mức giữ: TPS, TPS, xám A, sập làng ba nhà | 78 / −12 / −26 / −40 | 432 / −120 / −144 / −168 |
+| Sập một trong hai nhà | 7 / −7 / 0 | 7 / −7 / 0 |
+| Sập làng, thêm một nhà lủng | 30 / −7 / −5 / −18 | 30 / −7 / −5 / −18 |
+| Mỗi Mậu Binh × so chi | 8, 8, 8, 10, 30, 50, 100 | Như Sunwin |
+| Sảnh Rồng × 6 đôi | 50 / −50 | 50 / −50 |
+| 3 sảnh × 6 đôi (cùng 8) | 0 / 0 | 0 / 0 |
+| Sảnh Rồng × lủng | 50 / −50 | 50 / −50 |
+| Hai lủng | 0 / 0 | 0 / 0 |
+| Lủng × so chi | −6 / 6 | −6 / 6 |
+| Lủng × so chi có thưởng (tứ quý chi đầu, cù lũ chi giữa) | −6 / 6 | −26 / 26 |
+| Sảnh Rồng, lủng, so chi | 100 / −56 / −44 | 100 / −56 / −44 |
 
 ## 14. Liêng (gid 5) — KHỚP luật bài; ba vòng cược trọn (chủ chốt)
 

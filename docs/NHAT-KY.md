@@ -3,6 +3,54 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Mậu Binh Go88 bước M1: bản ghi vàng của luật Sunwin, trước khi tách bản (nhánh `portal/rules-a`)
+
+- **Việc:** bước M1 của plan Mậu Binh Go88 (lead cổng duyệt 2026-12-14, kèm sáu điều kiện).
+  - Ghi lại luật tiền và bot Mậu Binh Sunwin TRƯỚC khi tách bản `FlatScoops` ở M2.
+  - Chỉ thêm bài và tài liệu, không sửa mã luật.
+- **Tệp chính:**
+  - `tests/Games.MauBinh.Tests/HandBuiltRounds.cs`: 29 ván dựng tay, dùng chung cho mọi bản. Kèm `Describe`, viết một quyết toán thành
+    một dòng: `gr` ba chi, `psh`, `psl`, `rp`, `tp`.
+  - `FlatScoopsGoldenTests.cs`.
+  - `TestData/flat-scoops-golden.txt`: 1.175 dòng. Chỉ ghi tay, bằng biến `MAUBINH_WRITE_FLAT_SCOOPS_GOLDEN=1`, như bài vàng của Sâm.
+  - `docs/cong/SO-LUAT-NHOM-A.md` §13.3 (mới) và hai dòng ở bảng trả lời §8.
+- **Ván dựng tay** (điều kiện 1). Số tính tay; lần chạy đầu khớp cả 29 ván. Các ván:
+  - 6 ô thưởng chi, mỗi ô thắng đứng một mình (ghế kia thắng hai chi còn lại, nên không sập). Ô hiếm nhất: TPS chi đầu;
+  - một chi hoà;
+  - sập hầm, sập làng, mỗi loại có và không có thưởng chi;
+  - sập một trong hai nhà; sập làng cạnh một nhà lủng;
+  - ván mức giữ (TPS, TPS, xám A, sập làng ba nhà);
+  - đủ 7 loại Mậu Binh;
+  - ma trận cặp (Mậu Binh / lủng / so chi).
+
+  Bài khẳng định thêm hai điều: có đủ 6 ô thưởng, 7 loại Mậu Binh, sập, sập làng, lủng; và tay không báo thì không phải Mậu Binh.
+- **Băm** (một dòng mỗi khối, so từng dòng):
+  - 20.000 ván qua `Round`, 2–4 ghế, khối 20 ván. Mỗi ghế làm một trong các cách: xếp ngẫu nhiên, giữ thứ tự chia, xếp theo nhóm, xếp theo
+    nhóm rồi đổi một lá, báo Binh (kể cả bị từ chối), hoặc im lặng để server tự xếp lúc đóng ván. Mỗi khối ghi bài, Mậu Binh đã báo, ghế
+    được tự xếp, mọi số của quyết toán và tiền;
+  - phép thử lủng trên 50.000 cách xếp, khối 500;
+  - `AutoArrange`, `NaturalSearch`, `NoviceArranger`, `BaselineArranger` trên 46 tay (40 ngẫu nhiên, 6 tay có Mậu Binh);
+  - `ExpertArranger` trên 12 tay; `SuperExpertArranger` trên 16 ván, Win/Give xen kẽ.
+
+  Dòng cuối ghi những gì bản ghi đã thấy, và được ghim cùng các dòng khác: 41.443 ghế so chi, 16.976 lủng, 1.772 Mậu Binh, 8.593 sập hầm,
+  1.209 sập làng, 524 chi hoà, 1.487 ghế được tự xếp, 182 cặp Mậu Binh × Mậu Binh, 1.835 ô thưởng. Ngưỡng của bài khoảng một nửa các số ấy.
+- **Mức giữ:** bài lý thuyết cho `MaximumLoss` 2–4 ghế; ngoài 2^53 − 1 thì từ chối.
+- **Đột biến** (mỗi phép một mình, khôi phục bằng ghi tệp mới, build `--no-incremental`). SCOOP4 … EXPCOUNT chạy khi kho có 25 ván dựng tay
+  (34 bài), riêng EXPCOUNT với 29 ván (38 bài):
+  - `ScoopChi` 3 → 4: ĐỎ 5 bài (4 ván dựng tay và băm);
+  - TPS chi đầu 5 → 4 (ô hiếm nhất; điều kiện 1): ĐỎ 4 bài;
+  - mức ăn 3 thùng 8 → 9 (điều kiện 1): ĐỎ 1 bài, chỉ ván dựng tay bắt được (ván ngẫu nhiên không bao giờ báo 3 thùng);
+  - `IsFouled` lấy `> 0` thay `>= 0` ở chi 1 / chi giữa: ĐỎ 1 bài, chỉ băm bắt được (không ván dựng tay nào có hai chi bằng nhau);
+  - `FouledChi` 6 → 5: ĐỎ 4 bài;
+  - phép đếm của bot cao thủ bỏ thưởng chi: ĐỎ ở dòng băm của bot;
+  - `ExpertArranger` 16 → 15 phương án: **XANH**. Trên 12 tay cố định, phương án thứ 16 không bao giờ thắng. Đây là núm, không phải luật;
+    giữ ghi để không ai tưởng bản ghi giữ số phương án.
+- **Kiểm:** `Games.MauBinh.Tests` 144/144 (khoảng 65 giây; riêng bài băm khoảng 17 giây).
+- **Cạm bẫy khi dựng tay:**
+  - ba tay vô tình là Mậu Binh cao hơn: 3 sảnh có 13 mặt khác nhau là Sảnh Rồng; 13 lá đen là Đồng Hoa; tay "Plain" ban đầu có 6 đôi;
+  - đã sửa, và bài giờ khẳng định tay không báo thì không phải Mậu Binh;
+  - `Settlement.Settle` tự kiểm tay đã báo.
+
 ## 2026-12-14 — Aviator 2506 bước C2: bản Classic trên mọi host, ĐÓNG, không hũ (nhánh `portal/rules-a`)
 
 - **Việc:** bước C2 của plan Aviator 2506 (lead cổng duyệt 2026-12-14). Bản Classic (mã chuẩn 2506, máy bay trơn của client đời B) có
