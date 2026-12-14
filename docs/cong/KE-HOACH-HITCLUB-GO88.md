@@ -543,7 +543,8 @@ Phần chung cho mọi đợt, ghi từ 1.3 (lead cổng 13/12):
   - Bầu Cua 14 (§18): ô hũ chỉ trong 1407 sau khoá ván; không khung pha cược nào mang ô slot (lộ cửa nổ).
   - Bầu Cua Bonus 97 (§19): socket mini 23000–23026; chip theo `brandCode` của hồ sơ 2.1.
   - Xóc Đĩa 9 (§20): nếu A17 b, `rsmd5` chứa đúng một nhãn `[xD - yT]`.
-  - Aviator 221 (§23): `aviatorPlugin` 100000–100016 trên socket mini; nhịp 100009 theo `timeWaitMoveNextHeSo`; `eI.mOdd` theo A20.
+  - Aviator 221 (§23): `aviatorPlugin` 100000–100016 trên socket mini; nhịp 100009 theo `timeWaitMoveNextHeSo`; `eI.mOdd` = 1.000: hũ nổ ở 1.000×
+    (A20, chủ chốt 2026-12-14; đúng mặc định của client, `T651/AviatorController.ts:140`).
   - Lô Đề 1005 (§24): REST `/lotte/*` và `urlLodeSTMd5`; tiền theo nghìn; `rows.rates` đủ mọi `category_id`.
   - Keno 129873 (§25): server đứng chỗ nhà cung cấp; tỉ lệ client gửi lệch tỉ lệ đang mở ⇒ từ chối.
   - Xì Dách 7994 (§26): dây Ktek, đối chiếu cc30 ([`DOI-CHIEU-NHA-CUNG-CAP.md`](DOI-CHIEU-NHA-CUNG-CAP.md) §8); mốc tự rút là

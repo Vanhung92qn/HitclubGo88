@@ -3,6 +3,109 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Cổng Hitclub + Go88: deploy lại hai cổng hai lần (`4f77834a`, `a0ef45e8`); soát C8, L2e, So luật A, Tài Xỉu MD5 M2 + M1; mã 2005 / 2007 / 2008 / 2400 và dải V590–V599; chủ trả lời A16 / A20 / A21 / A22; hai làn trên laptop (nhánh `portal/hitgo-stack`)
+
+- **Deploy lại hai cổng, lần 1**, main `4f77834a`, sau đợt Sunwin của L2a / L2c / L2d, Tài Xỉu MD5 M0 + M0b và vá Live 328:
+  - Hitclub bắt đầu 10:43:41 UTC, Go88 10:46:15 UTC. `production.lock` trống trước mỗi cổng. Mỗi cổng: exit 0, game-probe PASS 66,
+    mọi image `81b70366`.
+  - DB mỗi cổng (chỉ đọc):
+    - EF lớn nhất `20261214041000_LiveGenBGamesValidate`;
+    - bốn ràng buộc `ck_live_*_game` đã `convalidated` và chứa 2305 / 2306;
+    - công tắc 2305 / 2306 ĐÓNG; 66 công tắc.
+  - `portal-check` sạch.
+- **Deploy lại hai cổng, lần 2**, main `a0ef45e8`. Một lần cho hai đợt Sunwin (C8 + L2e + sửa hai bài đỏ; So luật A), sau khi lead chung
+  xác nhận ván Phỏm đầu tiên trên bản mới đã quyết toán:
+  - Hitclub bắt đầu 11:29:16 UTC, Go88 11:32:35 UTC. Khoá trống. Mỗi cổng: exit 0, PASS 66.
+  - Image: api / worker / migrator `419cf7a9`, gamehost / admin `a7c5b0f5`; `/health/version` = `419cf7a9`. Không migration mới (288
+    dòng, max như lần 1).
+  - `portal-check` mỗi cổng:
+    - profile 11 khoá, 12 URL đều trên tên miền cổng; captcha PNG 200 × 50; `/ws/card`, `/ws/mini` với handle giả ⇒ 401; REST C7 đúng mã;
+    - 2, 202, 2002, 2004, 2202, 2506 ĐÓNG; đăng ký đóng; công tắc hũ giống nhau ở 4 container;
+    - 0 dòng Error / Critical; đối soát sạch, outbox 0; RAM trống ~7,8–8,8 GB, ổ 53 %.
+  - Bẫy của chính kịch bản kiểm: gõ sai đường profile Go88 (`/ago88` thay vì `/8go88`) ⇒ "PROFILE NOT JSON" và hai traceback, mà mã thoát
+    vẫn 0. Phải đọc kết quả, không chỉ đọc mã thoát. Chạy lại đúng đường thì sạch.
+- **Soát C8** (`06ea4ea5`, cây backend `9ef3469c` = làn `512b8fda`):
+  - build 0 cảnh báo 0 lỗi;
+  - socket lọc 40/42: hai bài đỏ đều là bài đo thời gian;
+  - `*TaiXiu*` 433 xanh + 5 bỏ qua (đo hiệu năng);
+  - Architecture 96; doc_refs OK; tag đổi: gamehost + loadgen.
+  - Hai bài đỏ chạy lại mỗi bên 3 lần: trên C8 4/4, 4/4, 3/4; trên `0f9b48ee` (không có C8) 4/4, 3/4, 4/4. Bài slot "too fast" chập chờn
+    cả khi không có C8 ⇒ không do C8. Duyệt.
+- **Soát L2e** (`0f9b48ee`, cây `991b7313`):
+  - `LiveDealerWindowTests` 15/15, `*LiveBet*` 26/26, Architecture 96, doc_refs OK.
+  - Trần chọn phương án A: `MostTimeBetSeconds = 600`.
+  - Lead chung đo trên Sunwin: 0 ván có `time_bet > 600`; `bet_close_at` NULL chỉ ở pha 2.
+- **Soát chuỗi So luật A** (5 commit cherry-pick lên `4f77834a`, cây `1b80cfea`):
+  - mỗi pick: băm dòng +/- (trừ NHAT-KY / THUAT-NGU) khớp bản gốc;
+  - GameHost Phỏm 85/85, Games.Phom 71/71, `ThanTaiRtpTests` 2/2, Architecture 96, doc_refs OK;
+  - tag gamehost + admin.
+  - Lead chung gộp thành `46b5b7ff..a0ef45e8`.
+- **Soát chuỗi Tài Xỉu MD5 M2 + M1** (cherry-pick lên `a0ef45e8`: `eb3f6eaf`, `64e314a4`, `577ed9b8`, `1c2903fb`; cây `1a1d2a40`):
+  - Ledger `TaiXiuMd5RoundStoreTests` + `TaiXiuMd5CompactionTests` + `TaiXiuRoundStoreTests` 124/124;
+  - `GameSwitchTests` + `LiveMigrationTests` + `LiveGenBGamesMigrationTests` 53/53;
+  - nén sổ (`LedgerCompaction`, `CompactionGuard`, `CompactionForeignKey`, `CompactionAttempt`) 42/42;
+  - Architecture 96; doc_refs OK; đủ 6 tag.
+  - Một tác tử con soát độc lập: không lỗi chặn. Nó tìm ra hai lỗ test (phanh quyết toán chưa có bài đỏ; đua quỹ chưa thử) và hai góp ý
+    nhỏ. Làn sửa cả bốn trong `1c2903fb`, kèm đột biến.
+  - Lead chung soát đối kháng phần tiền: ĐẠT. Ba nợ không chặn đã chuyển cho làn, làm ở commit sau, không sửa V581:
+    - N1: đối soát quét mọi dữ liệu 2100 còn giữ ở mỗi lượt;
+    - N2: all-in trên trần cược bị từ chối chứ không cắt (`Md5BetAdmission.cs:150-164`); đối chiếu với ảnh luật ở M3;
+    - N3: UPDATE sổ thiếu `game_id`.
+  - Gộp còn chờ làn vòng đời dữ liệu soát `compact_rounds`.
+- **Mã chuẩn** (lead chung xác nhận 14/12):
+  - 2005 Liêng ba vòng, 2007 Xì Tố (làn Game bài 2);
+  - 2008 Phỏm `RisingEats` (làn So luật A);
+  - 2400 Bắn Cá đời B `HaiThan` (làn Phương ngữ).
+- **Cấp số.** Lead chung cấp dải 14/12: V590–V599 + EF `20261215000000`–`235959`. Lead cổng chia:
+  - Bắn Cá: V590 (B2a: lược đồ + store + đối soát) và V591 (B2b: admin); EF `20261214054000`–`054959`.
+  - Live đời B, hũ L5: V592; EF `20261215010000`–`015959`.
+  - Laptop A: V593–V596; EF `20261215020000`–`045959`.
+  - Laptop B: V597–V599; EF `20261215050000`–`075959`.
+  - So luật A bước 3 (host Phỏm 2008, V579): dải EF đổi từ `051000`–`051959` sang `20261214055000`–`055959`.
+    - Lý do: V581 (mốc `20261214053000`) vào main trước.
+    - Mốc nhỏ hơn mốc đã có trên main thì EF xếp sai thứ tự.
+- **Chủ trả lời bốn câu luật** (14/12; làn So luật A ghi vào SO-LUAT ở `1c8875b9`):
+  - A16 Bầu Cua Bonus 97: agent đề xuất bảng ô thưởng ở RTP 97 %; chủ duyệt trước khi viết mã.
+  - A20 Aviator 221:
+    - Chủ chọn "như Sun Phụng, mOdd 100", rồi sửa (nguyên văn): "nhưng mà aviator của go88 hitclub khác sunwin , của go88 hitclub là
+      tàu bay 1,000X sẽ Nổ Hũ".
+    - Kết quả: `mOdd` = 1.000, đúng mặc định của client (`T651/AviatorController.ts:140`). Chia hũ như Sun Phụng.
+    - Còn mở, cho làn dựng Aviator 221 hỏi ở plan: trần đường cong của họ (Sun Phụng `RateCurve.Most` = ×100), và ván thường có được qua
+      1.000× không.
+    - Dòng Aviator 221 của `KE-HOACH-HITCLUB-GO88.md` sửa theo trong commit này.
+  - A21 Lô Đề 1005: làm cả Nuôi số lẫn MD5 cho Siêu Tốc.
+  - A22 Keno 129873: rút số bằng RNG mật mã, một bàn trước.
+- **Hai làn trên laptop** (chủ duyệt 14/12):
+  - Máy: laptop i5-1133G7, 16 GB. Hai bản clone (`C:\hitgo\laptop-a`, `C:\hitgo\laptop-b`), mỗi làn một cửa sổ.
+  - Ngoại lệ luật "không push nhánh làn":
+    - hai làn này push đúng nhánh `lane/laptop-a` / `lane/laptop-b`; sau rebase thì dùng `--force-with-lease`;
+    - lead cổng fetch, soát, chạy PG, và xoá nhánh sau khi gộp.
+  - Ràng buộc:
+    - laptop không có khoá SSH, `.env`, mật khẩu, và không có quyền deploy;
+    - PG test riêng 55470 / 55471; build và PG chạy nối tiếp nhờ khoá thư mục `C:\hitgo\lock-build`.
+  - Mã client của hai cổng đi bằng git bundle (go88, hitclub: `bundle verify` báo "complete history"); bản build đi bằng tar; kèm
+    `SHA256SUMS.txt`.
+  - Phạm vi:
+    - A: Xì Dách 7994, Lô Đề 1005, Keno 129873;
+    - B: bốn hợp đồng (Lô Đề, Keno, Aviator 221, Bầu Cua Bonus 97), rồi mã Aviator 221 và Bầu Cua Bonus 97.
+- **Plan đã duyệt trong ngày:**
+  - Tài Xỉu MD5 M3 (Q1–Q6). M3a gửi soát riêng trước, vì nó chạm người kể chung của Sunwin và TX 100.
+    - Q2 chỉnh lúc huỷ ván:
+      - mọi zone nhận 2006 thường, đi đường kể thường (bị bỏ khi zone đã có ảnh chụp mới hơn);
+      - người cược nhận câu huỷ bằng khung lỗi c:2001.
+    - Lý do, đã đối chiếu mã client:
+      - 2006 luôn đặt `gameState = 3` (`T105/TaiXiuMd5Controller.ts:784`), nên 2006 nào tới sau ảnh chụp ván kế cũng đẩy client sang 3
+        giữa pha cược;
+      - c:2001 hiện đúng popup đó (`T589/MiniGameNode.ts:945-949` ⇒ `TaiXiuMd5Controller.ts:286`) mà không đổi trạng thái;
+      - không bao giờ gửi ảnh chụp gS 3 thiếu xúc xắc, vì client sẽ lấy kết quả ván trước (`:889`).
+  - Bắn Cá:
+    - B0 sửa: tên phòng 4, bảy mức, B3b.
+    - Ranh giới: B1 chỉ mã, Sunwin giữ nguyên từng byte; B2a (V590); B2b (V591).
+    - Khi B2a chèn dòng 2400, mọi câu SQL còn khớp chỉ theo `room_kind` phải ghim thêm `game_id`. Nếu không, hàm admin của 400 sẽ sửa
+      cả 2400 trong khoảng giữa hai lượt deploy.
+  - So luật A: Phỏm bước 2 `dc034374` (luật thuần `RisingEats`) đã nhận, đang soát; bước 3 đi chồng lên.
+  - Bàn game bài B2 `8bf95f07` (khung bàn chung + Sâm 2002): soát mã song song với e2e.
+
 ## 2026-12-14 — Tài Xỉu MD5 bước M1: sửa theo soát của lead cổng (phanh quyết toán có bài kêu, đua quỹ, cửa lô cược của kho họ); rebase lên `9f07679f` (nhánh `portal/tx-md5`)
 
 - **Việc:** lead cổng soát đối kháng M1 (chỉ đọc mã): không lỗi chặn trên đường tiền; đòi hai bài và hai sửa nhỏ trước khi chuyển lead
