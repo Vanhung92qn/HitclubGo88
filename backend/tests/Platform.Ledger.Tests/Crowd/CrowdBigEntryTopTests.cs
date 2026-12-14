@@ -3,6 +3,7 @@ using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.TaiXiu;
+using Platform.Infrastructure.Games.TaiXiu.Classic;
 
 namespace Platform.Ledger.Tests.Crowd;
 
@@ -30,7 +31,7 @@ public sealed class CrowdBigEntryTopTests(PostgresFixture fixture)
         var pools = await PoolsAsync(world, db);
         await NamesAsync(db, "crowdname", 801, 802, 803);
         await NamesAsync(db, "bigname", 901, 902, 903, 904, 905);
-        var store = new TaiXiuCrowdStore(db.App);
+        var store = new TaiXiuClassicCrowdStore(db.App);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var a = await world.PlayerAsync(2_000_000, Ct);
         var b = await world.PlayerAsync(2_000_000, Ct);
@@ -132,7 +133,7 @@ public sealed class CrowdBigEntryTopTests(PostgresFixture fixture)
         var world = new TaiXiuWorld(db);
         var pools = await PoolsAsync(world, db);
         await NamesAsync(db, "bigname", 906, 907);
-        var store = new TaiXiuCrowdStore(db.App);
+        var store = new TaiXiuClassicCrowdStore(db.App);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var person = await world.PlayerAsync(2_000_000, Ct);
 
@@ -194,7 +195,7 @@ public sealed class CrowdBigEntryTopTests(PostgresFixture fixture)
     }
 
     // A chunk written before its bet, then its bet placed by its side's pool — as the crowd's director does.
-    private static async Task EntryAsync(TaiXiuWorld world, TaiXiuCrowdStore store, CrowdPools pools, long roundId, Side side, CrowdShares shares)
+    private static async Task EntryAsync(TaiXiuWorld world, TaiXiuClassicCrowdStore store, CrowdPools pools, long roundId, Side side, CrowdShares shares)
     {
         var chunk = await store.WriteChunkAsync(roundId, pools, side, Cap, _ => shares, Now, Ct);
         await PlaceAsync(world, roundId, pools, side, chunk!.RequestId, chunk.Amount);

@@ -11,6 +11,9 @@ using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.TaiXiu;
 using Platform.Protocol.TaiXiu;
 using Platform.Infrastructure.Games.Crowd;
+using Platform.GameHost.Games.TaiXiu.Classic;
+using Platform.Protocol.TaiXiu.Classic;
+using Games.TaiXiu.Classic;
 
 namespace Platform.GameHost.Tests;
 
@@ -59,7 +62,7 @@ public sealed partial class SocketGatewayTests
         await Task.Delay(1_000, Ct);
         var player = await host.SignUpAsync("crowdwatch1", "crowdwatchsh1");
         await using var mini = await MiniGameAsync(host, player, json: false);
-        await mini.SendAsync(TaiXiuBet(round.Sid, TaiXiuWire.Tai, 10_000));
+        await mini.SendAsync(TaiXiuBet(round.Sid, TaiXiuClassicWire.Tai, 10_000));
         var answer = (await mini.ReceiveAsync())[1]!;
         Assert.Equal(1000, answer["cmd"]!.GetValue<long>());
         Assert.True(answer["tU"]!.GetValue<long>() >= 2 + shown, answer.ToJsonString());
@@ -227,7 +230,7 @@ public sealed partial class SocketGatewayTests
         var round = await OpenTaiXiuRoundAsync(host);
         await LandedCrowdNamesAsync(host.Db, round.Id, Side.Tai, atLeast: 1);
         await ChatLinesAsync(host.Db, atLeast: 1);
-        host.Clock.Advance((TaiXiuBotDirector.IdleChatEvery * 2) + TimeSpan.FromSeconds(1));
+        host.Clock.Advance((TaiXiuClassicBotDirector.IdleChatEvery * 2) + TimeSpan.FromSeconds(1));
         var lines = await ChatLinesAsync(host.Db, atLeast: 2);
 
         Assert.All(lines, line => Assert.InRange(line.PlayerId, 500_001, 500_400));
@@ -237,7 +240,7 @@ public sealed partial class SocketGatewayTests
     // The chat's newest lines, once at least so many were written.
     private static async Task<IReadOnlyList<ChatLineRecord>> ChatLinesAsync(TestDatabase db, int atLeast)
     {
-        var chat = new TaiXiuChatStore(db.App, TaiXiuRoundStore.GameId);
+        var chat = new TaiXiuChatStore(db.App, TaiXiuClassicGame.GameId);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(10));
         while (true)

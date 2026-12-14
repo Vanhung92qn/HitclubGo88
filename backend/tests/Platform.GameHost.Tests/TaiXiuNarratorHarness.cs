@@ -10,6 +10,8 @@ using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Protocol;
 using static Platform.GameHost.Realtime.SocketConnection;
+using Platform.GameHost.Games.TaiXiu.Classic;
+using Games.TaiXiu.Classic;
 
 namespace Platform.GameHost.Tests;
 
@@ -35,7 +37,7 @@ internal sealed class NarratorHarness : IAsyncDisposable
         _view = new TaiXiuRoundView(store, database, clock, NullLogger<TaiXiuRoundView>.Instance);
         Pump = new WakePump(pumpClock);
         Narrator = new TaiXiuNarrator(
-            TaiXiuRoundStore.GameId, _view, store, store as IGameSwitches ?? new OpenGameSwitches(), chat, wire, database, RetryJitter.None, Pump, clock, metrics,
+            TaiXiuClassicGame.GameId, _view, store, store as IGameSwitches ?? new OpenGameSwitches(), chat, wire, database, RetryJitter.None, Pump, clock, metrics,
             NullLogger<TaiXiuNarrator>.Instance);
     }
 
@@ -68,7 +70,7 @@ internal sealed class NarratorHarness : IAsyncDisposable
         }
 
         var harness = new NarratorHarness(
-            store, chat ?? new ScriptedChat { Clock = clock }, clock, metrics ?? TaiXiuMetrics.Unread, pumpClock ?? TimeProvider.System, wire ?? TaiXiuSunwinWire.Instance);
+            store, chat ?? new ScriptedChat { Clock = clock }, clock, metrics ?? TaiXiuMetrics.Unread, pumpClock ?? TimeProvider.System, wire ?? TaiXiuClassicSunwinWire.Instance);
         await harness._view.StartAsync(Ct);
         await harness.Narrator.StartAsync(Ct);
         return harness;

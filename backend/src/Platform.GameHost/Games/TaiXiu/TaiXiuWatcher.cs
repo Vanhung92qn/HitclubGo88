@@ -2,6 +2,7 @@ using System.Net.WebSockets;
 using Platform.GameHost.Realtime;
 using Platform.Protocol.TaiXiu;
 using static Platform.GameHost.Realtime.SocketConnection;
+using Platform.Protocol.TaiXiu.Classic;
 
 namespace Platform.GameHost.Games.TaiXiu;
 
@@ -99,7 +100,7 @@ internal sealed class TaiXiuWatcher : IZoneWatch, IPacedWake
         }
     }
 
-    public string Plugin => TaiXiuWire.Plugin;
+    public string Plugin => TaiXiuClassicWire.Plugin;
 
     public long PlayerId { get; }
 

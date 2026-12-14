@@ -6,6 +6,7 @@ using Platform.Infrastructure.Reconciliation;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.Outbox;
 using Platform.Ledger.Tests.TaiXiu;
+using Platform.Infrastructure.Games.TaiXiu.Classic;
 
 namespace Platform.Ledger.Tests.Reconciliation;
 
@@ -25,10 +26,10 @@ public sealed class CrowdReconciliationTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var (world, round, pools, players) = await RoundWithPoolsAsync(db);
-        var chunk = await new TaiXiuCrowdStore(db.App).WriteChunkAsync(round.Id, pools, Side.Tai, 1_000_000_000, _ => Shares(50_000, 20_000), Now, Ct);
+        var chunk = await new TaiXiuClassicCrowdStore(db.App).WriteChunkAsync(round.Id, pools, Side.Tai, 1_000_000_000, _ => Shares(50_000, 20_000), Now, Ct);
         await BetAsync(world, round.Id, players.Tai, Side.Tai, chunk!.RequestId, chunk.Amount);
         // A chunk whose bet never landed is not a break: it is simply never shown.
-        await new TaiXiuCrowdStore(db.App).WriteChunkAsync(round.Id, pools, Side.Xiu, 1_000_000_000, _ => Shares(10_000), Now, Ct);
+        await new TaiXiuClassicCrowdStore(db.App).WriteChunkAsync(round.Id, pools, Side.Xiu, 1_000_000_000, _ => Shares(10_000), Now, Ct);
 
         var report = await CreateReconciler(db).RunAsync(Ct);
 
@@ -40,7 +41,7 @@ public sealed class CrowdReconciliationTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var (world, round, pools, players) = await RoundWithPoolsAsync(db);
-        var store = new TaiXiuCrowdStore(db.App);
+        var store = new TaiXiuClassicCrowdStore(db.App);
         await BetAsync(world, round.Id, players.Xiu, Side.Xiu, Guid.NewGuid(), 30_000); // no chunk
         var chunk = await store.WriteChunkAsync(round.Id, pools, Side.Tai, 1_000_000_000, _ => Shares(50_000), Now, Ct);
         await BetAsync(world, round.Id, players.Tai, Side.Tai, chunk!.RequestId, 60_000); // not its shares

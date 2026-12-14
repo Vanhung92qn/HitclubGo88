@@ -5,7 +5,7 @@
 // frameTools is SELF-CONTAINED — it reads nothing outside its own body — because the page gets it by source
 // (addInitScript). Tested by taixiu-frames.test.mjs (node --test), on bytes built there by hand.
 // A key is found as written: "key": in JSON, its fixstr in MessagePack — the first one of the frame. The server writes a
-// frame's own keys before any nested value (backend/src/Platform.Protocol/TaiXiu/TaiXiuFrames.cs), and the keys rewritten
+// frame's own keys before any nested value (backend/src/Platform.Protocol/TaiXiu/Classic/TaiXiuClassicFrames.cs), and the keys rewritten
 // here are of its first level or of its first row.
 
 export function frameTools() {

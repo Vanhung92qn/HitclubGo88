@@ -1,11 +1,11 @@
-namespace Games.TaiXiu;
+namespace Games.TaiXiu.Classic;
 
 /// <summary>
 /// Tài Xỉu's virtual jackpot (docs/THIET-KE-HU.md §13.8, LAB ONLY): the gate a pop is asked on is a side, numbered as the side
 /// (<see cref="Side.Tai"/> 1, <see cref="Side.Xiu"/> 2 — the client's <c>eid</c>), and a pop lays that side's pattern: Tài
 /// 6-6-6, Xỉu 1-1-1. What a round adds to the pool is taken from one number, <see cref="ContributionBase"/>. Pure.
 /// </summary>
-public static class TaiXiuJackpotRule
+public static class TaiXiuClassicJackpotRule
 {
     /// <summary>The dice a pop on <paramref name="gate"/> lays. Any gate but 1 or 2 is a fault.</summary>
     public static Dice DiceFor(int gate) => gate switch

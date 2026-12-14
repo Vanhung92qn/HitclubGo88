@@ -42,7 +42,7 @@ internal sealed class XocDiaTuLinhDualGame : IDualGame
 
     /// <summary>
     /// Chat lines: 2 at once, then one every 3 s — per PLAYER, over every socket it holds on the host — Tài Xỉu's
-    /// (TaiXiuCommands.Chat): a line is a frame for every zone in the room. Over it the line is answered "too fast".
+    /// (TaiXiuClassicCommands.Chat): a line is a frame for every zone in the room. Over it the line is answered "too fast".
     /// </summary>
     public static readonly RequestBudget Chat = new("xocdia chat", 2, TimeSpan.FromSeconds(3), PerPlayer: true);
 

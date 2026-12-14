@@ -31,7 +31,7 @@ namespace Platform.GameHost.Games.Keno;
 /// </summary>
 internal sealed partial class KenoBotChatter
 {
-    /// <summary>Between two idle lines: this, and up to as much again (Tài Xỉu's pace, TaiXiuBotDirector).</summary>
+    /// <summary>Between two idle lines: this, and up to as much again (Tài Xỉu's pace, TaiXiuClassicBotDirector).</summary>
     public static readonly TimeSpan IdleEvery = TimeSpan.FromSeconds(3);
 
     /// <summary>How often a seated bot that bet calls its gate, a round (Tài Xỉu's).</summary>

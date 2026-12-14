@@ -8,6 +8,7 @@ using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Ledger.Tests.Correctness;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.TaiXiu;
+using Games.TaiXiu.Classic;
 
 namespace Platform.GameHost.Tests;
 
@@ -71,7 +72,7 @@ public sealed class PositionReadBenchmarkTests(PostgresFixture fixture)
         var round = await world.OpenAsync(lease, Ct);
         await FillAsync(db, round.Id);
         await using var pool = RuntimeLedger.CreateDataSource(db, builder => builder.MaxPoolSize = HostPoolSize);
-        var store = new TaiXiuRoundStore(pool, TestDatabase.LedgerOver(pool), TimeProvider.System);
+        var store = new TaiXiuRoundStore(pool, TestDatabase.LedgerOver(pool), TimeProvider.System, TaiXiuClassicGame.GameId);
 
         using var realtime = new RealtimeMetrics(TestMeterFactory.Shared);
         using var gate = new DatabaseGate(realtime, TimeProvider.System);

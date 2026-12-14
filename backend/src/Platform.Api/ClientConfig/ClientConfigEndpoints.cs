@@ -20,6 +20,7 @@ using Platform.Infrastructure.Lobby;
 using Platform.Infrastructure.Persistence;
 
 using Platform.Api.Live;
+using Platform.Infrastructure.Games.TaiXiu.Classic;
 
 namespace Platform.Api.ClientConfig;
 
@@ -67,7 +68,7 @@ public static class ClientConfigEndpoints
                 new SunRongHistoryStore(dataSource, PublicJackpots.SunRongGameId),
                 new QilinHistoryStore(dataSource, PublicJackpots.QilinGameId),
                 new KenoHistoryStore(dataSource, PublicJackpots.KenoGameId),
-                new TaiXiuJackpotHistoryStore(dataSource));
+                new TaiXiuClassicJackpotHistoryStore(dataSource));
         });
         // The cc30 slot family's pools for its icons (Cc30SlotPoolReader.ReadIconPoolsAsync).
         builder.Services.AddSingleton(provider => new Cc30SlotPoolReader(provider.GetRequiredService<NpgsqlDataSource>()));

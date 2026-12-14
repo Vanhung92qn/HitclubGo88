@@ -3,6 +3,38 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Tài Xỉu MD5 bước M0 + M0b: máy chạy ván nhận gid, phần riêng của Tài Xỉu thường thành bản `Classic` (nhánh `portal/tx-md5`)
+
+- **Việc** (lead cổng + lead chung giao; làn TX MD5, phiếu ở `H:\giao-viec`): chuẩn bị cho bản thứ hai của họ Tài Xỉu — MD5 đời B, mã
+  chuẩn 2100 (CLAUDE.md §2, họ game và bản game). Hai commit, KHÔNG đổi hành vi, cấu hình, lệnh hay ô dây.
+- **M0 — gid thành tham số.** Máy chạy ván dùng chung thôi đọc hằng game 100:
+  - `TaiXiuRoundStore` nhận gid qua ctor (đối số thứ 4) và lộ `Game`; `AddLease`, `CloseJackpotAsync`, `PayWalletSharesAsync`,
+    `JackpotSwitch.Read` theo gid đó.
+  - `TaiXiuOptions.GameId`; `RoundDriver`, `TaiXiuNarrator`, `TaiXiuCommands`, `TaiXiuChatStore` nhận gid; DI dựng theo `options.GameId`.
+- **M0b — tách bản.** Phần riêng của Tài Xỉu thường (gid 100) chuyển vào thư mục `Classic/` và mang tên bản, chỉ `git mv` + đổi tên định
+  danh (bảng ở `docs/THUAT-NGU.md`):
+  - GameHost: `TaiXiuClassicSunwinWire`, `TaiXiuClassicSimmsJsonWire`, `TaiXiuClassicCommands` (bảng khai báo lệnh; bộ xử lý ở lại
+    họ), `TaiXiuClassicBetHistoryCommand`, `TaiXiuClassicJackpotHistoryCommand`, `TaiXiuClassicBotDirector`, `TaiXiuClassicBotPlan`,
+    `TaiXiuClassicCrowdDirector`, `TaiXiuClassicCrowdChatter`;
+  - Infrastructure: `TaiXiuClassicJackpotAsker`, `TaiXiuClassicJackpotHistoryStore`, `TaiXiuClassicCrowdStore`;
+  - Protocol: `TaiXiuClassicWire`, `TaiXiuClassicFrames`; Games.TaiXiu: `TaiXiuClassicJackpotRule`, `TaiXiuClassicGame.GameId` (= 100,
+    thay `TaiXiuRoundStore.GameId`).
+  - Ở lại tầng họ, tách tệp chỉ bằng cắt/dán: giá trị khung (`TaiXiuFrameValues.cs`), dòng hũ (`TaiXiuJackpotLines.cs`), bản ghi đám
+    đông dùng chung mọi game (`Crowd/CrowdChunks.cs`); `TaiXiuQueries.cs` giữ chi tiết phiên.
+  - **Không đổi tên** mã mang tên Tài Xỉu mà nhiều game dùng chung: `TaiXiuBotOptions`, `TaiXiuBotChatter`, `TaiXiuChatComposer`
+    (Sicbo, Baccarat, Keno, Roulette… đọc chúng). Đổi tên chúng là việc khác, không thuộc tách bản.
+  - Nợ họ → `Classic` còn lại (ghi để M1/M3 xử khi chạm): kho họ `ReadJackpotPopsAsync` đọc `TaiXiuClassicJackpotHistoryStore`; người
+    kể, watcher, lệnh chat và truy vấn dùng hằng của `TaiXiuClassicWire`; `TaiXiuOptions.FromConfiguration` dùng `TaiXiuClassicGame.GameId`.
+- **Đặt lên** `9b4587a8` (vá bài TX C4 của làn Phương ngữ), đúng thứ tự gộp lead chung chốt: bài đó đổi tên cùng lượt.
+- **Cạm bẫy:**
+  - Kịch bản đổi tên thêm `using …Classic;` cả cho tên chỉ nằm trong chú thích thường ⇒ Infrastructure tham chiếu namespace GameHost
+    (CS0234). Bỏ 13 `using` chỉ phục vụ chú thích (giữ khi tên có trong mã hoặc trong `cref`).
+  - `grep "new TaiXiuRoundStore("` bỏ sót `new(...)` có kiểu đích (`TaiXiuWorld.Store`): trình biên dịch bắt (CS1503).
+  - Tên đầy đủ `Platform.Protocol.TaiXiu.TaiXiuWire.Chat` trong bài chat-ban không khớp mẫu `\bTaiXiuWire\b` có namespace cũ đi kèm.
+- **Kiểm:** `dotnet build Platform.slnx --no-incremental` 0 lỗi 0 cảnh báo; Games.TaiXiu.Tests 307/307; Architecture 96/96 (không bài
+  nào ghim đường dẫn đã chuyển); GameHost và Ledger theo gói gửi lead. `tools/doc_refs.py` sạch; hai con trỏ tài liệu tới tệp đã chuyển
+  được sửa (`docs/THIET-KE-VONG-DOI-DU-LIEU.md`, chú thích `e2e/taixiu-frames.mjs`); nhật ký cũ giữ nguyên tên cũ.
+
 ## 2026-12-14 — Cổng Hitclub/Go88, làn Live đời B: L2a tách V587 (NOT VALID) / V588 (VALIDATE); rebase lên `10657ab2`
 
 - **Vì sao:** lead chung đếm trên Sunwin (14/12 ~08:25Z, chỉ đọc): `live_round` 507 450 dòng, `live_bet_round` 472 003, `live_tip` 212,
@@ -308,7 +340,6 @@ Mục mới nhất ở trên cùng.
   `live_tip` 212, `live_video_token` 11. Lead đòi tách: V587 `ADD … NOT VALID`, V588 `VALIDATE` ở giao dịch riêng (như V059 / V227).
   Lý do: quét nửa triệu dòng dưới `ACCESS EXCLUSIVE` trên máy tải 20–31 sẽ chặn ghi Live, trong khi container cũ vẫn phục vụ lúc migrator
   chạy. CHECK của `live_video_token` có thêm 316, phải giữ.
-
 ## 2026-12-14 — Cổng Hitclub + Go88: deploy lại hai cổng một lần cho đợt Sunwin So luật A + C7; chủ chốt "luật theo ảnh client" (nhánh `portal/hitgo-stack`)
 
 - **Deploy lại hai cổng MỘT lần** từ main sạch `5a954530`, sau hai lượt deploy Sunwin của lead: chuỗi So luật A (`d83fb5b5`, V573

@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Platform.GameHost.Games.TaiXiu;
+using Platform.GameHost.Games.TaiXiu.Classic;
 
 namespace Platform.GameHost.Tests;
 
@@ -9,7 +10,7 @@ public sealed class TaiXiuRequestsTests
     [Theory]
     [InlineData("""{"L":500,"S":0,"aid":1}""", true, 0, 500)]
     [InlineData("""{"L":12,"S":24,"aid":1}""", true, 24, 12)]
-    [InlineData("""{"L":100000,"S":0,"aid":1}""", true, 0, TaiXiuBetHistoryCommand.MaxItems)]
+    [InlineData("""{"L":100000,"S":0,"aid":1}""", true, 0, TaiXiuClassicBetHistoryCommand.MaxItems)]
     [InlineData("""{"L":0,"S":0,"aid":1}""", false, 0, 0)]
     [InlineData("""{"L":-1,"S":0,"aid":1}""", false, 0, 0)]
     [InlineData("""{"L":500,"S":-1,"aid":1}""", false, 0, 0)]
@@ -19,7 +20,7 @@ public sealed class TaiXiuRequestsTests
     [InlineData("""{"S":0,"aid":1}""", false, 0, 0)]
     public void The_bet_history_reads_its_page_and_never_more_than_500_rounds(string body, bool read, int skip, int take)
     {
-        var served = TaiXiuBetHistoryCommand.TryReadPage(JsonNode.Parse(body)!.AsObject(), out var skipped, out var taken);
+        var served = TaiXiuClassicBetHistoryCommand.TryReadPage(JsonNode.Parse(body)!.AsObject(), out var skipped, out var taken);
 
         Assert.Equal((read, skip, take), (served, skipped, taken));
     }

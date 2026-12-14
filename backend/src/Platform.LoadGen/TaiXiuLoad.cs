@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Platform.Protocol.TaiXiu;
+using Platform.Protocol.TaiXiu.Classic;
 
 namespace Platform.LoadGen;
 
@@ -34,7 +35,7 @@ internal sealed record TaiXiuLoadOptions
     /// <summary>
     /// The least time between two bets of one socket: what a player's hands take. A bet zeroes the amount typed
     /// (TaiXiuGameView.ts:327-347), so the next needs an amount again, then ĐẶT CƯỢC — two clicks at the least; and it is
-    /// twice the time the host's budget of a socket earns a bet in (TaiXiuCommands.Bets: 10 at once, then one every
+    /// twice the time the host's budget of a socket earns a bet in (TaiXiuClassicCommands.Bets: 10 at once, then one every
     /// 500 ms), so no run is answered "too fast" for what it asked of one socket. A pick whose bettor bet more lately goes
     /// to the next that did not; with none, it is skipped, never owed. While few bettors are in — a ramp's first seconds —
     /// the run bets what they can, not what the rate says: V16 run 2 spread 300 bets a second over the 20 bettors its
@@ -83,7 +84,7 @@ internal sealed record TaiXiuLoadOptions
 
     /// <summary>
     /// The host's budget of chat is a PLAYER's, over every socket it holds on the host: 2 lines at once, then one every
-    /// 3 s (TaiXiuCommands.Chat, PlayerBudgets). A player of the run writes from one socket, its minigame's: one line this
+    /// 3 s (TaiXiuClassicCommands.Chat, PlayerBudgets). A player of the run writes from one socket, its minigame's: one line this
     /// far apart is within it. A socket's first line too comes this long after it logged in: by then it watches the game,
     /// as a player who writes does.
     /// </summary>
@@ -183,7 +184,7 @@ internal sealed class TaiXiuLoad(TaiXiuLoadOptions options, bool miniGame, RunSt
         Bettor? bettor = null;
         if (IsBettor(player))
         {
-            bettor = new Bettor(socket, player / options.BettorEvery % 2 == 0 ? TaiXiuWire.Tai : TaiXiuWire.Xiu);
+            bettor = new Bettor(socket, player / options.BettorEvery % 2 == 0 ? TaiXiuClassicWire.Tai : TaiXiuClassicWire.Xiu);
             if (_bettors.TryGetValue(player, out var replaced))
             {
                 stats.Current.TaiXiu.Lost(replaced.Abandon());
@@ -383,11 +384,11 @@ internal sealed class TaiXiuLoad(TaiXiuLoadOptions options, bool miniGame, RunSt
     private async Task SendAsync(Bettor bettor, long sid)
     {
         var amount = TaiXiuLoadOptions.Stake(Random.Shared.Next(TaiXiuLoadOptions.Stakes));
-        var bet = new JsonArray(6, TaiXiuWire.Zone, TaiXiuWire.Plugin, new JsonObject
+        var bet = new JsonArray(6, TaiXiuClassicWire.Zone, TaiXiuClassicWire.Plugin, new JsonObject
         {
-            ["cmd"] = TaiXiuWire.Bet,
+            ["cmd"] = TaiXiuClassicWire.Bet,
             ["b"] = amount,
-            ["aid"] = TaiXiuWire.Asset,
+            ["aid"] = TaiXiuClassicWire.Asset,
             ["sid"] = sid,
             ["eid"] = bettor.Side,
         });
@@ -413,9 +414,9 @@ internal sealed class TaiXiuLoad(TaiXiuLoadOptions options, bool miniGame, RunSt
     /// <summary>One chat line: [6,"MiniGame","taixiuPlugin",{cmd:1011,mgs}] (TaiXiuChatView.ts:155-165). Never throws.</summary>
     private async Task ChatAsync(Bettor writer, long number)
     {
-        var line = new JsonArray(6, TaiXiuWire.Zone, TaiXiuWire.Plugin, new JsonObject
+        var line = new JsonArray(6, TaiXiuClassicWire.Zone, TaiXiuClassicWire.Plugin, new JsonObject
         {
-            ["cmd"] = TaiXiuWire.Chat,
+            ["cmd"] = TaiXiuClassicWire.Chat,
             ["mgs"] = "load " + number.ToString(CultureInfo.InvariantCulture),
         });
         stats.Current.TaiXiu.ChatSent();
@@ -490,7 +491,7 @@ internal sealed class TaiXiuLoad(TaiXiuLoadOptions options, bool miniGame, RunSt
         var bettor = watcher.Bettor;
         switch (frame.Cmd)
         {
-            case TaiXiuWire.NewRound when frame.Sid is { } sid:
+            case TaiXiuClassicWire.NewRound when frame.Sid is { } sid:
                 if (_firstNewRound.TryAdd(sid, now))
                 {
                     Interlocked.Exchange(ref _openedAt, now);
@@ -502,7 +503,7 @@ internal sealed class TaiXiuLoad(TaiXiuLoadOptions options, bool miniGame, RunSt
                 Refresh(watcher.Player);
                 break;
 
-            case TaiXiuWire.Result:
+            case TaiXiuClassicWire.Result:
                 // A 1003 names no round: the newest a 1002 named (0 for the round a run starts in).
                 var round = Interlocked.Read(ref _sid);
                 var firstResult = _firstResult.GetOrAdd(round, now);
@@ -514,20 +515,20 @@ internal sealed class TaiXiuLoad(TaiXiuLoadOptions options, bool miniGame, RunSt
 
                 break;
 
-            case TaiXiuWire.Settlement:
+            case TaiXiuClassicWire.Settlement:
                 // Every client, with a bet in the round or not (TaiXiuGameView.ts:675 → :561).
                 Refresh(watcher.Player);
                 break;
 
-            case TaiXiuWire.Subscribe:
+            case TaiXiuClassicWire.Subscribe:
                 Snapshot(in frame, watcher, now);
                 break;
 
-            case TaiXiuWire.Chat:
+            case TaiXiuClassicWire.Chat:
                 stats.Current.TaiXiu.ChatReceived();
                 break;
 
-            case TaiXiuWire.Bet when bettor is not null:
+            case TaiXiuClassicWire.Bet when bettor is not null:
                 if (bettor.Answered() is { } taken)
                 {
                     stats.Current.TaiXiu.Taken(Answered(taken, now), taken.Amount);
@@ -537,7 +538,7 @@ internal sealed class TaiXiuLoad(TaiXiuLoadOptions options, bool miniGame, RunSt
 
                 break;
 
-            case TaiXiuWire.Error when bettor is not null:
+            case TaiXiuClassicWire.Error when bettor is not null:
                 var message = frame.Message ?? "";
                 if (message.StartsWith(NoticePrefix, StringComparison.Ordinal))
                 {

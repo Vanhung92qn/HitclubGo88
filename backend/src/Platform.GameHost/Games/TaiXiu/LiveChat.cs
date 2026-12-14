@@ -12,7 +12,7 @@ namespace Platform.GameHost.Games.TaiXiu;
 /// <remarks>
 /// <para>
 /// Two policies came before this one, and each could be captured by accounts that stay inside their own budgets
-/// (TaiXiuCommands.Chat: a line every 3 s). "The newest four of each read": a dozen accounts writing just before each read
+/// (TaiXiuClassicCommands.Chat: a line every 3 s). "The newest four of each read": a dozen accounts writing just before each read
 /// (round 2, NR-1). "The oldest waiting line first, while it is among the newest fifteen": fifteen accounts writing in
 /// unison every 3 s — a volley IS the newest fifteen, so every line that waited was dropped at the next read, and the
 /// volley's own lines, older than anything written after them, took the places of the three seconds that followed. Of

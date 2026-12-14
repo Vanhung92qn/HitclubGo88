@@ -3,8 +3,9 @@ using Games.TaiXiu;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Infrastructure.Games.Jackpot;
+using Games.TaiXiu.Classic;
 
-namespace Platform.Infrastructure.Games.TaiXiu;
+namespace Platform.Infrastructure.Games.TaiXiu.Classic;
 
 /// <summary>
 /// Tài Xỉu's part of an operator's ask (<see cref="IJackpotRoundAsker"/>; docs/THIET-KE-HU.md §13.8, LAB ONLY): the round taking bets
@@ -12,9 +13,9 @@ namespace Platform.Infrastructure.Games.TaiXiu;
 /// ask and then reads it. A pop is asked on a side, the side's number: 1 Tài, 2 Xỉu. Written cancelled, with the reason, while a set
 /// result waits for the next close (game.taixiu_result_override): the set result comes first (docs/THIET-KE-HU.md §7).
 /// </summary>
-public sealed class TaiXiuJackpotAsker(NpgsqlDataSource dataSource) : IJackpotRoundAsker
+public sealed class TaiXiuClassicJackpotAsker(NpgsqlDataSource dataSource) : IJackpotRoundAsker
 {
-    public IReadOnlyCollection<short> Games { get; } = [TaiXiuRoundStore.GameId];
+    public IReadOnlyCollection<short> Games { get; } = [TaiXiuClassicGame.GameId];
 
     /// <summary>Gates 1 and 2 (eid 0 is no side and is refused with the reason).</summary>
     public int Gates(short gameId) => Games.Contains(gameId) ? 3 : 0;

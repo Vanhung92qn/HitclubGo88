@@ -7,6 +7,8 @@ using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Infrastructure.Ledger;
+using Platform.GameHost.Games.TaiXiu.Classic;
+using Platform.Infrastructure.Games.TaiXiu.Classic;
 
 namespace Platform.GameHost.Games.TaiXiu;
 
@@ -35,9 +37,9 @@ internal static class TaiXiuServiceCollectionExtensions
                 provider.GetRequiredService<NpgsqlDataSource>(),
                 provider.GetRequiredService<PostgresLedger>(),
                 provider.GetRequiredService<TimeProvider>(),
+                provider.GetRequiredService<TaiXiuOptions>().GameId,
                 provider.GetService<IConfiguration>(),
-                provider.GetService<ILogger<TaiXiuRoundStore>>(),
-                provider.GetRequiredService<TaiXiuOptions>().GameId))
+                provider.GetService<ILogger<TaiXiuRoundStore>>()))
             .AddSingleton<IGameSwitches, GameSwitchStore>()
             .AddSingleton<ITaiXiuChat>(provider => new TaiXiuChatStore(
                 provider.GetRequiredService<NpgsqlDataSource>(), provider.GetRequiredService<TaiXiuOptions>().GameId))
@@ -77,23 +79,23 @@ internal static class TaiXiuServiceCollectionExtensions
             // options NOW (like TaiXiuOptions): a host with an invalid Bots setting dies at startup, not mid-round.
             .AddSingleton(TaiXiuBotOptions.FromConfiguration(configuration))
             .AddSingleton<TaiXiuBotChatter>()
-            .AddSingleton<TaiXiuBotDirector>()
-            .AddHostedService(provider => provider.GetRequiredService<TaiXiuBotDirector>())
+            .AddSingleton<TaiXiuClassicBotDirector>()
+            .AddHostedService(provider => provider.GetRequiredService<TaiXiuClassicBotDirector>())
             // The crowd (P7c): two pools betting real money in chunks shown under crowd identities — on the lease-holder only,
             // and only while game.crowd_settings says so (read every round; off by default).
-            .AddSingleton(provider => new TaiXiuCrowdStore(provider.GetRequiredService<NpgsqlDataSource>()))
+            .AddSingleton(provider => new TaiXiuClassicCrowdStore(provider.GetRequiredService<NpgsqlDataSource>()))
             .AddSingleton(provider => new CrowdSettingsStore(provider.GetRequiredService<NpgsqlDataSource>()))
             // The crowd's names chat in the face bots' place (P7d): only with TaiXiu:Bots:Enabled false and ChatEnabled true.
-            .AddSingleton<TaiXiuCrowdChatter>()
-            .AddSingleton<TaiXiuCrowdDirector>()
-            .AddHostedService(provider => provider.GetRequiredService<TaiXiuCrowdDirector>())
+            .AddSingleton<TaiXiuClassicCrowdChatter>()
+            .AddSingleton<TaiXiuClassicCrowdDirector>()
+            .AddHostedService(provider => provider.GetRequiredService<TaiXiuClassicCrowdDirector>())
             .AddSingleton<TaiXiuSubscribeCommand>()
             .AddSingleton<TaiXiuUnsubscribeCommand>()
             .AddSingleton<TaiXiuSessionDetailCommand>()
-            .AddSingleton<TaiXiuBetHistoryCommand>()
+            .AddSingleton<TaiXiuClassicBetHistoryCommand>()
             .AddSingleton<TaiXiuChatCommand>()
-            .AddSingleton<TaiXiuJackpotHistoryCommand>()
+            .AddSingleton<TaiXiuClassicJackpotHistoryCommand>()
             .AddSingleton<TaiXiuBetCommand>()
-            .AddSingleton<TaiXiuCommands>();
+            .AddSingleton<TaiXiuClassicCommands>();
     }
 }

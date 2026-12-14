@@ -4,8 +4,9 @@ using Platform.Core.Time;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Protocol.TaiXiu;
+using Platform.Protocol.TaiXiu.Classic;
 
-namespace Platform.GameHost.Games.TaiXiu;
+namespace Platform.GameHost.Games.TaiXiu.Classic;
 
 /// <summary>
 /// Tài Xỉu on the generation-B clients' wire (Hitclub, Go88; docs/cong/go88/HOP-DONG-TAI-XIU.md section 3, the comparison in its
@@ -28,7 +29,7 @@ namespace Platform.GameHost.Games.TaiXiu;
 /// <item>1013, the jackpot's history (<see cref="JackpotHistory"/>), this wire's alone.</item>
 /// </list>
 /// </summary>
-internal sealed class TaiXiuSimmsJsonWire : ITaiXiuWire
+internal sealed class TaiXiuClassicSimmsJsonWire : ITaiXiuWire
 {
     /// <summary><c>c</c> of a bet's refusal: the window's error handler unlocks its bet button (TXC:213-214), then the popup shows.</summary>
     public const long BetErrorCode = 1001;
@@ -36,9 +37,9 @@ internal sealed class TaiXiuSimmsJsonWire : ITaiXiuWire
     /// <summary><c>c</c> of anything else: a toast inside the Tài Xỉu window (MGN:943-968).</summary>
     public const long WindowErrorCode = 1005;
 
-    public static TaiXiuSimmsJsonWire Instance { get; } = new();
+    public static TaiXiuClassicSimmsJsonWire Instance { get; } = new();
 
-    private TaiXiuSimmsJsonWire()
+    private TaiXiuClassicSimmsJsonWire()
     {
     }
 
@@ -49,7 +50,7 @@ internal sealed class TaiXiuSimmsJsonWire : ITaiXiuWire
     public JsonArray Snapshot(TaiXiuSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-        var frame = TaiXiuFrames.Snapshot(snapshot);
+        var frame = TaiXiuClassicFrames.Snapshot(snapshot);
         var body = BodyOf(frame);
         body["tJpV"] = Int(Shown(snapshot.JackpotShown));
         if (snapshot.Phase == TaiXiuPhase.Result)
@@ -71,12 +72,12 @@ internal sealed class TaiXiuSimmsJsonWire : ITaiXiuWire
         return frame;
     }
 
-    public JsonArray NewRound(long sid) => TaiXiuFrames.NewRound(sid);
+    public JsonArray NewRound(long sid) => TaiXiuClassicFrames.NewRound(sid);
 
     public JsonArray Result(int die1, int die2, int die3, long? jackpotShown, long? popped)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(popped ?? 1, nameof(popped));
-        var frame = TaiXiuFrames.Result(die1, die2, die3);
+        var frame = TaiXiuClassicFrames.Result(die1, die2, die3);
         var body = BodyOf(frame);
         body["tJpV"] = Int(Shown(jackpotShown));
         body["iJp"] = JsonValue.Create(popped is not null);
@@ -85,36 +86,36 @@ internal sealed class TaiXiuSimmsJsonWire : ITaiXiuWire
     }
 
     public JsonArray SettlementForBettor(long returned, long refund, long stake, long matched) =>
-        TaiXiuFrames.SettlementForBettor(returned, refund, stake, matched);
+        TaiXiuClassicFrames.SettlementForBettor(returned, refund, stake, matched);
 
-    public JsonArray SettlementForWatcher(long matched) => TaiXiuFrames.SettlementForWatcher(matched);
+    public JsonArray SettlementForWatcher(long matched) => TaiXiuClassicFrames.SettlementForWatcher(matched);
 
-    public JsonArray Totals(TaiXiuSideTotals tai, TaiXiuSideTotals xiu) => TaiXiuFrames.Totals(tai, xiu);
+    public JsonArray Totals(TaiXiuSideTotals tai, TaiXiuSideTotals xiu) => TaiXiuClassicFrames.Totals(tai, xiu);
 
     public JsonArray BetAccepted(int side, long playerSideStake, long sideStake, long sidePlayers) =>
-        TaiXiuFrames.BetAccepted(side, playerSideStake, sideStake, sidePlayers);
+        TaiXiuClassicFrames.BetAccepted(side, playerSideStake, sideStake, sidePlayers);
 
-    public JsonArray BetRefused(string message) => WithCode(TaiXiuFrames.Error(message), BetErrorCode);
+    public JsonArray BetRefused(string message) => WithCode(TaiXiuClassicFrames.Error(message), BetErrorCode);
 
-    public JsonArray Error(string message) => WithCode(TaiXiuFrames.Error(message), WindowErrorCode);
+    public JsonArray Error(string message) => WithCode(TaiXiuClassicFrames.Error(message), WindowErrorCode);
 
     public JsonArray SessionDetail(long sid, int die1, int die2, int die3, long openedAtUnixMilliseconds, IReadOnlyList<TaiXiuSessionBet> bets) =>
-        TaiXiuFrames.SessionDetail(sid, die1, die2, die3, openedAtUnixMilliseconds, bets);
+        TaiXiuClassicFrames.SessionDetail(sid, die1, die2, die3, openedAtUnixMilliseconds, bets);
 
     public JsonArray SessionNotEnded(long sid)
     {
-        var frame = TaiXiuFrames.SessionNotEnded();
+        var frame = TaiXiuClassicFrames.SessionNotEnded();
         var body = BodyOf(frame);
         body["sid"] = Int(sid);
         body["bs"] = new JsonArray();
         return frame;
     }
 
-    public JsonArray BetHistory(IReadOnlyList<TaiXiuHistoryItem> items) => TaiXiuFrames.BetHistory(items);
+    public JsonArray BetHistory(IReadOnlyList<TaiXiuHistoryItem> items) => TaiXiuClassicFrames.BetHistory(items);
 
     public JsonArray Chat(string from, string message)
     {
-        var frame = TaiXiuFrames.Chat(from, message);
+        var frame = TaiXiuClassicFrames.Chat(from, message);
         BodyOf(frame)["c"] = Int(0);
         return frame;
     }
@@ -135,7 +136,7 @@ internal sealed class TaiXiuSimmsJsonWire : ITaiXiuWire
     public JsonArray JackpotHistory(TaiXiuJackpotPage? page, BusinessCalendar calendar)
     {
         ArgumentNullException.ThrowIfNull(calendar);
-        var body = new JsonObject { ["cmd"] = Int(TaiXiuWire.JackpotHistory) };
+        var body = new JsonObject { ["cmd"] = Int(TaiXiuClassicWire.JackpotHistory) };
         if (page is not { Pops.Count: > 0 })
         {
             body["jpL"] = new JsonArray();
@@ -147,8 +148,8 @@ internal sealed class TaiXiuSimmsJsonWire : ITaiXiuWire
             ["sid"] = Int(pop.Sid),
             ["eid"] = pop.Gate switch
             {
-                TaiXiuWire.Tai => "Tài",
-                TaiXiuWire.Xiu => "Xỉu",
+                TaiXiuClassicWire.Tai => "Tài",
+                TaiXiuClassicWire.Xiu => "Xỉu",
                 _ => throw new InvalidOperationException($"Tài Xỉu's pop of session {pop.Sid} names side {pop.Gate}."),
             },
             ["tB"] = Int(pop.Matched),

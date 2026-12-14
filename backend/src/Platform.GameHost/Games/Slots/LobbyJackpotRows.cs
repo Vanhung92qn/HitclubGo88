@@ -1,6 +1,8 @@
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Infrastructure.Games.TrenDuoi;
 using Platform.Protocol.Slots;
+using Platform.Infrastructure.Games.TaiXiu.Classic;
+using Games.TaiXiu.Classic;
 
 namespace Platform.GameHost.Games.Slots;
 
@@ -39,11 +41,11 @@ internal sealed class NoLobbyJackpotRows : ILobbyJackpotRows
 /// JackpotContent.ts:41-44; its <c>jackpotKeys</c> is empty, LobbyViewController.ts:1098-1108) and the client keeps one row a
 /// (<c>b</c>, <c>aid</c>), MiniGameData.ts:102-133 —; <c>J</c> the pool as the game has told it, never the seed a pop not yet settled
 /// left (the lobby list's rule, C4b); <c>lRs</c> the totals of the last <see cref="ResultsShown"/> SETTLED rounds
-/// (<see cref="TaiXiuJackpotHistoryStore.ReadLobbyRowAsync"/>). Its jackpot off, no row: a row without <c>J</c> would show
+/// (<see cref="TaiXiuClassicJackpotHistoryStore.ReadLobbyRowAsync"/>). Its jackpot off, no row: a row without <c>J</c> would show
 /// <c>undefined</c> — and the Hitclub icon's road (<c>lRs</c>) waits for it (docs/cong/go88/HOP-DONG-TAI-XIU.md §1).</item>
 /// </list>
 /// </summary>
-internal sealed class SimmsJsonLobbyJackpotRows(TrenDuoiHistoryStore trenDuoi, TaiXiuJackpotHistoryStore taiXiu, bool taiXiuJackpot) : ILobbyJackpotRows
+internal sealed class SimmsJsonLobbyJackpotRows(TrenDuoiHistoryStore trenDuoi, TaiXiuClassicJackpotHistoryStore taiXiu, bool taiXiuJackpot) : ILobbyJackpotRows
 {
     /// <summary>The totals the Hitclub icon draws: its ten marks (LobbySoiCauGameIcon's <c>icons</c> in NewLobby.prefab), the newest last.</summary>
     public const int ResultsShown = 10;
@@ -55,7 +57,7 @@ internal sealed class SimmsJsonLobbyJackpotRows(TrenDuoiHistoryStore trenDuoi, T
             .ToList();
         if (taiXiuJackpot && await taiXiu.ReadLobbyRowAsync(ResultsShown, cancellationToken).ConfigureAwait(false) is { } row)
         {
-            rows.Add(new LobbyJackpotShown(TaiXiuRoundStore.GameId, 0, row.Amount, row.Totals));
+            rows.Add(new LobbyJackpotShown(TaiXiuClassicGame.GameId, 0, row.Amount, row.Totals));
         }
 
         return rows;

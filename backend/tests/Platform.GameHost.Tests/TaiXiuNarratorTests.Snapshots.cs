@@ -7,6 +7,7 @@ using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.GameHost.Realtime.Dialects;
+using Platform.GameHost.Games.TaiXiu.Classic;
 
 namespace Platform.GameHost.Tests;
 
@@ -148,7 +149,7 @@ public sealed partial class TaiXiuNarratorTests
             Taken = harness.Narrator.BetTaken,
         };
         await writer.StartAsync(Ct);
-        var bet = new TaiXiuBetCommand(harness.View, writer, harness.Narrator, TaiXiuSunwinWire.Instance);
+        var bet = new TaiXiuBetCommand(harness.View, writer, harness.Narrator, TaiXiuClassicSunwinWire.Instance);
         var connection = new SocketConnection(null!, TimeProvider.System, NullLogger.Instance, RealtimeMetrics.Unread, SunwinSocketDialect.Instance);
         var reads = rounds.PositionReads;
 
@@ -205,7 +206,7 @@ public sealed partial class TaiXiuNarratorTests
             Taken = harness.Narrator.BetTaken,
         };
         await writer.StartAsync(Ct);
-        var bet = new TaiXiuBetCommand(harness.View, writer, harness.Narrator, TaiXiuSunwinWire.Instance);
+        var bet = new TaiXiuBetCommand(harness.View, writer, harness.Narrator, TaiXiuClassicSunwinWire.Instance);
         var connection = new SocketConnection(null!, TimeProvider.System, NullLogger.Instance, RealtimeMetrics.Unread, SunwinSocketDialect.Instance);
         var reads = rounds.PositionReads;
         using var socket = CancellationTokenSource.CreateLinkedTokenSource(Ct);
@@ -441,7 +442,7 @@ public sealed partial class TaiXiuNarratorTests
         rounds.Positions(590, Position(7, Side.Xiu, 20_000));
         var zone = new RecordingZone(WebSocketMessageType.Binary);
 
-        Assert.Null(new TaiXiuSubscribeCommand(harness.Narrator, TaiXiuSunwinWire.Instance).Refuse(Subscription(zone, playerId: 7), Unserved.OverBudget));
+        Assert.Null(new TaiXiuSubscribeCommand(harness.Narrator, TaiXiuClassicSunwinWire.Instance).Refuse(Subscription(zone, playerId: 7), Unserved.OverBudget));
 
         Assert.Contains(""","b":{"eid":2,"v":20000}}]""", Assert.Single(await zone.TurnAsync()), StringComparison.Ordinal);
     }
@@ -583,7 +584,7 @@ public sealed partial class TaiXiuNarratorTests
 
     /// <summary>A 1005 as the socket serves it (<see cref="TaiXiuSubscribeCommand"/>) on a database that is away: no answer, nothing closed.</summary>
     private static async Task SubscribeUnansweredAsync(NarratorHarness harness, RecordingZone zone, long playerId) =>
-        Assert.Null(await new TaiXiuSubscribeCommand(harness.Narrator, TaiXiuSunwinWire.Instance).HandleAsync(Subscription(zone, playerId), Ct));
+        Assert.Null(await new TaiXiuSubscribeCommand(harness.Narrator, TaiXiuClassicSunwinWire.Instance).HandleAsync(Subscription(zone, playerId), Ct));
 
     /// <summary>A 1005 of <paramref name="playerId"/>'s zone, as the socket hands it to its command.</summary>
     private static ZoneRequest Subscription(RecordingZone zone, long playerId, SocketConnection? connection = null) =>

@@ -262,17 +262,15 @@ internal sealed partial class RoundDriver : BackgroundService, IDrainParticipant
             logger,
             Environment.MachineName,
             LeaseTiming.Production,
-            switches ?? throw new ArgumentNullException(nameof(switches)),
-            options.GameId)
+            (switches ?? throw new ArgumentNullException(nameof(switches)), options.GameId))
     {
     }
 
     /// <param name="host">The lease's holder host: a container keeps its name across a restart, and takes its lease back.</param>
-    /// <param name="switches">
-    /// Where the game's switch is read, to tell "closed by its switch" from the other refusals of an opening. Null where
-    /// no game is ever closed (tests): every refusal is then asked again at once.
+    /// <param name="gameSwitch">
+    /// Where the game's switch is read, and which game it is, to tell "closed by its switch" from the other refusals of an opening. Null
+    /// where no game is ever closed (tests): every refusal is then asked again at once.
     /// </param>
-    /// <param name="gameId">The game whose switch that is: the plain Tài Xỉu's unless another is given.</param>
     internal RoundDriver(
         ITaiXiuRoundStore store,
         RoundParameters parameters,
@@ -282,12 +280,11 @@ internal sealed partial class RoundDriver : BackgroundService, IDrainParticipant
         ILogger logger,
         string host,
         LeaseTiming timing,
-        IGameSwitches? switches = null,
-        short gameId = TaiXiuRoundStore.GameId)
+        (IGameSwitches Store, short GameId)? gameSwitch = null)
     {
         _store = store;
-        _switches = switches;
-        _gameId = gameId;
+        _switches = gameSwitch?.Store;
+        _gameId = gameSwitch?.GameId ?? 0;
         _parameters = parameters;
         _dice = dice;
         _time = time;

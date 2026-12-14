@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Platform.Protocol.TaiXiu;
+using Platform.Protocol.TaiXiu.Classic;
 
 namespace Platform.LoadGen;
 
@@ -16,10 +17,10 @@ internal readonly record struct PlannedBet(int Point, int Pass, TimeSpan Offset,
 internal enum ProbeSide
 {
     [JsonStringEnumMemberName("tai")]
-    Tai = TaiXiuWire.Tai,
+    Tai = TaiXiuClassicWire.Tai,
 
     [JsonStringEnumMemberName("xiu")]
-    Xiu = TaiXiuWire.Xiu,
+    Xiu = TaiXiuClassicWire.Xiu,
 }
 
 /// <summary>What answered a bet of the probe.</summary>
@@ -291,13 +292,13 @@ internal sealed class TaiXiuProbeModel(IReadOnlyList<PlannedBet> plan)
 
         switch (cmd)
         {
-            case TaiXiuWire.NewRound:
+            case TaiXiuClassicWire.NewRound:
                 // The client counts tFB from the 1002's arrival; a round opened before any snapshot told tFB is not bet on.
                 return Integer(payload["sid"]) is { } sid && sid > Sid
                     ? Open(sid, BettingMilliseconds is { } betting ? at + TimeSpan.FromMilliseconds(betting) : null, at)
                     : null;
 
-            case TaiXiuWire.Totals:
+            case TaiXiuClassicWire.Totals:
                 if (Betting && TotalsOf(payload) is { } totals)
                 {
                     (TaiStake, XiuStake) = totals;
@@ -305,22 +306,22 @@ internal sealed class TaiXiuProbeModel(IReadOnlyList<PlannedBet> plan)
 
                 return null;
 
-            case TaiXiuWire.Subscribe:
+            case TaiXiuClassicWire.Subscribe:
                 return Snapshot(payload, at);
 
-            case TaiXiuWire.Bet:
+            case TaiXiuClassicWire.Bet:
                 return Answer(ProbeAnswer.Taken, null, at);
 
-            case TaiXiuWire.Error:
+            case TaiXiuClassicWire.Error:
                 var message = Text(payload["mgs"]) ?? "";
                 return message.StartsWith(TaiXiuLoad.NoticePrefix, StringComparison.Ordinal)
                     ? Voided(message)
                     : Answer(ProbeAnswer.Refused, message, at);
 
-            case TaiXiuWire.Settlement:
+            case TaiXiuClassicWire.Settlement:
                 return Settle(payload);
 
-            case TaiXiuWire.Result:
+            case TaiXiuClassicWire.Result:
                 // The dice: betting is over, whatever the client's count said.
                 Betting = false;
                 return null;

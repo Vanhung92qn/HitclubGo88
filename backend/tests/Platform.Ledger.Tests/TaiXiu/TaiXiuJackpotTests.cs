@@ -13,6 +13,8 @@ using Platform.Infrastructure.Reconciliation;
 using Platform.Ledger.Tests.Correctness;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.Outbox;
+using Platform.Infrastructure.Games.TaiXiu.Classic;
+using Games.TaiXiu.Classic;
 
 namespace Platform.Ledger.Tests.TaiXiu;
 
@@ -27,7 +29,7 @@ namespace Platform.Ledger.Tests.TaiXiu;
 /// </summary>
 public sealed partial class TaiXiuJackpotTests(PostgresFixture fixture)
 {
-    private const short GameId = TaiXiuRoundStore.GameId;
+    private const short GameId = TaiXiuClassicGame.GameId;
 
     // The pool every test starts from (set as the OWNER): seed 1,000,000, 2,000,000 in it, 1% of every matched coin, no cap.
     private const long Seed = 1_000_000;
@@ -57,7 +59,7 @@ public sealed partial class TaiXiuJackpotTests(PostgresFixture fixture)
         var b = await table.World.PlayerAsync(1_000_000, Ct);
         var r = await table.World.PlayerAsync(1_000_000, Ct);
         var bot = await table.BotAsync(1_000_000);
-        Assert.True((await new TaiXiuJackpotAsker(db.App).AskAsync(GameId, (int)Side.Tai, "the tests", "thử", Ct)).Stands);
+        Assert.True((await new TaiXiuClassicJackpotAsker(db.App).AskAsync(GameId, (int)Side.Tai, "the tests", "thử", Ct)).Stands);
         await table.BetAsync(round.Id, a, Side.Tai, 30_000);
         await table.BetAsync(round.Id, bot, Side.Tai, 10_000);
         await table.CrowdAsync(round.Id, Side.Tai, (801, 40_000), (802, 20_000));
@@ -128,7 +130,7 @@ public sealed partial class TaiXiuJackpotTests(PostgresFixture fixture)
         var round = await table.OpenAsync();
         var a = await table.World.PlayerAsync(1_000_000, Ct);
         var bot = await table.BotAsync(1_000_000);
-        Assert.True((await new TaiXiuJackpotAsker(db.App).AskAsync(GameId, (int)Side.Tai, "the tests", null, Ct)).Stands);
+        Assert.True((await new TaiXiuClassicJackpotAsker(db.App).AskAsync(GameId, (int)Side.Tai, "the tests", null, Ct)).Stands);
         await table.BetAsync(round.Id, a, Side.Tai, 10_000);
         await table.BetAsync(round.Id, bot, Side.Xiu, 10_000);
         await ExecuteAsync(db, "INSERT INTO game.taixiu_result_override (game_id, die1, die2, die3, created_by) VALUES (100, 1, 2, 3, 'admin:owner')");
@@ -170,7 +172,7 @@ public sealed partial class TaiXiuJackpotTests(PostgresFixture fixture)
         Assert.True(await table.Store.SettleAsync(table.Lease, plain.Id, Ct));
 
         var popping = await table.OpenAsync();
-        Assert.True((await new TaiXiuJackpotAsker(db.App).AskAsync(GameId, (int)Side.Tai, "the tests", null, Ct)).Stands);
+        Assert.True((await new TaiXiuClassicJackpotAsker(db.App).AskAsync(GameId, (int)Side.Tai, "the tests", null, Ct)).Stands);
         await table.BetAsync(popping.Id, a, Side.Tai, 10_000);
         await table.BetAsync(popping.Id, bot, Side.Xiu, 10_000);
         await table.World.MakeDueAsync(popping.Id, Ct);
@@ -188,7 +190,7 @@ public sealed partial class TaiXiuJackpotTests(PostgresFixture fixture)
         var table = await TableAsync(db);
         var round = await table.OpenAsync();
         var a = await table.World.PlayerAsync(1_000_000, Ct);
-        Assert.True((await new TaiXiuJackpotAsker(db.App).AskAsync(GameId, (int)Side.Xiu, "the tests", null, Ct)).Stands);
+        Assert.True((await new TaiXiuClassicJackpotAsker(db.App).AskAsync(GameId, (int)Side.Xiu, "the tests", null, Ct)).Stands);
         await table.BetAsync(round.Id, a, Side.Tai, 10_000);
 
         await table.World.MakeDueAsync(round.Id, Ct);
@@ -218,7 +220,7 @@ public sealed partial class TaiXiuJackpotTests(PostgresFixture fixture)
         Assert.True(first!.AppliedNow);
 
         await table.World.ExpireLeaseAsync(Ct);
-        var other = new TaiXiuRoundStore(db.App, db.Ledger, TimeProvider.System, On);
+        var other = new TaiXiuRoundStore(db.App, db.Ledger, TimeProvider.System, TaiXiuClassicGame.GameId, On);
         var lease = await other.TryAcquireLeaseAsync("host-b", Guid.NewGuid(), TimeSpan.FromMinutes(5), Ct) ?? throw new InvalidOperationException("The lease is held.");
         Assert.True(await other.SettleAsync(lease, round.Id, Ct));
         Assert.True(await other.SettleAsync(lease, round.Id, Ct));
@@ -250,7 +252,7 @@ public sealed partial class TaiXiuJackpotTests(PostgresFixture fixture)
         Assert.Equal(row, await PoolRowAsync(db));
 
         await table.World.ExpireLeaseAsync(Ct);
-        var on = new TaiXiuRoundStore(db.App, db.Ledger, TimeProvider.System, On);
+        var on = new TaiXiuRoundStore(db.App, db.Ledger, TimeProvider.System, TaiXiuClassicGame.GameId, On);
         var lease = await on.TryAcquireLeaseAsync("host-b", Guid.NewGuid(), TimeSpan.FromMinutes(5), Ct) ?? throw new InvalidOperationException("The lease is held.");
         transactions = await db.ScalarAsync<long>("SELECT count(*) FROM ledger.transaction");
         var played = await PlayAsync(on, lease);
@@ -323,7 +325,7 @@ public sealed partial class TaiXiuJackpotTests(PostgresFixture fixture)
         var round = await table.OpenAsync();
         var a = await table.World.PlayerAsync(1_000_000, Ct);
         var bot = await table.BotAsync(1_000_000);
-        Assert.True((await new TaiXiuJackpotAsker(db.App).AskAsync(GameId, (int)Side.Tai, "the tests", null, Ct)).Stands);
+        Assert.True((await new TaiXiuClassicJackpotAsker(db.App).AskAsync(GameId, (int)Side.Tai, "the tests", null, Ct)).Stands);
         await table.BetAsync(round.Id, a, Side.Tai, 10_000);
         await table.BetAsync(round.Id, bot, Side.Xiu, 10_000);
         var row = await PoolRowAsync(db);
@@ -364,7 +366,7 @@ public sealed partial class TaiXiuJackpotTests(PostgresFixture fixture)
         var round = await table.OpenAsync();
         var a = await table.World.PlayerAsync(1_000_000, Ct);
         var bot = await table.BotAsync(1_000_000);
-        Assert.True((await new TaiXiuJackpotAsker(db.App).AskAsync(GameId, (int)Side.Tai, "the tests", null, Ct)).Stands);
+        Assert.True((await new TaiXiuClassicJackpotAsker(db.App).AskAsync(GameId, (int)Side.Tai, "the tests", null, Ct)).Stands);
         await table.BetAsync(round.Id, a, Side.Tai, 10_000);
         await table.BetAsync(round.Id, bot, Side.Xiu, 10_000);
         var row = await PoolRowAsync(db);
@@ -431,7 +433,7 @@ public sealed partial class TaiXiuJackpotTests(PostgresFixture fixture)
         var round = await table.OpenAsync();
         var a = await table.World.PlayerAsync(1_000_000, Ct);
         var bot = await table.BotAsync(1_000_000);
-        Assert.True((await new TaiXiuJackpotAsker(db.App).AskAsync(GameId, (int)Side.Tai, "the tests", null, Ct)).Stands);
+        Assert.True((await new TaiXiuClassicJackpotAsker(db.App).AskAsync(GameId, (int)Side.Tai, "the tests", null, Ct)).Stands);
         await table.BetAsync(round.Id, a, Side.Tai, 10_000);
         await table.BetAsync(round.Id, bot, Side.Xiu, 10_000);
         var row = await PoolRowAsync(db);
@@ -489,7 +491,7 @@ public sealed partial class TaiXiuJackpotTests(PostgresFixture fixture)
         var a = await table.World.PlayerAsync(1_000_000, Ct);
         var r = await table.World.PlayerAsync(1_000_000, Ct);
         var bot = await table.BotAsync(1_000_000);
-        Assert.True((await new TaiXiuJackpotAsker(db.App).AskAsync(GameId, (int)Side.Tai, "the tests", null, Ct)).Stands);
+        Assert.True((await new TaiXiuClassicJackpotAsker(db.App).AskAsync(GameId, (int)Side.Tai, "the tests", null, Ct)).Stands);
         await table.BetAsync(round.Id, a, Side.Tai, 10_000);
         await table.BetAsync(round.Id, bot, Side.Tai, 10_000);
         await table.BetAsync(round.Id, r, Side.Xiu, 20_000);
@@ -556,7 +558,7 @@ public sealed partial class TaiXiuJackpotTests(PostgresFixture fixture)
     private static async Task<Table> TableAsync(TestDatabase db, IConfiguration? settings = null, ILogger<TaiXiuRoundStore>? logger = null)
     {
         var world = new TaiXiuWorld(db);
-        var store = new TaiXiuRoundStore(db.App, db.Ledger, TimeProvider.System, settings ?? On, logger);
+        var store = new TaiXiuRoundStore(db.App, db.Ledger, TimeProvider.System, TaiXiuClassicGame.GameId, settings ?? On, logger);
         var taiPool = await world.PlayerAsync(10_000_000, Ct);
         var xiuPool = await world.PlayerAsync(10_000_000, Ct);
         await ExecuteAsync(db, $"UPDATE identity.player SET kind = 3 WHERE id IN ({taiPool.Id}, {xiuPool.Id})");
@@ -597,7 +599,7 @@ public sealed partial class TaiXiuJackpotTests(PostgresFixture fixture)
         public async Task CrowdAsync(long roundId, Side side, params (long Identity, long Amount)[] shares)
         {
             var pools = new CrowdPools(new CrowdPool(TaiPool.Id, TaiPool.LoginId), new CrowdPool(XiuPool.Id, XiuPool.LoginId));
-            var chunk = await new TaiXiuCrowdStore(Db.App).WriteChunkAsync(
+            var chunk = await new TaiXiuClassicCrowdStore(Db.App).WriteChunkAsync(
                 roundId, pools, side, 1_000_000_000, _ => new CrowdShares([.. shares.Select(s => s.Identity)], [.. shares.Select(s => s.Amount)]), Now, Ct);
             var pool = side == Side.Tai ? TaiPool : XiuPool;
             Assert.Empty((await Store.PostBetBatchAsync(TaiXiuWorld.Batch(roundId, new BetRequest(chunk!.RequestId, pool.LoginId, pool.Id, side, chunk.Amount)), Ct)).Refused);
@@ -609,7 +611,7 @@ public sealed partial class TaiXiuJackpotTests(PostgresFixture fixture)
             var round = await OpenAsync();
             var player = await World.PlayerAsync(1_000_000, Ct);
             var bot = await BotAsync(1_000_000);
-            Assert.True((await new TaiXiuJackpotAsker(Db.App).AskAsync(GameId, (int)Side.Tai, "the tests", null, Ct)).Stands);
+            Assert.True((await new TaiXiuClassicJackpotAsker(Db.App).AskAsync(GameId, (int)Side.Tai, "the tests", null, Ct)).Stands);
             await BetAsync(round.Id, player, Side.Tai, 10_000);
             await BetAsync(round.Id, bot, Side.Xiu, 10_000);
             await World.MakeDueAsync(round.Id, Ct);
@@ -681,7 +683,7 @@ public sealed partial class TaiXiuJackpotTests(PostgresFixture fixture)
         using var output = new StringWriter();
         using var errors = new StringWriter();
         var code = await JackpotCommands.PopAsync(
-            settings, new JackpotStore(db.App), [new TaiXiuJackpotAsker(db.App)], arguments, output, errors, wait ?? TimeSpan.FromSeconds(30), TimeProvider.System, Ct);
+            settings, new JackpotStore(db.App), [new TaiXiuClassicJackpotAsker(db.App)], arguments, output, errors, wait ?? TimeSpan.FromSeconds(30), TimeProvider.System, Ct);
         return (code, output.ToString().TrimEnd('\r', '\n'), errors.ToString());
     }
 

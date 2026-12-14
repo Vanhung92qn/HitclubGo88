@@ -5,6 +5,7 @@ using Platform.GameHost.Realtime;
 using Platform.LoadGen;
 using Platform.Protocol;
 using Platform.Protocol.TaiXiu;
+using Platform.Protocol.TaiXiu.Classic;
 
 namespace Platform.GameHost.Tests;
 
@@ -21,7 +22,7 @@ public sealed class ServerFrameTests
     public static TheoryData<bool> Codecs => [true, false];
 
     /// <summary>A snapshot as a host sends it once the game has run a while: 100 results, 15 chat lines, the player's own bet.</summary>
-    private static readonly JsonArray FullSnapshot = TaiXiuFrames.Snapshot(new TaiXiuSnapshot(
+    private static readonly JsonArray FullSnapshot = TaiXiuClassicFrames.Snapshot(new TaiXiuSnapshot(
         Sid: 4_217,
         TaiXiuPhase.Betting,
         RemainingMilliseconds: 31_500,
@@ -30,25 +31,25 @@ public sealed class ServerFrameTests
         [.. Enumerable.Range(0, 100).Select(i => new TaiXiuPastResult(4_117 + i, 1 + (i % 6), 1 + (i * 7 % 6), 1 + (i * 11 % 6)))],
         new TaiXiuSideTotals(1_250_000, 37),
         new TaiXiuSideTotals(980_000, 41),
-        new TaiXiuOwnBet(TaiXiuWire.Tai, 20_000),
+        new TaiXiuOwnBet(TaiXiuClassicWire.Tai, 20_000),
         [.. Enumerable.Range(0, 15).Select(i => new TaiXiuChatLine($"người chơi {i}", "Chúc cả nhà may mắn " + i))]));
 
     /// <summary>Every frame the host sends a logged-in socket around Tài Xỉu, and the lobby's balance.</summary>
     private static JsonArray[] HostFrames() =>
     [
-        TaiXiuFrames.NewRound(4_217),
-        TaiXiuFrames.Result(2, 5, 6),
-        TaiXiuFrames.SettlementForBettor(returned: 39_600, refund: 0, stake: 20_000, matched: 980_000),
-        TaiXiuFrames.SettlementForWatcher(matched: 980_000),
-        TaiXiuFrames.Totals(new TaiXiuSideTotals(1_250_000, 37), new TaiXiuSideTotals(980_000, 41)),
-        TaiXiuFrames.BetAccepted(TaiXiuWire.Xiu, playerSideStake: 20_000, sideStake: 1_000_000, sidePlayers: 42),
-        TaiXiuFrames.Chat("ldabc0000001", "load 12"),
-        TaiXiuFrames.Chat("người chơi", "Chúc cả nhà may mắn"),
-        TaiXiuFrames.Error(TaiXiuMessages.BettingClosed),
-        TaiXiuFrames.Error(TaiXiuMessages.Voided(4_216)),
-        TaiXiuFrames.Error(TaiXiuMessages.ChatTooFast),
-        TaiXiuFrames.SessionNotEnded(),
-        TaiXiuFrames.BetHistory([new TaiXiuHistoryItem(4_216, TaiXiuWire.Tai, 1, 2, 3, 20_000, 0, 39_600, 1_760_000_000_000)]),
+        TaiXiuClassicFrames.NewRound(4_217),
+        TaiXiuClassicFrames.Result(2, 5, 6),
+        TaiXiuClassicFrames.SettlementForBettor(returned: 39_600, refund: 0, stake: 20_000, matched: 980_000),
+        TaiXiuClassicFrames.SettlementForWatcher(matched: 980_000),
+        TaiXiuClassicFrames.Totals(new TaiXiuSideTotals(1_250_000, 37), new TaiXiuSideTotals(980_000, 41)),
+        TaiXiuClassicFrames.BetAccepted(TaiXiuClassicWire.Xiu, playerSideStake: 20_000, sideStake: 1_000_000, sidePlayers: 42),
+        TaiXiuClassicFrames.Chat("ldabc0000001", "load 12"),
+        TaiXiuClassicFrames.Chat("người chơi", "Chúc cả nhà may mắn"),
+        TaiXiuClassicFrames.Error(TaiXiuMessages.BettingClosed),
+        TaiXiuClassicFrames.Error(TaiXiuMessages.Voided(4_216)),
+        TaiXiuClassicFrames.Error(TaiXiuMessages.ChatTooFast),
+        TaiXiuClassicFrames.SessionNotEnded(),
+        TaiXiuClassicFrames.BetHistory([new TaiXiuHistoryItem(4_216, TaiXiuClassicWire.Tai, 1, 2, 3, 20_000, 0, 39_600, 1_760_000_000_000)]),
         ServerFrames.RefreshMoney(gold: 9_980_000, safe: 0),
         ServerFrames.MessagesAndNews(unread: 0, ["một dòng tin"], newNews: 0),
         FullSnapshot,
@@ -72,18 +73,18 @@ public sealed class ServerFrameTests
     [MemberData(nameof(Codecs))]
     public void A_frame_says_its_cmd_the_round_it_names_where_a_snapshot_finds_it_and_the_words_of_an_error_only(bool binary)
     {
-        Assert.Equal(new ServerFrame(TaiXiuWire.NewRound, 4_217, null, null, null, null), Read(TaiXiuFrames.NewRound(4_217), binary));
-        Assert.Equal(new ServerFrame(TaiXiuWire.Totals, null, null, null, null, null), Read(HostFrames()[4], binary));
+        Assert.Equal(new ServerFrame(TaiXiuClassicWire.NewRound, 4_217, null, null, null, null), Read(TaiXiuClassicFrames.NewRound(4_217), binary));
+        Assert.Equal(new ServerFrame(TaiXiuClassicWire.Totals, null, null, null, null, null), Read(HostFrames()[4], binary));
         // cmd 310 REFRESH_MONEY: the lobby's balance, an answer or a push — and the gold it carries.
         Assert.Equal(new ServerFrame(310, null, null, null, null, null, Gold: 1), Read(ServerFrames.RefreshMoney(1, 2), binary));
         Assert.Equal(
-            new ServerFrame(TaiXiuWire.Subscribe, 4_217, (long)TaiXiuPhase.Betting, 31_500, 50_000, null),
+            new ServerFrame(TaiXiuClassicWire.Subscribe, 4_217, (long)TaiXiuPhase.Betting, 31_500, 50_000, null),
             Read(FullSnapshot, binary));
         Assert.Equal(
-            new ServerFrame(TaiXiuWire.Error, null, null, null, null, TaiXiuMessages.BettingClosed),
-            Read(TaiXiuFrames.Error(TaiXiuMessages.BettingClosed), binary));
+            new ServerFrame(TaiXiuClassicWire.Error, null, null, null, null, TaiXiuMessages.BettingClosed),
+            Read(TaiXiuClassicFrames.Error(TaiXiuMessages.BettingClosed), binary));
         // A chat line's own mgs is nobody's to read: no string is made of it, at 10,000 sockets a line.
-        Assert.Equal(new ServerFrame(TaiXiuWire.Chat, null, null, null, null, null), Read(TaiXiuFrames.Chat("ldabc0000001", "load 12"), binary));
+        Assert.Equal(new ServerFrame(TaiXiuClassicWire.Chat, null, null, null, null, null), Read(TaiXiuClassicFrames.Chat("ldabc0000001", "load 12"), binary));
     }
 
     [Theory]
@@ -92,8 +93,8 @@ public sealed class ServerFrameTests
     {
         // The frames every watching socket gets, the totals several times a second: through the node tree each cost a
         // kilobyte of garbage, 10,000 sockets wide.
-        foreach (var frame in new[] { HostFrames()[4], TaiXiuFrames.NewRound(4_217), TaiXiuFrames.Result(2, 5, 6), TaiXiuFrames.SettlementForWatcher(980_000),
-                                      TaiXiuFrames.Chat("ldabc0000001", "load 12"), ServerFrames.RefreshMoney(9_980_000, 0) })
+        foreach (var frame in new[] { HostFrames()[4], TaiXiuClassicFrames.NewRound(4_217), TaiXiuClassicFrames.Result(2, 5, 6), TaiXiuClassicFrames.SettlementForWatcher(980_000),
+                                      TaiXiuClassicFrames.Chat("ldabc0000001", "load 12"), ServerFrames.RefreshMoney(9_980_000, 0) })
         {
             var bytes = Encode(frame, binary);
             Assert.True(ServerFrame.TryRead(bytes, binary, out _));
@@ -202,7 +203,7 @@ public sealed class ServerFrameTests
     [MemberData(nameof(Codecs))]
     public void A_map_too_wide_or_a_frame_too_deep_for_the_shortcut_is_the_decoders(bool binary)
     {
-        var wide = new JsonObject { ["cmd"] = TaiXiuWire.NewRound };
+        var wide = new JsonObject { ["cmd"] = TaiXiuClassicWire.NewRound };
         for (var key = 0; key < ServerFrame.MaxKeys; key++)
         {
             wide["k" + key] = key;
@@ -211,7 +212,7 @@ public sealed class ServerFrameTests
         var bytes = Encode(new JsonArray(5, wide), binary);
         Assert.False(ServerFrame.TryRead(bytes, binary, out _));
         Assert.True(ServerFrame.TryRead(Decode(bytes, binary), out var decoded));
-        Assert.Equal(TaiXiuWire.NewRound, decoded.Cmd);
+        Assert.Equal(TaiXiuClassicWire.NewRound, decoded.Cmd);
 
         // As deep as the decoder goes (16 levels), read; one deeper, refused by both.
         Assert.True(ServerFrame.TryRead(Encode(Nested(WireCodec.MaxDepth), binary), binary, out _));
@@ -321,7 +322,7 @@ public sealed class ServerFrameTests
             inner = new JsonArray(inner);
         }
 
-        return [5, new JsonObject { ["cmd"] = TaiXiuWire.NewRound, ["x"] = inner }];
+        return [5, new JsonObject { ["cmd"] = TaiXiuClassicWire.NewRound, ["x"] = inner }];
     }
 
     private static string JsonNested(int levels) =>

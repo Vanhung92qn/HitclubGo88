@@ -1,5 +1,6 @@
 using Games.TaiXiu;
 using Platform.Infrastructure.Games.Crowd;
+using Platform.Infrastructure.Games.TaiXiu.Classic;
 
 namespace Platform.GameHost.Games.Bots;
 
@@ -229,7 +230,7 @@ internal sealed class CrowdCast(IReadOnlyList<long> fresh, IEnumerable<long> sho
         {
             // Bigger stacks than the base: the people who come in to take the lighter side.
             var mean = Math.Min(Math.Max(counter / 60.0, 3.0 * baseAmount / Math.Max(1, baseNames)), 0.7 * shareMax);
-            var room = TaiXiuCrowdStore.MaxShares - ids.Count;
+            var room = TaiXiuClassicCrowdStore.MaxShares - ids.Count;
             var wanted = (int)Math.Min(room, Math.Max(1, Math.Round(counter / Math.Max(mean, 1))));
             var counterIds = new List<long>();
             var taken = Take(wanted, ref next, counterIds);
@@ -252,7 +253,7 @@ internal sealed class CrowdCast(IReadOnlyList<long> fresh, IEnumerable<long> sho
         var keptIds = new List<long>(ids.Count);
         var keptAmounts = new List<long>(ids.Count);
         var sum = 0L;
-        for (var i = 0; i < ids.Count && keptIds.Count < TaiXiuCrowdStore.MaxShares; i++)
+        for (var i = 0; i < ids.Count && keptIds.Count < TaiXiuClassicCrowdStore.MaxShares; i++)
         {
             if (sum + amounts[i] <= headroom)
             {

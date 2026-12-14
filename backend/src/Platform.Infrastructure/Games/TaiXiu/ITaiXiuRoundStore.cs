@@ -1,4 +1,5 @@
 using Games.TaiXiu;
+using Platform.Infrastructure.Games.TaiXiu.Classic;
 
 namespace Platform.Infrastructure.Games.TaiXiu;
 
@@ -47,7 +48,7 @@ public interface ITaiXiuRoundStore
 
     /// <summary>
     /// A page of the jackpot's pops of rounds that ended, newest first, and how many each side has had
-    /// (<see cref="TaiXiuJackpotHistoryStore.ReadPopsAsync"/>): generation B's 1013.
+    /// (<see cref="TaiXiuClassicJackpotHistoryStore.ReadPopsAsync"/>): generation B's 1013.
     /// </summary>
     Task<TaiXiuJackpotPage> ReadJackpotPopsAsync(int skip, int limit, CancellationToken cancellationToken);
 

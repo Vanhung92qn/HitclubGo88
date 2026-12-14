@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Platform.LoadGen;
 using Platform.Protocol.TaiXiu;
+using Platform.Protocol.TaiXiu.Classic;
 
 namespace Platform.GameHost.Tests;
 
@@ -41,21 +42,21 @@ public sealed partial class LoadGeneratorTests
         {
             switch (body["cmd"]!.GetValue<long>())
             {
-                case TaiXiuWire.Subscribe:
+                case TaiXiuClassicWire.Subscribe:
                     // Round 7 takes bets 1.5 s more, of 2 s; the room shows Xỉu heavier.
                     return [ProbeSnapshot(7, remaining: 1_500, tai: 300, xiu: 900)];
-                case TaiXiuWire.Bet:
+                case TaiXiuClassicWire.Bet:
                     bets.Enqueue(body);
                     var sid = body["sid"]!.GetValue<long>();
                     var amount = body["b"]!.GetValue<long>();
                     // Taken; the round closes with a quarter of the bet refunded; the next opens, Tài heavier in it.
                     return
                     [
-                        TaiXiuFrames.BetAccepted((int)body["eid"]!.GetValue<long>(), amount, amount, 1),
-                        TaiXiuFrames.SettlementForBettor(returned: amount / 4, refund: amount / 4, stake: amount, matched: 3 * amount / 4),
-                        TaiXiuFrames.Result(1, 2, 3),
-                        TaiXiuFrames.NewRound(sid + 1),
-                        TaiXiuFrames.Totals(new(800, 2), new(200, 1)),
+                        TaiXiuClassicFrames.BetAccepted((int)body["eid"]!.GetValue<long>(), amount, amount, 1),
+                        TaiXiuClassicFrames.SettlementForBettor(returned: amount / 4, refund: amount / 4, stake: amount, matched: 3 * amount / 4),
+                        TaiXiuClassicFrames.Result(1, 2, 3),
+                        TaiXiuClassicFrames.NewRound(sid + 1),
+                        TaiXiuClassicFrames.Totals(new(800, 2), new(200, 1)),
                     ];
                 default:
                     return [];
@@ -83,8 +84,8 @@ public sealed partial class LoadGeneratorTests
         });
 
         // What reached the server: the client's bet, on the side the room showed heavier, in the round it showed.
-        Assert.Equal([(7L, (long)TaiXiuWire.Xiu), (8L, TaiXiuWire.Tai)], bets.Select(b => (b["sid"]!.GetValue<long>(), b["eid"]!.GetValue<long>())));
-        Assert.All(bets, b => Assert.Equal((2_000L, TaiXiuWire.Asset), (b["b"]!.GetValue<long>(), b["aid"]!.GetValue<long>())));
+        Assert.Equal([(7L, (long)TaiXiuClassicWire.Xiu), (8L, TaiXiuClassicWire.Tai)], bets.Select(b => (b["sid"]!.GetValue<long>(), b["eid"]!.GetValue<long>())));
+        Assert.All(bets, b => Assert.Equal((2_000L, TaiXiuClassicWire.Asset), (b["b"]!.GetValue<long>(), b["aid"]!.GetValue<long>())));
         var point = Assert.Single(report.Points);
         Assert.Equal((2, 2, 2, 0, 0, 0, 0), (point.Planned, point.Placed, point.Count, point.Refused, point.Voided, point.Insufficient, point.Unknown));
         Assert.Equal((0.75, 0.75, 0.75), (point.MeanMatched!.Value, point.MinMatched!.Value, point.MaxMatched!.Value));
@@ -101,8 +102,8 @@ public sealed partial class LoadGeneratorTests
         await using var server = await MisbehavingServer.StartAsync(answerPings: true, closeAfter: null, taiXiu: (_, body) =>
             body["cmd"]!.GetValue<long>() switch
             {
-                TaiXiuWire.Subscribe => [ProbeSnapshot(7, remaining: 1_500, tai: 300, xiu: 900)],
-                TaiXiuWire.Bet => Bet(),
+                TaiXiuClassicWire.Subscribe => [ProbeSnapshot(7, remaining: 1_500, tai: 300, xiu: 900)],
+                TaiXiuClassicWire.Bet => Bet(),
                 _ => [],
             },
             refreshBalances: () => new JsonObject { ["gold"] = 1_000, ["safe"] = 0 });
@@ -147,8 +148,8 @@ public sealed partial class LoadGeneratorTests
         await using var server = await MisbehavingServer.StartAsync(answerPings: true, closeAfter: null, closeOnly: "minigame", closeOn: close, taiXiu: (_, body) =>
             body["cmd"]!.GetValue<long>() switch
             {
-                TaiXiuWire.Subscribe => [ProbeSnapshot(7, remaining: 1_500, tai: 300, xiu: 900)],
-                TaiXiuWire.Bet => TakenThenClosed(),
+                TaiXiuClassicWire.Subscribe => [ProbeSnapshot(7, remaining: 1_500, tai: 300, xiu: 900)],
+                TaiXiuClassicWire.Bet => TakenThenClosed(),
                 _ => [],
             });
 
@@ -156,7 +157,7 @@ public sealed partial class LoadGeneratorTests
         {
             // A frame's answers are sent before the server reads the next frame, where it sees the close.
             close.Cancel();
-            return [TaiXiuFrames.BetAccepted(TaiXiuWire.Xiu, 2_000, 2_000, 1)];
+            return [TaiXiuClassicFrames.BetAccepted(TaiXiuClassicWire.Xiu, 2_000, 2_000, 1)];
         }
 
         var report = await new TaiXiuProbe(QuickProbe, ConnectorTo(server.Server), TimeProvider.System, TextWriter.Null).RunAsync(ProbeFake, "test", Ct);
@@ -214,7 +215,7 @@ public sealed partial class LoadGeneratorTests
 
     /// <summary>A 1005 of <paramref name="sid"/> taking bets, <paramref name="remaining"/> ms left of 2 s, with the totals told.</summary>
     private static JsonArray ProbeSnapshot(long sid, long remaining, long tai, long xiu) =>
-        TaiXiuFrames.Snapshot(new TaiXiuSnapshot(
+        TaiXiuClassicFrames.Snapshot(new TaiXiuSnapshot(
             sid, TaiXiuPhase.Betting, remaining, BettingMilliseconds: 2_000, PayingMilliseconds: 7_000, [], new(tai, 1), new(xiu, 1), Own: null, Chat: []));
 
     /// <summary>A server of <c>POST /id</c> alone, answering with what <paramref name="reply"/> makes of each request.</summary>

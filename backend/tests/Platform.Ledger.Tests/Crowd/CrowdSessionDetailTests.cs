@@ -3,6 +3,7 @@ using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.TaiXiu;
+using Platform.Infrastructure.Games.TaiXiu.Classic;
 
 namespace Platform.Ledger.Tests.Crowd;
 
@@ -35,7 +36,7 @@ public sealed class CrowdSessionDetailTests(PostgresFixture fixture)
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var round = await world.OpenAsync(lease, Ct);
         var pools = new CrowdPools(new CrowdPool(taiPool.Id, taiPool.LoginId), new CrowdPool(xiuPool.Id, xiuPool.LoginId));
-        var store = new TaiXiuCrowdStore(db.App);
+        var store = new TaiXiuClassicCrowdStore(db.App);
         var tai = await world.PlayerAsync(1_000_000, Ct);
         var xiu = await world.PlayerAsync(1_000_000, Ct);
         Assert.Empty((await world.Store.PostBetBatchAsync(
@@ -95,7 +96,7 @@ public sealed class CrowdSessionDetailTests(PostgresFixture fixture)
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var round = await world.OpenAsync(lease, Ct);
         var pools = new CrowdPools(new CrowdPool(taiPool.Id, taiPool.LoginId), new CrowdPool(xiuPool.Id, xiuPool.LoginId));
-        var chunk = await new TaiXiuCrowdStore(db.App).WriteChunkAsync(round.Id, pools, Side.Tai, 1_000_000_000, _ => Shares((taiPool.Id, 50_000)), Now, Ct);
+        var chunk = await new TaiXiuClassicCrowdStore(db.App).WriteChunkAsync(round.Id, pools, Side.Tai, 1_000_000_000, _ => Shares((taiPool.Id, 50_000)), Now, Ct);
         // A bet of another amount under the chunk's request id: what a bug in the director would do.
         Assert.Empty((await world.Store.PostBetBatchAsync(
             TaiXiuWorld.Batch(round.Id, new BetRequest(chunk!.RequestId, taiPool.LoginId, taiPool.Id, Side.Tai, 60_000)), Ct)).Refused);

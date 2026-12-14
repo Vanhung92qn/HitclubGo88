@@ -2,6 +2,7 @@ using Games.TaiXiu;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Infrastructure.Persistence;
+using Games.TaiXiu.Classic;
 
 namespace Platform.Infrastructure.Games.TaiXiu;
 
@@ -43,7 +44,7 @@ public sealed class TaiXiuBetHistoryStore(NpgsqlDataSource dataSource)
             Statement))
         {
             counted.Parameters.Add(Bigint(playerId));
-            counted.Parameters.Add(Smallint(TaiXiuRoundStore.GameId));
+            counted.Parameters.Add(Smallint(TaiXiuClassicGame.GameId));
             count = (long)(await counted.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
         }
 
@@ -65,7 +66,7 @@ public sealed class TaiXiuBetHistoryStore(NpgsqlDataSource dataSource)
             """,
             Statement);
         command.Parameters.Add(Bigint(playerId));
-        command.Parameters.Add(Smallint(TaiXiuRoundStore.GameId));
+        command.Parameters.Add(Smallint(TaiXiuClassicGame.GameId));
         command.Parameters.Add(Integer(skip));
         command.Parameters.Add(Integer(take));
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);

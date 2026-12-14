@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Time.Testing;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Realtime;
+using Platform.GameHost.Games.TaiXiu.Classic;
 
 namespace Platform.GameHost.Tests;
 
@@ -82,7 +83,7 @@ public sealed class PlayerBudgetsTests
         // A minute of it.
         for (var request = 1; request <= 240; request++)
         {
-            Assert.True(budgets.TryTake(TaiXiuCommands.Queries, 7), $"Request {request} of a player browsing at four sessions a second was over the budget.");
+            Assert.True(budgets.TryTake(TaiXiuClassicCommands.Queries, 7), $"Request {request} of a player browsing at four sessions a second was over the budget.");
             clock.Advance(TimeSpan.FromMilliseconds(250));
         }
 
@@ -92,7 +93,7 @@ public sealed class PlayerBudgetsTests
         var refused = 0;
         for (var request = 1; request <= 100; request++)
         {
-            refused += budgets.TryTake(TaiXiuCommands.Queries, 7) ? 0 : 1;
+            refused += budgets.TryTake(TaiXiuClassicCommands.Queries, 7) ? 0 : 1;
             clock.Advance(TimeSpan.FromMilliseconds(200));
         }
 

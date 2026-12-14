@@ -16,6 +16,9 @@ using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Infrastructure.Games.TrenDuoi;
 using Platform.Infrastructure.Hosting;
+using Platform.GameHost.Games.TaiXiu.Classic;
+using Platform.Infrastructure.Games.TaiXiu.Classic;
+using Games.TaiXiu.Classic;
 
 namespace Platform.GameHost.Realtime.Dialects;
 
@@ -55,12 +58,12 @@ internal static class SocketDialects
             .AddSingleton<ISocketDialect>(SunwinSocketDialect.Instance)
             .AddSingleton(SunwinSlots)
             .AddSingleton<ILobbyJackpotRows>(NoLobbyJackpotRows.Instance)
-            .AddSingleton<ITaiXiuWire>(TaiXiuSunwinWire.Instance)
+            .AddSingleton<ITaiXiuWire>(TaiXiuClassicSunwinWire.Instance)
             .AddSingleton(provider => ZoneCommands.ForHost(
                 provider.GetRequiredService<BalanceReader>(),
                 provider.GetRequiredService<RealtimeMetrics>(),
                 provider.GetRequiredService<TimeProvider>(),
-                provider.GetRequiredService<TaiXiuCommands>(),
+                provider.GetRequiredService<TaiXiuClassicCommands>(),
                 provider.GetRequiredService<DualGateway>(),
                 provider.GetService<LobbyTables>(),
                 provider.GetRequiredService<HouseRooms>(),
@@ -87,15 +90,15 @@ internal static class SocketDialects
             .AddSingleton(SimmsJsonSlots)
             .AddSingleton<ILobbyJackpotRows>(provider => new SimmsJsonLobbyJackpotRows(
                 new TrenDuoiHistoryStore(provider.GetRequiredService<NpgsqlDataSource>()),
-                new TaiXiuJackpotHistoryStore(provider.GetRequiredService<NpgsqlDataSource>()),
-                JackpotSwitch.Read(provider.GetRequiredService<IConfiguration>(), TaiXiuRoundStore.GameId).On))
-            .AddSingleton<ITaiXiuWire>(TaiXiuSimmsJsonWire.Instance)
+                new TaiXiuClassicJackpotHistoryStore(provider.GetRequiredService<NpgsqlDataSource>()),
+                JackpotSwitch.Read(provider.GetRequiredService<IConfiguration>(), TaiXiuClassicGame.GameId).On))
+            .AddSingleton<ITaiXiuWire>(TaiXiuClassicSimmsJsonWire.Instance)
             .AddSingleton(provider => ZoneCommands.ForGenerationB(
                 provider.GetRequiredService<BalanceReader>(),
                 provider.GetRequiredService<RealtimeMetrics>(),
                 provider.GetRequiredService<TimeProvider>(),
                 provider.GetRequiredService<SlotCommands>(),
-                provider.GetRequiredService<TaiXiuCommands>(),
+                provider.GetRequiredService<TaiXiuClassicCommands>(),
                 provider.GetRequiredService<TrenDuoiCommands>()))
             .AddSingleton(HouseSocketPaths.None)
             .AddSingleton(provider => new SocketServices(

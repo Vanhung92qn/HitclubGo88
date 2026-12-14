@@ -5,7 +5,7 @@ namespace Platform.GameHost.Games.TaiXiu;
 /// <summary>
 /// The Tài Xỉu bots' host settings (P7a), read once at startup: whether this host runs them at all, their wallets' top-up and
 /// their chat. How many bet and how much is the room's — game.crowd_settings, read every round, one set of knobs for every
-/// bot of the game (P7c, owner 2026-10-13; TaiXiuBotPlan).
+/// bot of the game (P7c, owner 2026-10-13; TaiXiuClassicBotPlan).
 /// </summary>
 internal sealed class TaiXiuBotOptions
 {

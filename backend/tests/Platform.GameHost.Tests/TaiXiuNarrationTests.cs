@@ -3,6 +3,7 @@ using Games.TaiXiu;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.TaiXiu;
+using Platform.GameHost.Games.TaiXiu.Classic;
 
 namespace Platform.GameHost.Tests;
 
@@ -117,7 +118,7 @@ public sealed class TaiXiuNarrationTests(PostgresFixture fixture)
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var round = await world.OpenAsync(lease, Ct);
         var clock = Off(TimeSpan.Zero);
-        await using var harness = await NarratorHarness.StartedAsync(world.Store, clock, wire: TaiXiuSimmsJsonWire.Instance);
+        await using var harness = await NarratorHarness.StartedAsync(world.Store, clock, wire: TaiXiuClassicSimmsJsonWire.Instance);
         var taiZone = await harness.SubscribeAsync(tai.Id, WebSocketMessageType.Text);
         var onlooker = await harness.SubscribeAsync(Onlooker, WebSocketMessageType.Text);
         Assert.StartsWith($$"""[5,{"cmd":1005,"sid":{{round.Sid}},"gS":2,""", onlooker.Snapshot, StringComparison.Ordinal);
@@ -159,7 +160,7 @@ public sealed class TaiXiuNarrationTests(PostgresFixture fixture)
         var bettor = await world.PlayerAsync(10_000, Ct);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var round = await world.OpenAsync(lease, Ct);
-        await using var harness = await NarratorHarness.StartedAsync(world.Store, Off(TimeSpan.Zero), wire: TaiXiuSimmsJsonWire.Instance);
+        await using var harness = await NarratorHarness.StartedAsync(world.Store, Off(TimeSpan.Zero), wire: TaiXiuClassicSimmsJsonWire.Instance);
         var bettorZone = await harness.SubscribeAsync(bettor.Id, WebSocketMessageType.Text);
         await world.Store.PostBetBatchAsync(TaiXiuWorld.Batch(round.Id, TaiXiuWorld.Bet(bettor, Side.Tai, 4_000)), Ct);
 

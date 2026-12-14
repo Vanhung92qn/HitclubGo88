@@ -7,6 +7,7 @@ using Platform.Infrastructure.Games.Qilin;
 using Platform.Infrastructure.Games.Slots;
 using Platform.Infrastructure.Games.SunRong;
 using Platform.Infrastructure.Games.TaiXiu;
+using Platform.Infrastructure.Games.TaiXiu.Classic;
 
 namespace Platform.Api.ClientConfig;
 
@@ -17,7 +18,7 @@ namespace Platform.Api.ClientConfig;
 /// </summary>
 public sealed class PublicJackpots(
     IReadOnlyList<short> games, JackpotStore store, SlotPoolReader slots, AviatorHistoryStore aviator, SunRongHistoryStore sunRong, QilinHistoryStore qilin,
-    KenoHistoryStore keno, TaiXiuJackpotHistoryStore taiXiu)
+    KenoHistoryStore keno, TaiXiuClassicJackpotHistoryStore taiXiu)
 {
     /// <summary>Aviator's gid, Sun Phung's (the one version with a jackpot): its pool is read as the game told it (<see cref="ReadPoolsAsync"/>).</summary>
     public const short AviatorGameId = AviatorVersions.SunPhungGameId;
@@ -63,7 +64,7 @@ public sealed class PublicJackpots(
 
     /// <summary>
     /// The pools of <see cref="Games"/> — Keno's JP8 under its gid (<see cref="KenoGameId"/>, <see cref="KenoHistoryStore.ReadShownPoolAsync"/>) —, Aviator's, Sun Rồng's, Kỳ Lân's and Tài Xỉu's as the game has told it (<see cref="AviatorHistoryStore.ReadShownPoolAsync"/>,
-    /// <see cref="SunRongHistoryStore.ReadShownPoolAsync"/>, <see cref="QilinHistoryStore.ReadShownPoolAsync"/>, <see cref="TaiXiuJackpotHistoryStore.ReadShownPoolAsync"/>): read after the pools, so a round that popped between the two reads shows what it
+    /// <see cref="SunRongHistoryStore.ReadShownPoolAsync"/>, <see cref="QilinHistoryStore.ReadShownPoolAsync"/>, <see cref="TaiXiuClassicJackpotHistoryStore.ReadShownPoolAsync"/>): read after the pools, so a round that popped between the two reads shows what it
     /// popped, and one that ended, the pool it left.
     /// </summary>
     public async Task<IReadOnlyList<JackpotPool>> ReadPoolsAsync(CancellationToken cancellationToken)

@@ -242,7 +242,7 @@ public sealed class XocDiaRoundStore(NpgsqlDataSource dataSource, PostgresLedger
 
     public async Task<IReadOnlyList<XocDiaCrowdName>> ReadCrowdNamesAsync(CancellationToken cancellationToken)
     {
-        // The crowd's identities as Tài Xỉu's crowd reads them (TaiXiuCrowdStore.ReadIdentitiesAsync), with the names shown:
+        // The crowd's identities as Tài Xỉu's crowd reads them (TaiXiuClassicCrowdStore.ReadIdentitiesAsync), with the names shown:
         // CrowdNames knows no pool — its caller leaves Tài Xỉu's two pools out (docs/THIET-KE-BOT-CHUNG.md §2.1), and any test account.
         await using var command = dataSource.CreateCommand(
             """

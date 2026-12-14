@@ -4,6 +4,8 @@ using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.TaiXiu;
+using Platform.Infrastructure.Games.TaiXiu.Classic;
+using Games.TaiXiu.Classic;
 
 namespace Platform.Ledger.Tests.Crowd;
 
@@ -25,7 +27,7 @@ public sealed class TaiXiuCrowdStoreTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var (world, round, pools, _, _) = await RoundWithPoolsAsync(db);
-        var store = new TaiXiuCrowdStore(db.App);
+        var store = new TaiXiuClassicCrowdStore(db.App);
 
         var first = await store.WriteChunkAsync(round.Id, pools, Side.Tai, 1_000_000_000, _ => Shares((7, 50_000), (8, 20_000)), Now, Ct);
         var second = await store.WriteChunkAsync(round.Id, pools, Side.Tai, 1_000_000_000, _ => Shares((9, 10_000)), Now, Ct);
@@ -48,7 +50,7 @@ public sealed class TaiXiuCrowdStoreTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         var (_, round, pools, _, _) = await RoundWithPoolsAsync(db);
 
-        Assert.Null(await new TaiXiuCrowdStore(db.App).WriteChunkAsync(round.Id, pools, Side.Tai, 1_000_000_000, _ => null, Now, Ct));
+        Assert.Null(await new TaiXiuClassicCrowdStore(db.App).WriteChunkAsync(round.Id, pools, Side.Tai, 1_000_000_000, _ => null, Now, Ct));
 
         Assert.Equal(0, await db.ScalarAsync<long>("SELECT count(*) FROM game.crowd_chunk"));
     }
@@ -62,7 +64,7 @@ public sealed class TaiXiuCrowdStoreTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var (world, round, pools, poolPlayers, _) = await RoundWithPoolsAsync(db);
-        var store = new TaiXiuCrowdStore(db.App);
+        var store = new TaiXiuClassicCrowdStore(db.App);
         const long Cap = 100_000;
 
         var tai = await store.WriteChunkAsync(round.Id, pools, Side.Tai, Cap, _ => Shares((7, 70_000)), Now, Ct);
@@ -99,7 +101,7 @@ public sealed class TaiXiuCrowdStoreTests(PostgresFixture fixture)
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        var first = Task.Run(() => new TaiXiuCrowdStore(db.App).WriteChunkAsync(round.Id, pools, Side.Tai, Cap, s =>
+        var first = Task.Run(() => new TaiXiuClassicCrowdStore(db.App).WriteChunkAsync(round.Id, pools, Side.Tai, Cap, s =>
         {
             entered.SetResult();
             release.Task.Wait(Ct);
@@ -108,7 +110,7 @@ public sealed class TaiXiuCrowdStoreTests(PostgresFixture fixture)
         await entered.Task.WaitAsync(Ct);
 
         CrowdStanding? seen = null;
-        var second = Task.Run(() => new TaiXiuCrowdStore(db.App).WriteChunkAsync(round.Id, pools, Side.Tai, Cap, s =>
+        var second = Task.Run(() => new TaiXiuClassicCrowdStore(db.App).WriteChunkAsync(round.Id, pools, Side.Tai, Cap, s =>
         {
             seen = s;
             return s.Headroom(Side.Tai, Cap) > 0 ? Shares((8, s.Headroom(Side.Tai, Cap))) : null;
@@ -133,7 +135,7 @@ public sealed class TaiXiuCrowdStoreTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var (world, round, pools, poolPlayers, lease) = await RoundWithPoolsAsync(db);
-        var store = new TaiXiuCrowdStore(db.App);
+        var store = new TaiXiuClassicCrowdStore(db.App);
         var person = await world.PlayerAsync(1_000_000, Ct);
         var other = await world.PlayerAsync(1_000_000, Ct);
 
@@ -160,23 +162,23 @@ public sealed class TaiXiuCrowdStoreTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = new TaiXiuWorld(db);
-        var store = new TaiXiuCrowdStore(db.App);
+        var store = new TaiXiuClassicCrowdStore(db.App);
         var tai = await CrowdPlayerAsync(world, db);
-        Assert.Null(await store.ReadPoolsAsync(TaiXiuRoundStore.GameId, Ct)); // no pool yet
+        Assert.Null(await store.ReadPoolsAsync(TaiXiuClassicGame.GameId, Ct)); // no pool yet
         await PoolAsync(db, Side.Tai, tai.Id);
-        Assert.Null(await store.ReadPoolsAsync(TaiXiuRoundStore.GameId, Ct)); // one side only
+        Assert.Null(await store.ReadPoolsAsync(TaiXiuClassicGame.GameId, Ct)); // one side only
         var xiu = await CrowdPlayerAsync(world, db);
         await PoolAsync(db, Side.Xiu, xiu.Id);
         var identity = await CrowdPlayerAsync(world, db);
         await world.PlayerAsync(1_000, Ct); // a person: no identity
 
-        var pools = await store.ReadPoolsAsync(TaiXiuRoundStore.GameId, Ct);
+        var pools = await store.ReadPoolsAsync(TaiXiuClassicGame.GameId, Ct);
         Assert.Equal(new CrowdPools(new CrowdPool(tai.Id, tai.LoginId), new CrowdPool(xiu.Id, xiu.LoginId)), pools);
         Assert.Equal([identity.Id], (await store.ReadIdentitiesAsync(Ct)).Select(i => i.Id));
 
         // A pool whose login was signed out has no live login: no pools to bet with.
         await world.RevokeAsync(xiu.LoginId, Ct);
-        Assert.Null(await store.ReadPoolsAsync(TaiXiuRoundStore.GameId, Ct));
+        Assert.Null(await store.ReadPoolsAsync(TaiXiuClassicGame.GameId, Ct));
 
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var round = await world.OpenAsync(lease, Ct);

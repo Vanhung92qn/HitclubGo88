@@ -3,12 +3,12 @@ using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
 using Platform.Infrastructure.Games.Crowd;
 
-namespace Platform.GameHost.Games.TaiXiu;
+namespace Platform.GameHost.Games.TaiXiu.Classic;
 
 /// <summary>
 /// The crowd's names chat in the face bots' place (P7d; owner, 2026-10-16: "Tên đám đông chat"; docs/THIET-KE-BOT-CHUNG.md
 /// §2.3, §3.2 step 4). With <c>TaiXiu:Bots:Enabled</c> false and <c>TaiXiu:Bots:ChatEnabled</c> true, the idle banter the face
-/// bots made is said by a crowd name in the room now — at their cadence (<see cref="TaiXiuBotDirector.NextIdleChat"/>), under
+/// bots made is said by a crowd name in the room now — at their cadence (<see cref="TaiXiuClassicBotDirector.NextIdleChat"/>), under
 /// the same room budget (<see cref="TaiXiuBotChatter"/>, <c>TaiXiu:Bots:ChatPerMinute</c>) — and a big name calls the side of
 /// its big entry now and then, as a face bot calls its bet. With the face bots on, the crowd says nothing: they chat, as
 /// before.
@@ -23,7 +23,7 @@ namespace Platform.GameHost.Games.TaiXiu;
 /// A line is posted under the name's player id like a person's (game.chat_message holds any player) and shown under its
 /// display name, with nothing else of it: no profile, no balance (TaiXiuChatLine).
 /// </summary>
-internal sealed class TaiXiuCrowdChatter(TaiXiuBotChatter chatter, TaiXiuBotOptions options, CrowdTimeline uses, BusinessCalendar calendar)
+internal sealed class TaiXiuClassicCrowdChatter(TaiXiuBotChatter chatter, TaiXiuBotOptions options, CrowdTimeline uses, BusinessCalendar calendar)
 {
     // Written by the crowd's round task, read by its director's loop.
     private Room? _room;
@@ -56,7 +56,7 @@ internal sealed class TaiXiuCrowdChatter(TaiXiuBotChatter chatter, TaiXiuBotOpti
             return;
         }
 
-        _nextIdle = TaiXiuBotDirector.NextIdleChat(now);
+        _nextIdle = TaiXiuClassicBotDirector.NextIdleChat(now);
         var inRoom = InRoom(room, now);
         if (inRoom.Count == 0)
         {
@@ -69,13 +69,13 @@ internal sealed class TaiXiuCrowdChatter(TaiXiuBotChatter chatter, TaiXiuBotOpti
 
     /// <summary>
     /// A big entry of <paramref name="identityId"/> on <paramref name="side"/> was placed (P7d): now and then its big name calls
-    /// that side, as often as a face bot calls its bet (<see cref="TaiXiuBotDirector.CallChatChance"/>), the room budget
+    /// that side, as often as a face bot calls its bet (<see cref="TaiXiuClassicBotDirector.CallChatChance"/>), the room budget
     /// permitting — correct to the name: the side its entry is on. For the crowd's director, once the entry's bet was taken.
     /// Fire and forget.
     /// </summary>
     public void OnBigEntry(long identityId, Side side, CancellationToken cancellationToken)
     {
-        if (!On || Random.Shared.Next(100) >= TaiXiuBotDirector.CallChatChance)
+        if (!On || Random.Shared.Next(100) >= TaiXiuClassicBotDirector.CallChatChance)
         {
             return;
         }

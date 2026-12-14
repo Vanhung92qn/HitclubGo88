@@ -6,6 +6,8 @@ using Platform.GameHost.Games.TaiXiu;
 using Platform.LoadGen;
 using Platform.Protocol;
 using Platform.Protocol.TaiXiu;
+using Platform.GameHost.Games.TaiXiu.Classic;
+using Platform.Protocol.TaiXiu.Classic;
 
 namespace Platform.GameHost.Tests;
 
@@ -138,7 +140,7 @@ public sealed partial class LoadGeneratorTests
         var bySide = new ConcurrentDictionary<long, int>();
         await using var server = await MisbehavingServer.StartAsync(answerPings: true, closeAfter: null, taiXiu: (_, body) =>
         {
-            if (body["cmd"]!.GetValue<long>() == TaiXiuWire.Bet)
+            if (body["cmd"]!.GetValue<long>() == TaiXiuClassicWire.Bet)
             {
                 bySide.AddOrUpdate(body["eid"]!.GetValue<long>(), 1, static (_, bets) => bets + 1);
             }
@@ -155,7 +157,7 @@ public sealed partial class LoadGeneratorTests
         // However long this machine took over the run, a socket bet once, then once more for each pace that fits in it — and
         // both did, more than once: a pick whose bettor had just bet went to the other, not to nobody.
         var most = 1 + (int)(whole.Elapsed / pace);
-        Assert.Equal([(long)TaiXiuWire.Tai, TaiXiuWire.Xiu], bySide.Keys.Order());
+        Assert.Equal([(long)TaiXiuClassicWire.Tai, TaiXiuClassicWire.Xiu], bySide.Keys.Order());
         Assert.All(bySide.Values, bets => Assert.InRange(bets, 2, most));
         var taiXiu = report.Phases.Select(p => p.TaiXiu).ToArray();
         Assert.Equal(bySide.Values.Sum(), taiXiu.Sum(t => t.Sent));
@@ -202,10 +204,10 @@ public sealed partial class LoadGeneratorTests
     {
         var pace = new TaiXiuLoadOptions().BetInterval;
 
-        // A second: an amount, then ĐẶT CƯỢC. The host earns a socket a bet every 500 ms (TaiXiuCommands.Bets): a run paced
+        // A second: an amount, then ĐẶT CƯỢC. The host earns a socket a bet every 500 ms (TaiXiuClassicCommands.Bets): a run paced
         // at that or slower never empties the budget — were the host's made tighter than the run's pace, this says so.
         Assert.Equal(TimeSpan.FromSeconds(1), pace);
-        Assert.True(pace >= TaiXiuCommands.Bets.Interval, $"a run bets every {pace} on a socket the host gives a bet every {TaiXiuCommands.Bets.Interval}");
+        Assert.True(pace >= TaiXiuClassicCommands.Bets.Interval, $"a run bets every {pace} on a socket the host gives a bet every {TaiXiuClassicCommands.Bets.Interval}");
         Assert.Throws<ArgumentException>(() => new TaiXiuLoadOptions { BetInterval = TimeSpan.FromMilliseconds(-1) }.Validate());
         new TaiXiuLoadOptions { BetInterval = TimeSpan.Zero }.Validate();
     }
@@ -392,10 +394,10 @@ public sealed partial class LoadGeneratorTests
         var observed = new TaskCompletionSource<ServerFrame>(TaskCreationOptions.RunContinuationsAsynchronously);
         socket.Observe((in ServerFrame frame) => observed.TrySetResult(frame));
 
-        await socket.SendAsync([6, TaiXiuWire.Zone, TaiXiuWire.Plugin, new JsonObject { ["cmd"] = TaiXiuWire.Subscribe }], Ct);
+        await socket.SendAsync([6, TaiXiuClassicWire.Zone, TaiXiuClassicWire.Plugin, new JsonObject { ["cmd"] = TaiXiuClassicWire.Subscribe }], Ct);
 
         var frame = await observed.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct);
-        Assert.Equal(new ServerFrame(TaiXiuWire.NewRound, MisbehavingRound, null, null, null, null), frame);
+        Assert.Equal(new ServerFrame(TaiXiuClassicWire.NewRound, MisbehavingRound, null, null, null, null), frame);
         // Kept as well, the frames of 20,000 sockets nobody waits for would pile up for the whole run.
         Assert.Null(await socket.WaitForAsync(_ => true, TimeSpan.FromMilliseconds(300), Ct));
     }
@@ -407,8 +409,8 @@ public sealed partial class LoadGeneratorTests
     {
         // The subscription is answered with a round's whole story — its 1002, its dice, its 1004 — and every bet is taken.
         await using var server = await MisbehavingServer.StartAsync(answerPings: true, closeAfter: null, taiXiu: (_, body) =>
-            body["cmd"]!.GetValue<long>() == TaiXiuWire.Subscribe
-                ? [TaiXiuFrames.NewRound(MisbehavingRound), TaiXiuFrames.Result(1, 2, 3), TaiXiuFrames.SettlementForWatcher(0)]
+            body["cmd"]!.GetValue<long>() == TaiXiuClassicWire.Subscribe
+                ? [TaiXiuClassicFrames.NewRound(MisbehavingRound), TaiXiuClassicFrames.Result(1, 2, 3), TaiXiuClassicFrames.SettlementForWatcher(0)]
                 : Answer(body, bet => [Taken(bet)]));
         // Bets for the round's first 300 ms only, and the dice revealed after 100: all of it long over when the run ends.
         var options = Betting with
@@ -583,11 +585,11 @@ public sealed partial class LoadGeneratorTests
         var arrivals = new ConcurrentBag<TimeSpan>();
         await using var server = await MisbehavingServer.StartAsync(answerPings: true, closeAfter: null, taiXiu: (_, body) =>
         {
-            if (body["cmd"]!.GetValue<long>() == TaiXiuWire.Subscribe)
+            if (body["cmd"]!.GetValue<long>() == TaiXiuClassicWire.Subscribe)
             {
                 Interlocked.CompareExchange(ref opened, Stopwatch.GetTimestamp(), 0);
             }
-            else if (body["cmd"]!.GetValue<long>() == TaiXiuWire.Bet)
+            else if (body["cmd"]!.GetValue<long>() == TaiXiuClassicWire.Bet)
             {
                 arrivals.Add(Stopwatch.GetElapsedTime(Interlocked.Read(ref opened)));
             }
@@ -621,7 +623,7 @@ public sealed partial class LoadGeneratorTests
         // a hundred results: some five hundred values, where a client's frame may hold 64 (WireCodec.MaxNodes).
         var snapshot = SnapshotOf(TaiXiuPhase.Betting, results: 100);
         await using var server = await MisbehavingServer.StartAsync(answerPings: true, closeAfter: null, taiXiu: (_, body) =>
-            body["cmd"]!.GetValue<long>() == TaiXiuWire.Subscribe ? [TaiXiuFrames.Snapshot(snapshot)] : Answer(body, bet => [Taken(bet)]));
+            body["cmd"]!.GetValue<long>() == TaiXiuClassicWire.Subscribe ? [TaiXiuClassicFrames.Snapshot(snapshot)] : Answer(body, bet => [Taken(bet)]));
         var options = Betting with { TaiXiu = Betting.TaiXiu with { BetsPerSecond = 100, BettingWindow = TimeSpan.FromSeconds(1) } };
 
         var report = await new LoadRun(options, ConnectorTo(server.Server), TimeProvider.System).RunAsync(FakePlayers(3), Ct);
@@ -644,7 +646,7 @@ public sealed partial class LoadGeneratorTests
         // Twice to each socket: the second as the narrator sends it in place of the frames a socket fell behind on.
         var snapshot = SnapshotOf(TaiXiuPhase.Result, results: 1);
         await using var server = await MisbehavingServer.StartAsync(answerPings: true, closeAfter: null, taiXiu: (_, body) =>
-            body["cmd"]!.GetValue<long>() == TaiXiuWire.Subscribe ? [TaiXiuFrames.Snapshot(snapshot), TaiXiuFrames.Snapshot(snapshot)] : Answer(body, bet => [Taken(bet)]));
+            body["cmd"]!.GetValue<long>() == TaiXiuClassicWire.Subscribe ? [TaiXiuClassicFrames.Snapshot(snapshot), TaiXiuClassicFrames.Snapshot(snapshot)] : Answer(body, bet => [Taken(bet)]));
 
         var report = await new LoadRun(Betting, ConnectorTo(server.Server), TimeProvider.System).RunAsync(FakePlayers(3), Ct);
 
@@ -660,7 +662,7 @@ public sealed partial class LoadGeneratorTests
     public async Task A_frame_no_decoder_reads_is_a_problem_and_the_socket_reads_on(bool json)
     {
         await using var server = await MisbehavingServer.StartAsync(answerPings: true, closeAfter: null, taiXiu: (_, body) =>
-            body["cmd"]!.GetValue<long>() == TaiXiuWire.Subscribe ? [MisbehavingServer.Unreadable, TaiXiuFrames.NewRound(MisbehavingRound)] : []);
+            body["cmd"]!.GetValue<long>() == TaiXiuClassicWire.Subscribe ? [MisbehavingServer.Unreadable, TaiXiuClassicFrames.NewRound(MisbehavingRound)] : []);
 
         var report = await new LoadRun(Quick with { Json = json }, ConnectorTo(server.Server), TimeProvider.System).RunAsync(FakePlayers(3), Ct);
 
@@ -677,12 +679,12 @@ public sealed partial class LoadGeneratorTests
     {
         // The decoder in full, not the observer's shortcut: it too reads frames of the server's size.
         var snapshot = SnapshotOf(TaiXiuPhase.Betting, results: 100);
-        await using var server = await MisbehavingServer.StartAsync(answerPings: true, closeAfter: null, taiXiu: (_, _) => [TaiXiuFrames.Snapshot(snapshot)]);
+        await using var server = await MisbehavingServer.StartAsync(answerPings: true, closeAfter: null, taiXiu: (_, _) => [TaiXiuClassicFrames.Snapshot(snapshot)]);
         await using var socket = await SimmsSocket.OpenAsync(ConnectorTo(server.Server), "/ws/minigame", json, Ct);
         await socket.SendAsync([1, "MiniGame", "", "", new JsonObject()], Ct);
         Assert.NotNull(await socket.WaitForAsync(f => f[0]!.GetValue<long>() == 1, TimeSpan.FromSeconds(5), Ct));
 
-        await socket.SendAsync([6, TaiXiuWire.Zone, TaiXiuWire.Plugin, new JsonObject { ["cmd"] = TaiXiuWire.Subscribe }], Ct);
+        await socket.SendAsync([6, TaiXiuClassicWire.Zone, TaiXiuClassicWire.Plugin, new JsonObject { ["cmd"] = TaiXiuClassicWire.Subscribe }], Ct);
 
         var frame = await socket.WaitForAsync(f => f[0]!.GetValue<long>() == 5, TimeSpan.FromSeconds(5), Ct);
         Assert.NotNull(frame);
@@ -816,7 +818,7 @@ public sealed partial class LoadGeneratorTests
     public async Task The_refusal_of_a_chat_line_answers_no_bet_and_is_a_problem()
     {
         await using var server = await MisbehavingServer.StartAsync(answerPings: true, closeAfter: null, taiXiu: (_, body) =>
-            body["cmd"]!.GetValue<long>() == TaiXiuWire.Chat ? [Refusal(TaiXiuMessages.ChatTooFast)] : Answer(body, bet => [Taken(bet)]));
+            body["cmd"]!.GetValue<long>() == TaiXiuClassicWire.Chat ? [Refusal(TaiXiuMessages.ChatTooFast)] : Answer(body, bet => [Taken(bet)]));
         var options = Betting with { TaiXiu = Betting.TaiXiu with { ChatPerSecond = 50, ChatInterval = TimeSpan.FromMilliseconds(100) } };
 
         var report = await new LoadRun(options, ConnectorTo(server.Server), TimeProvider.System).RunAsync(FakePlayers(3), Ct);
@@ -887,15 +889,15 @@ public sealed partial class LoadGeneratorTests
     private static IEnumerable<JsonArray> Answer(JsonObject body, Func<JsonObject, IEnumerable<JsonArray>> bet, long sid = MisbehavingRound) =>
         body["cmd"]!.GetValue<long>() switch
         {
-            TaiXiuWire.Subscribe => [[5, new JsonObject { ["cmd"] = TaiXiuWire.NewRound, ["sid"] = sid }]],
-            TaiXiuWire.Bet => bet(body),
+            TaiXiuClassicWire.Subscribe => [[5, new JsonObject { ["cmd"] = TaiXiuClassicWire.NewRound, ["sid"] = sid }]],
+            TaiXiuClassicWire.Bet => bet(body),
             _ => [],
         };
 
     private static JsonArray Taken(JsonObject bet) =>
-        [5, new JsonObject { ["cmd"] = TaiXiuWire.Bet, ["aid"] = TaiXiuWire.Asset, ["eid"] = bet["eid"]!.GetValue<long>(), ["tB"] = 0, ["tEB"] = 0, ["tU"] = 1 }];
+        [5, new JsonObject { ["cmd"] = TaiXiuClassicWire.Bet, ["aid"] = TaiXiuClassicWire.Asset, ["eid"] = bet["eid"]!.GetValue<long>(), ["tB"] = 0, ["tEB"] = 0, ["tU"] = 1 }];
 
-    private static JsonArray Refusal(string message) => [5, new JsonObject { ["cmd"] = TaiXiuWire.Error, ["mgs"] = message }];
+    private static JsonArray Refusal(string message) => [5, new JsonObject { ["cmd"] = TaiXiuClassicWire.Error, ["mgs"] = message }];
 
     /// <summary>
     /// A 1005 of <see cref="MisbehavingRound"/> in <paramref name="phase"/>, 400 ms left of it — of a betting time of 1 s —
@@ -958,7 +960,7 @@ public sealed partial class LoadGeneratorTests
         {
             var frame = type == WebSocketMessageType.Text ? WireCodec.DecodeJson(bytes) : WireCodec.DecodeMessagePack(bytes);
             var bet = frame is JsonArray { Count: 4 } array && array[2] is JsonValue plugin && plugin.TryGetValue<string>(out var name)
-                && name == TaiXiuWire.Plugin && array[3]?["cmd"] is JsonValue cmd && cmd.TryGetValue<long>(out var command) && command == TaiXiuWire.Bet;
+                && name == TaiXiuClassicWire.Plugin && array[3]?["cmd"] is JsonValue cmd && cmd.TryGetValue<long>(out var command) && command == TaiXiuClassicWire.Bet;
             if (bet && Volatile.Read(ref _fails) == -1)
             {
                 Volatile.Write(ref _fails, claim() ? 1 : 0);

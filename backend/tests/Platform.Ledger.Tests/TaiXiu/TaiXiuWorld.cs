@@ -6,6 +6,7 @@ using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Ledger.Tests.Correctness;
 using Platform.Ledger.Tests.Infrastructure;
+using Games.TaiXiu.Classic;
 
 namespace Platform.Ledger.Tests.TaiXiu;
 
@@ -41,7 +42,7 @@ internal sealed class TaiXiuWorld(TestDatabase db)
         .AddInMemoryCollection(new Dictionary<string, string?> { ["Identity:RegistrationOpen"] = "false" })
         .Build();
 
-    public TaiXiuRoundStore Store { get; } = new(db.App, db.Ledger, TimeProvider.System, LabClosed);
+    public TaiXiuRoundStore Store { get; } = new(db.App, db.Ledger, TimeProvider.System, TaiXiuClassicGame.GameId, LabClosed);
 
     private static long _nextPlayer = 9_000;
 
@@ -195,7 +196,7 @@ internal sealed class TaiXiuWorld(TestDatabase db)
     public async Task ExpireLeaseAsync(CancellationToken cancellationToken = default)
     {
         await using var expire = Db.Admin.CreateCommand("UPDATE game.lease SET expires_at = clock_timestamp() - interval '1 second' WHERE game_id = $1");
-        expire.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = TaiXiuRoundStore.GameId });
+        expire.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = TaiXiuClassicGame.GameId });
         Assert.Equal(1, await expire.ExecuteNonQueryAsync(cancellationToken));
     }
 

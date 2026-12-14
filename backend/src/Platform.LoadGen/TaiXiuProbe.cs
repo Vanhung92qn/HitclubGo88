@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Platform.Protocol.TaiXiu;
+using Platform.Protocol.TaiXiu.Classic;
 
 namespace Platform.LoadGen;
 
@@ -364,8 +365,8 @@ internal sealed class TaiXiuProbe(TaiXiuProbeOptions options, SocketConnector co
         var keep = false;
         try
         {
-            await socket.SendAsync(new JsonArray(6, TaiXiuWire.Zone, TaiXiuWire.Plugin, new JsonObject { ["cmd"] = TaiXiuWire.Subscribe }), stop);
-            await socket.SendAsync(new JsonArray(6, TaiXiuWire.Zone, "lobbyPlugin", new JsonObject { ["cmd"] = 10001 }), stop);
+            await socket.SendAsync(new JsonArray(6, TaiXiuClassicWire.Zone, TaiXiuClassicWire.Plugin, new JsonObject { ["cmd"] = TaiXiuClassicWire.Subscribe }), stop);
+            await socket.SendAsync(new JsonArray(6, TaiXiuClassicWire.Zone, "lobbyPlugin", new JsonObject { ["cmd"] = 10001 }), stop);
             keep = true;
             return socket;
         }
@@ -435,11 +436,11 @@ internal sealed class TaiXiuProbe(TaiXiuProbeOptions options, SocketConnector co
     /// <summary>[6,"MiniGame","taixiuPlugin",{cmd:1000,b,aid:1,sid,eid}] (TaiXiuGameView.ts:327-347).</summary>
     private static async Task SendAsync(SimmsSocket miniGame, ProbeBet bet, CancellationToken stop)
     {
-        var frame = new JsonArray(6, TaiXiuWire.Zone, TaiXiuWire.Plugin, new JsonObject
+        var frame = new JsonArray(6, TaiXiuClassicWire.Zone, TaiXiuClassicWire.Plugin, new JsonObject
         {
-            ["cmd"] = TaiXiuWire.Bet,
+            ["cmd"] = TaiXiuClassicWire.Bet,
             ["b"] = bet.Amount,
-            ["aid"] = TaiXiuWire.Asset,
+            ["aid"] = TaiXiuClassicWire.Asset,
             ["sid"] = bet.Sid,
             ["eid"] = (int)bet.Side,
         });

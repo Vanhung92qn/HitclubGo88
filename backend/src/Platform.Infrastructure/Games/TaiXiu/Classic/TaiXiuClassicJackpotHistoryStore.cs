@@ -1,26 +1,9 @@
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Infrastructure.Persistence;
+using Games.TaiXiu.Classic;
 
-namespace Platform.Infrastructure.Games.TaiXiu;
-
-/// <summary>A share of a pop as the history shows it: the name the round showed, what it matched on the popped side, what it won.</summary>
-public sealed record TaiXiuJackpotWinnerLine(string DisplayName, long Stake, long Won);
-
-/// <summary>
-/// One pop of Tài Xỉu's jackpot, of a round that ended: its session, the side that popped (1 Tài, 2 Xỉu), what popped, when it was
-/// decided, what every name matched on that side together (every share's stake, not only the shares shown) and its largest shares.
-/// </summary>
-public sealed record TaiXiuJackpotPopLine(long Sid, short Gate, long Amount, DateTimeOffset At, long Matched, IReadOnlyList<TaiXiuJackpotWinnerLine> Winners);
-
-/// <summary>A page of the history, newest first, and how many pops of rounds that ended each side has had.</summary>
-public sealed record TaiXiuJackpotPage(IReadOnlyList<TaiXiuJackpotPopLine> Pops, long TaiPops, long XiuPops);
-
-/// <summary>
-/// Tài Xỉu's row of a lobby: the pool as the game has told it (<see cref="TaiXiuJackpotHistoryStore.ReadShownPoolAsync"/>) and the dice
-/// totals of its newest settled rounds, oldest first.
-/// </summary>
-public sealed record TaiXiuLobbyRow(long Amount, IReadOnlyList<int> Totals);
+namespace Platform.Infrastructure.Games.TaiXiu.Classic;
 
 /// <summary>
 /// Tài Xỉu's jackpot as it may be shown away from its round (docs/THIET-KE-HU.md §13.8): the history of its pops (generation B's 1013) and
@@ -33,7 +16,7 @@ public sealed record TaiXiuLobbyRow(long Amount, IReadOnlyList<int> Totals);
 /// some seconds later. Until the round is settled, its pop is in no history, and the lobby's pool is what it popped, never the seed it
 /// left.
 /// </remarks>
-public sealed class TaiXiuJackpotHistoryStore(NpgsqlDataSource dataSource)
+public sealed class TaiXiuClassicJackpotHistoryStore(NpgsqlDataSource dataSource)
 {
     /// <summary>The time one read may take: what a game host gives one query (DatabaseWork.DatabaseBudget, 5 s).</summary>
     public static readonly TimeSpan ReadStatement = TimeSpan.FromSeconds(5);
@@ -54,7 +37,7 @@ public sealed class TaiXiuJackpotHistoryStore(NpgsqlDataSource dataSource)
              WHERE j.game_id = $1
             """,
             ReadStatement);
-        command.Parameters.Add(Smallint(TaiXiuRoundStore.GameId));
+        command.Parameters.Add(Smallint(TaiXiuClassicGame.GameId));
         var amount = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
         return amount is null or DBNull ? null : (long)amount;
     }
@@ -86,7 +69,7 @@ public sealed class TaiXiuJackpotHistoryStore(NpgsqlDataSource dataSource)
              WHERE j.game_id = $1 AND {GameSwitchStore.IsOpen("j.game_id")}
             """,
             ReadStatement);
-        command.Parameters.Add(Smallint(TaiXiuRoundStore.GameId));
+        command.Parameters.Add(Smallint(TaiXiuClassicGame.GameId));
         command.Parameters.Add(Integer(results));
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
@@ -124,7 +107,7 @@ public sealed class TaiXiuJackpotHistoryStore(NpgsqlDataSource dataSource)
             """,
             ReadStatement))
         {
-            command.Parameters.Add(Smallint(TaiXiuRoundStore.GameId));
+            command.Parameters.Add(Smallint(TaiXiuClassicGame.GameId));
             command.Parameters.Add(Integer(skip));
             command.Parameters.Add(Integer(limit));
             await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);

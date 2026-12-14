@@ -7,13 +7,15 @@ using Platform.GameHost.Games.Bots;
 using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Infrastructure.Identity;
+using Platform.Infrastructure.Games.TaiXiu.Classic;
+using Games.TaiXiu.Classic;
 
-namespace Platform.GameHost.Games.TaiXiu;
+namespace Platform.GameHost.Games.TaiXiu.Classic;
 
 /// <summary>
 /// Drives the Tài Xỉu crowd (P7c §5; docs/THIET-KE-P7C.md): the two crowd pools bet REAL money, a chunk at a time, through the
 /// real <see cref="BetWriter"/> — each chunk one bet, one game.bet row — while the display shows each chunk as the shares it
-/// was split into, under the names of crowd identities (stored with the chunk BEFORE its bet: <see cref="TaiXiuCrowdStore"/>).
+/// was split into, under the names of crowd identities (stored with the chunk BEFORE its bet: <see cref="TaiXiuClassicCrowdStore"/>).
 /// <list type="bullet">
 /// <item>Only the host that holds the round lease runs it, and only while the game's settings say so (game.crowd_settings,
 ///   read at every round: the operator's and, later, the admin pages' knobs; <c>enabled</c> false by default).</item>
@@ -31,8 +33,8 @@ namespace Platform.GameHost.Games.TaiXiu;
 /// </list>
 /// It has no edge: it never sees the dice nor anyone's bet — only the two totals every player sees, and its own pools.
 /// </summary>
-internal sealed partial class TaiXiuCrowdDirector(
-    TaiXiuCrowdStore store,
+internal sealed partial class TaiXiuClassicCrowdDirector(
+    TaiXiuClassicCrowdStore store,
     CrowdSettingsStore settingsStore,
     NpgsqlDataSource dataSource,
     TaiXiuRoundView view,
@@ -41,11 +43,11 @@ internal sealed partial class TaiXiuCrowdDirector(
     BotFund fund,
     BotBetBudget budget,
     CrowdTimeline uses,
-    TaiXiuCrowdChatter chat,
+    TaiXiuClassicCrowdChatter chat,
     TaiXiuBotOptions botOptions,
     BusinessCalendar calendar,
     TimeProvider time,
-    ILogger<TaiXiuCrowdDirector> logger) : BackgroundService
+    ILogger<TaiXiuClassicCrowdDirector> logger) : BackgroundService
 {
     /// <summary>The pools and identities are read again this often (create-crowd may add identities at any time).</summary>
     private static readonly TimeSpan CastRefresh = TimeSpan.FromMinutes(10);
@@ -115,7 +117,7 @@ internal sealed partial class TaiXiuCrowdDirector(
 
             var round = view.Current;
 
-            // The crowd's names chat in the face bots' place (TaiXiuCrowdChatter): in the room of the round read, from here.
+            // The crowd's names chat in the face bots' place (TaiXiuClassicCrowdChatter): in the room of the round read, from here.
             chat.Idle(round?.Id, now, stoppingToken);
 
             if (round is not { Status: RoundStatus.Open } || round.Sid == lastSid || !_round.IsCompleted
@@ -150,7 +152,7 @@ internal sealed partial class TaiXiuCrowdDirector(
 
     private async Task RunRoundAsync(RoundRecord round, TaiXiuLease lease, CancellationToken stop)
     {
-        var settings = await settingsStore.ReadAsync(TaiXiuRoundStore.GameId, stop).ConfigureAwait(false);
+        var settings = await settingsStore.ReadAsync(TaiXiuClassicGame.GameId, stop).ConfigureAwait(false);
         _settings = settings;
         if (settings is not { Enabled: true })
         {
@@ -185,7 +187,7 @@ internal sealed partial class TaiXiuCrowdDirector(
         }
 
         var presence = Math.Min(1.0, PresenceMargin * (plan.TaiBettors + plan.XiuBettors) / Math.Max(1, identities.Count));
-        // The room the crowd's names chat in while this round is the current one (TaiXiuCrowdChatter): the names the round may
+        // The room the crowd's names chat in while this round is the current one (TaiXiuClassicCrowdChatter): the names the round may
         // show, and the big names — Tài Xỉu's alone (CrowdNames hands them to no other game), so they talk here too.
         IReadOnlyList<CrowdIdentity> room = uses.IsOn ? [.. identities, .. crowd.Where(identity => CrowdSplit.IsBigName(identity.Id))] : identities;
         chat.SetRoom(round.Id, room, presence);
@@ -234,7 +236,7 @@ internal sealed partial class TaiXiuCrowdDirector(
             }
 
             // The system's bot bet budget (every game together): refused, this chunk is skipped, never queued.
-            if (!budget.TryTake(TaiXiuRoundStore.GameId))
+            if (!budget.TryTake(TaiXiuClassicGame.GameId))
             {
                 tally.Skipped++;
                 continue;
@@ -307,7 +309,7 @@ internal sealed partial class TaiXiuCrowdDirector(
             return;
         }
 
-        if (!budget.TryTake(TaiXiuRoundStore.GameId))
+        if (!budget.TryTake(TaiXiuClassicGame.GameId))
         {
             tally.Skipped++;
             return;
@@ -352,7 +354,7 @@ internal sealed partial class TaiXiuCrowdDirector(
     {
         try
         {
-            _pools = await store.ReadPoolsAsync(TaiXiuRoundStore.GameId, stop).ConfigureAwait(false);
+            _pools = await store.ReadPoolsAsync(TaiXiuClassicGame.GameId, stop).ConfigureAwait(false);
             _identities = await store.ReadIdentitiesAsync(stop).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !stop.IsCancellationRequested)

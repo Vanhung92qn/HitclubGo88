@@ -8,6 +8,7 @@ using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.TaiXiu;
+using Games.TaiXiu.Classic;
 
 namespace Platform.GameHost.Tests;
 
@@ -181,7 +182,7 @@ public sealed class TaiXiuPositionReaderTests(PostgresFixture fixture)
         var counted = new NpgsqlDataSourceBuilder(db.AppConnectionString);
         counted.UseLoggerFactory(sent);
         await using var source = counted.Build();
-        ITaiXiuRoundStore store = new TaiXiuRoundStore(source, TestDatabase.LedgerOver(source), TimeProvider.System);
+        ITaiXiuRoundStore store = new TaiXiuRoundStore(source, TestDatabase.LedgerOver(source), TimeProvider.System, TaiXiuClassicGame.GameId);
         // The pool's first connection is opened here, not by the statement the test counts: what the patience below
         // bounds is the statement alone.
         await using (await source.OpenConnectionAsync(Ct))

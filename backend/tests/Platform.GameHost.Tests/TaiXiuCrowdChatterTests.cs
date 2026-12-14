@@ -8,6 +8,7 @@ using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.TaiXiu;
+using Platform.GameHost.Games.TaiXiu.Classic;
 
 namespace Platform.GameHost.Tests;
 
@@ -58,7 +59,7 @@ public sealed class TaiXiuCrowdChatterTests
             Assert.True(CrowdSplit.Present(line.PlayerId, line.At, Presence), $"{line.PlayerId} spoke at {line.At}, out of the room");
         });
         // Never two idle lines closer than the face bots' least gap.
-        Assert.All(lines.Zip(lines.Skip(1)), pair => Assert.True(pair.Second.At - pair.First.At >= TaiXiuBotDirector.IdleChatEvery));
+        Assert.All(lines.Zip(lines.Skip(1)), pair => Assert.True(pair.Second.At - pair.First.At >= TaiXiuClassicBotDirector.IdleChatEvery));
         // Many voices — the room changes as names come and go — those made half-way among them once made.
         Assert.True(lines.Select(line => line.PlayerId).Distinct().Count() >= 200);
         Assert.Contains(lines, line => line.PlayerId > 800_000);
@@ -169,15 +170,15 @@ public sealed class TaiXiuCrowdChatterTests
         var big = Identities.Where(identity => CrowdSplit.IsBigName(identity.Id)).Select(identity => identity.Id).ToList();
 
         Assert.InRange(big.Count, 5, 50);
-        Assert.All(big, identity => Assert.Equal(BotPersona.Whale, TaiXiuCrowdChatter.PersonaOf(identity)));
+        Assert.All(big, identity => Assert.Equal(BotPersona.Whale, TaiXiuClassicCrowdChatter.PersonaOf(identity)));
         Assert.All(
             Identities.Where(identity => !CrowdSplit.IsBigName(identity.Id)),
-            identity => Assert.Equal(BotPersona.Regular, TaiXiuCrowdChatter.PersonaOf(identity.Id)));
+            identity => Assert.Equal(BotPersona.Regular, TaiXiuClassicCrowdChatter.PersonaOf(identity.Id)));
         Assert.True(BotPersonas.SlangChance(BotPersona.Whale) > BotPersonas.SlangChance(BotPersona.Regular));
     }
 
     // The director's reads, every quarter of a second, with the round it read.
-    private static void RunFor(TaiXiuCrowdChatter crowd, FakeTimeProvider clock, TimeSpan span, long? round = RoundId)
+    private static void RunFor(TaiXiuClassicCrowdChatter crowd, FakeTimeProvider clock, TimeSpan span, long? round = RoundId)
     {
         for (var end = clock.GetUtcNow() + span; clock.GetUtcNow() < end; clock.Advance(TimeSpan.FromMilliseconds(250)))
         {
@@ -186,7 +187,7 @@ public sealed class TaiXiuCrowdChatterTests
     }
 
     // Big entries, one every 3 s, on either side.
-    private static void BigEntries(TaiXiuCrowdChatter crowd, FakeTimeProvider clock, int count, long identity = 700_001)
+    private static void BigEntries(TaiXiuClassicCrowdChatter crowd, FakeTimeProvider clock, int count, long identity = 700_001)
     {
         for (var i = 0; i < count; i++)
         {
@@ -195,7 +196,7 @@ public sealed class TaiXiuCrowdChatterTests
         }
     }
 
-    private static (TaiXiuCrowdChatter Crowd, RecordingChat Chat, FakeTimeProvider Clock) Chatter(
+    private static (TaiXiuClassicCrowdChatter Crowd, RecordingChat Chat, FakeTimeProvider Clock) Chatter(
         bool botsEnabled, bool chatEnabled, int perMinute = TaiXiuBotOptions.DefaultChatPerMinute, CrowdUses? uses = null)
     {
         var clock = new FakeTimeProvider(Start);
@@ -207,7 +208,7 @@ public sealed class TaiXiuCrowdChatterTests
             [TaiXiuBotOptions.ChatPerMinuteKey] = perMinute.ToString(CultureInfo.InvariantCulture),
         }));
         var chatter = new TaiXiuBotChatter(chat, options, clock, NullLogger<TaiXiuBotChatter>.Instance);
-        return (new TaiXiuCrowdChatter(chatter, options, uses ?? CrowdUses.None, Vietnam), chat, clock);
+        return (new TaiXiuClassicCrowdChatter(chatter, options, uses ?? CrowdUses.None, Vietnam), chat, clock);
     }
 
     private static IConfiguration Configuration(Dictionary<string, string?> settings) =>

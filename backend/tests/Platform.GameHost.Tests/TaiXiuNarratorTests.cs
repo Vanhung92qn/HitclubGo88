@@ -4,6 +4,7 @@ using Platform.GameHost.Games.TaiXiu;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Protocol.TaiXiu;
 using static Platform.GameHost.Realtime.SocketConnection;
+using Platform.Protocol.TaiXiu.Classic;
 
 namespace Platform.GameHost.Tests;
 
@@ -466,7 +467,7 @@ public sealed partial class TaiXiuNarratorTests
         var betting = TaiXiuNarrator.Describe(new(open, results, totals, []), position with { Refund = null, Payout = null, Rake = null }, Opened + TimeSpan.FromSeconds(12.5));
         Assert.Equal((TaiXiuPhase.Betting, 37_500L), (betting.Phase, betting.RemainingMilliseconds));
         Assert.Equal((new TaiXiuSideTotals(70_000, 3), new TaiXiuSideTotals(40_000, 2)), (betting.Tai, betting.Xiu));
-        Assert.Equal(new TaiXiuOwnBet(TaiXiuWire.Tai, 70_000), betting.Own);
+        Assert.Equal(new TaiXiuOwnBet(TaiXiuClassicWire.Tai, 70_000), betting.Own);
 
         // A host clock behind the database's: never more than the phase lasts.
         var early = TaiXiuNarrator.Describe(new(open, results, totals, []), null, Opened - TimeSpan.FromMilliseconds(240));
@@ -482,7 +483,7 @@ public sealed partial class TaiXiuNarratorTests
         Assert.Equal((TaiXiuPhase.Result, 9_000L), (paying.Phase, paying.RemainingMilliseconds));
         Assert.Equal((new TaiXiuSideTotals(40_000, 3), new TaiXiuSideTotals(40_000, 2)), (paying.Tai, paying.Xiu));
         // What the round returned to the player — 30,000 back and 79,200 won —, the generation-B wire's b.GX; Sunwin's frame does not show it.
-        Assert.Equal(new TaiXiuOwnBet(TaiXiuWire.Tai, 40_000, Returned: 109_200), paying.Own);
+        Assert.Equal(new TaiXiuOwnBet(TaiXiuClassicWire.Tai, 40_000, Returned: 109_200), paying.Own);
 
         // The next round is late: 0, never less.
         var overdue = TaiXiuNarrator.Describe(new(closed with { Status = RoundStatus.Settled }, results, totals, []), null, Opened + TimeSpan.FromSeconds(70));
@@ -497,7 +498,7 @@ public sealed partial class TaiXiuNarratorTests
         }
     }
 
-    private static Outgoing[] NewRound(long sid) => Encode(WebSocketMessageType.Binary, TaiXiuFrames.NewRound(sid));
+    private static Outgoing[] NewRound(long sid) => Encode(WebSocketMessageType.Binary, TaiXiuClassicFrames.NewRound(sid));
 
     private static RoundRecord OpenRound(long sid) => OpenRound(sid, Opened);
 

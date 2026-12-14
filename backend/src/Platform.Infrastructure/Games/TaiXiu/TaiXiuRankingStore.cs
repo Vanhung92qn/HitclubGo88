@@ -2,6 +2,7 @@ using Games.TaiXiu;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Infrastructure.Games.Crowd;
+using Games.TaiXiu.Classic;
 
 namespace Platform.Infrastructure.Games.TaiXiu;
 
@@ -65,7 +66,7 @@ public sealed class TaiXiuRankingStore(NpgsqlDataSource dataSource) : ITaiXiuRan
                              ON b.request_id = c.request_id AND b.round_id = c.round_id AND b.amount = c.amounts[1]) AS w ON true
               LEFT JOIN identity.player AS pl ON pl.id = w.player_id
             """);
-        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = TaiXiuRoundStore.GameId });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = TaiXiuClassicGame.GameId });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = settledFrom.ToUniversalTime() });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = settledUntil.ToUniversalTime() });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = afterSid });

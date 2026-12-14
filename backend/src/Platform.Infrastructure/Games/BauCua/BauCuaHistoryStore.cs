@@ -69,7 +69,7 @@ public sealed class BauCuaHistoryStore(NpgsqlDataSource dataSource, short gameId
     /// <summary>The time one read may take: what a game host gives one query (DatabaseWork.DatabaseBudget, 5 s).</summary>
     public static readonly TimeSpan ReadStatement = TimeSpan.FromSeconds(5);
 
-    /// <summary>The rounds a player's history goes back to, newest first: as many as Tài Xỉu's bet history shows (TaiXiuBetHistoryCommand.MaxItems).</summary>
+    /// <summary>The rounds a player's history goes back to, newest first: as many as Tài Xỉu's bet history shows (TaiXiuClassicBetHistoryCommand.MaxItems).</summary>
     public const int MaxPlayerRounds = 500;
 
     /// <summary>
@@ -291,7 +291,7 @@ public sealed class BauCuaHistoryStore(NpgsqlDataSource dataSource, short gameId
     /// <summary>
     /// The crowd's names (kind 3, P7c) the virtual table and the virtual top are given by CrowdNames (docs/THIET-KE-BOT-CHUNG.md
     /// §2.1; owner, 2026-10-16: a name for every seat, guest and racer): every one but the crowd's pools — they hold real money
-    /// (TaiXiuCrowdStore.ReadIdentitiesAsync leaves them out alike) — and test accounts, in id order. Names only: a guest's money
+    /// (TaiXiuClassicCrowdStore.ReadIdentitiesAsync leaves them out alike) — and test accounts, in id order. Names only: a guest's money
     /// at the table is the table's own.
     /// </summary>
     public async Task<IReadOnlyList<BauCuaCrowdName>> ReadCrowdIdentitiesAsync(CancellationToken cancellationToken)

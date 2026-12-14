@@ -3,6 +3,7 @@ using System.Text;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Protocol.TaiXiu;
+using Platform.Protocol.TaiXiu.Classic;
 
 namespace Platform.GameHost.Games.TaiXiu;
 
@@ -90,7 +91,7 @@ internal sealed class TaiXiuChatCommand(ITaiXiuChat chat, DatabaseWork database,
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            TaiXiuLog.QueryFailed(request.Logger, TaiXiuWire.Chat, ex);
+            TaiXiuLog.QueryFailed(request.Logger, TaiXiuClassicWire.Chat, ex);
             return request.Reply(wire.Error(TaiXiuMessages.Busy));
         }
 

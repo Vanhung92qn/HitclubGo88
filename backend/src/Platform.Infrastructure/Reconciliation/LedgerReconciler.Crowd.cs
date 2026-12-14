@@ -1,4 +1,5 @@
 using Platform.Infrastructure.Games.TaiXiu;
+using Games.TaiXiu.Classic;
 
 namespace Platform.Infrastructure.Reconciliation;
 
@@ -26,7 +27,7 @@ public sealed partial class LedgerReconciler
                   FROM recent
                   JOIN game.crowd_chunk AS c ON c.round_id >= recent.first_id
                   JOIN game.bet AS b ON b.request_id = c.request_id
-                  LEFT JOIN game.crowd_pool AS p ON p.game_id = {TaiXiuRoundStore.GameId} AND p.side = c.side
+                  LEFT JOIN game.crowd_pool AS p ON p.game_id = {TaiXiuClassicGame.GameId} AND p.side = c.side
                  WHERE b.round_id <> c.round_id OR b.side <> c.side OR p.player_id IS DISTINCT FROM b.player_id
                     OR b.amount <> (SELECT sum(a.amount) FROM unnest(c.amounts) AS a (amount))
                 UNION ALL

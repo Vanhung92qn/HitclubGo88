@@ -3,13 +3,14 @@ using Platform.GameHost.Games.TaiXiu;
 using Platform.LoadGen;
 using Platform.Protocol;
 using Platform.Protocol.TaiXiu;
+using Platform.Protocol.TaiXiu.Classic;
 
 namespace Platform.GameHost.Tests;
 
 /// <summary>
 /// The Tài Xỉu probe's pure parts (Platform.LoadGen, TaiXiuProbe): its schedule and arguments, the side it bets on, the share
 /// matched and the summary of a point — and its model of the game, fed the frames the server's own builders write
-/// (TaiXiuFrames, TaiXiuMessages) through the codec both ways, as a socket hands them over: what the probe reads is what the
+/// (TaiXiuClassicFrames, TaiXiuMessages) through the codec both ways, as a socket hands them over: what the probe reads is what the
 /// server writes. Against servers: LoadGeneratorTests.Probe.
 /// </summary>
 public sealed class TaiXiuProbeTests
@@ -85,7 +86,7 @@ public sealed class TaiXiuProbeTests
         Assert.Equal(ProbeSide.Tai, TaiXiuProbeModel.HeavierSide(taiStake: 5_000, xiuStake: 5_000));
         Assert.Equal(ProbeSide.Tai, TaiXiuProbeModel.HeavierSide(taiStake: 0, xiuStake: 0));
         // The side is the wire's eid (TaiXiuGameView.ts:340-341).
-        Assert.Equal((TaiXiuWire.Tai, TaiXiuWire.Xiu), ((int)ProbeSide.Tai, (int)ProbeSide.Xiu));
+        Assert.Equal((TaiXiuClassicWire.Tai, TaiXiuClassicWire.Xiu), ((int)ProbeSide.Tai, (int)ProbeSide.Xiu));
     }
 
     [Fact]
@@ -139,9 +140,9 @@ public sealed class TaiXiuProbeTests
         Assert.Equal((10L, false, 50_000L), (model.Sid, model.Betting, model.BettingMilliseconds!.Value));
         Assert.Null(model.DueAt);
         // Round 11 opens at 1 s, the client counting 50 s from then; the room fills, Xỉu heavier.
-        model.Read(Wire(TaiXiuFrames.NewRound(11), json), Ms(1_000));
-        model.Read(Wire(TaiXiuFrames.Totals(new(0, 0), new(0, 0)), json), Ms(1_000));
-        model.Read(Wire(TaiXiuFrames.Totals(new(5_000_000, 40), new(9_000_000, 50)), json), Ms(20_000));
+        model.Read(Wire(TaiXiuClassicFrames.NewRound(11), json), Ms(1_000));
+        model.Read(Wire(TaiXiuClassicFrames.Totals(new(0, 0), new(0, 0)), json), Ms(1_000));
+        model.Read(Wire(TaiXiuClassicFrames.Totals(new(5_000_000, 40), new(9_000_000, 50)), json), Ms(20_000));
         Assert.Equal<TimeSpan?>(Ms(36_000), model.DueAt);
 
         var bet = model.Place(Ms(36_002), Wall, balance: 100_000_000);
@@ -152,12 +153,12 @@ public sealed class TaiXiuProbeTests
         // One bet a round.
         Assert.Null(model.DueAt);
 
-        Assert.Null(model.Read(Wire(TaiXiuFrames.BetAccepted(TaiXiuWire.Xiu, 1_000_000, 10_000_000, 51), json), Ms(36_052)));
+        Assert.Null(model.Read(Wire(TaiXiuClassicFrames.BetAccepted(TaiXiuClassicWire.Xiu, 1_000_000, 10_000_000, 51), json), Ms(36_052)));
         Assert.Equal((ProbeAnswer.Taken, 50.0, 14_948L), (bet.Answer, bet.AnswerMs!.Value, bet.AnsweredBeforeCloseMs!.Value));
         Assert.False(model.Finished);
 
         // The close: a quarter of the bet refunded by the balancing.
-        var ended = model.Read(Wire(TaiXiuFrames.SettlementForBettor(returned: 1_720_000, refund: 250_000, stake: 1_000_000, matched: 9_750_000), json), Ms(51_300));
+        var ended = model.Read(Wire(TaiXiuClassicFrames.SettlementForBettor(returned: 1_720_000, refund: 250_000, stake: 1_000_000, matched: 9_750_000), json), Ms(51_300));
 
         Assert.Same(bet, ended);
         Assert.Equal((ProbeEnd.Settled, 250_000L, 1_000_000L, 1_720_000L, 9_750_000L), (bet.End!.Value, bet.Refund!.Value, bet.Stake!.Value, bet.Returned!.Value, bet.MatchedTotal!.Value));
@@ -178,7 +179,7 @@ public sealed class TaiXiuProbeTests
         Assert.Equal((true, 7_000L, 3_000L), (model.Betting, model.TaiStake, model.XiuStake));
         Assert.Equal<TimeSpan?>(Ms(10_000), model.ClosesAt);
         Assert.Null(model.DueAt);
-        model.Read(Wire(TaiXiuFrames.Totals(new(8_000, 2), new(4_000, 2)), json), Ms(4_000));
+        model.Read(Wire(TaiXiuClassicFrames.Totals(new(8_000, 2), new(4_000, 2)), json), Ms(4_000));
         Assert.Null(model.DueAt);
 
         // Round 21, joined by a snapshot with 20 s left: due 15 s before its close.
@@ -193,7 +194,7 @@ public sealed class TaiXiuProbeTests
     {
         var model = new TaiXiuProbeModel([new PlannedBet(1, 1, Ms(5_000), 1_000)]);
 
-        model.Read(Wire(TaiXiuFrames.NewRound(5), json: false), Ms(0));
+        model.Read(Wire(TaiXiuClassicFrames.NewRound(5), json: false), Ms(0));
 
         Assert.True(model.Betting);
         Assert.Null(model.ClosesAt);
@@ -209,12 +210,12 @@ public sealed class TaiXiuProbeTests
 
         // The second planned bet is 5 s before a close too, but not this round's: the probe bets once a round.
         Assert.Null(model.DueAt);
-        model.Read(Wire(TaiXiuFrames.BetAccepted(TaiXiuWire.Tai, 1_000, 1_000, 1), json: false), Ms(25_040));
-        Assert.Same(first, model.Read(Wire(TaiXiuFrames.SettlementForBettor(0, 0, 1_000, 1_000), json: false), Ms(40_200)));
+        model.Read(Wire(TaiXiuClassicFrames.BetAccepted(TaiXiuClassicWire.Tai, 1_000, 1_000, 1), json: false), Ms(25_040));
+        Assert.Same(first, model.Read(Wire(TaiXiuClassicFrames.SettlementForBettor(0, 0, 1_000, 1_000), json: false), Ms(40_200)));
         Assert.Null(model.DueAt);
         Assert.False(model.Finished);
 
-        model.Read(Wire(TaiXiuFrames.NewRound(31), json: false), Ms(55_000));
+        model.Read(Wire(TaiXiuClassicFrames.NewRound(31), json: false), Ms(55_000));
         Assert.Equal<TimeSpan?>(Ms(100_000), model.DueAt);
         var second = model.Place(Ms(100_000), Wall, balance: 10_000);
         Assert.Equal((31L, 2, 2_000L), (second.Sid, second.Point, second.Amount));
@@ -232,9 +233,9 @@ public sealed class TaiXiuProbeTests
         Assert.Equal((ProbeAnswer.Insufficient, 50_000_000L), (skipped.Answer, skipped.Balance));
         Assert.Null(model.DueAt);
         // Never sent: no answer and no round's end is ever its — a 1004 of the round is nobody's here.
-        Assert.Null(model.Read(Wire(TaiXiuFrames.SettlementForWatcher(9_000_000), json: false), Ms(30_300)));
+        Assert.Null(model.Read(Wire(TaiXiuClassicFrames.SettlementForWatcher(9_000_000), json: false), Ms(30_300)));
         Assert.Null(skipped.End);
-        Assert.Null(model.Read(Wire(TaiXiuFrames.NewRound(41), json: false), Ms(45_000)));
+        Assert.Null(model.Read(Wire(TaiXiuClassicFrames.NewRound(41), json: false), Ms(45_000)));
         Assert.Null(skipped.End);
 
         Assert.Equal<TimeSpan?>(Ms(80_000), model.DueAt);
@@ -250,12 +251,12 @@ public sealed class TaiXiuProbeTests
         model.Read(Wire(Snapshot(50, TaiXiuPhase.Betting, remaining: 30_000), json: true), Ms(0));
         var bet = model.Place(Ms(28_000), Wall, balance: 10_000);
 
-        Assert.Null(model.Read(Wire(TaiXiuFrames.Error(TaiXiuMessages.BettingClosed), json: true), Ms(28_040)));
+        Assert.Null(model.Read(Wire(TaiXiuClassicFrames.Error(TaiXiuMessages.BettingClosed), json: true), Ms(28_040)));
 
         Assert.Equal((ProbeAnswer.Refused, "closed", TaiXiuMessages.BettingClosed), (bet.Answer, bet.Refusal, bet.Message));
         // The round's end is still to come: a refused bet may yet be in the round (busy: its fate unknown).
         Assert.False(model.Finished);
-        Assert.Same(bet, model.Read(Wire(TaiXiuFrames.SettlementForWatcher(3_000_000), json: true), Ms(30_400)));
+        Assert.Same(bet, model.Read(Wire(TaiXiuClassicFrames.SettlementForWatcher(3_000_000), json: true), Ms(30_400)));
         Assert.Equal((ProbeEnd.None, 3_000_000L), (bet.End!.Value, bet.MatchedTotal!.Value));
         Assert.Null(bet.Matched);
         Assert.True(model.Finished);
@@ -269,13 +270,13 @@ public sealed class TaiXiuProbeTests
         var bet = model.Place(Ms(25_000), Wall, balance: 10_000);
 
         // Another round's notice, between the bet and its answer: no answer, and not this bet's.
-        Assert.Null(model.Read(Wire(TaiXiuFrames.Error(TaiXiuMessages.Voided(59)), json: false), Ms(25_010)));
+        Assert.Null(model.Read(Wire(TaiXiuClassicFrames.Error(TaiXiuMessages.Voided(59)), json: false), Ms(25_010)));
         Assert.Equal(ProbeAnswer.Unanswered, bet.Answer);
         Assert.Null(bet.End);
-        model.Read(Wire(TaiXiuFrames.BetAccepted(TaiXiuWire.Tai, 1_000, 1_000, 1), json: false), Ms(25_050));
+        model.Read(Wire(TaiXiuClassicFrames.BetAccepted(TaiXiuClassicWire.Tai, 1_000, 1_000, 1), json: false), Ms(25_050));
         Assert.Equal(ProbeAnswer.Taken, bet.Answer);
 
-        Assert.Same(bet, model.Read(Wire(TaiXiuFrames.Error(TaiXiuMessages.Voided(60)), json: false), Ms(29_000)));
+        Assert.Same(bet, model.Read(Wire(TaiXiuClassicFrames.Error(TaiXiuMessages.Voided(60)), json: false), Ms(29_000)));
 
         Assert.Equal(ProbeEnd.Voided, bet.End);
         Assert.Null(bet.Matched);
@@ -294,9 +295,9 @@ public sealed class TaiXiuProbeTests
 
         // Its fate learned after the close (docs/HOP-DONG-TAI-XIU.md §3.4): the player's own 1004, then the snapshot of the
         // round closed, in place of the 1000.
-        Assert.Null(model.Read(Wire(TaiXiuFrames.SettlementForBettor(returned: 400, refund: 400, stake: 1_000, matched: 600), json), Ms(31_000)));
+        Assert.Null(model.Read(Wire(TaiXiuClassicFrames.SettlementForBettor(returned: 400, refund: 400, stake: 1_000, matched: 600), json), Ms(31_000)));
         Assert.Equal(ProbeEnd.Settled, bet.End);
-        var ended = model.Read(Wire(Snapshot(70, TaiXiuPhase.Result, remaining: 14_000, tai: 600, xiu: 600, own: new TaiXiuOwnBet(TaiXiuWire.Tai, 600)), json), Ms(31_000));
+        var ended = model.Read(Wire(Snapshot(70, TaiXiuPhase.Result, remaining: 14_000, tai: 600, xiu: 600, own: new TaiXiuOwnBet(TaiXiuClassicWire.Tai, 600)), json), Ms(31_000));
 
         Assert.Same(bet, ended);
         Assert.Equal((ProbeAnswer.Snapshot, 400L, 0.6), (bet.Answer, bet.Refund!.Value, bet.Matched!.Value));
@@ -311,7 +312,7 @@ public sealed class TaiXiuProbeTests
         var bet = model.Place(Ms(28_000), Wall, balance: 10_000);
 
         // The round settled before the server knew of the bet: the snapshot alone, b = stake − refund (§3.1).
-        var ended = model.Read(Wire(Snapshot(80, TaiXiuPhase.Result, remaining: 5_000, tai: 9_700, xiu: 9_700, own: new TaiXiuOwnBet(TaiXiuWire.Xiu, 700)), json: false), Ms(40_000));
+        var ended = model.Read(Wire(Snapshot(80, TaiXiuPhase.Result, remaining: 5_000, tai: 9_700, xiu: 9_700, own: new TaiXiuOwnBet(TaiXiuClassicWire.Xiu, 700)), json: false), Ms(40_000));
 
         Assert.Same(bet, ended);
         Assert.Equal((ProbeAnswer.Snapshot, ProbeEnd.Settled, 300L, 0.7, 9_700L), (bet.Answer, bet.End!.Value, bet.Refund!.Value, bet.Matched!.Value, bet.MatchedTotal!.Value));
@@ -325,14 +326,14 @@ public sealed class TaiXiuProbeTests
         model.Read(Wire(Snapshot(90, TaiXiuPhase.Betting, remaining: 30_000), json: false), Ms(0));
         var bet = model.Place(Ms(25_000), Wall, balance: 10_000);
 
-        var ended = model.Read(Wire(TaiXiuFrames.NewRound(91), json: false), Ms(45_000));
+        var ended = model.Read(Wire(TaiXiuClassicFrames.NewRound(91), json: false), Ms(45_000));
 
         Assert.Same(bet, ended);
         Assert.Equal((ProbeAnswer.Unanswered, ProbeEnd.Unsettled), (bet.Answer, bet.End!.Value));
         Assert.Null(bet.AnswerMs);
         Assert.True(model.Finished);
         // An answer that comes after is nobody's.
-        model.Read(Wire(TaiXiuFrames.BetAccepted(TaiXiuWire.Tai, 1_000, 1_000, 1), json: false), Ms(45_100));
+        model.Read(Wire(TaiXiuClassicFrames.BetAccepted(TaiXiuClassicWire.Tai, 1_000, 1_000, 1), json: false), Ms(45_100));
         Assert.Equal((ProbeAnswer.Unanswered, 1), (bet.Answer, model.Strays));
     }
 
@@ -342,16 +343,16 @@ public sealed class TaiXiuProbeTests
         var model = new TaiXiuProbeModel([]);
         model.Read(Wire(Snapshot(100, TaiXiuPhase.Betting, remaining: 30_000, tai: 1_000, xiu: 2_000), json: false), Ms(0));
         Assert.Equal((1_000L, 2_000L), (model.TaiStake, model.XiuStake));
-        model.Read(Wire(TaiXiuFrames.Totals(new(5_000, 3), new(4_000, 2)), json: false), Ms(1_000));
+        model.Read(Wire(TaiXiuClassicFrames.Totals(new(5_000, 3), new(4_000, 2)), json: false), Ms(1_000));
         Assert.Equal((5_000L, 4_000L), (model.TaiStake, model.XiuStake));
 
         // After the close a 1008 shows the sides unbalanced again (§3.2): betting is over, nothing is bet on them.
-        model.Read(Wire(TaiXiuFrames.SettlementForWatcher(4_000), json: false), Ms(30_200));
-        model.Read(Wire(TaiXiuFrames.Result(1, 2, 3), json: false), Ms(30_200));
-        model.Read(Wire(TaiXiuFrames.Totals(new(9_000, 3), new(1_000, 2)), json: false), Ms(30_500));
+        model.Read(Wire(TaiXiuClassicFrames.SettlementForWatcher(4_000), json: false), Ms(30_200));
+        model.Read(Wire(TaiXiuClassicFrames.Result(1, 2, 3), json: false), Ms(30_200));
+        model.Read(Wire(TaiXiuClassicFrames.Totals(new(9_000, 3), new(1_000, 2)), json: false), Ms(30_500));
         Assert.Equal((false, 5_000L, 4_000L), (model.Betting, model.TaiStake, model.XiuStake));
 
-        model.Read(Wire(TaiXiuFrames.NewRound(101), json: false), Ms(45_000));
+        model.Read(Wire(TaiXiuClassicFrames.NewRound(101), json: false), Ms(45_000));
         Assert.Equal((true, 0L, 0L), (model.Betting, model.TaiStake, model.XiuStake));
     }
 
@@ -360,9 +361,9 @@ public sealed class TaiXiuProbeTests
     {
         var model = new TaiXiuProbeModel([new PlannedBet(1, 1, Ms(5_000), 1_000)]);
 
-        model.Read(Wire(TaiXiuFrames.BetAccepted(TaiXiuWire.Tai, 1_000, 1_000, 1), json: false), Ms(0));
-        model.Read(Wire(TaiXiuFrames.Error(TaiXiuMessages.Busy), json: false), Ms(0));
-        model.Read(Wire(TaiXiuFrames.Chat("player01", "tai"), json: false), Ms(0));
+        model.Read(Wire(TaiXiuClassicFrames.BetAccepted(TaiXiuClassicWire.Tai, 1_000, 1_000, 1), json: false), Ms(0));
+        model.Read(Wire(TaiXiuClassicFrames.Error(TaiXiuMessages.Busy), json: false), Ms(0));
+        model.Read(Wire(TaiXiuClassicFrames.Chat("player01", "tai"), json: false), Ms(0));
         model.Read([6, 1], Ms(0));
         model.Read([5, new JsonObject { ["sid"] = 3 }], Ms(0));
 
@@ -377,7 +378,7 @@ public sealed class TaiXiuProbeTests
 
     /// <summary>A 1005 of <paramref name="sid"/> with a betting time of 50 s.</summary>
     private static JsonArray Snapshot(long sid, TaiXiuPhase phase, long remaining, long tai = 0, long xiu = 0, TaiXiuOwnBet? own = null) =>
-        TaiXiuFrames.Snapshot(new TaiXiuSnapshot(sid, phase, remaining, BettingMilliseconds: 50_000, PayingMilliseconds: 15_000, [], new(tai, 1), new(xiu, 1), own, []));
+        TaiXiuClassicFrames.Snapshot(new TaiXiuSnapshot(sid, phase, remaining, BettingMilliseconds: 50_000, PayingMilliseconds: 15_000, [], new(tai, 1), new(xiu, 1), own, []));
 
     private static ProbeBet Bet(int point, ProbeAnswer answer, ProbeEnd? end, double? matched) => new()
     {

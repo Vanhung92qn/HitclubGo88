@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Ledger.Tests.Correctness;
 using Platform.Ledger.Tests.Infrastructure;
+using Games.TaiXiu.Classic;
 
 namespace Platform.Ledger.Tests.TaiXiu;
 
@@ -34,7 +35,7 @@ public sealed class TaiXiuSunwinSettlementTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = new TaiXiuWorld(db);
-        var store = new TaiXiuRoundStore(db.App, db.Ledger, TimeProvider.System, SunwinSettings);
+        var store = new TaiXiuRoundStore(db.App, db.Ledger, TimeProvider.System, TaiXiuClassicGame.GameId, SunwinSettings);
         var pool = await JackpotRowAsync(db);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         await world.MakePaidAsync(Ct);
@@ -100,7 +101,7 @@ public sealed class TaiXiuSunwinSettlementTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = new TaiXiuWorld(db);
-        var store = new TaiXiuRoundStore(db.App, db.Ledger, TimeProvider.System, SunwinSettings);
+        var store = new TaiXiuRoundStore(db.App, db.Ledger, TimeProvider.System, TaiXiuClassicGame.GameId, SunwinSettings);
         var pool = await JackpotRowAsync(db);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         await world.MakePaidAsync(Ct);

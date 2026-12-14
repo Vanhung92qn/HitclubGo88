@@ -13,6 +13,7 @@ using Platform.Infrastructure.Tables;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.Tables;
 using Platform.Ledger.Tests.TaiXiu;
+using Games.TaiXiu.Classic;
 
 namespace Platform.Ledger.Tests.Performance;
 
@@ -270,7 +271,7 @@ public sealed class CardSettlementBenchmarkTests(PostgresFixture fixture)
             _pool = pool;
             _host = host;
             _store = new CardTableStore(pool, host.Ledger, TimeProvider.System, new StoreLog());
-            _taiXiu = new TaiXiuRoundStore(pool, host.Ledger, TimeProvider.System);
+            _taiXiu = new TaiXiuRoundStore(pool, host.Ledger, TimeProvider.System, TaiXiuClassicGame.GameId);
         }
 
         public static async Task<Bench> CreateAsync(TestDatabase db, int tables)

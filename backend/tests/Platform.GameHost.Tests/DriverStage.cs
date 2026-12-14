@@ -1,6 +1,7 @@
 using Games.TaiXiu;
 using Platform.GameHost.Games.TaiXiu;
 using static Platform.GameHost.Tests.RoundDriverHarness;
+using Games.TaiXiu.Classic;
 
 namespace Platform.GameHost.Tests;
 
@@ -34,7 +35,7 @@ internal sealed class DriverStage : IAsyncDisposable
         Clock = new StagedClock(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
         Game = new ScriptedGame(Clock);
         Log = new TimedLog(Clock);
-        Driver = new RoundDriver(Game, Parameters, new SameFaces(Thirteen), Clock, metrics, Log, "host-blue", timing, Game);
+        Driver = new RoundDriver(Game, Parameters, new SameFaces(Thirteen), Clock, metrics, Log, "host-blue", timing, (Game, TaiXiuClassicGame.GameId));
         _loops = timing.Renew < StagedClock.NeverDue ? 2 : 1;
     }
 

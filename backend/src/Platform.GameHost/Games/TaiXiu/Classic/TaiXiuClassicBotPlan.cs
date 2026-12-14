@@ -2,7 +2,7 @@ using Games.TaiXiu;
 using Platform.GameHost.Games.Bots;
 using Platform.Infrastructure.Games.Crowd;
 
-namespace Platform.GameHost.Games.TaiXiu;
+namespace Platform.GameHost.Games.TaiXiu.Classic;
 
 /// <summary>One bet a bot will place in a round: which bettor (0-based, mapped to a real bot by the director), the side it
 /// holds for the whole round, and how far into the betting window it lands. Its amount is the director's to draw, by the
@@ -20,7 +20,7 @@ internal sealed record TaiXiuBotRound(IReadOnlyList<BotPlacement> Placements, lo
 /// system's bots did is kept: 80/15/5 for one/two/three stakes, a 50/50 side kept for the round, spread across the window. It
 /// never looks at the dice or anyone's money: a bot has no edge (CLAUDE.md R17).
 /// </summary>
-internal static class TaiXiuBotPlan
+internal static class TaiXiuClassicBotPlan
 {
     public static TaiXiuBotRound ForRound(RoundParameters round, int rosterSize, int localHour, CrowdSettings settings, Random rng)
     {

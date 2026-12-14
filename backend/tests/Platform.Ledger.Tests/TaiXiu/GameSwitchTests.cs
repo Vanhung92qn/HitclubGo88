@@ -4,6 +4,7 @@ using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Ledger.Tests.Correctness;
 using Platform.Ledger.Tests.Infrastructure;
+using Games.TaiXiu.Classic;
 
 namespace Platform.Ledger.Tests.TaiXiu;
 
@@ -14,7 +15,7 @@ namespace Platform.Ledger.Tests.TaiXiu;
 /// </summary>
 public sealed class GameSwitchTests(PostgresFixture fixture)
 {
-    private const short TaiXiu = TaiXiuRoundStore.GameId;
+    private const short TaiXiu = TaiXiuClassicGame.GameId;
     private static readonly Dice Thirteen = new(2, 5, 6);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

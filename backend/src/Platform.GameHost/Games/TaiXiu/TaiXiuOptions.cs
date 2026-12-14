@@ -2,6 +2,7 @@ using System.Globalization;
 using Games.TaiXiu;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.TaiXiu;
+using Games.TaiXiu.Classic;
 
 namespace Platform.GameHost.Games.TaiXiu;
 
@@ -56,7 +57,7 @@ internal sealed class TaiXiuOptions
         var paying = WholeNumber(configuration, PayingSecondsKey, DefaultPayingSeconds, MinimumPayingSeconds, 3_600);
         var rake = WholeNumber(configuration, RakeBasisPointsKey, DefaultRakeBasisPoints, 0, BasisPoints.Whole);
         var minimum = WholeNumber(configuration, MinimumStakeKey, DefaultMinimumStake, 1, MoneyLimits.MaxAbsoluteAmount);
-        return new TaiXiuOptions(TaiXiuRoundStore.GameId, new RoundParameters(TimeSpan.FromSeconds(betting), TimeSpan.FromSeconds(paying), (int)rake, minimum));
+        return new TaiXiuOptions(TaiXiuClassicGame.GameId, new RoundParameters(TimeSpan.FromSeconds(betting), TimeSpan.FromSeconds(paying), (int)rake, minimum));
     }
 
     private static long WholeNumber(IConfiguration configuration, string key, long fallback, long min, long max)

@@ -9,6 +9,9 @@ using Platform.GameHost.Games.TaiXiu;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Ledger.Tests.TaiXiu;
 using Platform.Protocol.TaiXiu;
+using Platform.Infrastructure.Games.TaiXiu.Classic;
+using Platform.Protocol.TaiXiu.Classic;
+using Games.TaiXiu.Classic;
 
 namespace Platform.GameHost.Tests;
 
@@ -173,7 +176,7 @@ public sealed partial class SocketGatewayTests
         Assert.Equal(await BalancesPushedAsync(host, tai.PlayerId), afterBet);
         await SendTextAsync(other, TaiXiuText(1000, $$""" "b":20000,"sid":{{round.Sid}},"aid":1,"eid":2,"sqe":false,"a":false """));
         Assert.Equal("""[5,{"cmd":1000,"aid":1,"eid":2,"tB":20000,"tEB":20000,"tU":1}]""", await ReceiveTextAsync(other));
-        Assert.True((await new TaiXiuJackpotAsker(host.Db.App).AskAsync(TaiXiuRoundStore.GameId, TaiXiuWire.Tai, "the tests", null, Ct)).Stands);
+        Assert.True((await new TaiXiuClassicJackpotAsker(host.Db.App).AskAsync(TaiXiuClassicGame.GameId, TaiXiuClassicWire.Tai, "the tests", null, Ct)).Stands);
 
         var clock = Stopwatch.StartNew();
         var playing = PlayOutAsync(host, round);
@@ -231,7 +234,7 @@ public sealed partial class SocketGatewayTests
         // The same session's 1007: the player's bet on Tài, less what balancing gave back, is the share's tB.
         await SendTextAsync(peek, TaiXiuText("\"1007\"", $$""" "sid":"{{round.Sid}}","aid":"1" """));
         var bets = JsonNode.Parse(await ReceiveTextAsync(peek))![1]!["bs"]!.AsArray();
-        var own = Assert.Single(bets, bet => bet!["eid"]!.GetValue<int>() == TaiXiuWire.Tai)!;
+        var own = Assert.Single(bets, bet => bet!["eid"]!.GetValue<int>() == TaiXiuClassicWire.Tai)!;
         Assert.Equal(20_000, own["b"]!.GetValue<long>() - own["rf"]!.GetValue<long>());
     }
 

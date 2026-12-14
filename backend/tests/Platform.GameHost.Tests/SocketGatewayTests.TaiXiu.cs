@@ -9,6 +9,9 @@ using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Ledger.Tests.TaiXiu;
 using Platform.Protocol.TaiXiu;
+using Platform.GameHost.Games.TaiXiu.Classic;
+using Platform.Protocol.TaiXiu.Classic;
+using Games.TaiXiu.Classic;
 
 namespace Platform.GameHost.Tests;
 
@@ -29,9 +32,9 @@ public sealed partial class SocketGatewayTests
         var player = await host.SignUpAsync("bettor001", "bettorshow1");
         await using var mini = await MiniGameAsync(host, player, json);
 
-        await mini.SendAsync(TaiXiuBet(round.Sid, TaiXiuWire.Tai, 30_000));
+        await mini.SendAsync(TaiXiuBet(round.Sid, TaiXiuClassicWire.Tai, 30_000));
         Assert.Equal("""[5,{"cmd":1000,"aid":1,"eid":1,"tB":30000,"tEB":30000,"tU":1}]""", (await mini.ReceiveAsync()).ToJsonString());
-        await mini.SendAsync(TaiXiuBet(round.Sid, TaiXiuWire.Tai, 20_000));
+        await mini.SendAsync(TaiXiuBet(round.Sid, TaiXiuClassicWire.Tai, 20_000));
         Assert.Equal("""[5,{"cmd":1000,"aid":1,"eid":1,"tB":50000,"tEB":50000,"tU":1}]""", (await mini.ReceiveAsync()).ToJsonString());
 
         Assert.Equal(Grant - 50_000, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct));
@@ -45,15 +48,15 @@ public sealed partial class SocketGatewayTests
         var round = await OpenTaiXiuRoundAsync(host);
         var player = await host.SignUpAsync("bettor002", "bettorshow2");
         await using var mini = await MiniGameAsync(host, player, json: false);
-        await mini.SendAsync(TaiXiuBet(round.Sid, TaiXiuWire.Xiu, 1_000));
+        await mini.SendAsync(TaiXiuBet(round.Sid, TaiXiuClassicWire.Xiu, 1_000));
         Assert.Equal(1000, (await mini.ReceiveAsync())[1]!["cmd"]!.GetValue<long>());
 
-        Assert.Equal("Mỗi phiên chỉ được đặt một cửa.", await RefusalAsync(mini, TaiXiuBet(round.Sid, TaiXiuWire.Tai, 1_000)));
-        Assert.Equal("Số dư không đủ.", await RefusalAsync(mini, TaiXiuBet(round.Sid, TaiXiuWire.Xiu, Grant)));
-        Assert.Equal("Mức cược tối thiểu là 1.000.", await RefusalAsync(mini, TaiXiuBet(round.Sid, TaiXiuWire.Xiu, 999)));
-        Assert.Equal("Đã hết thời gian đặt cược.", await RefusalAsync(mini, TaiXiuBet(round.Sid + 1, TaiXiuWire.Xiu, 1_000)));
+        Assert.Equal("Mỗi phiên chỉ được đặt một cửa.", await RefusalAsync(mini, TaiXiuBet(round.Sid, TaiXiuClassicWire.Tai, 1_000)));
+        Assert.Equal("Số dư không đủ.", await RefusalAsync(mini, TaiXiuBet(round.Sid, TaiXiuClassicWire.Xiu, Grant)));
+        Assert.Equal("Mức cược tối thiểu là 1.000.", await RefusalAsync(mini, TaiXiuBet(round.Sid, TaiXiuClassicWire.Xiu, 999)));
+        Assert.Equal("Đã hết thời gian đặt cược.", await RefusalAsync(mini, TaiXiuBet(round.Sid + 1, TaiXiuClassicWire.Xiu, 1_000)));
         Assert.Equal("Bet không hợp lệ!", await RefusalAsync(mini, TaiXiuBet(round.Sid, 3, 1_000)));
-        Assert.Equal("Bet không hợp lệ!", await RefusalAsync(mini, TaiXiuBet(round.Sid, TaiXiuWire.Xiu, 0)));
+        Assert.Equal("Bet không hợp lệ!", await RefusalAsync(mini, TaiXiuBet(round.Sid, TaiXiuClassicWire.Xiu, 0)));
 
         Assert.Equal(Grant - 1_000, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct));
         Assert.Equal(1, await host.Db.ScalarAsync<long>("SELECT count(*) FROM game.bet"));
@@ -68,13 +71,13 @@ public sealed partial class SocketGatewayTests
         await using var mini = await MiniGameAsync(host, player, json: false);
 
         // Ten at once (refused in memory: a session number nobody bets on — nothing slows them), then the eleventh.
-        for (var i = 0; i < TaiXiuCommands.Bets.Burst; i++)
+        for (var i = 0; i < TaiXiuClassicCommands.Bets.Burst; i++)
         {
-            await mini.SendAsync(TaiXiuBet(round.Sid + 1, TaiXiuWire.Tai, 1_000));
+            await mini.SendAsync(TaiXiuBet(round.Sid + 1, TaiXiuClassicWire.Tai, 1_000));
         }
 
-        await mini.SendAsync(TaiXiuBet(round.Sid + 1, TaiXiuWire.Tai, 1_000));
-        for (var i = 0; i < TaiXiuCommands.Bets.Burst; i++)
+        await mini.SendAsync(TaiXiuBet(round.Sid + 1, TaiXiuClassicWire.Tai, 1_000));
+        for (var i = 0; i < TaiXiuClassicCommands.Bets.Burst; i++)
         {
             Assert.Equal("Đã hết thời gian đặt cược.", Message(await mini.ReceiveAsync()));
         }
@@ -90,7 +93,7 @@ public sealed partial class SocketGatewayTests
         var player = await host.SignUpAsync("bettor004", "bettorshow4");
         await using var mini = await host.ConnectAsync("minigame", player.Tokens.WsToken, json: false);
 
-        await mini.SendAsync(TaiXiuBet(round.Sid, TaiXiuWire.Tai, 1_000));
+        await mini.SendAsync(TaiXiuBet(round.Sid, TaiXiuClassicWire.Tai, 1_000));
 
         Assert.Equal("Hệ thống đang bận, vui lòng thử lại.", Message(await mini.ReceiveAsync()));
         Assert.Equal(0, await host.Db.ScalarAsync<long>("SELECT count(*) FROM game.bet"));
@@ -118,7 +121,7 @@ public sealed partial class SocketGatewayTests
         Assert.Equal("""[{"aid":1,"B":{"tB":0,"tU":0},"S":{"tB":0,"tU":0}}]""", snapshot["gi"]!.ToJsonString());
         Assert.Equal("""[]""", snapshot["cH"]!.ToJsonString());
 
-        await mini.SendAsync(TaiXiuBet(round.Sid, TaiXiuWire.Tai, 30_000));
+        await mini.SendAsync(TaiXiuBet(round.Sid, TaiXiuClassicWire.Tai, 30_000));
         Assert.Equal(1000, (await mini.ReceiveAsync())[1]!["cmd"]!.GetValue<long>());
         // The narrator reads the totals once a second of the host's clock.
         host.Clock.Advance(TaiXiuNarrator.TotalsInterval);
@@ -151,7 +154,7 @@ public sealed partial class SocketGatewayTests
         Assert.Equal(0, narrator.Watching);
 
         // Totals that change, read: a zone still watching would have its 1008 queued before the answer to its next LogIn.
-        await otherMini.SendAsync(TaiXiuBet(round.Sid, TaiXiuWire.Xiu, 2_000));
+        await otherMini.SendAsync(TaiXiuBet(round.Sid, TaiXiuClassicWire.Xiu, 2_000));
         Assert.Equal(1000, (await otherMini.ReceiveAsync())[1]!["cmd"]!.GetValue<long>());
         host.Clock.Advance(TaiXiuNarrator.TotalsInterval);
         await Task.Delay(TaiXiuRoundView.PollInterval * 4, Ct);
@@ -178,8 +181,8 @@ public sealed partial class SocketGatewayTests
         await using var other = await MiniGameAsync(host, xiu, json: !json);
 
         Assert.Equal("""[5,{"cmd":1007,"ended":false}]""", (await RequestAsync(mini, SessionDetail(round.Sid))).ToJsonString());
-        Assert.Equal(1000, (await RequestAsync(mini, TaiXiuBet(round.Sid, TaiXiuWire.Tai, 30_000)))[1]!["cmd"]!.GetValue<long>());
-        Assert.Equal(1000, (await RequestAsync(other, TaiXiuBet(round.Sid, TaiXiuWire.Xiu, 20_000)))[1]!["cmd"]!.GetValue<long>());
+        Assert.Equal(1000, (await RequestAsync(mini, TaiXiuBet(round.Sid, TaiXiuClassicWire.Tai, 30_000)))[1]!["cmd"]!.GetValue<long>());
+        Assert.Equal(1000, (await RequestAsync(other, TaiXiuBet(round.Sid, TaiXiuClassicWire.Xiu, 20_000)))[1]!["cmd"]!.GetValue<long>());
         var played = await PlayOutAsync(host, round);
         var dice = played.Dice!.Value;
         var stored = (await new TaiXiuWorld(host.Db).Store.ReadPositionsAsync(round.Id, Ct)).Single(position => position.PlayerId == tai.PlayerId);
@@ -208,12 +211,12 @@ public sealed partial class SocketGatewayTests
         // Over the shared budget (5 at once), on a socket of the player who asked nothing yet (the budget is the player's,
         // N-7): the sixth is answered, empty.
         await using var eager = await MiniGameAsync(host, xiu, json);
-        for (var i = 0; i < TaiXiuCommands.Queries.Burst + 1; i++)
+        for (var i = 0; i < TaiXiuClassicCommands.Queries.Burst + 1; i++)
         {
             await eager.SendAsync(SessionDetail(round.Sid));
         }
 
-        for (var i = 0; i < TaiXiuCommands.Queries.Burst; i++)
+        for (var i = 0; i < TaiXiuClassicCommands.Queries.Burst; i++)
         {
             Assert.True((await eager.ReceiveAsync())[1]!["ended"]!.GetValue<bool>());
         }
@@ -308,7 +311,7 @@ public sealed partial class SocketGatewayTests
         Assert.Equal("""[5,{"cmd":1007,"ended":false}]""", (await RequestAsync(mini, SessionDetail(0))).ToJsonString());
         Assert.Equal(1, narrator.Watching);
 
-        await otherMini.SendAsync(TaiXiuBet(round.Sid, TaiXiuWire.Xiu, 2_000));
+        await otherMini.SendAsync(TaiXiuBet(round.Sid, TaiXiuClassicWire.Xiu, 2_000));
         Assert.Equal(1000, (await otherMini.ReceiveAsync())[1]!["cmd"]!.GetValue<long>());
         host.Clock.Advance(TaiXiuNarrator.TotalsInterval);
         Assert.Equal("""[5,{"cmd":1008,"gi":[{"aid":1,"B":{"tB":0,"tU":0},"S":{"tB":2000,"tU":1}}]}]""", (await mini.ReceiveAsync()).ToJsonString());
@@ -377,21 +380,21 @@ public sealed partial class SocketGatewayTests
         var xiu = await host.SignUpAsync("history12", "historyshow12");
         await using var bettor = await MiniGameAsync(host, tai, json: false);
         await using var other = await MiniGameAsync(host, xiu, json: false);
-        Assert.Equal(1000, (await RequestAsync(bettor, TaiXiuBet(round.Sid, TaiXiuWire.Tai, 30_000)))[1]!["cmd"]!.GetValue<long>());
-        Assert.Equal(1000, (await RequestAsync(other, TaiXiuBet(round.Sid, TaiXiuWire.Xiu, 20_000)))[1]!["cmd"]!.GetValue<long>());
+        Assert.Equal(1000, (await RequestAsync(bettor, TaiXiuBet(round.Sid, TaiXiuClassicWire.Tai, 30_000)))[1]!["cmd"]!.GetValue<long>());
+        Assert.Equal(1000, (await RequestAsync(other, TaiXiuBet(round.Sid, TaiXiuClassicWire.Xiu, 20_000)))[1]!["cmd"]!.GetValue<long>());
         await PlayOutAsync(host, round);
 
         // The player's whole budget on one socket, each request answered with the session.
         await using var first = await MiniGameAsync(host, tai, json: false);
         await using var second = await MiniGameAsync(host, tai, json: true);
-        for (var i = 0; i < TaiXiuCommands.Queries.Burst; i++)
+        for (var i = 0; i < TaiXiuClassicCommands.Queries.Burst; i++)
         {
             Assert.True((await RequestAsync(first, SessionDetail(round.Sid)))[1]!["ended"]!.GetValue<bool>());
         }
 
         // Its other socket, the bet history this time: under a budget per socket every one of as many again would carry
         // the player's round. Each is over the player's budget — answered, and empty.
-        for (var i = 0; i < TaiXiuCommands.Queries.Burst; i++)
+        for (var i = 0; i < TaiXiuClassicCommands.Queries.Burst; i++)
         {
             Assert.Equal("""[5,{"cmd":1009,"aid":1,"items":[]}]""", (await RequestAsync(second, BetHistory())).ToJsonString());
         }
@@ -416,7 +419,7 @@ public sealed partial class SocketGatewayTests
         var round = await OpenTaiXiuRoundAsync(host);
         var player = await host.SignUpAsync("peeker01", "peekershow1");
         await using var mini = await MiniGameAsync(host, player, json);
-        Assert.Equal(1000, (await RequestAsync(mini, TaiXiuBet(round.Sid, TaiXiuWire.Tai, 30_000)))[1]!["cmd"]!.GetValue<long>());
+        Assert.Equal(1000, (await RequestAsync(mini, TaiXiuBet(round.Sid, TaiXiuClassicWire.Tai, 30_000)))[1]!["cmd"]!.GetValue<long>());
 
         // Due in the database: the host's driver closes it at its next turn. The settlement comes RoundDriver.SettleDelay
         // after the close — by the host's clock, which stands until the test moves it, and by the database's.
@@ -547,7 +550,7 @@ public sealed partial class SocketGatewayTests
         await using var mini = await MiniGameAsync(host, player, json: false);
         await SubscribeAsync(mini);
 
-        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(TaiXiuRoundStore.GameId, open: false, "the tests", "closed for the tests", Ct));
+        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(TaiXiuClassicGame.GameId, open: false, "the tests", "closed for the tests", Ct));
         await PlayOutAsync(host, round);
 
         // The watching zone gets the maintenance notice once the settled round's result is out.

@@ -5,6 +5,7 @@ using System.Text.Unicode;
 using MessagePack;
 using Platform.Protocol;
 using Platform.Protocol.TaiXiu;
+using Platform.Protocol.TaiXiu.Classic;
 
 namespace Platform.LoadGen;
 
@@ -59,7 +60,7 @@ internal readonly record struct ServerFrame(
             return false;
         }
 
-        var message = cmd == TaiXiuWire.Error && payload["mgs"] is JsonValue text && text.TryGetValue<string>(out var said) ? said : null;
+        var message = cmd == TaiXiuClassicWire.Error && payload["mgs"] is JsonValue text && text.TryGetValue<string>(out var said) ? said : null;
         var gold = payload["As"] is JsonObject balances ? Integer(balances["gold"]) : null;
         frame = new ServerFrame(cmd, Integer(payload["sid"]), Integer(payload["gS"]), Integer(payload["rmT"]), Integer(payload["tFB"]), message, gold);
         return true;
@@ -153,7 +154,7 @@ internal readonly record struct ServerFrame(
                 return false;
             }
 
-            var said = command == TaiXiuWire.Error && hasSaid ? Encoding.UTF8.GetString(bytes.Slice(saidAt, saidLength)) : null;
+            var said = command == TaiXiuClassicWire.Error && hasSaid ? Encoding.UTF8.GetString(bytes.Slice(saidAt, saidLength)) : null;
             frame = new ServerFrame(command, sid, phase, remaining, betting, said, gold);
             return true;
         }
@@ -410,7 +411,7 @@ internal readonly record struct ServerFrame(
                 return false;
             }
 
-            if (command == TaiXiuWire.Error && hasSaid)
+            if (command == TaiXiuClassicWire.Error && hasSaid)
             {
                 said = keepsSaid.GetString();
             }

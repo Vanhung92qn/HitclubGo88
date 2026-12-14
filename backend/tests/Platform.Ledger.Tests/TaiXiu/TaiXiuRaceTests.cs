@@ -6,6 +6,7 @@ using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Infrastructure.Ledger;
 using Platform.Ledger.Tests.Correctness;
 using Platform.Ledger.Tests.Infrastructure;
+using Games.TaiXiu.Classic;
 
 namespace Platform.Ledger.Tests.TaiXiu;
 
@@ -127,7 +128,7 @@ public sealed class TaiXiuRaceTests(PostgresFixture fixture)
         // The two statements wait for the row as long as it takes: not the runtime role's five seconds for a lock.
         await using var patient = NpgsqlDataSource.Create(
             new NpgsqlConnectionStringBuilder(db.AppConnectionString) { Options = "-c lock_timeout=0" }.ConnectionString);
-        var store = new TaiXiuRoundStore(patient, TestDatabase.LedgerOver(patient), TimeProvider.System);
+        var store = new TaiXiuRoundStore(patient, TestDatabase.LedgerOver(patient), TimeProvider.System, TaiXiuClassicGame.GameId);
 
         // The batch in flight: the round's row held FOR SHARE, as a batch holds it.
         await using var batch = await db.Admin.OpenConnectionAsync(Ct);
@@ -407,7 +408,7 @@ public sealed class TaiXiuRaceTests(PostgresFixture fixture)
         await using var command = db.App.CreateCommand(statement);
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = lease.HolderId });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = lease.Epoch });
-        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = TaiXiuRoundStore.GameId });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = TaiXiuClassicGame.GameId });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = round.Id });
         // No delay asked: nothing but the positions is left to refuse it.
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = 0L });

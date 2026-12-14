@@ -1,3 +1,4 @@
+using Games.TaiXiu.Classic;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Platform.Core.Identity;
 using Platform.Core.Time;
@@ -90,7 +91,7 @@ internal static partial class SimmsJsonRest
         return gid switch
         {
             TaiXiuHistory => new TopReply(Ok, OkCode, "", [.. (await services.GetRequiredService<JackpotStore>()
-                .ReadTopWinnersAsync(TaiXiuRoundStore.GameId, from, until, RankingMostRows, ct))
+                .ReadTopWinnersAsync(TaiXiuClassicGame.GameId, from, until, RankingMostRows, ct))
                 .Select(winner => TopRowOf(winner.PlayerId, winner.DisplayName, winner.Won))]),
             _ => new TopReply(Ok, OkCode, "", []),
         };

@@ -3,6 +3,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Platform.Core.Identity;
 using Platform.GameHost.Games.House;
 using Platform.GameHost.Realtime;
+using Platform.Protocol.TaiXiu.Classic;
+using Games.TaiXiu.Classic;
 
 namespace Platform.GameHost.Tests;
 
@@ -59,13 +61,13 @@ public sealed partial class SocketProtocolTests
     {
         await using var host = new FakeHost();
         var restrictions = host.Services.GetRequiredService<PlayerRestrictions>();
-        host.Restrictions.Mute(42, Platform.Infrastructure.Games.TaiXiu.TaiXiuRoundStore.GameId);
+        host.Restrictions.Mute(42, TaiXiuClassicGame.GameId);
         await restrictions.ReadAsync(Ct);
 
         using var minigame = await host.ConnectAsync("/ws/minigame");
         await SendAsync(minigame, LogIn("MiniGame", "sg_fake"), json);
         Assert.Equal("""[1,true]""", (await ReceiveAsync(minigame, json)).ToJsonString());
-        await SendAsync(minigame, Frame(6, "MiniGame", "taixiuPlugin", new JsonObject { ["cmd"] = Platform.Protocol.TaiXiu.TaiXiuWire.Chat, ["mgs"] = "xin chào" }), json);
+        await SendAsync(minigame, Frame(6, "MiniGame", "taixiuPlugin", new JsonObject { ["cmd"] = Platform.Protocol.TaiXiu.Classic.TaiXiuClassicWire.Chat, ["mgs"] = "xin chào" }), json);
         Assert.Equal($$"""[5,{"cmd":1,"mgs":"{{IdentityMessages.ChatBanned}}"}]""", (await ReceiveAsync(minigame, json)).ToJsonString(Unescaped));
     }
 
@@ -84,7 +86,7 @@ public sealed partial class SocketProtocolTests
 
         var chats = commands.Where(c => Chats(c.Budget)).ToArray();
         // It saw the host's chats: Tài Xỉu's, Aviator's brag, a Dual game's.
-        Assert.Contains(chats, c => (c.Plugin, c.Command) == ("taixiuPlugin", Platform.Protocol.TaiXiu.TaiXiuWire.Chat));
+        Assert.Contains(chats, c => (c.Plugin, c.Command) == ("taixiuPlugin", Platform.Protocol.TaiXiu.Classic.TaiXiuClassicWire.Chat));
         Assert.Contains(chats, c => c.Command == Platform.Protocol.Aviator.SunPhung.AviatorSunPhungWire.Brag);
         Assert.Contains(chats, c => c.Zone == "ShakeDisk");
         Assert.All(chats, c => Assert.True(c.Chat is not null, $"{c.Zone}/{c.Plugin}/{c.Command} spends {c.Budget!.Name} and declares no chat gate"));

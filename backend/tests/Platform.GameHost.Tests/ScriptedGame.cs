@@ -1,6 +1,7 @@
 using Games.TaiXiu;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.TaiXiu;
+using Games.TaiXiu.Classic;
 
 namespace Platform.GameHost.Tests;
 
@@ -38,7 +39,7 @@ internal sealed class ScriptedGame(TimeProvider clock) : ITaiXiuRoundStore, IGam
     public TimeSpan DatabaseAhead { get; set; }
 
     /// <summary>The game's switch, as its row has it; null for a game without a row. Open, until the test closes it.</summary>
-    public GameSwitchRow? Switch { get; set; } = new(TaiXiuRoundStore.GameId, true, DateTimeOffset.UnixEpoch, "the test", null);
+    public GameSwitchRow? Switch { get; set; } = new(TaiXiuClassicGame.GameId, true, DateTimeOffset.UnixEpoch, "the test", null);
 
     /// <summary>A call this says yes to gets no answer and changes nothing: the database is away (a timeout, at once).</summary>
     public Func<StoreCall, bool> Unanswered { get; set; } = _ => false;
@@ -304,7 +305,7 @@ internal sealed class ScriptedGame(TimeProvider clock) : ITaiXiuRoundStore, IGam
             cancellationToken);
 
     public Task<GameSwitchRow?> ReadAsync(short gameId, CancellationToken cancellationToken) =>
-        Answer(StoreCall.ReadSwitch, () => gameId == TaiXiuRoundStore.GameId ? Switch : null, _ => false, cancellationToken);
+        Answer(StoreCall.ReadSwitch, () => gameId == TaiXiuClassicGame.GameId ? Switch : null, _ => false, cancellationToken);
 
     public Task<IReadOnlyList<RoundRecord>> ReadHistoryAsync(int count, CancellationToken cancellationToken) => throw new NotSupportedException();
 

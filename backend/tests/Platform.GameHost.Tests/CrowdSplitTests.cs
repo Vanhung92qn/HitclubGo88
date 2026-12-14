@@ -1,6 +1,7 @@
 using Games.TaiXiu;
 using Platform.GameHost.Games.Bots;
 using Platform.Infrastructure.Games.Crowd;
+using Platform.Infrastructure.Games.TaiXiu.Classic;
 
 namespace Platform.GameHost.Tests;
 
@@ -178,7 +179,7 @@ public sealed class CrowdSplitTests
             }
 
             Assert.True(draw.Shares.Amounts.Sum() <= headroom);
-            Assert.InRange(draw.Shares.Amounts.Count, 1, TaiXiuCrowdStore.MaxShares);
+            Assert.InRange(draw.Shares.Amounts.Count, 1, TaiXiuClassicCrowdStore.MaxShares);
         }
 
         Assert.Null(new CrowdCast([1, 2], []).Draw(50_000, 2, 0, headroom: 999, 10_000_000, 1_000, random)); // not even one chip fits
@@ -196,7 +197,7 @@ public sealed class CrowdSplitTests
 
         Assert.True(leaning.Shares.Amounts.Sum() > plain.Shares.Amounts.Sum() + 200_000_000);
         Assert.True(leaning.Shares.IdentityIds.Distinct().Count() > plain.Shares.IdentityIds.Distinct().Count());
-        Assert.Equal(TaiXiuCrowdStore.MaxShares, huge.Shares.Amounts.Count);
+        Assert.Equal(TaiXiuClassicCrowdStore.MaxShares, huge.Shares.Amounts.Count);
     }
 
     [Fact]

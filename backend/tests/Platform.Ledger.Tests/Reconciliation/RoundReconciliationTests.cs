@@ -14,6 +14,7 @@ using Platform.Ledger.Tests.Outbox;
 using Platform.Ledger.Tests.Tables;
 using Platform.Ledger.Tests.TaiXiu;
 using static Platform.Ledger.Tests.Outbox.OutboxTestSupport;
+using Games.TaiXiu.Classic;
 
 namespace Platform.Ledger.Tests.Reconciliation;
 
@@ -466,7 +467,7 @@ public sealed class RoundReconciliationTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         var played = await PlayAsync(db);
         await CorruptAsync(db, EndedAnHourAgo(played.Refunded!.Id));
-        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(TaiXiuRoundStore.GameId, open: false, "the operator", "maintenance", Ct));
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(TaiXiuClassicGame.GameId, open: false, "the operator", "maintenance", Ct));
         // Closed long ago, too: it is not the grace of a switch just changed that keeps the idle check quiet.
         await CorruptAsync(db, SwitchChangedADayAgo);
         var (reconciler, log) = CreateReconciler(db);
@@ -476,7 +477,7 @@ public sealed class RoundReconciliationTests(PostgresFixture fixture)
 
         Assert.True(report.IsClean, string.Join("; ", report.Violations.Select(v => $"{v.Check} {v.Subject}: {v.Detail}")));
         var notice = Assert.Single(report.Notices);
-        Assert.Equal((long?)TaiXiuRoundStore.GameId, notice.Subject);
+        Assert.Equal((long?)TaiXiuClassicGame.GameId, notice.Subject);
         Assert.StartsWith("game 100 has been closed by its switch for 1 day", notice.Detail, StringComparison.Ordinal);
         Assert.Contains("by the operator, at ", notice.Detail, StringComparison.Ordinal);
         Assert.EndsWith("(maintenance); it opens no round until it is opened again (game-switch 100 open)", notice.Detail, StringComparison.Ordinal);
@@ -499,7 +500,7 @@ public sealed class RoundReconciliationTests(PostgresFixture fixture)
     public async Task A_game_that_has_never_had_a_round_is_not_told_as_a_pause_somebody_forgot()
     {
         await using var db = await fixture.CreateDatabaseAsync();
-        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(TaiXiuRoundStore.GameId, open: false, "the operator", "not launched yet", Ct));
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(TaiXiuClassicGame.GameId, open: false, "the operator", "not launched yet", Ct));
         await CorruptAsync(db, SwitchChangedADayAgo);
         await CorruptAsync(
             db,
@@ -738,8 +739,8 @@ public sealed class RoundReconciliationTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         var played = await PlayAsync(db);
         await CorruptAsync(db, EndedAnHourAgo(played.Refunded!.Id));
-        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(TaiXiuRoundStore.GameId, open: false, "the operator", "maintenance", Ct));
-        await CorruptAsync(db, $"UPDATE game.game_switch SET changed_at = now() - interval '30 minutes' WHERE game_id = {TaiXiuRoundStore.GameId}");
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(TaiXiuClassicGame.GameId, open: false, "the operator", "maintenance", Ct));
+        await CorruptAsync(db, $"UPDATE game.game_switch SET changed_at = now() - interval '30 minutes' WHERE game_id = {TaiXiuClassicGame.GameId}");
         var (reconciler, log) = CreateReconciler(db);
 
         var report = await reconciler.RunAsync(Ct);
@@ -759,13 +760,13 @@ public sealed class RoundReconciliationTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         await PlayAsync(db);
-        await CorruptAsync(db, $"DELETE FROM game.game_switch WHERE game_id = {TaiXiuRoundStore.GameId}");
+        await CorruptAsync(db, $"DELETE FROM game.game_switch WHERE game_id = {TaiXiuClassicGame.GameId}");
         var (reconciler, log) = CreateReconciler(db);
 
         var report = await reconciler.RunAsync(Ct);
 
         var violation = Assert.Single(report.Violations);
-        Assert.Equal((ReconciliationCheck.GameHasItsSwitch, (long?)TaiXiuRoundStore.GameId), (violation.Check, violation.Subject));
+        Assert.Equal((ReconciliationCheck.GameHasItsSwitch, (long?)TaiXiuClassicGame.GameId), (violation.Check, violation.Subject));
         Assert.Equal(
             "game 100 has a lease (game.lease) and no switch (game.game_switch): it opens no round, and game-switch cannot give it one — "
             + "a game gets its switch from the migration that brings it",
@@ -786,8 +787,8 @@ public sealed class RoundReconciliationTests(PostgresFixture fixture)
         var played = await PlayAsync(db);
         await CorruptAsync(db, EndedAnHourAgo(played.Refunded!.Id));
         var switches = new GameSwitchStore(db.App);
-        Assert.NotNull(await switches.SetAsync(TaiXiuRoundStore.GameId, open: false, "the operator", "maintenance", Ct));
-        Assert.NotNull(await switches.SetAsync(TaiXiuRoundStore.GameId, open: true, "the operator", null, Ct));
+        Assert.NotNull(await switches.SetAsync(TaiXiuClassicGame.GameId, open: false, "the operator", "maintenance", Ct));
+        Assert.NotNull(await switches.SetAsync(TaiXiuClassicGame.GameId, open: true, "the operator", null, Ct));
         var (reconciler, log) = CreateReconciler(db);
 
         var justOpened = await reconciler.RunAsync(Ct);
@@ -809,7 +810,7 @@ public sealed class RoundReconciliationTests(PostgresFixture fixture)
         var played = await PlayAsync(db);
         var stuck = await played.World.OpenAsync(played.Lease, Ct);
         await played.World.MakeDueAsync(stuck.Id, Ct);
-        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(TaiXiuRoundStore.GameId, open: false, "the operator", null, Ct));
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(TaiXiuClassicGame.GameId, open: false, "the operator", null, Ct));
         var (reconciler, log) = CreateReconciler(db);
 
         var report = await reconciler.RunAsync(Ct);
@@ -824,7 +825,7 @@ public sealed class RoundReconciliationTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         var played = await PlayAsync(db);
         await CorruptAsync(db, EndedAnHourAgo(played.Refunded!.Id));
-        await CorruptAsync(db, $"UPDATE game.lease SET expires_at = now() - interval '1 second' WHERE game_id = {TaiXiuRoundStore.GameId}");
+        await CorruptAsync(db, $"UPDATE game.lease SET expires_at = now() - interval '1 second' WHERE game_id = {TaiXiuClassicGame.GameId}");
         var (reconciler, _) = CreateReconciler(db);
 
         var report = await reconciler.RunAsync(Ct);
@@ -848,7 +849,7 @@ public sealed class RoundReconciliationTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         var played = await PlayAsync(db);
         await CorruptAsync(db, EndedAnHourAgo(played.Refunded!.Id));
-        await CorruptAsync(db, $"UPDATE game.lease SET acquired_at = now() + interval '1 hour' WHERE game_id = {TaiXiuRoundStore.GameId}");
+        await CorruptAsync(db, $"UPDATE game.lease SET acquired_at = now() + interval '1 hour' WHERE game_id = {TaiXiuClassicGame.GameId}");
         var (reconciler, _) = CreateReconciler(db);
 
         var report = await reconciler.RunAsync(Ct);
@@ -923,7 +924,7 @@ public sealed class RoundReconciliationTests(PostgresFixture fixture)
     /// switch that just changed a grace, as it gives a lease just taken.
     /// </summary>
     private static string SwitchChangedADayAgo =>
-        $"UPDATE game.game_switch SET changed_at = now() - interval '1 day' WHERE game_id = {TaiXiuRoundStore.GameId}";
+        $"UPDATE game.game_switch SET changed_at = now() - interval '1 day' WHERE game_id = {TaiXiuClassicGame.GameId}";
 
     /// <summary>Moves the end of a settled or refunded round back in time, whichever of the two stamps it has.</summary>
     private static string Ended(long roundId, TimeSpan ago) => string.Create(

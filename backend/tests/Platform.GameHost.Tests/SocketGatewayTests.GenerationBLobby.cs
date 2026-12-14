@@ -5,6 +5,9 @@ using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Infrastructure.Games.TrenDuoi;
 using Platform.Ledger.Tests.TaiXiu;
 using Platform.Protocol.TaiXiu;
+using Platform.Infrastructure.Games.TaiXiu.Classic;
+using Platform.Protocol.TaiXiu.Classic;
+using Games.TaiXiu.Classic;
 
 namespace Platform.GameHost.Tests;
 
@@ -34,7 +37,7 @@ public sealed partial class SocketGatewayTests
         Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(TrenDuoiOptions.GameId, open: true, "the tests", "open for the tests", Ct));
         // Tài Xỉu's game is open and has its pool: only its jackpot switch, off, keeps its row out.
         await OpenTaiXiuRoundAsync(host);
-        Assert.Equal(1, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.jackpot_pool WHERE game_id = {TaiXiuRoundStore.GameId}"));
+        Assert.Equal(1, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.jackpot_pool WHERE game_id = {TaiXiuClassicGame.GameId}"));
         var player = await host.SignUpAsync("genblobby01", "genblobbyshow1");
         using var mini = await GenerationBMiniAsync(host, player);
 
@@ -70,7 +73,7 @@ public sealed partial class SocketGatewayTests
         Assert.Equal("""[5,{"cmd":1000,"aid":1,"eid":1,"tB":30000,"tEB":30000,"tU":1}]""", await ReceiveTextAsync(mini));
         await SendTextAsync(other, TaiXiuText(1000, $$""" "b":20000,"sid":{{round.Sid}},"aid":1,"eid":2,"sqe":false,"a":false """));
         Assert.Equal("""[5,{"cmd":1000,"aid":1,"eid":2,"tB":20000,"tEB":20000,"tU":1}]""", await ReceiveTextAsync(other));
-        Assert.True((await new TaiXiuJackpotAsker(host.Db.App).AskAsync(TaiXiuRoundStore.GameId, TaiXiuWire.Tai, "the tests", null, Ct)).Stands);
+        Assert.True((await new TaiXiuClassicJackpotAsker(host.Db.App).AskAsync(TaiXiuClassicGame.GameId, TaiXiuClassicWire.Tai, "the tests", null, Ct)).Stands);
 
         var world = new TaiXiuWorld(host.Db);
         var playing = PlayOutAsync(host, round);

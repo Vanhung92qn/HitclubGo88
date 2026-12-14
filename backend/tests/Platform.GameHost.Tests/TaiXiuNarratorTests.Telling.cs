@@ -5,6 +5,7 @@ using Platform.GameHost.Games.TaiXiu;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Protocol.TaiXiu;
 using static Platform.GameHost.Realtime.SocketConnection;
+using Platform.Protocol.TaiXiu.Classic;
 
 namespace Platform.GameHost.Tests;
 
@@ -138,7 +139,7 @@ public sealed partial class TaiXiuNarratorTests
         var watcher = harness.Narrator.Watch(9, zone);
         Assert.NotNull(await harness.Narrator.SnapshotAsync(watcher, WebSocketMessageType.Binary, asked: true, Ct));
 
-        Outgoing[] fifteenLines = [.. Enumerable.Range(1, 15).SelectMany(line => Encode(WebSocketMessageType.Binary, TaiXiuFrames.Chat("writer", $"line {line}")))];
+        Outgoing[] fifteenLines = [.. Enumerable.Range(1, 15).SelectMany(line => Encode(WebSocketMessageType.Binary, TaiXiuClassicFrames.Chat("writer", $"line {line}")))];
         for (var narration = 1; narration <= 18; narration++)
         {
             watcher.Offer(1_000 + narration, fifteenLines);

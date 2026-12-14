@@ -8,6 +8,8 @@ using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.TaiXiu;
 using static Platform.GameHost.Tests.RoundDriverHarness;
+using Platform.GameHost.Games.TaiXiu.Classic;
+using Games.TaiXiu.Classic;
 
 namespace Platform.GameHost.Tests;
 
@@ -144,7 +146,7 @@ public sealed class TaiXiuLoopSupervisionTests(PostgresFixture fixture)
         await using var view = new TaiXiuRoundView(rounds, database, TimeProvider.System, NullLogger<TaiXiuRoundView>.Instance);
         var log = new LineThatThrows<TaiXiuNarrator>("Tài Xỉu's narrator failed") { Armed = true };
         await using var narrator = new TaiXiuNarrator(
-            TaiXiuRoundStore.GameId, view, rounds, new OpenGameSwitches(), new ScriptedChat(), TaiXiuSunwinWire.Instance, database, RetryJitter.None, new WakePump(TimeProvider.System), TimeProvider.System,
+            TaiXiuClassicGame.GameId, view, rounds, new OpenGameSwitches(), new ScriptedChat(), TaiXiuClassicSunwinWire.Instance, database, RetryJitter.None, new WakePump(TimeProvider.System), TimeProvider.System,
             TaiXiuMetrics.Unread, log);
 
         await view.StartAsync(Ct);

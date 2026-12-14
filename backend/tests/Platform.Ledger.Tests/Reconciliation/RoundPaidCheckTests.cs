@@ -7,6 +7,7 @@ using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Infrastructure.Reconciliation;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.TaiXiu;
+using Games.TaiXiu.Classic;
 
 namespace Platform.Ledger.Tests.Reconciliation;
 
@@ -214,7 +215,7 @@ public sealed class RoundPaidCheckTests(PostgresFixture fixture)
 
         INSERT INTO game.round (id, game_id, sid, status, bet_ms, pay_ms, rake_bp, min_stake, opens_at, closes_at, closed_at, settled_at,
                                 die1, die2, die3, matched) OVERRIDING SYSTEM VALUE
-        SELECT r, {TaiXiuRoundStore.GameId}, r, 3, 15000, 10000, 200, 1000, o, o + interval '15 seconds', o + interval '15 seconds',
+        SELECT r, {TaiXiuClassicGame.GameId}, r, 3, 15000, 10000, 200, 1000, o, o + interval '15 seconds', o + interval '15 seconds',
                o + interval '25 seconds', 2, 5, 6, 5000
           FROM generate_series(1, {Rounds}) AS r, LATERAL (SELECT now() - ({Rounds} + 1 - r) * interval '75 seconds' AS o) AS x;
 

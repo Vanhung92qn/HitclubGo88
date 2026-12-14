@@ -1,4 +1,5 @@
 using Platform.GameHost.Games.TaiXiu;
+using Platform.GameHost.Games.TaiXiu.Classic;
 
 namespace Platform.GameHost.Tests;
 
@@ -70,7 +71,7 @@ public sealed class LiveChatPolicyTests
 
     private static readonly int RunMs = (int)TimeSpan.FromMinutes(10).TotalMilliseconds;
     private static readonly int ReadMs = (int)ChatRoom.ReadEvery.TotalMilliseconds;
-    private static readonly int BudgetMs = (int)TaiXiuCommands.Chat.Interval.TotalMilliseconds;
+    private static readonly int BudgetMs = (int)TaiXiuClassicCommands.Chat.Interval.TotalMilliseconds;
 
     /// <summary>
     /// <paramref name="told"/> of the <paramref name="written"/> lines the other players wrote were told live; the rest
@@ -161,9 +162,9 @@ public sealed class LiveChatPolicyTests
 
                 break;
             case Flood.BothTokens:
-                for (var volley = 0; volley < RunMs; volley += TaiXiuCommands.Chat.Burst * BudgetMs)
+                for (var volley = 0; volley < RunMs; volley += TaiXiuClassicCommands.Chat.Burst * BudgetMs)
                 {
-                    for (var line = 0; line < TaiXiuCommands.Chat.Burst * accounts; line++)
+                    for (var line = 0; line < TaiXiuClassicCommands.Chat.Burst * accounts; line++)
                     {
                         events.Add((volley, FirstAccount + (line % accounts)));
                     }
@@ -238,7 +239,7 @@ public sealed class LiveChatPolicyTests
     /// </summary>
     private static IEnumerable<(int At, long Writer)> Saved(int accounts)
     {
-        var full = TaiXiuCommands.Chat.Burst * BudgetMs;
+        var full = TaiXiuClassicCommands.Chat.Burst * BudgetMs;
         var credit = Enumerable.Repeat(full, accounts).ToArray();
         for (var at = 0; at < RunMs; at++)
         {
@@ -278,10 +279,10 @@ public sealed class LiveChatPolicyTests
             Math.Max(one.WorstDelayMs, other.WorstDelayMs));
     }
 
-    /// <summary>A writer's chat budget (TaiXiuCommands.Chat) in whole milliseconds: a line costs one refill.</summary>
+    /// <summary>A writer's chat budget (TaiXiuClassicCommands.Chat) in whole milliseconds: a line costs one refill.</summary>
     private sealed class Budget
     {
-        private static readonly long Full = (long)TaiXiuCommands.Chat.Burst * BudgetMs;
+        private static readonly long Full = (long)TaiXiuClassicCommands.Chat.Burst * BudgetMs;
 
         private long _credit = Full;
         private long _at;

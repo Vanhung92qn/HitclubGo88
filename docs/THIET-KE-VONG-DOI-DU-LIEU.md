@@ -385,7 +385,7 @@ có 30 ngày.
   (`Cc30SlotHistoryStore.cs:41`), Chắn, Cờ Úp, Trên Dưới, Lô Đề Siêu Tốc.
 - **Chữ người chơi thấy — chủ chốt 26/11 (bước 11.3): "30 ngày người chơi coi như mất, không cần hiện".** Không vá client, không thêm
   chữ nào, server không thêm ô mới vào khung 1007. Vì vậy Tài Xỉu 1007 hỏi một phiên đã nén vẫn hiện **"Phiên chưa kết thúc"** — chữ của
-  client khi server trả "không có phiên" (`backend/src/Platform.Protocol/TaiXiu/TaiXiuFrames.cs:148`, `GH/Games/TaiXiu/TaiXiuQueries.cs:14`).
+  client khi server trả "không có phiên" (`backend/src/Platform.Protocol/TaiXiu/Classic/TaiXiuClassicFrames.cs:148`, `GH/Games/TaiXiu/TaiXiuQueries.cs:14`).
 - **Lô Đề thường /history và bảng thắng**: client tự chọn từ–đến, tối đa 400 ngày (`LoDeHistoryStore.cs:50, 421`; `LoDeClassicRest.cs:315`).
   Ngày quá 30 sẽ rỗng. Bảng giải `lode_sheet` thì giữ mãi.
 - **Top dựng từ dòng thô — co về 30 ngày** (người chơi thấy khác; khớp lựa chọn 30 ngày của chủ, lead xác nhận 26/11: không giữ):

@@ -7,17 +7,18 @@ using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
 using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.TaiXiu;
+using Games.TaiXiu.Classic;
 
-namespace Platform.GameHost.Games.TaiXiu;
+namespace Platform.GameHost.Games.TaiXiu.Classic;
 
 /// <summary>
 /// Drives the Tài Xỉu bots (P7a). It runs on every host but places bets only while THIS host holds the round lease (so one
 /// population bets, not one per colour), and only when <see cref="TaiXiuBotOptions.Enabled"/>. Each open round it draws a
-/// plan (<see cref="TaiXiuBotPlan"/>) and places the bets across the betting window through the real <see cref="BetWriter"/>,
+/// plan (<see cref="TaiXiuClassicBotPlan"/>) and places the bets across the betting window through the real <see cref="BetWriter"/>,
 /// as the bot players — funded kind = 2 accounts with live logins — so the money goes through the ledger exactly as a
 /// person's would. It has no edge: the plan never sees the dice or anyone's money.
 /// </summary>
-internal sealed partial class TaiXiuBotDirector(
+internal sealed partial class TaiXiuClassicBotDirector(
     NpgsqlDataSource dataSource,
     TaiXiuRoundView view,
     RoundDriver driver,
@@ -30,7 +31,7 @@ internal sealed partial class TaiXiuBotDirector(
     BusinessCalendar calendar,
     IConfiguration configuration,
     TimeProvider time,
-    ILogger<TaiXiuBotDirector> logger) : BackgroundService
+    ILogger<TaiXiuClassicBotDirector> logger) : BackgroundService
 {
     /// <summary>The game id Tài Xỉu drives (game.game_switch): used to pick the bots roaming in Tài Xỉu now.</summary>
     private const long TaiXiuGameId = 100;
@@ -43,7 +44,7 @@ internal sealed partial class TaiXiuBotDirector(
 
     /// <summary>
     /// How often a bettor, as it bets, also calls the side it took (the room budget gates the real rate) — and a big name of
-    /// the crowd its big entry's side, when the crowd chats in the face bots' place (TaiXiuCrowdChatter).
+    /// the crowd its big entry's side, when the crowd chats in the face bots' place (TaiXiuClassicCrowdChatter).
     /// </summary>
     internal const int CallChatChance = 30;
 
@@ -197,7 +198,7 @@ internal sealed partial class TaiXiuBotDirector(
     private async Task RunRoundAsync(RoundRecord round, IReadOnlyList<Bot> roster, TaiXiuLease lease, CancellationToken stop)
     {
         // The room's one set of knobs (game.crowd_settings), read every round as the crowd reads it: off, no bot bets.
-        var read = await settingsStore.ReadAsync(TaiXiuRoundStore.GameId, stop).ConfigureAwait(false);
+        var read = await settingsStore.ReadAsync(TaiXiuClassicGame.GameId, stop).ConfigureAwait(false);
         _settings = read;
         if (read is not { Enabled: true } settings)
         {
@@ -205,7 +206,7 @@ internal sealed partial class TaiXiuBotDirector(
         }
 
         var hour = TimeZoneInfo.ConvertTime(round.OpensAt, calendar.TimeZone).Hour;
-        var drawn = TaiXiuBotPlan.ForRound(round.Parameters, roster.Count, hour, settings, _rng);
+        var drawn = TaiXiuClassicBotPlan.ForRound(round.Parameters, roster.Count, hour, settings, _rng);
         var plan = drawn.Placements;
         if (plan.Count == 0)
         {
@@ -328,7 +329,7 @@ internal sealed partial class TaiXiuBotDirector(
 
     /// <summary>
     /// When idle banter is due again after a line at <paramref name="now"/>: every few seconds, never in step. The crowd's names
-    /// keep this cadence when they chat in the face bots' place (TaiXiuCrowdChatter).
+    /// keep this cadence when they chat in the face bots' place (TaiXiuClassicCrowdChatter).
     /// </summary>
     internal static DateTimeOffset NextIdleChat(DateTimeOffset now) => now + IdleChatEvery + TimeSpan.FromMilliseconds(Random.Shared.Next(3_000));
 

@@ -1,6 +1,7 @@
 using Games.TaiXiu;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Ledger.Tests.Correctness;
+using Platform.Infrastructure.Games.TaiXiu.Classic;
 
 namespace Platform.Ledger.Tests.TaiXiu;
 
@@ -20,13 +21,13 @@ public sealed partial class TaiXiuJackpotTests
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var table = await TableAsync(db);
-        var history = new TaiXiuJackpotHistoryStore(db.App);
+        var history = new TaiXiuClassicJackpotHistoryStore(db.App);
         var round = await table.OpenAsync();
         var a = await table.World.PlayerAsync(1_000_000, Ct);
         var b = await table.World.PlayerAsync(1_000_000, Ct);
         var r = await table.World.PlayerAsync(1_000_000, Ct);
         var bot = await table.BotAsync(1_000_000);
-        Assert.True((await new TaiXiuJackpotAsker(db.App).AskAsync(GameId, (int)Side.Tai, "the tests", null, Ct)).Stands);
+        Assert.True((await new TaiXiuClassicJackpotAsker(db.App).AskAsync(GameId, (int)Side.Tai, "the tests", null, Ct)).Stands);
         await table.BetAsync(round.Id, a, Side.Tai, 30_000);
         await table.BetAsync(round.Id, bot, Side.Tai, 10_000);
         await table.CrowdAsync(round.Id, Side.Tai, (801, 40_000), (802, 20_000));
@@ -93,7 +94,7 @@ public sealed partial class TaiXiuJackpotTests
         var second = await table.OpenAsync();
         var player = await table.World.PlayerAsync(1_000_000, Ct);
         var bot = await table.BotAsync(1_000_000);
-        Assert.True((await new TaiXiuJackpotAsker(db.App).AskAsync(GameId, (int)Side.Xiu, "the tests", null, Ct)).Stands);
+        Assert.True((await new TaiXiuClassicJackpotAsker(db.App).AskAsync(GameId, (int)Side.Xiu, "the tests", null, Ct)).Stands);
         await table.BetAsync(second.Id, player, Side.Xiu, 10_000);
         await table.BetAsync(second.Id, bot, Side.Tai, 10_000);
         await table.World.MakeDueAsync(second.Id, Ct);
@@ -102,7 +103,7 @@ public sealed partial class TaiXiuJackpotTests
 
         // An ask on Tài where nobody bet: cancelled at the close.
         var third = await table.OpenAsync();
-        Assert.True((await new TaiXiuJackpotAsker(db.App).AskAsync(GameId, (int)Side.Tai, "the tests", null, Ct)).Stands);
+        Assert.True((await new TaiXiuClassicJackpotAsker(db.App).AskAsync(GameId, (int)Side.Tai, "the tests", null, Ct)).Stands);
         await table.BetAsync(third.Id, player, Side.Xiu, 10_000);
         await table.World.MakeDueAsync(third.Id, Ct);
         Assert.True(await table.Store.CloseAsync(table.Lease, third.Id, Thirteen, Ct));
@@ -133,7 +134,7 @@ public sealed partial class TaiXiuJackpotTests
         var round = await table.OpenAsync();
         var player = await table.World.PlayerAsync(1_000_000, Ct);
         var bot = await table.BotAsync(1_000_000);
-        Assert.True((await new TaiXiuJackpotAsker(db.App).AskAsync(GameId, (int)Side.Tai, "the tests", null, Ct)).Stands);
+        Assert.True((await new TaiXiuClassicJackpotAsker(db.App).AskAsync(GameId, (int)Side.Tai, "the tests", null, Ct)).Stands);
         await table.BetAsync(round.Id, player, Side.Tai, 10_000);
         await table.BetAsync(round.Id, bot, Side.Xiu, 10_000);
         await table.World.MakeDueAsync(round.Id, Ct);

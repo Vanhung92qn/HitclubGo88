@@ -64,7 +64,7 @@ public sealed class SicboHistoryStore(NpgsqlDataSource dataSource)
     /// </summary>
     public const int BonusLookBack = 1_000;
 
-    /// <summary>The rounds a player's history goes back to, newest first: as many as Tài Xỉu's bet history shows (TaiXiuBetHistoryCommand.MaxItems).</summary>
+    /// <summary>The rounds a player's history goes back to, newest first: as many as Tài Xỉu's bet history shows (TaiXiuClassicBetHistoryCommand.MaxItems).</summary>
     public const int MaxPlayerRounds = 500;
 
     /// <summary>
@@ -276,7 +276,7 @@ public sealed class SicboHistoryStore(NpgsqlDataSource dataSource)
     /// The crowd's names (kind 3, P7c), by id: names the virtual table's top winners are drawn from — they hold no wallet and
     /// are never seated at the Sicbo table (SicboVirtualTop). Test accounts left out, and every game's pool: Tài Xỉu's two pools
     /// are players of kind 3 with names like people's, never shown as one (docs/THIET-KE-BOT-CHUNG.md §2.1; as
-    /// TaiXiuCrowdStore.ReadIdentitiesAsync reads the crowd).
+    /// TaiXiuClassicCrowdStore.ReadIdentitiesAsync reads the crowd).
     /// </summary>
     public async Task<IReadOnlyList<SicboCrowdName>> ReadCrowdNamesAsync(CancellationToken cancellationToken)
     {

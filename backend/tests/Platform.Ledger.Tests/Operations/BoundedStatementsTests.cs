@@ -8,6 +8,7 @@ using Platform.Infrastructure.Ledger;
 using Platform.Infrastructure.Persistence;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.TaiXiu;
+using Games.TaiXiu.Classic;
 
 namespace Platform.Ledger.Tests.Operations;
 
@@ -86,7 +87,7 @@ public sealed class BoundedStatementsTests(PostgresFixture fixture)
         var lease = await world.LeaseAsync("host-a", Ct);
         await world.OpenAsync(lease, Ct);
         await using var source = GivingUpOnlyWhenTheServerDoes(db, ServerEndsQuick);
-        var store = new TaiXiuRoundStore(source, TestDatabase.LedgerOver(source), TimeProvider.System);
+        var store = new TaiXiuRoundStore(source, TestDatabase.LedgerOver(source), TimeProvider.System, TaiXiuClassicGame.GameId);
         var switches = new GameSwitchStore(source);
         Assert.Equal(TimeSpan.FromSeconds(2), TaiXiuRoundStore.QuickStatement);
 
@@ -105,8 +106,8 @@ public sealed class BoundedStatementsTests(PostgresFixture fixture)
             store.TryAcquireLeaseAsync("host-b", Guid.NewGuid(), TimeSpan.FromSeconds(10), Ct),
             store.ReadLatestRoundAsync(Ct),
             store.ReadStandingAsync(Ct),
-            switches.ReadAsync(TaiXiuRoundStore.GameId, Ct),
-            switches.ReadStatusAsync(TaiXiuRoundStore.GameId, Ct),
+            switches.ReadAsync(TaiXiuClassicGame.GameId, Ct),
+            switches.ReadStatusAsync(TaiXiuClassicGame.GameId, Ct),
         ];
 
         foreach (var statement in bounded)

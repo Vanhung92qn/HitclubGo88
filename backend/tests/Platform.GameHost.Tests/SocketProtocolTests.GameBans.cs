@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Platform.Core.Cluster;
 using Platform.Core.Identity;
 using Platform.GameHost.Realtime;
+using Games.TaiXiu.Classic;
 
 namespace Platform.GameHost.Tests;
 
@@ -61,7 +62,7 @@ public sealed partial class SocketProtocolTests
     {
         await using var host = new FakeHost();
         var restrictions = host.Services.GetRequiredService<PlayerRestrictions>();
-        host.Restrictions.Ban(42, Platform.Infrastructure.Games.TaiXiu.TaiXiuRoundStore.GameId);
+        host.Restrictions.Ban(42, TaiXiuClassicGame.GameId);
         await restrictions.ReadAsync(Ct);
 
         using var minigame = await host.ConnectAsync("/ws/minigame");

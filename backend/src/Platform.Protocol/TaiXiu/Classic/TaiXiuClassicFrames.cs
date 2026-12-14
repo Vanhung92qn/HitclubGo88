@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
 
-namespace Platform.Protocol.TaiXiu;
+namespace Platform.Protocol.TaiXiu.Classic;
 
 /// <summary>
 /// Tài Xỉu's frames, each spelled exactly as the client reads it. Client sources live under Client/assets/minigame/
@@ -8,7 +8,7 @@ namespace Platform.Protocol.TaiXiu;
 /// r001/TaiXiuSessionAnalyticsView.ts, TXBHV = r001/TaiXiuBetHistoryView.ts. Contract: docs/HOP-DONG-TAI-XIU.md.
 /// Every name is written out — no naming policy: <c>gBB</c>, <c>GX</c>, <c>tEB</c> are case-exact.
 /// </summary>
-public static class TaiXiuFrames
+public static class TaiXiuClassicFrames
 {
     private const long ExtensionResponse = 5;
 
@@ -45,7 +45,7 @@ public static class TaiXiuFrames
 
         return Extension(new JsonObject
         {
-            ["cmd"] = Int(TaiXiuWire.Subscribe),
+            ["cmd"] = Int(TaiXiuClassicWire.Subscribe),
             ["sid"] = Int(snapshot.Sid),
             ["gS"] = Int((long)snapshot.Phase),
             ["rmT"] = Int(snapshot.RemainingMilliseconds),
@@ -59,13 +59,13 @@ public static class TaiXiuFrames
 
     /// <summary>1002: a new round takes bets; the client counts <c>tFB</c> from now (TXMH:115-118, TXGV:438-480).</summary>
     public static JsonArray NewRound(long sid) =>
-        Extension(new JsonObject { ["cmd"] = Int(TaiXiuWire.NewRound), ["sid"] = Int(sid) });
+        Extension(new JsonObject { ["cmd"] = Int(TaiXiuClassicWire.NewRound), ["sid"] = Int(sid) });
 
     /// <summary>1003: the dice; the client shakes for 6 s, then reveals them (TXMH:95-99, TXGV:572-624). No <c>sid</c>.</summary>
     public static JsonArray Result(int die1, int die2, int die3) =>
         Extension(new JsonObject
         {
-            ["cmd"] = Int(TaiXiuWire.Result),
+            ["cmd"] = Int(TaiXiuClassicWire.Result),
             ["d1"] = Int(Face(die1)),
             ["d2"] = Int(Face(die2)),
             ["d3"] = Int(Face(die3)),
@@ -79,7 +79,7 @@ public static class TaiXiuFrames
     public static JsonArray SettlementForBettor(long returned, long refund, long stake, long matched) =>
         Extension(new JsonObject
         {
-            ["cmd"] = Int(TaiXiuWire.Settlement),
+            ["cmd"] = Int(TaiXiuClassicWire.Settlement),
             ["G"] = Int(0),
             ["GX"] = Int(returned),
             ["gR"] = Int(refund),
@@ -89,11 +89,11 @@ public static class TaiXiuFrames
 
     /// <summary>1004 to everyone else: without <c>G</c> the client takes 0 for all of its own, and still reads <c>gBB</c>.</summary>
     public static JsonArray SettlementForWatcher(long matched) =>
-        Extension(new JsonObject { ["cmd"] = Int(TaiXiuWire.Settlement), ["gBB"] = Int(matched) });
+        Extension(new JsonObject { ["cmd"] = Int(TaiXiuClassicWire.Settlement), ["gBB"] = Int(matched) });
 
     /// <summary>1008: live totals, the same <c>gi</c> as 1005 without anyone's own bet (TXMH:132-135, TXGV:507-553).</summary>
     public static JsonArray Totals(TaiXiuSideTotals tai, TaiXiuSideTotals xiu) =>
-        Extension(new JsonObject { ["cmd"] = Int(TaiXiuWire.Totals), ["gi"] = BetInfo(tai, xiu, null) });
+        Extension(new JsonObject { ["cmd"] = Int(TaiXiuClassicWire.Totals), ["gi"] = BetInfo(tai, xiu, null) });
 
     /// <summary>
     /// 1000, a bet taken (TXMH:86-94): <c>tB</c> the player's total on the side this round, <c>tEB</c> and <c>tU</c> the
@@ -102,8 +102,8 @@ public static class TaiXiuFrames
     public static JsonArray BetAccepted(int side, long playerSideStake, long sideStake, long sidePlayers) =>
         Extension(new JsonObject
         {
-            ["cmd"] = Int(TaiXiuWire.Bet),
-            ["aid"] = Int(TaiXiuWire.Asset),
+            ["cmd"] = Int(TaiXiuClassicWire.Bet),
+            ["aid"] = Int(TaiXiuClassicWire.Asset),
             ["eid"] = Int(SideCode(side)),
             ["tB"] = Int(playerSideStake),
             ["tEB"] = Int(sideStake),
@@ -132,7 +132,7 @@ public static class TaiXiuFrames
 
         return Extension(new JsonObject
         {
-            ["cmd"] = Int(TaiXiuWire.SessionDetail),
+            ["cmd"] = Int(TaiXiuClassicWire.SessionDetail),
             ["ended"] = true,
             ["sid"] = Int(sid),
             ["d1"] = Int(Face(die1)),
@@ -148,7 +148,7 @@ public static class TaiXiuFrames
     /// arrows and says "Phiên chưa kết thúc" (TXMH:128-130). Its overlay has no deadline, so this always answers.
     /// </summary>
     public static JsonArray SessionNotEnded() =>
-        Extension(new JsonObject { ["cmd"] = Int(TaiXiuWire.SessionDetail), ["ended"] = false });
+        Extension(new JsonObject { ["cmd"] = Int(TaiXiuClassicWire.SessionDetail), ["ended"] = false });
 
     /// <summary>
     /// 1009, the player's bet history, one round per item, in the order shown (TXMH:136-141, TXBHV:91-121). Empty is a
@@ -174,7 +174,7 @@ public static class TaiXiuFrames
             });
         }
 
-        return Extension(new JsonObject { ["cmd"] = Int(TaiXiuWire.BetHistory), ["aid"] = Int(TaiXiuWire.Asset), ["items"] = rows });
+        return Extension(new JsonObject { ["cmd"] = Int(TaiXiuClassicWire.BetHistory), ["aid"] = Int(TaiXiuClassicWire.Asset), ["items"] = rows });
     }
 
     /// <summary>
@@ -182,13 +182,13 @@ public static class TaiXiuFrames
     /// case: the client shows nothing of its own until it comes back (TXMH:142-145, TaiXiuChatView.ts:141-153).
     /// </summary>
     public static JsonArray Chat(string from, string message) =>
-        Extension(ChatLine(from, message, TaiXiuWire.Chat));
+        Extension(ChatLine(from, message, TaiXiuClassicWire.Chat));
 
     /// <summary>The minigame socket's error toast: <c>[5, {cmd: 1, mgs}]</c> (MiniGameNodeController.ts:892-897).</summary>
     public static JsonArray Error(string message)
     {
         ArgumentException.ThrowIfNullOrEmpty(message);
-        return Extension(new JsonObject { ["cmd"] = Int(TaiXiuWire.Error), ["mgs"] = message });
+        return Extension(new JsonObject { ["cmd"] = Int(TaiXiuClassicWire.Error), ["mgs"] = message });
     }
 
     private static JsonObject ChatLine(string from, string message, long? command = null)
@@ -212,7 +212,7 @@ public static class TaiXiuFrames
     {
         var info = new JsonObject
         {
-            ["aid"] = Int(TaiXiuWire.Asset),
+            ["aid"] = Int(TaiXiuClassicWire.Asset),
             ["B"] = new JsonObject { ["tB"] = Int(tai.Stake), ["tU"] = Int(tai.Players) },
             ["S"] = new JsonObject { ["tB"] = Int(xiu.Stake), ["tU"] = Int(xiu.Players) },
         };
@@ -225,7 +225,7 @@ public static class TaiXiuFrames
     }
 
     private static int SideCode(int side) =>
-        side is TaiXiuWire.Tai or TaiXiuWire.Xiu ? side : throw new ArgumentOutOfRangeException(nameof(side), side, "eid is 1 (Tài) or 2 (Xỉu).");
+        side is TaiXiuClassicWire.Tai or TaiXiuClassicWire.Xiu ? side : throw new ArgumentOutOfRangeException(nameof(side), side, "eid is 1 (Tài) or 2 (Xỉu).");
 
     private static int Face(int die) =>
         die is >= 1 and <= 6 ? die : throw new ArgumentOutOfRangeException(nameof(die), die, "A die shows 1 to 6.");

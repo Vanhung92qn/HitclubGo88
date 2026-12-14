@@ -25,6 +25,7 @@ using RongHoGate = Games.RongHo.Gate;
 using TaiXiuSide = Games.TaiXiu.Side;
 using XengGate = Games.Xeng.Gate;
 using XengSymbol = Games.Xeng.SymbolKind;
+using Games.TaiXiu.Classic;
 
 namespace Platform.Ledger.Tests.Security;
 
@@ -97,7 +98,7 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
         var round = await world.OpenAsync(lease, Ct);
         await world.Store.PostBetBatchAsync(TaiXiuWorld.Batch(round.Id, TaiXiuWorld.Bet(player, TaiXiuSide.Tai, 6_000)), Ct);
 
-        var board = await BoardAsync(backoffice, "SELECT game.taixiu_admin_table($1)", TaiXiuRoundStore.GameId);
+        var board = await BoardAsync(backoffice, "SELECT game.taixiu_admin_table($1)", TaiXiuClassicGame.GameId);
 
         Assert.Equal(round.Sid, (long)board["round"]!["sid"]!);
         Assert.Equal(6_000L, (long)board["round"]!["taiStake"]!);
@@ -105,7 +106,7 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
         Assert.Equal((player.Id, 94_000L, 0L), ((long)bettor["id"]!, (long)bettor["balance"]!, (long)bettor["pnl"]!));
 
         // Lab (V043): nothing blocks set-result — the gate runs, and answers no.
-        Assert.Equal(false, await ScalarAsync<bool?>(backoffice, "SELECT game.live_round_has_real_bettor($1)", TaiXiuRoundStore.GameId));
+        Assert.Equal(false, await ScalarAsync<bool?>(backoffice, "SELECT game.live_round_has_real_bettor($1)", TaiXiuClassicGame.GameId));
     }
 
     /// <summary>
@@ -123,23 +124,23 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
         var round = await world.OpenAsync(lease, Ct);
         static string Refused(int gate) => $"SELECT game.admin_ask_taixiu_jackpot($1, {gate}::smallint, 'owner', NULL) ->> 'refused'";
 
-        Assert.Equal("gate", await ScalarAsync<string>(backoffice, Refused(3), TaiXiuRoundStore.GameId));
+        Assert.Equal("gate", await ScalarAsync<string>(backoffice, Refused(3), TaiXiuClassicGame.GameId));
         await db.ScalarAsync<int>("WITH s AS (INSERT INTO game.taixiu_result_override (game_id, die1, die2, die3, created_by) VALUES (100, 1, 2, 3, 'admin:owner') RETURNING 1) SELECT count(*)::int FROM s");
-        Assert.Equal("forced", await ScalarAsync<string>(backoffice, Refused(1), TaiXiuRoundStore.GameId));
+        Assert.Equal("forced", await ScalarAsync<string>(backoffice, Refused(1), TaiXiuClassicGame.GameId));
         Assert.Equal(1, await db.ScalarAsync<int>("WITH s AS (UPDATE game.taixiu_result_override SET status = 3 WHERE game_id = 100 AND status = 1 RETURNING 1) SELECT count(*)::int FROM s"));
 
-        var asked = JsonNode.Parse((await ScalarAsync<string>(backoffice, "SELECT game.admin_ask_taixiu_jackpot($1, 2::smallint, 'owner', 'thử')::text", TaiXiuRoundStore.GameId))!)!;
+        var asked = JsonNode.Parse((await ScalarAsync<string>(backoffice, "SELECT game.admin_ask_taixiu_jackpot($1, 2::smallint, 'owner', 'thử')::text", TaiXiuClassicGame.GameId))!)!;
         Assert.Equal(round.Sid, (long)asked["gn"]!);
-        Assert.Equal("standing", await ScalarAsync<string>(backoffice, Refused(1), TaiXiuRoundStore.GameId));
+        Assert.Equal("standing", await ScalarAsync<string>(backoffice, Refused(1), TaiXiuClassicGame.GameId));
         Assert.Equal(round.Id, await db.ScalarAsync<long>($"SELECT round_id FROM game.jackpot_pop WHERE id = {(long)asked["id"]!} AND status = 1 AND gate = 2"));
 
-        var board = await BoardAsync(backoffice, "SELECT game.taixiu_admin_jackpot($1)", TaiXiuRoundStore.GameId);
+        var board = await BoardAsync(backoffice, "SELECT game.taixiu_admin_jackpot($1)", TaiXiuClassicGame.GameId);
         Assert.Equal(await db.ScalarAsync<long>("SELECT amount FROM game.jackpot_pool WHERE game_id = 100"), (long)board["amount"]!);
         var ask = Assert.Single(board["asks"]!.AsArray())!;
         Assert.Equal(((long)asked["id"]!, 2, 1, "thử", 0L), ((long)ask["id"]!, (int)ask["gate"]!, (int)ask["status"]!, (string)ask["note"]!, (long)ask["shares"]!));
 
         await world.CloseInAsync(round.Id, TimeSpan.FromMilliseconds(500), Ct);
-        Assert.Equal("closed", await ScalarAsync<string>(backoffice, Refused(1), TaiXiuRoundStore.GameId));
+        Assert.Equal("closed", await ScalarAsync<string>(backoffice, Refused(1), TaiXiuClassicGame.GameId));
     }
 
     /// <summary>Bầu Cua's board over the round taking bets, and the jackpot's ask of it: one ask written, a second refused by the arbiter.</summary>

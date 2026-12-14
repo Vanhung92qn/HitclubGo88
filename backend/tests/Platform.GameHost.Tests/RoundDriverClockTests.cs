@@ -4,6 +4,7 @@ using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Infrastructure.Persistence;
+using Games.TaiXiu.Classic;
 
 namespace Platform.GameHost.Tests;
 
@@ -173,7 +174,7 @@ public sealed class RoundDriverClockTests
     [Fact]
     public Task A_driver_whose_game_is_closed_asks_once_a_second_says_so_once_and_goes_on_when_it_is_opened() => OffContext(async () =>
     {
-        var closed = new GameSwitchRow(TaiXiuRoundStore.GameId, false, new DateTimeOffset(2026, 10, 10, 11, 0, 0, TimeSpan.Zero), "ops-hung", "bảo trì");
+        var closed = new GameSwitchRow(TaiXiuClassicGame.GameId, false, new DateTimeOffset(2026, 10, 10, 11, 0, 0, TimeSpan.Zero), "ops-hung", "bảo trì");
         // Production's timings: the lease is kept alive beside the wait, for as long as the game is closed.
         await using var stage = await DriverStage.DrivingAsync(game => game.Switch = closed, LeaseTiming.Production);
         var taken = stage.Clock.GetUtcNow();

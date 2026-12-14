@@ -2,13 +2,14 @@ using System.Text.Json.Nodes;
 using Platform.Core.Time;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Protocol.TaiXiu;
+using Platform.GameHost.Games.TaiXiu.Classic;
 
 namespace Platform.GameHost.Games.TaiXiu;
 
 /// <summary>
 /// Tài Xỉu's frames as one family of clients reads them, chosen ONCE for a host with its socket dialect (SocketDialects): Sunwin's
-/// (docs/HOP-DONG-TAI-XIU.md, <see cref="TaiXiuSunwinWire"/>) or the generation-B clients' (docs/cong/go88/HOP-DONG-TAI-XIU.md,
-/// <see cref="TaiXiuSimmsJsonWire"/>). The game is one — its rounds, its bets, its money —; the narrator, the requests and the
+/// (docs/HOP-DONG-TAI-XIU.md, <see cref="TaiXiuClassicSunwinWire"/>) or the generation-B clients' (docs/cong/go88/HOP-DONG-TAI-XIU.md,
+/// <see cref="TaiXiuClassicSimmsJsonWire"/>). The game is one — its rounds, its bets, its money —; the narrator, the requests and the
 /// queries build every frame they send through this, and nothing in them asks which client it is.
 /// </summary>
 internal interface ITaiXiuWire

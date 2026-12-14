@@ -15,6 +15,8 @@ using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Identity;
 using Platform.Infrastructure.Ledger;
 using Platform.Infrastructure.Persistence;
+using Platform.Infrastructure.Games.TaiXiu.Classic;
+using Games.TaiXiu.Classic;
 
 namespace Platform.Infrastructure.Games.TaiXiu;
 
@@ -30,27 +32,24 @@ namespace Platform.Infrastructure.Games.TaiXiu;
 /// or takes its bets, and a bet races the close on that clock alone (§4.5–4.6). The login check of a bet keeps the
 /// application's clock, like every other path of the live-login predicate (<see cref="LoginStateSql"/>).
 /// </remarks>
+/// <param name="gameId">
+/// The game whose rounds these are: its rows of game.lease, game.round, game.result_override and game.result_control, its jackpot. Every
+/// statement of the store names it.
+/// </param>
 /// <param name="configuration">
 /// The settings the host runs with: the admin's levers read their lab gate from them, and the store decides from them, once,
 /// whether the virtual jackpot of <paramref name="gameId"/> runs (<see cref="JackpotSwitch"/>) — whatever builds the store, the host or
 /// a test.
 /// </param>
 /// <param name="logger">Where a jackpot step the database refused is told: the round closes without it.</param>
-/// <param name="gameId">
-/// The game whose rounds these are: its rows of game.lease, game.round, game.result_override and game.result_control, its jackpot. Every
-/// statement of the store names it; the plain Tài Xỉu's (<see cref="GameId"/>) unless another is given.
-/// </param>
 public sealed class TaiXiuRoundStore(
     NpgsqlDataSource dataSource,
     PostgresLedger ledger,
     TimeProvider time,
+    short gameId,
     IConfiguration? configuration = null,
-    ILogger<TaiXiuRoundStore>? logger = null,
-    short gameId = TaiXiuRoundStore.GameId) : ITaiXiuRoundStore
+    ILogger<TaiXiuRoundStore>? logger = null) : ITaiXiuRoundStore
 {
-    /// <summary>The plain Tài Xỉu's game: the client's gid, and the game's row in game.lease.</summary>
-    public const short GameId = 100;
-
     /// <summary>The game whose rounds this store reads and writes.</summary>
     public short Game => gameId;
 
@@ -473,7 +472,7 @@ public sealed class TaiXiuRoundStore(
             if (decided is { Status: JackpotPopStatus.Popped } pop)
             {
                 popped = true;
-                dice = TaiXiuJackpotRule.DiceFor(pop.Gate);
+                dice = TaiXiuClassicJackpotRule.DiceFor(pop.Gate);
             }
         }
 
@@ -618,7 +617,7 @@ public sealed class TaiXiuRoundStore(
     /// The close's jackpot step (docs/THIET-KE-HU.md §13.8), in the close's transaction, after its claim waited out every bet batch:
     /// who stands on each side (gate = <see cref="Side"/>) with what MATCHED there — the round's one list of bets, balanced —, then
     /// the pool's close (<see cref="JackpotStore.CloseRoundWithinAsync(NpgsqlConnection, NpgsqlTransaction, short, long, long, long, IReadOnlyDictionary{int, IReadOnlyList{JackpotStake}}, bool, JackpotClose, Func{int, IReadOnlyList{int}}, CancellationToken)"/>):
-    /// the round's contribution (<see cref="TaiXiuJackpotRule.ContributionBase"/>), its ask decided — cancelled when a result was set
+    /// the round's contribution (<see cref="TaiXiuClassicJackpotRule.ContributionBase"/>), its ask decided — cancelled when a result was set
     /// (<paramref name="forced"/>) —, a pop shared out by stake. A real player (<c>identity.player.kind</c> = 1, read here) stands
     /// with its wallet: its share is paid before the settlement. Every other kind stands as a name and is never paid: a crowd pool
     /// as the names and amounts its chunk shows in the session detail (game.crowd_chunk, the bet's refund spread over its shares as
@@ -725,7 +724,7 @@ public sealed class TaiXiuRoundStore(
             }
         }
 
-        var shown = TaiXiuJackpotRule.ContributionBase(balanced) - walletStake;
+        var shown = TaiXiuClassicJackpotRule.ContributionBase(balanced) - walletStake;
         if (shown < 0)
         {
             throw new InvalidOperationException($"Round {roundId}: the real players matched more than the round.");
@@ -741,7 +740,7 @@ public sealed class TaiXiuRoundStore(
                 wallets.ToDictionary(entry => entry.Key, entry => (IReadOnlyList<JackpotStake>)entry.Value),
                 forced,
                 new JackpotClose(shown, names.ToDictionary(entry => entry.Key, entry => (IReadOnlyList<JackpotStake>)entry.Value)),
-                TaiXiuJackpotRule.ResultsFor,
+                TaiXiuClassicJackpotRule.ResultsFor,
                 cancellationToken)
             .ConfigureAwait(false);
 
@@ -1513,7 +1512,7 @@ public sealed class TaiXiuRoundStore(
     }
 
     public Task<TaiXiuJackpotPage> ReadJackpotPopsAsync(int skip, int limit, CancellationToken cancellationToken) =>
-        new TaiXiuJackpotHistoryStore(dataSource).ReadPopsAsync(skip, limit, cancellationToken);
+        new TaiXiuClassicJackpotHistoryStore(dataSource).ReadPopsAsync(skip, limit, cancellationToken);
 
     public async Task<SessionDetailRecord?> ReadSessionDetailAsync(long sid, int limit, CancellationToken cancellationToken)
     {

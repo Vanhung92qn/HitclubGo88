@@ -8,6 +8,7 @@ using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Infrastructure.Persistence;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.TaiXiu;
+using Games.TaiXiu.Classic;
 
 namespace Platform.Ledger.Tests.Operations;
 
@@ -114,7 +115,7 @@ public sealed class DeadConnectionMeasurements(PostgresFixture fixture)
             await using var hole = new BlackHole(direct.Host!, direct.Port);
             var through = new NpgsqlConnectionStringBuilder(db.AppConnectionString) { Host = "127.0.0.1", Port = hole.Port, MaxPoolSize = 4 }.ConnectionString;
             await using var source = NpgsqlDataSource.Create(DatabaseServiceCollectionExtensions.WithPlatformDefaults(through));
-            var store = new TaiXiuRoundStore(source, TestDatabase.LedgerOver(source), TimeProvider.System);
+            var store = new TaiXiuRoundStore(source, TestDatabase.LedgerOver(source), TimeProvider.System, TaiXiuClassicGame.GameId);
 
             // Three connections in use at once, then back in the pool: three idle ones, each to die.
             var warm = new List<NpgsqlConnection>();
@@ -167,7 +168,7 @@ public sealed class DeadConnectionMeasurements(PostgresFixture fixture)
         await using var hole = new BlackHole(direct.Host!, direct.Port);
         var through = new NpgsqlConnectionStringBuilder(db.AppConnectionString) { Host = "127.0.0.1", Port = hole.Port, MaxPoolSize = 2 }.ConnectionString;
         await using var source = NpgsqlDataSource.Create(platform ? DatabaseServiceCollectionExtensions.WithPlatformDefaults(through) : through);
-        var subject = new Subject(new TaiXiuRoundStore(source, TestDatabase.LedgerOver(source), TimeProvider.System), TestDatabase.LedgerOver(source), lease, playerId);
+        var subject = new Subject(new TaiXiuRoundStore(source, TestDatabase.LedgerOver(source), TimeProvider.System, TaiXiuClassicGame.GameId), TestDatabase.LedgerOver(source), lease, playerId);
 
         // One connection, used and back in the pool: the statement measured goes out on it, with its reset ahead of it.
         await using (var warm = source.CreateCommand("SELECT 1"))

@@ -2,6 +2,7 @@ using Npgsql;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Ledger.Tests.Correctness;
 using Platform.Ledger.Tests.Infrastructure;
+using Games.TaiXiu.Classic;
 
 namespace Platform.Ledger.Tests.TaiXiu;
 
@@ -27,7 +28,7 @@ internal sealed class OneConnectionStore : IAsyncDisposable
             builder.Timeout = PoolTimeoutSeconds;
             builder.ApplicationName = ApplicationName;
         });
-        Store = new TaiXiuRoundStore(_single, TestDatabase.LedgerOver(_single), TimeProvider.System);
+        Store = new TaiXiuRoundStore(_single, TestDatabase.LedgerOver(_single), TimeProvider.System, TaiXiuClassicGame.GameId);
     }
 
     public TaiXiuRoundStore Store { get; }

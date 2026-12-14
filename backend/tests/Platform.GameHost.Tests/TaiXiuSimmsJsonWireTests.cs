@@ -7,6 +7,8 @@ using Platform.GameHost.Games.TaiXiu;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Protocol;
 using Platform.Protocol.TaiXiu;
+using Platform.GameHost.Games.TaiXiu.Classic;
+using Platform.Protocol.TaiXiu.Classic;
 
 namespace Platform.GameHost.Tests;
 
@@ -16,8 +18,8 @@ namespace Platform.GameHost.Tests;
 /// </summary>
 public sealed class TaiXiuSimmsJsonWireTests
 {
-    private static readonly TaiXiuSimmsJsonWire GenerationB = TaiXiuSimmsJsonWire.Instance;
-    private static readonly TaiXiuSunwinWire Sunwin = TaiXiuSunwinWire.Instance;
+    private static readonly TaiXiuClassicSimmsJsonWire GenerationB = TaiXiuClassicSimmsJsonWire.Instance;
+    private static readonly TaiXiuClassicSunwinWire Sunwin = TaiXiuClassicSunwinWire.Instance;
 
     private static readonly TaiXiuPastResult[] History = [new(1199, 3, 4, 5), new(1200, 1, 2, 6)];
 
@@ -42,7 +44,7 @@ public sealed class TaiXiuSimmsJsonWireTests
         // The last of htr is this round (TaiXiuSnapshot.History): TXC:672-707 redraws the history and the totals only with d1..d3.
         var snapshot = new TaiXiuSnapshot(
             1201, TaiXiuPhase.Result, 12_000, 50_000, 15_000, [.. History, new TaiXiuPastResult(1201, 6, 5, 4)],
-            new TaiXiuSideTotals(30_000, 1), new TaiXiuSideTotals(20_000, 1), new TaiXiuOwnBet(TaiXiuWire.Tai, 20_000, Returned: 49_600), [],
+            new TaiXiuSideTotals(30_000, 1), new TaiXiuSideTotals(20_000, 1), new TaiXiuOwnBet(TaiXiuClassicWire.Tai, 20_000, Returned: 49_600), [],
             JackpotShown: 1_000_000_000);
 
         Assert.Equal(
@@ -51,8 +53,8 @@ public sealed class TaiXiuSimmsJsonWireTests
             + """[{"aid":1,"B":{"tB":30000,"tU":1},"S":{"tB":20000,"tU":1},"b":{"eid":1,"v":20000,"GX":49600}}],"cH":[],"tJpV":1000000000,"d1":6,"d2":5,"d3":4}]""",
             Json(GenerationB.Snapshot(snapshot)));
 
-        // Sunwin's client reads none of them: its frame is TaiXiuFrames' alone.
-        Assert.Equal(Json(TaiXiuFrames.Snapshot(snapshot)), Json(Sunwin.Snapshot(snapshot)));
+        // Sunwin's client reads none of them: its frame is TaiXiuClassicFrames' alone.
+        Assert.Equal(Json(TaiXiuClassicFrames.Snapshot(snapshot)), Json(Sunwin.Snapshot(snapshot)));
         Assert.DoesNotContain("tJpV", Json(Sunwin.Snapshot(snapshot)), StringComparison.Ordinal);
         Assert.DoesNotContain("GX", Json(Sunwin.Snapshot(snapshot)), StringComparison.Ordinal);
     }
@@ -80,7 +82,7 @@ public sealed class TaiXiuSimmsJsonWireTests
             """[5,{"cmd":1003,"d1":6,"d2":6,"d3":6,"tJpV":1000000000,"iJp":true,"jpV":2000200}]""",
             Json(GenerationB.Result(6, 6, 6, 1_000_000_000, 2_000_200)));
         Assert.Equal("""[5,{"cmd":1003,"d1":2,"d2":5,"d3":6}]""", Json(Sunwin.Result(2, 5, 6, null, null)));
-        Assert.Equal(Hex(TaiXiuFrames.Result(6, 6, 6)), Hex(Sunwin.Result(6, 6, 6, 1_000_000_000, 2_000_200)));
+        Assert.Equal(Hex(TaiXiuClassicFrames.Result(6, 6, 6)), Hex(Sunwin.Result(6, 6, 6, 1_000_000_000, 2_000_200)));
     }
 
     [Fact]
@@ -99,9 +101,9 @@ public sealed class TaiXiuSimmsJsonWireTests
     {
         var page = new TaiXiuJackpotPage(
             [
-                new TaiXiuJackpotPopLine(1201, TaiXiuWire.Tai, 2_001_400, new DateTimeOffset(2026, 12, 14, 17, 5, 9, TimeSpan.Zero), 70_000,
+                new TaiXiuJackpotPopLine(1201, TaiXiuClassicWire.Tai, 2_001_400, new DateTimeOffset(2026, 12, 14, 17, 5, 9, TimeSpan.Zero), 70_000,
                     [new("crowdname801", 30_000, 857_743), new("genbtxshow1", 30_000, 857_743), new("bot01", 10_000, 285_914)]),
-                new TaiXiuJackpotPopLine(1190, TaiXiuWire.Xiu, 1_000_200, new DateTimeOffset(2026, 12, 13, 23, 59, 59, TimeSpan.Zero), 10_000,
+                new TaiXiuJackpotPopLine(1190, TaiXiuClassicWire.Xiu, 1_000_200, new DateTimeOffset(2026, 12, 13, 23, 59, 59, TimeSpan.Zero), 10_000,
                     [new("genbtxshow2", 10_000, 1_000_200)]),
             ],
             TaiPops: 3,
@@ -138,7 +140,7 @@ public sealed class TaiXiuSimmsJsonWireTests
     public void The_jackpot_historys_page_is_read_as_the_client_writes_it(string body, int skip, int take)
     {
         // TRH:62-74: {cmd:"1013",aid:"1",L,S} — S the page less one, L a page's pops; the short form without them means the first 100.
-        Assert.True(TaiXiuJackpotHistoryCommand.TryReadPage(GenerationB, JsonNode.Parse(body)!.AsObject(), out var skipped, out var taken));
+        Assert.True(TaiXiuClassicJackpotHistoryCommand.TryReadPage(GenerationB, JsonNode.Parse(body)!.AsObject(), out var skipped, out var taken));
         Assert.Equal((skip, take), (skipped, taken));
     }
 
@@ -152,7 +154,7 @@ public sealed class TaiXiuSimmsJsonWireTests
     [InlineData("""{"aid":"1","L":100,"S":30000000}""")]
     public void A_jackpot_history_page_the_client_could_not_have_sent_is_none(string body)
     {
-        Assert.False(TaiXiuJackpotHistoryCommand.TryReadPage(GenerationB, JsonNode.Parse(body)!.AsObject(), out _, out _));
+        Assert.False(TaiXiuClassicJackpotHistoryCommand.TryReadPage(GenerationB, JsonNode.Parse(body)!.AsObject(), out _, out _));
     }
 
     [Fact]
@@ -161,8 +163,8 @@ public sealed class TaiXiuSimmsJsonWireTests
         // MGN:943-968: c 1001 unlocks the bet button (TXC:213-214); c 1005 is the window's toast.
         Assert.Equal("""[5,{"cmd":1,"mgs":"x","c":1001}]""", Json(GenerationB.BetRefused("x")));
         Assert.Equal("""[5,{"cmd":1,"mgs":"x","c":1005}]""", Json(GenerationB.Error("x")));
-        Assert.Equal(Hex(TaiXiuFrames.Error("x")), Hex(Sunwin.BetRefused("x")));
-        Assert.Equal(Hex(TaiXiuFrames.Error("x")), Hex(Sunwin.Error("x")));
+        Assert.Equal(Hex(TaiXiuClassicFrames.Error("x")), Hex(Sunwin.BetRefused("x")));
+        Assert.Equal(Hex(TaiXiuClassicFrames.Error("x")), Hex(Sunwin.Error("x")));
     }
 
     [Fact]
@@ -170,7 +172,7 @@ public sealed class TaiXiuSimmsJsonWireTests
     {
         // TXC:800-814: "Phiên chưa kết thúc" for a sid at or past the one shown; bs read whatever it is told.
         Assert.Equal("""[5,{"cmd":1007,"ended":false,"sid":1201,"bs":[]}]""", Json(GenerationB.SessionNotEnded(1201)));
-        Assert.Equal(Hex(TaiXiuFrames.SessionNotEnded()), Hex(Sunwin.SessionNotEnded(1201)));
+        Assert.Equal(Hex(TaiXiuClassicFrames.SessionNotEnded()), Hex(Sunwin.SessionNotEnded(1201)));
     }
 
     [Fact]
@@ -178,30 +180,30 @@ public sealed class TaiXiuSimmsJsonWireTests
     {
         // TXC:772-799: c === 0 is a player's line; anything else a red system line.
         Assert.Equal("""[5,{"cmd":1011,"fu":"player01","mgs":"tai","c":0}]""", Json(GenerationB.Chat("player01", "tai")));
-        Assert.Equal(Hex(TaiXiuFrames.Chat("player01", "tai")), Hex(Sunwin.Chat("player01", "tai")));
+        Assert.Equal(Hex(TaiXiuClassicFrames.Chat("player01", "tai")), Hex(Sunwin.Chat("player01", "tai")));
     }
 
     [Fact]
     public void The_frames_the_generation_b_client_reads_as_sunwins_are_sunwins_byte_for_byte()
     {
-        TaiXiuSessionBet[] bets = [new(TaiXiuWire.Tai, "player01", 50_000, 0, 1_791_000_001_000)];
+        TaiXiuSessionBet[] bets = [new(TaiXiuClassicWire.Tai, "player01", 50_000, 0, 1_791_000_001_000)];
         foreach (var wire in new ITaiXiuWire[] { GenerationB, Sunwin })
         {
-            Assert.Equal(Hex(TaiXiuFrames.NewRound(1201)), Hex(wire.NewRound(1201)));
-            Assert.Equal(Hex(TaiXiuFrames.SettlementForBettor(120_780, 0, 61_000, 1_951_000)), Hex(wire.SettlementForBettor(120_780, 0, 61_000, 1_951_000)));
-            Assert.Equal(Hex(TaiXiuFrames.SettlementForWatcher(1_951_000)), Hex(wire.SettlementForWatcher(1_951_000)));
+            Assert.Equal(Hex(TaiXiuClassicFrames.NewRound(1201)), Hex(wire.NewRound(1201)));
+            Assert.Equal(Hex(TaiXiuClassicFrames.SettlementForBettor(120_780, 0, 61_000, 1_951_000)), Hex(wire.SettlementForBettor(120_780, 0, 61_000, 1_951_000)));
+            Assert.Equal(Hex(TaiXiuClassicFrames.SettlementForWatcher(1_951_000)), Hex(wire.SettlementForWatcher(1_951_000)));
             Assert.Equal(
-                Hex(TaiXiuFrames.Totals(new TaiXiuSideTotals(1, 2), new TaiXiuSideTotals(3, 4))),
+                Hex(TaiXiuClassicFrames.Totals(new TaiXiuSideTotals(1, 2), new TaiXiuSideTotals(3, 4))),
                 Hex(wire.Totals(new TaiXiuSideTotals(1, 2), new TaiXiuSideTotals(3, 4))));
-            Assert.Equal(Hex(TaiXiuFrames.BetAccepted(TaiXiuWire.Xiu, 61_000, 1_951_000, 16)), Hex(wire.BetAccepted(TaiXiuWire.Xiu, 61_000, 1_951_000, 16)));
+            Assert.Equal(Hex(TaiXiuClassicFrames.BetAccepted(TaiXiuClassicWire.Xiu, 61_000, 1_951_000, 16)), Hex(wire.BetAccepted(TaiXiuClassicWire.Xiu, 61_000, 1_951_000, 16)));
             Assert.Equal(
-                Hex(TaiXiuFrames.SessionDetail(1201, 2, 5, 6, 1_791_000_000_000, bets)),
+                Hex(TaiXiuClassicFrames.SessionDetail(1201, 2, 5, 6, 1_791_000_000_000, bets)),
                 Hex(wire.SessionDetail(1201, 2, 5, 6, 1_791_000_000_000, bets)));
-            Assert.Equal(Hex(TaiXiuFrames.BetHistory([])), Hex(wire.BetHistory([])));
+            Assert.Equal(Hex(TaiXiuClassicFrames.BetHistory([])), Hex(wire.BetHistory([])));
         }
 
-        // Sunwin's snapshot, even one carrying a jackpot, is TaiXiuFrames' own.
-        Assert.Equal(Hex(TaiXiuFrames.Snapshot(Betting(jackpot: 5))), Hex(Sunwin.Snapshot(Betting(jackpot: 5))));
+        // Sunwin's snapshot, even one carrying a jackpot, is TaiXiuClassicFrames' own.
+        Assert.Equal(Hex(TaiXiuClassicFrames.Snapshot(Betting(jackpot: 5))), Hex(Sunwin.Snapshot(Betting(jackpot: 5))));
     }
 
     [Fact]
@@ -226,7 +228,7 @@ public sealed class TaiXiuSimmsJsonWireTests
         History: History,
         Tai: new TaiXiuSideTotals(1_940_000, 16),
         Xiu: new TaiXiuSideTotals(2_500_000, 18),
-        Own: new TaiXiuOwnBet(TaiXiuWire.Tai, 50_000),
+        Own: new TaiXiuOwnBet(TaiXiuClassicWire.Tai, 50_000),
         Chat: [new TaiXiuChatLine("player01", "tai")],
         JackpotShown: jackpot);
 

@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.Infrastructure.Games.Crowd;
+using Platform.GameHost.Games.TaiXiu.Classic;
 
 namespace Platform.GameHost.Tests;
 
@@ -26,7 +27,7 @@ public sealed class TaiXiuBotPlanTests
         var rng = new Random(20261011);
         for (var round = 0; round < 200; round++)
         {
-            var plan = TaiXiuBotPlan.ForRound(Round, rosterSize: 2_000, localHour: 21, Settings(), rng);
+            var plan = TaiXiuClassicBotPlan.ForRound(Round, rosterSize: 2_000, localHour: 21, Settings(), rng);
 
             // 5 % of 2,500 names, ± 8 %.
             var byBettor = plan.Placements.GroupBy(p => p.Bettor).ToList();
@@ -49,11 +50,11 @@ public sealed class TaiXiuBotPlanTests
         hours[5] = 28;
         hours[3] = 0;
 
-        Assert.InRange(TaiXiuBotPlan.ForRound(Round, 2_000, 5, Settings(hours: hours), new Random(1)).Placements.Select(p => p.Bettor).Distinct().Count(), 30, 40);
-        Assert.Empty(TaiXiuBotPlan.ForRound(Round, 2_000, 3, Settings(hours: hours), new Random(1)).Placements);
-        Assert.True(TaiXiuBotPlan.ForRound(Round, rosterSize: 5, localHour: 20, Settings(), new Random(1)).Placements.Select(p => p.Bettor).Distinct().Count() <= 5);
-        Assert.Empty(TaiXiuBotPlan.ForRound(Round, rosterSize: 0, localHour: 20, Settings(), new Random(1)).Placements);
-        Assert.Empty(TaiXiuBotPlan.ForRound(Round, rosterSize: 100, localHour: 20, Settings(peakBettors: 0), new Random(1)).Placements);
+        Assert.InRange(TaiXiuClassicBotPlan.ForRound(Round, 2_000, 5, Settings(hours: hours), new Random(1)).Placements.Select(p => p.Bettor).Distinct().Count(), 30, 40);
+        Assert.Empty(TaiXiuClassicBotPlan.ForRound(Round, 2_000, 3, Settings(hours: hours), new Random(1)).Placements);
+        Assert.True(TaiXiuClassicBotPlan.ForRound(Round, rosterSize: 5, localHour: 20, Settings(), new Random(1)).Placements.Select(p => p.Bettor).Distinct().Count() <= 5);
+        Assert.Empty(TaiXiuClassicBotPlan.ForRound(Round, rosterSize: 0, localHour: 20, Settings(), new Random(1)).Placements);
+        Assert.Empty(TaiXiuClassicBotPlan.ForRound(Round, rosterSize: 100, localHour: 20, Settings(peakBettors: 0), new Random(1)).Placements);
     }
 
     [Fact]
@@ -61,7 +62,7 @@ public sealed class TaiXiuBotPlanTests
     {
         var rng = new Random(7);
         var sides = Enumerable.Range(0, 20)
-            .SelectMany(_ => TaiXiuBotPlan.ForRound(Round, 2_000, 20, Settings(), rng).Placements)
+            .SelectMany(_ => TaiXiuClassicBotPlan.ForRound(Round, 2_000, 20, Settings(), rng).Placements)
             .Select(p => p.Side)
             .Distinct()
             .ToList();

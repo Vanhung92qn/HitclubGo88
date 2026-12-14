@@ -7,6 +7,7 @@ using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Infrastructure.Hosting;
 using Platform.Protocol.TaiXiu;
 using static Platform.GameHost.Realtime.SocketConnection;
+using Platform.Protocol.TaiXiu.Classic;
 
 namespace Platform.GameHost.Games.TaiXiu;
 
@@ -266,7 +267,7 @@ internal sealed partial class TaiXiuNarrator(
     public ValueTask<ZoneAnswer> AnswerAsItStandsAsync(long playerId, IZoneWatches zone, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(zone);
-        var watcher = zone.Watching(TaiXiuWire.Plugin) as TaiXiuWatcher ?? Watch(playerId, zone);
+        var watcher = zone.Watching(TaiXiuClassicWire.Plugin) as TaiXiuWatcher ?? Watch(playerId, zone);
         return watcher.AnswerByKeyAsync(cancellationToken);
     }
 

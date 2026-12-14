@@ -5,6 +5,7 @@ using NpgsqlTypes;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Infrastructure.Persistence;
 using Platform.Ledger.Tests.Infrastructure;
+using Games.TaiXiu.Classic;
 
 namespace Platform.Ledger.Tests.TaiXiu;
 
@@ -72,7 +73,7 @@ public sealed class TaiXiuPositionsReadTests(PostgresFixture fixture, ITestOutpu
             CommandTimeout = 0,
             Options = "-c lock_timeout=0 -c statement_timeout=0",
         }.ConnectionString);
-        var store = new TaiXiuRoundStore(source, TestDatabase.LedgerOver(source), TimeProvider.System);
+        var store = new TaiXiuRoundStore(source, TestDatabase.LedgerOver(source), TimeProvider.System, TaiXiuClassicGame.GameId);
         Assert.Equal(TimeSpan.FromSeconds(5), TaiXiuRoundStore.PositionsRead);
         await using var locker = await db.Admin.OpenConnectionAsync(Ct);
         await using var held = await locker.BeginTransactionAsync(Ct);
