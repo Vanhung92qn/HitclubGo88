@@ -1,4 +1,6 @@
 using System.Text.Json.Nodes;
+using Platform.Core.Time;
+using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Protocol.TaiXiu;
 
 namespace Platform.GameHost.Games.TaiXiu;
@@ -26,8 +28,11 @@ internal interface ITaiXiuWire
     /// <summary>1002, a new round.</summary>
     JsonArray NewRound(long sid);
 
-    /// <summary>1003, the dice; <paramref name="jackpotShown"/> the pool after the close, for a wire that shows it.</summary>
-    JsonArray Result(int die1, int die2, int die3, long? jackpotShown);
+    /// <summary>
+    /// 1003, the dice; <paramref name="jackpotShown"/> the pool after the close, and <paramref name="popped"/> what the round popped (null:
+    /// nothing), for a wire that shows the jackpot.
+    /// </summary>
+    JsonArray Result(int die1, int die2, int die3, long? jackpotShown, long? popped);
 
     /// <summary>1004 to a player who bet.</summary>
     JsonArray SettlementForBettor(long returned, long refund, long stake, long matched);
@@ -58,4 +63,10 @@ internal interface ITaiXiuWire
 
     /// <summary>1011, a chat line told live.</summary>
     JsonArray Chat(string from, string message);
+
+    /// <summary>
+    /// 1013, a page of the jackpot's history — generation B's alone: Sunwin's host never routes the request. <paramref name="page"/> null: an
+    /// answer with no pop. Its times are told on <paramref name="calendar"/>'s clock (CLAUDE.md rule 14).
+    /// </summary>
+    JsonArray JackpotHistory(TaiXiuJackpotPage? page, BusinessCalendar calendar);
 }

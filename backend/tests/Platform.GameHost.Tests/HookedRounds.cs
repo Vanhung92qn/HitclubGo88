@@ -104,6 +104,18 @@ internal sealed class HookedRounds(ITaiXiuRoundStore inner) : ITaiXiuRoundStore
         return await inner.ReadJackpotShownAsync(cancellationToken);
     }
 
+    public async Task<TaiXiuJackpotAtClose?> ReadJackpotAtCloseAsync(long roundId, CancellationToken cancellationToken)
+    {
+        await PassAsync(StoreCall.Other, cancellationToken);
+        return await inner.ReadJackpotAtCloseAsync(roundId, cancellationToken);
+    }
+
+    public async Task<TaiXiuJackpotPage> ReadJackpotPopsAsync(int skip, int limit, CancellationToken cancellationToken)
+    {
+        await PassAsync(StoreCall.Other, cancellationToken);
+        return await inner.ReadJackpotPopsAsync(skip, limit, cancellationToken);
+    }
+
     public async Task<SideTotals> ReadSideTotalsAsync(long roundId, CancellationToken cancellationToken)
     {
         await PassAsync(StoreCall.Other, cancellationToken);

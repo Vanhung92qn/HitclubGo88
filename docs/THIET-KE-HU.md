@@ -261,13 +261,15 @@ Mỗi lần nổ có người thật được chia: **một giao dịch sổ cá
 
 ### 13.8 Tài Xỉu (100, cổng đời B)
 
-Hũ ảo bản 2 (§2–§7), làm ở C4a (2026-12-14). Phần dây (`iJp`, `jpV`, `1013`) ở C4b.
+Hũ ảo bản 2 (§2–§7), làm ở C4a (2026-12-14). Phần dây (`iJp`, `jpV`, `1013`) và số hũ của sảnh ở C4b (2026-12-14).
 
 **Dây và dòng quỹ**
 - Chỉ dây đời B hiện hũ (`ITaiXiuWire.ShowsJackpot`). Client đời B đặt nhãn hũ từ **mọi** `1003` (TXC:729) và từ `1005`
   (`../cong/go88/HOP-DONG-TAI-XIU.md` §3.1, §3.4). Dây Sunwin không có ô hũ.
 - Dòng `game.jackpot_pool` gid 100 (V576) là **dòng trạng thái**: không phải TK sổ cái, không số dư, không bút toán khởi đầu. Người kể
   đọc số của dòng lúc mở ván và lúc đóng ván, gửi trong `tJpV` (bước 4a). V576 chạy trên mọi database, Sunwin cũng có (`CLAUDE.md` §9).
+- `1003` của dây đời B (C4b): `tJpV` là số của dòng sau khi khoá (về mầm nếu nổ), `iJp` = ván có nổ, `jpV` = tiền nổ (0 khi không nổ).
+  Một câu đọc sau khi lần khoá commit (`ReadJackpotAtCloseAsync`). Client cất cả ba, chỉ chạy nhãn và hoạt cảnh rồng lúc lộ xúc xắc.
 
 **Bật / tắt**
 - Hũ chạy khi `Jackpot:Games:100:Enabled` = true **và** đăng ký đóng (§11, `JackpotSwitch.Read`).
@@ -322,8 +324,14 @@ Hũ ảo bản 2 (§2–§7), làm ở C4a (2026-12-14). Phần dây (`iJp`, `jp
 **Admin, sảnh, đối soát**
 - Trang admin: khung "Hũ" trong trang Tài Xỉu (`GameResult.tsx`). Sunwin hiện "Tắt" và khoá nút. Bảng đọc `game.taixiu_admin_jackpot`
   (V577, thuộc `admin_board_reader`): số quỹ, mầm, tỉ lệ góp, trần, 10 lệnh gần nhất kèm số suất, số suất người thật, tiền đã trả.
-- Sảnh: `PublicJackpots.PoppedBeforeTheResult` có 100 (lịch sử nổ không liệt kê lần nổ trước khi xúc xắc lộ). 🟡 Còn mở cho C4b/C7:
-  danh sách hũ của sảnh vẫn đọc số của dòng quỹ, nên ngay sau khi nổ nó hiện số mầm trước khi xúc xắc lộ.
+- 🔴 Không chỗ nào ngoài ván hiện lần nổ trước khi ván quyết toán (`TaiXiuJackpotHistoryStore`; client lộ xúc xắc ~4 s sau `1003`,
+  quyết toán 9 s sau khi khoá):
+  - sảnh: `PublicJackpots.PoppedBeforeTheResult` có 100 — tuyến lịch sử nổ của REST không liệt kê lần nổ nào của 100. Danh sách hũ của
+    sảnh hiện số **như game đã kể** (C4b): ván của lần nổ mới nhất chưa quyết toán ⇒ tiền nổ, không phải số mầm; quyết toán xong ⇒ số của
+    dòng quỹ. Lỗ lộ ghi ở C4a đã đóng;
+  - lịch sử nổ của client đời B (`1013`, `TaiXiuJackpotHistoryCommand`): chỉ lần nổ của ván đã quyết toán, mới nhất trước; mỗi lần nổ:
+    phiên, cửa, tiền nổ, tổng phần khớp của mọi tên ở cửa nổ, tối đa 100 suất lớn nhất (tên, khớp, suất), giờ theo múi giờ nghiệp vụ;
+    `pBig`/`pSl` = số lần nổ mỗi cửa. Dây ở `../cong/go88/HOP-DONG-TAI-XIU.md` §3.8.
 - Đối soát: §9.
 
 ## 14. Lịch sử quyết định
@@ -343,5 +351,7 @@ Hũ ảo bản 2 (§2–§7), làm ở C4a (2026-12-14). Phần dây (`iJp`, `jp
 - **2026-12-14** — Tài Xỉu C4a (lead duyệt plan C4 có điều kiện): ví = `identity.player.kind = 1`; gốc góp = Σ khớp hai cửa gồm đám
   đông; đám đông chia theo tên của `crowd_chunk`; bước hũ trong savepoint. Compose ghi khoá 100 Tắt ở `&app-env` (Sunwin) và
   `&portal-env` (hai cổng); bật là commit riêng sau khi chủ chốt số và duyệt (§13.8).
+- **2026-12-14** — Tài Xỉu C4b: `iJp`/`jpV` ở `1003`, `1013` đời B, sảnh hiện số như game đã kể (đóng lỗ lộ trước khi bật hũ — điều
+  kiện của lead cổng). Giờ của `1013` in dạng `dd/MM/yyyy HH:mm:ss` (chữ mẫu của prefab là "dd/mm/yyyy"; client in thô).
 
 Nguyên văn bản 1 (cả Mô hình B, các mục B1–B5) còn trong git: `git show 5b76025:docs/THIET-KE-HU.md`.

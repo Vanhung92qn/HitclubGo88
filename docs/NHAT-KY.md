@@ -3,6 +3,64 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Pha 3 đợt 1, C4b: dây hũ Tài Xỉu đời B — `iJp`/`jpV` ở `1003`, `1013`; sảnh hiện số như game đã kể (nhánh `portal/mini-genb`)
+
+- **Việc** (bước 4b phần dây, plan C4 lead duyệt; điều kiện C4b của lead: dây `iJp`/`jpV` ở `1003` và `1013`, e2e 317 sau `1003`, dẫn
+  `file:dòng` client cho từng ô; dây ở `cong/go88/HOP-DONG-TAI-XIU.md` §3.4, §3.8):
+  - `1003` đời B mang `tJpV`, `iJp`, `jpV` ở **mọi** ván (TXC:729-731): ván nổ ⇒ `iJp:true`, `jpV` = tiền nổ; ván thường ⇒ `false`, `0`.
+    Người kể đọc một lần sau khi khoá (`ITaiXiuRoundStore.ReadJackpotAtCloseAsync` ⇒ `TaiXiuJackpotAtClose(Pool, Popped)`); thiếu dòng quỹ ⇒
+    ném lỗi (không kể số mặc định). Sunwin bỏ qua `Popped`, byte không đổi.
+  - `1013` (`TaiXiuJackpotHistoryCommand`, cần đăng nhập, ngân sách chung hàng truy vấn): `{cmd:"1013",aid:"1",L,S}` ⇒ trang `S` cỡ `L`
+    (thiếu ⇒ 100, 0; `L` 1–100, `S` ≥ 0, `S·L` không tràn). Chỉ lần nổ của ván **đã quyết toán**, mới nhất trước; `pBig`/`pSl` = số lần nổ
+    mỗi cửa; mỗi lần nổ tối đa 100 suất lớn nhất. Yêu cầu sai / lỗi DB ⇒ `jpL:[]` (client hiện "Chưa có lịch sử nổ hũ", tắt lớp đang tải).
+  - **Lỗ lộ ở sảnh của C4a đóng ở C4b** (điều kiện 3 của lead, trước commit bật): `PublicJackpots` cho 100 đọc
+    `TaiXiuJackpotHistoryStore.ReadShownPoolAsync` — lần nổ mới nhất mà ván chưa quyết toán ⇒ tiền nổ (đúng số `1003` vừa kể), quyết toán
+    xong ⇒ số dòng quỹ. Trước đó sảnh hiện số mầm ngay lúc khoá, trước khi client lộ xúc xắc.
+- **Quyết định** (ghi ở hợp đồng):
+  - `jpV` = cả tiền nổ, cùng một số cho mọi người nhận: client chỉ cất (`jackpotValueUseran`, TXC:731, không đọc ở đâu), còn `1003` là một
+    khung phát chung cho cả kênh — gửi suất riêng phải tách khung từng người, không mua được gì.
+  - `T` = `dd/MM/yyyy HH:mm:ss` theo múi giờ nghiệp vụ (`BusinessCalendar.LocalTimeOf`), theo chữ mẫu "dd/mm/yyyy" của prefab dọc; client
+    in thô (ILSH:84).
+  - `pBig`/`pSl` = số lần nổ (prefab ghi "Nổ Tài:" / "Nổ Xỉu:"; client tính % Tài từ hai số, LSH:40-46).
+  - `tB` của lần nổ = Σ phần khớp ở cửa nổ (= Σ `stake` các suất); `u` = tên mà `1007` của phiên đó hiện.
+- **Tệp chính:** `TaiXiuJackpotHistoryStore.cs` (mới), `TaiXiuRecords.cs`, `ITaiXiuRoundStore.cs`, `TaiXiuRoundStore.cs`, `TaiXiuWire.cs`
+  (Protocol), `ITaiXiuWire.cs`, `TaiXiuSimmsJsonWire.cs`, `TaiXiuSunwinWire.cs`, `TaiXiuNarrator.cs`, `TaiXiuQueries.cs`, `TaiXiuCommands.cs`,
+  `TaiXiuServiceCollectionExtensions.cs`, `PublicJackpots.cs`, `ClientConfigEndpoints.cs`; docs: `THIET-KE-HU.md` §13.8, §14;
+  `cong/go88/HOP-DONG-TAI-XIU.md` §3.4, §3.8, §9; `cong/go88/THIET-KE-SOCKET-MINI.md` §4; `THUAT-NGU.md` một dòng. Không migration.
+- **Bài mới / sửa:**
+  - e2e đời B (`SocketGatewayTests`, JSON, host thật, PG thật): ván nổ ⇒ `1003` `{d1:6,d2:6,d3:6,tJpV:1e9,iJp:true,jpV:1000000400}`;
+    `1013` trước quyết toán rỗng (và kiểm ván vẫn Closed); mọi `317` tới SAU `1003`, `317` cuối = số dư cuối = sau cược + hoàn + suất hũ;
+    `1013` sau quyết toán đúng từng ô (`T` từ `decided_at`), trang `S:1` rỗng, `tB` khớp `1007` của phiên. Ván thường: `iJp:false,jpV:0`.
+  - `TaiXiuJackpotTests` (PG thật): lần nổ không có trong lịch sử và sảnh hiện tiền nổ tới khi ván quyết toán, rồi danh sách suất khớp chi
+    tiết phiên và sảnh về dòng quỹ; ván thường sau đó ⇒ `(Seed+200, null)`; phân trang mới nhất trước + đếm mỗi cửa (lệnh huỷ không tính);
+    **huỷ token lúc bước hũ đang chờ khoá dòng quỹ** (bài lead đề nghị) ⇒ `OperationCanceledException`, ván vẫn mở, dòng quỹ không đổi, lệnh
+    còn; lần khoá sau nổ đúng.
+  - `JackpotEndpointContractTests` (Identity): danh sách hũ của sảnh cho 100 = tiền nổ khi ván Closed, = số dòng quỹ khi Settled; tuyến
+    lịch sử REST của 100 vẫn rỗng.
+  - `TaiXiuSimmsJsonWireTests`: `1003` có/không nổ, `Result(…, 0)` ⇒ lỗi; `1013` đủ ô; rỗng + Sunwin không có; `TryReadPage` 4 đúng / 7 sai.
+    `TaiXiuNarrationTests`: `1003` thêm `iJp:false,jpV:0`.
+- 🟡 **Cạm bẫy:** `ScalarAsync<DateTimeOffset>` của bộ test trên cột `timestamptz` ném `InvalidCastException` — Npgsql trả `DateTime` (UTC);
+  đọc `DateTime` rồi bọc `new DateTimeOffset(…)`.
+- **Kiểm** (PG làn, `dotnet build Platform.slnx --no-incremental` 0 cảnh báo 0 lỗi rồi `dotnet test --no-build`, cây chỉ có thay đổi này, trên
+  C4a đã rebase lên main `63bba723`): dây (`TaiXiuSimmsJsonWireTests` + `CommandReadingTests`) 39/39 · tiền (`TaiXiuJackpotTests` + T) 20/20 ·
+  e2e đời B Tài Xỉu + host Sunwin không nhận `cmd` chữ 3/3 · người kể (`TaiXiuNarratorTests` + `TaiXiuNarrationTests` +
+  `TaiXiuLoopSupervisionTests`) 145/145 · sảnh (`JackpotEndpointContractTests` + `JackpotPopAdminSwitchTests`) 20/20 · Architecture 96/96 ·
+  cả namespace `Platform.Ledger.Tests.TaiXiu` 174/174 · đối soát (`LedgerReconciler`, `Round`, `Crowd`, `Jackpot`) 68/68 · mọi bài GameHost
+  tên có Tài Xỉu 448/448 (5 benchmark bỏ qua theo thiết kế). `python -B tools/doc_refs.py` OK.
+  - 🟡 Lượt cuối có một lần đỏ `TaiXiuNarrationTests.A_round_refunded_is_told_to_its_bettors_then_the_next_round_to_everyone` ("No turn was
+    queued", chờ 5 s thật): dây Sunwin, ván huỷ — đường C4b không chạm (người kể chỉ đọc hũ khi khoá, và chỉ với dây có hũ). Chạy lại trên
+    cùng build: riêng bài 3/3 xanh, cả lớp 5/5, cả nhóm người kể 145/145; lượt trước đó cũng 145/145. Ghi lại như bài chập chờn, không sửa.
+- **Đột biến** (mỗi phép một mình, khôi phục bằng ghi tệp mới rồi build lại; chạy đúng bài phải bắt): **7/7 đỏ**, đỏ đúng chỗ khẳng định;
+  khôi phục xong 0 tệp `.orig`, build cả solution sau khôi phục exit 0, diff giữ nguyên.
+  - Người kể bỏ `Popped` (luôn `null`) ⇒ e2e đời B đỏ ở `1003` (`iJp:true,jpV:1000000400`).
+  - Lịch sử không lọc ván đã quyết toán ⇒ bài lịch sử đỏ ở "trang rỗng ngay sau khoá".
+  - Số sảnh không lọc trạng thái ván ⇒ bài lịch sử đỏ ở "sảnh về dòng quỹ sau quyết toán".
+  - Sảnh đọc dòng quỹ của 100 (lỗ lộ C4a) ⇒ bài Identity đỏ ở `balance:1000000400` khi ván Closed.
+  - Lần đọc của `1003` lấy lần nổ của ván trước (`round_id <= $2`) ⇒ bài lịch sử đỏ ở ván thường sau đó (`Popped = null`).
+  - Đổi chữ "Tài"/"Xỉu" của `eid` ⇒ bài dây `1013` đỏ. Đổi `pBig`/`pSl` ⇒ bài dây `1013` đỏ (3 và 1).
+  - Bài huỷ token **chưa đột biến thử riêng** (bài lead đề nghị, khoá hành vi chứ không chốt một dòng mã mới). Suy luận, chưa chạy: bắt cả
+    `OperationCanceledException` trong bước hũ thì lần quay về savepoint với token đã huỷ vẫn ném huỷ — cùng lý do phép M1 của lead ở C4a xanh.
+
 ## 2026-12-14 — Pha 3 đợt 1, C4a: hũ ảo Tài Xỉu 100 — cộng dồn, admin nổ, chia, trả người thật; V577 (nhánh `portal/mini-genb`)
 
 - **Việc** (bước 4b phần tiền, plan C4 lead + lead gốc duyệt có điều kiện; luật đầy đủ ở `THIET-KE-HU.md` §13.8):

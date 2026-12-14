@@ -18,6 +18,7 @@ internal sealed class TaiXiuCommands(
     TaiXiuSessionDetailCommand sessionDetail,
     TaiXiuBetHistoryCommand betHistory,
     TaiXiuChatCommand chat,
+    TaiXiuJackpotHistoryCommand jackpotHistory,
     ITaiXiuWire wire)
 {
     /// <summary>
@@ -68,8 +69,8 @@ internal sealed class TaiXiuCommands(
 
     /// <summary>
     /// The generation-B clients' requests (docs/cong/go88/HOP-DONG-TAI-XIU.md §2): Sunwin's but the bet history — they read it over
-    /// REST, and never send 1009 (TRH:19-21) — with "stop watching" (1006) when the window closes. Their 1013 (the jackpot's history)
-    /// comes with the jackpot pops.
+    /// REST, and never send 1009 (TRH:19-21) — with "stop watching" (1006) when the window closes, and the jackpot's history (1013) on the
+    /// queries' budget.
     /// </summary>
     public IReadOnlyList<ZoneCommand> DeclaredForGenerationB =>
     [
@@ -78,6 +79,7 @@ internal sealed class TaiXiuCommands(
         new ZoneCommand(TaiXiuWire.Zone, TaiXiuWire.Plugin, TaiXiuWire.Unsubscribe, QueueClass.Ordered, Unsubscriptions, RequiresLogin: true, unsubscribe),
         SessionDetailDeclared(),
         ChatDeclared(),
+        new ZoneCommand(TaiXiuWire.Zone, TaiXiuWire.Plugin, TaiXiuWire.JackpotHistory, QueueClass.Ordered, Queries, RequiresLogin: true, jackpotHistory),
     ];
 
     private ZoneCommand BetDeclared() =>

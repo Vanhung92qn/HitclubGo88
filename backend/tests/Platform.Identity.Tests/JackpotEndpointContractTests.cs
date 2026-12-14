@@ -213,6 +213,52 @@ public sealed class JackpotEndpointContractTests(PostgresFixture fixture)
         Assert.Contains("\"count\":1", await GetAsync(client, HistoryPath(skip: 0), access), StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// 🔴 Tài Xỉu decides a pop at its close and puts its pool back at the seed while the client still shakes the dice (docs/THIET-KE-HU.md
+    /// §13.8; Pha 3 C4b): the lobby's list shows what the round popped until the round is settled, then the pool; the history route lists
+    /// none of its pops (the gen-B socket's 1013 lists those of rounds that ended).
+    /// </summary>
+    [Fact]
+    public async Task Tai_xius_pool_on_the_lobbys_list_is_what_its_round_popped_until_the_round_is_settled()
+    {
+        await using var api = new ApiOverDatabase(await fixture.CreateDatabaseAsync(), null);
+        var access = await SignUpAsync(api.CreateClient(), "jackpot100");
+        await using var running = api.WithWebHostBuilder(web =>
+        {
+            web.UseSetting("Jackpot:Games:100:Enabled", "true");
+            web.UseSetting("Identity:RegistrationOpen", "false");
+        });
+        var client = running.CreateClient();
+        const string Pool = """{"code":0,"data":{"jackpots":[{"gameId":100,"gameName":"100","betting":0,"balance":1000000000}]}}""";
+        Assert.Equal(Pool, await GetAsync(client, JackpotsPath, null));
+
+        // A round closed with a pop, as the host's close leaves it: dice laid, the pool row back at V576's seed.
+        long roundId;
+        await using (var insert = api.Db.Admin.CreateCommand(
+            """
+            INSERT INTO game.round (game_id, sid, bet_ms, pay_ms, rake_bp, min_stake, opens_at, closes_at)
+            VALUES (100, 7, 22000, 15000, 200, 1000, now() - interval '30 seconds', now() - interval '8 seconds')
+            RETURNING id
+            """))
+        {
+            roundId = (long)(await insert.ExecuteScalarAsync(Ct))!;
+        }
+
+        await ExecuteAsync(api.Db, $"UPDATE game.round SET status = 2, die1 = 6, die2 = 6, die3 = 6, matched = 20000, closed_at = now() WHERE id = {roundId}");
+        await PoppedAsync(api.Db, roundId, gate: 1, amount: 1_000_000_400, results: "{6,6,6}", [(905, "lan", 20_000, 1_000_000_400)], game: 100);
+        Assert.Equal(Pool.Replace("1000000000", "1000000400", StringComparison.Ordinal), await GetAsync(client, JackpotsPath, null));
+
+        await ExecuteAsync(api.Db, $"UPDATE game.round SET status = 3, settled_at = now() WHERE id = {roundId}");
+        Assert.Equal(Pool, await GetAsync(client, JackpotsPath, null));
+        Assert.Equal(EmptyPage, await GetAsync(client, "/gw/sa/?command=fetchCardGameJackpot&gameId=100&limit=6&skip=0", access));
+    }
+
+    private static async Task ExecuteAsync(TestDatabase db, string sql)
+    {
+        await using var command = db.Admin.CreateCommand(sql);
+        Assert.Equal(1, await command.ExecuteNonQueryAsync(Ct));
+    }
+
     // The jackpots of 16 and 12 running: their switches on, sign-up closed.
     private static WebApplicationFactory<Program> Running(ApiOverDatabase api) => api.WithWebHostBuilder(web =>
     {

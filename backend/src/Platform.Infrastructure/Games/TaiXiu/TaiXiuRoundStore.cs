@@ -1484,6 +1484,27 @@ public sealed class TaiXiuRoundStore(
         return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is long amount ? amount : null;
     }
 
+    public async Task<TaiXiuJackpotAtClose?> ReadJackpotAtCloseAsync(long roundId, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            $"""
+            SELECT j.amount,
+                   (SELECT p.amount FROM game.jackpot_pop AS p
+                     WHERE p.game_id = j.game_id AND p.round_id = $2 AND p.status = {(short)JackpotPopStatus.Popped})
+              FROM game.jackpot_pool AS j
+             WHERE j.game_id = $1
+            """);
+        command.Parameters.Add(Smallint(GameId));
+        command.Parameters.Add(Bigint(roundId));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
+            ? new TaiXiuJackpotAtClose(reader.GetInt64(0), reader.IsDBNull(1) ? null : reader.GetInt64(1))
+            : null;
+    }
+
+    public Task<TaiXiuJackpotPage> ReadJackpotPopsAsync(int skip, int limit, CancellationToken cancellationToken) =>
+        new TaiXiuJackpotHistoryStore(dataSource).ReadPopsAsync(skip, limit, cancellationToken);
+
     public async Task<SessionDetailRecord?> ReadSessionDetailAsync(long sid, int limit, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);

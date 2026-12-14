@@ -176,7 +176,8 @@ Mỗi bước: việc → hiện vật kiểm được + phép đột biến ch�
      - **C4a xong 2026-12-14** (chi tiết ở `../../NHAT-KY.md`): cộng dồn, admin nổ, chia, trả người thật qua sổ cái trước quyết toán
        (`../../THIET-KE-HU.md` §13.8). V577: hàm hỏi nổ và hàm bảng hũ của admin. Khoá `Jackpot__Games__100__Enabled` Tắt ở `&app-env`
        (Sunwin) và `&portal-env` (hai cổng); bật là commit riêng sau khi chủ chốt số và duyệt;
-     - C4b: dây — `iJp`, `jpV` ở `1003`, `1013`, e2e đời B (317 tới SAU 1003).
+     - **C4b xong 2026-12-14**: dây — `iJp`, `jpV` ở mọi `1003`, `1013` (chỉ lần nổ của ván đã quyết toán), e2e đời B ván nổ (317 tới SAU
+       1003, suất hũ ở 317 cuối) và ván thường; danh sách hũ của sảnh hiện số như game đã kể (đóng lỗ lộ của C4a trước khi bật).
 5. **Trên Dưới đời B.**
    - Hiện vật: e2e (bắt đầu, đoán, dừng, hết giờ máy đoán thay). Lệnh lỗi thời sau khi phiên hết ⇒ server trả 1500 không có `ss`,
      như Sunwin. Phần client của câu 1 kiểm trong Preview, cùng gói vá client kế.

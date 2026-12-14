@@ -4,6 +4,7 @@ using System.Net.WebSockets;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Platform.Core.Identity;
+using Platform.Core.Time;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Ledger.Tests.TaiXiu;
@@ -90,7 +91,7 @@ public sealed partial class SocketGatewayTests
         var returned = position.Refund!.Value + position.Payout!.Value;
         Assert.Equal(10_000L, position.Refund!.Value);
         Assert.Equal($$"""[5,{"cmd":1004,"G":0,"GX":{{returned}},"gR":10000,"gB":30000,"gBB":20000}]""", settlement);
-        Assert.Equal($$"""[5,{"cmd":1003,"d1":{{dice.First}},"d2":{{dice.Second}},"d3":{{dice.Third}},"tJpV":1000000000}]""", result.Frame);
+        Assert.Equal($$"""[5,{"cmd":1003,"d1":{{dice.First}},"d2":{{dice.Second}},"d3":{{dice.Third}},"tJpV":1000000000,"iJp":false,"jpV":0}]""", result.Frame);
 
         // The window opened in the result phase (HDTX §3.1): the dice at its root, the player's own bet with what the round returned.
         await SendTextAsync(mini, TaiXiuText(1005));
@@ -129,6 +130,92 @@ public sealed partial class SocketGatewayTests
         await SendTextAsync(mini, TaiXiuText("\"1007\"", $$""" "sid":"{{round.Sid}}","aid":"1" """));
         Assert.Equal(1007, JsonNode.Parse(await ReceiveTextAsync(mini))![1]!["cmd"]!.GetValue<long>());
     }
+
+    /// <summary>
+    /// Pha 3 C4b on the real database, the jackpot on (docs/THIET-KE-HU.md §13.8; HOP-DONG-TAI-XIU.md §3.4, §3.8, §5): an ask on Tài, a
+    /// player 30,000 there against 20,000 on Xỉu — 10,000 back, 20,000 matched a side, 400 into V576's pool. The 1003 lays 6-6-6 with
+    /// <c>iJp</c> true and what popped, the label at the seed. A 1013 before the settlement lists nothing (the round has not ended); the
+    /// card socket's 317 come after the 1003 and the last one holds the share; the 1013 after lists the pop, the player's match as the
+    /// 1007 of the session shows it.
+    /// </summary>
+    [Fact]
+    public async Task A_generation_b_tai_xiu_pop_is_told_in_its_1003_paid_in_a_317_after_it_and_listed_by_1013_once_its_round_ended()
+    {
+        await using var host = await GenerationBHostAsync(
+            settings: new Dictionary<string, string> { ["Jackpot:Games:100:Enabled"] = "true", ["Identity:RegistrationOpen"] = "false" });
+        await host.StartBusAsync();
+        var round = await OpenTaiXiuRoundAsync(host);
+        var tai = await host.SignUpAsync("genbjp01", "genbjpshow1");
+        var xiu = await host.SignUpAsync("genbjp02", "genbjpshow2");
+        var asker = await host.SignUpAsync("genbjp03", "genbjpshow3");
+        using var card = await GenerationBCardAsync(host, tai);
+        await using var consumer = await host.StartLedgerConsumerAsync();
+        using var mini = await GenerationBMiniAsync(host, tai);
+        using var other = await GenerationBMiniAsync(host, xiu);
+        using var peek = await GenerationBMiniAsync(host, asker);
+
+        await SendTextAsync(mini, TaiXiuText(1005));
+        Assert.Equal(1_000_000_000, JsonNode.Parse(await ReceiveTextAsync(mini))![1]!["tJpV"]!.GetValue<long>());
+        await SendTextAsync(mini, TaiXiuText(1000, $$""" "b":30000,"sid":{{round.Sid}},"aid":1,"eid":1,"sqe":false,"a":false """));
+        Assert.Equal("""[5,{"cmd":1000,"aid":1,"eid":1,"tB":30000,"tEB":30000,"tU":1}]""", await ReceiveTextAsync(mini));
+        var afterBet = await ReceiveTextAsync(card);
+        Assert.Equal(await BalancesPushedAsync(host, tai.PlayerId), afterBet);
+        await SendTextAsync(other, TaiXiuText(1000, $$""" "b":20000,"sid":{{round.Sid}},"aid":1,"eid":2,"sqe":false,"a":false """));
+        Assert.Equal("""[5,{"cmd":1000,"aid":1,"eid":2,"tB":20000,"tEB":20000,"tU":1}]""", await ReceiveTextAsync(other));
+        Assert.True((await new TaiXiuJackpotAsker(host.Db.App).AskAsync(TaiXiuRoundStore.GameId, TaiXiuWire.Tai, "the tests", null, Ct)).Stands);
+
+        var clock = Stopwatch.StartNew();
+        var playing = PlayOutAsync(host, round);
+        var settlement = (await UntilCommandAsync(mini, 1004))[^1];
+        var result = await ReceiveTextAtAsync(mini, clock, TimeSpan.FromSeconds(60));
+        Assert.Equal("""[5,{"cmd":1003,"d1":6,"d2":6,"d3":6,"tJpV":1000000000,"iJp":true,"jpV":1000000400}]""", result.Frame);
+        var position = (await new TaiXiuWorld(host.Db).Store.ReadPositionsAsync(round.Id, Ct)).Single(p => p.PlayerId == tai.PlayerId);
+        var returned = position.Refund!.Value + position.Payout!.Value;
+        Assert.Equal($$"""[5,{"cmd":1004,"G":0,"GX":{{returned}},"gR":10000,"gB":30000,"gBB":20000}]""", settlement);
+
+        // TXC:815-817: the history, asked before the round is settled, lists nothing — its pop waits for the round to end.
+        await SendTextAsync(peek, TaiXiuText("\"1013\"", """ "aid":"1","L":1,"S":0 """));
+        Assert.Equal("""[5,{"cmd":1013,"jpL":[]}]""", await ReceiveTextAsync(peek));
+        Assert.True(
+            (await new TaiXiuWorld(host.Db).Store.ReadRoundAsync(round.Id, Ct))!.Status == RoundStatus.Closed,
+            "The round was settled before the 1013 was answered (the machine stalled for seconds): nothing was shown. Run it again.");
+
+        var settled = await playing;
+        Assert.Equal(RoundStatus.Settled, settled.Status);
+        // HDTX §5: every 317 of the round comes after its 1003 — the pop's transfer, then the settlement —; the last holds both.
+        var expected = await BalancesPushedAsync(host, tai.PlayerId);
+        var pushes = new List<(string Frame, TimeSpan At)>();
+        while (pushes.Count == 0 || pushes[^1].Frame != expected)
+        {
+            Assert.True(pushes.Count < 3, $"No 317 of the settled balance in {string.Join(" ", pushes.Select(p => p.Frame))}");
+            pushes.Add(await ReceiveTextAtAsync(card, clock, TimeSpan.FromSeconds(60)));
+        }
+
+        Assert.All(pushes, push => Assert.True(push.At > result.At, $"317 at {push.At}, 1003 at {result.At}"));
+        Assert.All(pushes, push => Assert.Equal(317, JsonNode.Parse(push.Frame)![1]!["cmd"]!.GetValue<long>()));
+        Assert.Equal(
+            Gold(afterBet) + returned + 1_000_000_400,
+            Gold(expected));
+
+        // The history now: the pop, its time on the business clock.
+        var decidedAt = new DateTimeOffset(await host.Db.ScalarAsync<DateTime>($"SELECT decided_at FROM game.jackpot_pop WHERE round_id = {round.Id} AND status = 2"));
+        var at = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId).LocalTimeOf(decidedAt).ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture);
+        await SendTextAsync(peek, TaiXiuText("\"1013\"", """ "aid":"1","L":1,"S":0 """));
+        Assert.Equal(
+            $$"""[5,{"cmd":1013,"jpL":[{"sid":{{round.Sid}},"eid":"Tài","tB":20000,"tJpV":1000000400,"us":[{"u":"genbjpshow1","jpV":1000000400,"tB":20000}],"T":"{{at}}"}],"pBig":1,"pSl":0}]""",
+            Unescape(await ReceiveTextAsync(peek)));
+        // The next page: none.
+        await SendTextAsync(peek, TaiXiuText("\"1013\"", """ "aid":"1","L":1,"S":1 """));
+        Assert.Equal("""[5,{"cmd":1013,"jpL":[]}]""", await ReceiveTextAsync(peek));
+        // The same session's 1007: the player's bet on Tài, less what balancing gave back, is the share's tB.
+        await SendTextAsync(peek, TaiXiuText("\"1007\"", $$""" "sid":"{{round.Sid}}","aid":"1" """));
+        var bets = JsonNode.Parse(await ReceiveTextAsync(peek))![1]!["bs"]!.AsArray();
+        var own = Assert.Single(bets, bet => bet!["eid"]!.GetValue<int>() == TaiXiuWire.Tai)!;
+        Assert.Equal(20_000, own["b"]!.GetValue<long>() - own["rf"]!.GetValue<long>());
+    }
+
+    /// <summary>The <c>gold</c> of a 317 frame.</summary>
+    private static long Gold(string frame) => JsonNode.Parse(frame)![1]!["As"]!["gold"]!.GetValue<long>();
 
     /// <summary>Sunwin's client writes every cmd as a number: on its host a cmd written as a string is no command — nothing answers it.</summary>
     [Fact]

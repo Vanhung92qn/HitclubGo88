@@ -22,6 +22,9 @@ public static class TaiXiuWire
     public const long BetHistory = 1009;
     public const long Chat = 1011;
 
+    /// <summary>The generation-B clients' jackpot history, asked and answered under this number (docs/cong/go88/HOP-DONG-TAI-XIU.md §2, §3.8).</summary>
+    public const long JackpotHistory = 1013;
+
     // Server to client.
     public const long NewRound = 1002;
     public const long Result = 1003;

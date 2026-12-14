@@ -1,5 +1,8 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
+using Platform.Core.Time;
 using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Protocol.TaiXiu;
 
 namespace Platform.GameHost.Games.TaiXiu;
@@ -11,6 +14,8 @@ namespace Platform.GameHost.Games.TaiXiu;
 /// <list type="bullet">
 /// <item>The jackpot (<c>tJpV</c>) in every 1005 and every 1003: the client sets its label from a 1003 unconditionally (TXC:729) and
 /// runs it to that number when it reveals the dice (TXC:1193-1196) — a 1003 without it runs the label to NaN.</item>
+/// <item>A 1003 says whether the round popped the jackpot (<c>iJp</c>, TXC:730: the dragon once the dice show, TXC:1197-1199, 1214-1227)
+/// and what it popped (<c>jpV</c>, TXC:731: kept, never shown) — both in every 1003, false and 0 for a round that popped nothing.</item>
 /// <item>A 1005 in the result phase carries the dice at its root (without them the client redraws neither the history nor the totals,
 /// TXC:672-707) and, in the player's own bet, <c>GX</c>: what the round returned to them, as the 1004's <c>GX</c> (the lead's default,
 /// 2026-12-14).</item>
@@ -20,6 +25,7 @@ namespace Platform.GameHost.Games.TaiXiu;
 /// <item>A 1007 "not ended" names a session: the client takes <c>sid</c> at or past the one it shows for "Phiên chưa kết thúc"
 /// (TXC:800-814), and reads <c>bs</c> whatever it is told.</item>
 /// <item>The 1007 request writes its <c>sid</c> and <c>aid</c> as strings (TRH:54-61).</item>
+/// <item>1013, the jackpot's history (<see cref="JackpotHistory"/>), this wire's alone.</item>
 /// </list>
 /// </summary>
 internal sealed class TaiXiuSimmsJsonWire : ITaiXiuWire
@@ -67,10 +73,14 @@ internal sealed class TaiXiuSimmsJsonWire : ITaiXiuWire
 
     public JsonArray NewRound(long sid) => TaiXiuFrames.NewRound(sid);
 
-    public JsonArray Result(int die1, int die2, int die3, long? jackpotShown)
+    public JsonArray Result(int die1, int die2, int die3, long? jackpotShown, long? popped)
     {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(popped ?? 1, nameof(popped));
         var frame = TaiXiuFrames.Result(die1, die2, die3);
-        BodyOf(frame)["tJpV"] = Int(Shown(jackpotShown));
+        var body = BodyOf(frame);
+        body["tJpV"] = Int(Shown(jackpotShown));
+        body["iJp"] = JsonValue.Create(popped is not null);
+        body["jpV"] = Int(popped ?? 0);
         return frame;
     }
 
@@ -109,6 +119,53 @@ internal sealed class TaiXiuSimmsJsonWire : ITaiXiuWire
         return frame;
     }
 
+    /// <summary>
+    /// 1013 as the popup reads it (TXC:815-817; LSH:40-46; ILSH:18-89; docs/cong/go88/HOP-DONG-TAI-XIU.md §3.8). <c>jpL</c> empty ⇒ the
+    /// client toasts "Chưa có lịch sử nổ hũ" and opens nothing; so an answer with no pop carries nothing else. Otherwise:
+    /// <list type="bullet">
+    /// <item><c>pBig</c>, <c>pSl</c>: how many pops each side has had — the popup prints Tài's share as <c>100·pBig/(pBig+pSl)</c> beside
+    /// "Nổ Tài:" and the rest beside "Nổ Xỉu:" (LSH:41-44; the prefab's labels).</item>
+    /// <item>Each pop: <c>sid</c> its session; <c>eid</c> the side as a word — the item compares it, lower-cased, with "tài" (ILSH:25-36);
+    /// <c>tB</c> what every name matched on that side (shown when not 0, ILSH:37-42); <c>tJpV</c> what popped (ILSH:43); <c>us</c> its
+    /// shares, <c>{u, jpV, tB}</c>: the name, its share, what it matched (ILSH:44-61; the item sorts them by <c>jpV</c> and shows 20, its
+    /// "Xem thêm" the rest); <c>T</c> when, a text printed as it is (ILSH:84): the business clock's
+    /// <c>dd/MM/yyyy HH:mm:ss</c> — the prefab's placeholder is "dd/mm/yyyy".</item>
+    /// </list>
+    /// </summary>
+    public JsonArray JackpotHistory(TaiXiuJackpotPage? page, BusinessCalendar calendar)
+    {
+        ArgumentNullException.ThrowIfNull(calendar);
+        var body = new JsonObject { ["cmd"] = Int(TaiXiuWire.JackpotHistory) };
+        if (page is not { Pops.Count: > 0 })
+        {
+            body["jpL"] = new JsonArray();
+            return Frame(body);
+        }
+
+        body["jpL"] = new JsonArray([.. page.Pops.Select(pop => (JsonNode)new JsonObject
+        {
+            ["sid"] = Int(pop.Sid),
+            ["eid"] = pop.Gate switch
+            {
+                TaiXiuWire.Tai => "Tài",
+                TaiXiuWire.Xiu => "Xỉu",
+                _ => throw new InvalidOperationException($"Tài Xỉu's pop of session {pop.Sid} names side {pop.Gate}."),
+            },
+            ["tB"] = Int(pop.Matched),
+            ["tJpV"] = Int(pop.Amount),
+            ["us"] = new JsonArray([.. pop.Winners.Select(winner => (JsonNode)new JsonObject
+            {
+                ["u"] = winner.DisplayName,
+                ["jpV"] = Int(winner.Won),
+                ["tB"] = Int(winner.Stake),
+            })]),
+            ["T"] = calendar.LocalTimeOf(pop.At).ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture),
+        })]);
+        body["pBig"] = Int(page.TaiPops);
+        body["pSl"] = Int(page.XiuPops);
+        return Frame(body);
+    }
+
     /// <summary>The jackpot a frame shows: the narrator reads it for this wire (<see cref="ShowsJackpot"/>), so none is a fault.</summary>
     private static long Shown(long? jackpotShown) =>
         jackpotShown ?? throw new InvalidOperationException("A generation-B Tài Xỉu frame shows the jackpot, and none was read.");
@@ -120,6 +177,9 @@ internal sealed class TaiXiuSimmsJsonWire : ITaiXiuWire
     }
 
     private static JsonObject BodyOf(JsonArray frame) => (JsonObject)frame[1]!;
+
+    /// <summary>A server frame of the minigame socket, <c>[5,{cmd,…}]</c> (docs/cong/go88/HOP-DONG-TAI-XIU.md §3).</summary>
+    private static JsonArray Frame(JsonObject body) => [Int(5), body];
 
     private static JsonValue Int(long value) => JsonValue.Create(value);
 }

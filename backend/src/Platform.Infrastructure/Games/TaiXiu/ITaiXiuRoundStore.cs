@@ -38,6 +38,19 @@ public interface ITaiXiuRoundStore
     /// </summary>
     Task<long?> ReadJackpotShownAsync(CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The jackpot as <paramref name="roundId"/>'s close left it, in one statement: the pool now and what the round popped
+    /// (<see cref="TaiXiuJackpotAtClose"/>). Null when the database holds no pool for the game. Read for a wire that shows the jackpot
+    /// alone, once the close committed (generation B's 1003: <c>tJpV</c>, <c>iJp</c>, <c>jpV</c>).
+    /// </summary>
+    Task<TaiXiuJackpotAtClose?> ReadJackpotAtCloseAsync(long roundId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// A page of the jackpot's pops of rounds that ended, newest first, and how many each side has had
+    /// (<see cref="TaiXiuJackpotHistoryStore.ReadPopsAsync"/>): generation B's 1013.
+    /// </summary>
+    Task<TaiXiuJackpotPage> ReadJackpotPopsAsync(int skip, int limit, CancellationToken cancellationToken);
+
     Task<SideTotals> ReadSideTotalsAsync(long roundId, CancellationToken cancellationToken);
 
     /// <summary>Every position of a round, by player.</summary>

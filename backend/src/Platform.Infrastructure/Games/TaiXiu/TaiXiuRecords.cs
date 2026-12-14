@@ -107,6 +107,12 @@ public sealed record SessionDetailRecord(RoundRecord Round, IReadOnlyList<Sessio
 /// <param name="PlacedAt">When the player's first bet of the round went in.</param>
 public sealed record BetHistoryRecord(long Sid, Side Side, Dice Dice, long Stake, long Refund, long Payout, DateTimeOffset PlacedAt);
 
+/// <summary>
+/// The jackpot a round's close leaves to show with its dice (generation B's 1003, docs/cong/go88/HOP-DONG-TAI-XIU.md §3.4): the pool as its
+/// row holds it now — back at its seed when the round popped —, and what the round popped, null when it popped nothing.
+/// </summary>
+public sealed record TaiXiuJackpotAtClose(long Pool, long? Popped);
+
 /// <summary>A player who had bet in a round refunded whole: the round's session, and when it was refunded.</summary>
 public sealed record RefundedBettorRecord(long Sid, DateTimeOffset VoidedAt, long PlayerId);
 

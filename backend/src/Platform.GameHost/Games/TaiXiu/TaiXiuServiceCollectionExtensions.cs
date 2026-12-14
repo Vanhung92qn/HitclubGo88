@@ -83,6 +83,7 @@ internal static class TaiXiuServiceCollectionExtensions
             .AddSingleton<TaiXiuSessionDetailCommand>()
             .AddSingleton<TaiXiuBetHistoryCommand>()
             .AddSingleton<TaiXiuChatCommand>()
+            .AddSingleton<TaiXiuJackpotHistoryCommand>()
             .AddSingleton<TaiXiuBetCommand>()
             .AddSingleton<TaiXiuCommands>();
     }

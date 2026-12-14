@@ -131,8 +131,8 @@ public sealed class TaiXiuNarrationTests(PostgresFixture fixture)
         await world.MakeDueAsync(round.Id, Ct);
         Assert.True(await world.Store.CloseAsync(lease, round.Id, new Dice(2, 5, 6), Ct));
 
-        // TXC:729: the label set from every 1003; HDTX §3.3: the 1004 first.
-        const string Dice = """[5,{"cmd":1003,"d1":2,"d2":5,"d3":6,"tJpV":1000000000}]""";
+        // TXC:729-731: the label and whether the round popped, set from every 1003; HDTX §3.3: the 1004 first.
+        const string Dice = """[5,{"cmd":1003,"d1":2,"d2":5,"d3":6,"tJpV":1000000000,"iJp":false,"jpV":0}]""";
         Assert.Equal(["""[5,{"cmd":1004,"G":0,"GX":7940,"gR":2000,"gB":5000,"gBB":3000}]""", Dice], await taiZone.TurnBeyondTotalsAsync());
         Assert.Equal(["""[5,{"cmd":1004,"gBB":3000}]""", Dice], await onlooker.TurnBeyondTotalsAsync());
 

@@ -527,6 +527,14 @@ internal sealed class ScriptedRounds : ITaiXiuRoundStore
 
     public Task<long?> ReadJackpotShownAsync(CancellationToken cancellationToken) => Task.FromResult(JackpotShown);
 
+    /// <summary>What every round popped, by round id: <see cref="ReadJackpotAtCloseAsync"/> tells it with <see cref="JackpotShown"/>.</summary>
+    public Dictionary<long, long> Popped { get; } = [];
+
+    public Task<TaiXiuJackpotAtClose?> ReadJackpotAtCloseAsync(long roundId, CancellationToken cancellationToken) =>
+        Task.FromResult(JackpotShown is { } pool ? new TaiXiuJackpotAtClose(pool, Popped.TryGetValue(roundId, out var popped) ? popped : null) : null);
+
+    public Task<TaiXiuJackpotPage> ReadJackpotPopsAsync(int skip, int limit, CancellationToken cancellationToken) => throw new NotSupportedException();
+
     public Task<IReadOnlyList<RoundRecord>> ReadHistoryAsync(int count, CancellationToken cancellationToken)
     {
         if (HistoryFault is { } fault)

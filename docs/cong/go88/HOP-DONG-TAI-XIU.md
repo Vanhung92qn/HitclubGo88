@@ -158,15 +158,16 @@ không thắng, mà cờ thắng được tính ở đây (TXC:1107-1109, 1419 [
 |---|---|---|
 | `d1`..`d3` | 1–6 | Xúc xắc; Tài khi tổng > 10 |
 | `tJpV` | số | Gán **vô điều kiện** (TXC:729), và lúc lộ nhãn hũ chạy tới số này (TXC:1193-1196) ⇒ **luôn gửi**; thiếu thì nhãn chạy tới NaN [AGENT: `GameUtils.ts:342-357`] |
-| `iJp` | bool | Có nổ hũ ⇒ hoạt cảnh rồng |
-| `jpV` | số | Chỉ cất, không dùng |
+| `iJp` | bool | Có nổ hũ ⇒ hoạt cảnh rồng lúc lộ xúc xắc (TXC:730, 1197-1199, 1214-1227 [TỰ ĐỌC]) |
+| `jpV` | số | Chỉ cất, không dùng (TXC:731; biến `jackpotValueUseran` chỉ được gán [TỰ ĐỌC]) |
 | `gBB` | số | Khác 0 ⇒ đặt tổng hai cửa |
 | `tUB`, `tUS` | số | Số người Tài / Xỉu; chỉ dùng khi có **cả hai** khoá |
 
 Nhận `1003`, client khoá nhãn số dư (`isCanGetREFRESH_MONEY = false`) tới lúc lộ xúc xắc (mục 5).
 
 Ván nổ hũ (từ C4a; luật ở `../../THIET-KE-HU.md` §13.8): `d1..d3` là xúc xắc mẫu — 6-6-6 khi nổ cửa Tài, 1-1-1 khi nổ cửa Xỉu; `tJpV` là
-số của dòng quỹ đã về mầm. `iJp` và `jpV` lên dây ở C4b.
+số của dòng quỹ đã về mầm. Server gửi `iJp` và `jpV` ở **mọi** `1003` (C4b): ván nổ ⇒ `true` và tiền nổ (cả hũ, cùng một số cho mọi
+người nhận); ván thường ⇒ `false` và `0`.
 
 ### 3.5 `1000` — xác nhận cược; `1008` — tổng
 
@@ -212,11 +213,21 @@ nguyên**, không về 0. Khung cho một `aid` client chưa có (chưa nhận `
 
 ### 3.8 `1013` — lịch sử nổ hũ
 
-TXC:815-817, LSH:40-46 [TỰ ĐỌC]; ILSH:24-84 [AGENT].
-- `jpL` rỗng hoặc thiếu ⇒ toast "Chưa có lịch sử nổ hũ".
-- `pBig`, `pSl` ⇒ % Tài = `100·pBig/(pBig+pSl)`, in bằng `toString()` (không làm tròn).
-- Mỗi mục `jpL`: `sid`; `eid` là chữ, so (sau khi thường hoá) với "tài"; `tB` (chỉ hiện khi khác 0); `tJpV` tiền nổ; `us[]{u,jpV,tB?}`
-  (client tự sắp theo `jpV`); `T` chuỗi giờ, in thô.
+TXC:815-817, LSH:40-53 [TỰ ĐỌC]; ILSH:18-89 [TỰ ĐỌC, C4b]. Hitclub: cùng hai tệp, chỉ khác đường import.
+- `jpL` rỗng hoặc thiếu ⇒ toast "Chưa có lịch sử nổ hũ"; chỉ khung `1013` gỡ lớp "đang tải" (TXC:816).
+- `pBig`, `pSl` ⇒ % Tài = `100·pBig/(pBig+pSl)`, in bằng `toString()` (không làm tròn) cạnh chữ "Nổ Tài:" / "Nổ Xỉu:" của prefab.
+- Mỗi mục `jpL`: `sid`; `eid` là chữ, so (sau khi thường hoá) với "tài" (ILSH:26); `tB` (chỉ hiện khi khác 0, in thô, ILSH:37-42);
+  `tJpV` tiền nổ (ILSH:43); `us[]{u,jpV,tB?}` (client tự sắp theo `jpV`, hiện 20 dòng, nút "Xem thêm" hiện nốt, ILSH:44-61, 90-100);
+  `T` chuỗi giờ, in thô (ILSH:84).
+- Popup luôn tưởng có 100 trang (LSH:47-50) và hỏi trang `S` với `L:1` (LSH:51-53).
+
+Server (C4b, `TaiXiuJackpotHistoryCommand`, ngân sách chung với `1007`):
+- Đọc `aid` = 1 (chữ hoặc số), `L` (1–100), `S` ≥ 0; dạng ngắn không có `L`, `S` (TRH:62-74, không màn nào gửi) = 100 lần nổ đầu.
+  Yêu cầu sai, vượt ngân sách, lỗi DB ⇒ `{cmd:1013, jpL:[]}`.
+- Chỉ lần nổ của ván **đã quyết toán**, mới nhất trước: lần nổ không lộ trước khi client lộ xúc xắc.
+- `eid` = "Tài" / "Xỉu"; `tB` = tổng phần khớp của mọi tên ở cửa nổ (bằng tổng `stake` các suất); `us` tối đa 100 suất lớn nhất, `u` =
+  tên mà `1007` của phiên đó hiện, `tB` = phần khớp của tên đó; `T` = `dd/MM/yyyy HH:mm:ss` theo múi giờ nghiệp vụ (chữ mẫu của prefab
+  dọc là "dd/mm/yyyy" [TỰ ĐỌC, `_frompack/contentLshuTx_portrait_7c3e8077.prefab`]); `pBig`/`pSl` = số lần nổ của mỗi cửa (ván đã quyết toán).
 
 ### 3.9 `1015`, `1016` — chỉ cho icon sảnh
 
@@ -321,7 +332,7 @@ làm theo từ bước 4a (`TaiXiuSimmsJsonWire`).
    sử hũ bấm được (TXC:1611). — **Chủ chốt 13/12** ("Theo đề xuất"): hũ ảo, admin cho nổ (`../../THIET-KE-HU.md` bản 2). Dòng quỹ
    gid 100 ở V576: mầm 1.000.000.000, góp 100 phần vạn, trần 50.000.000.000 (đề xuất của làn, chờ chủ — lead hỏi 14/12). `tJpV` ở mọi `1005`
    và `1003` là số của dòng đó. Cộng dồn, admin nổ, chia và trả người thật: **C4a** (14/12; ví = `identity.player.kind = 1`, luật ở
-   `../../THIET-KE-HU.md` §13.8; khoá Tắt ở cả hai cổng tới khi chủ duyệt bật). `iJp`, `jpV`, `1013`: C4b.
+   `../../THIET-KE-HU.md` §13.8; khoá Tắt ở cả hai cổng tới khi chủ duyệt bật). `iJp`, `jpV`, `1013`: **C4b** (14/12, mục 3.4, 3.8).
 3. `b.GX` ở ảnh chụp gS 3 là tổng trả về hay chỉ phần thắng? — **Chốt**: tổng trả về, như `GX` của `1004` (hoàn cân cửa + tiền thắng).
 4. `tst` của `1011` mang giá trị gì? Server gửi giá trị riêng cho mỗi dòng, hay bỏ hẳn ô này? — **Chốt**: không gửi `tst`; `1005` cũng
    không gửi `hst` (chỉ `htr`).

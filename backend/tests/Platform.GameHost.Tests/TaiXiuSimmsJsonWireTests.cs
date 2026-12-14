@@ -1,6 +1,10 @@
 using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using System.Text.Json.Nodes;
+using Platform.Core.Time;
 using Platform.GameHost.Games.TaiXiu;
+using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Protocol;
 using Platform.Protocol.TaiXiu;
 
@@ -65,12 +69,18 @@ public sealed class TaiXiuSimmsJsonWireTests
     }
 
     [Fact]
-    public void Every_result_carries_the_jackpot_label_and_sunwins_carries_none()
+    public void Every_result_carries_the_jackpot_label_and_whether_the_round_popped_and_sunwins_carries_none()
     {
-        // TXC:729 sets the label from every 1003; TXC:1193-1196 runs it there at the reveal.
-        Assert.Equal("""[5,{"cmd":1003,"d1":2,"d2":5,"d3":6,"tJpV":1000123456}]""", Json(GenerationB.Result(2, 5, 6, 1_000_123_456)));
-        Assert.Equal("""[5,{"cmd":1003,"d1":2,"d2":5,"d3":6}]""", Json(Sunwin.Result(2, 5, 6, null)));
-        Assert.Equal(Hex(TaiXiuFrames.Result(2, 5, 6)), Hex(Sunwin.Result(2, 5, 6, 1_000_123_456)));
+        // TXC:729 sets the label from every 1003; TXC:1193-1196 runs it there at the reveal. TXC:730-731: iJp the dragon once the dice
+        // show (TXC:1197-1199, 1214-1227), jpV kept and never shown.
+        Assert.Equal(
+            """[5,{"cmd":1003,"d1":2,"d2":5,"d3":6,"tJpV":1000123456,"iJp":false,"jpV":0}]""",
+            Json(GenerationB.Result(2, 5, 6, 1_000_123_456, null)));
+        Assert.Equal(
+            """[5,{"cmd":1003,"d1":6,"d2":6,"d3":6,"tJpV":1000000000,"iJp":true,"jpV":2000200}]""",
+            Json(GenerationB.Result(6, 6, 6, 1_000_000_000, 2_000_200)));
+        Assert.Equal("""[5,{"cmd":1003,"d1":2,"d2":5,"d3":6}]""", Json(Sunwin.Result(2, 5, 6, null, null)));
+        Assert.Equal(Hex(TaiXiuFrames.Result(6, 6, 6)), Hex(Sunwin.Result(6, 6, 6, 1_000_000_000, 2_000_200)));
     }
 
     [Fact]
@@ -78,8 +88,71 @@ public sealed class TaiXiuSimmsJsonWireTests
     {
         Assert.True(GenerationB.ShowsJackpot);
         Assert.False(Sunwin.ShowsJackpot);
-        Assert.Throws<InvalidOperationException>(() => GenerationB.Result(2, 5, 6, null));
+        Assert.Throws<InvalidOperationException>(() => GenerationB.Result(2, 5, 6, null, null));
         Assert.Throws<InvalidOperationException>(() => GenerationB.Snapshot(Betting(jackpot: null)));
+        // A pop of nothing is no pop: never "iJp":true with a jpV of 0.
+        Assert.Throws<ArgumentOutOfRangeException>(() => GenerationB.Result(6, 6, 6, 1_000_000_000, 0));
+    }
+
+    [Fact]
+    public void A_jackpot_history_lists_each_pop_as_the_popup_reads_it_on_the_business_clock()
+    {
+        var page = new TaiXiuJackpotPage(
+            [
+                new TaiXiuJackpotPopLine(1201, TaiXiuWire.Tai, 2_001_400, new DateTimeOffset(2026, 12, 14, 17, 5, 9, TimeSpan.Zero), 70_000,
+                    [new("crowdname801", 30_000, 857_743), new("genbtxshow1", 30_000, 857_743), new("bot01", 10_000, 285_914)]),
+                new TaiXiuJackpotPopLine(1190, TaiXiuWire.Xiu, 1_000_200, new DateTimeOffset(2026, 12, 13, 23, 59, 59, TimeSpan.Zero), 10_000,
+                    [new("genbtxshow2", 10_000, 1_000_200)]),
+            ],
+            TaiPops: 3,
+            XiuPops: 1);
+
+        // LSH:40-46, ILSH:18-89 (docs/cong/go88/HOP-DONG-TAI-XIU.md §3.8): eid a word, tB every name's match, T the business clock's text —
+        // 17:05:09 UTC is 00:05:09 of the next day in Asia/Ho_Chi_Minh.
+        Assert.Equal(
+            """[5,{"cmd":1013,"jpL":[{"sid":1201,"eid":"Tài","tB":70000,"tJpV":2001400,"us":["""
+            + """{"u":"crowdname801","jpV":857743,"tB":30000},{"u":"genbtxshow1","jpV":857743,"tB":30000},{"u":"bot01","jpV":285914,"tB":10000}],"T":"15/12/2026"""
+            + """ 00:05:09"},{"sid":1190,"eid":"Xỉu","tB":10000,"tJpV":1000200,"us":[{"u":"genbtxshow2","jpV":1000200,"tB":10000}],"T":"14/12/2026"""
+            + """ 06:59:59"}],"pBig":3,"pSl":1}]""",
+            Unescaped(GenerationB.JackpotHistory(page, Calendar)));
+        // The item compares eid, lower-cased, with "tài" (ILSH:26): the word itself, never an escape the client would not read back.
+        Assert.Equal("tài", JsonNode.Parse(Json(GenerationB.JackpotHistory(page, Calendar)))![1]!["jpL"]![0]!["eid"]!.GetValue<string>().ToLowerInvariant());
+    }
+
+    [Fact]
+    public void A_jackpot_history_with_no_pop_carries_nothing_else_and_sunwin_has_none()
+    {
+        // TXC:815-817: jpL empty ⇒ "Chưa có lịch sử nổ hũ", the loading overlay down, nothing else read.
+        Assert.Equal("""[5,{"cmd":1013,"jpL":[]}]""", Json(GenerationB.JackpotHistory(null, Calendar)));
+        Assert.Equal("""[5,{"cmd":1013,"jpL":[]}]""", Json(GenerationB.JackpotHistory(new TaiXiuJackpotPage([], 4, 2), Calendar)));
+        Assert.Throws<InvalidOperationException>(() => GenerationB.JackpotHistory(
+            new TaiXiuJackpotPage([new TaiXiuJackpotPopLine(1, 3, 1, DateTimeOffset.UnixEpoch, 1, [])], 0, 0), Calendar));
+        Assert.Throws<NotSupportedException>(() => Sunwin.JackpotHistory(null, Calendar));
+    }
+
+    [Theory]
+    [InlineData("""{"aid":"1","L":1,"S":0}""", 0, 1)]
+    [InlineData("""{"aid":"1","L":1,"S":7}""", 7, 1)]
+    [InlineData("""{"aid":1,"L":3,"S":2}""", 6, 3)]
+    [InlineData("""{"aid":"1"}""", 0, 100)]
+    public void The_jackpot_historys_page_is_read_as_the_client_writes_it(string body, int skip, int take)
+    {
+        // TRH:62-74: {cmd:"1013",aid:"1",L,S} — S the page less one, L a page's pops; the short form without them means the first 100.
+        Assert.True(TaiXiuJackpotHistoryCommand.TryReadPage(GenerationB, JsonNode.Parse(body)!.AsObject(), out var skipped, out var taken));
+        Assert.Equal((skip, take), (skipped, taken));
+    }
+
+    [Theory]
+    [InlineData("""{"aid":"2","L":1,"S":0}""")]
+    [InlineData("""{"L":1,"S":0}""")]
+    [InlineData("""{"aid":"1","L":0,"S":0}""")]
+    [InlineData("""{"aid":"1","L":101,"S":0}""")]
+    [InlineData("""{"aid":"1","L":1,"S":-1}""")]
+    [InlineData("""{"aid":"1","L":"x","S":0}""")]
+    [InlineData("""{"aid":"1","L":100,"S":30000000}""")]
+    public void A_jackpot_history_page_the_client_could_not_have_sent_is_none(string body)
+    {
+        Assert.False(TaiXiuJackpotHistoryCommand.TryReadPage(GenerationB, JsonNode.Parse(body)!.AsObject(), out _, out _));
     }
 
     [Fact]
@@ -157,7 +230,13 @@ public sealed class TaiXiuSimmsJsonWireTests
         Chat: [new TaiXiuChatLine("player01", "tai")],
         JackpotShown: jackpot);
 
+    private static readonly BusinessCalendar Calendar = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId);
+
     private static string Json(JsonArray frame) => Encoding.UTF8.GetString(WireCodec.EncodeJson(frame));
+
+    /// <summary>The frame's JSON as the wire writes it, read back and written with its letters as they are (no \u escapes).</summary>
+    private static string Unescaped(JsonArray frame) =>
+        JsonNode.Parse(Json(frame))!.ToJsonString(new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
 
     private static string Hex(JsonArray frame) => BitConverter.ToString(WireCodec.EncodeMessagePack(frame));
 }

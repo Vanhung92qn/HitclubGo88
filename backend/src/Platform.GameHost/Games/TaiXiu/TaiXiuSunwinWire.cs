@@ -1,5 +1,7 @@
 using System.Text.Json.Nodes;
+using Platform.Core.Time;
 using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Protocol.TaiXiu;
 
 namespace Platform.GameHost.Games.TaiXiu;
@@ -25,7 +27,7 @@ internal sealed class TaiXiuSunwinWire : ITaiXiuWire
 
     public JsonArray NewRound(long sid) => TaiXiuFrames.NewRound(sid);
 
-    public JsonArray Result(int die1, int die2, int die3, long? jackpotShown) => TaiXiuFrames.Result(die1, die2, die3);
+    public JsonArray Result(int die1, int die2, int die3, long? jackpotShown, long? popped) => TaiXiuFrames.Result(die1, die2, die3);
 
     public JsonArray SettlementForBettor(long returned, long refund, long stake, long matched) =>
         TaiXiuFrames.SettlementForBettor(returned, refund, stake, matched);
@@ -50,4 +52,8 @@ internal sealed class TaiXiuSunwinWire : ITaiXiuWire
     public JsonArray BetHistory(IReadOnlyList<TaiXiuHistoryItem> items) => TaiXiuFrames.BetHistory(items);
 
     public JsonArray Chat(string from, string message) => TaiXiuFrames.Chat(from, message);
+
+    /// <summary>Sunwin's client has no jackpot history (docs/HOP-DONG-TAI-XIU.md): its host declares no 1013.</summary>
+    public JsonArray JackpotHistory(TaiXiuJackpotPage? page, BusinessCalendar calendar) =>
+        throw new NotSupportedException("Sunwin's Tài Xỉu has no jackpot history: its host never routes 1013.");
 }

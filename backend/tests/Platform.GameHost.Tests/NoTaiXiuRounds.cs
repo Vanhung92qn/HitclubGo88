@@ -31,6 +31,11 @@ internal sealed class NoTaiXiuRounds : ITaiXiuRoundStore
 
     public Task<long?> ReadJackpotShownAsync(CancellationToken cancellationToken) => Task.FromResult<long?>(null);
 
+    public Task<TaiXiuJackpotAtClose?> ReadJackpotAtCloseAsync(long roundId, CancellationToken cancellationToken) => Task.FromResult<TaiXiuJackpotAtClose?>(null);
+
+    public Task<TaiXiuJackpotPage> ReadJackpotPopsAsync(int skip, int limit, CancellationToken cancellationToken) =>
+        Task.FromResult(new TaiXiuJackpotPage([], 0, 0));
+
     public Task<SideTotals> ReadSideTotalsAsync(long roundId, CancellationToken cancellationToken) => Task.FromResult(new SideTotals(0, 0, 0, 0));
 
     public Task<IReadOnlyList<PositionRecord>> ReadPositionsAsync(long roundId, CancellationToken cancellationToken) =>

@@ -25,7 +25,7 @@ namespace Platform.Ledger.Tests.TaiXiu;
 /// database refuses leaves the round as it would be with no jackpot. Off — the switch, or sign-up open —, a close touches no
 /// jackpot table. Expected numbers are worked by hand.
 /// </summary>
-public sealed class TaiXiuJackpotTests(PostgresFixture fixture)
+public sealed partial class TaiXiuJackpotTests(PostgresFixture fixture)
 {
     private const short GameId = TaiXiuRoundStore.GameId;
 

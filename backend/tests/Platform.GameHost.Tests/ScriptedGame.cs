@@ -310,6 +310,10 @@ internal sealed class ScriptedGame(TimeProvider clock) : ITaiXiuRoundStore, IGam
 
     public Task<long?> ReadJackpotShownAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
 
+    public Task<TaiXiuJackpotAtClose?> ReadJackpotAtCloseAsync(long roundId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public Task<TaiXiuJackpotPage> ReadJackpotPopsAsync(int skip, int limit, CancellationToken cancellationToken) => throw new NotSupportedException();
+
     public Task<SideTotals> ReadSideTotalsAsync(long roundId, CancellationToken cancellationToken) => throw new NotSupportedException();
 
     public Task<IReadOnlyList<PositionRecord>> ReadPositionsAsync(long roundId, CancellationToken cancellationToken) => throw new NotSupportedException();

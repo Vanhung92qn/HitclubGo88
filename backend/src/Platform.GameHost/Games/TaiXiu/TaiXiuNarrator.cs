@@ -875,6 +875,14 @@ internal sealed partial class TaiXiuNarrator(
                 ?? throw new InvalidOperationException($"No jackpot pool for game {TaiXiuRoundStore.GameId}: its frames on this wire show one.")
             : null;
 
+    /// <summary>
+    /// The jackpot as a round's close left it (<see cref="ITaiXiuRoundStore.ReadJackpotAtCloseAsync"/>), for a wire that shows one: as
+    /// <see cref="JackpotShownAsync"/>, a database without the game's pool fails the step.
+    /// </summary>
+    private async Task<TaiXiuJackpotAtClose> JackpotAtCloseAsync(long roundId, CancellationToken stop) =>
+        await database.BackgroundAsync(token => store.ReadJackpotAtCloseAsync(roundId, token), stop)
+            ?? throw new InvalidOperationException($"No jackpot pool for game {TaiXiuRoundStore.GameId}: its frames on this wire show one.");
+
     /// <summary>A change of the same round.</summary>
     private async Task AdvanceAsync(RoundRecord told, RoundRecord current, CancellationToken stop)
     {
@@ -970,10 +978,11 @@ internal sealed partial class TaiXiuNarrator(
 
         // One read: the positions are every player's outcome, and each side's players (the totals need no read of theirs).
         var positions = await database.BackgroundAsync(token => store.ReadPositionsAsync(round.Id, token), stop);
-        // What the close added to the jackpot shows with its dice: read after the close committed, for a wire that shows it.
-        var jackpot = wire.ShowsJackpot ? await JackpotShownAsync(stop) : null;
+        // What the close did to the jackpot shows with its dice — what it added, or what it popped and the seed it left: read after the close
+        // committed, in one statement, for a wire that shows it.
+        var jackpot = wire.ShowsJackpot ? await JackpotAtCloseAsync(round.Id, stop) : null;
         var told = _told!;
-        var closed = told with { Round = round, History = Appended(told.History, round), Totals = TotalsOf(positions), JackpotShown = jackpot ?? told.JackpotShown };
+        var closed = told with { Round = round, History = Appended(told.History, round), Totals = TotalsOf(positions), JackpotShown = jackpot?.Pool ?? told.JackpotShown };
         var lag = view.Since(closedAt);
         if (round.Status == RoundStatus.Settled || lag > RetoldAfter)
         {
@@ -986,7 +995,7 @@ internal sealed partial class TaiXiuNarrator(
             return;
         }
 
-        var result = wire.Result(dice.First, dice.Second, dice.Third, closed.JackpotShown);
+        var result = wire.Result(dice.First, dice.Second, dice.Third, closed.JackpotShown, jackpot?.Popped);
         var forWatcher = Shared.Of(wire.SettlementForWatcher(matched), result);
         var forBettors = ForBettors(wire, round, matched, positions, watching, Shared.Of(result));
         Tell(closed, forWatcher, positions, forBettors, watching, staleAfter: StampAfter(ToldLateAfter - lag), closeOf: round.Id);
