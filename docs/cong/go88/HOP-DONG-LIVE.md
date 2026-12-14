@@ -20,13 +20,24 @@ Mục lục: 0 Cần lead cổng chốt · 1 Kết nối · 2 Tài Xỉu Live ·
 
 | # | Câu | Đề xuất |
 |---|---|---|
-| 1 | Chỗ cắm (thiết kế §5.4) | **D-A**: socket Live dùng đúng khung đăng nhập, ping, `[5, payload]` của socket mini (cùng lớp `WSHandlerBase`, §1) ⇒ thêm đường `live` và một zone vào phương ngữ đời B (`SimmsJsonSocketDialect.Served`, `ServesZone`), lệnh vào `ZoneCommands.ForGenerationB`. Chạm tệp nóng của làn Phương ngữ ⇒ bàn trước. Không chọn "chung socket mini" (đặt `urlSocketLiveGames` = URL mini, zone `MiniGame`): client mở một WebSocket THỨ HAI vào zone mini và nhận mọi khung đẩy của sảnh mini qua kênh Live (§1.3) |
+| 1 | Chỗ cắm (thiết kế §5.4) | **D-A**: socket Live dùng đúng khung đăng nhập, ping, `[5, payload]` của socket mini (cùng lớp `WSHandlerBase`, §1) ⇒ thêm đường `live` và một zone vào phương ngữ đời B. Không chọn "chung socket mini" (đặt `urlSocketLiveGames` = URL mini, zone `MiniGame`): client mở một WebSocket THỨ HAI vào zone mini và nhận mọi khung đẩy của sảnh mini qua kênh Live (§1.3). Tệp của làn Phương ngữ mà D-A chạm (phối hợp trước khi viết): xem dưới bảng |
 | 2 | Xóc Đĩa Live V2 (`vgmn_111`, lệnh 16000–16020, plugin `xocdia_live_v2_gateway_plugin`) | **Ngoài phạm vi**: sảnh không có lối vào (`T589/LobbyGameLaunchHandler.ts`); 2306 là V1 (`vgmn_109`, 14xxx) |
 | 3 | 15007 / 14007 gửi chung cho cả bàn hay riêng từng người | **Chung**, không có `b`: TX bỏ qua `b` của 15007, XĐ V1 chỉ đọc `b` khi có (`T774/XDLiveController.ts:1876`). Cược của chính mình đi bằng trả lời 15002 / 14002 |
 | 4 | Tip người chia (15017 / 14017) | L4 chưa tip: không gửi `tDC` ⇒ tab tip tắt (§2.2). Tip ảo (AK 74 / RK 33) là bước sau, nếu chủ muốn |
 | 5 | TV | Công tắc 2305 / 2306 KHÔNG mở trước vá client ẩn TV (thiết kế §6.1): không có `livestreamGames[gid]` thì TV vẫn tải `homeUrl?token=<access token>…` mỗi lần mở game (§6) |
 | 6 | Game đóng công tắc | Trả `errC: 10005` trong 15000 / 14000 / 15005 / 15006 / 15007 ⇒ client hiện "đang bảo trì" và sảnh đánh dấu bảo trì (§7) |
 | 7 | Lịch sử cược XĐ | Ô bảng XĐ V1 đọc `result.dice1..3` như TX (chép nhầm từ TX, §5) ⇒ hỏi chủ: vá client hay chấp nhận |
+
+Tệp D-A chạm (câu 1), tất cả dưới `backend/src/Platform.GameHost/`:
+- `Realtime/Dialects/SimmsJsonSocketDialect.cs`: `Served` (`:49`, thêm `live`), `ServesZone` (`:118`, thêm zone Live), `Kicked` (`:152`, zone
+  Live bị đá: im như zone mini).
+- `Realtime/Dialects/SocketDialects.cs`: `AddSimmsJson` (`:87-119`), truyền lệnh của hai game Live vào `ZoneCommands.ForGenerationB`.
+- `Realtime/ZoneCommands.cs`: `ForGenerationB` (`:236-264`), thêm khai báo lệnh (zone Live, plugin `taixiu_live_gateway_plugin` /
+  `xocdia_live_gateway_plugin`, cmd).
+- Sảnh (L4d, §4): lệnh 10001 của socket mini — `ZoneCommands.cs:242-261` (theo sau bởi `Games/TaiXiu/Classic/TaiXiuClassicCommands.cs`
+  `FollowedFromLobby`) — để đẩy 10003 / 10004; và `Games/Slots/LobbyJackpotRows.cs` (`SimmsJsonLobbyJackpotRows`, `:48`) nếu `lRs` đi qua 10000.
+- Mã mới của hai game ở thư mục bản trong họ (`Games/TaiXiu/LiveBigSmall/`, `Games/XocDia/LiveSevenGates/`), không chạm tệp trên ngoài các
+  dòng đăng ký.
 
 ## 1. Kết nối
 
