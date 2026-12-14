@@ -865,8 +865,8 @@ public sealed partial class SocketGatewayTests
     /// <summary>
     /// 🔴 The Sunwin wire is Sun Phung's alone (docs/cong/SO-LUAT-NHOM-A.md §23). Classic (2506) open and played beside it on the same host —
     /// another player's bet of 77,777 in a Classic round, through Classic's own store, paid at its automatic rate — and a Sunwin socket
-    /// watching Aviator until that round is paid and one more of its own ends: every gid it reads is 506, and nothing of the other player,
-    /// their stake or their win reaches it. Its own bet is in a round of game 506.
+    /// watching Aviator from the bet until that round is paid, then through a whole round of its own begun after: every gid it reads is
+    /// 506, and nothing of the other player, their stake or their win reaches it. Its own bet is in a round of game 506.
     /// </summary>
     [Theory]
     [InlineData(false)]
@@ -915,14 +915,20 @@ public sealed partial class SocketGatewayTests
             },
             Ct);
 
-        // Everything the socket is told, up to the end of its first round that ends after Classic's is paid.
+        // Everything the socket is told while Classic's round runs to its payment, then a whole round of its own begun after that: its
+        // start to its end. (Classic's round is paid early, at its automatic rate: up to the next end comes only the rest of the round in the air.)
         var told = new List<JsonArray>();
-        for (var ended = false; !ended;)
+        var toldBeforeClassicPaid = 0;
+        for (var (startedAfter, ended) = (false, false); !ended;)
         {
-            Assert.True(told.Count < 5_000, "No end after Classic's round among 5,000 frames.");
+            Assert.True(told.Count < 5_000, "No whole round after Classic's among 5,000 frames.");
+            var wasPaid = paid.IsCompleted;
             var frame = await socket.ReceiveAsync();
             told.Add(frame);
-            ended = paid.IsCompleted && frame.Count > 1 && frame[1] is JsonObject body && body["cmd"]?.GetValue<long>() == AviatorSunPhungWire.EndGame;
+            toldBeforeClassicPaid += wasPaid ? 0 : 1;
+            var cmd = frame.Count > 1 && frame[1] is JsonObject body ? body["cmd"]?.GetValue<long>() : null;
+            startedAfter |= wasPaid && cmd == AviatorSunPhungWire.StartGame;
+            ended = startedAfter && cmd == AviatorSunPhungWire.EndGame;
         }
 
         await paid;
@@ -934,8 +940,9 @@ public sealed partial class SocketGatewayTests
             gids += AssertNothingOf(frame, session.PlayerId, "aviatorwire2", "aviator018", [77_777, won.Won!.Value], frame.ToJsonString());
         }
 
-        // A check that looked at nothing proves nothing: a whole round was told, each of its frames naming the game.
-        Assert.True(gids > 10, $"{gids} gids among {told.Count} frames");
+        // A check that looked at nothing proves nothing: frames came between Classic's bet and its payment, and a whole round was told
+        // after it, each of its frames naming the game.
+        Assert.True(toldBeforeClassicPaid > 0 && gids > 10, $"{gids} gids among {told.Count} frames, {toldBeforeClassicPaid} of them before Classic's round was paid");
         Assert.Equal(1L, await host.Db.ScalarAsync<long>(
             $"SELECT count(*) FROM game.aviator_bet b JOIN game.aviator_round r ON r.id = b.round_id WHERE b.player_id = {watcher.PlayerId} AND r.game_id = 506"));
         Assert.Equal(0L, await host.Db.ScalarAsync<long>(

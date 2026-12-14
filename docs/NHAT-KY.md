@@ -30,6 +30,10 @@ Mục mới nhất ở trên cùng.
     - `AviatorDriverTests` (c) người lái 2506 đóng chỉ giữ lease, (d) ván Classic bay đúng đường cong của nó cạnh ván Sun Phụng;
     - `AviatorClassicTests` (sổ cái): migration, hai bản trên một DB, lệnh điểm nổ của 506 sống qua một lần cất cánh 2506;
     - gateway (e) `Aviator_the_sunwin_wire_never_tells_a_classic_round`, cả hai mã hoá;
+      - Sửa sau lần lead chạy PG đầu (14/12): bài ĐỎ ở chính ngưỡng tự kiểm ("7 gids among 7 frames"). Ván Classic được trả sớm ở hệ số
+        tự động, nên vòng nghe dừng ở 907 đầu tiên sau đó: chỉ còn vài khung cuối ván đang bay. Giờ nó nghe tới hết trọn một ván Sun Phụng
+        có 905 tới SAU khi ván Classic đã trả, giữ ngưỡng gid, và đòi có khung tới TRONG lúc ván Classic còn bay.
+      - Đột biến W3 (người kể 506 đọc store khoá 2506) đưa lead chạy trên PG: phải ĐỎ ở `AssertNothingOf`, không ở ngưỡng.
     - `GameSwitchTests` 62 → 63 ở cả hai chỗ đếm; `LiveMigrationTests` thêm `AviatorClassic` vào cuối 6 danh sách.
   - Tài liệu: `docs/README.md` thêm dòng 2506 vào danh mục; `docs/cong/README.md` §5 dòng 2506; `SO-LUAT-NHOM-A.md` §23 ghi bước 3;
     `THIET-KE-AVIATOR.md` §2, §5; `THUAT-NGU.md` một dòng.
