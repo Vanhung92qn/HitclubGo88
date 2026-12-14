@@ -602,6 +602,8 @@ Không sửa tệp `.prefab` / `.fire` / `.anim` nào. Đổi tên làm khi edit
 
 ### Chờ gói (lần build gộp kế, sau bản build `d92db989d`)
 
+**Đã build** ở bản `7c84fc633` (15/12, mục cuối tệp). L2 đã revert nên không có trong bản đó.
+
 Cùng danh sách với mục "Chờ gói (lần build gộp kế, sau bản build `b29a73f31`)" của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md):
 VL-1 (Liêng), VXT-1 và VXT-2 (Xì Tố), L1 (Live đời B; L2 bỏ). Lỗi, vá, dòng "Người chơi thấy gì khác" và kết quả Preview ghi ở đó; Hitclub ra
 cùng số với Go88.
@@ -657,6 +659,64 @@ Như bảng Pha 3 của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md). Đo cùn
 - Sau gói vá 2: Hitclub `a4589828e` 67, Go88 `05420e26a` 66, không đổi (host Sportsbook còn ở chỗ khác).
 - Sau C1 (chờ gói): Hitclub `45cc85cab` 65, Go88 `7f529b1e7` 64 (bớt `hit-exchange.sgame.us`, `web.hitclub.fun`).
 - Chỉ Hitclub: `gamego88.club` (`taiApp`), `play.hit21.club` (`currDomain`). Chỉ Go88: `play.go88q.com` (`currDomain`).
+
+## Bản build `7c84fc633` — gói vá 15/12 (2026-12-15)
+
+Cùng gói với bản Go88 `6c6370ff7` (mục cuối của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md)); build sau Go88, lần lượt từng cổng. Bản này
+gom các vá của mục "Chờ gói (lần build gộp kế, sau bản build `d92db989d`)" ở trên: VL-1, VXT-1, VXT-2, L1, C-1, C-2. L2 đã revert
+(`78d8580c4`).
+- Commit `7c84fc6332a586ca87bc842b8164379817c09918`, nhánh `portal/hitclub-m1`.
+- Build ra thư mục ngoài dự án: `H:\clients\_build\hitclub-1512\web-mobile` (`buildPath=../_build/hitclub-1512`). Thư mục `build/` của bản
+  `d92db989d` giữ nguyên tới khi bản đó được phát hành.
+- **Chưa phát hành, không rsync.** Lead cổng gom với bản Go88, trình chủ. Chủ duyệt trực tiếp.
+
+### Kết quả build và trình duyệt (bản build `7c84fc633`, 2026-12-15)
+
+Build bằng dòng lệnh như bản Go88 (`platform=web-mobile;debug=false;md5Cache=true;buildPath=../_build/hitclub-1512`), 03:13:27–05:29:54,
+exit 0. Khoá `editor-build` của văn phòng chung do làn giữ; chỉ một editor chạy.
+- Tải máy (mẫu 5 phút, 28 mẫu): CPU trung vị 83,5 %, 11 mẫu từ 90 % trở lên; RAM trống 0,6–8,2 GB trên 31,8 GB; editor dùng tới 8,8 GB.
+- Kiểm trước build đạt hết: editor chính hãng, cây sạch, `temp/` đã xoá.
+- Kiểm sau build đạt:
+  - builtin-extensions không đổi; HEAD không đổi; cây sạch;
+  - nhật ký 1 037 dòng, "Generating html" đúng 1 lần, 0 dòng `error` / `failed` ngoài các dòng đã biết, 58 gói;
+  - 12 325 tệp, 0 dấu `RB_INIT` / `rbInitialization` / `RB1003`;
+  - `index.html` không script nội tuyến, 8 `script src` đều có tệp;
+  - `app-config.json` ở gốc, không có `IPMaster1`; không `config-enc-v2.json`, không wasm; bản build không mang profile `/ahit`.
+- Bảng băm. Lệnh: `cd H:/clients/_build/hitclub-1512/web-mobile && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum -b > ../sha256.txt && sha256sum ../sha256.txt`
+  ⇒ `d5e7a35cb51b5634a9fb35181d7d32335bd773c4aba46bb0a5edba01492f9c77`. Băm lại sau mọi lượt trình duyệt: không đổi.
+- So với bản build `d92db989d` (bảng `241d60ee…`):
+  - 12 316 tệp trùng từng byte, engine trùng;
+  - khác nội dung: `index.html` (trỏ tên băm mới của `main` và `settings`);
+  - đổi tên băm: 8 tệp cũ thành 8 tệp mới: `main.*.js`, `settings`, index và config của ba bundle `main`, `lieng`, `xito`;
+  - đúng các bundle chứa 5 tệp nguồn đổi từ `d92db989d`: `T099/TXLiveController.ts`, `T775/XDLiveController.ts`,
+    `T606/GameConfigManager.ts` (bundle `main`), `LiengController.ts`, `XiToController.ts`.
+- Thư mục `build/` của bản `d92db989d` băm lại sau build: vẫn `241d60ee…`, trùng từng dòng.
+
+Trình duyệt dưới CSP cổng như bản Go88, `127.0.0.1:8093`, mỗi lượt nạp trang mới; module đọc bằng `window.__require`.
+- C-1, trước (bản `d92db989d`) / sau (bản này):
+  - `GameConfigManager.socketTechPlay`: `gs.gameland.vip` / rỗng. `WSTechPlayHandle.urlServer`: `gs.gameland.vip` / rỗng.
+  - Đường mã có chạy: ở cả hai bản, TX Live và XĐ Live gọi `connectSocket()` 1 + 1 lần, `sendData` 2 lần; 0 WebSocket, 0 vi phạm CSP,
+    0 yêu cầu ra ngoài origin.
+- C-2, trước / sau:
+  - `GameConfigManager.kenoSocket`: `wspub-keno.ggclick.net` / rỗng.
+  - Cảnh Keno với xác thực giả thành công: trước, một socket tới `wss://wspub-keno.ggclick.net/` (bộ kiểm chặn, không mở); sau, một
+    socket URL `""` về chính origin, như ghi ở mục C-2. 0 vi phạm CSP ở cả hai.
+- Dấu trong bundle `main`: bản cũ có `this.socketTechPlay="wss://gs.gameland.vip/socket"` và `this.kenoSocket="wss://wspub-keno.ggclick.net/"`;
+  bản này `this.socketTechPlay=""` và `this.kenoSocket=""`. Còn lại như bản cũ: 2 `rootUrl` `gs.gameland.vip` (API TX Live / XĐ Live, REST
+  đi về chính origin) và mặc định riêng `e.socketUrl` của `KenoController` (bị `kenoSocket` ghi đè ở `init`, mục C-2).
+- VL-1 (9 bàn), VXT-1, VXT-2, L1: kết quả trùng từng ô với bản Go88 `6c6370ff7` (cùng ba kịch bản; 102, 71 và 85 ô, 0 ô khác).
+- Quét cảnh và ghim C-4 (mục C-4 cạnh V14 của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md)):
+  - 7 trang, 52 cảnh chạy, 50 nạp được: 53 tên của lượt 0, bỏ `R3998`.
+  - Mỗi lượt khởi động: 0 vi phạm CSP, 0 yêu cầu ra ngoài origin.
+  - Đúng 1 vi phạm CSP: `SbLogin`, `connect-src`, `gali.sb21.net`, `/setting`. Yêu cầu ra ngoài origin duy nhất là chính XHR đó.
+    Ghim: ĐẠT.
+  - Đột biến:
+    - thêm một `fetch` tới host lạ ⇒ ĐỎ (vi phạm lạ, yêu cầu lạ);
+    - bỏ trang có `SbLogin` ⇒ ĐỎ (vi phạm đã biết 0 lần; `SbLogin` không nạp; 45 cảnh, cần 50);
+    - chạy lại bộ thật ⇒ ĐẠT.
+- Các mục [CHƯA ĐO] của lượt 0, đo lại:
+  - `g9967`, `ChanScene`: vẫn Cocos 1209, không có trong bản build.
+  - `R3998` và phần sau cảnh nạp của Ktek: vẫn **[CHƯA ĐO]**, như Go88. Đo được khi bản build chạy trên một cổng có backend.
 
 ### Chờ gói (lần build gộp kế, sau bản build `7c84fc633`) — C8 của làn Live đời B
 
