@@ -261,7 +261,7 @@ internal sealed class BaccaratLiveSeat(C5LiveSocket socket, BaccaratLiveGame gam
     {
         if (LinesOf(command) is not { } lines)
         {
-            socket.Send(BaccaratLiveFrames.Refused(RefusalWords(LiveBetRefusal.Malformed)));
+            socket.Refuse(C5Refusal.Bet(LiveBetRefusal.Malformed), BaccaratLiveFrames.Refused(RefusalWords(LiveBetRefusal.Malformed)));
             return;
         }
 
@@ -269,13 +269,13 @@ internal sealed class BaccaratLiveSeat(C5LiveSocket socket, BaccaratLiveGame gam
         if (answer.Banned is { } banned)
         {
             // Banned from this game by the admin (part B2, gate G5): its words, nothing sent.
-            socket.Send(BaccaratLiveFrames.Refused(banned));
+            socket.Refuse(C5Refusal.BetBanned, BaccaratLiveFrames.Refused(banned));
             return;
         }
 
         if (answer.NoRound)
         {
-            socket.Send(BaccaratLiveFrames.Refused(RefusalWords(LiveBetRefusal.RoundClosed)));
+            socket.Refuse(C5Refusal.Bet(LiveBetRefusal.RoundClosed), BaccaratLiveFrames.Refused(RefusalWords(LiveBetRefusal.RoundClosed)));
             return;
         }
 
@@ -288,7 +288,7 @@ internal sealed class BaccaratLiveSeat(C5LiveSocket socket, BaccaratLiveGame gam
             }
             else
             {
-                socket.Send(BaccaratLiveFrames.Refused(RefusalWords(said.Refusal ?? LiveBetRefusal.RoundClosed)));
+                socket.Refuse(C5Refusal.Bet(said.Refusal ?? LiveBetRefusal.RoundClosed), BaccaratLiveFrames.Refused(RefusalWords(said.Refusal ?? LiveBetRefusal.RoundClosed)));
             }
         }
         else if (placement.MayBeTaken)
@@ -298,7 +298,7 @@ internal sealed class BaccaratLiveSeat(C5LiveSocket socket, BaccaratLiveGame gam
         }
         else
         {
-            socket.Send(BaccaratLiveFrames.Refused(Busy));
+            socket.Refuse(C5Refusal.BetBusy, BaccaratLiveFrames.Refused(Busy));
         }
     }
 
@@ -312,24 +312,24 @@ internal sealed class BaccaratLiveSeat(C5LiveSocket socket, BaccaratLiveGame gam
     {
         if (GiftOf(command) is not { } amount)
         {
-            socket.Send(BaccaratLiveFrames.Refused(TipRefusalWords(LiveTipRefusal.Malformed)));
+            socket.Refuse(C5Refusal.Tip(LiveTipRefusal.Malformed), BaccaratLiveFrames.Refused(TipRefusalWords(LiveTipRefusal.Malformed)));
             return;
         }
 
         var answer = await game.Desk.TipAsync(game.GameId, socket.Session, amount, stop);
         if (answer.Banned is { } banned)
         {
-            socket.Send(BaccaratLiveFrames.Refused(banned));
+            socket.Refuse(C5Refusal.TipBanned, BaccaratLiveFrames.Refused(banned));
             return;
         }
 
         switch (answer.Fate)
         {
             case LiveTipFate.Refused:
-                socket.Send(BaccaratLiveFrames.Refused(TipRefusalWords(answer.Refusal ?? LiveTipRefusal.Malformed)));
+                socket.Refuse(C5Refusal.Tip(answer.Refusal ?? LiveTipRefusal.Malformed), BaccaratLiveFrames.Refused(TipRefusalWords(answer.Refusal ?? LiveTipRefusal.Malformed)));
                 break;
             case LiveTipFate.Busy:
-                socket.Send(BaccaratLiveFrames.Refused(Busy));
+                socket.Refuse(C5Refusal.TipBusy, BaccaratLiveFrames.Refused(Busy));
                 break;
         }
     }

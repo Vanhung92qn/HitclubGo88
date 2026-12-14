@@ -258,17 +258,20 @@ internal sealed class SicboLiveSeat(C5LiveSocket socket, SicboLiveGame game) : I
     private void Refunded(long roundId, long roundNumber)
     {
         _pending.Remove(roundId);
-        socket.Send(SicboLiveFrames.Error(roundNumber > 0
-            ? string.Create(CultureInfo.InvariantCulture, $"Ván #{roundNumber} đã bị huỷ, tiền cược đã được hoàn")
-            : "Ván đã bị huỷ, tiền cược đã được hoàn"));
+        socket.TellRoundVoided(SicboLiveFrames.Error(VoidedWords(roundNumber)));
         socket.Send(SicboLiveFrames.BetResponse(new Dictionary<short, long>()));
     }
+
+    /// <summary>What a page that bet in a round is told when the round is voided and its stakes refunded: its number, when it has one.</summary>
+    internal static string VoidedWords(long roundNumber) => roundNumber > 0
+        ? string.Create(CultureInfo.InvariantCulture, $"Ván #{roundNumber} đã bị huỷ, tiền cược đã được hoàn")
+        : "Ván đã bị huỷ, tiền cược đã được hoàn";
 
     private async Task BetAsync(JsonObject command, CancellationToken stop)
     {
         if (LinesOf(command) is not { } lines)
         {
-            socket.Send(SicboLiveFrames.Error(RefusalWords(LiveBetRefusal.Malformed)));
+            socket.Refuse(C5Refusal.Bet(LiveBetRefusal.Malformed), SicboLiveFrames.Error(RefusalWords(LiveBetRefusal.Malformed)));
             return;
         }
 
@@ -276,13 +279,13 @@ internal sealed class SicboLiveSeat(C5LiveSocket socket, SicboLiveGame game) : I
         if (answer.Banned is { } banned)
         {
             // Banned from this game by the admin (part B2, gate G5): its words, nothing sent.
-            socket.Send(SicboLiveFrames.Error(banned));
+            socket.Refuse(C5Refusal.BetBanned, SicboLiveFrames.Error(banned));
             return;
         }
 
         if (answer.NoRound)
         {
-            socket.Send(SicboLiveFrames.Error(RefusalWords(LiveBetRefusal.RoundClosed)));
+            socket.Refuse(C5Refusal.Bet(LiveBetRefusal.RoundClosed), SicboLiveFrames.Error(RefusalWords(LiveBetRefusal.RoundClosed)));
             return;
         }
 
@@ -295,7 +298,7 @@ internal sealed class SicboLiveSeat(C5LiveSocket socket, SicboLiveGame game) : I
             }
             else
             {
-                socket.Send(SicboLiveFrames.Error(RefusalWords(said.Refusal ?? LiveBetRefusal.RoundClosed)));
+                socket.Refuse(C5Refusal.Bet(said.Refusal ?? LiveBetRefusal.RoundClosed), SicboLiveFrames.Error(RefusalWords(said.Refusal ?? LiveBetRefusal.RoundClosed)));
             }
         }
         else if (placement.MayBeTaken)
@@ -305,7 +308,7 @@ internal sealed class SicboLiveSeat(C5LiveSocket socket, SicboLiveGame game) : I
         }
         else
         {
-            socket.Send(SicboLiveFrames.Error(BusyWords));
+            socket.Refuse(C5Refusal.BetBusy, SicboLiveFrames.Error(BusyWords));
         }
     }
 
@@ -318,14 +321,14 @@ internal sealed class SicboLiveSeat(C5LiveSocket socket, SicboLiveGame game) : I
     {
         if (GiftOf(command) is not { } amount)
         {
-            socket.Send(SicboLiveFrames.Error(TipRefusalWords(LiveTipRefusal.Malformed)));
+            socket.Refuse(C5Refusal.Tip(LiveTipRefusal.Malformed), SicboLiveFrames.Error(TipRefusalWords(LiveTipRefusal.Malformed)));
             return;
         }
 
         var answer = await game.Desk.TipAsync(game.GameId, socket.Session, amount, stop);
         if (answer.Banned is { } banned)
         {
-            socket.Send(SicboLiveFrames.Error(banned));
+            socket.Refuse(C5Refusal.TipBanned, SicboLiveFrames.Error(banned));
             return;
         }
 
@@ -336,11 +339,11 @@ internal sealed class SicboLiveSeat(C5LiveSocket socket, SicboLiveGame game) : I
                 break;
 
             case LiveTipFate.Refused:
-                socket.Send(SicboLiveFrames.Error(TipRefusalWords(answer.Refusal ?? LiveTipRefusal.Malformed)));
+                socket.Refuse(C5Refusal.Tip(answer.Refusal ?? LiveTipRefusal.Malformed), SicboLiveFrames.Error(TipRefusalWords(answer.Refusal ?? LiveTipRefusal.Malformed)));
                 break;
 
             case LiveTipFate.Busy:
-                socket.Send(SicboLiveFrames.Error("Đang xử lý tip trước, vui lòng thử lại!"));
+                socket.Refuse(C5Refusal.TipBusy, SicboLiveFrames.Error("Đang xử lý tip trước, vui lòng thử lại!"));
                 break;
         }
     }

@@ -16,7 +16,8 @@ namespace Platform.GameHost.Tests;
 /// <summary>
 /// The frames the eight C5 tables' seats tell a Sunwin page when they refuse its bet or its tip, byte for byte as they were before the
 /// generation-B wire (step C3 of docs/cong/THIET-KE-C5-DOI-B.md; the root lead's condition, §8.1 question 2): each refusal reason of the
-/// whole enum, its words and its code. A reason added to an enum is a line the record lacks: red, until its Sunwin frame is decided.
+/// whole enum, its words and its code — and Sicbo's notice of a voided round, the one frame of its kind. A reason added to an enum is a
+/// line the record lacks: red, until its Sunwin frame is decided.
 /// </summary>
 public sealed class C5SunwinRefusalFramesTests
 {
@@ -26,7 +27,10 @@ public sealed class C5SunwinRefusalFramesTests
         Assert.Equal(Recorded, Actual());
     }
 
-    /// <summary>Recorded from the seats' builders before step C3 (main b1d1b5d0 with C2): the bytes the pages were told.</summary>
+    /// <summary>
+    /// Recorded from the seats' builders before step C3 (main b1d1b5d0 with C2): the bytes the pages were told. Sicbo's voided round
+    /// (not a refusal, the same frame) from its words as the seat wrote them inline before C3, in its Refunded.
+    /// </summary>
     private const string Recorded = """
         320 RongHoLive bet RoundClosed: {"code":1,"message":"\u0110\u00E3 h\u1EBFt th\u1EDDi gian c\u01B0\u1EE3c"}
         320 RongHoLive bet SessionEnded: {"code":1,"message":"Phi\u00EAn \u0111\u0103ng nh\u1EADp \u0111\u00E3 k\u1EBFt th\u00FAc"}
@@ -73,6 +77,8 @@ public sealed class C5SunwinRefusalFramesTests
         322 SicboLive tip InsufficientFunds: {"code":406,"message":"S\u1ED1 d\u01B0 kh\u00F4ng \u0111\u1EE7 \u0111\u1EC3 tip!"}
         322 SicboLive busy: {"code":406,"message":"H\u1EC7 th\u1ED1ng \u0111ang b\u1EADn, vui l\u00F2ng th\u1EED l\u1EA1i!"}
         322 tip busy: {"code":406,"message":"\u0110ang x\u1EED l\u00FD tip tr\u01B0\u1EDBc, vui l\u00F2ng th\u1EED l\u1EA1i!"}
+        322 round voided 7: {"code":406,"message":"V\u00E1n #7 \u0111\u00E3 b\u1ECB hu\u1EF7, ti\u1EC1n c\u01B0\u1EE3c \u0111\u00E3 \u0111\u01B0\u1EE3c ho\u00E0n"}
+        322 round voided 0: {"code":406,"message":"V\u00E1n \u0111\u00E3 b\u1ECB hu\u1EF7, ti\u1EC1n c\u01B0\u1EE3c \u0111\u00E3 \u0111\u01B0\u1EE3c ho\u00E0n"}
         323 BauCuaLive bet RoundClosed: {"code":1,"message":"H\u1EBFt th\u1EDDi gian \u0111\u1EB7t c\u01B0\u1EE3c"}
         323 BauCuaLive bet SessionEnded: {"code":1,"message":"Phi\u00EAn \u0111\u0103ng nh\u1EADp \u0111\u00E3 k\u1EBFt th\u00FAc"}
         323 BauCuaLive bet Malformed: {"code":1,"message":"C\u01B0\u1EE3c kh\u00F4ng h\u1EE3p l\u1EC7"}
@@ -156,7 +162,7 @@ public sealed class C5SunwinRefusalFramesTests
     /// <summary>
     /// Each table's Sunwin refusal frames, as its seat builds them: its words for every bet reason and every tip reason in its refusal frame,
     /// the busy desk's, and the frames of their own a table tells for some (Rồng Hổ's and Tài Xỉu JP's short of coins and busy, Rồng Hổ's
-    /// failed tip, Roulette's count of numbers).
+    /// failed tip, Roulette's count of numbers), and Sicbo's voided round, with its number and without.
     /// </summary>
     private static string Actual() => string.Join(
         "\n",
@@ -168,6 +174,8 @@ public sealed class C5SunwinRefusalFramesTests
         Table("321 XocDiaC5", XocDiaC5Frames.Error, XocDiaC5Seat<XocDiaC5Live>.RefusalWords, XocDiaC5Seat<XocDiaC5Live>.TipRefusalWords, "Hệ thống bận, vui lòng thử lại"),
         Table("322 SicboLive", SicboLiveFrames.Error, SicboLiveSeat.RefusalWords, SicboLiveSeat.TipRefusalWords, SicboLiveSeat.BusyWords),
         "322 tip busy: " + SicboLiveFrames.Error("Đang xử lý tip trước, vui lòng thử lại!").ToJsonString(),
+        "322 round voided 7: " + SicboLiveFrames.Error(SicboLiveSeat.VoidedWords(7)).ToJsonString(),
+        "322 round voided 0: " + SicboLiveFrames.Error(SicboLiveSeat.VoidedWords(0)).ToJsonString(),
         Table("323 BauCuaLive", BauCuaLiveFrames.Error, BauCuaLiveSeat.RefusalWords, BauCuaLiveSeat.TipRefusalWords, "Hệ thống bận, vui lòng thử lại"),
         Table("324 BaccaratLive", BaccaratLiveFrames.Refused, BaccaratLiveSeat.RefusalWords, BaccaratLiveSeat.TipRefusalWords, BaccaratLiveSeat.Busy),
         Table("327 TaiXiuC5Jackpot", TaiXiuC5JackpotFrames.Error, TaiXiuC5JackpotSeat.RefusalWords, TaiXiuC5JackpotSeat.TipRefusalWords, null),

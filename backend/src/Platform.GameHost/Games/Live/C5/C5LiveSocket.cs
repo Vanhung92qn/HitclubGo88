@@ -57,7 +57,7 @@ internal sealed partial class C5LiveSocket : IC5Socket
 
     private readonly WebSocket _socket;
     private readonly IC5LiveGame _game;
-    private readonly byte[] _loginEndedFrame;
+    private readonly IC5Dialect _dialect;
     private readonly LiveTables _tables;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
@@ -73,13 +73,13 @@ internal sealed partial class C5LiveSocket : IC5Socket
     private int _closing;
 
     /// <param name="pageGameId">The <c>gameId</c> the page named in its URL, as it spelled it (<see cref="PageGameId"/>).</param>
-    /// <param name="loginEndedFrame">What the socket is told when its login ends while it is open: its wire's (<see cref="IC5Dialect.LoginEndedFrame"/>).</param>
+    /// <param name="dialect">The host's wire: what the socket is told when its login ends while it is open, and when a bet or tip is refused.</param>
     public C5LiveSocket(
         WebSocket socket,
         Session session,
         IC5LiveGame game,
         string pageGameId,
-        byte[] loginEndedFrame,
+        IC5Dialect dialect,
         LiveTables tables,
         TimeProvider time,
         ILogger logger)
@@ -88,7 +88,7 @@ internal sealed partial class C5LiveSocket : IC5Socket
         Session = session;
         _game = game;
         PageGameId = pageGameId;
-        _loginEndedFrame = loginEndedFrame;
+        _dialect = dialect;
         _tables = tables;
         _time = time;
         _logger = logger;
@@ -199,10 +199,23 @@ internal sealed partial class C5LiveSocket : IC5Socket
         return command["gameId"] is JsonValue named && named.TryGetValue<string>(out var gameId) && gameId != PageGameId;
     }
 
+    /// <summary>
+    /// A bet or tip of the page refused by the seat, told on the host's wire (<see cref="IC5Dialect.Refusal"/>): <paramref name="sunwinFrame"/>,
+    /// the frame the seat built as Sunwin's pages were always told, on Sunwin's; the code its bundle reads for <paramref name="refusal"/>'s
+    /// kind on the generation-B clients'. Any thread.
+    /// </summary>
+    public void Refuse(C5Refusal refusal, JsonObject sunwinFrame) => Send(_dialect.Refusal(PageGameId, refusal, sunwinFrame));
+
+    /// <summary>
+    /// A round the page bet in, voided and its stakes refunded, told on the host's wire (<see cref="IC5Dialect.RoundVoided"/>):
+    /// <paramref name="sunwinFrame"/> on Sunwin's; on the generation-B clients', a code its bundle shows the words of. Any thread.
+    /// </summary>
+    public void TellRoundVoided(JsonObject sunwinFrame) => Send(_dialect.RoundVoided(PageGameId, sunwinFrame));
+
     /// <summary>The socket's login ended (the bus): told its wire's frame (<see cref="IC5Dialect.LoginEndedFrame"/>), then closed with 1008. Any thread.</summary>
     public void LoginEnded()
     {
-        Send(_loginEndedFrame);
+        Send(_dialect.LoginEndedFrame);
         Close(Closing.LoginEnded);
     }
 

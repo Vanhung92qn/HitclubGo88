@@ -187,7 +187,7 @@ internal sealed class TaiXiuC5JackpotSeat(C5LiveSocket socket, TaiXiuC5JackpotGa
     {
         if (LinesOf(command) is not { } lines)
         {
-            socket.Send(TaiXiuC5JackpotFrames.Error("Cược không hợp lệ"));
+            socket.Refuse(C5Refusal.Bet(LiveBetRefusal.Malformed), TaiXiuC5JackpotFrames.Error("Cược không hợp lệ"));
             return;
         }
 
@@ -195,13 +195,13 @@ internal sealed class TaiXiuC5JackpotSeat(C5LiveSocket socket, TaiXiuC5JackpotGa
         if (answer.Banned is { } banned)
         {
             // Banned from this game by the admin (part B2, gate G5): its words, nothing sent.
-            socket.Send(TaiXiuC5JackpotFrames.Error(banned));
+            socket.Refuse(C5Refusal.BetBanned, TaiXiuC5JackpotFrames.Error(banned));
             return;
         }
 
         if (answer.NoRound)
         {
-            socket.Send(TaiXiuC5JackpotFrames.Error(RefusalWords(LiveBetRefusal.RoundClosed)));
+            socket.Refuse(C5Refusal.Bet(LiveBetRefusal.RoundClosed), TaiXiuC5JackpotFrames.Error(RefusalWords(LiveBetRefusal.RoundClosed)));
             return;
         }
 
@@ -215,11 +215,11 @@ internal sealed class TaiXiuC5JackpotSeat(C5LiveSocket socket, TaiXiuC5JackpotGa
             else if (said.Refusal == LiveBetRefusal.InsufficientFunds)
             {
                 // The page's own "Không đủ số dư", and its rebet / x2 buttons back (r000/C5TXJP_ViewController.ts:731-733).
-                socket.Send(TaiXiuC5JackpotFrames.Code(TaiXiuC5JackpotWire.BetInsufficientBalance));
+                socket.Refuse(C5Refusal.Bet(LiveBetRefusal.InsufficientFunds), TaiXiuC5JackpotFrames.Code(TaiXiuC5JackpotWire.BetInsufficientBalance));
             }
             else
             {
-                socket.Send(TaiXiuC5JackpotFrames.Error(RefusalWords(said.Refusal ?? LiveBetRefusal.RoundClosed)));
+                socket.Refuse(C5Refusal.Bet(said.Refusal ?? LiveBetRefusal.RoundClosed), TaiXiuC5JackpotFrames.Error(RefusalWords(said.Refusal ?? LiveBetRefusal.RoundClosed)));
             }
         }
         else if (placement.MayBeTaken)
@@ -230,7 +230,7 @@ internal sealed class TaiXiuC5JackpotSeat(C5LiveSocket socket, TaiXiuC5JackpotGa
         else
         {
             // Busy: nothing was written. The page's "Máy chủ không ổn định vui lòng thử lại sau" (the owner, Q10).
-            socket.Send(TaiXiuC5JackpotFrames.Code(TaiXiuC5JackpotWire.NoMessageReceived));
+            socket.Refuse(C5Refusal.BetBusy, TaiXiuC5JackpotFrames.Code(TaiXiuC5JackpotWire.NoMessageReceived));
         }
     }
 
@@ -243,7 +243,7 @@ internal sealed class TaiXiuC5JackpotSeat(C5LiveSocket socket, TaiXiuC5JackpotGa
     {
         if (GiftOf(command) is not { } amount)
         {
-            socket.Send(TaiXiuC5JackpotFrames.Error(TipRefusalWords(LiveTipRefusal.Malformed)));
+            socket.Refuse(C5Refusal.Tip(LiveTipRefusal.Malformed), TaiXiuC5JackpotFrames.Error(TipRefusalWords(LiveTipRefusal.Malformed)));
             return;
         }
 
@@ -255,15 +255,15 @@ internal sealed class TaiXiuC5JackpotSeat(C5LiveSocket socket, TaiXiuC5JackpotGa
                 break;
 
             case LiveTipFate.Refused when answer.Refusal == LiveTipRefusal.InsufficientFunds:
-                socket.Send(TaiXiuC5JackpotFrames.Code(TaiXiuC5JackpotWire.TipInsufficientBalance));
+                socket.Refuse(C5Refusal.Tip(LiveTipRefusal.InsufficientFunds), TaiXiuC5JackpotFrames.Code(TaiXiuC5JackpotWire.TipInsufficientBalance));
                 break;
 
             case LiveTipFate.Refused:
-                socket.Send(TaiXiuC5JackpotFrames.Error(TipRefusalWords(answer.Refusal ?? LiveTipRefusal.Malformed)));
+                socket.Refuse(C5Refusal.Tip(answer.Refusal ?? LiveTipRefusal.Malformed), TaiXiuC5JackpotFrames.Error(TipRefusalWords(answer.Refusal ?? LiveTipRefusal.Malformed)));
                 break;
 
             case LiveTipFate.Busy:
-                socket.Send(TaiXiuC5JackpotFrames.Code(TaiXiuC5JackpotWire.NoMessageReceived));
+                socket.Refuse(C5Refusal.TipBusy, TaiXiuC5JackpotFrames.Code(TaiXiuC5JackpotWire.NoMessageReceived));
                 break;
         }
     }

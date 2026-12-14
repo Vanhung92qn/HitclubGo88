@@ -211,7 +211,7 @@ internal sealed class XocDiaC5Seat<TVersion>(C5LiveSocket socket, XocDiaC5Game<T
     {
         if (LinesOf(command) is not { } lines)
         {
-            socket.Send(XocDiaC5Frames.Error("Cược không hợp lệ"));
+            socket.Refuse(C5Refusal.Bet(LiveBetRefusal.Malformed), XocDiaC5Frames.Error("Cược không hợp lệ"));
             return;
         }
 
@@ -219,13 +219,13 @@ internal sealed class XocDiaC5Seat<TVersion>(C5LiveSocket socket, XocDiaC5Game<T
         if (answer.Banned is { } banned)
         {
             // Banned from this game by the admin (part B2, gate G5): its words, nothing sent.
-            socket.Send(XocDiaC5Frames.Error(banned));
+            socket.Refuse(C5Refusal.BetBanned, XocDiaC5Frames.Error(banned));
             return;
         }
 
         if (answer.NoRound)
         {
-            socket.Send(XocDiaC5Frames.Error(RefusalWords(LiveBetRefusal.RoundClosed)));
+            socket.Refuse(C5Refusal.Bet(LiveBetRefusal.RoundClosed), XocDiaC5Frames.Error(RefusalWords(LiveBetRefusal.RoundClosed)));
             return;
         }
 
@@ -242,7 +242,7 @@ internal sealed class XocDiaC5Seat<TVersion>(C5LiveSocket socket, XocDiaC5Game<T
             }
             else
             {
-                socket.Send(XocDiaC5Frames.Error(RefusalWords(said.Refusal ?? LiveBetRefusal.RoundClosed)));
+                socket.Refuse(C5Refusal.Bet(said.Refusal ?? LiveBetRefusal.RoundClosed), XocDiaC5Frames.Error(RefusalWords(said.Refusal ?? LiveBetRefusal.RoundClosed)));
             }
         }
         else if (placement.MayBeTaken)
@@ -252,7 +252,7 @@ internal sealed class XocDiaC5Seat<TVersion>(C5LiveSocket socket, XocDiaC5Game<T
         }
         else
         {
-            socket.Send(XocDiaC5Frames.Error("Hệ thống bận, vui lòng thử lại"));
+            socket.Refuse(C5Refusal.BetBusy, XocDiaC5Frames.Error("Hệ thống bận, vui lòng thử lại"));
         }
     }
 
@@ -266,14 +266,14 @@ internal sealed class XocDiaC5Seat<TVersion>(C5LiveSocket socket, XocDiaC5Game<T
     {
         if (GiftOf(command) is not { } amount)
         {
-            socket.Send(XocDiaC5Frames.Error(TipRefusalWords(LiveTipRefusal.Malformed)));
+            socket.Refuse(C5Refusal.Tip(LiveTipRefusal.Malformed), XocDiaC5Frames.Error(TipRefusalWords(LiveTipRefusal.Malformed)));
             return;
         }
 
         var answer = await game.Desk.TipAsync(game.GameId, socket.Session, amount, stop);
         if (answer.Banned is { } banned)
         {
-            socket.Send(XocDiaC5Frames.Error(banned));
+            socket.Refuse(C5Refusal.TipBanned, XocDiaC5Frames.Error(banned));
             return;
         }
 
@@ -288,11 +288,11 @@ internal sealed class XocDiaC5Seat<TVersion>(C5LiveSocket socket, XocDiaC5Game<T
                 break;
 
             case LiveTipFate.Refused:
-                socket.Send(XocDiaC5Frames.Error(TipRefusalWords(answer.Refusal ?? LiveTipRefusal.Malformed)));
+                socket.Refuse(C5Refusal.Tip(answer.Refusal ?? LiveTipRefusal.Malformed), XocDiaC5Frames.Error(TipRefusalWords(answer.Refusal ?? LiveTipRefusal.Malformed)));
                 break;
 
             case LiveTipFate.Busy:
-                socket.Send(XocDiaC5Frames.Error("Hệ thống bận, vui lòng thử lại"));
+                socket.Refuse(C5Refusal.TipBusy, XocDiaC5Frames.Error("Hệ thống bận, vui lòng thử lại"));
                 break;
         }
     }

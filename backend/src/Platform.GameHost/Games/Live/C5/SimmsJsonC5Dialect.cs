@@ -1,5 +1,9 @@
 using System.Collections.Frozen;
+using System.Diagnostics;
+using System.Text.Json.Nodes;
 using Platform.Core.Identity;
+using Platform.Core.Live;
+using Platform.Infrastructure.Games.Live.Money;
 
 namespace Platform.GameHost.Games.Live.C5;
 
@@ -13,6 +17,8 @@ namespace Platform.GameHost.Games.Live.C5;
 /// <item>a token that stands for no login is told <c>{"code":198}</c> — the page reads its token again and reopens, three times at most,
 /// then says "Phiên đăng nhập hết hạn" (C5XocDiaLiveBigWinBuild.ts:7280, 7321-7329) —, a login that ended <c>{"code":199}</c> — the page
 /// stops reconnecting (:7330-7332; Bầu Cua, Rồng Hổ and Sicbo say "Bạn đã đăng xuất khỏi bàn.").</item>
+/// <item>a refused bet or tip is told the code its bundle reads for the refusal's kind (<see cref="CodeOf"/>), the seat's words as its
+/// <c>message</c> — never <c>code 1</c>, which no bundle reads (a refused bet would sit on the table with no word).</item>
 /// </list>
 /// </summary>
 internal sealed class SimmsJsonC5Dialect(IIdentityService identity) : IC5Dialect
@@ -33,6 +39,19 @@ internal sealed class SimmsJsonC5Dialect(IIdentityService identity) : IC5Dialect
         ["lctp_roulette_77886"] = "lctp_roulette_77886",
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
+    /// <summary>The bundle each client table id opens (C5GameAdapter.ts:20-47, 49-51; MessageCardGameHandler.ts G T642:198-205): whose codes its page reads.</summary>
+    internal static FrozenDictionary<string, C5Bundle> Bundles { get; } = new Dictionary<string, C5Bundle>(StringComparer.Ordinal)
+    {
+        ["lctp_baucua_77784"] = C5Bundle.BauCua,
+        ["lctp_xocdia_77786"] = C5Bundle.XocDia,
+        ["lctp_baccarat_77779"] = C5Bundle.Baccarat,
+        ["lctp_baccarat_77778"] = C5Bundle.Baccarat2,
+        ["lctp_dragontiger_314"] = C5Bundle.RongHo,
+        ["lctp_sicbo_77783"] = C5Bundle.SicboBigWin,
+        ["lctp_sicbo_77782"] = C5Bundle.TaiXiuJackpot,
+        ["lctp_roulette_77886"] = C5Bundle.Roulette,
+    }.ToFrozenDictionary(StringComparer.Ordinal);
+
     /// <summary>A token that stands for no login: the page reads its token again and reopens.</summary>
     internal static readonly byte[] SessionLostFrame = """{"code":198}"""u8.ToArray();
 
@@ -44,6 +63,89 @@ internal sealed class SimmsJsonC5Dialect(IIdentityService identity) : IC5Dialect
     public byte[] LoginEndedFrame => LoggedOutFrame;
 
     public string? WireGameIdOf(string urlGameId) => WireGameIds.GetValueOrDefault(urlGameId);
+
+    /// <summary>
+    /// <c>{code, message}</c>: the code of <paramref name="pageGameId"/>'s bundle for the refusal's kind (<see cref="CodeOf"/>), the words of
+    /// the seat's Sunwin frame as its message — a frame with none (Rồng Hổ's failed tip, …) has none: the bundle says its own.
+    /// A page id of no bundle cannot be: its socket was refused (404). It throws: the socket closes, nothing is said wrong.
+    /// </summary>
+    public JsonObject Refusal(string pageGameId, C5Refusal refusal, JsonObject sunwinFrame)
+    {
+        ArgumentNullException.ThrowIfNull(refusal);
+        ArgumentNullException.ThrowIfNull(sunwinFrame);
+        if (!Bundles.TryGetValue(pageGameId, out var bundle))
+        {
+            throw new InvalidOperationException($"The C5 page id {pageGameId} names no generation-B bundle: no refusal code for it.");
+        }
+
+        return WithWords(CodeOf(bundle, refusal), sunwinFrame);
+    }
+
+    /// <summary>
+    /// The code Sicbo Big Win shows a voided round's words under (§2.6): none of its named codes (<c>CmdSicbwWs</c>, SBW:10395-10430)
+    /// and none of its text table (<c>SICBW_ERR_TEXT</c>, 10431-10449), so its switch's <c>default</c> (10564-10565): the words and
+    /// "(418)" in a toast, and its first bet not yet confirmed dropped (10570-10573, 11973-11976, 11986-11993) — no balance of its own, no
+    /// close, no bet stopped; the empty 103 after it clears the table. The lowest code past its named ones. Its 406, Sunwin's code, reads
+    /// "Bạn không đủ số dư" (10438, 10555-10556).
+    /// </summary>
+    internal const int RoundVoidedCode = 418;
+
+    /// <summary>
+    /// <c>{code: 418, message}</c> on Sicbo Big Win's page, the one page whose seat tells a voided round. Another page id throws, as a
+    /// refusal's does: the socket closes, nothing is said wrong.
+    /// </summary>
+    public JsonObject RoundVoided(string pageGameId, JsonObject sunwinFrame)
+    {
+        ArgumentNullException.ThrowIfNull(sunwinFrame);
+        if (!Bundles.TryGetValue(pageGameId, out var bundle) || bundle != C5Bundle.SicboBigWin)
+        {
+            throw new InvalidOperationException($"The C5 page id {pageGameId} names no generation-B bundle that is told a voided round.");
+        }
+
+        return WithWords(RoundVoidedCode, sunwinFrame);
+    }
+
+    /// <summary>
+    /// The code a bundle reads for a refusal (docs/cong/THIET-KE-C5-DOI-B.md §2.3; the table the portal lead approved, §8.1 question 3).
+    /// Tài Xỉu JP, Sicbo and Roulette read codes of their own (TXJ:7295-7322, 7366-7388; SBW:10431-10449, 10513-10569;
+    /// RLT:10484-10577): 409 closed, 406 short of coins, 407 past a limit, 405 a bet they refuse, 402 a failed transaction, 412 a failed
+    /// tip. The five others read 409 closed, 408 a refused bet with the frame's words, 413 short of coins, 400 a message with its words
+    /// (XD:7286-7337; BC:8726-8742, 8786-8806; RH:9832-9875; BAC:7495-7552; BAC2:7519-7586) — Baccarat2's short of coins is 406, and
+    /// its 407 is "Thao tác quá nhanh" (BAC2:7563), never said. None is ever 1 (no bundle reads it), nor 401, 403, 411, 414 or 415:
+    /// Tài Xỉu JP stops on those (TXJ:7323-7329, 7379-7381), Roulette and Sicbo too. A reason this table does not name throws: its test
+    /// runs over every reason of both enums, so a reason added and forgotten here is red.
+    /// </summary>
+    internal static int CodeOf(C5Bundle bundle, C5Refusal refusal)
+    {
+        ArgumentNullException.ThrowIfNull(refusal);
+        var ownCodes = bundle is C5Bundle.TaiXiuJackpot or C5Bundle.SicboBigWin or C5Bundle.Roulette;
+        return refusal.What switch
+        {
+            C5Refused.Bet => refusal.BetReason switch
+            {
+                LiveBetRefusal.RoundClosed => 409,
+                LiveBetRefusal.InsufficientFunds =>
+                    bundle is C5Bundle.XocDia or C5Bundle.BauCua or C5Bundle.RongHo or C5Bundle.Baccarat ? 413 : 406,
+                LiveBetRefusal.OverGateLimit or LiveBetRefusal.OverRoundLimit => ownCodes ? 407 : 408,
+                LiveBetRefusal.Malformed or LiveBetRefusal.UnknownGate or LiveBetRefusal.BelowLeast or LiveBetRefusal.NotAUnit
+                    or LiveBetRefusal.ExclusiveGate => ownCodes ? 405 : 408,
+
+                // A login that ended: as a failed transaction — 415 would stop Tài Xỉu JP for good; the socket itself is told
+                // LoginEndedFrame by the bus and closed.
+                LiveBetRefusal.SessionEnded => ownCodes ? 402 : 408,
+                _ => throw Unnamed(refusal),
+            },
+            C5Refused.BetBanned or C5Refused.BetBusy => ownCodes ? 402 : 408,
+            C5Refused.Tip => refusal.TipReason switch
+            {
+                LiveTipRefusal.InsufficientFunds => 413,
+                LiveTipRefusal.Malformed or LiveTipRefusal.SessionEnded or LiveTipRefusal.GameClosed => ownCodes ? 412 : 400,
+                _ => throw Unnamed(refusal),
+            },
+            C5Refused.TipBanned or C5Refused.TipBusy => ownCodes ? 412 : 400,
+            _ => throw Unnamed(refusal),
+        };
+    }
 
     public async Task<C5Admission> AdmitAsync(string token, CancellationToken cancellationToken)
     {
@@ -57,4 +159,35 @@ internal sealed class SimmsJsonC5Dialect(IIdentityService identity) : IC5Dialect
             ? C5Admission.Refused(SessionLostFrame)
             : C5Admission.Refused(LoggedOutFrame);
     }
+
+    /// <summary><c>{code}</c>, and the words of the seat's Sunwin frame as its <c>message</c> when it has some.</summary>
+    private static JsonObject WithWords(int code, JsonObject sunwinFrame)
+    {
+        var frame = new JsonObject { ["code"] = code };
+        if (sunwinFrame["message"] is JsonValue words && words.TryGetValue<string>(out var message))
+        {
+            frame["message"] = message;
+        }
+
+        return frame;
+    }
+
+    private static UnreachableException Unnamed(C5Refusal refusal) =>
+        new($"No generation-B code for the C5 refusal {refusal}: add it to SimmsJsonC5Dialect.CodeOf (docs/cong/THIET-KE-C5-DOI-B.md §8.1 question 3).");
+}
+
+/// <summary>
+/// The generation-B clients' eight C5 bundles (docs/cong/THIET-KE-C5-DOI-B.md §0, §2.3): each reads its own codes. <see cref="Baccarat"/>
+/// is <c>c5_baccarat</c> (Long Bảo's table, 328), <see cref="Baccarat2"/> <c>c5_baccarat2</c> (324).
+/// </summary>
+internal enum C5Bundle
+{
+    XocDia = 1,
+    TaiXiuJackpot,
+    BauCua,
+    RongHo,
+    Roulette,
+    SicboBigWin,
+    Baccarat,
+    Baccarat2,
 }

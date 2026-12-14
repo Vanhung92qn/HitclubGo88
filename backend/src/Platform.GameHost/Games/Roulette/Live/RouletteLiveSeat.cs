@@ -187,14 +187,14 @@ internal sealed class RouletteLiveSeat(C5LiveSocket socket, RouletteLiveGame gam
     {
         if (LinesOf(command) is not { } lines)
         {
-            socket.Send(RouletteLiveFrames.Error("Cược không hợp lệ"));
+            socket.Refuse(C5Refusal.Bet(LiveBetRefusal.Malformed), RouletteLiveFrames.Error("Cược không hợp lệ"));
             return;
         }
 
         var held = _last?.Round is { } round && _stakesRound == round.Id ? _stakesTold : new Dictionary<short, long>();
         if (OverStraightNumbers(held, lines))
         {
-            socket.Send(RouletteLiveFrames.BetLimitReached());
+            socket.Refuse(C5Refusal.Bet(LiveBetRefusal.OverRoundLimit), RouletteLiveFrames.BetLimitReached());
             return;
         }
 
@@ -202,13 +202,13 @@ internal sealed class RouletteLiveSeat(C5LiveSocket socket, RouletteLiveGame gam
         if (answer.Banned is { } banned)
         {
             // Banned from this game by the admin (part B2, gate G5): its words, nothing sent.
-            socket.Send(RouletteLiveFrames.Error(banned));
+            socket.Refuse(C5Refusal.BetBanned, RouletteLiveFrames.Error(banned));
             return;
         }
 
         if (answer.NoRound)
         {
-            socket.Send(RouletteLiveFrames.Error(RefusalWords(LiveBetRefusal.RoundClosed)));
+            socket.Refuse(C5Refusal.Bet(LiveBetRefusal.RoundClosed), RouletteLiveFrames.Error(RefusalWords(LiveBetRefusal.RoundClosed)));
             return;
         }
 
@@ -225,7 +225,7 @@ internal sealed class RouletteLiveSeat(C5LiveSocket socket, RouletteLiveGame gam
             }
             else
             {
-                socket.Send(RouletteLiveFrames.Error(RefusalWords(said.Refusal ?? LiveBetRefusal.RoundClosed)));
+                socket.Refuse(C5Refusal.Bet(said.Refusal ?? LiveBetRefusal.RoundClosed), RouletteLiveFrames.Error(RefusalWords(said.Refusal ?? LiveBetRefusal.RoundClosed)));
             }
         }
         else if (placement.MayBeTaken)
@@ -235,7 +235,7 @@ internal sealed class RouletteLiveSeat(C5LiveSocket socket, RouletteLiveGame gam
         }
         else
         {
-            socket.Send(RouletteLiveFrames.Error("Hệ thống bận, vui lòng thử lại"));
+            socket.Refuse(C5Refusal.BetBusy, RouletteLiveFrames.Error("Hệ thống bận, vui lòng thử lại"));
         }
     }
 
@@ -250,14 +250,14 @@ internal sealed class RouletteLiveSeat(C5LiveSocket socket, RouletteLiveGame gam
     {
         if (GiftOf(command) is not { } amount)
         {
-            socket.Send(RouletteLiveFrames.Error(TipRefusalWords(LiveTipRefusal.Malformed)));
+            socket.Refuse(C5Refusal.Tip(LiveTipRefusal.Malformed), RouletteLiveFrames.Error(TipRefusalWords(LiveTipRefusal.Malformed)));
             return;
         }
 
         var answer = await game.Desk.TipAsync(game.GameId, socket.Session, amount, stop);
         if (answer.Banned is { } banned)
         {
-            socket.Send(RouletteLiveFrames.Error(banned));
+            socket.Refuse(C5Refusal.TipBanned, RouletteLiveFrames.Error(banned));
             return;
         }
 
@@ -272,11 +272,11 @@ internal sealed class RouletteLiveSeat(C5LiveSocket socket, RouletteLiveGame gam
                 break;
 
             case LiveTipFate.Refused:
-                socket.Send(RouletteLiveFrames.Error(TipRefusalWords(answer.Refusal ?? LiveTipRefusal.Malformed)));
+                socket.Refuse(C5Refusal.Tip(answer.Refusal ?? LiveTipRefusal.Malformed), RouletteLiveFrames.Error(TipRefusalWords(answer.Refusal ?? LiveTipRefusal.Malformed)));
                 break;
 
             case LiveTipFate.Busy:
-                socket.Send(RouletteLiveFrames.Error("Hệ thống bận, vui lòng thử lại"));
+                socket.Refuse(C5Refusal.TipBusy, RouletteLiveFrames.Error("Hệ thống bận, vui lòng thử lại"));
                 break;
         }
     }

@@ -75,7 +75,7 @@ Long Bảo); SLSC:57-76, 111-123 (GET `bet_history_url/?from=&size=&game_id=<lct
 
 | Bundle | Gid | Nhận số dư | Từ chối cược | Ghi chú |
 |---|---|---|---|---|
-| XD 7286-7337 | 321 | 100, 101, 104, 102/103 | 408 / 409 / 416 ⇒ bỏ cược chờ + `message` (mặc định 409 "Đã ngừng cược"); 413 ⇒ thiếu tiền (có cược chờ) hoặc thiếu tiền tip | **không `default`**: 406, 401-407, 410-412, 414, 415, 417 im |
+| XD 7286-7337 | 321 | 100, 101, 104, 102/103 | 408 / 409 / 416 ⇒ bỏ cược chờ + `message` (mặc định 409 "Đã ngừng cược"); 413 ⇒ thiếu tiền (có cược chờ) hoặc thiếu tiền tip | **không `default`**: 406, 401-407, 410-412, 414, 415, 417 im; 400 ⇒ hiện `message` (7313-7315) |
 | TXJ 7340-7389 | 327 | 100, 101, 104, 102/103 | bảng chữ của bundle THẮNG `message` (7295-7313): 406 hết tiền, 407 quá mức, 408 số tiền sai, 409 chờ ván sau, 416 khuyến mãi; tập bỏ cược {402, 405-409, 416} (7314); 412 / 413 tip hỏng | 🔴 {401, 403, 411, 414, 415} = thôi nối + báo lỗi nặng (7323) |
 | BC 8765-8806 | 323 | 100, 102 | 409 ⇒ "Phiên mới chưa bắt đầu" một lần mỗi ván; 408 / 416 ⇒ bỏ cược chờ + `message`; 413 như XD | `default ≥ 400` ⇒ bỏ cược chờ + "`message` (mã)" (8801-8809) |
 | RH 9832-9875 | 320 | 100, 102 | như BC | như BC (9870-9878); 111 đổi hộp bài |
@@ -85,7 +85,8 @@ Long Bảo); SLSC:57-76, 111-123 (GET `bet_history_url/?from=&size=&game_id=<lct
 | BAC2 7519-7586 | 324 | 100, 101, 104, 102/103 | như XD, nhưng 🔴 407 = "Thao tác quá nhanh" (7563); 406 / 413 thiếu tiền, bỏ `message` | `default ≥ 400` (7582-7583); 117 / 118 lịch sử hũ |
 
 Hôm nay ta từ chối bằng `code 1` (8 bàn; 322, 324, 328 thêm 406) — mọi bundle bỏ qua `code 1` ⇒ cược bị từ chối nằm treo trên bàn, không
-lời nào. Bàn nhận số dư ở 100 cả 8; ta chỉ gửi `balance` ở 321, 323, 435 (đo bằng `grep` theo ghế, DOI-CHIEU §4.2).
+lời nào. Bàn nhận số dư ở 100 cả 8; ta chỉ gửi `balance` ở 321, 323, 435 (đo bằng `grep` theo ghế, DOI-CHIEU §4.2). Từ C3, đời B từ
+chối theo bảng §2.6; Sunwin như cũ.
 
 ### 2.4 Socket chat (cả 8 bundle, khung chung 1652-1849)
 
@@ -103,6 +104,58 @@ nằm trong mẫu URL, không có khoá riêng. Mở ⇒ `{type:"FRONT_ROOM_DATA
 - Xếp hạng: cả 8 id đi nhánh "chọn loại" (PXH:362 G / :364 H): Tổng thắng `top/<id>/<daily|weekly>/win`, hũ `top-jp/<id>/<daily|weekly>`.
 - Sảnh: không có ô C5 nào trong sảnh đóng gói; ô là `configLobby.lobbyInfo[]` của server (hồ sơ hôm nay phát `configLobby: {}` ⇒ client dùng
   sảnh đóng gói). Đồng hồ hũ ở sảnh: chỉ `lctp_baccarat_77778` ↔ khoá `BCR_BIGWIN_JP_GRAND` (`T588/JackpotConfigManager.ts:158-161`, G và H).
+
+### 2.6 Từ chối đời B — bảng đã làm (C3, 15/12)
+
+Một hàm tra theo KIỂU cho từng bundle (`SimmsJsonC5Dialect.CodeOf(C5Bundle, C5Refusal)`, GH/`Live/C5/SimmsJsonC5Dialect.cs`). Ghế gọi
+`C5LiveSocket.Refuse(kiểu, khung Sunwin của nó)`: host Sunwin gửi nguyên khung đó (`SunwinC5Dialect.Refusal`, byte không đổi); host đời B gửi
+`{code}` theo bảng, cộng `message` = chữ của khung Sunwin khi khung có chữ. Kiểu = mọi giá trị `LiveBetRefusal`, `LiveTipRefusal`, cộng admin
+cấm cược / tip và hệ thống bận cược / tip (`C5Refused`).
+
+| Kiểu | TXJ, SBW, RLT | XD, BC, RH, BAC | BAC2 |
+|---|---|---|---|
+| Đóng cược (`RoundClosed`, kể cả chưa có ván mở) | 409 | 409 | 409 |
+| Thiếu tiền cược | 406 | 413 | 406 |
+| Quá mức cửa / ván | 407 | 408 + chữ | 408 + chữ |
+| Lệnh hỏng, cửa lạ, dưới mức, không chẵn đơn vị, cửa loại trừ | 405 | 408 + chữ | 408 + chữ |
+| Đăng nhập đã hết (`SessionEnded`), admin cấm, bận | 402 | 408 + chữ | 408 + chữ |
+| Tip thiếu tiền | 413 | 413 | 413 |
+| Tip hỏng khác, admin cấm tip, bận | 412 | 400 + chữ | 400 + chữ |
+
+Không ô nào ra 1 (không bundle nào có `case 1`), 401, 403, 411, 414, 415; BAC2 không bao giờ 407 ("Thao tác quá nhanh", BAC2:7563).
+
+- `SessionEnded` vào nhóm cấm / bận, KHÔNG 415: TXJ coi {401, 403, 411, 414, 415} là lỗi nặng (tập `ot`, TXJ:7323-7329) ⇒ thôi nối và
+  `onTxljpFatal` (TXJ:7379-7381); RLT / SBW cũng dừng ở 401 / 414 / 415. Socket có đăng nhập đã hết vẫn bị đóng bằng khung 199 của C1
+  (`IC5Dialect.LoginEndedFrame`); lời từ chối lệnh không thay chỗ đó.
+- Tip 400 + chữ: 400 HIỆN `message` ở XD (7313-7315), BC (8788-8789), RH (9857-9858), BAC (7521-7522), BAC2 (7545-7546). Khung tip hỏng / bận
+  của RH Sunwin (412) không có chữ ⇒ đời B gửi `{code:400}` trơn, bundle hiện chữ mặc định "Lỗi máy chủ. Vui lòng thử lại.".
+- RLT "tối đa 32 số" (khung Sunwin `BetLimitReached`, 407) = quá mức ván ⇒ 407; RLT hiện chữ cố định của nó, bỏ `message` (§2.3).
+- Huỷ ván Sicbo (lead cổng chọn B có điều kiện, 15/12): khung báo huỷ / hoàn của ghế Sicbo không phải lời từ chối. Sunwin: nguyên khung
+  `{code:406, message:"Ván #N đã bị huỷ, tiền cược đã được hoàn"}` rồi 103 rỗng (GH/`Sicbo/Live/SicboLiveSeat.cs`, `VoidedWords`). Đời B
+  không được gửi 406: SBW đọc 406 là thiếu tiền (10555-10556), chữ bảng `SICBW_ERR_TEXT` thắng `message` (10570-10573) ⇒ hiện "Bạn không đủ
+  số dư" (10438). SBW không có đường riêng cho huỷ / hoàn (không chữ nào; ô `refund` / `myRefund` chỉ ở hoạt cảnh trả chip 6017-6022, 6126,
+  6170). Đời B gửi `{code:418, message:<chữ đó>}` (`IC5Dialect.RoundVoided`, `SimmsJsonC5Dialect.RoundVoidedCode`) rồi 103 rỗng; SBW hiện
+  "Ván #N đã bị huỷ, tiền cược đã được hoàn (418)". Bốn điều kiện của lead, đo trên SBW:
+  1. Không đổi số dư phía client: nhánh `default` (10564-10565) chỉ gọi `onSicbwBetRejected` (11973-11976) = `showMessage` (một toast,
+     12244-12248) + `_rollbackPendingBet` (11986-11993, chỉ sửa mảng `_pendingBets`). Không chạm `UserInfo.gold`, không gọi `_updateBalance`;
+     nhãn số dư (`C5BalanceView`) đọc `UserInfo.gold`; `pendingTotal` chỉ dùng để xét đủ tiền cược lại / gấp đôi (3336-3342) và cược mới (11281).
+  2. Không đóng socket, không thôi nối, không chặn cược sau: `stopReconnect` / `closeWS` chỉ ở 401 / 414 / 415 (10545-10548), 198 (10560-10561)
+     và 199 (10562-10563); `onSicbwBetRejected` không đặt cờ nào (khác `onSicbwBetClosed` đặt `_closedToasted`, 11966-11972).
+  3. "Bỏ cược chờ" chỉ dọn chip CHƯA được xác nhận: `_rollbackPendingBet` bỏ nhóm cược chờ đầu tiên (một `gid`) khỏi `_pendingBets` — cược đã
+     gửi mà chưa có 103 (`_queueBet` 11381-11388; 103 gỡ cược đã xác nhận ở `_reconcilePending` 11930-11953). Chip đã xác nhận (`_myBets`) do 103
+     rỗng theo sau dọn: `onSicbwBetAccepted` gán `_myBets` = cược server (11954-11957).
+  4. 418 không nằm trong `SICBW_ERR_TEXT` (400-416) và không có `case` nào: mã có tên của bundle (`CmdSicbwWs`, 10395-10430) là 100-111,
+     198-201, 400-417; các `case` của switch (10524-10563): 100, 101, 104, 102, 103, 111, 409, 400, 403, 404, 410, 411, 417, 401, 414, 415,
+     402, 405, 407, 408, 416, 406, 412, 413, 198, 199. 417 (gợi ý ban đầu) là `ERR_NO_CONNECTOR`, có `case` riêng ⇒ không dùng. 418 = mã nhỏ
+     nhất ≥ 400 sau dải có tên; mọi mã từ 418 trở lên đi cùng một đường.
+
+Bài: `C5DialectRefusalTests` (mọi kiểu × 8 bundle; bảng duyệt; 8 id `lctp_*` ↔ 8 bundle; chữ), `SocketGatewayTests`
+`A_generation_b_page_of_each_c5_table_is_refused_in_its_bundles_own_codes_never_in_sunwins_1` (đi thật 8 bàn trên PG: chưa có ván ⇒ 409,
+dưới mức ⇒ 405 / 408 + chữ, thiếu tiền ⇒ 406 / 413; số dư không đổi, không giao dịch),
+`A_generation_b_sicbo_page_is_told_a_voided_round_in_418_with_its_words_never_in_406` (đi thật 322: cược, huỷ ván ⇒ 418 + chữ, không 406, rồi
+103 rỗng; tiền về). Byte Sunwin: `C5SunwinRefusalFramesTests` (khung của 8 ghế × mọi kiểu và khung huỷ ván Sicbo, ghi TRƯỚC C3, trùng sau),
+bài Sunwin của `C5DialectRefusalTests` (dialect Sunwin trả đúng khung ghế dựng), và bài Sicbo Sunwin có sẵn (`SocketGatewayTests.SicboLive`:
+huỷ ván ⇒ 406 + chữ).
 
 ## 3. Luật: theo ảnh hay đề xuất
 
@@ -262,8 +315,10 @@ và GD; bỏ host nhà vận hành cũ ở FALLBACK (AD:49-134; `CLAUDE.md` §7:
    giữa / sau.
 3. Bảng mã **DUYỆT**, hai điều kiện: (a) bảng là một hàm tra theo KIỂU (`LiveBetRefusal` / `LiveTipRefusal`) cho từng bundle; một bài liệt kê
    MỌI giá trị enum × 8 bundle khẳng định không ô nào ra `code 1`, không ô nào ra {401, 403, 411, 414, 415}, BAC2 không bao giờ ra 407 — thêm
-   kiểu từ chối mới mà quên bảng ⇒ đỏ; (b) tip hỏng ra 400 + chữ ở XD là im lặng (XD không có `default`): chấp nhận vì tip không để cược treo;
-   ghi rõ trong hợp đồng.
+   kiểu từ chối mới mà quên bảng ⇒ đỏ; (b) tip hỏng ra 400 + chữ — **đính chính 15/12 (C3, lead cổng đồng ý):** người chơi THẤY chữ, 400 hiện
+   `message` ở XD, BC, RH, BAC, BAC2 (dòng ở §2.6). Bản đầu viết "XD im vì không có `default`" — sai: XD có `case 400` (7313-7315).
+   (c) C3, lead cổng chốt 15/12: `SessionEnded` vào nhóm admin cấm / bận (402; 408 + chữ), không 415; RLT "tối đa 32 số" = quá mức ván ⇒ 407;
+   khung huỷ ván Sicbo: đời B `{code:418}` + chữ (lead chọn B có điều kiện, đủ 4 điều kiện, số đo ở §2.6). Bảng đã làm: §2.6.
 4. Video: đợt đầu **(a) tắt**. (b) là bước riêng sau C8, plan nhỏ gửi lead trước.
 5. Ô sảnh: **làn này, bước C7b**, phối hợp làn Phương ngữ (chủ `SimmsJsonProfile` / sảnh). `lobbyInfo` dựng TỪ tệp sảnh đóng gói của client
    cộng 8 ô C5; bài so: mọi ô không phải C5 giống từng ô bản đóng gói, mỗi cổng một tệp, sai một ô ⇒ đỏ. Biểu tượng 7 ô: tìm trong 8 bundle /

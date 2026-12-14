@@ -193,7 +193,7 @@ internal sealed class RongHoLiveSeat(C5LiveSocket socket, RongHoLiveGame game) :
     {
         if (LinesOf(command) is not { } lines)
         {
-            socket.Send(RongHoLiveFrames.Error("Cược không hợp lệ"));
+            socket.Refuse(C5Refusal.Bet(LiveBetRefusal.Malformed), RongHoLiveFrames.Error("Cược không hợp lệ"));
             return;
         }
 
@@ -201,13 +201,13 @@ internal sealed class RongHoLiveSeat(C5LiveSocket socket, RongHoLiveGame game) :
         if (answer.Banned is { } banned)
         {
             // Banned from this game by the admin (part B2, gate G5): its words, nothing sent.
-            socket.Send(RongHoLiveFrames.Error(banned));
+            socket.Refuse(C5Refusal.BetBanned, RongHoLiveFrames.Error(banned));
             return;
         }
 
         if (answer.NoRound)
         {
-            socket.Send(RongHoLiveFrames.Error(RefusalWords(LiveBetRefusal.RoundClosed)));
+            socket.Refuse(C5Refusal.Bet(LiveBetRefusal.RoundClosed), RongHoLiveFrames.Error(RefusalWords(LiveBetRefusal.RoundClosed)));
             return;
         }
 
@@ -220,11 +220,11 @@ internal sealed class RongHoLiveSeat(C5LiveSocket socket, RongHoLiveGame game) :
             }
             else if (said.Refusal == LiveBetRefusal.InsufficientFunds)
             {
-                socket.Send(RongHoLiveFrames.BetInsufficientBalance());
+                socket.Refuse(C5Refusal.Bet(LiveBetRefusal.InsufficientFunds), RongHoLiveFrames.BetInsufficientBalance());
             }
             else
             {
-                socket.Send(RongHoLiveFrames.Error(RefusalWords(said.Refusal ?? LiveBetRefusal.RoundClosed)));
+                socket.Refuse(C5Refusal.Bet(said.Refusal ?? LiveBetRefusal.RoundClosed), RongHoLiveFrames.Error(RefusalWords(said.Refusal ?? LiveBetRefusal.RoundClosed)));
             }
         }
         else if (placement.MayBeTaken)
@@ -234,7 +234,7 @@ internal sealed class RongHoLiveSeat(C5LiveSocket socket, RongHoLiveGame game) :
         }
         else
         {
-            socket.Send(RongHoLiveFrames.NoMessageReceived());
+            socket.Refuse(C5Refusal.BetBusy, RongHoLiveFrames.NoMessageReceived());
         }
     }
 
@@ -248,7 +248,7 @@ internal sealed class RongHoLiveSeat(C5LiveSocket socket, RongHoLiveGame game) :
     {
         if (GiftOf(command) is not { } amount)
         {
-            socket.Send(RongHoLiveFrames.TipTransactionFailed());
+            socket.Refuse(C5Refusal.Tip(LiveTipRefusal.Malformed), RongHoLiveFrames.TipTransactionFailed());
             return;
         }
 
@@ -260,11 +260,11 @@ internal sealed class RongHoLiveSeat(C5LiveSocket socket, RongHoLiveGame game) :
                 break;
 
             case LiveTipFate.Refused when answer.Refusal == LiveTipRefusal.InsufficientFunds:
-                socket.Send(RongHoLiveFrames.TipInsufficientBalance());
+                socket.Refuse(C5Refusal.Tip(LiveTipRefusal.InsufficientFunds), RongHoLiveFrames.TipInsufficientBalance());
                 break;
 
             case LiveTipFate.Refused or LiveTipFate.Busy:
-                socket.Send(RongHoLiveFrames.TipTransactionFailed());
+                socket.Refuse(answer.Fate == LiveTipFate.Busy ? C5Refusal.TipBusy : C5Refusal.Tip(answer.Refusal ?? LiveTipRefusal.Malformed), RongHoLiveFrames.TipTransactionFailed());
                 break;
         }
     }
