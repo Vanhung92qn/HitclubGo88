@@ -3,6 +3,52 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Lead: gộp và deploy hũ ở sảnh đời B (Pha 3 đợt 1, C6); gộp công cụ đổi tên `_frompack` (nhánh `portal/client`); đo ổ VPS
+
+- **Gộp:**
+  - ff `ddd1a290 → 099a1466` (nhánh `portal/hitgo-stack`):
+    - `b4e5883b` C6, rebase của `c46d6fd0`; cây backend `46f34a81` giữ nguyên;
+    - `099a1466` nhật ký cổng.
+  - ff `099a1466 → 39888b08` (nhánh `portal/client`, 5 commit, chỉ docs + tools, không cần deploy): `tools/frompack_rename.py` và test,
+    hai `VA-CLIENT`.
+- **Lead soát C6:**
+  - Không có migration.
+  - Số hiện ở sảnh (`ShownAmount`) tách ra dùng chung cho REST và khung 10000. Biểu thức đúng như C4b: hũ vừa nổ thì sảnh giữ số trước
+    lúc nổ cho tới khi ván chốt.
+  - Dãy tổng xúc xắc chỉ lấy ván `Settled`; đột biến `status IN (2, Settled)` của làn ra đỏ.
+  - Hàng Tài Xỉu chỉ có khi công tắc hũ bật và công tắc game mở. Sunwin giữ `NoLobbyJackpotRows`.
+  - PG do làn chạy trên đúng cây; lead không chạy lại.
+- **Lead soát `portal/client`:**
+  - `test_frompack_rename` 10/10, chạy trên bản trích ra ngoài cây.
+  - Công cụ chỉ dùng `git mv` trong thư mục client được truyền vào; uuid trong `.meta` giữ nguyên; lệnh `check` chặn mọi thay đổi khác.
+    Như vậy đúng giới hạn `CLAUDE.md` §7.
+  - VA ghi chủ chọn cách (ii) cho C3 ngày 14/12.
+- **Deploy** (chủ cho phép deploy đứng), từ main sạch `099a1466`, 06:44:35–06:54:29 UTC:
+  - Cả 6 image dựng lại `b4e5883b`, vì Infrastructure và Protocol đổi.
+  - "Pending migrations: 0"; gamehost green `b4e5883b`, blue rút êm.
+  - game-probe "PASS platform: 62 game(s)"; `/health/version` = `b4e5883b`; exit 0.
+- **Hiện vật:**
+  - 0 dòng Error/Critical từ 06:44 UTC ở mọi container trên VPS. Load trung bình 20–23 trong lúc build.
+  - Chỉ đọc, từ 06:51 UTC:
+    - đã quyết toán: Tài Xỉu 4, Aviator 11, Qilin 5, Sun Rồng 4; 0 ván huỷ;
+    - bàn bài: 50 ván kết thúc; slot: 24 lượt;
+    - ván Live: 37 dòng cập nhật trong 2 phút.
+  - Đối soát sạch (lượt chạy tay xong 06:59 UTC): 42.088 tài khoản, 2.978.993 giao dịch, 7.252.045 bút toán, outbox 0.
+- **Đo ổ VPS** (chủ hỏi, chỉ đọc, chưa xoá gì): dùng 69/87 GB (80 %), trống 18 GB.
+  - Build cache Docker 33,8 GB, trong đó 30 GB thu hồi được. Chủ chốt giữ ngày 25/11.
+  - Ảnh Docker 10,5 GB, 4,5 GB thu hồi được:
+    - Playwright `v1.63.0-noble` 3,55 GB, không container nào dùng; chỉ các kịch bản kiểm tay ở `VAN-HANH.md` gọi tới;
+    - 6 bản image platform cũ, giữ để lùi.
+  - Volume DB Sunwin 6,5 GB.
+  - `/opt/live-monitor` 3,7 GB và `/opt/ae-sexy` 1,1 GB: hồ sơ trình duyệt đang giữ phiên đăng nhập các nguồn live, cộng 291 MB tệp bắt gói.
+  - Kho bản client: Sunwin 1,7 GB, mỗi cổng 1,2 GB.
+  - Hai bản dump DB 24/11 và 25/11, 2,1 GB (trước lần nén P7b đầu; từ 11/12 chủ chốt không sao lưu).
+  - CI cũ 1,2 GB: `ci/main` sửa lần cuối 09/11, `.nuget-ci` lần cuối 02/11.
+  - Journald 461 MB (trần 500 MB). Log container có trần 50 MB × 5.
+  - Docker trên máy hiện không còn ảnh hay container nào của casino.
+  - Ba mức dọn đề xuất chủ: (1) ảnh Playwright 1.63, hai ảnh `curl` cũ và CI cũ, khoảng 4,8 GB; (2) hai bản dump, 2,1 GB;
+    (3) cắt build cache xuống 10 GB, khoảng 20 GB. Chờ chủ chọn.
+
 ## 2026-12-14 — Cổng Hitclub + Go88: deploy lại hai cổng sau đợt Sunwin C5; tạo tài khoản của chủ trên hai cổng (2.3, chủ duyệt) (nhánh `portal/hitgo-stack`)
 
 - **Deploy lại hai cổng** từ main sạch `ddd1a290`, sau khi lead đã deploy Sunwin C5 (`f9f9dd6c`, Trên Dưới trên host đời B).
