@@ -18,9 +18,9 @@ namespace Platform.GameHost.Tests.Phom;
 /// anything a player sends, its clocks, a seat's snapshot, and its end. The same game at a real table, by the hundred
 /// rounds, is <see cref="PhomTableRunTests"/>.
 /// </summary>
-public sealed class PhomGameTests
+public sealed partial class PhomGameTests
 {
-    private static readonly PhomGame Game = new();
+    private static readonly PhomGame Game = new(PhomVariants.FlatEatsGameId);
 
     private static readonly ImmutableArray<DealtSeat> TwoPlayers = [new(0, 1001), new(1, 1002)];
 

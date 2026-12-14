@@ -122,6 +122,7 @@ game có công tắc mà thiếu dòng.
 | Mậu Binh ScaledScoops — bản Hitclub/Go88, **chỉ cho cổng đời B**: client gửi 4; dây đời B chưa làm. Có trên mọi database, đóng; dây Sunwin không phát. | 2004 | [MAU-BINH](HOP-DONG-MAU-BINH.md) (dây Sunwin) | [MAU-BINH](THIET-KE-MAU-BINH.md) §1 · [SO-LUAT-NHOM-A §13](cong/SO-LUAT-NHOM-A.md) | |
 | Liêng | 5 | [LIENG](HOP-DONG-LIENG.md) | [LIENG](THIET-KE-LIENG.md) | |
 | Phỏm | 8 | [PHOM](HOP-DONG-PHOM.md) (kèm luật) | | |
+| Phỏm RisingEats — bản Hitclub/Go88, **chỉ cho cổng đời B**: client gửi 8; dây đời B chưa nối (làn Game bài 2). Có trên mọi database, đóng; dây Sunwin không phát. | 2008 | [PHOM](HOP-DONG-PHOM.md) (dây Sunwin) | [SO-LUAT-NHOM-A §17](cong/SO-LUAT-NHOM-A.md) | |
 | Poker Texas Hold'em | 6 | [POKER](HOP-DONG-POKER.md) | [POKER](THIET-KE-POKER.md) | |
 | Xì Tố | 7 | [XI-TO](HOP-DONG-XI-TO.md) | [XI-TO](THIET-KE-XI-TO.md) | |
 | Poker AOF | 426 | [POKER-AOF](HOP-DONG-POKER-AOF.md) | [POKER-AOF](THIET-KE-POKER-AOF.md) | |

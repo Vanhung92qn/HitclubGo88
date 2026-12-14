@@ -194,11 +194,16 @@ public sealed class PhomBotPlayerTests
     /// The whole table a seat follows for the expert (<see cref="SeenTable"/>) is the table as the rules hold it: rounds of two
     /// to four seats — numbered with gaps, as a table seats them — played to their end through the server's own round and
     /// frames, every seat a bot that reads what its seat is told; at each of its decisions, what it knows is what the rules'
-    /// state shows the whole table, numbered from it. Eats, final eats, lays and sends all happen, or the check saw nothing.
+    /// state shows the whole table, numbered from it. Eats, final eats, lays and sends all happen, or the check saw nothing. Each
+    /// version under its own rules (<see cref="PhomVariants"/>): at Hitclub's and Go88's an eat is told at its own price, which the
+    /// seat's sight prices again, and a round may end on a lay or a send down to one card.
     /// </summary>
-    [Fact]
-    public void Every_seat_follows_the_whole_table_from_its_frames_as_the_rules_state_shows_it()
+    [Theory]
+    [InlineData(PhomVariants.FlatEatsGameId)]
+    [InlineData(PhomVariants.RisingEatsGameId)]
+    public void Every_seat_follows_the_whole_table_from_its_frames_as_the_rules_state_shows_it(int gameId)
     {
+        var rules = PhomVariants.Of(gameId).Rules;
         int[][] layouts = [[0, 2], [1, 2, 3], [0, 1, 2, 3], [0, 3], [0, 2, 3]];
         var random = new Random(20261029);
         var (decisions, eats, finalEats, lays, sends) = (0, 0, 0, 0, 0);
@@ -207,10 +212,10 @@ public sealed class PhomBotPlayerTests
             var seats = layouts[round % layouts.Length];
             var deal = Deal.Shuffle(seats, seats[random.Next(seats.Length)], new Seeded(random.Next()));
             var brains = seats.ToDictionary(seat => seat, _ => new RecordingBrain());
-            var bots = seats.ToDictionary(seat => seat, seat => new PhomBotPlayer(100 + seat, FlatEatsRules.Rules, brains[seat], new CryptoShuffleSource()));
+            var bots = seats.ToDictionary(seat => seat, seat => new PhomBotPlayer(100 + seat, rules, brains[seat], new CryptoShuffleSource()));
             var request = new DealRequest([.. seats.Select(seat => new DealtSeat(seat, 100 + seat))], 1_000, Memory: null);
-            var step = Assert.IsType<RoundStep.Moved>(PhomRound.Dealt(request, deal, 0, FlatEatsRules.Rules).Begin());
-            var state = Round.Start(deal, FlatEatsRules.Rules).State;
+            var step = Assert.IsType<RoundStep.Moved>(PhomRound.Dealt(request, deal, 0, rules).Begin());
+            var state = Round.Start(deal, rules).State;
             Tell(step, bots);
             while (step.Finished is null)
             {
@@ -236,6 +241,25 @@ public sealed class PhomBotPlayerTests
         }
 
         Assert.True(decisions > 3_000 && eats > 100 && finalEats > 10 && lays > 100 && sends > 10, $"{decisions} decisions, {eats} eats ({finalEats} final), {lays} lays, {sends} sends");
+    }
+
+    /// <summary>
+    /// Each version's bots, at every skill, read the table and think under its own rules (<see cref="PhomVariants"/>): the
+    /// player's sight and every brain take the one rule set of the version's id; an id no version has is no bot game.
+    /// </summary>
+    [Theory]
+    [InlineData(PhomVariants.FlatEatsGameId)]
+    [InlineData(PhomVariants.RisingEatsGameId)]
+    public void Each_versions_bots_play_under_its_own_rules(int gameId)
+    {
+        var game = new PhomBotGame(gameId);
+        Assert.Equal(gameId, game.GameId);
+        foreach (var skill in new[] { CardBotSkill.Novice, CardBotSkill.Baseline, CardBotSkill.Expert })
+        {
+            Assert.Same(PhomVariants.Of(gameId).Rules, Assert.IsType<PhomBotPlayer>(game.NewPlayer(Me, skill, buyIn: 1_000_000)).Rules);
+        }
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => new PhomBotGame(1008));
     }
 
     [Fact]

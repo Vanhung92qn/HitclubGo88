@@ -1,6 +1,9 @@
 using System.Globalization;
+using System.Text.Json.Nodes;
 using Games.Phom;
+using Platform.GameHost.Games.Phom;
 using Platform.GameHost.Tables;
+using Platform.Protocol.Tables;
 
 namespace Platform.GameHost.Tests.Phom;
 
@@ -57,4 +60,29 @@ internal sealed class SeededRandom(int seed) : IRandomSource
     private readonly Random _random = new(seed);
 
     public int NextBelow(int exclusiveUpperBound) => _random.Next(exclusiveUpperBound);
+}
+
+/// <summary>
+/// Phỏm of a version dealing the hands it is given — to the players dealt in, lowest player id first, the first of them to play
+/// first — and a stock that starts with the cards named (<see cref="PhomCards.DealOf"/>); everything else is the game's.
+/// </summary>
+internal sealed class ScriptedPhom(PhomGame game, string[] hands, string stock) : ITableGame
+{
+    public int GameId => game.GameId;
+
+    public TableRules Rules => game.Rules;
+
+    public IReadOnlySet<long> RoomCommands => game.RoomCommands;
+
+    public long HoldFor(long stake, int dealt) => game.HoldFor(stake, dealt);
+
+    public string ParametersOf(DealRequest request) => game.ParametersOf(request);
+
+    public ITableRound Deal(DealRequest request, IRandomSource random)
+    {
+        var seats = request.Seats.OrderBy(seat => seat.PlayerId).ToList();
+        return game.Round(request, PhomCards.DealOf(seats[0].Seat, [.. seats.Select((seat, i) => (seat.Seat, hands[i]))], stock));
+    }
+
+    public JsonArray Snapshot(TableSnapshot table) => game.Snapshot(table);
 }

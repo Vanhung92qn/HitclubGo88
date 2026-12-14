@@ -167,7 +167,7 @@ public sealed partial class CardBotTableTests
     public async Task A_bot_of_Phom_beside_a_person_decides_on_the_truth_never_blind()
     {
         var game = new SeeingPhomBots();
-        await using var world = await World.StartAsync(new PhomGame(), game, seats: 4);
+        await using var world = await World.StartAsync(new PhomGame(global::Games.Phom.PhomVariants.FlatEatsGameId), game, seats: 4);
         var person = await world.JoinAsync(Person);
         var tableId = person.Binding.TableId;
         foreach (var bot in Bots)

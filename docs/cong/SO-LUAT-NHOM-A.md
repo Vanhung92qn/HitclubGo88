@@ -39,7 +39,7 @@ Nhãn của từng khẳng định:
 | 5 | Liêng | **KHỚP** luật bài: chỉ khác Q-K-A, chủ đã chốt như Sunwin, phải vá client. Số vòng cược: ba vòng trọn, chủ chốt 2026-12-13 (A13). Popup Tố của client chào rộng hơn luật | Máy đo nhãn `tools/lieng-diff/go88-labels.mjs` (§14.1) | Bản mới của máy cược (§14.2); trần tố, lead chọn (§14.3); vá client (§7) |
 | 6 | Poker | **KHỚP** (No-Limit Hold'em, mù `b` / `2b`, nhãn `rh` 0–9), cả chiều người chia và mù theo ảnh [ĐO]. Hai chỗ ảnh mơ hồ (P1 "1/10 Tẩy", P2 bàn hai người): lead chốt 14/12 giữ như server | — | Dây: `id` nồi đánh từ 1 (§7). Trần tố: thanh tố tính trên đúng các ghế được chia chưa úp, trùng trần luật; không kẹp, server từ chối như Sunwin (đổi 2026-12-14; §7, §15) |
 | 7 | Xì Tố | **KHÁC**: không có trần tố 20 × như Sunwin; ảnh đọc theo chữ thì chỉ tố từ lá thứ ba (ba vòng). Còn lại khớp, cả nhãn tự chấm của client trên mọi tay 2–5 lá [ĐO] | — | Bản mới của họ `XiTo`: không trần tố, tố từ lá thứ ba, chủ chốt 2026-12-13 (A14, §16) |
-| 8 | Phỏm | **KHÁC** bảng tiền: ăn lá thứ hai 2 cược; ù tròn và ù khan (hai ảnh Go88 ghi ngược nhau); thêm Ù gửi; điều kiện đền khác. Luật đánh khớp. Client tự báo ù, không có nút | — | Ảnh buộc (luật chủ 14/12) ⇒ bản `Phom` mới; lead chốt F1–F4 và ù tròn 10 / ù khan 5 ngày 14/12 (§17.1); plan lead cổng duyệt 14/12, kèm định nghĩa vòng cuối và mức giữ (§17.1, §17.2). Khung ăn 853 thiếu `fP.m`, `fP.lm` (§7) |
+| 8 | Phỏm | **KHÁC** bảng tiền: ăn lá thứ hai 2 cược; ù tròn và ù khan (hai ảnh Go88 ghi ngược nhau); thêm Ù gửi; điều kiện đền khác. Luật đánh khớp. Client tự báo ù, không có nút | — | Ảnh buộc (luật chủ 14/12) ⇒ bản `Phom` mới; lead chốt F1–F4 và ù tròn 10 / ù khan 5 ngày 14/12 (§17.1); plan lead cổng duyệt 14/12, kèm định nghĩa vòng cuối và mức giữ (§17.1, §17.2). Bước 3: mã chuẩn 2008 trên mọi host, công tắc 2008 ĐÓNG (V579, §17.2). Khung ăn 853 thiếu `fP.m`, `fP.lm` (§7) |
 | 11 | Tiến Lên Miền Nam | **KHÁC** — đánh tới khi đủ hạng; tiền theo hạng, tính bằng bội số cược (đơn vị nửa cược); cóng bị loại ngay; 4 đôi thông không mở vòng | Bản `Games.TienLen/StakeMultiples/`; thuật toán thứ hai của họ: ván `RoundEnding.AllPlaced`, quyết toán `PlaceSettlement`; mức giữ 16 cược đã chứng minh | Nối dây (§7): ván đánh tiếp sau người về, khung bỏ lượt cho ghế cóng; một câu hỏi (§8) |
 | 9 | Xóc Đĩa | Luật ván **KHỚP** (kết cục, cửa, tỉ lệ 1%). Bản đời B: 7 cửa, không MD5, không hũ, chủ chốt 2026-12-13 (A17) | — | Nối dây bản 7 cửa (§20); nút trợ giúp hỏng (§7) |
 | 12 | Sicbo | gid 12 là hằng còn sót: không bundle, không ô sảnh. Sicbo của sảnh là game Ktek `R3998` (Hitclub thêm `R3932`), có bundle ở cả hai client [ĐO] | — | Không mở gid 12; Sicbo Ktek thuộc mục 2.3 của kế hoạch (§21) |
@@ -1891,6 +1891,23 @@ chốt thì không ai đền. Cách đọc khác ("vòng cuối" bắt đầu kh
   - 10.000 ván ngẫu nhiên mỗi bản: mức nợ lớn nhất thấy được là 12 ở bàn 3 và 18 ở bàn 4 (giữ 34, 51; chặn lập luận 32, 49, có bài
     kiểm). Bàn 2 chạm đúng 17 bằng ván dựng sẵn.
   - Mã chuẩn 2008: lead chung đã xác nhận 14/12. Ghi vào bảng mã chuẩn ([`README.md`](README.md) §5) ở bước 3, cùng V579.
+- Bước 3 làm xong 2026-12-14 (cùng nhánh, chồng lên bước 2): cắm 2008 lên host.
+  - `PhomVariants` (`Games.Phom/PhomVariants.cs`) là chỗ DUY NHẤT gid chọn luật: 8 → `FlatEatsRules`, 2008 → `RisingEatsRules`, phế
+    2% cả hai (lead chốt 14/12); mã lạ ném lỗi. Bàn (`PhomGame`: giữ, chia, quyết toán, phế), bot (`PhomBotGame`: tầm nhìn bàn của
+    người chơi và mọi não) và trang xem lại ván của admin (`CardReplays`) đều hỏi ở đó. Mọi host đăng ký cả hai bản.
+  - V579 đưa 2008 vào ĐÓNG: công tắc và dòng `game.card_game`, không gì khác. Mốc EF 20261214055000.
+  - Ở host, chỗ rẽ theo kiểu kết (`RoundEnding`) gọi tên `LaidWin` / `SentWin` tường minh; kiểu lạ ném lỗi:
+    - khung 855 (`PhomFrameTypes.cs`, `ResultFrame.ToWire`): như ù báo, `fP.pS` 6, `lCs` rỗng vì phỏm đã nằm trên bàn; khung hạ (854) /
+      gửi (856) đi trước, như hợp đồng dây đời B của làn Game bài 2;
+    - pha kết quả (`PhomRound.cs`, `ResultPhaseOf`): pha dài của ván ù (`PhomClock.WinResultPhase`). Bot đọc `pS` 6 nên cũng chờ pha
+      dài (`PhomBotPlayer.cs`, chỗ đọc 855).
+  - Máy đánh hộ ở lượt hạ (`Round.TimeoutMove`), chốt ở bước 3:
+    - máy không bao giờ ù bằng hạ: tay ù được thì máy báo ù (`Round.cs:575-578`), nên nước hạ của máy luôn để lại ít nhất 2 lá;
+    - máy gửi từng lá một; lá gửi để lại đúng một lá ở lượt hạ thì là ù gửi, như của người chơi; dây giống hệt.
+  - Sunwin (8) không đổi: bản ghi vàng của bàn thật (`PhomTableRunTests`: SHA-256 của mọi khung mọi socket và mọi quyết toán, ghim
+    trước bước 3) vẫn khớp; đột biến cho host 8 dùng `RisingEats` thì đỏ.
+  - Bài kiểm: ván ngẫu nhiên của cả hai bản qua bàn thật; ván dựng sẵn ù hạ / ù gửi / máy ù gửi / máy báo ù có ghế đền qua bàn thật;
+    trên PostgreSQL một ván ù hạ và một ván ù gửi có ghế đền: bút toán từng giao dịch tổng 0, số dư đúng số tính tay, ký quỹ về 0.
 - Việc dây vẫn còn (§7).
 
 ## 18. Bầu Cua (gid 14) — KHỚP; hũ theo Mô hình A bản 2
@@ -2230,7 +2247,7 @@ Bước 1, lead cổng duyệt 2026-12-13 (mã viết sau khi chuỗi Miền Nam
 - **Phế bắt buộc**: `CrashPoint.Draw` / `FromDraw` nhận `edgeBp` bắt buộc, bỏ mặc định 3%. `DefaultEdgeBp` giữ ở họ, gọi tên tường minh.
 - **Không gid ở tầng họ**: `AviatorJackpotAsker` nhận gid bắt buộc. Hằng 506 ở tầng dây và dữ liệu thì lead nhận về bước 2, cùng làn
   Phương ngữ, khi có mã chuẩn.
-- Phần hũ chờ A20.
+- Phần hũ: A20 đã chốt [CHỦ 2026-12-14], xem dòng **Hũ** ở trên: `mOdd` 1.000, còn lại như Sun Phụng 506; hai điểm còn mở ghi ở đó.
 
 Bước 1 đã viết 2026-12-13, nhánh `portal/rules-a`: bản ghi vàng giữ đúng băm. Còn lại cho các bước sau:
 - `AviatorRoundStore` (tầng họ) vẫn gọi sàn điểm nổ lông vũ của Sun Phụng lúc nổ hũ. Chỗ này đổi khi A20 chốt hũ của đời B.

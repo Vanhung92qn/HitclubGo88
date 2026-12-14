@@ -20,6 +20,7 @@ using Platform.Infrastructure.Outbox;
 using Platform.Infrastructure.Persistence;
 using Platform.Infrastructure.Tables;
 using MauBinhVariants = Games.MauBinh.MauBinhVariants;
+using PhomVariants = Games.Phom.PhomVariants;
 
 namespace Platform.GameHost.Games;
 
@@ -115,7 +116,12 @@ internal static class CardTableHosting
         }
 
         services.AddSingleton<ITableGame, LiengGame>();
-        services.AddSingleton<ITableGame, PhomGame>();
+        foreach (var variant in PhomVariants.All)
+        {
+            // Sunwin's 8, Hitclub's and Go88's 2008 on every host, as Sâm Lốc's versions above (its switch, V070 / V579).
+            services.AddSingleton<ITableGame>(new PhomGame(variant.GameId));
+        }
+
         services.AddSingleton<ITableGame, PokerGame>();
         services.AddSingleton<ITableGame, XiToGame>();
         services.AddSingleton(TablePolicy.Default);
@@ -218,7 +224,11 @@ internal static class CardTableHosting
         }
 
         services.AddSingleton<ICardBotGame, LiengBotGame>();
-        services.AddSingleton<ICardBotGame, PhomBotGame>();
+        foreach (var variant in PhomVariants.All)
+        {
+            services.AddSingleton<ICardBotGame>(new PhomBotGame(variant.GameId));
+        }
+
         services.AddSingleton<ICardBotGame, PokerBotGame>();
         services.AddSingleton<ICardBotGame, XiToBotGame>();
         // How many bots sit in each pool (§4.6, §4.7) goes by the business day's hour; the director seats them only while the

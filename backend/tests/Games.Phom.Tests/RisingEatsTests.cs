@@ -272,6 +272,69 @@ public sealed class RisingEatsTests
         Assert.Equal(RoundEnding.Played, sent.State.Do(0, Move.Discard(C("Qh"))).Outcome!.Ending);
     }
 
+    [Fact]
+    public void Three_seats_a_lay_or_a_send_down_to_one_card_is_covered_by_the_last_final_eater_for_the_whole_table()
+    {
+        // ThreeSeats: B (1) ate A's K♠ as its final card; C (2) draws 10♥ in its laying turn. Laying all nine of its melded cards
+        // leaves K♣ (a lay down to one card); laying 2♠ 2♣ 2♦ · 5♥…9♥ and sending K♣ onto K♦ K♥ K♠ leaves 10♥ (a sent win).
+        var drawn = ThreeSeats(Rising, "10h").Do(2, Move.Draw);
+        var byLay = drawn.Do(2, Move.Lay(S("2s 2c 2d 5h 6h 7h 8h 9h 10h")));
+        var bySend = drawn.Do(2, Move.Lay(S("2s 2c 2d 5h 6h 7h 8h 9h"))).Do(2, Move.Send(S("Kc")));
+        Assert.Equal((RoundEnding.LaidWin, 2, (int?)1), (byLay.Outcome!.Ending, byLay.Outcome.WinnerSeat, byLay.Outcome.CoveringSeat));
+        Assert.Equal((RoundEnding.SentWin, 2, (int?)1), (bySend.Outcome!.Ending, bySend.Outcome.WinnerSeat, bySend.Outcome.CoveringSeat));
+
+        // A pays B its final card (4); B covers the win for the whole table, 5 × 2; A pays nothing for it.
+        foreach (var state in new[] { byLay, bySend })
+        {
+            Assert.Equal([ResultPlace.None, ResultPlace.CoversTable, ResultPlace.CoveredWin], state.Outcome!.Seats.Select(seat => seat.Place));
+            Assert.Equal([-4, -6, 10], Nets(state.Outcome, 1));
+            NoTurnLeft(state);
+        }
+    }
+
+    [Fact]
+    public void The_machine_never_lays_down_to_one_card_it_declares_and_a_send_it_makes_down_to_one_card_wins()
+    {
+        // C's turn runs out in its laying turn. With 10♥ the machine draws a hand that wins: it declares (Round.TimeoutMove), so a
+        // lay of the machine always leaves two cards or more — the machine never wins by a lay.
+        var wins = ThreeSeats(Rising, "10h");
+        Assert.Equal(Move.Draw, Round.TimeoutMove(wins));
+        wins = wins.Do(2, Move.Draw);
+        Assert.Equal(Move.Declare, Round.TimeoutMove(wins));
+        var declared = wins.Do(2, Move.Declare).Outcome!;
+        Assert.Equal((RoundEnding.Win, (int?)1), (declared.Ending, declared.CoveringSeat));
+
+        // With Q♦ it does not win: the machine lays its melds, two cards left, then sends K♣ onto B's kings — one card left in the
+        // laying turn, a sent win as a player's send would be, covered by B. The same moves under Sunwin's rules play on.
+        foreach (var rules in new[] { Rising, Flat })
+        {
+            var state = ThreeSeats(rules, "Qd");
+            var moves = new List<Move>();
+            while (!state.IsFinished && state.TurnSeat == 2)
+            {
+                var move = Round.TimeoutMove(state);
+                moves.Add(move);
+                state = state.Do(2, move);
+            }
+
+            if (rules == Rising)
+            {
+                Assert.Equal([Move.Draw, Move.Lay(S("2s 2c 2d 5h 6h 7h 8h 9h")), Move.Send(S("Kc"))], moves);
+                var outcome = state.Outcome!;
+                Assert.Equal((RoundEnding.SentWin, 2, (int?)1), (outcome.Ending, outcome.WinnerSeat, outcome.CoveringSeat));
+                Assert.Equal(S("Qd"), outcome.SeatOf(2).Hand);
+                Assert.Equal([-4, -6, 10], Nets(outcome, 1));
+                NoTurnLeft(state);
+            }
+            else
+            {
+                Assert.Equal([Move.Draw, Move.Lay(S("2s 2c 2d 5h 6h 7h 8h 9h")), Move.Send(S("Kc")), Move.Discard(C("Qd"))], moves);
+                // C throws its last card and the round goes on: A, one discard short (B ate its K♠), plays a turn more.
+                Assert.Equal((false, (int?)0), (state.IsFinished, state.TurnSeat));
+            }
+        }
+    }
+
     /// <summary>
     /// Seat 1 eats 7♠, 9♣ and K♦ of seat 0 before its laying turn — K♦ in its third turn, not a final card — then draws 8♣ in its
     /// laying turn: 5♠ 6♠ 7♠ · 9♥ 9♦ 9♣ · J♦ Q♦ K♦ and 8♣ out of a meld. The state is seat 1's, after the draw.
@@ -340,6 +403,37 @@ public sealed class RisingEatsTests
             .Do(0, Move.Draw).Do(0, Move.Lay(CardSet.Empty)).Do(0, Move.Discard(C("Kc")))
             .Do(1, Move.Draw).Do(1, Move.Lay(S("9s 9c 9d 9h 5h 6h 7h 8h")));
         Assert.True(state.IsLayingTurn && state.HandOf(1) == S("Kd 7c"));
+        return state;
+    }
+
+    /// <summary>
+    /// Three seats — A (0) first, B (1), C (2) — every seat throws the card it draws until the laying turns, A its 10♠ first. In the
+    /// laying turns A draws J♠ and throws K♠; B eats it as its final card next to K♦ K♥, lays them and throws A♣. C holds 2♠ 2♣ 2♦ ·
+    /// 5♥ 6♥ 7♥ 8♥ 9♥ and K♣, and is to draw <paramref name="lastCard"/>.
+    /// </summary>
+    internal static RoundState ThreeSeats(PhomRuleSet rules, string lastCard)
+    {
+        var deal = DealOf(
+            0,
+            new Dictionary<int, string>
+            {
+                [0] = "Ks 4c 7d 10s 2h 5c 8d Jh Ah 6s",
+                [1] = "Kd Kh 3h 3d 8c 9d 4s Jc Ac",
+                [2] = "2s 2c 2d 5h 6h 7h 8h 9h Kc",
+            },
+            $"As 3s 5s 8s 6c 7c 9c 4d Js {lastCard}");
+        var state = Round.Start(deal, rules).State.Do(0, Move.Discard(C("10s")));
+        foreach (var card in new[] { "As", "3s", "5s", "8s", "6c", "7c", "9c", "4d" })
+        {
+            var seat = state.TurnSeat!.Value;
+            state = state.Do(seat, Move.Draw).Do(seat, Move.Discard(C(card)));
+        }
+
+        state = state.Do(0, Move.Draw).Do(0, Move.Discard(C("Ks")))
+            .Do(1, Move.Eat).Do(1, Move.Lay(CardSet.Empty)).Do(1, Move.Discard(C("Ac")));
+        Assert.True(state.TurnSeat == 2 && state.IsLayingTurn && state.Step == TurnStep.Take);
+        Assert.True(state.Eats.Single() is { EaterSeat: 1, VictimSeat: 0, IsFinal: true, PriceInStakes: 4 });
+        Assert.Equal(S("Kd Kh Ks"), CardSet.Of([.. state.Table.Single(meld => meld.Seat == 1).Meld.Cards]));
         return state;
     }
 

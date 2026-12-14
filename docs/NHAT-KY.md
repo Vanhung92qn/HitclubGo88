@@ -3,6 +3,58 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Phỏm bước 3: cắm bản Hitclub/Go88 (2008) lên mọi host, đóng (V579; nhánh `portal/rules-a-3`)
+
+- **Việc:** bước 3 của SO-LUAT-NHOM-A §17.2, chồng lên bước 2 (dc034374) và bản ghi vàng của bàn Sunwin (72473a8c); kèm sáu yêu cầu
+  của lead cổng sau khi bước 2 ĐẠT.
+- **Tệp chính:**
+  - `backend/src/Games.Phom/PhomVariants.cs` (mới): 8 → `FlatEatsRules`, 2008 → `RisingEatsRules`, phế 2% cả hai; mã lạ ném lỗi.
+  - `PhomGame(int gameId)`, `PhomBotGame(int gameId)` hỏi `PhomVariants`; `CardTableHosting` đăng ký mọi bản (bàn và bot);
+    `CardReplays` (admin) chọn luật theo gid; `PhomBotPlayer.Rules` (internal, để bài kiểm thấy luật của bot).
+  - `PhomFrameTypes.cs` (`ResultFrame.ToWire`) và `PhomRound.cs` (`ResultPhaseOf`): hai chỗ host rẽ theo `RoundEnding` thành `switch`
+    gọi tên `LaidWin` / `SentWin`, kiểu lạ ném lỗi.
+  - `V579_phom_rising_eats.sql` + EF `20261214055000_PhomRisingEats`: công tắc 2008 ĐÓNG và dòng `game.card_game`, không gì khác.
+  - Bài: `PhomVariantsTests`, `RisingEatsTests` (2 bài mới), `PhomGameTests.RisingEats.cs`, `PhomTableRunTests` (Theory 8 / 2008 +
+    4 ván kịch bản), `PhomBotPlayerTests`, `PhomVersionsWireTests`, `TableHostTests`, `CardReplayPhomTests`, `PhomOnPostgresTests`
+    (bài PG mới), `GameSwitchTests` (66 → 67 trên a0ef45e8; lead cổng chỉnh thành 67 → 68 khi chép lên main, vì V581 đã thêm 2100), `LiveMigrationTests` (thêm `PhomRisingEats` vào 6 danh sách). Lớp bọc chia bài cố định
+    `ScriptedPhom` ở `PhomKit.cs`.
+- **Nghiệp vụ:**
+  - 2008 có trên mọi database, đóng; dây Sunwin không phát (client Sunwin hỏi 8 không bao giờ nghe 2008, cả MessagePack lẫn JSON).
+    Dây đời B là việc của làn Game bài 2.
+  - Ván ù hạ / ù gửi ở host: khung hạ (854) / gửi (856) trước, rồi 855 `fP {uid, pS 6, lCs []}`, `fT` 10 hoặc 7 khi có đền, ghế đền
+    12; pha kết quả dài của ván ù; không đồng hồ, không lượt nào sau đó. Khớp hợp đồng đời B của làn Game bài 2 (43dd2383).
+  - Máy đánh hộ ở lượt hạ (`Round.TimeoutMove`, chốt bước 3): máy không bao giờ ù bằng hạ (tay ù được thì máy báo ù,
+    `Round.cs:575-578`, nên nước hạ của máy để lại ít nhất 2 lá); máy gửi từng lá, lá gửi để lại đúng một lá ở lượt hạ là ù gửi như
+    của người chơi, dây giống hệt.
+- **Sunwin (8) không đổi:** bản ghi vàng của bàn thật (`SunwinRunSha256` = `5098298a…`) khớp sau mọi thay đổi host; trang ngẫu nhiên
+  của gid 8 rút đúng chuỗi số cũ.
+- **Kiểm:**
+  - Games.Phom.Tests `RisingEatsTests` + `PhomVariantsTests` 23/23.
+  - GameHost: `PhomTableRunTests`, `PhomGameTests`, `TableHostTests`, `SteerableGamesTests`, `CardBotTableTests`, `CardBotSightTableTests`,
+    `PhomBotPlayerTests`, `PhomVersionsWireTests`: 136/138; hai bài đỏ là bàn Tiến Lên (`The_bots_a_person_leaves…`) và Xì Tố
+    (`At_a_xito_table…`, "Collection was modified" trong chính phép kiểm của test) — chập chờn khi máy tải nặng; chạy riêng 2/2 xanh.
+  - Admin `CardReplay*Tests` 3/3.
+  - Chưa chạy (làn không có PostgreSQL; lead chạy): `PhomOnPostgresTests` (bài mới hai ván), `GameSwitchTests`, `LiveMigrationTests`.
+- **Đột biến** (mỗi phép khôi phục bằng ghi tệp mới, `cmp` bằng, build lại `--no-incremental`):
+  8/8 đỏ, khôi phục rồi xanh lại (GameHost 74/74, Games.Phom 101/101, Admin 3/3, Architecture 96/96, solution 0 lỗi):
+  - V1 2008 dưới luật FlatEats (`PhomVariants`) ⇒ 6 bài `PhomGameTests` + `PhomVariantsTests` đỏ;
+  - V2 giữ của 2008 theo FlatEats (`PhomGame.HoldFor`) ⇒ bài giữ 17 đỏ;
+  - V3 host chỉ đăng ký bàn 8 ⇒ `TableHostTests` đỏ;
+  - V4 bot 2008 dưới luật FlatEats (`PhomBotGame.Rules`) ⇒ `Each_versions_bots_play_under_its_own_rules(2008)` đỏ;
+  - V5 admin phát lại 2008 dưới FlatEats (`CardReplays`) ⇒ `CardReplayPhomTests` đỏ;
+  - V6 host 8 dùng RisingEats ⇒ bản ghi vàng gid 8 đỏ (yêu cầu 6 của lead);
+  - V7 855 kể ù hạ như ván đánh hết ⇒ 2 bài đỏ;
+  - V8 pha kết quả ngắn cho ù hạ / ù gửi ⇒ 3 bài đỏ.
+- **Cạm bẫy:**
+  - Trang ngẫu nhiên hiếm khi ù kiểu mới: 720 ván 2008 chỉ có 1 ù hạ, 0 ù gửi, 0 ván đền; cho trang "nhắm" (đánh lá rác) cũng không
+    khá hơn. Nên các ván ù hạ / ù gửi / có đền qua bàn thật chạy theo kịch bản (`ScriptedPhom`), cùng các phép kiểm lá úp và quyết toán
+    của ván ngẫu nhiên.
+  - `CardReplays` không đòi bản chép phải kết thúc ván: bản chép 2008 kết bằng ù hạ vẫn "chơi lại được" dưới luật 8 (ván chỉ dừng giữa
+    chừng). Chiều bắt được là chiều kia: bản chép Sunwin hạ còn một lá rồi đánh tiếp thì luật 2008 từ chối. Không đổi `CardReplays` (ván
+    hoàn tiền giữa chừng có thể có bản chép dở).
+  - `--filter-method` và `--filter-class` cùng lúc là giao (AND): chạy 0 bài, exit 8.
+  - Lead lưu ý khi gộp: V581 (Tài Xỉu MD5) cũng có thể đổi số dòng công tắc và danh sách migration ⇒ chỉnh lại khi gộp.
+
 ## 2026-12-14 — Phỏm bước 2: luật bản Hitclub/Go88 `RisingEats` (luật thuần, chưa cắm host; nhánh `portal/rules-a-3`)
 
 - **Việc:** bản thứ hai của họ Phỏm theo SO-LUAT-NHOM-A §17.1 (lead cổng chốt 14/12, F1–F3), sau phần tách luật Sunwin của bước 1.

@@ -268,11 +268,22 @@ internal sealed class PhomRound : ITableRound, IWatchedRound, IRecordedRound
             [.. settled.Seats.Select(seat => new SeatResult(seat.Seat, seat.Net, seat.RakePaid))],
             settled.Collected,
             settled.Rake,
-            finished.Outcome.Ending == RoundEnding.Played ? PhomClock.ResultPhase : PhomClock.WinResultPhase,
+            ResultPhaseOf(finished.Outcome.Ending),
             new RoundRecord(RoundTranscript.Format, transcript.Encode()),
             new LastWinner(Player(finished.Outcome.WinnerSeat)),
             new PhomResult(finished, _seats));
     }
+
+    /// <summary>
+    /// How long the result shows: a round played out shows it at once; every win — declared, dry, and the Hitclub and Go88 lay or
+    /// send down to one card — shows the winner's melds first (docs/HOP-DONG-PHOM.md; the gen-B Phỏm contract asks the same for every win).
+    /// </summary>
+    private static TimeSpan ResultPhaseOf(RoundEnding ending) => ending switch
+    {
+        RoundEnding.Played => PhomClock.ResultPhase,
+        RoundEnding.Win or RoundEnding.DryWin or RoundEnding.LaidWin or RoundEnding.SentWin => PhomClock.WinResultPhase,
+        _ => throw new InvalidOperationException($"No result phase for a round that ended {ending}."),
+    };
 
     /// <summary>The contract's words for a refused move (docs/HOP-DONG-PHOM.md §7): the client's own sentence for the command.</summary>
     private static RoundStep.Refused Refused(long command, MoveRefusal refusal) => new(refusal switch

@@ -3,7 +3,6 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Games.Phom;
-using Games.Phom.FlatEats;
 using Platform.GameHost.Tables;
 using Platform.Protocol.Phom;
 using Platform.Protocol.Tables;
@@ -14,13 +13,17 @@ namespace Platform.GameHost.Games.Phom;
 /// <summary>
 /// Phỏm as the card tables host it (contract: docs/HOP-DONG-PHOM.md): what the game states of its tables, and the deal.
 /// Everything of a round in progress is <see cref="PhomRound"/>; every rule is <c>Games.Phom</c>'s. One instance serves
-/// every table: it holds nothing.
+/// every table of its version: it holds nothing but the version.
 /// </summary>
 /// <remarks>
 /// It knows no socket, no ledger and no database: the frame holds the money (<see cref="HoldFor"/> says how much), owns
 /// the clocks and tells the frames; this class and its round only say WHAT is dealt, told, asked and paid.
+/// <para>A version per canonical game id (<see cref="PhomVariants"/>): Sunwin's under 8, Hitclub's and Go88's under 2008. Its
+/// hold, its rounds, their settlement and its rake are all of the one version the id names; the table itself — size, stakes,
+/// clocks, the commands it takes — is the same for both.</para>
 /// </remarks>
-internal sealed class PhomGame : ITableGame, ISteerableDeal
+/// <param name="gameId">The version's canonical game id; one no version has throws.</param>
+internal sealed class PhomGame(int gameId) : ITableGame, ISteerableDeal
 {
     // A strength: what ten cards of the most points (130) left over still keep above zero, ten a point, a meld worth a
     // few points, a "cạ" worth less.
@@ -45,10 +48,10 @@ internal sealed class PhomGame : ITableGame, ISteerableDeal
     private static readonly long[] Stakes =
         [100, 500, 1_000, 2_000, 5_000, 10_000, 20_000, 50_000, 100_000, 200_000, 500_000, 1_000_000, 2_000_000, 5_000_000, 10_000_000];
 
-    // Sunwin's rules: the one version its tables play. Settled by the rules the round carries (RoundOutcome.Rules).
-    private readonly PhomRuleSet _rules = FlatEatsRules.Rules;
+    // The version's rules. A round carries them (RoundOutcome.Rules) and is settled by them.
+    private readonly PhomVariant _variant = PhomVariants.Of(gameId);
 
-    public int GameId => PhomWire.GameId;
+    public int GameId => _variant.GameId;
 
     /// <summary>
     /// The owner starts (the client's START sends cmd 5: <c>_autoReady</c> is false for Phỏm, AlonePokerFullScreenGameView.ts
@@ -60,7 +63,7 @@ internal sealed class PhomGame : ITableGame, ISteerableDeal
         PhomRules.Deal.MinimumPlayers,
         new StartPolicy.OwnerStarts(),
         RulesVersion,
-        Settlement.DefaultRakeBasisPoints,
+        PhomVariants.Of(gameId).RakeBasisPoints,
         PhomClock.ResultDisplay,
         TableListing.EveryStake);
 
@@ -69,12 +72,13 @@ internal sealed class PhomGame : ITableGame, ISteerableDeal
         FrozenSet.Create(PhomWire.Draw, PhomWire.Eat, PhomWire.Lay, PhomWire.Send, PhomWire.Discard, PhomWire.Declare);
 
     /// <summary>
-    /// Eleven stakes for every other seat dealt in (<see cref="PhomRuleSet.MaximumLoss"/> of <see cref="FlatEatsRules"/>): three of
-    /// the seat's cards eaten by each other seat (1 + 1 + 4), then the seat covers the table for a win (5 each). Reached exactly at
-    /// two seats (Games.Phom.Tests.MaximumLossTests). For two to four seats and a stake no amount on the wire is too small for:
-    /// anything else THROWS rather than name a hold nothing was proven for.
+    /// The version's hold for every other seat dealt in (<see cref="PhomRuleSet.MaximumLoss"/>), reached exactly at two seats
+    /// (Games.Phom.Tests.MaximumLossTests): eleven stakes at Sunwin's — three of the seat's cards eaten by each other seat
+    /// (1 + 1 + 4), then the seat covers the table for a win (5 each) —, seventeen at Hitclub's and Go88's — eats of 1 + 2 + 4,
+    /// then a full win (10). For two to four seats and a stake no amount on the wire is too small for: anything else THROWS
+    /// rather than name a hold nothing was proven for.
     /// </summary>
-    public long HoldFor(long stake, int dealt) => _rules.MaximumLoss(stake, dealt);
+    public long HoldFor(long stake, int dealt) => _variant.Rules.MaximumLoss(stake, dealt);
 
     /// <summary>Who won the table's last round, when that player is dealt in again: the seat that plays first. Pure.</summary>
     public string ParametersOf(DealRequest request)
@@ -101,7 +105,7 @@ internal sealed class PhomGame : ITableGame, ISteerableDeal
         return PhomRules.Deal.Shuffle([.. request.Seats.Select(dealt => dealt.Seat)], FirstSeat(request), new Shuffle(random));
     }
 
-    public ITableRound Round(DealRequest request, object drawn) => PhomRound.Dealt(request, (PhomRules.Deal)drawn, Rules.RakeBasisPoints, _rules);
+    public ITableRound Round(DealRequest request, object drawn) => PhomRound.Dealt(request, (PhomRules.Deal)drawn, Rules.RakeBasisPoints, _variant.Rules);
 
     /// <summary>
     /// The fewer points left over once the dealt cards are laid as well as they can be, the stronger (the rules' own

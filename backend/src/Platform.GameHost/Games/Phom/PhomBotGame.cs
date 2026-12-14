@@ -1,17 +1,21 @@
 using Games.Phom;
-using Games.Phom.FlatEats;
 using Platform.GameHost.CardBots;
 using Platform.Protocol.Phom;
 
 namespace Platform.GameHost.Games.Phom;
 
-/// <summary>Phỏm's bots (docs/THIET-KE-BOT-GAME-BAI.md §5.5): a player per bot, with the brain of its skill.</summary>
-internal sealed class PhomBotGame : ICardBotGame
+/// <summary>
+/// Phỏm's bots (docs/THIET-KE-BOT-GAME-BAI.md §5.5): a player per bot, with the brain of its skill — every brain, and the player's
+/// own reading of the table, under the rules of the version's id (<see cref="PhomVariants"/>).
+/// </summary>
+/// <param name="gameId">The version's canonical game id; one no version has throws.</param>
+internal sealed class PhomBotGame(int gameId) : ICardBotGame
 {
-    // Sunwin's rules: the one version its tables play.
-    private readonly PhomRuleSet _rules = FlatEatsRules.Rules;
+    private readonly PhomVariant _variant = PhomVariants.Of(gameId);
 
-    public int GameId => PhomWire.GameId;
+    private PhomRuleSet Rules => _variant.Rules;
+
+    public int GameId => _variant.GameId;
 
     /// <summary>The client's turn bar is 20 s and the table's turn a margin longer: a bot never thinks past 12 s over one move.</summary>
     public TimeSpan MostThink { get; } = TimeSpan.FromSeconds(12);
@@ -26,13 +30,13 @@ internal sealed class PhomBotGame : ICardBotGame
     public ICardBotPlayer NewPlayer(long playerId, CardBotSkill skill, long buyIn) =>
         new PhomBotPlayer(
             playerId,
-            _rules,
+            Rules,
             skill switch
             {
                 CardBotSkill.Novice => new NoviceBrain(),
                 CardBotSkill.Baseline => new BaselineBrain(),
-                _ => new ExpertBrain(_rules),
+                _ => new ExpertBrain(Rules),
             },
             new CryptoShuffleSource(),
-            new SuperExpertBrain(_rules));
+            new SuperExpertBrain(Rules));
 }

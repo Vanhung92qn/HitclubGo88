@@ -258,14 +258,25 @@ internal sealed record ResultFrame(RoundFinished Finished, ImmutableArray<DealtS
                 PhomWireValues.Codes(seat.Hand),
                 [.. Outcome.Table.Where(meld => meld.Seat == seat.Seat).Select(PhomWireValues.ToMeld)])),
         ];
-        if (Outcome.Ending == RoundEnding.Played)
+        switch (Outcome.Ending)
         {
-            var last = Outcome.LastDiscard ?? throw new InvalidOperationException("A round played out ends on a discard.");
-            return PhomFrames.LastDiscard(PhomWireValues.Player(Seats, Outcome.FinishingSeat), last.Code, rows);
-        }
+            case RoundEnding.Played:
+                var last = Outcome.LastDiscard ?? throw new InvalidOperationException("A round played out ends on a discard.");
+                return PhomFrames.LastDiscard(PhomWireValues.Player(Seats, Outcome.FinishingSeat), last.Code, rows);
 
-        return PhomFrames.Declared(
-            PhomWireValues.Player(Seats, Outcome.WinnerSeat), [.. Outcome.WinningMelds.Select(meld => new PhomMeld(0, PhomWireValues.Codes(meld.Cards)))], rows);
+            // A win told as one (pS 6) with the winner's melds: a declared win lays them now, a dry win has none. The Hitclub and
+            // Go88 win by a lay or a send that leaves one card (RisingEats) has none either: its melds and sends are on the table
+            // already, told by the 854 / 856 before this frame (the gen-B Phỏm contract, its 855 section: pS 6, lCs []).
+            case RoundEnding.Win:
+            case RoundEnding.DryWin:
+            case RoundEnding.LaidWin:
+            case RoundEnding.SentWin:
+                return PhomFrames.Declared(
+                    PhomWireValues.Player(Seats, Outcome.WinnerSeat), [.. Outcome.WinningMelds.Select(meld => new PhomMeld(0, PhomWireValues.Codes(meld.Cards)))], rows);
+
+            default:
+                throw new InvalidOperationException($"No result frame for a round that ended {Outcome.Ending}.");
+        }
     }
 
     private SeatPayout Paid(int seat)

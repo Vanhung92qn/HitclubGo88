@@ -38,6 +38,9 @@ internal sealed class PhomBotPlayer(long playerId, PhomRuleSet rules, ISeatBrain
 
     private readonly CardBotOwnerPatience _patience = new(random.NextBelow);
 
+    /// <summary>The rules of the bot's version: its sight prices every eat under them.</summary>
+    internal PhomRuleSet Rules => rules;
+
     private string? _owner;
     private int _places;
     private bool _readyEchoed;

@@ -2,10 +2,10 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
-using Games.Phom.FlatEats;
 using Games.Phom;
 using Platform.GameHost.Games.Phom;
 using Platform.GameHost.Realtime;
+using Platform.GameHost.Tables;
 using Platform.GameHost.Tests.Tables;
 using Platform.Infrastructure.Tables;
 using Platform.Protocol;
@@ -28,8 +28,11 @@ namespace Platform.GameHost.Tests.Phom;
 /// <item><b>money</b> — what the table handed the store is the rules' settlement of the round the record plays again to,
 /// seat by seat, with the rake's base; the store took it; every main balance moved by the seat's net.</item>
 /// </list>
-/// Sunwin's rounds are a golden record too: the SHA-256 of every frame every socket was told and of every settlement, pinned
-/// before the host took a second version of Phỏm (Phỏm step 3), so that Sunwin's tables play on byte for byte.
+/// Both versions play so (<see cref="PhomVariants"/>): Sunwin's (8) and Hitclub's and Go88's (2008), each round played again and priced
+/// under its own version's rules. A round of 2008 may also end on a lay or a send down to one card: a random page seldom gets there,
+/// so those rounds are played to a script, through the same table and the same checks. Sunwin's rounds are a golden record too: the
+/// SHA-256 of every frame every socket was told and of every settlement, pinned before the host took a second version of Phỏm
+/// (Phỏm step 3), so that Sunwin's tables play on byte for byte.
 /// </summary>
 public sealed class PhomTableRunTests
 {
@@ -47,15 +50,18 @@ public sealed class PhomTableRunTests
 
     private static readonly string[] OwnRowKeys = ["cs", "ssc", "puid", "sMs", "sAMC", "sAC"];
 
-    [Fact]
-    public async Task Rounds_at_real_tables_tell_each_socket_only_its_own_cards_and_pay_what_the_rules_say()
+    [Theory]
+    [InlineData(PhomVariants.FlatEatsGameId)]
+    [InlineData(PhomVariants.RisingEatsGameId)]
+    public async Task Rounds_at_real_tables_tell_each_socket_only_its_own_cards_and_pay_what_the_rules_say(int gameId)
     {
+        var variant = PhomVariants.Of(gameId);
         var seen = new Dictionary<string, int>(StringComparer.Ordinal);
         using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         for (var table = 0; table < Tables; table++)
         {
             var random = new Random(20261027 + table);
-            await using var world = await TableWorld.CreateAsync(new PhomGame(), Stake, 4, random: new SeededRandom(random.Next()));
+            await using var world = await TableWorld.CreateAsync(new PhomGame(gameId), Stake, 4, random: new SeededRandom(random.Next()));
             var players = new List<Player>();
             for (var i = 0; i < 2 + (table % 3); i++)
             {
@@ -65,7 +71,7 @@ public sealed class PhomTableRunTests
             await world.AdvanceAsync(TimeSpan.FromSeconds(1));
             for (var round = 0; round < RoundsATable && players.Count >= 2; round++)
             {
-                await PlayRoundAsync(world, players, random, seen, digest, $"table {table}, round {round}");
+                await PlayRoundAsync(world, variant, players, random, seen, digest, $"table {table}, round {round}");
                 await world.AdvanceAsync(PhomClock.WinResultPhase + TimeSpan.FromSeconds(1));
                 foreach (var gone in players.Where(player => player.Seat.LeaveWords is not null))
                 {
@@ -86,10 +92,114 @@ public sealed class PhomTableRunTests
             "watcher sat down", "watcher's snapshot checked", "watcher saw a meld",
             $"refused eat: {PhomWords.BadEat}", $"refused discard: {PhomWords.BadDiscard}", $"refused discard: {PhomWords.LayFirst}"];
         Assert.All(mustSee, kind => Assert.True(seen.ContainsKey(kind), $"no round had \"{kind}\"; seen: {string.Join(", ", seen.Keys.Order(StringComparer.Ordinal))}"));
-        Assert.Equal(SunwinRunSha256, Convert.ToHexStringLower(digest.GetHashAndReset()));
+        var sha = Convert.ToHexStringLower(digest.GetHashAndReset());
+        if (gameId == PhomVariants.FlatEatsGameId)
+        {
+            Assert.Equal(SunwinRunSha256, sha);
+        }
     }
 
-    private static async Task PlayRoundAsync(TableWorld world, List<Player> players, Random random, Dictionary<string, int> seen, IncrementalHash digest, string where)
+    /// <summary>
+    /// Hitclub's and Go88's wins by one card left, at a real table and to a script: the three seats of
+    /// <c>PhomGameTests.ThreeSeats</c> — B eats A's K♠ as its final card; C, in its laying turn, lays down to one card, lays and
+    /// sends down to one, or leaves its turn to the machine, which declares the winning hand 10♥ makes or sends down to Q♦. The
+    /// round goes through the checks of the random ones — every socket told only its own cards, the record played again under
+    /// 2008's rules to the settlement the table handed the store — and B covers the table: A pays B its final card, 4,000; B pays
+    /// C 5,000 for each other seat; C's 10,000 raked 2%.
+    /// </summary>
+    [Theory]
+    [InlineData("10h", "lay", RoundEnding.LaidWin)]
+    [InlineData("10h", "send", RoundEnding.SentWin)]
+    [InlineData("10h", "machine", RoundEnding.Win)]
+    [InlineData("Qd", "machine", RoundEnding.SentWin)]
+    public async Task A_win_by_one_card_left_at_a_real_table_tells_each_socket_only_its_own_cards_and_pays_what_the_rules_say(string lastCard, string how, RoundEnding ending)
+    {
+        var variant = PhomVariants.Of(PhomVariants.RisingEatsGameId);
+        var game = new ScriptedPhom(
+            new PhomGame(variant.GameId),
+            ["Ks 4c 7d 10s 2h 5c 8d Jh Ah 6s", "Kd Kh 3h 3d 8c 9d 4s Jc Ac", "2s 2c 2d 5h 6h 7h 8h 9h Kc"],
+            $"As 3s 5s 8s 6c 7c 9c 4d Js {lastCard}");
+        await using var world = await TableWorld.CreateAsync(game, Stake, 4);
+        var players = new List<Player>();
+        for (var i = 0; i < 3; i++)
+        {
+            players.Add(new Player(1001 + i, await world.SitAsync(1001 + i, balance: 10_000_000)));
+        }
+
+        await world.AdvanceAsync(TimeSpan.FromSeconds(1));
+        foreach (var player in players)
+        {
+            player.StartRound();
+        }
+
+        foreach (var player in players.Skip(1))
+        {
+            await world.SayAsync(player.Seat, TableWire.Ready);
+        }
+
+        await world.SayAsync(players[0].Seat, TableWire.Ready);
+        var hold = (HoldRequest)Assert.Single(world.Store.Calls, call => call.What == "hold").Request!;
+        var (a, b, c) = (players[0].Seat, players[1].Seat, players[2].Seat);
+        async Task Say(TestSeat seat, long command, string cards = "")
+        {
+            var codes = new JsonArray([.. PhomCards.S(cards).Select(card => (JsonNode?)JsonValue.Create((long)card.Code))]);
+            await world.SayAsync(seat, command, command == PhomWire.Discard ? new JsonObject { ["cs"] = codes.Single()!.DeepClone() }
+                : command is PhomWire.Lay or PhomWire.Send ? new JsonObject { ["cs"] = codes }
+                : []);
+            Assert.True(seat.Errors.Count == 0, $"{command} {cards}: {string.Join(" | ", seat.Errors)}");
+        }
+
+        await Say(a, PhomWire.Discard, "10s");
+        var next = 1;
+        foreach (var card in new[] { "As", "3s", "5s", "8s", "6c", "7c", "9c", "4d" })
+        {
+            await Say(players[next].Seat, PhomWire.Draw);
+            await Say(players[next].Seat, PhomWire.Discard, card);
+            next = (next + 1) % 3;
+        }
+
+        await Say(a, PhomWire.Draw);
+        await Say(a, PhomWire.Discard, "Ks");
+        await Say(b, PhomWire.Eat);
+        await Say(b, PhomWire.Lay);
+        await Say(b, PhomWire.Discard, "Ac");
+        Assert.False(Settled(world, hold.RoundId));
+        switch (how)
+        {
+            case "lay":
+                await Say(c, PhomWire.Draw);
+                await Say(c, PhomWire.Lay, "2s 2c 2d 5h 6h 7h 8h 9h 10h");
+                break;
+            case "send":
+                await Say(c, PhomWire.Draw);
+                await Say(c, PhomWire.Lay, "2s 2c 2d 5h 6h 7h 8h 9h");
+                Assert.False(Settled(world, hold.RoundId));
+                await Say(c, PhomWire.Send, "Kc");
+                break;
+            default:
+                await world.AdvanceAsync(PhomClock.FirstTurn + TimeSpan.FromSeconds(1));
+                break;
+        }
+
+        Assert.True(Settled(world, hold.RoundId), $"{how}: the round did not end");
+        var seen = new Dictionary<string, int>(StringComparer.Ordinal);
+        using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        Check(world, variant, players, hold, seen, digest, $"{lastCard}, {how}");
+        Assert.All(
+            [$"ending {ending}", "final eat", "covered win", "drawn card checked"],
+            kind => Assert.True(seen.ContainsKey(kind), $"the round had no \"{kind}\"; seen: {string.Join(", ", seen.Keys.Order(StringComparer.Ordinal))}"));
+
+        // The money by hand, not by the rules' own settlement: B covers C's win for the whole table.
+        var settle = (SettleRequest)world.Store.Calls.Last(call => call.What == "settle").Request!;
+        var seatOf = hold.Seats.ToDictionary(dealt => dealt.PlayerId, dealt => dealt.Seat);
+        Assert.Equal(
+            [(seatOf[1001], -4_000L, 0L), (seatOf[1002], -6_000L, 0L), (seatOf[1003], 9_800L, 200L)],
+            settle.Seats.OrderBy(paid => paid.Seat).Select(paid => (paid.Seat, paid.Net, paid.Rake)));
+        Assert.Equal((10_000L, 200L), (settle.Collected, settle.Rake));
+        Assert.Empty(world.Log.Errors);
+    }
+
+    private static async Task PlayRoundAsync(TableWorld world, PhomVariant variant, List<Player> players, Random random, Dictionary<string, int> seen, IncrementalHash digest, string where)
     {
         void Saw(string kind) => seen[kind] = seen.GetValueOrDefault(kind) + 1;
 
@@ -186,10 +296,10 @@ public sealed class PhomTableRunTests
             }
         }
 
-        Check(world, players, hold, seen, digest, where);
+        Check(world, variant, players, hold, seen, digest, where);
         if (watcher is not null)
         {
-            CheckWatcher(world, watcher, hold, seen, digest, where);
+            CheckWatcher(world, variant.Rules, watcher, hold, seen, digest, where);
             Assert.True((await world.LeaveAsync(watcher)).Answer.Left, $"{where}: the watcher could not leave");
         }
     }
@@ -204,7 +314,7 @@ public sealed class PhomTableRunTests
     /// dealt row drawn (pi), its backs, no hand on any row and no "re" — and, in every frame, only cards the table has shown:
     /// a discard (an eaten card was one), a meld laid, a card sent.
     /// </summary>
-    private static void CheckWatcher(TableWorld world, TestSeat watcher, HoldRequest hold, Dictionary<string, int> seen, IncrementalHash digest, string where)
+    private static void CheckWatcher(TableWorld world, PhomRuleSet rules, TestSeat watcher, HoldRequest hold, Dictionary<string, int> seen, IncrementalHash digest, string where)
     {
         void Saw(string kind) => seen[kind] = seen.GetValueOrDefault(kind) + 1;
 
@@ -212,7 +322,7 @@ public sealed class PhomTableRunTests
         var record = RoundTranscript.Decode(settle.RecordFormat, settle.Record.Span);
         // What the table showed, as the round's own end holds it: every meld laid (sends in it), every discard still lying,
         // every card eaten — a card eaten was a discard. (A lay the record names with no card is the rules' own choice.)
-        var end = record.Replay(FlatEatsRules.Rules);
+        var end = record.Replay(rules);
         var shown = end.Table.Aggregate(CardSet.Empty, (all, meld) => all.Union(meld.Meld.Cards));
         foreach (var seat in end.Seats)
         {
@@ -300,23 +410,28 @@ public sealed class PhomTableRunTests
     };
 
     // The round as the store took it, and everything every socket was told in it.
-    private static void Check(TableWorld world, List<Player> players, HoldRequest hold, Dictionary<string, int> seen, IncrementalHash digest, string where)
+    private static void Check(TableWorld world, PhomVariant variant, List<Player> players, HoldRequest hold, Dictionary<string, int> seen, IncrementalHash digest, string where)
     {
         void Saw(string kind) => seen[kind] = seen.GetValueOrDefault(kind) + 1;
 
-        // The money: the rules' settlement of the round the record plays again to, seat by seat.
+        // The money: the version's settlement of the round the record plays again to under its rules, seat by seat.
         var settle = (SettleRequest)world.Store.Calls.Last(call => call.What == "settle" && ((SettleRequest)call.Request!).RoundId == hold.RoundId).Request!;
         Assert.Equal(RoundTranscript.Format, settle.RecordFormat);
         var record = RoundTranscript.Decode(settle.RecordFormat, settle.Record.Span);
-        var outcome = record.Replay(FlatEatsRules.Rules).Outcome ?? throw new Xunit.Sdk.XunitException($"{where}: the record does not end the round");
+        var outcome = record.Replay(variant.Rules).Outcome ?? throw new Xunit.Sdk.XunitException($"{where}: the record does not end the round");
         Saw($"ending {outcome.Ending}");
         Saw(outcome.Eats.Any(eat => eat.IsFinal) ? "final eat" : "no final eat");
-        var paid = Settlement.Settle(outcome, Stake, Settlement.DefaultRakeBasisPoints);
+        if (outcome.CoveringSeat is not null)
+        {
+            Saw("covered win");
+        }
+
+        var paid = Settlement.Settle(outcome, Stake, variant.RakeBasisPoints);
         Assert.Equal(paid.Seats.Select(seat => (seat.Seat, seat.Net, seat.RakePaid)), settle.Seats.Select(seat => (seat.Seat, seat.Net, seat.Rake)));
         Assert.True((paid.Collected, paid.Rake) == (settle.Collected, settle.Rake), $"{where}: the rake's base and the rake");
         Assert.Equal(CardRoundStatus.Settled, world.Store.StatusOf(hold.RoundId));
         Assert.Equal(0, paid.Seats.Sum(seat => seat.Net) + paid.Rake);
-        Assert.Equal(FlatEatsRules.Rules.MaximumLoss(Stake, hold.Seats.Length), hold.Hold);
+        Assert.Equal(variant.Rules.MaximumLoss(Stake, hold.Seats.Length), hold.Hold);
         digest.AppendData(Encoding.UTF8.GetBytes(string.Create(CultureInfo.InvariantCulture,
             $"round {hold.RoundId} hold {hold.Hold} collected {settle.Collected} rake {settle.Rake} {string.Join(' ', settle.Seats.Select(seat => $"{seat.Seat}:{seat.Net}:{seat.Rake}"))}\n")));
 

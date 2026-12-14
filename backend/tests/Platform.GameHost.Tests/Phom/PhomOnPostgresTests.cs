@@ -21,7 +21,7 @@ namespace Platform.GameHost.Tests.Phom;
 
 /// <summary>
 /// THE REAL PHỎM TABLE OVER THE REAL STORE: one <see cref="TableActor"/> of the real game whose money is
-/// <see cref="CardTableStore"/> on PostgreSQL — real players, real logins, the ledger, the migration's game 8 (as
+/// <see cref="CardTableStore"/> on PostgreSQL — real players, real logins, the ledger, the migration's game 8 — or 2008 (as
 /// <see cref="TableActorOnPostgresTests"/> does it for Tiến Lên). A round is held at the game's maximum loss, played —
 /// a seat eats whenever its button shows, the clock plays the rest of every turn — and settled in one transaction: what
 /// the database holds is the rules' settlement of the record the database holds, eat money included, and every balance
@@ -118,6 +118,132 @@ public sealed class PhomOnPostgresTests(PostgresFixture fixture)
         Assert.Equal(0, await real.Cards.CountAsync("game.player_notice"));
     }
 
+    /// <summary>
+    /// Hitclub's and Go88's Phỏm (2008, V579's switch opened by the operator) over the real store, a round won by one card left
+    /// and covered (docs/cong/SO-LUAT-NHOM-A.md §17): the three seats of <c>PhomGameTests.ThreeSeats</c> — B eats A's K♠ as its
+    /// final card; C, in its laying turn, lays down to one card, or lays eight and sends K♣ down to one. Held at 17 stakes for
+    /// each other seat, settled in one transaction of entries that sum to nothing, with B covering the table: A pays B its final
+    /// card (4,000), B pays C 5,000 for each other seat (10,000), C's 10,000 raked 2%. Every number is written out by hand.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_round_of_2008_won_by_a_lay_or_a_send_down_to_one_card_is_settled_on_the_ledger_with_the_last_final_eater_covering_it(bool bySend)
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var rules = PhomVariants.Of(PhomVariants.RisingEatsGameId).Rules;
+        var game = new ScriptedPhom(
+            new PhomGame(PhomVariants.RisingEatsGameId),
+            ["Ks 4c 7d 10s 2h 5c 8d Jh Ah 6s", "Kd Kh 3h 3d 8c 9d 4s Jc Ac", "2s 2c 2d 5h 6h 7h 8h 9h Kc"],
+            "As 3s 5s 8s 6c 7c 9c 4d Js 10h");
+        await using var real = await RealPhomTable.OpenAsync(db, game);
+        RealSeat[] seats = [await real.SitAsync(), await real.SitAsync(), await real.SitAsync()];
+        var (a, b, c) = (seats[0], seats[1], seats[2]);
+        var coins = await real.Cards.CoinsAsync();
+        await real.AdvanceAsync(TablePolicy.Default.SnapshotQuiet);
+        await real.SayAsync(b, TableWire.Ready);
+        await real.SayAsync(c, TableWire.Ready);
+        await real.SayAsync(a, TableWire.Ready);
+
+        // Dealt: 17 stakes for each other seat held, out of the main account into the table stack.
+        var round = await real.Cards.Db.ScalarAsync<long>("SELECT id FROM game.card_round");
+        var hold = rules.MaximumLoss(Stake, seats.Length);
+        Assert.Equal(34 * Stake, hold);
+        var held = (await real.Cards.RoundAsync(round))!;
+        Assert.Equal((CardRoundStatus.Playing, 3, hold, 200), (held.Status, held.Dealt, held.Hold, held.RakeBasisPoints));
+        foreach (var seat in seats)
+        {
+            Assert.Equal((Funds - hold, hold), await MoneyAsync(real, seat));
+        }
+
+        async Task Say(RealSeat seat, long command, string cards = "")
+        {
+            var codes = new JsonArray([.. PhomCards.S(cards).Select(card => (JsonNode?)JsonValue.Create((long)card.Code))]);
+            await real.SayAsync(seat, command, command == PhomWire.Discard ? new JsonObject { ["cs"] = codes.Single()!.DeepClone() }
+                : command is PhomWire.Lay or PhomWire.Send ? new JsonObject { ["cs"] = codes }
+                : null);
+            Assert.True(seat.Watch.Of(TableWire.Error).Count == 0, $"{command} {cards} was refused");
+        }
+
+        await Say(a, PhomWire.Discard, "10s");
+        var next = 1;
+        foreach (var card in new[] { "As", "3s", "5s", "8s", "6c", "7c", "9c", "4d" })
+        {
+            await Say(seats[next], PhomWire.Draw);
+            await Say(seats[next], PhomWire.Discard, card);
+            next = (next + 1) % 3;
+        }
+
+        await Say(a, PhomWire.Draw);
+        await Say(a, PhomWire.Discard, "Ks");
+        await Say(b, PhomWire.Eat);
+        await Say(b, PhomWire.Lay);
+        await Say(b, PhomWire.Discard, "Ac");
+        await Say(c, PhomWire.Draw);
+        if (bySend)
+        {
+            await Say(c, PhomWire.Lay, "2s 2c 2d 5h 6h 7h 8h 9h");
+            Assert.Equal(CardRoundStatus.Playing, (await real.Cards.RoundAsync(round))!.Status);
+            await Say(c, PhomWire.Send, "Kc");
+        }
+        else
+        {
+            await Say(c, PhomWire.Lay, "2s 2c 2d 5h 6h 7h 8h 9h 10h");
+        }
+
+        // Settled, by hand: the round's row, each seat's row and balance, the rake, the stacks emptied, the coins kept.
+        var settled = (await real.Cards.RoundAsync(round))!;
+        Assert.Equal((CardRoundStatus.Settled, 10_000L, 200L, true), (settled.Status, settled.Collected, settled.Rake, settled.Ended));
+        long[] nets = [-4_000, -6_000, 9_800];
+        Assert.Equal(
+            string.Join(',', seats.Select((seat, i) => (seat.Binding.Seat, Net: nets[i], Rake: i == 2 ? 200 : 0)).OrderBy(row => row.Seat).Select(row => $"{row.Seat}:{row.Net}:{row.Rake}:{Funds + row.Net}")),
+            await real.Cards.Db.ScalarAsync<string>(
+                $"SELECT string_agg(seat || ':' || net || ':' || rake || ':' || balance_after, ',' ORDER BY seat) FROM game.card_round_seat WHERE round_id = {round}"));
+        for (var i = 0; i < seats.Length; i++)
+        {
+            Assert.Equal((Funds + nets[i], 0L), await MoneyAsync(real, seats[i]));
+        }
+
+        Assert.Equal(200L, await real.Cards.HouseRakeAsync());
+        Assert.Equal(coins, await real.Cards.CoinsAsync());
+        Assert.Equal([TransactionKind.TableHold, TransactionKind.Settle], await real.Cards.TransactionsOfAsync(round));
+
+        // Each of the round's two transactions is a set of entries that sum to nothing.
+        Assert.Equal(
+            "2 transactions, sums 0,0",
+            await real.Cards.Db.ScalarAsync<string>(
+                $"""
+                SELECT count(*) || ' transactions, sums ' || string_agg(total::text, ',' ORDER BY id)
+                  FROM (SELECT t.id, sum(e.amount) AS total
+                          FROM ledger.transaction AS t JOIN ledger.entry AS e ON e.transaction_id = t.id
+                         WHERE t.reference_kind = {LedgerReferenceKind.TableRound} AND t.reference_id = {round}
+                         GROUP BY t.id) AS sums
+                """));
+
+        // The record the database keeps plays again under 2008's rules to the same end: B covers C's win.
+        var format = await real.Cards.Db.ScalarAsync<short>($"SELECT record_format FROM game.card_round WHERE id = {round}");
+        var bytes = await real.Cards.Db.ScalarAsync<byte[]>($"SELECT record FROM game.card_round WHERE id = {round}");
+        var outcome = RoundTranscript.Decode(format, bytes).Replay(rules).Outcome ?? throw new Xunit.Sdk.XunitException("The record does not end the round.");
+        Assert.Equal(
+            (bySend ? RoundEnding.SentWin : RoundEnding.LaidWin, c.Binding.Seat, (int?)b.Binding.Seat),
+            (outcome.Ending, outcome.WinnerSeat, outcome.CoveringSeat));
+
+        // What each socket read: one 855 — C's win, its melds on the table already; B covering the table — with the balances.
+        foreach (var seat in seats)
+        {
+            var result = Assert.Single(seat.Watch.Of(PhomWire.Finish));
+            Assert.Equal($$"""{"uid":"{{TableWire.Uid(c.Player.Id)}}","pS":6,"lCs":[]}""", FrameAssert.Json(result["fP"]!));
+            var rows = result["ps"]!.AsArray().Select(row => row!.AsObject()).ToList();
+            for (var i = 0; i < seats.Length; i++)
+            {
+                var row = rows.Single(row => (string)row["uid"]! == TableWire.Uid(seats[i].Player.Id));
+                Assert.Equal((nets[i], Funds + nets[i], new long[] { 0, 12, 7 }[i]), ((long)row["mX"]!, (long)row["m"]!, (long)row["fT"]!));
+            }
+        }
+
+        Assert.Empty(real.Log.Errors);
+    }
+
     // The seat's last frame of the round is the turn passed to it with its eat button on.
     private static bool MayEat(RealSeat seat) =>
         seat.Watch.Frames.LastOrDefault(frame => frame[1] is JsonObject body && FrameValues.TryInteger(body["cmd"], out var cmd) && cmd is >= PhomWire.Deal and <= PhomWire.Declare)
@@ -156,7 +282,7 @@ public sealed class PhomOnPostgresTests(PostgresFixture fixture)
         private readonly OwnMeters _meters = new();
         private readonly TableClock _clock;
 
-        private RealPhomTable(CardTableWorld cards, long tableId, int places)
+        private RealPhomTable(CardTableWorld cards, ITableGame game, long tableId, int places)
         {
             Cards = cards;
             _clock = new TableClock(Time);
@@ -166,7 +292,7 @@ public sealed class PhomOnPostgresTests(PostgresFixture fixture)
             {
                 ChatLine = Platform.GameHost.Games.TaiXiu.TaiXiuChatCommand.Line,
             };
-            Table = new TableActor(new TableIdentity(tableId, new PhomGame(), Stake, places, cards.Host), services, (_, _) => { });
+            Table = new TableActor(new TableIdentity(tableId, game, Stake, places, cards.Host), services, (_, _) => { });
         }
 
         public StagedClock Time { get; } = new(new DateTimeOffset(2026, 10, 27, 9, 0, 0, TimeSpan.Zero));
@@ -179,11 +305,13 @@ public sealed class PhomOnPostgresTests(PostgresFixture fixture)
 
         public TableActor Table { get; }
 
-        public static async Task<RealPhomTable> OpenAsync(TestDatabase db)
+        /// <summary>A table of <paramref name="scripted"/> — Sunwin's Phỏm (8) when none is named — its switch opened by the operator.</summary>
+        public static async Task<RealPhomTable> OpenAsync(TestDatabase db, ScriptedPhom? scripted = null)
         {
+            ITableGame game = scripted is null ? new PhomGame(PhomVariants.FlatEatsGameId) : scripted;
             var cards = await CardTableWorld.CreateAsync(db);
-            Assert.NotNull(await new GameSwitchStore(db.App).SetAsync((short)PhomWire.GameId, open: true, "the operator", null, Ct));
-            var real = new RealPhomTable(cards, await cards.TableAsync(seats: 4, stake: Stake, game: PhomWire.GameId), places: 4);
+            Assert.NotNull(await new GameSwitchStore(db.App).SetAsync((short)game.GameId, open: true, "the operator", null, Ct));
+            var real = new RealPhomTable(cards, game, await cards.TableAsync(seats: 4, stake: Stake, game: game.GameId), places: 4);
             _ = real.Ids.RunAsync(real._stop.Token);
             await StagedClock.InRealTimeAsync(() => real.Ids.Left >= RoundIdPool.Block, () => "The pool of round ids was never filled from the database's sequence.");
             return real;

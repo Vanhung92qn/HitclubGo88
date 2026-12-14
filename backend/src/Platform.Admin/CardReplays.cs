@@ -68,13 +68,15 @@ public static class CardReplays
                 5 => OfLieng(format, record),
                 6 => OfPoker(format, record),
                 7 => OfXiTo(format, record),
-                8 => OfPhom(Phom.FlatEats.FlatEatsRules.Rules, format, record),
 
                 // Each version of Sâm Lốc (Sunwin's 2, Hitclub's and Go88's 2002) played again under its own rules.
                 _ when SamLoc.SamLocVariants.Find(gameId) is { } samLoc => OfSamLoc(samLoc.Rules, format, record),
 
                 // Each version of Mậu Binh (Sunwin's 4, Hitclub's and Go88's 2004) played again under its own rules.
                 _ when MauBinh.MauBinhVariants.Find(gameId) is { } mauBinh => OfMauBinh(mauBinh.Rules, format, record),
+
+                // Each version of Phỏm (Sunwin's 8, Hitclub's and Go88's 2008) played again under its own rules.
+                _ when Phom.PhomVariants.Find(gameId) is { } phom => OfPhom(phom.Rules, format, record),
                 _ => null,
             };
         }

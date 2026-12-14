@@ -310,7 +310,7 @@ public sealed partial class CardBotTableTests
     [Fact]
     public async Task A_phom_turn_of_several_steps_ends_while_the_bar_still_runs()
     {
-        await using var world = await World.StartAsync(new PhomGame(), new InstantPhomBots(), seats: 4);
+        await using var world = await World.StartAsync(new PhomGame(global::Games.Phom.PhomVariants.FlatEatsGameId), new InstantPhomBots(), seats: 4);
         var person = await world.JoinAsync(Person);
         foreach (var bot in Bots)
         {
@@ -360,7 +360,7 @@ public sealed partial class CardBotTableTests
     public async Task A_phom_turn_held_for_a_person_starts_over_when_the_person_sits_down()
     {
         const int Think = 3_000;
-        await using var world = await World.StartAsync(new PhomGame(), new InstantPhomBots(), seats: 4, new HeldDraw(0));
+        await using var world = await World.StartAsync(new PhomGame(global::Games.Phom.PhomVariants.FlatEatsGameId), new InstantPhomBots(), seats: 4, new HeldDraw(0));
         world.FundBots(40);
         var director = world.Director(botsPerTable: 3, listPeak: 40, reserve: 40, onlyStake: 100, think: Think);
         await world.RunAsync(director, person: null, () => world.Tables().Any(table => table.Glance.Held), "a round held for a person");
@@ -785,7 +785,7 @@ public sealed partial class CardBotTableTests
     [InlineData(3)]
     public async Task At_a_phom_table_the_bots_draw_eat_lay_and_throw_a_round_the_table_takes_and_leave_once_played(short skill)
     {
-        await using var world = await World.StartAsync(new PhomGame(), new PhomBotGame(), seats: 4);
+        await using var world = await World.StartAsync(new PhomGame(global::Games.Phom.PhomVariants.FlatEatsGameId), new PhomBotGame(global::Games.Phom.PhomVariants.FlatEatsGameId), seats: 4);
         var person = await world.JoinAsync(Person);
         var tableId = person.Binding.TableId;
         foreach (var bot in Bots)
