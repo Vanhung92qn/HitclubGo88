@@ -22,7 +22,7 @@ public sealed class CardBotPresenceTests
     private static readonly DateTimeOffset Evening = new(2026, 10, 28, 14, 30, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset SmallHours = new(2026, 10, 27, 21, 30, 0, TimeSpan.Zero);
 
-    private static readonly TienLenGame TienLen = new(global::Games.TienLen.TienLenVariants.LightBombsGameId);
+    private static readonly TienLenGame TienLen = new(global::Games.TienLen.TienLenVariants.LightBombsGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

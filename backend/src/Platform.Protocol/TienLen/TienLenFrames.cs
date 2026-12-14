@@ -5,8 +5,9 @@ namespace Platform.Protocol.TienLen;
 
 /// <summary>
 /// Tiến Lên Miền Nam's frames, each spelled exactly as the client reads it. Contract: docs/HOP-DONG-TIEN-LEN.md. Client
-/// source: TLFS = Client/assets/tlmn/_restored_scripts/r000/TienLenFullScreenGameView.ts. Every name is written out — no
-/// naming policy: <c>tP</c>, <c>fP</c>, <c>dCs</c>, <c>rmC</c>, <c>whR</c> are case-exact.
+/// source: TLFS = Client/assets/tlmn/_restored_scripts/r000/TienLenFullScreenGameView.ts; on the generation-B wire (Hitclub, Go88:
+/// docs/cong/go88/HOP-DONG-BAN-CHOI.md §9.2) TLDL = subgames/tldl/scripts/T736/TLDLController.ts of their client. Every name is
+/// written out — no naming policy: <c>tP</c>, <c>fP</c>, <c>dCs</c>, <c>rmC</c>, <c>whR</c>, <c>puid</c>, <c>lm</c> are case-exact.
 /// </summary>
 /// <remarks>
 /// <para>HIDDEN CARDS. The client never draws another seat's cards from a frame: opponents are a COUNT — thirteen at the
@@ -19,11 +20,12 @@ namespace Platform.Protocol.TienLen;
 /// <para>Cards go on the wire in the order given: the client shows a hand and a play as they arrive and never sorts
 /// (TLFS:1196-1198, 1123-1167). The 252 frames carry cards of every seat: the round is over, they are public.</para>
 /// <para>CHOP MONEY (owner, 2026-10-10: every chop is its own bill, owed at once and paid in the round's one settlement;
-/// docs/soat/p6/tien-chat.md). The one field the client shows for it is <c>chopAmount</c> of <see cref="Played"/>
-/// (<c>fP.mX</c> of a 251): the price of what was chopped, in cards, times the stake — set on the frame of a chop and on
-/// no other. A 252 needs nothing more for it: <c>mX</c> of a row is that seat's NET of the whole round, chops included,
+/// docs/soat/p6/tien-chat.md). The one field the client shows for it is <c>chopAmount</c> of <see cref="Played(long, IReadOnlyList{int}, long, long?)"/>
+/// (<c>fP.mX</c> of a 251): what the chop moves the moment it is made — under Sunwin's rules the price of what was chopped,
+/// in cards, times the stake — set on the frame of a chop and on no other. A 252 needs nothing more for it: <c>mX</c> of a row is that seat's NET of the whole round, chops included,
 /// of either sign whoever went out. Never sent: <c>fP.rfu</c> and a top-level <c>rfu</c> (the client's refund is an empty
-/// function, TLFS:1174-1176), <c>fP.lm</c> (read and never used, TLFS:758), and <c>sm</c> — top-level, it only replays
+/// function, TLFS:1174-1176), <c>fP.lm</c> on Sunwin's wire (read and never used, TLFS:758; the generation-B client shows it on
+/// <c>fP.puid</c>, and is sent both on a chop), and <c>sm</c> — top-level, it only replays
 /// a chop effect that the result replaces at once (TLFS:779, 894-904); on a row, it would stand in for <c>mX</c>
 /// (TLFS:897-898).</para>
 /// </remarks>
@@ -82,10 +84,21 @@ public static class TienLenFrames
     /// <param name="chopAmount">
     /// <c>fP.mX</c>, on a chop and on nothing else: above 0, the client shows "+amount" on this seat and "−amount" on the
     /// seat that played before it, for 3 s, and moves no balance (TLFS:758, 1100-1114). Null leaves the key out. The
-    /// amount is the rules' price of what was chopped in money (<c>TienLenRules.AmountOf(MoveResult.Chop.PriceInUnits,
-    /// stake)</c> of Games.TienLen); null for every play that is not a chop.
+    /// amount is what the chop moves the moment it is made, in money (<c>TienLenRules.AmountOf(TienLenSettlement.TransferInUnits(…),
+    /// stake)</c> of Games.TienLen: the price of what was chopped, under every rules that pay a chop to its chopper); null for
+    /// every play that is not a chop.
     /// </param>
-    public static JsonArray Played(long playerId, IReadOnlyList<int> cards, long nextPlayerId, long? chopAmount = null)
+    public static JsonArray Played(long playerId, IReadOnlyList<int> cards, long nextPlayerId, long? chopAmount = null) =>
+        Played(playerId, cards, nextPlayerId, chopAmount, choppedPlayerId: null, TableWireKind.Sunwin);
+
+    /// <summary>
+    /// <see cref="Played(long, IReadOnlyList{int}, long, long?)"/> on <paramref name="wire"/>. The generation-B client (Đếm Lá,
+    /// TLDLController.ts at Go88; docs/cong/go88/HOP-DONG-BAN-CHOI.md §9.2) reads <c>tP.pS</c> as the state of the seat to act
+    /// (TLDL:591): 3, "its turn". It does not work out the loss of the seat chopped either: it shows <c>fP.lm</c>, below 0, on the
+    /// seat <c>fP.puid</c> names (TLDL:585-597, 627-634) — both come with <c>fP.mX</c>, and never without it.
+    /// </summary>
+    /// <param name="choppedPlayerId">With <paramref name="chopAmount"/>: the player of the seat chopped, who pays it.</param>
+    public static JsonArray Played(long playerId, IReadOnlyList<int> cards, long nextPlayerId, long? chopAmount, long? choppedPlayerId, TableWireKind wire)
     {
         ArgumentNullException.ThrowIfNull(cards);
         if (cards.Count == 0)
@@ -102,9 +115,15 @@ public static class TienLenFrames
         if (chopAmount is { } amount)
         {
             played["mX"] = Int(Positive(amount, nameof(chopAmount)));
+            if (wire == TableWireKind.GenerationB)
+            {
+                var payer = choppedPlayerId ?? throw new ArgumentNullException(nameof(choppedPlayerId), "A chop told on the generation-B wire names who pays it.");
+                played["puid"] = TableWire.Uid(payer == playerId ? throw new ArgumentException("A seat never chops itself.", nameof(choppedPlayerId)) : payer);
+                played["lm"] = Int(-amount);
+            }
         }
 
-        return Extension(new JsonObject { ["cmd"] = Int(TienLenWire.Move), ["fP"] = played, ["tP"] = Player(nextPlayerId) });
+        return Extension(new JsonObject { ["cmd"] = Int(TienLenWire.Move), ["fP"] = played, ["tP"] = ToAct(nextPlayerId, wire) });
     }
 
     /// <summary>
@@ -112,12 +131,15 @@ public static class TienLenFrames
     /// frames to know when a trick is over (TLFS:1013-1019); there is no frame for a new trick. One for every pass, the
     /// passes the server makes for a seat whose time ran out included.
     /// </summary>
-    public static JsonArray Passed(long playerId, long nextPlayerId) =>
+    public static JsonArray Passed(long playerId, long nextPlayerId) => Passed(playerId, nextPlayerId, TableWireKind.Sunwin);
+
+    /// <summary><see cref="Passed(long, long)"/> on <paramref name="wire"/>: on the generation-B wire <c>tP.pS</c> is 3 (TLDL:591).</summary>
+    public static JsonArray Passed(long playerId, long nextPlayerId, TableWireKind wire) =>
         Extension(new JsonObject
         {
             ["cmd"] = Int(TienLenWire.Move),
             ["fP"] = new JsonObject { ["uid"] = TableWire.Uid(playerId), ["pS"] = Int(PassedTurn) },
-            ["tP"] = Player(nextPlayerId),
+            ["tP"] = ToAct(nextPlayerId, wire),
         });
 
     /// <summary>
@@ -313,6 +335,19 @@ public static class TienLenFrames
     }
 
     private static JsonObject Player(long playerId) => new() { ["uid"] = TableWire.Uid(playerId) };
+
+    // tP of a 251: who acts next. The generation-B client sets that seat's state from tP.pS (TLDL:591; ETLDLPlayerState.DANG_CO_LUOT
+    // is 3, TLDL:29-34); Sunwin's reads no pS there and is sent none.
+    private static JsonObject ToAct(long playerId, TableWireKind wire)
+    {
+        var next = Player(playerId);
+        if (wire == TableWireKind.GenerationB)
+        {
+            next["pS"] = Int((long)TienLenSeatStatus.ToAct);
+        }
+
+        return next;
+    }
 
     private static JsonArray Cards(IReadOnlyList<int> codes)
     {

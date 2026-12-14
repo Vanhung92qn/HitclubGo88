@@ -121,17 +121,27 @@ internal sealed record WatchFrame(PublicView View, ImmutableArray<DealtSeat> Sea
 /// <summary>251 for a play that does not end the round: the combination the rules took, and who acts next.</summary>
 /// <param name="Played">The rules' own event of the play. Its cards are the frame's cards: there is no other way to give this frame one.</param>
 /// <param name="Seats">Who sits where in the round.</param>
-/// <param name="ChopAmount"><c>fP.mX</c>: the price of what the play chopped, times the stake — on a chop and on no other play.</param>
-internal sealed record PlayedFrame(CardsPlayed Played, ImmutableArray<DealtSeat> Seats, long? ChopAmount) : TableFrame
+/// <param name="ChopAmount">
+/// <c>fP.mX</c>: what the play's chop moves the moment it is made, in money (<c>TienLenSettlement.TransferInUnits</c> times the stake) —
+/// on a chop and on no other play.
+/// </param>
+/// <param name="ChoppedSeat">The seat chopped, who pays <paramref name="ChopAmount"/>: the generation-B wire names its player (<c>fP.puid</c>).</param>
+/// <param name="Wire">The wire the table is told on (<see cref="TableWireKind"/>).</param>
+internal sealed record PlayedFrame(CardsPlayed Played, ImmutableArray<DealtSeat> Seats, long? ChopAmount, int? ChoppedSeat, TableWireKind Wire) : TableFrame
 {
     public override JsonArray ToWire() => TienLenFrames.Played(
-        TienLenWireValues.Player(Seats, Played.Seat), TienLenWireValues.Codes(Played.Play.Cards), TienLenWireValues.Player(Seats, Played.NextSeat), ChopAmount);
+        TienLenWireValues.Player(Seats, Played.Seat),
+        TienLenWireValues.Codes(Played.Play.Cards),
+        TienLenWireValues.Player(Seats, Played.NextSeat),
+        ChopAmount,
+        ChopAmount is null || ChoppedSeat is not { } chopped ? null : TienLenWireValues.Player(Seats, chopped),
+        Wire);
 }
 
 /// <summary>251 for a pass — a player's, or the machine's for a seat whose time ran out: the same frame.</summary>
-internal sealed record PassedFrame(long PlayerId, long NextPlayerId) : TableFrame
+internal sealed record PassedFrame(long PlayerId, long NextPlayerId, TableWireKind Wire) : TableFrame
 {
-    public override JsonArray ToWire() => TienLenFrames.Passed(PlayerId, NextPlayerId);
+    public override JsonArray ToWire() => TienLenFrames.Passed(PlayerId, NextPlayerId, Wire);
 }
 
 /// <summary>

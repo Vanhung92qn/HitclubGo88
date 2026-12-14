@@ -1,9 +1,11 @@
 using System.Text.Json.Nodes;
 using Games.SamLoc;
+using Games.TienLen;
 using Platform.GameHost.Realtime;
 using Platform.GameHost.Realtime.Dialects;
 using Platform.Protocol.SamLoc;
 using Platform.Protocol.Tables;
+using Platform.Protocol.TienLen;
 
 namespace Platform.GameHost.Tests;
 
@@ -122,6 +124,53 @@ public sealed class GenerationBTableFramesTests
         Assert.Equal(SamLocVariants.FoursOnlyGameId, sunwin.CanonicalOf(2));
         Assert.Null(sunwin.CanonicalOf(SamLocVariants.PairStraightsGameId));
         Assert.Null(sunwin.ClientOf(SamLocVariants.PairStraightsGameId));
+    }
+
+    [Fact]
+    public void A_tien_len_251_says_the_next_seat_is_to_act_and_a_chop_names_who_pays_it_on_the_generation_b_wire_and_sunwins_is_as_it_was()
+    {
+        int[] nines = [24, 25, 26, 27];
+
+        // Sunwin's 251s, byte for byte as before: no pS on tP, no payer on a chop.
+        Assert.Equal(
+            """[5,{"cmd":251,"fP":{"uid":"1002","pS":1,"dCs":[24,25,26,27],"mX":20000},"tP":{"uid":"1001"}}]""",
+            TienLenFrames.Played(1002, nines, 1001, 20_000, choppedPlayerId: 1001, TableWireKind.Sunwin).ToJsonString());
+        Assert.Equal(TienLenFrames.Played(1002, nines, 1001, 20_000).ToJsonString(), TienLenFrames.Played(1002, nines, 1001, 20_000, 1001, TableWireKind.Sunwin).ToJsonString());
+        Assert.Equal(
+            """[5,{"cmd":251,"fP":{"uid":"1002","pS":2},"tP":{"uid":"1001"}}]""",
+            TienLenFrames.Passed(1002, 1001, TableWireKind.Sunwin).ToJsonString());
+        Assert.Equal(TienLenFrames.Passed(1002, 1001).ToJsonString(), TienLenFrames.Passed(1002, 1001, TableWireKind.Sunwin).ToJsonString());
+
+        // The generation-B 251s (TLDLController.ts:585-597 at Go88): tP.pS 3; a chop names its payer, the seat chopped, and its loss.
+        Assert.Equal(
+            """[5,{"cmd":251,"fP":{"uid":"1002","pS":1,"dCs":[24,25,26,27],"mX":20000,"puid":"1001","lm":-20000},"tP":{"uid":"1001","pS":3}}]""",
+            TienLenFrames.Played(1002, nines, 1001, 20_000, choppedPlayerId: 1001, TableWireKind.GenerationB).ToJsonString());
+        Assert.Equal(
+            """[5,{"cmd":251,"fP":{"uid":"1002","pS":1,"dCs":[24,25,26,27]},"tP":{"uid":"1001","pS":3}}]""",
+            TienLenFrames.Played(1002, nines, 1001, chopAmount: null, choppedPlayerId: null, TableWireKind.GenerationB).ToJsonString());
+        Assert.Equal(
+            """[5,{"cmd":251,"fP":{"uid":"1002","pS":2},"tP":{"uid":"1001","pS":3}}]""",
+            TienLenFrames.Passed(1002, 1001, TableWireKind.GenerationB).ToJsonString());
+
+        // A chop with nobody to pay it, or paid by its own chopper, is no frame.
+        Assert.Throws<ArgumentNullException>(() => TienLenFrames.Played(1002, nines, 1001, 20_000, choppedPlayerId: null, TableWireKind.GenerationB));
+        Assert.Throws<ArgumentException>(() => TienLenFrames.Played(1002, nines, 1001, 20_000, choppedPlayerId: 1002, TableWireKind.GenerationB));
+    }
+
+    [Fact]
+    public void The_generation_b_wire_names_dem_la_2001_by_the_clients_1_and_never_takes_1_for_sunwins_tien_len()
+    {
+        var genB = SocketDialects.SimmsJsonTables;
+        Assert.Equal(TienLenVariants.HeavyBombsGameId, genB.CanonicalOf(TienLenWire.GameId));
+        Assert.Null(genB.CanonicalOf(TienLenVariants.HeavyBombsGameId));
+        Assert.Equal(TienLenWire.GameId, genB.ClientOf(TienLenVariants.HeavyBombsGameId));
+        Assert.Null(genB.ClientOf(TienLenVariants.LightBombsGameId));
+        Assert.Null(genB.ClientOf(TienLenVariants.StakeMultiplesGameId));
+
+        // Sunwin's: its Tiến Lên under 1; 2001 is no game of its wire.
+        var sunwin = SocketDialects.SunwinTables;
+        Assert.Equal(TienLenVariants.LightBombsGameId, sunwin.CanonicalOf(TienLenWire.GameId));
+        Assert.Null(sunwin.ClientOf(TienLenVariants.HeavyBombsGameId));
     }
 
     [Fact]

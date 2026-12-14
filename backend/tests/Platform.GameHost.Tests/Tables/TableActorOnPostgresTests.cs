@@ -304,7 +304,7 @@ public sealed class TableActorOnPostgresTests(PostgresFixture fixture)
                 Wire = global::Platform.Protocol.Tables.TableWireKind.Sunwin,
                 ChatLine = Platform.GameHost.Games.TaiXiu.TaiXiuChatCommand.Line,
             };
-            Table = new TableActor(new TableIdentity(tableId, new TienLenGame(game), Stake, places, cards.Host), services, (_, _) => { });
+            Table = new TableActor(new TableIdentity(tableId, new TienLenGame(game, services.Wire), Stake, places, cards.Host), services, (_, _) => { });
         }
 
         public StagedClock Time { get; } = new(new DateTimeOffset(2026, 10, 10, 9, 0, 0, TimeSpan.Zero));

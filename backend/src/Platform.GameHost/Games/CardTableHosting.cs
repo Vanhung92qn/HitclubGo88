@@ -114,7 +114,7 @@ internal static class CardTableHosting
             // answers only the game its wire names (TableWireTable), and a version without an open switch stays closed (2001 and 3001
             // have none before V583 / V584). Bots sit at Sunwin's 1 alone: TienLenBotGame is 1's, and the director passes a game with no
             // bot game by (CardBots/CardBotDirector.cs).
-            services.AddSingleton<ITableGame>(new TienLenGame(variant.GameId));
+            services.AddSingleton<ITableGame>(new TienLenGame(variant.GameId, wire));
         }
 
         foreach (var variant in SamLocVariants.All)

@@ -23,7 +23,8 @@ namespace Platform.GameHost.Games.TienLen;
 /// is refused before any money moves.</para>
 /// </remarks>
 /// <param name="gameId">The canonical id of the version; one no version has THROWS.</param>
-internal sealed class TienLenGame(int gameId) : ITableGame, ISteerableDeal
+/// <param name="wire">The wire its tables are told on (<see cref="TableWireKind"/>): the host's, one for all its tables.</param>
+internal sealed class TienLenGame(int gameId, TableWireKind wire) : ITableGame, ISteerableDeal
 {
     /// <summary>The named hand of a set hand (docs/THIET-KE-CAN-THIEP-GAME-BAI.md §5): the seat WINS at the deal ("ăn trắng").</summary>
     public const string InstantWinHand = "instant_win";
@@ -100,7 +101,7 @@ internal sealed class TienLenGame(int gameId) : ITableGame, ISteerableDeal
     {
         ArgumentNullException.ThrowIfNull(request);
         return TienLenRound.Dealt(
-            request, ((Drawn)drawn).Deal, _variant.RulesOf(IsOpening(request)), Rules.RakeBasisPoints, HoldFor(request.Stake, request.Seats.Length));
+            request, ((Drawn)drawn).Deal, _variant.RulesOf(IsOpening(request)), Rules.RakeBasisPoints, HoldFor(request.Stake, request.Seats.Length), wire);
     }
 
     public long Strength(object drawn, int seat)

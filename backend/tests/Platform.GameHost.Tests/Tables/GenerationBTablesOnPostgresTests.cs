@@ -373,6 +373,9 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
 
         public DealingSource Dealing { get; } = new();
 
+        /// <summary>The deals of Tiến Lên the test plans: drawn before any of <see cref="Dealing"/>'s.</summary>
+        public Platform.GameHost.Tests.TienLen.DealingSource TienLenDealing { get; } = new();
+
         public RoomLogs Logs { get; } = new();
 
         /// <summary>The LogIn of the card socket (LS:615-620): the access token is the credential.</summary>
@@ -503,6 +506,12 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
 
         protected override FakeTimeProvider StoppingClock => Clock;
 
+        /// <summary>The host's one source of chance: the Tiến Lên deals planned first, then Sâm's — a number nobody planned throws.</summary>
+        private sealed class PlannedDeals(Platform.GameHost.Tests.TienLen.DealingSource tienLen, DealingSource sam) : IRandomSource
+        {
+            public int NextBelow(int exclusiveUpperBound) => tienLen.Left > 0 ? tienLen.NextBelow(exclusiveUpperBound) : sam.NextBelow(exclusiveUpperBound);
+        }
+
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseSetting("ConnectionStrings:Platform", db.AppConnectionString);
@@ -522,7 +531,7 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
             {
                 services.AddSingleton<TimeProvider>(Clock);
                 services.AddSingleton(RetryJitter.None);
-                services.AddSingleton<IRandomSource>(Dealing);
+                services.AddSingleton<IRandomSource>(new PlannedDeals(TienLenDealing, Dealing));
                 if (portal is not null)
                 {
                     services.AddSingleton<IPortalStampReader>(new NamedPortalStamp(portal));

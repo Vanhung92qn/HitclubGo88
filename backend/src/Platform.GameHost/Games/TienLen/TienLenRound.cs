@@ -49,6 +49,10 @@ internal sealed class TienLenRound : ITableRound, IWatchedRound, IRecordedRound
     // when the round's own rules would hold otherwise (TienLenSettlement.Settle) — a round held under one version and played
     // under another moves no money.
     private readonly long _heldPerSeat;
+
+    // The wire its frames are told on: a 251 names who pays a chop and says the next seat's state on the generation-B wire
+    // (TienLenFrames.Played).
+    private readonly TableWireKind _wire;
     private readonly RoundState _state;
     private readonly RoundTranscript _transcript;
 
@@ -63,6 +67,7 @@ internal sealed class TienLenRound : ITableRound, IWatchedRound, IRecordedRound
         long stake,
         int rakeBasisPoints,
         long heldPerSeat,
+        TableWireKind wire,
         RoundState state,
         RoundTranscript transcript,
         ImmutableArray<RoundEvent> toBegin,
@@ -72,6 +77,7 @@ internal sealed class TienLenRound : ITableRound, IWatchedRound, IRecordedRound
         _stake = stake;
         _rakeBasisPoints = rakeBasisPoints;
         _heldPerSeat = heldPerSeat;
+        _wire = wire;
         _state = state;
         _transcript = transcript;
         _toBegin = toBegin;
@@ -81,7 +87,8 @@ internal sealed class TienLenRound : ITableRound, IWatchedRound, IRecordedRound
     /// <summary>The round of a deal: nothing of it is told yet.</summary>
     /// <param name="rules">The rules of the round: its version's, for the table's opening round or for another (<c>TienLenVariant.RulesOf</c>).</param>
     /// <param name="heldPerSeat">What the frame held of each seat dealt in (<see cref="TienLenGame.HoldFor"/>).</param>
-    public static TienLenRound Dealt(DealRequest request, Deal deal, TienLenRules rules, int rakeBasisPoints, long heldPerSeat)
+    /// <param name="wire">The wire the table is told on: the host's (<see cref="TableWireKind"/>).</param>
+    public static TienLenRound Dealt(DealRequest request, Deal deal, TienLenRules rules, int rakeBasisPoints, long heldPerSeat, TableWireKind wire)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(deal);
@@ -91,7 +98,7 @@ internal sealed class TienLenRound : ITableRound, IWatchedRound, IRecordedRound
         }
 
         var start = Round.Start(deal, rules);
-        return new TienLenRound(request.Seats, request.Stake, rakeBasisPoints, heldPerSeat, start.State, new RoundTranscript(deal), start.Events, clock: 0);
+        return new TienLenRound(request.Seats, request.Stake, rakeBasisPoints, heldPerSeat, wire, start.State, new RoundTranscript(deal), start.Events, clock: 0);
     }
 
     public RoundStep Begin() =>
@@ -165,7 +172,7 @@ internal sealed class TienLenRound : ITableRound, IWatchedRound, IRecordedRound
     /// <param name="turn">The clock of the turn the step begins.</param>
     private RoundStep.Moved Told(RoundState state, ImmutableArray<RoundEvent> events, Chop? chop, RoundTranscript transcript, int? machineMoveFor, TimeSpan turn)
     {
-        var next = new TienLenRound(_seats, _stake, _rakeBasisPoints, _heldPerSeat, state, transcript, toBegin: [], _clock + 1);
+        var next = new TienLenRound(_seats, _stake, _rakeBasisPoints, _heldPerSeat, _wire, state, transcript, toBegin: [], _clock + 1);
         var tell = ImmutableArray.CreateBuilder<Narration>();
         RoundEnd? end = null;
         foreach (var happened in events)
@@ -181,10 +188,10 @@ internal sealed class TienLenRound : ITableRound, IWatchedRound, IRecordedRound
 
                     break;
                 case CardsPlayed played:
-                    tell.Add(new Narration.Public(new PlayedFrame(played, _seats, chop is null ? null : state.Rules.AmountOf(chop.PriceInUnits, _stake))));
+                    tell.Add(new Narration.Public(new PlayedFrame(played, _seats, chop is null ? null : ChopAmount(state, chop), chop?.ChoppedSeat, _wire)));
                     break;
                 case TurnPassed passed:
-                    tell.Add(new Narration.Public(new PassedFrame(Player(passed.Seat), Player(passed.NextSeat))));
+                    tell.Add(new Narration.Public(new PassedFrame(Player(passed.Seat), Player(passed.NextSeat), _wire)));
                     break;
                 case TrickReset:
                     // No frame: the client clears its table by counting the passes it was told.
@@ -289,4 +296,20 @@ internal sealed class TienLenRound : ITableRound, IWatchedRound, IRecordedRound
     }
 
     private long Player(int seat) => TienLenWireValues.Player(_seats, seat);
+
+    /// <summary>
+    /// What the step's chop moves the moment it is made, in money: from the seat chopped to the seat that chopped (<c>TienLenSettlement.
+    /// TransferInUnits</c>). Its price under rules that pay each chop to its chopper (Sunwin's LightBombs: the same bytes as ever);
+    /// under rules that pay a chain to its last chopper (HeavyBombs, 2001), the chain's whole take so far — so that what a table shows
+    /// after every chop is what each seat has lost and won by chops until then. The settlement pays the same nets at the end.
+    /// </summary>
+    private long ChopAmount(RoundState state, Chop chop)
+    {
+        if (state.Chops.IsEmpty || !ReferenceEquals(state.Chops[^1], chop))
+        {
+            throw new InvalidOperationException("The chop a play made is the last of its round's chops.");
+        }
+
+        return state.Rules.AmountOf(TienLenSettlement.TransferInUnits(state.Rules, state.Chops, state.Chops.Length - 1), _stake);
+    }
 }

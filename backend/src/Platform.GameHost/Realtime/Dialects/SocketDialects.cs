@@ -1,4 +1,5 @@
 using Games.SamLoc;
+using Games.TienLen;
 using Npgsql;
 using Platform.GameHost.Games.Dual;
 using Platform.GameHost.Games.House;
@@ -102,13 +103,14 @@ internal static class SocketDialects
         ]);
 
     /// <summary>
-    /// The generation-B clients' card games (docs/cong/go88/HOP-DONG-BAN-CHOI.md §6): Sâm under the client's 2 is 2002 — never Sunwin's 2.
-    /// Drawn the generation-B way (<see cref="TableWireKind.GenerationB"/>).
+    /// The generation-B clients' card games (docs/cong/go88/HOP-DONG-BAN-CHOI.md §6): Sâm under the client's 2 is 2002 — never Sunwin's 2;
+    /// Tiến Lên Đếm Lá under the client's 1 is 2001 — never Sunwin's 1. Drawn the generation-B way (<see cref="TableWireKind.GenerationB"/>).
     /// </summary>
     internal static TableWireTable SimmsJsonTables { get; } = new(
         TableWireKind.GenerationB,
         [
             new(SamLocWire.GameId, SamLocVariants.PairStraightsGameId),
+            new(TienLenWire.GameId, TienLenVariants.HeavyBombsGameId),
         ]);
 
     /// <summary>

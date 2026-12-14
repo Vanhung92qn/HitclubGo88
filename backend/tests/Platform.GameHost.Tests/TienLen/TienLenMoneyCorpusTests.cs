@@ -45,7 +45,7 @@ public sealed class TienLenMoneyCorpusTests
     private const int Searched = 7_000;
     private const int Directed = 1_400;
 
-    private static readonly TienLenGame Game = new(global::Games.TienLen.TienLenVariants.LightBombsGameId);
+    private static readonly TienLenGame Game = new(global::Games.TienLen.TienLenVariants.LightBombsGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin);
     private static readonly string Frozen = Path.Combine(AppContext.BaseDirectory, "TestData", "tienlen-money.jsonl");
 
     [Fact]
