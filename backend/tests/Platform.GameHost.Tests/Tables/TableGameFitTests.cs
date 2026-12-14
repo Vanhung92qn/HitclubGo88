@@ -58,7 +58,7 @@ public sealed class TableGameFitTests
     [Fact]
     public void Tien_Len_sits_behind_the_interfaces_and_plays_a_round_to_its_settlement()
     {
-        var game = new TienLenGame();
+        var game = new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId);
         var request = new DealRequest([new(0, 1001), new(1, 1002), new(3, 1004)], Stake: 1_000, Memory: "a round was dealt here");
         var hold = game.HoldFor(request.Stake, request.Seats.Length);
         Assert.Equal(100_000, hold);
@@ -117,7 +117,7 @@ public sealed class TableGameFitTests
     [Fact]
     public void The_251_of_a_chop_carries_its_price_times_the_stake_and_no_other_251_carries_an_amount()
     {
-        var game = new TienLenGame();
+        var game = new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId);
         var request = new DealRequest([new(0, 1001), new(1, 1002)], Stake: 1_000, Memory: "a round was dealt here");
         // Seat 0 holds the 2♥ and plays first; seat 1 holds the four nines.
         var dealing = new DealingSource(DealOf(firstSeat: 0, "2h 3s 3c 4d 5c 6h 7s 8d 10c Jh Qs Kd Ac", "9s 9c 9d 9h 4s 5d 6c 7h 8s 10d Jc Qh Ks"));
@@ -184,7 +184,7 @@ public sealed class TableGameFitTests
             (0, null), (1, null), (2, "2h"), (0, null), (1, "Ks Kc Kd Kh"),
         ];
 
-        var game = new TienLenGame();
+        var game = new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId);
         var request = new DealRequest([new(0, 1001), new(1, 1002), new(2, 1003)], Stake: 1_000, Memory: "a round was dealt here");
         var step = Assert.IsType<RoundStep.Moved>(game.Deal(request, new DealingSource(DealOf(firstSeat: 0, dealt))).Begin());
         Assert.Equal(0, Assert.IsType<ClockRequest.For>(step.Clock).Seat);
@@ -246,7 +246,7 @@ public sealed class TableGameFitTests
     public void An_instant_win_of_Tien_Len_is_over_at_Begin_with_nothing_told_before_its_settlement()
     {
         // An unshuffled deck gives the lowest seat the four threes: an instant win at a table's opening round.
-        var game = new TienLenGame();
+        var game = new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId);
         var request = new DealRequest([new(0, 1001), new(1, 1002)], Stake: 1_000, Memory: null);
         Assert.Equal("""{"opening":true}""", game.ParametersOf(request));
 

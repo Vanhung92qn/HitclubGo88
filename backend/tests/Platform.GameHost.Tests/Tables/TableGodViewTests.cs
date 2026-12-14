@@ -88,7 +88,7 @@ public sealed class TableGodViewTests
     public async Task A_round_the_dealer_drew_as_given_away_is_told_to_the_machines_with_the_truth()
     {
         var dealer = new TableDealer(new AlwaysGives(), NullLogger.Instance);
-        await using var world = await TableWorld.CreateAsync(new TienLenGame(), stake: 1_000, seats: 4, random: new SeededRandom(5), dealer: dealer);
+        await using var world = await TableWorld.CreateAsync(new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId), stake: 1_000, seats: 4, random: new SeededRandom(5), dealer: dealer);
         var person = await world.SitAsync(1001);
         var machine = await world.SitAsync(2001, machine: true);
         await world.ReadyAsync(machine);

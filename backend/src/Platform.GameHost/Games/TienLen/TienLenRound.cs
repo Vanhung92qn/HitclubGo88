@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.Json.Nodes;
 using Games.TienLen;
-using Games.TienLen.LightBombs;
 using Platform.GameHost.Realtime;
 using Platform.GameHost.Tables;
 using Platform.Protocol.Tables;
@@ -45,6 +44,11 @@ internal sealed class TienLenRound : ITableRound, IWatchedRound, IRecordedRound
     private readonly ImmutableArray<DealtSeat> _seats;
     private readonly long _stake;
     private readonly int _rakeBasisPoints;
+
+    // What the frame held of each seat dealt in: the game's hold for this round (TienLenGame.HoldFor). The settlement is refused
+    // when the round's own rules would hold otherwise (TienLenSettlement.Settle) — a round held under one version and played
+    // under another moves no money.
+    private readonly long _heldPerSeat;
     private readonly RoundState _state;
     private readonly RoundTranscript _transcript;
 
@@ -55,11 +59,19 @@ internal sealed class TienLenRound : ITableRound, IWatchedRound, IRecordedRound
     private readonly long _clock;
 
     private TienLenRound(
-        ImmutableArray<DealtSeat> seats, long stake, int rakeBasisPoints, RoundState state, RoundTranscript transcript, ImmutableArray<RoundEvent> toBegin, long clock)
+        ImmutableArray<DealtSeat> seats,
+        long stake,
+        int rakeBasisPoints,
+        long heldPerSeat,
+        RoundState state,
+        RoundTranscript transcript,
+        ImmutableArray<RoundEvent> toBegin,
+        long clock)
     {
         _seats = seats;
         _stake = stake;
         _rakeBasisPoints = rakeBasisPoints;
+        _heldPerSeat = heldPerSeat;
         _state = state;
         _transcript = transcript;
         _toBegin = toBegin;
@@ -67,8 +79,9 @@ internal sealed class TienLenRound : ITableRound, IWatchedRound, IRecordedRound
     }
 
     /// <summary>The round of a deal: nothing of it is told yet.</summary>
-    /// <param name="opening">The table's opening round: its own instant wins are in force.</param>
-    public static TienLenRound Dealt(DealRequest request, Deal deal, bool opening, int rakeBasisPoints)
+    /// <param name="rules">The rules of the round: its version's, for the table's opening round or for another (<c>TienLenVariant.RulesOf</c>).</param>
+    /// <param name="heldPerSeat">What the frame held of each seat dealt in (<see cref="TienLenGame.HoldFor"/>).</param>
+    public static TienLenRound Dealt(DealRequest request, Deal deal, TienLenRules rules, int rakeBasisPoints, long heldPerSeat)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(deal);
@@ -77,8 +90,8 @@ internal sealed class TienLenRound : ITableRound, IWatchedRound, IRecordedRound
             throw new ArgumentException("The cards were dealt to other seats than the request names.", nameof(deal));
         }
 
-        var start = Round.Start(deal, opening ? LightBombsRules.OpeningRound : LightBombsRules.OtherRounds);
-        return new TienLenRound(request.Seats, request.Stake, rakeBasisPoints, start.State, new RoundTranscript(deal), start.Events, clock: 0);
+        var start = Round.Start(deal, rules);
+        return new TienLenRound(request.Seats, request.Stake, rakeBasisPoints, heldPerSeat, start.State, new RoundTranscript(deal), start.Events, clock: 0);
     }
 
     public RoundStep Begin() =>
@@ -152,7 +165,7 @@ internal sealed class TienLenRound : ITableRound, IWatchedRound, IRecordedRound
     /// <param name="turn">The clock of the turn the step begins.</param>
     private RoundStep.Moved Told(RoundState state, ImmutableArray<RoundEvent> events, Chop? chop, RoundTranscript transcript, int? machineMoveFor, TimeSpan turn)
     {
-        var next = new TienLenRound(_seats, _stake, _rakeBasisPoints, state, transcript, toBegin: [], _clock + 1);
+        var next = new TienLenRound(_seats, _stake, _rakeBasisPoints, _heldPerSeat, state, transcript, toBegin: [], _clock + 1);
         var tell = ImmutableArray.CreateBuilder<Narration>();
         RoundEnd? end = null;
         foreach (var happened in events)
@@ -197,11 +210,12 @@ internal sealed class TienLenRound : ITableRound, IWatchedRound, IRecordedRound
     /// <summary>
     /// The end of the round as the table settles it: the rules' settlement of the outcome — a net for every seat, chop
     /// money in it, the rake the winner pays and the base it was taken from —, how long the result is shown, the
-    /// record, and what the table remembers.
+    /// record, and what the table remembers. Through the one door of the family (<c>TienLenSettlement.Settle</c>): by
+    /// counting cards or by places, as the round's rules say, and only against the hold they would take.
     /// </summary>
     private RoundEnd End(RoundFinished finished, RoundTranscript transcript)
     {
-        var settled = CardCountSettlement.Settle(finished.Outcome, _stake, _rakeBasisPoints);
+        var settled = TienLenSettlement.Settle(finished.Outcome, _stake, _rakeBasisPoints, _heldPerSeat);
         return new RoundEnd(
             [.. settled.Seats.Select(seat => new SeatResult(seat.Seat, seat.Net, seat.RakePaid))],
             settled.Collected,
@@ -217,8 +231,8 @@ internal sealed class TienLenRound : ITableRound, IWatchedRound, IRecordedRound
         MoveRefusal.NotYourTurn => TienLenWords.NotYourTurn,
         MoveRefusal.MustLead => TienLenWords.MustLead,
 
-        // Only under rules that forbid leading four pair-straights; the tables here deal LightBombs, which allows it, so
-        // they never refuse this (docs/cong/SO-LUAT-NHOM-A.md §7).
+        // Only under rules that forbid leading four pair-straights (StakeMultiples, 3001); LightBombs and HeavyBombs allow it
+        // (docs/cong/SO-LUAT-NHOM-A.md §7). The words of 3001's own refusal are its wire's (step B5).
         MoveRefusal.FourPairStraightLead => TienLenWords.BadPlay,
         _ => TienLenWords.BadPlay,
     });

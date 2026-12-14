@@ -64,10 +64,12 @@ public static class CardReplays
         {
             return gameId switch
             {
-                1 => OfTienLen(format, record, parameters),
                 5 => OfLieng(format, record),
                 6 => OfPoker(format, record),
                 7 => OfXiTo(format, record),
+
+                // Each version of Tiến Lên (Sunwin's 1, Hitclub's and Go88's 2001 and 3001) played again under its own rules.
+                _ when TienLen.TienLenVariants.Find(gameId) is { } tienLen => OfTienLen(tienLen, format, record, parameters),
 
                 // Each version of Sâm Lốc (Sunwin's 2, Hitclub's and Go88's 2002) played again under its own rules.
                 _ when SamLoc.SamLocVariants.Find(gameId) is { } samLoc => OfSamLoc(samLoc.Rules, format, record),
@@ -89,14 +91,14 @@ public static class CardReplays
 
     private static CardReplay Unread(string problem) => new([], [], null, null, null, null, [], [], Replayed: false, problem);
 
-    private static CardReplay OfTienLen(short format, byte[] record, string parameters)
+    private static CardReplay OfTienLen(TienLen.TienLenVariant variant, short format, byte[] record, string parameters)
     {
         var transcript = TienLen.RoundTranscript.Decode(format, record);
         var deal = transcript.Deal.Hands.Select(h => new ReplaySeat(h.Seat, Codes(h.Hand.Select(c => c.Code)), null)).ToList();
         var steps = transcript.Moves
             .Select(m => new ReplayStep(m.Seat, m.Move.IsPass ? "pass" : "play", Codes(m.Move.Cards.Select(c => c.Code)), 0, m.ByMachine, null))
             .ToList();
-        var problem = Try(() => transcript.Replay(IsOpening(parameters) ? TienLen.LightBombs.LightBombsRules.OpeningRound : TienLen.LightBombs.LightBombsRules.OtherRounds));
+        var problem = Try(() => transcript.Replay(variant.RulesOf(IsOpening(parameters))));
         return new CardReplay(deal, [], transcript.Deal.FirstSeat, null, null, null, steps, [], problem is null, problem);
     }
 

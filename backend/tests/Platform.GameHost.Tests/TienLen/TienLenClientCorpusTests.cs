@@ -26,7 +26,7 @@ public sealed class TienLenClientCorpusTests
     private const long FrozenTrials = 10_000;
 
     private static readonly string FrozenCorpus = Path.Combine(AppContext.BaseDirectory, "TestData", "client-verdicts.txt");
-    private static readonly TienLenGame Game = new();
+    private static readonly TienLenGame Game = new(global::Games.TienLen.TienLenVariants.LightBombsGameId);
 
     public static TheoryData<string> Corpora()
     {

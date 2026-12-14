@@ -1,4 +1,5 @@
 using Games.SamLoc;
+using Games.TienLen;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Platform.Core.Time;
@@ -107,7 +108,7 @@ internal static class CardTableHosting
         services.AddSingleton<ITableSlots>(provider => provider.GetRequiredKeyedService<CardTableStore>(MoneyKey));
         services.AddSingleton<ISeatRegistry>(provider => provider.GetRequiredKeyedService<CardTableStore>(SeatBookKey));
         services.TryAddSingleton<IGameSwitches, GameSwitchStore>();
-        services.AddSingleton<ITableGame, TienLenGame>();
+        services.AddSingleton<ITableGame>(new TienLenGame(TienLenVariants.LightBombsGameId));
         foreach (var variant in SamLocVariants.All)
         {
             // Every version on every host (Sunwin's 2, Hitclub's and Go88's 2002): a lobby answers only the game its wire names

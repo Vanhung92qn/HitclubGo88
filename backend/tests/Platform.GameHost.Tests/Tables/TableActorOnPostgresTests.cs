@@ -237,7 +237,7 @@ public sealed class TableActorOnPostgresTests(PostgresFixture fixture)
             {
                 ChatLine = Platform.GameHost.Games.TaiXiu.TaiXiuChatCommand.Line,
             };
-            Table = new TableActor(new TableIdentity(tableId, new TienLenGame(), Stake, places, cards.Host), services, (_, _) => { });
+            Table = new TableActor(new TableIdentity(tableId, new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId), Stake, places, cards.Host), services, (_, _) => { });
         }
 
         public StagedClock Time { get; } = new(new DateTimeOffset(2026, 10, 10, 9, 0, 0, TimeSpan.Zero));

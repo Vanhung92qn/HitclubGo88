@@ -53,7 +53,7 @@ internal sealed class TienLenTableStage : IAsyncDisposable
     public static async Task<TienLenTableStage> OpenAsync(long stake, int places)
     {
         var dealing = new DealingSource();
-        return new TienLenTableStage(await TableWorld.CreateAsync(new TienLenGame(), stake, places, random: dealing), stake, places, dealing);
+        return new TienLenTableStage(await TableWorld.CreateAsync(new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId), stake, places, random: dealing), stake, places, dealing);
     }
 
     /// <summary>The next deal the game will make.</summary>

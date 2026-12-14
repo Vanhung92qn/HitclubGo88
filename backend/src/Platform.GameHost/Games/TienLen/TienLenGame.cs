@@ -2,7 +2,6 @@ using System.Collections.Frozen;
 using System.Collections.Immutable;
 using System.Text.Json.Nodes;
 using Games.TienLen;
-using Games.TienLen.LightBombs;
 using Platform.GameHost.Tables;
 using Platform.Protocol.Tables;
 using Platform.Protocol.TienLen;
@@ -13,13 +12,18 @@ namespace Platform.GameHost.Games.TienLen;
 /// <summary>
 /// Tiến Lên Miền Nam as the card tables host it (docs/THIET-KE-P6.md §5.1, §5.10; contract: docs/HOP-DONG-TIEN-LEN.md):
 /// what the game states of its tables, and the deal. Everything of a round in progress is <see cref="TienLenRound"/>;
-/// every rule is <c>Games.TienLen</c>'s. One instance serves every table: it holds nothing.
+/// every rule is <c>Games.TienLen</c>'s. One instance serves every table of its version: it holds nothing.
 /// </summary>
 /// <remarks>
-/// It knows no socket, no ledger and no database: the frame holds the money (<see cref="HoldFor"/> says how much), owns
-/// the clocks and tells the frames; this class and its round only say WHAT is dealt, told, asked and paid.
+/// <para>It knows no socket, no ledger and no database: the frame holds the money (<see cref="HoldFor"/> says how much), owns
+/// the clocks and tells the frames; this class and its round only say WHAT is dealt, told, asked and paid.</para>
+/// <para>A version per canonical game id (<see cref="TienLenVariants"/>): Sunwin's under 1, the Hitclub and Go88 Đếm Lá under
+/// 2001 and Miền Nam under 3001. Its hold, its deal's instant wins, its settlement and its rake are that version's, and the round
+/// is settled against the hold this game named (<c>TienLenSettlement.Settle</c>): held under one version and played under another
+/// is refused before any money moves.</para>
 /// </remarks>
-internal sealed class TienLenGame : ITableGame, ISteerableDeal
+/// <param name="gameId">The canonical id of the version; one no version has THROWS.</param>
+internal sealed class TienLenGame(int gameId) : ITableGame, ISteerableDeal
 {
     /// <summary>The named hand of a set hand (docs/THIET-KE-CAN-THIEP-GAME-BAI.md §5): the seat WINS at the deal ("ăn trắng").</summary>
     public const string InstantWinHand = "instant_win";
@@ -48,7 +52,9 @@ internal sealed class TienLenGame : ITableGame, ISteerableDeal
     /// </summary>
     internal static object DealtHere { get; } = new DealtHereMark();
 
-    public int GameId => TienLenWire.GameId;
+    private readonly TienLenVariant _variant = TienLenVariants.Of(gameId);
+
+    public int GameId => _variant.GameId;
 
     public TableRules Rules { get; } = new(
         [.. TableSizes],
@@ -56,7 +62,7 @@ internal sealed class TienLenGame : ITableGame, ISteerableDeal
         TienLenRules.Deal.MinimumPlayers,
         new StartPolicy.OwnerStarts(),
         RulesVersion,
-        LightBombsRules.DefaultRakeBasisPoints,
+        TienLenVariants.Of(gameId).RakeBasisPoints,
         TienLenClock.ResultDisplay,
         TableListing.PoolsWithPlayers);
 
@@ -64,12 +70,12 @@ internal sealed class TienLenGame : ITableGame, ISteerableDeal
     public IReadOnlySet<long> RoomCommands { get; } = FrozenSet.Create(TienLenWire.Play, TienLenWire.Pass);
 
     /// <summary>
-    /// One hundred stakes, whoever is dealt in: the most a seat can owe — its end-of-round bill and its chop debts
-    /// together (<c>LightBombsRules.MaximumBillInCards</c>, proven on every hand there is). For two to four seats and a
-    /// stake of the game: for any other number of seats, or a stake no amount on the wire could carry, it THROWS
+    /// The most a seat can owe under the version's prices — its end-of-round bill and its chop debts together, proven on every
+    /// hand there is (Sunwin's <c>LightBombsRules.MaximumBillInCards</c>, a hundred stakes; the others' in their folders). For two to
+    /// four seats and a stake of the game: for any other number of seats, or a stake no amount on the wire could carry, it THROWS
     /// (<see cref="ArgumentOutOfRangeException"/>) rather than name a hold nothing was proven for.
     /// </summary>
-    public long HoldFor(long stake, int dealt) => LightBombsRules.Prices.MaximumLoss(stake, dealt);
+    public long HoldFor(long stake, int dealt) => _variant.HoldFor(stake, dealt);
 
     public string ParametersOf(DealRequest request) => IsOpening(request) ? """{"opening":true}""" : """{"opening":false}""";
 
@@ -86,13 +92,15 @@ internal sealed class TienLenGame : ITableGame, ISteerableDeal
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(random);
         var deal = TienLenRules.Deal.Shuffle([.. request.Seats.Select(dealt => dealt.Seat)], new Shuffle(random));
-        return new Drawn(deal, IsOpening(request) ? LightBombsRules.OpeningRound.InstantWins : LightBombsRules.OtherRounds.InstantWins);
+        return new Drawn(deal, _variant.RulesOf(IsOpening(request)).InstantWins);
     }
 
+    /// <summary>The round under the version's rules, settled against the hold this game names for it (<see cref="HoldFor"/>).</summary>
     public ITableRound Round(DealRequest request, object drawn)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return TienLenRound.Dealt(request, ((Drawn)drawn).Deal, IsOpening(request), Rules.RakeBasisPoints);
+        return TienLenRound.Dealt(
+            request, ((Drawn)drawn).Deal, _variant.RulesOf(IsOpening(request)), Rules.RakeBasisPoints, HoldFor(request.Stake, request.Seats.Length));
     }
 
     public long Strength(object drawn, int seat)

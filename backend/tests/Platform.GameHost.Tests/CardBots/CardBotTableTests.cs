@@ -54,7 +54,7 @@ public sealed partial class CardBotTableTests
     [InlineData(3)]
     public async Task Bots_sit_by_a_person_play_a_round_the_table_takes_keep_the_books_whole_and_leave_once_played(short skill)
     {
-        await using var world = await World.StartAsync(new TienLenGame(), new TienLenBotGame(), seats: 4);
+        await using var world = await World.StartAsync(new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId), new TienLenBotGame(), seats: 4);
         var person = await world.JoinAsync(Person);
         var tableId = person.Binding.TableId;
         foreach (var bot in Bots)
@@ -97,7 +97,7 @@ public sealed partial class CardBotTableTests
     [Fact]
     public async Task Bots_whose_table_has_no_permit_left_start_nothing_whatever_the_director_let_them()
     {
-        await using var world = await World.StartAsync(new TienLenGame(), new TienLenBotGame(), seats: 4);
+        await using var world = await World.StartAsync(new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId), new TienLenBotGame(), seats: 4);
         world.FundBots(40);
         var staging = new PermitGone(world.Directory);
         var director = world.Director(botsPerTable: 3, listPeak: 40, reserve: 40, onlyStake: 100, staging: staging);
@@ -134,7 +134,7 @@ public sealed partial class CardBotTableTests
     [Fact]
     public async Task A_pool_of_five_bots_takes_two_tables_a_place_left_at_each_and_the_second_gives_way_when_the_number_falls()
     {
-        await using var world = await World.StartAsync(new TienLenGame(), new TienLenBotGame(), seats: 4);
+        await using var world = await World.StartAsync(new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId), new TienLenBotGame(), seats: 4);
         world.FundBots(40);
         world.PoolHolds = 5;
         var director = world.Director(botsPerTable: 3, listPeak: 40, reserve: 40, onlyStake: 100);
@@ -156,7 +156,7 @@ public sealed partial class CardBotTableTests
     [Fact]
     public async Task At_tables_of_two_each_bot_waits_at_its_own_and_a_person_sits_with_one_of_them()
     {
-        await using var world = await World.StartAsync(new TienLenGame(), new TienLenBotGame(), seats: 2);
+        await using var world = await World.StartAsync(new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId), new TienLenBotGame(), seats: 2);
         world.FundBots(40);
         world.PoolHolds = 3;
         var director = world.Director(botsPerTable: 1, listPeak: 40, reserve: 40, onlyStake: 100);
@@ -178,7 +178,7 @@ public sealed partial class CardBotTableTests
     [Fact]
     public async Task No_bot_moves_before_a_page_has_shown_the_deal()
     {
-        await using var world = await World.StartAsync(new TienLenGame(), new InstantBots(), seats: 4);
+        await using var world = await World.StartAsync(new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId), new InstantBots(), seats: 4);
         var person = await world.JoinAsync(Person);
         foreach (var bot in Bots)
         {
@@ -420,7 +420,7 @@ public sealed partial class CardBotTableTests
     [Fact]
     public async Task When_the_person_leaves_between_rounds_no_round_of_bots_alone_begins_and_the_bots_stay_to_wait_for_a_person()
     {
-        await using var world = await World.StartAsync(new TienLenGame(), new TienLenBotGame(), seats: 4);
+        await using var world = await World.StartAsync(new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId), new TienLenBotGame(), seats: 4);
         var person = await world.JoinAsync(Person);
         var tableId = person.Binding.TableId;
         foreach (var bot in Bots)
@@ -453,7 +453,7 @@ public sealed partial class CardBotTableTests
     [Fact]
     public async Task The_bots_of_a_pool_wait_at_one_table_with_a_place_left_for_a_person_and_deal_no_round_but_one_staged_for_a_person()
     {
-        await using var world = await World.StartAsync(new TienLenGame(), new TienLenBotGame(), seats: 4);
+        await using var world = await World.StartAsync(new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId), new TienLenBotGame(), seats: 4);
         world.FundBots(40);
         var director = world.Director(botsPerTable: 3, listPeak: 40, reserve: 40, onlyStake: 100);
 
@@ -473,7 +473,7 @@ public sealed partial class CardBotTableTests
     [Fact]
     public async Task A_pool_the_admin_sets_to_none_empties_a_few_bots_a_look_and_no_bot_sits_down_there_again()
     {
-        await using var world = await World.StartAsync(new TienLenGame(), new TienLenBotGame(), seats: 4);
+        await using var world = await World.StartAsync(new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId), new TienLenBotGame(), seats: 4);
         world.FundBots(40);
         var director = world.Director(botsPerTable: 3, listPeak: 40, reserve: 40, onlyStake: 100);
         await world.RunFor(director, TimeSpan.FromMinutes(2));
@@ -491,7 +491,7 @@ public sealed partial class CardBotTableTests
     [Fact]
     public async Task A_person_who_taps_the_pool_sits_down_with_the_bots_waiting_there_and_they_play_the_person_at_once()
     {
-        await using var world = await World.StartAsync(new TienLenGame(), new TienLenBotGame(), seats: 4);
+        await using var world = await World.StartAsync(new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId), new TienLenBotGame(), seats: 4);
         world.FundBots(40);
         var director = world.Director(botsPerTable: 3, listPeak: 40, reserve: 40, onlyStake: 100);
 
@@ -522,7 +522,7 @@ public sealed partial class CardBotTableTests
     [Fact]
     public async Task A_bot_sent_to_the_table_a_person_opened_books_that_very_table_whatever_the_bots_own_tables_of_the_pool_wait()
     {
-        await using var world = await World.StartAsync(new TienLenGame(), new TienLenBotGame(), seats: 4);
+        await using var world = await World.StartAsync(new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId), new TienLenBotGame(), seats: 4);
         world.FundBots(40);
         var director = world.Director(botsPerTable: 3, listPeak: 40, reserve: 40, onlyStake: 100);
         await world.RunFor(director, TimeSpan.FromMinutes(2));
@@ -824,7 +824,7 @@ public sealed partial class CardBotTableTests
     [Fact]
     public async Task A_pool_of_tables_of_four_holds_a_round_its_bots_staged_and_the_person_sent_there_watches_it_played_out_then_plays()
     {
-        await using var world = await World.StartAsync(new TienLenGame(), new TienLenBotGame(), seats: 4, new HeldDraw(0));
+        await using var world = await World.StartAsync(new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId), new TienLenBotGame(), seats: 4, new HeldDraw(0));
         world.FundBots(40);
         var director = world.Director(botsPerTable: 3, listPeak: 40, reserve: 40, onlyStake: 100);
         await world.RunAsync(director, person: null, () => world.Tables().Any(table => table.Glance.Held), "a round held for a person");
@@ -872,7 +872,7 @@ public sealed partial class CardBotTableTests
     [Fact]
     public async Task A_staged_round_nobody_comes_to_is_played_out_by_its_bots_after_their_hold_and_after_a_pause_the_table_plays_another()
     {
-        await using var world = await World.StartAsync(new TienLenGame(), new TienLenBotGame(), seats: 4);
+        await using var world = await World.StartAsync(new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId), new TienLenBotGame(), seats: 4);
         world.FundBots(40);
         var director = world.Director(botsPerTable: 3, listPeak: 40, reserve: 40, onlyStake: 100);
         await world.RunAsync(director, person: null, () => world.Tables().Any(table => table.Glance.Held), "a round held for a person");
@@ -895,7 +895,7 @@ public sealed partial class CardBotTableTests
     [Fact]
     public async Task A_host_that_retires_has_a_held_round_played_out_by_its_bots_no_machines_turn()
     {
-        await using var world = await World.StartAsync(new TienLenGame(), new TienLenBotGame(), seats: 4);
+        await using var world = await World.StartAsync(new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId), new TienLenBotGame(), seats: 4);
         world.FundBots(40);
         var director = world.Director(botsPerTable: 3, listPeak: 40, reserve: 40, onlyStake: 100);
         await world.RunAsync(director, person: null, () => world.Tables().Any(table => table.Glance.Held), "a round held for a person");
@@ -916,7 +916,7 @@ public sealed partial class CardBotTableTests
     [Fact]
     public async Task The_bots_a_person_leaves_go_on_playing_among_themselves_and_who_comes_back_finds_them_at_it()
     {
-        await using var world = await World.StartAsync(new TienLenGame(), new TienLenBotGame(), seats: 4);
+        await using var world = await World.StartAsync(new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId), new TienLenBotGame(), seats: 4);
         world.FundBots(40);
         var director = world.Director(botsPerTable: 3, rounds: 9, listPeak: 40, reserve: 40, onlyStake: 100, stagePause: TimeSpan.FromMinutes(30));
 
@@ -952,7 +952,7 @@ public sealed partial class CardBotTableTests
     [Fact]
     public async Task A_second_table_of_a_pool_gives_way_once_no_person_sits_there()
     {
-        await using var world = await World.StartAsync(new TienLenGame(), new TienLenBotGame(), seats: 4);
+        await using var world = await World.StartAsync(new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId), new TienLenBotGame(), seats: 4);
         world.FundBots(40);
         var director = world.Director(botsPerTable: 2, rounds: 9, listPeak: 40, reserve: 40, onlyStake: 100);
         await world.RunFor(director, TimeSpan.FromSeconds(25));
@@ -980,7 +980,7 @@ public sealed partial class CardBotTableTests
     [Fact]
     public async Task A_game_closed_while_a_round_is_held_has_it_played_out_and_deals_no_other()
     {
-        await using var world = await World.StartAsync(new TienLenGame(), new TienLenBotGame(), seats: 4);
+        await using var world = await World.StartAsync(new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId), new TienLenBotGame(), seats: 4);
         world.FundBots(40);
         var director = world.Director(botsPerTable: 3, listPeak: 40, reserve: 40, onlyStake: 100);
         await world.RunAsync(director, person: null, () => world.Tables().Any(table => table.Glance.Held), "a round held for a person");
@@ -1003,7 +1003,7 @@ public sealed partial class CardBotTableTests
     [Fact]
     public async Task A_person_who_sits_down_at_a_table_its_bots_were_let_stage_and_leaves_again_has_no_start_of_theirs_refused()
     {
-        await using var world = await World.StartAsync(new TienLenGame(), new TienLenBotGame(), seats: 4);
+        await using var world = await World.StartAsync(new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId), new TienLenBotGame(), seats: 4);
         world.FundBots(40);
         var director = world.Director(botsPerTable: 3, listPeak: 40, reserve: 40, onlyStake: 100);
         long? staged = null;

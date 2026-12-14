@@ -37,7 +37,7 @@ public sealed partial class CardBotTableTests
     public async Task A_bot_beside_a_person_decides_every_turn_on_the_truth_its_table_shows_it_never_blind()
     {
         var game = new SeeingBots();
-        await using var world = await World.StartAsync(new TienLenGame(), game, seats: 4);
+        await using var world = await World.StartAsync(new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId), game, seats: 4);
         var person = await world.JoinAsync(Person);
         var tableId = person.Binding.TableId;
         foreach (var bot in Bots)
@@ -251,7 +251,7 @@ public sealed partial class CardBotTableTests
     public async Task Rounds_not_given_deal_the_strongest_hand_of_the_table_to_a_bot()
     {
         var levers = new FixedLevers(Person, percent: 0, winDeals: true);
-        await using var world = await World.StartAsync(new TienLenGame(), new TienLenBotGame(), seats: 2, dealer: new TableDealer(levers, NullLogger.Instance));
+        await using var world = await World.StartAsync(new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId), new TienLenBotGame(), seats: 2, dealer: new TableDealer(levers, NullLogger.Instance));
         var person = await world.JoinAsync(Person);
         world.FundBots(3);
         var client = new TienLenBotPlayer(Person, new BaselineBrain(), new CryptoShuffleSource());

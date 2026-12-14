@@ -19,7 +19,7 @@ namespace Platform.GameHost.Tests.TienLen;
 /// </summary>
 public sealed class TienLenGameTests
 {
-    private static readonly TienLenGame Game = new();
+    private static readonly TienLenGame Game = new(global::Games.TienLen.TienLenVariants.LightBombsGameId);
 
     // Seat 0 (to play first) and seat 1, with the cards a test needs in front; everything else is the weakest cards left.
     private static RoundStep.Moved Begun(Deal deal, long stake = 1_000, bool opening = false) =>
