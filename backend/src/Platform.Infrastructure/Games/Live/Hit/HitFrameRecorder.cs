@@ -103,6 +103,16 @@ public sealed partial class HitFrameRecorder
 
             if (opening)
             {
+                if (recording.Capturing is not null)
+                {
+                    // The round captured so far has closed: the whole file is read back before anything more is written.
+                    ReadBack(game.GameId, recording);
+                    if (recording.Ended)
+                    {
+                        return;
+                    }
+                }
+
                 recording.Open(sid, isJackpot);
             }
 
@@ -123,6 +133,7 @@ public sealed partial class HitFrameRecorder
                 return;
             }
 
+            recording.Seen.Add((token, accountId));
             string line;
             try
             {
@@ -296,6 +307,7 @@ public sealed partial class HitFrameRecorder
             {
                 recording.Ended = true;
                 Log.Full(_logger, gameId, _mostBytes, recording.Path);
+                ReadBack(gameId, recording);
                 return;
             }
 
@@ -313,6 +325,51 @@ public sealed partial class HitFrameRecorder
         }
     }
 
+    /// <summary>
+    /// The game's whole file read back with <see cref="HoldsSecret"/> against every token and account id this run has seen — the file is
+    /// checked where it lies, before anyone takes it (the portals' lead, after review of the recorder fix): said with its count of lines and its
+    /// size, which whoever takes it compares with <c>wc -l</c> and the file's size — the check has seen the whole file. A line that holds a secret,
+    /// or that does not read, ends the game's recording and is said as a Warning: the file is then not to be taken.
+    /// </summary>
+    private void ReadBack(int gameId, GameRecording recording)
+    {
+        if (recording.Bytes is not > 0)
+        {
+            return;
+        }
+
+        var lines = 0;
+        long bytes;
+        try
+        {
+            using var file = new FileStream(recording.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            bytes = file.Length;
+            using var reader = new StreamReader(file, Encoding.UTF8);
+            while (reader.ReadLine() is { } line)
+            {
+                lines++;
+                foreach (var (token, accountId) in recording.Seen)
+                {
+                    if (HoldsSecret(line, token, accountId))
+                    {
+                        recording.Ended = true;
+                        Log.ReadBackHolds(_logger, gameId, lines, recording.Path);
+                        return;
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            // A line that is not the recorder's, a file gone: it cannot be shown clean, so it is not.
+            recording.Ended = true;
+            Log.ReadBackFailed(_logger, gameId, recording.Path, ex);
+            return;
+        }
+
+        Log.ReadBackClean(_logger, gameId, lines, bytes, recording.Path);
+    }
+
     /// <summary>One game's recording: which round it is capturing, how many jackpot rounds and whether an ordinary one so far.</summary>
     private sealed class GameRecording(string path)
     {
@@ -323,6 +380,9 @@ public sealed partial class HitFrameRecorder
         public bool Ended { get; set; }
 
         public bool NoSecretsTold { get; set; }
+
+        /// <summary>Every token and account id a connection handed while this game was being captured: what its file is read back against.</summary>
+        public HashSet<(string Token, string AccountId)> Seen { get; } = [];
 
         /// <summary>The aliases of the people the game's jackpot-event frames name.</summary>
         public FrameAliases Aliases { get; } = new();
@@ -369,6 +429,15 @@ public sealed partial class HitFrameRecorder
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "HIT frame recorder (game {GameId}): a frame could not be masked; nothing written, recording ended, the feed goes on")]
         public static partial void MaskFailed(ILogger logger, int gameId, Exception exception);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "HIT frame recorder (game {GameId}): {Lines} lines, {Bytes} bytes of {Path} read back, none holds a secret")]
+        public static partial void ReadBackClean(ILogger logger, int gameId, int lines, long bytes, string path);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "HIT frame recorder (game {GameId}): line {Line} of {Path} holds a secret; recording ended, do not take the file")]
+        public static partial void ReadBackHolds(ILogger logger, int gameId, int line, string path);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "HIT frame recorder (game {GameId}): {Path} could not be read back; recording ended, do not take the file")]
+        public static partial void ReadBackFailed(ILogger logger, int gameId, string path, Exception exception);
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "HIT frame recorder (game {GameId}): a secret was still in a masked frame; nothing written, recording ended, the feed goes on")]
         public static partial void SecretSurvived(ILogger logger, int gameId);

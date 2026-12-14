@@ -167,7 +167,12 @@ feed (1310 / 1311 only; never B52) also writes, per game, `hit-frames-<game>.jso
   its names, amounts and round as they are. The clients never read that frame, so which of its fields name a person is not known: a numeric
   player id under another name (say `u`) would be kept. Whoever turns the flag on decides whether that is acceptable;
 - a frame that does not parse, a mask that fails, or a write that fails is logged once and ends that game's recording; the feed goes on
-  (the recorder never throws into it).
+  (the recorder never throws into it);
+- when a captured round closes (at the next opening) and when a file reaches its cap, the whole file is read back with the same check,
+  against every token and account id seen since the monitor started. The log says `HIT frame recorder (game G): N lines, B bytes of <path>
+  read back, none holds a secret`, or a Warning ending in `recording ended, do not take the file`. **Before taking a file**: its newest such
+  line must be the clean one, and its N and B must equal `wc -l < <file>` and `stat -c %s <file>`; anything else, do not take it (a
+  round still open when the monitor stopped was never read back).
 
 `refresh.sh` does not pass the flag: adding it is a monitor change (lead + owner). Start line in `docker logs live-monitor`:
 `== HITCLUB frame recorder on: /app/hit-frames …`. Once the captures are taken, drop the flag again; the files stay until removed by hand.

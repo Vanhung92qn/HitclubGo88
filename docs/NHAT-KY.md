@@ -222,7 +222,12 @@ Mục mới nhất ở trên cùng.
     đỏ lần chạy đầu cao hơn; ba đột biến bị ảnh hưởng được chạy lại sau khi sửa bài.
   - Sau soát lần hai (lead cổng 14/12, làm trước khi bật cờ): token ở dạng mã hoá URL (`Uri.EscapeDataString`: `%2F`, `%2B`, `%3D`, khi
     khung chứa một URL có `?token=`; token HITCLUB có `/` và `+`) giờ được che như token thường (chữ hex hoa lẫn thường), và lần đọc lại
-    cũng bắt nó ⇒ bản ghi chạy tiếp thay vì dừng game. Bài: 1 Fact che + ghi, 2 dòng theory "phải bắt"; `Live.Hit` 43 / 43.
+    cũng bắt nó ⇒ bản ghi chạy tiếp thay vì dừng game. Bài: 1 Fact che + ghi, 2 dòng theory "phải bắt"; `Live.Hit` 43 / 43. Đột biến:
+    lần đọc lại bỏ dạng mã hoá ⇒ 2 đỏ; không che dạng mã hoá ⇒ 1; chỉ che chữ hex hoa ⇒ 1.
+  - Đọc lại CẢ tệp ngay trong bộ ghi (lead cổng 14/12: kiểm tệp ở chỗ nó nằm, trước khi ai mang về): khi đóng một ván đã ghi và khi tệp chạm
+    trần, mọi dòng qua `HoldsSecret` với mọi cặp token / uid đã gặp từ lúc monitor chạy. Log chỉ có số dòng và kích thước; người lấy tệp so
+    với `wc -l` và `stat`, lệch ⇒ không lấy (chốt "đã nhìn thấy dữ liệu", `CLAUDE.md` §4). Dòng còn bí mật hoặc không đọc được ⇒ Warning
+    "do not take the file", game dừng ghi.
 
 - **Vì sao:** L5 (hũ Live đời B theo ảnh luật) cần khung nổ thật của HITCLUB (`docs/cong/THIET-KE-LIVE-DOI-B.md` §7 đo 8); không có bản ghi sẵn.
   Lead chung bật bộ ghi khi publish lại monitor sau khi L2c vào main.

@@ -125,6 +125,66 @@ public sealed class HitFrameRecorderTests : IDisposable
         Assert.Equal(1, log.Count("still in a masked frame", LogLevel.Warning));
     }
 
+    /// <summary>
+    /// The portals' lead, after review of the recorder fix: the file is checked where it lies before anyone takes it. When a captured round
+    /// closes, the whole file is read back, and said with its count of lines and its size — what whoever takes it compares with <c>wc -l</c>.
+    /// </summary>
+    [Fact]
+    public void A_captured_round_once_closed_has_its_whole_file_read_back_and_said_with_its_lines_and_size()
+    {
+        var log = new HitHeardLog<HitFrameRecorder>(_clock);
+        var recorder = new HitFrameRecorder(_directory, _clock, log);
+        recorder.Heard(TaiXiu, 15005, 1, true, Frame(15005, 1), Secrets);
+        recorder.Heard(TaiXiu, 15006, 1, false, Frame(15006, 1), Secrets);
+        recorder.Heard(TaiXiu, 15100, null, false, Frame(15100, 1), Secrets);
+        Assert.Equal(0, log.Count("read back"));
+        var size = new FileInfo(recorder.PathOf(1310)).Length;
+
+        recorder.Heard(TaiXiu, 15005, 2, false, Frame(15005, 2), Secrets); // the next opening closes round 1
+
+        Assert.Equal(1, log.Count($"3 lines, {size} bytes of {recorder.PathOf(1310)} read back, none holds a secret", LogLevel.Information));
+        Assert.Equal(4, Frames(recorder).Count); // and the recording goes on
+    }
+
+    /// <summary>
+    /// A secret on the disk however it got there (here: a line planted as a faulty write would leave it), even one of an earlier connection, is
+    /// found by the read-back: said as a Warning that the file is not to be taken, and nothing more is written to it.
+    /// </summary>
+    [Fact]
+    public void A_file_read_back_with_a_secret_of_any_connection_in_it_is_said_not_to_be_taken_and_its_recording_ends()
+    {
+        var log = new HitHeardLog<HitFrameRecorder>(_clock);
+        var recorder = new HitFrameRecorder(_directory, _clock, log);
+        var path = recorder.PathOf(1310);
+        recorder.Heard(TaiXiu, 15005, 1, true, Frame(15005, 1), Secrets);
+        File.AppendAllText(path, $$"""{"frame":"[5]","x":"{{HitUpstream.Token}}"}""" + "\n");
+        var later = new HitFrameSecrets("zz/yy+xx==", HitUpstream.AccountId); // the feed connected again, with a new token
+        recorder.Heard(TaiXiu, 15006, 1, false, Frame(15006, 1), later);
+
+        recorder.Heard(TaiXiu, 15005, 2, true, Frame(15005, 2), later);
+        recorder.Heard(TaiXiu, 15006, 2, false, Frame(15006, 2), later);
+
+        Assert.Equal(1, log.Count($"line 2 of {path} holds a secret; recording ended, do not take the file", LogLevel.Warning));
+        Assert.Equal(0, log.Count("none holds a secret"));
+        Assert.Equal(3, Shared(path).Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
+    }
+
+    /// <summary>A file that does not read back as the recorder's lines cannot be shown clean: said not to be taken, and its recording ends.</summary>
+    [Fact]
+    public void A_file_that_does_not_read_back_is_said_not_to_be_taken_and_its_recording_ends()
+    {
+        var log = new HitHeardLog<HitFrameRecorder>(_clock);
+        var recorder = new HitFrameRecorder(_directory, _clock, log);
+        var path = recorder.PathOf(1310);
+        recorder.Heard(TaiXiu, 15005, 1, true, Frame(15005, 1), Secrets);
+        File.AppendAllText(path, "not a line of the recorder\n");
+
+        recorder.Heard(TaiXiu, 15005, 2, true, Frame(15005, 2), Secrets);
+
+        Assert.Equal(1, log.Count($"{path} could not be read back; recording ended, do not take the file", LogLevel.Warning));
+        Assert.Equal(2, Shared(path).Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
+    }
+
     /// <summary>Review of L2c part 2: <see cref="HitFrameRecorder.Heard"/> never throws into the feed, whatever the frame.</summary>
     [Fact]
     public void A_frame_that_cannot_be_masked_is_not_written_is_said_once_ends_that_games_recording_and_never_throws()
