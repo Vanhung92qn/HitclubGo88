@@ -135,7 +135,7 @@ public sealed class MauBinhOnPostgresTests(PostgresFixture fixture)
             {
                 ChatLine = Platform.GameHost.Games.TaiXiu.TaiXiuChatCommand.Line,
             };
-            Table = new TableActor(new TableIdentity(tableId, new MauBinhGame(), Stake, 4, cards.Host), services, (_, _) => { });
+            Table = new TableActor(new TableIdentity(tableId, new MauBinhGame(global::Games.MauBinh.MauBinhVariants.FlatScoopsGameId), Stake, 4, cards.Host), services, (_, _) => { });
         }
 
         public StagedClock Time { get; } = new(new DateTimeOffset(2026, 10, 27, 9, 0, 0, TimeSpan.Zero));

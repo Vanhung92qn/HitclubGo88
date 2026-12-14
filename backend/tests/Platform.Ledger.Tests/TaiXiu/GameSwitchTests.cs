@@ -66,7 +66,8 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And Kim Cương AnyTwo (2202, V571), closed too.
         // And Sâm Lốc with pair straights (2002, V572), closed too.
         // And Aviator Classic (2506, V573), closed too, with its lease row.
-        Assert.Equal(63L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        // And Mậu Binh ScaledScoops (2004, V580), closed too.
+        Assert.Equal(64L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
         Assert.False((await switches.ReadAsync(404, Ct))!.Open);
         Assert.False((await switches.ReadAsync(2, Ct))!.Open);
         Assert.False((await switches.ReadAsync(4, Ct))!.Open);
@@ -123,6 +124,13 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         Assert.False(classic.Open);
         Assert.Equal("migration V573", classic.ChangedBy);
         Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.lease WHERE game_id = 2506"));
+
+        // Mậu Binh ScaledScoops (V580) comes in closed the same way, a card game of the tables: its row of game.card_game, no lease.
+        var scaledScoops = (await switches.ReadAsync(2004, Ct))!;
+        Assert.False(scaledScoops.Open);
+        Assert.Equal("migration V580", scaledScoops.ChangedBy);
+        Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.card_game WHERE game_id = 2004"));
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.lease WHERE game_id = 2004"));
     }
 
     /// <summary>
@@ -241,7 +249,8 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And Kim Cương AnyTwo's (V571).
         // And Sâm Lốc with pair straights' (V572).
         // And Aviator Classic's (V573).
-        Assert.Equal(63L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        // And Mậu Binh ScaledScoops' (V580).
+        Assert.Equal(64L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
     }
 
     /// <summary>

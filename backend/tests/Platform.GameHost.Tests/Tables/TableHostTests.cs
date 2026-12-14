@@ -101,6 +101,30 @@ public sealed class TableHostTests
         Assert.All(expected, type => Assert.Contains(services, service => service.ServiceType == type));
     }
 
+    /// <summary>
+    /// Every host seats every version of a card game and its bots — Sunwin's Sâm Lốc (2) and Mậu Binh (4), Hitclub's and Go88's
+    /// (2002, 2004) — each id once: a lobby answers only the game a client asks for, and a version no portal opens stays closed.
+    /// </summary>
+    [Fact]
+    public async Task With_the_switch_every_version_of_a_card_game_and_its_bots_is_on_the_host_each_once()
+    {
+        var services = new ServiceCollection().AddLogging().AddMetrics().AddSingleton(TimeProvider.System);
+        services.AddCardTables(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            [TableHostOptions.SlotKey] = "1",
+            ["ConnectionStrings:Platform"] = "Host=unused.invalid;Database=platform;Username=app",
+        }).Build());
+        await using var provider = services.BuildServiceProvider();
+
+        var games = provider.GetServices<ITableGame>().Select(game => game.GameId).ToList();
+        var bots = provider.GetServices<Platform.GameHost.CardBots.ICardBotGame>().Select(game => game.GameId).ToList();
+        Assert.Equal(games.Count, games.Distinct().Count());
+        Assert.Equal(bots.Count, bots.Distinct().Count());
+        int[] versions = [2, 2002, 4, 2004];
+        Assert.All(versions, id => Assert.Contains(id, games));
+        Assert.All(versions, id => Assert.Contains(id, bots));
+    }
+
     [Theory]
     [InlineData("1", 1)]
     [InlineData("9", 9)]

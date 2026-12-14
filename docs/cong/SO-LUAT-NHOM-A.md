@@ -1265,7 +1265,7 @@ Nguồn:
 | **Sập hầm, sập làng** | "Sập Hầm: Bị phạt thêm 1 lần tổng số chi đã thua cho nhà thắng sập hầm." "Sập Làng: Bị phạt thêm 2 lần tổng số chi đã thua cho nhà thắng sập làng." | L2: cố định +3 và +6 mỗi nhà, cộng dồn. Số đo cũ chỉ có ván không có thưởng chi, nơi "tổng số chi đã thua" = 3 | **KHÁC theo chữ** khi có thưởng chi. Chủ chốt theo ảnh [CHỦ 2026-12-13] (A11) |
 | **Báo "Binh lủng" khi hai chi bằng điểm** | Client so điểm `getMark`; bằng điểm thì so các lá từ cao xuống (`soSanhMauThau`, `MauBinhCheckCard.ts:235-249`), ở `MauBinhController.ts:811` | Server so bằng ba hàm của client Sunwin (`FlatScoopsRules.IsFouled`, `FlatScoopsRules.cs:50-57`) | **KHÁC** [ĐO] ở bốn nhóm, chỉ khi hai chi bằng điểm. Số đo dưới bảng; cách chọn ở §13.2. Bản Go88 theo client Go88: `ScaledScoopsRules.IsFouled` (M3) |
 | **Binh lủng** | "Binh lủng: Mỗi chi thua đền x2." | L4: cố định 6 chi cho mỗi nhà so chi | **KHÁC theo chữ** khi nhà kia có thưởng chi. Chủ chốt nhân đôi kể cả thưởng [CHỦ 2026-12-13] (A12) |
-| Phế | Client không ghi. Bắt gói cũ: 2% trên tiền thắng, 7/7 mẫu | L7: 2% | KHỚP |
+| Phế | Client không ghi. Bắt gói cũ: 2% trên tiền thắng, 7/7 mẫu [ĐO] | L7: 2% | KHỚP. Bản 2004 lấy 2% theo số đo này, không theo lời chủ (§13.4) |
 | Mức giữ | — | (số ghế − 1) × 100 cược: một nhà mất tối đa 100 chi cho một nhà khác | Theo A11 (chủ chốt theo ảnh): 432 × ở bàn 4, chứng minh lại ở bước 2. Nếu sập nhân theo "tổng số chi đã thua", đường chi tối đa là TPS chi đầu 10 + TPS chi giữa 20 + Xám chi cuối 6 = 36, cộng sập hầm 36 và sập làng 72 = 144 > 100 ⇒ giữ 432 × cược ở bàn 4. Nếu cố định thì 36 + 3 + 6 = 45, vẫn giữ 300 × |
 
 Đo nhãn [ĐO] (2026-12-13), `tools/maubinh-diff/go88-labels.mjs`:
@@ -1326,7 +1326,7 @@ gửi lead cổng sau khi xong Sâm):
    - M1 ghi vàng (`FlatScoopsGoldenTests`);
    - M2 tách: phần khác giữa các bản ở `IMauBinhRules` (thưởng chi, lủng, giá sập hầm / sập làng / lủng, mức mất tối đa với một
      nhà); bản Sunwin là `FlatScoops/FlatScoopsRules`. Bản ghi vàng không đổi một byte.
-2. Bản Go88. **Luật xong** (2026-12-14, M3): `ScaledScoops/ScaledScoopsRules`. Cắm host (mã chuẩn 2004, migration V580) là bước M4.
+2. Bản Go88. **Xong** (2026-12-14): luật ở M3 (`ScaledScoops/ScaledScoopsRules`), cắm host ở M4 (mã chuẩn 2004, migration V580, §13.4).
    - bộ chấm chi (`ClientRules.Mark`, `RowMark`) và cách nhận Mậu Binh (`ClientRules.LocalNatural`) dùng lại nguyên: máy đối chứng
      không thấy chi nào, tay nào lệch (§13.1);
    - "Binh lủng" khi hai chi bằng điểm: xem cách chọn dưới đây;
@@ -1414,6 +1414,40 @@ sập làng phạt thêm 1 / 2 lần tổng số chi đã thua, kể cả thư�
 | Lủng × so chi | −6 / 6 | −6 / 6 |
 | Lủng × so chi có thưởng (tứ quý chi đầu, cù lũ chi giữa) | −6 / 6 | −26 / 26 |
 | Sảnh Rồng, lủng, so chi | 100 / −56 / −44 | 100 / −56 / −44 |
+
+### 13.4 Cắm host: mã chuẩn 2004 (M4, 2026-12-14)
+
+- **Một chỗ chọn bản**: `MauBinhVariants` (`Games.MauBinh`). 4 → `FlatScoopsRules`, 2004 → `ScaledScoopsRules`; mã khác ném lỗi, không
+  đoán bản. Theo khuôn Sâm 2d (`SamLocVariants`). Ba nơi hỏi ở đây:
+  - `MauBinhGame(gameId)`: mức giữ, ván, quyết toán, phế;
+  - `MauBinhBotGame(gameId)`: mọi bộ xếp của bot và phép kiểm lủng của bot;
+  - trang xem lại ván của admin (`CardReplays`): bản chép ván 2004 đọc theo luật 2004. Đọc theo bản kia thì báo "không đọc được",
+    vì máy chủ bản kia không xếp bài như thế.
+- **Mọi host** đăng ký cả hai bản và bot của chúng, như Sâm 2 / 2002. Bàn giống hệt bàn Sunwin: bàn 4 ghế, 12 mức cược, đếm ngược 7 giây,
+  cùng các lệnh 603–606, 698 của khung bàn. Khác nhau chỉ ở luật.
+- **V580** (EF `20261214002000`): công tắc 2004 **đóng**, rồi dòng `game.card_game` 2004 (giữ mỗi ván, như Sunwin). Có trên mọi database,
+  kể cả Sunwin. Không có cài đặt bot, không có thiên chia bài, không có tài khoản sổ cái mới.
+  - Mở 2004 là việc của chủ, không thuộc M4: `game-switch 2004 open`.
+  - Lượt dò game của deploy hỏi mọi game có công tắc: thêm 1 game.
+- **Phế 2%** cho cả hai bản (`Settlement.DefaultRakeBasisPoints` = 200). Nguồn của bản 2004 là số đo: bắt gói Mậu Binh Go88 của hệ cũ,
+  7/7 ván có 2% trên tiền thắng [ĐO] (§13.1). Chủ chưa nói gì về phế bản Go88 ⇒ **báo chủ cùng lúc xin mở 2004**.
+- **Mức giữ ×1,44** (§13.3): 144 × cược mỗi nhà khác, 432 × ở bàn 4 (Sunwin 100 và 300). Báo chủ cùng lúc xin mở 2004.
+- **Dây.**
+  - Dây Sunwin không bao giờ nói 2004: client Sunwin chỉ biết gid 4, sảnh chỉ trả lời game client hỏi.
+  - Dây đời B (client gửi 4, dây ánh xạ 4 ↔ 2004) là việc của làn "Game bài 2 + nhà cái". M4 không chạm dây đời B.
+  - `nArr` không gửi trong 202 (lead cổng duyệt). Client vẫn tự bật chế độ "xếp bài mới" ở cài đặt (`PopupSetting.ts:262`). Ở chế độ đó
+    nó gửi 608 `{aCs, aiCs}` trong lúc xếp (`MauBinhController.ts:671-694`). Không bản nào nhận 608: socket bỏ khung, đếm
+    `realtime.room.commands` loại `unlisted`, không trả lời, không đóng socket, không báo ai. Ván đi tiếp như bàn Sunwin.
+  - 603 của client Go88 có thể kèm `nIM`, `nRM`, `nSM` (số lần bấm các nút sắp bài, `MauBinhRequest.ts:35-48`). Server bỏ qua các ô đó.
+- **Test** (không cần PostgreSQL):
+  - `MauBinhVariantsTests`;
+  - `MauBinhGameTests` phần 2004: cùng bàn; mức giữ 144 / 288 / 432; cùng một ván, 602 theo giá mỗi bản; hết giờ thì xếp theo luật Go88;
+  - `MauBinhVersionsWireTests`: client Sunwin không bao giờ thấy 2004; 608 ở bàn 4 và bàn 2004, cả hai mã hoá;
+  - `MauBinhBotPlayerTests`: bot mỗi bản xếp theo luật bản đó;
+  - `CardReplayMauBinhTests`;
+  - `TableHostTests`: host có cả 2, 2002, 4, 2004 cho bàn và bot, mỗi mã một lần.
+
+  Phần cần PostgreSQL (lead chạy): `GameSwitchTests` (64 công tắc; 2004 đóng, có dòng `card_game`, không lease), `LiveMigrationTests`.
 
 ## 14. Liêng (gid 5) — KHỚP luật bài; ba vòng cược trọn (chủ chốt)
 

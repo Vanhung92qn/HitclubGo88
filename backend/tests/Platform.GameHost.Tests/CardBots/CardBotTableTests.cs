@@ -603,7 +603,7 @@ public sealed partial class CardBotTableTests
     [Fact]
     public async Task At_a_mau_binh_table_the_bots_say_ready_lay_out_their_rows_and_leave_once_the_round_is_settled()
     {
-        await using var world = await World.StartAsync(new MauBinhGame(), new MauBinhBotGame(), seats: 4);
+        await using var world = await World.StartAsync(new MauBinhGame(global::Games.MauBinh.MauBinhVariants.FlatScoopsGameId), new MauBinhBotGame(global::Games.MauBinh.MauBinhVariants.FlatScoopsGameId), seats: 4);
         var person = await world.JoinAsync(Person);
         var tableId = person.Binding.TableId;
         foreach (var bot in Bots)

@@ -17,6 +17,9 @@ ngay). Tầng họ không ghi cứng gid — gid chỉ có ở bản cắm (`Mau
 Từ 2026-12-14 luật có **hai bản**; phần khác nhau nằm sau `IMauBinhRules`:
 - Sunwin: `FlatScoops/FlatScoopsRules`, luật L1–L4 dưới đây.
 - Go88/Hitclub: `ScaledScoops/ScaledScoopsRules`. Thưởng chi của ảnh luật Go88; sập và lủng tính theo số chi; hàm lủng của client Go88.
+- Mã chuẩn chọn bản ở một chỗ duy nhất, `MauBinhVariants`: 4 → `FlatScoops`, 2004 → `ScaledScoops`; mã lạ ném lỗi. Bàn (giữ, chia,
+  quyết toán, phế), bot và trang xem lại ván của admin đều hỏi ở đó. Mọi host đăng ký cả hai bản; 2004 vào bằng V580, đóng
+  ([`cong/SO-LUAT-NHOM-A.md`](cong/SO-LUAT-NHOM-A.md) §13.4).
   Luật tiền ở `docs/cong/SO-LUAT-NHOM-A.md` §13.3. Chưa cắm host: bước M4.
 
 ## 2. Luật — chủ dự án chốt ngày 2026-10-27

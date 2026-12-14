@@ -38,7 +38,7 @@ public sealed class MauBinhTableTests
     public async Task A_round_goes_from_the_invitation_to_the_result_and_the_table_pays_what_the_rules_say()
     {
         var dealing = new PlannedShuffle();
-        await using var world = await TableWorld.CreateAsync(new MauBinhGame(), Stake, seats: 4, random: dealing);
+        await using var world = await TableWorld.CreateAsync(new MauBinhGame(global::Games.MauBinh.MauBinhVariants.FlatScoopsGameId), Stake, seats: 4, random: dealing);
         var owner = await world.SitAsync(1001);
         var dragon = await world.SitAsync(1002);
         var flushes = await world.SitAsync(1003);
@@ -111,7 +111,7 @@ public sealed class MauBinhTableTests
     public async Task The_clock_lays_out_every_seat_still_arranging_the_round_is_paid_within_the_hold_and_every_idle_seat_is_stood_up()
     {
         var dealing = new PlannedShuffle();
-        await using var world = await TableWorld.CreateAsync(new MauBinhGame(), Stake, seats: 4, random: dealing);
+        await using var world = await TableWorld.CreateAsync(new MauBinhGame(global::Games.MauBinh.MauBinhVariants.FlatScoopsGameId), Stake, seats: 4, random: dealing);
         var owner = await world.SitAsync(1001);
         var guest = await world.SitAsync(1002);
         var coins = world.Store.Total;
@@ -250,7 +250,7 @@ public sealed class MauBinhTableTests
     {
         var chance = new Random(seed);
         var dealing = new PlannedShuffle(otherwise: new Random(chance.Next()));
-        await using var world = await TableWorld.CreateAsync(new MauBinhGame(), Stake, seats: 4, random: dealing);
+        await using var world = await TableWorld.CreateAsync(new MauBinhGame(global::Games.MauBinh.MauBinhVariants.FlatScoopsGameId), Stake, seats: 4, random: dealing);
         var count = 2 + chance.Next(3);
         var sockets = new List<TestSeat>();
         var nextPlayer = 1001L;

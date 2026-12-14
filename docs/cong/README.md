@@ -86,5 +86,6 @@ Server chỉ biết một bộ mã game: **mã chuẩn** (`game_id` trong databa
 | Mã chuẩn | Họ · bản | Máy / luật | Gid client | Cấp |
 |---|---|---|---|---|
 | 2002 | Sâm Lốc · bản Hitclub/Go88 | `PairStraights` (`Games.SamLoc.PairStraights`, `PairStraightsRules`) | Hitclub, Go88: 2 (trùng gid Sunwin của bản `FoursOnly`) | lead cổng, 2026-12-13 (2000 + 2, gid Sunwin của Sâm Lốc) |
+| 2004 | Mậu Binh · bản Hitclub/Go88 | `ScaledScoops` (`Games.MauBinh.ScaledScoops`, `ScaledScoopsRules`; `MauBinhVariants`; host chạy trên mọi cổng, V580 đóng; chưa có dây đời B) | Hitclub, Go88: 4 (trùng gid Sunwin của bản `FlatScoops`) | lead cổng, 2026-12-14 (2000 + 4, gid Sunwin của Mậu Binh) |
 | 2202 | Kim Cương · bản Hitclub/Go88 | `KimCuongAnyTwo` (`Games.Slots`) | Hitclub, Go88: 202 (trùng gid Sunwin của bản Sunwin) | lead, 2026-12-13; chủ duyệt việc cấp mã cùng plan đợt 1 (13/12) |
 | 2506 | Aviator · bản Classic (đời B: máy bay trơn, không lông vũ) | `Classic` (`Games.Aviator.Classic`, `ClassicRules`; `AviatorVersions`; host chạy trên mọi cổng, V573 đóng; chưa có dây đời B) | Hitclub, Go88: 221 (`T063/GameDefine.ts:40`; không trùng gid Sunwin nào) | lead chốt 2026-12-13 (2000 + 506, gid Sunwin của bản Sun Phụng) |

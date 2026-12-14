@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Games.MauBinh;
 using Games.MauBinh.FlatScoops;
+using Games.MauBinh.ScaledScoops;
 using Platform.GameHost.CardBots;
 using Platform.GameHost.Games.MauBinh;
 using Platform.Protocol.MauBinh;
@@ -132,6 +133,46 @@ public sealed class MauBinhBotPlayerTests
         var resumed = Bot();
         resumed.Read(Wire(MauBinhFrames.ResumeSnapshot(Snapshot(TablePhase.Playing, owner: Other), new MauBinhResume(Me, Plain, null, 40_000, [new MauBinhSeatState(Other, true, true), new MauBinhSeatState(Me, true, false)]))));
         Assert.True(resumed.NearTheEnd);
+    }
+
+    /// <summary>
+    /// Each version's bots lay out under its own rules (<see cref="MauBinhVariants"/>), at every skill. Two straight flushes, ace to
+    /// five and ace-high: Sunwin's baseline bot lays them out as Sunwin's server does (<c>AutoArrange</c>), the ace-to-five behind
+    /// — a hand the Go88 client calls fouled —; Go88's bots lay the ace-high behind.
+    /// </summary>
+    [Fact]
+    public void Each_versions_bots_lay_out_rows_sound_under_its_own_rules()
+    {
+        var hand = Codes("As 2s 3s 4s 5s Ah Kh Qh Jh Th 9d 7c 6d");
+        foreach (var skill in new[] { CardBotSkill.Novice, CardBotSkill.Baseline, CardBotSkill.Expert })
+        {
+            var sunwin = LaidOut(new MauBinhBotGame(MauBinhVariants.FlatScoopsGameId), skill, hand);
+            var go88 = LaidOut(new MauBinhBotGame(MauBinhVariants.ScaledScoopsGameId), skill, hand);
+            Assert.Equal(hand.Order(), go88.Codes.Order());
+            Assert.False(FlatScoopsRules.Rules.IsFouled(sunwin), $"{skill} at Sunwin's: {sunwin}");
+            Assert.False(ScaledScoopsRules.Rules.IsFouled(go88), $"{skill} at Go88's: {go88}");
+            if (skill != CardBotSkill.Novice)
+            {
+                Assert.Equal(Codes("Ah Kh Qh Jh Th").Order(), go88.Back.Select(card => card.Code).Order());
+            }
+
+            if (skill == CardBotSkill.Baseline)
+            {
+                Assert.True(ScaledScoopsRules.Rules.IsFouled(sunwin), $"Sunwin's baseline {sunwin} is sound to Go88: the test lost its point.");
+            }
+        }
+
+        Assert.Equal(MauBinhVariants.ScaledScoopsGameId, new MauBinhBotGame(MauBinhVariants.ScaledScoopsGameId).GameId);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new MauBinhBotGame(1004));
+    }
+
+    private static Arrangement LaidOut(MauBinhBotGame game, CardBotSkill skill, int[] hand)
+    {
+        var bot = game.NewPlayer(Me, skill, buyIn: 1_000_000);
+        bot.Read(Wire(Deal(hand)));
+        var rows = Assert.IsType<CardBotIntent>(bot.Want(Now));
+        Assert.Equal(MauBinhWire.Arranged, rows.Command);
+        return Arrangement.Of(CodesOf(rows.Body).Select(code => new Card(code)));
     }
 
     private static MauBinhBotPlayer Bot() => new(Me, FlatScoopsRules.Rules, new BaselineArranger(FlatScoopsRules.Rules), new CryptoRandomSource());

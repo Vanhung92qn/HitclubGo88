@@ -16,9 +16,9 @@ namespace Platform.GameHost.Tests.MauBinh;
 /// Mậu Binh behind seam 2 (docs/THIET-KE-MAU-BINH.md §5), through the two interfaces alone: what the game states of its
 /// tables, and a round as a value — what it tells for each command, its one clock, a seat's snapshot, and its end.
 /// </summary>
-public sealed class MauBinhGameTests
+public sealed partial class MauBinhGameTests
 {
-    private static readonly MauBinhGame Game = new();
+    private static readonly MauBinhGame Game = new(global::Games.MauBinh.MauBinhVariants.FlatScoopsGameId);
 
     // Seat 0 a dragon, seat 1 thirteen ordinary cards; the dealt order is the wire order of the hand.
     private const string Dragon = "As 2c 3d 4h 5s | 6s 7c 8d 9h Ts | Jc Qd Kh";

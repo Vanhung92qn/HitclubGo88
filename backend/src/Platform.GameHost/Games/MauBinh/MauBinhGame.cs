@@ -4,22 +4,27 @@ using System.Text.Json.Nodes;
 using Platform.GameHost.Tables;
 using Platform.Protocol.MauBinh;
 using Platform.Protocol.Tables;
-using FlatScoopsRules = Games.MauBinh.FlatScoops.FlatScoopsRules;
 using MauBinhRules = Games.MauBinh;
+using MauBinhVariant = Games.MauBinh.MauBinhVariant;
+using MauBinhVariants = Games.MauBinh.MauBinhVariants;
 
 namespace Platform.GameHost.Games.MauBinh;
 
 /// <summary>
 /// Mậu Binh as the card tables host it (docs/THIET-KE-MAU-BINH.md §5; contract: docs/HOP-DONG-MAU-BINH.md): what the game
 /// states of its tables, and the deal. Everything of a round in progress is <see cref="MauBinhRound"/>; every rule is
-/// <c>Games.MauBinh</c>'s, Sunwin's version (<see cref="FlatScoopsRules"/>). One instance serves every table: it holds nothing.
+/// <c>Games.MauBinh</c>'s. One instance serves every table of its version: it holds nothing but the version.
 /// </summary>
 /// <remarks>
 /// The table frame starts its rounds the BaseBettingGame way (<see cref="StartPolicy.ReadyThenCountdown"/>, the p6-framework
 /// package): it invites (204), takes "ready" (5) from every seat, counts down with this game's 607 and deals the ready
 /// seats, or at once on the owner's 698 — a command of the frame, not of this game.
+/// <para>A version per canonical game id (<see cref="MauBinhVariants"/>): Sunwin's under 4, Hitclub's and Go88's under 2004. Its
+/// hold, its rounds, their settlement and its rake are all of the one version the id names; the table itself — sizes, stakes,
+/// clocks, the commands it takes — is the same for both.</para>
 /// </remarks>
-internal sealed class MauBinhGame : ITableGame, ISteerableDeal
+/// <param name="gameId">The version's canonical game id; one no version has throws.</param>
+internal sealed class MauBinhGame(int gameId) : ITableGame, ISteerableDeal
 {
     /// <summary>The named hand of a set hand (docs/THIET-KE-CAN-THIEP-GAME-BAI.md §5): a Mậu Binh the seat can declare.</summary>
     public const string NaturalHand = "natural";
@@ -33,7 +38,9 @@ internal sealed class MauBinhGame : ITableGame, ISteerableDeal
     /// <summary>The twelve stakes of the client's "Tạo bàn" (CreateTablePopup.ts:88): the owner's L8.</summary>
     private static readonly long[] Stakes = [100, 500, 1_000, 2_000, 5_000, 10_000, 20_000, 50_000, 100_000, 200_000, 500_000, 1_000_000];
 
-    public int GameId => MauBinhWire.GameId;
+    private readonly MauBinhVariant _variant = MauBinhVariants.Of(gameId);
+
+    public int GameId => _variant.GameId;
 
     public TableRules Rules { get; } = new(
         [.. TableSizes],
@@ -41,7 +48,7 @@ internal sealed class MauBinhGame : ITableGame, ISteerableDeal
         MauBinhRules.Settlement.MinimumPlayers,
         new StartPolicy.ReadyThenCountdown(MauBinhWire.Countdown, MauBinhClock.Countdown),
         RulesVersion,
-        MauBinhRules.Settlement.DefaultRakeBasisPoints,
+        MauBinhVariants.Of(gameId).RakeBasisPoints,
         MauBinhClock.ResultDisplay,
         TableListing.EveryStake);
 
@@ -49,11 +56,12 @@ internal sealed class MauBinhGame : ITableGame, ISteerableDeal
     public IReadOnlySet<long> RoomCommands { get; } = FrozenSet.Create(MauBinhWire.Arranged, MauBinhWire.Rearrange, MauBinhWire.Declare, MauBinhWire.Update);
 
     /// <summary>
-    /// (Seats dealt − 1) × 100 stakes under Sunwin's rules: the most a seat can lose to one other is a dragon of one suit (100),
-    /// more than rows ever take (26) and more than a foul (6) — <c>Settlement.MaximumLoss</c>, reached exactly in its tests.
-    /// Throws for any other number of seats, or a stake no amount on the wire could carry.
+    /// (Seats dealt − 1) × the most a seat can lose to one other under the version's rules (<c>Settlement.MaximumLoss</c>,
+    /// reached exactly in its tests): 100 stakes at Sunwin's — a dragon of one suit, more than rows ever take (26) and more
+    /// than a foul (6) —, 144 at Hitclub's and Go88's — the richest rows (36) with "Sập Hầm" as much again and "Sập Làng" twice,
+    /// more than any natural. Throws for any other number of seats, or a stake no amount on the wire could carry.
     /// </summary>
-    public long HoldFor(long stake, int dealt) => MauBinhRules.Settlement.MaximumLoss(FlatScoopsRules.Rules, stake, dealt);
+    public long HoldFor(long stake, int dealt) => MauBinhRules.Settlement.MaximumLoss(_variant.Rules, stake, dealt);
 
     /// <summary>Nothing to tell a round before its deal: every round is played the same way.</summary>
     public string ParametersOf(DealRequest request)
@@ -83,7 +91,7 @@ internal sealed class MauBinhGame : ITableGame, ISteerableDeal
     }
 
     public ITableRound Round(DealRequest request, object drawn) =>
-        MauBinhRound.Dealt(request, (MauBinhRules.Deal)drawn, FlatScoopsRules.Rules, Rules.RakeBasisPoints);
+        MauBinhRound.Dealt(request, (MauBinhRules.Deal)drawn, _variant.Rules, Rules.RakeBasisPoints);
 
     public long Strength(object drawn, int seat) => MauBinhStrength.Of(CardsOf(drawn, seat));
 

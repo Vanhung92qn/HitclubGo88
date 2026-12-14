@@ -117,6 +117,7 @@ game có công tắc mà thiếu dòng.
 | Sâm Lốc | 2 | [SAM-LOC](HOP-DONG-SAM-LOC.md) | [SAM-LOC](THIET-KE-SAM-LOC.md) | |
 | Sâm Lốc PairStraights — bản Hitclub/Go88, **chỉ cho cổng đời B**: client gửi 2, dây đời B ánh xạ sang 2002. Có trên mọi database, đóng; dây Sunwin không phát. | 2002 | [SAM-LOC](HOP-DONG-SAM-LOC.md) (dây Sunwin; dây đời B: Phương ngữ) | [SO-LUAT-NHOM-A §12.6–12.7](cong/SO-LUAT-NHOM-A.md) | |
 | Mậu Binh | 4 | [MAU-BINH](HOP-DONG-MAU-BINH.md) | [MAU-BINH](THIET-KE-MAU-BINH.md) | |
+| Mậu Binh ScaledScoops — bản Hitclub/Go88, **chỉ cho cổng đời B**: client gửi 4; dây đời B chưa làm. Có trên mọi database, đóng; dây Sunwin không phát. | 2004 | [MAU-BINH](HOP-DONG-MAU-BINH.md) (dây Sunwin) | [MAU-BINH](THIET-KE-MAU-BINH.md) §1 · [SO-LUAT-NHOM-A §13](cong/SO-LUAT-NHOM-A.md) | |
 | Liêng | 5 | [LIENG](HOP-DONG-LIENG.md) | [LIENG](THIET-KE-LIENG.md) | |
 | Phỏm | 8 | [PHOM](HOP-DONG-PHOM.md) (kèm luật) | | |
 | Poker Texas Hold'em | 6 | [POKER](HOP-DONG-POKER.md) | [POKER](THIET-KE-POKER.md) | |

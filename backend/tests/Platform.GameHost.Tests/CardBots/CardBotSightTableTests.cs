@@ -108,7 +108,7 @@ public sealed partial class CardBotTableTests
     public async Task A_bot_of_Mau_Binh_beside_a_person_lays_out_on_the_truth_never_blind_and_the_last_bot_answers_the_persons_rows()
     {
         var game = new SeeingMauBinhBots();
-        await using var world = await World.StartAsync(new MauBinhGame(), game, seats: 4);
+        await using var world = await World.StartAsync(new MauBinhGame(global::Games.MauBinh.MauBinhVariants.FlatScoopsGameId), game, seats: 4);
         var person = await world.JoinAsync(Person);
         foreach (var bot in Bots)
         {

@@ -19,6 +19,7 @@ using Platform.Infrastructure.Ledger;
 using Platform.Infrastructure.Outbox;
 using Platform.Infrastructure.Persistence;
 using Platform.Infrastructure.Tables;
+using MauBinhVariants = Games.MauBinh.MauBinhVariants;
 
 namespace Platform.GameHost.Games;
 
@@ -107,7 +108,12 @@ internal static class CardTableHosting
             services.AddSingleton<ITableGame>(new SamLocGame(variant.GameId));
         }
 
-        services.AddSingleton<ITableGame, MauBinhGame>();
+        foreach (var variant in MauBinhVariants.All)
+        {
+            // Sunwin's 4, Hitclub's and Go88's 2004 on every host, as Sâm Lốc's versions above (its switch, V080 / V580).
+            services.AddSingleton<ITableGame>(new MauBinhGame(variant.GameId));
+        }
+
         services.AddSingleton<ITableGame, LiengGame>();
         services.AddSingleton<ITableGame, PhomGame>();
         services.AddSingleton<ITableGame, PokerGame>();
@@ -206,7 +212,11 @@ internal static class CardTableHosting
             services.AddSingleton<ICardBotGame>(new SamLocBotGame(variant.GameId));
         }
 
-        services.AddSingleton<ICardBotGame, MauBinhBotGame>();
+        foreach (var variant in MauBinhVariants.All)
+        {
+            services.AddSingleton<ICardBotGame>(new MauBinhBotGame(variant.GameId));
+        }
+
         services.AddSingleton<ICardBotGame, LiengBotGame>();
         services.AddSingleton<ICardBotGame, PhomBotGame>();
         services.AddSingleton<ICardBotGame, PokerBotGame>();

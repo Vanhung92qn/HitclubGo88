@@ -3,6 +3,58 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Mậu Binh Go88 bước M4: bản 2004 lên mọi host, đóng (nhánh `portal/rules-a`)
+
+- **Việc:** bước M4 của plan Mậu Binh Go88, theo khuôn Sâm 2d (lead cổng duyệt kèm năm điểm a–e). Bản Go88/Hitclub `ScaledScoops`
+  chạy trên mọi host dưới mã chuẩn 2004. Công tắc đóng. Sunwin (4) không đổi: bản ghi vàng M1 và các bài Mậu Binh cũ xanh nguyên.
+- **Tệp chính:**
+  - `backend/src/Games.MauBinh/MauBinhVariants.cs` (mới): chỗ duy nhất mã chuẩn chọn luật. 4 → `FlatScoopsRules`, 2004 →
+    `ScaledScoopsRules`, cả hai phế 200; mã lạ ném lỗi.
+  - `MauBinhGame(gameId)`: mức giữ, ván (quyết toán) và phế theo bản của mã. `MauBinhBotGame(gameId)`: mọi bộ xếp và phép kiểm lủng của
+    bot theo bản đó. `CardTableHosting`: một vòng lặp qua `MauBinhVariants.All` cho bàn, một cho bot. `CardReplays` (admin): đọc bản chép
+    ván theo bản của mã.
+  - `Sql/V580_maubinh_scaled_scoops.sql` + EF `20261214002000_MauBinhScaledScoops`: công tắc 2004 ĐÓNG trước, rồi `game.card_game` 2004.
+    Không cài đặt bot, không thiên chia bài, không tài khoản sổ cái. Mốc lớn hơn mọi mốc trên main lúc gửi (main mới nhất
+    `20261212222000`; V573 đứng trước ở `20261214001000`).
+  - Docs: SO-LUAT §13.4 (mới), §13.1 (nguồn phế), §13.2; THIET-KE-MAU-BINH §1; `docs/README.md` và `docs/cong/README.md` §5 (dòng 2004);
+    THUAT-NGU (`MauBinhVariants`).
+- **Nghiệp vụ:**
+  - Bàn 2004 giống hệt bàn 4: 4 ghế, 12 mức cược, đếm ngược 7 s, cùng các lệnh. Khác ở luật: thưởng chi, sập, lủng, phép thử lủng.
+  - Mức giữ 144 / 288 / 432 × cược cho 2 / 3 / 4 ghế (Sunwin 100 / 200 / 300).
+  - Phế 2%: nguồn là bắt gói Go88 hệ cũ, 7/7 ván [ĐO], không phải lời chủ ⇒ báo chủ cùng lúc xin mở 2004, kèm mức giữ ×1,44.
+  - 608 "xếp bài mới" của client Go88 (`aCs`, `aiCs`): không bản nào nhận; socket bỏ, đếm `unlisted`, không trả lời, không đóng, không
+    báo ai. Không gửi `nArr` (điểm a). 603 kèm `nIM` / `nRM` / `nSM`: bỏ qua các ô đó.
+  - Lượt dò game của deploy thêm 1 game (2004 có công tắc).
+- **Test** (máy làn, không PostgreSQL):
+  - mới: `MauBinhVariantsTests` (8), `MauBinhGameTests` phần 2004 (4), `MauBinhVersionsWireTests` (6: Sunwin không thấy 2004 × 2 mã
+    hoá; 608 ở bàn 4 và 2004 × 2 mã hoá), `MauBinhBotPlayerTests` (+1), `CardReplayMauBinhTests` (1), `TableHostTests` (+1: host có
+    2, 2002, 4, 2004 cho bàn và bot, mỗi mã một lần);
+  - sửa theo hàm dựng mới: các test gọi `new MauBinhGame()` / `new MauBinhBotGame()`;
+  - PostgreSQL (lead chạy): `GameSwitchTests` 63 → 64, 2004 đóng, có dòng `card_game`, không lease; `LiveMigrationTests` thêm
+    `MauBinhScaledScoops` vào sáu danh sách.
+- **Đột biến** (khôi phục bằng ghi tệp mới, rồi build lại `--no-incremental` và chạy lại xanh). Cả tám đều đỏ:
+
+  | Đột biến | Đỏ |
+  |---|---|
+  | M4VAR: `Of(2004)` trả luật Sunwin | `MauBinhVariantsTests`; 4 bài GameHost (giữ, 602, hết giờ, bot); `CardReplayMauBinhTests` |
+  | M4HOLD: mức giữ của 2004 tính theo luật Sunwin | `A_go88_seat_is_held_for_144_stakes…` |
+  | M4ROUND: ván 2004 chia và quyết toán theo luật Sunwin (602 ra thưởng Sunwin) | 602 theo giá mỗi bản; hết giờ xếp theo luật Go88 |
+  | M4HOST: `CardTableHosting` bỏ bàn 2004 | `TableHostTests` (host có đủ các bản) |
+  | M4HOSTBOT: `CardTableHosting` bỏ bot 2004 | như trên |
+  | M4BOT: bot 2004 xếp theo luật Sunwin | `Each_versions_bots_lay_out_rows_sound…` |
+  | M4REPLAY: trang xem lại đọc mọi ván theo luật Sunwin | `CardReplayMauBinhTests` |
+  | M4SEE608: bàn nhận 608 | cả 4 ca 608 (bàn 4 và 2004, hai mã hoá) |
+
+  Phần cần PostgreSQL (lead chạy): V580 mở công tắc ⇒ `GameSwitchTests` phải đỏ.
+- **Cạm bẫy:**
+  - `using Games.MauBinh;` trong `CardTableHosting` làm `IRandomSource` / `CryptoRandomSource` mơ hồ (họ Mậu Binh có lớp cùng tên).
+    Dùng bí danh `MauBinhVariants`.
+  - Ở `RoomHost`, đẩy đồng hồ qua đếm ngược rồi `SettleAsync` có lúc chưa thấy 600 (1/4 lần đầu): bộ hẹn giờ của bàn chạy sau khi
+    `QuietAsync` đã thấy bàn rảnh. Bài đọc tới khung 600 theo thời gian thật.
+  - Bài Sâm `Rounds_the_levers_give_away_reach_the_bots_and_the_person_wins_them` (`CardBotSightTableTests.cs:207`) đỏ 1 lần, xanh 3 lần
+    chạy lại. Thông điệp đỏ: "The person's nets: 196, -100, -100, 1960, 1960, 196." (thắng 4/6, bài đòi ≥ 5). M4 không chạm Sâm: bài xác
+    suất chập chờn có sẵn, máy làn đang nặng (bốn làn build cùng lúc).
+
 ## 2026-12-14 — Bài socket Tài Xỉu đời B: lượt đóng bị kể lại khi máy nặng (nhánh `portal/mini-genb`)
 
 - **Việc** (lead cổng giao, chọn cách C'): `A_generation_b_tai_xiu_pop_is_told_in_its_1003…` (C4b) đỏ một lần lúc máy tải ~13:
