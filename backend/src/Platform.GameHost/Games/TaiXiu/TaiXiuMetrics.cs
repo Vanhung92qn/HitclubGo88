@@ -33,6 +33,17 @@ internal sealed class TaiXiuMetrics : IDisposable
     {
     }
 
+    /// <summary>
+    /// The numbers of another version of the family on the same host (Tài Xỉu MD5, 2100): a meter of its own, tagged with its game — the
+    /// factory hands the untagged one to every caller of <see cref="TaiXiuMetrics(IMeterFactory)"/>, and two versions' bets on one set of
+    /// instruments could not be told apart.
+    /// </summary>
+    internal TaiXiuMetrics(IMeterFactory meters, short gameId)
+        : this((meters ?? throw new ArgumentNullException(nameof(meters))).Create(
+            new MeterOptions(MeterName) { Tags = [new KeyValuePair<string, object?>("game", gameId)] }))
+    {
+    }
+
     private TaiXiuMetrics(Meter meter)
     {
         Meter = meter;

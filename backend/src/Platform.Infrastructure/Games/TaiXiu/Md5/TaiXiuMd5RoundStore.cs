@@ -33,6 +33,23 @@ public sealed record Md5Reveal(long Sid, Dice Drawn, string Key, Dice Shown)
 }
 
 /// <summary>
+/// A session of Tài Xỉu MD5 as its detail shows it (2009, docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md §3.7), once it has ENDED: settled — the
+/// dice shown and the <c>rs</c> they make — or refunded whole — neither. Never the key: the <c>rs</c> holds it, of a settled round alone.
+/// </summary>
+/// <param name="Md5">The md5 the round showed before its bets.</param>
+/// <param name="Shown">The dice the round paid on; null for one refunded whole.</param>
+/// <param name="ResultString">The <c>rs</c> of the dice shown (<see cref="Md5Reveal.ResultString"/>); null for a round refunded whole.</param>
+/// <param name="Bets">Every bet of the round, in the order they were placed.</param>
+public sealed record Md5Session(long Sid, DateTimeOffset OpensAt, string Md5, Dice? Shown, string? ResultString, IReadOnlyList<Md5SessionBet> Bets)
+{
+    /// <summary>Whether the round paid on its dice; false for one refunded whole.</summary>
+    public bool Settled => Shown is not null;
+}
+
+/// <summary>One bet of an ended session: its player — the detail groups their bets —, the name shown, the side, the stake and when it went in.</summary>
+public sealed record Md5SessionBet(long PlayerId, string DisplayName, Side Side, long Amount, DateTimeOffset PlacedAt);
+
+/// <summary>
 /// What the narrator of a committed round reads of its commitment (docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md §5): the md5 at any time — it is
 /// shown before the bets —, and what the round reveals once it has closed, never before (§6).
 /// </summary>
@@ -43,6 +60,12 @@ public interface ITaiXiuMd5Commitments
 
     /// <inheritdoc cref="TaiXiuMd5RoundStore.ReadRevealAsync"/>
     Task<Md5Reveal?> ReadRevealAsync(long roundId, CancellationToken cancellationToken);
+
+    /// <inheritdoc cref="TaiXiuMd5RoundStore.ReadLimitsAsync"/>
+    Task<Md5Limits?> ReadLimitsAsync(long roundId, CancellationToken cancellationToken);
+
+    /// <inheritdoc cref="TaiXiuMd5RoundStore.ReadSessionAsync"/>
+    Task<Md5Session?> ReadSessionAsync(long sid, int limit, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -205,6 +228,93 @@ public sealed class TaiXiuMd5RoundStore(
                 reader.GetString(4),
                 new Dice(reader.GetInt16(5), reader.GetInt16(6), reader.GetInt16(7)))
             : null;
+    }
+
+    /// <summary>
+    /// The caps round <paramref name="roundId"/> was opened with, as its commitment holds them — what its bets are judged against, whatever
+    /// the host's settings say now: the numbers a refusal for a cap names. Null when the round is not one of this game's.
+    /// </summary>
+    public async Task<Md5Limits?> ReadLimitsAsync(long roundId, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            "SELECT c.bet_cap, c.round_cap FROM game.taixiu_md5_round AS c WHERE c.round_id = $1 AND c.game_id = $2",
+            TaiXiuRoundStore.QuickStatement);
+        command.Parameters.Add(Bigint(roundId));
+        command.Parameters.Add(Smallint(gameId));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
+            ? new Md5Limits(reader.GetInt64(0), reader.GetInt64(1))
+            : null;
+    }
+
+    /// <summary>
+    /// Session <paramref name="sid"/> as its detail shows it (2009), once it has ENDED — settled or refunded whole —, with up to
+    /// <paramref name="limit"/> of its newest bets in the order they were placed; null for a session still running, closed and not yet
+    /// paid, or not this game's. The status is asked in the statement that reads the key: a round still taking bets never gives it away,
+    /// however the caller times its question (§6). Unlike the family's detail (<see cref="TaiXiuRoundStore.ReadSessionDetailAsync"/>) a
+    /// refunded session is told as itself: the MD5 popup shows "Phiên lỗi - Hoàn tiền" for one (TKP5:128).
+    /// </summary>
+    public async Task<Md5Session?> ReadSessionAsync(long sid, int limit, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        long roundId;
+        DateTimeOffset opensAt;
+        string md5;
+        Dice? shown = null;
+        string? resultString = null;
+        await using (var command = dataSource.CreateCommand(
+            $"""
+            SELECT r.id, r.status, r.opens_at, r.die1, r.die2, r.die3, c.md5, c.key
+              FROM game.round AS r
+              JOIN game.taixiu_md5_round AS c ON c.round_id = r.id
+             WHERE r.game_id = $1 AND r.sid = $2
+               AND r.status IN ({(short)RoundStatus.Settled}, {(short)RoundStatus.Voided})
+            """))
+        {
+            command.Parameters.Add(Smallint(gameId));
+            command.Parameters.Add(Bigint(sid));
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                return null;
+            }
+
+            roundId = reader.GetInt64(0);
+            opensAt = reader.GetFieldValue<DateTimeOffset>(2);
+            md5 = reader.GetString(6);
+            if ((RoundStatus)reader.GetInt16(1) == RoundStatus.Settled)
+            {
+                shown = reader.IsDBNull(3)
+                    ? throw new InvalidOperationException($"Round {roundId} is settled without dice.")
+                    : new Dice(reader.GetInt16(3), reader.GetInt16(4), reader.GetInt16(5));
+                resultString = Md5Commitment.ResultString(sid, shown.Value, reader.GetString(7));
+            }
+        }
+
+        // The newest bets, shown in the order they were placed. Names are joined now, never copied.
+        await using var bets = dataSource.CreateCommand(
+            """
+            SELECT b.player_id, p.display_name, b.side, b.amount, b.placed_at
+              FROM game.bet AS b
+              JOIN identity.player AS p ON p.id = b.player_id
+             WHERE b.round_id = $1
+             ORDER BY b.id DESC
+             LIMIT $2
+            """);
+        bets.Parameters.Add(Bigint(roundId));
+        bets.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = limit });
+        var read = new List<Md5SessionBet>();
+        await using (var reader = await bets.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+        {
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                read.Add(new Md5SessionBet(
+                    reader.GetInt64(0), reader.GetString(1), (Side)reader.GetInt16(2), reader.GetInt64(3), reader.GetFieldValue<DateTimeOffset>(4)));
+            }
+        }
+
+        read.Reverse();
+        return new Md5Session(sid, opensAt, md5, shown, resultString, read);
     }
 
     // ---------------------------------------------------------------------------------------------------------------------

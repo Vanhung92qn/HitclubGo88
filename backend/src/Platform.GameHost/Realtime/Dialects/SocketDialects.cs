@@ -11,6 +11,7 @@ using Platform.GameHost.Games.Slots.MiniPoker;
 using Platform.GameHost.Games.Slots.ThanTai;
 using Platform.GameHost.Games.Slots.ThuyCung;
 using Platform.GameHost.Games.TaiXiu;
+using Platform.GameHost.Games.TaiXiu.Md5;
 using Platform.GameHost.Games.TrenDuoi;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.TaiXiu;
@@ -37,7 +38,7 @@ internal static class SocketDialects
         WireDialects.From(configuration) switch
         {
             WireDialect.Sunwin => AddSunwin(services),
-            WireDialect.SimmsJson => AddSimmsJson(services),
+            WireDialect.SimmsJson => AddSimmsJson(services, configuration),
             var wire => throw new InvalidOperationException($"No socket dialect speaks the wire {wire}."),
         };
 
@@ -83,14 +84,16 @@ internal static class SocketDialects
     /// <summary>
     /// The generation-B clients' (Hitclub, Go88): the card and minigame sockets with their LogIn, ping, LogOut and kick; of the zone
     /// requests the lobby's balance request (cmd 310, step 2.2), the mini slots under their wires (Pha 3 batch 1, step 1), Tài Xỉu on
-    /// its wire (step 4) and Trên Dưới as Sunwin's (step 5) — any other is dropped, as one no game serves —; no house room, no card table:
-    /// their frames on this wire are later steps'. The lobby's 10000 tells Trên Dưới's and Tài Xỉu's jackpots beside the slots' (step 6).
+    /// its wire (step 4), Trên Dưới as Sunwin's (step 5) and Tài Xỉu MD5 (2100, these clients' alone: <see cref="TaiXiuMd5Hosting"/>) —
+    /// any other is dropped, as one no game serves —; no house room, no card table: their frames on this wire are later steps'. The
+    /// lobby's 10000 tells Trên Dưới's and Tài Xỉu's jackpots beside the slots' (step 6).
     /// The Live socket's two games (docs/cong/go88/HOP-DONG-LIVE.md): Tài Xỉu Live's gen-B version with its narrator, chat room and commands
     /// (Live L4b), and Xóc Đĩa Live's (L4c), one narrator and one set of commands each (LiveGenerationBHosting), served HERE and not through
     /// LiveGameCatalog, whose Dual gateway is Sunwin's alone. The admin's game bans still gate every new command.
     /// </summary>
-    private static IServiceCollection AddSimmsJson(IServiceCollection services) =>
+    private static IServiceCollection AddSimmsJson(IServiceCollection services, IConfiguration configuration) =>
         services
+            .AddTaiXiuMd5(configuration)
             .AddSingleton<ISocketDialect>(SimmsJsonSocketDialect.Instance)
             .AddSingleton(SimmsJsonSlots)
             .AddSingleton<ILobbyJackpotRows>(provider => new SimmsJsonLobbyJackpotRows(
@@ -108,7 +111,8 @@ internal static class SocketDialects
                 provider.GetRequiredService<TaiXiuClassicCommands>(),
                 provider.GetRequiredService<TrenDuoiCommands>(),
                 provider.GetRequiredService<LiveGenerationBCommands<TaiXiuLiveBigSmallGame>>(),
-                provider.GetRequiredService<LiveGenerationBCommands<XocDiaLiveSevenGatesGame>>()))
+                provider.GetRequiredService<LiveGenerationBCommands<XocDiaLiveSevenGatesGame>>(),
+                provider.GetRequiredService<TaiXiuMd5Commands>()))
             .AddSingleton(HouseSocketPaths.None)
             .AddSingleton(provider => new SocketServices(
                 SimmsJsonSocketDialect.Instance,

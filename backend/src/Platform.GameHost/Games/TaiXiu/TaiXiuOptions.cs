@@ -60,7 +60,8 @@ internal sealed class TaiXiuOptions
         return new TaiXiuOptions(TaiXiuClassicGame.GameId, new RoundParameters(TimeSpan.FromSeconds(betting), TimeSpan.FromSeconds(paying), (int)rake, minimum));
     }
 
-    private static long WholeNumber(IConfiguration configuration, string key, long fallback, long min, long max)
+    /// <summary>The whole number under <paramref name="key"/>, <paramref name="fallback"/> when absent; anything else outside [min, max] stops the host.</summary>
+    internal static long WholeNumber(IConfiguration configuration, string key, long fallback, long min, long max)
     {
         var text = configuration[key];
         if (text is null)

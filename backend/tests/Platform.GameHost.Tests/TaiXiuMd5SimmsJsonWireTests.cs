@@ -1,10 +1,13 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Games.TaiXiu;
+using Games.TaiXiu.Md5;
 using Platform.Core.Time;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Games.TaiXiu.Classic;
 using Platform.GameHost.Games.TaiXiu.Md5;
+using Platform.Infrastructure.Games.TaiXiu.Md5;
 using Platform.Protocol;
 using Platform.Protocol.TaiXiu;
 using Platform.Protocol.TaiXiu.Classic;
@@ -178,11 +181,79 @@ public sealed class TaiXiuMd5SimmsJsonWireTests
         Assert.Throws<NotSupportedException>(() => Md5Wire.Result(1, 2, 3, null, null));
         Assert.Throws<NotSupportedException>(() => Md5Wire.SettlementForBettor(1, 0, 1, 0));
         Assert.Throws<NotSupportedException>(() => Md5Wire.SettlementForWatcher(0));
-        Assert.Throws<NotSupportedException>(() => Md5Wire.SessionNotEnded(1));
+        Assert.Throws<NotSupportedException>(() => Md5Wire.SessionDetail(1, 1, 2, 3, 0, []));
         Assert.Throws<NotSupportedException>(() => Md5Wire.LobbyNewRound());
         // The 2009 request writes sid and aid as strings (TXR:61-67).
         Assert.True(Md5Wire.TryReadNumber(JsonValue.Create("1200"), out var sid));
         Assert.Equal(1200, sid);
+    }
+
+    /// <summary>
+    /// 2009 (TXM:846-861 ⇒ TKP5:127-243; contract §3.7; step M3b): a settled session with its dice, <c>rs</c>, md5 and when it opened, each
+    /// player's bets under one entry where their first bet is; one refunded whole with its md5 and bets, <c>ended</c> false, neither dice
+    /// nor <c>rs</c>; one that has not ended, <c>{sid, ended:false, bs:[]}</c> alone.
+    /// </summary>
+    [Fact]
+    public void A_session_detail_groups_each_players_bets_shows_the_dice_and_rs_of_a_settled_session_alone_and_nothing_of_one_not_ended()
+    {
+        var opened = DateTimeOffset.FromUnixTimeMilliseconds(1_765_700_000_000);
+        Md5SessionBet[] bets =
+        [
+            new(7, "player07", Side.Tai, 10_000, opened.AddSeconds(3)),
+            new(8, "player08", Side.Xiu, 5_000, opened.AddSeconds(4)),
+            new(7, "player07", Side.Tai, 2_000, opened.AddSeconds(5)),
+        ];
+
+        AssertFrame(
+            """[5,{"cmd":2009,"sid":1201,"ended":true,"st":1765700000000,"md5":"0123456789abcdef0123456789abcdef","bs":"""
+            + """[{"dn":"player07","bs":[{"eid":1,"b":10000,"crt":1765700003000},{"eid":1,"b":2000,"crt":1765700005000}]},"""
+            + """{"dn":"player08","bs":[{"eid":2,"b":5000,"crt":1765700004000}]}],"d1":6,"d2":5,"d3":4,"rs":"#1201{6-5-4}"""
+            + """aZ09aZ09aZ09aZ09aZ09aZ09aZ09aZ09"}]""",
+            TaiXiuMd5SimmsJsonWire.SessionDetail(new Md5Session(1201, opened, Md5, new Dice(6, 5, 4), Rs, bets)));
+        // TKP5:128: ended false shows "Phiên lỗi - Hoàn tiền" in place of the dice; st still prints the time (TKP5:145-146).
+        AssertFrame(
+            """[5,{"cmd":2009,"sid":1202,"ended":false,"st":1765700000000,"md5":"0123456789abcdef0123456789abcdef","bs":"""
+            + """[{"dn":"player08","bs":[{"eid":2,"b":5000,"crt":1765700004000}]}]}]""",
+            TaiXiuMd5SimmsJsonWire.SessionDetail(new Md5Session(1202, opened, Md5, null, null, [bets[1]])));
+        // TXM:847-850: a sid at or past the one shown says "Phiên chưa kết thúc" and reads nothing else.
+        AssertFrame("""[5,{"cmd":2009,"sid":1203,"ended":false,"bs":[]}]""", Md5Wire.SessionNotEnded(1203));
+    }
+
+    /// <summary>
+    /// The three refusals only Tài Xỉu MD5 has, in the words the lead approved on 2026-12-14 (M3b), the caps named with the round's own in
+    /// vi-VN — at the default caps, the approved strings to the character —, in the MD5 window's error frame.
+    /// </summary>
+    [Fact]
+    public void The_md5_refusals_read_as_the_lead_approved_them_with_the_rounds_caps()
+    {
+        var caps = new Md5Limits(500_000_000, 1_000_000_000);
+        Assert.Equal(
+            "Phiên này đã đạt hạn mức nhận cược. Vui lòng đặt mức nhỏ hơn hoặc chờ phiên sau.", TaiXiuMessages.For(BetRefusal.FundExhausted, 1_000, caps));
+        Assert.Equal("Mức cược tối đa mỗi lần đặt là 500.000.000.", TaiXiuMessages.For(BetRefusal.AboveBetCap, 1_000, caps));
+        Assert.Equal("Tổng cược mỗi phiên tối đa là 1.000.000.000.", TaiXiuMessages.For(BetRefusal.AboveRoundCap, 1_000, caps));
+        Assert.Equal("Mức cược tối đa mỗi lần đặt là 2.000.", TaiXiuMessages.For(BetRefusal.AboveBetCap, 1_000, new Md5Limits(2_000, 3_000)));
+        Assert.Equal("Tổng cược mỗi phiên tối đa là 3.000.", TaiXiuMessages.For(BetRefusal.AboveRoundCap, 1_000, new Md5Limits(2_000, 3_000)));
+        // The family's words for the rest.
+        Assert.Equal(TaiXiuMessages.BelowMinimum(1_000), TaiXiuMessages.For(BetRefusal.BelowMinimum, 1_000, caps));
+        Assert.Equal(TaiXiuMessages.OtherSide, TaiXiuMessages.For(BetRefusal.OtherSide, 1_000, caps));
+        AssertFrame(
+            """[5,{"cmd":1,"c":2001,"mgs":"Mức cược tối đa mỗi lần đặt là 500.000.000."}]""",
+            Md5Wire.BetRefused(TaiXiuMessages.For(BetRefusal.AboveBetCap, 1_000, caps)));
+    }
+
+    /// <summary><c>a</c> of 2002 (TXM:618-622): absent or false, not all-in; true, all-in; anything else a bet the client could not have sent.</summary>
+    [Fact]
+    public void The_all_in_flag_is_read_as_a_boolean_or_its_absence_and_nothing_else()
+    {
+        Assert.Equal((true, false), Read("""{"b":1000}"""));
+        Assert.Equal((true, false), Read("""{"b":1000,"a":false}"""));
+        Assert.Equal((true, true), Read("""{"b":1000,"a":true}"""));
+        Assert.Equal((true, false), Read("""{"b":1000,"a":null}"""));
+        Assert.False(Read("""{"b":1000,"a":"true"}""").Valid);
+        Assert.False(Read("""{"b":1000,"a":1}""").Valid);
+
+        static (bool Valid, bool AllIn) Read(string body) =>
+            (TaiXiuMd5Bets.TryReadAllIn(JsonNode.Parse(body)!.AsObject(), out var allIn), allIn);
     }
 
     [Fact]

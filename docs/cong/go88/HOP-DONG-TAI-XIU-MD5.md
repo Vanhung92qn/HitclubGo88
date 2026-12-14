@@ -1,7 +1,8 @@
 # Hợp đồng dây — Tài Xỉu MD5 đời B (Go88, Hitclub; gid client 101, mã chuẩn 2100)
 
 Ngày: 2026-12-14 · Trạng thái: ĐÃ SOÁT — lead cổng duyệt hướng ngày 2026-12-14 (bước M2 của làn TX MD5). Khung và người kể: M3a
-(`TaiXiuMd5SimmsJsonWire`, `TaiXiuNarrator`); lệnh, REST, e2e: M3b–M3d.
+(`TaiXiuMd5SimmsJsonWire`, `TaiXiuNarrator`); host 2100, lệnh, `2009`, ba câu từ chối: M3b (`TaiXiuMd5Hosting`, `TaiXiuMd5Commands`,
+`TaiXiuMd5Bets`); REST, e2e: M3c–M3d.
 
 Mục lục: 0 Luật và quyết định · 1 Socket, phong bì, định tuyến · 2 Lệnh client gửi · 3 Khung server gửi · 4 Nhịp ván · 5 Chuỗi MD5 ·
 6 Không lộ · 7 Số dư · 8 REST và cấu hình · 9 So với Tài Xỉu 100 đời B · 10 Hitclub khác gì · 11 Câu hỏi mở
@@ -77,6 +78,11 @@ Can thiệp (chủ chốt 14/12, nguyên văn):
   - Ta **không gửi** khoá đó ⇒ `toWireCmd` là ánh xạ đồng nhất.
 - Định tuyến (CLAUDE.md §8): zone `MiniGame`, plugin `taixiuKCBPlugin` → game 2100. Không va TX 100 (`taixiuPlugin`, lệnh 1000–1016).
 - Số lệnh: MCH:57-69 (enum `TAIXIU_MD5`); gid: MCH:101 (`GAME.TAIXIU_MD5 = 101`), MCH:147 (`"vgmn_101"`) [TỰ ĐỌC].
+- Host (M3b): game 2100 chỉ chạy trên host đời B. `AddSimmsJson` gọi `AddTaiXiuMd5`; mọi dịch vụ của ván 2100 (kho, người kể, bộ lái
+  ván, bộ ghi cược, chat) đăng ký theo khoá 2100, cạnh TX 100 không khoá. Lệnh MD5 nằm trong khối riêng của `ForGenerationB`.
+  - Host Sunwin không có 2100: bài `A_sunwin_host_has_no_tai_xiu_md5` (không dịch vụ khoá 2100, hợp đồng thuê 2100 không ai giữ, `2000`
+    gửi tới không được trả lời).
+  - `2001` của MD5 chỉ dừng MD5; TX 100 trên cùng socket vẫn chạy (bài `One_socket_watches_tai_xiu_100_and_md5_apart…`).
 
 | Tên client | cmd | Chiều |
 |---|---|---|
@@ -112,6 +118,8 @@ Can thiệp (chủ chốt 14/12, nguyên văn):
 - `sqe`: chế độ nặn (`isNan`), chỉ hiển thị ⇒ server bỏ qua.
 - `a`: tất tay, `true` khi `b == gold` (TXM:618-622). Server đặt số dư đọc dưới khoá, cắt về trần (mục 0). Khoá chống trùng của lô là
   lệnh như client gửi (`b`, `a`, `eid`, `sid`), không phải số đã cắt: gửi lại cùng lô ⇒ đọc lại đúng số đã nhận lần đầu.
+  - Ta đọc `a` (M3b, `TaiXiuMd5Bets.TryReadAllIn`): vắng hoặc `null` ⇒ không tất tay; `true`/`false` ⇒ đúng giá trị đó; kiểu khác ⇒ từ chối
+    như cược sai (client không bao giờ gửi kiểu khác).
 
 **Client tự chặn trước khi gửi `2002`** (TXM:589-628, 649-657 [TỰ ĐỌC]):
 - đang chờ trả lời cược ⇒ khoá tối đa 3 s;
@@ -251,6 +259,16 @@ Server chỉ trả chi tiết cho phiên **đã đóng**:
 - ván huỷ: `ended:false`, không `rs`, không xúc xắc;
 - ván còn sống hay số phiên chưa có: `{sid: max(hỏi, đang chạy), ended:false, bs:[]}`. Client tự chặn, nhưng server không dựa vào đó.
 
+Ta (M3b):
+- `TaiXiuMd5RoundStore.ReadSessionAsync` chỉ đọc ván ở trạng thái **đã quyết toán** hoặc **đã huỷ**, bằng điều kiện trong câu SQL. Xúc
+  xắc lấy từ ván (xúc xắc đã hiện), không từ cam kết; `rs` dựng từ xúc xắc hiện và `key`. Ván đang mở hay đã đóng chưa quyết toán ⇒
+  không đọc được gì ⇒ khung "chưa kết thúc".
+- `bs` lấy 20.000 cược mới nhất của ván, xếp lại theo thứ tự đặt; gom theo người theo thứ tự cược đầu của mỗi người. `dn` là tên hiện
+  tại, nối lúc đọc.
+- `aid` khác 1, `sid` không đọc được, hay đọc lỗi ⇒ cũng khung "chưa kết thúc" (không có khung lỗi cho `2009`).
+- Chốt không lộ: bài PG `A_session_is_read_once_it_ended…` và bước `2009` của bài socket đầu–cuối; đột biến "đọc mọi trạng thái, xúc xắc
+  từ cam kết" làm cả hai đỏ.
+
 ### 3.8 `2010` — lịch sử nổ hũ
 
 Khung hũ đã ẩn sẵn ở cả hai client [TỰ ĐỌC prefab + grep; chưa chạy client]:
@@ -278,8 +296,19 @@ mở popup khi nhận khung này (TXM:864-882).
   live ở MGN:932-935). Panel tắt thì mọi khung mini bị bỏ, không riêng khung lỗi.
 - Client đọc chữ ở ô **`mgs`** (MGN:944), không phải `msg`. Ghim bằng bài khung ở cả MessagePack lẫn JSON (`TaiXiuMd5SimmsJsonWireTests`).
 
-Dùng cho mọi lệnh MD5 bị từ chối (cược, chat, chi tiết phiên…) và câu báo hoàn. Câu chữ theo `TaiXiuMessages` của họ. Ba câu mới (lead
-duyệt nguyên văn 14/12, M3b): quỹ hết hạn mức, vượt trần một lệnh, vượt trần một phiên.
+Dùng cho mọi lệnh MD5 bị từ chối (cược, chat…) và câu báo hoàn. Câu chữ theo `TaiXiuMessages` của họ. Ba câu mới, lead duyệt nguyên
+văn 14/12 (M3b):
+
+| Từ chối | Câu |
+|---|---|
+| Quỹ không đủ giữ phần thắng (`FundExhausted`) | "Phiên này đã đạt hạn mức nhận cược. Vui lòng đặt mức nhỏ hơn hoặc chờ phiên sau." |
+| Vượt trần một lệnh (`AboveBetCap`) | "Mức cược tối đa mỗi lần đặt là 500.000.000." |
+| Vượt trần một phiên (`AboveRoundCap`) | "Tổng cược mỗi phiên tối đa là 1.000.000.000." |
+
+- Số trong hai câu trần là **trần của chính ván đó** (chép vào cam kết lúc mở, V581), viết kiểu vi-VN (`#,0`); số trên là mặc định.
+- Trần đọc lại lúc từ chối (`TaiXiuMd5Bets.RefusedAsync`). Đọc lỗi ⇒ câu "bận" của họ: người chơi thử lại, không bao giờ thấy một trần
+  có thể không phải của ván.
+- Mỗi câu một bài khung (`TaiXiuMd5SimmsJsonWireTests`) và một bước trong bài socket đầu–cuối.
 
 ### 3.10 `2011` và `1015` — icon sảnh
 
@@ -346,6 +375,20 @@ Chế độ nặn: `2006` khoá vẽ số dư tới lúc lộ (TXM:784) ⇒ `317
 | FAQ luật / hướng dẫn kiểm | `showPopupFAQRemote("taiXiuMD5")`, `("taiXiuMD5GuideCheck")` (TXM:539-556, 1794-1809) | `popupFAQRemoteConfig` = `{}` (C7b) ⇒ nút không có nội dung. Ảnh luật mới = người chơi thấy ⇒ chủ duyệt (mục 11) |
 | `gameReplaceConfig.taiXiuMd5` | GRV:1-60 | Không gửi: mặc định của client đúng |
 
+Cấu hình của host (M3b, `TaiXiuMd5Options`). Khoá riêng của MD5; khoá `TaiXiu:*` của TX 100 không áp vào 2100.
+
+| Khoá | Mặc định | Nghĩa |
+|---|---|---|
+| `TaiXiu:Md5:BettingSeconds` | 50 | Giây nhận cược |
+| `TaiXiu:Md5:PayingSeconds` | 15 | Giây trả thưởng |
+| `TaiXiu:Md5:MinimumStake` | 1.000 | Cược tối thiểu |
+| `TaiXiu:Md5:BetCap` | 500.000.000 | Trần một lệnh |
+| `TaiXiu:Md5:RoundCap` | 1.000.000.000 | Trần một người một phiên |
+
+- Không có phế (luật MD5: không cân cửa, không phế).
+- Host không khởi động khi trần lệnh lớn hơn trần phiên, hay mức tối thiểu lớn hơn trần lệnh: ván như thế không nhận được cược nào.
+- Trần đổi chỉ áp cho ván mở sau đó: ván đang chạy giữ trần chép vào cam kết.
+
 ## 9. So với Tài Xỉu 100 đời B
 
 | Hạng mục | TX 100 (`taixiuPlugin`) | MD5 (`taixiuKCBPlugin`) |
@@ -374,7 +417,7 @@ Không khác ở dây MD5. `diff` ngày 2026-12-14:
 1. **Giấu khung hũ** (C7b): khung hũ đã ẩn sẵn trong prefab (mục 3.8) ⇒ **không vá client** (lead đồng ý 14/12).
    - Server vẫn gửi `tJpV` 0, `iJp` false.
    - Kiểm ở M3 bằng Preview của editor: mở cửa sổ MD5 ngang và dọc, không thấy khung hũ; chụp làm hiện vật.
-2. **Câu chữ mới** "quỹ hết hạn mức", "vượt trần": người chơi thấy. Gửi lead chữ trước, chốt ở M3.
+2. **Câu chữ mới** "quỹ hết hạn mức", "vượt trần": ĐÃ CHỐT — lead duyệt nguyên văn 14/12 (mục 3.9).
 3. **Ảnh luật MD5** cho `popupFAQRemoteConfig`: ảnh của ta, phải ghi 1,98× gồm vốn, không cân cửa, không hũ, tối thiểu, trần, cách kiểm
    `rs`. Người chơi thấy ⇒ chủ duyệt; chưa có thì để trống như C7b.
 4. **Icon sảnh** `2011` / `1015` và dòng 101 của `10000`: C8 của làn Phương ngữ (lead L7). Ở làn này là **nợ M3e** (lead 14/12, câu Q5

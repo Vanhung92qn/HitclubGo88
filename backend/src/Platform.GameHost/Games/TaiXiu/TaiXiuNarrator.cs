@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.WebSockets;
 using System.Text.Json.Nodes;
 using Games.TaiXiu;
@@ -1084,6 +1085,17 @@ internal sealed partial class TaiXiuNarrator(
             var revealed = new TaiXiuMd5Result(dice.First, dice.Second, dice.Third, resultString, closed.Totals.TaiPlayers, closed.Totals.XiuPlayers);
             var nothingBack = Shared.Of(wire.Revealed(revealed, 0));
             forWatcher = nothingBack;
+            // A refund is never part of this game's outcome (the house takes every side): one stored is a bug upstream, and the close is
+            // told to nobody rather than told without it — the step fails, and is tried again at the next read (the lead's M3b, 2026-12-14).
+            foreach (var position in positions)
+            {
+                if (position.Refund is not 0)
+                {
+                    throw new InvalidOperationException(
+                        $"Round {round.Id}, of a game whose close refunds nothing, stored a refund of {position.Refund?.ToString(CultureInfo.InvariantCulture) ?? "null"} for player {position.PlayerId}.");
+                }
+            }
+
             // A bettor who gets nothing back is told what a zone without a bet is: encoded once for all of them.
             forBettors = ForBettors(
                 round, positions, watching,

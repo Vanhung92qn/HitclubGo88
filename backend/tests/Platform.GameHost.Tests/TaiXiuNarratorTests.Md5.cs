@@ -96,6 +96,38 @@ public sealed partial class TaiXiuNarratorTests
     }
 
     /// <summary>
+    /// The lead's M3b (2026-12-14): an MD5 close refunds nothing, and its 2006 carries no refund. A close whose positions read one is told
+    /// to NOBODY rather than told without it — the step fails, and is tried again at the next read: once the positions read none, each
+    /// zone is told its 2006 once.
+    /// </summary>
+    [Fact]
+    public async Task An_md5_close_whose_positions_read_a_refund_is_told_to_nobody_until_they_read_none()
+    {
+        var rounds = new ScriptedRounds();
+        var commitments = new ScriptedCommitments(rounds);
+        var open = OpenRound(54);
+        rounds.Show(open);
+        commitments.Commit(open, new Dice(6, 5, 4));
+        var clock = new SteppedClock(Opened + TimeSpan.FromSeconds(10));
+        await using var harness = await Md5HarnessAsync(rounds, clock, commitments);
+        var bettor = await harness.SubscribeAsync(7);
+        var onlooker = await harness.SubscribeAsync(9);
+
+        rounds.Positions(540, Position(7, Side.Tai, 30_000, refund: 1, payout: 59_400, rake: 0));
+        rounds.Show(Closed(open, new Dice(6, 5, 4), 0));
+        Assert.True(await bettor.QuietAsync(), "A close whose positions read a refund was told to its bettor.");
+        Assert.True(await onlooker.QuietAsync(), "A close whose positions read a refund was told to a zone without a bet.");
+
+        rounds.Positions(540, Position(7, Side.Tai, 30_000, refund: 0, payout: 59_400, rake: 0));
+        var rs = Md5Commitment.ResultString(54, new Dice(6, 5, 4), KeyOf(54));
+        string Revealed(long returned) =>
+            $$"""[5,{"cmd":2006,"d1":6,"d2":5,"d3":4,"rs":"{{rs}}","wm":{{returned}},"tJpV":0,"iJp":false,"jpV":0,"tUB":1,"tUS":0}]""";
+        Assert.Equal([Revealed(59_400)], await bettor.TurnAsync());
+        Assert.Equal([Revealed(0)], await onlooker.TurnAsync());
+        Assert.True(await bettor.NothingToldAsync(), "A close told once was told again.");
+    }
+
+    /// <summary>
     /// A close seen too late for its frames is retold: the bettor's zone is pushed a snapshot of the closed round — ONE frame, which carries
     /// what the player gets back (wm). Never a settlement before it, as a classic bettor's 1004 goes first: MD5 has none to send.
     /// </summary>
@@ -382,5 +414,13 @@ public sealed partial class TaiXiuNarratorTests
                 ? new Md5Reveal(committed.Sid, committed.Drawn, KeyOf(committed.Sid), round.Dice ?? committed.Drawn)
                 : null;
         }
+
+        // The narrator reads neither: the bet and the session detail do.
+
+        public Task<Md5Limits?> ReadLimitsAsync(long roundId, CancellationToken cancellationToken) =>
+            throw new NotSupportedException("The narrator reads no caps.");
+
+        public Task<Md5Session?> ReadSessionAsync(long sid, int limit, CancellationToken cancellationToken) =>
+            throw new NotSupportedException("The narrator reads no session detail.");
     }
 }

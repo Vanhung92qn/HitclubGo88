@@ -384,6 +384,72 @@ public sealed class TaiXiuMd5RoundStoreTests(PostgresFixture fixture)
         await AssertCleanAsync(world);
     }
 
+    // ---- The session detail (2009) and the caps a refusal names ----
+
+    /// <summary>
+    /// What 2009 shows of a session (docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md §3.7, §6; the lane's M3b): nothing while it runs or waits to be
+    /// paid — not its dice, not its key —; settled, the dice shown, the <c>rs</c> that hashes to its md5, and every bet in the order placed;
+    /// refunded whole, its md5 and its bets, no dice and no <c>rs</c>. A session that is not this game's, or none, reads nothing. The caps
+    /// a round was opened with are read back from its commitment.
+    /// </summary>
+    [Fact]
+    public async Task A_session_is_read_once_it_ended_settled_with_its_rs_or_refunded_whole_without_dice_and_never_while_it_runs()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = new TaiXiuMd5World(db, new StackedDraws(Fifteen, Six), new Md5Limits(20_000, 30_000));
+        var lease = await world.StartAsync(fund: 10_000_000, Ct);
+        var a = await world.Family.PlayerAsync(100_000, Ct);
+        var b = await world.Family.PlayerAsync(100_000, Ct);
+
+        var settled = await world.OpenAsync(lease, Ct);
+        Assert.Equal(new Md5Limits(20_000, 30_000), await world.Store.ReadLimitsAsync(settled.Id, Ct));
+        await world.Store.PostBetBatchAsync(TaiXiuMd5World.Batch(settled.Id, TaiXiuMd5World.Bet(a, Side.Tai, 10_000)), Ct);
+        await world.Store.PostBetBatchAsync(TaiXiuMd5World.Batch(settled.Id, TaiXiuMd5World.Bet(b, Side.Xiu, 5_000)), Ct);
+        await world.Store.PostBetBatchAsync(TaiXiuMd5World.Batch(settled.Id, TaiXiuMd5World.Bet(a, Side.Tai, 2_000)), Ct);
+        // Taking bets: nothing, whatever is asked.
+        Assert.Null(await world.Store.ReadSessionAsync(settled.Sid, 100, Ct));
+        await world.CloseAsync(lease, settled.Id, Ct);
+        // Closed, the dice not yet paid on: nothing either.
+        Assert.Null(await world.Store.ReadSessionAsync(settled.Sid, 100, Ct));
+        Assert.True(await world.Store.SettleAsync(lease, settled.Id, Ct));
+
+        var (_, key, md5) = await world.CommitmentAsync(settled.Id, Ct);
+        var session = await world.Store.ReadSessionAsync(settled.Sid, 100, Ct);
+        Assert.NotNull(session);
+        Assert.True(session.Settled);
+        Assert.Equal(settled.Sid, session.Sid);
+        // When it opened as the round holds it now (the close moved its times back to make it due).
+        Assert.Equal((await world.Store.ReadRoundAsync(settled.Id, Ct))!.OpensAt, session.OpensAt);
+        Assert.Equal(md5, session.Md5);
+        Assert.Equal(Fifteen, session.Shown);
+        Assert.Equal(Md5Commitment.ResultString(settled.Sid, Fifteen, key), session.ResultString);
+        Assert.Equal(md5, Md5Commitment.Md5Of(session.ResultString!));
+        Assert.Equal(
+            [(a.Id, Side.Tai, 10_000L), (b.Id, Side.Xiu, 5_000L), (a.Id, Side.Tai, 2_000L)],
+            session.Bets.Select(bet => (bet.PlayerId, bet.Side, bet.Amount)));
+        Assert.Equal($"name{a.Id}", session.Bets[0].DisplayName);
+        // The newest bets when there are more than asked for, still in the order placed.
+        Assert.Equal([5_000L, 2_000L], (await world.Store.ReadSessionAsync(settled.Sid, 2, Ct))!.Bets.Select(bet => bet.Amount));
+
+        var refunded = await world.OpenAsync(lease, Ct);
+        await world.Store.PostBetBatchAsync(TaiXiuMd5World.Batch(refunded.Id, TaiXiuMd5World.Bet(b, Side.Tai, 3_000)), Ct);
+        Assert.True(await world.Store.FreezeForVoidAsync(lease, refunded.Id, Ct));
+        Assert.Null(await world.Store.ReadSessionAsync(refunded.Sid, 100, Ct));
+        Assert.True(await world.Store.VoidAsync(lease, refunded.Id, Ct));
+        var voided = await world.Store.ReadSessionAsync(refunded.Sid, 100, Ct);
+        Assert.NotNull(voided);
+        Assert.False(voided.Settled);
+        Assert.Null(voided.Shown);
+        Assert.Null(voided.ResultString);
+        Assert.Equal((await world.CommitmentAsync(refunded.Id, Ct)).Md5, voided.Md5);
+        Assert.Equal([(b.Id, Side.Tai, 3_000L)], voided.Bets.Select(bet => (bet.PlayerId, bet.Side, bet.Amount)));
+
+        // No session of this number, no round of this id: nothing.
+        Assert.Null(await world.Store.ReadSessionAsync(refunded.Sid + 1, 100, Ct));
+        Assert.Null(await world.Store.ReadLimitsAsync(refunded.Id + 1_000, Ct));
+        await AssertCleanAsync(world);
+    }
+
     // ---- The brake ----
 
     /// <summary>

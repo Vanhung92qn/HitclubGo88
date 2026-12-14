@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Platform.Core.Time;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.TaiXiu;
+using Platform.Infrastructure.Games.TaiXiu.Md5;
 using Platform.Protocol.TaiXiu;
 using Platform.Protocol.TaiXiu.Md5;
 
@@ -244,7 +245,63 @@ internal sealed class TaiXiuMd5SimmsJsonWire : ITaiXiuWire
     public JsonArray SessionDetail(long sid, int die1, int die2, int die3, long openedAtUnixMilliseconds, IReadOnlyList<TaiXiuSessionBet> bets) =>
         throw NotThisWire("1007: MD5's session detail is 2009, answered by its own request");
 
-    public JsonArray SessionNotEnded(long sid) => throw NotThisWire("1007: MD5's session detail is 2009, answered by its own request");
+    /// <summary>
+    /// 2009 of a session that has not ended — still running, closed and not yet paid, unknown, or a request that could not be served —:
+    /// <c>{sid, ended:false, bs:[]}</c> under a session at or past the one the client shows, which then says "Phiên chưa kết thúc" and reads
+    /// nothing else (TXM:847-850; contract §3.7). The caller names that session (<see cref="TaiXiuMd5SessionDetailCommand"/>).
+    /// </summary>
+    public JsonArray SessionNotEnded(long sid) =>
+        Frame(new JsonObject { ["cmd"] = Int(TaiXiuMd5Wire.SessionDetail), ["sid"] = Int(sid), ["ended"] = false, ["bs"] = new JsonArray() });
+
+    /// <summary>
+    /// 2009 of an ENDED session (TXM:846-861 ⇒ <c>TKP5.showPopUp</c> TKP5:127-243; contract §3.7): <c>sid</c>, <c>st</c> when it opened (ms;
+    /// the popup prints its time, TKP5:145-146), <c>md5</c> the one it showed before its bets, and <c>bs</c> its bets — one entry a player,
+    /// <c>{dn, bs:[{eid, b, crt}]}</c>, each bet a line, <c>crt</c> in ms: the popup splits them by <c>eid</c> and sorts by <c>crt</c> or
+    /// <c>b</c> (TKP5:151-182). Settled: <c>ended</c> true, the dice shown and their <c>rs</c>. Refunded whole: <c>ended</c> false — "Phiên lỗi -
+    /// Hoàn tiền" in place of the dice (TKP5:128) — and neither dice nor <c>rs</c>: an empty one turns its copy button off (TKP5:233-242).
+    /// </summary>
+    public static JsonArray SessionDetail(Md5Session session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        // A player's entry where their first bet is, with every bet of theirs.
+        var bs = new JsonArray();
+        var byPlayer = new Dictionary<long, JsonArray>();
+        foreach (var bet in session.Bets)
+        {
+            if (!byPlayer.TryGetValue(bet.PlayerId, out var lines))
+            {
+                lines = [];
+                byPlayer.Add(bet.PlayerId, lines);
+                bs.Add(new JsonObject { ["dn"] = bet.DisplayName, ["bs"] = lines });
+            }
+
+            lines.Add(new JsonObject
+            {
+                ["eid"] = Int(SideCode((int)bet.Side)),
+                ["b"] = Int(bet.Amount),
+                ["crt"] = Int(bet.PlacedAt.ToUnixTimeMilliseconds()),
+            });
+        }
+
+        var body = new JsonObject
+        {
+            ["cmd"] = Int(TaiXiuMd5Wire.SessionDetail),
+            ["sid"] = Int(session.Sid),
+            ["ended"] = session.Settled,
+            ["st"] = Int(session.OpensAt.ToUnixTimeMilliseconds()),
+            ["md5"] = Md5(session.Md5),
+            ["bs"] = bs,
+        };
+        if (session is { Shown: { } dice, ResultString: { } resultString })
+        {
+            body["d1"] = Int(Face(dice.First));
+            body["d2"] = Int(Face(dice.Second));
+            body["d3"] = Int(Face(dice.Third));
+            body["rs"] = resultString;
+        }
+
+        return Frame(body);
+    }
 
     public JsonArray BetHistory(IReadOnlyList<TaiXiuHistoryItem> items) => throw NotThisWire("1009: the client reads its bet history over REST (vgmn_101)");
 

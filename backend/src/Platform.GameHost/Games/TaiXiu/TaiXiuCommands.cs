@@ -5,6 +5,7 @@ using Platform.GameHost.Realtime;
 using Platform.Protocol.TaiXiu;
 using static Platform.GameHost.Realtime.SocketConnection;
 using Platform.GameHost.Games.TaiXiu.Classic;
+using Platform.GameHost.Games.TaiXiu.Md5;
 using Platform.Protocol.TaiXiu.Classic;
 
 namespace Platform.GameHost.Games.TaiXiu;
@@ -16,12 +17,18 @@ namespace Platform.GameHost.Games.TaiXiu;
 /// not stop betting at "00" and has no pending state: every refusal is the server's. A bet learnt after its round gets
 /// no 1000: its zone is answered with the game as it stands, as its own 1005 is.
 /// </summary>
-internal sealed class TaiXiuBetCommand(TaiXiuRoundView rounds, BetWriter writer, TaiXiuNarrator narrator, ITaiXiuWire wire) : IZoneCommandHandler, IZoneCommandRefusal
+/// <param name="md5">
+/// Tài Xỉu MD5's own (its 2002, <see cref="TaiXiuMd5Bets"/>): the all-in flag read, and its refusals worded with the round's caps. Null for
+/// Tài Xỉu 100, which reads no <c>a</c>.
+/// </param>
+internal sealed class TaiXiuBetCommand(TaiXiuRoundView rounds, BetWriter writer, TaiXiuNarrator narrator, ITaiXiuWire wire, TaiXiuMd5Bets? md5 = null)
+    : IZoneCommandHandler, IZoneCommandRefusal
 {
     public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
     {
         var session = request.Session!;
-        if (!TryRead(request.Body, out var sid, out var side, out var amount))
+        var allIn = false;
+        if (!TryRead(request.Body, out var sid, out var side, out var amount) || (md5 is not null && !TaiXiuMd5Bets.TryReadAllIn(request.Body, out allIn)))
         {
             return request.Reply(wire.BetRefused(TaiXiuMessages.InvalidBet));
         }
@@ -34,7 +41,7 @@ internal sealed class TaiXiuBetCommand(TaiXiuRoundView rounds, BetWriter writer,
         // Taken while its round was open, the bet is told to the narrator by the writer itself, before this answer
         // (BetWriter.Taken): a snapshot this player's zones are pushed from then on shows it, whether or not this socket
         // is still there to be answered. That is the one place the narrator learns a bet.
-        var placed = await writer.PlaceAsync(round.Id, new BetRequest(Guid.NewGuid(), session.LoginId, session.PlayerId, side, amount))
+        var placed = await writer.PlaceAsync(round.Id, new BetRequest(Guid.NewGuid(), session.LoginId, session.PlayerId, side, amount, allIn))
             .WaitAsync(cancellationToken);
         if (placed is { Receipt: not null, AfterItsRound: true })
         {
@@ -54,7 +61,9 @@ internal sealed class TaiXiuBetCommand(TaiXiuRoundView rounds, BetWriter writer,
             // The side's players as the room shows them: the positions the batch read, the crowd's names for its pool (P7c §7).
             { Receipt: { } receipt } => wire.BetAccepted(
                 (int)side, receipt.PlayerSideStake, receipt.SideStake, receipt.SidePlayers + narrator.CrowdPlayers(round.Id, side)),
-            { Refusal: { } refusal } => wire.BetRefused(TaiXiuMessages.For(refusal, round.Parameters.MinimumStake)),
+            { Refusal: { } refusal } => wire.BetRefused(md5 is null
+                ? TaiXiuMessages.For(refusal, round.Parameters.MinimumStake)
+                : await md5.RefusedAsync(refusal, round, request.Logger, cancellationToken)),
             _ => wire.BetRefused(TaiXiuMessages.Busy),
         });
     }

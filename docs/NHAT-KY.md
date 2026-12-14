@@ -3,6 +3,76 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Tài Xỉu MD5 bước M3b, commit 2: game 2100 chạy trên host đời B — lệnh 2000 / 2001 / 2002 / 2008 / 2009 / 2010, ba câu từ chối, chi tiết phiên (nhánh `portal/tx-md5`)
+
+- **Việc:** lead cổng duyệt M3b theo plan ngày 14/12:
+  - `AddTaiXiuMd5` đăng ký theo khoá 2100, chỉ trên host đời B, lệnh ở khối riêng của `ForGenerationB`;
+  - `2001` lấy dây MD5 theo khoá;
+  - có bài "host Sunwin không có 2100";
+  - có bài PG "quyết toán lỗi một lần ⇒ lần sau trả đúng `wm` đã gửi, đúng một lần".
+
+  Cùng ngày lead duyệt nguyên văn ba câu từ chối, và gợi ý: ở nhánh MD5 của `CloseAsync`, vị thế có hoàn ≠ 0 ⇒ ném.
+- **Tệp:**
+  - `Games.TaiXiu/Md5/TaiXiuMd5Game.cs` (mã 2100);
+  - `Platform.GameHost/Games/TaiXiu/Md5/`: `TaiXiuMd5Hosting` (`AddTaiXiuMd5`), `TaiXiuMd5Options` (`TaiXiu:Md5:*`), `TaiXiuMd5Commands`
+    (+ `TaiXiuMd5SessionDetailCommand`), `TaiXiuMd5Bets`;
+  - `TaiXiuMd5SimmsJsonWire.SessionDetail`;
+  - sửa nhỏ: `TaiXiuBetCommand` (tham số `md5` tuỳ chọn), `TaiXiuMessages` (ba câu), `TaiXiuMetrics` (thẻ `game`), `TaiXiuNarrator` (chốt
+    hoàn ≠ 0), `TaiXiuOptions.WholeNumber` (internal);
+  - `SocketDialects.AddSimmsJson`, `ZoneCommands.ForGenerationB`;
+  - kho: `TaiXiuMd5RoundStore.ReadLimitsAsync`, `ReadSessionAsync` (`Md5Session`, `Md5SessionBet`);
+  - bài: `SocketGatewayTests.GenerationBTaiXiuMd5` (6 bài socket, PG), `TaiXiuMd5OptionsTests`, thêm bài ở `TaiXiuMd5SimmsJsonWireTests`,
+    `TaiXiuNarratorTests.Md5` và `TaiXiuMd5RoundStoreTests`;
+  - hợp đồng `docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md` (§1 host, §2 `a`, §3.7, §3.9, §8, §11), `THUAT-NGU.md` một dòng.
+- **Nghiệp vụ:**
+  - Mọi dịch vụ của ván 2100 (kho, người kể, bộ lái ván, bộ ghi cược, hàng đợi đánh thức, chat, góc nhìn ván, số đo có thẻ `game`) là
+    singleton theo khoá 2100, cạnh TX 100 không khoá. Bản thứ hai của cùng một kiểu dịch vụ nền đăng ký bằng
+    `AddSingleton<IHostedService>(…)`: `AddHostedService` bỏ bản trùng kiểu (như Aviator).
+  - Host Sunwin không gọi `AddTaiXiuMd5`: không dịch vụ khoá 2100, không ai giữ hợp đồng thuê 2100, `2000` gửi tới không được trả lời.
+  - `2002`: đọc `a` (tất tay) chỉ ở MD5; vắng / `null` ⇒ không tất tay, kiểu khác boolean ⇒ cược sai. Từ chối do trần ⇒ câu mang trần CỦA
+    VÁN đọc lại lúc đó (`ReadLimitsAsync`), đọc lỗi ⇒ câu "bận". Quỹ hết ⇒ câu cố định.
+  - `2009`: kho chỉ đọc ván đã quyết toán hoặc đã huỷ (điều kiện trong SQL); xúc xắc từ ván, không từ cam kết; ván còn sống / số lạ /
+    `aid` khác 1 / đọc lỗi ⇒ `{sid: max(hỏi, đang chạy), ended:false, bs:[]}`. Tối đa 20.000 cược mới nhất.
+  - `2010`: `{cmd:2010, jpL:[]}` (không hũ). `2008`: chat của họ trên zone 2100.
+  - Người kể: ở nhánh MD5 của `CloseAsync`, vị thế nào có hoàn ≠ 0 ⇒ ném; bước đó không kể gì cho ai, đọc lần sau thử lại. Đóng ván MD5
+    không bao giờ hoàn (không cân cửa), nên một khoản hoàn đọc được là sai dữ liệu, không được kể thành `wm` thiếu.
+- **Chủ (14/12, nguyên văn):** "Set kết quả ván hiện tại chấp nhận khi chỉnh md5 không khớp . và auto cũng thế chấp nhận đánh đổi". Ghi cạnh
+  bài `A_tai_xiu_md5_round_steered_by_a_set_result_shows_the_dice_set_and_an_rs_that_no_longer_hashes_to_its_md5`.
+- **Kiểm** (build `Platform.slnx --no-incremental` 0 cảnh báo / 0 lỗi; mọi lần chạy sau khôi phục đột biến dùng bản build này):
+  - Architecture 96/96 (FrozenSeams xanh: `ForGenerationB` thêm tham số, `SocketDialects` đổi);
+  - `Games.TaiXiu.Tests` 346/346;
+  - GameHost, 9 lớp Tài Xỉu (người kể, dây MD5 và TX 100 đời B, tuỳ chọn, góc nhìn, khung, lời kể, yêu cầu): 300/300;
+  - GameHost, 19 bài socket đời B (TX 100, sảnh, MD5; 21 ca): 21/21;
+  - Ledger `TaiXiuMd5RoundStoreTests` + `TaiXiuMd5CompactionTests`: 49/49.
+- **Đột biến** (mỗi phép một bản build; khôi phục bằng ghi tệp mới, đọc lại giống hệt), đều ĐỎ:
+  - A, rò qua `2009`: kho đọc mọi trạng thái, xúc xắc từ cam kết ⇒ bài PG `A_session_is_read_once_it_ended…` đỏ (đọc được ván đang mở)
+    VÀ bài socket đầu–cuối đỏ (`2009` của ván đang chạy ra `ended:true` kèm xúc xắc);
+  - B1, câu trần dùng trần mặc định thay trần của ván ⇒ bài socket trần đỏ ("… là 500.000.000" thay "… là 2.000");
+  - B2, câu "trần một lệnh" in trần phiên ⇒ bài khung ba câu đỏ;
+  - C, bỏ đọc `a` (tất tay luôn tắt) ⇒ bài socket trần đỏ (lệnh tất tay bị từ chối thay vì nhận 2.000);
+  - D, chốt hoàn ≠ 0 hạ thành `< 0` ⇒ bài người kể `An_md5_close_whose_positions_read_a_refund_is_told_to_nobody_until_they_read_none` đỏ.
+- 🔴 **CHẶN MỞ CÔNG TẮC 2100** (lead 14/12): bài PG của M1 `A_settlement_sent_again_or_twice_at_once_or_after_one_that_failed_pays_once`
+  chập chờn: hai lệnh quyết toán đua nhau đều trả `false` khi chạy chung cả lớp dưới tải.
+  - Lần chạy hôm nay xanh (49/49), nhưng một lần xanh không chứng minh gì.
+  - Phải hết chập chờn TRƯỚC khi mở công tắc 2100, tức trước e2e M3d / M4.
+  - Cách đào (lead):
+    1. cho mỗi lần `SettleAsync` trả `false` một LÝ DO nội bộ;
+    2. chạy cả lớp 20–30 lần song song tới khi một lần đỏ in lý do;
+    3. lỗi thời gian của bài ⇒ sửa bài kèm chú thích; lỗi đường thật của kho ⇒ gửi lead TRƯỚC khi sửa (đường tiền).
+- **Cạm bẫy:**
+  - Bộ lọc của Microsoft.Testing.Platform: `--filter-method` với `--filter-class` là AND (0 bài, exit 5); ký tự đại diện ở giữa
+    (`*.SocketGatewayTests.*md5*`) không khớp gì ⇒ lọc theo tiền tố tên bài.
+  - Bài PG so `OpensAt`: `MakeDueAsync` của bài lùi giờ ván ⇒ so với ván đọc lại sau quyết toán, không với bản ghi lúc mở.
+  - Bài "quyết toán lỗi một lần" giữ `SELECT … FOR UPDATE` trên `game.round` ở một kết nối admin. Quyết toán chờ khoá rồi nhận 55P03
+    (`lock_timeout` 5 s của vai trò runtime) ⇒ `LedgerUnavailableException` ⇒ bộ lái ván thử lại. Bài chờ thấy một câu bị chặn trong
+    `pg_stat_activity` rồi chờ câu đó kết thúc, khẳng định ván vẫn Closed và 0 giao dịch quyết toán, rồi mới nhả khoá.
+- **Còn:**
+  - M3c: REST `vgmn_101`, xếp hạng 101;
+  - M3d: e2e dây Go88 + giao diện Hitclub, ảnh Preview, đo nút khoá 3 s;
+  - M3e: icon sảnh 101 (nợ);
+  - M4: admin, V582, xin mốc EF;
+  - bài chập chờn ở trên.
+
 ## 2026-12-14 — Tài Xỉu MD5 bước M3b, commit 1: lệnh tất tay vượt trần được cắt về trần, không bị từ chối (N2 của lead) (nhánh `portal/tx-md5`)
 
 - **Việc:** lead cổng chốt N2 ngày 14/12 (không có ảnh luật MD5 nên lead chốt; thay C3 "từ chối"). Client gửi `a:true` sau khi tự hạ `b` về

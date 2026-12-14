@@ -15,6 +15,7 @@ using Platform.GameHost.Games.TaiXiu.Classic;
 using Platform.GameHost.Games.Live.GenerationB;
 using Platform.GameHost.Games.TaiXiu.LiveBigSmall;
 using Platform.GameHost.Games.XocDia.LiveSevenGates;
+using Platform.GameHost.Games.TaiXiu.Md5;
 
 namespace Platform.GameHost.Realtime;
 
@@ -235,7 +236,9 @@ internal sealed class ZoneCommands
     /// frames the dialect's wire (<see cref="ITaiXiuWire"/>), and Trên Dưới's as Sunwin's (<see cref="TrenDuoiCommands.Declared"/>): its
     /// client writes and reads every field of 1500-1504 as Sunwin's does (docs/cong/go88/HOP-DONG-TREN-DUOI.md §8). The Live socket's
     /// two games, Tài Xỉu Live's and Xóc Đĩa Live's gen-B versions, where the Dual zone is (<see cref="LiveGenerationBCommands{TGame}"/>;
-    /// docs/cong/go88/HOP-DONG-LIVE.md §1). Each other game joins in its own step of Pha 3.
+    /// docs/cong/go88/HOP-DONG-LIVE.md §1). Each other game joins in its own step of Pha 3. Tài Xỉu MD5's
+    /// (<see cref="TaiXiuMd5Commands.Declared"/>, docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md §2) are a block of their own, on their own plugin:
+    /// these clients' game, no other host's.
     /// </summary>
     public static ZoneCommands ForGenerationB(
         BalanceReader balances,
@@ -245,13 +248,15 @@ internal sealed class ZoneCommands
         TaiXiuClassicCommands taiXiu,
         TrenDuoiCommands trenDuoi,
         LiveGenerationBCommands<TaiXiuLiveBigSmallGame> taiXiuLive,
-        LiveGenerationBCommands<XocDiaLiveSevenGatesGame> xocDiaLive)
+        LiveGenerationBCommands<XocDiaLiveSevenGatesGame> xocDiaLive,
+        TaiXiuMd5Commands taiXiuMd5)
     {
         ArgumentNullException.ThrowIfNull(slots);
         ArgumentNullException.ThrowIfNull(taiXiu);
         ArgumentNullException.ThrowIfNull(trenDuoi);
         ArgumentNullException.ThrowIfNull(taiXiuLive);
         ArgumentNullException.ThrowIfNull(xocDiaLive);
+        ArgumentNullException.ThrowIfNull(taiXiuMd5);
         // The lobby's 10001 is the jackpots' AND Tài Xỉu's lobby icon's on this client (1015, 1016): one command, both served.
         var slotCommands = new List<ZoneCommand>(slots.Declared.Count);
         var followed = 0;
@@ -276,7 +281,7 @@ internal sealed class ZoneCommands
         return new(
         [
             BalanceRequest(balances, metrics, time), .. slotCommands, .. taiXiu.DeclaredForGenerationB, .. trenDuoi.Declared,
-            .. taiXiuLive.Declared, .. xocDiaLive.Declared,
+            .. taiXiuLive.Declared, .. xocDiaLive.Declared, .. taiXiuMd5.Declared,
         ]);
     }
 
