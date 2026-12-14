@@ -3,6 +3,17 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Lead: bài đối soát Sicbo đỏ từ V554 (thiếu `key_r`), sửa chỗ chèn dòng của test; gộp `0345c6e4`
+
+- **Việc:** `RoundReconciliationTests.Sicbo_closed_by_its_switch_is_told_once_it_has_had_a_round_and_not_before` đỏ trên main với `23502`: câu INSERT của test không có `key_r`, cột NOT NULL từ V554. Lead cổng phát hiện khi chạy lại các bài đỏ có sẵn.
+- **Tệp:** `backend/tests/Platform.Ledger.Tests/Reconciliation/RoundReconciliationTests.cs`: thêm `key_r = '1-2-3'`.
+  - Đó là chuỗi xúc xắc 5 ký tự của một ván cũ, theo backfill của V554.
+  - `md5('1-2-3|' || k)` mà bài vốn dùng khớp đúng ràng buộc `md5 = md5(key_r || '|' || result_key)`.
+  - Chỉ test, không đổi mã chạy.
+- **Kiểm:** build `--no-incremental` 0 cảnh báo; PG 55433 cả lớp `RoundReconciliationTests` 64/64.
+- **Gộp kèm:** ff `0345c6e4` (lead cổng, chỉ test): `GameSwitchTests` đòi 62 công tắc (thêm 2202 của V571 và 2002 của V572), trước đó đỏ vì còn đòi 60.
+- **Cạm bẫy:** migration làm một cột thành NOT NULL thì quét MỌI câu INSERT vào bảng đó trong `backend/tests`, không chỉ các bài của game đó. Bài này nằm ở lớp đối soát, nên lượt PG nhắm đích của V554 bỏ sót.
+
 ## 2026-12-14 — Lead cổng: `GameSwitchTests` đếm thêm hai dòng công tắc của V571 + V572 (62) (nhánh `portal/hitgo-stack`)
 
 - **Việc:** hai khẳng định `count(*) FROM game.game_switch` trong `GameSwitchTests` vẫn đòi 60. Nhưng V571 (Kim Cương AnyTwo, 2202,

@@ -566,9 +566,9 @@ public sealed class RoundReconciliationTests(PostgresFixture fixture)
             db,
             """
             INSERT INTO game.sicbo_round (game_id, gn, status, min_stake, opens_at, betting_at, closes_at, reveals_at, settles_at,
-                                          ends_at, closed_at, voided_at, die1, die2, die3, result_key, md5)
+                                          ends_at, closed_at, voided_at, die1, die2, die3, result_key, md5, key_r)
             SELECT 407, 1, 4, 1000, t, t + interval '5 s', t + interval '37 s', t + interval '40 s', t + interval '50 s',
-                   t + interval '58 s', t + interval '10 s', t + interval '11 s', 1, 2, 3, k, md5('1-2-3|' || k)
+                   t + interval '58 s', t + interval '10 s', t + interval '11 s', 1, 2, 3, k, md5('1-2-3|' || k), '1-2-3'
               FROM (SELECT now() - interval '2 days' AS t, repeat('a', 37) AS k) AS v
             """);
         var played = await reconciler.RunAsync(Ct);
