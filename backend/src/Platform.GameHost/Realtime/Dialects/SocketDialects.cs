@@ -128,7 +128,11 @@ internal static class SocketDialects
             .AddSingleton<ILobbyJackpotRows>(provider => new SimmsJsonLobbyJackpotRows(
                 new TrenDuoiHistoryStore(provider.GetRequiredService<NpgsqlDataSource>()),
                 new TaiXiuClassicJackpotHistoryStore(provider.GetRequiredService<NpgsqlDataSource>()),
-                JackpotSwitch.Read(provider.GetRequiredService<IConfiguration>(), TaiXiuClassicGame.GameId).On))
+                JackpotSwitch.Read(provider.GetRequiredService<IConfiguration>(), TaiXiuClassicGame.GameId).On,
+                // MD5's road on its tile, on a portal that serves the game (AddPortalGames, the same table).
+                provider.GetRequiredService<PortalGames>().Serves(TaiXiuMd5Game.GameId)
+                    ? new TaiXiuLobbyResults(provider.GetRequiredService<NpgsqlDataSource>(), TaiXiuMd5Game.GameId)
+                    : null))
             .AddSingleton<ITaiXiuWire>(TaiXiuClassicSimmsJsonWire.Instance)
             .AddSingleton<IC5Dialect, SimmsJsonC5Dialect>()
             .AddLiveGenerationB<TaiXiuLiveBigSmallGame>()

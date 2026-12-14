@@ -192,7 +192,7 @@ internal sealed class TaiXiuUnsubscribeCommand(ITaiXiuWire wire) : IZoneCommandH
         request.Watches?.Unwatch(wire.Plugin);
         if (wire.ShowsLobby)
         {
-            (request.Watches?.Watching(TaiXiuLobbyWatch.Key) as TaiXiuLobbyWatch)?.Resume();
+            (request.Watches?.Watching(TaiXiuLobbyWatch.KeyOf(wire.Plugin)) as TaiXiuLobbyWatch)?.Resume();
         }
     }
 }
@@ -210,6 +210,6 @@ internal sealed class TaiXiuLobbyFollower(TaiXiuNarrator narrator) : ILobbyFollo
     public void Leave(IZoneWatches zone)
     {
         ArgumentNullException.ThrowIfNull(zone);
-        zone.Unwatch(TaiXiuLobbyWatch.Key);
+        zone.Unwatch(narrator.LobbyKey);
     }
 }

@@ -18,7 +18,8 @@ namespace Platform.GameHost.Games.TaiXiu.Md5;
 /// <item>The close is ONE frame per zone, with what its player gets back (<c>wm</c>, TXM:784): no settlement frame before it.</item>
 /// <item>No jackpot: <c>tJpV</c> 0 and <c>iJp</c> false wherever the client reads them unconditionally (TXM:764, 784) — the window's
 /// jackpot node is off in the prefab (contract §3.8) —, <c>jpL</c> empty.</item>
-/// <item>No lobby icon here (<see cref="ShowsLobby"/>): MD5's 2011 is the lane's debt M3e.</item>
+/// <item>Its lobby icon follows the round (<see cref="ShowsLobby"/>; TXN5 = <c>T103/TXMd5MinigameNode.ts</c>, contract §3.10): 2011 and
+/// Tài Xỉu's 1015 wrapping 2005, 2007 and 2006 — no md5, no <c>rs</c>, no money but each side's total.</item>
 /// <item>One error frame for every refusal, <c>c</c> 2001 (MGN:947-949): the MD5 window's popup.</item>
 /// </list>
 /// The family's frames this client never asks for — 1002, 1003, 1004, the bet history — and those MD5 answers with its own request
@@ -40,7 +41,7 @@ internal sealed class TaiXiuMd5SimmsJsonWire : ITaiXiuWire
 
     public bool ShowsCommitment => true;
 
-    public bool ShowsLobby => false;
+    public bool ShowsLobby => true;
 
     /// <summary>The 2009 request writes its <c>sid</c> and <c>aid</c> as strings (TXR:61-67 = T104/TaiXiuMD5RequestHandle.ts).</summary>
     public bool TryReadNumber(JsonNode? node, out long value) => FrameValues.TryIntegerOrDigits(node, out value);
@@ -67,21 +68,7 @@ internal sealed class TaiXiuMd5SimmsJsonWire : ITaiXiuWire
             throw new ArgumentOutOfRangeException(nameof(snapshot), snapshot.RemainingMilliseconds, "rmT is never negative.");
         }
 
-        var phase = snapshot.Phase;
-        TaiXiuPastResult? shown = null;
-        if (phase == TaiXiuPhase.Result)
-        {
-            // The last of htr IS this round in the result phase (TaiXiuSnapshot.History), and its rs was read with its close.
-            if (snapshot.History is [.., var last] && last.Sid == snapshot.Sid && snapshot.ResultString is not null)
-            {
-                shown = last;
-            }
-            else
-            {
-                phase = TaiXiuPhase.Waiting;
-            }
-        }
-
+        var (phase, shown) = Shown(snapshot);
         var history = new JsonArray();
         foreach (var result in snapshot.History)
         {
@@ -305,15 +292,92 @@ internal sealed class TaiXiuMd5SimmsJsonWire : ITaiXiuWire
 
     public JsonArray BetHistory(IReadOnlyList<TaiXiuHistoryItem> items) => throw NotThisWire("1009: the client reads its bet history over REST (vgmn_101)");
 
-    public JsonArray LobbySnapshot(TaiXiuSnapshot snapshot) => throw NotThisWire("1016: MD5 tells its lobby nothing");
+    /// <summary>
+    /// 2011, the lobby icon's snapshot (TXN5:254-283 reads it at the root): <c>gS</c>, <c>rmT</c> it counts down, <c>tFB</c> — kept, the
+    /// count each 2005 starts from (TXN5:261, 299) —, <c>tFP</c> (read unconditionally, TXN5:255), and <c>bs</c> each side's money: without
+    /// it, or <c>gBB</c>, the bubble zeroes both totals (TXN5:263-281), the lobby tile's labels with them (LobbyViewController.ts:1028-1037).
+    /// In the result phase alone, and only with the round's own dice and <c>rs</c> as the window's 2000 (<see cref="Shown"/>), the dice at the
+    /// root: the bubble shows Tài or Xỉu. Never the md5 or <c>rs</c>: the bubble reads neither, and the dice of a round still taking bets are
+    /// not in a snapshot to give (CLAUDE.md rule 17).
+    /// </summary>
+    public JsonArray LobbySnapshot(TaiXiuSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        if (snapshot.RemainingMilliseconds < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(snapshot), snapshot.RemainingMilliseconds, "rmT is never negative.");
+        }
 
-    public JsonArray LobbyNewRound() => throw NotThisWire("1015: MD5 tells its lobby nothing");
+        var (phase, shown) = Shown(snapshot);
+        var body = new JsonObject
+        {
+            ["cmd"] = Int(TaiXiuMd5Wire.LobbySnapshot),
+            ["gS"] = Int((long)phase),
+            ["rmT"] = Int(snapshot.RemainingMilliseconds),
+            ["tFB"] = Int(snapshot.BettingMilliseconds),
+            ["tFP"] = Int(snapshot.PayingMilliseconds),
+            ["bs"] = LobbySides(snapshot.Tai.Stake, snapshot.Xiu.Stake),
+        };
 
-    public JsonArray LobbyTotals(long taiStake, long xiuStake) => throw NotThisWire("1015: MD5 tells its lobby nothing");
+        if (shown is { } dice)
+        {
+            body["d1"] = Int(Face(dice.Die1));
+            body["d2"] = Int(Face(dice.Die2));
+            body["d3"] = Int(Face(dice.Die3));
+        }
 
-    public JsonArray LobbyClose(int die1, int die2, int die3, long matched) => throw NotThisWire("1015: MD5 tells its lobby nothing");
+        return Frame(body);
+    }
+
+    /// <summary>1015 <c>{d:{cmd:2005}}</c>: the bubble zeroes both totals and counts down from the <c>tFB</c> it kept (TXN5:208-209, 296-306).</summary>
+    public JsonArray LobbyNewRound() => LobbyUpdate(new JsonObject { ["cmd"] = Int(TaiXiuMd5Wire.NewRound) });
+
+    /// <summary>1015 <c>{d:{cmd:2007, bs}}</c>: each side's money (TXN5:187-206). Never <c>gBB</c>, as the window's 2007.</summary>
+    public JsonArray LobbyTotals(long taiStake, long xiuStake) =>
+        LobbyUpdate(new JsonObject { ["cmd"] = Int(TaiXiuMd5Wire.Totals), ["bs"] = LobbySides(taiStake, xiuStake) });
+
+    /// <summary>
+    /// 1015 <c>{d:{cmd:2006, d1, d2, d3}}</c>: the dice shown — the bubble shows Tài or Xỉu while the window is closed, and keeps them for
+    /// the window (TXN5:211-212, 284-295). Told with the window's 2006, after the COMMIT that closed the round. No <c>rs</c>, no money: the
+    /// bubble reads neither, and the matched total is the balanced game's — this one balances nothing.
+    /// </summary>
+    public JsonArray LobbyClose(int die1, int die2, int die3, long matched) =>
+        LobbyUpdate(new JsonObject
+        {
+            ["cmd"] = Int(TaiXiuMd5Wire.Result),
+            ["d1"] = Int(Face(die1)),
+            ["d2"] = Int(Face(die2)),
+            ["d3"] = Int(Face(die3)),
+        });
 
     private static NotSupportedException NotThisWire(string what) => new($"Tài Xỉu MD5's wire has no {what}.");
+
+    /// <summary>
+    /// The phase a snapshot says and the result it shows — the window's 2000 and the icon's 2011 alike: the result phase only with this
+    /// round's dice (the last of <c>htr</c> IS this round then, TaiXiuSnapshot.History) and its <c>rs</c>, read with its close; without them
+    /// gS 1, nothing shown (TXM:889-890).
+    /// </summary>
+    private static (TaiXiuPhase Phase, TaiXiuPastResult? Shown) Shown(TaiXiuSnapshot snapshot)
+    {
+        if (snapshot.Phase != TaiXiuPhase.Result)
+        {
+            return (snapshot.Phase, null);
+        }
+
+        return snapshot.History is [.., var last] && last.Sid == snapshot.Sid && snapshot.ResultString is not null
+            ? (TaiXiuPhase.Result, last)
+            : (TaiXiuPhase.Waiting, null);
+    }
+
+    /// <summary>Each side's money as the bubble reads it, <c>[{eid, v}]</c>: Tài's <c>eid</c> 1, anything else Xỉu's (TXN5:190-197).</summary>
+    private static JsonArray LobbySides(long taiStake, long xiuStake) =>
+    [
+        new JsonObject { ["eid"] = Int(TaiXiuMd5Wire.Tai), ["v"] = Int(taiStake) },
+        new JsonObject { ["eid"] = Int(TaiXiuMd5Wire.Xiu), ["v"] = Int(xiuStake) },
+    ];
+
+    /// <summary>Tài Xỉu's 1015, <c>[5,{cmd:1015, d}]</c>: the MD5 bubble reads <c>d.cmd</c> 2005, 2006, 2007 (TXN5:185-213), Tài Xỉu's 1002, 1004, 1008.</summary>
+    private static JsonArray LobbyUpdate(JsonObject change) => Frame(new JsonObject { ["cmd"] = Int(TaiXiuMd5Wire.LobbyUpdate), ["d"] = change });
 
     /// <summary>
     /// One side in <c>bs</c>: <c>eid</c>, <c>v</c> its money, <c>bc</c> its players; <c>b</c> the receiver's own stake on it, in a

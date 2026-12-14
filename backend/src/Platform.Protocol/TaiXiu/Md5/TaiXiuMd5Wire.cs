@@ -32,6 +32,17 @@ public static class TaiXiuMd5Wire
     public const long Result = 2006;
     public const long Totals = 2007;
 
+    /// <summary>
+    /// The lobby icon's snapshot, <c>SUBSCRIBLE_TAIXIU_MD5_LOBBY</c> (MCH:249 Hitclub, 251 Go88): only the MD5 bubble reads it (TXN5:185,
+    /// 254-283 = T103/TXMd5MinigameNode.ts); no client sends it — the server tells it from the lobby's 10001 (contract §3.10).
+    /// </summary>
+    public const long LobbySnapshot = 2011;
+
+    /// <summary>
+    /// The lobby icon's update, Tài Xỉu's <c>UPDATE_TO_ZONE</c> (MCH:55), never renumbered: <c>{d:{cmd:2005|2006|2007, …}}</c> (TXN5:185-213).
+    /// </summary>
+    public const long LobbyUpdate = 1015;
+
     /// <summary>The minigame socket's error frame: <c>[5,{cmd:1, c, mgs}]</c> (MGN:943-949 = T589/MiniGameNode.ts).</summary>
     public const long Error = 1;
 

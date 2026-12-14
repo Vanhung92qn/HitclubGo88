@@ -101,7 +101,8 @@ internal static class TaiXiuMd5Hosting
                     new TaiXiuUnsubscribeCommand(wire),
                     new TaiXiuMd5SessionDetailCommand(store, database, view),
                     new TaiXiuChatCommand(provider.GetRequiredKeyedService<ITaiXiuChat>(game), database, wire),
-                    new TaiXiuClassicJackpotHistoryCommand(store, database, wire, provider.GetRequiredService<BusinessCalendar>()));
+                    new TaiXiuClassicJackpotHistoryCommand(store, database, wire, provider.GetRequiredService<BusinessCalendar>()),
+                    new TaiXiuLobbyFollower(narrator));
             });
     }
 }

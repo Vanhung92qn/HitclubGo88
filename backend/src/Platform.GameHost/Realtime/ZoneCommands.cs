@@ -259,8 +259,9 @@ internal sealed class ZoneCommands
         ArgumentNullException.ThrowIfNull(xocDiaLive);
         ArgumentNullException.ThrowIfNull(taiXiuMd5);
         // The lobby's 10001 is the jackpots' AND the lobby icons' on this client — Tài Xỉu's (1015, 1016), Tài Xỉu Live's (10003), Xóc Đĩa
-        // Live's (10004): one command, all served; its 10002 stops the icons (docs/cong/go88/HOP-DONG-LIVE.md §4).
-        ILobbyFollower[] followers = [taiXiu.LobbyFollower(), taiXiuLive.LobbyFollower, xocDiaLive.LobbyFollower];
+        // Live's (10004), Tài Xỉu MD5's (2011 and 1015, HOP-DONG-TAI-XIU-MD5.md §3.10): one command, all served; its 10002 stops the icons
+        // (docs/cong/go88/HOP-DONG-LIVE.md §4).
+        ILobbyFollower[] followers = [taiXiu.LobbyFollower(), taiXiuLive.LobbyFollower, xocDiaLive.LobbyFollower, taiXiuMd5.LobbyFollower];
         var slotCommands = new List<ZoneCommand>(slots.Declared.Count);
         var followed = 0;
         foreach (var command in slots.Declared)

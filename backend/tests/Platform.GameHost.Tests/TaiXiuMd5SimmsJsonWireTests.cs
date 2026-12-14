@@ -176,13 +176,12 @@ public sealed class TaiXiuMd5SimmsJsonWireTests
     [Fact]
     public void The_md5_wire_shows_a_commitment_on_its_own_plugin_and_builds_none_of_the_family_frames_its_client_never_reads()
     {
-        Assert.Equal(("taixiuKCBPlugin", true, false, false), (Md5Wire.Plugin, Md5Wire.ShowsCommitment, Md5Wire.ShowsJackpot, Md5Wire.ShowsLobby));
+        Assert.Equal(("taixiuKCBPlugin", true, false, true), (Md5Wire.Plugin, Md5Wire.ShowsCommitment, Md5Wire.ShowsJackpot, Md5Wire.ShowsLobby));
         Assert.Throws<NotSupportedException>(() => Md5Wire.NewRound(1));
         Assert.Throws<NotSupportedException>(() => Md5Wire.Result(1, 2, 3, null, null));
         Assert.Throws<NotSupportedException>(() => Md5Wire.SettlementForBettor(1, 0, 1, 0));
         Assert.Throws<NotSupportedException>(() => Md5Wire.SettlementForWatcher(0));
         Assert.Throws<NotSupportedException>(() => Md5Wire.SessionDetail(1, 1, 2, 3, 0, []));
-        Assert.Throws<NotSupportedException>(() => Md5Wire.LobbyNewRound());
         // The 2009 request writes sid and aid as strings (TXR:61-67).
         Assert.True(Md5Wire.TryReadNumber(JsonValue.Create("1200"), out var sid));
         Assert.Equal(1200, sid);
@@ -254,6 +253,54 @@ public sealed class TaiXiuMd5SimmsJsonWireTests
 
         static (bool Valid, bool AllIn) Read(string body) =>
             (TaiXiuMd5Bets.TryReadAllIn(JsonNode.Parse(body)!.AsObject(), out var allIn), allIn);
+    }
+
+    /// <summary>
+    /// 2011, the lobby icon's snapshot (TXN5:254-283 = T103/TXMd5MinigameNode.ts; contract §3.10; step M3e): gS, rmT, tFB, tFP and each
+    /// side's money <c>bs</c> — without it the bubble zeroes both totals (TXN5:263-281) — at every phase; the dice in the result phase alone
+    /// with the round's own dice and rs, as the window's 2000. Never the md5, rs, wm or a player's own stake: the bubble reads none.
+    /// </summary>
+    [Fact]
+    public void The_lobby_icons_snapshot_tells_the_clock_and_both_sides_money_and_the_dice_only_of_a_round_shown_with_its_own()
+    {
+        var betting = new TaiXiuSnapshot(
+            1201, TaiXiuPhase.Betting, 37_000, 50_000, 15_000, History, new TaiXiuSideTotals(1_940_000, 16), new TaiXiuSideTotals(2_500_000, 18),
+            new TaiXiuOwnBet(TaiXiuMd5Wire.Xiu, 50_000), [], Md5: Md5);
+        AssertFrame(
+            """[5,{"cmd":2011,"gS":2,"rmT":37000,"tFB":50000,"tFP":15000,"bs":[{"eid":1,"v":1940000},{"eid":2,"v":2500000}]}]""",
+            Md5Wire.LobbySnapshot(betting));
+
+        var result = new TaiXiuSnapshot(
+            1201, TaiXiuPhase.Result, 12_000, 50_000, 15_000, [.. History, new TaiXiuPastResult(1201, 6, 5, 4)],
+            new TaiXiuSideTotals(30_000, 1), new TaiXiuSideTotals(20_000, 1), new TaiXiuOwnBet(TaiXiuMd5Wire.Tai, 30_000, Returned: 59_400), [],
+            Md5: Md5, ResultString: Rs);
+        AssertFrame(
+            """[5,{"cmd":2011,"gS":3,"rmT":12000,"tFB":50000,"tFP":15000,"bs":[{"eid":1,"v":30000},{"eid":2,"v":20000}],"d1":6,"d2":5,"d3":4}]""",
+            Md5Wire.LobbySnapshot(result));
+
+        // The window's rule (A_result_phase_snapshot_without_its_rounds_dice_or_rs_is_sent_as_waiting_never_as_a_result): without the round's
+        // own dice, or its rs, gS 1 and no dice — never the round before shown as this one's.
+        foreach (var partial in new[] { result with { History = History }, result with { ResultString = null } })
+        {
+            var body = Md5Wire.LobbySnapshot(partial)[1]!;
+            Assert.Equal(1, body["gS"]!.GetValue<long>());
+            Assert.Null(body["d1"]);
+        }
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => Md5Wire.LobbySnapshot(betting with { RemainingMilliseconds = -1 }));
+    }
+
+    /// <summary>
+    /// Tài Xỉu's 1015 to the MD5 bubble (TXN5:185-213; step M3e): a new round 2005 with nothing else — it counts from the tFB of its 2011 —,
+    /// each side's money 2007 (no gBB, as the window's), the close 2006 with the dice alone — no rs, no money.
+    /// </summary>
+    [Fact]
+    public void The_lobby_icons_updates_wrap_a_new_round_the_totals_and_the_close_dice_in_1015()
+    {
+        AssertFrame("""[5,{"cmd":1015,"d":{"cmd":2005}}]""", Md5Wire.LobbyNewRound());
+        AssertFrame("""[5,{"cmd":1015,"d":{"cmd":2007,"bs":[{"eid":1,"v":1940000},{"eid":2,"v":2500000}]}}]""", Md5Wire.LobbyTotals(1_940_000, 2_500_000));
+        AssertFrame("""[5,{"cmd":1015,"d":{"cmd":2006,"d1":6,"d2":5,"d3":4}}]""", Md5Wire.LobbyClose(6, 5, 4, matched: 20_000));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Md5Wire.LobbyClose(0, 5, 4, 0));
     }
 
     [Fact]

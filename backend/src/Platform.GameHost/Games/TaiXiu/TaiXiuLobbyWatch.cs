@@ -15,12 +15,17 @@ namespace Platform.GameHost.Games.TaiXiu;
 /// <remarks>
 /// The zone's 1005 suspends it — the game's window tells it everything then, and the icon reads the window's frames as well
 /// (T095/TXMinigameNode.ts:219-240) —, its 1006 resumes it with a fresh 1016 (<see cref="Resume"/>). Its key in the zone,
-/// <see cref="Key"/>, is never on the wire: it keeps the icon's watch apart from the window's (<c>taixiuPlugin</c>).
+/// <see cref="KeyOf"/> its game's plugin, is never on the wire: it keeps the icon's watch apart from the window's (<c>taixiuPlugin</c>),
+/// and one game's icon apart from another's — Tài Xỉu's and MD5's follow on one zone, each its own round (MD5's 2011 and 1015,
+/// docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md §3.10).
 /// </remarks>
 internal sealed class TaiXiuLobbyWatch : IZoneWatch, IPacedWake
 {
-    /// <summary>The zone's key of this watch: the game's plugin and the place it is watched from — not a name the client sends.</summary>
-    public const string Key = "taixiuPlugin@lobby";
+    /// <summary>
+    /// The zone's key of the icon watch of the game on <paramref name="plugin"/>: the game's plugin and the place it is watched from — not
+    /// a name the client sends. Tài Xỉu's is <c>taixiuPlugin@lobby</c>, as it always was.
+    /// </summary>
+    public static string KeyOf(string plugin) => plugin + "@lobby";
 
     /// <summary>
     /// Frames a zone may have waiting for its turn; with more, it is behind and takes a 1016 in their place. The icon is told at most a
@@ -57,9 +62,11 @@ internal sealed class TaiXiuLobbyWatch : IZoneWatch, IPacedWake
         _zone = zone;
         _suspended = suspended;
         Codec = zone.PushCodec;
+        Plugin = narrator.LobbyKey;
     }
 
-    public string Plugin => Key;
+    /// <summary>The zone's key of this watch, its narrator's (<see cref="KeyOf"/>).</summary>
+    public string Plugin { get; }
 
     /// <summary>The frame type the zone logged in with: everything told to it is encoded in it.</summary>
     public WebSocketMessageType Codec { get; }

@@ -264,8 +264,8 @@ internal sealed partial class TaiXiuNarrator(
         if (wire.ShowsLobby)
         {
             // The window tells the zone everything from now on: its lobby icon reads the window's frames (TXN:219-240). Only this game's
-            // window: the icon follows Tài Xỉu 100, and a window of another game (MD5) tells it nothing.
-            (zone.Watching(TaiXiuLobbyWatch.Key) as TaiXiuLobbyWatch)?.Suspend();
+            // icon, under this narrator's key: Tài Xỉu 100's icon follows its round while MD5's window is open, and MD5's while 100's is.
+            (zone.Watching(LobbyKey) as TaiXiuLobbyWatch)?.Suspend();
         }
         lock (_gate)
         {
@@ -320,6 +320,9 @@ internal sealed partial class TaiXiuNarrator(
 
     /// <summary>The plugin its zones' watches are kept under (<see cref="ITaiXiuWire.Plugin"/>): one zone may watch two games of the family.</summary>
     public string Plugin => wire.Plugin;
+
+    /// <summary>The key its zones' lobby icon watches are kept under (<see cref="TaiXiuLobbyWatch.KeyOf"/>): each game's icon its own.</summary>
+    public string LobbyKey => TaiXiuLobbyWatch.KeyOf(wire.Plugin);
 
     /// <summary>The narrator's monotonic clock, for a zone that asks whether its frames waited past their deadline.</summary>
     public long Timestamp => time.GetTimestamp();

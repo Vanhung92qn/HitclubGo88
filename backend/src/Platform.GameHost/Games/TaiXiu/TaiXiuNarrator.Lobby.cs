@@ -35,7 +35,7 @@ internal sealed partial class TaiXiuNarrator
             throw new InvalidOperationException("This host's Tài Xỉu wire tells its lobby nothing: no zone of it follows the round from the lobby.");
         }
 
-        if (zone.Watching(TaiXiuLobbyWatch.Key) is not TaiXiuLobbyWatch watch)
+        if (zone.Watching(LobbyKey) is not TaiXiuLobbyWatch watch)
         {
             watch = new TaiXiuLobbyWatch(this, zone, suspended: zone.IsWatching(Plugin));
             zone.Watch(watch);

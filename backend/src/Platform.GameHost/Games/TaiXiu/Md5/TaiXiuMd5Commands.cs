@@ -20,8 +20,15 @@ internal sealed class TaiXiuMd5Commands(
     TaiXiuUnsubscribeCommand unsubscribe,
     TaiXiuMd5SessionDetailCommand sessionDetail,
     TaiXiuChatCommand chat,
-    TaiXiuClassicJackpotHistoryCommand jackpotHistory)
+    TaiXiuClassicJackpotHistoryCommand jackpotHistory,
+    TaiXiuLobbyFollower lobbyFollower)
 {
+    /// <summary>
+    /// MD5's icon in the generation-B lobby, one of the followers of the lobby's 10001 and 10002 (<see cref="TaiXiuLobbyFollower"/>; 2011 and
+    /// 1015, docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md §3.10): its own watch in the zone, apart from Tài Xỉu 100's (<see cref="TaiXiuLobbyWatch.KeyOf"/>).
+    /// </summary>
+    public ILobbyFollower LobbyFollower => lobbyFollower;
+
     /// <summary>Bets per socket, as Tài Xỉu 100's (<see cref="TaiXiuClassicCommands.Bets"/>): 10 at once, then one every half second.</summary>
     public static readonly RequestBudget Bets = new("taixiu md5 bets", 10, TimeSpan.FromMilliseconds(500));
 

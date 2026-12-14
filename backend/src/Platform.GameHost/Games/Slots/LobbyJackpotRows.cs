@@ -3,6 +3,7 @@ using Platform.Infrastructure.Games.TrenDuoi;
 using Platform.Protocol.Slots;
 using Platform.Infrastructure.Games.TaiXiu.Classic;
 using Games.TaiXiu.Classic;
+using Platform.Protocol.TaiXiu.Md5;
 
 namespace Platform.GameHost.Games.Slots;
 
@@ -43,12 +44,26 @@ internal sealed class NoLobbyJackpotRows : ILobbyJackpotRows
 /// left (the lobby list's rule, C4b); <c>lRs</c> the totals of the last <see cref="ResultsShown"/> SETTLED rounds
 /// (<see cref="TaiXiuClassicJackpotHistoryStore.ReadLobbyRowAsync"/>). Its jackpot off, no row: a row without <c>J</c> would show
 /// <c>undefined</c> — and the Hitclub icon's road (<c>lRs</c>) waits for it (docs/cong/go88/HOP-DONG-TAI-XIU.md §1).</item>
+/// <item>Tài Xỉu MD5 (2100, the client's gid 101 — the row is written under it), on a portal that serves it (<paramref name="taiXiuMd5"/>)
+/// and while its game is open: <c>{gid:101, b:0, aid:1, J:0, lRs}</c> for the Hitclub tile's road (configLobby.json <c>soiCauData</c>
+/// <c>jackpotGameID</c> 101; Go88's lobby has none and reads no <c>lRs</c>). <c>lRs</c> the totals of the last <see cref="ResultsShown"/>
+/// SETTLED rounds, fewer while it has fewer — the tile's first marks stay blank then, as Tài Xỉu 100's (the lead's Q3 of M3e, 2026-12-15).
+/// <c>J</c> is <see cref="Md5Jackpot"/>: MD5 has no jackpot.</item>
 /// </list>
 /// </summary>
-internal sealed class SimmsJsonLobbyJackpotRows(TrenDuoiHistoryStore trenDuoi, TaiXiuClassicJackpotHistoryStore taiXiu, bool taiXiuJackpot) : ILobbyJackpotRows
+internal sealed class SimmsJsonLobbyJackpotRows(
+    TrenDuoiHistoryStore trenDuoi, TaiXiuClassicJackpotHistoryStore taiXiu, bool taiXiuJackpot, TaiXiuLobbyResults? taiXiuMd5) : ILobbyJackpotRows
 {
     /// <summary>The totals the Hitclub icon draws: its ten marks (LobbySoiCauGameIcon's <c>icons</c> in NewLobby.prefab), the newest last.</summary>
     public const int ResultsShown = 10;
+
+    /// <summary>
+    /// <c>J</c> of MD5's row: 0, a constant of the wire — NEVER read from the house fund or any account (the lead's Q2 of M3e, 2026-12-15).
+    /// No client draws it: MD5's tile has two labels, its sides' totals, and its jackpot goes to a third it does not have (<c>indexKey</c>
+    /// "2", JackpotConfigManager.ts:90-93 ⇒ LobbyViewController.ts:1120-1143); the jackpot table has no line of gid 101
+    /// (configJackpotsNode.json). A row without <c>J</c> would hand the client <c>undefined</c> (MiniGameData.ts:110-133).
+    /// </summary>
+    public const long Md5Jackpot = 0;
 
     public async Task<IReadOnlyList<LobbyJackpotShown>> ReadAsync(CancellationToken cancellationToken)
     {
@@ -58,6 +73,11 @@ internal sealed class SimmsJsonLobbyJackpotRows(TrenDuoiHistoryStore trenDuoi, T
         if (taiXiuJackpot && await taiXiu.ReadLobbyRowAsync(ResultsShown, cancellationToken).ConfigureAwait(false) is { } row)
         {
             rows.Add(new LobbyJackpotShown(TaiXiuClassicGame.GameId, 0, row.Amount, row.Totals));
+        }
+
+        if (taiXiuMd5 is not null && await taiXiuMd5.ReadAsync(ResultsShown, cancellationToken).ConfigureAwait(false) is { } totals)
+        {
+            rows.Add(new LobbyJackpotShown(TaiXiuMd5Wire.ClientGameId, 0, Md5Jackpot, totals));
         }
 
         return rows;
