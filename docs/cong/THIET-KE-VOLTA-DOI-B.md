@@ -1,6 +1,6 @@
 # Thiết kế: Volta đời B (Hitclub, Go88) trên bản 313 `Classic`
 
-Ngày: 2026-12-15 · Trạng thái: ĐỀ XUẤT — chờ lead cổng duyệt (§8). Việc 3 của làn Live đời B (`H:\giao-viec\hitgo-live-doi-b.md`).
+Ngày: 2026-12-15 · Trạng thái: HIỆN HÀNH — lead cổng DUYỆT 15/12 (§8.1); làm sau C5 C1–C7. Việc 3 của làn Live đời B (`H:\giao-viec\hitgo-live-doi-b.md`).
 Cho client đời B chơi Volta `sb_volta` trên bản 313 `Classic` đang chạy cho Sunwin: cùng luật, cùng lớp tiền Live chung, trận và kết quả
 lấy qua relay như hôm nay. Gốc: [`DOI-CHIEU-NHA-CUNG-CAP.md`](DOI-CHIEU-NHA-CUNG-CAP.md) §5, §7.2 câu 4. Cùng khuôn với
 [`THIET-KE-C5-DOI-B.md`](THIET-KE-C5-DOI-B.md); xác thực dùng chung kết luận của nó (§9 bên đó).
@@ -230,8 +230,11 @@ theo §8 câu 3.
   - `urlSetting` = `/volta/setting?agentId=` cùng origin (VCM:55-61);
   - bỏ nhánh tải từ GitHub và khoá localStorage của nó (VLS:101-146);
   - bỏ host oauth (VCM:56, 59).
-- Nối lại chat: theo §8 câu 5.
-- Mở công tắc 313 trên cổng: theo §8 câu 6.
+- Nối lại chat: gọi `OnReconectSuccess` khi socket mini nối lại xong (§8.1 câu 5).
+- Viết đặc tả các vá này vào `VA-CLIENT.md` của từng cổng, trạng thái CHỜ GÓI; làn Client đời B áp vào bản build gộp kế (§8.1 câu 5).
+- **Thiếu V7 thì Volta không vào được.** Không vá, client hỏi setting ở `gali.sb21.net` (VCM:55-57). CSP của cổng chỉ cho `connect-src
+  'self'` (`deploy/portal/Caddyfile:37`) nên bị chặn. Nhánh dự phòng tải từ GitHub (VLS:116-145) cũng bị chặn. Client hiện "Không thể kết nối
+  tới máy chủ!" rồi về sảnh (VLS:147-154). ⇒ Công tắc 313 trên cổng chỉ mở sau khi bản client mang V7 phát hành (§8.1 câu 6).
 - → verify: build client; nhật ký mạng không có `sb21`, `sportb2`, `githubusercontent`; CSP sạch.
 - Chủ thử trên client thật của hai cổng: vào game, cược Nhà / Khách, thấy kết quả và MD5, lịch sử, video, chat.
 
@@ -261,6 +264,31 @@ theo §8 câu 3.
 6. **Công tắc 313 trên hai cổng**: giữ đóng tới khi V1–V7 lên main và đã deploy; mở theo luật "game xong thì mở" của cổng. 313 cũng là
    bản Sunwin đang mở, nhưng công tắc theo từng database nên không đụng Sunwin.
 7. **Thứ tự**: Volta sau C5 C1–C7 (em đề xuất), hay chen sau C4?
+
+### 8.1 Lead cổng chốt 15/12
+
+1. **B.** `IVoltaClassicWire` đăng ký MỘT lần trong `SocketDialects`, như `ITaiXiuWire`. Điều kiện:
+   - bài byte Sunwin trước / sau cho MỌI tuyến Volta (REST + khung), ở cả MessagePack và JSON nếu tuyến có;
+   - bộ Volta Sunwin chạy lại không sửa dòng nào;
+   - dây chưa đăng ký ⇒ host chết lúc khởi động, có bài chứng minh.
+2. **Chữ trả lời cược**: đúng 6 câu ở §8 câu 2, `errorCode` = 1 + `message`.
+   - Chưa rõ (`MayBeTaken`) KHÔNG BAO GIỜ là thành công. Đột biến V4: trả `{}` cho `MayBeTaken` ⇒ bài đỏ.
+   - Client đời B đã có chuỗi riêng cho trường hợp nào (tệp ngôn ngữ, prefab) thì dùng nguyên chuỗi đó, dẫn `file:dòng` trong hợp đồng.
+3. **Ô `1`: (b).** Bật khi trận đã bắt đầu VÀ đã có link, chờ tối đa 10 s sau giờ bắt đầu; quá 10 s chưa có link thì bật không link (như Sunwin).
+   - Số đo của lead trên DB Hitclub (trận về qua relay), 313:
+     - 2.734 trận từ 12/12 13:37Z, 99,9 % có `video_link`; mọi trận đã kết thúc (2.711) đều có link;
+     - dò 6 phút, 3 s một lần (15/12 ~19:33–19:39Z): 6 trận, lúc bắt đầu 0/6 có link; link đến lúc +2, +3, +3, +3, +3, +4 s.
+   - ⇒ Kiểu Sunwin gần như trận nào cũng mất video; trần 10 s phủ hết mẫu.
+   - Bài: link lúc +3 s ⇒ ô `1` bật đúng +3 s; không link ⇒ bật lúc +10 s. Đột biến bỏ điều kiện link ⇒ đỏ.
+   - Video mở ngay từ đầu.
+4. **429**: giữ bộ giới hạn; ghi rủi ro vào hợp đồng, kèm nhịp REST đo được của client (thống kê khi đổi trận, số dư sau mỗi cược).
+5. **Chat sau khi nối lại: (a)**, vá client gọi `OnReconectSuccess`.
+   - Mọi vá V7 (cùng origin, bỏ GitHub / oauth, `OnReconectSuccess`) theo luật gom vá nhỏ, build một lần: em viết đặc tả vá (tệp, dòng, lý
+     do, cách kiểm) vào `VA-CLIENT.md` của từng cổng, trạng thái CHỜ GÓI.
+   - Làn Client đời B áp vào bản build gộp kế; em không tự build client; phát hành vẫn chờ chủ.
+6. **Công tắc 313 hai cổng**: giữ ĐÓNG. Mở theo luật "game xong thì mở" khi V1–V6 đã lên main và deploy hai cổng, VÀ bản client mang V7 đã
+   phát hành — trừ khi thiếu V7 vẫn chơi được (chỉ thiếu chat sau khi nối lại) thì mở sau V6. Phải ghi rõ thiếu V7 thì cái gì hỏng (V7).
+7. **Thứ tự**: Volta SAU C5 C1–C7.
 
 ## 9. Đính chính tài liệu
 
