@@ -598,7 +598,11 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
         var player = await host.SignUpAsync("bancagw19", "lasered1");
         await using var lobby = await host.ConnectAsync(Lobby(player.Tokens.AccessToken));
         var ticket = await EnterAsync(lobby);
-        var (session, world, worldStart) = await MoveWorldToAsync(host, player.PlayerId, FishKinds.LaserSquid);
+        // A squid with three plain fish swimming from 2 s into its path to 16 s, each 4 s from its end or more: the desk's seed is drawn
+        // at random, and about one world in fifty has fewer near its first squid.
+        var (session, world, worldStart) = await MoveWorldToAsync(host, player.PlayerId, FishKinds.LaserSquid,
+            (schedule, squid) => schedule.SwimmingAt(squid.AtMs + 16_000)
+                .Count(fish => fish.AtMs <= squid.AtMs + 2_000 && fish.EndMs - squid.AtMs > 20_000 && ThiemThu.KindOf(fish.Kind).Role == FishRole.Fixed) >= 3);
         await using var seat = await host.ConnectAsync(ticket);
         await seat.SendAsync(BanCaWire.GameJoinDesk, new JsonObject { ["dId"] = "" });
         await seat.ReceiveUntilAsync(BanCaWire.GameBoard);
@@ -687,9 +691,11 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
 
     /// <summary>
     /// The session's desk's world moved — as the owner, its guard off — so that now is 2 s into the path of its first fish of
-    /// <paramref name="kind"/> that swims long: the desk is opened on the host by the first 3001, which reads the moved row.
+    /// <paramref name="kind"/> that swims long (and <paramref name="fits"/>, when given): the desk is opened on the host by the first
+    /// 3001, which reads the moved row.
     /// </summary>
-    private static async Task<(BanCaSessionRow Session, FishSchedule World, long WorldStart)> MoveWorldToAsync(BanCaHost host, long playerId, int kind)
+    private static async Task<(BanCaSessionRow Session, FishSchedule World, long WorldStart)> MoveWorldToAsync(
+        BanCaHost host, long playerId, int kind, Func<FishSchedule, Spawn, bool>? fits = null)
     {
         var store = host.Services.GetRequiredService<BanCaSessionStore>();
         var session = (await store.FindOpenAsync(playerId, Ct))!;
@@ -697,7 +703,7 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
         var world = ThiemThu.WorldOf(desk.Seed, RoomKind.Normal);
         var fish = Enumerable.Range(0, 200).Select(index => world.Phase(index * 2))
             .SelectMany(phase => phase.Spawns)
-            .First(spawn => spawn.Kind == kind && spawn.EndMs - spawn.AtMs > 15_000);
+            .First(spawn => spawn.Kind == kind && spawn.EndMs - spawn.AtMs > 15_000 && (fits is null || fits(world, spawn)));
         var worldStart = Now() - (fish.AtMs + 2_000);
         await using (var connection = await host.Db.Admin.OpenConnectionAsync(Ct))
         await using (var transaction = await connection.BeginTransactionAsync(Ct))

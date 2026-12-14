@@ -3,6 +3,22 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Bắn Cá: bài laser của cổng chọn con mực có ba cá thường quanh nó (bài đỏ ~2 % lượt, có từ trước B3)
+
+- **Việc**: `BanCaGatewayTests.A_squid_grants_a_laser…` đỏ ở lượt cuối của B3 bước 2 (cần 3 cá thường còn trên 4 s, chỉ có 2).
+  Hạt của bàn rút bằng `RandomNumberGenerator`. `MoveWorldToAsync` đặt bàn vào 2 s sau con mực ĐẦU TIÊN bơi dài. Đo trên 6 001 hạt:
+  122 hạt có dưới 3 cá ở chỗ đó; mã main và mã B3 ghi ra cùng một tệp, trùng từng byte.
+- **Sửa** (chỉ bài):
+  - `MoveWorldToAsync` nhận thêm điều kiện chọn cá (`fits`, mặc định không có);
+  - bài laser chọn con mực đầu tiên có ba cá thường bơi suốt từ 2 s đến 16 s sau khi mực vào, con nào cũng còn ít nhất 4 s tới
+    cuối đường ở mốc 16 s;
+  - phải xét cả khoảng, không một mốc: `SwimmingAt` trả rỗng khi thế giới đã sang đàn cá.
+- **Kiểm bằng phép dò** (tạm, không commit):
+  - luật chọn mới: 6 001/6 001 hạt có con mực; ở mọi độ trễ 0–14 s (bước 250 ms) đều có từ 3 cá trở lên;
+  - các bài cùng hình dạng trong tệp không phụ thuộc hạt, nên không sửa (0 hạt hỏng): bài bắt một cá và bài bắn liên tiếp ở 30–40 s
+    của thế giới, bài ếch ở 88–115 s.
+- Không đột biến: chỉ sửa bài, không chạm mã tiền.
+
 ## 2026-12-14 — Bắn Cá đời B, B3 bước 2: luật Hải Thần (2400) + V600 — bảy mức, mầm hũ 5 000 000, CHECK số mức theo bản (nhánh `portal/mini-genb`)
 
 - **Việc** (plan B3 lead cổng duyệt 14/12, các chốt B-1…B-7): bộ luật của bản 1999 và số tiền riêng của nó. Công tắc 2400 vẫn ĐÓNG.
