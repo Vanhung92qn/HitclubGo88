@@ -3,6 +3,21 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Lead cổng: `GameSwitchTests` đếm thêm hai dòng công tắc của V571 + V572 (62) (nhánh `portal/hitgo-stack`)
+
+- **Việc:** hai khẳng định `count(*) FROM game.game_switch` trong `GameSwitchTests` vẫn đòi 60. Nhưng V571 (Kim Cương AnyTwo, 2202,
+  `1e34358d`) và V572 (Sâm Lốc có đôi thông, 2002, `ec070e8b`) mỗi tệp chèn một dòng công tắc ĐÓNG ⇒ 62. Hai bài đỏ trên main từ khi
+  hai migration đó vào.
+  - Ai thấy: lượt kiểm rộng của làn Phương ngữ ở C4a. Lead cổng chạy lại trên main `e57a9527` (cây backend `398dd0d5`): 2 đỏ, "Expected:
+    60, Actual: 62".
+  - Sửa (chỉ test): hai dòng chú thích theo khuôn sẵn có ("And … closed too.") và 60 → 62 ở cả hai chỗ.
+- **Kiểm:** build `Platform.Ledger.Tests --no-incremental` 0 cảnh báo 0 lỗi; `GameSwitchTests` 35/35 trên PG; `--list-tests` 35, có đủ hai
+  bài trước đó đỏ.
+- **Bài học (lead cổng):** cả hai migration thuộc dải V570–V579 của các làn cổng. Lượt soát của lead cổng chỉ chạy bộ test nhắm đích nên
+  bỏ sót. Từ nay: migration nào chèn `game.game_switch` thì soát phải chạy `GameSwitchTests`.
+- **Còn đỏ trên main, không thuộc làn cổng:** `RoundReconciliationTests.Sicbo_closed_by_its_switch_is_told_once_it_has_had_a_round_and_not_before`
+  chèn `sicbo_round` thiếu `key_r` (NOT NULL từ V554) ⇒ 23502. Đã báo lead gốc.
+
 ## 2026-12-14 — Cổng Hitclub + Go88: deploy lại hai cổng sau đợt Sunwin J (nút nổ hũ admin kiểm công tắc hũ của mọi gid) (nhánh `portal/hitgo-stack`)
 
 - **Việc:** lead cổng deploy lại hai cổng từ main sạch `e50af238`, sau khi lead đã deploy Sunwin J (`4b32d7b2`).
