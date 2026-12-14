@@ -72,9 +72,11 @@ public sealed partial class SocketGatewayTests
         Assert.Equal("Cược không hợp lệ", (await ReceiveC5Async(page, code: 1))["message"]!.GetValue<string>());
         Assert.Equal(Grant - 90_000, await MainBalanceAsync(host, "xdc001"));
 
-        // A second page sees our players' money on the table, and how many bet.
+        // A second page sees our players' money on the table, and how many bet. The table is read again every 500 ms: one read between the
+        // two bets above shows 4 đỏ at 50,000 with three gates already — the page waits for the read that holds both.
         using var other = await ConnectC5Async(host, $"?gameId=xd_77786&token={await TicketOfAsync(host, bob)}&tableId=77786");
-        var seen = await ReceiveBauCuaAsync(other, frame => frame["code"]!.GetValue<int>() == 101 && frame["tableBets"]!.AsObject().Count == 3);
+        var seen = await ReceiveBauCuaAsync(
+            other, frame => frame["code"]!.GetValue<int>() == 101 && frame["tableBets"]?["4_red"]?.GetValue<long>() == 60_000);
         Assert.Equal("""{"4_red":60000,"even":10000,"2_red":20000}""", seen["tableBets"]!.ToJsonString());
         Assert.Equal(1, seen["players"]!.GetValue<int>());
 
