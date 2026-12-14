@@ -16,8 +16,8 @@ namespace Games.XocDia.LiveSevenGates;
 /// credited 1 980; on 2 Đỏ 2 Trắng 2 650 − 33 = 2 617; on 3-1 4 000 − 60 = 3 940; on 4 of a colour 16 000 − 300 = 15 700. Its jackpot (part of
 /// that rake, by the image) is step L5, not these rules.
 /// <para>
-/// The result is the number of RED faces <c>"0"</c>..<c>"4"</c> as the HITCLUB feed stores the round's <c>d1</c> (Hit/HitResultParser.cs) —
-/// whether <c>d1</c> counts red or white faces is measurement 1 of §7, still open: until it is made, the game's switch stays closed. Pure.
+/// The result is the number of RED faces <c>"0"</c>..<c>"4"</c> as the HITCLUB feed stores it (Hit/HitResultParser.cs): 4 less the round's
+/// <c>d1</c>, which counts the WHITE faces (measurement 1 of §7, 2026-12-14: the coins counted on the dealer table's video). Pure.
 /// </para>
 /// </summary>
 public sealed class XocDiaLiveSevenGatesRules : ILiveRules

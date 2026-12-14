@@ -123,8 +123,8 @@ Thứ tự gộp: L2d vào Sunwin TRƯỚC mọi thứ ghi ván 2305 / 2306 (§5
   `Games.XocDia/LiveSevenGates` (`XocDiaLiveSevenGatesRules`, 7 cửa) — lead cổng đồng ý 14/12; hai dòng `Live/Money/LiveRulesCatalog.cs`; hai dòng
   `docs/THUAT-NGU.md` trong cùng commit. Tỉ lệ theo ảnh luật (§6 câu 1), nguồn ghi trong chú thích luật: tên ảnh + đoạn chữ. Hũ không ở L2b
   (bước riêng L5): luật chưa là `ILiveJackpotRules`.
-  - Kết quả: TX `"d1d2d3"` như 305 (`Hit/HitResultParser.cs:24-31`); XĐ `"0".."4"` = số đồng ĐỎ (`Hit/HitResultParser.cs:34-42`) — đúng hay
-    ngược chờ §7 đo 1; trước khi đo xong, luật chỉ được dùng với công tắc đóng.
+  - Kết quả: TX `"d1d2d3"` như 305 (`Hit/HitResultParser.cs`, `Dice3`); XĐ `"0".."4"` = số đồng ĐỎ = 4 − `d1` của nguồn
+    (`Hit/HitResultParser.cs`, `XocDiaReds`): §7 đo 1 (14/12) cho thấy `d1` là số đồng TRẮNG; bản trước lưu `d1` nguyên, sửa ở gói "d1 = trắng".
   - Cửa XĐ theo `eid` của client: 0 = 4Đ, 1 = 3Đ1T, 2 = 2Đ2T, 3 = 1Đ3T, 4 = 4T, 5 = Chẵn, 6 = Lẻ (`G:T774/TableCellLSHXocDiaLive.ts:95-111`); TX
     1 = Tài, 2 = Xỉu (`G:T606/MiniGameData.ts:72-76`). Số cửa trong `game.live_bet.gate` là của luật, ánh xạ `eid` ở tầng dây (L4).
   - Verify: test thuần mọi kết quả (TX 216 bộ ba, XĐ 5 kết quả) × mọi cửa đúng bảng chủ chốt; tiền nguyên, phần lẻ theo quy tắc chung của
@@ -360,7 +360,8 @@ câu trả lời đó; câu 2, 5 lead cổng chốt 14/12; câu 4 (mã chuẩn) 
      chơi. Người chơi nhận đúng các nhãn trên với mọi cược bội 1 000. Luật chủ 14/12 "có trong ảnh thì bắt buộc theo" thắng quyết định 12/11
      "không phế cho Live"; quyết định đó vẫn giữ cho 305 / 306 Sunwin.
    - Tiền: tỉ lệ là số nguyên phần vạn, chia làm tròn xuống, phần lẻ theo `LiveSettlement` (`CLAUDE.md` §3.2 ý 8).
-   - XĐ: luật viết được ngay; chỉ dùng với công tắc đóng tới khi có §7 đo 1 (đỏ / trắng của `d1`).
+   - XĐ: luật viết được ngay; chỉ dùng với công tắc đóng tới khi có §7 đo 1 (đỏ / trắng của `d1`). Đo 1 xong 14/12: `d1` = trắng; công tắc
+     2306 vẫn đóng tới khi bản sửa parser lên production (và các điều kiện khác của L4 / L5).
 2. **Video — chốt (a) tắt** (lead cổng 14/12; không phải luật trong ảnh nên giữ): không `livestreamGames[gid]` trong hồ sơ; ẩn TV bằng vá client qua làn Client. Không hỏi chủ.
    (Đã loại: V-B của 305 / 306 với trang tự host — hình bàn Sunwin không khớp ván HITCLUB; vé HITCLUB khoá tên miền + IP.)
 3. **Hũ — (b) bắt buộc** (lead cổng đính chính 14/12 theo lời chủ ở câu 1: ảnh luật CÓ ghi luật hũ ⇒ theo ảnh; bỏ chốt (c) "không hũ + vá
@@ -412,7 +413,21 @@ Kết quả (lead chung đo 14/12, chỉ đọc):
 - Đo 5: `/opt/live-monitor/seed-hit/hit-seed.json` root:root 644, thư mục 755 ⇒ worker uid 1654 đọc được. Cùng thư mục còn `hit-seed-test.json`
   (600) ⇒ S-B (thư mục riêng chỉ một tệp) là đúng.
 - Đo 6: worker ra qua `live-gost:1080`; `live-gost` có chặng `-F` trùng proxy của monitor ⇒ cùng IP ra với monitor. L3 không cần thêm proxy.
-- Đo 3a: đang chạy (30 phút), chờ tệp tóm tắt. Đo 1: chờ lead cổng / chủ (việc nhìn hình), không chặn L2.
+- Đo 3a: đang chạy (30 phút), chờ tệp tóm tắt.
+- **Đo 1 (14/12, xong):** `d1` của Xóc Đĩa Live HITCLUB (1311) là **số đồng TRẮNG**; số đỏ trên video = 4 − `d1` ở mọi ván phân biệt được
+  (đếm trên popup video của dashboard, chỉ đọc; lead chung chuyển lead cổng):
+
+  | sid | `d1` | đỏ trên hình | trắng |
+  |---|---|---|---|
+  | 1022340 | 4 | 0 | 4 |
+  | 1022334 | 3 | 1 | 3 |
+  | 1022336 | 1 | 3 | 1 |
+  | 1022337 | 1 | 3 | 1 |
+  | 1022338 | 1 | 3 | 1 |
+
+  Đối chứng `d1` = 2 (1022333, 1022330): 2 đỏ + 2 trắng. Loại 1022339 (hai ván chốt cách ~4 s, khung dính đĩa ván sau). Video khớp vế "sáng cửa
+  + cầu `d = 4 − d1`" của controller V1, bác vế vẽ `chipDo`. Sửa: `Hit/HitResultParser.cs` lưu 4 − `d1` (gói "d1 = trắng", bài
+  `Live/Hit/HitXocDiaResultTests.cs` dùng đúng bảy ván trên); luật 2306 không đổi; tầng dây L4 gửi lại `d1` = 4 − số đỏ.
 - 1310 / 1320 nối lại mỗi ~4 s (lead chung đo 14/12, chỉ đọc): token trong seed đã chết; nguồn nhận đăng nhập, gửi lịch sử rồi đóng sau vài
   giây. Hết lúc 06:40Z khi seed mới được ghi. Giả thuyết keeper đá ta (G1) và nhịp ping (G3) bị bác bằng số đo. L2c (c) nhận ra chuỗi đó.
 - 1311 / 1321 không một dòng log trong 30 giờ: tác vụ kẹt trong `ConnectAsync` không hạn (H2). L2c (a) sửa cho bản sau; bản đang chạy chỉ

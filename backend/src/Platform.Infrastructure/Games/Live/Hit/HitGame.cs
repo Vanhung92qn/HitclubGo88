@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace Platform.Infrastructure.Games.Live.Hit;
 
-/// <summary>How a HITCLUB game's result is read: three dice (Tài Xỉu) or the red-coin count (Xóc Đĩa — top-level d1, 0..4).</summary>
+/// <summary>How a HITCLUB game's result is read: three dice (Tài Xỉu) or the red-coin count (Xóc Đĩa — 4 less the top-level d1, its white count).</summary>
 public enum HitResultKind
 {
     Dice3,
