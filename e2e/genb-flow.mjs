@@ -86,13 +86,13 @@ const KNOWN_DEFECTS = {
     userPopupErrorAt: 'getQRCode',
   },
 };
-// L1, of the builds named here only (reported to the portal lead 14/12, for the login lane or the client lane to fix): after each USER_INFO,
+// LD1, of the builds named here only (reported to the portal lead 14/12, for the login lane or the client lane to fix): after each USER_INFO,
 // LoadingScene.onUserInfoRespone asks logDeviceURL + "?fg=…" when the key is not null (Go88 LS:642-645) — its default is "" (GCM:57), so
 // a profile without the key has the page ask itself, and GameHTTPManager's onreadystatechange throws on JSON.parse of the release's
 // index.html. Excused only whole: one page error of that signature per such answer (HTML under "/?fg="), at most one per cmd 100.
 // And only on the build the portal lead reviewed (14/12): its commit AND its table of sha256 as the site serves it (genb-local.mjs
-// hashes the files) — the same commit with another table is red; a later build that still has L1 is red until reviewed again.
-// The fix is the client's (Go88 VA-CLIENT, "Vá L1"): with it built, this goes.
+// hashes the files) — the same commit with another table is red; a later build that still has LD1 is red until reviewed again.
+// The fix is the client's (Go88 VA-CLIENT, "Vá LD1"): with it built, this goes.
 const LOG_DEVICE_DEFECT = new Map([['go88 b29a73f31fbf124d78cd22af43915d9f635fc294', 'd4af0dba0b878947939b195ca92960286efe2c7cf164ba9ec2894fc4977bfc23']]);
 const NAME = /^[a-z0-9]{6,20}$/;
 if (!NAME.test(cfg.username)) throw new Error('the player\'s name is not one the server makes');
@@ -1193,13 +1193,13 @@ function withoutKnownDefects(rec) {
   };
 }
 
-// L1 taken out of the page errors (LOG_DEVICE_DEFECT), when it comes whole.
+// LD1 taken out of the page errors (LOG_DEVICE_DEFECT), when it comes whole.
 function withoutLogDevice(rec, seen) {
   const table = LOG_DEVICE_DEFECT.get(`${cfg.portal} ${cfg.clientCommit}`);
   if (table === undefined) return seen;
   const reviewed = { expected: table, served: cfg.clientTable || null, same: cfg.clientTable === table };
   if (!reviewed.same) {
-    console.log(`NOTE L1 not excused: build ${cfg.clientCommit.slice(0, 9)} serves table ${cfg.clientTable || 'none'}, not ${table}, the one reviewed`);
+    console.log(`NOTE LD1 not excused: build ${cfg.clientCommit.slice(0, 9)} serves table ${cfg.clientTable || 'none'}, not ${table}, the one reviewed`);
     return { ...seen, logDeviceTable: reviewed };
   }
   const isL1 = (v) => v.text.startsWith("SyntaxError: Unexpected token '<'") && /^\s*at JSON\.parse \(<anonymous>\) \| +at \S*onreadystatechange \(/.test(v.where ?? '');
@@ -1207,7 +1207,7 @@ function withoutLogDevice(rec, seen) {
   const errors = seen.pageErrors.filter(isL1).length;
   const lobbies = rec.frames.filter((f) => f.path === '/ws/card' && f.direction === 'received' && f.cmd === 100).length;
   const whole = errors === asked && errors <= lobbies;
-  console.log(`NOTE L1 of build ${cfg.clientCommit.slice(0, 9)} (logDeviceURL "" asks the page itself): ${errors} errors, ${asked} answers of HTML, ${lobbies} cmd 100 — ${whole ? 'excused' : 'NOT whole, kept'}`);
+  console.log(`NOTE LD1 of build ${cfg.clientCommit.slice(0, 9)} (logDeviceURL "" asks the page itself): ${errors} errors, ${asked} answers of HTML, ${lobbies} cmd 100 — ${whole ? 'excused' : 'NOT whole, kept'}`);
   rec.excusedL1 = { table, errors, asked, lobbies, whole };
   return { ...(whole ? { ...seen, pageErrors: seen.pageErrors.filter((v) => !isL1(v)) } : seen), logDeviceTable: reviewed };
 }
@@ -1230,8 +1230,8 @@ function finalChecks(rec) {
     ['every socket on the site', sockets.every((h) => h === cfg.host), sockets],
   ];
   if (seen.logDeviceTable) {
-    // The build L1 is excused on (LOG_DEVICE_DEFECT) serves the table that was reviewed: one file changed and it is another build.
-    checks.push(['the build of the L1 excuse serves the table reviewed', seen.logDeviceTable.same, seen.logDeviceTable]);
+    // The build LD1 is excused on (LOG_DEVICE_DEFECT) serves the table that was reviewed: one file changed and it is another build.
+    checks.push(['the build of the LD1 excuse serves the table reviewed', seen.logDeviceTable.same, seen.logDeviceTable]);
   }
   let ok = true;
   for (const [name, passed, detail] of checks) {

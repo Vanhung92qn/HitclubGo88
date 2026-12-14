@@ -861,7 +861,7 @@ khi chúng được phát hành (lead cổng 14/12).
   - **Người chơi thấy gì khác**: khung TV của TX Live và XĐ Live trống (ẩn) thay cho trang chủ thu nhỏ trong khung.
   - Cách kiểm (Preview): profile không `livestreamGames` ⇒ mở TX Live, XĐ Live ⇒ 0 iframe, 0 yêu cầu mang token, 0 lỗi, 0 vi phạm CSP; profile
     có `livestreamGames[gid].urlHtml` ⇒ TV gán như cũ (ĐẠT 14/12 ở cả hai client).
-- **Vá L1 — `LoadingScene` không gọi `logDeviceURL` khi khoá rỗng** (lead cổng duyệt 14/12: cơ chế đo của nhà vận hành cũ, loại "được
+- **Vá LD1 — `LoadingScene` không gọi `logDeviceURL` khi khoá rỗng** (lead cổng duyệt 14/12: cơ chế đo của nhà vận hành cũ, loại "được
   sửa thẳng", `CLAUDE.md` §7; e2e của làn Bàn game bài thấy). CHƯA LÀM. Chỉ Go88: Hitclub đã kiểm đúng.
   - Lỗi: `onUserInfoRespone` (`T592/LoadingScene.ts:640-645` ở `b29a73f31`; `:645-650` ở bản gốc) gọi GET
     `logDeviceURL + "?fg=" + fingerprint` khi khoá khác `null` / `undefined`.

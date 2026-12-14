@@ -132,7 +132,7 @@ khi khoá có giá trị ⇒ bỏ khoá khỏi profile là đủ, không phải 
   `SyntaxError` ở `JSON.parse` trong `onreadystatechange` (lỗi không ai bắt).
 - Đường gọi thứ hai (GPM:988, sau đăng nhập) kiểm `"" !=` nên đúng. Hitclub kiểm đúng ở cả hai chỗ (`T592/LoadingScene.ts:653` của
   `H:\out\hitclub_PROJECT`).
-- Sửa: vá client "Vá L1" (`VA-CLIENT.md`, mục "Chờ gói"; lead cổng duyệt 14/12). Không đặt khoá thành một URL của ta: client sẽ gọi nó
+- Sửa: vá client "Vá LD1" (`VA-CLIENT.md`, mục "Chờ gói"; lead cổng duyệt 14/12). Không đặt khoá thành một URL của ta: client sẽ gọi nó
   sau mỗi USER_INFO mà không được gì.
 - Cho tới bản build có vá: e2e tha lỗi này chỉ ở bản `b29a73f3`, ràng bằng bảng băm `d4af0dba…` (`e2e/genb-flow.mjs`, `LOG_DEVICE_DEFECT`).
 
