@@ -3,6 +3,37 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Lead: gộp và deploy V590 (Bắn Cá B2a, Hải Thần 2400 đóng) cùng lô Live đời B và vá `d1`
+
+- **Gộp:** chuỗi `20fb6445` → `a5ce0e46` → `977fcb6a` → `8d92e5cc` (lead cổng gửi), fast-forward từ `d76c57a2`, đã push; cây backend
+  `6f93eef5`.
+  - `20fb6445` cùng patch-id với `dd6f2ac9` (B2a gốc); `977fcb6a` cùng patch-id với `e736ad56` (bài migrate-through + nén của làn vòng đời
+    dữ liệu).
+  - `a5ce0e46` vá kết quả soát: phép đối soát hũ đi từ `ledger.account` theo dải chủ của từng bản trong `BanCaVersions.All`, LEFT JOIN
+    `game.banca_jackpot`; tài khoản trong dải mà không có dòng hũ thì mọi bút toán bị báo. Dòng 2400 ghi `changed_by = 'migration V590'`,
+    `changed_at = now()`. Bài nhận diện 13 hàm admin không còn dùng `LIKE '%400%'`.
+  - Kiểm của lead trên đúng `8d92e5cc`: build `--no-incremental` 0 cảnh báo 0 lỗi; Architecture 96/96; Ledger `*BanCa*` +
+    `TaiXiuMd5CompactionTests` 77 + 1 bỏ qua (benchmark); `GameSwitchTests` + `LiveMigrationTests` 51/51.
+  - Trước khi gộp, đọc prod (chỉ đọc): chỉ có 2 tài khoản hũ thật trong dải Bắn Cá (400000000003, 400000000004), cả hai có dòng
+    `banca_jackpot` ⇒ phép kiểm mới không báo oan.
+- **Deploy:** `bash tools/vps.sh deploy --without-staging --without-ci` từ main sạch, 15:39:12Z → ~15:45Z, exit 0. Không đổi HEAD trong
+  lúc chạy. Migration `20261214060000_BanCaHaiThan` lúc 15:42:38Z. Image `a5ce0e46` (commit cuối chạm mã chạy); `/health/version` đúng.
+  game-probe PASS 69 (2400 đóng bởi migration V590, chưa có lease; 69 công tắc, 60 mở). Lô Live đời B (bộ ghi, đồng hồ hạn cược) và vá
+  `d1` lên api/worker cùng lượt này.
+- **Kiểm sau deploy** (chỉ đọc):
+  - `banca_room` 2400 có phòng 1 và 3, cùng `bets` / `rtp_bp` với 400, `updated_at` = lúc migrate. `banca_jackpot` 2400 phòng 3 (mầm
+    50.000.000, góp 100). Bàn ảo và bot 2400 `changed_by = 'migration V590'`. Bản ghi của 400 không đổi.
+  - Bàn 3, phiên 8, lần nổ 1, lần nổ đã giữ 2: đều là game 400. Chưa có tài khoản hũ nào của 2400 ⇒ không đồng nào được tạo ra.
+  - `ledger.compact_rounds`: `md5(prosrc)` `a91e1fd5b94d306c04f38166fa2ec1f1`, 41.074 ký tự, chủ `ledger_compactor`, ACL giữ nguyên —
+    trùng số làn vòng đời dữ liệu tính trước.
+  - 13 hàm admin Bắn Cá đều nhắc 400 (ghim), đều SECURITY DEFINER, chủ giữ nguyên (`admin_board_reader` / `result_setter` /
+    `jackpot_asker`).
+  - 0 dòng Error/Critical ở mọi container không phải casino từ 15:39Z.
+  - Đối soát đầu tiên sau deploy SẠCH 15:46:27Z: 106 s, 232 phép; 42.577 tài khoản, 3.020.149 giao dịch, 7.353.800 bút toán; 15 phép
+    Bắn Cá 0 dòng, gồm `BanCaJackpotMovesOnlyWithItsRoom`.
+- **Kế:** lead cổng deploy lại hai cổng. Điều kiện của V591 (B2b: V590 đã lên và có ≥ 1 lượt đối soát sạch) đã đủ; V591 vẫn deploy một
+  lượt riêng sau khi soát.
+
 ## 2026-12-14 — Bắn Cá đời B, B2a vá soát vòng 1: đối soát Moves đọc cả dải chủ hũ của từng bản; dòng 2400 ghi dấu của V590 (nhánh `portal/mini-genb`)
 
 - **Vì sao** (lead cổng soát V590, KHÔNG ĐẠT, một lỗi MAJOR): bản B2a cho phép kiểm Moves đi từ `game.banca_jackpot`. Một tài khoản
