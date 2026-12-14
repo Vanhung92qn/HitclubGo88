@@ -3,6 +3,31 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Lead: gộp và deploy V582 (Tài Xỉu MD5 M4: admin 2100, lệnh quỹ qua trang, cửa sổ đối soát N1; 2100 vẫn đóng)
+
+- **Gộp:** gói M4 của nhánh `portal/tx-md5`, cherry-pick lên `ac3a5325` thành 7 commit `fec3771f` … `2a76501d` (M4.0 bảng "cổng chạy game
+  nào"; M4.1 V582; M4.2 lệnh quỹ qua trang + worker; M4.3 set kết quả / auto thua 2100 qua endpoint thật; M4.4 trang admin; M4.5 N1; M4.6
+  tài liệu), đã push. Cây backend `3aa6efe2` khớp cây nhánh.
+  - Lead soát V582: `house_fund_move.request_id uuid NOT NULL UNIQUE` (DEFAULT chỉ để điền dòng cũ rồi bỏ); `backoffice_app` chỉ được
+    INSERT năm cột (`amount`, `game_id`, `note`, `request_id`, `requested_by`), không cột trạng thái; `game.house_fund_admin(smallint)`
+    `SECURITY DEFINER` thuộc `admin_board_reader`, không đọc cột `key` của ván md5.
+  - Kiểm của lead (`-nodeReuse:false`): build `--no-incremental` 0 cảnh báo 0 lỗi; Architecture 96/96; Ledger HouseFund* / GameSwitch /
+    WireDialect / AdminDefiner 70/70; Admin HouseFundEndpoint / PortalGameEndpoint / TaiXiuMd5LeverEndpoint / AdminAccess 12/12.
+- **Deploy** (một lượt riêng): 19:52:02Z, **exit 1** — chỉ vì game-probe: "FAIL game 305 does not move" (ván mới nhất #2575028 quyết toán
+  19:54:02Z, 30 s không có ván sau). Mọi thứ đã lên: năm image `ef654618`, migration `20261215090000_HouseFundAdmin` lúc 19:54:56Z; 68/69 công
+  tắc chạy đúng.
+  - 305 là nguồn live Sunwin nghỉ, không phải lỗi bản này: worker báo "no game frame for 189 s on an open socket", nối lại 19:58:24Z và
+    20:01:18Z (nạp 200 kết quả lịch sử), 306 cùng nguồn vẫn ra ván đều. Ván #2575029 mở lúc ~20:08Z (`game-status 305`: open, nhịp 33 s
+    đóng / 8 s quyết toán) — nghỉ 14 phút. Đã thấy các quãng nghỉ ~6 phút sát đầu giờ ba ngày liền; lần này dài hơn.
+  - Hai gamehost cổng (`hitclub-gamehost-blue-1`, `go88-gamehost-green-1`) mỗi bên 2 dòng Error lúc 19:53:16Z "connection pool has been
+    exhausted" ở driver Lô Đề, trùng lúc build image Sunwin — mục đang theo dõi (build làm DB chậm, chạm cả DB cổng); driver tự thử lại.
+- **Kiểm sau deploy** (chỉ đọc): mốc EF cuối `20261215090000_HouseFundAdmin`; 69 công tắc, 60 mở, 2100 đóng (V581); `request_id` NOT NULL
+  không DEFAULT, `uq_house_fund_move_request` có mặt; 0 lệnh quỹ, quỹ 2100 số dư 0; hàm `house_fund_admin` đúng chủ / secdef / ACL; cột
+  `key` chỉ cấp cho `platform_app` và `platform_owner`. 0 dòng Error/Critical ở các container Sunwin từ 19:52Z. Đối soát đầu SẠCH 19:58:18Z.
+- **Gộp thêm (chỉ test, không deploy):** `c4786549` vá bài `Fires_and_hits_through_the_socket_settle_bullet_by_bullet` (mục dưới),
+  fast-forward; lead build GameHost.Tests 0 lỗi, chạy bài 1/1 xanh (49 s).
+- **Kế:** lead cổng deploy lại hai cổng ở `c4786549`; M3e (icon sảnh 101) và M5 (V603) qua lead cổng.
+
 ## 2026-12-15 — Bắn Cá: bài bắn qua socket đếm theo số viên bàn đã NHẬN, không hằng 120 (chỉ test; lead cổng giao 15/12)
 
 - **Việc**: `BanCaGatewayTests.Fires_and_hits_through_the_socket_settle_bullet_by_bullet` đỏ ở máy lead lúc CPU bão hoà (B3: 4/11 lượt,
