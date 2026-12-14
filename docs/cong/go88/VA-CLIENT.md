@@ -842,6 +842,24 @@ khi chúng được phát hành (lead cổng 14/12).
   - Lượt editor (Go88 rồi Hitclub, lần lượt, khoá `editor-build` 22:19–23:02): 0 dòng "Backup unused meta file", builtin-extensions
     không đổi, cây sạch. Hai bảng băm của gói 14/12 không đổi.
 
+- **Vá LD1 — `LoadingScene` không gọi `logDeviceURL` khi khoá rỗng** (lead cổng duyệt 14/12: cơ chế đo của nhà vận hành cũ, loại "được
+  sửa thẳng", `CLAUDE.md` §7; e2e của làn Bàn game bài thấy). CHƯA LÀM. Chỉ Go88: Hitclub đã kiểm đúng.
+  - Lỗi: `onUserInfoRespone` (`T592/LoadingScene.ts:640-645` ở `b29a73f31`; `:645-650` ở bản gốc) gọi GET
+    `logDeviceURL + "?fg=" + fingerprint` khi khoá khác `null` / `undefined`.
+    - Mặc định là `""` (`T606/GameConfigManager.ts:57`); chỉ bị ghi đè khi profile có khoá không rỗng (`:916`).
+    - Vì vậy sau mỗi USER_INFO, trang gọi `/?fg=…` trên chính origin, nhận về `index.html`, và `GameHTTPManager` ném `SyntaxError` ở
+      `JSON.parse` (`onreadystatechange`). Lỗi có từ bản gốc, không do vá nào của ta.
+  - Sửa: ở `T592/LoadingScene.ts:642`, đổi `null != GameConfigManager.getInstance().logDeviceURL` thành
+    `"" != GameConfigManager.getInstance().logDeviceURL`, giống đường thứ hai của chính client (`T606/GamePlayManager.ts:988`) và giống
+    Hitclub (`T592/LoadingScene.ts:653`). Không đổi gì khác.
+  - Không chọn cách đặt khoá trong profile thành một URL của ta (lead 14/12): client sẽ gọi URL đó sau mỗi USER_INFO mà không được gì.
+  - Người chơi thấy gì khác: không. Chỉ mất một yêu cầu thừa và một lỗi console sau mỗi lần đăng nhập.
+  - Cách kiểm sau lần build gộp kế:
+    - e2e `cards` / `closed` của Go88: 0 yêu cầu `/?fg=`, 0 lỗi `SyntaxError … onreadystatechange`;
+    - gỡ mục tha `LOG_DEVICE_DEFECT` trong `e2e/genb-flow.mjs`. Mục tha chỉ áp cho bản `b29a73f31` có bảng băm `d4af0dba…`: bản build
+      khác mà còn lỗi này thì e2e đỏ.
+  - Hợp đồng: [`HOP-DONG-DANG-NHAP.md`](HOP-DONG-DANG-NHAP.md), đoạn "`logDeviceURL` trên Go88".
+
 - **L1 — Live đời B: ẩn TV** (lead cổng chốt 14/12, [`HOP-DONG-LIVE.md`](HOP-DONG-LIVE.md) mục 0 câu 5; làn Live đời B nêu; làn Client
   đời B ĐÃ LÀM `638326123`, Preview ĐẠT 14/12, chờ gói). Cùng một bản build với Hitclub (`../hitclub/VA-CLIENT.md`, cùng mục). Công tắc
   2305 / 2306 KHÔNG mở trước khi bản build có vá này phát hành. (L2 — ô lịch sử cược XĐ — BỎ: xem dưới.)
@@ -861,23 +879,6 @@ khi chúng được phát hành (lead cổng 14/12).
   - **Người chơi thấy gì khác**: khung TV của TX Live và XĐ Live trống (ẩn) thay cho trang chủ thu nhỏ trong khung.
   - Cách kiểm (Preview): profile không `livestreamGames` ⇒ mở TX Live, XĐ Live ⇒ 0 iframe, 0 yêu cầu mang token, 0 lỗi, 0 vi phạm CSP; profile
     có `livestreamGames[gid].urlHtml` ⇒ TV gán như cũ (ĐẠT 14/12 ở cả hai client).
-- **Vá LD1 — `LoadingScene` không gọi `logDeviceURL` khi khoá rỗng** (lead cổng duyệt 14/12: cơ chế đo của nhà vận hành cũ, loại "được
-  sửa thẳng", `CLAUDE.md` §7; e2e của làn Bàn game bài thấy). CHƯA LÀM. Chỉ Go88: Hitclub đã kiểm đúng.
-  - Lỗi: `onUserInfoRespone` (`T592/LoadingScene.ts:640-645` ở `b29a73f31`; `:645-650` ở bản gốc) gọi GET
-    `logDeviceURL + "?fg=" + fingerprint` khi khoá khác `null` / `undefined`.
-    - Mặc định là `""` (`T606/GameConfigManager.ts:57`); chỉ bị ghi đè khi profile có khoá không rỗng (`:916`).
-    - Vì vậy sau mỗi USER_INFO, trang gọi `/?fg=…` trên chính origin, nhận về `index.html`, và `GameHTTPManager` ném `SyntaxError` ở
-      `JSON.parse` (`onreadystatechange`). Lỗi có từ bản gốc, không do vá nào của ta.
-  - Sửa: ở `T592/LoadingScene.ts:642`, đổi `null != GameConfigManager.getInstance().logDeviceURL` thành
-    `"" != GameConfigManager.getInstance().logDeviceURL`, giống đường thứ hai của chính client (`T606/GamePlayManager.ts:988`) và giống
-    Hitclub (`T592/LoadingScene.ts:653`). Không đổi gì khác.
-  - Không chọn cách đặt khoá trong profile thành một URL của ta (lead 14/12): client sẽ gọi URL đó sau mỗi USER_INFO mà không được gì.
-  - Người chơi thấy gì khác: không. Chỉ mất một yêu cầu thừa và một lỗi console sau mỗi lần đăng nhập.
-  - Cách kiểm sau lần build gộp kế:
-    - e2e `cards` / `closed` của Go88: 0 yêu cầu `/?fg=`, 0 lỗi `SyntaxError … onreadystatechange`;
-    - gỡ mục tha `LOG_DEVICE_DEFECT` trong `e2e/genb-flow.mjs`. Mục tha chỉ áp cho bản `b29a73f31` có bảng băm `d4af0dba…`: bản build
-      khác mà còn lỗi này thì e2e đỏ.
-  - Hợp đồng: [`HOP-DONG-DANG-NHAP.md`](HOP-DONG-DANG-NHAP.md), đoạn "`logDeviceURL` trên Go88".
 
 - **Vá L1 — Live Tài Xỉu / Xóc Đĩa đời B: game không có video thì không có TV (bảo mật)**: phần làm và đo của làn Client đời B; đặc tả
   của làn Live ở mục ngay trên (lead cổng 14/12, theo commit `f243a4fa` của
