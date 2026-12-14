@@ -3,6 +3,34 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Live đời B, C5 bước C5: chat đời B xác thực bằng chữ ký và đáp mỗi PING (nhánh `portal/live-genb`)
+
+- **Việc**: bước C5 của [`cong/THIET-KE-C5-DOI-B.md`](cong/THIET-KE-C5-DOI-B.md) (D7, D8; lead cổng cho làm song song, chồng trên C4).
+  - D7: socket chat đọc `access_token` qua `IC5Dialect.AdmitAsync` — đúng cái socket game dùng. Sunwin = vé agent như cũ; đời B = chữ ký
+    `sg_`. Không ai trên dây đó ⇒ 401 trước khi nâng cấp; đọc DB hỏng ⇒ 503 như cũ. Bộ đọc vé riêng của chat (`ResolveAsync`) bỏ đi.
+  - D8: `IC5Dialect.AnswersChatPing` — Sunwin `false` (bỏ PING như cũ), đời B `true`: mỗi PING được đáp PONG ngay; nhịp PONG 30 s giữ
+    nguyên. Lý do và dòng bundle ở §2.8: trang ping mỗi 15 s, nối lại socket im quá 30 s — chỉ PONG 30 s là sát ngưỡng.
+  - `C5ChatSocket` thêm tham số `answersPing` (mặc định `false`) ⇒ bài `C5ChatSocketTests` có sẵn không sửa.
+- **Chưa làm, đề xuất C5b** (ngoài D7 / D8, ghi ở §2.8, chờ lead cổng): bundle đời B còn đọc `memberId` (tô dòng của mình), `createdAt` /
+  `uuid` (sắp lịch sử, khử trùng tip), `minBalance` (mức tự chặn và lời từ chối), và `BACK_ERROR` theo loại riêng (ta gửi
+  `MESSAGE_LENGTH_EXCEEDED` cho cả chat nhanh ⇒ trang đời B in "Tin nhắn quá dài").
+- **Bài**: `C5ChatSocketPingTests` (2); 2 bài đi thật mới (`SocketGatewayTests.C5GenerationBChat.cs`: đời B chữ ký ⇒ phòng, PING ⇒ PONG, 4
+  loại token khác ⇒ 401; Sunwin PING bị bỏ, chữ ký đời B ⇒ 401).
+- **Kiểm**: trên `fee76639` (C4; lead cổng chép C4 lên gói Bàn game bài, C5 chồng trên C4 như lead dặn):
+  - build cả solution `--no-incremental`: 0 cảnh báo, 0 lỗi;
+  - `*c5*` / `*C5*` / `*_page_is_told_the_table_bets_*` / `*voided*` + 2 bài C4 tên không chứa `c5`: 158/158 (154 của C4 + 4 bài mới);
+    không sửa dòng nào của bài Sunwin có sẵn;
+  - lớp `C5ChatSocketTests` + `C5ChatSocketPingTests` + `C5DialectExtrasTests`: 6/6; bài kiến trúc 96/96; `doc_refs` OK.
+- **Đột biến** (mỗi phép build `--no-incremental` rồi khôi phục bằng `git checkout --`): cả 4 ĐỎ đúng lý do.
+  1. `SimmsJsonC5Dialect.AnswersChatPing` ⇒ `false` ⇒ bài đi thật đời B đỏ: PING không được đáp (hết hạn chờ PONG).
+  2. `C5ChatSocket` bỏ nhánh PING ⇒ bài unit đỏ (PONG thứ nhất không tới) + bài đi thật đời B đỏ.
+  3. `SunwinC5Dialect.AnswersChatPing` ⇒ `true` ⇒ bài Sunwin đỏ: khung đầu là `{"type":"PONG"}` thay vì phòng.
+  4. Chat đời B đọc token bằng `SunwinC5Dialect` (vé agent) ⇒ bài đi thật đời B đỏ: chữ ký bị 401 ngay lần mở đầu; bài Sunwin vẫn xanh.
+- **Tải máy**: trước lượt đột biến CPU 87 %, RAM trống 4,8 GB, 3 tiến trình dotnet; giữa lượt 82 %, 4,3 GB, 21 (việc khác trên máy). Lượt
+  xanh: trước 60 %, 3,8 GB, 3; sau build 37 %, 3,7 GB, 3; giữa bộ C5 48 %, 4,8 GB, 3; sau 39 %, 3,6 GB, 4. Build `-nodeReuse:false`,
+  mỗi lần một tiến trình test, lọc theo tên phương thức.
+- **Kế**: C6 (REST lịch sử + xếp hạng). Công tắc 320–435 vẫn đóng.
+
 ## 2026-12-15 — Lead: deploy V603 (TX MD5 M5), Bàn game bài B4 (V583, 2001) + B5 (V584, 3001), Live đời B C4 — bốn lượt
 
 - **V603 — Tài Xỉu MD5 M5** (`portal/tx-md5-m5-on-10bc` @ `5fde9dcb`, 2 commit, fast-forward từ `10bc43a7`).
