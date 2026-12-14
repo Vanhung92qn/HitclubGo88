@@ -3,6 +3,30 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Lead: gộp vá `LiveMigrationTests`, Live đời B C1 (socket game C5 theo dây cổng), gói docs Client đời B; deploy một lượt
+
+- **Gộp (theo thứ tự):**
+  - `8a0cae11` (vá chỉ test, làn Phương ngữ) — fast-forward từ `e651f5b1`. V582 vào main mà sáu danh sách "đã áp sau X" của
+    `LiveMigrationTests` không có `HouseFundAdmin` ⇒ main `e651f5b1` đỏ 5/16. Lead soát word-diff: đúng một hằng + ", HouseFundAdmin" ở đủ 6
+    danh sách. Đo: lead cổng (PG 55432) `e651f5b1` 11/16, `8a0cae11` 16/16; lead (PG 55433) `8a0cae11` 16/16. Sót của CẢ HAI lead ở lượt kiểm
+    M4 — từ nay gói nào có migration EF thì chạy `LiveMigrationTests` (và `GameSwitchTests` khi chèn công tắc).
+  - Live đời B C1 (`portal/live-genb` @ `86562a17`, 8 commit) — cherry-pick lên `8a0cae11` thành `4603d134` … `969f8de3`, chỉ xung đột
+    NHAT-KY. Cây backend = `c2f0271d` + đúng diff của `8a0cae11`. Lead đọc hết diff mã: `IC5Dialect` chọn MỘT lần trong `SocketDialects`
+    (`AddSunwin` / `AddSimmsJson`, không trong `AddC5Live` vì `PortalNeutralityTests` R2 — đồng ý); Sunwin giữ nguyên ba đường (token rỗng /
+    vé không ứng với ai ⇒ `TicketEndedFrame`, lỗi đọc ⇒ 503); đời B: 8 id `lctp_*`, token `sg_` qua `AuthenticateSocketAsync`, 198 / 199
+    theo `WhyLoginEndedAsync` (câu hỏi thứ hai chỉ ở đường từ chối).
+  - Gói docs Client đời B (`b1d1b5d0`, 11 commit, chỉ hai tệp `VA-CLIENT.md` của Go88 / Hitclub) — fast-forward; i/lf, `diff --check` sạch,
+    không bí mật.
+- **Kiểm của lead** trên `969f8de3` (`-nodeReuse:false -m:2`): build `Platform.slnx --no-incremental` 0 cảnh báo 0 lỗi; Architecture 96/96;
+  GameHost `*C5*` / `*c5*` / `*_page_is_told_the_table_bets_*` 112/113 — bài đỏ `A_c5_room_tells_its_lines_to_every_socket…` (phòng CHAT C5,
+  một khung quá 15 s ở dòng 140, giữa lượt 7 phút lúc máy tải nặng), chạy riêng lại 3/3 xanh; đường chat C1 không chạm.
+- **Deploy** (không migration): 20:43:40Z → 20:49:08Z, exit 0. Chỉ gamehost đổi image (`2df2572b`); api / admin / worker giữ `ef654618`.
+  Migrator "Pending migrations: 0", 294 migration. game-probe PASS 69.
+- **Kiểm sau deploy:** 0 dòng Error/Critical ở mọi container không phải casino từ 20:43Z. Đối soát SẠCH 20:47:25Z (cảnh báo thường trực
+  "subject 666" — phiên slot cc30 chờ từ 20/11, không đổi).
+- **Kế:** lead cổng deploy lại hai cổng; C2–C4 theo điều kiện đã duyệt; B3b (V601 + V602) rồi M5 (V603) rồi Bàn game bài (V583, V584 — hai
+  lượt riêng; 2001 / 3001 dựng ở mọi host như 2004 / 2008, công tắc đóng; e2e hai cổng là điều kiện MỞ).
+
 ## 2026-12-15 — Live đời B, C5 bước C1: socket game C5 nói dây của từng cổng (nhánh `portal/live-genb`)
 
 - **Việc**: bước C1 của [`cong/THIET-KE-C5-DOI-B.md`](cong/THIET-KE-C5-DOI-B.md) (lead cổng duyệt 15/12; C2–C4 có điều kiện của lead gốc).
