@@ -698,7 +698,7 @@ public sealed class TaiXiuMd5RoundStoreTests(PostgresFixture fixture)
                      "UPDATE game.taixiu_md5_round SET bet_cap = 1",
                      "DELETE FROM game.taixiu_md5_round",
                      "UPDATE game.house_fund SET account_id = account_id",
-                     "INSERT INTO game.house_fund_move (game_id, amount, requested_by, note) VALUES (2100, 1, 'admin:tester', 'x')",
+                     "INSERT INTO game.house_fund_move (game_id, amount, requested_by, note, request_id) VALUES (2100, 1, 'admin:tester', 'x', gen_random_uuid())",
                  })
         {
             await using var command = db.App.CreateCommand(write);

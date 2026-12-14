@@ -348,7 +348,7 @@ public sealed partial class SocketGatewayTests
         Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(TaiXiuMd5Game.GameId, open: true, "the tests", "open for the tests", Ct));
         long move;
         await using (var insert = host.Db.Admin.CreateCommand(
-            "INSERT INTO game.house_fund_move (game_id, amount, requested_by, note) VALUES ($1, $2, 'admin:tester', 'md5 tests') RETURNING id"))
+            "INSERT INTO game.house_fund_move (game_id, amount, requested_by, note, request_id) VALUES ($1, $2, 'admin:tester', 'md5 tests', gen_random_uuid()) RETURNING id"))
         {
             insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = TaiXiuMd5Game.GameId });
             insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = fund });

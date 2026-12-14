@@ -124,6 +124,14 @@ public sealed class BackofficeSchemaTests(PostgresFixture fixture)
     [InlineData("game.maintenance_pass", "SELECT", true)]
     [InlineData("game.maintenance_pass", "INSERT", false)]
     [InlineData("game.maintenance_pass", "DELETE", false)]
+    // The house funds (V582): read the moves and write a waiting one column by column (below); never change or remove one, never read a
+    // fund or a round's commitment — the page's window is game.house_fund_admin (admin_board_reader).
+    [InlineData("game.house_fund_move", "SELECT", true)]
+    [InlineData("game.house_fund_move", "INSERT", false)]
+    [InlineData("game.house_fund_move", "UPDATE", false)]
+    [InlineData("game.house_fund_move", "DELETE", false)]
+    [InlineData("game.house_fund", "SELECT", false)]
+    [InlineData("game.taixiu_md5_round", "SELECT", false)]
     public async Task Table_privileges_are_the_current_set(string table, string privilege, bool expected)
     {
         await using var db = await fixture.CreateDatabaseAsync();
@@ -208,6 +216,19 @@ public sealed class BackofficeSchemaTests(PostgresFixture fixture)
     [InlineData("game.cc30_slot_session", "state", "SELECT", false)]
     [InlineData("game.cc30_slot_step", "shown", "SELECT", false)]
     [InlineData("game.slot_spin", "symbols", "SELECT", false)]
+    // A house fund move (V582): the five columns a request names; never its answer, its time, its id.
+    [InlineData("game.house_fund_move", "game_id", "INSERT", true)]
+    [InlineData("game.house_fund_move", "amount", "INSERT", true)]
+    [InlineData("game.house_fund_move", "requested_by", "INSERT", true)]
+    [InlineData("game.house_fund_move", "note", "INSERT", true)]
+    [InlineData("game.house_fund_move", "request_id", "INSERT", true)]
+    [InlineData("game.house_fund_move", "status", "INSERT", false)]
+    [InlineData("game.house_fund_move", "fund_after", "INSERT", false)]
+    [InlineData("game.house_fund_move", "answer", "INSERT", false)]
+    [InlineData("game.house_fund_move", "done_at", "INSERT", false)]
+    [InlineData("game.house_fund_move", "requested_at", "INSERT", false)]
+    [InlineData("game.house_fund_move", "id", "INSERT", false)]
+    [InlineData("game.house_fund_move", "status", "UPDATE", false)]
     public async Task Column_privileges_are_the_current_set(string table, string column, string privilege, bool expected)
     {
         await using var db = await fixture.CreateDatabaseAsync();

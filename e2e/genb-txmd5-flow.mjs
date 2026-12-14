@@ -342,7 +342,7 @@ async function main() {
     await until(() => refusals(from)[0], 5_000);
 
     // 5. The fund filled by a move, as the admin's page writes one.
-    const move = query(`WITH m AS (INSERT INTO game.house_fund_move (game_id, amount, requested_by, note) VALUES (${GAME}, ${FUND}, 'admin:e2e_txmd5', 'genb-txmd5-flow') RETURNING id) SELECT id FROM m`);
+    const move = query(`WITH m AS (INSERT INTO game.house_fund_move (game_id, amount, requested_by, note, request_id) VALUES (${GAME}, ${FUND}, 'admin:e2e_txmd5', 'genb-txmd5-flow', gen_random_uuid()) RETURNING id) SELECT id FROM m`);
     const done = await until(() => query(`SELECT status FROM game.house_fund_move WHERE id = ${move}`) === '1', 15_000);
     rec.step('a move of the fund written waiting: the worker carries it out', Boolean(done) && fund() === FUND, { move, fund: fund() });
 

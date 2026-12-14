@@ -3,6 +3,39 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Tài Xỉu MD5 bước M4.1: V582, khoá của lệnh quỹ, admin ghi lệnh chờ, cửa đọc quỹ (nhánh `portal/tx-md5`)
+
+- **Vì sao:** plan M4, lead cổng duyệt các câu Q2, Q5 và điều kiện 2:
+  - Q5: lệnh quỹ của admin mang khoá riêng; trùng khoá khác nội dung ⇒ 409. Cột thêm có DEFAULT để điền dòng cũ, rồi bỏ DEFAULT ngay
+    trong cùng migration.
+  - Điều kiện 2: cửa đọc là SECURITY DEFINER thuộc vai NOLOGIN, thu quyền PUBLIC, ghim search_path, có tên trong ghim của
+    `AdminDefinerTests`.
+  - Q2: không hiện xúc xắc đã rút của ván đang chạy.
+- **Tệp:** `V582_house_fund_admin.sql`, EF `20261215090000_HouseFundAdmin`; bài `HouseFundAdminSchemaTests` (Ledger, 3 bài); dòng ghim mới
+  trong `AdminDefinerTests` và `BackofficeSchemaTests`. Mọi chỗ ghi lệnh quỹ trong bài và e2e giờ mang `request_id`.
+- **Nghiệp vụ:**
+  - `game.house_fund_move.request_id uuid NOT NULL UNIQUE`, không còn DEFAULT. Người ghi quên khoá ⇒ 23502, không âm thầm thành
+    lệnh mới.
+  - `backoffice_app` được SELECT lệnh và INSERT đúng 5 cột của một yêu cầu (`game_id, amount, requested_by, note, request_id`).
+    Không ghi được `status`, `fund_after`, `answer`, `done_at`, `requested_at`, `id`; không UPDATE, không DELETE. Admin chỉ ghi được lệnh
+    CHỜ; tiền chỉ đi khi worker thực hiện (`HouseFundStore.MoveAsync`).
+  - `game.house_fund_admin(game)` trả số dư quỹ, sid + md5 + reserve của ván sống, 20 lệnh gần nhất; game không có quỹ ⇒ NULL.
+    - Chủ là `admin_board_reader`, như mọi bảng admin từ V140. Đây là vai NOLOGIN "riêng" của các hàm đọc admin; không lập vai mới cho
+      một hàm.
+    - Vai đó được đọc cột `round_id, game_id, sid, md5, reserve` của cam kết, KHÔNG đọc `die1..3`, `key`.
+  - Câu "không cấp SELECT `ledger.account` cho `backoffice_app`": vai này đã có SELECT trên bảng đó từ V034
+    (`V034_player_label.sql:45`, xem số dư người chơi). V582 không đổi gì ở đó; cửa đọc tồn tại vì `game.house_fund` và cam kết của
+    ván, hai bảng `backoffice_app` không đọc được.
+- **Đột biến:**
+  - **M1a**, cấp thêm `INSERT (status)`: bài backoffice đỏ (INSERT kèm status 2 vượt quyền, vấp CHECK 23514 thay vì 42501), và dòng
+    `status/INSERT` của `BackofficeSchemaTests` đỏ.
+  - **M1b**, bỏ lọc `m.game_id` trong cửa đọc: bảng của game kia hiện 20 lệnh thay vì 1, đỏ.
+  - **M1c**, giữ DEFAULT: bài migrate đỏ (`NO|gen_random_uuid()`), và bài backoffice đỏ (INSERT thiếu khoá lọt qua).
+  - Khôi phục, build `--no-incremental` 0/0, rồi chạy lại: Ledger 71/71 (V582, AdminDefiner, worker, `TaiXiuMd5RoundStoreTests`,
+    compaction MD5); `BackofficeSchemaTests` 161/161; socket MD5 6/6.
+- **Cạm bẫy:** bài migrate dùng `MigrateThroughAsync` từ V581, với sẵn lệnh ở cả bốn trạng thái (template rỗng là "xanh giả",
+  CLAUDE.md §4).
+
 ## 2026-12-15 — Tài Xỉu MD5 bước M4.0: một bảng "cổng chạy game nào" cho host và admin (`/api/admin/portal-games`) (nhánh `portal/tx-md5`)
 
 - **Vì sao:** plan M4 (trang admin của 2100) được lead cổng duyệt; câu Q1 được trả lời P2, làm thành bước 0 với commit riêng ở đầu gói.

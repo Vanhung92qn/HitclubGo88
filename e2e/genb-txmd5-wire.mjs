@@ -199,7 +199,7 @@ async function main() {
 
   // 4. A move written as the admin's page writes it; the worker's pass carries it out.
   // In a CTE: psql prints an INSERT's command tag after its RETURNING row, a SELECT's not.
-  const move = query(`WITH m AS (INSERT INTO game.house_fund_move (game_id, amount, requested_by, note) VALUES (${GAME}, ${FUND}, 'admin:e2e_txmd5', 'genb-txmd5-wire') RETURNING id) SELECT id FROM m`);
+  const move = query(`WITH m AS (INSERT INTO game.house_fund_move (game_id, amount, requested_by, note, request_id) VALUES (${GAME}, ${FUND}, 'admin:e2e_txmd5', 'genb-txmd5-wire', gen_random_uuid()) RETURNING id) SELECT id FROM m`);
   const done = await until(() => query(`SELECT status FROM game.house_fund_move WHERE id = ${move}`) === '1', 15_000);
   step('a move of the fund written waiting: the worker carries it out', Boolean(done) && fund() === FUND, { move, fund: fund() });
 

@@ -76,7 +76,7 @@ internal sealed class TaiXiuMd5World
     public async Task<long> WriteMoveAsync(long amount, CancellationToken cancellationToken = default)
     {
         await using var insert = Db.Admin.CreateCommand(
-            "INSERT INTO game.house_fund_move (game_id, amount, requested_by, note) VALUES ($1, $2, 'admin:tester', $3) RETURNING id");
+            "INSERT INTO game.house_fund_move (game_id, amount, requested_by, note, request_id) VALUES ($1, $2, 'admin:tester', $3, gen_random_uuid()) RETURNING id");
         insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = GameId });
         insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = amount });
         insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = $"test move {Interlocked.Increment(ref _nextMove)}" });
