@@ -3,6 +3,80 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Cổng Hitclub + Go88: deploy lại hai cổng cho đợt Sunwin C7c + Mậu Binh A-5; soát L2a, M0 + M0b, L2d, vá Live 328, L2c; luật và dây đã chốt (nhánh `portal/hitgo-stack`)
+
+- **Deploy lại hai cổng** từ main sạch `781060d5` (image api / worker / migrator `c49b8dcd`, gamehost / admin `d4b4422f`), sau lượt deploy
+  Sunwin của lead cho C7c (xếp hạng Tài Xỉu đời B) và Mậu Binh A-5.
+  - Hitclub bắt đầu 09:13:27 UTC (migrator chạy 09:13:38); Go88 bắt đầu 09:15:14 UTC (migrator chạy 09:15:24). `production.lock` và khoá
+    từng cổng trống; đủ năm image trên VPS. Không migration mới.
+  - Mỗi cổng: exit 0; 286 migration; game-probe PASS 64. Hitclub gamehost blue → green, Go88 green → blue.
+  - Kiểm hậu deploy mỗi cổng: `/health/version` = `c49b8dcd`; profile 11 khoá (C7c thêm `rankingConfig`), 12 URL đều trên tên miền cổng,
+    `rankingConfig.urlRanking` = `https://<cổng>/api/history/ranking/`; captcha PNG 200 × 50; `/ws/card`, `/ws/mini` với handle giả ⇒ 401;
+    REST lịch sử và xếp hạng không phiên (`top/vgmn_100/weekly/win`, `top-jp/vgmn_100/daily`, cả gid lạ) ⇒ HTTP 200, thân `code 401`;
+    jackpots ⇒ thân `code 200`; 64 công tắc, 2, 202, 2002, 2004, 2202, 2506 ĐÓNG; `RegistrationOpen=false`; công tắc hũ giống nhau ở 4
+    container; 0 dòng Error/Critical ở admin, api, gamehost, worker; đối soát sạch (24 tài khoản, 2 giao dịch, 4 bút toán, outbox 0).
+    Kịch bản kiểm của lead cổng giờ gọi cả hai tuyến xếp hạng và in host của `urlRanking`.
+- **Đo của lead chung cho Live HITCLUB (chỉ đọc):** nhịp nối lại ~4 s của 1310 / 1320 (~960 lần "connected" mỗi giờ) là do token chết;
+  dừng cùng phút lúc 06:40Z khi seed mới được ghi. 1311 / 1321 vẫn không có dòng log nào sau mốc đó ⇒ task kẹt ở `ConnectAsync` không hạn
+  (`HitFeedClient.cs:96`). Làn Live đời B sửa ở L2c: hạn nối, nhận ra token chết (bị đóng vài giây sau khi nối) ⇒ backoff dài và một
+  dòng Warning mỗi chuỗi, `errC 10005` ghi một lần. Gỡ 1311 ngay cần restart `live-monitor`: thay đổi production, chủ quyết.
+- **Soát chồng trên `781060d5`** (L1 docs; L2a V587 + V588; Tài Xỉu MD5 M0 + M0b): PG thật cổng 55432, build `--no-incremental` 0 cảnh báo
+  0 lỗi, rồi `--no-build`.
+  - L2a (V587: bốn ràng buộc danh sách gid Live dựng lại thêm 2305 / 2306, `NOT VALID`; V588: `VALIDATE` riêng, như V059 / V227, vì
+    `live_round` / `live_bet_round` trên Sunwin ~0,5 triệu dòng): Ledger Live + công tắc 61/61; GameHost `LiveGamesTests` 1/1.
+  - M0b bỏ `TaiXiuRoundStore.GameId`; bộ lưu nhận gid ở constructor. Lead cổng vá luôn trong M0b: `SimmsJsonRest.Ranking.cs` của C7c
+    (vào main sau khi M0b được viết) đọc `TaiXiuClassicGame.GameId`. Khung và hằng số dây Sunwin không đổi, chỉ đổi tên lớp
+    (so tệp cũ / mới).
+  - Ledger TaiXiu + Crowd + Reconciliation 517/517; Games.TaiXiu 307/307; Identity 14/14; Api 116/116; GameHost: dây đời B 45/45, tường
+    thuật Tài Xỉu 140/140 (5 bài đo hiệu năng bỏ qua theo thiết kế), SocketGatewayTests: 171 bài xanh rồi lượt chạy chạm trần `--timeout 40m` của kịch bản (máy
+    đang chạy test của hai làn khác, nhiều dòng "no answer within the database budget"), chạy lại riêng 29 bài Tài Xỉu / sảnh / lịch
+    phiên ⇒ 29/29; Architecture 96/96; doc_refs OK.
+  - Bẫy gặp lại: `--filter-class` cùng `--filter-method` trong một lần chạy MTP là phép VÀ ⇒ chỉ 2 bài chạy. Chạy từng bộ lọc riêng, đếm
+    bằng `--list-tests`.
+- **L2d + L2c phần 1 (làn Live đời B), soát xong:**
+  - L2d: relay chỉ trao cho bên nhận những game Live mà DB bên đó nhận (danh sách gid của nó).
+  - L2c phần 1, `Hit/HitFeedClient.cs`:
+    - Hạn cược nguồn HITCLUB / B52 luôn có giá trị: khung mở 15005 / 14005 đóng ở lúc nhận + `rmTSed` (thiếu thì `tFB`); khung trạng
+      thái 15000 / 14000 chỉ còn cược khi `gS = 2` và `rmT > 0`, ngược lại đóng ngay. `time_bet` tính bằng giây (`tFB / 1000`). Lần nối lại
+      giữa ván không kéo dài hạn đã ghi.
+    - Lỗ của bản cũ: khung đầu ghi `bet_close_at` NULL (`HitFeedClient.cs:354` trên main) và `ON CONFLICT … WHERE phase = 1` ghi đè hạn đúng
+      thành NULL. `LEAST()` bỏ qua NULL (`LiveBetStore.cs:111-116`) nên cửa cược của ta trên 1310 / 1320 mở tới `first_seen_at +` vài chục
+      nghìn giây, tức tới khi có kết quả, sau mỗi lần nối lại giữa ván (mỗi 18 phút, và mỗi ~4 s suốt đợt token chết).
+    - Hạn bắt tay 30 s (TCP + TLS + WS + khung đăng nhập); `errC 10005` không phải ván, chờ ván gấp đôi tới 15 phút khi bảo trì; ba kết nối
+      liền bị đóng trong 10 s ⇒ seed chết: một Warning, thử lại mỗi 60 s hoặc ngay khi có seed mới.
+    - Chỉ có hiệu lực khi `live-monitor` được dựng lại và khởi động lại: thay đổi production, chủ quyết. Vì vậy L2e (lõi tiền từ chối cược
+      khi `bet_close_at` NULL hoặc `time_bet` vượt trần, chạy trong gamehost) làm trước bộ ghi khung HITCLUB: nó đóng lỗ ở lượt deploy
+      Sunwin kế, không cần chạm monitor.
+  - PG thật: namespace Ledger Live 306/306 (gồm Live.Hit 21, relay); Identity relay 16/16; GameHost relay 1/1; `live-monitor` build riêng
+    0 cảnh báo 0 lỗi (nó không nằm trong `Platform.slnx`); Architecture 96/96; doc_refs OK.
+- **Vá Live 328 "2_pairs"** (làn Live, chỉ Baccarat): cửa `perfect_pair:2_pairs:200` trong `result_raw` của nguồn (12 ván từ 19/11, đều đã
+  hoàn) giờ đọc được; `PayText` 200. Games.Baccarat 228/228, GameHost Long Bảo 44/44.
+- **Chốt luật và dây trong ngày** (ảnh luật bắt buộc; ảnh không ghi thì lead cổng chốt):
+  - Thần Tài 2204: ảnh bắt buộc (Wild thay cả Jackpot; 5 Wild lấy phần lớn hơn giữa 8.000× và hũ). Trọng số phương án B: RTP 93,582 %
+    (ngang Sunwin), hũ nổ ~1/5.769 lượt. Lệch 0,011 điểm của `ThanTaiRtpTests` Sunwin 204 không sửa ở làn: báo lead chung.
+  - Phỏm bản mới (mã đề xuất 2008, `RisingEats`; luật Sunwin tách thành `FlatEats`, lớp `PhomRuleSet`):
+    - "vòng cuối" = lượt hạ của chính người ù, cùng định nghĩa cây chốt (`Round.cs:715`); người đền = ghế ăn cây chốt cuối cùng; không ai
+      ăn chốt, hoặc người ù chính là người đó ⇒ không ai đền;
+    - hạ còn đúng 1 lá = ù, chỉ ở `RisingEats`, phải trùng vị từ ù hiện có (`WinningDeadwood = 1`);
+    - ù gửi bị đền;
+    - cấp V579 + EF `20261214051000`–`051959`;
+    - bước tách `FlatEats` đổi đường quyết toán Phỏm Sunwin ⇒ một chuỗi riêng (bản ghi vàng 2.400 ván trước), deploy riêng.
+  - Liêng đời B (mã đề xuất 2005; hợp đồng dây `8dde377c`):
+    - bỏ lệnh trùng do ô tự động của client (R1: bỏ im "chưa tới lượt" sau lệnh của chính ghế; R2: bỏ im `705` khi đã đủ) chỉ ở dây đời B,
+      Sunwin giữ nguyên byte;
+    - ván kết không ai đi nước nào: `fP` = ghế đầu `lpi`, cộng `701` trần trước `702` để client lật bài mình;
+    - vá client VL-1 (danh sách Tố tính trần như luật);
+    - thiết lập bàn theo Sunwin.
+  - Xì Tố đời B (mã đề xuất 2007, luật A14 của chủ; hợp đồng dây `fd52c0aa`): `802` không có `tP`, cùng bước `803` mở vòng đầu với
+    `fP:{uid:""}`; nhãn `rh` 9 gửi 8 (client không có nhãn 9, thứ tự so không đổi); vá client VXT-1 (nút không treo sau lời từ chối)
+    bắt buộc ở gói kế, VXT-2 (vào lại đúng lượt tính lại nút); bàn 5 ghế, thiết lập theo Sunwin.
+  - Mã 2005, 2007 và 2008 chờ lead chung xác nhận.
+  - Mua chip lúc vào bàn Liêng / Poker / Xì Tố đời B (client gửi `[3,"Simms",rid,pwd,null,{m}]`, không tự gửi `699` sau `202`):
+    làn Bàn game bài làm ở B2b. Server chuyển cho bàn một `699 {m}` của chính ghế, đi đúng đường mua chip hiện có (một giao dịch,
+    cùng khoá chống trùng). `m` sai hoặc ví thiếu ⇒ vào bàn 0 chip kèm câu như `699`, rồi đứng dậy theo luật ghế thiếu. Chỉ đời B.
+- **Gói vá client 14/12** (D, V1, V2 ẩn ô mật khẩu mọi game, V3, VP-1, VX-1, VX-2, MB1): build gộp ngay, Go88 trước rồi Hitclub, không chờ
+  vá "ẩn TV video" của Live đời B (2305 / 2306 còn đóng, sang gói sau). Làn Bàn game bài cần V1, làn So luật cần MB1. Phát hành lên hai
+  cổng chờ chủ duyệt trực tiếp.
 
 ## 2026-12-14 — Cổng Hitclub/Go88, làn Live đời B: L2c — hạn cược nguồn HITCLUB không bao giờ bỏ ngỏ; kết nối có hạn dựng, biết bảo trì, biết seed chết
 
