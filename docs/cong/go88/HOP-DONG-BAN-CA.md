@@ -138,7 +138,7 @@ Như HĐ §8.1, thêm: đang tự bắn mà ví ≤ 0 ⇒ client dừng bot, g�
   ⇒ kind 0 [SUY]. Ảnh `SG/Sprites/Info_HeSoCa.png` (27 ô) cùng tập giá trị.
 - Tốc độ: `F9/T338/NodePoolConfig1999.js:12-285` (`FishMultiple: -1` ở mọi mục — hệ số không có trong mã) [ĐỌC]. Server ghi tốc độ client
   × 1,005: `ThiemThu` ở `backend/src/Games.BanCa/ThiemThu/BanCaThiemThuRules.cs:15-57`, `HaiThan` (bước B3) ở
-  `backend/src/Games.BanCa/HaiThan/BanCaHaiThanRules.cs:17-50` — cột cuối bảng dưới là số của `ThiemThu`; `HaiThan` ghi đúng cột
+  `backend/src/Games.BanCa/HaiThan/BanCaHaiThanRules.cs:18-56` — cột cuối bảng dưới là số của `ThiemThu`; `HaiThan` ghi đúng cột
   "tốc độ 1999" × 1,005.
 
 | kind | hệ số | tốc độ 1999 | server (`ThiemThu`) | ghi chú |
@@ -157,8 +157,8 @@ Như HĐ §8.1, thêm: đang tự bắn mà ví ≤ 0 ⇒ client dừng bot, g�
 | 27 | — (mực laser) | 20 | 20,1 | |
 | 30 | x100~500 | 20 | 20,1 | |
 | 31 | — | 20 | 20,1 | **có cấu hình nhưng client không bao giờ tạo** (`F9/T337/FishManager1999.js:14-18`) |
-| 33 | ? | — | không có | mini boss (mục 4.5) |
-| 34, 35, 36, 37 | x80, x20, x5, x40 | 20 | không có | lính mini boss (`MiniBossGuardFish1999`) |
+| 33 | ? | — | không có | mini boss (mục 4.5); `HaiThan` có từ B3b, không tốc độ (đàn đẩy nó) |
+| 34, 35, 36, 37 | x80, x20, x5, x40 | 20 | không có | lính mini boss (`MiniBossGuardFish1999`); `HaiThan` có từ B3b: cá thường 20,1 |
 | 43 | — (cá bom) | 20 | 20,1 | |
 
 Hệ số 0–25 và 30 **trùng** server. Server có mà 1999 không có: 911 (Vua Cá; ở 1999 kind 11 chỉ là cá thường), 90, 91, 92, 96, 910, 64. Kind lạ không có
@@ -174,7 +174,7 @@ cấu hình ⇒ client bỏ im lặng (`G/T231/gfNodePoolConfig.js:345-348`; `G/
 
 ### 4.3 Id cá
 Client bỏ `FishID` 0 và 320000 khi nhận 2007 (mục 3.4). Server đánh số `PhaseOf = (id − 1) / 10 000`
-(`backend/src/Games.BanCa/FishSchedule.cs:195-199, 391-392`) ⇒ 320000 là id cuối của pha 31 — một pha đàn, không đàn nào tới 10 000
+(`backend/src/Games.BanCa/FishSchedule.cs:213-218, 430-431`) ⇒ 320000 là id cuối của pha 31 — một pha đàn, không đàn nào tới 10 000
 ô; Rồng chỉ ở pha thường ⇒ bản `HaiThan` không cấp id này (bài `HaiThanRulesTests` quét 40 pha × 5 hạt giống × 2 phòng).
 
 ### 4.4 `rd` của `2002`
@@ -202,7 +202,17 @@ Bản `HaiThan` (bước B3, `HaiThan/BanCaHaiThanRules.cs`): đúng số ô c�
 `tf` theo ô: đàn 02–05 trừ `tf/2`, đàn 01 không. Mini boss 33 (`F9/T224/gfMiniBoss33.js`): prefab có ở mọi phòng, đến như một ô của đàn
 [SUY mạnh: bỏ qua `pos`, đọc `buildTick` chữ thường `:146-179`]; giáp 5 món; **2007 xuống** (server) của 33 mang
 `mnbi {iid, die, bf}` (`iid` = ItemID, `bf` = BonusFish, `F9/T236/gfNetworkParser.js:146, 149`) — 2007 lên không bao giờ mang `mnbi`;
-chết ⇒ mọi cá bỏ chạy (`:261-282, 438-473`). Đợt này không gửi 33–37 (mục 11).
+chết ⇒ mọi cá bỏ chạy (`:261-282, 438-473`). Bản `HaiThan` có 33–37 từ B3b: đàn 0 luôn chở boss ở ô 0 và hộ vệ 34, 35, 36, 37 ở ô 1–4
+(luật, RTP: `docs/THIET-KE-BAN-CA.md` §2.8); dây (2022 ô 0–4 với `lItm`, 2007 `mnbi`) ở B4 — tới đó công tắc 2400 đóng.
+
+**Bom và tia không chạm boss 33** (lead cổng chốt 15/12, Q2 của plan B3b — không coi là lệch ảnh):
+- `Info_TinhNangDacBiet_x28.png` (ngư lôi giết mọi cá trừ Lucky Fish, Laser Crab, Golden/Silver Caishen, Dragon) là luật **chung** cá
+  trong pool;
+- `Info_TranHaiThan_1.png`, `_2.png` (phá Pháp Bảo theo thứ tự, điểm yếu ngọc hồn) là luật **riêng** của Trấn Hải Thần — luật riêng thắng
+  luật chung;
+- boss là cuộc hành quân của đàn, không phải cá trong pool (`F9/T224/gfMiniBoss33.js:146-179`);
+- dây client không có đường hiện boss chết vì bom: khung bom → `catchListFish` chỉ mang `FishID`, `GoldReward`, `listItem`, không có
+  `MiniBossInfo` (`G/T224/gfFishManager.js:144-157`) ⇒ boss vẫn sống trên màn hình.
 
 ## 5. Cá đặc biệt và Rồng
 
@@ -291,13 +301,13 @@ Bấm nút phòng 4 ("Đón Lộc Thần Tiền") ⇒ client gửi `1006 {kind:"
 | Thứ | Client khi không có |
 |---|---|
 | Phòng 4 Đón Lộc Thần Tiền (39, 79, 1012/2034, `jpifn`, `dur`, 2042–2044, 2057 của Thần) | mục 8.1 |
-| Mini boss 33 "Trấn Hải Thần" và hộ vệ 34–37 (bước B3b) | không xuất hiện; popup tự bắn vẫn liệt kê ô của chúng (chọn cũng vô hại) |
-| Cá may mắn `mul` x2..x5 (bước B3b) | không vòng hệ số |
+| Dây mini boss 33 "Trấn Hải Thần" và hộ vệ 34–37 (luật B3b; dây B4) | không xuất hiện; popup tự bắn vẫn liệt kê ô của chúng (chọn cũng vô hại) |
+| Dây cá may mắn `mul` x2..x5 (luật B3b; dây B4) | không vòng hệ số |
 | Đóng băng (`iInf`, 2045–2047), săn nhanh (`rkProm`, 2200), đạn khuyến mãi (`promf`, 2100/2101) | nút tắt / ẩn |
 
 **B3b** (lead cổng chốt 14/12): mini boss, hộ vệ và cá may mắn có luật trong ảnh ⇒ bắt buộc theo ảnh; làm ngay sau B3, trước phòng 4;
-RTP tính chính xác và chủ duyệt bảng số trước khi viết mã; công tắc 2400 chưa đề xuất mở cho chủ tới khi B3b xong. Nguồn từng số ghi
-tên ảnh + ngôn ngữ của ảnh:
+RTP tính chính xác, **lead cổng** duyệt bảng số trước khi viết mã (duyệt 15/12; luật đủ ở `docs/THIET-KE-BAN-CA.md` §2.8); công tắc 2400
+đóng tới hết B4. Nguồn từng số ghi tên ảnh + ngôn ngữ của ảnh:
 - `SG/Sprites/Info_TranHaiThan_1.png` (chữ Việt): "Thỉnh thoảng trong game sẽ xuất hiện một loại cá trận đặc biệt là màn hành quân của
   Trấn Hải Thần cùng đoàn hộ vệ Long Cung." Hộ vệ x5, x20, x40, x80. "Khi bị tấn công, Hải Thần sẽ sử dụng các loại Pháp Bảo khác nhau để
   tự vệ. Người chơi có thể phá vỡ các Pháp Bảo theo thứ tự như sau (càng còn ít Pháp Bảo thì Hải Thần càng dễ bị tiêu diệt):"
@@ -307,11 +317,12 @@ tên ảnh + ngôn ngữ của ảnh:
 
 ## 12. Chưa xác định
 
-1. Vị trí của 33 và lính trong đàn (bước B3b). Nhịp thả cá và tỉ lệ kind của server gốc không có nguồn ⇒ lead cổng chốt 14/12 (bước
-   B3): lịch thả của `ThiemThu` bỏ 911 và 31, thêm kind 11 trọng số 45; loại cá từng ô của năm đàn do server chọn — bảng đủ ở
-   `docs/THIET-KE-BAN-CA.md` §2.7.
-2. Phần luật mini boss ảnh không ghi: xác suất phá từng Pháp Bảo, chia thưởng khi nhiều người cùng bắn, nhịp xuất hiện; 33 sống bao lâu
-   (≈ 64 s, suy từ `gfMiniBoss33.js:107, 550-587`) — đề xuất kèm RTP ở plan B3b.
+1. ~~Vị trí của 33 và lính trong đàn~~ — lead cổng chốt 15/12: đàn 0 ô 0 boss, ô 1–4 hộ vệ 34, 35, 36, 37. Nhịp thả cá và tỉ lệ kind của
+   server gốc không có nguồn ⇒ lead cổng chốt 14/12 (bước B3): lịch thả của `ThiemThu` bỏ 911 và 31, thêm kind 11 trọng số 45; loại cá
+   từng ô của năm đàn do server chọn — bảng đủ ở `docs/THIET-KE-BAN-CA.md` §2.7.
+2. ~~Phần luật mini boss ảnh không ghi~~ — lead cổng chốt 15/12 (`docs/THIET-KE-BAN-CA.md` §2.8): trọng số vảy / ngọc / món kế mỗi phát,
+   kỳ vọng mỗi phát = RTP chính xác; mỗi món vỡ một lần mỗi lượt boss, trả cho phát phá nó; boss đến với đàn 0 (một trong năm đàn) và
+   bắn được tới hết đàn 0.
 3. `rk` trong 2048 / 2049 là chuỗi hay số; thời lượng thật của `ttl` 1..5.
 4. Hiển thị của Cocos khi ảnh súng thiếu (mức ≥ 8) — tránh bằng mục 10.3.
 5. Có ai nghe `LOGIN_ANOTHER_DEVICE` ngoài `G/` không (mã 104 / 206).

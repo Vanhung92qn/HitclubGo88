@@ -44,18 +44,24 @@ public static class CatchOdds
 
     /// <summary>One hit of <paramref name="kind"/>, at a return of <paramref name="rtpBasisPoints"/> parts in ten thousand.</summary>
     /// <exception cref="NotSupportedException">The kind's catch is a feature of a later batch (or a boss, which a hit never catches).</exception>
-    public static CatchOutcome Decide(FishKind kind, int rtpBasisPoints, IRandomSource random)
+    public static CatchOutcome Decide(FishKind kind, int rtpBasisPoints, IRandomSource random) => Decide(kind, LuckyFish.None, rtpBasisPoints, random);
+
+    /// <summary>
+    /// One hit of a fish of <paramref name="kind"/> that pays <paramref name="lucky"/> times its multiplier (<see cref="LuckyFish"/>; 1 for
+    /// a fish that is not lucky): it catches as a fish worth that many times as much, and pays the multiplier drawn times them.
+    /// </summary>
+    public static CatchOutcome Decide(FishKind kind, int lucky, int rtpBasisPoints, IRandomSource random)
     {
         ArgumentNullException.ThrowIfNull(kind);
         ArgumentNullException.ThrowIfNull(random);
-        var (wins, draws) = Odds(kind, rtpBasisPoints);
+        var (wins, draws) = Odds(kind, lucky, rtpBasisPoints);
         if (random.NextBelow(draws) >= wins)
         {
             return CatchOutcome.Missed;
         }
 
         var values = kind.MultiplierValues;
-        return new CatchOutcome(true, values.Count == 1 ? values[0] : values[random.NextBelow(values.Count)]);
+        return new CatchOutcome(true, checked((values.Count == 1 ? values[0] : values[random.NextBelow(values.Count)]) * lucky));
     }
 
     /// <summary>
@@ -77,13 +83,26 @@ public static class CatchOdds
     /// The exact probability of a catch as the fraction <c>wins / draws</c> the draw uses: <c>draws</c> = 10000 × the sum of
     /// the kind's multipliers, <c>wins</c> = the return × their count.
     /// </summary>
-    public static (int Wins, int Draws) Odds(FishKind kind, int rtpBasisPoints)
+    public static (int Wins, int Draws) Odds(FishKind kind, int rtpBasisPoints) => Odds(kind, LuckyFish.None, rtpBasisPoints);
+
+    /// <summary>
+    /// The odds of a fish that pays <paramref name="lucky"/> times its multiplier: <c>draws</c> = 10000 × the sum of the kind's
+    /// multipliers × the times, <c>wins</c> = the return × their count — the times' pay balanced by their rarer catch, exactly.
+    /// </summary>
+    public static (int Wins, int Draws) Odds(FishKind kind, int lucky, int rtpBasisPoints)
     {
         ArgumentNullException.ThrowIfNull(kind);
         ArgumentOutOfRangeException.ThrowIfNegative(rtpBasisPoints);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(rtpBasisPoints, RtpScale);
         var values = kind.MultiplierValues;
-        var draws = checked(RtpScale * kind.MultiplierSum);
+        ArgumentOutOfRangeException.ThrowIfLessThan(lucky, LuckyFish.None);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(lucky, LuckyFish.Most);
+        if ((long)kind.MaxMultiplier * lucky > MostMultiplier)
+        {
+            throw new OverflowException($"Fish kind {kind.Kind} times {lucky} pays more than a catch may.");
+        }
+
+        var draws = checked(RtpScale * kind.MultiplierSum * lucky);
         var wins = checked((long)rtpBasisPoints * values.Count);
         return draws <= int.MaxValue
             ? ((int)wins, (int)draws)

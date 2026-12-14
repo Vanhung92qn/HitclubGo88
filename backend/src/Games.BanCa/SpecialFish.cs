@@ -1,7 +1,14 @@
 namespace Games.BanCa;
 
-/// <summary>A fish a catch takes along — a bomb's, a laser's, the king's soldier, a leader's follower — and what it pays, in bullets.</summary>
-public readonly record struct Victim(long FishId, int Kind, int Multiplier);
+/// <summary>
+/// A fish a catch takes along — a bomb's, a laser's, the king's soldier, a leader's follower, the mini boss's guard — and what it pays,
+/// in bullets: a lucky fish's (a laser's only) its multiplier times its <see cref="Lucky"/>.
+/// </summary>
+public readonly record struct Victim(long FishId, int Kind, int Multiplier)
+{
+    /// <summary>The fish's times (<see cref="LuckyFish"/>), already in <see cref="Multiplier"/>: 1 for a fish that is not lucky.</summary>
+    public int Lucky { get; init; } = LuckyFish.None;
+}
 
 /// <summary>
 /// The special fish (docs/THIET-KE-BAN-CA.md §9.1, approved by the owner on 2026-11-07; Q6). The client holds none of these numbers:
@@ -88,7 +95,9 @@ public static class SpecialFish
 
     /// <summary>
     /// Whether a bomb's blast or a laser's beam kills this kind: plain fish of the version's catalogue only — never a special fish, a
-    /// leader, the dragon or the golden frog (Info_TinhNang.png: "Không ảnh hưởng đến cá Tính năng đặc biệt, Thiềm Thừ và Rồng").
+    /// leader, the dragon or the golden frog (Info_TinhNang.png: "Không ảnh hưởng đến cá Tính năng đặc biệt, Thiềm Thừ và Rồng"), nor
+    /// Hải Thần's mini boss, whose own rule is its armour's (Info_TranHaiThan_1.png, _2.png) and whose death the 1999 client shows only
+    /// from a hit on it (a blast's catch list carries no MiniBossInfo, gfFishManager.js:144-157). Its guards are plain fish.
     /// </summary>
     public static bool Blastable(BanCaRules rules, int kind)
     {
@@ -110,24 +119,41 @@ public static class SpecialFish
     /// </summary>
     public static IReadOnlyList<Victim> Spend(BanCaRules rules, int budget, IEnumerable<(long FishId, int Kind)> candidates, IRandomSource random)
     {
+        ArgumentNullException.ThrowIfNull(candidates);
+        return Spend(rules, budget, candidates.Select(candidate => (candidate.FishId, candidate.Kind, LuckyFish.None)), random);
+    }
+
+    /// <summary>
+    /// A laser's budget spent on candidates with their times (<see cref="LuckyFish"/>; step B3b, the portal lead's Q3): a lucky fish
+    /// kills when its whole pay — its multiplier drawn now, times its times — fits what is left, and then pays all of it; one that
+    /// does not fit is passed over as any. A lucky fish never dies for its multiplier alone. A bomb's blast spares lucky fish: its
+    /// candidates are all 1.
+    /// </summary>
+    public static IReadOnlyList<Victim> Spend(BanCaRules rules, int budget, IEnumerable<(long FishId, int Kind, int Lucky)> candidates, IRandomSource random)
+    {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentOutOfRangeException.ThrowIfNegative(budget);
         ArgumentNullException.ThrowIfNull(candidates);
         ArgumentNullException.ThrowIfNull(random);
         var victims = new List<Victim>();
         var left = budget;
-        foreach (var (fishId, kind) in candidates)
+        foreach (var (fishId, kind, lucky) in candidates)
         {
             if (!Blastable(rules, kind))
             {
                 throw new ArgumentException($"Fish kind {kind} is not one a blast or a beam kills.", nameof(candidates));
             }
 
+            if (lucky is < LuckyFish.None or > LuckyFish.Most)
+            {
+                throw new ArgumentException($"Fish {fishId}: times {lucky}, not 1 to {LuckyFish.Most}.", nameof(candidates));
+            }
+
             var values = rules.KindOf(kind).MultiplierValues;
-            var multiplier = values.Count == 1 ? values[0] : values[random.NextBelow(values.Count)];
+            var multiplier = checked((values.Count == 1 ? values[0] : values[random.NextBelow(values.Count)]) * lucky);
             if (multiplier <= left)
             {
-                victims.Add(new Victim(fishId, kind, multiplier));
+                victims.Add(new Victim(fishId, kind, multiplier) { Lucky = lucky });
                 left -= multiplier;
             }
         }

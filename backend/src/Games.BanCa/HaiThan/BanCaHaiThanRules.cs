@@ -2,17 +2,18 @@ namespace Games.BanCa.HaiThan;
 
 /// <summary>
 /// Hải Thần's rules (2400; the gen-B portals' bundle ktek_fish_1999; docs/cong/go88/HOP-DONG-BAN-CA.md §4, §5): its fish, its five
-/// parades, the worlds of its rooms 1 and 3 and its seven bullet levels (step B3, docs/THIET-KE-BAN-CA.md §2.7). Its room 4 is closed
-/// (the contract's §8.1): no world here, so no desk of it can open.
+/// parades, the worlds of its rooms 1 and 3 and its seven bullet levels (step B3, docs/THIET-KE-BAN-CA.md §2.7); its mini boss in
+/// parade 0 and its lucky fish (step B3b, §2.8). Its room 4 is closed (the contract's §8.1): no world here, so no desk of it can open.
 /// </summary>
 public static class BanCaHaiThanRules
 {
     /// <summary>
     /// Every kind the 1999 client draws that the server may send (the contract's §4.1): the multipliers of kinds 0–25 and 30 are
     /// Thiềm Thừ's (the auto-fire popup's labels, Info_HeSoCa.png); the speeds the client's × 1.005 (NodePoolConfig1999.js:12-285),
-    /// four of them other than Thiềm Thừ's — kinds 4, 6, 13 and 16. Not here: kind 31 (configured, never created by the client,
-    /// FishManager1999.js:14-18), the king and the school leaders (kind 11 is a plain x18 fish), the golden frog (room 4), and
-    /// the mini boss and its guards 33–37 (step B3b).
+    /// four of them other than Thiềm Thừ's — kinds 4, 6, 13 and 16. The mini boss (33) moves with its parade (gfMiniBoss33.js:146-179):
+    /// no speed; its guards 34–37 are plain fish (MiniBossGuardFish1999, NodePoolConfig1999.js:240-273), their multipliers the auto-fire
+    /// popup's (ktf1999Loading.fire:16147-16600) and the rule page's. Not here: kind 31 (configured, never created by the client,
+    /// FishManager1999.js:14-18), the king and the school leaders (kind 11 is a plain x18 fish) and the golden frog (room 4).
     /// </summary>
     private static readonly FishKind[] Kinds =
     [
@@ -47,6 +48,11 @@ public static class BanCaHaiThanRules
         new(FishKinds.BombFish, 20.1, FishRole.BombFish, 0, 0),
         // The dragon moves by its own animation, one of three paths (gfDragon.js:14-17, 87): no speed.
         new(FishKinds.Dragon, 0, FishRole.Boss, 0, 0),
+        new(FishKinds.MiniBoss, 0, FishRole.MiniBoss, 0, 0),
+        FishKind.Fixed(34, 20.1, 80),
+        FishKind.Fixed(35, 20.1, 20),
+        FishKind.Fixed(36, 20.1, 5),
+        FishKind.Fixed(37, 20.1, 40),
     ];
 
     /// <summary>
@@ -58,9 +64,10 @@ public static class BanCaHaiThanRules
     /// </summary>
     private static readonly ParadeShape[] Shapes =
     [
-        // FishGroup011999.js:46-115: a procession of 18 (a diamond of four ahead, the body, one behind, two rows of six) at 41 px/s
+        // FishGroup011999.js:46-115: a procession of 18 (the body, a diamond of four ahead, one behind, two rows of six) at 41 px/s
         // over 2 760 px (≈ 67.3 s); then lines of 17, 17, 36 and 36 that come in (2 s), stay (63 s) and leave (≤ 3 s): 72 s.
-        new(0, ParadeShape.Repeat((1, 22), (4, 12), (1, 18), (12, 8), (17, 5), (17, 5), (36, 1), (36, 1)), 72_000),
+        // Trấn Hải Thần's march (Info_TranHaiThan_1.png): the body is the mini boss, the diamond its four guards, one of each.
+        new(0, ParadeShape.Repeat((1, FishKinds.MiniBoss), (1, 34), (1, 35), (1, 36), (1, 37), (1, 18), (12, 8), (17, 5), (17, 5), (36, 1), (36, 1)), 72_000),
         // FishGroup021999.js:44-118: lines of 60 and 60 (2 s in, 40 s still, 4 s out: 46 s); then two files of seven big fish, one
         // each 5 s, each crossing in 17 s — the last ends 30 + 17 = 47 s in.
         new(1, ParadeShape.Repeat((60, 0), (60, 0), (1, 13), (1, 14), (1, 16), (1, 18), (1, 19), (1, 21), (1, 22), (1, 13), (1, 14), (1, 16), (1, 18), (1, 19), (1, 21), (1, 22)), 51_000),
@@ -77,7 +84,7 @@ public static class BanCaHaiThanRules
     /// <summary>
     /// The plan of rooms 1 and 3 (the contract's §12.1: Thiềm Thừ's schedule over the 1999 catalogue; the portal lead's B-1, 14/12):
     /// Thiềm Thừ's core without the king (911) and kind 31, and kind 11 — a plain fish here — at 45, between kinds 10 and 12. The
-    /// rhythm is Thiềm Thừ's.
+    /// rhythm is Thiềm Thừ's. Three plain fish in a hundred are lucky (<see cref="LuckyFish"/>; the portal lead's Q4, 15/12).
     /// </summary>
     private static readonly WorldPlan Core = new(
         [
@@ -95,7 +102,10 @@ public static class BanCaHaiThanRules
         SchoolLeast: 3,
         SchoolMost: 6,
         SchoolMostMultiplier: 10,
-        ParadeKinds: [0, 1, 2, 3, 4]);
+        ParadeKinds: [0, 1, 2, 3, 4])
+    {
+        LuckyPercent = 3,
+    };
 
     /// <summary>
     /// The rules: room 3's world is the core's with the dragon once a normal phase; room 1 the core's. The client has seven gun

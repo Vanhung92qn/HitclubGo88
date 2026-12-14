@@ -23,6 +23,12 @@ public enum FishRole
 
     /// <summary>A jackpot boss — the dragon (32, room 3) or the golden frog (64, room 4): a hit never catches it.</summary>
     Boss,
+
+    /// <summary>
+    /// Trấn Hải Thần (33, Hải Thần's parade 0): every hit may break its next armour piece, drop a fin or strike its gem — the gem
+    /// catches it, and its guards still alive die with it (<see cref="MiniBoss"/>; step B3b).
+    /// </summary>
+    MiniBoss,
 }
 
 /// <summary>
@@ -90,4 +96,7 @@ public static class FishKinds
     public const int KingFishSoldier = 11;
     public const int Dragon = 32;
     public const int GoldenFrog = 64;
+
+    /// <summary>Trấn Hải Thần, Hải Thần's mini boss (gfMiniBoss33.js): its guards are <see cref="MiniBoss.GuardKinds"/>.</summary>
+    public const int MiniBoss = 33;
 }

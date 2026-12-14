@@ -150,8 +150,10 @@ bắt buộc theo ảnh luật hoặc mã client 1999 (không sửa); **[LEAD]**
   - tốc độ = `NodePoolConfig1999.js:12-285` × 1,005; khác Thiềm Thừ ở 4 kind: 4 = 80,4 · 6 = 40,2 · 13 = 40,2 · 16 = 20,1;
   - có 27 (mực laser), 43 (cá bom), 32 (Rồng, chỉ phòng 3);
   - không có 31 (client không bao giờ tạo, `FishManager1999.js:14-18`), 911 và đầu đàn 90/91/92/96/910 (kind 11 là cá thường x18),
-    64 (phòng 4 đóng), 33–37 (bước B3b).
-  - Mỗi kind của Hải Thần trùng Thiềm Thừ ở vai trò và hệ số ⇒ đối soát đọc HỢP hai bản vẫn đúng (bài `HaiThanRulesTests` ghim).
+    64 (phòng 4 đóng);
+  - từ bước B3b có thêm boss 33 và bốn hộ vệ 34–37 (§2.8) — chỉ Hải Thần có.
+  - Mỗi kind của Hải Thần trùng Thiềm Thừ ở vai trò và hệ số, trừ 33–37 (bài `HaiThanRulesTests` ghim) ⇒ đối soát đọc cá kéo theo
+    theo bản của bàn (B3b-2, §2.8).
 - **Lịch thả** [LEAD B-1]: bộ trọng số Core của Thiềm Thừ, bỏ 911 (3) và 31 (2), thêm kind 11 trọng số 45; nhịp giữ nguyên (pha thường
   180 s, khoảng cách 700–1 700 ms, 30 % thành đàn nhỏ 3–6 con cá ≤ x10). Thứ tự xoay đàn [0..4] như 400 [LEAD B-3].
 - **Năm đàn** — số ô và thời lượng [ẢNH] (`FishGroup0x1999.js`; mọi cá hiện 4 s sau mốc nhận 2022, `gfFishGroupHelper.js:65-113`);
@@ -159,7 +161,7 @@ bắt buộc theo ảnh luật hoặc mã client 1999 (không sửa); **[LEAD]**
 
   | `pkd` | lớp | ô | thời lượng từ mốc | loại cá theo thứ tự ô |
   |---|---|---|---|---|
-  | 0 | `FishGroup011999.js:46-115` | 124 | 72 000 ms (dải 2 + 63 + ≤ 3 s) | đoàn 18: thân 22, bốn con dẫn 12, một con sau 18, hai hàng sáu con 8; hàng 17 + 17 con kind 5; hàng 36 + 36 con kind 1 |
+  | 0 | `FishGroup011999.js:46-115` | 124 | 72 000 ms (dải 2 + 63 + ≤ 3 s) | đoàn 18: thân = boss 33, bốn con dẫn = hộ vệ 34, 35, 36, 37 (B3b, §2.8; B3 là 22 và 4 × 12), một con sau 18, hai hàng sáu con 8; hàng 17 + 17 con kind 5; hàng 36 + 36 con kind 1 |
   | 1 | `FishGroup021999.js:44-118` | 134 | 51 000 ms (cá lớn cuối: 30 + 17 s) | hàng 60 + 60 con kind 0; hai dòng bảy cá lớn, mỗi dòng 13, 14, 16, 18, 19, 21, 22 |
   | 2 | `FishGroup031999.js:43-133` | 182 | 51 000 ms (`moveTime` 47 s) | như đàn 2 của 400: 40 × 1, 30 × 2, 20 × 3, tâm 4; 40 × 1, 30 × 2, 20 × 3, tâm 5 |
   | 3 | `FishGroup041999.js:42-70` | 64 | 41 500 ms (17,5 + 20 s) | tám hàng chéo tám con: 5, 6, 7, 8, 6, 5, 8, 7 (hai hàng cùng đường thì cùng loại) |
@@ -192,6 +194,57 @@ bắt buộc theo ảnh luật hoặc mã client 1999 (không sửa); **[LEAD]**
   đóng từ V590.
 - **Phòng**: 1 và 3. Phòng 4 bị chặn hai lớp: DB không có dòng phòng 4 của 2400 (V590; khoá ngoại từ chối bàn) và luật không có thế
   giới phòng 4 (`PlanOf(Frog)` ném lỗi). Dây trả `1002 {code:103}` ở B4 (HĐ go88 §8.1).
+
+### 2.8 Trấn Hải Thần và cá may mắn (2400; bước B3b; lead cổng duyệt 15/12)
+
+Mã: `Games.BanCa/MiniBoss.cs`, `Games.BanCa/LuckyFish.cs`; danh mục và đàn ở `BanCaHaiThanRules`. Nguồn: **[ẢNH]** = ảnh luật hoặc mã
+client 1999 (đường dẫn dưới `subgames/ktek_fish_1999/` của client go88; Hitclub giống từng byte); **[LEAD]** = lead cổng chốt 15/12.
+Dây (2022 ô 0–4 với `lItm`, `mul` trên 2006, 2007 `mnbi`) là việc của B4; công tắc 2400 đóng tới hết B4.
+
+- **Boss đi đâu** [ẢNH, LEAD Q5]: ảnh `Info_TranHaiThan_1.png` gọi nó là "màn hành quân của Trấn Hải Thần cùng đoàn hộ vệ". Boss không tự
+  đi (`gfMiniBoss33.js:146-179`); trình đàn đặt và đẩy nó (`gfFishGroupHelper.js:86-111`). Đàn 0 là đàn duy nhất đủ dài (đoàn 18 đi
+  thẳng ≈ 67 s, `FishGroup011999.js:71-88`) ⇒ đàn 0 của 2400 **luôn** chở boss ở ô 0 (thân đoàn) và bốn hộ vệ 34, 35, 36, 37 ở ô 1–4
+  (hình thoi dẫn đầu), mỗi loại một con. Đàn xoay như 400 ⇒ boss đến một trong năm đàn. Phát trúng boss tính từ 4 s sau mốc đàn tới
+  `UntilMs` của đàn (hết đàn + biên mạng).
+- **Hộ vệ** [ẢNH]: cá thường (`Fixed`, tốc độ 20,1 = `NodePoolConfig1999.js:240-273` × 1,005): 34 ×80, 35 ×20, 36 ×5, 37 ×40 (popup tự
+  bắn, `ktf1999Loading.fire:16147-16600`). Bắt riêng được (client chỉ bỏ 2007 của boss khác 33, `FishManager1999.js:19-26`); bom và tia
+  giết được.
+- **Pháp Bảo** [ẢNH]: vỡ theo thứ tự khiên ×120 → đinh ba ×90 → giáp tay ×60 → mũ ×30 (ItemID 5, 4, 2, 3 —
+  `gfMiniBoss33.js:304-351`, điểm ngắm `:514-533`), rồi ngọc hồn ×150 (ItemID 6) là hạ boss. Vảy ×2–×10 (ItemID 1) rơi ở mọi chặng,
+  không đổi chặng (client chỉ trừ món còn lại khi ItemID > 1, `:353`). Mỗi món vỡ một lần mỗi lượt boss.
+- **Mỗi phát vào boss** [LEAD Q1]: rút lớp theo trọng số trên 100 — vảy 6; ngọc **4 · 8 · 15 · 30 · 94** theo số món đã vỡ 0..4; món kế
+  = phần còn lại (hằng `MiniBoss.FinWeight`, `GemWeights`) — rồi rút lớp đó như một con cá đáng đúng số nó trả
+  (`CatchOdds.CatchesWorth`; vảy như cá chín hệ số 2..10). Kỳ vọng mỗi phát = r **chính xác** ở mọi chặng và mọi tập hộ vệ còn sống, với
+  mọi trọng số: trọng số chỉ quyết boss hay chết sớm hay muộn. Ngọc đáng **W = 150 + Σ hệ số hộ vệ còn sống** (≤ 295) [LEAD L5]: hạ boss
+  trả 150 cho boss và mỗi hộ vệ còn sống hệ số của nó — chúng chết theo (client cho chúng "tự sát", `MiniBossGuardFish1999.js:20-34`).
+
+  Xác suất mỗi phát ở r = 96 % (phân số đúng ghim ở `MiniBossTests.Every_chance_is_the_approved_tables`):
+
+  | món đã vỡ | ngọc (W = 295 / 150) | món kế | vảy |
+  |---|---|---|---|
+  | 0 | 1/7 682 · 1/3 906 | khiên 1/138,9 | 1/104,2 |
+  | 1 | 1/3 841 · 1/1 953 | đinh ba 1/109,0 | 1/104,2 |
+  | 2 | 1/2 049 · 1/1 042 | giáp tay 1/79,1 | 1/104,2 |
+  | 3 | 1/1 024 · 1/521 | mũ 1/48,8 | 1/104,2 |
+  | 4 | 1/326,9 · 1/166,2 | — | 1/104,2 |
+
+  Xác suất hạ boss trong một lượt theo số phát của cả bàn vào nó (xích chính xác; mô phỏng 10^5 lượt khớp trong 4σ):
+  100 phát 2 % / 4 % (W 295 / 150) · 300 phát 17 % / 28 % · 700 phát 64 % / 83 % · 1 500 phát 97 % / 99,8 %.
+- **Bom, tia không chạm boss** [LEAD Q2]: `SpecialFish.Blastable` chỉ nhận cá thường, boss có vai `MiniBoss`. Không coi là lệch ảnh:
+  ảnh `Info_TinhNangDacBiet_x28.png` (ngư lôi giết mọi cá trừ một danh sách) là luật chung cá trong pool; ảnh TranHaiThan 1–2 là luật
+  riêng của Trấn Hải Thần (phá Pháp Bảo, điểm yếu) — luật riêng thắng luật chung; boss là cuộc hành quân của đàn; dây client không có
+  đường hiện boss chết vì bom (khung bom → `catchListFish` không mang `MiniBossInfo`, `gfFishManager.js:144-157`). HĐ go88 ghi cùng lý do.
+- **Cá may mắn** [ẢNH, LEAD Q3, Q4]: ảnh `Info_TinhNangDacBiet_x28.png` — cá trong vòng sáng trả hệ số × một trong x2…x5; client nhận
+  hệ số lúc sinh (`gfBaseFish.js:120, 195-202`, phần chung của client dưới `assets/scripts/`) và quay bánh xe tới đúng số đó khi bắt (`:320-338`).
+  - **3 %** cá thường (`Fixed`, `Ranged`) của pha thường, L đều **2..5** (`WorldPlan.LuckyPercent` = 3 của Hải Thần, 0 ở Thiềm Thừ);
+    không ở đàn, boss, hộ vệ, Rồng.
+  - Rút sau khi đã rút xong pha, từ dòng ngẫu nhiên riêng `WorldRandom(seed, −2^32 − pha)` ⇒ mọi lượt rút có sẵn không đổi
+    (`WorldGolden400.jsonl` không sửa một dòng; bài `The_luck_is_drawn_apart_from_the_arrivals`).
+  - Phát trúng: P = r·|V| / (10000·L·ΣV), trả v·L (`CatchOdds.Odds(kind, lucky, rtp)`) ⇒ kỳ vọng = r. Lớn nhất: kind 24 × 5 — mẫu rút
+    615 000 000 < 2^31, trả ≤ 2 500 ≤ `CatchOdds.MostMultiplier`.
+  - Bom KHÔNG giết cá may mắn (ảnh). Tia: **được hết hoặc không gì** — v·L vừa ngân sách thì chết và trả v·L, không vừa thì bỏ qua như
+    mọi cá; không bao giờ trả v thiếu L (`SpecialFish.Spend` có thêm số lần của cá).
+- **Bàn, tiền, DB, đối soát**: B3b-2 (V601, V602).
 
 ## 3. Kiến trúc
 

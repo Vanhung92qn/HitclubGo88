@@ -39,6 +39,9 @@ public sealed record WorldPlan(
 {
     /// <summary>Room 3: the dragon visits every normal phase (<see cref="DragonVisit"/>).</summary>
     public bool Dragon { get; init; }
+
+    /// <summary>The share of a normal phase's plain fish made lucky, in percent (<see cref="LuckyFish"/>): Hải Thần's; none elsewhere.</summary>
+    public int LuckyPercent { get; init; }
 }
 
 public enum PhaseKind
@@ -54,7 +57,11 @@ public enum PhaseKind
 /// <param name="AtMs">When it starts its path, in ms of the world: its wire <c>BuildTick</c> is the world's start plus this.</param>
 /// <param name="EndMs">When the client's fish reaches the end of its path.</param>
 /// <param name="UntilMs">The last moment a hit on it counts: its end and the network's margin, or the flight from the next parade.</param>
-public sealed record Spawn(long FishId, int Kind, long AtMs, FishPath Path, long EndMs, long UntilMs);
+public sealed record Spawn(long FishId, int Kind, long AtMs, FishPath Path, long EndMs, long UntilMs)
+{
+    /// <summary>The fish's times (<see cref="LuckyFish"/>), drawn with the world: 1 for a fish that is not lucky.</summary>
+    public int Lucky { get; init; } = LuckyFish.None;
+}
 
 /// <summary>A slot of a parade: a place in its formation, filled by one fish.</summary>
 public sealed record ParadeFish(long FishId, int Kind);
@@ -94,7 +101,11 @@ public sealed record DragonVisit(long FishId, long AtMs, bool FromLeft, int Path
 }
 
 /// <summary>A fish as the server knows it: its kind and the window in which a hit on it counts.</summary>
-public sealed record FishSighting(long FishId, int Kind, long FromMs, long UntilMs, bool InParade);
+public sealed record FishSighting(long FishId, int Kind, long FromMs, long UntilMs, bool InParade)
+{
+    /// <summary>The fish's times (<see cref="Spawn.Lucky"/>): 1 but for a lucky fish of a normal phase.</summary>
+    public int Lucky { get; init; } = LuckyFish.None;
+}
 
 /// <summary>
 /// A desk's fish world: a pure function of its seed, its version's rules and its room's plan (docs/THIET-KE-BAN-CA.md §2.4), so every host draws
@@ -123,6 +134,12 @@ public sealed class FishSchedule
 
     /// <summary>How far outside the widest screen a path starts and ends: more than half the biggest fish.</summary>
     private const double OffScreen = 220;
+
+    /// <summary>
+    /// The first of the lucky fish's streams, one a normal phase below it (<see cref="LuckOf"/>): the arrivals draw from the phases'
+    /// indexes, the parades from −1, the scenes from −2, the dragons from −3 − index (never below −2^31 − 2) — none of them here.
+    /// </summary>
+    private const long LuckyStreams = -(1L << 32);
 
     private const int CachedPhases = 8;
 
@@ -167,7 +184,8 @@ public sealed class FishSchedule
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(plan);
         if (plan.Kinds.Count == 0 || plan.ParadeKinds.Count == 0 || plan.NormalMs <= 0 || plan.LeastGapMs <= 0
-            || plan.MostGapMs < plan.LeastGapMs || plan.SchoolLeast < 1 || plan.SchoolMost < plan.SchoolLeast)
+            || plan.MostGapMs < plan.LeastGapMs || plan.SchoolLeast < 1 || plan.SchoolMost < plan.SchoolLeast
+            || plan.LuckyPercent is < 0 or > 100)
         {
             throw new ArgumentException("An incomplete world plan.", nameof(plan));
         }
@@ -245,7 +263,9 @@ public sealed class FishSchedule
             return new FishSighting(fishId, FishKinds.Dragon, dragon.AtMs, dragon.UntilMs, InParade: false);
         }
 
-        return rank < phase.Spawns.Count ? new FishSighting(fishId, phase.Spawns[rank].Kind, phase.Spawns[rank].AtMs, phase.Spawns[rank].UntilMs, InParade: false) : null;
+        return rank < phase.Spawns.Count
+            ? new FishSighting(fishId, phase.Spawns[rank].Kind, phase.Spawns[rank].AtMs, phase.Spawns[rank].UntilMs, InParade: false) { Lucky = phase.Spawns[rank].Lucky }
+            : null;
     }
 
     /// <summary>
@@ -359,6 +379,25 @@ public sealed class FishSchedule
             }
 
             at += random.Between(Plan.LeastGapMs, Plan.MostGapMs);
+        }
+
+        return Plan.LuckyPercent > 0 ? LuckOf(index, spawns) : spawns;
+    }
+
+    /// <summary>
+    /// The lucky fish of normal phase <paramref name="index"/> (<see cref="LuckyFish"/>): each plain fish in arrival order, by a chance
+    /// of <see cref="WorldPlan.LuckyPercent"/>, its times then uniform in [<see cref="LuckyFish.Least"/>, <see cref="LuckyFish.Most"/>] —
+    /// from a stream of its own, so that the arrivals are drawn as in a world without them (a plan without luck draws none of it).
+    /// </summary>
+    private List<Spawn> LuckOf(int index, List<Spawn> spawns)
+    {
+        var random = new WorldRandom(Seed, LuckyStreams - index);
+        for (var rank = 0; rank < spawns.Count; rank++)
+        {
+            if (Rules.KindOf(spawns[rank].Kind).Role is FishRole.Fixed or FishRole.Ranged && random.Chance(Plan.LuckyPercent))
+            {
+                spawns[rank] = spawns[rank] with { Lucky = random.Between(LuckyFish.Least, LuckyFish.Most) };
+            }
         }
 
         return spawns;

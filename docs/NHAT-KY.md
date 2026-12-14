@@ -3,6 +3,56 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Bắn Cá đời B, B3b-1: Trấn Hải Thần (33) + bốn hộ vệ trong đàn 0 của 2400, cá may mắn — luật thuần và thế giới (nhánh `wip/b3b`)
+
+- **Việc**: phần luật thuần của B3b (lead cổng duyệt plan 15/12, Q1–Q6). Bàn, tiền, V601/V602 và đối soát là B3b-2; dây là B4; công
+  tắc 2400 đóng tới hết B4. Luật đủ ở `docs/THIET-KE-BAN-CA.md` §2.8; lý do Q2 ghi ở HĐ go88 §4.5.
+- **Tệp chính**:
+  - `Games.BanCa/MiniBoss.cs` (mới): `MiniBossItem` (ItemID 1..6 của client), `MiniBossHit`, `MiniBoss` (`BreakOrder`, `GemWeights`,
+    `FinWeight`, `GemWorth`, `Hit`);
+  - `Games.BanCa/LuckyFish.cs` (mới); `FishRole.MiniBoss`, `FishKinds.MiniBoss`;
+  - `CatchOdds.Odds/Decide` thêm số lần của cá; `SpecialFish.Spend` thêm bản bộ ba có số lần, `Victim.Lucky`;
+  - `FishSchedule`: `WorldPlan.LuckyPercent`, `Spawn.Lucky`, `FishSighting.Lucky`, rút may mắn ở `LuckOf`;
+  - `BanCaHaiThanRules`: thêm 33 (vai `MiniBoss`, không tốc độ) và 34–37 (cá thường 20,1: ×80, ×20, ×5, ×40); đàn 0 ô 0–4 =
+    33, 34, 35, 36, 37 (trước là 22 và 4 × 12; số ô giữ 124); `LuckyPercent = 3`.
+- **Nghiệp vụ**:
+  - Mỗi phát vào boss: rút lớp trên 100 (vảy 6; ngọc 4 · 8 · 15 · 30 · 94 theo số món đã vỡ; món kế phần còn lại), rồi rút lớp đó như cá
+    đáng đúng số nó trả ⇒ kỳ vọng = r chính xác với mọi trọng số. Ngọc đáng 150 + hộ vệ còn sống.
+  - Cá may mắn: 3 % cá thường của pha thường, L đều 2..5; bắt P = r·|V|/(10000·L·ΣV), trả v·L.
+  - Tia giết cá may mắn chỉ khi v·L vừa ngân sách (được hết hoặc không gì); bom, tia không chạm boss (vai `MiniBoss` không `Blastable`).
+- **Cạm bẫy và đánh đổi**:
+  - Bài "kỳ vọng = r" đúng với MỌI trọng số ⇒ không bắt được trọng số bị đổi. Bảng lead duyệt chép tay vào bài
+    (`MiniBossTests.Approved`) và bài `Every_chance_is_the_approved_tables` so TỪNG xác suất (phân số đúng) với hàm thật — chốt duy nhất
+    cho trọng số; mô phỏng chỉ bắt được đổi lớn (đột biến M1b).
+  - Bài (a) liệt kê hàm THẬT: 100 giá trị lượt rút đầu; ngưỡng lượt rút hai tìm bằng chia đôi rồi kiểm hai bên mép; chín giá trị vảy.
+    Tiền ngọc trong bài tính độc lập (150 + hệ số danh mục của hộ vệ), không qua `GemWorth` — nếu không, bỏ hộ vệ khỏi `GemWorth` vẫn
+    xanh (đã sửa trước khi chạy đột biến).
+  - May mắn rút từ dòng riêng `WorldRandom(seed, −2^32 − pha)` sau khi rút xong pha; Thiềm Thừ `LuckyPercent = 0` không rút gì ⇒
+    `WorldGolden400.jsonl` không đổi một dòng.
+  - Hộ vệ là cá thường ⇒ đối soát hiện đọc HỢP các bản vẫn đúng ở B3b-1 (hộ vệ vào danh sách bom/tia của hợp; 400 không có kind đó);
+    boss chưa bắt được (bàn chưa có nhánh `MiniBoss`, phát vào nó là trượt) tới B3b-2.
+- **Bài mới**: `MiniBossTests` (số ảnh và ItemID; giá trị ngọc; lượt rút đầu theo trọng số; kỳ vọng chính xác ở 5 chặng × 16 tập hộ vệ
+  × r ∈ {0; 95; 96; 100 %}; ghim từng xác suất; 10^6 phát mỗi chặng; hai bài `Explicit`: 10^7 phát mỗi chặng và 10^5 lượt boss),
+  `LuckyFishTests` (kỳ vọng chính xác 31 kind × L 1..5; L đã biết; kind 24 × 5 = 615 000 000; 10^6 phát × 3 kind × 4 L; tia được hết
+  hoặc không gì; 3 % ± 4σ trên 40 pha × 5 hạt × 2 phòng, đủ L 2..5, không ở đàn/Rồng/mực/bom, 400 không có; dòng riêng: cùng kế
+  hoạch không may mắn rút y hệt từng bit), `HaiThanRulesTests` (danh mục có 33–37; đàn 0 và chỉ nó chở boss + hộ vệ, 4 lần / 20 đàn).
+- **Số đo** (r = 96 %, bài `Explicit`, đầu ra nguyên văn trong gói):
+  - 10^7 phát mỗi chặng: tần suất vảy / ngọc / món khớp bảng, trả 95,70–96,36 % (SE 0,25–0,51 %);
+  - 10^5 lượt: hạ boss 2,06 / 3,98 % (100 phát, W 295 / 150), 16,57 / 28,02 % (300), 64,08 / 83,02 % (700), 96,68 / 99,76 % (1 500) —
+    xích chính xác 2,02 / 3,92, 16,48 / 28,01, 64,24 / 83,11, 96,59 / 99,75 %; trả 95,81–96,42 % (SE 0,15–0,33 %).
+- **Đột biến** (mỗi phép từ cây gốc, khôi phục bằng ghi tệp mới):
+  - M1 trọng số ngọc chặng 0: 4 → 8 ⇒ ĐỎ: ghim bảng, mô phỏng 10^6, lượt rút đầu; bài kỳ vọng chính xác vẫn xanh (đúng thiết kế);
+  - M1b trọng số chặng 1: 8 → 9 ⇒ ĐỎ chỉ bài ghim bảng (mô phỏng 10^6 không đủ nhạy — vì thế cần bài ghim);
+  - M2 đinh ba ×90 → ×100 ⇒ ĐỎ: số ảnh, ghim bảng, mô phỏng;
+  - M3 rút may mắn từ dòng sinh cá (tiêu lượt rút cả khi tỉ lệ 0) ⇒ ĐỎ: golden 400, dòng riêng, đếm 3 %;
+  - M4 may mắn cho mọi vai (cả mực, bom) ⇒ ĐỎ: bài đếm;
+  - M5 bỏ hộ vệ khỏi `GemWorth` ⇒ ĐỎ: kỳ vọng chính xác, giá trị ngọc;
+  - M6 tia trả v thiếu L khi v·L không vừa ⇒ ĐỎ: bài tia;
+  - M7 tỉ lệ bắt cá may mắn bỏ L ⇒ ĐỎ: 4 bài cá may mắn.
+- **Lượt cuối** (build `--no-incremental` cả solution, 0 cảnh báo, 0 lỗi): `Games.BanCa.Tests` 160/162 (2 `Explicit` bỏ qua, chạy riêng
+  ở trên); `Platform.Architecture.Tests` 96/96; `Platform.GameHost.Tests` lớp `*BanCa*` có PG 92/92; `Platform.Ledger.Tests` lớp `*BanCa*`
+  + `*Reconcil*` có PG 413/414 (1 bỏ qua: bài đo hiệu năng tắt sẵn), 0 đỏ. Tải lúc build và chạy: CPU 68–100 %, RAM trống 2,1–4,3 / 31,8 GB.
+
 ## 2026-12-15 — Lead: gộp vá `LiveMigrationTests`, Live đời B C1 (socket game C5 theo dây cổng), gói docs Client đời B; deploy một lượt
 
 - **Gộp (theo thứ tự):**
