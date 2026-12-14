@@ -3,6 +3,36 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Cổng Hitclub + Go88: deploy lại hai cổng sau đợt Sunwin C6; chia bốn làn mới cho Pha 3 (nhánh `portal/hitgo-stack`)
+
+- **Deploy lại hai cổng** từ main sạch `88fdc610`, sau khi lead đã deploy Sunwin C6 (hũ ở sảnh đời B, `b4e5883b`).
+  - Hitclub 07:00:31–07:02:51 UTC; Go88 07:03:27–07:05:36 UTC. `production.lock` và khoá từng cổng trống trước mỗi lượt.
+  - `tools/service_tags.py`: cả 6 image `b4e5883b` (Infrastructure và Protocol đổi ở C6), đã dựng ở lượt Sunwin, có sẵn trên VPS.
+  - Mỗi cổng: exit 0; "Pending migrations: 0"; vẫn 284 migration (mới nhất `20261212222000_TaiXiuJackpotAsk`); game-probe PASS 62.
+    Hitclub gamehost green → blue, Go88 blue → green; api, worker, admin, migrator `b4e5883b`.
+  - Kiểm hậu deploy mỗi cổng: `/health/version` = `b4e5883b`; profile 7 khoá, mọi URL trên tên miền cổng, `popupFAQRemoteConfig: {}`;
+    captcha PNG 200 × 50; `/ws/card`, `/ws/mini` với handle giả ⇒ 401; công tắc 2, 202, 2002, 2202 ĐÓNG; `RegistrationOpen=false`;
+    công tắc hũ giống nhau ở 4 container, 100 = false; 0 dòng Error/Critical ở admin, api, gamehost, worker; đối soát sạch (24 tài
+    khoản, 2 giao dịch, 4 bút toán, outbox 0). Ổ VPS 80% (trống 18 GB).
+- **Pha 3 tăng tốc** (chủ, 14/12: "đẩy tăng tốc độ dự án, không sợ tốn token, nhưng phải đảm bảo chất lượng"): lead cổng mở bốn làn mới,
+  chạy song song với ba làn đang có (Phương ngữ, So luật nhóm A, Client đời B). Phiếu giao việc nằm ngoài repo; luật dùng chung của mọi
+  làn (bảng làn, đường gộp, chốt chất lượng, tệp nóng) ghi ở một tệp phần chung cùng chỗ.
+  - Tài Xỉu MD5 (gid client 101, socket mini): V581–V582, mốc EF `20261214010000`–`015959`.
+  - Bàn game bài đời B (khung bàn chung, rồi Sâm 2002, Tiến Lên 1 · 11): V583–V584, `20261214020000`–`025959`. Đường găng: bảy game bài
+    và hai game nhà cái chờ khung này.
+  - Game bài 2 + nhà cái (Poker, Mậu Binh, Liêng, Xì Tố, Phỏm, Xóc Đĩa 9, Bầu Cua 14): V585–V586, `20261214030000`–`035959`. Viết hợp đồng
+    dây trước, nối sau khi khung bàn vào main.
+  - Live đời B (Live Tài Xỉu / Xóc Đĩa, rồi C5, Volta): V587–V588, `20261214040000`–`045959`. Chạm worker Sunwin (nguồn HITCLUB): plan qua
+    lead chung và chủ, ghi rõ container nào đổi, socket nhà cung cấp nào mở, migration nào.
+  - Làn Phương ngữ: V578 với mốc `20261214050000` nếu C7b cần chỉ mục. Dự phòng: V579, V589, mốc `20261214050100`–`095959`. Luật mốc: lúc
+    gộp phải lớn hơn mọi mốc trên main, không thì xin mốc dự phòng.
+  - Mỗi làn một container PostgreSQL test riêng (cổng 55461–55464), không dùng chung (`CLAUDE.md` §4: hai bộ test cùng migrate thì
+    `ALTER ROLE` đụng nhau).
+  - Mã chuẩn đề xuất theo `cong/README.md` §5, lead chung cấp lúc nối: Tài Xỉu MD5 2100, Tiến Lên Đếm Lá 2001, Tiến Lên Miền Nam 3001.
+- **Bẫy:** lượt PG soát chuỗi So luật A dùng `--filter-class '*GenerationB*'` và chạy 0 bài đời B mà vẫn xanh. Các bài đời B là
+  PHƯƠNG THỨC của `SocketGatewayTests` (tệp `SocketGatewayTests.GenerationB*.cs`), không phải lớp: lọc bằng
+  `--filter-method '*generation_b*'`, và đọc danh sách `--list-tests` theo lớp trước khi tin số bài.
+
 ## 2026-12-14 — Mậu Binh Go88 bước M3: luật bản Go88 `ScaledScoops` và kho đối chứng "Binh lủng" của client Go88 (nhánh `portal/rules-a`)
 
 - **Việc:** bước M3 của plan Mậu Binh Go88: luật bản Go88/Hitclub ở tầng luật thuần. Chưa cắm host: đó là bước M4. Sunwin không đổi gì.
