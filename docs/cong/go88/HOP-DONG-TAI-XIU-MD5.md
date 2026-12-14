@@ -2,7 +2,8 @@
 
 Ngày: 2026-12-14 · Trạng thái: ĐÃ SOÁT — lead cổng duyệt hướng ngày 2026-12-14 (bước M2 của làn TX MD5). Khung và người kể: M3a
 (`TaiXiuMd5SimmsJsonWire`, `TaiXiuNarrator`); host 2100, lệnh, `2009`, ba câu từ chối: M3b (`TaiXiuMd5Hosting`, `TaiXiuMd5Commands`,
-`TaiXiuMd5Bets`); REST lịch sử cược và xếp hạng: M3c (`SimmsJsonRest.History`, `SimmsJsonRest.Ranking`); e2e: M3d.
+`TaiXiuMd5Bets`); REST lịch sử cược và xếp hạng: M3c (`SimmsJsonRest.History`, `SimmsJsonRest.Ranking`); e2e: M3d (`e2e/genb-txmd5-wire.mjs`
+dây Go88 + Hitclub, `e2e/genb-txmd5-flow.mjs` giao diện Hitclub; pha `txmd5-wire`, `txmd5-flow` của `e2e/genb-local.mjs`).
 
 Mục lục: 0 Luật và quyết định · 1 Socket, phong bì, định tuyến · 2 Lệnh client gửi · 3 Khung server gửi · 4 Nhịp ván · 5 Chuỗi MD5 ·
 6 Không lộ · 7 Số dư · 8 REST và cấu hình · 9 So với Tài Xỉu 100 đời B · 10 Hitclub khác gì · 11 Câu hỏi mở
@@ -132,6 +133,8 @@ Can thiệp (chủ chốt 14/12, nguyên văn):
 
 Cờ chờ trả lời (`isWaitingBetReponse`) chỉ được nhả khi nhận `2002` thành công (`updateInputingMoney`, TXM:1527-1539 [TỰ ĐỌC]).
 Cược bị từ chối thì nút khoá tới hết 3 s. Lead 14/12: ghi nhận, đo ở M3; không vá nếu client tự mở lại sau 3 s.
+- **Đo ở M3d** (`genb-txmd5-flow.mjs`, client Hitclub bản `d92db989`): sau `2002` bị từ chối (quỹ 0), bấm "Đặt cược" lại sau 1 s ⇒ không
+  gửi gì, không câu nào; bấm lại sau 3,3 s ⇒ gửi lại đúng lô đó. Client tự mở lại sau 3 s ⇒ **không vá**.
 
 ## 3. Khung server gửi
 
@@ -271,7 +274,7 @@ Ta (M3b):
 
 ### 3.8 `2010` — lịch sử nổ hũ
 
-Khung hũ đã ẩn sẵn ở cả hai client [TỰ ĐỌC prefab + grep; chưa chạy client]:
+Khung hũ đã ẩn sẵn ở cả hai client [TỰ ĐỌC prefab + grep; ĐÃ CHẠY client Hitclub ở M3d]:
 - nút `Main/borderTabble/nodeSkeleton/NodeJackpot` có `_active: false` trong `MiniG/TaiXiuMD5.prefab` và `MiniG/TaiXiuMD5_portrait.prefab`
   của Go88 lẫn Hitclub (bản ngang hai client trùng byte);
 - con của nó là nhãn hũ `lbJp` (`lbJackpot` của TXM), hoạt cảnh `gold` (`goldSpine`) và nút `Jackpot`, nút duy nhất gọi
@@ -280,6 +283,11 @@ Khung hũ đã ẩn sẵn ở cả hai client [TỰ ĐỌC prefab + grep; chưa 
   cha tắt.
 
 Vì vậy client không bao giờ gửi `2010`, và nhãn hũ không hiện. Server vẫn trả `{cmd:2010, jpL:[]}` nếu nhận được.
+
+Chạy thật (M3d, `genb-txmd5-flow.mjs`, Hitclub `d92db989`, Chromium dáng Pixel 7): mở cửa sổ MD5 ngang, rồi xoay dọc như sportsbook của
+client làm (SbFootballBettingController:111-112: `cc.view.setOrientation(ORIENTATION_PORTRAIT)`, rồi `CHANGE_ORIENTATION_MINI_GAME_NODE`
+= 0 — chỉ chỗ đó xoay mini game) và mở lại. Cả hai cửa sổ: `NodeJackpot` có `active` false, `activeInHierarchy` false; ảnh chụp không có
+khung hũ. Bản ngang của Go88 trùng byte với Hitclub (trên) ⇒ không chạy giao diện Go88.
 
 **Không** gửi `pBig`, `pSl`: có thì client tính `100·pBig/(pBig+pSl)`, và cả hai bằng 0 ⇒ "NaN%" (LSH5:35-41 [TỰ ĐỌC]). Client luôn
 mở popup khi nhận khung này (TXM:864-882).
@@ -419,11 +427,12 @@ Không khác ở dây MD5. `diff` ngày 2026-12-14:
 
 1. **Giấu khung hũ** (C7b): khung hũ đã ẩn sẵn trong prefab (mục 3.8) ⇒ **không vá client** (lead đồng ý 14/12).
    - Server vẫn gửi `tJpV` 0, `iJp` false.
-   - Kiểm ở M3 bằng Preview của editor: mở cửa sổ MD5 ngang và dọc, không thấy khung hũ; chụp làm hiện vật.
+   - ĐÃ KIỂM ở M3d bằng chính bản build Hitclub (thay cho Preview của editor): cửa sổ MD5 ngang và dọc, khung hũ tắt; ảnh chụp là hiện vật
+     của lượt e2e (mục 3.8).
 2. **Câu chữ mới** "quỹ hết hạn mức", "vượt trần": ĐÃ CHỐT — lead duyệt nguyên văn 14/12 (mục 3.9).
 3. **Ảnh luật MD5** cho `popupFAQRemoteConfig`: ảnh của ta, phải ghi 1,98× gồm vốn, không cân cửa, không hũ, tối thiểu, trần, cách kiểm
    `rs`. Người chơi thấy ⇒ chủ duyệt; chưa có thì để trống như C7b.
 4. **Icon sảnh** `2011` / `1015` và dòng 101 của `10000`: C8 của làn Phương ngữ (lead L7). Ở làn này là **nợ M3e** (lead 14/12, câu Q5
    của M3): M3 không làm; dây MD5 khai `ShowsLobby = false`, cửa sổ MD5 không dừng icon sảnh của TX 100.
-5. **Nút cược khoá 3 s sau khi bị từ chối** (mục 2): đo ở M3, ghi lại. Khó chịu thì vá client theo §9 của phiếu chung (ghi "người chơi
-   thấy gì khác"), không cần hỏi chủ.
+5. **Nút cược khoá 3 s sau khi bị từ chối** (mục 2): ĐÃ ĐO ở M3d — bấm sau 1 s không gửi, sau 3,3 s gửi lại; client tự mở lại ⇒ không
+   vá. Khó chịu thì vá client theo §9 của phiếu chung (ghi "người chơi thấy gì khác"), không cần hỏi chủ.

@@ -3,6 +3,42 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Tài Xỉu MD5 bước M3d, commit 2: e2e dây Go88 + Hitclub và giao diện Hitclub (nhánh `portal/tx-md5`)
+
+- **Tệp:** `e2e/genb-txmd5-wire.mjs` (không trình duyệt: khung client gửi theo đúng thứ tự, Origin của site); `e2e/genb-txmd5-flow.mjs`
+  (bản build Hitclub trong Chromium dáng Pixel 7, bấm bằng chính `clickEvents` của prefab); `e2e/genb-local.mjs` thêm hai pha
+  `txmd5-wire`, `txmd5-flow` (bảng `SCRIPTS`; có pha MD5 thì host chạy ván MD5 20 s cược). Hợp đồng `HOP-DONG-TAI-XIU-MD5.md` §2, §3.8, §11.
+- **Cách chạy** (DB tạm `genb_<cổng>_e2e` trên container test của làn, vai trò dùng đúng mật khẩu của `PostgresFixture` ⇒ không đổi gì
+  toàn cụm): `E2E_PORTAL=<go88|hitclub> E2E_CLIENT_ROOT=<build>/web-mobile E2E_ADMIN_PG=… E2E_APP_PASSWORD=platform_app_test
+  E2E_BACKOFFICE_PASSWORD=backoffice_app_test E2E_PHASES=txmd5-wire|txmd5-flow node e2e/genb-local.mjs`.
+- **Dây** (`txmd5-wire`), mỗi cổng một lượt: mở công tắc bằng `worker game-switch` trên DB tạm → `2000` ra ảnh chụp → quỹ 0: cược bị từ
+  chối đúng câu "Phiên này đã đạt hạn mức nhận cược…", sổ không đổi → ghi một dòng `game.house_fund_move` chờ (thay trang admin M4; vai
+  admin của cụm test) ⇒ job worker (commit 1) làm xong, quỹ 10 tỉ → cược 10.000 Tài ⇒ `2002`, sổ −10.000, `317` → kết quả: MD5(`rs`) =
+  md5 đã hiện, `rs` mang sid + xúc xắc, `wm` đúng 1,98× → quyết toán, `2009`, REST lịch sử `vgmn_101` + xếp hạng `top/vgmn_101` →
+  `reconcile` sạch. Go88 (`b29a73f3`) PASS, Hitclub (`d92db989`) PASS.
+- **Giao diện** (`txmd5-flow`, Hitclub `d92db989`): đăng nhập qua popup (đáp án captcha đọc từ DB tạm), đóng cảnh báo lừa đảo của client,
+  nút mini game → nút MD5 ⇒ `2000` tới `taixiuKCBPlugin`, cửa sổ hiện, `NodeJackpot` tắt → quỹ 0: Tài, chip 10K, "Đặt cược" ⇒ bị từ chối,
+  cửa sổ hiện đúng câu của lead → đo khoá 3 s → nạp quỹ (như trên) → cược qua cửa sổ: md5 cửa sổ giữ = nhãn = md5 server báo, "Đặt cược
+  thành công!", nhãn số dư theo sổ → kết quả + quyết toán, nhãn theo sổ → xoay dọc như sportsbook của client (`setOrientation` +
+  `CHANGE_ORIENTATION_MINI_GAME_NODE` 0) và mở lại: bản dọc, `NodeJackpot` tắt. Kèm: không vi phạm CSP, không lỗi trang / `cc._throw`,
+  không yêu cầu ra origin khác, không 5xx, REST đều 200, socket đều trên site. Hai lượt PASS: lượt 1 THẮNG (5-3-6, `wm` 19.800, số dư
+  cuối 5.009.800), lượt 2 THUA (2-4-2, `wm` 0, số dư cuối 4.990.000) ⇒ cả hai nhánh quyết toán qua giao diện. `reconcile` sạch cả hai
+  (26 tài khoản, 5 giao dịch, 11 bút toán).
+- **Số đo:** khoá nút cược sau một lần bị từ chối — bấm sau 1 s không gửi gì; bấm sau 3,3 s gửi lại đúng lô ⇒ client tự mở, không vá
+  (§2). Khung hũ tắt ở cả cửa sổ ngang lẫn dọc khi chạy thật (§3.8). Ảnh ngang / kết quả / dọc ghi vào thư mục hiện vật của lượt.
+- **Cạm bẫy:**
+  - Người kể thấy đóng ván trễ hơn ngưỡng (một lượt: 1.342 ms) ⇒ gửi mọi vùng ảnh chụp mới gS 3 (có `d1`..`d3`, `rs`, `wm`) THAY cho
+    `2006` (§3.1). Bài e2e nhận cả hai; chờ riêng `2006` sẽ đỏ giả.
+  - Nhãn md5 của cửa sổ được viết từng ký tự, 20 ms một ký tự (`updateMD5New`): đọc nhãn giữa chừng ra chuỗi cụt ⇒ so `md5` cửa sổ giữ,
+    rồi chờ nhãn đủ.
+  - Chỉ phát `CHANGE_ORIENTATION_MINI_GAME_NODE` mà màn vẫn ngang ⇒ cửa sổ dọc bị cắt đầu (ảnh sai). Phải xoay khung nhìn và
+    `cc.view.setOrientation` như client.
+  - `INSERT … RETURNING` qua `psql -Atc` in thêm "INSERT 0 1" ⇒ bọc trong CTE.
+  - Client Hitclub hiện là bản `d92db989` (không phải `a4589828e` của `KNOWN_DEFECTS` trong `genb-flow.mjs`): bài MD5 không tha lỗi nào,
+    và không có lỗi nào để tha.
+- 🔴 **Vẫn chặn mở 2100:** bài quyết toán chập chờn (M3b commit 3) và M4 (trang admin + quyền INSERT ở V582: production chưa có đường nạp
+  quỹ nào ngoài ghi tay DB). e2e mở công tắc trên DB tạm của chính nó, không đụng gì khác.
+
 ## 2026-12-14 — Tài Xỉu MD5 bước M3d, commit 1: worker thực hiện lệnh chuyển quỹ nhà cái (`HouseFundMoveService`) (nhánh `portal/tx-md5`)
 
 - **Vì sao bây giờ:** e2e trọn một ván MD5 cần quỹ 2100 có tiền. Quỹ chỉ vào qua dòng `game.house_fund_move` + `HouseFundStore.MoveAsync`

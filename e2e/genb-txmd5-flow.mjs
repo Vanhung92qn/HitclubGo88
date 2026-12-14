@@ -1,0 +1,428 @@
+#!/usr/bin/env node
+// Tài Xỉu MD5 (gid 101, game 2100) through a gen B portal's client (the lane's M3d; docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md): the patched web
+// build, on the site e2e/genb-local.mjs makes (phase txmd5-flow), in a phone's Chromium held landscape, driven through the client's own
+// components as e2e/genb-flow.mjs drives them (a button pressed by running its prefab clickEvents and emitting its click).
+//   1. the game's switch opened (the worker's game-switch); logged in through the login popup (the captcha's answer read from the test
+//      database); the lobby's balance = the ledger's; the client's phishing warning closed when it shows
+//   2. the mini game menu, then its MD5 button: 2000 sent to taixiuKCBPlugin and answered; the window shown; its jackpot frame
+//      (Main/borderTabble/nodeSkeleton/NodeJackpot) off — the prefab's own (§3.8)
+//   3. the fund at 0, a round taking bets: Tài, the 10K chip, "Đặt cược": 2002 sent, refused (c:2001), the window shows the lead's words for
+//      it (§3.9); the ledger unchanged
+//   4. the bet button's lock (§2: isWaitingBetReponse is let go only by an accepted 2002): a press 1 s after sends nothing; a press past 3 s
+//      sends the bet again
+//   5. a move of the fund written waiting (as the admin's page, M4): the worker's pass carries it out
+//   6. a bet of 10,000 on Tài through the window, the md5 it shows = the round's: 2002, "Đặt cược thành công!", the ledger down by it and the
+//      lobby's label with it (cmd 317)
+//   7. the round's result (2006, or the fresh snapshot gS 3 of a narrator that saw the close late), then its settlement: the ledger =
+//      before − 10,000 + wm, the label with it
+//   8. the phone turned portrait and the mini games with it, as the client's sportsbook does (SbFootballBettingController:111-112:
+//      cc.view.setOrientation(ORIENTATION_PORTRAIT), then CHANGE_ORIENTATION_MINI_GAME_NODE Portrait = 0; nothing else turns them), MD5
+//      opened again: the portrait prefab (MiniG/TaiXiuMD5_portrait), its jackpot frame off too
+// Every step demands no CSP violation, no uncaught error, no request to another origin, no HTTP 5xx, every socket on the site.
+import { spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { chromium, devices } from 'playwright';
+
+const env = process.env;
+const cfg = {
+  base: env.BASE_URL,
+  portal: env.E2E_PORTAL,
+  pg: env.E2E_PG,
+  psql: env.E2E_PSQL ?? 'C:/pg-test/pgsql/bin/psql.exe',
+  username: env.E2E_USERNAME,
+  password: env.E2E_PASSWORD,
+  artifacts: env.E2E_ARTIFACTS_DIR,
+  workerDll: env.E2E_WORKER_DLL,
+  appConnection: env.E2E_APP_CONNECTION,
+};
+if (Object.values(cfg).some((v) => !v)) {
+  console.error('genb-txmd5-flow.mjs is run by e2e/genb-local.mjs');
+  process.exit(2);
+}
+cfg.host = new URL(cfg.base).host;
+cfg.siteAddress = new URL(env.E2E_SITE_ADDRESS ?? cfg.base);
+const GAME = 2100;
+const STAKE = 10_000;
+const FUND = 10_000_000_000;
+const FUND_EXHAUSTED = 'Phiên này đã đạt hạn mức nhận cược. Vui lòng đặt mức nhỏ hơn hoặc chờ phiên sau.';
+const WINDOW = 'MiniGameNode/TopUI/TaiXiuMD5';
+const JACKPOT = 'Main/borderTabble/nodeSkeleton/NodeJackpot';
+const NAME = /^[a-z0-9]{6,20}$/;
+if (!NAME.test(cfg.username)) throw new Error('the player\'s name is not one the server makes');
+
+function query(statement) {
+  const run = spawnSync(cfg.psql, [cfg.pg, '-v', 'ON_ERROR_STOP=1', '-Atc', statement], { encoding: 'utf8' });
+  if (run.status !== 0) throw new Error(`psql: ${run.stderr}`);
+  return run.stdout.trim();
+}
+const playerId = query(`SELECT id FROM identity.player WHERE username = '${cfg.username}'`);
+const gold = () => Number(query(`SELECT balance FROM ledger.account WHERE owner_id = ${playerId} AND kind = 1`));
+const fund = () => Number(query(`SELECT a.balance FROM game.house_fund AS f JOIN ledger.account AS a ON a.id = f.account_id WHERE f.game_id = ${GAME}`));
+const answerOf = (token) => query(`SELECT answer FROM identity.captcha WHERE token_hash = '\\x${crypto.createHash('sha256').update(token, 'utf8').digest('hex')}'::bytea AND used_at IS NULL`);
+function worker(args) {
+  const run = spawnSync('dotnet', [cfg.workerDll, ...args], {
+    encoding: 'utf8',
+    cwd: path.dirname(cfg.workerDll),
+    env: { ...env, ConnectionStrings__Platform: cfg.appConnection, Platform__Portal: cfg.portal, BusinessCalendar__TimeZoneId: 'Asia/Ho_Chi_Minh' },
+  });
+  if (run.status !== 0) throw new Error(`worker ${args[0]} (${run.status}): ${run.stdout} ${run.stderr}`);
+  return run.stdout.trim();
+}
+const md5Of = (text) => crypto.createHash('md5').update(text, 'utf8').digest('hex');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(check, timeoutMs, everyMs = 200) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const found = await check();
+    if (found) return found;
+    if (Date.now() > deadline) return null;
+    await sleep(everyMs);
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ in the page
+function installHelpers() {
+  const h = {
+    scene() { return window.cc && cc.director ? cc.director.getScene() : null; },
+    cls(name) { try { return window.cc && cc.js ? cc.js.getClassByName(name) || null : null; } catch (e) { return null; } },
+    seen(node) {
+      const s = this.scene();
+      if (!node || !node.activeInHierarchy) return false;
+      for (let n = node; n && n !== s; n = n.parent) if (n.opacity === 0 || n.scaleX === 0 || n.scaleY === 0) return false;
+      return true;
+    },
+    pathOf(node, root) { const a = []; for (let n = node; n && n !== (root || this.scene()); n = n.parent) a.unshift(n.name); return a.join('/'); },
+    manager(name) {
+      let c = this.cls(name);
+      if (!c && typeof window.__require === 'function') {
+        try { const m = window.__require(name); c = (m && m.default) || m; } catch (e) { c = null; }
+      }
+      if (!c) return null;
+      return typeof c.getInstance === 'function' ? c.getInstance() : c.instance || null;
+    },
+    // What cc.Button does when a tap ends on it: its prefab's clickEvents, then 'click' on its node.
+    press(button) {
+      if (!button || !this.seen(button.node) || !button.enabledInHierarchy || !button.interactable) return false;
+      cc.Component.EventHandler.emitEvents(button.clickEvents, new cc.Event.EventCustom('touchend', true));
+      button.node.emit('click', button);
+      return true;
+    },
+    pressAt(path) {
+      const s = this.scene();
+      const b = s && s.getComponentsInChildren(cc.Button).find((x) => this.pathOf(x.node) === path);
+      return b ? (this.press(b) ? 'pressed' : 'not pressable') : 'no button';
+    },
+    pressHandler(handler) {
+      const s = this.scene();
+      const b = s && s.getComponentsInChildren(cc.Button).find((x) => this.seen(x.node) && x.clickEvents.some((e) => e.handler === handler));
+      return b ? this.press(b) : false;
+    },
+    window() {
+      const s = this.scene();
+      const c = this.cls('TaiXiuMd5Controller');
+      return s && c ? s.getComponentsInChildren(c).find((x) => x.isValid) || null : null;
+    },
+    md5() {
+      const w = this.window();
+      if (!w) return null;
+      const jackpot = cc.find('Main/borderTabble/nodeSkeleton/NodeJackpot', w.node);
+      return {
+        path: this.pathOf(w.node), seen: this.seen(w.node), orientation: w.orientation, playing: Boolean(w.playing), sid: w.sessionID,
+        left: w.gameCountDownLb && typeof w.gameCountDownLb.getTimeCoundown === 'function' ? w.gameCountDownLb.getTimeCoundown() : null,
+        // The md5 the window holds (updateMD5New, TXM:1028) and its label, written a character each 20 ms (TXM:1031-1045).
+        inputing: w.inputingMoney, md5: w.md5 || null, md5Label: w.lbMD5 ? w.lbMD5.string : null,
+        jackpot: jackpot ? { active: jackpot.active, inHierarchy: jackpot.activeInHierarchy } : null,
+      };
+    },
+    // The window's own buttons, by their path under it.
+    pressInWindow(path) {
+      const w = this.window();
+      const node = w && cc.find(path, w.node);
+      const b = node && node.getComponent(cc.Button);
+      return b ? (this.press(b) ? 'pressed' : 'not pressable') : 'no button';
+    },
+    state() {
+      const gp = this.manager('GamePlayManager');
+      const headers = this.all('HeaderUi').filter((x) => x.enabledInHierarchy && x.moneyUserLb && this.seen(x.moneyUserLb.node));
+      const login = this.all('PopupDangNhap').find((x) => x.enabledInHierarchy && this.seen(x.node));
+      return { loggedIn: Boolean(gp && gp.token), labels: headers.map((x) => x.moneyUserLb.string), loginSeen: Boolean(login) };
+    },
+    all(name) { const s = this.scene(); const c = this.cls(name); return s && c ? s.getComponentsInChildren(c) : []; },
+    captchaToken() { const m = this.manager('CaptchaManager'); return m ? m.getToken() : null; },
+    logIn(username, password, captcha) {
+      const p = this.all('PopupDangNhap').find((x) => x.enabledInHierarchy && this.seen(x.node));
+      if (!p) return 'no login popup';
+      p.username.string = username;
+      p.password.string = password;
+      if (p.textBoxcaptcha) p.textBoxcaptcha.string = captcha;
+      if (p.tgAutoLogin) p.tgAutoLogin.isChecked = false;
+      return this.press(p.btnDangNhap) ? 'pressed' : 'the login button cannot be pressed';
+    },
+  };
+  window.__md5 = h;
+  const hook = () => {
+    // The MD5 window's toasts: its popupMessageUtil (T622/PopupMessageUtil.ts:11), for its own words (TXM:597-611, 1479, 1489) and the
+    // server's refusals (MiniGameNode.onErrorMessage, T589:944 → PopupMessageType.TaiXiuMD5 → TXM:287).
+    const util = h.cls('PopupMessageUtil');
+    if (!util || typeof util.prototype.showMessage !== 'function') {
+      setTimeout(hook, 50);
+      return;
+    }
+    const shown = util.prototype.showMessage;
+    util.prototype.showMessage = function md5Message(message) {
+      try { if (typeof window.__md5Toast === 'function') window.__md5Toast(String(message).slice(0, 200)); } catch (e) { /* closing */ }
+      return shown.apply(this, arguments);
+    };
+    if (typeof cc._throw === 'function') {
+      const thrown = cc._throw;
+      cc._throw = function md5Thrown(error) {
+        try { if (typeof window.__md5Thrown === 'function') window.__md5Thrown(String((error && error.stack) || error).split('\n').slice(0, 3).join(' | ')); } catch (e) { /* closing */ }
+        return thrown.apply(this, arguments);
+      };
+    }
+  };
+  hook();
+  window.addEventListener('securitypolicyviolation', (e) => {
+    if (typeof window.__md5Csp === 'function') window.__md5Csp({ directive: e.effectiveDirective, blockedURI: e.blockedURI });
+  }, true);
+}
+
+// ------------------------------------------------------------------------------------------------ the recorder
+class StepFailed extends Error {}
+const rec = {
+  startedAt: Date.now(), steps: [], frames: [], toasts: [], csp: [], pageErrors: [], thrown: [], foreign: [], httpErrors: [], rest: [],
+  now() { return Date.now() - this.startedAt; },
+  step(name, ok, detail) {
+    this.steps.push({ name, ok, atMs: this.now(), detail: detail ?? null });
+    console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail === undefined ? '' : ` — ${JSON.stringify(detail)}`}`);
+    if (!ok) throw new StepFailed(name);
+  },
+};
+function parseFrame(payload) {
+  if (typeof payload !== 'string') return { binary: true };
+  try {
+    const frame = JSON.parse(payload);
+    const body = Array.isArray(frame) ? frame.find((part, i) => i > 0 && part && typeof part === 'object' && !Array.isArray(part)) : null;
+    return { type: Array.isArray(frame) ? frame[0] : null, plugin: Array.isArray(frame) && typeof frame[2] === 'string' ? frame[2] : null, cmd: body && typeof body.cmd === 'number' ? body.cmd : null, body };
+  } catch {
+    return { text: '(not JSON)' };
+  }
+}
+async function attach(context, page) {
+  context.on('request', (request) => {
+    const url = new URL(request.url());
+    if (['http:', 'https:', 'ws:', 'wss:'].includes(url.protocol) && url.host !== cfg.host) rec.foreign.push({ atMs: rec.now(), url: `${url.origin}${url.pathname}` });
+  });
+  context.on('response', (response) => {
+    const url = new URL(response.url());
+    if (url.host !== cfg.host) return;
+    if (response.status() >= 500) rec.httpErrors.push({ atMs: rec.now(), path: url.pathname, status: response.status() });
+    if (url.pathname.startsWith('/api/')) rec.rest.push({ atMs: rec.now(), path: url.pathname, http: response.status() });
+  });
+  context.on('weberror', (e) => rec.pageErrors.push({ atMs: rec.now(), text: String(e.error().stack ?? e.error().message).split('\n').slice(0, 3).join(' | ').slice(0, 400) }));
+  await context.exposeBinding('__md5Toast', (_, message) => rec.toasts.push({ atMs: rec.now(), at: Date.now(), message }));
+  await context.exposeBinding('__md5Thrown', (_, text) => rec.thrown.push({ atMs: rec.now(), text }));
+  await context.exposeBinding('__md5Csp', (_, v) => rec.csp.push({ atMs: rec.now(), ...v }));
+  await context.addInitScript(installHelpers);
+  page.on('websocket', (ws) => {
+    const socket = new URL(ws.url()).pathname;
+    const host = new URL(ws.url()).host;
+    ws.on('framesent', (f) => rec.frames.push({ at: Date.now(), socket, host, direction: 'sent', ...parseFrame(f.payload) }));
+    ws.on('framereceived', (f) => rec.frames.push({ at: Date.now(), socket, host, direction: 'received', ...parseFrame(f.payload) }));
+  });
+  page.on('dialog', (d) => d.dismiss().catch(() => {}));
+}
+const md5Frames = (direction, cmd, from = 0) => rec.frames.slice(from).filter((f) => f.socket === '/ws/mini' && f.direction === direction && f.cmd === cmd);
+const refusals = (from = 0) => rec.frames.slice(from).filter((f) => f.socket === '/ws/mini' && f.direction === 'received' && f.cmd === 1 && f.body?.c === 2001);
+const toastAfter = (from, text, timeoutMs = 8_000) => until(() => rec.toasts.slice(from).find((t) => t.message.includes(text)), timeoutMs);
+const ev = (page, fn, arg) => page.evaluate(fn, arg);
+
+// ------------------------------------------------------------------------------------------------ the steps
+async function logIn(page) {
+  await page.goto(cfg.base);
+  // The login popup: the client's own after boot, or the loading scene's login button pressed, again every 5 s while none shows.
+  let lastPress = 0;
+  const popup = await until(async () => {
+    const s = await ev(page, () => (window.__md5 ? { ...window.__md5.state(), token: window.__md5.captchaToken() } : null)).catch(() => null);
+    if (s?.loginSeen && s.token) return s;
+    if (s && Date.now() - lastPress > 5_000 && await ev(page, () => window.__md5.pressHandler('onClickDangNhap')).catch(() => false)) lastPress = Date.now();
+    return null;
+  }, 150_000, 250);
+  rec.step('boot: the login popup with a captcha', Boolean(popup));
+  await page.waitForTimeout(1_200); // PopupDangNhap.checkTimeLogin drops a press within 1 s of the one before
+  const token = await ev(page, () => window.__md5.captchaToken());
+  const pressed = await ev(page, ([u, p, c]) => window.__md5.logIn(u, p, c), [cfg.username, cfg.password, answerOf(token)]);
+  const before = gold();
+  const lobby = await until(async () => {
+    const s = await ev(page, () => window.__md5.state()).catch(() => null);
+    return s?.loggedIn && s.labels.some((l) => l.replace(/[^0-9]/g, '') === String(before)) ? s : null;
+  }, 60_000);
+  rec.step('logged in: the lobby, its label the ledger\'s balance', pressed === 'pressed' && Boolean(lobby), { labels: lobby?.labels ?? null, ledger: before });
+  // The client's phishing warning (PopupWarningPhishing) opens over the lobby: closed by its own button when it shows.
+  const closed = await until(() => ev(page, () => window.__md5.pressAt('MiniGameNode/PopupNode/PopupWarningPhishing/popup/full/btnClose')).then((r) => r === 'pressed'), 10_000, 500);
+  console.log(`NOTE the phishing warning ${closed ? 'closed' : 'did not show'}`);
+  await page.waitForTimeout(1_000);
+}
+
+async function openMd5(page, label) {
+  const from = rec.frames.length;
+  const menu = await ev(page, () => window.__md5.pressAt('MiniGameNode/IconButton'));
+  await page.waitForTimeout(1_200);
+  const button = await ev(page, () => window.__md5.pressAt('MiniGameNode/MainNode/Background/BtnTaiXiuMD5'));
+  const shown = await until(() => ev(page, () => { const m = window.__md5.md5(); return m && m.seen ? m : null; }), 20_000);
+  const asked = rec.frames.slice(from).find((f) => f.socket === '/ws/mini' && f.direction === 'sent' && f.cmd === 2000 && f.plugin === 'taixiuKCBPlugin' && f.type === '6');
+  const answered = await until(() => md5Frames('received', 2000, from)[0], 10_000);
+  await page.waitForTimeout(1_500);
+  const state = await ev(page, () => window.__md5.md5());
+  await page.screenshot({ path: path.join(cfg.artifacts, `md5-${cfg.portal}-${label}.png`) });
+  rec.step(`${label}: the menu, then MD5: 2000 sent to taixiuKCBPlugin and answered; the window shown, its jackpot frame off`, menu === 'pressed' && button === 'pressed'
+    && Boolean(shown) && Boolean(asked) && Boolean(answered) && state?.jackpot?.active === false && state.jackpot.inHierarchy === false,
+  { menu, button, window: state });
+  return state;
+}
+
+// A round taking bets with at least `seconds` left, as the window counts.
+const bettingRound = (page, seconds) => until(() => ev(page, (s) => { const m = window.__md5.md5(); return m && m.playing && m.left >= s ? m : null; }, seconds), 90_000, 250);
+
+async function selectStake(page) {
+  await ev(page, () => window.__md5.pressInWindow('Main/borderTabble/menuMoney/btnFunctions/btnHuy'));
+  const side = await ev(page, () => window.__md5.pressInWindow('Main/borderTabble/nodeSkeleton/btnCuocTai'));
+  const chip = await ev(page, () => window.__md5.pressInWindow('Main/borderTabble/menuMoney/btnPrices/btn10k'));
+  const state = await ev(page, () => window.__md5.md5());
+  return { side, chip, inputing: state.inputing };
+}
+const pressBet = (page) => ev(page, () => window.__md5.pressInWindow('Main/borderTabble/menuMoney/btnFunctions/btnDatCuoc'));
+
+async function main() {
+  const switched = worker(['game-switch', String(GAME), 'open', '--by', 'e2e-txmd5', '--note', 'genb-txmd5-flow']);
+  rec.step('the switch opened', switched.length > 0);
+  const browser = await chromium.launch({
+    headless: env.E2E_HEADED !== '1',
+    executablePath: env.E2E_CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    args: cfg.siteAddress.hostname === new URL(cfg.base).hostname ? [] : [`--host-resolver-rules=MAP ${new URL(cfg.base).hostname} ${cfg.siteAddress.hostname}`],
+  });
+  const context = await browser.newContext({ ...devices['Pixel 7 landscape'], ignoreHTTPSErrors: true });
+  const page = await context.newPage();
+  rec.page = page;
+  await attach(context, page);
+  try {
+    // 1, 2.
+    await logIn(page);
+    await openMd5(page, 'landscape');
+
+    // 3. The fund at 0: refused.
+    const before = gold();
+    rec.step('a round taking bets, 8 s or more left', Boolean(await bettingRound(page, 8)));
+    const stake = await selectStake(page);
+    let from = rec.frames.length;
+    let toasts = rec.toasts.length;
+    const first = await pressBet(page);
+    const sent = await until(() => md5Frames('sent', 2002, from)[0], 3_000);
+    const refused = await until(() => refusals(from)[0], 5_000);
+    const told = await toastAfter(toasts, FUND_EXHAUSTED);
+    rec.step('the fund at 0: Tài, 10K, "Đặt cược": 2002 sent, refused by c:2001, the window shows the words of §3.9; the ledger unchanged', fund() === 0
+      && stake.side === 'pressed' && stake.chip === 'pressed' && stake.inputing === STAKE && first === 'pressed' && sent?.body?.b === STAKE && sent.body.eid === 1
+      && refused?.body?.mgs === FUND_EXHAUSTED && Boolean(told) && gold() === before && !md5Frames('received', 2002, from).length,
+    { stake, sent: sent?.body ?? null, refused: refused?.body ?? null, toast: told?.message ?? null });
+
+    // 4. The lock: nothing sent for a press 1 s after; the bet again past 3 s.
+    await sleep(Math.max(0, sent.at + 1_000 - Date.now()));
+    from = rec.frames.length;
+    const early = await pressBet(page);
+    await page.waitForTimeout(800);
+    const sentEarly = md5Frames('sent', 2002, from);
+    await sleep(Math.max(0, sent.at + 3_300 - Date.now()));
+    from = rec.frames.length;
+    const late = await pressBet(page);
+    const sentLate = await until(() => md5Frames('sent', 2002, from)[0], 3_000);
+    rec.step('the bet button\'s lock: a press 1 s after sends nothing; a press past 3 s sends the bet again', early === 'pressed' && sentEarly.length === 0
+      && late === 'pressed' && Boolean(sentLate) && sentLate.at - sent.at >= 3_000, { earlyPressed: early, sentEarly: sentEarly.length, gapMs: sentLate ? sentLate.at - sent.at : null });
+    await until(() => refusals(from)[0], 5_000);
+
+    // 5. The fund filled by a move, as the admin's page writes one.
+    const move = query(`WITH m AS (INSERT INTO game.house_fund_move (game_id, amount, requested_by, note) VALUES (${GAME}, ${FUND}, 'admin:e2e_txmd5', 'genb-txmd5-flow') RETURNING id) SELECT id FROM m`);
+    const done = await until(() => query(`SELECT status FROM game.house_fund_move WHERE id = ${move}`) === '1', 15_000);
+    rec.step('a move of the fund written waiting: the worker carries it out', Boolean(done) && fund() === FUND, { move, fund: fund() });
+
+    // 6. A bet through the window.
+    await sleep(Math.max(0, sentLate.at + 3_300 - Date.now()));
+    const round = await bettingRound(page, 8);
+    const announced = rec.frames.filter((f) => f.socket === '/ws/mini' && f.direction === 'received' && (f.cmd === 2005 || f.cmd === 2000)
+      && f.body.sid === round.sid && typeof f.body.md5 === 'string').map((f) => f.body.md5).at(-1);
+    const labelled = await until(() => ev(page, () => { const m = window.__md5.md5(); return m.md5Label === m.md5 ? m.md5Label : null; }), 3_000);
+    const again = await selectStake(page);
+    from = rec.frames.length;
+    toasts = rec.toasts.length;
+    const placed = await pressBet(page);
+    const taken = await until(() => md5Frames('received', 2002, from)[0] ?? refusals(from)[0], 8_000);
+    const thanked = await toastAfter(toasts, 'Đặt cược thành công!');
+    const afterBet = gold();
+    const label = await until(async () => {
+      const s = await ev(page, () => window.__md5.state());
+      return s.labels.some((l) => l.replace(/[^0-9]/g, '') === String(afterBet)) ? s.labels : null;
+    }, 15_000);
+    rec.step('a bet of 10,000 on Tài through the window, its md5 the round\'s: 2002, "Đặt cược thành công!", the ledger down by it, the label with it',
+      again.inputing === STAKE && placed === 'pressed' && taken?.cmd === 2002 && JSON.stringify(taken.body.bs.filter((b) => b.b > 0)) === JSON.stringify([{ eid: 1, b: STAKE }])
+      && Boolean(thanked) && afterBet === before - STAKE && Boolean(label) && /^[0-9a-f]{32}$/.test(announced ?? '') && round.md5 === announced
+      && labelled === announced,
+    { sid: round.sid, md5Held: round.md5, md5Label: labelled, md5Announced: announced ?? null, frame: taken?.body ?? null, gold: afterBet, labels: label });
+
+    // 7. The result, then the settlement.
+    const result = await until(() => rec.frames.slice(from).find((f) => f.socket === '/ws/mini' && f.direction === 'received'
+      && (f.cmd === 2006 || (f.cmd === 2000 && f.body.gS === 3 && f.body.sid === round.sid))), 60_000);
+    const r = result?.body ?? {};
+    const dice = [r.d1, r.d2, r.d3];
+    const wm = dice.reduce((a, b) => a + b, 0) >= 11 ? Math.floor((STAKE * 19_800) / 10_000) : 0;
+    await until(() => query(`SELECT status FROM game.round WHERE game_id = ${GAME} AND sid = ${round.sid}`) === '3', 40_000);
+    const final = gold();
+    const settledLabel = await until(async () => {
+      const s = await ev(page, () => window.__md5.state());
+      return s.labels.some((l) => l.replace(/[^0-9]/g, '') === String(final)) ? s.labels : null;
+    }, 20_000);
+    await page.screenshot({ path: path.join(cfg.artifacts, `md5-${cfg.portal}-result.png`) });
+    rec.step('the result (2006 or a snapshot gS 3): MD5(rs) = the md5 shown; settled, the ledger = before − 10,000 + wm, the label with it', Boolean(result)
+      && typeof r.rs === 'string' && r.rs.startsWith(`#${round.sid}{${dice.join('-')}}`) && md5Of(r.rs) === announced && r.wm === wm
+      && final === before - STAKE + wm && Boolean(settledLabel), { by: r.cmd, dice, wm: r.wm, expected: wm, final, labels: settledLabel });
+
+    // 8. Portrait: the phone held upright, then what the sportsbook does (SbOrientationHelper.setCCViewport, then the mini games' event).
+    await page.setViewportSize(devices['Pixel 7'].viewport);
+    await ev(page, () => {
+      cc.view.setOrientation(cc.macro.ORIENTATION_PORTRAIT);
+      cc.director.emit('CHANGE_ORIENTATION_MINI_GAME_NODE', 0);
+    });
+    await page.waitForTimeout(1_500);
+    const portrait = await openMd5(page, 'portrait');
+    rec.step('portrait: the portrait window (its orientation 0), its jackpot frame off', portrait?.orientation === 0, { window: portrait });
+  } finally {
+    await browser.close();
+  }
+}
+
+let ok = true;
+try {
+  await main();
+} catch (error) {
+  ok = false;
+  await rec.page?.screenshot({ path: path.join(cfg.artifacts, `md5-${cfg.portal}-failed.png`) }).catch(() => {});
+  if (!(error instanceof StepFailed)) console.log(`FAIL the flow stopped: ${String(error?.stack ?? error).slice(0, 800)}`);
+}
+const sockets = [...new Set(rec.frames.map((f) => f.host).filter(Boolean))];
+const checks = [
+  ['no CSP violation', rec.csp.length === 0, rec.csp.slice(0, 5)],
+  ['no uncaught error', rec.pageErrors.length === 0 && rec.thrown.length === 0, [...rec.pageErrors, ...rec.thrown].slice(0, 5)],
+  ['no request to another origin', rec.foreign.length === 0, rec.foreign.slice(0, 5)],
+  ['no HTTP 5xx', rec.httpErrors.length === 0, rec.httpErrors.slice(0, 5)],
+  ['every REST answer HTTP 200', rec.rest.every((r) => r.http === 200), rec.rest.filter((r) => r.http !== 200).slice(0, 5)],
+  ['every socket on the site', sockets.every((h) => h === cfg.host), sockets],
+];
+for (const [name, passed, detail] of checks) {
+  console.log(`${passed ? 'PASS' : 'FAIL'} ${name}${passed ? '' : ` — ${JSON.stringify(detail)}`}`);
+  rec.steps.push({ name, ok: passed, detail: passed ? null : detail });
+  ok = ok && passed;
+}
+const { page: _page, frames, ...kept } = rec;
+fs.writeFileSync(path.join(cfg.artifacts, `genb-${cfg.portal}-txmd5-flow.json`), JSON.stringify({ portal: cfg.portal, ok, ...kept, md5Frames: frames.filter((f) => f.socket === '/ws/mini' && (f.cmd >= 2000 || f.cmd === 1)).map(({ body, ...f }) => ({ ...f, body })) }, null, 1));
+console.log(`${ok ? 'PASS' : 'FAIL'} genb ${cfg.portal}-txmd5-flow`);
+process.exit(ok ? 0 : 1);

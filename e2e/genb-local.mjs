@@ -18,7 +18,9 @@
 //   E2E_PSQL            psql (default C:/pg-test/pgsql/bin/psql.exe)
 //   E2E_OPENSSL         openssl (default on the PATH): the site's throwaway certificate (the door's site is https behind Sunwin's Caddy)
 //   E2E_PHASES          what to run, comma separated (default closed,open): closed and open are genb-flow.mjs (a browser) with sign-up closed,
-//                       then open; wire is genb-wire.mjs (no browser: the client's requests, in its order, with the site's Origin)
+//                       then open; wire is genb-wire.mjs (no browser: the client's requests, in its order, with the site's Origin);
+//                       txmd5-wire is genb-txmd5-wire.mjs (Tài Xỉu MD5's round without a browser), txmd5-flow genb-txmd5-flow.mjs (the
+//                       same through the client's MD5 window, landscape then portrait); with either the hosts run MD5's rounds of 20 s of bets
 //   E2E_UNTIL           captcha: the browser flow stops after its captcha steps (a build that cannot log in yet: Go88's 41bdc9a8)
 //   E2E_SITE_HOST       the site's name (default genb.test), mapped to 127.0.0.1 for the browser (Chrome's --host-resolver-rules) and
 //                       in the certificate; never localhost nor 127.0.0.1: on those the client turns off cfWeb.isEnabled as it reads a
@@ -52,8 +54,10 @@ if (!adminUrl || !appPassword || !backofficePassword || !artifacts || !PROFILE_P
   console.error('E2E_PORTAL (go88|hitclub), E2E_CLIENT_ROOT, E2E_ADMIN_PG, E2E_APP_PASSWORD, E2E_BACKOFFICE_PASSWORD and E2E_ARTIFACTS_DIR are required');
   process.exit(2);
 }
-if (phases.length === 0 || phases.some((p) => !['closed', 'open', 'wire'].includes(p))) {
-  console.error(`E2E_PHASES names closed, open and/or wire (got ${process.env.E2E_PHASES})`);
+// Each phase's script (the phases closed and open are the browser's flow, with sign-up closed then open).
+const SCRIPTS = { closed: 'genb-flow.mjs', open: 'genb-flow.mjs', wire: 'genb-wire.mjs', 'txmd5-wire': 'genb-txmd5-wire.mjs', 'txmd5-flow': 'genb-txmd5-flow.mjs' };
+if (phases.length === 0 || phases.some((p) => !SCRIPTS[p])) {
+  console.error(`E2E_PHASES names ${Object.keys(SCRIPTS).join(', ')} (got ${process.env.E2E_PHASES})`);
   process.exit(2);
 }
 if (!fs.existsSync(path.join(clientRoot, 'index.html'))) {
@@ -107,6 +111,8 @@ const common = {
   DOTNET_ENVIRONMENT: 'Production',
   TaiXiu__Bots__Enabled: 'false',
   TaiXiu__Bots__ChatEnabled: 'false',
+  // Tài Xỉu MD5's phases wait for whole rounds: 20 s of bets instead of 50.
+  ...(phases.some((p) => p.startsWith('txmd5')) ? { TaiXiu__Md5__BettingSeconds: '20' } : {}),
   // As compose.portal.yml: a portal never opens an operator's socket.
   Live__Enabled: 'false',
   NO_COLOR: '1',
@@ -333,8 +339,8 @@ for (const phase of code === 0 ? phases : []) {
     code = 1;
     break;
   }
-  console.log(phase === 'wire' ? `---- ${portal}: the client's requests without a browser` : `---- ${portal}: the flow with sign-up ${phase}`);
-  const flow = spawn('node', [path.join(here, phase === 'wire' ? 'genb-wire.mjs' : 'genb-flow.mjs')], {
+  console.log(phase === 'closed' || phase === 'open' ? `---- ${portal}: the flow with sign-up ${phase}` : `---- ${portal}: ${SCRIPTS[phase]}`);
+  const flow = spawn('node', [path.join(here, SCRIPTS[phase])], {
     stdio: 'inherit',
     cwd: here,
     env: {
