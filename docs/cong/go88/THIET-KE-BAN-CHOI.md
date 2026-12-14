@@ -142,7 +142,8 @@ Nam bắt buộc chẵn vì tiền tính theo nửa cược, `StakeMultiplesRule
   migrations và `Games.*`: hai số chỉ có mặt như **số lệnh** (Bắn Cá 2001/3001, Poker AOF "3001"), không có `game_id` nào. Theo quy ước
   `../README.md` §5: 2000 + 1 cho bản chỉ có ở cổng, 3000 + 1 cho bản thứ hai của gid 1 ở cổng. **Lead chung xác nhận 14/12**, kèm hai
   điều kiện: hai dòng vào bảng `../README.md` §5 cùng commit với migration; bản Sunwin mang tên bản trong cùng đợt (`CLAUDE.md` §2 — xem B3).
-- **V583** = 2001, **V584** = 3001; mốc EF trong `20261214020000`–`025959`. Mỗi V có `.sql`, `.cs`, `.Designer.cs`, chép khuôn V572
+- **V583** = 2001 (mốc EF `20261215100000`–`100959`), **V584** = 3001 (`20261215101000`–`101959`): lead cổng cấp lại 15/12; dải cũ
+  `20261214020000`–`025959` bỏ vì xếp trước mốc mới nhất trên main (`20261214061000_BanCaAdminVersions`). Mỗi V có `.sql`, `.cs`, `.Designer.cs`, chép khuôn V572
   (`V572_samloc_pair_straights.sql`, `20261212202000_SamLocPairStraights.cs`).
 - 🔴 **Thứ tự chèn**: `game.game_switch` TRƯỚC, rồi `game.card_game` — vì `game.card_game.game_id` tham chiếu `game.game_switch`
   (`backend/src/Platform.Infrastructure/Persistence/Sql/V013_card_tables.sql:143`). V572 ban đầu chèn ngược và chết `23503`, đã sửa ở
@@ -341,6 +342,26 @@ từ chối vào bàn (client đã chặn ví < `mMBI` ở 315, BS:393-416). Đi
   - `TableHostTests`: mỗi bản một lần trên host;
   - `GenerationBSeatRowsTests`: `sit` là số ghế của ván, kể cả khi ghế giữa trống (điều kiện B3 của lead cổng).
 - 5 đột biến, đều đỏ (chi tiết ở `NHAT-KY.md`).
+
+**B4 đã làm (15/12):**
+- V583: 2001 vào mọi database, đóng, rồi dòng `game.card_game`. Mốc EF `20261215100000`. `GameSwitchTests` đếm 70 ở cả hai chỗ,
+  `LiveMigrationTests` thêm hằng số vào 6 danh sách. `TienLenHeavyBombsMigrationTests` thử V583 trên DB đã có bàn và ván Tiến Lên 1
+  ở mọi trạng thái tiền: dòng cũ và số dư y nguyên.
+- Dây: `SimmsJsonTables` 1 ⇄ 2001. `TienLenGame(gameId, wire)` → `TienLenRound` → `PlayedFrame` / `PassedFrame` mang dây của host.
+  Nhánh đời B ở `TienLenFrames.Played(…, choppedPlayerId, wire)` / `Passed(…, wire)`:
+  - `tP.pS: 3`;
+  - khi chặt có `fP.puid` + `fP.lm` (âm).
+- Tiền chặt trên khung = `TienLenSettlement.TransferInUnits` (lượng chuyển lúc chặt): bản 1 bằng giá chặt (byte Sunwin không đổi);
+  Đếm Lá mang cả chuỗi khi chặt nối chuyền.
+- Pha kết quả: lề 0,5 s (ván thường) và 3 s (ăn trắng) so với lúc client đời B về chờ (`HOP-DONG-BAN-CHOI.md` §9.2). Không đổi đồng hồ.
+- `whR`: client đời B và `InstantWinKind` cùng 1–11, cùng thứ tự; không cần bảng đổi.
+- Bài:
+  - `GenerationBTableFramesTests`: golden 251 hai dây, 1 ⇄ 2001;
+  - `GenerationBTablesOnPostgresTests.TienLen.cs`: ba ván Đếm Lá thật trên host Hitclub + PG — chặt nối chuyền + thối; cóng + đút mù 3♠;
+    ăn trắng tứ quý heo. Net đúng bảng giá, tiền không sinh không mất, `m` khớp DB.
+  - Mức vào bàn: 311 dừng ở 50 000 với quà đăng ký 10 000 000 (112×); 100× sẽ cho 100 000.
+- 5 đột biến, đều đỏ (chi tiết ở `NHAT-KY.md`).
+- Chưa làm: e2e hai cổng (chờ chủ duyệt phát hành bản client Hitclub `d92db989`).
 
 **Vá client** (lead đồng ý V1–V3 14/12; V4 chỉ khi e2e thấy; làn Client làm; không hỏi chủ từng vá; ghi "người chơi thấy gì khác" trong gói gửi soát):
 

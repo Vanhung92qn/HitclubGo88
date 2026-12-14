@@ -394,15 +394,16 @@ thấy được (vá V3).
 ### 9.2 Tiến Lên Đếm Lá (gid 1 ⇒ 2001)
 
 Lên 253 `{cs}`, 254 `{}` trùng Sunwin (`T735/TLDLRequestHandler.ts:28-40`; `backend/src/Platform.Protocol/TienLen/TienLenWire.cs:15-21`).
-250 `cs, tP{uid}, lpi` trùng. 252 thường và ăn trắng trùng (`whR` 1–11, `T736/TLDLConstant.ts:89-102`). Khác:
+250 `cs, tP{uid}, lpi` trùng. 252 thường và ăn trắng trùng (`whR` 1–11, `T736/TLDLConstant.ts:89-102`: cùng thứ tự với
+`InstantWinKind` 1–11 của `Games.TienLen`, B4 đã so). Khác (B4 đã làm, 15/12):
 
 | Mục | Đời B | Sunwin | Việc |
 |---|---|---|---|
-| 251 `tP.uid` | đọc vô điều kiện (TLDL:591); `""` ⇒ TypeError | `""` nghĩa là không đổi lượt | không bao giờ gửi `""` |
-| 251 `tP.pS` | đọc vô điều kiện (`undefined` vô hại) | không gửi | gửi 3 |
-| 251 chặt | `fP.mX` (+) ở người chặt, `fP.lm` (âm) ở `fP.puid` (TLDL:588-590, 629-634) | chỉ `fP.mX` | thêm `fP.puid`, `fP.lm` |
+| 251 `tP.uid` | đọc vô điều kiện (TLDL:591); `""` ⇒ TypeError | `""` nghĩa là không đổi lượt | không bao giờ gửi `""` (đã đúng: `TableWire.Uid` ném lỗi với id ≤ 0) |
+| 251 `tP.pS` | đặt trạng thái ghế tới lượt (TLDL:591; `DANG_CO_LUOT` = 3, TLDL:29-34) | không gửi | gửi 3 trên dây đời B (`TienLenFrames.Played` / `Passed` theo dây) |
+| 251 chặt | `fP.mX` (+) ở người chặt, `fP.lm` (âm) ở `fP.puid` (TLDL:585-597, 627-634) | chỉ `fP.mX` | thêm `fP.puid`, `fP.lm`. Số tiền là lượng chuyển ngay lúc chặt (`TienLenSettlement.TransferInUnits`): chặt nối chuyền của Đếm Lá trả người chặt cuối ⇒ lần chặt sau mang cả chuỗi tới lúc đó (2♥ bị chặt 6, chặt lại 6 + 14 = 20). Bản 1 của Sunwin: bằng giá chặt, byte không đổi |
 | 202 | `gS:4`, `re:true`, dòng `As`, `pi`; `tft` tuỳ chọn (mặc định 20 s) | `gS:3`, `re:1` | khung chung (7) |
-| pha kết quả | về chờ sau `tfeg + 1 s` (ăn trắng `+ 1,5 s`) (TLDL:1050-1052) | `TienLenClock.ResultPhase` | kiểm lề |
+| pha kết quả | về chờ sau `tfeg + 1 s`; ăn trắng `tfeg + 3 s` (`i = 1, n = 0`, ăn trắng `n = i = 1.5`; chờ `tfeg + i + n`: TLDL:914-915, 1003, 1050-1052) | `TienLenClock.ResultPhase` 6,5 s, ăn trắng `InstantWinResultPhase` 11 s | trùng: lề 0,5 s (như Sâm đời B) và 3 s |
 | cmd 1 | hiện `mgs` nguyên văn; không có danh mục mã lỗi | hiện | câu của `TienLenWords` dùng được |
 
 ### 9.3 Tiến Lên Miền Nam (gid 11 ⇒ 3001)

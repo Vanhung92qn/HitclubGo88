@@ -3,6 +3,74 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Bàn game bài đời B, B4: Tiến Lên Đếm Lá 2001 trên dây đời B, V583 đóng (nhánh `portal/card-table`)
+
+- **Việc** (bước B4 của `cong/go88/THIET-KE-BAN-CHOI.md`):
+  - V583 đưa 2001 (Đếm Lá `HeavyBombs`) vào mọi database: công tắc ĐÓNG rồi dòng `game.card_game` (theo thứ tự của V572). Mốc EF
+    `20261215100000`, trong dải lead cổng cấp lại 15/12.
+  - Dây đời B: client gửi gid 1, bảng gid đời B ánh xạ sang 2001; dây Sunwin không có 2001.
+  - Khung 251 của Tiến Lên có thêm nhánh đời B (`HOP-DONG-BAN-CHOI.md` §9.2).
+- **Tệp chính:**
+  - `Persistence/Sql/V583_tienlen_heavy_bombs.sql`, `Migrations/20261215100000_TienLenHeavyBombs.cs` (+ `.Designer.cs`);
+  - `Platform.Protocol/TienLen/TienLenFrames.cs`: `Played(…, choppedPlayerId, wire)`, `Passed(…, wire)`;
+  - `Platform.GameHost/Games/TienLen/TienLenGame.cs`, `TienLenRound.cs`, `TienLenFrameTypes.cs`: game, ván và khung mang dây của host;
+  - `CardTableHosting.cs`: `new TienLenGame(id, wire)`;
+  - `Realtime/Dialects/SocketDialects.cs`: `SimmsJsonTables` thêm 1 ⇄ 2001.
+- **Nghiệp vụ đổi:**
+  - 251 đời B: `tP.pS: 3` (client đặt trạng thái "tới lượt" từ đó, TLDL:591), cả khi đánh lẫn khi bỏ lượt.
+  - Nước chặt có `fP.puid` (người bị chặt) và `fP.lm` (âm), cạnh `fP.mX`.
+  - Số tiền trên khung chặt là lượng chuyển ngay lúc chặt (`TienLenSettlement.TransferInUnits`), không còn là giá của nước bị chặt.
+    Bản 1 của Sunwin trả từng người chặt nên hai số bằng nhau: byte Sunwin không đổi (golden hai codec xanh nguyên). Đếm Lá trả chuỗi
+    chặt cho người chặt cuối, nên lần chặt sau mang cả chuỗi tới lúc đó: 2♥ bị chặt 6, chặt lại 6 + 14 = 20. Quyết toán cuối ván không
+    đổi.
+  - 250 và 252 (cả ăn trắng) như Sunwin: `whR` 1–11 của client trùng `InstantWinKind` 1–11.
+  - Pha kết quả: client đời B về chờ sau `tfeg + 1 s`, ăn trắng `tfeg + 3 s` (TLDL:914-915, 1003, 1050). Server chờ 6,5 s / 11 s ⇒ lề
+    0,5 s / 3 s. Không đổi đồng hồ. `HOP-DONG-BAN-CHOI.md` §9.2 trước ghi ăn trắng "+ 1,5 s": đã sửa.
+- **Bài:**
+  - `TienLenHeavyBombsMigrationTests` (Ledger, PG): migrate tới `20261214061000_BanCaAdminVersions`. Gieo bàn và ván Tiến Lên 1 ở mọi
+    trạng thái tiền (đang chơi, đã quyết toán, đã huỷ) và một bàn trống, công tắc 1 do người vận hành mở. Sau V583: mọi dòng cũ và số dư
+    sổ cái y nguyên; 2001 đóng (`migration V583`), `money_model` 1, không bot, không lệnh chia bài, không lease. Lúc đóng, giữ tiền
+    bị từ chối `GameClosed`; mở công tắc thì giữ được ván 112×.
+  - `GameSwitchTests` (69 ⇒ 70 ở cả hai chỗ đếm, cùng khối 2001), `LiveMigrationTests` (hằng số + 6 danh sách).
+  - `GenerationBTableFramesTests`: 251 golden hai dây, 1 ⇄ 2001.
+  - `GenerationBTablesOnPostgresTests.TienLen.cs`: host Hitclub thật trên PG, đi từ sảnh (311, 307, [3]) tới 252 trên sổ cái. Cược 50 000
+    (mức cao nhất mà quà đăng ký 10 000 000 đủ giữ ở 112×). Ba ván:
+    - chặt nối chuyền: `mX`/`lm` 300 000 rồi 1 000 000; thối heo đen; net 1 190 000 / −1 200 000; phế 2 % chỉ trên phần thu cuối ván,
+      không trên tiền chặt;
+    - cóng + đút mù 3♠ + giữ heo đỏ: (26 + 26 + 6) × cược;
+    - ăn trắng tứ quý heo: `whR` 2, không có 250 / 251, người thua trả 26 × cược.
+
+    Cả ba: tiền không sinh không mất, `m` của 252 khớp số dư trong DB.
+- **Sửa kèm:**
+  - `TableActorOnPostgresTests.RealTable` (B3): 2001 đã có dòng công tắc từ V583, nên mở bằng lệnh của người vận hành. Bài chỉ còn tự
+    chèn cho 3001 (chờ V584). Không sửa thì đỏ `23505`.
+  - `TienLenPlugInTests`: khung cho mọi người được mang `int?` (ghế bị chặt) và `TableWireKind`, như `SamLocPlugInTests` đã cho từ B2.
+- **Kết quả kiểm** (build `--no-incremental`; mỗi namespace / lớp một tiến trình, chạy lần lượt; lúc chạy máy ở CPU 68–100 %, RAM trống
+  5,4–5,9 / 31,8 GB):
+  - GameHost: Tables 611, Rooms 221, SamLoc 39, TienLen 80, Lieng 17, Phom 24, XiTo 31, Poker 40, MauBinh 22, CardBots 135;
+    `GenerationBTableFramesTests` 12, `TienLenFramesTests` 19;
+  - Games.TienLen.Tests 474; Architecture 96;
+  - Ledger: `TienLenHeavyBombsMigrationTests` 1, `GameSwitchTests` 35, `LiveMigrationTests` 16; `CardTableSeatTests` 10;
+  - Admin `StepUpEndpointTests` 4.
+
+  CardBots `The_bots_a_person_leaves…` đỏ một lần lúc CPU 100 % (bài canh giờ đã biết), chạy lại riêng và cả nhóm đều xanh.
+- **Đỏ có sẵn trên main, không thuộc B4:** `CardTableSchemaTests.The_migration_leaves_game_1_closed…`.
+  - Danh sách `ledger.account_kind` thiếu mã 75 (V581, TX MD5).
+  - Câu kỳ vọng `game.card_game` ngay sau (`"1:1,2:1,4:1,5:2,6:2,7:2,8:1"`) cũng đã lỗi thời từ V572 / V579 / V580, nay thêm 2001.
+
+  Đã báo lead cổng.
+- **Đột biến** (mỗi cái đỏ rồi khôi phục bằng ghi lại tệp; lượt xanh cuối trên build `--no-incremental`):
+  1. Bỏ `fP.lm` ⇒ bài khung và ván Đếm Lá trên PG đỏ.
+  2. 2001 giữ 100× ⇒ 311 kê tới 100 000 (kỳ vọng (5 600 000, 50 000), thực (5 000 000, 100 000)).
+  3. gid 1 đời B về mã chuẩn 1 ⇒ bài bảng gid đỏ; trên PG sảnh trả "Game đang tạm dừng…" (bản 1 đóng) thay cho 311.
+  4. Khung chặt lấy giá chặt thay cho lượng chuyển ⇒ lần chặt thứ hai 700 000 thay cho 1 000 000.
+  5. Bỏ `tP.pS` ⇒ bài khung đỏ.
+- **Cạm bẫy:**
+  - Ở tầng DB, công tắc không chặn việc MỞ bàn (`OpenTableAsync`). Nó chặn lúc GIỮ tiền: đọc trong giao dịch giữ, trả `GameClosed`.
+  - Host test đời B dùng nguồn chia bài của Sâm. Bài Tiến Lên cần nguồn riêng: `PlannedDeals` lấy bài Tiến Lên đã đặt trước, rồi mới tới
+    của Sâm.
+  - Bài chọn tay phải tránh 11 loại ăn trắng của Đếm Lá (có hiệu lực mọi ván). Bản nháp đầu của ván cóng có đủ 3..A ⇒ thành sảnh rồng.
+
 ## 2026-12-14 — Bàn game bài đời B, B3: host Tiến Lên theo bản (1, 2001, 3001), bỏ mặc định dây (nhánh `portal/card-table`)
 
 - **Việc** (bước B3 của `cong/go88/THIET-KE-BAN-CHOI.md`):
