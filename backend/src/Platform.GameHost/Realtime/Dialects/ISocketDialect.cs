@@ -51,6 +51,13 @@ internal interface ISocketDialect
     bool TellsNotices { get; }
 
     /// <summary>
+    /// Whether the client's JoinRoom may carry the chips it buys at a table of the table stack — <c>[3, zone, rid, pwd, null, {m}]</c>
+    /// (the generation-B wire, GPM:378-386) — and sends no 699 after the snapshot: the socket then hands the table that buy-in, the
+    /// table buys it as the client's own 699 (docs/cong/go88/THIET-KE-BAN-CHOI.md §8, B2b). Sunwin's client buys with its 699 alone.
+    /// </summary>
+    bool BuysInAtJoin { get; }
+
+    /// <summary>
     /// The handle an opening names its login with — a handle, not a credential: the LogIn frame's credential proves who is there —
     /// or "" for none (refused 401). Never logged: on one wire it is in a header.
     /// </summary>

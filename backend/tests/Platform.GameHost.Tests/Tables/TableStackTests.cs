@@ -443,6 +443,153 @@ public sealed class TableStackTests
         Assert.Equal(0, world.Meter.Sum("tables.machine.turns"));
     }
 
+    // ---- B2b: the buy-in a generation-B JoinRoom carries (docs/cong/go88/THIET-KE-BAN-CHOI.md §8): the socket hands it to the table
+    // as TableCommands.BuyInAtJoin, right after the join; the table buys it as the seat's own 699 when it is the sitting's first.
+
+    private static Task BuyAtJoinAsync(TableWorld world, TestSeat seat, JsonNode? amount) =>
+        world.SayAsync(seat, TableCommands.BuyInAtJoin, new JsonObject { ["m"] = amount });
+
+    [Fact]
+    public async Task A_joins_buy_in_is_bought_as_a_699_under_the_sittings_first_number_and_the_same_join_again_buys_nothing()
+    {
+        await using var world = await WorldAsync();
+        var owner = await world.SitAsync(1001);
+        var guest = await world.SitAsync(1002);
+
+        await BuyAtJoinAsync(world, owner, 5_000);
+        await BuyAtJoinAsync(world, owner, 5_000);
+
+        // ONE buy-in, under the sitting's number 0, told to the table after its commit; the second join is answered with the chips
+        // the seat has, to the seat alone — the page sent its join twice (HOP-DONG-BAN-CHOI.md §2.5), it bought once.
+        Assert.Equal([(0, 5_000L)], BuyIns(world).Select(buy => (buy.Number, buy.Amount)));
+        Assert.Equal([5_000L, 5_000L], ChipsTold(owner));
+        Assert.Equal([5_000L], ChipsTold(guest));
+        Assert.Empty(owner.Errors);
+        Assert.Equal((995_000L, 5_000L), (world.Store.MainOf(1001), world.Store.StackOf(1001)));
+        Assert.Equal(1, world.Meter.Sum("tables.buyins", "applied"));
+        Assert.Equal(1, world.Meter.Sum("tables.buyins", "echoed: joined again"));
+    }
+
+    [Fact]
+    public async Task A_refused_joins_buy_in_spends_its_number_and_sits_the_seat_with_no_chips_and_its_own_699_buys_after_it()
+    {
+        await using var world = await WorldAsync();
+        var owner = await world.SitAsync(1001);
+        var poor = await world.SitAsync(1002, balance: 500);
+
+        await BuyAtJoinAsync(world, owner, 999);
+        await BuyAtJoinAsync(world, poor, 1_000);
+
+        // Refused with the 699's words; the numbers spent, never sent again under another; seated, no chips.
+        Assert.Equal([TableWords.BuyInBelowLeast(1_000)], owner.Errors);
+        Assert.Equal([TableWords.BuyInCannotCover], poor.Errors);
+        Assert.Equal([(1001L, 0), (1002L, 0)], BuyIns(world).Select(buy => (buy.PlayerId, buy.Number)));
+        Assert.True(Seated(world, owner) && Seated(world, poor));
+        Assert.Equal((0L, 0L), (world.Store.StackOf(1001), world.Store.StackOf(1002)));
+
+        // The same join again buys nothing: the sitting's first was asked. The seat's top-up is its 699, under the next number.
+        await BuyAtJoinAsync(world, owner, 1_000);
+        Assert.Equal(2, BuyIns(world).Length);
+        Assert.Equal([0L], ChipsTold(owner));
+        await BuyAsync(world, owner, 1_000);
+        Assert.Equal([0, 1], BuyIns(world).Where(buy => buy.PlayerId == 1001).Select(buy => buy.Number));
+        Assert.Equal(1_000L, world.Store.StackOf(1001));
+
+        // The poor seat is never bought for again behind its back: its time as a short seat runs out at the waiting table (K3).
+        await world.AdvanceAsync(Policy.ShortSeatKept + Policy.PolicyTick);
+        Assert.False(Seated(world, poor));
+        Assert.Equal(TableWords.NotEnoughChips, poor.LeaveWords);
+        Assert.Equal(3, BuyIns(world).Length);
+        Assert.True(Seated(world, owner));
+    }
+
+    /// <summary>
+    /// An amount that is not a whole number above 0 and at most 2^53 − 1 is no buy-in: the 699's own check, the words "busy", the
+    /// store never asked — and the number not spent: the seat's first buy-in is still to come.
+    /// </summary>
+    [Theory]
+    [InlineData("-1")]
+    [InlineData("0")]
+    [InlineData("1.5")]
+    [InlineData("\"5000\"")]
+    [InlineData("9007199254740992")]
+    [InlineData("null")]
+    public async Task A_joins_buy_in_of_no_whole_amount_is_dropped_with_the_busy_words_and_asks_the_store_nothing(string amount)
+    {
+        await using var world = await WorldAsync();
+        var owner = await world.SitAsync(1001);
+
+        // The body handed to the table as it is, not through a codec: both of WireCodec's readers already refuse 2^53 (CheckDecoded,
+        // CheckSafe), so the table's own bound is the second line, and only a body built here reaches it.
+        var body = new JsonObject { ["cmd"] = TableCommands.BuyInAtJoin, ["m"] = JsonNode.Parse(amount) };
+        Assert.Equal(Delivery.Taken, world.Table.TryPost(new RoomCommandReceived(owner.Binding, TableCommands.BuyInAtJoin, body)));
+        await world.DrainAsync();
+
+        Assert.Empty(BuyIns(world));
+        Assert.Equal([TableWords.Busy], owner.Errors);
+        Assert.Empty(ChipsTold(owner));
+        Assert.True(Seated(world, owner));
+    }
+
+    /// <summary>CLAUDE.md §3.3: an answer that is not known is asked again under the SAME number — never bought again under a new one.</summary>
+    [Fact]
+    public async Task A_joins_buy_in_whose_outcome_is_not_known_is_asked_again_under_the_same_number_and_told_once()
+    {
+        await using var world = await WorldAsync();
+        var owner = await world.SitAsync(1001);
+        world.Store.Script("buy-in", Scripted.UnknownApplied);
+
+        world.Post(owner, TableCommands.BuyInAtJoin, new JsonObject { ["m"] = 5_000 });
+        Assert.Equal(1, await world.ThroughPausesAsync(world.TurnAsync()));
+
+        var asked = BuyIns(world);
+        Assert.Equal(2, asked.Length);
+        Assert.Equal(asked[0], asked[1]);
+        Assert.Equal(0, asked[0].Number);
+        Assert.Equal([5_000L], ChipsTold(owner));
+        Assert.Equal((995_000L, 5_000L), (world.Store.MainOf(1001), world.Store.StackOf(1001)));
+    }
+
+    [Fact]
+    public async Task A_joins_buy_in_at_a_table_that_holds_per_round_moves_nothing_and_tells_nothing()
+    {
+        await using var world = await TableWorld.CreateAsync(new LowCardPays(), Stake, seats: 4);
+        var owner = await world.SitAsync(1001);
+
+        await BuyAtJoinAsync(world, owner, 5_000);
+
+        Assert.Empty(BuyIns(world));
+        Assert.Empty(ChipsTold(owner));
+        Assert.Empty(owner.Errors);
+        Assert.Equal(1, world.Meter.Sum("tables.buyins", "dropped: a join's at a table that holds per round"));
+    }
+
+    [Fact]
+    public void No_game_may_claim_the_sockets_buy_in_at_a_join_as_a_command_of_its_own()
+    {
+        var thrown = Assert.Throws<InvalidOperationException>(() => TableCommands.For(new ClaimsBuyInAtJoin(new LowCardPays())));
+        Assert.Contains(TableCommands.BuyInAtJoin.ToString(System.Globalization.CultureInfo.InvariantCulture), thrown.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(TableCommands.BuyInAtJoin, TableCommands.For(new LowCardPays()).Commands.Keys);
+    }
+
+    /// <summary>The low-card game, claiming the socket's buy-in at a join among its room commands.</summary>
+    private sealed class ClaimsBuyInAtJoin(ITableGame game) : ITableGame
+    {
+        public int GameId => game.GameId;
+
+        public TableRules Rules => game.Rules;
+
+        public IReadOnlySet<long> RoomCommands { get; } = new HashSet<long>(game.RoomCommands) { TableCommands.BuyInAtJoin };
+
+        public long HoldFor(long stake, int dealt) => game.HoldFor(stake, dealt);
+
+        public string ParametersOf(DealRequest request) => game.ParametersOf(request);
+
+        public ITableRound Deal(DealRequest request, IRandomSource random) => game.Deal(request, random);
+
+        public JsonArray Snapshot(TableSnapshot table) => game.Snapshot(table);
+    }
+
     /// <summary>The words of the frame and of the store say one thing: a test of the host holds them equal (docs/THIET-KE-P6.md §12).</summary>
     [Fact]
     public void The_tables_words_for_a_round_whose_chips_are_kept_are_the_stores_notice()

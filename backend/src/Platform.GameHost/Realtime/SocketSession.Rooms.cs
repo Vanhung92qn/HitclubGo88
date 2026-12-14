@@ -273,7 +273,13 @@ internal sealed partial class SocketSession : ISeatSocket
                 // The socket's own from now, in place of what it had — also when the socket is ending under this very
                 // answer: its release then tells the table, which answered and holds the seat bound to it.
                 Adopt(joined, watch);
-                return _connection.Reply(codec, TableFrames.JoinAccepted(joined.Binding.TableId));
+                var answered = _connection.Reply(codec, TableFrames.JoinAccepted(joined.Binding.TableId));
+                if (answered is null)
+                {
+                    BuyAtJoin(work.Items, joined.Binding, tables);
+                }
+
+                return answered;
             case RoomJoin.Refused when pool && !_dialect.FollowsServerId && !tables.TakesNewSeats():
                 // A pool on a host that takes no new seat — its slot retires, or is fenced: a client that joins on the socket
                 // it has cannot be sent to the slot that takes them. Closed, it reconnects to the host that does
@@ -285,6 +291,32 @@ internal sealed partial class SocketSession : ISeatSocket
             default:
                 return Closing.JoinUnserved;
         }
+    }
+
+    /// <summary>
+    /// The chips a JoinRoom carried — <c>[3, zone, rid, pwd, null, {m}]</c> on a wire whose client buys with its join
+    /// (<see cref="Dialects.ISocketDialect.BuysInAtJoin"/>; docs/cong/go88/THIET-KE-BAN-CHOI.md §8, B2b) — handed to the table of the
+    /// binding the join just made, as the client's own 699 would be: within the player's budget of a 699, its <c>m</c> as it came. The
+    /// table judges it, as it judges a 699 (<see cref="TableCommands.BuyInAtJoin"/>). Behind the join's answer and the snapshot the table
+    /// told before it answered: the page reads <c>[3, true, …]</c>, 202 with no chips, then 699. Sunwin's wire reads nothing past
+    /// the password.
+    /// </summary>
+    private void BuyAtJoin(JsonArray items, RoomBinding binding, RoomServices tables)
+    {
+        if (!_dialect.BuysInAtJoin || items.Count < 6 || items[5] is not JsonObject asked)
+        {
+            return;
+        }
+
+        if (!_playerBudgets.TryTake(TableCommands.BuyInBudget, binding.PlayerId))
+        {
+            _metrics.RoomCommand(RoomCommandOutcome.OverBudget);
+            Log.RoomFrameOverBudget(logger, "JoinRoom's buy-in", binding.TableId);
+            return;
+        }
+
+        tables.Rooms.Command(binding, TableCommands.BuyInAtJoin, new JsonObject { ["cmd"] = TableWire.BuyIn, ["m"] = asked["m"]?.DeepClone() });
+        _metrics.RoomCommand(RoomCommandOutcome.BoughtAtJoin);
     }
 
     /// <summary>

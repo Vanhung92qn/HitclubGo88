@@ -5,6 +5,7 @@ using Games.SamLoc;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Platform.Core.Identity;
@@ -32,7 +33,7 @@ namespace Platform.GameHost.Tests.Tables;
 /// lobby (300, 311, 307, [3]) to its 701 on the ledger; a seat whose socket closed comes back to its round and sees no hand but its
 /// own; and a seat or a new seat of another slot closes the socket 1012 where Sunwin's page is sent to that slot.
 /// </summary>
-public sealed class GenerationBTablesOnPostgresTests(PostgresFixture fixture)
+public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fixture)
 {
     private const long Grant = 10_000_000;
     private const int SamGid = 2;
@@ -360,8 +361,9 @@ public sealed class GenerationBTablesOnPostgresTests(PostgresFixture fixture)
     /// <summary>
     /// The real game host of a portal — Hitclub's, the generation-B wire; Sunwin's without one — on an in-memory server over the test's
     /// database, holding <paramref name="slot"/>: everything the program registers; the clock is the test's, the deals the ones it plans.
+    /// <paramref name="wires"/>, when given, stands in for the wire's table of games: a test's own mapping, never the program's.
     /// </summary>
-    private sealed class GenerationBSlice(TestDatabase db, int slot, string? portal = "hitclub") : GameHostFactory
+    private sealed class GenerationBSlice(TestDatabase db, int slot, string? portal = "hitclub", TableWireTable? wires = null) : GameHostFactory
     {
         private static readonly ClientInfo Device = new("device-0001", 4, IPAddress.Loopback, "test-agent/1.0");
 
@@ -433,12 +435,12 @@ public sealed class GenerationBTablesOnPostgresTests(PostgresFixture fixture)
             return (client, info);
         }
 
-        /// <summary>Sunwin's table path of <paramref name="slot"/>, JSON, its card-game zone logged in: [1,true], cmd 100 and 104 read.</summary>
-        public async Task<RoomClient> SunwinAsync(SignedIn player, int slot)
+        /// <summary>Sunwin's table path of <paramref name="slot"/>, JSON or MessagePack, its card-game zone logged in: [1,true], cmd 100 and 104 read.</summary>
+        public async Task<RoomClient> SunwinAsync(SignedIn player, int slot, bool json = true)
         {
             var socket = await Server.CreateWebSocketClient().ConnectAsync(
-                new Uri(Server.BaseAddress, $"/ws/cardgame-s{slot}-json?token={player.Tokens.WsToken}"), Ct);
-            var client = new RoomClient(socket, json: true, player.PlayerId);
+                new Uri(Server.BaseAddress, $"/ws/cardgame-s{slot}{(json ? "-json" : "")}?token={player.Tokens.WsToken}"), Ct);
+            var client = new RoomClient(socket, json, player.PlayerId);
             await client.SendAsync(ClientFrames.LogIn(TableWire.Zone, player.Tokens.Signature));
             Assert.Equal("[1,true]", (await client.NextAsync()).ToJsonString());
             await client.NextAsync(TableWire.UserInfo);
@@ -524,6 +526,12 @@ public sealed class GenerationBTablesOnPostgresTests(PostgresFixture fixture)
                 if (portal is not null)
                 {
                     services.AddSingleton<IPortalStampReader>(new NamedPortalStamp(portal));
+                }
+
+                if (wires is not null)
+                {
+                    services.RemoveAll<TableWireTable>();
+                    services.AddSingleton(wires);
                 }
             });
         }

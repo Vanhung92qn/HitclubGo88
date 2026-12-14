@@ -101,6 +101,37 @@ internal sealed partial class TableActor
         }
     }
 
+    /// <summary>
+    /// The buy-in a seat's JoinRoom carried (<see cref="TableCommands.BuyInAtJoin"/>; docs/cong/go88/THIET-KE-BAN-CHOI.md §8, B2b): the
+    /// socket hands it right after the join, and it is bought as the seat's own 699 (<see cref="OnBuyInAsync"/>) — its sitting's next
+    /// number, one transaction, the same words, the same rule in mid-round — when it is the FIRST of the sitting. A seat that bought
+    /// already, or has chips, joined again (the same frame twice, a join back): it buys nothing and reads its chips, as a 699 does in a
+    /// round. A refusal sits the seat with no chips, its page told why; the short rule takes it from there (<see cref="ApplyShortRule"/>).
+    /// </summary>
+    /// <remarks>
+    /// A seat buys more with its 699, never with a join: the generation-B page tops up from the table's own button
+    /// (LiengController.ts:1264-1268, 285-303; PokerController.ts:1338-1342; XiToController.ts:1458-1465), and joins with chips only
+    /// from a booking, before it sits (BaseScene.ts:393-416) — docs/cong/go88/HOP-DONG-BAN-CHOI.md §2.5.
+    /// </remarks>
+    private async ValueTask OnBuyInAtJoinAsync(Seat seat, JsonObject body, CancellationToken stop)
+    {
+        if (_buyIn is null)
+        {
+            // A table that holds per round: the join's {m} means nothing at it.
+            _metrics.BuyIn("dropped: a join's at a table that holds per round");
+            return;
+        }
+
+        if (seat.BuyIns > 0 || seat.Chips > 0)
+        {
+            _metrics.BuyIn("echoed: joined again");
+            _audience.Tell(seat.Place, TableFrames.BoughtIn(seat.PlayerId, seat.Chips));
+            return;
+        }
+
+        await OnBuyInAsync(seat, body, stop);
+    }
+
     /// <summary>What a seat reads of a buy-in that was refused.</summary>
     private static string BuyInWords(BuyInRefusal why, long least, long most) => why switch
     {

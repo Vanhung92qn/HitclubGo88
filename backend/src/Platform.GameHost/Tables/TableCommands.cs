@@ -33,8 +33,20 @@ internal static class TableCommands
     /// </summary>
     public static readonly RequestBudget ReportBudget = new("table.report", Burst: 2, TimeSpan.FromSeconds(5), PerPlayer: true);
 
-    /// <summary>The room commands no game may claim: ready / start, the owner's start of a game that counts down, chat, report.</summary>
-    private static readonly long[] Own = [TableWire.Ready, TableWire.StartNow, TableWire.Chat, TableWire.Report];
+    /// <summary>
+    /// The buy-in a JoinRoom carried (<c>[3, zone, rid, pwd, null, {m}]</c>, a dialect that <see cref="Realtime.Dialects.ISocketDialect.BuysInAtJoin"/>;
+    /// docs/cong/go88/THIET-KE-BAN-CHOI.md §8, B2b): handed to the table by the socket, right after the join it came with, never by a
+    /// client. Below 0, so no frame names it: no game's command table holds it (<see cref="For"/>), and a room frame whose command is not
+    /// in its table never reaches one. The table buys it as a 699 — the sitting's next number, the same transaction, the same words —
+    /// when it is the sitting's first.
+    /// </summary>
+    public const long BuyInAtJoin = -TableWire.BuyIn;
+
+    /// <summary>
+    /// The room commands no game may claim: ready / start, the owner's start of a game that counts down, chat, report — and the
+    /// socket's own buy-in at a join.
+    /// </summary>
+    private static readonly long[] Own = [TableWire.Ready, TableWire.StartNow, TableWire.Chat, TableWire.Report, BuyInAtJoin];
 
     /// <summary>
     /// The table of <paramref name="game"/>. "Ready", the owner's START (698, only at a game that counts down) and every

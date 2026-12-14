@@ -407,4 +407,10 @@ internal static class RoomCommandOutcome
 
     /// <summary>Over its PLAYER's budget for that command, spent over every socket the player holds on the host: a flood, not a move.</summary>
     public const string OverBudget = "over-budget";
+
+    /// <summary>
+    /// Not a frame of type 5: the buy-in a JoinRoom carried, handed to the table of the binding that join made
+    /// (<see cref="Tables.TableCommands.BuyInAtJoin"/>), within the player's budget of a 699.
+    /// </summary>
+    public const string BoughtAtJoin = "bought-at-join";
 }

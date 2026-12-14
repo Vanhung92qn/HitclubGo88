@@ -57,6 +57,9 @@ internal sealed class SunwinSocketDialect : ISocketDialect
     /// <summary>Each a toast (cmd 1) behind cmd 104 (<see cref="LoggedIn"/>).</summary>
     public bool TellsNotices => true;
 
+    /// <summary>Never: the page buys with its own 699 after the snapshot; a sixth element of its JoinRoom is read as nothing.</summary>
+    public bool BuysInAtJoin => false;
+
     public long PingType => Heartbeat.PingType;
 
     public bool Serves(string endpoint) => Served.Contains(endpoint);

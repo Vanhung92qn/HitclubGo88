@@ -74,6 +74,9 @@ internal sealed partial class TableActor
             case TableWire.BuyIn when _buyIn is not null:
                 await OnBuyInAsync(seat, received.Body, stop);
                 return;
+            case TableCommands.BuyInAtJoin:
+                await OnBuyInAtJoinAsync(seat, received.Body, stop);
+                return;
             default:
                 break;
         }

@@ -88,6 +88,12 @@ internal sealed class SimmsJsonSocketDialect : ISocketDialect
     /// </summary>
     public bool TellsNotices => false;
 
+    /// <summary>
+    /// Yes: Liêng, Xì Tố and Poker join with <c>{m}</c> after a booking (BaseScene.ts:404, BuyInViewController.ts:64-68) and send no 699
+    /// after the snapshot; a seat's top-up is a 699 (LiengMessageHandler.ts:116-122) — never a join (HOP-DONG-BAN-CHOI.md §2.5).
+    /// </summary>
+    public bool BuysInAtJoin => true;
+
     /// <summary>The ping's type: <c>"7"</c>, text, every 5 s (WHB:481-499).</summary>
     public long PingType => 7;
 
