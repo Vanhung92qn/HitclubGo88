@@ -15,6 +15,7 @@ using Platform.Core.Identity;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.BanCa;
+using Platform.Infrastructure.Hosting;
 using Platform.Infrastructure.Identity;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.TaiXiu;
@@ -28,7 +29,7 @@ namespace Platform.GameHost.Tests.BanCa;
 /// pipeline on an in-memory server, a real database, players signed up for real, every frame sent and read as MessagePack —
 /// the gf client's only codec — and compared WHOLE with what the client reads.
 /// </summary>
-public sealed class BanCaGatewayTests(PostgresFixture fixture)
+public sealed partial class BanCaGatewayTests(PostgresFixture fixture)
 {
     /// <summary>Thiềm Thừ's rules (400): the fish, parades and worlds these tests draw.</summary>
     private static BanCaRules ThiemThu => BanCaThiemThuRules.Rules;
@@ -1178,6 +1179,12 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
         /// <summary>The money's draws, scripted (the desk takes them from its services); null: the cryptographic generator.</summary>
         public IRandomSource? Draws { get; init; }
 
+        /// <summary>
+        /// The portal the host runs for; null: Sunwin's, the fixture's databases' stamp. Another is told its name, and the stamp reads it
+        /// (PortalGuard reads the stamp elsewhere).
+        /// </summary>
+        public string? PortalName { get; init; }
+
         public async Task<SignedIn> SignUpAsync(string username, string displayName)
         {
             var result = await Identity.SignUpAsync(new SignupRequest(username, "secret123", displayName, null, new ClientInfo("device-banca", 4, IPAddress.Loopback, "test-agent/1.0")), Ct);
@@ -1228,6 +1235,12 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
             if (Draws is { } draws)
             {
                 builder.ConfigureTestServices(services => services.AddSingleton(draws));
+            }
+
+            if (PortalName is { } portal)
+            {
+                builder.UseSetting(Portal.ConfigurationKey, portal);
+                builder.ConfigureTestServices(services => services.AddSingleton<IPortalStampReader>(new NamedPortalStamp(portal)));
             }
         }
 

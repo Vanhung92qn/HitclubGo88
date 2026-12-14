@@ -17,9 +17,10 @@ namespace Platform.GameHost.Games.BanCa;
 
 /// <summary>
 /// Bắn Cá in the game host (docs/THIET-KE-BAN-CA.md §4): the one path <c>/ws/banca</c> the fish bundle opens for its lobby
-/// (<c>IPMaster88</c>) and its desks (1006's <c>url</c>), told apart by the subprotocol it offers — a lobby's access token, a
-/// desk's ticket. A literal path: routing prefers it to the realtime gateway's <c>/ws/{endpoint}</c>. Requires the realtime
-/// services (<see cref="RealtimeEndpoints.AddRealtimeEndpoints"/>): the database door, the sockets' cap and the drain.
+/// (<c>IPMaster88</c>) and its desks (1006's <c>url</c>), told apart by the subprotocol it offers — a lobby's token, read as the
+/// portal's dialect reads it (<see cref="IBanCaDialect"/>), a desk's ticket. A literal path: routing prefers it to the realtime
+/// gateway's <c>/ws/{endpoint}</c>. Requires the realtime services (<see cref="RealtimeEndpoints.AddRealtimeEndpoints"/>): the
+/// database door, the sockets' cap and the drain.
 /// </summary>
 internal static partial class BanCaHosting
 {
@@ -32,8 +33,8 @@ internal static partial class BanCaHosting
         services.TryAddSingleton<IRandomSource, CryptoRandomSource>();
         services.AddCrowdTimeline();
         return services
-            // Every wire's lobbies serve Thiềm Thừ until step B4 (BanCaVersion).
-            .AddSingleton(new BanCaVersion(BanCaVersions.ThiemThuGameId))
+            // The version the portal's fish bundle plays, its dialect's (SocketDialects): its lobbies, jackpots, crowd and history.
+            .AddSingleton(provider => new BanCaVersion(provider.GetRequiredService<IBanCaDialect>().GameId))
             .AddSingleton(BanCaOptions.FromConfiguration(configuration))
             .AddSingleton<BanCaDesks>()
             .AddHostedService(provider => provider.GetRequiredService<BanCaDesks>())
@@ -92,6 +93,7 @@ internal static partial class BanCaHosting
     private static async Task ServeAsync(
         HttpContext http,
         IIdentityService identity,
+        IBanCaDialect dialect,
         DatabaseGate gate,
         SocketCapacity capacity,
         SocketDrain drain,
@@ -123,7 +125,7 @@ internal static partial class BanCaHosting
         {
             try
             {
-                admission = await AdmitAsync(credential, identity, gate, services.Store, bounded.Token);
+                admission = await AdmitAsync(credential, dialect, identity, gate, services.Store, bounded.Token);
             }
             catch (Exception ex) when (!http.RequestAborted.IsCancellationRequested)
             {
@@ -175,16 +177,16 @@ internal static partial class BanCaHosting
     }
 
     /// <summary>
-    /// A lobby's access token through the identity service (unknown, expired, or its login ended: refused); a desk's ticket
-    /// through its session — open, and its login still live.
+    /// A lobby's token as the portal's dialect reads it (unknown, expired, or its login ended: refused); a desk's ticket through its
+    /// session — open, and its login still live.
     /// </summary>
     private static async Task<Admission> AdmitAsync(
-        BanCaCredential credential, IIdentityService identity, DatabaseGate gate, BanCaSessionStore store, CancellationToken cancellationToken)
+        BanCaCredential credential, IBanCaDialect dialect, IIdentityService identity, DatabaseGate gate, BanCaSessionStore store, CancellationToken cancellationToken)
     {
         switch (credential.Kind)
         {
             case BanCaCredentialKind.Lobby:
-                var player = await gate.RunAsync(ct => identity.AuthenticateAccessTokenAsync(credential.Value, ct), cancellationToken);
+                var player = await gate.RunAsync(ct => dialect.AdmitLobbyAsync(credential.Value, ct), cancellationToken);
                 return player is null ? Admission.Refused : new Admission(player, null, false);
 
             case BanCaCredentialKind.Desk:

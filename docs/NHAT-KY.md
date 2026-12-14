@@ -3,6 +3,71 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+
+## 2026-12-15 — Bắn Cá đời B, B4.1: `IBanCaDialect`, mỗi host phục vụ bản cá của cổng mình; sảnh đời B vào bằng `sg_` (nhánh `wip/b4`)
+
+- **Việc**: bước 1 phần dây của B4 (lead cổng duyệt plan 15/12, phương án A). Công tắc 2400 vẫn đóng.
+- **Tệp chính**:
+  - `Games/BanCa/IBanCaDialect.cs` (mới): `GameId` là bản host phục vụ; `AdmitLobbyAsync` cho biết token sảnh là ai.
+  - `Realtime/Dialects/SunwinBanCaDialect.cs`: 400, `AuthenticateAccessTokenAsync` (`at_`).
+  - `Realtime/Dialects/SimmsJsonBanCaDialect.cs`: 2400, `AuthenticateSocketAsync` (`sg_`, client cá đọc `USER_TOKEN`, F9/T217/gfMainController.js:118-135).
+  - `SocketDialects.AddSunwin` / `AddSimmsJson` đăng ký mỗi bên một lớp.
+  - `BanCaHosting`: `BanCaVersion` lấy từ dialect, bỏ dòng ghi cứng 400; `AdmitAsync` gọi `dialect.AdmitLobbyAsync`. Vé bàn không đổi.
+- **Nghiệp vụ**:
+  - Sunwin: không đổi.
+  - Host Go88 / Hitclub: trước đây phục vụ 400 như Sunwin (bản ghi cứng). Giờ phục vụ 2400: sảnh, mầm hũ, bơm hũ, lịch sử hũ, đám đông.
+  - Sảnh đời B trước đây nhận 3000 `{code:2}` với mọi người (token là `sg_`, cửa chỉ nhận `at_`). Giờ vào được.
+- **Danh sách TRƯỚC/SAU** (điều kiện của lead). Dịch vụ Bắn Cá trên host Sunwin; dòng `BanCaHosting.cs` là sau commit:
+
+  | Dịch vụ | Đăng ký | Theo bản? | Ghi gì | TRƯỚC (400 ghi cứng) | SAU (dialect Sunwin = 400) |
+  |---|---|---|---|---|---|
+  | Gieo mầm hũ `BanCaJackpotSeeder` | `BanCaHosting.cs:50`; `BanCaJackpotSeeder.cs:63, 70` | có | TIỀN: house → `JackpotReal`, khoá `banca:seed:…` | chỉ 400 (phòng 3, 4) | như cũ |
+  | Bơm hũ `BanCaJackpots` + `BanCaJackpotPump` | `:51-52`; `BanCaJackpots.cs:58, 66, 78, 89` | có | chỉ đọc | 400 | như cũ |
+  | Đám đông `BanCaCrowd` + `BanCaCrowdRoster` | `:54-55`; `BanCaGuests.cs:59-142, 747, 764` | có | chỉ đọc | 400 | như cũ |
+  | Lịch sử ảo `BanCaVirtualHistory` | `:56`; `BanCaVirtualHistory.cs:70` | có | chỉ đọc | 400 | như cũ |
+  | REST lịch sử hũ `BanCaRest` | `:83`; `BanCaRest.cs:61-62` | có | chỉ đọc | 400 | như cũ |
+  | Sảnh `BanCaLobby` | `:149` | có | TIỀN: mở phiên, ký quỹ | 400 | như cũ |
+  | Quét phiên `BanCaSweeper` | `:49`; `BanCaSweeper.cs:45, 48` | không | TIỀN: đóng phiên bỏ dở, hoàn ký quỹ | mọi phiên có trong DB | như cũ |
+  | Bàn `BanCaDesks` | `:40`; `BanCaDesk.cs:1720-1722` | không, theo dòng bàn | TIỀN: qua phiên | bàn của vé đến | như cũ |
+  | Bus `BanCaBus` | `:48`; `BanCaSockets.cs:199, 203` | không | không ghi DB | — | như cũ |
+
+  Không dịch vụ nào chạy riêng cho 2400 trên Sunwin, cả trước lẫn sau. Hai dịch vụ không theo bản (quét phiên, bàn) chỉ chạm 2400 nếu
+  DB Sunwin có phiên 2400, mà chỉ sảnh mới mở phiên, và sảnh Sunwin là 400.
+
+  Đo trên DB test, không đọc DB Sunwin (bài `Sunwins_host_serves_Thiem_Thu_alone_and_writes_nothing_of_Hai_Than`): host Sunwin, CẢ HAI
+  công tắc mở, sảnh + phòng 1, quét mỗi 100 ms, chờ 2 s. Số dòng theo bản (mầm : tài khoản hũ : bàn : phiên): `400:2:2:1:1|2400:0:0:0:0`
+  ở cả TRƯỚC (mã cũ) lẫn SAU. Đột biến TRƯỚC (bản ghi cứng 2400) ⇒ ĐỎ "the jackpots were not seeded".
+- **Cạm bẫy và việc để lại**:
+  - **Bộ gieo mầm gieo cứng phòng 3 và 4.** Với 2400 (không có phòng 4), nó gieo phòng 3 rồi ném `Room Frog of game 2400 has no jackpot
+    row` mỗi lượt, mãi mãi: 179 cảnh báo trong ~20 s ở lần đột biến. Tiền không sai (phòng 3 gieo một lần theo khoá). Sửa ở B4.2
+    (phòng theo bản). Tới đó, host cổng chỉ vướng lỗi này khi công tắc 2400 mở; công tắc đóng suốt B4.
+  - **Trên DB cổng**, nếu công tắc 400 từng mở thì host cổng cũ đã gieo mầm hũ 400 và có thể đã mở phiên 400. Sau B4.1 host cổng không
+    gieo hay mở gì của 400 nữa. Mầm 400 nằm yên ở tài khoản hũ (sổ vẫn cân). Phiên 400 còn mở thì quét phiên vẫn đóng và hoàn
+    (không theo bản). Lead kiểm trên DB cổng được, làn không đọc.
+- **Bài mới** (`BanCaGatewayTests.Versions.cs`, tệp partial mới; `BanCaHost` nhận `PortalName`, đặt `Platform:Portal` và dấu cổng):
+  - Sunwin chỉ phục vụ 400, không ghi gì của 2400 (như trên).
+  - Sảnh Sunwin vào bằng `at_`; `sg_` ⇒ 3000 `{code:2}`, đóng.
+  - Sảnh đời B vào bằng `sg_` ⇒ 1001 đúng `uid`; `at_` và một `sg_` không ứng với đăng nhập nào ⇒ 3000 `{code:2}`, đóng.
+  - Host đời B phục vụ 2400: công tắc 400 mở + 2400 đóng ⇒ phòng 1 bị từ chối 1002 `{code:503}`, 0 phiên. Mở 2400 ⇒ phiên và bàn đều
+    `2400`.
+- **Đột biến** (mỗi phép trên cây sạch, build `--no-incremental`; khôi phục bằng ghi tệp mới, md5 khớp):
+
+  | Đột biến | Bài | Kết quả |
+  |---|---|---|
+  | dialect đời B gọi `AuthenticateAccessTokenAsync` | bài sảnh đời B | ĐỎ, 1001 ≠ 3000 |
+  | dialect Sunwin gọi `AuthenticateSocketAsync` | bài sảnh Sunwin | ĐỎ, 1001 ≠ 3000 |
+  | `BanCaHosting` gọi tên `SimmsJsonBanCaDialect` | `PortalNeutralityTests` R2 | ĐỎ: `BanCaHosting.cs: SimmsJsonBanCaDialect` |
+  | `BanCaVersion(400)` ghi cứng lại | bài host đời B | ĐỎ, 1006 mở phiên thay cho 1002 `{503}` |
+- **Kiểm** (build cả solution `--no-incremental` 0 cảnh báo / 0 lỗi):
+
+  | Bộ | Kết quả |
+  |---|---|
+  | GameHost `*BanCa*` + `*PortalGuardHostTests` | 102/102 |
+  | Architecture | 96/96 |
+  | Games.BanCa | 160 qua / 2 bỏ qua |
+  | Ledger `*BanCa*` + `*Reconcil*` | 422 qua / 1 bỏ qua |
+
+  Tải máy: CPU 43–73 %, RAM trống 2,4–4,8 GB, 3–21 tiến trình dotnet.
 ## 2026-12-15 — Lead: gộp Live đời B C5 (chat C5 đời B) và deploy cùng C4 một lượt
 
 - **Gộp:** `portal/live-c5-on-b5` @ `d6c29842` (3 commit) — cherry-pick lên `c507da1d` thành `88e63822` · `3e02c12d` · `02626585`, chỉ NHAT-KY

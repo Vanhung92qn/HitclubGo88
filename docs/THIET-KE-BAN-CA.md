@@ -319,7 +319,8 @@ Dây (2022 ô 0–4 với `lItm`, `mul` trên 2006, 2007 `mnbi`) là việc củ
 - **Một đường cho cả sảnh và bàn.** `IPMaster88` và `url` của 1006 cùng là `wss://<host>/ws/banca`.
   - Socket sảnh mang token `encodeURIComponent("<access>|5|1|1|1")`; socket bàn mang vé `bc1<32 hex>` ⇒ phân biệt bằng dạng token.
   - Đường cố định `/ws/banca` thắng đường bắt-tất `/ws/{endpoint}` của cổng realtime (luật định tuyến), nên không chạm `Realtime/**`. Bài test chứng minh.
-- **Bắt tay:** đọc `Sec-WebSocket-Protocol`, xác thực (access token qua `IIdentityService`; vé qua băm SHA-256 lưu ở dòng phiên), rồi `AcceptWebSocketAsync` với **đúng** chuỗi đó.
+- **Bắt tay:** đọc `Sec-WebSocket-Protocol`, xác thực (token sảnh theo dây của cổng, `IBanCaDialect`: Sunwin access token, đời B chữ ký
+  socket; vé qua băm SHA-256 lưu ở dòng phiên), rồi `AcceptWebSocketAsync` với **đúng** chuỗi đó.
   - Sai token ⇒ vẫn nhận socket, gửi `3000 {code:2}` rồi đóng. Từ chối ngay lúc nâng cấp làm client thử lại 5 lần mới thôi.
 - **Khung:** nhị phân, MessagePack map, khoá dây là hằng tường minh, không dựa chính sách đặt tên (`CLAUDE.md` §2).
   - Nhận float64 cho `bid`, `ag`, `bmul`, `mult`; đổi chính xác sang số nguyên, từ chối số lẻ.
@@ -336,7 +337,8 @@ Dây (2022 ô 0–4 với `lItm`, `mul` trên 2006, 2007 `mnbi`) là việc củ
   - đọc đúng **một** subprotocol (`WebSocketRequestedProtocols`), `BanCaCredential.Read` phân loại: có `%7C` ⇒ sảnh (phần trước `|` đầu
     tiên là access token); `bc1` + 32 hex thường ⇒ vé bàn; còn lại ⇒ không hợp lệ;
   - kiểm danh tính **trước** khi nâng cấp, qua cửa DB của host, hạn 5 s (`RealtimeEndpoints.AdmissionBudget`):
-    - sảnh: `IIdentityService.AuthenticateAccessTokenAsync`;
+    - sảnh: `IBanCaDialect.AdmitLobbyAsync` (bước B4.1) — Sunwin `IIdentityService.AuthenticateAccessTokenAsync`, đời B
+      `AuthenticateSocketAsync`;
     - bàn: phiên theo băm vé phải còn mở **và** đăng nhập của phiên còn sống (`CheckLoginsAsync`) — vé không sống quá phiên lẫn
       đăng nhập;
   - luôn nhận với **đúng** chuỗi được đưa (`WebSocketAcceptContext.SubProtocol`), kể cả khi từ chối:
