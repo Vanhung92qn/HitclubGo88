@@ -351,7 +351,8 @@ Không sửa tệp `.prefab` / `.fire` / `.anim` nào. Đổi tên làm khi edit
 
 **Kết quả (14/12, bước 1–4 xong ở cả hai client; bước 5 chờ build gộp kế).**
 - Cách làm:
-  - Kịch bản đổi tên (Python, ba chế độ):
+  - Kịch bản đổi tên: lúc làm là bản nháp trong scratchpad của làn; nay là `tools/frompack_rename.py` (lead cổng chọn chỗ cất 14/12),
+    có test `tools/test_frompack_rename.py`. Bản nháp có ba chế độ:
     - `plan` lập danh sách. Nó khẳng định hậu tố bằng `uuid[:8]` trong `.meta` của chính tệp, và từ chối tên rỗng, ký tự cấm, tên dành
       riêng của Windows, dấu chấm hay khoảng trắng ở cuối. Nó tìm trùng không phân biệt hoa thường, kể cả với tên sẵn có trong thư mục.
       Hai tệp không được đổ về cùng một đích, và thư mục con mới không được trùng tên.
@@ -359,7 +360,37 @@ Không sửa tệp `.prefab` / `.fire` / `.anim` nào. Đổi tên làm khi edit
       sẵn, uuid mới).
     - `verify`: đường cũ đã hết; uuid ở đường mới bằng uuid đã lập; mọi thư mục mới có `.meta`. `git diff --cached -M100%` so với HEAD
       lúc lập chỉ được có đổi tên R100 và `.meta` thư mục thêm mới.
-  - Kịch bản đang nằm trong scratchpad của làn, chưa cất vào repo nào (hỏi lead cổng chỗ cất).
+  - Bản trong repo thêm: `plan --at REV` (lập từ một commit, nên chạy lại được sau khi đã commit); `apply --dry-run` (in số tệp sẽ
+    đổi, không đổi gì); và `check PROJECT BASE` mà `apply` tự chạy sau khi đổi. `check` kiểm từ BASE tới index:
+    - chỉ có đổi tên R100 và `.meta` thư mục mới;
+    - mọi uuid trong `.meta` của BASE (kể cả `subMetas`) còn nguyên; uuid mới chỉ nằm trong `.meta` thư mục mới;
+    - không có hai tên cùng thư mục khác nhau chỉ ở hoa thường, trên toàn cây;
+    - không `.meta` nào khác giữa thư mục làm việc và index (editor ghi lại mà chưa stage).
+    Lệch ⇒ thoát lỗi. Đột biến (14/12): tắt từng chặn của `check` (uuid mất, uuid `subMetas`, trùng hoa thường, `.meta` chưa stage,
+    đổi nội dung) ⇒ bài test tương ứng ĐỎ cả 5; khôi phục ⇒ 10/10 xanh.
+  - Lệnh đã chạy (bản nháp, cùng giao diện `plan` / `apply` / `verify`), mỗi dòng một lần:
+
+    | Client | Lệnh | Kết quả |
+    |---|---|---|
+    | Hitclub | `plan H:/clients/hitclub c3-plan-hitclub.json` (HEAD `171596ecc`) | 1.490 tệp, 91 thư mục, 40 nhóm trùng, 0 FAIL |
+    | Hitclub | `apply … --only aef63429,e2d28446,636ead77,1035339f` rồi `verify … --only …` | thử 4 asset; hai đột biến ở trên |
+    | Hitclub | `apply H:/clients/hitclub c3-plan-hitclub.json` rồi `verify …` | 1.486 tệp chuyển + 4 đã chuyển, 90 thư mục; verify 0 FAIL |
+    | Hitclub | `git commit` | `8d077b1a1` trên `portal/hitclub-m1` |
+    | Go88 | `plan H:/clients/go88-m1 c3-plan-go88-m1.json` (HEAD `290420f1f`) | 1.491 tệp, 91 thư mục, 40 nhóm trùng, 0 FAIL |
+    | Go88 | `apply H:/clients/go88-m1 c3-plan-go88-m1.json` rồi `verify …` | 1.491 tệp, 91 thư mục; verify 0 FAIL |
+    | Go88 | `git commit` | `4bd7042a7` trên `portal/go88-m1` |
+
+  - Chạy lại bằng công cụ trong repo sau khi commit (14/12), từ thư mục gốc của repo nền tảng:
+    ```
+    python3 -B tools/frompack_rename.py plan  H:/clients/hitclub plan-hitclub.json --at 171596ecc
+    python3 -B tools/frompack_rename.py apply H:/clients/hitclub plan-hitclub.json --dry-run
+    python3 -B tools/frompack_rename.py check H:/clients/hitclub 171596ecc
+    ```
+    Go88: cùng ba lệnh với `H:/clients/go88-m1`, `--at 290420f1f`, BASE `290420f1f`. Kết quả cả hai:
+    - `plan` ra đúng danh sách đã chạy: trùng từng cặp đi/đến, uuid, tên gốc; trùng 91 thư mục;
+    - thử khô: "would move 0 files (+ their .meta), 1490 already moved" (Go88: 1491);
+    - `check` exit 0. Hitclub: 2.980 R100, 91 `.meta` thư mục; uuid trong 25.195 `.meta`: 41.225 ⇒ 41.316; 46.793 đường dẫn, 0 trùng
+      hoa thường. Go88: 2.982 R100, 91; 25.183 `.meta`: 41.248 ⇒ 41.339; 46.770 đường dẫn, 0 trùng.
   - Thử 4 asset trước ở Hitclub: `aef63429` (clip, thành `animLoading.anim`), `Icoline`, `configSortLobby`, `ChatItem` (vào
     `_frompack/1035339f/`). Chặn chạy trên bản thử, và đột biến:
     - đổi uuid trong `.meta` của `Icoline` ⇒ ĐỎ ("uuid changed", kèm "not a pure rename"); khôi phục (ghi tệp mới) ⇒ XANH;
@@ -370,10 +401,13 @@ Không sửa tệp `.prefab` / `.fire` / `.anim` nào. Đổi tên làm khi edit
   |---|---|---|
   | Tệp đổi tên (+ `.meta`) | 1.490: 1.399 tại chỗ, 91 vào thư mục con | 1.491: 1.400 tại chỗ, 91 vào thư mục con |
   | Thay đổi trong commit | 2.980 R100 + 91 A (chỉ `.meta` thư mục `_frompack/<uuid8>.meta`) | 2.982 R100 + 91 A (như vậy) |
-  | uuid trong mọi `.meta` (kể cả `subMetas`), HEAD trước ⇒ sau | 41.223 ⇒ 41.314: mất 0, thêm 91 = đúng uuid 91 `.meta` thư mục | 41.246 ⇒ 41.337: mất 0, thêm 91 như vậy |
+  | uuid trong mọi `.meta` (kể cả `subMetas`), HEAD trước ⇒ sau | 41.225 ⇒ 41.316: mất 0, thêm 91 = đúng uuid 91 `.meta` thư mục | 41.248 ⇒ 41.339: mất 0, thêm 91 như vậy |
   | `.meta` đã đổi tên giữ nguyên danh sách uuid | 1.490/1.490 | 1.491/1.491 |
   | Tên tệp cũ còn được nhắc trong `assets/`, `settings/` (`git grep --cached -F`) | 0 (dòng mẫu cài sẵn: bắt 1) | 0 (như vậy) |
 
+  - Lần đếm đầu ghi 41.223 / 41.246: kịch bản đếm tạm đọc `git ls-files` không có `-z`. Git đặt tên có ký tự ngoài ASCII trong ngoặc
+    kép, nên phép lọc `.endswith(".meta")` bỏ sót đúng một `.meta` (`ktek_rng_3997/Sprites/Loading_Screen_…2024x1200.jpg.meta`, 2 uuid).
+    `check` dùng `-z` nên đếm đủ. Kết luận "mất 0" không đổi.
   - Thêm: hậu tố `uuid8` của 1.490 asset xuất hiện 0 lần trong 5.443 tệp `.ts` / `.js`. Không mã nào tra effect hay material theo tên
     (`EffectAsset.get`, `Material.create`, `effectAsset.name`: 0). Đổi tên asset không đụng tên node trong prefab (thư viện chỉ đổi
     `_name` của asset).

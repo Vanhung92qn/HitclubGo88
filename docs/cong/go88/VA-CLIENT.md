@@ -418,7 +418,13 @@ Chủ chốt 13/12: Hitclub build trước (bản build `a4589828e`, `../hitclub
   với C2: 248 clip `.anim` trong `_frompack` mang tên `<uuid8>_<uuid8>`. Go88 có cùng 248 clip; 1.491 asset `_frompack` (hơn Hitclub 1
   tệp `.csv`).
   - Commit `4bd7042a7` trên `portal/go88-m1`: 2.982 đổi tên thuần (1.491 tệp + `.meta`, 1.400 tại chỗ, 91 vào thư mục con `<uuid8>/`)
-    và 91 `.meta` thư mục mới; không tệp nào đổi nội dung; uuid mọi `.meta` giữ nguyên (41.246, mất 0).
+    và 91 `.meta` thư mục mới; không tệp nào đổi nội dung; uuid mọi `.meta` giữ nguyên (41.248 ⇒ 41.339: mất 0, thêm đúng 91 uuid
+    thư mục).
+  - Lệnh đã chạy: `plan H:/clients/go88-m1 c3-plan-go88-m1.json` (HEAD `290420f1f`), rồi `apply` và `verify` cùng kế hoạch, rồi
+    `git commit` ⇒ `4bd7042a7`. Kiểm lại sau commit bằng công cụ trong repo:
+    `python3 -B tools/frompack_rename.py check H:/clients/go88-m1 290420f1f` ⇒ exit 0. Thử khô:
+    `python3 -B tools/frompack_rename.py apply H:/clients/go88-m1 plan-go88.json --dry-run` ⇒ 0 tệp cần đổi, 1.491 đã đổi
+    (kế hoạch lập bằng `plan … --at 290420f1f`).
   - Preview Go88: JSON import 1.491/1.491 mang tên gốc; clip 248/248 chạy theo tên; 5/5 clip trong scene / prefab thật; sảnh 8/8 tên
     không cần C2-A. Kiểm C1, C2, C4 chạy lại như trước. Đối chứng trên bản phát hành `41bdc9a86`: 0/245 clip, sảnh 0/8. Bảng sha256 của
     bản phát hành kiểm lại sau lượt đọc: không đổi (`0e8be594…`).
