@@ -2,7 +2,8 @@
 
 Ngày: 2026-12-14 · Trạng thái: 🟢 lead cổng chốt bảy câu mục 0 (14/12); L4a xong 14/12 (`0798ee62`: socket, zone, profile, cửa, ảnh
 chụp bảo trì); L4b Tài Xỉu Live xong 14/12 (`f3d5f6d2`: ván, cược, `wm`, chat, công tắc); L4c Xóc Đĩa Live xong 14/12 (`e95aed06`: một
-người kể và một bộ lệnh chung cho hai game, 14010, 14016, 606), kế L4d sảnh + REST — plan dây bước L4 của
+người kể và một bộ lệnh chung cho hai game, 14010, 14016, 606); L4d sảnh + REST xong 15/12 (`bb97dbc3`: icon 10003 / 10004,
+`vgmn_110` / `vgmn_109`; `lRs` để L5) — plan dây bước L4 của
 [`../THIET-KE-LIVE-DOI-B.md`](../THIET-KE-LIVE-DOI-B.md) §4. Lớp tiền, luật, nguồn ván: thiết kế đó (L2a–L2e, L2b) và
 [`../../THIET-KE-LIVE.md`](../../THIET-KE-LIVE.md).
 
@@ -202,12 +203,24 @@ Cửa `eid` 0..6 theo nút (`T774/XDLiveEntryButton.ts:24, 82-83`): 0 "4 Đỏ",
 
 - Khi game đang mở, sảnh nghe khung Live 14000/14005/14006/14007, 15000/15005/15006/15007: `errC == 10005` ⇒ đánh dấu `qs_xocdia-102` /
   `qs_txgo-101` bảo trì, khác ⇒ bỏ (G `T589/LobbyViewController.ts:1655-1671`).
-- Icon TX Live trên socket MINI (zone `MiniGame`), sau `[6, zone, "lobbyPlugin", {cmd: 10001}]`: **10003** với `gid` 10110 —
-  `bs.b[] {eid, v}` (tổng cửa, chỉ khi profile `isShowMoneyEntryBetTaiXiuLive`), `rmT` (ms), `r {d1, d2, d3}`, `errC`
-  (`T099/TXLiveMinigameNode.ts:163-187`; `T606/MiniGameData.ts:66-84`). **10004** với `gid` 10109: chỉ `errC`.
-- Bảng cầu sảnh: 10000 `Js[] {gid, …, lRs}` — 10110: tổng xúc xắc, 10109: `d1` (`T589/LobbySoiCauManager.ts:48-130`).
-- Phục vụ 10003 / 10004 / `lRs` chạm lệnh sảnh 10001 của socket mini (`ZoneCommands.ForGenerationB`, đã theo sau bởi Tài Xỉu thường) ⇒ bàn
-  với làn Phương ngữ cùng câu 1.
+- **Icon hai game trên socket MINI** (zone `MiniGame`; L4d, lead cổng duyệt 15/12). Lệnh sảnh `[6, zone, "lobbyPlugin", {cmd: 10001}]` cho
+  mọi người theo sau của sảnh theo game của nó (`ILobbyFollower`: Tài Xỉu thường của C8, rồi TX Live, rồi XĐ Live — `ZoneCommands.ForGenerationB`
+  bọc 10001 và khai 10002 MỘT lần, kiểm lúc dựng); 10002 thôi theo; socket đóng ⇒ thôi theo (phiên huỷ mọi watch). Mỗi icon
+  (`LiveGenerationBLobbyWatch`) nhận một khung ngay sau 10001, rồi một khung mỗi khi game đổi: công tắc, ván của ta mở, kết quả đã kể, bàn kể
+  lần đầu — báo ở CUỐI lượt nhìn bàn của người kể, sau khi bàn "đã kể" được thay (đọc sớm hơn thì khung mở ván còn mang xúc xắc ván trước);
+  khung trùng từng byte với khung vừa gửi thì bỏ.
+  - **10003** `{gid: 10110, rmT?, r?, errC}` (`TaiXiuLiveBigSmallFrames.Lobby`). `rmT`: ms tới lúc nhà cái đóng cược, tính lúc gửi qua
+    `TimeProvider`, chỉ khi ván đang nhận và còn > 0. `r {d1, d2, d3}`: xúc xắc ván mới nhất khi kết quả đã kể. Công tắc đóng ⇒ chỉ `gid` và
+    `errC 10005`, kể cả trước khi có bàn. Không gửi `bs` (profile `isShowMoneyEntryBetTaiXiuLive` mặc định tắt: `T606/GameConfigManager.ts:396`
+    cả hai client; `T606/MiniGameData.ts:66-84`). Client `T099/TXLiveMinigameNode.ts:164-187` (hai client y hệt): `rmT / 1e3` ⇒ đếm ngược
+    (thiếu `rmT` ⇒ bỏ qua), `r` ⇒ hiện Tài / Xỉu, `errC` ⇒ `checkMaintenance` ở `:183` (G `T606/GameConfigManager.ts:677-691`, H `:669-683`:
+    10005 ⇒ vào danh sách bảo trì, khác ⇒ ra).
+  - **10004** `{gid: 10109, errC}` (`XocDiaLiveSevenGatesFrames.Lobby`): client chỉ đọc `errC` (G `T589/MiniGameNode.ts:900-901`, H `:895-896`).
+- Bảng cầu sảnh 10000 `Js[] {gid, …, lRs}` — 10110: tổng xúc xắc, 10109: `d1` (`T589/LobbySoiCauManager.ts:48-130`): **để L5** (lead cổng,
+  L4d câu 3). L4d không gửi dòng 10000 nào cho 10110 / 10109 (bài 10001 kiểm) ⇒ đường cầu Live trên sảnh Hitclub (có `soiCauData` cho hai
+  gid) TRỐNG tới L5; ô Go88 không có `soiCauData`. Cho L5: cả hai client liệt kê 10110 / 10109 trong `configJackpotsNode`; dòng thiếu `J` thì
+  `T588/JackpotContent.ts:56-58` (cả hai) đưa `undefined` vào ô hũ; lọc `jackPot >= 0` ở `T589/LobbyViewController.ts` (G `:1144`,
+  H `:1138`).
 - `urlNotifyTXLive` (sảnh hỏi REST mỗi 3 s, chỉ khi CHƯA đăng nhập): để trống ⇒ không gọi (G `LobbyViewController.ts:855-919`).
 
 ## 5. REST lịch sử cược
@@ -219,7 +232,20 @@ total}`. TX: `result.dice1..3`, `tsId == "1"` ⇒ nút chi tiết (`T101/LSCTXLi
 Tài / Xỉu (`T774/LSCXDLiveItem.ts:12-65`); popup không có cột "Kết quả" ⇒ câu 7 (đổi): không vá client, không gửi `result`, kết quả nằm
 trong chữ `game_your_bet`, ô "Chi Tiết Chơi" (`LbCuaDat`) hiện NGUYÊN VĂN (`T774/LSCXDLiveItem.ts:15-19`).
 
-**`game_your_bet` của XĐ Live** (lead cổng 14/12; chữ: `SimmsJsonRest.XocDiaLiveYourBet`, ngay sau L4c; tuyến REST `vgmn_109` dùng nó ở L4d). Hai dòng, ngăn bằng `\n`; tiền viết `#,0` như lịch sử TX thường
+**Tuyến (L4d):** `vgmn_110` ⇒ 2305, `vgmn_109` ⇒ 2306, đọc bằng `LivePlayerRoundReader` (tách từ `LiveBetStore.ReadPlayerRoundsAsync`,
+SQL giữ nguyên từng byte; không giữ bộ nào đổi tiền): người chơi CHỈ lấy từ phiên, `size` chặn 1..10 và `from` 0..1 000 000 ở tuyến, bộ đọc
+chặn 1..100. Các ván của chính người đó, mới trước, cả ván đang chơi. `_source`: `id` = số ván của Dealer (cái "#" người chơi thấy),
+`created_time_ts` = lần cược đầu, `game_stake` = tổng cược, `game_winlost` = nhận về − cược (0 khi đang chơi và khi huỷ-hoàn),
+`game_ticket_status` = `Running` khi đang chơi, `Win` / `Lose` / `Draw` theo `game_winlost` (huỷ-hoàn ⇒ `Draw`); không gửi `tsId`
+(⇒ khác "1", không nút chi tiết), `game_name`, `amount_after`, `created_time`. `result {dice1..3}`: CHỈ TX, khi ván đã quyết toán trên
+xúc xắc đọc được.
+
+**`game_your_bet` của TX Live** (L4d, lead cổng câu 5; `SimmsJsonRest.TaiXiuLiveYourBet`): cùng hình với XĐ, cùng hàm chung
+(`LiveYourBet`): dòng 1 `Đặt Tài <tiền>` / `Đặt Xỉu <tiền>` (chữ của luật, như ô viết ở `T101/LSCTXLiveItem.ts:43`); ván đã quyết toán ⇒
+CHỈ dòng 1 (xúc xắc và Tài / Xỉu là của ô, `:22-43`); huỷ-hoàn ⇒ dòng 2 `Ván huỷ - Hoàn trả <tiền>`; đang chơi ⇒ dòng 2 `Chờ kết quả`.
+Ô hiện nguyên văn (`:15-20`, rộng 450 khi không có `tsId`).
+
+**`game_your_bet` của XĐ Live** (lead cổng 14/12; chữ: `SimmsJsonRest.XocDiaLiveYourBet`, ngay sau L4c; tuyến REST `vgmn_109` dùng nó từ L4d). Hai dòng, ngăn bằng `\n`; tiền viết `#,0` như lịch sử TX thường
 (`SimmsJsonRest.History.Money`, "10,000"); không bao giờ có `#` (`clickButtonDetail` tách chữ theo `#`, `:57-65`); `tsId` khác "1".
 - Dòng 1: một cửa ⇒ `Đặt <tên cửa> <tiền>`; từ 2 cửa ⇒ `Đặt N cửa: <tổng>`. Tên cửa đúng chữ `TableCellLSHXocDiaLive.ts:95-111`
   (`XocDiaLiveSevenGatesRules.GateWords`).
@@ -269,8 +295,8 @@ có mục mà thiếu `urlHtml` ⇒ `undefined.includes` ném. Hai game không c
 
 ## 9. Ngoài phạm vi L4
 
-Xóc Đĩa Live V2 (`vgmn_111`); các lối TechPlay (`socketTechPlay`, khoá `"create-game"`, `"game-result"`…, tiền × 1 000) và plugin mini
-`taiXiuLiveTipPlugin` / `xocDiaLiveTipPlugin`; REST cũ `urlTXLive` / `urlXDLive`; hũ (15100 / 14100, 15011 / 14011 có dữ liệu): L5.
+Xóc Đĩa Live V2 (`vgmn_111`); `lRs` của 10110 / 10109 trên bảng cầu sảnh (§4); các lối TechPlay (`socketTechPlay`, khoá `"create-game"`,
+`"game-result"`…, tiền × 1 000) và plugin mini `taiXiuLiveTipPlugin` / `xocDiaLiveTipPlugin`; REST cũ `urlTXLive` / `urlXDLive`; hũ (15100 / 14100, 15011 / 14011 có dữ liệu): L5.
 - `socketTechPlay` không dùng: profile để `""` (vá C-1 của làn Client đời B). Ô sảnh của 2305 / 2306 là loại `LiveMini`
   (`assets/_frompack/configLobby_3b7c5b6e.json`: G `:754, :782`; H `:800, :832`), chốt mở game chỉ hỏi mạng (`T589/LobbyGameLaunchHandler.ts:139-144`);
   chỉ loại `Live` (`:133-138`) đòi socket TechPlay mở. Profile gửi `configLobby` rỗng ⇒ sảnh dùng ô đóng gói (`T589/LobbyViewController.ts:328-331`).

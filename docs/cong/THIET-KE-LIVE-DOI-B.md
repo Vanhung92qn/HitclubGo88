@@ -302,6 +302,10 @@ Thứ tự gộp: L2d vào Sunwin TRƯỚC mọi thứ ghi ván 2305 / 2306 (§5
   - L4d — sảnh và REST: 10003 / 10004 trên socket mini, `lRs`; REST lịch sử `vgmn_110` / `vgmn_109`, XĐ ghi kết quả trong chữ `game_your_bet`
     (câu 7 đã đổi; luật tóm ở hợp đồng §5, Preview của làn Client đời B ĐẠT 14/12). Người theo
     sau thứ hai của 10001 ⇒ tổng quát hoá một lần thành danh sách (hợp đồng mục 0, dưới bảng).
+    **Xong 15/12** (nhánh `portal/live-genb`, commit `bb97dbc3`; lead cổng duyệt năm câu 15/12). 10001 / 10002 của sảnh đời B đi qua danh sách
+    `ILobbyFollower` (TX thường, TX Live, XĐ Live; TX MD5 không theo); icon Live là watch trạng thái của người kể, báo ở cuối lượt nhìn bàn.
+    `lRs` dời sang L5 (lead cổng câu 3): sảnh không có dòng 10000 nào của 10110 / 10109. REST đọc bằng `LivePlayerRoundReader` (tách khỏi
+    `LiveBetStore`, SQL giữ nguyên); chữ TX cùng hình XĐ. Đột biến và số: `docs/NHAT-KY.md` mục L4d.
   - L4e — vá client ẩn TV (bảo mật, đi trước; bắt buộc trước khi mở công tắc: hợp đồng mục 6), ghi CHỜ GÓI ở `VA-CLIENT.md` của cả hai
     cổng. Làn Client đời B đã làm (Go88 `638326123`, Hitclub `5e696be41`, Preview ĐẠT 14/12); vá ô lịch sử XĐ (L2) BỎ (câu 7 đã đổi).
   - Sau L4 — tip ảo người chia (15017 / 14017, `tDC`; AK 74 / RK 33): bước riêng, sau L5 cũng được (câu 4).

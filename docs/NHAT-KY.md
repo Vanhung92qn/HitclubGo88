@@ -3,6 +3,58 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Live đời B L4d: icon sảnh của hai game Live (10003 / 10004) và REST lịch sử `vgmn_110` / `vgmn_109`
+
+- **Việc:** bước L4d của `docs/cong/THIET-KE-LIVE-DOI-B.md` §4, theo `docs/cong/go88/HOP-DONG-LIVE.md` §4 / §5; lead cổng duyệt năm câu 15/12
+  (câu 2 chọn A). Mã: commit `bb97dbc3`.
+  - Lệnh sảnh 10001 / 10002 của socket mini đời B nay phục vụ một DANH SÁCH người theo sau (`ILobbyFollower`, `Realtime/LobbyFollowers.cs`):
+    Tài Xỉu thường (C8, nay `TaiXiuLobbyFollower`), Tài Xỉu Live, Xóc Đĩa Live — mỗi người kể Live đời B là một người theo sau. `ZoneCommands.ForGenerationB`
+    bọc 10001 của hũ (vẫn trả lời và giữ ngân sách của hũ) và khai 10002 một lần (bỏ khỏi `TaiXiuClassicCommands.DeclaredForGenerationB`),
+    kiểm lúc dựng: 10001 bọc đúng một lần, 10002 khai đúng một lần. TX MD5 không theo (lead cổng câu 1).
+  - Icon Live = watch trạng thái `LiveGenerationBLobbyWatch` (khoá `<plugin>@lobby` trên zone mini): đánh dấu "đổi" rồi xếp lượt; lượt của zone
+    đọc khung TẠI LÚC GỬI (`LiveGenerationBNarrator.LobbyFrame` ⇒ `LiveGenerationBNarration.LobbyOf` ⇒ `ILiveGenerationBWire.Lobby`), bỏ nếu
+    trùng từng byte với khung vừa gửi. 10001 ⇒ khung mới ngay (kể cả trùng). Người kể báo icon khi: công tắc đổi, bàn kể lần đầu / Dealer
+    round đầu tiên, ván của ta mở (Start), kết quả đã kể — báo ở CUỐI lượt nhìn bàn (`NarrateAsync` ⇒ `LookAsync` rồi mới báo).
+  - REST: `vgmn_110` ⇒ 2305, `vgmn_109` ⇒ 2306 (`SimmsJsonRest.History`), đọc bằng `LivePlayerRoundReader` (Infrastructure, tách khỏi
+    `LiveBetStore.PlayerRounds`; SQL so bằng kịch bản: giống từng byte; `LiveBetStore.ReadPlayerRoundsAsync` nay gọi nó). Chữ TX Live
+    `TaiXiuLiveYourBet` cùng hàm chung `LiveYourBet` với XĐ.
+- **Nghiệp vụ:** sảnh đời B thấy icon TX Live đếm ngược / hiện Tài-Xỉu / bảo trì, icon XĐ Live bảo trì hay không, mà không mở game; ô lịch sử
+  cược của hai game có dữ liệu. Không đụng tiền: không lệnh nào mới ghi DB; bộ đọc chỉ SELECT.
+  - 10003 `{gid 10110, rmT?, r?, errC}`: `rmT` ms tới lúc nhà cái đóng, chỉ khi > 0 và ván đang nhận; `r` khi kết quả đã kể; đóng ⇒ chỉ
+    `errC 10005`. 10004 `{gid 10109, errC}`. Không `bs` (profile mặc định tắt). `lRs` dời L5 (câu 3): sảnh không có dòng 10000 nào của hai
+    gid ⇒ đường cầu Live của Hitclub trống tới L5.
+  - REST: các ván của chính người giữ phiên, mới trước, cả ván đang chơi (`Running`, "Chờ kết quả"); huỷ-hoàn ⇒ net 0 `Draw`; TX có
+    `result` khi đã quyết toán, chữ một dòng; XĐ không bao giờ `result`, kết quả trong chữ.
+- **🔴 Cạm bẫy đã gặp (đua):** bản đầu báo icon NGAY tại chỗ đổi (trước `PublishIfNew`): lượt của zone có thể đọc bàn "đã kể" CŨ ⇒ lúc ván mở,
+  khung đọc ra vẫn là xúc xắc ván trước, trùng byte với khung trước nên bị bỏ, và icon không bao giờ nhận `rmT` (không còn lần báo nào sau
+  `PublishIfNew`). Sửa: `TellLobby()` chỉ đặt cờ, `NarrateAsync` báo sau khi cả lượt nhìn bàn xong (lượt lỗi ⇒ cờ còn, lượt sau báo).
+- **Bài cũ đổi:** 5 bài sảnh đời B có 10001 (`GenerationBTaiXiuLobby.cs` ba bài, `GenerationBLobby.cs` hai bài) nay nhận thêm hai khung bảo trì
+  10003 / 10004 sau khung của TX thường (hai công tắc Live đóng trong DB test) ⇒ thêm `LiveIconsUnderMaintenanceAsync` sau mỗi 10001. Khác
+  điều em báo lead lúc trình thiết kế ("bài hiện có xanh nguyên") — đã nêu trong gói.
+- **Kiểm:** build `Platform.slnx` 0 cảnh báo / 0 lỗi; sau đột biến GameHost.Tests và Identity.Tests build `--no-incremental`. Bài mới:
+  - `SocketGatewayTests.GenerationBLiveLobby.cs` (PG thật, JSON, đồng hồ thật): Trên Dưới mở ⇒ 10000 có dòng 206, không dòng 10110 / 10109;
+    10003 `r` 6-6-6 (kết quả đã kể) và 10004 `errC` 10005 tới hai zone; Dealer mở ván ⇒ 10003 đúng khoá `cmd, gid, rmT, errC`, `rmT` 1..60 000;
+    mở công tắc 2306 ⇒ 10004 `errC` 0 tới cả hai; zone kia 10002 ⇒ `LobbyIcons` 2 → 1 ở cả hai người kể; Dealer 4-5-6 ⇒ zone còn theo nhận
+    10003 `r` 4-5-6, zone đã thôi không nhận 10003 / 10004 nào trước câu trả lời của mốc 1007; socket còn lại đóng ⇒ `LobbyIcons` 0;
+  - `LiveGenerationBLobbyFrameTests` (thuần, 2): `rmT` null / 0 / −1 ⇒ không có khoá; đóng ⇒ chỉ `errC 10005` dù có giờ và xúc xắc;
+  - `GenBBetHistoryTests.Live.cs` (API thật của cổng hitclub, ván qua `LiveBetStore` thật với luật thật của 2305 / 2306): TX ba ván (đang mở,
+    huỷ-hoàn, thắng 4-5-6 +9 700), phân trang `from` 1 `size` 1, người kia chỉ thấy ván của mình (−20 000 `Lose`), `vgmn_109` trống; XĐ thắng
+    Lẻ +9 800 (phế 2% phần thắng) với chữ kết quả, hai cửa đang chờ;
+  - `TaiXiuLiveYourBetTests` 3/3; `XocDiaLiveYourBetTests` 4/4 sau khi tách hàm chung.
+  Bộ GameHost `*generation_b*` + `*gen_B*` + `*sunwin_host*` + `*declares_its_stake*` + `*declares_its_chat_gate*` + hai bài khung: 68/68
+  (5 phút 13 s; tải lúc chạy CPU 40%, trống 5,1 GB, 3 tiến trình dotnet). Identity (lịch sử đời B + hai lớp chữ) 14/14. Ledger
+  `LivePlayerReadsTests` 3/3 (đường đọc của bàn Live, nay qua bộ đọc tách ra). Architecture 96/96. Hai bài lead dặn
+  (`*A_sunwin_host_s_10001_makes_no_lobby_icon_follow_tai_xiu*`, `*A_sunwin_host_routes_no_cmd_written_as_a_string*`) nằm trong bộ trên, xanh.
+- **Đột biến (mỗi cái một lần, commit `bb97dbc3`, khôi phục bằng `git checkout --`, build `--no-incremental`):**
+  - M1 `LobbyFrame` coi công tắc luôn mở ⇒ 2/3 đỏ: bài icon Live ở `GenerationBLiveLobby.cs:55` (10004 `errC` 0 thay 10005), bài sảnh TX cũ ở
+    `LiveIconsUnderMaintenanceAsync` (`GenerationBTaiXiuLobby.cs:211`); bài khung thuần xanh (nó gọi thẳng wire — đúng);
+  - M2 10002 chỉ thả Tài Xỉu thường (`new LobbyUnsubscribeCommand([followers[0]])`) ⇒ đỏ ở `GenerationBLiveLobby.cs:76` (hai icon Live không
+    về 1 trong 30 s);
+  - M3 bộ đọc bỏ lọc người chơi (`WHERE $1::bigint IS NOT NULL AND r.game_id = $2`) ⇒ REST TX Live đỏ ở `GenBBetHistoryTests.Live.cs:47`
+    (tổng 4 thay 3); bài XĐ một người chơi xanh (đúng: không có ván người khác để lộ).
+  Sau khôi phục: bài đích 4/4 (GameHost) + 14/14 (Identity) xanh. Chỗ đua ở trên không có đột biến: nó không tất định — bài e2e đòi khung
+  `rmT` sau khi Dealer mở ván nên lần nào đua trúng thì đỏ, nhưng không chứng minh được mỗi lần. Đây là chữ hiển thị, không phải đường tiền.
+
 ## 2026-12-14 — Tài Xỉu MD5 bước M3d, commit 3: dòng lỗi của lượt chuyển quỹ được gộp (nit soát của lead) (nhánh `portal/tx-md5`)
 
 - **Vì sao:** lead cổng soát gói M3b–M3d (job chuyển quỹ ĐẠT) kèm một nit. Một dòng hỏng kéo dài làm mỗi lượt dừng ⇒ một dòng `Error` mỗi
