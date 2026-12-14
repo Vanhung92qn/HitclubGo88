@@ -83,9 +83,12 @@ Khuôn chép: Baccarat Live 324 (`THIET-KE-BACCARAT-LIVE.md`).
    Cửa thuộc 9 tên; không mục trùng.
 5. **Tập (cửa, loại) == tập dựng từ lá** (§3.3), và **mục đầu là bên thắng** (`player` / `banker` / `tie`, loại rỗng) — client lấy bên thắng từ
    mục đầu (`HOP-DONG` §9), mục khác đứng đầu thì cầu vẽ sai ⇒ không nhận.
-6. Loại cho phép: rỗng (Con, Cái, Hoà, Con Đôi, Cái Đôi, Đôi Bất Kỳ); `1_pair` (Đôi Hoàn Hảo một bên); `natural_win`, `dragon_4` … `dragon_9` (Long
+6. Loại cho phép: rỗng (Con, Cái, Hoà, Con Đôi, Cái Đôi, Đôi Bất Kỳ); `1_pair` (Đôi Hoàn Hảo một bên); `2_pairs` (Đôi Hoàn Hảo hai bên, số
+   trả 200); `natural_win`, `dragon_4` … `dragon_9` (Long
    Bảo); `natural_tie` (Hoà tự nhiên: **cả hai** Long Bảo, `tie::9-player_dragon:natural_tie:1-banker_dragon:natural_tie:1` — bản bắt 2026-11-18,
-   6/6 ván). **Chưa nhận** (chưa thấy dạng, `HOP-DONG` §12): Đôi Hoàn Hảo hai bên ⇒ `null` (ván hoàn) — thêm khi có mẫu thật (Q3).
+   6/6 ván). Đôi Hoàn Hảo hai bên: mẫu thật 2026-12-14 (phiên 276920, lead chung đọc chỉ-đọc trên prod), nhận từ đó; trước đó hoàn theo Q3
+   (12 ván từ 19/11, đều đã hoàn đúng, không sửa tiền): `s3v13-s3v13-s1v4|s3v8-s3v8|banker::1.95-banker_pair::12-either_pair::6-player_pair::12-perfect_pair:2_pairs:200`. Thứ tự mục của upstream ở ván này
+   (`banker_pair`, `either_pair`, `player_pair`) khác thứ tự ta viết — bộ đọc so TẬP, không so thứ tự.
 
 ### 3.3 Kết cục từ lá (định nghĩa, đã khớp 57/57 ván thật)
 
@@ -122,7 +125,7 @@ lưu, hôm nay hay một năm sau đều ra cùng câu. `Returns` = null ⇔ `Di
 | `impossible_deal` | Bài không thể chia | lá thứ 3 có/không trái luật rút — Dealer chia sai hoặc upstream ghi sai lá | "Con 5 điểm phải rút lá thứ 3" |
 | `winner_disagrees` | Bên thắng sai | upstream nói một bên thắng, lá nói bên khác | "lá: Cái 7–5; upstream: player" |
 | `entries_disagree` | Cửa phụ sai | tập mục lệch lá (thiếu / thừa đôi, Long Bảo, đôi hoàn hảo) | "thiếu `banker_dragon:dragon_6`; thừa `either_pair`" |
-| `unknown_form` | Dạng chưa biết | tên cửa / loại upstream mới dùng mà luật chưa có (vd Đôi Hoàn Hảo hai bên trước khi có mẫu) — ván không lỗi, cần thêm dạng vào luật | "loại lạ `perfect_pair:2_pair`" |
+| `unknown_form` | Dạng chưa biết | tên cửa / loại upstream mới dùng mà luật chưa có (vd Đôi Hoàn Hảo hai bên trước mẫu 2026-12-14) — ván không lỗi, cần thêm dạng vào luật | "loại lạ `perfect_pair:2_pair`" |
 | `main_not_first` | Thứ tự lạ | mục bên thắng không đứng đầu (client sẽ vẽ cầu sai) | "mục đầu: `player_pair`" |
 
 - Các sự cố KHÔNG nằm trong chuỗi là của lõi và đã có mã: Dealer không ra kết quả trong 10 phút (`NoResultInTime`), kết quả ghi trước giờ khoá của ta
@@ -315,7 +318,7 @@ quản lý game Live cho xem lại "ván nào, game nào, lỗi kiểu gì" mà 
 |---|---|---|
 | Q1 | Bảng trả (gồm vốn) | **Như ảnh luật của bundle và như upstream trả: Con 2, Cái 1,95, Hoà 9 (Hoà ⇒ Con/Cái hoàn), Con/Cái Đôi 12, Đôi Bất Kỳ 6, Đôi Hoàn Hảo 25 / 200, Long Bảo tự nhiên 2, cách 4/5/6/7/8/9 ⇒ 2/3/5/7/11/31, Hoà tự nhiên hoàn** (mức cách 8 = chuẩn ngành; bản bắt 2026-11-18 thấy đúng `dragon_8:11`) |
 | Q2 | "Siêu thắng lớn" (lightning `multipliers`) | **Không trả, không hiện** (tiền lệ 322/323): 101 luôn `multipliers {}`; ảnh luật tĩnh vẫn còn đoạn "Siêu thắng lớn" — không sửa ảnh ở v1 |
-| Q3 | Kết quả upstream lệch lá / dạng chưa biết | **Không quyết toán: ván hoàn qua lõi + log**. Hoà tự nhiên (~1,8 % ván, ~25 ván/ngày) và Đôi Hoàn Hảo hai bên (~0,04 %) chưa có mẫu ⇒ **hoàn cho tới khi có bản bắt thật** (đã nhờ game-live), rồi thêm dạng đó. Hoà tự nhiên có mẫu 2026-11-18 ⇒ đã nhận; Đôi Hoàn Hảo hai bên vẫn hoàn |
+| Q3 | Kết quả upstream lệch lá / dạng chưa biết | **Không quyết toán: ván hoàn qua lõi + log**. Hoà tự nhiên (~1,8 % ván, ~25 ván/ngày) và Đôi Hoàn Hảo hai bên (~0,04 %) chưa có mẫu ⇒ **hoàn cho tới khi có bản bắt thật** (đã nhờ game-live), rồi thêm dạng đó. Hoà tự nhiên có mẫu 2026-11-18 ⇒ đã nhận; Đôi Hoàn Hảo hai bên có mẫu 2026-12-14 (`2_pairs:200`) ⇒ đã nhận |
 | Q4 | Giới hạn | **Tối thiểu 10K, bội 10K, tối đa 500M một cửa (client chặn), 4,5 tỷ một ván; được cược hai bên; phế 0** |
 | Q5 | Cầu lúc vào bàn | **50 ván gần nhất** (gương ván không biết shoe). Upstream gửi cầu của shoe đang chơi và xoá cầu khi đổi shoe (khung 111) — muốn y vậy thì lõi phải ghi tín hiệu 111 (§11) |
 | Q6 | Pha | **`betting` / `locked` / `result` như upstream 328**; không `waiting` (client vẽ như `locked`), không `changingDealer` / `tableClosed` / 111 |

@@ -119,9 +119,9 @@ public sealed record BaccaratLongBaoProblem(BaccaratLongBaoProblemKind Kind, str
 /// must be exactly the ones the cards give (§3.3 of the design; 57 of 57 captured rounds agreed, and the 335 of the capture of 2026-11-18).
 /// The pay numbers are read only to check their form: the upstream multiplies them by its lightning ("Siêu thắng lớn": <c>tie::20</c>,
 /// <c>either_pair::15</c> — the multiplied number in place of the rules' own, only when the gate wins), which is never paid (the owner's Q2)
-/// — the rules pay their own table. A string that is not a round of this game, or a form not seen yet (a perfect pair on both hands — the
-/// owner's Q3: refunded until the upstream's form is captured), is no result: its round is refunded, never paid on a guess, and
-/// <see cref="Diagnose"/> says why. Pure.
+/// — the rules pay their own table. A string that is not a round of this game, or a form not seen yet (the owner's Q3: refunded until the
+/// upstream's form is captured — as a perfect pair on both hands was, <see cref="TwoPerfectPairsKind"/>), is no result: its round is
+/// refunded, never paid on a guess, and <see cref="Diagnose"/> says why. Pure.
 /// </para>
 /// </summary>
 public sealed record BaccaratLongBaoResult
@@ -135,8 +135,15 @@ public sealed record BaccaratLongBaoResult
     /// </summary>
     public const string NaturalTieKind = "natural_tie";
 
-    /// <summary>The perfect pair's kind on one hand (the only one the upstream has been seen to write).</summary>
+    /// <summary>The perfect pair's kind on one hand.</summary>
     public const string OnePerfectPairKind = "1_pair";
+
+    /// <summary>
+    /// The perfect pair's kind on both hands, at 200 (the rules image's "25 / 200"): first seen in the upstream's results in Live 328's
+    /// session 276920 — <c>s3v13-s3v13-s1v4|s3v8-s3v8|banker::1.95-banker_pair::12-either_pair::6-player_pair::12-perfect_pair:2_pairs:200</c>,
+    /// twelve such rounds since 2026-11-19, each refunded until this form was known (the owner's Q3).
+    /// </summary>
+    public const string TwoPerfectPairsKind = "2_pairs";
 
     /// <summary>The least margin a Dragon Bonus pays on, without a natural.</summary>
     public const int LeastDragonMargin = 4;
@@ -190,17 +197,13 @@ public sealed record BaccaratLongBaoResult
 
     /// <summary>
     /// The entries <paramref name="coup"/>'s cards give, in the upstream's order (the live capture of table 77779: the winner, its Dragon
-    /// Bonus — both sides' on a natural tie, the Player's first —, the Player's pair, the Banker's pair, either pair, the perfect pair). Null
-    /// when the cards give a form the upstream has not been seen to write — a perfect pair on both hands (the owner's Q3).
+    /// Bonus — both sides' on a natural tie, the Player's first —, the Player's pair, the Banker's pair, either pair, the perfect pair). The
+    /// upstream's own order is not held to (a round with two perfect pairs wrote the Banker's pair, either pair, then the Player's pair):
+    /// what is read is the set.
     /// </summary>
-    public static IReadOnlyList<BaccaratLongBaoEntry>? EntriesOf(BaccaratLongBaoOutcome outcome)
+    public static IReadOnlyList<BaccaratLongBaoEntry> EntriesOf(BaccaratLongBaoOutcome outcome)
     {
         ArgumentNullException.ThrowIfNull(outcome);
-        if (outcome.PerfectPairs > 1)
-        {
-            return null;
-        }
-
         var entries = new List<BaccaratLongBaoEntry>(6)
         {
             new(outcome.Winner switch
@@ -235,9 +238,9 @@ public sealed record BaccaratLongBaoResult
             entries.Add(new(BaccaratLongBaoGate.EitherPair, ""));
         }
 
-        if (outcome.PerfectPairs == 1)
+        if (outcome.PerfectPairs > 0)
         {
-            entries.Add(new(BaccaratLongBaoGate.PerfectPair, OnePerfectPairKind));
+            entries.Add(new(BaccaratLongBaoGate.PerfectPair, outcome.PerfectPairs == 1 ? OnePerfectPairKind : TwoPerfectPairsKind));
         }
 
         return entries;
@@ -245,13 +248,12 @@ public sealed record BaccaratLongBaoResult
 
     /// <summary>
     /// <paramref name="coup"/> written as the upstream writes it, with the rules' own pays (no lightning) — for tests and the fake Dealer: what
-    /// <see cref="TryRead"/> reads back to the same round. Throws for a coup whose form is not known (<see cref="EntriesOf"/> null).
+    /// <see cref="TryRead"/> reads back to the same round.
     /// </summary>
     public static string Write(Coup coup)
     {
         ArgumentNullException.ThrowIfNull(coup);
-        var entries = EntriesOf(BaccaratLongBaoOutcome.Of(coup))
-            ?? throw new ArgumentException("The upstream's form of this coup (two perfect pairs) is not known.", nameof(coup));
+        var entries = EntriesOf(BaccaratLongBaoOutcome.Of(coup));
         var text = new StringBuilder(80);
         text.Append(HandText(coup.Player)).Append('|').Append(HandText(coup.Banker)).Append('|');
         for (var i = 0; i < entries.Count; i++)
@@ -276,6 +278,7 @@ public sealed record BaccaratLongBaoResult
         (BaccaratLongBaoGate.Tie, _) => "9",
         (BaccaratLongBaoGate.PlayerPair or BaccaratLongBaoGate.BankerPair, _) => "12",
         (BaccaratLongBaoGate.EitherPair, _) => "6",
+        (BaccaratLongBaoGate.PerfectPair, TwoPerfectPairsKind) => "200",
         (BaccaratLongBaoGate.PerfectPair, _) => "25",
         (_, NaturalWinKind) => "2",
         (_, NaturalTieKind) => "1",
@@ -357,7 +360,7 @@ public sealed record BaccaratLongBaoResult
         var coup = new Coup(player, banker);
         var outcome = BaccaratLongBaoOutcome.Of(coup);
 
-        // 3. The forms the rules know: every gate and kind written, and a coup whose upstream form has been seen.
+        // 3. The forms the rules know: every gate and kind written.
         var upstream = new List<BaccaratLongBaoEntry>(written.Count);
         foreach (var (gateName, kind) in written)
         {
@@ -376,11 +379,7 @@ public sealed record BaccaratLongBaoResult
             upstream.Add(new(gate, kind));
         }
 
-        if (EntriesOf(outcome) is not { } expected)
-        {
-            problem = new(BaccaratLongBaoProblemKind.UnknownForm, "Đôi Hoàn Hảo cả hai bên: chưa có mẫu dạng upstream, ván được hoàn");
-            return null;
-        }
+        var expected = EntriesOf(outcome);
 
         // 4. The winner, then the side entries, must be the ones the cards give.
         var mains = upstream.Where(entry => IsMain(entry.Gate)).ToList();
@@ -424,10 +423,10 @@ public sealed record BaccaratLongBaoResult
     private static bool IsMain(BaccaratLongBaoGate gate) =>
         gate is BaccaratLongBaoGate.Player or BaccaratLongBaoGate.Banker or BaccaratLongBaoGate.Tie;
 
-    /// <summary>The kinds the upstream has been seen to write for each gate (the live captures of 2026-11-17 and 2026-11-18: each of them).</summary>
+    /// <summary>The kinds the upstream has been seen to write for each gate (the live captures of 2026-11-17 and 2026-11-18: each of them; two perfect pairs: <see cref="TwoPerfectPairsKind"/>).</summary>
     private static bool IsKnownKind(BaccaratLongBaoGate gate, string kind) => gate switch
     {
-        BaccaratLongBaoGate.PerfectPair => kind == OnePerfectPairKind,
+        BaccaratLongBaoGate.PerfectPair => kind is OnePerfectPairKind or TwoPerfectPairsKind,
         BaccaratLongBaoGate.PlayerDragon or BaccaratLongBaoGate.BankerDragon =>
             kind is NaturalWinKind or NaturalTieKind
             || (kind.Length == 8 && kind.StartsWith("dragon_", StringComparison.Ordinal) && kind[7] is >= '4' and <= '9'),

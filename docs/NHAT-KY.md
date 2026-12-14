@@ -4,6 +4,22 @@ Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ
 Mục mới nhất ở trên cùng.
 
 
+## 2026-12-14 — Live 328 (Baccarat Long Bảo): nhận Đôi Hoàn Hảo hai bên `perfect_pair:2_pairs:200` (làn Live đời B, đường Sunwin, commit riêng)
+
+- **Vì sao:** lead chung thấy ván cược 474883 bị huỷ để hoàn (`void_reason` 3, `unknown_form`): upstream ghi Đôi Hoàn Hảo hai bên. Đúng thiết kế:
+  chủ chốt Q3 (2026-11-18) "hoàn tới khi có mẫu thật, rồi thêm dạng đó". Nay có mẫu (phiên 276920, lead chung đọc chỉ-đọc trên prod):
+  `s3v13-s3v13-s1v4|s3v8-s3v8|banker::1.95-banker_pair::12-either_pair::6-player_pair::12-perfect_pair:2_pairs:200`. 12 ván dạng này từ 19/11,
+  đều đã hoàn đúng; không sửa tiền ván cũ. Lead chung duyệt vá, giao làn Live đời B, commit riêng để lead chung soát khi gộp.
+- **Việc** (`Games.Baccarat/LongBao/BaccaratLongBaoResult.cs`): hằng `TwoPerfectPairsKind = "2_pairs"`; `EntriesOf` cho mục (PerfectPair, `2_pairs`)
+  khi hai bên đều Đôi Hoàn Hảo (không còn trả null ⇒ kiểu không null); `PayText` = "200"; `IsKnownKind` nhận `2_pairs`; bỏ nhánh `unknown_form`
+  "cả hai bên". Luật trả có sẵn từ đầu: 2 000 000 phần vạn (1 ăn 200 gồm vốn, ảnh luật "25 / 200", `BaccaratLongBaoRules.cs:105-110`).
+- **Cạm bẫy:** thứ tự mục upstream ở ván này (`banker_pair`, `either_pair`, `player_pair`) khác thứ tự ta viết; bộ đọc vốn so TẬP nên đọc được, chỉ
+  mục bên thắng phải đứng đầu. Dạng đoán trước `2_pair` (số ít) vẫn là `unknown_form`.
+- **Kiểm** (`Games.Baccarat.Tests` 228/228): bài mới đọc NGUYÊN VĂN chuỗi trên ⇒ mục theo đúng thứ tự upstream, trả [0, 19 500, 0, 120 000, 120 000,
+  60 000, 2 000 000, 0, 0]; oracle 100 000 ván viết `2_pairs:200` ⇒ mọi ván đọc được và trả như oracle (10–60 ván hai Đôi Hoàn Hảo); thiếu mục
+  Đôi Hoàn Hảo hoặc ghi `1_pair` ⇒ `entries_disagree`.
+- **Đột biến:** `IsKnownKind` bỏ `2_pairs` ⇒ 3 bài đỏ (ván lại hoàn: `loại lạ 'perfect_pair:2_pairs'`); `EntriesOf` ghi `1_pair` cho hai bên ⇒ 4 bài đỏ.
+  Khôi phục bằng `git checkout --`, build lại `--no-incremental`, xanh.
 
 ## 2026-12-14 — Thần Tài 2204: trọng số phương án B; Phỏm bản mới: vòng cuối, Ù gửi, mức giữ (nhánh `portal/rules-a-2`)
 

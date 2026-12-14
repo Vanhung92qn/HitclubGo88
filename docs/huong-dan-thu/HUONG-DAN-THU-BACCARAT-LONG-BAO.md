@@ -69,8 +69,8 @@ Thấy sai ở bước nào: gửi **số phiên** (`#…`) và ảnh màn hình
 
 - Dealer không ra kết quả kịp, ra kết quả trước giờ khoá của ta, hoặc kết quả **sai** (lá trái luật rút, bên thắng hay cửa phụ không khớp lá, dạng lạ)
   ⇒ lõi huỷ và hoàn **100 %** cả ván. Trên trang: không có "+tiền", số dư về đúng như trước khi cược, ván kế mở trên bàn sạch.
-- **Đôi Hoàn Hảo cả hai bên** (~0,03 % số ván) hiện được **hoàn cả ván** tới khi có mẫu chuỗi kết quả thật của upstream (chủ duyệt Q3; phiên
-  game-live đang bắt). Hoà tự nhiên đã có mẫu (2026-11-18) và được trả đúng luật (bước 7).
+- **Đôi Hoàn Hảo cả hai bên** (~0,03 % số ván): có mẫu chuỗi thật từ 2026-12-14 (`perfect_pair:2_pairs:200`) ⇒ trả đúng luật, Đôi Hoàn Hảo
+  ×200 (gồm vốn); trước đó hoàn cả ván (chủ duyệt Q3). Hoà tự nhiên đã có mẫu (2026-11-18) và được trả đúng luật (bước 7).
 - **Loại sự cố được ghi rõ** (chủ dự án Q3): mỗi ván hoàn vì kết quả không đọc được có `void_reason = 3` và chuỗi kết quả giữ mãi; hàm
   `BaccaratLongBaoRules.Diagnose` cho biết loại — Dạng hỏng · Bài không thể chia · Dạng chưa biết · Bên thắng sai · Cửa phụ sai · Thứ tự lạ — kèm chi
   tiết; log gamehost (host lái ván) có một dòng cảnh báo của lõi "Live game 328: round <id ván ta>'s result does not read: <mã> (<chi tiết>)" sau khi

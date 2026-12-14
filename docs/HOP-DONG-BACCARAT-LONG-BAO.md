@@ -269,7 +269,7 @@ Client **không đọc số trả** (bội số lịch sử do server gửi, BHD
   - `player_dragon:dragon_8:11` (1 ván: `s3v9-s4v6-s3v4|s3v1-s2v10-s4v13|player::2-player_dragon:dragon_8:11`).
   - Lightning THAY số trả trong chuỗi, chỉ khi cửa được nhân cũng thắng (`tie::20`, `banker_pair::20`, `player_pair::50`); không ghi kèm số gốc.
   - Hai lá đầu trùng hẳn nhau có thật (shoe 8 bộ: `s4v2-s4v2-…`, Đôi Hoàn Hảo `1_pair`).
-- **Chưa thấy** (§12): Đôi hoàn hảo hai bên (`2_pair`?).
+- Đôi hoàn hảo hai bên: `perfect_pair:2_pairs:200` (Live 328, phiên 276920, lead chung đọc trên prod 2026-12-14): `s3v13-s3v13-s1v4|s3v8-s3v8|banker::1.95-banker_pair::12-either_pair::6-player_pair::12-perfect_pair:2_pairs:200`.
 
 ## 10. Hũ
 
@@ -296,7 +296,7 @@ không có `Jackpot`.
 ## 12. Chưa xác minh (đã nhờ phiên "game-live" bắt dài hơn bàn 77779, 2026-11-18)
 
 - ~~Chuỗi của **Hoà tự nhiên**~~ — có mẫu 2026-11-18 (§9). ~~`dragon_8:<số>`~~ — `dragon_8:11` (§9).
-- **Đôi hoàn hảo hai bên** (~0,03 %): chưa gặp trong 335 ván.
+- ~~**Đôi hoàn hảo hai bên** (~0,03 %)~~ — `perfect_pair:2_pairs:200`, mẫu prod 2026-12-14 (§9).
 - ~~Chuỗi của 104 và của lịch sử 100 có trùng từng ký tự không~~ — trùng 251/251 ván (109 có lightning), bản bắt 2026-11-18.
 - 101 `changingDealer` / `tableClosed` (chưa gặp). Lịch sử 100 luôn = các ván của shoe đang chơi (một lần đổi shoe mới thấy; bản bắt dài hơn xác nhận).
 - Video thật trên tên miền ta (chỉ được trên prod sau khi lead mở công tắc, V-B).

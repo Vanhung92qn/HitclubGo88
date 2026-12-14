@@ -82,9 +82,6 @@ public sealed class BaccaratLongBaoRulesTests
 
         public int Perfect => (PlayerPairs && PlayerSuits[0] == PlayerSuits[1] ? 1 : 0) + (BankerPairs && BankerSuits[0] == BankerSuits[1] ? 1 : 0);
 
-        /// <summary>A form the upstream has been seen to write (two perfect pairs have not).</summary>
-        public bool Known => Perfect < 2;
-
         public string? Dragon => Winner == Tie ? null
             : Natural ? "natural_win"
             : Margin >= 4 ? string.Create(CultureInfo.InvariantCulture, $"dragon_{Margin}")
@@ -135,6 +132,11 @@ public sealed class BaccaratLongBaoRulesTests
             if (Perfect == 1)
             {
                 entries.Add(("perfect_pair", "1_pair", "25"));
+            }
+            else if (Perfect == 2)
+            {
+                // Live 328's session 276920 (2026-12-14): "perfect_pair:2_pairs:200".
+                entries.Add(("perfect_pair", "2_pairs", "200"));
             }
 
             return entries;
@@ -381,22 +383,25 @@ public sealed class BaccaratLongBaoRulesTests
         Assert.Equal(0, _rules.Returns(tenKing.Raw())![(short)PlayerPair]);
         Assert.Equal(0, _rules.Returns(tenKing.Raw())![(short)EitherPair]);
 
-        // Two perfect pairs: not a form seen yet — refunded (Q3), said as an unknown form.
+        // Two perfect pairs: read in the upstream's form ("2_pairs", seen 2026-12-14) and paid 200; a kind it has not written is still unknown,
+        // and the round without its perfect-pair entry is one the cards do not agree with.
         var twoPerfect = new OracleRound([4, 4], [1, 1], [2, 2], [3, 3]);
         Assert.Equal(2, twoPerfect.Perfect);
-        AssertProblem(twoPerfect.Raw([.. twoPerfect.Entries(), ("perfect_pair", "2_pair", "200")]), BaccaratLongBaoProblemKind.UnknownForm);
-        AssertProblem(twoPerfect.Raw(), BaccaratLongBaoProblemKind.UnknownForm);
+        Assert.Equal(2_000_000, _rules.Returns(twoPerfect.Raw())![(short)PerfectPair]);
+        AssertProblem(twoPerfect.Raw([.. twoPerfect.Entries().Where(entry => entry.Gate != "perfect_pair"), ("perfect_pair", "2_pair", "200")]), BaccaratLongBaoProblemKind.UnknownForm);
+        AssertProblem(twoPerfect.Raw([.. twoPerfect.Entries().Where(entry => entry.Gate != "perfect_pair")]), BaccaratLongBaoProblemKind.EntriesDisagree);
+        AssertProblem(twoPerfect.Raw([.. twoPerfect.Entries().Where(entry => entry.Gate != "perfect_pair"), ("perfect_pair", "1_pair", "25")]), BaccaratLongBaoProblemKind.EntriesDisagree);
         Assert.Equal(2_000_000, BaccaratLongBaoRules.ReturnOf(BaccaratLongBaoGate.PerfectPair, new BaccaratLongBaoOutcome(Winner.Player, 4, true, true, true, 2)));
     }
 
     [Fact]
-    public void Over_100000_rounds_from_an_eight_deck_shoe_every_known_round_reads_back_pays_the_oracle_and_every_gate_keeps_a_house_edge()
+    public void Over_100000_rounds_from_an_eight_deck_shoe_every_round_reads_back_pays_the_oracle_and_every_gate_keeps_a_house_edge()
     {
         const int rounds = 100_000;
         var random = new Random(328_2026); // a test's deterministic source; the rules have no randomness of their own.
         var staked = 0L;
         var returned = new long[10];
-        var unknown = 0;
+        var twoPerfect = 0;
         var naturalTies = 0;
         for (var n = 0; n < rounds; n++)
         {
@@ -438,13 +443,7 @@ public sealed class BaccaratLongBaoRulesTests
                 returned[gate] += OracleReturn(gate, round);
             }
 
-            if (!round.Known)
-            {
-                AssertProblem(round.Raw(), BaccaratLongBaoProblemKind.UnknownForm);
-                unknown++;
-                continue;
-            }
-
+            twoPerfect += round.Perfect == 2 ? 1 : 0;
             naturalTies += round.NaturalTie ? 1 : 0;
             var returns = _rules.Returns(round.Raw());
             Assert.NotNull(returns);
@@ -461,10 +460,10 @@ public sealed class BaccaratLongBaoRulesTests
             }
         }
 
-        // Natural ties come about 1.8 % of rounds (two 8s or two 9s on two cards) and are read; two perfect pairs, about 0.03 %
-        // (7/415 × 7/413), are the one form not seen yet.
+        // Natural ties come about 1.8 % of rounds (two 8s or two 9s on two cards) and two perfect pairs about 0.03 % (7/415 × 7/413):
+        // each read, each paid as the oracle pays it.
         Assert.InRange(naturalTies, 1_200, 2_400);
-        Assert.InRange(unknown, 10, 60);
+        Assert.InRange(twoPerfect, 10, 60);
 
         // The paytable keeps an edge on every gate (each return to the player below 1, by the oracle over all rounds), and the well-known
         // ones land where eight decks put them: Player 0.9876, Banker 0.9894, Tie 0.8564, a hand's pair 12 × 31/415 = 0.8964.
@@ -577,6 +576,30 @@ public sealed class BaccaratLongBaoRulesTests
         }
     }
 
+    /// <summary>
+    /// The upstream's round of two perfect pairs, verbatim (Live 328, session 276920; read on prod 2026-12-14 by the lead, read-only):
+    /// refunded as an unknown form until then (Q3), now read — in the upstream's own order of entries, which is not the one the cards are
+    /// written in here — and paid 200 on the perfect pair, the rules image's "25 / 200".
+    /// </summary>
+    [Fact]
+    public void The_upstreams_round_of_two_perfect_pairs_reads_in_its_own_order_and_pays_the_perfect_pair_200()
+    {
+        const string raw = "s3v13-s3v13-s1v4|s3v8-s3v8|banker::1.95-banker_pair::12-either_pair::6-player_pair::12-perfect_pair:2_pairs:200";
+
+        var result = BaccaratLongBaoResult.TryRead(raw);
+        if (result is null)
+        {
+            Assert.Fail(raw + " ⇒ " + BaccaratLongBaoRules.Diagnose(raw));
+        }
+
+        Assert.Null(((ILiveResultDiagnosis)_rules).Diagnose(raw));
+        Assert.Equal(2, result.Outcome.PerfectPairs);
+        Assert.Equal(["banker", "banker_pair", "either_pair", "player_pair", "perfect_pair:2_pairs"], result.Entries.Select(entry => entry.Option));
+        // Con K-K-4 (4), Cái 8-8 (6): the Banker by 2, no Long Bảo; both pairs, either pair, two perfect pairs.
+        Assert.Equal([0, 19_500, 0, 120_000, 120_000, 60_000, 2_000_000, 0, 0], Enumerable.Range(1, 9).Select(gate => _rules.Returns(raw)![(short)gate]));
+        Assert.Equal("Cái, Cái Đôi, Đôi Bất Kỳ, Con Đôi, Đôi Hoàn Hảo", _rules.ResultWords(raw));
+    }
+
     [Fact]
     public void The_pays_the_upstream_writes_lightning_or_not_never_change_what_a_round_pays()
     {
@@ -655,7 +678,7 @@ public sealed class BaccaratLongBaoRulesTests
         // Forms not known yet.
         { "s4v12-s3v5-s1v12|s4v8-s2v8|banker::1.95-banker_pair::12-either_pair::6-lucky_six::12", BaccaratLongBaoProblemKind.UnknownForm, "cửa lạ 'lucky_six'" },
         { "s1v4-s1v4|s2v2-s2v2|player::2-player_dragon:natural_win:2-player_pair::12-banker_pair::12-either_pair::6-perfect_pair:2_pair:200", BaccaratLongBaoProblemKind.UnknownForm, "loại lạ 'perfect_pair:2_pair'" },
-        { "s1v4-s1v4|s2v2-s2v2|player::2-player_dragon:natural_win:2-player_pair::12-banker_pair::12-either_pair::6", BaccaratLongBaoProblemKind.UnknownForm, "Đôi Hoàn Hảo cả hai bên" },
+        { "s1v4-s1v4|s2v2-s2v2|player::2-player_dragon:natural_win:2-player_pair::12-banker_pair::12-either_pair::6", BaccaratLongBaoProblemKind.EntriesDisagree, "thiếu perfect_pair:2_pairs" },
         { "s1v7-s1v10|s1v13-s1v10-s1v10|player::2-player_dragon:dragon_3:1", BaccaratLongBaoProblemKind.UnknownForm, "loại lạ 'player_dragon:dragon_3'" },
         { "s1v7-s1v10|s1v13-s1v10-s1v10|player::2-player_dragon:dragon_10:1", BaccaratLongBaoProblemKind.UnknownForm, "loại lạ 'player_dragon:dragon_10'" },
         { "s4v12-s3v5-s1v12|s4v8-s2v8|banker:x:1.95-banker_pair::12-either_pair::6", BaccaratLongBaoProblemKind.UnknownForm, "loại lạ 'banker:x'" },
