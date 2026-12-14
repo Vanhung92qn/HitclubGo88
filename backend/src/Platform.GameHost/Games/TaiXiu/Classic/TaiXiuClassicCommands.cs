@@ -2,7 +2,6 @@ using System.Text.Json.Nodes;
 using Games.TaiXiu;
 using Platform.Core.Ledger;
 using Platform.GameHost.Realtime;
-using Platform.Protocol.Slots;
 using Platform.Protocol.TaiXiu;
 using static Platform.GameHost.Realtime.SocketConnection;
 using Platform.Protocol.TaiXiu.Classic;
@@ -73,9 +72,9 @@ internal sealed class TaiXiuClassicCommands(
 
     /// <summary>
     /// The generation-B clients' requests (docs/cong/go88/HOP-DONG-TAI-XIU.md §2): Sunwin's but the bet history — they read it over
-    /// REST, and never send 1009 (TRH:19-21) — with "stop watching" (1006) when the window closes, the jackpot's history (1013) on the
-    /// queries' budget, and the lobby's 10002, which stops the lobby icon (§3.9; the 10001 that starts it is
-    /// <see cref="FollowedFromLobby"/>).
+    /// REST, and never send 1009 (TRH:19-21) — with "stop watching" (1006) when the window closes and the jackpot's history (1013) on the
+    /// queries' budget. The lobby's 10001 and 10002, which start and stop the lobby icon (§3.9), are the host's, for every icon of its
+    /// lobby (<see cref="ZoneCommands.ForGenerationB"/>): Tài Xỉu's is <see cref="LobbyFollower"/>.
     /// </summary>
     public IReadOnlyList<ZoneCommand> DeclaredForGenerationB =>
     [
@@ -85,25 +84,20 @@ internal sealed class TaiXiuClassicCommands(
         SessionDetailDeclared(),
         ChatDeclared(),
         new ZoneCommand(TaiXiuClassicWire.Zone, TaiXiuClassicWire.Plugin, TaiXiuClassicWire.JackpotHistory, QueueClass.Ordered, Queries, RequiresLogin: true, jackpotHistory),
-        new ZoneCommand(
-            TaiXiuClassicWire.Zone, SlotWire.LobbyPlugin, SlotWire.LobbyUnsubscribe, QueueClass.Ordered, Unsubscriptions, RequiresLogin: true,
-            TaiXiuLobbyUnsubscribeCommand.Instance),
     ];
 
     /// <summary>
-    /// The lobby's 10001 of the generation-B clients (<paramref name="lobby"/>, the jackpots' — <see cref="Slots.SlotLobbySubscribeCommand"/>) as
-    /// it is served on their host: its zone's lobby icon follows Tài Xỉu as well (<see cref="TaiXiuLobbySubscribeCommand"/>; 1015 and 1016,
-    /// docs/cong/go88/HOP-DONG-TAI-XIU.md §3.9). Its budget, queue and answer stay the jackpots'.
+    /// Tài Xỉu's icon in the generation-B lobby, one of the followers of the lobby's 10001 and 10002 (<see cref="TaiXiuLobbyFollower"/>; 1015
+    /// and 1016, docs/cong/go88/HOP-DONG-TAI-XIU.md §3.9).
     /// </summary>
-    public ZoneCommand FollowedFromLobby(ZoneCommand lobby)
+    public ILobbyFollower LobbyFollower()
     {
-        ArgumentNullException.ThrowIfNull(lobby);
         if (!wire.ShowsLobby)
         {
             throw new InvalidOperationException("This host's Tài Xỉu wire tells its lobby nothing: its 10001 is the jackpots' alone.");
         }
 
-        return lobby with { Handler = new TaiXiuLobbySubscribeCommand(narrator, lobby.Handler) };
+        return new TaiXiuLobbyFollower(narrator);
     }
 
     private ZoneCommand BetDeclared() =>

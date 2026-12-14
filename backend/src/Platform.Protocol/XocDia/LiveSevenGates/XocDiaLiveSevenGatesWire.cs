@@ -57,6 +57,15 @@ public static class XocDiaLiveSevenGatesWire
     /// <summary>UPDATE_BATCH_PLAYER_IN_ROOM (XDLM:22): the room's count alone (<c>tTU</c>; T774/XDLiveController.ts:768-771).</summary>
     public const long RoomCount = 606;
 
+    /// <summary>
+    /// UPDATE_BETTING_XD_LIVE: the game's maintenance, told to the lobby on the MINIGAME socket (G T642/MessageCardGameHandler.ts:288, H
+    /// T643/…:286; read at G T589/MiniGameNode.ts:900-901, H :895-896).
+    /// </summary>
+    public const long LobbyIcon = 10004;
+
+    /// <summary>The <c>gid</c> the lobby checks (GAME.XOCDIA_LIVESTREAM, MessageCardGameHandler.ts:111 in both sources).</summary>
+    public const long LobbyGame = 10109;
+
     /// <summary>The gate 4 Đỏ, <c>eid</c> 0 (T774/TableCellLSHXocDiaLive.ts:95-111; lit for <c>d1</c> 0: T774/XDLiveController.ts:1043-1048).</summary>
     public const long FourRed = 0;
 
@@ -254,6 +263,20 @@ public sealed class XocDiaLiveSevenGatesFrames : ILiveGenerationBWire
                 ["a"] = "",
                 ["dn"] = player.Name,
             })]),
+        });
+    }
+
+    /// <summary>
+    /// 10004 to the lobby, <c>{gid, errC}</c>: all it reads — <c>errC</c> 10005 marks the game under maintenance, anything else ends it
+    /// (T589/MiniGameNode.ts, G:900-901, H:895-896; T606/GameConfigManager.ts checkMaintenance). The time and the result are not read.
+    /// </summary>
+    public JsonArray Lobby(LiveGenerationBLobby lobby)
+    {
+        ArgumentNullException.ThrowIfNull(lobby);
+        return Of(XocDiaLiveSevenGatesWire.LobbyIcon, new JsonObject
+        {
+            ["gid"] = Whole(XocDiaLiveSevenGatesWire.LobbyGame),
+            ["errC"] = Whole(ErrorCodeOf(lobby.Closed)),
         });
     }
 

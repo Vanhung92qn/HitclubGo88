@@ -331,4 +331,10 @@ internal interface ILiveGenerationBNarrator
 
     /// <summary>A zone's table could not be read: its turn comes again after a pause, once at a time.</summary>
     void RetryTable(LiveGenerationBWatcher watcher);
+
+    /// <summary>The lobby icon's frame, read now; null when there is nothing to tell yet.</summary>
+    Outgoing[]? LobbyFrame(WebSocketMessageType codec);
+
+    /// <summary>A lobby watch disposed: the zone's 10002, its LogOut, or its socket's end.</summary>
+    void LeaveLobby(LiveGenerationBLobbyWatch watch);
 }

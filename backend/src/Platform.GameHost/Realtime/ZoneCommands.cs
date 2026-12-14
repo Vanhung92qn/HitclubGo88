@@ -236,7 +236,8 @@ internal sealed class ZoneCommands
     /// frames the dialect's wire (<see cref="ITaiXiuWire"/>), and Trên Dưới's as Sunwin's (<see cref="TrenDuoiCommands.Declared"/>): its
     /// client writes and reads every field of 1500-1504 as Sunwin's does (docs/cong/go88/HOP-DONG-TREN-DUOI.md §8). The Live socket's
     /// two games, Tài Xỉu Live's and Xóc Đĩa Live's gen-B versions, where the Dual zone is (<see cref="LiveGenerationBCommands{TGame}"/>;
-    /// docs/cong/go88/HOP-DONG-LIVE.md §1). Each other game joins in its own step of Pha 3. Tài Xỉu MD5's
+    /// docs/cong/go88/HOP-DONG-LIVE.md §1). The lobby's 10001 and 10002 start and stop every icon of the lobby that follows a game
+    /// (<see cref="ILobbyFollower"/>), each declared once. Each other game joins in its own step of Pha 3. Tài Xỉu MD5's
     /// (<see cref="TaiXiuMd5Commands.Declared"/>, docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md §2) are a block of their own, on their own plugin:
     /// these clients' game, no other host's.
     /// </summary>
@@ -257,14 +258,16 @@ internal sealed class ZoneCommands
         ArgumentNullException.ThrowIfNull(taiXiuLive);
         ArgumentNullException.ThrowIfNull(xocDiaLive);
         ArgumentNullException.ThrowIfNull(taiXiuMd5);
-        // The lobby's 10001 is the jackpots' AND Tài Xỉu's lobby icon's on this client (1015, 1016): one command, both served.
+        // The lobby's 10001 is the jackpots' AND the lobby icons' on this client — Tài Xỉu's (1015, 1016), Tài Xỉu Live's (10003), Xóc Đĩa
+        // Live's (10004): one command, all served; its 10002 stops the icons (docs/cong/go88/HOP-DONG-LIVE.md §4).
+        ILobbyFollower[] followers = [taiXiu.LobbyFollower(), taiXiuLive.LobbyFollower, xocDiaLive.LobbyFollower];
         var slotCommands = new List<ZoneCommand>(slots.Declared.Count);
         var followed = 0;
         foreach (var command in slots.Declared)
         {
             if (command is { Zone: SlotWire.Zone, Plugin: SlotWire.LobbyPlugin, Command: SlotWire.LobbySubscribe })
             {
-                slotCommands.Add(taiXiu.FollowedFromLobby(command));
+                slotCommands.Add(command with { Handler = new LobbySubscribeCommand(followers, command.Handler) });
                 followed++;
             }
             else
@@ -275,14 +278,24 @@ internal sealed class ZoneCommands
 
         if (followed != 1)
         {
-            throw new InvalidOperationException($"The mini slots declare the lobby's 10001 {followed} times: Tài Xỉu's lobby icon follows it once.");
+            throw new InvalidOperationException($"The mini slots declare the lobby's 10001 {followed} times: the lobby icons follow it once.");
         }
 
-        return new(
+        ZoneCommand[] declared =
         [
             BalanceRequest(balances, metrics, time), .. slotCommands, .. taiXiu.DeclaredForGenerationB, .. trenDuoi.Declared,
             .. taiXiuLive.Declared, .. xocDiaLive.Declared, .. taiXiuMd5.Declared,
-        ]);
+            new ZoneCommand(
+                SlotWire.Zone, SlotWire.LobbyPlugin, SlotWire.LobbyUnsubscribe, QueueClass.Ordered, TaiXiuClassicCommands.Unsubscriptions,
+                RequiresLogin: true, new LobbyUnsubscribeCommand(followers)),
+        ];
+        var left = declared.Count(command => command is { Zone: SlotWire.Zone, Plugin: SlotWire.LobbyPlugin, Command: SlotWire.LobbyUnsubscribe });
+        if (left != 1)
+        {
+            throw new InvalidOperationException($"The lobby's 10002 is declared {left} times: the lobby icons leave by it once.");
+        }
+
+        return new(declared);
     }
 
     /// <summary>

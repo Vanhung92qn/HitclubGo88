@@ -65,6 +65,7 @@ internal sealed class LiveGenerationBCommands<TGame>
         }
 
         Declared = declared;
+        LobbyFollower = narrator;
     }
 
     /// <summary>
@@ -87,6 +88,12 @@ internal sealed class LiveGenerationBCommands<TGame>
     public RequestBudget Boards { get; }
 
     public IReadOnlyList<ZoneCommand> Declared { get; }
+
+    /// <summary>
+    /// The game's icon in the lobby of the MINIGAME socket (10003 / 10004, docs/cong/go88/HOP-DONG-LIVE.md §4): one of the followers of the
+    /// lobby's 10001 and 10002, which the host declares (ZoneCommands.ForGenerationB) — the narrator, which tells it.
+    /// </summary>
+    public ILobbyFollower LobbyFollower { get; }
 
     private static ZoneCommand Command(TGame game, long cmd, QueueClass queue, RequestBudget? budget, IZoneCommandHandler handler, ZoneStake? stake = null) =>
         new(DualWire.Zone, game.Wire.Plugin, cmd, queue, budget, RequiresLogin: true, handler, stake);

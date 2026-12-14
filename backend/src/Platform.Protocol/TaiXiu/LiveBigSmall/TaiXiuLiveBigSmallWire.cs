@@ -48,6 +48,15 @@ public static class TaiXiuLiveBigSmallWire
     /// <summary>LEAVE_ROOM (TXLM:15): <c>{iM: true}</c> (TXLR:85-91). No answer.</summary>
     public const long LeaveRoom = 15013;
 
+    /// <summary>
+    /// UPDATE_BETTING_TX_LIVE: the game's icon in the lobby, on the MINIGAME socket (G T642/MessageCardGameHandler.ts:287, H T643/…:285), read
+    /// by the icon whatever its window (T099/TXLiveMinigameNode.ts:164-187 in both sources).
+    /// </summary>
+    public const long LobbyIcon = 10003;
+
+    /// <summary>The <c>gid</c> the lobby icon checks (GAME.TAIXIU_LIVESTREAM, MessageCardGameHandler.ts:112 in both sources).</summary>
+    public const long LobbyGame = 10110;
+
     /// <summary>The gate Tài, <c>eid</c> 1 (Go88 T606/MiniGameData.ts:73-79): the rules' <c>Side.Tai</c>.</summary>
     public const long Tai = 1;
 
@@ -227,6 +236,35 @@ public sealed class TaiXiuLiveBigSmallFrames : ILiveGenerationBWire
     public JsonArray? RoomCount(long users) => null;
 
     public JsonArray? Players(IReadOnlyList<LiveGenerationBPlayer> players) => null;
+
+    /// <summary>
+    /// 10003 to the lobby icon (T099/TXLiveMinigameNode.ts:164-187, the same lines in both sources), <c>{gid, rmT?, r?, errC}</c>: <c>rmT</c>
+    /// (ms) sets its countdown and clears the last result (:169-177), <c>r {d1, d2, d3}</c> lights Tài or Xỉu (:178-182), <c>errC</c> 10005
+    /// marks the game under maintenance and anything else ends it (:183; T606/GameConfigManager.ts checkMaintenance, G:677-691, H:669-683).
+    /// No <c>bs</c> (the lead of the portals, L4d question 2): the icon reads the totals only with the profile's
+    /// <c>isShowMoneyEntryBetTaiXiuLive</c> (T606/MiniGameData.ts:67), which is false unless sent (GameConfigManager.ts:396) — ours sends none.
+    /// Under maintenance, the code alone.
+    /// </summary>
+    public JsonArray Lobby(LiveGenerationBLobby lobby)
+    {
+        ArgumentNullException.ThrowIfNull(lobby);
+        var body = new JsonObject { ["gid"] = Whole(TaiXiuLiveBigSmallWire.LobbyGame) };
+        if (!lobby.Closed)
+        {
+            if (lobby.RemainingMilliseconds is { } left && left > 0)
+            {
+                body["rmT"] = Whole(left);
+            }
+
+            if (lobby.Result is { } dice)
+            {
+                body["r"] = new JsonObject { ["d1"] = Whole(dice.Faces[0]), ["d2"] = Whole(dice.Faces[1]), ["d3"] = Whole(dice.Faces[2]) };
+            }
+        }
+
+        body["errC"] = Whole(ErrorCodeOf(lobby.Closed));
+        return Of(TaiXiuLiveBigSmallWire.LobbyIcon, body);
+    }
 
     private static JsonNode Road(LiveGenerationBResult dice) =>
         new JsonObject { ["d1"] = Whole(dice.Faces[0]), ["d2"] = Whole(dice.Faces[1]), ["d3"] = Whole(dice.Faces[2]), ["sid"] = Whole(dice.SessionId) };

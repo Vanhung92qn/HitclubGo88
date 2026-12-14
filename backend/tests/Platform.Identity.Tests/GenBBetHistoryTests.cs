@@ -22,7 +22,7 @@ namespace Platform.Identity.Tests;
 /// [H] T075/SlotLSCView.showData sends it, for the four games. Every key as the cells read it, every number against the rows written,
 /// the session holder's rows alone, a page and its total, and no data for a session the server does not know.
 /// </summary>
-public sealed class GenBBetHistoryTests(PostgresFixture fixture)
+public sealed partial class GenBBetHistoryTests(PostgresFixture fixture)
 {
     private const string Password = "secret123";
 

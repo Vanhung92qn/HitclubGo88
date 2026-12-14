@@ -51,6 +51,15 @@ public sealed record LiveGenerationBTable(
     long Users);
 
 /// <summary>
+/// What a game's icon in the lobby is told on the MINIGAME socket (10003 / 10004, docs/cong/go88/HOP-DONG-LIVE.md §4), read when it is sent:
+/// what is left of the betting window while ours takes bets, the newest round's result once it is told, and whether the game is under
+/// maintenance.
+/// </summary>
+/// <param name="RemainingMilliseconds">Above 0 while ours takes bets; null otherwise — never 0 or below: the icon counts any number it gets down.</param>
+/// <param name="Result">The newest round's result once told; null otherwise.</param>
+public sealed record LiveGenerationBLobby(long? RemainingMilliseconds, LiveGenerationBResult? Result, bool Closed);
+
+/// <summary>
 /// One game's frames on the generation-B Live socket (docs/cong/go88/HOP-DONG-LIVE.md §2, §3), each spelled as that game's page reads it, and
 /// the commands it answers. Every frame the pages check for a maintenance says <c>errC</c>: 10005 while the game's switch is closed, 0
 /// otherwise — any other value ends a maintenance the page shows, and it asks again.
@@ -119,6 +128,9 @@ public interface ILiveGenerationBWire
 
     /// <summary>The room's players; null where the page asks none.</summary>
     JsonArray? Players(IReadOnlyList<LiveGenerationBPlayer> players);
+
+    /// <summary>The game's icon in the lobby, on the MINIGAME socket (zone <c>MiniGame</c>), not this one: as its icon reads it.</summary>
+    JsonArray Lobby(LiveGenerationBLobby lobby);
 }
 
 /// <summary>The frames' common spelling: <c>[5, {cmd, …body}]</c>, <c>cmd</c> first, then the body's fields in their order.</summary>

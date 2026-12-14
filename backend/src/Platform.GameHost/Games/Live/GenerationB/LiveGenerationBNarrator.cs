@@ -38,8 +38,13 @@ namespace Platform.GameHost.Games.Live.GenerationB;
 /// and a table shown at V never both reach a zone. A round's result is told once ours on it has ended (settled or refunded), or
 /// <see cref="FinishGrace"/> after the Dealer's, whichever is first.
 /// </para>
+/// <para>
+/// The game's icon in the lobby of the MINIGAME socket follows it too (<see cref="ILobbyFollower"/>, 10003 / 10004): its watches are told
+/// only that something changed — the switch, a new round, a result — and each builds its one frame from the table as told when its turn
+/// comes (<see cref="LiveGenerationBLobbyWatch"/>, <see cref="LobbyFrame"/>).
+/// </para>
 /// </remarks>
-internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILivestreamChatListener, ILiveGenerationBNarrator
+internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILivestreamChatListener, ILiveGenerationBNarrator, ILobbyFollower
     where TGame : class, ILiveGenerationBGame
 {
     /// <summary>The longest the narrator sleeps when the table does not change: what is due by the clock (a start, a result) is told by then.</summary>
@@ -70,6 +75,7 @@ internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILives
     private readonly GameSwitchCache _switch;
     private readonly ILogger<LiveGenerationBNarrator<TGame>> _logger;
     private readonly ConcurrentDictionary<LiveGenerationBWatcher, byte> _watchers = new();
+    private readonly ConcurrentDictionary<LiveGenerationBLobbyWatch, byte> _lobby = new();
     private readonly ConcurrentQueue<(LiveGenerationBWatcher Watcher, long RoundId)> _owed = new();
     private readonly LogThrottle _failures;
     private readonly LogThrottle _tableFailures;
@@ -92,6 +98,7 @@ internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILives
     private long _resultSeenAt;
     private long _refundTold;
     private long _totalsToldAt;
+    private bool _lobbyDue;
     private IReadOnlyList<LiveGenerationBGate>? _totalsTold;
     private bool _closedTold;
     private long _usersTold;
@@ -156,6 +163,51 @@ internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILives
     }
 
     public void Leave(LiveGenerationBWatcher watcher) => _watchers.TryRemove(watcher, out _);
+
+    /// <summary>The lobby icons following the game on this host, one per zone.</summary>
+    public int LobbyIcons => _lobby.Count;
+
+    /// <summary>
+    /// Work loop, the lobby's 10001: the zone's icon follows the game from now on, and its next turn tells it where the game stands — afresh
+    /// for a zone that follows already: the client sends 10001 after every minigame LogIn.
+    /// </summary>
+    public void Follow(IZoneWatches zone)
+    {
+        ArgumentNullException.ThrowIfNull(zone);
+        if (zone.Watching(LiveGenerationBLobbyWatch.KeyOf(Plugin)) is not LiveGenerationBLobbyWatch watch)
+        {
+            watch = new LiveGenerationBLobbyWatch(this, zone);
+            _lobby[watch] = 0;
+            zone.Watch(watch);
+        }
+
+        watch.TellAfresh();
+    }
+
+    /// <summary>Work loop, the lobby's 10002: the zone's icon is told nothing more (its watch disposed: <see cref="LeaveLobby"/>).</summary>
+    public void Leave(IZoneWatches zone)
+    {
+        ArgumentNullException.ThrowIfNull(zone);
+        zone.Unwatch(LiveGenerationBLobbyWatch.KeyOf(Plugin));
+    }
+
+    /// <summary>A lobby watch disposed — the zone's 10002, its LogOut, its socket's end: it is told nothing more.</summary>
+    public void LeaveLobby(LiveGenerationBLobbyWatch watch) => _lobby.TryRemove(watch, out _);
+
+    /// <summary>
+    /// The lobby icon's frame, read now: from the table as told, the switch as last read and the clock (<see cref="LiveGenerationBNarration.LobbyOf"/>);
+    /// the maintenance alone while the switch is closed; null before the first telling of an open game — that telling marks every icon again.
+    /// </summary>
+    public Outgoing[]? LobbyFrame(WebSocketMessageType codec)
+    {
+        var closed = !Open;
+        if (Volatile.Read(ref _told) is not { } told)
+        {
+            return closed ? Encode(codec, _game.Wire.Lobby(new LiveGenerationBLobby(null, null, Closed: true))) : null;
+        }
+
+        return Encode(codec, _game.Wire.Lobby(LiveGenerationBNarration.LobbyOf(_game, told.View, told.ResultTold, closed, _time.GetUtcNow())));
+    }
 
     /// <summary>
     /// A bet of this zone whose outcome nobody knows (the core's <c>MayBeTaken</c>): at the narrator's next turn, what the database holds of
@@ -307,8 +359,26 @@ internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILives
         }
     }
 
-    /// <summary>One look at the table: what is due since the last is told, in order.</summary>
+    /// <summary>
+    /// One look at the table, then the lobby icons: told last, once the table as told is swapped in (<see cref="PublishIfNew"/>, the look's
+    /// last step) — their frame is read from it, and a round's start told before would show the last round's dice. A look that failed tells
+    /// them at the next.
+    /// </summary>
     internal async Task NarrateAsync(LiveTableView view, CancellationToken stop)
+    {
+        await LookAsync(view, stop);
+        if (_lobbyDue)
+        {
+            _lobbyDue = false;
+            foreach (var watch in _lobby.Keys)
+            {
+                watch.Tell();
+            }
+        }
+    }
+
+    /// <summary>One look at the table: what is due since the last is told, in order.</summary>
+    private async Task LookAsync(LiveTableView view, CancellationToken stop)
     {
         var table = view.Table;
         var now = _time.GetUtcNow();
@@ -318,6 +388,7 @@ internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILives
             // The switch moved: every zone is told, with the totals, whether the game is now under maintenance.
             _closedTold = closed;
             TellAll(view, [_game.Wire.Totals(LiveGenerationBNarration.GatesOf(_game, table, NoStakes), Users(), DealerNameOf(view), closed)]);
+            TellLobby();
         }
 
         TellRoomCount(view, closed);
@@ -339,6 +410,7 @@ internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILives
                 _finished = dealer.ResultIn;
                 _sessionSeenAt = _time.GetTimestamp();
                 StaleAll(Publish(view));
+                TellLobby();
                 if (_started)
                 {
                     return;
@@ -369,6 +441,7 @@ internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILives
             _startedBare = !takesBets;
             var left = takesBets ? LiveGenerationBNarration.MillisecondsUntil(round!.DealerClosesAt, now) : 0;
             TellAll(view, [_game.Wire.Start(dealer.SessionId, LiveGenerationBNarration.WindowOf(table), left, DealerNameOf(view), closed)]);
+            TellLobby();
         }
         else if (dealer.ResultIn)
         {
@@ -425,6 +498,7 @@ internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILives
         if (_game.ResultOf(resultRaw, sessionId) is not { } result)
         {
             Publish(view);
+            TellLobby();
             return;
         }
 
@@ -439,6 +513,8 @@ internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILives
                 ? Encode(watcher.Codec, _game.Wire.Finish(result, won, dealer, closed))
                 : plain.For(watcher.Codec));
         }
+
+        TellLobby();
     }
 
     /// <summary>What our settled round paid each player watching here; none when a read fails — their wallet is right, the label catches up.</summary>
@@ -560,6 +636,9 @@ internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILives
         }
     }
 
+    /// <summary>Every lobby icon is told where the game now stands, at the end of this look (<see cref="NarrateAsync"/>). The loop's only.</summary>
+    private void TellLobby() => _lobbyDue = true;
+
     /// <summary>Every zone's next turn is a table told at <paramref name="version"/>.</summary>
     private void StaleAll(long version)
     {
@@ -589,6 +668,7 @@ internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILives
         if (first)
         {
             StaleAll(version);
+            TellLobby();
         }
 
         return version;

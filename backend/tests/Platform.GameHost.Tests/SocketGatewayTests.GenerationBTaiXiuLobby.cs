@@ -35,6 +35,7 @@ public sealed partial class SocketGatewayTests
         // clock, then its money (TXN:221-229, 242-249).
         await SendTextAsync(lobby, """[6,"MiniGame","lobbyPlugin",{"cmd":10001}]""");
         told.AddRange(await IconFollowsAsync(lobby, 0, 0));
+        await LiveIconsUnderMaintenanceAsync(lobby);
         Assert.Equal(1, narrator.LobbyWatching);
         Assert.Equal(0, narrator.Watching);
 
@@ -91,6 +92,7 @@ public sealed partial class SocketGatewayTests
 
         await SendTextAsync(mini, """[6,"MiniGame","lobbyPlugin",{"cmd":10001}]""");
         await IconFollowsAsync(mini, 0, 0);
+        await LiveIconsUnderMaintenanceAsync(mini);
 
         // TRH:34-39, the window opens: its 1005, and from now on the window's frames alone — the icon reads them too (TXN:219-240).
         await SendTextAsync(mini, TaiXiuText(1005));
@@ -140,8 +142,10 @@ public sealed partial class SocketGatewayTests
         using var other = await GenerationBMiniAsync(host, bettor);
         await SendTextAsync(lobby, """[6,"MiniGame","lobbyPlugin",{"cmd":10001}]""");
         await IconFollowsAsync(lobby, 0, 0);
+        await LiveIconsUnderMaintenanceAsync(lobby);
         await SendTextAsync(other, """[6,"MiniGame","lobbyPlugin",{"cmd":10001}]""");
         await IconFollowsAsync(other, 0, 0);
+        await LiveIconsUnderMaintenanceAsync(other);
         Assert.Equal(2, narrator.LobbyWatching);
 
         // WSMiniGamesHandle.ts:94-100, the lobby scene ends: answered nothing, and the icon of that zone is told nothing more.
@@ -161,6 +165,7 @@ public sealed partial class SocketGatewayTests
         // Back in the lobby (LobbyViewController.ts:820): its 10001 brings a fresh 1016, the money as it stands — as at the first.
         await SendTextAsync(lobby, """[6,"MiniGame","lobbyPlugin",{"cmd":10001}]""");
         await IconFollowsAsync(lobby, 0, 20_000);
+        await LiveIconsUnderMaintenanceAsync(lobby);
         Assert.Equal(2, narrator.LobbyWatching);
     }
 
@@ -195,6 +200,16 @@ public sealed partial class SocketGatewayTests
         var money = await ReceiveTextAsync(socket);
         Assert.Equal($$"""[5,{"cmd":1015,"d":{"cmd":1008,"bTB":{{tai}},"sTB":{{xiu}}""" + "}}]", money);
         return [clock, money];
+    }
+
+    /// <summary>
+    /// The gen-B Live games' icons (10003, 10004; docs/cong/go88/HOP-DONG-LIVE.md §4), which follow the lobby's 10001 after Tài Xỉu's
+    /// (ZoneCommands.ForGenerationB): their switches closed, each told the maintenance alone — and nothing more while no switch moves.
+    /// </summary>
+    private static async Task LiveIconsUnderMaintenanceAsync(WebSocket socket)
+    {
+        Assert.Equal("""[5,{"cmd":10003,"gid":10110,"errC":10005}]""", await ReceiveTextAsync(socket));
+        Assert.Equal("""[5,{"cmd":10004,"gid":10109,"errC":10005}]""", await ReceiveTextAsync(socket));
     }
 
     /// <summary>The next frame that is not the lobby icon's (1015, 1016): a zone that sent 10001 hears of Tài Xỉu's round too (C8).</summary>

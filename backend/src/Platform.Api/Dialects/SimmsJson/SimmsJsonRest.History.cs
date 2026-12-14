@@ -4,9 +4,12 @@ using Games.Slots;
 using Games.Slots.MiniPoker;
 using Games.TaiXiu;
 using Games.TaiXiu.Classic;
+using Games.TaiXiu.LiveBigSmall;
 using Games.TaiXiu.Md5;
 using Games.XocDia.LiveSevenGates;
 using Platform.Core.Identity;
+using Platform.Core.Live;
+using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Games.Slots;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Infrastructure.Games.TrenDuoi;
@@ -15,7 +18,8 @@ namespace Platform.Api.Dialects.SimmsJson;
 
 /// <summary>
 /// The generation-B bet history (Pha 3 step 7, C7a; docs/cong/go88/THIET-KE-SOCKET-MINI.md §3.5): the history button of Tài Xỉu, Tài Xỉu
-/// MD5 (the lane's M3c), Mini Poker, Kim Cương and Trên Dưới. [H] T075/SlotLSCView.showData: <c>GET {bet_history_url}/?from=&amp;size=&amp;game_id=vgmn_N</c>, the session in
+/// MD5 (the lane's M3c), Mini Poker, Kim Cương and Trên Dưới, and of the gen-B Live games, Tài Xỉu Live and Xóc Đĩa Live
+/// (docs/cong/go88/HOP-DONG-LIVE.md §5). [H] T075/SlotLSCView.showData: <c>GET {bet_history_url}/?from=&amp;size=&amp;game_id=vgmn_N</c>, the session in
 /// <c>X-TOKEN</c> (T606/GameHTTPManager.sendGetHttpRequestWithToken). The client reads <c>data</c> (null ⇒ "Không thể kết nối đến máy chủ,
 /// xin thử lại.") and <c>total</c>, its page count; each row's <c>_source</c> and, for Tài Xỉu, <c>result</c> (SlotLSCView.reloadWithData).
 /// <list type="bullet">
@@ -26,7 +30,7 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// (T090/TableCellLSCKimCuong.ts:30, T093/TableCellLSCMiniPoker.ts:39). <c>game_ticket_status</c> follows it; a Trên Dưới session still
 /// open is "Running" (the cell: "Chưa Có Kết Quả").</item>
 /// </list>
-/// Contracts: HOP-DONG-TAI-XIU.md §6, HOP-DONG-TAI-XIU-MD5.md §8, HOP-DONG-MINI-SLOT.md §7.1, HOP-DONG-TREN-DUOI.md §7.
+/// Contracts: HOP-DONG-TAI-XIU.md §6, HOP-DONG-TAI-XIU-MD5.md §8, HOP-DONG-MINI-SLOT.md §7.1, HOP-DONG-TREN-DUOI.md §7, HOP-DONG-LIVE.md §5.
 /// </summary>
 internal static partial class SimmsJsonRest
 {
@@ -45,6 +49,8 @@ internal static partial class SimmsJsonRest
     private const string MiniPokerHistory = "vgmn_199";
     private const string KimCuongHistory = "vgmn_202";
     private const string TrenDuoiHistory = "vgmn_206";
+    private const string TaiXiuLiveHistory = "vgmn_110";
+    private const string XocDiaLiveHistory = "vgmn_109";
 
     private const string Win = "Win";
     private const string Lose = "Lose";
@@ -54,11 +60,15 @@ internal static partial class SimmsJsonRest
     /// <summary>Xóc Đĩa Live's rules: the gates' words, the clients' own.</summary>
     private static readonly XocDiaLiveSevenGatesRules XocDiaLiveRules = new();
 
+    /// <summary>Tài Xỉu Live's rules: the gates' words, "Tài" and "Xỉu" as its cell writes them (T101/LSCTXLiveItem.ts:43).</summary>
+    private static readonly TaiXiuLiveBigSmallRules TaiXiuLiveRules = new();
+
     private static void AddBetHistory(IServiceCollection services)
     {
         services.AddSingleton<TaiXiuBetHistoryStore>();
         services.AddSingleton(provider => new SlotHistoryStore(provider.GetRequiredService<Npgsql.NpgsqlDataSource>()));
         services.AddSingleton<TrenDuoiHistoryStore>();
+        services.AddSingleton<LivePlayerRoundReader>();
     }
 
     private static async Task<object> BetHistoryAsync(HttpContext http, IIdentityService identity, CancellationToken ct)
@@ -84,6 +94,11 @@ internal static partial class SimmsJsonRest
             // The generation-B Kim Cương is 202 to its client and runs as 2202 (docs/cong/go88/THIET-KE-SOCKET-MINI.md §3.1).
             KimCuongHistory => await SlotBetsAsync(services.GetRequiredService<SlotHistoryStore>(), session.PlayerId, SlotMachines.KimCuongAnyTwoGid, skip, take, ct),
             TrenDuoiHistory => await TrenDuoiBetsAsync(services.GetRequiredService<TrenDuoiHistoryStore>(), session.PlayerId, skip, take, ct),
+            // The gen-B Live games are 110 and 109 to their client and run as 2305 and 2306 (docs/cong/go88/HOP-DONG-LIVE.md §5).
+            TaiXiuLiveHistory => await LiveBetsAsync(
+                services.GetRequiredService<LivePlayerRoundReader>(), session.PlayerId, TaiXiuLiveBigSmallRules.Gid, skip, take, TaiXiuLiveRow, ct),
+            XocDiaLiveHistory => await LiveBetsAsync(
+                services.GetRequiredService<LivePlayerRoundReader>(), session.PlayerId, XocDiaLiveSevenGatesRules.Gid, skip, take, XocDiaLiveRow, ct),
             _ => new BetHistoryReply(Ok, OkCode, "", [], 0),
         };
     }
@@ -122,23 +137,8 @@ internal static partial class SimmsJsonRest
     /// <param name="voided">The round was voided and every stake refunded.</param>
     internal static string XocDiaLiveYourBet(IReadOnlyDictionary<short, long> stakes, string? resultRaw, bool voided)
     {
-        ArgumentNullException.ThrowIfNull(stakes);
-        var held = stakes.Where(stake => stake.Value > 0).OrderBy(stake => stake.Key).ToList();
-        if (held.Count == 0)
-        {
-            throw new ArgumentException("A bet's row holds at least one gate.", nameof(stakes));
-        }
-
-        var total = held.Aggregate(0L, (sum, stake) => checked(sum + stake.Value));
-        var staked = held.Count == 1
-            ? $"Đặt {XocDiaLiveRules.GateWords(held[0].Key)} {Money(total)}"
-            : string.Create(CultureInfo.InvariantCulture, $"Đặt {held.Count} cửa: {Money(total)}");
-        string outcome;
-        if (voided)
-        {
-            outcome = $"Ván huỷ - Hoàn trả {Money(total)}";
-        }
-        else if (XocDiaLiveSevenGatesRules.TryReadReds(resultRaw, out var reds))
+        string? result = null;
+        if (XocDiaLiveSevenGatesRules.TryReadReds(resultRaw, out var reds))
         {
             var faces = reds switch
             {
@@ -149,14 +149,87 @@ internal static partial class SimmsJsonRest
                 _ => XocDiaLiveSevenGate.FourWhite,
             };
             var parity = reds % 2 == 0 ? XocDiaLiveSevenGate.Even : XocDiaLiveSevenGate.Odd;
-            outcome = $"Kết quả: {XocDiaLiveRules.GateWords((short)faces)} ({XocDiaLiveRules.GateWords((short)parity)})";
-        }
-        else
-        {
-            outcome = "Chờ kết quả";
+            result = $"Kết quả: {XocDiaLiveRules.GateWords((short)faces)} ({XocDiaLiveRules.GateWords((short)parity)})";
         }
 
-        return staked + "\n" + outcome;
+        return LiveYourBet(stakes, XocDiaLiveRules.GateWords, voided, settled: result is not null, result);
+    }
+
+    /// <summary>
+    /// Tài Xỉu Live's bet (2305, <c>vgmn_110</c>) as its cell shows it, word for word (T101/LSCTXLiveItem.ts:15-20, width 450 without
+    /// <c>tsId</c>), in Xóc Đĩa Live's shape (the lead of the portals, L4d question 5): "Đặt Tài 10,000" — one side a round, the rules' — and,
+    /// only when the row has no dice to show, a second line: a voided round's refund, or "Chờ kết quả". A settled round's dice are the cell's
+    /// own (<c>result</c>, :22-43).
+    /// </summary>
+    /// <param name="stakes">The player's stakes on the round, by the rules' gate; at least one above 0.</param>
+    /// <param name="settled">The round was settled on dice the rules read: the row carries them.</param>
+    /// <param name="voided">The round was voided and every stake refunded.</param>
+    internal static string TaiXiuLiveYourBet(IReadOnlyDictionary<short, long> stakes, bool settled, bool voided) =>
+        LiveYourBet(stakes, TaiXiuLiveRules.GateWords, voided, settled, resultLine: null);
+
+    /// <summary>
+    /// The gen-B Live games' bet, one shape for both: what was staked — one gate by its name, two or more as their count and sum —, then a
+    /// voided round's refund, the result line of a settled round (none where the cell shows the result itself), or "Chờ kết quả". Money as
+    /// every history writes it (<see cref="Money"/>); never a "#".
+    /// </summary>
+    private static string LiveYourBet(
+        IReadOnlyDictionary<short, long> stakes, Func<short, string> gateWords, bool voided, bool settled, string? resultLine)
+    {
+        ArgumentNullException.ThrowIfNull(stakes);
+        var held = stakes.Where(stake => stake.Value > 0).OrderBy(stake => stake.Key).ToList();
+        if (held.Count == 0)
+        {
+            throw new ArgumentException("A bet's row holds at least one gate.", nameof(stakes));
+        }
+
+        var total = held.Aggregate(0L, (sum, stake) => checked(sum + stake.Value));
+        var staked = held.Count == 1
+            ? $"Đặt {gateWords(held[0].Key)} {Money(total)}"
+            : string.Create(CultureInfo.InvariantCulture, $"Đặt {held.Count} cửa: {Money(total)}");
+        var outcome = voided ? $"Ván huỷ - Hoàn trả {Money(total)}" : settled ? resultLine : "Chờ kết quả";
+        return outcome is null ? staked : staked + "\n" + outcome;
+    }
+
+    /// <summary>
+    /// A page of the player's rounds of a gen-B Live game, newest first, those still in play among them (the cells say "Chờ kết quả"), each
+    /// as <paramref name="rowOf"/> writes it. The player is the session's alone: the reader reads nobody else's round.
+    /// </summary>
+    private static async Task<BetHistoryReply> LiveBetsAsync(
+        LivePlayerRoundReader reader, long playerId, short gameId, int skip, int take, Func<LivePlayerRound, BetHistoryRow> rowOf, CancellationToken ct)
+    {
+        var page = await reader.ReadAsync(gameId, playerId, skip, take, inPlayToo: true, ct);
+        return new BetHistoryReply(Ok, OkCode, "", [.. page.Rounds.Select(rowOf)], page.Count);
+    }
+
+    /// <summary>A Tài Xỉu Live round: its dice once settled (the cell draws them and writes Tài or Xỉu), its bet as <see cref="TaiXiuLiveYourBet"/>.</summary>
+    internal static BetHistoryRow TaiXiuLiveRow(LivePlayerRound round)
+    {
+        ArgumentNullException.ThrowIfNull(round);
+        var dice = round.Status == LiveBetRoundStatus.Settled ? TaiXiuLiveBigSmallRules.TryReadDice(round.ResultRaw) : null;
+        return new BetHistoryRow(
+            LiveSourceOf(round, TaiXiuLiveYourBet(round.Stakes, dice is not null, round.Status == LiveBetRoundStatus.Voided)),
+            dice is { } shown ? new BetHistoryDice(shown.First, shown.Second, shown.Third) : null);
+    }
+
+    /// <summary>
+    /// A Xóc Đĩa Live round: never a <c>result</c> — its cell would read the dice of Tài Xỉu (T774/LSCXDLiveItem.ts:22-43) —, the result in
+    /// its bet's text (<see cref="XocDiaLiveYourBet"/>).
+    /// </summary>
+    internal static BetHistoryRow XocDiaLiveRow(LivePlayerRound round)
+    {
+        ArgumentNullException.ThrowIfNull(round);
+        return new BetHistoryRow(LiveSourceOf(round, XocDiaLiveYourBet(round.Stakes, round.ResultRaw, round.Status == LiveBetRoundStatus.Voided)), null);
+    }
+
+    /// <summary>
+    /// The cell's fields of a Live round: the Dealer's round number (the "#" players see), when the player first bet on it, all it staked and
+    /// the net — 0 while in play ("Running"), 0 for a refunded round (a draw: the stake came back whole).
+    /// </summary>
+    private static BetHistorySource LiveSourceOf(LivePlayerRound round, string yourBet)
+    {
+        var net = round.Net ?? 0;
+        return new BetHistorySource(
+            round.SessionId, round.FirstBetAt.ToUnixTimeMilliseconds(), round.Stake, net, yourBet, round.Net is null ? Running : TicketOf(net));
     }
 
     private static async Task<BetHistoryReply> SlotBetsAsync(SlotHistoryStore store, long playerId, short gameId, int skip, int take, CancellationToken ct)

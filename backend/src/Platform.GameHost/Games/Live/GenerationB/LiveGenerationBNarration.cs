@@ -131,6 +131,31 @@ internal static class LiveGenerationBNarration
             Users: users);
     }
 
+    /// <summary>
+    /// What the game's icon in the lobby is told now (10003 / 10004, docs/cong/go88/HOP-DONG-LIVE.md §4), from the table as told
+    /// (<paramref name="resultTold"/>, as <see cref="TableOf"/> reads it): under maintenance, that alone; the newest round's result once told;
+    /// while ours takes bets, what is left of the Dealer's window — the page's own count (<see cref="TableOf"/>'s <c>rmT</c>) — but none when
+    /// nothing is left (the lead of the portals, L4d: never 0 or below, the icon would count it down as a round); else nothing but the code.
+    /// </summary>
+    public static LiveGenerationBLobby LobbyOf(ILiveGenerationBGame game, LiveTableView view, bool resultTold, bool closed, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(game);
+        ArgumentNullException.ThrowIfNull(view);
+        if (closed)
+        {
+            return new LiveGenerationBLobby(null, null, Closed: true);
+        }
+
+        var table = view.Table;
+        if (resultTold && table.Dealer is { } dealer && game.ResultOf(dealer.ResultRaw, dealer.SessionId) is { } result)
+        {
+            return new LiveGenerationBLobby(null, result, Closed: false);
+        }
+
+        var left = !resultTold && TakesBets(table, now) ? MillisecondsUntil(RoundOf(table)!.DealerClosesAt, now) : 0;
+        return new LiveGenerationBLobby(left > 0 ? left : null, null, Closed: false);
+    }
+
     /// <summary>A line of the room as the pages show it: the writer's name, its words as the game tells them.</summary>
     public static LiveGenerationBChatLine ChatLineOf(ILiveGenerationBGame game, LivestreamChatLine line, long? stamp)
     {

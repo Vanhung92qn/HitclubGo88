@@ -46,6 +46,7 @@ public sealed partial class SocketGatewayTests
         Assert.Equal($$"""[5,{"cmd":10000,"Js":[{{GenerationBSlotRows}},{{GenerationBTrenDuoiRows}}]}]""", await ReceiveTextAsync(mini));
         // C8: Tài Xỉu's round is open — the icon's 1016 and its money follow the jackpots' answer (HOP-DONG-TAI-XIU.md §3.9).
         await IconFollowsAsync(mini, 0, 0);
+        await LiveIconsUnderMaintenanceAsync(mini);
 
         // Trên Dưới closed: its rows go, the slots' stay — told at the pump's next reading.
         Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(TrenDuoiOptions.GameId, open: false, "the tests", "closed for the tests", Ct));
@@ -71,6 +72,7 @@ public sealed partial class SocketGatewayTests
         Assert.Equal("""[5,{"cmd":10000,"Js":[{"J":50000000,"aid":1,"b":0,"gid":100,"lRs":[]}]}]""", await ReceiveTextAsync(lobby));
         // C8: the icon follows the round as well — its frames come between the jackpots' from now on.
         await IconFollowsAsync(lobby, 0, 0);
+        await LiveIconsUnderMaintenanceAsync(lobby);
 
         // C4b's round: 20,000 matched a side, 400 into the pool, an ask on Tài ⇒ 6-6-6 and 50,000,400 popped.
         await SendTextAsync(mini, TaiXiuText(1000, $$""" "b":30000,"sid":{{round.Sid}},"aid":1,"eid":1,"sqe":false,"a":false """));
