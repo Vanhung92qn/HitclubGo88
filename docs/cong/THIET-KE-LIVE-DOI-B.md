@@ -273,20 +273,24 @@ Thứ tự gộp: L2d vào Sunwin TRƯỚC mọi thứ ghi ván 2305 / 2306 (§5
 - e2e hai cổng bằng `LiveFakeFeed` (chỉ nơi không nguồn, không relay: `Live/LiveFakeFeed.cs:30-52`), qua dây; Go88 qua dây tới khi có build vá 11.
   Bài relay đưa ván gid mới vào DB cổng (L2d (2), L3 (3)).
 - Vá client gom gói (DOI-CHIEU §6 việc 10) gửi làn Client.
-- **Plan dây (nháp 14/12, chờ lead cổng):** hợp đồng [`go88/HOP-DONG-LIVE.md`](go88/HOP-DONG-LIVE.md); bảy câu cần chốt ở mục 0 của nó. Các bước,
-  mỗi bước gộp được riêng, không migration, không đường tiền mới (cược qua `ILiveBetDesk` đã có):
-  - L4a — chỗ cắm (sau khi chốt câu 1 với làn Phương ngữ): đường `live` + zone của phương ngữ đời B, đăng nhập / ping / thoát / đá như
-    socket mini; lệnh Live lạ ⇒ `[5, {cmd: 1, c, mgs}]`; game đóng công tắc ⇒ `errC 10005`. Verify: e2e socket thật (JSON) đăng nhập trên
-    `live`, ping, 15000 lúc công tắc đóng ⇒ `errC 10005`. Đột biến: bỏ zone khỏi `ServesZone` ⇒ đỏ.
+- **Plan dây (lead cổng chốt bảy câu 14/12):** hợp đồng [`go88/HOP-DONG-LIVE.md`](go88/HOP-DONG-LIVE.md), mục 0. Các bước, mỗi bước gộp được
+  riêng, không migration, không đường tiền mới (cược qua `ILiveBetDesk` đã có):
+  - L4a — chỗ cắm D-A: đường `live` + zone `MiniGame2` của phương ngữ đời B (phục vụ ở chỗ zone Dual, như `Livestream` của Sunwin), đăng
+    nhập / ping / thoát / đá như socket mini; `configLivestream` trong profile hai cổng; `/ws/live` ở `deploy/portal/Caddyfile`; ảnh chụp
+    15000 / 14000 khi công tắc đóng ⇒ `errC 10005`. Lệnh Live không khai báo: bỏ qua như mọi lệnh lạ (bản nháp ghi "cmd 1": bỏ, client
+    không cần trả). Verify: e2e socket thật (JSON) đăng nhập trên `live`, ping, 15000 / 14000 lúc công tắc đóng ⇒ `errC 10005`. Đột biến:
+    bỏ zone khỏi `ServesZone` ⇒ đỏ; công tắc đọc lỗi coi là mở ⇒ đỏ.
   - L4b — Tài Xỉu Live 2305: 15000 / 15001 / 15002 / 15005 / 15006 / 15007 / 15008 / 15012 / 15013, 15011 rỗng. Verify: e2e bằng
     `LiveFakeFeed` (công tắc mở trong DB test): cược 1 000 Tài ⇒ 15002 `b` 1 000; 15006 `wm` 1 970 chỉ tới người cược (socket thứ hai của
-    bàn không thấy `wm`); cược sau hạn theo đồng hồ server ⇒ cmd 1 `c` 3001, không ghi gì; giữ hai cửa ⇒ từ chối. Đột biến: `wm` cho cả bàn
-    ⇒ đỏ; bỏ kiểm hạn ⇒ đỏ.
-  - L4c — Xóc Đĩa Live 2306 (V1): như L4b với 14xxx, thêm 14010 (cả lô hoặc không gì), 14016, 606 / 202; ánh xạ `eid` 0..6 ↔ cửa luật.
-    Đột biến: đảo một cặp `eid` ⇒ đỏ.
-  - L4d — sảnh và hồ sơ: 10003 / 10004 trên socket mini, `lRs`; `configLivestream` (`urlSocketLiveGames`, `zoneNameLiveGames`,
-    `isSubProtocol`, không `livestreamGames`); REST lịch sử `vgmn_110` / `vgmn_109`.
-  - L4e — vá client gom gói gửi làn Client: ẩn TV (bắt buộc trước khi mở công tắc: hợp đồng mục 6), và câu 7 nếu chủ chọn vá.
+    bàn không thấy `wm`); cược sau hạn theo đồng hồ server ⇒ cmd 1 `c` 3001, không ghi gì; giữ hai cửa ⇒ từ chối; công tắc đóng ⇒ 15002
+    cmd 1, không ghi gì, các khung khác `errC 10005` (câu 6). Đột biến: `wm` cho cả bàn ⇒ đỏ; bỏ kiểm hạn ⇒ đỏ; bỏ kiểm công tắc ở cược ⇒ đỏ.
+  - L4c — Xóc Đĩa Live 2306 (V1): như L4b với 14xxx, thêm 14010 (cả lô hoặc không gì; đóng ⇒ cmd 1), 14016, 606 / 202; ánh xạ `eid` 0..6
+    ↔ cửa luật. Đột biến: đảo một cặp `eid` ⇒ đỏ.
+  - L4d — sảnh và REST: 10003 / 10004 trên socket mini, `lRs`; REST lịch sử `vgmn_110` / `vgmn_109`, XĐ có ô kết quả riêng (câu 7). Người theo
+    sau thứ hai của 10001 ⇒ tổng quát hoá một lần thành danh sách (hợp đồng mục 0, dưới bảng).
+  - L4e — hai vá client, ghi CHỜ GÓI ở `VA-CLIENT.md` của cả hai cổng (14/12): ẩn TV (bảo mật, đi trước; bắt buộc trước khi mở công tắc:
+    hợp đồng mục 6) và ô lịch sử cược XĐ (câu 7), cùng một bản build.
+  - Sau L4 — tip ảo người chia (15017 / 14017, `tDC`; AK 74 / RK 33): bước riêng, sau L5 cũng được (câu 4).
 
 ### L5 — hũ theo ảnh luật (bước riêng sau L2; công tắc 2305 / 2306 KHÔNG mở trước khi xong)
 
@@ -373,7 +377,8 @@ câu trả lời đó; câu 2, 5 lead cổng chốt 14/12; câu 4 (mã chuẩn) 
 
 ### 6.1 Vá client phát sinh (gom gửi làn Client khi tới L4; ghi vào gói gửi soát mục "người chơi thấy gì khác")
 
-- Ẩn TV / khung video của hai game (câu 2).
+- Ẩn TV / khung video của hai game (câu 2). Ghi CHỜ GÓI ở `VA-CLIENT.md` của hai cổng (mục L1), 14/12.
+- Ô lịch sử cược Xóc Đĩa Live hiện số đỏ / trắng (hợp đồng `go88/HOP-DONG-LIVE.md` mục 0 câu 7; mục L2 của `VA-CLIENT.md` hai cổng).
 - Ảnh luật không sửa (câu 1, câu 3).
 - Các vá DOI-CHIEU §6 việc 10.
 

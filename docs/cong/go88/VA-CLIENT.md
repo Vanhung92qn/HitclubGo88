@@ -457,6 +457,25 @@ Chủ chốt 13/12: Hitclub build trước (bản build `a4589828e`, `../hitclub
   - Sau khi bản build có vá ra (không trước): đóng băng lại kho `go88-fouls.json` bằng `tools/maubinh-diff/go88-labels.mjs --freeze`
     (§13.1). Bài "16 cặp dạng" của `Go88ClientOracleTests` đổi thành 0 cặp.
 
+- **L1 và L2 — Live đời B: ẩn TV, ô lịch sử cược Xóc Đĩa Live** (lead cổng chốt 14/12, [`HOP-DONG-LIVE.md`](HOP-DONG-LIVE.md) mục 0 câu 5
+  và 7; làn Live đời B nêu, CHƯA LÀM). Cùng một bản build với Hitclub (`../hitclub/VA-CLIENT.md`, cùng mục). Công tắc 2305 / 2306 KHÔNG mở
+  trước khi bản build có hai vá này phát hành.
+  - **L1 — ẩn TV khi game không có video (bảo mật, đi trước).** `setTVUrl()` chạy mỗi lần mở game: TX `T099/TXLiveController.ts:117` (và
+    `:594`, `:769`), XĐ `T774/XDLiveController.ts:369` (và `:1682`). Nó dựng `homeUrl + urlHtml + "?token=" + <access token> + …`
+    (`T099/TXLiveController.ts:1233-1272`, `T774/XDLiveController.ts:1538-1577`). Hai game không có video ⇒ profile không có
+    `livestreamGames[gid]` ⇒ `urlHtml` rỗng ⇒ webview TV mở trang chủ của cổng với access token trong query, mỗi lần mở game.
+    Sửa trong thân `setTVUrl` (TX `:1233-1235`, XĐ `:1538-1540`), để mọi chỗ gọi đều được: `urlHtml(gid)` rỗng ⇒ không gán `tivi.url`, ẩn
+    node TV. Có `urlHtml` ⇒ như cũ.
+  - **L2 — ô lịch sử cược XĐ Live.** `T774/LSCXDLiveItem.ts:12-65` chép từ TX: đọc `result.dice1..3`, vẽ xúc xắc, ghi Tài / Xỉu ⇒ với XĐ ô kết
+    quả rỗng. Sửa: đọc ô riêng của XĐ mà backend gửi, `result.d1` = số đồng TRẮNG như `d1` của 14006 (đo 1 xong 14/12,
+    `../THIET-KE-LIVE-DOI-B.md` §7; số đỏ = 4 − `d1`), ghi số đỏ / trắng bằng đúng chữ của `T774/TableCellLSHXocDiaLive.ts:95-111` ("4 Đỏ", "3 Đỏ - 1 Trắng", "2 Đỏ - 2 Trắng", "1 Đỏ - 3 Trắng",
+    "4 Trắng"), dòng hai "Chẵn" / "Lẻ" ở chỗ TX ghi Tài / Xỉu (`lbResult2`); không vẽ xúc xắc. Backend không bao giờ gửi `dice1..3` giả cho XĐ.
+  - **Người chơi thấy gì khác**: khung TV của TX Live và XĐ Live trống (ẩn) thay cho trang chủ thu nhỏ trong khung; ô "Kết quả" của lịch sử
+    cược XĐ Live ghi số đỏ / trắng và chẵn / lẻ thay cho ô trống.
+  - Cách kiểm (Preview): profile không `livestreamGames` ⇒ mở TX Live, XĐ Live ⇒ 0 yêu cầu tới `homeUrl` có `token=`, node TV ẩn; profile có
+    `livestreamGames[gid].urlHtml` ⇒ TV gán như cũ. Lịch sử cược XĐ với một dòng có ô kết quả XĐ ⇒ đúng chữ của số đỏ đó; dòng không có ô ⇒
+    ô trống, không lỗi.
+
 ### Đề xuất cho chủ, chưa làm
 
 - **Bảng hũ ẩn Tài Xỉu khi quỹ dưới 1.000.000.000** (lead cổng 14/12, Pha 3 C6; người chơi thấy ⇒ phải chủ duyệt, `CLAUDE.md` §7).

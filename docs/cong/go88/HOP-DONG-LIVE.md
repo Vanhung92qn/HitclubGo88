@@ -1,7 +1,8 @@
 # Hợp đồng dây — Live đời B: Tài Xỉu Live (mã chuẩn 2305, `vgmn_110`) và Xóc Đĩa Live (2306, `vgmn_109`)
 
-Ngày: 2026-12-14 · Trạng thái: 🟡 NHÁP — plan dây bước L4 của [`../THIET-KE-LIVE-DOI-B.md`](../THIET-KE-LIVE-DOI-B.md) §4, chờ lead cổng
-duyệt. Chưa viết mã. Lớp tiền, luật, nguồn ván: thiết kế đó (L2a–L2e, L2b) và [`../../THIET-KE-LIVE.md`](../../THIET-KE-LIVE.md).
+Ngày: 2026-12-14 · Trạng thái: 🟢 lead cổng chốt bảy câu mục 0 (14/12); đang viết L4a — plan dây bước L4 của
+[`../THIET-KE-LIVE-DOI-B.md`](../THIET-KE-LIVE-DOI-B.md) §4. Lớp tiền, luật, nguồn ván: thiết kế đó (L2a–L2e, L2b) và
+[`../../THIET-KE-LIVE.md`](../../THIET-KE-LIVE.md).
 
 **Nguồn:**
 - Client Go88 `H:\out\go88_moi_PROJECT` (gọi **G**) và Hitclub `H:\out\hitclub_PROJECT` (gọi **H**), chỉ đọc, dưới `assets/scripts/`.
@@ -13,31 +14,41 @@ duyệt. Chưa viết mã. Lớp tiền, luật, nguồn ván: thiết kế đó
   1418-1430, 1872-1889`. Dòng khác: kiểm lại khi viết bước dùng nó (bài của bước dẫn `file:dòng`).
 - **[ĐỌC]** đọc nguyên văn · **[SUY]** suy ra, chưa chạy thật.
 
-Mục lục: 0 Cần lead cổng chốt · 1 Kết nối · 2 Tài Xỉu Live · 3 Xóc Đĩa Live · 4 Sảnh · 5 REST lịch sử cược · 6 TV · 7 Lỗi và bảo trì ·
+Mục lục: 0 Bảy câu đã chốt · 1 Kết nối · 2 Tài Xỉu Live · 3 Xóc Đĩa Live · 4 Sảnh · 5 REST lịch sử cược · 6 TV · 7 Lỗi và bảo trì ·
 8 Bẫy client (giữ) · 9 Ngoài phạm vi · 10 Sửa ghi chú cũ
 
-## 0. Cần lead cổng chốt
+## 0. Bảy câu đã chốt (lead cổng, 14/12)
 
-| # | Câu | Đề xuất |
+| # | Câu | Chốt |
 |---|---|---|
-| 1 | Chỗ cắm (thiết kế §5.4) | **D-A**: socket Live dùng đúng khung đăng nhập, ping, `[5, payload]` của socket mini (cùng lớp `WSHandlerBase`, §1) ⇒ thêm đường `live` và một zone vào phương ngữ đời B. Không chọn "chung socket mini" (đặt `urlSocketLiveGames` = URL mini, zone `MiniGame`): client mở một WebSocket THỨ HAI vào zone mini và nhận mọi khung đẩy của sảnh mini qua kênh Live (§1.3). Tệp của làn Phương ngữ mà D-A chạm (phối hợp trước khi viết): xem dưới bảng |
+| 1 | Chỗ cắm (thiết kế §5.4) | **D-A, duyệt**: socket Live dùng đúng khung đăng nhập, ping, `[5, payload]` của socket mini (cùng lớp `WSHandlerBase`, §1) ⇒ thêm đường `live` và một zone vào phương ngữ đời B. Không chọn "chung socket mini" (đặt `urlSocketLiveGames` = URL mini, zone `MiniGame`): client mở một WebSocket THỨ HAI vào zone mini và nhận mọi khung đẩy của sảnh mini qua kênh Live (§1.3). Zone trên dây `MiniGame2` (zone của nguồn HITCLUB thật), phục vụ ở chỗ của zone Dual như zone `Livestream` của Sunwin (§1.1). Tệp chạm, kể cả hạ tầng: dưới bảng. Thứ tự gộp: Tài Xỉu MD5 M3b trước, L4a vào main cùng đợt M3b (L4a xong trước thì cứ gửi, lead gỡ xung đột khi chép) |
 | 2 | Xóc Đĩa Live V2 (`vgmn_111`, lệnh 16000–16020, plugin `xocdia_live_v2_gateway_plugin`) | **Ngoài phạm vi**: sảnh không có lối vào (`T589/LobbyGameLaunchHandler.ts`); 2306 là V1 (`vgmn_109`, 14xxx) |
-| 3 | 15007 / 14007 gửi chung cho cả bàn hay riêng từng người | **Chung**, không có `b`: TX bỏ qua `b` của 15007, XĐ V1 chỉ đọc `b` khi có (`T774/XDLiveController.ts:1876`). Cược của chính mình đi bằng trả lời 15002 / 14002 |
-| 4 | Tip người chia (15017 / 14017) | L4 chưa tip: không gửi `tDC` ⇒ tab tip tắt (§2.2). Tip ảo (AK 74 / RK 33) là bước sau, nếu chủ muốn |
-| 5 | TV | Công tắc 2305 / 2306 KHÔNG mở trước vá client ẩn TV (thiết kế §6.1): không có `livestreamGames[gid]` thì TV vẫn tải `homeUrl?token=<access token>…` mỗi lần mở game (§6) |
-| 6 | Game đóng công tắc | Trả `errC: 10005` trong 15000 / 14000 / 15005 / 15006 / 15007 ⇒ client hiện "đang bảo trì" và sảnh đánh dấu bảo trì (§7) |
-| 7 | Lịch sử cược XĐ | Ô bảng XĐ V1 đọc `result.dice1..3` như TX (chép nhầm từ TX, §5) ⇒ hỏi chủ: vá client hay chấp nhận |
+| 3 | 15007 / 14007 gửi chung cho cả bàn hay riêng từng người | **Chung**, không có `b`: TX bỏ qua `b` của 15007, XĐ V1 chỉ đọc `b` khi có (`T774/XDLiveController.ts:1876`). Cược của chính mình đi bằng trả lời 15002 / 14002 và `bs[].b` của 15000 / 14000 |
+| 4 | Tip người chia (15017 / 14017) | L4 không tip: không gửi `tDC` ⇒ tab tip tắt (§2.2). Tip ảo (AK 74 / RK 33) là **một bước riêng sau L4** (sau L5 cũng được), có trong plan, không phải "nếu chủ muốn" |
+| 5 | TV | Công tắc 2305 / 2306 KHÔNG mở trước vá client ẩn TV (thiết kế §6.1): không có `livestreamGames[gid]` thì TV vẫn tải `homeUrl?token=<access token>…` mỗi lần mở game (§6). Vá ghi ở `VA-CLIENT.md` của CẢ HAI cổng, đánh dấu CHỜ GÓI, là mục bảo mật đi trước |
+| 6 | Game đóng công tắc | `errC: 10005` trong 15000 / 14000 / 15005 / 15006 / 15007 ⇒ client hiện "đang bảo trì" và sảnh đánh dấu bảo trì; 15002 / 14002 / 14010 khi đóng ⇒ cmd 1, không ghi gì (§7). Bài e2e có ca "đóng" |
+| 7 | Lịch sử cược XĐ | **Vá client**: ô XĐ V1 hiện kết quả XĐ (số đỏ / trắng, cùng chữ với `TableCellLSHXocDiaLive`) thay cho `result.dice1..3` chép nhầm từ TX (§5). Backend gửi một ô riêng của XĐ: `result.d1` = số đồng TRẮNG (cửa sáng), như `d1` của 14006 (đo 1 xong 14/12: tầng dây đổi từ số đỏ của luật, `d1` = 4 − đỏ); không bao giờ giả `dice1..3`. Cùng bản build với vá TV, CHỜ GÓI |
 
-Tệp D-A chạm (câu 1), tất cả dưới `backend/src/Platform.GameHost/`:
-- `Realtime/Dialects/SimmsJsonSocketDialect.cs`: `Served` (`:49`, thêm `live`), `ServesZone` (`:118`, thêm zone Live), `Kicked` (`:152`, zone
-  Live bị đá: im như zone mini).
+Tệp D-A chạm (câu 1). Dưới `backend/src/Platform.GameHost/`:
+- `Realtime/Dialects/SimmsJsonSocketDialect.cs`: `Served` (`:49`, thêm `live`), `ZoneOf` (`:111-115`, zone `MiniGame2` về zone Dual), `ServesZone`
+  (`:118`, thêm zone Dual), `Kicked` (`:152`, zone Live bị đá: im như zone mini; hết hạn ⇒ 105 như mọi socket).
 - `Realtime/Dialects/SocketDialects.cs`: `AddSimmsJson` (`:87-119`), truyền lệnh của hai game Live vào `ZoneCommands.ForGenerationB`.
-- `Realtime/ZoneCommands.cs`: `ForGenerationB` (`:236-264`), thêm khai báo lệnh (zone Live, plugin `taixiu_live_gateway_plugin` /
+- `Realtime/ZoneCommands.cs`: `ForGenerationB` (`:236-264`), thêm khai báo lệnh (zone Dual, plugin `taixiu_live_gateway_plugin` /
   `xocdia_live_gateway_plugin`, cmd).
 - Sảnh (L4d, §4): lệnh 10001 của socket mini — `ZoneCommands.cs:242-261` (theo sau bởi `Games/TaiXiu/Classic/TaiXiuClassicCommands.cs`
   `FollowedFromLobby`) — để đẩy 10003 / 10004; và `Games/Slots/LobbyJackpotRows.cs` (`SimmsJsonLobbyJackpotRows`, `:48`) nếu `lRs` đi qua 10000.
+  Lead cổng: nếu thêm người theo sau thứ hai của 10001 thì tổng quát hoá MỘT lần thành danh sách người theo sau (mỗi người nhận 10001 một
+  lần, giữ phép đếm), ghi rõ phần chung đổi lớn cỡ nào; không lồng hàm này trong hàm kia. Bắn Cá B3 cũng thêm lệnh đời B: ai sau thì rebase.
 - Mã mới của hai game ở thư mục bản trong họ (`Games/TaiXiu/LiveBigSmall/`, `Games/XocDia/LiveSevenGates/`), không chạm tệp trên ngoài các
   dòng đăng ký.
+
+Hạ tầng (lead cổng thêm khi duyệt):
+- `deploy/portal/Caddyfile:61` `@genbSockets path /ws/card /ws/mini`: thêm `/ws/live`. Không có bài tự thử Caddy cho cửa cổng:
+  `deploy/scripts/caddy-selftest.sh` chỉ thử Caddy của Sunwin (`/ws/cardgame`, `/ws/minigame`).
+- Profile của hai cổng (`backend/src/Platform.Api/Dialects/SimmsJson/SimmsJsonProfile.cs`, hiện không có `configLivestream`):
+  `configLivestream` ghi ĐỦ `urlSocketLiveGames`, `zoneNameLiveGames`, `isSubProtocol` và `urlCustomLiveGames` rỗng (§1.1).
+- `backend/tests/Platform.Architecture.Tests/DeployConsistencyTests.PortalDoor.cs`: số socket của profile 2 ⇒ 3, vẫn bằng `Served` và
+  `@genbSockets`.
 
 ## 1. Kết nối
 
@@ -48,6 +59,10 @@ Tệp D-A chạm (câu 1), tất cả dưới `backend/src/Platform.GameHost/`:
   (`:44-49`). Một socket cho mỗi cặp URL + zone, mọi gid trỏ về đó dùng chung (`:80-121`) ⇒ TX và XĐ chung một socket nếu profile để chung.
 - `connectWS` không lấy từng ô dự phòng: mục custom thiếu `url` / `zoneName` ⇒ `undefined` (`:84-85`) ⇒ profile luôn ghi đủ cả hai.
 - `urlSocketLiveGames`, `zoneNameLiveGames` **không có mặc định** (`T606/LivestreamConfigManager.ts:3-13`) ⇒ thiếu thì zone `null` trong mọi khung.
+  `GameConfigManager` có ô riêng `zoneNameLiveGames = "MiniGame3"` (G `T606/GameConfigManager.ts:380`, H `:387`) mà socket không đọc. Profile
+  của ta ghi `MiniGame2`: zone mà nguồn HITCLUB thật dùng cho chính hai game này (`backend/src/Platform.Infrastructure/Games/Live/Hit/HitGame.cs`,
+  đo sống 2026-11-08). Host phục vụ nó ở chỗ của zone Dual, như zone `Livestream` của Sunwin
+  (`SunwinSocketDialect.ZoneOf`); tên `ShakeDisk` của zone Dual không phục vụ trên dây đời B.
 - Có cờ subprotocol và `jwToken` ⇒ `new WebSocket(url, ["jwt", jwToken])` (`T020/WebSocketConnecter.ts:29-38`), như socket mini.
 
 ### 1.2 Khung [ĐỌC]
@@ -150,7 +165,8 @@ Cửa `eid` 0..6 theo nút (`T774/XDLiveEntryButton.ts:24, 82-83`): 0 "4 Đỏ",
   `iAd`, `mLC`.
 - **14005**: như 15005. **14007**: `bs[] {eid, v}` (chung, không `b`), `tTU`, `dlN`, `errC`. **14002** trả cược: `bs[] {eid, b, v}` (riêng).
 - **14006**: `d1`, `sid`, `wm`, `jpV`, `tJpV`, `iJp`, `jPEI` (cửa nổ hũ), `dlN`, `errC`. Client vẽ `d1` đồng đỏ nhưng sáng cửa `d1` và lưu cầu
-  `4 − d1` (`:1017-1049`) ⇒ nghĩa của `d1` chờ đo 1 (thiết kế §7); ta gửi `d1` theo đúng cách client sáng cửa (cửa `eid` = số trắng).
+  `4 − d1` (`:1017-1049`). Đo 1 (14/12, video HITCLUB 1311, 5 ván + 2 ván đối chứng): `d1` = **số đồng trắng**, đỏ = 4 − `d1` — khớp vế
+  sáng cửa và cầu, bác vế vẽ `chipDo`. Ta gửi `d1` = 4 − số đỏ của luật (cửa `eid` = số trắng), ở 14000 / 14006 / `htr` / sảnh 10000 `lRs`.
 - **14011**: `jpl[] {sid, eid, tJpV, us[] {u, jpV}, T}` và `jpPOIs[0]["0".."6"]` (phần trăm mỗi cửa) (`T774/PopupXDLiveLSHu.ts:12-17`).
 - **14016**: `ps[] {uid, m, a, dn}`; `ps.length ≤ 1` ⇒ "Không có người chơi trong danh sách này.". **606 / 202**: `tTU`.
 - **14008**: như 15008; `fu == "SYSTEM"` tô vàng; `cH[]` thêm `iB` (khác 0 ⇒ bỏ dòng).
@@ -174,7 +190,7 @@ Cửa `eid` 0..6 theo nút (`T774/XDLiveEntryButton.ts:24, 82-83`): 0 "4 Đỏ",
 ([`HOP-DONG-MINI-SLOT.md`](HOP-DONG-MINI-SLOT.md) mục 7, `T075/SlotLSCView.ts:57-76, 105-123`). Trả `{data: [{_source: {id, game_winlost,
 game_stake, created_time, created_time_ts, game_your_bet, game_ticket_status, game_name, amount_after, tsId}, result: {dice1, dice2, dice3}}],
 total}`. TX: `result.dice1..3`, `tsId == "1"` ⇒ nút chi tiết (`T101/LSCTXLiveItem.ts:12-56`). XĐ V1: ô bảng cũng đọc `dice1..3` và hiện
-Tài / Xỉu (`T774/LSCXDLiveItem.ts:12-65`) — §0 câu 7.
+Tài / Xỉu (`T774/LSCXDLiveItem.ts:12-65`) ⇒ chốt câu 7: vá client, ô hiện số đỏ / trắng; backend gửi ô riêng của XĐ, không giả `dice1..3`.
 
 ## 6. TV
 
@@ -188,6 +204,8 @@ có mục mà thiếu `urlHtml` ⇒ `undefined.includes` ném. Hai game không c
 - `[5, {cmd: 1, c, mgs}]`: `T589/MiniGameNode.ts:943-968` hiện `mgs` trong popup; `c` 3001 (hết giờ cược) và 3010 im lặng; "Lỗi khi thực hiện
   số dư" đổi thành "Bạn không đủ số dư". Mã: 3001, 3006 thiếu tiền, 3007 đá, 3010 (`T084/GameLiveBaseData.ts:11-15`).
 - Cược bị từ chối (hết giờ theo đồng hồ server, vượt trần, cấm giữ hai cửa TX, ván không còn nhận) ⇒ cmd 1 với mã và chữ; không ghi gì.
+- Game đóng công tắc (chốt câu 6): 15002 / 14002 / 14010 ⇒ cmd 1, không ghi gì; các khung 15000 / 14000 / 15005 / 15006 / 15007 mang `errC 10005`.
+- Lệnh Live không khai báo (15009, 15010, 15015, 15016, 15018, tip 15017 / 14017 khi L4 chưa tip): bỏ qua như mọi lệnh lạ của host (không trả).
 - `errC 10005` (§0 câu 6): TX popup "Tài xỉu livestream đang bảo trì, vui lòng quay lại sau." khi profile `isNeedCheckMaintainTxLiveFromServer`
   (mặc định bật); XĐ "Xóc đĩa livestream đang bảo trì, vui lòng quay lại sau."; hết bảo trì ⇒ client tự 15012 + 15000.
 

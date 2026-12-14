@@ -310,6 +310,14 @@ Trình duyệt dưới CSP cổng: máy chủ tĩnh của làn, CSP như `deploy
   - Sau khi bản build có vá ra (không trước): đóng băng lại kho `go88-fouls.json` bằng `tools/maubinh-diff/go88-labels.mjs --freeze`
     (§13.1). Bài "16 cặp dạng" của `Go88ClientOracleTests` đổi thành 0 cặp.
 
+- **L1 và L2 — Live đời B: ẩn TV, ô lịch sử cược Xóc Đĩa Live** (lead cổng chốt 14/12, [`../go88/HOP-DONG-LIVE.md`](../go88/HOP-DONG-LIVE.md)
+  mục 0 câu 5 và 7; làn Live đời B nêu, CHƯA LÀM). Cùng vá với Go88 (mục L1, L2 trong "Chờ gói" của
+  [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, cách sửa, người chơi thấy gì khác và cách kiểm ghi ở đó). Công tắc 2305 / 2306 KHÔNG mở
+  trước khi bản build có hai vá này phát hành. Ở Hitclub chỉ khác số dòng và thư mục:
+  - **L1 — ẩn TV**: TX `T099/TXLiveController.ts:115` (và `:592`, `:767`), thân `setTVUrl` `:1226-1228`, `getLiveUrl` `:1229-1265`; XĐ
+    `T775/XDLiveController.ts:369` (và `:1682`), thân `setTVUrl` `:1538-1540`, `getLiveUrl` `:1541-1577`.
+  - **L2 — ô lịch sử cược XĐ**: `T775/LSCXDLiveItem.ts:12-65` (khác Go88 đúng một dòng import); chữ ở `T775/TableCellLSHXocDiaLive.ts:95-111`.
+
 ### C3 — đổi asset `_frompack` về tên gốc (chủ chọn cách (ii) 14/12; đã làm, chờ gói)
 
 **Lỗi.** Đội dịch ngược đặt mọi asset không rõ đường dẫn gốc vào 64 thư mục `_frompack`, tên `<tên gốc>_<8 ký tự đầu uuid>`; riêng
