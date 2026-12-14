@@ -226,7 +226,7 @@ mục 2.1):
   access log: `verify?token=` mang `session_id`, `Sec-WebSocket-Protocol` mang `token2`. `DeployConsistencyTests` đối chiếu các đường
   này với hằng số trong mã (mọi tệp `SimmsJsonRest*.cs` từ C7a: hằng ở tệp partial trước đó lọt khỏi bài). `/api/history/*` có dấu sao
   vì client gọi `…/bets/?from=…` (có gạch chéo cuối), mà matcher `path` của Caddy so đúng từng ký tự.
-- So từng khoá với profile tạm, CHỈ khác chín chỗ — sáu của 2.1, thêm `bet_history_url` từ Pha 3 C7a, `jackpot_history_url` và `dua_top_tx` từ C7b (bài test so cây JSON, đòi đúng tập khác biệt này, và ghim nguyên byte `cfWeb`,
+- So từng khoá với profile tạm, CHỈ khác mười chỗ — sáu của 2.1, thêm `bet_history_url` từ Pha 3 C7a, `jackpot_history_url` và `dua_top_tx` từ C7b, `rankingConfig.urlRanking` từ C7c (bài test so cây JSON, đòi đúng tập khác biệt này, và ghim nguyên byte `cfWeb`,
   `configLobby`; profile chỉ đi bằng JSON nên chỉ có một mã hoá). Hai chỗ `cfWeb`, `configLobby` thêm ở B6 (lead cổng duyệt S2, S3 ngày
   14/12) sau khi e2e trên bản build Hitclub a4589828e bắt được lỗi; dòng client dẫn theo nguồn đã vá của bản build đó (Hitclub `H:\clients\hitclub`
   a4589828e, Go88 `H:\clients\go88-m1` 41bdc9a8):
@@ -242,6 +242,7 @@ mục 2.1):
 | `bet_history_url` | không có | `https://<host>/api/history/bets` | nút lịch sử cược của Tài Xỉu, Mini Poker, Kim Cương, Trên Dưới (Pha 3 C7a; `HOP-DONG-MINI-SLOT.md` §7.1). Client đọc thành `getSlotsTransactionURL` (GCM:754) rồi nối `/?from=…&size=…&game_id=vgmn_N` |
 | `jackpot_history_url` | không có | `https://<host>/api/history/jackpots` | nút lịch sử nổ hũ của Mini Poker, Kim Cương, Trên Dưới (Pha 3 C7b; `HOP-DONG-MINI-SLOT.md` §7.2). Client (GCM:754) nối `?game_id=<số>&offset=…&limit=…`, không token |
 | `dua_top_tx` | không có | `https://<host>/api/history/top` | nút xếp hạng của Mini Poker, Kim Cương, Trên Dưới (Pha 3 C7b; `HOP-DONG-MINI-SLOT.md` §7.3). Client đọc thành `duatopTxURL` (GCM:754), POST `?type=turnover&from=0&size=20&gid=vgmn_N` kèm `X-TOKEN` |
+| `rankingConfig` | không có | `{urlRanking: "https://<host>/api/history/ranking/"}` | nút xếp hạng Tài Xỉu (Pha 3 C7c; `HOP-DONG-TAI-XIU.md` §6). Client (GCM:1283-1284) nối `top/vgmn_100/{daily\|weekly}/win` hoặc `top-jp/vgmn_100/{daily\|weekly}`, GET kèm `X-TOKEN`. Chỉ khoá `urlRanking`: tab mặc định theo client |
 
 - Giữ nguyên: `user.{login_url, verify_token_url, logout_url, auth_url}`, `server_vg.card_game.{uri, isNeedVerifyTokenFirst: false,
   isSkipVerifyWhenLogin: false}`, `server_vg.mini_game.uri`, `pay.urls.postSafeLoad`, `isEnableRecaptcha: 0`, `popupFAQRemoteConfig: {}`.

@@ -200,7 +200,7 @@ Mỗi bước: việc → hiện vật kiểm được + phép đột biến ch�
    - Lead cổng duyệt plan 14/12, chia ba phần:
      - C7a: profile + lịch sử cược bốn game;
      - C7b: lịch sử nổ hũ + `dua_top_tx` + FAQ;
-     - C7c (để sau): xếp hạng Tài Xỉu qua `rankingConfig.urlRanking`.
+     - C7c: xếp hạng Tài Xỉu qua `rankingConfig.urlRanking`.
    - FAQ: chỉ ảnh luật trong bản build khớp luật đang chạy mới vào profile. Ảnh Tài Xỉu sai luật hũ ⇒ bỏ khoá `taixiuBalance`.
    - **C7a xong 2026-12-14** (nhánh `portal/mini-genb`; chi tiết ở `../../NHAT-KY.md`): `GET /api/history/bets`, khoá `bet_history_url`.
      Mỗi game đọc đúng hàng của chủ `X-TOKEN`: ván đã quyết toán, lượt quay, phiên. Hợp đồng: `HOP-DONG-TAI-XIU.md` §6,
@@ -209,6 +209,10 @@ Mỗi bước: việc → hiện vật kiểm được + phép đột biến ch�
      `POST /api/history/top` (khoá `dua_top_tx`, ròng trong ngày nghiệp vụ). Tên người chơi luôn là tên hiển thị. FAQ: lead cổng chọn
      không phục vụ khoá nào (`miniPoker`, `kimcuong`, `updown`), vì ảnh 1195 px bị cắt trong popup màn dọc 614 px. Ảnh Trên Dưới còn lệch
      luật hũ. Đề xuất vá client cho màn dọc chờ chủ. Hợp đồng: `HOP-DONG-MINI-SLOT.md` §7.2–7.4, `HOP-DONG-TREN-DUOI.md` §7.
+   - **C7c xong 2026-12-14** (cùng nhánh): khoá `rankingConfig.urlRanking`, hai tuyến `GET /api/history/ranking/top/{gid}/{kỳ}/win` và
+     `…/top-jp/{gid}/{kỳ}`, cần `X-TOKEN`. Kỳ là ngày hoặc tuần nghiệp vụ (thứ Hai 00:00 giờ VN, `BusinessCalendar.WeekStartOf`), 20 dòng.
+     Tab "Tổng thắng" đọc `ITaiXiuRanking` của Sunwin, không sửa dòng nào. Tab hũ đọc `game.jackpot_share`. Chỉ `vgmn_100` có dữ liệu;
+     gid khác trả rỗng, Tài Xỉu MD5 thêm nhánh của nó. Hợp đồng: `HOP-DONG-TAI-XIU.md` §6.
 8. **Lên hai cổng.**
    - Deploy; game-probe PASS; cấu hình phế 1%.
    - Mở Kim Cương trên từng cổng, chỉ sau khi dây đời B (bước 1 phần B) đã chạy trên cổng đó, và **hỏi chủ trước**. Mở công tắc game

@@ -292,7 +292,7 @@ Gọi từ client [AGENT]; địa chỉ lấy từ cấu hình khởi động (`
 |---|---|---|
 | `GET {bet_history_url}/?from=&size=&game_id=vgmn_100`, header `X-TOKEN: <session_id>` | `{data:[{_source:{id,game_winlost,game_stake,created_time,game_your_bet},result:{dice1,dice2,dice3}}],total}`. `dice*` là **số** 1–6 (client cộng để ra Tài/Xỉu). `game_your_bet` là chuỗi, client tách theo các mốc "Hoàn trả", "Nhận ", "Jackpot", "Tổng đặt" | `SlotLSCView.ts:60-75`; `GameHTTPManager.ts:169`; GCM:754; `LSCTXItem.ts:27-70` |
 | `GET {top_user_url}?type=turnover&from=0&size=20&gid=vgmn_100` (mỗi `1002`) | `data[].{user_id, fullname, game_winlost, agency_id}`: tô màu chat theo top | GPM:826-858 |
-| `GET {rankingConfig.urlRanking}top/vgmn_100/{daily\|weekly}/win`; tab hũ `top-jp/vgmn_100/{daily\|weekly}` | `data[].{fullname, game_winlost\|total, uid, username}` | PXH:361-362, 416-427, 779-802; GCM:1283-1284 |
+| `GET {rankingConfig.urlRanking}top/vgmn_100/{daily\|weekly}/win`; tab hũ `top-jp/vgmn_100/{daily\|weekly}`; header `X-TOKEN` khi có phiên | `data[].{fullname, game_winlost\|total, uid, username}`; rỗng ⇒ "Chưa có lịch sử thắng" / "…nổ hũ" | PXH:361-362, 416-427, 755-835; GCM:1283-1284 |
 
 **Đã làm — lịch sử cược (Pha 3 C7a, 2026-12-14).** `GET /api/history/bets/?from=&size=&game_id=vgmn_100`, khoá profile `bet_history_url`
 (`HOP-DONG-DANG-NHAP.md` §1.5). Mã: `Platform.Api/Dialects/SimmsJson/SimmsJsonRest.History.cs`, bộ đọc `TaiXiuBetHistoryStore`.
@@ -310,8 +310,26 @@ Gọi từ client [AGENT]; địa chỉ lấy từ cấu hình khởi động (`
     `indexOf("Nhận ")`) ⇒ xuống dòng trước `Nhận`; luôn xuống dòng sau `Tổng đặt`;
   - màn dọc: in nguyên.
   Chữ `Nhận ` (có dấu cách) và `Jackpot` là mốc client dò: đổi chữ thì giữ hai mốc này.
-- Hai dòng sau của bảng chưa làm. `top_user_url` giữ như hôm nay: profile không gửi, Go88 bỏ qua; Hitclub gọi vào trang, nhánh lỗi, vô hại.
-  Xếp hạng qua `rankingConfig.urlRanking` (ngày, tuần, tab hũ) để sau, lead cổng gọi là C7c; tới lúc đó nút xếp hạng Tài Xỉu báo lỗi.
+- `top_user_url` chưa làm, giữ như hôm nay: profile không gửi, Go88 bỏ qua; Hitclub gọi vào trang, nhánh lỗi, vô hại.
+
+**Đã làm — xếp hạng (Pha 3 C7c, 2026-12-14).** Profile gửi `rankingConfig: {urlRanking: "https://<host>/api/history/ranking/"}`; chỉ một
+khoá này, nên popup mở theo mặc định của client: tab "Tổng thắng" và tab tuần (`tabLeftRankingDefault` = `tabRightRankingDefault` = 0,
+PXH:111-125, GCM:388-389). Mã: `Platform.Api/Dialects/SimmsJson/SimmsJsonRest.Ranking.cs`.
+- Hai tuyến `GET`, cần phiên (`X-TOKEN`, GameHTTPManager.ts:49-52). Không có phiên ⇒ `code` 401, không có `data`.
+  - `/api/history/ranking/top/{gid}/{daily|weekly}/win`: tab "Tổng thắng".
+  - `/api/history/ranking/top-jp/{gid}/{daily|weekly}`: tab hũ.
+- `data[]` = `{uid, username, fullname, game_winlost}`, tối đa 20 dòng, nhiều nhất trước, hoà thì id nhỏ trước. `username` và `fullname`
+  đều là **tên hiển thị**: tên đăng nhập không rời server. `uid` = id người chơi, để `ItemPoint` tô dòng của chính mình (T611/ItemPoint.ts:27-64).
+- Không gửi `date`, `next`, `prev`: có đủ ba khoá thì popup bật khung chọn ngày (PXH:756-773). Không gửi `event`.
+- Kỳ là ngày nghiệp vụ, hoặc tuần nghiệp vụ từ thứ Hai 00:00 tới thứ Hai sau, giờ Asia/Ho_Chi_Minh (lead cổng 14/12). Mốc tuần tính ở một chỗ:
+  `BusinessCalendar.WeekStartOf` (quy tắc 14).
+- "Tổng thắng": định nghĩa top ngày của Sunwin, đọc qua `ITaiXiuRanking.ReadNetWinningsAsync` (không sửa dòng nào). Ròng = hoàn + trả − cược
+  trên các ván **đã quyết toán** trong kỳ; tên lớn của đám đông xếp chung (chủ 16/10); bỏ tài khoản test; chỉ ròng > 0. Đọc 1.000 ván mỗi lần,
+  theo sid, cộng dồn.
+- Tab hũ: tổng `game.jackpot_share.won` của các lần nổ Tài Xỉu (status 2) có `decided_at` trong kỳ, theo từng tên. Gồm cả tên của bàn ảo
+  (không vào ví), như `1013` liệt kê; bỏ tài khoản test. Tên là `display_name` của phần chia mới nhất.
+- `gid` khác `vgmn_100`, hay kỳ khác `daily`/`weekly` ⇒ `data` rỗng ⇒ popup hiện "Chưa có lịch sử thắng" / "Chưa có lịch sử nổ hũ".
+  Tài Xỉu MD5 (`isEnableChooseType` gồm nó, PXH:362) thêm nhánh gid của nó ở hai hàm `RankingWinsAsync`, `RankingJackpotsAsync`.
 
 ## 7. So với Sunwin
 

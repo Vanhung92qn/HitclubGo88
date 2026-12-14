@@ -18,6 +18,10 @@ public sealed partial class DeployConsistencyTests
     /// <summary>Their jackpot history (Pha 3, C7b): SimmsJsonRest.Boards.cs's JackpotHistoryPath.</summary>
     private const string JackpotHistoryPath = "/api/history/jackpots";
 
+    /// <summary>Tài Xỉu's ranking, its two tabs (Pha 3, C7c): SimmsJsonRest.Ranking.cs's RankingWinsPath and RankingJackpotsPath.</summary>
+    private const string RankingWinsPath = "/api/history/ranking/top";
+    private const string RankingJackpotsPath = "/api/history/ranking/top-jp";
+
     [Fact]
     public void The_portal_door_sends_every_generation_b_rest_path_to_the_api_and_nothing_else_of_it()
     {
@@ -31,12 +35,14 @@ public sealed partial class DeployConsistencyTests
             .SelectMany(file => Regex.Matches(File.ReadAllText(file), @"public const string \w+Path = ""(/[^""]+)"";").Select(m => m.Groups[1].Value))
             .ToList();
         var profilePaths = Regex.Matches(Regex.Match(profile, @"Paths = \[([^\]]*)\];").Groups[1].Value, @"""(/[^""]+)""").Select(m => m.Groups[1].Value).ToList();
-        Assert.Equal(9, restPaths.Count);
+        Assert.Equal(11, restPaths.Count);
         Assert.Equal(4, profilePaths.Count);
         // Known paths, one of each file: a reading of the wrong place finds neither.
         Assert.Contains("/api/user/verify", restPaths);
         Assert.Contains(HistoryPath, restPaths);
         Assert.Contains(JackpotHistoryPath, restPaths);
+        Assert.Contains(RankingWinsPath, restPaths);
+        Assert.Contains(RankingJackpotsPath, restPaths);
 
         var door = ReadLines("deploy/portal/Caddyfile");
         var routed = Assert.Single(door, l => l.StartsWith("@genbRest path ", StringComparison.Ordinal))["@genbRest path ".Length..]

@@ -3,6 +3,70 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Pha 3 đợt 1, C7c: xếp hạng Tài Xỉu đời B (ngày, tuần, tab hũ) (nhánh `portal/mini-genb`)
+
+- **Việc** (bước 7 của `cong/go88/THIET-KE-SOCKET-MINI.md`, phần C7c; lead cổng duyệt plan 14/12): nút xếp hạng của Tài Xỉu trên client đời B.
+  - Client (T611/PopupXepHangGame.ts:410-460) gọi `GET {rankingConfig.urlRanking}top/vgmn_100/{daily|weekly}/win` (tab "Tổng thắng")
+    hoặc `…top-jp/vgmn_100/{daily|weekly}` (tab hũ), kèm `X-TOKEN`. Trước C7c profile không có `rankingConfig` ⇒ nút gọi vào chỗ không có.
+- **Tệp chính**
+  - `Platform.Api/Dialects/SimmsJson/SimmsJsonRest.Ranking.cs` (mới): hai tuyến, `PeriodOf`, `TaiXiuWinnersAsync`.
+  - `SimmsJsonProfile.cs`: khoá `rankingConfig: {urlRanking}`, dựng từ origin của chính cổng.
+  - `Platform.Core/Time/BusinessCalendar.cs`: `WeekStartOf` (thứ Hai của tuần nghiệp vụ).
+  - `JackpotStore.ReadTopWinnersAsync` + `JackpotWinner` (mới).
+  - Cửa cổng không đổi: hai đường nằm dưới `/api/history/*` (C7a). `DeployConsistencyTests.PortalDoor.cs` ghim 11 đường, đòi có cả hai.
+  - **Không đổi dòng nào**: `MiniGameRanking.cs`, `ITaiXiuRanking.cs`, `TaiXiuRankingStore.cs` (`git diff` trống trên cả ba).
+- **Nghiệp vụ** (lead cổng chốt 14/12)
+  - Kỳ: ngày nghiệp vụ, hoặc tuần nghiệp vụ từ thứ Hai 00:00 tới thứ Hai sau, giờ Asia/Ho_Chi_Minh. Mốc tuần tính ở MỘT chỗ
+    (`BusinessCalendar.WeekStartOf`, suy từ ngày nghiệp vụ), không tính tay ở tệp REST (quy tắc 14).
+  - 20 dòng, nhiều nhất trước, hoà thì id nhỏ trước. `username` = `fullname` = **tên hiển thị**; tên đăng nhập không rời server.
+  - "Tổng thắng": định nghĩa top ngày của Sunwin (`ITaiXiuRanking`): ròng = hoàn + trả − cược trên ván đã quyết toán trong kỳ, tên lớn của
+    đám đông xếp chung, bỏ tài khoản test / đám đông / tài khoản khoá; chỉ ròng > 0. Đọc 1.000 ván mỗi lần theo sid rồi cộng dồn.
+  - Tab hũ: tổng `jackpot_share.won` của các lần nổ Tài Xỉu (status 2) có `decided_at` trong kỳ. Tên lấy từ `jackpot_share.display_name`
+    (phần chia mới nhất), như `1013` liệt kê, kể cả tên của bàn ảo (`wallet` = false); bỏ tài khoản test. Plan viết "tên từ
+    `identity.player`": lệch có chủ ý, vì tên bàn ảo không có dòng `identity.player`.
+  - Chỉ trả `{uid, username, fullname, game_winlost}`; không `date`/`next`/`prev` (có đủ ba thì popup bật khung chọn ngày), không `event`.
+  - Rẽ nhánh theo gid: chỉ `vgmn_100`; gid khác, hay kỳ khác `daily`/`weekly` ⇒ danh sách rỗng ⇒ popup hiện "Chưa có lịch sử …".
+    Tài Xỉu MD5 (làn riêng) thêm nhánh của nó ở `RankingWinsAsync`, `RankingJackpotsAsync`.
+  - Không phiên ⇒ `code` 401, không `data`. Popup mở theo mặc định của client (Tổng thắng + Tuần): profile không gửi `tabLeftDefault`.
+- **Kiểm**
+  - `GenBTaiXiuRankingTests` (PG, 4 bài):
+    - tab thắng: biên tuần (giây đầu thứ Hai, giây cuối Chủ nhật trước, giây đầu thứ Hai sau), biên ngày, ròng 0 và âm bị bỏ, hoà theo id,
+      1.050 ván của một người (qua hai lần đọc), đường lạ trả rỗng;
+    - tab hũ: biên kỳ, tên bàn ảo, lần nổ bị huỷ, game khác (Bầu Cua), tài khoản test bị bỏ;
+    - không phiên ⇒ 401; profile ⇒ gọi đúng URL dưới `urlRanking`.
+    - Đồng hồ API giữ ở thời điểm thật lúc chạy, kết quả mong đợi tính từ mốc của chính lần chạy (không bom giờ). Mọi câu trả lời soát
+      từng byte: không có tên đăng nhập.
+  - `BusinessCalendarTests`: thứ Hai của từng ngày trong tuần (cả qua năm), tuần đổi lúc 00:00 VN chứ không 00:00 UTC.
+  - Hồi quy top ngày Sunwin (lead đòi): `MiniGameRankingTests` 15 (trong Api.Tests 116/116), `TaiXiuRankingStoreTests` 3,
+    `CrowdBigEntryTopTests` 2, `LobbyGoldenBoardTests` 5 (Ledger 10/10); `LobbyEndpointContractTests`, `GenBBoardsTests` 4,
+    `GenBTaiXiuRankingTests` 4 (Identity 14/14); Architecture 96/96; Core 100/100. Chạy trên build `--no-incremental`.
+- **Đột biến** (khôi phục bằng ghi tệp mới, kiểm sha256 với bản sao): mười một phép, đều ĐỎ đúng chỗ:
+  - M1 `TaiXiuRankingStore` trả tên đăng nhập (chỉ để đột biến; tệp không đổi); M2 tab hũ trả tên đăng nhập;
+  - M3 mốc tuần theo UTC; M4 tuần từ Chủ nhật (`BusinessCalendarTests`);
+  - M5 tính giây đầu ngày sau; M6 chỉ đọc một lần 1.000 ván;
+  - M7 giữ tài khoản test; M8 bỏ lọc game ở tab hũ;
+  - M9 tab thắng không cần phiên;
+  - M10 đổi tên khoá profile `urlranking` (`GenerationBRestTests`);
+  - M11 hằng đường viết lệch dạng (`DeployConsistencyTests`).
+- **Số đo** (EXPLAIN ANALYZE, PostgreSQL 18.7): DB nháp có 20.000 người chơi, 50.400 ván Tài Xỉu (một ván một phút, năm tuần; tuần đo có
+  10.080 ván), 30 vị thế người chơi + 2 vị thế đám đông + 3 tên lớn mỗi ván; 365 lần nổ Tài Xỉu (60 phần mỗi lần) và 365 của Bầu Cua.
+  Tham số lập kế hoạch như cổng (`random_page_cost` 1.1, `effective_cache_size` 256MB, `deploy/compose.portal.yml`), lập kế hoạch
+  theo từng lần gọi như Npgsql (`plan_cache_mode = force_custom_plan`). Hình dạng nặng chạy ba lần, sandbox hai lần; máy đang chạy việc
+  của phiên khác.
+  - Tab "Tổng thắng", tuần: mỗi lần đọc 62–265 ms (đi `uq_round_sid`, `round_player_pkey`, `ix_crowd_chunk_big`, toàn bộ đệm); trang cuối
+    (80 ván) 27–49 ms; **cả tuần (11 lần đọc) 1,1–1,8 s**. Thời gian nằm ở gom ~32.000 vị thế và trả ~20.000 dòng mỗi trang.
+  - Cùng tuần, hình dạng sandbox (3 người thật mỗi ván): cả tuần 230–490 ms, mỗi lần đọc 18–68 ms.
+  - Tab hũ: tuần 1,8–6,5 ms, ngày 0,6–5,6 ms.
+  - Với tham số mặc định của container test (`random_page_cost` 4) kế hoạch quét tuần tự `round_player`: cả tuần ~3,6 s. Cổng không chạy
+    tham số đó.
+  - Hình dạng nặng vượt ngưỡng ~500 ms lead đặt ⇒ **không thêm cache hay chỉ mục**. Lead cổng chọn (14/12): **giữ nguyên** — cổng là
+    sandbox chỉ có tài khoản chủ và tài khoản thử, hình dạng sandbox đo dưới 500 ms; hình dạng nặng giả định 30 người thật mỗi ván.
+    Quay lại khi một cổng có vài chục tài khoản thật chơi Tài Xỉu đời B: khi đó làm cache theo kỳ trong API (giữ tổng chạy, chỉ đọc
+    ván mới sau `afterSid`, như `MiniGameRanking`).
+- **Cạm bẫy**
+  - Kết quả mong đợi của bài tab hũ phụ thuộc thứ trong tuần lúc chạy (giữa tuần thì lần nổ "đầu ngày" cũng nằm trong tuần): tính bằng
+    hàm đối chiếu từ mốc của lần chạy, không viết cứng.
+
 ## 2026-12-14 — Lead: gộp và deploy M4 Mậu Binh 2004 (V580) + hai bản vá test; đo bảng Live cho V587
 
 - **Gộp:** chuỗi của làn cổng `9b4587a8..cf26559b` (bài đóng Tài Xỉu đời B kể lại khi máy nặng; M4 Mậu Binh 2004 lên mọi host,

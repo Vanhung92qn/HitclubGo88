@@ -1,0 +1,148 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Platform.Core.Identity;
+using Platform.Core.Time;
+using Platform.Infrastructure.Games.Jackpot;
+using Platform.Infrastructure.Games.TaiXiu;
+
+namespace Platform.Api.Dialects.SimmsJson;
+
+/// <summary>
+/// Tài Xỉu's ranking on the generation-B clients (Pha 3 step 7, C7c; docs/cong/go88/HOP-DONG-TAI-XIU.md §6). The popup asks
+/// <c>GET {rankingConfig.urlRanking}top/{gid}/{daily|weekly}/win</c> on its "Tổng thắng" tab and <c>top-jp/{gid}/{daily|weekly}</c> on
+/// its jackpot tab (T611/PopupXepHangGame.ts:416-425), the session in <c>X-TOKEN</c> (T606/GameHTTPManager.ts:49-52); it opens on
+/// "Tổng thắng" and the week (:111-125, the client's defaults). Each row names a player by its display name alone: the login name never
+/// leaves here.
+/// <list type="bullet">
+/// <item>Tổng thắng: Sunwin's day top, over the business day or week — each player's net winnings of the rounds settled in it, the big
+/// names of the crowd among them (ITaiXiuRanking, as MiniGameRanking reads it), above 0 only.</item>
+/// <item>Jackpot: each name's shares of the pops decided in it (JackpotStore.ReadTopWinnersAsync), the names the 1013 lists.</item>
+/// <item>The day and the week are the business ones (CLAUDE.md rule 14): BusinessCalendar's day, and its week from Monday 00:00 in
+/// Vietnam (the portal lead, 2026-12-14).</item>
+/// <item>A game these do not serve, or a period the client never asks for, is an empty list: the popup shows "no data". Tài Xỉu MD5
+/// (its own lane) adds its gid to <see cref="RankingWinsAsync"/> and <see cref="RankingJackpotsAsync"/>.</item>
+/// </list>
+/// No <c>date</c>, <c>next</c> or <c>prev</c> in the answer: with the three the popup would show a date picker (PXH:756-773).
+/// </summary>
+internal static partial class SimmsJsonRest
+{
+    /// <summary>The ranking's root, the profile's <c>rankingConfig.urlRanking</c>: the client appends <c>top/…</c> or <c>top-jp/…</c> to it.</summary>
+    public const string RankingRoot = "/api/history/ranking/";
+
+    /// <summary>The "Tổng thắng" tab's path, under <see cref="RankingRoot"/>; then <c>/{gid}/{daily|weekly}/win</c>.</summary>
+    public const string RankingWinsPath = "/api/history/ranking/top";
+
+    /// <summary>The jackpot tab's path, under <see cref="RankingRoot"/>; then <c>/{gid}/{daily|weekly}</c>.</summary>
+    public const string RankingJackpotsPath = "/api/history/ranking/top-jp";
+
+    private const string Daily = "daily";
+    private const string Weekly = "weekly";
+
+    /// <summary>Rows sent: as many as <c>dua_top_tx</c>'s (the portal lead, 2026-12-14); the popup shows every row it is sent.</summary>
+    private const int RankingMostRows = 20;
+
+    /// <summary>Rounds one read of the net winnings adds: a week of Tài Xỉu is some 10,000 rounds, ten reads.</summary>
+    private const int RankingRoundsPerRead = 1_000;
+
+    private static void AddRanking(IServiceCollection services)
+    {
+        // Sunwin's lobby registers the same (LobbyEndpoints): whichever comes first is the one.
+        services.TryAddSingleton<ITaiXiuRanking, TaiXiuRankingStore>();
+        services.TryAddSingleton<JackpotStore>();
+    }
+
+    /// <summary>The "Tổng thắng" tab: <paramref name="gid"/>'s net winners over <paramref name="period"/>.</summary>
+    private static async Task<object> RankingWinsAsync(HttpContext http, IIdentityService identity, string gid, string period, CancellationToken ct)
+    {
+        var session = await identity.AuthenticateSessionAsync(SessionOf(http) ?? "", ct);
+        if (session is null)
+        {
+            return Error(SessionEndedCode, IdentityMessages.SessionEnded);
+        }
+
+        var services = http.RequestServices;
+        if (PeriodOf(services, period) is not (var from, var until))
+        {
+            return new TopReply(Ok, OkCode, "", []);
+        }
+
+        return gid switch
+        {
+            TaiXiuHistory => await TaiXiuWinnersAsync(services.GetRequiredService<ITaiXiuRanking>(), from, until, ct),
+            _ => new TopReply(Ok, OkCode, "", []),
+        };
+    }
+
+    /// <summary>The jackpot tab: what <paramref name="gid"/>'s pops over <paramref name="period"/> shared to each name.</summary>
+    private static async Task<object> RankingJackpotsAsync(HttpContext http, IIdentityService identity, string gid, string period, CancellationToken ct)
+    {
+        var session = await identity.AuthenticateSessionAsync(SessionOf(http) ?? "", ct);
+        if (session is null)
+        {
+            return Error(SessionEndedCode, IdentityMessages.SessionEnded);
+        }
+
+        var services = http.RequestServices;
+        if (PeriodOf(services, period) is not (var from, var until))
+        {
+            return new TopReply(Ok, OkCode, "", []);
+        }
+
+        return gid switch
+        {
+            TaiXiuHistory => new TopReply(Ok, OkCode, "", [.. (await services.GetRequiredService<JackpotStore>()
+                .ReadTopWinnersAsync(TaiXiuRoundStore.GameId, from, until, RankingMostRows, ct))
+                .Select(winner => TopRowOf(winner.PlayerId, winner.DisplayName, winner.Won))]),
+            _ => new TopReply(Ok, OkCode, "", []),
+        };
+    }
+
+    /// <summary>
+    /// The bounds of the business day or week holding now, as the client names it (<c>daily</c>, <c>weekly</c>); null for any other name.
+    /// Both from <see cref="BusinessCalendar"/>, never from the database's clock.
+    /// </summary>
+    private static (DateTimeOffset From, DateTimeOffset Until)? PeriodOf(IServiceProvider services, string period)
+    {
+        var calendar = services.GetRequiredService<BusinessCalendar>();
+        var today = calendar.BusinessDayOf(services.GetRequiredService<TimeProvider>().GetUtcNow());
+        var monday = BusinessCalendar.WeekStartOf(today);
+        return period switch
+        {
+            Daily => (calendar.StartOf(today), calendar.StartOf(today.AddDays(1))),
+            Weekly => (calendar.StartOf(monday), calendar.StartOf(monday.AddDays(7))),
+            _ => null,
+        };
+    }
+
+    /// <summary>
+    /// Tài Xỉu's net winners of [<paramref name="from"/>, <paramref name="until"/>): the rounds settled in it read
+    /// <see cref="RankingRoundsPerRead"/> at a time, by session number, each player's nets summed; above 0 only, the most first, ties by the
+    /// lower id. A player's name is the one its last round read was joined with.
+    /// </summary>
+    private static async Task<TopReply> TaiXiuWinnersAsync(ITaiXiuRanking ranking, DateTimeOffset from, DateTimeOffset until, CancellationToken ct)
+    {
+        var nets = new Dictionary<long, (string DisplayName, long Net)>();
+        var afterSid = 0L;
+        while (true)
+        {
+            var read = await ranking.ReadNetWinningsAsync(from, until, afterSid, RankingRoundsPerRead, ct);
+            foreach (var player in read.Players)
+            {
+                nets[player.PlayerId] = (player.DisplayName, (nets.TryGetValue(player.PlayerId, out var known) ? known.Net : 0) + player.Net);
+            }
+
+            if (read.Rounds < RankingRoundsPerRead)
+            {
+                break;
+            }
+
+            afterSid = read.LastSid;
+        }
+
+        return new TopReply(Ok, OkCode, "", [.. nets
+            .Where(entry => entry.Value.Net > 0)
+            .OrderByDescending(entry => entry.Value.Net)
+            .ThenBy(entry => entry.Key)
+            .Take(RankingMostRows)
+            .Select(entry => TopRowOf(entry.Key, entry.Value.DisplayName, entry.Value.Net))]);
+    }
+}

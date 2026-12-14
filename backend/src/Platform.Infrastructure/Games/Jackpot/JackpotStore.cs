@@ -233,6 +233,43 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
         return ([.. pops.Select(pop => (pop, (IReadOnlyList<JackpotShare>)winners[pop.Id]))], count);
     }
 
+    /// <summary>
+    /// The names that took the most of a game's pops decided in [<paramref name="from"/>, <paramref name="until"/>) - the bounds of a
+    /// business day or week, as the caller has them from BusinessCalendar (CLAUDE.md rule 14) -, the most first, ties by the lower id: each
+    /// name's shares summed, above 0 only. Every share the history lists (<see cref="ReadHistoryAsync"/>): a real player's and a name of the
+    /// virtual table's alike. The end-to-end harness's accounts (identity.player.is_test_account) are left out, as from Tài Xỉu's ranking
+    /// (TaiXiuRankingStore). The pops are found through ix_jackpot_pop_popped (V031): a game pops a handful of times a day.
+    /// </summary>
+    public async Task<IReadOnlyList<JackpotWinner>> ReadTopWinnersAsync(
+        short gameId, DateTimeOffset from, DateTimeOffset until, int limit, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+        var winners = new List<JackpotWinner>(limit);
+        await using var command = dataSource.CreateCommand(
+            $"""
+            SELECT s.player_id, (array_agg(s.display_name ORDER BY s.pop_id DESC))[1], sum(s.won)::bigint AS won
+              FROM game.jackpot_pop AS p
+              JOIN game.jackpot_share AS s ON s.pop_id = p.id
+             WHERE p.game_id = $1 AND p.status = {(short)JackpotPopStatus.Popped} AND p.decided_at >= $2 AND p.decided_at < $3
+               AND NOT EXISTS (SELECT FROM identity.player AS t WHERE t.id = s.player_id AND t.is_test_account)
+             GROUP BY s.player_id
+            HAVING sum(s.won) > 0
+             ORDER BY won DESC, s.player_id
+             LIMIT $4
+            """);
+        command.Parameters.Add(Smallint(gameId));
+        command.Parameters.Add(Timestamp(from));
+        command.Parameters.Add(Timestamp(until));
+        command.Parameters.Add(Integer(limit));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            winners.Add(new JackpotWinner(reader.GetInt64(0), reader.GetString(1), reader.GetInt64(2)));
+        }
+
+        return winners;
+    }
+
     /// <summary>The game's newest asks, whatever came of them, newest first: what the worker's status shows an operator.</summary>
     public async Task<IReadOnlyList<JackpotPop>> ReadAsksAsync(short gameId, int count, CancellationToken cancellationToken)
     {
@@ -713,6 +750,8 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
     private static NpgsqlParameter Smallint(short value) => new() { NpgsqlDbType = NpgsqlDbType.Smallint, Value = value };
 
     private static NpgsqlParameter Integer(int value) => new() { NpgsqlDbType = NpgsqlDbType.Integer, Value = value };
+
+    private static NpgsqlParameter Timestamp(DateTimeOffset value) => new() { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = value };
 
     private static NpgsqlParameter Bigint(long value) => new() { NpgsqlDbType = NpgsqlDbType.Bigint, Value = value };
 

@@ -46,6 +46,12 @@ public sealed record JackpotPop(
 public sealed record JackpotShare(long PlayerId, string DisplayName, long Stake, long Won, bool Wallet = false);
 
 /// <summary>
+/// What a name took of a game's pops over some time: its shares summed, and the display name of its newest share among them (the name
+/// the history shows it by, never a login name).
+/// </summary>
+public sealed record JackpotWinner(long PlayerId, string DisplayName, long Won);
+
+/// <summary>
 /// Who stood on a gate when the round closed, with what it staked there: a name the virtual table showed, or
 /// (<paramref name="Wallet"/>) an account with a wallet that bet the gate. Both share a pop there by the same rule.
 /// </summary>

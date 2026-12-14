@@ -56,4 +56,11 @@ public sealed class BusinessCalendar
     /// <summary>The instant <paramref name="day"/> begins — 00:00 in the business time zone — in UTC.</summary>
     public DateTimeOffset StartOf(DateOnly day) =>
         new(TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified), TimeZone), TimeSpan.Zero);
+
+    /// <summary>
+    /// The first business day of the business week that holds <paramref name="day"/>: its Monday. A business week runs from a Monday's
+    /// 00:00 to the next Monday's 00:00 in the business time zone (the portal lead, 2026-12-14): its bounds are <see cref="StartOf"/>
+    /// this day and of the day seven days later, so a week turns when a business day does, at 00:00 in Vietnam.
+    /// </summary>
+    public static DateOnly WeekStartOf(DateOnly day) => day.AddDays(-(((int)day.DayOfWeek + 6) % 7));
 }

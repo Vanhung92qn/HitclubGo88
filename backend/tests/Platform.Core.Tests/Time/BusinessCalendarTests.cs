@@ -41,6 +41,27 @@ public sealed class BusinessCalendarTests
         Assert.Equal(new DateOnly(2026, 10, 8), Vietnam.BusinessDayOf(start.AddTicks(-1)));
     }
 
+    [Theory]
+    [InlineData(2026, 12, 14, 2026, 12, 14)] // a Monday is its own week's first day
+    [InlineData(2026, 12, 20, 2026, 12, 14)] // the Sunday after it closes that week
+    [InlineData(2026, 12, 21, 2026, 12, 21)] // the next Monday opens the next one
+    [InlineData(2026, 12, 17, 2026, 12, 14)]
+    [InlineData(2027, 1, 2, 2026, 12, 28)] // across a year's end
+    public void A_business_week_begins_on_the_monday_of_its_days(int year, int month, int day, int mondayYear, int mondayMonth, int mondayDay)
+    {
+        Assert.Equal(new DateOnly(mondayYear, mondayMonth, mondayDay), BusinessCalendar.WeekStartOf(new DateOnly(year, month, day)));
+    }
+
+    [Fact]
+    public void A_business_week_turns_at_00_00_in_vietnam_not_at_00_00_utc()
+    {
+        // Sunday 2026-12-20 23:59:59 in Vietnam is 16:59:59 UTC: still the week of Monday the 14th; a second later, the 21st's.
+        var lastSecond = new DateTimeOffset(2026, 12, 20, 16, 59, 59, TimeSpan.Zero);
+        Assert.Equal(new DateOnly(2026, 12, 14), BusinessCalendar.WeekStartOf(Vietnam.BusinessDayOf(lastSecond)));
+        Assert.Equal(new DateOnly(2026, 12, 21), BusinessCalendar.WeekStartOf(Vietnam.BusinessDayOf(lastSecond.AddSeconds(1))));
+        Assert.Equal(lastSecond.AddSeconds(1), Vietnam.StartOf(new DateOnly(2026, 12, 21)));
+    }
+
     [Fact]
     public void Unknown_time_zone_refuses_to_start()
     {
