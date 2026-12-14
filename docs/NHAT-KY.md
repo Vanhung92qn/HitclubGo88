@@ -3,6 +3,30 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Lead: gộp và deploy Live đời B L4a–L4c (dây Live đời B 2305 / 2306, vẫn đóng); PC quá tải vì node MSBuild treo
+
+- **Gộp:** nhánh cục bộ `portal/live-l4-on-main` @ `b022c857` (9 commit, `08585352` → `b022c857`; lead cổng chuyển), fast-forward từ
+  `5373e355`, đã push. Cây backend `4326da18`. Không migration, không tệp sổ cái. Lệnh đặt cược của dây mới đi qua `ILiveBetDesk.BetAsync`
+  (lõi tiền Live chung đã soát ở L2e); công tắc là cửa duy nhất ở lúc cược. Trên Sunwin, mã L4 không nạp ở host Sunwin (các bài
+  `*sunwin_host*` của lead cổng kiểm điều đó).
+  - Kiểm của lead trên `b022c857` (build `-nodeReuse:false`): build `--no-incremental` 0 cảnh báo 0 lỗi; Architecture 96/96; Identity
+    `XocDiaLiveYourBetTests` 4/4. Lượt PG đầy đủ ở lead cổng (GameHost đời B 65/65, Api `GenerationBRestTests` 12/12).
+  - Ba bài canh giờ chập chờn có sẵn, không do L4: `The_hosts_read_of_the_bans_…` (đỏ 1/3 trên L4b, xanh 3/3 trên cây gốc; lead giao làn
+    vòng đời dữ liệu sửa trong test), Rồng Hổ Live (`RongHoLive.cs:72`, `:159`; làn Live sửa sau L4d), nhãn hũ đời B (8/8 xanh khi chạy lại).
+- **Deploy:** `bash tools/vps.sh deploy --without-staging --without-ci` từ main sạch, 17:38:26Z → ~17:45Z, exit 0. Image đúng service tag:
+  api `b022c857`, gamehost `4fd9abdd`, admin / worker `3a7786f8`. game-probe PASS 69: 2305 / 2306 tạm dừng có chủ ý (đóng bởi V587), host mới
+  lái (epoch 5) và tôn trọng công tắc. 0 dòng Error/Critical ở mọi container không phải casino từ 17:38Z. Đối soát đầu SẠCH 17:46:40Z
+  (42.688 tài khoản, 3.028.673 giao dịch, 7.374.640 bút toán).
+- **PC quá tải** (lead cổng báo 00:20 giờ máy; lead đo 00:18): 41 tiến trình dotnet, phần lớn là node MSBuild `/nodeReuse:true` treo lại
+  từ lượt build của nhiều làn (cũ nhất 11:41, kèm VBCSCompiler 2,3 GB); RAM trống 5,6 / 31,8 GB. Hậu quả: lớp SocketGatewayTests treo tới
+  hết 40 phút, các bài canh giờ đỏ.
+  - Luật phát cho mọi làn: build / test / publish bằng `-nodeReuse:false` (hoặc `MSBUILDDISABLENODEREUSE=1`); KHÔNG chạy
+    `dotnet build-server shutdown` (nó tắt node rảnh và máy chủ biên dịch Roslyn dùng chung của MỌI làn, không riêng worktree); không chạy
+    cả lớp SocketGatewayTests / SocketProtocolTests cùng lúc ở hai làn.
+  - Không node nào trùng giờ các lượt build của lead. Đề xuất chủ thêm `backend/Directory.Build.rsp` chứa `-nodeReuse:false` (chờ duyệt).
+  - Bài canh giờ đỏ lúc máy quá tải: chạy lại lúc rảnh rồi mới kết luận là hồi quy.
+- **Kế:** lead cổng deploy lại hai cổng ở `b022c857` (api + gamehost + đường `/ws/live` ở cửa Caddy của cổng).
+
 ## 2026-12-14 — Live đời B L4c: Xóc Đĩa Live 2306 trên socket Live đời B; người kể và lệnh chung cho hai game
 
 - **Việc:** bước L4c của `docs/cong/THIET-KE-LIVE-DOI-B.md` §4, theo `docs/cong/go88/HOP-DONG-LIVE.md` §3 / §7; lead cổng duyệt thiết kế 14/12
