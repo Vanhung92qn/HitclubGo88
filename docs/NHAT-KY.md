@@ -3,6 +3,48 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Lead: hai lượt deploy chiều: ngưỡng cảnh báo đối soát + TX MD5 M3a/N3 + Live đời B (bộ ghi, L2b); rồi Phỏm 2008 (RisingEats)
+
+- **Lượt 1, main `87d6ca40`** (deploy 13:29:18Z → 13:36:44Z, 4 ảnh `97ad499a`):
+  - `ae0aaa07`: cảnh báo "không có lượt đối soát" 15 → 25 phút, tính từ mặc định của job (làn vòng đời dữ liệu, có đột biến).
+  - TX MD5 M3a + N3 (`36c234fe`, `44212f04`; patch-id backend = nhánh làn):
+    - người kể nói dây MD5 đời B, chưa cắm lệnh, chưa host 2100;
+    - N3 thêm `AND game_id = $5` vào UPDATE sổ ván; lệch số dòng ⇒ ném lỗi.
+  - Live đời B (`3d563670`..`87d6ca40`; patch-id = nhánh làn): bộ ghi khung HITCLUB (chỉ monitor, mặc định TẮT, che bí mật) và luật
+    2305/2306. Công tắc V587 vẫn đóng.
+  - Kiểm: build 0 cảnh báo, Architecture 96, GameHost `*TaiXiu*` 461 (gồm bài ghim byte Sunwin + TX 100); PG TaiXiuMd5RoundStore 42,
+    LiveGenBRulesMoney + LiveBetStore + HitFrameRecorder + HitFeedConnection 53; Games.TaiXiu 344, Games.XocDia 344; MaintenanceVerdict 12,
+    MaintenanceEndpoint 15.
+  - Sau deploy:
+    - PASS 67, 0 lỗi;
+    - 2305/2306 mỗi game một dòng "lease acquired", không log lặp (lead cổng nhờ để ý);
+    - đối soát sạch, 80 s.
+  - **Bẫy của lead:** script báo `FAIL … api runs revision 97ad499a, the deployed commit's api is 9e4a2cde`, exit 1.
+    - Nguyên nhân: lead cherry-pick Phỏm lên main cục bộ GIỮA lúc deploy. Phép kiểm cuối của `tools/vps.sh:326-327` tính tag từ HEAD
+      hiện tại của thư mục làm việc, không từ `$target`.
+    - Bản deploy thật đúng: `git log -1 -- backend` của 87d6ca40 = 97ad499a = `/health/version`.
+    - Bài học: không đổi HEAD của C:\SourceCode khi deploy đang chạy.
+- **Lượt 2, Phỏm 2008** (So luật A bước 2 + 3; `ac5d8cb5`..`9e4a2cde`; cây backend `b234e73b` = bản lead cổng chép; deploy 13:42:21Z → 13:47:59Z,
+  4 ảnh `9e4a2cde`):
+  - Lead soát đối kháng phần tiền: mức giữ `MostOwedPerOtherSeat` = 17 = 7 (ba lá bị một người ăn: 1 + 2 + 4) + 10 (ù tròn).
+    - Hai ghế: chạm đúng 17.
+    - Ba và bốn ghế: ghế đền không thể bị người thắng ăn cây chốt (cây chốt cuối của người thắng làm nó thành người ăn chốt cuối ⇒ không
+      ai đền), nên tối đa 32 / 49 < 34 / 51.
+    - Lưới cuối: `SeatSettlement` ném lỗi khi một ghế nợ quá `MaximumOwedInStakes` (Settlement.cs:73), trước khi tiền đi.
+    - `PhomVariants` là chỗ duy nhất mã game chọn luật; mã lạ ném lỗi. Ù tròn 10, ù khan 5 đúng SO-LUAT §17.1 (ảnh 1, cũng là ảnh Sunwin).
+  - Kiểm: build 0 cảnh báo, Architecture 96, Games.Phom 101, GameHost `*Phom*` + `*TableHost*` 104, PG GameSwitch + LiveMigration 51
+    (68 công tắc).
+  - Sau deploy:
+    - PASS 68; 2008 đóng (`migration V579`), có dòng `game.card_game`; EF mới nhất `20261214055000_PhomRisingEats` (290 dòng); 68 công
+      tắc, 60 mở;
+    - Phỏm Sunwin (8) chạy tiếp: 10 ván mở sau deploy, 1 quyết toán, 0 cách ly;
+    - đối soát sạch 42.469 / 3.011.386 / 7.332.015, 69 s; 0 lỗi ở Sunwin.
+  - Trong lúc dựng image (13:44:29–13:44:42Z), Postgres của HAI CỔNG không trả lời kiểm sức khoẻ trong 3 s (api / admin / gamehost),
+    Lô Đề Nhanh cổng hụt một bước rồi tự chạy lại. Cùng gốc với việc DB nghẽn khi dựng image đã ghi; nay chạm cả DB cổng.
+- **Đo 1** (d1 của Xóc Đĩa Live HITCLUB 1311 là đồng đỏ hay trắng): giao phiên `game-live` đếm trên video dashboard. 2306 đóng tới khi
+  có kết quả.
+- **Mã cấp:** 2303 Lô Đề Nhanh · bản MD5 đời B; 2422 Xì Dách · bản đời B (gid client 7994). Làn ghi vào bảng `cong/README.md` §5.
+
 ## 2026-12-14 — Phỏm bước 3: cắm bản Hitclub/Go88 (2008) lên mọi host, đóng (V579; nhánh `portal/rules-a-3`)
 
 - **Việc:** bước 3 của SO-LUAT-NHOM-A §17.2, chồng lên bước 2 (dc034374) và bản ghi vàng của bàn Sunwin (72473a8c); kèm sáu yêu cầu
