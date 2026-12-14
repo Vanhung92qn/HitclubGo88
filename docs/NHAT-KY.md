@@ -3,6 +3,44 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Lead: gộp và deploy C7c (xếp hạng Tài Xỉu đời B) + Mậu Binh A-5 (2004); gốc nhịp nối lại HIT/B52 và 1311 đứng
+
+- **Gộp:** ff `59608d42 → 781060d5` (C7c `c49b8dcd`, A-5 `d4b4422f`, hai commit tài liệu, nhật ký cổng); cây `backend` f73d633f.
+- **Soát:**
+  - C7c chạm Sunwin chỉ ở phần thêm mới: `BusinessCalendar.WeekStartOf` (hàm tĩnh, Thứ Hai theo ngày nghiệp vụ) và
+    `JackpotStore.ReadTopWinnersAsync` (câu đọc, mốc UTC lấy từ `BusinessCalendar`, loại tài khoản test).
+  - REST `/api/history/ranking/*` có xác thực phiên, nằm dưới `/api/history/*` mà Caddy cổng đã mở từ C7.
+  - Nợ nhỏ, không chặn: tab tuần đọc ~10 lượt × 1.000 ván mỗi lần mở popup, không có bộ đệm.
+  - A-5: chỉ `ScaledScoopsRules.Mark` đổi. 558 có lá 5 ⇒ 549, dưới 2-3-4-5-6 (550); thùng phá sảnh lớn vẫn 558. `FlatScoopsRules.Mark` =
+    `ClientRules.Mark` như cũ.
+  - Build 0 cảnh báo, Architecture 96/96, Games.MauBinh 219/219 (PG đã do làn chạy).
+- **Deploy Sunwin** (không migration): 09:00:11Z → 09:09:52Z, exit 0.
+  - api/worker ở `c49b8dcd`; gamehost (green)/admin ở `d4b4422f`.
+  - Probe PASS 64. Lượt đầu của game 1 và 2 gặp `game-status` hết giờ đọc DB, là deploy thứ hai liên tiếp như vậy: DB nặng lúc deploy,
+    tải máy 16–22 trên 8 nhân.
+  - 0 Error/Critical. Đối soát định kỳ sạch 42.209 / 2.988.984 / 7.276.672, outbox 0, 247 s (`CardRoundRowsAddUp` 67 s).
+- **Live 328, `perfect_pair:2_pairs`** (tiếp mục trước): `result_raw` nguyên văn
+  `s3v13-s3v13-s1v4|s3v8-s3v8|banker::1.95-banker_pair::12-either_pair::6-player_pair::12-perfect_pair:2_pairs:200`.
+  - Trên 328 có 12 ván dạng này từ 19/11 tới 14/12, đều bị hoàn theo quyết định chủ Q3 ("chưa có mẫu ⇒ hoàn").
+  - Nay đã có mẫu thật, nên lead duyệt vá: nhận "2_pairs", trả 200 theo luật đã có, kèm test đọc lại chuỗi trên và đột biến.
+- **Nhịp nối lại HIT 1310 / B52 1320** (đo chỉ đọc cho làn Live đời B): ~960 lần "connected" mỗi giờ (upstream đóng không bắt tay
+  sau ~4 s), từ đầu log còn giữ (13/12 02Z) tới 14/12 06:39Z; từ 06:40Z còn 3–5 lần/giờ (age cap). Mốc dừng của cả hai trùng:
+  - `b52-seed.json` ghi lại lúc 06:40:10Z;
+  - hit-keeper có chuỗi `inject status 401 (dead streak N)` khoảng mỗi 2 phút ít nhất từ 13/12 19Z, rồi 06:40:56Z "operator re-seeded a
+    fresh token … adopting it", và từ 06:43Z "alive — token re-verified & pushed" mỗi 2 phút.
+  - Gốc: token hết hạn (trần phiên ~2 ngày đã biết). Upstream nhận socket, kể lịch sử, rồi đóng. Giả thuyết "keeper đá socket" và "ping
+    1 s" bị loại: B52 không có keeper mà cũng dừng cùng phút, nhịp ping không đổi.
+- **XĐ HITCLUB 1311 (và B52 1321) đứng:** 0 dòng log nào trong ~30 h (không có connected, reconnecting hay failed), kể cả sau khi có
+  seed mới lúc 06:40Z, trong khi `HitSeedStore.Current` trả chung một seed cho mọi game.
+  - Giả thuyết mạnh nhất: `HitFeedClient.ServeAsync` gọi `ConnectAsync` chỉ với token tắt tiến trình, không có hạn nối. Bộ canh im lặng,
+    giới hạn tuổi và đọc lại seed chỉ khởi động sau khi nối xong, nên một lần nối treo là đứng mãi, không log.
+  - Giả thuyết "errC 10005, nối lại mỗi ~2 phút" bị log bác bỏ.
+  - Hướng vá cho L2c (làn Live đời B): hạn nối; nhận ra "bị đóng ngay sau khi nối" ⇒ backoff dài, log một lần, báo "seed chết";
+    ghi errC một lần.
+  - Gỡ ngay chỉ có cách restart live-monitor (kéo theo sxx-collector): thay đổi production, chờ chủ.
+  - Trong `game.live_round` của Sunwin không có dòng nào của 1311 / 1321; mốc "đứng từ 12/12 16:24Z" lấy từ kho của monitor.
+- **Ràng buộc giữ:** không đọc nội dung `hit-seed.json`, kể cả chỉ để in hostname. Câu đó lead không chạy.
+
 ## 2026-12-14 — Cổng Hitclub + Go88: deploy lại hai cổng cho đợt Sunwin Mậu Binh M4 (V580); soát C7c và Mậu Binh A-5; cấp số (nhánh `portal/hitgo-stack`)
 
 - **Deploy lại hai cổng** từ main sạch `59608d42` (image `ab3a2253`), sau lượt deploy Sunwin của lead cho đợt M4 (Mậu Binh 2004 lên
