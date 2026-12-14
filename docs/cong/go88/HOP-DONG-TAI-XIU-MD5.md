@@ -372,7 +372,7 @@ C8 của Tài Xỉu 100 (`HOP-DONG-TAI-XIU.md` §3.9): `10001` của sảnh (`lo
   - E4: bỏ người theo icon MD5;
   - E5: `J` = số dư quỹ.
 
-🔴 **Lỗi client đã thấy (e2e M3e, Hitclub, 2026-12-15), CHỜ lead quyết.** Khi người chơi đã đăng nhập, client đọc
+🔴 **Lỗi client đã thấy (e2e M3e, Hitclub, 2026-12-15).** Khi người chơi đã đăng nhập, client đọc
 `t[GAME.THAN_TAI].length` không gác (JackpotsNode.ts:84-85; gọi từ LobbyViewController.ts:1080 Hitclub, :1086 Go88).
 - `t` chỉ có khoá của các gid đã có dòng trong một `10000` (MiniGameData.ts `addListJackPot`).
 - Server đời B không bao giờ gửi dòng 204: bảng slot đời B chỉ có 199 và 202 (`SocketDialects.SimmsJsonSlots`).
@@ -381,6 +381,13 @@ C8 của Tài Xỉu 100 (`HOP-DONG-TAI-XIU.md` §3.9): `10001` của sảnh (`lo
 - Lỗi có sẵn, không riêng MD5: dòng 199 / 202 / 206 / 100 cũng gây ra. Ở e2e Hitclub trước M3e không có `10000` nào (mọi công tắc liên
   quan đóng), nên không thấy.
 - Ô MD5 không bị ảnh hưởng: nhãn ô đọc `TaiXiuMD5Data`, soi cầu nhận dữ liệu qua `GetJackpotData`, phát TRƯỚC chỗ ném. e2e đã kiểm cả hai.
+- Nguyên văn, hai lần trong lượt e2e (ở 15,5 s và 69,6 s; bản build Hitclub d92db989):
+  `TypeError: Cannot read properties of undefined (reading 'length') | at e.onUpdateJackPotMini (…/assets/main/index.5fbe2.js:1:5308693) | at e.onUpdateJackPot (…/assets/main/index.5fbe2.js:1:5836670)`.
+- Lead cổng quyết 15/12:
+  - Prod đã gặp lỗi này từ trước: hai cổng mở 199 / 206 và hũ sảnh đời B (Pha 3, C6) đã deploy, nên prod đang gửi `10000`.
+  - Vá client: làn Client đời B gác `t[GAME.THAN_TAI]` ở JackpotsNode.ts:84-85, cả hai client. Vá nhỏ chờ gói, đi bản build kế.
+  - M3e đi TRƯỚC vá: khi 2100 đóng, M3e không đổi gì trên dây prod. e2e không nới để bỏ qua lỗi: lượt Hitclub còn đỏ ở "no uncaught
+    error" tới khi có bản build mang vá.
 
 Hitclub hỏi `notifyTaiXiuMd5Url` mỗi 3 s dù đã đăng nhập hay chưa (LobbyViewController.ts:873-899). Server không đặt URL này ⇒ client đi
 nhánh lỗi vô hại (`HOP-DONG-DANG-NHAP.md`). Giữ nguyên.

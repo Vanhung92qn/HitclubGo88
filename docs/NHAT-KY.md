@@ -44,8 +44,11 @@ Mục mới nhất ở trên cùng.
   - Hitclub `txmd5-flow` (giao diện): mọi bước nghiệp vụ PASS. Sảnh: dòng 101 + `2011`; đồng hồ bóng đếm "06" → "04"; ô `vgmn_101`
     "0" / "0" khớp `TaiXiuMD5Data`; soi cầu 101 nhận `lRs` [8, 12], vẽ đủ. Đối soát sạch: 26 tài khoản, 5 giao dịch, 11 bút toán.
   - 🔴 Cùng lượt Hitclub ĐỎ ở "no uncaught error": hai `TypeError` ở `JackpotsNode.onUpdateJackPotMini`. Đó là lỗi client có sẵn, xem
-    hợp đồng MD5 §3.10: mọi `10000` thiếu dòng 204 đều gây ra, và server đời B không bao giờ gửi dòng 204. Làn không được sửa client;
-    CHỜ lead quyết.
+    hợp đồng MD5 §3.10: mọi `10000` thiếu dòng 204 đều gây ra, và server đời B không bao giờ gửi dòng 204.
+    - Nguyên văn: `TypeError: Cannot read properties of undefined (reading 'length')`, ném ở `onUpdateJackPotMini` (JackpotsNode.ts:85),
+      gọi từ `onUpdateJackPot` (LobbyViewController.ts:1080).
+    - Lead cổng quyết 15/12: prod đã gặp từ trước (hai cổng mở 199 / 206, hũ sảnh C6 đã deploy). Làn Client đời B vá gác ở
+      JackpotsNode.ts:84-85, gói chờ, bản build kế. M3e đi trước vá. Không nới e2e.
   - Lượt Hitclub chạy lúc CPU ~91 % (em lỡ chạy song song với phép đo); lượt Go88 lúc CPU < 50 %.
 - **Cạm bẫy**:
   - Đưa cả `--filter-class` lẫn `--filter-method` vào một lệnh `dotnet test` (MTP) thì chạy 0 bài, exit 8. Chạy hai lệnh riêng.
