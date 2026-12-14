@@ -3,6 +3,43 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Soát luật theo ảnh, phần còn lại của nhóm A: nguồn từng dòng; Phỏm và Thần Tài lệch ảnh (nhánh `portal/rules-a`)
+
+- **Việc:** ghi vào tài liệu các chốt của lead cổng ngày 14/12 cho mọi game nhóm A còn lại. Luật chủ 14/12: ảnh luật client Go88 / Hitclub
+  có ghi thì bắt buộc; ảnh không ghi thì lead chốt. Chỉ sửa tài liệu, không đổi mã.
+- **Cách ghi nguồn** (lead cổng 14/12): dòng chủ đã quyết ghi "ảnh không ghi ⇒ giữ quyết định chủ [CHỦ ngày]", không bao giờ "lead chốt";
+  dòng lead quyết ghi "ảnh không ghi ⇒ lead chốt 14/12: …"; phế ghi "lead chốt 14/12: 2% (theo backend sẵn có; <game> chưa có số đo
+  riêng)"; mức giữ ghi là hệ quả của các dòng trên.
+- **Tệp chính:** `docs/cong/SO-LUAT-NHOM-A.md`:
+  - §10.1, §11.1, §12.8 (Tiến Lên, Sâm): mỗi dòng "ảnh không ghi" có nguồn; thêm dòng mức giữ;
+  - §14 Liêng, §15 Poker, §16 Xì Tố: luật bài KHỚP ảnh; phần ảnh không ghi do lead chốt. Poker giữ mù SB = b, BB = 2b và nút là SB ở bàn
+    hai người (Hold'em chuẩn). Xì Tố: 32 lá như Sunwin;
+  - §17 Phỏm: bảng tiền và điều kiện đền theo ảnh (§17.1 F1–F4); §17.2 là việc của bản Phom mới;
+  - §22 Thần Tài: bản 2204 theo ảnh, Wild thay cả Jackpot; bảng trọng số đề xuất hôm trước (tính theo Q5) đánh dấu đã thay;
+  - §2.3 Tài Xỉu, §4 Mini Poker, §5 Kim Cương, §6 Trên Dưới, §18 Bầu Cua, §20 Xóc Đĩa: một dòng kết quả soát ảnh mỗi game;
+  - §1, §8, §9: bảng tóm tắt, câu A15 không còn hỏi chủ.
+  - `docs/cong/go88/VA-CLIENT.md`, `docs/cong/hitclub/VA-CLIENT.md`: hai ảnh Phỏm mâu thuẫn, "biết, chưa vá ảnh".
+- **Nghiệp vụ (chưa có mã; mỗi việc có plan riêng gửi lead cổng):**
+  - **Phỏm, bản mới**: ăn lá tính theo người ăn (cây 1 ×1, cây 2 ×2, cây 3 không chốt ×2, chốt ×4); Ù gửi ×5 (hạ và gửi xong chỉ còn lá
+    phải đánh thì ù); người **ăn** cuối của vòng cuối đền, bỏ luật "ăn 3 cây của cùng một ghế"; Xào khan không làm. Ù tròn / ù khan
+    10 / 5 theo ảnh 1. Server hiện trả 5 / 5, sai theo cả hai ảnh.
+  - **Thần Tài 2204**: Wild thay cả Jackpot; dòng 5 Wild lấy giá cao hơn giữa 8.000 × cược dòng và hũ. Bản Sunwin 204 giữ Q5. Trọng số phải
+    tính lại.
+  - **Tài Xỉu 100**: ảnh `luatCHoiTaiXiu.png` không bao giờ hiện cho người chơi, nên không buộc; giữ quyết định chủ 12/12. Không bao giờ phục
+    vụ ảnh đó qua FAQ từ xa khi luật hũ còn khác.
+  - **Xóc Đĩa 9**: ảnh cửa ghi nhãn tỉ lệ; giữ quyết định chủ 2026-10-16, không mở lại.
+- **Chiều vòng tố, đo trên client:** Xì Tố và Poker đi **theo** chiều kim đồng hồ, ngược Tiến Lên. Server luôn đi theo ghế tăng dần, nên
+  điều kiện nối dây vẫn là `sit` = số ghế của ván.
+- **Cạm bẫy:**
+  - `XiToController` (`:1453-1457`) và `PokerController` (`:1319-1323`) **ghi đè** `sortVectorPlayers` của `T606/GameController.ts` thành
+    xếp **giảm** dần; người có `sit` kế trên mình ngồi ô cuối của mảng `POS` (Xì Tố: `POS5` = [0, 7, 5, 4, 2], ô 2 bên trái). Suýt kết
+    luận Xì Tố ngược chiều kim đồng hồ chỉ từ mảng `POS3` / `POS5` của lớp gốc. Đo chiều phải đọc cả hàm xếp lẫn mảng `POS` và toạ độ ô
+    của từng controller, rồi thử tay bàn 3, 4, 5 người.
+  - Ảnh luật Thần Tài chia trên nhiều khung của một atlas: câu "Wild thay thế…" ở khung `thantai_bangthuong_2`, câu "chỉ tính giá trị cao
+    nhất trên một dòng" ở khung `thantai_bangthuong_3`. Soát một khung thì sót câu.
+  - Nút trợ giúp Tài Xỉu chỉ gọi FAQ từ xa (`taixiuBalance`), nên ảnh `Help/` của nó không bao giờ hiện. Có ảnh trong client chưa chắc người
+    chơi thấy: kiểm đường mở ảnh trước khi coi ảnh là ràng buộc.
+
 ## 2026-12-14 — Tài Xỉu MD5 bước M0 + M0b: máy chạy ván nhận gid, phần riêng của Tài Xỉu thường thành bản `Classic` (nhánh `portal/tx-md5`)
 
 - **Việc** (lead cổng + lead chung giao; làn TX MD5, phiếu ở `H:\giao-viec`): chuẩn bị cho bản thứ hai của họ Tài Xỉu — MD5 đời B, mã

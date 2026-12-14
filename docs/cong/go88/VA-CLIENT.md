@@ -467,6 +467,12 @@ Chủ chốt 13/12: Hitclub build trước (bản build `a4589828e`, `../hitclub
   - Cách sửa nếu chủ muốn: hạ `min` của bốn dòng đó (ví dụ về 50.000.000), hoặc bỏ ô `min`. Sửa cấu hình, không sửa mã. Cùng đề xuất
     với `../hitclub/VA-CLIENT.md`.
   - Không đổi gì phía server.
+- **Hai ảnh luật Phỏm ghi ngược nhau ở ù tròn, ù khan — biết, chưa vá ảnh** (lead cổng 14/12; ảnh người chơi thấy ⇒ phải chủ duyệt,
+  `CLAUDE.md` §7).
+  - `assets/resources/Help/luatCHoiPhom.png` (ảnh 1) ghi "Ù tròn: X10 lần tiền cược", "Ù khan: X5 lần tiền cược";
+    `assets/resources/Help/luatCHoiPhom_2.png` (ảnh 2) ghi "Ù tròn: X5", "Ù khan: X10".
+  - Server theo ảnh 1: 10 / 5 (lead cổng chốt 14/12, [`../SO-LUAT-NHOM-A.md`](../SO-LUAT-NHOM-A.md) §17.1). Ảnh 1 cũng khớp ảnh Sunwin.
+  - Lead cổng hỏi chủ có cho thay ảnh 2 (sửa hai con số cho khớp ảnh 1) không. Chưa sửa gì. Cùng đề xuất với `../hitclub/VA-CLIENT.md`.
 
 ### Còn lại cho Pha 3 — host bên thứ ba trong mã game
 
