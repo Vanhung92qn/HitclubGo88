@@ -26,8 +26,8 @@ public enum FishRole
 }
 
 /// <summary>
-/// One kind of fish as the client draws it: its speed in design pixels a second (client-side, NodePoolConfig1993.ts:35-315 — no
-/// wire field sets it), and its multiplier as the info page prints it (Info_HSC.png; the client's code holds none).
+/// One kind of fish as a version's client draws it: its speed in design pixels a second (client-side — no wire field sets it), and
+/// its multiplier as the version's info page prints it (the client's code holds none). A version's kinds: its <see cref="BanCaRules"/>.
 /// </summary>
 public sealed class FishKind
 {
@@ -69,11 +69,18 @@ public sealed class FishKind
 
     /// <summary>The sum of <see cref="MultiplierValues"/>; 0 for a kind that pays none.</summary>
     public long MultiplierSum { get; }
+
+    /// <summary>A kind that pays one multiplier.</summary>
+    public static FishKind Fixed(int kind, double speed, int multiplier) => new(kind, speed, FishRole.Fixed, multiplier, multiplier);
+
+    /// <summary>A kind whose multiplier is drawn from a range, in steps of <see cref="RangeStep"/>.</summary>
+    public static FishKind Ranged(int kind, double speed, int lowest, int highest) => new(kind, speed, FishRole.Ranged, lowest, highest);
 }
 
 /// <summary>
-/// Every kind the client can draw (docs/HOP-DONG-BAN-CA.md §5.7). A kind with no client config is dropped by the client
-/// (NodePoolConfig1993.ts:399-402), so nothing else may ever be spawned.
+/// The kind numbers the family's own rules name (<see cref="SpecialFish"/>, <see cref="DragonBalls"/>, <see cref="GoldenFrog"/>): the
+/// same number on every version's client. Which kinds a version's client draws, and how, is its rules' catalogue
+/// (<see cref="BanCaRules.Kinds"/>): a kind no catalogue holds is dropped by the client, so nothing else may ever be spawned.
 /// </summary>
 public static class FishKinds
 {
@@ -83,62 +90,4 @@ public static class FishKinds
     public const int KingFishSoldier = 11;
     public const int Dragon = 32;
     public const int GoldenFrog = 64;
-
-    /// <summary>The info page's ranges, in steps of ten: "x20~x60", "x30~x100", "x60~x200", "x100~x500".</summary>
-    private static readonly FishKind[] Kinds =
-    [
-        Fixed(0, 100.5, 2),
-        Fixed(1, 100.5, 3),
-        Fixed(2, 80.4, 4),
-        Fixed(3, 80.4, 5),
-        Fixed(4, 40.2, 6),
-        Fixed(5, 80.4, 7),
-        Fixed(6, 80.4, 8),
-        Fixed(7, 60.3, 9),
-        Fixed(8, 60.3, 10),
-        Fixed(9, 60.3, 12),
-        Fixed(10, 60.3, 15),
-        Fixed(11, 60.3, 18),
-        Fixed(12, 60.3, 20),
-        Fixed(13, 20.1, 25),
-        Fixed(14, 40.2, 30),
-        Ranged(15, 40.2, 20, 60),
-        Fixed(16, 60.3, 50),
-        Ranged(17, 40.2, 30, 100),
-        Fixed(18, 40.2, 80),
-        Fixed(19, 40.2, 100),
-        Ranged(20, 40.2, 60, 200),
-        Fixed(21, 40.2, 150),
-        Fixed(22, 20.1, 180),
-        Fixed(23, 20.1, 220),
-        Ranged(24, 20.1, 100, 500),
-        Fixed(25, 20.1, 300),
-        new(LaserSquid, 20.1, FishRole.LaserSquid, 0, 0),
-        Ranged(30, 20.1, 100, 500),
-        Ranged(31, 20.1, 100, 500),
-        new(BombFish, 20.1, FishRole.BombFish, 0, 0),
-        new(KingFish, 60.3, FishRole.KingFish, 0, 0),
-        // The school leaders' own multipliers: the info page's "Cá đặc biệt" row in its order, each twice its school's fish.
-        new(90, 100.5, FishRole.SchoolLeader, 4, 4),
-        new(91, 100.5, FishRole.SchoolLeader, 6, 6),
-        new(92, 80.4, FishRole.SchoolLeader, 8, 8),
-        new(96, 80.4, FishRole.SchoolLeader, 16, 16),
-        new(910, 60.3, FishRole.SchoolLeader, 30, 30),
-        // Bosses move by their own animation (gfDragon.ts:28-32), or not at all (the frog): no speed.
-        new(Dragon, 0, FishRole.Boss, 0, 0),
-        new(GoldenFrog, 0, FishRole.Boss, 0, 0),
-    ];
-
-    private static readonly Dictionary<int, FishKind> ByKind = Kinds.ToDictionary(kind => kind.Kind);
-
-    public static IReadOnlyList<FishKind> All => Kinds;
-
-    public static FishKind Of(int kind) =>
-        ByKind.TryGetValue(kind, out var found) ? found : throw new ArgumentOutOfRangeException(nameof(kind), kind, "The client draws no such fish.");
-
-    public static bool Exists(int kind) => ByKind.ContainsKey(kind);
-
-    private static FishKind Fixed(int kind, double speed, int multiplier) => new(kind, speed, FishRole.Fixed, multiplier, multiplier);
-
-    private static FishKind Ranged(int kind, double speed, int lowest, int highest) => new(kind, speed, FishRole.Ranged, lowest, highest);
 }

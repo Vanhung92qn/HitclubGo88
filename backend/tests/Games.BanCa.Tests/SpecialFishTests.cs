@@ -1,3 +1,5 @@
+using Games.BanCa.ThiemThu;
+
 namespace Games.BanCa.Tests;
 
 /// <summary>
@@ -7,6 +9,9 @@ namespace Games.BanCa.Tests;
 /// </summary>
 public sealed class SpecialFishTests
 {
+    /// <summary>Thiềm Thừ's rules (400): the fish, parades and worlds these tests draw.</summary>
+    private static BanCaRules ThiemThu => BanCaThiemThuRules.Rules;
+
     private const int Rtp = 9_600;
 
     [Theory]
@@ -29,12 +34,12 @@ public sealed class SpecialFishTests
         Assert.Equal(150, SpecialFish.SquidWorth(holdsLaser: false));
         Assert.Equal(50, SpecialFish.SquidWorth(holdsLaser: true));
         Assert.Equal(330, SpecialFish.BombWorth);
-        Assert.Equal(50 + (8 * 18), SpecialFish.KingWorth(50, 8));
-        Assert.Equal(268, SpecialFish.KingWorth(268, 0));
-        Assert.Equal(4 + (20 * 2), SpecialFish.LeaderWorth(90, Enumerable.Repeat(0, 20)));
-        Assert.Equal(30 + (2 * 15), SpecialFish.LeaderWorth(910, [10, 10]));
-        Assert.Throws<ArgumentOutOfRangeException>(() => SpecialFish.LeaderWorth(9, []));
-        Assert.Throws<ArgumentOutOfRangeException>(() => SpecialFish.KingWorth(269, 0));
+        Assert.Equal(50 + (8 * 18), SpecialFish.KingWorth(ThiemThu, 50, 8));
+        Assert.Equal(268, SpecialFish.KingWorth(ThiemThu, 268, 0));
+        Assert.Equal(4 + (20 * 2), SpecialFish.LeaderWorth(ThiemThu, 90, Enumerable.Repeat(0, 20)));
+        Assert.Equal(30 + (2 * 15), SpecialFish.LeaderWorth(ThiemThu, 910, [10, 10]));
+        Assert.Throws<ArgumentOutOfRangeException>(() => SpecialFish.LeaderWorth(ThiemThu, 9, []));
+        Assert.Throws<ArgumentOutOfRangeException>(() => SpecialFish.KingWorth(ThiemThu, 269, 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => CatchOdds.CatchesWorth(0, Rtp, new Scripted(0)));
         Assert.Throws<ArgumentOutOfRangeException>(() => CatchOdds.CatchesWorth(CatchOdds.MostMultiplier + 1, Rtp, new Scripted(0)));
     }
@@ -54,13 +59,13 @@ public sealed class SpecialFishTests
     public void A_budget_kills_in_order_what_still_fits_and_passes_over_what_does_not()
     {
         // ×5, ×10 (no longer fits), ×3, ×2: 10 spent exactly.
-        var victims = SpecialFish.Spend(10, [(1, 3), (2, 8), (3, 1), (4, 0)], new Scripted());
+        var victims = SpecialFish.Spend(ThiemThu, 10, [(1, 3), (2, 8), (3, 1), (4, 0)], new Scripted());
         Assert.Equal([new Victim(1, 3, 5), new Victim(3, 1, 3), new Victim(4, 0, 2)], victims);
 
         // A ranged fish pays what its catch would: drawn by steps of ten in its range (×20–×60: the third step is ×40).
-        Assert.Equal([new Victim(7, 15, 40)], SpecialFish.Spend(100, [(7, 15)], new Scripted(2)));
-        Assert.Empty(SpecialFish.Spend(30, [(7, 15)], new Scripted(4)));
-        Assert.Empty(SpecialFish.Spend(0, [(1, 0)], new Scripted()));
+        Assert.Equal([new Victim(7, 15, 40)], SpecialFish.Spend(ThiemThu, 100, [(7, 15)], new Scripted(2)));
+        Assert.Empty(SpecialFish.Spend(ThiemThu, 30, [(7, 15)], new Scripted(4)));
+        Assert.Empty(SpecialFish.Spend(ThiemThu, 0, [(1, 0)], new Scripted()));
     }
 
     [Theory]
@@ -73,10 +78,10 @@ public sealed class SpecialFishTests
     [InlineData(FishKinds.GoldenFrog)]
     public void No_blast_or_beam_kills_a_special_fish_or_a_boss(int kind)
     {
-        Assert.False(SpecialFish.Blastable(kind));
-        Assert.Throws<ArgumentException>(() => SpecialFish.Spend(1_000, [(1, kind)], new Scripted(0)));
-        Assert.True(SpecialFish.Blastable(0) && SpecialFish.Blastable(SpecialFish.SoldierKind) && SpecialFish.Blastable(24));
-        Assert.False(SpecialFish.Blastable(26));
+        Assert.False(SpecialFish.Blastable(ThiemThu, kind));
+        Assert.Throws<ArgumentException>(() => SpecialFish.Spend(ThiemThu, 1_000, [(1, kind)], new Scripted(0)));
+        Assert.True(SpecialFish.Blastable(ThiemThu, 0) && SpecialFish.Blastable(ThiemThu, SpecialFish.SoldierKind) && SpecialFish.Blastable(ThiemThu, 24));
+        Assert.False(SpecialFish.Blastable(ThiemThu, 26));
     }
 
     [Fact]
@@ -110,7 +115,7 @@ public sealed class SpecialFishTests
     [Fact]
     public void Parade_4_is_the_five_schools_each_after_its_leader_then_the_yin_and_the_yang()
     {
-        var shape = Parades.Of(4);
+        var shape = ThiemThu.ParadeOf(4);
         Assert.Equal(59, shape.SlotKinds.Count);
         Assert.Equal(
             [new ParadeSchool(0, 1, 20), new ParadeSchool(21, 22, 14), new ParadeSchool(36, 37, 10), new ParadeSchool(47, 48, 5), new ParadeSchool(53, 54, 3)],
@@ -122,7 +127,7 @@ public sealed class SpecialFishTests
         Assert.Equal(shape.Schools[0], shape.SchoolFollowedFrom(20));
         Assert.Null(shape.SchoolFollowedFrom(21));
         Assert.Null(shape.SchoolFollowedFrom(57));
-        Assert.All(Enumerable.Range(0, 4), kind => Assert.Empty(Parades.Of(kind).Schools));
+        Assert.All(Enumerable.Range(0, 4), kind => Assert.Empty(ThiemThu.ParadeOf(kind).Schools));
     }
 
     /// <summary>Draws given in order, for scripted outcomes.</summary>

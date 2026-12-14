@@ -1,4 +1,5 @@
 using System.Numerics;
+using Games.BanCa.ThiemThu;
 
 namespace Games.BanCa.Tests;
 
@@ -8,13 +9,16 @@ namespace Games.BanCa.Tests;
 /// </summary>
 public sealed class CatchOddsTests
 {
-    public static TheoryData<int> PayingKinds => [.. FishKinds.All.Where(kind => kind.Role is FishRole.Fixed or FishRole.Ranged).Select(kind => kind.Kind)];
+    /// <summary>Thiềm Thừ's rules (400): the fish, parades and worlds these tests draw.</summary>
+    private static BanCaRules ThiemThu => BanCaThiemThuRules.Rules;
+
+    public static TheoryData<int> PayingKinds => [.. ThiemThu.Kinds.Where(kind => kind.Role is FishRole.Fixed or FishRole.Ranged).Select(kind => kind.Kind)];
 
     [Theory]
     [MemberData(nameof(PayingKinds))]
     public void Every_kind_returns_exactly_the_rtp_per_hit(int kindId)
     {
-        var kind = FishKinds.Of(kindId);
+        var kind = ThiemThu.KindOf(kindId);
         foreach (var rtp in new[] { 0, 1, 9_600, 9_999, 10_000 })
         {
             var (wins, draws) = CatchOdds.Odds(kind, rtp);
@@ -31,7 +35,7 @@ public sealed class CatchOddsTests
     [Fact]
     public void A_fixed_fish_is_caught_below_the_rtp_and_missed_from_it()
     {
-        var fish = FishKinds.Of(12); // x20: draws in [0, 200000)
+        var fish = ThiemThu.KindOf(12); // x20: draws in [0, 200000)
 
         Assert.Equal((9_600, 200_000), CatchOdds.Odds(fish, 9_600));
         Assert.Equal(new CatchOutcome(true, 20), CatchOdds.Decide(fish, 9_600, new Scripted(9_599)));
@@ -42,7 +46,7 @@ public sealed class CatchOddsTests
     [Fact]
     public void A_ranged_fish_draws_its_multiplier_after_the_catch_among_its_steps()
     {
-        var fish = FishKinds.Of(15); // x20~x60: 20, 30, 40, 50, 60
+        var fish = ThiemThu.KindOf(15); // x20~x60: 20, 30, 40, 50, 60
 
         Assert.Equal([20, 30, 40, 50, 60], fish.MultiplierValues);
         var (wins, draws) = CatchOdds.Odds(fish, 9_600);
@@ -54,14 +58,14 @@ public sealed class CatchOddsTests
     [Fact]
     public void The_info_pages_ranges_have_their_steps()
     {
-        Assert.Equal(5, FishKinds.Of(15).MultiplierValues.Count);
-        Assert.Equal(8, FishKinds.Of(17).MultiplierValues.Count);
-        Assert.Equal(15, FishKinds.Of(20).MultiplierValues.Count);
-        Assert.Equal(41, FishKinds.Of(24).MultiplierValues.Count);
-        Assert.Equal(41, FishKinds.Of(30).MultiplierValues.Count);
-        Assert.Equal(41, FishKinds.Of(31).MultiplierValues.Count);
-        Assert.Equal(100, FishKinds.Of(24).MultiplierValues[0]);
-        Assert.Equal(500, FishKinds.Of(24).MultiplierValues[^1]);
+        Assert.Equal(5, ThiemThu.KindOf(15).MultiplierValues.Count);
+        Assert.Equal(8, ThiemThu.KindOf(17).MultiplierValues.Count);
+        Assert.Equal(15, ThiemThu.KindOf(20).MultiplierValues.Count);
+        Assert.Equal(41, ThiemThu.KindOf(24).MultiplierValues.Count);
+        Assert.Equal(41, ThiemThu.KindOf(30).MultiplierValues.Count);
+        Assert.Equal(41, ThiemThu.KindOf(31).MultiplierValues.Count);
+        Assert.Equal(100, ThiemThu.KindOf(24).MultiplierValues[0]);
+        Assert.Equal(500, ThiemThu.KindOf(24).MultiplierValues[^1]);
     }
 
     [Theory]
@@ -73,7 +77,7 @@ public sealed class CatchOddsTests
     [InlineData(FishKinds.GoldenFrog)]
     public void Features_of_later_batches_are_not_caught_by_the_core(int kind)
     {
-        Assert.Throws<NotSupportedException>(() => CatchOdds.Decide(FishKinds.Of(kind), 9_600, new Scripted(0)));
+        Assert.Throws<NotSupportedException>(() => CatchOdds.Decide(ThiemThu.KindOf(kind), 9_600, new Scripted(0)));
     }
 
     [Theory]
@@ -81,7 +85,7 @@ public sealed class CatchOddsTests
     [InlineData(10_001)]
     public void The_rtp_is_between_none_and_all(int rtp)
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => CatchOdds.Odds(FishKinds.Of(0), rtp));
+        Assert.Throws<ArgumentOutOfRangeException>(() => CatchOdds.Odds(ThiemThu.KindOf(0), rtp));
     }
 
     [Fact]
@@ -102,7 +106,7 @@ public sealed class CatchOddsTests
     {
         const int hits = 10_000_000;
         const int rtp = Rooms.DefaultRtpBasisPoints;
-        var plain = WorldPlans.Core.Kinds.Where(weight => FishKinds.Of(weight.Kind).Role is FishRole.Fixed or FishRole.Ranged).ToList();
+        var plain = ThiemThu.PlanOf(RoomKind.Normal).Kinds.Where(weight => ThiemThu.KindOf(weight.Kind).Role is FishRole.Fixed or FishRole.Ranged).ToList();
         var total = plain.Sum(weight => weight.Weight);
         var random = new Seeded(0x1993);
         long returned = 0;
@@ -110,13 +114,13 @@ public sealed class CatchOddsTests
 
         foreach (var weight in plain)
         {
-            var kind = FishKinds.Of(weight.Kind);
+            var kind = ThiemThu.KindOf(weight.Kind);
             var values = kind.MultiplierValues;
             var (wins, draws) = CatchOdds.Odds(kind, rtp);
             secondMoment += (double)weight.Weight / total * ((double)wins / draws) * values.Average(value => (double)value * value);
         }
 
-        var kinds = plain.Select(weight => FishKinds.Of(weight.Kind)).ToArray();
+        var kinds = plain.Select(weight => ThiemThu.KindOf(weight.Kind)).ToArray();
         var weights = plain.Select(weight => weight.Weight).ToArray();
         for (var i = 0; i < hits; i++)
         {
@@ -148,9 +152,9 @@ public sealed class CatchOddsTests
     {
         const int hits = 10_000_000;
         const int rtp = Rooms.DefaultRtpBasisPoints;
-        var plan = WorldPlans.Core;
+        var plan = ThiemThu.PlanOf(RoomKind.Normal);
         var total = plan.Kinds.Sum(weight => weight.Weight);
-        var plainWeights = plan.Kinds.Where(weight => FishKinds.Of(weight.Kind).Role is FishRole.Fixed or FishRole.Ranged).ToList();
+        var plainWeights = plan.Kinds.Where(weight => ThiemThu.KindOf(weight.Kind).Role is FishRole.Fixed or FishRole.Ranged).ToList();
         var plainTotal = plainWeights.Sum(weight => weight.Weight);
         var random = new Seeded(0x0400_1993);
         long returned = 0;
@@ -161,7 +165,7 @@ public sealed class CatchOddsTests
 
         for (var i = 0; i < hits; i++)
         {
-            var kind = FishKinds.Of(Pick(plan.Kinds, total, random));
+            var kind = ThiemThu.KindOf(Pick(plan.Kinds, total, random));
             long pay;
             switch (kind.Role)
             {
@@ -176,7 +180,7 @@ public sealed class CatchOddsTests
                         : 0;
                     break;
                 case FishRole.KingFish:
-                    var worth = SpecialFish.KingWorth(kingPayout, SpecialFish.KingSoldiers);
+                    var worth = SpecialFish.KingWorth(ThiemThu, kingPayout, SpecialFish.KingSoldiers);
                     if (CatchOdds.CatchesWorth(worth, rtp, random))
                     {
                         pay = worth;
@@ -216,7 +220,7 @@ public sealed class CatchOddsTests
         long Spent(int budget, int fish)
         {
             var candidates = Enumerable.Range(0, fish).Select(rank => ((long)rank, Pick(plainWeights, plainTotal, random))).ToList();
-            var spent = SpecialFish.Spend(budget, candidates, random).Sum(victim => (long)victim.Multiplier);
+            var spent = SpecialFish.Spend(ThiemThu, budget, candidates, random).Sum(victim => (long)victim.Multiplier);
             unspent += budget - spent;
             return spent;
         }

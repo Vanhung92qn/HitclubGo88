@@ -1,4 +1,5 @@
 using Games.BanCa;
+using Games.BanCa.ThiemThu;
 using Npgsql;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.BanCa;
@@ -15,6 +16,9 @@ namespace Platform.Ledger.Tests.BanCa;
 /// </summary>
 public sealed class BanCaSessionStoreTests(PostgresFixture fixture)
 {
+    /// <summary>Thiềm Thừ's rules (400): the fish, parades and worlds these tests draw.</summary>
+    private static BanCaRules ThiemThu => BanCaThiemThuRules.Rules;
+
     private const long Funds = 100_000;
 
     // Kinds of the catalogue (FishKinds.cs): 0 pays 2, 8 pays 10.
@@ -128,7 +132,7 @@ public sealed class BanCaSessionStoreTests(PostgresFixture fixture)
         Assert.Equal(
             Rooms.Defaults.Select(room => (room.Kind, string.Join(',', room.Bets), room.RtpBasisPoints)),
             rooms.Select(room => (room.Kind, string.Join(',', room.Bets), room.RtpBasisPoints)));
-        Rooms.Validate(rooms);
+        Rooms.Validate(ThiemThu, rooms);
     }
 
     // -----------------------------------------------------------------------------------------------------------------

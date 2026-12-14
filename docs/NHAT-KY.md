@@ -3,6 +3,51 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Bắn Cá đời B, B3 bước 1: luật theo bản (`BanCaRules`), bản 400 không đổi một byte (nhánh `portal/mini-genb`)
+
+- **Việc** (lead cổng duyệt plan B3 14/12, kiến trúc A; bước 1 gửi riêng trước): tách dữ liệu luật của Thiềm Thừ khỏi tầng họ để
+  Hải Thần (2400) có bộ luật riêng ở bước 2. Không đổi hành vi, không migration, không dùng số V / EF. Thiết kế:
+  `docs/THIET-KE-BAN-CA.md` §2.6.
+- **Tệp chính**
+  - `Games.BanCa/BanCaRules.cs` (mới, tầng họ): một thể hiện, gồm danh mục cá, các đàn, thế giới từng phòng, trần mức đạn của client.
+    - `Of(mã)`: mã không có bộ luật ⇒ ném lỗi. Bước 1 chỉ có 400: `Of(2400)` ném tới bước 2. Không host nào mở bàn 2400 (sảnh mọi
+      host phục vụ 400 tới B4, công tắc 2400 đóng).
+    - Hàm tạo kiểm: kind không trùng, ô đàn có trong danh mục, đàn của đầu đàn tính từ danh mục, thế giới chỉ thả cá bơi được, Rồng
+      chỉ phòng 3, trần mức ≤ `Rooms.MostBetLevels` (10, trần chung của họ, CHECK V340).
+  - `Games.BanCa/ThiemThu/BanCaThiemThuRules.cs` (mới): nguyên số cũ của `FishKinds`, `Parades`, `WorldPlans` + trần 10 mức.
+  - BỎ HẲN `FishKinds.Of/All/Exists`, `Parades` (static), `WorldPlans` (static); `FishKinds` chỉ còn hằng số kind dùng chung.
+    `ParadeShape.Schools` do bộ luật gán. `FishSchedule(seed, rules, plan)`. `SpecialFish.Blastable / Spend / KingWorth / LeaderWorth`
+    nhận bộ luật. `Rooms.Validate(rules, rooms)` theo trần và phòng của bản.
+  - Host: `BanCaDesk` dựng thế giới bằng `BanCaRules.Of(row.GameId)`; `BanCaDesk.Version` cho ghế (`BanCaSeat`) và khách ảo
+    (`BanCaGuestTable.Turn` thêm tham số bản).
+  - Đối soát (`LedgerReconciler.BanCa.cs`): `BlastableKinds` và luật đầu đàn lấy HỢP các bản; đầu đàn kéo hai kind khác nhau ở hai bản
+    ⇒ ném lỗi (đối soát không chạy, không im lặng sai).
+- **Số chỗ gọi đã đổi** (lead yêu cầu ghi): 141 dòng gọi API cũ.
+  - Mã nguồn, 38 dòng trong 7 tệp: `BanCaDesk.cs` 19, `FishSchedule.cs` 6, `SpecialFish.cs` 5, `LedgerReconciler.BanCa.cs` 5,
+    `Parades.cs` 1, `BanCaGuests.cs` 1, `BanCaSeat.cs` 1.
+  - Test, 103 dòng trong 10 tệp: `CatchOddsTests` 22, `FishScheduleTests` 18, `SpecialFishTests` 16, `BanCaGatewayTests` 13,
+    `BanCaNarrationTests` 10, `BanCaDeskDecisionTests` 9, `FishKindsTests` 6, `RoomsTests` 5, `BanCaGuestTableTests` 3,
+    `BanCaSessionStoreTests` 1.
+  - Thêm 15 lời gọi `BanCaGuestTable.Turn` nhận tham số bản (1 ở host, 14 ở test).
+- **Bằng chứng 400 không đổi**
+  - `WorldGoldenTests` + `WorldGolden400.jsonl`, chụp bằng mã TRƯỚC khi tách (15e5b4a8): 3 phòng × 5 hạt giống × 12 pha, mỗi thế giới một
+    SHA-256 của toàn bộ mô tả. Kèm số cá (1 549–1 731), số ô đàn (645 / 729), số Rồng (6 ở phòng 3) để chứng minh bài nhìn thấy dữ liệu.
+  - Chuỗi SQL của đối soát (227 chuỗi tĩnh của `LedgerReconciler`, 235 288 byte) đọc bằng phản chiếu trước và sau khi tách: trùng từng
+    byte (so một lần bằng bài tạm, không commit).
+- **Bài** (lượt cuối trên build `--no-incremental`): build 0 cảnh báo / 0 lỗi; Games.BanCa.Tests 138/138; GameHost `*BanCa*` 91/91;
+  Ledger `*BanCa*` + `*Reconcil*` 408/409 (1 bỏ qua: đo B1, chỉ chạy với `BANCA_BENCH=1`); Architecture 96/96.
+- **Một lượt chập chờn**: lượt cuối đầu tiên báo Ledger 407 xanh / 1 đỏ. Đầu ra lượt đó bị lọc nên không còn tên bài. Chạy lại trên
+  build `--no-incremental` mới: 408/409 xanh. Lượt trước đó trên cùng mã cũng xanh 408/409. Nếu bài đỏ lặp lại, làn sẽ đào.
+- **Đột biến** (mỗi phép từ cây sạch, khôi phục bằng ghi tệp mới):
+  - G1 tốc độ kind 4 của Thiềm Thừ 40,2 → 40,3 ⇒ golden ĐỎ (phòng 1, hạt 1);
+  - G2 dòng ngẫu nhiên bên bơi của Rồng `-3 - index` → `-4 - index` ⇒ golden ĐỎ (phòng 3; phòng 1 xanh) — chứng minh golden bắt được
+    một dòng rút bị xô lệch (điều kiện B-4 của bước 2).
+- **Cạm bẫy**
+  - Trong `BanCaRules`, tên `Rooms` là thuộc tính của chính nó ⇒ trần chung phải viết `Games.BanCa.Rooms.MostBetLevels`.
+  - Khởi tạo trường của primary constructor không đọc được trường khác ⇒ `BanCaDesk.Version` là `_world.Rules`, không phải trường riêng.
+  - Bài golden: tệp ghi bằng `\n` (không `WriteAllLines`, ra CRLF trên Windows); phương thức ghi tệp chỉ dùng một lần rồi bỏ khỏi mã.
+- **Kế**: bước 2 — luật Hải Thần + V600 (mầm hũ 2400 = 5 000 000, bảy mức, CHECK theo bản) theo các chốt của lead 14/12.
+
 ## 2026-12-15 — Lead: gộp và deploy Tài Xỉu MD5 M3b–M3d (2100, vẫn đóng) + Live L4d; hai vá test chập chờn; duyệt hướng C5 đời B
 
 - **Vá test vào main (không deploy):**

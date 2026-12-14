@@ -27,12 +27,16 @@ public sealed record RoomRules(RoomKind Kind, IReadOnlyList<long> Bets, int RtpB
 /// <summary>The rooms the owner approved (Q2, Q3 of docs/THIET-KE-BAN-CA.md §14), and the client's limits on them.</summary>
 public static class Rooms
 {
-    /// <summary>The client draws bullets for levels 0..9 only (NodePoolConfig1993.ts:327-357): an 11th level crashes it.</summary>
+    /// <summary>
+    /// The most bullet levels any version's client shows (Thiềm Thừ's ten; the database holds every room to it, V340): a version's own
+    /// limit is its rules' <see cref="BanCaRules.MostBetLevels"/>.
+    /// </summary>
     public const int MostBetLevels = 10;
 
     /// <summary>Q2: 96%.</summary>
     public const int DefaultRtpBasisPoints = 9_600;
 
+    /// <summary>Thiềm Thừ's rooms (400) as V340 seeded them.</summary>
     public static IReadOnlyList<RoomRules> Defaults { get; } =
     [
         new(RoomKind.Normal, [100, 200, 500, 1_000, 2_000, 5_000, 10_000, 20_000, 50_000, 100_000], DefaultRtpBasisPoints),
@@ -41,13 +45,14 @@ public static class Rooms
     ];
 
     /// <summary>
-    /// The client's limits on a set of rooms: each room once; 1 to 10 levels, strictly rising, positive, at most
-    /// <see cref="CatchOdds.MostBet"/> (every catch exact in JavaScript); and
-    /// the same count in every room, because the client never shortens its bullet list when it changes room
-    /// (gfDataStore.ts:187-189: a shorter list leaves stale levels selectable).
+    /// A version's client's limits on a set of its rooms: each room once, one the version has; 1 to its
+    /// <see cref="BanCaRules.MostBetLevels"/> levels, strictly rising, positive, at most <see cref="CatchOdds.MostBet"/> (every catch
+    /// exact in JavaScript); and the same count in every room, because the client never shortens its bullet list when it changes
+    /// room (gfDataStore.ts:187-189: a shorter list leaves stale levels selectable).
     /// </summary>
-    public static void Validate(IReadOnlyList<RoomRules> rooms)
+    public static void Validate(BanCaRules rules, IReadOnlyList<RoomRules> rooms)
     {
+        ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(rooms);
         if (rooms.Count == 0 || rooms.Select(room => room.Kind).Distinct().Count() != rooms.Count)
         {
@@ -56,14 +61,14 @@ public static class Rooms
 
         foreach (var room in rooms)
         {
-            if (!Enum.IsDefined(room.Kind))
+            if (!rules.Rooms.Contains(room.Kind))
             {
-                throw new ArgumentException($"No room {room.Kind}.", nameof(rooms));
+                throw new ArgumentException($"No room {room.Kind} in version {rules.GameId}.", nameof(rooms));
             }
 
-            if (room.Bets.Count is 0 or > MostBetLevels)
+            if (room.Bets.Count == 0 || room.Bets.Count > rules.MostBetLevels)
             {
-                throw new ArgumentException($"Room {room.Kind}: 1 to {MostBetLevels} bullet levels.", nameof(rooms));
+                throw new ArgumentException($"Room {room.Kind}: 1 to {rules.MostBetLevels} bullet levels.", nameof(rooms));
             }
 
             for (var i = 0; i < room.Bets.Count; i++)

@@ -16,8 +16,9 @@ public static class Screen
 public sealed record KindWeight(int Kind, int Weight);
 
 /// <summary>
-/// How a room's fish world is drawn (Q5 of docs/THIET-KE-BAN-CA.md §14 — the client holds no schedule). Every number here is
-/// the server's own choice and may be tuned after the owner plays.
+/// How a room's fish world is drawn (Q5 of docs/THIET-KE-BAN-CA.md §14 — the client holds no schedule): a version's rules hold one
+/// for each of its rooms (<see cref="BanCaRules.PlanOf"/>). Every number here is the server's own choice and may be tuned after the
+/// owner plays.
 /// </summary>
 /// <param name="NormalMs">The length of a normal phase, between two parades.</param>
 /// <param name="LeastGapMs">The least time between two arrivals (a fish, or a school of small fish) in a normal phase.</param>
@@ -38,43 +39,6 @@ public sealed record WorldPlan(
 {
     /// <summary>Room 3: the dragon visits every normal phase (<see cref="DragonVisit"/>).</summary>
     public bool Dragon { get; init; }
-}
-
-/// <summary>The plans the rooms use.</summary>
-public static class WorldPlans
-{
-    /// <summary>
-    /// The core's plan (room 1, and the fish of rooms 3 and 4 until their bosses come): every fixed and ranged kind, small ones
-    /// often, big ones rarely, about 25–40 fish on screen; the squid, the bomb and the king about one each in two normal phases
-    /// (docs/THIET-KE-BAN-CA.md §9.1). Kind 11 swims only as the king's soldiers: the client marks every one of it on the screen
-    /// as a soldier when a king comes (LeaderFish1993.ts:87). The school leaders swim in parade 4.
-    /// </summary>
-    public static WorldPlan Core { get; } = new(
-        [
-            new(0, 120), new(1, 120), new(2, 100), new(3, 100), new(4, 60), new(5, 90), new(6, 90), new(7, 80), new(8, 80),
-            new(9, 50), new(10, 50), new(12, 40), new(13, 25), new(14, 30), new(16, 20),
-            new(15, 15), new(17, 12), new(20, 8),
-            new(18, 10), new(19, 8), new(21, 5), new(22, 4), new(23, 4), new(25, 3),
-            new(24, 2), new(30, 2), new(31, 2),
-            new(FishKinds.LaserSquid, 4), new(FishKinds.BombFish, 4), new(FishKinds.KingFish, 3),
-        ],
-        NormalMs: 180_000,
-        LeastGapMs: 700,
-        MostGapMs: 1_700,
-        SchoolPercent: 30,
-        SchoolLeast: 3,
-        SchoolMost: 6,
-        SchoolMostMultiplier: 10,
-        ParadeKinds: [0, 1, 2, 3, 4]);
-
-    /// <summary>Room 3's plan: the core's fish, and the dragon once a normal phase (docs/THIET-KE-BAN-CA.md §10.1).</summary>
-    public static WorldPlan DragonRoom { get; } = Core with { Dragon = true };
-
-    /// <summary>
-    /// The plan of a room's world: room 3's with its dragon; rooms 1 and 4 the core's — the golden frog of room 4 is no fish of the
-    /// schedule: its life follows its pops (the database's), not the world's clock.
-    /// </summary>
-    public static WorldPlan Of(RoomKind room) => room == RoomKind.Dragon ? DragonRoom : Core;
 }
 
 public enum PhaseKind
@@ -131,7 +95,7 @@ public sealed record DragonVisit(long FishId, long AtMs, bool FromLeft)
 public sealed record FishSighting(long FishId, int Kind, long FromMs, long UntilMs, bool InParade);
 
 /// <summary>
-/// A desk's fish world: a pure function of its seed and its room's plan (docs/THIET-KE-BAN-CA.md §2.4), so every host draws
+/// A desk's fish world: a pure function of its seed, its version's rules and its room's plan (docs/THIET-KE-BAN-CA.md §2.4), so every host draws
 /// the same fish — after a reconnection, a colour switch or a restart. Times are milliseconds of the world, from its start.
 /// Normal phases and parades alternate, the world opening on a normal phase; each phase draws from a stream of its own, so
 /// any phase is drawn without the ones before it. Fish ids are the phase's index × 10 000 + its arrival's rank + 1: always
@@ -177,8 +141,28 @@ public sealed class FishSchedule
     private readonly int _sceneOffset;
     private readonly int _totalWeight;
 
-    public FishSchedule(long seed, WorldPlan plan)
+    public FishSchedule(long seed, BanCaRules rules, WorldPlan plan)
     {
+        Check(rules, plan);
+        Seed = seed;
+        Rules = rules;
+        Plan = plan;
+        _totalWeight = plan.Kinds.Sum(kind => kind.Weight);
+        _paradeOffset = new WorldRandom(seed, -1).Below(plan.ParadeKinds.Count);
+        _sceneOffset = new WorldRandom(seed, -2).Below(SceneKinds);
+    }
+
+    public long Seed { get; }
+
+    /// <summary>The version's rules: its fish and its parades.</summary>
+    public BanCaRules Rules { get; }
+
+    public WorldPlan Plan { get; }
+
+    /// <summary>Whether a plan is whole and draws only what the version's client does: kinds that swim, parades it has.</summary>
+    internal static void Check(BanCaRules rules, WorldPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(plan);
         if (plan.Kinds.Count == 0 || plan.ParadeKinds.Count == 0 || plan.NormalMs <= 0 || plan.LeastGapMs <= 0
             || plan.MostGapMs < plan.LeastGapMs || plan.SchoolLeast < 1 || plan.SchoolMost < plan.SchoolLeast)
@@ -188,7 +172,7 @@ public sealed class FishSchedule
 
         foreach (var weight in plan.Kinds)
         {
-            var kind = FishKinds.Of(weight.Kind);
+            var kind = rules.KindOf(weight.Kind);
             if (kind.Role is not (FishRole.Fixed or FishRole.Ranged or FishRole.LaserSquid or FishRole.BombFish or FishRole.KingFish) || weight.Weight <= 0)
             {
                 throw new ArgumentException($"Fish kind {weight.Kind} cannot swim in a normal phase.", nameof(plan));
@@ -197,19 +181,14 @@ public sealed class FishSchedule
 
         foreach (var parade in plan.ParadeKinds)
         {
-            _ = Parades.Of(parade);
+            _ = rules.ParadeOf(parade);
         }
 
-        Seed = seed;
-        Plan = plan;
-        _totalWeight = plan.Kinds.Sum(kind => kind.Weight);
-        _paradeOffset = new WorldRandom(seed, -1).Below(plan.ParadeKinds.Count);
-        _sceneOffset = new WorldRandom(seed, -2).Below(SceneKinds);
+        if (plan.Dragon && !rules.HasKind(FishKinds.Dragon))
+        {
+            throw new ArgumentException("The dragon visits a world whose client draws none.", nameof(plan));
+        }
     }
-
-    public long Seed { get; }
-
-    public WorldPlan Plan { get; }
 
     /// <summary>The phase a fish id belongs to.</summary>
     public static int PhaseOf(long fishId)
@@ -294,7 +273,7 @@ public sealed class FishSchedule
 
     private long LengthOf(int index) => index % 2 == 0 ? Plan.NormalMs : ParadeOf(index).DurationMs + ParadeTailMs;
 
-    private ParadeShape ParadeOf(int index) => Parades.Of(Plan.ParadeKinds[((index / 2) + _paradeOffset) % Plan.ParadeKinds.Count]);
+    private ParadeShape ParadeOf(int index) => Rules.ParadeOf(Plan.ParadeKinds[((index / 2) + _paradeOffset) % Plan.ParadeKinds.Count]);
 
     /// <summary>A normal phase 2j shows background j; the parade after it changes to j + 1, which the next normal phase keeps.</summary>
     private int SceneOf(int index) => (_sceneOffset + ((index + 1) / 2)) % SceneKinds;
@@ -344,7 +323,7 @@ public sealed class FishSchedule
         var at = start + random.Between(0, Plan.LeastGapMs);
         while (at < end)
         {
-            var kind = FishKinds.Of(PickKind(random));
+            var kind = Rules.KindOf(PickKind(random));
             if (kind.Role == FishRole.KingFish)
             {
                 DrawKing(random, index, at, end, spawns);
@@ -381,16 +360,16 @@ public sealed class FishSchedule
     /// all starting together; the king comes after them in the arrival order — the client marks as its soldiers only the ones it
     /// already has when the king comes (LeaderFish1993.ts:82-88), so the narration, which keeps this order, sends them first.
     /// </summary>
-    private static void DrawKing(WorldRandom random, int index, long at, long end, List<Spawn> spawns)
+    private void DrawKing(WorldRandom random, int index, long at, long end, List<Spawn> spawns)
     {
         var path = DrawPath(random, KingInset);
-        var soldier = FishKinds.Of(SpecialFish.SoldierKind);
+        var soldier = Rules.KindOf(SpecialFish.SoldierKind);
         for (var rank = 1; rank <= SpecialFish.KingSoldiers; rank++)
         {
             spawns.Add(SpawnOf(index, spawns.Count, soldier, Shifted(path, rank), at, end));
         }
 
-        spawns.Add(SpawnOf(index, spawns.Count, FishKinds.Of(FishKinds.KingFish), path, at, end));
+        spawns.Add(SpawnOf(index, spawns.Count, Rules.KindOf(FishKinds.KingFish), path, at, end));
     }
 
     private static Spawn SpawnOf(int index, int rank, FishKind kind, PathPoint[] points, long at, long end)

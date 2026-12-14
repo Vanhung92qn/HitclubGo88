@@ -1,3 +1,5 @@
+using Games.BanCa.ThiemThu;
+
 namespace Games.BanCa.Tests;
 
 /// <summary>
@@ -7,28 +9,31 @@ namespace Games.BanCa.Tests;
 /// </summary>
 public sealed class FishScheduleTests
 {
+    /// <summary>Thiềm Thừ's rules (400): the fish, parades and worlds these tests draw.</summary>
+    private static BanCaRules ThiemThu => BanCaThiemThuRules.Rules;
+
     private const long Seed = 0x1993_0400;
 
     [Fact]
     public void The_same_seed_draws_the_same_world_and_another_seed_another()
     {
-        var one = new FishSchedule(Seed, WorldPlans.Core);
-        var again = new FishSchedule(Seed, WorldPlans.Core);
-        var other = new FishSchedule(Seed + 1, WorldPlans.Core);
+        var one = ThiemThu.WorldOf(Seed, RoomKind.Normal);
+        var again = ThiemThu.WorldOf(Seed, RoomKind.Normal);
+        var other = ThiemThu.WorldOf(Seed + 1, RoomKind.Normal);
 
         // Drawn in opposite orders on purpose: a phase never depends on another's draws.
         var backwards = Enumerable.Range(0, 10).Reverse().Select(index => Describe(one.Phase(index))).Reverse().ToList();
         var forwards = Enumerable.Range(0, 10).Select(index => Describe(again.Phase(index))).ToList();
         Assert.Equal(forwards, backwards);
 
-        Assert.Equal(Describe(one.Phase(4)), Describe(new FishSchedule(Seed, WorldPlans.Core).Phase(4)));
+        Assert.Equal(Describe(one.Phase(4)), Describe(ThiemThu.WorldOf(Seed, RoomKind.Normal).Phase(4)));
         Assert.NotEqual(Describe(one.Phase(0)), Describe(other.Phase(0)));
     }
 
     [Fact]
     public void Normal_phases_and_parades_alternate_and_tile_time()
     {
-        var world = new FishSchedule(Seed, WorldPlans.Core);
+        var world = ThiemThu.WorldOf(Seed, RoomKind.Normal);
         var paradeKinds = new List<int>();
         long expectedStart = 0;
 
@@ -46,7 +51,7 @@ public sealed class FishScheduleTests
             }
             else
             {
-                Assert.Equal(WorldPlans.Core.NormalMs, phase.EndMs - phase.StartMs);
+                Assert.Equal(ThiemThu.PlanOf(RoomKind.Normal).NormalMs, phase.EndMs - phase.StartMs);
             }
 
             Assert.Equal(phase, world.PhaseAt(phase.StartMs));
@@ -66,7 +71,7 @@ public sealed class FishScheduleTests
     [Fact]
     public void A_parade_changes_the_background_and_the_next_normal_phase_keeps_it()
     {
-        var world = new FishSchedule(Seed, WorldPlans.Core);
+        var world = ThiemThu.WorldOf(Seed, RoomKind.Normal);
         for (var index = 0; index < 20; index += 2)
         {
             var normal = world.Phase(index);
@@ -81,9 +86,9 @@ public sealed class FishScheduleTests
     [Fact]
     public void Every_fish_swims_in_from_beyond_the_widest_screen_across_it_and_out()
     {
-        var world = new FishSchedule(Seed, WorldPlans.Core);
+        var world = ThiemThu.WorldOf(Seed, RoomKind.Normal);
         // The plan's kinds, and the king's soldiers that come with it.
-        var kinds = WorldPlans.Core.Kinds.Select(weight => weight.Kind).Append(SpecialFish.SoldierKind).ToHashSet();
+        var kinds = ThiemThu.PlanOf(RoomKind.Normal).Kinds.Select(weight => weight.Kind).Append(SpecialFish.SoldierKind).ToHashSet();
         var seen = new HashSet<long>();
         var counted = 0;
 
@@ -121,7 +126,7 @@ public sealed class FishScheduleTests
     [Fact]
     public void Parades_have_the_clients_slot_counts_and_their_fish_come_after_four_seconds()
     {
-        var world = new FishSchedule(Seed, WorldPlans.Core);
+        var world = ThiemThu.WorldOf(Seed, RoomKind.Normal);
         var counts = new Dictionary<int, int>();
 
         for (var index = 1; index < 16; index += 2)
@@ -155,7 +160,7 @@ public sealed class FishScheduleTests
     [Fact]
     public void The_king_comes_after_its_eight_soldiers_abreast_and_the_squid_and_the_bomb_swim_alone()
     {
-        var world = new FishSchedule(Seed, WorldPlans.Core);
+        var world = ThiemThu.WorldOf(Seed, RoomKind.Normal);
         var kings = 0;
         var squids = 0;
         var bombs = 0;
@@ -201,7 +206,7 @@ public sealed class FishScheduleTests
     [Fact]
     public void A_late_joiner_is_sent_the_fish_on_their_paths_and_none_during_a_parade()
     {
-        var world = new FishSchedule(Seed, WorldPlans.Core);
+        var world = ThiemThu.WorldOf(Seed, RoomKind.Normal);
         var normal = world.Phase(2);
         var at = normal.StartMs + 90_000;
 
@@ -215,7 +220,7 @@ public sealed class FishScheduleTests
     [Fact]
     public void Ids_that_name_no_fish_find_nothing()
     {
-        var world = new FishSchedule(Seed, WorldPlans.Core);
+        var world = ThiemThu.WorldOf(Seed, RoomKind.Normal);
 
         Assert.Null(world.Find(0));
         Assert.Null(world.Find(-5));
@@ -230,7 +235,7 @@ public sealed class FishScheduleTests
     [Fact]
     public void A_normal_phase_keeps_a_full_sea()
     {
-        var world = new FishSchedule(Seed, WorldPlans.Core);
+        var world = ThiemThu.WorldOf(Seed, RoomKind.Normal);
         var samples = new List<int>();
         var phases = 0;
         for (var index = 0; index < 120; index += 2)
@@ -275,8 +280,8 @@ public sealed class FishScheduleTests
     [Fact]
     public void Room_3s_dragon_visits_every_normal_phase_on_the_phases_last_id_and_leaves_the_arrivals_as_they_were()
     {
-        var dragonRoom = new FishSchedule(Seed, WorldPlans.DragonRoom);
-        var core = new FishSchedule(Seed, WorldPlans.Core);
+        var dragonRoom = ThiemThu.WorldOf(Seed, RoomKind.Dragon);
+        var core = ThiemThu.WorldOf(Seed, RoomKind.Normal);
         for (var index = 0; index < 12; index++)
         {
             var phase = dragonRoom.Phase(index);
@@ -300,8 +305,9 @@ public sealed class FishScheduleTests
         // Its side is drawn, both sides come.
         var sides = Enumerable.Range(0, 40).Select(index => dragonRoom.Phase(index * 2).Dragon!.FromLeft).Distinct().Count();
         Assert.Equal(2, sides);
-        Assert.Same(WorldPlans.DragonRoom, WorldPlans.Of(RoomKind.Dragon));
-        Assert.Same(WorldPlans.Core, WorldPlans.Of(RoomKind.Frog));
+        // Room 3's world is room 1's with the dragon; room 4's is room 1's (its frog is no fish of the schedule).
+        Assert.Equal(ThiemThu.PlanOf(RoomKind.Normal) with { Dragon = true }, ThiemThu.PlanOf(RoomKind.Dragon));
+        Assert.Same(ThiemThu.PlanOf(RoomKind.Normal), ThiemThu.PlanOf(RoomKind.Frog));
     }
 
 }

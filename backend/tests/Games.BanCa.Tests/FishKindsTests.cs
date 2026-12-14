@@ -1,8 +1,13 @@
+using Games.BanCa.ThiemThu;
+
 namespace Games.BanCa.Tests;
 
 /// <summary>The catalogue is the client's (docs/HOP-DONG-BAN-CA.md §5.7): every kind it can draw, at its speed, and nothing else.</summary>
 public sealed class FishKindsTests
 {
+    /// <summary>Thiềm Thừ's rules (400): the fish, parades and worlds these tests draw.</summary>
+    private static BanCaRules ThiemThu => BanCaThiemThuRules.Rules;
+
     /// <summary>NodePoolConfig1993.ts:35-315, kind → speed, as the client's config holds them.</summary>
     private static readonly Dictionary<int, double> ClientSpeeds = new()
     {
@@ -25,11 +30,11 @@ public sealed class FishKindsTests
     [Fact]
     public void Every_kind_the_client_draws_is_here_at_its_speed_and_only_those()
     {
-        var moving = FishKinds.All.Where(kind => kind.Role != FishRole.Boss).ToDictionary(kind => kind.Kind, kind => kind.Speed);
+        var moving = ThiemThu.Kinds.Where(kind => kind.Role != FishRole.Boss).ToDictionary(kind => kind.Kind, kind => kind.Speed);
 
         Assert.Equal(ClientSpeeds.Count, moving.Count);
         Assert.All(ClientSpeeds, pair => Assert.Equal(pair.Value, moving[pair.Key]));
-        Assert.Equal([FishKinds.Dragon, FishKinds.GoldenFrog], FishKinds.All.Where(kind => kind.Role == FishRole.Boss).Select(kind => kind.Kind));
+        Assert.Equal([FishKinds.Dragon, FishKinds.GoldenFrog], ThiemThu.Kinds.Where(kind => kind.Role == FishRole.Boss).Select(kind => kind.Kind));
     }
 
     [Fact]
@@ -37,11 +42,11 @@ public sealed class FishKindsTests
     {
         Assert.All(InfoPage, pair =>
         {
-            var kind = FishKinds.Of(pair.Key);
+            var kind = ThiemThu.KindOf(pair.Key);
             Assert.Equal(pair.Value.Least, kind.Multiplier);
             Assert.Equal(pair.Value.Most, kind.MaxMultiplier);
         });
-        Assert.Equal([15, 17, 20, 24, 30, 31], FishKinds.All.Where(kind => kind.Role == FishRole.Ranged).Select(kind => kind.Kind));
+        Assert.Equal([15, 17, 20, 24, 30, 31], ThiemThu.Kinds.Where(kind => kind.Role == FishRole.Ranged).Select(kind => kind.Kind));
     }
 
     [Theory]
@@ -56,7 +61,7 @@ public sealed class FishKindsTests
     [InlineData(50)]
     public void Kinds_without_client_assets_do_not_exist(int kind)
     {
-        Assert.False(FishKinds.Exists(kind));
-        Assert.Throws<ArgumentOutOfRangeException>(() => FishKinds.Of(kind));
+        Assert.False(ThiemThu.HasKind(kind));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ThiemThu.KindOf(kind));
     }
 }

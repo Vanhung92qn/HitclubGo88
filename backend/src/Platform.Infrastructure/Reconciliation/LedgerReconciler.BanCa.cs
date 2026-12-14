@@ -360,13 +360,28 @@ public sealed partial class LedgerReconciler
     private static string BanCaJackpotOwnerRanges => string.Join(", ", BanCaVersions.All.Select(game =>
         $"({game}::smallint, {BanCaGame.JackpotOwnerBaseOf(game)}::bigint, {BanCaGame.JackpotOwnerBaseOf((short)(game + 1))}::bigint)"));
 
-    private static string BlastableKinds => string.Join(", ", FishKinds.All.Where(kind => SpecialFish.Blastable(kind.Kind)).Select(kind => kind.Kind));
+    // What a blast or a beam takes, in every version (docs/THIET-KE-BAN-CA.md §2.6): the union of the versions' plain fish, each kind
+    // once, in the order the versions list them. A version's own blast is within it.
+    private static string BlastableKinds => string.Join(", ", BanCaRules.All
+        .SelectMany(rules => rules.Kinds.Where(kind => SpecialFish.Blastable(rules, kind.Kind)))
+        .Select(kind => kind.Kind)
+        .Distinct());
 
-    private static string LeaderFollowerCases => string.Join(" ", Parades.Of(4).Schools.Select(school =>
-        $"WHEN {Parades.Of(4).SlotKinds[school.LeaderSlot]} THEN x.fish_kind = {Parades.Of(4).SlotKinds[school.FirstFollower]}"));
+    private static string LeaderFollowerCases => string.Join(" ", LeaderSchools.Select(school =>
+        $"WHEN {school.Leader} THEN x.fish_kind = {school.Follower}"));
 
-    private static string LeaderSchoolBounds => string.Join(" ", Parades.Of(4).Schools.Select(school =>
-        $"OR (a.fish_kind = {Parades.Of(4).SlotKinds[school.LeaderSlot]} AND a.fish > {school.Followers})"));
+    private static string LeaderSchoolBounds => string.Join(" ", LeaderSchools.Select(school =>
+        $"OR (a.fish_kind = {school.Leader} AND a.fish > {school.Followers})"));
+
+    // Every version's schools (Thiềm Thừ's parade 4): a leader's kind, its followers' kind, the most of them in any of its parades. A
+    // leader that took another kind along in another version would make one CASE wrong for one of them: none may.
+    private static IEnumerable<(int Leader, int Follower, int Followers)> LeaderSchools => BanCaRules.All
+        .SelectMany(rules => rules.Parades.SelectMany(shape => shape.Schools.Select(school =>
+            (Leader: shape.SlotKinds[school.LeaderSlot], Follower: shape.SlotKinds[school.FirstFollower], school.Followers))))
+        .GroupBy(school => school.Leader)
+        .Select(group => group.Select(school => school.Follower).Distinct().Count() == 1
+            ? (group.Key, group.First().Follower, group.Max(school => school.Followers))
+            : throw new InvalidOperationException($"School leader {group.Key} takes two kinds along in the versions' parades."));
 
     // A seat that stops firing is sent away after minutes (Q10) and the sweep closes a session nobody holds: one open half an hour
     // with no batch means no host serves it — told every run, for an operator to look at; its money is safe in its escrow, so it

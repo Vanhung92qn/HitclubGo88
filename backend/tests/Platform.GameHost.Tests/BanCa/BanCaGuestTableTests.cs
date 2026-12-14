@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Games.BanCa;
+using Games.BanCa.ThiemThu;
 using Microsoft.Extensions.Configuration;
 using Platform.Core.Time;
 using Platform.GameHost.Games.BanCa;
@@ -20,6 +21,9 @@ namespace Platform.GameHost.Tests.BanCa;
 /// </summary>
 public sealed class BanCaGuestTableTests
 {
+    /// <summary>Thiềm Thừ's rules (400): the fish, parades and worlds these tests draw.</summary>
+    private static BanCaRules ThiemThu => BanCaThiemThuRules.Rules;
+
     private static readonly BusinessCalendar Calendar = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId);
 
     /// <summary>21:30 in Hà Nội: the evening's peak, a full table.</summary>
@@ -38,7 +42,7 @@ public sealed class BanCaGuestTableTests
         var arrivals = new List<(long At, JsonNode Guest)>();
         for (long hostNow = 0; hostNow <= 90_000; hostNow += 100)
         {
-            var turn = table.Turn(hostNow, hostNow, Peak, peopleHere: true, new HashSet<short> { 0 }, Rules, () => []);
+            var turn = table.Turn(hostNow, hostNow, Peak, peopleHere: true, new HashSet<short> { 0 }, Rules, ThiemThu, () => []);
             arrivals.AddRange(turn.Frames.Where(frame => Id(frame) == BanCaWire.GamePlayerEnter).Select(frame => (hostNow, frame["content"]!)));
         }
 
@@ -58,14 +62,14 @@ public sealed class BanCaGuestTableTests
         // Another desk of the room on this host never seats the same names.
         for (long hostNow = 0; hostNow <= 90_000; hostNow += 100)
         {
-            other.Turn(hostNow, hostNow, Peak, peopleHere: true, new HashSet<short>(), Rules, () => []);
+            other.Turn(hostNow, hostNow, Peak, peopleHere: true, new HashSet<short>(), Rules, ThiemThu, () => []);
         }
 
         Assert.NotEmpty(other.Guests);
         Assert.Empty(table.Guests.Select(guest => guest.Name.Id).Intersect(other.Guests.Select(guest => guest.Name.Id)));
 
         // Nobody real left: every guest leaves (2008), its name free for another desk.
-        var left = table.Turn(90_100, 90_100, Peak, peopleHere: false, new HashSet<short>(), Rules, () => []);
+        var left = table.Turn(90_100, 90_100, Peak, peopleHere: false, new HashSet<short>(), Rules, ThiemThu, () => []);
         Assert.Equal([1L, 2L, 3L], left.Frames.Where(frame => Id(frame) == BanCaWire.GameExit).Select(frame => frame["content"]!["staId"]!.GetValue<long>()).Order());
         Assert.Empty(table.Guests);
         Assert.NotNull(crowd.Take(Peak, RoomKind.Normal, new Random(3)));
@@ -85,14 +89,14 @@ public sealed class BanCaGuestTableTests
                 var table = new BanCaGuestTable(crowd, new Random((int)room * 100 + visit));
                 for (long hostNow = 0; hostNow <= 90_000; hostNow += 500)
                 {
-                    table.Turn(hostNow, hostNow, Peak, peopleHere: true, new HashSet<short> { 0 }, rules, () => []);
+                    table.Turn(hostNow, hostNow, Peak, peopleHere: true, new HashSet<short> { 0 }, rules, ThiemThu, () => []);
                 }
 
                 var names = table.Guests.Select(guest => guest.Name.Id).ToHashSet();
                 Assert.NotEmpty(names);
                 Assert.All(names, id => Assert.Equal(room, BanCaCrowd.RoomOf(id)));
                 seen[room].Add(names);
-                table.Turn(90_500, 90_500, Peak, peopleHere: false, new HashSet<short>(), rules, () => []);
+                table.Turn(90_500, 90_500, Peak, peopleHere: false, new HashSet<short>(), rules, ThiemThu, () => []);
             }
         }
 
@@ -138,7 +142,7 @@ public sealed class BanCaGuestTableTests
     {
         var crowd = Crowd(Uses(BanCaVersions.ThiemThuGameId), mostPerDesk: 3);
         var table = new BanCaGuestTable(crowd, new Random(4));
-        var plain = FishKinds.All.Where(kind => SpecialFish.Blastable(kind.Kind)).Select(kind => kind.Kind).Take(4).ToList();
+        var plain = ThiemThu.Kinds.Where(kind => SpecialFish.Blastable(ThiemThu, kind.Kind)).Select(kind => kind.Kind).Take(4).ToList();
 
         // A sea that never empties: plain fish crossing from left to right (paths the server knows), a bomb fish, a parade's fish
         // and the dragon (only the client places those two).
@@ -169,7 +173,7 @@ public sealed class BanCaGuestTableTests
         for (long hostNow = 0; hostNow <= 180_000; hostNow += 100)
         {
             var worldNow = hostNow;
-            var turn = table.Turn(hostNow, worldNow, Peak, peopleHere: true, new HashSet<short> { 0 }, Rules, () => Sight(worldNow));
+            var turn = table.Turn(hostNow, worldNow, Peak, peopleHere: true, new HashSet<short> { 0 }, Rules, ThiemThu, () => Sight(worldNow));
             Assert.All(turn.Killed, id => Assert.True(dead.Add(id)));
             frames.AddRange(turn.Frames.Select(frame => (hostNow, frame)));
             mostInFlight = Math.Max(mostInFlight, table.Guests.Count == 0 ? 0 : table.Guests.Max(guest => guest.InFlight));
@@ -208,7 +212,7 @@ public sealed class BanCaGuestTableTests
                 var kind = id == 9_002 ? plain[0] : plain[(int)(id % plain.Count)];
                 var bet = caught["bmul"]!.GetValue<long>();
                 Assert.Contains(bet, Rules.Bets);
-                Assert.Contains(caught["grw"]!.GetValue<long>() / bet, FishKinds.Of(kind).MultiplierValues.Select(value => (long)value));
+                Assert.Contains(caught["grw"]!.GetValue<long>() / bet, ThiemThu.KindOf(kind).MultiplierValues.Select(value => (long)value));
             });
 
             // The money as the shots and catches say, every 2007 and 2037 telling it as it was then.
@@ -244,7 +248,7 @@ public sealed class BanCaGuestTableTests
         var table = new BanCaGuestTable(crowd, new Random(3));
         for (long hostNow = 0; hostNow <= 90_000; hostNow += 100)
         {
-            table.Turn(hostNow, hostNow, Peak, peopleHere: true, new HashSet<short> { 3 }, Rules, () => []);
+            table.Turn(hostNow, hostNow, Peak, peopleHere: true, new HashSet<short> { 3 }, Rules, ThiemThu, () => []);
         }
 
         Assert.Equal([0, 1, 2], table.Guests.Select(guest => (int)guest.Seat).Order());
@@ -255,7 +259,7 @@ public sealed class BanCaGuestTableTests
         // The player holds seats 1 and 3 now: the guests stay at 0 and 2, none comes to 1.
         for (long hostNow = 90_100; hostNow <= 150_000; hostNow += 100)
         {
-            var turn = table.Turn(hostNow, hostNow, Peak, peopleHere: true, new HashSet<short> { 1, 3 }, Rules, () => []);
+            var turn = table.Turn(hostNow, hostNow, Peak, peopleHere: true, new HashSet<short> { 1, 3 }, Rules, ThiemThu, () => []);
             Assert.DoesNotContain(turn.Frames, frame => Id(frame) == BanCaWire.GamePlayerEnter);
         }
 
@@ -267,7 +271,7 @@ public sealed class BanCaGuestTableTests
     {
         var bets = new long[] { 600, 1_200 };
         var guest = new BanCaGuest(new BanCaGuestName(7, "seven", 1_000), 2, bets, 0, new Random(5));
-        var sight = new List<BanCaGuestTarget> { new(1, FishKinds.All.First(kind => SpecialFish.Blastable(kind.Kind)).Kind, 2, true, static _ => new PathPoint(640, 360)) };
+        var sight = new List<BanCaGuestTarget> { new(1, ThiemThu.Kinds.First(kind => SpecialFish.Blastable(ThiemThu, kind.Kind)).Kind, 2, true, static _ => new PathPoint(640, 360)) };
         var shot = Enumerable.Range(0, 200).Select(step => guest.Act(step * 100, step * 100, sight, bets)).FirstOrDefault(shot => shot is not null);
         Assert.NotNull(shot);
         Assert.Equal(600, shot!.Bet);
@@ -283,13 +287,13 @@ public sealed class BanCaGuestTableTests
     {
         var elsewhere = Crowd(Uses(420), mostPerDesk: 2);
         Assert.False(elsewhere.Enabled);
-        Assert.Empty(new BanCaGuestTable(elsewhere, new Random(6)).Turn(10_000, 10_000, Peak, peopleHere: true, new HashSet<short>(), Rules, () => []).Frames);
+        Assert.Empty(new BanCaGuestTable(elsewhere, new Random(6)).Turn(10_000, 10_000, Peak, peopleHere: true, new HashSet<short>(), Rules, ThiemThu, () => []).Frames);
 
         var off = new BanCaCrowd(new BanCaVersion(BanCaVersions.ThiemThuGameId), BanCaBotOptions.Off, Uses(BanCaVersions.ThiemThuGameId), Calendar);
         off.Know(Names(40));
         Assert.False(off.Enabled);
         Assert.Null(off.Take(Peak, RoomKind.Normal, new Random(7)));
-        Assert.Empty(new BanCaGuestTable(off, new Random(7)).Turn(10_000, 10_000, Peak, peopleHere: true, new HashSet<short>(), Rules, () => []).Frames);
+        Assert.Empty(new BanCaGuestTable(off, new Random(7)).Turn(10_000, 10_000, Peak, peopleHere: true, new HashSet<short>(), Rules, ThiemThu, () => []).Frames);
     }
 
     /// <summary>The admin's switch (V349) within the configuration: fewer a desk sends the extra guests away one a turn; off, every guest.</summary>
@@ -301,7 +305,7 @@ public sealed class BanCaGuestTableTests
         long hostNow = 0;
         for (; hostNow <= 90_000; hostNow += 100)
         {
-            table.Turn(hostNow, hostNow, Peak, peopleHere: true, new HashSet<short> { 0 }, Rules, () => []);
+            table.Turn(hostNow, hostNow, Peak, peopleHere: true, new HashSet<short> { 0 }, Rules, ThiemThu, () => []);
         }
 
         Assert.Equal(3, table.Guests.Count);
@@ -314,10 +318,10 @@ public sealed class BanCaGuestTableTests
 
         // One a desk: two leave, one a turn.
         crowd.Set(new BanCaBotSettings(true, 1));
-        var first = table.Turn(hostNow, hostNow, Peak, peopleHere: true, new HashSet<short> { 0 }, Rules, () => []);
+        var first = table.Turn(hostNow, hostNow, Peak, peopleHere: true, new HashSet<short> { 0 }, Rules, ThiemThu, () => []);
         Assert.Single(first.Frames, frame => Id(frame) == BanCaWire.GameExit);
         hostNow += 100;
-        table.Turn(hostNow, hostNow, Peak, peopleHere: true, new HashSet<short> { 0 }, Rules, () => []);
+        table.Turn(hostNow, hostNow, Peak, peopleHere: true, new HashSet<short> { 0 }, Rules, ThiemThu, () => []);
         Assert.Single(table.Guests);
 
         // Off: the last one leaves, and none comes back.
@@ -325,7 +329,7 @@ public sealed class BanCaGuestTableTests
         Assert.False(crowd.Enabled);
         for (hostNow += 100; hostNow <= 200_000; hostNow += 100)
         {
-            Assert.DoesNotContain(table.Turn(hostNow, hostNow, Peak, peopleHere: true, new HashSet<short> { 0 }, Rules, () => []).Frames, frame => Id(frame) == BanCaWire.GamePlayerEnter);
+            Assert.DoesNotContain(table.Turn(hostNow, hostNow, Peak, peopleHere: true, new HashSet<short> { 0 }, Rules, ThiemThu, () => []).Frames, frame => Id(frame) == BanCaWire.GamePlayerEnter);
         }
 
         Assert.Empty(table.Guests);

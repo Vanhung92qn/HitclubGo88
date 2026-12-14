@@ -46,13 +46,14 @@ public static class SpecialFish
     /// </summary>
     public static int SquidWorth(bool holdsLaser) => SquidMultiplier + (holdsLaser ? 0 : LaserBudget);
 
-    /// <summary>What a hit on the king is worth: its payout, and each soldier still alive.</summary>
-    public static int KingWorth(int payout, int soldiersAlive)
+    /// <summary>What a hit on the king is worth: its payout, and each soldier still alive (the version's soldier's multiplier).</summary>
+    public static int KingWorth(BanCaRules rules, int payout, int soldiersAlive)
     {
+        ArgumentNullException.ThrowIfNull(rules);
         ArgumentOutOfRangeException.ThrowIfLessThan(payout, KingFirstPayout);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(payout, KingMostPayout);
         ArgumentOutOfRangeException.ThrowIfNegative(soldiersAlive);
-        return payout + (soldiersAlive * FishKinds.Of(SoldierKind).Multiplier);
+        return payout + (soldiersAlive * rules.KindOf(SoldierKind).Multiplier);
     }
 
     /// <summary>The king's payout after <paramref name="hits"/> more hits that did not catch it.</summary>
@@ -72,23 +73,28 @@ public static class SpecialFish
     };
 
     /// <summary>What a hit on a school's leader is worth: its own, and each follower still alive.</summary>
-    public static int LeaderWorth(int leaderKind, IEnumerable<int> followersAlive)
+    public static int LeaderWorth(BanCaRules rules, int leaderKind, IEnumerable<int> followersAlive)
     {
+        ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(followersAlive);
-        var leader = FishKinds.Of(leaderKind);
+        var leader = rules.KindOf(leaderKind);
         if (leader.Role != FishRole.SchoolLeader)
         {
             throw new ArgumentOutOfRangeException(nameof(leaderKind), leaderKind, "Not a school's leader.");
         }
 
-        return leader.Multiplier + followersAlive.Sum(kind => FishKinds.Of(kind).MultiplierValues.Single());
+        return leader.Multiplier + followersAlive.Sum(kind => rules.KindOf(kind).MultiplierValues.Single());
     }
 
     /// <summary>
-    /// Whether a bomb's blast or a laser's beam kills this kind: plain fish only — never a special fish, a leader, the dragon or
-    /// the golden frog (Info_TinhNang.png: "Không ảnh hưởng đến cá Tính năng đặc biệt, Thiềm Thừ và Rồng").
+    /// Whether a bomb's blast or a laser's beam kills this kind: plain fish of the version's catalogue only — never a special fish, a
+    /// leader, the dragon or the golden frog (Info_TinhNang.png: "Không ảnh hưởng đến cá Tính năng đặc biệt, Thiềm Thừ và Rồng").
     /// </summary>
-    public static bool Blastable(int kind) => FishKinds.Exists(kind) && FishKinds.Of(kind).Role is FishRole.Fixed or FishRole.Ranged;
+    public static bool Blastable(BanCaRules rules, int kind)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        return rules.HasKind(kind) && rules.KindOf(kind).Role is FishRole.Fixed or FishRole.Ranged;
+    }
 
     /// <summary>A bomb's budget: uniform in [<see cref="BombLeastBudget"/>, <see cref="BombMostBudget"/>].</summary>
     public static int DrawBombBudget(IRandomSource random)
@@ -102,8 +108,9 @@ public static class SpecialFish
     /// catch would — still fits what is left; one that does not fit is passed over, and the next tried. Candidates must be
     /// <see cref="Blastable"/>; what is left of the budget is lost.
     /// </summary>
-    public static IReadOnlyList<Victim> Spend(int budget, IEnumerable<(long FishId, int Kind)> candidates, IRandomSource random)
+    public static IReadOnlyList<Victim> Spend(BanCaRules rules, int budget, IEnumerable<(long FishId, int Kind)> candidates, IRandomSource random)
     {
+        ArgumentNullException.ThrowIfNull(rules);
         ArgumentOutOfRangeException.ThrowIfNegative(budget);
         ArgumentNullException.ThrowIfNull(candidates);
         ArgumentNullException.ThrowIfNull(random);
@@ -111,12 +118,12 @@ public static class SpecialFish
         var left = budget;
         foreach (var (fishId, kind) in candidates)
         {
-            if (!Blastable(kind))
+            if (!Blastable(rules, kind))
             {
                 throw new ArgumentException($"Fish kind {kind} is not one a blast or a beam kills.", nameof(candidates));
             }
 
-            var values = FishKinds.Of(kind).MultiplierValues;
+            var values = rules.KindOf(kind).MultiplierValues;
             var multiplier = values.Count == 1 ? values[0] : values[random.NextBelow(values.Count)];
             if (multiplier <= left)
             {

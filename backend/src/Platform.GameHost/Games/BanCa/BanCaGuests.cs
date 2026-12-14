@@ -621,14 +621,16 @@ internal sealed class BanCaGuestTable(BanCaCrowd crowd, Random random)
     /// <summary>
     /// One turn: a guest whose stint is over or whose money ran short leaves; with real players here a guest comes when one is due
     /// (up to what the hour wants); each guest acts, and each of its bullets that landed may catch the plain fish it was fired at,
-    /// by a draw of its own at the room's return. <paramref name="sight"/> is what the guests may aim at now, asked only when one acts.
+    /// by a draw of its own at the room's return, as its version's catalogue has the fish. <paramref name="sight"/> is what the guests
+    /// may aim at now, asked only when one acts.
     /// Nobody real here: every guest leaves.
     /// </summary>
     public BanCaGuestTurn Turn(
-        long hostNow, long worldNow, DateTimeOffset now, bool peopleHere, IReadOnlySet<short> taken, RoomRules rules, Func<IReadOnlyList<BanCaGuestTarget>> sight)
+        long hostNow, long worldNow, DateTimeOffset now, bool peopleHere, IReadOnlySet<short> taken, RoomRules rules, BanCaRules version, Func<IReadOnlyList<BanCaGuestTarget>> sight)
     {
         ArgumentNullException.ThrowIfNull(taken);
         ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(version);
         ArgumentNullException.ThrowIfNull(sight);
         if (!peopleHere || !crowd.Enabled)
         {
@@ -692,7 +694,7 @@ internal sealed class BanCaGuestTable(BanCaCrowd crowd, Random random)
                     continue;
                 }
 
-                var outcome = CatchOdds.Decide(FishKinds.Of(fish.Kind), rules.RtpBasisPoints, draws);
+                var outcome = CatchOdds.Decide(version.KindOf(fish.Kind), rules.RtpBasisPoints, draws);
                 if (!outcome.Caught)
                 {
                     continue;

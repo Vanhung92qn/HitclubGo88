@@ -1,4 +1,5 @@
 using Games.BanCa;
+using Games.BanCa.ThiemThu;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Platform.GameHost.Games.BanCa;
@@ -14,10 +15,13 @@ namespace Platform.GameHost.Tests.BanCa;
 /// </summary>
 public sealed class BanCaDeskDecisionTests
 {
+    /// <summary>Thiềm Thừ's rules (400): the fish, parades and worlds these tests draw.</summary>
+    private static BanCaRules ThiemThu => BanCaThiemThuRules.Rules;
+
     private const long Seed = 0x1993_0400;
     private const long Session = 7;
     private static readonly DateTimeOffset WorldStart = DateTimeOffset.FromUnixTimeMilliseconds(1_800_000_000_000);
-    private static readonly FishSchedule World = new(Seed, WorldPlans.Core);
+    private static readonly FishSchedule World = ThiemThu.WorldOf(Seed, RoomKind.Normal);
 
     [Fact]
     public void The_king_takes_its_soldiers_alive_and_each_hit_that_misses_grows_its_payout()
@@ -58,7 +62,7 @@ public sealed class BanCaDeskDecisionTests
         var phase = World.PhaseAt(worldNow);
         Assert.All(caught.Along, victim =>
         {
-            Assert.True(SpecialFish.Blastable(victim.Kind));
+            Assert.True(SpecialFish.Blastable(ThiemThu, victim.Kind));
             Assert.NotEqual(bomb.FishId, victim.FishId);
             var spawn = phase.Spawns.Single(spawn => spawn.FishId == victim.FishId);
             var point = spawn.Path.PositionAt((worldNow - spawn.AtMs) / 1000.0);
@@ -102,7 +106,7 @@ public sealed class BanCaDeskDecisionTests
         var (squid, at) = First(FishKinds.LaserSquid);
         var worldNow = at - WorldStart.ToUnixTimeMilliseconds();
         var swimming = World.SwimmingAt(worldNow).Where(spawn => spawn.EndMs - worldNow > 2_000).ToList();
-        var plain = swimming.Where(spawn => FishKinds.Of(spawn.Kind).Role == FishRole.Fixed).Select(spawn => spawn.FishId).Take(6).ToList();
+        var plain = swimming.Where(spawn => ThiemThu.KindOf(spawn.Kind).Role == FishRole.Fixed).Select(spawn => spawn.FishId).Take(6).ToList();
         Assert.True(plain.Count >= 3, "a full sea has plain fish");
         var desk = Desk(new Always(0));
         desk.Caught(plain[0], Session);
@@ -110,7 +114,7 @@ public sealed class BanCaDeskDecisionTests
         // The squid itself, a dead fish, an id of no fish: none of them is the beam's.
         var victims = desk.Beam([squid.FishId, plain[0], 9_999_999, .. plain.Skip(1), plain[1]], SpecialFish.LaserBudget, Session, at);
 
-        var expected = SpecialFish.Spend(SpecialFish.LaserBudget, plain.Skip(1).Select(id => (id, World.Find(id)!.Kind)), new Always(0));
+        var expected = SpecialFish.Spend(ThiemThu, SpecialFish.LaserBudget, plain.Skip(1).Select(id => (id, World.Find(id)!.Kind)), new Always(0));
         Assert.Equal(expected, victims);
         Assert.InRange(victims.Sum(victim => victim.Multiplier), 1, SpecialFish.LaserBudget);
         Assert.All(victims, victim => Assert.Equal(0, desk.Decide(victim.FishId, Session + 1, 100, at, holdsLaser: false).Multiplier));
@@ -236,7 +240,7 @@ public sealed class BanCaDeskDecisionTests
         Assert.Equal((BanCaAwardKind.FrogStage, 1, 60, 0), (roar.Award!.Kind, roar.Award.Ordinal, roar.Award.Multiplier!.Value, roar.Award.FromStage!.Value));
         Assert.NotEmpty(roar.Along);
         Assert.True(roar.Along.Sum(victim => victim.Multiplier) <= 60);
-        Assert.All(roar.Along, victim => Assert.True(SpecialFish.Blastable(victim.Kind)));
+        Assert.All(roar.Along, victim => Assert.True(SpecialFish.Blastable(ThiemThu, victim.Kind)));
 
         // A coin: ×3 (the least) at any stage; then the next stage from the one the roar reached.
         draws.Plan(Miss, 0);
@@ -260,9 +264,9 @@ public sealed class BanCaDeskDecisionTests
     public void A_free_bullet_catches_a_plain_fish_only_at_a_gun_multiplier()
     {
         var (desk, at) = FrogDesk(new Always(0), jackpot: 50_000_000);
-        var world = new FishSchedule(Seed, WorldPlans.Core);
+        var world = ThiemThu.WorldOf(Seed, RoomKind.Normal);
         var worldNow = at - WorldStart.ToUnixTimeMilliseconds();
-        var plain = world.SwimmingAt(worldNow).First(spawn => SpecialFish.Blastable(spawn.Kind));
+        var plain = world.SwimmingAt(worldNow).First(spawn => SpecialFish.Blastable(ThiemThu, spawn.Kind));
         var caught = desk.DecideCannon(plain.FishId, Session, at);
         Assert.True(caught.Multiplier > 0);
         Assert.Equal(FrogCannon.Multipliers[0].Multiplier, caught.Boost);
@@ -271,7 +275,7 @@ public sealed class BanCaDeskDecisionTests
         Assert.Equal(0, desk.DecideCannon(BanCaGame.FrogFishId(1), Session, at).Multiplier);
         Assert.Equal(0, desk.DecideCannon(long.MaxValue / 2, Session, at).Multiplier);
         Assert.Equal(0, desk.Decide((long)FishSchedule.FishIdsPerPhase * 1_000_000, Session, 1_000, at, holdsLaser: false).Multiplier);
-        if (world.SwimmingAt(worldNow).FirstOrDefault(spawn => !SpecialFish.Blastable(spawn.Kind)) is { } special)
+        if (world.SwimmingAt(worldNow).FirstOrDefault(spawn => !SpecialFish.Blastable(ThiemThu, spawn.Kind)) is { } special)
         {
             Assert.Equal(0, desk.DecideCannon(special.FishId, Session, at).Multiplier);
         }
@@ -408,7 +412,7 @@ public sealed class BanCaDeskDecisionTests
         var services = new BanCaServices(null!, null!, null!, null!, options, TimeProvider.System) { Draws = draws, JackpotOf = (_, _) => jackpot, LeversOn = () => leversOn };
         var rules = global::Games.BanCa.Rooms.Of(global::Games.BanCa.Rooms.Defaults, RoomKind.Dragon);
         var desk = new BanCaDesk(new BanCaDeskRow(1, BanCaVersions.ThiemThuGameId, RoomKind.Dragon, Seed, WorldStart, WorldStart, null), rules, [], services, NullLoggerFactory.Instance, CancellationToken.None);
-        var dragon = new FishSchedule(Seed, WorldPlans.DragonRoom).Phase(0).Dragon!;
+        var dragon = ThiemThu.WorldOf(Seed, RoomKind.Dragon).Phase(0).Dragon!;
         return (desk, dragon, WorldStart.ToUnixTimeMilliseconds() + dragon.AtMs + 3_000);
     }
 

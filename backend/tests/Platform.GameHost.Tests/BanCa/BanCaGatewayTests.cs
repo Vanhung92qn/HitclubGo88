@@ -7,6 +7,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Games.BanCa;
+using Games.BanCa.ThiemThu;
 using Platform.Core.Cluster;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
@@ -27,6 +28,9 @@ namespace Platform.GameHost.Tests.BanCa;
 /// </summary>
 public sealed class BanCaGatewayTests(PostgresFixture fixture)
 {
+    /// <summary>Thiềm Thừ's rules (400): the fish, parades and worlds these tests draw.</summary>
+    private static BanCaRules ThiemThu => BanCaThiemThuRules.Rules;
+
     private const long Grant = 10_000_000;
 
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
@@ -356,13 +360,13 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
         var store = host.Services.GetRequiredService<BanCaSessionStore>();
         var session = (await store.FindOpenAsync(player.PlayerId, Ct))!;
         var desk = (await store.ReadDeskAsync(session.DeskId, Ct))!;
-        var world = new FishSchedule(desk.Seed, WorldPlans.Core);
+        var world = ThiemThu.WorldOf(desk.Seed, RoomKind.Normal);
         var worldNow = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - desk.WorldStartedAt.ToUnixTimeMilliseconds();
 
         // A fish swimming now with long left, of a kind a plain hit catches; caught as the seat's batches would.
-        var fish = world.SwimmingAt(worldNow).First(spawn => spawn.EndMs - worldNow > 20_000 && FishKinds.Of(spawn.Kind).Role == FishRole.Fixed);
+        var fish = world.SwimmingAt(worldNow).First(spawn => spawn.EndMs - worldNow > 20_000 && ThiemThu.KindOf(spawn.Kind).Role == FishRole.Fixed);
         await store.WriteAsync(new BanCaBatch(session.Id, desk.Id, 1, [new BanCaShot(1, 100)], [], []), Ct);
-        var caught = await store.WriteAsync(new BanCaBatch(session.Id, desk.Id, 2, [], [new BanCaHit(1, fish.FishId, fish.Kind, FishKinds.Of(fish.Kind).Multiplier)], []), Ct);
+        var caught = await store.WriteAsync(new BanCaBatch(session.Id, desk.Id, 2, [], [new BanCaHit(1, fish.FishId, fish.Kind, ThiemThu.KindOf(fish.Kind).Multiplier)], []), Ct);
         Assert.Single(caught.Written!.Caught);
 
         await using var seat = await host.ConnectAsync(ticket);
@@ -396,7 +400,7 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
         var store = host.Services.GetRequiredService<BanCaSessionStore>();
         var session = (await store.FindOpenAsync(player.PlayerId, Ct))!;
         var desk = (await store.ReadDeskAsync(session.DeskId, Ct))!;
-        var world = new FishSchedule(desk.Seed, WorldPlans.Core);
+        var world = ThiemThu.WorldOf(desk.Seed, RoomKind.Normal);
         var heard = seat.Listen();
 
         // As the client: a fire, then its one hit on a fish swimming now — Date.now() ids sent as float64 (msgpack-lite).
@@ -409,7 +413,7 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
                 ["bmul"] = Bet, ["bid"] = (double)bulletId, ["ag"] = 87.25, ["staId"] = 0, ["isMe"] = true, ["lfid"] = -1, ["fty"] = 0,
             });
             var worldNow = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - desk.WorldStartedAt.ToUnixTimeMilliseconds();
-            var target = world.SwimmingAt(worldNow).Where(spawn => spawn.EndMs - worldNow > 3_000 && FishKinds.Of(spawn.Kind).Role is FishRole.Fixed or FishRole.Ranged).ToList();
+            var target = world.SwimmingAt(worldNow).Where(spawn => spawn.EndMs - worldNow > 3_000 && ThiemThu.KindOf(spawn.Kind).Role is FishRole.Fixed or FishRole.Ranged).ToList();
             var fish = target[i % target.Count];
             await seat.SendAsync(BanCaWire.GameCatchFish, new JsonObject { ["fid"] = fish.FishId, ["mult"] = Bet, ["bid"] = (double)bulletId, ["fty"] = 0, ["sid"] = 0 });
             await Task.Delay(TimeSpan.FromMilliseconds(30), Ct);
@@ -463,7 +467,7 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
         var store = host.Services.GetRequiredService<BanCaSessionStore>();
         var session = (await store.FindOpenAsync(player.PlayerId, Ct))!;
         var desk = (await store.ReadDeskAsync(session.DeskId, Ct))!;
-        var world = new FishSchedule(desk.Seed, WorldPlans.Core);
+        var world = ThiemThu.WorldOf(desk.Seed, RoomKind.Normal);
 
         // While this trigger stands no catch commits: the batch carrying one fails, and the seat writes it again, same content.
         await AdminAsync(host, """
@@ -483,8 +487,8 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
             });
             var worldNow = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - desk.WorldStartedAt.ToUnixTimeMilliseconds();
             var targets = world.SwimmingAt(worldNow)
-                .Where(spawn => spawn.EndMs - worldNow > 5_000 && FishKinds.Of(spawn.Kind).Role == FishRole.Fixed)
-                .OrderBy(spawn => FishKinds.Of(spawn.Kind).Multiplier).ThenBy(spawn => spawn.FishId)
+                .Where(spawn => spawn.EndMs - worldNow > 5_000 && ThiemThu.KindOf(spawn.Kind).Role == FishRole.Fixed)
+                .OrderBy(spawn => ThiemThu.KindOf(spawn.Kind).Multiplier).ThenBy(spawn => spawn.FishId)
                 .Take(3)
                 .Select(spawn => spawn.FishId)
                 .ToList();
@@ -614,7 +618,7 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
         // The laser at three plain fish swimming now: the beam paid at the laser's bet, told to the desk with its angle.
         var worldNow = Now() - worldStart;
         long[] targets = [.. world.SwimmingAt(worldNow)
-            .Where(spawn => spawn.EndMs - worldNow > 4_000 && FishKinds.Of(spawn.Kind).Role == FishRole.Fixed)
+            .Where(spawn => spawn.EndMs - worldNow > 4_000 && ThiemThu.KindOf(spawn.Kind).Role == FishRole.Fixed)
             .Select(spawn => spawn.FishId)
             .Take(3)];
         Assert.Equal(3, targets.Length);
@@ -690,7 +694,7 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
         var store = host.Services.GetRequiredService<BanCaSessionStore>();
         var session = (await store.FindOpenAsync(playerId, Ct))!;
         var desk = (await store.ReadDeskAsync(session.DeskId, Ct))!;
-        var world = new FishSchedule(desk.Seed, WorldPlans.Core);
+        var world = ThiemThu.WorldOf(desk.Seed, RoomKind.Normal);
         var fish = Enumerable.Range(0, 200).Select(index => world.Phase(index * 2))
             .SelectMany(phase => phase.Spawns)
             .First(spawn => spawn.Kind == kind && spawn.EndMs - spawn.AtMs > 15_000);
@@ -725,7 +729,7 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
         var session = (await store.FindOpenAsync(playerId, Ct))!;
         var desk = (await store.ReadDeskAsync(session.DeskId, Ct))!;
         Assert.Equal(RoomKind.Dragon, desk.Room);
-        var dragon = new FishSchedule(desk.Seed, WorldPlans.DragonRoom).Phase(0).Dragon!;
+        var dragon = ThiemThu.WorldOf(desk.Seed, RoomKind.Dragon).Phase(0).Dragon!;
         await using (var connection = await host.Db.Admin.OpenConnectionAsync(Ct))
         await using (var transaction = await connection.BeginTransactionAsync(Ct))
         {
@@ -885,10 +889,10 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
 
         // A free bullet at a plain fish swimming now: caught, paid times ×2 (the gun's first multiplier); the count 99.
         var desk = (await store.ReadDeskAsync(session.DeskId, Ct))!;
-        var world = new FishSchedule(desk.Seed, WorldPlans.Core);
+        var world = ThiemThu.WorldOf(desk.Seed, RoomKind.Normal);
         var worldNow = Now() - desk.WorldStartedAt.ToUnixTimeMilliseconds();
         var dead = (await host.Db.ScalarAsync<string>($"SELECT coalesce(string_agg(fish_id::text, ','), '') FROM game.banca_kill WHERE desk_id = {desk.Id}")).Split(',');
-        var target = world.SwimmingAt(worldNow).First(spawn => SpecialFish.Blastable(spawn.Kind) && spawn.EndMs - worldNow > 5_000
+        var target = world.SwimmingAt(worldNow).First(spawn => SpecialFish.Blastable(ThiemThu, spawn.Kind) && spawn.EndMs - worldNow > 5_000
             && !dead.Contains(spawn.FishId.ToString(System.Globalization.CultureInfo.InvariantCulture)));
         await seat.SendAsync(BanCaWire.GameFire, new JsonObject { ["bmul"] = 1_000, ["bid"] = 4.0, ["ag"] = 45, ["staId"] = 0, ["isMe"] = true, ["lfid"] = -1, ["fty"] = 0, ["sid"] = 64 });
         await seat.SendAsync(BanCaWire.GameCatchFish, new JsonObject { ["fid"] = (double)target.FishId, ["mult"] = 1_000, ["bid"] = 4.0, ["fty"] = 0, ["sid"] = 64 });

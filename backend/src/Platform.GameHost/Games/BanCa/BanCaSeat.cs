@@ -713,7 +713,7 @@ internal sealed partial class BanCaSeat
     private List<JsonObject> CatchFrames(BanCaCatch @catch, BanCaWritten written)
     {
         var along = written.Along.Where(victim => victim.CauseFishId == @catch.FishId).Select(victim => (victim.FishId, victim.Won)).ToList();
-        var role = FishKinds.Exists(@catch.FishKind) ? FishKinds.Of(@catch.FishKind).Role : FishRole.Fixed;
+        var role = _desk.Version.HasKind(@catch.FishKind) ? _desk.Version.KindOf(@catch.FishKind).Role : FishRole.Fixed;
         switch (role)
         {
             case FishRole.KingFish or FishRole.SchoolLeader:

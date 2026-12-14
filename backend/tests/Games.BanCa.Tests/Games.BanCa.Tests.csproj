@@ -23,6 +23,8 @@
   <ItemGroup>
     <!-- The client's own path durations (tools/banca/path-golden.mjs, which copies the client's functions verbatim). -->
     <None Include="PathGolden.jsonl" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Thiem Thu's fish worlds as the code before the versions' split drew them (WorldGoldenTests). -->
+    <None Include="WorldGolden400.jsonl" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

@@ -1,12 +1,17 @@
+using Games.BanCa.ThiemThu;
+
 namespace Games.BanCa.Tests;
 
 /// <summary>The approved rooms (Q2, Q3) and the client's limits on bullet levels.</summary>
 public sealed class RoomsTests
 {
+    /// <summary>Thiềm Thừ's rules (400): the fish, parades and worlds these tests draw.</summary>
+    private static BanCaRules ThiemThu => BanCaThiemThuRules.Rules;
+
     [Fact]
     public void The_approved_rooms_meet_the_clients_limits()
     {
-        Rooms.Validate(Rooms.Defaults);
+        Rooms.Validate(ThiemThu, Rooms.Defaults);
 
         Assert.Equal([RoomKind.Normal, RoomKind.Dragon, RoomKind.Frog], Rooms.Defaults.Select(room => room.Kind));
         Assert.All(Rooms.Defaults, room => Assert.Equal(9_600, room.RtpBasisPoints));
@@ -21,13 +26,13 @@ public sealed class RoomsTests
     {
         var eleven = Enumerable.Range(1, 11).Select(level => (long)level * 100).ToArray();
 
-        Assert.Throws<ArgumentException>(() => Rooms.Validate([new RoomRules(RoomKind.Normal, eleven, 9_600)]));
+        Assert.Throws<ArgumentException>(() => Rooms.Validate(ThiemThu, [new RoomRules(RoomKind.Normal, eleven, 9_600)]));
     }
 
     [Fact]
     public void Every_room_has_as_many_levels_because_the_client_never_shortens_its_list()
     {
-        Assert.Throws<ArgumentException>(() => Rooms.Validate(
+        Assert.Throws<ArgumentException>(() => Rooms.Validate(ThiemThu,
         [
             new RoomRules(RoomKind.Normal, [100, 200, 500], 9_600),
             new RoomRules(RoomKind.Dragon, [1_000, 2_000], 9_600),
@@ -42,13 +47,13 @@ public sealed class RoomsTests
     [InlineData(new long[] { CatchOdds.MostBet + 1 })]
     public void Levels_rise_and_stay_exact(long[] bets)
     {
-        Assert.Throws<ArgumentException>(() => Rooms.Validate([new RoomRules(RoomKind.Normal, bets, 9_600)]));
+        Assert.Throws<ArgumentException>(() => Rooms.Validate(ThiemThu, [new RoomRules(RoomKind.Normal, bets, 9_600)]));
     }
 
     [Fact]
     public void The_largest_bullet_still_pays_the_largest_catch_exactly()
     {
-        Rooms.Validate([new RoomRules(RoomKind.Normal, [CatchOdds.MostBet], 9_600)]);
+        Rooms.Validate(ThiemThu, [new RoomRules(RoomKind.Normal, [CatchOdds.MostBet], 9_600)]);
 
         Assert.Equal(900_719_925_474L, CatchOdds.MostBet);
         Assert.Equal(9_007_199_254_740_000L, new CatchOutcome(true, CatchOdds.MostMultiplier).PayFor(CatchOdds.MostBet));

@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Games.BanCa;
+using Games.BanCa.ThiemThu;
 using Platform.GameHost.Games.BanCa;
 using Platform.Protocol;
 using Platform.Protocol.BanCa;
@@ -13,6 +14,9 @@ namespace Platform.GameHost.Tests.BanCa;
 /// </summary>
 public sealed class BanCaNarrationTests
 {
+    /// <summary>Thiềm Thừ's rules (400): the fish, parades and worlds these tests draw.</summary>
+    private static BanCaRules ThiemThu => BanCaThiemThuRules.Rules;
+
     private const long Seed = 1_993;
 
     /// <summary>The world's millisecond 0 on the server's clock.</summary>
@@ -23,7 +27,7 @@ public sealed class BanCaNarrationTests
     [Fact]
     public void Ticks_tell_every_arrival_once_and_a_parade_its_start_and_its_end()
     {
-        var world = new FishSchedule(Seed, WorldPlans.Core);
+        var world = ThiemThu.WorldOf(Seed, RoomKind.Normal);
         var parade = world.Phase(1);
         var after = world.Phase(2);
         var end = after.StartMs + 20_000;
@@ -62,7 +66,7 @@ public sealed class BanCaNarrationTests
     [Fact]
     public void A_tick_tells_what_arrived_within_it_and_nothing_twice()
     {
-        var world = new FishSchedule(Seed, WorldPlans.Core);
+        var world = ThiemThu.WorldOf(Seed, RoomKind.Normal);
         var arrival = world.Phase(0).Spawns[5];
 
         var before = BanCaNarration.Between(world, Start, arrival.AtMs - 100, arrival.AtMs - 1, NoneCaught);
@@ -78,7 +82,7 @@ public sealed class BanCaNarrationTests
     [Fact]
     public void A_joiner_is_shown_the_fish_swimming_with_their_own_build_tick_and_never_a_caught_one()
     {
-        var world = new FishSchedule(Seed, WorldPlans.Core);
+        var world = ThiemThu.WorldOf(Seed, RoomKind.Normal);
         var now = world.Phase(0).StartMs + 60_000;
         var swimming = world.SwimmingAt(now).Where(spawn => now + BanCaNarration.LeastLeftMs <= spawn.EndMs).ToList();
         var caught = swimming[0].FishId;
@@ -99,7 +103,7 @@ public sealed class BanCaNarrationTests
         {
             var spawn = swimming.Single(one => one.FishId == fish!["fid"]!.GetValue<long>());
             var points = fish!["pos"]!.AsArray().Select(point => new PathPoint(point!["x"]!.GetValue<double>(), point["y"]!.GetValue<double>())).ToList();
-            var path = FishPath.Of(points, FishKinds.Of((int)fish["fkd"]!.GetValue<long>()).Speed);
+            var path = FishPath.Of(points, ThiemThu.KindOf((int)fish["fkd"]!.GetValue<long>()).Speed);
             var elapsed = (Start + now - fish["bt"]!.GetValue<long>()) / 1000.0;
             Assert.Equal(spawn.Path.PositionAt(elapsed), path.PositionAt(elapsed));
             Assert.Equal(spawn.Path.Duration, path.Duration);
@@ -109,7 +113,7 @@ public sealed class BanCaNarrationTests
     [Fact]
     public void A_joiner_during_a_parade_is_shown_its_kind_its_anchor_and_its_caught_slots_at_minus_one()
     {
-        var world = new FishSchedule(Seed, WorldPlans.Core);
+        var world = ThiemThu.WorldOf(Seed, RoomKind.Normal);
         var phase = world.Phase(1);
         var parade = phase.Parade!;
         var caught = new HashSet<long> { parade.Slots[0].FishId, parade.Slots[3].FishId };
@@ -129,8 +133,8 @@ public sealed class BanCaNarrationTests
     public void A_host_that_rebuilds_the_desk_tells_the_same_world()
     {
         var caught = new HashSet<long> { 7, 12 };
-        var first = new FishSchedule(Seed, WorldPlans.Core);
-        var second = new FishSchedule(Seed, WorldPlans.Core);
+        var first = ThiemThu.WorldOf(Seed, RoomKind.Normal);
+        var second = ThiemThu.WorldOf(Seed, RoomKind.Normal);
 
         // Drawn in another order on the second host: a restart asks for the present first.
         var at = first.Phase(2).StartMs + 30_000;
@@ -149,7 +153,7 @@ public sealed class BanCaNarrationTests
     [InlineData(7, 60_001)]
     public void A_desk_reads_the_catches_of_the_phase_under_way_and_the_one_before(int phaseIndex, long from)
     {
-        var world = new FishSchedule(Seed, WorldPlans.Core);
+        var world = ThiemThu.WorldOf(Seed, RoomKind.Normal);
 
         Assert.Equal(from, BanCaNarration.RecentFishFrom(world, world.Phase(phaseIndex).StartMs + 1));
     }
@@ -213,7 +217,7 @@ public sealed class BanCaNarrationTests
     [Fact]
     public void Room_3_tells_the_dragons_warning_then_the_dragon_and_shows_it_to_a_joiner_while_it_swims()
     {
-        var world = new FishSchedule(Seed, WorldPlans.DragonRoom);
+        var world = ThiemThu.WorldOf(Seed, RoomKind.Dragon);
         var dragon = world.Phase(0).Dragon!;
 
         var frames = BanCaNarration.Between(world, Start, dragon.WarnAtMs - 1, dragon.AtMs, NoneCaught);
@@ -227,7 +231,7 @@ public sealed class BanCaNarrationTests
         Assert.Contains(joined.Fish, fish => fish.FishId == dragon.FishId && fish.Kind == FishKinds.Dragon && fish.FromLeft == dragon.FromLeft);
         Assert.DoesNotContain(BanCaNarration.Room(world, Start, dragon.AtMs + 5_000, new HashSet<long> { dragon.FishId }).Fish, fish => fish.FishId == dragon.FishId);
         Assert.DoesNotContain(BanCaNarration.Room(world, Start, dragon.EndMs, NoneCaught).Fish, fish => fish.FishId == dragon.FishId);
-        Assert.DoesNotContain(BanCaNarration.Between(new FishSchedule(Seed, WorldPlans.Core), Start, 0, 120_000, NoneCaught), frame => frame["requestId"]!.GetValue<long>() == BanCaWire.GameBossWarning);
+        Assert.DoesNotContain(BanCaNarration.Between(ThiemThu.WorldOf(Seed, RoomKind.Normal), Start, 0, 120_000, NoneCaught), frame => frame["requestId"]!.GetValue<long>() == BanCaWire.GameBossWarning);
     }
 
 }

@@ -66,9 +66,10 @@ Ngoài làn (lead làm): gộp `main`, deploy, mở công tắc 400, phát hành
 
 ## 2. Luật thuần `Games.BanCa` (mới; không I/O, đồng hồ và RNG tiêm vào)
 
-Một bản ⇒ mã ở tầng họ `BanCa`, không ghi cứng gid trong tầng họ (`CLAUDE.md` §2).
+Hai bản: Thiềm Thừ (400) và Hải Thần (2400). Luật chung ở tầng họ `BanCa`; dữ liệu riêng mỗi bản (danh mục cá, đàn, thế giới từng
+phòng, trần mức đạn) ở thư mục của bản (§2.6). Tầng họ không ghi cứng gid (`CLAUDE.md` §2).
 
-### 2.1 Danh mục cá (`FishKinds`)
+### 2.1 Danh mục cá (danh mục của bản: `BanCaRules.Kinds`; Thiềm Thừ: `BanCaThiemThuRules`)
 - Chép từ client: tốc độ (`NodePoolConfig1993.ts:35-315`), hệ số theo ảnh `Info_HSC.png` (hợp đồng §5.7), vai trò (thường, ngẫu nhiên, Mực Laser, Cá Bom, Vua Cá, Cá Đầu Đàn, boss).
 - Bài test giữ bảng này khớp từng dòng với bảng trong hợp đồng.
 - **Cá ngẫu nhiên** (Q6): hệ số rút đều trong các bội 10 của khoảng, lúc cá chết. Ví dụ `x20~60` ⇒ {20, 30, 40, 50, 60}; `x100~500` ⇒ 41 mức. Kỳ vọng = giữa khoảng.
@@ -112,11 +113,38 @@ Một bản ⇒ mã ở tầng họ `BanCa`, không ghi cứng gid trong tầng 
   - mỗi 2002 server gửi để đồng bộ lại (sau 2038, sau 3001 khi nối lại);
   - khi rời bàn, khi phiên đóng.
 
+### 2.6 Mỗi bản một bộ luật (bước B3; lead cổng duyệt 14/12, kiến trúc A)
+
+- **`BanCaRules`** (tầng họ, `Games.BanCa/BanCaRules.cs`) là một thể hiện, không có static mang dữ liệu. Nó gồm:
+  - danh mục cá của client bản đó: tốc độ, vai trò, hệ số;
+  - các đàn diễu hành (kiểu 0, 1, 2… theo thứ tự);
+  - thế giới của từng phòng bản đó có (`PlanOf`, `WorldOf`);
+  - trần mức đạn của client bản đó (`MostBetLevels`; trần chung của họ là `Rooms.MostBetLevels` = 10, CHECK của V340).
+- **`BanCaRules.Of(mã game)`**: mã không có bộ luật ⇒ ném lỗi. Host lấy luật theo `row.GameId` của bàn (`BanCaDesk.Version`); ghế, khách
+  ảo và các phép quyết đều đi qua đó.
+- **Hàm tạo kiểm**:
+  - mỗi kind một lần;
+  - mỗi ô đàn là kind có trong danh mục;
+  - đàn của đầu đàn tính từ danh mục (vai trò `SchoolLeader`);
+  - thế giới mỗi phòng chỉ thả cá bơi được, chỉ gọi đàn có thật;
+  - Rồng chỉ ở phòng 3.
+- **Dữ liệu mỗi bản** ở thư mục của bản: Thiềm Thừ `Games.BanCa/ThiemThu/BanCaThiemThuRules.cs` (nguyên số cũ của `FishKinds`,
+  `Parades`, `WorldPlans`). Các static cũ bị BỎ HẲN để trình biên dịch chỉ ra mọi chỗ phải nói rõ bản.
+- **Tầng họ giữ**:
+  - kiểu `FishKind` / `FishRole` và hằng số kind dùng chung (`FishKinds`: 27, 32, 43, 64, 911, 11);
+  - `ParadeShape`, `WorldPlan`, `FishSchedule` (nhận luật của bản);
+  - `CatchOdds`, `SpecialFish` (nhận danh mục của bản), `DragonBalls`, `BossJackpots`, `GoldenFrog`.
+- **Đối soát** (`LedgerReconciler.BanCa.cs`): tập cá bom/laser được giết và luật "đầu đàn kéo theo" lấy HỢP các bản; chuỗi SQL sinh ra
+  không đổi một byte so với trước khi tách.
+- **Bằng chứng 400 không đổi**: `WorldGoldenTests` + `WorldGolden400.jsonl`, chụp bằng mã TRƯỚC khi tách: 3 phòng × 5 hạt giống × 12
+  pha. Mỗi thế giới ghi một SHA-256 của toàn bộ mô tả (mỗi cá: id, kind, lúc thả, đường, hết đời, hạn trúng; mỗi lượt Rồng và bên bơi;
+  mỗi đàn: kiểu, mốc, ô, đầu đàn), kèm số cá / số ô / số Rồng để chứng minh bài có nhìn thấy dữ liệu.
+
 ## 3. Kiến trúc
 
 | Tầng | Chỗ | Nội dung |
 |---|---|---|
-| Luật thuần | `backend/src/Games.BanCa` (mới) + `tests/Games.BanCa.Tests` | `FishKinds`, `CatchOdds`, `FishPath`, `FishSchedule`, `BulletBook`, `IRandomSource` (dùng lại của họ khác nếu có sẵn) |
+| Luật thuần | `backend/src/Games.BanCa` (mới) + `tests/Games.BanCa.Tests` | `BanCaRules` (luật theo bản, §2.6), `CatchOdds`, `FishPath`, `FishSchedule`, `BulletBook`, `IRandomSource` (dùng lại của họ khác nếu có sẵn) |
 | Giao thức | `Platform.Protocol/BanCa/` | `BanCaWire` (mã lệnh, khoá dây viết tường minh), `BanCaFrames`; bộ mã MessagePack nhận float64 cho trường nguyên |
 | Lưu + sổ cái | `Platform.Infrastructure/Games/BanCa/` | `BanCaSessionStore` (mở/mua vào, lô, nạp thêm, đóng/trả, quét), `BanCaDeskStore`, `BanCaHistoryStore`; `Reconciliation/LedgerReconciler.BanCa.cs` |
 | Host | `Platform.GameHost/Games/BanCa/` | `BanCaHosting` (`/ws/banca`), `BanCaConnection` (khung, ping), `BanCaLobby` (1031, 1006), `BanCaDesk` (một bàn: thế giới, ghế, phát khung), `BanCaSeat` (một người: hàng lệnh, bộ ghi lô), `BanCaSweeper` |
