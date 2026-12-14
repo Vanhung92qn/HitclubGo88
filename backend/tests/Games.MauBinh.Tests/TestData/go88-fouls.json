@@ -1,0 +1,92 @@
+{
+  "format": "go88-labels fouls v1",
+  "modules": {
+    "MauBinhCheckCard.ts": "2e5d2ed7be3d5822b0feb3786264520658b6219ee297850c013816df6e3aae59",
+    "MauBinhController.ts": "d6402a231cf591c565f4497c36c4ff9dc640e4f3996fb32b0bc740b3a9cb41d1"
+  },
+  "shapes": {
+    "three": 455,
+    "five": 7462
+  },
+  "frontMiddle": {
+    "count": 3363100,
+    "histogram": {
+      "0": 2774837,
+      "1": 588263
+    },
+    "sha256": "b0d6e2631ef52137a3f9858cf52b7ac16c122d89a18a6f3f0cfd64a9592726d6",
+    "asked": 399542,
+    "differences": {
+      "sunwin 1/1": 1430
+    }
+  },
+  "middleBack": {
+    "count": 54144376,
+    "histogram": {
+      "0": 27075334,
+      "1": 27069042
+    },
+    "sha256": "63336b77d0f78135473cf631df8b3b6cbd0a6fddce518e9fa3ea4d5d9ce93491",
+    "asked": 2755326,
+    "differences": {
+      "go88 2/2": 10439,
+      "sunwin 2/2": 10439,
+      "go88 0/0": 46740,
+      "go88 8/8": 1
+    }
+  },
+  "seed": 20261213,
+  "naturalsFile": {
+    "count": 33600,
+    "histogram": {
+      "0": 6039,
+      "1": 9958,
+      "2": 954,
+      "3": 766,
+      "4": 668,
+      "5": 653,
+      "6": 1260,
+      "7": 1647,
+      "8": 1281,
+      "9": 2637,
+      "10": 660,
+      "11": 4416,
+      "14": 400,
+      "15": 2261
+    },
+    "sha256": "9764aaf8e4db514696fe2c8fd71a90b48ccc991d35f8a3031c1a8f0f667a5056"
+  },
+  "shuffledHands": {
+    "count": 300000,
+    "histogram": {
+      "0": 92642,
+      "1": 205959,
+      "6": 438,
+      "7": 746,
+      "8": 2,
+      "9": 10,
+      "10": 8,
+      "11": 26,
+      "14": 59,
+      "15": 110
+    },
+    "sha256": "a02d5b15f7c18af54d5c9c4344566da80187537540eda32732c2fba0184f6dc3"
+  },
+  "nearlySortedHands": {
+    "count": 300000,
+    "histogram": {
+      "0": 152706,
+      "1": 145884,
+      "2": 27,
+      "6": 926,
+      "7": 262,
+      "8": 5,
+      "9": 2,
+      "10": 22,
+      "11": 10,
+      "14": 98,
+      "15": 58
+    },
+    "sha256": "b3815eb15deb3b4ebc38a679ea1d11d2c1557574e9d0442a51050f7aced308a0"
+  }
+}

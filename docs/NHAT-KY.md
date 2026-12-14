@@ -3,6 +3,57 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Mậu Binh Go88 bước M3: luật bản Go88 `ScaledScoops` và kho đối chứng "Binh lủng" của client Go88 (nhánh `portal/rules-a`)
+
+- **Việc:** bước M3 của plan Mậu Binh Go88: luật bản Go88/Hitclub ở tầng luật thuần. Chưa cắm host: đó là bước M4. Sunwin không đổi gì.
+- **Tệp chính:**
+  - `backend/src/Games.MauBinh/ScaledScoops/ScaledScoopsRules.cs` (mới), singleton `Rules`:
+    - `RowMultiplier`: bảng của ảnh luật Go88. Xám chi cuối 6; chi giữa cù lũ 4, tứ quý 16, TPS 20; chi đầu tứ quý 8, TPS 10; còn lại 1.
+      Client Go88 không giữ bảng nào: nó hiện số chi server gửi (`gr[].sc`).
+    - `ScoopChi(R)` = R, `ScoopAllChi(R)` = 2R, `FouledChi(w)` = 2w, theo trả lời của chủ (SO-LUAT §13.3). Cả ba từ chối số ≤ 0.
+    - `MaximumChiPerOpponent` = 4 × (10 + 20 + 6) = 144: giữ 432 × cược ở bàn 4.
+    - `IsFouled`: phép thử của client Go88 (`MauBinhController.ts:811`). So điểm `getMark` (bằng `ClientRules.Mark` trên mọi chi, §13.1);
+      bằng điểm thì `HighCardsAbove`, chép `soSanhMauThau`. Vế `c > h` của client không bao giờ tự quyết (không `c > l`, không `l > h`
+      thì c ≤ l ≤ h), nên mã chỉ có hai nửa.
+  - `tools/maubinh-diff/go88-labels.mjs`: thêm `--freeze` (ghi kho) và `--controller`. Máy giờ đòi phép thử ở `MauBinhController.ts:811`
+    còn đúng từng chữ như bản nó chép.
+  - `TestData/go88-fouls.json` (mới, do máy ghi), `Go88ClientOracleTests.cs`, `ScaledScoopsTests.cs`.
+- **Kho đối chứng** (lead duyệt M3 kèm "kho đóng băng của máy đối chứng"):
+  - mọi cặp dạng chi vừa một bộ bài, mỗi cặp một byte phán lủng của client: 3.363.100 cặp chi 3 / chi 2, 54.144.376 cặp chi 2 / chi 1;
+  - số cặp lệch Sunwin theo nhóm, đúng số §13.1: 1.430 (đôi / đôi), 46.740 (mậu thầu), 10.439 mỗi chiều (thú / thú), 1 (TPS 558);
+  - 633.600 tay (`client-naturals.txt` và hai luồng có hạt giống): Mậu Binh client thấy và lủng;
+  - băm hai tệp client. `Go88ClientOracleTests` dựng lại từng byte bằng `ScaledScoopsRules` trong 14 giây; năm tay mẫu, mỗi nhóm một tay
+    (nhóm thú / thú hai chiều), kiểm cả hai bản: mỗi bản theo client của nó.
+- **Ván dựng tay** (điều kiện 2 của plan): cột Go88 ở SO-LUAT §13.3 tính tay trước khi chạy; `ScaledScoopsTests` khớp cả 29 ván ngay lần
+  đầu. Mọi ô của ma trận cặp có ván. Bài phụ: bảng thưởng ở hai mép mọi dải điểm, mọi chi; đủ sáu ô thưởng.
+- **Mức giữ** (điều kiện 4): 144 chi mỗi nhà, 432 ở bàn 4. Ván "the hold" chạm đúng 144 từ mỗi nhà, nên trần không thừa. Cược tối đa ở
+  bàn 4 mà mức giữ còn vừa số JavaScript: 20.849.998.274.863 (Sunwin: 30.023.997.515.803). Báo chủ ×1,44 khi xin mở 2004.
+- **Bot** (điều kiện 6):
+  - dưới luật Go88, mọi bộ xếp (Novice, Baseline, Expert, SuperExpert cả Win lẫn Give) và `AutoArrange` không ra tay nào client Go88 báo
+    lủng, trên 12 ván ngẫu nhiên;
+  - tay `As 2s 3s 4s 5s Ah Kh Qh Jh Th 9d 7c 6d` (sảnh rồng cùng chất và A-2-3-4-5 cùng chất, cùng 558): luật Sunwin đặt sảnh rồng ở chi
+    giữa, client Go88 báo lủng; luật Go88 đặt sảnh rồng ở chi 1. Chứng minh luật đi tới bot.
+  - Ván bắt đầu bằng luật Go88 tự xếp lúc đóng ván theo Go88; bản chép đọc lại được bằng luật Go88, đọc bằng luật Sunwin thì không phải bản
+    chép. Admin ở M4 phải đọc 2004 bằng `ScaledScoopsRules`.
+- **Kiểm (máy làn, không PG):**
+  - `dotnet build Platform.slnx --no-incremental` 0 cảnh báo;
+  - `Games.MauBinh.Tests` 194/194 (144 cũ, bản ghi vàng Sunwin không đổi; 9 bài kho; 41 bài tiền và bot);
+  - `Platform.Architecture.Tests` 96/96;
+  - máy đối chứng chạy lại `--freeze`: kho trùng từng byte (sha256 `f43b3278…`); chạy trên Hitclub (không đóng băng) cũng OK, cùng mọi số.
+  - Không đụng host, migration hay DB: không có gì cho PG.
+- **Đột biến** (mỗi phép một mình; khôi phục bằng ghi tệp mới, build lại `--no-incremental`):
+
+  | Đột biến | Kết quả |
+  |---|---|
+  | `ScoopChi` cố định 3 | ĐỎ 4 bài: sập hầm có thưởng, sập làng có thưởng, mức giữ, "ván mức giữ chạm trần" |
+  | `FouledChi` cố định 6 (lủng không nhân thưởng) | ĐỎ 1 bài: lủng gặp chi có thưởng (−26 / 26) |
+  | trần 100 thay 144 | ĐỎ 9 bài: ván mức giữ (`Settlement.Check` từ chối), năm dòng mức giữ, "chạm trần", trần số JavaScript, bảng ô thưởng |
+  | `HighCardsAbove` cho hai chi bằng nhau là lủng | ĐỎ 4 bài: hai băm cặp dạng, băm cả tay, tay mẫu đôi / đôi |
+  | bỏ vế so lá khi bằng điểm (chỉ so điểm) | ĐỎ 6 bài: hai băm cặp dạng, băm cả tay, ba tay mẫu |
+  | kho sửa một số đếm (6039 → 6040) | ĐỎ 1 bài: bài cả tay đọc đúng tệp |
+- **Cạm bẫy:** quét ván ngẫu nhiên tìm tay mà bộ xếp Sunwin ra tay Go88 báo lủng thì quá chậm (`AutoArrange` mỗi tay vài mili giây) và
+  hiếm: nhóm mậu thầu và thú / thú gần như không bao giờ là cách xếp tốt nhất. Dựng tay bằng nhóm TPS 558 thì ra ngay.
+
 ## 2026-12-14 — Mậu Binh Go88 bước M2: tách luật Sunwin thành bản `FlatScoops` (nhánh `portal/rules-a`)
 
 - **Việc:** bước M2 của plan Mậu Binh Go88. Phần khác giữa các bản Mậu Binh ra sau một interface; luật Sunwin thành bản đầu tiên.

@@ -3,8 +3,8 @@
 // says of the same cards.
 //
 //   node tools/maubinh-diff/go88-labels.mjs --assets H:/out/go88_moi_PROJECT/assets --sunwin C:/SourceCode/Client/_reference_original_js
-//       [--checkcard <path>] [--sprite <path>] [--xito <path>] [--expect-marks <n>] [--expect-labels <n>]
-//       [--expect-fouls <n>] [--expect-hands <n>] [--expect-naturals <n>] [--expect-xito <n>]
+//       [--checkcard <path>] [--sprite <path>] [--xito <path>] [--controller <path>] [--expect-marks <n>] [--expect-labels <n>]
+//       [--expect-fouls <n>] [--expect-hands <n>] [--expect-naturals <n>] [--expect-xito <n>] [--freeze]
 //
 // The gen-B client scores rows itself, with one shared class (MauBinhCheckCard, scripts/T071): the label over each Mậu Binh
 // row and "Binh lủng" while the player arranges (MauBinhController.updateTextBinh), the BÁO BINH button and its words
@@ -43,6 +43,15 @@
 // Exit 1 when the client's text is not found, a known hand is labelled otherwise, a label depends on the order of the
 // cards, the Sunwin code is not the frozen one, or an --expect count is not met. Hitclub has the same files under other
 // T### numbers: --xito subgames/xito/scripts/T772/XiToController.ts.
+//
+// --freeze: after every check passed, writes the Go88 client's own "Binh lủng" verdicts into
+// backend/tests/Games.MauBinh.Tests/TestData/go88-fouls.json, which Games.MauBinh.Tests.Go88ClientOracleTests holds the
+// Go88 version (ScaledScoopsRules.IsFouled) to — CI has neither the client nor Node:
+//   - every pair of row shapes that fits in one deck, the three-card row under the middle and the middle under "Chi 1"
+//     (a byte each, 1 = "Binh lủng"), as a SHA-256 and a histogram, and the pairs where Go88 and Sunwin part, by group;
+//   - the hands of section 3 (client-naturals.txt, then the seeded streams), a byte each: the Mậu Binh the client sees
+//     (0, 10 … 16 → 0 … 7) × 2, plus 1 when it says "Binh lủng" (computed whatever the Mậu Binh, as updateTextBinh would).
+// Freeze from Go88: the file names the hashes of the two client files it was made from.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -78,8 +87,33 @@ if (!assets || !sunwin) {
 const checkCardPath = path.resolve(assets, option('--checkcard', 'scripts/T071/MauBinhCheckCard.ts'));
 const spritePath = path.resolve(assets, option('--sprite', 'scripts/T604/GameCardSprite.ts'));
 const xitoPath = path.resolve(assets, option('--xito', 'subgames/xito/scripts/T771/XiToController.ts'));
+const controllerPath = path.resolve(assets, option('--controller', 'subgames/maubinh/scripts/T598/MauBinhController.ts'));
 
 const sha256 = (data) => crypto.createHash('sha256').update(data).digest('hex');
+
+// A byte per answer into one SHA-256, buffered, and a count of each answer: Games.MauBinh.Tests rebuilds the same bytes.
+function digest() {
+  const hash = crypto.createHash('sha256');
+  const chunk = Buffer.alloc(1 << 20);
+  const histogram = {};
+  let used = 0;
+  let count = 0;
+  return {
+    add(answer) {
+      chunk[used++] = answer;
+      count++;
+      histogram[answer] = (histogram[answer] ?? 0) + 1;
+      if (used === chunk.length) {
+        hash.update(chunk);
+        used = 0;
+      }
+    },
+    frozen() {
+      hash.update(chunk.subarray(0, used));
+      return { count, histogram, sha256: hash.digest('hex') };
+    },
+  };
+}
 const lineOf = (text, at) => text.slice(0, at).split('\n').length;
 
 // The `{…}` that opens after `from`, braces matched (the bodies cut here hold no string with a brace).
@@ -114,6 +148,12 @@ function clientCard(code, gameID) {
 const BINH_CARDS = Array.from({ length: 52 }, (_, code) => clientCard(code, GAME.BINH));
 const XITO_CARDS = Array.from({ length: 52 }, (_, code) => clientCard(code, GAME_ID.XITO));
 
+// The "Binh lủng" test that goVerdict below transcribes must still be the client's, word for word.
+const controllerText = fs.readFileSync(controllerPath, 'utf8');
+const FOUL_TEST = 'if (c > l || c > h || c === l && MauBinhCheckCard.getInstance().soSanhMauThau(t, e) || l > h || h === l && MauBinhCheckCard.getInstance().soSanhMauThau(e, i)) {';
+const foulTestAt = controllerText.indexOf(FOUL_TEST);
+if (foulTestAt < 0 || controllerText.indexOf(FOUL_TEST, foulTestAt + 1) >= 0) fail(`${controllerPath} does not hold the "Binh lủng" test once`);
+
 const xitoText = fs.readFileSync(xitoPath, 'utf8');
 const xitoStart = xitoText.indexOf('var T = MauBinhCheckCard.getInstance().getMark(S),');
 const xitoEnd = xitoStart < 0 ? -1 : xitoText.indexOf('if (!StringUtil.isNullOrEmpty(E)) {', xitoStart);
@@ -125,7 +165,8 @@ const xitoLabelOf = vm.runInNewContext(
 );
 
 console.log(`client: ${path.basename(checkCardPath)} sha256 ${sha256(checkCardText).slice(0, 16)}…, decodeCard ${path.basename(spritePath)}:${lineOf(sprite, decodeAt)}, `
-  + `Xì Tố labels ${path.basename(xitoPath)}:${lineOf(xitoText, xitoStart)}-${lineOf(xitoText, xitoEnd)}`);
+  + `Xì Tố labels ${path.basename(xitoPath)}:${lineOf(xitoText, xitoStart)}-${lineOf(xitoText, xitoEnd)}, `
+  + `"Binh lủng" ${path.basename(controllerPath)}:${lineOf(controllerText, foulTestAt)}`);
 
 const goMark = (codes) => checker.getMark(codes.map((c) => BINH_CARDS[c]));
 // getTextOfListCard's words → RowKind (Row.cs:24-35): the same nine, the same order.
@@ -272,7 +313,12 @@ function shapes(size) {
           seen.set(r, k + 1);
           return codeOf(r, distinct ? (flush ? 0 : i === size - 1 ? 1 : 0) : k);
         });
-        out.push({ ranks: [...ranks], counts, flush, codes, go: goMark(codes), sw: server.mark(codes) });
+        const rankCounts = new Int8Array(15);
+        for (const r of ranks) rankCounts[r]++;
+        out.push({
+          ranks: [...ranks], counts, rankCounts, distinct: [...counts.keys()], flush, codes,
+          cards: codes.map((c) => BINH_CARDS[c]), go: goMark(codes), sw: server.mark(codes),
+        });
       }
       return;
     }
@@ -299,6 +345,7 @@ if (fives.length !== 7462 || threes.length !== 455) fail(`shapes: ${fives.length
 function foulPairs(label, lows, highs, goFouls, serverFouls) {
   let asked = 0;
   const differences = new Map();
+  const groups = {}; // for --freeze: "go88 <kind>/<kind>" (Go88 says "Binh lủng", Sunwin not) or "sunwin …", RowKind digits
   const examples = new Map();
   for (const low of lows) {
     for (const high of highs) {
@@ -309,6 +356,8 @@ function foulPairs(label, lows, highs, goFouls, serverFouls) {
       const go = goFouls(low.codes, high.codes);
       const sw = serverFouls(low.codes, high.codes);
       if (go === sw) continue;
+      const group = `${go ? 'go88' : 'sunwin'} ${serverKind(low.sw)}/${serverKind(high.sw)}`;
+      groups[group] = (groups[group] ?? 0) + 1;
       const key = `${go ? 'client lủng, server không' : 'server lủng, client không'}: ${WORDS[serverKind(low.sw)]} / ${WORDS[serverKind(high.sw)]}`;
       differences.set(key, (differences.get(key) ?? 0) + 1);
       if (!examples.has(key)) examples.set(key, `${shapeName(low)} / ${shapeName(high)}`);
@@ -317,13 +366,13 @@ function foulPairs(label, lows, highs, goFouls, serverFouls) {
   const total = [...differences.values()].reduce((a, b) => a + b, 0);
   console.log(`  ${label}: shape pairs asked of both codes ${asked}; differ ${total}`);
   for (const [key, count] of [...differences.entries()].sort((a, b) => b[1] - a[1])) console.log(`    ${count} × ${key}, e.g. ${examples.get(key)}`);
-  return total;
+  return { total, asked, groups };
 }
 
 console.log(`\n"Binh lủng", ${threes.length} three-card and ${fives.length} five-card shapes, pairs that fit in one deck:`);
-const foulDifferences =
-  foulPairs('Chi 3 / Chi 2', threes, fives, goFrontFoulsMiddle, (front, middle) => !(server.compareFiveWithThree(middle, front) >= 0))
-  + foulPairs('Chi 2 / Chi 1', fives, fives, goMiddleFoulsBack, (middle, back) => !(server.compareFive(back, middle) >= 0));
+const frontMiddlePairs = foulPairs('Chi 3 / Chi 2', threes, fives, goFrontFoulsMiddle, (front, middle) => !(server.compareFiveWithThree(middle, front) >= 0));
+const middleBackPairs = foulPairs('Chi 2 / Chi 1', fives, fives, goMiddleFoulsBack, (middle, back) => !(server.compareFive(back, middle) >= 0));
+const foulDifferences = frontMiddlePairs.total + middleBackPairs.total;
 
 // ── 3. whole hands ───────────────────────────────────────────────────────────────────────────────────────────────────
 // cs in wire order: [0..4] "Chi 1" (back), [5..9] middle, [10..12] "Chi 3" (front) — Row.cs:5-20.
@@ -331,12 +380,17 @@ const split = (cs) => [cs.slice(0, 5), cs.slice(5, 10), cs.slice(10, 13)];
 const naturalsLines = fs.readFileSync(path.join(MAUBINH_DATA, 'client-naturals.txt'), 'utf8').split('\n').filter((l) => l && !l.startsWith('#'));
 if (naturalsLines.length !== 33_600) fail(`client-naturals.txt holds ${naturalsLines.length} hands`);
 
+// The Mậu Binh the client sees, as one digit: 0, or 10 three straights … 16 five pairs and a triple (getMarkMauBinh).
+const NATURAL_INDEX = new Map([[0, 0], [10, 1], [11, 2], [12, 3], [13, 4], [14, 5], [15, 6], [16, 7]]);
+
 function handTally(label) {
-  const t = { label, hands: 0, naturals: new Map(), fouls: new Map(), examples: new Map() };
+  const t = { label, hands: 0, naturals: new Map(), fouls: new Map(), examples: new Map(), go88: digest() };
   t.add = (cs, serverNatural, serverFouled, kind) => {
     t.hands++;
     const [back, middle, front] = split(cs);
     const go = goVerdict(back, middle, front);
+    if (!NATURAL_INDEX.has(go.natural)) fail(`the client sees Mậu Binh ${go.natural} in cs ${cs.join(',')}`);
+    t.go88.add(NATURAL_INDEX.get(go.natural) * 2 + (go.fouled ? 1 : 0));
     if (go.natural !== serverNatural) {
       const key = `${kind ? `${kind}: ` : ''}client ${go.natural}, server ${serverNatural}`;
       t.naturals.set(key, (t.naturals.get(key) ?? 0) + 1);
@@ -386,7 +440,8 @@ function generator(seed) {
   };
   return { next, deck };
 }
-const rnd = generator(20261213);
+const STREAM_SEED = 20261213;
+const rnd = generator(STREAM_SEED);
 const shuffledTally = handTally('300,000 shuffled hands');
 const nearlyTally = handTally('300,000 nearly sorted hands (strongest first, then 0-3 swaps)');
 for (const [tally, layout] of [
@@ -471,5 +526,44 @@ for (const [flag, value] of [
 ]) {
   const want = option(flag);
   if (want !== undefined && Number(want) !== value) fail(`${flag} ${want}, measured ${value}`);
+}
+
+// ── --freeze: the Go88 verdicts for the C# tests ─────────────────────────────────────────────────────────────────────
+if (process.argv.includes('--freeze')) {
+  // Every pair of shapes that fits in one deck, the lower row first: updateTextBinh's own test, the client's getMark (the
+  // shape's `go`) and soSanhMauThau on copies (it sorts its arguments).
+  const everyPair = (lows, highs) => {
+    const d = digest();
+    for (const low of lows) {
+      for (const high of highs) {
+        let fit = true;
+        for (const r of low.distinct) {
+          if (low.rankCounts[r] + high.rankCounts[r] > 4) {
+            fit = false;
+            break;
+          }
+        }
+        if (!fit) continue;
+        const fouled = low.go > high.go || (low.go === high.go && checker.soSanhMauThau(low.cards.slice(), high.cards.slice()));
+        d.add(fouled ? 1 : 0);
+      }
+    }
+    return d.frozen();
+  };
+  const frozen = {
+    format: 'go88-labels fouls v1',
+    modules: { 'MauBinhCheckCard.ts': sha256(checkCardText), 'MauBinhController.ts': sha256(controllerText) },
+    shapes: { three: threes.length, five: fives.length },
+    frontMiddle: { ...everyPair(threes, fives), asked: frontMiddlePairs.asked, differences: frontMiddlePairs.groups },
+    middleBack: { ...everyPair(fives, fives), asked: middleBackPairs.asked, differences: middleBackPairs.groups },
+    seed: STREAM_SEED,
+    naturalsFile: corpusTally.go88.frozen(),
+    shuffledHands: shuffledTally.go88.frozen(),
+    nearlySortedHands: nearlyTally.go88.frozen(),
+  };
+  const out = path.join(MAUBINH_DATA, 'go88-fouls.json');
+  fs.writeFileSync(out, `${JSON.stringify(frozen, null, 2)}\n`);
+  console.log(`froze ${out}: pairs ${frozen.frontMiddle.count} + ${frozen.middleBack.count}, hands `
+    + `${frozen.naturalsFile.count} + ${frozen.shuffledHands.count} + ${frozen.nearlySortedHands.count}`);
 }
 console.log('OK');

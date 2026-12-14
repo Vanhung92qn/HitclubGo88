@@ -1260,10 +1260,10 @@ Nguồn:
 | Thứ tự bộ | Mậu thầu < Đôi < Thú < Xám < Sảnh < Thùng < Cù lũ < Tứ quý < Thùng phá sảnh; "Sảnh bắt đầu từ quân A là sảnh nhỏ nhất, sảnh kết thúc bởi quân A là sảnh lớn nhất" | Như vậy | KHỚP theo chữ |
 | Bộ chấm chi của client | `getMark` và các hàm nó gọi (`MauBinhCheckCard.ts:81-234`). Nhãn trên mỗi chi lúc xếp bài (`MauBinhController.ts:816-818`, chữ của `getTextOfListCard`, `MauBinhCheckCard.ts:250-252`) và hiệu ứng lúc so chi (`MauBinhController.ts:1348-1349`) đọc từ đây | `ClientRules.cs` (chép client Sunwin) | **KHỚP** [ĐO]: 0 chi lệch điểm trên mọi chi 5 lá và 3 lá, nên 0 chi lệch nhãn. Văn bản khác nhau (`checkThung` trả `340 + e[0].N`, `checkTPS` gọi `checkSanh` trên mảng chưa sắp) nhưng không đổi điểm nào. Số đo dưới bảng |
 | Đơn vị | "Mỗi chi là một lần tiền cược." | 1 chi = 1 cược | KHỚP |
-| **Thưởng chi** | "Xám chi cuối: 6 chi. Cù Lũ chi giữa: 4 chi. Tứ Quý chi đầu: 8 chi. Tứ Quý chi giữa: 16 chi. Thùng Phá Sảnh chi giữa: 20 chi. Thùng Phá Sảnh chi đầu: 10 chi." Bắt gói cũ đo được Cù lũ chi giữa = 4 | L1, bảng của client Sunwin: Xám chi 3 = 3, Cù lũ chi 2 = 2, Tứ quý chi 2 = 7, TPS chi 2 = 9, Tứ quý chi 1 = 4, TPS chi 1 = 5 | **KHÁC** |
+| **Thưởng chi** | "Xám chi cuối: 6 chi. Cù Lũ chi giữa: 4 chi. Tứ Quý chi đầu: 8 chi. Tứ Quý chi giữa: 16 chi. Thùng Phá Sảnh chi giữa: 20 chi. Thùng Phá Sảnh chi đầu: 10 chi." Bắt gói cũ đo được Cù lũ chi giữa = 4. Client không giữ bảng nào: nó hiện số chi server gửi trong `gr[].sc` (`MauBinhController.ts:1117-1138`) | L1, bảng của client Sunwin: Xám chi 3 = 3, Cù lũ chi 2 = 2, Tứ quý chi 2 = 7, TPS chi 2 = 9, Tứ quý chi 1 = 4, TPS chi 1 = 5 | **KHÁC** |
 | Mậu Binh (ăn trắng) | "6 Đôi: 8 chi. 3 Sảnh: 8 chi. 3 Thùng: 8 chi. 5 Đôi 1 Xám: 10 chi. Đồng Hoa: 30 chi. Sảnh Rồng: 50 chi. Sảnh Rồng Đồng Hoa: 100 chi." Client nhận theo `getMarkMauBinh` (`MauBinhCheckCard.ts:393-482`); như Sunwin, nó không bao giờ tự nhận Sảnh Rồng Đồng Hoa (`:423-425`) | L3: cùng bảng (lấy từ client Go88) | KHỚP theo bảng. Cách nhận cũng KHỚP [ĐO]: 0 tay lệch, số đo dưới bảng |
 | **Sập hầm, sập làng** | "Sập Hầm: Bị phạt thêm 1 lần tổng số chi đã thua cho nhà thắng sập hầm." "Sập Làng: Bị phạt thêm 2 lần tổng số chi đã thua cho nhà thắng sập làng." | L2: cố định +3 và +6 mỗi nhà, cộng dồn. Số đo cũ chỉ có ván không có thưởng chi, nơi "tổng số chi đã thua" = 3 | **KHÁC theo chữ** khi có thưởng chi. Chủ chốt theo ảnh [CHỦ 2026-12-13] (A11) |
-| **Báo "Binh lủng" khi hai chi bằng điểm** | Client so điểm `getMark`; bằng điểm thì so các lá từ cao xuống (`soSanhMauThau`, `MauBinhCheckCard.ts:235-249`), ở `MauBinhController.ts:811` | Server so bằng ba hàm của client Sunwin (`FlatScoopsRules.IsFouled`, `FlatScoopsRules.cs:50-57`) | **KHÁC** [ĐO] ở bốn nhóm, chỉ khi hai chi bằng điểm. Số đo dưới bảng; cách chọn ở §13.2 |
+| **Báo "Binh lủng" khi hai chi bằng điểm** | Client so điểm `getMark`; bằng điểm thì so các lá từ cao xuống (`soSanhMauThau`, `MauBinhCheckCard.ts:235-249`), ở `MauBinhController.ts:811` | Server so bằng ba hàm của client Sunwin (`FlatScoopsRules.IsFouled`, `FlatScoopsRules.cs:50-57`) | **KHÁC** [ĐO] ở bốn nhóm, chỉ khi hai chi bằng điểm. Số đo dưới bảng; cách chọn ở §13.2. Bản Go88 theo client Go88: `ScaledScoopsRules.IsFouled` (M3) |
 | **Binh lủng** | "Binh lủng: Mỗi chi thua đền x2." | L4: cố định 6 chi cho mỗi nhà so chi | **KHÁC theo chữ** khi nhà kia có thưởng chi. Chủ chốt nhân đôi kể cả thưởng [CHỦ 2026-12-13] (A12) |
 | Phế | Client không ghi. Bắt gói cũ: 2% trên tiền thắng, 7/7 mẫu | L7: 2% | KHỚP |
 | Mức giữ | — | (số ghế − 1) × 100 cược: một nhà mất tối đa 100 chi cho một nhà khác | Theo A11 (chủ chốt theo ảnh): 432 × ở bàn 4, chứng minh lại ở bước 2. Nếu sập nhân theo "tổng số chi đã thua", đường chi tối đa là TPS chi đầu 10 + TPS chi giữa 20 + Xám chi cuối 6 = 36, cộng sập hầm 36 và sập làng 72 = 144 > 100 ⇒ giữ 432 × cược ở bàn 4. Nếu cố định thì 36 + 3 + 6 = 45, vẫn giữ 300 × |
@@ -1307,17 +1307,26 @@ Nguồn:
 - **Lệnh** (Go88; Hitclub thêm `--xito subgames/xito/scripts/T772/XiToController.ts`), khoảng 90 giây:
   `node tools/maubinh-diff/go88-labels.mjs --assets <assets> --sunwin C:/SourceCode/Client/_reference_original_js --expect-marks 0
   --expect-labels 0 --expect-fouls 69049 --expect-hands 1115 --expect-naturals 0 --expect-xito 0`.
+- **Kho đóng băng** (M3): thêm `--freeze` vào lệnh trên (chạy từ Go88, khoảng 100 giây). Máy ghi
+  `backend/tests/Games.MauBinh.Tests/TestData/go88-fouls.json`:
+  - phán lủng của client Go88 trên mọi cặp dạng chi vừa một bộ bài: 3.363.100 cặp chi 3 / chi 2 và 54.144.376 cặp chi 2 / chi 1, mỗi cặp
+    một byte, thành SHA-256 và bảng đếm; kèm số cặp lệch Sunwin theo nhóm (1.430 / 46.740 / 10.439 × 2 / 1, như bảng trên);
+  - Mậu Binh và lủng client thấy trên 633.600 tay của mục "cả tay";
+  - băm hai tệp client đã dùng (`MauBinhCheckCard.ts`, `MauBinhController.ts`). Máy cũng đòi phép thử ở `MauBinhController.ts:811` còn
+    đúng từng chữ như bản đã chép.
+
+  `Go88ClientOracleTests` dựng lại từng byte bằng `ScaledScoopsRules` và so với kho.
 
 ### 13.2 Việc phải làm
 
 Mậu Binh Go88 là một **bản mới** của họ `MauBinh`: bảng thưởng chi khác, bộ chấm chi là của client Go88, có thể khác cả cách tính sập
 và lủng. Mã hiện ở tầng họ (một bản); bản thứ hai đến thì tách ngay (`CLAUDE.md` §2). Dự kiến hai bước như Tiến Lên và Sâm (plan
 gửi lead cổng sau khi xong Sâm):
-1. Tách luật Sunwin thành một bản, bản ghi vàng sinh trước khi sửa mã. **Xong** (2026-12-14):
+1. Tách luật Sunwin thành một bản, bản ghi vàng sinh trước khi sửa mã. **Xong** (2026-12-14, M1 + M2):
    - M1 ghi vàng (`FlatScoopsGoldenTests`);
    - M2 tách: phần khác giữa các bản ở `IMauBinhRules` (thưởng chi, lủng, giá sập hầm / sập làng / lủng, mức mất tối đa với một
      nhà); bản Sunwin là `FlatScoops/FlatScoopsRules`. Bản ghi vàng không đổi một byte.
-2. Bản Go88:
+2. Bản Go88. **Luật xong** (2026-12-14, M3): `ScaledScoops/ScaledScoopsRules`. Cắm host (mã chuẩn 2004, migration V580) là bước M4.
    - bộ chấm chi (`ClientRules.Mark`, `RowMark`) và cách nhận Mậu Binh (`ClientRules.LocalNatural`) dùng lại nguyên: máy đối chứng
      không thấy chi nào, tay nào lệch (§13.1);
    - "Binh lủng" khi hai chi bằng điểm: xem cách chọn dưới đây;
@@ -1334,7 +1343,8 @@ sập làng phạt thêm 1 / 2 lần tổng số chi đã thua, kể cả thư�
   - Không vá client. Chữ "Binh lủng" người chơi thấy lúc xếp luôn là điều server tính tiền.
   - Ba trong bốn nhóm lệch về đúng luật thường. Riêng nhóm Thú / Thú thì server theo cách client đọc sai luật thường; người chơi vẫn thấy
     chữ "Binh lủng" trước khi gửi bài.
-  - Máy đối chứng giữ phép thử này: viết luật xong thì bộ test C# đối với một kho đóng băng sinh từ máy, như `ClientOracleTests`.
+  - Máy đối chứng giữ phép thử này: `go88-labels.mjs --freeze` ghi kho `go88-fouls.json`; `Go88ClientOracleTests` giữ
+    `ScaledScoopsRules.IsFouled` đúng kho đó (M3, §13.1).
 - (b) Giữ phép thử Sunwin, vá client theo. Không nên: phải chép vào client cả lỗi "K-Q-9 bằng K-Q-8".
 - (c) Server so theo luật thường, vá `updateTextBinh` cho nhóm Thú / Thú. Đây là vá người chơi thấy, cần chủ duyệt; server thêm phép so
   mới.
@@ -1361,7 +1371,7 @@ sập làng phạt thêm 1 / 2 lần tổng số chi đã thua, kể cả thư�
 - Hệ quả: số dư tối thiểu để vào một bàn Mậu Binh Go88 cao gấp 1,44 lần bàn Sunwin cùng mức cược.
 - Ván "mức giữ" ở bảng dưới chạm đúng 144 chi mỗi nhà, 432 cả bàn.
 
-**Ma trận cặp.** Sunwin là luật đang chạy; Go88 là luật sẽ viết ở bước M3.
+**Ma trận cặp.** Sunwin là luật đang chạy; Go88 là luật viết ở bước M3 (`ScaledScoopsRules`).
 
 | Cặp | Sunwin hôm nay | Go88 (M3) |
 |---|---|---|
@@ -1376,7 +1386,8 @@ sập làng phạt thêm 1 / 2 lần tổng số chi đã thua, kể cả thư�
 | Lủng ở bàn có sập làng | Nhà lủng không tính vào sập làng; trả 6 cho mỗi nhà so chi | Không tính vào sập làng; trả 2 × tổng hệ số cho mỗi nhà so chi |
 
 **Ván dựng tay.** Mỗi ô ghi `tp` của từng ghế, theo thứ tự ghế; số tính tay.
-- Bài nằm ở `HandBuiltRounds`, dùng chung cho mọi bản. Sunwin được giữ bằng `FlatScoopsGoldenTests` từ bước M1; Go88 thêm bài ở bước M3.
+- Bài nằm ở `HandBuiltRounds`, dùng chung cho mọi bản. Sunwin được giữ bằng `FlatScoopsGoldenTests` từ bước M1; Go88 bằng
+  `ScaledScoopsTests` từ bước M3: cột Go88 tính tay trước, khớp cả 29 ván ngay lần chạy đầu.
 - Ván thưởng chi hai ghế: ghế 0 thắng chi có thưởng, thua hai chi kia, nên không ai bị sập.
 
 | Ván | Sunwin | Go88 (M3) |

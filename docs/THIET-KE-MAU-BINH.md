@@ -14,6 +14,11 @@ Ngày: 2026-10-27. Nhánh `game/maubinh` (worktree `C:\game-maubinh`, cắt từ
 Mậu Binh hiện có **một bản** (gid 4, bundle `binh`) ⇒ mã nằm ở tầng họ `MauBinh` (CLAUDE.md §2: bản thứ hai tới thì tách
 ngay). Tầng họ không ghi cứng gid — gid chỉ có ở bản cắm (`MauBinhGame.GameId`, bước 5).
 
+Từ 2026-12-14 luật có **hai bản**; phần khác nhau nằm sau `IMauBinhRules`:
+- Sunwin: `FlatScoops/FlatScoopsRules`, luật L1–L4 dưới đây.
+- Go88/Hitclub: `ScaledScoops/ScaledScoopsRules`. Thưởng chi của ảnh luật Go88; sập và lủng tính theo số chi; hàm lủng của client Go88.
+  Luật tiền ở `docs/cong/SO-LUAT-NHOM-A.md` §13.3. Chưa cắm host: bước M4.
+
 ## 2. Luật — chủ dự án chốt ngày 2026-10-27
 
 | # | Luật | Nguồn | Mã |
