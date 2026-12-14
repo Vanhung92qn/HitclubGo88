@@ -301,7 +301,7 @@ internal sealed class TableWorld : IAsyncDisposable
     private readonly TableServices _services;
     private long _lastLogin = 5_000;
 
-    private TableWorld(ITableGame game, long stake, int seats, TablePolicy policy, IRandomSource random, TableDealer? dealer)
+    private TableWorld(ITableGame game, long stake, int seats, TablePolicy policy, IRandomSource random, TableDealer? dealer, global::Platform.Protocol.Tables.TableWireKind wire)
     {
         Store = new FakeTableStore(Time);
         Writes = new RecordingWrites(Store);
@@ -313,7 +313,7 @@ internal sealed class TableWorld : IAsyncDisposable
         Ids = new RoundIdPool(Store, RetryJitter.None, Time, Log);
         Metrics = new TableMetrics(_meters);
         Meter = new MeterRecorder(Metrics.Meter);
-        _services = new TableServices(Store, Ids, Clock, random, Writes, RetryJitter.None, Time, policy, Metrics, Log) { GameIsOpen = _ => GameSeenOpen, Wire = global::Platform.Protocol.Tables.TableWireKind.Sunwin, ChatLine = Platform.GameHost.Games.TaiXiu.TaiXiuChatCommand.Line, Dealer = dealer ?? TableDealer.Plain, ChatRefusal = (player, gameId) => Muted.Contains((player, gameId)) ? Platform.Core.Identity.IdentityMessages.ChatBanned : null };
+        _services = new TableServices(Store, Ids, Clock, random, Writes, RetryJitter.None, Time, policy, Metrics, Log) { GameIsOpen = _ => GameSeenOpen, Wire = wire, ChatLine = Platform.GameHost.Games.TaiXiu.TaiXiuChatCommand.Line, Dealer = dealer ?? TableDealer.Plain, ChatRefusal = (player, gameId) => Muted.Contains((player, gameId)) ? Platform.Core.Identity.IdentityMessages.ChatBanned : null };
         Table = Open();
     }
 
@@ -356,10 +356,12 @@ internal sealed class TableWorld : IAsyncDisposable
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <param name="withIds">False: the pool of round ids is never filled — the database was away from the start.</param>
+    /// <param name="wire">The host's wire (TableServices.Wire): Sunwin's unless a test draws the generation-B one.</param>
     public static async Task<TableWorld> CreateAsync(
-        ITableGame game, long stake, int seats, TablePolicy? policy = null, IRandomSource? random = null, bool withIds = true, TableDealer? dealer = null)
+        ITableGame game, long stake, int seats, TablePolicy? policy = null, IRandomSource? random = null, bool withIds = true, TableDealer? dealer = null,
+        global::Platform.Protocol.Tables.TableWireKind wire = global::Platform.Protocol.Tables.TableWireKind.Sunwin)
     {
-        var world = new TableWorld(game, stake, seats, policy ?? TablePolicy.Default, random ?? new ScriptedRandom(7, 3, 11, 5), dealer);
+        var world = new TableWorld(game, stake, seats, policy ?? TablePolicy.Default, random ?? new ScriptedRandom(7, 3, 11, 5), dealer, wire);
         if (withIds)
         {
             await world.FillIdsAsync();

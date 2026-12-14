@@ -1,5 +1,9 @@
 using System.Diagnostics.Metrics;
 using System.Text.Json.Nodes;
+using Games.TienLen;
+using Games.TienLen.HeavyBombs;
+using Games.TienLen.LightBombs;
+using Games.TienLen.StakeMultiples;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
 using Platform.GameHost.Games.TienLen;
@@ -156,6 +160,67 @@ public sealed class TableActorOnPostgresTests(PostgresFixture fixture)
         Assert.Empty(real.Log.Errors);
     }
 
+    /// <summary>
+    /// Each version of Tiến Lên on the real store (card-table step B3): one round of two seats — the first plays its thirteen cards out
+    /// in two leads, the second never plays (cóng) and holds a three-pair straight — held at its own version's maximum and settled by its
+    /// own prices. Sunwin's 1 (LightBombsRules: 26 + 6 cards), Đếm Lá 2001 (HeavyBombsRules: 26 + 14 cards), Miền Nam 3001
+    /// (StakeMultiplesRules: 4 + 3 half stakes). Neither hand is an instant win of any version (no 3♠ in the pairs, no dragon).
+    /// </summary>
+    [Theory]
+    [InlineData(TienLenVariants.LightBombsGameId, 100_000L, 32_000L)]
+    [InlineData(TienLenVariants.HeavyBombsGameId, 112_000L, 40_000L)]
+    [InlineData(TienLenVariants.StakeMultiplesGameId, 16_000L, 3_500L)]
+    public async Task Each_version_of_Tien_Len_holds_its_own_maximum_and_settles_a_seat_that_never_played_by_its_own_prices(int game, long hold, long owed)
+    {
+        Assert.Equal(hold, TienLenVariants.Of(game).HoldFor(Stake, 2));
+        Assert.Equal(owed, OwedByASeatThatNeverPlayedWithAThreePairStraight(game));
+        var rake = owed * Rate / 10_000;
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var real = await RealTable.OpenAsync(db, places: 2, game);
+        var (first, second) = (await real.SitAsync(), await real.SitAsync());
+        var coins = await real.Cards.CoinsAsync();
+        await real.AdvanceAsync(TablePolicy.Default.SnapshotQuiet);
+        await real.SayAsync(second, TableWire.Ready);
+        real.Dealing.Plan(DealOf(
+            firstSeat: 0,
+            "3s 4s 5d 6c 7h 8s 9d 10c Jh Qs Kd Kc Kh",
+            "5s 5h 6s 6h 7c 7d 3c 4d 8c 9h 10s Jd Ah"));
+
+        await real.SayAsync(first, TableWire.Ready);
+
+        // Dealt: the version's own hold, out of each main account into the seat's table stack.
+        var round = await real.Cards.Db.ScalarAsync<long>("SELECT id FROM game.card_round");
+        Assert.Equal(game, await real.Cards.Db.ScalarAsync<short>($"SELECT game_id FROM game.card_round WHERE id = {round}"));
+        Assert.Equal((CardRoundStatus.Playing, 2, hold, Rate), await HeldAsync(real, round));
+        Assert.Equal(((Funds - hold, hold), (Funds - hold, hold)), (await MoneyAsync(real, first), await MoneyAsync(real, second)));
+
+        await real.SayAsync(first, TienLenWire.Play, Play("3s 4s 5d 6c 7h 8s 9d 10c Jh Qs"));
+        await real.SayAsync(second, TienLenWire.Pass, Pass());
+        await real.SayAsync(first, TienLenWire.Play, Play("Kd Kc Kh"));
+
+        // Settled by the version's prices: the second pays what its rules price a seat that never played with a three-pair straight
+        // held; the first collects it less the rake. A round whose hold is another version's is never settled (TienLenSettlement.Settle
+        // refuses it): its transactions say so first.
+        Assert.Equal([TransactionKind.TableHold, TransactionKind.Settle], await real.Cards.TransactionsOfAsync(round));
+        var settled = (await real.Cards.RoundAsync(round))!;
+        Assert.Equal((CardRoundStatus.Settled, owed, rake, true), (settled.Status, settled.Collected, settled.Rake, settled.Ended));
+        Assert.Equal(((Funds + owed - rake, 0L), (Funds - owed, 0L)), (await MoneyAsync(real, first), await MoneyAsync(real, second)));
+        Assert.Equal(rake, await real.Cards.HouseRakeAsync());
+        Assert.Equal(coins, await real.Cards.CoinsAsync());
+        Assert.Single(first.Watch.Of(TienLenWire.Finish));
+        Assert.Single(second.Watch.Of(TienLenWire.Finish));
+        Assert.Empty(real.Log.Errors);
+    }
+
+    /// <summary>What the version's rules price a seat that never played and holds one three-pair straight, at <see cref="Stake"/>.</summary>
+    private static long OwedByASeatThatNeverPlayedWithAThreePairStraight(int game) => game switch
+    {
+        TienLenVariants.LightBombsGameId => (LightBombsRules.NeverPlayedCards + LightBombsRules.CardsPerHeldThreePairStraight) * Stake,
+        TienLenVariants.HeavyBombsGameId => (HeavyBombsRules.NeverPlayedCards + HeavyBombsRules.CardsPerHeldThreePairStraight) * Stake,
+        TienLenVariants.StakeMultiplesGameId => (StakeMultiplesRules.NeverPlayedUnits + StakeMultiplesRules.UnitsPerHeldThreePairStraight) * Stake / 2,
+        _ => throw new ArgumentOutOfRangeException(nameof(game), game, "Not a version of Tiến Lên."),
+    };
+
     private static async Task<(CardRoundStatus Status, int Dealt, long Hold, int RakeBasisPoints)> HeldAsync(RealTable real, long round)
     {
         var row = (await real.Cards.RoundAsync(round))!;
@@ -227,7 +292,7 @@ public sealed class TableActorOnPostgresTests(PostgresFixture fixture)
         private readonly OwnMeters _meters = new();
         private readonly TableClock _clock;
 
-        private RealTable(CardTableWorld cards, long tableId, int places)
+        private RealTable(CardTableWorld cards, long tableId, int places, int game)
         {
             Cards = cards;
             Writes = new WritesToTheStore(cards.Store);
@@ -238,7 +303,7 @@ public sealed class TableActorOnPostgresTests(PostgresFixture fixture)
                 Wire = global::Platform.Protocol.Tables.TableWireKind.Sunwin,
                 ChatLine = Platform.GameHost.Games.TaiXiu.TaiXiuChatCommand.Line,
             };
-            Table = new TableActor(new TableIdentity(tableId, new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId), Stake, places, cards.Host), services, (_, _) => { });
+            Table = new TableActor(new TableIdentity(tableId, new TienLenGame(game), Stake, places, cards.Host), services, (_, _) => { });
         }
 
         public StagedClock Time { get; } = new(new DateTimeOffset(2026, 10, 10, 9, 0, 0, TimeSpan.Zero));
@@ -255,10 +320,22 @@ public sealed class TableActorOnPostgresTests(PostgresFixture fixture)
 
         public TableActor Table { get; }
 
-        public static async Task<RealTable> OpenAsync(TestDatabase db, int places)
+        /// <param name="game">A version of Tiến Lên (<see cref="TienLenVariants"/>). One with no row of its own yet — 2001 and 3001, which V583 /
+        /// V584 bring in — is given its switch, open, and its row of game.card_game here, as the owner, on this database alone.</param>
+        public static async Task<RealTable> OpenAsync(TestDatabase db, int places, int game = TienLenVariants.LightBombsGameId)
         {
             var cards = await CardTableWorld.CreateAsync(db);
-            var real = new RealTable(cards, await cards.TableAsync(seats: places, stake: Stake), places);
+            if (game != CardTableWorld.Game)
+            {
+                await using var command = db.Admin.CreateCommand(
+                    $"""
+                    INSERT INTO game.game_switch (game_id, open, changed_at, changed_by, note) VALUES ({game}, true, now(), 'test', 'what V583 / V584 bring in, opened');
+                    INSERT INTO game.card_game (game_id) VALUES ({game});
+                    """);
+                await command.ExecuteNonQueryAsync(Ct);
+            }
+
+            var real = new RealTable(cards, await cards.TableAsync(seats: places, stake: Stake, game: game), places, game);
             _ = real.Ids.RunAsync(real._stop.Token);
             await StagedClock.InRealTimeAsync(() => real.Ids.Left >= RoundIdPool.Block, () => "The pool of round ids was never filled from the database's sequence.");
             return real;
