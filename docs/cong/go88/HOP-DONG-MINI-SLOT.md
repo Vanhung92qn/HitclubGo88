@@ -308,7 +308,7 @@ MPC:204; GCS:126-142) [AGENT]:
 
 **Ảnh luật**
 - Màn ngang: popup `Help/PopupHelpMiniPoker` (CPM:719, 784), ảnh `resources/Help/luatCHoiMiniPoker.png`.
-- Màn dọc: FAQ từ xa, khoá `"miniPoker"` (MPC:366-374).
+- Màn dọc: FAQ từ xa, khoá `"miniPoker"` (MPC:366-374). C7b chưa phục vụ khoá này (mục 7.4).
 - So luật đã làm ở SO-LUAT §4: KHỚP máy `MiniPoker`.
 
 ### 5.2 Kim Cương
@@ -343,7 +343,7 @@ MPC:204; GCS:126-142) [AGENT]:
 
 **Ảnh luật**
 - Màn ngang: `Help/PopupHelpKimCuong` (CPM:734, 799), ảnh `resources/Help/luatCHoiKimCuong.png`.
-- Màn dọc: FAQ từ xa, khoá `"kimcuong"` (KCC:401-403).
+- Màn dọc: FAQ từ xa, khoá `"kimcuong"` (KCC:401-403). C7b chưa phục vụ khoá này (mục 7.4).
 - So luật: SO-LUAT §5, máy `KimCuongAnyTwo`.
 
 **Ô lịch sử 9 ký hiệu**: dựng hình `"icDiamond" + s` (CLK:14-27; ILK:33-38).
@@ -498,6 +498,23 @@ mới. Tuyến này dùng chung URL với lịch sử Tài Xỉu đời B (`game
 
 **Dùng lại**: `ReadPopsAsync` (SHS:92) [SUY].
 
+**Đã làm (Pha 3 C7b, 2026-12-14).** `GET /api/history/jackpots?game_id=199|202&offset=&limit=` (khoá profile `jackpot_history_url`), không
+token. Mã: `SimmsJsonRest.Boards.cs`.
+- Đọc bằng `SlotHistoryStore.ReadPopLinesAsync`: phần đọc dòng của `ReadPopsAsync` Sunwin, tách ra để hai bên chạy CÙNG một câu SQL
+  (`slot_spin` + `slot_pop_kept`, V509). Câu SQL chỉ thêm cột `pop.id`; Sunwin vẫn tự đổi dòng sang chữ mô tả như cũ.
+- `game_id` là số client gửi: 199 đọc máy MP, 202 đọc máy `KimCuongAnyTwo` 2202. Số khác (kể cả 2202, `vgmn_199`, rỗng) ⇒ trang rỗng
+  `total` 0.
+- Mỗi dòng `{timestamp, content:{displayName, betting, jackpot, gameId, sessionId, symbols}}`:
+  - `timestamp` = `created_at` của lượt, epoch mili giây;
+  - `displayName` = tên hiển thị. 🔴 Tuyến này không có token, ai cũng đọc được, nên không bao giờ có tên đăng nhập. Bài kiểm soát
+    từng byte của câu trả lời;
+  - `betting` = mức; `jackpot` = tiền hũ của lượt; `gameId` = số client hỏi (199 hay 202, không phải 2202); `sessionId` = id lượt (cùng
+    `sid` của 1302);
+  - `symbols` = mảng số, qua `HistorySymbols` của máy (MP 5 mã lá, KC 9 mã đời B), như ô lịch sử cược 7.1.
+- `limit` kẹp 1..10 (mặc định 6), `offset` kẹp 0..1.000.000.
+- Không trộn bảng nổ hũ ảo (`SlotVirtualBoards`, có ở Sunwin): dòng ảo không có `sessionId` và `symbols`, ô màn dọc sẽ hiện chữ
+  "undefined". Nợ, làm khi chủ cần (lead cổng đồng ý, 14/12).
+
 ### 7.3 Xếp hạng (nút Rank)
 
 **Gọi**: `POST {dua_top_tx}?type=turnover&from=0&size=20&gid=vgmn_199|vgmn_202`. Thân là chuỗi `"{}"`; header `X-TOKEN` và
@@ -516,6 +533,45 @@ mới. Tuyến này dùng chung URL với lịch sử Tài Xỉu đời B (`game
 
 **Khác Sunwin**: Sunwin xếp hạng **theo từng lượt** (`ReadTopAsync`, SHS:75); đời B hiện bảng **theo người** (`fullname`, `uid`) [SUY]
 ⇒ cần chốt (câu hỏi 7).
+
+**Đã làm (Pha 3 C7b, 2026-12-14).** `POST /api/history/top?type=turnover&from=0&size=20&gid=vgmn_199|vgmn_202` (khoá profile `dua_top_tx`),
+có `X-TOKEN`. Mã: `SimmsJsonRest.Boards.cs`; Trên Dưới dùng cùng đường (`HOP-DONG-TREN-DUOI.md` §7).
+- Mỗi người một dòng: thắng **ròng** trong **ngày nghiệp vụ** hôm nay (mọi khoản lượt trả, trừ tiền rời ví; lượt miễn phí không rời ví
+  đồng nào). Chỉ ròng > 0; nhiều nhất trước, hoà thì id người chơi nhỏ trước; tối đa `size` dòng (kẹp 1..20).
+- Ngày nghiệp vụ: `BusinessCalendar.StartOf(ngày)` tới `StartOf(ngày + 1)`, múi `Asia/Ho_Chi_Minh` (`CLAUDE.md` quy tắc 14). Hai mốc tính
+  trong C#, truyền vào SQL; SQL không dùng đồng hồ của DB. Lọc `created_at` qua `ix_slot_spin_created` (V171), kèm `game_id`.
+- Mỗi dòng `{uid, username, fullname, game_winlost}`:
+  - `uid` = id người chơi dạng chữ, như `uid` lúc đăng nhập, để client tô dòng của chính mình (`T611/ItemPoint.ts:28`);
+  - `username` = `fullname` = **tên hiển thị**. 🔴 Không bao giờ là tên đăng nhập; bài kiểm soát từng byte;
+  - `game_winlost` = ròng.
+- Không gửi `event` (giao diện đua top), `date`/`next`/`prev` (chọn ngày). `from` không đọc: client luôn gửi 0 (PXH:461).
+- Không có phiên ⇒ 401, không có `data`. Client đi `showRank` với `data` rỗng: hiện "Chưa có lịch sử thắng" (PXH:813-829); mọi nút ngày
+  nằm trong nút `DateTimeInfo` đang ẩn ở cả hai prefab, nên không vỡ.
+- `gid` khác ⇒ `data` rỗng.
+
+### 7.4 Luật chơi màn dọc (FAQ từ xa)
+
+Màn dọc MP và KC mở `showPopupFAQRemote("miniPoker" | "kimcuong")` (MPC:366-374; KCC:401-403). Cấu hình nằm ở
+`popupFAQRemoteConfig[khoá]` (`T641/CommonPrefabsManager.ts:1973-2009`); popup `T616/PopupFAQRemote.ts` tải ảnh `url + URLs[i]` (màn dọc
+dùng `URLsPortrait` nếu mảng đó không rỗng).
+
+**Đối chiếu ảnh luật có sẵn trong client với luật thuần** (điều kiện của lead cổng: lệch một chỗ là bỏ khoá):
+- MP (`resources/Help/luatCHoiMiniPoker.png`): mọi con số khớp `MiniPokerMachine`. Hệ số 2,5 / 5 / 8 / 13 / 20 / 50 / 150 / 1000 lần mức;
+  thùng phá sảnh J ⇒ nổ hũ; mức 100 / 1.000 / 10.000. Một câu chữ không khớp hẳn: "Bảng xếp hạng: Liệt kê thành tích nổ hũ và thắng
+  lớn của người chơi", trong khi bảng của ta (7.3) xếp theo thắng ròng trong ngày của từng người. Câu này không phải con số, nên không
+  tính là lệch (lead cổng, 14/12).
+- KC (`resources/Help/luatCHoiKimCuong.png`): khớp máy `KimCuongAnyTwo` (lead cổng đã duyệt).
+
+**Không phục vụ ảnh (lead cổng chọn, 14/12).** Profile giữ `popupFAQRemoteConfig: {}`; nút luật màn dọc hiện popup có sẵn "Không thể kết
+nối đến máy chủ. Xin Thử lại!" (vá client 13). Lý do [ĐO trên prefab, chưa chạy Preview]:
+- `resources/PopupFAQ/PopupFAQRemote_portrait.prefab`, giống hệt nhau ở hai client: vùng xem 614×1161, `contentImage` để sizeMode RAW,
+  ScrollView `horizontal: false`;
+- hai ảnh luật rộng 1195×671 ⇒ chỉ hiện khúc giữa rộng 614 px, hai bên mất mỗi bên khoảng 290 px, không cuộn ngang được;
+- cắt ảnh thành hai nửa rồi xếp dọc (`isStackImages`) là tự chế byte; KC lại không có đường cắt sạch (chữ "tạo thành" chạy tới
+  x ≈ 603, hàng xu WILD bắt đầu ở x ≈ 578).
+
+**Đề xuất cho chủ, chưa làm** (người chơi thấy khác ⇒ chủ duyệt): vá client để màn dọc của MP, KC và Trên Dưới mở popup ảnh có sẵn
+(`showPopupHelpImage`) như màn ngang. Lead cổng sẽ nhờ làn Client đo xem prefab ảnh ngang hiện ở màn dọc ra sao rồi mới đưa chủ.
 
 ## 8. So với Sunwin
 
@@ -546,8 +602,8 @@ mới. Tuyến này dùng chung URL với lịch sử Tài Xỉu đời B (`game
 | 23 | Mã ký hiệu KC | 1 Xanh dương … 5 Tím (HDMS:111) | 1 Xu, 2 Lam, 3 Lục, 4 Tím, 5 Đỏ [ĐO] | KHÁC (máy AnyTwo đã có, KAT:15-20) |
 | 24 | 20 đường KC | `KimCuong_SlotMachineCmp.ts:162` (dẫn ở KL:5) | `LBK:8`, lật hàng 2 − r [ĐO 20/20] | GIỐNG (cùng `KimCuongLines`) |
 | 25 | Lịch sử cược | `/gw/sa?command=fetchSlotMachineHistory` (`LobbyEndpoints.cs:100`) | `GET {bet_history_url}`, dạng `_source` (SLC:57-129) | MỚI (vỏ mới, kho cũ) |
-| 26 | Xếp hạng | `fetchTopSlotMachine`, theo lượt (`LobbyEndpoints.cs:101`) | `POST {dua_top_tx}`, theo người [SUY] (PXH:409-494, 755-835) | MỚI |
-| 27 | Lịch sử nổ hũ | `fetchSlotJackpotHistory` (`LobbyEndpoints.cs:102`) | `GET {jackpot_history_url}?game_id=<số>`, không token (SLH:34-50) | MỚI |
+| 26 | Xếp hạng | `fetchTopSlotMachine`, theo lượt (`LobbyEndpoints.cs:101`) | `POST {dua_top_tx}`, theo người [SUY] (PXH:409-494, 755-835) | MỚI (C7b: ròng trong ngày nghiệp vụ, mục 7.3) |
+| 27 | Lịch sử nổ hũ | `fetchSlotJackpotHistory` (`LobbyEndpoints.cs:102`) | `GET {jackpot_history_url}?game_id=<số>`, không token (SLH:34-50) | MỚI (C7b, cùng câu SQL với Sunwin, mục 7.2) |
 
 **Ước lượng** [SUY: theo số chỗ phải chạm, chưa đếm dòng]
 
@@ -660,11 +716,15 @@ dòng khác:
    - Một dòng mỗi người (tổng thắng trong kỳ nào: ngày? tuần?) hay mỗi lượt như Sunwin?
    - `type=turnover` nghĩa là gì với ta?
    - Có bao giờ gửi `event` (giao diện đua top) không?
+   - **Đã chốt (lead cổng, C7b 14/12):** mỗi người một dòng, thắng ròng trong ngày nghiệp vụ hôm nay, chỉ > 0; `type` không đọc;
+     không gửi `event` (§7.3).
 8. **Tên tay bài MP**: `MauBinhCheckCard.getMark` cùng các ngưỡng của client (5.1) có cho cùng kết quả với cách máy `MiniPoker` xếp hạng
    tay không? Lệch thì nhãn "TÊN +mX" không khớp số tiền. Chưa đối chiếu (ngoài phạm vi lượt này).
 9. **Nổ hũ KC đời B** chỉ hiện "+mX", không có màn nổ hũ. Giữ nguyên xi (CLAUDE.md §5), hay đề xuất vá client riêng?
 10. **FAQ màn dọc**: khoá từ xa `"miniPoker"` và `"kimcuong"` (MPC:369; KCC:401) lấy từ cấu hình nào của cổng? Chưa đọc
     `showPopupFAQRemote`.
+    - **Đã đọc, đã chốt (lead cổng, C7b 14/12):** `popupFAQRemoteConfig` của profile. Chưa phục vụ khoá nào vì ảnh bị cắt ở màn dọc;
+      đề xuất vá client chờ chủ (§7.4).
 11. **1300 lỗi DB thì không trả lời** (SC:301-305). Comment ở SC:303 ("the client asks again at its next LogIn, window or chip") chỉ đúng
     với Sunwin: đời B chỉ hỏi lại khi mở cửa sổ. Với MP đời B, cửa sổ không quay được tới lần mở sau (mục 4). Giữ nguyên, hay trả `Js`
     từ lần đọc gần nhất?

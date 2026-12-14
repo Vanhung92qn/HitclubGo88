@@ -3,6 +3,66 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Pha 3 đợt 1, C7b: lịch sử nổ hũ và xếp hạng ngày đời B; FAQ màn dọc không phục vụ (nhánh `portal/mini-genb`)
+
+- **Việc** (bước 7 của `cong/go88/THIET-KE-SOCKET-MINI.md`, phần C7b): nút lịch sử nổ hũ (LSH) và nút xếp hạng của Mini Poker, Kim Cương,
+  Trên Dưới trên client đời B; luật màn dọc (FAQ từ xa).
+  - LSH: client gọi `GET {jackpot_history_url}?game_id=<số>&offset=&limit=`, không token. Xếp hạng: `POST {dua_top_tx}?type=turnover&
+    from=0&size=20&gid=vgmn_N`, có `X-TOKEN`. Trước C7b profile không có hai khoá này ⇒ client gọi vào chính trang ⇒ lỗi kết nối.
+- **Tệp chính**
+  - `Platform.Api/Dialects/SimmsJson/SimmsJsonRest.Boards.cs` (mới): `/api/history/jackpots`, `/api/history/top`.
+  - `SimmsJsonWireModels.cs`: `JackpotHistoryReply` / `Row` / `Content`, `TopReply`, `TopRow`.
+  - `SimmsJsonProfile.cs`: khoá `jackpot_history_url`, `dua_top_tx`; `popupFAQRemoteConfig` giữ `{}`.
+  - `SlotHistoryStore`: tách phần đọc dòng của `ReadPopsAsync` Sunwin thành `ReadPopLinesAsync` (cùng một câu SQL cho hai bên; câu chỉ
+    thêm cột `pop.id`); thêm `ReadDayWinnersAsync`.
+  - `TrenDuoiHistoryStore`: `ReadJackpotPopsAsync`, `ReadDayWinnersAsync` (mới).
+  - Cửa cổng không đổi: hai đường nằm dưới `/api/history/*` (C7a). `DeployConsistencyTests.PortalDoor.cs` ghim 9 đường, đòi có
+    `/api/history/jackpots`.
+- **Nghiệp vụ**
+  - 🔴 Hai bảng chung cho mọi người ⇒ người chơi chỉ hiện bằng **tên hiển thị**; tên đăng nhập không bao giờ rời server (điều kiện của lead
+    cổng).
+  - LSH: lượt nổ hũ thật, mới nhất trước (MP 199, KC 2202 khi client hỏi 202; Trên Dưới: phiên có `jackpot_won`, giờ là lúc lật bước nổ
+    hũ). Không trộn bảng nổ hũ ảo (nợ, lead đồng ý).
+  - Xếp hạng: mỗi người một dòng, ròng trong **ngày nghiệp vụ** hôm nay. Hai mốc ngày tính bằng `BusinessCalendar`, truyền vào SQL (quy tắc
+    14); chỉ ròng > 0; tối đa 20. Slot: lượt theo `created_at`. Trên Dưới: phiên đã kết thúc theo `ended_at`. Không gửi `event`.
+  - FAQ (lead cổng chọn (c)): không phục vụ khoá nào. Popup màn dọc rộng 614 px, sizeMode RAW, chỉ cuộn dọc ⇒ ảnh luật 1195 px bị cắt.
+    Ảnh Trên Dưới còn lệch luật hũ: Át rút lại từ bộ 52 lá, đếm cả lá đầu và ván hoà; ghi ở `cong/go88/HOP-DONG-TREN-DUOI.md` §7, không
+    đổi luật. Đề xuất vá client màn dọc chờ chủ (`HOP-DONG-MINI-SLOT.md` §7.4).
+- **Kiểm**
+  - `GenBBoardsTests` (PG, 4 bài):
+    - LSH ba game: từng khoá, số khớp dòng DB, thứ tự, trang, game lạ;
+    - xếp hạng: biên ngày nghiệp vụ (dòng ở giây đầu ngày, giây cuối ngày trước, giây đầu ngày sau), ròng 0 và âm bị bỏ, hoà xếp theo
+      id, game khác không lọt, `size`;
+    - không phiên ⇒ 401 không `data`;
+    - profile ⇒ gọi được đúng URL.
+    - Đồng hồ API giữ ở thời điểm thật lúc chạy, không ghim ngày (không thành bom giờ). Mọi câu trả lời được soát từng byte (cả bản đã
+      bỏ escape): không có tên đăng nhập nào.
+  - Hồi quy, các bài lịch sử nổ hũ Sunwin (lead đòi): `KeptJackpotPopTests` 6, `SlotVirtualBoardStoreTests` 2 (Ledger 8/8);
+    `BigSlotEndpointContractTests` 8, `SlotEndpointContractTests` 4, `GenBBetHistoryTests` 5, `TrenDuoiEndpointContractTests` 3, cùng
+    `GenBBoardsTests` 4 (Identity 24/24); Api.Tests 116/116; Architecture 96/96.
+- **Đột biến** (khôi phục bằng ghi tệp mới): mười một phép, đều ĐỎ đúng chỗ:
+  - M1/M2/M3 LSH slot / LSH Trên Dưới / xếp hạng trả tên đăng nhập thay tên hiển thị;
+  - M4 ngày theo UTC thay ngày nghiệp vụ;
+  - M5 tính cả ròng 0;
+  - M6 `<=` mốc đầu ngày sau;
+  - M7 bỏ lọc game;
+  - M8 ròng Trên Dưới bỏ tiền hũ;
+  - M9 xếp hạng không cần phiên;
+  - M10 đổi tên khoá profile (`GenerationBRestTests`);
+  - M11 hằng đường viết lệch dạng (`DeployConsistencyTests`: 8 thay vì 9).
+- **Số đo** (EXPLAIN ANALYZE): DB nháp có 20.000 người chơi, 3 triệu lượt quay trên ba ngày (1 triệu/ngày; 400 nghìn là Mini Poker)
+  và 600.000 phiên Trên Dưới. Mỗi câu chạy ba lần; máy đang chạy test của phiên khác nên số dao động.
+  - Xếp hạng Mini Poker: 240–355 ms (quét song song `ix_slot_spin_created`).
+  - Xếp hạng Trên Dưới: 78–157 ms (`ix_trenduoi_session_ended`).
+  - LSH Trên Dưới: đếm 40–70 ms (quét tuần tự), trang 4–10 ms.
+  - LSH slot: trang 67–138 ms, đếm 1,7 ms. Hai câu này là câu cũ của Sunwin.
+  - Đều xa dưới trần 5 s, và sandbox chỉ có một người chơi ⇒ **không thêm chỉ mục**, không dùng V578.
+- **Cạm bẫy**
+  - Fixture dựng rồi xoá DB mẫu theo từng lượt chạy. Mở kết nối vào DB mẫu lúc test đang chạy có thể làm `CREATE DATABASE … TEMPLATE`
+    của test hỏng. Đo EXPLAIN trên bản sao riêng, sau khi test xong.
+  - `TopPath` và `JackpotHistoryPath` phải là `public const string …Path = "…";` đúng dạng: bài cửa cổng tìm hằng bằng regex (đột biến
+    M11).
+
 ## 2026-12-14 — Pha 3 đợt 1, C7a: lịch sử cược đời B cho bốn game (nhánh `portal/mini-genb`)
 
 - **Việc** (bước 7 của `cong/go88/THIET-KE-SOCKET-MINI.md`): nút lịch sử của Tài Xỉu, Mini Poker, Kim Cương, Trên Dưới trên client đời B

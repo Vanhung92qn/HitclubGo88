@@ -118,3 +118,53 @@ internal sealed record BetHistoryDice(
 
 /// <summary>A slot's <c>game_your_bet</c>: Mini Poker's 5 cards, Kim Cương's 9 symbols (T093/TableCellLSCMiniPoker.ts:40-41, T090/CellLSCKimCuongNew.ts:17-19).</summary>
 internal sealed record SlotYourBet([property: JsonPropertyName("symbols")] IReadOnlyList<short> Symbols);
+
+/// <summary>
+/// T074/SlotLSHView.reloadWithData: <c>data</c>, a page of pops (null ⇒ "Không thể kết nối đến máy chủ, xin thử lại."), and <c>total</c>,
+/// every pop there is (the page count). Pha 3, C7b.
+/// </summary>
+internal sealed record JackpotHistoryReply(
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("code")] int Code,
+    [property: JsonPropertyName("message")] string Message,
+    [property: JsonPropertyName("data")] IReadOnlyList<JackpotHistoryRow> Data,
+    [property: JsonPropertyName("total")] long Total);
+
+/// <param name="Timestamp">Epoch milliseconds: the cells read it with <c>new Date(x)</c> (T074/TableCellLSH.ts:39, 85-95).</param>
+internal sealed record JackpotHistoryRow(
+    [property: JsonPropertyName("timestamp")] long Timestamp,
+    [property: JsonPropertyName("content")] JackpotHistoryContent Content);
+
+/// <param name="DisplayName">The winner's display name; never its login name.</param>
+/// <param name="Betting">The stake of the pop.</param>
+/// <param name="Jackpot">What the jackpot paid (T074/TableCellLSH.ts:42-50).</param>
+/// <param name="GameId">The number the client asked with (199, 202, 206): it only turns on the detail button of four other games.</param>
+/// <param name="SessionId">The spin or the session: the portrait cells' label (T074/ItemLshKimCuong.ts:22, ItemLshMiniPoker.ts:26).</param>
+/// <param name="Symbols">The slots' symbols as their client draws them (5 cards, 9 diamonds); none for Trên Dưới.</param>
+internal sealed record JackpotHistoryContent(
+    [property: JsonPropertyName("displayName")] string DisplayName,
+    [property: JsonPropertyName("betting")] long Betting,
+    [property: JsonPropertyName("jackpot")] long Jackpot,
+    [property: JsonPropertyName("gameId")] int GameId,
+    [property: JsonPropertyName("sessionId")] long SessionId,
+    [property: JsonPropertyName("symbols"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<short>? Symbols);
+
+/// <summary>
+/// T611/PopupXepHangGame.requestRanking → showRank (:755-835): <c>data</c>, the ranked players. No <c>event</c>: with one the client draws
+/// its "đua top" race instead. Pha 3, C7b.
+/// </summary>
+internal sealed record TopReply(
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("code")] int Code,
+    [property: JsonPropertyName("message")] string Message,
+    [property: JsonPropertyName("data")] IReadOnlyList<TopRow> Data);
+
+/// <param name="Uid">The player's id as text, as the login's <c>uid</c>: the client marks its own row by it (T611/ItemPoint.ts:28).</param>
+/// <param name="Username">The display name: never the login name.</param>
+/// <param name="Fullname">The display name too: the row shows it before <c>username</c> (T611/ItemPoint.ts:56-64).</param>
+/// <param name="GameWinlost">The player's net winnings of the business day; above 0 (a row below 0 is dropped by the client).</param>
+internal sealed record TopRow(
+    [property: JsonPropertyName("uid")] string Uid,
+    [property: JsonPropertyName("username")] string Username,
+    [property: JsonPropertyName("fullname")] string Fullname,
+    [property: JsonPropertyName("game_winlost")] long GameWinlost);

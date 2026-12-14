@@ -13,7 +13,8 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// both sockets' <c>isSubProtocol</c> is true (without it the web build opens its sockets without <c>["jwt", token2]</c>, and the host
 /// refuses a socket with no handle), <c>user.register_url</c> is given (sign-up runs; production keeps it closed), <c>cfWeb</c> is sent
 /// with every switch off and <c>configLobby</c> as an empty object (each below says what the client does without it), and the door's
-/// marker <c>profileSource</c> is gone. Since Pha 3 (C7a) one more: <c>bet_history_url</c>, the mini games' history. Not sent: <c>activePublicLobbyWeb</c> (the owner, 13/12: no public lobby, as the real Hitclub), the
+/// marker <c>profileSource</c> is gone. Since Pha 3 (C7a) one more: <c>bet_history_url</c>, the mini games' history; and (C7b) two:
+/// <c>jackpot_history_url</c> and <c>dua_top_tx</c>, their jackpot history and ranking. Not sent: <c>activePublicLobbyWeb</c> (the owner, 13/12: no public lobby, as the real Hitclub), the
 /// lobby REST keys nothing serves yet (<c>jackpot_url</c>, <c>top_user_url</c>, <c>inbox</c>, <c>quest</c>, <c>gameStatusConfig</c>)
 /// and every third party's (§1.5's table).
 /// </para>
@@ -60,8 +61,14 @@ internal static class SimmsJsonProfile
             // The mini games' history button (Pha 3, C7a): SlotLSCView reads it as getSlotsTransactionURL (GCM:754) and appends
             // "/?from=…&size=…&game_id=vgmn_N".
             ["bet_history_url"] = origin.Https(SimmsJsonRest.BetHistoryPath),
+            // Their jackpot history and ranking (Pha 3, C7b): SlotLSHView appends "?game_id=N&offset=…&limit=…" (GCM:754 jackpot_history_url),
+            // PopupXepHangGame "?type=turnover&from=0&size=20&gid=vgmn_N" (GCM:754 dua_top_tx, duatopTxURL).
+            ["jackpot_history_url"] = origin.Https(SimmsJsonRest.JackpotHistoryPath),
+            ["dua_top_tx"] = origin.Https(SimmsJsonRest.TopPath),
             // An object, empty while no remote FAQ is served: without it every help button throws on its first line
-            // (CommonPrefabsManager.showPopupHelpImage and showPopupFAQRemote read popupFAQRemoteConfig[...] off a null).
+            // (CommonPrefabsManager.showPopupHelpImage and showPopupFAQRemote read popupFAQRemoteConfig[...] off a null). Still empty after
+            // C7b (lead, 14/12): the portrait FAQ popup shows a 1195 px image in a 614 px view that scrolls only up and down
+            // (PopupFAQ/PopupFAQRemote_portrait.prefab, sizeMode RAW), so the built-in rules images are not served; HOP-DONG-MINI-SLOT.md §7.4.
             ["popupFAQRemoteConfig"] = new JsonObject(),
             // Every switch off, all four named: the client takes the object whole (Hitclub GCM:815, Go88 GCM:803), so a switch left
             // out is undefined. Not sent, its own defaults (Hitclub GCM:151-156, Go88 GCM:170-175) have isEnabled and

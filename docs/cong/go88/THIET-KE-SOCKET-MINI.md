@@ -126,8 +126,8 @@ bất kỳ, A2 duyệt bảng trọng số, cấp mã chuẩn mới cho Kim Cư�
   - `game_winlost` = tiền trả − tiền cược;
   - xếp hạng: mỗi người một dòng, tổng thắng ròng trong ngày (giờ Việt Nam);
   - không gửi `event` (giao diện "đua top").
-- Luật ở màn dọc mở FAQ từ xa (`popupFAQRemoteConfig`). Chưa đọc cách client mở FAQ: đọc ở bước 7. Tới lúc đó nút luật màn dọc báo lỗi
-  kết nối; màn ngang dùng ảnh trong client, chạy bình thường.
+- Luật ở màn dọc mở FAQ từ xa (`popupFAQRemoteConfig`). Nút luật màn dọc báo lỗi kết nối; màn ngang dùng ảnh trong client, chạy bình
+  thường. Đã đọc ở bước 7 (C7b): không phục vụ khoá nào, vì ảnh có sẵn bị cắt ở popup màn dọc (`HOP-DONG-MINI-SLOT.md` §7.4).
 
 ### 3.6 Hành vi gốc giữ nguyên
 
@@ -205,6 +205,10 @@ Mỗi bước: việc → hiện vật kiểm được + phép đột biến ch�
    - **C7a xong 2026-12-14** (nhánh `portal/mini-genb`; chi tiết ở `../../NHAT-KY.md`): `GET /api/history/bets`, khoá `bet_history_url`.
      Mỗi game đọc đúng hàng của chủ `X-TOKEN`: ván đã quyết toán, lượt quay, phiên. Hợp đồng: `HOP-DONG-TAI-XIU.md` §6,
      `HOP-DONG-MINI-SLOT.md` §7.1, `HOP-DONG-TREN-DUOI.md` §7.
+   - **C7b xong 2026-12-14** (cùng nhánh): `GET /api/history/jackpots` (khoá `jackpot_history_url`, không token) và
+     `POST /api/history/top` (khoá `dua_top_tx`, ròng trong ngày nghiệp vụ). Tên người chơi luôn là tên hiển thị. FAQ: lead cổng chọn
+     không phục vụ khoá nào (`miniPoker`, `kimcuong`, `updown`), vì ảnh 1195 px bị cắt trong popup màn dọc 614 px. Ảnh Trên Dưới còn lệch
+     luật hũ. Đề xuất vá client cho màn dọc chờ chủ. Hợp đồng: `HOP-DONG-MINI-SLOT.md` §7.2–7.4, `HOP-DONG-TREN-DUOI.md` §7.
 8. **Lên hai cổng.**
    - Deploy; game-probe PASS; cấu hình phế 1%.
    - Mở Kim Cương trên từng cổng, chỉ sau khi dây đời B (bước 1 phần B) đã chạy trên cổng đó, và **hỏi chủ trước**. Mở công tắc game

@@ -13,6 +13,14 @@ public sealed record SlotPlayedSpin(long SpinId, long Stake, long Paid, DateTime
 /// <summary>A spin in the ranking (MiniPokerBetRankView.ts:71-91): <see cref="Description"/> always text, for the client calls toString() on it.</summary>
 public sealed record SlotRankedSpin(long Stake, string DisplayName, long Paid, string Description, DateTimeOffset At);
 
+/// <summary>A real pop as the generation-B jackpot history shows it (T074/ItemLshMiniPoker.ts:25-40, T074/ItemLshKimCuong.ts:17-40).</summary>
+/// <param name="SpinId">The spin that popped: its 1302's <c>sid</c>.</param>
+/// <param name="Symbols">As the spin laid them: a machine's <c>HistorySymbols</c> turns them into what its client draws.</param>
+public sealed record SlotPopLine(long SpinId, long Stake, string DisplayName, long JackpotWon, IReadOnlyList<short> Symbols, DateTimeOffset At);
+
+/// <summary>A player's net winnings of a game over a business day: what its spins paid, less what left its wallet; always above 0.</summary>
+public sealed record SlotDayWinner(long PlayerId, string DisplayName, long Net);
+
 /// <summary>
 /// What the slots' popups read: a player's own spins, a game's biggest wins (docs/HOP-DONG-MINI-SLOT.md §3), and a big slot's
 /// pops (docs/HOP-DONG-SLOT-LON.md §9) — the last two with the game's virtual board among them while it is on
@@ -153,14 +161,22 @@ public sealed class SlotHistoryStore(NpgsqlDataSource dataSource, SlotVirtualBoa
         return (items, count);
     }
 
-    /// <summary>
-    /// A game's real pops, newest first: who, at what stake, the pool it took, the kind in words. Every pop is counted - they are
-    /// rare, and an index holds them alone (V220). The spins P7b took left their pops in game.slot_pop_kept (V509): each statement
-    /// reads both as one, so a pop the compaction moves between them is counted and shown exactly once.
-    /// </summary>
+    /// <summary>A game's real pops, newest first, the kind in words (<see cref="ReadPopLinesAsync"/>).</summary>
     private async Task<(IReadOnlyList<SlotRankedSpin> Items, long Count)> ReadRealPopsAsync(short gameId, int limit, int skip, CancellationToken cancellationToken)
     {
         var machine = SlotMachines.Of(gameId) ?? throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a slot.");
+        var (pops, count) = await ReadPopLinesAsync(gameId, limit, skip, cancellationToken).ConfigureAwait(false);
+        return ([.. pops.Select(pop => new SlotRankedSpin(pop.Stake, pop.DisplayName, pop.JackpotWon, machine.Describe(pop.Symbols, jackpot: true), pop.At))], count);
+    }
+
+    /// <summary>
+    /// A game's real pops, newest first: the spin, who, at what stake, the pool it took, its symbols. Every pop is counted - they are
+    /// rare, and an index holds them alone (V220). The spins P7b took left their pops in game.slot_pop_kept (V509): each statement
+    /// reads both as one, so a pop the compaction moves between them is counted and shown exactly once. Read by the lobby's popup
+    /// (<see cref="ReadPopsAsync"/>) and the generation-B jackpot history, which shows the spin and its symbols.
+    /// </summary>
+    public async Task<(IReadOnlyList<SlotPopLine> Items, long Count)> ReadPopLinesAsync(short gameId, int limit, int skip, CancellationToken cancellationToken)
+    {
         long count;
         await using (var counted = dataSource.CreateCommand(
             """
@@ -173,10 +189,10 @@ public sealed class SlotHistoryStore(NpgsqlDataSource dataSource, SlotVirtualBoa
             count = (long)(await counted.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
         }
 
-        var items = new List<SlotRankedSpin>(limit);
+        var items = new List<SlotPopLine>(limit);
         await using var command = dataSource.CreateCommand(
             """
-            SELECT pop.stake, p.display_name, pop.jackpot_won, pop.symbols, pop.created_at
+            SELECT pop.id, pop.stake, p.display_name, pop.jackpot_won, pop.symbols, pop.created_at
               FROM (SELECT s.id, s.player_id, s.stake, s.jackpot_won, s.symbols, s.created_at
                       FROM game.slot_spin AS s
                      WHERE s.game_id = $1 AND s.jackpot_won > 0
@@ -195,16 +211,55 @@ public sealed class SlotHistoryStore(NpgsqlDataSource dataSource, SlotVirtualBoa
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
-            items.Add(new SlotRankedSpin(
+            items.Add(new SlotPopLine(
                 reader.GetInt64(0),
-                reader.GetString(1),
-                reader.GetInt64(2),
-                machine.Describe(reader.GetFieldValue<short[]>(3), jackpot: true),
-                reader.GetFieldValue<DateTimeOffset>(4)));
+                reader.GetInt64(1),
+                reader.GetString(2),
+                reader.GetInt64(3),
+                reader.GetFieldValue<short[]>(4),
+                reader.GetFieldValue<DateTimeOffset>(5)));
         }
 
         return (items, count);
     }
+
+    /// <summary>
+    /// A game's winners of [<paramref name="from"/>, <paramref name="until"/>) - the bounds of a business day, as the caller has them from
+    /// BusinessCalendar (CLAUDE.md rule 14) -, the most first, ties by the lower player id: each player's net of the spins it made in it
+    /// (everything a spin paid, less what left the wallet: nothing for a free spin), above 0 only. The spins of the range are found
+    /// through ix_slot_spin_created (V171); a player's spins of other games are never counted.
+    /// </summary>
+    public async Task<IReadOnlyList<SlotDayWinner>> ReadDayWinnersAsync(short gameId, DateTimeOffset from, DateTimeOffset until, int limit, CancellationToken cancellationToken)
+    {
+        var winners = new List<SlotDayWinner>(limit);
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT w.player_id, p.display_name, w.net
+              FROM (SELECT s.player_id,
+                           sum(s.won + s.bonus_won + s.jackpot_won - CASE WHEN s.free_spin THEN 0 ELSE s.total_bet END)::bigint AS net
+                      FROM game.slot_spin AS s
+                     WHERE s.game_id = $1 AND s.created_at >= $2 AND s.created_at < $3
+                     GROUP BY s.player_id) AS w
+              JOIN identity.player AS p ON p.id = w.player_id
+             WHERE w.net > 0
+             ORDER BY w.net DESC, w.player_id
+             LIMIT $4
+            """,
+            Statement);
+        command.Parameters.Add(Smallint(gameId));
+        command.Parameters.Add(Timestamp(from));
+        command.Parameters.Add(Timestamp(until));
+        command.Parameters.Add(Integer(limit));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            winners.Add(new SlotDayWinner(reader.GetInt64(0), reader.GetString(1), reader.GetInt64(2)));
+        }
+
+        return winners;
+    }
+
+    private static NpgsqlParameter Timestamp(DateTimeOffset value) => new() { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = value };
 
     private static NpgsqlParameter Bigint(long value) => new() { NpgsqlDbType = NpgsqlDbType.Bigint, Value = value };
 

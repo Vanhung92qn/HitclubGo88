@@ -43,13 +43,13 @@ public sealed class GenerationBRestTests
 
     /// <summary>
     /// The generation-B client's routes (method and path): step 2.1's — profile, captcha, login, sign-up, session check, logout, safe — and
-    /// Pha 3's bet history (C7a).
+    /// Pha 3's bet history (C7a), jackpot history and ranking (C7b).
     /// </summary>
     private static readonly string[] GenerationBRoutes =
     [
         "GET /8go88", "GET /8go88demo", "GET /ahit", "GET /ahitdemo",
         "POST /api/user/auth", "POST /api/user/login", "POST /api/user/register", "GET /api/user/verify", "POST /api/user/logout",
-        "POST /api/pay/safe-load", "GET /api/history/bets",
+        "POST /api/pay/safe-load", "GET /api/history/bets", "GET /api/history/jackpots", "POST /api/history/top",
     ];
 
     /// <summary>What is no client's, on every wire: health, the live relay.</summary>
@@ -65,7 +65,7 @@ public sealed class GenerationBRestTests
 
     [Theory]
     [MemberData(nameof(PortalsAndProfiles))]
-    public async Task The_profile_differs_from_the_doors_temporary_one_in_exactly_seven_keys(string portal, string path)
+    public async Task The_profile_differs_from_the_doors_temporary_one_in_exactly_nine_keys(string portal, string path)
     {
         await using var api = ApiHost.Create(portal: portal);
         using var client = api.CreateClient();
@@ -85,7 +85,8 @@ public sealed class GenerationBRestTests
             .Select(key => $"{key}: {temporary.GetValueOrDefault(key, "(absent)")} -> {served.GetValueOrDefault(key, "(absent)")}")
             .Order(StringComparer.Ordinal);
 
-        // Seven keys: cfWeb's four switches are one of them. bet_history_url since Pha 3 (C7a).
+        // Nine keys: cfWeb's four switches are one of them. bet_history_url since Pha 3 (C7a); jackpot_history_url and dua_top_tx since C7b.
+        // popupFAQRemoteConfig stays the empty object the door sent: no remote FAQ is served (C7b).
         Assert.Equal(
             [
                 "bet_history_url: (absent) -> \"https://lab.example/api/history/bets\"",
@@ -94,6 +95,8 @@ public sealed class GenerationBRestTests
                 "cfWeb.isEnabledForRegister: (absent) -> false",
                 "cfWeb.isEnabledForVerifyToken: (absent) -> false",
                 "configLobby: (absent) -> {}",
+                "dua_top_tx: (absent) -> \"https://lab.example/api/history/top\"",
+                "jackpot_history_url: (absent) -> \"https://lab.example/api/history/jackpots\"",
                 "profileSource: \"portal-door-temporary\" -> (absent)",
                 "server_vg.card_game.isSubProtocol: false -> true",
                 "server_vg.mini_game.isSubProtocol: false -> true",

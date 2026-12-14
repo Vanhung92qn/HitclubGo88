@@ -20,6 +20,12 @@ public sealed record TrenDuoiSessionLine(long SessionId, long Stake, short Statu
     public long Net => (Status == 2 ? Credit : 0) + (JackpotWon ?? 0) - Stake;
 }
 
+/// <summary>A line of the generation-B jackpot history: a session that won a jackpot, and when the step that won it was shown.</summary>
+public sealed record TrenDuoiPopLine(long SessionId, long Stake, string DisplayName, long JackpotWon, DateTimeOffset At);
+
+/// <summary>A player's net winnings of Trên Dưới over a business day: the sessions that ended in it; always above 0.</summary>
+public sealed record TrenDuoiDayWinner(long PlayerId, string DisplayName, long Net);
+
 /// <summary>
 /// What the popups read: Sunwin's <c>fetchUpdownBettingHistory</c> and <c>fetchSpinBoard</c>, and the generation-B history, a session a
 /// line. 🔴 Only cards already shown.
@@ -131,6 +137,78 @@ public sealed class TrenDuoiHistoryStore(NpgsqlDataSource dataSource)
     }
 
     /// <summary>
+    /// The sessions that won a jackpot, the newest first, and how many there are (the generation-B jackpot history,
+    /// <c>game_id=206</c>): who, at what stake, what the jackpot paid, when its step was shown. The sessions P7b took are gone with
+    /// their pops, as from the ranking (<see cref="ReadBoardAsync"/>).
+    /// </summary>
+    public async Task<(IReadOnlyList<TrenDuoiPopLine> Items, long Count)> ReadJackpotPopsAsync(int limit, int skip, CancellationToken cancellationToken)
+    {
+        long count;
+        await using (var total = dataSource.CreateCommand("SELECT count(*) FROM game.trenduoi_session AS s WHERE s.jackpot_won IS NOT NULL", Statement))
+        {
+            count = (long)(await total.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+        }
+
+        var lines = new List<TrenDuoiPopLine>(limit);
+        await using var page = dataSource.CreateCommand(
+            """
+            SELECT s.id, s.stake, p.display_name, s.jackpot_won,
+                   coalesce((SELECT t.at FROM game.trenduoi_step AS t WHERE t.session_id = s.id AND t.jackpot IS NOT NULL), s.last_step_at)
+              FROM game.trenduoi_session AS s
+              JOIN identity.player AS p ON p.id = s.player_id
+             WHERE s.jackpot_won IS NOT NULL
+             ORDER BY s.id DESC
+             LIMIT $1 OFFSET $2
+            """,
+            Statement);
+        page.Parameters.Add(Integer(limit));
+        page.Parameters.Add(Integer(skip));
+        await using var reader = await page.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            lines.Add(new TrenDuoiPopLine(
+                reader.GetInt64(0), reader.GetInt64(1), reader.GetString(2), reader.GetInt64(3), reader.GetFieldValue<DateTimeOffset>(4)));
+        }
+
+        return (lines, count);
+    }
+
+    /// <summary>
+    /// The winners of the sessions that ended in [<paramref name="from"/>, <paramref name="until"/>) - the bounds of a business day, as the
+    /// caller has them from BusinessCalendar (CLAUDE.md rule 14) -, the most first, ties by the lower player id: each player's net of those
+    /// sessions (<see cref="TrenDuoiSessionLine.Net"/>), above 0 only. An open session is not counted: it has no outcome yet. Read
+    /// through ix_trenduoi_session_ended (ended_at, V181), whose predicate the query repeats.
+    /// </summary>
+    public async Task<IReadOnlyList<TrenDuoiDayWinner>> ReadDayWinnersAsync(DateTimeOffset from, DateTimeOffset until, int limit, CancellationToken cancellationToken)
+    {
+        var winners = new List<TrenDuoiDayWinner>(limit);
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT w.player_id, p.display_name, w.net
+              FROM (SELECT s.player_id,
+                           sum(CASE WHEN s.status = 2 THEN s.credit ELSE 0 END + coalesce(s.jackpot_won, 0) - s.stake)::bigint AS net
+                      FROM game.trenduoi_session AS s
+                     WHERE s.status IN (2, 3) AND s.ended_at >= $1 AND s.ended_at < $2
+                     GROUP BY s.player_id) AS w
+              JOIN identity.player AS p ON p.id = w.player_id
+             WHERE w.net > 0
+             ORDER BY w.net DESC, w.player_id
+             LIMIT $3
+            """,
+            Statement);
+        command.Parameters.Add(Timestamp(from));
+        command.Parameters.Add(Timestamp(until));
+        command.Parameters.Add(Integer(limit));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            winners.Add(new TrenDuoiDayWinner(reader.GetInt64(0), reader.GetString(1), reader.GetInt64(2)));
+        }
+
+        return winners;
+    }
+
+    /// <summary>
     /// The ranking (docs/THIET-KE-TREN-DUOI.md §10): sessions stopped ahead of their stake or that won a jackpot, what they
     /// won in all, the most first. People only: no name is made up here.
     /// </summary>
@@ -174,4 +252,6 @@ public sealed class TrenDuoiHistoryStore(NpgsqlDataSource dataSource)
     private static NpgsqlParameter Bigint(long value) => new() { NpgsqlDbType = NpgsqlDbType.Bigint, Value = value };
 
     private static NpgsqlParameter Integer(int value) => new() { NpgsqlDbType = NpgsqlDbType.Integer, Value = value };
+
+    private static NpgsqlParameter Timestamp(DateTimeOffset value) => new() { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = value };
 }

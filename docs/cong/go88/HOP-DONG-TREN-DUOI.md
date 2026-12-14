@@ -381,6 +381,30 @@ Mọi địa chỉ đến từ cấu hình khởi động [AGENT] GCM:754: `bet_
     `game_winlost` = (tiền nhận khi dừng, nếu dừng) + hũ − mức; `game_ticket_status` = Win / Lose / Draw. Phiên đang mở gửi `Running` và
     `game_winlost` 0; ô bảng hiện "Chưa Có Kết Quả" và "-".
   - Không gửi `game_your_bet`, `result`, `amount_after`, `game_name`, `created_time`.
+- **Đã làm — lịch sử nổ hũ và xếp hạng (Pha 3 C7b, 2026-12-14).** Cùng hai đường với Mini Poker và Kim Cương (`SimmsJsonRest.Boards.cs`;
+  `HOP-DONG-MINI-SLOT.md` §7.2–7.3).
+  - `GET /api/history/jackpots?game_id=206&offset=&limit=` (khoá `jackpot_history_url`), không token. Bộ đọc mới
+    `TrenDuoiHistoryStore.ReadJackpotPopsAsync`: các phiên có `jackpot_won`, mới nhất trước. Mỗi dòng `{timestamp, content:{displayName,
+    betting, jackpot, gameId: 206, sessionId}}`. `timestamp` = lúc bước nổ hũ được lật (`trenduoi_step.at`); `displayName` = tên hiển
+    thị, không bao giờ tên đăng nhập; không có `symbols`. Phiên P7b đã nén thì mất khỏi danh sách, như bảng xếp hạng Sunwin
+    (`ReadBoardAsync`).
+  - `POST /api/history/top?…&gid=vgmn_206` (khoá `dua_top_tx`), có `X-TOKEN`. Bộ đọc mới `TrenDuoiHistoryStore.ReadDayWinnersAsync`:
+    mỗi người một dòng, ròng của các phiên **kết thúc** trong ngày nghiệp vụ hôm nay (`ended_at` qua `ix_trenduoi_session_ended`, V181;
+    ròng như lịch sử chơi: tiền nhận khi dừng + hũ − mức). Phiên đang mở chưa có kết cục nên không tính. Chỉ ròng > 0; `uid`, `username`
+    = `fullname` = tên hiển thị, `game_winlost`.
+- **Luật màn dọc (`popupFAQRemoteConfig.updown`): không phục vụ (lead cổng, C7b 14/12).** Hai lý do:
+  - như MP và KC, ảnh 1195×671 bị cắt trong popup màn dọc rộng 614 px (`HOP-DONG-MINI-SLOT.md` §7.4);
+  - riêng Trên Dưới, ảnh luật có sẵn `resources/Help/luatCHoiTrenDuoi.png` lệch luật đang chạy ở phần hũ. Ảnh ghi: "Khi người chơi
+    thắng liên tiếp trong cùng một phiên chơi và sở hữu bất kỳ 3 trong 4 con Át (A). Thì khi đó người chơi sẽ Nổ Hũ và người chơi sẽ
+    nhận 100% quỹ thưởng". Server làm khác ở ba chỗ:
+    - mỗi lá rút từ nguyên bộ 52 lá (`backend/src/Games.TrenDuoi/Card.cs:50-51`), nên cùng một con Át có thể ra hai lần và vẫn đếm 2;
+      không phải "3 trong 4 con Át";
+    - Át của lá đầu được đếm (`backend/src/Games.TrenDuoi/SessionRules.cs:53`), mà lá đầu không do thắng mà có;
+    - Át ra ở ván hoà cũng được đếm (`SessionRules.cs:74-77`; Q1 hoà, chủ duyệt 2026-11-01), mà hoà không phải "thắng".
+  - Những chỗ khớp: năm mức 1K / 10K / 50K / 100K / 500K (`SessionRules.cs:38`); nổ hũ trả cả quỹ (`TrenDuoiSessionStore.cs:344, 352`);
+    mỗi lượt 120 s (`TrenDuoiRecords.cs:26`); hết giờ thì server đoán thay theo hướng ngẫu nhiên (`SessionRules.cs:93`).
+  - Không đổi luật (lead cổng). Ảnh không được phục vụ nên người chơi không đọc thấy câu sai. Nút luật màn dọc hiện popup có sẵn "Không
+    thể kết nối đến máy chủ. Xin Thử lại!". Đề xuất vá client cho màn dọc chờ chủ (`HOP-DONG-MINI-SLOT.md` §7.4).
 - **Sunwin.**
   - Dùng `services.sa ?command=fetchUpdownBettingHistory`, mỗi dòng **một lá** (`sessionId, betting, credit, createdTime, itemId,
     predictId, turn`) [AGENT] LET:18-25, 47-55.
@@ -415,8 +439,8 @@ Mọi địa chỉ đến từ cấu hình khởi động [AGENT] GCM:754: `bet_
 | 20 | Số dư | `310` qua outbox + client tự đọc | `317` trên socket card; client không tự đọc [AGENT] MGN:872-885 | KHÁC (chung TX) |
 | 21 | Gửi lại 1500 sau khi nối lại | Đã vá [AGENT] TDGV:166, 216-217 | Không có (lệnh grep ở §2) | KHÁC. Đề xuất vá cùng kiểu |
 | 22 | REST lịch sử | `fetchUpdownBettingHistory`, mỗi dòng một lá [AGENT] LET:18-25 | `bet_history_url`, dạng `_source` [AGENT] SLC:57-129 | MỚI |
-| 23 | REST xếp hạng | `fetchSpinBoard` [AGENT] LET:27-34 | `dua_top_tx` / `top_user_url` [AGENT] PXH:381-495 | MỚI |
-| 24 | Lịch sử nổ hũ | Không có popup riêng | `jackpot_history_url` [AGENT] SLH:34-50 | MỚI |
+| 23 | REST xếp hạng | `fetchSpinBoard` [AGENT] LET:27-34 | `dua_top_tx` / `top_user_url` [AGENT] PXH:381-495 | MỚI (C7b: `dua_top_tx`, ròng trong ngày nghiệp vụ, §7) |
+| 24 | Lịch sử nổ hũ | Không có popup riêng | `jackpot_history_url` [AGENT] SLH:34-50 | MỚI (C7b, §7) |
 | 25 | Hũ sảnh | REST, 3 mức [AGENT] `ClientConfigEndpoints.cs:138` | Khung `10000` [AGENT] WMH:142-159; MGD:110-135 | KHÁC (chung TX/Slot) |
 | 26 | Luật | Ảnh `lc_td.png` | Ảnh màn ngang + FAQ remote màn dọc [AGENT] CTG:727-735 | KHÁC (cấu hình) |
 
@@ -437,9 +461,10 @@ Mọi địa chỉ đến từ cấu hình khởi động [AGENT] GCM:754: `bet_
      - `bet_history_url`: lớp chung cho game mini đời B, cộng một bộ đọc Trên Dưới theo phiên;
      - `jackpot_history_url` với `game_id=206`;
      - `dua_top_tx` / `top_user_url` với `gid=vgmn_206`.
-     Ba REST này **mới hẳn**. Bước 7 của thiết kế (C7).
+     Ba REST này **mới hẳn**. Bước 7 của thiết kế (C7). Xong: lịch sử chơi (C7a), lịch sử nổ hũ và `dua_top_tx` (C7b). `top_user_url`
+     chỉ cho lối webcc, vẫn không gửi.
   5. Mục gid 206 trong khung `10000`, chỉ ba mức. Thuộc lớp hũ sảnh đời B. Bước 6 (C6).
-  6. Cấu hình khởi động: các URL ở §7 và `popupFAQRemoteConfig.updown`. Bước 7 (C7).
+  6. Cấu hình khởi động: các URL ở §7 và `popupFAQRemoteConfig.updown`. Bước 7 (C7). Xong các URL; `updown` không phục vụ (§7).
   7. Vá client, tuỳ chọn: gửi 1500 sau khi đăng nhập lại; đặt `mCurrentBet` khi khôi phục; (c) ở §4.2. Cả ba chờ gói tới lần build client
      kế (`THIET-KE-SOCKET-MINI.md` §3.4).
   - **Đã nối (C5, 2026-12-14):** host đời B nhận lệnh Trên Dưới của Sunwin (`TrenDuoiCommands.Declared` trong
@@ -497,6 +522,7 @@ Mọi địa chỉ đến từ cấu hình khởi động [AGENT] GCM:754: `bet_
    bằng cách khác. Server không biết cửa sổ Trên Dưới đã đóng.
 8. **`event` của 1500:** không gửi (client không dùng `url`) — xin chốt.
 9. **FAQ màn dọc:** nội dung của `popupFAQRemoteConfig.updown` lấy từ đâu? Hay ẩn nút luật ở màn dọc?
+   - **Đã chốt (lead cổng, C7b 14/12):** không phục vụ; ảnh có sẵn lệch luật hũ và bị cắt ở màn dọc (§7). Vá client chờ chủ.
 
 Số dòng TDGV trong tệp này theo client Sunwin `main` `6050c506`. `docs/HOP-DONG-TREN-DUOI.md` và `docs/THIET-KE-TREN-DUOI.md` từng dẫn số
 của bản trước vá #21 và #60a: lệch +2 từ dòng 165, +8 từ dòng 210, +10 từ dòng 530 của bản đó. Hai tệp đã đưa về cùng bản với tệp này
