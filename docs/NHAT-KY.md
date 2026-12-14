@@ -3,6 +3,45 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Lead: gộp nhánh `ops/live-chrome-light` (main khớp VPS) + hit-keeper 4 khung/giây; soát đối kháng và deploy Bắn Cá B0 + B1
+
+- **`ops/live-chrome-light` vào main** (chờ gộp từ 22/11; cherry-pick 3b76d8cf..8fffc34b → `5a04d585`..`503eeb9a`).
+  - Hiện vật: năm tệp đang chạy trên VPS từ 22/11 nhưng main vẫn giữ bản cũ. Sau gộp, sha256 trên main trùng `/opt/live-monitor` cả
+    năm: `chrome-light.js`, `collect-sxx.js`, `b52-login-keeper.js`, `refresh.sh`, `start-b52vnc.sh`.
+  - Mục nhật ký 22/11 của nhánh chuyển vào `docs/nhat-ky/2026-11.md`, đúng tháng.
+  - Từ lúc tách nhánh, main chỉ sửa thêm `hit-keeper.js` trong số các tệp này; git tự gộp sạch.
+- **hit-keeper 4 khung/giây** (làn Live `da220eae` → `4d6e3b68`, chủ duyệt):
+  - Nguyên nhân: lead đo VPS 8 nhân dùng ~7,2 nhân, tải 15–19. Riêng hit-keeper ~3 nhân, vì Chrome vẽ sảnh game Cocos của HITCLUB
+    60 khung/giây bằng CPU, chỉ để giữ token sống.
+  - Sửa: dùng `paceFrames` + `capFrames(page, phiên sống ? 4 : 0)` của `chrome-light`, cùng khuôn với sxx-collector / b52-login-keeper.
+  - Làn đo: ~2,1 nhân → ~0,22 nhân. Lead kiểm lại lúc 12:39Z: 20–21 % CPU, 0 lỗi 401, sha256 trên VPS trùng commit, còn bản lùi
+    `.pre-fps-20261214`. Tải trung bình 1 phút của VPS 15 → 2,4.
+  - Đánh đổi: lúc phiên chết (trần ~2 ngày) keeper chạy lại đủ khung hình tới khi chủ đẩy token.
+  - Đính chính: làn từng báo "token chết từ 04:20Z" vì đọc log cả ngày. Hiện vật: chủ đẩy token lúc 06:40:56Z, từ đó 0 lỗi 401.
+- **Bắn Cá B0 + B1** (làn Phương ngữ, lead cổng soát ĐẠT; cherry-pick `621e3d3d`, `ecf42868` → `6486e9df`, `00d96fc1`; cây backend
+  `5ad35d25`).
+  - Mã game của Bắn Cá thành giá trị truyền qua kho phiên, đối soát và host. Sunwin không đổi hành vi; không migration.
+  - Lead soát đối kháng:
+    - Đối soát lô và nổ hũ dùng `(d.game_id::bigint * 1000000000 + phòng)`, với 400 bằng đúng hằng cũ.
+    - Moves/Seed ghim hằng của Thiềm Thừ, SQL không đổi.
+    - Kho phiên đọc game_id của bàn TRƯỚC giao dịch, không giữ kết nối nào khác; game_id của bàn bất biến (`trg_banca_desk_guard`).
+    - INSERT phiên lấy `d.game_id`: không có bàn hoặc công tắc đóng ⇒ 0 dòng ⇒ `Closed`, đóng khi hỏng.
+    - Khoá mầm của bản khác ném lỗi trước khi ghi.
+  - Điều kiện cho B2a/B2 (đã chuyển làn):
+    - Moves/Seed phủ mọi bản theo `banca_jackpot.game_id`, có bài lặp qua `BanCaVersions.All` và đột biến;
+    - khoá mầm 2400 khác `banca:seed:<phòng>`;
+    - nên có khoá ngoại ghép (desk_id, game_id);
+    - phép so GameId trong lô nổ: chọn bỏ, vì không thể đỏ riêng. An toàn dựa vào phép kiểm bàn + trigger, nên cần bài PG chứng
+      minh trigger chặn đổi game_id.
+  - V590 và V591 sẽ deploy hai lượt riêng.
+  - Kiểm: build 0 cảnh báo, Architecture 96, Games.BanCa 137, PG 14/14 (BanCaVersion, BanCaReconciliation, BanCaBossStore). Lead cổng
+    đã chạy Ledger `*BanCa*` 59 + GameHost 90.
+  - Deploy 12:40:08Z → 12:47:02Z, 4 ảnh `00d96fc1`, PASS 67, 0 lỗi.
+  - Đối soát sạch 42.410 / 3.005.600 / 7.317.780 trong 173 s (lượt trước 255 s, VPS đã nhẹ). 15 phép Bắn Cá 0 dòng.
+  - Hũ phòng 3 / 4 vẫn ở chủ 400000000003 / 004.
+  - Chưa ai chơi Bắn Cá từ 03/12, và ba bàn đang mở là bàn từ 07/11. Nên đường mở bàn/phiên mới chưa chạy thật trên prod (test PG
+    có phủ).
+
 ## 2026-12-14 — Hạ CPU của keeper HITCLUB: cap khung hình khi phiên sống
 
 - **Việc:** keeper `hit-keeper` trên VPS ăn ~3 nhân (Lead đo 307% lúc 12:12Z) vì trang sảnh Cocos 2.1.3 xin ~60 khung/giây, không GPU nên
