@@ -930,6 +930,45 @@ public enum ReconciliationCheck
     /// (docs/THIET-KE-HU.md §13.8) — read while the round's bets are kept. The subject is the pop.
     /// </summary>
     TaiXiuPopSharedEveryRealPlayerOnItsSide,
+
+    /// <summary>
+    /// A live round of a house-banked game (game.house_fund, V581: Tài Xỉu MD5) holds in its escrow its bets AND its reserve — what its
+    /// winners could take above the stakes, moved there from the fund by its bet batches. The subject is the round.
+    /// </summary>
+    HouseFundRoundEscrowHoldsItsReserve,
+
+    /// <summary>
+    /// A Tài Xỉu MD5 round's book is its bets': each side's return the sum of ⌊1.98 × stake⌋ of its bets, the reserve
+    /// max(0, max(Tài, Xỉu) − stakes) — recomputed here, not taken from the game. The subject is the round.
+    /// </summary>
+    Md5BookIsItsBets,
+
+    /// <summary>
+    /// Every position of a Tài Xỉu MD5 round with dice holds what those dice return: no refund, no rake, a payout of ⌊1.98 × stake⌋ of
+    /// each of its bets on the side they win, nothing for the others. The subject is the round.
+    /// </summary>
+    Md5PayoutFollowsItsDice,
+
+    /// <summary>
+    /// Every round of a house-banked game has its commitment, of the same game and session, and every commitment is of a round of its
+    /// game and session, of a house-banked game. What keeps the balanced game's checks from being skipped for a game wrongly marked
+    /// house-banked: its rounds have no commitment. The subject is the round.
+    /// </summary>
+    Md5RoundHasItsCommitment,
+
+    /// <summary>
+    /// What a house-banked game's fund moved in each of its rounds' transactions is what the round's state calls for: −reserve while
+    /// live, nothing once refunded, the stakes less the payouts once settled. The subject is the round.
+    /// </summary>
+    HouseFundRoundNetsItsOutcome,
+
+    /// <summary>
+    /// A house fund moves only with its own game's rounds (a bet, a settlement, a void) and with its moves done (game.house_fund_move:
+    /// one transfer of the move's amount between the house's capital and the fund); every move done has that transfer and no other
+    /// move has one; every fund is an account of kind 75 its game owns, and every such account a fund. The subject is the transaction,
+    /// the move, the account or the game.
+    /// </summary>
+    HouseFundMovesOnlyWithItsRoundsAndMoves,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>

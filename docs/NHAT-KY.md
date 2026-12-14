@@ -3,6 +3,55 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Tài Xỉu MD5 bước M1: lõi tiền của bản 2100 (quỹ nhà cái, cam kết md5, nhận cược, quyết toán, đối soát) — commit 1/2 (nhánh `portal/tx-md5`)
+
+- **Việc** (plan làn TX MD5, lead cổng + lead chung duyệt 14/12 kèm điều kiện (g)–(k)): tiền của Tài Xỉu MD5 đời B, mã chuẩn 2100, chạy
+  trên máy ván của họ (`game.round`, loại tham chiếu 2). Công tắc 2100 **đóng** (`migration V581`), chỉ chủ mở. Chưa có dây, lệnh, host
+  (M3) hay trang quản trị (M4). Hàm nén P7b là **commit 2/2**, trong V581, theo điều kiện (k).
+- **Tệp chính:**
+  - `V581_taixiu_md5.sql` + migration EF `20261214053000_TaiXiuMd5`: bảng cam kết `game.taixiu_md5_round` (khoá `round_id` → `game.round`;
+    `game_id`/`sid` chép từ ván; xúc xắc, key, md5 có CHECK md5 = md5 của chuỗi; trần; sổ `return_tai`/`return_xiu`/`reserve`); loại tài
+    khoản 75 `house_fund` (không âm, không singleton); `game.house_fund` (game → tài khoản quỹ) + tài khoản quỹ của 2100; `game.house_fund_move`
+    (lệnh nạp/rút quỹ, trạng thái 0–3); quyền runtime: INSERT 10 cột cam kết, UPDATE chỉ 3 cột sổ, không DELETE, không vai trò đọc nào.
+  - `Games.TaiXiu/Md5/Md5BetAdmission.cs`: nhận cược thuần — sổ `Md5Book` (dự trữ = trả lớn nhất − tổng cược), trần cược 500 triệu / người
+    1 tỉ mỗi ván, tất tay vượt trần bị từ chối, quỹ cạn ⇒ `FundExhausted`. Thứ tự từ chối và tính đối xứng (không hỏi xúc xắc đã rút).
+  - `Platform.Infrastructure/Games/TaiXiu/Md5/TaiXiuMd5RoundStore.cs`: kho ván bản 2100, bọc kho họ. Mở ván ghi cam kết trong CÙNG giao
+    dịch (rút xúc xắc + key bằng RNG mật mã); nhận lô cược dưới khoá (chính, ký quỹ, quỹ — tăng dần), dự trữ từ quỹ sang ký quỹ trong cùng
+    giao dịch; đóng ván trên xúc xắc của cam kết (tham số xúc xắc bị bỏ qua), hoặc trên kết quả set / auto thua; quyết toán 1,98 làm tròn
+    xuống, phần còn lại của ký quỹ về quỹ; huỷ trả cược, dự trữ về quỹ. Khoá chống trùng `tx:md5-bet|settle|void:…`.
+  - `Platform.Infrastructure/Games/HouseFund/HouseFundStore.cs`: thực hiện lệnh nạp/rút quỹ (chuyển với vốn nhà cái AK 31) một lần, trả
+    lời có điều kiện trong cùng giao dịch; rút làm quỹ âm ⇒ từ chối, không đi tiền.
+  - Đối soát (`LedgerReconciler.HouseFund.cs`, 6 phép sổ): ký quỹ ván sống = cược + dự trữ; sổ = cược; trả theo xúc xắc (1,98, không hoàn,
+    không phế); mỗi ván 2100 có cam kết đúng game/sid; quỹ chạy đúng theo trạng thái từng ván (không cộng dồn toàn thời gian — P7b xoá dòng
+    cũ); bút toán quỹ chỉ ở giao dịch ván của chính game hoặc lệnh quỹ đã xong. Các phép của Tài Xỉu cân (ký quỹ sống, kết quả, xúc xắc,
+    khớp) bỏ qua game có quỹ (`HouseBanked`); phép cam kết bắt game bị đánh dấu nhầm.
+  - Kho họ `TaiXiuRoundStore`: vài hàm đọc/khoá thành `internal` cho bản dùng; `InsertRoundAsync` nhận việc ghi kèm. Kho cân từ chối tất tay.
+- **Chủ chốt (14/12):** set kết quả và auto thua áp vào **ván hiện tại**, lúc đóng; `rs` mang xúc xắc HIỆN, cam kết giữ xúc xắc RÚT ⇒ md5 của
+  `rs` lệch md5 đã công bố — chủ chấp nhận đánh đổi. Auto thua: bên tiền người chơi thật nặng hơn thua; xúc xắc rút đã ở bên thắng đó thì giữ
+  (md5 vẫn khớp), không thì đổ lại trên bên đó.
+- **Cạm bẫy:**
+  - Lab (V043) không bao giờ chặn set kết quả: bài "set kết quả trên cược người thật bị huỷ" viết sai giả định, đã bỏ.
+  - Quyết toán khi bên thắng lấy trọn ký quỹ thì không có chân quỹ: bài làm hỏng chân quỹ phải nhắm giao dịch CƯỢC.
+  - Bài V576/V577 đếm tài khoản sổ cái trước và SAU KHI migrate tới mới nhất ⇒ tài khoản quỹ V581 mở làm lệch; giờ không đếm loại 75.
+  - Bảng `%round` mới ⇒ bài thông báo công tắc đóng liệt kê thêm `taixiu_md5_round` (ván 2100 nằm ở `game.round`, câu lệnh đã đọc).
+  - Ba bài khoá ngoại của P7b (`CompactionForeignKeyTests`) ĐỎ ở commit này đúng như dự kiến: khoá cam kết → `game.round` và khoá quỹ →
+    `ledger.account` chưa được hàm nén xử — commit 2/2 xử.
+  - Lọc MTP: `--filter-namespace` và `--filter-class` cùng lúc là AND ⇒ chạy 0 bài.
+- **Kiểm** (PG thật, container riêng của làn): Ledger TaiXiu + Reconciliation + Compaction 638 bài — 635 xanh, 3 khoá ngoại P7b đỏ chờ commit
+  2/2; LedgerSmoke + LiveMigration + RoundReconciliation + JackpotPoolSchema 82/82; Games.TaiXiu.Tests 320/320; Architecture 96/96;
+  `dotnet build Platform.slnx --no-incremental` 0 lỗi 0 cảnh báo.
+- **Đột biến** (mỗi phép một bản build, chạy `TaiXiuMd5RoundStoreTests` 33 bài, khôi phục bằng tệp mới):
+  - bỏ chuyển dự trữ quỹ → ký quỹ ở lô cược (`released = 0`) ⇒ 25/33 đỏ (số dư quỹ, ký quỹ, đối soát);
+  - auto thua luôn đổ lại xúc xắc ⇒ đỏ đúng ca giữ xúc xắc rút đã ở bên thua (1-2-3);
+  - đọc lộ xúc xắc + key khi ván còn mở ⇒ đỏ bài md5/rs;
+  - bỏ kiểm quỹ trong `Md5Admission.Decide` ⇒ đỏ bài quỹ cạn;
+  - bỏ `HouseBanked` khỏi phép xúc xắc của Tài Xỉu cân ⇒ 22 đỏ (mọi đối soát sạch có ván 2100 đã quyết toán);
+  - vô hiệu phép trả MD5 ⇒ đỏ đúng 3 ca làm hỏng tiền trả / hoàn / xúc xắc;
+  - `GRANT UPDATE` cả bảng cam kết ⇒ đỏ bài quyền; CHECK md5 nới thành định dạng ⇒ đỏ bài giả mạo (23514).
+  Lần xanh sau đột biến trên `dotnet build Platform.slnx --no-incremental`: Ledger 72/72 (MD5 + công tắc + hũ), Games.TaiXiu 320/320.
+- **Còn:** commit 2/2 (hàm nén trong V581, gửi lead chung cho làn vòng đời dữ liệu đọc độc lập); M3 dây đời B + host; M4 trang quản trị
+  (V582).
+
 ## 2026-12-14 — Lead: gộp và deploy C8 + L2e + sửa hai bài đỏ, rồi So luật A (Phỏm FlatEats, RTP 204); V581 vào hai vòng soát
 
 - **Đợt 1** (cherry-pick lên 72e5356e):

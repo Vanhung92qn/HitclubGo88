@@ -1,0 +1,560 @@
+using System.Globalization;
+using Games.TaiXiu;
+using Games.TaiXiu.Md5;
+using Npgsql;
+using NpgsqlTypes;
+using Platform.Core.Ledger;
+using Platform.Infrastructure.Games.HouseFund;
+using Platform.Infrastructure.Games.TaiXiu;
+using Platform.Infrastructure.Ledger;
+using Platform.Infrastructure.Reconciliation;
+using Platform.Ledger.Tests.Correctness;
+using Platform.Ledger.Tests.Infrastructure;
+
+namespace Platform.Ledger.Tests.TaiXiu;
+
+/// <summary>
+/// Tài Xỉu MD5's rounds in the database (2100; the lane's plan, step M1, approved by the lead 2026-12-14): the commitment written with the
+/// round, bets that hold their reserve out of the house's fund, the close on the round's own dice — or on what a lever set — the
+/// settlement and the void, the fund's moves, and the reconciliation of all of it — on real PostgreSQL, through the runtime role.
+/// </summary>
+public sealed class TaiXiuMd5RoundStoreTests(PostgresFixture fixture)
+{
+    private static readonly Dice Fifteen = new(4, 5, 6);
+    private static readonly Dice Six = new(1, 2, 3);
+    private static readonly Dice Eighteen = new(6, 6, 6);
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    // ---- The commitment ----
+
+    [Fact]
+    public async Task The_round_shows_its_md5_before_the_bets_and_the_string_it_was_made_from_once_closed()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = new TaiXiuMd5World(db, new StackedDraws(Fifteen));
+        var lease = await world.StartAsync(fund: 10_000_000, Ct);
+        var a = await world.Family.PlayerAsync(100_000, Ct);
+
+        var round = await world.OpenAsync(lease, Ct);
+        var md5 = await world.Store.ReadMd5Async(round.Id, Ct);
+        var (drawn, key, stored) = await world.CommitmentAsync(round.Id, Ct);
+
+        Assert.Equal(Fifteen, drawn);
+        Assert.True(Md5Commitment.IsKey(key));
+        Assert.Equal(stored, md5);
+        Assert.Equal(Md5Commitment.Md5Of(Md5Commitment.ResultString(round.Sid, Fifteen, key)), md5);
+        // Nothing reveals the result of a round taking bets.
+        Assert.Null(await world.Store.ReadRevealAsync(round.Id, Ct));
+
+        Assert.Single((await world.Store.PostBetBatchAsync(TaiXiuMd5World.Batch(round.Id, TaiXiuMd5World.Bet(a, Side.Tai, 10_000)), Ct)).Taken);
+        await world.CloseAsync(lease, round.Id, Ct);
+
+        var reveal = await world.Store.ReadRevealAsync(round.Id, Ct);
+        Assert.NotNull(reveal);
+        Assert.False(reveal.Steered);
+        Assert.Equal(Fifteen, reveal.Shown);
+        Assert.Equal(md5, Md5Commitment.Md5Of(reveal.ResultString));
+        Assert.StartsWith($"#{round.Sid}{{4-5-6}}", reveal.ResultString, StringComparison.Ordinal);
+        Assert.Equal(Fifteen, (await world.Store.ReadRoundAsync(round.Id, Ct))!.Dice);
+
+        Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
+        Assert.Equal(100_000 - 10_000 + 19_800, await world.BalanceAsync(a.Main, Ct));
+        await AssertCleanAsync(world);
+    }
+
+    [Fact]
+    public async Task A_round_of_game_2100_opens_only_while_its_switch_is_open_and_never_with_a_rake()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = new TaiXiuMd5World(db, new StackedDraws(Fifteen));
+        var lease = await world.Store.TryAcquireLeaseAsync("host-a", Guid.NewGuid(), TimeSpan.FromMinutes(5), Ct);
+        Assert.NotNull(lease);
+
+        // V581 brings it in closed.
+        Assert.Null(await world.Store.OpenAsync(lease, TaiXiuMd5World.Parameters, Ct));
+        Assert.Equal(0, await db.ScalarAsync<long>("SELECT count(*) FROM game.taixiu_md5_round"));
+
+        await world.AdminAsync($"UPDATE game.game_switch SET open = true WHERE game_id = {TaiXiuMd5World.GameId}", Ct);
+        await Assert.ThrowsAsync<ArgumentException>(() => world.Store.OpenAsync(lease, new RoundParameters(TimeSpan.FromSeconds(50), TimeSpan.FromSeconds(15), 200, 1_000), Ct));
+        Assert.NotNull(await world.Store.OpenAsync(lease, TaiXiuMd5World.Parameters, Ct));
+        Assert.Equal(1, await db.ScalarAsync<long>("SELECT count(*) FROM game.taixiu_md5_round"));
+    }
+
+    // ---- Bets and the reserve ----
+
+    /// <summary>
+    /// Three bets of odd amounts, both sides: the book is the sum of each bet's ⌊1.98 × stake⌋, the escrow holds max(S, R) all along,
+    /// and the round settles to the coin — the winners' returns floored, the fund taking the stakes less the returns.
+    /// </summary>
+    [Theory]
+    [InlineData(6, 6, 6)]
+    [InlineData(1, 2, 3)]
+    public async Task The_winners_take_the_floor_of_198_percent_and_the_fund_the_stakes_less_the_returns(int die1, int die2, int die3)
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var dice = new Dice(die1, die2, die3);
+        var world = new TaiXiuMd5World(db, new StackedDraws(dice));
+        const long Fund = 1_000_000;
+        var lease = await world.StartAsync(Fund, Ct);
+        var a = await world.Family.PlayerAsync(100_000, Ct);
+        var b = await world.Family.PlayerAsync(100_000, Ct);
+        var c = await world.Family.PlayerAsync(100_000, Ct);
+        var round = await world.OpenAsync(lease, Ct);
+
+        var outcome = await world.Store.PostBetBatchAsync(
+            TaiXiuMd5World.Batch(round.Id, TaiXiuMd5World.Bet(a, Side.Tai, 1_001), TaiXiuMd5World.Bet(b, Side.Xiu, 2_003), TaiXiuMd5World.Bet(c, Side.Tai, 3_333)),
+            Ct);
+
+        Assert.Equal(3, outcome.Taken.Count);
+        // R_tài = 1,981 + 6,599 = 8,580; R_xỉu = 3,965; S = 6,337: a reserve of 2,243, out of the fund into the escrow.
+        Assert.Equal((8_580L, 3_965L, 2_243L), await world.BookAsync(round.Id, Ct));
+        Assert.Equal(8_580, await world.EscrowAsync(round.Id, Ct));
+        Assert.Equal(Fund - 2_243, await world.FundAsync(Ct));
+
+        await world.CloseAsync(lease, round.Id, Ct);
+        Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
+
+        var taiWins = dice.Winner == Side.Tai;
+        Assert.Equal(100_000 - 1_001 + (taiWins ? 1_981 : 0), await world.BalanceAsync(a.Main, Ct));
+        Assert.Equal(100_000 - 2_003 + (taiWins ? 0 : 3_965), await world.BalanceAsync(b.Main, Ct));
+        Assert.Equal(100_000 - 3_333 + (taiWins ? 6_599 : 0), await world.BalanceAsync(c.Main, Ct));
+        Assert.Equal(Fund + 6_337 - (taiWins ? 8_580 : 3_965), await world.FundAsync(Ct));
+        Assert.Equal(0, await world.EscrowAsync(round.Id, Ct));
+        var positions = await world.Store.ReadPositionsAsync(round.Id, Ct);
+        Assert.All(positions, p => Assert.Equal((0L, 0L), (p.Refund!.Value, p.Rake!.Value)));
+        await AssertCleanAsync(world);
+    }
+
+    [Fact]
+    public async Task A_bet_the_fund_cannot_hold_is_refused_on_either_side_moves_nothing_and_is_taken_under_the_same_key_once_the_fund_can()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = new TaiXiuMd5World(db, new StackedDraws(Fifteen));
+        // 980,000 is what a bet of 1,000,000 needs: one coin short.
+        var lease = await world.StartAsync(fund: 979_999, Ct);
+        var a = await world.Family.PlayerAsync(5_000_000, Ct);
+        var round = await world.OpenAsync(lease, Ct);
+        var tai = TaiXiuMd5World.Batch(round.Id, TaiXiuMd5World.Bet(a, Side.Tai, 1_000_000));
+        var xiu = TaiXiuMd5World.Batch(round.Id, TaiXiuMd5World.Bet(a, Side.Xiu, 1_000_000));
+        // The round's escrow is opened by its first batch, before its transaction, taken or not.
+        await db.Ledger.EnsureAccountAsync(AccountKind.RoundEscrow, round.Id, Ct);
+        var before = await LedgerProbe.SnapshotAsync(db, Ct);
+
+        var refusedTai = await world.Store.PostBetBatchAsync(tai, Ct);
+        var refusedXiu = await world.Store.PostBetBatchAsync(xiu, Ct);
+
+        Assert.Equal(BetRefusal.FundExhausted, Assert.Single(refusedTai.Refused).Value);
+        Assert.Equal(BetRefusal.FundExhausted, Assert.Single(refusedXiu.Refused).Value);
+        LedgerProbe.AssertUnchanged(before, await LedgerProbe.SnapshotAsync(db, Ct));
+        Assert.Equal(0, await db.ScalarAsync<long>("SELECT count(*) FROM game.bet"));
+
+        // A refused batch applied nothing and left its key unused: sent again after the fund was filled, it is decided anew.
+        Assert.IsType<HouseFundMoveOutcome.Done>(await world.MoveAsync(1, Ct));
+        var taken = await world.Store.PostBetBatchAsync(tai, Ct);
+
+        Assert.Single(taken.Taken);
+        Assert.Equal(0, await world.FundAsync(Ct));
+        Assert.Equal(1_980_000, await world.EscrowAsync(round.Id, Ct));
+        await AssertCleanAsync(world);
+    }
+
+    [Fact]
+    public async Task A_batch_sent_again_after_it_applied_is_read_back_and_moves_nothing_more()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = new TaiXiuMd5World(db, new StackedDraws(Fifteen));
+        var lease = await world.StartAsync(fund: 10_000_000, Ct);
+        var a = await world.Family.PlayerAsync(100_000, Ct);
+        var round = await world.OpenAsync(lease, Ct);
+        var batch = TaiXiuMd5World.Batch(round.Id, TaiXiuMd5World.Bet(a, Side.Tai, 10_000), TaiXiuMd5World.AllIn(a, Side.Tai, claimed: 1));
+
+        var first = await world.Store.PostBetBatchAsync(batch, Ct);
+        var fund = await world.FundAsync(Ct);
+        var again = await world.Store.PostBetBatchAsync(batch, Ct);
+
+        Assert.Equal(2, first.Taken.Count);
+        Assert.Equal(first.Taken.Keys.Order(), again.Taken.Keys.Order());
+        Assert.Equal(fund, await world.FundAsync(Ct));
+        Assert.Equal(0, await world.BalanceAsync(a.Main, Ct));
+        Assert.Equal(1, await db.ScalarAsync<long>($"SELECT count(*) FROM ledger.transaction WHERE idempotency_key LIKE 'tx:md5-bet:{round.Id}:%'"));
+    }
+
+    [Fact]
+    public async Task A_player_holds_one_side_and_the_caps_the_round_was_opened_with()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = new TaiXiuMd5World(db, new StackedDraws(Fifteen), new Md5Limits(2_000, 3_000));
+        var lease = await world.StartAsync(fund: 10_000_000, Ct);
+        var a = await world.Family.PlayerAsync(100_000, Ct);
+        var round = await world.OpenAsync(lease, Ct);
+
+        var outcome = await world.Store.PostBetBatchAsync(
+            TaiXiuMd5World.Batch(round.Id,
+                TaiXiuMd5World.Bet(a, Side.Tai, 2_001),
+                TaiXiuMd5World.Bet(a, Side.Tai, 2_000),
+                TaiXiuMd5World.Bet(a, Side.Tai, 1_500),
+                TaiXiuMd5World.Bet(a, Side.Xiu, 1_000),
+                TaiXiuMd5World.Bet(a, Side.Tai, 1_000)),
+            Ct);
+        var later = await world.Store.PostBetBatchAsync(TaiXiuMd5World.Batch(round.Id, TaiXiuMd5World.Bet(a, Side.Xiu, 1_000)), Ct);
+
+        Assert.Equal(
+            [BetRefusal.OtherSide, BetRefusal.AboveBetCap, BetRefusal.AboveRoundCap],
+            outcome.Refused.Values.Select(refusal => refusal!.Value).Order());
+        Assert.Equal(2, outcome.Taken.Count);
+        Assert.Equal(BetRefusal.OtherSide, Assert.Single(later.Refused).Value);
+        Assert.Equal(3_000, (await world.Store.ReadPositionAsync(round.Id, a.Id, Ct))!.Stake);
+        Assert.Equal((2_000L, 3_000L), (await db.ScalarAsync<long>("SELECT bet_cap FROM game.taixiu_md5_round"), await db.ScalarAsync<long>("SELECT round_cap FROM game.taixiu_md5_round")));
+    }
+
+    [Fact]
+    public async Task An_all_in_stakes_the_main_balance_the_batch_found_under_its_lock()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = new TaiXiuMd5World(db, new StackedDraws(Six));
+        var lease = await world.StartAsync(fund: 10_000_000, Ct);
+        var a = await world.Family.PlayerAsync(123_456, Ct);
+        var round = await world.OpenAsync(lease, Ct);
+
+        var outcome = await world.Store.PostBetBatchAsync(TaiXiuMd5World.Batch(round.Id, TaiXiuMd5World.AllIn(a, Side.Xiu, claimed: 999_999)), Ct);
+
+        Assert.Equal(123_456, Assert.Single(outcome.Taken).Value.PlayerSideStake);
+        Assert.Equal(0, await world.BalanceAsync(a.Main, Ct));
+        Assert.Equal(123_456, await db.ScalarAsync<long>("SELECT amount FROM game.bet"));
+        await world.CloseAsync(lease, round.Id, Ct);
+        Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
+        // ⌊123,456 × 1.98⌋ = 244,442 (244,442.88).
+        Assert.Equal(244_442, await world.BalanceAsync(a.Main, Ct));
+        await AssertCleanAsync(world);
+    }
+
+    [Fact]
+    public async Task The_balanced_store_takes_no_all_in()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = new TaiXiuWorld(db);
+        var lease = await world.LeaseAsync("host-a", Ct);
+        var a = await world.PlayerAsync(100_000, Ct);
+        var round = await world.OpenAsync(lease, Ct);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => world.Store.PostBetBatchAsync(TaiXiuWorld.Batch(round.Id, TaiXiuMd5World.AllIn(a, Side.Tai, 5_000)), Ct));
+    }
+
+    // ---- Refunds and settlement ----
+
+    [Fact]
+    public async Task A_refunded_round_gives_every_stake_back_and_the_fund_its_reserve()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = new TaiXiuMd5World(db, new StackedDraws(Fifteen));
+        const long Fund = 5_000_000;
+        var lease = await world.StartAsync(Fund, Ct);
+        var a = await world.Family.PlayerAsync(100_000, Ct);
+        var b = await world.Family.PlayerAsync(100_000, Ct);
+        var round = await world.OpenAsync(lease, Ct);
+        await world.Store.PostBetBatchAsync(TaiXiuMd5World.Batch(round.Id, TaiXiuMd5World.Bet(a, Side.Tai, 30_000), TaiXiuMd5World.Bet(b, Side.Tai, 7_000)), Ct);
+        Assert.Equal(Fund - 36_260, await world.FundAsync(Ct));
+
+        Assert.True(await world.Store.FreezeForVoidAsync(lease, round.Id, Ct));
+        Assert.True(await world.Store.VoidAsync(lease, round.Id, Ct));
+
+        Assert.Equal(100_000, await world.BalanceAsync(a.Main, Ct));
+        Assert.Equal(100_000, await world.BalanceAsync(b.Main, Ct));
+        Assert.Equal(Fund, await world.FundAsync(Ct));
+        Assert.Equal(0, await world.EscrowAsync(round.Id, Ct));
+        Assert.Null(await world.Store.ReadRevealAsync(round.Id, Ct));
+        await AssertCleanAsync(world);
+    }
+
+    [Fact]
+    public async Task A_settlement_sent_again_or_twice_at_once_or_after_one_that_failed_pays_once()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = new TaiXiuMd5World(db, new StackedDraws(Fifteen, Fifteen));
+        var lease = await world.StartAsync(fund: 10_000_000, Ct);
+        var a = await world.Family.PlayerAsync(100_000, Ct);
+
+        // Twice at once, then once more.
+        var first = await world.OpenAsync(lease, Ct);
+        await world.Store.PostBetBatchAsync(TaiXiuMd5World.Batch(first.Id, TaiXiuMd5World.Bet(a, Side.Tai, 10_000)), Ct);
+        await world.CloseAsync(lease, first.Id, Ct);
+        var raced = await Task.WhenAll(world.Store.SettleAsync(lease, first.Id, Ct), world.Store.SettleAsync(lease, first.Id, Ct));
+        Assert.Contains(true, raced);
+        Assert.True(await world.Store.SettleAsync(lease, first.Id, Ct));
+        Assert.Equal(100_000 + 9_800, await world.BalanceAsync(a.Main, Ct));
+        Assert.Equal(1, await db.ScalarAsync<long>($"SELECT count(*) FROM ledger.transaction WHERE idempotency_key = 'tx:md5-settle:{first.Id}'"));
+
+        // A settlement that broke before its COMMIT applied nothing: the next one pays the same win, once.
+        var second = await world.OpenAsync(lease, Ct);
+        await world.Store.PostBetBatchAsync(TaiXiuMd5World.Batch(second.Id, TaiXiuMd5World.Bet(a, Side.Tai, 10_000)), Ct);
+        await world.CloseAsync(lease, second.Id, Ct);
+        db.Ledger.FaultInjector = (at, _, _) => at == LedgerFaultPoint.BeforeCommit ? throw new IOException("crash before the commit") : Task.CompletedTask;
+        await Assert.ThrowsAnyAsync<Exception>(() => world.Store.SettleAsync(lease, second.Id, Ct));
+        db.Ledger.FaultInjector = null;
+        Assert.Equal(RoundStatus.Closed, (await world.Store.ReadRoundAsync(second.Id, Ct))!.Status);
+
+        Assert.True(await world.Store.SettleAsync(lease, second.Id, Ct));
+        Assert.Equal(100_000 + 2 * 9_800, await world.BalanceAsync(a.Main, Ct));
+        Assert.Equal(19_800, (await world.Store.ReadPositionAsync(second.Id, a.Id, Ct))!.Payout);
+        await AssertCleanAsync(world);
+    }
+
+    // ---- The levers ----
+
+    /// <summary>
+    /// The owner's decision (2026-12-14): a result set for the round being closed is shown, though the rs then no longer hashes to the
+    /// md5 shown before the bets. The commitment is never rewritten: what was drawn stays beside what was shown.
+    /// </summary>
+    [Fact]
+    public async Task A_result_set_for_the_round_is_shown_and_the_string_tells_it_while_the_commitment_keeps_what_was_drawn()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = new TaiXiuMd5World(db, new StackedDraws(Eighteen));
+        var lease = await world.StartAsync(fund: 10_000_000, Ct);
+        var a = await world.Family.PlayerAsync(100_000, Ct);
+        var b = await world.Family.PlayerAsync(100_000, Ct);
+        var round = await world.OpenAsync(lease, Ct);
+        var md5 = await world.Store.ReadMd5Async(round.Id, Ct);
+        await world.AdminAsync($"INSERT INTO game.taixiu_result_override (game_id, die1, die2, die3, created_by) VALUES ({TaiXiuMd5World.GameId}, 1, 2, 3, 'admin:tester')", Ct);
+        await world.Store.PostBetBatchAsync(TaiXiuMd5World.Batch(round.Id, TaiXiuMd5World.Bet(a, Side.Tai, 10_000), TaiXiuMd5World.Bet(b, Side.Xiu, 10_000)), Ct);
+
+        await world.CloseAsync(lease, round.Id, Ct);
+
+        var reveal = await world.Store.ReadRevealAsync(round.Id, Ct);
+        Assert.NotNull(reveal);
+        Assert.True(reveal.Steered);
+        Assert.Equal((Eighteen, Six), (reveal.Drawn, reveal.Shown));
+        Assert.NotEqual(md5, Md5Commitment.Md5Of(reveal.ResultString));
+        var (keptDice, _, keptMd5) = await world.CommitmentAsync(round.Id, Ct);
+        Assert.Equal((Eighteen, md5), (keptDice, keptMd5));
+        Assert.Equal(Six, (await world.Store.ReadRoundAsync(round.Id, Ct))!.Dice);
+        Assert.Equal(round.Id, await db.ScalarAsync<long>("SELECT applied_round_id FROM game.taixiu_result_override WHERE status = 2"));
+
+        Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
+        Assert.Equal(90_000, await world.BalanceAsync(a.Main, Ct));
+        Assert.Equal(90_000 + 19_800, await world.BalanceAsync(b.Main, Ct));
+        await AssertCleanAsync(world);
+    }
+
+    /// <summary>
+    /// Auto-lose on every round: the side the real player staked less on wins. Dice drawn on that side already are kept — the rs still
+    /// hashes to the md5 — and dice drawn on the other are replaced by a roll on it.
+    /// </summary>
+    [Theory]
+    [InlineData(6, 6, 6, true)]
+    [InlineData(1, 2, 3, false)]
+    public async Task Auto_lose_makes_the_real_players_heavier_side_lose_keeping_drawn_dice_that_already_do(int die1, int die2, int die3, bool steered)
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var drawn = new Dice(die1, die2, die3);
+        var world = new TaiXiuMd5World(db, new StackedDraws(drawn));
+        var lease = await world.StartAsync(fund: 10_000_000, Ct);
+        var a = await world.Family.PlayerAsync(100_000, Ct);
+        await world.AdminAsync($"INSERT INTO game.result_control (game_id, auto_lose, auto_lose_percent, updated_by) VALUES ({TaiXiuMd5World.GameId}, true, 100, 'admin:tester')", Ct);
+        var round = await world.OpenAsync(lease, Ct);
+        var md5 = await world.Store.ReadMd5Async(round.Id, Ct);
+        await world.Store.PostBetBatchAsync(TaiXiuMd5World.Batch(round.Id, TaiXiuMd5World.Bet(a, Side.Tai, 10_000)), Ct);
+
+        await world.CloseAsync(lease, round.Id, Ct);
+
+        var reveal = await world.Store.ReadRevealAsync(round.Id, Ct);
+        Assert.NotNull(reveal);
+        Assert.Equal(Side.Xiu, reveal.Shown.Winner);
+        Assert.Equal(steered, reveal.Steered);
+        Assert.Equal(!steered, md5 == Md5Commitment.Md5Of(reveal.ResultString));
+        Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
+        Assert.Equal(90_000, await world.BalanceAsync(a.Main, Ct));
+        await AssertCleanAsync(world);
+    }
+
+    // ---- What the roles may do ----
+
+    [Fact]
+    public async Task The_runtime_writes_a_commitment_once_and_never_rewrites_its_result_and_the_admin_board_never_reads_it()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = new TaiXiuMd5World(db, new StackedDraws(Fifteen));
+        var lease = await world.StartAsync(fund: 10_000_000, Ct);
+        var round = await world.OpenAsync(lease, Ct);
+
+        foreach (var write in new[]
+                 {
+                     "UPDATE game.taixiu_md5_round SET die1 = 1",
+                     "UPDATE game.taixiu_md5_round SET key = repeat('A', 32)",
+                     "UPDATE game.taixiu_md5_round SET md5 = md5('x')",
+                     "UPDATE game.taixiu_md5_round SET sid = sid + 1",
+                     "UPDATE game.taixiu_md5_round SET bet_cap = 1",
+                     "DELETE FROM game.taixiu_md5_round",
+                     "UPDATE game.house_fund SET account_id = account_id",
+                     "INSERT INTO game.house_fund_move (game_id, amount, requested_by, note) VALUES (2100, 1, 'admin:tester', 'x')",
+                 })
+        {
+            await using var command = db.App.CreateCommand(write);
+            Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, (await Assert.ThrowsAsync<PostgresException>(() => command.ExecuteNonQueryAsync(Ct))).SqlState);
+        }
+
+        await using (var connection = await db.Admin.OpenConnectionAsync(Ct))
+        await using (var transaction = await connection.BeginTransactionAsync(Ct))
+        {
+            await using (var role = new NpgsqlCommand("SET LOCAL ROLE admin_board_reader", connection, transaction))
+            {
+                await role.ExecuteNonQueryAsync(Ct);
+            }
+
+            await using var read = new NpgsqlCommand("SELECT key FROM game.taixiu_md5_round", connection, transaction);
+            Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, (await Assert.ThrowsAsync<PostgresException>(() => read.ExecuteScalarAsync(Ct))).SqlState);
+        }
+
+        // Written once, with its round: a second commitment of the round is refused, and an md5 that is not the string's whatever role.
+        await using (var again = db.Admin.CreateCommand(
+            $"INSERT INTO game.taixiu_md5_round (round_id, game_id, sid, die1, die2, die3, key, md5, bet_cap, round_cap) SELECT id, game_id, sid, 1, 1, 1, repeat('A', 32), md5('#' || sid || '{{1-1-1}}' || repeat('A', 32)), 1, 1 FROM game.round WHERE id = {round.Id}"))
+        {
+            Assert.Equal(PostgresErrorCodes.UniqueViolation, (await Assert.ThrowsAsync<PostgresException>(() => again.ExecuteNonQueryAsync(Ct))).SqlState);
+        }
+
+        await using (var forged = db.Admin.CreateCommand(
+            $"UPDATE game.taixiu_md5_round SET die1 = CASE WHEN die1 = 1 THEN 2 ELSE 1 END WHERE round_id = {round.Id}"))
+        {
+            var refused = await Assert.ThrowsAsync<PostgresException>(() => forged.ExecuteNonQueryAsync(Ct));
+            Assert.Equal(("23514", "ck_taixiu_md5_round_md5"), (refused.SqlState, refused.ConstraintName));
+        }
+    }
+
+    [Fact]
+    public async Task A_fund_is_never_below_zero_and_its_kind_can_never_allow_it()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = new TaiXiuMd5World(db);
+        await world.StartAsync(fund: 1_000, Ct);
+        var fund = await world.FundAccountAsync(Ct);
+        var capital = await db.Ledger.EnsureAccountAsync(AccountKind.HouseCapital, null, Ct);
+
+        await Assert.ThrowsAsync<InsufficientFundsException>(() => db.Ledger.PostAsync(Commands.Transfer("test:fund-out", fund, capital, 1_001), Ct));
+
+        await using var negative = db.Admin.CreateCommand("UPDATE ledger.account_kind SET allow_negative = true WHERE code = 75");
+        var refused = await Assert.ThrowsAsync<PostgresException>(() => negative.ExecuteNonQueryAsync(Ct));
+        Assert.Contains(refused.SqlState, new[] { PostgresErrorCodes.CheckViolation, PostgresErrorCodes.ForeignKeyViolation });
+        Assert.Equal(1_000, await world.FundAsync(Ct));
+    }
+
+    // ---- The fund's moves ----
+
+    [Fact]
+    public async Task A_move_is_carried_out_once_refused_when_it_would_empty_the_fund_below_zero_and_left_alone_once_answered()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = new TaiXiuMd5World(db);
+        await world.StartAsync(fund: 0, Ct);
+
+        var filled = Assert.IsType<HouseFundMoveOutcome.Done>(await world.MoveAsync(10_000_000_000, Ct));
+        Assert.Equal(10_000_000_000, filled.FundAfter);
+
+        var tooMuch = await world.WriteMoveAsync(-10_000_000_001, Ct);
+        Assert.Equal(new HouseFundMoveOutcome.Refused(HouseFundRefusal.ShortOfFunds), await world.Funds.MoveAsync(new HouseFundMove(tooMuch, TaiXiuMd5World.GameId, -10_000_000_001), Ct));
+        Assert.Equal((short)HouseFundMoveStatus.Refused, await db.ScalarAsync<short>($"SELECT status FROM game.house_fund_move WHERE id = {tooMuch}"));
+        // Answered: carried out again, it finds nothing waiting and moves nothing.
+        Assert.IsType<HouseFundMoveOutcome.Gone>(await world.Funds.MoveAsync(new HouseFundMove(tooMuch, TaiXiuMd5World.GameId, -10_000_000_001), Ct));
+
+        var emptied = await world.WriteMoveAsync(-4_000_000_000, Ct);
+        var move = new HouseFundMove(emptied, TaiXiuMd5World.GameId, -4_000_000_000);
+        var done = Assert.IsType<HouseFundMoveOutcome.Done>(await world.Funds.MoveAsync(move, Ct));
+        var replayed = Assert.IsType<HouseFundMoveOutcome.Done>(await world.Funds.MoveAsync(move, Ct));
+
+        Assert.Equal((6_000_000_000L, false), (done.FundAfter, done.Replayed));
+        Assert.Equal((6_000_000_000L, true, done.TransactionId), (replayed.FundAfter, replayed.Replayed, replayed.TransactionId));
+        Assert.Equal(6_000_000_000, await world.FundAsync(Ct));
+        Assert.Empty(await world.Funds.ReadWaitingAsync(10, Ct));
+        await AssertCleanAsync(world);
+    }
+
+    // ---- The reconciliation ----
+
+    [Fact]
+    public async Task The_books_of_both_tai_xiu_versions_reconcile_clean_side_by_side()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var (world, _, _, _) = await MixedAsync(db);
+
+        await AssertCleanAsync(world);
+        Assert.Equal(1, await db.ScalarAsync<long>("SELECT count(*) FROM game.round WHERE game_id = 100 AND status = 3"));
+        Assert.Equal(2, await db.ScalarAsync<long>("SELECT count(*) FROM game.round WHERE game_id = 2100"));
+    }
+
+    public static TheoryData<string, string, ReconciliationCheck> Corruptions => new()
+    {
+        { "settled", "UPDATE game.round_player SET payout = payout + 1 WHERE round_id = {settled} AND payout > 0", ReconciliationCheck.Md5PayoutFollowsItsDice },
+        { "settled", "UPDATE game.round_player SET refund = 1 WHERE round_id = {settled}", ReconciliationCheck.Md5PayoutFollowsItsDice },
+        // The settled round shows 1-2-3 (Xỉu, its result set): the same positions under Tài's dice.
+        { "settled", "UPDATE game.round SET die1 = 6, die2 = 6, die3 = 6 WHERE id = {settled}", ReconciliationCheck.Md5PayoutFollowsItsDice },
+        { "live", "UPDATE game.taixiu_md5_round SET reserve = reserve + 1 WHERE round_id = {live}", ReconciliationCheck.Md5BookIsItsBets },
+        { "live", "UPDATE game.taixiu_md5_round SET return_tai = return_tai + 1, return_xiu = return_xiu + 1 WHERE round_id = {live}", ReconciliationCheck.Md5BookIsItsBets },
+        // Kind 20: the round's escrow (AccountKind.RoundEscrow).
+        { "live", "UPDATE ledger.account SET balance = balance + 1 WHERE kind = 20 AND owner_id = {live}", ReconciliationCheck.HouseFundRoundEscrowHoldsItsReserve },
+        { "live", "UPDATE game.taixiu_md5_round SET reserve = reserve + 1 WHERE round_id = {live}", ReconciliationCheck.HouseFundRoundNetsItsOutcome },
+        // The settled round's winner took the escrow whole (its settlement has no entry on the fund): its bet moved the reserve.
+        { "settled", "UPDATE ledger.entry SET amount = amount + 1 WHERE transaction_id IN (SELECT id FROM ledger.transaction WHERE idempotency_key LIKE 'tx:md5-bet:{settled}:%') AND account_id = (SELECT account_id FROM game.house_fund)", ReconciliationCheck.HouseFundRoundNetsItsOutcome },
+        { "settled", "DELETE FROM game.taixiu_md5_round WHERE round_id = {settled}", ReconciliationCheck.Md5RoundHasItsCommitment },
+        { "classic", "INSERT INTO game.house_fund (game_id, account_id) SELECT 100, id FROM ledger.account WHERE kind = 31", ReconciliationCheck.Md5RoundHasItsCommitment },
+        { "settled", "UPDATE game.taixiu_md5_round SET sid = sid + 1000, md5 = md5('#' || (sid + 1000) || '{' || die1 || '-' || die2 || '-' || die3 || '}' || key) WHERE round_id = {settled}", ReconciliationCheck.Md5RoundHasItsCommitment },
+        { "settled", "UPDATE ledger.transaction SET reference_id = {classic} WHERE idempotency_key LIKE 'tx:md5-bet:{settled}:%'", ReconciliationCheck.HouseFundMovesOnlyWithItsRoundsAndMoves },
+        { "settled", "UPDATE game.house_fund_move SET status = 2, fund_after = NULL, answer = 'x'", ReconciliationCheck.HouseFundMovesOnlyWithItsRoundsAndMoves },
+        { "settled", "UPDATE game.house_fund_move SET amount = amount + 1", ReconciliationCheck.HouseFundMovesOnlyWithItsRoundsAndMoves },
+        { "settled", "UPDATE ledger.account SET owner_id = 2101 WHERE kind = 75", ReconciliationCheck.HouseFundMovesOnlyWithItsRoundsAndMoves },
+    };
+
+    /// <summary>Each check sees its own: a corruption a bug upstream would leave turns it red.</summary>
+    [Theory]
+    [MemberData(nameof(Corruptions))]
+    public async Task The_reconciliation_reports_what_a_bug_upstream_would_leave(string _, string corruption, ReconciliationCheck expected)
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var (world, classic, settled, live) = await MixedAsync(db);
+        await AssertCleanAsync(world);
+
+        await world.CorruptAsync(
+            corruption.Replace("{settled}", settled.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
+                .Replace("{live}", live.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
+                .Replace("{classic}", classic.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal),
+            Ct);
+
+        var report = await world.ReconcileAsync(Ct);
+        Assert.Contains(report.Violations, v => v.Check == expected);
+    }
+
+    /// <summary>
+    /// One database with a round of each version: Tài Xỉu (100) settled, MD5 (2100) settled with a result set, and MD5 live with bets on
+    /// both sides.
+    /// </summary>
+    private static async Task<(TaiXiuMd5World World, long Classic, long Settled, long Live)> MixedAsync(TestDatabase db)
+    {
+        var world = new TaiXiuMd5World(db, new StackedDraws(Eighteen, Fifteen));
+        var md5Lease = await world.StartAsync(fund: 10_000_000, Ct);
+        var a = await world.Family.PlayerAsync(1_000_000, Ct);
+        var b = await world.Family.PlayerAsync(1_000_000, Ct);
+
+        var classicLease = await world.Family.LeaseAsync("host-a", Ct);
+        var classic = await world.Family.OpenAsync(classicLease, Ct);
+        await world.Family.Store.PostBetBatchAsync(TaiXiuWorld.Batch(classic.Id, TaiXiuWorld.Bet(a, Side.Tai, 50_000), TaiXiuWorld.Bet(b, Side.Xiu, 20_000)), Ct);
+        await world.Family.MakeDueAsync(classic.Id, Ct);
+        Assert.True(await world.Family.Store.CloseAsync(classicLease, classic.Id, Fifteen, Ct));
+        Assert.True(await world.Family.Store.SettleAsync(classicLease, classic.Id, Ct));
+
+        var settled = await world.OpenAsync(md5Lease, Ct);
+        await world.AdminAsync($"INSERT INTO game.taixiu_result_override (game_id, die1, die2, die3, created_by) VALUES ({TaiXiuMd5World.GameId}, 1, 2, 3, 'admin:tester')", Ct);
+        await world.Store.PostBetBatchAsync(TaiXiuMd5World.Batch(settled.Id, TaiXiuMd5World.Bet(a, Side.Xiu, 33_333)), Ct);
+        await world.CloseAsync(md5Lease, settled.Id, Ct);
+        Assert.True(await world.Store.SettleAsync(md5Lease, settled.Id, Ct));
+
+        var live = await world.OpenAsync(md5Lease, Ct);
+        await world.Store.PostBetBatchAsync(TaiXiuMd5World.Batch(live.Id, TaiXiuMd5World.Bet(a, Side.Tai, 40_001), TaiXiuMd5World.Bet(b, Side.Xiu, 10_000)), Ct);
+        Assert.True((await world.BookAsync(live.Id, Ct)).Reserve > 0);
+        return (world, classic.Id, settled.Id, live.Id);
+    }
+
+    private static async Task AssertCleanAsync(TaiXiuMd5World world)
+    {
+        var report = await world.ReconcileAsync(Ct);
+        Assert.True(report.IsClean, string.Join("; ", report.Violations.Select(v => $"{v.Check} {v.Subject}: {v.Detail}")));
+    }
+}

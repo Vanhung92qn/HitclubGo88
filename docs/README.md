@@ -96,6 +96,7 @@ game có công tắc mà thiếu dòng.
 | Game | gid | Hợp đồng dây | Thiết kế | Hướng dẫn thử |
 |---|---|---|---|---|
 | Tài Xỉu | 100 | [TAI-XIU](HOP-DONG-TAI-XIU.md) | [P5](THIET-KE-P5.md) · [P7C](THIET-KE-P7C.md) | |
+| Tài Xỉu MD5 — bản Hitclub/Go88 (nhà cái có quỹ, trả 1,98, md5 công bố trước cược), **chỉ cho cổng đời B**: client gửi gid 101. Có trên mọi database, đóng; tiền xong (M1), dây đời B chưa làm (M3). | 2100 | [go88/TAI-XIU-MD5](cong/go88/HOP-DONG-TAI-XIU-MD5.md) (bản nháp M2) | V581 (`TaiXiuMd5RoundStore`, `HouseFundStore`) | |
 | Bầu Cua — Lộc Thú · thường | 16 · 12 | [BAU-CUA](HOP-DONG-BAU-CUA.md) | [BAU-CUA](THIET-KE-BAU-CUA.md) | |
 | Xóc Đĩa — Tứ Linh · thường | 14 · 9 | [XOC-DIA](HOP-DONG-XOC-DIA.md) | [XOC-DIA](THIET-KE-XOC-DIA.md) | |
 | Sicbo | 407 | [SICBO](HOP-DONG-SICBO.md) · [SICBO-ADMIN](HOP-DONG-SICBO-ADMIN.md) | [SICBO](THIET-KE-SICBO.md) · [SICBO-ADMIN](THIET-KE-SICBO-ADMIN.md) | |

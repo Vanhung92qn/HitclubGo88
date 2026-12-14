@@ -118,10 +118,13 @@ public sealed class TaiXiuJackpotPoolSchemaTests(PostgresFixture fixture)
             async owner => Assert.Equal("1000123456:50000000:100:none:77", await ScalarAsync<string>(owner, Row + "100")));
     }
 
-    /// <summary>What the ledger holds, in one line: accounts, their balances, transactions, entries.</summary>
+    /// <summary>
+    /// What the ledger holds, in one line: accounts, their balances, transactions, entries. The "after" side runs every migration up to
+    /// the latest, so the house funds a later one opens empty (V581: Tài Xỉu MD5's, kind 75) are left out of the count.
+    /// </summary>
     private const string Books =
         """
-        SELECT 'accounts=' || (SELECT count(*) FROM ledger.account)
+        SELECT 'accounts=' || (SELECT count(*) FROM ledger.account WHERE kind <> 75)
             || ';balances=' || (SELECT coalesce(sum(balance), 0) FROM ledger.account)
             || ';transactions=' || (SELECT count(*) FROM ledger.transaction)
             || ';entries=' || (SELECT count(*) FROM ledger.entry)

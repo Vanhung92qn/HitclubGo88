@@ -69,7 +69,8 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And Aviator Classic (2506, V573), closed too, with its lease row.
         // And Mậu Binh ScaledScoops (2004, V580), closed too.
         // And the gen-B portals' two live games (2305, 2306, V587), closed too, each with its lease row.
-        Assert.Equal(66L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        // And Tài Xỉu MD5 (2100, V581), closed too, with its lease row.
+        Assert.Equal(67L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
         Assert.False((await switches.ReadAsync(404, Ct))!.Open);
         Assert.False((await switches.ReadAsync(2, Ct))!.Open);
         Assert.False((await switches.ReadAsync(4, Ct))!.Open);
@@ -142,6 +143,12 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
             Assert.Equal("migration V587", live.ChangedBy);
             Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.lease WHERE game_id = {game}"));
         }
+
+        // Tài Xỉu MD5 (V581) comes in closed the same way, with its lease row: its rounds are the family's, driven under a lease.
+        var md5 = (await switches.ReadAsync(2100, Ct))!;
+        Assert.False(md5.Open);
+        Assert.Equal("migration V581", md5.ChangedBy);
+        Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.lease WHERE game_id = 2100"));
     }
 
     /// <summary>
@@ -262,7 +269,8 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And Aviator Classic's (V573).
         // And Mậu Binh ScaledScoops' (V580).
         // And the gen-B portals' two live games' (V587).
-        Assert.Equal(66L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        // And Tài Xỉu MD5's (V581).
+        Assert.Equal(67L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
     }
 
     /// <summary>

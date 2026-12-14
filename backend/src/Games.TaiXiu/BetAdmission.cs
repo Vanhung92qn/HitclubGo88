@@ -1,7 +1,12 @@
 namespace Games.TaiXiu;
 
 /// <summary>A bet waiting in a batch, in the order it arrived.</summary>
-public readonly record struct BetRequest(Guid RequestId, long LoginId, long PlayerId, Side Side, long Amount);
+/// <param name="AllIn">
+/// The player bet everything (Tài Xỉu MD5's <c>a</c>, TaiXiuMd5Controller.ts:618-622): the stake is the main balance its batch reads
+/// under lock, never <paramref name="Amount"/> — what the client sent, kept for the batch's intent. Only the MD5 store reads it; the
+/// balanced store refuses a batch that carries it.
+/// </param>
+public readonly record struct BetRequest(Guid RequestId, long LoginId, long PlayerId, Side Side, long Amount, bool AllIn = false);
 
 /// <summary>Why a bet was refused. Each one has its own words for the player (docs/THIET-KE-P5.md §11, E8).</summary>
 public enum BetRefusal
@@ -20,6 +25,15 @@ public enum BetRefusal
 
     /// <summary>Not enough in the main wallet (E8-b).</summary>
     InsufficientFunds = 5,
+
+    /// <summary>(Tài Xỉu MD5) Above the most one bet may stake.</summary>
+    AboveBetCap = 6,
+
+    /// <summary>(Tài Xỉu MD5) Would take the player's stakes in the round above the most a player may stake in one.</summary>
+    AboveRoundCap = 7,
+
+    /// <summary>(Tài Xỉu MD5) The house's fund cannot hold what the bet would let the winners take: the game's loss limit.</summary>
+    FundExhausted = 8,
 }
 
 /// <summary>A bet taken (<see cref="Refusal"/> null) or refused.</summary>

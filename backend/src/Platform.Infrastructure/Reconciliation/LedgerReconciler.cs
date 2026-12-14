@@ -124,7 +124,9 @@ public sealed partial class LedgerReconciler(
         """;
 
     // Game rounds (docs/THIET-KE-P5.md §4.13): each round's escrow is the account (round_escrow, owner = round id), and every
-    // ledger transaction of a round references it (GameRound, round id).
+    // ledger transaction of a round references it (GameRound, round id). A house-banked game's rounds (V581, Tài Xỉu MD5) are not
+    // balanced: the checks of a live escrow, an outcome, its dice and its matched amount pass them by (HouseBanked), and
+    // LedgerReconciler.HouseFund.cs holds them to theirs.
     private static readonly string EndedRoundEscrowSql = $$"""
         SELECT r.id,
                format('round %s (session %s, status %s) has ended, but its escrow holds %s', r.id, r.sid, r.status, a.balance),
@@ -144,14 +146,14 @@ public sealed partial class LedgerReconciler(
           FROM game.round AS r
           LEFT JOIN ledger.account AS a ON a.kind = {{(short)AccountKind.RoundEscrow}} AND a.owner_id = r.id
           CROSS JOIN LATERAL (SELECT coalesce(sum(bet.amount), 0) AS total FROM game.bet AS bet WHERE bet.round_id = r.id) AS b
-         WHERE r.status IN (1, 2, 5) AND coalesce(a.balance, 0) <> b.total
+         WHERE r.status IN (1, 2, 5) AND coalesce(a.balance, 0) <> b.total AND NOT {{HouseBanked}}
          ORDER BY r.id
          LIMIT $1
         """;
 
     // A position without its outcome is counted on its own: a sum skips NULLs (and is NULL over nothing else, which no
     // comparison finds), and a loser's missing outcome — three zeros — would not change the sum at all.
-    private const string RoundOutcomeSql = """
+    private const string RoundOutcomeSql = $$"""
         SELECT p.round_id,
                format('round %s: stakes sum to %s, but refunds + payouts + rake to %s; %s of its %s positions have no outcome',
                       p.round_id, sum(p.stake), coalesce(sum(p.refund + p.payout + p.rake), 0),
@@ -159,7 +161,7 @@ public sealed partial class LedgerReconciler(
                count(*) OVER ()
           FROM game.round_player AS p
           JOIN game.round AS r ON r.id = p.round_id
-         WHERE r.status IN (2, 3)
+         WHERE r.status IN (2, 3) AND NOT {{HouseBanked}}
          GROUP BY p.round_id
         HAVING bool_or(p.refund IS NULL) OR sum(p.stake) <> sum(p.refund + p.payout + p.rake)
          ORDER BY p.round_id
@@ -204,7 +206,7 @@ public sealed partial class LedgerReconciler(
           JOIN game.round_player AS p ON p.round_id = r.id
          CROSS JOIN LATERAL (SELECT p.side = CASE WHEN r.die1 + r.die2 + r.die3 > 10 THEN {{(byte)Side.Tai}} ELSE {{(byte)Side.Xiu}} END AS won,
                                     div((p.stake - p.refund)::numeric * r.rake_bp, {{BasisPoints.Whole}}) AS rake) AS due
-         WHERE r.status IN (2, 3)
+         WHERE r.status IN (2, 3) AND NOT {{HouseBanked}}
            AND (p.rake <> CASE WHEN due.won THEN due.rake ELSE 0 END
                 OR p.payout <> CASE WHEN due.won THEN 2 * (p.stake - p.refund) - due.rake ELSE 0 END)
          GROUP BY r.id
@@ -225,7 +227,7 @@ public sealed partial class LedgerReconciler(
                                     coalesce(bool_or(p.refund IS NULL), false) AS unresolved
                                FROM game.round_player AS p
                               WHERE p.round_id = r.id) AS s
-         WHERE r.status IN (2, 3) AND NOT s.unresolved AND (s.tai <> r.matched OR s.xiu <> r.matched)
+         WHERE r.status IN (2, 3) AND NOT s.unresolved AND (s.tai <> r.matched OR s.xiu <> r.matched) AND NOT {{HouseBanked}}
          ORDER BY r.id
          LIMIT $1
         """;
@@ -495,6 +497,19 @@ public sealed partial class LedgerReconciler(
             await CollectAsync(connection, transaction, ReconciliationCheck.RoundPositionsEqualTheirBets, RoundPositionsSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.RoundPaidEachPlayerItsOutcome, RoundPaidSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+            // The house-banked games' rounds, which the four checks above pass by (LedgerReconciler.HouseFund.cs).
+            await CollectAsync(connection, transaction, ReconciliationCheck.HouseFundRoundEscrowHoldsItsReserve, HouseFundRoundEscrowSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.Md5BookIsItsBets, Md5BookSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.Md5PayoutFollowsItsDice, Md5PayoutSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.Md5RoundHasItsCommitment, Md5CommitmentSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.HouseFundRoundNetsItsOutcome, HouseFundRoundNetSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.HouseFundMovesOnlyWithItsRoundsAndMoves, HouseFundMovesSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.GameKeepsItsSchedule, GameScheduleSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);

@@ -270,14 +270,22 @@ public sealed class TaiXiuRoundStore(
     {
         ArgumentNullException.ThrowIfNull(lease);
         ArgumentNullException.ThrowIfNull(parameters);
-        return InsertRoundAsync(lease, parameters, cancellationToken);
+        return InsertRoundAsync(lease, parameters, alsoWrite: null, cancellationToken);
     }
 
     /// <summary>
     /// The round and its side totals, in one transaction on one connection — read back before the COMMIT, so that nothing
     /// is left to do on that connection after it. Null when no round was inserted.
     /// </summary>
-    private async Task<RoundRecord?> InsertRoundAsync(TaiXiuLease lease, RoundParameters parameters, CancellationToken cancellationToken)
+    /// <param name="alsoWrite">
+    /// What a version writes with its round, in the same transaction, once the round and its sides are in (Tài Xỉu MD5: the round's
+    /// commitment): given the round's id. Whatever it throws rolls the round back.
+    /// </param>
+    internal async Task<RoundRecord?> InsertRoundAsync(
+        TaiXiuLease lease,
+        RoundParameters parameters,
+        Func<NpgsqlConnection, NpgsqlTransaction, long, CancellationToken, Task>? alsoWrite,
+        CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
@@ -329,6 +337,11 @@ public sealed class TaiXiuRoundStore(
         {
             sides.Parameters.Add(Bigint(roundId));
             await sides.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        if (alsoWrite is not null)
+        {
+            await alsoWrite(connection, transaction, roundId, cancellationToken).ConfigureAwait(false);
         }
 
         RoundRecord opened;
@@ -956,7 +969,7 @@ public sealed class TaiXiuRoundStore(
     /// Whether round <paramref name="roundId"/> is in <paramref name="status"/> and was frozen less than
     /// <paramref name="after"/> ago, on the database's clock: one read, no lock.
     /// </summary>
-    private async Task<bool> NotYetDueAsync(long roundId, RoundStatus status, TimeSpan after, CancellationToken cancellationToken)
+    internal async Task<bool> NotYetDueAsync(long roundId, RoundStatus status, TimeSpan after, CancellationToken cancellationToken)
     {
         await using var command = dataSource.CreateCommand(
             $"""
@@ -1057,6 +1070,12 @@ public sealed class TaiXiuRoundStore(
         if (batch.Bets.Count == 0)
         {
             throw new ArgumentException("A batch holds at least one bet.", nameof(batch));
+        }
+
+        if (batch.Bets.Any(b => b.AllIn))
+        {
+            // An all-in is Tài Xỉu MD5's (Md5.TaiXiuMd5RoundStore): staked here, it would stake what the client sent.
+            throw new ArgumentException("The balanced Tài Xỉu takes no all-in bet.", nameof(batch));
         }
 
         var players = batch.Bets.Select(b => b.PlayerId).Distinct().ToList();
@@ -1263,7 +1282,7 @@ public sealed class TaiXiuRoundStore(
     /// A batch found already applied — resent after an outcome that was not known: which of its bets went in is read back,
     /// with the current totals as their receipts. The others were refused; why was not kept.
     /// </summary>
-    private async Task<BetBatchOutcome> ReadAppliedBatchAsync(BetBatch batch, CancellationToken cancellationToken)
+    internal async Task<BetBatchOutcome> ReadAppliedBatchAsync(BetBatch batch, CancellationToken cancellationToken)
     {
         await using var command = dataSource.CreateCommand(
             """
@@ -1358,7 +1377,7 @@ public sealed class TaiXiuRoundStore(
     // Reads shared by the transitions
     // ---------------------------------------------------------------------------------------------------------------------
 
-    private static async Task<List<PlacedBet>> ReadBetsAsync(
+    internal static async Task<List<PlacedBet>> ReadBetsAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         long roundId,
@@ -1386,7 +1405,7 @@ public sealed class TaiXiuRoundStore(
     }
 
     /// <summary>Runs <see cref="SelectPositions"/> on the connection — and in the transaction — of <paramref name="command"/>.</summary>
-    private static async Task<IReadOnlyList<PositionRecord>> ReadPositionsAsync(NpgsqlCommand command, long roundId, CancellationToken cancellationToken)
+    internal static async Task<IReadOnlyList<PositionRecord>> ReadPositionsAsync(NpgsqlCommand command, long roundId, CancellationToken cancellationToken)
     {
         command.Parameters.Add(Bigint(roundId));
         var positions = new List<PositionRecord>();
@@ -1639,7 +1658,7 @@ public sealed class TaiXiuRoundStore(
         "SELECT p.player_id, p.side, p.stake, p.refund, p.payout, p.rake FROM game.round_player AS p";
 
     /// <summary>Every position of round $1, by player.</summary>
-    private const string SelectPositions = $"{SelectPosition} WHERE p.round_id = $1 ORDER BY p.player_id";
+    internal const string SelectPositions = $"{SelectPosition} WHERE p.round_id = $1 ORDER BY p.player_id";
 
     private static PositionRecord ReadPosition(NpgsqlDataReader reader) => new(
         reader.GetInt64(0),
@@ -1656,9 +1675,9 @@ public sealed class TaiXiuRoundStore(
                r.closed_at, r.settled_at, r.voided_at, r.die1, r.die2, r.die3, r.matched
         """;
 
-    private const string SelectRound = $"SELECT {RoundColumns} FROM game.round AS r";
+    internal const string SelectRound = $"SELECT {RoundColumns} FROM game.round AS r";
 
-    private static async Task<RoundRecord?> ReadRoundAsync(NpgsqlCommand command, CancellationToken cancellationToken)
+    internal static async Task<RoundRecord?> ReadRoundAsync(NpgsqlCommand command, CancellationToken cancellationToken)
     {
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         return await reader.ReadAsync(cancellationToken).ConfigureAwait(false) ? ReadRound(reader) : null;
@@ -1701,7 +1720,7 @@ public sealed class TaiXiuRoundStore(
     /// clock. <paramref name="round"/> is the alias of a game.round row whose game it fences, or null for this game;
     /// <paramref name="and"/> is one more condition on the lease row <c>held</c>.
     /// </summary>
-    private static string HeldBy(string? round, string holder, string epoch, string game, string? and = null) => $"""
+    internal static string HeldBy(string? round, string holder, string epoch, string game, string? and = null) => $"""
         EXISTS (SELECT 1 FROM game.lease AS held
                  WHERE held.game_id = {(round is null ? game : $"{round}.game_id")} AND held.game_id = {game}
                    AND held.holder_id = {holder} AND held.epoch = {epoch} AND held.expires_at > clock_timestamp(){(and is null ? "" : $" AND {and}")})
@@ -1713,7 +1732,7 @@ public sealed class TaiXiuRoundStore(
     /// without it: <see cref="TryAcquireLeaseAsync"/>) — so the close asks once, in its claim: its last statement
     /// fences the epoch.
     /// </summary>
-    private const string PresentAtClose = "held.acquired_at <= r.closes_at";
+    internal const string PresentAtClose = "held.acquired_at <= r.closes_at";
 
     /// <summary>The lease <c>held</c> was taken after round <c>r</c> had to close: nobody was there, the round is refunded.</summary>
     private const string AbsentAtClose = "held.acquired_at > r.closes_at";
@@ -1738,7 +1757,7 @@ public sealed class TaiXiuRoundStore(
     private const string LeaseRow = $"{OwnLeaseRow} AND l.expires_at > clock_timestamp()";
 
     /// <summary>$1 holder, $2 epoch, $3 game: the parameters <see cref="HeldBy"/> and the lease rows name.</summary>
-    private void AddLease(NpgsqlCommand command, TaiXiuLease lease)
+    internal void AddLease(NpgsqlCommand command, TaiXiuLease lease)
     {
         command.Parameters.Add(Uuid(lease.HolderId));
         command.Parameters.Add(Bigint(lease.Epoch));

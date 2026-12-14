@@ -79,6 +79,8 @@ public enum AccountKind : short
     LiveRoundEscrow = 73,
     /// <summary>(Live) The live games' tips — the house's, one account for the nine games (V385, singleton, never below zero): a player's tip to a table's dealer moves the tip from the player's main account here, in one transfer referenced as <see cref="LedgerReferenceKind.LiveTip"/> (docs/THIET-KE-LIVE.md §5.13; the owner, 2026-11-13).</summary>
     LiveTips = 74,
+    /// <summary>A house-banked game's fund (the first: Tài Xỉu MD5, 2100; V581): owned by the game's canonical id, never below zero — the game's loss limit by constraint (CLAUDE.md rule 5). Its rounds' bet batches hold in their escrow what the winners could take above the stakes, and their settlement gives the rest back; it is filled and emptied only from <see cref="HouseCapital"/>, by a move referenced <see cref="LedgerReferenceKind.HouseFundMove"/>.</summary>
+    HouseFund = 75,
     HouseRake = 30,
     HouseCapital = 31,
 
@@ -267,6 +269,13 @@ public static class LedgerReferenceKind
     /// transaction, like a safe move: never compacted.
     /// </summary>
     public const short Giftcode = 36;
+
+    /// <summary>
+    /// A move between <see cref="AccountKind.HouseCapital"/> and a house-banked game's <see cref="AccountKind.HouseFund"/>
+    /// (<c>game.house_fund_move.id</c>, V581): its one <see cref="TransactionKind.Transfer"/>, keyed <c>tx:house-fund-move:&lt;id&gt;</c>. A
+    /// standalone transaction, like a safe move: never compacted.
+    /// </summary>
+    public const short HouseFundMove = 37;
 }
 
 public static class MoneyLimits
