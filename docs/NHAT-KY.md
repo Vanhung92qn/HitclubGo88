@@ -3,6 +3,33 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Phỏm bước 1a: bản ghi vàng luật Sunwin trước khi tách bản (nhánh `portal/rules-a-2`)
+
+- **Việc:** bản ghi vàng `FlatEatsGoldenTests` (Games.Phom.Tests), sinh trên mã hiện tại, TRƯỚC mọi sửa. Bước 1b (tách luật Sunwin
+  thành `FlatEats`) phải giữ nguyên nó. Plan và luật: `docs/cong/SO-LUAT-NHOM-A.md` §17.2.
+- **Tệp chính:** `backend/tests/Games.Phom.Tests/FlatEatsGoldenTests.cs`, `backend/tests/Games.Phom.Tests/TestData/flat-eats-golden.txt`
+  (156 dòng, sha256 `e5087f1a…36e1`).
+- **Bản ghi gồm gì:**
+  - mức giữ của bàn 2, 3, 4 ở các mức cược, cả mức lớn nhất được nhận và mức kế trên bị từ chối;
+  - hai ván dựng tay của MaximumLossTests (đền, ù thường);
+  - 3.000 ván ngẫu nhiên có hạt, 1.000 mỗi cỡ bàn, khối 20 ván một dòng băm. Mỗi bước ghi:
+    - nước đi, sự kiện, trạng thái sau;
+    - lời luật cho bốn nước của ghế tới lượt và cho hai nước sai của ghế bất kỳ;
+    - nước máy đánh hộ; góc nhìn của một ghế;
+    - thỉnh thoảng nước của bốn não bot.
+  - Cuối ván ghi kết cục, quyết toán ở hai mức cược, byte bản ghi ván và kết cục phát lại.
+  - Mọi ô viết tay từng trường, không dùng `ToString` của record.
+- **Cách phủ đủ ca:** chơi ngẫu nhiên thuần chỉ ra 2 ván đền / 3.000 và không ván ù tròn đền. Thêm:
+  - ván chia sẵn: một ghế tay khan (ù khan), ghế đi đầu đủ phỏm (ù ngay), một ghế 9 lá ba phỏm (ù ở lá đầu);
+  - ván "mồi": ghế liền trước người thắng cầm ba lá ghép đôi của người thắng và đánh ra cho người thắng ăn ⇒ ù đền, ù đền tròn;
+  - nửa số ván chơi kiểu "ăn mọi lá" (não Mốc, xen nước ngẫu nhiên).
+  - Đếm được: đền 219 (bàn 2 / 3 / 4: 70 / 83 / 66), ù đền tròn 81, ù tròn 147, ù khan 224, ăn chốt 576, móm 1.288. Chốt "đã thấy dữ
+    liệu" đòi khoảng nửa mỗi loại.
+- **Đột biến:** ngưỡng đền 3 → 2 cây ⇒ đỏ ở dòng 5 (ván dựng tay "ù thường" thành ván đền). Khôi phục bằng ghi tệp mới, build
+  `--no-incremental` ⇒ Games.Phom.Tests 71/71 xanh. Bộ đột biến G1–G5 chạy ở bước 1b.
+- **Cạm bẫy:** `BrainArena.MemoryOf` (BotBrainTests) đánh số ghế từ 0 liên tiếp; ván có ghế số bất kỳ thì nó ném "Seat 0 is not in the
+  round". Bản ghi vàng có hàm riêng, đánh số theo vị trí trong `state.Seats`.
+
 ## 2026-12-14 — Hai bài đỏ trên main: quyền đọc `report.host_sample` của V556 là có chủ đích (sửa bài); mặt lọc Nhật ký thao tác xếp theo byte, không theo collation (nhánh `fix/red-tests-hostsample-audit`)
 
 - **HostSample** (`HostSampleTests.cs`): bài từ V515 đòi `platform_app` bị từ chối cả khi ĐỌC `report.host_sample`; V556 (B1, 11/12) cấp
