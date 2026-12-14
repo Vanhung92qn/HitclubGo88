@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, FormEvent, ReactNode } from 'react'
 import type { Result } from './api'
+import { BAN_CA_VERSIONS } from './api'
 import './banca.css'
 
 // The pieces Bắn Cá's admin section shares (docs/THIET-KE-BAN-CA.md §11.2): its rooms, its fish as the client draws them on its own
@@ -232,6 +233,49 @@ export function usePolled<T>(load: () => Promise<Result<T>>, ms: number, key: st
     }
   }, [tick, key, ms, onExpired])
   return { data, error, at, reload: () => setTick((x) => x + 1) }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// The version (V591): every page of the section reads and sets ONE version — Thiềm Thừ (400, Sunwin's) or Hải Thần (2400, the gen-B
+// portals'). One choice for the whole section, kept in this browser so the pages agree as the admin moves between them; the page
+// shows it in its header. The server takes no default: every call names it.
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+const GAME_KEY = 'banca.admin.game'
+
+export function useBanCaGame(): [number, (game: number) => void] {
+  const [game, setGame] = useState<number>(() => {
+    const kept = Number(window.localStorage.getItem(GAME_KEY))
+    return BAN_CA_VERSIONS.some((v) => v.game === kept) ? kept : BAN_CA_VERSIONS[0].game
+  })
+  const choose = useCallback((next: number) => {
+    window.localStorage.setItem(GAME_KEY, String(next))
+    setGame(next)
+  }, [])
+  return [game, choose]
+}
+
+export function versionName(game: number): string {
+  return BAN_CA_VERSIONS.find((v) => v.game === game)?.name ?? `gid ${game}`
+}
+
+export function VersionPicker({ game, onChange, disabled }: { game: number; onChange: (game: number) => void; disabled?: boolean }): ReactNode {
+  return (
+    <span className="bca-versions" role="group" aria-label="Bản Bắn Cá">
+      {BAN_CA_VERSIONS.map((v) => (
+        <button
+          key={v.game}
+          type="button"
+          className={`bca-version${v.game === game ? ' on' : ''}`}
+          aria-pressed={v.game === game}
+          disabled={disabled}
+          onClick={() => onChange(v.game)}
+        >
+          {v.name} <span className="bca-version-gid">{v.game}</span>
+        </button>
+      ))}
+    </span>
+  )
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------

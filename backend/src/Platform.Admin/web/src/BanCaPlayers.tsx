@@ -2,15 +2,17 @@ import { useCallback, useState } from 'react'
 import type { ReactNode } from 'react'
 import * as api from './api'
 import { SessionDrawer } from './BanCaSessions'
-import { Drawer, Hero, Net, RangeBar, RoomTag, Who, fmt, lengthText, stillWhole, usePolled, vietnamDay, whenText } from './BanCaParts'
+import {
+  Drawer, Hero, Net, RangeBar, RoomTag, VersionPicker, Who, fmt, lengthText, stillWhole, useBanCaGame, usePolled, versionName, vietnamDay, whenText,
+} from './BanCaParts'
 
 // Bắn Cá's players (docs/THIET-KE-BAN-CA.md §11.2, V349): who played the business days picked, most staked first — their sessions and
 // money there, their balance, lifetime net and latest IP — and one player's sessions of those days in a drawer, each opening in full.
 const PAGE = 25
 
-function PlayerSessions({ player, range, onClose, onExpired }: { player: api.BanCaPlayerLine; range: { from: string; to: string }; onClose: () => void; onExpired: () => void }): ReactNode {
-  const load = useCallback(() => api.getBanCaSessions(range, undefined, String(player.id), 0, 100), [player.id, range])
-  const { data } = usePolled(load, 0, `${player.id}|${range.from}|${range.to}`, onExpired)
+function PlayerSessions({ game, player, range, onClose, onExpired }: { game: number; player: api.BanCaPlayerLine; range: { from: string; to: string }; onClose: () => void; onExpired: () => void }): ReactNode {
+  const load = useCallback(() => api.getBanCaSessions(game, range, undefined, String(player.id), 0, 100), [game, player.id, range])
+  const { data } = usePolled(load, 0, `${game}|${player.id}|${range.from}|${range.to}`, onExpired)
   const [open, setOpen] = useState<number | null>(null)
   // The search by number also finds a session whose own number is the player's: keep the player's.
   const items = (data?.items ?? []).filter((s) => s.playerId === player.id)
@@ -47,7 +49,7 @@ function PlayerSessions({ player, range, onClose, onExpired }: { player: api.Ban
           </div>
         )}
       </div>
-      {open !== null ? <SessionDrawer id={open} onClose={() => setOpen(null)} onExpired={onExpired} /> : null}
+      {open !== null ? <SessionDrawer game={game} id={open} onClose={() => setOpen(null)} onExpired={onExpired} /> : null}
     </Drawer>
   )
 }
@@ -58,12 +60,15 @@ export default function BanCaPlayers({ onExpired }: { onExpired: () => void }): 
   const [search, setSearch] = useState('')
   const [offset, setOffset] = useState(0)
   const [open, setOpen] = useState<api.BanCaPlayerLine | null>(null)
-  const load = useCallback(() => api.getBanCaPlayers(stillWhole(range), search, offset, PAGE), [range, search, offset])
-  const { data, error } = usePolled(load, 30_000, `${range.from}|${range.to}|${search}|${offset}`, onExpired)
+  const [game, setGame] = useBanCaGame()
+  const load = useCallback(() => api.getBanCaPlayers(game, stillWhole(range), search, offset, PAGE), [game, range, search, offset])
+  const { data, error } = usePolled(load, 30_000, `${game}|${range.from}|${range.to}|${search}|${offset}`, onExpired)
 
   return (
     <div className="bca">
-      <Hero kicker="Bắn Cá · gid 400" title="Người chơi" />
+      <Hero kicker={`Bắn Cá · ${versionName(game)} · gid ${game}`} title="Người chơi">
+        <VersionPicker game={game} onChange={(next) => { setGame(next); setOffset(0); setOpen(null) }} />
+      </Hero>
       <RangeBar value={range} onChange={(r) => { setRange(r); setOffset(0) }}>
         <label>
           Tìm
@@ -118,7 +123,7 @@ export default function BanCaPlayers({ onExpired }: { onExpired: () => void }): 
         ) : null}
       </div>
       <p className="bca-hint">Lãi/lỗ trong khoảng = trúng − bắn (đã trừ đạn hoàn). "Trọn đời" là lãi lỗ của người chơi trên mọi game.</p>
-      {open ? <PlayerSessions player={open} range={range} onClose={() => setOpen(null)} onExpired={onExpired} /> : null}
+      {open ? <PlayerSessions game={game} player={open} range={range} onClose={() => setOpen(null)} onExpired={onExpired} /> : null}
     </div>
   )
 }

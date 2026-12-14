@@ -2,8 +2,8 @@ import { useCallback, useState } from 'react'
 import type { ReactNode } from 'react'
 import * as api from './api'
 import {
-  AWARDS, CAUSES, Drawer, FishIcon, FishTable, Hero, Kpi, Net, ROOMS, RangeBar, RoomTag, VIAS, Who, fishName, fmt, lengthText, stillWhole,
-  usePolled, vietnamDay, whenText, timeText,
+  AWARDS, CAUSES, Drawer, FishIcon, FishTable, Hero, Kpi, Net, ROOMS, RangeBar, RoomTag, VIAS, VersionPicker, Who, fishName, fmt, lengthText,
+  stillWhole, useBanCaGame, usePolled, versionName, vietnamDay, whenText, timeText,
 } from './BanCaParts'
 
 // Bắn Cá's sessions (docs/THIET-KE-BAN-CA.md §11.2, V348): every sit of a real player at a desk, of the business days picked — its money
@@ -11,9 +11,10 @@ import {
 // fish it caught and its best catches, its levels, its pops, awards, lasers and frog guns. What a compaction took (about a month) is gone.
 const PAGE = 25
 
-export function SessionDrawer({ id, onClose, onExpired }: { id: number; onClose: () => void; onExpired: () => void }): ReactNode {
-  const load = useCallback(() => api.getBanCaSession(id), [id])
-  const { data: s, error } = usePolled(load, 0, String(id), onExpired)
+// A session of the version the page reads (V591): another version's session is not found there.
+export function SessionDrawer({ game, id, onClose, onExpired }: { game: number; id: number; onClose: () => void; onExpired: () => void }): ReactNode {
+  const load = useCallback(() => api.getBanCaSession(game, id), [game, id])
+  const { data: s, error } = usePolled(load, 0, `${game}|${id}`, onExpired)
   const net = s ? s.won + s.refunded - s.staked : 0
   return (
     <Drawer kicker={s ? `${ROOMS[s.room]?.name ?? `Phòng ${s.room}`} · bàn #${s.deskId} · ghế ${s.seat + 1}` : 'Phiên'} title={`Phiên #${id}`} onClose={onClose}>
@@ -141,13 +142,16 @@ export default function BanCaSessions({ onExpired, initialSearch }: { onExpired:
   const [search, setSearch] = useState(initialSearch ?? '')
   const [offset, setOffset] = useState(0)
   const [open, setOpen] = useState<number | null>(null)
-  const key = `${range.from}|${range.to}|${room ?? ''}|${search}|${offset}`
-  const load = useCallback(() => api.getBanCaSessions(stillWhole(range), room, search, offset, PAGE), [range, room, search, offset])
+  const [game, setGame] = useBanCaGame()
+  const key = `${game}|${range.from}|${range.to}|${room ?? ''}|${search}|${offset}`
+  const load = useCallback(() => api.getBanCaSessions(game, stillWhole(range), room, search, offset, PAGE), [game, range, room, search, offset])
   const { data, error } = usePolled(load, 15_000, key, onExpired)
 
   return (
     <div className="bca">
-      <Hero kicker="Bắn Cá · gid 400" title="Lịch sử phiên" />
+      <Hero kicker={`Bắn Cá · ${versionName(game)} · gid ${game}`} title="Lịch sử phiên">
+        <VersionPicker game={game} onChange={(next) => { setGame(next); setOffset(0); setOpen(null) }} />
+      </Hero>
       <RangeBar value={range} onChange={(r) => { setRange(r); setOffset(0) }}>
         <label>
           Phòng
@@ -209,7 +213,7 @@ export default function BanCaSessions({ onExpired, initialSearch }: { onExpired:
         ) : null}
       </div>
       <p className="bca-hint">Một phiên là một lần ngồi bàn. Lãi/lỗ người chơi = trúng + hoàn − bắn. Phiên cũ hơn khoảng một tháng đã được nén khỏi DB.</p>
-      {open !== null ? <SessionDrawer id={open} onClose={() => setOpen(null)} onExpired={onExpired} /> : null}
+      {open !== null ? <SessionDrawer game={game} id={open} onClose={() => setOpen(null)} onExpired={onExpired} /> : null}
     </div>
   )
 }

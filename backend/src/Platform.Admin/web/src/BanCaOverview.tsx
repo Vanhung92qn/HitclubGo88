@@ -3,8 +3,8 @@ import type { ReactNode } from 'react'
 import * as api from './api'
 import { SessionDrawer } from './BanCaSessions'
 import {
-  AWARDS, CAUSES, FishTable, Hero, HouseCurve, Kpi, Live, Money, Net, POT_NAMES, ROOMS, RoomTag, Title, Who, bp, compact, fmt, percent,
-  timeText, usePolled,
+  AWARDS, CAUSES, FishTable, Hero, HouseCurve, Kpi, Live, Money, Net, POT_NAMES, ROOMS, RoomTag, Title, VersionPicker, Who, bp, compact, fmt,
+  percent, timeText, useBanCaGame, usePolled, versionName,
 } from './BanCaParts'
 
 // Bắn Cá's overview (docs/THIET-KE-BAN-CA.md §11.2, V348): the business day of now as its batches wrote it — the money by room, the two
@@ -13,8 +13,9 @@ import {
 const POLL_MS = 5000
 
 export default function BanCaOverview({ onExpired }: { onExpired: () => void }): ReactNode {
-  const load = useCallback(() => api.getBanCaDay(), [])
-  const { data: day, error, at } = usePolled(load, POLL_MS, 'day', onExpired)
+  const [game, setGame] = useBanCaGame()
+  const load = useCallback(() => api.getBanCaDay(game), [game])
+  const { data: day, error, at } = usePolled(load, POLL_MS, `day|${game}`, onExpired)
   const [open, setOpen] = useState<number | null>(null)
 
   const total = (day?.rooms ?? []).reduce(
@@ -27,7 +28,8 @@ export default function BanCaOverview({ onExpired }: { onExpired: () => void }):
 
   return (
     <div className="bca">
-      <Hero kicker="Bắn Cá · gid 400 · hôm nay" title="Tổng quan">
+      <Hero kicker={`Bắn Cá · ${versionName(game)} · gid ${game} · hôm nay`} title="Tổng quan">
+        <VersionPicker game={game} onChange={(next) => { setGame(next); setOpen(null) }} />
         <Live at={at} />
         <span className="bca-chip">{desks} bàn · {seated} người đang ngồi</span>
       </Hero>
@@ -136,7 +138,7 @@ export default function BanCaOverview({ onExpired }: { onExpired: () => void }):
         Tiền theo lô đã ghi hôm nay (giờ Việt Nam). "Bắn" đã trừ đạn hoàn; "trả" gồm cá, thưởng boss và nổ hũ; phần người chơi thua là của
         nhà cái và hai hũ. Khách ảo ở bàn không có tiền thật và không có trong số liệu.
       </p>
-      {open !== null ? <SessionDrawer id={open} onClose={() => setOpen(null)} onExpired={onExpired} /> : null}
+      {open !== null ? <SessionDrawer game={game} id={open} onClose={() => setOpen(null)} onExpired={onExpired} /> : null}
     </div>
   )
 }

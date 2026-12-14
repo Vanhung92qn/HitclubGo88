@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import type { ReactNode } from 'react'
 import * as api from './api'
 import { SessionDrawer } from './BanCaSessions'
-import { Hero, Live, Net, ROOMS, Who, bp, fmt, lengthText, usePolled } from './BanCaParts'
+import { Hero, Live, Net, ROOMS, VersionPicker, Who, bp, fmt, lengthText, useBanCaGame, usePolled, versionName } from './BanCaParts'
 
 // Bắn Cá's desks being played (docs/THIET-KE-BAN-CA.md §11, V346's board): each open desk with a real player and its four seats — who
 // sits, what the escrow holds, staked and won, the bullets in the air. The guests are no rows: a host's memory alone holds them, so the
@@ -10,15 +10,17 @@ import { Hero, Live, Net, ROOMS, Who, bp, fmt, lengthText, usePolled } from './B
 const POLL_MS = 2000
 
 export default function BanCaDesks({ onExpired }: { onExpired: () => void }): ReactNode {
-  const load = useCallback(() => api.getBanCaBoard(), [])
-  const { data: board, error, at } = usePolled(load, POLL_MS, 'desks', onExpired)
+  const [game, setGame] = useBanCaGame()
+  const load = useCallback(() => api.getBanCaBoard(game), [game])
+  const { data: board, error, at } = usePolled(load, POLL_MS, `desks|${game}`, onExpired)
   const [open, setOpen] = useState<number | null>(null)
   const [room, setRoom] = useState(0)
   const desks = (board?.desks ?? []).filter((d) => room === 0 || d.room === room)
 
   return (
     <div className="bca">
-      <Hero kicker="Bắn Cá · gid 400 · trực tiếp" title="Bàn đang chơi">
+      <Hero kicker={`Bắn Cá · ${versionName(game)} · gid ${game} · trực tiếp`} title="Bàn đang chơi">
+        <VersionPicker game={game} onChange={(next) => { setGame(next); setOpen(null) }} />
         <Live at={at} />
         <span className="bca-chip">Auto thua {board?.autoLosePercent ?? 0}%</span>
       </Hero>
@@ -69,7 +71,7 @@ export default function BanCaDesks({ onExpired }: { onExpired: () => void }): Re
         ))}
       </div>
       <p className="bca-hint">"Đang giữ" là tiền trong ký quỹ phiên (mua vào − bắn + trúng + hoàn). Ghế trống trên trang có thể đang có khách ảo trong game — khách ảo không có dòng nào trong DB.</p>
-      {open !== null ? <SessionDrawer id={open} onClose={() => setOpen(null)} onExpired={onExpired} /> : null}
+      {open !== null ? <SessionDrawer game={game} id={open} onClose={() => setOpen(null)} onExpired={onExpired} /> : null}
     </div>
   )
 }

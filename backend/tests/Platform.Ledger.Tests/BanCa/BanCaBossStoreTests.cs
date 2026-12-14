@@ -256,7 +256,7 @@ public sealed class BanCaBossStoreTests(PostgresFixture fixture)
             // A ball paying more than the return over its chance.
             $"INSERT INTO game.banca_award (session_id, bullet_id, desk_id, seq, boss_fish_id, kind, ordinal, bet, chance_bp, rtp_bp, won) VALUES ({session.SessionId}, 3, {desk.Id}, 4, 1, 1, 1, {Bullet}, {Chance}, {Rtp}, {(Bullet * Rtp / Chance) + 1})",
             // A pop of room 4 by the dragon.
-            $"INSERT INTO game.banca_pop (room_kind, desk_id, session_id, bullet_id, bet, seq, boss_fish_id, cause, amount, reseed) VALUES (4, {desk.Id}, {session.SessionId}, 3, {Bullet}, 4, 1, 1, 1, 1)",
+            $"INSERT INTO game.banca_pop (game_id, room_kind, desk_id, session_id, bullet_id, bet, seq, boss_fish_id, cause, amount, reseed) VALUES ({BanCaVersions.ThiemThuGameId}, 4, {desk.Id}, {session.SessionId}, 3, {Bullet}, 4, 1, 1, 1, 1)",
         ];
         foreach (var sql in broken)
         {

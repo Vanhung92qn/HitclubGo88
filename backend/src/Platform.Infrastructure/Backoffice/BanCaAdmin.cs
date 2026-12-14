@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using Games.BanCa;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
@@ -16,8 +17,11 @@ public enum BanCaAdminResult
     /// <summary>Public sign-up is open (the lab gate): no lever.</summary>
     Disabled,
 
-    /// <summary>Nothing to do: no such room, a pop order pending already, none pending to cancel.</summary>
+    /// <summary>Nothing to do: a pop order pending already, none pending to cancel, a guests' count out of 0–3.</summary>
     Nothing,
+
+    /// <summary>The version has no such room (Hải Thần has no room 4 yet) — or no jackpot there, for an order or the virtual pops (V591).</summary>
+    NoRoom,
 }
 
 /// <summary>
@@ -25,20 +29,30 @@ public enum BanCaAdminResult
 /// V346's functions. Every write is audited in the same transaction, a refused one too. The levers: a room's return, an order that a
 /// player pop a room's jackpot (and its cancel, a brake). The auto-lose dial is the shared one (<see cref="GameAutoLoseAdmin"/>). None
 /// moves money here: the game hosts read the levers and the hits go on through the ledger as always.
+/// Every read and lever is of ONE version (<see cref="BanCaVersions"/>, V591): the caller names it, there is no default — a page that
+/// forgot it would act on Thiềm Thừ (Sunwin's) unseen.
 /// </summary>
 public sealed class BanCaAdmin(NpgsqlDataSource dataSource, IConfiguration configuration, BusinessCalendar calendar, TimeProvider time)
 {
+    /// <summary>The error V591's levers raise for a room their version does not have (ERRCODE no_data_found).</summary>
+    private const string NoRoomOfGame = "banca_room_of_game";
+
+    /// <summary>Whether <paramref name="gameId"/> is a version of Bắn Cá.</summary>
+    public static bool Knows(short gameId) => BanCaVersions.All.Contains(gameId);
+
     /// <summary>
     /// The page's board as one JSON document (V346) for the business day of now, and whether the levers act at all; with the rooms'
     /// virtual pops switches (V347, <c>virtual</c>).
     /// </summary>
-    public async Task<string> BoardAsync(CancellationToken cancellationToken)
+    public async Task<string> BoardAsync(short gameId, CancellationToken cancellationToken)
     {
+        Require(gameId);
         var day = calendar.BusinessDayOf(time.GetUtcNow());
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var command = new NpgsqlCommand(
-            "SELECT jsonb_set(jsonb_set(game.banca_admin_board($1, $2, $3), '{virtual}', game.admin_banca_virtual_board()), '{bots}', coalesce(game.admin_banca_bots(), 'null'::jsonb))::text",
+            "SELECT jsonb_set(jsonb_set(game.banca_admin_board($1, $2, $3, $4), '{virtual}', game.admin_banca_virtual_board($1)), '{bots}', coalesce(game.admin_banca_bots($1), 'null'::jsonb))::text",
             connection);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = day });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = calendar.StartOf(day) });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = IdentityOptions.RegistrationClosed(configuration) });
@@ -49,21 +63,25 @@ public sealed class BanCaAdmin(NpgsqlDataSource dataSource, IConfiguration confi
     public DateOnly Today => calendar.BusinessDayOf(time.GetUtcNow());
 
     /// <summary>The section's overview (V348): the activity of the business day of now, from its start to the next day's.</summary>
-    public async Task<string> DayAsync(CancellationToken cancellationToken)
+    public async Task<string> DayAsync(short gameId, CancellationToken cancellationToken)
     {
+        Require(gameId);
         var day = Today;
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using var command = new NpgsqlCommand("SELECT game.banca_admin_day($1, $2)::text", connection);
+        await using var command = new NpgsqlCommand("SELECT game.banca_admin_day($1, $2, $3)::text", connection);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = calendar.StartOf(day) });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = calendar.StartOf(day.AddDays(1)) });
         return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "null";
     }
 
     /// <summary>The sessions of the business days <paramref name="from"/>..<paramref name="to"/> (V348), newest first: a page and the total.</summary>
-    public async Task<string> SessionsAsync(DateOnly from, DateOnly to, short? room, string? search, int offset, int limit, CancellationToken cancellationToken)
+    public async Task<string> SessionsAsync(short gameId, DateOnly from, DateOnly to, short? room, string? search, int offset, int limit, CancellationToken cancellationToken)
     {
+        Require(gameId);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using var command = new NpgsqlCommand("SELECT game.banca_admin_sessions($1, $2, $3, $4, $5, $6)::text", connection);
+        await using var command = new NpgsqlCommand("SELECT game.banca_admin_sessions($1, $2, $3, $4, $5, $6, $7)::text", connection);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = from });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = to });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = room.HasValue ? room.Value : DBNull.Value });
@@ -73,30 +91,36 @@ public sealed class BanCaAdmin(NpgsqlDataSource dataSource, IConfiguration confi
         return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "null";
     }
 
-    /// <summary>One session in full (V348), or null: no such session, or a compaction took it.</summary>
-    public async Task<string?> SessionAsync(long id, CancellationToken cancellationToken)
+    /// <summary>One session in full (V348), or null: no such session of the version, or a compaction took it.</summary>
+    public async Task<string?> SessionAsync(short gameId, long id, CancellationToken cancellationToken)
     {
+        Require(gameId);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using var command = new NpgsqlCommand("SELECT game.banca_admin_session($1)::text", connection);
+        await using var command = new NpgsqlCommand("SELECT game.banca_admin_session($1, $2)::text", connection);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = id });
         return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as string;
     }
 
     /// <summary>The statistics of the business days <paramref name="from"/>..<paramref name="to"/> (V349).</summary>
-    public async Task<string> StatsAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    public async Task<string> StatsAsync(short gameId, DateOnly from, DateOnly to, CancellationToken cancellationToken)
     {
+        Require(gameId);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using var command = new NpgsqlCommand("SELECT game.banca_admin_stats($1, $2)::text", connection);
+        await using var command = new NpgsqlCommand("SELECT game.banca_admin_stats($1, $2, $3)::text", connection);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = from });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = to });
         return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "null";
     }
 
     /// <summary>The players of the business days <paramref name="from"/>..<paramref name="to"/> (V349), most staked first: a page and the total.</summary>
-    public async Task<string> PlayersAsync(DateOnly from, DateOnly to, string? search, int offset, int limit, CancellationToken cancellationToken)
+    public async Task<string> PlayersAsync(short gameId, DateOnly from, DateOnly to, string? search, int offset, int limit, CancellationToken cancellationToken)
     {
+        Require(gameId);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using var command = new NpgsqlCommand("SELECT game.banca_admin_players($1, $2, $3, $4, $5)::text", connection);
+        await using var command = new NpgsqlCommand("SELECT game.banca_admin_players($1, $2, $3, $4, $5, $6)::text", connection);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = from });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = to });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = string.IsNullOrWhiteSpace(search) ? DBNull.Value : search.Trim() });
@@ -110,16 +134,17 @@ public sealed class BanCaAdmin(NpgsqlDataSource dataSource, IConfiguration confi
     /// The hosts read it within 30 seconds, inside their configuration. Turning them on is a lever, refused while public sign-up is open;
     /// off is a brake. A count out of 0–3 writes nothing.
     /// </summary>
-    public Task<BanCaAdminResult> SetBotsAsync(bool enabled, int mostPerDesk, long actorUserId, string actorUsername, IPAddress? ip, CancellationToken cancellationToken) =>
+    public Task<BanCaAdminResult> SetBotsAsync(short gameId, bool enabled, int mostPerDesk, long actorUserId, string actorUsername, IPAddress? ip, CancellationToken cancellationToken) =>
         WriteAsync(
             "banca.bots.set",
-            "game:400",
+            Version(gameId),
             string.Create(CultureInfo.InvariantCulture, $"{{\"enabled\":{(enabled ? "true" : "false")},\"mostPerDesk\":{mostPerDesk}}}"),
             actorUserId,
             ip,
             (connection, transaction) =>
             {
-                var command = new NpgsqlCommand("SELECT game.admin_set_banca_bots($1, $2, $3)", connection, transaction);
+                var command = new NpgsqlCommand("SELECT game.admin_set_banca_bots($1, $2, $3, $4)", connection, transaction);
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
                 command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = enabled });
                 command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = (short)Math.Clamp(mostPerDesk, -1, 4) });
                 command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = $"admin:{actorUsername}" });
@@ -128,34 +153,42 @@ public sealed class BanCaAdmin(NpgsqlDataSource dataSource, IConfiguration confi
             cancellationToken,
             brake: !enabled);
 
-    /// <summary>A room's return, in parts of ten thousand (the next hits are decided at it). Refused while public sign-up is open.</summary>
-    public Task<BanCaAdminResult> SetRtpAsync(short room, int rtpBasisPoints, long actorUserId, IPAddress? ip, CancellationToken cancellationToken) =>
+    /// <summary>
+    /// A room's return, in parts of ten thousand (the next hits are decided at it). Refused while public sign-up is open; a room the
+    /// version does not have is <see cref="BanCaAdminResult.NoRoom"/>.
+    /// </summary>
+    public Task<BanCaAdminResult> SetRtpAsync(short gameId, short room, int rtpBasisPoints, long actorUserId, IPAddress? ip, CancellationToken cancellationToken) =>
         WriteAsync(
             "banca.rtp.set",
-            $"room:{room}",
+            RoomOf(gameId, room),
             string.Create(CultureInfo.InvariantCulture, $"{{\"rtpBp\":{rtpBasisPoints}}}"),
             actorUserId,
             ip,
             (connection, transaction) =>
             {
-                var command = new NpgsqlCommand("SELECT game.admin_set_banca_rtp($1, $2)", connection, transaction);
+                var command = new NpgsqlCommand("SELECT game.admin_set_banca_rtp($1, $2, $3)", connection, transaction);
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
                 command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = room });
                 command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = rtpBasisPoints });
                 return command;
             },
             cancellationToken);
 
-    /// <summary>An order that the player pop the room's jackpot at its next pop. Refused while public sign-up is open; one pending a room.</summary>
-    public Task<BanCaAdminResult> OrderPopAsync(short room, long playerId, string? note, long actorUserId, string actorUsername, IPAddress? ip, CancellationToken cancellationToken) =>
+    /// <summary>
+    /// An order that the player pop the room's jackpot at its next pop. Refused while public sign-up is open; one pending a room; a room
+    /// without a jackpot in the version is <see cref="BanCaAdminResult.NoRoom"/>.
+    /// </summary>
+    public Task<BanCaAdminResult> OrderPopAsync(short gameId, short room, long playerId, string? note, long actorUserId, string actorUsername, IPAddress? ip, CancellationToken cancellationToken) =>
         WriteAsync(
             "banca.pop.order",
-            $"room:{room}",
+            RoomOf(gameId, room),
             string.Create(CultureInfo.InvariantCulture, $"{{\"playerId\":{playerId}}}"),
             actorUserId,
             ip,
             (connection, transaction) =>
             {
-                var command = new NpgsqlCommand("SELECT game.admin_order_banca_pop($1, $2, $3, $4)", connection, transaction);
+                var command = new NpgsqlCommand("SELECT game.admin_order_banca_pop($1, $2, $3, $4, $5)", connection, transaction);
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
                 command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = room });
                 command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = playerId });
                 command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = $"admin:{actorUsername}" });
@@ -168,16 +201,17 @@ public sealed class BanCaAdmin(NpgsqlDataSource dataSource, IConfiguration confi
     /// A jackpot room's virtual pops on or off (V347, docs/THIET-KE-BAN-CA.md §12.3): the pops its jackpot history shows beside the real
     /// ones. A lever like the slots' (V350): turning it ON is refused while public sign-up is open; turning it off is a brake.
     /// </summary>
-    public Task<BanCaAdminResult> SetVirtualAsync(short room, bool enabled, long actorUserId, string actorUsername, IPAddress? ip, CancellationToken cancellationToken) =>
+    public Task<BanCaAdminResult> SetVirtualAsync(short gameId, short room, bool enabled, long actorUserId, string actorUsername, IPAddress? ip, CancellationToken cancellationToken) =>
         WriteAsync(
             "banca.virtual.set",
-            $"room:{room}",
+            RoomOf(gameId, room),
             enabled ? "{\"enabled\":true}" : "{\"enabled\":false}",
             actorUserId,
             ip,
             (connection, transaction) =>
             {
-                var command = new NpgsqlCommand("SELECT game.admin_set_banca_virtual_board($1, $2, $3)", connection, transaction);
+                var command = new NpgsqlCommand("SELECT game.admin_set_banca_virtual_board($1, $2, $3, $4)", connection, transaction);
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
                 command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = room });
                 command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = enabled });
                 command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = $"admin:{actorUsername}" });
@@ -187,16 +221,17 @@ public sealed class BanCaAdmin(NpgsqlDataSource dataSource, IConfiguration confi
             brake: !enabled);
 
     /// <summary>The room's pending pop order cancelled — a brake: allowed whatever the sign-up.</summary>
-    public Task<BanCaAdminResult> CancelPopAsync(short room, long actorUserId, IPAddress? ip, CancellationToken cancellationToken) =>
+    public Task<BanCaAdminResult> CancelPopAsync(short gameId, short room, long actorUserId, IPAddress? ip, CancellationToken cancellationToken) =>
         WriteAsync(
             "banca.pop.cancel",
-            $"room:{room}",
+            RoomOf(gameId, room),
             "{}",
             actorUserId,
             ip,
             (connection, transaction) =>
             {
-                var command = new NpgsqlCommand("SELECT game.admin_cancel_banca_pop($1)", connection, transaction);
+                var command = new NpgsqlCommand("SELECT game.admin_cancel_banca_pop($1, $2)", connection, transaction);
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
                 command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = room });
                 return command;
             },
@@ -224,7 +259,18 @@ public sealed class BanCaAdmin(NpgsqlDataSource dataSource, IConfiguration confi
 
         await using (var command = write(connection, transaction))
         {
-            if (await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is null or DBNull)
+            object? written;
+            try
+            {
+                written = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.NoDataFound && ex.ConstraintName == NoRoomOfGame)
+            {
+                await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+                return BanCaAdminResult.NoRoom;
+            }
+
+            if (written is null or DBNull)
             {
                 await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
                 return BanCaAdminResult.Nothing;
@@ -235,4 +281,23 @@ public sealed class BanCaAdmin(NpgsqlDataSource dataSource, IConfiguration confi
         await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
         return BanCaAdminResult.Ok;
     }
+
+    /// <summary>A game that is no version of Bắn Cá is the caller's error: the endpoints refuse it first (<see cref="Knows"/>).</summary>
+    private static void Require(short gameId)
+    {
+        if (!Knows(gameId))
+        {
+            throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a version of Ban Ca.");
+        }
+    }
+
+    /// <summary>The version's audit target, <c>game:{id}</c>.</summary>
+    private static string Version(short gameId)
+    {
+        Require(gameId);
+        return string.Create(CultureInfo.InvariantCulture, $"game:{gameId}");
+    }
+
+    /// <summary>A version's room as the audit names it, <c>game:{id}:room:{room}</c>.</summary>
+    private static string RoomOf(short gameId, short room) => string.Create(CultureInfo.InvariantCulture, $"{Version(gameId)}:room:{room}");
 }

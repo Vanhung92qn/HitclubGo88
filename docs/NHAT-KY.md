@@ -3,6 +3,69 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Bắn Cá đời B, B2b: V591 — trang admin Bắn Cá theo bản (400 / 2400); bỏ phần V590 giữ cho cửa sổ deploy (nhánh `portal/mini-genb`)
+
+- **Việc** (lead cổng duyệt plan B2b 14/12, ba điều chỉnh): mục admin Bắn Cá phục vụ cả Thiềm Thừ (400) và Hải Thần (2400). Mỗi trang
+  đọc / ghi đúng bản đang chọn. Thiết kế: `docs/THIET-KE-BAN-CA.md` §11.3.
+- 🔴 **Deploy RIÊNG, sau V590**: chỉ khi V590 đã lên, mọi host chạy mã B2a và có ít nhất một lượt đối soát sạch. **Trang admin Bắn Cá lỗi
+  trong cửa sổ deploy V591, tự hết khi admin mới lên**: từ lúc migrator chạy, admin cũ gọi chữ ký hàm cũ (đã xoá) ⇒ 500. Không đồng
+  tiền nào đi qua các hàm này.
+- **Tệp chính**
+  - `V591_banca_admin_versions.sql` + EF `20261214061000_BanCaAdminVersions` (mốc lead cổng cấp):
+    - bỏ `DEFAULT 400` của `banca_pop.game_id`; bỏ cột `banca_bot_settings.id` + `ck_banca_bot_settings_one` (host cũ cần, B2a thì không);
+    - xoá 13 hàm của V590 (ghim 400) và tạo lại với `p_game smallint` ĐẦU; giữ chủ, `SECURITY DEFINER`, `search_path`;
+      `REVOKE ALL … FROM PUBLIC` + `GRANT EXECUTE … TO backoffice_app`;
+    - 4 cần gạt (RTP, lệnh nổ, huỷ lệnh, bảng ảo) trên phòng bản không có ⇒ `RAISE … ERRCODE no_data_found, CONSTRAINT
+      banca_room_of_game` (không trả NULL im lặng);
+    - `banca_admin_board`: hũ đọc từ chủ `p_game × 10⁹ + phòng`.
+  - `BanCaAdmin.cs`: mọi hàm nhận `gameId` đầu; `Knows`; lỗi `banca_room_of_game` ⇒ quay lui, `BanCaAdminResult.NoRoom`; đích kiểm toán
+    `game:{mã}:room:{phòng}` / `game:{mã}`.
+  - `AdminBanCaEndpoints.cs`: `?game=` BẮT BUỘC trên mọi đường `/api/admin/ban-ca*`. Thiếu / rỗng / lạ ⇒ `400 bad_request`, không mặc
+    định 400; `NoRoom` ⇒ `404 no_room`.
+  - Trang (`web/src`):
+    - `api.ts` nhận `game` đầu; `BanCaParts.tsx` có `useBanCaGame` (localStorage `banca.admin.game`) + `VersionPicker`;
+    - sáu trang có ô chọn bản; `no_room` ⇒ "Phòng này không có ở bản {tên}.";
+    - `AutoLose.tsx` + `gameNames.ts` có 2400.
+  - `PostgresFixture.MigrateThrough*`: tham số `end` (mặc định: migration mới nhất). Bài V590 dừng ở V590.
+- **Bài**
+  - `BanCaAdminVersionsMigrationTests` (mới), migrate tới V590, chèn dòng mọi trạng thái, gọi hàm V590, rồi migrate tiếp:
+    - dòng giữ nguyên (khách ảo bỏ `id`); không còn mặc định / cột `id`; lần nổ thiếu `game_id` ⇒ 23502;
+    - quyền = cũ với `p_game` đứng đầu; tập hàm đọc bảng theo phòng = 13 hàm + `compact_rounds`;
+    - mỗi hàm trong 13 hàm tham chiếu `\mp_game\M`, không có `400`, không lọc `game_id` bằng số;
+    - qua `backoffice_app`: lệnh 2400 phòng 3 có id, phòng 4 ⇒ P0002 `banca_room_of_game`; vai runtime ⇒ 42501;
+    - sau V591 mỗi bản nổ được hũ; sổ cân.
+  - `BanCaAdminTests`: bài mới mỗi bản một bảng / cần gạt / đọc, phòng bản không có ⇒ `NoRoom`, không ghi, không kiểm toán. Mỗi viên trượt
+    để phần góp vào đúng hũ của bản, hai hũ lệch nhau. 33 lời gọi cũ nhận `ThiemThu`.
+  - Admin `BanCaEndpointTests` (mới):
+    - mọi đường với `game` thiếu / `""` / `abc` / `401` / `0` / `-400` ⇒ 400, không ghi;
+    - 2400 RTP phòng 3 ⇒ 200; cần gạt phòng 4 của 2400 ⇒ 404 `no_room`;
+    - `AdminDaysEndpointTests` mang `?game=`.
+  - Sửa bài cũ: `LiveMigrationTests` thêm V591 vào 6 danh sách; `BanCaBossStoreTests` chèn lần nổ có `game_id`; bài tự kiểm phép soi ghim
+    của V590 chuyển vào bài migrate-through (dừng ở V590, vì sau V591 các hàm không còn ghim).
+- **Cạm bẫy**
+  - `LIKE '%p_game%'`: `_` là ký tự đại diện ⇒ `p.game_id` của `compact_rounds` cũng khớp ⇒ câu ra rỗng (DBNull). Cùng loại với Nit #6
+    của V590; dùng regex từ nguyên vẹn.
+  - Phần góp hũ chỉ tính trên viên đã có kết quả (trúng / trượt), không tính lúc bắn: bài so hai hũ cần lô trượt.
+  - Hai bài migrate-through chạy song song từng hết giờ ở khoá cụm (30 s) ⇒ commit fixture riêng đứng đầu chuỗi (mục dưới).
+- **Kiểm** (PG 55453), build `--no-incremental` 0 cảnh báo / 0 lỗi, `tsc --noEmit` 0:
+  - Ledger `*BanCa*` + `LiveMigration` + `GameSwitch` + `TaiXiuMd5Compaction` + `KeptJackpotPop` + mọi lớp có migrate-through
+    (`TaiXiuJackpotPoolSchema`, `LiveGenBGamesMigration`, `HostCheck`, `RoundBypass`, `SicboSteering`): 261/262 (1 bỏ qua: benchmark B1);
+  - Admin `BanCaEndpointTests` + `AdminDaysEndpointTests`: 5/5;
+  - lượt xanh cuối sau đột biến (build `--no-incremental` lại, `tsc` 0):
+    - Ledger như trên + `LedgerBypassTests`: 279/280 (1 bỏ qua);
+    - Admin: 5/5;
+    - GameHost `*BanCa*`: 91/91;
+    - Architecture: 96/96.
+- **Đột biến** (khôi phục bằng ghi tệp mới; mỗi phép chạy trên cây gốc, một đột biến một lần): cả bốn đỏ, đúng lý do
+  - N1: hàm RTP của V591 bỏ `game_id = p_game` ⇒ bài mỗi bản một bảng đỏ (P0003: cần gạt chạm phòng của mọi bản);
+  - N2: endpoint thiếu `game` ⇒ mặc định 400 (đột biến lead đòi) ⇒ `Without_a_version_of_Ban_Ca_every_route_answers_400…` đỏ (200 thay
+    cho 400); bài cần gạt vẫn xanh;
+  - N3: V591 bỏ `REVOKE ALL … FROM PUBLIC` của một hàm ⇒ bài migrate V591 đỏ (`proacl` có `=X/jackpot_asker` của PUBLIC);
+  - N4: lệnh nổ bỏ phép kiểm phòng của bản ⇒ hai bài đỏ: 23503 khoá ngoại thay cho `NoRoom` / P0002 `banca_room_of_game`.
+  - Lượt đầu script đột biến chỉ ghi lại tệp của phép đang chạy: N2 chạy cùng V591 của N1 (bài thứ hai đỏ vì N1), N4 ghép
+    `--filter-method` với `--filter-class` (hai bộ lọc là AND ⇒ 0 bài). Đã sửa (mỗi phép ghi lại mọi tệp từ bản gốc) và chạy lại N2, N4
+    riêng: kết quả ở trên.
+
 ## 2026-12-14 — Fixture test: chờ khoá cụm tối đa 10 phút thay cho 30 s mặc định của Npgsql (đầu chuỗi B2b Bắn Cá, nhánh `portal/mini-genb`)
 
 - **Vì sao**: `PostgresFixture.LockClusterSetupAsync` chờ `pg_advisory_lock(ClusterSetupLockKey)` với thời hạn lệnh mặc định của Npgsql

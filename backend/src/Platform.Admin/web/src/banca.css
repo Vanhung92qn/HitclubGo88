@@ -93,6 +93,15 @@
 .bca-chip.on { color: var(--success); background: rgba(var(--success-rgb), .1); border-color: rgba(var(--success-rgb), .25); }
 .bca-chip.off { color: var(--danger); background: rgba(var(--danger-rgb), .08); border-color: rgba(var(--danger-rgb), .2); }
 
+/* ---------- the version (V591) ---------- */
+.bca-versions { display: inline-flex; padding: .2rem; gap: .2rem; border-radius: var(--pill); background: var(--surface-2); border: 1px solid var(--border-soft); }
+.bca-version { display: inline-flex; align-items: center; gap: .35rem; font: inherit; font-size: .78rem; font-weight: 700; padding: .3rem .8rem;
+  border: 0; border-radius: var(--pill); background: transparent; color: var(--text-muted); cursor: pointer; transition: background .2s, color .2s; }
+.bca-version:hover:not(:disabled) { color: var(--text); }
+.bca-version.on { background: rgba(var(--bca-sea-rgb), .16); color: var(--text); box-shadow: inset 0 0 0 1px rgba(var(--bca-sea-rgb), .35); }
+.bca-version:disabled { cursor: default; opacity: .6; }
+.bca-version-gid { font-size: .68rem; font-weight: 600; opacity: .65; font-variant-numeric: tabular-nums; }
+
 /* ---------- figures ---------- */
 .bca-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: .75rem; }
 .bca-kpi { position: relative; overflow: hidden; padding: .9rem 1rem; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border-soft);

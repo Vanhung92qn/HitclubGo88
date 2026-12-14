@@ -63,6 +63,7 @@ export const GAME_NAMES: Readonly<Record<number, string>> = {
   507: 'Rồng Hổ',
   508: 'Kỳ Lân',
   2202: 'Kim Cương AnyTwo',
+  2400: 'Bắn Cá Hải Thần',
 }
 
 // The families: the versions of one game (CLAUDE.md, "họ game và bản game"), and the slots by their frame — the ban dialog's "cả họ".
@@ -81,7 +82,7 @@ export const GAME_FAMILIES: ReadonlyArray<{ name: string; games: readonly number
   { name: 'Mini Slot', games: [199, 202, 219] },
   { name: 'Slot lớn', games: [204, 205, 217, 218] },
   { name: 'Slot cc30', games: [421, 418, 429, 433, 432, 411, 431, 330, 412, 333] },
-  { name: 'Khác', games: [206, 400, 404, 415, 501, 506, 508] },
+  { name: 'Khác', games: [206, 400, 2400, 404, 415, 501, 506, 508] },
 ]
 
 export function gameNameOf(gameId: number | null | undefined): string {

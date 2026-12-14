@@ -13,7 +13,9 @@ namespace Platform.Ledger.Tests.BanCa;
 /// and guests changed — are the same rows after it, now of game 400; each Hải Thần (2400) row is a copy of 400's in every column a host
 /// reads, its marks of who changed it and when the migration's (CLAUDE.md §4: a migration tried on an empty template proves nothing).
 /// The admin's functions it replaces each pin 400 and filter by no other version, keep their rights, and nothing else reads a room-keyed
-/// table but them and the compaction; its ledger.compact_rounds is V581's but for one edit.
+/// table but them and the compaction; its ledger.compact_rounds is V581's but for one edit. What V590 leaves is read on a database
+/// migrated through V590 alone: V591 (step B2b) gives the admin's functions the version and drops what V590 kept for its window
+/// (BanCaAdminVersionsMigrationTests).
 /// </summary>
 public sealed class BanCaVersionMigrationTests(PostgresFixture fixture)
 {
@@ -147,44 +149,36 @@ public sealed class BanCaVersionMigrationTests(PostgresFixture fixture)
                          WHERE p.prosrc ~ '{RoomKeyed}'
                         """));
                 Assert.Equal(PinnedExpected, await PinnedAsync(db));
-            });
+
+                // The pin check sees what it must refuse (CLAUDE.md §4) — read here, on V590's functions, as V591 replaces them: a
+                // function with no pin, one that names 400 outside a pin, and one that filters by another game beside its pin (2400: no
+                // stray 400 in it) are each read as such.
+                await db.ScalarAsync<object>(
+                    """
+                    CREATE OR REPLACE FUNCTION game.admin_set_banca_rtp(p_room smallint, p_rtp_bp integer) RETURNS integer LANGUAGE sql SECURITY DEFINER
+                        SET search_path = pg_catalog, pg_temp
+                    AS $$ UPDATE game.banca_room SET rtp_bp = p_rtp_bp WHERE room_kind = p_room RETURNING rtp_bp; $$;
+                    CREATE OR REPLACE FUNCTION game.admin_cancel_banca_pop(p_room smallint) RETURNS bigint LANGUAGE sql SECURITY DEFINER
+                        SET search_path = pg_catalog, pg_temp
+                    AS $$ UPDATE game.banca_pop_order SET status = 3, done_at = clock_timestamp() WHERE game_id = 400 AND room_kind = p_room AND status = 1 AND id > 400 RETURNING id; $$;
+                    CREATE OR REPLACE FUNCTION game.admin_banca_bots() RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER
+                        SET search_path = pg_catalog, pg_temp
+                    AS $$ SELECT jsonb_build_object('enabled', b.enabled) FROM game.banca_bot_settings AS b WHERE b.game_id = 400 OR b.game_id = 2400 LIMIT 1; $$
+                    """);
+                var broken = PinnedExpected
+                    .Replace("game.admin_set_banca_rtp:true:false:false", "game.admin_set_banca_rtp:false:false:false", StringComparison.Ordinal)
+                    .Replace("game.admin_cancel_banca_pop:true:false:false", "game.admin_cancel_banca_pop:true:true:false", StringComparison.Ordinal)
+                    .Replace("game.admin_banca_bots:true:false:false", "game.admin_banca_bots:true:false:true", StringComparison.Ordinal);
+                Assert.NotEqual(PinnedExpected, broken);
+                Assert.Equal(broken, await PinnedAsync(db));
+            },
+            end: V590);
     }
 
     /// <summary>
-    /// The pin check sees what it must refuse (CLAUDE.md §4): a function with no pin, one that names 400 outside a pin, and one that
-    /// filters by another game beside its pin (2400: no stray 400 in it) are each read as such.
-    /// </summary>
-    [Fact]
-    public async Task The_pin_check_names_a_function_unpinned_a_stray_400_and_a_filter_on_another_game()
-    {
-        await using var db = await fixture.CreateDatabaseAsync();
-        Assert.Equal(PinnedExpected, await PinnedAsync(db));
-
-        await db.ScalarAsync<object>(
-            """
-            CREATE OR REPLACE FUNCTION game.admin_set_banca_rtp(p_room smallint, p_rtp_bp integer) RETURNS integer LANGUAGE sql SECURITY DEFINER
-                SET search_path = pg_catalog, pg_temp
-            AS $$ UPDATE game.banca_room SET rtp_bp = p_rtp_bp WHERE room_kind = p_room RETURNING rtp_bp; $$;
-            CREATE OR REPLACE FUNCTION game.admin_cancel_banca_pop(p_room smallint) RETURNS bigint LANGUAGE sql SECURITY DEFINER
-                SET search_path = pg_catalog, pg_temp
-            AS $$ UPDATE game.banca_pop_order SET status = 3, done_at = clock_timestamp() WHERE game_id = 400 AND room_kind = p_room AND status = 1 AND id > 400 RETURNING id; $$;
-            CREATE OR REPLACE FUNCTION game.admin_banca_bots() RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER
-                SET search_path = pg_catalog, pg_temp
-            AS $$ SELECT jsonb_build_object('enabled', b.enabled) FROM game.banca_bot_settings AS b WHERE b.game_id = 400 OR b.game_id = 2400 LIMIT 1; $$
-            """);
-
-        var broken = PinnedExpected
-            .Replace("game.admin_set_banca_rtp:true:false:false", "game.admin_set_banca_rtp:false:false:false", StringComparison.Ordinal)
-            .Replace("game.admin_cancel_banca_pop:true:false:false", "game.admin_cancel_banca_pop:true:true:false", StringComparison.Ordinal)
-            .Replace("game.admin_banca_bots:true:false:false", "game.admin_banca_bots:true:false:true", StringComparison.Ordinal);
-        Assert.NotEqual(PinnedExpected, broken);
-        Assert.Equal(broken, await PinnedAsync(db));
-    }
-
-    /// <summary>
-    /// Each Hải Thần row V590 writes is Thiềm Thừ's in every column a host reads (not the guests' switch's id, which only 400's keeps for
-    /// the hosts before B2a): rooms 1 and 3, room 3's jackpot, its virtual board, the guests' switch. Who changed it and when: the
-    /// migration, as its game switch's row says (the review of V590).
+    /// Each Hải Thần row V590 writes is Thiềm Thừ's in every column a host reads, on a database of every migration: rooms 1 and 3, room 3's
+    /// jackpot, its virtual board, the guests' switch (whose id, which only 400's kept for the hosts before B2a, V591 dropped). Who changed
+    /// it and when: the migration, as its game switch's row says (the review of V590).
     /// </summary>
     [Fact]
     public async Task Each_Hai_Than_row_is_Thiem_Thu_s_but_for_the_game()
@@ -193,8 +187,6 @@ public sealed class BanCaVersionMigrationTests(PostgresFixture fixture)
 
         Assert.Equal(TwinsExpected, await TwinsAsync(db));
         Assert.Equal(MarksExpected, await MarksAsync(db));
-        Assert.Equal("1|null", await db.ScalarAsync<string>(
-            "SELECT string_agg(coalesce(id::text, 'null'), '|' ORDER BY game_id) FROM game.banca_bot_settings"));
     }
 
     /// <summary>

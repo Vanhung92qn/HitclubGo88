@@ -26,8 +26,9 @@ const GAMES: Record<number, string> = {
   426: 'Poker AOF',
   408: 'Chắn',
   400: 'Bắn Cá',
+  2400: 'Bắn Cá Hải Thần',
 }
-const SUPPORTED: readonly number[] = [100, 12, 16, 14, 9, 507, 420, 427, 404, 303, 206, 506, 415, 501, 508, 407, 422, 426, 408, 400]
+const SUPPORTED: readonly number[] = [100, 12, 16, 14, 9, 507, 420, 427, 404, 303, 206, 506, 415, 501, 508, 407, 422, 426, 408, 400, 2400]
 
 // The mini slots keep their auto-lose apart (game.slot_lever, parts of ten thousand; docs/THIET-KE-MINI-SLOT.md §8): a spin is
 // drawn again until it pays nothing, a bot's too. Read from the Mini Slot watch, written by the Mini Slot endpoint.

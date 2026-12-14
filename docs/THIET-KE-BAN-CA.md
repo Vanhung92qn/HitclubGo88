@@ -657,6 +657,27 @@ kiểu Sun Rồng bản 2 (`SunRong.tsx` + `sunrong.css`): sáu trang, mọi s�
   từng ô đo trên ảnh (`FISH` trong `BanCaParts.tsx`). Cá đặc biệt + boss không có ô: huy hiệu chữ.
 - **CSS** `banca.css`, tiền tố **`bca-`** — 🔴 `bc-` đã là của trang Bầu Cua (`baucua.css`: `.bc-pot`, `.bc-chip`…); CSS của SPA là toàn cục.
 
+### 11.3 Mỗi bản một trang (bước B2b, V591)
+
+Từ V591 mục admin Bắn Cá phục vụ cả Thiềm Thừ (400) lẫn Hải Thần (2400). Mỗi trang đọc và ghi đúng bản đang chọn.
+
+- **Hàm**: V591 xoá 13 hàm của V346–V349 (V590 ghim 400) rồi tạo lại với `p_game smallint` là tham số ĐẦU. Giữ nguyên chủ, `SECURITY
+  DEFINER`, `search_path`; `REVOKE ALL … FROM PUBLIC`, chỉ `backoffice_app` được gọi. Mỗi hàm chỉ chạm dòng của bản đó.
+- **Phòng bản không có**: cần gạt trên phòng mà bản không có (Hải Thần chưa có phòng 4; phòng 1 không có hũ) bị từ chối có tên —
+  `ERRCODE no_data_found`, `CONSTRAINT banca_room_of_game`. Đường đi tiếp:
+  - `BanCaAdmin` đổi thành `BanCaAdminResult.NoRoom`;
+  - endpoint trả `404 no_room`;
+  - trang hiện "Phòng này không có ở bản {tên}.".
+  Còn kết quả rỗng vẫn nghĩa là "không có gì để làm" (đã có lệnh chờ, không có lệnh để huỷ).
+- **Endpoint**: mọi đường `/api/admin/ban-ca*` BẮT BUỘC có `?game=` (400 hoặc 2400). Thiếu, rỗng hoặc không phải bản Bắn Cá ⇒
+  `400 bad_request`, không mặc định 400, không ghi gì.
+- **Kiểm toán**: đích ghi `game:{mã}:room:{phòng}` (RTP, lệnh nổ, bảng ảo) và `game:{mã}` (khách ảo).
+- **Trang**: một ô chọn bản (`VersionPicker` trong `BanCaParts.tsx`) ở đầu cả sáu trang, dùng chung lựa chọn qua `localStorage`
+  (`banca.admin.game`). Ô phòng của lệnh nổ lấy từ các phòng có hũ của bản đó. Trang "Auto thua" và tên game (`gameNames.ts`) có 2400.
+- **Deploy**: V591 đi RIÊNG, sau khi V590 đã lên và đối soát sạch ít nhất một lượt. V591 bỏ hai thứ V590 giữ cho cửa sổ deploy: mặc định
+  `banca_pop.game_id` và cột `banca_bot_settings.id`. Từ lúc migrator chạy tới lúc admin mới lên, admin cũ gọi chữ ký cũ (đã xoá): trang
+  Bắn Cá trả 500 trong cửa sổ đó và tự hết khi admin mới lên. Không đồng tiền nào đi qua các hàm này.
+
 ## 12. Bot người bắn ảo (đợt J, Q8)
 
 - Loại 1 của `THIET-KE-BOT-CHUNG.md` (toàn ảo): **0 dòng DB, 0 bút toán**.

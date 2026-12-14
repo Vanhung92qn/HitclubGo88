@@ -4514,8 +4514,15 @@ export interface BanCaBoard {
   bots: { enabled: boolean; mostPerDesk: number; changedAt: string; changedBy: string } | null
 }
 
-export async function getBanCaBoard(): Promise<Result<BanCaBoard>> {
-  const res = await fetch('/api/admin/ban-ca', { headers: { Accept: 'application/json' } })
+// Every Bắn Cá route names its version (V591): `game` 400 Thiềm Thừ (Sunwin's) or 2400 Hải Thần (the gen-B portals'), REQUIRED — the
+// server answers 400 without it, never a default; a lever on a room the version lacks answers 404 'no_room'.
+export const BAN_CA_VERSIONS: ReadonlyArray<{ game: number; name: string }> = [
+  { game: 400, name: 'Thiềm Thừ' },
+  { game: 2400, name: 'Hải Thần' },
+]
+
+export async function getBanCaBoard(game: number): Promise<Result<BanCaBoard>> {
+  const res = await fetch(`/api/admin/ban-ca?game=${game}`, { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as BanCaBoard } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
@@ -4528,24 +4535,24 @@ async function banCaWrite(path: string, method: string, body: unknown): Promise<
   return res.ok ? { ok: true, value: true } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-export function setBanCaRtp(room: number, rtpBp: number): Promise<Result<boolean>> {
-  return banCaWrite('/api/admin/ban-ca/rtp', 'POST', { room, rtpBp })
+export function setBanCaRtp(game: number, room: number, rtpBp: number): Promise<Result<boolean>> {
+  return banCaWrite(`/api/admin/ban-ca/rtp?game=${game}`, 'POST', { room, rtpBp })
 }
 
-export function orderBanCaPop(room: number, playerId: number, note: string | null): Promise<Result<boolean>> {
-  return banCaWrite('/api/admin/ban-ca/pop', 'POST', { room, playerId, note })
+export function orderBanCaPop(game: number, room: number, playerId: number, note: string | null): Promise<Result<boolean>> {
+  return banCaWrite(`/api/admin/ban-ca/pop?game=${game}`, 'POST', { room, playerId, note })
 }
 
-export function cancelBanCaPop(room: number): Promise<Result<boolean>> {
-  return banCaWrite(`/api/admin/ban-ca/pop?room=${room}`, 'DELETE', null)
+export function cancelBanCaPop(game: number, room: number): Promise<Result<boolean>> {
+  return banCaWrite(`/api/admin/ban-ca/pop?game=${game}&room=${room}`, 'DELETE', null)
 }
 
-export function setBanCaVirtual(room: number, enabled: boolean): Promise<Result<boolean>> {
-  return banCaWrite('/api/admin/ban-ca/virtual', 'POST', { room, enabled })
+export function setBanCaVirtual(game: number, room: number, enabled: boolean): Promise<Result<boolean>> {
+  return banCaWrite(`/api/admin/ban-ca/virtual?game=${game}`, 'POST', { room, enabled })
 }
 
-export function setBanCaBots(enabled: boolean, mostPerDesk: number): Promise<Result<boolean>> {
-  return banCaWrite('/api/admin/ban-ca/bots', 'POST', { enabled, mostPerDesk })
+export function setBanCaBots(game: number, enabled: boolean, mostPerDesk: number): Promise<Result<boolean>> {
+  return banCaWrite(`/api/admin/ban-ca/bots?game=${game}`, 'POST', { enabled, mostPerDesk })
 }
 
 // Bắn Cá's admin section (V348, V349; docs/THIET-KE-BAN-CA.md §11.2). Money as the batches hold it: staked is net of refunds, won is
@@ -4647,24 +4654,24 @@ async function banCaRead<T>(path: string, query: Record<string, string | number 
   return res.ok ? { ok: true, value: (await res.json()) as T } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-export function getBanCaDay(): Promise<Result<BanCaDay>> {
-  return banCaRead<BanCaDay>('/api/admin/ban-ca/day', {})
+export function getBanCaDay(game: number): Promise<Result<BanCaDay>> {
+  return banCaRead<BanCaDay>('/api/admin/ban-ca/day', { game })
 }
 
-export function getBanCaSessions(range: BanCaRange, room: number | undefined, q: string, offset: number, limit: number): Promise<Result<{ total: number; items: BanCaSessionLine[] }>> {
-  return banCaRead('/api/admin/ban-ca/sessions', { ...range, room, q, offset, limit })
+export function getBanCaSessions(game: number, range: BanCaRange, room: number | undefined, q: string, offset: number, limit: number): Promise<Result<{ total: number; items: BanCaSessionLine[] }>> {
+  return banCaRead('/api/admin/ban-ca/sessions', { game, ...range, room, q, offset, limit })
 }
 
-export function getBanCaSession(id: number): Promise<Result<BanCaSessionDetail>> {
-  return banCaRead<BanCaSessionDetail>(`/api/admin/ban-ca/sessions/${id}`, {})
+export function getBanCaSession(game: number, id: number): Promise<Result<BanCaSessionDetail>> {
+  return banCaRead<BanCaSessionDetail>(`/api/admin/ban-ca/sessions/${id}`, { game })
 }
 
-export function getBanCaStats(range: BanCaRange): Promise<Result<BanCaStats>> {
-  return banCaRead<BanCaStats>('/api/admin/ban-ca/stats', { ...range })
+export function getBanCaStats(game: number, range: BanCaRange): Promise<Result<BanCaStats>> {
+  return banCaRead<BanCaStats>('/api/admin/ban-ca/stats', { game, ...range })
 }
 
-export function getBanCaPlayers(range: BanCaRange, q: string, offset: number, limit: number): Promise<Result<{ total: number; items: BanCaPlayerLine[] }>> {
-  return banCaRead('/api/admin/ban-ca/players', { ...range, q, offset, limit })
+export function getBanCaPlayers(game: number, range: BanCaRange, q: string, offset: number, limit: number): Promise<Result<{ total: number; items: BanCaPlayerLine[] }>> {
+  return banCaRead('/api/admin/ban-ca/players', { game, ...range, q, offset, limit })
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------

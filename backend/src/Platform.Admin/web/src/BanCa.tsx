@@ -1,9 +1,9 @@
 import { useCallback, useState } from 'react'
 import type { ReactNode } from 'react'
 import * as api from './api'
-import { CAUSES, Hero, Live, Money, POT_NAMES, ROOMS, RoomTag, Title, bp, compact, fmt, timeText, usePolled, whenText } from './BanCaParts'
+import { CAUSES, Hero, Live, Money, POT_NAMES, ROOMS, RoomTag, Title, VersionPicker, bp, compact, fmt, timeText, useBanCaGame, usePolled, versionName, whenText } from './BanCaParts'
 
-// Bắn Cá (gid 400), its jackpots and levers (docs/THIET-KE-BAN-CA.md §11, §12.2, §12.3): the two jackpots, each room's return ("set %"),
+// Bắn Cá — the version chosen at the top (V591: 400 Thiềm Thừ, 2400 Hải Thần), each its own rooms and levers —, its jackpots and levers (docs/THIET-KE-BAN-CA.md §11, §12.2, §12.3): the two jackpots, each room's return ("set %"),
 // the virtual pops of the jackpot history, the guests and how many a desk, an order that a player pop room 3's or room 4's jackpot at
 // his next pop (the dragon: his balls drop at every hit, the seventh pops; the frog: his next hit pops), the latest pops. The auto-lose
 // dial is the shared one (the "Auto thua" page). Every lever acts only while public sign-up is closed; cancelling an order, turning
@@ -11,13 +11,23 @@ import { CAUSES, Hero, Live, Money, POT_NAMES, ROOMS, RoomTag, Title, bp, compac
 const POLL_MS = 2000
 
 export default function BanCa({ onExpired }: { onExpired: () => void }): ReactNode {
-  const load = useCallback(() => api.getBanCaBoard(), [])
-  const { data: board, error: readError, at, reload } = usePolled(load, POLL_MS, 'board', onExpired)
+  const [game, setGame] = useBanCaGame()
+  const load = useCallback(() => api.getBanCaBoard(game), [game])
+  const { data: board, error: readError, at, reload } = usePolled(load, POLL_MS, `board|${game}`, onExpired)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [rtpDraft, setRtpDraft] = useState<Record<number, string>>({})
   const [order, setOrder] = useState<{ room: number; playerId: string; note: string }>({ room: 3, playerId: '', note: '' })
+
+  // Another version: its own rooms and orders — nothing typed for the last one carries over.
+  function chooseGame(next: number): void {
+    setGame(next)
+    setOrder({ room: 3, playerId: '', note: '' })
+    setRtpDraft({})
+    setNotice('')
+    setError('')
+  }
 
   async function write(run: () => Promise<api.Result<boolean>>, done: string): Promise<void> {
     setBusy(true)
@@ -36,6 +46,8 @@ export default function BanCa({ onExpired }: { onExpired: () => void }): ReactNo
       setError('Cần gạt chỉ chạy khi đăng ký công khai đang đóng (chế độ lab).')
     } else if (result.error === 'csrf') {
       setError('Phiên bảo vệ đã cũ, tải lại trang rồi thử lại.')
+    } else if (result.error === 'no_room') {
+      setError(`Phòng này không có ở bản ${versionName(game)}.`)
     } else if (result.error === 'nothing') {
       setError('Không có gì để làm: phòng đã có lệnh đang chờ, hoặc không còn lệnh để huỷ.')
     } else {
@@ -49,7 +61,7 @@ export default function BanCa({ onExpired }: { onExpired: () => void }): ReactNo
       setError('RTP phải trong khoảng 50% – 100%.')
       return
     }
-    void write(() => api.setBanCaRtp(room, value), `Đã đặt RTP ${ROOMS[room]?.short ?? room} = ${bp(value)}.`)
+    void write(() => api.setBanCaRtp(game, room, value), `Đã đặt RTP ${ROOMS[room]?.short ?? room} = ${bp(value)}.`)
   }
 
   function orderPop(): void {
@@ -58,14 +70,15 @@ export default function BanCa({ onExpired }: { onExpired: () => void }): ReactNo
       setError('Chọn người chơi.')
       return
     }
-    void write(() => api.orderBanCaPop(order.room, playerId, order.note.trim() || null), 'Đã đặt lệnh nổ hũ.')
+    void write(() => api.orderBanCaPop(game, order.room, playerId, order.note.trim() || null), 'Đã đặt lệnh nổ hũ.')
   }
 
   const seated = board?.desks.flatMap((desk) => desk.seats.filter((seat) => !seat.bot).map((seat) => ({ ...seat, room: desk.room }))) ?? []
 
   return (
     <div className="bca">
-      <Hero kicker="Bắn Cá · gid 400 · cần gạt" title="Hũ & cài đặt">
+      <Hero kicker={`Bắn Cá · ${versionName(game)} · gid ${game} · cần gạt`} title="Hũ & cài đặt">
+        <VersionPicker game={game} onChange={chooseGame} disabled={busy} />
         <Live at={at} />
         <span className={`bca-chip ${board?.leversOn ? 'on' : 'off'}`}>Cần gạt {board ? (board.leversOn ? 'BẬT' : 'TẮT (đăng ký đang mở)') : '…'}</span>
       </Hero>
@@ -126,7 +139,7 @@ export default function BanCa({ onExpired }: { onExpired: () => void }): ReactNo
                             aria-checked={shown.enabled}
                             aria-label={`Lịch sử hũ ảo ${ROOMS[room.room]?.short}`}
                             disabled={busy}
-                            onClick={() => void write(() => api.setBanCaVirtual(room.room, !shown.enabled), shown.enabled ? 'Đã tắt lịch sử hũ ảo.' : 'Đã bật lịch sử hũ ảo.')}
+                            onClick={() => void write(() => api.setBanCaVirtual(game, room.room, !shown.enabled), shown.enabled ? 'Đã tắt lịch sử hũ ảo.' : 'Đã bật lịch sử hũ ảo.')}
                           />
                           <span className="bca-sub">{shown.enabled ? 'Bật' : 'Tắt'} · {whenText(shown.changedAt)} · {shown.changedBy}</span>
                         </span>
@@ -156,8 +169,9 @@ export default function BanCa({ onExpired }: { onExpired: () => void }): ReactNo
         <Title kicker="Cho một người">Lệnh nổ hũ</Title>
         <div className="bca-filters">
           <select className="input" value={order.room} disabled={busy} onChange={(e) => setOrder((o) => ({ ...o, room: Number(e.target.value) }))}>
-            <option value={3}>{POT_NAMES[3]} · {ROOMS[3].short}</option>
-            <option value={4}>{POT_NAMES[4]} · {ROOMS[4].short}</option>
+            {(board?.rooms ?? []).filter((r) => r.seed !== null).map((r) => (
+              <option key={r.room} value={r.room}>{POT_NAMES[r.room] ?? `Hũ phòng ${r.room}`} · {ROOMS[r.room]?.short ?? `Phòng ${r.room}`}</option>
+            ))}
           </select>
           <select className="input" value={order.playerId} disabled={busy} onChange={(e) => setOrder((o) => ({ ...o, playerId: e.target.value }))}>
             <option value="">— người đang ngồi —</option>
@@ -188,7 +202,7 @@ export default function BanCa({ onExpired }: { onExpired: () => void }): ReactNo
                   <td>{o.doneAt ? whenText(o.doneAt) : '—'}</td>
                   <td className="bca-right">
                     {o.status === 1 ? (
-                      <button type="button" className="btn sm" disabled={busy} onClick={() => void write(() => api.cancelBanCaPop(o.room), 'Đã huỷ lệnh.')}>Huỷ</button>
+                      <button type="button" className="btn sm" disabled={busy} onClick={() => void write(() => api.cancelBanCaPop(game, o.room), 'Đã huỷ lệnh.')}>Huỷ</button>
                     ) : null}
                   </td>
                 </tr>

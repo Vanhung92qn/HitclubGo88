@@ -191,10 +191,11 @@ public sealed class PostgresFixture : IAsyncLifetime
 
     /// <summary>
     /// A NEW database migrated only up to <paramref name="target"/>, handed to <paramref name="before"/> (as the owner) to
-    /// hold rows of that time, then migrated to the latest and handed to <paramref name="after"/>; dropped at the end. For
-    /// tests of what a migration does to rows that already exist.
+    /// hold rows of that time, then migrated to <paramref name="end"/> — the latest when none is given — and handed to
+    /// <paramref name="after"/>; dropped at the end. For tests of what a migration does to rows that already exist; a test of a
+    /// migration that a later one changes again names that migration as its end, so that it keeps testing what it was written for.
     /// </summary>
-    public async Task MigrateThroughAsync(string target, Func<NpgsqlDataSource, Task> before, Func<NpgsqlDataSource, Task> after)
+    public async Task MigrateThroughAsync(string target, Func<NpgsqlDataSource, Task> before, Func<NpgsqlDataSource, Task> after, string? end = null)
     {
         ArgumentNullException.ThrowIfNull(before);
         ArgumentNullException.ThrowIfNull(after);
@@ -223,7 +224,14 @@ public sealed class PostgresFixture : IAsyncLifetime
             await using (var clusterLock = await LockClusterSetupAsync(_adminConnectionString))
             await using (var db = new PlatformDbContext(options))
             {
-                await db.Database.MigrateAsync();
+                if (end is null)
+                {
+                    await db.Database.MigrateAsync();
+                }
+                else
+                {
+                    await db.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrator>().MigrateAsync(end);
+                }
             }
 
             await using (var owner = NpgsqlDataSource.Create(connectionString))
@@ -238,16 +246,16 @@ public sealed class PostgresFixture : IAsyncLifetime
     }
 
     /// <summary>
-    /// <see cref="MigrateThroughAsync(string, Func{NpgsqlDataSource, Task}, Func{NpgsqlDataSource, Task})"/> with a test's whole database
-    /// at each end — the runtime role's ledger beside the owner — so that <paramref name="before"/> plays through the stores on the schema
-    /// the migrations up to <paramref name="target"/> left, and <paramref name="after"/> on what the rest made of it. The database is
-    /// dropped once, at the end.
+    /// <see cref="MigrateThroughAsync(string, Func{NpgsqlDataSource, Task}, Func{NpgsqlDataSource, Task}, string?)"/> with a test's whole
+    /// database at each end — the runtime role's ledger beside the owner — so that <paramref name="before"/> plays through the stores on the
+    /// schema the migrations up to <paramref name="target"/> left, and <paramref name="after"/> on what the rest made of it, up to
+    /// <paramref name="end"/> (the latest when none is given). The database is dropped once, at the end.
     /// </summary>
-    public Task MigrateThroughWithStoresAsync(string target, Func<TestDatabase, Task> before, Func<TestDatabase, Task> after)
+    public Task MigrateThroughWithStoresAsync(string target, Func<TestDatabase, Task> before, Func<TestDatabase, Task> after, string? end = null)
     {
         ArgumentNullException.ThrowIfNull(before);
         ArgumentNullException.ThrowIfNull(after);
-        return MigrateThroughAsync(target, owner => WithStoresAsync(owner, before), owner => WithStoresAsync(owner, after));
+        return MigrateThroughAsync(target, owner => WithStoresAsync(owner, before), owner => WithStoresAsync(owner, after), end);
     }
 
     private async Task WithStoresAsync(NpgsqlDataSource owner, Func<TestDatabase, Task> test)

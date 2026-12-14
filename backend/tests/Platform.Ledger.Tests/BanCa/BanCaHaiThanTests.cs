@@ -300,7 +300,7 @@ public sealed class BanCaHaiThanTests(PostgresFixture fixture)
         Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(BanCaVersions.HaiThanGameId, open: true, "the tests", "open for the tests", Ct));
 
     /// <summary>A new player's session at a new room-3 desk of <paramref name="gameId"/>: six balls, then the seventh pops its jackpot.</summary>
-    private static async Task<(TestPlayer Player, BanCaOpened Session)> DragonPopAsync(BanCaWorld game, short gameId)
+    internal static async Task<(TestPlayer Player, BanCaOpened Session)> DragonPopAsync(BanCaWorld game, short gameId)
     {
         var desk = await game.Store.OpenDeskAsync(gameId, RoomKind.Dragon, seed: 1_993, preRoll: TimeSpan.FromSeconds(30), Ct);
         Assert.Equal(gameId, desk.GameId);

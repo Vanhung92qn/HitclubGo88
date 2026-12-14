@@ -24,9 +24,12 @@ public sealed class AdminDaysEndpointTests(PostgresFixture fixture)
     // Each page of raw rows, group by group, and what it answers a span it takes on an empty database: a player's page finds no such player.
     private static readonly (string Page, HttpStatusCode Taken)[] RawPages =
     [
-        ("/api/admin/ban-ca/sessions", HttpStatusCode.OK),
-        ("/api/admin/ban-ca/stats", HttpStatusCode.OK),
-        ("/api/admin/ban-ca/players", HttpStatusCode.OK),
+        ("/api/admin/ban-ca/sessions?game=400", HttpStatusCode.OK),
+        ("/api/admin/ban-ca/stats?game=400", HttpStatusCode.OK),
+        ("/api/admin/ban-ca/players?game=400", HttpStatusCode.OK),
+        ("/api/admin/ban-ca/sessions?game=2400", HttpStatusCode.OK),
+        ("/api/admin/ban-ca/stats?game=2400", HttpStatusCode.OK),
+        ("/api/admin/ban-ca/players?game=2400", HttpStatusCode.OK),
         ("/api/admin/card-stats", HttpStatusCode.OK),
         ("/api/admin/card-players", HttpStatusCode.OK),
         ("/api/admin/cc30-slots/421/board", HttpStatusCode.OK),
@@ -113,7 +116,7 @@ public sealed class AdminDaysEndpointTests(PostgresFixture fixture)
 
     private static async Task ExpectAsync(HttpClient client, string page, DateOnly from, DateOnly to, HttpStatusCode expected, List<string> wrong)
     {
-        var query = $"{page}?from={from.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}&to={to.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}";
+        var query = $"{page}{(page.Contains('?', StringComparison.Ordinal) ? '&' : '?')}from={from.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}&to={to.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}";
         using var response = await client.GetAsync(new Uri(query, UriKind.Relative), Ct);
         if (response.StatusCode != expected)
         {

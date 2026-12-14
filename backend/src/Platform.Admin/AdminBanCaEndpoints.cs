@@ -20,6 +20,11 @@ namespace Platform.Admin;
 /// </list>
 /// The auto-lose dial is the shared one (the "Auto thua" page). Writes need a superadmin and the CSRF token, are audited, and are
 /// refused while public sign-up is open — but for cancelling a pop order, a brake.
+/// <para>
+/// Every route is of ONE version, named by the query's <c>game</c> (400 Thiềm Thừ, 2400 Hải Thần; V591): REQUIRED — absent or not a
+/// version of Bắn Cá is 400 <c>bad_request</c>, never a default, so that a page or a call that forgot it cannot move Sunwin's levers
+/// unseen. A lever on a room the version does not have (Hải Thần's room 4) is 404 <c>no_room</c>, never a quiet "nothing".
+/// </para>
 /// </summary>
 public static class AdminBanCaEndpoints
 {
@@ -68,7 +73,12 @@ public static class AdminBanCaEndpoints
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
         }
 
-        return Results.Content(await admin.BoardAsync(ct).ConfigureAwait(false), "application/json");
+        if (GameOf(http) is not { } game)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        return Results.Content(await admin.BoardAsync(game, ct).ConfigureAwait(false), "application/json");
     }
 
     private static async Task<IResult> SetRtpAsync(HttpContext http, BackofficeAuth auth, BanCaAdmin admin, CancellationToken ct)
@@ -77,6 +87,11 @@ public static class AdminBanCaEndpoints
         if (Refuse(http, session) is { } refused)
         {
             return refused;
+        }
+
+        if (GameOf(http) is not { } game)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
 
         RtpRequest? request;
@@ -94,7 +109,7 @@ public static class AdminBanCaEndpoints
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
 
-        return Answer(await admin.SetRtpAsync((short)request.Room.Value, request.RtpBp.Value, session!.Principal.UserId, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false));
+        return Answer(await admin.SetRtpAsync(game, (short)request.Room.Value, request.RtpBp.Value, session!.Principal.UserId, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false));
     }
 
     private static async Task<IResult> OrderPopAsync(HttpContext http, BackofficeAuth auth, BanCaAdmin admin, CancellationToken ct)
@@ -103,6 +118,11 @@ public static class AdminBanCaEndpoints
         if (Refuse(http, session) is { } refused)
         {
             return refused;
+        }
+
+        if (GameOf(http) is not { } game)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
 
         PopRequest? request;
@@ -121,7 +141,7 @@ public static class AdminBanCaEndpoints
         }
 
         return Answer(await admin.OrderPopAsync(
-            (short)request.Room.Value, request.PlayerId.Value, request.Note, session!.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false));
+            game, (short)request.Room.Value, request.PlayerId.Value, request.Note, session!.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false));
     }
 
     private static async Task<IResult> CancelPopAsync(int room, HttpContext http, BackofficeAuth auth, BanCaAdmin admin, CancellationToken ct)
@@ -132,12 +152,17 @@ public static class AdminBanCaEndpoints
             return refused;
         }
 
+        if (GameOf(http) is not { } game)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
         if (room is not (3 or 4))
         {
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
 
-        return Answer(await admin.CancelPopAsync((short)room, session!.Principal.UserId, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false));
+        return Answer(await admin.CancelPopAsync(game, (short)room, session!.Principal.UserId, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false));
     }
 
     private static async Task<IResult> SetVirtualAsync(HttpContext http, BackofficeAuth auth, BanCaAdmin admin, CancellationToken ct)
@@ -146,6 +171,11 @@ public static class AdminBanCaEndpoints
         if (Refuse(http, session) is { } refused)
         {
             return refused;
+        }
+
+        if (GameOf(http) is not { } game)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
 
         VirtualRequest? request;
@@ -164,7 +194,7 @@ public static class AdminBanCaEndpoints
         }
 
         return Answer(await admin.SetVirtualAsync(
-            (short)request.Room.Value, request.Enabled.Value, session!.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false));
+            game, (short)request.Room.Value, request.Enabled.Value, session!.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false));
     }
 
     private static async Task<IResult> SetBotsAsync(HttpContext http, BackofficeAuth auth, BanCaAdmin admin, CancellationToken ct)
@@ -173,6 +203,11 @@ public static class AdminBanCaEndpoints
         if (Refuse(http, session) is { } refused)
         {
             return refused;
+        }
+
+        if (GameOf(http) is not { } game)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
 
         BotsRequest? request;
@@ -191,7 +226,7 @@ public static class AdminBanCaEndpoints
         }
 
         return Answer(await admin.SetBotsAsync(
-            request.Enabled.Value, request.MostPerDesk.Value, session!.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false));
+            game, request.Enabled.Value, request.MostPerDesk.Value, session!.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false));
     }
 
     private static async Task<IResult> DayAsync(HttpContext http, BackofficeAuth auth, BanCaAdmin admin, CancellationToken ct)
@@ -201,7 +236,12 @@ public static class AdminBanCaEndpoints
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
         }
 
-        return Results.Content(await admin.DayAsync(ct).ConfigureAwait(false), "application/json");
+        if (GameOf(http) is not { } game)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        return Results.Content(await admin.DayAsync(game, ct).ConfigureAwait(false), "application/json");
     }
 
     private static async Task<IResult> SessionsAsync(HttpContext http, BackofficeAuth auth, BanCaAdmin admin, CancellationToken ct)
@@ -211,14 +251,14 @@ public static class AdminBanCaEndpoints
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
         }
 
-        if (RangeOf(http, admin.Today) is not { } range || RoomOf(http) is not { } room || SearchOf(http) is not { } search)
+        if (GameOf(http) is not { } game || RangeOf(http, admin.Today) is not { } range || RoomOf(http) is not { } room || SearchOf(http) is not { } search)
         {
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
 
         var (offset, limit) = PageOf(http);
         return Results.Content(
-            await admin.SessionsAsync(range.From, range.To, room.Value, search.Value, offset, limit, ct).ConfigureAwait(false), "application/json");
+            await admin.SessionsAsync(game, range.From, range.To, room.Value, search.Value, offset, limit, ct).ConfigureAwait(false), "application/json");
     }
 
     private static async Task<IResult> SessionAsync(long id, HttpContext http, BackofficeAuth auth, BanCaAdmin admin, CancellationToken ct)
@@ -228,7 +268,12 @@ public static class AdminBanCaEndpoints
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
         }
 
-        return await admin.SessionAsync(id, ct).ConfigureAwait(false) is { } found
+        if (GameOf(http) is not { } game)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        return await admin.SessionAsync(game, id, ct).ConfigureAwait(false) is { } found
             ? Results.Content(found, "application/json")
             : AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
     }
@@ -240,8 +285,8 @@ public static class AdminBanCaEndpoints
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
         }
 
-        return RangeOf(http, admin.Today) is { } range
-            ? Results.Content(await admin.StatsAsync(range.From, range.To, ct).ConfigureAwait(false), "application/json")
+        return GameOf(http) is { } game && RangeOf(http, admin.Today) is { } range
+            ? Results.Content(await admin.StatsAsync(game, range.From, range.To, ct).ConfigureAwait(false), "application/json")
             : AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
     }
 
@@ -252,14 +297,20 @@ public static class AdminBanCaEndpoints
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
         }
 
-        if (RangeOf(http, admin.Today) is not { } range || SearchOf(http) is not { } search)
+        if (GameOf(http) is not { } game || RangeOf(http, admin.Today) is not { } range || SearchOf(http) is not { } search)
         {
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
 
         var (offset, limit) = PageOf(http);
-        return Results.Content(await admin.PlayersAsync(range.From, range.To, search.Value, offset, limit, ct).ConfigureAwait(false), "application/json");
+        return Results.Content(await admin.PlayersAsync(game, range.From, range.To, search.Value, offset, limit, ct).ConfigureAwait(false), "application/json");
     }
+
+    /// <summary>The version of the query's <c>game</c>: null when it is absent, does not read, or names no version of Bắn Cá (no default).</summary>
+    private static short? GameOf(HttpContext http) =>
+        short.TryParse(http.Request.Query["game"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var game) && BanCaAdmin.Knows(game)
+            ? game
+            : null;
 
     /// <summary>The business days of the query: today when neither is given; null when a date does not read, or the range is not one.</summary>
     private static (DateOnly From, DateOnly To)? RangeOf(HttpContext http, DateOnly today)
@@ -336,6 +387,7 @@ public static class AdminBanCaEndpoints
     {
         BanCaAdminResult.Ok => TypedResults.Ok(new AnswerOk(true)),
         BanCaAdminResult.Disabled => AdminHttp.Error(StatusCodes.Status409Conflict, "disabled"),
+        BanCaAdminResult.NoRoom => AdminHttp.Error(StatusCodes.Status404NotFound, "no_room"),
         _ => AdminHttp.Error(StatusCodes.Status409Conflict, "nothing"),
     };
 
