@@ -247,6 +247,44 @@ hai PONG; rỗng, chuỗi lạ, vé agent của đăng nhập còn sống, chữ
 `A_sunwin_c5_chat_drops_its_ping_and_refuses_a_generation_b_signature_with_401`. Bài Sunwin có sẵn (`C5ChatSocketTests`,
 `A_c5_ticket_that_stands_for_nobody_is_told_400_anonymous_and_closed_and_a_game_not_served_is_404`) không sửa dòng nào.
 
+### 2.9 Lịch sử và xếp hạng đời B — đề xuất C6 (chờ lead cổng, 15/12)
+
+**Ô lịch sử đọc gì** (T066, cùng nội dung G và H; LSCAll `T625/LSCAllItem.ts:83, 184-191, 448-482` gọi cùng các hàm `buildDetailC5*` theo
+`game_id`):
+- MỘT cửa mỗi dòng: `Cược: <cửa>` (XD:182, BC:40, RLT:12 `[^;\n]+`; SBW:67, BAC:153 `[^;.]+`; RH:125, 160 `[^;]+`), chi tiết in "Đặt
+  <cửa>: <game_stake>" và "Nhận: <game_stake + game_winlost>" — tiền của DÒNG, không của ván. Hệ số thưởng `(xN)` tra theo tên cửa (XD:234-236,
+  BC:145-147, RLT:73-75, BAC:206-211).
+- Kết quả: `current_result` (chuỗi JSON: `result` — XD số đỏ 0-4 :188-191, SBW ba chữ số :71-77, RLT số :15-18; BC `faces`; `number` = số ván
+  cho dòng Tip, XD:224, SBW:102) hoặc chữ trong `game_your_bet` (`Kết quả: …`; RH `Rồng (K♠)` / `Hổ (5♥)` :126-127; BAC "Nhà Con").
+- Trạng thái: `Running` (SBW thêm `Opened`, `BET`) ⇒ "Đang chờ kết quả"; `Draw` ⇒ "Hoà"; SBW `Cancel` / `REFUND` ⇒ "Huỷ" (SBW:37-38);
+  `Tip` ⇒ dòng tip ("#<số ván> Tip <dealer> <tiền>", game_your_bet `Tip <n> to <dealer>`). Không có `current_result` / `game_id` trong
+  `BetHistorySource` hôm nay (`API/Dialects/SimmsJson/SimmsJsonWireModels.cs:105-111`).
+- Phân trang: `from = (trang − 1) × size`, số trang = ⌈`total` / `size`⌉ (SLSC:57-76, 111-123) ⇒ `total` đếm đúng đơn vị dòng.
+
+**Đề xuất** (sửa ở CUỐI khối `SimmsJsonRest.History.cs`, §8.1 "Thêm"):
+1. **Q1 — dòng = một cửa của một ván** (khuyên A). Tiền từng cửa = giá của luật trên kết quả (`ILiveRules.Returns`), cùng cách ghế C5 làm lịch
+   sử trong game (`GH/Sicbo/Live/SicboLiveFrames.GateReturns`): các cửa phải cộng đúng `Returned` của ván (8 bàn C5 `RakeBp` = 0); lệch ⇒ ván đó
+   ra MỘT dòng gộp với net của ván, `Cược:` liệt kê các cửa — không đoán. Đọc mới, chỉ đọc: `LivePlayerRoundReader` thêm trang theo (ván, cửa) của
+   người chơi phiên (đếm + trang trên `game.live_bet`, quyền SELECT đã có V356) ⇒ Infrastructure đổi, mọi dịch vụ build lại. B: dòng = ván (đọc có
+   sẵn), `Cược: Tài, Chẵn` — tiền đúng, nhưng tra hệ số theo cửa hỏng và chữ khác bản gốc.
+2. `id` = số ván Dealer; `created_time_ts` = lần cược đầu (ms); `game_id` = id `lctp_*` của trang; `current_result` theo bảng từng ô (viết khi
+   làm, dẫn dòng ô, ghi vào hợp đồng); ô thêm vào `BetHistorySource` bỏ khi null ⇒ byte các game đang chạy không đổi (bài khẳng định).
+3. Trạng thái: theo net của dòng (`Win` / `Lose` / `Draw`); đang chơi `Running`; ván huỷ `Draw` ở 6 ô, `Cancel` ở SBW (322) và TXJ (327, dùng ô SBW).
+4. **Q2 — dòng Tip**: khuyên ĐỂ SAU (C6c) — phải trộn `game.live_tip` vào cùng trang theo thời gian.
+5. **Q3 — `prefix=lc`** (lịch sử chung "Live Casino", SLSC:64-66): khuyên ĐỂ SAU — hôm nay trả trang rỗng.
+
+**Xếp hạng** (`top/<lctp>/<daily|weekly>/win`, `top-jp/<lctp>/<daily|weekly>`; §8.1 câu 9: cùng nguồn, cùng luật bàn ảo như Sunwin):
+6. **Q4 — nơi phục vụ**: đua ảo của làn sống trong GameHost (`IC5VirtualRacers`, `GH/Live/C5/C5Ranking.cs`), Api không thấy ⇒ khuyên A: Caddy
+   của cổng chuyển `/api/history/ranking/top/lctp_*` và `top-jp/lctp_*` sang GameHost (như Sunwin chuyển `/api100/gameapi/public/ranking`), GameHost
+   phục vụ bằng `C5Ranking.Merge`. B: Api, chỉ người thật — lệch câu 9.
+7. **Q5 — tuần**: người thật = net thắng các ván quyết toán từ thứ Hai 00:00 VN (`BusinessCalendar`; đọc mới cạnh `ReadTopWinnersAsync`,
+   hôm nay chỉ có ngày); đua ảo tuần = cộng `RacersOf(ngày)` từng ngày của tuần tới hôm nay. Số dòng: 10 như Sunwin (popup vẽ bao nhiêu cũng được).
+8. **Q6 — `top-jp`**: Sunwin không có bảng hũ C5 ⇒ danh sách rỗng ở cả 8 (đồng hồ hũ 324 là việc riêng §8 câu 8).
+
+→ verify: PG thật — ván của người chơi hiện, của người khác không; mỗi cửa một dòng, `total` = số dòng; `created_time_ts` đúng ms; cửa cộng đúng
+`Returned`; ván lệch ra một dòng gộp; tuần bắt đầu thứ Hai 00:00 VN; Sunwin `/api100` xếp hạng không đổi byte. Đột biến: một nhánh trỏ sai gid ⇒
+đỏ; bỏ kiểm "cộng đúng" ⇒ bài ván lệch đỏ; tuần tính từ Chủ nhật ⇒ đỏ.
+
 ## 3. Luật: theo ảnh hay đề xuất
 
 Luật chủ 14/12 (`H:\giao-viec\hitgo-CHUNG.md` §9): ảnh luật có thì bắt buộc theo, không tự sửa; ảnh không có thì lead chốt.
