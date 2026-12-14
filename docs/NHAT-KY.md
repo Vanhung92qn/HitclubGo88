@@ -3,6 +3,92 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Bàn game bài đời B: B2→B5 rebase lên M5 `5fde9dcb`, bài ghim host Sunwin, game-probe với 2001/3001 (nhánh `portal/card-table-b45`)
+
+- **Việc:** lead cổng đổi cách gộp B4 + B5: gộp khi rebase xong và PG xanh; công tắc 2001 / 3001 vẫn ĐÓNG. Lead gốc đồng ý kèm 6 điều kiện
+  (a)–(f). Chuỗi 25 commit (B2/B2b/B3: 18, B4: 3, B5: 4) cherry-pick lên `5fde9dcb`: M5 của Tài Xỉu MD5 (V603, EF `094000`) do lead
+  cổng chép lên main `10bc43a7`. M5 phải vào main trước gói này vì mốc EF của nó nhỏ hơn V583. Main đã có `8a0cae11` (HouseFundAdmin),
+  B3b (V601 + V602), M3e, C2 + C3 của Live đời B và B4.0 của Bắn Cá. Thêm 3 commit: đổi tên vá L1 → LD1, bài ghim host Sunwin, chuyển
+  chỗ LD1 trong `VA-CLIENT.md` của Go88.
+- **Điều kiện mở công tắc (f):** 2001 / 3001 chỉ mở SAU KHI e2e hai cổng đạt (cần client chủ duyệt + vá V1); luật "game xong thì mở" của chủ
+  (14/12) áp cho chúng từ lúc đó.
+- **V583 / V584:** để 2001 / 3001 đóng; chỉ `INSERT`, không `UPDATE`, không backfill; không thêm loại ký quỹ hay loại tham chiếu nào.
+  `GameSwitchTests` đếm 71 dòng công tắc (main 69 + 2) ở cả hai chỗ đếm. Lead chung deploy V583 và V584 thành hai lượt riêng.
+- **Tệp nóng đã giải** (các lượt: lên `e651f5b1`, `b1d1b5d0`, `0435493d`, `e8a1fed4`, `74e2b789`, rồi M5 `5fde9dcb`; giữ gì từ main / giữ gì từ làn):
+  - `Realtime/Dialects/SocketDialects.cs`:
+    - main: using `Games.TaiXiu.Md5`, `Games.Live.C5`; `IC5Dialect` ở cả hai dây; chú thích C5 của `AddSimmsJson`;
+    - làn: 8 using `Platform.Protocol.*`; `SunwinTables` / `SimmsJsonTables`; thân `AddSimmsJson` dạng khối (dialect theo `Tables:Slot`);
+      `LobbyTables` vào `ForGenerationB`; `rooms` từ `RoomServices`; đoạn `<para>` bàn chơi.
+  - `Realtime/ZoneCommands.cs`: main giữ mảng `declared` và phép kiểm 10002; làn thêm tham số `LobbyTables? tables` và lệnh bàn đời B ngay
+    sau `BalanceRequest`.
+  - `Realtime/Dialects/SimmsJsonSocketDialect.cs`: main giữ using `Platform.Protocol.Live` và chú thích WLGH; làn thêm using
+    `Platform.Protocol.Tables`, đoạn `<para>` bàn chơi, chữ `lr` trong chú thích đăng nhập.
+  - `Operations/LiveMigrationTests.cs`: main giữ hằng `HouseFundAdmin` của `8a0cae11`, hằng V601 / V602 của B3b
+    và `TaiXiuMd5BookLock` của M5, mỗi hằng một lần; làn thêm hằng V583, V584 sau chúng. Sáu danh sách kết thúc `…, BanCaHaiThanLevels,
+    HouseFundAdmin, BanCaMiniBoss, BanCaMiniBossValidate, TaiXiuMd5BookLock, TienLenHeavyBombs, TienLenStakeMultiples]`.
+  - `e2e/genb-local.mjs`: main giữ các pha `txmd5-*`, câu lỗi theo `Object.keys(SCRIPTS)`, `adminSite?.close()`; làn thêm pha `cardswire` /
+    `cards` và vòng dừng host trước khi đối soát.
+  - `docs/cong/go88/VA-CLIENT.md`: main giữ cặp L1 (đặc tả của làn Live ngay trên mục của làn Client); làn giữ vá logDeviceURL, đổi tên
+    thành **LD1** và đặt lên trước cặp L1.
+  - `docs/THUAT-NGU.md`, `docs/NHAT-KY.md`, `docs/cong/README.md` §5: giữ cả hai. Dòng của main đứng trước trong THUAT-NGU; mục của làn đứng
+    trên trong NHAT-KY; dòng 3001 nằm ngay sau dòng 2306 trong bảng §5.
+- **Bài ghim (b)** `GenerationBTablesOnPostgresTests.A_sunwin_host_has_no_dem_la_or_mien_nam`. Lead gốc chọn (A): khuôn "host dựng ở mọi cổng,
+  công tắc đóng ở cổng không dùng" (`docs/cong/README.md` §6), như 2004 / 2008 / 2506.
+  - Trên DB Sunwin, bài mở công tắc 2001 / 3001 (như một thao tác nhầm).
+  - Với gid 2001, 3001 và 11:
+    - bảng dây `SunwinTables` và `LobbyTables.GameNamed` đều không biết;
+    - 300 trả `rs: []`; 307 / 308 trả "Chưa có bàn chơi cho game này.";
+    - 311 không được khai báo (`ZoneCommands.Find` = −1) và không có câu trả lời.
+  - Thấy dữ liệu: cùng host, cùng socket, game 1 có bàn và ghế thật.
+  - Cho các phần chạy nền của host đi hết hơn một vòng (2 phút 15 giây ảo): nhịp và quét bàn của `TableHost`, `CardBotDirector` (nghỉ 1 phút
+    khi không có bot, dự trữ), `TableLiveWriter`. Đối soát chạy ở worker, không ở host.
+  - Sau đó DB vẫn có 0 dòng `card_table`, 0 dòng `card_round` và 0 dòng `card_seat` của 2001 / 3001 / 11.
+  - Đột biến (đều ĐỎ, đã khôi phục bằng ghi tệp mới):
+    - thêm `new(2001, 2001)`, `new(3001, 3001)` vào `SunwinTables` ⇒ đỏ ở `CanonicalOf` (giá trị 2001, 3001);
+    - lệnh 307 / 308 đọc `tables.Game(gid)` thay `GameNamed` ⇒ đỏ ở dòng 63: chơi nhanh 2001 ra bàn.
+- **game-probe với 2001 / 3001 (lead gốc):** không cần sửa.
+  - Bằng chứng:
+    - danh sách game lấy từ `game.game_switch` (`deploy/scripts/game-probe.sh:63`);
+    - game có dòng `game.card_game` được đánh dấu `tables` (`:92`, `:133`);
+    - V583 / V584 chèn cả hai dòng, công tắc đóng (`V583_tienlen_heavy_bombs.sql:18-22`, `V584_tienlen_stake_multiples.sql:18-22`);
+    - game `tables` đóng ⇒ ĐẠT, "a closed game starts no round" (`deploy/scripts/game-probe.py:238-244`);
+    - `game-status` chỉ trả mã 3 (game lạ) khi không có dòng công tắc (`GameCommands.cs:148-151`);
+    - bài sẵn có: `tools/test_game_probe.py:700`.
+  - Chạy khô: migrator thật dựng một DB Sunwin trên PG test local tới V584 (296 migration). Chạy bản sao của `game-probe.sh` (thay psql /
+    docker exec bằng PG local và `Platform.Worker.dll game-status` thật; danh sách thu về game bàn + 2400).
+  - Kết quả: "game 2001 is closed: closed by migration V583 …", "game 3001 is closed: closed by migration V584 …", cùng loại với
+    2002 / 2004 / 2008; `PASS`, exit 0. Đã xoá DB tạm.
+- **Kiểm** (build `--no-incremental` cả solution: 0 lỗi, 0 cảnh báo; mỗi lượt một tiến trình, lần lượt):
+  - Lượt đủ trên `0435493d`:
+    - Architecture 96/96 (FrozenSeams nằm trong đó).
+    - Ledger: GameSwitch 35/35, LiveMigration 16/16, `*CardTable*` 233/233, V583 1/1, V584 1/1.
+    - GameHost:
+      - namespace Tables 613/613; TienLenFrames 19/19, StakeMultiplesFrames 4/4, GenerationBTableFrames 12/12;
+      - lọc `*generation_b*` 69/69, lớp `*GenerationB*` 31/31, `*A_sunwin_host_has_no_tai_xiu_md5*` 1/1;
+      - namespace TienLen 84/84, Rooms 221/221.
+    - Games.TienLen 475/475; Admin `CardReplayTienLenTests` 1/1.
+    - Tải lúc bắt đầu mỗi lượt: CPU 9–100 %, RAM trống 0,7–6,9 / 31,8 GB.
+  - Lên `e8a1fed4`, rồi `74e2b789`: main chỉ thêm kho Bắn Cá (B4.0), C3 của C5 (tệp C5, THUAT-NGU) và nhật ký. Mỗi lượt, phần backend của
+    nhánh khác cây đã kiểm đúng bằng phần main thêm. Mỗi lượt chạy lại: build `--no-incremental` (0 lỗi, 0 cảnh báo), Architecture 96/96,
+    GameSwitch 35/35, LiveMigration 16/16, bài ghim 1/1 (CPU 17–99 %, RAM trống 1,6–3,6 / 31,8 GB).
+  - Lên M5 (`628f3630`, rồi `5fde9dcb`, cùng cây backend `259680789be4`): ngoài LiveMigrationTests, phần backend của nhánh khác cây đã kiểm
+    đúng bằng phần M5 thêm. Build `--no-incremental` 0 lỗi, 0 cảnh báo; Architecture 96/96, GameSwitch 35/35, LiveMigration 16/16, V583 1/1
+    (lượt V583 nay áp cả V603 xen giữa), V584 1/1, bài ghim 1/1 (CPU 56–100 %, RAM trống 3,8–6,1 / 31,8 GB).
+  - Lượt trước trên `b1d1b5d0`: Tables (612/613) và `*GenerationB*` (30/31) đỏ cùng một bài, bài ghim, ở chỗ chơi nhanh game 1 (máy 62–72 %
+    CPU). Đồng hồ ảo của bài chạy trước nhịp ghi DB của host ⇒ nhịp tim cũ ⇒ sảnh trả "bận". Sửa: chờ tới khi sảnh thấy slot nhận ghế
+    (`LobbyTables.SlotForNewSeats`) rồi mới hỏi; câu trả lời vào thông báo lỗi. Sau sửa: chạy riêng 3/3; Tables 613/613 (bắt đầu lúc
+    93 % CPU); `*GenerationB*` 31/31.
+  - `doc_refs` OK (71 game trong danh mục, 71 công tắc). 107 tệp đổi, không CR, không BOM. Không chạy lại 9 đột biến của B5: phần luật và dây
+    không đổi khi rebase. Có 7 commit mang patch-id khác bản cũ: những commit có xung đột đã giải, ở trên.
+- **Cạm bẫy:**
+  - Tự gộp có thể đặt một mục docs vào giữa hai mục mà mục sau gọi mục trước là "mục ngay trên" (LD1 giữa cặp L1). Sau mỗi lần gộp docs,
+    đọc lại chỗ nối.
+  - Chơi nhanh (307) chỉ trả `ri` của hồ, chưa tạo dòng `card_table`. Muốn có bàn thật thì phải vào bàn (`[3,"Simms",rid,""]`).
+  - Hạn mức sảnh là 5 lệnh liền, rồi 1 lệnh/giây ⇒ lệnh thứ 6 trả "Hệ thống đang bận". Bài gửi nhiều lệnh sảnh phải nhích đồng hồ 1 giây
+    trước mỗi lệnh.
+  - Chạy `game-status` trên Windows: stdout theo code page của console, không phải UTF-8 ⇒ `game-probe.py` đọc tệp looks lỗi. Chạy khô cần
+    `chcp.com 65001`. Trên VPS không gặp.
+
 ## 2026-12-15 — Bàn game bài đời B, B5: Tiến Lên Miền Nam 3001 trên dây đời B, V584 đóng (nhánh `portal/card-table-b5`)
 
 - **Việc** (bước B5 của `cong/go88/THIET-KE-BAN-CHOI.md`; lead cổng duyệt bốn điểm thiết kế ngày 15/12):
