@@ -2472,7 +2472,7 @@ Hai game mang số 1005:
 | Loại cược | 20 mã `code` trong 8 nhóm `type`: `loto`, `loxien`, `lotruot`, `dauduoi`, `de`, `3cang`, `loda`, `xiuchu` (`LodeController.ts:1441-1659`); Trung chơi 3 càng bằng mã `xiuchu_*` trong nhóm `3cang` | Cùng mã, cùng nhóm theo miền (THIET-KE-LO-DE §4.2–§4.3) | KHỚP |
 | Tỉ lệ, chữ hướng dẫn | Dữ liệu server: `rate`, `guide` có `{{ODDS}}`, `pay_number`, `max_number`, `min_amount`, `max_amount` (`:617-630`, `:721-726`) | Dữ liệu server (`game.lode_category`) | KHỚP |
 | Miền, đài, giờ chốt | Ba miền `bac` / `trung` / `nam`; đài theo ngày (`/lotte/cities?date=`); giờ chốt `time_release` từng đài (`:736-740`, `:1064`) | Ba miền, lịch đài, chốt 15 phút trước giờ xổ | KHỚP (số liệu server) |
-| Đặt hai bước | `betLodeAPI(…, true)` xem trước, `false` xác nhận (`:1203`, `:1207`) | Hai bước | KHỚP |
+| Đặt hai bước | `betLodeAPI(…, false)` xem trước (`:1207`), `true` đặt thật (`:1203`) (đính chính 14/12, `go88/HOP-DONG-LO-DE.md` mục 1) | Hai bước | KHỚP |
 | Kết quả | Xổ số thật theo ngày và đài (`/lotte/results?date=&city=`) | Xổ số thật, hai nguồn phải khớp | KHỚP |
 | **Nuôi số** | Một lệnh cho nhiều đài × nhiều ngày; mỗi miền một yêu cầu `{from_date, to_date, city_ids, category_id, numbers, amount, region}` (`LDPopupNuoiSo.ts:886-894`). Server đặt một vé mỗi kỳ, trả `{total_tickets, succeeded_tickets, failed}`; client báo "Đặt được a/b vé" (`LDPopupXacNhanNuoiSo.ts:88-107`). Có mã lỗi "quá số kỳ" `032` (`LodeAutoBetTypes.ts`) | Không có: vé đặt từng kỳ, tới 6 ngày trước | **KHÁC** (A21 a) |
 
