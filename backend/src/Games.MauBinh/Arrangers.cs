@@ -19,7 +19,8 @@ public interface IArranger
 /// "Mới tập": never declares, and lays the cards out in rows drawn at random until they are sound — the floor every other way
 /// of arranging is measured against. (After a few hundred fouled draws it takes the server's own layout.)
 /// </summary>
-public sealed class NoviceArranger : IArranger
+/// <param name="rules">The version's rules: what is sound.</param>
+public sealed class NoviceArranger(IMauBinhRules rules) : IArranger
 {
     private const int Draws = 300;
 
@@ -37,13 +38,13 @@ public sealed class NoviceArranger : IArranger
             }
 
             var rows = Arrangement.Of(cards);
-            if (!rows.IsFouled)
+            if (!rules.IsFouled(rows))
             {
                 return new ArrangedHand(rows, null);
             }
         }
 
-        return new ArrangedHand(AutoArrange.Best(hand), null);
+        return new ArrangedHand(AutoArrange.Best(hand, rules), null);
     }
 }
 
@@ -52,11 +53,12 @@ public sealed class NoviceArranger : IArranger
 /// (<see cref="AutoArrange.Best"/>) — the strongest "Chi 1", then the middle, then the three-card row. It is what a seat
 /// that runs out of time is given, and how the expert expects the other seats to lay theirs out.
 /// </summary>
-public sealed class BaselineArranger : IArranger
+/// <param name="rules">The version's rules: the server's layout is made under them.</param>
+public sealed class BaselineArranger(IMauBinhRules rules) : IArranger
 {
     public ArrangedHand Arrange(IReadOnlyList<Card> hand, int players, IRandomSource random)
     {
-        var rows = AutoArrange.Best(hand);
+        var rows = AutoArrange.Best(hand, rules);
         return NaturalSearch.Find(hand, rows) ?? new ArrangedHand(rows, null);
     }
 }
@@ -69,9 +71,10 @@ public sealed class BaselineArranger : IArranger
 /// it wins against the rows it meets. Candidates come from every split of the hand, ranked by a quick count — for each row,
 /// how many of the sampled rows of its place it beats, weighted by the row's bonus — and the best few are settled.
 /// </summary>
+/// <param name="rules">The version's rules: what is sound, what a row wins, and the settlement.</param>
 /// <param name="samples">The hands dealt from the unseen cards; each costs one layout of the baseline.</param>
 /// <param name="candidates">The layouts settled against every sample.</param>
-public sealed class ExpertArranger(int samples = 24, int candidates = 16) : IArranger
+public sealed class ExpertArranger(IMauBinhRules rules, int samples = 24, int candidates = 16) : IArranger
 {
     private const int Full = (1 << Arrangement.Size) - 1;
 
@@ -87,7 +90,7 @@ public sealed class ExpertArranger(int samples = 24, int candidates = 16) : IArr
             throw new ArgumentException($"A hand is {Arrangement.Size} distinct cards.", nameof(hand));
         }
 
-        if (NaturalSearch.Find(hand) is { } natural)
+        if (NaturalSearch.Find(hand, rules) is { } natural)
         {
             return natural;
         }
@@ -110,13 +113,13 @@ public sealed class ExpertArranger(int samples = 24, int candidates = 16) : IArr
         var theirs = others.Select(other => (Back: Of(other.Arrangement.Back), Middle: Of(other.Arrangement.Middle), Front: Of(other.Arrangement.Front))).ToArray();
         foreach (var mask in Fives)
         {
-            back[mask] = theirs.Sum(other => Count(rowKeys[mask], marks[mask], other.Back, RowPosition.Back));
-            middle[mask] = theirs.Sum(other => Count(rowKeys[mask], marks[mask], other.Middle, RowPosition.Middle));
+            back[mask] = theirs.Sum(other => Count(rules, rowKeys[mask], marks[mask], other.Back, RowPosition.Back));
+            middle[mask] = theirs.Sum(other => Count(rules, rowKeys[mask], marks[mask], other.Middle, RowPosition.Middle));
         }
 
         foreach (var mask in Threes)
         {
-            front[mask] = theirs.Sum(other => Count(rowKeys[mask], marks[mask], other.Front, RowPosition.Front));
+            front[mask] = theirs.Sum(other => Count(rules, rowKeys[mask], marks[mask], other.Front, RowPosition.Front));
         }
 
         // Every split by that count, best first; the sound ones (as the client judges them) are taken until there are enough.
@@ -133,7 +136,7 @@ public sealed class ExpertArranger(int samples = 24, int candidates = 16) : IArr
         }
 
         splits.Sort((x, y) => y.Score.CompareTo(x.Score));
-        var chosen = new List<Arrangement> { AutoArrange.Best(hand) };
+        var chosen = new List<Arrangement> { AutoArrange.Best(hand, rules) };
         foreach (var (_, b, m) in splits)
         {
             if (chosen.Count > candidates)
@@ -142,7 +145,7 @@ public sealed class ExpertArranger(int samples = 24, int candidates = 16) : IArr
             }
 
             var rows = Arrangement.Of([.. Pick(hand, b), .. Pick(hand, m), .. Pick(hand, Full ^ b ^ m)]);
-            if (!rows.IsFouled)
+            if (!rules.IsFouled(rows))
             {
                 chosen.Add(rows);
             }
@@ -156,7 +159,7 @@ public sealed class ExpertArranger(int samples = 24, int candidates = 16) : IArr
             long total = 0;
             foreach (var other in others)
             {
-                total += Settlement.Settle([new SeatPlay(0, rows, null), other], stake: 1, rakeBasisPoints: 0).Seats[0].Total;
+                total += Settlement.Settle([new SeatPlay(0, rows, null), other], rules, stake: 1, rakeBasisPoints: 0).Seats[0].Total;
             }
 
             if (total > bestTotal)
@@ -174,7 +177,7 @@ public sealed class ExpertArranger(int samples = 24, int candidates = 16) : IArr
     {
         var dealt = hand.ToHashSet();
         var unseen = Enumerable.Range(0, Card.DeckSize).Select(code => new Card(code)).Where(card => !dealt.Contains(card)).ToArray();
-        var baseline = new BaselineArranger();
+        var baseline = new BaselineArranger(rules);
         var others = new List<SeatPlay>(samples);
         for (var sample = 0; sample < samples; sample++)
         {
@@ -193,8 +196,8 @@ public sealed class ExpertArranger(int samples = 24, int candidates = 16) : IArr
 
     // What a row wins against one sampled row of its place: its bonus when it wins, the other's when it loses (as
     // RowContest decides between players).
-    internal static int Count(long key, int mark, (long Key, int Mark) other, RowPosition position) =>
-        key > other.Key ? RowMark.Multiplier(mark, position) : key < other.Key ? -RowMark.Multiplier(other.Mark, position) : 0;
+    internal static int Count(IMauBinhRules rules, long key, int mark, (long Key, int Mark) other, RowPosition position) =>
+        key > other.Key ? rules.RowMultiplier(mark, position) : key < other.Key ? -rules.RowMultiplier(other.Mark, position) : 0;
 
     internal static (long Key, int Mark) Of(ImmutableArray<Card> row)
     {
@@ -241,7 +244,8 @@ public sealed class ExpertArranger(int samples = 24, int candidates = 16) : IArr
 /// </summary>
 public static class NaturalSearch
 {
-    public static ArrangedHand? Find(IReadOnlyList<Card> hand) => Find(hand, AutoArrange.Best(hand));
+    /// <param name="rules">The version's rules: a Mậu Binh of the cards alone is declared in the server's layout, made under them.</param>
+    public static ArrangedHand? Find(IReadOnlyList<Card> hand, IMauBinhRules rules) => Find(hand, AutoArrange.Best(hand, rules));
 
     /// <param name="layout">A sound layout of the hand already made: what a Mậu Binh of the cards alone is declared in.</param>
     public static ArrangedHand? Find(IReadOnlyList<Card> hand, Arrangement layout)

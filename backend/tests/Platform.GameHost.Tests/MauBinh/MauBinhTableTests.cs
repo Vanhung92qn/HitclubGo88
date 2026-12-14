@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
 using Games.MauBinh;
+using Games.MauBinh.FlatScoops;
 using Platform.GameHost.Games.MauBinh;
 using Platform.GameHost.Tables;
 using Platform.GameHost.Tests.Tables;
@@ -100,6 +101,7 @@ public sealed class MauBinhTableTests
         // The result phase over, every page is invited to the next round.
         await world.AdvanceAsync(MauBinhClock.ResultPhase(Settlement.Settle(
             [new SeatPlay(0, Arrangement.Of(Cards(Plain)), null), new SeatPlay(1, Arrangement.Of(Cards(Dragon)), NaturalKind.Dragon), new SeatPlay(2, Arrangement.Of(Cards(Flushes)), null)],
+            FlatScoopsRules.Rules,
             Stake)));
         Assert.All(everybody, seat => Assert.Equal(2, seat.Watch.Of(TableWire.ReadyInvite).Count));
         Assert.Empty(world.Log.Errors);
@@ -147,7 +149,7 @@ public sealed class MauBinhTableTests
         {
             var row = result["ps"]!.AsArray().Single(p => (string)p!["uid"]! == seat.Uid)!;
             Assert.Equal(Codes(hand).Order(), CodesOf(row["cs"]).Order());
-            Assert.False(Arrangement.Of(CodesOf(row["cs"]).Select(code => new Card(code))).IsFouled);
+            Assert.False(FlatScoopsRules.Rules.IsFouled(Arrangement.Of(CodesOf(row["cs"]).Select(code => new Card(code)))));
             Assert.Null(row["rr"]);
             Assert.True(Number(row["mX"]) >= -100 * Stake);
         }
@@ -155,7 +157,7 @@ public sealed class MauBinhTableTests
         // In the result phase, a newcomer and a seat of the round that comes back both read gS 5 and the 602 to replay
         // (fi), from where the phase is.
         var phase = MauBinhClock.ResultPhase(Settlement.Settle(
-            [new SeatPlay(0, AutoArrange.Best(Cards(Plain)), null), new SeatPlay(1, AutoArrange.Best(Cards(Flushes)), null)], Stake));
+            [new SeatPlay(0, AutoArrange.Best(Cards(Plain), FlatScoopsRules.Rules), null), new SeatPlay(1, AutoArrange.Best(Cards(Flushes), FlatScoopsRules.Rules), null)], FlatScoopsRules.Rules, Stake));
         phase = phase > TimeSpan.FromSeconds(7) ? phase : TimeSpan.FromSeconds(7);
         await world.AdvanceAsync(TimeSpan.FromSeconds(1));
         var newcomer = await world.SitAsync(1004);
@@ -305,6 +307,7 @@ public sealed class MauBinhTableTests
                     seats[long.Parse((string)row["uid"]!, CultureInfo.InvariantCulture)].Socket.Place,
                     Arrangement.Of(CodesOf(row["cs"]).Select(code => new Card(code))),
                     Natural(row)))],
+                FlatScoopsRules.Rules,
                 Stake);
             foreach (var seat in settlement.Seats)
             {
@@ -383,7 +386,7 @@ public sealed class MauBinhTableTests
                     await SendAsync(MauBinhWire.Arranged, Shuffled());
                     break;
                 case 1:
-                    await SendAsync(MauBinhWire.Arranged, [.. AutoArrange.Best([.. seat.Hand.Select(code => new Card(code))]).Codes]);
+                    await SendAsync(MauBinhWire.Arranged, [.. AutoArrange.Best([.. seat.Hand.Select(code => new Card(code))], FlatScoopsRules.Rules).Codes]);
                     break;
                 case 2:
                     await SendAsync(MauBinhWire.Arranged, seat.Hand);
@@ -491,7 +494,7 @@ public sealed class MauBinhTableTests
             }
             else
             {
-                Assert.False(Arrangement.Of(rows.Select(code => new Card(code))).IsFouled);
+                Assert.False(FlatScoopsRules.Rules.IsFouled(Arrangement.Of(rows.Select(code => new Card(code)))));
                 tally.Laid++;
             }
         }

@@ -48,19 +48,24 @@ public sealed record SeatArranging(ImmutableArray<Card> Hand, Arrangement Curren
 /// changes this one. Every seat arranges at once, no turns. A seat moves cards (<c>606</c>), says "Xếp xong" (<c>603</c>),
 /// takes it back with "Xếp lại" (<c>604</c>) or declares a Mậu Binh with "Báo Binh" (<c>605</c>, final). The round closes
 /// when every seat has said it is done, or when the clock says so; a seat still arranging then is laid out by
-/// <see cref="AutoArrange"/> (owner, L6), and a Mậu Binh nobody declared plays as rows (owner, L5).
+/// <see cref="AutoArrange"/> (owner, L6), and a Mậu Binh nobody declared plays as rows (owner, L5). It is played under one
+/// version's rules (<see cref="Rules"/>), from its start to its settlement.
 /// </summary>
 public sealed class Round
 {
     private readonly ImmutableSortedDictionary<int, SeatArranging> _seats;
 
-    private Round(Deal deal, ImmutableSortedDictionary<int, SeatArranging> seats)
+    private Round(Deal deal, IMauBinhRules rules, ImmutableSortedDictionary<int, SeatArranging> seats)
     {
         Deal = deal;
+        Rules = rules;
         _seats = seats;
     }
 
     public Deal Deal { get; }
+
+    /// <summary>The version's rules: the server's layout of a seat that ran out of time and the settlement are theirs.</summary>
+    public IMauBinhRules Rules { get; }
 
     /// <summary>By ascending seat.</summary>
     public ImmutableArray<int> Seats => [.. _seats.Keys];
@@ -68,10 +73,11 @@ public sealed class Round
     /// <summary>Every seat has said "Xếp xong" or declared: the round can close now.</summary>
     public bool AllSubmitted => _seats.Values.All(s => s.Submitted);
 
-    public static Round Start(Deal deal)
+    public static Round Start(Deal deal, IMauBinhRules rules)
     {
         ArgumentNullException.ThrowIfNull(deal);
-        return new Round(deal, deal.Hands.ToImmutableSortedDictionary(h => h.Seat, h => new SeatArranging(h.Cards, Arrangement.Of(h.Cards), false, null)));
+        ArgumentNullException.ThrowIfNull(rules);
+        return new Round(deal, rules, deal.Hands.ToImmutableSortedDictionary(h => h.Seat, h => new SeatArranging(h.Cards, Arrangement.Of(h.Cards), false, null)));
     }
 
     /// <summary>Where a seat of the round stands.</summary>
@@ -123,7 +129,7 @@ public sealed class Round
             var rows = state.Current;
             if (!state.Submitted)
             {
-                rows = AutoArrange.Best(state.Hand);
+                rows = AutoArrange.Best(state.Hand, Rules);
                 arranged.Add(seat);
             }
 
@@ -131,10 +137,10 @@ public sealed class Round
         }
 
         var played = plays.MoveToImmutable();
-        return new RoundClosed(played, arranged.ToImmutable(), Settlement.Settle(played, stake, rakeBasisPoints));
+        return new RoundClosed(played, arranged.ToImmutable(), Settlement.Settle(played, Rules, stake, rakeBasisPoints));
     }
 
-    private RoundMove Accept(int seat, SeatArranging state) => new(new Round(Deal, _seats.SetItem(seat, state)), null);
+    private RoundMove Accept(int seat, SeatArranging state) => new(new Round(Deal, Rules, _seats.SetItem(seat, state)), null);
 
     private RoundMove Arranging(int seat, IReadOnlyList<int>? codes, Func<SeatArranging, Arrangement, RoundMove> accept)
     {

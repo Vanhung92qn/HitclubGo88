@@ -1,3 +1,5 @@
+using Games.MauBinh.FlatScoops;
+
 namespace Games.MauBinh.Tests;
 
 /// <summary>
@@ -22,7 +24,7 @@ public sealed class RoundPropertyTests
             var players = 2 + rnd.NextBelow(3);
             var seats = Enumerable.Range(0, 4).OrderBy(_ => rnd.Next()).Take(players).ToArray();
             var deal = rnd.NextBelow(20) == 0 ? RiggedDeal(seats, rnd) : Deal.Shuffle(seats, rnd);
-            var round = Round.Start(deal);
+            var round = Round.Start(deal, FlatScoopsRules.Rules);
             foreach (var hand in deal.Hands)
             {
                 var codes = hand.Cards.Select(c => c.Code).ToArray();
@@ -72,7 +74,7 @@ public sealed class RoundPropertyTests
             {
                 // The record of one round in ten, written and read back, settles the same way.
                 var record = RoundTranscript.Of(round, closed);
-                var read = RoundTranscript.Decode(record.Encode());
+                var read = RoundTranscript.Decode(record.Encode(), FlatScoopsRules.Rules);
                 Assert.NotNull(read);
                 Assert.Equal(record.Encode(), read.Encode());
                 Assert.Equal(closed.Settlement.Seats.Select(x => (x.Seat, x.Net, x.Rake)), read.Replay(stake, Settlement.DefaultRakeBasisPoints).Seats.Select(x => (x.Seat, x.Net, x.Rake)));
@@ -97,7 +99,7 @@ public sealed class RoundPropertyTests
     {
         var seats = s.Seats;
         var n = seats.Length;
-        var hold = Settlement.MaximumLoss(stake, n);
+        var hold = Settlement.MaximumLoss(FlatScoopsRules.Rules, stake, n);
         Assert.Equal(0, seats.Sum(x => x.Total));
         Assert.Equal(0, seats.Sum(x => x.Net) + s.Rake);
         Assert.Equal(s.Rake, seats.Sum(x => x.Rake));
@@ -117,7 +119,7 @@ public sealed class RoundPropertyTests
 
             var play = round.Plays.Single(p => p.Seat == seat.Seat);
             Assert.Equal(play.Natural, seat.Natural);
-            var standing = play.Natural is not null ? SeatStanding.Natural : play.Arrangement.IsFouled ? SeatStanding.Fouled : SeatStanding.Compared;
+            var standing = play.Natural is not null ? SeatStanding.Natural : FlatScoopsRules.Rules.IsFouled(play.Arrangement) ? SeatStanding.Fouled : SeatStanding.Compared;
             Assert.Equal(standing, seat.Standing);
             saw(standing.ToString().ToLowerInvariant());
             if (seat.Scoop > 0)
@@ -164,7 +166,7 @@ public sealed class RoundPropertyTests
 
         foreach (var seat in round.Arranged)
         {
-            Assert.False(round.Plays.Single(p => p.Seat == seat).Arrangement.IsFouled);
+            Assert.False(FlatScoopsRules.Rules.IsFouled(round.Plays.Single(p => p.Seat == seat).Arrangement));
             saw("arranged");
         }
 

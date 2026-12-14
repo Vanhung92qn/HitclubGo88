@@ -29,9 +29,10 @@ public sealed record SeenHand(int Seat, ImmutableArray<Card> Cards, bool Done, N
 /// one the people pay most for is laid out. Told to give the round it does the opposite with the same list: the strongest layout
 /// that still loses to the people — the server's own when that one does — so that the person beats a good hand, by little.
 /// </summary>
+/// <param name="rules">The version's rules: what is sound, what a row wins, the server's layout and the settlement.</param>
 /// <param name="candidates">The layouts settled when the bots play to win.</param>
 /// <param name="givingTries">The sound layouts settled at the most when the bots give the round away.</param>
-public sealed class SuperExpertArranger(int candidates = 48, int givingTries = 1_500)
+public sealed class SuperExpertArranger(IMauBinhRules rules, int candidates = 48, int givingTries = 1_500)
 {
     private const int Full = (1 << Arrangement.Size) - 1;
 
@@ -41,7 +42,7 @@ public sealed class SuperExpertArranger(int candidates = 48, int givingTries = 1
     {
         ArgumentNullException.ThrowIfNull(hand);
         ArgumentNullException.ThrowIfNull(others);
-        var auto = AutoArrange.Best(hand);
+        var auto = AutoArrange.Best(hand, rules);
         var natural = NaturalSearch.Find(hand, auto);
         var people = others.Where(other => other.IsPerson).Select(other => other.Seat).ToHashSet();
         if (people.Count == 0)
@@ -53,7 +54,7 @@ public sealed class SuperExpertArranger(int candidates = 48, int givingTries = 1
         long PeopleGet(ArrangedHand mine)
         {
             long total = 0;
-            foreach (var settled in Settlement.Settle([new SeatPlay(seat, mine.Rows, mine.Natural), .. plays], stake: 1, rakeBasisPoints: 0).Seats)
+            foreach (var settled in Settlement.Settle([new SeatPlay(seat, mine.Rows, mine.Natural), .. plays], rules, stake: 1, rakeBasisPoints: 0).Seats)
             {
                 total += people.Contains(settled.Seat) ? settled.Total : 0;
             }
@@ -126,7 +127,7 @@ public sealed class SuperExpertArranger(int candidates = 48, int givingTries = 1
     }
 
     // Every sound split of the hand, the most it wins from the people row by row first.
-    private static IEnumerable<Arrangement> SoundSplits(IReadOnlyList<Card> hand, List<SeatPlay> plays, HashSet<int> people)
+    private IEnumerable<Arrangement> SoundSplits(IReadOnlyList<Card> hand, List<SeatPlay> plays, HashSet<int> people)
     {
         var rowKeys = new long[Full + 1];
         var marks = new int[Full + 1];
@@ -138,7 +139,7 @@ public sealed class SuperExpertArranger(int candidates = 48, int givingTries = 1
         }
 
         // Only rows the settlement will compare: a Mậu Binh or a fouled hand pays by what it is, whatever this seat lays out.
-        var theirs = plays.Where(play => people.Contains(play.Seat) && play.Natural is null && !play.Arrangement.IsFouled)
+        var theirs = plays.Where(play => people.Contains(play.Seat) && play.Natural is null && !rules.IsFouled(play.Arrangement))
             .Select(play => (Back: ExpertArranger.Of(play.Arrangement.Back), Middle: ExpertArranger.Of(play.Arrangement.Middle), Front: ExpertArranger.Of(play.Arrangement.Front)))
             .ToArray();
         var back = new int[Full + 1];
@@ -146,13 +147,13 @@ public sealed class SuperExpertArranger(int candidates = 48, int givingTries = 1
         var front = new int[Full + 1];
         foreach (var mask in ExpertArranger.Fives)
         {
-            back[mask] = theirs.Sum(other => ExpertArranger.Count(rowKeys[mask], marks[mask], other.Back, RowPosition.Back));
-            middle[mask] = theirs.Sum(other => ExpertArranger.Count(rowKeys[mask], marks[mask], other.Middle, RowPosition.Middle));
+            back[mask] = theirs.Sum(other => ExpertArranger.Count(rules, rowKeys[mask], marks[mask], other.Back, RowPosition.Back));
+            middle[mask] = theirs.Sum(other => ExpertArranger.Count(rules, rowKeys[mask], marks[mask], other.Middle, RowPosition.Middle));
         }
 
         foreach (var mask in ExpertArranger.Threes)
         {
-            front[mask] = theirs.Sum(other => ExpertArranger.Count(rowKeys[mask], marks[mask], other.Front, RowPosition.Front));
+            front[mask] = theirs.Sum(other => ExpertArranger.Count(rules, rowKeys[mask], marks[mask], other.Front, RowPosition.Front));
         }
 
         var splits = new List<(int Score, int Back, int Middle)>(72_072);
@@ -171,7 +172,7 @@ public sealed class SuperExpertArranger(int candidates = 48, int givingTries = 1
         foreach (var (_, b, m) in splits)
         {
             var rows = Arrangement.Of([.. ExpertArranger.Pick(hand, b), .. ExpertArranger.Pick(hand, m), .. ExpertArranger.Pick(hand, Full ^ b ^ m)]);
-            if (!rows.IsFouled)
+            if (!rules.IsFouled(rows))
             {
                 yield return rows;
             }
@@ -179,14 +180,14 @@ public sealed class SuperExpertArranger(int candidates = 48, int givingTries = 1
     }
 
     // A seat that is done lays out what it laid out; one that is not, as the server would, and declares what it holds.
-    private static SeatPlay Expected(SeenHand other)
+    private SeatPlay Expected(SeenHand other)
     {
         if (other.Done)
         {
             return new SeatPlay(other.Seat, Arrangement.Of(other.Cards), other.Natural);
         }
 
-        var rows = AutoArrange.Best(other.Cards);
+        var rows = AutoArrange.Best(other.Cards, rules);
         var natural = NaturalSearch.Find(other.Cards, rows);
         return natural is { } declared ? new SeatPlay(other.Seat, declared.Rows, declared.Natural) : new SeatPlay(other.Seat, rows, null);
     }

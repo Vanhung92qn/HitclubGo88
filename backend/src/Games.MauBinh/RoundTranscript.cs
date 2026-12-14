@@ -5,7 +5,8 @@ namespace Games.MauBinh;
 /// <summary>
 /// A round as it is kept once it is over: the deal, and what every seat played — its rows, the Mậu Binh it declared, and
 /// whether the server laid it out. Enough to settle the round again (<see cref="Replay"/>) and find a settlement that
-/// balances and pays the wrong seat. Mậu Binh has no moves that matter to the result but the last layout of each seat
+/// balances and pays the wrong seat. The bytes do not name the version: whoever reads them knows the game they belong to and
+/// reads them under its rules (<see cref="Decode"/>), which judge the server's layouts and settle the round again. Mậu Binh has no moves that matter to the result but the last layout of each seat
 /// (<c>606</c> is arranging, not playing), so the record keeps those and nothing in between.
 /// <para>It holds every hand of the deal: it is written (<see cref="Encode"/>) only when the round is over and every card
 /// in it is public (the result shows them).</para>
@@ -32,9 +33,10 @@ public sealed class RoundTranscript
     private const int ArrangedBit = 0x80;
     private const int CodeMask = 0x7F;
 
-    public RoundTranscript(Deal deal, ImmutableArray<SeatPlay> plays, ImmutableArray<int> arranged)
+    public RoundTranscript(Deal deal, ImmutableArray<SeatPlay> plays, ImmutableArray<int> arranged, IMauBinhRules rules)
     {
         ArgumentNullException.ThrowIfNull(deal);
+        ArgumentNullException.ThrowIfNull(rules);
         if (plays.IsDefault || arranged.IsDefault)
         {
             throw new ArgumentException("A transcript has every seat's play and the seats laid out (empty arrays, not none).", nameof(plays));
@@ -63,7 +65,7 @@ public sealed class RoundTranscript
                 throw new ArgumentException($"Seat {hand.Seat} is not the Mậu Binh it is recorded as.", nameof(plays));
             }
 
-            if (arranged.Contains(hand.Seat) && (play.Natural is not null || !AutoArrange.Best(hand.Cards).Codes.SequenceEqual(play.Arrangement.Codes)))
+            if (arranged.Contains(hand.Seat) && (play.Natural is not null || !AutoArrange.Best(hand.Cards, rules).Codes.SequenceEqual(play.Arrangement.Codes)))
             {
                 throw new ArgumentException($"Seat {hand.Seat} is recorded as laid out by the server, in rows the server would not lay out.", nameof(arranged));
             }
@@ -77,9 +79,13 @@ public sealed class RoundTranscript
         Deal = deal;
         Plays = plays;
         Arranged = arranged;
+        Rules = rules;
     }
 
     public Deal Deal { get; }
+
+    /// <summary>The version's rules the round is read, and settled again, under.</summary>
+    public IMauBinhRules Rules { get; }
 
     /// <summary>By ascending seat.</summary>
     public ImmutableArray<SeatPlay> Plays { get; }
@@ -90,11 +96,11 @@ public sealed class RoundTranscript
     {
         ArgumentNullException.ThrowIfNull(round);
         ArgumentNullException.ThrowIfNull(closed);
-        return new RoundTranscript(round.Deal, closed.Plays, closed.Arranged);
+        return new RoundTranscript(round.Deal, closed.Plays, closed.Arranged, round.Rules);
     }
 
-    /// <summary>The round settled again from its record, under the rules of now.</summary>
-    public Settlement Replay(long stake, int rakeBasisPoints) => Settlement.Settle(Plays, stake, rakeBasisPoints);
+    /// <summary>The round settled again from its record, under the rules it is read under.</summary>
+    public Settlement Replay(long stake, int rakeBasisPoints) => Settlement.Settle(Plays, Rules, stake, rakeBasisPoints);
 
     public byte[] Encode()
     {
@@ -114,9 +120,10 @@ public sealed class RoundTranscript
         return [.. bytes];
     }
 
-    /// <summary>A record read back; null for bytes that are not one spelling of format 1.</summary>
-    public static RoundTranscript? Decode(ReadOnlySpan<byte> bytes)
+    /// <summary>A record read back under a version's rules; null for bytes that are not one spelling of format 1 under them.</summary>
+    public static RoundTranscript? Decode(ReadOnlySpan<byte> bytes, IMauBinhRules rules)
     {
+        ArgumentNullException.ThrowIfNull(rules);
         try
         {
             if (bytes.Length < 1)
@@ -166,7 +173,7 @@ public sealed class RoundTranscript
                 }
             }
 
-            return new RoundTranscript(deal, plays.MoveToImmutable(), arranged.ToImmutable());
+            return new RoundTranscript(deal, plays.MoveToImmutable(), arranged.ToImmutable(), rules);
         }
         catch (Exception error) when (error is ArgumentException or FormatException)
         {

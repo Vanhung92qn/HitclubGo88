@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using Games.MauBinh.FlatScoops;
 
 namespace Games.MauBinh.Tests;
 
@@ -147,7 +148,7 @@ public sealed class ClientOracleTests
 
             // The public face of the same verdicts.
             var arrangement = Arrangement.Of(cs.Select(c => new Card(c)));
-            Assert.Equal(expected.Item2 < 0 || expected.Item3 < 0, arrangement.IsFouled);
+            Assert.Equal(expected.Item2 < 0 || expected.Item3 < 0, FlatScoopsRules.Rules.IsFouled(arrangement));
             Assert.Equal(expected.Item1 != 0, Naturals.Of(arrangement) is not null);
 
             kinds[$"{p[0]}:{p[2]}"] = kinds.GetValueOrDefault($"{p[0]}:{p[2]}") + 1;

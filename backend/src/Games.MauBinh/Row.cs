@@ -81,13 +81,6 @@ public static class RowMark
         > PairBand => RowKind.Pair,
         _ => RowKind.HighCard,
     };
-
-    /// <summary>
-    /// How many chi a row wins when it wins its row (<c>getSpecialCard</c>, BV:3629-3636 — the owner chose the client's
-    /// table, 2026-10-27): a triple in the three-card row 3; in the middle a full house 2, four of a kind 7, a straight
-    /// flush 9; in the "Chi 1" row four of a kind 4, a straight flush 5; anything else 1.
-    /// </summary>
-    public static int Multiplier(int mark, RowPosition position) => ClientRules.Multiplier(mark, (int)position + 1);
 }
 
 /// <summary>

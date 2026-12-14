@@ -1,6 +1,7 @@
 using System.Diagnostics.Metrics;
 using System.Text.Json.Nodes;
 using Games.MauBinh;
+using Games.MauBinh.FlatScoops;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
 using Platform.GameHost.Games.MauBinh;
@@ -88,7 +89,7 @@ public sealed class MauBinhOnPostgresTests(PostgresFixture fixture)
 
         // The record replays the round: the deal, the rows each seat played, the dragon declared, the same money.
         Assert.Equal(RoundTranscript.Format, await db.ScalarAsync<short>($"SELECT record_format FROM game.card_round WHERE id = {round}"));
-        var record = RoundTranscript.Decode(await db.ScalarAsync<byte[]>($"SELECT record FROM game.card_round WHERE id = {round}"))!;
+        var record = RoundTranscript.Decode(await db.ScalarAsync<byte[]>($"SELECT record FROM game.card_round WHERE id = {round}"), FlatScoopsRules.Rules)!;
         Assert.Equal([Codes(Plain), Codes(Dragon), Codes(Flushes)], record.Plays.Select(play => play.Arrangement.Codes.ToArray()));
         Assert.Equal([null, NaturalKind.Dragon, null], record.Plays.Select(play => play.Natural));
         Assert.Empty(record.Arranged);

@@ -18,8 +18,8 @@ ngay). Tầng họ không ghi cứng gid — gid chỉ có ở bản cắm (`Mau
 
 | # | Luật | Nguồn | Mã |
 |---|---|---|---|
-| L1 | **Thưởng chi — bảng của CLIENT ĐÍCH Sunwin:** Xám ở Chi 3 ăn **3** · Cù lũ Chi 2 **2** · Tứ quý Chi 2 **7** · TPS Chi 2 **9** · Tứ quý Chi 1 **4** · TPS Chi 1 **5**; khác ⇒ 1. Chỉ **người thắng** chi đó ăn mức **của mình** | `getSpecialCard` BV:3629-3636 + `compareChi1/2/3` BV:2053-2066 + khoá nhãn `binh_*+N` TXT:295-300 (hai chỗ độc lập cùng một bảng). **Không** dùng số Go88 (6/4/16/20/8/10) | `RowMark.Multiplier`, `Settlement.RowChi` |
-| L2 | Sập hầm: thắng cả 3 chi một nhà ⇒ +3 từ nhà đó. Sập làng: sập hầm **mọi** nhà mình so chi cùng (ít nhất 2 nhà) ⇒ +6 mỗi nhà, **cộng dồn** với sập hầm | [GO88] đo trên dây | `Settlement.ScoopChi/ScoopAllChi` |
+| L1 | **Thưởng chi — bảng của CLIENT ĐÍCH Sunwin:** Xám ở Chi 3 ăn **3** · Cù lũ Chi 2 **2** · Tứ quý Chi 2 **7** · TPS Chi 2 **9** · Tứ quý Chi 1 **4** · TPS Chi 1 **5**; khác ⇒ 1. Chỉ **người thắng** chi đó ăn mức **của mình** | `getSpecialCard` BV:3629-3636 + `compareChi1/2/3` BV:2053-2066 + khoá nhãn `binh_*+N` TXT:295-300 (hai chỗ độc lập cùng một bảng). **Không** dùng số Go88 (6/4/16/20/8/10) | `FlatScoopsRules.RowMultiplier`, `Settlement.RowChi` |
+| L2 | Sập hầm: thắng cả 3 chi một nhà ⇒ +3 từ nhà đó. Sập làng: sập hầm **mọi** nhà mình so chi cùng (ít nhất 2 nhà) ⇒ +6 mỗi nhà, **cộng dồn** với sập hầm | [GO88] đo trên dây | `FlatScoopsRules.ScoopChi/ScoopAllChi` |
 | L3 | Mậu Binh (ăn trắng), mỗi nhà khác trả: 3 Sảnh 8 · 3 Thùng 8 · 6 Đôi 8 · 5 Đôi 1 Xám 10 · Đồng Hoa 30 · Sảnh Rồng 50 · Sảnh Rồng Đồng Hoa 100. Hai nhà cùng Mậu Binh: **payout cao hơn** ăn mức của mình, bằng nhau hoà | bảng duy nhất có (client Go88); Sunwin không có | `Naturals.Payout` |
 | L4 | Binh lủng: trả **6 chi** cho mỗi nhà so chi; gặp Mậu Binh trả mức Mậu Binh; hai nhà cùng lủng hoà. Tính ở chặng "So Binh" (`rp`) | suy từ cách client vẽ (lủng/Mậu Binh không so chi, BV:926-930, 1057-1075) | `Settlement.ShowdownChi` |
 | L5 | Mậu Binh chỉ được trả khi **báo binh** (`605`); server kiểm lại, sai ⇒ `{cmd:1,c:600}`. Không báo ⇒ chơi như bài thường | luồng nút của client | `Round.Declare` |
@@ -38,7 +38,7 @@ làng 6 = 26) và hơn lủng (6). Đạt được đúng biên: ba nhà Rồng 
   rồi hạng giảm dần) — `RowContest`. Client không bao giờ so giữa hai người (nó chỉ cộng `gr` server gửi), nên điểm đúng của
   client là đủ để mũi tên không cãi nhãn. Các hàm so của chính client có lỗi gọi K-Q-9 với K-Q-8 Mậu Thầu là **hoà** ⇒ không
   dùng chúng giữa hai người.
-- **Lủng = đúng hàm so của client** (`Arrangement.IsFouled`, kể cả lỗi hoà ở trên) — vì client tự hiện "Binh Lủng" lúc xếp từ
+- **Lủng = đúng hàm so của client** (`FlatScoopsRules.IsFouled`, kể cả lỗi hoà ở trên) — vì client tự hiện "Binh Lủng" lúc xếp từ
   chính hàm đó; server khác một nhánh là trả lủng một tay mà màn hình bảo "ổn".
 - **Nhận Mậu Binh = đúng `getMarkMauBinh` của client**, thêm một chỗ cố ý: 13 lá đồng chất ⇒ Sảnh Rồng Đồng Hoa (`rr` 11) — client
   không bao giờ tự nhận ra (chia không làm tròn, BV:2469) nhưng in đúng nhãn từ `r`/`rr` server gửi.

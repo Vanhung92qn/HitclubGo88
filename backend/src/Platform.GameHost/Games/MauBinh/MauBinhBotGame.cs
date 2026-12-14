@@ -1,4 +1,5 @@
 using Games.MauBinh;
+using Games.MauBinh.FlatScoops;
 using Platform.GameHost.CardBots;
 using Platform.Protocol.MauBinh;
 
@@ -21,12 +22,13 @@ internal sealed class MauBinhBotGame : ICardBotGame
     /// </remarks>
     public ICardBotPlayer NewPlayer(long playerId, CardBotSkill skill, long buyIn) => new MauBinhBotPlayer(
         playerId,
+        FlatScoopsRules.Rules,
         skill switch
         {
-            CardBotSkill.Novice => new NoviceArranger(),
-            CardBotSkill.Baseline => new BaselineArranger(),
-            _ => new ExpertArranger(),
+            CardBotSkill.Novice => new NoviceArranger(FlatScoopsRules.Rules),
+            CardBotSkill.Baseline => new BaselineArranger(FlatScoopsRules.Rules),
+            _ => new ExpertArranger(FlatScoopsRules.Rules),
         },
         new CryptoRandomSource(),
-        new SuperExpertArranger());
+        new SuperExpertArranger(FlatScoopsRules.Rules));
 }

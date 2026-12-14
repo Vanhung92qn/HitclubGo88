@@ -7,8 +7,8 @@ namespace Games.MauBinh;
 /// and never into a foul — a seat that lags or walks away is not made to pay double for it). Every split of 13 into
 /// 5 + 5 + 3 is tried — C(13,5) × C(8,5) = 72,072 — and the strongest sound one is kept: the highest "Chi 1" score, then
 /// middle, then three-card row; the first found among equals. Each five- and three-card subset is scored once (1,287 +
-/// 286), so a split costs two lookups. "Sound" is the client's own judgement (<see cref="Arrangement.IsFouled"/>), so the
-/// screen never shows "Binh Lủng" for it.
+/// 286), so a split costs two lookups. "Sound" is the version's judgement, its client's own (<see cref="IMauBinhRules.IsFouled"/>),
+/// so the screen never shows "Binh Lủng" for it.
 /// </summary>
 public static class AutoArrange
 {
@@ -17,9 +17,10 @@ public static class AutoArrange
     private static readonly int[] Fives = Subsets(5);
     private static readonly int[] Threes = Subsets(3);
 
-    public static Arrangement Best(IReadOnlyList<Card> hand)
+    public static Arrangement Best(IReadOnlyList<Card> hand, IMauBinhRules rules)
     {
         ArgumentNullException.ThrowIfNull(hand);
+        ArgumentNullException.ThrowIfNull(rules);
         if (hand.Count != Arrangement.Size || hand.Distinct().Count() != Arrangement.Size)
         {
             throw new ArgumentException($"A hand is {Arrangement.Size} distinct cards.", nameof(hand));
@@ -61,7 +62,7 @@ public static class AutoArrange
                 }
 
                 var candidate = Arrangement.Of([.. Pick(hand, back), .. Pick(hand, middle), .. Pick(hand, front)]);
-                if (candidate.IsFouled)
+                if (rules.IsFouled(candidate))
                 {
                     continue;
                 }

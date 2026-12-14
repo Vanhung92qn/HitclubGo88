@@ -54,10 +54,16 @@ public sealed class SeatResult
     /// </summary>
     public ImmutableArray<ImmutableArray<RowScore>> Rows { get; }
 
-    /// <summary><c>psh</c>, "Sập Hầm": +3 for each seat this one won all three rows from, −3 for each that did so to it.</summary>
+    /// <summary>
+    /// <c>psh</c>, "Sập Hầm": what this seat took from each seat it won all three rows from, less what it paid each seat that did
+    /// so to it (<see cref="IMauBinhRules.ScoopChi"/>).
+    /// </summary>
     public int Scoop { get; }
 
-    /// <summary><c>psl</c>, "Sập Làng": +6 from each other seat when this one scooped every seat it was compared with (two at least).</summary>
+    /// <summary>
+    /// <c>psl</c>, "Sập Làng": what this seat took from each other seat when it scooped every seat it was compared with (two at
+    /// least), or paid the seat that did so to it (<see cref="IMauBinhRules.ScoopAllChi"/>).
+    /// </summary>
     public int ScoopAll { get; }
 
     /// <summary><c>rp</c>, "So Binh": what Mậu Binh and Binh Lủng won and lost.</summary>
@@ -88,42 +94,28 @@ public sealed class SeatResult
 }
 
 /// <summary>
-/// Settling a round: every pair of seats once, symmetrically, then the scoops, then money. The rules the owner settled on
-/// 2026-10-27 (docs/THIET-KE-MAU-BINH.md §3; L1 the client's own row bonuses, L2–L4 and L7 as proposed):
+/// Settling a round under a version's rules (<see cref="IMauBinhRules"/>): every pair of seats once, symmetrically, then the
+/// scoops, then money (docs/THIET-KE-MAU-BINH.md §3):
 /// <list type="bullet">
-/// <item>Two compared seats, each row: the higher row wins <see cref="RowMark.Multiplier"/> of ITS OWN row (the client's
-/// <c>compareChi1/2/3</c>, BV:2053-2066); a tie is 0.</item>
-/// <item>"Sập Hầm": winning all three rows from one seat takes 3 more from it. "Sập Làng": doing that to every seat one
-/// was compared with, at least two of them, takes 6 more from each — on top of the 3.</item>
+/// <item>Two compared seats, each row: the higher row wins <see cref="IMauBinhRules.RowMultiplier"/> of ITS OWN row (the
+/// client's <c>compareChi1/2/3</c>, BV:2053-2066); a tie is 0.</item>
+/// <item>"Sập Hầm": winning all three rows from one seat takes <see cref="IMauBinhRules.ScoopChi"/> more from it. "Sập Làng":
+/// doing that to every seat one was compared with, at least <see cref="ScoopAllMinimumOpponents"/> of them, takes
+/// <see cref="IMauBinhRules.ScoopAllChi"/> more from each — on top of the scoop.</item>
 /// <item>"So Binh" (<c>rp</c>): a Mậu Binh takes its <see cref="Naturals.Payout"/> from every seat without one, a fouled
-/// one included; two Mậu Binh: the higher payout takes its own, equal ones draw. A fouled hand pays 6 to every compared
-/// seat; two fouled hands draw.</item>
+/// one included; two Mậu Binh: the higher payout takes its own, equal ones draw. A fouled hand pays
+/// <see cref="IMauBinhRules.FouledChi"/> to every compared seat; two fouled hands draw.</item>
 /// <item>Money: <c>tp × stake</c>; a winner pays the rake on its win, rounded down (2% — 200 basis points).</item>
 /// </list>
-/// Invariants, checked by the constructor's caller and by the tests on ten thousand rounds: Σ <c>tp</c> = 0,
+/// Invariants, checked before a settlement leaves and by the tests on ten thousand rounds: Σ <c>tp</c> = 0,
 /// Σ net + Σ rake = 0, every cell the negative of its mirror, no net below −<see cref="MaximumLoss"/>.
 /// </summary>
 public sealed class Settlement
 {
     public const int DefaultRakeBasisPoints = 200;
 
-    /// <summary>"Sập Hầm": 3 chi more from a seat that lost all three rows.</summary>
-    public const int ScoopChi = 3;
-
-    /// <summary>"Sập Làng": 6 chi more from each seat, cumulative with the scoop.</summary>
-    public const int ScoopAllChi = 6;
-
     /// <summary>"Sập Làng" needs this many compared seats besides the scooper ("from three players comparing rows").</summary>
     public const int ScoopAllMinimumOpponents = 2;
-
-    /// <summary>"Binh Lủng" pays this to every compared seat (three rows lost and scooped).</summary>
-    public const int FouledChi = 6;
-
-    /// <summary>
-    /// The most one seat can lose to one other in chi: the highest Mậu Binh (100) — more than rows ever take (the best
-    /// "Chi 1" row 5, middle 9, three-card row 3, scoop 3, scoop-all 6: 26) and more than a foul (6).
-    /// </summary>
-    public const int MaximumChiPerOpponent = Naturals.HighestPayout;
 
     private const int BasisPointsPerWhole = 10_000;
 
@@ -134,8 +126,9 @@ public sealed class Settlement
 
     public const int MaximumPlayers = 4;
 
-    private Settlement(long stake, int rakeBasisPoints, ImmutableArray<SeatResult> seats)
+    private Settlement(IMauBinhRules rules, long stake, int rakeBasisPoints, ImmutableArray<SeatResult> seats)
     {
+        Rules = rules;
         Stake = stake;
         RakeBasisPoints = rakeBasisPoints;
         Seats = seats;
@@ -146,6 +139,9 @@ public sealed class Settlement
         AnyScoopAll = seats.Any(s => s.ScoopAll != 0);
         AnyShowdown = seats.Any(s => s.Standing != SeatStanding.Compared);
     }
+
+    /// <summary>The version's rules the round was settled under.</summary>
+    public IMauBinhRules Rules { get; }
 
     public long Stake { get; }
 
@@ -171,24 +167,29 @@ public sealed class Settlement
     /// <summary><c>hb</c>: a Mậu Binh or a Binh Lủng — the client plays "So Binh" and shows <c>rp</c> (BV:1057-1075).</summary>
     public bool AnyShowdown { get; }
 
-    /// <summary>The hold of one seat: the most it can lose in a round of <paramref name="dealt"/> seats at this stake.</summary>
-    public static long MaximumLoss(long stake, int dealt)
+    /// <summary>
+    /// The hold of one seat: the most it can lose in a round of <paramref name="dealt"/> seats at this stake, under these rules
+    /// (<see cref="IMauBinhRules.MaximumChiPerOpponent"/> for each other seat).
+    /// </summary>
+    public static long MaximumLoss(IMauBinhRules rules, long stake, int dealt)
     {
+        ArgumentNullException.ThrowIfNull(rules);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(stake);
         if (dealt is < MinimumPlayers or > MaximumPlayers)
         {
             throw new ArgumentOutOfRangeException(nameof(dealt), dealt, $"A round has {MinimumPlayers} to {MaximumPlayers} players.");
         }
 
-        var loss = checked((dealt - 1) * MaximumChiPerOpponent * stake);
+        var loss = checked((dealt - 1) * rules.MaximumChiPerOpponent * stake);
         return loss <= MaximumWireAmount
             ? loss
             : throw new ArgumentOutOfRangeException(nameof(stake), stake, "The hold would not fit a JavaScript number.");
     }
 
-    public static Settlement Settle(IReadOnlyList<SeatPlay> plays, long stake, int rakeBasisPoints = DefaultRakeBasisPoints)
+    public static Settlement Settle(IReadOnlyList<SeatPlay> plays, IMauBinhRules rules, long stake, int rakeBasisPoints = DefaultRakeBasisPoints)
     {
         ArgumentNullException.ThrowIfNull(plays);
+        ArgumentNullException.ThrowIfNull(rules);
         if (plays.Count is < MinimumPlayers or > MaximumPlayers)
         {
             throw new ArgumentException($"A round has {MinimumPlayers} to {MaximumPlayers} players, not {plays.Count}.", nameof(plays));
@@ -199,7 +200,7 @@ public sealed class Settlement
             throw new ArgumentOutOfRangeException(nameof(rakeBasisPoints), rakeBasisPoints, "The rake is 0 to 9,999 basis points.");
         }
 
-        _ = MaximumLoss(stake, plays.Count);
+        _ = MaximumLoss(rules, stake, plays.Count);
         var ordered = plays.OrderBy(p => p.Seat).ToArray();
         for (var i = 1; i < ordered.Length; i++)
         {
@@ -225,7 +226,7 @@ public sealed class Settlement
 
         var n = ordered.Length;
         var standing = ordered.Select(p => p.Natural is not null ? SeatStanding.Natural
-            : p.Arrangement.IsFouled ? SeatStanding.Fouled : SeatStanding.Compared).ToArray();
+            : rules.IsFouled(p.Arrangement) ? SeatStanding.Fouled : SeatStanding.Compared).ToArray();
 
         // rows[seat][row][opponent index]; computed ONCE per pair and mirrored, so a cell is always the negative of its
         // mirror — two separate computations are how a table stops summing to zero, and only in rare rounds.
@@ -244,14 +245,14 @@ public sealed class Settlement
                 {
                     foreach (var position in Enum.GetValues<RowPosition>())
                     {
-                        var chi = RowChi(ordered[i].Arrangement.Row(position), ordered[j].Arrangement.Row(position), position);
+                        var chi = RowChi(rules, ordered[i].Arrangement.Row(position), ordered[j].Arrangement.Row(position), position);
                         rows[i][(int)position][j] = chi;
                         rows[j][(int)position][i] = -chi;
                     }
                 }
                 else
                 {
-                    var chi = ShowdownChi(ordered[i], standing[i], ordered[j], standing[j]);
+                    var chi = ShowdownChi(rules, ordered[i], standing[i], ordered[j], standing[j]);
                     showdown[i] += chi;
                     showdown[j] -= chi;
                 }
@@ -279,9 +280,10 @@ public sealed class Settlement
                 compared++;
                 if (rows[i].All(row => row[j] > 0))
                 {
+                    var chi = rules.ScoopChi(RowsLost(rows[i], j));
                     scooped.Add(j);
-                    scoop[i] += ScoopChi;
-                    scoop[j] -= ScoopChi;
+                    scoop[i] += chi;
+                    scoop[j] -= chi;
                 }
             }
 
@@ -289,8 +291,9 @@ public sealed class Settlement
             {
                 foreach (var j in scooped)
                 {
-                    scoopAll[i] += ScoopAllChi;
-                    scoopAll[j] -= ScoopAllChi;
+                    var chi = rules.ScoopAllChi(RowsLost(rows[i], j));
+                    scoopAll[i] += chi;
+                    scoopAll[j] -= chi;
                 }
             }
         }
@@ -307,26 +310,33 @@ public sealed class Settlement
             results[i] = new SeatResult(ordered[i].Seat, standing[i], ordered[i].Natural, cells, scoop[i], scoopAll[i], showdown[i], gross, rake);
         }
 
-        return Check(new Settlement(stake, rakeBasisPoints, [.. results]));
+        return Check(new Settlement(rules, stake, rakeBasisPoints, [.. results]));
     }
 
     /// <summary>The house's share of one win: rounded down, the rounding stays with the winner.</summary>
     public static long RakeOf(long win, int basisPoints) => (long)((Int128)win * basisPoints / BasisPointsPerWhole);
 
     // Each row of two compared seats: the winner takes its own row's multiplier (BV:2053-2066).
-    private static int RowChi(IReadOnlyList<Card> mine, IReadOnlyList<Card> theirs, RowPosition position)
+    private static int RowChi(IMauBinhRules rules, IReadOnlyList<Card> mine, IReadOnlyList<Card> theirs, RowPosition position)
     {
         var contest = RowContest.Compare(mine, theirs);
         return contest switch
         {
-            > 0 => RowMark.Multiplier(RowMark.Of(mine), position),
-            < 0 => -RowMark.Multiplier(RowMark.Of(theirs), position),
+            > 0 => rules.RowMultiplier(RowMark.Of(mine), position),
+            < 0 => -rules.RowMultiplier(RowMark.Of(theirs), position),
             _ => 0,
         };
     }
 
+    // What the scooped seat j lost to the scooper by its three rows: the scooper's cells against it, every one won.
+    private static int RowsLost(int[][] scooperRows, int j) => scooperRows.Sum(row => row[j]);
+
+    // A compared seat's three multipliers summed: what its rows are worth to the version's price of a foul.
+    private static int RowsWorth(IMauBinhRules rules, Arrangement arrangement) =>
+        Enum.GetValues<RowPosition>().Sum(position => rules.RowMultiplier(RowMark.Of(arrangement.Row(position)), position));
+
     // "So Binh" between two seats when at least one is not compared: positive, seat a wins.
-    private static int ShowdownChi(SeatPlay a, SeatStanding sa, SeatPlay b, SeatStanding sb)
+    private static int ShowdownChi(IMauBinhRules rules, SeatPlay a, SeatStanding sa, SeatPlay b, SeatStanding sb)
     {
         if (sa == SeatStanding.Natural || sb == SeatStanding.Natural)
         {
@@ -335,12 +345,12 @@ public sealed class Settlement
             return pa > pb ? pa : pa < pb ? -pb : 0;
         }
 
-        // Neither is a Mậu Binh, so at least one is fouled.
+        // Neither is a Mậu Binh, so at least one is fouled; the other, if it is not, was compared.
         return (sa, sb) switch
         {
             (SeatStanding.Fouled, SeatStanding.Fouled) => 0,
-            (SeatStanding.Fouled, _) => -FouledChi,
-            _ => FouledChi,
+            (SeatStanding.Fouled, _) => -rules.FouledChi(RowsWorth(rules, b.Arrangement)),
+            _ => rules.FouledChi(RowsWorth(rules, a.Arrangement)),
         };
     }
 
@@ -358,7 +368,7 @@ public sealed class Settlement
             throw new InvalidOperationException("The money of a round does not balance.");
         }
 
-        var hold = MaximumLoss(settlement.Stake, seats.Length);
+        var hold = MaximumLoss(settlement.Rules, settlement.Stake, seats.Length);
         foreach (var seat in seats)
         {
             if (seat.Net < -hold || seat.Gross > hold || seat.Rake < 0 || seat.Rake > Math.Max(seat.Gross, 0))

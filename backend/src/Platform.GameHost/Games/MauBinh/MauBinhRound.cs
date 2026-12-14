@@ -53,7 +53,8 @@ internal sealed class MauBinhRound : ITableRound, IWatchedRound, IRecordedRound
     }
 
     /// <summary>The round of a deal: nothing of it is told yet.</summary>
-    public static MauBinhRound Dealt(DealRequest request, Deal deal, int rakeBasisPoints)
+    /// <param name="rules">The version's rules the round is played, and settled, under.</param>
+    public static MauBinhRound Dealt(DealRequest request, Deal deal, IMauBinhRules rules, int rakeBasisPoints)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(deal);
@@ -62,7 +63,7 @@ internal sealed class MauBinhRound : ITableRound, IWatchedRound, IRecordedRound
             throw new ArgumentException("The cards were dealt to other seats than the request names.", nameof(deal));
         }
 
-        return new MauBinhRound(request.Seats, request.Stake, rakeBasisPoints, MauBinhRules.Round.Start(deal), begun: false, closed: false, clock: 0);
+        return new MauBinhRound(request.Seats, request.Stake, rakeBasisPoints, MauBinhRules.Round.Start(deal, rules), begun: false, closed: false, clock: 0);
     }
 
     public RoundStep Begin()

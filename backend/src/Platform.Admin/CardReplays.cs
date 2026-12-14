@@ -65,7 +65,7 @@ public static class CardReplays
             return gameId switch
             {
                 1 => OfTienLen(format, record, parameters),
-                4 => OfMauBinh(format, record),
+                4 => OfMauBinh(MauBinh.FlatScoops.FlatScoopsRules.Rules, format, record),
                 5 => OfLieng(format, record),
                 6 => OfPoker(format, record),
                 7 => OfXiTo(format, record),
@@ -167,14 +167,14 @@ public static class CardReplays
         };
     }
 
-    private static CardReplay OfMauBinh(short format, byte[] record)
+    private static CardReplay OfMauBinh(MauBinh.IMauBinhRules rules, short format, byte[] record)
     {
         if (format != MauBinh.RoundTranscript.Format)
         {
             return Unread($"Bản chép ván Mậu Binh dạng {format} không đọc ở đây (chỉ dạng {MauBinh.RoundTranscript.Format}).");
         }
 
-        if (MauBinh.RoundTranscript.Decode(record) is not { } transcript)
+        if (MauBinh.RoundTranscript.Decode(record, rules) is not { } transcript)
         {
             return Unread("Bản chép ván Mậu Binh không đọc được.");
         }

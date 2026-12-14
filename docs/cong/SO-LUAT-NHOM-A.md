@@ -1263,7 +1263,7 @@ Nguồn:
 | **Thưởng chi** | "Xám chi cuối: 6 chi. Cù Lũ chi giữa: 4 chi. Tứ Quý chi đầu: 8 chi. Tứ Quý chi giữa: 16 chi. Thùng Phá Sảnh chi giữa: 20 chi. Thùng Phá Sảnh chi đầu: 10 chi." Bắt gói cũ đo được Cù lũ chi giữa = 4 | L1, bảng của client Sunwin: Xám chi 3 = 3, Cù lũ chi 2 = 2, Tứ quý chi 2 = 7, TPS chi 2 = 9, Tứ quý chi 1 = 4, TPS chi 1 = 5 | **KHÁC** |
 | Mậu Binh (ăn trắng) | "6 Đôi: 8 chi. 3 Sảnh: 8 chi. 3 Thùng: 8 chi. 5 Đôi 1 Xám: 10 chi. Đồng Hoa: 30 chi. Sảnh Rồng: 50 chi. Sảnh Rồng Đồng Hoa: 100 chi." Client nhận theo `getMarkMauBinh` (`MauBinhCheckCard.ts:393-482`); như Sunwin, nó không bao giờ tự nhận Sảnh Rồng Đồng Hoa (`:423-425`) | L3: cùng bảng (lấy từ client Go88) | KHỚP theo bảng. Cách nhận cũng KHỚP [ĐO]: 0 tay lệch, số đo dưới bảng |
 | **Sập hầm, sập làng** | "Sập Hầm: Bị phạt thêm 1 lần tổng số chi đã thua cho nhà thắng sập hầm." "Sập Làng: Bị phạt thêm 2 lần tổng số chi đã thua cho nhà thắng sập làng." | L2: cố định +3 và +6 mỗi nhà, cộng dồn. Số đo cũ chỉ có ván không có thưởng chi, nơi "tổng số chi đã thua" = 3 | **KHÁC theo chữ** khi có thưởng chi. Chủ chốt theo ảnh [CHỦ 2026-12-13] (A11) |
-| **Báo "Binh lủng" khi hai chi bằng điểm** | Client so điểm `getMark`; bằng điểm thì so các lá từ cao xuống (`soSanhMauThau`, `MauBinhCheckCard.ts:235-249`), ở `MauBinhController.ts:811` | Server so bằng ba hàm của client Sunwin (`Arrangement.IsFouled`, `Arrangement.cs:44-51`) | **KHÁC** [ĐO] ở bốn nhóm, chỉ khi hai chi bằng điểm. Số đo dưới bảng; cách chọn ở §13.2 |
+| **Báo "Binh lủng" khi hai chi bằng điểm** | Client so điểm `getMark`; bằng điểm thì so các lá từ cao xuống (`soSanhMauThau`, `MauBinhCheckCard.ts:235-249`), ở `MauBinhController.ts:811` | Server so bằng ba hàm của client Sunwin (`FlatScoopsRules.IsFouled`, `FlatScoopsRules.cs:50-57`) | **KHÁC** [ĐO] ở bốn nhóm, chỉ khi hai chi bằng điểm. Số đo dưới bảng; cách chọn ở §13.2 |
 | **Binh lủng** | "Binh lủng: Mỗi chi thua đền x2." | L4: cố định 6 chi cho mỗi nhà so chi | **KHÁC theo chữ** khi nhà kia có thưởng chi. Chủ chốt nhân đôi kể cả thưởng [CHỦ 2026-12-13] (A12) |
 | Phế | Client không ghi. Bắt gói cũ: 2% trên tiền thắng, 7/7 mẫu | L7: 2% | KHỚP |
 | Mức giữ | — | (số ghế − 1) × 100 cược: một nhà mất tối đa 100 chi cho một nhà khác | Theo A11 (chủ chốt theo ảnh): 432 × ở bàn 4, chứng minh lại ở bước 2. Nếu sập nhân theo "tổng số chi đã thua", đường chi tối đa là TPS chi đầu 10 + TPS chi giữa 20 + Xám chi cuối 6 = 36, cộng sập hầm 36 và sập làng 72 = 144 > 100 ⇒ giữ 432 × cược ở bàn 4. Nếu cố định thì 36 + 3 + 6 = 45, vẫn giữ 300 × |
@@ -1313,7 +1313,10 @@ Nguồn:
 Mậu Binh Go88 là một **bản mới** của họ `MauBinh`: bảng thưởng chi khác, bộ chấm chi là của client Go88, có thể khác cả cách tính sập
 và lủng. Mã hiện ở tầng họ (một bản); bản thứ hai đến thì tách ngay (`CLAUDE.md` §2). Dự kiến hai bước như Tiến Lên và Sâm (plan
 gửi lead cổng sau khi xong Sâm):
-1. Tách luật Sunwin thành một bản, bản ghi vàng sinh trước khi sửa mã.
+1. Tách luật Sunwin thành một bản, bản ghi vàng sinh trước khi sửa mã. **Xong** (2026-12-14):
+   - M1 ghi vàng (`FlatScoopsGoldenTests`);
+   - M2 tách: phần khác giữa các bản ở `IMauBinhRules` (thưởng chi, lủng, giá sập hầm / sập làng / lủng, mức mất tối đa với một
+     nhà); bản Sunwin là `FlatScoops/FlatScoopsRules`. Bản ghi vàng không đổi một byte.
 2. Bản Go88:
    - bộ chấm chi (`ClientRules.Mark`, `RowMark`) và cách nhận Mậu Binh (`ClientRules.LocalNatural`) dùng lại nguyên: máy đối chứng
      không thấy chi nào, tay nào lệch (§13.1);
@@ -1327,7 +1330,7 @@ sập làng phạt thêm 1 / 2 lần tổng số chi đã thua, kể cả thư�
 ("Nhân đôi kể cả thưởng"). Plan ghi rõ: nhóm Thú / Thú
 (10.439 cặp dạng mỗi chiều) đi theo cách client đọc, khác luật thường.
 - **(a) Đã chọn**: bản Go88 lấy đúng phép thử của client Go88: so điểm, bằng điểm thì `soSanhMauThau` (`MauBinhController.ts:811`).
-  Bản Sunwin cũng đã lấy đúng phép thử của client Sunwin (`Arrangement.IsFouled`).
+  Bản Sunwin cũng đã lấy đúng phép thử của client Sunwin (`FlatScoopsRules.IsFouled`).
   - Không vá client. Chữ "Binh lủng" người chơi thấy lúc xếp luôn là điều server tính tiền.
   - Ba trong bốn nhóm lệch về đúng luật thường. Riêng nhóm Thú / Thú thì server theo cách client đọc sai luật thường; người chơi vẫn thấy
     chữ "Binh lủng" trước khi gửi bài.

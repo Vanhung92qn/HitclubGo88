@@ -35,23 +35,6 @@ public sealed class Arrangement
 
     public IEnumerable<int> Codes => Cards.Select(c => c.Code);
 
-    /// <summary>
-    /// "Binh Lủng" — the rows out of order — exactly as the client decides it while the player arranges (updateTextBinh,
-    /// BV:2954): sound when the middle is not below the three-card row (sosanhChi2vsChi1) and the "Chi 1" row is not
-    /// below the middle (sosanhChi3vsChi2), both by the client's own comparisons, quirks and all. A server that judged it
-    /// any other way would pay as fouled a hand the screen called sound, or the other way round.
-    /// </summary>
-    public bool IsFouled
-    {
-        get
-        {
-            var front = ClientRules.Keys(Front);
-            var middle = ClientRules.Keys(Middle);
-            var back = ClientRules.Keys(Back);
-            return !(ClientRules.CompareFiveWithThree(middle, front) >= 0 && ClientRules.CompareFive(back, middle) >= 0);
-        }
-    }
-
     public ImmutableArray<Card> Row(RowPosition position) => position switch
     {
         RowPosition.Back => Back,

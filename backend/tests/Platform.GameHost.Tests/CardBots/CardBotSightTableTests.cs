@@ -19,6 +19,7 @@ using System.Collections.Immutable;
 using System.Text.Json.Nodes;
 using LiengRules = Games.Lieng;
 using MauBinhRules = Games.MauBinh;
+using MauBinhFlatScoops = Games.MauBinh.FlatScoops.FlatScoopsRules;
 using PhomRules = Games.Phom;
 using PokerRules = Games.Poker;
 using SamLocRules = Games.SamLoc;
@@ -119,7 +120,7 @@ public sealed partial class CardBotTableTests
         // A person who takes their time: longer than any other bot's while over its rows (the world's bots: at most 45 s), within
         // what the last bot waits. Its rows still come after the person's: the rows it answers.
         var client = new LatePlayer(
-            new MauBinhBotPlayer(Person, new MauBinhRules.BaselineArranger(), new MauBinhRules.CryptoRandomSource()),
+            new MauBinhBotPlayer(Person, MauBinhFlatScoops.Rules, new MauBinhRules.BaselineArranger(MauBinhFlatScoops.Rules), new MauBinhRules.CryptoRandomSource()),
             MauBinhBotPlayer.LastBotWaits - TimeSpan.FromSeconds(4));
         await world.RunAsync(world.Director(botsPerTable: 3), (person, client), () => Commands(person.Watch).Contains(MauBinhWire.Finish), "the round's result");
 
@@ -410,14 +411,14 @@ public sealed partial class CardBotTableTests
         public TimeSpan DealAnimation => TimeSpan.FromMilliseconds(2_500);
 
         public ICardBotPlayer NewPlayer(long playerId, CardBotSkill skill, long buyIn) =>
-            new MauBinhBotPlayer(playerId, new CountingArranger(this), new MauBinhRules.CryptoRandomSource(), new MauBinhRules.SuperExpertArranger(candidates: 8, givingTries: 50));
+            new MauBinhBotPlayer(playerId, MauBinhFlatScoops.Rules, new CountingArranger(this), new MauBinhRules.CryptoRandomSource(), new MauBinhRules.SuperExpertArranger(MauBinhFlatScoops.Rules, candidates: 8, givingTries: 50));
 
         private sealed class CountingArranger(SeeingMauBinhBots game) : MauBinhRules.IArranger
         {
             public MauBinhRules.ArrangedHand Arrange(IReadOnlyList<MauBinhRules.Card> hand, int players, MauBinhRules.IRandomSource random)
             {
                 Interlocked.Increment(ref game._blind);
-                return new MauBinhRules.ArrangedHand(MauBinhRules.AutoArrange.Best(hand), null);
+                return new MauBinhRules.ArrangedHand(MauBinhRules.AutoArrange.Best(hand, MauBinhFlatScoops.Rules), null);
             }
         }
     }

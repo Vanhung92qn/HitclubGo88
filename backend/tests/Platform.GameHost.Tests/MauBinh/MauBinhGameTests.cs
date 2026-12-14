@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Games.MauBinh;
+using Games.MauBinh.FlatScoops;
 using Platform.GameHost.Games.MauBinh;
 using Platform.GameHost.Realtime;
 using Platform.GameHost.Tables;
@@ -169,7 +170,7 @@ public sealed class MauBinhGameTests
         Assert.Equal((50_000L, 1_000L), (end.Collected, end.Rake));
         Assert.Equal(TimeSpan.FromMilliseconds(7_000 + 1_500), end.ResultPhase);
         Assert.Equal(RoundTranscript.Format, end.Record.Format);
-        Assert.NotNull(RoundTranscript.Decode(end.Record.Bytes.Span));
+        Assert.NotNull(RoundTranscript.Decode(end.Record.Bytes.Span, FlatScoopsRules.Rules));
         Assert.Null(end.Memory);
 
         var told = Json(end.Result.Tell([new SeatPayout(0, 49_000, 549_000), new SeatPayout(1, -50_000, 250_000)]));
@@ -193,9 +194,9 @@ public sealed class MauBinhGameTests
         Assert.Empty(elapsed.Tell);
         var end = Assert.IsType<RoundEnd>(elapsed.Finished);
         Assert.Equal(0, end.Seats.Sum(s => s.Net) + end.Rake);
-        var record = RoundTranscript.Decode(end.Record.Bytes.Span)!;
+        var record = RoundTranscript.Decode(end.Record.Bytes.Span, FlatScoopsRules.Rules)!;
         Assert.Equal([1], record.Arranged);
-        Assert.False(record.Plays[1].Arrangement.IsFouled);
+        Assert.False(FlatScoopsRules.Rules.IsFouled(record.Plays[1].Arrangement));
     }
 
     [Fact]
@@ -205,7 +206,7 @@ public sealed class MauBinhGameTests
         var elapsed = Assert.IsType<RoundStep.Moved>(begun.Next.Elapsed(Assert.IsType<ClockRequest.For>(begun.Clock).Token));
         Assert.Equal(0, elapsed.MachineMoveFor);
         Assert.Equal([1], elapsed.MachineMovesAlsoFor);
-        Assert.Equal([0, 1], RoundTranscript.Decode(elapsed.Finished!.Record.Bytes.Span)!.Arranged);
+        Assert.Equal([0, 1], RoundTranscript.Decode(elapsed.Finished!.Record.Bytes.Span, FlatScoopsRules.Rules)!.Arranged);
 
         // The last seat done ends the round with no machine's move at all.
         var last = Step(Step(begun.Next, 0, MauBinhWire.Arranged, Codes(Dragon)).Next, 1, MauBinhWire.Arranged, Codes(Plain));

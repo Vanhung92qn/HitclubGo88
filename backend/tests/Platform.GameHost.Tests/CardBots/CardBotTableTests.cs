@@ -25,6 +25,7 @@ using Platform.Protocol.Tables;
 using Platform.Protocol.TienLen;
 using LiengRules = Games.Lieng;
 using MauBinhRules = Games.MauBinh;
+using MauBinhFlatScoops = Games.MauBinh.FlatScoops.FlatScoopsRules;
 using PhomRules = Games.Phom;
 using PokerRules = Games.Poker;
 using SamLocRules = Games.SamLoc;
@@ -615,7 +616,7 @@ public sealed partial class CardBotTableTests
 
         // The person — the owner, whose page says "ready" by itself when invited — and the bots, each ready as it sits: the
         // table counts down and deals the ready seats; everybody lays out rows; the round settles.
-        var client = new MauBinhBotPlayer(Person, new MauBinhRules.BaselineArranger(), new MauBinhRules.CryptoRandomSource());
+        var client = new MauBinhBotPlayer(Person, MauBinhFlatScoops.Rules, new MauBinhRules.BaselineArranger(MauBinhFlatScoops.Rules), new MauBinhRules.CryptoRandomSource());
         DateTimeOffset? dealtAt = null;
         DateTimeOffset? settledAt = null;
         await world.RunAsync(director, (person, client), () =>

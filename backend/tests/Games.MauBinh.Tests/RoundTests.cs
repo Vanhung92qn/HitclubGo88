@@ -1,3 +1,4 @@
+using Games.MauBinh.FlatScoops;
 using static Games.MauBinh.Tests.TestCards;
 
 namespace Games.MauBinh.Tests;
@@ -13,7 +14,7 @@ public sealed class RoundTests
         var rest = Enumerable.Range(0, 52).Select(c => new Card(c)).Where(c => !used.Contains(c)).Take(13).ToArray();
         dragon = [.. first.Codes];
         other = [.. rest.Select(c => c.Code)];
-        return Round.Start(new Deal([new SeatHand(0, first.Cards), new SeatHand(2, [.. rest])]));
+        return Round.Start(new Deal([new SeatHand(0, first.Cards), new SeatHand(2, [.. rest])]), FlatScoopsRules.Rules);
     }
 
     [Fact]
@@ -92,7 +93,7 @@ public sealed class RoundTests
 
         Assert.Equal([2], closed.Arranged);
         var laidOut = closed.Plays.Single(p => p.Seat == 2).Arrangement;
-        Assert.False(laidOut.IsFouled);
+        Assert.False(FlatScoopsRules.Rules.IsFouled(laidOut));
         Assert.Equal(50, closed.Settlement.Seats.Single(s => s.Seat == 0).Showdown);
         Assert.False(round.SeatOf(2).Submitted);
         Assert.Equal(closed.Settlement.Seats.Select(x => x.Net), round.Close(100).Settlement.Seats.Select(x => x.Net)); // the same round closes the same way
@@ -105,7 +106,7 @@ public sealed class RoundTests
         Assert.Equal([0, 1, 3], deal.Hands.Select(h => h.Seat));
         Assert.All(deal.Hands, h => Assert.Equal(13, h.Cards.Length));
         Assert.Equal(39, deal.Hands.SelectMany(h => h.Cards).Distinct().Count());
-        Assert.Equal(deal.Hands[0].Cards, Round.Start(deal).SeatOf(0).Current.Cards);
+        Assert.Equal(deal.Hands[0].Cards, Round.Start(deal, FlatScoopsRules.Rules).SeatOf(0).Current.Cards);
 
         Assert.Throws<InvalidOperationException>(() => Deal.Shuffle([0, 1], new Broken()));
     }

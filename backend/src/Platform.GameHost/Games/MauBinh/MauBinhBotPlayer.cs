@@ -23,7 +23,8 @@ namespace Platform.GameHost.Games.MauBinh;
 /// truth that fits what its frames say — one the seat's queue dropped — it arranges as a seat that sees its own hand (<paramref name="arranger"/>).
 /// </para>
 /// </summary>
-internal sealed class MauBinhBotPlayer(long playerId, IArranger arranger, IRandomSource random, SuperExpertArranger? sees = null) : ICardBotPlayer
+/// <param name="rules">The version's rules: a Mậu Binh the server refused is laid out as the server lays one out under them.</param>
+internal sealed class MauBinhBotPlayer(long playerId, IMauBinhRules rules, IArranger arranger, IRandomSource random, SuperExpertArranger? sees = null) : ICardBotPlayer
 {
     // gS of a 202 (MauBinhFrames): 4 while a round is arranged; 5 while its result shows.
     private const long Arranging = MauBinhWire.TableArranging;
@@ -303,7 +304,7 @@ internal sealed class MauBinhBotPlayer(long playerId, IArranger arranger, IRando
             ? sees.Arrange(_hand, _order.IndexOf(_me), others, sight.Give ? RoundIntent.Give : RoundIntent.Win)
             : arranger.Arrange(_hand, Math.Max(_players, 2), random);
         var declare = _laid.Natural is not null && !_declareRefused;
-        var rows = declare || _laid.Natural is null ? _laid.Rows : AutoArrange.Best(_hand);
+        var rows = declare || _laid.Natural is null ? _laid.Rows : AutoArrange.Best(_hand, rules);
         var command = declare ? MauBinhWire.Declare : MauBinhWire.Arranged;
         return new CardBotIntent(
             (declare ? "declare:" : "arranged:") + string.Join(',', rows.Codes.Select(code => code.ToString(CultureInfo.InvariantCulture))),

@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Games.MauBinh;
+using Games.MauBinh.FlatScoops;
 using Platform.GameHost.CardBots;
 using Platform.GameHost.Games.MauBinh;
 using Platform.Protocol.MauBinh;
@@ -55,7 +56,7 @@ public sealed class MauBinhBotPlayerTests
         Assert.Equal((MauBinhWire.Arranged, CardBotPace.Arrange), (rows.Command, rows.Pace));
         var laid = Arrangement.Of(CodesOf(rows.Body).Select(code => new Card(code)));
         Assert.Equal(Plain.Order(), laid.Codes.Order());
-        Assert.False(laid.IsFouled);
+        Assert.False(FlatScoopsRules.Rules.IsFouled(laid));
         Assert.Same(rows, bot.Want(Now.AddSeconds(1)));
 
         bot.Sent(rows, Now.AddSeconds(20));
@@ -80,7 +81,7 @@ public sealed class MauBinhBotPlayerTests
 
         var rows = Assert.IsType<CardBotIntent>(bot.Want(Now.AddSeconds(21)));
         Assert.Equal(MauBinhWire.Arranged, rows.Command);
-        Assert.False(Arrangement.Of(CodesOf(rows.Body).Select(code => new Card(code))).IsFouled);
+        Assert.False(FlatScoopsRules.Rules.IsFouled(Arrangement.Of(CodesOf(rows.Body).Select(code => new Card(code)))));
     }
 
     [Fact]
@@ -133,7 +134,7 @@ public sealed class MauBinhBotPlayerTests
         Assert.True(resumed.NearTheEnd);
     }
 
-    private static MauBinhBotPlayer Bot() => new(Me, new BaselineArranger(), new CryptoRandomSource());
+    private static MauBinhBotPlayer Bot() => new(Me, FlatScoopsRules.Rules, new BaselineArranger(FlatScoopsRules.Rules), new CryptoRandomSource());
 
     private static JsonArray Deal(int[] hand) => MauBinhFrames.Deal(hand, [Other, Me]);
 

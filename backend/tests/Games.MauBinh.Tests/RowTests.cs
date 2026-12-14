@@ -1,3 +1,4 @@
+using Games.MauBinh.FlatScoops;
 using static Games.MauBinh.Tests.TestCards;
 
 namespace Games.MauBinh.Tests;
@@ -40,7 +41,7 @@ public sealed class RowTests
     [InlineData("9h Th Jh Qh Kh", RowPosition.Back, 5)]
     [InlineData("8s 8c 8d Kh 2s", RowPosition.Back, 1)]
     public void A_row_wins_the_chi_of_the_client_table(string row, RowPosition position, int chi) =>
-        Assert.Equal(chi, RowMark.Multiplier(RowMark.Of(Row(row)), position));
+        Assert.Equal(chi, FlatScoopsRules.Rules.RowMultiplier(RowMark.Of(Row(row)), position));
 
     [Theory]
     [InlineData("Ks Qc 9d 5h 3s", "Kc Qd 8d 6h 4s", 1)] // the client's own comparison calls this a tie

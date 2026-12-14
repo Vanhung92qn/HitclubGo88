@@ -3,6 +3,44 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Mậu Binh Go88 bước M2: tách luật Sunwin thành bản `FlatScoops` (nhánh `portal/rules-a`)
+
+- **Việc:** bước M2 của plan Mậu Binh Go88. Phần khác giữa các bản Mậu Binh ra sau một interface; luật Sunwin thành bản đầu tiên.
+  Người chơi Sunwin không thấy gì khác: bản ghi vàng của M1 không đổi một byte.
+- **Tệp chính** (`backend/src/Games.MauBinh/`):
+  - `IMauBinhRules.cs` (mới). Sáu thứ mỗi bản tự nói: `RowMultiplier` (thưởng chi), `IsFouled` (lủng, theo đúng client của bản), `ScoopChi`,
+    `ScoopAllChi` (nhận R: số chi nhà bị sập thua nhà sập qua ba chi, gồm thưởng), `FouledChi` (nhận tổng hệ số ba chi của nhà so chi),
+    `MaximumChiPerOpponent`.
+  - `FlatScoops/FlatScoopsRules.cs` (mới): bản Sunwin, singleton `Rules`. Hằng `ScoopChi` 3, `ScoopAllChi` 6, `FouledChi` 6,
+    `MaximumChiPerOpponent` 100 chuyển từ `Settlement` sang đây; sập và lủng bỏ qua R và tổng hệ số. `IsFouled` là thân cũ của
+    `Arrangement.IsFouled`, `RowMultiplier` là `RowMark.Multiplier` cũ. Hai thành viên cũ bị xoá, để không đường nào lấy nhầm luật Sunwin.
+  - `Settlement`: `Settle(plays, rules, stake, rake)`, `MaximumLoss(rules, stake, dealt)`, thêm `Rules`. Tính R mỗi cặp sập, tổng hệ số của
+    nhà so chi khi gặp lủng. Ở bản Sunwin hai số đó không được dùng.
+  - `Round.Start(deal, rules)`: ván mang luật của nó tới lúc quyết toán. Tự xếp lúc đóng ván theo luật đó.
+  - `RoundTranscript`: `Decode(bytes, rules)`, `Of(round, closed)` lấy luật của ván; `Replay` quyết toán lại theo luật đã đọc.
+    - Khác plan: plan ghi `Replay(rules, …)` và "admin không đổi". Hàm dựng của bản chép kiểm ghế "server tự xếp" bằng `AutoArrange`, nên
+      đọc bản chép đã cần luật. Bản chép giữ luật từ lúc đọc; admin truyền luật.
+  - `AutoArrange.Best(hand, rules)`, `NaturalSearch.Find(hand, rules)`. Bốn bộ xếp bot nhận luật ở hàm dựng; `ExpertArranger.Count` nhận luật.
+- **Host:** `MauBinhGame` (giữ tiền, chia ván), `MauBinhRound.Dealt(…, rules, …)`, `MauBinhBotGame`, `MauBinhBotPlayer` (tham số luật mới,
+  cho lần xếp lại khi server từ chối Báo Binh) truyền thẳng `FlatScoopsRules.Rules`, như bước 1 của Sâm. Bảng bản (`MauBinhVariants`) để M4.
+  Admin `CardReplays` đọc gid 4 bằng `FlatScoopsRules.Rules`.
+- **Tệp Sunwin bị chạm:** mọi tệp trên (rules, host, admin) và bài: 10 tệp `Games.MauBinh.Tests`, 6 tệp `Platform.GameHost.Tests`
+  (`CardBotSightTableTests`, `CardBotTableTests`, `MauBinhBotPlayerTests`, `MauBinhGameTests`, `MauBinhOnPostgresTests`, `MauBinhTableTests`).
+  Đổi bài chỉ là thêm tham số luật.
+- **Kiểm (máy làn, không PG):**
+  - `dotnet build Platform.slnx --no-incremental` 0 cảnh báo;
+  - `Games.MauBinh.Tests` 144/144; bản ghi vàng không đổi (sha256 `62c5b061…`);
+  - `ClientOracleTests` có trong 144;
+  - GameHost: `MauBinhGameTests`, `MauBinhTableTests`, `MauBinhBotPlayerTests`, `MauBinhFramesTests`, `SteerableGamesTests` 54/54;
+    `CardBotSightTableTests` + `CardBotTableTests` 49/49 (7 phút);
+  - `Platform.Architecture.Tests` 96/96.
+  - `MauBinhOnPostgresTests` cần PG: lead chạy.
+- **Đột biến** (mỗi phép một mình, khôi phục bằng ghi tệp mới, build lại `--no-incremental` rồi chạy lại cho xanh): cho bản Sunwin tính sập
+  và lủng theo R như Go88 sẽ tính, để chứng minh bản ghi vàng nhìn xuyên qua interface:
+  - `ScoopChi` trả R: ĐỎ 4 bài (sập hầm có thưởng, mức giữ, sập làng có thưởng, băm). Sập hầm không thưởng vẫn xanh vì R = 3;
+  - `ScoopAllChi` trả 2R: ĐỎ 3 bài;
+  - `FouledChi` trả 2 × tổng hệ số: ĐỎ 2 bài (lủng gặp chi có thưởng, băm).
+
 ## 2026-12-14 — Mậu Binh Go88 bước M1: bản ghi vàng của luật Sunwin, trước khi tách bản (nhánh `portal/rules-a`)
 
 - **Việc:** bước M1 của plan Mậu Binh Go88 (lead cổng duyệt 2026-12-14, kèm sáu điều kiện).

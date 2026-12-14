@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
+using Games.MauBinh.FlatScoops;
 
 namespace Games.MauBinh.Tests;
 
@@ -112,7 +113,7 @@ public sealed class FlatScoopsGoldenTests
             Assert.Null(Naturals.Of(play.Arrangement));
         }
 
-        Assert.Equal(Expected[name], HandBuiltRounds.Describe(Settlement.Settle(plays, stake: 1_000)));
+        Assert.Equal(Expected[name], HandBuiltRounds.Describe(Settlement.Settle(plays, FlatScoopsRules.Rules, stake: 1_000)));
     }
 
     [Fact]
@@ -120,7 +121,7 @@ public sealed class FlatScoopsGoldenTests
     {
         Assert.Equal(HandBuiltRounds.All.Keys.Order(StringComparer.Ordinal), Expected.Keys.Order(StringComparer.Ordinal));
 
-        var settled = HandBuiltRounds.All.Values.Select(plays => (Plays: plays, Settlement: Settlement.Settle(plays, stake: 1))).ToArray();
+        var settled = HandBuiltRounds.All.Values.Select(plays => (Plays: plays, Settlement: Settlement.Settle(plays, FlatScoopsRules.Rules, stake: 1))).ToArray();
         var cells = settled.SelectMany(round => round.Settlement.Seats.SelectMany(seat => seat.Rows.Select((row, position) => (row, position)))
             .SelectMany(x => x.row.Where(cell => cell.Chi > 0).Select(cell => ((RowPosition)x.position, cell.Chi)))).ToHashSet();
         foreach (var bonus in new[] { (RowPosition.Back, 4), (RowPosition.Back, 5), (RowPosition.Middle, 2), (RowPosition.Middle, 7), (RowPosition.Middle, 9), (RowPosition.Front, 3) })
@@ -145,11 +146,11 @@ public sealed class FlatScoopsGoldenTests
     [InlineData(1_000_000L, 4, 300_000_000L)]
     [InlineData(30_000_000_000_000L, 4, 9_000_000_000_000_000L)]
     public void The_hold_is_a_hundred_chi_from_each_other_seat(long stake, int dealt, long hold) =>
-        Assert.Equal(hold, Settlement.MaximumLoss(stake, dealt));
+        Assert.Equal(hold, Settlement.MaximumLoss(FlatScoopsRules.Rules, stake, dealt));
 
     [Fact]
     public void A_hold_past_what_the_client_can_show_is_refused() =>
-        Assert.Throws<ArgumentOutOfRangeException>(() => Settlement.MaximumLoss(30_100_000_000_000, 4));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Settlement.MaximumLoss(FlatScoopsRules.Rules, 30_100_000_000_000, 4));
 
     [Fact]
     public void Every_round_and_every_layout_of_the_Sunwin_rules_does_what_it_did_before()
@@ -202,7 +203,7 @@ public sealed class FlatScoopsGoldenTests
             var players = 2 + random.NextBelow(3);
             int[] seats = [.. Enumerable.Range(0, Settlement.MaximumPlayers).OrderBy(_ => random.Next()).Take(players)];
             var deal = random.NextBelow(12) == 0 ? NaturalDeal(seats, random) : Deal.Shuffle(seats, random);
-            var round = Round.Start(deal);
+            var round = Round.Start(deal, FlatScoopsRules.Rules);
             block.Append(CultureInfo.InvariantCulture, $"round {r}\n");
             foreach (var hand in deal.Hands)
             {
@@ -273,7 +274,7 @@ public sealed class FlatScoopsGoldenTests
                     1 => Grouped(hand),
                     _ => Swapped(Grouped(hand), random),
                 };
-                var fouled = Arrangement.Of(codes.Select(code => new Card(code))).IsFouled;
+                var fouled = FlatScoopsRules.Rules.IsFouled(Arrangement.Of(codes.Select(code => new Card(code))));
                 saw(fouled ? "layoutFouled" : "layoutSound");
                 record.Append(fouled ? '1' : '0');
             }
@@ -308,22 +309,22 @@ public sealed class FlatScoopsGoldenTests
         for (var i = 0; i < hands.Count; i++)
         {
             var hand = hands[i];
-            var auto = AutoArrange.Best(hand);
-            var found = NaturalSearch.Find(hand);
-            var novice = new NoviceArranger().Arrange(hand, 4, new TestGenerator(i));
-            var baseline = new BaselineArranger().Arrange(hand, 4, new TestGenerator(i));
+            var auto = AutoArrange.Best(hand, FlatScoopsRules.Rules);
+            var found = NaturalSearch.Find(hand, FlatScoopsRules.Rules);
+            var novice = new NoviceArranger(FlatScoopsRules.Rules).Arrange(hand, 4, new TestGenerator(i));
+            var baseline = new BaselineArranger(FlatScoopsRules.Rules).Arrange(hand, 4, new TestGenerator(i));
             saw(found is null ? "notFound" : "found");
             lines.Add(string.Create(CultureInfo.InvariantCulture, $"hand {i} auto {Hash(Text(auto))} found {Hash(Text(found))} novice {Hash(Text(novice))} baseline {Hash(Text(baseline))}"));
         }
 
-        var expert = new ExpertArranger();
+        var expert = new ExpertArranger(FlatScoopsRules.Rules);
         for (var i = 0; i < 12; i++)
         {
             var laid = expert.Arrange(hands[i * 3], 2 + (i % 3), new TestGenerator(100 + i));
             lines.Add(string.Create(CultureInfo.InvariantCulture, $"expert {i} {Hash(Text(laid))}"));
         }
 
-        var super = new SuperExpertArranger();
+        var super = new SuperExpertArranger(FlatScoopsRules.Rules);
         var deals = new TestGenerator(20261217);
         for (var i = 0; i < 16; i++)
         {

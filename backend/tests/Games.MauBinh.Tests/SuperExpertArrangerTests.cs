@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Games.MauBinh.FlatScoops;
 
 namespace Games.MauBinh.Tests;
 
@@ -12,7 +13,7 @@ public sealed class SuperExpertArrangerTests(ITestOutputHelper output)
     public void Its_rows_are_a_sound_layout_of_exactly_the_cards_dealt()
     {
         var random = new TestGenerator(20261105);
-        var arranger = new SuperExpertArranger(candidates: 12, givingTries: 200);
+        var arranger = new SuperExpertArranger(FlatScoopsRules.Rules, candidates: 12, givingTries: 200);
         for (var deal = 0; deal < 8; deal++)
         {
             var dealt = Deal.Shuffle([0, 1], random);
@@ -21,7 +22,7 @@ public sealed class SuperExpertArrangerTests(ITestOutputHelper output)
             {
                 var laid = arranger.Arrange(dealt.Hands[0].Cards, 0, others, intent);
                 Assert.Equal(dealt.Hands[0].Cards.Select(card => card.Code).Order(), laid.Rows.Codes.Order());
-                Assert.True(laid.Natural is not null || !laid.Rows.IsFouled, $"Fouled: {laid.Rows}");
+                Assert.True(laid.Natural is not null || !FlatScoopsRules.Rules.IsFouled(laid.Rows), $"Fouled: {laid.Rows}");
             }
         }
     }
@@ -31,7 +32,7 @@ public sealed class SuperExpertArrangerTests(ITestOutputHelper output)
     [InlineData(4)]
     public void Bots_that_see_take_the_money_of_the_strongest_arranger_that_cannot(int seats)
     {
-        var (wins, chi, rounds) = Run(seats, new ExpertArranger(), RoundIntent.Win, rounds: 40, seed: 20261106);
+        var (wins, chi, rounds) = Run(seats, new ExpertArranger(FlatScoopsRules.Rules), RoundIntent.Win, rounds: 40, seed: 20261106);
         output.WriteLine($"{seats} seats, the person's seat (expert): won {wins}/{rounds}, {chi / (double)rounds:N1} chi a round");
         Assert.True(chi < 0, $"The person took {chi} chi.");
     }
@@ -41,7 +42,7 @@ public sealed class SuperExpertArrangerTests(ITestOutputHelper output)
     [InlineData(4)]
     public void Bots_told_to_give_the_round_lose_it_by_little(int seats)
     {
-        var (wins, chi, rounds) = Run(seats, new BaselineArranger(), RoundIntent.Give, rounds: 40, seed: 20261107);
+        var (wins, chi, rounds) = Run(seats, new BaselineArranger(FlatScoopsRules.Rules), RoundIntent.Give, rounds: 40, seed: 20261107);
         output.WriteLine($"{seats} seats, the person's seat (baseline) given the round: won {wins}/{rounds}, {chi / (double)rounds:N1} chi a round");
         Assert.True(wins * 10 >= rounds * 7, $"The person won {wins} of {rounds}.");
         Assert.InRange(chi / (double)rounds, 0, 8 * (seats - 1));
@@ -51,7 +52,7 @@ public sealed class SuperExpertArrangerTests(ITestOutputHelper output)
     public void A_person_who_is_done_is_answered_by_the_rows_they_laid_out()
     {
         var random = new TestGenerator(20261108);
-        var arranger = new SuperExpertArranger();
+        var arranger = new SuperExpertArranger(FlatScoopsRules.Rules);
         var better = 0;
         for (var deal = 0; deal < 20; deal++)
         {
@@ -59,14 +60,14 @@ public sealed class SuperExpertArrangerTests(ITestOutputHelper output)
             var person = dealt.Hands[1].Cards;
 
             // The person laid out rows the server would not: its strongest two five-card rows swapped for sound weaker ones.
-            var rows = new NoviceArranger().Arrange(person, 2, random).Rows;
+            var rows = new NoviceArranger(FlatScoopsRules.Rules).Arrange(person, 2, random).Rows;
             var known = new[] { new SeenHand(1, rows.Cards, Done: true, Natural: null, IsPerson: true) };
             var blind = new[] { new SeenHand(1, person, Done: false, Natural: null, IsPerson: true) };
             var seeing = arranger.Arrange(dealt.Hands[0].Cards, 0, known, RoundIntent.Win);
             var guessing = arranger.Arrange(dealt.Hands[0].Cards, 0, blind, RoundIntent.Win);
             var play = new SeatPlay(1, rows, null);
-            var got = Settlement.Settle([new SeatPlay(0, seeing.Rows, seeing.Natural), play], stake: 1, rakeBasisPoints: 0).Seats[0].Total;
-            var guessed = Settlement.Settle([new SeatPlay(0, guessing.Rows, guessing.Natural), play], stake: 1, rakeBasisPoints: 0).Seats[0].Total;
+            var got = Settlement.Settle([new SeatPlay(0, seeing.Rows, seeing.Natural), play], FlatScoopsRules.Rules, stake: 1, rakeBasisPoints: 0).Seats[0].Total;
+            var guessed = Settlement.Settle([new SeatPlay(0, guessing.Rows, guessing.Natural), play], FlatScoopsRules.Rules, stake: 1, rakeBasisPoints: 0).Seats[0].Total;
             Assert.True(got >= guessed, $"Seeing the rows took {got}, guessing them {guessed}.");
             better += got > guessed ? 1 : 0;
         }
@@ -78,7 +79,7 @@ public sealed class SuperExpertArrangerTests(ITestOutputHelper output)
     private static (int Wins, long Chi, int Rounds) Run(int seats, IArranger person, RoundIntent intent, int rounds, int seed)
     {
         var random = new TestGenerator(seed);
-        var arranger = new SuperExpertArranger();
+        var arranger = new SuperExpertArranger(FlatScoopsRules.Rules);
         var wins = 0;
         long chi = 0;
         for (var round = 0; round < rounds; round++)
@@ -102,7 +103,7 @@ public sealed class SuperExpertArrangerTests(ITestOutputHelper output)
                 seen.Add(new SeenHand(seat, laid.Rows.Cards, Done: true, laid.Natural, IsPerson: false));
             }
 
-            var total = Settlement.Settle(plays, stake: 1, rakeBasisPoints: 0).Seats.Single(line => line.Seat == personSeat).Total;
+            var total = Settlement.Settle(plays, FlatScoopsRules.Rules, stake: 1, rakeBasisPoints: 0).Seats.Single(line => line.Seat == personSeat).Total;
             chi += total;
             wins += total > 0 ? 1 : 0;
         }

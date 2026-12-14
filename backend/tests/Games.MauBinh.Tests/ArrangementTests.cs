@@ -1,3 +1,4 @@
+using Games.MauBinh.FlatScoops;
 using static Games.MauBinh.Tests.TestCards;
 
 namespace Games.MauBinh.Tests;
@@ -24,7 +25,7 @@ public sealed class ArrangementTests
     [InlineData("9s 8c 6d 5h 3s | Ts 7c 4d 2h 2s | Js Jd 3c", true)] // chi 1 high cards below the middle's pair
     [InlineData("As Kc 9d 7h 6s | Qs Jc 8d 5h 4c | Ah Kh Qh", true)] // high cards: the three's ace over the middle's queen
     public void Binh_lung_is_what_the_client_says_it_is(string hand, bool fouled) =>
-        Assert.Equal(fouled, Hand(hand).IsFouled);
+        Assert.Equal(fouled, FlatScoopsRules.Rules.IsFouled(Hand(hand)));
 
     [Fact]
     public void A_sent_arrangement_must_be_exactly_the_hand_dealt()
