@@ -3,6 +3,19 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Cổng Hitclub/Go88, làn Live đời B: L1 (plan, câu hỏi cho chủ, yêu cầu đo; chỉ docs)
+
+- **Việc:** plan nối Live Tài Xỉu / Xóc Đĩa đời B (`vgmn_110` / `vgmn_109`) từ nguồn live HITCLUB: [`cong/THIET-KE-LIVE-DOI-B.md`](cong/THIET-KE-LIVE-DOI-B.md).
+  Chưa có dòng mã nào; chờ lead cổng, lead chung và chủ duyệt.
+- **Tìm thấy khi đọc:**
+  - Client tự ghi tỉ lệ (ảnh luật trong atlas `TaiXiuLiveFaq` / `XDLiveFaq` của Go88): "đã bao gồm tiền cược"; TX "1 ăn 1.97"; XĐ thu phế trên
+    cửa thắng, nhãn phế lấy từ `pheXDLive` (mặc định "2"). Câu "nhãn 1:x là tổng hay lời" đã có lời đáp: tổng.
+  - 🔴 Relay không lọc theo game; một dòng bị CHECK từ chối làm vòng relay của bên nhận đọc lại mãi cùng lượt ⇒ gid mới làm đứng MỌI game Live
+    của bên nhận chưa có migration (server phụ chạy bản chụp riêng). Đề xuất bên nhận khai danh sách game (R-A).
+  - Lỗi `time_bet` rộng hơn đối chiếu ghi: lần nối lại mỗi 18 phút ghi đè hạn cược bằng null, và ván thấy lần đầu lúc đã hết cược vẫn được coi
+    là còn cược. Sửa ở L2c, kèm test PG và ba đột biến.
+  - Hai CHECK hũ không mở ở V587: `LiveGameListTests` buộc chúng bằng danh sách game có luật trả hũ.
+
 ## 2026-12-14 — Lead: gộp và deploy C7c (xếp hạng Tài Xỉu đời B) + Mậu Binh A-5 (2004); gốc nhịp nối lại HIT/B52 và 1311 đứng
 
 - **Gộp:** ff `59608d42 → 781060d5` (C7c `c49b8dcd`, A-5 `d4b4422f`, hai commit tài liệu, nhật ký cổng); cây `backend` f73d633f.
