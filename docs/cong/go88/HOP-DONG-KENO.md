@@ -122,7 +122,7 @@ như 415: set kết quả cho ván chưa khoá, auto thua, rồi RNG — áp tro
 |---|---|---|
 | `urlKeno` | gốc REST, nối thẳng tên đường **không "/" đầu** (KC:229-241 / H:228-240) | `https://<cổng>/<đường>/`, **có "/" cuối** [ĐỊNH NGHĨA] |
 | `kenoSocket` | URL socket Keno, không token (KC:230, 343 / H:229, 342) | `wss://<cổng>/<đường>` — **luôn gửi** (dưới đây) |
-| `broadCastKeno`, `broadCastKenoXuan`, `…Ha`, `…Thu`, `…Dong` | câu chúc chạy, mỗi dòng một câu (`split("\n")`) | không gửi, hoặc ≥ 2 dòng (dưới đây, câu hỏi 5) |
+| `broadCastKeno`, `broadCastKenoXuan`, `…Ha`, `…Thu`, `…Dong` | câu chúc chạy, mỗi dòng một câu (`split("\n")`) | **không gửi**: dùng 3 câu mặc định của client (lead cổng chốt 14/12) |
 | `server_vg.keno.url` → `kenoURL` | nút "PlayWeb" (dưới đây) | **không gửi** |
 
 Dòng GCM: `urlKeno`, `kenoSocket` đọc ở Go88 GCM:916, Hitclub GCM:927; câu chúc Go88 GCM:1068-1090, Hitclub GCM:1080-1102; `kenoURL`
@@ -134,8 +134,11 @@ Go88 GCM:827-828, Hitclub GCM:839-840.
 - Mặc định cũ trong KC:68-70 (`operator_id = 2e3`, `rootUrl` `keno.vngapi.info`, `socketUrl` `wspub-keno.ggclick.net`): `init()` luôn ghi
   đè hai URL trước lời gọi đầu (KC:229-230 / H:228-229) ⇒ chết; vá xoá cho sạch (K6).
 - 🔴 **Câu chúc một dòng làm treo tab**: vòng chọn câu khác câu trước (KC:1051 / H:1049)
-  `for (t = floor(random × length); t == luuPosCauChuc;)` không bao giờ thoát khi danh sách có ≤ 1 câu. Mặc định có 3 câu (KC:154 / H:153)
-  nên không gửi là an toàn. Một câu mặc định ghi "Tỉ lệ hoàn trả thắng cược lên đến 97.5%." — sai với bảng ~96 % (câu hỏi 5).
+  `for (t = floor(random × length); t == luuPosCauChuc;)` không bao giờ thoát khi danh sách có ≤ 1 câu. Thiếu khoá thì an toàn [ĐỌC]:
+  GCM chỉ chép khi khoá có mặt và khác `""` (Go88 GCM:1068, Hitclub GCM:1080); mặc định `listCauchuc` có 3 câu (KC:154 / H:153); vòng
+  trên luôn dùng `listCauchuc`, danh sách theo mùa chỉ cho câu đầu (KC:1026-1036 / H:1024-1034), nên `listCauchucThu` một câu (KC:157 /
+  H:156) không treo. ⇒ Profile **không gửi** khoá này (lead cổng chốt 14/12); server không bao giờ gửi ≤ 1 dòng. Một câu mặc định ghi
+  "Tỉ lệ hoàn trả thắng cược lên đến 97.5%." — sai với bảng ~96 %; lead chọn giữ mặc định (câu hỏi 5).
 - 🔴 **Nút "PlayWeb" lộ token**: `onPlayWebView` mở `kenoURL + "&token=" + token` (KC:918-922 / H:917-921) — token là accessToken
   (`HOP-DONG-DANG-NHAP.md` §2.7). Nút gắn trong `subgames/keno/Keno/Keno.fire:9982` (nút `PlayWeb`, cạnh `History`, `Xoso`, `Luat`,
   `Back`; đang bật [ĐO: tệp scene chỉ ghi `_active: false`, nút này không có]). Khác Lô Đề (`HOP-DONG-LO-DE.md` mục 2.1: không scene nào
@@ -427,9 +430,9 @@ Phong bì `["6","MiniGame","kenoChatPlugin",{cmd,…}]` (KCH:19-49; `HOP-DONG-TA
 | # | Lỗi | Nguồn | Đề xuất |
 |---|---|---|---|
 | K1 | Tiền K có số lẻ hiện thiếu 1 xu: `formatMoneyNumberWithColom(1e3 × K)` làm tròn xuống. Trên bảng tỉ lệ mục 1, cược 1–50.000 K, tiền trả và lãi: **9.170 / 1.200.000** số hiện sai (vd 67 K × 1.92 = 128.640 xu, hiện 128.639) [ĐO: Node] | TCC:34; PKC:91-92; SU:81-90 | vá `Math.round(1e3 × …)` |
-| K2 | Nút "PlayWeb" mở `kenoURL&token=<accessToken>` ra tab mới | KC:918-922 / H:917-921; `Keno.fire:9982` | vá bỏ nút (cơ chế của nhà vận hành cũ, CLAUDE.md §7) |
-| K3 | Hitclub mặc định `kenoSocket` là socket nhà cung cấp cũ | Hitclub GCM:221 | vá về `""`; profile luôn gửi khoá |
-| K4 | Câu chúc ≤ 1 dòng ⇒ vòng lặp vô hạn, treo tab | KC:1051 / H:1049 | vá: chỉ chọn câu khác khi có ≥ 2 câu; profile không gửi < 2 dòng |
+| K2 | Nút "PlayWeb" mở `kenoURL&token=<accessToken>` ra tab mới | KC:918-922 / H:917-921; `Keno.fire:9982` | vá bỏ nút (cơ chế của nhà vận hành cũ, CLAUDE.md §7). 🔴 **Vá bảo mật**: ghi rõ như vậy trong `VA-CLIENT.md`, đi đầu gói (lead cổng chốt 14/12) |
+| K3 | Hitclub mặc định `kenoSocket` là socket nhà cung cấp cũ | Hitclub GCM:221 | cả hai (lead cổng chốt 14/12): profile **luôn** gửi khoá (việc server, phần dây của plan); vá mặc định ở nguồn về rỗng |
+| K4 | Câu chúc ≤ 1 dòng ⇒ vòng lặp vô hạn, treo tab | KC:1051 / H:1049 | profile không gửi khoá (mục 2.1, lead cổng chốt 14/12); vá client chịu 0 / 1 câu (chờ gói) |
 | K5 | Chat không bao giờ hiện lúc đang xem: 1211 nhận bị bỏ qua, chat của chính mình cũng không tự hiện; chỉ thấy lịch sử khi vào lại màn | KC:696-697 / H:695-696; CKC:53-62 | vá: xử 1211 như Lô Đề xử 1111 (`T590/LodeController.ts:1246-1256`) |
 | K6 | URL nhà cung cấp cũ trong mặc định KC (mã chết) | KC:69-70 | vá xoá |
 | K7 | Lệnh hoàn tiền không có trạng thái: chỉ `"1"`, `"2"`, `"3"` | TCC:34-48 | câu hỏi 6 |
@@ -466,14 +469,16 @@ Không khác trên dây [ĐO, mục 0]. Khác:
 ## 11. Việc phải làm
 
 Server (sau khi lead duyệt hợp đồng; plan riêng, lead duyệt trước khi viết mã):
-1. **Mã chuẩn và bản**: đề xuất 2415 (câu hỏi 1). Đây là bản thứ hai của họ `Keno` ⇒ tách ngay trong cùng đợt (CLAUDE.md §2): bản 415 nhận
-   tên và thư mục riêng, tầng họ bỏ gid ghi cứng.
+1. **Mã chuẩn và bản**: đề xuất 2415 (câu hỏi 1). Đây là bản thứ hai của họ `Keno` ⇒ tách ngay trong cùng đợt (CLAUDE.md §2): bản này `TwentyOfEighty`,
+   bản 415 `TenOfForty`, mỗi bản một thư mục con; tầng họ bỏ gid ghi cứng.
 2. **Luật thuần** của bản mới: rút 20 trong 80 bằng RNG tiêm vào, xếp loại tổng, bảng tỉ lệ là dữ liệu; test ghim P(thắng) mục 1 tới phân số.
 3. **Lược đồ và đường tiền**: ván, cược, ký quỹ, quyết toán, huỷ-hoàn theo khuôn 415; dùng lại bảng họ hay thêm bảng — quyết trong plan.
 4. REST mục 4, socket mục 5, nhịp mục 3; access log không cần bỏ chuỗi truy vấn (không token nào trên URL).
 5. Đòn bẩy: set kết quả, auto thua, trang admin (khuôn `Keno.tsx`).
 6. Chat mục 6 (qua lead, làn Phương ngữ); số dư mục 7.
-7. Profile: `urlKeno`, `kenoSocket`; không gửi `server_vg.keno`, `broadCastKeno*` (trừ khi câu hỏi 5 chọn khác).
+7. Profile: `urlKeno`, `kenoSocket` (luôn có); không gửi `server_vg.keno`, `broadCastKeno*`. Bài kiểm phía profile (lead cổng chốt 14/12):
+   có khoá `broadCastKeno` thì phải ≥ 2 dòng không rỗng (đột biến gửi 1 dòng ⇒ đỏ); profile hiện tại không có khoá đó; profile luôn có
+   `kenoSocket`.
 8. Chốt kiểm: không lộ (mục 3.4, đột biến); đường tiền trên PostgreSQL thật (đua cược sát giờ khoá, chết giữa khoá và quyết toán); `status`
    là chuỗi, `no1..no20` là số (đột biến đổi kiểu ⇒ đỏ).
 
@@ -484,15 +489,16 @@ Kiểm đầu–cuối trên client thật (CLAUDE.md §4), cả Go88 lẫn Hitc
 
 ## 12. Câu hỏi cho lead cổng
 
-1. **Mã chuẩn**: 2415 (2000 + 415, `docs/cong/README.md` §5), lead xin lead chung. Tên bản đề xuất theo máy: `TwentyOfEighty` cho bản này,
-   `TenOfForty` cho 415 khi tách. Đồng ý?
+1. **Mã chuẩn**: 2415 (2000 + 415, `docs/cong/README.md` §5), lead xin lead chung. **Tên bản: lead cổng chốt 14/12** — `TwentyOfEighty`
+   (bản này) và `TenOfForty` (Sunwin 415, rút 10 bi trong 40): máy rút là gốc của dải điểm, ngưỡng và bảng cửa. Tách cùng đợt (mục 11.1),
+   ghi cả hai tên vào `docs/THUAT-NGU.md` cùng commit mã.
 2. **Xác thực**: A (mục 2.3: `X-TOKEN` như mọi REST đời B; `session_id` = mã login, không bí mật) hay B (`session_id` là token riêng do
    `user/auth` cấp, lưu phía server, có hạn)? Đề xuất A: không thêm loại bí mật, dùng lại đường xác thực đã kiểm.
 3. **Trần cược**: chỉ trần mỗi lệnh 1–50.000 K như client, hay thêm trần mỗi người mỗi cửa mỗi ván như 415 (`mxa`)? Đề xuất: chỉ trần mỗi lệnh
    ở bước đầu (sandbox, một bàn).
 4. **Nhịp** mục 3.3 (73 s, cược 35 s, khoá trước giờ hết 3 s, kết quả hiện ~31 s) đúng ý "nhịp như 415"?
-5. **Câu chúc** mặc định có "Tỉ lệ hoàn trả thắng cược lên đến 97.5%." (KC:154 / H:153), sai với bảng ~96 %. A: profile gửi
-   `broadCastKeno` riêng (≥ 2 dòng, không con số) — người chơi thấy chữ khác ⇒ có thể cần chủ duyệt. B: giữ nguyên.
+5. **Câu chúc** mặc định có "Tỉ lệ hoàn trả thắng cược lên đến 97.5%." (KC:154 / H:153), sai với bảng ~96 %. **Lead cổng chốt 14/12**:
+   không gửi `broadCastKeno`, dùng 3 câu mặc định (mục 2.1).
 6. **Lệnh hoàn tiền** (K7): như Lô Đề câu 6 — vá thêm nhãn "Hoàn tiền" (người chơi thấy ⇒ chủ duyệt) hay để trạng thái lạ?
 7. **`amount_win` là lãi / lỗ ròng** (thua hiện số âm màu đỏ) và `amount_total` của ngày là tổng ròng (mục 4.6)? Client tô "+" xanh / đỏ theo
    dấu nên ròng là cách đọc tự nhiên; phương án khác: `amount_win` = tiền trả về gồm vốn (thua hiện "0").
