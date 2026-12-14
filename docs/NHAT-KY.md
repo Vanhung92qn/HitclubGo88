@@ -3,6 +3,53 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Live đời B, C5 bước C3: từ chối theo mã của bundle; báo huỷ ván Sicbo (nhánh `portal/live-genb`)
+
+- **Việc**: bước C3 của [`cong/THIET-KE-C5-DOI-B.md`](cong/THIET-KE-C5-DOI-B.md) (lead cổng duyệt bảng mã 15/12, cùng ba câu C3 và cách xử huỷ ván).
+  - Trước C3, 8 ghế từ chối bằng khung Sunwin: `code 1` (322, 324, 328 thêm 406). Không bundle đời B nào có `case 1` ⇒ cược bị từ chối nằm
+    treo trên bàn, không lời nào.
+  - Ghế giờ từ chối theo KIỂU (`C5Refusal`: mọi lý do `LiveBetRefusal` / `LiveTipRefusal`, admin cấm cược / tip, bận cược / tip), qua
+    `C5LiveSocket.Refuse(kiểu, khung Sunwin ghế dựng)`. 74 chỗ ở 8 ghế đổi từ `socket.Send(...)`; khung không đổi chữ nào.
+  - `IC5Dialect.Refusal`: Sunwin trả nguyên khung ghế dựng; đời B gửi `{code}` theo bảng lead duyệt
+    (`SimmsJsonC5Dialect.CodeOf(C5Bundle, C5Refusal)`), cộng `message` = chữ của khung Sunwin. Bảng và dòng client: THIET-KE-C5-DOI-B §2.6.
+- **Ba câu C3** (lead cổng chốt 15/12):
+  - `SessionEnded` vào nhóm cấm / bận (402; 408 + chữ), không 415: TXJ coi 415 là lỗi nặng (TXJ:7323-7329, 7379-7381). Socket có đăng
+    nhập đã hết vẫn bị đóng bằng khung 199 của C1.
+  - RLT "tối đa 32 số" = quá mức ván ⇒ 407.
+  - §8.1 câu 3(b) đính chính: 400 HIỆN `message` ở XD, BC, RH, BAC, BAC2 (bản đầu viết XD im — sai).
+- **Huỷ ván Sicbo**: khung báo huỷ là `{code:406, message:"Ván #N đã bị huỷ…"}`, không phải `code 1` như lead hiểu lúc đầu. SBW đời B
+  đọc 406 là thiếu tiền, chữ bảng thắng `message` ⇒ sẽ hiện "Bạn không đủ số dư" khi ván bị huỷ.
+  - Lead chọn B có điều kiện: đời B gửi `{code:418}` + chữ (`IC5Dialect.RoundVoided`, `C5LiveSocket.TellRoundVoided`). SBW đi nhánh
+    `default` ⇒ toast "… (418)" + bỏ cược chờ chưa xác nhận.
+  - Đủ 4 điều kiện, đo file:dòng ở §2.6: không đổi số dư phía client; không đóng / thôi nối / chặn cược; chỉ dọn chip chưa xác nhận; 418
+    ngoài bảng chữ và ngoài mọi `case`.
+  - 417 (gợi ý đầu) là `ERR_NO_CONNECTOR`, có `case` riêng ⇒ không dùng. Sunwin giữ 406.
+- **Bài**:
+  - `C5SunwinRefusalFramesTests`: khung Sunwin của 8 ghế × mọi kiểu, ghi TRƯỚC mã C3 (commit bài riêng, đứng trước commit mã), xanh sau.
+    Thêm 2 dòng khung huỷ ván Sicbo, lấy từ chữ viết liền trong ghế trước C3.
+  - `C5DialectRefusalTests`: mọi kiểu × 8 bundle không ra 1 / 401 / 403 / 411 / 414 / 415, BAC2 không 407; bảng duyệt viết tay; 8 id ↔ 8
+    bundle; chữ; Sunwin trả đúng khung; huỷ ván 418 (không nằm trong mã có tên của SBW).
+  - Hai bài đi thật trên PG, host đời B:
+    - 8 bàn: chưa có ván ⇒ 409; dưới mức ⇒ 405 / 408 + chữ; thiếu tiền ⇒ 406 / 413; số dư không đổi, không giao dịch.
+    - 322: cược, huỷ ván ⇒ 418 + chữ, không 406, rồi 103 rỗng; tiền về.
+- **Kiểm**: trên main `0435493d` (đã có C2; main sau đó chỉ thêm Bắn Cá B4.0, không chạm C5), sau khi khôi phục đột biến:
+  - build cả solution `--no-incremental`: 0 lỗi;
+  - `*c5*` / `*C5*` / `*_page_is_told_the_table_bets_*` 122/122 (114 cũ + 8 bài mới), không sửa dòng nào của bài Sunwin;
+  - bài huỷ ván 322 (tên không chứa `c5`, nằm ngoài bộ lọc) chạy riêng cùng bài byte Sunwin: 2/2;
+  - bài kiến trúc 96/96; `doc_refs` OK.
+- **Đột biến** (mỗi phép build `--no-incremental` rồi khôi phục bằng `git checkout --`): cả 7 ĐỎ đúng lý do.
+  1. Bảng trả 1 cho "đóng cược" ⇒ bài bảng, bài "không bao giờ 1", bài chữ đỏ; bài đi thật đỏ (`{code:1}` thay 409 ở bàn 320).
+  2. BAC2 trả 407 cho quá mức ⇒ bài "BAC2 không bao giờ 407" + bài bảng đỏ.
+  3. TXJ trả 403 cho `SessionEnded` ⇒ bài "không ra mã bundle dừng" + bài bảng đỏ.
+  4. (a) `SunwinC5Dialect.Refusal` trả khung kiểu đời B (408 + chữ) ⇒ bài Sunwin của `C5DialectRefusalTests` đỏ; bài đi thật Sunwin Bầu Cua
+     Live (chờ `code 1`) và Baccarat Live (chờ 406) đỏ.
+     (b) Host Sunwin đăng ký `SimmsJsonC5Dialect` ⇒ bài Bầu Cua Live đỏ (404 ở bắt tay).
+  5. `SunwinC5Dialect` đổi mã một kiểu (bận cược ⇒ 2) ⇒ bài byte Sunwin đỏ.
+  6. Đời B báo huỷ ván bằng 406 ⇒ bài 418 + bài đi thật 322 đỏ (406 thay 418).
+- **Tải máy**: trước lượt xanh CPU 100 %, RAM trống 5,5 GB, 22 tiến trình dotnet (việc khác trên máy); sau build CPU 71 %, 5,0 GB; giữa bộ
+  C5 CPU 67 %, 3,7 GB; sau CPU 59 %, 7,8 GB, 3 tiến trình dotnet. Trước lượt đột biến CPU 54 %, 5,2 GB. Build `-nodeReuse:false`, mỗi lần
+  một tiến trình test, lọc theo tên phương thức.
+
 ## 2026-12-15 — Lead: gộp và deploy Tài Xỉu MD5 M3e + Live đời B C2 (không migration); gộp Bắn Cá B4.0 (chờ lượt kế)
 
 - **Gộp:**
@@ -50,6 +97,7 @@ Mục mới nhất ở trên cùng.
   | Architecture | 96/96 |
 
   Tải máy: CPU 65–100 %, RAM trống 1,3–4,3 GB, 20–23 tiến trình dotnet.
+
 
 ## 2026-12-15 — Live đời B, C5 bước C2: ghế nhận lệnh gọi đúng id bàn của trang (nhánh `portal/live-genb`)
 
