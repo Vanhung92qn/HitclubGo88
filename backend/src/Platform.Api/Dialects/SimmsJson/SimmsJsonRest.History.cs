@@ -3,6 +3,7 @@ using System.Text.Json;
 using Games.Slots;
 using Games.Slots.MiniPoker;
 using Games.TaiXiu;
+using Games.XocDia.LiveSevenGates;
 using Platform.Core.Identity;
 using Platform.Infrastructure.Games.Slots;
 using Platform.Infrastructure.Games.TaiXiu;
@@ -43,6 +44,9 @@ internal static partial class SimmsJsonRest
     private const string Lose = "Lose";
     private const string Draw = "Draw";
     private const string Running = "Running";
+
+    /// <summary>Xóc Đĩa Live's rules: the gates' words, the clients' own.</summary>
+    private static readonly XocDiaLiveSevenGatesRules XocDiaLiveRules = new();
 
     private static void AddBetHistory(IServiceCollection services)
     {
@@ -92,6 +96,56 @@ internal static partial class SimmsJsonRest
         var side = bet.Side == Side.Tai ? "Tài" : "Xỉu";
         var text = $"Tổng đặt {side} {Money(bet.Stake)} - Hoàn trả {Money(bet.Refund)} - Nhận {Money(bet.Payout)}";
         return bet.JackpotWon > 0 ? $"{text} - Jackpot {Money(bet.JackpotWon)}" : text;
+    }
+
+    /// <summary>
+    /// Xóc Đĩa Live's bet (2306, <c>vgmn_109</c>) as its cell shows it, word for word: the popup has no result column, so the result is in
+    /// the text (T774/LSCXDLiveItem.ts:15-19; docs/cong/go88/HOP-DONG-LIVE.md §5, the lead of the portals, 2026-12-14). Two lines: what was
+    /// staked — one gate by its name (T774/TableCellLSHXocDiaLive.ts:95-111), two or more as their count and sum, one line whatever the
+    /// count —, then the result with Chẵn or Lẻ, a voided round's refund, or "Chờ kết quả" for a round not yet settled. Never a "#": the
+    /// cell's detail button splits the text on it (:57-65). Both clients show every line up to 13 digits on two lines, at both widths of
+    /// the cell (the client lane's Preview, 2026-12-14).
+    /// </summary>
+    /// <param name="stakes">The player's stakes on the round, by the rules' gate; at least one above 0.</param>
+    /// <param name="resultRaw">The round's result as stored (the red coins, <c>"0"</c>..<c>"4"</c>), null while there is none.</param>
+    /// <param name="voided">The round was voided and every stake refunded.</param>
+    internal static string XocDiaLiveYourBet(IReadOnlyDictionary<short, long> stakes, string? resultRaw, bool voided)
+    {
+        ArgumentNullException.ThrowIfNull(stakes);
+        var held = stakes.Where(stake => stake.Value > 0).OrderBy(stake => stake.Key).ToList();
+        if (held.Count == 0)
+        {
+            throw new ArgumentException("A bet's row holds at least one gate.", nameof(stakes));
+        }
+
+        var total = held.Aggregate(0L, (sum, stake) => checked(sum + stake.Value));
+        var staked = held.Count == 1
+            ? $"Đặt {XocDiaLiveRules.GateWords(held[0].Key)} {Money(total)}"
+            : string.Create(CultureInfo.InvariantCulture, $"Đặt {held.Count} cửa: {Money(total)}");
+        string outcome;
+        if (voided)
+        {
+            outcome = $"Ván huỷ - Hoàn trả {Money(total)}";
+        }
+        else if (XocDiaLiveSevenGatesRules.TryReadReds(resultRaw, out var reds))
+        {
+            var faces = reds switch
+            {
+                4 => XocDiaLiveSevenGate.FourRed,
+                3 => XocDiaLiveSevenGate.ThreeRed,
+                2 => XocDiaLiveSevenGate.DoublePair,
+                1 => XocDiaLiveSevenGate.ThreeWhite,
+                _ => XocDiaLiveSevenGate.FourWhite,
+            };
+            var parity = reds % 2 == 0 ? XocDiaLiveSevenGate.Even : XocDiaLiveSevenGate.Odd;
+            outcome = $"Kết quả: {XocDiaLiveRules.GateWords((short)faces)} ({XocDiaLiveRules.GateWords((short)parity)})";
+        }
+        else
+        {
+            outcome = "Chờ kết quả";
+        }
+
+        return staked + "\n" + outcome;
     }
 
     private static async Task<BetHistoryReply> SlotBetsAsync(SlotHistoryStore store, long playerId, short gameId, int skip, int take, CancellationToken ct)

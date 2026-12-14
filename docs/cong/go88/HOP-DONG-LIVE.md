@@ -219,7 +219,7 @@ total}`. TX: `result.dice1..3`, `tsId == "1"` ⇒ nút chi tiết (`T101/LSCTXLi
 Tài / Xỉu (`T774/LSCXDLiveItem.ts:12-65`); popup không có cột "Kết quả" ⇒ câu 7 (đổi): không vá client, không gửi `result`, kết quả nằm
 trong chữ `game_your_bet`, ô "Chi Tiết Chơi" (`LbCuaDat`) hiện NGUYÊN VĂN (`T774/LSCXDLiveItem.ts:15-19`).
 
-**`game_your_bet` của XĐ Live** (lead cổng 14/12; làm cùng REST ở L4d). Hai dòng, ngăn bằng `\n`; tiền viết `#,0` như lịch sử TX thường
+**`game_your_bet` của XĐ Live** (lead cổng 14/12; chữ: `SimmsJsonRest.XocDiaLiveYourBet`, ngay sau L4c; tuyến REST `vgmn_109` dùng nó ở L4d). Hai dòng, ngăn bằng `\n`; tiền viết `#,0` như lịch sử TX thường
 (`SimmsJsonRest.History.Money`, "10,000"); không bao giờ có `#` (`clickButtonDetail` tách chữ theo `#`, `:57-65`); `tsId` khác "1".
 - Dòng 1: một cửa ⇒ `Đặt <tên cửa> <tiền>`; từ 2 cửa ⇒ `Đặt N cửa: <tổng>`. Tên cửa đúng chữ `TableCellLSHXocDiaLive.ts:95-111`
   (`XocDiaLiveSevenGatesRules.GateWords`).

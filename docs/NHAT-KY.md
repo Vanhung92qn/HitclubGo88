@@ -51,7 +51,10 @@ Mục mới nhất ở trên cùng.
   được. Lượt đầu M6 / M7 không build: điều kiện `lines.Count == 1` trên `IReadOnlyList` bị CA1859 (cảnh báo là lỗi) ⇒ viết lại
   bằng `!lines.Skip(1).Any()`, cùng nghĩa. Sau khôi phục: `Platform.slnx --no-incremental` 0 lỗi, bộ Live đời B 65/65, cây mã sạch.
 - **Theo sau:** `game_your_bet` của XĐ (lead cổng đổi câu 7: bỏ vá L2, kết quả nằm trong chữ, hai dòng; luật tóm ở hợp đồng §5, làn Client
-  đời B Preview chuỗi dài nhất ĐẠT ở cả hai client, không cần rút gọn tiền) — commit riêng ngay sau L4c; REST lịch sử `vgmn_109` là L4d.
+  đời B Preview chuỗi dài nhất ĐẠT ở cả hai client, không cần rút gọn tiền) — commit riêng ngay sau L4c: hàm thuần
+  `SimmsJsonRest.XocDiaLiveYourBet` (`Platform.Api/Dialects/SimmsJson/SimmsJsonRest.History.cs`) + `XocDiaLiveYourBetTests` 4/4 (một cửa,
+  bảy cửa, huỷ-hoàn, chờ, luôn 2 dòng, không `#`); chưa có tuyến gọi — REST lịch sử `vgmn_109` là L4d. Không đột biến (chữ hiển thị, không
+  phải đường tiền).
   Soát vá L1 (ẩn TV) của làn Client đời B với hợp đồng §6: khớp; đặc tả ở hai `VA-CLIENT.md` sửa theo vá (gán `""`), L2 ghi BỎ.
   `socketTechPlay` không dùng (hợp đồng §9).
 
