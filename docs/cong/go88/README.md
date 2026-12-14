@@ -35,6 +35,8 @@ khác Go88: [`../hitclub/README.md`](../hitclub/README.md).
 | Plan nối bốn game socket mini (Pha 3 đợt 1) | [`THIET-KE-SOCKET-MINI.md`](THIET-KE-SOCKET-MINI.md) |
 | Bắn Cá đời B (2400, bản `HaiThan`, bundle `ktek_fish_1999`) trên socket gf riêng | [`HOP-DONG-BAN-CA.md`](HOP-DONG-BAN-CA.md) |
 | Tài Xỉu Live (2305, `vgmn_110`) và Xóc Đĩa Live (2306, `vgmn_109`) trên socket Live (NHÁP, plan L4) | [`HOP-DONG-LIVE.md`](HOP-DONG-LIVE.md) |
+| Khung bàn chơi chung trên socket card (300, 307, 311, 308, khung 3 / 4 / 8, 202, dòng ghế, vào lại giữa ván), Sâm 2, Tiến Lên 1 · 11 | [`HOP-DONG-BAN-CHOI.md`](HOP-DONG-BAN-CHOI.md) |
+| Plan khung bàn chung đời B, Sâm 2002, Tiến Lên 2001 · 3001 (B1–B5) | [`THIET-KE-BAN-CHOI.md`](THIET-KE-BAN-CHOI.md) |
 | Bảng gid: `enum GAME` (số) · `enum GAMEID` (chuỗi) | `assets/scripts/T642/MessageCardGameHandler.ts:80-125` · `:126-206` |
 
 Các socket của client: game bài (`WSCardGameHandle`), mini (`WSMiniGamesHandle`), game live (`WSLiveGamesHandle`), techplay

@@ -1,0 +1,310 @@
+# Thiết kế và kế hoạch — khung bàn chung đời B, Sâm 2002, Tiến Lên 2001 · 3001
+
+Ngày: 2026-12-14 · Trạng thái: **CHỜ LEAD CỔNG DUYỆT** — chưa viết mã. Làn "Bàn game bài" (`H:\portal-cardtable`, nhánh
+`portal/card-table`). Dây: `HOP-DONG-BAN-CHOI.md` (mỗi khung, mỗi ô, `file:dòng` Go88 và Hitclub). Luật các bản:
+`../SO-LUAT-NHOM-A.md` §10 (Đếm Lá), §11 (Miền Nam), §12 (Sâm 2002).
+
+Theo định hướng chủ chốt 14/12 (nguyên văn ở phần chung của các làn cổng, mục 9: "không phải bắt buộc gì cũng theo client … theo những
+gì mình đã có thì nên theo, có thể cho phép sửa client, còn nào client cùi thì mình có thể nâng cấp"):
+- client khác backend ⇒ theo thiết kế backend ĐÃ CÓ, vá client cho khớp;
+- client kém ⇒ đề xuất vá qua làn Client, ghi ở mục "người chơi thấy gì khác" của gói gửi soát;
+- vẫn hỏi chủ: mức cược bàn.
+
+Và (chủ chốt 14/12, cùng mục): "Luật thì theo ảnh client go88, hitclub, còn nếu trong ảnh luật nó không có thì theo ý của bạn, còn nó có
+bắt buộc theo nó không tự sửa". Luật thuần của ba bản là của làn "So luật nhóm A", đã đối chiếu ảnh luật (`../SO-LUAT-NHOM-A.md` §10.1,
+§11.1, §12): làn này không đổi luật. Mỗi điểm mà dây của làn này dựa vào ghi nguồn: đoạn chữ của ảnh, hoặc "ảnh không ghi ⇒ lead chốt".
+
+Mục lục: 1 Đường hiện có · 2 Một socket card và slot theo màu (D1) · 3 Phần riêng đời B ở đâu (D2) · 4 Mã chuẩn và migration ·
+5 Vào lại giữa ván, không lộ lá · 6 Các bước B1–B5 · 7 Chốt kiểm · 8 Quyết định, câu hỏi, vá client · 9 Nợ ghi rõ
+
+## 1. Đường hiện có (không đổi)
+
+Socket → `ISocketDialect` (chọn một lần, `SocketDialects.AddSocketDialect`) → lệnh zone (`ZoneCommands`) → sảnh bàn (`LobbyTables`,
+`TableTileCommand`, `TablePoolsCommand`) → `ITableRooms` / `ITableDoor` (seam 3) → `TableHost` / `TableActor` → `ITableGame` (seam 2).
+Lệnh trong phòng đi theo ràng buộc của socket (socket → ràng buộc → bàn → game → cmd, `RoomCommandTable`,
+`backend/src/Platform.GameHost/Realtime/SocketSession.Rooms.cs:165-175`). Đây là định tuyến (zone, phòng → game, cmd) của `CLAUDE.md` §8:
+704 của Sâm và 704 của Liêng không bao giờ gặp nhau vì bảng lệnh là của game của bàn. Đời B dùng lại nguyên đường này.
+
+Hôm nay host đời B không có bàn: `SocketDialects.AddSimmsJson` truyền `rooms: null`, `houses: null`
+(`backend/src/Platform.GameHost/Realtime/Dialects/SocketDialects.cs`), `SimmsJsonSocketDialect.SlotOf` trả null, và
+`ZoneCommands.ForGenerationB` chỉ có 310 + slot mini + Tài Xỉu + Trên Dưới.
+
+## 2. Một socket card và slot theo màu — quyết định D1 (lead)
+
+**Ràng buộc.** Client đời B có MỘT socket card và không bao giờ đổi socket theo `sid` (`HOP-DONG-BAN-CHOI.md` §5). Bàn của nền tảng sống
+trong slot của từng màu gamehost (xanh dương 1, lục 2, `deploy/compose.yml:474,488`). Khi deploy, màu cũ **nghỉ dần** tới 600 s để chơi
+hết ván (`deploy/scripts/gamehost.sh:152-170`), và vẫn nằm trong alias `gamehost`. Cửa cổng chia `/ws/card` cho alias đó ngẫu nhiên
+(`deploy/portal/Caddyfile`, khối `@genbSockets`). Trong cửa sổ đổi màu, một socket có thể rơi vào màu không giữ ghế của người chơi.
+
+**A (đề xuất) — socket card là đường slot của chính host; sai slot thì đóng 1012 để client tự nối lại.**
+- `SimmsJsonSocketDialect.SlotOf("card")` = slot của host (`TableHostOptions.Slot`). Cửa trả lời như mọi đường slot (`TableHost.AnswerFor`,
+  `backend/src/Platform.GameHost/Tables/TableHost.cs:146-168`): slot riêng ⇒ `Serve` kể cả khi đang nghỉ dần, `HoldLogIn` khi còn quét.
+  Không đọc DB thêm.
+- Sau lần đọc vị thế duy nhất của LogIn (`SocketSession.Rooms.cs`, `StandingAsync`): người chơi có ghế ở slot KHÁC ⇒ đóng 1012
+  (`Closing.SlotElsewhere`). Client nối lại ngay, rồi chờ thêm 2 s mỗi lần, trần 15 s (`T642/WSHandlerBase.ts:345-370`), và Caddy chọn lại.
+- Yêu cầu ghế mới (300 bấm dòng, 307, 308, khung 3 số bể, khung 8) trên host không nhận ghế mới (đang nghỉ dần) ⇒ đóng 1012 thay vì trả
+  `ri` của slot kia (trang đời B sẽ vào phòng trên chính socket này).
+- Chỉ đụng đường đời B: Sunwin giữ nguyên `SlotOf` của nó và không có bước đóng sau đọc vị thế (cờ của phương ngữ, mặc định tắt).
+- Đánh đổi: trong cửa sổ đổi màu (vài phút mỗi deploy), một người có ghế rơi nhầm màu phải nối lại trung bình hai lần; ngoài cửa sổ đó chỉ
+  một màu chạy, không ai bị đóng.
+
+**B — cổng chạy bàn một màu, deploy huỷ-hoàn ván dở.** Đơn giản nhất, nhưng cổng deploy lại sau MỖI lần deploy Sunwin ⇒ ván dở bị huỷ
+thường xuyên. Không đề xuất.
+
+**C — vá client để mở socket theo `sid`** (`/ws/card-s1`, `-s2`). Đúng mô hình P6, nhưng client đời B dùng một socket cho cả sảnh lẫn bàn:
+tách ra là thay đổi lớn ở cả hai bản build. Không đề xuất.
+
+Kiểm: test host hai slot giả (một nghỉ dần) — người có ghế ở slot kia bị đóng 1012, không đọc DB lần hai; ghế mới trên slot nghỉ dần bị
+đóng; Sunwin cùng kịch bản không đổi. Đột biến: bỏ bước đóng ⇒ bài đỏ (socket nhận `ri` của slot kia).
+
+## 3. Phần riêng đời B ở đâu — quyết định D2 (lead)
+
+### 3.1 Một điểm chọn
+
+`SocketDialects` là chỗ DUY NHẤT chọn theo phương ngữ (đã là tầng cổng của `PortalNeutralityTests`). Mỗi khối `AddSunwin` /
+`AddSimmsJson` đăng ký cùng lúc:
+- `ISocketDialect`, `ZoneCommands` (đã có);
+- **`TableWireTable`** (mới, khuôn `SlotWireTable`): các game bàn mà dây phục vụ, mỗi game dưới gid client, và **kiểu dây bàn**
+  (`TableWireKind.Sunwin` · `GenerationB`);
+- các dây riêng game (`IPokerWire`, `ILiengWire`… của làn "Game bài 2", lead đã duyệt cho Poker) — đăng ký trong CÙNG khối, không có
+  điểm chọn thứ hai (làn "Game bài 2" đồng ý 14/12).
+
+Kiểu dây đi vào bàn qua `TableServices` (một thành phần mới, bàn nhận lúc tạo) và vào `TableSnapshot` (thuộc tính mới, mặc định
+`Sunwin`). Game đọc nó ở `Snapshot(TableSnapshot)` và `ITableRound.ViewOf(seat, TableSnapshot, …)` — **chữ ký seam không đổi**.
+
+### 3.2 Bảng gid — `TableWireTable`
+
+| Dây | Dòng |
+|---|---|
+| Sunwin | đồng nhất cho mọi game bàn của Sunwin (danh sách tường minh; một test đòi danh sách = mọi `ITableGame` có mã < 2000) |
+| đời B | 1 ⇒ 2001 · 2 ⇒ 2002 · 11 ⇒ 3001 (+ các dòng của làn "Game bài 2") |
+
+Chiều vào (`CanonicalOf`): `gid` của 300, 307, 308, 311; phần tử 4 của khung 8. Chiều ra (`ClientOf`): `rs[].gid`, `ri.gid`, `lr.gid`.
+gid không có trong bảng ⇒ game không phục vụ trên dây này (câu "game không có bàn" như hôm nay). Áp ở `TableTileCommand`,
+`TablePoolsCommand`, `BookRoomCommand` và chỗ phương ngữ viết `lr`. Sunwin: đồng nhất ⇒ không byte nào đổi.
+
+### 3.3 Khung chung theo kiểu dây
+
+Chỉ trong `backend/src/Platform.Protocol/Tables/TableFrames.cs`, nhánh `GenerationB`; nhánh `Sunwin` giữ nguyên từng byte:
+
+| Khung | Đời B thêm / đổi | Nguồn |
+|---|---|---|
+| dòng ghế (`Seat`, 202 `ps[]`, 200 `p`) | `As:{}`, `pi` (từ `TableSeat.Dealt`); `a` = `""` (client vẽ `Avatar0`) | `HOP-DONG-BAN-CHOI.md` §3.3 |
+| 202 `gS` khi ván đang chạy | 4 (Sunwin 3) | §3.2 |
+| `[4]` server lấy ghế kèm lời | `t[2] = 2` | §2.9 |
+| 102 | thêm `dn` | §3.4 |
+
+Ô `re` của khung vào lại thuộc từng game (`TienLenFrames`, `SamLocFrames`): đời B gửi `true`, Sunwin giữ `1`.
+
+### 3.4 Sảnh bàn đời B — client hỏi gì, server trả gì
+
+`ZoneCommands.ForGenerationB` thêm các lệnh sảnh bàn của Sunwin, qua `TableWireTable`:
+
+| Lệnh | Trả | Nguồn của server |
+|---|---|---|
+| 300 | `rs` (bể có người, như Sunwin `TableListing.PoolsWithPlayers`) | `TablePoolsCommand` |
+| 307 | `ri` hoặc `mgs` (mức cao nhất mà số dư đủ) | `TableTileCommand` |
+| 311 (mới) | `b` = các mức cược của game mà số dư đủ ngồi; rỗng ⇒ client nói không đủ tiền | `ITableGame.Rules.Stakes` + `ToSit` |
+| 308 | như Sunwin (mật khẩu ⇒ câu f, vá V2 bỏ mật khẩu bắt buộc) | `TableTileCommand` |
+| 303 | `us:[]` | `TableFrames.NobodyToInvite` |
+| khung 8 | đọc như khung 3 với `rid` = phần tử 2; phần tử 4 phải ánh xạ ra game của bàn, không thì từ chối | `SocketSession` (nhánh đời B) |
+| cmd 100 | thêm `lr{gid,rid,pwd:""}` khi có ghế ở slot này | `SimmsJsonSocketDialect.LoggedIn` |
+
+**Mức cược** đến hoàn toàn từ server (`rs[].b`, 311 `b[]`); client không có danh sách nào (`HOP-DONG-BAN-CHOI.md` §2). ⇒ Câu hỏi chủ
+**Q1** (mục 8). Đề xuất: 15 mức của Tiến Lên Sunwin (`TienLenGame.Stakes`, 100 … 10.000.000) cho cả 2001 và 3001 (mọi mức đều chẵn — Miền
+Nam bắt buộc chẵn vì tiền tính theo nửa cược, `StakeMultiplesRules.cs:17-48`), và 2002 giữ 15 mức hiện có của `SamLocGame`.
+
+### 3.5 Seam đông cứng và tầng cổng
+
+- Ba seam (`TableStoreContract.cs`, `TableGame.cs`, `RoomGateway.cs`): **không đụng**. `TableSnapshot`, `TableSeat`, `TableServices`,
+  `TableFrames` nằm ngoài ba tệp đó. `FrozenSeamsTests` chạy ở mỗi bước.
+- Tên cổng chỉ xuất hiện trong `SocketDialects` / phương ngữ (`PortalNeutralityTests`). Nghiệp vụ (luật, tiền, bàn) chỉ thấy mã chuẩn và
+  `TableWireKind` — kiểu dây, không phải tên cổng.
+
+### 3.6 Sunwin không đổi byte
+
+- Golden test sẵn có của mọi khung bàn Sunwin, cả MessagePack lẫn JSON, giữ nguyên và phải xanh ở mỗi bước.
+- Thêm bài ghim: `TableSnapshot` không ghi kiểu dây ⇒ `Sunwin`; dây Sunwin không bao giờ có `As`/`pi` ở dòng ghế của Tiến Lên và Sâm,
+  `gS` vẫn 3, `re` vẫn 1. Đột biến: đổi mặc định sang `GenerationB` ⇒ golden Sunwin đỏ.
+- `SamLocVersionsWireTests` (client Sunwin không bao giờ thấy 2002, cả hai codec) mở rộng cho 2001 và 3001.
+- e2e `tools/vps.sh e2e-tienlen` (Sunwin bàn 1 và 2): lead cổng xin khe trên VPS.
+
+## 4. Mã chuẩn và migration
+
+- **2001** (Đếm Lá `HeavyBombs`) và **3001** (Miền Nam `StakeMultiples`): đã tìm trong `backend/src/Platform.Infrastructure/Persistence/Sql/`,
+  migrations và `Games.*`: hai số chỉ có mặt như **số lệnh** (Bắn Cá 2001/3001, Poker AOF "3001"), không có `game_id` nào. Theo quy ước
+  `../README.md` §5: 2000 + 1 cho bản chỉ có ở cổng, 3000 + 1 cho bản thứ hai của gid 1 ở cổng. **Lead chung cấp.**
+- **V583** = 2001, **V584** = 3001; mốc EF trong `20261214020000`–`025959`. Mỗi V có `.sql`, `.cs`, `.Designer.cs`, chép khuôn V572
+  (`V572_samloc_pair_straights.sql`, `20261212202000_SamLocPairStraights.cs`).
+- 🔴 **Thứ tự chèn**: `game.game_switch` TRƯỚC, rồi `game.card_game` — vì `game.card_game.game_id` tham chiếu `game.game_switch`
+  (`backend/src/Platform.Infrastructure/Persistence/Sql/V013_card_tables.sql:143`). V572 ban đầu chèn ngược và chết `23503`, đã sửa ở
+  `ec070e8b`. Phiếu làn và mục "Số" của phần chung các làn ghi ngược ("`game.card_game` TRƯỚC `game.game_switch`") ⇒ đề nghị lead sửa
+  hai câu đó.
+- Công tắc **ĐÓNG** ở mọi DB. Không bản ghi bot. Sửa danh sách ghi cứng: `GameSwitchTests` (đếm tổng dòng công tắc ở 2 chỗ),
+  `LiveMigrationTests` (6 danh sách). Thử migration bằng `PostgresFixture.MigrateThroughAsync` (không có backfill).
+
+## 5. Vào lại giữa ván, không lộ lá úp
+
+Ảnh chụp đủ để vẽ lại (`HOP-DONG-BAN-CHOI.md` §4, §9): `[3,true,_,rid]` rồi 202 `gS:4, re:true`:
+- bài của mình: `cs` ở dòng của mình;
+- ghế khác: `rmC`, `pS`, `pi`;
+- lượt: dòng `pS:3`;
+- đồng hồ: `rmT` (+ `tft`);
+- bàn: `ldc`;
+- Sâm: `ib`, `icbs`, `gS:3` khi đang hỏi báo Sâm.
+
+Dòng ghế khác KHÔNG BAO GIỜ có `cs` (hôm nay `TienLenFrames` / `SamLocFrames` dựng `cs` từ `Round.ViewOf(state, seat)` của chính người
+nhận). Chốt: test vào lại giữa ván ở cả ba game, quét MỌI khung một socket nhận (không chỉ 202), đòi không có mã lá nào của ghế khác. Bài
+phải đếm số khung đã quét > 0 và có mặt bài của chính mình (chứng minh đã nhìn thấy dữ liệu). Đột biến: thêm `cs` vào dòng ghế khác ⇒ đỏ.
+
+## 6. Các bước
+
+Mỗi bước là một chuỗi commit gộp được riêng, rebase lên main mới nhất trước khi gửi (chuỗi So luật A chạm `CardReplays.cs` và host Mậu
+Binh, gần chỗ của B3).
+
+### B1 — hợp đồng (xong khi lead duyệt)
+
+`HOP-DONG-BAN-CHOI.md` + tệp này. Đã gửi bản nháp cho làn "Game bài 2" (14/12; họ đối chiếu chín điểm Poker đọc, đủ). Kiểm: `python -B
+tools/doc_refs.py` OK; LF, UTF-8 không BOM.
+
+### B2 — khung bàn chung đời B + Sâm 2002
+
+- **Tệp:**
+  - `Realtime/Dialects/SocketDialects.cs`, `SimmsJsonSocketDialect.cs` (`SlotOf`, `lr`, cờ đóng-sau-vị-thế);
+  - `Realtime/ZoneCommands.cs` (`ForGenerationB`), `TableTileCommand.cs`, `LobbyTables.cs`;
+  - mới `Realtime/TableWireTable.cs` + lệnh 311;
+  - `SocketSession.cs` / `SocketSession.Rooms.cs` (khung 8, đóng 1012 theo D1);
+  - `Platform.Protocol/Tables/TableFrames.cs` (kiểu dây), `Tables/TableServices` (mang kiểu dây);
+  - `Platform.Protocol/SamLoc/SamLocFrames.cs` (`re`, `fP.puid`/`fP.lm` cho đời B);
+  - `deploy/portal/Caddyfile` không đổi (đường `/ws/card` đã có).
+- **Kiểm (hiện vật):**
+  - test host đời B (khuôn `SocketGatewayTests.GenerationB*`) đi thật: đăng nhập → 300 → 307 → `[3]` → 202 (dòng có `As`, `pi`) → sẵn
+    sàng → bắt đầu 5 → 700 → 705 → 703 → 701, JSON;
+  - vào lại giữa ván (cmd 100 có `lr{gid:2}` → `[3,…,true]` → 202 `gS:4`, `re:true`);
+  - gid 2 vào 2002, không bao giờ vào 2;
+  - Sunwin bàn 2 golden không đổi (MessagePack + JSON);
+  - PG thật: quyết toán Sâm 2002 qua đường đời B, đối soát sổ cái sạch;
+  - e2e client thật hai cổng (`e2e/genb-*.mjs`): Hitclub qua giao diện, Go88 qua dây (bản Go88 `41bdc9a86` thiếu vá 11).
+- **Đột biến:**
+  - bảng gid đời B trả mã chuẩn 2 cho gid 2 ⇒ đỏ;
+  - bỏ `As` khỏi dòng ghế đời B ⇒ đỏ;
+  - định tuyến theo `cmd` đơn thuần (bỏ kiểm bàn của ràng buộc) ⇒ bài "cùng 704 ở Sâm và ở game khác" đỏ;
+  - bỏ bước đóng 1012 (D1) ⇒ đỏ.
+- **Seam:** không. **Sunwin:** không đổi byte (3.6).
+
+### B3 — host Tiến Lên theo bản (Sunwin không đổi byte)
+
+- **Tệp:**
+  - mới `Games.TienLen/TienLenVariants.cs`, khuôn `SamLocVariants`: `TienLenVariant(GameId, OpeningRound, OtherRounds, RakeBasisPoints)`;
+    `All` = 1 `LightBombs` (bàn mở và các ván khác như hôm nay), 2001 `HeavyBombs`, 3001 `StakeMultiples` (mọi ván cùng luật);
+    `Of` ném lỗi với mã lạ; bản nào có hai bộ luật thì hai bộ phải cùng `Prices` (cùng mức giữ);
+  - `Platform.GameHost/Games/TienLen/TienLenGame.cs`: nhận mã chuẩn; `HoldFor`, phế, ăn trắng, `Rules` lấy từ bản;
+  - `TienLenRound.cs`: `Round.Start` với luật của bản; quyết toán qua `TienLenSettlement.Settle(outcome, stake, rake, heldPerSeat)` — số
+    đã giữ là `HoldFor` của chính game, tính lúc chia ⇒ giữ theo bản này mà ván chạy bản kia thì `ArgumentException` TRƯỚC khi tiền đi
+    (`Games.TienLen/TienLenSettlement.cs:23-35`); tiền đổi một chỗ (`TienLenRules.AmountOf`);
+  - `Platform.Admin/CardReplays.cs`: chơi lại theo bản của `game_id`;
+  - `Games/CardTableHosting.cs`: một `TienLenGame` cho mỗi bản; `TienLenBotGame` CHỈ cho gid 1 (bot không ngồi bàn 2001/3001 vì director
+    bỏ qua game không có `ICardBotGame`, `CardBots/CardBotDirector.cs:329-332`).
+- **Kiểm:**
+  - golden Sunwin bàn 1 (MessagePack + JSON) không đổi;
+  - PG thật: một ván 2001 và một ván 3001 giữ 112× / 16× cược và quyết toán khớp `HeavyBombsRules` / `StakeMultiplesRules`;
+  - `CardReplayTienLen` chơi lại đúng bản.
+- **Đột biến:**
+  - `HoldFor` của 3001 dùng `HeavyBombs` ⇒ quyết toán bị từ chối, không bút toán nào (đếm sổ cái = 0);
+  - `TienLenVariants.Of` trả `LightBombs` cho mã lạ ⇒ đỏ;
+  - Đếm Lá giữ 100× ⇒ đỏ.
+- **Seam:** không. **Sunwin:** gid 1 vẫn `LightBombs` hai bộ luật; byte không đổi.
+- **Không đụng** `ExpertBrain.PlayedOutRules` (não bot, chỉ chạy ở gid 1).
+
+### B4 — Tiến Lên Đếm Lá 2001
+
+- **Tệp:**
+  - `V583_tienlen_heavy_bombs.sql` + migration EF + Designer;
+  - `Platform.Protocol/TienLen/TienLenFrames.cs` nhánh đời B (`HOP-DONG-BAN-CHOI.md` §9.2): 251 `tP.pS:3`, `tP.uid` không bao giờ `""`,
+    chặt thêm `fP.puid` + `fP.lm` (âm); 202 `re:true`;
+  - `TableWireTable` dòng 1 ⇒ 2001;
+  - `GameSwitchTests`, `LiveMigrationTests`, `docs/cong/README.md` §5, `docs/THUAT-NGU.md`.
+- **Kiểm:**
+  - test host đời B đi thật một ván Đếm Lá: chặt, thối, cóng, đút 3♠, ăn trắng (11 loại);
+  - mức vào bàn 112× (`TableTileCommand` câu a với số dư 111×);
+  - PG thật quyết toán, đối soát;
+  - e2e hai cổng.
+- **Đột biến:** bỏ `fP.lm` ⇒ bài khung đỏ; mức vào bàn 100× ⇒ đỏ; gid 1 đời B vào mã chuẩn 1 ⇒ đỏ.
+- **Seam:** không. **Sunwin:** không (nhánh đời B).
+
+### B5 — Tiến Lên Miền Nam 3001
+
+- **Tệp:**
+  - `V584_tienlen_stake_multiples.sql` + EF;
+  - `TienLenRound.Told` xử `PlaceTaken` (251 của người về, `dCs` lá cuối), `NeverPlayedOut` (ghế cóng bị loại), `TrickReset`
+    (`fP.uid == tP.uid` khi đánh tiếp; vòng mới sau bỏ lượt theo vá V1);
+  - 252 riêng của Miền Nam (`fP` = nước kết thúc ván kèm `wI`; mọi dòng `cs`, `dCs` khi `cs` rỗng, `wI`, `lT`);
+  - từ chối mở vòng bằng 4 đôi thông: câu riêng `TienLenWords.FourPairStraightMayNotLead` = "4 Đôi Thông không vô vòng tự do." —
+    đúng chữ của ảnh luật Miền Nam (`Help/luatCHoiTlmn.png`, `../SO-LUAT-NHOM-A.md` §11.1); client hiện `mgs` nguyên văn;
+  - `rfu` không bao giờ gửi;
+  - cược phải chẵn: kiểm ở `TienLenVariant` khi dựng (mọi mức của 3001 chẵn, test).
+- **Luật:** "Kết thúc ván" và "Chặt nước cuối của người về" — **ảnh không ghi** (`../SO-LUAT-NHOM-A.md` §11.1) ⇒ lead chốt; chủ đã trả
+  lời 12–13/12: đánh tới khi đủ hạng, "Được chặt, người về vẫn trả" (`Games.TienLen/Round.cs:613-620`), cóng bị loại ngay. Đề xuất giữ. Client Miền Nam tự đoán vòng mới theo cách khác ở hai chỗ (`HOP-DONG-BAN-CHOI.md`
+  §9.3) ⇒ vá client **V1** (mục 8). Ghế cóng: quyết định **D3** (mục 8).
+- **Kiểm:**
+  - test luật + khung: bàn 4, A nhất, B nhì, C ba, D cóng ("D bét, C ba");
+  - người về rồi bị chặt nước cuối;
+  - bàn 2 đúng số đo cũ;
+  - mức vào bàn 16×;
+  - e2e: client không chờ một lần bỏ lượt mà server không bao giờ gửi (đo: sau mỗi `TrickReset` của server, client nhận lượt tự do trong
+    một khung) — trên bản build có vá V1.
+- **Đột biến:** host ném lỗi lại ở `PlaceTaken` ⇒ đỏ; 252 thiếu `cs` ở dòng đã về ⇒ bài khung đỏ; bỏ khung bỏ lượt thay ghế cóng (nếu
+  D3 = b) ⇒ e2e đỏ; mức vào bàn 32× ⇒ đỏ; câu 4 đôi thông về `BadPlay` ⇒ đỏ.
+- **Seam:** không. **Sunwin:** không.
+- **Phụ thuộc:** e2e B5 cần bản build có vá V1 (làn Client).
+
+## 7. Chốt kiểm riêng của làn (mỗi chốt một test + một đột biến)
+
+| # | Chốt | Test | Đột biến làm đỏ |
+|---|---|---|---|
+| K1 | cùng `cmd` ở hai game không lẫn | 704 tới bàn Sâm 2002 và 704 tới bàn Liêng của cùng host: mỗi lệnh chỉ tới game của bàn | tra lệnh theo `cmd` toàn host |
+| K2 | gid 2 vào 2002, không bao giờ vào 2 | 300/307/308/khung 8 với gid 2 trên dây đời B | bảng gid đồng nhất |
+| K3 | không lộ lá úp | mục 5, cả ba game, mọi khung | thêm `cs` vào dòng ghế khác |
+| K4 | mức giữ theo bản | 2001 = 112×, 3001 = 16× trên PG; giữ một bản, ván chạy bản kia ⇒ từ chối trước khi tiền đi | `HoldFor` lệch bản |
+| K5 | Miền Nam: đánh tiếp sau người về, cóng bị loại, không chờ bỏ lượt ma | B5 | mục B5 |
+| K6 | Sunwin bàn 1, 2 giữ byte | golden MessagePack + JSON | mặc định kiểu dây `GenerationB` |
+| K7 | sai slot đóng 1012 | D1 | bỏ bước đóng |
+| K8 | `TienLenDealtFromTheWrongScene`: màn Đếm Lá gửi 300 `gid:8` (`HOP-DONG-BAN-CHOI.md` §2.1) | e2e đếm 300 lên: mọi `gid` ∈ {1, 2, 11} ở màn tương ứng | — (đo, không phải chốt mã; nếu đỏ ⇒ vá client V4) |
+
+## 8. Quyết định, câu hỏi, vá client
+
+**Lead quyết:**
+- **D1** — socket card ↔ slot: A (đề xuất), B, C (mục 2).
+- **D2** — một điểm chọn kiểu dây trong `SocketDialects` (mục 3.1). Làn "Game bài 2" đồng ý.
+- **D3** — ghế cóng ở Miền Nam (client vẫn đếm ghế cóng là còn bài, chờ một lần bỏ lượt không bao giờ tới; chỉ ở bàn 4 có đúng một ghế
+  cóng — `HOP-DONG-BAN-CHOI.md` §9.3):
+  - (a) **đề xuất**: gộp vào vá V1 — client mở vòng mới khi server nói, không tự đếm;
+  - (b) server gửi khung bỏ lượt thay ghế cóng, đếm bám theo bộ đếm của client (`TLMN:981-1002`) — không cần vá, nhưng phải mô phỏng bộ đếm
+    của client trên server, và lệch với socket vừa vào lại;
+  - (c) gửi lại 202 cho mọi socket lúc loại, ghế cóng `pi:0` — nhãn hạng thành "Bét" thay vì "Ba" (`TLMN:887`), trái "D bét, C ba".
+- Sửa hai câu về thứ tự chèn migration (mục 4).
+
+**Hỏi chủ (qua lead):**
+- **Q1** — mức cược bàn đời B. Client không có danh sách (`HOP-DONG-BAN-CHOI.md` §2.2, §2.4). Cách hiểu:
+  - (a) **đề xuất**: 15 mức như Tiến Lên Sunwin (100 … 10.000.000) cho 2001, 3001; 2002 giữ 15 mức hiện có;
+  - (b) danh sách khác do chủ đưa;
+  - (c) bớt mức cao (vd. tới 1.000.000) cho cổng.
+
+**Vá client đề xuất** (làn Client; không hỏi chủ từng vá; ghi "người chơi thấy gì khác" trong gói gửi soát):
+
+| Vá | Chỗ | Vì sao | Người chơi thấy gì khác |
+|---|---|---|---|
+| V1 | Miền Nam: mở vòng mới theo server — bỏ phần tự đoán vòng mới khi có người về (`TLMN:639-650`) và đếm bỏ lượt (`TLMN:981-1002`); server báo vòng mới bằng một ô trong 251 (tên chốt cùng làn Client) | luật backend: nước cuối của người về chặt được; ghế cóng bị loại | sau người về, người kế còn trong vòng được chặn nước cuối thay vì được đánh tự do |
+| V2 | popup tạo bàn: không bắt buộc mật khẩu ở 1/2/11 (`T631/TaoBanViewController.ts:122`) | backend chưa có bàn mật khẩu | tạo được bàn công khai |
+| V3 | Sâm: hiện câu từ chối (`SLS:24` ghi đè popup lỗi bằng hàm rỗng) | client kém: nước bị từ chối im lặng | thấy lời từ chối như Tiến Lên |
+| V4 | chỉ khi K8 đỏ: màn Đếm Lá đặt `GAME.TIENLEN` (`TLDLS:15`) | lỗi bản dịch ngược | không |
+
+Giữ nguyên, không vá: Sâm `lt` hiện bất kể dấu `mX` (`HOP-DONG-BAN-CHOI.md` §9.1) — nhãn vẫn đúng sự việc (ghế đó đã đền / thối).
+
+## 9. Nợ ghi rõ
+
+- Bot không ngồi bàn 2001 / 3001 (`CardTableHosting` không đăng ký `TienLenBotGame` cho hai bản; não `ExpertBrain` chỉ biết `LightBombs`).
+  Bot trên cổng đang tắt. Bản 2002 đã có bot từ V572, vẫn tắt theo cài đặt.
+- Bàn có mật khẩu (`hpwd`, `pR` "BÀN RIÊNG") chưa có — chung với Sunwin (`TableTileCommand.PasswordNotServed`).
+- Ảnh đại diện đời B: dòng ghế gửi `a:""` (client vẽ `Avatar0`), như cmd 100 của phương ngữ hôm nay.
+- Không đá khỏi bàn: client đời B không có đường gửi / nhận (`HOP-DONG-BAN-CHOI.md` §3.4).
