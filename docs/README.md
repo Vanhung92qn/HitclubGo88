@@ -119,6 +119,7 @@ game có công tắc mà thiếu dòng.
 |---|---|---|---|---|
 | Tiến Lên Miền Nam | 1 | [TIEN-LEN](HOP-DONG-TIEN-LEN.md) | [P6](THIET-KE-P6.md) | |
 | Tiến Lên Đếm Lá (HeavyBombs) — bản Hitclub/Go88, **chỉ cho cổng đời B**: client gửi 1, dây đời B ánh xạ sang 2001. Có trên mọi database, đóng; dây Sunwin không phát. | 2001 | [TIEN-LEN](HOP-DONG-TIEN-LEN.md) (dây Sunwin) · [go88/HOP-DONG-BAN-CHOI §9.2](cong/go88/HOP-DONG-BAN-CHOI.md) | [SO-LUAT-NHOM-A §10](cong/SO-LUAT-NHOM-A.md) · [go88/THIET-KE-BAN-CHOI](cong/go88/THIET-KE-BAN-CHOI.md) | |
+| Tiến Lên Miền Nam (StakeMultiples) — bản Hitclub/Go88 (đánh tới khi đủ hạng, tiền theo hạng bằng bội số cược), **chỉ cho cổng đời B**: client gửi 11, dây đời B ánh xạ sang 3001. Có trên mọi database, đóng; dây Sunwin không phát. | 3001 | [TIEN-LEN](HOP-DONG-TIEN-LEN.md) (dây Sunwin) · [go88/HOP-DONG-BAN-CHOI §9.3](cong/go88/HOP-DONG-BAN-CHOI.md) | [SO-LUAT-NHOM-A §11](cong/SO-LUAT-NHOM-A.md) · [go88/THIET-KE-BAN-CHOI](cong/go88/THIET-KE-BAN-CHOI.md) | |
 | Sâm Lốc | 2 | [SAM-LOC](HOP-DONG-SAM-LOC.md) | [SAM-LOC](THIET-KE-SAM-LOC.md) | |
 | Sâm Lốc PairStraights — bản Hitclub/Go88, **chỉ cho cổng đời B**: client gửi 2, dây đời B ánh xạ sang 2002. Có trên mọi database, đóng; dây Sunwin không phát. | 2002 | [SAM-LOC](HOP-DONG-SAM-LOC.md) (dây Sunwin; dây đời B: Phương ngữ) | [SO-LUAT-NHOM-A §12.6–12.7](cong/SO-LUAT-NHOM-A.md) | |
 | Mậu Binh | 4 | [MAU-BINH](HOP-DONG-MAU-BINH.md) | [MAU-BINH](THIET-KE-MAU-BINH.md) | |

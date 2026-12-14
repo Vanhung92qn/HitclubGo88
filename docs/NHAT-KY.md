@@ -3,6 +3,85 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Bàn game bài đời B, B5: Tiến Lên Miền Nam 3001 trên dây đời B, V584 đóng (nhánh `portal/card-table-b5`)
+
+- **Việc** (bước B5 của `cong/go88/THIET-KE-BAN-CHOI.md`; lead cổng duyệt bốn điểm thiết kế ngày 15/12):
+  - V584 đưa 3001 (Miền Nam `StakeMultiples`) vào mọi database. Thứ tự như V583: công tắc ĐÓNG trước, rồi dòng `game.card_game`. Mốc
+    EF `20261215101000`.
+  - Dây đời B: client gửi gid 11, bảng gid đời B ánh xạ sang 3001. Dây Sunwin không có 11, cũng không có 3001.
+  - Host Tiến Lên chạy được bản "đánh tới khi đủ hạng": người về giữa ván, cóng bị loại, 252 riêng (`HOP-DONG-BAN-CHOI.md` §9.3, client
+    TLMN:1043-1199).
+- **Tệp chính:**
+  - `Persistence/Sql/V584_tienlen_stake_multiples.sql`, `Migrations/20261215101000_TienLenStakeMultiples.cs` (+ `.Designer.cs`);
+  - `Platform.Protocol/TienLen/StakeMultiples/`: `StakeMultiplesWire` (gid 11), `StakeMultiplesFrames` (`FreeTrick`, `Finished`,
+    `InstantWin`, `LossMark`);
+  - `Games.TienLen/Round.cs`: `RoundOutcome.LastPlay` / `LastPlaySeat`;
+  - `Platform.GameHost/Games/TienLen/TienLenRound.cs`, `TienLenFrameTypes.cs`, `TienLenGame.cs`, `TienLenWords.cs`;
+  - `Realtime/Dialects/SocketDialects.cs`: thêm 11 ⇄ 3001.
+- **Nghiệp vụ đổi** (luật và tiền KHÔNG đổi):
+  - `RoundOutcome` có thêm nước kết thúc ván và ghế đánh nó. Ở Miền Nam, nước này khác `FinishingPlay` (nước cuối của người nhất). Ở bản
+    người đầu về là hết, hai nước trùng nhau. Ván ăn trắng không có nước này.
+  - 251 có `nR: true` ở cấp ngoài khi ghế ở `tP` được đánh tự do (trong cùng bước có `TrickReset`). Chỉ có ở 3001. Client hôm nay không
+    đọc ô này: vá V1 của làn Client dùng nó.
+  - `PlaceTaken` và `NeverPlayedOut` không sinh khung. Trước B5, host ném lỗi khi gặp hai sự kiện này.
+  - Khung 252 của 3001:
+    - `fP` = nước kết thúc ván, kèm `wI` của ghế đánh nó và `lT: 0`.
+    - `ps` không có dòng của ghế `fP`. Ghế đã về có `cs: []` và `dCs: []`. Ghế cóng xếp sau mọi hạng.
+    - Dòng nào cũng có `lT`: 1 là cóng; 2 là có trả thối (lấy từ dòng quyết toán, không từ lá bài); 0 là không có gì.
+  - Ván ăn trắng của 3001: khung 252 như Sunwin, cộng `lT` (2 hoặc 0) trên từng dòng.
+  - Mở vòng bằng 4 đôi thông bị từ chối bằng câu của ảnh luật: "4 Đôi Thông không vô vòng tự do.".
+  - `TienLenGame` thử `HoldFor` với mọi mức cược và mọi số người ngay lúc dựng. Một mức lẻ ở 3001 làm game không dựng được.
+- **Bài:**
+  - `TienLenStakeMultiplesMigrationTests` (Ledger, PG): migrate tới V583, gieo bàn và ván Tiến Lên 1 ở mọi trạng thái tiền và một bàn
+    2001, rồi chạy tới V584.
+    - Sau V584: dòng cũ và số dư y nguyên; 3001 đóng (`migration V584`), `money_model` 1, không bot, không lệnh chia bài, không lease.
+    - Lúc công tắc đóng, giữ tiền bị từ chối `GameClosed`. Mở công tắc thì giữ được 16× cược.
+  - `GameSwitchTests` (70 ⇒ 71 ở cả hai chỗ đếm, thêm khối 3001), `LiveMigrationTests` (hằng số + 6 danh sách), `CardTableSchemaTests`
+    (thêm `3001:1`).
+  - `StakeMultiplesFramesTests`: golden 252 "D bét, C ba", 252 bàn 2, ăn trắng có `lT`, golden `nR` khi đánh và khi bỏ lượt, các trường
+    hợp phải ném lỗi.
+  - `StakeMultiplesRoundTests`: ván bàn 4 qua host, không DB.
+    - A về bằng 2♥; B chặt bằng tứ quý 6 và A vẫn trả 1 cược; B về; D cóng.
+    - `nR` đúng 6 chỗ; khung 252 golden; net 2 430 / 1 980 / −1 000 / −3 500.
+    - Câu từ chối 4 đôi thông; ăn trắng với `lT` 2 và 0.
+  - `GenerationBTablesOnPostgresTests.MienNam.cs`: bốn người đăng ký thật trên host Hitclub + PG.
+    - Đi từ 311 qua chơi nhanh `Mu: 4` tới 252. 311 kê tới 500 000: mức cao nhất mà quà đăng ký 10 000 000 đủ giữ ở 16×.
+    - Mỗi ghế bị giữ 8 000 000 (16 × 500 000; dòng `3001,4,8000000`). Chạy cùng ván như bài host.
+    - Net 1 215 000 / 990 000 / −500 000 / −1 750 000, phế 45 000. Tổng xu không đổi; `m` của 252 khớp số dư trong DB.
+  - `StakeMultiplesTests` (luật): `LastPlay` ở bốn trường hợp — bàn 4 đánh tới hết hạng, người đầu về kết thúc ván, bản người đầu về là
+    hết, ăn trắng.
+- **Sửa kèm:**
+  - `TableActorOnPostgresTests.RealTable`: 3001 nay đã có dòng công tắc từ V584, nên bỏ nhánh bài tự chèn. Mọi bản mở bằng lệnh của
+    người vận hành.
+  - `TienLenHeavyBombsMigrationTests` (B4) đỏ ở lượt đầu. Bài migrate tới cuối nên V584 cũng chạy, và phép so dòng thấy
+    `card_game (3001,1)`. Sửa: bài dừng ở V583 (`end:`, theo quy ước của `PostgresFixture.MigrateThroughAsync`). Bài V584 dừng ở V584
+    ngay từ đầu.
+  - `TienLenPlugInTests`: khung chung được mang `bool` (`nR`) và `ImmutableArray<LossMark>`.
+- **Kết quả kiểm:** build `--no-incremental`; mỗi namespace / lớp một tiến trình, chạy lần lượt; lúc chạy máy ở CPU 7–100 %, RAM trống
+  1,9–9,1 / 31,8 GB. Không bài nào đỏ ở lượt cuối.
+  - Games.TienLen.Tests 475; Architecture 96 (`TienLenPlugInTests`, `FrozenSeams`, `PortalNeutrality` trong đó);
+  - GameHost: Tables 612, Rooms 221, TienLen 84 (cả `TienLenMoneyCorpusTests`, `TienLenClientCorpusTests`); `StakeMultiplesFramesTests` 4,
+    `GenerationBTableFramesTests` 12, `TienLenFramesTests` 19 (golden Sunwin hai codec), `TienLenBotPlayerTests` 8;
+  - Admin `CardReplayTienLenTests` 1;
+  - Ledger: `CardTableSchemaTests` 13, `GameSwitchTests` 35, `TienLenStakeMultiplesMigrationTests` 1, `TienLenHeavyBombsMigrationTests` 1,
+    `LiveMigrationTests` 16.
+- **Đột biến** (mỗi phép đỏ, rồi khôi phục bằng ghi lại tệp; lượt xanh cuối chạy trên build `--no-incremental`):
+  1. Host ném lỗi lại khi gặp `PlaceTaken` ⇒ ván bàn 4 đỏ: "The rules told of PlaceTaken, and no frame is written for it".
+  2. Dòng ghế đã về mất `cs` ⇒ golden 252 đỏ.
+  3. Bỏ `lT` ở các dòng không có dấu ⇒ golden 252 đỏ (`"wI":1,"dCs":[]` thay cho `"wI":1,"lT":0,"dCs":[]`).
+  4. Bỏ `lT` ở `fP` ⇒ hai bài khung đỏ.
+  5. Bỏ `nR` ⇒ ván bàn 4 đỏ: kỳ vọng `[6, 10, 14, 18, 21, 23]`, thực tế rỗng.
+  6. Câu 4 đôi thông về `BadPlay` ⇒ đỏ: "Bài đánh không hợp lệ!".
+  7. gid 11 đời B ánh xạ về mã chuẩn 1 ⇒ bài bảng gid đỏ.
+  8. `LastPlay` lấy theo người nhất (như `FinishingPlay`) ⇒ bài luật đỏ.
+  9. 3001 giữ 32× ⇒ ván PG đỏ: mức vào bàn 16 000 000 thay cho 8 000 000, 311 dừng ở 200 000 thay cho 500 000.
+- **Cạm bẫy:**
+  - Bàn có ghế cóng thì không ai khác trả thối. Ở ván "D bét, C ba", C cầm 2♣ mà vẫn `lT: 0`. `lT` phải lấy từ quyết toán, không đoán từ
+    lá bài.
+  - Thiếu `lT` là client tự đoán thối / cóng (TLMN:1055, 1179). Vì vậy dòng không có dấu vẫn phải gửi `lT: 0`.
+  - Bài migration của một V phải dừng ở chính V đó nếu một V sau thêm dòng vào bảng mà nó so.
+- **Chưa làm:** e2e hai cổng. Cần chủ duyệt phát hành bản client `d92db989` và cần vá V1 của làn Client (mở vòng theo `nR`).
+
 ## 2026-12-15 — Bàn game bài đời B, B4: Tiến Lên Đếm Lá 2001 trên dây đời B, V583 đóng (nhánh `portal/card-table`)
 
 - **Việc** (bước B4 của `cong/go88/THIET-KE-BAN-CHOI.md`):

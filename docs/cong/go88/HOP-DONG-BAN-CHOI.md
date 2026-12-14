@@ -408,16 +408,20 @@ Lên 253 `{cs}`, 254 `{}` trùng Sunwin (`T735/TLDLRequestHandler.ts:28-40`; `ba
 
 ### 9.3 Tiến Lên Miền Nam (gid 11 ⇒ 3001)
 
-Như 9.2, cộng:
+Như 9.2, cộng các mục dưới (B5 đã làm, 15/12). Client: `subgames/tlmnremake/scripts/T738/TLMNRemakeController.ts` của Go88 (Hitclub:
+`T739`, giống hệt trừ dòng import); gid `TLMN = 11` ở `T642/MessageCardGameHandler.ts:91` (Hitclub `T643`, cùng dòng). Mã:
+`backend/src/Platform.Protocol/TienLen/StakeMultiples/` (`StakeMultiplesWire`, `StakeMultiplesFrames`).
 
-| Mục | Đời B | Ta hôm nay | Việc |
+| Mục | Đời B | Trước B5 | B5 làm |
 |---|---|---|---|
-| người về giữa ván | 251 `pS:1`, `dCs` = lá cuối; `remainingCards` về 0; hạng = số ghế đã hết bài (TLMN:634-655, 1371-1378) | host ném lỗi với `PlaceTaken` / `NeverPlayedOut` (`TienLenRound.cs:183-184`) | dựng (B5) |
+| người về giữa ván | 251 `pS:1`, `dCs` = lá cuối; `remainingCards` về 0; hạng = số ghế đã hết bài (TLMN:634-655, 1371-1378) | host ném lỗi với `PlaceTaken` / `NeverPlayedOut` | hai sự kiện không sinh khung: 251 thường của nước cuối đã đủ cho client |
 | `fP.uid == tP.uid` khi đánh | client mở vòng mới (TLMN:625-633, 709-716) | khớp `CardsPlayed(seat→seat)` + `TrickReset` (`Round.cs:574-577`) | trùng |
-| 🔴 client tự đoán vòng mới khi có người về | mở vòng khi `P ≥ N−2` và ghế kế có bài sau người về là `tP` (TLMN:639-650) | luật giữ nước của người về trên bàn (`Round.cs:613-620`, quyết định "Được chặt, người về vẫn trả"; ảnh luật không ghi) | **khác client — vá V1** |
-| 🔴 ghế cóng | client vẫn đếm ghế cóng là còn bài ⇒ chờ một lần bỏ lượt không bao giờ tới (bàn 4, đúng một ghế cóng) (TLMN:981-1002) | `Round.cs` bỏ qua ghế cóng | quyết định D3 |
-| 252 | `fP` = **nước kết thúc ván** kèm `wI`; **mọi dòng `ps` bắt buộc `cs`**, `dCs` khi `cs` rỗng; `wI` hạng, `lT` (1 cóng, 2 thối) (TLMN:1032-1199) | `fP` = người nhất, `Finished` ném lỗi với dòng 0 lá (`TienLenFrames.cs:152-156`) | khung 252 riêng (B5) |
-| 4 đôi thông mở vòng | client cho gửi (TLMN:1283-1291) | từ chối `FourPairStraightLead` ⇒ câu `BadPlay` (`TienLenRound.cs:215-224`) | câu riêng theo chữ ảnh luật (B5) |
+| 🔴 client tự đoán vòng mới khi có người về | mở vòng khi `P ≥ N−2` và ghế kế có bài sau người về là `tP` (TLMN:639-650) | luật giữ nước của người về trên bàn (`Round.cs:613-620`, quyết định "Được chặt, người về vẫn trả"; ảnh luật không ghi) | **`nR: true`** ở cấp ngoài của 251 (đánh hoặc bỏ lượt) khi ghế ở `tP` được đánh tự do (`TrickReset` trong cùng bước), chỉ ở 3001; không khung nào khác mang `nR`. Client hôm nay không đọc ô này: **vá V1** mở vòng theo nó, thôi tự đoán |
+| 🔴 ghế cóng | client vẫn đếm ghế cóng là còn bài ⇒ chờ một lần bỏ lượt không bao giờ tới (bàn 4, đúng một ghế cóng) (TLMN:981-1002) | `Round.cs` bỏ qua ghế cóng | D3 = (a): cùng `nR` của vá V1 |
+| 252 | đọc `fP{uid, dCs, m, mX, wI, lT}` và mỗi dòng `ps{uid, m, mX, cs, wI, lT}` (TLMN:1043-1199); **mọi dòng bắt buộc `cs`**, `dCs` khi `cs` rỗng; `wI` == số người ⇒ "Bét" (TLMN:887); thiếu `lT` ⇒ client tự đoán thối/cóng, `lT: 0` ⇒ không vẽ gì | `fP` = người nhất, `Finished` ném lỗi với dòng 0 lá (`TienLenFrames.cs:152-156`) | `StakeMultiplesFrames.Finished`: `fP` = **nước kết thúc ván** (`RoundOutcome.LastPlay` / `LastPlaySeat`) kèm `wI` của ghế đó và `lT: 0`; `ps` không có dòng của ghế `fP`; ghế đã về `cs: []` + `dCs: []`; hạng 1..n theo `Places`, ghế cóng sau mọi hạng theo số ghế tăng; `lT` ở **mọi** dòng: 1 cóng, 2 có trả thối (dòng quyết toán lý do `HeldRedTwo`…`HeldFourPairStraight`), 0 không |
+| 252 ăn trắng | `whR` như 9.2; `lT` mỗi dòng | — | `StakeMultiplesFrames.InstantWin`: dòng 252 của `TienLenFrames.InstantWin` + `lT` (2 nếu người thua trả thối, 0 nếu không; người thắng 0; không bao giờ 1) |
+| 4 đôi thông mở vòng | client cho gửi (TLMN:1283-1291) | từ chối `FourPairStraightLead` ⇒ câu `BadPlay` | câu riêng `TienLenWords.FourPairStraightMayNotLead` = "4 Đôi Thông không vô vòng tự do." (chữ ảnh luật) |
+| `rfu` (251, 252) | đọc khi có (TLMN:610-613, 1066-1069) | không gửi | không gửi |
 | hiệu ứng "đút mù" | rỗng (TLMN:965-967) | — | không |
 
 ## 10. Câu hỏi mở
