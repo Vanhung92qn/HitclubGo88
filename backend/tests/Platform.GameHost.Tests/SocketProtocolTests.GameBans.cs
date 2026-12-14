@@ -36,8 +36,11 @@ public sealed partial class SocketProtocolTests
         host.Clock.Advance(TimeSpan.FromMinutes(31));
         Assert.Null(restrictions.Refusal(42, 100));
 
-        // A clock that jumps while the database answers closes nothing; reads that fail, past 10 s, close every gate.
+        // A clock that jumps while the database answers closes nothing; reads that fail, past 10 s, close every gate. The answer at the new
+        // time is read by hand: the loop's own read at the jump may come late (its lane busy), after the reads begin to fail — and a read
+        // that fails moves no answer's time — or, still waiting for the lane at the jump, fail on its budget (the host's clock).
         host.Clock.Advance(TimeSpan.FromMinutes(5));
+        await restrictions.ReadAsync(Ct);
         Assert.Null(restrictions.Refusal(44, 100));
         host.Restrictions.Failing = true;
         await restrictions.ReadAsync(Ct);

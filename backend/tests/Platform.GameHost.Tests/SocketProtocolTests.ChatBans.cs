@@ -42,7 +42,10 @@ public sealed partial class SocketProtocolTests
         Assert.Null(restrictions.ChatRefusal(42, 200));
         Assert.NotNull(restrictions.ChatRefusal(42, 100));
 
-        // Reads that fail past 10 s close every chat gate (busy); answering again opens it.
+        // Reads that fail past 10 s close every chat gate (busy); answering again opens it. The answer at the new time is read by hand
+        // first: the loop's own read at the jump may come late (its lane busy), after the reads begin to fail — and a read that fails
+        // moves no answer's time.
+        await restrictions.ReadAsync(Ct);
         host.Restrictions.Failing = true;
         await restrictions.ReadAsync(Ct);
         Assert.Null(restrictions.ChatRefusal(45, 100));
