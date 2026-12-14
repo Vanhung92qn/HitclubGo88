@@ -794,9 +794,9 @@ Số đo (điểm thiết kế; màn dọc nhìn được 720×1558, khung 390×
 
 ### Chờ gói (lần build gộp kế, sau bản build `b29a73f31`)
 
-Làm sau khi bản build Hitclub của gói 14/12 xong (lead cổng 14/12): trong lúc build, hai cây client đứng yên. Ba vá Game bài đã commit
-và Preview 14/12, chờ build. Gói sau build vào thư mục khác: hai thư mục `build/` của gói 14/12 giữ nguyên tới khi chúng được phát hành
-(lead cổng 14/12).
+Làm sau khi bản build Hitclub của gói 14/12 xong (lead cổng 14/12): trong lúc build, hai cây client đứng yên. Ba vá Game bài và vá
+L1 (Live) đã commit và Preview 14/12, chờ build; L2 bỏ. Gói sau build vào thư mục khác: hai thư mục `build/` của gói 14/12 giữ nguyên tới
+khi chúng được phát hành (lead cổng 14/12).
 
 - **Vá VL-1 — Liêng (gid 5): danh sách Tố và nút Tố theo đúng trần của server** (làn Game bài 2 giao 14/12, lead cổng duyệt; hợp đồng
   Liêng §11.4 của làn đó, nhánh `portal/cards2`). Commit `eb90b6a13` (Hitclub `d1356d781`). Cùng tệp
@@ -828,8 +828,8 @@ và Preview 14/12, chờ build. Gói sau build vào thư mục khác: hai thư m
     - 0 lỗi, 0 promise bị từ chối; hàm gốc được trả lại sau phép thử.
     - Đối chứng trên hai bản build chưa vá (Go88 `b29a73f31`, Hitclub `d92db989d`): 9.800 / 4.900 / 4.400, đúng cột "Trần popup Go88"
       của §14.3. Bàn iv và viii hiện nút với mức tới 5.000; bàn v ẩn nút.
-  - Chưa kiểm: bấm mức trên cùng ⇒ server trả `701`, không popup lỗi. Cần server Liêng đời B (Giai đoạn 2 của làn Game bài 2); làn đó
-    báo khi có.
+  - Chờ e2e trên server đời B (lead cổng 14/12): bấm mức trên cùng ⇒ server trả `701`, không popup lỗi. Cần server Liêng đời B (Giai
+    đoạn 2 của làn Game bài 2); làn đó báo khi có.
 
 - **Vá VXT-1 — Xì Tố (gid 7): nút bấm lại được sau lời từ chối** (làn Game bài 2; lead cổng duyệt 14/12, bắt buộc ở gói này; hợp đồng
   Xì Tố §11.3 của làn đó, nhánh `portal/cards2`). Commit `a3aaae20a` (Hitclub `9bbc41e47`, thư mục `T772`).
@@ -840,7 +840,7 @@ và Preview 14/12, chờ build. Gói sau build vào thư mục khác: hai thư m
   - **Người chơi thấy gì khác:** sau popup lỗi bấm lại được ngay; trước đây phải đứng tới hết giờ.
   - Preview 14/12 (hai client): lời từ chối ⇒ popup "Mức tố không hợp lệ.", `isClick` false. Đối chứng trên hai bản build chưa vá:
     `isClick` vẫn true.
-  - Chưa kiểm trên bàn thật (gửi `808` vượt trần rồi bấm Theo ⇒ `809` đi, `803` về): cần server Xì Tố đời B.
+  - Chờ e2e trên server đời B (lead cổng 14/12): gửi `808` vượt trần rồi bấm Theo ⇒ `809` đi, `803` về. Cần server Xì Tố đời B.
 
 - **Vá VXT-2 — Xì Tố: vào lại đúng lượt mình thì nút khớp tình huống** (làn Game bài 2; lead cổng duyệt 14/12, cùng gói với VXT-1;
   hợp đồng Xì Tố §15 mục 4). Commit `8451d7e16` (Hitclub `01a2352b6`).
@@ -858,9 +858,60 @@ và Preview 14/12, chờ build. Gói sau build vào thư mục khác: hai thư m
   - Lượt editor (Go88 rồi Hitclub, lần lượt, khoá `editor-build` 22:19–23:02): 0 dòng "Backup unused meta file", builtin-extensions
     không đổi, cây sạch. Hai bảng băm của gói 14/12 không đổi.
 
-- **L1 và L2 — Live Tài Xỉu / Xóc Đĩa đời B: ẩn TV khi game không có video (bảo mật), ô lịch sử cược Xóc Đĩa Live** (lead cổng 14/12).
-  Chi tiết ở commit `f243a4fa` (nhánh `portal/live-genb`, mục "L1 và L2" trong VA hai cổng của nhánh đó). Công tắc 2305 / 2306 không mở
-  trước khi bản build có hai vá này phát hành. Chưa làm: chờ làn Live đời B gửi `file:dòng`.
+- **Vá L1 — Live Tài Xỉu / Xóc Đĩa đời B: game không có video thì không có TV (bảo mật)** (lead cổng 14/12, theo commit `f243a4fa` của
+  nhánh `portal/live-genb`: hợp đồng Live của Go88 trên nhánh đó, mục 0 câu 5). Commit `638326123` (Hitclub `5e696be41`). Công tắc
+  2305 / 2306 không mở trước khi bản build có vá này phát hành.
+  - Lỗi:
+    - `setTVUrl()` chạy mỗi lần mở game: TX `T099/TXLiveController.ts:117`, `:570`, `:594`, `:769`; XĐ `T774/XDLiveController.ts:369`,
+      `:1694`, `:1758`. Nó dựng `homeUrl + urlHtml + "?token=" + <access token> + …`.
+    - Hai game đời B không có video ⇒ profile không có `livestreamGames[gid]` ⇒ `urlHtml` rỗng ⇒ khung TV mở trang chủ của cổng, access
+      token nằm trong query.
+    - Một mục `livestreamGames[gid]` thiếu `urlHtml` thì `getLiveUrl` ném lỗi (`includes` của `undefined`).
+  - Vá trong thân `setTVUrl`, nên mọi chỗ gọi đều được: TX `T099/TXLiveController.ts:1233-1247`, XĐ `T774/XDLiveController.ts:1538-1552`
+    (dòng mới TX `:1234-1245`, XĐ `:1539-1550`). Hitclub: TX `T099/TXLiveController.ts:1226-1240` (mới `:1227-1238`), XĐ
+    `T775/XDLiveController.ts:1538-1552` (mới `:1539-1550`).
+    - `urlHtml(gid)` rỗng ⇒ `tivi.url = ""`, `disableTV(false)` (TV ra khỏi màn, `y` 5000), tắt node TV, thoát.
+    - Có `urlHtml` ⇒ như cũ.
+  - Khác `f243a4fa` một chỗ, lead cổng duyệt 14/12: đặc tả ghi "không gán `tivi.url`"; vá gán `""`. Lý do:
+    - mọi chỗ bật lại TV đều hỏi `"" !== this.tivi.url`: TX `:560`, `:584` (⇒ `enableTV` `:585`), `:1202`; XĐ `:1111`, `:1697`, `:1762`.
+      `""` làm chúng hiểu là không có TV. Không gán thì `url` giữ giá trị cũ (ví dụ `about:blank` sau lần đóng trước, TX `:760`), và các
+      chỗ đó bật TV lại;
+    - `reloadStream()` (TX `:1226-1232`, XĐ `:1462-1467`) tắt rồi bật node TV khi socket mở lại. Vì vậy vá thêm `disableTV(false)`: node
+      bị bật lại vẫn ở ngoài màn và không có `url`, người chơi không thấy.
+  - **Người chơi thấy gì khác:** khung TV của Tài Xỉu Live và Xóc Đĩa Live trống (ẩn), thay cho trang chủ thu nhỏ trong khung.
+  - Preview 14/12, hai client ra cùng số. Kịch bản chạy hàm `setTVUrl` thật đã biên dịch, của cả TX và XĐ, trên TV dựng tạm; token giả
+    `TESTTOKEN`:
+    - profile không có `livestreamGames` ⇒ `url` "", node tắt, `y` 5000, không ném lỗi;
+    - mục thiếu `urlHtml` ⇒ cũng ẩn, không ném lỗi;
+    - có `urlHtml` ⇒ `url` như cũ, kèm token;
+    - đường thật: prefab `resources/MiniG/TxGameLive.prefab` gắn vào cảnh (tự gọi `setTVUrl` ở `onLoad`), profile không có game ⇒
+      0 iframe, 0 yêu cầu mang `token=`, TV ẩn;
+    - 0 lỗi, 0 promise bị từ chối, 0 vi phạm CSP.
+    - Đối chứng trên hai bản build chưa vá (Go88 `b29a73f31`, Hitclub `d92db989d`):
+      - TV nhận `<origin>?token=TESTTOKEN&…`;
+      - prefab thật dựng 1 iframe hiện trên màn và 1 yêu cầu mang token;
+      - mục thiếu `urlHtml` ném lỗi.
+- **L2 — ô kết quả của lịch sử cược Xóc Đĩa Live: BỎ** (lead cổng chốt 14/12). Commit `ddffc5457` đã được revert bằng `c923120f4` (Hitclub
+  `844ea2813` bằng `78d8580c4`). `LSCXDLiveItem.ts` của hai client trùng bản build (`b29a73f31`, `d92db989d`).
+  - Đặc tả `f243a4fa` (cùng hợp đồng, mục 0 câu 7) cho ô "Kết quả" ghi số đỏ / trắng và Chẵn / Lẻ vào `lbResult2`.
+  - Lý do bỏ: popup lịch sử XĐ Live không có cột Kết quả.
+    - `resources/Popup/LSCViewXDLive.prefab` (`showPopupLSCXDLive`, `T641/CommonPrefabsManager.ts:1733-1753`) và `LSCViewXDLive2.prefab`
+      chỉ có các cột Phiên / Thời Gian / Tổng Cược / Tiền Thắng / Chi Tiết Chơi. Popup Bầu Cua Live thì có "Kết Quả".
+    - Nhãn `lbResult2` ("LbKetQua copy", chép từ ô Tài Xỉu) nằm ngay trên chữ "Chi Tiết Chơi". Vá L2 ghi đúng chữ, nhưng chữ đè lên chữ
+      cược ("3 Đỏ - 1 Trắng / Lẻ" chồng lên "Đặt Lẻ 10.000"). Ảnh Preview: `H:\clients\_anh-preview\l2-xoc-dia-live\l2-go88-preview-de-chu.png`.
+  - Thay bằng phía server: làn Live ghi dòng kết quả vào `game_your_bet`. Ô "Chi Tiết Chơi" hiện nguyên văn `game_your_bet`
+    (`T774/LSCXDLiveItem.ts:19`, không tách chữ như Tài Xỉu).
+    - Thử trên popup thật với `game_your_bet` = "Đặt Lẻ 10.000\nKết quả: 3 Đỏ - 1 Trắng (Lẻ)", không gửi `result` ⇒ hai dòng gọn, không
+      đè, ở cả hai client. Ảnh: `H:\clients\_anh-preview\l2-xoc-dia-live\l2-go88-preview-ket-qua-trong-chi-tiet.png` và
+      `l2-hit-preview-ket-qua-trong-chi-tiet.png` cùng thư mục, kèm kịch bản `l2-popup-alt.js`.
+    - Giới hạn của ô: rộng 450, cỡ chữ 20, tự giãn chiều cao, hàng cao 84 ⇒ tối đa 2 dòng. Khi `tsId` "1" ô hẹp lại còn 370 để chừa nút
+      Chi Tiết (`T774/LSCXDLiveItem.ts:49-55`).
+  - **Người chơi thấy gì khác:** không có gì từ phía client. Dòng kết quả trong "Chi Tiết Chơi" đến từ server.
+  - Còn mở: khi làn Live làm xong phía server, Preview lại một lần với chữ thật dài nhất họ gửi (cược đủ 7 cửa, và `tsId` "1"): xác nhận
+    2 dòng không tràn ở hai client. Không cần build.
+- Tĩnh (L1, hai client): biên dịch TS 0 lỗi; không CR, không BOM. Tên chưa khai báo so với bản trước vá: không đổi.
+- Lượt editor (Go88 rồi Hitclub, lần lượt, khoá `editor-build` 23:11–23:38): 0 dòng "Backup unused meta file", builtin-extensions không
+  đổi, cây sạch. Hai bảng băm của gói 14/12 không đổi (Go88 `d4af0dba…`, Hitclub `241d60ee…`).
 
 ### Đề xuất cho chủ, chưa làm
 

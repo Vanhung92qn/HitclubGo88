@@ -588,11 +588,14 @@ Không sửa tệp `.prefab` / `.fire` / `.anim` nào. Đổi tên làm khi edit
 ### Chờ gói (lần build gộp kế, sau bản build `d92db989d`)
 
 Cùng danh sách với mục "Chờ gói (lần build gộp kế, sau bản build `b29a73f31`)" của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md):
-VL-1 (Liêng), VXT-1 và VXT-2 (Xì Tố), L1 và L2 (Live đời B). Lỗi, vá, dòng "Người chơi thấy gì khác" và kết quả Preview ghi ở đó; Hitclub ra
+VL-1 (Liêng), VXT-1 và VXT-2 (Xì Tố), L1 (Live đời B; L2 bỏ). Lỗi, vá, dòng "Người chơi thấy gì khác" và kết quả Preview ghi ở đó; Hitclub ra
 cùng số với Go88.
 - VL-1, commit `d1356d781`: `subgames/lieng/scripts/T585/LiengController.ts`, cùng thư mục và cùng dòng với Go88.
 - VXT-1 `9bbc41e47`, VXT-2 `01a2352b6`: `subgames/xito/scripts/T772/XiToController.ts` (Go88 `T771`), cùng dòng với Go88.
-- L1, L2: chưa làm.
+- L1 `5e696be41`: TX `T099/TXLiveController.ts:1226-1240` (Go88 `:1233-1247`), XĐ `T775/XDLiveController.ts:1538-1552` (Go88 `T774`, cùng
+  dòng).
+- L2 `844ea2813` bỏ, đã revert bằng `78d8580c4` (lead cổng 14/12): popup lịch sử Xóc Đĩa Live không có cột Kết quả. `T775/LSCXDLiveItem.ts`
+  trùng bản build `d92db989d`.
 
 ### Đề xuất cho chủ, chưa làm
 
