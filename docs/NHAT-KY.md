@@ -9,8 +9,9 @@ Mục mới nhất ở trên cùng.
   cổng chuyển cho làn. Kết quả: 5 ván, số đỏ trên hình = 4 − `d1`; 2 ván đối chứng `d1` = 2 có 2 đỏ + 2 trắng.
   - Tệp: `Hit/HitResultParser.cs` (`XocDiaReds`) lưu 4 − `d1` thay cho `d1`.
   - Chỉ sửa chú thích: `Hit/HitGame.cs` và `Games.XocDia/LiveSevenGates/XocDiaLiveSevenGatesRules.cs`. Luật 2306 không đổi.
-- **Nghiệp vụ:** `game.live_round.result_raw` của mọi bàn Xóc Đĩa đọc qua `HitGame.XocDia` nay là số đỏ thật: 1311 của monitor, 2306 khi
-  bật nguồn (L3), và 1321 (B52, cùng parser). B52 chưa đo riêng; cùng họ client, và 1321 hiện không có feed.
+- **Nghiệp vụ:** kết quả lưu của mọi bàn Xóc Đĩa đọc qua `HitGame.XocDia` nay là số đỏ thật:
+  - 1311 và 1321 (B52, cùng parser) trong RAM của monitor. B52 chưa đo riêng; cùng họ client, và 1321 hiện không có feed.
+  - 2306 trong `game.live_round.result_raw` khi worker bật nguồn (L3).
   - Chẵn / Lẻ không đổi, vì 4 − `d1` cùng chẵn lẻ với `d1`.
   - Đổi: 4 Đỏ ↔ 4 Trắng, 3 Đỏ - 1 Trắng ↔ 1 Đỏ - 3 Trắng.
   - Trước bản sửa, thẻ 1311 in số trắng kèm chữ "đỏ" (`deploy/live-monitor/index.html:310`).
@@ -22,22 +23,26 @@ Mục mới nhất ở trên cùng.
   - Tài Xỉu vẫn lưu `"236"`;
   - PG: feed thật với upstream giả (14000 có `htr` ba ván, rồi 14006) ⇒ `result_raw` bốn ván đúng hình, chữ của luật 2306 khớp video,
     ván 4 trắng trả cửa "4 Trắng" 160 000 và cửa "4 Đỏ" 0.
-- **Đột biến:** (kết quả ghi ở gói gửi lead cổng).
-- **Sau khi gộp:** lead chung publish lại monitor. Monitor dùng chính bộ đọc này cho thẻ và cầu 1311.
-- **Dữ liệu cũ** (chỉ ĐỀ XUẤT; ghi DB production cần chủ duyệt trực tiếp):
-  - Các ván 1311 đã lưu đều đảo, trừ ván `d1` = 2.
-  - Đếm (chỉ đọc, lead chung):
-    `SELECT game_id, count(*), count(*) FILTER (WHERE result_raw <> '2'), min(result_at), max(result_at) FROM game.live_round WHERE game_id IN (1311, 1321, 2306) AND result_raw IS NOT NULL GROUP BY 1`;
-    `SELECT game_id, count(*) FROM game.live_bet WHERE game_id IN (1311, 1321, 2306) GROUP BY 1` (phải 0).
-  - Khuyến nghị: **để nguyên**, ghi mốc giờ monitor mới khởi động vào nhật ký này. Ván 1311 trước mốc là số trắng. Chỉ để hiển thị, không có tiền.
-  - Không UPDATE: trigger `game.live_round_assert_result_once` (V451, `GAM02`) khẳng định kết quả chỉ ghi một lần. Sửa thì phải tắt chốt đó
-    trên production.
-  - Nếu chủ muốn cầu sạch: xoá các ván 1311 đã chốt ngay lúc monitor mới khởi động. `htr` của lần đăng ký đầu nạp lại các ván gần nhất, lần
-    này đúng.
-- **Cạm bẫy:** lần nạp `htr` đầu tiên sau khi monitor mới chạy gặp các ván đã lưu `d1` ≠ 2. Mỗi ván như vậy thêm một dòng
-  `game.live_round_conflict` cho 1311: kết quả mới = 4 − cũ (chính sách §6 câu 5: chỉ ghi lại, không đổi).
-  - Đó là dấu của bản sửa, không phải nguồn sửa kết quả. Phép kiểm "`live_round_conflict` = 0" của 1311 phải tính từ sau mốc đó.
-  - Xoá ván cũ trước khi monitor mới khởi động thì không có các dòng này.
+- **Đột biến** (commit trước; khôi phục bằng `git checkout`, build `--no-incremental`):
+  - D1, bỏ "4 −" (lưu `d1` nguyên): 6/59 đỏ — 5 hàng có `d1` ≠ 2 và bài PG. Hai hàng đối chứng `d1` = 2 vẫn xanh, đúng vì đối chứng không
+    phân biệt được đỏ với trắng.
+  - D2, bỏ kiểm khoảng 0..4: 2/59 đỏ (`d1` 5 thành "-1", `d1` −1 thành "5").
+  - Khôi phục: 0/59 đỏ, cây sạch.
+- **Sau khi gộp:** lead chung publish lại monitor. Monitor dùng chính bộ đọc này cho 1310–1311 và 1320–1321
+  (`backend/tools/live-monitor/Program.cs:212, 246`). `MonitorStore.Format` đã coi chuỗi là số đỏ.
+- **Dữ liệu cũ:** đọc mã thì không có gì phải sửa.
+  - HitFeedClient của monitor ghi vào `MonitorStore`: một `ILiveRoundStore` trong RAM (`Program.cs:89-90, 217`), giữ 24 ván
+    (`MonitorStore.cs:17`).
+  - Publish lại là khởi động lại: 24 ván cũ mất, lần đăng ký đầu nạp lại `htr`, lần này đúng. Không có dòng nào trong DB, không có
+    `game.live_round_conflict`.
+  - Ở DB production chỉ worker ghi 2306 (L3, chưa bật). 1311 / 1321 không có đường ghi vào DB.
+  - Đếm khẳng định (chỉ đọc, kỳ vọng 0):
+    `SELECT game_id, count(*) FROM game.live_round WHERE game_id IN (1311, 1321, 2306) GROUP BY 1` và
+    `SELECT game_id, count(*) FROM game.live_bet WHERE game_id IN (1311, 1321, 2306) GROUP BY 1`.
+  - Nếu ngoài dự kiến có dòng: để nguyên, ghi mốc. Không UPDATE: trigger `game.live_round_assert_result_once` (V451, `GAM02`) khẳng định kết
+    quả chỉ ghi một lần; sửa thì phải tắt chốt đó trên production, cần chủ.
+- **Cạm bẫy:** suýt đề xuất sửa "ván 1311 trong DB" theo ấn tượng rằng monitor ghi DB. Đọc `Program.cs` mới thấy nó chỉ giữ trong RAM. Trước
+  khi đề xuất ghi DB production, đọc xem ai thực sự ghi dòng đó.
 
 ## 2026-12-14 — Lead: hai lượt deploy chiều: ngưỡng cảnh báo đối soát + TX MD5 M3a/N3 + Live đời B (bộ ghi, L2b); rồi Phỏm 2008 (RisingEats)
 
