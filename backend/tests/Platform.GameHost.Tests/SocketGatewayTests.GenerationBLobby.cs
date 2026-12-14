@@ -44,6 +44,8 @@ public sealed partial class SocketGatewayTests
         // WMH:118-137: the lobby subscribes; every row under its client's gid, never 2202, never 100.
         await SendTextAsync(mini, """[6,"MiniGame","lobbyPlugin",{"cmd":10001}]""");
         Assert.Equal($$"""[5,{"cmd":10000,"Js":[{{GenerationBSlotRows}},{{GenerationBTrenDuoiRows}}]}]""", await ReceiveTextAsync(mini));
+        // C8: Tài Xỉu's round is open — the icon's 1016 and its money follow the jackpots' answer (HOP-DONG-TAI-XIU.md §3.9).
+        await IconFollowsAsync(mini, 0, 0);
 
         // Trên Dưới closed: its rows go, the slots' stay — told at the pump's next reading.
         Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(TrenDuoiOptions.GameId, open: false, "the tests", "closed for the tests", Ct));
@@ -67,6 +69,8 @@ public sealed partial class SocketGatewayTests
         // No game but Tài Xỉu's is open: its row alone, the pool at its seed (V577), no round settled yet.
         await SendTextAsync(lobby, """[6,"MiniGame","lobbyPlugin",{"cmd":10001}]""");
         Assert.Equal("""[5,{"cmd":10000,"Js":[{"J":50000000,"aid":1,"b":0,"gid":100,"lRs":[]}]}]""", await ReceiveTextAsync(lobby));
+        // C8: the icon follows the round as well — its frames come between the jackpots' from now on.
+        await IconFollowsAsync(lobby, 0, 0);
 
         // C4b's round: 20,000 matched a side, 400 into the pool, an ask on Tài ⇒ 6-6-6 and 50,000,400 popped.
         await SendTextAsync(mini, TaiXiuText(1000, $$""" "b":30000,"sid":{{round.Sid}},"aid":1,"eid":1,"sqe":false,"a":false """));
@@ -89,7 +93,7 @@ public sealed partial class SocketGatewayTests
         // Closed, not settled: the pump's next reading shows what popped — never the seed the close left — and the round's 18 is in no
         // total yet: the window is still shaking its dice (HOP-DONG-TAI-XIU.md §1, §4).
         host.Clock.Advance(SlotBoard.Every);
-        var told = await ReceiveTextAsync(lobby);
+        var told = await ReceiveBesideTheIconAsync(lobby);
         Assert.True(
             (await world.Store.ReadRoundAsync(round.Id, Ct))!.Status == RoundStatus.Closed,
             "The round was settled before the lobby was told (the machine stalled for seconds): nothing was shown. Run it again.");
@@ -98,7 +102,7 @@ public sealed partial class SocketGatewayTests
         // Settled: the pool back at its seed, and the round's total, oldest first.
         Assert.Equal(RoundStatus.Settled, (await playing).Status);
         host.Clock.Advance(SlotBoard.Every);
-        Assert.Equal("""[5,{"cmd":10000,"Js":[{"J":50000000,"aid":1,"b":0,"gid":100,"lRs":[18]}]}]""", await ReceiveTextAsync(lobby));
+        Assert.Equal("""[5,{"cmd":10000,"Js":[{"J":50000000,"aid":1,"b":0,"gid":100,"lRs":[18]}]}]""", await ReceiveBesideTheIconAsync(lobby));
         Assert.Equal(18, (await world.Store.ReadRoundAsync(round.Id, Ct))!.Dice!.Value.Total);
 
         // A reading that moves nothing is no new version: the totals are compared one by one (LobbyJackpotShown), so the lobby is not

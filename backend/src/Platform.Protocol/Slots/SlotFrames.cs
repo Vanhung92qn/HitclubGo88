@@ -16,6 +16,12 @@ public static class SlotWire
     /// <summary>MiniGameNodeController.ts:223-230: the lobby's icons ask for the jackpots after a minigame LogIn.</summary>
     public const long LobbySubscribe = 10001;
 
+    /// <summary>
+    /// The generation-B lobby leaves (WSMiniGamesHandle.ts:94-100): sent when the lobby scene ends (LobbyViewController.ts:1034) and before
+    /// a minigame LogOut (WSMiniGamesHandle.ts:59-61). Its host stops telling Tài Xỉu's lobby icon (docs/cong/go88/HOP-DONG-TAI-XIU.md §3.9).
+    /// </summary>
+    public const long LobbyUnsubscribe = 10002;
+
     /// <summary>MiniGameNodeController.ts:853: the jackpots pushed to the lobby's icons.</summary>
     public const long LobbyJackpots = 10000;
 

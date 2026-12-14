@@ -3,6 +3,64 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Pha 3 đợt 1, C8: icon Tài Xỉu ở sảnh đời B (`1015`, `1016`) (nhánh `portal/mini-genb`)
+
+- **Việc** (câu hỏi 1, mục 9 của `cong/go88/HOP-DONG-TAI-XIU.md`; lead cổng duyệt plan 14/12 kèm bốn điều kiện): khi cửa sổ Tài Xỉu
+  đóng, icon Tài Xỉu ở sảnh client đời B chỉ chạy đồng hồ và tổng cược nếu server đẩy `1016`/`1015` (T095/TXMinigameNode.ts:219-298;
+  Hitclub giống từng dòng). Trước C8 server không đẩy ⇒ icon đứng yên.
+- **Tệp chính**
+  - `Platform.Protocol/TaiXiu/Classic/TaiXiuClassicWire.cs`: hằng `LobbyUpdate` 1015, `LobbySnapshot` 1016; `SlotWire.LobbyUnsubscribe` 10002.
+  - `ITaiXiuWire`: `ShowsLobby`, `LobbySnapshot`, `LobbyNewRound`, `LobbyTotals`, `LobbyClose`. Đời B dựng khung
+    (`Classic/TaiXiuClassicSimmsJsonWire`); Sunwin (`Classic/TaiXiuClassicSunwinWire`) `ShowsLobby` = false, bốn hàm ném `NotSupportedException`.
+  - `TaiXiuLobbyWatch.cs` (mới): watch của icon trong zone, khoá "taixiuPlugin@lobby" (không lên dây).
+  - `TaiXiuNarrator.Lobby.cs` (mới) + `TaiXiuNarrator.cs`: `Tell` nhận thêm khung sảnh, `Retell` làm icon cũ đi, `Watch` (1005) treo icon.
+  - `TaiXiuCommands.cs` (handler, tầng họ): `TaiXiuLobbySubscribeCommand` (10001 đời B = hũ slot + icon), `TaiXiuLobbyUnsubscribeCommand`
+    (10002); `1006` bật lại icon. `Classic/TaiXiuClassicCommands.cs` (bảng khai báo): `FollowedFromLobby`, dòng `10002` trong
+    `DeclaredForGenerationB`, nhận thêm `TaiXiuNarrator`.
+  - `ZoneCommands.ForGenerationB`: thay đúng một dòng `10001` của slot bằng bản ghép; khác một dòng ⇒ host dừng lúc dựng.
+- **Nghiệp vụ**
+  - Ai nhận: zone mini đã gửi `10001` và không xem Tài Xỉu. `1005` ⇒ ngừng (icon đọc khung của cửa sổ, TXN:219-240). `1006` ⇒ một `1016`
+    mới rồi các `1015`, chỉ cho zone đã gửi `10001` (điều lead thêm).
+  - Khung: `1016 {gS, rmT, tFP}` (+ `d1..d3` chỉ ở gS 3), đang cược thì kèm `1015{1008}` (vì `1016` không mang tiền); `1015{1002}` khi mở
+    ván; `1015{1008}` ≤ 1/giây khi đổi; `1015{1004, d1..d3, gBB}` cùng lúc `1003`, dựng từ ván đọc đã đóng ⇒ sau COMMIT (quy tắc 17).
+  - Ván thấy muộn, đọc đuổi, lần kể đầu ⇒ `1016` mới thay `1015`. Huỷ ván, bảo trì ⇒ icon không được kể gì.
+  - Hàng chờ mỗi zone ≤ 8 khung; đầy / không xếp được lượt / khung mở-đóng chờ quá 1 s ⇒ bỏ, lượt sau một `1016` mới. Tổng ≥ 64 zone thì
+    lượt của `1015{1008}` đi theo bơm đánh thức (`WakePump`), như cửa sổ.
+  - Socket đóng: `SocketSession` huỷ mọi watch (`ForgetWatches`, SocketSession.cs:314, 881, 1059-1067) ⇒ `TaiXiuLobbyWatch.Dispose` ⇒
+    `TaiXiuNarrator.LeaveLobby`. Có bài.
+  - `10002` (client gửi khi rời sảnh, trước khi đăng xuất socket mini; WSMiniGamesHandle.ts:59-61, 94-100; LobbyViewController.ts:1034)
+    ⇒ icon ngừng (`TaiXiuLobbyUnsubscribeCommand`, lead cổng chốt 14/12); `10001` kế ⇒ `1016` mới. Hũ slot ở sảnh giữ nguyên.
+  - **Nợ**: `10002` chưa dừng watch hũ slot (`10000` vẫn đẩy sau khi rời sảnh, như trước C8). Lead cổng: để sau.
+  - Sunwin: không đổi hành vi. `10001` của Sunwin vẫn chỉ là hũ; người kể không dựng khung sảnh.
+- **Tải** (điều kiện 4; đo trên máy làn 14/12, bài e2e chỉ-sảnh, JSON):
+  - ván ngắn của bài, từ `10001` tới khi đóng: 4 khung, 219 byte (`1016` 47 B, `1015{1008}` 49–57 B, `1015{1004}` 66 B);
+  - trần mỗi ván thật 65 s mỗi socket: `1015{1002}` 34 B + tối đa 50 `1015{1008}` + `1015{1004}` ≈ 52 khung, ≈ 3,1 KB; ván không ai
+    cược: 2 khung, ~100 B. Lúc `10001`/`1006`: thêm `1016` + `1015{1008}` một lần.
+- **Kiểm** (PG làn, build `--no-incremental` 0 cảnh báo; 11 bài mới: 2 dây, 5 người kể, 4 e2e; sửa 2 bài e2e sảnh cũ):
+  - các bài có "lobby" + 49 bài socket (TX Sunwin, đời B, slot, đông người): 213/213 (trước C8: 202);
+  - bảy lớp TX (người kể, kể chuyện, dây đời B, khung, yêu cầu, giám sát vòng, góc nhìn ván — gồm bộ Sunwin): 266/266 (trước: 259);
+  - `Platform.Architecture.Tests`: 96/96 (không đổi).
+  - Sunwin (điều kiện 3): bài e2e `10001` của host Sunwin không thấy `1015`/`1016`; người kể Sunwin không theo được sảnh (ném lỗi, 0 watch).
+  - Trên nền M0b (d8569951) chạy lại đủ ba bộ: 266/266 và 96/96; bộ bài sảnh + socket 212/213 — bài slot Sunwin
+    `A_minigame_zone_not_logged_in_is_answered_busy_and_spins_over_the_budget_too_fast_never_dropped` đỏ một lần ("không lượt nào quá
+    ngân sách": máy chậm, xô token nạp lại trong lúc gửi), chạy riêng 3/3 xanh. C8 không chạm ngân sách slot hay lệnh của host Sunwin.
+- **Đột biến** (máy làn 14/12; mỗi phép áp → build → bài nhắm → khôi phục bằng ghi tệp mới, sha khớp bản sao lưu): cả sáu ĐỎ.
+  - M1 (điều kiện 1 của lead): `TotalsAsync` kể `1015{1004}` có xúc xắc ở pha cược ⇒ đỏ bài người kể "1016 rồi tổng, đóng, ván mới…" và
+    bài e2e chỉ-sảnh.
+  - M2: `1016` mang `d1..d3` của ván trước dù không ở gS 3 ⇒ đỏ bài dây và bài người kể đó.
+  - M3: `1005` không treo icon ⇒ đỏ bài e2e "dừng khi cửa sổ mở, `1006` …". Bài người kể "không kể gì khi zone xem game" gọi thẳng
+    `Suspend()` nên không bắt phép này — đường `1005 → narrator.Watch` do bài e2e giữ.
+  - M4 (điều kiện 2): tràn hàng chờ mà giữ khung cũ, không thay bằng `1016` mới ⇒ đỏ bài tràn.
+  - M5 (điều kiện 2): watch đã huỷ vẫn nằm trong tập sảnh ⇒ đỏ bài người kể đầu và bài e2e (đóng socket rồi đếm `LobbyWatching`).
+  - M6: `10002` không làm gì ⇒ đỏ bài e2e `10002`.
+- **Cạm bẫy / đánh đổi**
+  - Hai bài e2e sảnh đời B cũ (`SocketGatewayTests.GenerationBLobby.cs`) đọc khung kế sau `10001` là `10000`: giờ icon chen giữa. Sửa bài
+    (đòi đúng `1016` + `1015{1008}` sau `10000`; bài thứ hai bỏ qua khung icon khi chờ `10000`), không đổi thứ tự server.
+  - Icon chỉ-sảnh đếm `timeForBetting` mặc định 50 s khi nhận `1015{1002}`: chỉ `1005` (`tFB`) đổi được số này. Server cổng 50 s nên khớp;
+    host nào đặt khác thì icon đếm sai tới `1016` kế (ghi ở hợp đồng §3.9).
+  - Viết trên nền trước M0b (0b5c3c5d) rồi rebase lên M0b (d8569951) theo lời lead: phần dây riêng Tài Xỉu 100 (hằng, hàm dây, bảng khai
+    báo) vào `Classic/`; watch, người kể và hai handler sảnh ở tầng họ, như M0b chia. Sáu đột biến chạy lại trên nền mới.
+
 ## 2026-12-14 — Cổng Hitclub/Go88, làn Live đời B: L2e — lõi tiền Live không cược trên ván Dealer có hạn hỏng
 
 - **Vì sao:** `LEAST()` của PostgreSQL bỏ qua NULL (`Live/Money/LiveBetStore.cs`, CTE `dealer`): ván Dealer có `bet_close_at` null được tính

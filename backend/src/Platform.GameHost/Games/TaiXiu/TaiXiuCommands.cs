@@ -172,5 +172,76 @@ internal sealed class TaiXiuUnsubscribeCommand : IZoneCommandHandler, IZoneComma
         return null;
     }
 
-    private static void Leave(ZoneRequest request) => request.Watches?.Unwatch(TaiXiuClassicWire.Plugin);
+    /// <summary>
+    /// The window closed: the zone stops watching the game — and its lobby icon, when the zone sent the lobby's 10001, follows the round
+    /// again from a fresh 1016 (<see cref="TaiXiuLobbyWatch.Resume"/>). A zone that never sent 10001 has no icon to tell.
+    /// </summary>
+    private static void Leave(ZoneRequest request)
+    {
+        request.Watches?.Unwatch(TaiXiuClassicWire.Plugin);
+        (request.Watches?.Watching(TaiXiuLobbyWatch.Key) as TaiXiuLobbyWatch)?.Resume();
+    }
+}
+
+/// <summary>
+/// 10001 of a generation-B zone, [6,"MiniGame","lobbyPlugin",{cmd:10001}] after every minigame LogIn (WMH:111-137): the jackpots' as
+/// they always were (<paramref name="jackpots"/>), and the zone's lobby icon follows Tài Xỉu from now on — its 1016 at once, then
+/// the 1015s (<see cref="TaiXiuNarrator.WatchFromLobby"/>). Over its budget, the icon follows all the same: it costs no read, and
+/// the jackpots' part is dropped as it was.
+/// </summary>
+internal sealed class TaiXiuLobbySubscribeCommand(TaiXiuNarrator narrator, IZoneCommandHandler jackpots) : IZoneCommandHandler, IZoneCommandRefusal
+{
+    public Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
+    {
+        Follow(request);
+        return jackpots.HandleAsync(request, cancellationToken);
+    }
+
+    public Closing? Refuse(ZoneRequest request, Unserved why)
+    {
+        if (why == Unserved.OverBudget)
+        {
+            Follow(request);
+        }
+
+        return jackpots is IZoneCommandRefusal refusal ? refusal.Refuse(request, why) : null;
+    }
+
+    private void Follow(ZoneRequest request)
+    {
+        if (request.Watches is { } zone)
+        {
+            narrator.WatchFromLobby(zone);
+        }
+    }
+}
+
+/// <summary>
+/// 10002 of a generation-B zone, [6,"MiniGame","lobbyPlugin",{cmd:10002}] as the lobby scene ends or before a minigame LogOut
+/// (WSMiniGamesHandle.ts:59-61, 94-100): the client said it left the lobby — its Tài Xỉu icon is told nothing more (the watch disposed:
+/// <see cref="TaiXiuNarrator.LeaveLobby"/>). Its next 10001 makes a new one: a fresh 1016, as at the first. The jackpots' watch stays as it
+/// always was: this command is Tài Xỉu's alone. Answered nothing.
+/// </summary>
+internal sealed class TaiXiuLobbyUnsubscribeCommand : IZoneCommandHandler, IZoneCommandRefusal
+{
+    public static TaiXiuLobbyUnsubscribeCommand Instance { get; } = new();
+
+    private TaiXiuLobbyUnsubscribeCommand()
+    {
+    }
+
+    public Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
+    {
+        Leave(request);
+        return Task.FromResult<Closing?>(null);
+    }
+
+    /// <summary>Over its budget, the icon stops all the same: leaving costs nothing.</summary>
+    public Closing? Refuse(ZoneRequest request, Unserved why)
+    {
+        Leave(request);
+        return null;
+    }
+
+    private static void Leave(ZoneRequest request) => request.Watches?.Unwatch(TaiXiuLobbyWatch.Key);
 }

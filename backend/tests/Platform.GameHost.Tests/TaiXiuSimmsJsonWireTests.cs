@@ -207,6 +207,37 @@ public sealed class TaiXiuSimmsJsonWireTests
     }
 
     [Fact]
+    public void The_lobby_icons_frames_are_read_as_its_node_reads_them_with_dice_in_the_result_phase_alone()
+    {
+        Assert.True(GenerationB.ShowsLobby);
+        // TXN:221-229 (T095/TXMinigameNode.ts): gS, rmT, tFP — no money, and no die before the result phase (CLAUDE.md rule 17).
+        Assert.Equal("""[5,{"cmd":1016,"gS":2,"rmT":37000,"tFP":15000}]""", Json(GenerationB.LobbySnapshot(Betting(jackpot: 1))));
+        var result = new TaiXiuSnapshot(
+            1201, TaiXiuPhase.Result, 12_000, 50_000, 15_000, [.. History, new TaiXiuPastResult(1201, 6, 5, 4)], default, default, null, []);
+        Assert.Equal("""[5,{"cmd":1016,"gS":3,"rmT":12000,"tFP":15000,"d1":6,"d2":5,"d3":4}]""", Json(GenerationB.LobbySnapshot(result)));
+        // A result phase whose history does not end on its round, a round refunded: no dice.
+        Assert.Equal("""[5,{"cmd":1016,"gS":3,"rmT":12000,"tFP":15000}]""", Json(GenerationB.LobbySnapshot(result with { History = History })));
+        Assert.Equal(
+            """[5,{"cmd":1016,"gS":1,"rmT":0,"tFP":15000}]""",
+            Json(GenerationB.LobbySnapshot(result with { Phase = TaiXiuPhase.Waiting, RemainingMilliseconds = 0 })));
+
+        // TXN:242-260: 1015's d, by its cmd.
+        Assert.Equal("""[5,{"cmd":1015,"d":{"cmd":1002}}]""", Json(GenerationB.LobbyNewRound()));
+        Assert.Equal("""[5,{"cmd":1015,"d":{"cmd":1008,"bTB":30000,"sTB":20000}}]""", Json(GenerationB.LobbyTotals(30_000, 20_000)));
+        Assert.Equal("""[5,{"cmd":1015,"d":{"cmd":1004,"d1":2,"d2":5,"d3":6,"gBB":20000}}]""", Json(GenerationB.LobbyClose(2, 5, 6, 20_000)));
+    }
+
+    [Fact]
+    public void Sunwins_wire_tells_its_lobby_nothing()
+    {
+        Assert.False(Sunwin.ShowsLobby);
+        Assert.Throws<NotSupportedException>(() => Sunwin.LobbySnapshot(Betting(jackpot: null)));
+        Assert.Throws<NotSupportedException>(() => Sunwin.LobbyNewRound());
+        Assert.Throws<NotSupportedException>(() => Sunwin.LobbyTotals(1, 2));
+        Assert.Throws<NotSupportedException>(() => Sunwin.LobbyClose(1, 2, 3, 4));
+    }
+
+    [Fact]
     public void A_number_is_read_as_the_client_writes_it_strings_of_digits_on_generation_b_only()
     {
         // TRH:54-61: the 1007 request's sid and aid are strings.

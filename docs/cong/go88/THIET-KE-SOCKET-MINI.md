@@ -180,6 +180,10 @@ Mỗi bước: việc → hiện vật kiểm được + phép đột biến ch�
        1003, suất hũ ở 317 cuối) và ván thường; danh sách hũ của sảnh hiện số như game đã kể (đóng lỗ lộ của C4a trước khi bật);
      - **C4c xong 2026-12-14**: số quỹ của chủ (quyết định 14/12) ghi vào V577 — mầm 50.000.000, góp 100 phần vạn, không trần; dòng chưa
        ván nào cộng về mầm mới, dòng đã cộng giữ số.
+   - **Icon sảnh xong 2026-12-14** (C8, cùng nhánh; chi tiết ở `../../NHAT-KY.md`): zone đã gửi `10001` mà không xem Tài Xỉu nhận `1016`
+     rồi `1015` (mở ván, tổng, đóng — đóng cùng lúc `1003`, sau COMMIT); `1005` ngừng, `1006` một `1016` mới; `10002` dừng icon.
+     Host Sunwin không đổi.
+     Hợp đồng: `HOP-DONG-TAI-XIU.md` §3.9, câu hỏi 1 của §9 đóng.
 5. **Trên Dưới đời B.**
    - Hiện vật: e2e (bắt đầu, đoán, dừng, hết giờ máy đoán thay). Lệnh lỗi thời sau khi phiên hết ⇒ server trả 1500 không có `ss`,
      như Sunwin. Phần client của câu 1 kiểm trong Preview, cùng gói vá client kế.

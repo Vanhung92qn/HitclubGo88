@@ -247,12 +247,41 @@ Server (C4b, `TaiXiuJackpotHistoryCommand`, ngân sách chung với `1007`):
 
 ### 3.9 `1015`, `1016` — chỉ cho icon sảnh
 
-TXN:221-264 [AGENT]. TXController bỏ qua cả hai.
-- `1016`: phần thời gian và kết quả của `1005` (`rmT`, `tFP`, `gS`, `d1..d3`).
-- `1015 {d:{cmd,…}}`: `d.cmd` = 1008 kèm `bTB`, `sTB`; `d.cmd` = 1002; `d.cmd` = 1004 kèm `d1..d3`, `gBB`.
+TXN:219-298 [TỰ ĐỌC, Go88; Hitclub giống từng dòng]. TXController bỏ qua cả hai.
+- `1016 {cmd, gS, rmT, tFP, d1..d3?}` (TXN:221-229): `rmT` là đồng hồ, `tFP` độ dài pha trả; `gS` 3 kèm `d1` ⇒ icon hiện Tài/Xỉu.
+  Không đọc tiền, không đọc `tFB`.
+- `1015 {cmd:1015, d:{cmd,…}}` (TXN:242-263):
+  - `d.cmd` 1008 ⇒ `bTB`, `sTB` lên nhãn tiền;
+  - `d.cmd` 1002 ⇒ xoá tiền, đếm `timeForBetting` (TXN:269-282). Số này mặc định 50 s; chỉ `1005` đổi được nó bằng `tFB` (TXN:34, 220).
+    Server cổng cũng 50 s (`TaiXiuOptions`). Host nào đặt khác thì icon chỉ-sảnh đếm sai tới `1016` kế;
+  - `d.cmd` 1004 ⇒ `d1..d3`, `gBB`; 5 s sau icon hiện kết quả, đếm `timeForPaying` (TXN:283-298).
 
 Khi cửa sổ Tài Xỉu đóng, client chỉ gửi `10001` ⇒ đồng hồ và tổng cược trên icon sảnh chỉ chạy nếu server đẩy `1015`/`1016` cho
 các socket đã gửi `10001` (câu hỏi 1, mục 9).
+
+Đã làm — icon sảnh (Pha 3 C8, 14/12; `TaiXiuLobbyWatch`, `TaiXiuNarrator.Lobby.cs`; lead cổng duyệt plan kèm bốn điều kiện):
+- **Ai nhận.** Zone mini đã gửi `10001` và **không** xem Tài Xỉu. Trên host đời B, `10001` là một lệnh làm hai việc
+  (`TaiXiuLobbySubscribeCommand`): phần hũ của slot như cũ (`10000`), và icon theo ván từ đó.
+  - `1005` ⇒ icon ngừng nhận: cửa sổ kể mọi thứ, và icon đọc luôn khung của cửa sổ (TXN:219-240).
+  - `1006` ⇒ một `1016` mới rồi các `1015`, **chỉ** cho zone đã gửi `10001`. Zone chưa gửi `10001` thì `1006` không bật gì.
+  - `10002` (client gửi khi rời sảnh và trước khi đăng xuất socket mini, mục 2) ⇒ icon ngừng, không trả lời gì
+    (`TaiXiuLobbyUnsubscribeCommand`; lead cổng chốt 14/12). Vào lại sảnh, client gửi `10001` ⇒ `1016` mới, như lần đầu. Phần hũ
+    slot (`10000`) không đổi: `10002` không dừng nó. Đăng xuất, socket đóng: mọi watch bị huỷ cùng phiên.
+- **Khi nào.**
+  - `1016` ngay sau `10001` (sau `10000` nếu có). Đang cược thì kèm `1015{1008}` tổng hiện tại: `1016` không mang tiền.
+  - `1015{1002}` khi mở ván, cùng lúc `1002` của cửa sổ.
+  - `1015{1008}` tối đa 1 lần/giây và chỉ khi đổi, cùng nhịp `1008` của cửa sổ.
+  - `1015{1004}` cùng lúc `1003` của cửa sổ, dựng từ ván đọc **đã đóng** ⇒ sau COMMIT đóng. Trước đó không khung nào của icon mang
+    xúc xắc (quy tắc 17): `d1..d3` của `1016` chỉ có ở `gS` 3.
+  - Ván thấy muộn (đóng hay mở trễ quá 0,7 s), đọc đuổi, lần kể đầu: không `1015` mà một `1016` mới (có xúc xắc nếu ván đã đóng).
+    Huỷ ván, bảo trì: icon không được kể gì.
+- **Không chặn người kể.** Hàng chờ mỗi zone tối đa 8 khung. Đầy, không xếp được lượt (hàng việc của socket đầy), hay khung mở/đóng chờ
+  quá 1 s ⇒ bỏ hết, lượt sau là một `1016` mới. Người kể chỉ đặt khung và đánh thức, không bao giờ chờ.
+- **Sunwin.** `ShowsLobby` = false: người kể không dựng khung sảnh nào, `10001` của Sunwin chỉ là phần hũ.
+- **Tải** (đo 14/12 trên máy làn, bài e2e chỉ-sảnh, JSON):
+  - Ván ngắn của bài, từ `10001` tới khi đóng: 4 khung, 219 byte (`1016` 47 B, `1015{1008}` 49–57 B, `1015{1004}` 66 B).
+  - Mỗi ván thật (65 s), mỗi socket: `1015{1002}` (34 B) + tối đa 50 `1015{1008}` (≤ 1/giây, chỉ khi đổi) + `1015{1004}` ⇒ trần
+    ≈ 52 khung, ≈ 3,1 KB. Ván không ai cược: 2 khung, khoảng 100 B. Lúc `10001` / `1006`: thêm `1016` + `1015{1008}` một lần.
 
 ## 4. Nhịp ván
 
@@ -380,7 +409,7 @@ PXH:111-125, GCM:388-389). Mã: `Platform.Api/Dialects/SimmsJson/SimmsJsonRest.R
 Cho thiết kế dây đời B của Tài Xỉu (Pha 3, đợt 1). Các mục ghi **Chốt** là mặc định lead chốt 14/12, đổi sau khi chủ thử; server
 làm theo từ bước 4a (`TaiXiuSimmsJsonWire`).
 1. **Icon sảnh.** Server có đẩy `1015`/`1016` cho các socket đã gửi `10001` không, và nhịp nào? Không đẩy thì icon sảnh đứng yên khi
-   cửa sổ đóng. — Còn mở: làm ở bước cuối của đợt 1 (C8), báo cỡ trước.
+   cửa sổ đóng. — **Đã làm** (C8, 14/12): có đẩy, theo nhịp của cửa sổ; chi tiết ở mục 3.9.
 2. **Hũ Tài Xỉu.** `1003` buộc phải có `tJpV`. Chạy hũ thật cho đời B, hay gửi một số cố định? Một số khác rỗng ở `1005` làm nút lịch
    sử hũ bấm được (TXC:1611). — **Chủ chốt 13/12** ("Theo đề xuất"): hũ ảo, admin cho nổ (`../../THIET-KE-HU.md` bản 2). Dòng quỹ
    gid 100 ở V576, số ở V577 (**quyết định chủ 14/12**): mầm 50.000.000, góp 100 phần vạn, không trần, gốc góp gồm đám đông. `tJpV` ở mọi `1005`

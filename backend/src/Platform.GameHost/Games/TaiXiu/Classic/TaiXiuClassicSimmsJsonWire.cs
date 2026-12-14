@@ -27,6 +27,7 @@ namespace Platform.GameHost.Games.TaiXiu.Classic;
 /// (TXC:800-814), and reads <c>bs</c> whatever it is told.</item>
 /// <item>The 1007 request writes its <c>sid</c> and <c>aid</c> as strings (TRH:54-61).</item>
 /// <item>1013, the jackpot's history (<see cref="JackpotHistory"/>), this wire's alone.</item>
+/// <item>1015 and 1016, the lobby icon's (<see cref="ShowsLobby"/>; TXN = <c>T095/TXMinigameNode.ts</c>), this wire's alone.</item>
 /// </list>
 /// </summary>
 internal sealed class TaiXiuClassicSimmsJsonWire : ITaiXiuWire
@@ -46,6 +47,52 @@ internal sealed class TaiXiuClassicSimmsJsonWire : ITaiXiuWire
     public bool ShowsJackpot => true;
 
     public bool TryReadNumber(JsonNode? node, out long value) => FrameValues.TryIntegerOrDigits(node, out value);
+
+    public bool ShowsLobby => true;
+
+    /// <summary>
+    /// 1016 as the lobby icon reads it (TXN:221-229 = T095/TXMinigameNode.ts): <c>rmT</c> it counts down, <c>tFP</c> the paying phase's
+    /// length, <c>gS</c>, and in the result phase alone the round's dice at the root — the icon then shows Tài or Xỉu. Never a die before
+    /// the result phase (CLAUDE.md rule 17): the history holds a round once it closed. No money: the icon reads none from 1016.
+    /// </summary>
+    public JsonArray LobbySnapshot(TaiXiuSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        var body = new JsonObject
+        {
+            ["cmd"] = Int(TaiXiuClassicWire.LobbySnapshot),
+            ["gS"] = Int((long)snapshot.Phase),
+            ["rmT"] = Int(snapshot.RemainingMilliseconds),
+            ["tFP"] = Int(snapshot.PayingMilliseconds),
+        };
+
+        if (snapshot.Phase == TaiXiuPhase.Result && snapshot.History is [.., var last] && last.Sid == snapshot.Sid)
+        {
+            body["d1"] = Int(last.Die1);
+            body["d2"] = Int(last.Die2);
+            body["d3"] = Int(last.Die3);
+        }
+
+        return Frame(body);
+    }
+
+    /// <summary>1015 <c>{d:{cmd:1002}}</c>: the icon counts the betting time from now and zeroes its totals (TXN:251-252, 269-282).</summary>
+    public JsonArray LobbyNewRound() => LobbyUpdate(new JsonObject { ["cmd"] = Int(TaiXiuClassicWire.NewRound) });
+
+    /// <summary>1015 <c>{d:{cmd:1008, bTB, sTB}}</c>: Tài's and Xỉu's money (TXN:242-249).</summary>
+    public JsonArray LobbyTotals(long taiStake, long xiuStake) =>
+        LobbyUpdate(new JsonObject { ["cmd"] = Int(TaiXiuClassicWire.Totals), ["bTB"] = Int(taiStake), ["sTB"] = Int(xiuStake) });
+
+    /// <summary>1015 <c>{d:{cmd:1004, d1, d2, d3, gBB}}</c>: the icon shows the result 5 s later and both sides' matched total (TXN:254-260, 283-298).</summary>
+    public JsonArray LobbyClose(int die1, int die2, int die3, long matched) =>
+        LobbyUpdate(new JsonObject
+        {
+            ["cmd"] = Int(TaiXiuClassicWire.Settlement),
+            ["d1"] = Int(die1),
+            ["d2"] = Int(die2),
+            ["d3"] = Int(die3),
+            ["gBB"] = Int(matched),
+        });
 
     public JsonArray Snapshot(TaiXiuSnapshot snapshot)
     {
@@ -178,6 +225,9 @@ internal sealed class TaiXiuClassicSimmsJsonWire : ITaiXiuWire
     }
 
     private static JsonObject BodyOf(JsonArray frame) => (JsonObject)frame[1]!;
+
+    /// <summary>1015 around what changed: the icon reads <c>d.cmd</c> and its fields (TXN:242-263).</summary>
+    private static JsonArray LobbyUpdate(JsonObject change) => Frame(new JsonObject { ["cmd"] = Int(TaiXiuClassicWire.LobbyUpdate), ["d"] = change });
 
     /// <summary>A server frame of the minigame socket, <c>[5,{cmd,…}]</c> (docs/cong/go88/HOP-DONG-TAI-XIU.md §3).</summary>
     private static JsonArray Frame(JsonObject body) => [Int(5), body];

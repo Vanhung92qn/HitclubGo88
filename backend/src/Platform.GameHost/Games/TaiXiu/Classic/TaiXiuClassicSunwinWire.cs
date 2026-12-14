@@ -54,7 +54,21 @@ internal sealed class TaiXiuClassicSunwinWire : ITaiXiuWire
 
     public JsonArray Chat(string from, string message) => TaiXiuClassicFrames.Chat(from, message);
 
+    /// <summary>Sunwin's client's icon follows nothing of the round: the narrator tells its lobby nothing (<see cref="ShowsLobby"/>).</summary>
+    public bool ShowsLobby => false;
+
+    public JsonArray LobbySnapshot(TaiXiuSnapshot snapshot) => throw NoLobby();
+
+    public JsonArray LobbyNewRound() => throw NoLobby();
+
+    public JsonArray LobbyTotals(long taiStake, long xiuStake) => throw NoLobby();
+
+    public JsonArray LobbyClose(int die1, int die2, int die3, long matched) => throw NoLobby();
+
     /// <summary>Sunwin's client has no jackpot history (docs/HOP-DONG-TAI-XIU.md): its host declares no 1013.</summary>
     public JsonArray JackpotHistory(TaiXiuJackpotPage? page, BusinessCalendar calendar) =>
         throw new NotSupportedException("Sunwin's Tài Xỉu has no jackpot history: its host never routes 1013.");
+
+    private static NotSupportedException NoLobby() =>
+        new("Sunwin's Tài Xỉu tells its lobby nothing: its narrator never builds a lobby frame.");
 }

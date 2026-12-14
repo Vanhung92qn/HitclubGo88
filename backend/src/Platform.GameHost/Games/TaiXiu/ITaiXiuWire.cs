@@ -66,6 +66,25 @@ internal interface ITaiXiuWire
     JsonArray Chat(string from, string message);
 
     /// <summary>
+    /// Whether this client's lobby icon is told the round on a zone that does not watch the game (generation B's 1015 and 1016,
+    /// docs/cong/go88/HOP-DONG-TAI-XIU.md §3.9): the narrator builds the lobby's frames, and the lobby's 10001 makes a zone follow them,
+    /// only for a wire that tells them. Sunwin's tells none: its client's icon follows nothing of this.
+    /// </summary>
+    bool ShowsLobby { get; }
+
+    /// <summary>1016, the lobby icon's snapshot of <paramref name="snapshot"/>: its clock, and its dice in the result phase alone.</summary>
+    JsonArray LobbySnapshot(TaiXiuSnapshot snapshot);
+
+    /// <summary>1015 of a new round, as the lobby icon reads it.</summary>
+    JsonArray LobbyNewRound();
+
+    /// <summary>1015 of the live totals, as the lobby icon reads them.</summary>
+    JsonArray LobbyTotals(long taiStake, long xiuStake);
+
+    /// <summary>1015 of a round's close, as the lobby icon reads it: its dice and what each side matched — told with the close, never before.</summary>
+    JsonArray LobbyClose(int die1, int die2, int die3, long matched);
+
+    /// <summary>
     /// 1013, a page of the jackpot's history — generation B's alone: Sunwin's host never routes the request. <paramref name="page"/> null: an
     /// answer with no pop. Its times are told on <paramref name="calendar"/>'s clock (CLAUDE.md rule 14).
     /// </summary>

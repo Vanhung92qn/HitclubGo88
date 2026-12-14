@@ -248,6 +248,8 @@ internal sealed partial class TaiXiuNarrator(
 
         var watcher = new TaiXiuWatcher(this, zone, playerId, went);
         zone.Watch(watcher);
+        // The window tells the zone everything from now on: its lobby icon reads the window's frames (TXN:219-240).
+        (zone.Watching(TaiXiuLobbyWatch.Key) as TaiXiuLobbyWatch)?.Suspend();
         lock (_gate)
         {
             _watchers.Add(watcher);
@@ -955,7 +957,12 @@ internal sealed partial class TaiXiuNarrator(
         // Its positions are known as of its opening — none, and then the bets this host takes (BetTaken): a zone whose turn
         // comes too late for the 1002 is served from them. Left unknown, each such zone read its own by key: after one
         // pause of the process at an opening, a read and a snapshot for every zone of the room (review P5.6 round 2, NC-2).
-        Tell(_told! with { Round = current, Totals = default }, newRound, positions: [], staleAfter: StampAfter(ToldLateAfter - lag));
+        Tell(
+            _told! with { Round = current, Totals = default },
+            newRound,
+            positions: [],
+            staleAfter: StampAfter(ToldLateAfter - lag),
+            lobby: Lobby(() => wire.LobbyNewRound()));
         metrics.Narrated("new-round");
         // The meter reads the clock once every zone was offered the frames: what telling takes is lateness too, and the
         // load verdict judges this number — read before the tell, it said how late the narrator DECIDED (round 2, NC-5).
@@ -1001,7 +1008,16 @@ internal sealed partial class TaiXiuNarrator(
         var result = wire.Result(dice.First, dice.Second, dice.Third, closed.JackpotShown, jackpot?.Popped);
         var forWatcher = Shared.Of(wire.SettlementForWatcher(matched), result);
         var forBettors = ForBettors(wire, round, matched, positions, watching, Shared.Of(result));
-        Tell(closed, forWatcher, positions, forBettors, watching, staleAfter: StampAfter(ToldLateAfter - lag), closeOf: round.Id);
+        // The lobby's icon is told the close with the window's 1003, never before: these frames are built from a round read closed.
+        Tell(
+            closed,
+            forWatcher,
+            positions,
+            forBettors,
+            watching,
+            staleAfter: StampAfter(ToldLateAfter - lag),
+            closeOf: round.Id,
+            lobby: Lobby(() => wire.LobbyClose(dice.First, dice.Second, dice.Third, matched)));
         metrics.Narrated("close");
         // Read once every zone was offered its frames, as an opening's is.
         metrics.Lag("close", view.Since(closedAt));
@@ -1225,7 +1241,7 @@ internal sealed partial class TaiXiuNarrator(
         var frame = Shared.Of(wire.Totals(
             new TaiXiuSideTotals(totals.TaiStake, totals.TaiPlayers),
             new TaiXiuSideTotals(totals.XiuStake, totals.XiuPlayers)));
-        Tell(told with { Totals = totals }, frame, canWait: true);
+        Tell(told with { Totals = totals }, frame, canWait: true, lobby: Lobby(() => wire.LobbyTotals(totals.TaiStake, totals.XiuStake)));
         metrics.Narrated("totals");
     }
 
@@ -1405,11 +1421,14 @@ internal sealed partial class TaiXiuNarrator(
         bool canWait = false,
         long? staleAfter = null,
         long closeOf = 0,
-        Dictionary<long, IReadOnlyList<ChatLineRecord>>? ownChat = null)
+        Dictionary<long, IReadOnlyList<ChatLineRecord>>? ownChat = null,
+        Shared? lobby = null)
     {
         everyone?.EncodeBoth();
+        lobby?.EncodeBoth();
         long version;
         TaiXiuWatcher[] watchers;
+        TaiXiuLobbyWatch[] lobbyWatching;
         HashSet<TaiXiuWatcher>? unbuilt = null;
         lock (_gate)
         {
@@ -1426,6 +1445,7 @@ internal sealed partial class TaiXiuNarrator(
 
             version = ++_version;
             watchers = _telling ??= [.. _watchers];
+            lobbyWatching = LobbyToTell(lobby);
             if (own is not null && ownBuiltFor is not null && !ReferenceEquals(watchers, ownBuiltFor) && _positions is { } book)
             {
                 // A zone joined or left while the frames were built: the zones of a player in the round's book that
@@ -1455,6 +1475,8 @@ internal sealed partial class TaiXiuNarrator(
                 watcher.Offer(version, frames, paced: paced, staleAfter: staleAfter, closeOf: closeOf);
             }
         }
+
+        TellLobby(lobbyWatching, lobby, version, canWait, staleAfter);
     }
 
     /// <summary>
@@ -1471,12 +1493,14 @@ internal sealed partial class TaiXiuNarrator(
     {
         long version;
         TaiXiuWatcher[] watchers;
+        TaiXiuLobbyWatch[] lobbyWatching;
         lock (_gate)
         {
             _told = told;
             Know(told.Round, positions);
             version = ++_version;
             watchers = _telling ??= [.. _watchers];
+            lobbyWatching = _lobby.Count == 0 ? [] : _lobbyTelling ??= [.. _lobby];
             foreach (var refund in refunds ?? [])
             {
                 Owe(refund);
@@ -1486,6 +1510,12 @@ internal sealed partial class TaiXiuNarrator(
         foreach (var watcher in watchers)
         {
             watcher.Stale(version, closeOf);
+        }
+
+        // The lobby's icons too: a fresh 1016 — with the dice once the round it shows is closed.
+        foreach (var watch in lobbyWatching)
+        {
+            watch.Stale(version);
         }
     }
 

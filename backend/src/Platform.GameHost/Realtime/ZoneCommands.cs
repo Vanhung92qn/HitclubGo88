@@ -9,6 +9,7 @@ using Platform.GameHost.Games.Slots;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Games.TrenDuoi;
 using Platform.GameHost.Realtime.Dialects;
+using Platform.Protocol.Slots;
 using Platform.Protocol.Tables;
 using Platform.GameHost.Games.TaiXiu.Classic;
 
@@ -238,7 +239,28 @@ internal sealed class ZoneCommands
         ArgumentNullException.ThrowIfNull(slots);
         ArgumentNullException.ThrowIfNull(taiXiu);
         ArgumentNullException.ThrowIfNull(trenDuoi);
-        return new([BalanceRequest(balances, metrics, time), .. slots.Declared, .. taiXiu.DeclaredForGenerationB, .. trenDuoi.Declared]);
+        // The lobby's 10001 is the jackpots' AND Tài Xỉu's lobby icon's on this client (1015, 1016): one command, both served.
+        var slotCommands = new List<ZoneCommand>(slots.Declared.Count);
+        var followed = 0;
+        foreach (var command in slots.Declared)
+        {
+            if (command is { Zone: SlotWire.Zone, Plugin: SlotWire.LobbyPlugin, Command: SlotWire.LobbySubscribe })
+            {
+                slotCommands.Add(taiXiu.FollowedFromLobby(command));
+                followed++;
+            }
+            else
+            {
+                slotCommands.Add(command);
+            }
+        }
+
+        if (followed != 1)
+        {
+            throw new InvalidOperationException($"The mini slots declare the lobby's 10001 {followed} times: Tài Xỉu's lobby icon follows it once.");
+        }
+
+        return new([BalanceRequest(balances, metrics, time), .. slotCommands, .. taiXiu.DeclaredForGenerationB, .. trenDuoi.Declared]);
     }
 
     /// <summary>

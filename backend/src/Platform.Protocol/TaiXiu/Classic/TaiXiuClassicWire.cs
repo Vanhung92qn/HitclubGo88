@@ -31,6 +31,18 @@ public static class TaiXiuClassicWire
     public const long Settlement = 1004;
     public const long Totals = 1008;
 
+    /// <summary>
+    /// The generation-B lobby icon's update, <c>{cmd:1015, d:{cmd:1002|1008|1004, …}}</c>: a change of the round told to a zone that does not
+    /// watch the game (T095/TXMinigameNode.ts:242-263; docs/cong/go88/HOP-DONG-TAI-XIU.md §3.9).
+    /// </summary>
+    public const long LobbyUpdate = 1015;
+
+    /// <summary>
+    /// The generation-B lobby icon's snapshot, <c>{cmd:1016, gS, rmT, tFP, d1..d3?}</c>: the round's clock, and its dice once shown
+    /// (T095/TXMinigameNode.ts:221-229; docs/cong/go88/HOP-DONG-TAI-XIU.md §3.9).
+    /// </summary>
+    public const long LobbySnapshot = 1016;
+
     /// <summary>The minigame socket's error frame: the client toasts its <c>mgs</c> (MiniGameNodeController.ts:892-897).</summary>
     public const long Error = 1;
 
