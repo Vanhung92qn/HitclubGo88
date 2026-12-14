@@ -1,6 +1,7 @@
 # Hợp đồng dây — Aviator đời B (Go88, Hitclub; gid client 221, lối vào `vgmn_221`; mã chuẩn 2506)
 
 Ngày: 2026-12-14 · Trạng thái: NHÁP — làn Laptop B gửi lead cổng soát (Pha 1). Chưa có mã dây; luật `Classic` đã có (V573, đóng).
+Lead cổng đã chốt câu 1, 3–9 (mục 15) ngày 14/12; câu 2 chờ lead xác nhận lại cách hiểu (mục 15).
 
 Mục lục: 0 Phép đo hai cổng · 1 Luật và quyết định · 2 Socket và định tuyến · 3 Vòng đời ván · 4 Lệnh lên · 5 Khung xuống ·
 6 Hệ số và nhịp 100009 · 7 Không lộ điểm nổ · 8 Hũ · 9 Số dư · 10 REST và cấu hình · 11 Lỗi sẵn của client · 12 So với Sun Phụng ·
@@ -89,6 +90,10 @@ Ngoài mã Aviator [ĐO]:
 Và về luật nói chung: "Luật thì theo ảnh client go88 , hitclub , còn nếu trong ảnh luật nó không có thì theo ý của bạn , còn nó có bất
 buộc theo nó không tự sửa".
 
+**Lead cổng chốt phần còn lại** (14/12, nguyên văn): "chủ đã nói đúng một điều cho Aviator đời B, "tàu bay 1,000X sẽ Nổ Hũ"
+(2026-12-14), và luật chung "ảnh luật không có thì theo ý lead". Aviator đời B không có ảnh luật (em đã xác nhận ở §23). Vậy phần còn
+lại em chốt; em sẽ báo lại chủ để chủ biết." Các câu đã chốt ghi ở mục 15.
+
 **Ảnh luật trong client: không có** [ĐO]:
 - `resources/Help/` của cả hai client không có prefab Aviator. `showPopupHelpImage(221)` rơi vào nhánh `default` ⇒ "Tính năng sắp ra mắt!"
   (CPM:741-742, 806-807; Hitclub `T642/…`:762, 827).
@@ -106,13 +111,13 @@ lệnh. Phần riêng bản `Classic` (`ClassicRules`, `AviatorVersions` 2506):
 | Điều | Client | Server |
 |---|---|---|
 | Đường cong | `calHeSo(ms) = e^(6e-5·ms)` (AC:645-647); `calTimeFly(odd) = round(ln(odd)/6e-5)` (AC:648-650) | `ClassicRules.Curve` = (0,06 / s; không hãm), số nguyên phần trăm, làm tròn xuống |
-| Hệ số tối đa | **Client không chặn** [ĐO: `setStringHeSo` AC:598-620 không có trần; nhãn `toFixed(2)`] | Họ chặn ×100 (`RateCurve.Most`) ⇒ câu hỏi 1 |
+| Hệ số tối đa | **Client không chặn** [ĐO: `setStringHeSo` AC:598-620 không có trần; nhãn `toFixed(2)`] | Trần theo bản: `Classic` ×2.000; họ đang ghi cứng ×100 (`RateCurve.Most`), Sun Phụng giữ ×100 (lead chốt 14/12, câu 1) |
 | Hai ô cược | `eid` 1 / 2; ô 2 mở bằng nút trong scene | như Sun Phụng |
 | Tự chốt | 1,01–99,99: hai bánh xe 1–99 (BBC:25-30), ghép `aa.bb` (BB:485-507). Không chọn được phần lẻ ,00 | `BetAdmission.TryReadAutoRate` (101..9999) |
 | Phỉnh | 5K / 50K / 500K / 5 tr, bấm lại cùng phỉnh thì cộng dồn (BB:431-453) [ĐO: `customEventData` của 8 nút `onClickBtnBet` trong `MainAviator.fire`] | — |
 | Mức cược | Mặc định 10K lần vào đầu (AC:231); số dư < 1.000 thì không cược; thiếu tiền thì cược trọn số dư "Bạn đã đặt tất tay" (BB:361-370, 445-448) | `BetAdmission`: 1.000 … 100 tr mỗi ô mỗi ván |
 | Hũ sáng | Hệ số **cục bộ** vượt `minOddToTriggerJackpot` (mặc định 1e3, AC:140; ghi đè bằng `eI.mOdd`, AC:222) ⇒ `showJackpotGlow` (AC:608-610) | `mOdd` = 1000 (đính chính của chủ) |
-| Lệnh chưa chốt lúc nổ | Tô đỏ, "0" — kể cả ván nổ hũ (LUB:172-183; IUB:57-65, 101-107) | thua (câu hỏi 4) |
+| Lệnh chưa chốt lúc nổ | Tô đỏ, "0" — kể cả ván nổ hũ (LUB:172-183; IUB:57-65, 101-107) | thua, kể cả ván nổ hũ (lead chốt 14/12, câu 4) |
 
 ## 2. Socket và định tuyến
 
@@ -147,7 +152,7 @@ khung server mở.
 | Kết ván | `100016 {odd,…}` | Tô đỏ lệnh chưa chốt; hoạt cảnh hũ nếu `iJp` | AC:296-299, 493-500; LUB:172-183 |
 | Ván kế | `100005` | | |
 
-**Nhịp** [ĐỊNH NGHĨA, câu hỏi 5]: cược 8 s (`tFB` 8.000) · đóng cược → cất cánh 1 s (client không có hoạt cảnh cất cánh; họ đang dùng
+**Nhịp** [ĐỊNH NGHĨA; lead chốt 14/12, câu 5]: cược 8 s (`tFB` 8.000) · đóng cược → cất cánh 1 s (client không có hoạt cảnh cất cánh; họ đang dùng
 3 s cho Sun Phụng) · nổ → `100007` khi người kể đọc thấy ván đã quyết toán (§7) · `100016` sau `100007` 1 s (chỗ của `907` Sun Phụng) ·
 `100016` → ván kế 3 s; ván nổ hũ thêm 4 s (§8). Một ván thường trung bình ≈ 8 + 1 + 16,15 + 1 + 3 ≈ 29 s [ĐO: §15 câu 2].
 
@@ -261,7 +266,7 @@ Chỉ gửi cho đúng socket vừa gửi `100000`.
 - Client tự chia trang, 1 lần nổ mỗi trang [ĐO: `numItemPerPage: 1` trong `resources/Popup/PopupLSHAviator.prefab`] ⇒ server gửi tối đa
   20 lần nổ gần nhất, mới trước, chỉ ván đã kết (như `1963` Sun Phụng, thiết kế §17.4) [ĐỊNH NGHĨA].
 
-### 5.7 Khung lỗi `[5,{cmd:1, mgs}]`
+### 5.7 Khung lỗi `[5,{cmd:1, mgs}]` (hai chữ mới: lead duyệt 14/12, câu 6)
 
 AC bỏ qua (AC:325-326); `MiniGameNode` hiện `mgs` thành popup. Quy tắc chung (không gửi `c`, mã `c` cấm dùng): `HOP-DONG-TREN-DUOI.md`
 §3.6. Chữ đề xuất — dùng lại chữ của chính client khi có [ĐỊNH NGHĨA, người chơi thấy ⇒ câu hỏi 6]:
@@ -320,7 +325,12 @@ Như Sun Phụng (thiết kế §8.3), cùng bản ghi người kể `AviatorRou
 
 **Luật** (A20 + đính chính): `mOdd` = 1.000 ⇒ máy bay qua ×1.000 là nổ hũ; chia cho mọi cược của phiên theo tổng cược của từng người;
 mầm 50 tr, góp 650 phần vạn. Khung chung: Mô hình A bản 2 (`THIET-KE-HU.md`), như Sun Phụng thiết kế §17. Còn mở: ván thường có được qua
-×1.000 không (câu hỏi 2), lệnh chưa chốt của ván nổ (câu hỏi 4).
+×1.000 không, và ai quyết ván nổ (câu hỏi 2, chờ lead xác nhận lại).
+
+🔴 **Khác Sun Phụng J6** (lead chốt 14/12, câu 4): lệnh chưa chốt của ván nổ hũ **thua**, không trả ở điểm nổ. Lý do: client đời B tô
+chúng đỏ, tiền thắng "0" lúc kết ván, kể cả ván nổ hũ (`endGame` LUB:172-183 gọi `setColorFail` khi `winMoney` = 0; IUB:57-65 tô
+đỏ khi `wm` rỗng hay ≤ 0; `setColorFail` IUB:101-107 ghi "0"); client Sun Phụng vẽ chúng thắng (thiết kế §17.2 J6). Trả chúng thì
+màn hình hiện thua mà sổ cái ghi thắng. Suất hũ vẫn chia cho mọi cược của phiên theo tổng cược (A20), kể cả người có lệnh thua.
 
 **Dây** [ĐỊNH NGHĨA]:
 - `100000`: `eI {jp, mOdd: 1000}` — `jp` là số hũ **như game đã kể** (thiết kế §17.4: ván nổ còn bay thì vẫn là số trước khi nổ); `iJp`
@@ -351,7 +361,7 @@ mầm 50 tr, góp 650 phần vạn. Khung chung: Mô hình A bản 2 (`THIET-KE-
 | Thứ | Client | Ta |
 |---|---|---|
 | Lịch sử cược (menu → LSC) | `LSC/LSCAviator` → `SlotLSCView.showData("vgmn_221")` (PBA:80-100) ⇒ `GET {bet_history_url}/?from=&size=5&game_id=vgmn_221`, có `X-TOKEN` (SLC:57-76) [ĐO: `numItemPerPage: 5` trong `resources/LSC/LSCAviator.prefab`] | Tuyến C7a (`HOP-DONG-MINI-SLOT.md` §7.1) thêm nhánh `vgmn_221`, dòng ở bảng dưới |
-| Xếp hạng (menu → Rank) | `showPopupXepHangGame(221)` (PBA:73-79). `vgmn_221` không thuộc `isEnableChooseType` mà thuộc `isEnableChooseDate` (PXH:358-363) ⇒ `POST {dua_top_tx}?type=turnover&from=0&size=20&gid=vgmn_221&date=DD/MM/YYYY`, ngày theo giờ máy client (PXH:416, 461, 559-565) | Tuyến C7b (`HOP-DONG-MINI-SLOT.md` §7.3) thêm nhánh `vgmn_221`: ròng của ngày nghiệp vụ hôm nay trên các ván 2506 đã quyết toán; bỏ qua `date`; không gửi `date`/`next`/`prev` (câu hỏi 8) |
+| Xếp hạng (menu → Rank) | `showPopupXepHangGame(221)` (PBA:73-79). `vgmn_221` không thuộc `isEnableChooseType` mà thuộc `isEnableChooseDate` (PXH:358-363) ⇒ `POST {dua_top_tx}?type=turnover&from=0&size=20&gid=vgmn_221&date=DD/MM/YYYY`, ngày theo giờ máy client (PXH:416, 461, 559-565) | Tuyến C7b (`HOP-DONG-MINI-SLOT.md` §7.3) thêm nhánh `vgmn_221`: ròng của **ngày đã chọn** trên các ván 2506 đã quyết toán; đọc `date` và trả `date`/`next`/`prev` (mục 10.1; lead chốt 14/12, câu 8) |
 | FAQ (menu → FAQ) | `showPopupFAQRemote("aviator")` (PBA:59-65) | Profile giữ `popupFAQRemoteConfig: {}` (C7b) ⇒ popup "Không thể kết nối đến máy chủ. Xin Thử lại!" (CPM:2019-2021). Câu hỏi 7 |
 | `aviatorConfig` | RMC:14-17, đọc ở AC:159-169 | Không gửi (§6) |
 
@@ -365,8 +375,44 @@ ván đã quyết toán hoặc huỷ-hoàn, mới trước.
 | `game_stake` | `b` | cột "Tổng Cược" (LCI:34) |
 | `game_winlost` | ròng: `wm − b` (thắng), `−b` (thua), 0 (hoàn) | `+` xanh / đỏ / "Hoà" (LCI:51-73) |
 | `game_ticket_status` | `Win` / `Lose`; hoàn: `REFUND` | `REFUND` ⇒ "Huỷ" (LCI:81-93) |
-| `game_your_bet` | **chuỗi** JSON `{"sessionId": sid, "pEOd": 2.35, "jackpot": suất}`: `pEOd` chỉ khi đã chốt; `jackpot` chỉ khi người đó có suất hũ của ván | "Hệ số ngừng bay", biểu tượng "Thắng hũ" (LCI:35-50). `JSON.parse` không `try` ⇒ phải là JSON hợp lệ |
+| `game_your_bet` | **chuỗi** JSON `{"sessionId": sid, "pEOd": 2.35, "jackpot": suất}`: `pEOd` chỉ khi đã chốt; `jackpot` = suất hũ **của chính lệnh đó**, chỉ khi lệnh có suất (mục 10.2; lead chốt 14/12, câu 9) | "Hệ số ngừng bay", biểu tượng "Thắng hũ" (LCI:35-50). `JSON.parse` không `try` ⇒ phải là JSON hợp lệ |
 | `amount_after` | không gửi (như C7a) | "-" (LCI:74-80) |
+
+### 10.1 Xếp hạng: chọn ngày
+
+Client **có** bộ chọn ngày [ĐỌC, ĐO]:
+- Nút `DateTimeInfo` (nhãn `lbDate`, nút `ButtonPrev`, `ButtonNext`) nằm trong popup, **ẩn sẵn** ở cả ba prefab
+  (`resources/Popup/PopupXepHangGame.prefab`, `_frompack/PopupXepHangGame.prefab`,
+  `resources/Popup/PopUpXepHangGame/PopupXepHangGame_portrait.prefab`) [ĐO: đọc JSON prefab, `_active: false`].
+- `showRank` chỉ bật nó khi câu trả lời có **đủ ba khoá** `date`, `next`, `prev` (`hasOwnProperty`, PXH:757-775), và `data` không rỗng.
+  `next` / `prev` = `null` thì khoá nút tương ứng.
+- `ButtonPrev` / `ButtonNext` gọi `onShowRankNormalPrevClick` / `onShowRankNormalNextClick` (PXH:677-690) ⇒ `requestRanking(gid,
+  prev|next)` ⇒ `&date=<chuỗi server đã gửi>` (PXH:416). Lần mở đầu gửi ngày theo **giờ máy client**, dạng `DD/MM/YYYY`
+  (`getFormattedDate`, PXH:559-565).
+
+Server [ĐỊNH NGHĨA; lead chốt 14/12: "Có bộ chọn ngày ⇒ tôn trọng `date` trong khoảng server cho phép, ngày tính theo múi giờ nghiệp vụ"]:
+- Khoảng cho phép: **hôm nay và 6 ngày trước** (7 ngày nghiệp vụ, `Asia/Ho_Chi_Minh`, qua `BusinessCalendar`).
+- `date` đọc chặt dạng `dd/MM/yyyy`. Thiếu, sai dạng, hay ngoài khoảng (vd. máy client lệch múi giờ, qua nửa đêm sớm hơn) ⇒ dùng
+  **hôm nay**; câu trả lời mang ngày thật nên nhãn luôn đúng.
+- Luôn trả đủ ba khoá, cùng dạng `dd/MM/yyyy`: `date` = ngày đã dùng; `next` = ngày sau, `null` nếu `date` là hôm nay; `prev` = ngày
+  trước, `null` nếu `date` là ngày đầu của khoảng.
+- Dòng và thứ tự như C7b (ròng > 0, nhiều nhất trước, tối đa 20; `uid`, `username` = `fullname` = tên hiển thị). Không gửi `event`.
+- Bài kiểm: hôm nay, ngày giữa, ngày đầu khoảng (`prev` null), ngày ngoài khoảng (về hôm nay), sai dạng; mốc nửa đêm theo
+  `Asia/Ho_Chi_Minh` bằng `TimeProvider` giả. Đột biến bỏ kẹp khoảng ⇒ đỏ.
+- Ngày rỗng: client có lỗi A6 (mục 11).
+
+### 10.2 Lịch sử cược: suất hũ theo lệnh
+
+Lead chốt 14/12 (câu 9, nguyên văn): "`jackpot` ở mỗi dòng là suất của CHÍNH cược đó, không chép tổng suất của người vào mọi dòng. Cộng
+các dòng phải ra đúng tổng người đó nhận, có bài kiểm."
+
+[ĐỊNH NGHĨA] Lõi hũ chia **theo người** (A20, `THIET-KE-HU.md` §5: một người một suất theo tổng cược). Lịch sử cược tách suất đó ra
+các lệnh của người ấy theo tiền cược, **cùng phép chia của lõi** (`JackpotShares.Split`, `THIET-KE-HU.md` §5: làm tròn xuống, phần
+lẻ chia từng xu cho phần dư lớn nhất; bằng nhau thì cược lớn hơn, rồi `eid` nhỏ hơn). Không đổi số tiền người đó nhận, chỉ đổi cách
+hiện. Ví dụ suất 1.000.001, hai lệnh 100.000 (`eid` 1) và 200.000 (`eid` 2): làm tròn xuống được 333.333 (dư 0,67) và 666.667 (dư
+0,33), thiếu 1 ⇒ dòng `eid` 1 hiện 333.334, dòng `eid` 2 hiện 666.667; cộng lại 1.000.001.
+- Bài kiểm: tổng `jackpot` các dòng của một người trong một ván = suất người đó trong sổ (bút toán `JackpotPop`); người một lệnh
+  ⇒ trọn suất. Đột biến chép trọn suất vào mọi dòng ⇒ đỏ.
 
 ## 11. Lỗi sẵn của client
 
@@ -377,6 +423,7 @@ ván đã quyết toán hoặc huỷ-hoàn, mới trước.
 | A3 | Mất socket > 60 s khi đang bay mà ô còn cược ⇒ gọi popup "Vui lòng thử lại" **mỗi 0,05 s** [SUY: chưa đọc popup có gộp lời gọi trùng không] | AC:612-616; AC:689-693 chỉ rời scene khi không còn cược | Vá client hiện một lần (chờ gói) |
 | A4 | FAQ `aviator` không có nội dung ⇒ popup lỗi | PBA:59-65 | Như mọi game đời B (C7b); câu hỏi 7 |
 | A5 | Tự chốt không chọn được phần lẻ ,00 (vd. ×2,00) | BBC:25-30; BB:494-500 | Hành vi gốc, giữ |
+| A6 | Xếp hạng, ngày **rỗng**: nhánh rỗng của `showRank` khoá `ButtonPrev` và không lưu `prev`, cũng không bật `DateTimeInfo` (chỉ nhánh có dòng bật). Hôm nay chưa ai thắng ⇒ lần mở đầu không có bộ chọn ngày, không xem được hôm qua; lùi tới một ngày rỗng ⇒ kẹt, chỉ còn `ButtonNext` | PXH:812-829; PXH:757-759 | Vá client: nhánh rỗng bật `DateTimeInfo` và đặt `prev` / `next` như nhánh có dòng (chờ gói). Người chơi thấy khác (thêm nút lùi ngày lúc rỗng) ⇒ lead duyệt |
 
 ## 12. So với Sun Phụng ([`../../HOP-DONG-AVIATOR.md`](../../HOP-DONG-AVIATOR.md))
 
@@ -413,48 +460,74 @@ Server (plan Pha 2 riêng, lead duyệt trước khi viết mã; migration V597�
 1. Dây đời B: plugin `aviatorPlugin` của zone `MiniGame` → 2506; lệnh mục 4; watch theo đăng ký `100000` / `100001`.
 2. Người kể đời B trên `AviatorRoundView` của họ: `100005`; `100008` gộp 400 ms; `100006`; `100009` mỗi ≤ 500 ms; `100007` khi đọc thấy
    ván đã quyết toán; `100016` sau đó 1 s. Bài kiểm `odd` khớp `calHeSo` và bài không lộ (mục 6, 7), có đột biến.
-3. Trần theo bản (câu hỏi 1): `RateCurve` nhận trần; `CrashPoint`, `Payout`, `CrashLevers.IsCrashRate`, `BetAdmission.TryReadAutoRate`
+3. Trần theo bản (lead chốt 14/12, câu 1: `Classic` ×2.000): `RateCurve` nhận trần; `CrashPoint`, `Payout`, `CrashLevers.IsCrashRate`, `BetAdmission.TryReadAutoRate`
    đọc trần của bản thay `RateCurve.Most`. Migration nới các `CHECK` đang cứng 10000: `V200_aviator.sql:62` (`crash_rate`), `:145`
-   (`cash_rate`), `V202_aviator_levers.sql:39`, `:149`, `V203_aviator_jackpot.sql:255`. 506 giữ ×100. Thử backfill trên DB có dòng
-   (CLAUDE.md §4: template rỗng là xanh giả).
-4. Hũ A20 (câu hỏi 2, 4): `AviatorJackpotRule` của `Classic`; `eI {jp, mOdd: 1000}`; `100016` với `iJp` / `etW`; nghỉ thêm 4 s; `10000`;
+   (`cash_rate`), `V202_aviator_levers.sql:39`, `:149`, `V203_aviator_jackpot.sql:255`: `CHECK` của họ thành trần chung lớn nhất (×2.000), hoặc `CHECK` theo `(game_id, trần)` —
+   chọn trong plan Pha 2. 506 giữ ×100 **từng byte**, có bài kiểm. Thử backfill trên DB có dòng (CLAUDE.md §4: template rỗng là xanh giả).
+4. Hũ A20 (câu hỏi 2 chờ xác nhận; câu 4 đã chốt: lệnh chưa chốt thua): `AviatorJackpotRule` của `Classic`; `eI {jp, mOdd: 1000}`; `100016` với `iJp` / `etW`; nghỉ thêm 4 s; `10000`;
    `100014`.
-5. REST: nhánh `vgmn_221` ở lịch sử cược (C7a) và xếp hạng (C7b), mục 10.
+5. REST: nhánh `vgmn_221` ở lịch sử cược (C7a, suất hũ theo lệnh mục 10.2) và xếp hạng (C7b, chọn ngày mục 10.1).
+   `RoundSchedule` nhận lịch theo bản (lead chốt 14/12, câu 5); lịch Sunwin không đổi từng giây, có bài kiểm.
 6. Cần gạt điểm nổ và trang admin cho 2506 theo `SunRong.tsx` + `sunrong.css`; thêm gid vào `AutoLose.tsx` (phiếu làn).
-7. Lời từ chối mục 5.7 (sau khi duyệt chữ).
+7. Lời từ chối mục 5.7 (lead duyệt chữ 14/12, câu 6). FAQ: giữ `popupFAQRemoteConfig: {}` như C7b (câu 7).
 
-Client (hàng "Chờ gói" của `VA-CLIENT.md` cổng; vá ở nguồn, build gộp): A1, A2, A3 — kỹ thuật, người chơi không thấy khác.
+Client (hàng "Chờ gói" của `VA-CLIENT.md` cổng; vá ở nguồn, build gộp): A1, A2, A3 — kỹ thuật, người chơi không thấy khác; A6 —
+người chơi thấy (nút lùi ngày lúc rỗng), chờ lead duyệt (câu 10).
 
 Kiểm đầu–cuối trên client thật (CLAUDE.md §4), ở cả Go88 và Hitclub: mỗi lệnh mục 4; mỗi khung mục 5 (socket mini chỉ có JSON); vào giữa
 chuyến bay (`gS` 3, `cCUCO`), sau khi nổ (`gS` 4); một ván nổ hũ đủ hoạt cảnh; lịch sử cược, xếp hạng, nhãn hũ sảnh.
 
 ## 15. Câu hỏi cho lead cổng
 
-1. **Trần của bản `Classic`** (A20, hệ quả 1). Client không chặn hệ số [ĐO, mục 1]; client không có ảnh luật hay FAQ ghi hệ số tối đa [ĐO].
-   Họ chặn mọi ván ở ×100 (`RateCurve.Most`): 4 chỗ dùng trong C# ngoài bản Sun Phụng, 5 `CHECK` / hàm SQL (mục 14, việc 3). Đề xuất: trần theo bản, `Classic`
-   ×2.000 (tới lúc 126,68 s [ĐO]). Đủ cho ván nổ hũ (sàn ×1.197,27, câu 2) và cho cần gạt đặt điểm nổ cao hơn sàn.
-2. **Ván thường bay tới đâu** (A20, hệ quả 2; là luật ⇒ lead chuyển chủ). Phân phối của họ: `P(điểm nổ ≥ m) = 0,97 / m` (thiết kế §3.2).
-   Ràng buộc chung cho cả hai cách: một ván **không nổ hũ** không được để client vượt ×1.000, mà client chạy quá điểm nổ tới 1,0618 lần
-   (mục 6) ⇒ mọi ván không nổ hũ phải nổ ở **≤ ×941,76** [ĐO: `1000 / e^0,06`].
-   - **A (đề xuất, Mô hình A bản 2 như Sun Phụng):** ván thường chặn ở ×900; chỉ ván admin bấm "Nổ hũ ván này" mới qua ×1.000.
-     - `P(ván thường chạm ×900)` = 0,1078 % (1 / 928 ván).
-     - Ván nổ hũ: điểm nổ ≥ hệ số lúc qua ×1.000 + 3 s = **×1.197,27** (như J5 của Sun Phụng). Máy bay chắc chắn qua ×1.000, ánh hũ bật.
-   - **B (nổ tự nhiên):** ván nào qua ×1.000 cũng nổ hũ, admin vẫn bấm nổ được.
-     - `P(nổ tự nhiên)` = 0,0970 % mỗi ván (1 / 1.031 ván, ≈ 8–9 giờ chạy liên tục với ván ≈ 29–31 s) [ĐO].
-     - Phải kéo các điểm nổ trong [×941,77; ×1.000) xuống ×941,76 (0,0060 % số ván), nếu không client sáng hũ mà hũ không nổ.
-   - RTP không đổi ở cả hai: mọi mục tiêu ≤ trần vẫn trả 97 %.
-3. **Thời gian và đồng hồ** (A20, hệ quả 3), đường cong `Classic`:
+Lead cổng trả lời ngày 14/12. Câu 1, 3–9 đã chốt; câu 2 chờ lead xác nhận lại; câu 10 mới.
+
+1. **Trần của bản `Classic`** — ĐÃ CHỐT. Lead (nguyên văn): "Trần theo bản: được. Bản đời B trần ×2.000 (126,68 s). Bỏ ×100 ghi cứng ở
+   4 chỗ C# và 5 CHECK SQL, chuyển thành giá trị của bản. CHECK của họ thành trần chung lớn nhất, hoặc CHECK theo (game_id, trần). Sunwin
+   giữ ×100 từng byte, có bài." ⇒ mục 14, việc 3.
+2. **Ván thường bay tới đâu, ai quyết ván nổ** — CHỜ LEAD XÁC NHẬN LẠI. Lead (nguyên văn): "Mô hình A (như Sun Phụng bản 2, cắm vào lõi
+   đã có): ván thường chặn ×900; ván nổ hũ chọn với xác suất 0,1078 %, sàn ×1.197,27, nổ hũ khi chạm ×1.000; RTP 97 %."
+
+   Làn đọc câu này theo hai cách. Cách thứ hai có lỗ hổng tiền, nên xin lead xác nhận:
+   - **(i) Đề xuất ban đầu của làn, đúng Mô hình A bản 2.** `THIET-KE-HU.md` §2 (chủ duyệt 2026-11-05): "**Không bao giờ tự nổ.**
+     Không random, không tự nổ theo điều kiện game. Chỉ nổ khi admin đặt lệnh." Ở cách này:
+     - 0,1078 % là **phần ván thường bị kéo xuống ×900** (số rút ≥ ×900), không phải tỉ lệ chọn ván nổ;
+     - ván nổ chỉ có khi admin bấm "Nổ hũ ván này", và đó là ván duy nhất máy bay qua ×1.000 ("tàu bay 1,000X sẽ Nổ Hũ");
+     - điểm nổ của ván nổ = `max(số rút, ×1.197,27)`, như J5 của Sun Phụng;
+     - RTP: đúng 97 % với mọi mục tiêu ≤ ×900, tính trên các ván thường.
+   - **(ii) Server tự chọn ván nổ, xác suất 0,1078 %, sàn ×1.197,27.** Sai hai chỗ:
+     - trái `THIET-KE-HU.md` §2 (random);
+     - lộ tiền: ván thường dừng ≤ ×900, nên máy bay đã qua ×1.000 thì chắc chắn là ván nổ, và chắc chắn bay tới ×1.197,27. Người chơi
+       chỉ cần không bao giờ chốt dưới ×900 rồi **chốt tay** khi ánh hũ bật. Chốt ở ×1.000 thắng 1.000 × 0,1078 % = **107,8 %**; ở ×1.197
+       là **129,0 %** [ĐO: Python]. Đó là chưa tính suất hũ. Tự chốt không lách được (tối đa ×99,99, mục 1), nhưng chốt tay thì được.
+   - **(iii) Nếu muốn nổ tự nhiên mà an toàn.** Ván nổ = ván có số rút ≥ ×1.197,27, **giữ nguyên số rút** (không nâng); số rút trong
+     [×900; ×1.197,27) kéo về ×900 (0,0268 %). Khi đó:
+     - P(ván nổ) = 0,97 / 1.197,27 = **0,0810 %** (1 / 1.234 ván);
+     - mọi cách chốt có RTP ≤ 97 % trước tiền hũ: chốt ở m ∈ (×900; ×1.197,27] thắng với 0,0810 % ⇒ ≤ 97 %, bằng 97 % ở ×1.197,27;
+       m ≥ ×1.197,27 ⇒ đúng 97 % [ĐO];
+     - nhưng vẫn trái `THIET-KE-HU.md` §2. Hũ ảo trả bằng xu thật từ `house_capital`, nên nổ tự nhiên mỗi ≈ 1.234 ván trả trọn hũ (mầm
+       50 tr + 6,5 % doanh số từ lần nổ trước). Về lâu dài người chơi nhận thêm ≥ 6,5 % doanh số ⇒ RTP tổng ≥ **103,5 %** [SUY: phần
+       góp là số ảo, không trích từ tiền cược, `THIET-KE-HU.md` §3]. Đây là quyết định kinh tế của chủ, không phải của làn.
+
+   Đề xuất của làn: **(i)**. Lead xác nhận (i), hay chọn (iii) và chuyển chủ?
+3. **Thời gian và đồng hồ** — ĐÃ CHỐT. Lead: "Ghi nhận: ván hũ ~135 s; đồng hồ hai phía đã soát."
    - ×1.000 lúc **115,13 s**: server `MsOf` = 115.130 ms; client `calTimeFly(1000)` = 115.129 ms [ĐO].
    - Sàn ván nổ hũ ×1.197,27 lúc 118,13 s; trần ×2.000 lúc 126,68 s. Ván nổ hũ dài ≈ 8 + 1 + 118 + 1 + 3 + 4 ≈ 135 s.
-   - Đồng hồ server đã soát, đều đủ: `RateCurve` từ chối đường cong quá 600 s; lease 10 s được gia hạn suốt chuyến bay; nghỉ thêm của ván
-     nổ hũ có trần 1 phút (thiết kế §17.3); nhịp 100 ms của tự chốt.
+   - Đồng hồ server: `RateCurve` từ chối đường cong quá 600 s; lease 10 s được gia hạn suốt chuyến bay; nghỉ thêm của ván nổ hũ có trần
+     1 phút (thiết kế §17.3); nhịp 100 ms của tự chốt.
    - Đồng hồ client: rời tab > 180 s thì về sảnh (AC:532-554); mất socket > 60 s thì popup (A3); ngưỡng đứng 1 s (mục 6).
-   - Đồng ý?
-4. **Lệnh chưa chốt của ván nổ hũ.** Client tô chúng thua (LUB:172-183; IUB:101-107); Sun Phụng trả chúng ở điểm nổ (J6) vì client Sun Phụng vẽ
-   thắng. Ảnh luật không có ⇒ theo đề xuất của làn: **thua**, như client vẽ. Suất hũ vẫn chia cho mọi cược của phiên (A20). Đồng ý?
-5. **Nhịp** (mục 3): cược 8 s; đóng → cất cánh 1 s thay 3 s của họ (client đời B không có hoạt cảnh cất cánh); `100016` sau `100007` 1 s;
-   nghỉ 3 s, ván nổ hũ thêm 4 s. Đồng ý cho `RoundSchedule` nhận lịch theo bản?
-6. **Chữ từ chối** (mục 5.7): dùng lại chữ của client đời B, thêm "Máy bay chưa cất cánh", "Máy bay đã nổ". Người chơi thấy ⇒ duyệt chữ?
-7. **FAQ luật** (A4): giữ `popupFAQRemoteConfig` rỗng như C7b, hay làm ảnh luật Aviator mới (người chơi thấy ⇒ chủ duyệt)?
-8. **Xếp hạng** (mục 10): bỏ qua `date` client gửi, luôn là ngày nghiệp vụ hôm nay, không mở khung chọn ngày. Đồng ý?
-9. **Lịch sử cược** (mục 10): `id` = mã ván (hai ô cùng ván thành hai dòng cùng "Phiên"); `jackpot` ghi ở mọi dòng của người có suất. Đồng ý?
+4. **Lệnh chưa chốt của ván nổ hũ** — ĐÃ CHỐT. Lead (nguyên văn): "Cược chưa chốt trong ván nổ hũ = THUA, như client tô đỏ. Theo client.
+   Suất hũ vẫn chia cho mọi cược của phiên (A20). Ghi rõ chỗ khác Sun Phụng J6 và lý do (client tô đỏ, file:dòng)." ⇒ mục 8.
+5. **Nhịp** — ĐÃ CHỐT. Lead (nguyên văn): "RoundSchedule nhận lịch theo bản: được. Cược 8 s / cất cánh 1 s / 100016 sau 100007 1 s / nghỉ
+   3 s, ván hũ +4 s. Lịch Sunwin không đổi từng giây, có bài." ⇒ mục 3, mục 14 việc 5.
+6. **Chữ từ chối** — ĐÃ CHỐT. Lead (nguyên văn): "Hai câu từ chối "Máy bay chưa cất cánh", "Máy bay đã nổ": được. Câu ngắn, đúng nghĩa,
+   không phải luật." ⇒ mục 5.7.
+7. **FAQ luật** — ĐÃ CHỐT. Lead (nguyên văn): "FAQ: để rỗng như C7b. Làm ảnh luật mới là việc người chơi thấy, cần chủ duyệt; em không
+   đề nghị lúc này." ⇒ A4 giữ nguyên.
+8. **Xếp hạng** — ĐÃ CHỐT. Lead (nguyên văn): "chỉ bỏ qua `date` của client NẾU giao diện client không cho chọn ngày (dẫn file:dòng chỗ
+   client dựng `date`). Có bộ chọn ngày ⇒ tôn trọng `date` trong khoảng server cho phép, ngày tính theo múi giờ nghiệp vụ."
+   Làn đọc lại: client **có** bộ chọn ngày (PXH:757-775, 677-690; ba prefab) ⇒ tôn trọng `date`, khoảng 7 ngày [ĐỊNH NGHĨA] (mục 10.1).
+9. **Lịch sử cược** — ĐÃ CHỐT. Lead (nguyên văn): "`id` = mã ván. `jackpot` ở mỗi dòng là suất của CHÍNH cược đó, không chép tổng suất
+   của người vào mọi dòng. Cộng các dòng phải ra đúng tổng người đó nhận, có bài kiểm." ⇒ mục 10.2.
+10. **Mới (từ câu 8): vá client A6** (mục 11). Ngày rỗng làm mất bộ chọn ngày và khoá nút lùi. Vá: nhánh rỗng bật `DateTimeInfo` và đặt
+    `prev` / `next` như nhánh có dòng. Người chơi thấy khác (thêm nút lùi ngày khi rỗng). Lead duyệt cho vào hàng "Chờ gói"? Không vá
+    thì server vẫn đúng; người chơi chỉ không lùi ngày được khi hôm nay chưa ai thắng.
