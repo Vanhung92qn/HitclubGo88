@@ -3,6 +3,83 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Lead: gộp và deploy chuỗi So luật A (Aviator 2506 + Mậu Binh M1–M3, V573) và C7 (lịch sử, bảng hũ, xếp hạng đời B); cấp số; duyệt plan
+
+- **Gộp:**
+  - ff `88fdc610 → d83fb5b5` (nhánh `portal/hitgo-stack`):
+    - Aviator 2506 C1–C2: `49abe0f8`, `5c4190b9`, `a59c543b`, `6527b294`;
+    - Mậu Binh M1–M3: `08f9cf70`, `b3383821`, `f208525a`;
+    - `d83fb5b5`: nhật ký cổng.
+  - ff `d83fb5b5 → 5a954530` (nhánh `portal/mini-genb`): `dc0aa056` C7a, `5a954530` C7b.
+- **Lead soát chuỗi So luật A** (đường tiền Aviator):
+  - Build `--no-incremental` 0 cảnh báo; Architecture 96/96; `Games.MauBinh` 194/194, có bản vàng FlatScoops nên Sunwin không đổi byte;
+    `Games.Aviator` 123/123.
+  - V573 chỉ hai `INSERT` (lease 2506, công tắc 2506 đóng), không backfill, không đổi bảng.
+  - Mỗi bản Aviator có kho ván riêng theo khoá gid. Khoá chống trùng (`av:settle:`, `av:bet:`, `av:void:`) mang `aviator_round.id` (identity chung
+    mọi game) và ký quỹ mở theo round id, nên ván 2506 không thể va khoá của 506.
+  - PG `GameSwitchTests` + `LiveMigrationTests` 50/51. Bài đỏ: `The_switch_command_prints_the_row_before_and_after_in_one_line_and_is_idempotent`,
+    `tell_after_seconds` = 1, không nằm trong [1,5; 2,0].
+    - Lần đó bài chạy 16 s khi máy local tải cao (các làn mới đang build); chạy riêng thì xanh (10,7 s).
+    - Chuỗi không đụng `GameCommands` hay `GameSwitchStore`. Bài dùng cửa sổ đồng hồ thật nên chập chờn; giao làn So luật A tính cửa sổ từ
+      đồng hồ tiêm vào.
+- **Lead soát C7** (không migration):
+  - Lịch sử cược lấy `session.PlayerId` của phiên đã xác thực, nên chỉ trả cược của chính người chơi.
+  - Tài Xỉu chỉ lấy ván `Settled`, nên không lộ xúc xắc ván đang chạy. Trên Dưới với phiên mở trả `Running`, net 0, không có lá.
+  - Caddyfile cổng chỉ mở thêm `/api/history/*`. PG do làn chạy; lead không chạy lại.
+- **Deploy** (chủ cho phép deploy đứng):
+  - So luật A, từ main sạch `d83fb5b5`, 07:38:39–07:48:54 UTC:
+    - "Pending migrations: 1 [20261214001000_AviatorClassic]";
+    - api, migrator, worker `5c4190b9`; gamehost (blue), admin `f208525a`;
+    - game-probe "PASS platform: 63 game(s)".
+  - C7, từ main sạch `5a954530`, 07:55:29–08:11:17 UTC (lâu vì load 28–31):
+    - "Pending migrations: 0"; cả 6 image `5a954530`, gamehost green;
+    - game-probe PASS 63.
+- **Hiện vật:**
+  - Công tắc 2506 đóng (`migration V573`); lease 2506 epoch 1, gamehost mới đang gia hạn; 0 ván 2506.
+  - Aviator 506: 8 ván quyết toán trong 3 phút sau lượt đầu và 8 ván sau lượt C7; 0 ván huỷ.
+  - Sau C7, từ 08:09 UTC: Tài Xỉu 3, Qilin 5, Sun Rồng 3; bàn bài 2; slot 16; Live 40 dòng trong 2 phút; 0 ván huỷ.
+  - Lỗi:
+    - 0 dòng Error/Critical ở container Sunwin sau cả hai lượt.
+    - Hai cổng (chưa deploy lại) có hai dòng, đều đúng lúc build: `hitclub-gamehost-blue-1` 07:40:13Z (Lô Đề, Npgsql `TimeoutException`) và
+      `go88-api-1` 08:00:03Z (health check DB quá 4,3 s).
+  - Đối soát:
+    - lượt tự động 07:53:54Z sạch (42.138 tài khoản);
+    - lượt tự động đầu tiên của worker mới (khởi động 08:05:26Z) sạch: 42.153 tài khoản, 2.984.331 giao dịch, 7.265.247 bút toán, outbox 0.
+    - Một lượt chạy tay lúc 07:50 bị huỷ (`57014`) vì chạy chồng lên lượt tự động khi máy tải cao. Lời báo của nó là "chưa biết", không phải "lệch".
+- **Hiệu năng (ghi nhận, chưa giao):**
+  - Đối soát tự động mất 296–395 s một lượt với chu kỳ 5 phút, nên Postgres Sunwin gần như luôn bận. Phép chậm nhất là `CardRoundRowsAddUp`
+    95–103 s, kế đó `CardSittingMovesItsPlayersOwnChips` 30 s.
+  - Cộng thêm `hit-keeper` 160–305 % CPU, nên mỗi lượt build trên VPS đều làm DB chững vài giây.
+- **Lead cấp số** (kiểm trống trên main và mọi nhánh local):
+  - mã chuẩn: 2100 Tài Xỉu MD5; 2305 / 2306 Live TX / XĐ đời B; 2001 Tiến Lên Đếm Lá (HeavyBombs, V583); 3001 Tiến Lên Miền Nam
+    (StakeMultiples, V584); 2009 Xóc Đĩa đời B (7 cửa);
+  - AK 75 `HouseFund`; RK 37 `HouseFundMove`.
+  - Mỗi số ghi vào bảng `cong/README.md` §5 cùng commit migration của làn.
+- **Lead trả lời / duyệt:**
+  - `CLAUDE.md` §2: Tài Xỉu MD5 là bản thứ hai của họ TaiXiu ⇒ M0b đổi tên TX 100 sang tên bản cùng đợt. Luật của chủ (15/10); lead không
+    miễn được.
+  - Plan Live đời B (`cong/THIET-KE-LIVE-DOI-B.md` trên nhánh `portal/live-genb`) ĐẠT:
+    - L2a, L2c, L2d, L2e được viết mã;
+    - L2d (relay lọc theo danh sách game bên nhận khai; không khai thì đúng 13 game cũ) lên Sunwin TRƯỚC khi bật L3;
+    - L3 chờ lead + chủ.
+  - Plan tiền M1 Tài Xỉu MD5 DUYỆT kèm điều kiện:
+    - quỹ AK 75 giữ phần phơi nhiễm trong ký quỹ lúc nhận cược; CHECK quỹ chỉ là lưới cuối;
+    - đối soát theo từng ván còn dòng;
+    - khoá lô trả lại quyết định đã ghi;
+    - có test nén P7b một ván 2100 rồi đối soát;
+    - không thêm trigger cam kết;
+    - không đường đọc nào lộ xúc xắc hay key của ván sống.
+  - `ledger.compact_rounds` phải sửa trong V581: commit riêng, chép từ V555, 3 chỗ; làn vòng đời dữ liệu đọc độc lập; bài ghim chủ / quyền /
+    `search_path` của hàm; deploy ngoài khung nén đêm.
+- **Đo chỉ đọc cho plan Live** (lead làm, không in giá trị bí mật):
+  - Đo 4: log `live-monitor` chỉ còn khoảng 35 giờ (quay vòng 50 MB × 5). Trong đó 72.197 dòng nguồn HITCLUB, 0 lần nguồn đổi kết quả ván đã chốt.
+  - Đo 5: `hit-seed.json` root:root 644 trong thư mục 755; worker chạy uid 1654, nên đọc được nếu mount vào.
+  - Đo 6: `live-gost` chuyển tiếp qua đúng proxy của monitor (cùng host:port, cùng thông tin đăng nhập), nên worker ra cùng IP.
+  - 🔴 Bẫy (lead mắc 14/12): đối số của `live-monitor` dùng dạng `--khoá=giá trị`. Bộ che "giá trị là đối số không bắt đầu bằng `-`" để lọt
+    nguyên proxy và khoá inject ra kết quả công cụ (chỉ trong bản ghi phiên trên máy lead).
+    - Che phải tách `=` và mặc định che mọi giá trị.
+    - Ghép `Config.Cmd` với `.Args` thì mọi đối số bị đếm đôi.
+
 ## 2026-12-14 — Pha 3 đợt 1, C7b: lịch sử nổ hũ và xếp hạng ngày đời B; FAQ màn dọc không phục vụ (nhánh `portal/mini-genb`)
 
 - **Việc** (bước 7 của `cong/go88/THIET-KE-SOCKET-MINI.md`, phần C7b): nút lịch sử nổ hũ (LSH) và nút xếp hạng của Mini Poker, Kim Cương,
