@@ -3,6 +3,41 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Cổng Hitclub + Go88: deploy lại hai cổng sau đợt hũ Tài Xỉu (V577); phát hành client Hitclub `a95a3b6ad0850618` (chủ duyệt) (nhánh `portal/hitgo-stack`)
+
+- **Deploy lại hai cổng** từ main sạch `d916ee76`, sau khi lead đã deploy Sunwin C4a–C4c (V577).
+  - Hitclub 05:51:32–05:53:19 UTC; Go88 05:53:31–05:55:29 UTC. `production.lock` và khoá từng cổng trống trước mỗi lượt.
+  - Mọi dịch vụ chạy `440cc151` (api, migrator, worker, admin, gamehost). Gamehost: Hitclub green → blue, Go88 blue → green.
+  - Mỗi cổng: exit 0; "Pending migrations: 1 [20261212222000_TaiXiuJackpotAsk]"; 284 migration; game-probe PASS 62.
+- **Hiện vật sau deploy, mỗi cổng** (kịch bản kiểm cổng, lọc log từ giờ bắt đầu deploy của cổng đó):
+  - `/health/version` = `440cc151`.
+  - Dòng hũ 100: 50.000.000 / mầm 50.000.000 / 100 phần vạn / không trần; 0 lần nổ. Hai cổng chưa có ván nào cộng (`last_round_id` 0)
+    nên V577 đưa dòng về mầm mới. Các dòng hũ khác không đổi.
+  - `Jackpot__Games__100__Enabled=false` ở cả admin, api, gamehost, worker (SAME, 9 gid khác vẫn true). Bật hũ 100 trên cổng vẫn là
+    commit riêng, chủ duyệt riêng.
+  - 0 dòng Error/Critical ở admin, api, gamehost, worker. Mấy dòng Error 05:38Z lead báo (Npgsql timeout lúc dựng image Sunwin) nằm
+    trước giờ deploy cổng.
+  - Đối soát sau deploy sạch (worker khởi động lại nên lượt đầu chạy ngay): 22 TK, 1 giao dịch, 2 bút toán, outbox 0.
+  - Profile, captcha PNG 200×50, `/ws/*` 401 như trước. Công tắc 2/202/2002/2202 đóng; 0 tài khoản người chơi;
+    `Identity__RegistrationOpen=false`. Ổ còn 18 GB (80 %).
+- **Phát hành client Hitclub** — chủ duyệt trực tiếp ở phiên cổng ("đồng ý") cho bản `a95a3b6ad0850618`, build `a4589828e`
+  (`build-info.json`: commit `a4589828e03ff884…`, `dirty` false, bảng sha256 `1191f26b…`).
+  - Bản build mang các vá "Chờ gói" của `cong/hitclub/VA-CLIENT.md`: Trên Dưới 3 vá, vá 12 (Liêng), vá 13, gói vá 2 (V14, V15, V17).
+  - Thử khô trước: 12.323 tệp, 1.144,2 MB, 11.744 đối tượng. Gửi 05:55:48–05:58:37 UTC (167,9 s); kho đã có 11.744 đối tượng, chỉ tải
+    6 đối tượng mới (14,6 MB). `3935469580c53d0f → a95a3b6ad0850618`; không xoá gì.
+  - `client-status` sau: bản hiện tại `a95a3b6ad0850618`; lịch sử kích hoạt `a95a3b6ad0850618`, `3935469580c53d0f` (lùi về được bằng
+    `client-rollback`); kho 11.750 đối tượng, 1.132,0 MB.
+  - Băm: so bảng sha256 cũ và mới, 9 tệp đổi hoặc thêm, 8 tệp bỏ (Cocos đổi tên theo băm). Tải cả 9 tệp đổi từ trang: sha256 khớp bảng
+    mới 9/9 (gồm `index.html`, `main.ac6c7.js`, `src/settings.ea01d.js`, `assets/main/index.e3a29.js`, `lieng`, `ktek_fish_1999`).
+    8 tên cũ trả 404. Thêm 60 tệp rút ngẫu nhiên: khớp 60/60.
+  - Trình duyệt: Chrome headless riêng qua CDP (listener `securitypolicyviolation` gắn trước mọi script), chờ 45 s. Tới cảnh Cocos
+    `Login` (ĐĂNG KÝ / ĐĂNG NHẬP, bản 3.26.0); 194 yêu cầu, tất cả cùng host; 0 phản hồi lỗi, 0 vi phạm CSP, 0 exception. Còn đúng hai
+    dòng đã biết từ lần phát hành đầu: `SKIPPED Trying to set empty mapping` và cảnh báo meta `apple-mobile-web-app-capable`. 404
+    `/api/user/auth` của lần đầu đã hết (REST 2.1 có từ 14/12).
+  - Lỗi đã biết của bản build này (miễn trừ có hạn trong e2e `genb-flow.mjs`, chỉ cho commit `a4589828e`): C1 URL app giao dịch bị CSP
+    chặn, C2 `sortTab` ném `TypeError`, C3 `getQRCode` ném khi mở popup người dùng. Vá ở `portal/client` (làn Client), vào bản build kế.
+  - Go88 không đổi: vẫn `7c042caa40d36bee`.
+
 ## 2026-12-14 — Lead: gộp và deploy hũ ảo Tài Xỉu 100 (C4a + C4b + C4c, V577) lên production; hũ vẫn tắt
 
 - **Gộp:** ff `21201126 → 8cd99f92` từ nhánh `portal/mini-genb`. Cây backend `440cc151` là revision đang chạy.
