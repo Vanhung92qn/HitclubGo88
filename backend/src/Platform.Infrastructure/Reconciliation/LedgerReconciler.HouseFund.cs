@@ -24,10 +24,9 @@ public sealed partial class LedgerReconciler
     /// whenever they opened. As the crowd's (<see cref="CrowdCheckWindow"/>): what these checks read of a round no longer changes once it
     /// has ended, so a round read while recent — at every run, every 5 minutes — is checked for good, and a run reads a few hours of
     /// rounds instead of the 30 days P7b keeps (a round every 65 s: ~40,000). No longer changes: a bet and a position are written only while
-    /// their round is open (V009, for every role), its dice and close time once drawn never (V006), and the ledger is append-only. Not the
-    /// book: the runtime role may still write a commitment's returns and reserve whatever the status (V581) — a rewrite after the end moves
-    /// no money (the escrow is emptied at the end; <see cref="HouseFundRoundNetSql"/> holds what the fund moved) and is reported while the
-    /// round is in the window, not after.
+    /// their round is open (V009, for every role), its dice and close time once drawn never (V006), a commitment's book only while its
+    /// round is open and what it committed to never (V603, for every role), and the ledger is append-only. Not covered: a round that ended
+    /// while no run read it for longer than the window (the worker stopped) — step M5b.
     /// </summary>
     internal const string HouseFundCheckWindow = "2 hours";
 

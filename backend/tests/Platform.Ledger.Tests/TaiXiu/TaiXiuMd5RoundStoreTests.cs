@@ -500,8 +500,9 @@ public sealed class TaiXiuMd5RoundStoreTests(PostgresFixture fixture)
     /// What a settlement or a refund would pay on a book or an outcome a bug had stored: an escrow that does not hold the stakes and the
     /// reserve — no more, no less — an outcome that pays more than the escrow holds, a position without the outcome of a house-banked round.
     /// The brake (CLAUDE.md rule 16) refuses it whole: it says so, the round stays frozen where it was, and the ledger has not moved a coin —
-    /// nothing is paid out of the fund past what the round brought in. The runtime may write the reserve at every status (its batches keep
-    /// it) and no trigger holds the book: the brake is the one check between a broken reserve and the fund. Each case is one only a part of
+    /// nothing is paid out of the fund past what the round brought in. Since V603 no role writes the book once the round is no longer open
+    /// (GAM03), so a broken reserve here is one a batch stored while the round was open, or one rewritten past the triggers as below
+    /// (CorruptAsync): the brake stays the one check between such a reserve and the fund at the settlement. Each case is one only a part of
     /// the brake catches: the escrow's balance (void, reserve − 1), what the escrow can pay (settle, payout + 1), the stored outcome
     /// (settle, refund = 1).
     /// </summary>
@@ -724,12 +725,16 @@ public sealed class TaiXiuMd5RoundStoreTests(PostgresFixture fixture)
             Assert.Equal(PostgresErrorCodes.UniqueViolation, (await Assert.ThrowsAsync<PostgresException>(() => again.ExecuteNonQueryAsync(Ct))).SqlState);
         }
 
-        await using (var forged = db.Admin.CreateCommand(
-            $"UPDATE game.taixiu_md5_round SET die1 = CASE WHEN die1 = 1 THEN 2 ELSE 1 END WHERE round_id = {round.Id}"))
+        // Since V603 the owner's rewrite of the dice is refused by its row guard first (GAM04); past the triggers, the md5's CHECK still holds.
+        var forge = $"UPDATE game.taixiu_md5_round SET die1 = CASE WHEN die1 = 1 THEN 2 ELSE 1 END WHERE round_id = {round.Id}";
+        await using (var forged = db.Admin.CreateCommand(forge))
         {
             var refused = await Assert.ThrowsAsync<PostgresException>(() => forged.ExecuteNonQueryAsync(Ct));
-            Assert.Equal(("23514", "ck_taixiu_md5_round_md5"), (refused.SqlState, refused.ConstraintName));
+            Assert.Equal(("GAM04", (string?)null), (refused.SqlState, refused.ConstraintName));
         }
+
+        var pastTriggers = await Assert.ThrowsAsync<PostgresException>(() => world.CorruptAsync(forge, Ct));
+        Assert.Equal(("23514", "ck_taixiu_md5_round_md5"), (pastTriggers.SqlState, pastTriggers.ConstraintName));
     }
 
     [Fact]
