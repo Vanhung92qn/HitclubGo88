@@ -588,9 +588,11 @@ Không sửa tệp `.prefab` / `.fire` / `.anim` nào. Đổi tên làm khi edit
 ### Chờ gói (lần build gộp kế, sau bản build `d92db989d`)
 
 Cùng danh sách với mục "Chờ gói (lần build gộp kế, sau bản build `b29a73f31`)" của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md):
-VL-1 (Liêng), VXT-1 và VXT-2 (Xì Tố), Live Tài Xỉu / Xóc Đĩa đời B ẩn TV video. Chưa làm. Tệp ở Hitclub:
-- Liêng: `subgames/lieng/scripts/T585/LiengController.ts`, cùng thư mục với Go88.
-- Xì Tố: `subgames/xito/scripts/T772/XiToController.ts` (Go88 `T771`).
+VL-1 (Liêng), VXT-1 và VXT-2 (Xì Tố), L1 và L2 (Live đời B). Lỗi, vá, dòng "Người chơi thấy gì khác" và kết quả Preview ghi ở đó; Hitclub ra
+cùng số với Go88.
+- VL-1, commit `d1356d781`: `subgames/lieng/scripts/T585/LiengController.ts`, cùng thư mục và cùng dòng với Go88.
+- VXT-1 `9bbc41e47`, VXT-2 `01a2352b6`: `subgames/xito/scripts/T772/XiToController.ts` (Go88 `T771`), cùng dòng với Go88.
+- L1, L2: chưa làm.
 
 ### Đề xuất cho chủ, chưa làm
 

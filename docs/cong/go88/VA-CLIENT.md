@@ -794,13 +794,73 @@ Số đo (điểm thiết kế; màn dọc nhìn được 720×1558, khung 390×
 
 ### Chờ gói (lần build gộp kế, sau bản build `b29a73f31`)
 
-Làm sau khi bản build Hitclub của gói 14/12 xong (lead cổng 14/12): trong lúc build, hai cây client đứng yên.
-- **VL-1 — Liêng (gid 5): danh sách Tố và nút Tố theo đúng trần của server** (làn Game bài 2; lead cổng duyệt 14/12). Lỗi và ba bàn ví
-  dụ: [`../SO-LUAT-NHOM-A.md`](../SO-LUAT-NHOM-A.md) §14.3. Đối chứng trên bản build `b29a73f31` ở mục kết quả trên. Chưa làm.
-- **VXT-1 — Xì Tố (gid 7): nút bấm lại được sau lời từ chối** (làn Game bài 2; lead cổng duyệt 14/12, bắt buộc ở gói này). Chưa làm.
-- **VXT-2 — Xì Tố: vào lại đúng lượt mình thì nút khớp tình huống** (làn Game bài 2; lead cổng duyệt 14/12, cùng gói với VXT-1). Chưa làm.
-- **Live Tài Xỉu / Xóc Đĩa đời B: ẩn TV video, giấu khung hũ tới khi có hũ** (lead cổng 14/12: chờ gói sau). Thuộc 2305 / 2306 của làn
-  Live đời B. Hai mã này chủ chưa xác nhận, công tắc đóng. Chưa nhận node, prefab, `file:dòng` từ làn Live; chưa làm.
+Làm sau khi bản build Hitclub của gói 14/12 xong (lead cổng 14/12): trong lúc build, hai cây client đứng yên. Ba vá Game bài đã commit
+và Preview 14/12, chờ build. Gói sau build vào thư mục khác: hai thư mục `build/` của gói 14/12 giữ nguyên tới khi chúng được phát hành
+(lead cổng 14/12).
+
+- **Vá VL-1 — Liêng (gid 5): danh sách Tố và nút Tố theo đúng trần của server** (làn Game bài 2 giao 14/12, lead cổng duyệt; hợp đồng
+  Liêng §11.4 của làn đó, nhánh `portal/cards2`). Commit `eb90b6a13` (Hitclub `d1356d781`). Cùng tệp
+  `subgames/lieng/scripts/T585/LiengController.ts` và cùng dòng ở hai client; hai bản chỉ khác đường import và đường dẫn VA.
+  - Lỗi (đọc mã; ba bàn ví dụ ở [`../SO-LUAT-NHOM-A.md`](../SO-LUAT-NHOM-A.md) §14.3):
+    - Mức trên cùng của danh sách Tố (`onBtnToClicked`) tính từ `cb` của nước không-úp cuối, không từ mức bàn. Ghế khác tính bằng chip
+      còn, không trừ phần ghế đó còn phải theo. Ghế đã úp vẫn được tính.
+    - Vì vậy ở ba bàn i / ii / iii client chào tới 9.800 / 4.900 / 4.400. Server chỉ nhận tới 1.800 / 2.900 / 3.900
+      (`Games.Lieng/Round.cs:613-619`) và từ chối mức trên cùng ("Mức tố không hợp lệ.").
+    - Nút Tố ẩn theo phần tăng của ghế vừa đi so với chip mình. Phép so đó có lúc ẩn nhầm, có lúc hiện ở chỗ không tố được. `701` mở
+      cược thì không xét gì.
+  - Vá:
+    - Trần tính như server: min(chip mình + cược mình − M; lớn nhất trên các ghế khác chưa úp của chip + cược − M). M là mức bàn: `mb`
+      server gửi ở `701` / `202`, không thì mức cược lớn nhất client đã thấy, tối thiểu là mức cược `b`.
+    - Ghế đã úp lấy từ `fP.pS` 1 của `701` và `pS` 1 của `202`. Danh sách xoá ở `reset()`.
+    - Danh sách Tố giữ cách dựng cũ (`b`, `2b`, … dưới trần, rồi chính trần), trên trần mới.
+    - Mỗi `701` tới lượt mình, kể cả `701` mở cược: nút Tố hiện khi và chỉ khi trần > 0.
+    - Bấm Tố lúc trần ≤ 0 (ví dụ vào lại bằng `202` đúng lượt mình): nút ẩn, không mở danh sách, không gửi `704`.
+    - Dòng sau vá: ô `:91-94`; `reset` `:338-339`; `202` `:409-410` (mức bàn), `:435` (ghế úp); `701` `:834-837` (mức bàn), `:860` (ghế
+      úp); nút Tố `:927-930`; `onBtnToClicked` `:1183-1191`; `portalRaiseCap` `:1218-1233`.
+  - **Người chơi thấy gì khác:** mức trên cùng của danh sách Tố có thể nhỏ hơn trước, bằng đúng mức server nhận. Nút Tố ẩn khi không
+    tố được, và hiện ở chỗ luật cũ ẩn nhầm (bàn v dưới đây). Theo lời chủ 14/12: luật ảnh không ghi thì theo backend, vá client.
+  - Preview 14/12, Go88 `8451d7e16` và Hitclub `01a2352b6`, ra cùng số. Kịch bản chạy hàm thật của `LiengController` đã biên dịch trên bàn
+    dựng tạm, khung như server gửi (`LiengFrames.cs` Acted / BettingOpened):
+    - bàn i / ii / iii: trần 1.800 / 2.900 / 3.900; danh sách từ 100 tới đúng trần; bấm mức trên cùng ⇒ đúng một lệnh Tố với số đó;
+    - bàn iv (trần 0): nút Tố ẩn. Bàn v (luật cũ ẩn nhầm): nút hiện, trần 400. Bàn vi (`701` mở cược, trần 0): ẩn. Bàn vii (`701` mở
+      cược): trần 4.900. Bàn viii (nút đang hiện, trần 0): bấm ⇒ nút ẩn, không mở danh sách, không gửi gì;
+    - đột biến (tính cả ghế đã úp): bàn i ra lại 9.800, nên phép thử thấy được ghế úp;
+    - 0 lỗi, 0 promise bị từ chối; hàm gốc được trả lại sau phép thử.
+    - Đối chứng trên hai bản build chưa vá (Go88 `b29a73f31`, Hitclub `d92db989d`): 9.800 / 4.900 / 4.400, đúng cột "Trần popup Go88"
+      của §14.3. Bàn iv và viii hiện nút với mức tới 5.000; bàn v ẩn nút.
+  - Chưa kiểm: bấm mức trên cùng ⇒ server trả `701`, không popup lỗi. Cần server Liêng đời B (Giai đoạn 2 của làn Game bài 2); làn đó
+    báo khi có.
+
+- **Vá VXT-1 — Xì Tố (gid 7): nút bấm lại được sau lời từ chối** (làn Game bài 2; lead cổng duyệt 14/12, bắt buộc ở gói này; hợp đồng
+  Xì Tố §11.3 của làn đó, nhánh `portal/cards2`). Commit `a3aaae20a` (Hitclub `9bbc41e47`, thư mục `T772`).
+  - Lỗi: `handleErrorMessage` (`subgames/xito/scripts/T771/XiToController.ts:166-170` trước vá) chỉ hiện popup, `isClick` vẫn bật. Mọi
+    nút đọc cờ này (Tố, Theo, Úp, Xem), nên sau một lời từ chối không bấm được gì tới hết 20 s. Hết giờ khi còn thiếu cược thì server
+    úp hộ, người chơi mất ván.
+  - Vá: `this.isClick = false;` ở đầu `handleErrorMessage` (`:167-169`), như VP-1 của Poker.
+  - **Người chơi thấy gì khác:** sau popup lỗi bấm lại được ngay; trước đây phải đứng tới hết giờ.
+  - Preview 14/12 (hai client): lời từ chối ⇒ popup "Mức tố không hợp lệ.", `isClick` false. Đối chứng trên hai bản build chưa vá:
+    `isClick` vẫn true.
+  - Chưa kiểm trên bàn thật (gửi `808` vượt trần rồi bấm Theo ⇒ `809` đi, `803` về): cần server Xì Tố đời B.
+
+- **Vá VXT-2 — Xì Tố: vào lại đúng lượt mình thì nút khớp tình huống** (làn Game bài 2; lead cổng duyệt 14/12, cùng gói với VXT-1;
+  hợp đồng Xì Tố §15 mục 4). Commit `8451d7e16` (Hitclub `01a2352b6`).
+  - Lỗi: vào lại bằng `202` đúng lượt mình (dòng mình `pS` 6), `setCardsForPlayer` gọi `cc.callFunc(this.nextTurn, …)`. Lời gọi đó chỉ
+    tạo hành động mà không chạy, nên Theo / Xem / Tố giữ trạng thái mặc định. Bấm Xem khi phải theo thì bị "Bạn phải Theo hoặc Úp.".
+  - Vá: khối tính nút của `nextTurn` chuyển nguyên văn sang `portalTurnButtons()` (`:421-449`). `nextTurn` (`:869`) và nhánh `pS` 6 của
+    dòng mình ở `setCardsForPlayer` (`:1697-1700`) cùng gọi hàm này. Đồng hồ giữ như cũ: chạy theo phần còn lại.
+  - Nhánh ghế khác của `setCardsForPlayer` có cùng một `cc.callFunc` không chạy. Nó vô hại nên không vá; đã báo làn Game bài 2.
+  - **Người chơi thấy gì khác:** vào lại đúng lượt mình thì nút đúng (Xem hay Theo; Tố ẩn khi không tố được).
+  - Preview 14/12 (hai client), bốn ca (phải theo; được xem; không tố được; thiếu tiền): nút sau `202` trùng từng ô với nút sau
+    `nextTurn` (Theo, Xem, Tố, bảng, công cụ, `isClick`, `isDisTo`). Đồng hồ của `202` vẫn [12, 0,4], tức chạy theo phần còn lại.
+    Đối chứng trên hai bản build chưa vá: sau `202` nút giữ mặc định (Theo, Xem, Tố, công cụ đều hiện; `isClick` true).
+  - Tĩnh (cả ba vá, hai client): biên dịch TS 0 lỗi; không CR, không BOM. Tên chưa khai báo so với bản trước vá chỉ đổi ở `Math` (VL-1
+    dùng `Math.max`, `Math.min`) và `cc` (VXT-2 bỏ một `cc.callFunc`).
+  - Lượt editor (Go88 rồi Hitclub, lần lượt, khoá `editor-build` 22:19–23:02): 0 dòng "Backup unused meta file", builtin-extensions
+    không đổi, cây sạch. Hai bảng băm của gói 14/12 không đổi.
+
+- **L1 và L2 — Live Tài Xỉu / Xóc Đĩa đời B: ẩn TV khi game không có video (bảo mật), ô lịch sử cược Xóc Đĩa Live** (lead cổng 14/12).
+  Chi tiết ở commit `f243a4fa` (nhánh `portal/live-genb`, mục "L1 và L2" trong VA hai cổng của nhánh đó). Công tắc 2305 / 2306 không mở
+  trước khi bản build có hai vá này phát hành. Chưa làm: chờ làn Live đời B gửi `file:dòng`.
 
 ### Đề xuất cho chủ, chưa làm
 
