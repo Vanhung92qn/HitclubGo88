@@ -494,6 +494,64 @@ Chủ chốt 13/12: Hitclub build trước (bản build `a4589828e`, `../hitclub
   - Server theo ảnh 1: 10 / 5 (lead cổng chốt 14/12, [`../SO-LUAT-NHOM-A.md`](../SO-LUAT-NHOM-A.md) §17.1). Ảnh 1 cũng khớp ảnh Sunwin.
   - Lead cổng hỏi chủ có cho thay ảnh 2 (sửa hai con số cho khớp ảnh 1) không. Chưa sửa gì. Cùng đề xuất với `../hitclub/VA-CLIENT.md`.
 
+- **Nút luật Mini Poker, Kim Cương, Trên Dưới ở màn dọc** (lead cổng 14/12: chỉ đo, chưa vá; người chơi thấy ⇒ đề xuất). Số đo của
+  Hitclub trùng từng điểm: mục cùng tên ở `../hitclub/VA-CLIENT.md`.
+  - **Hiện trạng.** Màn dọc gọi FAQ từ xa, màn ngang gọi ảnh luật:
+    - `T093/MinipokerController.ts:368-371` (dọc hoặc lộn ngược);
+    - `T089/KimCuongController.ts:400-403`;
+    - `T088/CaoThapGame.ts:750-753`.
+  - Hồ sơ không gửi khoá FAQ cho ba game này (C7b, lead chọn). Đo được: chỉ hiện thông báo "Không thể kết nối đến máy chủ. Xin Thử
+    lại!" ở đầu màn, khoảng 2 giây, rồi mờ đi.
+  - **Prefab ảnh luật có sẵn**, cả hai client cùng blob git cho ba prefab và ba ảnh:
+    - prefab `assets/resources/Help/PopupHelpMiniPoker.prefab`, `PopupHelpKimCuong.prefab`, `PopupHelpCaoThap.prefab`;
+    - ảnh `luatCHoiMiniPoker.png`, `luatCHoiKimCuong.png`, `luatCHoiTrenDuoi.png`.
+    - Nhánh dọc của `showPopupHelpImage` (`T641/CommonPrefabsManager.ts:679-743`) trỏ đúng các prefab của nhánh ngang (hai `switch`
+      giống hệt). Tức là client không có ảnh luật dọc riêng cho ba game này.
+  - **Cấu tạo prefab.**
+    - Gốc 1560×720.
+    - `background` 1560×720: bấm vào là đóng (`T631/PopupHelpImage.ts:28-36`, sau 1 giây).
+    - Ảnh khoảng 1195×670; nút X 96×50 ở góc phải trên của ảnh.
+    - Không có ScrollView, không Mask ⇒ **không cuộn được**.
+    - `T064/PopupBase.ts:54-70` phóng `popup` từ 0,4 lên tỉ lệ `i` (mặc định 1); không co theo màn.
+
+Số đo (điểm thiết kế; màn dọc nhìn được 720×1558, khung 390×844):
+
+| Cách | Phần ảnh thấy (rộng × cao) | Nút X | Nền tối phủ màn | Cỡ ảnh so với màn ngang |
+|---|---|---|---|---|
+| A. Như hiện nay | — (chỉ thông báo lỗi ~2 giây) | — | — | — |
+| B. Màn dọc gọi `showPopupHelpImage`, không sửa gì thêm | 60,2 % × 100 % (mất ~237 điểm mỗi bên) | ngoài màn (x 862–958) | 46,2 % (một dải ngang) | 1 |
+| C. B + co ảnh theo bề rộng (0,603) | 100 % × 100 % | thấy, 58×30 điểm (~31×16 px CSS) | 46,2 % | 0,603: chữ không đọc được ở khung 390×844 |
+| D. B + xoay cả popup 90° | 100 % × 100 % | thấy, ở góc màn | 100 % | 1: người chơi xoay máy sang ngang để đọc |
+
+  - **B**: không đóng được bằng nút X. Muốn đóng phải chạm đúng dải nền. Chạm phía trên hay dưới dải thì rơi xuống game bên dưới.
+  - **D**: đo trên bản phát hành Hitclub `a4589828e` ở khung 390×844 (xoay nút gốc −90°, tỉ lệ 1).
+    - Ảnh 668×1196; nút X 50×96 ở góc màn; nền 720×1560 phủ 100 %, nên chạm ngoài ảnh là đóng.
+    - Client đã có tiền lệ xoay popup 90° khi máy dựng đứng: `T615/PopupDownloadApp.ts:29-37` (`this.popup.angle = 90`). Đo bằng −90°;
+      +90° cho cùng khung (đối xứng), nút X sang góc đối diện. Lúc vá đo lại bằng góc đã chọn.
+    - Đã thử biến thể chỉ xoay ảnh, phóng 1,07–1,08 cho kín bề ngang: vừa khung (99,6–100 %), nhưng nền vẫn là dải 46 %. Xoay cả popup
+      gọn hơn.
+  - **E** (không đo lại): hồ sơ gửi khoá FAQ cho ba game. Khi đó màn dọc mở `PopupFAQRemote_portrait.prefab`: khung 614×1161, ảnh để
+    nguyên cỡ, chỉ cuộn dọc (lead cổng đo) ⇒ ảnh luật rộng 1195 vẫn bị cắt hai bên. Muốn khác phải có ảnh luật dọc riêng: client không
+    có, và luật chung không cho sửa ảnh luật.
+  - **Đề xuất: D.** Vá nhỏ, cùng chỗ ở hai client:
+    1. ba chỗ `onClickHelp` ở trên gọi `showPopupHelpImage` cả ở màn dọc. Nếu sau này hồ sơ có khoá FAQ cho game đó,
+       `showPopupHelpImage` tự chuyển sang FAQ (`T641/CommonPrefabsManager.ts:674-676`);
+    2. trong `showPopupHelpImage`, sau `cc.instantiate` (`:816-818`): nếu lớp mini game đang dọc và game là một trong ba game này thì
+       đặt `angle` của nút gốc. Game khác giữ nguyên.
+    - Không đổi ảnh, prefab, tên thuộc tính, uuid.
+    - **Người chơi thấy gì khác:** ở màn dọc, bấm nút luật ra ảnh luật xoay ngang, đầy đủ, cùng cỡ với màn ngang, thay cho thông báo lỗi.
+  - **Cách kiểm khi vá:** Preview hai client như lần đo. Ảnh, nút X và nền phải 100 %; bấm nền và bấm X đều đóng được. Màn ngang
+    không đổi (so với ảnh đối chứng màn ngang).
+  - **Cách đo.**
+    - Preview của editor: Go88 `4bd7042a7`, Hitclub `8d077b1a1`; scene Login; khung 390×844.
+    - Đặt màn dọc như Sportsbook làm: `T707/SbFootballBettingController.ts:94` đặt thiết kế 720×1560 FIXED_WIDTH;
+      `T685/SbOrientationHelper.ts:19-24` phát `CHANGE_ORIENTATION_MINI_GAME_NODE` dọc.
+    - Bật lớp mini game bằng tay (ở Login nó tắt); gọi đúng hàm của client; dừng hiệu ứng mở và đặt tỉ lệ bằng giá trị cuối.
+    - Chưa đi qua Sportsbook thật (không chạy được ở local).
+    - Đối chứng màn ngang: ảnh vừa 100 %, nút X thấy. Bản phát hành Hitclub cho đúng số đo của B như Preview. Bảng sha256 bản phát
+      hành Hitclub kiểm lại sau lượt đọc: không đổi (`1191f26b…`, lệnh ở mục build `a4589828e` của Hitclub).
+    - Ảnh chụp (ngoài repo, trên máy làm việc): `H:\clients\_anh-preview\c7b-man-doc\`, 26 ảnh, kèm kịch bản đo `c7-portrait.js`.
+
 ### Còn lại cho Pha 3 — host bên thứ ba trong mã game
 
 Các host này chỉ được gọi khi người chơi mở game đó, hoặc khi profile có khoá của game đó. Chưa vá.

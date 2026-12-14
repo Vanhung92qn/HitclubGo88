@@ -488,6 +488,26 @@ Không sửa tệp `.prefab` / `.fire` / `.anim` nào. Đổi tên làm khi edit
   - Server theo ảnh 1: 10 / 5 (lead cổng chốt 14/12, [`../SO-LUAT-NHOM-A.md`](../SO-LUAT-NHOM-A.md) §17.1). Ảnh 1 cũng khớp ảnh Sunwin.
   - Lead cổng hỏi chủ có cho thay ảnh 2 (sửa hai con số cho khớp ảnh 1) không. Chưa sửa gì. Cùng đề xuất với `../go88/VA-CLIENT.md`.
 
+- **Nút luật Mini Poker, Kim Cương, Trên Dưới ở màn dọc** (lead cổng 14/12: chỉ đo, chưa vá; người chơi thấy ⇒ đề xuất). Bảng số đo,
+  các cách A–E và đề xuất D: mục cùng tên ở [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md). Số đo Hitclub trùng Go88 từng điểm.
+  - Dòng mã của Hitclub (khác Go88 ở số thư mục và dòng):
+    - nút luật: `T093/MinipokerController.ts:368-371`, `T089/KimCuongController.ts:400-403`, `T088/CaoThapGame.ts:750-753`;
+    - `showPopupHelpImage`: `T642/CommonPrefabsManager.ts:690`. Chuyển sang FAQ khi có khoá: `:694-696`. Nhánh dọc: `:699-763`, giống
+      hệt nhánh ngang. Tạo popup: `:836-838`.
+    - `T632/PopupHelpImage.ts:28-30`: bấm nền / X đóng được sau 0,35 giây (Go88: 1 giây).
+    - Sportsbook đặt màn dọc: `T708/SbFootballBettingController.ts:94`, `T686/SbOrientationHelper.ts:19-24`.
+  - Ba prefab và ba ảnh luật cùng blob git với Go88.
+  - Đo trên Preview (`8d077b1a1`, khung 390×844).
+    - Hiện trạng: thông báo "Không thể kết nối đến máy chủ. Xin Thử lại!" khoảng 2 giây.
+    - B: ảnh thấy 60,2 %, nút X ngoài màn, nền phủ 46,2 %, không cuộn.
+    - C: co 0,603, thấy hết, chữ không đọc được.
+    - Biến thể chỉ xoay ảnh: 99,6–100 %.
+  - Đo trên bản phát hành `a4589828e`:
+    - D (xoay cả popup): ảnh, nút X và nền đều 100 %.
+    - B cho đúng số đo của Preview.
+    - Bảng sha256 kiểm lại sau lượt đọc: không đổi (`1191f26b…`).
+  - Ảnh chụp: cùng thư mục với Go88 (ghi ở mục bên Go88).
+
 ### Còn lại cho Pha 3 — host bên thứ ba trong mã game
 
 Như bảng Pha 3 của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md). Đo cùng một lệnh trên hai repo (đếm thô, chưa bỏ host tài liệu):
