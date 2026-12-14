@@ -43,6 +43,7 @@ khác Go88: [`../hitclub/README.md`](../hitclub/README.md).
 | Phỏm (8) trên socket game bài — bản mới `RisingEats` theo ảnh (giá ăn 1 / 2 / chốt 4, Ù gửi, đền theo ảnh 1, ù tròn 10; luật và host 2008 trên main, chưa có dây đời B): `851.fP.pS` 4, `853` thêm `fP.m` / `fP.lm`, `202` thêm `tft` và `sAMC` cấp ngoài, `855` không `ps[].mes`, Ù gửi do server tự kết; client tự báo ù khi `sMs` ≥ 9 lá | [`HOP-DONG-PHOM.md`](HOP-DONG-PHOM.md) (lead duyệt 14/12, L-P1–L-P6 đã trả lời; mã chuẩn 2008, lead chung xác nhận 14/12) |
 | Lô Đề (`vgld_1005`) và Lô Đề Siêu Tốc MD5 (`mn_1005`): REST riêng, socket Siêu Tốc, Nuôi số, chat trên socket mini (nháp, chờ lead soát) | [`HOP-DONG-LO-DE.md`](HOP-DONG-LO-DE.md) |
 | Keno (`vgkn_1003`, gid client 129873): REST và socket riêng ở vai nhà cung cấp, một bàn, chat trên socket mini (nháp, chờ lead soát) | [`HOP-DONG-KENO.md`](HOP-DONG-KENO.md) |
+| Aviator (`vgmn_221`, gid client 221, mã chuẩn 2506): socket mini `aviatorPlugin`, nhịp `100009`, hũ ở mốc ×1.000 (nháp, chờ lead soát) | [`HOP-DONG-AVIATOR.md`](HOP-DONG-AVIATOR.md) |
 | Plan nối bốn game socket mini (Pha 3 đợt 1) | [`THIET-KE-SOCKET-MINI.md`](THIET-KE-SOCKET-MINI.md) |
 | Bắn Cá đời B (2400, bản `HaiThan`, bundle `ktek_fish_1999`) trên socket gf riêng | [`HOP-DONG-BAN-CA.md`](HOP-DONG-BAN-CA.md) |
 | Tài Xỉu Live (2305, `vgmn_110`) và Xóc Đĩa Live (2306, `vgmn_109`) trên socket Live (NHÁP, plan L4) | [`HOP-DONG-LIVE.md`](HOP-DONG-LIVE.md) |

@@ -2384,7 +2384,9 @@ Nguồn:
 - **Client**: scene `subgames/r_aviator/R_Aviator/MainAviator.fire`. Mã ở thư mục mã chính: `T651/AviatorController.ts`,
   `AviatorBoxBet.ts`, `AviatorRequestHandle.ts`, `AviatorMessage.ts`; `T652/BoxBetClock.ts`; `T607/RMCAviatorConfig.ts`.
   - Đi socket mini, zone `MiniGame`, plugin `aviatorPlugin`, lệnh 100000–100016 (`AviatorMessage.ts`).
-  - Không có ảnh hay popup luật [ĐO: nhãn của scene chỉ có chữ giao diện].
+  - Không có ảnh luật [ĐO: nhãn của scene chỉ có chữ giao diện]. Có một nút FAQ tải nội dung từ xa theo khoá `aviator` của
+    `popupFAQRemoteConfig` (`subgames/r_aviator/scripts/T655/PopupBackAviator.ts:59-65`; đính chính 14/12,
+    [`go88/HOP-DONG-AVIATOR.md`](go88/HOP-DONG-AVIATOR.md) mục 1).
 - **Hitclub**: các tệp mã trên giống hệt sau khi chuẩn hoá `T###`; scene trùng từng byte [ĐO].
 - **Bản Sunwin**: Sun Phụng (gid Sunwin 506), họ `Games.Aviator` ([`../THIET-KE-AVIATOR.md`](../THIET-KE-AVIATOR.md) §3; hũ §17 và
   [`../THIET-KE-HU.md`](../THIET-KE-HU.md) §13.5).
