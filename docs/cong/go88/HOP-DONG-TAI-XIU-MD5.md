@@ -416,7 +416,14 @@ Nối lại giữa chừng: ảnh chụp gS 2 hay gS 3 như mục 3.1. Ở gS 3,
   (TXM:1024-1046).
 - Dòng cam kết trong DB (`game.taixiu_md5_round`, V581) giữ xúc xắc rút, `key`, `md5`.
   - `CHECK md5 = md5('#'||sid||'{'||die1||'-'||die2||'-'||die3||'}'||key)`: cam kết luôn khớp chính nó.
-  - Không UPDATE được (plan M1 k.12).
+  - Vai runtime không UPDATE được `sid`, `die1`..`die3`, `key`, `md5`, hai trần (quyền cột V581, plan M1 k.12). Nó chỉ UPDATE được sổ
+    (`return_tai`, `return_xiu`, `reserve`), và chỉ ở một chỗ: lô cược (`TaiXiuMd5RoundStore.PostBetBatchAsync`).
+  - V603 (M5) chặn bằng trigger, với MỌI vai kể cả chủ DB:
+    - sổ chỉ được UPDATE khi ván đang mở (status 1). Ván đóng, đã quyết toán, đã huỷ, đang huỷ ⇒ `GAM03` (dùng lại hàm
+      `game.assert_written_while_round_open()` của V009, đọc ván `FOR SHARE` ⇒ lệnh đóng chờ một UPDATE sổ đang dở);
+    - `round_id`, `game_id`, `sid`, xúc xắc, `key`, `md5`, hai trần không bao giờ đổi ⇒ `GAM04` (trigger BEFORE ROW, chỉ so OLD/NEW).
+  - Hệ quả: sổ của một ván đã kết thúc là sổ lô cược cuối để lại. Bài phanh quyết toán vẫn làm hỏng sổ được, vì nó đi vòng trigger
+    (`session_replication_role = replica`, chỉ superuser).
 - Ván không bị lái: `rs` của `2006` / `2009` băm ra đúng `md5` đã công bố.
 - Ván bị lái (set kết quả, auto thua): `rs` mang xúc xắc **hiện** ⇒ không khớp. Chủ chấp nhận (mục 0).
 
@@ -536,4 +543,7 @@ Bước M4 (plan lead duyệt 2026-12-15). Không phải dây của client: đâ
   - Phần giữ chỗ của ván nằm ở **ký quỹ của ván**, không ở quỹ. Lệnh rút chỉ cần số dư quỹ, đọc dưới khoá.
 - **Đối soát**: các bài theo ván của game nhà cái ăn đọc ván đang sống và ván kết thúc trong 2 giờ gần nhất (`HouseFundCheckWindow`,
   M4 N1). Bài tiền quỹ theo ván đọc thêm mọi ván có bút toán quỹ trong 2 giờ đó.
+  - Không đọc lại ván kết thúc quá 2 giờ là an toàn nhờ V603 (M5): sổ và cam kết của ván đã kết thúc không đổi được nữa, với mọi vai.
+  - Còn hở: worker tắt quá 2 giờ ⇒ lượt đầu lúc khởi động bỏ qua những ván kết thúc trong lúc tắt. Việc kế M5b: lượt đầu đọc cửa sổ từ
+    lần chạy SẠCH cuối.
 - **e2e**: pha `txmd5-admin` của `e2e/genb-local.mjs` (`e2e/txmd5-admin.mjs`).

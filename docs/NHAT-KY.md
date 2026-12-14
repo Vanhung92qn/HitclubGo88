@@ -3,6 +3,69 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Tài Xỉu MD5 bước M5: V603 khoá sổ cam kết sau khi ván hết nhận cược, cam kết không đổi với mọi vai (nhánh `portal/tx-md5-m5`)
+
+- **Việc:** lead cổng duyệt plan M5 ngày 15/12: Q1 = (A), Q2 = có, không làm AFTER INSERT.
+  - V603 + migration `20261215094000_TaiXiuMd5BookLock`.
+  - Chỉ khẳng định; không đọc, không ghi dòng nào.
+- **Đọc trước khi viết** (điều kiện của lead):
+  - Hàm `game.assert_written_while_round_open()` (V009_taixiu_position_guards.sql:41-64):
+    - tìm ván qua cột `round_id` của bảng chuyển tiếp `written` (:52);
+    - khoá ván `FOR SHARE` (:53);
+    - ném `GAM03`, tên bảng lấy từ `TG_TABLE_NAME`, thao tác từ `lower(TG_OP)` (:56-58);
+    - `SECURITY INVOKER` ⇒ vai nào ghi thì vai đó đọc ván.
+  - Mọi chỗ UPDATE `game.taixiu_md5_round` trong `backend/src` (`git grep`): chỉ MỘT, ở lô cược (`TaiXiuMd5RoundStore.cs:1083`, trong
+    `PostBetBatchAsync` :851, sau khi khoá ván `FOR SHARE` :919).
+    - Đóng, quyết toán, freeze, huỷ, admin chỉ đọc sổ: :198, :215, :240, :269, :414, :715, :977.
+    - V582 / V590 chỉ đọc hoặc đếm bảng.
+- **Tệp:**
+  - `V603_taixiu_md5_book_lock.sql` và migration `TaiXiuMd5BookLock`, gồm hai trigger:
+    - `trg_taixiu_md5_round_assert_update_open`: AFTER UPDATE FOR EACH STATEMENT, dùng lại hàm của V009 ⇒ sổ chỉ ghi khi ván status 1,
+      với mọi vai (`GAM03`);
+    - `trg_taixiu_md5_round_assert_change` (hàm mới `game.taixiu_md5_round_assert_change()`): BEFORE UPDATE FOR EACH ROW, chỉ so
+      OLD/NEW ⇒ `round_id`, `game_id`, `sid`, xúc xắc, `key`, `md5`, hai trần không đổi, với mọi vai kể cả chủ DB (`GAM04`).
+  - Cả hai trigger và hàm đều `CREATE OR REPLACE` ⇒ chạy V603 hai lần không lỗi.
+  - `LiveMigrationTests`: hằng `TaiXiuMd5BookLock` kèm mô tả khoá; nối vào đủ SÁU danh sách, sau `BanCaMiniBossValidate`.
+  - Bài mới `TaiXiuMd5BookLockTests`.
+  - Sửa hai bài có sẵn:
+    - chú thích bài phanh: câu "no trigger holds the book" thành sai;
+    - `The_runtime_writes_a_commitment_once…`: chủ giả mạo `die1` giờ bị `GAM04` chặn trước CHECK. Bài giữ cả hai bảo đảm: đường
+      thường ⇒ `GAM04`; đi vòng trigger (`CorruptAsync`, replica) ⇒ CHECK md5 `23514` vẫn chặn.
+  - Chú thích `HouseFundCheckWindow` (`LedgerReconciler.HouseFund.cs`): bỏ câu "the runtime role may still write a commitment's returns
+    and reserve whatever the status".
+  - Docs: hợp đồng MD5 §5 (dòng cam kết) và mục Đối soát (lỗ hở worker tắt quá 2 giờ ⇒ M5b); THUAT-NGU một dòng.
+- **Khoá lúc migrate:** CREATE TRIGGER lấy SHARE ROW EXCLUSIVE trên `game.taixiu_md5_round` tới COMMIT, xin dưới lock timeout của
+  migrator. Công tắc 2100 đóng ở mọi cổng ⇒ không lô nào chờ.
+- **Test** (PG 55461 của làn, mỗi lúc một tiến trình test; build lúc CPU 30–50 %):
+  - lớp mới `TaiXiuMd5BookLockTests` 6/6:
+    - Theory 3 ca trên DB có dữ liệu (`MigrateThroughWithStoresAsync` từ `20261215093000_BanCaMiniBossValidate` tới V603):
+      - trước V603: vai app ghi được sổ ván đã quyết toán (lỗ hở được đóng);
+      - sau V603: dòng giữ nguyên, đúng hai trigger; app chỉ ghi được sổ ván mở; chủ DB đổi `die1` ⇒ `GAM04`;
+      - chạy lại V603 lần hai: không lỗi, vẫn hai trigger, mọi dòng như cũ;
+      - ca Open: lô cược thật vẫn ghi sổ;
+    - qua kho trên schema hiện tại: sổ sau đóng / quyết toán / freeze / huỷ bị từ chối với vai app và vai chủ, sổ giữ như lô cuối để lại,
+      đối soát sạch;
+    - chủ DB đổi từng cột trong 10 cột cam kết, ở ván mở và ván đã quyết toán ⇒ 20 lần `GAM04`;
+    - lệnh đóng bị UPDATE sổ đang dở chặn (`pg_blocking_pids`), đóng xong sau COMMIT; UPDATE sau đóng ⇒ `GAM03`;
+  - lượt xanh sau đột biến, build `--no-incremental` cả `Platform.slnx` 0 / 0:
+    - `TaiXiuMd5BookLockTests` + `TaiXiuMd5RoundStoreTests` + `TaiXiuMd5CompactionTests` + `HouseFundAdminSchemaTests` +
+      `*LiveMigrationTests` 77/77;
+    - Architecture 96/96;
+  - lần đầu (trước khi sửa) bốn lớp có sẵn 70/71: bài `The_runtime_writes_a_commitment_once…` đỏ vì `GAM04` đến trước CHECK md5. Đây là
+    hệ quả đúng của Q2; bài đã sửa như trên.
+- **Đột biến** (lớp `TaiXiuMd5BookLockTests`; mỗi phép đỏ rồi khôi phục bằng ghi tệp mới):
+  - k1, bỏ trigger statement ⇒ 5/6 đỏ: 3 ca Theory, bài kho, bài khoá ("The close did not wait…");
+  - k2, bỏ trigger row ⇒ 4/6 đỏ: 3 ca Theory, bài 10 cột (chủ DB đổi `round_id` ⇒ rơi xuống khoá ngoại 23503, không còn `GAM04`);
+  - k3, hàm V009 đổi `<> 1` thành `IN (3, 4)` ⇒ 4/6 đỏ: ca Closed, ca Voiding, bài kho, bài khoá (không ngoại lệ ở ván Closed);
+  - k4, hàm V009 bỏ `FOR SHARE` ⇒ 1/6 đỏ, đúng bài khoá ("The close did not wait for the update in flight (completed: True)").
+- **Cạm bẫy:**
+  - `uq_round_live` (V006:91): mỗi game một ván dở (1, 2, 5) ⇒ không seed được cả 5 trạng thái trong một DB. Bài migration là Theory
+    3 ca: ván quyết toán + ván huỷ + ván dở ở status 1, 2 hoặc 5.
+  - Bài đua qua kho KHÔNG nhạy với đột biến bỏ `FOR SHARE`: lô cược tự khoá ván `FOR SHARE` (:919) trước khi ghi sổ. Thay bằng bài xác
+    định: một UPDATE sổ của vai app trong giao dịch test giữ mở; lệnh đóng của kho (khoá ván `FOR NO KEY UPDATE`, :396-400; đọc sổ
+    bằng SELECT thường) phải bị phiên đó chặn (`pg_blocking_pids`, `Backends.WaitForBlockedAsync`), rồi đóng xong sau COMMIT.
+- 🔴 2100 vẫn ĐÓNG.
+
 ## 2026-12-15 — Lead: gộp Live đời B C3 (mã từ chối C5 theo bundle, huỷ ván Sicbo = 418) và deploy cùng Bắn Cá B4.0
 
 - **Gộp:** `portal/live-genb` @ `74e2b789` (3 commit: `485096f2` golden khung từ chối Sunwin ghi TRƯỚC mã, `2af355ba` C3, `74e2b789`
