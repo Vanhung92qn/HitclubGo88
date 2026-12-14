@@ -78,7 +78,7 @@ public sealed partial class DeployConsistencyTests
         var liveZone = Regex.Match(wire, @"public const string Zone = ""([A-Za-z0-9]+)"";").Groups[1].Value;
         Assert.Equal("MiniGame2", liveZone);
         Assert.Contains($"[\"zoneNameLiveGames\"] = \"{liveZone}\",", profile, StringComparison.Ordinal);
-        Assert.Contains("livePage = wireZone == LiveGenerationBWire.Zone;", dialect, StringComparison.Ordinal);
+        Assert.Contains("wireZone == LiveGenerationBWire.Zone ? SocketSession.DualZone", dialect, StringComparison.Ordinal);
 
         var door = ReadLines("deploy/portal/Caddyfile");
         var routed = Assert.Single(door, l => l.StartsWith("@genbSockets path ", StringComparison.Ordinal))["@genbSockets path ".Length..]

@@ -120,12 +120,14 @@ internal sealed class SimmsJsonSocketDialect : ISocketDialect
     /// <summary>
     /// The Live socket's zone, <see cref="LiveGenerationBWire.Zone"/>, is served where the Dual zone is (as Sunwin's live pages', whose
     /// plugins name their games): Tài Xỉu Live's and Xóc Đĩa Live's plugins are found there (HOP-DONG-LIVE.md §1). The Dual zone's own
-    /// name is no zone here (<see cref="NoZone"/>); every other zone is the session's as it is.
+    /// name is no zone here (<see cref="NoZone"/>); every other zone is the session's as it is. Never a live page's
+    /// (<paramref name="livePage"/> false): that flag has the LogIn read the balances a Sunwin live page's cmd 100 carries, and no frame
+    /// of this wire carries them — <see cref="LoggedIn"/> and <see cref="LogInRefused"/> read no live page (the portals' lead, 14/12).
     /// </summary>
     public string ZoneOf(string wireZone, out bool livePage)
     {
-        livePage = wireZone == LiveGenerationBWire.Zone;
-        return livePage ? SocketSession.DualZone : wireZone == SocketSession.DualZone ? NoZone : wireZone;
+        livePage = false;
+        return wireZone == LiveGenerationBWire.Zone ? SocketSession.DualZone : wireZone == SocketSession.DualZone ? NoZone : wireZone;
     }
 
     /// <summary>The card socket's zone, the minigame socket's (LS:615-620, WCH:252-270) and the Live socket's (WHB:528-532).</summary>

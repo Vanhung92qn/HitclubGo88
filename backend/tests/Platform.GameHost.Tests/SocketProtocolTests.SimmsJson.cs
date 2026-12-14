@@ -148,6 +148,22 @@ public sealed partial class SocketProtocolTests
         Assert.Equal("""[6,0,1]""", (await ReceiveTextAsync(mini)).ToJsonString());
     }
 
+    /// <summary>
+    /// The Live socket's LogIn (Live L4a): [1, true] and no balance read. No frame of the gen-B Live wire carries balances; a Sunwin live
+    /// page's LogIn reads them for its cmd 100, and the gen-B Live zone is served where that page's is (the portals' lead, 14/12).
+    /// </summary>
+    [Fact]
+    public async Task A_generation_b_live_socket_login_reads_no_balance()
+    {
+        await using var host = new FakeHost(portal: "hitclub");
+        using var live = await host.ConnectJwtAsync("/ws/live", "ws_fake");
+
+        await SendTextRawAsync(live, """[1,"MiniGame2","","",{"agentId":"1","accessToken":"sg_fake","reconnect":false}]""");
+
+        Assert.Equal("""[1,true]""", (await ReceiveTextAsync(live)).ToJsonString());
+        Assert.Equal(0, host.Ledger.Reads);
+    }
+
     [Theory]
     [InlineData("sg_ended_expired", LoginEnd.Expired, 105)]
     [InlineData("sg_ended_idle", LoginEnd.Idle, 105)]
