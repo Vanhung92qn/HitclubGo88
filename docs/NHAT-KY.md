@@ -3,6 +3,33 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Lead: gộp và deploy V591 (Bắn Cá B2b: trang admin Bắn Cá theo từng bản) — lượt riêng sau V590
+
+- **Điều kiện đã đủ:** V590 lên production 15:42Z và lượt đối soát đầu sau đó sạch (15:46:27Z), như lead đã cam kết với làn.
+- **Gộp:** chuỗi `b63bdbed` → `15e5b4a8` của lead cổng (cha `8d92e5cc`), cherry-pick lên `e7a78cc3` ⇒ `3299d8e0` (fixture chờ khoá dựng cụm
+  tới 10 phút) + `47247d3e` (V591), đã push. Cây backend `7b64efca`, trùng bản lead cổng đã chạy PG. Xung đột chỉ ở `docs/NHAT-KY.md`.
+  - Kiểm của lead trên `47247d3e`: build `--no-incremental` 0 cảnh báo 0 lỗi; Architecture 96/96; Ledger `*BanCaAdmin*` +
+    `BanCaVersionMigrationTests` + `BanCaHaiThanTests` + `GameSwitchTests` + `LiveMigrationTests` 67/67; Admin `BanCaEndpointTests` +
+    `AdminDaysEndpointTests` 5/5.
+  - Mã đang chạy trước V591 (`a5ce0e46`) đọc `banca_bot_settings` theo `game_id` và mọi `INSERT` vào `banca_pop` đều có `game_id` ⇒ bỏ cột
+    `id` và bỏ DEFAULT 400 là an toàn trong cửa sổ deploy.
+  - Bài đỏ ở lượt PG của lead cổng, `BanCaSessionStoreTests.Ten_opens_at_once_take_the_money_once`: đua nhãn có sẵn ở bước kiểm trước, ngoài
+    giao dịch, của `OpenAsync` (`BanCaSessionStore.cs:527-536`). Một lệnh thua đọc số dư sau khi lệnh thắng đã commit nên trả
+    `InsufficientFunds` thay vì `AlreadyOpen`. Không ghi gì, không tiền đi; V591 không chạm tệp này. Làn Bắn Cá sửa trong B3: số dư thấp thì
+    hỏi lại phiên đang mở trước khi trả `InsufficientFunds`.
+- **Deploy:** `bash tools/vps.sh deploy --without-staging --without-ci` từ main sạch, 16:56Z → ~17:03Z, exit 0. Migration
+  `20261214061000_BanCaAdminVersions` lúc 17:00:56Z. Image `47247d3e` ở cả năm dịch vụ (fixture và Infrastructure đổi). game-probe PASS 69
+  (400 mở, 2400 đóng).
+- **Kiểm sau deploy** (chỉ đọc):
+  - `game.banca_pop.game_id` không còn DEFAULT, NOT NULL. `game.banca_bot_settings` không còn cột `id`: hai dòng, 400 và 2400.
+  - 13 hàm admin Bắn Cá có chữ ký mới, `p_game smallint` đứng đầu; chủ giữ nguyên (`admin_board_reader` / `result_setter` /
+    `jackpot_asker`); SECURITY DEFINER; `search_path = pg_catalog, pg_temp`; ACL chỉ có chủ và `backoffice_app`.
+    `jackpot_asker` có SELECT (`game_id`, `room_kind`) trên `game.banca_jackpot`.
+  - Phòng, bàn ảo, tài khoản hũ không đổi (chỉ 400000000003 / 400000000004).
+  - 0 dòng Error/Critical ở mọi container không phải casino từ 16:56Z.
+  - Đối soát đầu sau deploy SẠCH 17:04:41Z: 92 s, 232 phép; 42.650 tài khoản, 3.025.723 giao dịch, 7.367.444 bút toán.
+- **Kế:** lead cổng deploy lại hai cổng ở `47247d3e`. Bắn Cá B3 (bảy mức đạn 2400) theo plan đã gửi lead cổng, dùng V600.
+
 ## 2026-12-14 — Bắn Cá đời B, B2b: V591 — trang admin Bắn Cá theo bản (400 / 2400); bỏ phần V590 giữ cho cửa sổ deploy (nhánh `portal/mini-genb`)
 
 - **Việc** (lead cổng duyệt plan B2b 14/12, ba điều chỉnh): mục admin Bắn Cá phục vụ cả Thiềm Thừ (400) và Hải Thần (2400). Mỗi trang
