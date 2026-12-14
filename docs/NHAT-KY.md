@@ -3,6 +3,45 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Lead: deploy V603 (TX MD5 M5), Bàn game bài B4 (V583, 2001) + B5 (V584, 3001), Live đời B C4 — bốn lượt
+
+- **V603 — Tài Xỉu MD5 M5** (`portal/tx-md5-m5-on-10bc` @ `5fde9dcb`, 2 commit, fast-forward từ `10bc43a7`).
+  - Kiểm trước trên prod (chỉ đọc): `game.taixiu_md5_round` 0 dòng, chưa trigger nào; `game.assert_written_while_round_open` (V009) có sẵn,
+    `platform_owner`, không secdef, đang dùng trên `game.bet` / `game.round_player`; 2100 đóng. Cả mã nguồn chỉ một `UPDATE
+    game.taixiu_md5_round` (lô cược, `TaiXiuMd5RoundStore.cs:1083`).
+  - Kiểm của lead trên `5fde9dcb`: build `--no-incremental` 0 cảnh báo 0 lỗi; Architecture 96/96; Ledger `--filter-class`
+    `TaiXiuMd5BookLockTests` / `TaiXiuMd5RoundStoreTests` / `LiveMigrationTests` / `GameSwitchTests` total 104, 104 xanh.
+  - Deploy 22:34:24Z → 22:40:28Z, exit 0; migration `20261215094000_TaiXiuMd5BookLock` lúc 22:37:16Z (297); năm image `8be69205`; game-probe
+    PASS 69. Sau: `trg_taixiu_md5_round_assert_change` tgtype 19 (BEFORE ROW UPDATE), `trg_taixiu_md5_round_assert_update_open` tgtype 16
+    (AFTER STATEMENT UPDATE), cả hai bật; 0 Error/Critical; đối soát SẠCH 22:40:43Z.
+- **Bàn game bài B2 → B5** (`portal/card-table-b45` @ `fc4a91bd`, 29 commit trên `5fde9dcb`, fast-forward; hai lượt riêng).
+  - Lead soát: V583 / V584 mỗi tệp đúng hai `INSERT` (công tắc ĐÓNG trước, rồi `game.card_game`), không UPDATE, không backfill; lệnh mua chip
+    lúc vào bàn (`TableCommands.BuyInAtJoin` = −699) không nằm trong bảng lệnh của `TableCommands.For` ⇒ client gửi −699 bị bỏ, chỉ socket tự
+    đẩy qua `Rooms.Command`, và nó đi đúng đường 699 (lần mua đầu của lượt ngồi). 2001 / 3001 dựng ở mọi host như 2004 / 2008 (docs/cong/README.md
+    §6), bài ghim host Sunwin `A_sunwin_host_has_no_dem_la_or_mien_nam` (công tắc MỞ trên DB, sau 2 phút 15 giây ảo vẫn 0 dòng).
+  - Kiểm của lead: `196fdfc5` — build 0/0, Architecture 96/96, Ledger GameSwitch / LiveMigration / TienLenHeavyBombsMigration / CardTableSchema
+    total 65 xanh; `fc4a91bd` — build 0/0, Architecture 96/96, Ledger cùng bộ + TienLenStakeMultiplesMigration total 66 xanh, GameHost
+    `GenerationBTablesOnPostgresTests` 16/16.
+  - Lượt 1 (B4, `196fdfc5`): 22:54:29Z → 23:01:31Z, exit 0; migration `20261215100000_TienLenHeavyBombs` lúc 22:57:12Z; gamehost `94cd6c41`,
+    api / admin / worker `4f6bc1e1`; game-probe "game 2001 is closed: closed by migration V583 … no lease drives it", PASS 70; đối soát SẠCH
+    23:01:09Z.
+  - Lượt 2 (B5, `fc4a91bd`): 23:02:12Z → 23:08:32Z, exit 0; migration `20261215101000_TienLenStakeMultiples` lúc 23:04:39Z; gamehost
+    `42b663f3`, api / admin / worker `df752622`; 3001 closed, PASS 71; đối soát SẠCH 23:08:32Z.
+  - Sau (chỉ đọc): 299 migration; 2001 / 3001 `open = f` (V583 / V584), `card_game` có cả hai; 71 công tắc, 60 mở; 0 `card_table` của
+    2001 / 3001. 0 Error/Critical cả hai lượt.
+  - Mở công tắc: mỗi cổng mở 2001 / 3001 CÙNG LÚC chủ phát hành bản client ứng viên của cổng đó (Go88 `6c6370ff7`, Hitclub `7c84fc633`) và E4
+    đạt trên bản ứng viên — bản đang phục vụ không đưa người chơi tới bàn qua giao diện (lỗi client fb2 / C2 ở VA-CLIENT). Sunwin không mở.
+- **Live đời B C4** (`portal/live-c4-on-b5` @ `fc2486e1`, 2 commit, fast-forward từ `fc4a91bd`): số dư trang C5 đời B (100 có `balance` ở 5
+  bàn; 102 sau 103 / tip lấy số dư của chính giao dịch, đọc sau `COMMIT`; 102 sau 104 chỉ khi có cược, sau khi ván Settled / Voided) và `roundId`
+  = số ván Dealer ở 321 / 323 / 327. Sunwin: `ExtrasOf` = `None` ⇒ không khung mới, không truy vấn mới. `C5Balance.ReadAsync` đọc hỏng ⇒
+  `null` + cảnh báo có hãm, không bao giờ 0 hay số cũ (rule 20); trang đời B mà không đọc được số dư lúc mở thì lệnh mở bị từ chối.
+  - Kiểm của lead trên `fc2486e1`: build 0/0; Architecture 96/96; `C5DialectExtrasTests` + `C5DialectRefusalTests` +
+    `C5SunwinRefusalFramesTests` 10/10; `*generation_b*` 80/80.
+  - Deploy: lượt riêng ngay sau mục này.
+- **Cổng:** lead cổng deploy lại hai cổng sau V603 (`5fde9dcb`) và sau B4 / B5 (hai lượt `196fdfc5`, `fc4a91bd`), đều ĐẠT; cổng giữ 4 công tắc mở.
+- **Chập chờn khi máy tải** (không chặn): `A_c5_room_tells_its_lines…` (chat C5) và `Roulette_C5_guests_bet_on_the_page…` mỗi bài đỏ một lần
+  trong lượt dài lúc máy tải nặng, chạy riêng 3/3 xanh. Làn Live đổi sang chờ theo điều kiện ở gói riêng.
+
 ## 2026-12-15 — Live đời B, C5 bước C4: số dư cho trang đời B; số ván Dealer làm `roundId` ở XD, TXJ, BC (nhánh `portal/live-genb`)
 
 - **Việc**: bước C4 của [`cong/THIET-KE-C5-DOI-B.md`](cong/THIET-KE-C5-DOI-B.md) (lead cổng chọn A 15/12, kèm điều kiện tiền và điều kiện `roundId`).
