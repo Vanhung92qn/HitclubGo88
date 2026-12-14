@@ -3,6 +3,35 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Cổng Hitclub + Go88: deploy lại hai cổng cho đợt Sunwin Mậu Binh M4 (V580); soát C7c và Mậu Binh A-5; cấp số (nhánh `portal/hitgo-stack`)
+
+- **Deploy lại hai cổng** từ main sạch `59608d42` (image `ab3a2253`), sau lượt deploy Sunwin của lead cho đợt M4 (Mậu Binh 2004 lên
+  mọi host, đóng; V580).
+  - Hitclub bắt đầu 08:46:30 UTC (migrator chạy 08:46:51); Go88 bắt đầu 08:49:47 UTC (migrator chạy 08:49:58). `production.lock` và
+    khoá từng cổng trống trước mỗi lượt; đủ năm image `platform/*:ab3a2253` trên VPS.
+  - Mỗi cổng: exit 0; 286 migration (mới nhất `20261214002000_MauBinhScaledScoops`); game-probe PASS 64 (thêm 2004 "closed by
+    migration V580"). Hitclub gamehost green → blue, Go88 blue → green.
+  - Kiểm hậu deploy mỗi cổng: `/health/version` = `ab3a2253`; profile 10 khoá, 11 URL đều trên tên miền cổng; captcha PNG 200 × 50;
+    `/ws/card`, `/ws/mini` với handle giả ⇒ 401; REST lịch sử không phiên: bets và top ⇒ thân `code 401`, jackpots ⇒ thân `code 200`;
+    64 công tắc, 2, 202, 2002, 2004, 2202, 2506 ĐÓNG; `RegistrationOpen=false`; công tắc hũ giống nhau ở 4 container, 100 = false;
+    0 dòng Error/Critical ở admin, api, gamehost, worker từ giờ deploy cổng; đối soát sạch (24 tài khoản, 2 giao dịch, 4 bút toán,
+    outbox 0). Ổ VPS 81% (trống 18 GB).
+- **Soát C7c** (xếp hạng Tài Xỉu đời B, làn Phương ngữ, `f95c4922`): PG của lead cổng trên cùng cây backend: build 0/0; Identity 14/14;
+  Ledger 10/10; Api 116/116; Core 100/100; Architecture 96/96; doc_refs OK. Đối chiếu dây với client Go88: `rankingConfig.urlRanking`
+  (GCM:1283-1284) và cách popup ghép đường (PXH:410-430) khớp hai tuyến. EXPLAIN vượt ~500 ms ở hình dạng nặng (30 người thật mỗi
+  ván): lead cổng chọn giữ nguyên, không cache hay chỉ mục (hình dạng sandbox dưới 500 ms); quay lại khi một cổng có vài chục tài khoản
+  thật chơi Tài Xỉu đời B. Dòng quyết định ghi trong mục C7c.
+- **Soát Mậu Binh A-5** (làn So luật A, `cdadc4aa` + `09a08241`, chỉ bản 2004): PG của lead cổng trên cây đã chồng lên C7c: build 0/0;
+  Games.MauBinh 219/219; host Mậu Binh, bot bài, Steerable, TableHost 159/160 lượt đầu: bài Tiến Lên
+  `CardBotTableTests.The_bots_a_person_leaves_go_on_playing_among_themselves_and_who_comes_back_finds_them_at_it` đỏ ("Never: a round
+  held for a person", 38 s; bài chạy theo đồng hồ, máy đang tải nhiều phiên), chạy riêng 3/3 xanh, không chạm mã của gói; Admin
+  CardReplayMauBinh 1/1; Architecture 96/96; doc_refs OK.
+- **Cấp số 14/12:**
+  - V587 (làn Live đời B) tách: `ADD … NOT VALID` ở V587, `VALIDATE` ở V588, giao dịch riêng (như V059 / V227). Lead đo trên Sunwin:
+    `live_round` 507.450 dòng (heap 111 MB), `live_bet_round` 472.003 dòng; quét dưới khoá `ACCESS EXCLUSIVE` có thể chặn ghi Live.
+  - Mã chuẩn 2012 = Bầu Cua đời B `FourReels` (2000 + gid bản thường 12; làn Game bài 2). V589 = `VALIDATE` ràng buộc mới của
+    `game.baucua_round` (tách khỏi V586 vì bảng lớn trên Sunwin).
+
 ## 2026-12-14 — Soát luật theo ảnh: Sâm có nguồn từng dòng; Tiến Lên khớp ảnh, kể cả chiều lượt (nhánh `portal/rules-a`)
 
 - **Việc:** theo luật của chủ 14/12 (ảnh luật client Go88 / Hitclub có ghi thì bắt buộc; ảnh không ghi thì lead chốt), soát Sâm và Tiến Lên
