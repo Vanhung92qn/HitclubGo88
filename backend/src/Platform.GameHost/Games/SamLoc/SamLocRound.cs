@@ -98,7 +98,7 @@ internal sealed class SamLocRound : ITableRound, IWatchedRound, IRecordedRound
     }
 
     /// <summary>The round of a deal under <paramref name="rules"/>, told on <paramref name="wire"/>: nothing of it is told yet.</summary>
-    public static SamLocRound Dealt(DealRequest request, Deal deal, SamLocRules rules, int rakeBasisPoints, TableWireKind wire = TableWireKind.Sunwin)
+    public static SamLocRound Dealt(DealRequest request, Deal deal, SamLocRules rules, int rakeBasisPoints, TableWireKind wire)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(deal);

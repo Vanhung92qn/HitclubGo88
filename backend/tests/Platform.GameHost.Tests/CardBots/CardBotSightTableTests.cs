@@ -63,7 +63,7 @@ public sealed partial class CardBotTableTests
     public async Task A_bot_of_Sam_beside_a_person_answers_and_decides_on_the_truth_never_blind()
     {
         var game = new SeeingSamBots();
-        await using var world = await World.StartAsync(new SamLocGame(global::Games.SamLoc.SamLocVariants.FoursOnlyGameId), game, seats: 5);
+        await using var world = await World.StartAsync(new SamLocGame(global::Games.SamLoc.SamLocVariants.FoursOnlyGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), game, seats: 5);
         var person = await world.JoinAsync(Person);
         var tableId = person.Binding.TableId;
         foreach (var bot in Bots)
@@ -196,7 +196,7 @@ public sealed partial class CardBotTableTests
     public async Task Rounds_the_levers_give_away_reach_the_bots_and_the_person_wins_them()
     {
         var levers = new FixedLevers(Person, percent: 100, winDeals: false);
-        await using var world = await World.StartAsync(new SamLocGame(global::Games.SamLoc.SamLocVariants.FoursOnlyGameId), new SamLocBotGame(global::Games.SamLoc.SamLocVariants.FoursOnlyGameId), seats: 2, dealer: new TableDealer(levers, NullLogger.Instance));
+        await using var world = await World.StartAsync(new SamLocGame(global::Games.SamLoc.SamLocVariants.FoursOnlyGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new SamLocBotGame(global::Games.SamLoc.SamLocVariants.FoursOnlyGameId), seats: 2, dealer: new TableDealer(levers, NullLogger.Instance));
         var person = await world.JoinAsync(Person);
         world.FundBots(3);
         var client = new SamLocBotPlayer(Person, SamLocFoursOnly.Rules, new SamLocRules.BaselineBrain(SamLocFoursOnly.Rules), new SamLocRules.CryptoShuffleSource());

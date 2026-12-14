@@ -41,6 +41,7 @@ internal sealed class TableBench : IAsyncDisposable
         Meter = new MeterRecorder(Metrics.Meter);
         var services = new TableServices(Store, Ids, tableClock, new ScriptedRandom(7, 3, 11, 5), Writes, RetryJitter.None, clock, TablePolicy.Default, Metrics, Log)
         {
+            Wire = global::Platform.Protocol.Tables.TableWireKind.Sunwin,
             ChatLine = Platform.GameHost.Games.TaiXiu.TaiXiuChatCommand.Line,
         };
         Directory = new TableDirectory(TableWorld.Host, games ?? [new LowCardPays(), new TakeTurns()], services);

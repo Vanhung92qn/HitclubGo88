@@ -104,6 +104,7 @@ public sealed class TableHostTests
     /// <summary>
     /// Every host seats every version of a card game and its bots — Sunwin's Sâm Lốc (2), Mậu Binh (4) and Phỏm (8), Hitclub's and
     /// Go88's (2002, 2004, 2008) — each id once: a lobby answers only the game a client asks for, and a version no portal opens stays closed.
+    /// Tiến Lên's three (Sunwin's 1, Đếm Lá 2001, Miền Nam 3001) are each on it too, with bots at Sunwin's 1 alone.
     /// </summary>
     [Fact]
     public async Task With_the_switch_every_version_of_a_card_game_and_its_bots_is_on_the_host_each_once()
@@ -123,6 +124,11 @@ public sealed class TableHostTests
         int[] versions = [2, 2002, 4, 2004, 8, 2008];
         Assert.All(versions, id => Assert.Contains(id, games));
         Assert.All(versions, id => Assert.Contains(id, bots));
+        int[] tienLen = [1, 2001, 3001];
+        Assert.All(tienLen, id => Assert.Contains(id, games));
+        Assert.Contains(1, bots);
+        Assert.DoesNotContain(2001, bots);
+        Assert.DoesNotContain(3001, bots);
     }
 
     /// <summary>
@@ -746,6 +752,7 @@ public sealed class TableHostTests
                 Store, new RoundIdPool(Store, RetryJitter.None, Time, Log), new TableClock(Time), new ScriptedRandom(7, 3, 11, 5), Writer, RetryJitter.None, Time,
                 TablePolicy.Default, metrics, Log)
             {
+                Wire = global::Platform.Protocol.Tables.TableWireKind.Sunwin,
                 ChatLine = Platform.GameHost.Games.TaiXiu.TaiXiuChatCommand.Line,
                 GameIsOpen = cache.IsOpen,
             };

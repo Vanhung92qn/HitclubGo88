@@ -235,6 +235,7 @@ public sealed class TableActorOnPostgresTests(PostgresFixture fixture)
             Ids = new RoundIdPool(cards.Store, RetryJitter.None, Time, Log);
             var services = new TableServices(cards.Store, Ids, _clock, Dealing, Writes, RetryJitter.None, Time, TablePolicy.Default, new TableMetrics(_meters), Log)
             {
+                Wire = global::Platform.Protocol.Tables.TableWireKind.Sunwin,
                 ChatLine = Platform.GameHost.Games.TaiXiu.TaiXiuChatCommand.Line,
             };
             Table = new TableActor(new TableIdentity(tableId, new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId), Stake, places, cards.Host), services, (_, _) => { });

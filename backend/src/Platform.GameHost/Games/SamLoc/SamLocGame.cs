@@ -23,7 +23,7 @@ namespace Platform.GameHost.Games.SamLoc;
 /// </remarks>
 /// <param name="gameId">The version's canonical game id; one no version has throws.</param>
 /// <param name="wire">The wire its tables are told on (<see cref="TableWireKind"/>): the host's, one for all its tables.</param>
-internal sealed class SamLocGame(int gameId, TableWireKind wire = TableWireKind.Sunwin) : ITableGame, ISteerableDeal
+internal sealed class SamLocGame(int gameId, TableWireKind wire) : ITableGame, ISteerableDeal
 {
     /// <summary>The named hand of a set hand (docs/THIET-KE-CAN-THIEP-GAME-BAI.md §5): the seat WINS at the deal ("tới trắng").</summary>
     public const string InstantWinHand = "instant_win";

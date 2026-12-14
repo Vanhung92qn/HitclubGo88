@@ -19,7 +19,7 @@ namespace Platform.GameHost.Tests.SamLoc;
 /// </summary>
 public sealed partial class SamLocGameTests
 {
-    private static readonly SamLocGame HitGo = new(SamLocVariants.PairStraightsGameId);
+    private static readonly SamLocGame HitGo = new(SamLocVariants.PairStraightsGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin);
 
     // Seat 0 leads four sevens, seat 1 chops them with four pairs in a row and goes out on two singles seat 0 lets by — the second
     // with seat 1 down to one card, so seat 0, the gatekeeper, pays ("Báo 1").
@@ -58,7 +58,7 @@ public sealed partial class SamLocGameTests
             }
         }
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => new SamLocGame(3));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SamLocGame(3, global::Platform.Protocol.Tables.TableWireKind.Sunwin));
         Assert.Throws<ArgumentOutOfRangeException>(() => new SamLocBotGame(SamLocVariants.PairStraightsGameId + 1));
         Assert.Equal(SamLocVariants.PairStraightsGameId, new SamLocBotGame(SamLocVariants.PairStraightsGameId).GameId);
     }

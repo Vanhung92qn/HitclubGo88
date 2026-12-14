@@ -290,6 +290,7 @@ public sealed class PhomOnPostgresTests(PostgresFixture fixture)
             var services = new TableServices(
                 cards.Store, Ids, _clock, new SeededRandom(Seed), new WritesToTheStore(cards.Store), RetryJitter.None, Time, TablePolicy.Default, new TableMetrics(_meters), Log)
             {
+                Wire = global::Platform.Protocol.Tables.TableWireKind.Sunwin,
                 ChatLine = Platform.GameHost.Games.TaiXiu.TaiXiuChatCommand.Line,
             };
             Table = new TableActor(new TableIdentity(tableId, game, Stake, places, cards.Host), services, (_, _) => { });

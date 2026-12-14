@@ -192,6 +192,7 @@ public sealed class LiengOnPostgresTests(PostgresFixture fixture)
             Ids = new RoundIdPool(cards.Store, RetryJitter.None, Time, Log);
             var services = new TableServices(cards.Store, Ids, _clock, new SeededRandom(20261027), Writes, RetryJitter.None, Time, TablePolicy.Default, new TableMetrics(_meters), Log)
             {
+                Wire = global::Platform.Protocol.Tables.TableWireKind.Sunwin,
                 ChatLine = Platform.GameHost.Games.TaiXiu.TaiXiuChatCommand.Line,
             };
             Table = new TableActor(new TableIdentity(tableId, new LiengGame(), Stake, 5, cards.Host), services, (_, _) => { });

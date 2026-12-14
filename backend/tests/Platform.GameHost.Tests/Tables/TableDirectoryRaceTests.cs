@@ -108,6 +108,7 @@ public sealed class TableDirectoryRaceTests
                 store, new RoundIdPool(store, RetryJitter.None, Time, Log), new TableClock(Time), new ScriptedRandom(1), new RecordingWrites(store), RetryJitter.None, Time,
                 TablePolicy.Default, new TableMetrics(_parts), Log)
             {
+                Wire = global::Platform.Protocol.Tables.TableWireKind.Sunwin,
                 ChatLine = static line => line,
             };
             Directory = new TableDirectory(TableWorld.Host, [Trap], services);

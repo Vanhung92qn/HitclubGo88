@@ -151,7 +151,7 @@ public sealed class SteerableGamesTests
     [Fact]
     public void The_admin_page_offers_exactly_the_named_hands_each_game_knows()
     {
-        ITableGame[] games = [new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId), new SamLocGame(global::Games.SamLoc.SamLocVariants.FoursOnlyGameId), new MauBinhGame(global::Games.MauBinh.MauBinhVariants.FlatScoopsGameId), new LiengGame(), new PokerGame(), new XiToGame(), new PhomGame(global::Games.Phom.PhomVariants.FlatEatsGameId)];
+        ITableGame[] games = [new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId), new SamLocGame(global::Games.SamLoc.SamLocVariants.FoursOnlyGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new MauBinhGame(global::Games.MauBinh.MauBinhVariants.FlatScoopsGameId), new LiengGame(), new PokerGame(), new XiToGame(), new PhomGame(global::Games.Phom.PhomVariants.FlatEatsGameId)];
 
         Assert.Equal(games.Select(game => (short)game.GameId).Order(), CardDealAdmin.NamedHands.Keys.Order());
         foreach (var game in games)
@@ -164,7 +164,7 @@ public sealed class SteerableGamesTests
     {
         "TienLen" => (new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId), new DealRequest([new(0, 1), new(1, 2), new(2, 3), new(3, 4)], 1_000, Memory: null)),
         "TienLenAfter" => (new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId), new DealRequest([new(0, 1), new(2, 3)], 1_000, TienLenGame.DealtHere)),
-        "SamLoc" => (new SamLocGame(global::Games.SamLoc.SamLocVariants.FoursOnlyGameId), new DealRequest([new(0, 1), new(1, 2), new(3, 3)], 1_000, Memory: null)),
+        "SamLoc" => (new SamLocGame(global::Games.SamLoc.SamLocVariants.FoursOnlyGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new DealRequest([new(0, 1), new(1, 2), new(3, 3)], 1_000, Memory: null)),
         "MauBinh" => (new MauBinhGame(global::Games.MauBinh.MauBinhVariants.FlatScoopsGameId), new DealRequest([new(0, 1), new(1, 2), new(2, 3), new(3, 4)], 1_000, Memory: null)),
         "Lieng" => (new LiengGame(), new DealRequest([new(0, 1), new(2, 2), new(4, 3)], 1_000, Memory: null) { Chips = [10_000, 10_000, 10_000] }),
         "Phom" => (new PhomGame(global::Games.Phom.PhomVariants.FlatEatsGameId), new DealRequest([new(0, 1), new(1, 2), new(2, 3), new(3, 4)], 1_000, Memory: null)),

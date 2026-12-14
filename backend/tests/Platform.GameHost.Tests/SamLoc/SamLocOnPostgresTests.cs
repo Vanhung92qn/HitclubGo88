@@ -193,9 +193,10 @@ public sealed class SamLocOnPostgresTests(PostgresFixture fixture)
             Ids = new RoundIdPool(cards.Store, RetryJitter.None, Time, Log);
             var services = new TableServices(cards.Store, Ids, _clock, Dealing, new NoWrites(), RetryJitter.None, Time, TablePolicy.Default, new TableMetrics(_meters), Log)
             {
+                Wire = global::Platform.Protocol.Tables.TableWireKind.Sunwin,
                 ChatLine = Platform.GameHost.Games.TaiXiu.TaiXiuChatCommand.Line,
             };
-            Table = new TableActor(new TableIdentity(tableId, new SamLocGame(SamLocVariants.FoursOnlyGameId), Stake, places, cards.Host), services, (_, _) => { });
+            Table = new TableActor(new TableIdentity(tableId, new SamLocGame(SamLocVariants.FoursOnlyGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), Stake, places, cards.Host), services, (_, _) => { });
         }
 
         public StagedClock Time { get; } = new(new DateTimeOffset(2026, 10, 26, 9, 0, 0, TimeSpan.Zero));

@@ -315,6 +315,7 @@ public sealed class XiToOnPostgresTests(PostgresFixture fixture)
             Ids = new RoundIdPool(cards.Store, RetryJitter.None, Time, Log);
             var services = new TableServices(cards.Store, Ids, _clock, new SeededDraws(20261028), Writes, RetryJitter.None, Time, TablePolicy.Default, new TableMetrics(_meters), Log)
             {
+                Wire = global::Platform.Protocol.Tables.TableWireKind.Sunwin,
                 ChatLine = Platform.GameHost.Games.TaiXiu.TaiXiuChatCommand.Line,
             };
             Table = new TableActor(new TableIdentity(tableId, new XiToGame(), Stake, 5, cards.Host), services, (_, _) => { });

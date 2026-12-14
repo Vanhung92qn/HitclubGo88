@@ -133,6 +133,7 @@ public sealed class MauBinhOnPostgresTests(PostgresFixture fixture)
             Ids = new RoundIdPool(cards.Store, RetryJitter.None, Time, Log);
             var services = new TableServices(cards.Store, Ids, _clock, Dealing, new RecordingWrites(), RetryJitter.None, Time, TablePolicy.Default, new TableMetrics(_meters), Log)
             {
+                Wire = global::Platform.Protocol.Tables.TableWireKind.Sunwin,
                 ChatLine = Platform.GameHost.Games.TaiXiu.TaiXiuChatCommand.Line,
             };
             Table = new TableActor(new TableIdentity(tableId, new MauBinhGame(global::Games.MauBinh.MauBinhVariants.FlatScoopsGameId), Stake, 4, cards.Host), services, (_, _) => { });

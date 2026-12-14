@@ -58,10 +58,11 @@ internal sealed record TableServices(
 
     /// <summary>
     /// The wire the host's sockets speak (<see cref="Platform.Protocol.Tables.TableWireKind"/>), chosen once with its socket dialect: every
-    /// snapshot a table draws carries it to its game, and the table's own frames — a seat taken, a chat line — are written for it. A host
-    /// that does not say is Sunwin's, byte for byte as before the generation-B wire came (docs/cong/go88/THIET-KE-BAN-CHOI.md §3.6).
+    /// snapshot a table draws carries it to its game, and the table's own frames — a seat taken, a chat line — are written for it
+    /// (docs/cong/go88/THIET-KE-BAN-CHOI.md §3.6). Required: a host that forgot it would not compile, where a default would have been
+    /// Sunwin's frames on a generation-B host, and nothing would have said so (the portal lead's review of B2).
     /// </summary>
-    public Platform.Protocol.Tables.TableWireKind Wire { get; init; } = Platform.Protocol.Tables.TableWireKind.Sunwin;
+    public required Platform.Protocol.Tables.TableWireKind Wire { get; init; }
 }
 
 /// <summary>Which table: its row's id, its game, its stake, its size, and the claim of the host that opened it.</summary>

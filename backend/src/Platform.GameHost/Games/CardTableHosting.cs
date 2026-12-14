@@ -108,7 +108,15 @@ internal static class CardTableHosting
         services.AddSingleton<ITableSlots>(provider => provider.GetRequiredKeyedService<CardTableStore>(MoneyKey));
         services.AddSingleton<ISeatRegistry>(provider => provider.GetRequiredKeyedService<CardTableStore>(SeatBookKey));
         services.TryAddSingleton<IGameSwitches, GameSwitchStore>();
-        services.AddSingleton<ITableGame>(new TienLenGame(TienLenVariants.LightBombsGameId));
+        foreach (var variant in TienLenVariants.All)
+        {
+            // Every version on every host (Sunwin's 1, Hitclub's and Go88's Đếm Lá 2001 and Miền Nam 3001), as Sâm Lốc's below: a lobby
+            // answers only the game its wire names (TableWireTable), and a version without an open switch stays closed (2001 and 3001
+            // have none before V583 / V584). Bots sit at Sunwin's 1 alone: TienLenBotGame is 1's, and the director passes a game with no
+            // bot game by (CardBots/CardBotDirector.cs).
+            services.AddSingleton<ITableGame>(new TienLenGame(variant.GameId));
+        }
+
         foreach (var variant in SamLocVariants.All)
         {
             // Every version on every host (Sunwin's 2, Hitclub's and Go88's 2002): a lobby answers only the game its wire names

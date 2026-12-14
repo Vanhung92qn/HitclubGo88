@@ -1444,6 +1444,7 @@ public sealed class TableRoomsTests
             IRegistryWrites writes = Writer is null ? Writes : Writer;
             var services = new TableServices(Store, ids, clock, new ScriptedRandom(7, 3, 11, 5), writes, RetryJitter.None, Time, TablePolicy.Default, Metrics, Log)
             {
+                Wire = global::Platform.Protocol.Tables.TableWireKind.Sunwin,
                 ChatLine = Platform.GameHost.Games.TaiXiu.TaiXiuChatCommand.Line,
             };
             Directory = new TableDirectory(TableWorld.Host, games ?? [new LowCardPays(), new TakeTurns()], services, mostTables);

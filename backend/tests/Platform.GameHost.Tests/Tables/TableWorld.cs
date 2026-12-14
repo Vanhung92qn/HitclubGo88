@@ -313,7 +313,7 @@ internal sealed class TableWorld : IAsyncDisposable
         Ids = new RoundIdPool(Store, RetryJitter.None, Time, Log);
         Metrics = new TableMetrics(_meters);
         Meter = new MeterRecorder(Metrics.Meter);
-        _services = new TableServices(Store, Ids, Clock, random, Writes, RetryJitter.None, Time, policy, Metrics, Log) { GameIsOpen = _ => GameSeenOpen, ChatLine = Platform.GameHost.Games.TaiXiu.TaiXiuChatCommand.Line, Dealer = dealer ?? TableDealer.Plain, ChatRefusal = (player, gameId) => Muted.Contains((player, gameId)) ? Platform.Core.Identity.IdentityMessages.ChatBanned : null };
+        _services = new TableServices(Store, Ids, Clock, random, Writes, RetryJitter.None, Time, policy, Metrics, Log) { GameIsOpen = _ => GameSeenOpen, Wire = global::Platform.Protocol.Tables.TableWireKind.Sunwin, ChatLine = Platform.GameHost.Games.TaiXiu.TaiXiuChatCommand.Line, Dealer = dealer ?? TableDealer.Plain, ChatRefusal = (player, gameId) => Muted.Contains((player, gameId)) ? Platform.Core.Identity.IdentityMessages.ChatBanned : null };
         Table = Open();
     }
 
