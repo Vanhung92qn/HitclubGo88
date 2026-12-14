@@ -3,6 +3,18 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Lead: gộp Live đời B C5 (chat C5 đời B) và deploy cùng C4 một lượt
+
+- **Gộp:** `portal/live-c5-on-b5` @ `d6c29842` (3 commit) — cherry-pick lên `c507da1d` thành `88e63822` · `3e02c12d` · `02626585`, chỉ NHAT-KY
+  xung đột. Cây backend `e5beb7cf` = cây của lead cổng. Lead soát: chat Sunwin giữ nguyên — token rỗng / vé không ứng với ai ⇒ 401, DB hỏng ⇒
+  503, `SunwinC5Dialect.AdmitAsync` = `tickets.ResolveAsync` mà `ResolveAsync` riêng cũ (nay bỏ) gọi; `AnswersChatPing` = false ⇒ PING vẫn bị
+  bỏ. Đời B: chữ ký `sg_` qua cùng `AdmitAsync` của socket game; mỗi PING một PONG.
+- **Kiểm của lead** trên `d6c29842`: build `--no-incremental` 0/0; Architecture 96/96; `C5ChatSocketPingTests` / `C5ChatSocketTests` /
+  `C5DialectExtrasTests` / `C5DialectRefusalTests` / `C5SunwinRefusalFramesTests` 13/13; `*c5_chat*` / `*c5_room*` 5/5.
+- **Deploy C4 + C5** (không migration, chỉ gamehost): 23:21:30Z → 23:26:23Z, exit 0. gamehost `88e63822`; api / admin / worker giữ `df752622`.
+  "Pending migrations: 0". game-probe PASS 71. 0 dòng Error/Critical ở mọi container không phải casino từ 23:21Z.
+- **Kế:** lead cổng deploy lại hai cổng; C5b (thứ các bundle đọc ngoài chat), Volta đời B, B4.1 Bắn Cá (`IBanCaDialect`), M5b.
+
 ## 2026-12-15 — Live đời B, C5 bước C5: chat đời B xác thực bằng chữ ký và đáp mỗi PING (nhánh `portal/live-genb`)
 
 - **Việc**: bước C5 của [`cong/THIET-KE-C5-DOI-B.md`](cong/THIET-KE-C5-DOI-B.md) (D7, D8; lead cổng cho làm song song, chồng trên C4).
