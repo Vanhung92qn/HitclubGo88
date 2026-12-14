@@ -3,6 +3,25 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Lead: gộp và deploy Tài Xỉu MD5 M3e + Live đời B C2 (không migration); gộp Bắn Cá B4.0 (chờ lượt kế)
+
+- **Gộp:**
+  - M3e + C2 (`portal/m3e-c2-on-b3b` @ `4826c7de`, 6 commit) — cherry-pick lên `d68f704b` thành `66cf9122` … `0435493d`, chỉ NHAT-KY xung
+    đột. Cây backend `35cf23a1` = cây của lead cổng. Lead soát: khoá icon sảnh `KeyOf("taixiuPlugin")` = `"taixiuPlugin@lobby"` nguyên byte;
+    `TaiXiuLobbyResults` chỉ đọc ván Settled và chỉ khi công tắc mở (2100 đóng ⇒ prod không đổi), `J` hằng 0 không đọc quỹ; `LobbySnapshot`
+    chỉ hiện xúc xắc ở pha Result với sid của chính ván; ghế C5 so `gameId` lệnh với `gameId` trên URL của trang — trên Sunwin URL = id làn
+    (Ordinal) nên như cũ.
+  - B4.0 (`4f5c8142`, fast-forward sau lượt deploy) — đóng nit B3b: kho từ chối từ đầu lô (`ArgumentException`, chưa ghi gì) khi kind 33
+    nằm trong `Along` của hit vào cá khác hoặc trong `Beam` của laser; bài PG `No_catch_takes_the_boss_along_and_no_laser_beam_takes_it` +
+    đối chứng; đột biến của làn đỏ cả hai vế. CHƯA deploy — đi với lượt kế (2400 đóng, luật thuần không dựng lô như vậy).
+- **Kiểm của lead** trên `4826c7de` (`-nodeReuse:false -m:2`): build `--no-incremental` 0 cảnh báo 0 lỗi; Architecture 96/96; GameHost lớp
+  `TaiXiuMd5SimmsJsonWireTests` + `TaiXiuSimmsJsonWireTests` + `LiveGenerationBLobbyFrameTests` 45/45; `*md5*` / `*Md5*` / `*_lobby_to_follow`
+  / `*_icon*` 64/64; Ledger `TaiXiuLobbyResultsTests` 1/1.
+- **Deploy** (sau lượt nén 21:30Z — xong 21:33:51Z, 83 458 ván / 92 781 giao dịch trong 3 phút 37 giây, sổ cân): 21:34:04Z → 21:39:41Z, exit 0.
+  gamehost `2ad2589a`, api / admin / worker `66cf9122`; "Pending migrations: 0". game-probe PASS 69.
+- **Kiểm sau deploy:** 0 dòng Error/Critical ở mọi container không phải casino từ 21:34Z. Đối soát SẠCH 21:39:52Z.
+- **Kế:** lead cổng deploy lại hai cổng ở `0435493d` (mã Sunwin đang chạy); B4.0 đi với M5 (V603) hoặc C3.
+
 ## 2026-12-15 — Bắn Cá đời B, B4.0: kho từ chối lô cho bom/tia cuốn Trấn Hải Thần theo (nhánh `wip/b4`)
 
 - **Việc**: bước đầu của B4 (lead cổng duyệt plan 15/12; ý nhỏ của lead gốc khi soát B3b). Commit riêng, đi trước phần dây.
