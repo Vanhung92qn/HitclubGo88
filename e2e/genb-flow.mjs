@@ -24,6 +24,12 @@
 //        drops its answer), the login revoked as signed out
 //    10. sign-up while closed: the toast, no player made (COUNT unchanged)
 //   E2E_PHASE=open    sign-up open: a new player through the sign-up popup's captcha reaches the lobby, its balance the sign-up grant
+//   E2E_PHASE=cards   a round of Sâm (gid 2, 2002 in the books; card-table step B2, docs/cong/go88/THIET-KE-BAN-CHOI.md) played through the
+//                     page's own buttons against a second seat on node's socket (genb-socket.mjs, E2E_USERNAME2): the lobby's Sâm tile, its
+//                     300 of gid 2 (K8), quick play, the start button once the other seat is ready, "Không Sâm", cards picked and played or
+//                     passed; halfway the page is reloaded and comes back to its seat by cmd 100's lr (202 re:true); the 701 on screen = the
+//                     ledger, the round Settled, on the ledger only the two seats and the rake moved; no frame told the page a card of the
+//                     other seat (K3)
 // Every phase demands: no CSP violation (the page's securitypolicyviolation and the browser's own issues, CDP), no uncaught error, no request
 // to another origin, no HTTP 5xx, every REST answer HTTP 200 (the client reads no body otherwise, §2.7). The first three excuse only the
 // known defects of the one build KNOWN_DEFECTS names, by their exact signature, each only when it comes whole.
@@ -33,6 +39,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium, devices } from 'playwright';
+import { cmd, genbSite, ledgerAccounts, movedAccounts, roundMoved, roundNet } from './genb-socket.mjs';
 
 const env = process.env;
 const cfg = {
@@ -48,7 +55,9 @@ const cfg = {
   workerDll: env.E2E_WORKER_DLL,
   appConnection: env.E2E_APP_CONNECTION,
 };
-if (Object.values(cfg).some((v) => !v) || !['closed', 'open'].includes(cfg.phase)) {
+// The second seat of the phase cards, on node's socket.
+const second = { username: env.E2E_USERNAME2, password: env.E2E_PASSWORD2 };
+if (Object.values(cfg).some((v) => !v) || !['closed', 'open', 'cards'].includes(cfg.phase) || (cfg.phase === 'cards' && (!second.username || !second.password))) {
   console.error('genb-flow.mjs is run by e2e/genb-local.mjs');
   process.exit(2);
 }
@@ -75,6 +84,11 @@ const KNOWN_DEFECTS = {
     userPopupErrorAt: 'getQRCode',
   },
 };
+// L1, of the builds named here only (reported to the portal lead 14/12, for the login lane or the client lane to fix): after each USER_INFO,
+// LoadingScene.onUserInfoRespone asks logDeviceURL + "?fg=…" when the key is not null (Go88 LS:642-645) — its default is "" (GCM:57), so
+// a profile without the key has the page ask itself, and GameHTTPManager's onreadystatechange throws on JSON.parse of the release's
+// index.html. Excused only whole: one page error of that signature per such answer (HTML under "/?fg="), at most one per cmd 100.
+const LOG_DEVICE_DEFECT = new Set(['go88 b29a73f31fbf124d78cd22af43915d9f635fc294']);
 const NAME = /^[a-z0-9]{6,20}$/;
 if (!NAME.test(cfg.username)) throw new Error('the player\'s name is not one the server makes');
 
@@ -283,6 +297,94 @@ function installHelpers() {
       if (info && this.seen(info.node)) return this.pressIn(info.node, 'onBtnLogoutClicked') ? 'logout pressed' : 'no logout button on the user popup';
       return this.pressAnywhere('onClickAvatar') ? 'avatar pressed' : 'no avatar button';
     },
+    // ---- The phase cards: the Sâm scene (SamLocRemakeController, its CardGameTableController) as a player sees and taps it.
+    // A button shown with this handler (and this customEventData, when given), or null.
+    buttonWith(handler, data) {
+      const s = this.scene();
+      return (s && s.getComponentsInChildren(cc.Button).find((b) => this.seen(b.node) && b.enabledInHierarchy && b.interactable
+        && b.clickEvents.some((e) => e.handler === handler && (data === undefined || e.customEventData === data)))) || null;
+    },
+    // A lobby tile (LobbyViewController builds each with clickEvents onClickIConGame and the game's id, LVC:404-410); one off screen (another
+    // tab of the lobby) is opened as the lobby's own banners open a game (BannerController.ts:56: dataLobby.onClickIConGame(null, id)).
+    openGame(id) {
+      const tile = this.buttonWith('onClickIConGame', id);
+      if (tile) return this.press(tile) ? 'tile pressed' : 'the tile cannot be pressed';
+      const gp = this.manager('GamePlayManager');
+      if (gp && gp.dataLobby && typeof gp.dataLobby.onClickIConGame === 'function') {
+        gp.dataLobby.onClickIConGame(null, id);
+        return 'opened as a banner opens it (no tile on screen)';
+      }
+      return 'no tile';
+    },
+    // Every lobby tile the scene holds (shown or not): its id, whether shown — what openGame found nothing in.
+    tiles() {
+      const s = this.scene();
+      const lobby = this.cls('LobbyViewController');
+      const lvc = lobby && lobby.Instance;
+      const read = (f) => {
+        try {
+          return f();
+        } catch (e) {
+          return `(${String(e).slice(0, 80)})`;
+        }
+      };
+      return {
+        buttons: s ? s.getComponentsInChildren(cc.Button).flatMap((b) => b.clickEvents.filter((e) => e.handler === 'onClickIConGame')
+          .map((e) => `${e.customEventData}${this.seen(b.node) ? '' : ' (hidden)'}`)) : [],
+        lobby: lvc ? {
+          tiles: read(() => lvc.mapClickLobby.size),
+          sam: read(() => Boolean(lvc.mapClickLobby.get('vgcg_2'))),
+          prefabs: read(() => lvc.prefabsLobby.map((x) => (x ? x.name : null))),
+          kinds: read(() => [...new Set(lvc.configLobbyInfo.map((x) => x.nodeType))]),
+          infos: read(() => lvc.configLobbyInfo.length),
+          dataLobby: read(() => Boolean(this.manager('GamePlayManager').dataLobby)),
+        } : 'no LobbyViewController.Instance',
+      };
+    },
+    sam() {
+      const c = this.live('SamLocRemakeController');
+      const gp = this.manager('GamePlayManager');
+      const table = c && c.cardGameTableController;
+      const shown = (n) => Boolean(n && this.seen(n));
+      const me = c && c._thisPlayerView;
+      const cards = c && c.myCardSet ? c.myCardSet.listCardNodes.filter((x) => x && x.isValid && x.node && x.node.activeInHierarchy) : [];
+      return {
+        scene: (this.scene() || {}).name || null,
+        table: Boolean(c),
+        quickPlay: Boolean(this.quickPlayButton()),
+        roomId: gp ? gp.roomID : null,
+        myTurn: Boolean(c && c.isMyTurn),
+        play: shown(c && c.btnDanhBai),
+        pass: shown(c && c.btnBoLuot),
+        noDeclare: shown(c && c.btnHuyBaoSam),
+        start: shown(table && table.startBtn),
+        hand: cards.map((x) => x.serverCode),
+        picked: cards.filter((x) => x.isSelected).map((x) => x.serverCode),
+        money: me ? me._money : null,
+        moneyLabel: me && me.lbMoney ? me.lbMoney.string : null,
+      };
+    },
+    // The room list's quick play (RoomController.btnQuickPlay, its prefab's click onClickChoiNhanh; RC:147-170), shown.
+    quickPlayButton() {
+      const list = this.all('RoomController').find((r) => r.btnQuickPlay && this.seen(r.btnQuickPlay));
+      return list ? list.btnQuickPlay.getComponentsInChildren(cc.Button).find((b) => this.seen(b.node) && b.enabledInHierarchy && b.interactable) || null : null;
+    },
+    // The table's buttons: play (onBtnDanhBai), pass (onBtnBoLuot), "Không Sâm" (onBtnHuyBaoSam), the owner's start — each pressed as a tap.
+    samPress(what) {
+      const c = this.live('SamLocRemakeController');
+      const table = c && c.cardGameTableController;
+      const node = { play: c && c.btnDanhBai, pass: c && c.btnBoLuot, noDeclare: c && c.btnHuyBaoSam, start: table && table.startBtn }[what];
+      if (!node || !this.seen(node)) return `no ${what} button on screen`;
+      const button = node.getComponentsInChildren(cc.Button).find((b) => this.seen(b.node) && b.enabledInHierarchy && b.interactable);
+      return button && this.press(button) ? 'pressed' : `the ${what} button cannot be pressed`;
+    },
+    // A card of the hand tapped (the card prefab's button: GameCardSprite.onCardClicked, which lifts it; GCS:433-441).
+    pickCard(code) {
+      const c = this.live('SamLocRemakeController');
+      const card = c && c.myCardSet && c.myCardSet.listCardNodes.find((x) => x && x.serverCode === code);
+      if (!card) return 'no such card in the hand';
+      return this.pressIn(card.node, 'onCardClicked') ? 'pressed' : 'the card cannot be pressed';
+    },
   };
   window.__genb = g;
   const hook = () => {
@@ -381,6 +483,7 @@ class Recorder {
     this.cdpCsp = [];
     this.toasts = [];
     this.userPopups = []; // when each user popup was made (its onLoad)
+    this.htmlAnswers = []; // HTML answered under another path than the page's
   }
 
   now() { return Date.now() - this.startedAt; }
@@ -403,6 +506,10 @@ async function attach(context, rec) {
   context.on('response', async (response) => {
     const url = new URL(response.url());
     if (url.host !== cfg.host) return;
+    // HTML answered to a request that is not the page's own navigation (a fetch or an XHR read as JSON gets index.html).
+    if (/text\/html/.test(response.headers()['content-type'] ?? '') && response.request().resourceType() !== 'document') {
+      rec.htmlAnswers.push({ atMs: rec.now(), path: url.pathname, query: url.search.slice(0, 80), type: response.request().resourceType(), status: response.status() });
+    }
     if (response.status() >= 500) rec.httpErrors.push({ atMs: rec.now(), path: url.pathname, status: response.status() });
     const api = url.pathname.startsWith('/api/');
     if (!api && url.pathname !== cfg.profilePath) return;
@@ -430,7 +537,11 @@ async function attach(context, rec) {
     });
   });
   // With the stack's first frames, as cc._throw's: an error is known by where it was thrown too (KNOWN_DEFECTS).
-  context.on('weberror', (e) => rec.pageErrors.push({ atMs: rec.now(), text: String(e.error().stack ?? `${e.error().name}: ${e.error().message}`).split('\n').slice(0, 3).join(' | ').slice(0, 400) }));
+  context.on('weberror', (e) => {
+    const stack = String(e.error().stack ?? `${e.error().name}: ${e.error().message}`);
+    // text as the known defects are matched; where: the stack's own frames, past a message that may run over lines (a JSON.parse of HTML)
+    rec.pageErrors.push({ atMs: rec.now(), text: stack.split('\n').slice(0, 3).join(' | ').slice(0, 400), where: stack.split('\n').filter((l) => /^\s+at /.test(l)).slice(0, 4).join(' | ').slice(0, 600) });
+  });
   await context.exposeBinding('__genbCsp', (_, v) => rec.csp.push({ atMs: rec.now(), ...v }));
   await context.exposeBinding('__genbToast', (_, message) => rec.toasts.push({ atMs: rec.now(), message }));
   await context.exposeBinding('__genbThrown', (_, text) => rec.thrown.push({ atMs: rec.now(), text }));
@@ -801,6 +912,241 @@ async function openPhase(browser, rec, shots) {
   await context.close();
 }
 
+// ------------------------------------------------------------------------------------------------ the phase cards
+const SAM = 2;              // the client's gid of Sâm (GameDefine.ts:25), its lobby tile vgcg_2 (LobbyConstants.ts:10)
+const SAM_GAME_ID = 2002;   // its game in the books (V572; SocketDialects.SimmsJsonTables)
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const bodyOf = (f) => (Array.isArray(f?.frame) ? f.frame.find((part, i) => i > 0 && part && typeof part === 'object' && !Array.isArray(part)) : undefined);
+const onCard = (direction, test) => (f) => f.path === '/ws/card' && f.direction === direction && test(f);
+// Every object of a frame, at any depth, that holds cards in a cs.
+function holders(node, out = []) {
+  if (Array.isArray(node)) node.forEach((n) => holders(n, out));
+  else if (node && typeof node === 'object') {
+    if (Array.isArray(node.cs)) out.push(node);
+    Object.values(node).forEach((n) => holders(n, out));
+  }
+  return out;
+}
+const sorted = (codes) => JSON.stringify([...(codes ?? [])].sort((a, b) => a - b));
+
+async function cardsPhase(browser, rec, shots) {
+  const site = genbSite({ base: cfg.base, siteAddress: env.E2E_SITE_ADDRESS, query });
+  const context = await browser.newContext({ ...devices['Pixel 7 landscape'], ignoreHTTPSErrors: true });
+  await attach(context, rec);
+  const page = await context.newPage();
+  rec.page = page;
+  await watchPage(context, page, rec);
+  const ownerId = playerId(cfg.username);
+  const guestId = playerId(second.username);
+  const ledgerBefore = { owner: ledger(cfg.username), guest: ledger(second.username) };
+
+  // 1. In, with auto-login on: the reload of step 5 comes back through the session check, as a player's page does.
+  await page.goto(cfg.base);
+  const booted = await loginPopupWithImage(page, 150_000, true);
+  rec.step('boot: the login popup with a captcha image', booted.ok, { pressedLoginButton: booted.pressed, login: booted.state?.login ?? null, scene: booted.state?.scene ?? null });
+  const right = await logInThroughPopup(page, rec, cfg.username, cfg.password, true);
+  const lobby = await lobbyShowing(page, ledgerBefore.owner.gold, 60_000);
+  rec.step('logged in: the lobby, the label = the ledger', right.login?.code === 200 && lobby.ok, { labels: lobby.state?.labels ?? lobby.last?.state?.labels, ledger: ledgerBefore.owner });
+
+  // 2. The Sâm tile: the scene's room list and its 300 of gid 2.
+  const fromTile = rec.frames.length;
+  // The lobby builds its tiles after it shows the balance: the tile is waited for, as a player waits for it.
+  const tile = await waitFor(page, () => {
+    const opened = window.__genb.openGame('vgcg_2');
+    return { ok: opened !== 'no tile', opened, tiles: window.__genb.tiles() };
+  }, null, 30_000, 'the Sâm tile');
+  const tapped = tile.ok ? tile.opened : { opened: 'no tile', last: tile.last };
+  const listed = await waitFor(page, () => {
+    const s = window.__genb.sam();
+    return { ok: s.scene === 'SamLocRemake' && s.quickPlay, s };
+  }, null, 120_000, 'the room list of Sâm');
+  const list300 = await frameAfter(rec, fromTile, onCard('sent', (f) => f.cmd === 300), 20_000);
+  rec.step('the Sâm tile: the scene, its room list, a 300 of gid 2 sent', listed.ok && bodyOf(list300)?.gid === SAM, { tapped, sent300: bodyOf(list300) ?? null, scene: listed.s?.scene ?? listed.last?.s?.scene });
+  await page.screenshot({ path: path.join(cfg.artifacts, `rooms-${shots.tag}.png`) });
+
+  // 3. Quick play (RoomController.onClickChoiNhanh, 0.5 s after the tap): 307, its ri, the join, the table.
+  let from = rec.frames.length;
+  const pressed = await page.evaluate(() => {
+    const b = window.__genb.quickPlayButton();
+    return b ? window.__genb.press(b) : false;
+  });
+  const asked = await frameAfter(rec, from, onCard('sent', (f) => f.cmd === 307));
+  const ticket = await frameAfter(rec, from, onCard('received', (f) => f.cmd === 307));
+  const joinSent = await frameAfter(rec, from, onCard('sent', (f) => f.type === 3));
+  const joined = await frameAfter(rec, from, onCard('received', (f) => f.type === 3));
+  const snapshot = await frameAfter(rec, from, onCard('received', (f) => f.cmd === 202));
+  const ri = bodyOf(ticket)?.ri;
+  const tableId = joined?.frame?.[3];
+  const seated = await waitFor(page, () => {
+    const s = window.__genb.sam();
+    return { ok: s.table && !s.quickPlay && s.money !== null, s };
+  }, null, 20_000, 'the table on screen');
+  rec.step('quick play: 307 gid 2 inc false sent; ri a pool under gid 2; [3,"Simms",rid,""]; [3,true,0,table,""]; 202 gS 1, each row As, pi and a; the table on screen',
+    pressed && bodyOf(asked)?.gid === SAM && bodyOf(asked)?.inc === false && ri?.gid === SAM && ri.rid >= 2_000_000_000
+    && JSON.stringify(joinSent?.frame) === JSON.stringify([3, 'Simms', ri.rid, '']) && joined?.frame?.[1] === true && tableId > 0
+    && bodyOf(snapshot)?.gS === 1 && bodyOf(snapshot).ps.every((row) => row.As && typeof row.pi === 'boolean' && row.a === '') && seated.ok,
+    { ri: ri ?? null, joined: joined?.frame ?? null, money: seated.s?.money ?? seated.last?.s?.money });
+
+  // 4. The second seat, on node's socket: the same pool, the same table; ready.
+  const guestSession = await site.logIn(cfg.profilePath, second.username, second.password);
+  const guest = await site.cardSocket(cfg.profilePath, guestSession);
+  const lobbyFrame = (command, extra) => [6, 'Simms', 'channelPlugin', { cmd: command, aid: '1', gid: SAM, ...extra }];
+  let at = guest.card.frames.length;
+  guest.card.send(lobbyFrame(307, { aid: 1, inc: false }));
+  const guestTicket = await guest.card.next(cmd(307), 15_000, at);
+  at = guest.card.frames.length;
+  guest.card.send([3, 'Simms', guestTicket?.[1]?.ri?.rid, '']);
+  const guestJoined = await guest.card.next((f) => Array.isArray(f) && f[0] === 3, 15_000, at);
+  rec.step('the second seat (node) is sent to the same pool and lands at the same table', guestTicket?.[1]?.ri?.rid === ri.rid && guestJoined?.[1] === true && guestJoined[3] === tableId);
+  await sleep(1_000);
+  const accountsBefore = ledgerAccounts(query);
+  guest.card.send([5, 'Simms', tableId, { cmd: 5 }]);
+
+  // 5. The owner's start: its button once the other seat is ready (CardGameTableController.startBtn); pressed: {cmd:5}, the 700, ten cards on
+  // screen — the page's own, no other.
+  const startShown = await waitFor(page, () => ({ ok: window.__genb.sam().start }), null, 20_000, 'the start button');
+  from = rec.frames.length;
+  const startGuest = guest.card.frames.length;
+  const started = startShown.ok ? await page.evaluate(() => window.__genb.samPress('start')) : 'no start button';
+  const startSent = await frameAfter(rec, from, onCard('sent', (f) => f.cmd === 5));
+  const deal = await frameAfter(rec, from, onCard('received', (f) => f.cmd === 700));
+  const guestDeal = await guest.card.next(cmd(700), 20_000, startGuest);
+  const shown = await waitFor(page, (n) => {
+    const s = window.__genb.sam();
+    return { ok: s.hand.length === n, s };
+  }, 10, 15_000, 'the hand on screen');
+  const ownHand = bodyOf(deal)?.cs ?? [];
+  const otherHand = guestDeal?.[1]?.cs ?? [];
+  rec.step('the start pressed: {cmd:5} sent, 700 with lpi of both and ten cards, the ten on screen; the other seat\'s ten none of them', started === 'pressed' && Boolean(startSent)
+    && [ownerId, guestId].every((id) => bodyOf(deal)?.lpi?.includes(id)) && ownHand.length === 10 && otherHand.length === 10 && ownHand.every((c) => !otherHand.includes(c))
+    && shown.ok && sorted(shown.s.hand) === sorted(ownHand), { started, onScreen: shown.s?.hand?.length ?? shown.last?.s?.hand?.length });
+  await page.screenshot({ path: path.join(cfg.artifacts, `dealt-${shots.tag}.png`) });
+  const round = query(`SELECT id FROM game.card_round WHERE table_id = ${tableId} ORDER BY id DESC LIMIT 1`);
+
+  // 6. The play, both seats alike: leading, its lowest card; following a single, its lowest card of a higher rank, else a pass (a rank is
+  // code >> 2: N = floor(code / 4) + 1, SamLocRemakeCardLib). The page acts through its buttons — "Không Sâm" when shown, on its turn a card
+  // tapped then "Đánh", or "Bỏ lượt" —, the other seat on node's socket. Once 5 cards are down and the other seat is to act, the page is
+  // reloaded; the other seat waits until the page is back.
+  guest.card.send([5, 'Simms', tableId, { cmd: 704, ib: false }]);
+  const rank = (code) => code >> 2;
+  const choose = (hand, lastPlay, leading) => {
+    if (leading) return Math.min(...hand);
+    if (lastPlay?.length !== 1) return null;
+    const higher = hand.filter((c) => rank(c) > rank(lastPlay[0]));
+    return higher.length ? Math.min(...higher) : null;
+  };
+  let declared = false;
+  let reload = null;
+  let hold = false;
+  const actions = [];
+  const finishAt = Date.now() + 240_000;
+  const finished = () => guest.card.frames.slice(startGuest).find(cmd(701));
+  let pageActedOn = -1; // the 703 the page answered: one press a turn
+  let guestActedOn = -1;
+  while (!finished() && Date.now() < finishAt) {
+    // The turns as the other seat is told them: who played what, who is to act.
+    const turns = guest.card.frames.slice(startGuest).filter(cmd(703));
+    const plays = turns.map((t) => t[1].fP).filter((fP) => fP?.dCs?.length);
+    const lastPlay = plays.at(-1) ?? null;
+    const played = plays.reduce((n, fP) => n + fP.dCs.length, 0);
+    const toAct = turns.at(-1)?.[1]?.tP?.uid;
+    const leading = (id) => lastPlay === null || lastPlay.uid === id;
+    if (toAct === guestId && guestActedOn !== turns.length && !hold) {
+      if (!reload && played >= 5) {
+        hold = true;
+      } else {
+        guestActedOn = turns.length;
+        const hand = otherHand.filter((c) => !plays.some((fP) => fP.uid === guestId && fP.dCs.includes(c)));
+        const card = choose(hand, lastPlay?.dCs, leading(guestId));
+        guest.card.send([5, 'Simms', tableId, card === null ? { cmd: 706 } : { cmd: 705, cs: [card] }]);
+        actions.push({ by: 'node', card });
+      }
+    }
+    if (hold && !reload) {
+      // The page reloaded while the other seat is to act: back through the session check, to its seat by cmd 100's lr.
+      const before = await page.evaluate(() => window.__genb.sam());
+      from = rec.frames.length;
+      await page.reload();
+      const lobbyBack = await frameAfter(rec, from, onCard('received', (f) => f.cmd === 100), 90_000);
+      const rejoin = await frameAfter(rec, from, onCard('sent', (f) => f.type === 3), 90_000);
+      const answer = await frameAfter(rec, from, onCard('received', (f) => f.type === 3), 30_000);
+      const resume = await frameAfter(rec, from, onCard('received', (f) => f.cmd === 202), 30_000);
+      const back = await waitFor(page, (n) => {
+        const s = window.__genb.sam();
+        return { ok: s.table && s.hand.length === n, s };
+      }, before.hand.length, 60_000, 'the table back on screen');
+      const lr = bodyOf(lobbyBack)?.lr;
+      const ownRow = bodyOf(resume)?.ps?.find((row) => row.uid === ownerId);
+      reload = { cardsBefore: before.hand.length, lr: lr ? { gid: lr.gid, rid: lr.rid } : null, rejoin: rejoin?.frame ?? null, answer: answer?.frame ?? null, re: bodyOf(resume)?.re, gS: bodyOf(resume)?.gS };
+      rec.step('the page reloaded mid-round: back through the session check, cmd 100 lr under gid 2 names the table; [3,"Simms",rid,"",true]; [3,true,0,rid,""]; 202 re:true gS 4 with its own hand on its own row; the same hand on screen',
+        lr?.gid === SAM && lr.rid === tableId && JSON.stringify(rejoin?.frame) === JSON.stringify([3, 'Simms', tableId, '', true]) && answer?.frame?.[1] === true
+        && bodyOf(resume)?.re === true && bodyOf(resume)?.gS === 4 && sorted(ownRow?.cs) === sorted(before.hand) && back.ok && sorted(back.s.hand) === sorted(before.hand), reload);
+      await page.screenshot({ path: path.join(cfg.artifacts, `resumed-${shots.tag}.png`) });
+      hold = false;
+      continue;
+    }
+    const s = await page.evaluate(() => window.__genb.sam()).catch(() => null);
+    if (s?.noDeclare && !declared) {
+      declared = (await page.evaluate(() => window.__genb.samPress('noDeclare'))) === 'pressed';
+      actions.push({ by: 'page', noDeclare: declared });
+    } else if (s && toAct === ownerId && pageActedOn !== turns.length && s.myTurn && s.play) {
+      pageActedOn = turns.length;
+      const card = choose(s.hand, lastPlay?.dCs, leading(ownerId));
+      if (card === null) {
+        actions.push({ by: 'page', pass: await page.evaluate(() => window.__genb.samPress('pass')) });
+      } else {
+        // A tapped card lifts in 0.07 s (GCS:413-431); "Đánh" plays the lifted ones (y >= 5, GCS:430-432).
+        const picked = await page.evaluate((c) => window.__genb.pickCard(c), card);
+        await sleep(400);
+        actions.push({ by: 'page', card, picked, play: await page.evaluate(() => window.__genb.samPress('play')) });
+      }
+    }
+    await sleep(300);
+  }
+  const finish = finished();
+  const pageActions = actions.filter((x) => x.by === 'page');
+  rec.step('the round ends: 701 to both seats; every press of the page took, and it played cards of its own', Boolean(finish)
+    && Boolean(await frameAfter(rec, from, onCard('received', (f) => f.cmd === 701), 15_000))
+    && pageActions.every((x) => [x.noDeclare === true, x.pass === 'pressed', x.picked === 'pressed' && x.play === 'pressed'].some(Boolean))
+    && pageActions.some((x) => x.play === 'pressed') && Boolean(reload),
+    { actions, reloaded: Boolean(reload) });
+
+  // 7. The books: the 701's m = the ledger, on the page's own seat too; the round Settled under 2002; every coin of the ledger where it was.
+  await sleep(1_500);
+  const ledgerAfter = { owner: ledger(cfg.username), guest: ledger(second.username) };
+  const told = [finish[1].fP, ...finish[1].ps].map((p) => ({ uid: p.uid, m: p.m }));
+  const gold = { [ownerId]: ledgerAfter.owner.gold, [guestId]: ledgerAfter.guest.gold };
+  const money = await waitFor(page, (g) => {
+    const s = window.__genb.sam();
+    return { ok: s.money === g, s };
+  }, ledgerAfter.owner.gold, 15_000, 'the seat\'s money on screen');
+  const moved = movedAccounts(accountsBefore, ledgerAccounts(query));
+  const net = roundNet(query, round);
+  rec.step('701: every m the ledger\'s balance, the page\'s seat shows its own; the round Settled under 2002; on the ledger only the two seats and one rake account moved, the loser\'s loss the winner\'s gain plus the rake',
+    told.length === 2 && told.every((p) => p.m === gold[p.uid]) && money.ok && query(`SELECT game_id || ':' || status FROM game.card_round WHERE id = ${round}`) === `${SAM_GAME_ID}:2`
+    && roundMoved(net, moved, [ownerId, guestId]), { told, ledgerBefore, ledgerAfter, round: net, moved, onScreen: money.s?.money ?? money.last?.s?.money });
+  await page.screenshot({ path: path.join(cfg.artifacts, `finished-${shots.tag}.png`) });
+
+  // 8. K3: no frame before the 701 told the page a card the other seat was dealt — and it was told its own (its 700, its row of the resume).
+  const end = rec.frames.findIndex((f, i) => i >= fromTile && onCard('received', (x) => x.cmd === 701)(f));
+  let ownTold = 0;
+  const leaks = [];
+  for (const f of rec.frames.slice(fromTile, end < 0 ? undefined : end).filter((x) => x.path === '/ws/card' && x.direction === 'received')) {
+    for (const holder of holders(f.frame)) {
+      if ((holder.cmd === 700 || holder.uid === ownerId) && holder.cs.every((c) => !otherHand.includes(c))) ownTold++;
+      else leaks.push({ cmd: f.cmd, uid: holder.uid ?? null });
+    }
+  }
+  rec.step('no frame before the 701 told the page a card of the other seat, and it was told its own hand', leaks.length === 0 && ownTold >= 2, { ownTold, leaks: leaks.slice(0, 5) });
+
+  // 9. K8: every 300 the page sent from the Sâm tile on names gid 2.
+  const lists = rec.frames.slice(fromTile).filter(onCard('sent', (f) => f.cmd === 300)).map((f) => bodyOf(f)?.gid);
+  rec.step('K8: every 300 the page sent in the Sâm scene names gid 2', lists.length > 0 && lists.every((g) => g === SAM), { gids: lists });
+  rec.cardsRun = { tableId, round, ledgerBefore, ledgerAfter, moved, told, reload, actions, otherSeatFrames: guest.card.frames.filter((f) => !cmd(100)(f)) };
+  guest.card.socket.close();
+  await context.close();
+}
+
 // What the three common checks see once this build's known defects are taken out — only when each comes whole, as the defect makes it: C1
 // one page violation (connect-src, that URL), one browser issue and one request to that origin for each, C2 one page error and one
 // cc._throw, both at sortTab, for each, each at most once per lobby the page opened (cmd 100); C3 one page error and one cc._throw, both at
@@ -842,10 +1188,23 @@ function withoutKnownDefects(rec) {
   };
 }
 
+// L1 taken out of the page errors (LOG_DEVICE_DEFECT), when it comes whole.
+function withoutLogDevice(rec, seen) {
+  if (!LOG_DEVICE_DEFECT.has(`${cfg.portal} ${cfg.clientCommit}`)) return seen;
+  const isL1 = (v) => v.text.startsWith("SyntaxError: Unexpected token '<'") && /^\s*at JSON\.parse \(<anonymous>\) \| +at \S*onreadystatechange \(/.test(v.where ?? '');
+  const asked = rec.htmlAnswers.filter((h) => h.path === '/' && h.query.startsWith('?fg=') && h.type === 'xhr').length;
+  const errors = seen.pageErrors.filter(isL1).length;
+  const lobbies = rec.frames.filter((f) => f.path === '/ws/card' && f.direction === 'received' && f.cmd === 100).length;
+  const whole = errors === asked && errors <= lobbies;
+  console.log(`NOTE L1 of build ${cfg.clientCommit.slice(0, 9)} (logDeviceURL "" asks the page itself): ${errors} errors, ${asked} answers of HTML, ${lobbies} cmd 100 — ${whole ? 'excused' : 'NOT whole, kept'}`);
+  rec.excusedL1 = { errors, asked, lobbies, whole };
+  return whole ? { ...seen, pageErrors: seen.pageErrors.filter((v) => !isL1(v)) } : seen;
+}
+
 function finalChecks(rec) {
   const restNot200 = rec.rest.filter((r) => r.http !== 200);
   const sockets = [...new Set(rec.frames.map((f) => f.host).filter(Boolean))];
-  const seen = withoutKnownDefects(rec);
+  const seen = withoutLogDevice(rec, withoutKnownDefects(rec));
   if (seen.excused) {
     console.log(`NOTE known defects of build ${seen.excused.build.slice(0, 9)} excused (remove when the next build carries C1/C2 and C4 of the client lane): ${JSON.stringify(seen.excused)}`);
     rec.excused = seen.excused;
@@ -871,7 +1230,7 @@ function finalChecks(rec) {
 async function main() {
   const rec = new Recorder();
   const tag = `${cfg.portal}-${cfg.phase}`;
-  const shots = { captcha: `captcha-${tag}.png`, lobby: `lobby-${tag}.png`, condition12: `condition12-${tag}.png` };
+  const shots = { tag, captcha: `captcha-${tag}.png`, lobby: `lobby-${tag}.png`, condition12: `condition12-${tag}.png` };
   const browser = await chromium.launch({
     headless: process.env.E2E_HEADED !== '1',
     executablePath: process.env.E2E_CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe',
@@ -879,7 +1238,7 @@ async function main() {
   });
   let ok = true;
   try {
-    await (cfg.phase === 'closed' ? closedPhase(browser, rec, shots) : openPhase(browser, rec, shots));
+    await ({ closed: closedPhase, open: openPhase, cards: cardsPhase }[cfg.phase])(browser, rec, shots);
   } catch (error) {
     ok = false;
     await rec.page?.screenshot({ path: path.join(cfg.artifacts, `failed-${tag}.png`) }).catch(() => {});
