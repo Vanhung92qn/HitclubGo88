@@ -519,52 +519,6 @@ Chủ chốt 13/12: Hitclub build trước (bản build `a4589828e`, `../hitclub
   - Mỗi lượt editor: 0 dòng "Backup unused meta file"; builtin-extensions không đổi; cây sạch sau commit.
   - Tĩnh: biên dịch TS mọi tệp vá 0 lỗi; không CR, không BOM.
 
-- **Vá MB1 — Mậu Binh: A-2-3-4-5 đồng chất là thùng phá sảnh NHỎ NHẤT** (lead cổng chốt 14/12 theo ảnh luật; làn So luật nhóm A yêu cầu;
-  **ưu tiên gói build kế**). CHƯA LÀM. Luật và số đo: [`../SO-LUAT-NHOM-A.md`](../SO-LUAT-NHOM-A.md) §13.5. Cùng vá với Hitclub ([`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md)): tệp và dòng giống hệt, trừ Poker `T651`, Xì Tố `T772`.
-  - Server bản 2004 (`ScaledScoopsRules.Mark`) chấm A-2-3-4-5 đồng chất 549, dưới 2-3-4-5-6 đồng chất (550). Client chấm 558:
-    `checkTPS` (`assets/scripts/T071/MauBinhCheckCard.ts:223-230`) trả `544 + e[4].N`, quân A đọc 14.
-  - Sửa: trong `checkTPS`, khi `checkSanh(t) === 277` (sảnh A-2-3-4-5: `:141-143`, `:149-150`) thì trả `549`; còn lại giữ `544 + e[4].N`.
-    Không sửa chỗ nào khác.
-  - Ai đọc `getMark` (dòng của `943b859c0` gốc):
-    - "Binh lủng" lúc xếp: `subgames/maubinh/scripts/T598/MauBinhController.ts:808-813` (`updateTextBinh`), và bản cũ
-      `scripts/T601/MauBinhO.ts:696-705`. Đây là chỗ vá đổi điều người chơi thấy.
-    - Chỉ đọc dải `> 544` (không đổi gì thấy được): nhãn `getTextOfListCard` (`MauBinhCheckCard.ts:251`), `SapXepBaiTheoChi` (`:258`),
-      hiệu ứng so chi (`MauBinhController.ts`, dòng `getMark(m)` ngay trước khối `prefabThungPhaSanh`), Mini Poker
-      (`scripts/T093/MinipokerController.ts:206`), Xì Tố (`subgames/xito/scripts/T771/XiToController.ts:640`).
-    - Gợi ý xếp `scripts/T597/MBAI.ts:82-84`, cảnh thử `subgames/maubinh/scripts/T599/TestCard.ts:144-146`: theo luật mới.
-    - Poker (`subgames/poker/scripts/T650/PokerController.ts:657-661`) chọn 5 lá mạnh nhất trong 6–7 lá theo điểm này: sau vá chọn 2-3-4-5-6 đồng chất thay cho A-2-3-4-5,
-      đúng luật Poker.
-  - **Người chơi thấy gì khác** (chỉ Mậu Binh, chỉ tay có hai thùng phá sảnh, một cây là A-2-3-4-5):
-    - chi 1 = A-2-3-4-5 đồng chất, chi giữa = K-high đồng chất (hay 6-high … Q-high): trước vá KHÔNG hiện "Binh lủng", sau vá HIỆN. Server đã
-      tính lủng ⇒ trước khi bản vá ra, người chơi thua mà không được cảnh báo (ca có hại, lý do ưu tiên);
-    - đảo lại (chi 1 = K-high, chi giữa = A-2-3-4-5): trước vá hiện "Binh lủng", sau vá không. Server tính không lủng.
-  - Cách kiểm (Preview), hai chiều:
-    - xếp K-high đồng chất ở chi đầu (chi 1), A-2-3-4-5 đồng chất ở chi giữa ⇒ KHÔNG báo lủng;
-    - đảo hai chi ⇒ báo "Binh lủng";
-    - thùng phá sảnh lớn 10-J-Q-K-A ở chi 1, A-2-3-4-5 ở chi giữa ⇒ không lủng; đảo lại ⇒ lủng (như trước vá).
-  - Sau khi bản build có vá ra (không trước): đóng băng lại kho `go88-fouls.json` bằng `tools/maubinh-diff/go88-labels.mjs --freeze`
-    (§13.1). Bài "16 cặp dạng" của `Go88ClientOracleTests` đổi thành 0 cặp.
-
-- **L1 — Live đời B: ẩn TV** (lead cổng chốt 14/12, [`HOP-DONG-LIVE.md`](HOP-DONG-LIVE.md) mục 0 câu 5; làn Live đời B nêu; làn Client
-  đời B ĐÃ LÀM `638326123`, Preview ĐẠT 14/12, chờ gói). Cùng một bản build với Hitclub (`../hitclub/VA-CLIENT.md`, cùng mục). Công tắc
-  2305 / 2306 KHÔNG mở trước khi bản build có vá này phát hành. (L2 — ô lịch sử cược XĐ — BỎ: xem dưới.)
-  - **L1 — ẩn TV khi game không có video (bảo mật, đi trước).** `setTVUrl()` chạy mỗi lần mở game: TX `T099/TXLiveController.ts:117` (và
-    `:594`, `:769`), XĐ `T774/XDLiveController.ts:369` (và `:1682`). Nó dựng `homeUrl + urlHtml + "?token=" + <access token> + …`
-    (`T099/TXLiveController.ts:1233-1272`, `T774/XDLiveController.ts:1538-1577`). Hai game không có video ⇒ profile không có
-    `livestreamGames[gid]` ⇒ `urlHtml` rỗng ⇒ webview TV mở trang chủ của cổng với access token trong query, mỗi lần mở game.
-    Sửa trong thân `setTVUrl` (trước vá TX `:1233-1235`, XĐ `:1538-1540`; sau vá TX `:1233-1247`, XĐ `:1538-1552`), để mọi chỗ gọi đều được:
-    `urlHtml(gid)` rỗng (`StringUtil.isNullOrEmpty`) ⇒ gán `tivi.url = ""`, `disableTV(false)` (TV ra ngoài màn hình, y = 5000), tắt node TV.
-    Gán `""` thay cho "không gán" (lead cổng duyệt): mọi chỗ bật TV lại đều hỏi `"" !== this.tivi.url` (TX `:560, :584, :1202`; XĐ `:1111,
-    :1697, :1762`), `setTVCorner` gán `""` rồi gọi lại `setTVUrl(false)`; `reloadStream` chỉ bật lại node, node vẫn ngoài màn hình. Có
-    `urlHtml` ⇒ như cũ.
-  - **L2 — ô lịch sử cược XĐ Live: BỎ** (lead cổng 14/12 tối). Popup `LSCViewXDLive` / `LSCViewXDLive2` không có cột "Kết quả" (chỉ Phiên /
-    Thời Gian / Tổng Cược / Tiền Thắng / Chi Tiết Chơi); `lbResult2` đè lên "Chi Tiết Chơi". Ô "Chi Tiết Chơi" hiện NGUYÊN VĂN
-    `game_your_bet` (`T774/LSCXDLiveItem.ts:15-19`) ⇒ server ghi kết quả trong chữ đó, hai dòng (`HOP-DONG-LIVE.md` §5); làn Client đời B đã
-    Preview chuỗi dài nhất ĐẠT. Không vá client.
-  - **Người chơi thấy gì khác**: khung TV của TX Live và XĐ Live trống (ẩn) thay cho trang chủ thu nhỏ trong khung.
-  - Cách kiểm (Preview): profile không `livestreamGames` ⇒ mở TX Live, XĐ Live ⇒ 0 iframe, 0 yêu cầu mang token, 0 lỗi, 0 vi phạm CSP; profile
-    có `livestreamGames[gid].urlHtml` ⇒ TV gán như cũ (ĐẠT 14/12 ở cả hai client).
-
 - **Vá D — màn dọc: nút luật Mini Poker, Kim Cương, Trên Dưới hiện ảnh luật, xoay 90°** (lead cổng chọn D 14/12). Commit `c21ea4093`
   (Hitclub `189b61875`). Số đo các cách A–E: mục "Số đo màn dọc của nút luật …" ngay dưới.
   - Hai chỗ sửa, đúng đề xuất D:
@@ -766,18 +720,39 @@ Số đo (điểm thiết kế; màn dọc nhìn được 720×1558, khung 390×
     - Ảnh chụp trong client: `H:\clients\_anh-preview\vx1-xoc-dia\vx1-hit-preview-landscape.png`.
   - Cách kiểm ở bản build: bảng băm có thêm đúng ảnh và prefab này; e2e mở trợ giúp Xóc Đĩa.
 
-- **Vá MB1 — Mậu Binh: A-2-3-4-5 đồng chất là thùng phá sảnh nhỏ nhất.** Commit `8d610b8a6` (Hitclub `d92db989d`). Luật, chỗ sửa,
-  người đọc điểm và dòng "Người chơi thấy gì khác": mục "Vá MB1" do làn So luật nhóm A viết (nhánh portal/rules-a, chưa vào main). Khi
-  nhánh đó vào main, hai mục gộp làm một.
-  - Vá: `T071/MauBinhCheckCard.ts:229-232` (`checkTPS`): `checkSanh` trả 277 (sảnh A-2-3-4-5) thì 549, còn lại giữ `544 + e[4].N`.
+- **Vá MB1 — Mậu Binh: A-2-3-4-5 đồng chất là thùng phá sảnh NHỎ NHẤT** (lead cổng chốt 14/12 theo ảnh luật; làn So luật nhóm A yêu cầu).
+  Commit `8d610b8a6` (Hitclub `d92db989d`), trong bản build `b29a73f31`. Luật và số đo: [`../SO-LUAT-NHOM-A.md`](../SO-LUAT-NHOM-A.md) §13.5. Cùng vá với Hitclub ([`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md)): tệp và dòng giống hệt, trừ Poker `T651`, Xì Tố `T772`.
+  Mục gộp hai phần: yêu cầu, người đọc điểm, "người chơi thấy gì khác" và cách kiểm do làn So luật nhóm A viết; dòng vá, Preview và
+  kho đóng băng do làn Client đời B ghi.
+  - Server bản 2004 (`ScaledScoopsRules.Mark`) chấm A-2-3-4-5 đồng chất 549, dưới 2-3-4-5-6 đồng chất (550). Client chấm 558:
+    `checkTPS` (`assets/scripts/T071/MauBinhCheckCard.ts:223-230`) trả `544 + e[4].N`, quân A đọc 14.
+  - Sửa: trong `checkTPS`, khi `checkSanh(t) === 277` (sảnh A-2-3-4-5: `:141-143`, `:149-150`) thì trả `549`; còn lại giữ `544 + e[4].N`.
+    Không sửa chỗ nào khác. Dòng sau vá: `T071/MauBinhCheckCard.ts:229-232`.
+  - Ai đọc `getMark` (dòng của `943b859c0` gốc):
+    - "Binh lủng" lúc xếp: `subgames/maubinh/scripts/T598/MauBinhController.ts:808-813` (`updateTextBinh`), và bản cũ
+      `scripts/T601/MauBinhO.ts:696-705`. Đây là chỗ vá đổi điều người chơi thấy.
+    - Chỉ đọc dải `> 544` (không đổi gì thấy được): nhãn `getTextOfListCard` (`MauBinhCheckCard.ts:251`), `SapXepBaiTheoChi` (`:258`),
+      hiệu ứng so chi (`MauBinhController.ts`, dòng `getMark(m)` ngay trước khối `prefabThungPhaSanh`), Mini Poker
+      (`scripts/T093/MinipokerController.ts:206`), Xì Tố (`subgames/xito/scripts/T771/XiToController.ts:640`).
+    - Gợi ý xếp `scripts/T597/MBAI.ts:82-84`, cảnh thử `subgames/maubinh/scripts/T599/TestCard.ts:144-146`: theo luật mới.
+    - Poker (`subgames/poker/scripts/T650/PokerController.ts:657-661`) chọn 5 lá mạnh nhất trong 6–7 lá theo điểm này: sau vá chọn 2-3-4-5-6 đồng chất thay cho A-2-3-4-5,
+      đúng luật Poker.
+  - **Người chơi thấy gì khác** (chỉ Mậu Binh, chỉ tay có hai thùng phá sảnh, một cây là A-2-3-4-5):
+    - chi 1 = A-2-3-4-5 đồng chất, chi giữa = K-high đồng chất (hay 6-high … Q-high): trước vá KHÔNG hiện "Binh lủng", sau vá HIỆN. Server đã
+      tính lủng ⇒ trước khi bản vá ra, người chơi thua mà không được cảnh báo (ca có hại, lý do ưu tiên);
+    - đảo lại (chi 1 = K-high, chi giữa = A-2-3-4-5): trước vá hiện "Binh lủng", sau vá không. Server tính không lủng.
+  - Cách kiểm (Preview), hai chiều:
+    - xếp K-high đồng chất ở chi đầu (chi 1), A-2-3-4-5 đồng chất ở chi giữa ⇒ KHÔNG báo lủng;
+    - đảo hai chi ⇒ báo "Binh lủng";
+    - thùng phá sảnh lớn 10-J-Q-K-A ở chi 1, A-2-3-4-5 ở chi giữa ⇒ không lủng; đảo lại ⇒ lủng (như trước vá).
+  - Sau khi bản build có vá ra (không trước): đóng băng lại kho `go88-fouls.json` bằng `tools/maubinh-diff/go88-labels.mjs --freeze`
+    (§13.1). Bài "16 cặp dạng" của `Go88ClientOracleTests` đổi thành 0 cặp.
   - Preview Go88 (`getMark` và `MauBinhController.updateTextBinh` đã biên dịch, trên tay dựng tạm):
     - điểm: A-5 đồng chất 549, 2-6 550, 9-K 557, 10-A 558;
     - chi giữa A-5, chi đầu 9-K đồng chất: không báo lủng; đảo hai chi: "Binh lủng";
     - chi giữa A-5, chi đầu 10-A: không lủng; đảo: lủng (như trước vá);
     - đối chứng, cùng tay với công thức cũ thay vào lúc chạy: A-5 ra 558 và hai lần báo lủng ngược lại.
   - Preview Hitclub: cùng điểm, cùng chữ "Binh lủng", cùng đối chứng.
-  - Ngoài Mậu Binh: Poker (`subgames/poker/scripts/T650/PokerController.ts:657-661`) chọn 5 lá sáng theo cùng điểm. Với A-2-3-4-5-6 đồng
-    chất, giờ Poker sáng 2-6, đúng luật Poker. Mini Poker và Xì Tố chỉ đọc dải điểm, không đổi.
   - Làn So luật nhóm A đã đóng băng lại `go88-fouls.json` từ bản build `b29a73f31` (14/12): commit `aef1e6aa` trên nhánh
     portal/rules-a-3. Có 4 chi đổi điểm (A-2-3-4-5 đồng chất 549) và 0 nhãn đổi. Kho lấy từ bản build chưa phát hành: nếu MB1 không được
     phát hành thì phải bỏ commit đó.
@@ -867,7 +842,28 @@ khi chúng được phát hành (lead cổng 14/12).
   - Lượt editor (Go88 rồi Hitclub, lần lượt, khoá `editor-build` 22:19–23:02): 0 dòng "Backup unused meta file", builtin-extensions
     không đổi, cây sạch. Hai bảng băm của gói 14/12 không đổi.
 
-- **Vá L1 — Live Tài Xỉu / Xóc Đĩa đời B: game không có video thì không có TV (bảo mật)** (lead cổng 14/12, theo commit `f243a4fa` của
+- **L1 — Live đời B: ẩn TV** (lead cổng chốt 14/12, [`HOP-DONG-LIVE.md`](HOP-DONG-LIVE.md) mục 0 câu 5; làn Live đời B nêu; làn Client
+  đời B ĐÃ LÀM `638326123`, Preview ĐẠT 14/12, chờ gói). Cùng một bản build với Hitclub (`../hitclub/VA-CLIENT.md`, cùng mục). Công tắc
+  2305 / 2306 KHÔNG mở trước khi bản build có vá này phát hành. (L2 — ô lịch sử cược XĐ — BỎ: xem dưới.)
+  - **L1 — ẩn TV khi game không có video (bảo mật, đi trước).** `setTVUrl()` chạy mỗi lần mở game: TX `T099/TXLiveController.ts:117` (và
+    `:594`, `:769`), XĐ `T774/XDLiveController.ts:369` (và `:1682`). Nó dựng `homeUrl + urlHtml + "?token=" + <access token> + …`
+    (`T099/TXLiveController.ts:1233-1272`, `T774/XDLiveController.ts:1538-1577`). Hai game không có video ⇒ profile không có
+    `livestreamGames[gid]` ⇒ `urlHtml` rỗng ⇒ webview TV mở trang chủ của cổng với access token trong query, mỗi lần mở game.
+    Sửa trong thân `setTVUrl` (trước vá TX `:1233-1235`, XĐ `:1538-1540`; sau vá TX `:1233-1247`, XĐ `:1538-1552`), để mọi chỗ gọi đều được:
+    `urlHtml(gid)` rỗng (`StringUtil.isNullOrEmpty`) ⇒ gán `tivi.url = ""`, `disableTV(false)` (TV ra ngoài màn hình, y = 5000), tắt node TV.
+    Gán `""` thay cho "không gán" (lead cổng duyệt): mọi chỗ bật TV lại đều hỏi `"" !== this.tivi.url` (TX `:560, :584, :1202`; XĐ `:1111,
+    :1697, :1762`), `setTVCorner` gán `""` rồi gọi lại `setTVUrl(false)`; `reloadStream` chỉ bật lại node, node vẫn ngoài màn hình. Có
+    `urlHtml` ⇒ như cũ.
+  - **L2 — ô lịch sử cược XĐ Live: BỎ** (lead cổng 14/12 tối). Popup `LSCViewXDLive` / `LSCViewXDLive2` không có cột "Kết quả" (chỉ Phiên /
+    Thời Gian / Tổng Cược / Tiền Thắng / Chi Tiết Chơi); `lbResult2` đè lên "Chi Tiết Chơi". Ô "Chi Tiết Chơi" hiện NGUYÊN VĂN
+    `game_your_bet` (`T774/LSCXDLiveItem.ts:15-19`) ⇒ server ghi kết quả trong chữ đó, hai dòng (`HOP-DONG-LIVE.md` §5); làn Client đời B đã
+    Preview chuỗi dài nhất ĐẠT. Không vá client.
+  - **Người chơi thấy gì khác**: khung TV của TX Live và XĐ Live trống (ẩn) thay cho trang chủ thu nhỏ trong khung.
+  - Cách kiểm (Preview): profile không `livestreamGames` ⇒ mở TX Live, XĐ Live ⇒ 0 iframe, 0 yêu cầu mang token, 0 lỗi, 0 vi phạm CSP; profile
+    có `livestreamGames[gid].urlHtml` ⇒ TV gán như cũ (ĐẠT 14/12 ở cả hai client).
+
+- **Vá L1 — Live Tài Xỉu / Xóc Đĩa đời B: game không có video thì không có TV (bảo mật)**: phần làm và đo của làn Client đời B; đặc tả
+  của làn Live ở mục ngay trên (lead cổng 14/12, theo commit `f243a4fa` của
   nhánh `portal/live-genb`: hợp đồng Live của Go88 trên nhánh đó, mục 0 câu 5). Commit `638326123` (Hitclub `5e696be41`). Công tắc
   2305 / 2306 không mở trước khi bản build có vá này phát hành.
   - Lỗi:
