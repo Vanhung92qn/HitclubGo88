@@ -93,7 +93,12 @@ const KNOWN_DEFECTS = {
 // And only on the build the portal lead reviewed (14/12): its commit AND its table of sha256 as the site serves it (genb-local.mjs
 // hashes the files) — the same commit with another table is red; a later build that still has LD1 is red until reviewed again.
 // The fix is the client's (Go88 VA-CLIENT, "Vá LD1"): with it built, this goes.
-const LOG_DEVICE_DEFECT = new Map([['go88 b29a73f31fbf124d78cd22af43915d9f635fc294', 'd4af0dba0b878947939b195ca92960286efe2c7cf164ba9ec2894fc4977bfc23']]);
+// The release candidate 6c6370ff7 (Go88) still has LD1 (git log 41bdc9a86..6c6370ff7: no LD1 patch; VA-CLIENT.md, "Vá LD1": not done):
+// reviewed again by the portal lead (15/12) for e2e E4 of the card tables, on its own table of sha256 alone.
+const LOG_DEVICE_DEFECT = new Map([
+  ['go88 b29a73f31fbf124d78cd22af43915d9f635fc294', 'd4af0dba0b878947939b195ca92960286efe2c7cf164ba9ec2894fc4977bfc23'],
+  ['go88 6c6370ff743a35dac7c4a40afffb798a3c06b984', 'cab7c1177d72e13667e86792be807c147ff132b0dfe90cd9de70a218c4bc289e'],
+]);
 const NAME = /^[a-z0-9]{6,20}$/;
 if (!NAME.test(cfg.username)) throw new Error('the player\'s name is not one the server makes');
 
