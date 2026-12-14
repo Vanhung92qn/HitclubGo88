@@ -39,8 +39,11 @@ public sealed partial class CardTableSchemaTests(PostgresFixture fixture)
             "1:0:0:f:f,2:0:0:f:f",
             await db.ScalarAsync<string>("SELECT string_agg(concat_ws(':', slot, state, epoch, incarnation IS NOT NULL, ready_at IS NOT NULL), ',' ORDER BY slot) FROM game.card_host"));
         Assert.Equal("table_hold", await db.ScalarAsync<string>($"SELECT name FROM ledger.transaction_kind WHERE code = {(short)TransactionKind.TableHold}"));
+
+        // Every account kind of every migration (75: V581's house fund). A migration that adds an account kind changes this list in
+        // the same commit.
         Assert.Equal(
-            "1,2,3,10,11,20,21,22,23,24,25,26,27,28,29,30,31,32,40,41,50,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,90,91",
+            "1,2,3,10,11,20,21,22,23,24,25,26,27,28,29,30,31,32,40,41,50,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,90,91",
             await db.ScalarAsync<string>("SELECT string_agg(code::text, ',' ORDER BY code) FROM ledger.account_kind"));
 
         // The rake's sixteen pending accounts (measurement M1): open, empty, each where its shard's number says.
@@ -52,9 +55,11 @@ public sealed partial class CardTableSchemaTests(PostgresFixture fixture)
 
         // The schema says which games are hosted by their tables, each with its money model: game 1, Sâm Lốc (2, V051), Mậu
         // Binh (4, V080) and Phỏm (8, V070) hold per round (1); Liêng (5, V060), Poker (6, V110) and Xì Tố (7, V120) play from
-        // the table stack (2); not Tài Xỉu (the rollout's probe asks it).
+        // the table stack (2); the Hitclub and Go88 versions Sâm Lốc PairStraights (2002, V572), Mậu Binh ScaledScoops (2004, V580)
+        // and Phỏm RisingEats (2008, V579) hold per round (1); not Tài Xỉu (the rollout's probe asks it). A migration that adds a
+        // card game changes this list in the same commit.
         Assert.Equal(
-            "1:1,2:1,4:1,5:2,6:2,7:2,8:1",
+            "1:1,2:1,4:1,5:2,6:2,7:2,8:1,2002:1,2004:1,2008:1",
             await db.ScalarAsync<string>("SELECT string_agg(game_id::text || ':' || money_model::text, ',' ORDER BY game_id) FROM game.card_game"));
     }
 
