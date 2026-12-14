@@ -160,6 +160,13 @@ internal sealed class SimmsJsonC5Dialect(IIdentityService identity) : IC5Dialect
             : C5Admission.Refused(LoggedOutFrame);
     }
 
+    /// <summary>
+    /// Every bundle's chat (the same class in all eight, XD:1652-1849) pings every 15 s once its room is told (XD:1653, 1692-1701, 1811-1816;
+    /// only while <c>isConnected</c>, which waits for BACK_ROOM_DATA, 1722) and counts the PONG (1718-1719). The transport reconnects a socket
+    /// silent for 30 s — any frame counts —, checked every 5 s (1352-1356, 1485-1489, 1504-1529): a PONG every 30 s alone is at that edge; one for each ping keeps it 15 s off.
+    /// </summary>
+    public bool AnswersChatPing => true;
+
     public C5Extras ExtrasOf(string pageGameId) =>
         Bundles.TryGetValue(pageGameId, out var bundle)
             ? ExtrasOf(bundle)

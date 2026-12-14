@@ -25,7 +25,8 @@ internal interface IC5Dialect
 
     /// <summary>
     /// Who <paramref name="token"/> (not empty) stands for: a live login, or the frame its socket is told before it is closed. Run on
-    /// the host's database door within the admission budget; a token that could not be read throws (503: it may be good).
+    /// the host's database door within the admission budget; a token that could not be read throws (503: it may be good). The chat
+    /// socket's token is read here too (step C5): a refusal is its 401, the frame unsent.
     /// </summary>
     Task<C5Admission> AdmitAsync(string token, CancellationToken cancellationToken);
 
@@ -48,6 +49,13 @@ internal interface IC5Dialect
     /// (docs/cong/THIET-KE-C5-DOI-B.md §2.7): a seat asks it what the page reads — never which portal this is.
     /// </summary>
     C5Extras ExtrasOf(string pageGameId);
+
+    /// <summary>
+    /// Whether the chat socket answers a page's <c>PING</c> with a <c>PONG</c> (step C5, docs/cong/THIET-KE-C5-DOI-B.md §2.4, §2.8): what the page
+    /// does — the generation-B bundles ping their chat every 15 s and reconnect one silent for 30 s —, never which portal this is. The
+    /// <c>PONG</c> every <see cref="C5ChatSocket.KeepAlive"/> is sent either way.
+    /// </summary>
+    bool AnswersChatPing { get; }
 }
 
 /// <summary>

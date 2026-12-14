@@ -811,5 +811,6 @@ Tài liệu viết trước ngày đó ghi "bảng cuối `CLAUDE.md`": nghĩa l
 | điều trang C5 đọc NGOÀI các khung ghế dựng cho Sunwin (số dư, `roundId`; Sunwin: không gì) / chỗ rẽ cho biết trang đọc gì / trang này đọc gì (ghế hỏi, không hỏi cổng) | `C5Extras` (`C5Extras.None`) / `IC5Dialect.ExtrasOf` / `C5LiveSocket.Extras` | | | |
 | báo trang C5 số dư (102) / số dư câu trả lời cược hoặc tip đưa lại, nếu có / đọc số dư cho trang C5 (null khi hỏng, không bao giờ 0) · báo số dư sau kết quả ván có tiền | `C5LiveSocket.TellBalance` / `C5LiveSocket.TellBalanceIfAny` / `C5Balance.ReadAsync` · `C5Balance.TellAfterRoundAsync` | | | |
 | số ván Dealer gắn làm `roundId` vào khung trang C5 (đời B: XD, TXJ, BC; không gửi số 0) | `C5LiveSocket.WithRoundId` | | | |
+| chat C5 đáp mỗi `PING` của trang bằng một `PONG` ngay (đời B; Sunwin bỏ PING) | `IC5Dialect.AnswersChatPing` | | | |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.

@@ -18,7 +18,8 @@ namespace Platform.GameHost.Games.Live.C5;
 /// (<see cref="RoomFrame"/>: all three read <c>body.messages</c>, C5BCLChatController.ts, C5SBL_ChatController.ts,
 /// C5_RHLChatViewController.ts:78-84); a line it sends is dropped. A <c>PONG</c> every <see cref="KeepAlive"/> — a type the families
 /// know (C5SBL_Define.ts:35) or let pass: Bầu Cua and the Xóc Đĩa reconnect a chat silent for 60 s, their loading view shown while they
-/// do (C5BCLChatNetworkHandler.ts:51, 83, 159-162).
+/// do (C5BCLChatNetworkHandler.ts:51, 83, 159-162). A page whose dialect answers its pings (<see cref="IC5Dialect.AnswersChatPing"/>: the
+/// generation-B bundles, step C5) is also told a <c>PONG</c> for each <c>PING</c>, at once.
 /// </summary>
 /// <remarks>
 /// The transport keeps the rules of every socket of the host (<see cref="SocketConnection"/>), as <see cref="C5LiveSocket"/>: one
@@ -52,14 +53,17 @@ internal sealed partial class C5ChatSocket : IC5Socket, ILivestreamChatListener
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
     private readonly TokenBucket _messages;
+    private readonly bool _answersPing;
     private readonly Channel<Outgoing> _outbox = Channel.CreateBounded<Outgoing>(
         new BoundedChannelOptions(SendQueueCapacity) { SingleReader = true, SingleWriter = false, FullMode = BoundedChannelFullMode.Wait });
 
     private int _closing;
 
     /// <param name="roomId">The <c>room_id</c> of the socket's URL: a room only if a lane registered it.</param>
-    public C5ChatSocket(WebSocket socket, Session session, ILivestreamChat chat, string? roomId, TimeProvider time, ILogger logger)
+    /// <param name="answersPing">Whether a <c>PING</c> is answered (<see cref="IC5Dialect.AnswersChatPing"/>); else dropped, as Sunwin's.</param>
+    public C5ChatSocket(WebSocket socket, Session session, ILivestreamChat chat, string? roomId, TimeProvider time, ILogger logger, bool answersPing = false)
     {
+        _answersPing = answersPing;
         _socket = socket;
         _chat = chat;
         _room = string.IsNullOrEmpty(roomId) ? null : chat.RoomOfC5(roomId);
@@ -264,8 +268,12 @@ internal sealed partial class C5ChatSocket : IC5Socket, ILivestreamChatListener
                     Send(error);
                 }
             }
+            else if (type == "PING" && _answersPing)
+            {
+                Send(PongFrame);
+            }
 
-            // Anything else — a line of a page whose room nobody registered, its pings, what is not JSON — is dropped.
+            // Anything else — a line of a page whose room nobody registered, a Sunwin page's pings, what is not JSON — is dropped.
         }
     }
 
