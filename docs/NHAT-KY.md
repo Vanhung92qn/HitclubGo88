@@ -44,7 +44,7 @@ Mục mới nhất ở trên cùng.
   | M5MARK | `ScaledScoopsRules.Mark` trả lại 558 (thứ tự cũ) | 15 thuần (9 ca thua mọi TPS, mọi chi, K-high ăn chi 1, tự xếp, 2 ca lệch, 16 cặp) + 1 host (hết giờ) |
   | M5FLAT | bản Sunwin chấm như 2004 (549) | 14 thuần, trong đó **bản ghi vàng Sunwin M1** + 2 host |
   | M5AUTO | `AutoArrange` chấm bằng điểm client | tự xếp 96 tay + host (hết giờ) |
-  | M5CONTEST | `RowContest` so bằng điểm client | 9 ca thua mọi TPS (Sunwin vẫn đúng) + K-high ăn chi 1 |
+  | M5CONTEST | `RowContest` so bằng điểm client | 8 ca thua TPS 6-high … K-high + K-high ăn chi 1 (ca thùng phá sảnh lớn vẫn đúng: hai bên 558, so lá) |
   | M5FOUL | `ScaledScoopsRules.IsFouled` trên điểm client | 2 ca lệch + tự xếp 96 tay |
 
   Khôi phục, build `--no-incremental` lại: thuần 219/219, host 25/25, Architecture 96/96.
