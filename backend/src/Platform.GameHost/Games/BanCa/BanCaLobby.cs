@@ -186,7 +186,7 @@ internal sealed partial class BanCaLobby(BanCaConnection connection, Session pla
     private async Task<JsonObject[]> LoginAsync(CancellationToken cancellationToken)
     {
         var wallet = await WalletAsync(cancellationToken);
-        var rooms = await services.Database.BoundedAsync(services.Store.ReadRoomsAsync, cancellationToken);
+        var rooms = await services.Database.BoundedAsync(ct => services.Store.ReadRoomsAsync(gameId, ct), cancellationToken);
         var jackpots = await services.Database.BoundedAsync(ct => services.Store.ReadJackpotsAsync(gameId, ct), cancellationToken);
         var lobbyPlayer = new BanCaLobbyPlayer(player.PlayerId, player.DisplayName, Cc30Rest.AvatarOf(player.PlayerId), wallet);
         return
@@ -204,7 +204,7 @@ internal sealed partial class BanCaLobby(BanCaConnection connection, Session pla
     /// <summary>1005: the app shown again in the lobby (CC/r054/gfLobbyLayer.ts:95-97) — the wallet, read again.</summary>
     private async Task<JsonObject[]> ResumeAsync(CancellationToken cancellationToken)
     {
-        var rooms = await services.Database.BoundedAsync(services.Store.ReadRoomsAsync, cancellationToken);
+        var rooms = await services.Database.BoundedAsync(ct => services.Store.ReadRoomsAsync(gameId, ct), cancellationToken);
         return [BanCaFrames.LobbyResume(await WalletAsync(cancellationToken), DragonBalls.InfoPage(Rooms.Of(rooms, RoomKind.Dragon)))];
     }
 
@@ -231,7 +231,7 @@ internal sealed partial class BanCaLobby(BanCaConnection connection, Session pla
             return [BanCaFrames.SystemMessage(BanCaWire.Codes.Maintenance)];
         }
 
-        var rules = Rooms.Of(await services.Database.BoundedAsync(services.Store.ReadRoomsAsync, cancellationToken), room);
+        var rules = Rooms.Of(await services.Database.BoundedAsync(ct => services.Store.ReadRoomsAsync(gameId, ct), cancellationToken), room);
         if (await services.Database.BoundedAsync(ct => services.Store.FindOpenAsync(player.PlayerId, ct), cancellationToken) is { } open)
         {
             var closed = await services.Database.BoundedAsync(ct => services.Store.CloseAsync(open.Id, ct), cancellationToken);

@@ -235,7 +235,7 @@ public sealed class BanCaReconciliationTests(PostgresFixture fixture)
             LedgerCommand.Create(IdempotencyKey.From("test:banca-jackpot:1"), TransactionKind.Transfer, [new Posting(house, -1), new Posting(pondJackpot, 1)]),
             Ct)).Status);
         // Room 3's seed raised over what its jackpot holds.
-        await AsOwnerAsync(db, "UPDATE game.banca_jackpot SET seed = seed * 2 WHERE room_kind = 3");
+        await AsOwnerAsync(db, "UPDATE game.banca_jackpot SET seed = seed * 2 WHERE game_id = 400 AND room_kind = 3");
         // The gun said to have fired one more than its shots; the missed free bullet said caught, with no catch.
         await AsOwnerAsync(db, $"UPDATE game.banca_cannon SET fired = fired + 1 WHERE session_id = {tamer.SessionId}");
         await AsOwnerAsync(db, $"UPDATE game.banca_cannon_shot SET outcome = 2 WHERE session_id = {tamer.SessionId} AND bullet_id = 12");
@@ -244,8 +244,8 @@ public sealed class BanCaReconciliationTests(PostgresFixture fixture)
 
         var broken = await Reconciler(db).RunAsync(Ct);
         Assert.Equal([hunter.SessionId], Subjects(broken, ReconciliationCheck.BanCaPopPaidWhatItsJackpotHeld));
-        Assert.Equal([4L], Subjects(broken, ReconciliationCheck.BanCaJackpotMovesOnlyWithItsRoom));
-        Assert.Equal([3L], Subjects(broken, ReconciliationCheck.BanCaJackpotHoldsItsSeed));
+        Assert.Equal([400_000_000_004L], Subjects(broken, ReconciliationCheck.BanCaJackpotMovesOnlyWithItsRoom));
+        Assert.Equal([400_000_000_003L], Subjects(broken, ReconciliationCheck.BanCaJackpotHoldsItsSeed));
         Assert.Equal([tamer.SessionId], Subjects(broken, ReconciliationCheck.BanCaRoarKilledWithinItsWorth));
         Assert.Equal([tamer.SessionId], Subjects(broken, ReconciliationCheck.BanCaCannonFiresWhatItWasGranted));
         Assert.Equal([tamer.SessionId], Subjects(broken, ReconciliationCheck.BanCaCannonShotGoesOneWay));

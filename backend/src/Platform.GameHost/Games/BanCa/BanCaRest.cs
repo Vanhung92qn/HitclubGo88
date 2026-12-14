@@ -30,11 +30,12 @@ internal static class BanCaRest
     /// the lobby's <c>bc</c>; none named: every one), its virtual ones among them. A room without a jackpot, or a page past the end: an
     /// empty page.
     /// </summary>
-    public static async Task JackpotsAsync(HttpContext http, BanCaServices services, BanCaVirtualHistory virtualHistory)
+    public static async Task JackpotsAsync(HttpContext http, BanCaServices services, BanCaVirtualHistory virtualHistory, BanCaVersion version)
     {
         ArgumentNullException.ThrowIfNull(http);
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(virtualHistory);
+        ArgumentNullException.ThrowIfNull(version);
         var query = http.Request.Query;
         if (!int.TryParse(query["roomType"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var room) || room is not ((int)RoomKind.Dragon or (int)RoomKind.Frog))
         {
@@ -57,8 +58,8 @@ internal static class BanCaRest
                 {
                     var invented = Filtered(await virtualHistory.ShownAsync((RoomKind)room, ct).ConfigureAwait(false), bets);
                     return invented.Count == 0
-                        ? await services.Store.ReadPopPageAsync((short)room, bets, from, size, ct).ConfigureAwait(false)
-                        : Merge(await services.Store.ReadPopPageAsync((short)room, bets, 0, checked(from + size), ct).ConfigureAwait(false), invented, from, size);
+                        ? await services.Store.ReadPopPageAsync(version.GameId, (short)room, bets, from, size, ct).ConfigureAwait(false)
+                        : Merge(await services.Store.ReadPopPageAsync(version.GameId, (short)room, bets, 0, checked(from + size), ct).ConfigureAwait(false), invented, from, size);
                 },
                 http.RequestAborted);
             await http.Response.WriteAsJsonAsync(

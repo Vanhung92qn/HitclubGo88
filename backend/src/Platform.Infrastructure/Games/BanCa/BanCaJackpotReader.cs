@@ -27,7 +27,7 @@ public sealed class BanCaJackpotReader(NpgsqlDataSource dataSource)
             SELECT max(coalesce(nullif(a.balance, 0), j.seed))
               FROM game.banca_jackpot AS j
               LEFT JOIN ledger.account AS a ON a.kind = $1 AND a.owner_id = $2 + j.room_kind
-             WHERE EXISTS (SELECT 1 FROM game.game_switch AS sw WHERE sw.game_id = $3 AND sw.open)
+             WHERE j.game_id = $3 AND EXISTS (SELECT 1 FROM game.game_switch AS sw WHERE sw.game_id = $3 AND sw.open)
             """,
             QuickStatement);
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = (short)AccountKind.JackpotReal });

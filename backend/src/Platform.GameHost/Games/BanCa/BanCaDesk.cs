@@ -1549,7 +1549,7 @@ internal sealed partial class BanCaDesks(BanCaServices services, TimeProvider ti
 
         var row = await services.Database.BoundedAsync(ct => services.Store.ReadDeskAsync(deskId, ct), cancellationToken).ConfigureAwait(false)
             ?? throw new InvalidOperationException($"No desk {deskId}.");
-        var rooms = await services.Database.BoundedAsync(services.Store.ReadRoomsAsync, cancellationToken).ConfigureAwait(false);
+        var rooms = await services.Database.BoundedAsync(ct => services.Store.ReadRoomsAsync(row.GameId, ct), cancellationToken).ConfigureAwait(false);
         var desk = new BanCaDesk(row, Rooms.Of(rooms, row.Room), DragonBalls.InfoPage(Rooms.Of(rooms, RoomKind.Dragon)), services, loggers, _stopping.Token);
         return _desks.AddOrUpdate(deskId, desk, (_, found) => found.IsRetired ? desk : found);
     }

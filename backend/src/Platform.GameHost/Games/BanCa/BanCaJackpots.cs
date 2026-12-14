@@ -75,7 +75,7 @@ internal sealed class BanCaJackpots(BanCaSessionStore store, BanCaSockets socket
             after = await store.LastPopIdAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        var pops = await store.ReadPopsAfterAsync(after, MostPops, cancellationToken).ConfigureAwait(false);
+        var pops = await store.ReadPopsAfterAsync(version.GameId, after, MostPops, cancellationToken).ConfigureAwait(false);
         bool moved;
         lock (_lock)
         {

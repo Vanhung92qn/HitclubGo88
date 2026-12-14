@@ -55,6 +55,9 @@ internal sealed class BanCaCrowd(BanCaVersion version, BanCaBotOptions options, 
     private IReadOnlyList<(CrowdIdentity Identity, string Name)> _known = [];
     private volatile BanCaBotSettings? _settings;
 
+    /// <summary>The version whose seats this crowd takes: its guests' switch is that version's (V590).</summary>
+    public short GameId => version.GameId;
+
     /// <summary>Whether this host may seat guests at all: its configuration and the game's line of the crowd's uses.</summary>
     public bool Configured => options.Enabled && options.MostPerDesk > 0 && uses.Of(version.GameId) is not null;
 
@@ -739,7 +742,7 @@ internal sealed partial class BanCaCrowdRoster(BanCaCrowd crowd, BanCaSessionSto
             {
                 try
                 {
-                    if (await store.ReadBotSettingsAsync(stoppingToken).ConfigureAwait(false) is { } settings)
+                    if (await store.ReadBotSettingsAsync(crowd.GameId, stoppingToken).ConfigureAwait(false) is { } settings)
                     {
                         crowd.Set(settings);
                     }

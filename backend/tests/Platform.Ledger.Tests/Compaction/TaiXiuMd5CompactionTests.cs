@@ -161,16 +161,17 @@ public sealed class TaiXiuMd5CompactionTests(PostgresFixture fixture)
 
     /// <summary>
     /// V581 redefines ledger.compact_rounds as V555 does but for ONE edit: the commitments' count among kind 2's rows (the loop deletes
-    /// them by round_id, its default, before the rounds go). Every migration is read in the order EF applies them; a later definition of
-    /// the function turns this red, and has to be copied from V581's and carry this edit on.
+    /// them by round_id, its default, before the rounds go). Every migration is read in the order EF applies them. The definition after
+    /// it (V590's) carries this edit on: its own test (BanCaVersionMigrationTests) compares it with this one.
     /// </summary>
     [Fact]
     public void The_compaction_function_is_V555_s_but_for_the_md5_commitments()
     {
         var definitions = KeptJackpotPopTests.CompactRoundsDefinitions();
-        var newest = definitions[^1];
-        Assert.True(newest.Id == V581, $"{newest.Id} defines ledger.compact_rounds after V581: copy it from V581's, carry the commitments' count on, and teach this test.");
-        var before = definitions[^2];
+        var at = definitions.FindIndex(d => d.Id == V581);
+        Assert.True(at > 0);
+        var newest = definitions[at];
+        var before = definitions[at - 1];
         Assert.Equal(V555, before.Id);
 
         var expected = KeptJackpotPopTests.FunctionOf(before.Sql, KeptJackpotPopTests.CompactRoundsDefinition);

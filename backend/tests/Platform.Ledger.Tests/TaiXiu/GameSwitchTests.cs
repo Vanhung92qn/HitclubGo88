@@ -70,7 +70,8 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And Mậu Binh ScaledScoops (2004, V580), closed too.
         // And the gen-B portals' two live games (2305, 2306, V587), closed too, each with its lease row.
         // And Tài Xỉu MD5 (2100, V581), closed too, with its lease row; and Phỏm RisingEats (2008, V579), closed too.
-        Assert.Equal(68L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        // And Bắn Cá Hải Thần (2400, V590), closed too.
+        Assert.Equal(69L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
         Assert.False((await switches.ReadAsync(404, Ct))!.Open);
         Assert.False((await switches.ReadAsync(2, Ct))!.Open);
         Assert.False((await switches.ReadAsync(4, Ct))!.Open);
@@ -156,6 +157,13 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         Assert.False(md5.Open);
         Assert.Equal("migration V581", md5.ChangedBy);
         Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.lease WHERE game_id = 2100"));
+
+        // Bắn Cá Hải Thần (V590) comes in closed, with no lease: each player's session serves it, as Thiềm Thừ (400).
+        var haiThan = (await switches.ReadAsync(2400, Ct))!;
+        Assert.False(haiThan.Open);
+        Assert.Equal("migration V590", haiThan.ChangedBy);
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.lease WHERE game_id = 2400"));
+        Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.session_game WHERE game_id = 2400"));
     }
 
     /// <summary>
@@ -277,7 +285,8 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And Mậu Binh ScaledScoops' (V580).
         // And the gen-B portals' two live games' (V587).
         // And Tài Xỉu MD5's (V581), and Phỏm RisingEats' (V579).
-        Assert.Equal(68L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        // And Bắn Cá Hải Thần's (V590).
+        Assert.Equal(69L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
     }
 
     /// <summary>

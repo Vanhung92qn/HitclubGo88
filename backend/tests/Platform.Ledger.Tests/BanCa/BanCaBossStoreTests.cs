@@ -53,7 +53,7 @@ public sealed class BanCaBossStoreTests(PostgresFixture fixture)
 
         // The seed the rules say is the seed the rows hold; so is the share.
         Assert.Equal($"3:{BossJackpots.Seed}:{BossJackpots.ContributionBasisPoints}|4:{BossJackpots.Seed}:{BossJackpots.ContributionBasisPoints}", await db.ScalarAsync<string>(
-            "SELECT string_agg(room_kind || ':' || seed || ':' || contribute_bp, '|' ORDER BY room_kind) FROM game.banca_jackpot"));
+            "SELECT string_agg(room_kind || ':' || seed || ':' || contribute_bp, '|' ORDER BY room_kind) FROM game.banca_jackpot WHERE game_id = 400"));
         await AssertLedgerHoldsAsync(db);
     }
 
@@ -169,10 +169,10 @@ public sealed class BanCaBossStoreTests(PostgresFixture fixture)
         Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.banca_pop WHERE desk_id = {desk.Id}"));
 
         // The jackpot history: the room's pops of the levels named, the winner's name.
-        var history = await world.Store.ReadPopPageAsync((short)RoomKind.Dragon, [], 0, 5, Ct);
+        var history = await world.Store.ReadPopPageAsync(BanCaVersions.ThiemThuGameId, (short)RoomKind.Dragon, [], 0, 5, Ct);
         Assert.Equal((1L, Bullet, held), (history.Total, history.Lines.Single().Bet, history.Lines.Single().Amount));
-        Assert.Equal(0L, (await world.Store.ReadPopPageAsync((short)RoomKind.Dragon, [2_000], 0, 5, Ct)).Total);
-        Assert.Equal((1L, 0), ((await world.Store.ReadPopPageAsync((short)RoomKind.Dragon, [Bullet], 5, 5, Ct)).Total, (await world.Store.ReadPopPageAsync((short)RoomKind.Dragon, [Bullet], 5, 5, Ct)).Lines.Count));
+        Assert.Equal(0L, (await world.Store.ReadPopPageAsync(BanCaVersions.ThiemThuGameId, (short)RoomKind.Dragon, [2_000], 0, 5, Ct)).Total);
+        Assert.Equal((1L, 0), ((await world.Store.ReadPopPageAsync(BanCaVersions.ThiemThuGameId, (short)RoomKind.Dragon, [Bullet], 5, 5, Ct)).Total, (await world.Store.ReadPopPageAsync(BanCaVersions.ThiemThuGameId, (short)RoomKind.Dragon, [Bullet], 5, 5, Ct)).Lines.Count));
         await AssertLedgerHoldsAsync(db);
     }
 

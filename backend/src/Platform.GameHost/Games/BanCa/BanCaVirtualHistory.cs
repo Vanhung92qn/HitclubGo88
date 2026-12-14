@@ -14,7 +14,7 @@ namespace Platform.GameHost.Games.BanCa;
 /// 🔴 Display only: the invented pops appear in the jackpot history popup (<see cref="BanCaRest"/>) and nowhere else — no row, no
 /// money, no notice (1008, 2036), no report. A real pop always keeps its own line.
 /// </remarks>
-internal sealed class BanCaVirtualHistory(BanCaSessionStore store, TimeProvider time, BusinessCalendar calendar)
+internal sealed class BanCaVirtualHistory(BanCaSessionStore store, BanCaVersion version, TimeProvider time, BusinessCalendar calendar)
 {
     /// <summary>How long the crowd's names are kept between two reads.</summary>
     public static readonly TimeSpan NamesFor = TimeSpan.FromMinutes(10);
@@ -67,7 +67,7 @@ internal sealed class BanCaVirtualHistory(BanCaSessionStore store, TimeProvider 
             }
         }
 
-        var read = await store.ReadVirtualRoomAsync(room, cancellationToken).ConfigureAwait(false);
+        var read = await store.ReadVirtualRoomAsync(version.GameId, room, cancellationToken).ConfigureAwait(false);
         lock (_gate)
         {
             _rooms[room] = (now, read);

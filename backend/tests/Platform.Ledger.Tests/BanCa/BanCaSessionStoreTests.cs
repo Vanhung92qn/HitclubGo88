@@ -42,12 +42,12 @@ public sealed class BanCaSessionStoreTests(PostgresFixture fixture)
         Assert.False(await db.ScalarAsync<bool>("SELECT open FROM game.game_switch WHERE game_id = 400"));
         Assert.True(await db.ScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM game.session_game WHERE game_id = 400)"));
         Assert.Equal("ban_ca_session_escrow:f:f", await db.ScalarAsync<string>("SELECT concat_ws(':', name, allow_negative, singleton) FROM ledger.account_kind WHERE code = 72"));
-        Assert.Equal(3L, await db.ScalarAsync<long>("SELECT count(*) FROM game.banca_room"));
+        Assert.Equal(3L, await db.ScalarAsync<long>("SELECT count(*) FROM game.banca_room WHERE game_id = 400"));
         foreach (var room in Rooms.Defaults)
         {
             Assert.Equal(
                 $"{string.Join(',', room.Bets)}|{room.RtpBasisPoints}",
-                await db.ScalarAsync<string>($"SELECT array_to_string(bets, ',') || '|' || rtp_bp FROM game.banca_room WHERE room_kind = {(int)room.Kind}"));
+                await db.ScalarAsync<string>($"SELECT array_to_string(bets, ',') || '|' || rtp_bp FROM game.banca_room WHERE game_id = 400 AND room_kind = {(int)room.Kind}"));
         }
     }
 
@@ -123,7 +123,7 @@ public sealed class BanCaSessionStoreTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await CreateAsync(db, Ct);
 
-        var rooms = await world.Store.ReadRoomsAsync(Ct);
+        var rooms = await world.Store.ReadRoomsAsync(BanCaVersions.ThiemThuGameId, Ct);
 
         Assert.Equal(
             Rooms.Defaults.Select(room => (room.Kind, string.Join(',', room.Bets), room.RtpBasisPoints)),

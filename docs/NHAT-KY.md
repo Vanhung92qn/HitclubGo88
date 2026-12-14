@@ -3,6 +3,106 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Bắn Cá đời B, B2a: V590 — bảng theo phòng mang mã game, Hải Thần (2400) vào DB đóng (nhánh `portal/mini-genb`)
+
+- **Việc** (lead cổng duyệt B2a với các điều kiện ngày 14/12; lead chung chốt phương án B cho phép so bản trong lô nổ): sáu bảng theo
+  phòng và `banca_bot_settings` mang thêm `game_id`. Mọi truy vấn theo phòng của bộ lưu và bộ đối soát nay lọc theo bản. Bản 2400 vào
+  mọi database với công tắc đóng. Chưa có dây đời B (B3).
+- **Tệp chính**
+  - `V590_banca_versions.sql` + `20261214060000_BanCaHaiThan` (mốc từ dải dự phòng của lead cổng, SAU Phỏm `20261214055000`: DB test áp
+    theo đúng thứ tự production; dải `054000`–`054959` trả lại):
+    - `game_id` trên `banca_room`, `banca_jackpot`, `banca_virtual_board`, `banca_bot_settings`, `banca_pop_order`, `banca_pop`,
+      `banca_pop_kept`; khoá chính / khoá ngoại / chỉ mục theo (bản, phòng);
+    - `CHECK game_id IN (400, 2400)` trên phòng, bàn, phiên, guests;
+    - phiên → bàn và lần nổ → bàn theo `(desk_id, game_id)` (bàn có `UNIQUE (id, game_id)`); lần nổ → lệnh nổ theo
+      `(pop_order, game_id, room_kind)`;
+    - dòng 2400 = bản sao dòng 400 (phòng 1 và 3, hũ phòng 3, bảng ảo phòng 3, guests); phòng 4 chưa có cho 2400;
+    - công tắc 2400 đóng + `session_game`;
+    - 13 hàm admin V346–V349 viết lại, ghim `game_id = 400` (trang admin vẫn là của Thiềm Thừ);
+    - `ledger.compact_rounds` = bản V581, sửa đúng một chỗ: lần nổ giữ lại mang `game_id`.
+  - `BanCaVersions.HaiThanGameId` = 2400, `All` = [400, 2400].
+  - `BanCaSessionStore`: `SeedKeyOf` (400 giữ khoá production `banca:seed:<phòng>`, bản khác `banca:seed:<mã game>:<phòng>`), `SeedKeySql`
+    (bản SQL của nó). `ReadRoomsAsync`, `ReadBotSettingsAsync`, `ReadPopsAfterAsync`, `ReadVirtualRoomAsync`, `ReadPopPageAsync` nhận mã
+    game. `ReadLeversAsync`, lượt đọc mầm, `PopAsync` (lệnh nổ, mầm, ghi `game_id`) và `GrantCannonAsync` lọc theo bản.
+  - `BanCaJackpotReader`: lọc `j.game_id`.
+  - `LedgerReconciler.BanCa.cs`: Moves và Seed đi từ `banca_jackpot` của MỌI bản (chủ hũ `JackpotOwnerSql(j.game_id, j.room_kind)`, khoá
+    mầm `SeedKeySql`); đối tượng báo = chủ hũ. Bỏ `ThiemThuJackpotOwnerBase`. Cannon nối phòng theo (bản, phòng).
+  - GameHost: sảnh, bàn, tin hũ, trang lịch sử hũ, lịch sử ảo, guests đọc theo bản của mình.
+- **Nghiệp vụ đổi gì**: với Sunwin không có. Khoá mầm, chủ hũ, giá trị đọc của 400 giữ nguyên. Đối tượng báo của Moves và Seed đổi từ
+  "phòng" sang "chủ hũ" (400 000 000 003 thay cho 3). Không chỗ nào khoá cảnh báo hay chống báo trùng theo đối tượng: cảnh báo
+  "đối soát bẩn" có khoá `maintenance/reconcile_dirty`, không kèm đối tượng (`MaintenanceVerdict.cs:428`; `OpsAlertPolicy.cs:86-99`, chỉ
+  bốn loại khoá theo đối tượng, không có loại đối soát nào); đổi chữ không báo lại (`OpsAlertPolicy.cs:131-152`). Đối tượng chỉ được lưu
+  vào lịch sử (`ReconcileRunStore.cs:19`) và hiện "#…" (`CardOperations.tsx:68`); trang slot lọc theo tên phép kiểm
+  (`SlotSectionAdmin.cs:48-50`). Vi phạm cũ, nếu có, không thành cảnh báo mới sau deploy.
+- **Phép so bản trong lô nổ (phương án B, lead chung chốt)**: bỏ phép so `applied.GameId` trong `WritePoppingAsync`. Hũ bị khoá trước
+  khi đọc phiên dựa vào HAI thứ: phép kiểm bàn của `ApplyAsync` (lô phải ở đúng bàn của phiên) và `trg_banca_desk_guard` (bàn không đổi
+  bản). Comment ở chỗ khoá hũ nói rõ điều này. Phép so `applied.Room` ở ngay đó cùng hình dạng (thừa vì cùng hai lý do), để nguyên.
+- **Cửa sổ deploy** (host cũ = mã B1, main `00d96fc1`, chạy trên lược đồ V590 cho tới khi được khởi động lại). Mọi chỗ mã cũ đọc các
+  bảng theo phòng mà không lọc bản (dòng trong `BanCaSessionStore.cs` cũ trừ khi ghi khác), và việc nó làm khi gặp HAI dòng:
+  - `:140` `ReadRoomsAsync`: lấy hết, `ORDER BY room_kind`. Nơi dùng (`BanCaLobby.cs:189/207/234`, `BanCaDesk.cs:1552`) chỉ gọi
+    `Rooms.Of` = dòng đầu tiên của phòng. `Rooms.Validate` (ném lỗi khi trùng phòng) không được gọi trên dữ liệu DB. Hai bản giống nhau
+    ⇒ cùng giá trị. Nếu admin đổi RTP trong cửa sổ, chỉ dòng 400 đổi (hàm admin đã ghim), host cũ có thể đọc bản sao 2400 cũ: lệch tỉ
+    lệ, không lệch tiền.
+  - `:176` mầm hũ trong `SeedJackpotAsync` và `:1366` trong `PopAsync`: `ExecuteScalar` lấy dòng đầu; mầm giống nhau, không hàm admin
+    nào đổi mầm.
+  - `:235` `ReadBotSettingsAsync`: `WHERE id = 1` ⇒ đúng một dòng (của 400; dòng 2400 có `id` NULL).
+  - `:250` `ReadLeversAsync`: phòng × lệnh nổ chờ, lấy dòng đầu. Lệnh nổ chỉ có của 400 nên hai dòng mang cùng lệnh. Lưu ý RTP như `:140`.
+  - `:422` `ReadVirtualRoomAsync`: phòng 3 ra 2 × 2 × 2 dòng, lấy dòng đầu. Bật/tắt bảng ảo trong cửa sổ có thể chưa thấy; chỉ hiển thị.
+  - `:1443` `GrantCannonAsync`: nối phòng chỉ cho bàn phòng 4, mà 2400 không có phòng 4 ⇒ một dòng.
+  - `:1394` ghi lần nổ không có `game_id` ⇒ mặc định 400, khoá ngoại mới vẫn thoả. `:1351`, `:1417` lệnh nổ theo id.
+  - `:360/:394/:447/:476/:1813` đọc lần nổ: trong cửa sổ không thể có lần nổ 2400 (công tắc đóng, không có bàn 2400). `:490`
+    `LastPopIdAsync` là con trỏ trên một dãy id chung, cố ý không theo bản (B2a giữ nguyên).
+  - `BanCaJackpotReader.cs:28`: lấy max trên các dòng nối với chủ hũ 400 ⇒ cùng giá trị.
+  - Bộ đối soát cũ (`LedgerReconciler.BanCa.cs`):
+    - Seed (`:278`): dòng hũ 2400 phòng 3 nối vào tài khoản của 400 (chủ hũ tính theo phòng). Không báo nhầm khi sổ sạch vì mầm giống;
+      một vi phạm thật sẽ bị báo HAI lần (đếm gấp đôi). Ghi lại để không ai hoảng.
+    - Cannon (`:315`): chỉ phòng 4, một dòng.
+    - Moves chỉ trong dải 400; Batch và Pop theo `d.game_id` của bàn.
+  - Hàm admin: thay trong CÙNG V590, ghim 400. `BanCaAdmin.cs` (Api) chỉ gọi hàm; không chỗ C# nào khác đọc các bảng này.
+  - Không chỗ nào đổi tiền. Hệ quả tệ nhất: host cũ đọc giá trị RTP / bảng ảo cũ nếu admin đổi đúng trong cửa sổ; đối soát cũ đếm đôi
+    một vi phạm có thật.
+  - Dòng 2400 bằng dòng 400 tại lúc V590 chép. Chỉ hai hàm admin làm hai dòng lệch nhau: `admin_set_banca_rtp` và
+    `admin_set_banca_virtual_board` (đã ghim 400). Lệnh nổ, guests (`id = 1`) và mầm không lệch được. Bước deploy (lead cổng ghi): không
+    đổi cấu hình Bắn Cá trong admin từ lúc migrator chạy tới lúc gamehost mới lên.
+- **V591 (B2b) đi deploy RIÊNG sau V590**: bỏ mặc định `banca_pop.game_id` và cột `banca_bot_settings.id` mà host cũ còn cần. Lead chung
+  chốt: deploy V590, kiểm sau deploy, ít nhất một lượt đối soát sạch, rồi mới V591 ở vòng sau.
+- **Cạm bẫy**
+  - Bộ nén P7b giữ phiên mới nhất THEO TỪNG `game_id` (V357 `newest_banca … GROUP BY game_id`). Bài nén hai bản phải có một phiên mới
+    nhất cho mỗi bản, không thì phiên nổ của 2400 không bị nén.
+  - Bàn chèn bằng SQL tay cần `id` từ `nextval('game.banca_desk_id_seq')` (cột không có mặc định).
+  - Bài định nghĩa hàm nén của V581 (`TaiXiuMd5CompactionTests`) trước đây lấy "định nghĩa mới nhất"; nay tìm đúng V581, và V590 có bài
+    so riêng.
+- **Bài mới**
+  - `BanCaHaiThanTests` (6): phiên 2400 và phiên 400 cùng nổ phòng 3, sổ sạch; xu lạc và mầm vượt trên hũ của TỪNG bản (lặp
+    `BanCaVersions.All`) bị gọi đúng chủ hũ; phiên / lần nổ đổi bản bị khoá ngoại theo bản chặn; bàn không đổi bản (trigger, cả với
+    chủ DB); lô nổ ghi bàn của bản khác không ghi gì, hũ không đổi; nén giữ bản của lần nổ.
+  - `BanCaVersionTests`: khoá mầm và chủ hũ của hai bản, C# = SQL; phòng 3 hai bản mầm dưới hai khoá; 2400 không có phòng 4.
+  - `BanCaVersionMigrationTests` (3): migrate tới trước V590, chèn dòng mọi trạng thái (bàn mở/đóng phòng 1/3/4, phiên mở/đóng, lần
+    nổ có/không lệnh, lệnh chờ/đã lấy/huỷ, RTP + bảng ảo + guests đổi qua hàm admin cũ), migrate tiếp: dòng cũ y nguyên với game 400,
+    bản sao 2400 mang giá trị admin đặt cuối, quyền 13 hàm không đổi, chỉ 13 hàm + `compact_rounds` đọc bảng theo phòng; dòng 2400 = 400
+    trừ game; `compact_rounds` = V581 + một chỗ.
+  - GameHost `BanCaVersionNewsTests`: tin hũ của một bản chỉ tới socket cùng bản.
+  - Sửa bài cũ: `GameSwitchTests` thêm công tắc 2400 (68 → 69 sau khi rebase lên Phỏm 2008 của main); `LiveMigrationTests` thêm V590 vào 6 danh sách; Moves/Seed báo theo chủ hũ.
+- **Kiểm** (PG 55453)
+  - build `--no-incremental`: 0 cảnh báo, 0 lỗi;
+  - Ledger: Bắn Cá + nén (KeptJackpotPop, TaiXiuMd5Compaction, LoDeCompaction, CompactionForeignKey) + GameSwitch + LiveMigration +
+    RoundReconciliation: 201/202 (1 bỏ qua: benchmark B1);
+  - GameHost Bắn Cá 90/91: `BanCaGatewayTests.Fires_and_hits_through_the_socket_settle_bullet_by_bullet` hết giờ chờ khi máy nặng
+    (đồng hồ thật, cả lớp chạy 4 phút); chạy riêng 2/2 xanh. Bài chập chờn, ghi ở đây lần đầu;
+  - Architecture 96/96;
+  - lượt xanh cuối sau đột biến, trên build `--no-incremental`: Ledger Bắn Cá + nén + công tắc 115/116 (1 bỏ qua), GameHost tin hũ +
+    lịch sử hũ 4/4.
+- **Đột biến** (khôi phục bằng ghi tệp mới; cả 9 đỏ đúng bài, đúng lý do):
+  - A bỏ phép kiểm bàn của `ApplyAsync` ⇒ bài lô nổ ghi bàn bản khác đỏ. DB vẫn chặn (`fk_banca_pop_desk`, giao dịch quay lui), nhưng
+    thành lỗi khoá ngoại thay cho từ chối có tên;
+  - B `banca_desk_guard` (V340) bỏ `game_id` ⇒ bài bàn không đổi bản đỏ (UPDATE đi qua);
+  - C Moves chỉ bản 400 ⇒ đỏ; D Seed chỉ bản 400 ⇒ đỏ (bài lặp `BanCaVersions.All`);
+  - E khoá mầm bỏ mã game ⇒ 3 bài `BanCaVersionTests` đỏ;
+  - F bỏ `fk_banca_session_desk` ⇒ bài khoá ngoại đỏ (phiên đổi bản đi qua);
+  - G bản sao phòng 2400 thiếu một mức ⇒ 2 bài `BanCaVersionMigrationTests` đỏ;
+  - H `ReadPopsAfterAsync` bỏ lọc bản ⇒ tin nổ của 400 lọt vào 2400, đỏ;
+  - I `BanCaSockets.Jackpots` gửi mọi socket ⇒ `BanCaVersionNewsTests` đỏ.
+
 ## 2026-12-14 — Lead: gộp vá `d1` Xóc Đĩa Live HITCLUB (4 − `d1`) và publish lại live-monitor; soát V590 Bắn Cá B2a chưa đạt
 
 - **Gộp:** `e56bbfa5` + `455963a2` (làn Live đời B qua lead cổng), fast-forward từ `4bee08eb`, đã push; cây backend `f02a7b92`.
@@ -772,7 +872,8 @@ mốc: không làm. Không migration, không chỉ mục, không bớt hay nới
   - 2008 Phỏm `RisingEats` (làn So luật A);
   - 2400 Bắn Cá đời B `HaiThan` (làn Phương ngữ).
 - **Cấp số.** Lead chung cấp dải 14/12: V590–V599 + EF `20261215000000`–`235959`. Lead cổng chia:
-  - Bắn Cá: V590 (B2a: lược đồ + store + đối soát) và V591 (B2b: admin); EF `20261214054000`–`054959`.
+  - Bắn Cá: V590 (B2a: lược đồ + store + đối soát) và V591 (B2b: admin); EF V590 = `20261214060000`, V591 = `20261214061000`
+    (cấp lại cùng ngày từ dải dự phòng của lead cổng, cho xếp SAU Phỏm `20261214055000`; dải cấp lúc đầu trả lại).
   - Live đời B, hũ L5: V592; EF `20261215010000`–`015959`.
   - Laptop A: V593–V596; EF `20261215020000`–`045959`.
   - Laptop B: V597–V599; EF `20261215050000`–`075959`.

@@ -8,46 +8,91 @@ using Platform.Ledger.Tests.Infrastructure;
 namespace Platform.Ledger.Tests.BanCa;
 
 /// <summary>
-/// Bắn Cá's game id as a value (step B1 of docs/cong/go88/HOP-DONG-BAN-CA.md): Thiềm Thừ (400) keeps the jackpot owners and the seed
-/// keys production holds, the database names a version's jackpot as the code does — Hải Thần's (2400) too, past a smallint's product —,
-/// and a game id that names no version opens nothing and seeds nothing.
+/// Bắn Cá's game id as a value (steps B1 and B2a of docs/cong/go88/HOP-DONG-BAN-CA.md): Thiềm Thừ (400) keeps the jackpot owners and the
+/// seed keys production holds, Hải Thần (2400) seeds its own under a key of its own, the database names a version's jackpot and its seed
+/// key as the code does, and a game id that names no version opens nothing and seeds nothing.
 /// </summary>
 public sealed class BanCaVersionTests(PostgresFixture fixture)
 {
+    /// <summary>A game id of no version of Bắn Cá.</summary>
+    private const short NoVersion = 401;
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public void Thiem_Thu_seeds_its_jackpots_under_the_keys_production_holds()
+    public void Each_version_seeds_its_jackpots_under_a_key_of_its_own_and_Thiem_Thu_under_the_keys_production_holds()
     {
         Assert.Equal("banca:seed:3", BanCaSessionStore.SeedKeyOf(BanCaVersions.ThiemThuGameId, RoomKind.Dragon));
         Assert.Equal("banca:seed:4", BanCaSessionStore.SeedKeyOf(BanCaVersions.ThiemThuGameId, RoomKind.Frog));
         Assert.Equal(400_000_000_003, BanCaGame.JackpotOwnerOf(BanCaVersions.ThiemThuGameId, RoomKind.Dragon));
         Assert.Equal(400_000_000_004, BanCaGame.JackpotOwnerOf(BanCaVersions.ThiemThuGameId, RoomKind.Frog));
+        Assert.Equal("banca:seed:2400:3", BanCaSessionStore.SeedKeyOf(BanCaVersions.HaiThanGameId, RoomKind.Dragon));
+        Assert.Equal(2_400_000_000_003, BanCaGame.JackpotOwnerOf(BanCaVersions.HaiThanGameId, RoomKind.Dragon));
 
-        // Another version's key is B2a's to name with its rows: never Thiềm Thừ's, which would make one seed of two jackpots.
-        Assert.Throws<ArgumentOutOfRangeException>(() => BanCaSessionStore.SeedKeyOf(2400, RoomKind.Dragon));
+        // Every version's every jackpot room: a key and an owner of its own.
+        var jackpots = BanCaVersions.All.SelectMany(game => new[] { RoomKind.Dragon, RoomKind.Frog }.Select(room => (game, room))).ToList();
+        Assert.Equal(4, jackpots.Count);
+        Assert.Equal(jackpots.Count, jackpots.Select(j => BanCaSessionStore.SeedKeyOf(j.game, j.room)).Distinct().Count());
+        Assert.Equal(jackpots.Count, jackpots.Select(j => BanCaGame.JackpotOwnerOf(j.game, j.room)).Distinct().Count());
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => BanCaSessionStore.SeedKeyOf(NoVersion, RoomKind.Dragon));
     }
 
     [Fact]
-    public async Task The_database_names_a_versions_jackpot_as_the_code_does()
+    public async Task The_database_names_a_versions_jackpot_and_its_seed_key_as_the_code_does()
     {
         await using var db = await fixture.CreateDatabaseAsync();
-        await using var command = db.Admin.CreateCommand($"SELECT {BanCaGame.JackpotOwnerSql("$1", "$2")}");
+        await using var command = db.Admin.CreateCommand(
+            $"SELECT {BanCaGame.JackpotOwnerSql("$1", "$2")} || '|' || {BanCaSessionStore.SeedKeySql("$1", "$2")}");
         var game = command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint });
         var room = command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint });
         var named = 0;
-        foreach (var gameId in new short[] { BanCaVersions.ThiemThuGameId, 2400, short.MaxValue })
+        foreach (var gameId in BanCaVersions.All)
         {
             foreach (var kind in new[] { RoomKind.Dragon, RoomKind.Frog })
             {
                 game.Value = gameId;
                 room.Value = (short)kind;
-                Assert.Equal(BanCaGame.JackpotOwnerOf(gameId, kind), (long)(await command.ExecuteScalarAsync(Ct))!);
+                Assert.Equal(
+                    $"{BanCaGame.JackpotOwnerOf(gameId, kind)}|{BanCaSessionStore.SeedKeyOf(gameId, kind)}",
+                    (string)(await command.ExecuteScalarAsync(Ct))!);
                 named++;
             }
         }
 
-        Assert.Equal(6, named);
+        // The owner past a smallint's product too: the game id is widened before it.
+        await using var widest = db.Admin.CreateCommand($"SELECT {BanCaGame.JackpotOwnerSql($"{short.MaxValue}::smallint", "3::smallint")}");
+        Assert.Equal(BanCaGame.JackpotOwnerOf(short.MaxValue, RoomKind.Dragon), (long)(await widest.ExecuteScalarAsync(Ct))!);
+        Assert.Equal(4, named);
+    }
+
+    /// <summary>
+    /// Room 3 of both versions seeded: two jackpots, two seeds, two keys — the house paid both. Under one key the second seed would be the
+    /// first's (or a conflict), and one of the two jackpots would hold nothing.
+    /// </summary>
+    [Fact]
+    public async Task Room_3_of_both_versions_is_seeded_twice_under_two_keys()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await BanCaWorld.CreateAsync(db, Ct);
+        var house = await world.HouseAsync(Ct);
+
+        Assert.Equal(BossJackpots.Seed, await world.Store.SeedJackpotAsync(BanCaVersions.ThiemThuGameId, RoomKind.Dragon, Ct));
+        Assert.Equal(BossJackpots.Seed, await world.Store.SeedJackpotAsync(BanCaVersions.HaiThanGameId, RoomKind.Dragon, Ct));
+        // Asked again, each finds its own: nothing more moves.
+        Assert.Equal(BossJackpots.Seed, await world.Store.SeedJackpotAsync(BanCaVersions.HaiThanGameId, RoomKind.Dragon, Ct));
+
+        Assert.Equal(
+            $"400000000003:{BossJackpots.Seed}:banca:seed:3,2400000000003:{BossJackpots.Seed}:banca:seed:2400:3",
+            await db.ScalarAsync<string>(
+                $"""
+                SELECT string_agg(a.owner_id || ':' || a.balance || ':' || x.idempotency_key, ',' ORDER BY a.owner_id)
+                  FROM ledger.account AS a
+                  JOIN ledger.entry AS e ON e.account_id = a.id
+                  JOIN ledger.transaction AS x ON x.id = e.transaction_id
+                 WHERE a.kind = {(short)AccountKind.JackpotReal}
+                """));
+        Assert.Equal(house - 2 * BossJackpots.Seed, await world.HouseAsync(Ct));
     }
 
     [Fact]
@@ -56,12 +101,17 @@ public sealed class BanCaVersionTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await BanCaWorld.CreateAsync(db, Ct);
 
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => world.Store.OpenDeskAsync(2400, RoomKind.Dragon, seed: 1, TimeSpan.Zero, Ct));
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => world.Store.OpenDeskAsync(2400, RoomKind.Normal, seed: 1, TimeSpan.Zero, Ct));
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => world.Store.SeedJackpotAsync(2400, RoomKind.Frog, Ct));
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => world.Store.FindSeatAsync(2400, RoomKind.Normal, Ct));
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => world.Store.ReadJackpotsAsync(2400, Ct));
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => world.Store.ReadLeversAsync(2400, RoomKind.Normal, Ct));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => world.Store.OpenDeskAsync(NoVersion, RoomKind.Dragon, seed: 1, TimeSpan.Zero, Ct));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => world.Store.OpenDeskAsync(NoVersion, RoomKind.Normal, seed: 1, TimeSpan.Zero, Ct));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => world.Store.SeedJackpotAsync(NoVersion, RoomKind.Frog, Ct));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => world.Store.FindSeatAsync(NoVersion, RoomKind.Normal, Ct));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => world.Store.ReadJackpotsAsync(NoVersion, Ct));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => world.Store.ReadLeversAsync(NoVersion, RoomKind.Normal, Ct));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => world.Store.ReadRoomsAsync(NoVersion, Ct));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => world.Store.ReadBotSettingsAsync(NoVersion, Ct));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => world.Store.ReadVirtualRoomAsync(NoVersion, RoomKind.Dragon, Ct));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => world.Store.ReadPopsAfterAsync(NoVersion, 0, 10, Ct));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => world.Store.ReadPopPageAsync(NoVersion, (short)RoomKind.Dragon, [], 0, 5, Ct));
 
         Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.banca_desk"));
         Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM ledger.account WHERE kind = {(short)AccountKind.JackpotReal}"));
@@ -70,5 +120,24 @@ public sealed class BanCaVersionTests(PostgresFixture fixture)
         await world.DeskAsync(RoomKind.Dragon, Ct);
         Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.banca_desk"));
         Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM ledger.account WHERE kind = {(short)AccountKind.JackpotReal}"));
+    }
+
+    /// <summary>
+    /// Hải Thần has rooms 1 and 3 (V590): room 4 has no row of its version, so no jackpot to seed and no desk — the store stops at the
+    /// jackpot, the database at the room.
+    /// </summary>
+    [Fact]
+    public async Task Hai_Than_has_no_room_4_yet()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await BanCaWorld.CreateAsync(db, Ct);
+
+        Assert.Equal([RoomKind.Normal, RoomKind.Dragon], (await world.Store.ReadRoomsAsync(BanCaVersions.HaiThanGameId, Ct)).Select(room => room.Kind));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => world.Store.OpenDeskAsync(BanCaVersions.HaiThanGameId, RoomKind.Frog, seed: 1, TimeSpan.Zero, Ct));
+        var refused = await Assert.ThrowsAsync<PostgresException>(() => db.ScalarAsync<object>(
+            "INSERT INTO game.banca_desk (id, game_id, room_kind, seed, world_started_at, opened_at) VALUES (nextval('game.banca_desk_id_seq'), 2400, 4, 1, now(), now())"));
+        Assert.Equal((PostgresErrorCodes.ForeignKeyViolation, "fk_banca_desk_room"), (refused.SqlState, refused.ConstraintName));
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.banca_desk"));
+        Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM ledger.account WHERE kind = {(short)AccountKind.JackpotReal}"));
     }
 }

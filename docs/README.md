@@ -145,6 +145,7 @@ game có công tắc mà thiếu dòng.
 | Lộc Mã Như Ý | 333 | [LOC-MA-NHU-Y](HOP-DONG-LOC-MA-NHU-Y.md) | [LOC-MA-NHU-Y](THIET-KE-LOC-MA-NHU-Y.md) | [LOC-MA-NHU-Y](huong-dan-thu/HUONG-DAN-THU-LOC-MA-NHU-Y.md) |
 | Trên Dưới (Cao Thấp) | 206 | [TREN-DUOI](HOP-DONG-TREN-DUOI.md) | [TREN-DUOI](THIET-KE-TREN-DUOI.md) | |
 | Bắn Cá | 400 | [BAN-CA](HOP-DONG-BAN-CA.md) | [BAN-CA](THIET-KE-BAN-CA.md) | [BAN-CA](huong-dan-thu/HUONG-DAN-THU-BAN-CA.md) |
+| Bắn Cá Hải Thần — bản đời B (`ktek_fish_1999`), **chỉ cho cổng đời B**. Có trên mọi database, đóng; phòng 1 và 3 (bản sao của 400), phòng 4 chưa có; tiền dùng chung lõi Bắn Cá (B2a), dây đời B chưa làm (B3). | 2400 | [go88/BAN-CA](cong/go88/HOP-DONG-BAN-CA.md) | V590 (`BanCaVersions`, `BanCaSessionStore`) | |
 
 ### 3.4 Game Live (kết quả lấy từ nguồn live; lớp tiền chung — mục 2.5)
 
