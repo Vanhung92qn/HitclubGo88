@@ -421,6 +421,10 @@ Ba điều chính:
    tệp `/app-config.json`), chạy trên mọi trình duyệt; đi chung lần build client sau (bundle cá trùng byte ở hai client ⇒ một vá).
 2. **Xác thực đời B cho C5, Volta, Live**: cả ba client đưa token sảnh, không có vé agent. Đề xuất: phương ngữ đời B nhận access token
    sảnh qua đúng cửa xác thực mà socket chat Volta đang dùng (`backend/src/Platform.GameHost/Games/Volta/VoltaChatSocket.cs:312`), không vá client (C5 câu hỏi A/B: A).
+   **Đính chính 15/12** ([`THIET-KE-C5-DOI-B.md`](THIET-KE-C5-DOI-B.md) §9): token sảnh đời B là chữ ký socket `sg_…`
+   (`backend/src/Platform.Api/Dialects/SimmsJson/SimmsJsonWireModels.cs:41, 47`), không phải access token `at_…` mà cửa trên nhận
+   (`backend/src/Platform.Infrastructure/Identity/PostgresIdentityService.cs:668-673`) ⇒ cửa đúng là `AuthenticateSocketAsync` (cùng tệp :691-712),
+   như socket card đời B. Vẫn không vá client.
 3. **Chỗ đặt bí danh `lctp_*`, bảng mã lỗi C5, đẩy `balance`, nhịp PONG**: trong phương ngữ đời B của cổng (`CLAUDE.md` §9), không đổi dây
    Sunwin. Không đổi được profile sang id ngắn vì `scripts/T067/C5GameLSCView.ts:6-13` chọn prefab theo chuỗi con.
 4. **Volta thân dùng chung hay tách**: đề xuất ô và thân dùng chung (chỉ THÊM ô Sunwin không đọc); xác thực, mã HTTP và chat tách theo

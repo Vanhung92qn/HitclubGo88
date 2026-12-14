@@ -34,6 +34,7 @@ của game đang làm (mục 3) → `NHAT-KY.md` (việc đã làm) · `VAN-HANH
 | [`cong/SO-LUAT-NHOM-A.md`](cong/SO-LUAT-NHOM-A.md) | So luật nhóm A của Hitclub/Go88 với họ game của ta: khớp hay khác từng game, luật thuần đã viết, việc nối dây, câu hỏi cho chủ |
 | [`cong/DOI-CHIEU-NHA-CUNG-CAP.md`](cong/DOI-CHIEU-NHA-CUNG-CAP.md) | Đối chiếu game nhà cung cấp của Hitclub/Go88 (Bắn Cá gf, C5, Volta, Live TX/XĐ) với phần đã làm cho Sunwin: giống/khác, dùng lại · sửa · làm mới, việc nối dây, câu hỏi cho chủ |
 | [`cong/THIET-KE-LIVE-DOI-B.md`](cong/THIET-KE-LIVE-DOI-B.md) | Live Tài Xỉu / Xóc Đĩa đời B từ nguồn live HITCLUB: container, socket, migration; các bước L1–L4; A/B; câu hỏi cho chủ; yêu cầu đo |
+| [`cong/THIET-KE-C5-DOI-B.md`](cong/THIET-KE-C5-DOI-B.md) | C5 8 bàn đời B trên lõi Live chung: dây Go88 / Hitclub, luật trên bàn so với ta, chỗ rẽ phương ngữ, các bước C1–C8, câu lead chốt (PLAN) |
 
 ### 2.2 Giao thức client dùng chung (cổng Sunwin)
 

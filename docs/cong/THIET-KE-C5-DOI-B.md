@@ -1,0 +1,255 @@
+# Thiết kế: C5 8 bàn đời B (Hitclub, Go88) trên lõi Live chung
+
+Ngày: 2026-12-15 · Trạng thái: PLAN — chờ lead cổng duyệt (việc 2 của làn Live đời B, `H:\giao-viec\hitgo-live-doi-b.md`). Chưa viết mã.
+Nối 8 bundle C5 của client đời B vào 8 bàn C5 đã chạy trên Sunwin (320, 321, 322, 323, 324, 327, 328, 435), cùng lớp tiền Live chung, ván
+lấy qua relay như hôm nay. Gốc: [`DOI-CHIEU-NHA-CUNG-CAP.md`](DOI-CHIEU-NHA-CUNG-CAP.md) §4, §7. Mẫu: [`THIET-KE-LIVE-DOI-B.md`](THIET-KE-LIVE-DOI-B.md).
+
+Mục lục: 1 Phạm vi và ranh giới · 2 Dây lấy từ client (G và H) · 3 Luật: theo ảnh hay đề xuất · 4 Đường tiền · 5 Chỗ rẽ phương ngữ ·
+6 Migration · 7 Các bước C1–C8 · 8 Câu lead chốt · 9 Đính chính tài liệu
+
+Viết tắt. Client (đường dẫn từ `assets/`): **G** = Go88 (`H:\out\go88_moi_PROJECT`), **H** = Hitclub (`H:\out\hitclub_PROJECT`). Tám bundle
+**giống từng byte ở G và H** (md5 bằng nhau từng tệp, đo 15/12), nên mọi số dòng bundle dưới đây đúng cho cả hai: **XD**
+`subgames/c5_xocdialivebigwin/scripts/T069/C5XocDiaLiveBigWinBuild.ts` · **TXJ** `subgames/c5_taixiujackpot/scripts/T069/C5TaiXiuJackpotBuild.ts` ·
+**BC** `subgames/c5_baucua103/scripts/T069/C5BauCua103Build.ts` · **RH** `subgames/c5_rongho/scripts/T069/C5RongHoBuild.ts` · **RLT**
+`subgames/c5_roulette/scripts/T069/C5RouletteBuild.ts` · **SBW** `subgames/c5_sicbobigwin/scripts/T069/C5SicboBigWinBuild.ts` · **BAC**
+`subgames/c5_baccarat/scripts/T068/C5BaccaratBuild.ts` · **BAC2** `subgames/c5_baccarat2/scripts/T069/C5Baccarat2Build.ts`. Host (ghi G rồi H khi
+dòng khác): **AD** `scripts/T067/C5GameAdapter.ts` (cùng dòng ở G và H) · **MCGH** G `scripts/T642/MessageCardGameHandler.ts`, H
+`scripts/T643/MessageCardGameHandler.ts` · **GCM** `scripts/T606/GameConfigManager.ts` · **PXH** `scripts/T611/PopupXepHangGame.ts` · **LSC**
+`scripts/T067/C5GameLSCView.ts` · **SLSC** `scripts/T075/SlotLSCView.ts` · **GD** `scripts/T063/GameDefine.ts` · **LVC**
+`scripts/T589/LobbyViewController.ts` · **BS** `scripts/T070/BaseScene.ts`. Ta: **GH/** = `backend/src/Platform.GameHost/Games/` · **API/** =
+`backend/src/Platform.Api/` · **IG/** = `backend/src/Platform.Infrastructure/Games/`.
+
+## 1. Phạm vi và ranh giới
+
+- **Làm**: 8 bàn C5 cho hai cổng đời B — socket game, socket chat, lịch sử cược và xếp hạng qua REST của cổng, khối `c5Config` trong hồ
+  sơ, đường Caddy của cổng, vá host của client (qua làn Client). Bàn ↔ gid một–một, không thêm bàn: 320 Rồng Hổ · 321 Xóc Đĩa C5Live · 322
+  Sicbo · 323 Bầu Cua · 324 Baccarat (hũ) · 327 Tài Xỉu JP · 328 Baccarat Long Bảo · 435 Roulette.
+- **Không làm**: 329 (Xóc Đĩa JP — không có bundle ở cả G lẫn H); bàn mới; nguồn mới. Ván đã có trên DB của cổng: relay mang ván và vé
+  video của cả 8 bàn (`IG/Live/Relay/LiveRelayGames.cs:37` = `IG/Live/LiveFakeFeed.cs:28`; vé video `IG/Live/Relay/LiveRelayApplier.cs:71`).
+  Host của cổng đã đăng ký đủ 8 bàn (`GH/Live/LiveGameCatalog.cs:18-30`) — chỉ chưa có đường Caddy và chưa nói dây đời B.
+- **Ranh giới với L5** (hũ 2305 / 2306 + `lRs`): không chung mã. L5 ở `GH/Live/GenerationB/**`, khung 10003 / 10004, bảng hũ mới; C5 ở
+  `GH/Live/C5/**`, ghế của 8 bàn, REST đời B. Hũ của 324 và 327 dùng nguyên cơ chế hũ C5 đã có (mỗi database một quỹ, không dính hũ L5).
+  Hai bên cùng sửa `API/Dialects/SimmsJson/SimmsJsonRest.History.cs` (thêm nhánh `game_id`) và có thể `SimmsJsonProfile.cs`: xung đột chỉ là
+  thêm dòng, gộp bước nào trước cũng được.
+- **Ranh giới với Sunwin**: ghế của 8 bàn là mã dùng chung với Sunwin. Plan giữ dây Sunwin **đúng từng byte**: chỗ khác nhau đi sau một
+  interface chọn MỘT lần theo cổng (§5). Bằng chứng: bộ test C5 hiện có của Sunwin xanh nguyên, không sửa dòng nào (§7, mỗi bước).
+
+## 2. Dây lấy từ client (G và H)
+
+### 2.1 Host — chỗ G và H khác dòng
+
+| Việc | G | H | Ghi chú |
+|---|---|---|---|
+| id bàn `lctp_*` | MCGH:198-205 | MCGH:196-203 | 8 id, có `TX_JACKPOT_LIVE_C5 = "lctp_sicbo_77782"`, `BACCARAT_LIVE_C5 = "lctp_baccarat_77778"` |
+| nhận `c5Config` ⇒ `install` | GCM:1302-1307 | GCM:1322-1327 | có hồ sơ thì THAY HẲN FALLBACK, không trộn (AD:305-315) |
+| `bet_history_url` | GCM:754 | GCM:746 | URL lịch sử dùng chung với mini game |
+| `configLobby` | GCM:1256-1257 | GCM:1270-1271 | sảnh do server phát |
+| dựng ô sảnh `lobbyInfo[].{id, sceneName}` | LVC:327-391 | LVC:378-420 | sảnh đóng gói `_frompack/configLobby_*.json` không có ô C5 nào |
+| xếp hạng `requestRanking` | PXH:410-459 | PXH:412-461 | `urlRanking + top/ \| top-jp/ + gameId + /daily \| /weekly (+ /win)` |
+| tên scene C5 | GD:138-144 | GD:139-145 | không có scene Tài Xỉu JP |
+| ghi `user_token` | BS:562, 716 | BS:573, 727 | = `GamePlayManager.token` |
+
+Cùng dòng ở G và H: AD:20-28 (khoá cấu hình), AD:29-47 (`C5_SCENES`: **thiếu `C5TaiXiuJackpotBuild`**), AD:49-134 (FALLBACK 6 khoá, host nhà
+vận hành cũ, **thiếu `baccarat2`, `taixiujp`**), AD:177-196 (vào scene C5: đặt `gameID` = `lctp_*`, gọi `verifyToken`), AD:320-344
+(`getLogin`: `user_token` của localStorage, rỗng thì `GamePlayManager.token`), AD:349-375 (lịch sử), AD:376-380 (xếp hạng); LSC:6-13, 43-53
+(prefab lịch sử chọn theo chuỗi con `dragontiger, baccarat, baucua, sicbo, xocdia, roulette` ⇒ TXJ dùng prefab Sicbo, BAC2 dùng prefab
+Long Bảo); SLSC:57-76, 111-123 (GET `bet_history_url/?from=&size=&game_id=<lctp_*>`, đọc `data`, `total`, từng `_source`).
+
+### 2.2 Socket game — khung chung (XD:1352-1531, cùng nội dung ở cả 8 bundle)
+
+- URL: `wsGame` thay `{{token}}`, `{{tableId}}` rồi nối `&gameId=<lctp_*>` (XD:7251-7261; BC:8684-8694; RH:9750-9760; RLT:10403-10413;
+  SBW:10356-10366; BAC/BAC2:7460-7470). Dựng lại ở mỗi lần nối lại (XD:1443). `sendObj` chèn `gameId` vào MỌI lệnh lên (XD:7268-7271).
+- Token: `doGetToken` = `getLogin().token` của host (XD:7150-7161; BC:8583-8594; RH:9649-9660; RLT:10302-10313; SBW:10179-10190; BAC/BAC2:
+  7359-7370) = **chữ ký socket `sg_…`** của đăng nhập đời B (`API/Dialects/SimmsJson/SimmsJsonWireModels.cs:41, 47`), KHÔNG phải access token.
+- Canh: TICK 5 s, im 30 s ⇒ nối lại, tối đa 30 lần, lùi `min(5·2^n, 10)` s (XD:1352-1356, 1504-1530). Không ping trên socket game.
+  BC, RH thêm: không có 101 quá 2 s ⇒ nối lại (BC:9858, RH:10831); SBW quá 12 s (SBW:10584, 11630); SBW đòi 100 trong 4 s (SBW:10462-10492).
+- 198 = phiên hết: đọc lại token (`doGetToken`, chỉ đọc lại `getLogin`, không xin host cấp mới), đóng, canh mở lại; quá 3 lần ⇒ dừng + "Phiên
+  đăng nhập hết hạn. Vui lòng tải lại trang." (XD:7280, 7321-7329). 199 = thôi nối: XD dừng im (XD:7330-7332); BC / RH / SBW dừng + "Bạn đã
+  đăng xuất khỏi bàn."; TXJ dừng nếu chưa đếm 198 (TXJ:7369); RLT nối lại 2 lần rồi dừng (RLT:10545-10552).
+- Chế độ thật hay demo: thật chỉ khi host có cấu hình của `cfgKey` VÀ token khác rỗng (`_tryConnectReal`: XD:10305-10335, TXJ:9946-9958,
+  BC:9937-9964, RH:10901-10938, RLT:12753-12770, SBW:11710-11737, BAC:10739-10753, BAC2:11781-11798); vàng thật chỉ khi host có cấu hình
+  `baccarat` / `bauCua` / `rongHo` (XD:1205-1218, cả 8 bundle). ⇒ Thiếu khoá `baccarat2` / `taixiujp` trong `c5Config` thì BAC2 / TXJ luôn demo.
+- Số dư: chỉ ghi qua `setGoldFromServer` khi `balance` là số (vd. RH:10967, 11147-11150); không bundle nào tự hỏi số dư.
+
+### 2.3 Socket game — mã server theo bundle (không bundle nào có `case 1`)
+
+| Bundle | Gid | Nhận số dư | Từ chối cược | Ghi chú |
+|---|---|---|---|---|
+| XD 7286-7337 | 321 | 100, 101, 104, 102/103 | 408 / 409 / 416 ⇒ bỏ cược chờ + `message` (mặc định 409 "Đã ngừng cược"); 413 ⇒ thiếu tiền (có cược chờ) hoặc thiếu tiền tip | **không `default`**: 406, 401-407, 410-412, 414, 415, 417 im |
+| TXJ 7340-7389 | 327 | 100, 101, 104, 102/103 | bảng chữ của bundle THẮNG `message` (7295-7313): 406 hết tiền, 407 quá mức, 408 số tiền sai, 409 chờ ván sau, 416 khuyến mãi; tập bỏ cược {402, 405-409, 416} (7314); 412 / 413 tip hỏng | 🔴 {401, 403, 411, 414, 415} = thôi nối + báo lỗi nặng (7323) |
+| BC 8765-8806 | 323 | 100, 102 | 409 ⇒ "Phiên mới chưa bắt đầu" một lần mỗi ván; 408 / 416 ⇒ bỏ cược chờ + `message`; 413 như XD | `default ≥ 400` ⇒ bỏ cược chờ + "`message` (mã)" (8801-8809) |
+| RH 9832-9875 | 320 | 100, 102 | như BC | như BC (9870-9878); 111 đổi hộp bài |
+| RLT 10484-10577 | 435 | 100, 101, 104, 102/103 | chữ CỐ ĐỊNH, bỏ `message`: 409 chờ phiên sau, 405 / 408 cược không hợp lệ, 407 quá mức, 416 khuyến mãi, 402 "Giao dịch không thành công"; 406 / 413 thiếu tiền | không `default`; 401 / 411 / 414 / 415 dừng hẳn |
+| SBW 10513-10569 | 322 | 100, 102 | bảng `SICBW_ERR_TEXT` (10431-10449) rồi `message` + "(mã)": 402 / 405 / 407 / 408 / 416 bỏ cược chờ; 409 "Phiên mới chưa bắt đầu"; 406 thiếu tiền | `default ≥ 400` bỏ cược chờ; 401 / 414 / 415 dừng |
+| BAC 7495-7552 | 328 | 100, 101, 104, 102/103 | như XD | `default ≥ 400` (7548-7555) |
+| BAC2 7519-7586 | 324 | 100, 101, 104, 102/103 | như XD, nhưng 🔴 407 = "Thao tác quá nhanh" (7563); 406 / 413 thiếu tiền, bỏ `message` | `default ≥ 400` (7582-7583); 117 / 118 lịch sử hũ |
+
+Hôm nay ta từ chối bằng `code 1` (8 bàn; 322, 324, 328 thêm 406) — mọi bundle bỏ qua `code 1` ⇒ cược bị từ chối nằm treo trên bàn, không
+lời nào. Bàn nhận số dư ở 100 cả 8; ta chỉ gửi `balance` ở 321, 323, 435 (đo bằng `grep` theo ghế, DOI-CHIEU §4.2).
+
+### 2.4 Socket chat (cả 8 bundle, khung chung 1652-1849)
+
+`urlSocketChat` thay `{{token}}`, `{{tableId}}` (1667-1671): `…/chatroom?access_token={{token}}&room_id=<tiền tố>_{{tableId}}` — tiền tố phòng
+nằm trong mẫu URL, không có khoá riêng. Mở ⇒ `{type:"FRONT_ROOM_DATA"}`; có `BACK_ROOM_DATA` rồi mới gửi `{type:"PING"}` mỗi 15 s
+(1653, 1692-1701, 1811-1816). `PONG` chỉ tăng bộ đếm (1718-1719); khung nào tới cũng làm mới mốc im — ngưỡng 30 s của canh chung (1485-1489,
+1509). Ta gửi `{"type":"PONG"}` mỗi 30 s và bỏ PING (`GH/Live/C5/C5ChatSocket.cs:41, 46, 168-182, 268`) — sát ngưỡng.
+
+### 2.5 Lịch sử, xếp hạng, sảnh
+
+- Lịch sử: mỗi dòng `_source` đọc `id`, `created_time_ts`, `game_winlost`, `game_stake`, `game_ticket_status`, `game_your_bet`,
+  `current_result` (script ô `scripts/T066/C5{BaccaratLongBao,BauCua,RongHo,Roulette,SicboBigWin,XocDiaBigWin}BetHistoryItem.ts`, cùng nội dung
+  G và H). Chữ của `game_your_bet` / `current_result` mỗi ô một kiểu ⇒ đọc từng tệp trước khi viết (như ô Live ở L4d). Lịch sử chung
+  (`T625/LSCAllItem.ts:83, 184-191, 452-480` ở G; `T626` cùng dòng ở H) dựng chi tiết C5 theo `game_id`; TXJ hiện nguyên `game_your_bet`.
+- Xếp hạng: cả 8 id đi nhánh "chọn loại" (PXH:362 G / :364 H): Tổng thắng `top/<id>/<daily|weekly>/win`, hũ `top-jp/<id>/<daily|weekly>`.
+- Sảnh: không có ô C5 nào trong sảnh đóng gói; ô là `configLobby.lobbyInfo[]` của server (hồ sơ hôm nay phát `configLobby: {}` ⇒ client dùng
+  sảnh đóng gói). Đồng hồ hũ ở sảnh: chỉ `lctp_baccarat_77778` ↔ khoá `BCR_BIGWIN_JP_GRAND` (`T588/JackpotConfigManager.ts:158-161`, G và H).
+
+## 3. Luật: theo ảnh hay đề xuất
+
+Luật chủ 14/12 (`H:\giao-viec\hitgo-CHUNG.md` §9): ảnh luật có thì bắt buộc theo, không tự sửa; ảnh không có thì lead chốt.
+
+**8 bundle KHÔNG có ảnh luật** (đọc 15/12: tên mọi tệp của `subgames/c5_*/`, bảng chữ và ô ảnh của 8 tệp FairyGUI `_raw/*Gui.bin`, `atlas0`
+của 8 bundle cùng `bcst01`, `sw0001`, các script). Hàng "LUẬT CHƠI" gọi `host.showGuide(cfgKey)` (vd. XD:11745) ⇒ AD:397-411 ⇒
+`showPopupFAQRemote` tải ẢNH TỪ SERVER (`popupFAQRemoteConfig.url + URLs`, `T616/PopupFAQRemote.ts:136-143`; khoá AD:136-142, TXJ không có
+khoá); Roulette mở hướng dẫn riêng. Hồ sơ hôm nay phát `popupFAQRemoteConfig: {}` (`API/Dialects/SimmsJson/SimmsJsonProfile.cs:72-76`) ⇒ bảng
+luật rỗng. Thứ client CÓ hiện: tỉ lệ in trên bàn cược (ảnh atlas hoặc chữ FairyGUI) và bảng trả trong script. Mọi tệp (trừ `.meta`) giống
+từng byte ở G và H (sha1). Ký hiệu: XD, BAC, BAC2, RLT in **lời** ("1:0.96" = nhận 1,96 gồm vốn); SBW in **tổng nhận** ("1:2" = nhận 2).
+
+| Bàn | Từ client (tệp:dòng; không có ảnh luật) | Luật của ta / đề xuất (lead chốt) |
+|---|---|---|
+| 321 XD | bàn `xdlbw_board` (`Sprites/XocDiaGui_atlas0.png`): CHẴN / LẺ "1:0.96", 4 Trắng / 4 Đỏ "1:13.5", 3 Trắng / 3 Đỏ "1:2.7", Sấp Đôi "1:1.55"; `XD_BASE_PAYOUT` 1.96 / 14.5 / 3.7 / 2.55 gồm vốn (XD:7357-7365) | trùng: 19 600 / 145 000 / 37 000 / 25 500 phần vạn (`backend/src/Games.XocDia/C5Live/XocDiaC5LiveRules.cs:18-27`); phế 0 |
+| 327 TXJ | bàn không in tỉ lệ; `TX_PAYOUT` 1.95 cả bốn cửa, Tài ≥ 11, không ngoại lệ bộ ba (TXJ:7403-7409, 7500-7512); hũ: cửa {1: Xỉu + Lẻ, 6: Tài + Chẵn}, đôi 1 hay 6 ở ô hũ và ba mặt đó trên bàn, chia theo tiền cược (TXJ:7412-7415, 7513-7519, 7556-7562) | trùng: 19 500 (`Games.TaiXiu/C5Jackpot/TaiXiuC5JackpotRules.cs:24`); hũ `TaiXiuC5JackpotSlot.cs:18-34`, chia theo tiền cược với quỹ lúc kết quả `TaiXiuC5JackpotRules.cs:76-80` |
+| 323 BC | bàn không in tỉ lệ; lời = cược × số mặt (BC:9293-9299) ⇒ nhận 2 / 3 / 4 | trùng: `Games.BauCua/Paytable.cs:23-30` |
+| 320 RH | bàn không in tỉ lệ; Rồng / Hổ 2, hoà trả nửa; Hoà 11; Hoà đồng hoa 51 (RH:9883-9899, 10750-10760) | trùng: `Games.RongHo/Live/RongHoLiveRules.cs:20-29` |
+| 435 RLT | bàn `board2_flat`: ngoài "1:1", tá / cột "1:2", 0 "1:29"; mã 30 / 18 / 12 / 9 / 6 / 3 / 2 (RLT:6777-6804, 6911-6922); số may "x"+N, thẳng vào số may nhận N (RLT:11133-11136, 13444-13447) | trùng: `Games.Roulette/Paytable.cs:12-25`, `Live/RouletteLivePaytable.cs:14, 27` |
+| 322 SBW | bàn `sicbw_table` (`Sprites/SicboBigWinGui_atlas_sw0001.png`): Tài / Xỉu / Chẵn / Lẻ "1:2", bộ ba bất kỳ "1:30", bão "1:150", đôi "1:9", cặp "1:6", mặt 2 / 3 / 4, tổng 4..17 "1:51 … 1:7"; `SICBW_ODDS` (SBW:4115-4139) | trùng: `Games.Sicbo/Live/SicboLivePaytable.cs:25-54` |
+| 328 BAC | chữ `_raw/BaccaratGui.bin`: Con "1:1", Cái "1:0.95", Hoà "1:8", Con / Cái Đôi "1:11", Đôi bất kỳ "1:5", Đôi hoàn hảo "1:24-199"; Long Bảo không in, mã 2 / 1 / 2..31 (BAC:7888-7913) | trùng: `Games.Baccarat/LongBao/BaccaratLongBaoRules.cs:25-29, 104-108, 134-142` |
+| 324 BAC2 | chữ `_raw/Baccarat2Gui.bin`: Con "1:1", Cái "1:0.95", Hoà "1:9", Đôi "1:12"; hũ "Nổ hũ khi có 1 bên thắng tự nhiên bằng K + 9 đồng hoa" (BAC2:11890-11897) | trùng: `Games.Baccarat/Live/BaccaratLiveRules.cs:27-31, 97-110` |
+| "Siêu thắng lớn" (XD, BC, SBW, BAC) | chỉ hiện khi server gửi `multipliers` (vd. XD:9589-9596, 11184); bảng `XD_BONUS_TABLE` chỉ cho demo (XD:7367-7433); câu "Tỷ lệ siêu thắng lớn" là ô báo pha, không phải luật | **đề xuất giữ không trả** (XC2 = A như Sunwin): không ảnh nào ghi luật nó ⇒ lead chốt; không gửi `multipliers` thì client không hiện |
+| Phế | bàn không ghi phế | 0 như Sunwin (`RakeBp` = 0 ở cả 8 luật) |
+
+⇒ **Giữ gid 320–435 và luật đang chạy; không bản riêng cổng, không migration.** Bảng "LUẬT CHƠI" rỗng là chỗ hở người chơi thấy: §8 câu 10.
+
+## 4. Đường tiền
+
+- Không đường mới: 8 ghế đã đi qua `ILiveBetDesk` (`GH/Live/Shell/LiveBetDesk.cs:15`) — cược `game.Desk.BetAsync`, tip `game.Desk.TipAsync`
+  (vd. `GH/XocDia/C5/XocDiaC5Seat.cs:218, 273`). Ký quỹ AK 73 `LiveRoundEscrow`, tham chiếu RK 32 `LiveRound`; tip AK 74 / RK 33
+  (`backend/src/Platform.Core/Ledger/LedgerPrimitives.cs:79, 81, 250, 253`). Quyết toán do lõi Live, không do ghế.
+- Phương ngữ đời B chỉ đổi **cách nói** kết quả đã có của bàn: mã từ chối, khung số dư. Không đổi ai được cược, cược bao nhiêu, khi nào.
+- Số dư báo cho client chỉ đọc **sau** `COMMIT` (`CLAUDE.md` §3.2 ý 19): lấy từ câu trả lời của bàn (`said.Balance`) hay đọc lại sau 104, như
+  321 / 323 / 435 đang làm. Đọc hỏng ⇒ không gửi số (không gửi 0 — ý 20); lần kể sau thử lại.
+- "Chưa rõ" (`placement.MayBeTaken`) giữ như hôm nay: không nói gì, lần kể sau đọc lại cược của ván (103) — không báo từ chối, không gửi lại
+  bằng khoá mới (ý 10).
+- Công tắc game và lệnh cấm của admin chặn như trên Sunwin (cùng bàn).
+
+## 5. Chỗ rẽ phương ngữ (đề xuất A, B để so)
+
+Hôm nay `AddC5Live` / `MapC5Live` chạy giống nhau trên mọi host (`GH/Live/C5/C5LiveHosting.cs:31-56`; `backend/src/Platform.GameHost/Program.cs:66, 89`), không hỏi
+cổng. Chỗ khác của đời B:
+
+| # | Khác | Sunwin hôm nay | Đời B |
+|---|---|---|---|
+| D1 | xác thực socket game | vé agent của get-token (`C5LiveHosting.cs:127`, `IG/Live/LiveAgentTickets.cs`) | chữ ký `sg_` ⇒ `IIdentityService.AuthenticateSocketAsync`; từ chối thì `WhyLoginEndedAsync` chọn 198 (lạ / chưa có) hay 199 (đăng nhập đã hết, bị khoá) |
+| D2 | vé lạ trên socket game | nhận, gửi `{"code":400,"user":"Anonymous"}`, đóng (`GH/Live/C5/C5LiveSocket.cs:55, 101-109`) | nhận, gửi `{"code":198}` hay `{"code":199}`, đóng |
+| D3 | đăng nhập hết khi đang chơi | đóng `LoginEnded` (`C5LiveSocket.cs:169-172`) | gửi 199 rồi đóng |
+| D4 | id bàn trên URL và trong lệnh | id ngắn `bc_77784`… (`C5LiveHosting.cs:114`) và hằng của từng ghế (8 chỗ, vd. `GH/XocDia/C5/XocDiaC5Seat.cs:70`) | `lctp_*` (bảng §1 của DOI-CHIEU §4.3); ghế so với id mà URL đã khớp |
+| D5 | từ chối | `code 1` / 406 + chữ | mã theo bảng §2.3 của từng bundle (§7 C3) |
+| D6 | số dư | chỉ 321, 323, 435 | cả 8: `balance` trong 100, và 102 sau cược nhận, tip nhận, 104 có tiền |
+| D7 | xác thực chat | vé agent, lạ ⇒ 401 | chữ ký `sg_`, lạ ⇒ 401 |
+| D8 | PING chat | bỏ, tự gửi PONG mỗi 30 s | đáp PONG cho mỗi PING (giữ cả nhịp 30 s) |
+| D9 | `roundId` | có ở 320, 322, 324, 328, 435 | thêm ở 321, 323, 327 (§8 câu 6) |
+
+- **A (đề xuất)** — một interface `IC5Dialect` trong `GH/Live/C5/`, chọn MỘT lần trong `AddC5Live` từ `WireDialects.From(configuration)`
+  (như `backend/src/Platform.GameHost/Realtime/Dialects/SocketDialects.cs:37-43`): `SunwinC5Dialect` = đúng hành vi hôm nay, `SimmsJsonC5Dialect` = cột "Đời B".
+  `C5LiveSocket` mang dialect và id URL đã khớp; ghế gọi qua nó ở ba chỗ: lọc `gameId` (D4), từ chối (`socket.Refused(lý do, khung Sunwin)` —
+  Sunwin trả nguyên khung Sunwin, đời B dựng mã của bundle), số dư (`socket.TellsBalance` — Sunwin giữ đúng 3 bàn như hôm nay). Lý do từ chối
+  đã có kiểu (`LiveBetRefusal`, `LiveTipRefusal`; `backend/src/Platform.Core/Live/LiveBetAdmission.cs:37-68`) ⇒ bảng mã đời B tra theo kiểu,
+  không theo chữ. Được: một chỗ chọn, Sunwin không đổi byte, một bảng mã cho mỗi bundle. Mất: ghế 8 bàn phải sửa (vài dòng mỗi ghế).
+- **B** — một bộ lọc khung ra ở `C5LiveSocket` (đời B viết lại `code 1` thành 4xx, chèn 102…). Ghế không đổi; nhưng chỉ có CHỮ để biết lý do
+  ⇒ tra theo chữ, sai im lặng khi ai sửa câu chữ. Không đề xuất.
+
+Bí danh `lctp_*` đặt trong phương ngữ đời B, không đổi id Sunwin (DOI-CHIEU §7.2 câu 3; không đổi được hồ sơ sang id ngắn vì LSC:6-13 chọn
+prefab theo chuỗi con).
+
+## 6. Migration
+
+**Không cần.** §3: client không có ảnh luật C5, tỉ lệ trên bàn trùng luật đang chạy ⇒ giữ gid 320–435 (không bản riêng cổng 2000 + gid,
+[`README.md`](README.md) §5); công tắc đã có trên mọi database; không bảng mới (lịch sử đọc `LivePlayerRoundReader` đã có). Nếu lead chốt khác ở
+§8 (vd. trả Siêu thắng lớn) thì đó là luật mới ⇒ em xin số trong dải V603–V609 trước khi viết.
+
+## 7. Các bước C1–C8 (gộp được riêng)
+
+Mỗi bước có mã: test trên PostgreSQL thật (`live-pg-test`, 55464), build `-nodeReuse:false`, lọc theo tên bài (không chạy cả lớp
+`SocketGatewayTests`), và bộ C5 Sunwin hiện có chạy lại không sửa dòng nào (`SocketGatewayTests.C5Live`, `.XocDiaC5*`, `.TaiXiuC5Jackpot*`,
+`.C5Budget`, `.C5JackpotMoney`, `C5ChatSocketTests`, `*LiveFramesTests` của 8 bàn). Đột biến chỉ ở chỗ mới, khôi phục bằng ghi tệp mới rồi
+build `--no-incremental` (`CLAUDE.md` §4).
+
+**C1 — chỗ rẽ + xác thực + bí danh (D1–D4 phía host).** `IC5Dialect` (§5 A), Sunwin = hôm nay; đời B: `AuthenticateSocketAsync`, 198 / 199,
+bảng 8 `lctp_*`. → verify: host đời B (cấu hình `SimmsJson`), mỗi bundle một bài đi thật JSON: `?token=<sg_>&tableId=…&gameId=lctp_*` ⇒ 100;
+chữ ký lạ ⇒ 198 rồi đóng; đăng nhập đã đăng xuất ⇒ 199; host Sunwin: `lctp_xocdia_77786` ⇒ 404, vé agent như cũ. Đột biến: (a) đời B nhận vé
+agent ⇒ đỏ; (b) bỏ một dòng bí danh ⇒ 404 ⇒ đỏ; (c) đời B gửi lại 400 Anonymous ⇒ đỏ.
+
+**C2 — ghế lọc theo id URL (D4 phía ghế).** 8 ghế so `gameId` của lệnh với id mà URL đã khớp. → verify: đời B, mỗi bundle: 200 ⇒ 103 và
+một ký quỹ AK 73 trên PG (đếm bút toán RK 32 của ván); Sunwin không đổi. Đột biến: một ghế giữ hằng cũ ⇒ bài đời B của bàn đó đỏ (lệnh bị bỏ, không 103).
+
+**C3 — từ chối theo bảng của bundle (D5).** Bảng §2.3 → mã (đề xuất ở §8 câu 3). → verify: đời B, mỗi bundle: cược sau giờ đóng ⇒ 409;
+không đủ tiền ⇒ 406 / 413 theo bundle; dưới mức / cửa lạ ⇒ mã bỏ-cược-chờ của bundle; không bài nào nhận `code 1`; Sunwin: bài từ chối cũ
+xanh nguyên. Đột biến: bảng trả `code 1` ⇒ đỏ; BAC2 trả 407 cho "quá mức" ⇒ đỏ (bài khẳng định 407 không bao giờ ra ở BAC2); TXJ trả 403 ⇒ đỏ.
+
+**C4 — số dư (D6), `roundId` (§8 câu 6).** Đời B: `balance` trong 100 ở cả 8; 102 sau cược nhận (`said.Balance`), tip nhận, và sau 104 có tiền (đọc sau `COMMIT`).
+→ verify: đời B, 320 / 322 / 324 / 327 / 328: cược ⇒ 102 đúng số DB; thắng ⇒ 104 rồi 102 bằng số dư đọc từ DB; đọc hỏng ⇒ không 102 (không
+số 0); 321 / 323 / 327: 100 / 101 / 104 mang `roundId` = id ván. Sunwin 5 bàn đó: không `balance`; Sunwin 321 / 323 / 327: không `roundId`
+(bài khẳng định). Đột biến: bỏ 102 sau thắng ở một bàn ⇒ đỏ; Sunwin bật số dư ⇒ bài Sunwin đỏ; đời B bỏ `roundId` ở 101 ⇒ đỏ.
+
+**C5 — chat (D7, D8).** → verify: đời B: chữ ký đúng ⇒ `BACK_ROOM_DATA`; PING ⇒ PONG trong một vòng; chữ ký lạ ⇒ 401. Sunwin: PING vẫn bị bỏ
+(bài `C5ChatSocketTests` có sẵn). Đột biến: đời B không đáp PING ⇒ đỏ.
+
+**C6 — REST lịch sử + xếp hạng.** 8 nhánh `lctp_*` trong `SimmsJsonRest.History.cs` (đọc `LivePlayerRoundReader`, chỉ ván của phiên), ô
+`_source` theo từng script ô (§2.5, đọc trước khi viết, chữ ghi vào hợp đồng; TXJ viết theo ô Sicbo, BAC2 theo ô Long Bảo vì LSC:6-13 chọn
+prefab như vậy); xếp hạng `top/` và `top-jp/` (ngày, tuần theo lịch nghiệp vụ).
+→ verify: PG thật: ván của người chơi hiện, ván người khác không; `created_time_ts` đúng mili giây; tuần từ thứ Hai 00:00 Việt Nam. Đột biến:
+một nhánh trỏ sai gid ⇒ đỏ.
+
+**C7 — hồ sơ `c5Config`, Caddy, sảnh.** `c5Config` 8 khoá (`xocdialbw`, `taixiujp`, `bauCua`, `rongHo`, `rouletteBigWin`, `sicboBigWin`,
+`baccarat`, `baccarat2`), mỗi khoá đủ ô bundle đọc (`C5Config`, XD:7084-7213: `tableId, wsGame, urlSocketChat, urlLive, urlLivePath,
+urlApiAuthLive, minBet, maxBet, limitSessionIdle, balanceRequiredToChat, remainTimeLockBet, gameId`…), URL trỏ host cổng; Caddy cổng thêm
+`/ws/c5-live /ws/c5-chat` vào `@genbSockets` (`deploy/portal/Caddyfile:61`) + `DeployConsistencyTests`; ô sảnh theo §8 câu 5. → verify: bài hợp
+đồng hồ sơ (tên khoá từng ký tự, `wsGame` có `{{token}}` và `{{tableId}}`, tiền tố phòng chat đúng hằng của bàn); bài Caddy. Đột biến: đổi
+`wsGame` → `wsgame` ⇒ đỏ; bỏ đường khỏi Caddyfile ⇒ đỏ.
+
+**C8 — vá client (làn Client) + video + mở.** Vá host: thêm `C5TaiXiuJackpotBuild` vào `C5_SCENE` / `C5_SCENES` / `C5_SCENE_GAME` (AD:29-47)
+và GD; bỏ host nhà vận hành cũ ở FALLBACK (AD:49-134; `CLAUDE.md` §7: được sửa thẳng). Video theo §8 câu 4. Mở công tắc theo §8 câu 7.
+→ verify: build client, ô TXJ mở `c5_taixiujackpot` chế độ thật; nhật ký mạng không còn host cũ; chủ thử trên client thật hai cổng.
+
+## 8. Câu lead chốt
+
+1. **Chỗ rẽ — A hay B** (§5). Em đề xuất A.
+2. **Sửa ghế dùng chung với Sunwin** (C2–C4 chạm 8 ghế Sunwin, byte Sunwin giữ nguyên, có bài chứng minh): lead cổng duyệt là đủ, hay cần lead
+   chung + chủ như "thân dùng chung" của Volta (DOI-CHIEU §7.2 câu 4)?
+3. **Bảng mã từ chối** (đề xuất, mỗi ô là mã đời B): đóng cược ⇒ 409 (cả 8) · thiếu tiền ⇒ 413 (XD, BC, RH, BAC), 406 (TXJ, SBW, RLT, BAC2) ·
+   quá mức cửa / ván ⇒ 407 (TXJ, SBW, RLT), 408 + chữ (XD, BC, RH, BAC, BAC2 — BAC2 không bao giờ 407) · cửa lạ, dưới mức, không chẵn đơn vị,
+   cửa loại trừ ⇒ 405 (TXJ, SBW, RLT), 408 + chữ (còn lại) · admin cấm, hệ thống bận ⇒ 402 (TXJ, SBW, RLT), 408 + chữ (còn lại) · tip hỏng ⇒
+   412 (TXJ, SBW, RLT), 413 khi thiếu tiền, còn lại 400 + chữ. Không dùng {401, 403, 411, 414, 415} (bundle coi là lỗi nặng, thôi nối).
+4. **Video**: (a) đợt đầu tắt (như 2305 / 2306); (b) trang player tự host ở `urlLive + urlLivePath` lấy vé V-B đã có trên DB cổng (relay mang
+   vé; hình KHỚP ván vì cùng bàn Sunwin — khác 2305 / 2306) + CSP `frame-src`. Em nghiêng (b) ở bước sau C8, đợt đầu (a).
+5. **Ô sảnh C5**: sảnh đóng gói không có ô C5 ⇒ phải phát `configLobby.lobbyInfo` (cả danh sách, không trộn được với bản đóng gói). Ai làm —
+   làn này, làn Đăng nhập sảnh, hay lead? Biểu tượng cho 7 ô ngoài `lctp_baccarat_77778` chưa thấy trong client.
+6. **`roundId` ở 321, 323, 327** (ta không gửi): XD / TXJ chỉ tăng số phiên "#N" và dọn cửa khi `roundId` đổi (XD:11154-11158, 11485-11490;
+   TXJ cùng mẫu); dọn theo pha cược vẫn chạy (XD:11151-11153); BC khử trùng kết quả bằng `roundId` hoặc mặt (BC:10248-10252). Đề xuất: thêm
+   `roundId` (id ván của ta) ở 100 / 101 / 104, CHỈ phía đời B, trong C4 — rẻ, và số phiên người chơi thấy mới chạy.
+7. **Công tắc 320–435 trên DB hai cổng**: trạng thái hôm nay em không xem được (không SSH). Đề xuất: lead kiểm; đóng tới khi C1–C7 lên và chủ
+   thử; mở theo luật "game xong thì mở" của cổng.
+8. **Đồng hồ hũ sảnh `BCR_BIGWIN_JP_GRAND`**: đề xuất lấy quỹ hũ 324 của DB cổng, phát trong khung hũ sảnh 10000 — bước nhỏ sau C7.
+9. **Xếp hạng**: bàn ảo của C5 (đua ảo, chủ 13/11) có hiện ở xếp hạng đời B không, và tab tuần tính thế nào cho bàn ảo?
+10. **Bảng "LUẬT CHƠI" rỗng** (§3: client tải ảnh luật từ server, hồ sơ phát `popupFAQRemoteConfig: {}`). C5 mở popup NGANG (AD:407,
+    `Orientation.Landscape`) nên không vướng chỗ hở ảnh dọc của mini game (`SimmsJsonProfile.cs:72-75`). Đề xuất: đợt đầu để rỗng; sau đó phát
+    ảnh luật ta tự làm theo luật đang chạy (5 khoá AD:136-142; TXJ không khoá — cần `faqKey` trong `c5Config`, AD:399). Không đổi luật.
+11. **Siêu thắng lớn** (DOI-CHIEU §7.1 câu 6, trước ghi là câu cho chủ): client không có ảnh luật nó ⇒ theo luật chủ 14/12 thành câu của lead.
+    Đề xuất giữ không trả, không gửi `multipliers` (§3).
+
+## 9. Đính chính tài liệu
+
+DOI-CHIEU §7.2 câu 2 đề xuất xác thực đời B qua `AuthenticateAccessTokenAsync` (cửa của `VoltaChatSocket.cs:312`). Sai cho đời B: token
+client đưa là chữ ký socket `sg_…` (`SimmsJsonWireModels.cs:41, 47`), cửa đó chỉ nhận `at_…`
+(`backend/src/Platform.Infrastructure/Identity/PostgresIdentityService.cs:668-673`) ⇒ từ chối mọi người chơi. Cửa đúng:
+`AuthenticateSocketAsync` (:691-712), như socket card đời B (`backend/src/Platform.GameHost/Realtime/SocketSession.cs:575`). Áp cho cả C5, Volta và Bắn Cá đời B.
