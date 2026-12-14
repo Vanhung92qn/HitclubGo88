@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json.Nodes;
 using Games.Phom.FlatEats;
 using Games.Phom;
@@ -26,6 +28,8 @@ namespace Platform.GameHost.Tests.Phom;
 /// <item><b>money</b> — what the table handed the store is the rules' settlement of the round the record plays again to,
 /// seat by seat, with the rake's base; the store took it; every main balance moved by the seat's net.</item>
 /// </list>
+/// Sunwin's rounds are a golden record too: the SHA-256 of every frame every socket was told and of every settlement, pinned
+/// before the host took a second version of Phỏm (Phỏm step 3), so that Sunwin's tables play on byte for byte.
 /// </summary>
 public sealed class PhomTableRunTests
 {
@@ -34,6 +38,9 @@ public sealed class PhomTableRunTests
     private const int RoundsATable = 3;
 
     private const long Stake = 1_000;
+
+    /// <summary>The SHA-256 of Sunwin's run (gid 8), taken on the host before step 3; any change to what its sockets read shows here.</summary>
+    private const string SunwinRunSha256 = "5098298a26a5a0eb2de401f93e0b4b7d399b94f433064dbc303eb137fa64e0c8";
 
     // What a frame may hold for one seat alone: the eat button and the suggestions; in a snapshot's row also the hand.
     private static readonly string[] SuggestionKeys = ["ssc", "sMs", "sAMC", "sAC"];
@@ -44,6 +51,7 @@ public sealed class PhomTableRunTests
     public async Task Rounds_at_real_tables_tell_each_socket_only_its_own_cards_and_pay_what_the_rules_say()
     {
         var seen = new Dictionary<string, int>(StringComparer.Ordinal);
+        using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         for (var table = 0; table < Tables; table++)
         {
             var random = new Random(20261027 + table);
@@ -57,7 +65,7 @@ public sealed class PhomTableRunTests
             await world.AdvanceAsync(TimeSpan.FromSeconds(1));
             for (var round = 0; round < RoundsATable && players.Count >= 2; round++)
             {
-                await PlayRoundAsync(world, players, random, seen, $"table {table}, round {round}");
+                await PlayRoundAsync(world, players, random, seen, digest, $"table {table}, round {round}");
                 await world.AdvanceAsync(PhomClock.WinResultPhase + TimeSpan.FromSeconds(1));
                 foreach (var gone in players.Where(player => player.Seat.LeaveWords is not null))
                 {
@@ -78,9 +86,10 @@ public sealed class PhomTableRunTests
             "watcher sat down", "watcher's snapshot checked", "watcher saw a meld",
             $"refused eat: {PhomWords.BadEat}", $"refused discard: {PhomWords.BadDiscard}", $"refused discard: {PhomWords.LayFirst}"];
         Assert.All(mustSee, kind => Assert.True(seen.ContainsKey(kind), $"no round had \"{kind}\"; seen: {string.Join(", ", seen.Keys.Order(StringComparer.Ordinal))}"));
+        Assert.Equal(SunwinRunSha256, Convert.ToHexStringLower(digest.GetHashAndReset()));
     }
 
-    private static async Task PlayRoundAsync(TableWorld world, List<Player> players, Random random, Dictionary<string, int> seen, string where)
+    private static async Task PlayRoundAsync(TableWorld world, List<Player> players, Random random, Dictionary<string, int> seen, IncrementalHash digest, string where)
     {
         void Saw(string kind) => seen[kind] = seen.GetValueOrDefault(kind) + 1;
 
@@ -177,10 +186,10 @@ public sealed class PhomTableRunTests
             }
         }
 
-        Check(world, players, hold, seen, where);
+        Check(world, players, hold, seen, digest, where);
         if (watcher is not null)
         {
-            CheckWatcher(world, watcher, hold, seen, where);
+            CheckWatcher(world, watcher, hold, seen, digest, where);
             Assert.True((await world.LeaveAsync(watcher)).Answer.Left, $"{where}: the watcher could not leave");
         }
     }
@@ -195,7 +204,7 @@ public sealed class PhomTableRunTests
     /// dealt row drawn (pi), its backs, no hand on any row and no "re" — and, in every frame, only cards the table has shown:
     /// a discard (an eaten card was one), a meld laid, a card sent.
     /// </summary>
-    private static void CheckWatcher(TableWorld world, TestSeat watcher, HoldRequest hold, Dictionary<string, int> seen, string where)
+    private static void CheckWatcher(TableWorld world, TestSeat watcher, HoldRequest hold, Dictionary<string, int> seen, IncrementalHash digest, string where)
     {
         void Saw(string kind) => seen[kind] = seen.GetValueOrDefault(kind) + 1;
 
@@ -211,6 +220,11 @@ public sealed class PhomTableRunTests
         }
 
         var snapshots = 0;
+        foreach (var bytes in watcher.Watch.JsonBytes)
+        {
+            digest.AppendData(bytes);
+        }
+
         foreach (var frame in watcher.Watch.Frames)
         {
             if (frame[1] is not JsonObject body || !FrameValues.TryInteger(body["cmd"], out var cmd))
@@ -286,7 +300,7 @@ public sealed class PhomTableRunTests
     };
 
     // The round as the store took it, and everything every socket was told in it.
-    private static void Check(TableWorld world, List<Player> players, HoldRequest hold, Dictionary<string, int> seen, string where)
+    private static void Check(TableWorld world, List<Player> players, HoldRequest hold, Dictionary<string, int> seen, IncrementalHash digest, string where)
     {
         void Saw(string kind) => seen[kind] = seen.GetValueOrDefault(kind) + 1;
 
@@ -303,6 +317,8 @@ public sealed class PhomTableRunTests
         Assert.Equal(CardRoundStatus.Settled, world.Store.StatusOf(hold.RoundId));
         Assert.Equal(0, paid.Seats.Sum(seat => seat.Net) + paid.Rake);
         Assert.Equal(FlatEatsRules.Rules.MaximumLoss(Stake, hold.Seats.Length), hold.Hold);
+        digest.AppendData(Encoding.UTF8.GetBytes(string.Create(CultureInfo.InvariantCulture,
+            $"round {hold.RoundId} hold {hold.Hold} collected {settle.Collected} rake {settle.Rake} {string.Join(' ', settle.Seats.Select(seat => $"{seat.Seat}:{seat.Net}:{seat.Rake}"))}\n")));
 
         // What each seat ever held: its deal, the cards the stock gave it, the cards it ate.
         var seatOf = hold.Seats.ToDictionary(seat => seat.PlayerId, seat => seat.Seat);
@@ -332,6 +348,7 @@ public sealed class PhomTableRunTests
             foreach (var (watch, index) in player.Sockets.SelectMany(socket => Enumerable.Range(socket.From, socket.Watch.Frames.Count - socket.From).Select(index => (socket.Watch, index))))
             {
                 // Each frame is one frame in both codecs.
+                digest.AppendData(watch.JsonBytes[index]);
                 Assert.Equal(
                     FrameAssert.Json(WireCodec.DecodeMessagePack(watch.Bytes[index], 4096)!),
                     FrameAssert.Json(WireCodec.DecodeJson(watch.JsonBytes[index], 4096)!));
