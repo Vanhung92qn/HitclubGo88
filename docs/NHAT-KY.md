@@ -3,6 +3,38 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Lead: gộp vá `d1` Xóc Đĩa Live HITCLUB (4 − `d1`) và publish lại live-monitor; soát V590 Bắn Cá B2a chưa đạt
+
+- **Gộp:** `e56bbfa5` + `455963a2` (làn Live đời B qua lead cổng), fast-forward từ `4bee08eb`, đã push; cây backend `f02a7b92`.
+  - Kiểm của lead trên đúng `455963a2`: build solution `--no-incremental` 0 cảnh báo 0 lỗi; Ledger namespace `Live.Hit` 59/59 trên PG thật;
+    Architecture 96/96.
+  - DB production chỉ đọc: `game.live_round` có 0 ván của 1311 / 1321 / 2306 (bảng có 512.620 ván của 13 game Live Sunwin) ⇒ không có cược,
+    không dữ liệu nào cần sửa. Kết quả 1311 chỉ nằm trong bộ nhớ của monitor.
+- **Publish lại live-monitor** (chủ duyệt "vá hay khởi động cứ làm"):
+  - Từ `455963a2`, tự chứa, tệp đơn, linux-x64; sha256 `0eab2e7a…` khớp ở đầu nhận. Bản trước (`8c0c288b…`, từ `9f07679f`) giữ ở
+    `/opt/live-monitor/LiveMonitor.pre-d1-20261214`.
+  - 14:50:48Z `docker restart live-monitor` (giữ đối số; cờ `--hit-frames-dir` vẫn KHÔNG có ⇒ bộ ghi khung vẫn tắt), rồi `sxx-collector`.
+    0 dòng ngoại lệ.
+  - Hiện vật: chụp lịch sử thẻ 1311 qua `/api/live/state` trước khi khởi động lại; sau khi nạp lại `htr` (100 ván), 22/22 phiên có ở cả hai
+    lần chụp đều đổi đúng thành 4 − giá trị cũ, 0 lệch. 1310 / 1311 / 1320 / 1321 nối lại và mở ván mới.
+  - SXX (1330–1335), HK79 1340, 313 / 325 không có lịch sử nạp lại nên bắt đầu lại từ 0–2 ván, như mọi lần khởi động lại monitor.
+  - 1321 (B52) dùng cùng bộ đọc nhưng chưa đo riêng; bàn nào muốn dùng kết quả 1321 phải đo trước. Công tắc 2306 vẫn ĐÓNG (chờ L4 + vá
+    client).
+- **Soát V590 (Bắn Cá B2a, `dd6f2ac9`, chép lên `4bee08eb` = `0740a4f5`): CHƯA ĐẠT.**
+  - Soát đối kháng của lead: 1 lỗi major. `BanCaJackpotMovesSql` đi từ `game.banca_jackpot` JOIN tài khoản, nên tài khoản hũ thật trong dải
+    chủ của một bản mà không có dòng `banca_jackpot` (vd. 400000000001, 2400000000004) không còn bị kiểm; bản trước quét cả dải
+    [400e9, 401e9). Một phần do điều kiện B2a của lead ("đọc theo `banca_jackpot.game_id`").
+    - Vá đòi: quét dải chủ từng bản trong `BanCaVersions.All`, LEFT JOIN `banca_jackpot`, giữ miễn trừ mầm và lô theo (game, phòng); bài PG
+      và đột biến chuyển lạc vào hai chủ trên.
+    - Kèm: 2400 chép cả `changed_by` / `changed_at` của 400 (nên ghi `'migration V590'`); bài nhận diện hàm bằng `prosrc LIKE '%400%'` yếu.
+  - Làn vòng đời dữ liệu soát `ledger.compact_rounds` trong V590: ĐẠT. `md5(prosrc)` sau V590 `a91e1fd5b94d306c04f38166fa2ec1f1`
+    (41.074 ký tự; production hiện `09df2758…`), khác đúng một chỗ (`banca_pop_kept` nhận `p.game_id`). Ba đột biến đỏ: bỏ `game_id`
+    (23502), ghim 400, bỏ `GRANT SELECT (game_id)` (42501).
+    - Bài migrate-through từ mốc production rồi nén 400 + 2400: commit `e736ad56` trên `0740a4f5`, làn Bắn Cá lấy vào chuỗi vá.
+  - Deploy V590 chỉ khi bản vá về và đạt, cùng lô; tránh cửa sổ P7b (~21:30Z). V591 vẫn deploy riêng sau đó.
+- **`H:\giao-viec` mất** khoảng 11:28–11:59Z (không phiên Claude nào có lệnh xoá hay dời). Lead cổng dựng lại đúng đường dẫn cũ từ nhật ký
+  các phiên; chưa dựng lại `laptop/client` (~3,9 GB gói git và build). Đang hỏi chủ.
+
 ## 2026-12-14 — Live đời B: `d1` của Xóc Đĩa Live HITCLUB là số đồng TRẮNG — bộ đọc kết quả lưu 4 − `d1`
 
 - **Việc:** đo 1 (`docs/cong/THIET-KE-LIVE-DOI-B.md` §7) xong. Lead chung đếm đồng trên popup video thẻ 1311 của dashboard, chỉ đọc; lead
