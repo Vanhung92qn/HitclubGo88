@@ -2465,11 +2465,21 @@ mốc: không làm. Không migration, không chỉ mục, không bớt hay nới
   - L1 của bản Go88 `b29a73f3`:
     - Sau mỗi USER_INFO, `LoadingScene.onUserInfoRespone` (`LoadingScene.ts:642-645`) gọi `logDeviceURL + "?fg=…"` khi khoá này khác null.
       Giá trị mặc định của khoá là `""` (`GameConfigManager`), nên trang tự gọi `/?fg=…`, nhận về `index.html`, rồi `JSON.parse` ném lỗi.
-    - Câu "bỏ khoá khỏi profile là đủ" trong hợp đồng đăng nhập sai với đường gọi này. Đã báo lead cổng.
-    - e2e tha lỗi này chỉ cho đúng bản `b29a73f3`, và chỉ khi khớp trọn: số lỗi = số câu trả HTML dưới `/?fg=`, và không quá số cmd 100.
+    - Câu "bỏ khoá khỏi profile là đủ" trong hợp đồng đăng nhập sai với đường gọi này: đã sửa (`cong/go88/HOP-DONG-DANG-NHAP.md`, đoạn
+      "`logDeviceURL` trên Go88"). Lỗi có từ bản gốc Go88. Hitclub kiểm `"" !=` nên không dính.
+    - Sửa thật là vá client: "Vá L1" ở hàng "Chờ gói" của `cong/go88/VA-CLIENT.md` (lead cổng duyệt 14/12). Không đặt khoá thành URL của ta.
+    - Cho tới khi có vá, e2e tha lỗi này (lead đồng ý 14/12), nhưng chặt:
+      - chỉ bản `b29a73f3` có bảng băm `d4af0dba…`. `genb-local.mjs` tự băm các tệp nó phục vụ, theo đúng lệnh của làn Client, không tin
+        `build-info.json`. Cùng commit mà khác bảng ⇒ đỏ; bản khác còn lỗi ⇒ đỏ;
+      - chỉ khi khớp trọn: số lỗi = số câu trả HTML dưới `/?fg=` ≤ số cmd 100.
+    - Đột biến: đổi ký tự cuối của bảng mong đợi rồi chạy pha `closed` ⇒ L1 không được tha, "no uncaught error" ĐỎ, "the build of the L1
+      excuse serves the table reviewed" ĐỎ. Khôi phục, chạy lại pha `closed`: 29 PASS. Pha `cards`: 21 PASS.
   - Đối soát hết khe kết nối: `53300`. Lúc chạy, gamehost giữ khoảng 55 kết nối (các vòng game Live, Aviator, Xì Dách…; bàn bài chỉ 3–5),
     worker khoảng 23, trong khi container test có 100 khe. Đối soát là một tiến trình riêng nên thỉnh thoảng không còn khe ⇒ `genb-local.mjs`
-    giờ dừng hẳn các host rồi mới đối soát. Không phải lỗi của mã bàn.
+    giờ dừng hẳn các host rồi mới đối soát. Không phải lỗi của mã bàn. 🔴 Mọi làn e2e nào chạy host thật rồi mở thêm một tiến trình đọc DB
+    (đối soát, worker một lệnh) trên container 100 khe đều sẽ dính lỗi này.
+  - Dưới tải, bước "the login past its lifetime" của pha `closed` có một lần đỏ: socket mini không nhận 105. Chạy lại thì xanh. Không do
+    phần của làn này.
   - Máy tải 97% (đang build client): có một lần bước khởi động chờ hết 150 s mà không nhận ra popup đăng nhập, dù ảnh chụp có popup và
     captcha. Chạy lại thì xanh. Bước này giờ ghi đủ `login` (`seen`, `box`, ảnh, `loading`) để lần sau biết vế nào trượt.
   - "Bàn:514" trên màn hình trong khi rid = 1: client tự gắn hai chữ số ngẫu nhiên vào hai đầu `roomID`

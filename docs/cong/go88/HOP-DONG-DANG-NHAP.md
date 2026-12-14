@@ -121,8 +121,20 @@ Khoá chỉ phục vụ giao diện hay nội dung (đọc trong GCM:743-1309) [
 `configEvents`, `roomConfig`, `configLobby`, `rankingConfig`, `c5Config`, `voltaConfig`, `themeConfig`, `aviatorConfig`, `otp.*`,
 `eAuthenticator`, `forceUpdateVersion`, `firebaseConfig`…
 
-**Profile của ta quyết dấu vết bên thứ ba** [SUY từ các dòng [TỰ ĐỌC] trên]: client chỉ POST `collect_url`, chỉ GET `jackpot_url` /
-`logDeviceURL` khi khoá có giá trị ⇒ bỏ khoá khỏi profile là đủ, không phải vá client. `firebaseConfig` cũng thế [AGENT].
+**Profile của ta quyết dấu vết bên thứ ba** [SUY từ các dòng [TỰ ĐỌC] trên]: client chỉ POST `collect_url`, chỉ GET `jackpot_url`
+khi khoá có giá trị ⇒ bỏ khoá khỏi profile là đủ, không phải vá client. `firebaseConfig` cũng thế [AGENT].
+
+**`logDeviceURL` trên Go88: bỏ khoá KHÔNG đủ** [TỰ ĐỌC 14/12, e2e Bàn game bài thấy; dòng cũ ở đây viết "đủ" là sai]:
+- `LoadingScene.onUserInfoRespone` (`T592/LoadingScene.ts:645-650`; bản build `b29a73f3` của `H:\clients\go88-m1`: `:640-645`) gọi GET
+  `logDeviceURL + "?fg=" + fingerprint` sau mỗi USER_INFO, khi khoá khác `null` / `undefined`.
+- Giá trị mặc định là `""` (GCM:57). Client chỉ ghi đè khi profile có khoá không rỗng (GCM:921; bản `b29a73f3`: `:916`).
+- Hệ quả: profile không có khoá thì trang gọi `/?fg=…` trên chính origin của nó, nhận về `index.html`, rồi `GameHTTPManager` ném
+  `SyntaxError` ở `JSON.parse` trong `onreadystatechange` (lỗi không ai bắt).
+- Đường gọi thứ hai (GPM:988, sau đăng nhập) kiểm `"" !=` nên đúng. Hitclub kiểm đúng ở cả hai chỗ (`T592/LoadingScene.ts:653` của
+  `H:\out\hitclub_PROJECT`).
+- Sửa: vá client "Vá L1" (`VA-CLIENT.md`, mục "Chờ gói"; lead cổng duyệt 14/12). Không đặt khoá thành một URL của ta: client sẽ gọi nó
+  sau mỗi USER_INFO mà không được gì.
+- Cho tới bản build có vá: e2e tha lỗi này chỉ ở bản `b29a73f3`, ràng bằng bảng băm `d4af0dba…` (`e2e/genb-flow.mjs`, `LOG_DEVICE_DEFECT`).
 
 **`eAuthenticator` không gửi** (lead cổng chốt 14/12, bước B6) [TỰ ĐỌC]:
 - Lý do: gửi `{}` thì client gọi GET `/undefined`; gửi URL thật thì nó trỏ vào xác thực hai lớp mà không ai phục vụ.
