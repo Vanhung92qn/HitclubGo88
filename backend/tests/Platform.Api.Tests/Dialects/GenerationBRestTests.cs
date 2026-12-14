@@ -41,12 +41,15 @@ public sealed class GenerationBRestTests
         }
         """;
 
-    /// <summary>The generation-B client's routes (method and path), step 2.1's: profile, captcha, login, sign-up, session check, logout, safe.</summary>
+    /// <summary>
+    /// The generation-B client's routes (method and path): step 2.1's — profile, captcha, login, sign-up, session check, logout, safe — and
+    /// Pha 3's bet history (C7a).
+    /// </summary>
     private static readonly string[] GenerationBRoutes =
     [
         "GET /8go88", "GET /8go88demo", "GET /ahit", "GET /ahitdemo",
         "POST /api/user/auth", "POST /api/user/login", "POST /api/user/register", "GET /api/user/verify", "POST /api/user/logout",
-        "POST /api/pay/safe-load",
+        "POST /api/pay/safe-load", "GET /api/history/bets",
     ];
 
     /// <summary>What is no client's, on every wire: health, the live relay.</summary>
@@ -62,7 +65,7 @@ public sealed class GenerationBRestTests
 
     [Theory]
     [MemberData(nameof(PortalsAndProfiles))]
-    public async Task The_profile_differs_from_the_doors_temporary_one_in_exactly_six_keys(string portal, string path)
+    public async Task The_profile_differs_from_the_doors_temporary_one_in_exactly_seven_keys(string portal, string path)
     {
         await using var api = ApiHost.Create(portal: portal);
         using var client = api.CreateClient();
@@ -82,9 +85,10 @@ public sealed class GenerationBRestTests
             .Select(key => $"{key}: {temporary.GetValueOrDefault(key, "(absent)")} -> {served.GetValueOrDefault(key, "(absent)")}")
             .Order(StringComparer.Ordinal);
 
-        // Six keys: cfWeb's four switches are one of them.
+        // Seven keys: cfWeb's four switches are one of them. bet_history_url since Pha 3 (C7a).
         Assert.Equal(
             [
+                "bet_history_url: (absent) -> \"https://lab.example/api/history/bets\"",
                 "cfWeb.isEnabled: (absent) -> false",
                 "cfWeb.isEnabledForLogin: (absent) -> false",
                 "cfWeb.isEnabledForRegister: (absent) -> false",

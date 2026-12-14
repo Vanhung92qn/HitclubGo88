@@ -80,3 +80,41 @@ internal sealed record SafeReply(
 
 /// <param name="ExtraBalance">The coins in the player's safe (the ledger's).</param>
 internal sealed record SafeData([property: JsonPropertyName("extra_balance")] long ExtraBalance);
+
+/// <summary>
+/// [H] T075/SlotLSCView.reloadWithData: <c>data</c>, a page of rows, and <c>total</c>, every row there is (the page count). Pha 3, C7a.
+/// </summary>
+internal sealed record BetHistoryReply(
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("code")] int Code,
+    [property: JsonPropertyName("message")] string Message,
+    [property: JsonPropertyName("data")] IReadOnlyList<BetHistoryRow> Data,
+    [property: JsonPropertyName("total")] long Total);
+
+/// <summary>A row: the client copies every key of <c>_source</c> into its cell's data, and <c>result</c> beside them (Tài Xỉu's dice).</summary>
+internal sealed record BetHistoryRow(
+    [property: JsonPropertyName("_source")] BetHistorySource Source,
+    [property: JsonPropertyName("result"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] BetHistoryDice? Result);
+
+/// <param name="Id">The session (Tài Xỉu's sid, Trên Dưới's session) or the spin: the cell's "#".</param>
+/// <param name="CreatedTimeTs">Epoch milliseconds: the cells read it with <c>new Date(x)</c>.</param>
+/// <param name="GameStake">What the row staked: what left the wallet.</param>
+/// <param name="GameWinlost">The net: what the row gave back, less its stake.</param>
+/// <param name="GameYourBet">Tài Xỉu: text; the slots: a JSON string <c>{"symbols":[…]}</c>, parsed unguarded; Trên Dưới: none.</param>
+/// <param name="GameTicketStatus">Win, Lose, Draw; Running for a session still open.</param>
+internal sealed record BetHistorySource(
+    [property: JsonPropertyName("id")] long Id,
+    [property: JsonPropertyName("created_time_ts")] long CreatedTimeTs,
+    [property: JsonPropertyName("game_stake")] long GameStake,
+    [property: JsonPropertyName("game_winlost")] long GameWinlost,
+    [property: JsonPropertyName("game_your_bet"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? GameYourBet,
+    [property: JsonPropertyName("game_ticket_status")] string GameTicketStatus);
+
+/// <summary>[H] T097/LSCTXItem.ts:46-70: three numbers 1-6; the client adds them up for Tài or Xỉu.</summary>
+internal sealed record BetHistoryDice(
+    [property: JsonPropertyName("dice1")] int Dice1,
+    [property: JsonPropertyName("dice2")] int Dice2,
+    [property: JsonPropertyName("dice3")] int Dice3);
+
+/// <summary>A slot's <c>game_your_bet</c>: Mini Poker's 5 cards, Kim Cương's 9 symbols (T093/TableCellLSCMiniPoker.ts:40-41, T090/CellLSCKimCuongNew.ts:17-19).</summary>
+internal sealed record SlotYourBet([property: JsonPropertyName("symbols")] IReadOnlyList<short> Symbols);

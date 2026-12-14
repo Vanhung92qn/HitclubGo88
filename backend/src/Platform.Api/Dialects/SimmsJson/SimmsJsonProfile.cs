@@ -13,7 +13,7 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// both sockets' <c>isSubProtocol</c> is true (without it the web build opens its sockets without <c>["jwt", token2]</c>, and the host
 /// refuses a socket with no handle), <c>user.register_url</c> is given (sign-up runs; production keeps it closed), <c>cfWeb</c> is sent
 /// with every switch off and <c>configLobby</c> as an empty object (each below says what the client does without it), and the door's
-/// marker <c>profileSource</c> is gone. Not sent: <c>activePublicLobbyWeb</c> (the owner, 13/12: no public lobby, as the real Hitclub), the
+/// marker <c>profileSource</c> is gone. Since Pha 3 (C7a) one more: <c>bet_history_url</c>, the mini games' history. Not sent: <c>activePublicLobbyWeb</c> (the owner, 13/12: no public lobby, as the real Hitclub), the
 /// lobby REST keys nothing serves yet (<c>jackpot_url</c>, <c>top_user_url</c>, <c>inbox</c>, <c>quest</c>, <c>gameStatusConfig</c>)
 /// and every third party's (§1.5's table).
 /// </para>
@@ -57,6 +57,9 @@ internal static class SimmsJsonProfile
                 ["urls"] = new JsonObject { ["postSafeLoad"] = origin.Https(SimmsJsonRest.SafeLoadPath) },
             },
             ["isEnableRecaptcha"] = 0,
+            // The mini games' history button (Pha 3, C7a): SlotLSCView reads it as getSlotsTransactionURL (GCM:754) and appends
+            // "/?from=…&size=…&game_id=vgmn_N".
+            ["bet_history_url"] = origin.Https(SimmsJsonRest.BetHistoryPath),
             // An object, empty while no remote FAQ is served: without it every help button throws on its first line
             // (CommonPrefabsManager.showPopupHelpImage and showPopupFAQRemote read popupFAQRemoteConfig[...] off a null).
             ["popupFAQRemoteConfig"] = new JsonObject(),

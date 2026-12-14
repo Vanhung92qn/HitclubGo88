@@ -11,7 +11,8 @@ namespace Platform.Api.Dialects.SimmsJson;
 
 /// <summary>
 /// The generation-B clients' REST (Hitclub, Go88; step 2.1 of docs/cong/KE-HOACH-HITCLUB-GO88.md): the profile, the image captcha, login,
-/// sign-up, the session check, logout and the safe's balance — contract: docs/cong/go88/HOP-DONG-DANG-NHAP.md §2.7. Names in the client:
+/// sign-up, the session check, logout and the safe's balance — contract: docs/cong/go88/HOP-DONG-DANG-NHAP.md §2.7; and the mini games'
+/// bet history (Pha 3, SimmsJsonRest.History.cs). Names in the client:
 /// [H] is the patched Hitclub client's <c>assets/scripts/</c> (Go88's patched client has the same code).
 /// <list type="bullet">
 /// <item>Every reply is HTTP 200 with <c>{status, code, message, …}</c>, rate limits included: the client reads a body only for HTTP
@@ -80,6 +81,7 @@ internal static partial class SimmsJsonRest
         builder.Services.AddSingleton<ICaptchaRandom, SecureCaptchaRandom>();
         builder.Services.AddSingleton<ICaptchaStore, CaptchaStore>();
         builder.Services.AddSingleton<IDisplayNameSource, RandomDisplayNames>();
+        AddBetHistory(builder.Services);
         builder.Services.AddRateLimiter(options =>
         {
             // Per client address, as Sunwin's /id: generous, many players share an address behind a carrier's NAT. The client itself
@@ -129,6 +131,8 @@ internal static partial class SimmsJsonRest
         app.MapPost(LogoutPath, (HttpContext http) => ReplyAsync(http, logger, LogoutAsync(http, site, identity, http.RequestAborted)))
             .RequireRateLimiting(AddressPolicy);
         app.MapPost(SafeLoadPath, (HttpContext http) => ReplyAsync(http, logger, SafeLoadAsync(http, site, identity, http.RequestAborted)))
+            .RequireRateLimiting(AddressPolicy);
+        app.MapGet(BetHistoryPath, (HttpContext http) => ReplyAsync(http, logger, BetHistoryAsync(http, identity, http.RequestAborted)))
             .RequireRateLimiting(AddressPolicy);
         return app;
     }

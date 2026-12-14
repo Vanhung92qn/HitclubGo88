@@ -12,17 +12,26 @@ public sealed partial class DeployConsistencyTests
 {
     private const string GenerationBFolder = "backend/src/Platform.Api/Dialects/SimmsJson";
 
+    /// <summary>The mini games' bet history (Pha 3, C7a): SimmsJsonRest.History.cs's BetHistoryPath.</summary>
+    private const string HistoryPath = "/api/history/bets";
+
     [Fact]
     public void The_portal_door_sends_every_generation_b_rest_path_to_the_api_and_nothing_else_of_it()
     {
-        var rest = File.ReadAllText(Path.Combine(RepositoryLayout.RepositoryRoot, GenerationBFolder, "SimmsJsonRest.cs"));
         var profile = File.ReadAllText(Path.Combine(RepositoryLayout.RepositoryRoot, GenerationBFolder, "SimmsJsonProfile.cs"));
-        // What the api serves on that wire: its REST (login, register, captcha, session check, logout, the safe) and its profile's paths.
-        var restPaths = Regex.Matches(rest, @"public const string \w+Path = ""(/[^""]+)"";").Select(m => m.Groups[1].Value).ToList();
+        // What the api serves on that wire: its REST (login, register, captcha, session check, logout, the safe; Pha 3's history) and its
+        // profile's paths. Every part of SimmsJsonRest, whichever file it is in: a path in a partial file the door does not route is a
+        // button that fails in production while this stays green (C7a found the earlier reading of SimmsJsonRest.cs alone blind to it).
+        var restFiles = Directory.GetFiles(Path.Combine(RepositoryLayout.RepositoryRoot, GenerationBFolder), "SimmsJsonRest*.cs");
+        var restPaths = restFiles
+            .SelectMany(file => Regex.Matches(File.ReadAllText(file), @"public const string \w+Path = ""(/[^""]+)"";").Select(m => m.Groups[1].Value))
+            .ToList();
         var profilePaths = Regex.Matches(Regex.Match(profile, @"Paths = \[([^\]]*)\];").Groups[1].Value, @"""(/[^""]+)""").Select(m => m.Groups[1].Value).ToList();
-        Assert.Equal(6, restPaths.Count);
+        Assert.Equal(7, restPaths.Count);
         Assert.Equal(4, profilePaths.Count);
+        // Known paths, one of each file: a reading of the wrong place finds neither.
         Assert.Contains("/api/user/verify", restPaths);
+        Assert.Contains(HistoryPath, restPaths);
 
         var door = ReadLines("deploy/portal/Caddyfile");
         var routed = Assert.Single(door, l => l.StartsWith("@genbRest path ", StringComparison.Ordinal))["@genbRest path ".Length..]
@@ -31,6 +40,9 @@ public sealed partial class DeployConsistencyTests
         Assert.All(served, path => Assert.True(routed.Any(route => Covers(route, path)), $"The door does not route {path} to the api."));
         // Nothing of the api beyond them is public here: each route covers one of its paths (its live relay, its readiness stay inside).
         Assert.All(routed, route => Assert.True(served.Any(path => Covers(route, path)), $"The door routes {route}, which the gen B REST does not serve."));
+        // The history's client appends "/?from=…" to bet_history_url (SlotLSCView.showData): the path it asks ends with a slash, and a
+        // Caddy path matcher is exact.
+        Assert.True(routed.Any(route => Covers(route, HistoryPath + "/")), $"The door does not route {HistoryPath}/, the path the client asks.");
         Assert.Equal(["import upstream api:8080"], BlockAt(door, door.IndexOf("handle @genbRest {")));
 
         // The profile is the api's now (built from Platform:PublicOrigin), never the door's own answer.

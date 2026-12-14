@@ -3,6 +3,55 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Pha 3 đợt 1, C7a: lịch sử cược đời B cho bốn game (nhánh `portal/mini-genb`)
+
+- **Việc** (bước 7 của `cong/go88/THIET-KE-SOCKET-MINI.md`): nút lịch sử của Tài Xỉu, Mini Poker, Kim Cương, Trên Dưới trên client đời B
+  (Hitclub, Go88).
+  - Lead cổng duyệt plan 14/12 và chia bước 7 làm ba: C7a (lịch sử cược), C7b (lịch sử nổ hũ, `dua_top_tx`, FAQ), C7c (xếp hạng Tài Xỉu,
+    để sau).
+  - Client gọi `GET {bet_history_url}/?from=&size=&game_id=vgmn_N` với `X-TOKEN`, đọc `data` + `total`. Trước C7a, profile không có khoá này
+    ⇒ client gọi vào chính trang ⇒ "Không thể kết nối đến máy chủ".
+- **Tệp chính**
+  - `Platform.Api/Dialects/SimmsJson/SimmsJsonRest.History.cs` (mới): tuyến `/api/history/bets`, rẽ theo `game_id`.
+  - `SimmsJsonWireModels.cs`: `BetHistoryReply` / `Row` / `Source` / `Dice`, `SlotYourBet`.
+  - `SimmsJsonProfile.cs`: khoá `bet_history_url`.
+  - `Platform.Infrastructure/Games/TaiXiu/TaiXiuBetHistoryStore.cs` (mới).
+  - `TrenDuoiHistoryStore.ReadPlayerSessionsAsync` (mới).
+  - `deploy/portal/Caddyfile` (lead cổng đồng ý 14/12): `@genbRest` thêm `/api/history/*`. `deploy/caddy/Caddyfile` của Sunwin không đổi.
+  - `DeployConsistencyTests.PortalDoor.cs`: đọc hằng đường ở mọi `SimmsJsonRest*.cs`, ghim 7, đòi có `/api/user/verify` và `/api/history/bets`,
+    đòi cửa chuyển cả đường có gạch chéo cuối.
+- **Nghiệp vụ**
+  - Chỉ hàng của chủ `X-TOKEN`; người chơi lấy từ phiên, không bao giờ từ tham số. Phiên lạ ⇒ trả lời không có `data` (client báo không
+    kết nối được). `game_id` lạ ⇒ trang rỗng.
+  - Tài Xỉu: ván đã quyết toán, như `1009` của Sunwin. Ròng = hoàn + trả + phần hũ ví − cược. `game_your_bet` là chữ [SUY, ghi ở hợp đồng].
+  - Slot: `vgmn_202` đọc máy 2202. Ròng = mọi khoản lượt trả − tiền rời ví. Ký hiệu là chuỗi JSON.
+  - Trên Dưới: một dòng một phiên. Phiên đang mở = `Running`.
+  - Truy vấn mới đọc qua chỉ mục có sẵn (`ix_round_player_player`, `ix_trenduoi_session_player`), mỗi câu có hạn 5 s như `SlotHistoryStore`.
+    Không có SQL gộp (xếp hạng là C7b).
+- **Kiểm**
+  - `GenBBetHistoryTests` (PG, 5 bài): đúng từng khoá của từng game, số khớp hàng trong DB, của người khác không lọt, trang và `total`, game
+    lạ, profile ⇒ gọi được đúng URL client dựng. Không token, token rỗng, token lạ ⇒ 401 không có `data`, dù DB có dòng để lọt (điều kiện
+    của lead cổng).
+  - `GenerationBRestTests`: profile khác bản tạm bảy chỗ, thêm route.
+  - Hồi quy: Api.Tests 116/116; Identity (lịch sử Trên Dưới Sunwin, GenBRest, Slot) 28/28; Architecture 96/96.
+- **Đột biến** (khôi phục bằng ghi tệp mới). Tuyến lịch sử, 4/4 đỏ:
+  - bỏ lọc player ở bộ đọc Tài Xỉu ⇒ đỏ: `total` 4 thay vì 2;
+  - bỏ lọc player ở bộ đọc phiên Trên Dưới ⇒ đỏ: 4 thay vì 3;
+  - đổi tên `game_winlost` ⇒ ba bài đỏ ở khoá;
+  - đổi tên khoá profile ⇒ bài profile đỏ.
+  - Chốt kiểm cửa cổng, 3/3 đỏ:
+    - bỏ `/api/history/*` khỏi Caddyfile ⇒ "The door does not route /api/history/bets";
+    - đổi thành `/api/history/bets` (đúng từng ký tự, thiếu gạch chéo) ⇒ "does not route /api/history/bets/";
+    - bài quay về đọc mỗi `SimmsJsonRest.cs` ⇒ đếm ra 6 thay vì 7.
+- **Lỗ hổng tìm thấy:** chốt kiểm cửa cổng cũ chỉ đọc `SimmsJsonRest.cs`. Hằng `BetHistoryPath` ở tệp partial nên bài vẫn xanh trong khi
+  Caddyfile chưa chuyển đường ⇒ lên production thì nút lịch sử hỏng. Matcher `path` của Caddy so đúng từng ký tự, mà client gọi `…/bets/?…`
+  (có gạch chéo cuối) ⇒ cửa phải dùng `/api/history/*`.
+- **Cạm bẫy**
+  - Ô bảng Tài Xỉu đọc `created_time_ts`, không đọc `created_time`: bảng của hợp đồng cũ ghi lệch, đã sửa.
+  - Dựng ván đã kết thúc trong test: `game.round_player` chỉ nhận vào ván đang mở (GAM03) ⇒ dựng trong một giao dịch có
+    `session_replication_role = replica`, như các test cũ.
+  - Mốc mili giây: SQL `extract(epoch)*1000` làm tròn, .NET cắt ⇒ so bằng `floor`.
+
 ## 2026-12-14 — Cổng Hitclub + Go88: deploy lại hai cổng sau đợt Sunwin C6; chia bốn làn mới cho Pha 3 (nhánh `portal/hitgo-stack`)
 
 - **Deploy lại hai cổng** từ main sạch `88fdc610`, sau khi lead đã deploy Sunwin C6 (hũ ở sảnh đời B, `b4e5883b`).

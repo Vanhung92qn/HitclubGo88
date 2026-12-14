@@ -374,6 +374,13 @@ Mọi địa chỉ đến từ cấu hình khởi động [AGENT] GCM:754: `bet_
 | Xếp hạng | `showPopupXepHangGame(206)` đổi gid thành `vgmn_206`. Gid này không thuộc `isEnableChooseType` ⇒ `POST {dua_top_tx}?type=turnover&from=0&size=20&gid=vgmn_206`, thân `{}`. Ở chế độ webcc: `GET {top_user_url}?type=turnover&from=0&size=20&gid=vgmn_206` | `data[].{fullname, game_winlost \| total, uid, username}`. Dòng có `game_winlost < 0` bị bỏ. Có `event` ⇒ giao diện "đua top". Tiêu đề "CAO THỦ TRÊN DƯỚI" | [AGENT] CTG:692-695; PXH:183-184, 318-319, 361-363, 372-409, 410-416, 460-495, 755-811; CPM:862-890 |
 | Luật | Màn ngang: ảnh `Help/PopupHelpCaoThap`, không gọi REST. Màn dọc: `showPopupFAQRemote("updown")`, cần khoá `popupFAQRemoteConfig.updown`; thiếu ⇒ "Không thể kết nối đến máy chủ. Xin Thử lại!" | — | [AGENT] CTG:727-735; CPM:721-722, 786-787, 1973-2009; `HOP-DONG-DANG-NHAP.md`:248 |
 
+- **Đã làm — lịch sử chơi (Pha 3 C7a, 2026-12-14).** `GET /api/history/bets/?from=&size=&game_id=vgmn_206` (khoá profile
+  `bet_history_url`). Bộ đọc mới `TrenDuoiHistoryStore.ReadPlayerSessionsAsync`.
+  - Mỗi dòng một **phiên** của chủ `X-TOKEN`, mới nhất trước; phiên đang mở cũng hiện. `total` = số phiên của người đó.
+  - `_source`: `id` = sid phiên; `created_time_ts` = lúc bắt đầu, epoch ms; `game_stake` = mức cược;
+    `game_winlost` = (tiền nhận khi dừng, nếu dừng) + hũ − mức; `game_ticket_status` = Win / Lose / Draw. Phiên đang mở gửi `Running` và
+    `game_winlost` 0; ô bảng hiện "Chưa Có Kết Quả" và "-".
+  - Không gửi `game_your_bet`, `result`, `amount_after`, `game_name`, `created_time`.
 - **Sunwin.**
   - Dùng `services.sa ?command=fetchUpdownBettingHistory`, mỗi dòng **một lá** (`sessionId, betting, credit, createdTime, itemId,
     predictId, turn`) [AGENT] LET:18-25, 47-55.

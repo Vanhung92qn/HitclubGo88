@@ -294,6 +294,25 @@ Gọi từ client [AGENT]; địa chỉ lấy từ cấu hình khởi động (`
 | `GET {top_user_url}?type=turnover&from=0&size=20&gid=vgmn_100` (mỗi `1002`) | `data[].{user_id, fullname, game_winlost, agency_id}`: tô màu chat theo top | GPM:826-858 |
 | `GET {rankingConfig.urlRanking}top/vgmn_100/{daily\|weekly}/win`; tab hũ `top-jp/vgmn_100/{daily\|weekly}` | `data[].{fullname, game_winlost\|total, uid, username}` | PXH:361-362, 416-427, 779-802; GCM:1283-1284 |
 
+**Đã làm — lịch sử cược (Pha 3 C7a, 2026-12-14).** `GET /api/history/bets/?from=&size=&game_id=vgmn_100`, khoá profile `bet_history_url`
+(`HOP-DONG-DANG-NHAP.md` §1.5). Mã: `Platform.Api/Dialects/SimmsJson/SimmsJsonRest.History.cs`, bộ đọc `TaiXiuBetHistoryStore`.
+- Chỉ ván **đã quyết toán** của chủ `X-TOKEN`, mới nhất trước, như `1009` của Sunwin: ván đã khoá mà chưa quyết toán, và ván huỷ, không hiện.
+  `total` = số ván như thế (client tính số trang, SlotLSCView.ts:104-107).
+- `_source`: `id` = sid; `created_time_ts` = lúc đặt cược, epoch ms; `game_stake`; `game_winlost` = hoàn (phần không khớp) + trả + phần hũ − cược;
+  `game_ticket_status` = Win / Lose / Draw theo dấu của `game_winlost`; `game_your_bet` (chữ, xem dưới). `result` = `{dice1, dice2, dice3}`.
+- Ô bảng đọc `created_time_ts`, không đọc `created_time`: `LSCTXItem` kế thừa `TableCellLSCKimCuong` (T090:30). Bảng trên ghi `created_time`
+  là lệch; `created_time` chỉ được chép sang `createdTime`, không ai đọc (SlotLSCView.reloadWithData).
+- Phần hũ: dòng `game.jackpot_share` của ví (`wallet`) thuộc lần nổ của ván này (`game.jackpot_pop` status 2). Được trả ngoài quyết toán (V577), nên
+  không nằm trong cột trả.
+- `game_your_bet` [SUY: định dạng gốc không có nguồn]: `Tổng đặt Tài 30,000 - Hoàn trả 10,000 - Nhận 39,800`, có phần hũ thì thêm
+  ` - Jackpot 1,234`. Số theo cách client in tiền (`formatMoneyNumberWithColom`, dấu phẩy). Client tách chuỗi (LSCTXItem.ts:27-45):
+  - màn ngang: có `Jackpot` ⇒ xuống dòng sau chữ `Jackpot`; không có mà phần quanh `Hoàn trả` và `Nhận ` dài (tính theo `indexOf("Hoàn trả") − 42`,
+    `indexOf("Nhận ")`) ⇒ xuống dòng trước `Nhận`; luôn xuống dòng sau `Tổng đặt`;
+  - màn dọc: in nguyên.
+  Chữ `Nhận ` (có dấu cách) và `Jackpot` là mốc client dò: đổi chữ thì giữ hai mốc này.
+- Hai dòng sau của bảng chưa làm. `top_user_url` giữ như hôm nay: profile không gửi, Go88 bỏ qua; Hitclub gọi vào trang, nhánh lỗi, vô hại.
+  Xếp hạng qua `rankingConfig.urlRanking` (ngày, tuần, tab hũ) để sau, lead cổng gọi là C7c; tới lúc đó nút xếp hạng Tài Xỉu báo lỗi.
+
 ## 7. So với Sunwin
 
 | Mục | Sunwin (`../../HOP-DONG-TAI-XIU.md`) | Đời B | Kết luận |

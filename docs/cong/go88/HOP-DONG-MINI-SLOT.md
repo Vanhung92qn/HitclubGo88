@@ -466,6 +466,19 @@ GHM:139-173, header ở GHM:169).
 **Dùng lại**: `SlotHistoryStore.ReadHistoryAsync(player, game, limit, skip)` (SHS:29-47) khớp `size`/`from` [SUY]. Chỉ phải viết lớp vỏ
 mới. Tuyến này dùng chung URL với lịch sử Tài Xỉu đời B (`game_id=vgmn_100`, HDTX §6) ⇒ có lẽ là một endpoint rẽ theo `game_id` [SUY].
 
+**Đã làm (Pha 3 C7a, 2026-12-14).** `GET /api/history/bets/?from=&size=&game_id=vgmn_199|vgmn_202` (khoá profile `bet_history_url`). Mã:
+`SimmsJsonRest.History.cs`, đọc bằng `SlotHistoryStore.ReadHistoryAsync`. Trả lời câu 6 (mục 10):
+- `vgmn_202` đọc máy `KimCuongAnyTwo`, 2202 (mục 1). Không có tên nào dẫn tới máy Kim Cương của Sunwin.
+- Mỗi dòng một lượt quay của chủ `X-TOKEN`, mới nhất trước. `total` = mọi lượt của người đó ở game đó.
+- `_source`:
+  - `id` = id lượt (cùng `sid` của 1302);
+  - `created_time_ts` = epoch **mili giây**;
+  - `game_stake` = tiền rời ví (KC = mức × số dòng; lượt miễn phí = 0);
+  - `game_winlost` = **ròng**: mọi khoản lượt trả (dòng, thưởng, hũ) − `game_stake`;
+  - `game_ticket_status` = Win / Lose / Draw theo dấu của `game_winlost`;
+  - `game_your_bet` = chuỗi JSON `{"symbols":[…]}`, đúng ký hiệu của 1302 (MP 5 mã lá, KC 9 mã đời B).
+- Không gửi `amount_after`, `game_name`, `created_time` (ô bảng không đọc), `result`.
+
 ### 7.2 Lịch sử nổ hũ (nút LSH)
 
 **Gọi**: `GET {jackpot_history_url}?game_id=199|202&offset=<(trang−1)×N>&limit=<N>` (SLH:34-50).
@@ -642,6 +655,7 @@ dòng khác:
    - `game_winlost` là **ròng** (trả − cược) hay tổng trả? [SUY: ròng, vì client tô đỏ khi < 0 và hiện "Hoà" khi = 0.]
    - Có gửi `amount_after`, `game_ticket_status`, `game_name` không?
    - `created_time_ts` có phải epoch mili giây không?
+   - **Đã chốt (lead cổng, C7a 14/12):** ròng; gửi `game_ticket_status`, không gửi `amount_after`, `game_name`; epoch mili giây (§7.1).
 7. **Xếp hạng `dua_top_tx`**:
    - Một dòng mỗi người (tổng thắng trong kỳ nào: ngày? tuần?) hay mỗi lượt như Sunwin?
    - `type=turnover` nghĩa là gì với ta?

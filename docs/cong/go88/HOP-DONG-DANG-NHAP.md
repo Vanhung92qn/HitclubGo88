@@ -221,11 +221,12 @@ Bước 0.2 đã tự đọc LCA (183 dòng) và `T583/appConfig.js:18-20` [TỰ
 mục 2.1):
 - Api phát, thay profile tĩnh mà cửa cổng phát tạm từ 13/12 (`deploy/portal/Caddyfile`, commit c168b0b9). Cùng bốn đường `/8go88`,
   `/8go88demo`, `/ahit`, `/ahitdemo` ở mọi cổng đời B; URL dựng từ `Platform:PublicOrigin`; không rẽ nhánh theo tên cổng.
-- Cửa cổng (B5, `deploy/portal/Caddyfile`): bốn đường profile, `/api/user/*` và `/api/pay/safe-load` tới api; `/ws/card`, `/ws/mini` tới
+- Cửa cổng (B5, `deploy/portal/Caddyfile`): bốn đường profile, `/api/user/*`, `/api/pay/safe-load` và (Pha 3 C7a) `/api/history/*` tới api; `/ws/card`, `/ws/mini` tới
   màu gamehost đang chạy (như `/ws/*` của Sunwin). Không đường nào khác của api ra ngoài (relay Live, `/health/ready` ở trong). Không
   access log: `verify?token=` mang `session_id`, `Sec-WebSocket-Protocol` mang `token2`. `DeployConsistencyTests` đối chiếu các đường
-  này với hằng số trong mã.
-- So từng khoá với profile tạm, CHỈ khác sáu chỗ (bài test so cây JSON, đòi đúng tập khác biệt này, và ghim nguyên byte `cfWeb`,
+  này với hằng số trong mã (mọi tệp `SimmsJsonRest*.cs` từ C7a: hằng ở tệp partial trước đó lọt khỏi bài). `/api/history/*` có dấu sao
+  vì client gọi `…/bets/?from=…` (có gạch chéo cuối), mà matcher `path` của Caddy so đúng từng ký tự.
+- So từng khoá với profile tạm, CHỈ khác bảy chỗ — sáu của 2.1, thêm `bet_history_url` từ Pha 3 C7a (bài test so cây JSON, đòi đúng tập khác biệt này, và ghim nguyên byte `cfWeb`,
   `configLobby`; profile chỉ đi bằng JSON nên chỉ có một mã hoá). Hai chỗ `cfWeb`, `configLobby` thêm ở B6 (lead cổng duyệt S2, S3 ngày
   14/12) sau khi e2e trên bản build Hitclub a4589828e bắt được lỗi; dòng client dẫn theo nguồn đã vá của bản build đó (Hitclub `H:\clients\hitclub`
   a4589828e, Go88 `H:\clients\go88-m1` 41bdc9a8):
@@ -238,11 +239,13 @@ mục 2.1):
 | `profileSource` | `"portal-door-temporary"` | không có | khoá đánh dấu profile tạm, client không đọc |
 | `cfWeb` | không có | `{"isEnabled": false, "isEnabledForRegister": false, "isEnabledForLogin": false, "isEnabledForVerifyToken": false}` | không gửi thì mặc định của client bật (Hitclub GCM:151-156, Go88 GCM:170-175) ⇒ đăng ký ném `ReferenceError: getSignedInUser` (PDK:221). Client thay cả đối tượng (Hitclub GCM:815, Go88 GCM:803) ⇒ gửi đủ bốn ô, đúng tên |
 | `configLobby` | không có | `{}` | không gửi thì client giữ `null` (Hitclub GCM:366, Go88 GCM:357) và nút hũ của sảnh đọc `configLobby.configJackpotsNode` không kiểm (`T588/JackpotsNode.ts`:40-41) ⇒ `TypeError`. Mọi chỗ đọc khác có kiểm và rơi về JSON đóng gói trong bản build (`T589/LobbyViewController.ts`:379-381 Hitclub, :328-330 Go88) |
+| `bet_history_url` | không có | `https://<host>/api/history/bets` | nút lịch sử cược của Tài Xỉu, Mini Poker, Kim Cương, Trên Dưới (Pha 3 C7a; `HOP-DONG-MINI-SLOT.md` §7.1). Client đọc thành `getSlotsTransactionURL` (GCM:754) rồi nối `/?from=…&size=…&game_id=vgmn_N` |
 
 - Giữ nguyên: `user.{login_url, verify_token_url, logout_url, auth_url}`, `server_vg.card_game.{uri, isNeedVerifyTokenFirst: false,
   isSkipVerifyWhenLogin: false}`, `server_vg.mini_game.uri`, `pay.urls.postSafeLoad`, `isEnableRecaptcha: 0`, `popupFAQRemoteConfig: {}`.
 - Không gửi `activePublicLobbyWeb` (chủ chốt không bật sảnh công khai), cũng không gửi các khoá REST sảnh `jackpot_url`, `top_user_url`,
-  `inbox.count`, `quest.count`, `gameStatusConfig` (chưa phục vụ). Go88 bỏ qua lời gọi khi URL rỗng; Hitclub vẫn gọi vào chính trang, thân
+  `inbox.count`, `quest.count`, `gameStatusConfig` (chưa phục vụ). Lead cổng chốt 14/12 (C7): `top_user_url` (Tài Xỉu tô màu chat theo top) và
+  `deleteLSCConfig` (khối "tự xoá lịch sử" trong popup lịch sử cược) giữ như hôm nay, không gửi. Go88 bỏ qua lời gọi khi URL rỗng; Hitclub vẫn gọi vào chính trang, thân
   HTML ⇒ nhánh lỗi, vô hại. REST VIP (mục 4.3) trả 404 ⇒ nhánh lỗi, vô hại.
 
 Khoá của game và nhà cung cấp — `configLivestream`, `kenoSocket`, `numbergame`, `lodeConfig`, `sbConfig`, `SportsbookConfig`, `c5Config`,
