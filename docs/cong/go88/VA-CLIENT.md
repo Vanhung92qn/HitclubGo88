@@ -801,6 +801,8 @@ Số đo (điểm thiết kế; màn dọc nhìn được 720×1558, khung 390×
 
 ### Chờ gói (lần build gộp kế, sau bản build `b29a73f31`)
 
+**Đã build** ở bản `6c6370ff7` (15/12, mục cuối tệp). L2 đã revert nên không có trong bản đó.
+
 Làm sau khi bản build Hitclub của gói 14/12 xong (lead cổng 14/12): trong lúc build, hai cây client đứng yên. Ba vá Game bài và vá
 L1 (Live) đã commit và Preview 14/12, chờ build; L2 bỏ. Gói sau build vào thư mục khác: hai thư mục `build/` của gói 14/12 giữ nguyên tới
 khi chúng được phát hành (lead cổng 14/12).
@@ -1016,3 +1018,71 @@ Kết quả:
 - Lô Đề, Lô Đề siêu tốc, game số, LiveStream: mở cảnh không gửi gì ra ngoài origin. Lô Đề siêu tốc mở socket về chính origin.
 - Còn lại cho lượt 2: một danh sách câu hỏi cho chủ (liên kết người chơi bấm: Facebook, Telegram, `one.one.one.one`, trang băm MD5 / SHA-256;
   và `taiApp` của Hitclub). Lead cổng gửi một lần.
+
+## Bản build `6c6370ff7` — gói vá 15/12 (2026-12-15)
+
+Lead cổng ra lệnh 15/12: build gói kế ngay (L4a–L4c đã lên main), e2e đầy đủ có ghim C-4, build lần lượt từng cổng. Bản này gom các vá
+của mục "Chờ gói (lần build gộp kế, sau bản build `b29a73f31`)" ở trên: VL-1, VXT-1, VXT-2, L1, C-1. L2 đã revert (`c923120f4`).
+- Commit `6c6370ff743a35dac7c4a40afffb798a3c06b984`, nhánh `portal/go88-m1`.
+- Build ra thư mục ngoài dự án: `H:\clients\_build\go88-1512\web-mobile` (`buildPath=../_build/go88-1512`). Thư mục `build/` của bản
+  `b29a73f31` giữ nguyên tới khi bản đó được phát hành.
+- **Chưa phát hành, không rsync.** Lead cổng gom bản này với bản Hitclub cùng gói, trình chủ. Chủ duyệt trực tiếp.
+
+### Kết quả build và trình duyệt (bản build `6c6370ff7`, 2026-12-15)
+
+Build bằng dòng lệnh như bản trước (`platform=web-mobile;debug=false;md5Cache=true;buildPath=../_build/go88-1512`), 00:48:25–03:07:38,
+exit 0. Khoá `editor-build` của văn phòng chung do làn giữ; chỉ một editor chạy.
+- Tải máy (mẫu 5 phút, 28 mẫu): CPU trung vị 93 %, 15 mẫu từ 90 % trở lên; RAM trống 0,7–8,8 GB trên 31,8 GB; editor dùng 0,2–8,5 GB.
+- Kiểm trước build đạt hết: editor chính hãng, cây sạch, `temp/` đã xoá.
+- Kiểm sau build đạt:
+  - builtin-extensions không đổi; HEAD không đổi; cây sạch;
+  - nhật ký 1 036 dòng, "Generating html" đúng 1 lần, 0 dòng `error` / `failed` ngoài các dòng đã biết, 58 gói;
+  - 12 308 tệp, 0 dấu `RB_INIT` / `rbInitialization` / `RB1003`;
+  - `index.html` không script nội tuyến, 8 `script src` đều có tệp;
+  - `app-config.json` ở gốc, không có `IPMaster1`; không `config-enc-v2.json`, không wasm.
+- Bảng băm. Lệnh: `cd H:/clients/_build/go88-1512/web-mobile && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum -b > ../sha256.txt && sha256sum ../sha256.txt`
+  ⇒ `cab7c1177d72e13667e86792be807c147ff132b0dfe90cd9de70a218c4bc289e`. Băm lại sau mọi lượt trình duyệt: không đổi.
+- So với bản build `b29a73f31` (bảng `d4af0dba…`):
+  - 12 299 tệp trùng từng byte, engine trùng;
+  - khác nội dung: `index.html` (trỏ tên băm mới của `main` và `settings`);
+  - đổi tên băm: 8 tệp cũ thành 8 tệp mới: `main.*.js`, `settings`, index và config của ba bundle `main`, `lieng`, `xito`;
+  - đúng các bundle chứa 5 tệp nguồn đổi từ `b29a73f31`: `T099/TXLiveController.ts`, `T774/XDLiveController.ts`,
+    `T606/GameConfigManager.ts` (bundle `main`), `LiengController.ts`, `XiToController.ts`.
+- Thư mục `build/` của bản `b29a73f31` băm lại sau build: vẫn `d4af0dba…`, 12 308 tệp, trùng từng dòng.
+- Cạm bẫy của bộ kiểm: lần chạy đầu, bước băm báo FAIL. Python gọi `bash` theo tên, Windows tìm `System32\bash.exe` (WSL) trước PATH,
+  và WSL không `cd` được `H:/`. Bộ kiểm giờ gọi Git Bash bằng đường dẫn đầy đủ. Lỗi báo to, không nói dối.
+
+Trình duyệt dưới CSP cổng: máy chủ tĩnh của làn, `connect-src 'self' wss://<host>`, `127.0.0.1:8094`, mỗi lượt nạp trang mới. Cùng
+kịch bản như Preview; module đọc bằng `window.__require`.
+- C-1, trước (bản `b29a73f31`) / sau (bản này):
+  - `GameConfigManager.socketTechPlay`: `gs.gameland.vip` / rỗng. `WSTechPlayHandle.urlServer`: `gs.gameland.vip` / rỗng.
+  - Đường mã có chạy: ở cả hai bản, TX Live và XĐ Live gọi `connectSocket()` 1 + 1 lần, `sendData` 2 lần; 0 WebSocket, 0 vi phạm CSP,
+    0 yêu cầu ra ngoài origin.
+  - Dấu trong bundle `main`: bản cũ có `this.socketTechPlay="wss://gs.gameland.vip/socket"`, bản này `this.socketTechPlay=""`.
+  - `gs.gameland.vip` còn 2 lần trong bundle `main`, như bản cũ: `rootUrl` của API TX Live / XĐ Live (bảng Pha 3 ở trên). Lúc chạy, REST
+    đi về chính origin (`round/running/v2`).
+- VL-1: 9 bàn ra đúng số của Preview 14/12.
+  - Trần 1.800 / 2.900 / 3.900; bàn iv và vi ẩn nút; bàn v hiện nút, trần 400; bàn vii trần 4.900.
+  - Bàn viii: bấm ⇒ nút ẩn, không gửi gì.
+  - Đột biến tính cả ghế úp vẫn ra 9.800. 0 lỗi.
+- VXT-1: `isClick` từ true về false sau lời từ chối; popup "Mức tố không hợp lệ." vẫn hiện.
+- VXT-2: bốn tình huống (theo, xem, không tố được, thiếu chip), hàng nút sau `202` trùng hàng nút của `nextTurn`. 0 lỗi.
+  - Cạm bẫy: cờ "đã vá VXT-1" của kịch bản dò chuỗi `isClick = false` trong mã hàm. Bản build rút gọn thành `this.isClick=!1`, nên cờ
+    báo "chưa vá" trong khi hành vi đã vá. Kịch bản giờ nhận cả hai dạng; hành vi (true → false) mới là phép đo.
+- L1, Tài Xỉu và Xóc Đĩa Live:
+  - profile không có game ⇒ URL rỗng, TV tắt; có video ⇒ URL `/tv/live.html?token=…`, TV bật;
+  - prefab `TxGameLive` thật: 0 iframe, 0 yêu cầu vé.
+  - L2 đã gỡ: ô kết quả trống như bản gốc.
+- Quét cảnh và ghim C-4 (mục C-4 cạnh V14):
+  - 5 trang, 36 cảnh chạy, 34 nạp được: 37 tên của lượt 0, bỏ `R3998`.
+  - Mỗi lượt khởi động: 0 vi phạm CSP, 0 yêu cầu ra ngoài origin.
+  - Đúng 1 vi phạm CSP: `SbLogin`, `connect-src`, `gali.sb21.net`, `/setting`. Yêu cầu ra ngoài origin duy nhất là chính XHR đó.
+    Ghim: ĐẠT.
+  - Đột biến:
+    - thêm một `fetch` tới host lạ ⇒ ĐỎ (vi phạm lạ, yêu cầu lạ);
+    - bỏ trang có `SbLogin`, hạ ngưỡng còn 29 để chỉ còn lý do đó ⇒ ĐỎ (vi phạm đã biết 0 lần; `SbLogin` không nạp);
+    - chạy lại bộ thật ⇒ ĐẠT.
+- Các mục [CHƯA ĐO] của lượt 0, đo lại:
+  - `g9967`, `ChanScene`: vẫn Cocos 1209, không có trong bản build.
+  - `R3998` và phần sau cảnh nạp của Ktek: vẫn **[CHƯA ĐO]**. Cần đăng nhập thật; máy thử của làn không có backend
+    (`POST /api/user/auth` 404). Đo được khi bản build chạy trên một cổng có backend.
