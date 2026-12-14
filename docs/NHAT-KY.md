@@ -3,6 +3,35 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Hai bài đỏ trên main: quyền đọc `report.host_sample` của V556 là có chủ đích (sửa bài); mặt lọc Nhật ký thao tác xếp theo byte, không theo collation (nhánh `fix/red-tests-hostsample-audit`)
+
+- **HostSample** (`HostSampleTests.cs`): bài từ V515 đòi `platform_app` bị từ chối cả khi ĐỌC `report.host_sample`; V556 (B1, 11/12) cấp
+  `SELECT` cho `platform_app` (`V556_ops_alerts.sql:368–371`, chú thích "read by the worker to judge the same"). Quyền đó có chủ đích:
+  worker cảnh báo vận hành dựng `ServerAdmin` trên data source của chính nó (`OpsAlertServiceCollectionExtensions.cs`) và mỗi vòng đọc
+  máy qua `server.ReadAsync(ServerRange.Hour)` (`OpsAlertService.cs:318`); bài `OpsAlertServiceTests` "vòng không phán được thì không
+  ping" còn chủ động `REVOKE` đúng quyền này. ⇒ Sửa bài, KHÔNG thêm migration, KHÔNG sửa V556.
+  - Bài đỏ từ B1 (B1 không cập nhật nó). Đổi tên thành `The_runtime_role_reads_the_table_writes_it_no_other_way_and_host_sampler_can_do_nothing_else`
+    (khuôn `HostCheckTests`): `platform_app` đọc được (đếm ra 0); `UPDATE`, `DELETE`, `TRUNCATE`, `INSERT` thẳng vẫn 42501. Phần
+    `host_sampler` giữ nguyên.
+- **AuditAdmin** (`AuditAdmin.cs`, `ReadFacetsAsync`): hai mặt lọc chữ (`action`, loại đích) giờ `ORDER BY … COLLATE "C"`. Dưới
+  en_US.utf8 (mặc định của image postgres, cũng là prod theo `deploy/compose.yml` không đặt locale — suy ra, không đọc prod) dấu chấm
+  xếp cuối cùng ⇒ `loginbot.set` đứng trước `login.failure`, tách họ `login.` mà trang gom theo tiền tố (`Audit.tsx` dựng danh sách họ
+  theo thứ tự server trả). Thứ tự byte giống nhau trên mọi DB và giữ mỗi họ liền nhau.
+  - Cạm bẫy: `ORDER BY 1 COLLATE "C"` KHÔNG còn là "cột 1" mà là hằng số nguyên ⇒ 42804; phải viết lại biểu thức
+    (`ORDER BY split_part(target, ':', 1) COLLATE "C"`).
+- **Kiểm** trên hai PG riêng của làn (postgres:18, tmpfs): `lifecycle-pg-test` 55471 en_US.utf8 và `lifecycle-pg-test-c` 55472 locale C;
+  build `--no-incremental` 0 cảnh báo 0 lỗi, rồi `--no-build`. Mỗi collation 117/117: Ledger (HostSample, AuditAdmin, BackgroundTask,
+  DataRetention, HostCheck) 74, Identity (OpsAlertAdmin, OpsAlertService, MaintenanceWindow) 21, Admin (MaintenanceEndpoint,
+  ServerEndpoint, AuditEndpoint) 22. Architecture 96/96.
+- **Đột biến** (mỗi lần build `--no-incremental`, khôi phục bằng ghi tệp mới):
+  - bỏ hai `COLLATE "C"` ⇒ `AuditAdminTests` ĐỎ trên 55471 ("Collections differ at index 2: login.failure / loginbot.set"), XANH trên
+    55472 — đúng lỗi làn Tài Xỉu MD5 thấy;
+  - V556 cấp `SELECT, UPDATE` ⇒ bài HostSample ĐỎ cả hai cụm ("No exception was thrown");
+  - bỏ dòng `GRANT SELECT` của V556 ⇒ bài HostSample ĐỎ (42501 khi đọc).
+- Cùng hình dạng, để nguyên (không bài nào ghim, không đổi nghĩa): `ORDER BY r.family` trong `DISTINCT ON` của
+  `BackgroundTaskAdmin` / `MaintenanceAdmin` (chọn dòng mới nhất mỗi họ, thứ tự hiển thị phụ), `ORDER BY a.key` của
+  `OpsAlertStore` / `OpsAlertAdmin` (khoá chỉ là tie-break hoặc đọc vào từ điển).
+
 ## 2026-12-14 — Pha 3 đợt 1, C8: icon Tài Xỉu ở sảnh đời B (`1015`, `1016`) (nhánh `portal/mini-genb`)
 
 - **Việc** (câu hỏi 1, mục 9 của `cong/go88/HOP-DONG-TAI-XIU.md`; lead cổng duyệt plan 14/12 kèm bốn điều kiện): khi cửa sổ Tài Xỉu

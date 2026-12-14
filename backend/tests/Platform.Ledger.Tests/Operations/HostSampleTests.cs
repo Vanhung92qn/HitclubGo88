@@ -100,7 +100,8 @@ public sealed class HostSampleReadTests
 
 /// <summary>
 /// The machine's samples over real PostgreSQL (docs/THIET-KE-VONG-DOI-DU-LIEU.md §15; V515): the runtime role writes report.host_sample only
-/// through report.record_host_sample, a SECURITY DEFINER function of a NOLOGIN host_sampler that may do nothing else; the instant is the key —
+/// through report.record_host_sample, a SECURITY DEFINER function of a NOLOGIN host_sampler that may do nothing else, and reads it (V556: the
+/// ops alerts' worker judges the machine as the server page does, ServerAdmin over its own data source); the instant is the key —
 /// the same sample twice is one row; an instant out of the last seven days or a row the CHECKs refuse writes nothing; the admin reads and
 /// writes nothing. The worker's reader writes each new file once, skips (and says) what is not a sample, stops on a database that does not
 /// answer and sends the same sample again on the next pass.
@@ -132,13 +133,19 @@ public sealed class HostSampleTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task The_runtime_role_reaches_the_table_no_other_way_and_host_sampler_can_do_nothing_else()
+    public async Task The_runtime_role_reads_the_table_writes_it_no_other_way_and_host_sampler_can_do_nothing_else()
     {
         await using var db = await fixture.CreateDatabaseAsync();
+        await using (var read = db.App.CreateCommand("SELECT count(*) FROM report.host_sample"))
+        {
+            Assert.Equal(0L, (long)(await read.ExecuteScalarAsync(Ct))!);
+        }
+
         foreach (var sql in new[]
                  {
-                     "SELECT count(*) FROM report.host_sample",
+                     "UPDATE report.host_sample SET cpu_milli = 0",
                      "DELETE FROM report.host_sample",
+                     "TRUNCATE report.host_sample",
                      "INSERT INTO report.host_sample (taken_at, window_ms, cores, cpu_milli, memory_bytes, memory_available_bytes, swap_bytes, swap_free_bytes, load1_hundredths, load5_hundredths, load15_hundredths, uptime_seconds, processes, zombies, top) VALUES (now(), 1000, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, '[]')",
                  })
         {

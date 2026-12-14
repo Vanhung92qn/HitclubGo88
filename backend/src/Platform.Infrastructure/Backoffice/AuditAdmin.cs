@@ -194,11 +194,13 @@ public sealed partial class AuditAdmin(NpgsqlDataSource dataSource, BusinessCale
 
     private static async Task<AuditFacets> ReadFacetsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken cancellationToken)
     {
+        // Byte order, whatever the database's collation: a natural-language one weighs the dot last ("loginbot.set" before
+        // "login.failure"), which splits a family that the page groups by its prefix.
         var actions = await FacetsAsync(
-            connection, transaction, "SELECT action, count(*) FROM audit.event GROUP BY action ORDER BY action", cancellationToken).ConfigureAwait(false);
+            connection, transaction, "SELECT action, count(*) FROM audit.event GROUP BY action ORDER BY action COLLATE \"C\"", cancellationToken).ConfigureAwait(false);
         var kinds = await FacetsAsync(
             connection, transaction,
-            "SELECT split_part(target, ':', 1), count(*) FROM audit.event WHERE target IS NOT NULL GROUP BY 1 ORDER BY 1",
+            "SELECT split_part(target, ':', 1), count(*) FROM audit.event WHERE target IS NOT NULL GROUP BY 1 ORDER BY split_part(target, ':', 1) COLLATE \"C\"",
             cancellationToken).ConfigureAwait(false);
 
         var admins = new List<AuditAdminFacet>();
