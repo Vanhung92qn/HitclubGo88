@@ -278,6 +278,49 @@ Trình duyệt dưới CSP cổng: máy chủ tĩnh của làn, CSP như `deploy
       - yêu cầu duy nhất ngoài tài nguyên: `GET /loyalty/ext/v1/profile` cùng origin, của tab khác trong popup, trước và sau vá như nhau.
     - Lượt editor: 0 dòng "Backup unused meta file", builtin-extensions không đổi, cây sạch.
   - Cách kiểm sau lần build gộp kế: e2e B6 mở popup người dùng không còn lỗi; làn Phương ngữ gỡ miễn trừ đích danh của C4.
+- **Gói vá 14/12 — đi cùng lần build gộp kế, cả hai client.** Mỗi vá một commit trên `portal/hitclub-m1`, sau C3 `8d077b1a1`. Lỗi, cách
+  sửa, dòng "Người chơi thấy gì khác" và phép thử: mục "Gói vá 14/12" trong "Chờ gói" của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md).
+  Mã vá giống Go88 từng dòng. Ở Hitclub chỉ khác số thư mục, vài số dòng và commit:
+
+  | Vá | Commit Hitclub | Tệp Hitclub (dòng như Go88 trừ chỗ ghi) | Commit Go88 |
+  |---|---|---|---|
+  | D, nút luật ba mini game ở màn dọc | `189b61875` | `T093/MinipokerController.ts:368-370`, `T089/KimCuongController.ts:400-402`, `T088/CaoThapGame.ts:750-752`; `T642/CommonPrefabsManager.ts:830-832`, `:845-847` | `c21ea4093` |
+  | V1, Miền Nam theo `nR` | `bffddd61a` | `subgames/tlmnremake/scripts/T739/TLMNRemakeController.ts` | `3f795338b` |
+  | V2, không ô mật khẩu ở game nào | `ada599d17`, `fe6f0765d` | `T632/TaoBanViewController.ts:117-120` | `232c3e8db`, `3d0e33c4d` |
+  | V3, Sâm hiện câu từ chối | `e948640b1` | `subgames/samlocremake/scripts/T671/SamLocRemakeScene.ts` | `6ce7ee857` |
+  | VP-1, Poker bấm lại được | `72d12b5bf` | `subgames/poker/scripts/T651/PokerController.ts` | `d2d6fbd1f` |
+  | VX-2, dòng bàn chung Xóc Đĩa | `7ddab39ea` | `T639/TableCellRoomXocDia.ts` | `5a6df8aaa` |
+  | VX-1, ảnh luật Xóc Đĩa | `bef429610` | bốn tệp mới trong `assets/resources/Help/`, giống từng byte với Go88 | `b29a73f31` |
+  | MB1, Mậu Binh A-5 | `d92db989d` | `T071/MauBinhCheckCard.ts:229-232` | `8d610b8a6` |
+
+  - VX-1 ở Hitclub: nút trợ giúp ở danh sách bàn `T639/RoomController.ts:215`, trong bàn `T642/InGameBackPopup.ts:63`; prefab được mở ở
+    `T642/CommonPrefabsManager.ts:735`, `:800`; `gameIdFAQRemote` ở `T606/GameConfigManager.ts:313`.
+  - Preview Hitclub 14/12 (editor 2.4.15, cùng cách như Go88):
+    - D, V1, V3, VP-1, VX-2: cùng số với Go88 (D: màn ngang như cũ; màn dọc ảnh, nút X, nền 100 %; chạm ngoài ảnh đóng, 0 lần rơi
+      xuống; đối chứng `angle` 0 rơi xuống 1 lần).
+    - PopupHelpImage của Hitclub cho đóng sau 0,35 giây (`T632/PopupHelpImage.ts:28-30`; Go88 1 giây). Phép thử chờ 1,3 giây trước khi chạm.
+    - V2 (một dòng cho mọi game), MB1, VX-1: Preview ở Hitclub, kết quả ghi ở mục từng vá bên Go88. Go88 kiểm V2, VX-1 bằng e2e ở
+      bản build (mã và tệp giống từng dòng, từng byte).
+
+- **Số đo màn dọc của nút luật Mini Poker, Kim Cương, Trên Dưới** (lead cổng 14/12: đo trước khi chọn; đã chọn D, xem bảng "Gói vá 14/12"
+  ở trên). Bảng số đo và các cách A–E: mục cùng tên ở [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md). Số đo Hitclub trùng Go88 từng điểm.
+  - Dòng mã của Hitclub lúc đo, trước vá D (khác Go88 ở số thư mục và dòng):
+    - nút luật: `T093/MinipokerController.ts:368-371`, `T089/KimCuongController.ts:400-403`, `T088/CaoThapGame.ts:750-753`;
+    - `showPopupHelpImage`: `T642/CommonPrefabsManager.ts:690`. Chuyển sang FAQ khi có khoá: `:694-696`. Nhánh dọc: `:699-763`, giống
+      hệt nhánh ngang. Tạo popup: `:836-838`.
+    - `T632/PopupHelpImage.ts:28-30`: bấm nền / X đóng được sau 0,35 giây (Go88: 1 giây).
+    - Sportsbook đặt màn dọc: `T708/SbFootballBettingController.ts:94`, `T686/SbOrientationHelper.ts:19-24`.
+  - Ba prefab và ba ảnh luật cùng blob git với Go88.
+  - Đo trên Preview (`8d077b1a1`, khung 390×844).
+    - Hiện trạng: thông báo "Không thể kết nối đến máy chủ. Xin Thử lại!" khoảng 2 giây.
+    - B: ảnh thấy 60,2 %, nút X ngoài màn, nền phủ 46,2 %, không cuộn.
+    - C: co 0,603, thấy hết, chữ không đọc được.
+    - Biến thể chỉ xoay ảnh: 99,6–100 %.
+  - Đo trên bản phát hành `a4589828e`:
+    - D (xoay cả popup): ảnh, nút X và nền đều 100 %.
+    - B cho đúng số đo của Preview.
+    - Bảng sha256 kiểm lại sau lượt đọc: không đổi (`1191f26b…`).
+  - Ảnh chụp: cùng thư mục với Go88 (ghi ở mục bên Go88).
 - **C3 — đổi 1.490 asset `_frompack` về tên gốc** (chủ chọn cách (ii) 14/12; làm 14/12). Commit `8d077b1a1` trên `portal/hitclub-m1`:
   2.980 đổi tên thuần (1.490 tệp + `.meta`) và 91 `.meta` thư mục mới, không tệp nào đổi nội dung. Lỗi, cách làm, kết quả: mục "C3" dưới.
   Cách kiểm sau lần build gộp kế: số tệp đổi trong bảng băm nằm trong khoảng ước ở mục C3; e2e B6 không đỏ.
@@ -487,26 +530,6 @@ Không sửa tệp `.prefab` / `.fire` / `.anim` nào. Đổi tên làm khi edit
     `assets/resources/Help/luatCHoiPhom_2.png` (ảnh 2) ghi "Ù tròn: X5", "Ù khan: X10".
   - Server theo ảnh 1: 10 / 5 (lead cổng chốt 14/12, [`../SO-LUAT-NHOM-A.md`](../SO-LUAT-NHOM-A.md) §17.1). Ảnh 1 cũng khớp ảnh Sunwin.
   - Lead cổng hỏi chủ có cho thay ảnh 2 (sửa hai con số cho khớp ảnh 1) không. Chưa sửa gì. Cùng đề xuất với `../go88/VA-CLIENT.md`.
-
-- **Nút luật Mini Poker, Kim Cương, Trên Dưới ở màn dọc** (lead cổng 14/12: chỉ đo, chưa vá; người chơi thấy ⇒ đề xuất). Bảng số đo,
-  các cách A–E và đề xuất D: mục cùng tên ở [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md). Số đo Hitclub trùng Go88 từng điểm.
-  - Dòng mã của Hitclub (khác Go88 ở số thư mục và dòng):
-    - nút luật: `T093/MinipokerController.ts:368-371`, `T089/KimCuongController.ts:400-403`, `T088/CaoThapGame.ts:750-753`;
-    - `showPopupHelpImage`: `T642/CommonPrefabsManager.ts:690`. Chuyển sang FAQ khi có khoá: `:694-696`. Nhánh dọc: `:699-763`, giống
-      hệt nhánh ngang. Tạo popup: `:836-838`.
-    - `T632/PopupHelpImage.ts:28-30`: bấm nền / X đóng được sau 0,35 giây (Go88: 1 giây).
-    - Sportsbook đặt màn dọc: `T708/SbFootballBettingController.ts:94`, `T686/SbOrientationHelper.ts:19-24`.
-  - Ba prefab và ba ảnh luật cùng blob git với Go88.
-  - Đo trên Preview (`8d077b1a1`, khung 390×844).
-    - Hiện trạng: thông báo "Không thể kết nối đến máy chủ. Xin Thử lại!" khoảng 2 giây.
-    - B: ảnh thấy 60,2 %, nút X ngoài màn, nền phủ 46,2 %, không cuộn.
-    - C: co 0,603, thấy hết, chữ không đọc được.
-    - Biến thể chỉ xoay ảnh: 99,6–100 %.
-  - Đo trên bản phát hành `a4589828e`:
-    - D (xoay cả popup): ảnh, nút X và nền đều 100 %.
-    - B cho đúng số đo của Preview.
-    - Bảng sha256 kiểm lại sau lượt đọc: không đổi (`1191f26b…`).
-  - Ảnh chụp: cùng thư mục với Go88 (ghi ở mục bên Go88).
 
 ### Còn lại cho Pha 3 — host bên thứ ba trong mã game
 

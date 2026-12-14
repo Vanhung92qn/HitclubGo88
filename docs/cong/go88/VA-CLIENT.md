@@ -414,22 +414,14 @@ Chủ chốt 13/12: Hitclub build trước (bản build `a4589828e`, `../hitclub
       builtin-extensions không đổi, cây sạch.
   - Tĩnh: biên dịch TS 2 tệp 0 lỗi; không CR, không BOM. Mã vá giống Hitclub từng dòng.
   - Cách kiểm sau lần build gộp kế: e2e B6 mở popup người dùng không còn lỗi; làn Phương ngữ gỡ miễn trừ đích danh của C4.
-- **C3 — hoạt cảnh gọi theo tên không chạy; đổi 1.491 asset `_frompack` về tên gốc** (chủ chọn cách (ii) 14/12; làm 14/12). Cùng gốc
-  với C2: 248 clip `.anim` trong `_frompack` mang tên `<uuid8>_<uuid8>`. Go88 có cùng 248 clip; 1.491 asset `_frompack` (hơn Hitclub 1
-  tệp `.csv`).
-  - Commit `4bd7042a7` trên `portal/go88-m1`: 2.982 đổi tên thuần (1.491 tệp + `.meta`, 1.400 tại chỗ, 91 vào thư mục con `<uuid8>/`)
-    và 91 `.meta` thư mục mới; không tệp nào đổi nội dung; uuid mọi `.meta` giữ nguyên (41.248 ⇒ 41.339: mất 0, thêm đúng 91 uuid
-    thư mục).
-  - Lệnh đã chạy: `plan H:/clients/go88-m1 c3-plan-go88-m1.json` (HEAD `290420f1f`), rồi `apply` và `verify` cùng kế hoạch, rồi
-    `git commit` ⇒ `4bd7042a7`. Kiểm lại sau commit bằng công cụ trong repo:
-    `python3 -B tools/frompack_rename.py check H:/clients/go88-m1 290420f1f` ⇒ exit 0. Thử khô:
-    `python3 -B tools/frompack_rename.py apply H:/clients/go88-m1 plan-go88.json --dry-run` ⇒ 0 tệp cần đổi, 1.491 đã đổi
-    (kế hoạch lập bằng `plan … --at 290420f1f`).
-  - Preview Go88: JSON import 1.491/1.491 mang tên gốc; clip 248/248 chạy theo tên; 5/5 clip trong scene / prefab thật; sảnh 8/8 tên
-    không cần C2-A. Kiểm C1, C2, C4 chạy lại như trước. Đối chứng trên bản phát hành `41bdc9a86`: 0/245 clip, sảnh 0/8. Bảng sha256 của
-    bản phát hành kiểm lại sau lượt đọc: không đổi (`0e8be594…`).
-  - Lỗi, cách làm, chặn cứng, đột biến, số đo cả hai client: mục "C3" của [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md).
-  - Cách kiểm sau lần build gộp kế: số tệp đổi trong bảng băm nằm trong khoảng ước (mục C3 của Hitclub); e2e B6 không đỏ.
+- **Gói vá 14/12 — đi cùng lần build gộp kế, cả hai client.** Mỗi vá một commit trên `portal/go88-m1`, sau C3 `4bd7042a7`. Hitclub cùng
+  vá, cùng dòng trừ chỗ ghi riêng: mục "Gói vá 14/12" của [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md).
+  - Theo lời chủ 14/12 (lead cổng chuyển): vá người chơi thấy được vào gói, mỗi vá một dòng "Người chơi thấy gì khác"; chủ xem các dòng
+    này khi duyệt phát hành.
+  - Thử: Preview editor 2.4.15, scene Login, proxy cùng host, `window.dkm = ""`. Phép thử gọi đúng hàm đã biên dịch của client. e2e ở
+    bản build gói.
+  - Mỗi lượt editor: 0 dòng "Backup unused meta file"; builtin-extensions không đổi; cây sạch sau commit.
+  - Tĩnh: biên dịch TS mọi tệp vá 0 lỗi; không CR, không BOM.
 
 - **Vá MB1 — Mậu Binh: A-2-3-4-5 đồng chất là thùng phá sảnh NHỎ NHẤT** (lead cổng chốt 14/12 theo ảnh luật; làn So luật nhóm A yêu cầu;
   **ưu tiên gói build kế**). CHƯA LÀM. Luật và số đo: [`../SO-LUAT-NHOM-A.md`](../SO-LUAT-NHOM-A.md) §13.5. Cùng vá với Hitclub ([`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md)): tệp và dòng giống hệt, trừ Poker `T651`, Xì Tố `T772`.
@@ -477,26 +469,44 @@ Chủ chốt 13/12: Hitclub build trước (bản build `a4589828e`, `../hitclub
   - Cách kiểm (Preview): profile không `livestreamGames` ⇒ mở TX Live, XĐ Live ⇒ 0 iframe, 0 yêu cầu mang token, 0 lỗi, 0 vi phạm CSP; profile
     có `livestreamGames[gid].urlHtml` ⇒ TV gán như cũ (ĐẠT 14/12 ở cả hai client).
 
-### Đề xuất cho chủ, chưa làm
+- **Vá D — màn dọc: nút luật Mini Poker, Kim Cương, Trên Dưới hiện ảnh luật, xoay 90°** (lead cổng chọn D 14/12). Commit `c21ea4093`
+  (Hitclub `189b61875`). Số đo các cách A–E: mục "Số đo màn dọc của nút luật …" ngay dưới.
+  - Hai chỗ sửa, đúng đề xuất D:
+    1. `onClickHelp` của ba game gọi `showPopupHelpImage(GAME.MINI_POKER / KIM_CUONG / UP_DOWN)` ở mọi hướng. Nhánh màn dọc gọi
+       `showPopupFAQRemote` bị bỏ.
+       - `T093/MinipokerController.ts:368-370`;
+       - `T089/KimCuongController.ts:400-402`;
+       - `T088/CaoThapGame.ts:750-752`.
+    2. `T641/CommonPrefabsManager.ts`, trong `showPopupHelpImage`:
+       - `:810-812` đánh dấu ba game này;
+       - `:825-827`, sau `cc.instantiate`: nếu lớp mini game đang dọc (`IsOrientationPortrait()`: dọc hoặc lộn ngược) thì nút gốc của
+         popup lấy `angle = 90`, như `T615/PopupDownloadApp.ts:35`.
+       - Game khác, và màn ngang, giữ nguyên.
+       - Hitclub `T642`: `:830-832`, `:845-847`.
+    - Không đổi ảnh, prefab, uuid hay tên hàm prefab gọi.
+  - Đính chính: dòng Trên Dưới là `T088/CaoThapGame.ts:750-753` ở cả hai client. Phiếu giao ghi `:731`.
+  - **Ghi cho làn Phương ngữ (khoá FAQ):**
+    - Hồ sơ có `popupFAQRemoteConfig` cho một trong ba game thì `showPopupHelpImage` tự chuyển sang FAQ
+      (`T641/CommonPrefabsManager.ts:673-676`), ở cả hai hướng, và không xoay.
+    - Khoá là TÊN trong enum `GAME`: `MINI_POKER`, `KIM_CUONG`, `UP_DOWN`. Ba game này không có trong `gameIdFAQRemote`.
+    - FAQ mở theo hướng mặc định (ngang), nên đọc `path`, không đọc `pathPortrait`.
+    - Khoá cũ của màn dọc (`miniPoker`, `kimcuong`, `updown`) không còn được đọc.
+  - **Người chơi thấy gì khác:** ở màn dọc, bấm nút luật của ba game này giờ hiện ảnh luật xoay ngang (trước: báo "Không thể kết nối…").
+    Màn ngang không đổi.
+  - Preview 14/12. Màn dọc ở khung 390×844, đặt như Sportsbook (mục "Cách đo" dưới); màn ngang ở khung 1600×900. Gọi `onClickHelp` thật
+    của từng game.
+    - Màn ngang: `angle` 0. Ảnh (183, 8, 1196×668) và nút X (1282, 625, 96×50) đều thấy 100 %, như trước vá.
+    - Màn dọc: `angle` 90. Ảnh 668×1196 thấy 100 %, nút X 50×96 thấy 100 %, nền phủ 100 % màn.
+    - Chạm ngoài ảnh (dưới, mép phải, góc phải trên, mép trái): popup đóng; 0 lần chạm rơi xuống `Canvas` bên dưới.
+      - Đối chứng: cùng popup, đặt lại `angle` 0, chạm phía dưới thì 1 lần rơi xuống `Canvas` và popup không đóng.
+    - Chạm giữa ảnh: không đóng, 0 lần rơi xuống. Bấm X: đóng.
+    - Đặt khoá FAQ cho từng game: `showPopupFAQRemote` được gọi với `MINI_POKER` / `KIM_CUONG` / `UP_DOWN` ở cả hai hướng; không ảnh nào mở.
+    - 0 vi phạm CSP, 0 lỗi. Hitclub ra cùng số.
+  - Ảnh chụp ngoài repo, trên máy làm việc: `H:\clients\_anh-preview\c7b-man-doc\`, các tệp `c7d-*.png`.
 
-- **Bảng hũ ẩn Tài Xỉu khi quỹ dưới 1.000.000.000** (lead cổng 14/12, Pha 3 C6; người chơi thấy ⇒ phải chủ duyệt, `CLAUDE.md` §7).
-  - `assets/_frompack/configJackpotsNode.json` dòng 26, 253, 441, 649: dòng Tài Xỉu (`gameIdJackpot` "100") có `"min": 1000000000`
-    ở cả bốn bảng. `T588/JackpotContent.ts:79-82` ẩn một dòng khi số của nó nhỏ hơn `min`.
-  - Mầm hũ Tài Xỉu chủ chốt 14/12 là 50.000.000 (V577). Vì vậy bảng hũ không hiện Tài Xỉu cho tới khi quỹ đạt 1e9 — với mức góp 1%,
-    gần như không bao giờ. Icon Tài Xỉu ở sảnh vẫn hiện số (khung `10000`, Pha 3 C6).
-  - Cách sửa nếu chủ muốn: hạ `min` của bốn dòng đó (ví dụ về 50.000.000), hoặc bỏ ô `min`. Sửa cấu hình, không sửa mã. Cùng đề xuất
-    với `../hitclub/VA-CLIENT.md`.
-  - Không đổi gì phía server.
-- **Hai ảnh luật Phỏm ghi ngược nhau ở ù tròn, ù khan — biết, chưa vá ảnh** (lead cổng 14/12; ảnh người chơi thấy ⇒ phải chủ duyệt,
-  `CLAUDE.md` §7).
-  - `assets/resources/Help/luatCHoiPhom.png` (ảnh 1) ghi "Ù tròn: X10 lần tiền cược", "Ù khan: X5 lần tiền cược";
-    `assets/resources/Help/luatCHoiPhom_2.png` (ảnh 2) ghi "Ù tròn: X5", "Ù khan: X10".
-  - Server theo ảnh 1: 10 / 5 (lead cổng chốt 14/12, [`../SO-LUAT-NHOM-A.md`](../SO-LUAT-NHOM-A.md) §17.1). Ảnh 1 cũng khớp ảnh Sunwin.
-  - Lead cổng hỏi chủ có cho thay ảnh 2 (sửa hai con số cho khớp ảnh 1) không. Chưa sửa gì. Cùng đề xuất với `../hitclub/VA-CLIENT.md`.
-
-- **Nút luật Mini Poker, Kim Cương, Trên Dưới ở màn dọc** (lead cổng 14/12: chỉ đo, chưa vá; người chơi thấy ⇒ đề xuất). Số đo của
-  Hitclub trùng từng điểm: mục cùng tên ở `../hitclub/VA-CLIENT.md`.
-  - **Hiện trạng.** Màn dọc gọi FAQ từ xa, màn ngang gọi ảnh luật:
+- **Số đo màn dọc của nút luật Mini Poker, Kim Cương, Trên Dưới** (lead cổng 14/12: đo trước khi chọn; đã chọn D, xem "Vá D" ở trên). Số
+  đo của Hitclub trùng từng điểm: mục cùng tên ở `../hitclub/VA-CLIENT.md`.
+  - **Hiện trạng trước vá D** (dòng lúc đo). Màn dọc gọi FAQ từ xa, màn ngang gọi ảnh luật:
     - `T093/MinipokerController.ts:368-371` (dọc hoặc lộn ngược);
     - `T089/KimCuongController.ts:400-403`;
     - `T088/CaoThapGame.ts:750-753`.
@@ -533,7 +543,7 @@ Số đo (điểm thiết kế; màn dọc nhìn được 720×1558, khung 390×
   - **E** (không đo lại): hồ sơ gửi khoá FAQ cho ba game. Khi đó màn dọc mở `PopupFAQRemote_portrait.prefab`: khung 614×1161, ảnh để
     nguyên cỡ, chỉ cuộn dọc (lead cổng đo) ⇒ ảnh luật rộng 1195 vẫn bị cắt hai bên. Muốn khác phải có ảnh luật dọc riêng: client không
     có, và luật chung không cho sửa ảnh luật.
-  - **Đề xuất: D.** Vá nhỏ, cùng chỗ ở hai client:
+  - **Đề xuất: D** (lead cổng chọn 14/12; đã làm: "Vá D" ở trên). Vá nhỏ, cùng chỗ ở hai client:
     1. ba chỗ `onClickHelp` ở trên gọi `showPopupHelpImage` cả ở màn dọc. Nếu sau này hồ sơ có khoá FAQ cho game đó,
        `showPopupHelpImage` tự chuyển sang FAQ (`T641/CommonPrefabsManager.ts:674-676`);
     2. trong `showPopupHelpImage`, sau `cc.instantiate` (`:816-818`): nếu lớp mini game đang dọc và game là một trong ba game này thì
@@ -551,6 +561,162 @@ Số đo (điểm thiết kế; màn dọc nhìn được 720×1558, khung 390×
     - Đối chứng màn ngang: ảnh vừa 100 %, nút X thấy. Bản phát hành Hitclub cho đúng số đo của B như Preview. Bảng sha256 bản phát
       hành Hitclub kiểm lại sau lượt đọc: không đổi (`1191f26b…`, lệnh ở mục build `a4589828e` của Hitclub).
     - Ảnh chụp (ngoài repo, trên máy làm việc): `H:\clients\_anh-preview\c7b-man-doc\`, 26 ảnh, kèm kịch bản đo `c7-portrait.js`.
+
+- **Vá V1 — Tiến Lên Miền Nam (gid 11): mở vòng mới theo ô `nR` của server** (làn Bàn game bài yêu cầu, lead cổng duyệt 14/12).
+  Commit `3f795338b` (Hitclub `bffddd61a`, `T739`). Dây và lý do: hợp đồng bàn chơi Go88 §9.1, §9.3 và thiết kế bàn chơi mục 8 của làn
+  Bàn game bài (nhánh portal/card-table, chưa vào main). Tên ô `nR` chốt với làn đó 14/12.
+  - Lỗi: client tự đoán lúc hết vòng ở hai chỗ, và cả hai lệch luật server.
+    - `changeTurn` (`:638-655` trước vá): có người về thì client cho người kế đánh tự do. Server bắt người kế chặn nước cuối của người về.
+    - `addBoLuotPlayer` (`:981-986`): `getNumPlayersPlaying` đếm ghế cóng là còn bài, nên client chờ một lần bỏ lượt không bao giờ tới.
+      Vòng treo.
+  - Vá (`subgames/tlmnremake/scripts/T738/TLMNRemakeController.ts`): khung 251 có ô `nR` (ngang hàng `fP`, `tP`) thì client theo ô.
+    - `nR` true: hết vòng, `tP` đánh tự do. Đi đường mở vòng có sẵn, sau `delay(h + 0.7)`.
+    - `nR` false: vòng còn.
+    - Chỗ sửa: nhánh đánh `:625-652`, nhánh bỏ lượt `:687-696`, điều kiện mở vòng `:706`.
+    - Không có ô (Đếm Lá 2001, mọi bàn Sunwin): đường cũ y nguyên. Hiệu ứng hạng và đút mù của người về giữ nguyên.
+  - **Người chơi thấy gì khác:** sau khi một người về, người kế còn trong vòng phải chặn nước cuối của người đó hoặc bỏ lượt, thay vì
+    được đánh tự do. Ghế cóng không làm vòng bị treo.
+  - Preview: `changeTurn` đã biên dịch chạy trên một bàn dựng tạm (hàm thật của lớp, phần hiển thị giả).
+    - Có người về: `nR` false thì đánh tiếp, không mở vòng; `nR` true thì mở vòng; không có `nR` thì như cũ (client tự đoán, mở vòng).
+    - Ghế cóng: `nR` true thì mở vòng (`onNewRound`, danh sách bỏ lượt về 0); không có `nR` thì vòng treo như cũ.
+    - Hai client cùng kết quả.
+  - Cách kiểm ở bản build: e2e B5 của làn Bàn game bài (Miền Nam 3001, bàn 4: A về nhất rồi bị B chặn nước cuối, D cóng).
+
+- **Vá V2 — popup tạo bàn: không còn ô mật khẩu ở game nào** (làn Bàn game bài yêu cầu cho 1/2/11; lead cổng mở rộng ra mọi game 14/12:
+  "một luật cho tất cả: không ô mật khẩu, không bắt nhập"). Commit `232c3e8db` (bản đầu, ba game) và `3d0e33c4d` (một dòng cho mọi
+  game); Hitclub `ada599d17` và `fe6f0765d` (`T632`).
+  - Lỗi: server chưa có bàn mật khẩu cho game nào; lệnh 308 có mật khẩu nhận câu "Bàn có mật khẩu chưa được hỗ trợ."
+    - `btnOKPress` (`T631/TaoBanViewController.ts:126`) bắt nhập mật khẩu khi ô đang hiện, trừ Xóc Đĩa, Poker, Liêng, Xì Tố, Ba Cây. Tiến
+      Lên Đếm Lá (1), Sâm (2), Miền Nam (11), Mậu Binh (4), Phỏm (8), Catte (18) vì vậy không tạo được bàn.
+    - Liêng, Poker, Xì Tố, Ba Cây không bắt nhập, nhưng ô vẫn hiện; ai gõ mật khẩu thì bị server từ chối.
+  - Vá: một dòng ở cuối `initUser` (`T631/TaoBanViewController.ts:117-120`), sau chuỗi `if` theo game: `this.edtPassword.node.active =
+    false`. Xóc Đĩa và Sicbo vốn đã ẩn ô. `btnOKPress` chỉ hỏi khi ô hiện, nên tự qua; lệnh 308 đi với mật khẩu rỗng. Bản đầu thêm dòng
+    này ở từng nhánh 1/2/11; bản sau thay bằng một dòng chung.
+  - **Gỡ vá** khi backend có bàn mật khẩu: bỏ dòng này ở cả hai client (Hitclub cùng dòng, `T632`).
+  - **Người chơi thấy gì khác:** popup tạo bàn không còn ô mật khẩu ở game bài nào; tạo bàn ở 1, 2, 11, 4, 8, 18 không còn bị hỏi mật khẩu.
+  - Preview (Hitclub; Go88 kiểm bằng e2e ở bản build): popup tạo bàn thật (`showPopupTaoBan`) cho từng game.
+    - 1, 2, 11, 4, 8, 18, Liêng (5), Poker (6), Xì Tố (7), Ba Cây (15), Xóc Đĩa (9): ô ẩn, `btnOKPress` không hỏi mật khẩu.
+    - Đối chứng, cùng popup bật lại ô: 1, 2, 11, 4, 8, 18 hỏi "Chưa nhập mật khẩu bàn !"; năm game còn lại không hỏi (ngoại lệ có sẵn
+      của `btnOKPress`).
+    - Bản đầu (chỉ 1/2/11) đã thử ở cả hai client: 1, 2, 11 ẩn ô; Phỏm, Mậu Binh còn hỏi. Đó là lý do lead mở rộng.
+
+- **Vá V3 — Sâm: hiện câu từ chối của server** (làn Bàn game bài; lead duyệt 14/12). Commit `6ce7ee857` (Hitclub `e948640b1`, `T671`).
+  - Lỗi: `subgames/samlocremake/scripts/T670/SamLocRemakeScene.ts:24` ghi đè `onErrorMessage` bằng hàm rỗng, nên mọi khung lỗi ở bàn Sâm
+    bị nuốt. Trong client chỉ cảnh Sâm làm vậy.
+  - Vá: bỏ hàm rỗng, để lại một dòng chú thích. Cảnh dùng `MainGameViewModel.onErrorMessage` (`T606/MainGameViewModel.ts:165-176`) như
+    mọi game bài khác.
+  - **Người chơi thấy gì khác:** ở bàn Sâm, nước bị từ chối hiện câu của server (ví dụ "Không đúng lượt"), thay vì im lặng.
+  - Preview: lớp cảnh không còn hàm riêng mà dùng hàm của lớp cha. Gọi với câu "Không đúng lượt" thì popup hiện đúng câu đó.
+
+- **Vá VP-1 — Poker (gid 6): nút bấm lại được sau lời từ chối** (làn Game bài 2; lead duyệt 14/12). Commit `d2d6fbd1f` (Hitclub
+  `72d12b5bf`, `T651`). Dây: hợp đồng Poker Go88 §11.3 của làn Game bài 2 (nhánh portal/cards2).
+  - Lỗi: `handleErrorMessage` (`subgames/poker/scripts/T650/PokerController.ts:128-132` trước vá) hiện toast nhưng để `isClick` là true.
+    Mọi nút (TỐ, THEO, ÚP, XEM) đọc cờ này, nên người chơi đứng tới hết giờ lượt.
+  - Vá: `:129-131` đặt `this.isClick = false` trước khi hiện toast.
+  - **Người chơi thấy gì khác:** sau toast lỗi, bấm lại được ngay.
+  - Preview: khung lỗi "Mức tố không hợp lệ." cho ra `isClick` false, và toast vẫn hiện.
+  - Cách kiểm ở bản build: e2e của làn Game bài 2. Gửi 757 vượt trần thì có toast; rồi bấm THEO thì 758 đi, 751 về.
+
+- **Vá VX-2 — Xóc Đĩa (gid 9): dòng bàn chung không có hũ ghi mức cược và tiền vào** (làn Game bài 2; lead duyệt 14/12). Commit
+  `5a6df8aaa` (Hitclub `7ddab39ea`, `T639`). Dây: hợp đồng Xóc Đĩa Go88 §2.1, §18 của làn Game bài 2 (nhánh portal/cards2).
+  - Lỗi: server gửi `Mu` 1001 (bàn chung) và không gửi `jpa`. Dòng `Mu >= 1e3` (`T638/TableCellRoomXocDia.ts:45-58` trước vá) ẩn
+    `lbMucCuoc` và ghi đè ô tiền vào bằng `oldTienCuocToiThieu`, tức 0. Sáu bàn trông như nhau.
+  - Vá:
+    - `:46-48`: hiện `lbMucCuoc` khi dòng không có `jpa`;
+    - bỏ phép ghi đè (`:53-54` cũ), để ô giữ `mM`.
+    - Dòng có `jpa`: như cũ.
+  - **Người chơi thấy gì khác:** mỗi dòng bàn chung Xóc Đĩa ghi mức cược và tiền vào.
+  - Preview trên prefab dòng thật (`game_chung/_frompack/IconBanCHoiXocdia`):
+    - `Mu` 1001, không `jpa`: mức "1K", tiền vào "20K";
+    - có `jpa`: mức ẩn như cũ;
+    - dòng thường: không đổi.
+
+- **Vá VX-1 — Xóc Đĩa (gid 9): thêm ảnh luật cho nút trợ giúp** (làn Game bài 2; lead cổng duyệt chữ, chọn bản B 14/12). Commit
+  `b29a73f31` (Hitclub `bef429610`).
+  - Lỗi: nút trợ giúp ở danh sách bàn (`T638/RoomController.ts:225`) và trong bàn (`T641/InGameBackPopup.ts:63`) gọi
+    `showPopupHelpImage(9)`. Hàm này mở `Help/PopupHelpXocDia` (`T641/CommonPrefabsManager.ts:715`, `:780`), mà client không có prefab
+    đó: chỉ có `PopupHelpXocDiaLive`. Từ vá 13 người chơi thấy popup "Không thể kết nối đến máy chủ. Xin Thử lại!".
+  - Vá: bốn tệp MỚI trong `assets/resources/Help/`, không sửa dòng mã nào, không đổi ảnh có sẵn:
+    - `luatCHoiXocDia.png`, 1195×671, cùng khung vàng và kênh alpha với `luatCHoiBauCua.png`. Kênh alpha giống từng điểm, nên
+      `luatCHoiXocDia.png.meta` lấy cùng cách cắt viền (1195×668).
+    - `PopupHelpXocDia.prefab`: chép `PopupHelpBauCua.prefab` (blob giống nhau ở hai client), đổi tên nút gốc, uuid prefab, `fileId` và
+      khung ảnh.
+    - Các `.meta` mang uuid mới, giống nhau ở hai client: prefab `7544528f-89e4-4cbe-8a7d-626c98499ab4`, texture
+      `86ab2886-9119-40b3-b359-a2c90da0c537`, khung `735f2e00-9c74-4e17-aceb-4b2f9aeb5f64`.
+    - Ảnh dựng bằng kịch bản Python (Pillow) từ khung của ảnh Bầu Cua; kịch bản và hai bản xem trước nằm ngoài repo, trên máy làm việc:
+      `H:\clients\_anh-preview\vx1-xoc-dia\`.
+  - Chữ trên ảnh (luật server, làn Game bài 2 soát từng số theo `Games.XocDia/Paytable.cs` và cấu hình bàn):
+    - Giới thiệu: 4 đồng xu, mỗi đồng một mặt Đỏ, một mặt Trắng; nhà cái xóc rồi mở bát; người chơi đặt một hoặc nhiều cửa trong 7 cửa.
+    - Cửa và tiền nhận về (đã gồm tiền cược):
+      - Chẵn (4 Đỏ, 4 Trắng hoặc 2 Đỏ 2 Trắng) và Lẻ (3 Đỏ 1 Trắng hoặc 3 Trắng 1 Đỏ): x1,98;
+      - 3 Đỏ, 3 Trắng: x3,96; Sấp Đôi (2 Đỏ 2 Trắng): x2,64; 4 Đỏ, 4 Trắng: x15,84.
+    - Luật tính tiền:
+      - "Tiền nhận về đã gồm tiền cược. Ví dụ: cược 10.000 vào Chẵn, thắng nhận về 19.800."
+      - "Tỉ lệ đã tính phí 1%, khi trả không trừ thêm."
+      - "Cược tối thiểu mỗi lần đặt bằng mức cược của bàn. Không giới hạn mức cược tối đa, chỉ cần đủ số dư."
+      - "Số ghi trên ô cửa chỉ là nhãn; tiền trả theo bảng trên." Dòng này là chỗ khác của bản B. Nhãn trên ô cửa (`_atlas/xd.png`:
+        1:2, 1:4, 1:16, 1:2.65) giữ theo quyết định chủ 16/10, trong khi tiền trả đã trừ phí 1%.
+    - Không có câu làm tròn: mọi khoản cược là bội của 100 (mức bàn từ 100; phỉnh 1/5/10/50/100 × mức), và bốn tỉ lệ nhân 100 đều ra
+      số nguyên. Không MD5, không hũ.
+  - **Ghi cho làn Phương ngữ (khoá FAQ):** `gameIdFAQRemote` có Xóc Đĩa (`T606/GameConfigManager.ts:376`, khoá `xocDia`). Hồ sơ có
+    `popupFAQRemoteConfig` dưới khoá `XOCDIA` hoặc `xocDia` thì nút mở FAQ thay cho ảnh này.
+  - **Người chơi thấy gì khác:** nút trợ giúp Xóc Đĩa giờ mở một ảnh luật (trước không có, chỉ báo "Không thể kết nối…").
+  - Preview (Hitclub 14/12; bốn tệp giống từng byte ở Go88): gọi `showPopupHelpImage(9)` như hai nút trợ giúp.
+    - Mở `PopupHelpXocDia`, khung `luatCHoiXocDia` 1195×668, texture đúng uuid mới; ảnh và nút X thấy 100 % ở màn ngang 1560×720.
+    - Chạm giữa ảnh: không đóng. Bấm X hoặc chạm ngoài ảnh: đóng. 0 lần rơi xuống `Canvas`.
+    - Không còn thông báo "Không thể kết nối…". Khoá FAQ dưới `XOCDIA` hay `xocDia`: chuyển sang FAQ (`showPopupFAQRemote` nhận đúng
+      khoá đó), không mở ảnh.
+    - Lượt import của editor không viết lại hai `.meta` (băm như lúc tạo). 0 lỗi, 0 vi phạm CSP.
+    - Ảnh chụp trong client: `H:\clients\_anh-preview\vx1-xoc-dia\vx1-hit-preview-landscape.png`.
+  - Cách kiểm ở bản build: bảng băm có thêm đúng ảnh và prefab này; e2e mở trợ giúp Xóc Đĩa.
+
+- **Vá MB1 — Mậu Binh: A-2-3-4-5 đồng chất là thùng phá sảnh nhỏ nhất.** Commit `8d610b8a6` (Hitclub `d92db989d`). Luật, chỗ sửa,
+  người đọc điểm và dòng "Người chơi thấy gì khác": mục "Vá MB1" do làn So luật nhóm A viết (nhánh portal/rules-a, chưa vào main). Khi
+  nhánh đó vào main, hai mục gộp làm một.
+  - Vá: `T071/MauBinhCheckCard.ts:229-232` (`checkTPS`): `checkSanh` trả 277 (sảnh A-2-3-4-5) thì 549, còn lại giữ `544 + e[4].N`.
+  - Preview Go88 (`getMark` và `MauBinhController.updateTextBinh` đã biên dịch, trên tay dựng tạm):
+    - điểm: A-5 đồng chất 549, 2-6 550, 9-K 557, 10-A 558;
+    - chi giữa A-5, chi đầu 9-K đồng chất: không báo lủng; đảo hai chi: "Binh lủng";
+    - chi giữa A-5, chi đầu 10-A: không lủng; đảo: lủng (như trước vá);
+    - đối chứng, cùng tay với công thức cũ thay vào lúc chạy: A-5 ra 558 và hai lần báo lủng ngược lại.
+  - Preview Hitclub: cùng điểm, cùng chữ "Binh lủng", cùng đối chứng.
+  - Ngoài Mậu Binh: Poker (`subgames/poker/scripts/T650/PokerController.ts:657-661`) chọn 5 lá sáng theo cùng điểm. Với A-2-3-4-5-6 đồng
+    chất, giờ Poker sáng 2-6, đúng luật Poker. Mini Poker và Xì Tố chỉ đọc dải điểm, không đổi.
+  - Sau khi bản build có vá ra: làn So luật nhóm A đóng băng lại `go88-fouls.json`.
+
+- **C3 — hoạt cảnh gọi theo tên không chạy; đổi 1.491 asset `_frompack` về tên gốc** (chủ chọn cách (ii) 14/12; làm 14/12). Cùng gốc
+  với C2: 248 clip `.anim` trong `_frompack` mang tên `<uuid8>_<uuid8>`. Go88 có cùng 248 clip; 1.491 asset `_frompack` (hơn Hitclub 1
+  tệp `.csv`).
+  - Commit `4bd7042a7` trên `portal/go88-m1`: 2.982 đổi tên thuần (1.491 tệp + `.meta`, 1.400 tại chỗ, 91 vào thư mục con `<uuid8>/`)
+    và 91 `.meta` thư mục mới; không tệp nào đổi nội dung; uuid mọi `.meta` giữ nguyên (41.248 ⇒ 41.339: mất 0, thêm đúng 91 uuid
+    thư mục).
+  - Lệnh đã chạy: `plan H:/clients/go88-m1 c3-plan-go88-m1.json` (HEAD `290420f1f`), rồi `apply` và `verify` cùng kế hoạch, rồi
+    `git commit` ⇒ `4bd7042a7`. Kiểm lại sau commit bằng công cụ trong repo:
+    `python3 -B tools/frompack_rename.py check H:/clients/go88-m1 290420f1f` ⇒ exit 0. Thử khô:
+    `python3 -B tools/frompack_rename.py apply H:/clients/go88-m1 plan-go88.json --dry-run` ⇒ 0 tệp cần đổi, 1.491 đã đổi
+    (kế hoạch lập bằng `plan … --at 290420f1f`).
+  - Preview Go88: JSON import 1.491/1.491 mang tên gốc; clip 248/248 chạy theo tên; 5/5 clip trong scene / prefab thật; sảnh 8/8 tên
+    không cần C2-A. Kiểm C1, C2, C4 chạy lại như trước. Đối chứng trên bản phát hành `41bdc9a86`: 0/245 clip, sảnh 0/8. Bảng sha256 của
+    bản phát hành kiểm lại sau lượt đọc: không đổi (`0e8be594…`).
+  - Lỗi, cách làm, chặn cứng, đột biến, số đo cả hai client: mục "C3" của [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md).
+  - Cách kiểm sau lần build gộp kế: số tệp đổi trong bảng băm nằm trong khoảng ước (mục C3 của Hitclub); e2e B6 không đỏ.
+
+### Đề xuất cho chủ, chưa làm
+
+- **Bảng hũ ẩn Tài Xỉu khi quỹ dưới 1.000.000.000** (lead cổng 14/12, Pha 3 C6; người chơi thấy ⇒ phải chủ duyệt, `CLAUDE.md` §7).
+  - `assets/_frompack/configJackpotsNode.json` dòng 26, 253, 441, 649: dòng Tài Xỉu (`gameIdJackpot` "100") có `"min": 1000000000`
+    ở cả bốn bảng. `T588/JackpotContent.ts:79-82` ẩn một dòng khi số của nó nhỏ hơn `min`.
+  - Mầm hũ Tài Xỉu chủ chốt 14/12 là 50.000.000 (V577). Vì vậy bảng hũ không hiện Tài Xỉu cho tới khi quỹ đạt 1e9 — với mức góp 1%,
+    gần như không bao giờ. Icon Tài Xỉu ở sảnh vẫn hiện số (khung `10000`, Pha 3 C6).
+  - Cách sửa nếu chủ muốn: hạ `min` của bốn dòng đó (ví dụ về 50.000.000), hoặc bỏ ô `min`. Sửa cấu hình, không sửa mã. Cùng đề xuất
+    với `../hitclub/VA-CLIENT.md`.
+  - Không đổi gì phía server.
+- **Hai ảnh luật Phỏm ghi ngược nhau ở ù tròn, ù khan — biết, chưa vá ảnh** (lead cổng 14/12; ảnh người chơi thấy ⇒ phải chủ duyệt,
+  `CLAUDE.md` §7).
+  - `assets/resources/Help/luatCHoiPhom.png` (ảnh 1) ghi "Ù tròn: X10 lần tiền cược", "Ù khan: X5 lần tiền cược";
+    `assets/resources/Help/luatCHoiPhom_2.png` (ảnh 2) ghi "Ù tròn: X5", "Ù khan: X10".
+  - Server theo ảnh 1: 10 / 5 (lead cổng chốt 14/12, [`../SO-LUAT-NHOM-A.md`](../SO-LUAT-NHOM-A.md) §17.1). Ảnh 1 cũng khớp ảnh Sunwin.
+  - Lead cổng hỏi chủ có cho thay ảnh 2 (sửa hai con số cho khớp ảnh 1) không. Chưa sửa gì. Cùng đề xuất với `../hitclub/VA-CLIENT.md`.
 
 ### Còn lại cho Pha 3 — host bên thứ ba trong mã game
 
