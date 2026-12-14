@@ -3,6 +3,25 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Tài Xỉu MD5 bước M4.3: set kết quả và auto thua cho 2100 qua endpoint thật (nhánh `portal/tx-md5`)
+
+- **Vì sao:** lead, điều kiện 3: bước này đi qua endpoint THẬT, không chèn dòng vào DB. Lời chủ 14/12 ghi nguyên văn cạnh bài: "Set kết quả
+  ván hiện tại chấp nhận khi chỉnh md5 không khớp . và auto cũng thế chấp nhận đánh đổi".
+- **Tệp:** bài `TaiXiuMd5LeverEndpointTests` (Admin, 2 bài, host Hitclub, đăng ký đóng = cổng lab). Không đổi mã: hai endpoint chung theo
+  gid (`/api/admin/games/{id}/result`, `…/auto-lose`) và kho MD5 (`TaiXiuMd5RoundStore`, áp set kết quả rồi auto thua lúc đóng) đã có từ
+  trước.
+- **Bài:**
+  - **Set kết quả** 1-2-3 khi ván 4-5-6 đang nhận cược. Ván đóng ra 1-2-3; rs mang `{1-2-3}`; md5 lưu vẫn là md5 hiện trước cược, không
+    khớp MD5(rs). Lệnh set ghi `applied_round_id`; cược Tài thua, ký quỹ về quỹ; đối soát sạch.
+  - **Auto thua 100 %**, người thật cược Tài 10.000 và Xỉu 2.000, ván rút Tài. Cửa nặng (Tài) thua, ván hiện Xỉu, md5 không khớp rs;
+    người Xỉu nhận 3.960; đối soát sạch.
+- **Đột biến:** kho MD5 bỏ đọc lệnh set V037 (`AND false`) và đọc auto thua thành 0. Hai bài đều đỏ: ván giữ 4-5-6, `Steered` = false.
+  Khôi phục.
+- **Kiểm xanh chung cho M4.2 + M4.3**, build `--no-incremental` 0/0:
+  - Admin 12/12 (quỹ, cần gạt, `AdminAccessTests`, portal-games);
+  - Ledger 53/53 (`TaiXiuMd5RoundStoreTests`, worker, V582);
+  - Architecture 96/96.
+
 ## 2026-12-15 — Tài Xỉu MD5 bước M4.2: admin xin lệnh quỹ qua trang, worker thực hiện (nhánh `portal/tx-md5`)
 
 - **Vì sao:** plan M4, Q4 (step-up Always) và điều kiện 1 lead chốt lại: lệnh rút chỉ cần số dư quỹ dưới khoá; không trừ reserve, không
