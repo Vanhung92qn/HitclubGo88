@@ -12,7 +12,7 @@
 //      ENVIROMENT (hit|b52), PROFILE_DIR, PUSH_MS, HEADLESS.
 const { chromium } = require('playwright');
 const fs = require('fs');
-const { shmArgs } = require('./chrome-light');
+const { paceFrames, capFrames, shmArgs } = require('./chrome-light');
 
 const CFG = {
   url: process.env.HIT_URL || 'https://v.hitclub.dealer/',
@@ -25,6 +25,7 @@ const CFG = {
   pushMs: +(process.env.PUSH_MS || 120000),
   headless: process.env.HEADLESS !== '0',
 };
+const FRAME_CAP = +(process.env.FRAME_CAP ?? 4); // frames/sec while the session is alive; 0 = the browser's own pace (boot/recover)
 const log = (...a) => console.log(new Date().toISOString(), '[HIT-KEEPER]', ...a);
 
 function parseProxy(u) {
@@ -89,6 +90,10 @@ async function oneSession() {
         if (localStorage.getItem('available_to_login') === null) localStorage.setItem('available_to_login', 'true');
       } catch (e) {}
     }, { full: fullSeed, tok: seedToken, env: CFG.enviroment });
+    // Pace the page's rendering: the Cocos lobby asks for ~60 software-drawn frames/sec (~3 cores with no GPU on this box).
+    // paceFrames wraps requestAnimationFrame now, before any page script; capFrames (in the loop) sets the cap once the
+    // session is confirmed alive, so boot/verify still runs at full pace.
+    await ctx.addInitScript(paceFrames);
 
     const page = ctx.pages()[0] || await ctx.newPage();
     let crashed = false;
@@ -131,6 +136,8 @@ async function oneSession() {
         }
       }
       if (dead >= 5) { log('session appears DEAD (token no longer verifies) — a human re-login is required; keeping the page open to recover when a fresh token is seeded'); dead = 0; }
+      // Throttle rendering only while the session verifies; lift the cap otherwise so a boot/re-verify/recover runs full pace.
+      await capFrames(page, st === 200 ? FRAME_CAP : 0);
     }
     throw new Error(crashed ? 'page crashed' : (page.isClosed() ? 'page closed' : 'session age cap'));
   } finally {

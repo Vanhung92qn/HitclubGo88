@@ -3,6 +3,21 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Hạ CPU của keeper HITCLUB: cap khung hình khi phiên sống
+
+- **Việc:** keeper `hit-keeper` trên VPS ăn ~3 nhân (Lead đo 307% lúc 12:12Z) vì trang sảnh Cocos 2.1.3 xin ~60 khung/giây, không GPU nên
+  Chrome vẽ mềm từng khung. Dùng lại helper `deploy/live-monitor/chrome-light.js` (đã gộp từ làn `ops/live-chrome-light`): `paceFrames`
+  bọc `requestAnimationFrame`, `capFrames` đặt trần khung + tạm dừng hoạt cảnh CSS/Web.
+- **Tệp:** `deploy/live-monitor/hit-keeper.js` (+8/−1): nhập thêm `paceFrames, capFrames`; `FRAME_CAP` (env, mặc định 4);
+  `ctx.addInitScript(paceFrames)` trước khi điều hướng; trong vòng lặp đẩy token gọi `capFrames(page, st === 200 ? FRAME_CAP : 0)`.
+- **Nghiệp vụ:** KHÔNG đổi cơ chế seed / adopt / inject. Chỉ cap khi phiên SỐNG (inject 200); lúc boot / verify / recover thì bỏ cap
+  (full tốc độ) — đúng khuôn `b52-login-keeper.js`, tránh kẹt boot Cocos (bài học: trước đây abort ảnh/font làm kẹt boot).
+- **Đánh đổi (đã báo Lead):** khi token chết ở trần ~2 ngày mà chưa seed lại, phiên "không sống" ⇒ chạy full fps = lại tốn ~3 nhân cho
+  tới khi chủ đẩy token tươi. Theo đúng khuôn Lead chốt (`alive ? 4 : 0`); nếu muốn cũng throttle lúc chết-rảnh thì tinh chỉnh sau.
+- **Verify:** `node --check` OK, 0 CR, không BOM. Deploy + đo CPU trước/sau + log keeper (inject 200 / alive) + nhịp lobby ~60s +
+  1310/1311 có kết quả ≥1h: **CHỜ token tươi** (token HITCLUB chết trần ~2 ngày hôm nay ~04:20Z; feed đang đứng, chờ chủ đẩy bookmarklet).
+  Cửa sổ lùi 10 phút tính từ sau khi token tươi được adopt.
+
 ## 2026-12-14 — Bắn Cá đời B, B1: mã game của Bắn Cá thành giá trị, Sunwin giữ nguyên (nhánh `portal/mini-genb`)
 
 - **Việc** (ranh giới B1 / B2a / B2b lead cổng duyệt 14/12): bỏ hằng `BanCaGame.GameId` (400). Mã game đi thành giá trị qua bộ lưu,
