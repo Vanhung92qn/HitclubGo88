@@ -7,7 +7,9 @@ namespace Platform.Infrastructure.Reconciliation;
 /// <summary>
 /// The reconciliation's runs, kept for a week in report.reconcile_run (V212) for the admin's "Vận hành" page
 /// (docs/THIET-KE-ADMIN-GAME-BAI.md §8): each run's counts, violations and notices, or why it could not run. Written after the
-/// run, never read to decide anything: a row that cannot be written changes nothing of the reconciliation.
+/// run: a row that cannot be written changes nothing of the run. Read by the next runs for one thing (step M5b, which V212's header
+/// predates): the newest run that completed opens the windows of the round checks (LedgerReconciler.Window.cs) — a row not written
+/// makes the next window wider, never narrower.
 /// </summary>
 public sealed class ReconcileRunStore(NpgsqlDataSource dataSource)
 {

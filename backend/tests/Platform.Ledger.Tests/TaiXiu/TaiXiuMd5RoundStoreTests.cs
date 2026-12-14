@@ -11,6 +11,7 @@ using Platform.Infrastructure.Ledger;
 using Platform.Infrastructure.Reconciliation;
 using Platform.Ledger.Tests.Correctness;
 using Platform.Ledger.Tests.Infrastructure;
+using Platform.Ledger.Tests.Reconciliation;
 
 namespace Platform.Ledger.Tests.TaiXiu;
 
@@ -841,12 +842,14 @@ public sealed class TaiXiuMd5RoundStoreTests(PostgresFixture fixture)
     /// <summary>
     /// The round checks of the house-banked games read the live rounds and those that ended in the window (M4 N1, the lead's plan approval
     /// 2026-12-15; <see cref="LedgerReconciler.HouseFundCheckWindow"/>): a round that ended before it is not read again — what was
-    /// reported of it while it was recent (the theory above) no longer is — unless the fund moves for it again.
+    /// reported of it while it was recent (the theory above) no longer is — unless the fund moves for it again. The window opens two hours
+    /// before the last run that completed, here five minutes old, as the worker's runs go (step M5b: ReconciliationWindowTests).
     /// </summary>
     [Fact]
     public async Task A_round_that_ended_before_the_window_is_not_read_again_unless_the_fund_moves_for_it_again()
     {
         await using var db = await fixture.CreateDatabaseAsync();
+        await ReconcileRunRows.CompletedAsync(db, "5 minutes");
         var (world, _, settled, _) = await MixedAsync(db);
         await AssertCleanAsync(world);
         var fundEntriesOfTheRound =

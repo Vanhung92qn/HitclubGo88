@@ -56,12 +56,14 @@ public sealed class CrowdReconciliationTests(PostgresFixture fixture)
 
     /// <summary>
     /// Only the rounds opened in the last two hours are read: what a round shows never changes once it has ended, so a round
-    /// was checked for good while it was recent — and a run reads hours of rows, not 30 days of them.
+    /// was checked for good while it was recent — and a run reads hours of rows, not 30 days of them. Two hours before the last run
+    /// that completed, which here is five minutes old, as the worker's runs go (step M5b: ReconciliationWindowTests).
     /// </summary>
     [Fact]
     public async Task A_round_opened_before_the_window_is_not_read_again()
     {
         await using var db = await fixture.CreateDatabaseAsync();
+        await ReconcileRunRows.CompletedAsync(db, "5 minutes");
         var (world, round, _, players) = await RoundWithPoolsAsync(db);
         await BetAsync(world, round.Id, players.Xiu, Side.Xiu, Guid.NewGuid(), 30_000); // no chunk
         await using (var connection = await db.Admin.OpenConnectionAsync(Ct))
@@ -88,10 +90,10 @@ public sealed class CrowdReconciliationTests(PostgresFixture fixture)
 
     private static CrowdShares Shares(params long[] amounts) => new([.. amounts.Select((_, i) => 900L + i)], amounts);
 
-    private static async Task BetAsync(TaiXiuWorld world, long roundId, TestPlayer pool, Side side, Guid request, long amount) =>
+    internal static async Task BetAsync(TaiXiuWorld world, long roundId, TestPlayer pool, Side side, Guid request, long amount) =>
         Assert.Empty((await world.Store.PostBetBatchAsync(TaiXiuWorld.Batch(roundId, new BetRequest(request, pool.LoginId, pool.Id, side, amount)), Ct)).Refused);
 
-    private static async Task<(TaiXiuWorld World, Platform.Infrastructure.Games.TaiXiu.RoundRecord Round, CrowdPools Pools, (TestPlayer Tai, TestPlayer Xiu) Players)> RoundWithPoolsAsync(TestDatabase db)
+    internal static async Task<(TaiXiuWorld World, Platform.Infrastructure.Games.TaiXiu.RoundRecord Round, CrowdPools Pools, (TestPlayer Tai, TestPlayer Xiu) Players)> RoundWithPoolsAsync(TestDatabase db)
     {
         var world = new TaiXiuWorld(db);
         var tai = await world.PlayerAsync(10_000_000, Ct);

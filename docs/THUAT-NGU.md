@@ -814,5 +814,6 @@ Tài liệu viết trước ngày đó ghi "bảng cuối `CLAUDE.md`": nghĩa l
 | chat C5 đáp mỗi `PING` của trang bằng một `PONG` ngay (đời B; Sunwin bỏ PING) | `IC5Dialect.AnswersChatPing` | | | |
 | dây Bắn Cá theo cổng (bản của họ mà host phục vụ: bundle cá của client cổng đó, Sunwin 400 / đời B 2400; ai là người chơi của token sảnh: Sunwin `at_` / đời B `sg_`) | `IBanCaDialect` (`SunwinBanCaDialect`, `SimmsJsonBanCaDialect`) / `IBanCaDialect.GameId` / `IBanCaDialect.AdmitLobbyAsync` | | | |
 | nhãn bản mà 1031 của sảnh cá phải mang (`gmId`, khoá rút gọn của `GameId` trong bundle 1999: `"1999"`; Sunwin không gửi, không đọc) — thiếu hoặc khác ⇒ 3000 `{code:2}` / phòng của một bản (400: 1, 3, 4; 2400: 1, 3) | `IBanCaDialect.GameTag` · `BanCaWire.GameTagKey` / `BanCaRules.Rooms` | | | |
+| nơi mở cửa sổ đối soát theo ván: lượt đối soát chạy xong cuối (`failed IS NULL`, kể cả lượt có vi phạm) trừ độ dài cửa sổ, nếu sớm hơn bây giờ; không còn lượt nào ⇒ mọi ván / ghi chú khi cửa sổ lùi quá độ dài của nó | `LedgerReconciler.LastCompletedRun` ⇒ `CrowdWindowOpens` · `HouseFundWindowOpens` / `WindowNoticeSql` | | | |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.

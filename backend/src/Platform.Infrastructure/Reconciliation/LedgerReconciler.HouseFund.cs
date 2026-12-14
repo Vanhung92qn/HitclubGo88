@@ -25,8 +25,9 @@ public sealed partial class LedgerReconciler
     /// has ended, so a round read while recent — at every run, every 5 minutes — is checked for good, and a run reads a few hours of
     /// rounds instead of the 30 days P7b keeps (a round every 65 s: ~40,000). No longer changes: a bet and a position are written only while
     /// their round is open (V009, for every role), its dice and close time once drawn never (V006), a commitment's book only while its
-    /// round is open and what it committed to never (V603, for every role), and the ledger is append-only. Not covered: a round that ended
-    /// while no run read it for longer than the window (the worker stopped) — step M5b.
+    /// round is open and what it committed to never (V603, for every role), and the ledger is append-only. Counted from the last run that
+    /// completed when that is earlier than now (<see cref="HouseFundWindowOpens"/>, step M5b): a round that ended while the worker was
+    /// stopped, or while every run failed, is read by the first run that completes after.
     /// </summary>
     internal const string HouseFundCheckWindow = "2 hours";
 
@@ -39,7 +40,7 @@ public sealed partial class LedgerReconciler
         UNION
         SELECT r.id
           FROM game.round AS r
-         WHERE r.status IN (3, 4) AND coalesce(r.settled_at, r.voided_at) >= clock_timestamp() - interval '{HouseFundCheckWindow}'
+         WHERE r.status IN (3, 4) AND coalesce(r.settled_at, r.voided_at) >= {HouseFundWindowOpens}
            AND EXISTS (SELECT 1 FROM game.house_fund AS hf WHERE hf.game_id = r.game_id)
         """;
 
@@ -136,7 +137,7 @@ public sealed partial class LedgerReconciler
                 UNION
                 SELECT t.reference_id
                   FROM game.house_fund AS hf
-                  JOIN ledger.entry AS e ON e.account_id = hf.account_id AND e.created_at >= clock_timestamp() - interval '{{HouseFundCheckWindow}}'
+                  JOIN ledger.entry AS e ON e.account_id = hf.account_id AND e.created_at >= {{HouseFundWindowOpens}}
                   JOIN ledger.transaction AS t ON t.id = e.transaction_id
                  WHERE t.reference_kind = {{(short)LedgerReferenceKind.GameRound}}) AS w
           JOIN game.round AS r ON r.id = w.id
@@ -179,7 +180,7 @@ public sealed partial class LedgerReconciler
                               t.id, t.kind, t.idempotency_key, coalesce(t.reference_kind::text, '-'), coalesce(t.reference_id::text, '-'),
                               f.game_id, e.amount)
                   FROM game.house_fund AS f
-                  JOIN ledger.entry AS e ON e.account_id = f.account_id AND e.created_at >= clock_timestamp() - interval '{{HouseFundCheckWindow}}'
+                  JOIN ledger.entry AS e ON e.account_id = f.account_id AND e.created_at >= {{HouseFundWindowOpens}}
                   JOIN ledger.transaction AS t ON t.id = e.transaction_id
                   LEFT JOIN game.round AS r
                          ON t.reference_kind = {{(short)LedgerReferenceKind.GameRound}} AND r.id = t.reference_id

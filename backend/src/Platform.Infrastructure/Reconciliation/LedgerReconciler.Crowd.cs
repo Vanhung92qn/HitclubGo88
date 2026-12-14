@@ -13,12 +13,13 @@ public sealed partial class LedgerReconciler
     // Only the rounds opened in the last CrowdCheckWindow: chunks and bets never change once their round has ended, so a
     // round checked while it is recent — at every run, every 5 minutes — is checked for good, and the run reads a few
     // hours of rows (the chunks by their key, the bets by ix_bet_round) instead of 30 days of them: ~1.6 million chunks and
-    // game.bet whole, which has no index by player. No round opened in the window: nothing is read.
+    // game.bet whole, which has no index by player. No round opened in the window: nothing is read. The window opens at the last
+    // run that completed less its length, so a stopped worker's rounds are read too (CrowdWindowOpens, LedgerReconciler.Window.cs).
     private static readonly string CrowdShownAsItBetSql = $"""
         WITH recent AS (
             SELECT coalesce(min(r.id), (SELECT coalesce(max(x.id), 0) + 1 FROM game.round AS x)) AS first_id
               FROM game.round AS r
-             WHERE r.opens_at >= clock_timestamp() - interval '{CrowdCheckWindow}')
+             WHERE r.opens_at >= {CrowdWindowOpens})
         SELECT r.round_id,
                format('Tài Xỉu round %s: %s crowd bet(s) not shown as placed (a pool''s bet without its chunk, or a chunk that is not its bet), the first bet %s',
                       r.round_id, count(*), min(r.bet_id)),
@@ -41,6 +42,9 @@ public sealed partial class LedgerReconciler
          LIMIT $1
         """;
 
-    /// <summary>How far back the crowd check reads (<see cref="ReconciliationCheck.CrowdShownAsItBet"/>): rounds opened since.</summary>
+    /// <summary>
+    /// How far back the crowd check reads (<see cref="ReconciliationCheck.CrowdShownAsItBet"/>): rounds opened since — counted from the
+    /// last run that completed when that is earlier than now (<see cref="CrowdWindowOpens"/>).
+    /// </summary>
     internal const string CrowdCheckWindow = "2 hours";
 }

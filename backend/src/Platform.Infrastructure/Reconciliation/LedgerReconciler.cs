@@ -1000,6 +1000,8 @@ public sealed partial class LedgerReconciler(
             await CollectNoticesAsync(connection, transaction, nameof(SlotDayMissingNoticeSql), SlotDayMissingNoticeSql, notices, clock, cancellationToken).ConfigureAwait(false);
             await CollectNoticesAsync(connection, transaction, nameof(BanCaIdleNoticeSql), BanCaIdleNoticeSql, notices, clock, cancellationToken).ConfigureAwait(false);
             await CollectNoticesAsync(connection, transaction, nameof(MoneyAdjustmentWaitingNoticeSql), MoneyAdjustmentWaitingNoticeSql, notices, clock, cancellationToken).ConfigureAwait(false);
+            // The round checks' windows reaching back past their length: a worker that was stopped, or runs that failed (LedgerReconciler.Window.cs).
+            await CollectNoticesAsync(connection, transaction, nameof(WindowNoticeSql), WindowNoticeSql, notices, clock, cancellationToken).ConfigureAwait(false);
             // A relay's receiving server: bets its latency let in after a refunded result, or after the Dealer's lock (LedgerReconciler.Live.cs).
             await CollectNoticesAsync(connection, transaction, nameof(LivestreamBetsAfterARefundedResultNoticeSql), LivestreamBetsAfterARefundedResultNoticeSql, notices, clock, cancellationToken).ConfigureAwait(false);
             await CollectNoticesAsync(connection, transaction, nameof(LivestreamBetsAfterTheLockNoticeSql), LivestreamBetsAfterTheLockNoticeSql, notices, clock, cancellationToken).ConfigureAwait(false);
