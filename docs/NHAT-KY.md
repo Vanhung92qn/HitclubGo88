@@ -3,6 +3,26 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Cổng Hitclub + Go88: deploy lại hai cổng sau đợt Sunwin sửa người kể Aviator (nhánh `portal/hitgo-stack`)
+
+- **Việc:** lead cổng deploy lại hai cổng từ main sạch `21201126`, sau khi lead đã deploy Sunwin `7da59320` (người kể Aviator nhìn muộn
+  kể 912/914 trước 1952).
+  - Hitclub 05:13:30–05:15:09 UTC; Go88 05:15:19–05:17:15 UTC.
+  - `tools/service_tags.py` ở `21201126`: gamehost `7da59320`; api, migrator, worker, admin vẫn `4b32d7b2`. Đã kiểm trên VPS đủ 5 image,
+    `production.lock` và khoá từng cổng trống trước khi deploy. Lượt cổng không dựng gì.
+- **Hiện vật, mỗi cổng:**
+  - exit 0; "Pending migrations: 0"; vẫn 283 migration (mới nhất V576); game-probe PASS 62.
+  - Chỉ gamehost đổi: Hitclub blue → green, Go88 green → blue, chạy `7da59320`. Api, worker, admin giữ container cũ `4b32d7b2`;
+    `/health/version` (api) = `4b32d7b2`. Game 100 vẫn quay ván; Aviator 506 "paused on purpose" (công tắc đóng từ V200).
+  - Khoá `Jackpot__Games__*__Enabled` giống nhau ở admin, api, gamehost, worker (SAME, 9 gid true); `Identity__RegistrationOpen=false`.
+  - Dòng hũ 100 không đổi (1e9 / 1e9 / 100 bps / trần 5e10), 0 lần nổ. Số chủ chốt (mầm 50 triệu, 1%, không trần) chỉ tới cổng khi
+    V577 (C4c) gộp và deploy.
+  - Profile, captcha PNG 200×50, `/ws/*` 401 như trước. Công tắc 2/202/2002/2202 đóng; 0 tài khoản người chơi; outbox 0.
+  - 0 dòng Error/Critical ở admin, api, gamehost, worker.
+  - Đối soát sau deploy sạch, 22 TK, 1 giao dịch, như lượt trước: Hitclub 05:18:11Z, Go88 05:20:06Z. Lượt đối soát chạy 5 phút một lần;
+    worker không khởi động lại, nên kịch bản kiểm lọc theo giờ deploy không thấy lượt nào ngay sau deploy, phải đợi lượt kế.
+  - Client không đổi.
+
 ## 2026-12-14 — Pha 3 đợt 1, C4c: số quỹ hũ Tài Xỉu 100 của chủ (V577) (nhánh `portal/mini-genb`)
 
 - **Việc** (lead cổng giao 14/12, sau khi **chủ dự án chốt số quỹ** — trả lời thẳng lead gốc): mầm 50.000.000, góp 1% (100 phần vạn),
