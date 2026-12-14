@@ -174,6 +174,9 @@ internal sealed partial class BanCaDeskSocket(BanCaConnection connection, BanCaS
         }
     }
 
+    /// <summary>The version of the session's desk.</summary>
+    public short GameId => session.GameId;
+
     public void Kick(int code, Closing closing) => connection.Kick(code, closing);
 
     public void Close(Closing closing) => _ = connection.CloseAsync(closing);

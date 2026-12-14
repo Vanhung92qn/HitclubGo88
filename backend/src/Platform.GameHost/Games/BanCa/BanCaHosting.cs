@@ -32,6 +32,8 @@ internal static partial class BanCaHosting
         services.TryAddSingleton<IRandomSource, CryptoRandomSource>();
         services.AddCrowdTimeline();
         return services
+            // Every wire's lobbies serve Thiềm Thừ until step B4 (BanCaVersion).
+            .AddSingleton(new BanCaVersion(BanCaVersions.ThiemThuGameId))
             .AddSingleton(BanCaOptions.FromConfiguration(configuration))
             .AddSingleton<BanCaDesks>()
             .AddHostedService(provider => provider.GetRequiredService<BanCaDesks>())
@@ -60,8 +62,8 @@ internal static partial class BanCaHosting
                 provider.GetRequiredService<TimeProvider>())
             {
                 Draws = provider.GetRequiredService<IRandomSource>(),
-                JackpotOf = room => provider.GetRequiredService<BanCaJackpots>().Amounts.TryGetValue(room, out var amount) ? amount : null,
-                Banned = player => provider.GetService<PlayerRestrictions>()?.Refusal(player, BanCaGame.GameId),
+                JackpotOf = (game, room) => provider.GetRequiredService<BanCaJackpots>().AmountOf(game, room),
+                Banned = (player, game) => provider.GetService<PlayerRestrictions>()?.Refusal(player, game),
                 LeversOn = () => IdentityOptions.RegistrationClosed(configuration),
                 Crowd = provider.GetRequiredService<BanCaCrowd>(),
             })
@@ -96,6 +98,7 @@ internal static partial class BanCaHosting
         BanCaSockets sockets,
         BanCaServices services,
         BanCaDesks desks,
+        BanCaVersion version,
         TimeProvider time,
         ILoggerFactory loggers)
     {
@@ -141,13 +144,13 @@ internal static partial class BanCaHosting
             case { Player: { } player }:
             {
                 var deskUrl = $"wss://{http.Request.Host.ToUriComponent()}{BanCaWire.Path}";
-                var lobby = new BanCaLobby(connection, player, deskUrl, services, loggers.CreateLogger<BanCaLobby>());
+                var lobby = new BanCaLobby(connection, player, version.GameId, deskUrl, services, loggers.CreateLogger<BanCaLobby>());
                 using var membership = sockets.Join(lobby);
                 await connection.RunAsync(lobby, http.RequestAborted);
                 break;
             }
 
-            case { Desk: { } banned } when services.Banned(banned.PlayerId) is not null:
+            case { Desk: { } banned } when services.Banned(banned.PlayerId, banned.GameId) is not null:
                 // A desk's ticket of a session its player was banned during (gate G6): kicked as in maintenance — the client stops for good;
                 // the session closes as a seat left (its escrow back to the wallet).
                 await connection.RunAsync(new BanCaRefusal(connection, BanCaWire.KickCodes.Maintenance, Closing.LoginEnded), http.RequestAborted);

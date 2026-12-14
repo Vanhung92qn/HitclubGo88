@@ -58,7 +58,7 @@ public sealed class BanCaSessionStoreTests(PostgresFixture fixture)
         var world = await CreateAsync(db, Ct);
 
         var desk = await world.DeskAsync(Ct);
-        var now = await world.Store.OpenDeskAsync(RoomKind.Frog, seed: -7, preRoll: TimeSpan.Zero, Ct);
+        var now = await world.Store.OpenDeskAsync(BanCaVersions.ThiemThuGameId, RoomKind.Frog, seed: -7, preRoll: TimeSpan.Zero, Ct);
 
         Assert.Equal(TimeSpan.FromSeconds(30), desk.OpenedAt - desk.WorldStartedAt);
         Assert.Equal((RoomKind.Normal, 1_993L), (desk.Room, desk.Seed));
@@ -71,24 +71,24 @@ public sealed class BanCaSessionStoreTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await CreateAsync(db, Ct);
-        Assert.Null(await world.Store.FindSeatAsync(RoomKind.Normal, Ct));
+        Assert.Null(await world.Store.FindSeatAsync(BanCaVersions.ThiemThuGameId, RoomKind.Normal, Ct));
         var first = await world.DeskAsync(Ct);
         var second = await world.DeskAsync(Ct);
-        var frog = await world.Store.OpenDeskAsync(RoomKind.Frog, seed: 5, preRoll: TimeSpan.Zero, Ct);
+        var frog = await world.Store.OpenDeskAsync(BanCaVersions.ThiemThuGameId, RoomKind.Frog, seed: 5, preRoll: TimeSpan.Zero, Ct);
 
-        Assert.Equal((first.Id, (short)0), await world.Store.FindSeatAsync(RoomKind.Normal, Ct));
+        Assert.Equal((first.Id, (short)0), await world.Store.FindSeatAsync(BanCaVersions.ThiemThuGameId, RoomKind.Normal, Ct));
         await world.OpenAsync(Funds, second.Id, 0, Ct);
         await world.OpenAsync(Funds, second.Id, 2, Ct);
-        Assert.Equal((second.Id, (short)1), await world.Store.FindSeatAsync(RoomKind.Normal, Ct));
+        Assert.Equal((second.Id, (short)1), await world.Store.FindSeatAsync(BanCaVersions.ThiemThuGameId, RoomKind.Normal, Ct));
 
         var (_, leaving) = await world.OpenAsync(Funds, second.Id, 1, Ct);
         await world.OpenAsync(Funds, second.Id, 3, Ct);
-        Assert.Equal((first.Id, (short)0), await world.Store.FindSeatAsync(RoomKind.Normal, Ct));
-        Assert.Equal((frog.Id, (short)0), await world.Store.FindSeatAsync(RoomKind.Frog, Ct));
-        Assert.Null(await world.Store.FindSeatAsync(RoomKind.Dragon, Ct));
+        Assert.Equal((first.Id, (short)0), await world.Store.FindSeatAsync(BanCaVersions.ThiemThuGameId, RoomKind.Normal, Ct));
+        Assert.Equal((frog.Id, (short)0), await world.Store.FindSeatAsync(BanCaVersions.ThiemThuGameId, RoomKind.Frog, Ct));
+        Assert.Null(await world.Store.FindSeatAsync(BanCaVersions.ThiemThuGameId, RoomKind.Dragon, Ct));
 
         await world.Store.CloseAsync(leaving.SessionId, Ct);
-        Assert.Equal((second.Id, (short)1), await world.Store.FindSeatAsync(RoomKind.Normal, Ct));
+        Assert.Equal((second.Id, (short)1), await world.Store.FindSeatAsync(BanCaVersions.ThiemThuGameId, RoomKind.Normal, Ct));
     }
 
     [Fact]
@@ -141,7 +141,7 @@ public sealed class BanCaSessionStoreTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await CreateAsync(db, Ct);
         var desk = await world.DeskAsync(Ct);
-        await new GameSwitchStore(db.App).SetAsync(BanCaGame.GameId, open: false, "the tests", "closed", Ct);
+        await new GameSwitchStore(db.App).SetAsync(BanCaVersions.ThiemThuGameId, open: false, "the tests", "closed", Ct);
         var player = await world.Players.PlayerAsync(Funds, Ct);
 
         var open = await world.Store.OpenAsync(Request(player, desk.Id, 0), Ct);

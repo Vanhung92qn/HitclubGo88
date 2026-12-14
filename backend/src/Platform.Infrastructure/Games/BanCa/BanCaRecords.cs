@@ -4,14 +4,23 @@ using Games.BanCa;
 
 namespace Platform.Infrastructure.Games.BanCa;
 
-/// <summary>Bắn Cá's numbers on the platform (docs/THIET-KE-BAN-CA.md).</summary>
+/// <summary>Bắn Cá's numbers on the platform (docs/THIET-KE-BAN-CA.md), for every version: each takes the version's game id.</summary>
 public static class BanCaGame
 {
-    /// <summary>The host lobby's game id (Define.ts:390, <c>CA</c>).</summary>
-    public const short GameId = 400;
+    /// <summary>
+    /// The owners of a version's room jackpots (JackpotReal) start here: its game id × 1 000 000 000, plus the room (3, 4) — as Trên
+    /// Dưới's owners are 206 000 000 000 plus a stake. Thiềm Thừ's (400) are 400 000 000 003 and 400 000 000 004.
+    /// </summary>
+    public static long JackpotOwnerBaseOf(short gameId) => gameId * 1_000_000_000L;
 
-    /// <summary>The owner of a room's jackpot (JackpotReal): this plus the room (3, 4) — as Trên Dưới's owners are 206 000 000 000 plus a stake.</summary>
-    public const long JackpotOwnerBase = GameId * 1_000_000_000L;
+    /// <summary>The owner of the jackpot of a version's room.</summary>
+    public static long JackpotOwnerOf(short gameId, RoomKind room) => JackpotOwnerBaseOf(gameId) + (short)room;
+
+    /// <summary>
+    /// <see cref="JackpotOwnerOf"/> in SQL, of a game id and a room column of the same row (a desk's, a pop's desk's): widened to
+    /// bigint BEFORE the product — a smallint times 1 000 000 000 is an integer, and 400 of them overflow it.
+    /// </summary>
+    public static string JackpotOwnerSql(string gameId, string room) => $"({gameId}::bigint * 1000000000 + {room})";
 
     /// <summary>
     /// The golden frog's fish ids (room 4): this plus its life at the desk (1 the first, +1 at each re-arm) — far beyond the world's
@@ -26,8 +35,8 @@ public static class BanCaGame
     public static int? FrogLifeOf(long fishId) => fishId > FrogFishBase && fishId - FrogFishBase <= int.MaxValue ? (int)(fishId - FrogFishBase) : null;
 }
 
-/// <summary>A desk as its row holds it: its room, and the seed and start of its fish world.</summary>
-public sealed record BanCaDeskRow(long Id, RoomKind Room, long Seed, DateTimeOffset WorldStartedAt, DateTimeOffset OpenedAt, DateTimeOffset? ClosedAt);
+/// <summary>A desk as its row holds it: its version (game id) and room, and the seed and start of its fish world.</summary>
+public sealed record BanCaDeskRow(long Id, short GameId, RoomKind Room, long Seed, DateTimeOffset WorldStartedAt, DateTimeOffset OpenedAt, DateTimeOffset? ClosedAt);
 
 /// <summary>An open session at a desk as its seat shows it: who, and what its escrow holds by its sums.</summary>
 public sealed record BanCaSeatRow(long SessionId, short Seat, long PlayerId, string DisplayName, long Holds);
@@ -60,12 +69,13 @@ public sealed record BanCaOpened(long SessionId, long BuyIn);
 
 public sealed record BanCaOpen(BanCaOpened? Session, BanCaOpenRefusal Refusal);
 
-/// <summary>A session as its row holds it.</summary>
+/// <summary>A session as its row holds it; <see cref="GameId"/> is its desk's version.</summary>
 public sealed record BanCaSessionRow(
     long Id,
     long PlayerId,
     long LoginId,
     long DeskId,
+    short GameId,
     short Seat,
     bool Open,
     int BatchSeq,
@@ -387,6 +397,9 @@ public sealed record BanCaWritten(
 
     /// <summary>The room of its session's desk: whose jackpot its contribution and its pops are.</summary>
     public short Room { get; init; }
+
+    /// <summary>The game id of its session's desk (its version): the room's jackpot is that version's.</summary>
+    public short GameId { get; init; }
 
     /// <summary>The frog gun's free bullets it fired (charged nothing). Their catches are in <see cref="Caught"/>, their misses in <see cref="Missed"/>.</summary>
     public IReadOnlyList<long> CannonFired { get; init; } = [];

@@ -46,10 +46,10 @@ public sealed class BanCaBossStoreTests(PostgresFixture fixture)
         await world.DeskAsync(RoomKind.Dragon, Ct);
         Assert.Equal(BossJackpots.Seed, await world.JackpotAsync(RoomKind.Dragon, Ct));
         Assert.Equal(0, await world.JackpotAsync(RoomKind.Frog, Ct));
-        Assert.Equal(BossJackpots.Seed, await world.Store.SeedJackpotAsync(RoomKind.Dragon, Ct));
-        Assert.Equal(BossJackpots.Seed, (await world.Store.ReadJackpotsAsync(Ct))[RoomKind.Dragon]);
+        Assert.Equal(BossJackpots.Seed, await world.Store.SeedJackpotAsync(BanCaVersions.ThiemThuGameId, RoomKind.Dragon, Ct));
+        Assert.Equal(BossJackpots.Seed, (await world.Store.ReadJackpotsAsync(BanCaVersions.ThiemThuGameId, Ct))[RoomKind.Dragon]);
         Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM ledger.transaction WHERE idempotency_key LIKE 'banca:seed:%'"));
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => world.Store.SeedJackpotAsync(RoomKind.Normal, Ct));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => world.Store.SeedJackpotAsync(BanCaVersions.ThiemThuGameId, RoomKind.Normal, Ct));
 
         // The seed the rules say is the seed the rows hold; so is the share.
         Assert.Equal($"3:{BossJackpots.Seed}:{BossJackpots.ContributionBasisPoints}|4:{BossJackpots.Seed}:{BossJackpots.ContributionBasisPoints}", await db.ScalarAsync<string>(
@@ -68,7 +68,7 @@ public sealed class BanCaBossStoreTests(PostgresFixture fixture)
         var world = await CreateAsync(db, Ct);
         var icon = new BanCaJackpotReader(db.App);
 
-        Assert.Equal(BossJackpots.Seed, await icon.ReadIconPoolAsync(Ct));
+        Assert.Equal(BossJackpots.Seed, await icon.ReadIconPoolAsync(BanCaVersions.ThiemThuGameId, Ct));
 
         // Room 4's jackpot fed by a miss of 1 000; room 3's never seeded.
         var desk = await world.DeskAsync(RoomKind.Frog, Ct);
@@ -77,10 +77,10 @@ public sealed class BanCaBossStoreTests(PostgresFixture fixture)
         await world.WriteAsync(Batch(session, desk, 2, hits: [new(1, 11, Ten, 0)]), Ct);
         Assert.Equal(0, await world.JackpotAsync(RoomKind.Dragon, Ct));
         Assert.Equal(BossJackpots.Seed + 10, await world.JackpotAsync(RoomKind.Frog, Ct));
-        Assert.Equal(BossJackpots.Seed + 10, await icon.ReadIconPoolAsync(Ct));
+        Assert.Equal(BossJackpots.Seed + 10, await icon.ReadIconPoolAsync(BanCaVersions.ThiemThuGameId, Ct));
 
-        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(BanCaGame.GameId, open: false, "the tests", "closed", Ct));
-        Assert.Null(await icon.ReadIconPoolAsync(Ct));
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(BanCaVersions.ThiemThuGameId, open: false, "the tests", "closed", Ct));
+        Assert.Null(await icon.ReadIconPoolAsync(BanCaVersions.ThiemThuGameId, Ct));
         await AssertLedgerHoldsAsync(db);
     }
 

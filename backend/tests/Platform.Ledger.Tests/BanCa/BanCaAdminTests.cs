@@ -45,16 +45,16 @@ public sealed class BanCaAdminTests(PostgresFixture fixture)
         // The return: set, and read back by the hosts.
         Assert.Equal(BanCaAdminResult.Ok, await admin.SetRtpAsync((short)RoomKind.Dragon, 9_500, actor, null, Ct));
         Assert.Equal(BanCaAdminResult.Nothing, await admin.SetRtpAsync(2, 9_500, actor, null, Ct));
-        var levers = await world.Store.ReadLeversAsync(RoomKind.Dragon, Ct);
+        var levers = await world.Store.ReadLeversAsync(BanCaVersions.ThiemThuGameId, RoomKind.Dragon, Ct);
         Assert.Equal((9_500, 0, (long?)null), (levers.Rules.RtpBasisPoints, levers.AutoLosePercent, levers.PopOrder?.OrderId));
 
         // A pop order: one pending a room; read by the hosts; cancelled once.
         Assert.Equal(BanCaAdminResult.Ok, await admin.OrderPopAsync((short)RoomKind.Dragon, player.Id, "thử", actor, "smokeadmin", null, Ct));
         Assert.Equal(BanCaAdminResult.Nothing, await admin.OrderPopAsync((short)RoomKind.Dragon, player.Id, null, actor, "smokeadmin", null, Ct));
-        Assert.Equal(player.Id, (await world.Store.ReadLeversAsync(RoomKind.Dragon, Ct)).PopOrder?.PlayerId);
+        Assert.Equal(player.Id, (await world.Store.ReadLeversAsync(BanCaVersions.ThiemThuGameId, RoomKind.Dragon, Ct)).PopOrder?.PlayerId);
         Assert.Equal(BanCaAdminResult.Ok, await admin.CancelPopAsync((short)RoomKind.Dragon, actor, null, Ct));
         Assert.Equal(BanCaAdminResult.Nothing, await admin.CancelPopAsync((short)RoomKind.Dragon, actor, null, Ct));
-        Assert.Null((await world.Store.ReadLeversAsync(RoomKind.Dragon, Ct)).PopOrder);
+        Assert.Null((await world.Store.ReadLeversAsync(BanCaVersions.ThiemThuGameId, RoomKind.Dragon, Ct)).PopOrder);
 
         // Sign-up open: the levers are refused, the brake is not.
         var open = Admin(db, open: "true");
@@ -81,7 +81,7 @@ public sealed class BanCaAdminTests(PostgresFixture fixture)
 
         // The rival's order: the tamer's pop carrying it pops nothing, and leaves it pending.
         Assert.Equal(BanCaAdminResult.Ok, await admin.OrderPopAsync((short)RoomKind.Frog, rival.Id, null, actor, "smokeadmin", null, Ct));
-        var rivalOrder = (await world.Store.ReadLeversAsync(RoomKind.Frog, Ct)).PopOrder!.Value.OrderId;
+        var rivalOrder = (await world.Store.ReadLeversAsync(BanCaVersions.ThiemThuGameId, RoomKind.Frog, Ct)).PopOrder!.Value.OrderId;
         var refused = await world.WriteAsync(Batch(mine, desk, 2, hits: [OrderedPop(1, rivalOrder)]), Ct);
         Assert.Empty(refused.Pops);
         Assert.Equal("1", await db.ScalarAsync<string>($"SELECT status::text FROM game.banca_pop_order WHERE id = {rivalOrder}"));
@@ -91,13 +91,13 @@ public sealed class BanCaAdminTests(PostgresFixture fixture)
         var cancelled = await world.WriteAsync(Batch(mine, desk, 3, hits: [OrderedPop(2, rivalOrder)]), Ct);
         Assert.Empty(cancelled.Pops);
         Assert.Equal(BanCaAdminResult.Ok, await admin.OrderPopAsync((short)RoomKind.Frog, tamer.Id, null, actor, "smokeadmin", null, Ct));
-        var order = (await world.Store.ReadLeversAsync(RoomKind.Frog, Ct)).PopOrder!.Value.OrderId;
+        var order = (await world.Store.ReadLeversAsync(BanCaVersions.ThiemThuGameId, RoomKind.Frog, Ct)).PopOrder!.Value.OrderId;
         var held = await world.JackpotAsync(RoomKind.Frog, Ct);
         var popped = await world.WriteAsync(Batch(mine, desk, 4, hits: [OrderedPop(3, order)]), Ct);
         Assert.Equal(held, Assert.Single(popped.Pops).Amount);
         Assert.Equal($"2|{mine.SessionId}", await db.ScalarAsync<string>($"SELECT status || '|' || session_id FROM game.banca_pop_order WHERE id = {order}"));
         Assert.Equal(order, await db.ScalarAsync<long>($"SELECT pop_order FROM game.banca_pop WHERE session_id = {mine.SessionId}"));
-        Assert.Null((await world.Store.ReadLeversAsync(RoomKind.Frog, Ct)).PopOrder);
+        Assert.Null((await world.Store.ReadLeversAsync(BanCaVersions.ThiemThuGameId, RoomKind.Frog, Ct)).PopOrder);
         _ = theirs;
         await AssertLedgerHoldsAsync(db);
     }

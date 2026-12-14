@@ -30,7 +30,8 @@ internal sealed record BanCaBotOptions(bool Enabled, int MostPerDesk)
 internal sealed record BanCaGuestName(long Id, string DisplayName, long Money);
 
 /// <summary>
-/// The crowd's names Bắn Cá takes for its seats (<see cref="CrowdUseKind.Seats"/> of game 400: <c>Crowd:Uses:400</c>), as last read,
+/// The crowd's names a version of Bắn Cá takes for its seats (<see cref="CrowdUseKind.Seats"/> of its game id: Thiềm Thừ's
+/// <c>Crowd:Uses:400</c>), as last read,
 /// and which of them sit somewhere on this host — a name in one place at a time. Each name belongs to one room (<see cref="RoomOf"/>):
 /// the three rooms never show the same people, and a desk picks among its room's free names at random, so coming back to a room does
 /// not find the same faces each time (owner 2026-11-11). Without the game's line the guests never come. Within the configuration, the
@@ -38,7 +39,7 @@ internal sealed record BanCaGuestName(long Id, string DisplayName, long Money);
 /// (docs/THIET-KE-QUAN-LY-BOT.md §3.2: one source) they rule instead of that switch — shown or not, the most a desk
 /// (<see cref="BotGameSettings.PerDeskMost"/>), the game's own day.
 /// </summary>
-internal sealed class BanCaCrowd(BanCaBotOptions options, CrowdTimeline uses, BusinessCalendar calendar, IBotKnobs? knobs = null)
+internal sealed class BanCaCrowd(BanCaVersion version, BanCaBotOptions options, CrowdTimeline uses, BusinessCalendar calendar, IBotKnobs? knobs = null)
 {
     /// <summary>How often the crowd's names are read again.</summary>
     public static readonly TimeSpan RosterEvery = TimeSpan.FromMinutes(5);
@@ -55,7 +56,7 @@ internal sealed class BanCaCrowd(BanCaBotOptions options, CrowdTimeline uses, Bu
     private volatile BanCaBotSettings? _settings;
 
     /// <summary>Whether this host may seat guests at all: its configuration and the game's line of the crowd's uses.</summary>
-    public bool Configured => options.Enabled && options.MostPerDesk > 0 && uses.Of(BanCaGame.GameId) is not null;
+    public bool Configured => options.Enabled && options.MostPerDesk > 0 && uses.Of(version.GameId) is not null;
 
     /// <summary>Whether the guests come now: configured, and not turned off by the admin — or, with the bot settings, the game's bots shown.</summary>
     public bool Enabled
@@ -99,7 +100,7 @@ internal sealed class BanCaCrowd(BanCaBotOptions options, CrowdTimeline uses, Bu
     }
 
     // The game's bot settings now; null without them (the configuration's: every test). Read at each use.
-    private BotGameSettings? Knobs => knobs?.Now(BanCaGame.GameId);
+    private BotGameSettings? Knobs => knobs?.Now(version.GameId);
 
     // A desk's most under the settings, or the admin's switch without them: never above the configuration's.
     private int MostPerDeskBy(BotGameSettings? settings) =>
@@ -120,7 +121,7 @@ internal sealed class BanCaCrowd(BanCaBotOptions options, CrowdTimeline uses, Bu
         lock (_lock)
         {
             var known = _known;
-            var free = CrowdNames.InUse([.. known.Select(name => name.Identity)], BanCaGame.GameId, CrowdUseKind.Seats, now, uses, calendar)
+            var free = CrowdNames.InUse([.. known.Select(name => name.Identity)], version.GameId, CrowdUseKind.Seats, now, uses, calendar)
                 .Where(identity => RoomOf(identity.Id) == room && !_seated.Contains(identity.Id))
                 .ToList();
             if (free.Count == 0)
@@ -135,7 +136,7 @@ internal sealed class BanCaCrowd(BanCaBotOptions options, CrowdTimeline uses, Bu
     }
 
     /// <summary>Whether the name still belongs to the game's seats now: its stint over, it leaves.</summary>
-    public bool Stays(long id, DateTimeOffset now) => Enabled && CrowdNames.Shows(id, BanCaGame.GameId, CrowdUseKind.Seats, now, uses, calendar);
+    public bool Stays(long id, DateTimeOffset now) => Enabled && CrowdNames.Shows(id, version.GameId, CrowdUseKind.Seats, now, uses, calendar);
 
     /// <summary>The name left its seat: another desk may take it.</summary>
     public void Release(long id)

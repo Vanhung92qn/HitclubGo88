@@ -16,11 +16,11 @@ public sealed class BanCaJackpotReader(NpgsqlDataSource dataSource)
     private static readonly TimeSpan QuickStatement = TimeSpan.FromSeconds(3);
 
     /// <summary>
-    /// The larger jackpot while game 400's switch is open, null while it is closed. A room's pool not seeded yet shows its seed, as
-    /// Trên Dưới's and the cc30 slots' icons do: every host seeds both pools as soon as the switch is open, and a room's first desk
-    /// seeds its pool before any shot can feed or pop it (<see cref="BanCaSessionStore.SeedJackpotAsync"/>).
+    /// Version <paramref name="gameId"/>'s larger jackpot while its switch is open, null while it is closed. A room's pool not seeded
+    /// yet shows its seed, as Trên Dưới's and the cc30 slots' icons do: every host seeds both pools as soon as the switch is open, and a
+    /// room's first desk seeds its pool before any shot can feed or pop it (<see cref="BanCaSessionStore.SeedJackpotAsync"/>).
     /// </summary>
-    public async Task<long?> ReadIconPoolAsync(CancellationToken cancellationToken)
+    public async Task<long?> ReadIconPoolAsync(short gameId, CancellationToken cancellationToken)
     {
         await using var command = dataSource.CreateCommand(
             """
@@ -31,8 +31,8 @@ public sealed class BanCaJackpotReader(NpgsqlDataSource dataSource)
             """,
             QuickStatement);
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = (short)AccountKind.JackpotReal });
-        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = BanCaGame.JackpotOwnerBase });
-        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = BanCaGame.GameId });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = BanCaGame.JackpotOwnerBaseOf(gameId) });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
         return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is long amount ? amount : null;
     }
 }

@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using Games.BanCa;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.BanCa;
 using Platform.Infrastructure.Outbox;
@@ -218,11 +219,18 @@ public sealed class BanCaReconciliationTests(PostgresFixture fixture)
         Assert.Equal(8L, await db.ScalarAsync<long>("SELECT count(*) FROM game.banca_award"));
         Assert.Equal("1:1,2:1,3:1", await db.ScalarAsync<string>("SELECT string_agg(outcome || ':' || count, ',' ORDER BY outcome) FROM (SELECT outcome, count(*) FROM game.banca_cannon_shot GROUP BY outcome) AS x"));
 
+        // The jackpot a batch and a pop are reconciled against is their desk's version's (step B1): on Thiềm Thừ's desks, the owner
+        // reconciled when 400 was written in the code — 400 000 000 000 plus the room —, and the only jackpots any money moved.
+        Assert.Equal(2L, await db.ScalarAsync<long>(
+            $"SELECT count(*) FROM game.banca_desk AS d WHERE {BanCaGame.JackpotOwnerSql("d.game_id", "d.room_kind")} = 400000000000 + d.room_kind"));
+        Assert.Equal("400000000003,400000000004", await db.ScalarAsync<string>(
+            $"SELECT string_agg(DISTINCT a.owner_id::text, ',' ORDER BY a.owner_id::text) FROM ledger.account AS a JOIN ledger.entry AS e ON e.account_id = a.id WHERE a.kind = {(short)AccountKind.JackpotReal}"));
+
         // The dragon's pop said to have paid a coin more than its jackpot held.
         await AsOwnerAsync(db, $"UPDATE game.banca_pop SET amount = amount + 1 WHERE session_id = {hunter.SessionId}");
         // A coin into room 4's jackpot from the house, in no batch of its room.
         var house = await db.Ledger.EnsureAccountAsync(AccountKind.HouseCapital, null, Ct);
-        var pondJackpot = await db.Ledger.EnsureAccountAsync(AccountKind.JackpotReal, BanCaGame.JackpotOwnerBase + 4, Ct);
+        var pondJackpot = await db.Ledger.EnsureAccountAsync(AccountKind.JackpotReal, BanCaGame.JackpotOwnerOf(BanCaVersions.ThiemThuGameId, RoomKind.Frog), Ct);
         Assert.Equal(PostingStatus.Applied, (await db.Ledger.PostAsync(
             LedgerCommand.Create(IdempotencyKey.From("test:banca-jackpot:1"), TransactionKind.Transfer, [new Posting(house, -1), new Posting(pondJackpot, 1)]),
             Ct)).Status);

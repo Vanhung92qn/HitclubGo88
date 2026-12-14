@@ -3,6 +3,64 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Bắn Cá đời B, B1: mã game của Bắn Cá thành giá trị, Sunwin giữ nguyên (nhánh `portal/mini-genb`)
+
+- **Việc** (ranh giới B1 / B2a / B2b lead cổng duyệt 14/12): bỏ hằng `BanCaGame.GameId` (400). Mã game đi thành giá trị qua bộ lưu,
+  bộ đọc hũ, bộ đối soát và host. Chỉ mã, không migration. Sunwin không đổi hành vi: mọi bàn và phiên vẫn bị `CHECK (game_id = 400)` của
+  V340 giữ.
+- **Tệp chính**
+  - `Games.BanCa/BanCaVersions.cs` (mới): `ThiemThuGameId` = 400, `All` (chỉ một bản; `HaiThan` 2400 vào cùng dòng DB ở B2a).
+  - `BanCaRecords.cs`: `JackpotOwnerOf(game, phòng)`, `JackpotOwnerBaseOf`, `JackpotOwnerSql`. `BanCaDeskRow`, `BanCaSessionRow` và
+    `BanCaWritten` mang `GameId` đọc từ dòng DB.
+  - `BanCaSessionStore.cs`: các hàm sau nhận mã game:
+    - `OpenDeskAsync`, `FindSeatAsync`, `SeedJackpotAsync`, `ReadJackpotsAsync`, `ReadLeversAsync`; mã lạ ⇒ `ArgumentOutOfRangeException`,
+      chưa ghi gì;
+    - hũ của lô ghi lấy theo mã game của bàn;
+    - phiên lấy `game_id` và công tắc từ bàn.
+  - `SeedKeyOf`: 400 giữ khoá production `banca:seed:<phòng>`; bản khác ném lỗi, B2a đặt khoá cho nó.
+  - `BanCaJackpotReader.ReadIconPoolAsync(game)`.
+  - `LedgerReconciler.BanCa.cs`: lô và lần nổ đối soát với hũ theo `d.game_id` của bàn. Hai truy vấn Moves và Seed vẫn gọi tên hũ Thiềm
+    Thừ tường minh, vì `banca_jackpot` chưa có `game_id` (B2a).
+  - GameHost:
+    - `BanCaVersion` (bản mà sảnh của host phục vụ; tới B4 mọi dây là Thiềm Thừ);
+    - sảnh nhận mã game khi được dựng; bàn dùng mã game trong dòng của nó;
+    - cấm chơi xét theo mã game của từng socket;
+    - tin hũ gắn mã game, chỉ gửi socket cùng bản;
+    - đám đông khách thuộc một bản.
+  - Api: icon hũ Sunwin đọc bản Thiềm Thừ.
+- **Nghiệp vụ đổi gì**: không có với Sunwin. Một chỗ khác hành vi, nhưng chỉ với đầu vào không xảy ra được: mở phiên ở bàn không tồn tại
+  trước đây ném lỗi khoá ngoại, nay bị từ chối "đóng" (câu `INSERT … SELECT FROM banca_desk` không ra dòng nào).
+- **Cạm bẫy**
+  - `smallint × 1 000 000 000` trong SQL tràn `integer` (400 × 10⁹ đã quá 2³¹). `JackpotOwnerSql` ép `::bigint` trước phép nhân (đột biến
+    M2).
+  - Lô có nổ hũ phải khoá hũ trước khi giao dịch đọc phiên. Vì vậy mã game của bàn được đọc trước, ngoài giao dịch: bàn không bao giờ đổi
+    mã game (`trg_banca_desk_guard`, V340). Trong giao dịch, `applied.GameId` được so lại với mã đó, lệch thì ném lỗi.
+  - Phép so này chưa đột biến thử được ở B1: cần một bàn 2400, mà `CHECK` của V340 chưa cho. Test của nó đi cùng B2a.
+- **Còn lại cho B2a** (truy vấn chỉ theo phòng, chưa theo mã game):
+  - bộ lưu: `ReadRoomsAsync`, lượt đọc mầm trong `SeedJackpotAsync`, `ReadBotSettingsAsync`, `ReadLeversAsync` (phòng + lệnh nổ),
+    `ReadPopsAfterAsync`, `ReadVirtualRoomAsync`, `ReadPopPageAsync`, `LastPopIdAsync`, `PopAsync` (lệnh nổ + mầm + ghi nổ),
+    `GrantCannonAsync`;
+  - đối soát: Moves, Seed, Cannon;
+  - mười hàm admin V346–V349 (V346:139/144 và V348:115 ghi cứng 400).
+- **Còn lại cho B4**: `FindOpenAsync` tìm phiên mở theo người chơi, không theo bản. Tin nổ chưa theo bản. Mỗi bản một đám đông khách.
+- **Kiểm**
+  - build `--no-incremental`: 0 cảnh báo, 0 lỗi;
+  - trên PG 55453: Ledger BanCa + nén Bắn Cá 59/59 (có `BanCaVersionTests` mới 3 bài, cùng hai khẳng định thêm vào bài đối soát
+    trùm/hũ); GameHost BanCa 90/90; Architecture 96/96;
+  - `SocketProtocolTests` cả lớp: 368/370. Hai bài đỏ là `The_hosts_read_of_the_bans_…` và `The_sweep_finds_a_login_ended_…`, đều là
+    bài chập chờn đã ghi (mục B10; nhat-ky 2026-11), không đi qua mã B1. Chạy riêng ba lượt: 2/2 đỏ, rồi 1/2, 1/2.
+- **Đột biến** (khôi phục bằng ghi tệp mới; lượt xanh cuối trên build `--no-incremental`):
+  - M1 lô ghi không mang `GameId` ⇒ 7 bài đỏ (trùm/hũ, đối soát);
+  - M2 `JackpotOwnerSql` bỏ `::bigint` ⇒ 2 bài đỏ;
+  - M3 khoá mầm Thiềm Thừ đổi thành `banca:seed:400:<phòng>` ⇒ đỏ;
+  - M4 bỏ phép kiểm bản ⇒ đỏ.
+- **Đối soát trước/sau B1 trên dữ liệu 400**:
+  - SQL sinh ra của Moves và Seed trùng từng byte (`ThiemThuJackpotOwnerBase` = 400 000 000 000 như hằng cũ);
+  - Batch và Pop chỉ đổi biểu thức chủ hũ;
+  - bài `The_bosses_and_their_jackpots_reconcile_…` (nổ Rồng, nổ cóc, đóng góp, lỗi cố ý cho cả bốn phép kiểm đổi) giữ nguyên mọi khẳng
+    định, nay khẳng định thêm: với mọi bàn, biểu thức mới bằng `400000000000 + phòng`, và chỉ hai tài khoản hũ 400 000 000 003/004 có
+    tiền chạy qua.
+
 ## 2026-12-14 — Bắn Cá đời B, B0: hợp đồng dây bản `HaiThan` (2400, `ktek_fish_1999`) (nhánh `portal/mini-genb`)
 
 - **Việc** (plan Bắn Cá đời B B0→B5, lead cổng duyệt 14/12 kèm năm điều kiện; lead chung xác nhận mã 2400): đọc client Go88 bản 1999,

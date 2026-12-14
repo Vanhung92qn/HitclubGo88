@@ -8,9 +8,9 @@ namespace Platform.Infrastructure.Reconciliation;
 // session's id) and every ledger transaction of a session references it (BanCaSession, the session's id): its buy-in and its
 // top-ups (banca:in:<id>, banca:up:<id>:<n>: main account → escrow), each batch whose money does not net to nothing
 // (banca:b:<id>:<seq>: escrow ↔ house — and in rooms 3 and 4 the room's jackpot), its close (banca:out:<id>: the bullets still
-// flying refunded house → escrow, the escrow back to the main account). A room's jackpot (JackpotReal, owner 400 000 000 000 +
-// the room) is seeded once (banca:seed:<room>, house → jackpot) and moves after that only with its room's batches: their bullets'
-// share in, a pop out and its seed back (V343). Each check reads game.banca_* against the ledger's own entries in the same snapshot
+// flying refunded house → escrow, the escrow back to the main account). A room's jackpot (JackpotReal, owner its desk's game id ×
+// 1 000 000 000 + the room: Thiềm Thừ's 400 000 000 003 and …004) is seeded once (banca:seed:<room>, house → jackpot) and moves
+// after that only with its room's batches: their bullets' share in, a pop out and its seed back (V343). Each check reads game.banca_* against the ledger's own entries in the same snapshot
 // as the others — a batch commits its rows and its entries together — and names the session that breaks it. What a compaction
 // took is gone with its rows and its transactions alike (V341, V344): the balances keep it, and the ledger's own checks hold them
 // to it.
@@ -59,10 +59,10 @@ public sealed partial class LedgerReconciler
                                     b.intent_hash = sha256(convert_to(format('banca:out:%s', b.session_id), 'UTF8')) AS closing) AS v
           LEFT JOIN ledger.transaction AS x ON x.idempotency_key = format('banca:b:%s:%s', b.session_id, b.seq)
           LEFT JOIN LATERAL (SELECT coalesce(sum(e.amount) FILTER (WHERE a.kind = {{(short)AccountKind.BanCaSessionEscrow}} AND a.owner_id = b.session_id), 0) AS escrow,
-                                    coalesce(sum(e.amount) FILTER (WHERE a.kind = {{(short)AccountKind.JackpotReal}} AND a.owner_id = {{BanCaGame.JackpotOwnerBase}} + d.room_kind), 0) AS pool,
+                                    coalesce(sum(e.amount) FILTER (WHERE a.kind = {{(short)AccountKind.JackpotReal}} AND a.owner_id = {{DeskJackpotOwner}}), 0) AS pool,
                                     coalesce(sum(e.amount) FILTER (WHERE a.kind = {{(short)AccountKind.HouseCapital}}), 0) AS house,
                                     count(*) FILTER (WHERE NOT ((a.kind = {{(short)AccountKind.BanCaSessionEscrow}} AND a.owner_id = b.session_id)
-                                                                OR (a.kind = {{(short)AccountKind.JackpotReal}} AND a.owner_id = {{BanCaGame.JackpotOwnerBase}} + d.room_kind)
+                                                                OR (a.kind = {{(short)AccountKind.JackpotReal}} AND a.owner_id = {{DeskJackpotOwner}})
                                                                 OR a.kind = {{(short)AccountKind.HouseCapital}})) AS strangers
                                FROM ledger.entry AS e
                                JOIN ledger.account AS a ON a.id = e.account_id
@@ -235,7 +235,7 @@ public sealed partial class LedgerReconciler
           JOIN game.banca_session AS s ON s.id = p.session_id
           JOIN game.banca_desk AS d ON d.id = s.desk_id
           LEFT JOIN ledger.transaction AS x ON x.idempotency_key = format('banca:b:%s:%s', p.session_id, p.seq)
-          LEFT JOIN ledger.account AS a ON a.kind = {{(short)AccountKind.JackpotReal}} AND a.owner_id = {{BanCaGame.JackpotOwnerBase}} + p.room_kind
+          LEFT JOIN ledger.account AS a ON a.kind = {{(short)AccountKind.JackpotReal}} AND a.owner_id = {{BanCaGame.JackpotOwnerSql("d.game_id", "p.room_kind")}}
           LEFT JOIN ledger.entry AS e ON e.transaction_id = x.id AND e.account_id = a.id
           LEFT JOIN LATERAL (SELECT count(*) AS balls
                                FROM game.banca_award AS w
@@ -249,11 +249,12 @@ public sealed partial class LedgerReconciler
         """;
 
     // A room's jackpot (owner 400 000 000 000 + the room) moves only by its seed (banca:seed:<room>) and the batches of the sessions at
-    // its room's desks: no other transaction moves it a coin.
+    // its room's desks: no other transaction moves it a coin. Thiềm Thừ's jackpots, named: game.banca_jackpot has no game id until
+    // B2a (V590), which reads each version's (docs/cong/go88/HOP-DONG-BAN-CA.md; the B1 list).
     private static readonly string BanCaJackpotMovesSql = $$"""
-        SELECT a.owner_id - {{BanCaGame.JackpotOwnerBase}},
+        SELECT a.owner_id - {{ThiemThuJackpotOwnerBase}},
                format('Bắn Cá jackpot of room %s (account %s): ledger transaction %s (key %s) moved it %s, and is neither its seed nor a batch of a session in its room',
-                      a.owner_id - {{BanCaGame.JackpotOwnerBase}}, a.id, x.id, x.idempotency_key, e.amount),
+                      a.owner_id - {{ThiemThuJackpotOwnerBase}}, a.id, x.id, x.idempotency_key, e.amount),
                count(*) OVER ()
           FROM ledger.account AS a
           JOIN ledger.entry AS e ON e.account_id = a.id
@@ -261,21 +262,21 @@ public sealed partial class LedgerReconciler
           LEFT JOIN game.banca_session AS s ON x.reference_kind = {{LedgerReferenceKind.BanCaSession}} AND s.id = x.reference_id
           LEFT JOIN game.banca_desk AS d ON d.id = s.desk_id
          WHERE a.kind = {{(short)AccountKind.JackpotReal}}
-           AND a.owner_id >= {{BanCaGame.JackpotOwnerBase}} AND a.owner_id < {{BanCaGame.JackpotOwnerBase}} + 1000000000
-           AND x.idempotency_key <> format('banca:seed:%s', a.owner_id - {{BanCaGame.JackpotOwnerBase}})
-           AND NOT (d.room_kind IS NOT DISTINCT FROM a.owner_id - {{BanCaGame.JackpotOwnerBase}} AND x.idempotency_key LIKE format('banca:b:%s:%%', s.id))
+           AND a.owner_id >= {{ThiemThuJackpotOwnerBase}} AND a.owner_id < {{ThiemThuJackpotOwnerBase}} + 1000000000
+           AND x.idempotency_key <> format('banca:seed:%s', a.owner_id - {{ThiemThuJackpotOwnerBase}})
+           AND NOT (d.room_kind IS NOT DISTINCT FROM a.owner_id - {{ThiemThuJackpotOwnerBase}} AND x.idempotency_key LIKE format('banca:b:%s:%%', s.id))
          ORDER BY 1, x.id
          LIMIT $1
         """;
 
     // Each room's jackpot that was written holds its seed at the least: the seed came first (BanCaSessionStore.SeedJackpotAsync, before
-    // the room's first desk), and a pop seeds it again in the same transaction.
+    // the room's first desk), and a pop seeds it again in the same transaction. Thiềm Thừ's, named, until B2a (as above).
     private static readonly string BanCaJackpotSeedSql = $$"""
         SELECT j.room_kind::bigint,
                format('Bắn Cá jackpot of room %s holds %s, under its seed %s', j.room_kind, a.balance, j.seed),
                count(*) OVER ()
           FROM game.banca_jackpot AS j
-          JOIN ledger.account AS a ON a.kind = {{(short)AccountKind.JackpotReal}} AND a.owner_id = {{BanCaGame.JackpotOwnerBase}} + j.room_kind
+          JOIN ledger.account AS a ON a.kind = {{(short)AccountKind.JackpotReal}} AND a.owner_id = {{ThiemThuJackpotOwnerBase}} + j.room_kind
          WHERE a.balance < j.seed AND a.entry_seq > 0
          ORDER BY j.room_kind
          LIMIT $1
@@ -346,6 +347,11 @@ public sealed partial class LedgerReconciler
          ORDER BY x.session_id, x.bullet_id
          LIMIT $1
         """;
+
+    // The jackpot of a batch's room: its desk's version's (BanCaGame.JackpotOwnerOf, from the desk's own game id).
+    private static string DeskJackpotOwner => BanCaGame.JackpotOwnerSql("d.game_id", "d.room_kind");
+
+    private static long ThiemThuJackpotOwnerBase => BanCaGame.JackpotOwnerBaseOf(BanCaVersions.ThiemThuGameId);
 
     private static string BlastableKinds => string.Join(", ", FishKinds.All.Where(kind => SpecialFish.Blastable(kind.Kind)).Select(kind => kind.Kind));
 

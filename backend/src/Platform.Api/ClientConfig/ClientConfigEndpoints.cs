@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Games.BanCa;
 using Games.Volta.Balance;
 using Microsoft.Extensions.Primitives;
 using Npgsql;
@@ -141,10 +142,11 @@ public static class ClientConfigEndpoints
             stakes = [.. (await trenDuoi.ReadIconPoolsAsync(http.RequestAborted)).Select(pool => new JackpotEntry(TrenDuoiOptions.GameId, "206", pool.Stake, pool.Amount))];
             // A cc30 slot: one entry a bet level, its GRAND; the client orders them by bet level (Cc30SlotPoolReader.ReadIconPoolsAsync).
             stakes = [.. stakes, .. (await cc30Slots.ReadIconPoolsAsync(http.RequestAborted)).Select(pool => new JackpotEntry(pool.GameId, pool.GameId.ToString(CultureInfo.InvariantCulture), pool.BetLevel, pool.Amount))];
-            // Bắn Cá: one entry, its larger jackpot (FullScreenGameItemView: the icon's one label); none while its switch is closed.
-            if (await banCa.ReadIconPoolAsync(http.RequestAborted) is long fish)
+            // Bắn Cá: one entry, its larger jackpot (FullScreenGameItemView: the icon's one label); none while its switch is closed. The
+            // icon of this client is Thiềm Thừ's, the version it plays.
+            if (await banCa.ReadIconPoolAsync(BanCaVersions.ThiemThuGameId, http.RequestAborted) is long fish)
             {
-                stakes = [.. stakes, new JackpotEntry(BanCaGame.GameId, "400", 0, fish)];
+                stakes = [.. stakes, new JackpotEntry(BanCaVersions.ThiemThuGameId, "400", 0, fish)];
             }
 
             // A live game with a jackpot (305, 306): one entry, the Sunwin jackpot of its newest Dealer round; none while its switch is closed

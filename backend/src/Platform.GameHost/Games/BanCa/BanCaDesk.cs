@@ -179,7 +179,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
                 socket.Send(
                     BanCaFrames.GameLogin(socket.Seat, row.Id, (int)row.Room, _rules.Bets, dragonInfo),
                     Board(hostNow, socket.SessionId));
-                if (services.JackpotOf(row.Room) is { } jackpot)
+                if (services.JackpotOf(row.GameId, row.Room) is { } jackpot)
                 {
                     // Rooms 3 and 4: their jackpot as last read here (the pump tells it again when it moves).
                     socket.Send(BanCaFrames.RoomJackpot(jackpot));
@@ -446,7 +446,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
         }
 
         if (held?.Count != DragonBalls.ForJackpot - 1 || writing is { Count: > 0 }
-            || services.JackpotOf(RoomKind.Dragon) is not { } jackpot || jackpot <= 0
+            || services.JackpotOf(row.GameId, RoomKind.Dragon) is not { } jackpot || jackpot <= 0
             || (ordered is null && !BossJackpots.Pops(bet, jackpot, _rules.RtpBasisPoints, services.Draws)))
         {
             return missed;
@@ -473,7 +473,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
             return missed;
         }
 
-        if (ordered is { } order && services.JackpotOf(RoomKind.Frog) is > 0)
+        if (ordered is { } order && services.JackpotOf(row.GameId, RoomKind.Frog) is > 0)
         {
             // The admin's order: this hit pops the jackpot, from the stage the frog stands at.
             var popping = new BanCaPopAsk((short)RoomKind.Frog, BanCaPopCause.FrogCritical, _frogStage) { OrderId = order.OrderId };
@@ -482,7 +482,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
             return missed with { Pop = popping };
         }
 
-        var jackpot = services.JackpotOf(RoomKind.Frog) is { } read && read > 0 ? read : long.MaxValue;
+        var jackpot = services.JackpotOf(row.GameId, RoomKind.Frog) is { } read && read > 0 ? read : long.MaxValue;
         var hit = GoldenFrog.Hit((FrogStage)_frogStage, bet, jackpot, _rules.RtpBasisPoints, services.Draws);
         switch (hit.Kind)
         {
@@ -1220,7 +1220,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
             BanCaLevers levers;
             try
             {
-                levers = await services.Database.BackgroundAsync(ct => services.Store.ReadLeversAsync(row.Room, ct), cancellationToken).ConfigureAwait(false);
+                levers = await services.Database.BackgroundAsync(ct => services.Store.ReadLeversAsync(row.GameId, row.Room, ct), cancellationToken).ConfigureAwait(false);
             }
             catch (Exception) when (!cancellationToken.IsCancellationRequested)
             {

@@ -147,7 +147,7 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
         var restrictions = host.Services.GetRequiredService<Platform.GameHost.Realtime.PlayerRestrictions>();
         var banned = await host.SignUpAsync("bancagw31", "banned01");
         await host.Db.ScalarAsync<object>(
-            $"INSERT INTO identity.player_restriction (player_id, what, game_id, until, reason, set_by) VALUES ({banned.PlayerId}, 2, {Platform.Infrastructure.Games.BanCa.BanCaGame.GameId}, NULL, 'kiểm tra', 1)");
+            $"INSERT INTO identity.player_restriction (player_id, what, game_id, until, reason, set_by) VALUES ({banned.PlayerId}, 2, {BanCaVersions.ThiemThuGameId}, NULL, 'kiểm tra', 1)");
         await restrictions.ReadAsync(Ct);
         await using (var lobby = await host.ConnectAsync(Lobby(banned.Tokens.AccessToken)))
         {
@@ -167,7 +167,7 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
         await desk.SendAsync(BanCaWire.Ping, new JsonObject());
         Assert.Equal(BanCaWire.Ping, (await desk.ReceiveAsync())["requestId"]!.GetValue<long>());
         await host.Db.ScalarAsync<object>(
-            $"INSERT INTO identity.player_restriction (player_id, what, game_id, until, reason, set_by) VALUES ({diver.PlayerId}, 2, {Platform.Infrastructure.Games.BanCa.BanCaGame.GameId}, NULL, 'kiểm tra', 1)");
+            $"INSERT INTO identity.player_restriction (player_id, what, game_id, until, reason, set_by) VALUES ({diver.PlayerId}, 2, {BanCaVersions.ThiemThuGameId}, NULL, 'kiểm tra', 1)");
         var kicked = desk.ReceiveAsync();
         await restrictions.ReadAsync(Ct);
         Assert.Equal("""{"requestId":3000,"content":{"code":503}}""", Plain(await kicked));
@@ -1042,7 +1042,7 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
         var store = host.Services.GetRequiredService<BanCaSessionStore>();
         var waited = System.Diagnostics.Stopwatch.StartNew();
         IReadOnlyDictionary<RoomKind, long> held;
-        while ((held = await store.ReadJackpotsAsync(Ct)).Values.Any(amount => amount != BossJackpots.Seed))
+        while ((held = await store.ReadJackpotsAsync(BanCaVersions.ThiemThuGameId, Ct)).Values.Any(amount => amount != BossJackpots.Seed))
         {
             Assert.True(waited.Elapsed < Patience, $"the jackpots were not seeded: {string.Join(", ", held)}");
             await Task.Delay(100, Ct);

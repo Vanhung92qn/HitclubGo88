@@ -25,13 +25,17 @@ internal sealed record BanCaServices(
     public IRandomSource Draws { get; init; } = new CryptoRandomSource();
 
     /// <summary>
-    /// The admin's ban of a person from Bắn Cá as the host reads it (part B2 of docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md, gate G6): its words, or
-    /// null. The client shows only codes: a banned person is told the game's maintenance.
+    /// The admin's ban of a person from a version of Bắn Cá (its game id) as the host reads it (part B2 of
+    /// docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md, gate G6): its words, or null. The client shows only codes: a banned person is told the
+    /// game's maintenance.
     /// </summary>
-    public Func<long, string?> Banned { get; init; } = _ => null;
+    public Func<long, short, string?> Banned { get; init; } = (_, _) => null;
 
-    /// <summary>A room's jackpot as this host last read it (<see cref="BanCaJackpots"/>), or null: never read. For display and a pop's draw only.</summary>
-    public Func<RoomKind, long?> JackpotOf { get; init; } = _ => null;
+    /// <summary>
+    /// A version's room jackpot as this host last read it (<see cref="BanCaJackpots"/>), or null: never read, or a version this host does
+    /// not read. For display and a pop's draw only.
+    /// </summary>
+    public Func<short, RoomKind, long?> JackpotOf { get; init; } = (_, _) => null;
 
     /// <summary>Whether the admin's levers act (docs §11): only while public sign-up is closed — none where nobody says so.</summary>
     public Func<bool> LeversOn { get; init; } = () => false;
@@ -39,6 +43,14 @@ internal sealed record BanCaServices(
     /// <summary>The crowd's names the guests take (docs §12), or null: no guest comes.</summary>
     public BanCaCrowd? Crowd { get; init; }
 }
+
+/// <summary>
+/// The version of Bắn Cá this host's lobbies serve (docs/cong/go88/HOP-DONG-BAN-CA.md §0): its game id, under which a lobby reads the
+/// switch, the ban, the jackpots and the seats, the jackpots are read and seeded and the crowd takes its names. A desk, and a desk's
+/// socket, go by their own row's game id, never by this. Every wire serves Thiềm Thừ (400) until step B4 chooses a lobby's version by
+/// its 1031 (<c>gmId</c> "1999": Hải Thần, 2400).
+/// </summary>
+internal sealed record BanCaVersion(short GameId);
 
 /// <summary>Bắn Cá's times on a host (docs/THIET-KE-BAN-CA.md §5, Q10). Tests shorten them; production keeps these.</summary>
 /// <param name="SeatHold">How long a seat waits for its desk socket after 1006, and for its player after the socket drops.</param>
@@ -60,7 +72,7 @@ internal sealed record BanCaOptions(TimeSpan SeatHold, TimeSpan SweepEvery, Time
 /// 1002 and the code the client has words for (§14). Requests are answered one at a time, in order, off the read loop: the
 /// pings never wait behind them.
 /// </summary>
-internal sealed partial class BanCaLobby(BanCaConnection connection, Session player, string deskUrl, BanCaServices services, ILogger logger)
+internal sealed partial class BanCaLobby(BanCaConnection connection, Session player, short gameId, string deskUrl, BanCaServices services, ILogger logger)
     : IBanCaProtocol, IBanCaSocket
 {
     /// <summary>Requests waiting for their turn. The client sends one 1031 per opening and one 1006 per click: 32 is a flood.</summary>
@@ -78,6 +90,9 @@ internal sealed partial class BanCaLobby(BanCaConnection connection, Session pla
     public long PlayerId => player.PlayerId;
 
     public long LoginId => player.LoginId;
+
+    /// <summary>The version this lobby serves: the switch, the ban, the jackpots and the seats it reads are this game id's.</summary>
+    public short GameId => gameId;
 
     public Closing? OnRequest(BanCaRequest request)
     {
@@ -172,7 +187,7 @@ internal sealed partial class BanCaLobby(BanCaConnection connection, Session pla
     {
         var wallet = await WalletAsync(cancellationToken);
         var rooms = await services.Database.BoundedAsync(services.Store.ReadRoomsAsync, cancellationToken);
-        var jackpots = await services.Database.BoundedAsync(services.Store.ReadJackpotsAsync, cancellationToken);
+        var jackpots = await services.Database.BoundedAsync(ct => services.Store.ReadJackpotsAsync(gameId, ct), cancellationToken);
         var lobbyPlayer = new BanCaLobbyPlayer(player.PlayerId, player.DisplayName, Cc30Rest.AvatarOf(player.PlayerId), wallet);
         return
         [
@@ -205,13 +220,13 @@ internal sealed partial class BanCaLobby(BanCaConnection connection, Session pla
             return [BanCaFrames.SystemMessage(BanCaWire.Codes.NoSuchRoom)];
         }
 
-        if (await services.Database.BoundedAsync(ct => services.Switches.ReadAsync(BanCaGame.GameId, ct), cancellationToken) is not { Open: true })
+        if (await services.Database.BoundedAsync(ct => services.Switches.ReadAsync(gameId, ct), cancellationToken) is not { Open: true })
         {
             return [BanCaFrames.SystemMessage(BanCaWire.Codes.Maintenance)];
         }
 
         // Banned from the game by the admin (gate G6): no session opened, no money bought in; the lobby's maintenance popup.
-        if (services.Banned(player.PlayerId) is not null)
+        if (services.Banned(player.PlayerId, gameId) is not null)
         {
             return [BanCaFrames.SystemMessage(BanCaWire.Codes.Maintenance)];
         }
@@ -225,9 +240,9 @@ internal sealed partial class BanCaLobby(BanCaConnection connection, Session pla
 
         for (var attempt = 0; attempt < SeatAttempts; attempt++)
         {
-            if (await services.Database.BoundedAsync(ct => services.Store.FindSeatAsync(room, ct), cancellationToken) is not { } place)
+            if (await services.Database.BoundedAsync(ct => services.Store.FindSeatAsync(gameId, room, ct), cancellationToken) is not { } place)
             {
-                var desk = await services.Database.BoundedAsync(ct => services.Store.OpenDeskAsync(room, NewSeed(), services.Options.PreRoll, ct), cancellationToken);
+                var desk = await services.Database.BoundedAsync(ct => services.Store.OpenDeskAsync(gameId, room, NewSeed(), services.Options.PreRoll, ct), cancellationToken);
                 place = (desk.Id, 0);
             }
 

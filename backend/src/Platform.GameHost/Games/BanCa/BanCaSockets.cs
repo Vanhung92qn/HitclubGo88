@@ -12,6 +12,9 @@ internal interface IBanCaSocket
 
     long LoginId { get; }
 
+    /// <summary>The version of Bắn Cá the socket plays: a lobby's own, a desk's its desk's.</summary>
+    short GameId { get; }
+
     /// <summary>3000 <c>{code}</c>, then closed: the client leaves the game and does not come back (docs/HOP-DONG-BAN-CA.md §2.4).</summary>
     void Kick(int code, Closing closing);
 
@@ -106,7 +109,7 @@ internal sealed partial class BanCaSockets(TimeProvider time, ILogger<BanCaSocke
     /// <summary>The sockets of a player the admin banned from Bắn Cá, kicked as in maintenance (part B2 §4.4): at sea, the seat is left.</summary>
     void IGameBanBook.EndBanned(PlayerRestrictions restrictions)
     {
-        foreach (var socket in Of(s => restrictions.IsBanned(s.PlayerId, Platform.Infrastructure.Games.BanCa.BanCaGame.GameId)))
+        foreach (var socket in Of(s => restrictions.IsBanned(s.PlayerId, s.GameId)))
         {
             socket.Kick(BanCaWire.KickCodes.Maintenance, Closing.LoginEnded);
         }
@@ -115,7 +118,8 @@ internal sealed partial class BanCaSockets(TimeProvider time, ILogger<BanCaSocke
     /// <summary>The jackpots' news to every socket here.</summary>
     public void Jackpots(BanCaJackpotNews news)
     {
-        foreach (var socket in Of(_ => true))
+        ArgumentNullException.ThrowIfNull(news);
+        foreach (var socket in Of(s => s.GameId == news.GameId))
         {
             socket.Jackpots(news);
         }
