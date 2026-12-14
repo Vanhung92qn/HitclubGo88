@@ -3,6 +3,47 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Live đời B, C5 bước C1: socket game C5 nói dây của từng cổng (nhánh `portal/live-genb`)
+
+- **Việc**: bước C1 của [`cong/THIET-KE-C5-DOI-B.md`](cong/THIET-KE-C5-DOI-B.md) (lead cổng duyệt 15/12; C2–C4 có điều kiện của lead gốc).
+  `IC5Dialect` (`backend/src/Platform.GameHost/Games/Live/C5/IC5Dialect.cs`) quyết ba điều: `gameId` trên URL là game nào, `token` là ai, và
+  socket không có đăng nhập sống thì được báo khung gì trước khi đóng 1008.
+  - **Sunwin** (`SunwinC5Dialect`): y hệt hôm nay. Id của làn, vé agent, `{"code":400,"user":"Anonymous"}` cho cả "không ai" lẫn
+    "đăng nhập đã hết".
+  - **Đời B** (`SimmsJsonC5Dialect`):
+    - 8 id `lctp_*` của client ↔ 8 bàn của làn; id của làn không phải id của dây này (404);
+    - token = chữ ký socket `sg_` qua `AuthenticateSocketAsync`;
+    - token không ứng với đăng nhập nào ⇒ `{"code":198}` (client đọc lại token, mở lại);
+    - đăng nhập đã hết ⇒ `{"code":199}` (client thôi nối), cả lúc mở lẫn khi bus báo trong lúc đang mở.
+- **Chỗ chọn: `SocketDialects` (lớp cổng)**, như `ITaiXiuWire`, KHÔNG phải `AddC5Live` như plan §5 và điều kiện (1) của lead gốc viết.
+  `PortalNeutralityTests` R2 cấm gọi `WireDialects` ngoài lớp cổng. Ý của điều kiện giữ nguyên: chọn một lần lúc dựng host; host thiếu
+  dialect thì không khởi động; ghế không hỏi cổng. Đã đính chính plan §9.
+- **Chưa làm** (bước sau): chat C5 vẫn nhận vé agent (C5); ghế vẫn so `gameId` của lệnh với hằng Sunwin (C2) ⇒ trên host đời B, lệnh của
+  trang chưa tới ghế.
+- **Bài mới** (`SocketGatewayTests.C5GenerationB.cs`, PG thật):
+  - trang đời B mở bằng `lctp_baucua_77784` + chữ ký ⇒ 101, lệnh tới game với đúng người chơi; id `bc_77784` ⇒ 404;
+  - token rỗng / không phải chữ ký / vé agent ⇒ 198; chữ ký của đăng nhập đã đăng xuất ⇒ 199;
+  - đăng nhập hết khi đang mở ⇒ 199 rồi đóng, socket kia vẫn chạy;
+  - trang Sunwin gọi `lctp_*` ⇒ 404;
+  - 8 id `lctp_*` trỏ đúng 8 bàn của làn trên host đời B, không id làn nào là id đời B, 329 không có id.
+- **Bộ Sunwin không sửa dòng nào**: `A_c5_*` (C5Live + C5Budget), `The_c5_ranking*`, `A_C5_jackpot_pop*`, và bài đi thật của 8 làn
+  (`A_*_page_is_told…`): 21 bài, 20 xanh lượt đầu. Bài đỏ là Xóc Đĩa C5, đỏ chập chờn có từ trước — xem mục dưới. Bài kiến trúc 96/96.
+  Socket game C5 chỉ nói JSON, không có MessagePack.
+- **Sửa bài Xóc Đĩa C5** (commit riêng): cùng lỗi với bài Rồng Hổ (`ee2abfcc`). Bàn đọc lại mỗi 500 ms; trang thứ hai lấy lần đọc nằm giữa
+  hai lệnh cược (4 đỏ 50 000, đã đủ 3 cửa). Giờ bài chờ 4 đỏ = 60 000. Trước: đỏ 3/5 lượt; sau: 10/10 xanh. Quét cùng hình dạng: chỉ bài này
+  (Sicbo cần cả hai lệnh mới đủ 4 cửa).
+- **Đột biến** (mỗi phép build `--no-incremental` rồi khôi phục bằng `git checkout --`): cả 5 phép đều ĐỎ đúng bài, đúng lý do.
+  1. Host Sunwin đăng ký `SimmsJsonC5Dialect` ⇒ `A_c5_page_opens_with_its_ticket*` và `A_c5_ticket_that_stands_for_nobody*` đỏ (bắt tay 404).
+  2. Host đời B đăng ký `SunwinC5Dialect` ⇒ `A_generation_b_c5_page_opens*` đỏ (404).
+  3. Bỏ dòng `lctp_sicbo_77782` ⇒ `The_generation_b_c5_ids_name*` đỏ ("lctp_sicbo_77782 is not game 327").
+  4. `LoginEndedFrame` của đời B = khung 400 Sunwin ⇒ `A_generation_b_c5_socket_whose_login_ends*` đỏ (không có 199, chỉ thấy Close).
+  5. `LoginEnd.SignedOut` báo 198 ⇒ `A_generation_b_c5_page_opens*` đỏ (chờ 199, nhận 198).
+
+  Sau khôi phục: build `--no-incremental`, 7 bài C5 (4 đời B + 3 Sunwin) chạy lại 7/7 xanh.
+- **Tải máy**: các làn khác chạy song song suốt buổi. Trước build: CPU 53 %, RAM trống 5,3 GB. Bài kiến trúc: CPU 99 %, RAM trống 4,5 GB.
+  Giữa các phép đột biến: CPU 100 %, RAM trống 1,5/31,8 GB, 42 tiến trình dotnet trên máy. Trước lượt xanh cuối: CPU 48 %, 9,9 GB.
+  Sau: CPU 100 %, 6,9 GB. Build `-nodeReuse:false`, mỗi lần một tiến trình test, lọc theo tên phương thức.
+
 ## 2026-12-15 — `LiveMigrationTests` biết migration của V582 (chỉ test; làn Phương ngữ, thấy khi rebase B3b)
 
 - **Việc**: V582 (`20261215090000_HouseFundAdmin`) vào main mà sáu danh sách "đã áp sau X" của `LiveMigrationTests` không có nó. Mỗi bài
