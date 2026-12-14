@@ -157,7 +157,6 @@ public static class CardReplays
         var problem = Try(() => transcript.Replay(rules));
         return new CardReplay(deal, Codes(stock.Select(c => c.Code)), transcript.Deal.FirstSeat, null, null, null, steps, [], problem is null, problem);
 
-
         static string KindOf(Phom.MoveKind kind) => kind switch
         {
             Phom.MoveKind.Draw => "draw",

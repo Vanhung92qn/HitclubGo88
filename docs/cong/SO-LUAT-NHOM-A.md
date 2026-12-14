@@ -1852,8 +1852,7 @@ chốt thì không ai đền. Cách đọc khác ("vòng cuối" bắt đầu kh
 
   Bảng tiền và các lựa chọn luật đi theo ván (`state.Rules`); não bot và bản ghi ván chọn luật theo gid (§12.3).
 - F2 đổi luồng ván: hạ và gửi được làm trống tay, ván kết bằng nước gửi. Phải sửa `Round` của bản mới, không chỉ bảng tiền.
-- Mức giữ phải chứng minh lại. Hiện là 11 × (n − 1) cược (`FlatEatsRules.MostOwedPerOtherSeat`, `FlatEats/FlatEatsRules.cs:47`)
-: mỗi ghế khác ăn
+- Mức giữ phải chứng minh lại. Hiện là 11 × (n − 1) cược (`FlatEatsRules.MostOwedPerOtherSeat`, `FlatEats/FlatEatsRules.cs:47`): mỗi ghế khác ăn
   của mình tối đa 1 + 1 + 4, rồi mình đền 5 × (n − 1). Theo §17.1, mỗi ghế khác ăn của mình tối đa 1 + 2 + 4 = 7 và người đền trả tới
   10 × (n − 1) (ù tròn). Chứng minh và đo lại trong bản mới, như §10.4 và §11.4.
 - Mức giữ bản mới: 17 × (n − 1) cược. Đây là chặn bằng lập luận, không phải số tìm ra:

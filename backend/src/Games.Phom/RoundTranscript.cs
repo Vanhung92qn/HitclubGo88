@@ -246,7 +246,6 @@ public sealed class RoundTranscript
     public RoundState Replay(PhomRuleSet rules)
     {
         var state = Round.Start(Deal, rules).State;
-
         for (var i = 0; i < Moves.Length; i++)
         {
             var (seat, move, byMachine) = Moves[i];

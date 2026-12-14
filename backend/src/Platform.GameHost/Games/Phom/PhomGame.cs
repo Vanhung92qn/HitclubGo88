@@ -5,7 +5,6 @@ using System.Text.Json.Nodes;
 using Games.Phom;
 using Games.Phom.FlatEats;
 using Platform.GameHost.Tables;
-
 using Platform.Protocol.Phom;
 using Platform.Protocol.Tables;
 using PhomRules = Games.Phom;

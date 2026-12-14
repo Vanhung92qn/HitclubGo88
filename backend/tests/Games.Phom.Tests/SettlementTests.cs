@@ -87,5 +87,4 @@ public sealed class SettlementTests
         new(
             RoundEnding.Win, winner, winner, covering, [], lastDiscard: null,
             [.. Enumerable.Range(0, 4).Select(seat => new SeatResult(seat, CardSet.Empty, 0, seat == winner ? ResultPlace.Win : ResultPlace.None, false))], [], [], FlatEatsRules.Rules);
-
 }

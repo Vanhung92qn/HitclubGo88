@@ -89,6 +89,5 @@ public sealed class MaximumLossTests
         ImmutableArray<SettlementLine> owes = [new(SettlementReason.CoversTable, 1, 5, 5), new(SettlementReason.EatPaid, 4, 7, 7)];
         Assert.Throws<InvalidOperationException>(() => new SeatSettlement(0, owes, [], 0, FlatEatsRules.Rules, players: 2));
         Assert.Equal(1L - 11, new SeatSettlement(0, owes.RemoveAt(1).Add(new(SettlementReason.EatPaid, 3, 6, 6)), [new(SettlementReason.EatReceived, 1, 1, 1)], 0, FlatEatsRules.Rules, 2).Net);
-
     }
 }

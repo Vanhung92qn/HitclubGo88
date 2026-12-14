@@ -726,7 +726,6 @@ internal sealed class PhomBotPlayer(long playerId, PhomRuleSet rules, ISeatBrain
             var seat = _seats[at];
             _seats[at] = seat with { Cards = seat.Cards + 1, Eaten = seat.Eaten.With(card), HasActed = true };
             _eats.Add(new Eat(at, from, card, isFinal, _rules.EatPriceInStakes(_eats.Count(eat => eat.EaterSeat == at), isFinal)));
-
             Moved(at, MoveKind.Eat);
         }
 

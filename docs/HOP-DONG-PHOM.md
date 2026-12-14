@@ -322,8 +322,7 @@ Mã: `backend/src/Games.Phom/` — mỗi luật ghim bằng test (`backend/tests
 - e2e: `e2e/phom-rules.mjs`, `e2e/phom-frames.mjs` (+ `*.test.mjs`, `node --test`; `phom-frames.test.mjs` đọc lại mọi khung vàng
   của server ở chỗ chúng được viết), `e2e/phom-flow.mjs` (khung chờ host).
 - Lớp game (cắm vào khung P6): `backend/src/Platform.GameHost/Games/Phom/` — `PhomGame` (`ITableGame`: luật bàn, `HoldFor` =
-  `FlatEatsRules.Rules.MaximumLoss`, chia,
- bộ nhớ "người thắng ván trước"), `PhomRound` (`ITableRound`; tệp DUY NHẤT ngoài luật giữ trạng thái
+  `FlatEatsRules.Rules.MaximumLoss`, chia, bộ nhớ "người thắng ván trước"), `PhomRound` (`ITableRound`; tệp DUY NHẤT ngoài luật giữ trạng thái
   ván và biên bản, cả hai là trường riêng), `PhomFrameTypes` (khung cho MỘT ghế dựng từ góc nhìn của ghế đó; khung cho cả bàn chỉ từ sự
   kiện công khai của luật — không bao giờ từ `CardDrawn`), `PhomClock`, `PhomWords`. Đăng ký: `CardTableHosting`.
 - Migration **V070** (`Persistence/Sql/V070_phom.sql`, `20261027030000_Phom`): công tắc gid 8 chèn **ĐÓNG** + dòng `game.card_game (8)`.

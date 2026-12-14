@@ -913,7 +913,6 @@ public static class Round
         (int Seat, Card Card)? lastDiscard = null, ImmutableArray<Eat>? eats = null, Card? drawn = null) =>
         new(
             state.Rules, seats ?? state.Seats, turnSeat ?? state.TurnSeat, step ?? state.Step, layingTurn ?? state.IsLayingTurn, lastMove, stock ?? state.Stock,
-
             table ?? state.Table, lastDiscard, eats ?? state.Eats, outcome: null, drawn);
 
     private static ImmutableArray<SeatState> Replace(ImmutableArray<SeatState> seats, SeatState seat) => seats.SetItem(IndexOf(seats, seat.Seat), seat);

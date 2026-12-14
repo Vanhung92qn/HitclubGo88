@@ -235,8 +235,7 @@ public sealed class SuperExpertBrain
         }
 
         return new RoundState(
-            rules, seats.MoveToImmutable(), 0, memory.Step,
- memory.IsLayingTurn, table.LastMove, [.. cards.AsSpan(0, table.Stock)], table.Melds,
+            rules, seats.MoveToImmutable(), 0, memory.Step, memory.IsLayingTurn, table.LastMove, [.. cards.AsSpan(0, table.Stock)], table.Melds,
             table.LastDiscard, table.Eats, outcome: null, table.Drawn);
     }
 

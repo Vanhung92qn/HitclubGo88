@@ -315,5 +315,4 @@ public static class Settlement
                 nameof(stake), stake, $"The stake is at least 1 and small enough for {players - 1} bills of {owed} stakes to stay JavaScript-safe.");
         }
     }
-
 }

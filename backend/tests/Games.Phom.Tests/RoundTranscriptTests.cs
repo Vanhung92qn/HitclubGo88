@@ -54,7 +54,6 @@ public sealed class RoundTranscriptTests
 
         // The machine throws the highest card left out of a meld: K♦ here, not 5♣.
         var notTheMachines = new RoundTranscript(TwoSeats).With(0, Move.Discard(C("5c")), byMachine: true);
-        Assert.Contains("machine", Assert.Throws<InvalidOperationException>(() => notTheMachines.Replay(FlatEatsRules.Rules)).Message
-);
+        Assert.Contains("machine", Assert.Throws<InvalidOperationException>(() => notTheMachines.Replay(FlatEatsRules.Rules)).Message);
     }
 }

@@ -72,7 +72,6 @@ internal sealed class PhomRound : ITableRound, IWatchedRound, IRecordedRound
         }
 
         var start = Round.Start(deal, rules);
-
         return new PhomRound(request.Seats, request.Stake, rakeBasisPoints, start.State, new RoundTranscript(deal), start.Events, clock: 0);
     }
 

@@ -35,5 +35,4 @@ internal sealed class PhomBotGame : ICardBotGame
             },
             new CryptoShuffleSource(),
             new SuperExpertBrain(_rules));
-
 }
