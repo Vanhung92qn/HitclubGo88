@@ -93,7 +93,8 @@ chối theo bảng §2.6; từ C4, đời B gửi số dư ở cả 8 bàn (§2.
 `urlSocketChat` thay `{{token}}`, `{{tableId}}` (1667-1671): `…/chatroom?access_token={{token}}&room_id=<tiền tố>_{{tableId}}` — tiền tố phòng
 nằm trong mẫu URL, không có khoá riêng. Mở ⇒ `{type:"FRONT_ROOM_DATA"}`; có `BACK_ROOM_DATA` rồi mới gửi `{type:"PING"}` mỗi 15 s
 (1653, 1692-1701, 1811-1816). `PONG` chỉ tăng bộ đếm (1718-1719); khung nào tới cũng làm mới mốc im — ngưỡng 30 s của canh chung (1485-1489,
-1509). Ta gửi `{"type":"PONG"}` mỗi 30 s và bỏ PING (`GH/Live/C5/C5ChatSocket.cs:41, 46, 168-182, 268`) — sát ngưỡng.
+1509). Ta gửi `{"type":"PONG"}` mỗi 30 s và bỏ PING (`GH/Live/C5/C5ChatSocket.cs:41, 46, 168-182, 268`) — sát ngưỡng. Từ C5, đời B
+đáp mỗi PING và xác thực bằng chữ ký (§2.8); Sunwin như cũ.
 
 ### 2.5 Lịch sử, xếp hạng, sảnh
 
@@ -214,6 +215,38 @@ bị khoá ⇒ 101 `waiting`, không 100; nhả ⇒ 100 có số dư; giữ dòn
 quả Dealer; mọi khung tới hết 3 s sau đó: không 104, không 102; nhả ⇒ 104 rồi 102 = số dư sau quyết toán), và bài huỷ ván Sicbo của C3 thêm
 102 sau 103 rỗng.
 
+### 2.8 Chat đời B — đã làm (C5, 15/12)
+
+Chỗ rẽ: socket chat đọc `access_token` qua `IC5Dialect.AdmitAsync` — đúng cái socket game dùng (`C5LiveHosting.ServeChatAsync`): Sunwin =
+vé agent (`SunwinC5Dialect`, như cũ), đời B = chữ ký `sg_` (D7). Không ai trên dây đó (rỗng, chuỗi lạ, vé của dây kia, chữ ký của đăng
+nhập đã hết) ⇒ 401 trước khi nâng cấp, không gửi khung nào; đọc DB hỏng ⇒ 503 như cũ. Trang đời B bị 401 thì canh chung nối lại có lùi dần,
+30 lần rồi báo "Mất kết nối trò chuyện" (XD:1504-1529, 1678-1686); socket game của nó đã nhận 198 / 199. Bộ đọc vé riêng của chat bỏ đi.
+
+`IC5Dialect.AnswersChatPing` (D8): Sunwin `false` — PING bị bỏ như cũ; đời B `true` — mỗi `{"type":"PING"}` được đáp ngay
+`{"type":"PONG"}` (`C5ChatSocket`, tham số `answersPing`, mặc định `false`), nhịp PONG 30 s giữ nguyên. Lý do: trang ping mỗi 15 s khi đã có
+`BACK_ROOM_DATA` (XD:1653, 1692-1701, 1811-1816) và nối lại socket im quá 30 s, soát mỗi 5 s (1352-1356, 1485-1489, 1504-1529) — chỉ PONG
+30 s là sát ngưỡng; đáp từng PING giữ khoảng im ≤ 15 s. PING tính vào hạn mức khung của socket (20 + 1 mỗi 250 ms) như mọi khung — một PING
+mỗi 15 s không chạm.
+
+Chưa làm (đề xuất C5b, chờ lead cổng — ngoài D7 / D8, không tự làm): khung chat của ta là khung Sunwin (`senderFullName`, `type`, `message`);
+bundle đời B còn đọc:
+- `memberId` trong `BACK_ROOM_DATA` và trong từng dòng ⇒ dòng của chính mình tô màu "của tôi" (XD:2698-2701, 3004-3006, 3145-3148); thiếu
+  thì dòng của mình hiện như người khác.
+- `createdAt` (sắp lịch sử) và `uuid` (khử trùng tip khi nối lại) (XD:1745-1767, 2702-2718); thiếu thì giữ thứ tự ta gửi (cũ trước), không
+  khử trùng — không sai, chỉ thiếu.
+- `minBalance` trong `BACK_ROOM_DATA` ⇒ mức số dư trang tự chặn và in trong lời từ chối (XD:1774-1789, 1794, 1822-1826); thiếu thì dùng mặc
+  định của bundle (5e4 hay 1e4 theo bàn, XD:19-424) — có thể khác mức của phòng ta.
+- `BACK_ERROR` theo loại riêng: bundle có câu cho `USER_BLOCKED`, `RATE_LIMIT_EXCEEDED`, `MESSAGE_LENGTH_EXCEEDED`… (XD:1631-1645,
+  1790-1806); ta gửi `MESSAGE_LENGTH_EXCEEDED` cho cả quá dài, từ dài và chat nhanh (⇒ trang đời B in "Tin nhắn quá dài" khi chat nhanh), cấm
+  chat thì không gửi gì (`C5ChatSocket.ErrorFrameOf`).
+
+Bài: `C5ChatSocketPingTests` (`answersPing`: hai PING ⇒ hai PONG không cần qua giờ, rồi PONG 30 s; mặc định: PING rồi `FRONT_ROOM_DATA` ⇒
+khung đầu là phòng). `SocketGatewayTests` (PG thật, đi thật):
+`A_generation_b_c5_chat_opens_with_the_signature_answers_each_ping_and_refuses_any_other_token_with_401` (chữ ký ⇒ `BACK_ROOM_DATA`; hai PING ⇒
+hai PONG; rỗng, chuỗi lạ, vé agent của đăng nhập còn sống, chữ ký đã đăng xuất ⇒ 401),
+`A_sunwin_c5_chat_drops_its_ping_and_refuses_a_generation_b_signature_with_401`. Bài Sunwin có sẵn (`C5ChatSocketTests`,
+`A_c5_ticket_that_stands_for_nobody_is_told_400_anonymous_and_closed_and_a_game_not_served_is_404`) không sửa dòng nào.
+
 ## 3. Luật: theo ảnh hay đề xuất
 
 Luật chủ 14/12 (`H:\giao-viec\hitgo-CHUNG.md` §9): ảnh luật có thì bắt buộc theo, không tự sửa; ảnh không có thì lead chốt.
@@ -311,7 +344,7 @@ xanh nguyên. Đột biến: bảng trả `code 1` ⇒ đỏ; BAC2 trả 407 cho
 số 0); 321 / 323 / 327: 100 / 101 / 104 mang `roundId` = số ván Dealer (§2.7). Sunwin 5 bàn đó: không `balance`; Sunwin 321 / 323 / 327: không `roundId`
 (bài khẳng định). Đột biến: bỏ 102 sau thắng ở một bàn ⇒ đỏ; Sunwin bật số dư ⇒ bài Sunwin đỏ; đời B bỏ `roundId` ở 101 ⇒ đỏ.
 
-**C5 — chat (D7, D8).** → verify: đời B: chữ ký đúng ⇒ `BACK_ROOM_DATA`; PING ⇒ PONG trong một vòng; chữ ký lạ ⇒ 401. Sunwin: PING vẫn bị bỏ
+**C5 — chat (D7, D8)** — đã làm, §2.8. → verify: đời B: chữ ký đúng ⇒ `BACK_ROOM_DATA`; PING ⇒ PONG trong một vòng; chữ ký lạ ⇒ 401. Sunwin: PING vẫn bị bỏ
 (bài `C5ChatSocketTests` có sẵn). Đột biến: đời B không đáp PING ⇒ đỏ.
 
 **C6 — REST lịch sử + xếp hạng.** 8 nhánh `lctp_*` trong `SimmsJsonRest.History.cs` (đọc `LivePlayerRoundReader`, chỉ ván của phiên), ô
