@@ -241,6 +241,34 @@ public sealed class TaiXiuMd5RoundStoreTests(PostgresFixture fixture)
         await Assert.ThrowsAsync<ArgumentException>(() => world.Store.PostBetBatchAsync(TaiXiuWorld.Batch(round.Id, TaiXiuMd5World.AllIn(a, Side.Tai, 5_000)), Ct));
     }
 
+    /// <summary>
+    /// Each version's store stakes its own game's rounds only: the family's (100) handed a round of 2100 refuses it at the door, and MD5's a
+    /// round of 100 — nothing written, not a coin moved. Taken, a stake would sit in a house-banked round with no reserve beside it (or a
+    /// reserve out of the fund in a balanced round): the settlement's brake and the reconciliation would find it later; the door stops it.
+    /// </summary>
+    [Fact]
+    public async Task Each_version_s_store_refuses_a_batch_for_a_round_of_the_other_version_and_writes_nothing()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = new TaiXiuMd5World(db, new StackedDraws(Fifteen));
+        var md5Lease = await world.StartAsync(fund: 10_000_000, Ct);
+        var a = await world.Family.PlayerAsync(100_000, Ct);
+        var md5 = await world.OpenAsync(md5Lease, Ct);
+        var classicLease = await world.Family.LeaseAsync("host-a", Ct);
+        var classic = await world.Family.OpenAsync(classicLease, Ct);
+        // A batch opens its round's escrow before its transaction, taken or not.
+        await db.Ledger.EnsureAccountAsync(AccountKind.RoundEscrow, md5.Id, Ct);
+        await db.Ledger.EnsureAccountAsync(AccountKind.RoundEscrow, classic.Id, Ct);
+        var before = await LedgerProbe.SnapshotAsync(db, Ct);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => world.Family.Store.PostBetBatchAsync(TaiXiuWorld.Batch(md5.Id, TaiXiuWorld.Bet(a, Side.Tai, 10_000)), Ct));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => world.Store.PostBetBatchAsync(TaiXiuMd5World.Batch(classic.Id, TaiXiuMd5World.Bet(a, Side.Tai, 10_000)), Ct));
+
+        LedgerProbe.AssertUnchanged(before, await LedgerProbe.SnapshotAsync(db, Ct));
+        Assert.Equal(0, await db.ScalarAsync<long>("SELECT count(*) FROM game.bet"));
+        Assert.Equal(0, await db.ScalarAsync<long>("SELECT count(*) FROM game.round_player"));
+    }
+
     // ---- Refunds and settlement ----
 
     [Fact]
@@ -297,6 +325,123 @@ public sealed class TaiXiuMd5RoundStoreTests(PostgresFixture fixture)
         Assert.True(await world.Store.SettleAsync(lease, second.Id, Ct));
         Assert.Equal(100_000 + 2 * 9_800, await world.BalanceAsync(a.Main, Ct));
         Assert.Equal(19_800, (await world.Store.ReadPositionAsync(second.Id, a.Id, Ct))!.Payout);
+        await AssertCleanAsync(world);
+    }
+
+    // ---- The brake ----
+
+    /// <summary>
+    /// What a settlement or a refund would pay on a book or an outcome a bug had stored: an escrow that does not hold the stakes and the
+    /// reserve — no more, no less — an outcome that pays more than the escrow holds, a position without the outcome of a house-banked round.
+    /// The brake (CLAUDE.md rule 16) refuses it whole: it says so, the round stays frozen where it was, and the ledger has not moved a coin —
+    /// nothing is paid out of the fund past what the round brought in. The runtime may write the reserve at every status (its batches keep
+    /// it) and no trigger holds the book: the brake is the one check between a broken reserve and the fund. Each case is one only a part of
+    /// the brake catches: the escrow's balance (void, reserve − 1), what the escrow can pay (settle, payout + 1), the stored outcome
+    /// (settle, refund = 1).
+    /// </summary>
+    [Theory]
+    [InlineData(true, "UPDATE game.taixiu_md5_round SET reserve = reserve + 1 WHERE round_id = {round}")]
+    [InlineData(true, "UPDATE game.taixiu_md5_round SET reserve = reserve - 1 WHERE round_id = {round}")]
+    [InlineData(true, "UPDATE game.round_player SET payout = payout + 1 WHERE round_id = {round}")]
+    [InlineData(true, "UPDATE game.round_player SET refund = 1 WHERE round_id = {round}")]
+    [InlineData(false, "UPDATE game.taixiu_md5_round SET reserve = reserve + 1 WHERE round_id = {round}")]
+    [InlineData(false, "UPDATE game.taixiu_md5_round SET reserve = reserve - 1 WHERE round_id = {round}")]
+    public async Task A_settlement_or_a_refund_the_escrow_does_not_hold_as_stored_is_refused_whole_and_moves_nothing(bool settle, string corruption)
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = new TaiXiuMd5World(db, new StackedDraws(Fifteen));
+        var lease = await world.StartAsync(fund: 10_000_000, Ct);
+        var a = await world.Family.PlayerAsync(100_000, Ct);
+        var round = await world.OpenAsync(lease, Ct);
+        // Tài alone: a stake of 10,000, a return of 19,800, a reserve of 9,800 — the escrow holds 19,800, and Tài wins (4-5-6) all of it.
+        Assert.Single((await world.Store.PostBetBatchAsync(TaiXiuMd5World.Batch(round.Id, TaiXiuMd5World.Bet(a, Side.Tai, 10_000)), Ct)).Taken);
+        RoundStatus frozen;
+        if (settle)
+        {
+            await world.CloseAsync(lease, round.Id, Ct);
+            frozen = RoundStatus.Closed;
+        }
+        else
+        {
+            Assert.True(await world.Store.FreezeForVoidAsync(lease, round.Id, Ct));
+            frozen = RoundStatus.Voiding;
+        }
+
+        await world.CorruptAsync(corruption.Replace("{round}", round.Id.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal), Ct);
+        var before = await LedgerProbe.SnapshotAsync(db, Ct);
+
+        await Assert.ThrowsAsync<EscrowMismatchException>(() => settle ? world.Store.SettleAsync(lease, round.Id, Ct) : world.Store.VoidAsync(lease, round.Id, Ct));
+
+        Assert.Equal(frozen, (await world.Store.ReadRoundAsync(round.Id, Ct))!.Status);
+        LedgerProbe.AssertUnchanged(before, await LedgerProbe.SnapshotAsync(db, Ct));
+        Assert.Equal(19_800, await world.EscrowAsync(round.Id, Ct));
+        Assert.Equal(10_000_000 - 9_800, await world.FundAsync(Ct));
+    }
+
+    // ---- Races on the fund ----
+
+    /// <summary>
+    /// Two batches at once, on the same side, and a fund that holds the reserve of one: the fund is among the accounts each batch locks
+    /// before it reads a balance, so exactly one is taken and the other refused as the fund's — never a constraint's error, never a fund
+    /// below zero.
+    /// </summary>
+    [Fact]
+    public async Task Two_batches_at_once_that_the_fund_holds_one_of_take_exactly_one_and_refuse_the_other_as_the_fund_s()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = new TaiXiuMd5World(db, new StackedDraws(Fifteen));
+        // 980,000: the reserve of one bet of 1,000,000 alone on its side; two need twice that.
+        var lease = await world.StartAsync(fund: 980_000, Ct);
+        var a = await world.Family.PlayerAsync(1_000_000, Ct);
+        var b = await world.Family.PlayerAsync(1_000_000, Ct);
+        var round = await world.OpenAsync(lease, Ct);
+
+        var outcomes = await Task.WhenAll(
+            world.Store.PostBetBatchAsync(TaiXiuMd5World.Batch(round.Id, TaiXiuMd5World.Bet(a, Side.Tai, 1_000_000)), Ct),
+            world.Store.PostBetBatchAsync(TaiXiuMd5World.Batch(round.Id, TaiXiuMd5World.Bet(b, Side.Tai, 1_000_000)), Ct));
+
+        Assert.Equal(1, outcomes.Sum(o => o.Taken.Count));
+        Assert.Equal(BetRefusal.FundExhausted, Assert.Single(outcomes.SelectMany(o => o.Refused)).Value);
+        Assert.Equal(0, await world.FundAsync(Ct));
+        Assert.Equal(1_980_000, await world.EscrowAsync(round.Id, Ct));
+        Assert.Equal(1, await db.ScalarAsync<long>("SELECT count(*) FROM game.bet"));
+        await AssertCleanAsync(world);
+    }
+
+    /// <summary>
+    /// A bet and a move out of the fund at once, the fund holding one or the other: the fund is the only account the two share, and each
+    /// locks it before it decides — whichever comes first goes through, the other is refused as short of the fund, and the fund is never
+    /// below zero.
+    /// </summary>
+    [Fact]
+    public async Task A_bet_and_a_move_out_of_the_fund_at_once_take_turns_on_the_fund_one_through_and_the_other_refused()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = new TaiXiuMd5World(db, new StackedDraws(Fifteen));
+        var lease = await world.StartAsync(fund: 980_000, Ct);
+        var a = await world.Family.PlayerAsync(1_000_000, Ct);
+        var round = await world.OpenAsync(lease, Ct);
+        var move = new HouseFundMove(await world.WriteMoveAsync(-980_000, Ct), TaiXiuMd5World.GameId, -980_000);
+
+        var bet = world.Store.PostBetBatchAsync(TaiXiuMd5World.Batch(round.Id, TaiXiuMd5World.Bet(a, Side.Tai, 1_000_000)), Ct);
+        var moved = world.Funds.MoveAsync(move, Ct);
+        await Task.WhenAll(bet, moved);
+        var taken = await bet;
+        var answered = await moved;
+
+        if (taken.Taken.Count == 1)
+        {
+            Assert.Equal(new HouseFundMoveOutcome.Refused(HouseFundRefusal.ShortOfFunds), answered);
+            Assert.Equal(1_980_000, await world.EscrowAsync(round.Id, Ct));
+        }
+        else
+        {
+            Assert.Equal(BetRefusal.FundExhausted, Assert.Single(taken.Refused).Value);
+            Assert.Equal(0, Assert.IsType<HouseFundMoveOutcome.Done>(answered).FundAfter);
+            Assert.Equal(0, await db.ScalarAsync<long>("SELECT count(*) FROM game.bet"));
+        }
+
+        Assert.Equal(0, await world.FundAsync(Ct));
         await AssertCleanAsync(world);
     }
 

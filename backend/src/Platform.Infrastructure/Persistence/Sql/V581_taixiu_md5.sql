@@ -28,9 +28,13 @@
 -- No new escrow or reference kind for the rounds: they are the family's (20, round_escrow; 2, game round). P7b's ledger.compact_rounds
 -- learns the commitment table at the end of this migration: a batch of kind 2 takes a round's commitment with it (condition (k)).
 --
--- Live-safe: new tables, a kind and an account, a lease and a switch row, a grant and a function replaced. The commitment's foreign key
--- into game.round takes that table's SHARE ROW EXCLUSIVE lock for the instant of its creation, under the migrator's lock timeout
--- (LiveMigration).
+-- Live-safe: new tables, a kind and an account, a lease and a switch row, a grant and a function replaced. Each foreign key into a table
+-- that already exists takes that table's SHARE ROW EXCLUSIVE lock and HOLDS IT UNTIL THIS MIGRATION COMMITS: game.round (the
+-- commitment's round_id), game.game_switch (game.house_fund's game_id) and ledger.account (game.house_fund's account_id). From the first
+-- on, every write of a round (an open, a close, a settlement) waits; from the last on, every change of a balance of the portal waits —
+-- for the rest of this migration, which is short: the tables the keys are on are new and empty, nothing is scanned. Each lock is asked
+-- under the migrator's lock timeout (LiveMigration): held by the game, the migration gives way (55P03), or is a deadlock's victim
+-- (40P01), and is rolled back whole and tried again; it never queues the game's writes behind a wait of its own.
 --
 -- Not while a compaction runs (as V509, V555): the compactor's advisory lock (LedgerCompactor.LockKey), taken FIRST, makes this wait for
 -- a run in progress and refuses one that would start meanwhile, until this commits. First, before the foreign key locks game.round: a

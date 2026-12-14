@@ -3,6 +3,48 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Tài Xỉu MD5 bước M1: sửa theo soát của lead cổng (phanh quyết toán có bài kêu, đua quỹ, cửa lô cược của kho họ); rebase lên `9f07679f` (nhánh `portal/tx-md5`)
+
+- **Việc:** lead cổng soát đối kháng M1 (chỉ đọc mã): không lỗi chặn trên đường tiền; đòi hai bài và hai sửa nhỏ trước khi chuyển lead
+  chung. Cùng đợt: rebase M2 + M1 lên chuỗi cổng mới.
+- **Rebase** lên `9f07679f` (nhánh local của lead, ff từ main `ec3a0802`; M0 / M0b ở đó là `171b6b92` / `a8f9070b`, M0b kèm vá
+  `SimmsJsonRest.Ranking.cs` của lead). Xung đột gỡ tay:
+  - `GameSwitchTests`: 64 + 2 (L2a: 2305, 2306) + 1 (2100) = 67; giữ cả hai khối kiểm.
+  - `LiveMigrationTests`: sáu danh sách ghi cứng nối `TaiXiuMd5` SAU `LiveGenBGamesValidate`. Kịch bản gỡ khẳng định hai bên chỉ khác
+    phần đuôi.
+  - Nhật ký, thuật ngữ: giữ cả hai bên.
+  - Mốc EF của V581: `20261214010000` → `20261214053000` (dải dự phòng của lead, vì V587 / V588 mang `2026121404xxxx`). Đổi tên tệp,
+    `[Migration]`, hằng trong `LiveMigrationTests` và `TaiXiuMd5CompactionTests`; số V giữ V581. `BeforeV581` của bài nén giờ là V588
+    (migration ngay trước V581). Lệnh diff thân hàm vẫn ra đúng một dòng.
+- **Phanh quyết toán** (`TaiXiuMd5RoundStore.PayOutPostings`: ký quỹ = cược + dự phòng; không trả quá phần ký quỹ giữ; vị thế có kết
+  quả đã lưu) trước chưa có bài nào kêu. Bài mới `A_settlement_or_a_refund_the_escrow_does_not_hold_as_stored_…`, 6 ca:
+  - ván đã đóng (quyết toán) hoặc đã đóng băng (hoàn); vai chủ làm hỏng: `reserve ± 1`, `payout + 1`, `refund = 1`;
+  - mỗi ca ⇒ `EscrowMismatchException`; ván giữ trạng thái 2 / 5; `LedgerProbe` không đổi; ký quỹ và quỹ nguyên;
+  - mỗi nhánh của phanh có ca chỉ nó bắt.
+  Vai runtime ghi được `reserve` ở mọi trạng thái và không trigger nào giữ sổ: phanh là chốt duy nhất giữa một `reserve` hỏng và quỹ.
+- **Đua quỹ** (hai bài):
+  - hai lô cùng cửa dưới `Task.WhenAll`, quỹ đủ một ⇒ đúng một lô nhận, lô kia `FundExhausted`, không lỗi ràng buộc;
+  - một lô và một lệnh rút quỹ cùng lúc ⇒ một đi qua, cái kia bị từ chối (`FundExhausted` / `ShortOfFunds`), quỹ không âm.
+  Mỗi game chỉ một ván sống (`uq_round_live`), nên hai lô trong một ván còn chung ký quỹ ván. Bài thứ hai là bài chỉ tranh quỹ.
+- **Cửa lô cược của kho họ** (`TaiXiuRoundStore.TakeBetsAsync`, có từ trước M1): đọc ván thêm `AND r.game_id = $2` như kho MD5. Bài
+  hai chiều: kho 100 nhận id ván 2100, kho MD5 nhận id ván 100 ⇒ `InvalidOperationException`, không ghi gì. Quét cùng hình dạng: mọi
+  câu ghi khác của hai kho đi qua `HeldBy` (lease theo `r.game_id`) hoặc chỉ đọc.
+- **Chú thích an toàn live** (V581, `LiveMigrationTests`) từng sai: ba khoá ngoại sang bảng có sẵn (`game.round`, `game.game_switch`,
+  `ledger.account`) giữ SHARE ROW EXCLUSIVE TỚI COMMIT, không "chỉ lúc tạo". Ghi ván và mọi đổi số dư của cổng chờ phần còn lại (ngắn,
+  không quét) của migration. Mỗi khoá xin dưới lock timeout; không có thì nhường (55P03 / 40P01) và thử lại cả migration.
+- **Đột biến** (mỗi phép một bản build; chạy `TaiXiuMd5RoundStoreTests`, 42 bài), đều ĐỎ:
+  - bỏ kiểm số dư ký quỹ ⇒ 3 đỏ;
+  - bỏ kiểm "trả quá phần ký quỹ giữ" ⇒ 1 đỏ;
+  - bỏ cả hai (dòng 631–641 lead nêu) ⇒ 5 đỏ;
+  - bỏ kiểm kết quả đã lưu ⇒ 1 đỏ;
+  - bỏ `r.game_id` ở cửa lô cược của kho họ ⇒ 1 đỏ.
+  Hai bài đua không đột biến: kết quả do khoá quyết định, bỏ quỹ khỏi danh sách khoá thì làm hỏng luôn việc đọc số dư.
+- **Kiểm** (`dotnet build Platform.slnx --no-incremental`: 0 lỗi, 0 cảnh báo):
+  - Ledger TaiXiu + Reconciliation + Compaction + Operations: 906 bài, 902 xanh, 2 bỏ qua;
+  - 2 đỏ CÓ SẴN, không do làn: `HostSampleTests` (V556:371 cấp SELECT `report.host_sample` cho `platform_app`) và `AuditAdminTests`
+    (collation của container test);
+  - `LiveGenBGamesMigrationTests` của L2a 2/2 (V581 giờ chạy sau V588); Games.TaiXiu 320/320; Architecture 96/96.
+
 ## 2026-12-14 — Tài Xỉu MD5 bước M1, commit 2/2: P7b nén ván 2100 cùng dòng cam kết (`ledger.compact_rounds` trong V581) (nhánh `portal/tx-md5`)
 
 - **Việc** (điều kiện (k) của lead cổng + lead chung; hàm của làn vòng đời dữ liệu — lead chung gửi MÃ cho làn đó đọc độc lập, gộp khi

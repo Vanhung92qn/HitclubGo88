@@ -1105,7 +1105,7 @@ public sealed class TaiXiuRoundStore(
                     {
                         // The work may run again (a deadlock retries the whole transaction): nothing of a run survives it.
                         decided = null;
-                        var (postings, outcome) = await TakeBetsAsync(context, batch, now, escrow, playerOfAccount, balances, ct).ConfigureAwait(false);
+                        var (postings, outcome) = await TakeBetsAsync(context, gameId, batch, now, escrow, playerOfAccount, balances, ct).ConfigureAwait(false);
                         decided = outcome;
                         return postings;
                     },
@@ -1124,6 +1124,7 @@ public sealed class TaiXiuRoundStore(
 
     private static async Task<(IEnumerable<Posting> Postings, BetBatchOutcome Outcome)> TakeBetsAsync(
         LedgerTransactionContext context,
+        short gameId,
         BetBatch batch,
         DateTimeOffset now,
         AccountId escrow,
@@ -1133,14 +1134,17 @@ public sealed class TaiXiuRoundStore(
     {
         bool open;
         long minimumStake;
+        // The round of THIS store's game only: a round of another version of the family (MD5's, house-banked, its reserve held out of a
+        // fund) is never staked here — its id is refused at the door, before anything is written.
         await using (var round = context.CreateCommand(
-            "SELECT r.status = 1 AND clock_timestamp() < r.closes_at, r.min_stake FROM game.round AS r WHERE r.id = $1 FOR SHARE"))
+            "SELECT r.status = 1 AND clock_timestamp() < r.closes_at, r.min_stake FROM game.round AS r WHERE r.id = $1 AND r.game_id = $2 FOR SHARE"))
         {
             round.Parameters.Add(Bigint(batch.RoundId));
+            round.Parameters.Add(Smallint(gameId));
             await using var reader = await round.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
-                throw new InvalidOperationException($"Round {batch.RoundId} does not exist.");
+                throw new InvalidOperationException($"Round {batch.RoundId} is not a round of game {gameId}.");
             }
 
             open = reader.GetBoolean(0);

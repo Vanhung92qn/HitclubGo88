@@ -696,7 +696,7 @@ public sealed class LiveMigrationTests(PostgresFixture fixture)
     /// <summary>V580, after it: Mậu Binh ScaledScoops under the canonical id 2004, its row of game.card_game and its switch (closed): new rows only.</summary>
     private const string MauBinhScaledScoops = "20261214002000_MauBinhScaledScoops";
 
-    /// <summary>V581, after it: Tài Xỉu MD5 (2100), its lease and switch (closed), account kind 75 and 2100's fund, three new tables: new rows and tables only; the commitment's foreign key into game.round takes that table's lock for the instant of its creation, under the migrator's lock timeout.</summary>
+    /// <summary>V581, after it: Tài Xỉu MD5 (2100), its lease and switch (closed), account kind 75 and 2100's fund, three new tables: new rows and tables only; its foreign keys into game.round, game.game_switch and ledger.account take those tables' SHARE ROW EXCLUSIVE locks until it commits (rounds and balances wait for its short rest), each asked under the migrator's lock timeout.</summary>
     private const string TaiXiuMd5 = "20261214053000_TaiXiuMd5";
 
     /// <summary>V240, after it: Keno's tables, escrow kind 64, its lease and its switch (closed) — new tables and rows only; no lock a running round holds.</summary>
