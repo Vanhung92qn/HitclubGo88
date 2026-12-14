@@ -1,4 +1,5 @@
 using Games.BanCa;
+using Games.BanCa.HaiThan;
 using Games.BanCa.ThiemThu;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -372,6 +373,38 @@ public sealed class BanCaDeskDecisionTests
         desk.ForgetLevers();
         Assert.Null(desk.Decide(dragon.FishId, Session, 1_000_000, at, holdsLaser: false).Award);
     }
+
+    /// <summary>
+    /// A Hải Thần desk (2400) plays by its version's rules (BanCaRules.Of; docs/THIET-KE-BAN-CA.md §2.7): its world is drawn with them;
+    /// at its room 3's seventh level (100 000) a dragon ball drops with 5% and pays 96% × 100 000 / 5% = 1 920 000; with its jackpot at
+    /// its seed (5 000 000, V600) the seventh hit pops it with chance 96% × 100 000 / 5 000 000 = 1.92%, drawn to 2^-30: below
+    /// ⌊0.0192 × 2^30⌋ = 20 615 843 it pops, at it not.
+    /// </summary>
+    [Fact]
+    public void A_Hai_Than_desk_plays_by_its_versions_rules_its_balls_and_its_pop_at_its_top_level()
+    {
+        var draws = new Planned();
+        var options = BanCaOptions.FromConfiguration(new ConfigurationBuilder().Build());
+        var services = new BanCaServices(null!, null!, null!, null!, options, TimeProvider.System) { Draws = draws, JackpotOf = (_, _) => 5_000_000 };
+        var desk = new BanCaDesk(new BanCaDeskRow(1, BanCaVersions.HaiThanGameId, RoomKind.Dragon, Seed, WorldStart, WorldStart, null), HaiThanRoom3, [], services, NullLoggerFactory.Instance, CancellationToken.None);
+        Assert.Same(BanCaHaiThanRules.Rules, desk.Version);
+
+        var world = BanCaHaiThanRules.Rules.WorldOf(Seed, RoomKind.Dragon);
+        var dragon = world.Phase(0).Dragon!;
+        var at = WorldStart.ToUnixTimeMilliseconds() + dragon.AtMs + 3_000;
+
+        var balls = Enumerable.Range(0, 6).Select(_ => desk.Decide(dragon.FishId, Session, 100_000, at, holdsLaser: false)).ToList();
+        Assert.All(balls, ball => Assert.Equal((BanCaAwardKind.Ball, 500, 1_920_000L), (ball.Award!.Kind, ball.Award.ChanceBasisPoints!.Value, ball.Award.PayFor(100_000))));
+        desk.BossesWritten(Session, BallsBatch(dragon, balls), Written(dragon, balls));
+
+        draws.Plan(20_615_843);
+        Assert.Null(desk.Decide(dragon.FishId, Session, 100_000, at, holdsLaser: false).Pop);
+        draws.Plan(20_615_842);
+        Assert.Equal(new BanCaPopAsk((short)RoomKind.Dragon, BanCaPopCause.DragonBall, null), desk.Decide(dragon.FishId, Session, 100_000, at, holdsLaser: false).Pop);
+    }
+
+    /// <summary>Hải Thần's room 3 as V600 writes it: seven levels, 96%.</summary>
+    private static readonly RoomRules HaiThanRoom3 = new(RoomKind.Dragon, [1_000, 2_000, 5_000, 10_000, 20_000, 50_000, 100_000], 9_600);
 
     private static BanCaFrogRows FrogAt(int stage) => new(new BanCaFrogRow(1, stage, null), [], null);
 

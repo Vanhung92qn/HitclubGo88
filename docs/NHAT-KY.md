@@ -3,6 +3,75 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Bắn Cá đời B, B3 bước 2: luật Hải Thần (2400) + V600 — bảy mức, mầm hũ 5 000 000, CHECK số mức theo bản (nhánh `portal/mini-genb`)
+
+- **Việc** (plan B3 lead cổng duyệt 14/12, các chốt B-1…B-7): bộ luật của bản 1999 và số tiền riêng của nó. Công tắc 2400 vẫn ĐÓNG.
+  V600 (EF `20261215080000_BanCaHaiThanLevels`) chỉ deploy sau V590 và V591. Dây 1999 (gửi `ip`, `bc` 7 mức…) là B4. Thiết kế:
+  `docs/THIET-KE-BAN-CA.md` §2.7.
+- **Tệp chính**
+  - `Games.BanCa/HaiThan/BanCaHaiThanRules.cs` (mới):
+    - danh mục theo HĐ go88 §4.1: tốc độ `NodePoolConfig1999.js` × 1,005, khác 400 ở kind 4/6/13/16; không 31/911/đầu đàn/64; 11 là cá
+      thường x18;
+    - năm đàn 124/134/182/64/174 ô, thời lượng 72 000/51 000/51 000/41 500/36 442 ms đo từ `FishGroup0x1999.js`; loại cá từng ô ở bảng
+      §2.7;
+    - lịch thả = Core của 400 bỏ 911 và 31, thêm 11 trọng số 45;
+    - phòng 1 và 3; trần 7 mức. `BanCaRules.All` = [400, 2400].
+  - `FishSchedule`: `DragonVisit.Path` 1..`DragonBalls.Paths` (3), rút SAU bên bơi trên cùng dòng riêng của lượt Rồng. Mọi bản đều rút;
+    400 không gửi.
+  - `Sql/V600_banca_hai_than_rules.sql`:
+    - khẳng định không có bàn 2400, và tài khoản hũ 2 400 000 000 003 chưa có bút toán (`entry_seq` > 0 ⇒ RAISE);
+    - UPDATE bảy mức bằng giá trị chữ; mầm phòng 3 = 5 000 000;
+    - `ck_banca_room_levels CHECK (cardinality(bets) <= CASE game_id WHEN 2400 THEN 7 ELSE 10 END)`.
+  - Docs: THIET-KE §2.7 (nguồn từng luật [ẢNH] / [LEAD], bảng đàn, bảy mức từng phòng). HĐ go88 §4.1, §4.3, §4.5, §12.1: sửa ba con
+    trỏ `file:dòng` mà bước 1 làm lệch (`FishKinds.cs:88-130`, `Parades.cs:65-78`, `FishSchedule.cs:144, 215-218`) và chép số đã
+    chốt. THUAT-NGU thêm một dòng.
+- **Nghiệp vụ tiền**
+  - `CatchOdds` không đổi: mỗi phát kỳ vọng = RTP, bất kể danh mục.
+  - Ngọc Rồng: công thức theo chỉ số mức ⇒ 2 %…5 % trên bảy mức. Mức 100 000: 5 %, trả 1 920 000; `jpif` = 1 920 000 × 1…6.
+  - Hũ Rồng 2400: mầm 5 000 000, góp 1 %. Đạn 100 000 ở hũ bằng mầm nổ với 96 % × 100 000 / 5 000 000 = 1,92 %: bài bàn rút
+    20 615 842 thì nổ, 20 615 843 thì không (⌊0,0192 × 2^30⌋).
+  - Lịch sử hũ ảo 2400 (hàm của mầm và mức) tính theo số mới; chưa ai thấy vì công tắc đóng.
+- **Bài**
+  - `HaiThanRulesTests` (8 bài): danh mục đúng bảng HĐ; 4 tốc độ khác 400; không 31 / kind lạ / id 320000 qua 40 pha × 5 hạt giống ×
+    2 phòng (đếm > 20 000 cá); đàn đúng ô và thời lượng; lịch thả; Rồng chỉ phòng 3, `Path` 1..3 đủ cả ba; HaiThan ⊂ ThiemThu (vai trò,
+    hệ số); bảy mức; `Of`.
+  - `BanCaDeskDecisionTests.A_Hai_Than_desk_plays_by_its_versions_rules…`: bàn 2400 dùng luật Hải Thần; ngọc 5 % trả 1 920 000; ngưỡng
+    nổ 1,92 %.
+  - `BanCaHaiThanLevelsMigrationTests` (4 bài, PG, migrate tới V591 rồi gieo dòng thật):
+    - phiên 400 đã nổ hũ, RTP 2400 admin đặt 9 500 ⇒ sau V600: 2400 đúng bảy mức (RTP giữ), mầm 5 000 000; mọi dòng khác trùng từng
+      chữ; kho đọc được, `Rooms.Validate` qua; mầm ghi 5 000 000 dưới `banca:seed:2400:3`;
+    - mức thứ tám của 2400 ⇒ 23514 `ck_banca_room_levels`;
+    - có bàn 2400 ⇒ dừng;
+    - tài khoản hũ đã có mầm 50 000 000 ⇒ dừng; tài khoản có mà chưa bút toán ⇒ qua.
+  - Bốn bài cũ ghim "2400 = bản sao của 400" hoặc mầm 50 000 000 đỏ khi có V600 (lượt đầu, đầu ra nguyên văn). Sửa:
+    - `BanCaAdminVersionsMigrationTests` và `BanCaVersionMigrationTests.Each_Hai_Than_row…` nhận `end: V591` (quy ước của fixture);
+    - `BanCaHaiThanTests.A_stray_coin…` và `BanCaVersionTests.Room_3_of_both_versions…` lấy mầm theo bản.
+  - Golden 400 (`WorldGolden400.jsonl`) xanh, không sửa một dòng. Chuỗi SQL đối soát (227 chuỗi) trùng từng byte với bản trước bước 1.
+- **Đột biến** (mỗi phép từ cây sạch, build=0 trước khi chạy, khôi phục bằng ghi tệp mới):
+  - G1 tốc độ kind 4 của 400 40,2 → 40,3 ⇒ golden + `FishKindsTests` ĐỎ;
+  - G2 dòng Rồng `-3 - index` → `-4 - index` ⇒ golden ĐỎ;
+  - G3 rút `Path` TRƯỚC bên bơi ⇒ golden ĐỎ (phòng 3): chứng minh thứ tự rút giữ nguyên mọi lượt rút của 400 (B-4);
+  - M1 bỏ `ck_banca_room_levels` ⇒ bài V600 ĐỎ (mức thứ tám không bị từ chối);
+  - M2 bàn 2400 dựng bằng luật 400 ⇒ bài bàn 2400 ĐỎ;
+  - M3 thêm kind 31 vào danh mục và lịch thả Hải Thần ⇒ 3 bài `HaiThanRulesTests` ĐỎ;
+  - M4 Rồng lấy id cuối của pha KẾ (pha 30 ⇒ 320000) ⇒ bài 320000 + golden + `FishScheduleTests` ĐỎ;
+  - M5 kho đọc phòng của 400 cho mọi bản ⇒ bài V600 ĐỎ (`Rooms.Validate`: "1 to 7");
+  - M6 bỏ khẳng định "tài khoản hũ chưa có bút toán" ⇒ bài `(seeded: True)` ĐỎ;
+  - M7 bỏ khẳng định "chưa có bàn 2400" ⇒ bài bàn 2400 của V600 ĐỎ.
+- **Bài lượt cuối** (build `--no-incremental`, đầu ra nguyên văn ở tệp):
+  - build 0 lỗi, 0 cảnh báo; `Games.BanCa.Tests` 146/146; Architecture 96/96;
+  - Ledger (`*BanCa*`, `*Reconcil*`, `*LiveMigration*`) 428/429, 1 bỏ qua (bài đo tốc độ);
+  - GameHost `*BanCa*` 91/92. ĐỎ: `BanCaGatewayTests.A_squid_grants_a_laser_whose_beam_is_paid_and_told_after_its_batch_and_fires_once`
+    (cs:624, cần 3 cá thường, có 2). Gốc: hạt của bàn rút bằng `RandomNumberGenerator`. Với ~2 % hạt, 2 s sau khi con mực đầu tiên
+    vào, có dưới 3 cá thường còn bơi trên 4 s. Đo trên 6 001 hạt: mã main `e7a78cc3` và mã bước 2 ghi ra cùng một tệp (trùng từng byte),
+    122/6 001 hạt dưới 3 ⇒ lỗi có sẵn của bài, không do bước 2. Sửa bài ở commit kế.
+- **Cạm bẫy**
+  - `WorldPlan` là record mà `ParadeKinds` là danh sách: hai literal bằng nhau theo phần tử vẫn khác nhau theo `Equals` ⇒ so danh sách
+    riêng.
+  - Bài migrate-through không ghi `end` chạy luôn migration mới: V600 dừng vì bàn 2400 mà bài V591 gieo. Bài của một migration mà
+    migration sau đổi lại phải ghi `end`.
+  - Tên lớp migration không trùng tên lớp luật (`BanCaHaiThanLevels`, không phải `BanCaHaiThanRules`).
+
 ## 2026-12-14 — Bắn Cá đời B, B3 bước 1: luật theo bản (`BanCaRules`), bản 400 không đổi một byte (nhánh `portal/mini-genb`)
 
 - **Việc** (lead cổng duyệt plan B3 14/12, kiến trúc A; bước 1 gửi riêng trước): tách dữ liệu luật của Thiềm Thừ khỏi tầng họ để

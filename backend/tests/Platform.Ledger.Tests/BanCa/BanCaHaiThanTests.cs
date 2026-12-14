@@ -112,7 +112,7 @@ public sealed class BanCaHaiThanTests(PostgresFixture fixture)
         var game = await BanCaWorld.CreateAsync(db, Ct);
         foreach (var version in BanCaVersions.All)
         {
-            Assert.Equal(BossJackpots.Seed, await game.Store.SeedJackpotAsync(version, RoomKind.Dragon, Ct));
+            Assert.Equal(BanCaHaiThanLevelsMigrationTests.SeedOf(version), await game.Store.SeedJackpotAsync(version, RoomKind.Dragon, Ct));
         }
 
         var clean = await Reconciler(db).RunAsync(Ct);

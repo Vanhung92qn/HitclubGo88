@@ -1,4 +1,5 @@
 using System.Globalization;
+using Games.BanCa.HaiThan;
 using Games.BanCa.ThiemThu;
 
 namespace Games.BanCa;
@@ -82,8 +83,8 @@ public sealed class BanCaRules
         Rooms = [.. _plans.Keys.Order()];
     }
 
-    /// <summary>Every version's rules, each once (<see cref="BanCaVersions.All"/>: Hải Thần's come with step B3's second commit).</summary>
-    public static IReadOnlyList<BanCaRules> All { get; } = [BanCaThiemThuRules.Rules];
+    /// <summary>Every version's rules, each once, in the order of <see cref="BanCaVersions.All"/>.</summary>
+    public static IReadOnlyList<BanCaRules> All { get; } = [BanCaThiemThuRules.Rules, BanCaHaiThanRules.Rules];
 
     public short GameId { get; }
 

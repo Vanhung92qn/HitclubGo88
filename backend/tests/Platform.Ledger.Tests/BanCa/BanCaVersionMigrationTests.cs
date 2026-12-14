@@ -26,6 +26,9 @@ public sealed class BanCaVersionMigrationTests(PostgresFixture fixture)
 
     private const string V590 = "20261214060000_BanCaHaiThan";
 
+    /// <summary>Where Hải Thần's rows are still Thiềm Thừ's copies: V600 gives it its own levels and seed.</summary>
+    private const string V591 = "20261214061000_BanCaAdminVersions";
+
     /// <summary>The tables V590 keys by game, with the order their rows are listed in.</summary>
     private static readonly (string Table, string Order)[] Tables =
     [
@@ -176,18 +179,22 @@ public sealed class BanCaVersionMigrationTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// Each Hải Thần row V590 writes is Thiềm Thừ's in every column a host reads, on a database of every migration: rooms 1 and 3, room 3's
-    /// jackpot, its virtual board, the guests' switch (whose id, which only 400's kept for the hosts before B2a, V591 dropped). Who changed
-    /// it and when: the migration, as its game switch's row says (the review of V590).
+    /// Each Hải Thần row V590 writes is Thiềm Thừ's in every column a host reads, on a database of every migration up to V591: rooms 1 and
+    /// 3, room 3's jackpot, its virtual board, the guests' switch (whose id, which only 400's kept for the hosts before B2a, V591 dropped).
+    /// Who changed it and when: the migration, as its game switch's row says (the review of V590). V600 then gives Hải Thần its own
+    /// levels and seed (BanCaHaiThanLevelsMigrationTests).
     /// </summary>
     [Fact]
-    public async Task Each_Hai_Than_row_is_Thiem_Thu_s_but_for_the_game()
-    {
-        await using var db = await fixture.CreateDatabaseAsync();
-
-        Assert.Equal(TwinsExpected, await TwinsAsync(db));
-        Assert.Equal(MarksExpected, await MarksAsync(db));
-    }
+    public Task Each_Hai_Than_row_is_Thiem_Thu_s_but_for_the_game() =>
+        fixture.MigrateThroughWithStoresAsync(
+            V591,
+            _ => Task.CompletedTask,
+            async db =>
+            {
+                Assert.Equal(TwinsExpected, await TwinsAsync(db));
+                Assert.Equal(MarksExpected, await MarksAsync(db));
+            },
+            end: V591);
 
     /// <summary>
     /// V590 redefines ledger.compact_rounds as V581 does but for ONE edit: a kept pop carries its version (game.banca_pop_kept.game_id).

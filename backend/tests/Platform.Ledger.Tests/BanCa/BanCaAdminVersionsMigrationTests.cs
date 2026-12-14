@@ -20,6 +20,9 @@ public sealed class BanCaAdminVersionsMigrationTests(PostgresFixture fixture)
 {
     private const string V590 = "20261214060000_BanCaHaiThan";
 
+    /// <summary>Its end: V600 refuses a 2400 desk, which this test seeds (BanCaHaiThanLevelsMigrationTests).</summary>
+    private const string V591 = "20261214061000_BanCaAdminVersions";
+
     private const short ThiemThu = BanCaVersions.ThiemThuGameId;
 
     private const short HaiThan = BanCaVersions.HaiThanGameId;
@@ -169,7 +172,8 @@ public sealed class BanCaAdminVersionsMigrationTests(PostgresFixture fixture)
                 var report = await LedgerInvariants.CheckAsync(db, Ct);
                 Assert.True(report.Accounts > 0);
                 Assert.Empty(report.Violations);
-            });
+            },
+            end: V591);
     }
 
     // -----------------------------------------------------------------------------------------------------------------------------

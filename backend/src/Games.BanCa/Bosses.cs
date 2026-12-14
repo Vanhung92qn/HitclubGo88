@@ -8,6 +8,10 @@ namespace Games.BanCa;
 /// </summary>
 public static class BossJackpots
 {
+    /// <summary>
+    /// Thiềm Thừ's seed (400, V343). A version's seed is its row's in game.banca_jackpot, which the store reads: Hải Thần's room 3 is
+    /// 5 000 000 (V600).
+    /// </summary>
     public const long Seed = 50_000_000;
 
     /// <summary>A bullet's share into its room's jackpot, in parts of ten thousand: 1%, rounded down.</summary>
@@ -40,9 +44,9 @@ public static class BossJackpots
 
 /// <summary>
 /// The dragon of room 3 and its balls (Info_HuRong.png; docs §10.1): every hit on the dragon — its bullet charged as any — drops a
-/// ball to its shooter with a chance that grows with the bullet's level (2% at the room's lowest, +0.5% a level, 6.5% at its tenth),
-/// and a ball pays at once the room's return of the bullet over that chance (×48 at the lowest at 96%): each hit returns the room's
-/// return, rounded down by less than a coin. The seventh ball of a visit is the jackpot itself: it drops by the pop's draw.
+/// ball to its shooter with a chance that grows with the bullet's level (2% at the room's lowest, +0.5% a level: 6.5% at Thiềm Thừ's
+/// tenth, 5% at Hải Thần's seventh), and a ball pays at once the room's return of the bullet over that chance (×48 at the lowest at
+/// 96%): each hit returns the room's return, rounded down by less than a coin. The seventh ball of a visit is the jackpot itself: it drops by the pop's draw.
 /// </summary>
 public static class DragonBalls
 {
@@ -52,6 +56,9 @@ public static class DragonBalls
     public const int ArrivesAtMs = 60_000;
 
     public const int StaysMs = 42_000;
+
+    /// <summary>Hải Thần's client's paths for the dragon: path1..path3 (gfDragon.js:13-17), each ≈ 42 s.</summary>
+    public const int Paths = 3;
 
     /// <summary>The warning (2044) comes this long before the dragon.</summary>
     public const int WarningMs = 4_000;

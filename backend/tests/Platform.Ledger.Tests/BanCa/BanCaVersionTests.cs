@@ -77,13 +77,15 @@ public sealed class BanCaVersionTests(PostgresFixture fixture)
         var world = await BanCaWorld.CreateAsync(db, Ct);
         var house = await world.HouseAsync(Ct);
 
+        // Each its own seed: Thiềm Thừ's 50 000 000, Hải Thần's 5 000 000 (V600).
+        const long haiThanSeed = BanCaHaiThanLevelsMigrationTests.HaiThanSeed;
         Assert.Equal(BossJackpots.Seed, await world.Store.SeedJackpotAsync(BanCaVersions.ThiemThuGameId, RoomKind.Dragon, Ct));
-        Assert.Equal(BossJackpots.Seed, await world.Store.SeedJackpotAsync(BanCaVersions.HaiThanGameId, RoomKind.Dragon, Ct));
+        Assert.Equal(haiThanSeed, await world.Store.SeedJackpotAsync(BanCaVersions.HaiThanGameId, RoomKind.Dragon, Ct));
         // Asked again, each finds its own: nothing more moves.
-        Assert.Equal(BossJackpots.Seed, await world.Store.SeedJackpotAsync(BanCaVersions.HaiThanGameId, RoomKind.Dragon, Ct));
+        Assert.Equal(haiThanSeed, await world.Store.SeedJackpotAsync(BanCaVersions.HaiThanGameId, RoomKind.Dragon, Ct));
 
         Assert.Equal(
-            $"400000000003:{BossJackpots.Seed}:banca:seed:3,2400000000003:{BossJackpots.Seed}:banca:seed:2400:3",
+            $"400000000003:{BossJackpots.Seed}:banca:seed:3,2400000000003:{haiThanSeed}:banca:seed:2400:3",
             await db.ScalarAsync<string>(
                 $"""
                 SELECT string_agg(a.owner_id || ':' || a.balance || ':' || x.idempotency_key, ',' ORDER BY a.owner_id)
@@ -92,7 +94,7 @@ public sealed class BanCaVersionTests(PostgresFixture fixture)
                   JOIN ledger.transaction AS x ON x.id = e.transaction_id
                  WHERE a.kind = {(short)AccountKind.JackpotReal}
                 """));
-        Assert.Equal(house - 2 * BossJackpots.Seed, await world.HouseAsync(Ct));
+        Assert.Equal(house - BossJackpots.Seed - haiThanSeed, await world.HouseAsync(Ct));
     }
 
     [Fact]

@@ -14,7 +14,8 @@ public static class BanCaVersions
     /// <summary>
     /// The gen-B portals' Bắn Cá, Hải Thần (Hitclub, Go88: bundle ktek_fish_1999, lobby id <c>ktf_1999</c>), named after its mini boss
     /// Trấn Hải Thần (docs/cong/go88/HOP-DONG-BAN-CA.md): the canonical id 2400 the lead registered (docs/cong/README.md §5) — no client
-    /// sends it. Its rows come with V590, its switch closed; its rules (seven bullet levels) with step B3, its wire with step B4.
+    /// sends it. Its rows come with V590, its switch closed; its rules with step B3 (Games.BanCa.HaiThan.BanCaHaiThanRules; its seven
+    /// levels and its dragon jackpot's seed in V600), its wire with step B4.
     /// </summary>
     public const short HaiThanGameId = 2400;
 

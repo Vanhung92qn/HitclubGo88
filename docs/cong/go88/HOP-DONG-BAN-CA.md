@@ -137,7 +137,9 @@ Như HĐ §8.1, thêm: đang tự bắn mà ví ≤ 0 ⇒ client dừng bot, g�
   (`F9/T334/FishCellAutoBot1999.js:10-15`; nhãn `LD:27624-31228`) [ĐO]. Ô `Fish_Mini_0` không ghi `fishID` (Cocos bỏ giá trị mặc định 0)
   ⇒ kind 0 [SUY]. Ảnh `SG/Sprites/Info_HeSoCa.png` (27 ô) cùng tập giá trị.
 - Tốc độ: `F9/T338/NodePoolConfig1999.js:12-285` (`FishMultiple: -1` ở mọi mục — hệ số không có trong mã) [ĐỌC]. Server ghi tốc độ client
-  × 1,005 (`backend/src/Games.BanCa/FishKinds.cs:88-130`).
+  × 1,005: `ThiemThu` ở `backend/src/Games.BanCa/ThiemThu/BanCaThiemThuRules.cs:15-57`, `HaiThan` (bước B3) ở
+  `backend/src/Games.BanCa/HaiThan/BanCaHaiThanRules.cs:17-50` — cột cuối bảng dưới là số của `ThiemThu`; `HaiThan` ghi đúng cột
+  "tốc độ 1999" × 1,005.
 
 | kind | hệ số | tốc độ 1999 | server (`ThiemThu`) | ghi chú |
 |---|---|---|---|---|
@@ -172,7 +174,8 @@ cấu hình ⇒ client bỏ im lặng (`G/T231/gfNodePoolConfig.js:345-348`; `G/
 
 ### 4.3 Id cá
 Client bỏ `FishID` 0 và 320000 khi nhận 2007 (mục 3.4). Server đánh số `PhaseOf = (id − 1) / 10 000`
-(`backend/src/Games.BanCa/FishSchedule.cs:144, 215-218`) ⇒ 320000 là id cuối của pha 31 ⇒ bản `HaiThan` không cấp id này.
+(`backend/src/Games.BanCa/FishSchedule.cs:195-199, 391-392`) ⇒ 320000 là id cuối của pha 31 — một pha đàn, không đàn nào tới 10 000
+ô; Rồng chỉ ở pha thường ⇒ bản `HaiThan` không cấp id này (bài `HaiThanRulesTests` quét 40 pha × 5 hạt giống × 2 phòng).
 
 ### 4.4 `rd` của `2002`
 - Có `lf` thì **phải có `lpf`** (mảng, được rỗng): khi nối lại, âm thanh gọi `listFishGroup.find(kind 33)`
@@ -185,13 +188,16 @@ Server gửi `pkd`, `skd`, `lf` theo thứ tự ô; client tự tính mọi vị
 (`F9/T234/gfFishGroupHelper.js:59-63`; Sunwin `cc-common/_restored_scripts/r042/gfFishGroupHelper.ts:44-52`); cá hiện ≈ 4 s sau khi nhận
 (`:65-76, 83-113`). Không có 2032, âm dương, cá đầu đàn, 2055.
 
-| `pkd` | lớp | số ô | hết sau lúc nhận | server `ThiemThu` (`Parades.cs:65-78`) |
+| `pkd` | lớp | số ô | hết sau lúc nhận | server `ThiemThu` (`ThiemThu/BanCaThiemThuRules.cs:66-79`) |
 |---|---|---|---|---|
 | 0 | `F9/T336/FishGroup011999.js` | 124 | ≈ 72 s | 143 ô / 65 000 ms |
 | 1 | `FishGroup021999.js` | 134 | 51 s | 75 / 54 000 |
 | 2 | `FishGroup031999.js` | 182 | 51 s | 182 / 51 000 — **khớp** |
 | 3 | `FishGroup041999.js` | 64 | 41,5 s | 127 / 66 200 |
 | 4 | `FishGroup051999.js` | 174 | ≈ 36,4 s | 59 / 45 000 (âm dương, 2032) |
+
+Bản `HaiThan` (bước B3, `HaiThan/BanCaHaiThanRules.cs`): đúng số ô của cột client, thời lượng 72 000 · 51 000 · 51 000 · 41 500 ·
+36 442 ms; loại cá từng ô do server chọn, bảng ở `docs/THIET-KE-BAN-CA.md` §2.7.
 
 `tf` theo ô: đàn 02–05 trừ `tf/2`, đàn 01 không. Mini boss 33 (`F9/T224/gfMiniBoss33.js`): prefab có ở mọi phòng, đến như một ô của đàn
 [SUY mạnh: bỏ qua `pos`, đọc `buildTick` chữ thường `:146-179`]; giáp 5 món; **2007 xuống** (server) của 33 mang
@@ -301,7 +307,9 @@ tên ảnh + ngôn ngữ của ảnh:
 
 ## 12. Chưa xác định
 
-1. Vị trí của 33 và lính trong đàn; nhịp thả cá và tỉ lệ kind của server gốc (server ta giữ lịch thả của `ThiemThu` với danh mục 1999).
+1. Vị trí của 33 và lính trong đàn (bước B3b). Nhịp thả cá và tỉ lệ kind của server gốc không có nguồn ⇒ lead cổng chốt 14/12 (bước
+   B3): lịch thả của `ThiemThu` bỏ 911 và 31, thêm kind 11 trọng số 45; loại cá từng ô của năm đàn do server chọn — bảng đủ ở
+   `docs/THIET-KE-BAN-CA.md` §2.7.
 2. Phần luật mini boss ảnh không ghi: xác suất phá từng Pháp Bảo, chia thưởng khi nhiều người cùng bắn, nhịp xuất hiện; 33 sống bao lâu
    (≈ 64 s, suy từ `gfMiniBoss33.js:107, 550-587`) — đề xuất kèm RTP ở plan B3b.
 3. `rk` trong 2048 / 2049 là chuỗi hay số; thời lượng thật của `ttl` 1..5.

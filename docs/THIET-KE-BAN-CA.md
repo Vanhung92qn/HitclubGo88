@@ -67,7 +67,7 @@ Ngoài làn (lead làm): gộp `main`, deploy, mở công tắc 400, phát hành
 ## 2. Luật thuần `Games.BanCa` (mới; không I/O, đồng hồ và RNG tiêm vào)
 
 Hai bản: Thiềm Thừ (400) và Hải Thần (2400). Luật chung ở tầng họ `BanCa`; dữ liệu riêng mỗi bản (danh mục cá, đàn, thế giới từng
-phòng, trần mức đạn) ở thư mục của bản (§2.6). Tầng họ không ghi cứng gid (`CLAUDE.md` §2).
+phòng, trần mức đạn) ở thư mục của bản (§2.6; Hải Thần: §2.7). Tầng họ không ghi cứng gid (`CLAUDE.md` §2).
 
 ### 2.1 Danh mục cá (danh mục của bản: `BanCaRules.Kinds`; Thiềm Thừ: `BanCaThiemThuRules`)
 - Chép từ client: tốc độ (`NodePoolConfig1993.ts:35-315`), hệ số theo ảnh `Info_HSC.png` (hợp đồng §5.7), vai trò (thường, ngẫu nhiên, Mực Laser, Cá Bom, Vua Cá, Cá Đầu Đàn, boss).
@@ -129,7 +129,7 @@ phòng, trần mức đạn) ở thư mục của bản (§2.6). Tầng họ kh�
   - thế giới mỗi phòng chỉ thả cá bơi được, chỉ gọi đàn có thật;
   - Rồng chỉ ở phòng 3.
 - **Dữ liệu mỗi bản** ở thư mục của bản: Thiềm Thừ `Games.BanCa/ThiemThu/BanCaThiemThuRules.cs` (nguyên số cũ của `FishKinds`,
-  `Parades`, `WorldPlans`). Các static cũ bị BỎ HẲN để trình biên dịch chỉ ra mọi chỗ phải nói rõ bản.
+  `Parades`, `WorldPlans`); Hải Thần `Games.BanCa/HaiThan/BanCaHaiThanRules.cs` (§2.7). Các static cũ bị BỎ HẲN để trình biên dịch chỉ ra mọi chỗ phải nói rõ bản.
 - **Tầng họ giữ**:
   - kiểu `FishKind` / `FishRole` và hằng số kind dùng chung (`FishKinds`: 27, 32, 43, 64, 911, 11);
   - `ParadeShape`, `WorldPlan`, `FishSchedule` (nhận luật của bản);
@@ -139,6 +139,59 @@ phòng, trần mức đạn) ở thư mục của bản (§2.6). Tầng họ kh�
 - **Bằng chứng 400 không đổi**: `WorldGoldenTests` + `WorldGolden400.jsonl`, chụp bằng mã TRƯỚC khi tách: 3 phòng × 5 hạt giống × 12
   pha. Mỗi thế giới ghi một SHA-256 của toàn bộ mô tả (mỗi cá: id, kind, lúc thả, đường, hết đời, hạn trúng; mỗi lượt Rồng và bên bơi;
   mỗi đàn: kiểu, mốc, ô, đầu đàn), kèm số cá / số ô / số Rồng để chứng minh bài có nhìn thấy dữ liệu.
+
+### 2.7 Bản Hải Thần (2400; bước B3, V600; lead cổng duyệt 14/12)
+
+Dữ liệu: `Games.BanCa/HaiThan/BanCaHaiThanRules.cs`. Hợp đồng dây: `docs/cong/go88/HOP-DONG-BAN-CA.md`. Nguồn từng luật: **[ẢNH]** =
+bắt buộc theo ảnh luật hoặc mã client 1999 (không sửa); **[LEAD]** = lead cổng chốt 14/12 (ảnh không ghi).
+
+- **Danh mục** [ẢNH] (HĐ go88 §4.1):
+  - hệ số kind 0–25 và 30 trùng Thiềm Thừ (ảnh `Info_HeSoCa`, nhãn popup tự bắn);
+  - tốc độ = `NodePoolConfig1999.js:12-285` × 1,005; khác Thiềm Thừ ở 4 kind: 4 = 80,4 · 6 = 40,2 · 13 = 40,2 · 16 = 20,1;
+  - có 27 (mực laser), 43 (cá bom), 32 (Rồng, chỉ phòng 3);
+  - không có 31 (client không bao giờ tạo, `FishManager1999.js:14-18`), 911 và đầu đàn 90/91/92/96/910 (kind 11 là cá thường x18),
+    64 (phòng 4 đóng), 33–37 (bước B3b).
+  - Mỗi kind của Hải Thần trùng Thiềm Thừ ở vai trò và hệ số ⇒ đối soát đọc HỢP hai bản vẫn đúng (bài `HaiThanRulesTests` ghim).
+- **Lịch thả** [LEAD B-1]: bộ trọng số Core của Thiềm Thừ, bỏ 911 (3) và 31 (2), thêm kind 11 trọng số 45; nhịp giữ nguyên (pha thường
+  180 s, khoảng cách 700–1 700 ms, 30 % thành đàn nhỏ 3–6 con cá ≤ x10). Thứ tự xoay đàn [0..4] như 400 [LEAD B-3].
+- **Năm đàn** — số ô và thời lượng [ẢNH] (`FishGroup0x1999.js`; mọi cá hiện 4 s sau mốc nhận 2022, `gfFishGroupHelper.js:65-113`);
+  loại cá từng ô [LEAD B-2]: hàng dài và vòng là cá nhỏ, ô lẻ ở tâm là cá lớn; đàn 2 cùng hình với 1993 ⇒ chép nguyên của 400.
+
+  | `pkd` | lớp | ô | thời lượng từ mốc | loại cá theo thứ tự ô |
+  |---|---|---|---|---|
+  | 0 | `FishGroup011999.js:46-115` | 124 | 72 000 ms (dải 2 + 63 + ≤ 3 s) | đoàn 18: thân 22, bốn con dẫn 12, một con sau 18, hai hàng sáu con 8; hàng 17 + 17 con kind 5; hàng 36 + 36 con kind 1 |
+  | 1 | `FishGroup021999.js:44-118` | 134 | 51 000 ms (cá lớn cuối: 30 + 17 s) | hàng 60 + 60 con kind 0; hai dòng bảy cá lớn, mỗi dòng 13, 14, 16, 18, 19, 21, 22 |
+  | 2 | `FishGroup031999.js:43-133` | 182 | 51 000 ms (`moveTime` 47 s) | như đàn 2 của 400: 40 × 1, 30 × 2, 20 × 3, tâm 4; 40 × 1, 30 × 2, 20 × 3, tâm 5 |
+  | 3 | `FishGroup041999.js:42-70` | 64 | 41 500 ms (17,5 + 20 s) | tám hàng chéo tám con: 5, 6, 7, 8, 6, 5, 8, 7 (hai hàng cùng đường thì cùng loại) |
+  | 4 | `FishGroup051999.js:47-60` | 174 | 36 442 ms (25,33 + 1 280 / 180 s) | vòng 30 + 30 kind 1, 30 + 30 kind 2, 18 + 18 kind 5, 8 + 8 kind 9; hai tâm kind 22 |
+
+- **Id cá**: không cấp 320000 (client hiểu là "không bắt được"). Theo cách đánh số `pha × 10 000 + hạng + 1`, 320000 là hạng 9 999 của
+  pha 31 — một pha đàn, không đàn nào tới 10 000 ô; Rồng chỉ ở pha thường (id (pha + 1) × 10 000, pha chẵn). Bài thuần quét 40 pha ×
+  5 hạt giống × 2 phòng.
+- **Rồng** [LEAD B-4]: `DragonVisit.Path` 1..3 (client đọc `ip`, `gfDragon.js:13-17, 87`; dây ở B4), rút đều **sau** bên bơi, từ dòng
+  ngẫu nhiên riêng của lượt Rồng (`WorldRandom(seed, −3 − pha)`). Thiềm Thừ cũng rút (không gửi) — mọi lượt rút có sẵn của 400 không
+  đổi: `WorldGolden400.jsonl` xanh, không sửa một dòng. Đây là `WorldRandom`, không quyết tiền.
+- **Laser, bom** [LEAD B-5]: số của 400 (mực x50 + ngân sách laser 100; bom x30 + 100–500).
+- **Ngọc Rồng** [LEAD B-6]: công thức theo chỉ số mức (2 % + 0,5 % mỗi mức) ⇒ bảy mức cho 2 %…5 %. Mức 100 000 (mức thứ bảy): ngọc rơi
+  5 %, trả 96 % × 100 000 / 5 % = **1 920 000**; trang `jpif`: 1 920 000 × 1…6.
+- **Mức đạn** [LEAD] — nguồn sự thật là `game.banca_room.bets` (V600 ghi bằng giá trị chữ):
+
+  | phòng | bảy mức | RTP |
+  |---|---|---|
+  | 1 | 100 · 200 · 500 · 1 000 · 2 000 · 5 000 · 10 000 | 96 % |
+  | 3 | 1 000 · 2 000 · 5 000 · 10 000 · 20 000 · 50 000 · 100 000 | 96 % |
+
+  Trần trong mã là giới hạn của client: `BanCaRules.MostBetLevels` (Hải Thần 7 — client có 7 ảnh súng; Thiềm Thừ 10). Trong DB:
+  `ck_banca_room_levels CHECK (cardinality(bets) <= CASE game_id WHEN 2400 THEN 7 ELSE 10 END)` (V600). "Cùng số mức mọi phòng" là luật
+  giữa các dòng, CHECK không giữ được: giữ bằng `Rooms.Validate` và bài trên DB đã migrate. Hiện không lệnh runtime nào ghi `bets`; ai
+  thêm cần gạt mức đạn thì phải kiểm luật này trong cùng giao dịch.
+- **Hũ Rồng 2400** [LEAD B-7]: mầm **5 000 000** (đạn cao nhất 100 000 — một phần mười của 400), góp 1 %. Nổ với xác suất
+  rtp × đạn / hũ: đạn 100 000 ở hũ bằng mầm ⇒ 96 % × 100 000 / 5 000 000 = 1,92 %. V600 chỉ đổi mầm khi tài khoản hũ 2 400 000 000 003
+  chưa có bút toán nào (mầm ghi một lần dưới khoá `banca:seed:2400:3` kèm số tiền; cùng khoá khác số tiền bị từ chối); có ⇒ RAISE.
+  Hũ ảo (`VirtualPops`) là hàm của mầm và mức đạn ⇒ lịch sử ảo của 2400 tính theo số mới. Chưa ai thấy lịch sử cũ vì công tắc 2400
+  đóng từ V590.
+- **Phòng**: 1 và 3. Phòng 4 bị chặn hai lớp: DB không có dòng phòng 4 của 2400 (V590; khoá ngoại từ chối bàn) và luật không có thế
+  giới phòng 4 (`PlanOf(Frog)` ném lỗi). Dây trả `1002 {code:103}` ở B4 (HĐ go88 §8.1).
 
 ## 3. Kiến trúc
 

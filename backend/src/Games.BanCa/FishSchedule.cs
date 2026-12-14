@@ -77,9 +77,11 @@ public sealed record WorldPhase(int Index, PhaseKind Kind, long StartMs, long En
 /// <summary>
 /// The dragon's visit in a normal phase of room 3 (docs/THIET-KE-BAN-CA.md §10.1): <see cref="DragonBalls.ArrivesAtMs"/> into the
 /// phase, for <see cref="DragonBalls.StaysMs"/> — the client's own 42 s from its BuildTick (gfDragon.ts:28-32) — swimming in from
-/// its side (<c>isL</c>); its fish id is the phase's last, which no arrival reaches.
+/// its side (Thiềm Thừ's <c>isL</c>) on one of the paths of Hải Thần's client (its <c>ip</c>, 1 to <see cref="DragonBalls.Paths"/>,
+/// gfDragon.js:13-17, 87): every version draws both, each client reads its own. Its fish id is the phase's last, which no arrival
+/// reaches.
 /// </summary>
-public sealed record DragonVisit(long FishId, long AtMs, bool FromLeft)
+public sealed record DragonVisit(long FishId, long AtMs, bool FromLeft, int Path)
 {
     /// <summary>When the client's dragon has swum out.</summary>
     public long EndMs => AtMs + DragonBalls.StaysMs;
@@ -300,9 +302,16 @@ public sealed class FishSchedule
         return phase;
     }
 
-    /// <summary>The dragon of normal phase <paramref name="index"/>: its side from a stream of its own, the arrivals' untouched.</summary>
-    private DragonVisit DragonOf(int index, long start) =>
-        new(FishIdOf(index, FishIdsPerPhase - 1), start + DragonBalls.ArrivesAtMs, new WorldRandom(Seed, unchecked(-3 - index)).Chance(50));
+    /// <summary>
+    /// The dragon of normal phase <paramref name="index"/>: its side, then its path, from a stream of its own — the arrivals' untouched,
+    /// and the path drawn after the side, so the side is what it was before the path came (step B3, WorldGoldenTests).
+    /// </summary>
+    private DragonVisit DragonOf(int index, long start)
+    {
+        var random = new WorldRandom(Seed, unchecked(-3 - index));
+        var fromLeft = random.Chance(50);
+        return new(FishIdOf(index, FishIdsPerPhase - 1), start + DragonBalls.ArrivesAtMs, fromLeft, random.Between(1, DragonBalls.Paths));
+    }
 
     private ParadeRun DrawParade(int index, long anchor)
     {
