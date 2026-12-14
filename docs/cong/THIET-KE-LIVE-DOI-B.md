@@ -377,9 +377,13 @@ câu trả lời đó; câu 2, 5 lead cổng chốt 14/12; câu 4 (mã chuẩn) 
 | 7 | DB Sunwin có vé video gid ngoài 13 game không | `SELECT game_id, count(*) FROM game.live_video_token GROUP BY 1` (chỉ đọc) | Không | Trước gộp L2d: khẳng định hằng 13 game không làm bên nhận cũ mất vé |
 
 Đo 1 — bằng chứng mới từ client (làn Live đời B, 14/12, đọc khi viết L2b; video vẫn là phép quyết định):
-- Bản V2 của controller XĐ Live (`H:T770` / `G:T769 XDLiveControllerV2.ts:1032-1056`) bỏ chỗ vẽ `d1` đồng `chipDo` mà bản V1 có
-  (`T775` / `T774 XDLiveController.ts:1017-1026`); nó chỉ sáng cửa `listBtnEntry[d1]` (cửa `eid` = số đồng TRẮNG: 0 4 Đỏ … 4 4 Trắng) và lưu
-  cầu `d = 4 − d1` (`:1038`, `:1396`).
+- Trong chính game của 2306 (controller V1, `vgmn_109`, lệnh 14xxx): `showResult` vẽ `d1` đồng `chipDo` (`T775` / `T774
+  XDLiveController.ts:1017-1026`) nhưng sáng cửa `listBtnEntry[d1]` (`:1043-1049`; cửa `eid` = số đồng TRẮNG: 0 4 Đỏ … 4 4 Trắng) và lưu cầu
+  `d = 4 − d1` (`:1027-1034`, `:1420-1430`).
+- Bản V2 (`H:T770` / `G:T769 XDLiveControllerV2.ts:1032-1056`) bỏ hẳn chỗ vẽ `chipDo`, chỉ giữ sáng cửa và cầu (`:1038`, `:1396`). Nhưng V2
+  là game KHÁC: `vgmn_111`, lệnh 16000–16020, plugin `xocdia_live_v2_gateway_plugin` (`T769/XDLiveMessageV2.ts:2-23`,
+  `XDLiveWSRequestHandlerV2.ts:15-23`), sảnh không có lối vào (`T589/LobbyGameLaunchHandler.ts`) ⇒ chỉ là bằng chứng phụ (sửa 14/12: bản
+  trước coi V2 là bản mới của cùng game).
 - Nhãn cầu (`:1242`, V1 `:1220`): ván lẻ ghi `1 == d ? "3" : "1"`, ván chẵn ghi `d`. Bảng "KẾT QUẢ / MÔ TẢ / KÝ HIỆU" trong ảnh luật
   `XDLiveFaq.png` (cùng byte ở G và H) ghi 4 đỏ "4", 4 trắng "0", 2 đỏ 2 trắng "2", 1 trắng 3 đỏ "1", 3 trắng 1 đỏ "3". Cả năm dòng chỉ khớp
   khi `d1` = số đồng TRẮNG; với `d1` = số đỏ thì sai bốn dòng trên năm.

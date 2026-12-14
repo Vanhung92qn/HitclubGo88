@@ -180,8 +180,9 @@ Mục mới nhất ở trên cùng.
   - Cả hai: tối thiểu / bước 1 000 (chip nhỏ nhất của cả hai client), trần 5·10^14 mỗi cửa / ván.
 - **Đánh đổi:** sáu cửa XĐ giữ số của 306 (đối soát, lịch sử, trang admin đọc cùng số), cửa thứ bảy = 7; `eid` 0..6 của client ánh xạ ở tầng
   dây (L4). Bộ đọc kết quả viết riêng trong mỗi bản, không gọi sang bản Sunwin (`CLAUDE.md` §2).
-- **Cạm bẫy / phát hiện:** khi đọc client cho L2b, bản V2 của controller XĐ và bảng ký hiệu trong ảnh luật cùng nghiêng về "`d1` = số đồng
-  TRẮNG" (chi tiết: thiết kế §7 đo 1). Nếu video xác nhận thì sửa một chỗ ở `HitResultParser`, không sửa luật. Tới lúc đó công tắc 2306 vẫn đóng.
+- **Cạm bẫy / phát hiện:** khi đọc client cho L2b, chỗ sáng cửa và cầu của chính controller XĐ (V1), bản V2 (game khác: `vgmn_111`, lệnh
+  16xxx) và bảng ký hiệu trong ảnh luật cùng nghiêng về "`d1` = số đồng TRẮNG" (chi tiết: thiết kế §7 đo 1).
+  Nếu video xác nhận thì sửa một chỗ ở `HitResultParser`, không sửa luật. Tới lúc đó công tắc 2306 vẫn đóng.
 - **Kiểm:** TX 24 / 24, XĐ 29 / 29, PG thật 3 / 3; build solution và `tools/live-monitor` 0 / 0; Architecture 96 / 96; `Games.TaiXiu.Tests`
   344 / 344; `Games.XocDia.Tests` 344 / 344; Live của Core 42 / 42; Ledger `Live*` 343 / 343; GameHost `*Live*` 538 / 538 (trên main
   `4d6e3b68`; một lần chạy trước đỏ bài chat có sẵn `LivestreamChatTests.A_rooms_history_is_its_newest_lines…`, chạy riêng đỏ 1 / 3,
