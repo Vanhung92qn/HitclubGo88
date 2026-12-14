@@ -36,6 +36,21 @@ internal interface ISocketDialect
     IReadOnlySet<string> Paths { get; }
 
     /// <summary>
+    /// Whether the client opens the socket of the table server a room names (<c>sid</c>; Sunwin's, docs/THIET-KE-P6.md §4.4) — or
+    /// plays every seat on the one socket it has, and never reads <c>sid</c> (the generation-B wire, docs/cong/go88/HOP-DONG-BAN-CHOI.md
+    /// §5). A client that does not follow it is closed (1012, <see cref="Closing.SeatElsewhere"/>) when its seat is another slot's: it
+    /// reconnects until the host of that slot answers (docs/cong/go88/THIET-KE-BAN-CHOI.md §2).
+    /// </summary>
+    bool FollowsServerId { get; }
+
+    /// <summary>
+    /// Whether <see cref="LoggedIn"/> tells the lobby the notices of its view (<see cref="LoggedInView.Notices"/>, each a toast): only
+    /// notices told are marked shown. One that does not tell them leaves them for the next stake's tile, which shows the first
+    /// (<see cref="TableTileCommand"/>).
+    /// </summary>
+    bool TellsNotices { get; }
+
+    /// <summary>
     /// The handle an opening names its login with — a handle, not a credential: the LogIn frame's credential proves who is there —
     /// or "" for none (refused 401). Never logged: on one wire it is in a header.
     /// </summary>

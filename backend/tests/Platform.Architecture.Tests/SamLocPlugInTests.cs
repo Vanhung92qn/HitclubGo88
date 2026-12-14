@@ -28,10 +28,11 @@ public sealed partial class SamLocPlugInTests
 
     /// <summary>
     /// What a frame for EVERYBODY may hold: players, amounts, the rules' events of an answer, of the play's start, of a play
-    /// and of a round's end, who sits where, the settlement's rows and the rules' marks.
+    /// and of a round's end, who sits where, the settlement's rows and the rules' marks — a seat a chop names (<c>int?</c>), and
+    /// how the table's wire draws its frames (<c>TableWireKind</c>, docs/cong/go88/THIET-KE-BAN-CHOI.md §3.3).
     /// </summary>
     private static readonly string[] PublicValues =
-        ["long", "long?", "SamDeclined", "PlayOpened", "CardsPlayed", "RoundFinished", "PublicView", "ImmutableArray<DealtSeat>", "ImmutableArray<SeatPayout>", "ImmutableArray<SeatMark>", "TableSnapshot", "TimeSpan"];
+        ["long", "long?", "int?", "TableWireKind", "SamDeclined", "PlayOpened", "CardsPlayed", "RoundFinished", "PublicView", "ImmutableArray<DealtSeat>", "ImmutableArray<SeatPayout>", "ImmutableArray<SeatMark>", "TableSnapshot", "TimeSpan"];
 
     /// <summary>What only the rules make: how a round ended, and everything they say happened in one.</summary>
     private static readonly string[] MadeByTheRules =

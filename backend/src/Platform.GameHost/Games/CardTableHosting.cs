@@ -104,9 +104,10 @@ internal static class CardTableHosting
         services.AddSingleton<ITableGame, TienLenGame>();
         foreach (var variant in SamLocVariants.All)
         {
-            // Every version on every host (Sunwin's 2, Hitclub's and Go88's 2002): a lobby answers only the game a client asks for,
-            // a wire tells only the ids it serves, and a version no portal opens stays closed (its switch, V051 / V572).
-            services.AddSingleton<ITableGame>(new SamLocGame(variant.GameId));
+            // Every version on every host (Sunwin's 2, Hitclub's and Go88's 2002): a lobby answers only the game its wire names
+            // (TableWireTable), and a version no portal opens stays closed (its switch, V051 / V572). Its frames are drawn for the
+            // host's wire.
+            services.AddSingleton<ITableGame>(provider => new SamLocGame(variant.GameId, provider.GetRequiredService<TableWireTable>().Kind));
         }
 
         foreach (var variant in MauBinhVariants.All)
@@ -179,6 +180,8 @@ internal static class CardTableHosting
             GameRefusal = provider.GetService<Realtime.PlayerRestrictions>() is { } restrictions ? restrictions.Refusal : static (_, _) => null,
             ChatRefusal = provider.GetService<Realtime.PlayerRestrictions>() is { } reader ? reader.ChatRefusal : static (_, _) => null,
             Dealer = provider.GetRequiredService<TableDealer>(),
+            // The host's wire, as its socket dialect chose it: a table's snapshot and its own frames are drawn for it.
+            Wire = provider.GetRequiredService<TableWireTable>().Kind,
         });
         services.AddSingleton(provider => new TableHost(
             slot,
@@ -204,7 +207,10 @@ internal static class CardTableHosting
         services.AddSingleton(provider =>
         {
             var host = provider.GetRequiredService<TableHost>();
-            return new RoomServices(new TableHostRooms(host), provider.GetRequiredKeyedService<ISeatRegistry>(StandingKey), host);
+            return new RoomServices(new TableHostRooms(host), provider.GetRequiredKeyedService<ISeatRegistry>(StandingKey), host)
+            {
+                TakesNewSeats = () => host.TakesNewSeats,
+            };
         });
 
         // The card-game bots (docs/THIET-KE-BOT-GAME-BAI.md): the admin's settings and the bots' reserve, read on the

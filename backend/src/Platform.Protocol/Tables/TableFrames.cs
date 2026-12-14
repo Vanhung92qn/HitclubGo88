@@ -19,6 +19,15 @@ public static class TableFrames
 {
     private const long NoReason = 0;
 
+    /// <summary><c>gS</c> of a running round on the generation-B wire (GameBaseController.ts:33-36): Sunwin's is 3.</summary>
+    public const long GenerationBRunning = 4;
+
+    // Index 2 of a [4] whose words the generation-B client shows (MainGameViewModel.ts:178-200).
+    private const long GenerationBWordsShown = 2;
+
+    /// <summary>CREATE_TABLE_RESPONSE of the generation-B client (MessageCardGameHandler.ts:228): the stakes a new table may take.</summary>
+    public const long GenerationBCreateTable = 311;
+
     /// <summary>
     /// JoinRoom accepted: <c>[3, true, 0, rid, ""]</c>. The table list stores index 3 as the room every later room frame
     /// names (TVC:499; LVC:1993-1996) — the table's REAL id, also when the request named a pool. Inside a table the answer
@@ -64,10 +73,19 @@ public static class TableFrames
     /// only to a page still at the table: at the table list the same frame throws the player out to the main lobby with
     /// no words (GamePlayManager.ts:709-719; BFS:162-164, 126-128).
     /// </summary>
-    public static JsonArray SeatTaken(string words)
+    public static JsonArray SeatTaken(string words) => SeatTaken(words, TableWireKind.Sunwin);
+
+    /// <summary>
+    /// <see cref="SeatTaken(string)"/> on <paramref name="wire"/>: the generation-B client shows the words only when index 2 is 2 (and
+    /// then reads index 5 as a string, MainGameViewModel.ts:178-200; docs/cong/go88/HOP-DONG-BAN-CHOI.md §2.9) —
+    /// <c>[4, true, 2, 0, 0, words]</c>. Sunwin's: <c>[4, true, 0, 0, 0, words]</c>.
+    /// </summary>
+    public static JsonArray SeatTaken(string words, TableWireKind wire)
     {
         ArgumentException.ThrowIfNullOrEmpty(words);
-        return Leave(accepted: true, words);
+        return wire == TableWireKind.GenerationB
+            ? [Int(TableWire.LeaveRoomResponse), true, Int(GenerationBWordsShown), Int(0), Int(NoReason), words]
+            : Leave(accepted: true, words);
     }
 
     /// <summary>
@@ -90,6 +108,9 @@ public static class TableFrames
     /// <paramref name="extras"/> merged in after the standard fields (a game's key overwrites a standard one — Mậu Binh's
     /// <c>rmT</c> by phase; Sâm's <c>tfbs</c>). <see cref="TableSnapshot.Phase"/> still says whether a round is on; this is
     /// only the wire number. Pure.
+    /// <para>On the generation-B wire (<see cref="TableSnapshot.Wire"/>) the coarse number of a running round is 4: its client takes
+    /// 4 alone for a round on — every other number is a waiting table whose countdown it starts (GameBaseController.ts:33-36, 70-71;
+    /// docs/cong/go88/HOP-DONG-BAN-CHOI.md §3.2). A game's own number other than the coarse one is the game's to say.</para>
     /// </summary>
     public static JsonArray Snapshot(TableSnapshot snapshot, long gameState, JsonObject? extras)
     {
@@ -119,14 +140,15 @@ public static class TableFrames
                 throw new ArgumentException($"Seat {player.Seat} is outside the table, or a seat or a player is given twice.", nameof(snapshot));
             }
 
-            players.Add(Seat(player));
+            players.Add(Seat(player, snapshot.Wire));
         }
 
+        var running = snapshot.Wire == TableWireKind.GenerationB && snapshot.Phase == TablePhase.Playing && gameState == (long)TablePhase.Playing;
         var body = new JsonObject
         {
             ["cmd"] = Int(TableWire.Snapshot),
             ["b"] = Int(snapshot.Stake),
-            ["gS"] = Int(gameState),
+            ["gS"] = Int(running ? GenerationBRunning : gameState),
             ["rmT"] = Int(snapshot.CountdownMilliseconds),
             ["aid"] = Int(TableWire.Asset),
             ["Mu"] = Int(snapshot.Seats),
@@ -152,7 +174,18 @@ public static class TableFrames
     public static JsonArray SeatJoined(TableSeat player)
     {
         ArgumentNullException.ThrowIfNull(player);
-        return SeatJoined(Seat(player));
+        return SeatJoined(Seat(player, TableWireKind.Sunwin));
+    }
+
+    /// <summary>
+    /// <c>re</c> of a 202 that resumes a running round, as the table's wire spells it: Sunwin's client reads the number 1
+    /// (TienLenFullScreenGameView.ts:805); the generation-B client resumes only on <c>true</c>, compared strictly, and otherwise shows
+    /// "the table is playing, please wait" (GameBaseController.ts:63-69; docs/cong/go88/HOP-DONG-BAN-CHOI.md §3.2).
+    /// </summary>
+    public static JsonNode ResumeMark(TableSnapshot table)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        return table.Wire == TableWireKind.GenerationB ? JsonValue.Create(true) : Int(1);
     }
 
     /// <summary>
@@ -246,6 +279,22 @@ public static class TableFrames
         return Extension(new JsonObject { ["cmd"] = Int(TableWire.Chat), ["uid"] = TableWire.Uid(playerId), ["mgs"] = message });
     }
 
+    /// <summary>
+    /// 102 on <paramref name="wire"/>: the generation-B client writes <c>dn</c> beside the line in its chat log, an empty name without it
+    /// (GameController.ts:863-881; docs/cong/go88/HOP-DONG-BAN-CHOI.md §3.4). Sunwin's is <see cref="Chat(long, string)"/>.
+    /// </summary>
+    public static JsonArray Chat(long playerId, string message, string displayName, TableWireKind wire)
+    {
+        ArgumentNullException.ThrowIfNull(displayName);
+        var frame = Chat(playerId, message);
+        if (wire == TableWireKind.GenerationB)
+        {
+            ((JsonObject)frame[1]!)["dn"] = displayName;
+        }
+
+        return frame;
+    }
+
     /// <summary>106, the answer to "Báo quây": the client shows <c>mgs</c> in a popup (TLFS:793-798).</summary>
     public static JsonArray ReportAnswer(string message)
     {
@@ -331,6 +380,30 @@ public static class TableFrames
         Extension(new JsonObject { ["cmd"] = Int(TableWire.PlayersToInvite), ["us"] = new JsonArray() });
 
     /// <summary>
+    /// 311 of the generation-B client, the stakes its "create a table" popup offers (BaseScene.ts:417-426; docs/cong/go88/
+    /// HOP-DONG-BAN-CHOI.md §2.4): <c>b</c> is required — its <c>.length</c> is read —, and empty the client says "not enough money to
+    /// create a table". Ascending, each once.
+    /// </summary>
+    public static JsonArray StakesToCreate(IReadOnlyList<long> stakes)
+    {
+        ArgumentNullException.ThrowIfNull(stakes);
+        var list = new JsonArray();
+        var last = 0L;
+        foreach (var stake in stakes)
+        {
+            if (stake <= last)
+            {
+                throw new ArgumentException("The stakes are above 0, ascending, each once.", nameof(stakes));
+            }
+
+            last = stake;
+            list.Add(Int(stake));
+        }
+
+        return Extension(new JsonObject { ["cmd"] = Int(GenerationBCreateTable), ["b"] = list });
+    }
+
+    /// <summary>
     /// <c>lr</c> of cmd 100: the room the player still has a seat in — or a house room its page lost the socket at
     /// (IHouseRoomGame.AwayRoom). Present, it makes the client join it — from the lobby scene (LVC:2179-2197) and from inside a
     /// table after every login (TLFS:595-601; XocDiaFullScreenGameView.ts:663-675); absent, a page at a table gives the table
@@ -347,20 +420,33 @@ public static class TableFrames
         return new JsonObject { ["rid"] = Int(room.RoomId), ["sid"] = Int(room.ServerId), ["gid"] = Int(room.GameId) };
     }
 
-    private static JsonObject Seat(TableSeat player)
+    /// <summary>
+    /// A seat's row as <paramref name="wire"/> draws it. The generation-B client hands <c>As</c> to every seat it adds and reads
+    /// <c>As.rM</c> (GameController.ts:427-433; PlayerView.ts:185): without it the first row throws and the table stays blank. It counts
+    /// a seat in the running round by <c>pi</c> (GameController.ts:435) and takes an <c>a</c> with no "Avatar" in it for a random
+    /// picture (PlayerView.ts:194-214): "" draws its first (docs/cong/go88/HOP-DONG-BAN-CHOI.md §3.3).
+    /// </summary>
+    private static JsonObject Seat(TableSeat player, TableWireKind wire)
     {
         ArgumentNullException.ThrowIfNull(player.DisplayName);
         ArgumentException.ThrowIfNullOrEmpty(player.AvatarUrl);
-        return new JsonObject
+        var row = new JsonObject
         {
             ["uid"] = TableWire.Uid(player.PlayerId),
             ["sit"] = Int(player.Seat),
             ["dn"] = player.DisplayName,
             ["m"] = Int(player.Balance),
             ["C"] = player.IsOwner,
-            ["a"] = player.AvatarUrl,
+            ["a"] = wire == TableWireKind.GenerationB ? "" : player.AvatarUrl,
             ["r"] = player.IsReady,
         };
+        if (wire == TableWireKind.GenerationB)
+        {
+            row["As"] = new JsonObject();
+            row["pi"] = player.Dealt;
+        }
+
+        return row;
     }
 
     private static JsonArray Leave(bool accepted, string words) =>
@@ -407,6 +493,7 @@ public sealed record TableSeat(long PlayerId, int Seat, string DisplayName, long
 /// Null otherwise. Public: every seat of the table read it.
 /// </param>
 /// <param name="ResultLeftMilliseconds">With <see cref="Result"/>: what is left of the result phase, in milliseconds.</param>
+/// <param name="Wire">Which client family's frames the table's host speaks (<see cref="TableWireKind"/>): Sunwin's unless the host says.</param>
 public sealed record TableSnapshot(
     long Stake,
     TablePhase Phase,
@@ -415,7 +502,8 @@ public sealed record TableSnapshot(
     IReadOnlyList<TableSeat> Players,
     long CountdownMilliseconds = 0,
     JsonArray? Result = null,
-    long ResultLeftMilliseconds = 0);
+    long ResultLeftMilliseconds = 0,
+    TableWireKind Wire = TableWireKind.Sunwin);
 
 /// <summary><c>ri</c> of 307 / 308 / 313: where to join (TVC:420-424).</summary>
 /// <param name="RoomId"><c>rid</c>: a pool number, or the id of the table the player already sits at.</param>

@@ -153,10 +153,18 @@ internal sealed record OpenedFrame(PlayOpened Opened, ImmutableArray<DealtSeat> 
 /// <param name="Played">The rules' own event of the play. Its cards are the frame's cards: there is no other way to give this frame one.</param>
 /// <param name="Seats">Who sits where in the round.</param>
 /// <param name="ChopAmount"><c>fP.mX</c>: the price of the twos the play chopped, times the stake — on a chop and on no other play.</param>
-internal sealed record PlayedFrame(CardsPlayed Played, ImmutableArray<DealtSeat> Seats, long? ChopAmount) : TableFrame
+/// <param name="ChoppedSeat">The seat chopped, who pays <paramref name="ChopAmount"/>: the generation-B wire names its player (<c>fP.puid</c>).</param>
+/// <param name="Wire">The wire the frame is told on.</param>
+internal sealed record PlayedFrame(
+    CardsPlayed Played, ImmutableArray<DealtSeat> Seats, long? ChopAmount, int? ChoppedSeat, TableWireKind Wire) : TableFrame
 {
     public override JsonArray ToWire() => SamLocFrames.Played(
-        SamLocWireValues.Player(Seats, Played.Seat), SamLocWireValues.Codes(Played.Play.Cards), SamLocWireValues.Player(Seats, Played.NextSeat), ChopAmount);
+        SamLocWireValues.Player(Seats, Played.Seat),
+        SamLocWireValues.Codes(Played.Play.Cards),
+        SamLocWireValues.Player(Seats, Played.NextSeat),
+        ChopAmount,
+        ChopAmount is null || ChoppedSeat is not { } chopped ? null : SamLocWireValues.Player(Seats, chopped),
+        Wire);
 }
 
 /// <summary>703 for a pass — a player's, or the machine's for a seat whose time ran out: the same frame.</summary>

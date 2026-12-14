@@ -569,6 +569,7 @@ internal sealed partial class SocketSession(
                 var end = LoginEnd.None;
                 PlayerBalances balances = default;
                 Standing standing = default;
+                long? seatElsewhere = null;
                 Exception? failure = null;
                 try
                 {
@@ -606,6 +607,15 @@ internal sealed partial class SocketSession(
                         {
                             standing = stands;
                             balances = stands.Balances;
+
+                            // A client that plays every seat on this one socket, with a seat at ANOTHER slot's table: its cmd 100
+                            // cannot send it there, and without lr its page gives the table up (docs/cong/go88/THIET-KE-BAN-CHOI.md
+                            // §2, D1). The socket is closed instead — from the one read of where the player stands, no other —
+                            // and it reconnects until the door of that slot answers it.
+                            if (slot is { } own && !_dialect.FollowsServerId && stands.LastRoom is { } room && room.ServerId != own)
+                            {
+                                seatElsewhere = room.ServerId;
+                            }
                         }
                         else
                         {
@@ -644,6 +654,12 @@ internal sealed partial class SocketSession(
                         return (_connection.Reply(codec, RefusedLogIn(zone, end, IdentityMessages.WhyLoginEnded(end))), LogInResult.Refused);
                     }
 
+                    if (seatElsewhere is { } seatSlot)
+                    {
+                        Log.SeatElsewhere(logger, seatSlot, slot!.Value);
+                        return (Closing.SeatElsewhere, LogInResult.SeatElsewhere);
+                    }
+
                     var loggedIn = LoggedIn(zone, session, signature, balances, joined, codec, standing);
                     if (loggedIn.Result == LogInResult.Succeeded)
                     {
@@ -656,7 +672,7 @@ internal sealed partial class SocketSession(
 
                         // The lobby holds it now.
                         joined = null;
-                        if (loggedIn.Closing is null && standing.Notices is { IsDefaultOrEmpty: false } shown)
+                        if (loggedIn.Closing is null && _dialect.TellsNotices && standing.Notices is { IsDefaultOrEmpty: false } shown)
                         {
                             // Their frames are in the send queue, behind cmd 100 and 104.
                             await MarkShownAsync(_rooms!, shown, cancellationToken);

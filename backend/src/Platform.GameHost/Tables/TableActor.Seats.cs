@@ -246,7 +246,7 @@ internal sealed partial class TableActor
         }
         else
         {
-            _audience.Seal(seat.Place, TableFrames.SeatTaken(words));
+            _audience.Seal(seat.Place, TableFrames.SeatTaken(words, _wire));
         }
 
         _seats[seat.Place] = null;
@@ -514,7 +514,8 @@ internal sealed partial class TableActor
         [.. Seated().Select(Row)],
         CountdownMilliseconds: phase == TablePhase.Waiting && _countdown is { } countdown ? TableFrames.Milliseconds(_time.GetElapsedTime(Now, countdown.DueAt)) : 0,
         Result: _stage == Stage.Showing && _shownResult is { } shown ? TableAudience.Public(shown) : null,
-        ResultLeftMilliseconds: _stage == Stage.Showing && _shownResult is not null ? TableFrames.Milliseconds(_time.GetElapsedTime(Now, _showingUntil)) : 0);
+        ResultLeftMilliseconds: _stage == Stage.Showing && _shownResult is not null ? TableFrames.Milliseconds(_time.GetElapsedTime(Now, _showingUntil)) : 0,
+        Wire: _wire);
 
     /// <summary>
     /// A seat as a snapshot draws it. Holding per round, the money under the name is what the player OWNS at this table:

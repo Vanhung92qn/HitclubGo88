@@ -59,6 +59,9 @@ internal sealed class SamLocRound : ITableRound, IWatchedRound, IRecordedRound
     // Which clock of the asking runs while the seats are asked; nothing once they play.
     private readonly Asking _asking;
 
+    // The wire its frames are told on: a chop's 703 names who pays it on the generation-B wire (SamLocFrames.Played).
+    private readonly TableWireKind _wire;
+
     private SamLocRound(
         ImmutableArray<DealtSeat> seats,
         long stake,
@@ -67,7 +70,8 @@ internal sealed class SamLocRound : ITableRound, IWatchedRound, IRecordedRound
         SamLocRoundTranscript transcript,
         ImmutableArray<RoundEvent> toBegin,
         long clock,
-        Asking asking)
+        Asking asking,
+        TableWireKind wire)
     {
         _seats = seats;
         _stake = stake;
@@ -77,6 +81,7 @@ internal sealed class SamLocRound : ITableRound, IWatchedRound, IRecordedRound
         _toBegin = toBegin;
         _clock = clock;
         _asking = asking;
+        _wire = wire;
     }
 
     /// <summary>The two clocks of the asking (see the remarks of <see cref="SamLocRound"/>).</summary>
@@ -92,8 +97,8 @@ internal sealed class SamLocRound : ITableRound, IWatchedRound, IRecordedRound
         Rest = 2,
     }
 
-    /// <summary>The round of a deal under <paramref name="rules"/>: nothing of it is told yet.</summary>
-    public static SamLocRound Dealt(DealRequest request, Deal deal, SamLocRules rules, int rakeBasisPoints)
+    /// <summary>The round of a deal under <paramref name="rules"/>, told on <paramref name="wire"/>: nothing of it is told yet.</summary>
+    public static SamLocRound Dealt(DealRequest request, Deal deal, SamLocRules rules, int rakeBasisPoints, TableWireKind wire = TableWireKind.Sunwin)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(deal);
@@ -103,7 +108,7 @@ internal sealed class SamLocRound : ITableRound, IWatchedRound, IRecordedRound
         }
 
         var start = Round.Start(deal, rules);
-        return new SamLocRound(request.Seats, request.Stake, rakeBasisPoints, start.State, new SamLocRoundTranscript(deal), start.Events, clock: 0, Asking.None);
+        return new SamLocRound(request.Seats, request.Stake, rakeBasisPoints, start.State, new SamLocRoundTranscript(deal), start.Events, clock: 0, Asking.None, wire);
     }
 
     public RoundStep Begin() =>
@@ -246,7 +251,7 @@ internal sealed class SamLocRound : ITableRound, IWatchedRound, IRecordedRound
     {
         var declaring = state.Phase == RoundPhase.Declaring;
         var keeps = declaring && asking == _asking;
-        var next = new SamLocRound(_seats, _stake, _rakeBasisPoints, state, transcript, toBegin: [], keeps ? _clock : _clock + 1, declaring ? asking : Asking.None);
+        var next = new SamLocRound(_seats, _stake, _rakeBasisPoints, state, transcript, toBegin: [], keeps ? _clock : _clock + 1, declaring ? asking : Asking.None, _wire);
         var tell = ImmutableArray.CreateBuilder<Narration>();
         RoundEnd? end = null;
         foreach (var happened in events)
@@ -271,7 +276,7 @@ internal sealed class SamLocRound : ITableRound, IWatchedRound, IRecordedRound
                     tell.Add(new Narration.Public(new OpenedFrame(opened, _seats)));
                     break;
                 case CardsPlayed played:
-                    tell.Add(new Narration.Public(new PlayedFrame(played, _seats, chop is null ? null : ChopAmount(state, chop))));
+                    tell.Add(new Narration.Public(new PlayedFrame(played, _seats, chop is null ? null : ChopAmount(state, chop), chop?.ChoppedSeat, _wire)));
                     break;
                 case TurnPassed passed:
                     tell.Add(new Narration.Public(new PassedFrame(Player(passed.Seat), Player(passed.NextSeat))));

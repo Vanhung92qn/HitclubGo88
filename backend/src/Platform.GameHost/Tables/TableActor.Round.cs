@@ -138,7 +138,7 @@ internal sealed partial class TableActor
         }
 
         _metrics.Chat("told");
-        _audience.TellAll(TableFrames.Chat(seat.PlayerId, line));
+        _audience.TellAll(TableFrames.Chat(seat.PlayerId, line, seat.DisplayName, _wire));
     }
 
     /// <summary>The first <paramref name="most"/> characters of <paramref name="text"/>, a character above U+FFFF counting as one and never cut in two.</summary>

@@ -244,11 +244,12 @@ internal sealed class SamLocBotPlayer(long playerId, SamLocRules rules, ISeatBra
         _passed.Clear();
         _turn = null;
 
-        // A resume (re 1) says gS 3 while the seats are asked and 4 while they play; a plain snapshot says the table's phase.
-        var resume = TryInteger(payload["re"], out var again) && again == 1;
+        // A resume (re 1; true on the generation-B wire) says gS 3 while the seats are asked and 4 while they play; a plain snapshot
+        // says the table's phase — 3 for a round running on Sunwin's wire, 4 on the generation-B wire (TableFrames.Snapshot).
+        var resume = (TryInteger(payload["re"], out var again) && again == 1) || IsTrue(payload["re"]);
         var phase = TryInteger(payload["gS"], out var told) ? told : 0;
         _places = TryInteger(payload["Mu"], out var places) ? (int)places : _places;
-        _playing = resume || phase == (long)TablePhase.Playing;
+        _playing = resume || phase == (long)TablePhase.Playing || phase == TableFrames.GenerationBRunning;
         var dealt = ImmutableArray.CreateBuilder<string>();
         string? declarer = null;
         foreach (var row in (payload["ps"] as JsonArray ?? []).OfType<JsonObject>())

@@ -81,7 +81,16 @@ public static class SamLocFrames
     /// <c>fP.mX</c>, on a chop of twos and on nothing else: above 0, the client shows "+amount" on this seat and "−amount"
     /// on the seat that played before it, and moves no balance (SFS:1196-1211). Null leaves the key out.
     /// </param>
-    public static JsonArray Played(long playerId, IReadOnlyList<int> cards, long nextPlayerId, long? chopAmount = null)
+    public static JsonArray Played(long playerId, IReadOnlyList<int> cards, long nextPlayerId, long? chopAmount = null) =>
+        Played(playerId, cards, nextPlayerId, chopAmount, choppedPlayerId: null, TableWireKind.Sunwin);
+
+    /// <summary>
+    /// <see cref="Played(long, IReadOnlyList{int}, long, long?)"/> on <paramref name="wire"/>. The generation-B client does not work out
+    /// the loss of the seat chopped: it shows <c>fP.lm</c>, below 0, on the seat <c>fP.puid</c> names (SamLocRemakeController.ts:
+    /// 616-618, 686-697 at Go88; docs/cong/go88/HOP-DONG-BAN-CHOI.md §9.1) — both come with <c>fP.mX</c>, and never without it.
+    /// </summary>
+    /// <param name="choppedPlayerId">With <paramref name="chopAmount"/>: the player of the seat chopped, who pays it.</param>
+    public static JsonArray Played(long playerId, IReadOnlyList<int> cards, long nextPlayerId, long? chopAmount, long? choppedPlayerId, TableWireKind wire)
     {
         ArgumentNullException.ThrowIfNull(cards);
         if (cards.Count == 0)
@@ -93,6 +102,12 @@ public static class SamLocFrames
         if (chopAmount is { } amount)
         {
             played["mX"] = Int(amount > 0 ? amount : throw new ArgumentOutOfRangeException(nameof(chopAmount), amount, "A chop amount is above 0."));
+            if (wire == TableWireKind.GenerationB)
+            {
+                var payer = choppedPlayerId ?? throw new ArgumentNullException(nameof(choppedPlayerId), "A chop told on the generation-B wire names who pays it.");
+                played["puid"] = TableWire.Uid(payer == playerId ? throw new ArgumentException("A seat never chops itself.", nameof(choppedPlayerId)) : payer);
+                played["lm"] = Int(-amount);
+            }
         }
 
         return Extension(new JsonObject { ["cmd"] = Int(SamLocWire.Turn), ["fP"] = played, ["tP"] = Player(nextPlayerId) });
@@ -242,7 +257,8 @@ public static class SamLocFrames
     }
 
     /// <summary>
-    /// 202 with <c>re: 1</c>, for ONE dealt seat that comes back to a running round (SFS:674-748, 858-983): the table's
+    /// 202 with <c>re: 1</c> (<c>true</c> on the generation-B wire, <see cref="TableFrames.ResumeMark"/>), for ONE dealt seat that comes
+    /// back to a running round (SFS:674-748, 858-983): the table's
     /// snapshot, plus <c>gS</c> 3 while the seats are asked and 4 while they play, <c>rmT</c> (what is left of the bar of
     /// the asking, 10,000 at the most, or of the turn, 20,000 at the most), <c>ldc</c> (the play on the table; <c>[]</c>
     /// when the seat to act leads, and while the seats are asked), <c>tfbs</c>, on every row <c>pS</c> and <c>rmC</c>,
@@ -321,11 +337,14 @@ public static class SamLocFrames
             throw new ArgumentException("The player a snapshot is for sits at the table.", nameof(resume));
         }
 
-        // A clock of the server is longer than the bar the client draws: the frame says the bar's length at the most.
+        // A clock of the server is longer than the bar the client draws: the frame says the bar's length at the most. gS 3 and 4 on
+        // both wires: the generation-B client resumes the play on 4 (GameBaseController.ts:63-79), and draws the asking from 3 on its
+        // other path — it reads the rows and brings its Sâm buttons back whatever the base made of the number
+        // (SamLocRemakeController.ts:266-375 at Go88).
         payload["gS"] = Int(resume.Declaring ? Declaring : Playing);
         payload["rmT"] = Int(Math.Min(resume.MillisecondsLeft, resume.Declaring ? SamLocWire.DeclareBarMilliseconds : SamLocWire.TurnBarMilliseconds));
         payload["tfbs"] = Int(SamLocWire.DeclareBarMilliseconds);
-        payload["re"] = Int(1);
+        payload["re"] = TableFrames.ResumeMark(table);
         payload["ldc"] = Cards(resume.OnTable);
         return frame;
     }

@@ -118,4 +118,10 @@ internal static partial class SocketLog
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Socket closed: another process holds the table server's slot {Slot} of its path")]
     public static partial void SlotElsewhere(ILogger logger, int slot);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Socket closed: its player's seat is at slot {SeatSlot}, not this host's slot {Slot}, and its client plays every seat on this one socket")]
+    public static partial void SeatElsewhere(ILogger logger, long seatSlot, int slot);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Socket closed: a new seat was asked of this host's slot {Slot}, which takes none now, and its client plays every seat on this one socket")]
+    public static partial void NoNewSeatHere(ILogger logger, int slot);
 }

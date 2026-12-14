@@ -1,0 +1,531 @@
+using System.Net;
+using System.Net.WebSockets;
+using System.Text.Json.Nodes;
+using Games.SamLoc;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
+using Platform.Core.Identity;
+using Platform.GameHost.Games.SamLoc;
+using Platform.GameHost.Realtime;
+using Platform.GameHost.Realtime.Dialects;
+using Platform.GameHost.Tables;
+using Platform.GameHost.Tests.Rooms;
+using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Hosting;
+using Platform.Infrastructure.Tables;
+using Platform.Ledger.Tests.Infrastructure;
+using Platform.Protocol.SamLoc;
+using Platform.Protocol.Tables;
+using Platform.GameHost.Tests.SamLoc;
+using static Platform.GameHost.Tests.SamLoc.TestCards;
+
+namespace Platform.GameHost.Tests.Tables;
+
+/// <summary>
+/// The card tables on the generation-B wire, the game host as it runs for a Hitclub portal (docs/cong/go88/THIET-KE-BAN-CHOI.md, B2;
+/// contract docs/cong/go88/HOP-DONG-BAN-CHOI.md) — its card socket <c>/ws/card</c> with the <c>jwt</c> subprotocol, JSON text, the
+/// host of its slot, the real Sâm 2002, the store, the ledger and the identity service on PostgreSQL. Nothing is faked below the
+/// sockets but the clock and the shuffle. Sâm is the client's gid 2 in every frame and 2002 in every row; a round is played from the
+/// lobby (300, 311, 307, [3]) to its 701 on the ledger; a seat whose socket closed comes back to its round and sees no hand but its
+/// own; and a seat or a new seat of another slot closes the socket 1012 where Sunwin's page is sent to that slot.
+/// </summary>
+public sealed class GenerationBTablesOnPostgresTests(PostgresFixture fixture)
+{
+    private const long Grant = 10_000_000;
+    private const int SamGid = 2;
+
+    // Sâm, two seats: seat 0 leads a two, seat 1 chops it with four sevens and goes out (the round of SamLocOnPostgresTests).
+    private const string LeaderHand = "2s 3c 5d 8h 10s Qc 4h 6s 9d Jh";
+    private const string ChopperHand = "7s 7c 7d 7h 3s 5s 8s 10c Kd Ah";
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task A_round_of_sam_is_played_from_the_generation_b_lobby_under_gid_2_and_settled_on_the_ledger_as_2002()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var host = new GenerationBSlice(db, slot: 1);
+        host.Dealing.Plan(DealOf(firstSeat: 0, LeaderHand, ChopperHand));
+        await host.ServeAsync();
+        var coins = await CoinsAsync(db);
+        var (first, second) = (await host.SignUpAsync("genbsam01", "genbsamshow1"), await host.SignUpAsync("genbsam02", "genbsamshow2"));
+        var (owner, ownerInfo) = await host.CardAsync(first);
+        var (guest, _) = await host.CardAsync(second);
+        Assert.Null(ownerInfo["lr"]);
+
+        // 311: every stake of 2002 whose hold at two seats the grant covers — in the game's order.
+        var sam = host.Services.GetServices<ITableGame>().Single(game => game.GameId == SamLocVariants.PairStraightsGameId);
+        await owner.SendAsync(Lobby(TableFrames.GenerationBCreateTable, SamGid));
+        var stakes = (await owner.NextAsync(TableFrames.GenerationBCreateTable))["b"]!.AsArray().Select(stake => (long)stake!).ToList();
+        Assert.Equal([.. sam.Rules.Stakes.Where(stake => Grant >= sam.ToSit(stake, 2))], stakes);
+        Assert.NotEmpty(stakes);
+
+        // 307 without b or Mu (RC:157-180): the highest stake covered, at the first size — ri names gid 2, never 2002.
+        await owner.SendAsync(Lobby(TableWire.QuickPlay, SamGid));
+        var ticket = (JsonObject)(await owner.NextAsync(TableWire.QuickPlay))["ri"]!;
+        Assert.Equal(((long)SamGid, stakes[^1], 2L), ((long)ticket["gid"]!, (long)ticket["b"]!, (long)ticket["Mu"]!));
+        var pool = (long)ticket["rid"]!;
+        var tableId = await JoinAsync(owner, pool);
+        Assert.Equal(pool, await QuickPlayAsync(guest));
+        Assert.Equal(tableId, await JoinAsync(guest, pool));
+
+        // 300 once the seat book has both: the pool somebody sits in, its row under gid 2.
+        await GenerationBSlice.UntilAsync(
+            async () => await db.ScalarAsync<long>($"SELECT count(*) FROM game.card_seat WHERE table_id = {tableId} AND left_at IS NULL") == 2,
+            "The seats' rows were never written.");
+        await owner.SendAsync(Lobby(300, SamGid));
+        var row = Assert.Single((await owner.NextAsync(300))["rs"]!.AsArray())!.AsObject();
+        Assert.Equal(((long)SamGid, pool, 2L), ((long)row["gid"]!, (long)row["rid"]!, (long)row["uC"]!));
+
+        // The rows of the generation-B 202: As, pi, an avatar of the client's own (HOP-DONG-BAN-CHOI.md §3.3).
+        var joined = Assert.Single(guest.Of(TableWire.Snapshot));
+        Assert.Equal(1L, (long)joined["gS"]!);
+        Assert.All(joined["ps"]!.AsArray(), seat => Assert.Equal("""{"As":{},"pi":false,"a":""}""", Picked(seat!.AsObject(), "As", "pi", "a")));
+        Assert.Equal((short)SamLocVariants.PairStraightsGameId, await db.ScalarAsync<short>($"SELECT game_id FROM game.card_table WHERE id = {tableId}"));
+
+        var round = await DealAsync(host, tableId, owner, guest);
+        Assert.Equal((short)SamLocVariants.PairStraightsGameId, await db.ScalarAsync<short>($"SELECT game_id FROM game.card_round WHERE id = {round}"));
+        await PlayOutAsync(host, tableId, owner, guest);
+
+        // The chop's 703 names its payer and its loss (fP.puid, fP.lm; SamLocRemakeController.ts:616-618 at Go88): 10 stakes a two.
+        var chop = guest.Of(SamLocWire.Turn).Select(turn => turn["fP"]).OfType<JsonObject>().Single(play => play.ContainsKey("mX"));
+        Assert.Equal((first.PlayerId.ToString(System.Globalization.CultureInfo.InvariantCulture), 10 * stakes[^1], -10 * stakes[^1]), ((string)chop["puid"]!, (long)chop["mX"]!, (long)chop["lm"]!));
+
+        // Settled on the ledger: every coin is where it was, and the 701 tells the balances the database holds.
+        Assert.Equal((short)CardRoundStatus.Settled, await db.ScalarAsync<short>($"SELECT status FROM game.card_round WHERE id = {round}"));
+        Assert.Equal(coins, await CoinsAsync(db));
+        foreach (var seat in new[] { owner, guest })
+        {
+            var finish = Assert.Single(seat.Of(SamLocWire.Finish));
+            Assert.Equal((await host.MoneyAsync(second)).Main, (long)finish["fP"]!["m"]!);
+            Assert.Equal((await host.MoneyAsync(first)).Main, (long)finish["ps"]![0]!["m"]!);
+        }
+
+        // 303 at the table: nobody to invite.
+        await owner.SendAsync(Lobby(303, SamGid));
+        Assert.Equal("""{"cmd":303,"us":[]}""", (await owner.NextAsync(303)).ToJsonString());
+        Assert.Empty(host.Logs.Errors);
+    }
+
+    [Fact]
+    public async Task A_seat_whose_socket_closed_mid_round_is_sent_back_by_lr_and_resumes_seeing_its_own_hand_and_no_other()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var host = new GenerationBSlice(db, slot: 1);
+        host.Dealing.Plan(DealOf(firstSeat: 0, LeaderHand, ChopperHand));
+        await host.ServeAsync();
+        var (first, second) = (await host.SignUpAsync("genbsam03", "genbsamshow3"), await host.SignUpAsync("genbsam04", "genbsamshow4"));
+        var (owner, _) = await host.CardAsync(first);
+        var (guest, _) = await host.CardAsync(second);
+        var pool = await QuickPlayAsync(owner);
+        var tableId = await JoinAsync(owner, pool);
+        await JoinAsync(guest, pool);
+        await DealAsync(host, tableId, owner, guest);
+        await owner.SendAsync(ClientFrames.Room(tableId, SamLocWire.Play, Play("2s")));
+        await host.SettleAsync(tableId, owner, guest);
+
+        // The guest's page loses its socket in the middle of the play; it logs in again (WHB:345-370).
+        guest.Dispose();
+        var (back, info) = await host.CardAsync(second);
+        await ResumesAsync(back, info, tableId, second, ownHand: ChopperHand, otherHand: LeaderHand[3..]);
+
+        // And plays on, on the new socket, to the round's end — past the quiet that follows the 202 of a join.
+        host.PastQuiet();
+        await back.SendAsync(ClientFrames.Room(tableId, SamLocWire.Play, Play("7s 7c 7d 7h")));
+        await host.SettleAsync(tableId, owner, back);
+        await PlayTheRestAsync(host, tableId, owner, back);
+        Assert.True(back.Of(SamLocWire.Finish).Count == 1, $"back: {back.Trail} | owner: {owner.Trail}");
+        Assert.Empty(host.Logs.Errors);
+    }
+
+    [Fact]
+    public async Task A_card_socket_with_a_seat_at_the_other_slot_is_closed_1012_and_back_on_that_slot_resumes_its_round()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var blue = new GenerationBSlice(db, slot: 1);
+        await using var green = new GenerationBSlice(db, slot: 2);
+        green.Dealing.Plan(DealOf(firstSeat: 0, LeaderHand, ChopperHand));
+        await blue.OpenAsync();
+        await green.ServeAsync();
+        var (first, second, third) =
+            (await green.SignUpAsync("genbslot01", "genbslotshow1"), await green.SignUpAsync("genbslot02", "genbslotshow2"), await green.SignUpAsync("genbslot03", "genbslotshow3"));
+        var (owner, _) = await green.CardAsync(first);
+        var (guest, _) = await green.CardAsync(second);
+        var pool = await QuickPlayAsync(owner);
+        var tableId = await JoinAsync(owner, pool);
+        await JoinAsync(guest, pool);
+        await DealAsync(green, tableId, owner, guest);
+        await owner.SendAsync(ClientFrames.Room(tableId, SamLocWire.Play, Play("2s")));
+        await green.SettleAsync(tableId, owner, guest);
+        guest.Dispose();
+        await BeatTogetherAsync(blue, green, second);
+
+        // The page's socket lands on blue: its seat is green's. Closed 1012 — no "logged in", no cmd 100 without lr.
+        using (var wrong = await blue.ConnectAsync(second))
+        {
+            await wrong.SendAsync(GenerationBSlice.LogIn(second));
+            Assert.Equal(((WebSocketCloseStatus)1012, "seat elsewhere"), await wrong.ClosedAsync());
+            Assert.Empty(wrong.Seen);
+        }
+
+        // It reconnects, lands on green, and is sent back to its round (§5 of the design).
+        var (back, info) = await green.CardAsync(second);
+        await ResumesAsync(back, info, tableId, second, ownHand: ChopperHand, otherHand: LeaderHand[3..]);
+
+        // Blue takes no new seat: a player with none is closed 1012 at a tile and at a pool's join, and is never told a room.
+        await BeatTogetherAsync(blue, green, second);
+        var (stranger, strangerInfo) = await blue.CardAsync(third);
+        Assert.Null(strangerInfo["lr"]);
+        await stranger.SendAsync(Lobby(TableWire.QuickPlay, SamGid));
+        Assert.Equal(((WebSocketCloseStatus)1012, "seat elsewhere"), await stranger.ClosedAsync());
+        Assert.Empty(stranger.Of(TableWire.QuickPlay));
+        var (joiner, _) = await blue.CardAsync(third);
+        await joiner.SendAsync(ClientFrames.Join(pool));
+        Assert.Equal(((WebSocketCloseStatus)1012, "seat elsewhere"), await joiner.ClosedAsync());
+        Assert.Empty(joiner.OfType(TableWire.JoinRoomResponse));
+        Assert.Equal(0, await db.ScalarAsync<long>($"SELECT count(*) FROM game.card_seat WHERE player_id = {third.PlayerId}"));
+    }
+
+    [Fact]
+    public async Task Sunwins_table_path_with_a_seat_at_the_other_slot_is_told_where_it_is_and_never_closed_for_it()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var blue = new GenerationBSlice(db, slot: 1, portal: null);
+        await using var green = new GenerationBSlice(db, slot: 2, portal: null);
+        await blue.OpenAsync();
+        await green.ServeAsync(SamLocWire.GameId);
+        var (first, second) = (await green.SignUpAsync("sunslot01", "sunslotshow1"), await green.SignUpAsync("sunslot02", "sunslotshow2"));
+        using var seated = await green.SunwinAsync(first, slot: 2);
+        var tableId = await JoinAsync(seated, new PoolNumber(SamLocWire.GameId, StakeIndex: 0, Seats: 2, CreateNew: false).Encode());
+        await BeatTogetherAsync(blue, green, first);
+
+        // On blue's path: logged in, its cmd 100 names green's slot — the page opens that socket (docs/THIET-KE-P6.md §4.4).
+        using var elsewhere = await blue.SunwinAsync(first, slot: 1);
+        var lastRoom = (JsonObject)elsewhere.Of(TableWire.UserInfo).Single()["lr"]!;
+        Assert.Equal((tableId, 2L, (long)SamLocWire.GameId), ((long)lastRoom["rid"]!, (long)lastRoom["sid"]!, (long)lastRoom["gid"]!));
+
+        // A new seat asked on blue is sent to green's slot.
+        using var stranger = await blue.SunwinAsync(second, slot: 1);
+        await stranger.SendAsync([6, TableWire.Zone, "channelPlugin", new JsonObject { ["cmd"] = TableWire.QuickPlay, ["gid"] = SamLocWire.GameId, ["aid"] = 1, ["Mu"] = 2 }]);
+        Assert.Equal(2L, (long)(await stranger.NextAsync(TableWire.QuickPlay))["ri"]!["sid"]!);
+        Assert.Equal(WebSocketState.Open, stranger.Socket.State);
+    }
+
+    [Fact]
+    public async Task The_wires_tables_name_the_games_a_host_registers_and_sunwins_names_every_one_of_its_own()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var host = new GenerationBSlice(db, slot: 1);
+        await host.OpenAsync();
+        var games = host.Services.GetServices<ITableGame>().Select(game => game.GameId).ToHashSet();
+
+        // Every game of Sunwin's own ids — below 2000 — is on its wire under that id; every game of a wire is one the host plays.
+        Assert.Equal(games.Where(id => id < 2000).Order(), SocketDialects.SunwinTables.Games.Select(game => game.GameId).Order());
+        Assert.All(SocketDialects.SimmsJsonTables.Games, game => Assert.Contains(game.GameId, games));
+        Assert.Same(SocketDialects.SimmsJsonTables, host.Services.GetRequiredService<TableWireTable>());
+        Assert.Equal(TableWireKind.GenerationB, host.Services.GetRequiredService<TableServices>().Wire);
+    }
+
+    /// <summary>
+    /// Both hosts beat until blue knows green's slot for ready — held, swept, beating within <see cref="TableHost.LiveWithin"/> — and
+    /// sends <paramref name="seated"/>'s seat there: the clocks of the tests stand still between their steps, the database's does not.
+    /// </summary>
+    private static async Task BeatTogetherAsync(GenerationBSlice blue, GenerationBSlice green, SignedIn seated)
+    {
+        var rooms = blue.Services.GetRequiredService<RoomServices>().Rooms;
+        var registry = blue.Services.GetRequiredService<ISeatRegistry>();
+        for (var step = 0; step < 4 * (int)(TableHost.BeatEvery / TimeSpan.FromMilliseconds(250)); step++)
+        {
+            var standing = Assert.IsType<StoreAnswer<PlayerStanding>.Done>(await registry.ReadStandingAsync(seated.PlayerId, Ct)).Value;
+            if (step > 0 && await rooms.LastRoomAsync(standing, Ct) is { ServerId: 2 })
+            {
+                return;
+            }
+
+            blue.Clock.Advance(TimeSpan.FromMilliseconds(250));
+            green.Clock.Advance(TimeSpan.FromMilliseconds(250));
+            await Task.Delay(25, Ct);
+        }
+
+        Assert.Fail("Blue never knew green's slot for ready.");
+    }
+
+    /// <summary>
+    /// The page back at its table: cmd 100's <c>lr</c> under gid 2 — no <c>sid</c> —, the join the scene sends with <c>true</c>
+    /// (BS:69-74), and the 202 of a resume, <c>re:true</c> and <c>gS</c> 4 (GameBaseController.ts:63-79). Every frame it is told
+    /// carries cards of its own seat and of no other: the ones the other seat holds are never in a <c>cs</c>.
+    /// </summary>
+    private static async Task ResumesAsync(RoomClient back, JsonObject info, long tableId, SignedIn player, string ownHand, string otherHand)
+    {
+        Assert.Equal($$"""{"gid":{{SamGid}},"rid":{{tableId}},"pwd":""}""", info["lr"]!.ToJsonString());
+        await back.SendAsync([3, TableWire.Zone, tableId, "", true]);
+        var answer = await back.NextAsync();
+        Assert.Equal($"[3,true,0,{tableId},\"\"]", answer.ToJsonString());
+        var resume = await back.NextAsync(TableWire.Snapshot);
+        Assert.Equal(("true", 4L), (resume["re"]!.ToJsonString(), (long)resume["gS"]!));
+        await back.FlushAsync();
+
+        var uid = TableWire.Uid(player.PlayerId);
+        var hidden = Codes(otherHand).ToHashSet();
+        var told = 0;
+        foreach (var frame in back.Seen)
+        {
+            foreach (var holder in Holders(frame))
+            {
+                told++;
+                Assert.Equal(uid, (string?)holder["uid"]);
+                Assert.DoesNotContain(holder["cs"]!.AsArray(), code => hidden.Contains((int)(long)code!));
+            }
+        }
+
+        // It saw data: its own hand, on its own row of the resume.
+        Assert.True(told > 0, "No frame carried a hand.");
+        var own = resume["ps"]!.AsArray().Select(row => row!.AsObject()).Single(row => (string)row["uid"]! == uid);
+        Assert.Equal(Codes(ownHand).Order(), own["cs"]!.AsArray().Select(code => (int)(long)code!).Order());
+        Assert.All(resume["ps"]!.AsArray().Select(row => row!.AsObject()).Where(row => (string)row["uid"]! != uid), row => Assert.False(row.ContainsKey("cs")));
+    }
+
+    /// <summary>Every object of <paramref name="node"/>, at any depth, that carries cards in a <c>cs</c>.</summary>
+    private static IEnumerable<JsonObject> Holders(JsonNode? node) => node switch
+    {
+        JsonObject body => (body["cs"] is JsonArray ? [body] : Array.Empty<JsonObject>()).Concat(body.SelectMany(pair => Holders(pair.Value))),
+        JsonArray array => array.SelectMany(Holders),
+        _ => [],
+    };
+
+    /// <summary>Both ready, the owner last: the round is dealt and held. Both answer "Không Sâm"; the deal animation runs out.</summary>
+    private static async Task<long> DealAsync(GenerationBSlice host, long tableId, RoomClient owner, RoomClient guest)
+    {
+        host.PastQuiet();
+        await guest.SendAsync(ClientFrames.Room(tableId, TableWire.Ready));
+        await host.SettleAsync(tableId, guest, owner);
+        await owner.SendAsync(ClientFrames.Room(tableId, TableWire.Ready));
+        await host.SettleAsync(tableId, owner, guest);
+        Assert.Single(owner.Of(SamLocWire.Deal));
+        Assert.Single(guest.Of(SamLocWire.Deal));
+        foreach (var seat in new[] { guest, owner })
+        {
+            await seat.SendAsync(ClientFrames.Room(tableId, SamLocWire.Declare, Answer(declare: false)));
+            await host.SettleAsync(tableId, owner, guest);
+        }
+
+        host.Clock.Advance(SamLocClock.DealAnimation);
+        await host.SettleAsync(tableId, owner, guest);
+        return await host.Db.ScalarAsync<long>($"SELECT id FROM game.card_round WHERE table_id = {tableId}");
+    }
+
+    private static async Task PlayOutAsync(GenerationBSlice host, long tableId, RoomClient owner, RoomClient guest)
+    {
+        await owner.SendAsync(ClientFrames.Room(tableId, SamLocWire.Play, Play("2s")));
+        await host.SettleAsync(tableId, owner, guest);
+        await guest.SendAsync(ClientFrames.Room(tableId, SamLocWire.Play, Play("7s 7c 7d 7h")));
+        await host.SettleAsync(tableId, owner, guest);
+        await PlayTheRestAsync(host, tableId, owner, guest);
+    }
+
+    /// <summary>After the chop: the owner passes each time, the guest plays its singles out.</summary>
+    private static async Task PlayTheRestAsync(GenerationBSlice host, long tableId, RoomClient owner, RoomClient guest)
+    {
+        foreach (var card in new[] { "3s", "5s", "8s", "10c", "Kd", "Ah" })
+        {
+            await owner.SendAsync(ClientFrames.Room(tableId, SamLocWire.Pass, Pass()));
+            await host.SettleAsync(tableId, owner, guest);
+            await guest.SendAsync(ClientFrames.Room(tableId, SamLocWire.Play, Play(card)));
+            await host.SettleAsync(tableId, owner, guest);
+        }
+    }
+
+    private static async Task<long> QuickPlayAsync(RoomClient client)
+    {
+        await client.SendAsync(Lobby(TableWire.QuickPlay, SamGid));
+        return (long)(await client.NextAsync(TableWire.QuickPlay))["ri"]!["rid"]!;
+    }
+
+    /// <summary>[3,"Simms",rid,""] (TCF:58-86): accepted, then the table's 202. The table's id.</summary>
+    private static Task<long> JoinAsync(RoomClient client, long roomId) => RoomHost.JoinAsync(client, roomId);
+
+    /// <summary>A lobby request as the generation-B client writes it: <c>aid</c> the text "1" (MGVM:46-50), the client's gid.</summary>
+    private static JsonArray Lobby(long command, int gid) =>
+        [6, TableWire.Zone, "channelPlugin", new JsonObject { ["cmd"] = command, ["aid"] = "1", ["gid"] = gid }];
+
+    private static string Picked(JsonObject row, params string[] keys) =>
+        new JsonObject(keys.Select(key => KeyValuePair.Create(key, row[key]?.DeepClone()))).ToJsonString();
+
+    /// <summary>Every coin of the ledger: what a round moves between accounts, it neither makes nor destroys.</summary>
+    private static Task<long> CoinsAsync(TestDatabase db) => db.ScalarAsync<long>("SELECT sum(balance)::bigint FROM ledger.account");
+
+    /// <summary>
+    /// The real game host of a portal — Hitclub's, the generation-B wire; Sunwin's without one — on an in-memory server over the test's
+    /// database, holding <paramref name="slot"/>: everything the program registers; the clock is the test's, the deals the ones it plans.
+    /// </summary>
+    private sealed class GenerationBSlice(TestDatabase db, int slot, string? portal = "hitclub") : GameHostFactory
+    {
+        private static readonly ClientInfo Device = new("device-0001", 4, IPAddress.Loopback, "test-agent/1.0");
+
+        public TestDatabase Db => db;
+
+        public StagedClock Clock { get; } = new(DateTimeOffset.UtcNow);
+
+        public DealingSource Dealing { get; } = new();
+
+        public RoomLogs Logs { get; } = new();
+
+        /// <summary>The LogIn of the card socket (LS:615-620): the access token is the credential.</summary>
+        public static JsonArray LogIn(SignedIn player) =>
+            [1, TableWire.Zone, "", "", new JsonObject { ["agentId"] = "1", ["accessToken"] = player.Tokens.Signature, ["reconnect"] = false }];
+
+        /// <summary>The host up, its slot claimed and swept, round ids drawn.</summary>
+        public async Task OpenAsync()
+        {
+            var tables = Services.GetRequiredService<TableHost>();
+            var patience = System.Diagnostics.Stopwatch.StartNew();
+            while (tables.Serving is null && tables.ExecuteTask is not { IsCompleted: true } && patience.Elapsed < TimeSpan.FromSeconds(20))
+            {
+                Clock.Advance(TimeSpan.FromMilliseconds(250));
+                await Task.Delay(25, Ct);
+            }
+
+            Assert.True(tables.Serving is not null, $"The host of the tables stopped before it served: {tables.ExecuteTask?.Exception?.GetBaseException()}");
+            await StagedClock.InRealTimeAsync(() => Services.GetRequiredService<TableServices>().RoundIds.Left > 0, () => "The pool of round ids was never filled.");
+        }
+
+        /// <summary>Opened, the game's switch opened as an operator opens it (2002 unless named), and its slot made to serve.</summary>
+        public async Task ServeAsync(int gameId = SamLocVariants.PairStraightsGameId)
+        {
+            await OpenAsync();
+            Assert.NotNull(await new GameSwitchStore(db.App).SetAsync((short)gameId, open: true, "the operator", null, Ct));
+            var store = new CardTableStore(db.App, db.Ledger, TimeProvider.System, Microsoft.Extensions.Logging.Abstractions.NullLogger<CardTableStore>.Instance);
+            var switched = await store.SwitchServingAsync(slot, TimeSpan.FromMinutes(10), "test", Ct);
+            Assert.True(switched is ServingSwitch.Switched or ServingSwitch.AlreadyServing, $"The switch to slot {slot} answered {switched}.");
+            var host = Services.GetRequiredService<TableHost>();
+            await AdvanceUntilAsync(() => Task.FromResult(host.TakesNewSeats), TableHost.BeatEvery * 2, $"Slot {slot} never served.");
+        }
+
+        public async Task<SignedIn> SignUpAsync(string username, string displayName)
+        {
+            var result = await Services.GetRequiredService<IIdentityService>().SignUpAsync(new SignupRequest(username, "secret123", displayName, null, Device), Ct);
+            Assert.True(result.Succeeded, result.Error?.Message);
+            return result.Value!;
+        }
+
+        /// <summary>The card socket, admitted by its <c>jwt</c> subprotocol (WSC:29-38), not logged in yet.</summary>
+        public async Task<RoomClient> ConnectAsync(SignedIn player)
+        {
+            var client = Server.CreateWebSocketClient();
+            client.SubProtocols.Add(SimmsJsonSocketDialect.JwtSubProtocol);
+            client.SubProtocols.Add(player.Tokens.WsToken);
+            var socket = await client.ConnectAsync(new Uri(Server.BaseAddress, "/ws/card"), Ct);
+            return new RoomClient(socket, json: true, player.PlayerId);
+        }
+
+        /// <summary>The card socket logged in: [1,true], cmd 100 (its body), 104 and 317 read.</summary>
+        public async Task<(RoomClient Client, JsonObject UserInfo)> CardAsync(SignedIn player)
+        {
+            var client = await ConnectAsync(player);
+            await client.SendAsync(LogIn(player));
+            Assert.Equal("[1,true]", (await client.NextAsync()).ToJsonString());
+            var info = await client.NextAsync(TableWire.UserInfo);
+            await client.NextAsync(104);
+            await client.NextAsync(317);
+            return (client, info);
+        }
+
+        /// <summary>Sunwin's table path of <paramref name="slot"/>, JSON, its card-game zone logged in: [1,true], cmd 100 and 104 read.</summary>
+        public async Task<RoomClient> SunwinAsync(SignedIn player, int slot)
+        {
+            var socket = await Server.CreateWebSocketClient().ConnectAsync(
+                new Uri(Server.BaseAddress, $"/ws/cardgame-s{slot}-json?token={player.Tokens.WsToken}"), Ct);
+            var client = new RoomClient(socket, json: true, player.PlayerId);
+            await client.SendAsync(ClientFrames.LogIn(TableWire.Zone, player.Tokens.Signature));
+            Assert.Equal("[1,true]", (await client.NextAsync()).ToJsonString());
+            await client.NextAsync(TableWire.UserInfo);
+            await client.NextAsync(104);
+            return client;
+        }
+
+        public async Task AdvanceUntilAsync(Func<Task<bool>> there, TimeSpan limit, string never)
+        {
+            var step = TimeSpan.FromMilliseconds(250);
+            for (var moved = TimeSpan.Zero; !await there() && moved < limit; moved += step)
+            {
+                Clock.Advance(step);
+                await Task.Delay(10, Ct);
+            }
+
+            await UntilAsync(there, never);
+        }
+
+        /// <summary>Until the database says so: a wait in real time, with patience and no meaning.</summary>
+        public static async Task UntilAsync(Func<Task<bool>> there, string never)
+        {
+            var patience = System.Diagnostics.Stopwatch.StartNew();
+            while (!await there())
+            {
+                Assert.True(patience.Elapsed < TimeSpan.FromSeconds(15), never);
+                await Task.Delay(20, Ct);
+            }
+        }
+
+        public async Task<(long Main, long Stack)> MoneyAsync(SignedIn player)
+        {
+            var standing = Assert.IsType<StoreAnswer<PlayerStanding>.Done>(await Services.GetRequiredService<ISeatRegistry>().ReadStandingAsync(player.PlayerId, Ct)).Value;
+            return (standing.Balances.Gold, standing.TableStack);
+        }
+
+        public void PastQuiet() => Clock.Advance(TablePolicy.Default.SnapshotQuiet + TimeSpan.FromMilliseconds(2));
+
+        /// <summary>
+        /// Everything sent has had its effect: the sockets' work loops and the table have come to rest. Each flush is a frame of
+        /// the socket's budget (<see cref="SocketConnection.FrameBurst"/>), which refills on the host's clock — the test's, which
+        /// stands still: the clock moves on by what each flush spends, or a round of flushes closes the socket for too many frames.
+        /// </summary>
+        public async Task SettleAsync(long tableId, params RoomClient[] clients)
+        {
+            foreach (var client in clients)
+            {
+                Clock.Advance(SocketConnection.FrameInterval);
+                await client.FlushAsync();
+            }
+
+            var directory = Services.GetRequiredService<TableHost>().Serving!.Directory;
+            await StagedClock.InRealTimeAsync(() => directory.Find(tableId) is null or { Idle: true }, () => "The table never came to rest.");
+            foreach (var client in clients)
+            {
+                Clock.Advance(SocketConnection.FrameInterval);
+                await client.FlushAsync();
+            }
+        }
+
+        protected override FakeTimeProvider StoppingClock => Clock;
+
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            builder.UseSetting("ConnectionStrings:Platform", db.AppConnectionString);
+            builder.UseSetting("Identity:SignupGrant", Grant.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            builder.UseSetting(TableHostOptions.SlotKey, slot.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            if (portal is not null)
+            {
+                builder.UseSetting(Portal.ConfigurationKey, portal);
+            }
+
+            builder.ConfigureLogging(logging =>
+            {
+                logging.AddProvider(Logs);
+                logging.AddFilter<RoomLogs>(null, LogLevel.Error);
+            });
+            builder.ConfigureServices(services =>
+            {
+                services.AddSingleton<TimeProvider>(Clock);
+                services.AddSingleton(RetryJitter.None);
+                services.AddSingleton<IRandomSource>(Dealing);
+                if (portal is not null)
+                {
+                    services.AddSingleton<IPortalStampReader>(new NamedPortalStamp(portal));
+                }
+            });
+        }
+    }
+}

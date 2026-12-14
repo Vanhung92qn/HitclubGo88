@@ -22,7 +22,8 @@ namespace Platform.GameHost.Games.SamLoc;
 /// its rounds, their settlement and its rake are all of the one version the id names.</para>
 /// </remarks>
 /// <param name="gameId">The version's canonical game id; one no version has throws.</param>
-internal sealed class SamLocGame(int gameId) : ITableGame, ISteerableDeal
+/// <param name="wire">The wire its tables are told on (<see cref="TableWireKind"/>): the host's, one for all its tables.</param>
+internal sealed class SamLocGame(int gameId, TableWireKind wire = TableWireKind.Sunwin) : ITableGame, ISteerableDeal
 {
     /// <summary>The named hand of a set hand (docs/THIET-KE-CAN-THIEP-GAME-BAI.md §5): the seat WINS at the deal ("tới trắng").</summary>
     public const string InstantWinHand = "instant_win";
@@ -92,7 +93,7 @@ internal sealed class SamLocGame(int gameId) : ITableGame, ISteerableDeal
         return SamLocRules.Deal.Shuffle([.. request.Seats.Select(dealt => dealt.Seat)], new Shuffle(random), PreviousWinner(request));
     }
 
-    public ITableRound Round(DealRequest request, object drawn) => SamLocRound.Dealt(request, (SamLocRules.Deal)drawn, _variant.Rules, Rules.RakeBasisPoints);
+    public ITableRound Round(DealRequest request, object drawn) => SamLocRound.Dealt(request, (SamLocRules.Deal)drawn, _variant.Rules, Rules.RakeBasisPoints, wire);
 
     public long Strength(object drawn, int seat) => SamLocStrength.Of(((SamLocRules.Deal)drawn).Hands.Single(hand => hand.Seat == seat).Hand);
 

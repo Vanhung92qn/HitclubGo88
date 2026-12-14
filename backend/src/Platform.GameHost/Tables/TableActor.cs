@@ -55,6 +55,13 @@ internal sealed record TableServices(
     /// (docs/THIET-KE-CAN-THIEP-GAME-BAI.md). A host that gives none deals every round the game's own way.
     /// </summary>
     public TableDealer Dealer { get; init; } = TableDealer.Plain;
+
+    /// <summary>
+    /// The wire the host's sockets speak (<see cref="Platform.Protocol.Tables.TableWireKind"/>), chosen once with its socket dialect: every
+    /// snapshot a table draws carries it to its game, and the table's own frames — a seat taken, a chat line — are written for it. A host
+    /// that does not say is Sunwin's, byte for byte as before the generation-B wire came (docs/cong/go88/THIET-KE-BAN-CHOI.md §3.6).
+    /// </summary>
+    public Platform.Protocol.Tables.TableWireKind Wire { get; init; } = Platform.Protocol.Tables.TableWireKind.Sunwin;
 }
 
 /// <summary>Which table: its row's id, its game, its stake, its size, and the claim of the host that opened it.</summary>
@@ -138,6 +145,7 @@ internal sealed partial class TableActor : IClockTarget
     private readonly Func<long, int, string?> _gameRefusal;
     private readonly Func<long, int, string?> _chatRefusal;
     private readonly Func<string, string?> _chatLine;
+    private readonly Platform.Protocol.Tables.TableWireKind _wire;
     private readonly SlotClaim _host;
     private readonly long _stake;
 
@@ -207,6 +215,7 @@ internal sealed partial class TableActor : IClockTarget
         _gameRefusal = services.GameRefusal;
         _chatRefusal = services.ChatRefusal;
         _chatLine = services.ChatLine;
+        _wire = services.Wire;
         _closed = closed;
         _glance = Look();
         _metrics.Opened();

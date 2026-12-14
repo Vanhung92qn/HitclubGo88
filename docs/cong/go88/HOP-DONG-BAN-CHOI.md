@@ -142,15 +142,19 @@ Xuống (BS:264-270 → `onReceiveQuickPlay`, BS:427-465) [AGENT]:
 Bấm một dòng: `hpwd` ⇒ popup mật khẩu ⇒ `[3,"Simms",rid,pwd]`, không thì `[3,"Simms",rid,""]` (TCF:58-86; PPT:16-25) [AGENT].
 
 **Sunwin** đọc `rid` ở chỉ số 2 (`SocketSession.Rooms.cs:184-188`) và bỏ qua phần tử sau [TỰ ĐỌC]; `rid` ≥ 2.000.000.000 là số bể
-(`TableWire.FirstPoolNumber`). ⇒ Đủ cho đời B; phần tử 5, 6 không đổi gì với 1/2/11. Mật khẩu (phần tử 3): bàn mật khẩu chưa có (`THIET-KE-BAN-CHOI.md` §9).
+(`TableWire.FirstPoolNumber`). ⇒ Đủ cho 1/2/11: phần tử 5, 6 không đổi gì. Mật khẩu (phần tử 3): bàn mật khẩu chưa có (`THIET-KE-BAN-CHOI.md` §9).
+**Không đủ cho 5/6/7** (làn "Game bài 2" báo 14/12): client đời B KHÔNG tự gửi 699 sau 202 (Sunwin thì gửi), nên `{m}` của khung 3 sáu
+phần tử là lần mua chip duy nhất lúc vào bàn; bỏ nó thì ghế ngồi 0 chip. Việc mở, chờ lead chốt: `THIET-KE-BAN-CHOI.md` §9.
 
 ### 2.6 Khung 8 — vào phòng theo số
 
 `[8,"Simms",roomId(số),pwd(chuỗi),gameID(số)]`, chỉ từ PJR (PJR:26-40; GPM:387-393) [TỰ ĐỌC GPM]. Nút này chỉ hiện khi profile đặt
 `roomConfig.roomChongQuaySettingData[GAME_NAME].useButtonJoinRoom` — khi đó nó THAY nút chơi nhanh (RC:140-147, 239-242; GCM:1239-1244)
 [AGENT]. **Client không có bộ xử lý trả lời kiểu 8**: trả lời bằng `[3,…]` — PJR tự đóng qua sự kiện `JoinRoom` (PJR:17-24; MGVM:206)
-[AGENT]. Hitclub: hàm có thêm một đối số không dùng, khung gửi đi trùng (mục 8). Sunwin: không có kiểu 8 (`SocketSession.cs:394` chỉ nhận
-3, 4, 5).
+[AGENT]. Hitclub: hàm có thêm một đối số không dùng, khung gửi đi trùng (mục 8). Sunwin: không có kiểu 8 (`SocketSession.cs:393-398` chỉ nhận
+3, 4, 5; kiểu khác ghi log rồi bỏ qua).
+**Kết luận (B2):** không phục vụ. `useButtonJoinRoom` mặc định `false` (`T639/RoomChongQuaySettingData.ts:4`) và cấu hình khởi động của cổng
+không đặt `roomConfig` ⇒ nút không hiện, client không gửi kiểu 8. Muốn bật nút thì là việc riêng (đọc khung 8 như khung 3, kiểm phần tử 4).
 
 ### 2.7 Khung 4 — rời phòng
 
@@ -299,12 +303,12 @@ theo màu gamehost khi deploy): `THIET-KE-BAN-CHOI.md` §2. Các ô `sid` vẫn 
 
 | gid client | Game | Mã chuẩn | Bản luật |
 |---|---|---|---|
-| 1 | Tiến Lên Đếm Lá (`tldl`) | **2001** (đề xuất, chờ cấp) | `HeavyBombs` |
+| 1 | Tiến Lên Đếm Lá (`tldl`) | **2001** (lead chung cấp 14/12; V583, B4) | `HeavyBombs` |
 | 2 | Sâm Lốc (`samlocremake`) | 2002 (đã có, V572) | `PairStraights` |
-| 11 | Tiến Lên Miền Nam (`tlmnremake`) | **3001** (đề xuất, chờ cấp) | `StakeMultiples` |
+| 11 | Tiến Lên Miền Nam (`tlmnremake`) | **3001** (lead chung cấp 14/12; V584, B5) | `StakeMultiples` |
 
 Ô mang gid trên dây bàn:
-- **vào** (gid client ⇒ mã chuẩn): `gid` của 300, 307, 308, 311 (và 313 nếu có); phần tử 4 của khung 8;
+- **vào** (gid client ⇒ mã chuẩn): `gid` của 300, 307, 308, 311 (và 313 nếu có);
 - **ra** (mã chuẩn ⇒ gid client): `rs[].gid` của 300, `ri.gid` của 307/308/313, `lr.gid` của cmd 100.
 
 202 không mang gid. gid client 2 KHÔNG BAO GIỜ được hiểu là mã chuẩn 2 (Sâm Sunwin) trên đời B. gid client không có trong bảng ⇒ coi như
@@ -321,7 +325,7 @@ game không phục vụ (như `SlotWireTable`, `backend/src/Platform.GameHost/Ga
 | 308 có mật khẩu bắt buộc | Sunwin từ chối mọi mật khẩu | vá client V2 |
 | 313 | đời B không gửi | không |
 | khung 3 | trùng | không |
-| khung 8 | **thiếu** | đọc như khung 3 (bỏ phần tử 4 hay kiểm gid — thiết kế §3) |
+| khung 8 | client không gửi (§2.6) | không phục vụ |
 | `[3]` trả lời | trùng | không |
 | `[4]` trả lời | khác ở "server lấy ghế kèm lời" | `t[2] = 2` theo phương ngữ |
 | 202 `gS` đang chơi | **3 ⇒ 4** | theo phương ngữ |
@@ -396,4 +400,5 @@ Như 9.2, cộng:
 
 ## 10. Câu hỏi mở
 
-Gom ở `THIET-KE-BAN-CHOI.md` §8: quyết định của lead (D1–D3), câu hỏi chủ (Q1 mức cược), vá client đề xuất (V1–V4).
+Gom ở `THIET-KE-BAN-CHOI.md` §8: quyết định của lead (D1–D3, Q1 mức cược — chốt 14/12), vá client (V1–V3 lead đồng ý 14/12; V4 chỉ khi
+e2e thấy).

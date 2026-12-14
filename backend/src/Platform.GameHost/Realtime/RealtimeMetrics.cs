@@ -344,6 +344,9 @@ internal static class LogInResult
     /// <summary>The socket closed with 1012: its path is a table server's slot that another process holds.</summary>
     public const string SlotElsewhere = "slot-elsewhere";
 
+    /// <summary>The socket closed with 1012: its player's seat is another slot's, and its client plays every seat on this one socket.</summary>
+    public const string SeatElsewhere = "seat-elsewhere";
+
     /// <summary>The socket closed with 1012: the slot of its path was not swept within <see cref="SocketSession.SlotHold"/>.</summary>
     public const string SlotNotReady = "slot-not-ready";
 }

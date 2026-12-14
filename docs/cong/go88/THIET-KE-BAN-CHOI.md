@@ -41,9 +41,9 @@ hết ván (`deploy/scripts/gamehost.sh:152-170`), và vẫn nằm trong alias `
   `backend/src/Platform.GameHost/Tables/TableHost.cs:146-168`): slot riêng ⇒ `Serve` kể cả khi đang nghỉ dần, `HoldLogIn` khi còn quét.
   Không đọc DB thêm.
 - Sau lần đọc vị thế duy nhất của LogIn (`SocketSession.Rooms.cs`, `StandingAsync`): người chơi có ghế ở slot KHÁC ⇒ đóng 1012
-  (`Closing.SlotElsewhere`). Client nối lại ngay, rồi chờ thêm 2 s mỗi lần, trần 15 s (`T642/WSHandlerBase.ts:345-370`), và Caddy chọn lại.
-- Yêu cầu ghế mới (300 bấm dòng, 307, 308, khung 3 số bể, khung 8) trên host không nhận ghế mới (đang nghỉ dần) ⇒ đóng 1012 thay vì trả
-  `ri` của slot kia (trang đời B sẽ vào phòng trên chính socket này).
+  (`Closing.SeatElsewhere`, lời "seat elsewhere"). Client nối lại ngay, rồi chờ thêm 2 s mỗi lần, trần 15 s (`T642/WSHandlerBase.ts:345-370`), và Caddy chọn lại.
+- Yêu cầu ghế mới (300 bấm dòng, 307, 308, khung 3 số bể) trên host không nhận ghế mới (đang nghỉ dần) ⇒ đóng 1012 thay vì trả
+  `ri` của slot kia (trang đời B sẽ vào phòng trên chính socket này). Khung 8 không phục vụ (mục 3.4).
 - Chỉ đụng đường đời B: Sunwin giữ nguyên `SlotOf` của nó và không có bước đóng sau đọc vị thế (cờ của phương ngữ, mặc định tắt).
 - Đánh đổi: trong cửa sổ đổi màu (vài phút mỗi deploy), một người có ghế rơi nhầm màu phải nối lại trung bình hai lần; ngoài cửa sổ đó chỉ
   một màu chạy, không ai bị đóng.
@@ -86,7 +86,7 @@ Kiểu dây đi vào bàn qua `TableServices` (một thành phần mới, bàn n
 | Sunwin | đồng nhất cho mọi game bàn của Sunwin (danh sách tường minh; một test đòi danh sách = mọi `ITableGame` có mã < 2000) |
 | đời B | 1 ⇒ 2001 · 2 ⇒ 2002 · 11 ⇒ 3001 (+ các dòng của làn "Game bài 2") |
 
-Chiều vào (`CanonicalOf`): `gid` của 300, 307, 308, 311; phần tử 4 của khung 8. Chiều ra (`ClientOf`): `rs[].gid`, `ri.gid`, `lr.gid`.
+Chiều vào (`CanonicalOf`): `gid` của 300, 307, 308, 311. Chiều ra (`ClientOf`): `rs[].gid`, `ri.gid`, `lr.gid`.
 gid không có trong bảng ⇒ game không phục vụ trên dây này (câu "game không có bàn" như hôm nay). Áp ở `TableTileCommand`,
 `TablePoolsCommand`, `BookRoomCommand` và chỗ phương ngữ viết `lr`. Sunwin: đồng nhất ⇒ không byte nào đổi.
 
@@ -114,7 +114,7 @@ Chỉ trong `backend/src/Platform.Protocol/Tables/TableFrames.cs`, nhánh `Gener
 | 311 (mới) | `b` = các mức cược của game mà số dư đủ ngồi; rỗng ⇒ client nói không đủ tiền | `ITableGame.Rules.Stakes` + `ToSit` |
 | 308 | như Sunwin (mật khẩu ⇒ câu f, vá V2 bỏ mật khẩu bắt buộc) | `TableTileCommand` |
 | 303 | `us:[]` | `TableFrames.NobodyToInvite` |
-| khung 8 | đọc như khung 3 với `rid` = phần tử 2; phần tử 4 phải ánh xạ ra game của bàn, không thì từ chối | `SocketSession` (nhánh đời B) |
+| khung 8 | **không phục vụ** (B2): nút gửi nó chỉ hiện khi profile đặt `useButtonJoinRoom`, cổng không đặt ⇒ client không gửi; server bỏ qua kiểu 8 như mọi kiểu lạ (`SocketSession.cs:396-398`) | — |
 | cmd 100 | thêm `lr{gid,rid,pwd:""}` khi có ghế ở slot này | `SimmsJsonSocketDialect.LoggedIn` |
 
 **Mức cược** đến hoàn toàn từ server (`rs[].b`, 311 `b[]`); client không có danh sách nào (`HOP-DONG-BAN-CHOI.md` §2). **Q1** — lead chốt
@@ -181,7 +181,7 @@ tools/doc_refs.py` OK; LF, UTF-8 không BOM.
   - `Realtime/Dialects/SocketDialects.cs`, `SimmsJsonSocketDialect.cs` (`SlotOf`, `lr`, cờ đóng-sau-vị-thế);
   - `Realtime/ZoneCommands.cs` (`ForGenerationB`), `TableTileCommand.cs`, `LobbyTables.cs`;
   - mới `Realtime/TableWireTable.cs` + lệnh 311;
-  - `SocketSession.cs` / `SocketSession.Rooms.cs` (khung 8, đóng 1012 theo D1);
+  - `SocketSession.cs` / `SocketSession.Rooms.cs` (đóng 1012 theo D1; thông báo đời B không đánh dấu đã xem lúc LogIn);
   - `Platform.Protocol/Tables/TableFrames.cs` (kiểu dây), `Tables/TableServices` (mang kiểu dây);
   - `Platform.Protocol/SamLoc/SamLocFrames.cs` (`re`, `fP.puid`/`fP.lm` cho đời B);
   - `deploy/portal/Caddyfile` không đổi (đường `/ws/card` đã có).
@@ -277,7 +277,7 @@ tools/doc_refs.py` OK; LF, UTF-8 không BOM.
 | # | Chốt | Test | Đột biến làm đỏ |
 |---|---|---|---|
 | K1 | cùng `cmd` ở hai game không lẫn | 704 tới bàn Sâm 2002 và 704 tới bàn Liêng của cùng host: mỗi lệnh chỉ tới game của bàn | tra lệnh theo `cmd` toàn host |
-| K2 | gid 2 vào 2002, không bao giờ vào 2 | 300/307/308/khung 8 với gid 2 trên dây đời B | bảng gid đồng nhất |
+| K2 | gid 2 vào 2002, không bao giờ vào 2 | 300/307/311 với gid 2 trên dây đời B | bảng gid đồng nhất |
 | K3 | không lộ lá úp | mục 5, cả ba game, mọi khung | thêm `cs` vào dòng ghế khác |
 | K4 | mức giữ theo bản | 2001 = 112×, 3001 = 16× trên PG; giữ một bản, ván chạy bản kia ⇒ từ chối trước khi tiền đi | `HoldFor` lệch bản |
 | K5 | Miền Nam: đánh tiếp sau người về, cóng bị loại, không chờ bỏ lượt ma | B5 | mục B5 |
@@ -303,12 +303,23 @@ tools/doc_refs.py` OK; LF, UTF-8 không BOM.
   - (b) danh sách khác do chủ đưa;
   - (c) bớt mức cao (vd. tới 1.000.000) cho cổng.
 
+**B2b — mua chip lúc vào bàn (lead duyệt 14/12):** làn này làm; vào bàn 0 chip + câu như 699 rồi đứng dậy theo luật ghế thiếu, không
+từ chối vào bàn (client đã chặn ví < `mMBI` ở 315, BS:393-416). Điều kiện:
+- 699 tổng hợp đi đúng một đường với 699 của client: cùng khoá chống trùng (số lần mua của lần ngồi), cùng giao dịch, cùng câu; không
+  khoá ngẫu nhiên — gói ghi khoá lấy từ đâu;
+- hai khung join giống hệt từ một socket ⇒ đúng một lần mua; khung thứ hai đi đường "đã ngồi" (bài PG đếm dòng sổ cái);
+- thứ tự `[3,true]` → 202 (chip 0) → 699 `{uid, m}` (số tuyệt đối, GC:291-295), cùng người nhận như Sunwin;
+- giữa ván: theo đúng luật 699 hôm nay, không luật riêng cho đường join;
+- chỉ đời B (cờ phương ngữ); bài dây Sunwin: khung join 6 phần tử không đọc `{m}`, byte giữ nguyên, MessagePack + JSON;
+- bài PG + đột biến: `{m}` hợp lệ (bỏ chuyển 699 ⇒ đỏ); ngoài khoảng / ví thiếu ⇒ 0 chip, câu, 0 dòng sổ; `m` −1, 0, 1.5, chuỗi,
+  > 2^53 − 1 ⇒ bỏ, câu "bận"; join trùng ⇒ một lần mua.
+
 **Vá client** (lead đồng ý V1–V3 14/12; V4 chỉ khi e2e thấy; làn Client làm; không hỏi chủ từng vá; ghi "người chơi thấy gì khác" trong gói gửi soát):
 
 | Vá | Chỗ | Vì sao | Người chơi thấy gì khác |
 |---|---|---|---|
 | V1 | Miền Nam: mở vòng mới theo server — bỏ phần tự đoán vòng mới khi có người về (`TLMN:639-650`) và đếm bỏ lượt (`TLMN:981-1002`); server báo vòng mới bằng một ô trong 251 (tên chốt cùng làn Client) | luật backend: nước cuối của người về chặt được; ghế cóng bị loại | sau người về, người kế còn trong vòng được chặn nước cuối thay vì được đánh tự do |
-| V2 | popup tạo bàn: không bắt buộc mật khẩu ở 1/2/11 (`T631/TaoBanViewController.ts:122`) | backend chưa có bàn mật khẩu | tạo được bàn công khai |
+| V2 | popup tạo bàn: không bắt buộc mật khẩu ở 1/2/11, và ở Mậu Binh 4 + Phỏm 8 của làn "Game bài 2" (cùng nhánh TBV:60; lead 14/12) (`T631/TaoBanViewController.ts:122`) | backend chưa có bàn mật khẩu | tạo được bàn công khai |
 | V3 | Sâm: hiện câu từ chối (`SLS:24` ghi đè popup lỗi bằng hàm rỗng) | client kém: nước bị từ chối im lặng | thấy lời từ chối như Tiến Lên |
 | V4 | chỉ khi K8 đỏ: màn Đếm Lá đặt `GAME.TIENLEN` (`TLDLS:15`) | lỗi bản dịch ngược | không |
 
@@ -323,3 +334,18 @@ Giữ nguyên, không vá: Sâm `lt` hiện bất kể dấu `mX` (`HOP-DONG-BAN
 - Caddy dính màu: cửa cổng chia `/ws/card` ngẫu nhiên giữa hai màu; dính màu bằng cookie lúc bắt tay WS sẽ bỏ phần nối lại trong cửa sổ đổi
   màu (D1).
 - Không đá khỏi bàn: client đời B không có đường gửi / nhận (`HOP-DONG-BAN-CHOI.md` §3.4).
+- **Mua chip lúc vào bàn ở 5/6/7 (làn "Game bài 2" báo 14/12; lead duyệt 14/12 ⇒ bước B2b của làn này, sau B2, trước B3; điều
+  kiện ở mục 8):** `[3,"Simms",rid,pwd,null,{m}]`
+  (GPM:378-386) là lần mua duy nhất của client đời B lúc vào bàn — nó không gửi 699 sau 202. Đề xuất: không làm đường tiền mới. Join
+  được nhận ở bàn của game có mua chip, khung có `{m}` ⇒ sau `[3,true,…]` và 202, session chuyển cho bàn một 699 `{m}` của chính ghế đó,
+  qua đường lệnh phòng như client Sunwin tự gửi. Bàn xử bằng `OnBuyInAsync` có sẵn (`backend/src/Platform.GameHost/Tables/TableActor.Stack.cs`):
+  một giao dịch sổ cái, cùng khoảng `[mMBI, MMBI]`, cùng câu từ chối. ⇒ `m` ngoài khoảng / ví không đủ: ghế vẫn ngồi, 0 chip, popup câu
+  từ chối như 699 Sunwin; ghế thiếu chip bị đứng dậy theo luật ghế thiếu (`ShortSince`). `m` không phải số nguyên dương: bỏ, câu "bận"
+  như 699. Chỉ đời B (cờ của phương ngữ), Sunwin không đổi byte. Bài: PG, vào bàn Liêng / Poker có `{m}` ⇒ một giao dịch mua, chip đúng;
+  `m` dưới mức / trên mức / ví không đủ ⇒ 0 chip, câu đúng; Sunwin 5 phần tử không mua gì.
+- Khung 3 với số bể tự chế (B2): số bể mang mã chuẩn, không mang gid client — trang thật chỉ có số bể từ `ri` / `rs` của server, nhưng một
+  khung tự viết có thể xin bể của game KHÔNG thuộc dây đời B (vd. mã 2, Sâm Sunwin). Chưa có chặn riêng theo `TableWireTable`; chặn hôm
+  nay là công tắc game của cổng (game không phải của cổng thì đóng). Chặn theo bảng gid khi một cổng mở game có cả hai bản.
+- Thông báo (bảng `notice`) trên đời B (B2): cmd 100 của đời B không mang thông báo (`TellsNotices` = false) và LogIn không đánh dấu đã
+  xem; thông báo đầu tiên hiện ở lần chạm ô kế tiếp (307 / 308 trả câu `mgs` của nó, `TableTileCommand.cs:93-97`) — như Sunwin khi trang
+  bỏ qua cmd 100.

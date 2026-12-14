@@ -274,6 +274,12 @@ internal sealed partial class SocketSession : ISeatSocket
                 // answer: its release then tells the table, which answered and holds the seat bound to it.
                 Adopt(joined, watch);
                 return _connection.Reply(codec, TableFrames.JoinAccepted(joined.Binding.TableId));
+            case RoomJoin.Refused when pool && !_dialect.FollowsServerId && !tables.TakesNewSeats():
+                // A pool on a host that takes no new seat — its slot retires, or is fenced: a client that joins on the socket
+                // it has cannot be sent to the slot that takes them. Closed, it reconnects to the host that does
+                // (docs/cong/go88/THIET-KE-BAN-CHOI.md §2, D1).
+                Log.NoNewSeatHere(logger, slot ?? 0);
+                return Closing.SeatElsewhere;
             case RoomJoin.Refused refused when pool:
                 return _connection.Reply(codec, TableFrames.JoinRefused(refused.Words));
             default:

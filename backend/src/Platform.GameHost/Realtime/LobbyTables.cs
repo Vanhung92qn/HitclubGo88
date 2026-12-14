@@ -26,6 +26,10 @@ namespace Platform.GameHost.Realtime;
 /// <param name="slot">The table server this host is (<c>Tables:Slot</c>).</param>
 /// <param name="slots">The slots as the store reads them.</param>
 /// <param name="rooms">This host's tables and its slot's door; its registry reads a player's standing and a game's pools.</param>
+/// <param name="wires">
+/// The games the host's wire serves, under the gids its client names them by (<see cref="TableWireTable"/>). Null names every game by
+/// its own id (a host of the tests).
+/// </param>
 internal sealed class LobbyTables(
     int slot,
     ITableSlots slots,
@@ -34,7 +38,8 @@ internal sealed class LobbyTables(
     DatabaseWork database,
     RealtimeMetrics metrics,
     TimeProvider time,
-    ILogger logger)
+    ILogger logger,
+    TableWireTable? wires = null)
 {
     /// <summary>How old the slots and switches a lobby answers from may be.</summary>
     public static readonly TimeSpan ServingFor = TimeSpan.FromSeconds(1);
@@ -55,8 +60,25 @@ internal sealed class LobbyTables(
 
     public RoomServices Rooms => rooms;
 
-    /// <summary>A game this host's tables serve, or null.</summary>
+    /// <summary>A game this host's tables serve, by its canonical id, or null.</summary>
     public ITableGame? Game(long gameId) => _games.GetValueOrDefault(gameId);
+
+    /// <summary>
+    /// The game a request names by its client's gid (<c>gid</c> of 300, 307, 308, 311; <see cref="TableWireTable.CanonicalOf"/>), or null:
+    /// a gid the wire does not serve, or a game this host's tables do not serve. Never the game whose canonical id the gid happens to be.
+    /// </summary>
+    public ITableGame? GameNamed(long clientGameId) =>
+        (wires is null ? clientGameId : (long?)wires.CanonicalOf(clientGameId)) is { } gameId ? Game(gameId) : null;
+
+    /// <summary>
+    /// The gid a frame names a game by (<c>rs[].gid</c>, <c>ri.gid</c>; <see cref="TableWireTable.ClientOf"/>). A game the wire does not
+    /// serve keeps its own id: no lobby answer names one — each answers a game <see cref="GameNamed"/> found, or a seat of the
+    /// portal's own database, whose games are its wire's.
+    /// </summary>
+    public long ClientGameIdOf(long gameId) => wires?.ClientOf(gameId) ?? gameId;
+
+    /// <summary>How the host's wire draws its table frames (<see cref="TableWireTable.Kind"/>); Sunwin's without a table.</summary>
+    public TableWireKind Wire => wires?.Kind ?? TableWireKind.Sunwin;
 
     /// <summary>The slots and the games' switches, no older than <see cref="ServingFor"/>; null when the store did not answer.</summary>
     public Task<TableServing?> ServingAsync(CancellationToken cancellationToken)

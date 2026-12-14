@@ -2421,6 +2421,79 @@ mốc: không làm. Không migration, không chỉ mục, không bớt hay nới
   `HaiThan` giữ (lead chốt), nghĩa là theo mini boss. Đã sửa DOI-CHIEU, bảng mã chuẩn, hợp đồng.
 - **Kiểm**: `tools/doc_refs.py` sạch; tệp LF.
 
+## 2026-12-14 — Bàn game bài đời B, B2: khung bàn chung và Sâm 2002 trên socket card (nhánh `portal/card-table`)
+
+- **Việc** (bước B2 của `cong/go88/THIET-KE-BAN-CHOI.md`; hợp đồng `cong/go88/HOP-DONG-BAN-CHOI.md`): client Go88 / Hitclub chơi bàn game
+  bài trên socket card `/ws/card` của gamehost. Làm một lần cho mọi game bàn đời B: kiểu dây, bảng gid, sảnh bàn, vào lại giữa ván, slot.
+  Game đầu tiên đi qua: Sâm Lốc, gid client 2 ⇒ mã chuẩn 2002 (bản `PairStraights`, V572).
+- **Tệp chính**
+  - Mới: `Platform.Protocol/Tables/TableWireKind.cs` (`Sunwin` / `GenerationB`), `Realtime/TableWireTable.cs` (bảng gid client ↔ mã chuẩn).
+  - `SocketDialects.cs`: `SunwinTables` (đồng nhất, mọi game bàn mã < 2000) và `SimmsJsonTables` (2 ⇒ 2002); `AddSimmsJson` lấy slot của
+    host (`Tables:Slot`) cho socket card.
+  - `SimmsJsonSocketDialect.cs`: `SlotOf("card")` = slot của host; cmd 100 thêm `lr{gid,rid,pwd:""}`; `FollowsServerId` / `TellsNotices`
+    = false.
+  - `ZoneCommands.ForGenerationB` + `TableTileCommand.cs`: 300, 307, 308, 303 và lệnh mới 311 (`CreateTableStakesCommand`); gid vào qua
+    `LobbyTables.GameNamed`, gid ra qua `ClientGameIdOf`.
+  - `SocketSession.cs` / `SocketSession.Rooms.cs`: đóng 1012 "seat elsewhere" (`Closing.SeatElsewhere`) theo D1.
+  - `TableFrames.cs` (dòng ghế `As`/`pi`/`a`, `gS` 4, `ResumeMark`, `SeatTaken`, `Chat`, `StakesToCreate`), `TienLenFrames.cs` /
+    `SamLocFrames.cs` (`re`; 703 chặt thêm `fP.puid`, `fP.lm` trên đời B), `TableActor*` mang kiểu dây (`TableServices.Wire`).
+  - `CardTableHosting.cs`: Sâm nhận kiểu dây khi dựng; `RoomServices.TakesNewSeats` hỏi host.
+  - `HUONG-DAN-DEPLOY.md` §14.5: vận hành cửa sổ đổi màu (≤ 600 s) cho bàn của cổng.
+- **Nghiệp vụ**
+  - 🔴 Không đổi tiền: quyết toán, giữ tiền, sổ cái như Sunwin; số dư ghế đọc từ sổ cái (701 = số dư DB, test PG).
+  - D1 (lead duyệt): client đời B có MỘT socket card, không đổi socket theo `sid` ⇒ socket card là đường slot của chính host. Ghế ở slot
+    khác lúc đăng nhập, hoặc xin ghế mới (307 / 308 / vào bể) ở host không nhận ghế mới ⇒ đóng 1012; client nối lại (WHB:345-370) và Caddy
+    chọn lại. Sunwin không đổi (`FollowsServerId` = true: vẫn gửi `ri.sid` / `lr.sid`, không đóng).
+  - gid client 2 không bao giờ hiểu là mã 2 (Sâm Sunwin) trên đời B. Trên dây Sunwin, gid 2002 giờ là "game không có bàn" (trước: câu
+    "game đóng" của công tắc). Client Sunwin không có game nào gid 2002 ⇒ người chơi không thấy khác.
+  - 311 (popup tạo bàn): mọi mức của game mà số dư đủ ngồi ở cỡ bàn nhỏ nhất, theo thứ tự của game (Q1 lead chốt 14/12).
+  - Thông báo (bảng `notice`) trên đời B: không gửi lúc đăng nhập, không đánh dấu đã xem; ô 307 / 308 kế tiếp trả thông báo đầu tiên.
+  - Khung 8 (vào phòng theo số): không phục vụ. Nút chỉ hiện khi profile đặt `useButtonJoinRoom`; cổng không đặt ⇒ client không gửi.
+    Lệch so với plan (plan ghi đọc khung 8 như khung 3) — đã sửa hợp đồng §2.6 và thiết kế §3.4.
+  - Không bật bot cho đời B (nợ, thiết kế §9). Game 2002 vào với công tắc như cũ (đóng tới khi lead bật).
+- **Kiểm**
+  - `GenerationBTableFramesTests` (10, không DB): dòng ghế đời B, `ResumeMark`, `SeatTaken`, `Chat`, `StakesToCreate`, khung chặt của Sâm
+    (bóc `puid`/`lm` ra thì trùng từng byte bản Sunwin), bảng gid (trùng ⇒ ném lỗi), slot của phương ngữ.
+  - `GenerationBTablesOnPostgresTests` (5, PG thật, host thật của cổng hitclub): một ván Sâm từ sảnh 311 → 307 → `[3]` → 300 → 202 → 700 →
+    703 → 701 dưới gid 2, sổ 2002, tổng xu không đổi; vào lại giữa ván bằng `lr` + K3 (không khung nào mang lá của ghế kia); K7 hai slot;
+    ghim Sunwin (không đóng, vẫn gửi `sid`); bảng gid khớp game host đăng ký.
+  - Bộ đã chạm (build `--no-incremental`, từng lớp; số = liệt kê = chạy = xanh):
+    - không DB / host giả: `GenerationBTableFramesTests` 10, `SamLocFramesTests` 13, `SamLocGameTests` 31, `SamLocVersionsWireTests` 2,
+      `SamLocBotPlayerTests` 12, `SamLocTableRunTests` 4, `RoomLogInTests` 24, `RoomRoutingTests` 17, `RoomTileTests` 56,
+      `CommandReadingTests` 16, `TienLenFramesTests` 19, `TienLenRejoinTests` 25, `TienLenTableRunTests` 2, `TienLenClientCorpusTests` 1,
+      `LobbyDirectoryTests` 7, `CardBotThinkingTests` 6, `CardBotTableTests` 49, `TableHostSocketTests` 3; `SocketGatewayTests` phần đời B
+      (14 phương thức ở `SocketGatewayTests.GenerationB*.cs`) 16;
+    - PG: `GenerationBTablesOnPostgresTests` 5, `SamLocOnPostgresTests` 3, `TableHostOnPostgresTests` 4 (kể cả bài đổi màu, vốn đỏ trên
+      Windows — lần này xanh);
+    - `Platform.Architecture.Tests` 96 (`FrozenSeams`, `PortalNeutrality`, `SamLocPlugInTests`).
+    - e2e client thật hai cổng: chưa — commit kế của B2 (Hitclub qua giao diện, Go88 qua dây).
+    - `SocketGatewayTests` trọn lớp (288 bài) không chạy hết: quá 30 phút; hai bài đỏ dưới tải (Aviator, Xóc Đĩa C5) không thuộc phần bàn.
+  - 🔴 Chốt lá úp của Sâm (`SamLocPlugInTests`) bắt `PlayedFrame` mang hai ô mới: kiểu ô của khung cho cả bàn phải nằm trong danh sách
+    công khai. Thêm `int?` (ghế bị chặt) và `TableWireKind` vào danh sách, có lý do trong mã; bỏ giá trị mặc định của hai ô (bộ đọc ô của
+    chốt không hiểu `= …`).
+  - Đột biến (mỗi phép: sửa, build, chạy bài đích, khôi phục bằng một lần ghi mới; cuối cùng build `--no-incremental`, bài đích xanh lại):
+    - K2 vào — `SimmsJsonTables` gid 2 ⇒ 2: bài PG ván Sâm đỏ (311 trả "game tạm dừng": mã 2 không phải 2002, công tắc đóng);
+    - K2 ra — `ri.gid` mang mã chuẩn: bài PG ván Sâm đỏ (`2002` thay vì `2`);
+    - K3 — mọi dòng của 202 vào lại mang `cs`: 4 bài `SamLocFramesTests` đỏ; bài PG đỏ vì bất biến "một dòng của mình" ném trước;
+      K3b — chép lá vào mọi dòng nhưng giữ bất biến: bài PG đỏ đúng ở chốt của nó (dòng ghế khác có `cs`);
+    - K6 — `TableSnapshot.Wire` mặc định đời B: 7 bài khung Sunwin đỏ (Tiến Lên, Sâm, mặc định); `TableServices.Wire` mặc định đời B: 4 bài
+      bàn thật Sunwin đỏ (`TienLenRejoinTests` 3, `SamLocTableRunTests` 1);
+    - K7 — bỏ đóng lúc đăng nhập: bài hai slot đỏ ở chỗ chờ 1012 sau LogIn; bỏ đóng lúc vào bể: đỏ ở chỗ chờ 1012 sau `[3]`;
+    - dòng ghế đời B thiếu `As`: `GenerationBTableFramesTests` đỏ;
+    - K1 — lệnh phòng nhận bất kể `rid`: `RoomRoutingTests` đỏ ở cả MessagePack và JSON (cùng đường cho mọi phương ngữ; Liêng đời B chưa
+      có — làn "Game bài 2" thêm cặp hai game trên dây đời B khi có).
+- **Cạm bẫy**
+  - Ngân sách khung của socket (40, nạp mỗi 100 ms) nạp theo đồng hồ của host — đồng hồ test đứng yên. Mỗi lần flush của test tốn một
+    khung ⇒ một ván đủ dài đóng socket "too many frames" giữa chừng (ván dừng ở lá thứ 9, không lỗi nào khác). Test đẩy đồng hồ đúng
+    bằng phần flush tiêu.
+  - Sau 202 của lần vào lại, bàn giữ im `SnapshotQuiet` (600 ms) rồi mới kể tiếp: test phải qua khoảng đó, nếu không socket mới không
+    nhận gì dù nước đi của nó vẫn tới bàn.
+  - Lượt test gộp 22 lớp (597 bài) chạy song song cạn kết nối PG của làn (`max_connections` 100 ⇒ `53300`): bài host đỏ "bận" rồi
+    treo. Chạy từng lớp. Lớp nặng: `SocketGatewayTests` (288 bài, > 30 phút), `CardBotTableTests` (49 bài, ~9 phút riêng; dưới tải có
+    bài "bots gone" đỏ, chạy riêng xanh).
+  - Hai host trong một test: host đọc "slot kia sẵn sàng" từ bộ đệm nhịp tim (`LiveWithin` 6 s, đo bằng đồng hồ DB) ⇒ phải đẩy đồng hồ
+    cả hai host tới khi bên này thấy bên kia.
+
 ## 2026-12-14 — Lead: gộp và deploy V581 (Tài Xỉu MD5 M1: quỹ nhà cái, cam kết md5, hàm nén); duyệt việc 2 của làn vòng đời dữ liệu (đối soát chậm)
 
 - **Hai cửa của V581 đều ĐẠT:**

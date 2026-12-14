@@ -1,3 +1,4 @@
+using Games.SamLoc;
 using Npgsql;
 using Platform.GameHost.Games.Dual;
 using Platform.GameHost.Games.House;
@@ -25,6 +26,14 @@ using Platform.Infrastructure.Games.TaiXiu.Classic;
 using Games.TaiXiu.Classic;
 using Games.TaiXiu.Md5;
 using Platform.GameHost.Games.Live.C5;
+using Platform.Protocol.Lieng;
+using Platform.Protocol.MauBinh;
+using Platform.Protocol.Phom;
+using Platform.Protocol.Poker;
+using Platform.Protocol.SamLoc;
+using Platform.Protocol.Tables;
+using Platform.Protocol.TienLen;
+using Platform.Protocol.XiTo;
 
 namespace Platform.GameHost.Realtime.Dialects;
 
@@ -79,6 +88,29 @@ internal static class SocketDialects
     /// </summary>
     internal static SlotWireTable SimmsJsonSlots { get; } = new([new MiniPokerSimmsJsonWire(), new KimCuongAnyTwoWire()]);
 
+    /// <summary>Sunwin's card games, each under its own id, drawn as they always were (docs/cong/go88/THIET-KE-BAN-CHOI.md §3.2, §3.6).</summary>
+    internal static TableWireTable SunwinTables { get; } = new(
+        TableWireKind.Sunwin,
+        [
+            new(TienLenWire.GameId, TienLenWire.GameId),
+            new(SamLocWire.GameId, SamLocWire.GameId),
+            new(MauBinhWire.GameId, MauBinhWire.GameId),
+            new(LiengWire.GameId, LiengWire.GameId),
+            new(PokerWire.GameId, PokerWire.GameId),
+            new(XiToWire.GameId, XiToWire.GameId),
+            new(PhomWire.GameId, PhomWire.GameId),
+        ]);
+
+    /// <summary>
+    /// The generation-B clients' card games (docs/cong/go88/HOP-DONG-BAN-CHOI.md §6): Sâm under the client's 2 is 2002 — never Sunwin's 2.
+    /// Drawn the generation-B way (<see cref="TableWireKind.GenerationB"/>).
+    /// </summary>
+    internal static TableWireTable SimmsJsonTables { get; } = new(
+        TableWireKind.GenerationB,
+        [
+            new(SamLocWire.GameId, SamLocVariants.PairStraightsGameId),
+        ]);
+
     /// <summary>
     /// Sunwin's: every zone request of the host's games (<see cref="ZoneCommands.ForHost"/>), the paths of house rooms only, each
     /// with its own requests (docs/HOP-DONG-PHONG-NHA.md §4) — never one of the wire's other paths — and the card tables and house
@@ -88,6 +120,7 @@ internal static class SocketDialects
         services
             .AddSingleton<ISocketDialect>(SunwinSocketDialect.Instance)
             .AddSingleton(SunwinSlots)
+            .AddSingleton(SunwinTables)
             .AddSingleton<ILobbyJackpotRows>(NoLobbyJackpotRows.Instance)
             .AddSingleton<ITaiXiuWire>(TaiXiuClassicSunwinWire.Instance)
             .AddSingleton<IC5Dialect, SunwinC5Dialect>()
@@ -114,17 +147,23 @@ internal static class SocketDialects
     /// requests the lobby's balance request (cmd 310, step 2.2), the mini slots under their wires (Pha 3 batch 1, step 1), Tài Xỉu on
     /// its wire (step 4), Trên Dưới as Sunwin's (step 5) and Tài Xỉu MD5 (2100, these clients' alone: <see cref="TaiXiuMd5Hosting"/>, composed
     /// with the portal's games, <see cref="AddPortalGames"/>) —
-    /// any other is dropped, as one no game serves —; no house room, no card table: their frames on this wire are later steps'. The
+    /// any other is dropped, as one no game serves —; no house room: its frames on this wire are a later step's. The
     /// lobby's 10000 tells Trên Dưới's and Tài Xỉu's jackpots beside the slots' (step 6).
     /// The Live socket's two games (docs/cong/go88/HOP-DONG-LIVE.md): Tài Xỉu Live's gen-B version with its narrator, chat room and commands
     /// (Live L4b), and Xóc Đĩa Live's (L4c), one narrator and one set of commands each (LiveGenerationBHosting), served HERE and not through
     /// LiveGameCatalog, whose Dual gateway is Sunwin's alone. The admin's game bans still gate every new command. The C5 live tables' game
     /// socket as the clients' C5 bundles speak it (<see cref="SimmsJsonC5Dialect"/>, docs/cong/THIET-KE-C5-DOI-B.md §5).
+    /// <para>On a host that holds card tables (<c>Tables:Slot</c>; docs/cong/go88/THIET-KE-BAN-CHOI.md): the card socket is its
+    /// slot's path, the tables' lobby is served under the wire's gids (<see cref="SimmsJsonTables"/>), and the rooms are reached.</para>
     /// </summary>
-    private static IServiceCollection AddSimmsJson(IServiceCollection services, IConfiguration configuration) =>
-        services
-            .AddSingleton<ISocketDialect>(SimmsJsonSocketDialect.Instance)
+    private static IServiceCollection AddSimmsJson(IServiceCollection services, IConfiguration configuration)
+    {
+        var cardSlot = Tables.TableHostOptions.FromConfiguration(configuration).Slot;
+        var dialect = cardSlot is null ? SimmsJsonSocketDialect.Instance : new SimmsJsonSocketDialect(cardSlot, SimmsJsonTables);
+        return services
+            .AddSingleton<ISocketDialect>(dialect)
             .AddSingleton(SimmsJsonSlots)
+            .AddSingleton(SimmsJsonTables)
             .AddSingleton<ILobbyJackpotRows>(provider => new SimmsJsonLobbyJackpotRows(
                 new TrenDuoiHistoryStore(provider.GetRequiredService<NpgsqlDataSource>()),
                 new TaiXiuClassicJackpotHistoryStore(provider.GetRequiredService<NpgsqlDataSource>()),
@@ -146,10 +185,11 @@ internal static class SocketDialects
                 provider.GetRequiredService<TrenDuoiCommands>(),
                 provider.GetRequiredService<LiveGenerationBCommands<TaiXiuLiveBigSmallGame>>(),
                 provider.GetRequiredService<LiveGenerationBCommands<XocDiaLiveSevenGatesGame>>(),
-                provider.GetRequiredService<TaiXiuMd5Commands>()))
+                provider.GetRequiredService<TaiXiuMd5Commands>(),
+                provider.GetService<LobbyTables>()))
             .AddSingleton(HouseSocketPaths.None)
             .AddSingleton(provider => new SocketServices(
-                SimmsJsonSocketDialect.Instance,
+                dialect,
                 provider.GetRequiredService<DatabaseWork>(),
                 provider.GetRequiredService<BalanceReader>(),
                 provider.GetRequiredService<ZoneCommands>(),
@@ -159,8 +199,9 @@ internal static class SocketDialects
                 provider.GetRequiredService<TickerBoard>(),
                 provider.GetRequiredService<PlayerBudgets>(),
                 provider.GetRequiredService<BadgeQueue>(),
-                rooms: null,
+                rooms: provider.GetService<RoomServices>(),
                 houses: null,
                 housePaths: HouseSocketPaths.None,
                 restrictions: provider.GetRequiredService<PlayerRestrictions>()));
+    }
 }

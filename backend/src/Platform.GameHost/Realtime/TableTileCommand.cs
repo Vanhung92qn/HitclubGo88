@@ -37,6 +37,11 @@ namespace Platform.GameHost.Realtime;
 /// </list>
 /// <para>A room of a game that buys in carries the least and the most a sitting buys there (<c>mMBI</c>, <c>MMBI</c>):
 /// its page BOOKS it (cmd 315) before it joins (TableViewController.ts:425-433).</para>
+/// <para>On a wire whose client never follows <c>sid</c> (the generation-B wire, docs/cong/go88/THIET-KE-BAN-CHOI.md §2, D1): <c>gid</c> is
+/// the client's (<see cref="LobbyTables.GameNamed"/>; <c>ri.gid</c> too), and where the answer would send the page to ANOTHER slot — its
+/// seat there (step 4), or the table server that takes new seats (step 7) — the socket is closed instead
+/// (<see cref="Closing.SeatElsewhere"/>): the page would join on this very socket. It reconnects, and the door it lands at next answers
+/// it.</para>
 /// <para>Steps 1, 4, 5 and 6 come from ONE read of where the player stands (<see cref="LobbyTables.StandingAsync"/>);
 /// steps 2 and 7 from the lobby's shared read of the slots and switches. A read that fails answers d. Nothing here
 /// decides money: the join and the hold read again.</para>
@@ -54,6 +59,12 @@ internal sealed class TableTileCommand(LobbyTables tables, long command) : IZone
     public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
     {
         var (answer, notice) = await AnswerAsync(request, cancellationToken);
+        if (answer is null)
+        {
+            // Another slot's: the page joins on this socket, and this host neither holds that seat nor takes a new one.
+            return Closing.SeatElsewhere;
+        }
+
         var closing = request.Reply(answer);
         if (closing is null && notice is { } shown)
         {
@@ -67,7 +78,8 @@ internal sealed class TableTileCommand(LobbyTables tables, long command) : IZone
     public Closing? Refuse(ZoneRequest request, Unserved why) =>
         request.Reply(Words(why == Unserved.NotLoggedIn ? IdentityMessages.SessionEnded : TableWords.Busy));
 
-    private async Task<(JsonArray Answer, long? Notice)> AnswerAsync(ZoneRequest request, CancellationToken cancellationToken)
+    /// <returns>The answer and the notice it shows; no answer when the socket is closed instead (the generation-B wire).</returns>
+    private async Task<(JsonArray? Answer, long? Notice)> AnswerAsync(ZoneRequest request, CancellationToken cancellationToken)
     {
         var body = request.Body;
         var player = request.Session!.PlayerId;
@@ -85,7 +97,7 @@ internal sealed class TableTileCommand(LobbyTables tables, long command) : IZone
         }
 
         // 2. The game.
-        if (!FrameValues.TryInteger(body["gid"], out var gameId) || tables.Game(gameId) is not { } game)
+        if (!FrameValues.TryInteger(body["gid"], out var gameId) || tables.GameNamed(gameId) is not { } game)
         {
             return (Words(ZoneCommands.NoTableYetMessage), null);
         }
@@ -139,11 +151,11 @@ internal sealed class TableTileCommand(LobbyTables tables, long command) : IZone
         {
             if (lastRoom is { } room)
             {
-                return (Found(SeatTicket(room.RoomId, room.ServerId, seat)), null);
+                return OnThisSocket(room.ServerId, request, newSeat: false) ? (Found(SeatTicket(room.RoomId, room.ServerId, seat)), null) : (null, null);
             }
 
             return seat.Slot != tables.OwnSlot && LobbyTables.SeatLives(serving, seat)
-                ? (Found(SeatTicket(seat.Key.TableId, seat.Slot, seat)), null)
+                ? OnThisSocket(seat.Slot, request, newSeat: false) ? (Found(SeatTicket(seat.Key.TableId, seat.Slot, seat)), null) : (null, null)
                 : (Words(TableWords.Busy), null);
         }
 
@@ -174,6 +186,11 @@ internal sealed class TableTileCommand(LobbyTables tables, long command) : IZone
             return (Words(TableWords.Busy), null);
         }
 
+        if (!OnThisSocket(slot, request, newSeat: true))
+        {
+            return (null, null);
+        }
+
         // 8. The pool.
         var pool = new PoolNumber(game.GameId, stakeIndex, seats, CreateNew: command == TableWire.CreateTable).Encode();
         return (Found(game.Ticket(pool, slot, stake, seats)), null);
@@ -193,7 +210,32 @@ internal sealed class TableTileCommand(LobbyTables tables, long command) : IZone
         return 0;
     }
 
-    private JsonArray Found(TableTicket ticket) => TableFrames.TableFound(command, ticket);
+    /// <summary>
+    /// Whether the page may be sent to a room on <paramref name="serverId"/>: always where the client opens the socket a room names
+    /// (Sunwin's); on a wire whose client joins on the socket it has, only on this host's own slot — logged, the socket then closes.
+    /// </summary>
+    private bool OnThisSocket(long serverId, ZoneRequest request, bool newSeat)
+    {
+        if (request.Connection.Dialect.FollowsServerId || serverId == tables.OwnSlot)
+        {
+            return true;
+        }
+
+        if (newSeat)
+        {
+            Log.NoNewSeatHere(request.Logger, tables.OwnSlot);
+        }
+        else
+        {
+            Log.SeatElsewhere(request.Logger, serverId, tables.OwnSlot);
+        }
+
+        return false;
+    }
+
+    /// <summary>The room found, its game under the gid the client names it by.</summary>
+    private JsonArray Found(TableTicket ticket) =>
+        TableFrames.TableFound(command, ticket with { GameId = tables.ClientGameIdOf(ticket.GameId) });
 
     /// <summary>The room of the player's own seat — of the seat's game, whichever tile was tapped.</summary>
     private TableTicket SeatTicket(long roomId, long serverId, SeatRow seat) =>
@@ -201,6 +243,46 @@ internal sealed class TableTileCommand(LobbyTables tables, long command) : IZone
             ?? new TableTicket(roomId, serverId, seat.GameId, seat.Stake, seat.Seats);
 
     private JsonArray Words(string words) => ServerFrames.NoTable(command, words);
+}
+
+/// <summary>
+/// The stakes a new table may take, <c>[6,"Simms","channelPlugin",{cmd:311,gid,aid}]</c>: the generation-B client asks before its
+/// "create a table" popup and offers the stakes the answer lists (docs/cong/go88/HOP-DONG-BAN-CHOI.md §2.4; BaseScene.ts:415-426 at
+/// Go88) — <c>[5,{cmd:311,b:[…]}]</c> (<see cref="TableFrames.StakesToCreate"/>), each stake of the game whose least the balance covers
+/// at the game's smallest table, in the game's order. None: the client says the balance is too low to open a table. A gid of no game
+/// the wire's tables serve, a game closed, a read that fails: the words, in the lobby's popup (<see cref="TableFrames.Error"/>;
+/// MainGameViewModel.ts:165-176 at Go88). Nothing here decides money: 308 reads again, and the hold decides.
+/// </summary>
+internal sealed class CreateTableStakesCommand(LobbyTables tables) : IZoneCommandHandler
+{
+    public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken) =>
+        request.Reply(await AnswerAsync(request, cancellationToken));
+
+    private async Task<JsonArray> AnswerAsync(ZoneRequest request, CancellationToken cancellationToken)
+    {
+        if (!FrameValues.TryInteger(request.Body["gid"], out var gameId) || tables.GameNamed(gameId) is not { } game)
+        {
+            return TableFrames.Error(ZoneCommands.NoTableYetMessage);
+        }
+
+        if (await tables.ServingAsync(cancellationToken) is not { } serving)
+        {
+            return TableFrames.Error(TableWords.Busy);
+        }
+
+        if (!LobbyTables.IsOpen(serving, game.GameId))
+        {
+            return TableFrames.Error(TableWords.GameClosed);
+        }
+
+        if (await tables.StandingAsync(request.Session!.PlayerId, request.Logger, cancellationToken) is not var (standing, _))
+        {
+            return TableFrames.Error(TableWords.Busy);
+        }
+
+        var seats = game.Rules.TableSizes.Min();
+        return TableFrames.StakesToCreate([.. game.Rules.Stakes.Where(stake => standing.Balances.Gold >= game.ToSit(stake, seats))]);
+    }
 }
 
 /// <summary>
@@ -220,7 +302,7 @@ internal sealed class TablePoolsCommand(LobbyTables tables) : IZoneCommandHandle
 {
     public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
     {
-        if (!FrameValues.TryInteger(request.Body["gid"], out var gameId) || tables.Game(gameId) is not { } game)
+        if (!FrameValues.TryInteger(request.Body["gid"], out var gameId) || tables.GameNamed(gameId) is not { } game)
         {
             return request.Reply(ServerFrames.TableList([]));
         }
@@ -244,7 +326,7 @@ internal sealed class TablePoolsCommand(LobbyTables tables) : IZoneCommandHandle
             .ThenBy(pool => pool.Seats)
             .Select(pool => new TableRow(
                 Inc: 0,
-                game.GameId,
+                tables.ClientGameIdOf(game.GameId),
                 new PoolNumber(game.GameId, game.Rules.Stakes.IndexOf(pool.Stake), pool.Seats, CreateNew: false).Encode(),
                 pool.Stake,
                 server,
@@ -298,9 +380,9 @@ internal sealed class TablePoolsCommand(LobbyTables tables) : IZoneCommandHandle
             .Select(row => row.Row);
     }
 
-    private static TableRow Row(int gameId, BuyInRules buyIn, long roomId, long stake, long server, int seats, int seated) => new(
+    private TableRow Row(int gameId, BuyInRules buyIn, long roomId, long stake, long server, int seats, int seated) => new(
         Inc: 0,
-        gameId,
+        tables.ClientGameIdOf(gameId),
         roomId,
         stake,
         server,
@@ -333,7 +415,7 @@ internal sealed class BookRoomCommand(LobbyTables tables) : IZoneCommandHandler,
 
         return request.Reply(await tables.Rooms.Rooms.BookAsync(new RoomBookRequest(request.Session!, roomId), cancellationToken) switch
         {
-            RoomBooking.Booked booked => TableFrames.Booked(booked.Ticket, booked.For),
+            RoomBooking.Booked booked => TableFrames.Booked(booked.Ticket with { GameId = tables.ClientGameIdOf(booked.Ticket.GameId) }, booked.For),
             RoomBooking.Refused refused => TableFrames.Error(refused.Words),
             var other => throw new InvalidOperationException($"A booking answered {other.GetType().Name}."),
         });

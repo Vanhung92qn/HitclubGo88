@@ -51,6 +51,12 @@ internal sealed class SunwinSocketDialect : ISocketDialect
 
     public IReadOnlySet<string> Paths => Every;
 
+    /// <summary>The page opens the socket of the slot a room names: <c>/ws/cardgame-s&lt;sid&gt;</c> (docs/THIET-KE-P6.md §4.4).</summary>
+    public bool FollowsServerId => true;
+
+    /// <summary>Each a toast (cmd 1) behind cmd 104 (<see cref="LoggedIn"/>).</summary>
+    public bool TellsNotices => true;
+
     public long PingType => Heartbeat.PingType;
 
     public bool Serves(string endpoint) => Served.Contains(endpoint);

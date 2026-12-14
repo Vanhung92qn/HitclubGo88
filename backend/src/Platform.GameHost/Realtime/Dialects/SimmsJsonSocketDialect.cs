@@ -4,6 +4,7 @@ using System.Net.WebSockets;
 using System.Text.Json.Nodes;
 using Platform.Core.Identity;
 using Platform.Protocol.Live;
+using Platform.Protocol.Tables;
 
 namespace Platform.GameHost.Realtime.Dialects;
 
@@ -22,13 +23,23 @@ namespace Platform.GameHost.Realtime.Dialects;
 /// T606/GameConfigManager.ts, BS = T070/BaseScene.ts, BC = T602/BroadCast.ts, MCH = T642/MessageCardGameHandler.ts, CGR =
 /// T642/CardGameCommonRequest.ts, WLGH = T642/WSLiveGamesHandle.ts. Hitclub's (H:\out\hitclub_PROJECT) reads these frames the same
 /// way, at T643 for T642 and BaseScene's lines a few lower, its BaseScene without <c>chip</c>.
+/// <para>The card tables (docs/cong/go88/HOP-DONG-BAN-CHOI.md; docs/cong/go88/THIET-KE-BAN-CHOI.md §2, D1): the card socket is the
+/// path of the host's own slot — its client plays every seat on that one socket, and never opens another by <c>sid</c> (§5) —, and
+/// cmd 100 sends the page back to its table (<c>lr</c>, §4) under the client's gid.</para>
 /// </summary>
 internal sealed class SimmsJsonSocketDialect : ISocketDialect
 {
     /// <summary>The subprotocol the client names first, the handle after it (WSC:29-38); the upgrade answers with it.</summary>
     public const string JwtSubProtocol = "jwt";
 
-    public static SimmsJsonSocketDialect Instance { get; } = new();
+    /// <summary>The card socket's path: the lobby's and, on a host that holds card tables, the table server's of its slot.</summary>
+    public const string CardPath = "card";
+
+    /// <summary>A dialect of a host that holds no card table: its card socket is no slot's path.</summary>
+    public static SimmsJsonSocketDialect Instance { get; } = new(cardSlot: null, SocketDialects.SimmsJsonTables);
+
+    private readonly int? _cardSlot;
+    private readonly TableWireTable _tables;
 
     // Response types (WHB:420-468).
     private const long LogInResponse = 1;
@@ -57,19 +68,36 @@ internal sealed class SimmsJsonSocketDialect : ISocketDialect
     /// </summary>
     private const string NoZone = "";
 
-    private SimmsJsonSocketDialect()
+    /// <param name="cardSlot">The slot of the host's card tables (<c>Tables:Slot</c>); null on a host that holds none.</param>
+    /// <param name="tables">The card games of this wire, under their gids (<c>lr.gid</c>).</param>
+    public SimmsJsonSocketDialect(int? cardSlot, TableWireTable tables)
     {
+        ArgumentNullException.ThrowIfNull(tables);
+        _cardSlot = cardSlot;
+        _tables = tables;
     }
 
     public IReadOnlySet<string> Paths => Served;
+
+    /// <summary>Never: the client keeps one card socket, and drops every <c>sid</c> it is told (HOP-DONG-BAN-CHOI.md §5).</summary>
+    public bool FollowsServerId => false;
+
+    /// <summary>
+    /// Not at the LogIn: the page may still be at its loading screen, whose scene shows no cmd 1 (BS:254-256, 391); the next stake's tile
+    /// shows the first, in its <c>mgs</c> (HOP-DONG-BAN-CHOI.md §2.3).
+    /// </summary>
+    public bool TellsNotices => false;
 
     /// <summary>The ping's type: <c>"7"</c>, text, every 5 s (WHB:481-499).</summary>
     public long PingType => 7;
 
     public bool Serves(string endpoint) => Served.Contains(endpoint);
 
-    /// <summary>No table servers on this wire yet.</summary>
-    public int? SlotOf(string endpoint) => null;
+    /// <summary>
+    /// The card socket on a host that holds card tables: the path of the host's own slot (THIET-KE-BAN-CHOI.md §2, D1) — met at that
+    /// slot's door, served even while the slot retires, and a seat of another slot closes it (1012). The minigame socket: none.
+    /// </summary>
+    public int? SlotOf(string endpoint) => endpoint == CardPath ? _cardSlot : null;
 
     /// <summary>
     /// The handle: the value after <c>jwt</c> in <c>Sec-WebSocket-Protocol</c> (<c>new WebSocket(url, ["jwt", token2])</c>,
@@ -180,8 +208,9 @@ internal sealed class SimmsJsonSocketDialect : ISocketDialect
     /// <summary>
     /// The card socket (zone "Simms"): [1, true], USER_INFO cmd 100 — the loading screen goes on to the lobby only on one without
     /// <c>lr</c> (LS:651-706), and nothing of the client asks for it —, cmd 104, the ticker, then cmd 317 with the very balances of
-    /// that cmd 100 (one reading, <see cref="LoggedInView.Balances"/>). No <c>lr</c>: the page would join that room back (BS:319-329),
-    /// and no table of this wire exists before Pha 3; no notice either, notices come with the card tables. The minigame socket and the
+    /// that cmd 100 (one reading, <see cref="LoggedInView.Balances"/>). <c>lr</c> when the player has a seat at a table of this host
+    /// (<see cref="LoggedInView.LastRoom"/>): the page opens that game's scene and joins the room back (BS:319-329, 347-388); without
+    /// it, a page at a table gives the table up (MGVM:93-102). No notice (<see cref="TellsNotices"/>). The minigame socket and the
     /// Live socket: [1, true] alone (WCH:252-270; WHB:437-439).
     /// <para>The 317 is ours to send (lead, 14/12): the client keeps ONLY a 317 to replay (WCH:364) — cleared on every loading screen
     /// (LoadingScene.ts:260) — and replays it when a mini slot stops (GPM:1001-1006), its own refused spin among them; a cmd 100 is never
@@ -191,7 +220,7 @@ internal sealed class SimmsJsonSocketDialect : ISocketDialect
     /// </summary>
     public JsonArray[] LoggedIn(string zone, bool livePage, LoggedInView view) =>
         zone == SocketSession.LobbyZone
-            ? [LogInSucceeded(), UserInfo(view), News(unread: 0, view.TickerLines, newNews: 0), Extension(BalancesPushCommand, view.Balances.Gold, view.Balances.Safe)]
+            ? [LogInSucceeded(), UserInfo(view, _tables), News(unread: 0, view.TickerLines, newNews: 0), Extension(BalancesPushCommand, view.Balances.Gold, view.Balances.Safe)]
             : [LogInSucceeded()];
 
     /// <summary>cmd 317 REFRESH_MONEY_SYN, the ledger's balances after it moved them (BS:287-299, MGN:873-884; WCH:364 keeps it).</summary>
@@ -225,13 +254,13 @@ internal sealed class SimmsJsonSocketDialect : ISocketDialect
     /// cmd 100 as BS:305-346 reads it (lead's Q1-Q2, 13/12): <c>As</c>; <c>id</c> the customer id; <c>uid</c> the user id — also the
     /// key of the avatar the page keeps, <c>&lt;uid&gt;UserAvarta</c> — and <c>u</c>, both the id as text, as Sunwin's <c>uid</c>; <c>a</c>
     /// "" (the avatar kept, or "Avatar0"); <c>pvr</c> whether a number is verified; <c>bcm</c> the ticker — an array, never missing:
-    /// the ticker picks one of its lines by its length (BC:94-96).
+    /// the ticker picks one of its lines by its length (BC:94-96); <c>lr</c> the room the page joins back (<see cref="LastRoom"/>).
     /// </summary>
-    private static JsonArray UserInfo(LoggedInView view)
+    private static JsonArray UserInfo(LoggedInView view, TableWireTable tables)
     {
         var playerId = view.Session.PlayerId;
         var id = playerId.ToString(CultureInfo.InvariantCulture);
-        return Extension(new JsonObject
+        var info = new JsonObject
         {
             ["cmd"] = Int(UserInfoCommand),
             ["As"] = Balances(view.Balances.Gold, view.Balances.Safe),
@@ -241,7 +270,31 @@ internal sealed class SimmsJsonSocketDialect : ISocketDialect
             ["a"] = "",
             ["pvr"] = view.Session.Phone is not null,
             ["bcm"] = Lines(view.TickerLines),
-        });
+        };
+
+        if (view.LastRoom is { } room && LastRoom(room, tables) is { } lastRoom)
+        {
+            info["lr"] = lastRoom;
+        }
+
+        return Extension(info);
+    }
+
+    /// <summary>
+    /// <c>lr</c> as BS:319-388 reads it (HOP-DONG-BAN-CHOI.md §4): <c>gid</c> the CLIENT's, a number — the page opens the scene its
+    /// strict <c>===</c> names —, <c>rid</c> the table's own id, <c>pwd</c> "" (no table has a password). No <c>sid</c>: never read.
+    /// A game this wire does not serve gets none: no scene of the client draws it.
+    /// </summary>
+    private static JsonObject? LastRoom(TableLastRoom room, TableWireTable tables)
+    {
+        if (tables.ClientOf(room.GameId) is not { } gameId)
+        {
+            return null;
+        }
+
+        // Sunwin's lr refuses a pool number, or no room at all: its rid is this one's.
+        var checkedRoom = TableFrames.LastRoom(room);
+        return new JsonObject { ["gid"] = Int(gameId), ["rid"] = checkedRoom["rid"]!.DeepClone(), ["pwd"] = "" };
     }
 
     private static JsonArray News(long unread, IReadOnlyList<string> tickerLines, long newNews) =>

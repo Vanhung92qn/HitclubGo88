@@ -211,7 +211,8 @@ public static class TienLenFrames
     }
 
     /// <summary>
-    /// 202 with <c>re: 1</c>, for ONE dealt seat that comes back to a running round (TLFS:701-712, 805-883): the table's
+    /// 202 with <c>re: 1</c> (<c>true</c> and <c>gS</c> 4 on the generation-B wire, <see cref="TableFrames.ResumeMark"/>), for ONE dealt
+    /// seat that comes back to a running round (TLFS:701-712, 805-883): the table's
     /// snapshot, plus <c>rmT</c> (what is left of the running turn), <c>ldc</c> (the play on the table; <c>[]</c> when the
     /// seat to act leads), on every row <c>pS</c> and <c>rmC</c>, and <c>cs</c> — the receiver's hand — on the receiver's
     /// row and on no other. <c>ldc</c> is required (TypeError without it). Never sent while a result is on screen: the
@@ -306,7 +307,7 @@ public static class TienLenFrames
         // A turn is longer on the server than the bar the client draws (a margin after the bar; the dealing animation on
         // top of the first turn): what is left of it may be above 20,000, and the frame says the bar - 20,000 at the most.
         payload["rmT"] = Int(Math.Min(turnMillisecondsLeft, TienLenWire.TurnBarMilliseconds));
-        payload["re"] = Int(1);
+        payload["re"] = TableFrames.ResumeMark(table);
         payload["ldc"] = Cards(onTable);
         return frame;
     }

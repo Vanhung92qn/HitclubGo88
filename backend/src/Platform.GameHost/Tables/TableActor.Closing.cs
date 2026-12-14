@@ -131,7 +131,7 @@ internal sealed partial class TableActor
             }
             else
             {
-                _audience.Seal(seat.Place, TableFrames.SeatTaken(words));
+                _audience.Seal(seat.Place, TableFrames.SeatTaken(words, _wire));
             }
 
             _seats[seat.Place] = null;

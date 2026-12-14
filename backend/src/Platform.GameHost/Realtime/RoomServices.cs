@@ -12,4 +12,12 @@ namespace Platform.GameHost.Realtime;
 /// Registered by a host that holds tables. A host that registers none serves no room frame: frame types 3, 4 and 5 are
 /// ignored there with one debug line, and its LogIn reads what it read before the tables came.
 /// </remarks>
-internal sealed record RoomServices(ITableRooms Rooms, ISeatRegistry Registry, ITableDoor Door);
+internal sealed record RoomServices(ITableRooms Rooms, ISeatRegistry Registry, ITableDoor Door)
+{
+    /// <summary>
+    /// Whether the host's slot takes new seats now (<see cref="TableHost.TakesNewSeats"/>): a pool's join refused on a host that
+    /// takes none, on a wire whose client joins on the socket it has, closes the socket (docs/cong/go88/THIET-KE-BAN-CHOI.md §2, D1),
+    /// to reconnect where new seats are taken. A host that does not say takes them.
+    /// </summary>
+    public Func<bool> TakesNewSeats { get; init; } = static () => true;
+}

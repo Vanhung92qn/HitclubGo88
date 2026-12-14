@@ -54,4 +54,11 @@ internal readonly record struct Closing(WebSocketCloseStatus Status, string? Rea
 
     /// <summary>The slot of the socket's path was not swept within the time a LogIn is held for it.</summary>
     public static readonly Closing SlotNotReady = new((WebSocketCloseStatus)1012, "slot not ready");
+
+    /// <summary>
+    /// A client that plays every seat on the one socket it has (<see cref="Dialects.ISocketDialect.FollowsServerId"/> false: the
+    /// generation-B wire) asked this host for a seat that is another slot's — one it holds, or a new one while this host's slot takes no
+    /// new seat. Its socket closes and it reconnects, until the colour that holds that slot answers (docs/cong/go88/THIET-KE-BAN-CHOI.md §2).
+    /// </summary>
+    public static readonly Closing SeatElsewhere = new((WebSocketCloseStatus)1012, "seat elsewhere");
 }

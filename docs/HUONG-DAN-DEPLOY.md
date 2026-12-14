@@ -707,3 +707,18 @@ Số đo (12/12, trên các bản Go88 thật):
   không dấu.
 
 🔴 Không phát hành bản build chưa vá lên tên miền của cổng: bốn việc ở mục 4 của kế hoạch làm trước khi chạy dưới tên miền của ta.
+
+### 14.5 Bàn game bài của cổng khi đổi màu gamehost
+
+Client đời B có MỘT socket card (`/ws/card`) và không bao giờ đổi socket theo `sid` của phòng. Vì vậy socket card là đường slot của
+chính host nhận nó: màu xanh dương là slot 1, màu lục là slot 2 (`cong/go88/THIET-KE-BAN-CHOI.md` §2, quyết định D1).
+- Ngoài lúc đổi màu, chỉ một màu chạy. Không ai bị đóng.
+- Trong cửa sổ đổi màu (màu cũ nghỉ dần tới **600 s**), cửa chia `/ws/card` ngẫu nhiên cho hai màu. Socket rơi nhầm màu thì bị đóng
+  **1012** "seat elsewhere" khi:
+  - người chơi có ghế ở slot kia (lúc đăng nhập);
+  - người chơi xin ghế mới (300 bấm dòng, 307, 308, vào bể) trên màu đang nghỉ dần.
+- Client tự nối lại: lần đầu ngay, sau đó chờ thêm 2 s mỗi lần, trần 15 s. ⇒ Trong cửa sổ đó người chơi bàn có thể phải chờ nối lại
+  vài lần. Ván dở không mất: màu cũ chơi hết ván, quyết toán rồi mới thôi.
+- Log của gamehost: dòng `Socket closed: its player's seat is at slot …` và `… which takes none now …` (mức Information). Ngoài cửa sổ
+  đổi màu mà vẫn có những dòng đó là lỗi.
+- Nợ: Caddy giữ một người ở một màu bằng cookie lúc bắt tay WebSocket thì bỏ được bước đóng này (`cong/go88/THIET-KE-BAN-CHOI.md` §9).
