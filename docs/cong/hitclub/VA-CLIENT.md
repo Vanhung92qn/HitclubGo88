@@ -277,17 +277,21 @@ Trình duyệt dưới CSP cổng: máy chủ tĩnh của làn, CSP như `deploy
       - yêu cầu duy nhất ngoài tài nguyên: `GET /loyalty/ext/v1/profile` cùng origin, của tab khác trong popup, trước và sau vá như nhau.
     - Lượt editor: 0 dòng "Backup unused meta file", builtin-extensions không đổi, cây sạch.
   - Cách kiểm sau lần build gộp kế: e2e B6 mở popup người dùng không còn lỗi; làn Phương ngữ gỡ miễn trừ đích danh của C4.
-- Bản build `a4589828e` vẫn đi phát hành nếu chủ duyệt (lead cổng chốt 14/12). C1, C2, C4 và C3 dưới đây chỉ lộ ra sau đăng nhập, mà
+- **C3 — đổi 1.490 asset `_frompack` về tên gốc** (chủ chọn cách (ii) 14/12; làm 14/12). Commit `8d077b1a1` trên `portal/hitclub-m1`:
+  2.980 đổi tên thuần (1.490 tệp + `.meta`) và 91 `.meta` thư mục mới, không tệp nào đổi nội dung. Lỗi, cách làm, kết quả: mục "C3" dưới.
+  Cách kiểm sau lần build gộp kế: số tệp đổi trong bảng băm nằm trong khoảng ước ở mục C3; e2e B6 không đỏ.
+- Bản build `a4589828e` vẫn đi phát hành nếu chủ duyệt (lead cổng chốt 14/12). C1, C2, C4 và C3 chỉ lộ ra sau đăng nhập, mà
   production chưa đăng nhập được.
 
-### Đề xuất C3 — đổi asset `_frompack` về tên gốc (chưa duyệt; lead cổng đưa chủ chọn người làm)
+### C3 — đổi asset `_frompack` về tên gốc (chủ chọn cách (ii) 14/12; đã làm, chờ gói)
 
 **Lỗi.** Đội dịch ngược đặt mọi asset không rõ đường dẫn gốc vào 64 thư mục `_frompack`, tên `<tên gốc>_<8 ký tự đầu uuid>`; riêng
 248 clip `.anim` thì tên `<uuid8>_<uuid8>`. Cocos 2.4.15 lấy `asset.name` từ tên tệp, kể cả lúc build (`_name` trong tệp nguồn bị ghi đè).
 - [ĐO] trên bản build `a4589828e`: clip `aef63429` có `name` = `"aef63429_aef63429"`; `cc.Animation.play("animLoading")` trả `null`, còn
   `play("aef63429_aef63429")` thì chạy. Không có lỗi nào ném ra: hoạt cảnh lặng lẽ đứng im.
 - Mỗi client có 248 clip, 100 % nằm trong `_frompack`; ngoài `_frompack` không có tệp `.anim` nào. Chúng mang 232 tên gốc khác nhau.
-- Có 89 lời `play` / `stop` / `getAnimationState` theo tên trong `.ts` / `.js`, mà tên chỉ có ở clip bị đổi tên. Ví dụ: sảnh chọn phòng
+- Có 88 lời `play` / `stop` / `getAnimationState` theo tên chữ trong `.ts` / `.js` mà tên trùng tên một clip (đo lại 14/12; bản đề xuất
+  ghi 89, đếm theo cách khác). Tên đó chỉ có ở clip bị đổi tên. Ví dụ: sảnh chọn phòng
   (`ChooseRooms` `animShow`), Aviator (`PlaneControll` `fly` / `loop`), lịch sử ván (`BaseHistory` `animLoading`), Xì Tố
   (`RevealCardPopupController`), nhiều slot ktek, Bắn Cá 1999. Clip mặc định chạy bằng `playOnLoad` thì không bị ảnh hưởng.
 - Cùng một gốc với C2 (prefab sảnh). C2 đã vá bằng mã (khoá map bỏ hậu tố); clip thì không vá được bằng mã, vì tên gốc không còn trong
@@ -311,17 +315,19 @@ Không sửa tệp `.prefab` / `.fire` / `.anim` nào. Đổi tên làm khi edit
 
 **Cách (ii) — cả 1.490 asset về tên gốc.**
 - Chữa luôn C2 ở nguồn; C2-A khi đó thừa nhưng vô hại (hậu tố không còn để cắt).
-- Sau khi đổi, có 39 nhóm trùng tên trong cùng một thư mục (89 tệp, trong đó 12 clip). Tệp trùng đi vào thư mục con `<uuid8>/`, tệp còn
-  lại đổi tại chỗ. Hoặc cho tất cả vào thư mục con: đơn giản hơn, nhưng thêm khoảng 1.490 `.meta` thư mục.
+- Sau khi đổi, có 40 nhóm trùng tên trong cùng một thư mục (91 tệp). Kịch bản so tên không phân biệt hoa thường, vì editor chạy trên
+  Windows; bản đề xuất ghi 39 nhóm, 89 tệp. Tệp trùng đi vào thư mục con `<uuid8>/`, tệp còn lại đổi tại chỗ. Hoặc cho tất cả vào thư
+  mục con: đơn giản hơn, nhưng thêm khoảng 1.490 `.meta` thư mục.
 - Bảng băm build [SUY]: khoảng 919 tệp import JSON, `config` của 63 bundle, `settings`. Tức khoảng 985 trên 12.323 tệp.
 - Rủi ro thêm: `.effect` (29) và `.mtl` (44) cũng đổi tên. Cần soát lại xem có mã nào tra effect/material theo tên không (lần quét C2
-  chỉ ra 4 tên, đều của map prefab sảnh).
+  chỉ ra 4 tên, đều của map prefab sảnh). Soát 14/12: không có (mục Kết quả).
 
 **Rủi ro chung và cách chặn.**
 - Editor nhập lại: thư mục `library` lưu theo uuid. Chưa rõ editor có nhập lại để ghi `_name` mới hay giữ bản cũ. Bước thử (bên dưới)
   đo điều này. Nếu nó giữ bản cũ thì xoá đúng `library/imports/<2 ký tự>/<uuid>*` của các asset đã đổi, để buộc nhập lại; không xoá cả
-  `library`.
-- Thời gian nhập lại: chưa đo. Bước thử đo trên 1 clip rồi trên toàn bộ, và ghi vào VA.
+  `library`. Đo 14/12: editor tự nhập lại, không phải xoá gì (mục Kết quả).
+- Thời gian nhập lại: chưa đo. Bước thử đo trên 1 clip rồi trên toàn bộ, và ghi vào VA. Đo 14/12: Go88 6 giây cho 1.491 tệp; thời gian
+  mở editor vẫn do dựng engine quyết định (mục Kết quả).
 - Đội dịch ngược còn tạo lại `_frompack` từ quy trình của họ: nếu họ xuất lại client, lỗi quay về. Vì vậy tốt nhất họ sửa ở quy trình.
   Nếu ta làm, ghi kịch bản vào VA để chạy lại được.
 - Người chơi thấy khác: hoạt cảnh chạy lại đúng như bản gốc. Cách (ii) không thêm thay đổi nhìn thấy nào ngoài (i) và C2.
@@ -341,6 +347,59 @@ Không sửa tệp `.prefab` / `.fire` / `.anim` nào. Đổi tên làm khi edit
 4. Đối chứng: chạy cùng kịch bản kiểm trên bản build cũ (`a4589828e` Hitclub, `41bdc9a86` Go88) → `play` ra `null`, `name` mang hậu
    tố. Không cần đột biến riêng: bản cũ là đối chứng.
 5. Build gộp kế. → kiểm: số tệp đổi trong bảng băm nằm trong khoảng ước ở trên; e2e B6 không đỏ.
+
+**Kết quả (14/12, bước 1–4 xong ở cả hai client; bước 5 chờ build gộp kế).**
+- Cách làm:
+  - Kịch bản đổi tên (Python, ba chế độ):
+    - `plan` lập danh sách. Nó khẳng định hậu tố bằng `uuid[:8]` trong `.meta` của chính tệp, và từ chối tên rỗng, ký tự cấm, tên dành
+      riêng của Windows, dấu chấm hay khoảng trắng ở cuối. Nó tìm trùng không phân biệt hoa thường, kể cả với tên sẵn có trong thư mục.
+      Hai tệp không được đổ về cùng một đích, và thư mục con mới không được trùng tên.
+    - `apply` chạy `git mv` cho tệp và `.meta` của nó. Với mỗi thư mục con mới, nó ghi `.meta` thư mục (cùng mẫu với `.meta` thư mục có
+      sẵn, uuid mới).
+    - `verify`: đường cũ đã hết; uuid ở đường mới bằng uuid đã lập; mọi thư mục mới có `.meta`. `git diff --cached -M100%` so với HEAD
+      lúc lập chỉ được có đổi tên R100 và `.meta` thư mục thêm mới.
+  - Kịch bản đang nằm trong scratchpad của làn, chưa cất vào repo nào (hỏi lead cổng chỗ cất).
+  - Thử 4 asset trước ở Hitclub: `aef63429` (clip, thành `animLoading.anim`), `Icoline`, `configSortLobby`, `ChatItem` (vào
+    `_frompack/1035339f/`). Chặn chạy trên bản thử, và đột biến:
+    - đổi uuid trong `.meta` của `Icoline` ⇒ ĐỎ ("uuid changed", kèm "not a pure rename"); khôi phục (ghi tệp mới) ⇒ XANH;
+    - đổi `_name` trong clip đã đổi tên ⇒ ĐỎ ("not a pure rename" + "added file that is not a folder .meta"); khôi phục ⇒ XANH.
+- Chặn cứng trên toàn bộ:
+
+  | | Hitclub `8d077b1a1` | Go88 `4bd7042a7` |
+  |---|---|---|
+  | Tệp đổi tên (+ `.meta`) | 1.490: 1.399 tại chỗ, 91 vào thư mục con | 1.491: 1.400 tại chỗ, 91 vào thư mục con |
+  | Thay đổi trong commit | 2.980 R100 + 91 A (chỉ `.meta` thư mục `_frompack/<uuid8>.meta`) | 2.982 R100 + 91 A (như vậy) |
+  | uuid trong mọi `.meta` (kể cả `subMetas`), HEAD trước ⇒ sau | 41.223 ⇒ 41.314: mất 0, thêm 91 = đúng uuid 91 `.meta` thư mục | 41.246 ⇒ 41.337: mất 0, thêm 91 như vậy |
+  | `.meta` đã đổi tên giữ nguyên danh sách uuid | 1.490/1.490 | 1.491/1.491 |
+  | Tên tệp cũ còn được nhắc trong `assets/`, `settings/` (`git grep --cached -F`) | 0 (dòng mẫu cài sẵn: bắt 1) | 0 (như vậy) |
+
+  - Thêm: hậu tố `uuid8` của 1.490 asset xuất hiện 0 lần trong 5.443 tệp `.ts` / `.js`. Không mã nào tra effect hay material theo tên
+    (`EffectAsset.get`, `Material.create`, `effectAsset.name`: 0). Đổi tên asset không đụng tên node trong prefab (thư viện chỉ đổi
+    `_name` của asset).
+- Editor nhập lại: **có, tự động**, không phải xoá gì trong `library`.
+  - Hitclub: mở lại sau khi đổi lúc 12:07:09, sẵn sàng lúc 12:19:34. 1.490/1.490 tệp `library/imports` mang `_name` gốc; cái mới nhất
+    ghi lúc 12:15:34.
+  - Go88: mở lúc 12:26:02, 1.491/1.491 nhập lại trong 6 giây (12:29:39–12:29:45), sẵn sàng lúc 12:34:38.
+  - Phần lớn thời gian mở là dựng engine, như mọi lần mở (8–12 phút). 0 dòng "Backup unused meta file"; editor không ghi lại `.meta`
+    nào; builtin-extensions không đổi.
+- Preview (khoá editor 11:44–12:37, không build):
+
+  | | Hitclub | Go88 | Đối chứng: bản build cũ `a4589828e` / `41bdc9a86` |
+  |---|---|---|---|
+  | Bundle nạp được | 64/64 | 64/64 | 64/64 |
+  | JSON import mang `_name` gốc | 1.490/1.490 | 1.491/1.491 | 0 trên 472 / 471 tệp đọc được (còn lại đóng gói chung) |
+  | Clip nạp thật, `getAnimationState(<tên gốc>)` có | 248/248 | 248/248 | 0/245 |
+  | `play("animLoading")` / tên cũ `aef63429_aef63429` | có state / không | như vậy | — |
+  | Clip trong scene / prefab thật, `play(<tên gốc>)` trả state: Aviator `fly` + `loop` (`MainAviator`), `animShow` (`SlotFootball`), `animLoading` (`PhucLocThoGame`, `BetHistory9831`) | 5/5 | 5/5 | 0/5, tên clip mang hậu tố |
+  | Prefab sảnh mang đúng 8 tên gốc, không cần C2-A; tên còn hậu tố | 8/8; 0/18 | 8/8; 0/18 | 0/8; 18/18 |
+
+  - Chạy lại kiểm C1, C2 (kịch bản c12) và C4 (kịch bản c4) sau C3: kết quả như trước C3. Sảnh 8/8 tên, icon 64/64 (Go88 47/47).
+    `rawHasIcoline` đổi từ false sang true: chỉ C3 làm nên. C4: cùng tập yêu cầu, 0 lỗi.
+  - Lỗi lúc chạy: 0 lỗi cửa sổ, 0 rejection. Console chỉ có các lỗi lúc Preview khởi tạo (đã có ở các lượt trước), và lỗi huỷ node do
+    chính kịch bản thử dọn (nạp lại trang trước lượt sau).
+  - Bảng sha256 hai bản build cũ kiểm lại sau lượt đọc: không đổi (`1191f26b…`, `0e8be594…`).
+- 62 lời gọi theo tên khác thì không trùng tên clip nào: âm thanh `click`, spine, hoặc clip không có trong mã dịch ngược (vd.
+  `Dice_Box_Stand_Open`, `winEff9988`). C3 không đổi gì ở đó. Ghi lại, không sửa.
 
 ### Đề xuất cho chủ, chưa làm
 

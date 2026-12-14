@@ -414,9 +414,16 @@ Chủ chốt 13/12: Hitclub build trước (bản build `a4589828e`, `../hitclub
       builtin-extensions không đổi, cây sạch.
   - Tĩnh: biên dịch TS 2 tệp 0 lỗi; không CR, không BOM. Mã vá giống Hitclub từng dòng.
   - Cách kiểm sau lần build gộp kế: e2e B6 mở popup người dùng không còn lỗi; làn Phương ngữ gỡ miễn trừ đích danh của C4.
-- **C3 (đề xuất, chưa duyệt): hoạt cảnh gọi theo tên không chạy.** Cùng gốc với C2: 248 clip `.anim` trong `_frompack` mang tên
-  `<uuid8>_<uuid8>`. Go88 có cùng 248 clip; 1.491 asset `_frompack` (hơn Hitclub 1 tệp `.csv`). Plan và số đo: mục "Đề xuất C3" của
-  [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md). Lead cổng đưa chủ chọn người làm.
+- **C3 — hoạt cảnh gọi theo tên không chạy; đổi 1.491 asset `_frompack` về tên gốc** (chủ chọn cách (ii) 14/12; làm 14/12). Cùng gốc
+  với C2: 248 clip `.anim` trong `_frompack` mang tên `<uuid8>_<uuid8>`. Go88 có cùng 248 clip; 1.491 asset `_frompack` (hơn Hitclub 1
+  tệp `.csv`).
+  - Commit `4bd7042a7` trên `portal/go88-m1`: 2.982 đổi tên thuần (1.491 tệp + `.meta`, 1.400 tại chỗ, 91 vào thư mục con `<uuid8>/`)
+    và 91 `.meta` thư mục mới; không tệp nào đổi nội dung; uuid mọi `.meta` giữ nguyên (41.246, mất 0).
+  - Preview Go88: JSON import 1.491/1.491 mang tên gốc; clip 248/248 chạy theo tên; 5/5 clip trong scene / prefab thật; sảnh 8/8 tên
+    không cần C2-A. Kiểm C1, C2, C4 chạy lại như trước. Đối chứng trên bản phát hành `41bdc9a86`: 0/245 clip, sảnh 0/8. Bảng sha256 của
+    bản phát hành kiểm lại sau lượt đọc: không đổi (`0e8be594…`).
+  - Lỗi, cách làm, chặn cứng, đột biến, số đo cả hai client: mục "C3" của [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md).
+  - Cách kiểm sau lần build gộp kế: số tệp đổi trong bảng băm nằm trong khoảng ước (mục C3 của Hitclub); e2e B6 không đỏ.
 
 ### Đề xuất cho chủ, chưa làm
 
