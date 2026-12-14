@@ -1,7 +1,7 @@
 # Hợp đồng dây — Live đời B: Tài Xỉu Live (mã chuẩn 2305, `vgmn_110`) và Xóc Đĩa Live (2306, `vgmn_109`)
 
 Ngày: 2026-12-14 · Trạng thái: 🟢 lead cổng chốt bảy câu mục 0 (14/12); L4a xong 14/12 (`0798ee62`: socket, zone, profile, cửa, ảnh
-chụp bảo trì), kế L4b — plan dây bước L4 của
+chụp bảo trì); L4b Tài Xỉu Live xong 14/12 (`f3d5f6d2`: ván, cược, `wm`, chat, công tắc), kế L4c Xóc Đĩa — plan dây bước L4 của
 [`../THIET-KE-LIVE-DOI-B.md`](../THIET-KE-LIVE-DOI-B.md) §4. Lớp tiền, luật, nguồn ván: thiết kế đó (L2a–L2e, L2b) và
 [`../../THIET-KE-LIVE.md`](../../THIET-KE-LIVE.md).
 
@@ -110,9 +110,9 @@ Khai báo mà không gọi: 15009, 15010, 15015, 15016, 15018 ⇒ không phục 
 
 | Ô | Kiểu | Nghĩa |
 |---|---|---|
-| `sid` | số | mã ván của ta (`live_bet_round`) |
+| `sid` | số | mã phiên của Dealer mà ván của ta mang (`live_bet_round.session_id`, không phải `id`): cầu `htr` và chốt cược 15002 so cùng mã |
 | `gS` | 1 / 2 / 3 | chờ kết quả / đang cược / trả thưởng (`T095/TXController.ts:824-860`) |
-| `rmT`, `tFB`, `tFP` | ms | còn lại của pha, thời gian cược, thời gian trả |
+| `rmT`, `tFB`, `tFP` | ms | còn lại của pha (chỉ `gS` 2, tới hạn đóng của ta), thời gian cược (cửa sổ của Dealer), thời gian trả (ta gửi 0: G `showResult` của TX Live không đếm pha trả) |
 | `htr[]` | `{d1, d2, d3, sid}` | cầu, cũ trước; ở `gS` 3 phần tử cuối là ván hiện tại |
 | `bs[]` | `{eid, b, bc, v}` | `b` cược của mình, `bc` số người, `v` tổng cửa |
 | `d1`, `d2`, `d3` | 1..6 | kết quả khi `gS` 3 |
@@ -206,6 +206,15 @@ có mục mà thiếu `urlHtml` ⇒ `undefined.includes` ném. Hai game không c
   số dư" đổi thành "Bạn không đủ số dư". Mã: 3001, 3006 thiếu tiền, 3007 đá, 3010 (`T084/GameLiveBaseData.ts:11-15`).
 - Cược bị từ chối (hết giờ theo đồng hồ server, vượt trần, cấm giữ hai cửa TX, ván không còn nhận) ⇒ cmd 1 với mã và chữ; không ghi gì.
 - Game đóng công tắc (chốt câu 6): 15002 / 14002 / 14010 ⇒ cmd 1, không ghi gì; các khung 15000 / 14000 / 15005 / 15006 / 15007 mang `errC 10005`.
+- Mã cmd 1 của TX Live (L4b, `TaiXiuLiveBigSmallWords.For`):
+  - 3001 "Đã hết thời gian đặt cược." (client im): hết giờ theo đồng hồ server, `sid` không phải ván đang nhận, ván không còn nhận, thân hỏng;
+  - 3006 "Bạn không đủ số dư": thiếu tiền, vượt trần cửa / ván (như Sunwin `TaiXiuLiveWords`);
+  - 3000 (mã của ta, client hiện popup): dưới mức 1 000, giữ hai cửa, phiên đăng nhập hết, quá nhanh, bận, người bị cấm game (cổng G1, trước
+    bộ xử lý); ván của ta bị huỷ thì người đã cược nhận "Phiên #sid đã bị huỷ do sự cố. Tiền cược đã được hoàn lại.";
+  - 10005 với chữ bảo trì: công tắc đóng, hoặc host chưa đọc được công tắc (đọc lỗi ngay từ đầu ⇒ đóng).
+- Công tắc là chốt DUY NHẤT ở lệnh cược: lô cược của lõi không đọc nó (chỉ bộ lái ván đọc trong SQL khi mở ván). Người kể đọc qua
+  `GameSwitchCache` mỗi 2 s; đổi trạng thái ⇒ một 15007 mang `errC` mới tới mọi trang. Một lần đọc lỗi SAU khi đã đọc được "mở" thì giữ "mở"
+  (ngữ nghĩa của `GameSwitchCache`); bộ lái vẫn không mở ván mới vì tự đọc trong SQL.
 - Lệnh Live không khai báo (15009, 15010, 15015, 15016, 15018, tip 15017 / 14017 khi L4 chưa tip): bỏ qua như mọi lệnh lạ của host (không trả).
 - `errC 10005` (§0 câu 6): TX popup "Tài xỉu livestream đang bảo trì, vui lòng quay lại sau." khi profile `isNeedCheckMaintainTxLiveFromServer`
   (mặc định bật); XĐ "Xóc đĩa livestream đang bảo trì, vui lòng quay lại sau."; hết bảo trì ⇒ client tự 15012 + 15000.
@@ -215,6 +224,9 @@ có mục mà thiếu `urlHtml` ⇒ `undefined.includes` ném. Hai game không c
 - G không bao giờ gọi callback đóng socket Live của game (`WSLiveGamesHandle.ts:109-117` bọc hàm trong hàm); H gọi.
 - Gửi khi socket chưa mở thì mất im (`WSLiveGamesHandle.ts:74-79`).
 - `dI` của tip luôn −2; TV TX đọc cờ subprotocol của gid XĐ (G `TXLiveController.ts:1239`).
+- Chat TX Live: dòng chứa "txl" bị client tách làm dòng xúc xắc không kiểm (`T101/TXLiveChatController.ts:111-115, 286-287`); không có dấu
+  cách thì ném. Ta gửi "txl" thành "TXL" ở 15008 và `cH` (`TaiXiuLiveBigSmallNarration.ShownChat`). Luật phòng chat 2305: không đòi số dư
+  tối thiểu, dài tối đa 40 (`mLC` 40).
 
 ## 9. Ngoài phạm vi L4
 

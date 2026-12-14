@@ -3,6 +3,55 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Live đời B L4b: Tài Xỉu Live 2305 trên socket Live đời B (ván, cược, `wm` riêng, chat, công tắc)
+
+- **Việc:** bước L4b của `docs/cong/THIET-KE-LIVE-DOI-B.md` §4, theo `docs/cong/go88/HOP-DONG-LIVE.md` §2 / §7; lead cổng duyệt thiết kế 14/12.
+  - Dây: `Platform.Protocol/TaiXiu/LiveBigSmall/TaiXiuLiveBigSmallWire.cs` viết lại (mã lệnh, mã lỗi 3000 / 3001 / 3006, khung bàn 15000,
+    15005, 15007, 15002, 15006, 15008, 15011, cmd 1; khung bảo trì giữ đúng từng byte của L4a).
+  - Host, thư mục `Games/TaiXiu/LiveBigSmall/`: `TaiXiuLiveBigSmallNarration.cs` (cách kể thuần: pha `gS`, `rmT` tới hạn đóng của ta, `tFB`
+    = cửa sổ của Dealer, cửa `bs`, cầu `htr`, `wm`; chữ từ chối), `TaiXiuLiveBigSmallNarrator.cs` (người kể, `BackgroundService`),
+    `TaiXiuLiveBigSmallWatcher.cs` (bàn của một trang, chép từ `TaiXiuLiveWatcher` của Sunwin), `TaiXiuLiveBigSmallCommands.cs` (bảy lệnh +
+    `AddTaiXiuLiveBigSmall`). Đăng ký ở `SocketDialects.AddSimmsJson`.
+- **🔴 Khác hướng dẫn (lead cổng chốt 14/12, đừng "sửa lại"):** bản đời B KHÔNG là `IDualGame`, không vào `LiveGameCatalog`
+  (`docs/HUONG-DAN-VIET-GAME-LIVE.md` §2.2 bảo thêm game Live vào đó): cổng Dual chỉ host Sunwin phục vụ, còn dây đời B khai lệnh ở
+  `ZoneCommands.ForGenerationB`. Ghi cả ở chú thích lớp `TaiXiuLiveBigSmallNarrator` / `TaiXiuLiveBigSmallCommands`. Tổng quát hoá người kể /
+  bàn đời B cho Xóc Đĩa để dành L4c, làm MỘT lần, không lồng.
+- **Nghiệp vụ:**
+  - `sid` trên dây = mã phiên của Dealer (`live_bet_round.session_id`). Bàn 15000: `gS` 3 khi kết quả đã kể và đọc được, 2 khi ván đang nhận,
+    còn lại 1; `tFP` 0; `wm` chỉ của chính người hỏi.
+  - 15002: kiểm thân ⇒ công tắc ⇒ ván đang nhận theo đồng hồ server VÀ `sid` là ván đó ⇒ `ILiveBetDesk.BetAsync`. Nhận ⇒ 15002 riêng `bs`
+    `{eid, b, v, bc}`; kết quả không rõ ⇒ người kể nợ một 15002 khi đọc lại được. Khai `ZoneStake` (cổng G1: người bị cấm game bị từ chối
+    trước bộ xử lý, cmd 1 3000).
+  - 15006: `wm` gửi riêng từng người theo `StandingAsync` (tiền về > 0), người khác `wm` 0; không giữ lại (bàn 15000 sau đó mang `wm`).
+  - Công tắc 2305: người kể đọc qua `GameSwitchCache` (2 s); chưa đọc được ⇒ đóng. Đóng ⇒ mọi khung `errC` 10005, 15000 là ảnh chụp bảo
+    trì, cược ⇒ cmd 1 10005 kèm chữ bảo trì, không ghi gì. Đổi trạng thái ⇒ một 15007 tới mọi trang.
+  - Chat 15008 qua `LivestreamChat` (phòng 2305, không đòi số dư, dài 40); "txl" ⇒ "TXL". 15011 trả `jpl` rỗng (hũ là L5).
+  - Công tắc 2305 vẫn ĐÓNG (mở cần chủ, và cần vá ẩn TV L4e trước).
+- **Kiểm:** build `Platform.slnx --no-incremental` 0 cảnh báo / 0 lỗi. Bài mới `SocketGatewayTests.GenerationBTaiXiuLive.cs` (PG thật, JSON):
+  - một ván đủ: bàn có cầu 3 ván; 15005; cược 1 000 Tài ⇒ 15002; Xỉu bên cạnh ⇒ 3000; chip `sid − 1` ⇒ 3001; trang thứ hai thấy 15007;
+    sau hạn của ta ⇒ 3001, vẫn 1 dòng; Dealer ra 4-5-6 ⇒ người cược `wm` 1 970, trang kia 0, số dư +970; bàn sau đó; chat "atxlb" ⇒ "aTXLb";
+    15011 `jpl` rỗng;
+  - công tắc đóng giữa ván: 15007 `errC` 10005; cược ⇒ cmd 1 10005, 0 dòng `game.live_bet`, số dư sổ không đổi; 15000 đúng khung bảo trì;
+    15006 mang 10005; mở lại ⇒ 15007 `errC` 0;
+  - host không đọc được công tắc (DB mở, bộ lái vẫn mở ván) ⇒ bàn bảo trì, cược ⇒ 10005, không ghi gì;
+  - host Sunwin, công tắc mở, nhận 15012 / 15000 / 15002 / 15011 trên plugin đời B ⇒ không trả gì, khung kế là 1950 của Sunwin, 0 dòng.
+  Bài L4a đổi một chỗ: 15002 lúc đóng nay trả cmd 1 10005 (trước: bỏ qua). GameHost `*generation_b*` + `*gen_B*` + `*sunwin_host*` + hai cổng
+  G1 / C5: 63/63. `SocketProtocolTests` 281/282: đỏ `The_hosts_read_of_the_bans_tells_a_ban_its_time_and_closes_only_on_reads_that_fail`
+  dưới tải cả lớp, chạy riêng 3/3 xanh — chập chờn có sẵn, không dính L4b. Architecture 96/96.
+- **Đột biến** (sau commit `f3d5f6d2`; khôi phục bằng `git checkout`, build `--no-incremental`):
+  - M1 `wm` cho cả bàn (mọi trang nhận `wm` của người thắng đầu tiên): 1/1 đỏ, trang kia nhận 1 970 thay vì 0.
+  - M2 bỏ kiểm hạn theo đồng hồ server và `sid` ở 15002: 1/1 đỏ, chip `sid − 1` lọt vào ván đang nhận, không có cmd 1 3001.
+  - M3 bỏ kiểm công tắc ở 15002: 2/2 đỏ (công tắc đóng giữa ván; host không đọc được công tắc), cược lọt vào lõi, không có cmd 1 10005.
+  - M4 công tắc chưa đọc được coi là mở: 1/1 đỏ, bàn của host không đọc được công tắc không còn là khung bảo trì.
+  - Khôi phục: build `Platform.slnx --no-incremental` 0 lỗi; 9/9 bài Live đời B xanh; cây sạch.
+- **Cạm bẫy:**
+  - Lô cược của lõi KHÔNG đọc công tắc: chỉ bộ lái ván đọc trong SQL lúc mở ván. Kiểm công tắc ở lệnh cược là chốt duy nhất ⇒ có hai đột biến.
+  - `GameSwitchCache`: lần đọc lỗi sau khi đã đọc được "mở" thì giữ "mở"; chỉ "chưa đọc được lần nào" mới là đóng. Bộ lái vẫn không mở ván
+    mới vì tự đọc trong SQL.
+  - Trang Live Sunwin nhận USER_INFO cmd 100 ngay sau `[1,true]` (`SunwinSocketDialect.LoggedIn`): bài "host Sunwin" phải đọc nó trước khi
+    lấy 1950 làm mốc.
+  - Lệnh tiêu ngân sách "… bets" trên host đời B mà không khai `ZoneStake` ⇒ bài cổng G1 đời B đỏ: người bị cấm vẫn vào tới lõi.
+
 ## 2026-12-14 — Live đời B L4a: socket Live của client đời B (`/ws/live`, zone `MiniGame2`), ảnh chụp 15000 / 14000 khi bảo trì
 
 - **Việc:** bước L4a của `docs/cong/THIET-KE-LIVE-DOI-B.md` §4, theo hợp đồng `docs/cong/go88/HOP-DONG-LIVE.md` (bảy câu lead cổng chốt).

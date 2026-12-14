@@ -287,6 +287,10 @@ Thứ tự gộp: L2d vào Sunwin TRƯỚC mọi thứ ghi ván 2305 / 2306 (§5
     `LiveFakeFeed` (công tắc mở trong DB test): cược 1 000 Tài ⇒ 15002 `b` 1 000; 15006 `wm` 1 970 chỉ tới người cược (socket thứ hai của
     bàn không thấy `wm`); cược sau hạn theo đồng hồ server ⇒ cmd 1 `c` 3001, không ghi gì; giữ hai cửa ⇒ từ chối; công tắc đóng ⇒ 15002
     cmd 1, không ghi gì, các khung khác `errC 10005` (câu 6). Đột biến: `wm` cho cả bàn ⇒ đỏ; bỏ kiểm hạn ⇒ đỏ; bỏ kiểm công tắc ở cược ⇒ đỏ.
+    **Xong 14/12** (nhánh `portal/live-genb`, commit `f3d5f6d2`; lead cổng duyệt thiết kế 14/12). Khác plan: không `IDualGame` /
+    `LiveGameCatalog` (lệnh khai ở `ZoneCommands.ForGenerationB`, người kể riêng `TaiXiuLiveBigSmallNarrator`); công tắc đọc qua
+    `GameSwitchCache`, chưa đọc được ⇒ đóng (đột biến dời từ L4a); thêm bài host Sunwin không phục vụ plugin đời B; 15002 khai `ZoneStake`
+    (cổng G1). `sid` = mã phiên của Dealer. Đột biến và số: `docs/NHAT-KY.md` mục L4b.
   - L4c — Xóc Đĩa Live 2306 (V1): như L4b với 14xxx, thêm 14010 (cả lô hoặc không gì; đóng ⇒ cmd 1), 14016, 606 / 202; ánh xạ `eid` 0..6
     ↔ cửa luật. Đột biến: đảo một cặp `eid` ⇒ đỏ.
   - L4d — sảnh và REST: 10003 / 10004 trên socket mini, `lRs`; REST lịch sử `vgmn_110` / `vgmn_109`, XĐ có ô kết quả riêng (câu 7). Người theo
