@@ -3,6 +3,33 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Soát luật theo ảnh: Sâm có nguồn từng dòng; Tiến Lên khớp ảnh, kể cả chiều lượt (nhánh `portal/rules-a`)
+
+- **Việc:** theo luật của chủ 14/12 (ảnh luật client Go88 / Hitclub có ghi thì bắt buộc; ảnh không ghi thì lead chốt), soát Sâm và Tiến Lên
+  với ảnh. Chỉ sửa tài liệu, không đổi mã.
+- **Tệp chính:** `docs/cong/SO-LUAT-NHOM-A.md`:
+  - §12.8 (mới): nguồn từng luật Sâm. Có ba nhóm: ảnh ghi rõ và server đã khớp (8 luật), ảnh ghi chưa đủ để đọc từng chữ (L1–L5), ảnh không
+    ghi (11 luật);
+  - §12.1, §12.2: các dòng chất, bảng chặt, Báo Sâm bị chặn, về bằng 2 và Báo 1 trỏ tới §12.8. Dòng Báo Sâm bị chặn ghi rõ số đo lấy ở
+    đâu: máy chủ Go88, client đời trước `samloc`, bàn 2 người, cược 1.000;
+  - §10.1, §11.1: thêm dòng chiều lượt.
+- **Nghiệp vụ:** không đổi. Lead cổng đã tự xem ảnh và đồng ý giữ cả năm điểm:
+  - L1, L2: câu "Tương tự như Tiến lên đếm lá" chỉ là tham chiếu chung. Ảnh Đếm Lá còn ghi 13 lá, 2–4 người, nên không đọc từng chữ cho
+    Sâm được. Bảng chặt và chất vì vậy theo client;
+  - L3: thối 2 giữ như S6;
+  - L4: Báo 1 giữ như A9 (chủ chốt 13/12, ảnh không trái);
+  - L5: Báo Sâm thất bại trả 20 × (n − 1), có số đo.
+- **Tiến Lên:** mọi số trong mục "Luật tính tiền" và cả bảng "Chặt hàng" của `luatCHoiTldl.png` và `luatCHoiTlmn.png` đều khớp
+  `HeavyBombsRules` / `StakeMultiplesRules`. Thứ tự chất và 11 loại ăn trắng cũng khớp. Câu "4 Đôi Thông không vô vòng tự do" khớp
+  `FourPairStraightMayLead = false`. Không có chỗ lệch.
+- **Chiều lượt:** câu "Lượt chơi sẽ tính theo ngược chiều kim đồng hồ." được đo trên client, không suy:
+  - client xếp người chơi theo `sit` tăng dần;
+  - ô 0–3 dựng tại `pos1`–`pos4` của prefab cảnh: dưới, phải (x 590), trên, trái (x −590). Hitclub giống hệt;
+  - server đi lượt theo ghế tăng dần, nên đúng ngược chiều kim đồng hồ khi `sit` là số ghế của ván. Đây là điều kiện cho làn nối dây.
+- **Cạm bẫy:** hàm `getViewPositionOfViewingPlayer` của `T606/GameController.ts` lấy ô theo thứ tự còn trống, nhưng nó chỉ đặt
+  người đang chờ vào bàn (`pendingJoinPlayers`, `:729-741`). Ghế người chơi do `getViewPositionOfPlayer` của từng controller đặt, theo `POS2` / `POS3` / `POS4`. Đọc nhầm hàm thì kết luận
+  sai chiều.
+
 ## 2026-12-14 — Mậu Binh 2004: A-2-3-4-5 đồng chất là thùng phá sảnh nhỏ nhất, theo ảnh (nhánh `portal/rules-a`)
 
 - **Việc:** lead cổng chốt (b) theo ảnh. Chủ 14/12: luật theo ảnh client Go88 / Hitclub, ảnh có thì bắt buộc. Ảnh
