@@ -114,6 +114,14 @@ Các mục "Ghi nhận, không sửa" của Go88 áp cho Hitclub: cùng mã, s�
 - **Khoá profile chỉ Hitclub đọc** (`configTeleOTPReward`, `urlTemplate`, `lockGameConfig`…;
   [`../go88/HOP-DONG-DANG-NHAP.md`](../go88/HOP-DONG-DANG-NHAP.md) mục 7): các lời gọi theo URL trong profile (`T624/RewardTeleOTPManager.ts`,
   WebView `homeUrl + urlTemplate` của `CommonPrefabsManager`) chỉ chạy khi profile có khoá đó.
+- **Chữ đa ngôn ngữ của `LocalizeManager` rỗng ở Hitclub** (thấy ở Preview 14/12, chưa xử lý; theo lời chủ "hitclub không có thì kệ",
+  lead cổng bảo không đào):
+  - Ô số trang của popup lịch sử cược ghi ": 1"; Go88 ghi "Trang: 1". Cùng mã ở hai client: `T075/SlotLSCView.ts:131` ghép
+    `LocalizeManager.getInstance().GetKeyValue("Page") + ": " + page`.
+  - `T110/LocalizeManager.ts:26` đọc bảng chữ từ tệp CSV gắn vào component. `GetKeyValue` (`:69-80`) trả "" khi không thấy khoá.
+  - Go88 có `assets/_frompack/LocalizeAll.csv` (dòng 12: `Page,…,Trang,Page,…`), gắn vào `LocalizeManager` trong `assets/Login/Login.fire`.
+    Repo Hitclub không có tệp CSV nào chứa khoá `Page`, và `Login.fire` của Hitclub không gắn tệp chữ đó.
+  - Nên mọi chữ đi qua `GetKeyValue` ở Hitclub có thể ra rỗng. Chưa rõ bản gốc Hitclub như vậy hay đục thiếu.
 - **Vỏ, 404 cùng origin có từ gốc**: `style-mobile.css:482` (`splash/thanh_loading1.png`), `:505` (`fonts/MyriadPro-Bold.ttf`),
   `fsc/cmn.js:683`, `:767` (`/images/rect_Panel.png`, `/images/rect_Scoll.png`). Các tệp này không có trong vỏ gốc. Không ra ngoài
   origin; không phải lỗi của vá.
