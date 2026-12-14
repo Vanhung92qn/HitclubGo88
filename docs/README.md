@@ -159,6 +159,7 @@ game có công tắc mà thiếu dòng.
 | Xóc Đĩa C5 — Techplay · Jackpot | 321 · 329 | [XOC-DIA-C5](HOP-DONG-XOC-DIA-C5.md) | [XOC-DIA-C5](THIET-KE-XOC-DIA-C5.md) | [XOC-DIA-C5](huong-dan-thu/HUONG-DAN-THU-XOC-DIA-C5.md) |
 | Roulette C5 | 435 | [ROULETTE-C5](HOP-DONG-ROULETTE-C5.md) | [ROULETTE-C5](THIET-KE-ROULETTE-C5.md) | [ROULETTE-C5](huong-dan-thu/HUONG-DAN-THU-ROULETTE-C5.md) |
 | Volta — Bóng Đá Ảo · Volta S | 313 · 325 | [VOLTA](HOP-DONG-VOLTA.md) | [VOLTA](THIET-KE-VOLTA.md) | [VOLTA](huong-dan-thu/HUONG-DAN-THU-VOLTA.md) · [VOLTA-S](huong-dan-thu/HUONG-DAN-THU-VOLTA-S.md) |
+| Tài Xỉu Live · Xóc Đĩa Live — bản Hitclub/Go88 (ván từ nguồn live HITCLUB), **chỉ cho cổng đời B**: client 10110 / 10109 (`vgmn_110` / `vgmn_109`). Có trên mọi database, đóng (V587); luật, nguồn, dây, hũ chưa làm. | 2305 · 2306 | (chưa có) | [THIET-KE-LIVE-DOI-B](cong/THIET-KE-LIVE-DOI-B.md) | |
 
 Không có trong danh mục: Ba Cây — client Sunwin không có game này; luật còn ở `../_ke-thua/CardGame-rules/`.
 

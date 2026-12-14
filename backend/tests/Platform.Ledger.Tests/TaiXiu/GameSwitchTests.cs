@@ -67,7 +67,8 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And Sâm Lốc with pair straights (2002, V572), closed too.
         // And Aviator Classic (2506, V573), closed too, with its lease row.
         // And Mậu Binh ScaledScoops (2004, V580), closed too.
-        Assert.Equal(64L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        // And the gen-B portals' two live games (2305, 2306, V587), closed too, each with its lease row.
+        Assert.Equal(66L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
         Assert.False((await switches.ReadAsync(404, Ct))!.Open);
         Assert.False((await switches.ReadAsync(2, Ct))!.Open);
         Assert.False((await switches.ReadAsync(4, Ct))!.Open);
@@ -131,6 +132,15 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         Assert.Equal("migration V580", scaledScoops.ChangedBy);
         Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.card_game WHERE game_id = 2004"));
         Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.lease WHERE game_id = 2004"));
+
+        // The gen-B portals' Live Tài Xỉu and Live Xóc Đĩa (V587) come in closed the same way, each with its lease row.
+        foreach (short game in new short[] { 2305, 2306 })
+        {
+            var live = (await switches.ReadAsync(game, Ct))!;
+            Assert.False(live.Open);
+            Assert.Equal("migration V587", live.ChangedBy);
+            Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.lease WHERE game_id = {game}"));
+        }
     }
 
     /// <summary>
@@ -250,7 +260,8 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And Sâm Lốc with pair straights' (V572).
         // And Aviator Classic's (V573).
         // And Mậu Binh ScaledScoops' (V580).
-        Assert.Equal(64L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        // And the gen-B portals' two live games' (V587).
+        Assert.Equal(66L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
     }
 
     /// <summary>

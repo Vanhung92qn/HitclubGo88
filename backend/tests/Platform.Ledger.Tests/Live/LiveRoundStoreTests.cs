@@ -12,8 +12,11 @@ namespace Platform.Ledger.Tests.Live;
 /// </summary>
 public sealed class LiveRoundStoreTests(PostgresFixture fixture)
 {
-    /// <summary>The nine of V353 and the four of Đợt Live 2 (V450: Volta 313, Volta S 325, Long Bảo 328, Roulette C5 435).</summary>
-    private static readonly int[] LiveGames = [305, 306, 313, 320, 321, 322, 323, 324, 325, 327, 328, 329, 435];
+    /// <summary>
+    /// The nine of V353, the four of Đợt Live 2 (V450: Volta 313, Volta S 325, Long Bảo 328, Roulette C5 435) and the gen-B portals' two
+    /// (V587: Live Tài Xỉu 2305, Live Xóc Đĩa 2306).
+    /// </summary>
+    private static readonly int[] LiveGames = [305, 306, 313, 320, 321, 322, 323, 324, 325, 327, 328, 329, 435, 2305, 2306];
 
     private static readonly DateTimeOffset At = new(2026, 11, 12, 8, 0, 0, TimeSpan.Zero);
 
@@ -35,7 +38,7 @@ public sealed class LiveRoundStoreTests(PostgresFixture fixture)
             Assert.Equal(LiveSettleResult.Settled, outcome.Result);
         }
 
-        Assert.Equal(13L, await db.ScalarAsync<long>(
+        Assert.Equal(15L, await db.ScalarAsync<long>(
             "SELECT count(*) FROM game.live_round WHERE phase = 2 AND result_raw IN ('345', '345|') AND result_recorded_at IS NOT NULL AND round_key IS NOT NULL"));
         Assert.Equal("329,435", await db.ScalarAsync<string>("SELECT string_agg(game_id::text, ',' ORDER BY game_id) FROM game.live_round WHERE result_raw = '345|'"));
     }

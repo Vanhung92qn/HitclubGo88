@@ -35,8 +35,8 @@ public sealed class LiveGameListTests(PostgresFixture fixture)
         var list = string.Join(',', games.Select(game => game.ToString(CultureInfo.InvariantCulture)));
         var withSunwins316 = string.Join(',', games.Append(316).Order().Select(game => game.ToString(CultureInfo.InvariantCulture)));
 
-        // It sees what it should: the nine, Đợt Live 2's four, and no game besides.
-        Assert.Equal([305, 306, 313, 320, 321, 322, 323, 324, 325, 327, 328, 329, 435], games);
+        // It sees what it should: the nine, Đợt Live 2's four, the gen-B portals' two (2305, 2306: V587), and no game besides.
+        Assert.Equal([305, 306, 313, 320, 321, 322, 323, 324, 325, 327, 328, 329, 435, 2305, 2306], games);
         Assert.Equal(
             $"ck_live_bet_round_game={list}|ck_live_round_game={list}|ck_live_tip_game={list}|ck_live_video_token_game={withSunwins316}",
             await db.ScalarAsync<string>(ListsOfTheLiveGames));

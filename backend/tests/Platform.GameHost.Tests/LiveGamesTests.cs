@@ -6,7 +6,7 @@ namespace Platform.GameHost.Tests;
 /// <summary>
 /// The game host's live games are the core's one list (live-core-10): <see cref="LiveBettingOptions.LiveGames"/> — the games a
 /// driver and a table may run for — is <see cref="LiveFakeFeed.Games"/>, which LiveGameListTests holds to the database's CHECKs
-/// (V450). A gid missing here would leave its lane's game without a driver, silently: no round of ours, no bet taken.
+/// (V450, V587). A gid missing here would leave its lane's game without a driver, silently: no round of ours, no bet taken.
 /// </summary>
 public sealed class LiveGamesTests
 {
@@ -17,6 +17,7 @@ public sealed class LiveGamesTests
 
         Assert.Equal([.. LiveFakeFeed.Games.Order()], host);
         Assert.Equal(host.Length, host.Distinct().Count());
-        Assert.Equal(13, host.Length);
+        // The nine, Đợt Live 2's four (V450) and the gen-B portals' two (2305, 2306: V587).
+        Assert.Equal(15, host.Length);
     }
 }

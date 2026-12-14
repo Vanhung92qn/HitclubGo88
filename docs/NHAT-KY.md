@@ -3,6 +3,29 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Cổng Hitclub/Go88, làn Live đời B: L2a (V587, hai game Live đời B vào danh sách game Live, đóng)
+
+- **Việc:** Live Tài Xỉu đời B **2305** và Live Xóc Đĩa đời B **2306** (mã chuẩn = 2000 + 305 / 306; lead cổng cấp, lead chung đồng ý,
+  chờ chủ xác nhận) vào danh sách game Live của lõi, trên mọi database. Plan: [`cong/THIET-KE-LIVE-DOI-B.md`](cong/THIET-KE-LIVE-DOI-B.md) §2.3, §4.
+- **Tệp:** `Sql/V587_live_genb_games.sql` + migration EF `20261214040000_LiveGenBGames`; `Live/LiveFakeFeed.cs` (`Games`),
+  `GameHost/Games/Live/LiveBettingOptions.cs` (`LiveGames`); test: `LiveGenBGamesMigrationTests` (mới), `LiveGameListTests`,
+  `LiveRoundStoreTests`, `LiveMigrationTests` (6 danh sách), `GameSwitchTests` (63 → 65), `LiveGamesTests` (13 → 15); danh mục game
+  `docs/README.md` §3.4 và bảng mã chuẩn `cong/README.md` §5.
+- **Nghiệp vụ:** bốn CHECK game của lớp Live (`ck_live_round_game`, `ck_live_bet_round_game`, `ck_live_tip_game`, `ck_live_video_token_game`)
+  nhận thêm 2305 / 2306; hai dòng `game.lease`, hai công tắc ĐÓNG. Không backfill, không đổi quyền. Hai CHECK hũ KHÔNG mở (L5 / V588).
+  Chưa có gì ghi ván 2305 / 2306: chưa luật (L2b) nên host không dựng driver (`LiveHosting.cs:31` lọc theo `catalog.RulesOf`), chưa nguồn (L3).
+- **Kiểm (PG thật, cổng 55464):** build `Platform.slnx --no-incremental` 0 cảnh báo; 71 bài Ledger (`LiveMigrationTests`, `LiveGameListTests`,
+  `LiveRoundStoreTests`, `GameSwitchTests`, `LiveJackpotRulesGuardTests`, `LiveGenBGamesMigrationTests`) + `LiveGamesTests` + 96 bài
+  Architecture xanh. Bài migration chạy V587 trên DB đã có dòng (dừng ở V573, chèn ván Dealer hai pha, ván ta đủ 5 trạng thái, tip, vé
+  video 305 + 316), so từng dòng trước / sau, rồi chèn được 2305 / 2306 vào bốn bảng và 2307 bị đúng CHECK của từng bảng từ chối.
+- **Đột biến (đỏ rồi khôi phục bằng `git checkout --`, dựng lại `--no-incremental`, xanh):** bỏ 2306 khỏi `ck_live_tip_game` ⇒
+  `LiveGameListTests` (danh sách) và bài migration đỏ; mở `ck_live_jackpot_pop_game` cho 2305 ⇒ bài hũ của `LiveGameListTests` đỏ.
+- **Cạm bẫy:** dữ liệu mẫu của bài migration phải qua mọi CHECK đã có (vé video cần `player_page`, `expires_at`, nhà cung cấp trong danh
+  sách; ván có kết quả cần `result_recorded_at`): mỗi lần đỏ là một CHECK cũ, không phải V587. Bài từ chối 2307 so TÊN ràng buộc, vì
+  PostgreSQL kiểm CHECK theo thứ tự tên — dòng sai chỗ khác cũng ra 23514.
+- **Chưa làm / báo:** trang admin `Bots.tsx:17` có danh sách game Live riêng (tên + họ "live"); hai game mới chưa có bot nên chưa thêm —
+  thêm khi có bàn bot (L4).
+
 ## 2026-12-14 — Cổng Hitclub/Go88, làn Live đời B: L1 (plan, câu hỏi cho chủ, yêu cầu đo; chỉ docs)
 
 - **Việc:** plan nối Live Tài Xỉu / Xóc Đĩa đời B (`vgmn_110` / `vgmn_109`) từ nguồn live HITCLUB: [`cong/THIET-KE-LIVE-DOI-B.md`](cong/THIET-KE-LIVE-DOI-B.md).

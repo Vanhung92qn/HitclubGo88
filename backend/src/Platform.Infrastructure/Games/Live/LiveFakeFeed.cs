@@ -21,8 +21,11 @@ public sealed class LiveFakeFeed(ILiveRoundStore store, TimeProvider time)
     /// <summary>The longest a fake round takes bets, or waits for its result after its close.</summary>
     public static readonly TimeSpan MostTime = TimeSpan.FromMinutes(10);
 
-    /// <summary>The live games: the nine and Đợt Live 2's four (313, 325, 328, 435; live-core-10, V450). A lane never edits this set.</summary>
-    public static readonly IReadOnlySet<int> Games = new HashSet<int> { 305, 306, 313, 320, 321, 322, 323, 324, 325, 327, 328, 329, 435 };
+    /// <summary>
+    /// The live games: the nine, Đợt Live 2's four (313, 325, 328, 435; live-core-10, V450) and the gen-B portals' two (Live Tài Xỉu 2305,
+    /// Live Xóc Đĩa 2306; docs/cong/THIET-KE-LIVE-DOI-B.md, V587). A lane never edits this set but with the database's lists, in one step.
+    /// </summary>
+    public static readonly IReadOnlySet<int> Games = new HashSet<int> { 305, 306, 313, 320, 321, 322, 323, 324, 325, 327, 328, 329, 435, 2305, 2306 };
 
     /// <summary>Whether a session id is a fake round's.</summary>
     public static bool IsFake(long sessionId) => sessionId >= FirstSessionId;
