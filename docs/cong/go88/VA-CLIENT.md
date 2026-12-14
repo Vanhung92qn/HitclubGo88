@@ -361,6 +361,13 @@ Chủ chốt 13/12: Hitclub build trước (bản build `a4589828e`, `../hitclub
     - **Sportsbook vẫn gọi nhà cung cấp tới khi có plan Sportsbook**: `gali.sb21.net/setting` ở prod, `gali-stg.sportb2.com/setting` ở môi trường khác
       (`SbConfigManager.ts:95`). Plan Sportsbook có sẵn một lối không cần sửa mã: profile có `sbConfig.urlSetting` thì client dùng URL đó
       (`T606/GameConfigManager.ts:1098` → `SbConfigStore` → `SbConfigManager.ts:95`).
+    - **C-4 (Pha 3 lượt 0, 15/12): đường SbLogin có thật khi `configLobby` rỗng; giữ V14 theo quyết định lead cổng 15/12; e2e ghim vi phạm
+      này.** Profile cổng gửi `configLobby {}` (khoá `configLobby` trong `backend/src/Platform.Api/Dialects/SimmsJson/SimmsJsonProfile.cs`), nên sảnh dùng danh
+      sách đóng gói: ô `sbt_1004` (`SbLogin`) ở `assets/_frompack/configLobby.json:803`. `sbConfig` null ⇒ sảnh nạp thẳng `SbLogin`
+      (`T589/LobbyGameLaunchHandler.ts:161-186`) ⇒ đúng một `GET https://gali.sb21.net/setting?agentId=1` (`SbConfigManager.ts:95`), CSP
+      `connect-src` chặn, rồi popup lỗi [ĐO trên bản build `b29a73f31`]. Không vá: yêu cầu không rời trình duyệt, người chơi thấy cùng popup,
+      và lối `sbConfig.urlSetting` cho plan Sportsbook vẫn còn. Probe CSP ở e2e mỗi lần build đòi đúng vi phạm này: một mục, host
+      `gali.sb21.net`, đường `/setting`, trong cảnh `SbLogin`; thiếu nó hay có thêm bất kỳ vi phạm / yêu cầu ra ngoài origin nào ⇒ ĐỎ.
     - CSP sạch: kiểm ở e2e của lần build gộp, vì Preview không chạy sau CSP cổng.
     - Kiểm (gọi `getProfiler` trên một đối tượng `VoLoginScene`/`SbLoginScene`, hai lượt: chưa lưu gì, và lưu sẵn URL cũ dưới khoá cũ):
       - Bản phát hành `41bdc9a86` (chưa vá): Volta gọi `https://gali.sb21.net/volta/setting?agentId=1`, lỗi thì gọi tệp trên
@@ -907,8 +914,27 @@ khi chúng được phát hành (lead cổng 14/12).
     - Giới hạn của ô: rộng 450, cỡ chữ 20, tự giãn chiều cao, hàng cao 84 ⇒ tối đa 2 dòng. Khi `tsId` "1" ô hẹp lại còn 370 để chừa nút
       Chi Tiết (`T774/LSCXDLiveItem.ts:49-55`).
   - **Người chơi thấy gì khác:** không có gì từ phía client. Dòng kết quả trong "Chi Tiết Chơi" đến từ server.
-  - Còn mở: khi làn Live làm xong phía server, Preview lại một lần với chữ thật dài nhất họ gửi (cược đủ 7 cửa, và `tsId` "1"): xác nhận
-    2 dòng không tràn ở hai client. Không cần build.
+  - Chữ dài nhất của làn Live, đo 14/12 trên hai bản build 14/12 (ô và prefab trùng HEAD), Go88 = Hitclub:
+    - ô rộng 450 (`tsId` "0"): cả 6 chuỗi 2 dòng, nằm trong hàng;
+    - ô rộng 370 (`tsId` "1"): chuỗi hoàn 9.007.199.254.740.991 (2^53 − 1) ra 3 dòng (cao 57), vẫn trong hàng 84; các chuỗi khác 2 dòng.
+    - Không cần rút gọn số tiền; đã báo làn Live.
+- **Vá C-1 — Go88 / Hitclub: bỏ socket TechPlay mặc định của nhà cung cấp live cũ** (Pha 3 lượt 1, lead cổng duyệt trước 14/12, xác nhận
+  15/12). Commit `6c6370ff7` (Hitclub `7c84fc633`). `T606/GameConfigManager.ts:285` (Hitclub `:269`): `socketTechPlay` từ
+  `wss://gs.gameland.vip/socket` thành `""`.
+  - Vì sao vá dù không có đường [ĐO lượt 0, trên hai bản build 14/12]: `LoadingScene` chép giá trị này vào `WSTechPlayHandle.urlServer`
+    (`T592/LoadingScene.ts:773`, Hitclub `:795`), nhưng không gì quay số nó.
+    - Không chỗ nào gọi `connect` / `startConnect` / `reConnect` của handler này.
+    - `update()` riêng của nó (`T642/WSTechPlayHandle.ts:139-146`, Hitclub `T643` `:136-143`) không ai gọi:
+      `T589/MiniGameNode.ts:736-740` (Hitclub `:731-735`) chỉ gọi 5 socket khác.
+    - `onWSClose` / `_fallbackToOldHostFromAttest` của lớp cha cần một socket đã mở.
+    - TX Live / XĐ Live chỉ gọi `connectSocket()` (`T099/TXLiveController.ts:293`, `T774/XDLiveController.ts:856`; Hitclub `:291`,
+      `T775` `:856`). Hàm đó chỉ gửi trên socket đang mở; đo với token giả: 0 socket, chỉ bật `isNeedLogin`.
+    - Socket Live của cổng nói giao thức khác, nên profile không gửi `socketTechPlay`. Ô sảnh 2305 / 2306 là `LiveMini`, chỉ hỏi
+      `checkNetWorkOk` (`T589/LobbyGameLaunchHandler.ts:139-144`).
+  - Không thêm chặn trong `startConnect` (lead cổng 15/12): không có đường gọi.
+  - **Người chơi thấy gì khác:** không.
+- **Vá C-2 — chỉ Hitclub: bỏ socket Keno mặc định** (Pha 3 lượt 1): ghi ở mục "Chờ gói" của [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md).
+  Go88 vốn đã `kenoSocket = ""` (`T606/GameConfigManager.ts:240`).
 - Tĩnh (L1, hai client): biên dịch TS 0 lỗi; không CR, không BOM. Tên chưa khai báo so với bản trước vá: không đổi.
 - Lượt editor (Go88 rồi Hitclub, lần lượt, khoá `editor-build` 23:11–23:38): 0 dòng "Backup unused meta file", builtin-extensions không
   đổi, cây sạch. Hai bảng băm của gói 14/12 không đổi (Go88 `d4af0dba…`, Hitclub `241d60ee…`).
@@ -939,17 +965,54 @@ Các host này chỉ được gọi khi người chơi mở game đó, hoặc kh
 | C5 (live casino) | `T067/C5GameAdapter.ts:55-128`, `subgames/c5_*` (7 game) | `*.stgame.win`, `*.sgame.us`, `streamingtp.com`, `nanocosmos.de`, `chatbox.live`, `vergo.dev`, `gameland.today`, `s2-tool.com` và vài miền khác | mở game C5 |
 | C6 | `T790/C6_CAPY_NetworkConfig.ts:9-24`, `T778`, `subgames/c6_football` | `c6gamestag.win`, `syzcgemas.net`, `c6-gbrand*.stgame.win` | mở game C6 |
 | Sportsbook (Volta đã gỡ ở V14) | `T711/SbConfigManager.ts:95` (URL setting), `T695/SbEventJPConfig.ts:4-7` (jackpot), `subgames/sportsbook/scripts/T707/SbG1Scene.ts:17` (cấu hình trên GitHub, scene sảnh không đi qua [ĐO], xem V14) | `sb21.net`, `sportb2.com`, `raw.githubusercontent.com` | mở Sportsbook (sảnh vào `SbLogin`, `T063/GameDefine.ts:110`) |
-| TX Live, XĐ Live | `T100/TaiXiuLiveApiRequestHander.ts:13`, `T774/XDLiveApiRequestHander.ts:13`; socket `T606/GameConfigManager.ts:285` | `gs.gameland.vip` | REST lấy `urlTXLive` / `urlXDLive` của profile; socket TechPlay chỉ nối từ `T099/TXLiveController.ts:293`, `T774/XDLiveController.ts:856` |
+| TX Live, XĐ Live | `T100/TaiXiuLiveApiRequestHander.ts:13`, `T774/XDLiveApiRequestHander.ts:13`; socket `T606/GameConfigManager.ts:285` | `gs.gameland.vip` | REST lấy `urlTXLive` / `urlXDLive` của profile; socket TechPlay: không gì quay số, mặc định bỏ ở vá C-1 (lượt 0 dưới) |
 | Keno | `T126` | `keno.vngapi.info`, `wspub-keno.ggclick.net` | mở Keno |
 | Lô Đề | `T590/LodeRequestHander.ts:13` | `api-sg.apixld.com` (bị thay bằng `urlLode` của profile) | mở Lô Đề |
 | Number game | `T644/NumberGameController.ts:160` | `nbg.vngapi.info`, `dev-webnbg.gamingon.net` (bị thay bằng `numberGameApi`) | mở game số |
-| Nạp code | `T636/NapCodePay.ts:445`, `NapCodePay3.ts:400`, `NapCodePayExtProvider.ts:434` | `w001gw-pm.sgame.us` | nạp bằng code |
+| Nạp code | `T636/NapCodePay.ts:445`, `NapCodePay3.ts:400`, `NapCodePayExtProvider.ts:434` | `w001gw-pm.sgame.us` | không có đường người chơi: nút ẩn (lượt 0 dưới) |
 | RMC (gỡ ở C1, chờ gói) | `T607/RMCTradingAppConfig.ts:5-28` (trước C1), 24 URL | `hit-exchange.sgame.us`, `web.hitclub.fun` | sau mỗi lần đăng nhập (nhắc lệnh rút P2P, xem C1 ở mục "Các vá trong bản build này") và khi đóng `PopupRut`; `T722`, `T730`, `T731`, `T734` cũng đọc `getTradingAppConfig`. Tệp CSV chữ trên `web.hit.club` lúc khởi động: đã gỡ (vá 10) |
 | Trợ giúp | `T631/PopupHelp.ts:17` | `gamebai.club` (webview) | mở popup luật |
 | Liên kết người chơi bấm | `T615`, `T626`, `T622`, `T628` | `apps.apple.com`, `play.google.com`, `telegram.org`, `t.me`, `one.one.one.one` | bấm nút |
-| Công cụ thử của chủ cũ | `T734/TestDataService.ts:27`, `T641/TestLayerPopup.ts:20` | `gw-staging.stgame.win`, `www.google.com` | không có đường từ sảnh [SUY] |
+| Công cụ thử của chủ cũ | `T734/TestDataService.ts:27`, `T641/TestLayerPopup.ts:20` | `gw-staging.stgame.win`, `www.google.com` | không có đường (lượt 0 dưới) |
 
 Đo lại (64 host sau khi bỏ host tài liệu và giấy phép; 65 trước vá 10, bớt đúng `web.hit.club`):
 `git grep -I -o -E "(https?|wss?)://[A-Za-z0-9.-]+\.[A-Za-z]{2,}" HEAD -- 'assets/*.ts' 'assets/*.js'`
 
 Sau gói vá 2 (`05420e26a`), số host không đổi: `raw.githubusercontent.com`, `sb21.net`, `sportb2.com` vẫn còn ở Sportsbook (bảng trên).
+
+#### Lượt 0 — đo đường người chơi (15/12, lead cổng duyệt kế hoạch Pha 3 ngày 14/12)
+
+Đo trên hai bản build 14/12 (Go88 `b29a73f31`, Hitclub `d92db989d`). Cách đo:
+- máy chủ tĩnh của làn, CSP như cổng (`connect-src 'self' wss://<host>`);
+- probe bắt sự kiện `securitypolicyviolation` (yêu cầu bị CSP chặn không hiện trong nhật ký mạng), mọi `WebSocket`, XHR, `fetch`,
+  `window.open`;
+- token giả để qua cửa đăng nhập. Go88 và Hitclub ra cùng kết quả ở mọi mục.
+
+Kết quả:
+- Khởi động tới màn đăng nhập: 0 vi phạm CSP, 0 yêu cầu ra ngoài origin.
+- Nạp lần lượt mọi cảnh có tên trong sảnh đóng gói (Go88 nạp được 34 / 37 tên, Hitclub 50 / 53). Yêu cầu ra ngoài origin duy nhất:
+  `SbLogin` → `GET https://gali.sb21.net/setting?agentId=1`, CSP chặn. Đó là C-4: giữ V14, e2e ghim (mục C-4 cạnh V14).
+  - Năm socket nội bộ (bài, mini, Live, …) đều trỏ về chính origin hoặc rỗng.
+  - Cảnh Ktek (`g99xx`, `R39xx`, `R7994`) chỉ đo tới cảnh nạp của chúng (`…L`).
+- **[CHƯA ĐO]**, đo lại ở e2e có đăng nhập thật của lần build gộp:
+  - `R3998`: không đăng nhập thật thì cảnh lặp lỗi `exitGame` liên tục và làm sập trình duyệt đo;
+  - `g9967`, `ChanScene`: không có trong bản build (Cocos báo lỗi 1209);
+  - phần sau cảnh nạp của các game Ktek.
+- Nạp code (`w001gw-pm.sgame.us`, C-7): không có đường người chơi.
+  - Các nút `btnTestNotify`: Go88 có 2 trong `resources/TX/PopupNap.prefab`; Hitclub có 2 trong `resources/NapRut/PopupNap.prefab` và 2
+    trong `PopupRut.prefab`.
+  - Nút nào cũng tắt trong prefab, dưới `TabCodePay` và `layerCodepay1|2` cũng tắt. Dựng popup thật: `activeInHierarchy` false.
+  - Ngoài `cc.Button` và `AnalyticButtonHelper` của chính nút, không thành phần nào giữ tham chiếu tới nút; không mã nào nhắc tên nó.
+  - Gọi thẳng `onTestNotifyClick`: `NapCodePay` và `NapCodePayExtProvider` gửi POST kèm `session_id`, CSP chặn. Không vá (lead cổng 15/12).
+- Socket TechPlay (`gs.gameland.vip`): không gì quay số. Vá C-1 vẫn bỏ giá trị mặc định (mục "Chờ gói").
+- Keno, chỉ Hitclub (`wspub-keno.ggclick.net`): socket chỉ mở sau xác thực, mà xác thực không qua. Vá C-2 (mục "Chờ gói" của
+  [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md)).
+- C5, C6: không có ô sảnh; không lệnh nạp cảnh nào nhắc tên cảnh của chúng ngoài bảng tên (`T063/GameDefine.ts:138-150`,
+  `_bundle/GameBundleConfig.ts`). C5 chỉ được cài khi profile có `c5Config` (`T606/GameConfigManager.ts:1298-1302`); cổng không gửi.
+- Công cụ thử của chủ cũ:
+  - `TestLayerPopup` chỉ dựng khi profile có `cfTestCon.enable` (`T592/LoadingScene.ts:781-794`; mặc định `enable: false`,
+    `T606/GameConfigManager.ts:403-404`). Cổng không gửi `cfTestCon`.
+  - `TestDataService` chỉ nằm trong cảnh `TA/Tests/TestData.fire` (có trong bundle `main`); không mã nào nạp cảnh đó.
+- Lô Đề, Lô Đề siêu tốc, game số, LiveStream: mở cảnh không gửi gì ra ngoài origin. Lô Đề siêu tốc mở socket về chính origin.
+- Còn lại cho lượt 2: một danh sách câu hỏi cho chủ (liên kết người chơi bấm: Facebook, Telegram, `one.one.one.one`, trang băm MD5 / SHA-256;
+  và `taiApp` của Hitclub). Lead cổng gửi một lần.

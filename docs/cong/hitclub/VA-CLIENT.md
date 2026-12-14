@@ -221,6 +221,10 @@ Trình duyệt dưới CSP cổng: máy chủ tĩnh của làn, CSP như `deploy
     Cùng dòng với Go88 (`initDefault` `:54-59`, `getProfiler` `:101-109`, `onGetProfilerError` `:114-119`). Sportsbook vẫn gọi nhà cung cấp
     tới khi có plan Sportsbook, như Go88; phần còn lại cho plan đó ở Hitclub là `T696/SbEventJPConfig.ts:4-7` và
     `subgames/sportsbook/scripts/T708/SbG1Scene.ts:17`. CSP sạch: kiểm ở e2e của lần build gộp.
+    - **C-4 (Pha 3 lượt 0, 15/12): đường SbLogin có thật khi `configLobby` rỗng; giữ V14 theo quyết định lead cổng 15/12; e2e ghim vi phạm
+      này.** Như mục C-4 cạnh V14 của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md). Ở Hitclub: ô `sbt_1004` ở
+      `assets/_frompack/configLobby.json:860`, URL setting ở `T712/SbConfigManager.ts:95`; đúng một `GET https://gali.sb21.net/setting?agentId=1`,
+      CSP chặn, popup lỗi [ĐO trên bản build `d92db989d`].
   - V15 `3f3acb4b3`: `T099/TXLiveController.ts:1232`.
   - Không có V16: `T643/WSLiveGamesHandle.ts` của Hitclub đã chạy callback đóng từ gốc.
   - V17 `a4589828e`: `assets/subgames/ktek_fish_1999/scripts/T236/gfNetworkParser.js`, giống Go88 từng byte.
@@ -604,6 +608,15 @@ cùng số với Go88.
   dòng).
 - L2 `844ea2813` bỏ, đã revert bằng `78d8580c4` (lead cổng 14/12): popup lịch sử Xóc Đĩa Live không có cột Kết quả. `T775/LSCXDLiveItem.ts`
   trùng bản build `d92db989d`.
+- C-1 `7c84fc633` (Pha 3 lượt 1): `T606/GameConfigManager.ts:269`, `socketTechPlay` thành `""`. Lý do và số đo như vá C-1 của Go88.
+- **Vá C-2 — Keno: bỏ socket mặc định của nhà cung cấp cũ** (Pha 3 lượt 1, lead cổng duyệt trước 14/12, xác nhận 15/12). Commit `112ad8a0e`.
+  `T606/GameConfigManager.ts:221`: `kenoSocket` từ `wss://wspub-keno.ggclick.net/` thành `""`, như Go88 (`T606/GameConfigManager.ts:240` của Go88).
+  - Không có đường [ĐO lượt 0, bản build `d92db989d`]:
+    - `KenoController.init` (`T126/KenoController.ts:227-229`) chép `kenoSocket` vào `socketUrl`. Socket chỉ mở sau khi POST
+      `urlKeno + "user/auth"` thành công (`:301-342`).
+    - Profile cổng không gửi `urlKeno`, nên POST đi về chính origin và nhận 404. Mở cảnh Keno: 0 socket, 0 vi phạm CSP.
+  - Nếu một ngày cổng phục vụ Keno mà không gửi `kenoSocket`, `new WebSocket("")` ném lỗi ở `:342`. Go88 đã như vậy từ gốc.
+  - **Người chơi thấy gì khác:** không.
 
 ### Đề xuất cho chủ, chưa làm
 
