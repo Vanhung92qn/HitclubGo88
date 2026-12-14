@@ -3,6 +3,34 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Lead: gộp và deploy C8 + L2e + sửa hai bài đỏ, rồi So luật A (Phỏm FlatEats, RTP 204); V581 vào hai vòng soát
+
+- **Đợt 1** (cherry-pick lên 72e5356e):
+  - L2e `0f9b48ee`: gamehost không mở ván và không nhận cược khi `bet_close_at IS NULL` hoặc `time_bet > 600`. Chỉ thêm điều kiện vào
+    hai câu của `LiveBetStore`, đóng khi hỏng.
+  - C8 `06ea4ea5`: icon Tài Xỉu ở sảnh đời B. Dây Sunwin `ShowsLobby => false`, và `ZoneCommands` chỉ đổi danh sách lệnh của vùng đời B.
+  - Sửa hai bài đỏ của làn vòng đời dữ liệu `94766021`:
+    - HostSample sửa bài theo chủ đích của V556 (worker đọc `report.host_sample`);
+    - AuditAdmin thêm `COLLATE "C"` ở mã. Bẫy: `ORDER BY 1 COLLATE "C"` biến 1 thành hằng số.
+  - Resolver gộp của lead chèn nhầm một dòng trống giữa hai hàng mới của THUAT-NGU (làm vỡ bảng); sửa ở 205d0ca8. Resolver nay chỉ thêm
+    dòng trống cho NHAT-KY.
+  - Kiểm: build 0 cảnh báo, Architecture 96, GameHost TaiXiuNarrator + SimmsJsonWire 165, PG LiveDealerWindow 15, HostSample + AuditAdmin
+    15/15 (trước 14/15).
+  - Deploy 11:02:01Z → 11:11:10Z, cả 4 ảnh `419cf7a9`, PASS 66, không còn hết giờ đọc DB, 0 lỗi.
+  - Sau L2e, cả 13 game Live vẫn mở ván cược (11:08–11:11, mỗi game 2–6 ván). Đối soát sạch 42.320 / 2.997.964 / 7.298.834, 220 s.
+- **Đợt 2** (So luật A, cherry-pick 46b5b7ff..a0ef45e8):
+  - Phỏm Sunwin thành bản `FlatEats` sau `PhomRuleSet`, có bản ghi vàng 1.000 ván × 3 cỡ bàn, sha giữ nguyên. Lead soát `Settlement`:
+    `FlatEatsRules` giữ đúng số cũ (thắng 5, ăn 1, ăn cuối 4, đền 3 cây). `WinPriceInStakes` chỉ chạy sau nhánh `Played` đã trả về
+    sớm, nên không ném lỗi trên ván thường.
+  - RTP 204: bài kỳ vọng đổi sang một lần nổ mỗi lượt, đúng cách mã trả (`SlotSpinStore.cs:339`); 93,577 % → 93,566 %.
+  - Kiểm: build 0 cảnh báo, Architecture 96, Games.Phom 71/71.
+  - Deploy 11:13:18Z → 11:21:42Z, gamehost/admin `a7c5b0f5`, PASS 66, 0 lỗi. Ván Phỏm đầu tiên trên bản mới quyết toán (status 2), 0 ván
+    bị cách ly.
+- **V581 (TX MD5 M1, tiền + hàm nén)** đã tới, chưa gộp. Hai cửa theo điều kiện duyệt:
+  - làn vòng đời dữ liệu soát độc lập `ledger.compact_rounds`, có đột biến;
+  - lead chạy một vòng soát đối kháng độc lập phần tiền.
+  - Deploy ngoài khung nén đêm ~21:30Z.
+
 ## 2026-12-14 — Thần Tài 204: đính chính RTP ghim trong bài, hũ nổ một lần mỗi lượt (nhánh `portal/rules-a-2`)
 
 - **Việc:** lead cổng hỏi vì sao số ghim trong `ThanTaiRtpTests` (nổ 1/72.631, RTP 93,577%) lệch số làn này tính (1/75.627, 93,566%).
