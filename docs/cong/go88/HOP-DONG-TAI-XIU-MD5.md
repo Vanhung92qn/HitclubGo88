@@ -319,14 +319,71 @@ văn 14/12 (M3b):
   có thể không phải của ván.
 - Mỗi câu một bài khung (`TaiXiuMd5SimmsJsonWireTests`) và một bước trong bài socket đầu–cuối.
 
-### 3.10 `2011` và `1015` — icon sảnh
+### 3.10 `2011` và `1015` — icon sảnh (M3e, 2026-12-15)
 
-TXN5:184-253 [TỰ ĐỌC]:
-- icon sảnh đọc `2011` (`SUBSCRIBLE_TAIXIU_MD5_LOBBY`, MCH:251) như một ảnh chụp;
-- icon sảnh đọc `1015` (`UPDATE_TO_ZONE` của TX, MCH:55) bọc `{d:{cmd:2007|2005|2006,…}}`.
+TXN5:184-306 [TỰ ĐỌC]:
+- icon sảnh đọc `2011` (`SUBSCRIBLE_TAIXIU_MD5_LOBBY`, MCH:251) như một ảnh chụp, ở gốc khung (TXN5:254-283);
+- icon sảnh đọc `1015` (`UPDATE_TO_ZONE` của TX, MCH:55) bọc `{d:{cmd:2007|2005|2006,…}}` (TXN5:187-212, 284-306).
 
-Client **không gửi** lệnh nào để nhận các khung này (grep `SUBSCRIBLE_TAIXIU_MD5_LOBBY`: chỉ TXN5:185 và MCH). Thuộc C8 icon sảnh
-của làn Phương ngữ (lead L7). Làn này không làm, trừ khi lead giao.
+Client **không gửi** lệnh riêng để nhận các khung này (grep `SUBSCRIBLE_TAIXIU_MD5_LOBBY`: chỉ TXN5:185 và MCH). Server dùng lại khuôn
+C8 của Tài Xỉu 100 (`HOP-DONG-TAI-XIU.md` §3.9): `10001` của sảnh (`lobbyPlugin`) cho icon MD5 theo ván, bên cạnh icon TX 100.
+
+**Ai được kể, khi nào**
+- `10001`: icon MD5 theo ván, mỗi game một khoá theo dõi riêng trong zone (`taixiuKCBPlugin@lobby`; TX 100 giữ `taixiuPlugin@lobby`).
+  Lượt đầu: `2011`, rồi `1015 {2007}`.
+- `2000` (cửa sổ MD5 mở): chỉ icon MD5 ngừng — cửa sổ kể mọi thứ, icon đọc chung khung của cửa sổ (TXN5:217-240). Icon TX 100 vẫn chạy.
+- `2001`: icon MD5 chạy lại bằng một `2011` mới, rồi `1015 {2007}`.
+- `10002` hay socket đóng: cả hai icon dừng.
+- Công tắc 2100 đóng ⇒ người kể không có ván ⇒ không gửi gì.
+
+**Khung**
+
+| Khung | Ô | Khi nào |
+|---|---|---|
+| `[5,{cmd:2011, gS, rmT, tFB, tFP, bs}]` | `bs` = `[{eid:1,v},{eid:2,v}]`: tiền mỗi cửa. `d1`..`d3` **chỉ gS 3**, với xúc xắc và `rs` của chính ván (cùng luật ảnh chụp `2000`, mục 3.1) | lượt đầu, sau `2001`, và mỗi lần kể lại cho zone tụt hậu |
+| `[5,{cmd:1015, d:{cmd:2005}}]` | — | ván mới: icon xoá tiền, đếm từ `tFB` đã giữ |
+| `[5,{cmd:1015, d:{cmd:2007, bs}}]` | `bs` như `2011`; không `bc`, không `gBB` | tổng đổi, theo nhịp `TotalsInterval` |
+| `[5,{cmd:1015, d:{cmd:2006, d1, d2, d3}}]` | xúc xắc hiện; không `rs`, không tiền | sau COMMIT đóng, cùng lúc `2006` của cửa sổ (cả đường lộ chậm) |
+
+- Không khung icon nào mang `md5`, `rs` hay `key`. Ván huỷ: icon không được kể gì.
+- `2011` mang `bs` mà `1015 {2007}` vẫn theo sau: thừa, lead chấp nhận (Q1 của M3e) — không sửa mã chung.
+- Nếu thiếu `bs` (và `gBB`), icon xoá tiền hai cửa (TXN5:263-281), nhãn ô sảnh theo (Hitclub LobbyViewController.ts:1028-1037).
+
+**Dòng 101 của `10000`**
+- `{J:0, aid:1, b:0, gid:101, lRs}`; chỉ có khi cổng phục vụ 2100 VÀ công tắc 2100 mở.
+- `J` là **hằng 0 trên dây**, không bao giờ đọc từ quỹ hay tài khoản nào (Q2 của M3e). Không client nào vẽ nó:
+  `jackpotKeys` rỗng, `indexKey` "2" (JackpotConfigManager.ts:90-93) ⇒ nhãn thứ ba không có (LobbyViewController.ts:1120-1143); bảng hũ
+  không có gid 101. Thiếu `J` thì client nhận `undefined`.
+- `lRs`: tổng xúc xắc **hiện** của ≤ 10 ván **đã quyết toán** gần nhất, cũ trước. Ít hơn 10 thì gửi bấy nhiêu, không đệm (Q3) — như dòng 100.
+- Hitclub vẽ soi cầu từ `lRs` (`soiCauData` của gid 101 trong cấu hình sảnh; LobbySoiCauManager.ts:49-74, tổng > 10 là Tài). Go88 không
+  có soi cầu nên bỏ qua `lRs`.
+
+**Mã**: `TaiXiuMd5SimmsJsonWire` (`LobbySnapshot`, `LobbyNewRound`, `LobbyTotals`, `LobbyClose`), `TaiXiuLobbyWatch.KeyOf`,
+`TaiXiuLobbyResults`, `SimmsJsonLobbyJackpotRows`.
+
+**Kiểm**
+- Bài khung: `TaiXiuMd5SimmsJsonWireTests`.
+- Bài PG: `TaiXiuLobbyResultsTests` (đường soi cầu), `SocketGatewayTests.GenerationBTaiXiuMd5Lobby` (icon đầu–cuối, `J` = 0 khi quỹ đầy).
+- e2e: `txmd5-wire` (Go88) và `txmd5-flow` (Hitclub: đồng hồ bóng, nhãn ô, soi cầu).
+- Đột biến, mỗi phép một bài đỏ:
+  - E1: một khoá chung cho hai game;
+  - E2: `2011` lộ xúc xắc ngoài gS 3;
+  - E3: `lRs` lấy cả ván mới đóng;
+  - E4: bỏ người theo icon MD5;
+  - E5: `J` = số dư quỹ.
+
+🔴 **Lỗi client đã thấy (e2e M3e, Hitclub, 2026-12-15), CHỜ lead quyết.** Khi người chơi đã đăng nhập, client đọc
+`t[GAME.THAN_TAI].length` không gác (JackpotsNode.ts:84-85; gọi từ LobbyViewController.ts:1080 Hitclub, :1086 Go88).
+- `t` chỉ có khoá của các gid đã có dòng trong một `10000` (MiniGameData.ts `addListJackPot`).
+- Server đời B không bao giờ gửi dòng 204: bảng slot đời B chỉ có 199 và 202 (`SocketDialects.SimmsJsonSlots`).
+- Hệ quả: mỗi `10000` thứ hai (client chỉ xử một nửa, `isCountUpdateJackpot`) ném `TypeError`. Phần còn lại của hàm (nhãn hũ các ô
+  sảnh) bị bỏ ở lần đó.
+- Lỗi có sẵn, không riêng MD5: dòng 199 / 202 / 206 / 100 cũng gây ra. Ở e2e Hitclub trước M3e không có `10000` nào (mọi công tắc liên
+  quan đóng), nên không thấy.
+- Ô MD5 không bị ảnh hưởng: nhãn ô đọc `TaiXiuMD5Data`, soi cầu nhận dữ liệu qua `GetJackpotData`, phát TRƯỚC chỗ ném. e2e đã kiểm cả hai.
+
+Hitclub hỏi `notifyTaiXiuMd5Url` mỗi 3 s dù đã đăng nhập hay chưa (LobbyViewController.ts:873-899). Server không đặt URL này ⇒ client đi
+nhánh lỗi vô hại (`HOP-DONG-DANG-NHAP.md`). Giữ nguyên.
 
 ## 4. Nhịp ván
 
@@ -364,7 +421,7 @@ Nối lại giữa chừng: ảnh chụp gS 2 hay gS 3 như mục 3.1. Ở gS 3,
   `md5`. Mỗi đường một test, kèm đột biến "đọc ván sống ⇒ đỏ" (plan M1 j).
 - Cổng cược không đọc xúc xắc rút (phơi nhiễm đối xứng: plan M1 e).
 - Log không ghi `key`.
-- Soi cầu sảnh (`lRs` của `10000`, nếu C8 thêm dòng 101): chỉ ván **đã quyết toán**, như dòng 100 (`HOP-DONG-TAI-XIU.md` mục 1).
+- Soi cầu sảnh (`lRs` của dòng 101 trong `10000`, mục 3.10): chỉ ván **đã quyết toán**, như dòng 100 (`HOP-DONG-TAI-XIU.md` mục 1).
   - Cửa sổ MD5 phát `FetchResultGameSoiCau` mở ở `2005` / ảnh chụp gS 2 và đóng ở `2006` (TXM:728-731, 771-774, 784).
 
 ## 7. Số dư
@@ -433,8 +490,8 @@ Không khác ở dây MD5. `diff` ngày 2026-12-14:
 2. **Câu chữ mới** "quỹ hết hạn mức", "vượt trần": ĐÃ CHỐT — lead duyệt nguyên văn 14/12 (mục 3.9).
 3. **Ảnh luật MD5** cho `popupFAQRemoteConfig`: ảnh của ta, phải ghi 1,98× gồm vốn, không cân cửa, không hũ, tối thiểu, trần, cách kiểm
    `rs`. Người chơi thấy ⇒ chủ duyệt; chưa có thì để trống như C7b.
-4. **Icon sảnh** `2011` / `1015` và dòng 101 của `10000`: C8 của làn Phương ngữ (lead L7). Ở làn này là **nợ M3e** (lead 14/12, câu Q5
-   của M3): M3 không làm; dây MD5 khai `ShowsLobby = false`, cửa sổ MD5 không dừng icon sảnh của TX 100.
+4. **Icon sảnh** `2011` / `1015` và dòng 101 của `10000`: ĐÃ LÀM ở M3e (2026-12-15), mục 3.10. Lead duyệt plan với Q1–Q3 theo đề
+   xuất: giữ `1015 {2007}` thừa sau `2011`; gửi dòng 101 với `J` 0; không đệm `lRs`.
 5. **Nút cược khoá 3 s sau khi bị từ chối** (mục 2): ĐÃ ĐO ở M3d — bấm sau 1 s không gửi, sau 3,3 s gửi lại; client tự mở lại ⇒ không
    vá. Khó chịu thì vá client theo §9 của phiếu chung (ghi "người chơi thấy gì khác"), không cần hỏi chủ.
 

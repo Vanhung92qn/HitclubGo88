@@ -3,6 +3,58 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Tài Xỉu MD5 M3e: icon sảnh đời B theo ván MD5 (`2011` + `1015`) và dòng 101 của `10000` (soi cầu Hitclub)
+
+- **Việc**: nợ M3e của làn TX MD5 (lead duyệt plan 15/12, Q1–Q3 theo đề xuất). Zone đã gửi `10001` của sảnh nay được kể ván MD5 bên
+  cạnh ván TX 100. Hợp đồng: `cong/go88/HOP-DONG-TAI-XIU-MD5.md` §3.10.
+- **Tệp chính**:
+  - `TaiXiuLobbyWatch.KeyOf` (thay hằng `Key`), `TaiXiuNarrator.LobbyKey`: mỗi game một khoá theo dõi icon trong zone. TX 100 giữ
+    `taixiuPlugin@lobby` nguyên byte; MD5 là `taixiuKCBPlugin@lobby`.
+  - `TaiXiuMd5SimmsJsonWire`: `ShowsLobby = true`; `LobbySnapshot` (`2011` ở gốc khung), `LobbyNewRound` / `LobbyTotals` / `LobbyClose`
+    (`1015` bọc `2005` / `2007` / `2006`). `Shown` dùng chung cho ảnh chụp `2000` và `2011`.
+  - `TaiXiuMd5Commands.LobbyFollower` + một dòng trong `ZoneCommands.ForGenerationB` (danh sách người theo `10001` / `10002`).
+  - `TaiXiuLobbyResults` (Infrastructure, mới): tổng xúc xắc hiện của ≤ 10 ván 2100 đã quyết toán, cũ trước; null khi công tắc đóng.
+  - `SimmsJsonLobbyJackpotRows`: dòng `{J:0, aid:1, b:0, gid:101, lRs}`, chỉ ở cổng phục vụ 2100 (`PortalGames.Serves`, nối trong
+    `SocketDialects`). `J` = hằng `Md5Jackpot` = 0.
+- **Nghiệp vụ đổi gì**:
+  - Cửa sổ MD5 mở (`2000`) chỉ dừng icon MD5; icon TX 100 vẫn chạy. `2001` cho icon MD5 một `2011` mới rồi `1015 {2007}`. `10002` dừng
+    cả hai.
+  - Không khung icon nào mang `md5`, `rs`, `key`; xúc xắc chỉ sau COMMIT đóng (`1015 {2006}`) hoặc ở `2011` gS 3. Ván huỷ: icon không
+    được kể gì.
+  - Tiền: không đổi. `J` không đọc quỹ (Q2).
+- **Quyết định lead (15/12)**:
+  - Q1: `2011` đã có `bs` mà `1015 {2007}` vẫn theo sau — thừa, chấp nhận, không sửa mã chung.
+  - Q2: gửi dòng 101 với `J` 0; `J` là hằng trên dây, không bao giờ đọc quỹ; có bài khẳng định `J` = 0 khi quỹ 2100 > 0 (E5).
+  - Q3: không đệm `lRs` khi chưa đủ 10 ván (như dòng 100).
+- **Kiểm** (`-nodeReuse:false`, lọc theo tên phương thức, không chạy cả lớp Socket*):
+  - build 0 cảnh báo 0 lỗi;
+  - khung: `TaiXiuMd5SimmsJsonWireTests` + `TaiXiuSimmsJsonWireTests` (ghim TX 100 + Sunwin) 43/43;
+  - PG: `TaiXiuLobbyResultsTests` 1/1; hai bài socket mới 2/2; bài cũ theo tên (icon TX 100, `10000`, icon Live, 6 bài socket MD5, 5 bài
+    `TaiXiuNarratorTests.Lobby`) 18/18; Architecture 96/96.
+- **Đột biến** (mỗi phép đỏ rồi khôi phục bằng ghi tệp mới; lượt xanh sau trên build `--no-incremental`):
+  - E1 một khoá chung cho hai game ⇒ hai bài socket đỏ (không có `2011`, hết giờ chờ);
+  - E2 `2011` mang xúc xắc ván trước ngoài gS 3 ⇒ bài khung đỏ;
+  - E3 `lRs` lấy cả ván mới đóng ⇒ bài PG đỏ ("6,15" thành "6,15,16");
+  - E4 bỏ người theo icon MD5 khỏi `ZoneCommands` ⇒ bài socket đỏ;
+  - E5 `J` = số dư quỹ ⇒ bài socket đỏ (`J` 1000000000 thay vì 0).
+- **e2e** (`genb-local.mjs`, máy này, DB riêng trên cụm test):
+  - Go88 `txmd5-wire` (qua dây): PASS. `10001` khi cửa sổ mở ⇒ dòng `{J:0,aid:1,b:0,gid:101,lRs:[]}`, không `2011`; `2001` ⇒ `2011`
+    gS 2 (`rmT` 17264, `tFB` 20000, `tFP` 15000, `bs` 0/0) rồi `1015 {2007}`. Sau quyết toán: `lRs` [11], `J` 0 khi quỹ 9.999.990.200.
+    Đối soát sạch: 26 tài khoản, 4 giao dịch, 9 bút toán.
+  - Hitclub `txmd5-flow` (giao diện): mọi bước nghiệp vụ PASS. Sảnh: dòng 101 + `2011`; đồng hồ bóng đếm "06" → "04"; ô `vgmn_101`
+    "0" / "0" khớp `TaiXiuMD5Data`; soi cầu 101 nhận `lRs` [8, 12], vẽ đủ. Đối soát sạch: 26 tài khoản, 5 giao dịch, 11 bút toán.
+  - 🔴 Cùng lượt Hitclub ĐỎ ở "no uncaught error": hai `TypeError` ở `JackpotsNode.onUpdateJackPotMini`. Đó là lỗi client có sẵn, xem
+    hợp đồng MD5 §3.10: mọi `10000` thiếu dòng 204 đều gây ra, và server đời B không bao giờ gửi dòng 204. Làn không được sửa client;
+    CHỜ lead quyết.
+  - Lượt Hitclub chạy lúc CPU ~91 % (em lỡ chạy song song với phép đo); lượt Go88 lúc CPU < 50 %.
+- **Cạm bẫy**:
+  - Đưa cả `--filter-class` lẫn `--filter-method` vào một lệnh `dotnet test` (MTP) thì chạy 0 bài, exit 8. Chạy hai lệnh riêng.
+  - Soi cầu Hitclub với ít hơn 10 ván: `LobbySoiCauGameIcon.updateData` đọc chỉ số âm ⇒ ô đầu hiện trống (như TX 100) — Q3 giữ nguyên.
+  - Hitclub hỏi `notifyTaiXiuMd5Url` mỗi 3 s dù đăng nhập hay chưa (LobbyViewController.ts:873-899); server không đặt URL ⇒ nhánh lỗi
+    vô hại. Giữ nguyên.
+- **Kế**: M5 = V603 (EF 20261215094000–094959): trigger khoá sổ cam kết sau kết thúc. Để sau M5: lượt đối soát đầu lúc worker khởi
+  động đọc cửa sổ từ lần chạy SẠCH cuối, không cố định 2 giờ (đề nghị của lead chung). 🔴 2100 vẫn đóng.
+
 ## 2026-12-15 — Lead: gộp và deploy V601 + V602 (Bắn Cá B3b: Trấn Hải Thần và cá may mắn của 2400; vẫn đóng)
 
 - **Gộp:** `portal/banca-b3b-on-main` @ `f00ad31c` (`78e6b5f8` luật thuần, `f00ad31c` bàn + đường tiền + đối soát + V601 + V602),
