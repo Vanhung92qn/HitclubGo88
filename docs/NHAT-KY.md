@@ -3,6 +3,30 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Lead: gộp và deploy Trên Dưới trên host đời B (Pha 3 đợt 1, C5) lên production
+
+- **Gộp:** ff `f02109f1 → f9f9dd6c` (nhánh `portal/mini-genb`). Cây backend `187004f5`, đúng cây làn đã chạy PG ở `0c1e378d`.
+  - Không có migration; mốc mới nhất vẫn V577 `20261212222000`.
+  - `tools/service_tags.py` ở `f9f9dd6c`: gamehost `f9f9dd6c`; api, migrator, worker, admin, loadgen giữ `440cc151`.
+- **Lead soát lúc gộp:**
+  - `ZoneCommands.ForGenerationB` thêm `TrenDuoiCommands.Declared`; bộ lệnh Sunwin không đổi.
+  - `TrenDuoiCommands` đăng ký DI vô điều kiện (`AddTrenDuoi`, `Program.cs` dòng 81), nên `GetRequiredService` của phương ngữ đời B không làm chết host.
+  - `ZoneCommands` ném lỗi khi trùng `(zone, plugin, cmd)`: va lệnh sẽ làm host chết ngay lúc dựng, và bài đời B của làn đã dựng đúng bảng này.
+  - Build `--no-incremental` 0 lỗi; Architecture 96/96.
+  - PG local 20/20: 13 bài của `SocketGatewayTests.GenerationBTrenDuoi` và `SocketGatewayTests.TrenDuoi`, có bài chạy cả hai mã hoá.
+- **Deploy** (chủ cho phép deploy đứng), từ main sạch `f9f9dd6c`, 06:16:52–06:24:55 UTC:
+  - "Pending migrations: 0"; chỉ dựng gamehost: blue chạy `f9f9dd6c`, green rút êm.
+  - game-probe "PASS platform: 62 game(s)"; `/health/version` (api) = `440cc151`, commit `f9f9dd6c`; exit 0.
+- **Hiện vật:**
+  - 0 dòng Error/Critical từ 06:16 UTC ở mọi container trên VPS (Sunwin, hai cổng, Live, keeper, collector), dù load trung bình vẫn 18–20.
+  - Chỉ đọc, từ 06:22 UTC:
+    - đã quyết toán: Tài Xỉu 3, Aviator 7, Qilin 5, Sun Rồng 3; 0 ván huỷ;
+    - bàn bài: 3 ván kết thúc; slot: 17 lượt;
+    - ván Live: 40 dòng cập nhật trong 2 phút.
+  - Trên Dưới: không có phiên nào từ 05/11 vì bot 206 tắt chờ chủ; probe đã chạy game.
+  - Đối soát sạch (lượt chạy tay xong 06:28 UTC): 42.061 tài khoản, 2.976.591 giao dịch, 7.246.161 bút toán, outbox 0.
+- **Tiếp theo:** làn cổng deploy lại hai cổng (gamehost `f9f9dd6c`), rồi tạo hai tài khoản thử của chủ trên DB cổng (2.3, chủ yêu cầu trực tiếp ở phiên cổng).
+
 ## 2026-12-14 — Pha 3 đợt 1, C5: Trên Dưới đời B — host đời B nhận lệnh Trên Dưới của Sunwin (nhánh `portal/mini-genb`)
 
 - **Việc** (bước 5 của `cong/go88/THIET-KE-SOCKET-MINI.md`; lead cổng giao, làm sau C4c):
