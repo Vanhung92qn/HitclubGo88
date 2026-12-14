@@ -3,6 +3,47 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Bàn game bài đời B, B3: host Tiến Lên theo bản (1, 2001, 3001), bỏ mặc định dây (nhánh `portal/card-table`)
+
+- **Việc** (bước B3 của `cong/go88/THIET-KE-BAN-CHOI.md`):
+  - Luật bản Sunwin đã ở `LightBombs/` từ làn So luật A; B3 bỏ gid ghi cứng ở host, không chuyển tệp.
+  - Host Tiến Lên nhận bản theo mã chuẩn, qua `TienLenVariants`: 1 `LightBombs`, 2001 `HeavyBombs` (Đếm Lá), 3001 `StakeMultiples` (Miền Nam).
+  - Mọi host có đủ ba bản; 2001 / 3001 đóng tới V583 / V584. Bot chỉ ngồi bàn 1.
+- **Tệp chính:**
+  - `Games.TienLen/TienLenVariants.cs` (mới);
+  - `Platform.GameHost/Games/TienLen/TienLenGame.cs`, `TienLenRound.cs`;
+  - `Platform.Admin/CardReplays.cs`;
+  - `Platform.GameHost/Games/CardTableHosting.cs`;
+  - `SamLocGame.cs` / `SamLocRound.cs`; `Tables/TableActor.cs` (`TableServices.Wire` là `required`).
+- **Nghiệp vụ đổi:**
+  - Sunwin: không đổi. Golden bàn 1 hai codec xanh, không sửa kỳ vọng.
+  - Ván 2001 giữ 112 cược mỗi ghế, ván 3001 giữ 16 cược. Quyết toán từ chối mọi ván mà số đã giữ khác mức giữ của luật ván (`ArgumentException`
+    trước khi tiền đi).
+- **Bỏ mặc định dây** (góp ý của lead cổng ở B2): `SamLocGame(gameId, wire)`, `SamLocRound.Dealt(…, wire)` và `TableServices.Wire` không còn
+  mặc định Sunwin. Host hay game nào quên truyền thì không biên dịch được. Bài truyền `TableWireKind.Sunwin` tường minh.
+- **Bài:**
+  - `TienLenVariantsTests` (7);
+  - `CardReplayTienLenTests`;
+  - `TableActorOnPostgresTests.Each_version_of_Tien_Len_holds_its_own_maximum_…`, ba bản trên PG thật. Cùng một ván 2 ghế: ghế 0 đánh hết
+    trong hai lượt dẫn; ghế 1 cóng, giữ ba đôi thông 5-6-7, không có 3♠ trong các đôi, không có sảnh rồng. Giữ / trả:
+    - 1: 100 000 / 32 000 (26 + 6 lá);
+    - 2001: 112 000 / 40 000 (26 + 14 lá);
+    - 3001: 16 000 / 3 500 (4 + 3 nửa cược).
+
+    Phế 2 %. Số kỳ vọng còn được tính lại từ hằng số của luật.
+  - `TableHostTests`: 1 / 2001 / 3001 có trên host; bot chỉ ở 1.
+  - `GenerationBSeatRowsTests`: bàn Sâm 2002 năm ghế trên dây đời B; ghế 1 rời bàn, ghế 2 vào lại ⇒ 202 báo `sit` 0 và 2, không phải 0 và 1.
+- **Đột biến** (mỗi cái đỏ rồi khôi phục; lượt xanh cuối chạy trên build `--no-incremental`):
+  1. `TienLenVariants.Of` trả `LightBombs` cho mã lạ ⇒ 5 ca của `TienLenVariantsTests` đỏ.
+  2. Ván 3001 tin rằng đã giữ theo mức của `HeavyBombs` ⇒ giao dịch của ván chỉ có `[TableHold]`: quyết toán bị từ chối, không có Settle.
+  3. 2001 giữ theo `LightBombs` (100×) ⇒ kỳ vọng 112 000, thực 100 000 (bài PG và `TienLenVariantsTests`).
+  4. Host truyền dây Sunwin cho các bản Sâm ⇒ ván Sâm đời B trên PG đỏ ở `fP.puid` của khung chặt 703.
+  5. Dòng ghế đánh số theo thứ hạng trong các ghế đang ngồi ⇒ `sit` 1 thay cho ghế 2.
+- **Cạm bẫy:**
+  - Sâm chỉ có bàn 2 và 5 ghế: bàn 4 ghế bị từ chối ngay lúc mở ("serves no table of 4 seats").
+  - Bàn có ghế giữa trống chỉ còn khi chưa ai lấp ghế đó. Ghế mới luôn lấy chỗ trống thấp nhất (`OnReserve`, `Platform.GameHost/Tables/TableActor.Seats.cs:38`), nên phải kiểm `sit` qua ảnh chụp của người
+    vào lại, không qua người mới vào.
+
 ## 2026-12-14 — Bàn game bài đời B: chuỗi B2 + B2b dựng lại trên main `d76c57a2`; bàn lấy dây qua tầng cổng (nhánh `portal/card-table`)
 
 - **Việc:** lead cổng chép chuỗi B2 + B2b lên main thì namespace Tables ĐỎ. Hai bài `TableHostTests` của Phỏm bước 3 dựng host chỉ bằng

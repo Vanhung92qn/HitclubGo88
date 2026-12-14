@@ -324,6 +324,24 @@ từ chối vào bàn (client đã chặn ví < `mMBI` ở 315, BS:393-416). Đi
   thân khung trực tiếp để chạm tới nó.
 - 5 đột biến, đều đỏ (chi tiết ở `NHAT-KY.md`).
 
+**B3 đã làm (14/12):**
+- Luật bản Sunwin đã ở `LightBombs/` từ làn So luật A; B3 bỏ gid ghi cứng ở host, không chuyển tệp.
+- `Games.TienLen/TienLenVariants.cs`: 1 `LightBombs` (bàn mở và các ván khác), 2001 `HeavyBombs`, 3001 `StakeMultiples`; `Of` ném lỗi với mã
+  lạ. `TienLenGame(gameId)` lấy luật, phế, ăn trắng, mức giữ từ bản. `TienLenRound` quyết toán qua
+  `TienLenSettlement.Settle(…, heldPerSeat)`. `CardReplays` chơi lại theo bản của `game_id`.
+- `CardTableHosting`: mọi host có đủ ba bản; 2001 / 3001 ĐÓNG (chưa có dòng công tắc tới V583 / V584); bot chỉ ở 1.
+- Bỏ mặc định dây (góp ý của lead cổng ở B2): `SamLocGame`, `SamLocRound.Dealt` không còn tham số mặc định; `TableServices.Wire` là
+  `required`. Host nào quên dây thì không biên dịch được. Bàn lấy dây qua tầng cổng: `configuration.CardTablesWire()`.
+- Golden Sunwin bàn 1 (MessagePack + JSON) không sửa kỳ vọng: commit đầu (`refactor`) giữ hành vi.
+- Bài mới:
+  - `TienLenVariantsTests` (7);
+  - `CardReplayTienLenTests`: 1 và 2001 chơi lại được nước bốn đôi thông dẫn, 3001 từ chối;
+  - `TableActorOnPostgresTests`, ba bản trên PG thật: giữ 100 000 / 112 000 / 16 000 ở cược 1 000; ghế cóng giữ ba đôi thông trả
+    32 000 / 40 000 / 3 500; phế 2 %;
+  - `TableHostTests`: mỗi bản một lần trên host;
+  - `GenerationBSeatRowsTests`: `sit` là số ghế của ván, kể cả khi ghế giữa trống (điều kiện B3 của lead cổng).
+- 5 đột biến, đều đỏ (chi tiết ở `NHAT-KY.md`).
+
 **Vá client** (lead đồng ý V1–V3 14/12; V4 chỉ khi e2e thấy; làn Client làm; không hỏi chủ từng vá; ghi "người chơi thấy gì khác" trong gói gửi soát):
 
 | Vá | Chỗ | Vì sao | Người chơi thấy gì khác |
