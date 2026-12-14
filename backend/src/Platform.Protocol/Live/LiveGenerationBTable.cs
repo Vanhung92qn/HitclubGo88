@@ -1,0 +1,166 @@
+using System.Text.Json.Nodes;
+
+namespace Platform.Protocol.Live;
+
+/// <summary>One gate as a frame tells it: its <c>eid</c>, the player's own on it (<c>b</c>), its bettors (<c>bc</c>) and its total (<c>v</c>).</summary>
+public sealed record LiveGenerationBGate(long Eid, long Own, long Bettors, long Total);
+
+/// <summary>
+/// A round's result as the wire spells it, with its <c>sid</c>: Tài Xỉu Live's three dice (<c>d1</c>, <c>d2</c>, <c>d3</c>), Xóc Đĩa Live's
+/// one face count (<c>d1</c>, the WHITE coins).
+/// </summary>
+public sealed record LiveGenerationBResult(IReadOnlyList<int> Faces, long SessionId);
+
+/// <summary>A chat line as the pages read it: its writer (none for a red line), its words, its stamp (<c>tst</c>, none for a red line) and kind (<c>c</c>).</summary>
+public sealed record LiveGenerationBChatLine(string? Name, string Text, long? Stamp, long Kind);
+
+/// <summary>A player of the room as the player list shows it (<c>ps</c>): the id the page compares as text, and the name shown.</summary>
+public sealed record LiveGenerationBPlayer(long PlayerId, string Name);
+
+/// <summary>Where the table stands, as each game's wire spells it in <c>gS</c>.</summary>
+public enum LiveGenerationBPhase
+{
+    /// <summary>No round takes bets and no result is out: ours closed, waiting for the Dealer's result, or no round at all.</summary>
+    Waiting,
+
+    /// <summary>Ours takes bets, before its close.</summary>
+    Betting,
+
+    /// <summary>The newest round's result is out.</summary>
+    Result,
+}
+
+/// <summary>
+/// The table as a snapshot (15000 / 14000) shows it: times in milliseconds; the road oldest first, the round of a result its last; every
+/// gate in the wire's order.
+/// </summary>
+/// <param name="Result">The result of a <see cref="LiveGenerationBPhase.Result"/> table, null otherwise.</param>
+/// <param name="Won">What the zone's own player got back on that round (<c>wm</c>): only ever told to that player.</param>
+/// <param name="Users">The players watching the table on this host (<c>tTU</c>), for a wire that tells it.</param>
+public sealed record LiveGenerationBTable(
+    long SessionId,
+    LiveGenerationBPhase Phase,
+    long RemainingMilliseconds,
+    long BettingMilliseconds,
+    IReadOnlyList<LiveGenerationBResult> History,
+    IReadOnlyList<LiveGenerationBGate> Gates,
+    LiveGenerationBResult? Result,
+    long Won,
+    string DealerName,
+    IReadOnlyList<LiveGenerationBChatLine> Chat,
+    long Users);
+
+/// <summary>
+/// One game's frames on the generation-B Live socket (docs/cong/go88/HOP-DONG-LIVE.md §2, §3), each spelled as that game's page reads it, and
+/// the commands it answers. Every frame the pages check for a maintenance says <c>errC</c>: 10005 while the game's switch is closed, 0
+/// otherwise — any other value ends a maintenance the page shows, and it asks again.
+/// </summary>
+public interface ILiveGenerationBWire
+{
+    /// <summary>The plugin the page names in its requests.</summary>
+    string Plugin { get; }
+
+    /// <summary>SUBSCRIBLE: the table's snapshot, answered with the same cmd.</summary>
+    long SubscribeCommand { get; }
+
+    /// <summary>UNSUBSCRIBLE: the game closed. No answer.</summary>
+    long UnsubscribeCommand { get; }
+
+    /// <summary>ADD_BETTING <c>{b, sid, aid: 1, eid}</c>: one chip's sum on one gate, answered with the same cmd.</summary>
+    long BetCommand { get; }
+
+    /// <summary>REBET <c>{b: [{eid, v}], sid}</c>: the last round's bets again, or twice them, answered as a bet; null where the page sends none.</summary>
+    long? RebetCommand { get; }
+
+    /// <summary>CHAT <c>{mgs}</c> up, the room's lines down.</summary>
+    long ChatCommand { get; }
+
+    /// <summary>FETCH_JACKPOT_HISTORY: the jackpot's pops; none before step L5.</summary>
+    long JackpotHistoryCommand { get; }
+
+    /// <summary>JOIN_ROOM <c>{iM}</c>: the zone watches the game. No answer.</summary>
+    long JoinRoomCommand { get; }
+
+    /// <summary>LEAVE_ROOM <c>{iM}</c>: the zone stops watching. No answer.</summary>
+    long LeaveRoomCommand { get; }
+
+    /// <summary>GET_LIST_PLAYERS: the room's players; null where the page asks none.</summary>
+    long? PlayerListCommand { get; }
+
+    /// <summary>The snapshot of the game under maintenance: <c>errC</c> 10005 on a table of nothing, in its whole shape.</summary>
+    JsonArray Maintenance();
+
+    /// <summary>The snapshot: the table as the zone's own player sees it.</summary>
+    JsonArray Table(LiveGenerationBTable table);
+
+    /// <summary>START_BETTING: a round opens, its window and what is left of it.</summary>
+    JsonArray Start(long sessionId, long bettingMilliseconds, long remainingMilliseconds, string dealerName, bool closed);
+
+    /// <summary>UPDATE_BETTING: the gates' totals, the same to every zone, never a player's own.</summary>
+    JsonArray Totals(IReadOnlyList<LiveGenerationBGate> gates, long users, string dealerName, bool closed);
+
+    /// <summary>The answer to a bet: the player's own gates, its total on each.</summary>
+    JsonArray Bet(IReadOnlyList<LiveGenerationBGate> held);
+
+    /// <summary>END_GAME: the result, <paramref name="won"/> what the zone's own player got back, 0 for everyone else.</summary>
+    JsonArray Finish(LiveGenerationBResult result, long won, string dealerName, bool closed);
+
+    /// <summary>A line of the room's chat, or a red line.</summary>
+    JsonArray Chat(LiveGenerationBChatLine line);
+
+    /// <summary>The jackpot's history: empty before step L5.</summary>
+    JsonArray JackpotHistory();
+
+    /// <summary>cmd 1, a refusal: <paramref name="code"/> and its words.</summary>
+    JsonArray Refusal(long code, string words);
+
+    /// <summary>The room's player count, alone; null where the page reads none.</summary>
+    JsonArray? RoomCount(long users);
+
+    /// <summary>The room's players; null where the page asks none.</summary>
+    JsonArray? Players(IReadOnlyList<LiveGenerationBPlayer> players);
+}
+
+/// <summary>The frames' common spelling: <c>[5, {cmd, …body}]</c>, <c>cmd</c> first, then the body's fields in their order.</summary>
+public static class LiveGenerationBFrame
+{
+    private const long ExtensionResponse = 5;
+
+    public static JsonArray Of(long cmd, JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        var payload = new JsonObject { ["cmd"] = Whole(cmd) };
+        foreach (var (key, value) in body.ToList())
+        {
+            body.Remove(key);
+            payload[key] = value;
+        }
+
+        return new JsonArray(Whole(ExtensionResponse), payload);
+    }
+
+    /// <summary>A chat frame of <paramref name="cmd"/>: the writer and stamp only on a player's line, as both games' pages read it.</summary>
+    public static JsonArray ChatLine(long cmd, LiveGenerationBChatLine line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        var body = new JsonObject();
+        if (line.Name is { } name)
+        {
+            body["fu"] = name;
+        }
+
+        body["mgs"] = line.Text;
+        if (line.Stamp is { } stamp)
+        {
+            body["tst"] = Whole(stamp);
+        }
+
+        body["c"] = Whole(line.Kind);
+        return Of(cmd, body);
+    }
+
+    /// <summary><c>errC</c>: 10005 while the game's switch is closed, 0 otherwise.</summary>
+    public static long ErrorCodeOf(bool closed) => closed ? LiveGenerationBWire.Maintenance : 0;
+
+    public static JsonValue Whole(long value) => JsonValue.Create(value);
+}

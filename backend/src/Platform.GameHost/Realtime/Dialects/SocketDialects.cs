@@ -17,6 +17,7 @@ using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Infrastructure.Games.TrenDuoi;
 using Platform.Infrastructure.Hosting;
 using Platform.GameHost.Games.TaiXiu.Classic;
+using Platform.GameHost.Games.Live.GenerationB;
 using Platform.GameHost.Games.TaiXiu.LiveBigSmall;
 using Platform.GameHost.Games.XocDia.LiveSevenGates;
 using Platform.Infrastructure.Games.TaiXiu.Classic;
@@ -85,8 +86,8 @@ internal static class SocketDialects
     /// its wire (step 4) and Trên Dưới as Sunwin's (step 5) — any other is dropped, as one no game serves —; no house room, no card table:
     /// their frames on this wire are later steps'. The lobby's 10000 tells Trên Dưới's and Tài Xỉu's jackpots beside the slots' (step 6).
     /// The Live socket's two games (docs/cong/go88/HOP-DONG-LIVE.md): Tài Xỉu Live's gen-B version with its narrator, chat room and commands
-    /// (Live L4b), served HERE and not through LiveGameCatalog, whose Dual gateway is Sunwin's alone; Xóc Đĩa Live's snapshot under
-    /// maintenance (L4a, until L4c). The admin's game bans still gate every new command.
+    /// (Live L4b), and Xóc Đĩa Live's (L4c), one narrator and one set of commands each (LiveGenerationBHosting), served HERE and not through
+    /// LiveGameCatalog, whose Dual gateway is Sunwin's alone. The admin's game bans still gate every new command.
     /// </summary>
     private static IServiceCollection AddSimmsJson(IServiceCollection services) =>
         services
@@ -97,8 +98,8 @@ internal static class SocketDialects
                 new TaiXiuClassicJackpotHistoryStore(provider.GetRequiredService<NpgsqlDataSource>()),
                 JackpotSwitch.Read(provider.GetRequiredService<IConfiguration>(), TaiXiuClassicGame.GameId).On))
             .AddSingleton<ITaiXiuWire>(TaiXiuClassicSimmsJsonWire.Instance)
-            .AddTaiXiuLiveBigSmall()
-            .AddSingleton<XocDiaLiveSevenGatesCommands>()
+            .AddLiveGenerationB<TaiXiuLiveBigSmallGame>()
+            .AddLiveGenerationB<XocDiaLiveSevenGatesGame>()
             .AddSingleton(provider => ZoneCommands.ForGenerationB(
                 provider.GetRequiredService<BalanceReader>(),
                 provider.GetRequiredService<RealtimeMetrics>(),
@@ -106,8 +107,8 @@ internal static class SocketDialects
                 provider.GetRequiredService<SlotCommands>(),
                 provider.GetRequiredService<TaiXiuClassicCommands>(),
                 provider.GetRequiredService<TrenDuoiCommands>(),
-                provider.GetRequiredService<TaiXiuLiveBigSmallCommands>(),
-                provider.GetRequiredService<XocDiaLiveSevenGatesCommands>()))
+                provider.GetRequiredService<LiveGenerationBCommands<TaiXiuLiveBigSmallGame>>(),
+                provider.GetRequiredService<LiveGenerationBCommands<XocDiaLiveSevenGatesGame>>()))
             .AddSingleton(HouseSocketPaths.None)
             .AddSingleton(provider => new SocketServices(
                 SimmsJsonSocketDialect.Instance,

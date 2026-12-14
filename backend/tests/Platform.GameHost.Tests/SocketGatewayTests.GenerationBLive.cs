@@ -1,7 +1,9 @@
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Platform.Core.Identity;
+using Platform.GameHost.Games.Live.GenerationB;
 using Platform.GameHost.Games.TaiXiu.LiveBigSmall;
+using Platform.GameHost.Games.XocDia.LiveSevenGates;
 
 namespace Platform.GameHost.Tests;
 
@@ -9,8 +11,8 @@ namespace Platform.GameHost.Tests;
 /// The gen B Live socket on the real database (Live L4a; docs/cong/go88/HOP-DONG-LIVE.md §1, §7): the path the profile names in
 /// <c>configLivestream</c>, the same subprotocol, the zone <c>MiniGame2</c> served where the Dual zone is; Tài Xỉu Live's 15000 and Xóc
 /// Đĩa Live's 14000 answered with their snapshots under maintenance in their whole shape — the client reads <c>bs</c>, <c>htr</c> and
-/// <c>cH</c> before <c>errC</c> (TXLiveController.ts:842-900, XDLiveController.ts:677-718) —; Tài Xỉu Live's bet refused with cmd 1 and its
-/// code 10005 (its switch is closed: L4b), Xóc Đĩa Live's commands ignored (L4c's), nothing moved; and the Dual zone's own name no way in.
+/// <c>cH</c> before <c>errC</c> (TXLiveController.ts:842-900, XDLiveController.ts:677-718) —; both games' bets refused with cmd 1 and its
+/// code 10005 (their switches are closed: L4b, L4c), nothing moved; and the Dual zone's own name no way in.
 /// </summary>
 public sealed partial class SocketGatewayTests
 {
@@ -26,8 +28,9 @@ public sealed partial class SocketGatewayTests
     public async Task A_generation_b_live_socket_logs_in_on_MiniGame2_and_answers_both_games_snapshots_under_maintenance_in_their_whole_shape()
     {
         await using var host = await GenerationBHostAsync();
-        // Its narrator's first telling over before any zone watches (15000 makes one): none of it comes between the answers below.
-        await UntilLiveAsync(() => host.Services.GetRequiredService<TaiXiuLiveBigSmallNarrator>().LastTold);
+        // Their narrators' first tellings over before any zone watches (a snapshot makes one): none of it comes between the answers below.
+        await UntilLiveAsync(() => host.Services.GetRequiredService<LiveGenerationBNarrator<TaiXiuLiveBigSmallGame>>().LastTold);
+        await UntilLiveAsync(() => host.Services.GetRequiredService<LiveGenerationBNarrator<XocDiaLiveSevenGatesGame>>().LastTold);
         var player = await host.SignUpAsync("genblive01", "genbshowv1");
         var before = await LedgerBalancesAsync(host, player.PlayerId);
 
@@ -56,8 +59,11 @@ public sealed partial class SocketGatewayTests
         Assert.Equal((5L, 1L, 10005L), (refused[0]!.GetValue<long>(), refused[1]!["cmd"]!.GetValue<long>(), refused[1]!["c"]!.GetValue<long>()));
         Assert.Equal("Tài xỉu livestream đang bảo trì, vui lòng quay lại sau.", refused[1]!["mgs"]!.GetValue<string>());
 
-        // Xóc Đĩa Live's bet and leave, undeclared until L4c, so ignored: the next frame is the snapshot asked after them, in order.
+        // Xóc Đĩa Live's bet the same, in its own words; its leave answers nothing: the next frame is the snapshot asked after it, in order.
         await SendTextAsync(live, """["6","MiniGame2","xocdia_live_gateway_plugin",{"cmd":14002,"b":1000,"sid":1,"aid":1,"eid":0}]""");
+        refused = JsonNode.Parse(await ReceiveTextAsync(live))!.AsArray();
+        Assert.Equal((5L, 1L, 10005L), (refused[0]!.GetValue<long>(), refused[1]!["cmd"]!.GetValue<long>(), refused[1]!["c"]!.GetValue<long>()));
+        Assert.Equal("Xóc đĩa livestream đang bảo trì, vui lòng quay lại sau.", refused[1]!["mgs"]!.GetValue<string>());
         await SendTextAsync(live, """["6","MiniGame2","xocdia_live_gateway_plugin",{"cmd":14001}]""");
         await SendTextAsync(live, XocDiaLiveSnapshot);
         Assert.Equal(XocDiaLiveUnderMaintenance, await ReceiveTextAsync(live));

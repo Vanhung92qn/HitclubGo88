@@ -12,6 +12,7 @@ using Platform.GameHost.Realtime.Dialects;
 using Platform.Protocol.Slots;
 using Platform.Protocol.Tables;
 using Platform.GameHost.Games.TaiXiu.Classic;
+using Platform.GameHost.Games.Live.GenerationB;
 using Platform.GameHost.Games.TaiXiu.LiveBigSmall;
 using Platform.GameHost.Games.XocDia.LiveSevenGates;
 
@@ -233,8 +234,8 @@ internal sealed class ZoneCommands
     /// (<see cref="SlotWireTable"/>), Tài Xỉu's requests of that client (<see cref="TaiXiuClassicCommands.DeclaredForGenerationB"/>), its
     /// frames the dialect's wire (<see cref="ITaiXiuWire"/>), and Trên Dưới's as Sunwin's (<see cref="TrenDuoiCommands.Declared"/>): its
     /// client writes and reads every field of 1500-1504 as Sunwin's does (docs/cong/go88/HOP-DONG-TREN-DUOI.md §8). The Live socket's
-    /// two games, Tài Xỉu Live's and Xóc Đĩa Live's gen-B versions, where the Dual zone is (<see cref="TaiXiuLiveBigSmallCommands"/>,
-    /// <see cref="XocDiaLiveSevenGatesCommands"/>; docs/cong/go88/HOP-DONG-LIVE.md §1). Each other game joins in its own step of Pha 3.
+    /// two games, Tài Xỉu Live's and Xóc Đĩa Live's gen-B versions, where the Dual zone is (<see cref="LiveGenerationBCommands{TGame}"/>;
+    /// docs/cong/go88/HOP-DONG-LIVE.md §1). Each other game joins in its own step of Pha 3.
     /// </summary>
     public static ZoneCommands ForGenerationB(
         BalanceReader balances,
@@ -243,8 +244,8 @@ internal sealed class ZoneCommands
         SlotCommands slots,
         TaiXiuClassicCommands taiXiu,
         TrenDuoiCommands trenDuoi,
-        TaiXiuLiveBigSmallCommands taiXiuLive,
-        XocDiaLiveSevenGatesCommands xocDiaLive)
+        LiveGenerationBCommands<TaiXiuLiveBigSmallGame> taiXiuLive,
+        LiveGenerationBCommands<XocDiaLiveSevenGatesGame> xocDiaLive)
     {
         ArgumentNullException.ThrowIfNull(slots);
         ArgumentNullException.ThrowIfNull(taiXiu);

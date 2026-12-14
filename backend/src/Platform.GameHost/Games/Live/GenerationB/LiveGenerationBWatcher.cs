@@ -1,22 +1,21 @@
 using System.Net.WebSockets;
 using Platform.GameHost.Realtime;
-using Platform.Protocol.TaiXiu.LiveBigSmall;
 using static Platform.GameHost.Realtime.SocketConnection;
 
-namespace Platform.GameHost.Games.TaiXiu.LiveBigSmall;
+namespace Platform.GameHost.Games.Live.GenerationB;
 
 /// <summary>
-/// A zone watching Tài Xỉu Live's gen-B version, from its 15012 or 15000 to its 15013, its 15001 or the end of its session
+/// A zone watching a gen-B Live game, from its join or snapshot request to its leave, its unsubscribe or the end of its session
 /// (<see cref="IZoneWatch"/>) — Tài Xỉu Live's watcher on Sunwin, for this wire: what the narrator tells it waits here, by version, until the
 /// socket's work loop takes it in ONE turn; at most one turn of the zone waits in the socket's queue, so a bet's answer never queues behind
-/// what is told. A zone that fell behind gets a fresh table (15000) in place of what waits, never a close.
+/// what is told. A zone that fell behind gets a fresh table (its snapshot) in place of what waits, never a close.
 /// </summary>
 /// <remarks>
 /// Versions are the narrator's: a table told at version V shows everything told up to V, so what waits up to V is dropped when it is shown —
 /// but a frame no table shows (a refund's notice, a bet's truth), kept and sent after it. A chat line has no
 /// version (<see cref="OfferAside"/>): told from any zone's work loop, it must never pass the narration in flight, nor count as told.
 /// </remarks>
-internal sealed class TaiXiuLiveBigSmallWatcher : IZoneWatch
+internal sealed class LiveGenerationBWatcher : IZoneWatch
 {
     /// <summary>Frames a zone may have waiting; with more it is behind.</summary>
     public const int MaxWaitingFrames = 32;
@@ -24,12 +23,12 @@ internal sealed class TaiXiuLiveBigSmallWatcher : IZoneWatch
     // What a frame aside waits at: below every version, so taking it never says a narrated version was shown.
     private const long Aside = -1;
 
-    private readonly TaiXiuLiveBigSmallNarrator _narrator;
+    private readonly ILiveGenerationBNarrator _narrator;
     private readonly IZoneWatches _zone;
     private readonly Lock _gate = new();
     private readonly List<Narration> _waiting = [];
 
-    // Under _gate. The zone starts stale: its 15000's answer, or its first turn, is a table.
+    // Under _gate. The zone starts stale: its snapshot's answer, or its first turn, is a table.
     private long _shown = -1;
     private long _offered = -1;
     private bool _stale = true;
@@ -42,7 +41,7 @@ internal sealed class TaiXiuLiveBigSmallWatcher : IZoneWatch
     // 1 while a retry of its table waits out its pause.
     private int _retrying;
 
-    public TaiXiuLiveBigSmallWatcher(TaiXiuLiveBigSmallNarrator narrator, IZoneWatches zone, long playerId, string displayName)
+    public LiveGenerationBWatcher(ILiveGenerationBNarrator narrator, IZoneWatches zone, long playerId, string displayName)
     {
         _narrator = narrator;
         _zone = zone;
@@ -51,7 +50,7 @@ internal sealed class TaiXiuLiveBigSmallWatcher : IZoneWatch
         Codec = zone.PushCodec;
     }
 
-    public string Plugin => TaiXiuLiveBigSmallWire.Plugin;
+    public string Plugin => _narrator.Plugin;
 
     public long PlayerId { get; }
 
@@ -87,7 +86,7 @@ internal sealed class TaiXiuLiveBigSmallWatcher : IZoneWatch
     /// <summary>
     /// A chat line, from any thread: it waits beside the narration, in the order told, and never moves the zone's versions — a line taken
     /// before the narration in flight would otherwise drop it as shown. A table drops it: every table carries the room's newest lines
-    /// (15000's <c>cH</c>), the line among them. Nothing for a zone whose next turn is a table, for the same reason.
+    /// (the snapshot's <c>cH</c>), the line among them. Nothing for a zone whose next turn is a table, for the same reason.
     /// </summary>
     public void OfferAside(Outgoing[] frames)
     {
@@ -146,7 +145,7 @@ internal sealed class TaiXiuLiveBigSmallWatcher : IZoneWatch
 
     public ValueTask<Outgoing[]> TakeAsync(CancellationToken cancellationToken) => TakeAsync(turn: true, Codec, cancellationToken);
 
-    /// <summary>Work loop, the client's 15000, on the zone's watcher: a table read now, in the frame type the request came in.</summary>
+    /// <summary>Work loop, the client's snapshot request, on the zone's watcher: a table read now, in the frame type the request came in.</summary>
     public ValueTask<Outgoing[]> AnswerAsync(WebSocketMessageType codec, CancellationToken cancellationToken)
     {
         lock (_gate)
@@ -310,4 +309,26 @@ internal sealed class TaiXiuLiveBigSmallWatcher : IZoneWatch
     }
 
     private readonly record struct Narration(long Version, Outgoing[] Frames, bool Kept);
+}
+
+/// <summary>What a watcher asks of its game's narrator (<see cref="LiveGenerationBNarrator{TGame}"/>).</summary>
+internal interface ILiveGenerationBNarrator
+{
+    /// <summary>The game's plugin: the zone watches it under that name.</summary>
+    string Plugin { get; }
+
+    /// <summary>A zone fell behind: its next turn is a table.</summary>
+    void FellBehind();
+
+    /// <summary>A watcher disposed: the zone left, logged out, or watches through another.</summary>
+    void Leave(LiveGenerationBWatcher watcher);
+
+    /// <summary>The table as told, for one zone; null before the first telling.</summary>
+    Task<Outgoing[]?> TableAsync(LiveGenerationBWatcher watcher, WebSocketMessageType codec, CancellationToken cancellationToken);
+
+    /// <summary>A zone's table could not be read.</summary>
+    void TableFailed(Exception exception);
+
+    /// <summary>A zone's table could not be read: its turn comes again after a pause, once at a time.</summary>
+    void RetryTable(LiveGenerationBWatcher watcher);
 }

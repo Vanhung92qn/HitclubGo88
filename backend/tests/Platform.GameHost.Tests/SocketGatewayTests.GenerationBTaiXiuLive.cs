@@ -3,6 +3,7 @@ using System.Net.WebSockets;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Platform.Core.Identity;
+using Platform.GameHost.Games.Live.GenerationB;
 using Platform.GameHost.Games.Live.Shell;
 using Platform.GameHost.Games.TaiXiu.LiveBigSmall;
 using Platform.Infrastructure.Games;
@@ -36,7 +37,7 @@ public sealed partial class SocketGatewayTests
         var mirror = new LiveRoundStore(host.Db.App);
         var feed = new LiveFakeFeed(mirror, TimeProvider.System);
         var desk = host.Services.GetRequiredService<ILiveBetDesk>();
-        var narrator = host.Services.GetRequiredService<TaiXiuLiveBigSmallNarrator>();
+        var narrator = host.Services.GetRequiredService<LiveGenerationBNarrator<TaiXiuLiveBigSmallGame>>();
 
         // A road of three past rounds, the newest 6-6-6: the table's newest Dealer round, its result out.
         var past = DateTimeOffset.UtcNow.AddHours(-1);
@@ -137,7 +138,7 @@ public sealed partial class SocketGatewayTests
         Assert.NotNull(await switches.SetAsync(TaiXiuLiveGenB, open: true, "the tests", "open for the tests", Ct));
         var feed = new LiveFakeFeed(new LiveRoundStore(host.Db.App), TimeProvider.System);
         var desk = host.Services.GetRequiredService<ILiveBetDesk>();
-        var narrator = host.Services.GetRequiredService<TaiXiuLiveBigSmallNarrator>();
+        var narrator = host.Services.GetRequiredService<LiveGenerationBNarrator<TaiXiuLiveBigSmallGame>>();
         await UntilLiveAsync(() => narrator.Open ? narrator : null);
 
         var session = feed.NextSessionId();
@@ -199,14 +200,15 @@ public sealed partial class SocketGatewayTests
     }
 
     /// <summary>
-    /// The gen-B version is no Dual game (TaiXiuLiveBigSmallNarrator): a Sunwin host, its switch open, answers none of its commands on the
-    /// Sunwin Live socket and writes nothing — the first answer is Sunwin's own table, asked after them.
+    /// The gen-B versions are no Dual games (ILiveGenerationBGame): a Sunwin host, their switches open, answers none of their commands on
+    /// the Sunwin Live socket and writes nothing — the first answer is Sunwin's own table, asked after them.
     /// </summary>
     [Fact]
-    public async Task A_sunwin_host_serves_no_gen_B_tai_xiu_live_even_open()
+    public async Task A_sunwin_host_serves_no_gen_B_live_game_even_open()
     {
         await using var host = await HostAsync(services: services => services.AddSingleton(TimeProvider.System));
         Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(TaiXiuLiveGenB, open: true, "the tests", "open for the tests", Ct));
+        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(XocDiaLiveGenB, open: true, "the tests", "open for the tests", Ct));
         var player = await host.SignUpAsync("gbtxl05", "gbtxlshow5");
         await using var page = await host.ConnectAsync("tx-live", player.Tokens.WsToken, json: true);
         await LiveLogInAsync(page, player.Tokens.Signature);
@@ -216,6 +218,15 @@ public sealed partial class SocketGatewayTests
         foreach (var body in new[] { """{"cmd":15012,"iM":true}""", """{"cmd":15000}""", """{"cmd":15002,"b":1000,"sid":1,"aid":1,"eid":1}""", """{"cmd":15011}""" })
         {
             await page.SendAsync(Frame(6, LiveWire.Zone, TaiXiuLiveGenBPlugin, JsonNode.Parse(body)!.AsObject()));
+        }
+
+        foreach (var body in new[]
+        {
+            """{"cmd":14012,"iM":true}""", """{"cmd":14000}""", """{"cmd":14002,"b":1000,"sid":1,"aid":1,"eid":5}""",
+            """{"cmd":14010,"b":[{"eid":5,"v":1000}],"sid":1}""", """{"cmd":14016}""", """{"cmd":14011}""",
+        })
+        {
+            await page.SendAsync(Frame(6, LiveWire.Zone, XocDiaLiveGenBPlugin, JsonNode.Parse(body)!.AsObject()));
         }
 
         await page.SendAsync(TaiXiuLiveFrame(new JsonObject { ["cmd"] = 1950 }));

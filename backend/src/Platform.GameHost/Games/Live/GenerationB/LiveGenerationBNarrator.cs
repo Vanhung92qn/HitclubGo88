@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net.WebSockets;
 using System.Text.Json.Nodes;
-using Games.TaiXiu.LiveBigSmall;
 using Platform.GameHost.Games.Live.Chat;
 using Platform.GameHost.Games.Live.Shell;
 using Platform.GameHost.Realtime;
@@ -9,43 +8,40 @@ using Platform.GameHost.Tables;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Live.Chat;
 using Platform.Infrastructure.Games.Live.Money;
-using Platform.Protocol.TaiXiu.LiveBigSmall;
+using Platform.Protocol.Live;
 using static Platform.GameHost.Realtime.SocketConnection;
 
-namespace Platform.GameHost.Games.TaiXiu.LiveBigSmall;
+namespace Platform.GameHost.Games.Live.GenerationB;
 
 /// <summary>
-/// Tells the zones watching Tài Xỉu Live's gen-B version (gid 2305) what happens at its table, on a host of the gen-B wire
-/// (docs/cong/go88/HOP-DONG-LIVE.md §2.2): it follows the table as this host's core reads it (<see cref="ILiveBetDesk.WaitForChangeAsync"/>)
-/// and offers each moment to the watchers of this host's sockets (<see cref="TaiXiuLiveBigSmallWatcher"/>) — a new round (15005), the
-/// totals (15007), the dice (15006, <c>wm</c> each player's own, read after the COMMIT that paid it), a refund (cmd 1 to its bettors) — and
-/// the room's chat (15008). Tài Xỉu Live's narrator on Sunwin, for this wire: no guests, no jackpot (step L5), no tips, no room count.
+/// Tells the zones watching one gen-B Live game (<typeparamref name="TGame"/>) what happens at its table, on a host of the gen-B wire
+/// (docs/cong/go88/HOP-DONG-LIVE.md §2.2, §3.2): it follows the table as this host's core reads it (<see cref="ILiveBetDesk.WaitForChangeAsync"/>)
+/// and offers each moment to the watchers of this host's sockets (<see cref="LiveGenerationBWatcher"/>) — a new round, the totals, the result
+/// (<c>wm</c> each player's own, read after the COMMIT that paid it), a refund (cmd 1 to its bettors), the room's count where the game tells
+/// it — and the room's chat. The live narrators of Sunwin, for this wire: no guests, no jackpot (step L5), no tips. One per game: a type of
+/// its own, so that the host starts each (two hosted services of one type, registered by a factory, would be one).
 /// </summary>
 /// <remarks>
 /// <para>
-/// 🔴 Registered only where the gen-B wire is served (<see cref="TaiXiuLiveBigSmallHosting"/>, from the dialect's services), never through
-/// <see cref="Platform.GameHost.Games.Live.LiveGameCatalog"/> as an <c>IDualGame</c> — unlike what HUONG-DAN-VIET-GAME-LIVE.md §2.2 says of a live game: the Dual
-/// gateway is Sunwin's table of zone requests alone (ZoneCommands.ForSunwin), so a Dual game would be served to Sunwin's pages and never to
-/// these. The lead of the portals' decision, 2026-12-14: a later lane must not "fix" it back.
+/// 🔴 Registered only where the gen-B wire is served (<see cref="LiveGenerationBHosting"/>), never through <see cref="LiveGameCatalog"/> as an
+/// <c>IDualGame</c> (<see cref="ILiveGenerationBGame"/>: the lead of the portals' decision, 2026-12-14).
 /// </para>
 /// <para>
 /// The game's switch, as this host last read it (<see cref="GameSwitchCache"/>, every 2 s): closed — or never read — the frames say
 /// <c>errC</c> 10005 and the table is the maintenance snapshot; a bet is refused at its command (the only gate of the switch on a bet: the
 /// core's batch does not read it, its round driver only opens no new round). A read that fails after an open one keeps the last answer, as
-/// every table of the host does. Each change of it is told to every zone with the totals (15007), the frame the page ends or starts its
-/// maintenance on.
+/// every table of the host does (a known limit, the common work after L4c). Each change of it is told to every zone with the totals, the
+/// frame the page ends or starts its maintenance on.
 /// </para>
 /// <para>
-/// What a 15000 shows is what was TOLD (<see cref="Told"/>: a version and the table it told, swapped whole): a moment told at version V and a
-/// table shown at V never both reach a zone. A round's result is told once ours on it has ended (settled or refunded), or
+/// What a snapshot shows is what was TOLD (<see cref="Told"/>: a version and the table it told, swapped whole): a moment told at version V
+/// and a table shown at V never both reach a zone. A round's result is told once ours on it has ended (settled or refunded), or
 /// <see cref="FinishGrace"/> after the Dealer's, whichever is first.
 /// </para>
 /// </remarks>
-internal sealed partial class TaiXiuLiveBigSmallNarrator : BackgroundService, ILivestreamChatListener
+internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILivestreamChatListener, ILiveGenerationBNarrator
+    where TGame : class, ILiveGenerationBGame
 {
-    /// <summary>The game id.</summary>
-    internal const short GameId = TaiXiuLiveBigSmallRules.Gid;
-
     /// <summary>The longest the narrator sleeps when the table does not change: what is due by the clock (a start, a result) is told by then.</summary>
     public static readonly TimeSpan Tick = TimeSpan.FromMilliseconds(250);
 
@@ -58,19 +54,23 @@ internal sealed partial class TaiXiuLiveBigSmallNarrator : BackgroundService, IL
     /// <summary>How often the totals may be told again while bets come.</summary>
     public static readonly TimeSpan TotalsEvery = TimeSpan.FromMilliseconds(500);
 
+    /// <summary>How often the room's count may be told alone: at most once a second, never at each join or leave (the lead of the portals, 2026-12-14).</summary>
+    public static readonly TimeSpan RoomCountEvery = TimeSpan.FromSeconds(1);
+
     private static readonly TimeSpan RetryPause = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan LogWindow = TimeSpan.FromSeconds(10);
     private static readonly IReadOnlyDictionary<short, long> NoStakes = new Dictionary<short, long>();
 
+    private readonly TGame _game;
     private readonly ILiveBetDesk _desk;
     private readonly DatabaseWork _database;
     private readonly RetryJitter _jitter;
     private readonly TimeProvider _time;
     private readonly ILivestreamChat _chat;
     private readonly GameSwitchCache _switch;
-    private readonly ILogger<TaiXiuLiveBigSmallNarrator> _logger;
-    private readonly ConcurrentDictionary<TaiXiuLiveBigSmallWatcher, byte> _watchers = new();
-    private readonly ConcurrentQueue<(TaiXiuLiveBigSmallWatcher Watcher, long RoundId)> _owed = new();
+    private readonly ILogger<LiveGenerationBNarrator<TGame>> _logger;
+    private readonly ConcurrentDictionary<LiveGenerationBWatcher, byte> _watchers = new();
+    private readonly ConcurrentQueue<(LiveGenerationBWatcher Watcher, long RoundId)> _owed = new();
     private readonly LogThrottle _failures;
     private readonly LogThrottle _tableFailures;
     private readonly LogThrottle _chatFailures;
@@ -92,79 +92,94 @@ internal sealed partial class TaiXiuLiveBigSmallNarrator : BackgroundService, IL
     private long _resultSeenAt;
     private long _refundTold;
     private long _totalsToldAt;
-    private IReadOnlyList<TaiXiuLiveBigSmallGate>? _totalsTold;
+    private IReadOnlyList<LiveGenerationBGate>? _totalsTold;
     private bool _closedTold;
+    private long _usersTold;
+    private long _usersToldAt;
 
-    public TaiXiuLiveBigSmallNarrator(
+    public LiveGenerationBNarrator(
+        TGame game,
         ILiveBetDesk desk,
         DatabaseWork database,
         RetryJitter jitter,
         TimeProvider time,
         ILivestreamChat chat,
         IGameSwitches switches,
-        ILogger<TaiXiuLiveBigSmallNarrator> logger)
+        ILogger<LiveGenerationBNarrator<TGame>> logger)
     {
+        _game = game;
         _desk = desk;
         _database = database;
         _jitter = jitter;
         _time = time;
         _chat = chat;
         _logger = logger;
-        _switch = new GameSwitchCache(switches, [GameId], time, logger);
+        _switch = new GameSwitchCache(switches, [game.GameId], time, logger);
         _failures = new LogThrottle(time, LogWindow);
         _tableFailures = new LogThrottle(time, LogWindow);
         _chatFailures = new LogThrottle(time, LogWindow);
     }
 
+    /// <summary>The game.</summary>
+    public TGame Game => _game;
+
+    public string Plugin => _game.Wire.Plugin;
+
     /// <summary>Whether the game's switch is open as this host last read it: never read, it is closed.</summary>
-    public bool Open => _switch.IsOpen(GameId);
+    public bool Open => _switch.IsOpen(_game.GameId);
 
     /// <summary>The table as last told, or null before the first telling.</summary>
     public Told? LastTold => Volatile.Read(ref _told);
 
+    /// <summary>The players watching the game on this host, each once (<c>tTU</c>).</summary>
+    public long Users() => _watchers.Keys.Select(watcher => watcher.PlayerId).Distinct().LongCount();
+
+    /// <summary>The players watching the game on this host, each once, by id: the room's player list.</summary>
+    public IReadOnlyList<LiveGenerationBPlayer> Players() =>
+        [.. _watchers.Keys.DistinctBy(watcher => watcher.PlayerId).OrderBy(watcher => watcher.PlayerId).Select(watcher => new LiveGenerationBPlayer(watcher.PlayerId, watcher.DisplayName))];
+
     /// <summary>Work loop: a watcher for the zone from now on, in place of the one it had.</summary>
-    public TaiXiuLiveBigSmallWatcher Watch(long playerId, string displayName, IZoneWatches zone)
+    public LiveGenerationBWatcher Watch(long playerId, string displayName, IZoneWatches zone)
     {
         ArgumentNullException.ThrowIfNull(zone);
-        var watcher = new TaiXiuLiveBigSmallWatcher(this, zone, playerId, displayName);
+        var watcher = new LiveGenerationBWatcher(this, zone, playerId, displayName);
         _watchers[watcher] = 0;
         zone.Watch(watcher);
         return watcher;
     }
 
     /// <summary>Work loop: the zone's watcher, made now if it has none.</summary>
-    public TaiXiuLiveBigSmallWatcher WatcherOf(long playerId, string displayName, IZoneWatches zone)
+    public LiveGenerationBWatcher WatcherOf(long playerId, string displayName, IZoneWatches zone)
     {
         ArgumentNullException.ThrowIfNull(zone);
-        return zone.Watching(TaiXiuLiveBigSmallWire.Plugin) as TaiXiuLiveBigSmallWatcher ?? Watch(playerId, displayName, zone);
+        return zone.Watching(Plugin) as LiveGenerationBWatcher ?? Watch(playerId, displayName, zone);
     }
 
-    /// <summary>A watcher disposed: the zone left, logged out, or watches through another.</summary>
-    public void Leave(TaiXiuLiveBigSmallWatcher watcher) => _watchers.TryRemove(watcher, out _);
+    public void Leave(LiveGenerationBWatcher watcher) => _watchers.TryRemove(watcher, out _);
 
     /// <summary>
     /// A bet of this zone whose outcome nobody knows (the core's <c>MayBeTaken</c>): at the narrator's next turn, what the database holds of
-    /// the player on that round goes to the zone as a 15002 — the truth, never a guess, never a resend. Its gold comes with the lobby's push.
+    /// the player on that round goes to the zone as a bet's answer — the truth, never a guess, never a resend. Its gold comes with the lobby's push.
     /// </summary>
     public void Owe(IZoneWatches? zone, long roundId)
     {
-        if (zone?.Watching(TaiXiuLiveBigSmallWire.Plugin) is TaiXiuLiveBigSmallWatcher watcher)
+        if (zone?.Watching(Plugin) is LiveGenerationBWatcher watcher)
         {
             _owed.Enqueue((watcher, roundId));
         }
     }
 
     /// <summary>
-    /// The table as told, for one zone (15000), with what the zone's player holds and got back on our round, read now, and the room's newest
-    /// lines; the maintenance snapshot while the switch is closed; null before the first telling: the first one brings the zone its turn.
+    /// The table as told, for one zone (its snapshot), with what the zone's player holds and got back on our round, read now, and the room's
+    /// newest lines; the maintenance snapshot while the switch is closed; null before the first telling: the first one brings the zone its turn.
     /// </summary>
-    public async Task<Outgoing[]?> TableAsync(TaiXiuLiveBigSmallWatcher watcher, WebSocketMessageType codec, CancellationToken cancellationToken)
+    public async Task<Outgoing[]?> TableAsync(LiveGenerationBWatcher watcher, WebSocketMessageType codec, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(watcher);
         if (!Open)
         {
             watcher.Shown(ToldVersion());
-            return Encode(codec, TaiXiuLiveBigSmallFrames.Maintenance());
+            return Encode(codec, _game.Wire.Maintenance());
         }
 
         if (Volatile.Read(ref _told) is not { } told)
@@ -172,14 +187,14 @@ internal sealed partial class TaiXiuLiveBigSmallNarrator : BackgroundService, IL
             return null;
         }
 
-        var round = TaiXiuLiveBigSmallNarration.RoundOf(told.View.Table);
+        var round = LiveGenerationBNarration.RoundOf(told.View.Table);
         var standing = round is null
             ? null
             : await _database.BoundedAsync(token => _desk.StandingAsync(round.Id, watcher.PlayerId, token), cancellationToken);
-        var chat = await _chat.RecentAsync(GameId, cancellationToken);
-        var table = TaiXiuLiveBigSmallNarration.TableOf(told.View, told.ResultTold, standing, chat, _time.GetUtcNow());
+        var chat = await _chat.RecentAsync(_game.GameId, cancellationToken);
+        var table = LiveGenerationBNarration.TableOf(_game, told.View, told.ResultTold, standing, chat, Users(), _time.GetUtcNow());
         watcher.Shown(told.Version);
-        return Encode(codec, TaiXiuLiveBigSmallFrames.Table(table));
+        return Encode(codec, _game.Wire.Table(table));
     }
 
     /// <summary>
@@ -190,10 +205,11 @@ internal sealed partial class TaiXiuLiveBigSmallNarrator : BackgroundService, IL
     {
         try
         {
-            // The page drops a line whose stamp is the last one's (G T099/TXLiveController.ts:996-999): two lines in one millisecond both go.
+            // The pages drop a line whose stamp is the last one's (G T099/TXLiveController.ts:996-999; T774/XDLiveController.ts:630-635):
+            // two lines in one millisecond both go.
             var stamp = Math.Max(line.At.ToUnixTimeMilliseconds(), _stamp + 1);
             _stamp = stamp;
-            var encoded = new Encoded([TaiXiuLiveBigSmallFrames.Chat(TaiXiuLiveBigSmallNarration.ChatLineOf(line, stamp))]);
+            var encoded = new Encoded([_game.Wire.Chat(LiveGenerationBNarration.ChatLineOf(_game, line, stamp))]);
             foreach (var watcher in _watchers.Keys)
             {
                 watcher.OfferAside(encoded.For(watcher.Codec));
@@ -203,7 +219,7 @@ internal sealed partial class TaiXiuLiveBigSmallNarrator : BackgroundService, IL
         {
             if (_chatFailures.TryWrite(out var heldBack))
             {
-                Log.ChatNotTold(_logger, ex, heldBack);
+                LiveGenerationBLog.ChatNotTold(_logger, ex, _game.Name, heldBack);
             }
         }
     }
@@ -211,24 +227,23 @@ internal sealed partial class TaiXiuLiveBigSmallNarrator : BackgroundService, IL
     /// <summary>A zone that watches already and asks for the table again over its budget: its next turn is a table, of what was told.</summary>
     public void Refresh(IZoneWatches? zone)
     {
-        if (zone?.Watching(TaiXiuLiveBigSmallWire.Plugin) is TaiXiuLiveBigSmallWatcher watcher)
+        if (zone?.Watching(Plugin) is LiveGenerationBWatcher watcher)
         {
             watcher.Stale(ToldVersion());
         }
     }
 
-    public void FellBehind() => Log.FellBehind(_logger);
+    public void FellBehind() => LiveGenerationBLog.FellBehind(_logger, _game.Name);
 
     public void TableFailed(Exception exception)
     {
         if (_tableFailures.TryWrite(out var heldBack))
         {
-            Log.TableFailed(_logger, exception, heldBack);
+            LiveGenerationBLog.TableFailed(_logger, exception, _game.Name, heldBack);
         }
     }
 
-    /// <summary>A zone's table could not be read: its turn comes again after a pause, once at a time.</summary>
-    public void RetryTable(TaiXiuLiveBigSmallWatcher watcher)
+    public void RetryTable(LiveGenerationBWatcher watcher)
     {
         if (watcher.TryBeginRetry())
         {
@@ -240,7 +255,7 @@ internal sealed partial class TaiXiuLiveBigSmallNarrator : BackgroundService, IL
     {
         // The switch, read now and every 2 s while the narrator runs; the room's lines, told to the zones here (Heard).
         var switching = _switch.RunAsync(stoppingToken);
-        using var listening = _chat.Listen(GameId, this);
+        using var listening = _chat.Listen(_game.GameId, this);
         try
         {
             await NarrateUntilAsync(stoppingToken);
@@ -258,7 +273,7 @@ internal sealed partial class TaiXiuLiveBigSmallNarrator : BackgroundService, IL
             LiveTableView? view = null;
             try
             {
-                view = _desk.TableOf(GameId);
+                view = _desk.TableOf(_game.GameId);
                 if (view is not null)
                 {
                     await NarrateAsync(view, stoppingToken);
@@ -276,14 +291,14 @@ internal sealed partial class TaiXiuLiveBigSmallNarrator : BackgroundService, IL
                 // Told nothing more this turn: the next one tries again from where this one stood.
                 if (_failures.TryWrite(out var heldBack))
                 {
-                    Log.NarrationFailed(_logger, ex, heldBack);
+                    LiveGenerationBLog.NarrationFailed(_logger, ex, _game.Name, heldBack);
                 }
             }
 
             try
             {
                 var tick = Task.Delay(Tick, _time, stoppingToken);
-                await (view is null ? tick : Task.WhenAny(_desk.WaitForChangeAsync(GameId, _viewVersion, stoppingToken), tick));
+                await (view is null ? tick : Task.WhenAny(_desk.WaitForChangeAsync(_game.GameId, _viewVersion, stoppingToken), tick));
             }
             catch (OperationCanceledException)
             {
@@ -302,16 +317,17 @@ internal sealed partial class TaiXiuLiveBigSmallNarrator : BackgroundService, IL
         {
             // The switch moved: every zone is told, with the totals, whether the game is now under maintenance.
             _closedTold = closed;
-            TellAll(view, [TaiXiuLiveBigSmallFrames.Totals(TaiXiuLiveBigSmallNarration.GatesOf(table, NoStakes), DealerNameOf(view), closed)]);
+            TellAll(view, [_game.Wire.Totals(LiveGenerationBNarration.GatesOf(_game, table, NoStakes), Users(), DealerNameOf(view), closed)]);
         }
 
+        TellRoomCount(view, closed);
         if (table.Dealer is not { } dealer)
         {
             PublishIfNew(view);
             return;
         }
 
-        var round = TaiXiuLiveBigSmallNarration.RoundOf(table);
+        var round = LiveGenerationBNarration.RoundOf(table);
         if (dealer.SessionId != _session)
         {
             if (_session == 0)
@@ -319,7 +335,7 @@ internal sealed partial class TaiXiuLiveBigSmallNarrator : BackgroundService, IL
                 // The first Dealer round this host sees: every zone gets a table of it. Under way, nothing of it is told again as news; ours
                 // not open yet, its start is told as any round's once ours opens.
                 _session = dealer.SessionId;
-                _started = dealer.ResultIn || TaiXiuLiveBigSmallNarration.TakesBets(table, now);
+                _started = dealer.ResultIn || LiveGenerationBNarration.TakesBets(table, now);
                 _finished = dealer.ResultIn;
                 _sessionSeenAt = _time.GetTimestamp();
                 StaleAll(Publish(view));
@@ -346,13 +362,13 @@ internal sealed partial class TaiXiuLiveBigSmallNarrator : BackgroundService, IL
             }
         }
 
-        var takesBets = TaiXiuLiveBigSmallNarration.TakesBets(table, now);
+        var takesBets = LiveGenerationBNarration.TakesBets(table, now);
         if (!dealer.ResultIn && (!_started ? takesBets || _time.GetElapsedTime(_sessionSeenAt) >= StartGrace : _startedBare && takesBets))
         {
             _started = true;
             _startedBare = !takesBets;
-            var left = takesBets ? TaiXiuLiveBigSmallNarration.MillisecondsUntil(round!.DealerClosesAt, now) : 0;
-            TellAll(view, [TaiXiuLiveBigSmallFrames.Start(dealer.SessionId, TaiXiuLiveBigSmallNarration.WindowOf(table), left, DealerNameOf(view), closed)]);
+            var left = takesBets ? LiveGenerationBNarration.MillisecondsUntil(round!.DealerClosesAt, now) : 0;
+            TellAll(view, [_game.Wire.Start(dealer.SessionId, LiveGenerationBNarration.WindowOf(table), left, DealerNameOf(view), closed)]);
         }
         else if (dealer.ResultIn)
         {
@@ -400,13 +416,13 @@ internal sealed partial class TaiXiuLiveBigSmallNarrator : BackgroundService, IL
     }
 
     /// <summary>
-    /// 15006: the dice to every zone, <c>wm</c> 0 — but to each player paid by our settled round, what came back to it, read after the COMMIT.
-    /// 🔴 A player's <c>wm</c> goes to that player's zones alone: it says what it bet. A result the rules cannot read is not told: its round is
-    /// refunded, and the page would draw no dice from it.
+    /// END_GAME: the result to every zone, <c>wm</c> 0 — but to each player paid by our settled round, what came back to it, read after the
+    /// COMMIT. 🔴 A player's <c>wm</c> goes to that player's zones alone: it says what it bet. A result the rules cannot read is not told: its
+    /// round is refunded, and the page would draw nothing from it.
     /// </summary>
     private async Task TellFinishAsync(LiveTableView view, long sessionId, string? resultRaw, LiveBetRoundRecord? ours, bool closed, CancellationToken stop)
     {
-        if (TaiXiuLiveBigSmallNarration.DiceOf(resultRaw, sessionId) is not { } dice)
+        if (_game.ResultOf(resultRaw, sessionId) is not { } result)
         {
             Publish(view);
             return;
@@ -415,12 +431,12 @@ internal sealed partial class TaiXiuLiveBigSmallNarrator : BackgroundService, IL
         var wins = ours is { Status: LiveBetRoundStatus.Settled } settled ? await WinsAsync(settled, stop) : [];
         var dealer = DealerNameOf(view);
         var version = Publish(view);
-        var plain = new Encoded([TaiXiuLiveBigSmallFrames.Finish(dice, 0, dealer, closed)]);
+        var plain = new Encoded([_game.Wire.Finish(result, 0, dealer, closed)]);
         foreach (var watcher in _watchers.Keys)
         {
-            // Not kept: a table told from now on shows the round's dice and, to this player alone, the same wm (15000's).
+            // Not kept: a table told from now on shows the round's result and, to this player alone, the same wm (where the page reads it).
             watcher.Offer(version, wins.TryGetValue(watcher.PlayerId, out var won)
-                ? Encode(watcher.Codec, TaiXiuLiveBigSmallFrames.Finish(dice, won, dealer, closed))
+                ? Encode(watcher.Codec, _game.Wire.Finish(result, won, dealer, closed))
                 : plain.For(watcher.Codec));
         }
     }
@@ -444,7 +460,7 @@ internal sealed partial class TaiXiuLiveBigSmallNarrator : BackgroundService, IL
         }
         catch (Exception ex) when (!stop.IsCancellationRequested)
         {
-            Log.WinsUnread(_logger, settled.Id, DatabaseWork.Describe(ex));
+            LiveGenerationBLog.WinsUnread(_logger, _game.Name, settled.Id, DatabaseWork.Describe(ex));
             return [];
         }
     }
@@ -464,7 +480,7 @@ internal sealed partial class TaiXiuLiveBigSmallNarrator : BackgroundService, IL
                 }
             }
 
-            var notice = TaiXiuLiveBigSmallFrames.Error(TaiXiuLiveBigSmallWire.Refused, TaiXiuLiveBigSmallWords.Voided(voided.SessionId));
+            var notice = _game.Wire.Refusal(LiveGenerationBWire.Refused, LiveGenerationBWords.Voided(voided.SessionId));
             foreach (var watcher in _watchers.Keys.Where(watcher => bettors.Contains(watcher.PlayerId)))
             {
                 watcher.Offer(version, Encode(watcher.Codec, notice), kept: true);
@@ -472,14 +488,14 @@ internal sealed partial class TaiXiuLiveBigSmallNarrator : BackgroundService, IL
         }
         catch (Exception ex) when (!stop.IsCancellationRequested)
         {
-            Log.RefundUnread(_logger, voided.Id, DatabaseWork.Describe(ex));
+            LiveGenerationBLog.RefundUnread(_logger, _game.Name, voided.Id, DatabaseWork.Describe(ex));
         }
     }
 
-    /// <summary>15007 when the totals of our round changed, at most every <see cref="TotalsEvery"/>.</summary>
+    /// <summary>The totals when those of our round changed, at most every <see cref="TotalsEvery"/>.</summary>
     private void TellTotals(LiveTableView view, bool closed)
     {
-        var totals = TaiXiuLiveBigSmallNarration.GatesOf(view.Table, NoStakes);
+        var totals = LiveGenerationBNarration.GatesOf(_game, view.Table, NoStakes);
         if ((_totalsTold is { } told && told.SequenceEqual(totals)) || (_totalsToldAt != 0 && _time.GetElapsedTime(_totalsToldAt) < TotalsEvery))
         {
             return;
@@ -487,10 +503,32 @@ internal sealed partial class TaiXiuLiveBigSmallNarrator : BackgroundService, IL
 
         _totalsTold = totals;
         _totalsToldAt = _time.GetTimestamp();
-        TellAll(view, [TaiXiuLiveBigSmallFrames.Totals(totals, DealerNameOf(view), closed)]);
+        TellAll(view, [_game.Wire.Totals(totals, Users(), DealerNameOf(view), closed)]);
     }
 
-    /// <summary>The bets nobody knew the fate of: what the database holds, told to their zones as a 15002.</summary>
+    /// <summary>
+    /// The room's count alone, when it changed, at most every <see cref="RoomCountEvery"/>, while the game is open — a page under maintenance
+    /// shows none —, for a wire that tells it (Xóc Đĩa Live's 606). Every snapshot and totals carry it as well.
+    /// </summary>
+    private void TellRoomCount(LiveTableView view, bool closed)
+    {
+        if (closed || (_usersToldAt != 0 && _time.GetElapsedTime(_usersToldAt) < RoomCountEvery))
+        {
+            return;
+        }
+
+        var users = Users();
+        if (users == _usersTold || _game.Wire.RoomCount(users) is not { } frame)
+        {
+            return;
+        }
+
+        _usersTold = users;
+        _usersToldAt = _time.GetTimestamp();
+        TellAll(view, [frame]);
+    }
+
+    /// <summary>The bets nobody knew the fate of: what the database holds, told to their zones as a bet's answer.</summary>
     private async Task TellOwedAsync(CancellationToken stop)
     {
         while (_owed.TryDequeue(out var owed))
@@ -498,14 +536,14 @@ internal sealed partial class TaiXiuLiveBigSmallNarrator : BackgroundService, IL
             try
             {
                 var standing = await _database.BackgroundAsync(token => _desk.StandingAsync(owed.RoundId, owed.Watcher.PlayerId, token), stop);
-                var held = TaiXiuLiveBigSmallNarration.HeldOf(standing.Stakes, LastTold?.View.Table);
+                var held = LiveGenerationBNarration.HeldOf(_game, standing.Stakes, LastTold?.View.Table);
                 // Kept, at the version told: no table shows it, and a version ahead of what was told would leave the zone's next table waiting.
-                owed.Watcher.Offer(ToldVersion(), Encode(owed.Watcher.Codec, TaiXiuLiveBigSmallFrames.Bet(held)), kept: true);
+                owed.Watcher.Offer(ToldVersion(), Encode(owed.Watcher.Codec, _game.Wire.Bet(held)), kept: true);
             }
             catch (Exception ex) when (!stop.IsCancellationRequested)
             {
-                // The next 15000 of the zone shows what it holds: never a guess in the meantime.
-                Log.TruthUnread(_logger, owed.RoundId, DatabaseWork.Describe(ex));
+                // The zone's next snapshot shows what it holds: never a guess in the meantime.
+                LiveGenerationBLog.TruthUnread(_logger, _game.Name, owed.RoundId, DatabaseWork.Describe(ex));
             }
         }
     }
@@ -562,7 +600,7 @@ internal sealed partial class TaiXiuLiveBigSmallNarrator : BackgroundService, IL
     /// <summary>Whether the view's newest Dealer round is the one narrated and its result told — never another round's flag.</summary>
     private bool ResultToldOf(LiveTableView view) => _finished && view.Table.Dealer?.SessionId == _session;
 
-    private async Task RetryLaterAsync(TaiXiuLiveBigSmallWatcher watcher)
+    private async Task RetryLaterAsync(LiveGenerationBWatcher watcher)
     {
         try
         {
@@ -589,28 +627,29 @@ internal sealed partial class TaiXiuLiveBigSmallNarrator : BackgroundService, IL
             ? _binary ??= Encode(WebSocketMessageType.Binary, frames)
             : _text ??= Encode(WebSocketMessageType.Text, frames);
     }
+}
 
-    private static partial class Log
-    {
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Tai Xiu Live gen-B: a zone fell behind and gets a table in place of what waited")]
-        public static partial void FellBehind(ILogger logger);
+/// <summary>The gen-B Live narrators' log lines, each naming its game.</summary>
+internal static partial class LiveGenerationBLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Game}: a zone fell behind and gets a table in place of what waited")]
+    public static partial void FellBehind(ILogger logger, string game);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Tai Xiu Live gen-B: the narration failed; the next turn tries again ({HeldBack} more held back)")]
-        public static partial void NarrationFailed(ILogger logger, Exception exception, long heldBack);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Game}: the narration failed; the next turn tries again ({HeldBack} more held back)")]
+    public static partial void NarrationFailed(ILogger logger, Exception exception, string game, long heldBack);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Tai Xiu Live gen-B: a zone's table could not be read; it is tried again ({HeldBack} more held back)")]
-        public static partial void TableFailed(ILogger logger, Exception exception, long heldBack);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Game}: a zone's table could not be read; it is tried again ({HeldBack} more held back)")]
+    public static partial void TableFailed(ILogger logger, Exception exception, string game, long heldBack);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Tai Xiu Live gen-B: what round {RoundId} paid could not be read ({Reason}); its result goes without the players' wm")]
-        public static partial void WinsUnread(ILogger logger, long roundId, string reason);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Game}: what round {RoundId} paid could not be read ({Reason}); its result goes without the players' wm")]
+    public static partial void WinsUnread(ILogger logger, string game, long roundId, string reason);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Tai Xiu Live gen-B: round {RoundId}'s bettors could not be read ({Reason}); its refund is not told")]
-        public static partial void RefundUnread(ILogger logger, long roundId, string reason);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Game}: round {RoundId}'s bettors could not be read ({Reason}); its refund is not told")]
+    public static partial void RefundUnread(ILogger logger, string game, long roundId, string reason);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Tai Xiu Live gen-B: a bet of round {RoundId} whose fate was not known could not be read back ({Reason})")]
-        public static partial void TruthUnread(ILogger logger, long roundId, string reason);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Game}: a bet of round {RoundId} whose fate was not known could not be read back ({Reason})")]
+    public static partial void TruthUnread(ILogger logger, string game, long roundId, string reason);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Tai Xiu Live gen-B: a chat line was not told; the room goes on ({HeldBack} more held back)")]
-        public static partial void ChatNotTold(ILogger logger, Exception exception, long heldBack);
-    }
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Game}: a chat line was not told; the room goes on ({HeldBack} more held back)")]
+    public static partial void ChatNotTold(ILogger logger, Exception exception, string game, long heldBack);
 }
