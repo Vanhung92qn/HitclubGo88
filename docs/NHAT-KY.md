@@ -3,6 +3,30 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Lead: gộp và deploy V600 (Bắn Cá B3: luật riêng của Hải Thần 2400, bảy mức đạn, mầm hũ 5.000.000; vẫn đóng)
+
+- **Gộp:** `portal/banca-b3-on-main` @ `03641001` (4 commit: `45dd63d9` luật từng bản `BanCaRules`, Thiềm Thừ giữ nguyên từng bit; `686e74ed`
+  V600; `94b5949e` bài laser; `03641001` vá đua nhãn `OpenAsync`), fast-forward từ `05e286b1`, đã push. Cây backend `9a38c2bc`.
+  - Lead soát: V600 chặn trước nếu đã có bàn 2400 hoặc hũ 2400 đã có bút toán, chặn sau nếu thiếu phòng 1 / 3 hay hũ phòng 3; trên prod
+    `banca_room` / `banca_jackpot` không có trigger, 2400 có phòng 1 / 3 (10 mức chép từ 400), 0 bàn ⇒ chạy được. `ck_banca_room_levels`
+    (2400 ≤ 7 mức, bản khác ≤ 10). Vá `OpenAsync`: số dư thấp thì hỏi lại phiên đang mở trước khi trả `InsufficientFunds` — chỉ nhánh từ chối,
+    không ghi gì.
+  - Nit để B4 (không chặn): `BlastableKinds` và `LeaderSchoolBounds` của `LedgerReconciler.BanCa` giờ là HỢP của mọi bản, không kiểm riêng
+    từng bản theo `desk.game_id`; tách khi 2400 có cá / đội hình riêng.
+  - Bài `BanCaGatewayTests.Fires_and_hits_through_the_socket_settle_bullet_by_bullet` đỏ 4/11 trên B3, 0/5 trên main, mọi lần đỏ lúc CPU
+    bão hoà (Fisher p ≈ 0,18). Đường nhận đạn không đổi; đạn bị từ chối vì nhịp không ghi log nên bài chờ mãi 120 viên. Lead yêu cầu vá
+    chỉ-test làm ngay sau: đếm viên được nhận qua khung 2005 rồi khẳng định theo số đó, khi đỏ in số nhận / có kết quả / bị từ chối theo lý
+    do — để phân "từ chối vì nhịp" với "nhận mà chưa quyết toán" (cái sau mới là lỗi).
+  - Kiểm của lead trên `03641001` (`-nodeReuse:false -m:2`): build `--no-incremental` 0 cảnh báo 0 lỗi; Architecture 96/96;
+    `Games.BanCa.Tests` 146/146; Ledger `BanCaHaiThanLevelsMigrationTests` + `GameSwitchTests` 39/39. Lượt PG của lead cổng: Ledger
+    `*BanCa*` 78 + 1 bỏ qua; mở phiên đua 2/2; GameSwitch + LiveMigration + KeptJackpotPop + TaiXiuMd5Compaction 62/62.
+- **Deploy** (một lượt riêng): 19:34:10Z → ~19:39Z, exit 0. Migration `20261215080000_BanCaHaiThanLevels` lúc 19:36:53Z. Năm image `03641001`.
+  game-probe PASS 69 (400 mở, 2400 đóng).
+- **Kiểm sau deploy** (chỉ đọc): 2400 phòng 1 = {100 … 10 000}, phòng 3 = {1 000 … 100 000}; hũ 2400 phòng 3 mầm 5.000.000, góp 100; 400 không
+  đổi (10 mức, mầm 50.000.000); `ck_banca_room_levels` có mặt; 0 bàn 2400, chưa có tài khoản hũ 2400. 0 dòng Error/Critical ở mọi container
+  không phải casino từ 19:34Z. Đối soát đầu SẠCH 19:40:11Z.
+- **Kế:** lead cổng deploy lại hai cổng; vá test Fires_and_hits; Tài Xỉu MD5 M4 (V582) một lượt riêng.
+
 ## 2026-12-15 — Bắn Cá: lệnh mở thua cuộc đua nhận `AlreadyOpen`, không `InsufficientFunds` (lead cổng giao 14/12)
 
 - **Việc**: `BanCaSessionStoreTests.Ten_opens_at_once_take_the_money_once` đỏ ở lượt PG của lead cổng (V591, `15e5b4a8`): một lệnh
