@@ -3,6 +3,67 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Tài Xỉu MD5 bước M3a: người kể Tài Xỉu nói dây MD5 đời B (2000 / 2005 / 2006 / 2007, ván huỷ, khung lỗi `mgs`); chưa cắm lệnh (nhánh `portal/tx-md5`)
+
+- **Việc:** phần đầu của M3, theo plan M3 lead duyệt 14/12 và câu Q2 đã chỉnh. **Một** người kể `TaiXiuNarrator` cho cả 100 và 2100. Nó
+  rẽ theo khả năng của dây (`ITaiXiuWire.ShowsCommitment`, `Plugin`), không theo gid hay cổng (Q1). M3a chưa đăng ký lệnh, chưa dựng
+  host 2100: đó là M3b. Sunwin và TX 100 đời B không đổi byte nào. M3a gửi soát và triển khai riêng, trước M3b.
+- **Tệp chính:**
+  - `Platform.Protocol/TaiXiu/Md5/TaiXiuMd5Wire.cs`: zone, plugin `taixiuKCBPlugin`, mã lệnh 2000–2010, `TaiXiuMd5Result`.
+  - `Platform.GameHost/Games/TaiXiu/Md5/TaiXiuMd5SimmsJsonWire.cs`: khung 2000, 2002, 2005, 2006, 2007, 2008, 2010 và khung lỗi.
+  - `ITaiXiuWire` thêm `Plugin`, `ShowsCommitment`, `Committed`, `Revealed`, `RoundVoided`. Hai dây cổ điển khai `false` và ném
+    `NotSupportedException` ở ba khung mới.
+  - `TaiXiuNarrator` đọc md5 lúc mở ván và `rs` lúc đóng, qua `ITaiXiuMd5Commitments` (kho ván MD5 cài; SQL của V581 không đổi).
+  - `TaiXiuWatcher`, `TaiXiuNarrator.Lobby`, `TaiXiuCommands` theo dõi / bỏ theo dõi bằng `Plugin` của dây, thay hằng `taixiuPlugin`.
+    Icon sảnh chỉ dừng / chạy lại khi dây có sảnh (`ShowsLobby`).
+- **Nghiệp vụ:**
+  - Mở ván chỉ gửi `2005 {sid, md5}` (Q6), không kèm 2007.
+  - Đóng ván gửi **một** `2006` mỗi socket. `wm` là tiền trả về của chính người chơi đó; người thua và người xem nhận 0 (dùng chung một
+    bản mã).
+  - Ảnh chụp 2000:
+    - gS 2 kèm `md5`;
+    - gS 3 chỉ khi có xúc xắc của chính ván (phần tử cuối của `htr`) và có `rs`. Thiếu một trong hai thì dây gửi gS 1, vì client không
+      vẽ gì ở gS 1 (TXM:889-890). Không bao giờ gửi gS 3 thiếu d1..d3: client sẽ `pop()` ván trước và hiện nó (TXM:889, 903-908);
+    - ở gS 3 tổng cửa là tổng đã nhận, không phải tổng ghép.
+  - **Không lộ:** `rs` chứa khoá bí mật, nên chỉ đọc khi ván đã Closed / Settled. Bài liệt kê từng đường: bắt đầu, mở ván, mở ván trễ,
+    đuổi kịp, đóng. Mỗi ván một khoá riêng (`KeyOf(sid)`), và bài soi mọi khung của ván đang mở.
+  - **Ván huỷ** (Q2):
+    - mọi socket nhận `2006 {ended:false, wm:0, …}`, không xúc xắc, không `rs`, không `errMsg`;
+    - người cược nhận thêm câu hoàn qua khung lỗi `[5,{cmd:1,c:2001,mgs}]`. Cùng popup với nhánh `errMsg` (MGN:947-949 ⇒ TXM:286);
+    - lý do: `2006` nào cũng đặt gameState 3 (biểu thức phẩy ở TXM:784). Vì vậy `2006` huỷ đi đường thường (ảnh chụp đến sau thì bỏ
+      nó), còn câu hoàn đi đường giữ lại. Bài: zone tụt lại, nhận ảnh chụp gS 2 của ván kế, thì không bao giờ nhận `2006` huỷ sau đó.
+  - **Ván lái** (set kết quả / auto thua): `2006` mang đúng xúc xắc hiển thị và `rs` không còn băm ra md5 đã công bố. Chủ chấp nhận
+    (trích nguyên văn trong chú thích của bài).
+  - Khung lỗi: client đọc ô **`mgs`** (MGN:944). Khung chỉ hiện khi panel mini đang bật: socket mini chặn ở `isActiveMiniGame`
+    (MGN:894-898); MGN:932-935 là bản sao cho socket live.
+- **Nợ:**
+  - M3e: icon sảnh 101 (Q5). M3 không làm; dây MD5 khai `ShowsLobby = false`.
+  - N1 (lead chung, soát V581): `Md5BookSql`, `HouseFundRoundNetSql`, `HouseFundMovesSql` quét mọi ván 2100 mỗi lượt đối soát. Mở cửa sổ
+    ở M4 nếu rẻ.
+  - N2: lệnh all-in vượt trần đang bị từ chối, chưa được cắt về trần. Đã kiểm: TX 100 (Sunwin và đời B) không có trần và bỏ qua ô `a`;
+    client MD5 cắt `b` về số dư rồi gửi `a: true` (TXM:618-622, 654); không có ảnh luật. Chờ lead chốt; làm ở M3b, commit riêng, có
+    bài PG.
+  - N3: `UPDATE game.taixiu_md5_round` (ghi sổ ván) thiếu `game_id`. Vô hại vì ván đã được khoá theo game ở hai câu trước. Thêm ở commit
+    ngay sau M3a; V581 không sửa.
+- **Kiểm:** build `--no-incremental` cả solution: 0 cảnh báo, 0 lỗi. Chạy `--no-build` trên PG 55461 (sau đột biến):
+  - lớp dây và người kể (`TaiXiuMd5SimmsJsonWireTests`, `TaiXiuNarratorTests`, `TaiXiuNarrationTests`, `TaiXiuSimmsJsonWireTests`,
+    `TaiXiuFramesTests`, `TaiXiuC5JackpotFramesTests`, `TaiXiuLoopSupervisionTests`, `LiveChatTests`, `DualGatewayTests`): 275/275;
+  - 25 bài socket Tài Xỉu (`SocketGatewayTests.TaiXiu`, `.GenerationBTaiXiu`, `.GenerationBTaiXiuLobby`; MessagePack và JSON): 30/30;
+  - `Games.TaiXiu.Tests`: 320/320; `Platform.Architecture.Tests`: 96/96.
+  Bài ghim byte của Sunwin và TX 100 đời B không sửa dòng nào (tệp test đổi duy nhất ngoài hai tệp MD5 mới: `TaiXiuNarratorHarness`,
+  thêm một tham số tuỳ chọn).
+- **Đột biến** (mỗi phép một bản build; chạy 13 bài dây MD5 và 10 bài người kể MD5), đều ĐỎ:
+  - `2006` huỷ gửi theo đường giữ lại ⇒ 2 đỏ (zone tụt lại nhận `2006` sau ảnh chụp ván kế);
+  - bỏ hạ gS 3 về gS 1 ⇒ 2 đỏ; bỏ d1..d3 khỏi gS 3 ⇒ 4 đỏ;
+  - đọc `rs` sớm ở bắt đầu / mở ván / mở ván trễ / đuổi kịp ⇒ 8 / 5 / 1 / 1 đỏ;
+  - `mgs` đổi thành `msg` ⇒ 3 đỏ; gửi 1004 trước ảnh chụp trên dây MD5 ⇒ 1 đỏ; `wm` luôn 0 ⇒ 1 đỏ.
+  Tệp khôi phục bằng ghi tệp MỚI (xoá rồi ghi, mtime mới); lần xanh sau đó trên build `--no-incremental`.
+- **Cạm bẫy:**
+  - Chuỗi thô C# (`"""…"""`) không được mở nội dung bằng dấu `"`. Ghép chuỗi JSON thì cắt đoạn ở chỗ đoạn sau không bắt đầu bằng `"`.
+  - Bài "không lộ" dùng một khoá md5 cố định cho mọi ván thì vô nghĩa: khoá của ván trước đã lộ hợp lệ. Cần mỗi ván một khoá
+    (`KeyOf(sid)`), và soi từng khung theo ván đang mở lúc khung đi.
+  - Đừng gửi `2006` huỷ theo đường giữ lại "như câu báo hoàn". Nó tới sau ảnh chụp ván kế và dừng ván client đang cược.
+
 ## 2026-12-14 — Ngưỡng "đối soát im" 15 → 25 phút, tính từ mặc định của job
 
 Làn vòng đời dữ liệu, nhánh `ops/reconcile-stale` (cắt từ main `04632246`). Lead gốc nêu lúc soát việc 2 (lỗi nhỏ, không chặn).

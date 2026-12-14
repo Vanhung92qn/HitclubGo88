@@ -5,6 +5,7 @@ using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Protocol.TaiXiu;
 using Platform.Protocol.TaiXiu.Classic;
+using Platform.Protocol.TaiXiu.Md5;
 
 namespace Platform.GameHost.Games.TaiXiu.Classic;
 
@@ -44,7 +45,18 @@ internal sealed class TaiXiuClassicSimmsJsonWire : ITaiXiuWire
     {
     }
 
+    public string Plugin => TaiXiuClassicWire.Plugin;
+
     public bool ShowsJackpot => true;
+
+    /// <summary>Tài Xỉu 100 commits to nothing before its bets: MD5's frames are <see cref="Md5.TaiXiuMd5SimmsJsonWire"/>'s.</summary>
+    public bool ShowsCommitment => false;
+
+    public JsonArray Committed(long sid, string md5) => throw NoCommitment();
+
+    public JsonArray Revealed(TaiXiuMd5Result result, long returned) => throw NoCommitment();
+
+    public JsonArray RoundVoided() => throw NoCommitment();
 
     public bool TryReadNumber(JsonNode? node, out long value) => FrameValues.TryIntegerOrDigits(node, out value);
 
@@ -213,6 +225,9 @@ internal sealed class TaiXiuClassicSimmsJsonWire : ITaiXiuWire
         body["pSl"] = Int(page.XiuPops);
         return Frame(body);
     }
+
+    private static NotSupportedException NoCommitment() =>
+        new("Tài Xỉu 100 shows no commitment: its narrator never builds an MD5 frame.");
 
     /// <summary>The jackpot a frame shows: the narrator reads it for this wire (<see cref="ShowsJackpot"/>), so none is a fault.</summary>
     private static long Shown(long? jackpotShown) =>

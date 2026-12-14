@@ -142,7 +142,7 @@ internal sealed class TaiXiuSubscribeCommand(TaiXiuNarrator narrator, ITaiXiuWir
     /// </summary>
     public Closing? Refuse(ZoneRequest request, Unserved why)
     {
-        if (why == Unserved.OverBudget && !request.Watches!.IsWatching(TaiXiuClassicWire.Plugin))
+        if (why == Unserved.OverBudget && !request.Watches!.IsWatching(narrator.Plugin))
         {
             var watcher = narrator.Watch(request.Session!.PlayerId, request.Watches);
             watcher.OwnUnanswered();
@@ -156,9 +156,10 @@ internal sealed class TaiXiuSubscribeCommand(TaiXiuNarrator narrator, ITaiXiuWir
 /// <summary>
 /// STOP WATCHING 1006, ["6","MiniGame","taixiuPlugin",{cmd:1006}] — the generation-B client closing its window (TRH:40-43; docs/cong/
 /// go88/HOP-DONG-TAI-XIU.md §1): the zone watches the game no longer, and is told nothing of it until its next 1005. No answer: the
-/// client waits for none. Not logged in, or over its budget, the zone stops watching all the same — leaving costs nothing.
+/// client waits for none. Not logged in, or over its budget, the zone stops watching all the same — leaving costs nothing. The game is
+/// the wire's (<see cref="ITaiXiuWire.Plugin"/>): MD5's 2001 stops the zone watching MD5 alone.
 /// </summary>
-internal sealed class TaiXiuUnsubscribeCommand : IZoneCommandHandler, IZoneCommandRefusal
+internal sealed class TaiXiuUnsubscribeCommand(ITaiXiuWire wire) : IZoneCommandHandler, IZoneCommandRefusal
 {
     public Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
     {
@@ -174,12 +175,16 @@ internal sealed class TaiXiuUnsubscribeCommand : IZoneCommandHandler, IZoneComma
 
     /// <summary>
     /// The window closed: the zone stops watching the game — and its lobby icon, when the zone sent the lobby's 10001, follows the round
-    /// again from a fresh 1016 (<see cref="TaiXiuLobbyWatch.Resume"/>). A zone that never sent 10001 has no icon to tell.
+    /// again from a fresh 1016 (<see cref="TaiXiuLobbyWatch.Resume"/>). A zone that never sent 10001 has no icon to tell, and a game whose
+    /// window tells the icon nothing (<see cref="ITaiXiuWire.ShowsLobby"/>) never suspended it.
     /// </summary>
-    private static void Leave(ZoneRequest request)
+    private void Leave(ZoneRequest request)
     {
-        request.Watches?.Unwatch(TaiXiuClassicWire.Plugin);
-        (request.Watches?.Watching(TaiXiuLobbyWatch.Key) as TaiXiuLobbyWatch)?.Resume();
+        request.Watches?.Unwatch(wire.Plugin);
+        if (wire.ShowsLobby)
+        {
+            (request.Watches?.Watching(TaiXiuLobbyWatch.Key) as TaiXiuLobbyWatch)?.Resume();
+        }
     }
 }
 

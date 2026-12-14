@@ -37,7 +37,7 @@ internal sealed partial class TaiXiuNarrator
 
         if (zone.Watching(TaiXiuLobbyWatch.Key) is not TaiXiuLobbyWatch watch)
         {
-            watch = new TaiXiuLobbyWatch(this, zone, suspended: zone.IsWatching(TaiXiuClassicWire.Plugin));
+            watch = new TaiXiuLobbyWatch(this, zone, suspended: zone.IsWatching(Plugin));
             zone.Watch(watch);
             lock (_gate)
             {

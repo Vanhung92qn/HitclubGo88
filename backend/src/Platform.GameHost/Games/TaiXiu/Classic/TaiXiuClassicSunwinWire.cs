@@ -4,6 +4,7 @@ using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Protocol.TaiXiu;
 using Platform.Protocol.TaiXiu.Classic;
+using Platform.Protocol.TaiXiu.Md5;
 
 namespace Platform.GameHost.Games.TaiXiu.Classic;
 
@@ -19,7 +20,18 @@ internal sealed class TaiXiuClassicSunwinWire : ITaiXiuWire
     {
     }
 
+    public string Plugin => TaiXiuClassicWire.Plugin;
+
     public bool ShowsJackpot => false;
+
+    /// <summary>Sunwin's Tài Xỉu commits to nothing before its bets: its narrator never builds a commitment's frame.</summary>
+    public bool ShowsCommitment => false;
+
+    public JsonArray Committed(long sid, string md5) => throw NoCommitment();
+
+    public JsonArray Revealed(TaiXiuMd5Result result, long returned) => throw NoCommitment();
+
+    public JsonArray RoundVoided() => throw NoCommitment();
 
     /// <summary>A number: Sunwin's 1007 writes its <c>sid</c> and <c>aid</c> as numbers (TaiXiuGameView.ts:317-326).</summary>
     public bool TryReadNumber(JsonNode? node, out long value) => FrameValues.TryInteger(node, out value);
@@ -68,6 +80,9 @@ internal sealed class TaiXiuClassicSunwinWire : ITaiXiuWire
     /// <summary>Sunwin's client has no jackpot history (docs/HOP-DONG-TAI-XIU.md): its host declares no 1013.</summary>
     public JsonArray JackpotHistory(TaiXiuJackpotPage? page, BusinessCalendar calendar) =>
         throw new NotSupportedException("Sunwin's Tài Xỉu has no jackpot history: its host never routes 1013.");
+
+    private static NotSupportedException NoCommitment() =>
+        new("Sunwin's Tài Xỉu shows no commitment: its narrator never builds an MD5 frame.");
 
     private static NotSupportedException NoLobby() =>
         new("Sunwin's Tài Xỉu tells its lobby nothing: its narrator never builds a lobby frame.");

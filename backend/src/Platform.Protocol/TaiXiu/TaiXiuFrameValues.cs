@@ -35,6 +35,14 @@ public readonly record struct TaiXiuChatLine(string From, string Message);
 /// <param name="RemainingMilliseconds">Of the current phase, never negative: −1000 reads as "a new round" (TaiXiuGameView.ts:441, 450).</param>
 /// <param name="History">Oldest first; in <see cref="TaiXiuPhase.Result"/>, the last one IS this round.</param>
 /// <param name="JackpotShown">The game's jackpot, on a wire that shows one (<c>tJpV</c>, generation B); Sunwin's shows none.</param>
+/// <param name="Md5">
+/// The round's md5, published at its open, on a wire that shows a commitment (Tài Xỉu MD5, docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md §5);
+/// null on any other.
+/// </param>
+/// <param name="ResultString">
+/// The round's result string (<c>rs</c>) once it has closed, on a wire that shows a commitment; null before the close — of a round still
+/// taking bets it is its result — and on any other wire.
+/// </param>
 public sealed record TaiXiuSnapshot(
     long Sid,
     TaiXiuPhase Phase,
@@ -46,7 +54,9 @@ public sealed record TaiXiuSnapshot(
     TaiXiuSideTotals Xiu,
     TaiXiuOwnBet? Own,
     IReadOnlyList<TaiXiuChatLine> Chat,
-    long? JackpotShown = null);
+    long? JackpotShown = null,
+    string? Md5 = null,
+    string? ResultString = null);
 
 /// <summary>One bet in a 1007 session detail; times are Unix milliseconds (the client builds a Date from them).</summary>
 public readonly record struct TaiXiuSessionBet(int Side, string DisplayName, long Amount, long Refund, long PlacedAtUnixMilliseconds);

@@ -33,6 +33,19 @@ public sealed record Md5Reveal(long Sid, Dice Drawn, string Key, Dice Shown)
 }
 
 /// <summary>
+/// What the narrator of a committed round reads of its commitment (docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md §5): the md5 at any time — it is
+/// shown before the bets —, and what the round reveals once it has closed, never before (§6).
+/// </summary>
+public interface ITaiXiuMd5Commitments
+{
+    /// <inheritdoc cref="TaiXiuMd5RoundStore.ReadMd5Async"/>
+    Task<string?> ReadMd5Async(long roundId, CancellationToken cancellationToken);
+
+    /// <inheritdoc cref="TaiXiuMd5RoundStore.ReadRevealAsync"/>
+    Task<Md5Reveal?> ReadRevealAsync(long roundId, CancellationToken cancellationToken);
+}
+
+/// <summary>
 /// Tài Xỉu MD5's rounds (2100, the gen-B clients' gid 101) in the database: the family's round tables — game.round, its sides, positions
 /// and bets — under the family's lease and transitions (<see cref="TaiXiuRoundStore"/>, which this store reads and fences through), with
 /// what makes the version a game of its own:
@@ -64,7 +77,7 @@ public sealed class TaiXiuMd5RoundStore(
     short gameId,
     Md5Limits limits,
     IConfiguration? configuration = null,
-    IRandomSource? random = null) : ITaiXiuRoundStore
+    IRandomSource? random = null) : ITaiXiuRoundStore, ITaiXiuMd5Commitments
 {
     /// <summary>The family's store of the same game: the lease, the fence, the reads that do not tell the versions apart.</summary>
     private readonly TaiXiuRoundStore _rounds = new(dataSource, ledger, time, gameId);

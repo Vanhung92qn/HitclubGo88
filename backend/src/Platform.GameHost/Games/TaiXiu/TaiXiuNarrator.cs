@@ -4,10 +4,11 @@ using Games.TaiXiu;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.TaiXiu;
+using Platform.Infrastructure.Games.TaiXiu.Md5;
 using Platform.Infrastructure.Hosting;
 using Platform.Protocol.TaiXiu;
+using Platform.Protocol.TaiXiu.Md5;
 using static Platform.GameHost.Realtime.SocketConnection;
-using Platform.Protocol.TaiXiu.Classic;
 
 namespace Platform.GameHost.Games.TaiXiu;
 
@@ -28,6 +29,10 @@ namespace Platform.GameHost.Games.TaiXiu;
 /// narrator runs fails the service, and the host stops — never sockets served with nobody narrating (review P5.6, N-10).
 /// </remarks>
 /// <param name="gameId">The game narrated: the switch that closes its window, the pool its frames may show.</param>
+/// <param name="commitments">
+/// Where a round's commitment is read, for a wire that shows one (<see cref="ITaiXiuWire.ShowsCommitment"/>: Tài Xỉu MD5) — required
+/// then, and not read for any other wire.
+/// </param>
 internal sealed partial class TaiXiuNarrator(
     short gameId,
     TaiXiuRoundView view,
@@ -40,7 +45,8 @@ internal sealed partial class TaiXiuNarrator(
     WakePump pump,
     TimeProvider time,
     TaiXiuMetrics metrics,
-    ILogger<TaiXiuNarrator> logger) : BackgroundService, IAsyncDisposable
+    ILogger<TaiXiuNarrator> logger,
+    ITaiXiuMd5Commitments? commitments = null) : BackgroundService, IAsyncDisposable
 {
     /// <summary>Results a snapshot carries (<c>htr</c>): the client's grid has 100 cells (TaiXiuGameView.ts:626-642).</summary>
     public const int HistoryLength = 100;
@@ -121,6 +127,12 @@ internal sealed partial class TaiXiuNarrator(
 
     private readonly Lock _gate = new();
     private readonly HashSet<TaiXiuWatcher> _watchers = [];
+
+    // What the narrator reads of a round's commitment, for a wire that shows one; null for any other. A host whose wire shows a
+    // commitment and that has none to read is built wrong: it stops here, before it serves.
+    private readonly ITaiXiuMd5Commitments? _commitments = wire.ShowsCommitment
+        ? commitments ?? throw new ArgumentException("This wire shows a round's commitment, and the narrator was given none to read.", nameof(commitments))
+        : null;
 
     // Under _gate: the zones as the array a narration is told from, made when one is first told after a zone joined or
     // left and kept until the next one does — not copied for every narration (160 KB each at 20,000 zones; review P5.6,
@@ -248,8 +260,12 @@ internal sealed partial class TaiXiuNarrator(
 
         var watcher = new TaiXiuWatcher(this, zone, playerId, went);
         zone.Watch(watcher);
-        // The window tells the zone everything from now on: its lobby icon reads the window's frames (TXN:219-240).
-        (zone.Watching(TaiXiuLobbyWatch.Key) as TaiXiuLobbyWatch)?.Suspend();
+        if (wire.ShowsLobby)
+        {
+            // The window tells the zone everything from now on: its lobby icon reads the window's frames (TXN:219-240). Only this game's
+            // window: the icon follows Tài Xỉu 100, and a window of another game (MD5) tells it nothing.
+            (zone.Watching(TaiXiuLobbyWatch.Key) as TaiXiuLobbyWatch)?.Suspend();
+        }
         lock (_gate)
         {
             _watchers.Add(watcher);
@@ -269,7 +285,7 @@ internal sealed partial class TaiXiuNarrator(
     public ValueTask<ZoneAnswer> AnswerAsItStandsAsync(long playerId, IZoneWatches zone, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(zone);
-        var watcher = zone.Watching(TaiXiuClassicWire.Plugin) as TaiXiuWatcher ?? Watch(playerId, zone);
+        var watcher = zone.Watching(Plugin) as TaiXiuWatcher ?? Watch(playerId, zone);
         return watcher.AnswerByKeyAsync(cancellationToken);
     }
 
@@ -300,6 +316,9 @@ internal sealed partial class TaiXiuNarrator(
     /// waited too long for its turn): its next turn is a snapshot.
     /// </summary>
     public void FellBehind(string reason) => metrics.FellBehind(reason);
+
+    /// <summary>The plugin its zones' watches are kept under (<see cref="ITaiXiuWire.Plugin"/>): one zone may watch two games of the family.</summary>
+    public string Plugin => wire.Plugin;
 
     /// <summary>The narrator's monotonic clock, for a zone that asks whether its frames waited past their deadline.</summary>
     public long Timestamp => time.GetTimestamp();
@@ -409,7 +428,9 @@ internal sealed partial class TaiXiuNarrator(
             // What decides is what the zone was told, not who asks: a zone that WATCHED the close and is answered "as
             // asked" — its own 1005 was still unanswered when the round closed — is owed its 1004 like any other
             // (the narrator's second batch, N2C-1: the close's frames waited in it, and that snapshot dropped them).
-            if ((!asked || watcher.OfferedClose(closed.Id)) && own is { Refund: { } refund, Payout: { } payout } && !watcher.ToldClose(closed.Id))
+            // Never on a wire that shows a commitment: its snapshot of a closed round carries what the player gets back (wm).
+            if (!wire.ShowsCommitment
+                && (!asked || watcher.OfferedClose(closed.Id)) && own is { Refund: { } refund, Payout: { } payout } && !watcher.ToldClose(closed.Id))
             {
                 frames = [.. Encode(codec, wire.SettlementForBettor(refund + payout, refund, own.Stake, matched)), .. frames];
             }
@@ -628,7 +649,9 @@ internal sealed partial class TaiXiuNarrator(
     /// What a 1005 shows of <paramref name="told"/> at <paramref name="now"/> (§4.9). After the close, both sides show the
     /// matched total and the player's bet what remained of it after balancing — as the client shows them once it has the
     /// 1004 (TaiXiuGameView.ts:666-690). A round refunded shows nothing: the client waits for the next 1002. The time left is
-    /// never more than the phase lasts: a host clock a little behind the database's would count down from more.
+    /// never more than the phase lasts: a host clock a little behind the database's would count down from more. A committed round
+    /// (<see cref="Told.Commitment"/>) is the house's whole — nothing balanced (docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md §0) —: after
+    /// its close each side shows what was staked on it, and the snapshot carries its md5 and, once closed, its result string.
     /// </summary>
     /// <param name="chat">The chat as this player's zones show it, when that is not the room's (<see cref="_ownChat"/>).</param>
     internal static TaiXiuSnapshot Describe(Told told, PositionRecord? own, DateTimeOffset now, IReadOnlyList<ChatLineRecord>? chat = null)
@@ -660,8 +683,8 @@ internal sealed partial class TaiXiuNarrator(
 
             case RoundStatus.Closed or RoundStatus.Settled:
                 var matched = round.Matched ?? throw new InvalidOperationException($"Round {round.Id} is closed without a matched total.");
-                tai = new TaiXiuSideTotals(matched, totals.TaiPlayers);
-                xiu = new TaiXiuSideTotals(matched, totals.XiuPlayers);
+                tai = new TaiXiuSideTotals(told.Commitment is null ? matched : totals.TaiStake, totals.TaiPlayers);
+                xiu = new TaiXiuSideTotals(told.Commitment is null ? matched : totals.XiuStake, totals.XiuPlayers);
                 if (own is not null)
                 {
                     var refund = own.Refund ?? throw new InvalidOperationException($"Round {round.Id} is closed without player {own.PlayerId}'s refund.");
@@ -687,7 +710,9 @@ internal sealed partial class TaiXiuNarrator(
             xiu,
             bet,
             [.. (chat ?? told.Chat).Select(line => new TaiXiuChatLine(line.DisplayName, line.Body))],
-            told.JackpotShown);
+            told.JackpotShown,
+            told.Commitment?.Md5,
+            told.Commitment?.ResultString);
     }
 
     private static TimeSpan Max(TimeSpan a, TimeSpan b) => a > b ? a : b;
@@ -865,7 +890,8 @@ internal sealed partial class TaiXiuNarrator(
 
         var refunds = await RefundsAsync(history, current, positions, stop);
         var jackpot = await JackpotShownAsync(stop);
-        Retell(new Told(current, History(history), totals, lines, jackpot), positions, refunds);
+        var commitment = await CommitmentAsync(current, stop);
+        Retell(new Told(current, History(history), totals, lines, jackpot, commitment), positions, refunds);
         _totalsDue = time.GetUtcNow() + TotalsInterval;
     }
 
@@ -887,6 +913,36 @@ internal sealed partial class TaiXiuNarrator(
     private async Task<TaiXiuJackpotAtClose> JackpotAtCloseAsync(long roundId, CancellationToken stop) =>
         await database.BackgroundAsync(token => store.ReadJackpotAtCloseAsync(roundId, token), stop)
             ?? throw new InvalidOperationException($"No jackpot pool for game {gameId}: its frames on this wire show one.");
+
+    /// <summary>
+    /// The commitment of <paramref name="round"/> as a wire that shows one tells it (<see cref="ITaiXiuWire.ShowsCommitment"/>), read now:
+    /// its md5, and its result string once it has closed. Null for any other wire, which reads nothing. A round without a commitment fails
+    /// the step (V581 writes it in the transaction that opens the round): never an opening told without its md5.
+    /// </summary>
+    private async ValueTask<RoundCommitment?> CommitmentAsync(RoundRecord round, CancellationToken stop)
+    {
+        if (_commitments is not { } commitments)
+        {
+            return null;
+        }
+
+        var md5 = await database.BackgroundAsync(token => commitments.ReadMd5Async(round.Id, token), stop)
+            ?? throw new InvalidOperationException($"Round {round.Id} of game {gameId} has no commitment: its frames on this wire show one.");
+        return new RoundCommitment(md5, round.Status is RoundStatus.Closed or RoundStatus.Settled ? await ResultStringAsync(round, stop) : null);
+    }
+
+    /// <summary>
+    /// The result string of <paramref name="round"/>, read closed (the store reads what a round reveals only once it has closed, in the
+    /// statement that checks it): made of the dice it shows, those the round was read with — one row, read twice.
+    /// </summary>
+    private async Task<string> ResultStringAsync(RoundRecord round, CancellationToken stop)
+    {
+        var reveal = await database.BackgroundAsync(token => _commitments!.ReadRevealAsync(round.Id, token), stop)
+            ?? throw new InvalidOperationException($"Round {round.Id} of game {gameId} is closed and reveals nothing.");
+        return reveal.Shown == round.Dice
+            ? reveal.ResultString
+            : throw new InvalidOperationException($"Round {round.Id} of game {gameId} shows other dice than those it reveals.");
+    }
 
     /// <summary>A change of the same round.</summary>
     private async Task AdvanceAsync(RoundRecord told, RoundRecord current, CancellationToken stop)
@@ -936,6 +992,8 @@ internal sealed partial class TaiXiuNarrator(
             return;
         }
 
+        // Read before the lateness is: what it takes counts.
+        var commitment = await CommitmentAsync(current, stop);
         var lag = view.Since(current.OpensAt);
         if (lag > RetoldAfter)
         {
@@ -944,7 +1002,7 @@ internal sealed partial class TaiXiuNarrator(
             var positions = await database.BackgroundAsync(token => store.ReadPositionsAsync(current.Id, token), stop);
             Log.ToldLate(logger, "new round", current.Sid, (long)lag.TotalMilliseconds);
             metrics.Narrated("retell");
-            Retell(_told! with { Round = current, Totals = TotalsOf(positions) }, positions);
+            Retell(_told! with { Round = current, Totals = TotalsOf(positions), Commitment = commitment }, positions);
             metrics.Lag("open", view.Since(current.OpensAt));
             _totalsDue = time.GetUtcNow() + TotalsInterval;
             return;
@@ -953,12 +1011,15 @@ internal sealed partial class TaiXiuNarrator(
         // With its totals, 0: the client keeps both sides' totals apart from its labels and replaces them only from a 1005 or
         // a 1008 — 1002 zeroes the labels alone. Until a 1008, the first bet's answer redrew the other side from the last
         // round's balanced total (TaiXiuGameView.updateThisPlayerBetting; seen by the e2e harness on staging, 2026-10-09).
-        var newRound = Shared.Of(wire.NewRound(current.Sid), wire.Totals(default, default));
+        // A committed round opens with its md5 alone (MD5's 2005): its client zeroes its labels itself.
+        var newRound = commitment is { } committed
+            ? Shared.Of(wire.Committed(current.Sid, committed.Md5))
+            : Shared.Of(wire.NewRound(current.Sid), wire.Totals(default, default));
         // Its positions are known as of its opening — none, and then the bets this host takes (BetTaken): a zone whose turn
         // comes too late for the 1002 is served from them. Left unknown, each such zone read its own by key: after one
         // pause of the process at an opening, a read and a snapshot for every zone of the room (review P5.6 round 2, NC-2).
         Tell(
-            _told! with { Round = current, Totals = default },
+            _told! with { Round = current, Totals = default, Commitment = commitment },
             newRound,
             positions: [],
             staleAfter: StampAfter(ToldLateAfter - lag),
@@ -972,7 +1033,9 @@ internal sealed partial class TaiXiuNarrator(
 
     /// <summary>
     /// The close (§4.6): every player's outcome is stored with the dice, so 1004 tells it — always before the 1003 that
-    /// shows the dice: the client stops counting on the first, and shows "+N" from it when it reveals the second.
+    /// shows the dice: the client stops counting on the first, and shows "+N" from it when it reveals the second. A committed
+    /// round's close is one frame per zone instead (MD5's 2006, <see cref="ITaiXiuWire.Revealed"/>): its result string, and what the
+    /// zone's player gets back — the payout the close stored, which the settlement pays (docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md §3.3).
     /// </summary>
     private async Task CloseAsync(RoundRecord round, CancellationToken stop)
     {
@@ -992,7 +1055,16 @@ internal sealed partial class TaiXiuNarrator(
         // committed, in one statement, for a wire that shows it.
         var jackpot = wire.ShowsJackpot ? await JackpotAtCloseAsync(round.Id, stop) : null;
         var told = _told!;
-        var closed = told with { Round = round, History = Appended(told.History, round), Totals = TotalsOf(positions), JackpotShown = jackpot?.Pool ?? told.JackpotShown };
+        // The round told is this one (AdvanceAsync): its md5 was read with its opening; what it reveals, only now that it closed.
+        var commitment = told.Commitment is { } committed ? committed with { ResultString = await ResultStringAsync(round, stop) } : null;
+        var closed = told with
+        {
+            Round = round,
+            History = Appended(told.History, round),
+            Totals = TotalsOf(positions),
+            JackpotShown = jackpot?.Pool ?? told.JackpotShown,
+            Commitment = commitment,
+        };
         var lag = view.Since(closedAt);
         if (round.Status == RoundStatus.Settled || lag > RetoldAfter)
         {
@@ -1005,9 +1077,29 @@ internal sealed partial class TaiXiuNarrator(
             return;
         }
 
-        var result = wire.Result(dice.First, dice.Second, dice.Third, closed.JackpotShown, jackpot?.Popped);
-        var forWatcher = Shared.Of(wire.SettlementForWatcher(matched), result);
-        var forBettors = ForBettors(wire, round, matched, positions, watching, Shared.Of(result));
+        Shared forWatcher;
+        Dictionary<(long PlayerId, WebSocketMessageType Codec), Outgoing[]> forBettors;
+        if (commitment is { ResultString: { } resultString })
+        {
+            var revealed = new TaiXiuMd5Result(dice.First, dice.Second, dice.Third, resultString, closed.Totals.TaiPlayers, closed.Totals.XiuPlayers);
+            var nothingBack = Shared.Of(wire.Revealed(revealed, 0));
+            forWatcher = nothingBack;
+            // A bettor who gets nothing back is told what a zone without a bet is: encoded once for all of them.
+            forBettors = ForBettors(
+                round, positions, watching,
+                (_, _, payout, codec) => payout == 0 ? nothingBack.In(codec) : Encode(codec, wire.Revealed(revealed, payout)));
+        }
+        else
+        {
+            var result = wire.Result(dice.First, dice.Second, dice.Third, closed.JackpotShown, jackpot?.Popped);
+            forWatcher = Shared.Of(wire.SettlementForWatcher(matched), result);
+            var dice1003 = Shared.Of(result);
+            forBettors = ForBettors(
+                round, positions, watching,
+                (position, refund, payout, codec) =>
+                    [.. Encode(codec, wire.SettlementForBettor(refund + payout, refund, position.Stake, matched)), .. dice1003.In(codec)]);
+        }
+
         // The lobby's icon is told the close with the window's 1003, never before: these frames are built from a round read closed.
         Tell(
             closed,
@@ -1024,15 +1116,17 @@ internal sealed partial class TaiXiuNarrator(
     }
 
     /// <summary>
-    /// Each bettor's own 1004, then the 1003 — for the zones in <paramref name="watching"/>, in the codec each speaks,
+    /// Each bettor's own frames of the close (<paramref name="framesOf"/>: its 1004, then the 1003; a committed round's 2006 with what
+    /// it gets back) — for the zones in <paramref name="watching"/>, in the codec each speaks,
     /// built and encoded before the close is shown: all of them or none (a position that cannot be told leaves the close
     /// untold, for the next read to try again, and past <see cref="RetoldAfter"/> for a retell). Not for every position of
     /// the round in both codecs: with 46,000 bettors that was 92,000 frames, some 100 MB, built on the narrator's loop in
     /// front of the tell — for the few thousand zones that take one (review P5.6 round 2, NC-5).
     /// </summary>
+    /// <param name="framesOf">A position's frames from it, its refund and its payout as the close stored them, in a codec.</param>
     private static Dictionary<(long PlayerId, WebSocketMessageType Codec), Outgoing[]> ForBettors(
-        ITaiXiuWire wire,
-        RoundRecord round, long matched, IReadOnlyList<PositionRecord> positions, TaiXiuWatcher[] watching, Shared dice1003)
+        RoundRecord round, IReadOnlyList<PositionRecord> positions, TaiXiuWatcher[] watching,
+        Func<PositionRecord, long, long, WebSocketMessageType, Outgoing[]> framesOf)
     {
         var spoken = new HashSet<(long PlayerId, WebSocketMessageType Codec)>(watching.Length);
         foreach (var watcher in watching)
@@ -1052,9 +1146,7 @@ internal sealed partial class TaiXiuNarrator(
 
                 var refund = position.Refund ?? throw new InvalidOperationException($"Round {round.Id} is closed without player {position.PlayerId}'s refund.");
                 var payout = position.Payout ?? throw new InvalidOperationException($"Round {round.Id} is closed without player {position.PlayerId}'s payout.");
-                frames.Add(
-                    (position.PlayerId, codec),
-                    [.. Encode(codec, wire.SettlementForBettor(refund + payout, refund, position.Stake, matched)), .. dice1003.In(codec)]);
+                frames.Add((position.PlayerId, codec), framesOf(position, refund, payout, codec));
             }
         }
 
@@ -1077,13 +1169,17 @@ internal sealed partial class TaiXiuNarrator(
 
     /// <summary>
     /// A round refunded whole: what is shown becomes it, and its bettors are told (E8-i) — once: a refunded round never
-    /// changes again, so what is shown never comes back to it.
+    /// changes again, so what is shown never comes back to it. A committed round's end is told to every zone too (MD5's 2006
+    /// without dice, <see cref="ITaiXiuWire.RoundVoided"/>): as any narration — NEVER kept through a snapshot, as the notice is.
+    /// Every 2006 stops the round its client shows (TXM:784): one taken after a snapshot of the next round, which takes bets,
+    /// stopped that round (the lead's Q2, 2026-12-14).
     /// </summary>
     private async Task VoidAsync(RoundRecord round, CancellationToken stop)
     {
         var bettors = await BettorsAsync(round, stop);
         var notice = VoidNotice(round.Sid);
-        Tell(_told! with { Round = round });
+        var ended = wire.ShowsCommitment ? Shared.Of(wire.RoundVoided()) : null;
+        Tell(_told! with { Round = round }, ended);
         TellVoid(round, bettors, notice);
     }
 
@@ -1205,6 +1301,7 @@ internal sealed partial class TaiXiuNarrator(
         // Once, for every zone's snapshot — and for the notice of a round refunded.
         var positions = await database.BackgroundAsync(token => store.ReadPositionsAsync(current.Id, token), stop);
         var refunds = await RefundsAsync(history, current, positions, stop);
+        var commitment = await CommitmentAsync(current, stop);
         Log.CaughtUp(logger, _told!.Round.Sid, current.Sid);
         metrics.Narrated("retell");
         if (current is { Status: RoundStatus.Voided, VoidedAt: { } voidedAt })
@@ -1214,7 +1311,7 @@ internal sealed partial class TaiXiuNarrator(
 
         // The zones watching are told a close they did not see by this retelling, when the round it shows is closed.
         Retell(
-            _told with { Round = current, History = History(history), Totals = totals },
+            _told with { Round = current, History = History(history), Totals = totals, Commitment = commitment },
             positions,
             refunds,
             closeOf: current.Status is RoundStatus.Closed or RoundStatus.Settled ? current.Id : 0);
@@ -1581,8 +1678,21 @@ internal sealed partial class TaiXiuNarrator(
     /// </summary>
     /// <param name="JackpotShown">The game's jackpot as last read — for a wire that shows it alone (<see cref="ITaiXiuWire.ShowsJackpot"/>):
     /// read when the narration begins and at every close, which is where a round adds to it.</param>
+    /// <param name="Commitment">The round's commitment — for a wire that shows it alone (<see cref="ITaiXiuWire.ShowsCommitment"/>): read
+    /// with every round told, and its result string with its close.</param>
     internal sealed record Told(
-        RoundRecord Round, IReadOnlyList<TaiXiuPastResult> History, SideTotals Totals, IReadOnlyList<ChatLineRecord> Chat, long? JackpotShown = null);
+        RoundRecord Round,
+        IReadOnlyList<TaiXiuPastResult> History,
+        SideTotals Totals,
+        IReadOnlyList<ChatLineRecord> Chat,
+        long? JackpotShown = null,
+        RoundCommitment? Commitment = null);
+
+    /// <summary>
+    /// A committed round as its frames show it: the md5 published with its opening, and its result string (<c>rs</c>) once it has closed
+    /// — null before: of a round still taking bets it is its result.
+    /// </summary>
+    internal sealed record RoundCommitment(string Md5, string? ResultString);
 
     /// <summary>A refunded round, its notice, and the bettors still owed it (<see cref="NoticesAnswered"/>).</summary>
     private sealed record Refund(long Sid, DateTimeOffset VoidedAt, HashSet<long> Owed, Shared Notice);

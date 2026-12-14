@@ -8,6 +8,7 @@ using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.TaiXiu;
+using Platform.Infrastructure.Games.TaiXiu.Md5;
 using Platform.Protocol;
 using static Platform.GameHost.Realtime.SocketConnection;
 using Platform.GameHost.Games.TaiXiu.Classic;
@@ -31,14 +32,16 @@ internal sealed class NarratorHarness : IAsyncDisposable
     private readonly DatabaseGate _gate = new(RealtimeMetrics.Unread, TimeProvider.System);
     private readonly TaiXiuRoundView _view;
 
-    private NarratorHarness(ITaiXiuRoundStore store, ITaiXiuChat chat, TimeProvider clock, TaiXiuMetrics metrics, TimeProvider pumpClock, ITaiXiuWire wire)
+    private NarratorHarness(
+        ITaiXiuRoundStore store, ITaiXiuChat chat, TimeProvider clock, TaiXiuMetrics metrics, TimeProvider pumpClock, ITaiXiuWire wire,
+        ITaiXiuMd5Commitments? commitments)
     {
         var database = new DatabaseWork(new NoLedger(), TimeProvider.System, _gate);
         _view = new TaiXiuRoundView(store, database, clock, NullLogger<TaiXiuRoundView>.Instance);
         Pump = new WakePump(pumpClock);
         Narrator = new TaiXiuNarrator(
             TaiXiuClassicGame.GameId, _view, store, store as IGameSwitches ?? new OpenGameSwitches(), chat, wire, database, RetryJitter.None, Pump, clock, metrics,
-            NullLogger<TaiXiuNarrator>.Instance);
+            NullLogger<TaiXiuNarrator>.Instance, commitments);
     }
 
     public TaiXiuNarrator Narrator { get; }
@@ -55,8 +58,10 @@ internal sealed class NarratorHarness : IAsyncDisposable
     /// <param name="metrics">Where the narrator counts: nowhere read when not given.</param>
     /// <param name="pumpClock">The clock the wake pump paces by: real time when not given; a test's, to move its ticks by hand.</param>
     /// <param name="wire">The frames the narrator writes: Sunwin's when not given.</param>
+    /// <param name="commitments">Where the rounds' commitments are read, for a wire that shows them (MD5's): none when not given.</param>
     public static async Task<NarratorHarness> StartedAsync(
-        ITaiXiuRoundStore store, TimeProvider clock, ITaiXiuChat? chat = null, TaiXiuMetrics? metrics = null, TimeProvider? pumpClock = null, ITaiXiuWire? wire = null)
+        ITaiXiuRoundStore store, TimeProvider clock, ITaiXiuChat? chat = null, TaiXiuMetrics? metrics = null, TimeProvider? pumpClock = null, ITaiXiuWire? wire = null,
+        ITaiXiuMd5Commitments? commitments = null)
     {
         if (store is ScriptedRounds scripted)
         {
@@ -70,7 +75,8 @@ internal sealed class NarratorHarness : IAsyncDisposable
         }
 
         var harness = new NarratorHarness(
-            store, chat ?? new ScriptedChat { Clock = clock }, clock, metrics ?? TaiXiuMetrics.Unread, pumpClock ?? TimeProvider.System, wire ?? TaiXiuClassicSunwinWire.Instance);
+            store, chat ?? new ScriptedChat { Clock = clock }, clock, metrics ?? TaiXiuMetrics.Unread, pumpClock ?? TimeProvider.System, wire ?? TaiXiuClassicSunwinWire.Instance,
+            commitments);
         await harness._view.StartAsync(Ct);
         await harness.Narrator.StartAsync(Ct);
         return harness;

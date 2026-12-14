@@ -1,6 +1,7 @@
 # Hợp đồng dây — Tài Xỉu MD5 đời B (Go88, Hitclub; gid client 101, mã chuẩn 2100)
 
-Ngày: 2026-12-14 · Trạng thái: ĐÃ SOÁT — lead cổng duyệt hướng ngày 2026-12-14 (bước M2 của làn TX MD5); mã dây viết ở M3.
+Ngày: 2026-12-14 · Trạng thái: ĐÃ SOÁT — lead cổng duyệt hướng ngày 2026-12-14 (bước M2 của làn TX MD5). Khung và người kể: M3a
+(`TaiXiuMd5SimmsJsonWire`, `TaiXiuNarrator`); lệnh, REST, e2e: M3b–M3d.
 
 Mục lục: 0 Luật và quyết định · 1 Socket, phong bì, định tuyến · 2 Lệnh client gửi · 3 Khung server gửi · 4 Nhịp ván · 5 Chuỗi MD5 ·
 6 Không lộ · 7 Số dư · 8 REST và cấu hình · 9 So với Tài Xỉu 100 đời B · 10 Hitclub khác gì · 11 Câu hỏi mở
@@ -135,7 +136,7 @@ khi cờ `isSubscrite` tắt (TXM:767, 781, 806, 813 [TỰ ĐỌC]).
 | Ô | Kiểu / ví dụ | Server gửi | Nghĩa |
 |---|---|---|---|
 | `sid` | 1201 | luôn | Phiên hiện tại |
-| `gS` | 2 · 3 | luôn | 2: đang nhận cược. 3: đã đóng, đang hiện kết quả / trả. (1: chỉ vẽ lịch sử — ta không gửi) |
+| `gS` | 1 · 2 · 3 | luôn | 2: đang nhận cược. 3: đã đóng, đang hiện kết quả / trả. 1: còn lại (xem dưới bảng) |
 | `rmT` | ms | luôn | gS 2: thời gian cược còn lại. gS 3: thời gian tới phiên sau |
 | `tFB`, `tFP` | ms | luôn | Độ dài pha cược và pha trả. Client trừ 2.500 ms khỏi `tFB` (TXM:736) |
 | `htr` | `[{sid,d1,d2,d3}]`, cũ → mới | luôn | Lịch sử **các ván đã đóng**. Ở gS 3 phần tử cuối là phiên này; client cắt nó ra (TXM:899) |
@@ -144,12 +145,19 @@ khi cờ `isSubscrite` tắt (TXM:767, 781, 806, 813 [TỰ ĐỌC]).
 | `md5` | 32 hex thường | **chỉ gS 2** | Băm của ván đang mở; client chỉ đọc khi **không** có `rs` (TXM:750) |
 | `rs` | `#1201{3-4-5}<key>` | **chỉ gS 3** | Chuỗi kết quả (mục 5) |
 | `d1`..`d3` | 1–6 | **chỉ gS 3** | Xúc xắc hiện. Cửa sổ hiện ngay (TXM:900-902); icon sảnh tô Tài/Xỉu (TXN5:255-259) |
-| `wm` | số | gS 3 | Tổng trả về (gồm vốn) của chính người nhận ở phiên này; 0 nếu không thắng hay chỉ xem (TXM:759) |
+| `wm` | số | **chỉ gS 3** | Tổng trả về (gồm vốn) của chính người nhận ở phiên này; 0 nếu không thắng hay chỉ xem (TXM:759) |
 | `cH` | `[{fu,mgs,uid?}]` | luôn | Lịch sử chat, **bắt buộc là mảng** (CHC5:97-130: `loadChatHistory`, `creatChatHistory`). `fu` là chuỗi |
 | `tJpV` | 0 | luôn | Nhãn hũ (TXM:764). Không hũ ⇒ 0 |
 | `ets` | — | **không** | `"SHA256"` chỉ đổi nhãn và khoá FAQ (TXM:741-743). Thiếu ⇒ chế độ MD5 |
 | `enableEvent`, `eventMgs`, `eventUrl` | — | **không** | Banner sự kiện (TXM:751-757) |
 | `ag`, `ac`, `fbn`, `fba` | — | **không** | Được đọc vào biến nhưng `resetSession` không dùng (TXM:746-749, 886) |
+
+**`gS` 1 — ảnh chụp vẫn gửi** (lead 14/12, M3a):
+- Khi nào: ván đã quá giờ cược mà chưa đóng; ván đang hoàn hay đã huỷ; ván đã đóng mà ảnh chụp thiếu xúc xắc của chính ván đó hoặc thiếu
+  `rs` (không xảy ra nếu người kể đúng; lưới chặn ở dây).
+- Client: `resetSession` nhánh gS 1 không làm gì (TXM:889-890) ⇒ cửa sổ không vẽ ván, chờ `2005`. Không có `md5`, `rs`, xúc xắc, `wm`.
+- **Không bao giờ gửi gS 3 thiếu `d1`..`d3`:** client khi đó lấy phần tử cuối của `htr` (`u = o.pop()`, TXM:889) và hiện nó như kết quả
+  ván này (TXM:903-908), tức kết quả ván trước. Bài: `TaiXiuMd5SimmsJsonWireTests`, `TaiXiuNarratorTests.Md5`.
 
 ### 3.2 `2005` — phiên mới
 
@@ -173,7 +181,7 @@ Thời gian cược client lấy từ `tFB` của ảnh chụp gần nhất (TXM
 | `jpV` | luôn, 0 | Chỉ cất (TXM:784) |
 | `tUB`, `tUS` | luôn | Số người Tài / Xỉu; chỉ dùng khi có **cả hai** (TXM:795-803) |
 | `gBB` | **không** | Khác 0 ⇒ ghi đè nhãn tổng **cả hai** cửa bằng cùng một số (TXM:793-794): dấu vết cân cửa, MD5 không có |
-| `ended`, `errMsg` | chỉ ván **huỷ** | `ended:false` + `errMsg` ⇒ popup thông báo trong cửa sổ, không vẽ soi cầu (TXM:784) |
+| `ended` | chỉ ván **huỷ**, `false` | Có `errMsg` thì popup thay cho soi cầu (TXM:784). Ta **không gửi** `errMsg` (xem "Ván huỷ") |
 
 Nhận `2006` ở chế độ nặn, client khoá nhãn số dư (`isCanGetREFRESH_MONEY = false`, TXM:784) tới lúc lộ.
 
@@ -186,8 +194,18 @@ COMMIT; số dư báo bằng `317` sau đó (mục 7). Tiền lệ: `1004` của
 - `317` và số dư chỉ gửi sau COMMIT quyết toán;
 - test: quyết toán lỗi một lần ⇒ lần sau trả đúng số `wm` đã gửi, đúng một lần.
 
-**Ván huỷ** (hoàn cược): `2006` mang `ended:false`, `errMsg`, **không** mang `d1`..`d3`, `rs`; `wm` 0. Gửi sau khi hoàn tiền đã COMMIT. Popup chi tiết phiên của ván đó hiện
-"Phiên lỗi - Hoàn tiền" (mục 3.7).
+**Ván huỷ** (hoàn cược; lead duyệt 14/12, câu Q2 của M3). Gửi sau khi hoàn tiền đã COMMIT:
+- **Mọi socket** nhận `{cmd:2006, ended:false, wm:0, tJpV:0, iJp:false, jpV:0}`: không `d1`..`d3`, không `rs`, không `errMsg`. Client dừng
+  ván (gameState 3) và chờ `2005`.
+- **Người đã cược** nhận thêm khung lỗi `c:2001` (mục 3.9) với câu `TaiXiuMessages.Voided(sid)`. Cùng một popup với nhánh `errMsg`:
+  `c:2001` ⇒ MGN:947-949 ⇒ `PopupMessageType.TaiXiuMD5` ⇒ TXM:286 `popupMessageUtil.showMessage(t, popupMessageUtilStartPos)`.
+- Vì sao tách: **mọi** `2006` đặt `gameState = 3`, có `errMsg` hay không (biểu thức phẩy ở TXM:784). Khung giữ lại qua ảnh chụp (như câu báo
+  hoàn) sẽ tới SAU ảnh chụp ván kế (gS 2) và dừng ván client đang cược. Vì vậy:
+  - `2006` huỷ đi như mọi lời kể: ảnh chụp đến sau nó thì bỏ nó;
+  - câu báo hoàn là khung lỗi, giữ qua ảnh chụp và còn nợ người cược 10 phút (như TX 100): popup không dừng gì.
+  - Bài: zone tụt lại nhận ảnh chụp ván kế thì không bao giờ nhận `2006` huỷ sau đó (`TaiXiuNarratorTests.Md5`; đột biến gửi `2006` theo
+    đường giữ lại ⇒ đỏ).
+- Popup chi tiết phiên của ván đó hiện "Phiên lỗi - Hoàn tiền" (mục 3.7).
 
 ### 3.4 `2002` — xác nhận cược
 
@@ -254,8 +272,12 @@ mở popup khi nhận khung này (TXM:864-882).
 - chuỗi "Lỗi khi thực hiện số dư" bị client đổi thành "Bạn không đủ số dư" (MGN:947);
 - `mgs` rỗng ⇒ không hiện gì.
 
-Dùng cho mọi lệnh MD5 bị từ chối (cược, chat, chi tiết phiên…). Câu chữ theo `TaiXiuMessages` của họ. Thêm hai câu mới (M3, người chơi
-thấy): quỹ hết hạn mức, vượt trần.
+- Chỉ hiện khi panel mini đang bật: socket mini đi qua `onReceiveMessageMiniGame`, chặn ở `isActiveMiniGame` (MGN:894-898; bản của socket
+  live ở MGN:932-935). Panel tắt thì mọi khung mini bị bỏ, không riêng khung lỗi.
+- Client đọc chữ ở ô **`mgs`** (MGN:944), không phải `msg`. Ghim bằng bài khung ở cả MessagePack lẫn JSON (`TaiXiuMd5SimmsJsonWireTests`).
+
+Dùng cho mọi lệnh MD5 bị từ chối (cược, chat, chi tiết phiên…) và câu báo hoàn. Câu chữ theo `TaiXiuMessages` của họ. Ba câu mới (lead
+duyệt nguyên văn 14/12, M3b): quỹ hết hạn mức, vượt trần một lệnh, vượt trần một phiên.
 
 ### 3.10 `2011` và `1015` — icon sảnh
 
@@ -276,6 +298,7 @@ Mặc định 50 s cược + 15 s trả (C5).
 | Cược | nhận `2002` tới hết giờ server; `2007` theo nhịp | Đồng hồ client hết ≈ 0,35 s trước giờ đóng của server [SUY từ hai dòng trên] |
 | Đóng | COMMIT đóng (xúc xắc hiện chốt) ⇒ `2006` từng socket | Lộ xúc xắc ngay; nặn thì chờ người mở |
 | Quyết toán | sau `SettleDelay` như TX 100; COMMIT ⇒ `317` | Nhãn số dư vẽ lại khi lộ (nặn) hoặc khi `317` tới |
+| Huỷ | COMMIT hoàn ⇒ `2006` `ended:false` mọi socket; khung lỗi `c:2001` cho người cược (mục 3.3) | Dừng ván, popup cho người cược; chờ `2005` |
 | Hết pha trả | mở ván kế | `prepareForNewGame(tFP)` (TXM:1454-1456) |
 
 Nối lại giữa chừng: ảnh chụp gS 2 hay gS 3 như mục 3.1. Ở gS 3, cửa sổ hiện kết quả ngay (TXM:900-910).
@@ -352,6 +375,7 @@ Không khác ở dây MD5. `diff` ngày 2026-12-14:
 2. **Câu chữ mới** "quỹ hết hạn mức", "vượt trần": người chơi thấy. Gửi lead chữ trước, chốt ở M3.
 3. **Ảnh luật MD5** cho `popupFAQRemoteConfig`: ảnh của ta, phải ghi 1,98× gồm vốn, không cân cửa, không hũ, tối thiểu, trần, cách kiểm
    `rs`. Người chơi thấy ⇒ chủ duyệt; chưa có thì để trống như C7b.
-4. **Icon sảnh** `2011` / `1015` và dòng 101 của `10000`: C8 của làn Phương ngữ (lead L7).
+4. **Icon sảnh** `2011` / `1015` và dòng 101 của `10000`: C8 của làn Phương ngữ (lead L7). Ở làn này là **nợ M3e** (lead 14/12, câu Q5
+   của M3): M3 không làm; dây MD5 khai `ShowsLobby = false`, cửa sổ MD5 không dừng icon sảnh của TX 100.
 5. **Nút cược khoá 3 s sau khi bị từ chối** (mục 2): đo ở M3, ghi lại. Khó chịu thì vá client theo §9 của phiếu chung (ghi "người chơi
    thấy gì khác"), không cần hỏi chủ.

@@ -65,7 +65,8 @@ bất kỳ, A2 duyệt bảng trọng số, cấp mã chuẩn mới cho Kim Cư�
   - ba tuyến REST, hũ ở sảnh;
   - các cần gạt admin đã có cho bốn game: set kết quả, auto thua, chỉnh hũ.
 - **Ngoài:**
-  - Tài Xỉu MD5 (101): đợt sau, cần mã chuẩn và quỹ nhà cái;
+  - Tài Xỉu MD5 (101): đợt sau, cần mã chuẩn và quỹ nhà cái — nay là làn TX MD5 (mã chuẩn 2100, `HOP-DONG-TAI-XIU-MD5.md`); icon sảnh
+    `2011` của MD5 là nợ M3e của làn đó (hợp đồng MD5 §11.4);
   - Đào Vàng (230): nhóm C. Va chạm lệnh 1500–1504 với Trên Dưới đã ghi ở `HOP-DONG-TREN-DUOI.md` §4.4;
   - tự quay phía server: chủ chọn (A) ở câu 2.
 
