@@ -36,7 +36,7 @@ Tài liệu bàn giao trong repo client (`_TAI_LIEU/ban_giao/` 01, 03, 04 và `e
 | 4 | `5ef25fa74` | `T024/ProfilerService.ts:48-76` (`getUrlProfiler`, `callProfile`, `_parseProfile` mới; gốc 49-108); `:148-167` (demo; gốc 191-212); `:168-174` (`receiveProfile`; gốc 213-221); bỏ `randomRangeInt` (gốc 94-96), `_doCallBackup` (gốc 129-137), `receiveBackup` (gốc 275-287); `:18` `_profileUrl` `"/8go88"` (gốc 19: URL staging của chủ cũ); `T606/GameConfigManager.ts:90-91` `profileUrl` `"/8go88"` | Profile luôn là `GET location.origin + "/8go88"`, kể cả `localhost`. Không đọc `<env>_pro5_url`, không URL chủ cũ, không GitHub, không passphrase. Thân đọc bằng `TextDecoder("utf-8", {fatal: true})` + `JSON.parse`. Không phải object (mảng, `null`, số, UTF-8 hỏng, JSON hỏng) ⇒ thử lại, tối đa 3 lần, rồi gọi hàm lỗi của bên gọi (`ProfilerService.ts:96-100` → `T070/BaseScene.ts:178-180`, hàm này chỉ đặt `needGetProfiler = true`). Lớp phủ `/demo` (`/8go88demo`) cùng định dạng; không phải object thì đi tiếp không lớp phủ (gốc: treo) | Hợp đồng mục 1.5 | Tĩnh, đã làm: biên dịch TS 0 lỗi; `ProfilerService.ts` không còn `githubusercontent`, `readConfig`, `MIDIService`, `.ref`. Trình duyệt, bản build: `GET /8go88?key=…` cùng origin; `_serverConfig.localTestMarker` đọc lại đúng dấu của profile đã phát. Profile hỏng ⇒ đúng 3 yêu cầu rồi đứng ở màn Login **không có nút, không popup**: sửa lời cũ "rồi popup", vì ở scene Login không ai đọc `needGetProfiler` (chỉ `SbLoginScene`, `VoLoginScene` đọc). Đã thử với HTTP 404 / 500 / 502 và cắt kết nối (vá 6). Thân `[]` / `null` / không phải JSON: chưa thử trên trình duyệt |
 | 5 | `276545659`, `d99833c47` (đổi tên tệp giấy phép) | `build-templates/web-mobile/index.html`. Gốc: 5-16 GTM, 24 canonical, 63-64 CDN, 66-67 reCAPTCHA, 72-78 GTM noscript, 79 `oncontextmenu`, 89-92 khối "mạng yếu" (comment), 109 howler (comment), 112 `wasm_exec.js`, 114-201 script nội tuyến. Mới: `lib/boot.js`, `lib/boot-start.js`, `lib/polyfill.min.js`, `lib/swipe-up.js` + 2 tệp giấy phép. Xoá `wasm/main.wasm`, `wasm/wasm_exec.js` | 0 script nội tuyến, 0 thuộc tính `on*`. Script nội tuyến chuyển sang `lib/boot.js`: splash, xử lý canvas, mặt nạ vuốt, biến toàn cục `dkm` (ô `csrf` của lệnh đăng nhập). Phần khởi động engine chuyển sang `lib/boot-start.js`. Engine nạp bằng `<script src="cocos2d-js-min.js">` thường để md5Cache vẫn đổi tên. Bỏ GTM, reCAPTCHA, canonical tới tên miền chủ cũ. CDN thay bằng bản chép, trùng từng byte (mục dưới) | CSP cổng (`deploy/portal/Caddyfile:37`) không có `'unsafe-inline'` cho script. CDN, GTM, reCAPTCHA là bên thứ ba. Tệp wasm của chủ cũ đặt `dkm` và `getSignedInUser` (chỉ dùng khi profile có `cfWeb`; lead cổng chốt gỡ 12/12) | Tĩnh, đã làm: 0 `<script>` nội tuyến, 0 `\son[a-z]+=`. URL còn lại chỉ trong hai comment mẫu của Cocos. Bản build b24d không có `physics-min.js` ⇒ `boot-start.js` luôn đi nhánh `window.boot()`. Trình duyệt, bản build: dưới đúng CSP cổng, listener `securitypolicyviolation` gắn trước điều hướng (CDP) ⇒ 0 vi phạm ở cả 3 lượt; `dkm` là chuỗi. Đối chứng: `index.html` gốc b24d dưới cùng CSP ⇒ 6 vi phạm (2 script nội tuyến, cdnjs, unpkg, `www.google.com`, 1 `script-src-attr`), engine không nạp |
 | 6 | `3f7dc9784` | `T606/GameHTTPManager.ts:307-324` (`onXHRBinaryReady`; gốc 307-314) | `readyState == 4 && status >= 400` ⇒ gọi hàm lỗi `{code: status, msg: ""}`. Chừa `status 0`: lỗi mạng và quá hạn cũng tới `readyState 4` với `status 0`, mà `onerror` / `ontimeout` (GHM:395-405) đã gọi hàm lỗi ⇒ gọi thêm ở đây sẽ mở chuỗi thử lại thứ hai. `getHTTPBinary` có đúng hai chỗ gọi: profile (`ProfilerService.ts:78`, thử lại ≤ 3 rồi gọi hàm lỗi của bên gọi) và lớp phủ demo (`:152`, đi tiếp không lớp phủ) | Bản gốc không gọi hàm nào khi HTTP ≥ 400 ⇒ profile gặp 404 / 502 (api của cổng khởi động lại lúc deploy) thì màn tải treo vĩnh viễn. Lead cổng đề xuất 12/12, làn đồng ý (`CLAUDE.md` §7, hạ tầng tải/khởi động; chỉ chạm đường lỗi). Hợp đồng mục 1.5 có thêm dòng "HTTP ≥ 400" | Tĩnh, đã làm: biên dịch TS 0 lỗi; `onXHRBinaryReady` chỉ được `getHTTPBinary` dùng (GHM:393). Trình duyệt, bản build, máy chủ giả: `/8go88` trả 404, 500, 502, hoặc cắt kết nối (`status 0`) ⇒ mỗi trường hợp đúng 3 yêu cầu, rồi đứng ở Login không nút, không popup, 0 lỗi. Đếm ở phía client (CDP / `performance`); khi cắt kết nối, nhật ký máy chủ ghi 7 dòng vì Chrome tự thử lại ở tầng truyền. Đột biến: bỏ chừa `status 0` (xoá `t.status>=400&&` ở nhánh `else` trong `index` của bundle main, phục vụ thay tệp của bản build), cắt kết nối ⇒ 7 yêu cầu > 3 ⇒ phép đếm đỏ |
-| 7 | `54160ccab`, `e90d121e5`, `41bdc9a86` | 21 tệp `.meta` mồ côi dưới `assets/`. 12 meta tệp: `MergeBrand/MergeBrand.png_frames`, `Sprites/_14`, `Sprites/_20`, `Sticker/stickerSet1.png_frames`, `stickerSet2.png_frames`, `c6-resources/avarta.png_frames`, `c6-resources/avatars/102/avatar.png_frames`, `103/avatar.png_frames`, `c6-resources/c6-aztec/spine/ui/ui.png_frames`, `ui2.png_frames`, `ui3.png_frames`, `c6-resources/c6-aztec/textures/ui/hud_static.png_frames`. 6 meta thư mục: `MergeBrand`, `Sticker`, `c6-resources/avatars/102`, `103`, `c6-aztec/spine/ui`, `c6-aztec/textures/ui`. 3 meta thư mục: `c6-resources/avatars`, `c6-aztec/spine`, `c6-aztec/textures` | Xoá. Không đụng meta nào còn tài nguyên | Khi mở asset DB, editor tự dời mọi meta không còn tài nguyên ("Backup unused meta file") ⇒ cây git bẩn sau mỗi lần mở. Bỏ một tầng thì thư mục cha rỗng, meta của nó thành mồ côi ở lần mở sau. 3 meta cuối do chính lần build dời: commit `41bdc9a86` xoá đúng 3 tệp đó, nên cây của commit giao bằng cây editor đã build | Nhật ký editor ghi đúng các tệp này. Bộ quét theo git (lặp tới điểm dừng) dự đoán cùng chuỗi. Meta mồ côi không gắn tài nguyên nào ⇒ không đổi đầu ra. Bộ ghi `build-info.json` chỉ nhận HEAD khác commit đã build khi HEAD là đúng một commit xoá đúng các meta mà nhật ký build ghi đã dời. Còn 2 meta thư mục: mục "Chờ gói" |
+| 7 | `54160ccab`, `e90d121e5`, `41bdc9a86` | 21 tệp `.meta` mồ côi dưới `assets/`. 12 meta tệp: `MergeBrand/MergeBrand.png_frames`, `Sprites/_14`, `Sprites/_20`, `Sticker/stickerSet1.png_frames`, `stickerSet2.png_frames`, `c6-resources/avarta.png_frames`, `c6-resources/avatars/102/avatar.png_frames`, `103/avatar.png_frames`, `c6-resources/c6-aztec/spine/ui/ui.png_frames`, `ui2.png_frames`, `ui3.png_frames`, `c6-resources/c6-aztec/textures/ui/hud_static.png_frames`. 6 meta thư mục: `MergeBrand`, `Sticker`, `c6-resources/avatars/102`, `103`, `c6-aztec/spine/ui`, `c6-aztec/textures/ui`. 3 meta thư mục: `c6-resources/avatars`, `c6-aztec/spine`, `c6-aztec/textures` | Xoá. Không đụng meta nào còn tài nguyên | Khi mở asset DB, editor tự dời mọi meta không còn tài nguyên ("Backup unused meta file") ⇒ cây git bẩn sau mỗi lần mở. Bỏ một tầng thì thư mục cha rỗng, meta của nó thành mồ côi ở lần mở sau. 3 meta cuối do chính lần build dời: commit `41bdc9a86` xoá đúng 3 tệp đó, nên cây của commit giao bằng cây editor đã build | Nhật ký editor ghi đúng các tệp này. Bộ quét theo git (lặp tới điểm dừng) dự đoán cùng chuỗi. Meta mồ côi không gắn tài nguyên nào ⇒ không đổi đầu ra. Bộ ghi `build-info.json` chỉ nhận HEAD khác commit đã build khi HEAD là đúng một commit xoá đúng các meta mà nhật ký build ghi đã dời. Còn 2 meta thư mục: mục "Các vá trong bản build này" của bản build `b29a73f31` |
 | 8 | `855ffb9a8` | `T256/loadConfigAsync.js:133-134, 141-142` (trong `setUpSentry`, `:126`; gốc 148, 155; từ vá 9 là 136-137, 144-145); `T287/loadModuleConfigAsync.ts:11-12, 16-17` (trong `setUpSentry`, `:4`; gốc 11, 15) | 4 ô `dsn` của Sentry thành `""`. Giá trị cũ không chép (của chủ cũ) | DSN Sentry của chủ cũ ⇒ báo lỗi về máy chủ bên thứ ba. Lead cổng đồng ý 13/12. Khoá XOR ở `T287:105` giữ nguyên, chỉ ghi chỗ | Tĩnh, đã làm: biên dịch TS 0 lỗi, `node --check` đạt; `sentry.io` có 0 lần trong `assets/*.ts`, `*.js`. Preview: không có `window.Sentry`, 0 yêu cầu ra ngoài origin |
 | 9 | `af0f616d7` | `T256/loadConfigAsync.js:85-96` (`var u`; gốc 100-108) | Nếu `t` là object (đã parse) thì dùng thẳng; nếu là chuỗi thì xử như cũ. `appConfigLocalStore` lưu `JSON.stringify(dataUpdateProd)` thay cho `t` | **Hồi quy của vá 2**. Từ vá 2, `/app-config.json` đi qua `ServiceRest.get`, mà hàm này trả object đã parse (`serviceRest.js:72`). Bản gốc đọc cấu hình dạng chuỗi (nhánh `getRawTextWeb` đã bỏ) ⇒ object rơi xuống `d(i)`, gọi `decode_config` không tồn tại ⇒ ném `s.decode_config is not a function`. Preview bắt được lỗi này. `T287` không bị: nó đã nhận object và lưu `JSON.stringify(dataUpdateProd)` (`:71`) | Preview: trước vá ném lỗi trên. Sau vá, `T256` và `T287` đều có `IS_FINISHED_REMOTE` true, với giá trị lấy từ `app-config.json` của vỏ: `API_URL` `""`, `SOCKET_URL` `[]`, sảnh `LobbyNew` |
 | 10 | `72a1476da` | `T607/RMCLocalizeConfig.ts:3-6` | `urlCSV` mặc định thành `""` (gốc: tệp CSV trên `web.hit.club`) | Lúc khởi động, `LoadingScene.ts:802` gọi `LocalizeManager.fetchRemoteLanguageData` (`T110/LocalizeManager.ts:28-35`). Hàm này tải `urlCSV` khi nó khác rỗng ⇒ mỗi lần vào game là một yêu cầu tới host của chủ cũ (Preview bắt được, `ERR_CONNECTION_REFUSED`). Rỗng ⇒ client dùng chữ có sẵn trong build. Hồ sơ cổng không gửi `localizationConfig.urlCSV` (lead cổng chốt 13/12); muốn tải chữ từ xa thì đề xuất riêng | Tĩnh, đã làm: `web.hit.club` có 0 lần trong `assets/*.ts`, `*.js` (ở `943b859c0` có 1 lần, chính ở tệp này). Preview: 0 yêu cầu tới host đó, 250/250 yêu cầu cùng origin |
@@ -59,7 +59,7 @@ Tìm ra 13/12 khi bấm thử nút OK đăng nhập trên bản build `41bdc9a86
   `onreadystatechange` / `addEventListener`, `onerror`, `ontimeout`. Không đọc thuộc tính riêng của `fb2` ⇒ thay bằng `cc.loader.getXMLHttpRequest()` được.
 - 🔴 **Bản build `41bdc9a86` MANG lỗi này**: bấm ĐĂNG NHẬP mở popup bình thường, nhưng bấm OK thì ném `ReferenceError: fb2 is not defined`.
   Không có yêu cầu nào được gửi; nút OK bị tắt và không bật lại.
-- Sửa: vá 11, ở mục "Chờ gói".
+- Sửa: vá 11, trong bản build `b29a73f31` (mục "Các vá trong bản build này").
 
 ### Kết quả build và trình duyệt (bản build `41bdc9a86`, 2026-12-13)
 
@@ -129,7 +129,96 @@ Các chỗ dưới đây là mã chết, hoặc chỉ chạy khi profile có kho
   dòng lệnh không có các dòng này. Mỗi lần GUI biên dịch lại script (khi cửa sổ được focus) còn ghi thêm "Class already exists" /
   "Failed to new": đó là tiếng ồn của nạp nóng, không phải lỗi của mã.
 
-### Chờ gói (không chặn mốc 1)
+## Bản build `b29a73f31` — gom mọi vá chờ gói (2026-12-14)
+
+Lead cổng ra lệnh 14/12: build gộp ngay, Go88 trước rồi Hitclub, không chờ vá Live. Bản này gom mọi vá của mục "Các vá trong bản build
+này" dưới đây:
+- vá 11, 12, 13; 3 vá Trên Dưới; 2 meta thư mục mồ côi; gói vá 2 (V14–V17); C1, C2, C3, C4;
+- gói vá 14/12: D, V1, V2, V3, VP-1, VX-2, VX-1, MB1.
+
+Ghi chú:
+- Docs đi cùng gói: commit `322babfb` (nhánh `portal/client`).
+- Không thêm `IPMaster1` vào `app-config.json`, như bản Hitclub `a4589828e`.
+- **Chưa phát hành.** Lead cổng gom bản này với bản Hitclub cùng gói, trình chủ duyệt một lần. Chủ trả lời trực tiếp.
+
+### Kết quả build và trình duyệt (bản build `b29a73f31`, 2026-12-14)
+
+Build bằng dòng lệnh như bản trước (`platform=web-mobile;debug=false;md5Cache=true`), 16:22:04–18:58:54, exit 0.
+- Kiểm trước build đạt hết: editor chính hãng (không `repack.json`), cây sạch, `temp/` đã xoá. Khoá `editor-build` của văn phòng chung do
+  làn giữ.
+- Kiểm sau build đạt:
+  - builtin-extensions không đổi; HEAD không đổi; cây sạch;
+  - nhật ký 1 036 dòng, "Generating html" đúng 1 lần, 0 dòng `error` / `failed` ngoài các dòng đã biết, 58 gói;
+  - 12 308 tệp, 0 dấu `RB_INIT` / `rbInitialization` / `RB1003`;
+  - `index.html` không script nội tuyến, 8 `script src` đều có tệp;
+  - `app-config.json` ở gốc, không có `IPMaster1`.
+- Bảng băm. Lệnh: `cd build/web-mobile && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum -b > ../sha256.txt && sha256sum ../sha256.txt`
+  ⇒ `d4af0dba0b878947939b195ca92960286efe2c7cf164ba9ec2894fc4977bfc23`. Kiểm lại sau mọi lượt trình duyệt: không đổi.
+- `build-info.json`: commit `b29a73f31fbf124d78cd22af43915d9f635fc294`, `dirty` false, `platformCommit` `322babfb…`,
+  `enginePatchSha256` `f47e884b2957…` (như bản trước), `sha256Table` như trên.
+- So với bản phát hành `41bdc9a86` (bảng `0e8be594…`):
+  - 11 250 tệp trùng từng byte, engine trùng;
+  - khác nội dung: `index.html`;
+  - đổi tên băm: 1 055 tệp cũ thành 1 057 tệp mới, ở config, index và import của mọi bundle;
+  - thêm 2 tệp: prefab và ảnh của VX-1 (bundle `resources`).
+  - Số tệp đổi (khoảng 1 058) gần ước của C3 (khoảng 985: import JSON, config 63 bundle, settings). Phần dư là các vá khác.
+
+Trình duyệt dưới CSP cổng: máy chủ tĩnh của làn, CSP như `deploy/portal/Caddyfile:37`, `127.0.0.1:8094`, mỗi lượt nạp trang mới.
+- Mỗi lượt khởi động:
+  - scene `Login` sau 25 s;
+  - 0 vi phạm CSP, 0 lỗi trang, 0 promise bị từ chối, 0 WebSocket;
+  - 161/161 tài nguyên cùng origin;
+  - yêu cầu không 200 duy nhất là `POST /api/user/auth` 404 (máy thử không có backend).
+- Các vá chạy đúng trong bản build, bằng cùng kịch bản như Preview (module đọc bằng `window.__require`). Ở màn Login `MiniGameNode` còn
+  tắt; phép thử cần popup thì bật nó như sảnh bật.
+  - Vá 11:
+    - bấm OK của popup đăng nhập ⇒ đúng một `POST /api/user/login` cùng origin, `Content-Type: application/json`, quá hạn 5000 ms;
+    - `fb2` không có mà không ném gì; nút OK bật lại.
+  - Vá 12: không chơi được ván Liêng ở máy thử; bundle `lieng` có đổi trong bảng băm.
+  - Vá 13: Liêng ra `PopupHelpLieng`; Xóc Đĩa MD5 và C5 Roulette ra "Không thể kết nối đến máy chủ. Xin Thử lại!"; Long Tu ra khung tải
+    lỗi. 0 lần ném.
+  - Trên Dưới, 3 vá:
+    - 1500 không `ss` ⇒ về màn đầu;
+    - khôi phục ⇒ `mCurrentBet` 10.000, sau 1503 nhãn giữa "10,000";
+    - 1 listener khi cửa sổ mở, 0 sau destroy.
+  - V14:
+    - Volta gửi đúng một `GET /volta/setting?agentId=1` cùng origin, qua CSP, rồi popup lỗi;
+    - Sportsbook bị `connect-src` chặn trước khi ra mạng, rồi popup lỗi;
+    - không gọi GitHub.
+  - V15: hỏi `vgmn_110`, `&jwt=` theo cờ của Tài Xỉu. V16: callback đóng chạy (`vgmn_110`).
+  - V17, lượt riêng với `/app-config.json` của trang thêm `"IPMaster1": "/ws/banca"`: `ws://127.0.0.1:8094/ws/banca`; URL tuyệt đối và
+    `//…` giữ nguyên.
+  - C1: 0 XHR ra ngoài, 0 vi phạm CSP. C2: sảnh 8/8 tên, icon 47/47.
+  - C3:
+    - tên prefab về tên gốc (`NewLobby`, `PopupUserInfo`);
+    - 5/5 clip chạy theo tên gốc. Clip của `ktek_slot_9831` cần nạp `ktek_slot_core` trước, như game nạp.
+    - Lúc kịch bản dọn node, engine ném lỗi huỷ node mỗi khung. Giống lượt Preview, do chính kịch bản thử dọn, nên trang được nạp lại
+      trước các phép sau.
+  - C4: 0 lần ném; `iconVerifyKYC`, `btnRequestKYC` tắt.
+  - D:
+    - Màn ngang 1560×878: ba game góc 0, ảnh 100 %.
+    - Màn dọc (trang 500×844, vùng thấy 720×1215): Mini Poker, Kim Cương, Trên Dưới xoay 90°; ảnh và nút X thấy 100 %.
+    - Chạm trong ảnh: vẫn mở. Chạm ngoài ảnh hoặc bấm X: đóng. 0 lần chạm rơi xuống `Canvas`.
+    - Khoá FAQ của Trên Dưới chuyển sang FAQ, không mở ảnh.
+  - V1: 6/6 ca; ván đứng chỉ mở vòng mới khi `nR` true.
+  - V2:
+    - 11 game (1, 2, 11, 4, 8, 18, 5, 6, 7, 15, 9) không còn ô mật khẩu, bấm OK không hỏi.
+    - Đối chứng bật lại ô rồi bấm OK: hỏi lại ở 1, 2, 11, 4, 8, 18. Năm game kia không hỏi vì `btnOKPress` sẵn bỏ qua gid 9, 6, 5, 7, 15
+      (`T631/TaoBanViewController.ts:125-126`).
+  - V3: "Không đúng lượt" hiện. VP-1: `isClick` false sau lời từ chối, popup vẫn hiện.
+  - VX-2: dòng không hũ hiện mức 1K và tiền vào 20K; dòng có `jpa` ẩn mức.
+  - VX-1:
+    - `PopupHelpXocDia` mở với khung `luatCHoiXocDia` 1195×668, texture đúng uuid mới; ảnh và nút X thấy 100 % ở 1560×878.
+    - Chạm giữa ảnh: vẫn mở. Bấm X: đóng. Chạm ngoài ảnh (80, 60): đóng. 0 lần chạm rơi xuống `Canvas`.
+    - Khoá FAQ dưới `XOCDIA` hay `xocDia`: chuyển sang FAQ, không mở ảnh.
+  - MB1: A-5 đồng chất 549, 2-6 550, 9-K 557, 10-A 558. Chi giữa A-5 với chi đầu 9-K: không lủng; đảo hai chi: "Binh lủng".
+- Đối chứng cho gói sau, trên chính bản build này (chưa vá):
+  - Liêng: ba bàn của [`../SO-LUAT-NHOM-A.md`](../SO-LUAT-NHOM-A.md) §14.3 cho mức Tố trên cùng 9.800 / 4.900 / 4.400, đúng cột "Trần
+    popup Go88";
+  - Xì Tố: `isClick` còn true sau lời từ chối; vào lại đúng lượt mình thì nút giữ trạng thái mặc định.
+- Ảnh chụp trong bản build, trên máy làm việc: `H:\clients\_anh-preview\b29a73f31\`.
+
+### Các vá trong bản build này (chờ gói tới 14/12)
 
 Chủ chốt 13/12: Hitclub build trước (bản build `a4589828e`, `../hitclub/VA-CLIENT.md`), Go88 dồn sang lần build sau.
 
@@ -701,6 +790,16 @@ Số đo (điểm thiết kế; màn dọc nhìn được 720×1558, khung 390×
   - Lỗi, cách làm, chặn cứng, đột biến, số đo cả hai client: mục "C3" của [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md).
   - Cách kiểm sau lần build gộp kế: số tệp đổi trong bảng băm nằm trong khoảng ước (mục C3 của Hitclub); e2e B6 không đỏ.
 
+### Chờ gói (lần build gộp kế, sau bản build `b29a73f31`)
+
+Làm sau khi bản build Hitclub của gói 14/12 xong (lead cổng 14/12): trong lúc build, hai cây client đứng yên.
+- **VL-1 — Liêng (gid 5): danh sách Tố và nút Tố theo đúng trần của server** (làn Game bài 2; lead cổng duyệt 14/12). Lỗi và ba bàn ví
+  dụ: [`../SO-LUAT-NHOM-A.md`](../SO-LUAT-NHOM-A.md) §14.3. Đối chứng trên bản build `b29a73f31` ở mục kết quả trên. Chưa làm.
+- **VXT-1 — Xì Tố (gid 7): nút bấm lại được sau lời từ chối** (làn Game bài 2; lead cổng duyệt 14/12, bắt buộc ở gói này). Chưa làm.
+- **VXT-2 — Xì Tố: vào lại đúng lượt mình thì nút khớp tình huống** (làn Game bài 2; lead cổng duyệt 14/12, cùng gói với VXT-1). Chưa làm.
+- **Live Tài Xỉu / Xóc Đĩa đời B: ẩn TV video, giấu khung hũ tới khi có hũ** (lead cổng 14/12: chờ gói sau). Thuộc 2305 / 2306 của làn
+  Live đời B. Hai mã này chủ chưa xác nhận, công tắc đóng. Chưa nhận node, prefab, `file:dòng` từ làn Live; chưa làm.
+
 ### Đề xuất cho chủ, chưa làm
 
 - **Bảng hũ ẩn Tài Xỉu khi quỹ dưới 1.000.000.000** (lead cổng 14/12, Pha 3 C6; người chơi thấy ⇒ phải chủ duyệt, `CLAUDE.md` §7).
@@ -732,7 +831,7 @@ Các host này chỉ được gọi khi người chơi mở game đó, hoặc kh
 | Lô Đề | `T590/LodeRequestHander.ts:13` | `api-sg.apixld.com` (bị thay bằng `urlLode` của profile) | mở Lô Đề |
 | Number game | `T644/NumberGameController.ts:160` | `nbg.vngapi.info`, `dev-webnbg.gamingon.net` (bị thay bằng `numberGameApi`) | mở game số |
 | Nạp code | `T636/NapCodePay.ts:445`, `NapCodePay3.ts:400`, `NapCodePayExtProvider.ts:434` | `w001gw-pm.sgame.us` | nạp bằng code |
-| RMC (gỡ ở C1, chờ gói) | `T607/RMCTradingAppConfig.ts:5-28` (trước C1), 24 URL | `hit-exchange.sgame.us`, `web.hitclub.fun` | sau mỗi lần đăng nhập (nhắc lệnh rút P2P, xem C1 ở mục "Chờ gói") và khi đóng `PopupRut`; `T722`, `T730`, `T731`, `T734` cũng đọc `getTradingAppConfig`. Tệp CSV chữ trên `web.hit.club` lúc khởi động: đã gỡ (vá 10) |
+| RMC (gỡ ở C1, chờ gói) | `T607/RMCTradingAppConfig.ts:5-28` (trước C1), 24 URL | `hit-exchange.sgame.us`, `web.hitclub.fun` | sau mỗi lần đăng nhập (nhắc lệnh rút P2P, xem C1 ở mục "Các vá trong bản build này") và khi đóng `PopupRut`; `T722`, `T730`, `T731`, `T734` cũng đọc `getTradingAppConfig`. Tệp CSV chữ trên `web.hit.club` lúc khởi động: đã gỡ (vá 10) |
 | Trợ giúp | `T631/PopupHelp.ts:17` | `gamebai.club` (webview) | mở popup luật |
 | Liên kết người chơi bấm | `T615`, `T626`, `T622`, `T628` | `apps.apple.com`, `play.google.com`, `telegram.org`, `t.me`, `one.one.one.one` | bấm nút |
 | Công cụ thử của chủ cũ | `T734/TestDataService.ts:27`, `T641/TestLayerPopup.ts:20` | `gw-staging.stgame.win`, `www.google.com` | không có đường từ sảnh [SUY] |
