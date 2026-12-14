@@ -3,6 +3,33 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Lead: gộp và deploy M4 Mậu Binh 2004 (V580) + hai bản vá test; đo bảng Live cho V587
+
+- **Gộp:** chuỗi của làn cổng `9b4587a8..cf26559b` (bài đóng Tài Xỉu đời B kể lại khi máy nặng; M4 Mậu Binh 2004 lên mọi host,
+  đóng; bỏ cửa sổ giây trong `GameSwitchTests`; nhật ký cổng) được cherry-pick lên main. Không ff được vì nhật ký lead 89ed28cb nằm giữa.
+  Chỉ `NHAT-KY.md` xung đột, ở đầu tệp. Đầu main mới 10657ab2, cây `backend` 22d275a7 trùng bản của làn.
+- **Soát:**
+  - `GameCommands.cs` chỉ tách hàm. Bản `public` giữ chữ ký và truyền đúng `GameSwitchStore.SetAsync` / `ReadStatusAsync`; chỗ cắm
+    cho test là `internal`.
+  - V580 chỉ chèn: công tắc 2004 đóng trước, rồi `game.card_game` 2004. Không sửa bảng, không backfill, không tài khoản sổ.
+  - Build `--no-incremental` 0 cảnh báo. Architecture 96/96. PG 55433 `GameSwitchTests` + `LiveMigrationTests` 51/51.
+- **Deploy Sunwin** (bỏ CI, bỏ staging): 08:31:56Z → 08:42:21Z, exit 0, cả 4 ảnh ở `ab3a2253` (commit 10657ab2).
+  - EF mới nhất `20261214002000_MauBinhScaledScoops`. Công tắc 2004 đóng ("migration V580", 08:36:42Z); `card_game` 2004 có; lease 0;
+    `card_bot_settings` 0. Mậu Binh Sunwin (4) vẫn mở.
+  - Probe PASS 64 game (63 → 64). Lượt dò 2 và 4 của game 420, 422 gặp `game-status` hết giờ đọc DB (`TimeoutException`), lượt sau
+    qua: DB đang nặng, không phải lỗi deploy.
+  - 0 dòng Error/Critical trên mọi container không-casino kể từ 08:31:56Z (đã đếm thấy 701 / 1384 / 1220 / 77 dòng log ở worker / api /
+    gamehost / admin). Cảnh báo đều đã biết: thông báo hũ LAB ONLY lúc khởi động, Keno đọc đồng hồ hũ quá 1 s, seed Live.
+  - Đối soát định kỳ của worker mới: sạch 42.182 tài khoản / 2.986.760 giao dịch / 7.271.248 bút toán, outbox 0. Chạy 345 s; chậm nhất
+    `CardRoundRowsAddUp` 112 s (trước 95–103 s, vẫn tăng).
+- **Ghi nhận, không do deploy:** Live 328, ván cược 474883: upstream trả dạng kết quả lạ `perfect_pair:2_pairs` ⇒
+  `UnreadableResult` ⇒ ván huỷ để hoàn (status 4, `void_reason` 3, 08:40:53Z). Đóng an toàn đúng thiết kế. Nếu dạng này lặp lại, làn
+  Live cần đọc được nó.
+- **Đo cho L2a / V587** (làn cổng hỏi, chỉ đọc): `live_round` 507.450 dòng (heap 111 MB), `live_bet_round` 472.003 (75 MB),
+  `live_tip` 212, `live_video_token` 11. Lead đòi tách: V587 `ADD … NOT VALID`, V588 `VALIDATE` ở giao dịch riêng (như V059 / V227).
+  Lý do: quét nửa triệu dòng dưới `ACCESS EXCLUSIVE` trên máy tải 20–31 sẽ chặn ghi Live, trong khi container cũ vẫn phục vụ lúc migrator
+  chạy. CHECK của `live_video_token` có thêm 316, phải giữ.
+
 ## 2026-12-14 — Cổng Hitclub + Go88: deploy lại hai cổng một lần cho đợt Sunwin So luật A + C7; chủ chốt "luật theo ảnh client" (nhánh `portal/hitgo-stack`)
 
 - **Deploy lại hai cổng MỘT lần** từ main sạch `5a954530`, sau hai lượt deploy Sunwin của lead: chuỗi So luật A (`d83fb5b5`, V573
