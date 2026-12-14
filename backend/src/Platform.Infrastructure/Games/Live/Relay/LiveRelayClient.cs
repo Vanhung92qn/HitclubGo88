@@ -199,10 +199,14 @@ public sealed partial class LiveRelayClient(
         return (bool)(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
     }
 
-    private static Uri Address(string origin, string? cursor)
+    /// <summary>
+    /// The read after <paramref name="cursor"/>, naming this server's live games (<see cref="LiveRelayGames.Declared"/>): the source hands
+    /// only rows this database admits. A source older than the list ignores it, and hands the thirteen every database admits.
+    /// </summary>
+    internal static Uri Address(string origin, string? cursor)
     {
-        var path = origin.TrimEnd('/') + "/gw/live-relay/v1/changes";
-        return new Uri(cursor is null ? path : $"{path}?after={Uri.EscapeDataString(cursor)}");
+        var path = $"{origin.TrimEnd('/')}/gw/live-relay/v1/changes?{LiveRelayGames.QueryName}={Uri.EscapeDataString(LiveRelayGames.Declared)}";
+        return new Uri(cursor is null ? path : $"{path}&after={Uri.EscapeDataString(cursor)}");
     }
 
     private static partial class Log

@@ -3,6 +3,8 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+
+
 ## 2026-12-14 — Thần Tài 2204: trọng số phương án B; Phỏm bản mới: vòng cuối, Ù gửi, mức giữ (nhánh `portal/rules-a-2`)
 
 - **Việc:** ghi vào tài liệu hai chốt của lead cổng ngày 14/12. Chỉ sửa tài liệu, không đổi mã. Plan mã của hai việc gửi lead cổng riêng.

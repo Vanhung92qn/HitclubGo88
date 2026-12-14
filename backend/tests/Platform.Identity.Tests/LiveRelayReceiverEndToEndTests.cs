@@ -101,6 +101,45 @@ public sealed class LiveRelayReceiverEndToEndTests(PostgresFixture fixture)
         }
     }
 
+    /// <summary>
+    /// A receiver of Live đời B's step L2d names its own live games on every read (docs/cong/THIET-KE-LIVE-DOI-B.md §5.2): the gen-B
+    /// portals' 2305 / 2306 rounds reach its database beside the old games', and every read it sent named them.
+    /// </summary>
+    [Fact]
+    public async Task A_receiver_that_names_its_games_mirrors_the_new_live_games_too()
+    {
+        await using var api = new ApiOverDatabase(await fixture.CreateDatabaseAsync(), null);
+        await using var host = Timed(api);
+        await using var receiver = await fixture.CreateDatabaseAsync();
+        var key = (await new LiveRelayConsumers(api.Db.App).AddAsync("vps-2", Ct))!;
+        var dealer = new LiveRoundStore(api.Db.App);
+        var now = DateTimeOffset.UtcNow;
+        await dealer.OpenAsync(305, 1, now, now.AddSeconds(40), 40, false, "Lan", Ct);
+        await dealer.OpenAsync(2305, 1, now, now.AddSeconds(48), 48, false, "Mai", Ct);
+        await dealer.OpenAsync(2306, 1, now, now.AddSeconds(44), 44, false, "Mai", Ct);
+
+        var line = new Line(host);
+        var client = Client(receiver, line, key);
+        await client.StartAsync(Ct);
+        try
+        {
+            await UntilAsync(
+                async () => await receiver.ScalarAsync<string>(
+                    "SELECT coalesce(string_agg(game_id::text, ',' ORDER BY game_id), '') FROM game.live_round") == "305,2305,2306",
+                "the new games' rounds on the receiver");
+            await dealer.SettleAsync(2306, 1, "3", null, null, null, false, now.AddSeconds(50), Ct);
+            await UntilAsync(
+                async () => await receiver.ScalarAsync<string>("SELECT coalesce(result_raw, '') FROM game.live_round WHERE game_id = 2306") == "3",
+                "the new game's result on the receiver");
+            Assert.NotEmpty(line.Queries);
+            Assert.All(line.Queries, query => Assert.Contains($"games={Uri.EscapeDataString(LiveRelayGames.Declared)}", query, StringComparison.Ordinal));
+        }
+        finally
+        {
+            await client.StopAsync(CancellationToken.None);
+        }
+    }
+
     [Fact]
     public async Task A_receivers_players_are_handed_the_sources_video_tickets_and_their_renewals_and_no_log_line_carries_one()
     {
@@ -542,9 +581,13 @@ public sealed class LiveRelayReceiverEndToEndTests(PostgresFixture fixture)
 
         public int Failed => Volatile.Read(ref _failed);
 
+        /// <summary>The query of every call sent, in order.</summary>
+        public System.Collections.Concurrent.ConcurrentQueue<string> Queries { get; } = new();
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref _calls);
+            Queries.Enqueue(request.RequestUri?.Query ?? "");
             if (Cut)
             {
                 Interlocked.Increment(ref _failed);

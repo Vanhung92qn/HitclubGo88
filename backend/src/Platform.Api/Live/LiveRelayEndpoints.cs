@@ -12,6 +12,8 @@ namespace Platform.Api.Live;
 /// <list type="bullet">
 /// <item>No key, an unknown or a revoked one: 401, nothing else said. A cursor that is no cursor: 400 (no cursor at all is the first, full
 /// read).</item>
+/// <item>The receiver's games: <c>games=305,306,…</c> (<see cref="LiveRelayGames"/>), those of them this source has; none named, the
+/// thirteen of <see cref="LiveRelayGames.Undeclared"/>. A list that is no list: 400.</item>
 /// <item>A long poll: the changes as soon as there are any (or at once for a full read), read again every <see cref="LiveRelayTimings.Every"/>
 /// up to <see cref="LiveRelayTimings.Longest"/>, then the empty answer with its cursor.</item>
 /// <item>Each key one call at a time, at most <see cref="LiveRelayGate.MostPerMinute"/> a minute: 429 beyond.</item>
@@ -69,6 +71,14 @@ public static class LiveRelayEndpoints
             return;
         }
 
+        var games = LiveRelayGames.Undeclared;
+        var named = http.Request.Query[LiveRelayGames.QueryName];
+        if (named.Count > 1 || (named.Count == 1 && !LiveRelayGames.TryRead(named[0], out games)))
+        {
+            http.Response.StatusCode = StatusCodes.Status400BadRequest;
+            return;
+        }
+
         using var pass = gate.TryEnter(consumer.Name);
         if (pass is null)
         {
@@ -82,7 +92,7 @@ public static class LiveRelayEndpoints
         while (true)
         {
             waited = time.GetElapsedTime(started);
-            changes = await source.ReadAsync(after, cancellationToken).ConfigureAwait(false);
+            changes = await source.ReadAsync(after, games, cancellationToken).ConfigureAwait(false);
             if (changes.Full || changes.Count > 0 || time.GetElapsedTime(started) + timings.Every > timings.Longest)
             {
                 break;

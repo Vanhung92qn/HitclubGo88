@@ -21,6 +21,8 @@ namespace Platform.Infrastructure.Games.Live.Relay;
 /// written_xid values come back with it), or one from beyond this snapshot (a history this cluster does not have): the newest rows
 /// instead — each game's <see cref="RoundsPerGame"/> rounds and <see cref="MatchesPerGame"/> matches, every ticket and feed row.</item>
 /// <item><b>Exactly the contract's columns</b> (§8.3): the SELECTs name them; nothing of money, of a player or of an account.</item>
+/// <item><b>Only the receiver's games</b> (<see cref="LiveRelayGames"/>): every read, full or of changes, of every table, hands the rows of
+/// the games the receiver's database admits — a row it refused would stop its relay for good.</item>
 /// </list>
 /// </summary>
 public sealed partial class LiveRelaySource(NpgsqlDataSource dataSource, ILogger<LiveRelaySource> logger)
@@ -58,14 +60,25 @@ public sealed partial class LiveRelaySource(NpgsqlDataSource dataSource, ILogger
     /// below that snapshot's xmin was visible in it, or never committed (its row versions are seen by no one).
     /// </summary>
     private static string IsNew(string alias) =>
-        $"{alias}.written_xid >= pg_snapshot_xmin($1::pg_snapshot) AND NOT pg_visible_in_snapshot({alias}.written_xid, $1::pg_snapshot)";
+        $"{alias}.written_xid >= pg_snapshot_xmin($2::pg_snapshot) AND NOT pg_visible_in_snapshot({alias}.written_xid, $2::pg_snapshot)";
 
     /// <summary>
-    /// The changes since <paramref name="after"/>, in one snapshot, and the cursor that snapshot is. A full read when
-    /// <paramref name="after"/> is null or not of this history.
+    /// The changes since <paramref name="after"/> of a receiver that names no games: those of <see cref="LiveRelayGames.Undeclared"/>.
     /// </summary>
-    public async Task<LiveRelayChanges> ReadAsync(LiveRelayCursor? after, CancellationToken cancellationToken)
+    public Task<LiveRelayChanges> ReadAsync(LiveRelayCursor? after, CancellationToken cancellationToken) =>
+        ReadAsync(after, LiveRelayGames.Undeclared, cancellationToken);
+
+    /// <summary>
+    /// The changes of <paramref name="games"/> since <paramref name="after"/>, in one snapshot, and the cursor that snapshot is. A full
+    /// read when <paramref name="after"/> is null or not of this history. The video tickets also carry Sunwin's 316
+    /// (<see cref="LiveRelayGames.TicketGames"/>).
+    /// </summary>
+    public async Task<LiveRelayChanges> ReadAsync(LiveRelayCursor? after, IReadOnlySet<int> games, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(games);
+        int[] liveGames = [.. games.Order()];
+        var ticketGames = LiveRelayGames.TicketGames(games);
+
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken).ConfigureAwait(false);
         await using (var readOnly = new NpgsqlCommand("SET TRANSACTION READ ONLY", connection, transaction))
@@ -93,25 +106,30 @@ public sealed partial class LiveRelaySource(NpgsqlDataSource dataSource, ILogger
 
         var full = after is null || after.SystemIdentifier != next.SystemIdentifier || after.Xmax > next.Xmax;
         var since = full ? null : after!.Snapshot;
+        // $1 the games, $2 the cursor's snapshot (a read of changes only).
         var rounds = await ReadAsync(
-            connection, transaction, since,
-            full ? FullRoundsSql : $"SELECT {RoundColumns} FROM game.live_round AS l WHERE {IsNew("l")} ORDER BY l.written_xid, l.game_id, l.session_id",
+            connection, transaction, liveGames, since,
+            full
+                ? FullRoundsSql
+                : $"SELECT {RoundColumns} FROM game.live_round AS l WHERE {IsNew("l")} AND l.game_id = ANY($1) ORDER BY l.written_xid, l.game_id, l.session_id",
             ReadRound, cancellationToken).ConfigureAwait(false);
         var tokens = await ReadAsync(
-            connection, transaction, since,
+            connection, transaction, ticketGames, since,
             full
-                ? $"SELECT {TokenColumns} FROM game.live_video_token AS v ORDER BY v.game_id"
-                : $"SELECT {TokenColumns} FROM game.live_video_token AS v WHERE {IsNew("v")} ORDER BY v.written_xid, v.game_id",
+                ? $"SELECT {TokenColumns} FROM game.live_video_token AS v WHERE v.game_id = ANY($1) ORDER BY v.game_id"
+                : $"SELECT {TokenColumns} FROM game.live_video_token AS v WHERE {IsNew("v")} AND v.game_id = ANY($1) ORDER BY v.written_xid, v.game_id",
             ReadToken, cancellationToken).ConfigureAwait(false);
         var matches = await ReadAsync(
-            connection, transaction, since,
-            full ? FullMatchesSql : $"SELECT {MatchColumns} FROM game.volta_match AS m WHERE {IsNew("m")} ORDER BY m.written_xid, m.game_id, m.event_id",
+            connection, transaction, liveGames, since,
+            full
+                ? FullMatchesSql
+                : $"SELECT {MatchColumns} FROM game.volta_match AS m WHERE {IsNew("m")} AND m.game_id = ANY($1) ORDER BY m.written_xid, m.game_id, m.event_id",
             ReadMatch, cancellationToken).ConfigureAwait(false);
         var feeds = await ReadAsync(
-            connection, transaction, since,
+            connection, transaction, liveGames, since,
             full
-                ? $"SELECT {FeedColumns} FROM game.volta_feed AS f ORDER BY f.game_id"
-                : $"SELECT {FeedColumns} FROM game.volta_feed AS f WHERE {IsNew("f")} ORDER BY f.written_xid, f.game_id",
+                ? $"SELECT {FeedColumns} FROM game.volta_feed AS f WHERE f.game_id = ANY($1) ORDER BY f.game_id"
+                : $"SELECT {FeedColumns} FROM game.volta_feed AS f WHERE {IsNew("f")} AND f.game_id = ANY($1) ORDER BY f.written_xid, f.game_id",
             ReadFeed, cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
 
@@ -136,7 +154,7 @@ public sealed partial class LiveRelaySource(NpgsqlDataSource dataSource, ILogger
         SELECT {RoundColumns}
           FROM games AS g
          CROSS JOIN LATERAL (SELECT * FROM game.live_round AS x
-                              WHERE x.game_id = g.game_id
+                              WHERE x.game_id = g.game_id AND x.game_id = ANY($1)
                               ORDER BY x.session_id DESC
                               LIMIT {RoundsPerGame}) AS l
          WHERE g.game_id IS NOT NULL
@@ -146,7 +164,7 @@ public sealed partial class LiveRelaySource(NpgsqlDataSource dataSource, ILogger
     private static readonly string FullMatchesSql =
         $"""
         SELECT {MatchColumns}
-          FROM (SELECT DISTINCT d.game_id FROM game.volta_match AS d) AS g
+          FROM (SELECT DISTINCT d.game_id FROM game.volta_match AS d WHERE d.game_id = ANY($1)) AS g
          CROSS JOIN LATERAL (SELECT * FROM game.volta_match AS x
                               WHERE x.game_id = g.game_id
                               ORDER BY x.starts_at DESC, x.event_id DESC
@@ -155,10 +173,11 @@ public sealed partial class LiveRelaySource(NpgsqlDataSource dataSource, ILogger
         """;
 
     private static async Task<IReadOnlyList<T>> ReadAsync<T>(
-        NpgsqlConnection connection, NpgsqlTransaction transaction, string? since, string sql, Func<NpgsqlDataReader, T> row,
+        NpgsqlConnection connection, NpgsqlTransaction transaction, int[] games, string? since, string sql, Func<NpgsqlDataReader, T> row,
         CancellationToken cancellationToken)
     {
         await using var command = new NpgsqlCommand(sql, connection, transaction);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Integer, Value = games });
         if (since is not null)
         {
             command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = since });

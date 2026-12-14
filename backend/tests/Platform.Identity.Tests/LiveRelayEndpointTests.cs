@@ -137,6 +137,45 @@ public sealed class LiveRelayEndpointTests(PostgresFixture fixture)
             Names(json.RootElement.GetProperty("live_video_token")[0]));
     }
 
+    /// <summary>
+    /// The receiver's games (Live đời B, step L2d: docs/cong/THIET-KE-LIVE-DOI-B.md §5.2): a call that names none is handed the thirteen
+    /// games every database admits — never a game added after them, which an old receiver's CHECKs refuse —; one that names its games is
+    /// handed them; a list that is no list is refused with 400, as a cursor that is none.
+    /// </summary>
+    [Fact]
+    public async Task A_call_naming_no_games_is_handed_the_thirteen_and_one_naming_its_games_is_handed_them()
+    {
+        await using var api = new ApiOverDatabase(await fixture.CreateDatabaseAsync(), null);
+        var key = (await new LiveRelayConsumers(api.Db.App).AddAsync("vps-2", Ct))!;
+        var rounds = new LiveRoundStore(api.Db.App);
+        await rounds.OpenAsync(305, 1, At, At.AddSeconds(30), 30, false, "Rully", Ct);
+        await rounds.OpenAsync(2305, 1, At, At.AddSeconds(48), 48, false, "Mai", Ct);
+        await rounds.OpenAsync(2306, 1, At, At.AddSeconds(44), 44, false, "Mai", Ct);
+        var client = api.CreateClient();
+
+        // It sees what it should: the source holds the three games' rounds.
+        Assert.Equal("305:1 2305:1 2306:1", Rounds(await ChangesAsync(client, key, null, $"{LiveRelayGames.QueryName}=305,2305,2306")));
+
+        // A receiver of before this step names nothing: the old game only, in a full read and in a read of changes.
+        var undeclared = await ChangesAsync(client, key, null);
+        Assert.Equal("305:1", Rounds(undeclared));
+        await rounds.OpenAsync(2305, 2, At, At.AddSeconds(48), 48, false, "Mai", Ct);
+        await rounds.OpenAsync(305, 2, At, At.AddSeconds(30), 30, false, "Rully", Ct);
+        Assert.Equal("305:2", Rounds(await ChangesAsync(client, key, undeclared.Next)));
+
+        // A receiver of this step names its own games (LiveRelayGames.Declared): the new games come too. A gid this source does not
+        // know is dropped without an error.
+        Assert.Equal(
+            "305:1 305:2 2305:1 2305:2 2306:1",
+            Rounds(await ChangesAsync(client, key, null, $"{LiveRelayGames.QueryName}={Uri.EscapeDataString(LiveRelayGames.Declared)}")));
+        Assert.Equal("2306:1", Rounds(await ChangesAsync(client, key, null, $"{LiveRelayGames.QueryName}=2306,9999")));
+
+        foreach (var query in new[] { "games=", "games=abc", "games=305,", "games=305;306", "games=-305", "games=40000", "games=305&games=306" })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await GetAsync(client, $"Bearer {key}", null, query)).Status);
+        }
+    }
+
     private static string Names(JsonElement element) =>
         string.Join(" ", element.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
 
@@ -146,17 +185,19 @@ public sealed class LiveRelayEndpointTests(PostgresFixture fixture)
     private static string Rounds(LiveRelayChanges changes) =>
         string.Join(" ", changes.Rounds.Select(r => $"{r.GameId}:{r.SessionId}"));
 
-    private static async Task<LiveRelayChanges> ChangesAsync(HttpClient client, string key, string? after)
+    private static async Task<LiveRelayChanges> ChangesAsync(HttpClient client, string key, string? after, string? query = null)
     {
-        var (status, body) = await GetAsync(client, $"Bearer {key}", after);
+        var (status, body) = await GetAsync(client, $"Bearer {key}", after, query);
         Assert.Equal(HttpStatusCode.OK, status);
         return JsonSerializer.Deserialize<LiveRelayChanges>(body) ?? throw new InvalidOperationException("no changes in the answer");
     }
 
-    private static async Task<(HttpStatusCode Status, string Body)> GetAsync(HttpClient client, string? authorization, string? after)
+    /// <summary>A call after <paramref name="after"/>, with <paramref name="query"/> (as sent, already escaped) besides.</summary>
+    private static async Task<(HttpStatusCode Status, string Body)> GetAsync(HttpClient client, string? authorization, string? after, string? query = null)
     {
+        var parts = new[] { query, after is null ? null : $"after={Uri.EscapeDataString(after)}" }.Where(part => part is not null).ToArray();
         using var request = new HttpRequestMessage(
-            HttpMethod.Get, after is null ? LiveRelayEndpoints.ChangesPath : $"{LiveRelayEndpoints.ChangesPath}?after={Uri.EscapeDataString(after)}");
+            HttpMethod.Get, parts.Length == 0 ? LiveRelayEndpoints.ChangesPath : $"{LiveRelayEndpoints.ChangesPath}?{string.Join('&', parts)}");
         if (authorization is not null)
         {
             request.Headers.TryAddWithoutValidation("Authorization", authorization);
