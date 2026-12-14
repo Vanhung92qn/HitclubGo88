@@ -90,8 +90,9 @@ public sealed class GenBTaiXiuRankingTests(PostgresFixture fixture)
         Assert.DoesNotContain(expectedDaily, row => row.PlayerId == b.PlayerId || row.PlayerId == c.PlayerId || row.PlayerId == f.PlayerId);
         Assert.DoesNotContain(expectedWeekly, row => row.PlayerId == c.PlayerId && row.Net != 9_000);
 
-        // What the client never asks, or a game served elsewhere: an empty list. vgmn_101 is Tài Xỉu MD5's, not served yet.
-        foreach (var path in new[] { "top/vgmn_100/monthly/win", "top/vgmn_101/daily/win", "top/vgmn_199/weekly/win", "top-jp/vgmn_206/daily" })
+        // What the client never asks, or a game served elsewhere: an empty list. (vgmn_101 is Tài Xỉu MD5's, served since the lane's M3c:
+        // its own test below.)
+        foreach (var path in new[] { "top/vgmn_100/monthly/win", "top/vgmn_206/weekly/win", "top/vgmn_199/weekly/win", "top-jp/vgmn_206/daily" })
         {
             var (empty, emptyRaw) = await RankingAsync(client, a.Session, path);
             raws.Add(emptyRaw);
@@ -150,6 +151,58 @@ public sealed class GenBTaiXiuRankingTests(PostgresFixture fixture)
         Assert.Equal(3, expectedWeekly.Length);
 
         AssertNoLoginName(raws, "rankjp01", "rankjp02", "e2e000000777");
+    }
+
+    /// <summary>
+    /// Tài Xỉu MD5's ranking (<c>top/vgmn_101/…</c>; HOP-DONG-TAI-XIU-MD5.md §8, the lane's M3c): "Tổng thắng" from the rounds of 2100 alone,
+    /// as Tài Xỉu's from 100's — neither version's rounds count in the other's. No jackpot: its jackpot tab is empty.
+    /// </summary>
+    [Fact]
+    public async Task Tai_xiu_md5_s_wins_tab_is_its_own_rounds_nets_and_its_jackpot_tab_is_empty()
+    {
+        var now = TimeProvider.System.GetUtcNow();
+        var bounds = Bounds.Of(now);
+        await using var api = await ApiAsync(new HeldClock(now));
+        var client = api.CreateClient();
+        var a = await SignUpAsync(api, "rankmd01", "rankshowm1");
+        var b = await SignUpAsync(api, "rankmd02", "rankshowm2");
+        var c = await SignUpAsync(api, "rankmd03", "rankshowm3");
+        var d = await SignUpAsync(api, "rankmd04", "rankshowm4");
+        var e = await SignUpAsync(api, "rankmd05", "rankshowm5");
+
+        Round[] rounds =
+        [
+            new(a.PlayerId, bounds.Midday, 5_000, Md5),
+            new(b.PlayerId, bounds.Midday, 3_000, Md5),
+            new(b.PlayerId, bounds.Midday, -1_000, Md5),
+            new(c.PlayerId, bounds.Midday, -800, Md5), // a loss: no row
+            new(e.PlayerId, bounds.DayStart.AddSeconds(-1), 4_000, Md5), // yesterday's last second: this week's, unless today is a Monday
+            new(a.PlayerId, bounds.Midday, 50_000), // Tài Xỉu 100's
+            new(d.PlayerId, bounds.Midday, 7_000), // Tài Xỉu 100's
+        ];
+        await LayRoundsAsync(api.Db, rounds);
+        var names = new Dictionary<long, string>
+        {
+            [a.PlayerId] = "rankshowm1", [b.PlayerId] = "rankshowm2", [c.PlayerId] = "rankshowm3", [d.PlayerId] = "rankshowm4",
+            [e.PlayerId] = "rankshowm5",
+        };
+        var raws = new List<string>();
+
+        var (daily, dailyRaw) = await RankingAsync(client, a.Session, "top/vgmn_101/daily/win");
+        var (weekly, weeklyRaw) = await RankingAsync(client, a.Session, "top/vgmn_101/weekly/win");
+        var (classic, classicRaw) = await RankingAsync(client, a.Session, "top/vgmn_100/daily/win");
+        var (jackpots, jackpotsRaw) = await RankingAsync(client, a.Session, "top-jp/vgmn_101/weekly");
+        raws.AddRange([dailyRaw, weeklyRaw, classicRaw, jackpotsRaw]);
+
+        var expectedDaily = Expected(rounds, bounds.DayStart, bounds.NextDayStart, names, Md5);
+        AssertRanking(daily, expectedDaily);
+        AssertRanking(weekly, Expected(rounds, bounds.WeekStart, bounds.NextWeekStart, names, Md5));
+        AssertRanking(classic, Expected(rounds, bounds.DayStart, bounds.NextDayStart, names));
+        AssertRanking(jackpots);
+        // Whatever day it is: A's 5,000 of MD5 alone (its 50,000 is 100's), B's two rounds summed, C's loss not a row.
+        Assert.Equal([(a.PlayerId, "rankshowm1", 5_000L), (b.PlayerId, "rankshowm2", 2_000L)], expectedDaily);
+
+        AssertNoLoginName(raws, "rankmd01", "rankmd02", "rankmd03", "rankmd04", "rankmd05");
     }
 
     [Fact]
@@ -217,8 +270,8 @@ public sealed class GenBTaiXiuRankingTests(PostgresFixture fixture)
     /// the lower id, 20 at most.
     /// </summary>
     private static (long PlayerId, string DisplayName, long Net)[] Expected(
-        IEnumerable<Round> rounds, DateTimeOffset from, DateTimeOffset until, Dictionary<long, string> names) =>
-        [.. rounds.Where(round => round.SettledAt >= from && round.SettledAt < until)
+        IEnumerable<Round> rounds, DateTimeOffset from, DateTimeOffset until, Dictionary<long, string> names, short game = Classic) =>
+        [.. rounds.Where(round => round.GameId == game && round.SettledAt >= from && round.SettledAt < until)
             .GroupBy(round => round.PlayerId)
             .Select(player => (PlayerId: player.Key, DisplayName: names[player.Key], Net: player.Sum(round => round.Net)))
             .Where(row => row.Net > 0)
@@ -286,7 +339,7 @@ public sealed class GenBTaiXiuRankingTests(PostgresFixture fixture)
             sql.Append(CultureInfo.InvariantCulture, $"""
                 INSERT INTO game.round (id, game_id, sid, status, bet_ms, pay_ms, rake_bp, min_stake, opens_at, closes_at, closed_at, settled_at,
                                         die1, die2, die3, matched) OVERRIDING SYSTEM VALUE
-                VALUES ({id}, 100, {id}, 3, 50000, 10000, 100, 1000, '{opens}', '{closes}', '{closes}', '{settled}', 1, 2, 3, 0);
+                VALUES ({id}, {rounds[i].GameId}, {id}, 3, 50000, 10000, 100, 1000, '{opens}', '{closes}', '{closes}', '{settled}', 1, 2, 3, 0);
                 INSERT INTO game.round_player (round_id, player_id, side, stake, bets, refund, payout, rake, placed_at)
                 VALUES ({id}, {rounds[i].PlayerId}, 1, 1000, 1, 0, {1_000 + rounds[i].Net}, 0, '{opens}');
 
@@ -387,7 +440,11 @@ public sealed class GenBTaiXiuRankingTests(PostgresFixture fixture)
     }
 
     /// <summary>A Tài Xỉu round of one player: when it was settled, and what the player won or lost in it.</summary>
-    private sealed record Round(long PlayerId, DateTimeOffset SettledAt, long Net);
+    /// <summary>Tài Xỉu 100 and Tài Xỉu MD5: the games whose rounds are laid.</summary>
+    private const short Classic = 100;
+    private const short Md5 = 2100;
+
+    private sealed record Round(long PlayerId, DateTimeOffset SettledAt, long Net, short GameId = Classic);
 
     /// <summary>A pop of <paramref name="GameId"/> decided at <paramref name="DecidedAt"/>: popped (2) with its shares, or cancelled (3).</summary>
     private sealed record Pop(short GameId, DateTimeOffset DecidedAt, short Status, (long PlayerId, string Name, long Won)[] Shares);

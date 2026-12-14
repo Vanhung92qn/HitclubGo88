@@ -3,6 +3,41 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Tài Xỉu MD5 bước M3c: lịch sử cược `vgmn_101` và xếp hạng `top/vgmn_101` đọc ván 2100 (nhánh `portal/tx-md5`)
+
+- **Việc:** hai tuyến REST đời B mà cửa sổ MD5 gọi (hợp đồng `docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md` §8). Cả hai đã có sẵn ở làn Phương
+  ngữ (C7a, C7c) và rẽ theo gid; gid 101 trước đây rơi vào nhánh rỗng.
+- **Tệp:** `TaiXiuBetHistoryStore`, `TaiXiuRankingStore` (Infrastructure); `SimmsJsonRest.History`, `SimmsJsonRest.Ranking` (Api); bài
+  `GenBBetHistoryTests`, `GenBTaiXiuRankingTests` (Identity).
+- **Nghiệp vụ:**
+  - Lịch sử `vgmn_101`: các ván 2100 của người giữ phiên.
+    - Ván đã quyết toán: có xúc xắc.
+    - Ván huỷ-hoàn cả ván: một dòng riêng. Hoàn = tiền cược, nhận 0, lãi 0, `result` rỗng. Ô MD5 ẩn xúc xắc khi dòng không có
+      (`T106/LSCTXItemMD5.ts:35-59`, Go88 và Hitclub cùng dòng).
+    - Ván còn sống (đang nhận cược, đã đóng chờ trả) không hiện.
+  - `vgmn_100` giữ nguyên: chỉ ván 100 đã quyết toán. Kho đọc nhận gid và cờ "kèm ván hoàn" làm tham số (tầng họ không ghi cứng gid, §2).
+  - Xếp hạng `top/vgmn_101/{daily,weekly}/win` = lãi ròng các ván 2100, cùng cách cộng với Tài Xỉu 100 (`TaiXiuWinnersAsync`).
+    - `TaiXiuRankingStore` nhận gid. Hàm dựng một tham số giữ gid 100 cho Sunwin; DI của Sunwin vẫn chọn nó vì `short` không có trong DI.
+    - Bản 2100 là một singleton keyed theo `TaiXiuMd5Game.GameId`.
+  - `top-jp/vgmn_101/…` rỗng: MD5 không có hũ; popup ẩn bảng trái của MD5 (Go88 PXH:442, Hitclub PXH:444).
+- **Cạm bẫy khi viết bài:**
+  - `uq_round_live`: mỗi game chỉ MỘT ván sống (status 1, 2, 5). Seed ban đầu có cả ván đang nhận cược lẫn ván đã đóng ⇒ `23505`. Giữ ván
+    đã đóng chờ trả (đã có tiền trả ghi sẵn, dễ lộ nhầm hơn).
+  - `ck_round_frozen`: ván huỷ cũng phải có `closed_at`.
+  - Tuyến xếp hạng trước kia dùng `top/vgmn_101/daily/win` làm ví dụ "gid chưa phục vụ ⇒ rỗng". Đổi sang `top/vgmn_206/weekly/win`.
+- **Kiểm:**
+  - build `Platform.slnx --no-incremental`: 0 cảnh báo / 0 lỗi.
+  - Architecture 96/96.
+  - Identity `GenBBetHistoryTests` + `GenBTaiXiuRankingTests` + `LobbyEndpointContractTests` + `GenBBoardsTests`: 21/21.
+    `LobbyEndpointContractTests` gọi xếp hạng qua DI thật của host Sunwin ⇒ chứng minh DI chọn hàm dựng một tham số.
+  - Api `MiniGameRankingTests` 15/15.
+  - Ledger `TaiXiuRankingStoreTests` + `CrowdBigEntryTopTests` + `LobbyGoldenBoardTests` + `LobbyAutoNewsTests`: 22/22.
+- **Đột biến** (mỗi phép ĐỎ, khôi phục bằng ghi tệp mới):
+  - H1: `vgmn_101` đọc gid 100 ⇒ bài lịch sử MD5 ĐỎ;
+  - H2: `vgmn_101` bỏ ván hoàn (`withRefunded: false`) ⇒ bài lịch sử MD5 ĐỎ;
+  - R1: kho xếp hạng keyed 2100 đọc gid 100 ⇒ bài xếp hạng MD5 ĐỎ.
+- Không đụng tiền, không migration, không đổi dây socket. Công tắc 2100 vẫn CHẶN (mục M3b commit 3).
+
 ## 2026-12-14 — Tài Xỉu MD5 bước M3b, commit 3: bài quyết toán chập chờn — chưa tái hiện; mỗi lần `SettleAsync` trả `false` giờ nói lý do (nhánh `portal/tx-md5`)
 
 - **Việc:** bước 1–2 cách đào của lead cho bài PG `A_settlement_sent_again_or_twice_at_once_or_after_one_that_failed_pays_once` (đỏ MỘT lần
@@ -51,6 +86,12 @@ Mục mới nhất ở trên cùng.
      độ lệch VM–Windows (1,0–1,3 s, làn Live đo) không thể làm câu này sai. Nó chỉ làm sai được nếu đồng hồ DB bị chỉnh lùi.
      - Lý do in thêm giờ máy và độ lệch máy − DB lúc từ chối, như lead yêu cầu.
      - Đo lúc soát: máy − DB khoảng 0–40 ms, sai số khứ hồi `docker exec` khoảng 300 ms.
+     - Lead hỏi thêm: `clock.at` được đọc ở đâu.
+       - Ở `TryAcquireLeaseAsync` và ở câu mở ván, nó là CTE `WITH clock AS (SELECT clock_timestamp())` trong CÙNG một câu, chạy tự
+         commit. Không có câu đọc trước rồi dùng sau.
+       - CTE này được tính một lần (hàm volatile ⇒ PostgreSQL lưu kết quả lại). Nếu câu phải chờ khoá dòng `game.lease`, mốc cũ đi đúng
+         bằng thời gian chờ đó. Thời gian chờ bị chặn bởi `QuickStatement` (2 s) và `lock_timeout` (5 s).
+       - Bài thuê 5 phút trên DB riêng của nó, không ai tranh dòng thuê ⇒ hạn sớm đi vài giây cũng không chạm được bài 520 ms.
   2. **Lệnh cho lượt PG soát của lead** (trong `backend/`, đặt `ConnectionStrings__PlatformTest` và `PLATFORM_REQUIRE_DATABASE=1`; build
      trước, rồi `--no-build`):
      - đúng một bài (đã kiểm: 1 bài):

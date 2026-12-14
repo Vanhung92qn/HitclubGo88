@@ -1,4 +1,5 @@
 using Games.TaiXiu.Classic;
+using Games.TaiXiu.Md5;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Platform.Core.Identity;
 using Platform.Core.Time;
@@ -19,8 +20,10 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// <item>Jackpot: each name's shares of the pops decided in it (JackpotStore.ReadTopWinnersAsync), the names the 1013 lists.</item>
 /// <item>The day and the week are the business ones (CLAUDE.md rule 14): BusinessCalendar's day, and its week from Monday 00:00 in
 /// Vietnam (the portal lead, 2026-12-14).</item>
-/// <item>A game these do not serve, or a period the client never asks for, is an empty list: the popup shows "no data". Tài Xỉu MD5
-/// (its own lane) adds its gid to <see cref="RankingWinsAsync"/> and <see cref="RankingJackpotsAsync"/>.</item>
+/// <item>Tài Xỉu MD5 (<c>vgmn_101</c>, GameReplace.TaiXiuMD5Variant.gameID: PXH:181; the lane's M3c, HOP-DONG-TAI-XIU-MD5.md §8): "Tổng
+/// thắng" as Tài Xỉu's, from the rounds of 2100. It has no jackpot: its jackpot tab is the empty list of a game not served. (Its popup
+/// hides its left board for it, PXH:428-444.)</item>
+/// <item>A game these do not serve, or a period the client never asks for, is an empty list: the popup shows "no data".</item>
 /// </list>
 /// No <c>date</c>, <c>next</c> or <c>prev</c> in the answer: with the three the popup would show a date picker (PXH:756-773).
 /// </summary>
@@ -49,6 +52,8 @@ internal static partial class SimmsJsonRest
         // Sunwin's lobby registers the same (LobbyEndpoints): whichever comes first is the one.
         services.TryAddSingleton<ITaiXiuRanking, TaiXiuRankingStore>();
         services.TryAddSingleton<JackpotStore>();
+        services.TryAddKeyedSingleton<ITaiXiuRanking>(
+            TaiXiuMd5Game.GameId, (provider, _) => new TaiXiuRankingStore(provider.GetRequiredService<Npgsql.NpgsqlDataSource>(), TaiXiuMd5Game.GameId));
     }
 
     /// <summary>The "Tổng thắng" tab: <paramref name="gid"/>'s net winners over <paramref name="period"/>.</summary>
@@ -69,6 +74,7 @@ internal static partial class SimmsJsonRest
         return gid switch
         {
             TaiXiuHistory => await TaiXiuWinnersAsync(services.GetRequiredService<ITaiXiuRanking>(), from, until, ct),
+            TaiXiuMd5History => await TaiXiuWinnersAsync(services.GetRequiredKeyedService<ITaiXiuRanking>(TaiXiuMd5Game.GameId), from, until, ct),
             _ => new TopReply(Ok, OkCode, "", []),
         };
     }

@@ -2,7 +2,7 @@
 
 Ngày: 2026-12-14 · Trạng thái: ĐÃ SOÁT — lead cổng duyệt hướng ngày 2026-12-14 (bước M2 của làn TX MD5). Khung và người kể: M3a
 (`TaiXiuMd5SimmsJsonWire`, `TaiXiuNarrator`); host 2100, lệnh, `2009`, ba câu từ chối: M3b (`TaiXiuMd5Hosting`, `TaiXiuMd5Commands`,
-`TaiXiuMd5Bets`); REST, e2e: M3c–M3d.
+`TaiXiuMd5Bets`); REST lịch sử cược và xếp hạng: M3c (`SimmsJsonRest.History`, `SimmsJsonRest.Ranking`); e2e: M3d.
 
 Mục lục: 0 Luật và quyết định · 1 Socket, phong bì, định tuyến · 2 Lệnh client gửi · 3 Khung server gửi · 4 Nhịp ván · 5 Chuỗi MD5 ·
 6 Không lộ · 7 Số dư · 8 REST và cấu hình · 9 So với Tài Xỉu 100 đời B · 10 Hitclub khác gì · 11 Câu hỏi mở
@@ -369,8 +369,8 @@ Chế độ nặn: `2006` khoá vẽ số dư tới lúc lộ (TXM:784) ⇒ `317
 
 | Thứ | Client | Ta |
 |---|---|---|
-| Lịch sử cược (nút LSC) | `SlotLSCView.showData("vgmn_101")` (TXM:525-537) | REST lịch sử cược đời B của làn Phương ngữ (C7a) rẽ theo gid. Thêm nhánh `vgmn_101` ở M3 (đọc ván 2100 đã quyết toán; dòng huỷ = hoàn) |
-| Xếp hạng (nút Rank) | `showPopupXepHangGame(101)` (TXM:454-459) ⇒ `rankingConfig.urlRanking` theo gid | Hai tuyến xếp hạng đời B của làn Phương ngữ (C7c: `RankingWinsAsync`, `RankingJackpotsAsync`, rẽ theo gid; gid chưa phục vụ ⇒ rỗng). M3: nhánh 101 ở tab Tổng thắng (nguồn đọc ván 2100 đã quyết toán, cộng bằng `TaiXiuWinnersAsync`); tab hũ để rỗng (không hũ) |
+| Lịch sử cược (nút LSC) | `SlotLSCView.showData("vgmn_101")` (TXM:525-537) | REST lịch sử cược đời B của làn Phương ngữ (C7a) rẽ theo gid. **M3c**: nhánh `vgmn_101` đọc ván 2100 của người giữ phiên (`TaiXiuBetHistoryStore.ReadPageAsync(2100, withRefunded: true, …)`): ván đã quyết toán, kèm xúc xắc; ván huỷ-hoàn cả ván là một dòng riêng: hoàn = tiền cược, nhận 0, lãi 0, `result` rỗng (ô MD5 ẩn xúc xắc khi không có, T106/LSCTXItemMD5.ts:35-59). Ván còn sống (đang nhận cược, đã đóng chờ trả) không hiện. `vgmn_100` giữ nguyên: chỉ ván 100 đã quyết toán |
+| Xếp hạng (nút Rank) | `showPopupXepHangGame(101)` (TXM:454-459) ⇒ `rankingConfig.urlRanking` theo gid | Hai tuyến xếp hạng đời B của làn Phương ngữ (C7c: `RankingWinsAsync`, `RankingJackpotsAsync`, rẽ theo gid; gid chưa phục vụ ⇒ rỗng). Popup gọi bằng `GameReplace.TaiXiuMD5Variant.gameID` = `vgmn_101` (PXH:180-181). **M3c**: `top/vgmn_101/{daily,weekly}/win` = lãi ròng các ván 2100 (một `TaiXiuRankingStore` gid 2100, đăng ký keyed theo 2100; cộng bằng `TaiXiuWinnersAsync`); `top-jp/vgmn_101/…` rỗng (không hũ; popup ẩn bảng trái của MD5, PXH:428-444) |
 | Top (màu chat) | `GPM.getTopTXMd5` gọi `top_user_url?type=turnover&from=0&size=20&gid=vgmn_101` mỗi `2005` (GPM:859-891) | `top_user_url` không phục vụ (lối webcc tắt) ⇒ client không gọi. Không làm |
 | FAQ luật / hướng dẫn kiểm | `showPopupFAQRemote("taiXiuMD5")`, `("taiXiuMD5GuideCheck")` (TXM:539-556, 1794-1809) | `popupFAQRemoteConfig` = `{}` (C7b) ⇒ nút không có nội dung. Ảnh luật mới = người chơi thấy ⇒ chủ duyệt (mục 11) |
 | `gameReplaceConfig.taiXiuMd5` | GRV:1-60 | Không gửi: mặc định của client đúng |
@@ -411,6 +411,9 @@ Không khác ở dây MD5. `diff` ngày 2026-12-14:
 - MGN: bảng toạ độ icon theo màn. Lệch số dòng −5 ở chỗ chuyển lỗi: Go88 MGN:947-949 = Hitclub MGN:942-944.
 - MCH (Hitclub `T643/`): enum `TAIXIU_MD5` cùng dòng 57-68, `TAIXIU_MD5 = 101` cùng dòng 101, `"vgmn_101"` dòng 147.
   - `SUBSCRIBLE_TAIXIU_MD5_LOBBY = 2011`: Go88 dòng 251, Hitclub dòng 249.
+- REST (M3c, mục 8), đọc cả hai ngày 2026-12-14: `showData(GameReplace.TaiXiuMD5Variant.gameID)` cùng TXM:535; ô lịch sử `LSCTXItemMD5`
+  ẩn xúc xắc khi `result` rỗng ở cùng dòng 35-59; popup xếp hạng gọi bằng `TaiXiuMD5Variant.gameID` ở Go88 PXH:181 = Hitclub PXH:183, ẩn
+  bảng trái của MD5 ở Go88 PXH:442 = Hitclub PXH:444.
 
 ## 11. Câu hỏi mở
 

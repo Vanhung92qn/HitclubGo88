@@ -97,6 +97,70 @@ public sealed class GenBBetHistoryTests(PostgresFixture fixture)
         Assert.Equal("Tổng đặt Xỉu 20,000 - Hoàn trả 0 - Nhận 39,800", theirRows[0].GetProperty("_source").GetProperty("game_your_bet").GetString());
     }
 
+    /// <summary>
+    /// Tài Xỉu MD5's history (<c>vgmn_101</c>; HOP-DONG-TAI-XIU-MD5.md §8, the lane's M3c): the session holder's rounds of 2100 that ended —
+    /// settled with their dice, and refunded whole as a row of its own: its stake back, a net of 0, no dice (T106/LSCTXItemMD5.ts:35-59
+    /// hides them). A round waiting to be paid is not there, and neither version's rounds are in the other's history.
+    /// </summary>
+    [Fact]
+    public async Task Tai_xiu_md5_s_history_is_the_session_holders_settled_and_refunded_rounds_of_2100_alone()
+    {
+        await using var api = await ApiAsync();
+        var client = api.CreateClient();
+        var me = await SignUpAsync(api, "histmd501", "histshowmd1");
+        var other = await SignUpAsync(api, "histmd502", "histshowmd2");
+
+        // Of 2100: settled (601, 602), refunded whole (604, frozen while taking bets), and the one live round (uq_round_live): closed, its
+        // payouts written, not yet paid (603). Of 100: one settled (606).
+        await LayEndedRoundsAsync(
+            api.Db,
+            $"""
+            INSERT INTO game.round (id, game_id, sid, status, bet_ms, pay_ms, rake_bp, min_stake, opens_at, closes_at, closed_at, settled_at,
+                                    voided_at, die1, die2, die3, matched) OVERRIDING SYSTEM VALUE
+            VALUES (11, 2100, 601, 3, 50000, 15000, 0, 1000, '2026-12-14T02:00:00Z', '2026-12-14T02:00:50Z', '2026-12-14T02:00:50Z', '2026-12-14T02:00:59Z', NULL, 6, 5, 4, 0),
+                   (12, 2100, 602, 3, 50000, 15000, 0, 1000, '2026-12-14T02:02:00Z', '2026-12-14T02:02:50Z', '2026-12-14T02:02:50Z', '2026-12-14T02:02:59Z', NULL, 1, 2, 3, 0),
+                   (13, 2100, 603, 2, 50000, 15000, 0, 1000, '2026-12-14T02:04:00Z', '2026-12-14T02:04:50Z', '2026-12-14T02:04:50Z', NULL, NULL, 2, 2, 2, 0),
+                   (14, 2100, 604, 4, 50000, 15000, 0, 1000, '2026-12-14T02:06:00Z', '2026-12-14T02:06:50Z', '2026-12-14T02:06:20Z', NULL, '2026-12-14T02:06:30Z', NULL, NULL, NULL, NULL),
+                   (16, 100, 606, 3, 50000, 10000, 100, 1000, '2026-12-14T02:10:00Z', '2026-12-14T02:10:50Z', '2026-12-14T02:10:50Z', '2026-12-14T02:11:00Z', NULL, 3, 3, 3, 4000);
+            INSERT INTO game.round_player (round_id, player_id, side, stake, bets, refund, payout, rake, placed_at)
+            VALUES (11, {me.PlayerId}, 1, 10000, 1, 0, 19800, 0, '2026-12-14T02:00:10Z'),
+                   (11, {other.PlayerId}, 2, 4000, 1, 0, 0, 0, '2026-12-14T02:00:20Z'),
+                   (12, {me.PlayerId}, 2, 5000, 2, 0, 0, 0, '2026-12-14T02:02:10Z'),
+                   (13, {me.PlayerId}, 1, 3000, 1, 0, 5940, 0, '2026-12-14T02:04:10Z'),
+                   (16, {me.PlayerId}, 2, 2000, 1, 0, 0, 0, '2026-12-14T02:10:10Z');
+            INSERT INTO game.round_player (round_id, player_id, side, stake, bets, placed_at)
+            VALUES (14, {me.PlayerId}, 1, 7000, 1, '2026-12-14T02:06:10Z');
+            """);
+
+        using var page = await HistoryAsync(client, me.Session, from: 0, size: 6, "vgmn_101");
+
+        var (rows, total) = AssertPage(page);
+        Assert.Equal(3, total);
+        Assert.Equal(3, rows.Count);
+        // Newest first. 604: refunded whole, 7,000 back. 602: Xỉu 5,000 lost. 601: Tài 10,000 won ⌊1.98 × 10,000⌋ = 19,800, +9,800.
+        AssertTaiXiuRow(rows[0], 604, "2026-12-14T02:06:10Z", 7_000, 0, "Tổng đặt Tài 7,000 - Hoàn trả 7,000 - Nhận 0", "Draw", null);
+        AssertTaiXiuRow(rows[1], 602, "2026-12-14T02:02:10Z", 5_000, -5_000, "Tổng đặt Xỉu 5,000 - Hoàn trả 0 - Nhận 0", "Lose", (1, 2, 3));
+        AssertTaiXiuRow(rows[2], 601, "2026-12-14T02:00:10Z", 10_000, 9_800, "Tổng đặt Tài 10,000 - Hoàn trả 0 - Nhận 19,800", "Win", (6, 5, 4));
+
+        // A page of one, skipping two: the oldest, the same total.
+        using var last = await HistoryAsync(client, me.Session, from: 2, size: 1, "vgmn_101");
+        var (lastRows, lastTotal) = AssertPage(last);
+        Assert.Equal(3, lastTotal);
+        Assert.Equal(601, Assert.Single(lastRows).GetProperty("_source").GetProperty("id").GetInt64());
+
+        // The other player's own: its one loss.
+        using var theirs = await HistoryAsync(client, other.Session, from: 0, size: 6, "vgmn_101");
+        var (theirRows, theirTotal) = AssertPage(theirs);
+        Assert.Equal(1, theirTotal);
+        AssertTaiXiuRow(Assert.Single(theirRows), 601, "2026-12-14T02:00:20Z", 4_000, -4_000, "Tổng đặt Xỉu 4,000 - Hoàn trả 0 - Nhận 0", "Lose", (6, 5, 4));
+
+        // Tài Xỉu 100's history: its own round alone — and never a refunded one.
+        using var classic = await HistoryAsync(client, me.Session, from: 0, size: 6, "vgmn_100");
+        var (classicRows, classicTotal) = AssertPage(classic);
+        Assert.Equal(1, classicTotal);
+        Assert.Equal(606, Assert.Single(classicRows).GetProperty("_source").GetProperty("id").GetInt64());
+    }
+
     [Fact]
     public async Task The_mini_slots_history_is_the_session_holders_spins_with_their_symbols_as_a_json_string()
     {
@@ -215,10 +279,19 @@ public sealed class GenBBetHistoryTests(PostgresFixture fixture)
         Assert.Equal(0, AssertPage(reply).Total);
     }
 
+    /// <param name="dice">Null for a round refunded whole: the row has no <c>result</c> (the MD5 cell then hides its dice).</param>
     private static void AssertTaiXiuRow(
-        JsonElement row, long sid, string at, long stake, long net, string yourBet, string ticket, (int First, int Second, int Third) dice)
+        JsonElement row, long sid, string at, long stake, long net, string yourBet, string ticket, (int First, int Second, int Third)? dice)
     {
-        AssertKeys(row, "_source", "result");
+        if (dice is null)
+        {
+            AssertKeys(row, "_source");
+        }
+        else
+        {
+            AssertKeys(row, "_source", "result");
+        }
+
         var source = row.GetProperty("_source");
         AssertKeys(source, "id", "created_time_ts", "game_stake", "game_winlost", "game_your_bet", "game_ticket_status");
         Assert.Equal(sid, source.GetProperty("id").GetInt64());
@@ -227,6 +300,11 @@ public sealed class GenBBetHistoryTests(PostgresFixture fixture)
         Assert.Equal(net, source.GetProperty("game_winlost").GetInt64());
         Assert.Equal(yourBet, source.GetProperty("game_your_bet").GetString());
         Assert.Equal(ticket, source.GetProperty("game_ticket_status").GetString());
+        if (dice is null)
+        {
+            return;
+        }
+
         var result = row.GetProperty("result");
         AssertKeys(result, "dice1", "dice2", "dice3");
         Assert.Equal(dice, (result.GetProperty("dice1").GetInt32(), result.GetProperty("dice2").GetInt32(), result.GetProperty("dice3").GetInt32()));

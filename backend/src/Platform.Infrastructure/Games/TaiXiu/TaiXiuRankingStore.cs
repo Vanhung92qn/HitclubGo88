@@ -8,10 +8,18 @@ namespace Platform.Infrastructure.Games.TaiXiu;
 
 /// <summary>
 /// Tài Xỉu's daily ranking from the settled rounds' positions (game.round_player) and the big names' entries in them
-/// (game.crowd_chunk, P7d).
+/// (game.crowd_chunk, P7d), of one game of the family: Tài Xỉu 100 (Sunwin's lobby, the generation-B ranking of 100), or Tài Xỉu MD5
+/// 2100 (the generation-B ranking of 101; it has no crowd, so no big names).
 /// </summary>
-public sealed class TaiXiuRankingStore(NpgsqlDataSource dataSource) : ITaiXiuRanking
+/// <param name="gameId">The game whose rounds are read.</param>
+public sealed class TaiXiuRankingStore(NpgsqlDataSource dataSource, short gameId) : ITaiXiuRanking
 {
+    /// <summary>Tài Xỉu 100's: what the container builds when it is asked for <see cref="ITaiXiuRanking"/>.</summary>
+    public TaiXiuRankingStore(NpgsqlDataSource dataSource)
+        : this(dataSource, TaiXiuClassicGame.GameId)
+    {
+    }
+
     public async Task<RankingDelta> ReadNetWinningsAsync(
         DateTimeOffset settledFrom, DateTimeOffset settledUntil, long afterSid, int maxRounds, CancellationToken cancellationToken)
     {
@@ -66,7 +74,7 @@ public sealed class TaiXiuRankingStore(NpgsqlDataSource dataSource) : ITaiXiuRan
                              ON b.request_id = c.request_id AND b.round_id = c.round_id AND b.amount = c.amounts[1]) AS w ON true
               LEFT JOIN identity.player AS pl ON pl.id = w.player_id
             """);
-        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = TaiXiuClassicGame.GameId });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = settledFrom.ToUniversalTime() });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = settledUntil.ToUniversalTime() });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = afterSid });

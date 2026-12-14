@@ -3,6 +3,8 @@ using System.Text.Json;
 using Games.Slots;
 using Games.Slots.MiniPoker;
 using Games.TaiXiu;
+using Games.TaiXiu.Classic;
+using Games.TaiXiu.Md5;
 using Games.XocDia.LiveSevenGates;
 using Platform.Core.Identity;
 using Platform.Infrastructure.Games.Slots;
@@ -12,8 +14,8 @@ using Platform.Infrastructure.Games.TrenDuoi;
 namespace Platform.Api.Dialects.SimmsJson;
 
 /// <summary>
-/// The generation-B bet history (Pha 3 step 7, C7a; docs/cong/go88/THIET-KE-SOCKET-MINI.md §3.5): the history button of Tài Xỉu, Mini Poker,
-/// Kim Cương and Trên Dưới. [H] T075/SlotLSCView.showData: <c>GET {bet_history_url}/?from=&amp;size=&amp;game_id=vgmn_N</c>, the session in
+/// The generation-B bet history (Pha 3 step 7, C7a; docs/cong/go88/THIET-KE-SOCKET-MINI.md §3.5): the history button of Tài Xỉu, Tài Xỉu
+/// MD5 (the lane's M3c), Mini Poker, Kim Cương and Trên Dưới. [H] T075/SlotLSCView.showData: <c>GET {bet_history_url}/?from=&amp;size=&amp;game_id=vgmn_N</c>, the session in
 /// <c>X-TOKEN</c> (T606/GameHTTPManager.sendGetHttpRequestWithToken). The client reads <c>data</c> (null ⇒ "Không thể kết nối đến máy chủ,
 /// xin thử lại.") and <c>total</c>, its page count; each row's <c>_source</c> and, for Tài Xỉu, <c>result</c> (SlotLSCView.reloadWithData).
 /// <list type="bullet">
@@ -24,7 +26,7 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// (T090/TableCellLSCKimCuong.ts:30, T093/TableCellLSCMiniPoker.ts:39). <c>game_ticket_status</c> follows it; a Trên Dưới session still
 /// open is "Running" (the cell: "Chưa Có Kết Quả").</item>
 /// </list>
-/// Contracts: HOP-DONG-TAI-XIU.md §6, HOP-DONG-MINI-SLOT.md §7.1, HOP-DONG-TREN-DUOI.md §7.
+/// Contracts: HOP-DONG-TAI-XIU.md §6, HOP-DONG-TAI-XIU-MD5.md §8, HOP-DONG-MINI-SLOT.md §7.1, HOP-DONG-TREN-DUOI.md §7.
 /// </summary>
 internal static partial class SimmsJsonRest
 {
@@ -36,6 +38,10 @@ internal static partial class SimmsJsonRest
 
     /// <summary>The games the history serves, by the name the client asks with ([H] MessageCardGameHandler.ts:143-144, GameIDLobby).</summary>
     private const string TaiXiuHistory = "vgmn_100";
+
+    /// <summary>Tài Xỉu MD5: its window asks with GameReplace.TaiXiuMD5Variant.gameID (T105/TaiXiuMd5Controller.ts:535), "vgmn_101" unless
+    /// gameReplaceConfig says otherwise — we never send it (MessageCardGameHandler.ts:147, T607/GameReplaceVariant.ts:62).</summary>
+    private const string TaiXiuMd5History = "vgmn_101";
     private const string MiniPokerHistory = "vgmn_199";
     private const string KimCuongHistory = "vgmn_202";
     private const string TrenDuoiHistory = "vgmn_206";
@@ -69,7 +75,11 @@ internal static partial class SimmsJsonRest
         var services = http.RequestServices;
         return query["game_id"].ToString() switch
         {
-            TaiXiuHistory => await TaiXiuBetsAsync(services.GetRequiredService<TaiXiuBetHistoryStore>(), session.PlayerId, skip, take, ct),
+            TaiXiuHistory => await TaiXiuBetsAsync(
+                services.GetRequiredService<TaiXiuBetHistoryStore>(), TaiXiuClassicGame.GameId, withRefunded: false, session.PlayerId, skip, take, ct),
+            // A refunded round is a row of its own: the MD5 cell hides the dice of a row without them (T106/LSCTXItemMD5.ts:35-59).
+            TaiXiuMd5History => await TaiXiuBetsAsync(
+                services.GetRequiredService<TaiXiuBetHistoryStore>(), TaiXiuMd5Game.GameId, withRefunded: true, session.PlayerId, skip, take, ct),
             MiniPokerHistory => await SlotBetsAsync(services.GetRequiredService<SlotHistoryStore>(), session.PlayerId, MiniPokerMachine.Gid, skip, take, ct),
             // The generation-B Kim Cương is 202 to its client and runs as 2202 (docs/cong/go88/THIET-KE-SOCKET-MINI.md §3.1).
             KimCuongHistory => await SlotBetsAsync(services.GetRequiredService<SlotHistoryStore>(), session.PlayerId, SlotMachines.KimCuongAnyTwoGid, skip, take, ct),
@@ -78,12 +88,13 @@ internal static partial class SimmsJsonRest
         };
     }
 
-    private static async Task<BetHistoryReply> TaiXiuBetsAsync(TaiXiuBetHistoryStore store, long playerId, int skip, int take, CancellationToken ct)
+    private static async Task<BetHistoryReply> TaiXiuBetsAsync(
+        TaiXiuBetHistoryStore store, short gameId, bool withRefunded, long playerId, int skip, int take, CancellationToken ct)
     {
-        var (items, count) = await store.ReadPageAsync(playerId, skip, take, ct);
+        var (items, count) = await store.ReadPageAsync(gameId, withRefunded, playerId, skip, take, ct);
         return new BetHistoryReply(Ok, OkCode, "", [.. items.Select(bet => new BetHistoryRow(
             new BetHistorySource(bet.Sid, bet.PlacedAt.ToUnixTimeMilliseconds(), bet.Stake, bet.Net, TaiXiuYourBet(bet), TicketOf(bet.Net)),
-            new BetHistoryDice(bet.Dice.First, bet.Dice.Second, bet.Dice.Third)))], count);
+            bet.Dice is { } dice ? new BetHistoryDice(dice.First, dice.Second, dice.Third) : null))], count);
     }
 
     /// <summary>
