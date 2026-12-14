@@ -33,6 +33,10 @@ public sealed record HitGame(
     /// it carries the maintenance code like the round frames do.</summary>
     public int UpdateCmd => InitialCmd + 7;
 
+    /// <summary>The jackpot event (15100 / 14100, SEND_EVENT_JACKPOT_INFO: T099/TXLiveMessage.ts:22, T775/XDLiveMessage.ts:24): not read
+    /// by the feed; only the monitor's frame recorder keeps it (<see cref="HitFrameRecorder"/>).</summary>
+    public int JackpotCmd => InitialCmd + 100;
+
     /// <summary>Tài Xỉu Live — a native dealer table on zone MiniGame2. The TX gateway plugin differs per operator: HITCLUB
     /// uses "taixiu_live_gateway_plugin", B52 "taixiu_chanle_live_gateway_plugin" (its TX Live carries Chẵn/Lẻ gates too) —
     /// both settle on the same 15006 with three dice d1 d2 d3, so the result read is identical.</summary>

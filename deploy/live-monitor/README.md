@@ -146,6 +146,23 @@ skip its 15-minute relogin browser.
 After a pause of more than a few hours the session is dead (B52 ~19 h, HITCLUB the same TTL): log in once over noVNC (captcha)
 and the keeper pushes the fresh token itself, as on the first day.
 
+## HITCLUB frame recorder (`--hit-frames-dir`, off by default)
+
+For docs/cong/THIET-KE-LIVE-DOI-B.md §7 measurement 8: what the HITCLUB upstream sends when a Live jackpot pays. With
+`--hit-frames-dir=/app/hit-frames` on the monitor's `docker run` (that is `/opt/live-monitor/hit-frames` on the host), the HITCLUB
+feed (1310 / 1311 only; never B52) also writes, per game, `hit-frames-<game>.jsonl`, one line a frame
+`{at, game, cmd, sid, capture, frame}`:
+
+- a round whose opening frame (15005 / 14005) says `iJp` is captured from that frame to the next opening: its opening, its result
+  (15006 / 14006) and the jackpot event (15100 / 14100), `capture` = `jackpot`; plus the game's first ordinary round, `ordinary`, to compare;
+- at most 5 jackpot rounds a game and 5 MB a file, then that game stops (said once in `docker logs live-monitor`); no rotation;
+- the seed's access token and the feed account's id are masked out of every frame (`***token***`, `***account***`); a connection whose
+  token or account id cannot be read writes nothing (a Warning, once a game);
+- a write that fails is logged and ends that game's recording; the feed goes on.
+
+`refresh.sh` does not pass the flag: adding it is a monitor change (lead + owner). Start line in `docker logs live-monitor`:
+`== HITCLUB frame recorder on: /app/hit-frames …`. Once the captures are taken, drop the flag again; the files stay until removed by hand.
+
 ## Redeploy
 
 - **Dashboard/monitor code**: publish `backend/tools/live-monitor` self-contained linux-x64, gzip, scp to

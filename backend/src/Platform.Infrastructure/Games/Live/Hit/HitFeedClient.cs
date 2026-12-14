@@ -24,8 +24,13 @@ namespace Platform.Infrastructure.Games.Live.Hit;
 /// later, ~960 times an hour per game, until a fresh token was seeded): said once, retried every <see cref="DeadSeedBackoff"/> or at
 /// once on a fresh seed, and readable (<see cref="SeedDeadSince"/>).
 /// </para>
+/// <para>
+/// The live monitor alone may hand it a <see cref="HitFrameRecorder"/> (its flag <c>--hit-frames-dir</c>, off by default): the round
+/// frames around jackpot rounds then also go, masked, to a file. Nothing else here depends on it.
+/// </para>
 /// </summary>
-public sealed partial class HitFeedClient(ILiveRoundStore rounds, SunwinProxy proxy, TimeProvider time, ILogger<HitFeedClient> logger)
+public sealed partial class HitFeedClient(
+    ILiveRoundStore rounds, SunwinProxy proxy, TimeProvider time, ILogger<HitFeedClient> logger, HitFrameRecorder? recorder = null)
 {
     private const int DataOpcode = 5;       // [5, {body}]
     private const int ZonePluginOpcode = 6; // ["6", zone, plugin, {cmd}]
@@ -213,7 +218,10 @@ public sealed partial class HitFeedClient(ILiveRoundStore rounds, SunwinProxy pr
 
         using var connection = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         // While the seed looks dead, a connection's own lines are said at Debug: the one Warning of the streak says it all.
-        var state = new HitConnection(time.GetUtcNow(), memory.RoundSilenceLimit, memory.SeedDeadSince is null ? LogLevel.Information : LogLevel.Debug);
+        var state = new HitConnection(time.GetUtcNow(), memory.RoundSilenceLimit, memory.SeedDeadSince is null ? LogLevel.Information : LogLevel.Debug)
+        {
+            Secrets = recorder is null ? null : new HitFrameSecrets(HitFrameSecrets.TokenOf(seed.AuthFrame), null),
+        };
         var keepAlive = KeepAliveLoopAsync(socket, sendLock, game.Zone, connection.Token);
         var reseeder = ReconnectWhenStaleAsync(game.GameId, seeds, seed.Generation, connection, cancellationToken);
         var watchdog = DataWatchdogAsync(game.GameId, state, memory, connection);
@@ -407,6 +415,12 @@ public sealed partial class HitFeedClient(ILiveRoundStore rounds, SunwinProxy pr
 
             if (opcode == AuthAckOpcode && !subscribed)
             {
+                if (state.Secrets is { } secrets)
+                {
+                    // The ack's uid is the feed account's id: the recorder masks it too.
+                    state.Secrets = secrets with { AccountId = AccountIdOf(root) };
+                }
+
                 foreach (var frame in game.SubscribeFrames())
                 {
                     await SendTextAsync(socket, sendLock, frame, cancellationToken).ConfigureAwait(false);
@@ -454,6 +468,11 @@ public sealed partial class HitFeedClient(ILiveRoundStore rounds, SunwinProxy pr
             }
 
             return subscribed;
+        }
+
+        if (recorder is not null && state.Secrets is { } frameSecrets && (cmd == game.OpenCmd || cmd == game.ResultCmd || cmd == game.JackpotCmd))
+        {
+            recorder.Heard(game, cmd, Long(inner, "sid"), Bool(inner, "iJp"), Encoding.UTF8.GetString(payload.Span), frameSecrets);
         }
 
         if (cmd == game.InitialCmd)
@@ -600,6 +619,13 @@ public sealed partial class HitFeedClient(ILiveRoundStore rounds, SunwinProxy pr
     internal static bool Bool(JsonElement body, string name) =>
         body.TryGetProperty(name, out var e) && e.ValueKind == JsonValueKind.True;
 
+    /// <summary>The uid of the auth acknowledgement <c>[1, true, 0, uid, zone, null]</c>, a string or a number, or null.</summary>
+    private static string? AccountIdOf(JsonElement ack) =>
+        ack.GetArrayLength() < 4 ? null
+        : ack[3].ValueKind == JsonValueKind.String ? ack[3].GetString()
+        : ack[3].ValueKind == JsonValueKind.Number ? ack[3].GetRawText()
+        : null;
+
     /// <summary>One connection's own state: when it last heard a frame and a round frame, how many frames, whether maintenance was said.</summary>
     private sealed class HitConnection(DateTimeOffset openedAt, TimeSpan roundSilenceLimit, LogLevel endLevel)
     {
@@ -647,6 +673,9 @@ public sealed partial class HitFeedClient(ILiveRoundStore rounds, SunwinProxy pr
         }
 
         public int AgeSeconds(DateTimeOffset now) => (int)Math.Max(0, (now - OpenedAt).TotalSeconds);
+
+        /// <summary>What the frame recorder masks on this connection (null when there is no recorder).</summary>
+        public HitFrameSecrets? Secrets { get; set; }
     }
 
     private static partial class Log

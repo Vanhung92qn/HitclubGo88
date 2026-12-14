@@ -14,6 +14,21 @@ Mục mới nhất ở trên cùng.
 - **Kiểm:** 5 / 5 lần xanh lúc máy vẫn quá tải. Chứng minh chốt: cho upstream giả chờ 700 ms thật trước khi đá (giả lập tải) ⇒ có giữ đồng hồ:
   xanh; bỏ giữ: đỏ. Khôi phục bằng ghi lại tệp (mtime mới), build `--no-incremental`, `Live.Hit` 27/27.
 
+## 2026-12-14 — Cổng Hitclub/Go88, làn Live đời B: L2c phần 2 — bộ ghi khung HITCLUB quanh ván nổ hũ (chỉ monitor, tắt mặc định)
+
+- **Vì sao:** L5 (hũ Live đời B theo ảnh luật) cần khung nổ thật của HITCLUB (`docs/cong/THIET-KE-LIVE-DOI-B.md` §7 đo 8); không có bản ghi sẵn.
+  Lead chung bật bộ ghi khi publish lại monitor sau khi L2c vào main.
+- **Việc:** `Hit/HitFrameRecorder.cs` (+ `HitFrameSecrets`), `HitGame.JackpotCmd` (15100 / 14100), tham số tuỳ chọn của `HitFeedClient`, cờ monitor
+  `--hit-frames-dir` (chỉ HITCLUB; `deploy/live-monitor/README.md`; `refresh.sh` không đổi). Ghi khung mở / kết quả / nổ hũ của ván `iJp` tới
+  khung mở kế, thêm ván thường đầu tiên; trần 5 ván iJp / game và 5 MB / tệp; token và uid che ở mọi chỗ; thiếu một trong hai ⇒ không ghi;
+  lỗi I/O ⇒ log, dừng game đó.
+- **Cạm bẫy:** uid che theo cả số (lookaround), không che số dài hơn chứa nó; uid rỗng thì regex rỗng khớp mọi vị trí ⇒ đòi uid khác rỗng.
+  Bộ lọc `catch … when (ex is null)` làm phân tích null cho `ex` là có thể null ⇒ đột biến không build; dùng `when (ex is OutOfMemoryException)`.
+- **Kiểm:** `Live.Hit` 27/27 (6 bài mới: che, trần ván, trần byte, I/O hỏng, thiếu bí mật, e2e qua upstream giả); build solution và
+  `tools/live-monitor` 0 / 0.
+- **Đột biến** (7, build `--no-incremental`, khôi phục `git checkout --` trên bản đã commit): token không che 1 đỏ; uid không che 2; bỏ trần ván
+  1 (+1 bài seed chết đỏ vì chập chờn, xem mục sau); bỏ trần byte 1; lỗi ghi ném ra 1; uid rỗng vẫn ghi 1; feed không đọc uid 1. Khôi phục 27/27.
+
 ## 2026-12-14 — Tài Xỉu MD5 bước M3a: người kể Tài Xỉu nói dây MD5 đời B (2000 / 2005 / 2006 / 2007, ván huỷ, khung lỗi `mgs`); chưa cắm lệnh (nhánh `portal/tx-md5`)
 
 - **Việc:** phần đầu của M3, theo plan M3 lead duyệt 14/12 và câu Q2 đã chỉnh. **Một** người kể `TaiXiuNarrator` cho cả 100 và 2100. Nó

@@ -165,6 +165,17 @@ Thứ tự gộp: L2d vào Sunwin TRƯỚC mọi thứ ghi ván 2305 / 2306 (§5
   - Đột biến (mỗi lần build `--no-incremental`, khôi phục bằng `git checkout --`): ghi ms ⇒ 8 đỏ; khung đầu không ghi hạn ⇒ 3 đỏ; bỏ nhánh `gS` ⇒
     4 đỏ; nối lại được kéo dài hạn ⇒ 2 đỏ; bỏ hạn dựng kết nối ⇒ 1 đỏ; khung `errC` coi là ván ⇒ 1 đỏ; không gấp đôi khi bảo trì ⇒ 2 đỏ; không
     bao giờ "ngắn" ⇒ 1 đỏ; seed chết chờ như thường ⇒ 1 đỏ; kết nối lúc seed chết log như thường ⇒ 1 đỏ. Khôi phục: 21/21 xanh, cây sạch.
+- **L2c phần 2 — bộ ghi khung HITCLUB cho §7 đo 8** (lead cổng 14/12, sau L2e; chỉ chạy ở monitor, tắt mặc định).
+  - `Hit/HitFrameRecorder.cs`; `HitFeedClient` nhận nó qua tham số tuỳ chọn, chỉ monitor truyền (`--hit-frames-dir`, chỉ HITCLUB 1310 / 1311,
+    không B52; `deploy/live-monitor/README.md`). Ghi nguyên văn khung mở / kết quả / nổ hũ (15005 / 15006 / 15100, 14005 / 14006 / 14100,
+    `HitGame.JackpotCmd`: `T099/TXLiveMessage.ts:22`, `T775/XDLiveMessage.ts:24` của client Hitclub) của ván có `iJp`, từ khung mở tới khung
+    mở kế; thêm ván thường đầu tiên mỗi game để so. Trần 5 ván iJp / game và 5 MB / tệp rồi dừng, không xoay vòng.
+  - 🔴 Bí mật: token của seed (đọc từ khung đăng nhập) và uid của tài khoản feed (đọc từ khung xác nhận `[1, true, 0, uid, …]`) bị che ở mọi chỗ
+    trong khung; uid che theo cả số (không che số dài hơn chứa nó). Thiếu token HOẶC uid ⇒ không ghi gì, Warning một lần mỗi game (lead cổng
+    đồng ý 14/12). Lỗi I/O ⇒ log, dừng ghi game đó, feed chạy tiếp.
+  - Verify: che token + uid ở mọi vị trí và không che số khác; trần 5 ván + ván thường đầu + bỏ khung 15007; trần byte (1 000 B trong bài) báo một lần,
+    game khác vẫn ghi; thư mục là tệp ⇒ Warning, không ném; thiếu token / uid / uid rỗng ⇒ không tệp; e2e: upstream giả gửi ván iJp ⇒ ba khung
+    đúng thứ tự, uid trong khung 15100 bị che.
 - **L2e — lõi tiền Live từ chối cược khi hạn cược hỏng** (ý lead chung 14/12, không chặn các bước khác). `LEAST()` của PostgreSQL bỏ qua
   NULL (`LiveBetStore.cs:111`): ván có `bet_close_at` null và `time_bet` sai đơn vị (ms ghi vào ô giây, đúng lỗi L2c sửa) là cửa cược mở
   ~13 giờ. Hỏng thì đóng (`CLAUDE.md` §3.2 ý 16): từ chối cược khi `bet_close_at` null, hoặc khi `time_bet` vượt một trần hợp lý (chốt lúc
@@ -335,7 +346,7 @@ câu trả lời đó; câu 2, 5 lead cổng chốt 14/12; câu 4 (mã chuẩn) 
 | 4 | Nguồn có gửi kết quả khác cho ván đã chốt không | `docker logs live-monitor` 7 ngày gần nhất, đếm dòng `HIT feed (game 1310|1311): round … already … but upstream now says` (`Hit/HitFeedClient.cs:699`) | Không: chỉ đọc | Biết tần suất bất thường; chính sách đã chốt (§6 câu 5) |
 | 5 | Chủ / mode của `hit-seed.json` và thư mục seed HITCLUB; uid của worker | `stat` tệp và thư mục; `docker exec platform-worker-1 id` | Không | Trước L3 (§5.3) |
 | 6 | Monitor dùng proxy nào cho HITCLUB | `docker inspect live-monitor` (đối số `--proxy`, che mật khẩu) so `Live__ProxyUrl` của worker | Không | Trước L3: worker phải ra cùng IP |
-| 8 | 🔴 Khung nổ hũ thật của HITCLUB (cho L5) | Thân nguyên văn (che token) của 15005 / 15006 / 15100 và 14005 / 14006 / 14100 quanh ít nhất một ván `iJp = true` mỗi game, và một ván bình thường để so: ô nào mang lần nổ, hình slot (nếu nguồn gửi), cửa được chọn ở XĐ, số quỹ trước / sau. Trước hết tìm bản ghi khung HITCLUB đã có (làn HITCLUB, bản ghi monitor); không có thì L3 thêm một bộ ghi chỉ-ghi-tệp ở worker cho ván có `iJp` | Không, nếu từ bản ghi có sẵn hoặc từ socket mà worker đã giữ | Trước plan L5; công tắc không mở trước L5 |
+| 8 | 🔴 Khung nổ hũ thật của HITCLUB (cho L5) | Thân nguyên văn (che token) của 15005 / 15006 / 15100 và 14005 / 14006 / 14100 quanh ít nhất một ván `iJp = true` mỗi game, và một ván bình thường để so: ô nào mang lần nổ, hình slot (nếu nguồn gửi), cửa được chọn ở XĐ, số quỹ trước / sau. Không có bản ghi sẵn ⇒ bộ ghi khung của monitor (§4 L2c phần 2, cờ `--hit-frames-dir`, lead chung bật khi publish lại monitor) | Không, nếu từ bản ghi có sẵn hoặc từ socket mà worker đã giữ | Trước plan L5; công tắc không mở trước L5 |
 | 9 | Có ván Live nào ghi `bet_close_at` null không (L2e chặn chúng) | `SELECT game_id, count(*) FILTER (WHERE bet_close_at IS NULL), count(*) FILTER (WHERE time_bet > 600), count(*) FROM game.live_round WHERE first_seen_at > now() - interval '7 days' GROUP BY 1 ORDER BY 1` (chỉ đọc) | Không | Trước deploy L2e: 0 dòng null ở game đang cược ⇒ L2e không đổi gì với người chơi |
 | 7 | DB Sunwin có vé video gid ngoài 13 game không | `SELECT game_id, count(*) FROM game.live_video_token GROUP BY 1` (chỉ đọc) | Không | Trước gộp L2d: khẳng định hằng 13 game không làm bên nhận cũ mất vé |
 

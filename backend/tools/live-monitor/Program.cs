@@ -27,6 +27,10 @@ var seedDir789 = opts.GetValueOrDefault("seed-dir-789", "");
 // POST /api/live/hit-seed (guarded by hit-inject-key) after a captcha login, and the feed/video run off it.
 var seedDirHit = opts.GetValueOrDefault("seed-dir-hit", "");
 var hitSiteKey = opts.GetValueOrDefault("hit-site-key", "3550581795");
+// --hit-frames-dir=<dir> (off by default; HITCLUB 1310/1311 only, never B52): the HITCLUB feed also writes the raw round frames
+// around jackpot rounds, token and account id masked, to <dir>/hit-frames-<game>.jsonl — at most 5 jackpot rounds a game and
+// 5 MB a file, then it stops (docs/cong/THIET-KE-LIVE-DOI-B.md §7 measurement 8). A write that fails is logged; the feed goes on.
+var hitFramesDir = opts.GetValueOrDefault("hit-frames-dir", "");
 // The fourth operator, B52 (play.b52r.club) — the SAME Cocos 2.1.3 client and readable array-envelope protocol as HITCLUB,
 // on a different brand backend (weskb5gams.net / genesockezlyfeapy.com), a fully isolated feed under game ids 1320/1321.
 var seedDirB52 = opts.GetValueOrDefault("seed-dir-b52", "");
@@ -208,7 +212,9 @@ if (!string.IsNullOrEmpty(seedDirHit))
     var hitGames = new List<HitGame> { HitGame.TaiXiu(1310, hitOrigin), HitGame.XocDia(1311, hitOrigin) };
     builder.Services.AddSingleton<ILiveStreamProvider>(sp =>
     {
-        var feedHit = new HitFeedClient(sp.GetRequiredService<ILiveRoundStore>(), proxy, sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<HitFeedClient>>());
+        var recorder = string.IsNullOrEmpty(hitFramesDir) ? null
+            : new HitFrameRecorder(hitFramesDir, sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<HitFrameRecorder>>());
+        var feedHit = new HitFeedClient(sp.GetRequiredService<ILiveRoundStore>(), proxy, sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<HitFeedClient>>(), recorder);
         return new HitLiveProvider(feedHit, HitSeed(sp), hitGames);
     });
     // Plain IHostedService singleton (NOT AddHostedService — that de-duplicates reloaders by type; see the Sunwin reloader
@@ -554,6 +560,10 @@ app.MapMethods("/api/live/sxx-round", ["POST", "OPTIONS"], async (HttpContext ct
 });
 
 Console.WriteLine($"== Live monitor on http://localhost:{port}  (seed dir: {seedDir})");
+if (!string.IsNullOrEmpty(seedDirHit) && !string.IsNullOrEmpty(hitFramesDir))
+{
+    Console.WriteLine($"== HITCLUB frame recorder on: {hitFramesDir} (jackpot rounds, masked; stops at its caps)");
+}
 await app.RunAsync();
 return 0;
 
