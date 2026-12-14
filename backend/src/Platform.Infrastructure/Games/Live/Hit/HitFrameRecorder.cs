@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 
@@ -15,8 +17,19 @@ namespace Platform.Infrastructure.Games.Live.Hit;
 /// no rotation. Each game writes its own file, <c>hit-frames-&lt;game&gt;.jsonl</c>, a line a frame.
 /// <para>
 /// 🔴 Secrets never reach the file: the seed's access token and the feed account's id (the auth acknowledgement's uid) are masked out of
-/// every frame, wherever they stand; a connection whose token or account id cannot be read records nothing. A write that fails is logged and that
-/// game's recording ends: the feed itself is never stopped by its recorder.
+/// every frame, wherever they stand — the frame is parsed and every name and value masked as it reads once its escapes are undone
+/// (<c>\/</c>, <c>+</c>…), then written anew —, and the line is read back before it is written: a secret still in it, in any form, ends
+/// that game's recording unwritten (<see cref="HoldsSecret"/>). A connection whose token or account id cannot be read records nothing.
+/// </para>
+/// <para>
+/// A jackpot-event frame (15100 / 14100) names the HITCLUB players who won, people of that site: every string in it, and every number under a
+/// name ending in "id" (but the round's <c>sid</c> and the game's <c>gid</c>), is written as an alias <c>p1</c>, <c>p2</c>… — the same value
+/// the same alias for a game while the monitor runs —, its names and its amounts as they are. The clients never read that frame, so which
+/// fields name a person is not known: a numeric id under another name would be kept (deploy/live-monitor/README.md).
+/// </para>
+/// <para>
+/// Nothing the recorder meets stops the feed: a frame that does not parse, a mask that fails or a write that fails is logged once and ends
+/// that game's recording; <see cref="Heard"/> never throws.
 /// </para>
 /// </summary>
 public sealed partial class HitFrameRecorder
@@ -32,6 +45,9 @@ public sealed partial class HitFrameRecorder
 
     /// <summary>What a masked account id reads as in the file.</summary>
     public const string MaskedAccount = "***account***";
+
+    // Vietnamese and the like as they are; the file is read by people, never served as HTML.
+    private static readonly JsonSerializerOptions Written = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     private readonly string _directory;
     private readonly long _mostBytes;
@@ -107,20 +123,126 @@ public sealed partial class HitFrameRecorder
                 return;
             }
 
-            Write(game.GameId, recording, Line(game.GameId, cmd, sid, capture, Masked(frame, token, accountId)));
+            string line;
+            try
+            {
+                var masked = Masked(frame, token, accountId, cmd == game.JackpotCmd ? recording.Aliases : null);
+                line = Line(game.GameId, cmd, sid, capture, masked);
+                if (HoldsSecret(line, token, accountId))
+                {
+                    recording.Ended = true;
+                    Log.SecretSurvived(_logger, game.GameId);
+                    return;
+                }
+            }
+            catch (Exception ex)
+            {
+                // A frame that does not parse, a mask that times out, anything else: nothing is written and nothing reaches the feed.
+                recording.Ended = true;
+                Log.MaskFailed(_logger, game.GameId, ex);
+                return;
+            }
+
+            Write(game.GameId, recording, line);
         }
     }
 
-    /// <summary><paramref name="frame"/> with every <paramref name="token"/> and every whole <paramref name="accountId"/> masked.</summary>
-    internal static string Masked(string frame, string token, string accountId) =>
-        Regex.Replace(
-            frame.Replace(token, MaskedToken, StringComparison.Ordinal),
-            $"(?<![0-9A-Za-z]){Regex.Escape(accountId)}(?![0-9A-Za-z])", MaskedAccount, RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+    /// <summary>
+    /// <paramref name="frame"/> parsed and written anew with every <paramref name="token"/> and every whole <paramref name="accountId"/> masked in
+    /// every name and value as it reads unescaped — a number that is the account id becomes the string <see cref="MaskedAccount"/> —, and, with
+    /// <paramref name="aliases"/>, every string and every id-named number made an alias. Throws on a frame that is not JSON.
+    /// </summary>
+    internal static string Masked(string frame, string token, string accountId, FrameAliases? aliases = null)
+    {
+        var account = AccountPattern(accountId);
+        var root = JsonNode.Parse(frame) ?? throw new JsonException("A frame that is a JSON null.");
+        return Clean(root, null)!.ToJsonString(Written);
+
+        JsonNode? Clean(JsonNode? node, string? name) => node switch
+        {
+            null => null,
+            JsonObject members => CleanObject(members),
+            JsonArray items => new JsonArray([.. items.Select(item => Clean(item, name))]),
+            JsonValue value => CleanValue(value, name),
+            _ => throw new JsonException("A JSON node of no known kind."),
+        };
+
+        JsonObject CleanObject(JsonObject members)
+        {
+            var cleaned = new JsonObject();
+            foreach (var (name, value) in members)
+            {
+                // Two names that read the same once masked throw here: the frame is then not written.
+                cleaned.Add(MaskText(name), Clean(value, name));
+            }
+
+            return cleaned;
+        }
+
+        JsonNode CleanValue(JsonValue value, string? name)
+        {
+            switch (value.GetValueKind())
+            {
+                case JsonValueKind.String:
+                    var text = MaskText(value.GetValue<string>());
+                    return JsonValue.Create(aliases is null ? text : aliases.Of(text));
+                case JsonValueKind.Number:
+                    var raw = value.ToJsonString();
+                    if (raw.Contains(token, StringComparison.Ordinal) || account.IsMatch(raw))
+                    {
+                        return JsonValue.Create(MaskedAccount);
+                    }
+
+                    return aliases is not null && FrameAliases.NamesAnId(name) ? JsonValue.Create(aliases.Of(raw)) : value.DeepClone();
+                default:
+                    return value.DeepClone();
+            }
+        }
+
+        string MaskText(string text) => account.Replace(text.Replace(token, MaskedToken, StringComparison.Ordinal), MaskedAccount);
+    }
+
+    /// <summary>
+    /// Whether a line about to be written still holds <paramref name="token"/> or a whole <paramref name="accountId"/> in any form: in its raw
+    /// text, or in any name, string or number of the line or of the frame it carries once their escapes are undone. Throws on a line that is not
+    /// one of the recorder's.
+    /// </summary>
+    internal static bool HoldsSecret(string line, string token, string accountId)
+    {
+        var account = AccountPattern(accountId);
+        if (Holds(line))
+        {
+            return true;
+        }
+
+        using var document = JsonDocument.Parse(line);
+        if (Within(document.RootElement))
+        {
+            return true;
+        }
+
+        using var frame = JsonDocument.Parse(document.RootElement.GetProperty("frame").GetString()!);
+        return Within(frame.RootElement);
+
+        bool Holds(string text) => text.Contains(token, StringComparison.Ordinal) || account.IsMatch(text);
+
+        bool Within(JsonElement element) => element.ValueKind switch
+        {
+            JsonValueKind.Object => element.EnumerateObject().Any(member => Holds(member.Name) || Within(member.Value)),
+            JsonValueKind.Array => element.EnumerateArray().Any(Within),
+            JsonValueKind.String => Holds(element.GetString()!),
+            JsonValueKind.Number => Holds(element.GetRawText()),
+            _ => false,
+        };
+    }
+
+    private static Regex AccountPattern(string accountId) =>
+        new($"(?<![0-9A-Za-z]){Regex.Escape(accountId)}(?![0-9A-Za-z])", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
     private string Line(int gameId, int cmd, long? sid, string capture, string frame)
     {
         using var buffer = new MemoryStream();
-        using (var json = new Utf8JsonWriter(buffer))
+        using (var json = new Utf8JsonWriter(buffer, new JsonWriterOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }))
         {
             json.WriteStartObject();
             json.WriteString("at", _time.GetUtcNow());
@@ -186,6 +308,9 @@ public sealed partial class HitFrameRecorder
 
         public bool NoSecretsTold { get; set; }
 
+        /// <summary>The aliases of the people the game's jackpot-event frames name.</summary>
+        public FrameAliases Aliases { get; } = new();
+
         public int JackpotRounds { get; private set; }
 
         public bool OrdinaryDone { get; private set; }
@@ -225,7 +350,42 @@ public sealed partial class HitFrameRecorder
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "HIT frame recorder (game {GameId}): writing {Path} failed; recording ended, the feed goes on")]
         public static partial void WriteFailed(ILogger logger, int gameId, string path, Exception exception);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "HIT frame recorder (game {GameId}): a frame could not be masked; nothing written, recording ended, the feed goes on")]
+        public static partial void MaskFailed(ILogger logger, int gameId, Exception exception);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "HIT frame recorder (game {GameId}): a secret was still in a masked frame; nothing written, recording ended, the feed goes on")]
+        public static partial void SecretSurvived(ILogger logger, int gameId);
     }
+}
+
+/// <summary>
+/// The aliases a game's jackpot-event frames give the people they name: <c>p1</c>, <c>p2</c>… in the order first seen, one value one alias for
+/// as long as the recorder runs. Not thread-safe: the recorder uses it under its lock.
+/// </summary>
+public sealed class FrameAliases
+{
+    private readonly Dictionary<string, string> _of = new(StringComparer.Ordinal);
+
+    /// <summary>The alias of <paramref name="value"/>, given now if it has none yet.</summary>
+    public string Of(string value)
+    {
+        if (!_of.TryGetValue(value, out var alias))
+        {
+            alias = string.Create(CultureInfo.InvariantCulture, $"p{_of.Count + 1}");
+            _of.Add(value, alias);
+        }
+
+        return alias;
+    }
+
+    /// <summary>
+    /// Whether a number under <paramref name="name"/> is taken for a person's id: a name ending in "id", any case, but the round's <c>sid</c>
+    /// and the game's <c>gid</c>.
+    /// </summary>
+    public static bool NamesAnId(string? name) =>
+        name is not null && name.EndsWith("id", StringComparison.OrdinalIgnoreCase)
+        && !name.Equals("sid", StringComparison.OrdinalIgnoreCase) && !name.Equals("gid", StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>A connection's secrets to mask out of what is recorded: the seed's access token and the feed account's id.</summary>

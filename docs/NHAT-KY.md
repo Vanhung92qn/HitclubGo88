@@ -16,6 +16,18 @@ Mục mới nhất ở trên cùng.
 
 ## 2026-12-14 — Cổng Hitclub/Go88, làn Live đời B: L2c phần 2 — bộ ghi khung HITCLUB quanh ván nổ hũ (chỉ monitor, tắt mặc định)
 
+- **Sửa sau soát của lead cổng (14/12):**
+  - Token mà upstream ghi lại ở dạng escape JSON (`\/`, `\u002B`) lọt qua phép thay chữ thô. Giờ khung được parse, mọi tên và giá trị được
+    che ở dạng đã bỏ escape rồi viết lại; dòng được đọc lại trước khi ghi (`HoldsSecret`), còn bí mật ở bất kỳ dạng nào thì không ghi và dừng
+    game đó.
+  - `Heard` không bao giờ ném: khung không parse được, regex quá hạn… ⇒ không ghi, dừng game đó, Warning một lần.
+  - Khung hũ 15100 / 14100 có tên / id người chơi thật của HITCLUB. Mọi chuỗi trong khung, và mọi số dưới tên kết thúc bằng `id` (trừ `sid`,
+    `gid`), thành bí danh `p1`, `p2`…; cấu trúc và số tiền giữ nguyên. Client không đọc khung này nên không biết ô nào là người: README
+    monitor ghi rõ id dạng số dưới tên khác vẫn còn, để lead chung quyết khi bật cờ.
+  - Bài đầu–cuối của bộ ghi chập chờn trên Windows (đỏ 2 / 4): bài đọc tệp mỗi 50 ms bằng `File.ReadAllLines` (chỉ chia sẻ đọc) nên lần
+    ghi kế của bộ ghi gặp vi phạm chia sẻ ⇒ dừng ghi game đó (thấy 2 khung trên 3), hoặc chính lần đọc ném `IOException`. Linux không cưỡng
+    chế kiểu chia sẻ này. Sửa bài: đọc với `FileShare.ReadWrite`, chỉ lấy dòng trọn ⇒ 8 / 8 xanh.
+
 - **Vì sao:** L5 (hũ Live đời B theo ảnh luật) cần khung nổ thật của HITCLUB (`docs/cong/THIET-KE-LIVE-DOI-B.md` §7 đo 8); không có bản ghi sẵn.
   Lead chung bật bộ ghi khi publish lại monitor sau khi L2c vào main.
 - **Việc:** `Hit/HitFrameRecorder.cs` (+ `HitFrameSecrets`), `HitGame.JackpotCmd` (15100 / 14100), tham số tuỳ chọn của `HitFeedClient`, cờ monitor

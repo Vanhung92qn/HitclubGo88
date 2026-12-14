@@ -38,13 +38,113 @@ public sealed class HitFrameRecorderTests : IDisposable
 
         recorder.Heard(TaiXiu, 15005, 9, isJackpot: true, frame, Secrets);
 
-        var text = File.ReadAllText(recorder.PathOf(1310));
+        var text = Shared(recorder.PathOf(1310));
         Assert.DoesNotContain(HitUpstream.Token, text, StringComparison.Ordinal);
         var written = Frames(recorder).Single();
         Assert.Equal(
-            $$"""[5,{"cmd":15005,"sid":9,"iJp":true,"uid":***account***,"u":"***account***","at":"***token***","note":"x***token***y","n":{{HitUpstream.AccountId}}1,"tJpV":123456}]""",
+            $$"""[5,{"cmd":15005,"sid":9,"iJp":true,"uid":"***account***","u":"***account***","at":"***token***","note":"x***token***y","n":{{HitUpstream.AccountId}}1,"tJpV":123456}]""",
             written.Frame);
         Assert.Equal(("jackpot", 15005, 9L), (written.Capture, written.Cmd, written.Sid));
+    }
+
+    /// <summary>
+    /// Review of L2c part 2 by the portals' lead: a token the upstream writes back escaped (<c>\/</c> for <c>/</c>, <c>\u002B</c> for <c>+</c>, a
+    /// letter as <c>\u0061</c>) is not the token's text in the raw frame — masking the raw text let it through. The frame is masked as it reads.
+    /// </summary>
+    [Fact]
+    public void A_token_or_an_account_id_the_upstream_escapes_is_masked_as_it_reads_and_never_reaches_the_file()
+    {
+        const string Token = "ab/cd+ef==";
+        var recorder = new HitFrameRecorder(_directory, _clock, new HitHeardLog<HitFrameRecorder>(_clock));
+        const string Frame = """[5,{"cmd":15005,"sid":3,"iJp":true,"a":"ab\/cd+ef==","b":"\u0061b\/cd\u002Bef==","c":"x-ab\/cd\u002bef==-y","uid":"\u0038765432","ab\/cd+ef==":1}]""";
+
+        recorder.Heard(TaiXiu, 15005, 3, isJackpot: true, Frame, new HitFrameSecrets(Token, HitUpstream.AccountId));
+
+        var text = Shared(recorder.PathOf(1310));
+        Assert.DoesNotContain("cd+ef", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("cd\\u002", text, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(HitUpstream.AccountId, text, StringComparison.Ordinal);
+        Assert.Equal(
+            """[5,{"cmd":15005,"sid":3,"iJp":true,"a":"***token***","b":"***token***","c":"x-***token***-y","uid":"***account***","***token***":1}]""",
+            Frames(recorder).Single().Frame);
+        Assert.False(HitFrameRecorder.HoldsSecret(Shared(recorder.PathOf(1310)).TrimEnd('\n'), Token, HitUpstream.AccountId));
+    }
+
+    [Theory]
+    [InlineData("""{"frame":"[5,{\"a\":\"ab\\\/cd+ef==\"}]"}""")] // the frame's own escape of '/'
+    [InlineData("""{"frame":"[5,{\"a\":\"ab\/cd\\u002Bef==\"}]"}""")] // the frame's own \u escape of '+'
+    [InlineData("""{"frame":"[5,{\"ab\\u002Fcd+ef==\":1}]"}""")] // in a name of the frame
+    [InlineData("""{"frame":"[5,{\"uid\":8765432}]"}""")] // the account id as a number of the frame
+    [InlineData("""{"frame":"[5,{\"u\":\"\\u0038765432\"}]"}""")] // the account id escaped in a string of the frame
+    [InlineData("""{"note":"ab\u002Fcd+ef==","frame":"[5]"}""")] // in a string of the line itself
+    [InlineData("""{"frame":"[5]","x":"ab/cd+ef=="}""")] // raw
+    public void A_line_holding_a_secret_in_any_form_is_seen_to(string line) =>
+        Assert.True(HitFrameRecorder.HoldsSecret(line, "ab/cd+ef==", HitUpstream.AccountId));
+
+    [Theory]
+    [InlineData("""{"frame":"[5,{\"a\":\"***token***\",\"uid\":\"***account***\",\"n\":87654321}]"}""")]
+    [InlineData("""{"at":"2026-12-14T09:00:00+00:00","game":1310,"cmd":15005,"sid":9,"capture":"jackpot","frame":"[5,{\"a\":\"ab/cd\"}]"}""")]
+    public void A_line_without_a_secret_is_not_taken_for_one(string line) =>
+        Assert.False(HitFrameRecorder.HoldsSecret(line, "ab/cd+ef==", HitUpstream.AccountId));
+
+    /// <summary>
+    /// The last look before a write is what keeps a secret the masking missed off the disk: an account id the mask itself spells ("account", in
+    /// "***account***") cannot be masked out, so nothing is written and the game's recording ends, said once.
+    /// </summary>
+    [Fact]
+    public void A_secret_still_in_a_masked_frame_is_never_written_and_ends_that_games_recording()
+    {
+        var log = new HitHeardLog<HitFrameRecorder>(_clock);
+        var recorder = new HitFrameRecorder(_directory, _clock, log);
+        var secrets = new HitFrameSecrets(HitUpstream.Token, "account");
+
+        recorder.Heard(TaiXiu, 15005, 1, true, """[5,{"cmd":15005,"sid":1,"u":"account"}]""", secrets);
+        recorder.Heard(TaiXiu, 15006, 1, false, Frame(15006, 1), secrets);
+
+        Assert.False(File.Exists(recorder.PathOf(1310)));
+        Assert.Equal(1, log.Count("still in a masked frame", LogLevel.Warning));
+    }
+
+    /// <summary>Review of L2c part 2: <see cref="HitFrameRecorder.Heard"/> never throws into the feed, whatever the frame.</summary>
+    [Fact]
+    public void A_frame_that_cannot_be_masked_is_not_written_is_said_once_ends_that_games_recording_and_never_throws()
+    {
+        var log = new HitHeardLog<HitFrameRecorder>(_clock);
+        var recorder = new HitFrameRecorder(_directory, _clock, log);
+        var xocDia = HitGame.XocDia(1311, "https://hit.test");
+
+        recorder.Heard(TaiXiu, 15005, 1, true, """[5,{"cmd":15005,"sid":1,"iJp":true""", Secrets);
+        recorder.Heard(TaiXiu, 15006, 1, false, Frame(15006, 1), Secrets);
+        recorder.Heard(xocDia, 14005, 1, true, Frame(14005, 1), Secrets);
+
+        Assert.False(File.Exists(recorder.PathOf(1310)));
+        Assert.Equal(1, log.Count("could not be masked", LogLevel.Warning));
+        Assert.Single(Frames(recorder, 1311));
+    }
+
+    /// <summary>
+    /// Review of L2c part 2: a jackpot-event frame names HITCLUB's own players. Every string in it and every number under a name ending in "id"
+    /// (but <c>sid</c> and <c>gid</c>) is an alias, one value one alias; its names, its amounts and the round are kept. Other frames keep their
+    /// strings (the dealer's name of an opening frame).
+    /// </summary>
+    [Fact]
+    public void A_jackpot_event_frame_names_people_only_by_alias_and_keeps_its_shape_and_amounts()
+    {
+        var recorder = new HitFrameRecorder(_directory, _clock, new HitHeardLog<HitFrameRecorder>(_clock));
+
+        recorder.Heard(TaiXiu, 15005, 7, true, """[5,{"cmd":15005,"sid":7,"iJp":true,"dlN":"Mai"}]""", Secrets);
+        recorder.Heard(
+            TaiXiu, 15100, null, false,
+            """[5,{"cmd":15100,"sid":7,"gid":2,"jp":[{"u":"Tuấn Anh","uid":445566,"v":5000000},{"u":"Mai","userId":778899,"v":100},{"u":"Tuấn Anh","uid":445566,"v":7.5}],"msg":"Tuấn Anh nổ hũ","ok":true,"x":null}]""",
+            Secrets);
+
+        var frames = Frames(recorder);
+        Assert.Equal("""[5,{"cmd":15005,"sid":7,"iJp":true,"dlN":"Mai"}]""", frames[0].Frame);
+        Assert.Equal(
+            """[5,{"cmd":15100,"sid":7,"gid":2,"jp":[{"u":"p1","uid":"p2","v":5000000},{"u":"p3","userId":"p4","v":100},{"u":"p1","uid":"p2","v":7.5}],"msg":"p5","ok":true,"x":null}]""",
+            frames[1].Frame);
+        Assert.DoesNotContain("Tuấn", Shared(recorder.PathOf(1310)), StringComparison.Ordinal);
+        Assert.DoesNotContain("445566", Shared(recorder.PathOf(1310)), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -156,8 +256,10 @@ public sealed class HitFrameRecorderTests : IDisposable
         var frames = Frames(recorder);
         Assert.Equal([15005, 15006, 15100], frames.Select(f => f.Cmd));
         Assert.All(frames, f => Assert.Equal("jackpot", f.Capture));
-        Assert.DoesNotContain(HitUpstream.AccountId, File.ReadAllText(recorder.PathOf(1310)), StringComparison.Ordinal);
-        Assert.Contains(HitFrameRecorder.MaskedAccount, frames[2].Frame, StringComparison.Ordinal);
+        Assert.DoesNotContain(HitUpstream.AccountId, Shared(recorder.PathOf(1310)), StringComparison.Ordinal);
+        Assert.Contains(HitFrameRecorder.MaskedAccount, frames[0].Frame, StringComparison.Ordinal);
+        // The jackpot event names its winner by alias only: here the feed's own account, masked first.
+        Assert.Equal("""[5,{"cmd":15100,"jp":[{"u":"p1","v":5000000}]}]""", frames[2].Frame);
     }
 
     private static string Frame(int cmd, long sid, int pad = 0) =>
@@ -166,18 +268,35 @@ public sealed class HitFrameRecorderTests : IDisposable
     private static List<Written> Frames(HitFrameRecorder recorder, int game = 1310)
     {
         var path = recorder.PathOf(game);
-        return File.Exists(path)
-            ? [.. File.ReadAllLines(path).Select(line =>
-            {
-                using var document = JsonDocument.Parse(line);
-                var root = document.RootElement;
-                return new Written(
-                    root.GetProperty("cmd").GetInt32(),
-                    root.GetProperty("sid").ValueKind == JsonValueKind.Number ? root.GetProperty("sid").GetInt64() : null,
-                    root.GetProperty("capture").GetString()!,
-                    root.GetProperty("frame").GetString()!);
-            })]
-            : [];
+        if (!File.Exists(path))
+        {
+            return [];
+        }
+
+        // Whole lines only: an append still under way is read at the next look.
+        var text = Shared(path);
+        return [.. text[..(text.LastIndexOf('\n') + 1)].Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line =>
+        {
+            using var document = JsonDocument.Parse(line);
+            var root = document.RootElement;
+            return new Written(
+                root.GetProperty("cmd").GetInt32(),
+                root.GetProperty("sid").ValueKind == JsonValueKind.Number ? root.GetProperty("sid").GetInt64() : null,
+                root.GetProperty("capture").GetString()!,
+                root.GetProperty("frame").GetString()!);
+        })];
+    }
+
+    /// <summary>
+    /// A game's file as it stands, read while the feed may still be writing it: the read shares write access, as the recorder's append shares
+    /// read access. A read that does not (File.ReadAllLines) made the recorder's next append fail on Windows — that game's recording ended and the
+    /// test saw 2 frames of 3 — or failed itself (the test's flakiness, 2 runs in 4; not on Linux, where .NET does not enforce such sharing).
+    /// </summary>
+    private static string Shared(string path)
+    {
+        using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using var reader = new StreamReader(file);
+        return reader.ReadToEnd();
     }
 
     private sealed record Written(int Cmd, long? Sid, string Capture, string Frame);

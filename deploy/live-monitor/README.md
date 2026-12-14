@@ -156,9 +156,17 @@ feed (1310 / 1311 only; never B52) also writes, per game, `hit-frames-<game>.jso
 - a round whose opening frame (15005 / 14005) says `iJp` is captured from that frame to the next opening: its opening, its result
   (15006 / 14006) and the jackpot event (15100 / 14100), `capture` = `jackpot`; plus the game's first ordinary round, `ordinary`, to compare;
 - at most 5 jackpot rounds a game and 5 MB a file, then that game stops (said once in `docker logs live-monitor`); no rotation;
-- the seed's access token and the feed account's id are masked out of every frame (`***token***`, `***account***`); a connection whose
-  token or account id cannot be read writes nothing (a Warning, once a game);
-- a write that fails is logged and ends that game's recording; the feed goes on.
+- the seed's access token and the feed account's id are masked out of every frame (`***token***`, `***account***`): the frame is parsed,
+  every name and value masked as it reads once its JSON escapes are undone (`\/`, `\u002B`…), and written anew (compact, so `frame` is the
+  upstream's JSON re-serialized, not its bytes; a number that is the account id becomes the string `"***account***"`). The line is then read
+  back: a secret still in it, in any form, is never written and ends that game's recording (a Warning). A connection whose token or account
+  id cannot be read writes nothing (a Warning, once a game);
+- the jackpot event (15100 / 14100) names HITCLUB's own players: every string in it, and every number under a name ending in `id` (but `sid`
+  and `gid`), is written as an alias `p1`, `p2`… (one value one alias for a game while the monitor runs; a restart starts again at `p1`),
+  its names, amounts and round as they are. The clients never read that frame, so which of its fields name a person is not known: a numeric
+  player id under another name (say `u`) would be kept. Whoever turns the flag on decides whether that is acceptable;
+- a frame that does not parse, a mask that fails, or a write that fails is logged once and ends that game's recording; the feed goes on
+  (the recorder never throws into it).
 
 `refresh.sh` does not pass the flag: adding it is a monitor change (lead + owner). Start line in `docker logs live-monitor`:
 `== HITCLUB frame recorder on: /app/hit-frames …`. Once the captures are taken, drop the flag again; the files stay until removed by hand.

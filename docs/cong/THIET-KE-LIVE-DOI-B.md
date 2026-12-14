@@ -173,6 +173,9 @@ Thứ tự gộp: L2d vào Sunwin TRƯỚC mọi thứ ghi ván 2305 / 2306 (§5
   - 🔴 Bí mật: token của seed (đọc từ khung đăng nhập) và uid của tài khoản feed (đọc từ khung xác nhận `[1, true, 0, uid, …]`) bị che ở mọi chỗ
     trong khung; uid che theo cả số (không che số dài hơn chứa nó). Thiếu token HOẶC uid ⇒ không ghi gì, Warning một lần mỗi game (lead cổng
     đồng ý 14/12). Lỗi I/O ⇒ log, dừng ghi game đó, feed chạy tiếp.
+  - Sửa sau soát lead cổng 14/12: "nguyên văn" ở trên thành "khung viết lại sau khi che": che trên khung đã parse (bắt cả dạng escape
+    JSON), đọc lại dòng trước khi ghi, còn bí mật thì không ghi; `Heard` không ném; khung hũ 15100 / 14100 ghi người bằng bí danh
+    (`deploy/live-monitor/README.md`).
   - Verify: che token + uid ở mọi vị trí và không che số khác; trần 5 ván + ván thường đầu + bỏ khung 15007; trần byte (1 000 B trong bài) báo một lần,
     game khác vẫn ghi; thư mục là tệp ⇒ Warning, không ném; thiếu token / uid / uid rỗng ⇒ không tệp; e2e: upstream giả gửi ván iJp ⇒ ba khung
     đúng thứ tự, uid trong khung 15100 bị che.
