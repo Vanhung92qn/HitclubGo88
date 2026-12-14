@@ -341,6 +341,48 @@ public sealed class StakeMultiplesTests
         Assert.Equal([-20, -4_500, 4_490], settlement.Seats.Select(seat => seat.Net));
     }
 
+    /// <summary>
+    /// The play that ended a round, and its seat (<see cref="RoundOutcome.LastPlay"/>): what the Miền Nam client's result shows as the
+    /// last play. Played until every place is taken, it is the last seat out's — not first place's, which <see cref="RoundOutcome.
+    /// FinishingPlay"/> keeps; a round that ends at the first seat out names one play twice; an instant win names none.
+    /// </summary>
+    [Fact]
+    public void The_outcome_names_the_play_that_ended_the_round()
+    {
+        // Every place taken: seat 0 went out first on its straight, seat 1 ended the round third on its 2♣.
+        var placed = Round.Start(DealOf(firstSeat: 0, Suit('s'), Suit('c'), Suit('d'), Suit('h')), PlacesAlone).State
+            .After((0, "3s"), (1, "3c"), (2, "3d"), (3, "3h"), (0, "2s"), (1, Pass), (2, Pass), (3, Pass))
+            .After((0, Straight('s')), (1, Straight('c')), (2, Straight('d')), (3, Straight('h')), (1, Pass), (2, Pass))
+            .After((3, "2h"), (1, Pass), (2, Pass), (1, "2c")).Outcome!;
+        Assert.Equal([0, 3, 1, 2], placed.Places);
+        Assert.Equal((Combo(Straight('s')), 0), (placed.FinishingPlay, placed.WinnerSeat));
+        Assert.Equal((Combo("2c"), 1), (placed.LastPlay, placed.LastPlaySeat));
+
+        // Every place taken, and the first seat out ends it: the others never played. One play, named twice.
+        var knockedOut = Round.Start(DealOf(firstSeat: 0, Suit('s'), Suit('c'), Suit('d')), PlacesAlone).State
+            .After((0, Straight('s')), (1, Pass), (2, Pass), (0, "2s"), (1, Pass), (2, Pass), (0, "3s")).Outcome!;
+        Assert.Equal([1, 2], knockedOut.NeverPlayed);
+        Assert.Equal((Combo("3s"), 0), (knockedOut.FinishingPlay, knockedOut.WinnerSeat));
+        Assert.Equal((Combo("3s"), 0), (knockedOut.LastPlay, knockedOut.LastPlaySeat));
+
+        // Ended at the first seat out (card counting): the same.
+        foreach (var rules in new[] { NoInstantWins, new TienLenRules([], HeavyBombsRules.Prices, ChainedChopPayee.LastChopper) })
+        {
+            var counted = Round.Start(DealOf(firstSeat: 0, Suit('s'), Suit('c')), rules).State
+                .After((0, "3s"), (1, "3c"), (0, "2s"), (1, Pass), (0, Straight('s'))).Outcome!;
+            Assert.Equal((Combo(Straight('s')), 0), (counted.FinishingPlay, counted.WinnerSeat));
+            Assert.Equal((Combo(Straight('s')), 0), (counted.LastPlay, counted.LastPlaySeat));
+        }
+
+        // Won at the deal: nothing was played.
+        var instant = Assert.IsType<RoundFinished>(Assert.Single(Round.Start(
+            DealOf(firstSeat: 0, "4s 4c 5s 5c 6s 6d 2h 7s 8d 9s 10d Js Qd", "3s 3c 3d 3h 6h 7h 8h 9h 10h Jh Qh Kh Ad"),
+            StakeMultiplesRules.Rules).Events)).Outcome;
+        Assert.Equal(InstantWinKind.FourThrees, instant.InstantWin);
+        Assert.Null(instant.LastPlay);
+        Assert.Null(instant.LastPlaySeat);
+    }
+
     [Fact]
     public void The_stake_is_even_and_the_hold_is_the_rounds_own()
     {

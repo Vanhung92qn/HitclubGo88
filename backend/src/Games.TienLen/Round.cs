@@ -104,6 +104,16 @@ public sealed record RoundOutcome
     /// <summary>The winner's last play — first place's, in a round played on after it; null for an instant win.</summary>
     public Combination? FinishingPlay { get; }
 
+    /// <summary>
+    /// The play that ended the round: <see cref="FinishingPlay"/> in a round that ends at the first seat out; in a round played until
+    /// every place is taken (<see cref="RoundEnding.AllPlaced"/>), the last play of the last seat to go out — first place's own when
+    /// the first seat out ended it. Null for an instant win. Public: it was played on the table.
+    /// </summary>
+    public Combination? LastPlay { get; internal init; }
+
+    /// <summary>The seat that made <see cref="LastPlay"/>: it went out with it. Null for an instant win.</summary>
+    public int? LastPlaySeat { get; internal init; }
+
     /// <summary>By ascending seat.</summary>
     public ImmutableArray<SeatHand> Hands { get; }
 
@@ -555,7 +565,12 @@ public static class Round
                 return TakeLastCards(state, seat, index, play, seats, chop, chops);
             }
 
-            var outcome = new RoundOutcome(seat, instantWin: null, play, [.. seats.Select(s => new SeatHand(s.Seat, s.Hand))], state.Rules) { Chops = chops };
+            var outcome = new RoundOutcome(seat, instantWin: null, play, [.. seats.Select(s => new SeatHand(s.Seat, s.Hand))], state.Rules)
+            {
+                Chops = chops,
+                LastPlay = play,
+                LastPlaySeat = seat,
+            };
             return new MoveResult(
                 new RoundState(state.Rules, seats, turnSeat: null, play, seat, onTableIsAChop: chop is not null, chops, outcome),
                 Refusal: null,
@@ -602,6 +617,8 @@ public static class Round
                 Chops = chops,
                 Places = placed.AddRange(playing),
                 NeverPlayed = knockedOut,
+                LastPlay = play,
+                LastPlaySeat = seat,
             };
             return new MoveResult(
                 new RoundState(state.Rules, seats, turnSeat: null, play, seat, onTableIsAChop: chop is not null, chops, outcome, placed, knockedOut, firstPlacePlay),
