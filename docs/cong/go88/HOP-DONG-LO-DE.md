@@ -505,8 +505,9 @@ Server (sau khi lead duyệt hợp đồng; plan Pha 2 riêng, lead duyệt trư
 6. Nuôi số Siêu Tốc mục 8: nhận vé cho kỳ chưa mở (lược đồ: kỳ tương lai hay vé chờ — vướng "một kỳ mở mỗi dòng" của V130).
 7. Chat mục 9: định tuyến `lodeChatPlugin`, `numberGameChatPlugin` trên socket mini (qua lead, làn Phương ngữ).
 8. Bảng game: Lô Đề 1005 → 302 (`Classic`); Siêu Tốc MD5 → **2303** (lead chung cấp 14/12; `docs/cong/README.md` §5). Migration của làn
-   tạo công tắc 2303 **ĐÓNG**. Mã của bản ở thư mục bản riêng của họ `LoDe` (CLAUDE.md §2); tên bản đề xuất `Md5`, ghi
-   `docs/THUAT-NGU.md` cùng commit mã.
+   tạo công tắc 2303 **ĐÓNG**. Tên bản **`Md5`** (lead cổng duyệt 14/12): thư mục con của họ cạnh `Classic` (302) và `SieuToc` (303), vd.
+   `Platform.GameHost/Games/LoDe/Md5/`, cùng cách gọi với Tài Xỉu MD5 (`Games/TaiXiu/Md5`, CLAUDE.md §2). Ghi `Md5` (LoDe) vào
+   `docs/THUAT-NGU.md` trong commit mã đầu tiên.
 
 Client (ghi `VA-CLIENT.md` của cổng; vá ở nguồn, build lại):
 - L1 (`Math.round`), L2 (`toFixed(2)`), L3 (đường lỗi Nuôi số đi tiếp), L4 (tính lại tổng), L5 (đăng ký chat Siêu Tốc), L7 (đài thống kê),
@@ -521,7 +522,7 @@ Kiểm đầu–cuối trên client thật (CLAUDE.md §4): mỗi đường REST
 1. **Mã chuẩn — ĐÃ CHỐT** (lead chung cấp 14/12, lead cổng báo): **2303** = Lô Đề Nhanh · bản MD5 đời B, họ của Sunwin 303
    (`lodesieutoc`), khác máy: rút và cam kết lúc mở kỳ. Lô Đề đời B giữ **302** (`Classic`): cùng luật, Nuôi số chỉ là cách đặt nhiều vé.
    Commit này ghi 2303 vào bảng §5 của `docs/cong/README.md` và hàng 52 của bảng game trong `README.md` cổng Go88 (trước ghi `SieuToc`
-   303). Còn mở: tên bản trong mã (đề xuất `Md5`), duyệt cùng plan Pha 2.
+   303). Tên bản trong mã: **`Md5`** (lead cổng duyệt 14/12; mục 14, việc 8).
 2. **Auto thua Siêu Tốc MD5 — CHỜ CHỦ** (lead cổng hỏi chủ, 14/12). Auto thua của 303 chọn bảng xấu nhất theo vé **lúc đóng**
    (thiết kế §20.4); lúc mở chưa có vé.
    - A (đề xuất): bản MD5 không có auto thua, chỉ set kết quả kỳ kế; `md5` luôn khớp.
