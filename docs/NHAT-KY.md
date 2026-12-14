@@ -3,6 +3,44 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Cổng Hitclub + Go88: deploy lại hai cổng một lần cho đợt Sunwin So luật A + C7; chủ chốt "luật theo ảnh client" (nhánh `portal/hitgo-stack`)
+
+- **Deploy lại hai cổng MỘT lần** từ main sạch `5a954530`, sau hai lượt deploy Sunwin của lead: chuỗi So luật A (`d83fb5b5`, V573
+  Aviator 2506) và C7a + C7b (lịch sử cược, lịch sử hũ, xếp hạng ngày đời B). Lead đề xuất gom để bớt một vòng cổng.
+  - Hitclub bắt đầu 08:13:26 UTC (migrator xong 08:13:37); Go88 bắt đầu 08:15:56 UTC (migrator xong 08:16:07). `production.lock` và khoá
+    từng cổng trống trước mỗi lượt.
+  - `tools/service_tags.py`: cả 6 image `5a954530`, đã dựng ở lượt Sunwin, có sẵn trên VPS.
+  - Mỗi cổng: exit 0; 285 migration (mới nhất `20261214001000_AviatorClassic`); game-probe PASS 63, 2506 "paused on purpose: closed by
+    migration V573". Hitclub gamehost blue → green, Go88 green → blue.
+  - Kiểm hậu deploy mỗi cổng: `/health/version` = `5a954530`; profile 10 khoá (C7 thêm `bet_history_url`, `jackpot_history_url`,
+    `dua_top_tx`), 11 URL, mọi URL trên tên miền cổng; captcha PNG 200 × 50; `/ws/card`, `/ws/mini` với handle giả ⇒ 401; công tắc 2, 202,
+    2002, 2202, 2506 ĐÓNG; `RegistrationOpen=false`; công tắc hũ giống nhau ở 4 container, 100 = false; 0 dòng Error/Critical ở admin, api,
+    gamehost, worker từ giờ deploy cổng; đối soát sạch (24 tài khoản, 2 giao dịch, 4 bút toán, outbox 0). Ổ VPS 80% (trống 18 GB).
+  - REST lịch sử không phiên: `GET /api/history/bets` và `POST /api/history/top` trả HTTP 200, thân `{"status":"FAIL","code":401,…}`;
+    `GET /api/history/jackpots` trả thân `code 200`, `data: []`.
+- **Bẫy:** kịch bản kiểm hậu deploy của lead cổng chờ HTTP 401 ở REST lịch sử, nên báo "200" và "405" như thể lỗi. Nhưng REST Simms
+  luôn trả HTTP 200 và đặt mã ở thân (`SimmsJsonRest.cs:59`, `SessionEndedCode`), còn `/api/history/top` chỉ nhận POST
+  (`SimmsJsonRest.cs:139`). Kịch bản giờ đọc mã trong thân và gọi đúng phương thức.
+- **Chủ chốt 14/12, trong phiên lead cổng, nguyên văn:**
+  - "không phải bắt buộc gì cũng theo client cái gì nâng cấp được theo backend được , theo những gì mình đã có thì nên theo , có thể cho
+    phép sửa client , còn nào client cùi thì mình có thể nâng cấp , đã làm thì phải chất lượng , đừng có sợ mà làm khó bản thân".
+  - "Luật thì theo ảnh client go88 , hitclub , còn nếu trong ảnh luật nó không có thì theo ý của bạn , còn nó có bất buộc theo nó không
+    tự sửa".
+  - Lead cổng áp cho mọi làn cổng:
+    - luật, tỉ lệ, phế, hũ mà ảnh luật client Go88/Hitclub có ghi ⇒ server làm đúng ảnh, không sửa ảnh, không vá client để đổi luật;
+    - ảnh không ghi, hoặc client không có ảnh tại chỗ ⇒ lead cổng chốt, mặc định theo backend đã có;
+    - client kém hay khác backend ở phần không phải luật ⇒ vá client qua làn Client, ghi "người chơi thấy gì khác", không hỏi chủ từng vá;
+    - phát hành client, mở công tắc game, ghi tay DB production vẫn cần chủ duyệt trực tiếp.
+  - Áp đầu tiên:
+    - Live Tài Xỉu đời B 1,97 gồm vốn ("1 ăn 1.97"). Live Xóc Đĩa đời B: nhãn cửa là tổng, phế 2% trên tiền lời, vì ảnh chỉ ghi "thu phế
+      trên cửa thắng". Hũ Live đúng ảnh, nên công tắc 2305/2306 không mở trước bước hũ.
+    - Mậu Binh 2004: A-2-3-4-5 đồng chất là thùng phá sảnh nhỏ nhất, theo ảnh "Sảnh bắt đầu từ quân A là sảnh nhỏ nhất".
+    - Xóc Đĩa 2009: client không có ảnh luật, nên giữ quyết định chủ 16/10.
+    - Tài Xỉu MD5: client không có ảnh luật tại chỗ, nên lead cổng chốt các mặc định.
+- **Mã chuẩn lead chung đã cấp 14/12** (dòng `cong/README.md` §5 đi cùng commit migration của từng làn): 2100 Tài Xỉu MD5; 2305 / 2306
+  Live Tài Xỉu / Xóc Đĩa đời B (chờ chủ xác nhận); 2001 Tiến Lên Đếm Lá, 3001 Tiến Lên Miền Nam; 2009 Xóc Đĩa đời B 7 cửa. AccountKind 75
+  `HouseFund`, RefKind 37 `HouseFundMove` (quỹ nhà cái riêng của Tài Xỉu MD5).
+
 ## 2026-12-14 — GameSwitch: bỏ cửa sổ 1,5 … 2,0 s của `tell_after_seconds` trong test (nhánh `portal/rules-a`)
 
 - **Việc:** bài `The_switch_command_prints_the_row_before_and_after_in_one_line_and_is_idempotent` đỏ một lần ở máy lead (chạy cùng
