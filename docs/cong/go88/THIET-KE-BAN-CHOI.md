@@ -1,6 +1,6 @@
 # Thiết kế và kế hoạch — khung bàn chung đời B, Sâm 2002, Tiến Lên 2001 · 3001
 
-Ngày: 2026-12-14 · Trạng thái: **CHỜ LEAD CỔNG DUYỆT** — chưa viết mã. Làn "Bàn game bài" (`H:\portal-cardtable`, nhánh
+Ngày: 2026-12-14 · Trạng thái: **ĐÃ DUYỆT** (lead cổng 14/12: B1 `acc847c6` và plan B2–B5; quyết định ở mục 8). Làn "Bàn game bài" (`H:\portal-cardtable`, nhánh
 `portal/card-table`). Dây: `HOP-DONG-BAN-CHOI.md` (mỗi khung, mỗi ô, `file:dòng` Go88 và Hitclub). Luật các bản:
 `../SO-LUAT-NHOM-A.md` §10 (Đếm Lá), §11 (Miền Nam), §12 (Sâm 2002).
 
@@ -36,7 +36,7 @@ trong slot của từng màu gamehost (xanh dương 1, lục 2, `deploy/compose.
 hết ván (`deploy/scripts/gamehost.sh:152-170`), và vẫn nằm trong alias `gamehost`. Cửa cổng chia `/ws/card` cho alias đó ngẫu nhiên
 (`deploy/portal/Caddyfile`, khối `@genbSockets`). Trong cửa sổ đổi màu, một socket có thể rơi vào màu không giữ ghế của người chơi.
 
-**A (đề xuất) — socket card là đường slot của chính host; sai slot thì đóng 1012 để client tự nối lại.**
+**A (lead chọn 14/12) — socket card là đường slot của chính host; sai slot thì đóng 1012 để client tự nối lại.**
 - `SimmsJsonSocketDialect.SlotOf("card")` = slot của host (`TableHostOptions.Slot`). Cửa trả lời như mọi đường slot (`TableHost.AnswerFor`,
   `backend/src/Platform.GameHost/Tables/TableHost.cs:146-168`): slot riêng ⇒ `Serve` kể cả khi đang nghỉ dần, `HoldLogIn` khi còn quét.
   Không đọc DB thêm.
@@ -56,6 +56,13 @@ tách ra là thay đổi lớn ở cả hai bản build. Không đề xuất.
 
 Kiểm: test host hai slot giả (một nghỉ dần) — người có ghế ở slot kia bị đóng 1012, không đọc DB lần hai; ghế mới trên slot nghỉ dần bị
 đóng; Sunwin cùng kịch bản không đổi. Đột biến: bỏ bước đóng ⇒ bài đỏ (socket nhận `ri` của slot kia).
+
+Điều kiện lead đặt khi chọn A (14/12):
+- cờ đóng-sau-đọc-vị-thế là của phương ngữ đời B; Sunwin không có cờ đó, và một bài ghim Sunwin KHÔNG đóng ở cùng kịch bản;
+- test host hai slot giả, kèm đột biến;
+- thêm bài: người có ghế bị đóng 1012, nối lại đúng slot ⇒ vào lại giữa ván đúng mục 5 (không lộ lá, có bài của mình);
+- tài liệu vận hành cổng ghi: trong cửa sổ đổi màu (≤ 600 s) người chơi bàn đời B có thể phải nối lại vài lần;
+- nợ: Caddy dính màu bằng cookie lúc bắt tay WS (mục 9).
 
 ## 3. Phần riêng đời B ở đâu — quyết định D2 (lead)
 
@@ -110,8 +117,8 @@ Chỉ trong `backend/src/Platform.Protocol/Tables/TableFrames.cs`, nhánh `Gener
 | khung 8 | đọc như khung 3 với `rid` = phần tử 2; phần tử 4 phải ánh xạ ra game của bàn, không thì từ chối | `SocketSession` (nhánh đời B) |
 | cmd 100 | thêm `lr{gid,rid,pwd:""}` khi có ghế ở slot này | `SimmsJsonSocketDialect.LoggedIn` |
 
-**Mức cược** đến hoàn toàn từ server (`rs[].b`, 311 `b[]`); client không có danh sách nào (`HOP-DONG-BAN-CHOI.md` §2). ⇒ Câu hỏi chủ
-**Q1** (mục 8). Đề xuất: 15 mức của Tiến Lên Sunwin (`TienLenGame.Stakes`, 100 … 10.000.000) cho cả 2001 và 3001 (mọi mức đều chẵn — Miền
+**Mức cược** đến hoàn toàn từ server (`rs[].b`, 311 `b[]`); client không có danh sách nào (`HOP-DONG-BAN-CHOI.md` §2). **Q1** — lead chốt
+14/12 (mục 8): 15 mức của Tiến Lên Sunwin (`TienLenGame.Stakes`, 100 … 10.000.000) cho cả 2001 và 3001 (mọi mức đều chẵn — Miền
 Nam bắt buộc chẵn vì tiền tính theo nửa cược, `StakeMultiplesRules.cs:17-48`), và 2002 giữ 15 mức hiện có của `SamLocGame`.
 
 ### 3.5 Seam đông cứng và tầng cổng
@@ -133,7 +140,8 @@ Nam bắt buộc chẵn vì tiền tính theo nửa cược, `StakeMultiplesRule
 
 - **2001** (Đếm Lá `HeavyBombs`) và **3001** (Miền Nam `StakeMultiples`): đã tìm trong `backend/src/Platform.Infrastructure/Persistence/Sql/`,
   migrations và `Games.*`: hai số chỉ có mặt như **số lệnh** (Bắn Cá 2001/3001, Poker AOF "3001"), không có `game_id` nào. Theo quy ước
-  `../README.md` §5: 2000 + 1 cho bản chỉ có ở cổng, 3000 + 1 cho bản thứ hai của gid 1 ở cổng. **Lead chung cấp.**
+  `../README.md` §5: 2000 + 1 cho bản chỉ có ở cổng, 3000 + 1 cho bản thứ hai của gid 1 ở cổng. **Lead chung xác nhận 14/12**, kèm hai
+  điều kiện: hai dòng vào bảng `../README.md` §5 cùng commit với migration; bản Sunwin mang tên bản trong cùng đợt (`CLAUDE.md` §2 — xem B3).
 - **V583** = 2001, **V584** = 3001; mốc EF trong `20261214020000`–`025959`. Mỗi V có `.sql`, `.cs`, `.Designer.cs`, chép khuôn V572
   (`V572_samloc_pair_straights.sql`, `20261212202000_SamLocPairStraights.cs`).
 - 🔴 **Thứ tự chèn**: `game.game_switch` TRƯỚC, rồi `game.card_game` — vì `game.card_game.game_id` tham chiếu `game.game_switch`
@@ -215,6 +223,12 @@ tools/doc_refs.py` OK; LF, UTF-8 không BOM.
   - Đếm Lá giữ 100× ⇒ đỏ.
 - **Seam:** không. **Sunwin:** gid 1 vẫn `LightBombs` hai bộ luật; byte không đổi.
 - **Không đụng** `ExpertBrain.PlayedOutRules` (não bot, chỉ chạy ở gid 1).
+- **Tên bản** (điều kiện của lead chung, `CLAUDE.md` §2): tầng luật thuần đã tách sẵn theo bản — `Games.TienLen/LightBombs/` (Sunwin),
+  `HeavyBombs/`, `StakeMultiples/`, tên có ở `docs/THUAT-NGU.md`. Tầng host giữ ở họ và nhận bản, như Sâm (`SamLocGame(gameId)` +
+  `SamLocVariants`) và Mậu Binh (`MauBinhGame` + `IMauBinhRules`, bước M2). Phần ghi cứng một bản ở tầng họ hôm nay (`LightBombs` và gid 1
+  trong `TienLenGame`, `TienLenRound`, `CardReplays`) là đúng thứ B3 bỏ. Không tệp nào chuyển chỗ ⇒ không bài ghim nào đổi. Commit đầu của
+  B3 là tái cấu trúc giữ hành vi: golden Sunwin hai codec xanh nguyên, không sửa kỳ vọng. Khung dây riêng của 3001 (252 Miền Nam, ô vòng
+  mới) ở B5 đặt trong thư mục con mang tên bản (`Platform.Protocol/TienLen/StakeMultiples/`).
 
 ### B4 — Tiến Lên Đếm Lá 2001
 
@@ -273,24 +287,23 @@ tools/doc_refs.py` OK; LF, UTF-8 không BOM.
 
 ## 8. Quyết định, câu hỏi, vá client
 
-**Lead quyết:**
-- **D1** — socket card ↔ slot: A (đề xuất), B, C (mục 2).
-- **D2** — một điểm chọn kiểu dây trong `SocketDialects` (mục 3.1). Làn "Game bài 2" đồng ý.
-- **D3** — ghế cóng ở Miền Nam (client vẫn đếm ghế cóng là còn bài, chờ một lần bỏ lượt không bao giờ tới; chỉ ở bàn 4 có đúng một ghế
+**Lead quyết (14/12):**
+- **D1** — socket card ↔ slot: **A**, kèm điều kiện (mục 2).
+- **D2** — một điểm chọn kiểu dây trong `SocketDialects` (mục 3.1): **đồng ý**; `TableWireTable` đăng ký cùng khối với `IPokerWire` /
+  `ILiengWire`; ba seam không đụng; `FrozenSeams` + `PortalNeutrality` chạy ở mỗi bước. Làn "Game bài 2" đồng ý.
+- **D3** — **(a)**. Ghế cóng ở Miền Nam (client vẫn đếm ghế cóng là còn bài, chờ một lần bỏ lượt không bao giờ tới; chỉ ở bàn 4 có đúng một ghế
   cóng — `HOP-DONG-BAN-CHOI.md` §9.3):
   - (a) **đề xuất**: gộp vào vá V1 — client mở vòng mới khi server nói, không tự đếm;
   - (b) server gửi khung bỏ lượt thay ghế cóng, đếm bám theo bộ đếm của client (`TLMN:981-1002`) — không cần vá, nhưng phải mô phỏng bộ đếm
     của client trên server, và lệch với socket vừa vào lại;
   - (c) gửi lại 202 cho mọi socket lúc loại, ghế cóng `pi:0` — nhãn hạng thành "Bét" thay vì "Ba" (`TLMN:887`), trái "D bét, C ba".
-- Sửa hai câu về thứ tự chèn migration (mục 4).
-
-**Hỏi chủ (qua lead):**
-- **Q1** — mức cược bàn đời B. Client không có danh sách (`HOP-DONG-BAN-CHOI.md` §2.2, §2.4). Cách hiểu:
-  - (a) **đề xuất**: 15 mức như Tiến Lên Sunwin (100 … 10.000.000) cho 2001, 3001; 2002 giữ 15 mức hiện có;
+- Sửa hai câu về thứ tự chèn migration (mục 4): lead đã sửa.
+- **Q1** — mức cược bàn đời B. Client không có danh sách (`HOP-DONG-BAN-CHOI.md` §2.2, §2.4). **Lead chốt 14/12: (a)**, không hỏi chủ:
+  - (a) 15 mức như Tiến Lên Sunwin (100 … 10.000.000) cho 2001, 3001; 2002 giữ 15 mức hiện có;
   - (b) danh sách khác do chủ đưa;
   - (c) bớt mức cao (vd. tới 1.000.000) cho cổng.
 
-**Vá client đề xuất** (làn Client; không hỏi chủ từng vá; ghi "người chơi thấy gì khác" trong gói gửi soát):
+**Vá client** (lead đồng ý V1–V3 14/12; V4 chỉ khi e2e thấy; làn Client làm; không hỏi chủ từng vá; ghi "người chơi thấy gì khác" trong gói gửi soát):
 
 | Vá | Chỗ | Vì sao | Người chơi thấy gì khác |
 |---|---|---|---|
@@ -307,4 +320,6 @@ Giữ nguyên, không vá: Sâm `lt` hiện bất kể dấu `mX` (`HOP-DONG-BAN
   Bot trên cổng đang tắt. Bản 2002 đã có bot từ V572, vẫn tắt theo cài đặt.
 - Bàn có mật khẩu (`hpwd`, `pR` "BÀN RIÊNG") chưa có — chung với Sunwin (`TableTileCommand.PasswordNotServed`).
 - Ảnh đại diện đời B: dòng ghế gửi `a:""` (client vẽ `Avatar0`), như cmd 100 của phương ngữ hôm nay.
+- Caddy dính màu: cửa cổng chia `/ws/card` ngẫu nhiên giữa hai màu; dính màu bằng cookie lúc bắt tay WS sẽ bỏ phần nối lại trong cửa sổ đổi
+  màu (D1).
 - Không đá khỏi bàn: client đời B không có đường gửi / nhận (`HOP-DONG-BAN-CHOI.md` §3.4).
