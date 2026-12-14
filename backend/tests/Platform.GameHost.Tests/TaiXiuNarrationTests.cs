@@ -104,7 +104,7 @@ public sealed class TaiXiuNarrationTests(PostgresFixture fixture)
 
     /// <summary>
     /// The first test's round on the generation-B wire (docs/cong/go88/HOP-DONG-TAI-XIU.md section 3; Pha 3 step 4a), over JSON as its
-    /// client reads it: the jackpot label in the snapshot and the 1003 (V576's pool, at its seed), 1004 before 1003, the dice at the
+    /// client reads it: the jackpot label in the snapshot and the 1003 (the pool, at its seed: the owner's numbers of V577), 1004 before 1003, the dice at the
     /// root of a result-phase snapshot with what the round returned as <c>GX</c>, then 1002 on time.
     /// </summary>
     [Fact]
@@ -121,7 +121,7 @@ public sealed class TaiXiuNarrationTests(PostgresFixture fixture)
         var taiZone = await harness.SubscribeAsync(tai.Id, WebSocketMessageType.Text);
         var onlooker = await harness.SubscribeAsync(Onlooker, WebSocketMessageType.Text);
         Assert.StartsWith($$"""[5,{"cmd":1005,"sid":{{round.Sid}},"gS":2,""", onlooker.Snapshot, StringComparison.Ordinal);
-        Assert.EndsWith(""","cH":[],"tJpV":1000000000}]""", onlooker.Snapshot, StringComparison.Ordinal);
+        Assert.EndsWith(""","cH":[],"tJpV":50000000}]""", onlooker.Snapshot, StringComparison.Ordinal);
 
         await world.Store.PostBetBatchAsync(
             TaiXiuWorld.Batch(round.Id, TaiXiuWorld.Bet(tai, Side.Tai, 5_000), TaiXiuWorld.Bet(xiu, Side.Xiu, 3_000)), Ct);
@@ -132,7 +132,7 @@ public sealed class TaiXiuNarrationTests(PostgresFixture fixture)
         Assert.True(await world.Store.CloseAsync(lease, round.Id, new Dice(2, 5, 6), Ct));
 
         // TXC:729-731: the label and whether the round popped, set from every 1003; HDTX §3.3: the 1004 first.
-        const string Dice = """[5,{"cmd":1003,"d1":2,"d2":5,"d3":6,"tJpV":1000000000,"iJp":false,"jpV":0}]""";
+        const string Dice = """[5,{"cmd":1003,"d1":2,"d2":5,"d3":6,"tJpV":50000000,"iJp":false,"jpV":0}]""";
         Assert.Equal(["""[5,{"cmd":1004,"G":0,"GX":7940,"gR":2000,"gB":5000,"gBB":3000}]""", Dice], await taiZone.TurnBeyondTotalsAsync());
         Assert.Equal(["""[5,{"cmd":1004,"gBB":3000}]""", Dice], await onlooker.TurnBeyondTotalsAsync());
 
@@ -140,7 +140,7 @@ public sealed class TaiXiuNarrationTests(PostgresFixture fixture)
         var tab = await harness.SubscribeAsync(tai.Id, WebSocketMessageType.Text);
         Assert.Contains(""","gS":3,""", tab.Snapshot, StringComparison.Ordinal);
         Assert.Contains(""","gi":[{"aid":1,"B":{"tB":3000,"tU":1},"S":{"tB":3000,"tU":1},"b":{"eid":1,"v":3000,"GX":7940}}]""", tab.Snapshot, StringComparison.Ordinal);
-        Assert.EndsWith(""","tJpV":1000000000,"d1":2,"d2":5,"d3":6}]""", tab.Snapshot, StringComparison.Ordinal);
+        Assert.EndsWith(""","tJpV":50000000,"d1":2,"d2":5,"d3":6}]""", tab.Snapshot, StringComparison.Ordinal);
 
         Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
         var next = await world.OpenAsync(lease, Ct);

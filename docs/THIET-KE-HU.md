@@ -35,7 +35,7 @@ Số hũ là cấu hình trong `game.jackpot_pool`, đổi không cần sửa m�
 | Kỳ Lân / Sun Lân (508) | 50.000.000 · 650 phần vạn · không trần (V293; Q8 của chủ dự án) | bản 2 từ đầu, xong trên nhánh `game/qilin` 2026-11-06 (V293), chờ lead gộp (`THIET-KE-QILIN.md` §11) |
 | Mini Slot (199, 202, 219), Trên Dưới (206) | — | **hũ thật trong sổ cái**, nổ tự nhiên, người trúng nhận cả hũ (chủ dự án duyệt 2026-11-01): `THIET-KE-MINI-SLOT.md` §6, `THIET-KE-TREN-DUOI.md` §8 |
 | Baccarat Kim Tài (420) | — | không hũ (chủ dự án chốt 2026-10-29) |
-| Tài Xỉu (100), chỉ cổng đời B (Hitclub, Go88) | 1.000.000.000 · 100 phần vạn · trần 50.000.000.000 (V576; đề xuất của làn Phương ngữ, chờ chủ — lead hỏi 2026-12-14) | bản 2 (chủ dự án chốt 2026-12-13, "Theo đề xuất"). Có dòng quỹ và hiện `tJpV` từ bước 4a (2026-12-14); cộng dồn, admin nổ, chia và trả người thật từ C4a (2026-12-14, nhánh `portal/mini-genb`). Khoá **Tắt** ở Sunwin và ở cả hai cổng tới khi chủ chốt số và duyệt bật (§13.8). Dây Sunwin không hiện hũ |
+| Tài Xỉu (100), chỉ cổng đời B (Hitclub, Go88) | 50.000.000 · 100 phần vạn · không trần (V577, quyết định chủ 2026-12-14; trước đó V576 mang đề xuất của làn: 1.000.000.000 · 100 phần vạn · trần 50.000.000.000) | bản 2 (chủ dự án chốt 2026-12-13, "Theo đề xuất"). Có dòng quỹ và hiện `tJpV` từ bước 4a (2026-12-14); cộng dồn, admin nổ, chia và trả người thật từ C4a (2026-12-14, nhánh `portal/mini-genb`). Khoá **Tắt** ở Sunwin và ở cả hai cổng tới khi chủ duyệt bật (§13.8; số quỹ chủ đã chốt 2026-12-14). Dây Sunwin không hiện hũ |
 | Tài Xỉu trên Sunwin, Sicbo, Xóc Đĩa thường (9) và 3 phòng khác của Tứ Linh, Blackjack, game bài, Lô Đề | — | không hũ |
 
 Lõi bản 2 (trên `main` và production `0a78507` từ 2026-11-05, migration V270):
@@ -261,7 +261,8 @@ Mỗi lần nổ có người thật được chia: **một giao dịch sổ cá
 
 ### 13.8 Tài Xỉu (100, cổng đời B)
 
-Hũ ảo bản 2 (§2–§7), làm ở C4a (2026-12-14). Phần dây (`iJp`, `jpV`, `1013`) và số hũ của sảnh ở C4b (2026-12-14).
+Hũ ảo bản 2 (§2–§7), làm ở C4a (2026-12-14). Phần dây (`iJp`, `jpV`, `1013`) và số hũ của sảnh ở C4b (2026-12-14). Số quỹ ở C4c
+(2026-12-14, **quyết định chủ 14/12**): mầm 50.000.000, góp 100 phần vạn, không trần; gốc góp gồm cả đám đông.
 
 **Dây và dòng quỹ**
 - Chỉ dây đời B hiện hũ (`ITaiXiuWire.ShowsJackpot`). Client đời B đặt nhãn hũ từ **mọi** `1003` (TXC:729) và từ `1005`
@@ -281,7 +282,8 @@ Hũ ảo bản 2 (§2–§7), làm ở C4a (2026-12-14). Phần dây (`iJp`, `jp
   - hai cổng: `&portal-env` của `deploy/compose.portal.yml`. Admin chỉ nhận khối này; api, hai màu gamehost và worker nhận qua
     `&portal-app-env`. Bài compose tính giá trị hiệu lực của từng tiến trình (compose.yml rồi compose.portal.yml phủ lên): năm tiến trình
     phải thấy cùng một giá trị.
-- Bật = đổi một giá trị ở `&portal-env`, bật **cả hai** cổng (chung tệp). Commit riêng, sau khi chủ chốt số quỹ và duyệt bật.
+- Bật = đổi một giá trị ở `&portal-env`, bật **cả hai** cổng (chung tệp). Commit riêng, chủ duyệt riêng (số quỹ chủ đã chốt 14/12;
+  lời chốt số không gồm việc bật).
 
 **Lệnh nổ**
 - Cửa nổ là cửa cược: 1 Tài ⇒ xúc xắc 6-6-6; 2 Xỉu ⇒ 1-1-1 (`TaiXiuJackpotRule`).
@@ -353,5 +355,8 @@ Hũ ảo bản 2 (§2–§7), làm ở C4a (2026-12-14). Phần dây (`iJp`, `jp
   `&portal-env` (hai cổng); bật là commit riêng sau khi chủ chốt số và duyệt (§13.8).
 - **2026-12-14** — Tài Xỉu C4b: `iJp`/`jpV` ở `1003`, `1013` đời B, sảnh hiện số như game đã kể (đóng lỗ lộ trước khi bật hũ — điều
   kiện của lead cổng). Giờ của `1013` in dạng `dd/MM/yyyy HH:mm:ss` (chữ mẫu của prefab là "dd/mm/yyyy"; client in thô).
+- **2026-12-14** — Chủ dự án chốt số quỹ Tài Xỉu 100: mầm 50.000.000, góp 1% (100 phần vạn), **không trần**; gốc góp **tính cả đám
+  đông** (giữ `TaiXiuJackpotRule.ContributionBase` của C4a). C4c ghi số vào V577 (V576 đã chạy trên cả ba DB, không sửa): dòng chưa
+  ván nào cộng (`last_round_id` 0) về mầm mới, dòng đã cộng giữ số. Bật hũ vẫn là commit riêng, chủ duyệt riêng.
 
 Nguyên văn bản 1 (cả Mô hình B, các mục B1–B5) còn trong git: `git show 5b76025:docs/THIET-KE-HU.md`.

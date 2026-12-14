@@ -330,9 +330,9 @@ làm theo từ bước 4a (`TaiXiuSimmsJsonWire`).
    cửa sổ đóng. — Còn mở: làm ở bước cuối của đợt 1 (C8), báo cỡ trước.
 2. **Hũ Tài Xỉu.** `1003` buộc phải có `tJpV`. Chạy hũ thật cho đời B, hay gửi một số cố định? Một số khác rỗng ở `1005` làm nút lịch
    sử hũ bấm được (TXC:1611). — **Chủ chốt 13/12** ("Theo đề xuất"): hũ ảo, admin cho nổ (`../../THIET-KE-HU.md` bản 2). Dòng quỹ
-   gid 100 ở V576: mầm 1.000.000.000, góp 100 phần vạn, trần 50.000.000.000 (đề xuất của làn, chờ chủ — lead hỏi 14/12). `tJpV` ở mọi `1005`
+   gid 100 ở V576, số ở V577 (**quyết định chủ 14/12**): mầm 50.000.000, góp 100 phần vạn, không trần, gốc góp gồm đám đông. `tJpV` ở mọi `1005`
    và `1003` là số của dòng đó. Cộng dồn, admin nổ, chia và trả người thật: **C4a** (14/12; ví = `identity.player.kind = 1`, luật ở
-   `../../THIET-KE-HU.md` §13.8; khoá Tắt ở cả hai cổng tới khi chủ duyệt bật). `iJp`, `jpV`, `1013`: **C4b** (14/12, mục 3.4, 3.8).
+   `../../THIET-KE-HU.md` §13.8; khoá Tắt ở cả hai cổng tới khi chủ duyệt bật — commit riêng). `iJp`, `jpV`, `1013`: **C4b** (14/12, mục 3.4, 3.8). Số quỹ: **C4c** (14/12).
 3. `b.GX` ở ảnh chụp gS 3 là tổng trả về hay chỉ phần thắng? — **Chốt**: tổng trả về, như `GX` của `1004` (hoàn cân cửa + tiền thắng).
 4. `tst` của `1011` mang giá trị gì? Server gửi giá trị riêng cho mỗi dòng, hay bỏ hẳn ô này? — **Chốt**: không gửi `tst`; `1005` cũng
    không gửi `hst` (chỉ `htr`).

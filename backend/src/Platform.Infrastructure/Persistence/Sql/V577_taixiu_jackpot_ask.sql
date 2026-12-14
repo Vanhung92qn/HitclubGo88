@@ -9,7 +9,22 @@
 --
 -- On EVERY database, Sunwin's too (CLAUDE.md section 9): a database whose Tai Xiu jackpot is off has the functions and never runs them.
 --
--- Live-safe: two new functions and column grants; no table altered, nothing a running round reads or holds is locked.
+-- The pool's numbers, the owner's decision of 2026-12-14 (docs/THIET-KE-HU.md section 13.8): seed 50,000,000, 100 basis points of what
+-- both sides matched (the crowd's and the bots' too: TaiXiuJackpotRule.ContributionBase, as C4a wrote it), no cap. They replace the
+-- lane's proposal V576 brought (1,000,000,000 / 100 / cap 50,000,000,000; V576 ran on every database and is not edited). A row no round
+-- has added to yet (last_round_id 0: the jackpot is off on every portal) starts again at the new seed; one a round has grown keeps its
+-- amount (never below the seed: ck_jackpot_pool_amount). The precedents: V235 (Sun Rong), V049 (Bau Cua). The pool is a number shown
+-- beside the game, not money (V031, V576): no ledger account moves. No trigger is on game.jackpot_pool; a close reads the row FOR UPDATE
+-- (JackpotStore), so this update and a close beside it take turns on the row.
+--
+-- Live-safe: two new functions, column grants and one row's numbers; no table altered, nothing a running round reads or holds is locked
+-- for long.
+
+UPDATE game.jackpot_pool
+   SET seed = 50000000, contribution_bps = 100, cap = NULL,
+       amount = CASE WHEN last_round_id = 0 THEN 50000000 ELSE GREATEST(amount, 50000000) END,
+       updated_at = clock_timestamp()
+ WHERE game_id = 100;
 
 -- ---------------------------------------------------------------------------------------------------
 -- jackpot ask: gate 1 (Tai) or 2 (Xiu), the side's number. {"id", "gn"} written - gn is the round's session (sid) -, or {"refused":

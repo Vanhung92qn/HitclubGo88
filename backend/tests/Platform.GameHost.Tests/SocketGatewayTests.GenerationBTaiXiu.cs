@@ -15,7 +15,7 @@ namespace Platform.GameHost.Tests;
 /// <summary>
 /// Pha 3 step 4a on the real database (docs/cong/go88/THIET-KE-SOCKET-MINI.md §4; HOP-DONG-TAI-XIU.md §2-§5): Tài Xỉu on a
 /// generation-B host, framed as its client writes and reads them — the type <c>"6"</c> as text, 1007's cmd, sid and aid as strings
-/// (TRH:54-61) — through a whole round: 1005 with the jackpot label (V576's seed), the bet's 1000, the totals' 1008, 1004 BEFORE 1003
+/// (TRH:54-61) — through a whole round: 1005 with the jackpot label (its seed, the owner's numbers of V577), the bet's 1000, the totals' 1008, 1004 BEFORE 1003
 /// (HDTX §3.3), 1003 with <c>tJpV</c> (TXC:729), and the card socket's 317 of the settlement after the 1003 (measured). 1006 stops the
 /// pushes. The next round's 1002 is the narrator's test on the database (TaiXiuNarrationTests): this host's clock runs ahead once a
 /// round is played out here, and an opening seen late is retold as a snapshot. Sunwin's host still routes no cmd written as a string.
@@ -40,7 +40,7 @@ public sealed partial class SocketGatewayTests
         using var other = await GenerationBMiniAsync(host, xiu);
         using var peek = await GenerationBMiniAsync(host, asker);
 
-        // TRH:34-39: the window opens. HDTX §3.1: every name of Sunwin's snapshot, and tJpV — V576's pool, at its seed.
+        // TRH:34-39: the window opens. HDTX §3.1: every name of Sunwin's snapshot, and tJpV — the pool, at its seed (V577).
         await SendTextAsync(mini, TaiXiuText(1005));
         var snapshot = JsonNode.Parse(await ReceiveTextAsync(mini))![1]!.AsObject();
         Assert.Equal(1005, snapshot["cmd"]!.GetValue<long>());
@@ -51,7 +51,7 @@ public sealed partial class SocketGatewayTests
         Assert.Equal("[]", snapshot["htr"]!.ToJsonString());
         Assert.Equal("""[{"aid":1,"B":{"tB":0,"tU":0},"S":{"tB":0,"tU":0}}]""", snapshot["gi"]!.ToJsonString());
         Assert.Equal("[]", snapshot["cH"]!.ToJsonString());
-        Assert.Equal(1_000_000_000, snapshot["tJpV"]!.GetValue<long>());
+        Assert.Equal(50_000_000, snapshot["tJpV"]!.GetValue<long>());
         Assert.Null(snapshot["d1"]);
         Assert.Equal(1, narrator.Watching);
 
@@ -91,7 +91,7 @@ public sealed partial class SocketGatewayTests
         var returned = position.Refund!.Value + position.Payout!.Value;
         Assert.Equal(10_000L, position.Refund!.Value);
         Assert.Equal($$"""[5,{"cmd":1004,"G":0,"GX":{{returned}},"gR":10000,"gB":30000,"gBB":20000}]""", settlement);
-        Assert.Equal($$"""[5,{"cmd":1003,"d1":{{dice.First}},"d2":{{dice.Second}},"d3":{{dice.Third}},"tJpV":1000000000,"iJp":false,"jpV":0}]""", result.Frame);
+        Assert.Equal($$"""[5,{"cmd":1003,"d1":{{dice.First}},"d2":{{dice.Second}},"d3":{{dice.Third}},"tJpV":50000000,"iJp":false,"jpV":0}]""", result.Frame);
 
         // The window opened in the result phase (HDTX §3.1): the dice at its root, the player's own bet with what the round returned.
         await SendTextAsync(mini, TaiXiuText(1005));
@@ -100,7 +100,7 @@ public sealed partial class SocketGatewayTests
         Assert.Equal(3, shown["gS"]!.GetValue<long>());
         Assert.Equal((dice.First, dice.Second, dice.Third), (shown["d1"]!.GetValue<int>(), shown["d2"]!.GetValue<int>(), shown["d3"]!.GetValue<int>()));
         Assert.Equal($$"""{"eid":1,"v":20000,"GX":{{returned}}}""", shown["gi"]![0]!["b"]!.ToJsonString());
-        Assert.Equal(1_000_000_000, shown["tJpV"]!.GetValue<long>());
+        Assert.Equal(50_000_000, shown["tJpV"]!.GetValue<long>());
 
         var balance = await pushed;
         Assert.Equal(await BalancesPushedAsync(host, tai.PlayerId), balance.Frame);
@@ -133,7 +133,7 @@ public sealed partial class SocketGatewayTests
 
     /// <summary>
     /// Pha 3 C4b on the real database, the jackpot on (docs/THIET-KE-HU.md §13.8; HOP-DONG-TAI-XIU.md §3.4, §3.8, §5): an ask on Tài, a
-    /// player 30,000 there against 20,000 on Xỉu — 10,000 back, 20,000 matched a side, 400 into V576's pool. The 1003 lays 6-6-6 with
+    /// player 30,000 there against 20,000 on Xỉu — 10,000 back, 20,000 matched a side, 400 into the pool. The 1003 lays 6-6-6 with
     /// <c>iJp</c> true and what popped, the label at the seed. A 1013 before the settlement lists nothing (the round has not ended); the
     /// card socket's 317 come after the 1003 and the last one holds the share; the 1013 after lists the pop, the player's match as the
     /// 1007 of the session shows it.
@@ -155,7 +155,7 @@ public sealed partial class SocketGatewayTests
         using var peek = await GenerationBMiniAsync(host, asker);
 
         await SendTextAsync(mini, TaiXiuText(1005));
-        Assert.Equal(1_000_000_000, JsonNode.Parse(await ReceiveTextAsync(mini))![1]!["tJpV"]!.GetValue<long>());
+        Assert.Equal(50_000_000, JsonNode.Parse(await ReceiveTextAsync(mini))![1]!["tJpV"]!.GetValue<long>());
         await SendTextAsync(mini, TaiXiuText(1000, $$""" "b":30000,"sid":{{round.Sid}},"aid":1,"eid":1,"sqe":false,"a":false """));
         Assert.Equal("""[5,{"cmd":1000,"aid":1,"eid":1,"tB":30000,"tEB":30000,"tU":1}]""", await ReceiveTextAsync(mini));
         var afterBet = await ReceiveTextAsync(card);
@@ -168,7 +168,7 @@ public sealed partial class SocketGatewayTests
         var playing = PlayOutAsync(host, round);
         var settlement = (await UntilCommandAsync(mini, 1004))[^1];
         var result = await ReceiveTextAtAsync(mini, clock, TimeSpan.FromSeconds(60));
-        Assert.Equal("""[5,{"cmd":1003,"d1":6,"d2":6,"d3":6,"tJpV":1000000000,"iJp":true,"jpV":1000000400}]""", result.Frame);
+        Assert.Equal("""[5,{"cmd":1003,"d1":6,"d2":6,"d3":6,"tJpV":50000000,"iJp":true,"jpV":50000400}]""", result.Frame);
         var position = (await new TaiXiuWorld(host.Db).Store.ReadPositionsAsync(round.Id, Ct)).Single(p => p.PlayerId == tai.PlayerId);
         var returned = position.Refund!.Value + position.Payout!.Value;
         Assert.Equal($$"""[5,{"cmd":1004,"G":0,"GX":{{returned}},"gR":10000,"gB":30000,"gBB":20000}]""", settlement);
@@ -194,7 +194,7 @@ public sealed partial class SocketGatewayTests
         Assert.All(pushes, push => Assert.True(push.At > result.At, $"317 at {push.At}, 1003 at {result.At}"));
         Assert.All(pushes, push => Assert.Equal(317, JsonNode.Parse(push.Frame)![1]!["cmd"]!.GetValue<long>()));
         Assert.Equal(
-            Gold(afterBet) + returned + 1_000_000_400,
+            Gold(afterBet) + returned + 50_000_400,
             Gold(expected));
 
         // The history now: the pop, its time on the business clock.
@@ -202,7 +202,7 @@ public sealed partial class SocketGatewayTests
         var at = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId).LocalTimeOf(decidedAt).ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture);
         await SendTextAsync(peek, TaiXiuText("\"1013\"", """ "aid":"1","L":1,"S":0 """));
         Assert.Equal(
-            $$"""[5,{"cmd":1013,"jpL":[{"sid":{{round.Sid}},"eid":"Tài","tB":20000,"tJpV":1000000400,"us":[{"u":"genbjpshow1","jpV":1000000400,"tB":20000}],"T":"{{at}}"}],"pBig":1,"pSl":0}]""",
+            $$"""[5,{"cmd":1013,"jpL":[{"sid":{{round.Sid}},"eid":"Tài","tB":20000,"tJpV":50000400,"us":[{"u":"genbjpshow1","jpV":50000400,"tB":20000}],"T":"{{at}}"}],"pBig":1,"pSl":0}]""",
             Unescape(await ReceiveTextAsync(peek)));
         // The next page: none.
         await SendTextAsync(peek, TaiXiuText("\"1013\"", """ "aid":"1","L":1,"S":1 """));

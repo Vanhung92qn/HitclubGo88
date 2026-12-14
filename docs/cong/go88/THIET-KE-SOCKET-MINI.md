@@ -170,14 +170,16 @@ Mỗi bước: việc → hiện vật kiểm được + phép đột biến ch�
        `1005` gS 3, `b.GX`, `c` của khung lỗi (1001 lỗi cược, 1005 còn lại), `c:0` ở dòng chat, `{sid, bs:[]}` ở `1007` chưa kết thúc;
      - `cmd`, `sid`, `aid` dạng chuỗi số được đọc trên dây đời B (`ISocketDialect.TryReadCommand`); host Sunwin vẫn không nhận;
      - lệnh đời B: 1000, 1005, 1006 (mới: huỷ đăng ký), 1007, 1011; không có 1009; 1013 chờ bước 4b;
-     - V576: dòng quỹ hũ ảo gid 100 trong `game.jackpot_pool` (mầm 1e9, góp 100 phần vạn, trần 5e10) — dòng trạng thái, không phải TK
-       sổ cái. Chưa cộng dồn, chưa nổ.
+     - V576: dòng quỹ hũ ảo gid 100 trong `game.jackpot_pool` (mầm 1e9, góp 100 phần vạn, trần 5e10 — đề xuất của làn; số của chủ ở V577,
+       C4c) — dòng trạng thái, không phải TK sổ cái. Chưa cộng dồn, chưa nổ.
    - **Bước 4b** (C4, V577), lead duyệt plan có điều kiện 14/12, tách hai commit:
      - **C4a xong 2026-12-14** (chi tiết ở `../../NHAT-KY.md`): cộng dồn, admin nổ, chia, trả người thật qua sổ cái trước quyết toán
        (`../../THIET-KE-HU.md` §13.8). V577: hàm hỏi nổ và hàm bảng hũ của admin. Khoá `Jackpot__Games__100__Enabled` Tắt ở `&app-env`
-       (Sunwin) và `&portal-env` (hai cổng); bật là commit riêng sau khi chủ chốt số và duyệt;
+       (Sunwin) và `&portal-env` (hai cổng); bật là commit riêng, chủ duyệt riêng;
      - **C4b xong 2026-12-14**: dây — `iJp`, `jpV` ở mọi `1003`, `1013` (chỉ lần nổ của ván đã quyết toán), e2e đời B ván nổ (317 tới SAU
-       1003, suất hũ ở 317 cuối) và ván thường; danh sách hũ của sảnh hiện số như game đã kể (đóng lỗ lộ của C4a trước khi bật).
+       1003, suất hũ ở 317 cuối) và ván thường; danh sách hũ của sảnh hiện số như game đã kể (đóng lỗ lộ của C4a trước khi bật);
+     - **C4c xong 2026-12-14**: số quỹ của chủ (quyết định 14/12) ghi vào V577 — mầm 50.000.000, góp 100 phần vạn, không trần; dòng chưa
+       ván nào cộng về mầm mới, dòng đã cộng giữ số.
 5. **Trên Dưới đời B.**
    - Hiện vật: e2e (bắt đầu, đoán, dừng, hết giờ máy đoán thay). Lệnh lỗi thời sau khi phiên hết ⇒ server trả 1500 không có `ss`,
      như Sunwin. Phần client của câu 1 kiểm trong Preview, cùng gói vá client kế.

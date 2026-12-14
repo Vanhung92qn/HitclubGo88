@@ -229,10 +229,10 @@ public sealed class JackpotEndpointContractTests(PostgresFixture fixture)
             web.UseSetting("Identity:RegistrationOpen", "false");
         });
         var client = running.CreateClient();
-        const string Pool = """{"code":0,"data":{"jackpots":[{"gameId":100,"gameName":"100","betting":0,"balance":1000000000}]}}""";
+        const string Pool = """{"code":0,"data":{"jackpots":[{"gameId":100,"gameName":"100","betting":0,"balance":50000000}]}}""";
         Assert.Equal(Pool, await GetAsync(client, JackpotsPath, null));
 
-        // A round closed with a pop, as the host's close leaves it: dice laid, the pool row back at V576's seed.
+        // A round closed with a pop, as the host's close leaves it: dice laid, the pool row back at its seed (V577).
         long roundId;
         await using (var insert = api.Db.Admin.CreateCommand(
             """
@@ -245,8 +245,8 @@ public sealed class JackpotEndpointContractTests(PostgresFixture fixture)
         }
 
         await ExecuteAsync(api.Db, $"UPDATE game.round SET status = 2, die1 = 6, die2 = 6, die3 = 6, matched = 20000, closed_at = now() WHERE id = {roundId}");
-        await PoppedAsync(api.Db, roundId, gate: 1, amount: 1_000_000_400, results: "{6,6,6}", [(905, "lan", 20_000, 1_000_000_400)], game: 100);
-        Assert.Equal(Pool.Replace("1000000000", "1000000400", StringComparison.Ordinal), await GetAsync(client, JackpotsPath, null));
+        await PoppedAsync(api.Db, roundId, gate: 1, amount: 50_000_400, results: "{6,6,6}", [(905, "lan", 20_000, 50_000_400)], game: 100);
+        Assert.Equal(Pool.Replace("50000000}", "50000400}", StringComparison.Ordinal), await GetAsync(client, JackpotsPath, null));
 
         await ExecuteAsync(api.Db, $"UPDATE game.round SET status = 3, settled_at = now() WHERE id = {roundId}");
         Assert.Equal(Pool, await GetAsync(client, JackpotsPath, null));

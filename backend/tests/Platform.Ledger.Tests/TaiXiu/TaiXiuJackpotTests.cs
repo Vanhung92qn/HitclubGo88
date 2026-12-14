@@ -277,6 +277,41 @@ public sealed partial class TaiXiuJackpotTests(PostgresFixture fixture)
     }
 
     /// <summary>
+    /// With no cap — the owner's numbers (V577) — a pool grows up to the most a client's JavaScript holds (2^53 − 1, CLAUDE.md rule 13;
+    /// ck_jackpot_pool_amount) and no further: a close that would add past it lands on it, never refused by the row's CHECK (which would
+    /// roll the jackpot step back to its savepoint and leave the round as with no jackpot), and the next close adds nothing. The rule
+    /// alone: JackpotRulesTests (JackpotStore.Grown with no cap).
+    /// </summary>
+    [Fact]
+    public async Task A_pool_with_no_cap_grows_up_to_the_most_a_client_holds_and_no_further()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var table = await TableAsync(db);
+        var a = await table.World.PlayerAsync(1_000_000, Ct);
+        var r = await table.World.PlayerAsync(1_000_000, Ct);
+        await ExecuteAsync(db, $"UPDATE game.jackpot_pool SET amount = {JackpotStore.MostAmount - 150} WHERE game_id = {GameId} AND cap IS NULL");
+
+        // 10,000 matched a side: 1% of 20,000 is 200, 50 past the most.
+        var round = await CloseOneAsync();
+        Assert.Equal($"{JackpotStore.MostAmount}:{round.Id}", await db.ScalarAsync<string>($"SELECT amount || ':' || last_round_id FROM game.jackpot_pool WHERE game_id = {GameId}"));
+        Assert.Equal(new TaiXiuJackpotAtClose(JackpotStore.MostAmount, null), await table.Store.ReadJackpotAtCloseAsync(round.Id, Ct));
+
+        var next = await CloseOneAsync();
+        Assert.Equal($"{JackpotStore.MostAmount}:{next.Id}", await db.ScalarAsync<string>($"SELECT amount || ':' || last_round_id FROM game.jackpot_pool WHERE game_id = {GameId}"));
+
+        async Task<RoundRecord> CloseOneAsync()
+        {
+            var opened = await table.OpenAsync();
+            await table.BetAsync(opened.Id, a, Side.Tai, 10_000);
+            await table.BetAsync(opened.Id, r, Side.Xiu, 10_000);
+            await table.World.MakeDueAsync(opened.Id, Ct);
+            Assert.True(await table.Store.CloseAsync(table.Lease, opened.Id, Nine, Ct));
+            Assert.True(await table.Store.SettleAsync(table.Lease, opened.Id, Ct));
+            return opened;
+        }
+    }
+
+    /// <summary>
     /// A close that fails after its jackpot step — the database refuses the round's own update — keeps nothing of it: the pool as it
     /// was, the ask still standing, the round still open. Closed again, the round adds to the pool once and its ask pops once.
     /// </summary>

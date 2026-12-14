@@ -3,6 +3,45 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Pha 3 đợt 1, C4c: số quỹ hũ Tài Xỉu 100 của chủ (V577) (nhánh `portal/mini-genb`)
+
+- **Việc** (lead cổng giao 14/12, sau khi **chủ dự án chốt số quỹ** — trả lời thẳng lead gốc): mầm 50.000.000, góp 1% (100 phần vạn),
+  **không trần**; gốc góp **tính cả đám đông** ⇒ `TaiXiuJackpotRule.ContributionBase` giữ như C4a. Một commit trên C4b, không sửa C4a/C4b.
+  - V577 thêm một câu `UPDATE game.jackpot_pool … WHERE game_id = 100` (tiền lệ V235 Sun Rồng, V049 Bầu Cua): dòng chưa ván nào cộng
+    (`last_round_id` 0 — hũ đang tắt ở mọi cổng) về mầm mới; dòng đã cộng giữ số (`GREATEST(amount, 50000000)`). **Không sửa V576**: nó
+    đã chạy trên cả ba DB. Mốc V577 giữ 20261212222000 (main `63bba723` chưa có mốc mới hơn 20261212221000).
+  - Soát trigger trước (CLAUDE.md §4, bài học V554): `game.jackpot_pool` **không có trigger nào** (grep mọi `Sql/*.sql` và migration EF; bài
+    mới khẳng định `pg_trigger` không có trigger không-nội-bộ trên bảng). Hai ràng buộc thoả: `ck_jackpot_pool_amount` (amount ≥ seed),
+    `ck_jackpot_pool_cap` (NULL).
+  - Bật hũ 100 trên cổng (compose `"false"` → `"true"`) **vẫn** là commit riêng, chủ duyệt riêng: lời chốt số không gồm việc bật.
+- **Tệp chính:** `V577_taixiu_jackpot_ask.sql` (đầu tệp + câu UPDATE), `20261212222000_TaiXiuJackpotAsk.cs` (chú thích); bài:
+  `TaiXiuJackpotPoolSchemaTests.cs`, `TaiXiuJackpotTests.cs`, `SocketGatewayTests.GenerationBTaiXiu.cs`, `TaiXiuNarrationTests.cs`,
+  `JackpotEndpointContractTests.cs`; docs: `THIET-KE-HU.md` §1 bảng, §13.8, §14; `cong/go88/HOP-DONG-TAI-XIU.md` §9;
+  `cong/go88/THIET-KE-SOCKET-MINI.md` §4.
+- **Bài mới / sửa:**
+  - `MigrateThroughAsync` tới V576 rồi V577 trên dòng có thật (không phải template rỗng): (a) dòng V576 nguyên trạng (1e9, `last_round_id`
+    0) bên cạnh quỹ Bầu Cua 16 đã cộng ⇒ `50000000:50000000:100:none:0`, dòng 16 y nguyên, sổ cái y nguyên, 0 trigger; (b) dòng đã cộng
+    (1.000.123.456, `last_round_id` 77) ⇒ amount giữ nguyên, mầm 50.000.000, không trần.
+  - Tài Xỉu trên PG, không trần: quỹ ở 2^53−1 − 150, ván khớp 10.000 mỗi cửa (góp 200) ⇒ quỹ kẹp đúng 2^53−1 (không bị CHECK từ chối —
+    nếu bị, savepoint quay lại và ván khoá như không có hũ), `1003` đọc đúng số đó; ván sau không cộng thêm. Luật thuần đã có ở
+    `JackpotRulesTests` (`Grown` không trần).
+  - Số cũ ghim theo migration đổi sang số của chủ: e2e đời B Tài Xỉu (`tJpV` 50.000.000, nổ 50.000.400), `TaiXiuNarrationTests`, danh sách
+    hũ sảnh (Identity), hai bài V576. Bài đơn vị dây và harness giả dùng số tuỳ ý (không đọc migration): giữ.
+- **Kiểm** (PG làn, `dotnet build Platform.slnx --no-incremental` 0 cảnh báo 0 lỗi rồi `dotnet test --no-build`, cây chỉ có thay đổi này, trên
+  C4b `c6f70dd2`): schema V576/V577 + `JackpotRulesTests` 17/17 · tiền (`TaiXiuJackpotTests` + T) 21/21 · e2e đời B Tài Xỉu 2/2 ·
+  `TaiXiuNarrationTests` 5/5 · sảnh (`JackpotEndpointContractTests` + `JackpotPopAdminSwitchTests`) 20/20 · `LiveMigrationTests` +
+  `AdminDefinerTests` 29/29 · cả namespace `Platform.Ledger.Tests.TaiXiu` 177/177 · đối soát (`Jackpot`, `Round`) 55/55 · Architecture 96/96.
+  `python -B tools/doc_refs.py` OK.
+  - 🟡 Một lượt trước đó đỏ một lần `TaiXiuRoundStoreTests.A_session_detail_shows_a_settled_round_and_its_newest_bets_in_placement_order`
+    (`ck_round_frozen`: `closed_at` của đồng hồ DB nhỏ hơn `opens_at` của đồng hồ máy) ngay sau khi Docker khởi động lại container PG làn
+    — đồng hồ hai bên lệch; bài không chạm số quỹ. Riêng bài chạy lại 3/3 xanh; lượt cuối 177/177.
+- **Đột biến** (mỗi phép một mình, khôi phục bằng ghi tệp mới rồi build lại): **3/3 đỏ** đúng chỗ khẳng định; 0 tệp `.orig`, build cả
+  solution sau khôi phục exit 0, diff giữ nguyên.
+  - Bỏ nhánh CASE (luôn `amount = 50000000`; phép lead đòi) ⇒ bài (b) đỏ: `50000000:…:77` thay `1000123456:…:77`.
+  - Bỏ `WHERE game_id = 100` ⇒ bài (a) đỏ ở dòng Bầu Cua 16 (góp 650 → 100 phần vạn).
+  - `Grown` coi "không trần" là không giới hạn (`pool.Cap ?? long.MaxValue`) ⇒ bài Tài Xỉu không trần đỏ (bước hũ bị CHECK từ chối, quỹ đứng
+    yên) và bài luật thuần `JackpotRulesTests` đỏ.
+
 ## 2026-12-14 — Pha 3 đợt 1, C4b: dây hũ Tài Xỉu đời B — `iJp`/`jpV` ở `1003`, `1013`; sảnh hiện số như game đã kể (nhánh `portal/mini-genb`)
 
 - **Việc** (bước 4b phần dây, plan C4 lead duyệt; điều kiện C4b của lead: dây `iJp`/`jpV` ở `1003` và `1013`, e2e 317 sau `1003`, dẫn
