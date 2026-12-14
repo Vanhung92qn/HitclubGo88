@@ -3,6 +3,55 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Lead: gộp và deploy hũ ảo Tài Xỉu 100 (C4a + C4b + C4c, V577) lên production; hũ vẫn tắt
+
+- **Gộp:** ff `21201126 → 8cd99f92` từ nhánh `portal/mini-genb`. Cây backend `440cc151` là revision đang chạy.
+  - `83f921c5` C4a, `6addb2b3` C4b, `440cc151` C4c.
+  - `8cd99f92` là nhật ký cổng.
+- **Lead soát lúc gộp** (một vòng, chỉ đường tiền):
+  - Build `--no-incremental` 0 cảnh báo; Architecture 96/96.
+  - `git diff 5899f6dd 440cc151 -- TaiXiuSunwinSettlementTests.cs` rỗng: bài khoá quyết toán Sunwin (bước T) không bị sửa cho xanh.
+  - `TaiXiuRoundStore.CloseAsync`:
+    - Phần hũ chỉ chạy khi công tắc bật, trong savepoint `jackpot`.
+    - Lỗi hũ (`PostgresException`, `InvalidOperationException`, `ArgumentException`) lùi về savepoint và ván vẫn chốt.
+    - Cờ nổ và xúc xắc của cửa nổ chỉ gán sau khi nhả quỹ xong; auto thua không chạy trên ván nổ.
+  - `PayOutAsync` gọi `JackpotStore.PayWalletSharesAsync` cả khi tắt; không có lần nổ thì chỉ một SELECT rồi về. Đây là lõi chung, Aviator đã dùng.
+  - V577:
+    - `UPDATE` đúng số chủ chốt.
+    - Hai hàm definer có chủ `jackpot_asker` và `admin_board_reader`, khoá `search_path`, REVOKE PUBLIC, EXECUTE cho `backoffice_app`.
+    - Mốc `20261212222000`, trên mọi mốc của main (mới nhất là V576 `20261212221000`).
+  - Compose có `Jackpot__Games__100__Enabled: "false"` ở `compose.yml` và `compose.portal.yml`.
+  - PG local 76/76 trên `440cc151`: `TaiXiuSunwinSettlementTests`, `*TaiXiuJackpot*`, `LiveMigrationTests`, `GameSwitchTests`.
+    Bộ dài và đột biến do làn chạy; lead không chạy lại.
+  - pg-test 55433 sập lúc 08:48 VN (WAL writer, `0x40010004`). Khởi động lại phải fsync xong cả thư mục dữ liệu, khoảng 4 phút, vì nhiều DB test bị bỏ lại.
+- **Deploy** (chủ cho phép deploy đứng), từ main sạch `8cd99f92`, 05:35–05:43 UTC:
+  - Migrator báo "Pending migrations: 1 [20261212222000_TaiXiuJackpotAsk]" và exit 0.
+  - Dựng lại api, worker, admin, gamehost. Gamehost green chạy `440cc151`; blue rút êm.
+  - game-probe "PASS platform: 62 game(s)"; `/health/version` = `440cc151` (commit `8cd99f92`); deploy exit 0.
+- **Hiện vật:**
+  - Dòng hũ 100:
+    - 50.000.000 / 50.000.000 / 100 bps / cap NULL, `last_round_id` 0, `updated_at` 05:39:32Z (lúc migrator chạy).
+    - 0 lần nổ.
+    - Hũ tắt nên không góp: sau 6 ván Tài Xỉu quỹ vẫn 50.000.000.
+  - `Jackpot__Games__100__Enabled=false` ở cả admin, api, gamehost, worker.
+  - Chỉ đọc, từ 05:40 UTC:
+    - đã quyết toán: Tài Xỉu 6, Aviator 11, Qilin 9, Sun Rồng 7; 0 ván huỷ;
+    - bàn bài: 54 ván kết thúc; slot: 21 lượt;
+    - ván Live: 39 dòng cập nhật trong 2 phút.
+  - 0 dòng Error/Critical từ 05:36 UTC ở mọi container Sunwin (api, worker, admin, gamehost, caddy, postgres), ở live-monitor, hit-keeper,
+    sxx-collector, ae-sexy, và ở admin/api/postgres của hai cổng.
+  - Hai cổng chưa deploy lại (DB riêng) ghi 6 dòng Error lúc 05:38:29–36Z:
+    - Tất cả là Npgsql `TimeoutException` khi đọc ("Timeout during reading attempt").
+    - Go88 gamehost 1 dòng: một luồng Lô Đề Nhanh hỏng một bước và được hỏi lại sau 1 s.
+    - Hitclub worker 5 dòng: lịch bảo trì, điều chỉnh tiền, đăng sảnh, outbox relay. Outbox relay lùi lô; các vòng thử lại.
+    - Đúng lúc VPS build image Sunwin; load trung bình 15–20; 0 dòng từ 05:39.
+    - Cùng hình dạng với đợt DB chững lúc deploy C1b (12/12). Không mất gì.
+  - Đối soát sạch (lượt chạy tay xong 05:48 UTC): 42.023 tài khoản, 2.973.553 giao dịch, 7.238.738 bút toán, outbox 0.
+    Thông báo 666 (phiên slot cc30 chờ từ 20/11) có từ trước.
+- **Tiếp theo:**
+  - Làn cổng deploy lại Hitclub rồi Go88 từ main này, rồi kiểm trên DB và env cổng: 100=false giống nhau ở 4 dịch vụ, dòng 100 = 50e6/50e6/100/không trần.
+  - Bật hũ 100 trên cổng vẫn chờ chủ duyệt riêng.
+
 ## 2026-12-14 — Cổng Hitclub + Go88: deploy lại hai cổng sau đợt Sunwin sửa người kể Aviator (nhánh `portal/hitgo-stack`)
 
 - **Việc:** lead cổng deploy lại hai cổng từ main sạch `21201126`, sau khi lead đã deploy Sunwin `7da59320` (người kể Aviator nhìn muộn
