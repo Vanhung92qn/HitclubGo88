@@ -3,6 +3,32 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — GameSwitch: bỏ cửa sổ 1,5 … 2,0 s của `tell_after_seconds` trong test (nhánh `portal/rules-a`)
+
+- **Việc:** bài `The_switch_command_prints_the_row_before_and_after_in_one_line_and_is_idempotent` đỏ một lần ở máy lead (chạy cùng
+  GameSwitch + LiveMigration, khi soát M4). Bài đòi số giây in ra nằm trong `[1,5; 2,0]`. Số đó là 2 s lượt driver trừ thời gian từ lúc ghi
+  công tắc tới lúc đọc trạng thái, cả hai theo đồng hồ DB. Máy bận làm khoảng ấy quá 0,5 s là bài đỏ, dù mã đúng. Lead chọn cách (B):
+  không đổi nghĩa production, thêm chỗ cắm `internal` chỉ cho test.
+- **Tệp chính:**
+  - `backend/src/Platform.Infrastructure/Games/GameCommands.cs`: `SwitchAsync` / `StatusAsync` công khai giữ nguyên chữ ký. Chúng chỉ
+    gọi bản `internal` mới, truyền đúng `GameSwitchStore.SetAsync` / `ReadStatusAsync`. Bản `internal` nhận hàm đó làm tham số. Comment
+    ghi rõ "TEST SEAM ONLY — production never calls this".
+  - `backend/tests/Platform.Ledger.Tests/TaiXiu/GameSwitchTests.cs`: `Printed` bọc store, giữ từng `GameStatus` mà dòng in ra được tính
+    từ đó. `TwoSecondsFromTheClose(status)` = `round(2 − (At − Switch.ChangedAt), 1)`, kèm kiểm `SwitchChangedSecondsAgo` khớp hai mốc
+    đó. Bài so số in ra với giá trị này, bằng nhau tuyệt đối.
+- **Quét cùng hình dạng:** cửa sổ `1,5 … 2,0` có ở 4 chỗ, 3 bài. Sửa cả 4:
+  - bài lệnh switch ở trên;
+  - bài lệnh status (dòng sau khi đóng);
+  - bài `Closing_a_game_says_after_how_many_seconds…` (dòng 0 và dòng 2).
+  - Hai dòng có ván đang chạy (`least … most`, 10.682 … 10.802 s) giữ nguyên: cửa sổ đó 120 s, không phải 0,5 s.
+- **Nghiệp vụ:** không đổi gì. Máy sạch chạy y như cũ, cùng một câu lệnh SQL.
+- **Kiểm:** build `Platform.Ledger.Tests` `--no-incremental` 0 cảnh báo; Architecture 96/96. Bài PG: làn không có PostgreSQL, lead chạy
+  (5 lần riêng, 1 lần cùng GameSwitch + LiveMigration).
+- **Đột biến** (cần PG, lead chạy), mỗi phép phải làm đỏ cả 3 bài:
+  - `DriverTurnSeconds` 2 → 1,9: số in ra lệch đúng 0,1.
+  - `Seconds` làm tròn kiểu khác (`Math.Round(value, 1, MidpointRounding.ToZero)`): 1,997 in ra 1,9 thay cho 2,0.
+  - Không chọn `Math.Round(value, 2)`: nếu khoảng ghi→đọc dưới 5 ms thì hai cách cùng ra 2,0, đột biến sống.
+
 ## 2026-12-14 — Mậu Binh Go88 bước M4: bản 2004 lên mọi host, đóng (nhánh `portal/rules-a`)
 
 - **Việc:** bước M4 của plan Mậu Binh Go88, theo khuôn Sâm 2d (lead cổng duyệt kèm năm điểm a–e). Bản Go88/Hitclub `ScaledScoops`

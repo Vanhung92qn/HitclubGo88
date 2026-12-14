@@ -335,11 +335,12 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var switches = new GameSwitchStore(db.App);
+        var printed = new Printed(switches);
         using var output = new StringWriter();
         using var errors = new StringWriter();
 
-        var first = await GameCommands.SwitchAsync(switches, ["100", "close", "--by", "hung", "--note", "bảo trì 15 phút"], output, errors, Ct);
-        var second = await GameCommands.SwitchAsync(switches, ["100", "close", "--note", "again", "--by", "somebody else"], output, errors, Ct);
+        var first = await GameCommands.SwitchAsync(printed.SetAsync, ["100", "close", "--by", "hung", "--note", "bảo trì 15 phút"], output, errors, Ct);
+        var second = await GameCommands.SwitchAsync(printed.SetAsync, ["100", "close", "--note", "again", "--by", "somebody else"], output, errors, Ct);
         var text = Lines(output);
         var lines = text.Select(line => System.Text.Json.Nodes.JsonNode.Parse(line)!.AsObject()).ToList();
 
@@ -358,7 +359,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         Assert.Contains("""Z","changed_by":"hung","note":"bảo trì 15 phút"},"switch_unknown_to_driver":null,"tell_after_seconds":""", text[0], StringComparison.Ordinal);
         // Just closed, before any round: nobody can tell yet whether the host that drives honours it — a value, and for how long.
         Assert.Equal(["game", "changed", "before", "after", "switch_unknown_to_driver", "tell_after_seconds", "pending"], lines[0].Select(property => property.Key));
-        Assert.InRange((double)lines[0]["tell_after_seconds"]!, 1.5, 2.0);
+        Assert.Equal(TwoSecondsFromTheClose(printed.Statuses[0]), (double)lines[0]["tell_after_seconds"]!);
         Assert.StartsWith(
             "cannot tell yet whether the host that drives game 100 knows the switch: look again after ", (string?)lines[0]["pending"], StringComparison.Ordinal);
         // Asked again: nothing written — the row as the first command left it, before and after.
@@ -466,17 +467,18 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         var world = new TaiXiuWorld(db);
         var switches = new GameSwitchStore(db.App);
+        var printed = new Printed(switches);
         using var output = new StringWriter();
         using var errors = new StringWriter();
 
-        Assert.Equal(GameCommands.Done, await GameCommands.StatusAsync(switches, ["100"], output, errors, Ct));
+        Assert.Equal(GameCommands.Done, await GameCommands.StatusAsync(printed.ReadStatusAsync, ["100"], output, errors, Ct));
         var lease = await world.LeaseAsync("host-blue", Ct);
         var round = await world.OpenAsync(lease, Ct);
-        Assert.Equal(GameCommands.Done, await GameCommands.StatusAsync(switches, ["100"], output, errors, Ct));
+        Assert.Equal(GameCommands.Done, await GameCommands.StatusAsync(printed.ReadStatusAsync, ["100"], output, errors, Ct));
         Assert.True(await world.Store.FreezeForVoidAsync(lease, round.Id, Ct));
         Assert.True(await world.Store.VoidAsync(lease, round.Id, Ct));
         Assert.NotNull(await switches.SetAsync(TaiXiu, open: false, "hung", "maintenance", Ct));
-        Assert.Equal(GameCommands.Done, await GameCommands.StatusAsync(switches, ["100"], output, errors, Ct));
+        Assert.Equal(GameCommands.Done, await GameCommands.StatusAsync(printed.ReadStatusAsync, ["100"], output, errors, Ct));
 
         var lines = Lines(output).Select(line => System.Text.Json.Nodes.JsonNode.Parse(line)!.AsObject()).ToList();
         Assert.Equal(3, lines.Count);
@@ -514,7 +516,8 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         Assert.Equal(
             ["game", "at", "switch", "lease", "round", "cadence", "switch_unknown_to_driver", "tell_after_seconds", "pending"], lines[2].Select(property => property.Key));
         Assert.Null(lines[2]["switch_unknown_to_driver"]);
-        Assert.InRange((double)lines[2]["tell_after_seconds"]!, 1.5, 2.0);
+        // The round was refunded before the close: no paying time after a refund, so two seconds from the close.
+        Assert.Equal(TwoSecondsFromTheClose(printed.Statuses[2]), (double)lines[2]["tell_after_seconds"]!);
     }
 
     // ---- A game host that does not know the switch (review P5.6 round 4, M4-2) ----
@@ -782,6 +785,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         var world = new TaiXiuWorld(db);
         var switches = new GameSwitchStore(db.App);
+        var printed = new Printed(switches);
         using var output = new StringWriter();
         using var errors = new StringWriter();
         string[] close = ["100", "close", "--by", "hung"];
@@ -791,33 +795,33 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
 
         string[] open = ["100", "open", "--by", "hung"];
         // Before the first round: a host would open one at once.
-        Assert.Equal(GameCommands.Done, await GameCommands.SwitchAsync(switches, close, output, errors, Ct));
-        Assert.Equal(GameCommands.Done, await GameCommands.SwitchAsync(switches, open, output, errors, Ct));
+        Assert.Equal(GameCommands.Done, await GameCommands.SwitchAsync(printed.SetAsync, close, output, errors, Ct));
+        Assert.Equal(GameCommands.Done, await GameCommands.SwitchAsync(printed.SetAsync, open, output, errors, Ct));
         // A round refunded a moment ago: the next one is asked for at once — no paying time after a refund.
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var refunded = await world.OpenAsync(lease, Ct);
         Assert.True(await world.Store.FreezeForVoidAsync(lease, refunded.Id, Ct));
         Assert.True(await world.Store.VoidAsync(lease, refunded.Id, Ct));
-        Assert.Equal(GameCommands.Done, await GameCommands.SwitchAsync(switches, close, output, errors, Ct));
-        Assert.Equal(GameCommands.Done, await GameCommands.SwitchAsync(switches, open, output, errors, Ct));
+        Assert.Equal(GameCommands.Done, await GameCommands.SwitchAsync(printed.SetAsync, close, output, errors, Ct));
+        Assert.Equal(GameCommands.Done, await GameCommands.SwitchAsync(printed.SetAsync, open, output, errors, Ct));
         // A round taking bets, opened now, its close an hour away and its paying time two hours, as the owner writes them.
         var round = await world.OpenAsync(lease, Ct);
         await AsOwnerAsync(db, $"UPDATE game.round SET bet_ms = 3600000, pay_ms = 7200000, closes_at = opens_at + interval '1 hour' WHERE id = {round.Id}");
-        Assert.Equal(GameCommands.Done, await GameCommands.SwitchAsync(switches, close, output, errors, Ct));
+        Assert.Equal(GameCommands.Done, await GameCommands.SwitchAsync(printed.SetAsync, close, output, errors, Ct));
         // Closed — an hour from now, as the owner writes it: the paying time counts from the CLOSE, not from the close time.
         await world.MakeDueAsync(round.Id, Ct);
         Assert.True(await world.Store.CloseAsync(lease, round.Id, Thirteen, Ct));
         await AsOwnerAsync(db, $"UPDATE game.round SET closed_at = now() + interval '1 hour' WHERE id = {round.Id}");
-        Assert.Equal(GameCommands.Done, await GameCommands.SwitchAsync(switches, close, output, errors, Ct));
+        Assert.Equal(GameCommands.Done, await GameCommands.SwitchAsync(printed.SetAsync, close, output, errors, Ct));
 
         var lines = Lines(output).Select(line => System.Text.Json.Nodes.JsonNode.Parse(line)!.AsObject()).ToList();
         Assert.Equal(6, lines.Count);
         Assert.Empty(Lines(errors));
-        // A driver's turn (two seconds) from the close itself: less the milliseconds between the write and the read.
-        Assert.InRange((double)lines[0]["tell_after_seconds"]!, 1.5, 2.0);
+        // A driver's turn (two seconds) from the close itself: less what passed between the write and the read.
+        Assert.Equal(TwoSecondsFromTheClose(printed.Statuses[0]), (double)lines[0]["tell_after_seconds"]!);
         Assert.True(lines[1].ContainsKey("tell_after_seconds"));
         Assert.Null(lines[1]["tell_after_seconds"]);
-        Assert.InRange((double)lines[2]["tell_after_seconds"]!, 1.5, 2.0);
+        Assert.Equal(TwoSecondsFromTheClose(printed.Statuses[2]), (double)lines[2]["tell_after_seconds"]!);
         Assert.InRange((double)lines[4]["tell_after_seconds"]!, least, most);
         Assert.InRange((double)lines[5]["tell_after_seconds"]!, least, most);
         // Every close here is too young to tell — null, a value of its own; an opening has nothing to tell.
@@ -890,4 +894,47 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
 
     private static List<string> Lines(StringWriter writer) =>
         [.. writer.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)];
+
+    /// <summary>
+    /// What a close with nothing live to wait for prints: the driver's turn (two seconds) less what had passed since the close,
+    /// both instants as the database's clock read them for that line, to one decimal. Held to the line's own status, not to a
+    /// window: a slow machine moves both sides alike (the window 1.5 … 2.0 it replaces went red on one).
+    /// </summary>
+    private static double TwoSecondsFromTheClose(GameStatus status)
+    {
+        Assert.False(status.Switch.Open);
+        var since = (status.At - status.Switch.ChangedAt).TotalSeconds;
+        Assert.InRange(since, 0, 2);
+        Assert.Equal(since, status.SwitchChangedSecondsAgo, 6);
+        return Math.Round(2 - since, 1);
+    }
+
+    /// <summary>The store, each status it answered kept in order: what each command's line was printed from (GameCommands' test seam).</summary>
+    private sealed class Printed(GameSwitchStore switches)
+    {
+        public List<GameStatus> Statuses { get; } = [];
+
+        public async Task<(GameSwitchRow Before, GameSwitchRow After, GameStatus Status)?> SetAsync(
+            short game, bool open, string by, string? note, CancellationToken cancellationToken)
+        {
+            var rows = await switches.SetAsync(game, open, by, note, cancellationToken);
+            if (rows is { } set)
+            {
+                Statuses.Add(set.Status);
+            }
+
+            return rows;
+        }
+
+        public async Task<GameStatus?> ReadStatusAsync(short game, CancellationToken cancellationToken)
+        {
+            var status = await switches.ReadStatusAsync(game, cancellationToken);
+            if (status is not null)
+            {
+                Statuses.Add(status);
+            }
+
+            return status;
+        }
+    }
 }

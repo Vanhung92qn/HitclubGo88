@@ -45,9 +45,26 @@ public static class GameCommands
     /// after how many seconds the status can.
     /// </summary>
     /// <param name="arguments">What follows the command's name.</param>
-    public static async Task<int> SwitchAsync(GameSwitchStore switches, string[] arguments, TextWriter output, TextWriter errors, CancellationToken cancellationToken)
+    public static Task<int> SwitchAsync(GameSwitchStore switches, string[] arguments, TextWriter output, TextWriter errors, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(switches);
+        return SwitchAsync(switches.SetAsync, arguments, output, errors, cancellationToken);
+    }
+
+    /// <summary>
+    /// TEST SEAM ONLY — production never calls this: the worker calls the overload above, which passes
+    /// <see cref="GameSwitchStore.SetAsync"/> and nothing else. A test passes that same method wrapped, to keep the status the
+    /// line was printed from: the seconds the line says are then checked against the database's own two readings of its
+    /// clock, not against a window a slow machine falls out of.
+    /// </summary>
+    internal static async Task<int> SwitchAsync(
+        Func<short, bool, string, string?, CancellationToken, Task<(GameSwitchRow Before, GameSwitchRow After, GameStatus Status)?>> set,
+        string[] arguments,
+        TextWriter output,
+        TextWriter errors,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(set);
         ArgumentNullException.ThrowIfNull(arguments);
         ArgumentNullException.ThrowIfNull(output);
         ArgumentNullException.ThrowIfNull(errors);
@@ -60,7 +77,7 @@ public static class GameCommands
         (GameSwitchRow Before, GameSwitchRow After, GameStatus Status)? changed;
         try
         {
-            changed = await switches.SetAsync(game, open, by, note, cancellationToken).ConfigureAwait(false);
+            changed = await set(game, open, by, note, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -93,9 +110,21 @@ public static class GameCommands
     /// round's status and age — as the database has them at one instant, and whether the host that drives the game
     /// knows the switch (<see cref="Tell"/>). For a probe after a deploy, and for an operator.
     /// </summary>
-    public static async Task<int> StatusAsync(GameSwitchStore switches, string[] arguments, TextWriter output, TextWriter errors, CancellationToken cancellationToken)
+    public static Task<int> StatusAsync(GameSwitchStore switches, string[] arguments, TextWriter output, TextWriter errors, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(switches);
+        return StatusAsync(switches.ReadStatusAsync, arguments, output, errors, cancellationToken);
+    }
+
+    /// <summary>
+    /// TEST SEAM ONLY — production never calls this: the worker calls the overload above, which passes
+    /// <see cref="GameSwitchStore.ReadStatusAsync(short, CancellationToken)"/> and nothing else. For the same reason as the
+    /// switch command's.
+    /// </summary>
+    internal static async Task<int> StatusAsync(
+        Func<short, CancellationToken, Task<GameStatus?>> read, string[] arguments, TextWriter output, TextWriter errors, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(read);
         ArgumentNullException.ThrowIfNull(arguments);
         ArgumentNullException.ThrowIfNull(output);
         ArgumentNullException.ThrowIfNull(errors);
@@ -108,7 +137,7 @@ public static class GameCommands
         GameStatus? status;
         try
         {
-            status = await switches.ReadStatusAsync(game, cancellationToken).ConfigureAwait(false);
+            status = await read(game, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
