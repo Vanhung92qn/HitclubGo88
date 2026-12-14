@@ -615,7 +615,9 @@ cùng số với Go88.
     - `KenoController.init` (`T126/KenoController.ts:227-229`) chép `kenoSocket` vào `socketUrl`. Socket chỉ mở sau khi POST
       `urlKeno + "user/auth"` thành công (`:301-342`).
     - Profile cổng không gửi `urlKeno`, nên POST đi về chính origin và nhận 404. Mở cảnh Keno: 0 socket, 0 vi phạm CSP.
-  - Nếu một ngày cổng phục vụ Keno mà không gửi `kenoSocket`, `new WebSocket("")` ném lỗi ở `:342`. Go88 đã như vậy từ gốc.
+  - Nếu một ngày cổng phục vụ Keno mà không gửi `kenoSocket`: `new WebSocket("")` ở `:342` không ném lỗi. Chrome hiểu `""` là URL tương
+    đối, nên mở socket về gốc của chính origin (`ws://<origin>/`) và máy chủ từ chối. Go88 đã như vậy từ gốc [ĐO 15/12 trên bản build
+    `b29a73f31`: giả xác thực thành công ⇒ một socket tới `/` của chính origin, 0 vi phạm CSP].
   - **Người chơi thấy gì khác:** không.
 
 ### Đề xuất cho chủ, chưa làm
