@@ -3,6 +3,32 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Lead: gộp và deploy sửa thứ tự người kể Aviator (912/914 trước 1952) lên production; chủ chốt số quỹ hũ ảo Tài Xỉu
+
+- **Gộp:** ff `7da59320` (nhánh `portal/rules-a`, rebase của `d7511d1d` lên `63bba723`; kèm `176e1982` chỉ docs Thần Tài A19). Cây backend `c32993a0`.
+- **Lead soát lúc gộp:**
+  - `git diff d7511d1d 7da59320 -- AviatorNarrator.cs SocketGatewayTests.Aviator.cs` rỗng: đúng bản lead đã đọc trước khi rebase (khối mới trước `ReadBetsAsync`: ván Closed hoặc Settled mà người kể chưa tới Crashed thì kể cất cánh rồi bầu trời trước).
+  - Build `--no-incremental` 0 cảnh báo; Architecture 96/96.
+  - PG `*viator*` 62/62 do lead cổng chạy trên đúng `7da59320`, lead không chạy lại. Đột biến M1/M2/M3 đã làm ở lượt `d7511d1d`.
+- **Deploy** (chủ cho phép deploy đứng), từ main sạch `7da59320`, 05:03–05:10 UTC:
+  - "Pending migrations: 0"; chỉ gamehost dựng lại (blue `7da59320`, green rút); api, worker, admin giữ `4b32d7b2`;
+  - game-probe "PASS platform: 62 game(s)"; exit 0.
+- **Hiện vật:**
+  - 0 dòng Error/Critical ở api, worker, admin, gamehost blue và green từ 05:03 UTC.
+  - Gamehost mới không ghi Warning/Error nào của `AviatorNarrator` hay `AviatorDriver`.
+  - Chỉ đọc, từ 05:08 UTC:
+    - đã quyết toán: Aviator 8, Tài Xỉu 3, Qilin 4, Sun Rồng 3; 0 ván huỷ;
+    - bàn bài: 5 ván kết thúc; slot: 9 lượt;
+    - ván Live: 38 dòng cập nhật trong 2 phút.
+  - Đối soát sạch: 41.985 tài khoản, outbox 0.
+- **Chủ chốt số quỹ hũ ảo Tài Xỉu 100** (đời B), trả lời trực tiếp trong phiên lead 14/12:
+  - "Mầm 50Tr , góp 1% không trần" ⇒ seed 50.000.000, 100 bps, cap NULL;
+  - gốc góp "Tính cả đám đông" (cả bot), đúng THIET-KE-HU §3;
+  - ghi vào V577 (C4a) bằng `UPDATE game.jackpot_pool … WHERE game_id = 100`, không sửa V576 đã chạy (bước C4c của làn Phương ngữ, có test `MigrateThroughAsync` hai dòng và đột biến);
+  - không trần vẫn an toàn: `JackpotStore.Grown` kẹp ở 2^53 − 1.
+  - Bật hũ 100 trên cổng vẫn chờ chủ duyệt riêng.
+- **Tiếp theo:** làn cổng deploy lại hitclub, go88 từ main này; C4a + C4b + C4c gộp một lần khi làn chuyển.
+
 ## 2026-12-14 — Aviator Sunwin (506): người kể nhìn muộn vẫn kể 912 → 914 trước 1952 (nhánh `portal/rules-a`)
 
 - **Việc:** sửa thứ tự kể theo plan lead cổng duyệt 2026-12-14. Trước đây một lần nhìn đọc cược trước, rồi mới kể cất cánh và bầu trời
