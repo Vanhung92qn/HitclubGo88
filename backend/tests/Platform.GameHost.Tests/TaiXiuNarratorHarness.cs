@@ -35,7 +35,7 @@ internal sealed class NarratorHarness : IAsyncDisposable
         _view = new TaiXiuRoundView(store, database, clock, NullLogger<TaiXiuRoundView>.Instance);
         Pump = new WakePump(pumpClock);
         Narrator = new TaiXiuNarrator(
-            _view, store, store as IGameSwitches ?? new OpenGameSwitches(), chat, wire, database, RetryJitter.None, Pump, clock, metrics,
+            TaiXiuRoundStore.GameId, _view, store, store as IGameSwitches ?? new OpenGameSwitches(), chat, wire, database, RetryJitter.None, Pump, clock, metrics,
             NullLogger<TaiXiuNarrator>.Instance);
     }
 

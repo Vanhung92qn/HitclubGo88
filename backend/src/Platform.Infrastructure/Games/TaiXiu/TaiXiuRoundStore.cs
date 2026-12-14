@@ -32,18 +32,27 @@ namespace Platform.Infrastructure.Games.TaiXiu;
 /// </remarks>
 /// <param name="configuration">
 /// The settings the host runs with: the admin's levers read their lab gate from them, and the store decides from them, once,
-/// whether the virtual jackpot runs (<see cref="JackpotSwitch"/>, game 100) — whatever builds the store, the host or a test.
+/// whether the virtual jackpot of <paramref name="gameId"/> runs (<see cref="JackpotSwitch"/>) — whatever builds the store, the host or
+/// a test.
 /// </param>
 /// <param name="logger">Where a jackpot step the database refused is told: the round closes without it.</param>
+/// <param name="gameId">
+/// The game whose rounds these are: its rows of game.lease, game.round, game.result_override and game.result_control, its jackpot. Every
+/// statement of the store names it; the plain Tài Xỉu's (<see cref="GameId"/>) unless another is given.
+/// </param>
 public sealed class TaiXiuRoundStore(
     NpgsqlDataSource dataSource,
     PostgresLedger ledger,
     TimeProvider time,
     IConfiguration? configuration = null,
-    ILogger<TaiXiuRoundStore>? logger = null) : ITaiXiuRoundStore
+    ILogger<TaiXiuRoundStore>? logger = null,
+    short gameId = TaiXiuRoundStore.GameId) : ITaiXiuRoundStore
 {
-    /// <summary>The client's gid, and the game's row in game.lease.</summary>
+    /// <summary>The plain Tài Xỉu's game: the client's gid, and the game's row in game.lease.</summary>
     public const short GameId = 100;
+
+    /// <summary>The game whose rounds this store reads and writes.</summary>
+    public short Game => gameId;
 
     /// <summary>The cryptographic die source for admin "auto thua" (<see cref="AutoLose"/>): stateless, so one shared instance serves every close.</summary>
     private static readonly IDieSource AutoLoseDice = new CryptoDieSource();
@@ -60,7 +69,7 @@ public sealed class TaiXiuRoundStore(
     /// neither true nor false stops the host where it builds the store. Off (Sunwin: no key, or false), a close touches no
     /// jackpot table.
     /// </summary>
-    private readonly bool _jackpotOn = configuration is not null && JackpotSwitch.Read(configuration, GameId).On;
+    private readonly bool _jackpotOn = configuration is not null && JackpotSwitch.Read(configuration, gameId).On;
 
     /// <summary>
     /// What the lease's statements — acquisition, renewal, offer — the two reads of a driver's turn (the newest
@@ -121,7 +130,7 @@ public sealed class TaiXiuRoundStore(
             RETURNING l.epoch
             """,
             QuickStatement);
-        command.Parameters.Add(Smallint(GameId));
+        command.Parameters.Add(Smallint(gameId));
         command.Parameters.Add(Text(host));
         command.Parameters.Add(Uuid(holderId));
         command.Parameters.Add(Bigint(Milliseconds(lifetime)));
@@ -173,7 +182,7 @@ public sealed class TaiXiuRoundStore(
     public async Task<RoundRecord?> ReadLatestRoundAsync(CancellationToken cancellationToken)
     {
         await using var command = dataSource.CreateCommand($"{SelectRound} WHERE r.game_id = $1 ORDER BY r.sid DESC LIMIT 1", QuickStatement);
-        command.Parameters.Add(Smallint(GameId));
+        command.Parameters.Add(Smallint(gameId));
         return await ReadRoundAsync(command, cancellationToken).ConfigureAwait(false);
     }
 
@@ -191,7 +200,7 @@ public sealed class TaiXiuRoundStore(
               LEFT JOIN LATERAL ({SelectRound} WHERE r.game_id = $1 ORDER BY r.sid DESC LIMIT 1) AS latest ON true
             """,
             QuickStatement);
-        command.Parameters.Add(Smallint(GameId));
+        command.Parameters.Add(Smallint(gameId));
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
         return new RoundSeen(reader.IsDBNull(0) ? null : ReadRound(reader), reader.GetFieldValue<DateTimeOffset>(RoundColumnCount));
@@ -221,11 +230,11 @@ public sealed class TaiXiuRoundStore(
              WHERE l.game_id = $1
             """,
             QuickStatement);
-        command.Parameters.Add(Smallint(GameId));
+        command.Parameters.Add(Smallint(gameId));
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
-            throw new InvalidOperationException($"Game {GameId} has no lease row: V006 inserts it.");
+            throw new InvalidOperationException($"Game {gameId} has no lease row: its migration inserts it.");
         }
 
         var holder = reader.IsDBNull(16) ? null : new TaiXiuLease(reader.GetString(16), reader.GetGuid(17), reader.GetInt64(18));
@@ -299,7 +308,7 @@ public sealed class TaiXiuRoundStore(
             transaction))
         {
             AddLease(insert, lease);
-            insert.Parameters.Add(Smallint(GameId));
+            insert.Parameters.Add(Smallint(gameId));
             insert.Parameters.Add(Integer(Milliseconds(parameters.Betting)));
             insert.Parameters.Add(Integer(Milliseconds(parameters.Paying)));
             insert.Parameters.Add(Integer(parameters.RakeBasisPoints));
@@ -391,7 +400,7 @@ public sealed class TaiXiuRoundStore(
                 """,
                 connection,
                 transaction);
-            pending.Parameters.Add(Smallint(GameId));
+            pending.Parameters.Add(Smallint(gameId));
             await using var row = await pending.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             if (await row.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
@@ -448,7 +457,7 @@ public sealed class TaiXiuRoundStore(
             await transaction.SaveAsync(JackpotSavepoint, cancellationToken).ConfigureAwait(false);
             try
             {
-                decided = await CloseJackpotAsync(connection, transaction, roundId, bets, rakeBasisPoints, overrideApplied, cancellationToken).ConfigureAwait(false);
+                decided = await CloseJackpotAsync(connection, transaction, gameId, roundId, bets, rakeBasisPoints, overrideApplied, cancellationToken).ConfigureAwait(false);
                 await transaction.ReleaseAsync(JackpotSavepoint, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception refused) when (refused is PostgresException or InvalidOperationException or ArgumentException)
@@ -485,7 +494,7 @@ public sealed class TaiXiuRoundStore(
                 connection,
                 transaction))
             {
-                control.Parameters.Add(Smallint(GameId));
+                control.Parameters.Add(Smallint(gameId));
                 // coalesce(smallint, 0) comes back as int4 (the literal 0 is int4), so unbox it as int, not short.
                 percent = (int)(await control.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
             }
@@ -618,6 +627,7 @@ public sealed class TaiXiuRoundStore(
     private static async Task<JackpotPop?> CloseJackpotAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
+        short gameId,
         long roundId,
         IReadOnlyList<PlacedBet> bets,
         int rakeBasisPoints,
@@ -724,7 +734,7 @@ public sealed class TaiXiuRoundStore(
         return await JackpotStore.CloseRoundWithinAsync(
                 connection,
                 transaction,
-                GameId,
+                gameId,
                 roundId,
                 sid,
                 walletStake,
@@ -855,7 +865,7 @@ public sealed class TaiXiuRoundStore(
         // that read stays the call's first statement, the one the race tests stop the call after (TaiXiuRaceTests).
         if (settle)
         {
-            await JackpotStore.PayWalletSharesAsync(dataSource, ledger, GameId, roundId, cancellationToken).ConfigureAwait(false);
+            await JackpotStore.PayWalletSharesAsync(dataSource, ledger, gameId, roundId, cancellationToken).ConfigureAwait(false);
         }
         var transition = $"""
             UPDATE game.round AS r
@@ -1413,7 +1423,7 @@ public sealed class TaiXiuRoundStore(
              WHERE r.game_id = $1 AND r.sid BETWEEN $2 AND $3 AND r.voided_at >= $4
              ORDER BY r.sid, p.player_id
             """);
-        command.Parameters.Add(Smallint(GameId));
+        command.Parameters.Add(Smallint(gameId));
         command.Parameters.Add(Bigint(fromSid));
         command.Parameters.Add(Bigint(untilSid));
         command.Parameters.Add(Timestamp(since.ToUniversalTime()));
@@ -1464,7 +1474,7 @@ public sealed class TaiXiuRoundStore(
     public async Task<IReadOnlyList<RoundRecord>> ReadHistoryAsync(int count, CancellationToken cancellationToken)
     {
         await using var command = dataSource.CreateCommand($"{SelectRound} WHERE r.game_id = $1 AND r.status IN (2, 3) ORDER BY r.sid DESC LIMIT $2");
-        command.Parameters.Add(Smallint(GameId));
+        command.Parameters.Add(Smallint(gameId));
         command.Parameters.Add(Integer(count));
         var rounds = new List<RoundRecord>(count);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
@@ -1480,7 +1490,7 @@ public sealed class TaiXiuRoundStore(
     public async Task<long?> ReadJackpotShownAsync(CancellationToken cancellationToken)
     {
         await using var command = dataSource.CreateCommand("SELECT amount FROM game.jackpot_pool WHERE game_id = $1");
-        command.Parameters.Add(Smallint(GameId));
+        command.Parameters.Add(Smallint(gameId));
         return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is long amount ? amount : null;
     }
 
@@ -1494,7 +1504,7 @@ public sealed class TaiXiuRoundStore(
               FROM game.jackpot_pool AS j
              WHERE j.game_id = $1
             """);
-        command.Parameters.Add(Smallint(GameId));
+        command.Parameters.Add(Smallint(gameId));
         command.Parameters.Add(Bigint(roundId));
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
@@ -1525,7 +1535,7 @@ public sealed class TaiXiuRoundStore(
                            END
             """))
         {
-            command.Parameters.Add(Smallint(GameId));
+            command.Parameters.Add(Smallint(gameId));
             command.Parameters.Add(Bigint(sid));
             round = await ReadRoundAsync(command, cancellationToken).ConfigureAwait(false);
         }
@@ -1606,7 +1616,7 @@ public sealed class TaiXiuRoundStore(
              LIMIT $4
             """);
         command.Parameters.Add(Bigint(playerId));
-        command.Parameters.Add(Smallint(GameId));
+        command.Parameters.Add(Smallint(gameId));
         command.Parameters.Add(Integer(skip));
         command.Parameters.Add(Integer(take));
         var items = new List<BetHistoryRecord>(take);
@@ -1729,11 +1739,11 @@ public sealed class TaiXiuRoundStore(
     private const string LeaseRow = $"{OwnLeaseRow} AND l.expires_at > clock_timestamp()";
 
     /// <summary>$1 holder, $2 epoch, $3 game: the parameters <see cref="HeldBy"/> and the lease rows name.</summary>
-    private static void AddLease(NpgsqlCommand command, TaiXiuLease lease)
+    private void AddLease(NpgsqlCommand command, TaiXiuLease lease)
     {
         command.Parameters.Add(Uuid(lease.HolderId));
         command.Parameters.Add(Bigint(lease.Epoch));
-        command.Parameters.Add(Smallint(GameId));
+        command.Parameters.Add(Smallint(gameId));
     }
 
     private static int Milliseconds(TimeSpan span) => checked((int)span.TotalMilliseconds);

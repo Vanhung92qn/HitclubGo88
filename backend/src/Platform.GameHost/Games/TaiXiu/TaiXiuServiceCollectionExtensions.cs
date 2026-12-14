@@ -6,6 +6,7 @@ using Npgsql;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.TaiXiu;
+using Platform.Infrastructure.Ledger;
 
 namespace Platform.GameHost.Games.TaiXiu;
 
@@ -30,9 +31,16 @@ internal static class TaiXiuServiceCollectionExtensions
             .AddSingleton(TaiXiuOptions.FromConfiguration(configuration))
             .AddSingleton<TaiXiuMetrics>()
             .AddSingleton<IDieSource, CryptoDieSource>()
-            .AddSingleton<ITaiXiuRoundStore, TaiXiuRoundStore>()
+            .AddSingleton<ITaiXiuRoundStore>(provider => new TaiXiuRoundStore(
+                provider.GetRequiredService<NpgsqlDataSource>(),
+                provider.GetRequiredService<PostgresLedger>(),
+                provider.GetRequiredService<TimeProvider>(),
+                provider.GetService<IConfiguration>(),
+                provider.GetService<ILogger<TaiXiuRoundStore>>(),
+                provider.GetRequiredService<TaiXiuOptions>().GameId))
             .AddSingleton<IGameSwitches, GameSwitchStore>()
-            .AddSingleton<ITaiXiuChat, TaiXiuChatStore>()
+            .AddSingleton<ITaiXiuChat>(provider => new TaiXiuChatStore(
+                provider.GetRequiredService<NpgsqlDataSource>(), provider.GetRequiredService<TaiXiuOptions>().GameId))
             .AddSingleton<TaiXiuRoundView>()
             .AddHostedService(provider => provider.GetRequiredService<TaiXiuRoundView>())
             .AddSingleton<TaiXiuPositionReader>()
@@ -60,7 +68,8 @@ internal static class TaiXiuServiceCollectionExtensions
             .AddHostedService(provider => provider.GetRequiredService<RoundDriver>())
             .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredService<RoundDriver>())
             .AddSingleton<WakePump>()
-            .AddSingleton<TaiXiuNarrator>()
+            .AddSingleton(provider => ActivatorUtilities.CreateInstance<TaiXiuNarrator>(
+                provider, provider.GetRequiredService<TaiXiuOptions>().GameId))
             .AddHostedService(provider => provider.GetRequiredService<TaiXiuNarrator>())
             // The bots (P7a): place bets on the lease-holder when TaiXiu:Bots:Enabled; off by default, so a host without
             // the setting runs no bots. The real BetWriter carries their bets, so the money path is unchanged. The shared

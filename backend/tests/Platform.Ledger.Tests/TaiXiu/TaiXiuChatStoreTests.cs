@@ -20,7 +20,7 @@ public sealed class TaiXiuChatStoreTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = new TaiXiuWorld(db);
-        var chat = new TaiXiuChatStore(db.App);
+        var chat = new TaiXiuChatStore(db.App, TaiXiuRoundStore.GameId);
         var a = await world.PlayerAsync(0, Ct);
         var b = await world.PlayerAsync(0, Ct);
 
@@ -55,7 +55,7 @@ public sealed class TaiXiuChatStoreTests(PostgresFixture fixture)
     public async Task An_empty_chat_is_read_with_the_databases_clock()
     {
         await using var db = await fixture.CreateDatabaseAsync();
-        var chat = new TaiXiuChatStore(db.App);
+        var chat = new TaiXiuChatStore(db.App, TaiXiuRoundStore.GameId);
         var before = await NowAsync(db);
 
         var newest = await chat.ReadNewestAsync(15, Ct);
@@ -78,7 +78,7 @@ public sealed class TaiXiuChatStoreTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = new TaiXiuWorld(db);
-        var chat = new TaiXiuChatStore(db.App);
+        var chat = new TaiXiuChatStore(db.App, TaiXiuRoundStore.GameId);
         var a = await world.PlayerAsync(0, Ct);
         var b = await world.PlayerAsync(0, Ct);
         for (var i = 1; i <= 10; i++)
@@ -130,7 +130,7 @@ public sealed class TaiXiuChatStoreTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = new TaiXiuWorld(db);
-        var chat = new TaiXiuChatStore(db.App);
+        var chat = new TaiXiuChatStore(db.App, TaiXiuRoundStore.GameId);
         var a = await world.PlayerAsync(0, Ct);
         var b = await world.PlayerAsync(0, Ct);
         await using var slow = await db.App.OpenConnectionAsync(Ct);
@@ -168,7 +168,7 @@ public sealed class TaiXiuChatStoreTests(PostgresFixture fixture)
             Assert.Equal(1, await insert.ExecuteNonQueryAsync(Ct));
         }
 
-        var chat = new TaiXiuChatStore(db.App);
+        var chat = new TaiXiuChatStore(db.App, TaiXiuRoundStore.GameId);
         await chat.PostAsync(777, "tài đi ae", Ct);
 
         var line = Assert.Single((await chat.ReadNewestAsync(15, Ct)).Lines);
@@ -181,7 +181,7 @@ public sealed class TaiXiuChatStoreTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var player = await new TaiXiuWorld(db).PlayerAsync(0, Ct);
-        var chat = new TaiXiuChatStore(db.App);
+        var chat = new TaiXiuChatStore(db.App, TaiXiuRoundStore.GameId);
 
         await chat.PostAsync(player.Id, new string('a', 50), Ct);
         var refused = await Assert.ThrowsAsync<PostgresException>(() => chat.PostAsync(player.Id, new string('a', 51), Ct));

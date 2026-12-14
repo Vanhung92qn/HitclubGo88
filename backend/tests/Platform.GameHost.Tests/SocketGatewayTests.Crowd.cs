@@ -237,7 +237,7 @@ public sealed partial class SocketGatewayTests
     // The chat's newest lines, once at least so many were written.
     private static async Task<IReadOnlyList<ChatLineRecord>> ChatLinesAsync(TestDatabase db, int atLeast)
     {
-        var chat = new TaiXiuChatStore(db.App);
+        var chat = new TaiXiuChatStore(db.App, TaiXiuRoundStore.GameId);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(10));
         while (true)

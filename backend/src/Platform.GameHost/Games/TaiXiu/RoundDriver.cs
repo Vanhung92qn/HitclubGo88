@@ -216,6 +216,7 @@ internal sealed partial class RoundDriver : BackgroundService, IDrainParticipant
 
     private readonly ITaiXiuRoundStore _store;
     private readonly IGameSwitches? _switches;
+    private readonly short _gameId;
     private readonly RoundParameters _parameters;
     private readonly IDieSource _dice;
     private readonly TimeProvider _time;
@@ -261,7 +262,8 @@ internal sealed partial class RoundDriver : BackgroundService, IDrainParticipant
             logger,
             Environment.MachineName,
             LeaseTiming.Production,
-            switches ?? throw new ArgumentNullException(nameof(switches)))
+            switches ?? throw new ArgumentNullException(nameof(switches)),
+            options.GameId)
     {
     }
 
@@ -270,6 +272,7 @@ internal sealed partial class RoundDriver : BackgroundService, IDrainParticipant
     /// Where the game's switch is read, to tell "closed by its switch" from the other refusals of an opening. Null where
     /// no game is ever closed (tests): every refusal is then asked again at once.
     /// </param>
+    /// <param name="gameId">The game whose switch that is: the plain Tài Xỉu's unless another is given.</param>
     internal RoundDriver(
         ITaiXiuRoundStore store,
         RoundParameters parameters,
@@ -279,10 +282,12 @@ internal sealed partial class RoundDriver : BackgroundService, IDrainParticipant
         ILogger logger,
         string host,
         LeaseTiming timing,
-        IGameSwitches? switches = null)
+        IGameSwitches? switches = null,
+        short gameId = TaiXiuRoundStore.GameId)
     {
         _store = store;
         _switches = switches;
+        _gameId = gameId;
         _parameters = parameters;
         _dice = dice;
         _time = time;
@@ -956,7 +961,7 @@ internal sealed partial class RoundDriver : BackgroundService, IDrainParticipant
             return false;
         }
 
-        var state = await _switches.ReadAsync(TaiXiuRoundStore.GameId, stop);
+        var state = await _switches.ReadAsync(_gameId, stop);
         if (state is { Open: true })
         {
             // Something else refused the opening — or the switch was opened this instant: asked again at once.
@@ -967,7 +972,7 @@ internal sealed partial class RoundDriver : BackgroundService, IDrainParticipant
         {
             if (state is null)
             {
-                Log.NoSwitch(_logger, TaiXiuRoundStore.GameId);
+                Log.NoSwitch(_logger, _gameId);
             }
             else
             {

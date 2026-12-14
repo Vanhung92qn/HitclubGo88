@@ -3,14 +3,14 @@ using NpgsqlTypes;
 
 namespace Platform.Infrastructure.Games.TaiXiu;
 
-/// <summary>Tài Xỉu's chat in game.chat_message (V007).</summary>
-public sealed class TaiXiuChatStore(NpgsqlDataSource dataSource) : ITaiXiuChat
+/// <summary>A Tài Xỉu game's chat in game.chat_message (V007): the lines of <paramref name="gameId"/>, its room alone.</summary>
+public sealed class TaiXiuChatStore(NpgsqlDataSource dataSource, short gameId) : ITaiXiuChat
 {
     public async Task PostAsync(long playerId, string body, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(body);
         await using var command = dataSource.CreateCommand("INSERT INTO game.chat_message (game_id, player_id, body) VALUES ($1, $2, $3)");
-        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = TaiXiuRoundStore.GameId });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = playerId });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = body });
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
@@ -34,7 +34,7 @@ public sealed class TaiXiuChatStore(NpgsqlDataSource dataSource) : ITaiXiuChat
                      LIMIT $2) AS line ON true
              ORDER BY line.id
             """);
-        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = TaiXiuRoundStore.GameId });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = count });
         var (lines, seenAt, _) = await ReadAsync(command, counted: false, cancellationToken).ConfigureAwait(false);
         return new ChatRead(lines, seenAt, 0);
@@ -45,7 +45,7 @@ public sealed class TaiXiuChatStore(NpgsqlDataSource dataSource) : ITaiXiuChat
         ArgumentNullException.ThrowIfNull(seen);
         ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
         await using var command = dataSource.CreateCommand(newest ? UnseenNewest : UnseenOldest);
-        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = TaiXiuRoundStore.GameId });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = after });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint, Value = seen as long[] ?? [.. seen] });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = limit });

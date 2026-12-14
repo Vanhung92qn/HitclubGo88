@@ -19,7 +19,8 @@ internal sealed class TaiXiuCommands(
     TaiXiuBetHistoryCommand betHistory,
     TaiXiuChatCommand chat,
     TaiXiuJackpotHistoryCommand jackpotHistory,
-    ITaiXiuWire wire)
+    ITaiXiuWire wire,
+    TaiXiuOptions options)
 {
     /// <summary>
     /// Bets per socket: 10 at once, then one more every half second — the old system allowed 2 a second. A player clicks
@@ -84,7 +85,7 @@ internal sealed class TaiXiuCommands(
 
     private ZoneCommand BetDeclared() =>
         new(TaiXiuWire.Zone, TaiXiuWire.Plugin, TaiXiuWire.Bet, QueueClass.Ordered, Bets, RequiresLogin: true, bet,
-            new ZoneStake(_ => Platform.Infrastructure.Games.TaiXiu.TaiXiuRoundStore.GameId, (_, words) => wire.BetRefused(words)));
+            new ZoneStake(_ => options.GameId, (_, words) => wire.BetRefused(words)));
 
     private ZoneCommand SubscribeDeclared() =>
         new(TaiXiuWire.Zone, TaiXiuWire.Plugin, TaiXiuWire.Subscribe, QueueClass.Foldable, Subscriptions, RequiresLogin: true, subscribe);
@@ -94,7 +95,7 @@ internal sealed class TaiXiuCommands(
 
     private ZoneCommand ChatDeclared() =>
         new(TaiXiuWire.Zone, TaiXiuWire.Plugin, TaiXiuWire.Chat, QueueClass.Droppable, Chat, RequiresLogin: true, chat,
-            Chat: new ZoneChat(_ => Platform.Infrastructure.Games.TaiXiu.TaiXiuRoundStore.GameId, (_, words) => wire.Error(words)));
+            Chat: new ZoneChat(_ => options.GameId, (_, words) => wire.Error(words)));
 }
 
 /// <summary>

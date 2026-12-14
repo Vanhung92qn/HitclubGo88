@@ -26,7 +26,9 @@ namespace Platform.GameHost.Games.TaiXiu;
 /// the supervision of every background service of the host (<see cref="BackgroundLoops"/>): one that ends while the
 /// narrator runs fails the service, and the host stops — never sockets served with nobody narrating (review P5.6, N-10).
 /// </remarks>
+/// <param name="gameId">The game narrated: the switch that closes its window, the pool its frames may show.</param>
 internal sealed partial class TaiXiuNarrator(
+    short gameId,
     TaiXiuRoundView view,
     ITaiXiuRoundStore store,
     IGameSwitches switches,
@@ -174,7 +176,7 @@ internal sealed partial class TaiXiuNarrator(
     // The game's switch as this host last read it, refreshed every couple of seconds OFF the narrator loop (never a
     // database read in StepAsync): MaybeClose reads it synchronously. Open until the first read, so a host that just
     // started never tells maintenance on a stale snapshot; a failed read keeps the last answer.
-    private readonly Platform.GameHost.Tables.GameSwitchCache _switch = new(switches, [TaiXiuRoundStore.GameId], time, logger);
+    private readonly Platform.GameHost.Tables.GameSwitchCache _switch = new(switches, [gameId], time, logger);
 
     // _stop's token, taken once: a zone's retry may ask for it after the narrator was disposed.
     private CancellationToken _stopping;
@@ -804,7 +806,7 @@ internal sealed partial class TaiXiuNarrator(
         // The switch is read synchronously from the cache (refreshed OFF this loop). Until the cache has read once
         // (Known), the game is taken as open — never tell maintenance on a stale snapshot right after the host started;
         // a failed read keeps the last answer. Only once the cache knows the game is closed is the window told.
-        if (!watched || !_switch.Known(TaiXiuRoundStore.GameId) || _switch.IsOpen(TaiXiuRoundStore.GameId))
+        if (!watched || !_switch.Known(gameId) || _switch.IsOpen(gameId))
         {
             return;
         }
@@ -872,7 +874,7 @@ internal sealed partial class TaiXiuNarrator(
     private async Task<long?> JackpotShownAsync(CancellationToken stop) =>
         wire.ShowsJackpot
             ? await database.BackgroundAsync(token => store.ReadJackpotShownAsync(token), stop)
-                ?? throw new InvalidOperationException($"No jackpot pool for game {TaiXiuRoundStore.GameId}: its frames on this wire show one.")
+                ?? throw new InvalidOperationException($"No jackpot pool for game {gameId}: its frames on this wire show one.")
             : null;
 
     /// <summary>
@@ -881,7 +883,7 @@ internal sealed partial class TaiXiuNarrator(
     /// </summary>
     private async Task<TaiXiuJackpotAtClose> JackpotAtCloseAsync(long roundId, CancellationToken stop) =>
         await database.BackgroundAsync(token => store.ReadJackpotAtCloseAsync(roundId, token), stop)
-            ?? throw new InvalidOperationException($"No jackpot pool for game {TaiXiuRoundStore.GameId}: its frames on this wire show one.");
+            ?? throw new InvalidOperationException($"No jackpot pool for game {gameId}: its frames on this wire show one.");
 
     /// <summary>A change of the same round.</summary>
     private async Task AdvanceAsync(RoundRecord told, RoundRecord current, CancellationToken stop)

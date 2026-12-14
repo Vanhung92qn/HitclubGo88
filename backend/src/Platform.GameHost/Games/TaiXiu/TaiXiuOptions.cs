@@ -1,6 +1,7 @@
 using System.Globalization;
 using Games.TaiXiu;
 using Platform.Core.Ledger;
+using Platform.Infrastructure.Games.TaiXiu;
 
 namespace Platform.GameHost.Games.TaiXiu;
 
@@ -35,7 +36,14 @@ internal sealed class TaiXiuOptions
     /// </summary>
     public static readonly int MinimumPayingSeconds = (int)Math.Floor(RoundDriver.SettleDelay.TotalSeconds) + 1;
 
-    public TaiXiuOptions(RoundParameters round) => Round = round;
+    public TaiXiuOptions(short gameId, RoundParameters round)
+    {
+        GameId = gameId;
+        Round = round;
+    }
+
+    /// <summary>The game these rounds are: its switch, its rows in the database, the game its bets and chat are banned from.</summary>
+    public short GameId { get; }
 
     /// <summary>The parameters every new round is opened with.</summary>
     public RoundParameters Round { get; }
@@ -48,7 +56,7 @@ internal sealed class TaiXiuOptions
         var paying = WholeNumber(configuration, PayingSecondsKey, DefaultPayingSeconds, MinimumPayingSeconds, 3_600);
         var rake = WholeNumber(configuration, RakeBasisPointsKey, DefaultRakeBasisPoints, 0, BasisPoints.Whole);
         var minimum = WholeNumber(configuration, MinimumStakeKey, DefaultMinimumStake, 1, MoneyLimits.MaxAbsoluteAmount);
-        return new TaiXiuOptions(new RoundParameters(TimeSpan.FromSeconds(betting), TimeSpan.FromSeconds(paying), (int)rake, minimum));
+        return new TaiXiuOptions(TaiXiuRoundStore.GameId, new RoundParameters(TimeSpan.FromSeconds(betting), TimeSpan.FromSeconds(paying), (int)rake, minimum));
     }
 
     private static long WholeNumber(IConfiguration configuration, string key, long fallback, long min, long max)
