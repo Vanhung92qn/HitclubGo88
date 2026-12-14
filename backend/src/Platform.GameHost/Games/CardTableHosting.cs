@@ -12,8 +12,10 @@ using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Games.TienLen;
 using Platform.GameHost.Games.XiTo;
 using Platform.GameHost.Realtime;
+using Platform.GameHost.Realtime.Dialects;
 using Platform.GameHost.Tables;
 using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Hosting;
 using Platform.Infrastructure.Identity;
 using Platform.Infrastructure.Ledger;
 using Platform.Infrastructure.Outbox;
@@ -85,6 +87,11 @@ internal static class CardTableHosting
 
         services.AddSingleton(options);
 
+        // The host's wire, as its socket dialect chooses it — read from the same configuration, not from the container (a host
+        // composed without the socket's services would otherwise fail, or worse, be handed another wire): a table's snapshot and
+        // its own frames are drawn for it. Sunwin's host stays Sunwin's: no portal set is Sunwin (Portal.Original).
+        var wire = SocketDialects.TablesOf(WireDialects.From(configuration)).Kind;
+
         // Seam 1, over two pools of its own (4 + 2: the design's six connections of the tables, §5.18) and the
         // platform's: a round's money and the slot on one; the tables' own seat book on the other; where a player stands,
         // for a LogIn, on the platform's pool. Each store keeps nothing between two calls: three instances are one store.
@@ -107,7 +114,7 @@ internal static class CardTableHosting
             // Every version on every host (Sunwin's 2, Hitclub's and Go88's 2002): a lobby answers only the game its wire names
             // (TableWireTable), and a version no portal opens stays closed (its switch, V051 / V572). Its frames are drawn for the
             // host's wire.
-            services.AddSingleton<ITableGame>(provider => new SamLocGame(variant.GameId, provider.GetRequiredService<TableWireTable>().Kind));
+            services.AddSingleton<ITableGame>(new SamLocGame(variant.GameId, wire));
         }
 
         foreach (var variant in MauBinhVariants.All)
@@ -180,8 +187,7 @@ internal static class CardTableHosting
             GameRefusal = provider.GetService<Realtime.PlayerRestrictions>() is { } restrictions ? restrictions.Refusal : static (_, _) => null,
             ChatRefusal = provider.GetService<Realtime.PlayerRestrictions>() is { } reader ? reader.ChatRefusal : static (_, _) => null,
             Dealer = provider.GetRequiredService<TableDealer>(),
-            // The host's wire, as its socket dialect chose it: a table's snapshot and its own frames are drawn for it.
-            Wire = provider.GetRequiredService<TableWireTable>().Kind,
+            Wire = wire,
         });
         services.AddSingleton(provider => new TableHost(
             slot,

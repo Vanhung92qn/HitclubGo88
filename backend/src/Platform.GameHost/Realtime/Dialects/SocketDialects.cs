@@ -112,6 +112,19 @@ internal static class SocketDialects
         ]);
 
     /// <summary>
+    /// The card tables' wire of a host whose socket speaks <paramref name="dialect"/>: the table <see cref="AddSocketDialect"/> registers
+    /// for it. The card tables read it here, from the same choice (<see cref="WireDialects.From"/>), never from the container: a host
+    /// composed without the socket's services (a test's) still draws its tables for its portal, and a host's tables and its socket can
+    /// never speak two wires.
+    /// </summary>
+    internal static TableWireTable TablesOf(WireDialect dialect) => dialect switch
+    {
+        WireDialect.Sunwin => SunwinTables,
+        WireDialect.SimmsJson => SimmsJsonTables,
+        _ => throw new InvalidOperationException($"No card tables speak the wire {dialect}."),
+    };
+
+    /// <summary>
     /// Sunwin's: every zone request of the host's games (<see cref="ZoneCommands.ForHost"/>), the paths of house rooms only, each
     /// with its own requests (docs/HOP-DONG-PHONG-NHA.md §4) — never one of the wire's other paths — and the card tables and house
     /// rooms the host holds. The C5 live pages' game socket as Sunwin's pages speak it (<see cref="SunwinC5Dialect"/>).

@@ -125,6 +125,40 @@ public sealed class TableHostTests
         Assert.All(versions, id => Assert.Contains(id, bots));
     }
 
+    /// <summary>
+    /// A host's tables speak the wire its portal chooses for its socket (WireDialects.From), read from the configuration as the socket
+    /// reads it — not from the container: a host composed without the socket's services (as here) still draws its tables for its
+    /// portal, and Sunwin's — no portal set, or "sunwin" — stays Sunwin's.
+    /// </summary>
+    [Theory]
+    [InlineData(null, TableWireKind.Sunwin)]
+    [InlineData("sunwin", TableWireKind.Sunwin)]
+    [InlineData("hitclub", TableWireKind.GenerationB)]
+    [InlineData("go88", TableWireKind.GenerationB)]
+    public async Task With_the_switch_the_tables_speak_the_wire_the_hosts_portal_chooses_for_its_socket(string? portal, TableWireKind wire)
+    {
+        var settings = new Dictionary<string, string?>
+        {
+            [TableHostOptions.SlotKey] = "1",
+            ["ConnectionStrings:Platform"] = "Host=unused.invalid;Database=platform;Username=app",
+        };
+        if (portal is not null)
+        {
+            settings[Platform.Infrastructure.Hosting.Portal.ConfigurationKey] = portal;
+        }
+
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+        var services = new ServiceCollection().AddLogging().AddMetrics().AddSingleton(TimeProvider.System);
+        services.AddSingleton(_ => Npgsql.NpgsqlDataSource.Create(configuration.GetConnectionString("Platform")!));
+        services.AddSingleton<Platform.Infrastructure.Outbox.OutboxWakeUp>();
+        services.AddSingleton(RetryJitter.None);
+        services.AddCardTables(configuration);
+        await using var provider = services.BuildServiceProvider();
+
+        Assert.Equal(wire, provider.GetRequiredService<TableServices>().Wire);
+        Assert.Equal(wire, Platform.GameHost.Realtime.Dialects.SocketDialects.TablesOf(Platform.Infrastructure.Hosting.WireDialects.From(configuration)).Kind);
+    }
+
     [Theory]
     [InlineData("1", 1)]
     [InlineData("9", 9)]
