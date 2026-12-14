@@ -3,6 +3,54 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Lead: gộp và deploy V581 (Tài Xỉu MD5 M1: quỹ nhà cái, cam kết md5, hàm nén); duyệt việc 2 của làn vòng đời dữ liệu (đối soát chậm)
+
+- **Hai cửa của V581 đều ĐẠT:**
+  - Vòng soát đối kháng độc lập của lead (phần tiền): đạt, kèm 3 lỗi nhỏ. Lead cổng đã chuyển cho làn TX MD5 làm nợ, sửa ở commit
+    sau, không sửa V581:
+    - N1: câu đối soát MD5 quét mọi ván còn giữ, mỗi lượt;
+    - N2: tất tay vượt trần bị từ chối thay vì cắt về trần;
+    - N3: câu UPDATE sổ thiếu `game_id`.
+  - Làn vòng đời dữ liệu soát độc lập `ledger.compact_rounds`: đạt.
+    - Thân hàm trên prod trùng từng ký tự với V555. V581 khác đúng 1 dòng: đếm `game.taixiu_md5_round` trong vòng xoá.
+    - Owner, SECURITY DEFINER, search_path và ACL giữ nguyên qua `CREATE OR REPLACE`.
+    - Khoá tư vấn là câu đầu tiên, trước mọi khoá ngoại khoá `game.round`.
+    - Test seed ván thật rồi đối soát sau nén.
+    - Tự đột biến hai phép, cả hai ĐỎ: bỏ dòng đếm MD5 ⇒ 23503 vi phạm khoá ngoại; bỏ quyền của `ledger_compactor` ⇒ 42501.
+  - Làn ghi nhận, không chặn: khoá ngoại của `game.house_fund` giữ SHARE ROW EXCLUSIVE trên `ledger.account` tới COMMIT. Nếu đụng một
+    giao dịch tiền thì PG có thể chọn chính giao dịch tiền làm nạn nhân deadlock (40P01), không phải migration. Chỉ xảy ra lúc deploy,
+    nên deploy lúc tải thấp.
+- **Gộp** (cherry-pick lên 099eca89): `eb3f6eaf`, `64e314a4`, `577ed9b8`, `1c2903fb` → `4e8fcafa`, `2a3d4460`, `529b671d`, `3a083f81`.
+  - Cây backend `1a1d2a40`, đúng nhánh làn.
+  - Nhật ký cổng `ca6ba02c` có cha là 099eca89, không tua thẳng được nữa nên cherry-pick thành `42e14470`.
+- **Kiểm:** build 0 cảnh báo, Architecture 96, Games.TaiXiu 320. PG 100/100: GameSwitch, LiveMigration, TaiXiuMd5Compaction,
+  CompactionForeignKey, TaiXiuMd5RoundStore.
+- **Deploy** 11:51:50Z → 12:01:17Z, 4 ảnh `3a083f81`, game-probe PASS 67 (2100 "closed and not driven yet"), 0 lỗi ở 24 container
+  không phải casino.
+  - Lần này không có hết giờ đọc DB. 20 dòng "timeout" trong log gamehost và api chỉ là lệnh kiểm sức khoẻ `SELECT 1` có chữ
+    `CommandTimeout`.
+- **DB prod (chỉ đọc):**
+  - EF lớn nhất `20261214053000_TaiXiuMd5`. Công tắc 2100 đóng (`migration V581`), có dòng lease. 67 công tắc, 60 mở.
+  - Loại tài khoản 75 `house_fund`: không âm, không singleton. Quỹ của 2100: loại 75, chủ 2100, số dư 0. 0 lệnh nạp/rút quỹ,
+    0 dòng cam kết.
+  - `ledger.compact_rounds` trên prod: `md5(prosrc)` = `09df2758…`, 41.054 ký tự, trùng thân hàm trong `V581_taixiu_md5.sql`.
+    Owner `ledger_compactor`, `prosecdef` t, `search_path=pg_catalog, pg_temp`, EXECUTE cho `ledger_compactor` + `platform_app`.
+  - Quyền trên `game.taixiu_md5_round`: `ledger_compactor` chỉ có SELECT(round_id) + DELETE. `platform_app` INSERT 10 cột, UPDATE chỉ 3 cột
+    sổ, không DELETE.
+- **Đối soát đầu tiên sau deploy:** sạch 42.367 / 3.001.983 / 7.308.797, 232 phép kiểm, 255 s.
+  - 7 phép mới của quỹ nhà cái / MD5 đều chạy, 0 dòng. Chậm nhất là `HouseFundMovesOnlyWithItsRoundsAndMoves`, 1,5 s.
+- **Việc 2 của làn vòng đời dữ liệu (đối soát > 300 s), lead duyệt:**
+  - Nguyên nhân là kế hoạch truy vấn, không phải dữ liệu to. Đo trên bản chép 8 bảng prod (chỉ đọc). 5 câu chiếm phần lớn thời gian
+    (CardRoundRowsAddUp 51 s mean trên prod).
+  - Duyệt:
+    - tầng 1: viết lại 5 câu, cùng ngữ nghĩa, mỗi câu một đột biến, không migration hay chỉ mục. Ước: mean 169 → ~102 s;
+    - (a): khoảng nghỉ tính SAU khi lượt xong. Lead đã kiểm `ReconciliationService.cs`: `PeriodicTimer` đếm từ lúc lượt bắt đầu,
+      trái với chú thích "Pause between two runs" của `ReconciliationOptions`;
+    - (b): hoãn lượt đầu sau khi worker khởi động.
+  - Không làm (c), kiểm tăng dần: dòng cũ bị sửa lén sẽ bị phát hiện chậm tới 24 h, cần chủ quyết.
+  - (d): `hit-keeper` ăn 160–305 % CPU. Ghi lại để báo chủ.
+- **Sau đó:** lead cổng deploy lại hai cổng lên main mới.
+
 ## 2026-12-14 — Cổng Hitclub + Go88: deploy lại hai cổng hai lần (`4f77834a`, `a0ef45e8`); soát C8, L2e, So luật A, Tài Xỉu MD5 M2 + M1; mã 2005 / 2007 / 2008 / 2400 và dải V590–V599; chủ trả lời A16 / A20 / A21 / A22; hai làn trên laptop (nhánh `portal/hitgo-stack`)
 
 - **Deploy lại hai cổng, lần 1**, main `4f77834a`, sau đợt Sunwin của L2a / L2c / L2d, Tài Xỉu MD5 M0 + M0b và vá Live 328:
