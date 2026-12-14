@@ -161,12 +161,20 @@ public sealed partial class SocketGatewayTests
         }
     }
 
-    /// <summary>The fixture's databases carry Sunwin's stamp: the host is told it runs on a hitclub one (PortalGuard reads the stamp elsewhere).</summary>
-    private Task<GameHostOverDatabase> GenerationBHostAsync(int? sweepSeconds = null, IReadOnlyDictionary<string, string>? settings = null) =>
+    /// <summary>
+    /// The fixture's databases carry Sunwin's stamp: the host is told it runs on a hitclub one (PortalGuard reads the stamp elsewhere).
+    /// <paramref name="services"/>: registrations of the test's own after it (a real clock, a store that fails).
+    /// </summary>
+    private Task<GameHostOverDatabase> GenerationBHostAsync(
+        int? sweepSeconds = null, IReadOnlyDictionary<string, string>? settings = null, Action<IServiceCollection>? services = null) =>
         HostAsync(
             sweepSeconds,
             settings: new Dictionary<string, string>(settings ?? new Dictionary<string, string>()) { [Portal.ConfigurationKey] = "hitclub" },
-            services: services => services.AddSingleton<IPortalStampReader>(new NamedPortalStamp("hitclub")));
+            services: registered =>
+            {
+                registered.AddSingleton<IPortalStampReader>(new NamedPortalStamp("hitclub"));
+                services?.Invoke(registered);
+            });
 
     /// <summary>
     /// cmd 317 as BS:287-299 reads it, its balances the ledger's rows now: the one a card socket's LogIn ends with, as its cmd 100 told

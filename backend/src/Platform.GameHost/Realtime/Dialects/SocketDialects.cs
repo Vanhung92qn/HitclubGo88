@@ -84,8 +84,9 @@ internal static class SocketDialects
     /// requests the lobby's balance request (cmd 310, step 2.2), the mini slots under their wires (Pha 3 batch 1, step 1), Tài Xỉu on
     /// its wire (step 4) and Trên Dưới as Sunwin's (step 5) — any other is dropped, as one no game serves —; no house room, no card table:
     /// their frames on this wire are later steps'. The lobby's 10000 tells Trên Dưới's and Tài Xỉu's jackpots beside the slots' (step 6).
-    /// The Live socket's two games, their snapshots under maintenance (Live L4a, docs/cong/go88/HOP-DONG-LIVE.md §7).
-    /// The admin's game bans still gate every new command.
+    /// The Live socket's two games (docs/cong/go88/HOP-DONG-LIVE.md): Tài Xỉu Live's gen-B version with its narrator, chat room and commands
+    /// (Live L4b), served HERE and not through LiveGameCatalog, whose Dual gateway is Sunwin's alone; Xóc Đĩa Live's snapshot under
+    /// maintenance (L4a, until L4c). The admin's game bans still gate every new command.
     /// </summary>
     private static IServiceCollection AddSimmsJson(IServiceCollection services) =>
         services
@@ -96,7 +97,7 @@ internal static class SocketDialects
                 new TaiXiuClassicJackpotHistoryStore(provider.GetRequiredService<NpgsqlDataSource>()),
                 JackpotSwitch.Read(provider.GetRequiredService<IConfiguration>(), TaiXiuClassicGame.GameId).On))
             .AddSingleton<ITaiXiuWire>(TaiXiuClassicSimmsJsonWire.Instance)
-            .AddSingleton<TaiXiuLiveBigSmallCommands>()
+            .AddTaiXiuLiveBigSmall()
             .AddSingleton<XocDiaLiveSevenGatesCommands>()
             .AddSingleton(provider => ZoneCommands.ForGenerationB(
                 provider.GetRequiredService<BalanceReader>(),
