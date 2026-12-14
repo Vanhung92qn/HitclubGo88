@@ -14,11 +14,16 @@
 name: "${PLATFORM_PORTAL:?PLATFORM_PORTAL is not set}"
 
 # Written once for every process of the portal: which portal it serves (PortalGuard refuses a database stamped with another, and the
-# migrator stamps a new one with it: V570) and its public origin (get-bid's URLs, the lobby ticker's DOMAIN.COM). compose.yml's anchors
-# (x-portal, app-env) do not reach across files: each service below takes these by name.
+# migrator stamps a new one with it: V570), its public origin (get-bid's URLs, the lobby ticker's DOMAIN.COM), and the portal's own
+# switches that EVERY process must read alike, the admin included (it takes this map alone, not &portal-app-env). compose.yml's
+# anchors (x-portal, app-env) do not reach across files: each service below takes these by name.
 x-portal-env: &portal-env
   Platform__Portal: "${PLATFORM_PORTAL:?PLATFORM_PORTAL is not set}"
   Platform__PublicOrigin: "https://${PORTAL_SITE_HOST:?PORTAL_SITE_HOST is not set}"
+  # Tài Xỉu's virtual jackpot (100; docs/THIET-KE-HU.md section 13.8 - lab only): OFF, the portal's own value (deploy/compose.yml writes
+  # Sunwin's), read alike by the gamehosts, the api, the worker and the admin. Turned on - for both portals, which share this file - by its
+  # own one-line commit, once the owner has fixed the pool's numbers (V576) and approved it.
+  Jackpot__Games__100__Enabled: "false"
 
 # The hosts that connect as the runtime role: ten pooled connections each, not production's forty (the database's max_connections, below).
 x-portal-app-env: &portal-app-env

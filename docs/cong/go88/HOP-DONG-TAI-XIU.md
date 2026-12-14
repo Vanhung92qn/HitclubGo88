@@ -165,6 +165,9 @@ không thắng, mà cờ thắng được tính ở đây (TXC:1107-1109, 1419 [
 
 Nhận `1003`, client khoá nhãn số dư (`isCanGetREFRESH_MONEY = false`) tới lúc lộ xúc xắc (mục 5).
 
+Ván nổ hũ (từ C4a; luật ở `../../THIET-KE-HU.md` §13.8): `d1..d3` là xúc xắc mẫu — 6-6-6 khi nổ cửa Tài, 1-1-1 khi nổ cửa Xỉu; `tJpV` là
+số của dòng quỹ đã về mầm. `iJp` và `jpV` lên dây ở C4b.
+
 ### 3.5 `1000` — xác nhận cược; `1008` — tổng
 
 `1000` (TXC:744-753 [TỰ ĐỌC]; TXC:1307-1351 [AGENT]):
@@ -317,7 +320,8 @@ làm theo từ bước 4a (`TaiXiuSimmsJsonWire`).
 2. **Hũ Tài Xỉu.** `1003` buộc phải có `tJpV`. Chạy hũ thật cho đời B, hay gửi một số cố định? Một số khác rỗng ở `1005` làm nút lịch
    sử hũ bấm được (TXC:1611). — **Chủ chốt 13/12** ("Theo đề xuất"): hũ ảo, admin cho nổ (`../../THIET-KE-HU.md` bản 2). Dòng quỹ
    gid 100 ở V576: mầm 1.000.000.000, góp 100 phần vạn, trần 50.000.000.000 (đề xuất của làn, chờ chủ — lead hỏi 14/12). `tJpV` ở mọi `1005`
-   và `1003` là số của dòng đó; cộng dồn và nổ: bước 4b.
+   và `1003` là số của dòng đó. Cộng dồn, admin nổ, chia và trả người thật: **C4a** (14/12; ví = `identity.player.kind = 1`, luật ở
+   `../../THIET-KE-HU.md` §13.8; khoá Tắt ở cả hai cổng tới khi chủ duyệt bật). `iJp`, `jpV`, `1013`: C4b.
 3. `b.GX` ở ảnh chụp gS 3 là tổng trả về hay chỉ phần thắng? — **Chốt**: tổng trả về, như `GX` của `1004` (hoàn cân cửa + tiền thắng).
 4. `tst` của `1011` mang giá trị gì? Server gửi giá trị riêng cho mỗi dòng, hay bỏ hẳn ô này? — **Chốt**: không gửi `tst`; `1005` cũng
    không gửi `hst` (chỉ `htr`).

@@ -3,6 +3,7 @@ using System.Net;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Identity;
 
 namespace Platform.Infrastructure.Backoffice;
@@ -48,13 +49,22 @@ public sealed class GameResultAdmin(NpgsqlDataSource dataSource, IConfiguration 
     /// <summary>
     /// The live Tài Xỉu table as the admin panel shows it — the current round, per-side totals, bettors, recent history
     /// and the pending override — as one JSON document built by the read-only SECURITY DEFINER gate, so this role reads
-    /// the round and bet tables only through it, never directly.
+    /// the round and bet tables only through it, never directly. Beside it, <c>jackpot</c>: the virtual jackpot's pool and
+    /// newest asks (game.taixiu_admin_jackpot, V577) and <c>on</c>, whether it runs — its switch as the game's host reads it
+    /// (<see cref="JackpotSwitch"/>): off, the page shows "Tắt" and its pop buttons are locked.
     /// </summary>
     public async Task<string> TableAsync(short gameId, CancellationToken cancellationToken)
     {
+        var on = JackpotSwitch.Read(configuration, gameId).On;
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using var command = new NpgsqlCommand("SELECT game.taixiu_admin_table($1)::text", connection);
+        await using var command = new NpgsqlCommand(
+            """
+            SELECT (game.taixiu_admin_table($1)
+                    || jsonb_build_object('jackpot', jsonb_build_object('on', $2) || coalesce(game.taixiu_admin_jackpot($1), '{}'::jsonb)))::text
+            """,
+            connection);
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = on });
         return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "null";
     }
 

@@ -923,6 +923,13 @@ public enum ReconciliationCheck
     /// (docs/THIET-KE-P7B-BAN-BAI.md). The subject is the player.
     /// </summary>
     CompactedTableStacksNetToZero,
+
+    /// <summary>
+    /// A popped Tài Xỉu jackpot shared every real player (kind 1) whose bets on its side matched something, with exactly what they
+    /// matched, marked a wallet; no share of anyone else is marked a wallet, and no real player is shown as a name
+    /// (docs/THIET-KE-HU.md §13.8) — read while the round's bets are kept. The subject is the pop.
+    /// </summary>
+    TaiXiuPopSharedEveryRealPlayerOnItsSide,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>

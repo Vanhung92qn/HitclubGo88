@@ -35,7 +35,7 @@ Số hũ là cấu hình trong `game.jackpot_pool`, đổi không cần sửa m�
 | Kỳ Lân / Sun Lân (508) | 50.000.000 · 650 phần vạn · không trần (V293; Q8 của chủ dự án) | bản 2 từ đầu, xong trên nhánh `game/qilin` 2026-11-06 (V293), chờ lead gộp (`THIET-KE-QILIN.md` §11) |
 | Mini Slot (199, 202, 219), Trên Dưới (206) | — | **hũ thật trong sổ cái**, nổ tự nhiên, người trúng nhận cả hũ (chủ dự án duyệt 2026-11-01): `THIET-KE-MINI-SLOT.md` §6, `THIET-KE-TREN-DUOI.md` §8 |
 | Baccarat Kim Tài (420) | — | không hũ (chủ dự án chốt 2026-10-29) |
-| Tài Xỉu (100), chỉ cổng đời B (Hitclub, Go88) | 1.000.000.000 · 100 phần vạn · trần 50.000.000.000 (V576; đề xuất của làn Phương ngữ, chờ chủ — lead hỏi 2026-12-14) | bản 2 (chủ dự án chốt 2026-12-13, "Theo đề xuất"). Có dòng quỹ và hiện `tJpV` từ bước 4a (2026-12-14); cộng dồn và nổ ở bước 4b (§13.8). Dây Sunwin không hiện hũ |
+| Tài Xỉu (100), chỉ cổng đời B (Hitclub, Go88) | 1.000.000.000 · 100 phần vạn · trần 50.000.000.000 (V576; đề xuất của làn Phương ngữ, chờ chủ — lead hỏi 2026-12-14) | bản 2 (chủ dự án chốt 2026-12-13, "Theo đề xuất"). Có dòng quỹ và hiện `tJpV` từ bước 4a (2026-12-14); cộng dồn, admin nổ, chia và trả người thật từ C4a (2026-12-14, nhánh `portal/mini-genb`). Khoá **Tắt** ở Sunwin và ở cả hai cổng tới khi chủ chốt số và duyệt bật (§13.8). Dây Sunwin không hiện hũ |
 | Tài Xỉu trên Sunwin, Sicbo, Xóc Đĩa thường (9) và 3 phòng khác của Tứ Linh, Blackjack, game bài, Lô Đề | — | không hũ |
 
 Lõi bản 2 (trên `main` và production `0a78507` từ 2026-11-05, migration V270):
@@ -153,6 +153,9 @@ Mỗi lần nổ có người thật được chia: **một giao dịch sổ cá
 - Không có giao dịch `JackpotPop` nào thiếu lần nổ hay suất người thật tương ứng.
 - Ván nổ đã quyết toán ⇒ giao dịch hũ của nó đã có.
 - Mọi cược ví ở cửa nổ của ván nổ có đúng một suất người thật, `stake` = tổng cược của người đó ở cửa đó.
+- Tài Xỉu (100), theo phần **khớp** chứ không theo tiền đặt (§13.8): mỗi người thật (`identity.player.kind = 1`) khớp > 0 ở cửa nổ có
+  đúng một suất người thật bằng phần khớp đó; không suất người thật nào của kind khác; không người thật nào chỉ hiện như tên khách ảo
+  (`TaiXiuPopSharedEveryRealPlayerOnItsSide`, kiểm khi ván còn giữ cược). Bản của Rồng Hổ: `RongHoPopSharedEveryWalletOnItsGate`.
 
 ## 10. Hiển thị (client)
 
@@ -258,12 +261,70 @@ Mỗi lần nổ có người thật được chia: **một giao dịch sổ cá
 
 ### 13.8 Tài Xỉu (100, cổng đời B)
 
-- Chỉ dây đời B hiện hũ (`ITaiXiuWire.ShowsJackpot`): client đời B đặt nhãn hũ từ **mọi** `1003` (TXC:729) và từ `1005`
-  (`../cong/go88/HOP-DONG-TAI-XIU.md` §3.1, §3.4). Dây Sunwin không có ô hũ; database Sunwin vẫn có dòng quỹ (V576 chạy trên mọi
-  database, `CLAUDE.md` §9) nhưng không ai đọc.
-- Bước 4a (2026-12-14): dòng `game.jackpot_pool` gid 100 là **dòng trạng thái**, không phải TK sổ cái, không số dư, không bút toán
-  khởi đầu. Người kể đọc số của dòng lúc mở ván và lúc đóng ván, gửi trong `tJpV`. Chưa cộng dồn, chưa có lệnh nổ nào phục vụ gid 100.
-- Luật nổ, chia, `iJp`, `1013`: bước 4b (C4, V577) — plan ngắn gửi lead trước khi viết mã.
+Hũ ảo bản 2 (§2–§7), làm ở C4a (2026-12-14). Phần dây (`iJp`, `jpV`, `1013`) ở C4b.
+
+**Dây và dòng quỹ**
+- Chỉ dây đời B hiện hũ (`ITaiXiuWire.ShowsJackpot`). Client đời B đặt nhãn hũ từ **mọi** `1003` (TXC:729) và từ `1005`
+  (`../cong/go88/HOP-DONG-TAI-XIU.md` §3.1, §3.4). Dây Sunwin không có ô hũ.
+- Dòng `game.jackpot_pool` gid 100 (V576) là **dòng trạng thái**: không phải TK sổ cái, không số dư, không bút toán khởi đầu. Người kể
+  đọc số của dòng lúc mở ván và lúc đóng ván, gửi trong `tJpV` (bước 4a). V576 chạy trên mọi database, Sunwin cũng có (`CLAUDE.md` §9).
+
+**Bật / tắt**
+- Hũ chạy khi `Jackpot:Games:100:Enabled` = true **và** đăng ký đóng (§11, `JackpotSwitch.Read`).
+- Store tự quyết từ cấu hình lúc được dựng (`TaiXiuRoundStore`): host nào dựng cũng đi đúng một đường. Giá trị không phải true/false
+  ⇒ host dừng ngay lúc dựng store.
+- Tắt: khoá ván không đụng bảng hũ nào. Nút nổ của admin trả 409 `disabled` (có ghi audit); `jackpot-pop 100` của worker exit 3.
+- Compose ghi **Tắt** tường minh ở hai chỗ:
+  - Sunwin: `&app-env` của `deploy/compose.yml`;
+  - hai cổng: `&portal-env` của `deploy/compose.portal.yml`. Admin chỉ nhận khối này; api, hai màu gamehost và worker nhận qua
+    `&portal-app-env`. Bài compose tính giá trị hiệu lực của từng tiến trình (compose.yml rồi compose.portal.yml phủ lên): năm tiến trình
+    phải thấy cùng một giá trị.
+- Bật = đổi một giá trị ở `&portal-env`, bật **cả hai** cổng (chung tệp). Commit riêng, sau khi chủ chốt số quỹ và duyệt bật.
+
+**Lệnh nổ**
+- Cửa nổ là cửa cược: 1 Tài ⇒ xúc xắc 6-6-6; 2 Xỉu ⇒ 1-1-1 (`TaiXiuJackpotRule`).
+- Admin hỏi nổ cho phiên đang nhận cược (còn ít nhất 1 giây): `game.admin_ask_taixiu_jackpot` (V577, thuộc `jackpot_asker`). Worker:
+  `TaiXiuJackpotAsker`.
+- Từ chối khi: cửa khác 1/2; không có dòng quỹ; hết giờ cược; đang có chỉnh cầu chờ (`forced`); phiên đã có lệnh (`standing`).
+
+**Lúc khoá ván** (cùng giao dịch khoá, sau câu khoá đã chờ hết các lô cược)
+- Thứ tự §7: chỉnh cầu > nổ > auto thua.
+- Bước hũ chạy trong savepoint `jackpot`. Danh sách cược đọc **một lần**, dùng cho cả bước hũ lẫn kết quả ván.
+- Phần khớp tính bằng cân cửa trước khi biết xúc xắc: hoàn và khớp không đổi theo xúc xắc (bài thuần chạy đủ 216 bộ).
+- Góp: `contribution_bps` × Σ khớp **hai cửa**, gồm cả đám đông và bot (`TaiXiuJackpotRule.ContributionBase`, một chỗ duy nhất).
+  Trần như §3. Ván không khớp gì thì không góp. Ván có lệnh bị huỷ vẫn góp.
+- Kết quả của lệnh:
+  - nổ ⇒ xúc xắc mẫu, auto thua không chạy ván đó;
+  - chỉnh cầu đã áp ⇒ lệnh huỷ (`Reasons.ForcedAtClose`);
+  - không ai khớp gì ở cửa nổ ⇒ lệnh huỷ (`Reasons.NobodyOnTheGate`).
+
+**Ai được chia** — mọi người khớp > 0 ở cửa nổ, theo phần **khớp** (không theo tiền đặt), luật chia §5
+- Người thật = `identity.player.kind = 1`, đọc trong giao dịch khoá. Nhận suất ví: nhà cái trả theo §6, **trước** giao dịch quyết toán
+  ván, khoá `jackpot:pop:<id>`. Suất đã quyết thì quyết toán luôn trả, kể cả khi lúc đó công tắc đã tắt.
+- 🔴 Mọi kind ≠ 1 không bao giờ nhận tiền, kể cả kind thêm sau này:
+  - bot: dưới tên của nó, phần khớp của cược nó;
+  - đám đông (pool kind 3): đúng tên và số mà client thấy ở `1007`. Mỗi phần của `game.crowd_chunk` là một tên; phần hoàn của cược
+    chia cho các phần bằng `CrowdDisplay.RefundShares` (từ phần cuối ngược lên). Không bao giờ dùng tên TK pool. Cược của pool mà
+    thiếu chunk ⇒ lỗi.
+- Người được hoàn hết (khớp 0) không có suất.
+
+**Lỗi trong bước hũ**
+- Chỉ bắt `PostgresException`, `InvalidOperationException`, `ArgumentException`. Không bắt huỷ (`OperationCanceledException`), không bắt
+  đứt kết nối: cả lần khoá dừng, người lái thử lại.
+- Bắt được ⇒ quay về savepoint, log Error. Ván khoá như không có hũ: xúc xắc của người lái, auto thua chạy như thường, quỹ không đổi,
+  lệnh vẫn ở trạng thái Đặt; lần khoá sau huỷ nó như lệnh mồ côi.
+- Xúc xắc mẫu, bỏ auto thua và cờ "đã nổ" chỉ có hiệu lực **sau** khi giải phóng savepoint thành công (`CLAUDE.md` quy tắc 12).
+
+**Huỷ-hoàn**
+- Ván đã nổ đã ở trạng thái đóng (2). Trigger chặn 2 → 4 và 2 → 5 (`GAM01`). Đường huỷ của Tài Xỉu chỉ cho ván đang mở (1 → 5 → 4).
+  ⇒ Không có đường huỷ-hoàn nào phải trả phần hũ (§6, câu cuối).
+
+**Admin, sảnh, đối soát**
+- Trang admin: khung "Hũ" trong trang Tài Xỉu (`GameResult.tsx`). Sunwin hiện "Tắt" và khoá nút. Bảng đọc `game.taixiu_admin_jackpot`
+  (V577, thuộc `admin_board_reader`): số quỹ, mầm, tỉ lệ góp, trần, 10 lệnh gần nhất kèm số suất, số suất người thật, tiền đã trả.
+- Sảnh: `PublicJackpots.PoppedBeforeTheResult` có 100 (lịch sử nổ không liệt kê lần nổ trước khi xúc xắc lộ). 🟡 Còn mở cho C4b/C7:
+  danh sách hũ của sảnh vẫn đọc số của dòng quỹ, nên ngay sau khi nổ nó hiện số mầm trước khi xúc xắc lộ.
+- Đối soát: §9.
 
 ## 14. Lịch sử quyết định
 
@@ -279,5 +340,8 @@ Mỗi lần nổ có người thật được chia: **một giao dịch sổ cá
   Bỏ đề xuất trần thưởng theo cược + "đại gia ảo dồn cửa": hũ không tự nổ nên không cần pha loãng.
 - **2026-12-13** — Tài Xỉu cổng đời B có hũ ảo bản 2, admin cho nổ (chủ dự án chọn "Theo đề xuất" cho Pha 3 đợt 1); Sunwin vẫn
   không hũ. Số quỹ (V576): đề xuất của làn, chờ chủ (lead hỏi 2026-12-14).
+- **2026-12-14** — Tài Xỉu C4a (lead duyệt plan C4 có điều kiện): ví = `identity.player.kind = 1`; gốc góp = Σ khớp hai cửa gồm đám
+  đông; đám đông chia theo tên của `crowd_chunk`; bước hũ trong savepoint. Compose ghi khoá 100 Tắt ở `&app-env` (Sunwin) và
+  `&portal-env` (hai cổng); bật là commit riêng sau khi chủ chốt số và duyệt (§13.8).
 
 Nguyên văn bản 1 (cả Mô hình B, các mục B1–B5) còn trong git: `git show 5b76025:docs/THIET-KE-HU.md`.

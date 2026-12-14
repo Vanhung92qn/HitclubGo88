@@ -11,10 +11,12 @@ namespace Platform.Identity.Tests;
 /// <summary>
 /// The admin panel's "nổ hũ" (JackpotPopAdmin) asks a pop only of a game whose jackpot runs — its switch
 /// (Jackpot:Games:&lt;gid&gt;:Enabled, read by JackpotSwitch as the game's host reads it) on and sign-up closed — for every game it
-/// pops: Bầu Cua 16 and 12, Tứ Linh 14 (its Hoàng Kim Long room), Roulette 427, Sun Rồng 501, Aviator 506, Rồng Hổ 507 and Kỳ Lân 508.
+/// pops: Bầu Cua 16 and 12, Tứ Linh 14 (its Hoàng Kim Long room), Roulette 427, Sun Rồng 501, Aviator 506, Rồng Hổ 507, Kỳ Lân 508
+/// and Tài Xỉu 100 (its virtual jackpot, V577: on a side, 1 Tài).
 /// Each with a round taking bets, on real PostgreSQL as backoffice_app: switched off (no key, or false) the ask is refused before the
 /// game's ask function — Disabled, audited, no jackpot_pop row although its round would take one —, switched on it is asked. And
-/// every game production's compose switches on is still asked (Keno's 415 pops through its own page, KenoResultAdmin).
+/// every game production's compose switches on is still asked (Keno's 415 pops through its own page, KenoResultAdmin), Tài Xỉu's
+/// written off.
 /// </summary>
 public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
 {
@@ -33,7 +35,11 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
         (506, null, 0),
         (507, null, 1),
         (508, null, 0),
+        (100, null, 1),
     ];
+
+    /// <summary>The one game of <see cref="Popped"/> production's compose writes OFF: Tài Xỉu, whose Sunwin client shows no pool.</summary>
+    private const short WrittenOff = 100;
 
     public static TheoryData<short, int?, int> Games
     {
@@ -77,8 +83,8 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// A gid with no switch written — Tài Xỉu's 100 (no jackpot host yet), a gid no game has — is refused by the switch, so it never
-    /// reaches the default branch (Bầu Cua's ask function).
+    /// A gid with no switch written — Tài Xỉu's 100, as a host without its key reads it; a gid no game has — is refused by the switch,
+    /// so it never reaches an ask function (a gid no branch names would reach the default one, Bầu Cua's).
     /// </summary>
     [Theory]
     [InlineData((short)100)]
@@ -113,7 +119,7 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
 
     /// <summary>
     /// Production's compose (deploy/compose.yml): the switches in the shared &amp;app-env block, which the admin service merges and does
-    /// not override. Every game this panel pops is switched on there, and each is still asked.
+    /// not override. Every game this panel pops is switched on there and still asked, but Tài Xỉu's, written off and refused.
     /// </summary>
     [Fact]
     public async Task Every_game_productions_compose_switches_on_is_still_asked()
@@ -140,7 +146,7 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
         Assert.Equal("false", settings["Identity:RegistrationOpen"]);
         foreach (var (gameId, _, _) in Popped)
         {
-            Assert.Equal("true", settings[$"Jackpot:Games:{gameId}:Enabled"]);
+            Assert.Equal(gameId == WrittenOff ? "false" : "true", settings[$"Jackpot:Games:{gameId}:Enabled"]);
         }
 
         var compose = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
@@ -154,11 +160,21 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
         var asked = new List<short>();
         foreach (var (gameId, room, gate) in Popped)
         {
-            Assert.Contains(gameId, JackpotSwitch.On(compose));
             await OpenRoundAsync(db, gameId);
-            Assert.Equal(JackpotPopAskResult.Asked, (await pops.AskAsync(gameId, gate, room, actor, "smokeadmin", null, Ip, Ct)).Result);
+            var result = (await pops.AskAsync(gameId, gate, room, actor, "smokeadmin", null, Ip, Ct)).Result;
+            if (gameId == WrittenOff)
+            {
+                Assert.DoesNotContain(gameId, JackpotSwitch.On(compose));
+                Assert.Equal(JackpotPopAskResult.Disabled, result);
+                continue;
+            }
+
+            Assert.Contains(gameId, JackpotSwitch.On(compose));
+            Assert.Equal(JackpotPopAskResult.Asked, result);
             asked.Add(gameId);
         }
+
+        Assert.Equal(0, await CountAsync(db, $"SELECT count(*) FROM game.jackpot_pop WHERE game_id = {WrittenOff}"));
 
         // Every game switched on but Keno's (its own page and its own check, KenoResultAdmin) was asked here.
         Assert.Equal(JackpotSwitch.On(compose).Where(game => game != 415).Order(), asked.Order());
@@ -214,6 +230,11 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
                                                dragon_card, tiger_card, gem1, gem2, gem3, gem4, gem5)
                 VALUES (507, 7, 1000, now() - interval '2 seconds', now() - interval '1 second', now() + interval '20 seconds',
                         now() + interval '22 seconds', now() + interval '30 seconds', now() + interval '32 seconds', 47, 3, 1, 2, 3, 4, 5)
+                """,
+            100 =>
+                """
+                INSERT INTO game.round (game_id, sid, bet_ms, pay_ms, rake_bp, min_stake, opens_at, closes_at)
+                VALUES (100, 7, 22000, 15000, 200, 1000, now() - interval '2 seconds', now() + interval '20 seconds')
                 """,
             508 =>
                 """

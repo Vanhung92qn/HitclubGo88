@@ -10,6 +10,9 @@ import type { GameTable } from './api'
 const GID = 100
 const POLL_MS = 2000
 const STATUS: Record<number, string> = { 1: 'Đang cược', 2: 'Đang trả thưởng', 3: 'Đã trả thưởng', 4: 'Đã huỷ', 5: 'Tạm dừng' }
+// The virtual jackpot (V577): a pop is asked on a side and lays its pattern when the round closes.
+const POP_GATES: Record<number, { name: string; dice: string }> = { 1: { name: 'Tài', dice: '6-6-6' }, 2: { name: 'Xỉu', dice: '1-1-1' } }
+const ASK_STATUS: Record<number, string> = { 1: 'Chờ khoá ván', 2: 'Đã nổ', 3: 'Đã huỷ' }
 
 type Bettor = GameTable['bettors'][number]
 type Toast = { id: number; kind: 'ok' | 'err' | 'info'; text: string; leaving?: boolean }
@@ -138,6 +141,26 @@ export default function GameResultPage({ onExpired }: { onExpired: () => void })
     }
   }
 
+  async function doPop(gate: number): Promise<void> {
+    setBusy(true)
+    const r = await api.popJackpot(GID, gate, null)
+    setBusy(false)
+    if (r.ok) {
+      toast(r.value === 'asked' ? 'ok' : 'info', r.value === 'asked'
+        ? `Đã hẹn nổ hũ cửa ${POP_GATES[gate].name} — ván đang chạy ra ${POP_GATES[gate].dice} khi khoá.`
+        : 'Chưa nổ được (chưa có ván đang cược, đang đặt kết quả, hoặc ván đã có lệnh).')
+      void refresh()
+    } else if (r.status === 401) {
+      onExpired()
+    } else if (r.error === 'disabled') {
+      toast('err', api.JACKPOT_OFF_WORDS)
+    } else if (r.error === 'forbidden') {
+      toast('err', 'Cần quyền Super Admin.')
+    } else {
+      toast('err', 'Không nổ được hũ.')
+    }
+  }
+
   async function doClear(): Promise<void> {
     setBusy(true)
     const r = await api.clearGameResult(GID)
@@ -168,6 +191,8 @@ export default function GameResultPage({ onExpired }: { onExpired: () => void })
   const dieSum = diceFaces ? diceFaces[0] + diceFaces[1] + diceFaces[2] : null
   const ballCls = open ? 'live' : dieSum != null ? '' : 'wait'
   const winSide = dieSum != null ? (dieSum > 10 ? 'tai' : 'xiu') : null
+  const jackpot = table?.jackpot ?? null
+  const jackpotOn = jackpot?.on === true
   // Lab (V043): while public sign-up is closed, every kind-1 account is the owner's own, so nothing blocks a set-result.
   // The server is the authority (game.round_has_blocking_stake is constant false); the page no longer pre-blocks.
 
@@ -306,6 +331,59 @@ export default function GameResultPage({ onExpired }: { onExpired: () => void })
           </div>
 
           {!open && loaded ? <p className="muted-sm" style={{ marginTop: '.6rem', textAlign: 'center' }}>Chỉ đặt được khi có ván đang cược.</p> : null}
+        </div>
+      </div>
+
+      {/* The virtual jackpot: off (Sunwin), it says so and its buttons are locked */}
+      <div className="card card-pad reveal d4" style={{ marginTop: '1rem' }}>
+        <div className="card-head">
+          <h3>Hũ</h3>
+          <span className="sub">
+            {jackpotOn ? <span className="pill ok">Đang chạy</span> : <span className="pill wait">Tắt</span>}
+          </span>
+        </div>
+        <div className="xsetbody">
+          <p style={{ margin: '0', textAlign: 'center' }}>
+            <span className="muted-sm">Quỹ hũ </span>
+            <b className="num">{jackpot?.amount != null ? money(jackpot.amount) : '—'}</b>
+            {jackpot?.seed != null ? <span className="muted-sm"> · mầm {money(jackpot.seed)}</span> : null}
+          </p>
+          <div className="xsetquick" style={{ margin: '.9rem 0' }}>
+            {[1, 2].map((gate) => (
+              <button
+                key={gate}
+                type="button"
+                className="btn sm"
+                style={gate === 1 ? { borderColor: 'var(--tai)', color: 'var(--tai)' } : { borderColor: 'var(--danger)', color: 'var(--danger)' }}
+                disabled={busy || !open || !jackpotOn}
+                onClick={() => void doPop(gate)}
+              >
+                <span className="sheen" />Nổ hũ {POP_GATES[gate].name.toUpperCase()} ({POP_GATES[gate].dice})
+              </button>
+            ))}
+          </div>
+          {!jackpotOn ? <p className="muted-sm" style={{ margin: '0', textAlign: 'center' }}>{api.JACKPOT_OFF_WORDS}</p> : null}
+          {(jackpot?.asks ?? []).length > 0 ? (
+            <div className="table-wrap" style={{ marginTop: '.6rem' }}>
+              <table className="tbl compact">
+                <thead>
+                  <tr><th>Ván</th><th>Cửa</th><th>Trạng thái</th><th className="num">Tiền hũ</th><th className="num">Người thật</th><th>Bởi</th></tr>
+                </thead>
+                <tbody>
+                  {(jackpot?.asks ?? []).map((a) => (
+                    <tr key={a.id} title={a.reason ?? undefined}>
+                      <td className="num">#{a.gn}</td>
+                      <td>{POP_GATES[a.gate]?.name ?? a.gate}</td>
+                      <td>{ASK_STATUS[a.status] ?? a.status}{a.status === 3 && a.reason ? <span className="muted-sm"> — {a.reason}</span> : null}</td>
+                      <td className="num">{a.amount != null ? money(a.amount) : '—'}</td>
+                      <td className="num">{a.realShares > 0 ? `${a.realShares} · ${money(a.realPaid)}` : '—'}</td>
+                      <td>{a.askedBy}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
         </div>
       </div>
 

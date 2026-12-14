@@ -32,16 +32,20 @@ public sealed class PublicJackpots(
     /// </summary>
     public const short KenoGameId = 415;
 
+    /// <summary>Tài Xỉu's gid (its virtual jackpot, docs/THIET-KE-HU.md §13.8): decided at its close, before the dice show.</summary>
+    public const short TaiXiuGameId = 100;
+
     /// <summary>
     /// 🔴 The games whose pop is decided before their round's result shows: Aviator (506) decides it at its take-off, writing it with the
     /// crash it lays, and its pool is back at the seed from then (docs/THIET-KE-AVIATOR.md §17.4); Sun Rồng (501) at its close, and the
     /// wheel turns half a minute before the slot shows the three gems (docs/THIET-KE-SUN-RONG.md §10); Kỳ Lân (508) at its close too, and
     /// the qilin walks for 13.5 s before its payout (docs/THIET-KE-QILIN.md §11); Keno (415) at its close too, and its ten balls fall for 22 s after it
-    /// (docs/THIET-KE-KENO.md §4.15). The lobby's list shows their pool
-    /// as the game has told it — what a round not yet ended popped, never the seed it left — and the history route does not list them:
-    /// it reads every pop, ended or not. The game's own socket tells the history of the rounds that ended.
+    /// (docs/THIET-KE-KENO.md §4.15); Tài Xỉu (100) at its close too, and its dice show once the shake is over (its socket tells the pool
+    /// itself, 1003/1005 of the gen-B wire). The lobby's list shows the first four's pool as the game has told it — what a round not yet
+    /// ended popped, never the seed it left — and the history route does not list any of them: it reads every pop, ended or not. The
+    /// game's own socket tells the history of the rounds that ended.
     /// </summary>
-    public static readonly IReadOnlySet<short> PoppedBeforeTheResult = new HashSet<short> { AviatorGameId, SunRongGameId, QilinGameId, KenoGameId };
+    public static readonly IReadOnlySet<short> PoppedBeforeTheResult = new HashSet<short> { AviatorGameId, SunRongGameId, QilinGameId, KenoGameId, TaiXiuGameId };
 
     /// <summary>The games whose jackpot runs: the lobby's list shows each one's pool.</summary>
     public IReadOnlyList<short> Games { get; } = games;

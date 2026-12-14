@@ -586,6 +586,8 @@ public sealed partial class LedgerReconciler(
                 .ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.JackpotRealPlayersPaidInTime, JackpotPaidInTimeSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.TaiXiuPopSharedEveryRealPlayerOnItsSide, TaiXiuPopWalletsSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
             // Trên Dưới (LedgerReconciler.TrenDuoi.cs).
             await CollectAsync(connection, transaction, ReconciliationCheck.TrenDuoiOpenEscrowHoldsTheCredit, TrenDuoiOpenEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);

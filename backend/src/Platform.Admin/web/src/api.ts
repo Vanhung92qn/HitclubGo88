@@ -823,6 +823,31 @@ export interface GameTable {
   }>
   history: Array<{ sid: number; die1: number; die2: number; die3: number }>
   pending: { die1: number; die2: number; die3: number; createdBy: string; createdAt: string; note: string | null } | null
+  // The virtual jackpot (V577): on — whether it runs (its switch as the game's host reads it; off, the page shows "Tắt" and locks
+  // its pop buttons) —, the pool (absent when the game has none) and its newest asks. gate: 1 Tài, 2 Xỉu. status: 1 asked,
+  // 2 popped, 3 cancelled (reason).
+  jackpot: {
+    on: boolean
+    amount?: number
+    seed?: number
+    contributionBps?: number
+    cap?: number | null
+    asks?: Array<{
+      id: number
+      gn: number
+      gate: number
+      status: number
+      askedBy: string
+      askedAt: string
+      decidedAt: string | null
+      reason: string | null
+      amount: number | null
+      note: string | null
+      shares: number
+      realShares: number
+      realPaid: number
+    }>
+  }
 }
 
 export async function getGameTable(id: number): Promise<Result<GameTable>> {

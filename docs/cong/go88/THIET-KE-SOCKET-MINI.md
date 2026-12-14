@@ -172,7 +172,11 @@ Mỗi bước: việc → hiện vật kiểm được + phép đột biến ch�
      - lệnh đời B: 1000, 1005, 1006 (mới: huỷ đăng ký), 1007, 1011; không có 1009; 1013 chờ bước 4b;
      - V576: dòng quỹ hũ ảo gid 100 trong `game.jackpot_pool` (mầm 1e9, góp 100 phần vạn, trần 5e10) — dòng trạng thái, không phải TK
        sổ cái. Chưa cộng dồn, chưa nổ.
-   - **Bước 4b** (C4, V577): cộng dồn, admin nổ hũ ảo, `iJp`, `1013`. Plan ngắn gửi lead trước khi viết.
+   - **Bước 4b** (C4, V577), lead duyệt plan có điều kiện 14/12, tách hai commit:
+     - **C4a xong 2026-12-14** (chi tiết ở `../../NHAT-KY.md`): cộng dồn, admin nổ, chia, trả người thật qua sổ cái trước quyết toán
+       (`../../THIET-KE-HU.md` §13.8). V577: hàm hỏi nổ và hàm bảng hũ của admin. Khoá `Jackpot__Games__100__Enabled` Tắt ở `&app-env`
+       (Sunwin) và `&portal-env` (hai cổng); bật là commit riêng sau khi chủ chốt số và duyệt;
+     - C4b: dây — `iJp`, `jpV` ở `1003`, `1013`, e2e đời B (317 tới SAU 1003).
 5. **Trên Dưới đời B.**
    - Hiện vật: e2e (bắt đầu, đoán, dừng, hết giờ máy đoán thay). Lệnh lỗi thời sau khi phiên hết ⇒ server trả 1500 không có `ss`,
      như Sunwin. Phần client của câu 1 kiểm trong Preview, cùng gói vá client kế.

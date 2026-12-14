@@ -96,4 +96,39 @@ public sealed partial class LedgerReconciler
          ORDER BY p.id
          LIMIT $1
         """;
+
+    // A popped Tài Xỉu jackpot (docs/THIET-KE-HU.md §13.8) against its round's bets on the popped side, player by player, both
+    // ways: every real player (identity.player.kind = 1 — the close's own predicate) whose bets there matched something has a real
+    // player's share of exactly what they matched; no share marked a wallet is anyone else's (a bot, the crowd, a kind added later:
+    // none is ever paid); and no real player is shown as a name, never paid. Read only while the round still has its bets (a
+    // compacted round's are gone).
+    private const string TaiXiuPopWalletsSql = """
+        SELECT p.id,
+               format('Tai Xiu jackpot pop %s (round %s, side %s): player %s (kind %s) matched %s on the side, its real player''s share holds a stake of %s%s',
+                      p.id, p.round_id, p.gate, d.player_id, k.kind, coalesce(d.matched, 0), coalesce(d.stake, 0),
+                      CASE WHEN d.named THEN ', and it is shown as a name that is never paid' ELSE '' END),
+               count(*) OVER ()
+          FROM game.jackpot_pop AS p
+         CROSS JOIN LATERAL (
+               SELECT coalesce(b.player_id, s.player_id) AS player_id, b.matched, s.stake, coalesce(s.named, false) AS named
+                 FROM (SELECT bet.player_id, sum(bet.amount - bet.refund) AS matched
+                         FROM game.bet AS bet
+                         JOIN identity.player AS real ON real.id = bet.player_id AND real.kind = 1
+                        WHERE bet.round_id = p.round_id AND bet.side = p.gate
+                        GROUP BY bet.player_id
+                       HAVING sum(bet.amount - bet.refund) > 0) AS b
+                 FULL JOIN (SELECT x.player_id,
+                                   sum(x.stake) FILTER (WHERE x.wallet) AS stake,
+                                   bool_or(NOT x.wallet AND who.kind = 1) AS named
+                              FROM game.jackpot_share AS x
+                              JOIN identity.player AS who ON who.id = x.player_id
+                             WHERE x.pop_id = p.id
+                             GROUP BY x.player_id) AS s ON s.player_id = b.player_id) AS d
+          JOIN identity.player AS k ON k.id = d.player_id
+         WHERE p.game_id = 100 AND p.status = 2
+           AND (coalesce(d.matched, 0) <> coalesce(d.stake, 0) OR d.named)
+           AND EXISTS (SELECT 1 FROM game.bet AS kept WHERE kept.round_id = p.round_id)
+         ORDER BY p.id, d.player_id
+         LIMIT $1
+        """;
 }

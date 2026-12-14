@@ -47,10 +47,10 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
 
         Assert.Equal(
-            "admin_ask_baucua_jackpot:jackpot_asker,admin_ask_keno_jackpot:jackpot_asker,admin_ask_qilin_jackpot:jackpot_asker,admin_ask_rongho_jackpot:jackpot_asker,admin_ask_roulette_jackpot:jackpot_asker,admin_ask_sunrong_jackpot:jackpot_asker,admin_ask_xocdia_jackpot:jackpot_asker,"
+            "admin_ask_baucua_jackpot:jackpot_asker,admin_ask_keno_jackpot:jackpot_asker,admin_ask_qilin_jackpot:jackpot_asker,admin_ask_rongho_jackpot:jackpot_asker,admin_ask_roulette_jackpot:jackpot_asker,admin_ask_sunrong_jackpot:jackpot_asker,admin_ask_taixiu_jackpot:jackpot_asker,admin_ask_xocdia_jackpot:jackpot_asker,"
             + "admin_order_poker_winner:result_setter,admin_set_aviator_crash:result_setter,admin_set_lode_result:result_setter,admin_set_qilin_result:result_setter,admin_set_rongho_result:result_setter,admin_set_sicbo_result:result_setter,admin_set_sunrong_result:result_setter,admin_set_xidach_result:result_setter,"
             + "aviator_admin_day:admin_board_reader,aviator_admin_round:admin_board_reader,aviator_admin_table:admin_board_reader,baccarat_admin_table:admin_board_reader,baucua_admin_table:admin_board_reader,chan_admin_day:admin_board_reader,chan_admin_round:admin_board_reader,chan_admin_table:admin_board_reader,coup_admin_day:admin_board_reader,coup_admin_round:admin_board_reader,coup_admin_table:admin_board_reader,keno_admin_table:admin_board_reader,live_round_has_real_bettor:admin_board_reader,lode_admin_board:admin_board_reader,lode_admin_exposure:admin_board_reader,"
-            + "poker_admin_day:admin_board_reader,poker_admin_table:admin_board_reader,qilin_admin_day:admin_board_reader,qilin_admin_round:admin_board_reader,qilin_admin_table:admin_board_reader,rongho_admin_table:admin_board_reader,roulette_admin_table:admin_board_reader,sicbo_admin_day:admin_board_reader,sicbo_admin_period:admin_board_reader,sicbo_admin_round:admin_board_reader,sicbo_admin_table:admin_board_reader,sunrong_admin_day:admin_board_reader,sunrong_admin_round:admin_board_reader,sunrong_admin_table:admin_board_reader,taixiu_admin_table:admin_board_reader,xeng_admin_table:admin_board_reader,xidach_admin_day:admin_board_reader,xidach_admin_round:admin_board_reader,xidach_admin_table:admin_board_reader,xocdia_admin_table:admin_board_reader",
+            + "poker_admin_day:admin_board_reader,poker_admin_table:admin_board_reader,qilin_admin_day:admin_board_reader,qilin_admin_round:admin_board_reader,qilin_admin_table:admin_board_reader,rongho_admin_table:admin_board_reader,roulette_admin_table:admin_board_reader,sicbo_admin_day:admin_board_reader,sicbo_admin_period:admin_board_reader,sicbo_admin_round:admin_board_reader,sicbo_admin_table:admin_board_reader,sunrong_admin_day:admin_board_reader,sunrong_admin_round:admin_board_reader,sunrong_admin_table:admin_board_reader,taixiu_admin_jackpot:admin_board_reader,taixiu_admin_table:admin_board_reader,xeng_admin_table:admin_board_reader,xidach_admin_day:admin_board_reader,xidach_admin_round:admin_board_reader,xidach_admin_table:admin_board_reader,xocdia_admin_table:admin_board_reader",
             await db.ScalarAsync<string>(
                 """
                 SELECT string_agg(p.proname || ':' || r.rolname, ',' ORDER BY p.proname)
@@ -67,7 +67,8 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
                                      'admin_set_xidach_result', 'xidach_admin_table', 'xidach_admin_day', 'xidach_admin_round',
                                      'admin_order_poker_winner', 'poker_admin_table', 'poker_admin_day',
                                      'chan_admin_table', 'chan_admin_round', 'chan_admin_day',
-                                     'coup_admin_table', 'coup_admin_round', 'coup_admin_day')
+                                     'coup_admin_table', 'coup_admin_round', 'coup_admin_day',
+                                     'admin_ask_taixiu_jackpot', 'taixiu_admin_jackpot')
                 """));
         Assert.Equal(0L, await db.ScalarAsync<long>(
             """
@@ -105,6 +106,40 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
 
         // Lab (V043): nothing blocks set-result — the gate runs, and answers no.
         Assert.Equal(false, await ScalarAsync<bool?>(backoffice, "SELECT game.live_round_has_real_bettor($1)", TaiXiuRoundStore.GameId));
+    }
+
+    /// <summary>
+    /// Tài Xỉu's jackpot ask and pool board (V577) as the backoffice over the round taking bets: a gate that is no side refused; the
+    /// ask refused while a set result waits, written once it is cleared — on the round's session —, a second refused by the arbiter;
+    /// the board shows the pool and the ask; the ask refused once no round takes bets for one more second.
+    /// </summary>
+    [Fact]
+    public async Task The_tai_xiu_jackpot_ask_and_its_board_run_as_the_backoffice_over_the_round_taking_bets()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
+        var world = new TaiXiuWorld(db);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var round = await world.OpenAsync(lease, Ct);
+        static string Refused(int gate) => $"SELECT game.admin_ask_taixiu_jackpot($1, {gate}::smallint, 'owner', NULL) ->> 'refused'";
+
+        Assert.Equal("gate", await ScalarAsync<string>(backoffice, Refused(3), TaiXiuRoundStore.GameId));
+        await db.ScalarAsync<int>("WITH s AS (INSERT INTO game.taixiu_result_override (game_id, die1, die2, die3, created_by) VALUES (100, 1, 2, 3, 'admin:owner') RETURNING 1) SELECT count(*)::int FROM s");
+        Assert.Equal("forced", await ScalarAsync<string>(backoffice, Refused(1), TaiXiuRoundStore.GameId));
+        Assert.Equal(1, await db.ScalarAsync<int>("WITH s AS (UPDATE game.taixiu_result_override SET status = 3 WHERE game_id = 100 AND status = 1 RETURNING 1) SELECT count(*)::int FROM s"));
+
+        var asked = JsonNode.Parse((await ScalarAsync<string>(backoffice, "SELECT game.admin_ask_taixiu_jackpot($1, 2::smallint, 'owner', 'thử')::text", TaiXiuRoundStore.GameId))!)!;
+        Assert.Equal(round.Sid, (long)asked["gn"]!);
+        Assert.Equal("standing", await ScalarAsync<string>(backoffice, Refused(1), TaiXiuRoundStore.GameId));
+        Assert.Equal(round.Id, await db.ScalarAsync<long>($"SELECT round_id FROM game.jackpot_pop WHERE id = {(long)asked["id"]!} AND status = 1 AND gate = 2"));
+
+        var board = await BoardAsync(backoffice, "SELECT game.taixiu_admin_jackpot($1)", TaiXiuRoundStore.GameId);
+        Assert.Equal(await db.ScalarAsync<long>("SELECT amount FROM game.jackpot_pool WHERE game_id = 100"), (long)board["amount"]!);
+        var ask = Assert.Single(board["asks"]!.AsArray())!;
+        Assert.Equal(((long)asked["id"]!, 2, 1, "thử", 0L), ((long)ask["id"]!, (int)ask["gate"]!, (int)ask["status"]!, (string)ask["note"]!, (long)ask["shares"]!));
+
+        await world.CloseInAsync(round.Id, TimeSpan.FromMilliseconds(500), Ct);
+        Assert.Equal("closed", await ScalarAsync<string>(backoffice, Refused(1), TaiXiuRoundStore.GameId));
     }
 
     /// <summary>Bầu Cua's board over the round taking bets, and the jackpot's ask of it: one ask written, a second refused by the arbiter.</summary>

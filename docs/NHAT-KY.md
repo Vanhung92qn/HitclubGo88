@@ -3,6 +3,91 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Pha 3 đợt 1, C4a: hũ ảo Tài Xỉu 100 — cộng dồn, admin nổ, chia, trả người thật; V577 (nhánh `portal/mini-genb`)
+
+- **Việc** (bước 4b phần tiền, plan C4 lead + lead gốc duyệt có điều kiện; luật đầy đủ ở `THIET-KE-HU.md` §13.8):
+  - Lúc khoá ván (`TaiXiuRoundStore.CloseAsync`, cùng giao dịch khoá): chỉnh cầu > nổ > auto thua. Bước hũ chạy trong savepoint
+    `jackpot`, dùng đúng danh sách cược đã đọc một lần; cân cửa trước khi biết xúc xắc cho phần khớp.
+  - Góp = `contribution_bps` × Σ khớp hai cửa, gồm đám đông và bot — một chỗ: `TaiXiuJackpotRule.ContributionBase`.
+  - Nổ ⇒ xúc xắc mẫu (Tài 6-6-6, Xỉu 1-1-1), auto thua không chạy. Chia theo phần khớp ở cửa nổ: người thật = `identity.player.kind = 1`
+    (đọc trong giao dịch khoá) nhận suất ví; bot dưới tên mình; đám đông theo từng phần của `game.crowd_chunk` (hoàn chia bằng
+    `CrowdDisplay.RefundShares`), không bao giờ tên TK pool. Mọi kind ≠ 1 không nhận tiền.
+  - Suất người thật trả ở `PayOutAsync` (`JackpotStore.PayWalletSharesAsync`, khoá `jackpot:pop:<id>`), sau kiểm "chưa tới giờ" và sau lần đọc
+    vị thế, trước giao dịch quyết toán ván; trả cả khi công tắc đã tắt (suất đã quyết là nợ).
+  - 🟡 **Cạm bẫy (lượt kiểm rộng bắt được):** đặt bước trả TRƯỚC lần đọc vị thế thì câu lệnh của nó thành câu đầu của lời gọi quyết
+    toán, mà `TaiXiuRaceTests` dừng lời gọi đúng sau câu đầu để dựng cuộc đua "danh sách khoá lỗi thời" ⇒ cuộc đua không còn được
+    dựng, 3 bài đỏ (`settle: True`). Dời bước trả xuống sau lần đọc (vẫn trước giao dịch quyết toán); phép đột biến "trả sau quyết
+    toán" chạy lại trên chỗ mới vẫn đỏ.
+  - Lỗi trong bước hũ: chỉ bắt `PostgresException` / `InvalidOperationException` / `ArgumentException` ⇒ quay về savepoint, log Error, ván
+    khoá như không có hũ; xúc xắc mẫu, bỏ auto thua, cờ đã nổ chỉ có hiệu lực sau RELEASE.
+  - Store tự quyết công tắc từ `IConfiguration` lúc dựng (`JackpotSwitch.Read(configuration, 100).On`): ctor 4 tham số mà T và host
+    Sunwin dùng chính là đường production (điều kiện của lead ở T). Logger mới là `ILogger<TaiXiuRoundStore>?`, DI tự cấp.
+- **V577** (`20261212222000_TaiXiuJackpotAsk`): `game.admin_ask_taixiu_jackpot` (thuộc `jackpot_asker`) và `game.taixiu_admin_jackpot`
+  (thuộc `admin_board_reader`), grant theo cột. Chỉ hai hàm + grant, không đổi bảng.
+  - 🟡 **Lệch plan:** hàm hỏi của admin KHÔNG giữ `FOR SHARE` phiên (vai definer không có quyền UPDATE trên `game.round`, như mọi hàm
+    hỏi nổ admin có sẵn). Hậu quả tệ nhất: lệnh ghi đúng lúc ván đang khoá thì không ván nào quyết nó, lần khoá sau huỷ nó như lệnh mồ
+    côi; hàm còn từ chối khi phiên còn dưới 1 giây. Đường worker (`TaiXiuJackpotAsker`) có `FOR SHARE`.
+- **Admin:** nhánh 100 trong `JackpotPopAdmin` (qua kiểm công tắc của J); endpoint nhận cửa 1/2, không phòng; bảng Tài Xỉu thêm khối `jackpot`
+  (`on` + quỹ + 10 lệnh); khung "Hũ" trong `GameResult.tsx`, Sunwin hiện "Tắt" và khoá nút. **Image admin phải dựng lại.** Worker:
+  `TaiXiuJackpotAsker` trong `jackpot-pop`.
+- **Đối soát:** kiểm mới `TaiXiuPopSharedEveryRealPlayerOnItsSide` (sổ sách, không phải vận hành): mỗi người thật khớp > 0 ở cửa nổ có
+  đúng một suất ví bằng phần khớp; không suất ví của kind khác; không người thật nào chỉ hiện như tên.
+- **Sảnh:** `PublicJackpots.PoppedBeforeTheResult` thêm 100. 🟡 Còn mở cho C4b/C7: danh sách hũ của sảnh vẫn đọc số dòng quỹ (về mầm
+  ngay sau nổ, trước khi lộ xúc xắc).
+- **Compose — vì sao HAI chỗ** (lead chốt; Q3 cũ "&portal-app-env" là sai vì admin cổng chỉ nhận `&portal-env`):
+  - `&app-env` của `compose.yml` = `"false"` cho Sunwin; `&portal-env` của `compose.portal.yml` = `"false"` cho hai cổng — giá trị cổng là
+    của cổng (§9), tiền lệ `Live__*` ở worker cổng; comment trên `x-portal-env` sửa: khối giữ công tắc riêng của cổng mà MỌI tiến trình
+    đọc, kể cả admin.
+  - **Bật** = đổi MỘT giá trị ở `&portal-env`, bật CẢ HAI cổng (chung tệp; bật riêng một cổng phải qua `.env` cổng — chưa ai cần nên
+    không làm). Bật là commit riêng, sau khi chủ chốt số quỹ (V576) VÀ duyệt bật.
+  - **Điều kiện thêm của lead gốc:** bài compose cổng tính giá trị hiệu lực của khoá 100 cho admin, api, gamehost-blue, gamehost-green,
+    worker (compose.yml gồm `<<: *app-env`, rồi compose.portal.yml phủ lên theo từng khoá, tệp sau thắng) và đòi cả năm bằng nhau và
+    bằng `"false"` — admin cho hỏi nổ mà host không chạy hũ (hoặc ngược lại) là đỏ. Kiểm env thật sau deploy cổng là việc của lead.
+- **Tệp chính:** `TaiXiuJackpotRule.cs` (mới), `TaiXiuRoundStore.cs`, `TaiXiuJackpotAsker.cs` (mới), `V577_taixiu_jackpot_ask.sql` + migration,
+  `JackpotPopAdmin.cs`, `AdminGameEndpoints.cs`, `GameResultAdmin.cs`, `api.ts`, `GameResult.tsx`, `JackpotPopCommand.cs`, `PublicJackpots.cs`,
+  `LedgerReconciler.Jackpot.cs`, `LedgerReconciler.cs`, `ReconciliationReport.cs`, `deploy/compose.yml`, `deploy/compose.portal.yml`;
+  docs: `THIET-KE-HU.md` §1, §9, §13.8, §14; `cong/go88/HOP-DONG-TAI-XIU.md` §3.4, §9; `cong/go88/THIET-KE-SOCKET-MINI.md` §4; `THUAT-NGU.md` một dòng.
+- **Bài mới / sửa:**
+  - `TaiXiuJackpotTests` (PG thật, store với khoá bật): nổ có người thật + bot + chunk đám đông hoàn một phần + người thật hoàn hết
+    (xúc xắc mẫu, suất từng người tính tay, Σ = hũ, chỉ kind 1 là ví, quỹ về mầm, bút toán JackpotPop đúng, giao dịch hũ trước quyết
+    toán, suất đám đông khớp từng dòng chi tiết phiên 1007, đối soát sạch); chỉnh cầu + lệnh ⇒ `ForcedAtClose`; auto thua 100% + lệnh
+    ⇒ vẫn nổ; không ai ở cửa nổ ⇒ huỷ; trả trước quyết toán rồi host khác lease mới quyết toán hai lần + gửi lại ⇒ một giao dịch;
+    bật/tắt ⇒ cùng sổ cái, chỉ quỹ tăng 600; lỗi ở cập nhật ván ⇒ không giữ gì, lần sau góp một lần; trigger chặn quỹ ⇒ ván như không
+    có hũ (auto thua đánh), log Error, lần sau mồ côi; ván đã nổ không huỷ được; tắt / đăng ký mở ⇒ không góp không nổ; worker
+    `jackpot-pop 100` (exit 3 / 4 / 5 / 6); đối soát có bot cùng cửa sạch; hai phép phá đối soát chỉ kiểm Tài Xỉu bắt.
+  - `TaiXiuJackpotRuleTests` (thuần): mẫu xúc xắc, cửa khác ném lỗi, gốc góp, hoàn/khớp không đổi qua cả 216 bộ xúc xắc (300 ván ngẫu
+    nhiên, hạt cố định).
+  - `TaiXiuJackpotEndpointTests` (admin qua HTTP thật): tắt ⇒ bảng `on:false`, 409 `disabled`, có audit, 0 lệnh; bật ⇒ cửa 0/3/có phòng/
+    thiếu cửa 400, cửa 2 hỏi được, bảng hiện lệnh.
+  - `AdminDefinerTests`: hai hàm mới trong danh sách chủ sở hữu + bài chạy hàm hỏi và hàm bảng bằng vai backoffice.
+  - `JackpotPopAdminSwitchTests`: 100 vào danh sách (tắt ⇒ `Disabled`; compose đòi 100 = `"false"`). `LiveMigrationTests`: V577.
+  - Bài compose (GameHost): Sunwin 100 = `"false"` và năm tiến trình đọc như nhau; bài cổng (giá trị hiệu lực + cấu trúc).
+  - T (`TaiXiuSunwinSettlementTests`) không đổi một chữ.
+- **Kiểm** (PG làn, `dotnet build Platform.slnx --no-incremental` 0 cảnh báo 0 lỗi rồi `dotnet test --no-build`, cây chỉ có commit này):
+  `TaiXiuJackpotRuleTests` 7/7 · `TaiXiuJackpotTests` + T 17/17 · `AdminDefinerTests` + `JackpotReconciliationTests` + `LiveMigrationTests`
+  34/34 · compose GameHost 4/4 · `JackpotPopAdminSwitchTests` 13/13 · Architecture 96/96 · admin (`TaiXiuJackpotEndpointTests` +
+  `StepUpEndpointTests`) 6/6 · Api boot route 29/29 · cả namespace `Platform.Ledger.Tests.TaiXiu` 169/171 · đối soát (`LedgerReconciler`,
+  `Round`, `Crowd`, `ReconciliationTiming`) 66/67. 3 bài đỏ **có sẵn trên main, không do C4a**: `GameSwitchTests` ×2 đếm 60 dòng
+  `game.game_switch` mà V571 (Kim Cương 2202) + V572 (Sâm Lốc 2002) thêm 2 ⇒ 62; `RoundReconciliationTests.Sicbo_closed_by_its_switch…`
+  chèn `sicbo_round` thiếu `key_r` (NOT NULL từ V554). Báo lead, không sửa ở làn này. `python -B tools/doc_refs.py` OK.
+- **Đột biến** (mỗi phép một mình, khôi phục bằng ghi tệp mới rồi build lại; tiền: build + `TaiXiuJackpotTests` + T; compose: bài
+  GameHost + Identity): **13/13 đỏ**, khôi phục xong 0 tệp `.orig`, build sau khôi phục exit 0.
+  - Tắt mà store vẫn chạy bước hũ ⇒ 4 đỏ: T (dòng quỹ đổi), hai ca tắt / đăng ký mở (ra 6-6-6), bài bật/tắt.
+  - Bước hũ trên kết nối riêng, commit trước khi khoá ⇒ bài lỗi sau bước hũ (quỹ giữ phần góp của lần khoá hỏng).
+  - Trả người thật SAU quyết toán ⇒ bài nổ chính (giao dịch hũ không đứng trước giao dịch quyết toán).
+  - Khoá mới mỗi lần trả ⇒ 3 đỏ: bài nổ chính, bài có bot (không giao dịch dưới khoá `jackpot:pop:<id>`), bài trả một lần (`AppliedNow`).
+  - Chỉnh cầu không huỷ lệnh ⇒ bài chỉnh cầu sau lệnh (ra 6-6-6 thay 1-2-3).
+  - Bỏ lọc kind (ai không có chunk cũng nhận ví) ⇒ 2 đỏ: bài nổ chính (suất bot thành ví), bài có bot đỏ ở đối soát
+    (`TaiXiuPopSharedEveryRealPlayerOnItsSide`: người kind 2 khớp 0 mà có suất ví).
+  - Auto thua không nhường ván nổ ⇒ bài auto thua (3-2-3 thay 6-6-6).
+  - Xúc xắc mẫu đặt trong savepoint và giữ dù bước hũ ra sao ⇒ 3 đỏ: không ai ở cửa nổ, chỉnh cầu sau lệnh, trigger chặn quỹ.
+  - Compose (a) dòng 100 của cổng dời từ `&portal-env` sang `&portal-app-env` ⇒ bài cổng đỏ ở cấu trúc (năm giá trị vẫn bằng nhau nhờ
+    `&app-env` của Sunwin — đúng lý do phải có phép kiểm cấu trúc). (b) `&portal-app-env` thôi gộp `&portal-env` ⇒ đỏ (`Platform__Portal`
+    hiệu lực = `*portal`). (c) Sunwin bật 100 ⇒ bài compose Sunwin + bài Identity cùng đỏ. (d) dòng 100 thứ hai trong khối worker cổng ⇒
+    đỏ ở "đúng một lần". (e) **điều kiện lead gốc:** `Jackpot__Games__100__Enabled: "true"` vào `&portal-app-env` ⇒ đỏ ĐÚNG ở khẳng định
+    bằng nhau: "The portal's processes read Tài Xỉu's jackpot switch apart: admin=false, api=true, gamehost-blue=true, gamehost-green=true,
+    worker=true."
+
 ## 2026-12-14 — Lead: gộp và deploy sửa thứ tự người kể Aviator (912/914 trước 1952) lên production; chủ chốt số quỹ hũ ảo Tài Xỉu
 
 - **Gộp:** ff `7da59320` (nhánh `portal/rules-a`, rebase của `d7511d1d` lên `63bba723`; kèm `176e1982` chỉ docs Thần Tài A19). Cây backend `c32993a0`.
