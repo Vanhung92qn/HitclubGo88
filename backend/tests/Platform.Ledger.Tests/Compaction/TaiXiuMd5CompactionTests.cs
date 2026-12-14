@@ -1,3 +1,7 @@
+using Games.BanCa;
+using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.BanCa;
+using Platform.Ledger.Tests.BanCa;
 using System.Globalization;
 using Games.TaiXiu;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -157,6 +161,148 @@ public sealed class TaiXiuMd5CompactionTests(PostgresFixture fixture)
                 Assert.Equal(oldBatch, await BatchAsync(db, string.Create(CultureInfo.InvariantCulture, $"id = {oldBatch!.Split(':')[0]}")));
                 Assert.Empty(CompactionWorld.BooksViolations(await ReconcilerOf(db).RunAsync(Ct)));
             });
+    }
+
+    /// <summary>
+    /// On a database as production holds it before V590 (CLAUDE.md §4: a migration tried on an empty template proves nothing): a batch
+    /// V581's definition compacted, and a Bắn Cá pop it kept with no version — production keeps its pops from 2026-12-09 on. V590
+    /// replaces the function and keeps its rights; the pop kept before it is Thiềm Thừ's (400). Then a pop of each version: the next
+    /// run takes both sessions, keeps each pop under its own version, each version's history reads the same before and after, and the
+    /// books are clean. Here for the helpers of this class (a compaction by SQL, the ages above a watermark).
+    /// </summary>
+    [Fact]
+    public async Task On_a_database_compacted_before_V590_a_kept_pop_is_400_s_and_the_next_run_keeps_each_pop_s_version()
+    {
+        FunctionRights? rightsBefore = null;
+        (long Round, long Transaction) watermark = default;
+        await fixture.MigrateThroughWithStoresAsync(
+            "20261214055000_PhomRisingEats",
+            async db =>
+            {
+                Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM information_schema.columns WHERE table_schema = 'game' AND table_name = 'banca_pop_kept' AND column_name = 'game_id'"));
+                Assert.DoesNotContain("pop_id, game_id,", await LiveDefinitionAsync(db));
+                rightsBefore = await RightsAsync(db);
+                var tx = new TaiXiuWorld(db);
+                var lease = await tx.LeaseAsync(cancellationToken: Ct);
+                var a = await tx.PlayerAsync(1_000_000, Ct);
+                var b = await tx.PlayerAsync(1_000_000, Ct);
+                var first = await SettleClassicAsync(tx, lease, a, b);
+                await AgeAsync(db, TimeSpan.FromDays(40), roundsAbove: 0, transactionsAbove: 0);
+                watermark = (await db.ScalarAsync<long>("SELECT max(id) FROM game.round"), await db.ScalarAsync<long>("SELECT max(id) FROM ledger.transaction"));
+                await SettleClassicAsync(tx, lease, a, b);
+                var batch = long.Parse((await CompactBySqlAsync(db, first)).Split(':')[0], CultureInfo.InvariantCulture);
+
+                // A pop V581's definition kept, as production holds those of its runs: no version. Its session is gone, as a kept pop's is.
+                await using var connection = await db.Admin.OpenConnectionAsync(Ct);
+                await using var insert = new NpgsqlCommand(string.Create(CultureInfo.InvariantCulture,
+                    $"INSERT INTO game.banca_pop_kept (pop_id, room_kind, session_id, player_id, bet, cause, amount, popped_at, batch_id) VALUES (880001, 3, 880001, {a.Id}, 1000, 1, 60000000, clock_timestamp() - interval '40 days', {batch})"), connection);
+                Assert.Equal(1, await insert.ExecuteNonQueryAsync(Ct));
+            },
+            async db =>
+            {
+                Assert.Equal(rightsBefore, await RightsAsync(db));
+                Assert.Contains("INSERT INTO game.banca_pop_kept (pop_id, game_id, room_kind", await LiveDefinitionAsync(db));
+                Assert.Equal("880001:400", await db.ScalarAsync<string>("SELECT string_agg(pop_id || ':' || game_id, ',') FROM game.banca_pop_kept"));
+                var atMigration = CompactionWorld.BooksViolations(await ReconcilerOf(db).RunAsync(Ct));
+                Assert.True(atMigration.Count == 0, "after V590, before play:\n" + string.Join("\n", atMigration));
+
+                var game = await BanCaWorld.CreateAsync(db, Ct);
+                Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(BanCaVersions.HaiThanGameId, open: true, "the tests", "open for the tests", Ct));
+                var haiThan = await DragonPopAsync(game, BanCaVersions.HaiThanGameId);
+                var thiemThu = await DragonPopAsync(game, BanCaVersions.ThiemThuGameId);
+                await game.Store.CloseAsync(haiThan.SessionId, Ct);
+                await game.Store.CloseAsync(thiemThu.SessionId, Ct);
+                foreach (var gameId in BanCaVersions.All)
+                {
+                    var desk = await game.Store.OpenDeskAsync(gameId, RoomKind.Normal, seed: 7, preRoll: TimeSpan.Zero, Ct);
+                    var (_, newest) = await game.OpenAsync(1_000_000, desk.Id, 0, Ct);
+                    await game.Store.CloseAsync(newest.SessionId, Ct);
+                }
+
+                var played = CompactionWorld.BooksViolations(await ReconcilerOf(db).RunAsync(Ct));
+                Assert.True(played.Count == 0, "after play, before aging:\n" + string.Join("\n", played));
+                var before = await BanCaHistoriesAsync(game);
+                Assert.StartsWith("400:2 ", before, StringComparison.Ordinal);
+                Assert.Contains(" | 2400:1 ", before, StringComparison.Ordinal);
+
+                await AgeAsync(db, TimeSpan.FromDays(35), watermark.Round, watermark.Transaction);
+                await AgeWholeAsync(db, TimeSpan.FromDays(35), "game.banca_session", "game.banca_batch", "game.banca_kill");
+                var aged = CompactionWorld.BooksViolations(await ReconcilerOf(db).RunAsync(Ct));
+                Assert.True(aged.Count == 0, "after aging:\n" + string.Join("\n", aged));
+                var summary = await CompactorOf(db).RunAsync("the tests", dryRun: false, Ct);
+
+                Assert.True(summary.Verdict == CompactionVerdict.Done, summary.Refusal ?? string.Join("; ", summary.After?.FirstBooksViolations ?? []));
+                var banCa = summary.Compacted.Single(kind => kind.ReferenceKind == 30);
+                Assert.Equal(2L, banCa.Rounds);
+                Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.banca_pop"));
+                Assert.Equal(
+                    string.Create(CultureInfo.InvariantCulture, $"{haiThan.SessionId}:2400,{thiemThu.SessionId}:400,880001:400"),
+                    await db.ScalarAsync<string>("SELECT string_agg(session_id || ':' || game_id, ',' ORDER BY pop_id) FROM game.banca_pop_kept"));
+                Assert.Equal(before, await BanCaHistoriesAsync(game));
+                Assert.Empty(CompactionWorld.BooksViolations(await ReconcilerOf(db).RunAsync(Ct)));
+            });
+    }
+
+    /// <summary>A new player's session at a new room-3 desk of <paramref name="gameId"/>: six balls, then the seventh pops its jackpot (as BanCaHaiThanTests).</summary>
+    private static async Task<BanCaOpened> DragonPopAsync(BanCaWorld game, short gameId)
+    {
+        var desk = await game.Store.OpenDeskAsync(gameId, RoomKind.Dragon, seed: 1_993, preRoll: TimeSpan.FromSeconds(30), Ct);
+        var (_, hunter) = await game.OpenAsync(1_000_000, desk.Id, 0, Ct);
+        await game.WriteAsync(BanCaWorld.Batch(hunter, desk, 1, shots: [.. Enumerable.Range(1, 7).Select(id => new BanCaShot(id, 1_000))]), Ct);
+        await game.WriteAsync(BanCaWorld.Batch(hunter, desk, 2, hits: [.. Enumerable.Range(1, 6).Select(n =>
+            new BanCaHit(n, 900, FishKinds.Dragon, 0) { Award = new BanCaAward(BanCaAwardKind.Ball, n, 200, 9_600, null) })]), Ct);
+        Assert.Single((await game.WriteAsync(BanCaWorld.Batch(hunter, desk, 3, hits:
+            [new BanCaHit(7, 900, FishKinds.Dragon, 0) { Pop = new BanCaPopAsk((short)RoomKind.Dragon, BanCaPopCause.DragonBall, null) }]), Ct)).Pops);
+        return hunter;
+    }
+
+    /// <summary>Each Bắn Cá version's room-3 jackpot history, whole: total, then each line's player, bet and amount.</summary>
+    private static async Task<string> BanCaHistoriesAsync(BanCaWorld game)
+    {
+        var lines = new List<string>();
+        foreach (var version in BanCaVersions.All)
+        {
+            var page = await game.Store.ReadPopPageAsync(version, (short)RoomKind.Dragon, [], 0, 50, Ct);
+            lines.Add(string.Create(CultureInfo.InvariantCulture, $"{version}:{page.Total}") + string.Concat(page.Lines.Select(line =>
+                string.Create(CultureInfo.InvariantCulture, $" {line.DisplayName} {line.Bet} {line.Amount}"))));
+        }
+
+        return string.Join(" | ", lines);
+    }
+
+    /// <summary>Every row of <paramref name="tables"/> moved back by <paramref name="back"/>, as CompactionWorld.AgeAsync moves them.</summary>
+    private static async Task AgeWholeAsync(TestDatabase db, TimeSpan back, params string[] tables)
+    {
+        await using var connection = await db.Admin.OpenConnectionAsync(Ct);
+        await using var transaction = await connection.BeginTransactionAsync(Ct);
+        await using (var replica = new NpgsqlCommand("SET LOCAL session_replication_role = replica", connection, transaction))
+        {
+            await replica.ExecuteNonQueryAsync(Ct);
+        }
+
+        foreach (var table in tables)
+        {
+            var columns = new List<string>();
+            await using (var read = new NpgsqlCommand(
+                "SELECT column_name FROM information_schema.columns WHERE table_schema || '.' || table_name = $1 AND data_type = 'timestamp with time zone' ORDER BY ordinal_position",
+                connection,
+                transaction))
+            {
+                read.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = table });
+                await using var reader = await read.ExecuteReaderAsync(Ct);
+                while (await reader.ReadAsync(Ct))
+                {
+                    columns.Add(reader.GetString(0));
+                }
+            }
+
+            Assert.NotEmpty(columns);
+            await using var update = new NpgsqlCommand($"UPDATE {table} SET {string.Join(", ", columns.Select(c => $"{c} = {c} - $1 * interval '1 second'"))}", connection, transaction);
+            update.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = (long)back.TotalSeconds });
+            await update.ExecuteNonQueryAsync(Ct);
+        }
+
+        await transaction.CommitAsync(Ct);
     }
 
     /// <summary>
