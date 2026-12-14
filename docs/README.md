@@ -37,6 +37,7 @@ của game đang làm (mục 3) → `NHAT-KY.md` (việc đã làm) · `VAN-HANH
 | [`cong/THIET-KE-LIVE-DOI-B.md`](cong/THIET-KE-LIVE-DOI-B.md) | Live Tài Xỉu / Xóc Đĩa đời B từ nguồn live HITCLUB: container, socket, migration; các bước L1–L4; A/B; câu hỏi cho chủ; yêu cầu đo |
 | [`cong/THIET-KE-C5-DOI-B.md`](cong/THIET-KE-C5-DOI-B.md) | C5 8 bàn đời B trên lõi Live chung: dây Go88 / Hitclub, luật trên bàn so với ta, chỗ rẽ phương ngữ, các bước C1–C8, câu lead chốt (HIỆN HÀNH, lead duyệt 15/12) |
 | [`cong/THIET-KE-VOLTA-DOI-B.md`](cong/THIET-KE-VOLTA-DOI-B.md) | Volta đời B trên bản 313 `Classic`: dây Go88 / Hitclub, chỗ rẽ phương ngữ (Sunwin không đổi byte), trả lời cược sau `COMMIT`, chat trên socket mini, các bước V1–V7, câu lead chốt (HIỆN HÀNH, lead duyệt 15/12) |
+| [`cong/THIET-KE-XI-DACH-DOI-B.md`](cong/THIET-KE-XI-DACH-DOI-B.md) | Xì Dách 7994 đời B, bản thứ hai của họ `XiDach`: dây Ktek trên cửa cc30, tách họ / bản khỏi Xì Hoàng Gia 422, đường tiền, admin, bài vàng Sunwin, các bước X0–X6, A/B |
 
 ### 2.2 Giao thức client dùng chung (cổng Sunwin)
 
