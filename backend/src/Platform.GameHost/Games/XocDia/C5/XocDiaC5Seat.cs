@@ -58,7 +58,7 @@ internal sealed class XocDiaC5Seat<TVersion>(C5LiveSocket socket, XocDiaC5Game<T
             }
         }
 
-        socket.Send(XocDiaC5Frames.RoundUpdate(shown));
+        socket.Send(socket.WithRoundId(XocDiaC5Frames.RoundUpdate(shown), shown.RoundNumber));
         _last = scene;
         await ResyncAsync(stop);
         await TellWinAsync(scene, stop);
@@ -124,7 +124,7 @@ internal sealed class XocDiaC5Seat<TVersion>(C5LiveSocket socket, XocDiaC5Game<T
             _stakesTold = standing.Stakes;
         }
 
-        socket.Send(XocDiaC5Frames.Initial(game.Table, shown, socket.Session.DisplayName, balance, view.Results, userBets));
+        socket.Send(socket.WithRoundId(XocDiaC5Frames.Initial(game.Table, shown, socket.Session.DisplayName, balance, view.Results, userBets), shown.RoundNumber));
         if (scene.State == XocDiaC5Wire.Result && scene.Round is null or { Status: LiveBetRoundStatus.Settled or LiveBetRoundStatus.Voided })
         {
             _winTold = scene.RoundNumber;
@@ -184,7 +184,7 @@ internal sealed class XocDiaC5Seat<TVersion>(C5LiveSocket socket, XocDiaC5Game<T
             }
         }
 
-        socket.Send(XocDiaC5Frames.WinResult(raw, wins, jackpot));
+        socket.Send(socket.WithRoundId(XocDiaC5Frames.WinResult(raw, wins, jackpot), scene.RoundNumber));
         _winTold = scene.RoundNumber;
         if (bet && await BalanceAsync(stop) is { } balance)
         {

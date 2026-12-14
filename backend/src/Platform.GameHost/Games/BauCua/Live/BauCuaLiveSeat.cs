@@ -51,7 +51,7 @@ internal sealed class BauCuaLiveSeat(C5LiveSocket socket, BauCuaLiveGame game) :
             }
         }
 
-        socket.Send(BauCuaLiveFrames.RoundUpdate(shown));
+        socket.Send(socket.WithRoundId(BauCuaLiveFrames.RoundUpdate(shown), shown.RoundNumber));
         _last = scene;
         await ResyncAsync(stop);
         await TellWinAsync(scene, stop);
@@ -110,7 +110,7 @@ internal sealed class BauCuaLiveSeat(C5LiveSocket socket, BauCuaLiveGame game) :
             _stakesTold = standing.Stakes;
         }
 
-        socket.Send(BauCuaLiveFrames.Initial(shown, socket.Session.DisplayName, balance, view.Results, userBets));
+        socket.Send(socket.WithRoundId(BauCuaLiveFrames.Initial(shown, socket.Session.DisplayName, balance, view.Results, userBets), shown.RoundNumber));
         if (scene.State == BauCuaLiveWire.ShowResults && scene.Round is null or { Status: LiveBetRoundStatus.Settled or LiveBetRoundStatus.Voided })
         {
             _winTold = scene.RoundNumber;
@@ -155,7 +155,7 @@ internal sealed class BauCuaLiveSeat(C5LiveSocket socket, BauCuaLiveGame game) :
             }
         }
 
-        socket.Send(BauCuaLiveFrames.WinResult(raw, wins));
+        socket.Send(socket.WithRoundId(BauCuaLiveFrames.WinResult(raw, wins), scene.RoundNumber));
         _winTold = scene.RoundNumber;
         if (bet && await BalanceAsync(stop) is { } balance)
         {

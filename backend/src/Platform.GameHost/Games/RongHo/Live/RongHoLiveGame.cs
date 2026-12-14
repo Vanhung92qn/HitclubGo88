@@ -18,6 +18,7 @@ internal sealed partial class RongHoLiveGame : IC5LiveGame
 {
     public RongHoLiveGame(
         ILiveBetDesk desk,
+        ILedgerAccounts ledger,
         DatabaseWork database,
         LiveBettingOptions betting,
         ILiveRulesCatalog catalog,
@@ -28,6 +29,7 @@ internal sealed partial class RongHoLiveGame : IC5LiveGame
         ArgumentNullException.ThrowIfNull(betting);
         ArgumentNullException.ThrowIfNull(catalog);
         Desk = desk;
+        Ledger = ledger;
         Guests = guests;
         Database = database;
         Time = time;
@@ -43,6 +45,9 @@ internal sealed partial class RongHoLiveGame : IC5LiveGame
     public string WireGameId => RongHoLiveWire.GameId;
 
     internal ILiveBetDesk Desk { get; }
+
+    /// <summary>The ledger the balance of a page that reads one beyond its frames is read from (step C4, <see cref="C5Balance"/>).</summary>
+    internal ILedgerAccounts Ledger { get; }
 
     /// <summary>The virtual table: its guests' money and number, added to what the page is shown (display only, §4.5).</summary>
     internal RongHoLiveVirtualTable Guests { get; }

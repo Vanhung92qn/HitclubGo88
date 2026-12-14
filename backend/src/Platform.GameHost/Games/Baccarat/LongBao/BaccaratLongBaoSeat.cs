@@ -92,11 +92,18 @@ internal sealed class BaccaratLongBaoSeat(C5LiveSocket socket, BaccaratLongBaoGa
     }
 
     /// <summary>
-    /// The page's opening: 100 with the Dealer's results and the player's bets on the round told. A Dealer result that is out with our round
+    /// The page's opening: 100 with the Dealer's results and the player's bets on the round told, and its balance on a page that reads it
+    /// there (<see cref="C5Extras.Balance"/>; never a 0 for one not read — CLAUDE.md rule 20). A Dealer result that is out with our round
     /// of it ended was seen whole before the page came: its 104 is not told.
     /// </summary>
     private async Task<bool> OpenAsync(LiveTableView view, BaccaratLongBaoScene scene, BaccaratLongBaoScene shown, CancellationToken stop)
     {
+        long? balance = null;
+        if (socket.Extras.Balance && (balance = await C5Balance.ReadAsync(game.Database, game.Ledger, socket.PlayerId, Failed, stop)) is null)
+        {
+            return false;
+        }
+
         IReadOnlyDictionary<short, long> userBets = new Dictionary<short, long>();
         if (scene.Round is { Status: LiveBetRoundStatus.Open or LiveBetRoundStatus.Closed or LiveBetRoundStatus.Settled } round)
         {
@@ -110,7 +117,13 @@ internal sealed class BaccaratLongBaoSeat(C5LiveSocket socket, BaccaratLongBaoGa
             _stakesTold = standing.Stakes;
         }
 
-        socket.Send(BaccaratLongBaoFrames.Initial(shown, socket.Session.DisplayName, view.Results, userBets));
+        var initial = BaccaratLongBaoFrames.Initial(shown, socket.Session.DisplayName, view.Results, userBets);
+        if (balance is { } read)
+        {
+            initial["balance"] = read;
+        }
+
+        socket.Send(initial);
         if (scene.State == BaccaratLongBaoWire.Result && scene.Round is null or { Status: LiveBetRoundStatus.Settled or LiveBetRoundStatus.Voided })
         {
             _finishTold = scene.RoundNumber;
@@ -136,6 +149,7 @@ internal sealed class BaccaratLongBaoSeat(C5LiveSocket socket, BaccaratLongBaoGa
         }
 
         IReadOnlyDictionary<short, long> wins = new Dictionary<short, long>();
+        var bet = false;
         if (scene.Round is { Status: LiveBetRoundStatus.Settled } round)
         {
             if (await StandingAsync(round.Id, stop) is not { } standing)
@@ -143,7 +157,8 @@ internal sealed class BaccaratLongBaoSeat(C5LiveSocket socket, BaccaratLongBaoGa
                 return;
             }
 
-            if (standing.Stake > 0)
+            bet = standing.Stake > 0;
+            if (bet)
             {
                 if (standing.Returned is { } returned && BaccaratLiveFrames.GateReturns(game.Rules, raw, standing.Stakes, returned) is { } returns)
                 {
@@ -155,9 +170,24 @@ internal sealed class BaccaratLongBaoSeat(C5LiveSocket socket, BaccaratLongBaoGa
                 }
             }
         }
+        else if (scene.Round is { Status: LiveBetRoundStatus.Voided } voided && socket.Extras.Balance)
+        {
+            // Whether the player had money on it, for its refund's 102 alone: a page that reads its balance itself is not held up by this read.
+            if (await StandingAsync(voided.Id, stop) is not { } refunded)
+            {
+                return;
+            }
+
+            bet = refunded.Stake > 0;
+        }
 
         socket.Send(BaccaratLongBaoFrames.Finish(scene.RoundNumber, result, raw, wins));
         _finishTold = scene.RoundNumber;
+        if (bet)
+        {
+            // Read Settled or Voided above: the round's settlement or refund has committed.
+            await C5Balance.TellAfterRoundAsync(socket, game.Database, game.Ledger, Failed, stop);
+        }
     }
 
     /// <summary>After a bet nobody knows the fate of: the player's totals as the database has them, told if they are not what was told.</summary>
@@ -203,6 +233,7 @@ internal sealed class BaccaratLongBaoSeat(C5LiveSocket socket, BaccaratLongBaoGa
             if (said.Fate is LiveBetFate.Taken or LiveBetFate.AlreadyTaken)
             {
                 Told(answer.RoundId!.Value, said.Stakes);
+                socket.TellBalanceIfAny(said.Balance);
             }
             else
             {

@@ -104,11 +104,18 @@ internal sealed class RongHoLiveSeat(C5LiveSocket socket, RongHoLiveGame game) :
     }
 
     /// <summary>
-    /// The page's opening: 100 with the Dealer's results and the player's bets on the round told. A Dealer result that is shown with our round
+    /// The page's opening: 100 with the Dealer's results and the player's bets on the round told, and its balance on a page that reads it
+    /// there (<see cref="C5Extras.Balance"/>; never a 0 for one not read — CLAUDE.md rule 20). A Dealer result that is shown with our round
     /// of it ended was seen whole before the page came: its 104 is not told, its <c>locked</c> neither.
     /// </summary>
     private async Task<bool> OpenAsync(LiveTableView view, RongHoLiveScene scene, RongHoLiveScene shown, CancellationToken stop)
     {
+        long? balance = null;
+        if (socket.Extras.Balance && (balance = await C5Balance.ReadAsync(game.Database, game.Ledger, socket.PlayerId, Failed, stop)) is null)
+        {
+            return false;
+        }
+
         IReadOnlyDictionary<short, long> userBets = new Dictionary<short, long>();
         if (scene.Round is { Status: LiveBetRoundStatus.Open or LiveBetRoundStatus.Closed or LiveBetRoundStatus.Settled } round)
         {
@@ -122,7 +129,13 @@ internal sealed class RongHoLiveSeat(C5LiveSocket socket, RongHoLiveGame game) :
             _stakesTold = standing.Stakes;
         }
 
-        socket.Send(RongHoLiveFrames.Initial(shown, socket.Session.DisplayName, view.Results, userBets));
+        var initial = RongHoLiveFrames.Initial(shown, socket.Session.DisplayName, view.Results, userBets);
+        if (balance is { } read)
+        {
+            initial["balance"] = read;
+        }
+
+        socket.Send(initial);
         if (scene.Stage == RongHoLiveStage.Shown)
         {
             _told = _told with { ResultRound = scene.RoundNumber };
@@ -145,6 +158,7 @@ internal sealed class RongHoLiveSeat(C5LiveSocket socket, RongHoLiveGame game) :
         }
 
         IReadOnlyDictionary<short, long> wins = new Dictionary<short, long>();
+        var bet = false;
         if (scene.Round is { } round)
         {
             if (await StandingAsync(round.Id, stop) is not { } standing)
@@ -152,7 +166,8 @@ internal sealed class RongHoLiveSeat(C5LiveSocket socket, RongHoLiveGame game) :
                 return false;
             }
 
-            if (round.Status == LiveBetRoundStatus.Settled && standing.Stake > 0)
+            bet = standing.Stake > 0;
+            if (round.Status == LiveBetRoundStatus.Settled && bet)
             {
                 if (standing.Returned is { } returned && RongHoLiveFrames.GateReturns(game.Rules, result, standing.Stakes, returned) is { } returns)
                 {
@@ -167,6 +182,12 @@ internal sealed class RongHoLiveSeat(C5LiveSocket socket, RongHoLiveGame game) :
 
         Say(shown, RongHoLiveWire.Result);
         socket.Send(RongHoLiveFrames.RoundResult(scene.RoundNumber, result, wins));
+        if (bet)
+        {
+            // Our round of it ended before its result is shown (RongHoLiveFrames.SceneOf): its settlement or refund has committed.
+            await C5Balance.TellAfterRoundAsync(socket, game.Database, game.Ledger, Failed, stop);
+        }
+
         return true;
     }
 
@@ -217,6 +238,7 @@ internal sealed class RongHoLiveSeat(C5LiveSocket socket, RongHoLiveGame game) :
             if (said.Fate is LiveBetFate.Taken or LiveBetFate.AlreadyTaken)
             {
                 Told(answer.RoundId!.Value, said.Stakes);
+                socket.TellBalanceIfAny(said.Balance);
             }
             else if (said.Refusal == LiveBetRefusal.InsufficientFunds)
             {
@@ -257,6 +279,7 @@ internal sealed class RongHoLiveSeat(C5LiveSocket socket, RongHoLiveGame game) :
         {
             case LiveTipFate.Taken:
                 socket.Send(RongHoLiveFrames.TipAccepted());
+                socket.TellBalanceIfAny(answer.Balance);
                 break;
 
             case LiveTipFate.Refused when answer.Refusal == LiveTipRefusal.InsufficientFunds:

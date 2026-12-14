@@ -160,6 +160,21 @@ internal sealed class SimmsJsonC5Dialect(IIdentityService identity) : IC5Dialect
             : C5Admission.Refused(LoggedOutFrame);
     }
 
+    public C5Extras ExtrasOf(string pageGameId) =>
+        Bundles.TryGetValue(pageGameId, out var bundle)
+            ? ExtrasOf(bundle)
+            : throw new InvalidOperationException($"The C5 page id {pageGameId} names no generation-B bundle: nothing known of what it reads.");
+
+    /// <summary>
+    /// What each bundle reads (docs/cong/THIET-KE-C5-DOI-B.md §2.7). Every one shows the <c>balance</c> of its 100 and of a 102 (XD:11107-11113,
+    /// 11271-11274; TXJ:10736-10746, 10899; BC and RLT as their seats tell it today; RH:10966-10967, 11146-11148, 9849-9850; SBW:11754-11755,
+    /// 11925-11927, 10530-10531; BAC:11582-11588, 11753, 7514-7516; BAC2:12765-12771, 12953, 7538-7540). Xóc Đĩa, Tài Xỉu JP and Bầu Cua tell
+    /// a new round by a change of <c>roundId</c> (XD:11114, 11154-11158, 11485-11490; TXJ:10747; BC:10248-10252), which their seats did not
+    /// tell; the others' seats tell it on every wire already.
+    /// </summary>
+    internal static C5Extras ExtrasOf(C5Bundle bundle) =>
+        new(Balance: true, RoundId: bundle is C5Bundle.XocDia or C5Bundle.TaiXiuJackpot or C5Bundle.BauCua);
+
     /// <summary><c>{code}</c>, and the words of the seat's Sunwin frame as its <c>message</c> when it has some.</summary>
     private static JsonObject WithWords(int code, JsonObject sunwinFrame)
     {

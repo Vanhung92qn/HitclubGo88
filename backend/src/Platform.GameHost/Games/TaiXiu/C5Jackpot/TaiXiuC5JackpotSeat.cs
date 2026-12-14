@@ -53,7 +53,7 @@ internal sealed class TaiXiuC5JackpotSeat(C5LiveSocket socket, TaiXiuC5JackpotGa
 
         foreach (var frame in TaiXiuC5JackpotFrames.FramesOf(shown, _lastState))
         {
-            socket.Send(frame);
+            socket.Send(socket.WithRoundId(frame, shown.RoundNumber));
         }
 
         _lastState = shown.State;
@@ -98,11 +98,18 @@ internal sealed class TaiXiuC5JackpotSeat(C5LiveSocket socket, TaiXiuC5JackpotGa
     }
 
     /// <summary>
-    /// The page's opening: 100 with the round as it stands, the Dealer's results and the player's bets on the round while it is in play. A
-    /// Dealer result that is out with our round of it ended was seen whole before the page came: its 104 is not told.
+    /// The page's opening: 100 with the round as it stands, the Dealer's results and the player's bets on the round while it is in play, and
+    /// its balance on a page that reads it there (<see cref="C5Extras.Balance"/>; never a 0 for one not read — CLAUDE.md rule 20). A Dealer
+    /// result that is out with our round of it ended was seen whole before the page came: its 104 is not told.
     /// </summary>
     private async Task<bool> OpenAsync(LiveTableView view, TaiXiuC5JackpotScene scene, TaiXiuC5JackpotScene shown, CancellationToken stop)
     {
+        long? balance = null;
+        if (socket.Extras.Balance && (balance = await C5Balance.ReadAsync(game.Database, game.Ledger, socket.PlayerId, Failed, stop)) is null)
+        {
+            return false;
+        }
+
         IReadOnlyDictionary<short, long> userBets = new Dictionary<short, long>();
         if (scene.Round is { Status: LiveBetRoundStatus.Open or LiveBetRoundStatus.Closed or LiveBetRoundStatus.Voiding } round)
         {
@@ -116,7 +123,13 @@ internal sealed class TaiXiuC5JackpotSeat(C5LiveSocket socket, TaiXiuC5JackpotGa
             _stakesTold = standing.Stakes;
         }
 
-        socket.Send(TaiXiuC5JackpotFrames.Initial(shown, socket.Session.DisplayName, view.Results, userBets));
+        var initial = socket.WithRoundId(TaiXiuC5JackpotFrames.Initial(shown, socket.Session.DisplayName, view.Results, userBets), shown.RoundNumber);
+        if (balance is { } read)
+        {
+            initial["balance"] = read;
+        }
+
+        socket.Send(initial);
         if (scene.ResultRaw is not null && scene.Round is null or { Status: LiveBetRoundStatus.Settled or LiveBetRoundStatus.Voided })
         {
             _winTold = scene.RoundNumber;
@@ -140,6 +153,7 @@ internal sealed class TaiXiuC5JackpotSeat(C5LiveSocket socket, TaiXiuC5JackpotGa
         }
 
         IReadOnlyDictionary<short, long> wins = new Dictionary<short, long>();
+        var bet = false;
         if (scene.Round is { Status: LiveBetRoundStatus.Settled } round)
         {
             if (await StandingAsync(round.Id, stop) is not { } standing)
@@ -147,7 +161,8 @@ internal sealed class TaiXiuC5JackpotSeat(C5LiveSocket socket, TaiXiuC5JackpotGa
                 return;
             }
 
-            if (standing.Stake > 0)
+            bet = standing.Stake > 0;
+            if (bet)
             {
                 if (standing.Returned is { } returned && TaiXiuC5JackpotFrames.GateReturns(game.Rules, raw, standing.Stakes, returned) is { } returns)
                 {
@@ -159,13 +174,28 @@ internal sealed class TaiXiuC5JackpotSeat(C5LiveSocket socket, TaiXiuC5JackpotGa
                 }
             }
         }
+        else if (scene.Round is { Status: LiveBetRoundStatus.Voided } voided && socket.Extras.Balance)
+        {
+            // Whether the player had money on it, for its refund's 102 alone: a page that reads its balance itself is not held up by this read.
+            if (await StandingAsync(voided.Id, stop) is not { } refunded)
+            {
+                return;
+            }
+
+            bet = refunded.Stake > 0;
+        }
 
         if (TaiXiuC5JackpotFrames.RoundResult(raw, wins, scene.Slot) is { } frame)
         {
-            socket.Send(frame);
+            socket.Send(socket.WithRoundId(frame, scene.RoundNumber));
         }
 
         _winTold = scene.RoundNumber;
+        if (bet)
+        {
+            // Read Settled or Voided above: the round's settlement or refund has committed.
+            await C5Balance.TellAfterRoundAsync(socket, game.Database, game.Ledger, Failed, stop);
+        }
     }
 
     /// <summary>After a bet nobody knows the fate of: the player's totals as the database has them, told if they are not what was told.</summary>
@@ -211,6 +241,7 @@ internal sealed class TaiXiuC5JackpotSeat(C5LiveSocket socket, TaiXiuC5JackpotGa
             if (said.Fate is LiveBetFate.Taken or LiveBetFate.AlreadyTaken)
             {
                 Told(answer.RoundId!.Value, said.Stakes);
+                socket.TellBalanceIfAny(said.Balance);
             }
             else if (said.Refusal == LiveBetRefusal.InsufficientFunds)
             {
@@ -252,6 +283,7 @@ internal sealed class TaiXiuC5JackpotSeat(C5LiveSocket socket, TaiXiuC5JackpotGa
         {
             case LiveTipFate.Taken:
                 socket.Send(TaiXiuC5JackpotFrames.Code(TaiXiuC5JackpotWire.TipAccepted));
+                socket.TellBalanceIfAny(answer.Balance);
                 break;
 
             case LiveTipFate.Refused when answer.Refusal == LiveTipRefusal.InsufficientFunds:

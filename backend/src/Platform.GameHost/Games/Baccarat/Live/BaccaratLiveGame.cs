@@ -1,4 +1,5 @@
 using Games.Baccarat.Live;
+using Platform.Core.Ledger;
 using Platform.Core.Live;
 using Platform.GameHost.Games.Live;
 using Platform.GameHost.Games.Live.C5;
@@ -17,6 +18,7 @@ internal sealed partial class BaccaratLiveGame : IC5LiveGame
 {
     public BaccaratLiveGame(
         ILiveBetDesk desk,
+        ILedgerAccounts ledger,
         DatabaseWork database,
         LiveBettingOptions betting,
         ILiveRulesCatalog catalog,
@@ -28,6 +30,7 @@ internal sealed partial class BaccaratLiveGame : IC5LiveGame
         ArgumentNullException.ThrowIfNull(betting);
         ArgumentNullException.ThrowIfNull(catalog);
         Desk = desk;
+        Ledger = ledger;
         Guests = guests;
         Jackpots = jackpots;
         Database = database;
@@ -44,6 +47,9 @@ internal sealed partial class BaccaratLiveGame : IC5LiveGame
     public string WireGameId => BaccaratLiveWire.GameId;
 
     internal ILiveBetDesk Desk { get; }
+
+    /// <summary>The ledger the balance of a page that reads one beyond its frames is read from (step C4, <see cref="C5Balance"/>).</summary>
+    internal ILedgerAccounts Ledger { get; }
 
     /// <summary>The virtual table: its guests' money and number, added to what the page is shown (display only, §7).</summary>
     internal BaccaratLiveVirtualTable Guests { get; }

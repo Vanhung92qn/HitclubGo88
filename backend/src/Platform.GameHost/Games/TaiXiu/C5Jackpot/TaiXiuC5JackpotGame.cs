@@ -1,4 +1,5 @@
 using Games.TaiXiu.C5Jackpot;
+using Platform.Core.Ledger;
 using Platform.Core.Live;
 using Platform.GameHost.Games.Live;
 using Platform.GameHost.Games.Live.C5;
@@ -17,6 +18,7 @@ internal sealed partial class TaiXiuC5JackpotGame : IC5LiveGame
 {
     public TaiXiuC5JackpotGame(
         ILiveBetDesk desk,
+        ILedgerAccounts ledger,
         DatabaseWork database,
         LiveBettingOptions betting,
         ILiveRulesCatalog catalog,
@@ -27,6 +29,7 @@ internal sealed partial class TaiXiuC5JackpotGame : IC5LiveGame
         ArgumentNullException.ThrowIfNull(betting);
         ArgumentNullException.ThrowIfNull(catalog);
         Desk = desk;
+        Ledger = ledger;
         Guests = guests;
         Database = database;
         Time = time;
@@ -42,6 +45,9 @@ internal sealed partial class TaiXiuC5JackpotGame : IC5LiveGame
     public string WireGameId => TaiXiuC5JackpotWire.GameId;
 
     internal ILiveBetDesk Desk { get; }
+
+    /// <summary>The ledger the balance of a page that reads one beyond its frames is read from (step C4, <see cref="C5Balance"/>).</summary>
+    internal ILedgerAccounts Ledger { get; }
 
     /// <summary>The virtual table: its guests' money and number, added to what the page is shown (display only, §4.6).</summary>
     internal TaiXiuC5JackpotVirtualTable Guests { get; }

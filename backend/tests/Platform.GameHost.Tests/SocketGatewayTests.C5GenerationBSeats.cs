@@ -177,7 +177,7 @@ public sealed partial class SocketGatewayTests
     /// <summary>
     /// Step C3, Sicbo's voided round on the generation-B wire (the lead's choice B, 15/12): the page that bet in it is told the seat's words
     /// under 418 — Sicbo Big Win's default, which shows them — and never Sunwin's 406, which it reads as short of coins; then the empty 103
-    /// that clears its table. The stake is back on the main balance.
+    /// that clears its table. The stake is back on the main balance, and from step C4 the page is told it in a 102.
     /// </summary>
     [Fact]
     public async Task A_generation_b_sicbo_page_is_told_a_voided_round_in_418_with_its_words_never_in_406()
@@ -215,6 +215,9 @@ public sealed partial class SocketGatewayTests
             notice.ToJsonString(Unescaped));
         Assert.Equal("""{"code":103,"bets":{}}""", (await ReceiveC5Async(page, code: 103)).ToJsonString());
         Assert.Equal(Grant, await MainBalanceAsync(host, "c5genb12"));
+
+        // Step C4: the refunded balance, read after the refund committed, right after the 103.
+        Assert.Equal($"102 {Grant}", BalanceFrameOf(await ReceiveC5Async(page)));
     }
 
     /// <summary>

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
@@ -205,6 +206,57 @@ internal sealed partial class C5LiveSocket : IC5Socket
     /// kind on the generation-B clients'. Any thread.
     /// </summary>
     public void Refuse(C5Refusal refusal, JsonObject sunwinFrame) => Send(_dialect.Refusal(PageGameId, refusal, sunwinFrame));
+
+    /// <summary>What the page reads beyond its seat's Sunwin frames (<see cref="IC5Dialect.ExtrasOf"/>): what it reads, never which portal.</summary>
+    public C5Extras Extras => _dialect.ExtrasOf(PageGameId);
+
+    /// <summary>102 BALANCE_UPDATE, the code every C5 bundle reads a balance in (RH:9790, SBW:10398, XD:7304-7306, BAC:7514-7516…).</summary>
+    internal const int BalanceCode = 102;
+
+    /// <summary>
+    /// The player's balance, 102, to a page that reads it beyond its seat's frames (<see cref="C5Extras.Balance"/>): as the ledger's own
+    /// transaction gave it back after its COMMIT, or as read after the round's settlement committed — never a 0 or an old one for one not read
+    /// (CLAUDE.md rules 12, 19, 20). A page that does not read it is never told one. Any thread.
+    /// </summary>
+    public void TellBalance(long balance)
+    {
+        if (!Extras.Balance)
+        {
+            throw new InvalidOperationException($"The C5 page {PageGameId} reads no balance beyond its seat's frames.");
+        }
+
+        Send(new JsonObject { ["code"] = BalanceCode, ["balance"] = balance });
+    }
+
+    /// <summary>
+    /// The balance a bet's or a tip's answer gave back (<c>LiveBetAnswer.Balance</c>, <c>LiveTipAnswer.Balance</c>: read under its lock in
+    /// the money's own transaction, told after its COMMIT), as 102 to a page that reads it (<see cref="TellBalance"/>). Nothing to a page that
+    /// does not, nor for an answer read back outside that transaction (null): never a balance not read. Any thread.
+    /// </summary>
+    public void TellBalanceIfAny(long? balance)
+    {
+        if (Extras.Balance && balance is { } read)
+        {
+            TellBalance(read);
+        }
+    }
+
+    /// <summary>
+    /// <paramref name="frame"/> with the Dealer round's number as its <c>roundId</c> on a page that tells a new round by it
+    /// (<see cref="C5Extras.RoundId"/>), as it is on one that does not, nor for a table with no Dealer round yet (0: the page takes any
+    /// non-empty string as a round, "0" too). The number never repeats on a table: it is the Dealer round's key in the database
+    /// (<c>game.live_round</c>, game and session) and goes on past a new shoe (docs/cong/THIET-KE-C5-DOI-B.md §2.7).
+    /// </summary>
+    public JsonObject WithRoundId(JsonObject frame, long roundNumber)
+    {
+        ArgumentNullException.ThrowIfNull(frame);
+        if (Extras.RoundId && roundNumber > 0)
+        {
+            frame["roundId"] = roundNumber.ToString(CultureInfo.InvariantCulture);
+        }
+
+        return frame;
+    }
 
     /// <summary>
     /// A round the page bet in, voided and its stakes refunded, told on the host's wire (<see cref="IC5Dialect.RoundVoided"/>):

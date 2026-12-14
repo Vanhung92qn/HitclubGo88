@@ -86,7 +86,7 @@ Long Bảo); SLSC:57-76, 111-123 (GET `bet_history_url/?from=&size=&game_id=<lct
 
 Hôm nay ta từ chối bằng `code 1` (8 bàn; 322, 324, 328 thêm 406) — mọi bundle bỏ qua `code 1` ⇒ cược bị từ chối nằm treo trên bàn, không
 lời nào. Bàn nhận số dư ở 100 cả 8; ta chỉ gửi `balance` ở 321, 323, 435 (đo bằng `grep` theo ghế, DOI-CHIEU §4.2). Từ C3, đời B từ
-chối theo bảng §2.6; Sunwin như cũ.
+chối theo bảng §2.6; từ C4, đời B gửi số dư ở cả 8 bàn (§2.7); Sunwin như cũ.
 
 ### 2.4 Socket chat (cả 8 bundle, khung chung 1652-1849)
 
@@ -156,6 +156,63 @@ dưới mức ⇒ 405 / 408 + chữ, thiếu tiền ⇒ 406 / 413; số dư khô
 103 rỗng; tiền về). Byte Sunwin: `C5SunwinRefusalFramesTests` (khung của 8 ghế × mọi kiểu và khung huỷ ván Sicbo, ghi TRƯỚC C3, trùng sau),
 bài Sunwin của `C5DialectRefusalTests` (dialect Sunwin trả đúng khung ghế dựng), và bài Sicbo Sunwin có sẵn (`SocketGatewayTests.SicboLive`:
 huỷ ván ⇒ 406 + chữ).
+
+### 2.7 Số dư và `roundId` đời B — đã làm (C4, 15/12)
+
+Chỗ rẽ: `IC5Dialect.ExtrasOf(id trang)` ⇒ `C5Extras(Balance, RoundId)` = trang đọc gì NGOÀI các khung ghế dựng cho Sunwin. Sunwin:
+`C5Extras.None` ở mọi bàn ⇒ ghế không thêm gì, byte Sunwin không đổi. Đời B (`SimmsJsonC5Dialect.ExtrasOf(C5Bundle)`): `Balance` ở cả 8
+bundle; `RoundId` ở XD, TXJ, BC. Ghế hỏi `C5LiveSocket.Extras` (trang đọc gì), không hỏi cổng nào.
+
+| Bàn | `balance` trong 100 | 102 sau cược / tip nhận | 102 sau 104 của ván có tiền | `roundId` ở 100 / 101 / 104 |
+|---|---|---|---|---|
+| 320 RH | mới, đời B | mới (cược, tip) | mới | có sẵn mọi cổng (`RongHoLiveFrames.RoundIdOf`) |
+| 321 XD | có sẵn mọi cổng | có sẵn | có sẵn | mới, đời B |
+| 322 SBW | mới | mới (cược; tip: sau 103 rỗng) | mới; ván huỷ: sau 418 + 103 rỗng | có sẵn |
+| 323 BC | có sẵn | có sẵn | có sẵn | mới |
+| 324 BAC2 | mới | mới (cược; bàn không tip) | mới, cả ván huỷ | có sẵn |
+| 327 TXJ | mới | mới (cược, tip) | mới, cả ván huỷ | mới |
+| 328 BAC | mới | mới (cược; bàn không tip) | mới, cả ván huỷ | có sẵn |
+| 435 RLT | có sẵn | có sẵn | có sẵn | có sẵn |
+
+Bundle đọc `balance` (số) ở 100 và 102: RH 10966-10967, 11146-11148 (case 9849-9850); SBW 11754-11755, 11925-11927 (case 10530-10531); BAC
+11582-11588, 11753 (case 7514-7516); BAC2 12765-12771, 12953 (case 7538-7540); TXJ 10744-10746, 10899-10902 (case 7358-7360). Bundle nào cũng
+chỉ ghi qua `setGoldFromServer` (§2.2). TXJ / BC đóng băng nhãn số dư lúc có kết quả rồi mới vẽ số mới (`C5BalanceView.freeze` / `expect` /
+`release`, TXJ:3319-3370; BC:10253-10254) ⇒ 102 ngay sau 104 khớp hoạt cảnh.
+
+**`roundId` = số ván Dealer, dạng chuỗi** — lead cổng đồng ý 15/12, **lệch khỏi đề xuất §8 câu 6** ("id ván của ta"). Lý do: (1) mọi trang của
+một bàn thấy cùng một ván Dealer, kể cả khi ta không mở ván cược nào (cổng đóng, chưa có ván của ta) — id ván của ta không có ở đó; (2) cùng
+cách các ghế khác đã gửi (`RongHoLiveFrames.RoundIdOf` = số ván dạng chuỗi; SBW, BAC, BAC2, RLT gửi `roundId` sẵn); (3) không lộ id dòng DB.
+Vì sao cần: XD / TXJ / BC dọn cửa khi `roundId` đổi (XD:11114, 11154-11158; TXJ:10747, 10794-10795; BC:10026-10027) và khử trùng kết quả
+bằng `roundId || result` (XD:11228; TXJ:10876-10877; BC:10248-10252) — thiếu `roundId` thì hai ván liền nhau cùng kết quả, ván sau KHÔNG hiện.
+Không bao giờ hai ván liền nhau cùng giá trị — không thấy số quay vòng hay về 0, bằng chứng: số là `roundNumber` của upstream
+(IG/`Live/C5/C5FeedClient.cs:212`); khoá `game.live_round` là (game, số ván) và lệnh mở chỉ cập nhật dòng còn `phase = 1`
+(IG/`Live/LiveRoundStore.cs:203-215`) ⇒ một số lặp lại đã làm hỏng đường tiền (ván mới không mở được) từ trước; shoe mới KHÔNG về 0
+(`docs/HOP-DONG-BACCARAT-LONG-BAO.md:122`: 242738 → 242739); ván kế = số ván + 1 (`docs/HOP-DONG-RONG-HO-LIVE.md:175`). Số 0 (bàn chưa có ván
+Dealer) không gửi: bundle coi mọi chuỗi khác rỗng là một ván, kể cả "0".
+
+Điều kiện tiền của lead cổng (`CLAUDE.md` luật 12, 19, 20):
+- 102 sau cược / tip = `LiveBetAnswer.Balance` / `LiveTipAnswer.Balance`: đọc có khoá TRONG giao dịch của chính khoản tiền, gửi sau `COMMIT`.
+  Câu trả lời đọc lại ngoài giao dịch đó (null) ⇒ không 102 (`C5LiveSocket.TellBalanceIfAny`).
+- 102 sau 104: đọc SAU khi quyết toán / hoàn tiền của ván đã `COMMIT` — ghế chỉ hiện kết quả khi ván của ta đã `Settled` / `Voided` (RH:
+  `RongHoLiveFrames.SceneOf`, :98; SBW: `TellFinishAsync` đọc `Settled`; BAC, BAC2, TXJ: cổng `Settled` / `Voided` của `TellFinishAsync` /
+  `TellWinAsync`; SBW huỷ ván: `RefundedAsync` sau khi đọc `Voided`). Chỉ cho người có tiền ở ván (`LivePlayerStanding.Stake > 0`).
+- Đọc hỏng ⇒ không 102, không số 0, không số cũ (`C5Balance.ReadAsync` trả null); cảnh báo qua `Failed` của ghế (`<Game>.Log.ReadFailed`:
+  tên game + id người chơi, không token, có hãm tần suất). 102 kế tiếp hoặc 100 lần mở sau sẽ báo số dư.
+- 100 khi đọc số dư hỏng: CHƯA gửi; lần kể sau (≤ 1 s, nhịp tim `C5LiveSocket`) đọc lại — như ghế đã làm khi đọc cược của người chơi hỏng.
+  Trong lúc đó client: `isConnected()` sai khi còn `isWaitHandShake` (XD:1410-1412, đặt ở 1467; khung chung cả 8 bundle) ⇒ không gửi cược;
+  socket mở mà im 30 s ⇒ nối lại (XD:1352-1356, 1504-1529); SBW đòi 100 trong `HANDSHAKE_TIMEOUT` rồi tự nối lại (SBW:10462-10470). Ghế RH
+  gửi 101 `waiting` trong lúc chờ (không 100) — RH chỉ bỏ `isWaitHandShake` ở 100 (RH:9843-9844), 101 giữ socket khỏi bị coi là im.
+
+Bài: `C5DialectExtrasTests` (Sunwin: không gì ở 8 bàn; đời B: bảng trên theo từng id `lctp_*`, id lạ ⇒ ném lỗi; đọc hỏng ⇒ null, không 0).
+`SocketGatewayTests` (PG thật, đi thật): `A_generation_b_page_of_five_c5_tables_is_told_its_balance_in_100_and_after_a_bet_a_tip_and_a_round_it_won_as_the_ledger_has_it`
+(320, 322, 324, 327, 328: 100, 102 ngay sau 103, 102 sau tip, 102 ngay sau 104 của ván thắng — mỗi số = số dư DB lúc đọc khung),
+`A_generation_b_page_of_xoc_dia_bau_cua_and_tai_xiu_jp_is_told_the_dealer_rounds_number_as_its_round_id` (321, 323, 327: 100 / 101 / 104 mang
+số ván; ván kế mang số kế), `A_sunwin_page_of_the_c5_tables_is_told_no_balance_and_no_round_id_its_seat_did_not_tell_before` (Sunwin, 7 bàn:
+không `balance` ở 100 và không 102 sau cược / sau 104 ở 5 bàn; không `roundId` ở 100 / 101 / 104 của 321 / 323 / 327),
+`A_generation_b_rong_ho_page_is_told_no_balance_it_could_not_read_and_a_won_balance_only_after_the_settlement_commits` (320: `ledger.account`
+bị khoá ⇒ 101 `waiting`, không 100; nhả ⇒ 100 có số dư; giữ dòng `game.live_bet_round` ⇒ quyết toán chờ trong khi bàn đã có kết
+quả Dealer; mọi khung tới hết 3 s sau đó: không 104, không 102; nhả ⇒ 104 rồi 102 = số dư sau quyết toán), và bài huỷ ván Sicbo của C3 thêm
+102 sau 103 rỗng.
 
 ## 3. Luật: theo ảnh hay đề xuất
 
@@ -251,7 +308,7 @@ xanh nguyên. Đột biến: bảng trả `code 1` ⇒ đỏ; BAC2 trả 407 cho
 
 **C4 — số dư (D6), `roundId` (§8 câu 6).** Đời B: `balance` trong 100 ở cả 8; 102 sau cược nhận (`said.Balance`), tip nhận, và sau 104 có tiền (đọc sau `COMMIT`).
 → verify: đời B, 320 / 322 / 324 / 327 / 328: cược ⇒ 102 đúng số DB; thắng ⇒ 104 rồi 102 bằng số dư đọc từ DB; đọc hỏng ⇒ không 102 (không
-số 0); 321 / 323 / 327: 100 / 101 / 104 mang `roundId` = id ván. Sunwin 5 bàn đó: không `balance`; Sunwin 321 / 323 / 327: không `roundId`
+số 0); 321 / 323 / 327: 100 / 101 / 104 mang `roundId` = số ván Dealer (§2.7). Sunwin 5 bàn đó: không `balance`; Sunwin 321 / 323 / 327: không `roundId`
 (bài khẳng định). Đột biến: bỏ 102 sau thắng ở một bàn ⇒ đỏ; Sunwin bật số dư ⇒ bài Sunwin đỏ; đời B bỏ `roundId` ở 101 ⇒ đỏ.
 
 **C5 — chat (D7, D8).** → verify: đời B: chữ ký đúng ⇒ `BACK_ROOM_DATA`; PING ⇒ PONG trong một vòng; chữ ký lạ ⇒ 401. Sunwin: PING vẫn bị bỏ
@@ -323,7 +380,8 @@ và GD; bỏ host nhà vận hành cũ ở FALLBACK (AD:49-134; `CLAUDE.md` §7:
 5. Ô sảnh: **làn này, bước C7b**, phối hợp làn Phương ngữ (chủ `SimmsJsonProfile` / sảnh). `lobbyInfo` dựng TỪ tệp sảnh đóng gói của client
    cộng 8 ô C5; bài so: mọi ô không phải C5 giống từng ô bản đóng gói, mỗi cổng một tệp, sai một ô ⇒ đỏ. Biểu tượng 7 ô: tìm trong 8 bundle /
    atlas trước; không có thì báo lead, không tự vẽ, không mượn ảnh khác. Chủ đã bảo "mở hiện full".
-6. `roundId` ở 321, 323, 327: **DUYỆT**, chỉ đời B, trong C4; bài khẳng định Sunwin không có ở 3 bàn đó.
+6. `roundId` ở 321, 323, 327: **DUYỆT**, chỉ đời B, trong C4; bài khẳng định Sunwin không có ở 3 bàn đó. C4 (lead cổng 15/12): giá trị là
+   **số ván Dealer** dạng chuỗi, không phải id ván của ta như đề xuất ở §8 câu 6 — lý do và bằng chứng không quay vòng ở §2.7.
 7. Công tắc (lead kiểm chỉ đọc, cả hai cổng): 320, 321, 322, 323, 324, 327, 329 đóng bởi V356; 328, 435 đóng bởi V450. Giữ đóng tới khi C1–C7
    lên main và deploy; rồi mở theo luật "game xong thì mở". 329 không bundle ⇒ không mở.
 8. Đồng hồ hũ sảnh từ quỹ 324, khung 10000: **DUYỆT**, bước nhỏ sau C7; dòng hũ phải có `J` thật (bài học L4d).

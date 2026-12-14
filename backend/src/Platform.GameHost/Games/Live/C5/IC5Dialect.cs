@@ -42,6 +42,22 @@ internal interface IC5Dialect
     /// told, or a frame of this wire that its bundle shows the words of.
     /// </summary>
     JsonObject RoundVoided(string pageGameId, JsonObject sunwinFrame);
+
+    /// <summary>
+    /// What the page that named <paramref name="pageGameId"/> reads beyond the frames its seat built as Sunwin's pages were always told
+    /// (docs/cong/THIET-KE-C5-DOI-B.md §2.7): a seat asks it what the page reads — never which portal this is.
+    /// </summary>
+    C5Extras ExtrasOf(string pageGameId);
+}
+
+/// <summary>
+/// What a C5 page reads beyond its seat's Sunwin frames (step C4): its balance — in the 100 and in a 102 after each change of it — and the
+/// Dealer round's number as the <c>roundId</c> it tells a new round by.
+/// </summary>
+internal sealed record C5Extras(bool Balance, bool RoundId)
+{
+    /// <summary>Nothing beyond its seat's frames: Sunwin's pages.</summary>
+    public static C5Extras None { get; } = new(Balance: false, RoundId: false);
 }
 
 /// <summary>A C5 socket's admission: the live login its token stands for, or — none — the frame it is told before its close.</summary>

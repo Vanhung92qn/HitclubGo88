@@ -7,7 +7,7 @@ namespace Platform.GameHost.Games.Live.C5;
 /// The C5 game socket as Sunwin's pages speak it (docs/THIET-KE-LIVE.md §6.2): the URL names the game by the id its lane gives it
 /// (<c>bc_77784</c>…), the token is the page's agent ticket (<see cref="LiveAgentTickets"/>), and a ticket that stands for nobody — or a
 /// login that ended — is told <see cref="C5LiveSocket.TicketEndedFrame"/>; a refused bet or tip, or a voided round, the frame its seat built,
-/// byte for byte as before the generation-B wire (C5SunwinRefusalFramesTests).
+/// byte for byte as before the generation-B wire (C5SunwinRefusalFramesTests); nothing beyond its seat's frames (<see cref="C5Extras.None"/>).
 /// </summary>
 internal sealed class SunwinC5Dialect(LiveAgentTickets tickets) : IC5Dialect
 {
@@ -20,6 +20,8 @@ internal sealed class SunwinC5Dialect(LiveAgentTickets tickets) : IC5Dialect
     public JsonObject Refusal(string pageGameId, C5Refusal refusal, JsonObject sunwinFrame) => sunwinFrame;
 
     public JsonObject RoundVoided(string pageGameId, JsonObject sunwinFrame) => sunwinFrame;
+
+    public C5Extras ExtrasOf(string pageGameId) => C5Extras.None;
 
     public async Task<C5Admission> AdmitAsync(string token, CancellationToken cancellationToken) =>
         await tickets.ResolveAsync(token, cancellationToken) is { } player

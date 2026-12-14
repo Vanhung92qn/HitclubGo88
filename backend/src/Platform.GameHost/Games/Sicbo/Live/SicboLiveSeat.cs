@@ -112,11 +112,18 @@ internal sealed class SicboLiveSeat(C5LiveSocket socket, SicboLiveGame game) : I
     }
 
     /// <summary>
-    /// The page's opening: 100 with the Dealer's results and the player's bets on the round told. A Dealer result that is out with our round
+    /// The page's opening: 100 with the Dealer's results and the player's bets on the round told, and its balance on a page that reads it
+    /// there (<see cref="C5Extras.Balance"/>; never a 0 for one not read — CLAUDE.md rule 20). A Dealer result that is out with our round
     /// of it ended is already in the history the page is given: its 104 is not told (the page would draw it twice in its road).
     /// </summary>
     private async Task<bool> OpenAsync(LiveTableView view, SicboLiveScene scene, SicboLiveScene shown, CancellationToken stop)
     {
+        long? balance = null;
+        if (socket.Extras.Balance && (balance = await C5Balance.ReadAsync(game.Database, game.Ledger, socket.PlayerId, Failed, stop)) is null)
+        {
+            return false;
+        }
+
         IReadOnlyDictionary<short, long> userBets = new Dictionary<short, long>();
         if (scene.Round is { Status: LiveBetRoundStatus.Open or LiveBetRoundStatus.Closed or LiveBetRoundStatus.Settled } round)
         {
@@ -134,7 +141,13 @@ internal sealed class SicboLiveSeat(C5LiveSocket socket, SicboLiveGame game) : I
             }
         }
 
-        socket.Send(SicboLiveFrames.Subscribe(shown, socket.Session.DisplayName, view.Results, userBets));
+        var subscribe = SicboLiveFrames.Subscribe(shown, socket.Session.DisplayName, view.Results, userBets);
+        if (balance is { } read)
+        {
+            subscribe["balance"] = read;
+        }
+
+        socket.Send(subscribe);
         if (scene.Finished)
         {
             _finishTold = scene.RoundNumber;
@@ -156,6 +169,7 @@ internal sealed class SicboLiveSeat(C5LiveSocket socket, SicboLiveGame game) : I
         }
 
         IReadOnlyDictionary<short, long> wins = new Dictionary<short, long>();
+        var bet = false;
         if (scene.Round is { Status: LiveBetRoundStatus.Settled } round)
         {
             if (await StandingAsync(round.Id, stop) is not { } standing)
@@ -163,7 +177,8 @@ internal sealed class SicboLiveSeat(C5LiveSocket socket, SicboLiveGame game) : I
                 return;
             }
 
-            if (standing.Stake > 0)
+            bet = standing.Stake > 0;
+            if (bet)
             {
                 if (standing.Returned is { } returned && SicboLiveFrames.GateReturns(game.Rules, raw, standing.Stakes, returned) is { } returns)
                 {
@@ -178,6 +193,11 @@ internal sealed class SicboLiveSeat(C5LiveSocket socket, SicboLiveGame game) : I
 
         socket.Send(SicboLiveFrames.Finish(scene.RoundNumber, raw, SicboLiveFrames.WinOptions(game.Rules, raw), wins));
         _finishTold = scene.RoundNumber;
+        if (bet)
+        {
+            // Read Settled above: the round's settlement has committed.
+            await C5Balance.TellAfterRoundAsync(socket, game.Database, game.Ledger, Failed, stop);
+        }
     }
 
     /// <summary>After a bet nobody knows the fate of: the player's totals as the database has them, told if they are not what was told.</summary>
@@ -210,7 +230,7 @@ internal sealed class SicboLiveSeat(C5LiveSocket socket, SicboLiveGame game) : I
         {
             if (round.Status == LiveBetRoundStatus.Voided)
             {
-                Refunded(round.Id, number);
+                await RefundedAsync(round.Id, number, stop);
             }
             else if (round.Status == LiveBetRoundStatus.Settled)
             {
@@ -246,7 +266,7 @@ internal sealed class SicboLiveSeat(C5LiveSocket socket, SicboLiveGame game) : I
             var found = rounds.Rounds.FirstOrDefault(played => played.RoundId == roundId);
             if (found is { Status: LiveBetRoundStatus.Voided })
             {
-                Refunded(roundId, roundNumber);
+                await RefundedAsync(roundId, roundNumber, stop);
             }
             else if (found is null or { Status: LiveBetRoundStatus.Settled })
             {
@@ -255,11 +275,16 @@ internal sealed class SicboLiveSeat(C5LiveSocket socket, SicboLiveGame game) : I
         }
     }
 
-    private void Refunded(long roundId, long roundNumber)
+    /// <summary>
+    /// A round the player bet in, read Voided — its refund committed with it: told voided, a 103 with no gates (the page reads its balance
+    /// after it), then the balance on a page that reads it only from us (<see cref="C5Extras.Balance"/>).
+    /// </summary>
+    private async Task RefundedAsync(long roundId, long roundNumber, CancellationToken stop)
     {
         _pending.Remove(roundId);
         socket.TellRoundVoided(SicboLiveFrames.Error(VoidedWords(roundNumber)));
         socket.Send(SicboLiveFrames.BetResponse(new Dictionary<short, long>()));
+        await C5Balance.TellAfterRoundAsync(socket, game.Database, game.Ledger, Failed, stop);
     }
 
     /// <summary>What a page that bet in a round is told when the round is voided and its stakes refunded: its number, when it has one.</summary>
@@ -295,6 +320,7 @@ internal sealed class SicboLiveSeat(C5LiveSocket socket, SicboLiveGame game) : I
             if (said.Fate is LiveBetFate.Taken or LiveBetFate.AlreadyTaken)
             {
                 Told(answer.RoundId!.Value, said.Stakes);
+                socket.TellBalanceIfAny(said.Balance);
             }
             else
             {
@@ -336,6 +362,7 @@ internal sealed class SicboLiveSeat(C5LiveSocket socket, SicboLiveGame game) : I
         {
             case LiveTipFate.Taken:
                 socket.Send(SicboLiveFrames.BetResponse(new Dictionary<short, long>()));
+                socket.TellBalanceIfAny(answer.Balance);
                 break;
 
             case LiveTipFate.Refused:
