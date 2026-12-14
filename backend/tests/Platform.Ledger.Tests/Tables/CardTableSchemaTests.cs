@@ -56,10 +56,11 @@ public sealed partial class CardTableSchemaTests(PostgresFixture fixture)
         // The schema says which games are hosted by their tables, each with its money model: game 1, Sâm Lốc (2, V051), Mậu
         // Binh (4, V080) and Phỏm (8, V070) hold per round (1); Liêng (5, V060), Poker (6, V110) and Xì Tố (7, V120) play from
         // the table stack (2); the Hitclub and Go88 versions Tiến Lên HeavyBombs (2001, V583), Sâm Lốc PairStraights (2002,
-        // V572), Mậu Binh ScaledScoops (2004, V580) and Phỏm RisingEats (2008, V579) hold per round (1); not Tài Xỉu (the
-        // rollout's probe asks it). A migration that adds a card game changes this list in the same commit.
+        // V572), Mậu Binh ScaledScoops (2004, V580), Phỏm RisingEats (2008, V579) and Tiến Lên StakeMultiples (3001, V584) hold
+        // per round (1); not Tài Xỉu (the rollout's probe asks it). A migration that adds a card game changes this list in the
+        // same commit.
         Assert.Equal(
-            "1:1,2:1,4:1,5:2,6:2,7:2,8:1,2001:1,2002:1,2004:1,2008:1",
+            "1:1,2:1,4:1,5:2,6:2,7:2,8:1,2001:1,2002:1,2004:1,2008:1,3001:1",
             await db.ScalarAsync<string>("SELECT string_agg(game_id::text || ':' || money_model::text, ',' ORDER BY game_id) FROM game.card_game"));
     }
 

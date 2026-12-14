@@ -19,6 +19,9 @@ public sealed class TienLenHeavyBombsMigrationTests(PostgresFixture fixture)
     /// <summary>The newest migration before V583 on main when it was written (V591, the admin's Bắn Cá by version).</summary>
     private const string BeforeV583 = "20261214061000_BanCaAdminVersions";
 
+    /// <summary>V583 itself, the end of the test: V584 brings 3001 in beside it, which the rows below would see.</summary>
+    private const string V583 = "20261215100000_TienLenHeavyBombs";
+
     private const int HeavyBombs = 2001;
 
     /// <summary>Đếm Lá's hold: 112 × the stake (TienLenVariants.HoldFor at stake 1000).</summary>
@@ -118,6 +121,7 @@ public sealed class TienLenHeavyBombsMigrationTests(PostgresFixture fixture)
                     await db.ScalarAsync<string>(
                         $"SELECT game_id || ',' || hold || ',' || money_model || ',' || status FROM game.card_round WHERE id = {round}"));
                 Assert.Equal(CardTableWorld.Funds - HeavyBombsHold, await world.MainAsync(first));
-            });
+            },
+            end: V583);
     }
 }
