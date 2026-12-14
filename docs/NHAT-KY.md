@@ -3,6 +3,30 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Bàn game bài đời B: chuỗi B2 + B2b dựng lại trên main `d76c57a2`; bàn lấy dây qua tầng cổng (nhánh `portal/card-table`)
+
+- **Việc:** lead cổng chép chuỗi B2 + B2b lên main thì namespace Tables ĐỎ. Hai bài `TableHostTests` của Phỏm bước 3 dựng host chỉ bằng
+  `AddCardTables` và báo "No service for type TableWireTable". Gốc lỗi là của B2: `CardTableHosting` lấy `TableWireTable` từ container,
+  mà chỉ phương ngữ socket (`AddSocketDialect`) đăng ký nó. Trên gốc cũ `f7d13eda` hai bài này cũng đỏ; lúc gửi B2 làn chưa chạy lớp đó.
+- **Dựng lại:** reset nhánh về main `d76c57a2` rồi cherry-pick 12 commit `5ec8ee37..c8b07e61` (không rebase). Xung đột chỉ ở docs: README
+  go88 giữ cả hai dòng bảng; NHAT-KY và THUAT-NGU giữ cả hai, mục của main ở trên. Phần B3 đang dở cất ở nhánh cục bộ
+  `backup/card-table-f7d13eda`, dựng lại sau.
+- **Sửa** (`67b23b59`, rồi `c3a514d9`):
+  - `AddCardTables` đọc dây bàn bằng `configuration.CardTablesWire()`, phương thức mở rộng mới của `SocketDialects`. Nó đọc đúng lựa chọn
+    `WireDialects.From` mà socket dùng, rồi truyền `TableWireKind` thẳng vào `SamLocGame` và `TableServices.Wire`. Không lấy từ container nữa.
+  - Lý do: không chỗ dựng host nào phải nhớ đăng ký gì; bàn và socket không thể nói hai dây khác nhau; thiếu `Platform:Portal` vẫn là
+    Sunwin (`Portal.Original`), nên host Sunwin không đổi.
+  - Bản đầu `67b23b59` nêu tên `SocketDialects` / `WireDialects` ngay trong `CardTableHosting` ⇒ `PortalNeutralityTests` (R2, CLAUDE.md §9)
+    đỏ: chỉ tầng cổng được biết cổng nào nói dây nào. `c3a514d9` chuyển lựa chọn vào tầng cổng: bàn chỉ nhận một `TableWireKind`, qua lời
+    gọi mở rộng, giống cách `RealtimeEndpoints` gọi `AddSocketDialect`.
+- **Bài:** `TableHostTests.With_the_switch_the_tables_speak_the_wire_the_hosts_portal_chooses_for_its_socket` (portal null / sunwin / hitclub /
+  go88). Đột biến: ghim dây = Sunwin (cả ở `CardTableHosting` lẫn ở `CardTablesWire`) ⇒ ca hitclub và go88 ĐỎ; đã khôi phục.
+- **Cạm bẫy:**
+  - Chạy nhiều namespace PG trong MỘT tiến trình `dotnet test` ⇒ hết slot kết nối PG (`53300 remaining connection slots are reserved`).
+    Bài ngẫu nhiên đỏ, hoặc treo chờ kết nối. Chạy mỗi nhóm một tiến trình, lần lượt, có `timeout`.
+  - Một tầng dựng host mà lấy dịch vụ do tầng khác đăng ký thì bài dựng host thiếu tầng kia sẽ đỏ. Bài của làn khác trên main có thể dựng
+    host theo cách mình không nghĩ tới ⇒ trước khi gửi, chạy trọn namespace Tables trên main mới nhất.
+
 ## 2026-12-15 — Tài Xỉu MD5 bước M5: V603 khoá sổ cam kết sau khi ván hết nhận cược, cam kết không đổi với mọi vai (nhánh `portal/tx-md5-m5`)
 
 - **Việc:** lead cổng duyệt plan M5 ngày 15/12: Q1 = (A), Q2 = có, không làm AFTER INSERT.
@@ -66,6 +90,8 @@ Mục mới nhất ở trên cùng.
     bằng SELECT thường) phải bị phiên đó chặn (`pg_blocking_pids`, `Backends.WaitForBlockedAsync`), rồi đóng xong sau COMMIT.
 - 🔴 2100 vẫn ĐÓNG.
 
+
+
 ## 2026-12-15 — Lead: gộp Live đời B C3 (mã từ chối C5 theo bundle, huỷ ván Sicbo = 418) và deploy cùng Bắn Cá B4.0
 
 - **Gộp:** `portal/live-genb` @ `74e2b789` (3 commit: `485096f2` golden khung từ chối Sunwin ghi TRƯỚC mã, `2af355ba` C3, `74e2b789`
@@ -82,6 +108,7 @@ Mục mới nhất ở trên cùng.
   Infrastructure). "Pending migrations: 0". game-probe PASS 69.
 - **Kiểm sau deploy:** 0 dòng Error/Critical ở mọi container không phải casino từ 22:09Z. Đối soát SẠCH 22:16:40Z.
 - **Kế:** lead cổng deploy lại hai cổng; C4 (số dư + roundId đời B, hướng A lead cổng duyệt); M5 (V603); Bàn game bài.
+
 
 ## 2026-12-15 — Live đời B, C5 bước C3: từ chối theo mã của bundle; báo huỷ ván Sicbo (nhánh `portal/live-genb`)
 
@@ -129,6 +156,7 @@ Mục mới nhất ở trên cùng.
 - **Tải máy**: trước lượt xanh CPU 100 %, RAM trống 5,5 GB, 22 tiến trình dotnet (việc khác trên máy); sau build CPU 71 %, 5,0 GB; giữa bộ
   C5 CPU 67 %, 3,7 GB; sau CPU 59 %, 7,8 GB, 3 tiến trình dotnet. Trước lượt đột biến CPU 54 %, 5,2 GB. Build `-nodeReuse:false`, mỗi lần
   một tiến trình test, lọc theo tên phương thức.
+
 
 ## 2026-12-15 — Lead: gộp và deploy Tài Xỉu MD5 M3e + Live đời B C2 (không migration); gộp Bắn Cá B4.0 (chờ lượt kế)
 
@@ -412,6 +440,7 @@ Mục mới nhất ở trên cùng.
   "subject 666" — phiên slot cc30 chờ từ 20/11, không đổi).
 - **Kế:** lead cổng deploy lại hai cổng; C2–C4 theo điều kiện đã duyệt; B3b (V601 + V602) rồi M5 (V603) rồi Bàn game bài (V583, V584 — hai
   lượt riêng; 2001 / 3001 dựng ở mọi host như 2004 / 2008, công tắc đóng; e2e hai cổng là điều kiện MỞ).
+
 
 ## 2026-12-15 — Live đời B, C5 bước C1: socket game C5 nói dây của từng cổng (nhánh `portal/live-genb`)
 
