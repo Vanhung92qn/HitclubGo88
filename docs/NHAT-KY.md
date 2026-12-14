@@ -20,6 +20,13 @@ Mục mới nhất ở trên cùng.
   dây (L4). Bộ đọc kết quả viết riêng trong mỗi bản, không gọi sang bản Sunwin (`CLAUDE.md` §2).
 - **Cạm bẫy / phát hiện:** khi đọc client cho L2b, bản V2 của controller XĐ và bảng ký hiệu trong ảnh luật cùng nghiêng về "`d1` = số đồng
   TRẮNG" (chi tiết: thiết kế §7 đo 1). Nếu video xác nhận thì sửa một chỗ ở `HitResultParser`, không sửa luật. Tới lúc đó công tắc 2306 vẫn đóng.
+- **Kiểm:** TX 24 / 24, XĐ 29 / 29, PG thật 3 / 3; build solution và `tools/live-monitor` 0 / 0; Architecture 96 / 96; `Games.TaiXiu.Tests`
+  344 / 344; `Games.XocDia.Tests` 344 / 344; Live của Core 42 / 42; Ledger `Live*` 343 / 343; GameHost `*Live*` 538 / 538 (trên main
+  `4d6e3b68`; một lần chạy trước đỏ bài chat có sẵn `LivestreamChatTests.A_rooms_history_is_its_newest_lines…`, chạy riêng đỏ 1 / 3,
+  không liên quan).
+- **Đột biến** (8; build `--no-incremental`, khôi phục `git checkout --` trên bản đã commit; số bài đỏ): tỉ lệ 2Đ2T 2,65 → 2,6 ⇒ 4; TX
+  1,97 → 1,98 ⇒ 9; đảo đỏ / trắng ⇒ 10; phế trên cả tiền trả thay vì trên lời (`LiveSettlement`) ⇒ 9; bỏ phế XĐ ⇒ 10; TX cho giữ cả hai cửa
+  ⇒ 2; bỏ 2306 khỏi catalog ⇒ 2; bộ ba TX thua cả hai cửa ⇒ 7. Khôi phục: 56 / 56.
 
 ## 2026-12-14 — Cổng Hitclub/Go88, làn Live đời B: bài "seed chết" của L2c chập chờn khi máy quá tải — giữ đồng hồ giả lúc kết nối còn mở
 
@@ -45,6 +52,11 @@ Mục mới nhất ở trên cùng.
   - Bài đầu–cuối của bộ ghi chập chờn trên Windows (đỏ 2 / 4): bài đọc tệp mỗi 50 ms bằng `File.ReadAllLines` (chỉ chia sẻ đọc) nên lần
     ghi kế của bộ ghi gặp vi phạm chia sẻ ⇒ dừng ghi game đó (thấy 2 khung trên 3), hoặc chính lần đọc ném `IOException`. Linux không cưỡng
     chế kiểu chia sẻ này. Sửa bài: đọc với `FileShare.ReadWrite`, chỉ lấy dòng trọn ⇒ 8 / 8 xanh.
+  - Kiểm: `Live.Hit` 40 / 40; build solution và `tools/live-monitor` 0 / 0.
+  - Đột biến (8; build `--no-incremental`, khôi phục `git checkout --`; số bài đỏ trong 40): chuỗi không che ⇒ 3; lần đọc lại bỏ qua khung
+    nằm trong ô `frame` ⇒ 4; không đọc lại trước khi ghi ⇒ 1; lỗi che ném vào feed ⇒ 1; khung hũ không bí danh ⇒ 2; bí danh cả `sid` ⇒ 2;
+    che token kiểu cũ (thay chữ thô trước khi parse) ⇒ 1; kiểu cũ và không đọc lại ⇒ 2. Khôi phục: 40 / 40. Bài đầu–cuối chập chờn làm số
+    đỏ lần chạy đầu cao hơn; ba đột biến bị ảnh hưởng được chạy lại sau khi sửa bài.
 
 - **Vì sao:** L5 (hũ Live đời B theo ảnh luật) cần khung nổ thật của HITCLUB (`docs/cong/THIET-KE-LIVE-DOI-B.md` §7 đo 8); không có bản ghi sẵn.
   Lead chung bật bộ ghi khi publish lại monitor sau khi L2c vào main.

@@ -146,6 +146,9 @@ Thứ tự gộp: L2d vào Sunwin TRƯỚC mọi thứ ghi ván 2305 / 2306 (§5
       phế trên lời, làm tròn xuống, phần lẻ ở lại với người chơi; 3Đ1T / 1Đ3T và 4Đ / 4T không đảo; 16 × trần); PG thật
       `LiveGenBRulesMoneyTests` 3 (catalog; một ván TX; ba ván XĐ với dòng phế trên tài khoản phế trong giao dịch quyết toán của từng ván; sổ cân,
       đối soát 0 vi phạm).
+    - Đột biến (8; build `--no-incremental`, khôi phục `git checkout --` trên bản đã commit; số bài đỏ): tỉ lệ 2Đ2T 2,65 → 2,6 ⇒ 4; TX
+      1,97 → 1,98 ⇒ 9; đảo đỏ / trắng ⇒ 10; phế trên cả tiền trả thay vì trên lời (`LiveSettlement`) ⇒ 9; bỏ phế XĐ ⇒ 10; TX cho giữ cả hai
+      cửa ⇒ 2; bỏ 2306 khỏi catalog ⇒ 2; bộ ba TX thua cả hai cửa ⇒ 7. Khôi phục: 56 / 56.
 - **L2c — `time_bet` và hạn cược ở `Hit/HitFeedClient.cs`.**
   - 15005 / 14005: `bet_close_at` = lúc nhận + `rmTSed` (thiếu thì `tFB`); `time_bet` = `tFB / 1000` (giây, `Sql/V352_live_round.sql:23`).
   - 15000 / 14000: đang cược khi `gS == 2 && rmT > 0` (§3 ý 3) ⇒ `bet_close_at` = lúc nhận + `rmT`; ngược lại `bet_close_at` = lúc nhận (đã
@@ -191,7 +194,7 @@ Thứ tự gộp: L2d vào Sunwin TRƯỚC mọi thứ ghi ván 2305 / 2306 (§5
     đồng ý 14/12). Lỗi I/O ⇒ log, dừng ghi game đó, feed chạy tiếp.
   - Sửa sau soát lead cổng 14/12: "nguyên văn" ở trên thành "khung viết lại sau khi che": che trên khung đã parse (bắt cả dạng escape
     JSON), đọc lại dòng trước khi ghi, còn bí mật thì không ghi; `Heard` không ném; khung hũ 15100 / 14100 ghi người bằng bí danh
-    (`deploy/live-monitor/README.md`).
+    (`deploy/live-monitor/README.md`). Đột biến của bản sửa: xem `docs/NHAT-KY.md`, mục bộ ghi khung.
   - Verify: che token + uid ở mọi vị trí và không che số khác; trần 5 ván + ván thường đầu + bỏ khung 15007; trần byte (1 000 B trong bài) báo một lần,
     game khác vẫn ghi; thư mục là tệp ⇒ Warning, không ném; thiếu token / uid / uid rỗng ⇒ không tệp; e2e: upstream giả gửi ván iJp ⇒ ba khung
     đúng thứ tự, uid trong khung 15100 bị che.
