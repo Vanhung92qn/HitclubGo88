@@ -158,6 +158,7 @@ public sealed class TableStackStatisticsTests(PostgresFixture fixture)
         {
             [$"ConnectionStrings:{DatabaseServiceCollectionExtensions.ConnectionStringName}"] = db.AppConnectionString,
             ["Reconciliation:Interval"] = "01:00:00",
+            ["Reconciliation:FirstRunDelay"] = "00:00:00",
         });
         builder.Services.AddLogging();
         builder.Services.AddSingleton(TimeProvider.System);

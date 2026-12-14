@@ -216,6 +216,25 @@ public sealed class CardStackReconciliationTests(PostgresFixture fixture)
     }
 
     /// <summary>
+    /// R2, the other half: a seat's chips after that ARE its chips and its net, but not where the settlement's entry left its
+    /// stack. Only the entry tells — the check finds it among the settlement's own entries, by its account's kind and player
+    /// (CardRoundRowsSql, 2026-12-14); the chips-and-net half above does not need it.
+    /// </summary>
+    [Fact]
+    public async Task A_seats_chips_after_that_are_not_where_the_settlement_left_its_stack_are_reported_with_its_round()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var played = await PlayAsync(db);
+        var settle = await db.ScalarAsync<long>($"SELECT id FROM ledger.transaction WHERE reference_kind = {LedgerReferenceKind.TableStackRound} AND reference_id = {played.Moved}");
+        var annStack = await db.Ledger.EnsureAccountAsync(AccountKind.PlayerTableStack, played.Ann.Id, Ct);
+        Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM ledger.entry WHERE transaction_id = {settle} AND account_id = {annStack.Value}"));
+        await CorruptAsync(db, $"UPDATE ledger.entry SET balance_after = balance_after + 1 WHERE transaction_id = {settle} AND account_id = {annStack.Value}");
+
+        var report = await AssertBrokenAsync(db, (ReconciliationCheck.CardRoundRowsAddUp, played.Moved));
+        Assert.Contains("1 seats' chips after are not their chips and their net where the settlement left their stack", Describe(report), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// R2: a round of the table stack has no hold and no void — a transaction of the hold model's reference that names one
     /// is found; and so is a transaction of the table stack's reference that names no round.
     /// </summary>

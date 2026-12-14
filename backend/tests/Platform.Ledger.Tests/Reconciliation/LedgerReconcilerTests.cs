@@ -195,7 +195,7 @@ public sealed class LedgerReconcilerTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         await SeedAsync(db);
         var (reconciler, log) = CreateReconciler(db);
-        var options = new ReconciliationOptions { Interval = TimeSpan.FromMilliseconds(200) };
+        var options = new ReconciliationOptions { Interval = TimeSpan.FromMilliseconds(200), FirstRunDelay = TimeSpan.Zero };
         var serviceLog = new RecordingLogger<ReconciliationService>();
 
         using (var service = new ReconciliationService(reconciler, Options.Create(options), TimeProvider.System, serviceLog))

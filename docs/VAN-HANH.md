@@ -423,8 +423,8 @@ Người vận hành thấy gì:
   CONCURRENTLY` (`game.ix_card_seat_table`, `game.ix_card_round_table`, cột `table_id`; nén bàn bài đã đóng cần chúng — mục 18). Lệnh đó
   không chạy được trong khối giao dịch: EF Core commit phần trước, gửi từng câu (`suppressTransaction`, mỗi câu một lệnh), rồi mới ghi
   dòng lịch sử. Đọc và ghi `card_seat` / `card_round` vẫn chạy suốt lúc dựng (cỡ prod trên pg-test: ~0,3 s và ~0,1 s).
-  - Khác migration thường: nó **chờ mọi giao dịch cũ hơn nó** — snapshot của lượt đối soát (REPEATABLE READ, ~65 s trên prod, 5 phút một
-    lần), một phiên `psql` bỏ quên. Chờ quá `lock_timeout` ⇒ nhường như mọi migration (`55P03`, Warning ở trên), và **để lại chỉ mục
+  - Khác migration thường: nó **chờ mọi giao dịch cũ hơn nó** — snapshot của lượt đối soát (REPEATABLE READ, ~65 s trên prod, nghỉ 5 phút
+    giữa hai lượt), một phiên `psql` bỏ quên. Chờ quá `lock_timeout` ⇒ nhường như mọi migration (`55P03`, Warning ở trên), và **để lại chỉ mục
     INVALID** (không dùng để đọc, vẫn được ghi). Lần thử sau xoá nó trước (`DROP INDEX CONCURRENTLY IF EXISTS`) rồi dựng lại; dòng lịch sử
     chỉ ghi khi dựng xong. Một lượt đối soát đang chạy lúc triển khai tiêu tối đa ~45 trong 60 lần thử của lượt.
   - **Hết 60 lần ở V507/V508:** như mọi lần nhường hết (ở trên) — không gì bị đụng; triển khai lại lúc không có giao dịch dài. Trong lúc
@@ -555,7 +555,7 @@ Thiết kế và lý do: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §8 #10–#11. Ch�
   riêng nó (`SET LOCAL`); máy chủ vẫn 16 MB, JIT bật.
   - Dòng cuối mỗi lượt trong log worker nói lượt chạy dưới gì:
     `docker logs --since 30m platform-worker-1 2>&1 | grep "the run took"` ⇒ "… with 256MB to sort or hash and JIT off", và thời gian lượt.
-  - Tệp tạm của các câu đối soát (cùng dạng `count(*) OVER ()`), tính từ lần đặt lại số đếm — chia cho số lượt (5 phút một lượt):
+  - Tệp tạm của các câu đối soát (cùng dạng `count(*) OVER ()`), tính từ lần đặt lại số đếm — chia cho số lượt (nghỉ 5 phút giữa hai lượt):
     ```sql
     SELECT sum(calls) AS calls, pg_size_pretty(sum(temp_blks_written) * 8192) AS temp,
            round(sum(jit_generation_time + jit_inlining_time + jit_optimization_time + jit_emission_time)) AS jit_ms
@@ -565,7 +565,7 @@ Thiết kế và lý do: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §8 #10–#11. Ch�
 - **Đối soát: một kiểm tra "đã trả" lật kế hoạch** (làn vòng đời dữ liệu 26/11; thiết kế và số đo: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §13).
   18 câu có cùng vế "đã trả" (`… JOIN ledger.account AS a … GROUP BY t.reference_id, a.owner_id`). Khi một game lớn lên, planner có thể chuyển
   sang bắt đầu từ các tài khoản: đọc mọi bút toán của chúng, mọi game, rồi mới lọc — như Tài Xỉu (8,5 s mỗi lượt) và bàn bài.
-  - **Dấu hiệu:** BẤT KỲ kiểm tra nào vượt **1.000 ms** (5 phút một lượt). Dòng cuối mỗi lượt nêu 5 kiểm tra chậm nhất; dòng của từng
+  - **Dấu hiệu:** BẤT KỲ kiểm tra nào vượt **1.000 ms** (nghỉ 5 phút giữa hai lượt). Dòng cuối mỗi lượt nêu 5 kiểm tra chậm nhất; dòng của từng
     kiểm tra cho số của nó:
     ```bash
     ssh varder4-deploy 'docker logs --since 6m platform-worker-1 2>&1 | grep -oE "Reconciliation timing: (the run took [^,]+, the slowest [^;]+|[A-Za-z0-9]+ took [0-9]+ ms)"' </dev/null
@@ -589,6 +589,17 @@ Thiết kế và lý do: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §8 #10–#11. Ch�
   - **Sửa:** một rào cho planner — `+ 0` khi dưới reference kind còn giao dịch khác (như cược), `LATERAL … OFFSET 0` cho bút toán khi chỉ có
     đúng những giao dịch câu đọc (THIET-KE §13.2) — chú thích ngay cạnh, bài tương đương (câu cũ nguyên văn, vi phạm thật) và bài kế hoạch
     (câu cũ đi đường của prod; bỏ rào ⇒ đỏ) — `RoundPaidCheckTests` là mẫu. Một việc riêng, lead duyệt.
+- **Đối soát: năm câu viết lại + nhịp nghỉ** (làn vòng đời dữ liệu 14/12; số đo: `docs/NHAT-KY.md` cùng ngày). Lượt đối soát đã vượt
+  300 s (250–450 s), lượt sau chạy ngay, không nghỉ. Năm câu đổi cách đọc, cùng phán quyết, không bớt phép kiểm nào:
+  `CardRoundRowsAddUp` (bút toán ví bàn tìm trong bút toán của chính giao dịch kết ván) · `SafeMovesOnlyWithItsOwnMain` (LATERAL trên bút
+  toán của chính giao dịch) · `CardSittingMovesItsPlayersOwnChips` (một JOIN + GROUP BY thay ba câu con) ·
+  `TransactionHasAtLeastTwoEntries` (đếm theo giao dịch trước rồi JOIN) · `CardStackMovesOnlyAtTheTables` (rào `t.id + 0`).
+  - **Rào còn chạy ⇔ `EXPLAIN`** (không ANALYZE) của câu: `CardRoundRowsAddUp` không còn `Index Scan using uq_account_owner` với
+    `Index Cond: ((kind = 3) AND (asset = 1))` lặp cho từng ván · `SafeMoves…` và `CardSittingMoves…` không còn `hashed SubPlan` đọc bút
+    toán của mọi ví chính / ví bàn · `CardStackMoves…` không còn `Index Scan using transaction_pkey` cho từng bút toán.
+  - **Nhịp:** khoảng nghỉ `Reconciliation:Interval` (5 phút) tính từ lúc một lượt XONG; lượt đầu chờ `Reconciliation:FirstRunDelay`
+    (2 phút) sau khi `worker` lên — lượt dò `game-status` của deploy chạy trước nó. Trang Bảo trì đỏ khi không có lượt nào trong 15 phút:
+    một lượt ≤ 5 phút + nghỉ 5 phút vẫn trong ngưỡng.
 
 ## 7. Sinh mã trên Windows
 
@@ -2192,7 +2203,7 @@ Ván mới mở trong vòng **1 s**. Log của game host: `Tài Xỉu: the game'
 (hoặc một ván vừa chuyển trạng thái, `age_seconds` nhỏ). Đối soát không báo "game đứng" trong lúc game đóng; mở lại rồi mà
 60 s sau vẫn không có ván thì nó báo.
 
-**Quên mở lại thì sao.** Game đóng **quá 1 giờ**: mỗi lượt đối soát (5 phút một lần, log của `worker`) ghi **một dòng
+**Quên mở lại thì sao.** Game đóng **quá 1 giờ**: mỗi lượt đối soát (nghỉ 5 phút giữa hai lượt, log của `worker`) ghi **một dòng
 Warning** — `Reconciliation notice (subject 100): game 100 has been closed by its switch for … — by hung, at … (bảo trì 15
 phút); it opens no round until it is opened again (game-switch 100 open)`. Đó là lời nhắc, không phải lỗi: lượt đối soát
 vẫn "clean". Tạm dừng dài có chủ ý thì cứ để nó nhắc. Game **chưa từng có ván nào** (game mới, migration thêm vào ở

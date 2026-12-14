@@ -6,10 +6,11 @@ using Platform.Infrastructure.Ledger.Compaction;
 namespace Platform.Infrastructure.Reconciliation;
 
 /// <summary>
-/// Runs <see cref="LedgerReconciler"/> when the host starts, then every <see cref="ReconciliationOptions.Interval"/>; and, given
-/// <paramref name="runs"/>, keeps each run for the admin's page (<see cref="ReconcileRunStore"/>) — after the run, its own loss
-/// alone if it cannot be kept. Given <paramref name="statistics"/>, it first adds their table-stack rounds to the days the release
-/// before V505 rolled up without them (<see cref="StatisticsSupplementAtStart"/>), so that its first run reads every day whole.
+/// Runs <see cref="LedgerReconciler"/> <see cref="ReconciliationOptions.FirstRunDelay"/> after the host starts, then again each
+/// time <see cref="ReconciliationOptions.Interval"/> has passed since the run before ENDED; and, given <paramref name="runs"/>,
+/// keeps each run for the admin's page (<see cref="ReconcileRunStore"/>) — after the run, its own loss alone if it cannot be
+/// kept. Given <paramref name="statistics"/>, it first adds their table-stack rounds to the days the release before V505 rolled
+/// up without them (<see cref="StatisticsSupplementAtStart"/>), so that its first run reads every day whole.
 /// </summary>
 public sealed partial class ReconciliationService(
     LedgerReconciler reconciler,
@@ -19,20 +20,25 @@ public sealed partial class ReconciliationService(
     ReconcileRunStore? runs = null,
     StatisticsSupplementAtStart? statistics = null) : BackgroundService
 {
-    private readonly TimeSpan _interval = ValidatedInterval(options);
+    private readonly ReconciliationOptions _options = Validated(options);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(_interval, timeProvider);
         try
         {
+            // A deploy's probe reads the games' status right after the rollout: the job, the supplement with it, waits first.
+            if (_options.FirstRunDelay > TimeSpan.Zero)
+            {
+                await Task.Delay(_options.FirstRunDelay, timeProvider, stoppingToken).ConfigureAwait(false);
+            }
+
             // Here, not in a start of its own: nothing but this job's first run waits for it. It never throws but when stopping.
             if (statistics is not null)
             {
                 await statistics.RunAsync(stoppingToken).ConfigureAwait(false);
             }
 
-            do
+            while (true)
             {
                 try
                 {
@@ -41,12 +47,16 @@ public sealed partial class ReconciliationService(
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
                 {
-                    // A run that could not happen is not a clean run: say so every time, then try again next period.
-                    Log.RunFailed(logger, ex, _interval);
+                    // A run that could not happen is not a clean run: say so every time, then try again after the pause.
+                    Log.RunFailed(logger, ex, _options.Interval);
                     await KeepAsync(() => runs!.WriteFailedAsync(ex.GetType().Name, stoppingToken), stoppingToken).ConfigureAwait(false);
                 }
+
+                // The pause starts when the run has ended, not when it began: a PeriodicTimer here (until 2026-12-14) counted
+                // from the start, so a run longer than the interval — 250–450 s against 300 on production — was followed by
+                // the next at once, and a run was always open on the database.
+                await Task.Delay(_options.Interval, timeProvider, stoppingToken).ConfigureAwait(false);
             }
-            while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false));
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
@@ -72,11 +82,11 @@ public sealed partial class ReconciliationService(
         }
     }
 
-    private static TimeSpan ValidatedInterval(IOptions<ReconciliationOptions> options)
+    private static ReconciliationOptions Validated(IOptions<ReconciliationOptions> options)
     {
         ArgumentNullException.ThrowIfNull(options);
         options.Value.Validate();
-        return options.Value.Interval;
+        return options.Value;
     }
 
     private static partial class Log

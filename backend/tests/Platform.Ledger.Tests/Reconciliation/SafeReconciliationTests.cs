@@ -43,7 +43,9 @@ public sealed class SafeReconciliationTests(PostgresFixture fixture)
             "SELECT count(*) FROM ledger.entry AS e JOIN ledger.account AS a ON a.id = e.account_id WHERE a.kind = 2"));
     }
 
-    public static TheoryData<string> WrongMoves => new() { "to another player's main", "as a bet", "in three entries", "coins issued into it" };
+    // "with two more entries": its own pair is there, the right way, and two more entries beside it — only the count of its entries
+    // tells (2026-12-14: "in three entries" is told by its amounts too).
+    public static TheoryData<string> WrongMoves => new() { "to another player's main", "as a bet", "in three entries", "coins issued into it", "with two more entries" };
 
     [Theory]
     [MemberData(nameof(WrongMoves))]
@@ -53,6 +55,7 @@ public sealed class SafeReconciliationTests(PostgresFixture fixture)
         var world = new TaiXiuWorld(db);
         var owner = await world.PlayerAsync(10_000, Ct);
         var other = await world.PlayerAsync(10_000, Ct);
+        var third = await world.PlayerAsync(10_000, Ct);
         var ownerSafe = await db.Ledger.EnsureAccountAsync(AccountKind.PlayerSafe, owner.Id, Ct);
         var issuance = await db.Ledger.EnsureAccountAsync(AccountKind.CoinIssuance, null, Ct);
         var safe = new PlayerSafe(db.App, db.Ledger, TimeProvider.System, new RecordingLogger<PlayerSafe>());
@@ -64,6 +67,8 @@ public sealed class SafeReconciliationTests(PostgresFixture fixture)
             "as a bet" => LedgerCommand.Create(key, TransactionKind.Bet, [new(ownerSafe, -1_000), new(owner.Main, 1_000)]),
             "in three entries" => LedgerCommand.Create(key, TransactionKind.Transfer, [new(ownerSafe, -2_000), new(owner.Main, 1_000), new(other.Main, 1_000)]),
             "coins issued into it" => LedgerCommand.Create(key, TransactionKind.CoinIssue, [new(issuance, -1_000), new(ownerSafe, 1_000)]),
+            "with two more entries" => LedgerCommand.Create(
+                key, TransactionKind.Transfer, [new(ownerSafe, -1_000), new(owner.Main, 1_000), new(other.Main, -500), new(third.Main, 500)]),
             _ => throw new ArgumentOutOfRangeException(nameof(wrongMove), wrongMove, null),
         };
         var wrong = await db.Ledger.PostAsync(command, Ct);

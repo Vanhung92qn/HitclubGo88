@@ -131,6 +131,12 @@ public sealed partial class LedgerReconciler
     // M1 (review round 2) — what moves a table stack: a card round of the hold model (its hold, settlement or void, under
     // reference 3), a settlement between the stacks (reference 9), a sitting's buy-in or cash-out (reference 10) — nothing
     // else. Read from the stacks (by kind) to their entries, as the safes' check. One line a transaction.
+    //
+    // Every entry ever posted on a table stack is read (1.6 million on production, 2026-12-14), and its transaction with it.
+    // "t.id + 0" is a fence for the planner, not a slip: on "t.id = e.transaction_id" it probed transaction_pkey once an
+    // entry, in one process — 8.1 million buffers, 15.3 s a run on production; "+ 0" takes the index away, and the planner
+    // hashes the transactions instead, in parallel workers (on a copy of production: 15–22 s → 10.4 s, 4.9 million
+    // buffers). The same rows: t.id + 0 is t.id.
     private static readonly string CardStackMovesSql = $$"""
         SELECT t.id,
                format('ledger transaction %s (kind %s, reference %s/%s, key %s) moves the table stack of player %s by %s: only a card round, a settlement between the stacks, or a sitting''s buy-in or cash-out moves a table stack',
@@ -139,7 +145,8 @@ public sealed partial class LedgerReconciler
                count(*) OVER ()
           FROM ledger.account AS s
           JOIN ledger.entry AS e ON e.account_id = s.id
-          JOIN ledger.transaction AS t ON t.id = e.transaction_id
+          -- "+ 0" is a fence for the planner, not a slip (the comment above): one transaction_pkey probe an entry without it.
+          JOIN ledger.transaction AS t ON t.id + 0 = e.transaction_id
          WHERE s.kind = {{(short)AccountKind.PlayerTableStack}}
            AND NOT ((coalesce(t.reference_kind, 0) = {{LedgerReferenceKind.TableRound}}
                      AND t.kind IN ({{(short)TransactionKind.TableHold}}, {{(short)TransactionKind.Settle}}, {{(short)TransactionKind.VoidRefund}}))
@@ -154,6 +161,15 @@ public sealed partial class LedgerReconciler
     // M1 (review round 2) — every transaction referenced as a sitting (reference 10), read from the other end: a buy-in
     // moves its sitting's OWN player's main account to that player's own table stack, a cash-out the stack back — two
     // entries, nothing else, and the sitting exists. What the stacks' check cannot see: the main side paid to somebody else.
+    //
+    // Each transaction's entries are read once, joined to it and grouped by it: how many there are, how many are its
+    // player's main account the right way, how many its player's stack the right way — what were three subqueries a
+    // transaction, the two EXISTS planned as hashed subplans that read every entry on every main account (3.2 million)
+    // and on every table stack (1.6 million) at every run: 17.7 s a run on production (2026-12-14; on a copy 15.4–17.5 s
+    // and 7.2 million buffers, 8.4 s and 0.73 million this way). The same verdict: grouped by the transaction (and its
+    // sitting, one at most: the primary key), the rows are exactly its entries, each with its account (entry.account_id
+    // is NOT NULL and a foreign key); with no entry, one row whose entry is NULL — counted as 0 entries, matching neither
+    // side. A count above 0 is an EXISTS.
     private static readonly string CardSittingTransfersSql = $$"""
         SELECT t.id,
                format('ledger transaction %s (kind %s, key %s) is referenced as sitting %s, of player %s: a sitting''s buy-in moves its player''s own main account to its own table stack, and its cash-out the stack back, in two entries and nothing else',
@@ -161,22 +177,17 @@ public sealed partial class LedgerReconciler
                count(*) OVER ()
           FROM ledger.transaction AS t
           LEFT JOIN game.card_seat AS st ON st.id = t.reference_id
+          LEFT JOIN ledger.entry AS e ON e.transaction_id = t.id
+          LEFT JOIN ledger.account AS a ON a.id = e.account_id
          WHERE t.reference_kind = {{LedgerReferenceKind.CardSeat}}
-           AND NOT (st.id IS NOT NULL
+         GROUP BY t.id, st.id
+        HAVING NOT (st.id IS NOT NULL
                     AND t.kind IN ({{(short)TransactionKind.TableBuyIn}}, {{(short)TransactionKind.TableCashOut}})
-                    AND (SELECT count(*) FROM ledger.entry AS x WHERE x.transaction_id = t.id) = 2
-                    AND EXISTS (SELECT 1
-                                  FROM ledger.entry AS m
-                                  JOIN ledger.account AS ma ON ma.id = m.account_id
-                                 WHERE m.transaction_id = t.id
-                                   AND ma.kind = {{(short)AccountKind.PlayerMain}} AND ma.owner_id = st.player_id
-                                   AND sign(m.amount) = CASE t.kind WHEN {{(short)TransactionKind.TableBuyIn}} THEN -1 ELSE 1 END)
-                    AND EXISTS (SELECT 1
-                                  FROM ledger.entry AS v
-                                  JOIN ledger.account AS va ON va.id = v.account_id
-                                 WHERE v.transaction_id = t.id
-                                   AND va.kind = {{(short)AccountKind.PlayerTableStack}} AND va.owner_id = st.player_id
-                                   AND sign(v.amount) = CASE t.kind WHEN {{(short)TransactionKind.TableBuyIn}} THEN 1 ELSE -1 END))
+                    AND count(e.transaction_id) = 2
+                    AND count(*) FILTER (WHERE a.kind = {{(short)AccountKind.PlayerMain}} AND a.owner_id = st.player_id
+                                           AND sign(e.amount) = CASE t.kind WHEN {{(short)TransactionKind.TableBuyIn}} THEN -1 ELSE 1 END) > 0
+                    AND count(*) FILTER (WHERE a.kind = {{(short)AccountKind.PlayerTableStack}} AND a.owner_id = st.player_id
+                                           AND sign(e.amount) = CASE t.kind WHEN {{(short)TransactionKind.TableBuyIn}} THEN 1 ELSE -1 END) > 0)
          ORDER BY t.id
          LIMIT $1
         """;
@@ -391,6 +402,13 @@ public sealed partial class LedgerReconciler
     // its chips at the deal — at least the stake, at most the round's hold, the largest of them —; the base is within what
     // every seat but the poorest holds; and each seat's chips after are its chips and its net, where the settlement's entry
     // on its stack left them (a seat with a net of 0 has no entry, and its chips after are its chips).
+    //
+    // That last entry is found among the settlement's OWN entries — the entry joined to its account, the pair joined to the
+    // settlement and the seat's player — not from the stacks: joining the account first (kind, asset, player), the planner
+    // walked uq_account_owner over all 454 table stacks for every round of the table stack (a merge join), 58 million
+    // buffers a run, this check 30–113 s on production (2026-12-14; 17.5 s on a copy, 5.3 s this way). It is the same
+    // entry: a player has at most one table stack of asset 1 (uq_account_owner UNIQUE (kind, owner_id, asset), V002), and
+    // a transaction at most one entry on an account (uq_entry_transaction_account) — at most one row a seat, either way.
     private static readonly string CardRoundRowsSql = $$"""
         SELECT r.id,
                format('round %s (status %s): %s', r.id, r.status, concat_ws('; ',
@@ -433,8 +451,10 @@ public sealed partial class LedgerReconciler
          CROSS JOIN LATERAL (SELECT count(*) AS wrong
                                FROM game.card_round_seat AS seat
                                LEFT JOIN ledger.transaction AS t ON t.reference_kind = {{LedgerReferenceKind.TableStackRound}} AND t.reference_id = r.id
-                               LEFT JOIN ledger.account AS a ON a.kind = {{(short)AccountKind.PlayerTableStack}} AND a.owner_id = seat.player_id AND a.asset = 1
-                               LEFT JOIN ledger.entry AS e ON e.transaction_id = t.id AND e.account_id = a.id
+                               -- The settlement's own entries, not the stacks' (the comment above): 58 million buffers the other way.
+                               LEFT JOIN (ledger.entry AS e
+                                          JOIN ledger.account AS a ON a.id = e.account_id AND a.kind = {{(short)AccountKind.PlayerTableStack}} AND a.asset = 1)
+                                      ON e.transaction_id = t.id AND a.owner_id = seat.player_id
                               WHERE seat.round_id = r.id AND r.money_model = {{(short)CardMoneyModel.TableStack}} AND r.status = 2
                                 AND (seat.chips_after IS DISTINCT FROM seat.hold + seat.net
                                      OR (e.transaction_id IS NOT NULL AND e.balance_after IS DISTINCT FROM seat.chips_after))) AS c

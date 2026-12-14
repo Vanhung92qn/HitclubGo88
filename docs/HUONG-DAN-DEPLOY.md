@@ -11,7 +11,7 @@
   `admin` — cùng **PostgreSQL 18** và **Caddy** (reverse proxy + TLS tự động). Tất cả gói trong `deploy/compose.yml`.
 - **Client** (Cocos Creator 3.6.3, thư mục `Client/`): build ra `web-mobile`, phục vụ như file tĩnh qua Caddy. Đây là repo riêng.
 - **Admin** (trang quản trị): SPA nằm trong backend, đóng vào image `admin`, phục vụ ở `admin.<tên-miền>`.
-- **Việc nền trong `worker`**: đối soát sổ cái mỗi 5 phút, nén sổ cái P7b lúc 04:30 VN, dọn dữ liệu không tiền lúc 05:15 VN, đọc feed game
+- **Việc nền trong `worker`**: đối soát sổ cái (lượt đầu 2 phút sau khi `worker` lên, rồi nghỉ 5 phút sau mỗi lượt), nén sổ cái P7b lúc 04:30 VN, dọn dữ liệu không tiền lúc 05:15 VN, đọc feed game
   Live, bot Telegram xác minh SĐT, nhặt số đo máy chủ.
 - **Việc nền trên máy VPS** (crontab của user `deploy`, mục 8): bảo trì mỗi đêm và đo máy chủ mỗi phút.
 - **Điều khiển deploy** từ **máy dev** (Git Bash) bằng `tools/vps.sh`. Lệnh này đẩy commit lên VPS; VPS tự **build image + chạy migration
@@ -305,7 +305,7 @@ ssh varder4-deploy 'crontab -e'
 
 | Việc | Khi nào | Cờ | Xem kết quả |
 |---|---|---|---|
-| Đối soát sổ cái | mỗi 5 phút | luôn bật | `report.reconcile_run`, trang Bảo trì |
+| Đối soát sổ cái | 2 phút sau khi `worker` lên; rồi nghỉ 5 phút sau mỗi lượt | luôn bật | `report.reconcile_run`, trang Bảo trì |
 | Nén sổ cái P7b (giữ 30 ngày chi tiết, tổng hợp giữ mãi) | 04:30 VN | `LEDGER_COMPACTION_SCHEDULE_ENABLED` | `report.compaction_attempt`, trang Bảo trì |
 | Dọn dữ liệu không tiền | 05:15 VN | `DATA_RETENTION_SCHEDULE_ENABLED` | `report.retention_run`, trang Bảo trì |
 

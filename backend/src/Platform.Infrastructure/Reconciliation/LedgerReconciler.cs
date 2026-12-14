@@ -97,14 +97,19 @@ public sealed partial class LedgerReconciler(
          LIMIT $1
         """;
 
+    // The entries are counted by transaction first, then joined to every transaction: a transaction with no entry meets no
+    // count, and coalesce makes it 0 — as count(e.id) over its one row of NULLs did. Joined first and grouped by
+    // transaction after, every entry was hashed with its transaction's row before grouping: 12.3 s a run on production
+    // (2026-12-14; on a copy 10.1 s, 5.0 s this way).
     private const string TransactionEntryCountSql = """
         SELECT t.id,
-               format('ledger transaction %s (key %s) has %s entries, at least 2 required', t.id, t.idempotency_key, count(e.id)),
+               format('ledger transaction %s (key %s) has %s entries, at least 2 required', t.id, t.idempotency_key, coalesce(c.entries, 0)),
                count(*) OVER ()
           FROM ledger.transaction AS t
-          LEFT JOIN ledger.entry AS e ON e.transaction_id = t.id
-         GROUP BY t.id
-        HAVING count(e.id) < 2
+          LEFT JOIN (SELECT e.transaction_id, count(*) AS entries
+                       FROM ledger.entry AS e
+                      GROUP BY e.transaction_id) AS c ON c.transaction_id = t.id
+         WHERE coalesce(c.entries, 0) < 2
          ORDER BY t.id
          LIMIT $1
         """;

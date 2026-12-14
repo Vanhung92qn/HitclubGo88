@@ -3,6 +3,85 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Đối soát vượt 300 s: năm câu viết lại (cùng phán quyết), nghỉ sau khi lượt XONG, lượt đầu chờ 2 phút
+
+Làn vòng đời dữ liệu, nhánh `ops/reconcile-speed` (cắt từ main `42e14470`, rebase lên `4d6e3b68`). Lead gốc giao, duyệt tầng 1 + (a) + (b); (c) kiểm tăng dần theo
+mốc: không làm. Không migration, không chỉ mục, không bớt hay nới phép kiểm nào.
+
+- **Vì sao.** Đối soát Sunwin 247–449 s một lượt (log "Reconciliation timing" 14/12), chu kỳ 300 s. `PeriodicTimer` đếm từ lúc lượt BẮT ĐẦU
+  ⇒ lượt dài hơn chu kỳ thì lượt sau chạy ngay, Postgres luôn có một giao dịch đối soát mở. Ba deploy liền nhau: lượt dò `game-status` đầu
+  đều hết giờ đọc DB.
+  - `pg_stat_statements` prod (từ 13/12 20:10, ~180 lượt): trung bình 169 s/lượt; 9 câu ≥ 5 s chiếm 141 s.
+  - Không phải dữ liệu lớn (`card_round` 248k dòng, 75 MB; đọc đĩa gần 0): kế hoạch dò từng dòng trong bộ đệm, ăn CPU. Máy tải 15–22 trên
+    8 nhân ⇒ thời gian nhân theo.
+- **Năm câu viết lại.** Mỗi câu có chú thích tại chỗ: vì sao, và vì sao cùng phán quyết.
+  1. `CardRoundRowsAddUp`, LATERAL `c` (prod TB 51 s, 30–113 s). Planner nối tài khoản trước: `uq_account_owner` với `(kind 3, asset 1)`
+     quét cả 454 ví bàn cho MỖI ván ví bàn đã kết (merge join), 58 triệu buffer/lượt. Giờ bút toán tìm trong bút toán của chính giao dịch kết
+     ván: `LEFT JOIN (entry JOIN account kind 3, asset 1) ON e.transaction_id = t.id AND a.owner_id = seat.player_id`.
+     - Tương đương: một người có ≤ 1 ví bàn asset 1 (`uq_account_owner UNIQUE NULLS NOT DISTINCT (kind, owner_id, asset)`,
+       `V002_ledger_foundation.sql:150`), một giao dịch có ≤ 1 bút toán trên một tài khoản (`uq_entry_transaction_account`, `:208`) ⇒ mỗi
+       ghế ≤ 1 dòng theo cả hai cách. WHERE chỉ đọc cột của ghế và của bút toán.
+  2. `SafeMovesOnlyWithItsOwnMain` (prod 10,3 s): EXISTS thành hashed subplan đọc mọi bút toán của 468 ví chính (3,2 triệu). Giờ một LATERAL
+     trên bút toán của chính giao dịch: `entries` = câu con đếm cũ, `own_main > 0` ⇔ EXISTS cũ (`entry.account_id` NOT NULL + khoá ngoại ⇒
+     LEFT JOIN tài khoản không đổi số dòng).
+  3. `CardSittingMovesItsPlayersOwnChips` (prod 17,7 s): hai EXISTS thành hashed subplan đọc 3,2 + 1,6 triệu bút toán. Giờ JOIN bút toán và
+     tài khoản, `GROUP BY t.id, st.id`, điều kiện cũ vào HAVING: `count(e.transaction_id)` = câu con đếm; `count(*) FILTER (…) > 0` = EXISTS;
+     giao dịch không có bút toán ⇒ một dòng NULL ⇒ 0, không khớp phía nào (như cũ); lần ngồi ≤ 1 dòng (khoá chính).
+  4. `TransactionHasAtLeastTwoEntries` (prod 12,3 s): đếm bút toán theo giao dịch trước, rồi LEFT JOIN; `coalesce(c.entries, 0)` cho giao
+     dịch không có bút toán (như `count(e.id)` trên dòng NULL).
+  5. `CardStackMovesOnlyAtTheTables` (prod 15,3 s): `t.id + 0 = e.transaction_id` là rào planner — bỏ dò `transaction_pkey` từng bút toán
+     trong một tiến trình, thành hash join song song. Chú thích ở hai chỗ để người sau không "dọn".
+- **Nhịp** (`ReconciliationService`, `ReconciliationOptions`).
+  - Khoảng nghỉ `Interval` (5 phút) tính SAU khi lượt xong: `Task.Delay` trên `TimeProvider` tiêm vào, thay `PeriodicTimer`. Khớp chú thích
+    sẵn có "Pause between two runs" — sửa cho đúng ý đã ghi, không đổi chính sách.
+  - Lượt đầu chờ `FirstRunDelay` (khoá mới, mặc định 2 phút, ≥ 0); bước bổ sung thống kê lúc khởi động cũng chờ theo. Thêm khoá vì ba bài sẵn
+    có cần lượt đầu chạy ngay (đặt 0); lệnh tay `reconcile` không đổi.
+- **Số đo trên bản chép** (8 bảng prod chụp 11:37Z; PG 18 trên máy làn, cùng `work_mem` / JIT / `random_page_cost` / `effective_cache_size`
+  như lượt thật; EXPLAIN (ANALYZE, BUFFERS) văn bản câu trích từ mã, LIMIT 100, lượt 2). Máy làn 20 nhân nên thời gian thấp hơn prod 2–6
+  lần; buffer so thẳng được (câu 1 cũ: 58,7 triệu trên bản chép, 58,3 triệu/lượt trên prod).
+
+  | Kiểm tra | prod TB | bản chép trước | bản chép sau |
+  |---|---|---|---|
+  | CardRoundRowsAddUp | 51,0 s | 16,5 s · 58,7 tr | 5,3 s · 10,5 tr |
+  | CardSittingMovesItsPlayersOwnChips | 17,7 s | 15,4–31,8 s · 7,2 tr | 8,4–12,2 s · 0,73 tr |
+  | CardStackMovesOnlyAtTheTables | 15,3 s | 13,4–22,6 s · 8,1 tr | 5,3–10,4 s · 4,9 tr |
+  | TransactionHasAtLeastTwoEntries | 12,3 s | 10,1–15,2 s · 0,13 tr | 3,2–5,0 s · 2,65 tr |
+  | SafeMovesOnlyWithItsOwnMain | 10,3 s | 13,8–15,3 s · 3,0 tr | 9–29 ms · 2.153 |
+
+  Khoảng = hai đợt đo (sáng, máy rảnh; chiều, máy chung). Câu 4 đọc NHIỀU buffer hơn mà nhanh hơn: giá cũ là CPU băm 7,3 triệu dòng.
+  Tổng năm câu trên bản chép ~74–92 s → ~26–29 s. Ước prod: trung bình ~169 → ~100 s/lượt; lượt đỉnh 449 s → ~320 s.
+- **Tương đương, chạy thật trên bản chép.** Một giao dịch gây 9 lỗi rồi ROLLBACK:
+  - `balance_after` của một bút toán ví bàn; `chips_after` của một ghế;
+  - một lần chuyển két thành cược; ví chính của một lần chuyển két lệch 1 xu;
+  - buy-in lấy từ ví chính người khác; cash-out của lần ngồi không tồn tại;
+  - giao dịch còn 0 và còn 1 bút toán; buy-in mất tham chiếu.
+
+  Câu cũ và câu mới (nguyên văn từ mã) trả cùng dòng: 0 khác biệt cả hai chiều (EXCEPT ALL) ở cả năm câu, và mỗi lỗi đều được báo.
+- **Bài mới.**
+  - `CardStackReconciliationTests.A_seats_chips_after_that_are_not_where_the_settlement_left_its_stack…`: chỉ phần bút toán của LATERAL
+    `c` thấy lỗi này. Bài cũ (`chips_after + 1`) bị vế "chips và net" bắt trước.
+  - `SafeReconciliationTests`, ca "with two more entries": chỉ điều kiện đếm bút toán thấy. Ca "in three entries" bị vế số tiền bắt trước.
+  - `ReconciliationServiceTests`, hai bài đồng hồ ảo (`FakeTimeProvider`): lượt đầu chờ đủ delay; lượt "dài" 2 × Interval vẫn nghỉ đủ
+    Interval (khoảng giữa hai lượt = đúng Interval).
+- **Đột biến.** Mỗi lần ghi tệp mới, `build --no-incremental`, chạy trên PG của làn (55471), khôi phục rồi `cmp` với bản mới.
+  - M0, năm câu về nguyên văn main (giữ bài mới) ⇒ XANH 68/68, két 8/8: câu cũ và câu mới cùng kết quả trên mọi kịch bản bài.
+  - M1, LATERAL `c` tìm bút toán trên ví CHÍNH ⇒ bài mới của câu 1 đỏ.
+  - M2, `entries >= 2` ⇒ ca "with two more entries" đỏ. Lần đầu M2 SỐNG, vì vậy mới thêm ca này.
+  - M3, bỏ "của chính người ngồi" ở hai FILTER ⇒ `A_transaction_referenced_as_a_sitting_that_moves_another_players_money…` đỏ.
+  - M4, `c.entries < 2` (bỏ coalesce) ⇒ `Transaction_without_entries_is_reported` đỏ.
+  - M5, join chỉ giữ giao dịch có tham chiếu ⇒ 4 bài "tiền lạ trong ví bàn" đỏ.
+  - M6, trả lại `PeriodicTimer` ⇒ bài lượt dài đỏ.
+  - M7, bỏ chờ lượt đầu ⇒ bài lượt đầu đỏ.
+- **Cạm bẫy.**
+  - `/dev/shm` của container. So bằng LIMIT 10.000.000 thì câu 3 mới chọn băm song song (~100 MB trong bộ nhớ chia sẻ) và hỏng trên bản
+    chép (64 MB mặc định). Lượt thật truyền LIMIT 100 (`MaxListedPerCheck`) ⇒ kế hoạch nối tiếp, băm trong bộ nhớ riêng (~60 + 43 MB). Prod
+    `shm_size: 256m` (`deploy/compose.yml`) đủ cho cả hai kế hoạch.
+  - `ReconciliationTimingTests` đỏ khi chuỗi kết nối của env làn có `Command Timeout=600` (bài đòi mặc định 30): môi trường, không phải mã.
+  - Bài nhịp: đồng hồ ảo tiến từng nấc, không tiến liên tục. Một lượt hỏng nối DB mất ~1 s thật; tiến liên tục thì mã cũ vẫn xanh.
+- **Còn lại.** Lượt đỉnh lúc máy tải cực cao vẫn có thể chạm 300 s — giờ lượt sau vẫn nghỉ đủ 5 phút. Chưa đụng: `CardRoundPostsWhatItsRowsSay`
+  ~10 s, `TransactionSumsToZeroPerAsset` ~9,5 s, `CardSittingPaysBackItsChips` ~8,2 s. (d) hit-keeper 160–305 % CPU: lead ghi để báo chủ.
+  Sau deploy, kiểm: dòng "Reconciliation timing" ba lượt đầu; `EXPLAIN` theo VAN-HANH §6 (mục "năm câu viết lại").
+
 ## 2026-12-14 — Lead: gộp nhánh `ops/live-chrome-light` (main khớp VPS) + hit-keeper 4 khung/giây; soát đối kháng và deploy Bắn Cá B0 + B1
 
 - **`ops/live-chrome-light` vào main** (chờ gộp từ 22/11; cherry-pick 3b76d8cf..8fffc34b → `5a04d585`..`503eeb9a`).

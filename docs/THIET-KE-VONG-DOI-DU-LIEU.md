@@ -237,7 +237,7 @@ Giả định:
 
 | Bảng | Ghi | Đọc |
 |---|---|---|
-| `ledger.entry`, `ledger.transaction` | `PostgresLedger` (một cửa) | đối soát toàn lịch sử mỗi 5 phút (`INF/Reconciliation/LedgerReconciler*.cs`); Lịch sử chơi hồ sơ ≤ 60 phút (`INF/Lobby/GameHistory.cs:240-248`); `BotReportQuery` |
+| `ledger.entry`, `ledger.transaction` | `PostgresLedger` (một cửa) | đối soát toàn lịch sử mỗi lượt, nghỉ 5 phút giữa hai lượt (`INF/Reconciliation/LedgerReconciler*.cs`); Lịch sử chơi hồ sơ ≤ 60 phút (`INF/Lobby/GameHistory.cs:240-248`); `BotReportQuery` |
 | `game.crowd_chunk`, `game.bet` | lô cược Tài Xỉu, gồm cả quỹ đám đông | 1007 chi tiết phiên (`GH/Games/TaiXiu/TaiXiuQueries.cs:18` → `INF/Games/TaiXiu/TaiXiuRoundStore.cs:1271`, ≤ 20.000 cược); xếp hạng ngày (`TaiXiuRankingStore.cs:14`); đối soát |
 | `game.card_round`, `card_round_seat` | `CardTableStore` | lịch sử ván admin (`CardRoundsAdmin.cs:82`); thống kê admin ≤ 92 ngày (`CardStatsAdmin.cs:77/146/198`); `DealLevers` mỗi 2 s (`INF/Tables/CardDealLevers.cs:133-145`); đối soát |
 | `game.card_seat`, `card_table`, `card_buy_in` | khung bàn bài | bàn đang mở; đối soát ví bàn (`LedgerReconciler.CardTables.cs`) |
