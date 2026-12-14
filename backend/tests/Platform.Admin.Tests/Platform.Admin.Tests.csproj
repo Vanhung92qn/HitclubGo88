@@ -30,6 +30,12 @@
     <Compile Include="..\Platform.Ledger.Tests\Infrastructure\SeverableTcpProxy.cs" Link="Infrastructure\SeverableTcpProxy.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Operations\ProductionSample.cs" Link="Infrastructure\ProductionSample.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Lobby\BannerPictures.cs" Link="Infrastructure\BannerPictures.cs" />
+    <!-- Tài Xỉu MD5's rounds and fund through the real stores, beside the admin's house fund endpoints (HouseFundEndpointTests). -->
+    <Compile Include="..\Platform.Ledger.Tests\TaiXiu\TaiXiuWorld.cs" Link="Infrastructure\TaiXiuWorld.cs" />
+    <Compile Include="..\Platform.Ledger.Tests\TaiXiu\TaiXiuMd5World.cs" Link="Infrastructure\TaiXiuMd5World.cs" />
+    <Compile Include="..\Platform.Ledger.Tests\Correctness\TestLedgers.cs" Link="Infrastructure\TestLedgers.cs" />
+    <Compile Include="..\Platform.Ledger.Tests\Correctness\Backends.cs" Link="Infrastructure\Backends.cs" />
+    <Compile Include="..\Platform.Ledger.Tests\Outbox\OutboxTestSupport.cs" Link="Infrastructure\OutboxTestSupport.cs" />
   </ItemGroup>
 
 </Project>

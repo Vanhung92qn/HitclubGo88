@@ -56,6 +56,8 @@ public static class BackofficeServiceCollectionExtensions
         services.AddSingleton<CardOperationsAdmin>();
         services.AddSingleton<TrenDuoiAdmin>();
         services.AddSingleton<BanCaAdmin>();
+        // The house funds of the games only some portals serve (V582): the endpoint pages a fund the portal serves alone.
+        services.AddSingleton<HouseFundAdmin>();
         services.AddSingleton<SicboResultAdmin>();
         services.AddSingleton<XiDachResultAdmin>();
         services.AddSingleton<PokerAofAdmin>();

@@ -3,6 +3,41 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Tài Xỉu MD5 bước M4.2: admin xin lệnh quỹ qua trang, worker thực hiện (nhánh `portal/tx-md5`)
+
+- **Vì sao:** plan M4, Q4 (step-up Always) và điều kiện 1 lead chốt lại: lệnh rút chỉ cần số dư quỹ dưới khoá; không trừ reserve, không
+  thêm phép khẳng định ký quỹ trong `MoveAsync` (bất biến ký quỹ là việc của đối soát).
+- **Reserve nằm ở ký quỹ của ván, không ở quỹ; lệnh rút chỉ cần số dư quỹ dưới khoá.** Mỗi lô cược chuyển phần reserve tăng thêm từ quỹ
+  sang ký quỹ ngay trong giao dịch của lô (`TaiXiuMd5RoundStore.cs:1100-1108`). `HouseFundStore.MoveAsync` đọc số dư quỹ dưới khoá của cả
+  hai tài khoản và từ chối khi số dư âm (`HouseFundStore.cs:133-136`). Trừ reserve thêm một lần nữa là tính hai lần. Lead từng đề nghị
+  vậy rồi tự rút lại; ghi đây để người soát sau không vấp.
+- **Tệp:**
+  - `HouseFundAdmin` (Infrastructure/Backoffice): đọc bảng quỹ; `RequestAsync` = INSERT … ON CONFLICT (request_id) DO NOTHING + audit
+    `game.fund.move.request`, cùng một giao dịch.
+  - `AdminHouseFundEndpoints` (tệp mới, không đụng tệp nóng `AdminGameEndpoints`): `GET /api/admin/games/{id}/house-fund` (Read) và
+    `POST …/house-fund/moves` (SuperadminWrite + step-up Always + CSRF). Cả hai trả 404 khi `PortalGames.Serves(id)` sai. Tên tệp theo
+    thứ nó phục vụ (quỹ nhà cái, không riêng MD5), khác tên tạm `AdminTaiXiuMd5Endpoints` trong plan.
+  - Bài `HouseFundEndpointTests` (Admin, 4 bài, host Hitclub + worker thật). Admin.Tests nối thêm `TaiXiuMd5World`, `TaiXiuWorld`,
+    `TestLedgers`, `Backends`, `OutboxTestSupport`.
+- **Nghiệp vụ:**
+  - Trang chỉ ghi lệnh CHỜ, trả 202 kèm id. Worker thực hiện hoặc từ chối; trang đọc câu trả lời trên bảng.
+  - Cùng requestId, cùng nội dung ⇒ cùng lệnh (202). Cùng requestId, khác số tiền hay ghi chú ⇒ 409 `request_conflict`.
+  - Số tiền 0 hoặc |số| > 2^53−1 ⇒ 400 `bad_amount`; ghi chú rỗng hoặc > 500 ký tự ⇒ 400 `bad_note`.
+- **Bài 1→5 của lead** (lệnh ghi qua endpoint thật, worker thật):
+  1. nạp F;
+  2. cược Tài 10.000 ⇒ R = 9.800, quỹ F−R, ký quỹ 19.800;
+  3. rút F ⇒ Refused, quỹ và ký quỹ không đổi;
+  4. rút F−R ⇒ Done, quỹ 0;
+  5. Tài thắng ⇒ người chơi nhận 19.800, đối soát sạch.
+- **Đột biến** (bốn cái chạy cùng lúc, mỗi cái đỏ ở đúng bài của nó):
+  - **M2a**, `released = 0` (lô cược không chuyển reserve): bước 2 đỏ (quỹ 1.000.000 / ký quỹ 10.000 thay vì 990.200 / 19.800).
+    **M2a'** = M2a + bỏ phép kiểm bước 2: bước 3 thành Done `(1, null)` thay vì Refused, đỏ, đúng như lead tả.
+  - **M2b**, không so nội dung khi trùng khoá: bài 409 đỏ.
+  - **M2c**, audit ghi sau commit: bài "audit không ghi được thì lệnh cũng không" đỏ (có 1 lệnh, không audit). Lỗi giữa chừng tạo bằng một
+    trigger thử trên `audit.event`.
+  - **M2d**, bỏ cổng `Served`: Sunwin đọc được bảng quỹ 2100 (200), đỏ.
+  - Khôi phục; kiểm xanh chung với bước 3 (mục M4.3).
+
 ## 2026-12-15 — Tài Xỉu MD5 bước M4.1: V582, khoá của lệnh quỹ, admin ghi lệnh chờ, cửa đọc quỹ (nhánh `portal/tx-md5`)
 
 - **Vì sao:** plan M4, lead cổng duyệt các câu Q2, Q5 và điều kiện 2:

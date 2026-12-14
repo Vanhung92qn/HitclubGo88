@@ -8,8 +8,8 @@ using Platform.Ledger.Tests.Infrastructure;
 namespace Platform.Admin.Tests;
 
 /// <summary>
-/// <c>GET /api/admin/portal-games</c> through the real admin host and database (the portals' lead, 2026-12-14; M4 step 0 of the Tài Xỉu
-/// MD5 lane): the games only some portals serve that this portal's hosts serve, from the portal layer's one table the game host composes
+/// <c>GET /api/admin/portal-games</c> through the real admin host and database (the portals' lead, approving the M4 plan of the Tài
+/// Xỉu MD5 lane: its step 0): the games only some portals serve that this portal's hosts serve, from the portal layer's one table the game host composes
 /// them from (PortalGames). The panel shows such a game's page only when its id is in the answer.
 /// </summary>
 public sealed class PortalGameEndpointTests(PostgresFixture fixture)
