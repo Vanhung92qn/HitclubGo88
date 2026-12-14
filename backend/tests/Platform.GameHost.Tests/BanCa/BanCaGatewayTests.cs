@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Globalization;
 using System.Net;
 using System.Net.WebSockets;
 using System.Text.Json.Nodes;
@@ -385,10 +387,20 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
     // Shooting (plan step E)
     // -----------------------------------------------------------------------------------------------------------------
 
+    /// <summary>
+    /// A seat's fires and hits through its socket, each bullet the desk took charged once and settled once. The desk may refuse a fire
+    /// for its pace (BulletBook: faster than a client fires, more in flight than a client holds — dropped silently, as from a client
+    /// that far ahead), which a machine whose CPU is saturated makes happen: the bullets settled are those it TOOK, as a second seat at
+    /// the desk hears them relayed (2005, BanCaSeat.Fire: to the others only). A bullet taken and never settled is what this test is
+    /// for; one refused for its pace was never the desk's. A desk still taking fires when the wait is up is behind, and fails as such,
+    /// never as a bullet not settled. Either way the failure says how many were sent, taken, written and settled.
+    /// </summary>
     [Fact]
     public async Task Fires_and_hits_through_the_socket_settle_bullet_by_bullet()
     {
         const int Shots = 120;
+        // Fewer taken than this and the test proves too little: it fails as refused for its pace, not as a fault of the money.
+        const int LeastTaken = 100;
         const long Bet = 100;
         await using var host = await HostAsync();
         var player = await host.SignUpAsync("bancagw14", "shooter1");
@@ -401,6 +413,15 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
         var session = (await store.FindOpenAsync(player.PlayerId, Ct))!;
         var desk = (await store.ReadDeskAsync(session.DeskId, Ct))!;
         var world = ThiemThu.WorldOf(desk.Seed, RoomKind.Normal);
+
+        // A second player at the same desk, who never fires: it hears each fire the desk took.
+        var watcher = await host.SignUpAsync("bancagw15", "watcher1");
+        await using var watcherLobby = await host.ConnectAsync(Lobby(watcher.Tokens.AccessToken));
+        await using var watching = await host.ConnectAsync(await EnterAsync(watcherLobby));
+        await watching.SendAsync(BanCaWire.GameJoinDesk, new JsonObject { ["dId"] = "" });
+        await watching.ReceiveUntilAsync(BanCaWire.GameBoard);
+        Assert.Equal(session.DeskId, (await store.FindOpenAsync(watcher.PlayerId, Ct))!.DeskId);
+        var relayed = watching.Listen();
         var heard = seat.Listen();
 
         // As the client: a fire, then its one hit on a fish swimming now — Date.now() ids sent as float64 (msgpack-lite).
@@ -421,18 +442,53 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
 
         // A second hit of a bullet already hit counts for nothing.
         await seat.SendAsync(BanCaWire.GameCatchFish, new JsonObject { ["fid"] = 1, ["mult"] = Bet, ["bid"] = (double)firstId, ["fty"] = 0, ["sid"] = 0 });
-        await host.UntilAsync($"SELECT count(*) = {Shots} FROM game.banca_bullet WHERE session_id = {session.Id} AND outcome IS NOT NULL");
-        await Task.Delay(TimeSpan.FromSeconds(1), Ct);
 
-        // Every bullet charged once and resolved once; every catch paid bet x multiplier, once per fish.
+        // Until the desk has taken no new fire for a second AND every bullet it took is written and settled (20 s at most). Equal
+        // counts alone do not end the wait: a desk behind on its queue shows taken = written = settled while it still takes fires.
+        // Only a count of fires that stood still for that second can be short of written or settled.
+        int Taken() => relayed.Count(frame => Id(frame) == BanCaWire.GameFire && frame["content"]!["bid"]!.GetValue<long>() - firstId is >= 0 and < Shots);
+        async Task<(int Taken, long Written, long Settled)> CountsAsync()
+        {
+            var taken = Taken();
+            var rows = (await host.Db.ScalarAsync<string>($"SELECT count(*) || ':' || count(outcome) FROM game.banca_bullet WHERE session_id = {session.Id}")).Split(':');
+            return (taken, long.Parse(rows[0], CultureInfo.InvariantCulture), long.Parse(rows[1], CultureInfo.InvariantCulture));
+        }
+
+        var waitFor = Patience;
+        var stillFor = TimeSpan.FromSeconds(1);
+        var waited = Stopwatch.StartNew();
+        var sinceTaken = Stopwatch.StartNew();
+        var counts = await CountsAsync();
+        var still = TimeSpan.Zero;
+        while ((counts.Written != counts.Taken || counts.Settled != counts.Taken || still < stillFor) && waited.Elapsed < waitFor)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(100), Ct);
+            var next = await CountsAsync();
+            if (next.Taken != counts.Taken)
+            {
+                sinceTaken.Restart();
+            }
+
+            counts = next;
+            still = sinceTaken.Elapsed;
+        }
+
+        var told = $"sent {Shots}, taken {counts.Taken} (relayed 2005; none new for {still.TotalSeconds:0.0} s), written {counts.Written}, settled {counts.Settled}, after {waited.Elapsed.TotalSeconds:0.0} s";
+        TestContext.Current.TestOutputHelper?.WriteLine(told);
+        Assert.True(still >= stillFor, $"still taking fires after {waitFor.TotalSeconds:0} s (desk behind): {told}");
+        Assert.True(counts.Written == counts.Taken && counts.Settled == counts.Taken, $"taken but not settled within {waitFor.TotalSeconds:0} s: {told}");
+        Assert.True(counts.Taken >= LeastTaken, $"refused for its pace (fewer than {LeastTaken} taken; no fault of the money): {told}");
+        var taken = counts.Taken;
+
+        // Every bullet taken charged once and resolved once; every catch paid bet x multiplier, once per fish.
         var sums = await host.Db.ScalarAsync<string>($"SELECT concat_ws('|', staked, won, refunded, buy_in + top_ups - staked + won + refunded) FROM game.banca_session WHERE id = {session.Id}");
         var kills = await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.banca_kill WHERE session_id = {session.Id}");
         var won = await host.Db.ScalarAsync<long>($"SELECT coalesce(sum(won), 0)::bigint FROM game.banca_kill WHERE session_id = {session.Id} AND won = bet * multiplier AND bet = {Bet}");
         var escrow = await host.Db.ScalarAsync<long>($"SELECT balance FROM ledger.account WHERE kind = 72 AND owner_id = {session.Id}");
-        Assert.Equal($"{Shots * Bet}|{won}|0|{Grant - (Shots * Bet) + won}", sums);
-        Assert.Equal(Grant - (Shots * Bet) + won, escrow);
+        Assert.Equal($"{taken * Bet}|{won}|0|{Grant - (taken * Bet) + won}", sums);
+        Assert.Equal(Grant - (taken * Bet) + won, escrow);
         Assert.Equal(kills, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.banca_bullet WHERE session_id = {session.Id} AND outcome = 2"));
-        Assert.True(kills > 0, "with 120 hits at 96 % a catch happens");
+        Assert.True(kills > 0, $"with {taken} hits at 96 % a catch happens");
 
         // The desk heard each catch once (2007), then the wallet (2037) as the escrow stands.
         var frames = heard.ToList();

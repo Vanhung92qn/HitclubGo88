@@ -3,6 +3,36 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Bắn Cá: bài bắn qua socket đếm theo số viên bàn đã NHẬN, không hằng 120 (chỉ test; lead cổng giao 15/12)
+
+- **Việc**: `BanCaGatewayTests.Fires_and_hits_through_the_socket_settle_bullet_by_bullet` đỏ ở máy lead lúc CPU bão hoà (B3: 4/11 lượt,
+  base b022c857: 0/5, p ≈ 0,18), luôn ở cùng chỗ: chờ 120 viên có kết quả quá 20 s. Không phép so tiền nào sai.
+- **Gốc (giả thuyết, lead chung đồng ý)**: bàn bỏ lặng lẽ viên bắn quá nhịp (`BulletBook`: `TooFast`, `TooMany` — tối đa 24 viên đang
+  bay; `BanCaSeat.Fire`). Viên bị bỏ không bao giờ có dòng `banca_bullet` ⇒ đếm "= 120" không bao giờ đúng. B3 không đổi đường nhận đạn.
+- **Vá (chỉ test, `BanCaGatewayTests.cs`)**:
+  - Một người chơi thứ hai ngồi cùng bàn, không bắn. Nó nghe khung 2005 của từng viên bàn đã nhận. Khung này chỉ gửi cho người **khác**
+    (`_desk.TellOthers`), nên socket của người bắn không đếm được.
+  - Bài chờ (≤ 20 s) tới khi số dòng và số có kết quả bằng số viên đã nhận, **và** số khung 2005 đứng yên đủ 1 s (đọc 100 ms một
+    lần; khung mới đến thì đếm lại từ đầu). Ba số bằng nhau thôi chưa đủ: bàn còn viên xếp hàng cũng có lúc đạt "87 = 87 = 87"
+    (lead soát bản đầu bắt được — bản đầu thoát ngay lần đầu ba số bằng nhau). Mọi phép so tiền tính theo số đã nhận × mức đạn.
+  - Ba nhãn đỏ, theo thứ tự:
+    - hết 20 s mà khung 2005 chưa đứng yên ⇒ "still taking fires after 20 s (desk behind)";
+    - đã đứng yên mà số đã ghi / đã quyết toán < số nhận ⇒ "taken but not settled";
+    - nhận ít hơn 100/120 ⇒ "refused for its pace … no fault of the money".
+  - Mỗi nhãn ghi đủ: gửi, nhận (2005), đứng yên bao lâu, đã ghi, đã quyết toán, chờ bao lâu. Lần chạy xanh cũng ghi dòng này ra
+    đầu ra của bài (`TestOutputHelper`).
+- **Đột biến** (sửa tạm trong bài, khôi phục bằng ghi tệp mới):
+  - (a) viên thứ 61 mang mức đạn phòng không có (bàn bỏ lặng lẽ) ⇒ XANH, "taken 119 … settled 119";
+  - (b) viên thứ 61 được nhận mà không bao giờ trúng (không quyết toán) ⇒ ĐỎ "taken but not settled within 20 s: sent 120, taken 120
+    (relayed 2005; none new for 20.1 s), written 120, settled 119";
+  - (c) thời gian chờ còn 0 (vòng chờ thoát ngay sau lần đọc đầu) ⇒ ĐỎ đúng nhãn "still taking fires after 0 s (desk behind): … taken
+    120 … written 115, settled 115". Cùng đột biến trên bản đầu ra nhãn SAI "taken but not settled … written 115, settled 115, relayed
+    a second later 120" — đúng triệu chứng lead thấy.
+- **Lượt cuối**: build `--no-incremental` 0/0, chỉ chạy bài này: xanh "taken 120 (none new for 1.0 s) … settled 120, after 1.0 s".
+  - Tải lúc chạy: CPU 40 → 100 % (đo sau bài: 22 tiến trình dotnet), RAM trống 4,9–5,6 GB.
+  - Bản đầu đã xanh ở CPU 96 %, 67–93 % và 46–54 %.
+- **Còn mở**: lý do từng viên bị bỏ (`FireRefusal`) không ra ngoài bàn; muốn đếm theo lý do thì phải đổi mã sản phẩm — để sau.
+
 ## 2026-12-15 — Tài Xỉu MD5 bước M4.6: tài liệu quản trị 2100 (nhánh `portal/tx-md5`)
 
 - **Hợp đồng** `docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md` §12 Quản trị (mới):
