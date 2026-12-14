@@ -54,6 +54,12 @@ Mục mới nhất ở trên cùng.
     (tổng 4 thay 3); bài XĐ một người chơi xanh (đúng: không có ván người khác để lộ).
   Sau khôi phục: bài đích 4/4 (GameHost) + 14/14 (Identity) xanh. Chỗ đua ở trên không có đột biến: nó không tất định — bài e2e đòi khung
   `rmT` sau khi Dealer mở ván nên lần nào đua trúng thì đỏ, nhưng không chứng minh được mỗi lần. Đây là chữ hiển thị, không phải đường tiền.
+- **Bài Rồng Hổ Live (commit riêng `e577362a`, lead cổng duyệt):** hai chỗ chập chờn dưới tải, không phải lỗi game. `RongHoLive.cs:72`: bàn
+  đọc lại mỗi 500 ms, một lần đọc giữa hai cược cho thấy Rồng 100 000 mà đã đủ hai cửa ⇒ bài nay chờ Rồng 110 000. `:159`: khoảng trống trước
+  ván sau có thể kể thành nhiều khung `starting` ⇒ bài nay đòi mọi trạng thái trước `betting` của ván sau đều là `starting` của khoảng trống.
+  Chỉ chạy bài đó 10 lượt: trước (cây `44b240c0`; CPU 52%, trống 8,5 GB, 39 tiến trình dotnet) 7/10, đỏ ở lượt 4, 7, 8, cả ba
+  `ArgumentOutOfRangeException` ở `:159`, 22–70 s một lượt; sau (cây `e577362a`; lúc bắt đầu CPU 100%, trống 2 GB, 22 tiến trình dotnet,
+  lúc xong CPU 48%, 3,2 GB, 3) 10/10, 23–35 s một lượt.
 
 ## 2026-12-14 — Tài Xỉu MD5 bước M3d, commit 3: dòng lỗi của lượt chuyển quỹ được gộp (nit soát của lead) (nhánh `portal/tx-md5`)
 
