@@ -4,6 +4,7 @@ using Games.TienLen;
 using Platform.GameHost.Tables;
 using Platform.Protocol.Tables;
 using Platform.Protocol.TienLen;
+using Platform.Protocol.TienLen.StakeMultiples;
 
 namespace Platform.GameHost.Games.TienLen;
 
@@ -127,21 +128,31 @@ internal sealed record WatchFrame(PublicView View, ImmutableArray<DealtSeat> Sea
 /// </param>
 /// <param name="ChoppedSeat">The seat chopped, who pays <paramref name="ChopAmount"/>: the generation-B wire names its player (<c>fP.puid</c>).</param>
 /// <param name="Wire">The wire the table is told on (<see cref="TableWireKind"/>).</param>
-internal sealed record PlayedFrame(CardsPlayed Played, ImmutableArray<DealtSeat> Seats, long? ChopAmount, int? ChoppedSeat, TableWireKind Wire) : TableFrame
+/// <param name="FreeTrick">The next seat leads a free trick, in a round played until every place is taken: <c>nR</c> (<see cref="StakeMultiplesFrames.FreeTrick"/>).</param>
+internal sealed record PlayedFrame(CardsPlayed Played, ImmutableArray<DealtSeat> Seats, long? ChopAmount, int? ChoppedSeat, TableWireKind Wire, bool FreeTrick) : TableFrame
 {
-    public override JsonArray ToWire() => TienLenFrames.Played(
-        TienLenWireValues.Player(Seats, Played.Seat),
-        TienLenWireValues.Codes(Played.Play.Cards),
-        TienLenWireValues.Player(Seats, Played.NextSeat),
-        ChopAmount,
-        ChopAmount is null || ChoppedSeat is not { } chopped ? null : TienLenWireValues.Player(Seats, chopped),
-        Wire);
+    public override JsonArray ToWire()
+    {
+        var frame = TienLenFrames.Played(
+            TienLenWireValues.Player(Seats, Played.Seat),
+            TienLenWireValues.Codes(Played.Play.Cards),
+            TienLenWireValues.Player(Seats, Played.NextSeat),
+            ChopAmount,
+            ChopAmount is null || ChoppedSeat is not { } chopped ? null : TienLenWireValues.Player(Seats, chopped),
+            Wire);
+        return FreeTrick ? StakeMultiplesFrames.FreeTrick(frame) : frame;
+    }
 }
 
 /// <summary>251 for a pass — a player's, or the machine's for a seat whose time ran out: the same frame.</summary>
-internal sealed record PassedFrame(long PlayerId, long NextPlayerId, TableWireKind Wire) : TableFrame
+/// <param name="FreeTrick">The pass ended the trick in a round played until every place is taken: <c>nR</c>.</param>
+internal sealed record PassedFrame(long PlayerId, long NextPlayerId, TableWireKind Wire, bool FreeTrick) : TableFrame
 {
-    public override JsonArray ToWire() => TienLenFrames.Passed(PlayerId, NextPlayerId, Wire);
+    public override JsonArray ToWire()
+    {
+        var frame = TienLenFrames.Passed(PlayerId, NextPlayerId, Wire);
+        return FreeTrick ? StakeMultiplesFrames.FreeTrick(frame) : frame;
+    }
 }
 
 /// <summary>
@@ -153,12 +164,21 @@ internal sealed record PassedFrame(long PlayerId, long NextPlayerId, TableWireKi
 /// make this event and its outcome, and they make them when a seat played its last card or won at the deal. (WHICH
 /// round's end it is the type does not say — the round tells its own: TienLenRound, pinned by TienLenPlugInTests.)
 /// </param>
-internal sealed record ResultFrame(RoundFinished Finished, ImmutableArray<DealtSeat> Seats, ImmutableArray<SeatPayout> Settled) : TableFrame
+/// <param name="Losses">
+/// <c>lT</c> of a round played until every place is taken, by ascending seat: the mark the rules and the settlement give each seat
+/// (TienLenRound.LossMarks). Empty for every other round.
+/// </param>
+internal sealed record ResultFrame(RoundFinished Finished, ImmutableArray<DealtSeat> Seats, ImmutableArray<SeatPayout> Settled, ImmutableArray<LossMark> Losses) : TableFrame
 {
     private RoundOutcome Outcome => Finished.Outcome;
 
     public override JsonArray ToWire()
     {
+        if (Outcome.Rules.RoundEnding == RoundEnding.AllPlaced)
+        {
+            return Places();
+        }
+
         if (Outcome.InstantWin is { } kind)
         {
             // No fP: a row for every seat dealt in, the winner too, each with its thirteen cards.
@@ -187,6 +207,49 @@ internal sealed record ResultFrame(RoundFinished Finished, ImmutableArray<DealtS
             ]);
     }
 
+    /// <summary>
+    /// The 252 of a round played until every place is taken (Miền Nam, 3001: <see cref="StakeMultiplesFrames"/>): <c>fP</c> the play that
+    /// ended it and its seat, a row for every other seat with its place — a seat knocked out below every place, by ascending seat —
+    /// and every row's mark. After an instant win, the instant win's rows with their marks.
+    /// </summary>
+    private JsonArray Places()
+    {
+        if (Losses.Length != Outcome.Hands.Length)
+        {
+            throw new InvalidOperationException("A round played until every place is taken has a loss mark for every seat.");
+        }
+
+        if (Outcome.InstantWin is { } kind)
+        {
+            return StakeMultiplesFrames.InstantWin(
+                [
+                    .. Outcome.Hands.Select(hand => new TienLenInstantWinRow(
+                        TienLenWireValues.Player(Seats, hand.Seat),
+                        Paid(hand.Seat).BalanceAfter,
+                        Paid(hand.Seat).Net,
+                        TienLenWireValues.Codes(hand.Hand),
+                        hand.Seat == Outcome.WinnerSeat ? (int)kind : null)),
+                ],
+                Losses);
+        }
+
+        var ender = Outcome.LastPlaySeat ?? throw new InvalidOperationException("A round that was played ends on a seat's play.");
+        var last = Outcome.LastPlay ?? throw new InvalidOperationException("A round that was played ends on a play.");
+        var places = Outcome.Places.AddRange(Outcome.NeverPlayed);
+        return StakeMultiplesFrames.Finished(
+            new StakeMultiplesEnder(
+                TienLenWireValues.Player(Seats, ender), TienLenWireValues.Codes(last.Cards), places.IndexOf(ender) + 1, Paid(ender).BalanceAfter, Paid(ender).Net),
+            [
+                .. Outcome.Hands.Select((hand, index) => (hand, index)).Where(each => each.hand.Seat != ender).Select(each => new StakeMultiplesSeatResult(
+                    TienLenWireValues.Player(Seats, each.hand.Seat),
+                    places.IndexOf(each.hand.Seat) + 1,
+                    TienLenWireValues.Codes(each.hand.Hand),
+                    Losses[each.index],
+                    Paid(each.hand.Seat).BalanceAfter,
+                    Paid(each.hand.Seat).Net)),
+            ]);
+    }
+
     private SeatPayout Paid(int seat)
     {
         foreach (var row in Settled)
@@ -202,9 +265,9 @@ internal sealed record ResultFrame(RoundFinished Finished, ImmutableArray<DealtS
 }
 
 /// <summary>The result of a finished round: its 252, built when the settlement has committed and from what it wrote.</summary>
-internal sealed class TienLenResult(RoundFinished finished, ImmutableArray<DealtSeat> seats) : IRoundResult
+internal sealed class TienLenResult(RoundFinished finished, ImmutableArray<DealtSeat> seats, ImmutableArray<LossMark> losses) : IRoundResult
 {
-    public TableFrame Tell(ImmutableArray<SeatPayout> settled) => new ResultFrame(finished, seats, settled);
+    public TableFrame Tell(ImmutableArray<SeatPayout> settled) => new ResultFrame(finished, seats, settled, losses);
 }
 
 /// <summary>From the rules' values to the wire's: a set of cards as codes, a seat as its player.</summary>

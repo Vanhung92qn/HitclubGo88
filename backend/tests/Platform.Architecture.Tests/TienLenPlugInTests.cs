@@ -33,10 +33,11 @@ public sealed partial class TienLenPlugInTests
     /// What a frame for EVERYBODY may hold: players, amounts, the rules' event of a play or of a round's end, the rules' view of
     /// the round as everybody sees it (a watcher's snapshot: no room for a hand), who sits where, the settlement's rows, the
     /// table's plain snapshot, a time — and, as Sâm Lốc's (SamLocPlugInTests), a seat's number (the seat a chop names) and the
-    /// wire the table is told on.
+    /// wire the table is told on; for Miền Nam (3001), whether a free trick follows a 251 and the loss mark of each seat in its
+    /// 252, which the rules and the settlement give, not the cards.
     /// </summary>
     private static readonly string[] PublicValues =
-        ["long", "long?", "int?", "TableWireKind", "CardsPlayed", "RoundFinished", "PublicView", "ImmutableArray<DealtSeat>", "ImmutableArray<SeatPayout>", "TableSnapshot", "TimeSpan"];
+        ["long", "long?", "int?", "bool", "TableWireKind", "CardsPlayed", "RoundFinished", "PublicView", "ImmutableArray<DealtSeat>", "ImmutableArray<SeatPayout>", "ImmutableArray<LossMark>", "TableSnapshot", "TimeSpan"];
 
     /// <summary>What only the rules make: how a round ended, and everything they say happened in one.</summary>
     private static readonly string[] MadeByTheRules = ["RoundOutcome", "RoundStarted", "CardsPlayed", "TurnPassed", "TrickReset", "RoundFinished"];

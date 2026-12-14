@@ -53,7 +53,7 @@ internal sealed class TienLenGame(int gameId, TableWireKind wire) : ITableGame, 
     /// </summary>
     internal static object DealtHere { get; } = new DealtHereMark();
 
-    private readonly TienLenVariant _variant = TienLenVariants.Of(gameId);
+    private readonly TienLenVariant _variant = Served(TienLenVariants.Of(gameId));
 
     public int GameId => _variant.GameId;
 
@@ -118,6 +118,24 @@ internal sealed class TienLenGame(int gameId, TableWireKind wire) : ITableGame, 
 
     /// <summary>Tiến Lên's table snapshot is the plain one: no field of its own beyond what a resuming seat's frame adds.</summary>
     public JsonArray Snapshot(TableSnapshot table) => TableFrames.Snapshot(table);
+
+    /// <summary>
+    /// The version, once it is known to hold every stake served at every table size: a stake it cannot hold — an odd one where a unit
+    /// is half a stake (Miền Nam, 3001: "Heo đen: 1/2 lần tiền cược") — makes its hold throw, and the game is never made. A table is
+    /// never opened at a stake whose round could not be held.
+    /// </summary>
+    private static TienLenVariant Served(TienLenVariant variant)
+    {
+        foreach (var stake in Stakes)
+        {
+            for (var dealt = TienLenRules.Deal.MinimumPlayers; dealt <= TienLenRules.Deal.MaximumPlayers; dealt++)
+            {
+                variant.HoldFor(stake, dealt);
+            }
+        }
+
+        return variant;
+    }
 
     /// <summary>The table's first round: the frame hands a game no memory before it has dealt once.</summary>
     private static bool IsOpening(DealRequest request)

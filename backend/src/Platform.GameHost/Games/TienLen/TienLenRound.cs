@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Collections.Immutable;
 using System.Text.Json.Nodes;
 using Games.TienLen;
@@ -5,6 +6,7 @@ using Platform.GameHost.Realtime;
 using Platform.GameHost.Tables;
 using Platform.Protocol.Tables;
 using Platform.Protocol.TienLen;
+using Platform.Protocol.TienLen.StakeMultiples;
 
 namespace Platform.GameHost.Games.TienLen;
 
@@ -28,8 +30,10 @@ namespace Platform.GameHost.Games.TienLen;
 /// Platform.Architecture.Tests, TienLenPlugInTests) — and guarded by the two scans of every frame in
 /// Platform.GameHost.Tests (TienLenTableRunTests). Keep both when this file changes.</para>
 /// <para><b>Rule events to frames, one to one</b> (<see cref="Told"/>; docs/HOP-DONG-TIEN-LEN.md §6.4): the deal is a 250
-/// to each seat; a play a 251 with its cards; a pass a 251 without; a new trick is NOTHING (the client counts passes);
-/// the end is the round's <see cref="RoundEnd"/>, whose 252 the table tells after the settlement.</para>
+/// to each seat; a play a 251 with its cards; a pass a 251 without; a new trick is NOTHING (the client counts passes) —
+/// in a round played until every place is taken (Miền Nam, 3001; docs/cong/go88/HOP-DONG-BAN-CHOI.md §9.3) it is the mark
+/// <c>nR</c> on the step's 251, and a seat that goes out or is knocked out is nothing either; the end is the round's
+/// <see cref="RoundEnd"/>, whose 252 the table tells after the settlement.</para>
 /// <para><b>Total.</b> <see cref="Handle"/> answers anything a player sends with a refusal in the contract's words or
 /// with a move: the body is read by <see cref="CardCodes"/>, which takes an array of one to thirteen whole numbers and
 /// nothing else, and every judgement after it is the rules', whose refusals are values. <see cref="Begin"/> and
@@ -41,6 +45,14 @@ namespace Platform.GameHost.Games.TienLen;
 /// </remarks>
 internal sealed class TienLenRound : ITableRound, IWatchedRound, IRecordedRound
 {
+    // The lines of thối: a two or a bomb still held at the end (Games.TienLen, TienLenSettlement.AddPenaltyLines).
+    private static readonly FrozenSet<SettlementReason> HeldReasons = FrozenSet.Create(
+        SettlementReason.HeldRedTwo,
+        SettlementReason.HeldBlackTwo,
+        SettlementReason.HeldThreePairStraight,
+        SettlementReason.HeldFourOfAKind,
+        SettlementReason.HeldFourPairStraight);
+
     private readonly ImmutableArray<DealtSeat> _seats;
     private readonly long _stake;
     private readonly int _rakeBasisPoints;
@@ -175,6 +187,10 @@ internal sealed class TienLenRound : ITableRound, IWatchedRound, IRecordedRound
         var next = new TienLenRound(_seats, _stake, _rakeBasisPoints, _heldPerSeat, _wire, state, transcript, toBegin: [], _clock + 1);
         var tell = ImmutableArray.CreateBuilder<Narration>();
         RoundEnd? end = null;
+
+        // A round played until every place is taken (Miền Nam, 3001) marks the step's one 251 when a free trick follows it (nR,
+        // StakeMultiplesFrames.FreeTrick): its client opens the trick on that and works out none.
+        var freeTrick = state.Rules.RoundEnding == RoundEnding.AllPlaced && events.Any(happened => happened is TrickReset);
         foreach (var happened in events)
         {
             switch (happened)
@@ -188,13 +204,18 @@ internal sealed class TienLenRound : ITableRound, IWatchedRound, IRecordedRound
 
                     break;
                 case CardsPlayed played:
-                    tell.Add(new Narration.Public(new PlayedFrame(played, _seats, chop is null ? null : ChopAmount(state, chop), chop?.ChoppedSeat, _wire)));
+                    tell.Add(new Narration.Public(new PlayedFrame(played, _seats, chop is null ? null : ChopAmount(state, chop), chop?.ChoppedSeat, _wire, freeTrick)));
                     break;
                 case TurnPassed passed:
-                    tell.Add(new Narration.Public(new PassedFrame(Player(passed.Seat), Player(passed.NextSeat), _wire)));
+                    tell.Add(new Narration.Public(new PassedFrame(Player(passed.Seat), Player(passed.NextSeat), _wire, freeTrick)));
                     break;
                 case TrickReset:
-                    // No frame: the client clears its table by counting the passes it was told.
+                    // No frame of its own: the client clears its table by counting the passes it was told — or, in a round played
+                    // until every place is taken, on the nR of the 251 just told.
+                    break;
+                case PlaceTaken or NeverPlayedOut:
+                    // No frame: the 251 of the play tells the seat's last cards, and the client counts it out (TLMN:608, 634); a seat
+                    // knocked out is told in the result (its client patch V1 stops counting it in a trick).
                     break;
                 case RoundFinished finished:
                     // No 251 for the play that ends the round: the 252 tells it, after the settlement.
@@ -203,6 +224,11 @@ internal sealed class TienLenRound : ITableRound, IWatchedRound, IRecordedRound
                 default:
                     throw new InvalidOperationException($"The rules told of {happened.GetType().Name}, and no frame is written for it.");
             }
+        }
+
+        if (freeTrick && tell.Count != 1)
+        {
+            throw new InvalidOperationException("A free trick follows one 251, the step's own.");
         }
 
         if (end is not null)
@@ -230,8 +256,22 @@ internal sealed class TienLenRound : ITableRound, IWatchedRound, IRecordedRound
             finished.Outcome.InstantWin is null ? TienLenClock.ResultPhase : TienLenClock.InstantWinResultPhase,
             new RoundRecord(RoundTranscript.Format, transcript.Encode()),
             TienLenGame.DealtHere,
-            new TienLenResult(finished, _seats));
+            new TienLenResult(finished, _seats, LossMarks(finished.Outcome, settled)));
     }
+
+    /// <summary>
+    /// The mark beside each seat of a round played until every place is taken (<c>lT</c> of its 252; StakeMultiplesFrames), by
+    /// ascending seat: "cóng" for a seat the rules knocked out, "thối" for one the settlement charged for twos or bombs it held,
+    /// none otherwise — from what the rules and the settlement say, never from the cards. Empty for every other round: its 252
+    /// has no marks.
+    /// </summary>
+    private static ImmutableArray<LossMark> LossMarks(RoundOutcome outcome, RoundSettlement settled) =>
+        outcome.Rules.RoundEnding != RoundEnding.AllPlaced
+            ? []
+            : [.. settled.Seats.OrderBy(seat => seat.Seat).Select(seat =>
+                outcome.NeverPlayed.Contains(seat.Seat) ? LossMark.NeverPlayed
+                : seat.Owes.Any(line => HeldReasons.Contains(line.Reason)) ? LossMark.Held
+                : LossMark.None)];
 
     private static RoundStep.Refused Refused(MoveRefusal refusal) => new(refusal switch
     {
@@ -239,8 +279,8 @@ internal sealed class TienLenRound : ITableRound, IWatchedRound, IRecordedRound
         MoveRefusal.MustLead => TienLenWords.MustLead,
 
         // Only under rules that forbid leading four pair-straights (StakeMultiples, 3001); LightBombs and HeavyBombs allow it
-        // (docs/cong/SO-LUAT-NHOM-A.md §7). The words of 3001's own refusal are its wire's (step B5).
-        MoveRefusal.FourPairStraightLead => TienLenWords.BadPlay,
+        // (docs/cong/SO-LUAT-NHOM-A.md §7). The words are that version's rule sheet's.
+        MoveRefusal.FourPairStraightLead => TienLenWords.FourPairStraightMayNotLead,
         _ => TienLenWords.BadPlay,
     });
 

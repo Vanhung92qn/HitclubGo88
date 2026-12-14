@@ -17,4 +17,11 @@ internal static class TienLenWords
 
     /// <summary>j — a pass by the seat that leads: the table is empty and it must play.</summary>
     public const string MustLead = "Bạn đang được đánh trước, hãy ra bài.";
+
+    /// <summary>
+    /// Four pair-straights led on a free trick under rules that forbid it (Miền Nam, 3001): the sentence of its rule sheet,
+    /// "Lưu ý: 4 Đôi Thông không vô vòng tự do." (Help/luatCHoiTlmn.png of the Hitclub and Go88 clients; docs/cong/SO-LUAT-NHOM-A.md
+    /// §11.1), which the client shows as sent (docs/cong/go88/HOP-DONG-BAN-CHOI.md §9.2, cmd 1).
+    /// </summary>
+    public const string FourPairStraightMayNotLead = "4 Đôi Thông không vô vòng tự do.";
 }

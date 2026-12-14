@@ -34,6 +34,7 @@ using Platform.Protocol.Poker;
 using Platform.Protocol.SamLoc;
 using Platform.Protocol.Tables;
 using Platform.Protocol.TienLen;
+using Platform.Protocol.TienLen.StakeMultiples;
 using Platform.Protocol.XiTo;
 
 namespace Platform.GameHost.Realtime.Dialects;
@@ -104,13 +105,15 @@ internal static class SocketDialects
 
     /// <summary>
     /// The generation-B clients' card games (docs/cong/go88/HOP-DONG-BAN-CHOI.md §6): Sâm under the client's 2 is 2002 — never Sunwin's 2;
-    /// Tiến Lên Đếm Lá under the client's 1 is 2001 — never Sunwin's 1. Drawn the generation-B way (<see cref="TableWireKind.GenerationB"/>).
+    /// Tiến Lên Đếm Lá under the client's 1 is 2001 — never Sunwin's 1; Tiến Lên Miền Nam under the client's 11 is 3001. Drawn the
+    /// generation-B way (<see cref="TableWireKind.GenerationB"/>).
     /// </summary>
     internal static TableWireTable SimmsJsonTables { get; } = new(
         TableWireKind.GenerationB,
         [
             new(SamLocWire.GameId, SamLocVariants.PairStraightsGameId),
             new(TienLenWire.GameId, TienLenVariants.HeavyBombsGameId),
+            new(StakeMultiplesWire.GameId, TienLenVariants.StakeMultiplesGameId),
         ]);
 
     /// <summary>

@@ -6,6 +6,7 @@ using Platform.GameHost.Realtime.Dialects;
 using Platform.Protocol.SamLoc;
 using Platform.Protocol.Tables;
 using Platform.Protocol.TienLen;
+using Platform.Protocol.TienLen.StakeMultiples;
 
 namespace Platform.GameHost.Tests;
 
@@ -158,19 +159,26 @@ public sealed class GenerationBTableFramesTests
     }
 
     [Fact]
-    public void The_generation_b_wire_names_dem_la_2001_by_the_clients_1_and_never_takes_1_for_sunwins_tien_len()
+    public void The_generation_b_wire_names_dem_la_2001_by_the_clients_1_and_mien_nam_3001_by_its_11_and_never_takes_1_for_sunwins_tien_len()
     {
         var genB = SocketDialects.SimmsJsonTables;
         Assert.Equal(TienLenVariants.HeavyBombsGameId, genB.CanonicalOf(TienLenWire.GameId));
         Assert.Null(genB.CanonicalOf(TienLenVariants.HeavyBombsGameId));
         Assert.Equal(TienLenWire.GameId, genB.ClientOf(TienLenVariants.HeavyBombsGameId));
         Assert.Null(genB.ClientOf(TienLenVariants.LightBombsGameId));
-        Assert.Null(genB.ClientOf(TienLenVariants.StakeMultiplesGameId));
 
-        // Sunwin's: its Tiến Lên under 1; 2001 is no game of its wire.
+        // Miền Nam: the client's 11 (TLMN = 11, T642/MessageCardGameHandler.ts:91 at Go88) both ways.
+        Assert.Equal(11, StakeMultiplesWire.GameId);
+        Assert.Equal(TienLenVariants.StakeMultiplesGameId, genB.CanonicalOf(StakeMultiplesWire.GameId));
+        Assert.Equal(StakeMultiplesWire.GameId, genB.ClientOf(TienLenVariants.StakeMultiplesGameId));
+        Assert.Null(genB.CanonicalOf(TienLenVariants.StakeMultiplesGameId));
+
+        // Sunwin's: its Tiến Lên under 1; 2001 and 3001 are no games of its wire, nor 11.
         var sunwin = SocketDialects.SunwinTables;
         Assert.Equal(TienLenVariants.LightBombsGameId, sunwin.CanonicalOf(TienLenWire.GameId));
         Assert.Null(sunwin.ClientOf(TienLenVariants.HeavyBombsGameId));
+        Assert.Null(sunwin.ClientOf(TienLenVariants.StakeMultiplesGameId));
+        Assert.Null(sunwin.CanonicalOf(StakeMultiplesWire.GameId));
     }
 
     [Fact]
