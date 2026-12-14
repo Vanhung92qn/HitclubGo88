@@ -279,7 +279,15 @@ public static class Settlement
             throw new InvalidOperationException("The winner is not one seat of the round, or a seat is there twice.");
         }
 
-        if (outcome.CoveringSeat is { } covering && (covering == outcome.WinnerSeat || !seats.Contains(covering) || outcome.Ending != RoundEnding.Win))
+        // A win by a lay or a send is one only under rules that make it one.
+        var tableWin = outcome.Ending is RoundEnding.LaidWin or RoundEnding.SentWin;
+        if (tableWin && !outcome.Rules.WinsWithOneCardLeft)
+        {
+            throw new InvalidOperationException($"These rules have no {outcome.Ending}.");
+        }
+
+        if (outcome.CoveringSeat is { } covering
+            && (covering == outcome.WinnerSeat || !seats.Contains(covering) || !(outcome.Ending == RoundEnding.Win || tableWin)))
         {
             throw new InvalidOperationException($"Seat {covering} cannot cover the table for this round.");
         }

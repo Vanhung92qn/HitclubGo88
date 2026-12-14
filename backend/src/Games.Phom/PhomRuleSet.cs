@@ -2,7 +2,7 @@ namespace Games.Phom;
 
 /// <summary>
 /// The rules a round of Phỏm is played under, where the versions differ: what a card eaten costs, what a win costs, which seat
-/// covers the table for a win, and so what the server holds at the deal. Dealing, turns, eating, laying, sending, the places
+/// covers the table for a win, whether a lay or a send that leaves one card wins, and so what the server holds at the deal. Dealing, turns, eating, laying, sending, the places
 /// of a round played out and "móm" are the family's and the same in every version (<see cref="Round"/>, <see cref="Settlement"/>).
 /// A round is started with them (<see cref="Round.Start"/>), carries them to its end, and its outcome is settled by them
 /// (<see cref="RoundOutcome.Rules"/>) — so a round cannot be played under one version's rules and paid by another's. The
@@ -31,6 +31,13 @@ public abstract class PhomRuleSet
     /// —, in stakes; <paramref name="fullWin"/>: every card of the winner's hand in a meld ("ù tròn").
     /// </summary>
     public abstract int WinPriceInStakes(RoundEnding ending, bool fullWin);
+
+    /// <summary>
+    /// Whether, in its laying turn, a lay or a send that leaves a seat exactly one card — the card it would throw — wins the round
+    /// (<see cref="RoundEnding.LaidWin"/>, <see cref="RoundEnding.SentWin"/>: "ù gửi"). A lay or a send that leaves no card is
+    /// refused in every version.
+    /// </summary>
+    public abstract bool WinsWithOneCardLeft { get; }
 
     /// <summary>
     /// The most a seat can OWE in a round of <paramref name="players"/> seats, in stakes: <see cref="MostOwedPerOtherSeat"/> for

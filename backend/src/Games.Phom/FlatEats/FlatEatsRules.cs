@@ -46,6 +46,9 @@ public sealed class FlatEatsRules : PhomRuleSet
     /// </summary>
     public override int MostOwedPerOtherSeat => MostEatenStakesPerEater + WinStakes;
 
+    /// <summary>No: a lay or a send never ends the round; the seat throws its last card (docs/HOP-DONG-PHOM.md §8.1).</summary>
+    public override bool WinsWithOneCardLeft => false;
+
     public override int EatPriceInStakes(int eatenBefore, bool isFinal)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(eatenBefore);

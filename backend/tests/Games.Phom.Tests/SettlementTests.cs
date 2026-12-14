@@ -71,6 +71,10 @@ public sealed class SettlementTests
     public void An_outcome_that_no_round_ends_in_is_not_paid()
     {
         Assert.Throws<InvalidOperationException>(() => Settlement.Settle(Won(winner: 1, covering: 1), Stake, 0));
+
+        // A win by a lay or a send, under rules that have none (Sunwin's).
+        Assert.Throws<InvalidOperationException>(() => Settlement.Settle(Won(1, null, RoundEnding.LaidWin), Stake, 0));
+        Assert.Throws<InvalidOperationException>(() => Settlement.Settle(Won(1, 2, RoundEnding.SentWin), Stake, 0));
         Assert.Throws<InvalidOperationException>(() => Settlement.Settle(PlayedWithEats(0, [new(1, 0, C("7s"), true, 1)], (0, ResultPlace.First), (1, ResultPlace.Second)), Stake, 0));
         Assert.Throws<InvalidOperationException>(() => Settlement.Settle(PlayedWithEats(0, [new(0, 0, C("7s"), false, 1)], (0, ResultPlace.First), (1, ResultPlace.Second)), Stake, 0));
         Assert.Throws<InvalidOperationException>(() => Settlement.Settle(Played(0, (0, ResultPlace.First), (1, ResultPlace.None)), Stake, 0));
@@ -83,8 +87,8 @@ public sealed class SettlementTests
     private static RoundOutcome PlayedWithEats(int winner, ImmutableArray<Eat> eats, params (int Seat, ResultPlace Place)[] places) =>
         new(RoundEnding.Played, winner, winner, coveringSeat: null, [], C("Kh"), [.. places.Select(p => new SeatResult(p.Seat, CardSet.Empty, 0, p.Place, true))], eats, [], FlatEatsRules.Rules);
 
-    private static RoundOutcome Won(int winner, int? covering) =>
+    private static RoundOutcome Won(int winner, int? covering, RoundEnding ending = RoundEnding.Win) =>
         new(
-            RoundEnding.Win, winner, winner, covering, [], lastDiscard: null,
+            ending, winner, winner, covering, [], lastDiscard: null,
             [.. Enumerable.Range(0, 4).Select(seat => new SeatResult(seat, CardSet.Empty, 0, seat == winner ? ResultPlace.Win : ResultPlace.None, false))], [], [], FlatEatsRules.Rules);
 }

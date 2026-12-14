@@ -1,23 +1,30 @@
 using Games.Phom.FlatEats;
+using Games.Phom.RisingEats;
 
 namespace Games.Phom.Tests;
 
 /// <summary>
-/// Whole rounds played at random from seeded deals — 10,000 of them, two, three and four players on seats of any number.
+/// Whole rounds played at random from seeded deals — 10,000 of them under each version's rules, two, three and four players on
+/// seats of any number.
 /// The client never ends or unblocks a round by itself: a state machine that gets stuck is a frozen table with money
 /// inside, and no error anywhere. After EVERY move: the 52 cards are each in one place, the eaten cards can still be laid,
-/// nobody has more than four discards, a turn starts with a card to draw; at the end the money balances, no seat owes
-/// more than the hold, and the round's transcript plays again to the same end.
+/// nobody has more than four discards, a turn starts with a card to draw, an eat costs what the version says; at the end the
+/// right seat covers, the money balances, no seat owes more than the hold, and the round's transcript plays again to the same end.
 /// </summary>
 public sealed class RoundPropertyTests
 {
     [Theory]
-    [InlineData(2, 3_000)]
-    [InlineData(3, 3_000)]
-    [InlineData(4, 4_000)]
-    public void Every_random_round_ends_keeps_its_52_cards_balances_and_replays(int players, int rounds)
+    [InlineData(nameof(FlatEats), 2, 3_000)]
+    [InlineData(nameof(FlatEats), 3, 3_000)]
+    [InlineData(nameof(FlatEats), 4, 4_000)]
+    [InlineData(nameof(RisingEats), 2, 3_000)]
+    [InlineData(nameof(RisingEats), 3, 3_000)]
+    [InlineData(nameof(RisingEats), 4, 4_000)]
+    public void Every_random_round_ends_keeps_its_52_cards_balances_and_replays(string version, int players, int rounds)
     {
-        var random = new Random(20261026 + players);
+        var rising = version == nameof(RisingEats);
+        PhomRuleSet rules = rising ? RisingEatsRules.Rules : FlatEatsRules.Rules;
+        var random = new Random((rising ? 20261214 : 20261026) + players);
         var seen = new Dictionary<string, int>(StringComparer.Ordinal);
         void Saw(string what) => seen[what] = seen.GetValueOrDefault(what) + 1;
 
@@ -27,7 +34,7 @@ public sealed class RoundPropertyTests
             var seats = Enumerable.Range(0, Deal.MaximumPlayers).OrderBy(_ => random.Next()).Take(players).ToArray();
             int? wantedFirst = random.Next(2) == 0 ? seats[random.Next(players)] : null;
             var deal = Deal.Shuffle(seats, wantedFirst, new SeededShuffleSource(random.Next()));
-            var start = Round.Start(deal, FlatEatsRules.Rules);
+            var start = Round.Start(deal, rules);
             var state = start.State;
             var transcript = new RoundTranscript(deal);
             var outside = deal.Hands.Aggregate(CardSet.FullDeck, (deck, h) => deck.Except(h.Hand)).Except(CardSet.Of([.. deal.Stock]));
@@ -38,6 +45,7 @@ public sealed class RoundPropertyTests
             Check(state, outside, context);
 
             var moves = 0;
+            RoundState? last = null;
             while (!state.IsFinished)
             {
                 Assert.True(++moves <= 300, $"{context}: the round does not end");
@@ -60,8 +68,20 @@ public sealed class RoundPropertyTests
                 var move = RandomRounds.Choose(state, random, out var byMachine);
                 var result = Round.Apply(state, seat, move);
                 Assert.True(result.Accepted, $"{context}: seat {seat} {move} (machine {byMachine}) refused with {result.Refusal}");
-                var told = Assert.Single(result.Events);
+                var told = result.Events[0];
                 Saw(byMachine ? $"machine {move.Kind}" : move.Kind.ToString());
+
+                // A lay or a send in the laying turn that leaves one card ends the round, told after it — under the rules that say
+                // so, and then always; the hand it was laid from could have declared.
+                var leftOne = told is MeldsLaid or CardsSent && state.IsLayingTurn && result.State.HandOf(seat).Count == 1;
+                Assert.True(result.Events.Length == (leftOne && rules.WinsWithOneCardLeft ? 2 : 1), $"{context}: {string.Join(", ", result.Events)}");
+                if (result.Events.Length == 2)
+                {
+                    Assert.True(result.Events[1] is RoundFinished { Outcome: var won } && ReferenceEquals(won, result.State.Outcome), context);
+                    Assert.True(told is CardsSent || Round.Wins(state.HandOf(seat), state.SeatOf(seat).Eaten) is not null, $"{context}: a lay down to one card from a hand that cannot declare");
+                }
+
+                last = state;
                 transcript = transcript.With(seat, move, byMachine);
                 var after = result.State;
 
@@ -73,7 +93,8 @@ public sealed class RoundPropertyTests
                         break;
                     case CardEaten { Eat: var eat }:
                         Assert.True(eat.EaterSeat == seat && state.LastDiscard == (eat.VictimSeat, eat.Card), context);
-                        Assert.True(eat.IsFinal == state.IsLayingTurn && eat.PriceInStakes == (eat.IsFinal ? 4 : 1), context);
+                        Assert.True(eat.IsFinal == state.IsLayingTurn && eat.PriceInStakes == PriceOf(rising, state.Eats.Count(e => e.EaterSeat == seat), eat.IsFinal), context);
+                        Saw($"eat price {eat.PriceInStakes}");
                         Assert.True(after.SeatOf(eat.VictimSeat).Discards.Length == state.SeatOf(eat.VictimSeat).Discards.Length - 1, context);
                         Saw(eat.IsFinal ? "final eat" : "eat");
                         break;
@@ -128,6 +149,13 @@ public sealed class RoundPropertyTests
             }
             else
             {
+                // Who covers, worked out again: Sunwin, the seat three of whose cards the winner ate; Hitclub and Go88, for a win in the
+                // winner's laying turn, the seat that ate the last final card — unless the winner did.
+                var finalEat = outcome.Eats.LastOrDefault(eat => eat.IsFinal);
+                int? covering = rising
+                    ? last!.TurnSeat == outcome.WinnerSeat && last.IsLayingTurn && finalEat is not null && finalEat.EaterSeat != outcome.WinnerSeat ? finalEat.EaterSeat : null
+                    : outcome.Eats.Where(eat => eat.EaterSeat == outcome.WinnerSeat).GroupBy(eat => eat.VictimSeat).Where(eats => eats.Count() >= 3).Select(eats => (int?)eats.Key).SingleOrDefault();
+                Assert.True(outcome.CoveringSeat == covering, $"{context}: seat {outcome.CoveringSeat} covers, not {covering}");
                 Saw(outcome.CoveringSeat is null ? "win" : "covered win");
                 Saw($"place {outcome.SeatOf(outcome.WinnerSeat).Place}");
             }
@@ -136,14 +164,17 @@ public sealed class RoundPropertyTests
             var stake = 1 + random.Next(1_000_000);
             var settlement = Settlement.Settle(outcome, stake, Settlement.DefaultRakeBasisPoints);
             Assert.True(settlement.Seats.Sum(s => s.Net) + settlement.Rake == 0, context);
-            Assert.True(settlement.Seats.All(s => s.Net >= -FlatEatsRules.Rules.MaximumLoss(stake, players)), context);
-            Assert.True(settlement.Seats.All(s => s.OwedInStakes <= FlatEatsRules.Rules.MaximumOwedInStakes(players)), context);
+            Assert.True(settlement.Seats.All(s => s.Net >= -rules.MaximumLoss(stake, players)), context);
+            Assert.True(settlement.Seats.All(s => s.OwedInStakes <= rules.MaximumOwedInStakes(players)), context);
+
+            // Hitclub and Go88 at three and four seats: below the hold, at most 7 × (n − 2) + 5 + 10 × (n − 1) — 32 and 49 (§17.2).
+            Assert.True(!rising || players == 2 || settlement.Seats.All(s => s.OwedInStakes <= (7 * (players - 2)) + 5 + (10 * (players - 1))), context);
             Saw($"most owed {settlement.Seats.Max(s => s.OwedInStakes)}");
 
             // The transcript: the same bytes read back to the same round, and the round played again to the same end.
             var decoded = RoundTranscript.Decode(RoundTranscript.Format, transcript.Encode());
             Assert.Equal(transcript.Encode(), decoded.Encode());
-            var replayed = decoded.Replay(FlatEatsRules.Rules).Outcome!;
+            var replayed = decoded.Replay(rules).Outcome!;
             Assert.True(replayed.WinnerSeat == outcome.WinnerSeat && replayed.Ending == outcome.Ending && replayed.Seats.SequenceEqual(outcome.Seats), context);
             Assert.True(replayed.Eats.SequenceEqual(outcome.Eats), context);
         }
@@ -151,14 +182,30 @@ public sealed class RoundPropertyTests
         TestContext.Current.TestOutputHelper?.WriteLine(string.Join(Environment.NewLine, seen.OrderBy(s => s.Key, StringComparer.Ordinal).Select(s => $"{s.Key}: {s.Value}")));
 
         // The checks above looked at every kind of round: a check that never saw what it guards proves nothing.
-        string[] mustSee = ["Eat", "final eat", "Lay", "Send", "Discard", "Declare", "machine Draw", "machine Discard", "machine Lay", "móm drawn",
-            "laying turn", "turn after laying", "ending Played", "ending Win", "ending DryWin", "win", "móm", "everybody laid"];
-        Assert.All(mustSee, what => Assert.True(seen.ContainsKey(what), $"{players} players: no round had \"{what}\"; seen: {string.Join(", ", seen.Keys.Order())}"));
+        List<string> mustSee = ["Eat", "final eat", "Lay", "Send", "Discard", "Declare", "machine Draw", "machine Discard", "machine Lay", "móm drawn",
+            "laying turn", "turn after laying", "ending Played", "ending Win", "ending DryWin", "win", "móm", "everybody laid", "eat price 1", "eat price 4"];
+        if (rising)
+        {
+            // A win by a send at two seats needs the other seat laid before the winner's laying turn: no random round of two seats
+            // reaches it; RisingEatsTests' scripted rounds do.
+            mustSee.AddRange(["eat price 2", "ending LaidWin", "covered win"]);
+            if (players > 2)
+            {
+                mustSee.Add("ending SentWin");
+            }
+        }
 
-        // A covered win needs a winner that ate three cards of one seat: the random rounds of three and four seats reach
+        Assert.All(mustSee, what => Assert.True(seen.ContainsKey(what), $"{version}, {players} players: no round had \"{what}\"; seen: {string.Join(", ", seen.Keys.Order())}"));
+
+        // A covered win of Sunwin needs a winner that ate three cards of one seat: the random rounds of three and four seats reach
         // it; at two seats it is MaximumLossTests' scripted round, the one that owes the whole hold.
-        Assert.True(players == 2 || seen.ContainsKey("covered win"), $"{players} players: no round had a covered win");
+        Assert.True(players == 2 || seen.ContainsKey("covered win"), $"{version}, {players} players: no round had a covered win");
     }
+
+    // F1, written out again: Sunwin 1 a card; Hitclub and Go88 1 for the first card a seat eats and 2 for every later one. The final
+    // card 4 in both.
+    private static int PriceOf(bool rising, int eatenBefore, bool isFinal) =>
+        isFinal ? 4 : !rising || eatenBefore == 0 ? 1 : 2;
 
     // Everything a seat may see stays apart: each of the 52 cards is in one hand, one pile, one meld, the stock, or the
     // part of the deck the round does not use — and the eaten cards of a seat that has not laid can still be laid.

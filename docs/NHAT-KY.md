@@ -3,6 +3,54 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Phỏm bước 2: luật bản Hitclub/Go88 `RisingEats` (luật thuần, chưa cắm host; nhánh `portal/rules-a-3`)
+
+- **Việc:** bản thứ hai của họ Phỏm theo SO-LUAT-NHOM-A §17.1 (lead cổng chốt 14/12, F1–F3), sau phần tách luật Sunwin của bước 1.
+  Mã chuẩn 2008 (lead chung xác nhận 14/12); host, V579 và bảng mã chuẩn (`docs/cong/README.md` §5) ở bước 3.
+- **Tệp chính:**
+  - `backend/src/Games.Phom/RisingEats/RisingEatsRules.cs` (mới);
+  - `PhomRuleSet.WinsWithOneCardLeft` (mới; FlatEats `false`);
+  - `Round.cs`: `RoundEnding.LaidWin` = 4, `RoundEnding.SentWin` = 5, `WithOneCardLeft`;
+  - `Settlement.RequireOutcome`;
+  - bài: `RisingEatsTests` (mới), `MaximumLossTests`, `RoundPropertyTests` (chạy cả hai bản), `RandomRounds`, `SettlementTests`.
+- **Nghiệp vụ bản 2008:**
+  - F1: giá cây ăn tính theo người ăn: cây đầu 1, các cây sau 2, cây chốt 4. Luật thuần tính và ghi vào `Eat.PriceInStakes`; host chỉ nhân
+    với mức cược.
+  - F2: ở lượt hạ, hạ hoặc gửi còn đúng một lá thì ù, trả 5:
+    - sự kiện hạ / gửi đi trước, rồi `RoundFinished`. Kiểu kết nói rõ ù bằng hạ (`LaidWin`) hay gửi (`SentWin`) (yêu cầu 6 của lead);
+    - `WinningMelds` rỗng vì phỏm đã trên bàn; `fT` 10, hoặc 7 khi có đền;
+    - lượt thêm sau lượt hạ không ù kiểu này; hạ / gửi hết tay vẫn bị từ chối;
+    - sau đó không còn lượt: `TurnSeat` null, `TimeoutMove` ném lỗi, mọi nước bị từ chối `RoundFinished`.
+  - F3: ù trong lượt hạ của người ù thì ghế ăn cây chốt cuối đền (n − 1) × giá; người ù tự ăn chốt cuối, hoặc không ai ăn chốt, thì
+    không ai đền. Bỏ luật "ăn 3 cây của một ghế".
+  - Ù tròn 10, ù / ù khan / hạ còn một lá / ù gửi 5. Giữ 17 × (n − 1).
+- **Sunwin (gid 8) không đổi:** bản ghi vàng giữ sha `e5087f1a…`; ván ngẫu nhiên FlatEats giữ đúng hạt giống và đúng chuỗi số
+  (nhánh mới của `RandomRounds` chỉ rút số khi luật cho thắng lúc còn một lá).
+- **Kiểm:**
+  - `Games.Phom.Tests` 90/90.
+  - `RisingEatsTests` 12 bài: mỗi ván chơi dưới cả hai bản, tiền tính tay. Gồm ví dụ F3 bàn 4 (B đền 1.500), F3 (iii), ù tròn có đền
+    (30), ù ngoài lượt hạ, ăn thường không làm người ăn phải đền, hạ còn một lá, ù gửi có / không đền, gửi còn một lá ở lượt thêm.
+  - `MaximumLossTests`: bàn 2 chạm đúng 17 (ăn 1 + 2 + 4, ù tròn 10).
+  - 10.000 ván ngẫu nhiên mỗi bản:
+    - kiểm lại người đền bằng một cách tính độc lập;
+    - kiểm "hạ / gửi còn một lá ở lượt hạ ⇔ ván kết";
+    - kiểm "hạ còn một lá ⇒ tay đó báo ù được" (H2);
+    - kiểm chặn lập luận 32 / 49 ở bàn 3 / 4.
+    Mức nợ lớn nhất thấy được: 12 ở bàn 3, 18 ở bàn 4.
+- **Đột biến:** 14 phép trên luật thuần, chạy 35 bài của `RisingEatsTests`, `MaximumLossTests`, `SettlementTests`, `RoundPropertyTests`,
+  bài vàng FlatEats; cả 14 đỏ. Mỗi phép khôi phục bằng ghi tệp mới, `cmp` khớp bản gốc, build `--no-incremental`.
+  - `RisingEatsRules`: cây ăn sau giá 1 (11 bài đỏ); cây chốt giá 2 (14); ghế đền là người bị ăn (6); bỏ điều kiện người ù tự ăn chốt
+    cuối (6); tắt ù khi còn một lá (7); ù tròn giá 5 (5); mức giữ 16 (4); giá cây ăn không theo số cây đã ăn (8); ù ngoài lượt hạ
+    cũng đền (1: `A_win_outside_the_winners_laying_turn_is_not_covered`); cây ăn thường cũng làm người ăn đền (4).
+  - `Round.WithOneCardLeft`: ù cả ở lượt thêm (2); sự kiện hạ / gửi đi sau `RoundFinished` (5).
+  - `Settlement.RequireOutcome`: bỏ chặn ù hạ / ù gửi dưới luật Sunwin (1: `An_outcome_that_no_round_ends_in_is_not_paid`); chỉ cho
+    đền với ù thường (4).
+- **Cạm bẫy:**
+  - Ù hạ / ù gửi rất hiếm khi chơi ngẫu nhiên: 22 ván ù trên 3.000 ván bàn 2, ù gửi 0.
+    - Vì vậy, chỉ dưới luật 2008, người chơi ngẫu nhiên có tay ù ở lượt hạ thì nửa số lần hạ để còn một lá gửi được, hoặc hạ hết.
+    - Ù gửi chỉ đòi thấy từ bàn 3; bàn 2 do bài dựng sẵn.
+  - Môi trường agent không in đầu ra của bài xanh: muốn đọc số đếm thì tạm cho bài đỏ, rồi ghi lại tệp mới.
+
 ## 2026-12-14 — So luật nhóm A: ghi bốn câu chủ trả lời A16, A20, A21, A22 (nhánh `portal/rules-a-3`)
 
 - **Việc:** chủ trả lời lead cổng bốn câu còn mở ở `docs/cong/SO-LUAT-NHOM-A.md` §8. Ghi vào bảng "Đã trả lời" của §8, dòng

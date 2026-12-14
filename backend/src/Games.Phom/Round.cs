@@ -158,6 +158,18 @@ public enum RoundEnding
 
     /// <summary>A seat declared a dealt hand of no meld and no cạ ("ù khan").</summary>
     DryWin = 3,
+
+    /// <summary>
+    /// In its laying turn a seat laid down to the one card it would throw, under rules that make that a win
+    /// (<see cref="PhomRuleSet.WinsWithOneCardLeft"/>). Its melds are on the table.
+    /// </summary>
+    LaidWin = 4,
+
+    /// <summary>
+    /// In its laying turn a seat sent down to the one card it would throw ("ù gửi"), under rules that make that a win
+    /// (<see cref="PhomRuleSet.WinsWithOneCardLeft"/>). Its melds are on the table.
+    /// </summary>
+    SentWin = 5,
 }
 
 /// <summary>
@@ -251,7 +263,10 @@ public sealed record RoundOutcome
     /// </summary>
     public int? CoveringSeat { get; }
 
-    /// <summary>The winner's melds after a win ("ù"); empty otherwise (a dry win has none).</summary>
+    /// <summary>
+    /// The winner's melds after a declared win ("ù"); empty otherwise: a dry win has none, and the melds of a win by a lay or a
+    /// send are on the table (<see cref="Table"/>).
+    /// </summary>
     public ImmutableArray<Meld> WinningMelds { get; }
 
     /// <summary>The card whose discard ended a round that was played out; null after a declaration.</summary>
@@ -465,14 +480,16 @@ public sealed record MoveResult(RoundState State, MoveRefusal? Refusal, Immutabl
 /// <item>a discard eaten leaves the table, so its owner plays one turn more ("không chuyển bài", owner 2026-10-26); the
 ///   round goes on until every seat has four discards on the table — the stock lasts exactly that long;</item>
 /// <item>after a draw or an eat, a seat that has not laid may declare a hand with at most one card out of a meld
-///   ("ù"); a seat that has not moved may declare a dealt hand of no meld and no cạ at any time ("ù khan").</item>
+///   ("ù"); a seat that has not moved may declare a dealt hand of no meld and no cạ at any time ("ù khan");</item>
+/// <item>under rules that let it (<see cref="PhomRuleSet.WinsWithOneCardLeft"/>), a lay or a send in a seat's laying turn
+///   that leaves it one card wins; a lay or a send never leaves a seat no card.</item>
 /// </list>
 /// Turn clocks, readiness, seats coming and going are not rules: the server keeps them, and plays
 /// <see cref="TimeoutMove"/> for a seat whose time ran out.
 /// </summary>
 public static class Round
 {
-    /// <summary>At most one card may be left out of a meld in a winning hand.</summary>
+    /// <summary>At most one card may be left out of a meld in a winning hand — the card left by a lay or a send that wins.</summary>
     private const int WinningDeadwood = 1;
 
     /// <summary>A round of <paramref name="deal"/>, played and then settled under <paramref name="rules"/>.</summary>
@@ -653,7 +670,7 @@ public static class Round
         var own = state.SeatOf(seat);
         if (move.Kind == MoveKind.Declare && !own.HasActed && Melds.IsDryWin(own.Hand))
         {
-            return FinishWithWin(state, seat, RoundEnding.DryWin, []);
+            return FinishWithWin(state, seat, RoundEnding.DryWin, [], MoveKind.Declare);
         }
 
         if (state.TurnSeat != seat)
@@ -732,7 +749,7 @@ public static class Round
             return Refused(state, MoveRefusal.CannotDeclare);
         }
 
-        return FinishWithWin(state, seat, RoundEnding.Win, wins.Melds);
+        return FinishWithWin(state, seat, RoundEnding.Win, wins.Melds, MoveKind.Declare);
     }
 
     private static MoveResult TakeLay(RoundState state, int seat, CardSet cards)
@@ -766,7 +783,7 @@ public static class Round
         var order = state.Seats.Count(s => s.HasLaid);
         var seats = Replace(state.Seats, own with { Hand = own.Hand.Except(laid), Eaten = CardSet.Empty, LaidOrder = order });
         var after = With(state, seats: seats, lastMove: MoveKind.Lay, table: state.Table.AddRange(added));
-        return Taken(after, new MeldsLaid(seat, added));
+        return WithOneCardLeft(after, seat, new MeldsLaid(seat, added), RoundEnding.LaidWin);
     }
 
     private static MoveResult TakeSend(RoundState state, int seat, CardSet cards)
@@ -797,7 +814,20 @@ public static class Round
 
         var seats = Replace(state.Seats, own with { Hand = own.Hand.Except(cards) });
         var after = With(state, seats: seats, lastMove: MoveKind.Send, table: table);
-        return Taken(after, new CardsSent(seat, sent));
+        return WithOneCardLeft(after, seat, new CardsSent(seat, sent), RoundEnding.SentWin);
+    }
+
+    // A lay or a send is told. Under rules where it wins (PhomRuleSet.WinsWithOneCardLeft), one that leaves the seat the one card
+    // it would throw, in its laying turn, ends the round as well, told after it. A turn after the laying turn never wins so.
+    private static MoveResult WithOneCardLeft(RoundState after, int seat, RoundEvent told, RoundEnding ending)
+    {
+        if (!after.Rules.WinsWithOneCardLeft || !after.IsLayingTurn || after.SeatOf(seat).Hand.Count != WinningDeadwood)
+        {
+            return Taken(after, told);
+        }
+
+        var won = FinishWithWin(after, seat, ending, [], after.LastMove);
+        return won with { Events = won.Events.Insert(0, told) };
     }
 
     private static MoveResult TakeDiscard(RoundState state, int seat, CardSet cards)
@@ -888,7 +918,7 @@ public static class Round
         return Taken(after, new RoundFinished(outcome));
     }
 
-    private static MoveResult FinishWithWin(RoundState state, int seat, RoundEnding ending, ImmutableArray<Meld> melds)
+    private static MoveResult FinishWithWin(RoundState state, int seat, RoundEnding ending, ImmutableArray<Meld> melds, MoveKind? finishingMove)
     {
         var own = state.SeatOf(seat);
         var full = ending == RoundEnding.Win && melds.Sum(m => m.Cards.Count) == own.Hand.Count;
@@ -901,7 +931,7 @@ public static class Round
             s.Seat, s.Hand, s.Hand.Points, s.Seat == seat ? winnerPlace : s.Seat == covering ? ResultPlace.CoversTable : ResultPlace.None, s.HasLaid))];
         var outcome = new RoundOutcome(ending, seat, seat, covering, melds, lastDiscard: null, results, state.Eats, state.Table, state.Rules);
         var seats = Replace(state.Seats, own with { HasActed = true });
-        var after = new RoundState(state.Rules, seats, turnSeat: null, state.Step, state.IsLayingTurn, MoveKind.Declare, state.Stock, state.Table, lastDiscard: null, state.Eats, outcome);
+        var after = new RoundState(state.Rules, seats, turnSeat: null, state.Step, state.IsLayingTurn, finishingMove, state.Stock, state.Table, lastDiscard: null, state.Eats, outcome);
         return Taken(after, new RoundFinished(outcome));
     }
 

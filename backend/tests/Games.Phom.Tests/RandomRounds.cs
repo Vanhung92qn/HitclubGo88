@@ -26,6 +26,25 @@ internal static class RandomRounds
             return Round.Check(state, seat, Move.Eat) is null && random.Next(4) != 0 ? Move.Eat : Move.Draw;
         }
 
+        // Under rules where a lay or a send down to one card wins (PhomRuleSet.WinsWithOneCardLeft), a hand that wins in its laying
+        // turn now and then wins so: it lays every meld but a card it can send onto another seat's meld (sent below), or every meld.
+        // Only those rules draw a number here, so Sunwin's rounds are the ones they always were.
+        if (state.Rules.WinsWithOneCardLeft && state.IsLayingTurn && !own.HasLaid
+            && Round.Wins(own.Hand, own.Eaten) is { Deadwood.Count: 1 } wins && random.Next(2) == 0)
+        {
+            var targets = state.Table.Where(m => m.Seat != seat).ToList();
+            foreach (var card in wins.Melded.Except(own.Eaten))
+            {
+                var kept = wins.Melded.Without(card);
+                if (Melds.Place(targets, CardSet.Of(card)) is not null && Round.Check(state, seat, Move.Lay(kept)) is null)
+                {
+                    return Move.Lay(kept);
+                }
+            }
+
+            return Move.Lay(wins.Melded);
+        }
+
         if (!own.HasLaid && Round.Wins(own.Hand, own.Eaten) is not null && random.Next(5) != 0)
         {
             return Move.Declare;
@@ -48,6 +67,16 @@ internal static class RandomRounds
             if (Round.Check(state, seat, Move.Lay(best.Melded)) is null)
             {
                 return Move.Lay(best.Melded);
+            }
+        }
+
+        // Under those rules, a seat in its laying turn that can send all but one card does: it wins.
+        if (state.Rules.WinsWithOneCardLeft && state.IsLayingTurn && own.HasLaid)
+        {
+            var all = Melds.Sendable([.. state.Table.Where(m => m.Seat != seat)], own.Hand);
+            if (all.Count == own.Hand.Count - 1 && Round.Check(state, seat, Move.Send(all)) is null)
+            {
+                return Move.Send(all);
             }
         }
 
