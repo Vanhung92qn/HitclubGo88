@@ -813,5 +813,6 @@ Tài liệu viết trước ngày đó ghi "bảng cuối `CLAUDE.md`": nghĩa l
 | số ván Dealer gắn làm `roundId` vào khung trang C5 (đời B: XD, TXJ, BC; không gửi số 0) | `C5LiveSocket.WithRoundId` | | | |
 | chat C5 đáp mỗi `PING` của trang bằng một `PONG` ngay (đời B; Sunwin bỏ PING) | `IC5Dialect.AnswersChatPing` | | | |
 | dây Bắn Cá theo cổng (bản của họ mà host phục vụ: bundle cá của client cổng đó, Sunwin 400 / đời B 2400; ai là người chơi của token sảnh: Sunwin `at_` / đời B `sg_`) | `IBanCaDialect` (`SunwinBanCaDialect`, `SimmsJsonBanCaDialect`) / `IBanCaDialect.GameId` / `IBanCaDialect.AdmitLobbyAsync` | | | |
+| nhãn bản mà 1031 của sảnh cá phải mang (`gmId`, khoá rút gọn của `GameId` trong bundle 1999: `"1999"`; Sunwin không gửi, không đọc) — thiếu hoặc khác ⇒ 3000 `{code:2}` / phòng của một bản (400: 1, 3, 4; 2400: 1, 3) | `IBanCaDialect.GameTag` · `BanCaWire.GameTagKey` / `BanCaRules.Rooms` | | | |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.

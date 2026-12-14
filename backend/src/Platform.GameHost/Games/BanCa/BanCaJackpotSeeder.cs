@@ -7,10 +7,10 @@ namespace Platform.GameHost.Games.BanCa;
 
 /// <summary>
 /// Every host, once its version's switch is open (<see cref="BanCaVersion"/>; Thiềm Thừ, 400, on Sunwin): Hũ Rồng (room 3) and Hũ Thiềm
-/// Thừ (room 4) seeded from the house, so the lobbies show them before anyone opens a desk of the room (owner 2026-11-08: the lobby's icon
-/// read 0). The seed's key (<see cref="BanCaSessionStore.SeedKeyOf"/>) makes it once, whichever host or desk asks first (<see cref="BanCaSessionStore.SeedJackpotAsync"/>; a desk's opening still seeds
+/// Thừ (room 4) — those of the version's rooms: Hải Thần (2400) has no room 4 — seeded from the house, so the lobbies show them before
+/// anyone opens a desk of the room (owner 2026-11-08: the lobby's icon read 0). The seed's key (<see cref="BanCaSessionStore.SeedKeyOf"/>) makes it once, whichever host or desk asks first (<see cref="BanCaSessionStore.SeedJackpotAsync"/>; a desk's opening still seeds
 /// its room first). Until the switch is open, or after a failure, the next look is <see cref="BanCaOptions.SweepEvery"/> later; once
-/// both are seeded, the service ends.
+/// all are seeded, the service ends.
 /// </summary>
 internal sealed partial class BanCaJackpotSeeder(
     BanCaSessionStore store,
@@ -21,7 +21,8 @@ internal sealed partial class BanCaJackpotSeeder(
     TimeProvider time,
     ILogger<BanCaJackpotSeeder> logger) : BackgroundService
 {
-    private static readonly RoomKind[] Rooms = [RoomKind.Dragon, RoomKind.Frog];
+    /// <summary>The rooms that have a jackpot, of those the version has (<see cref="BanCaRules.Rooms"/>): Thiềm Thừ's 3 and 4, Hải Thần's 3.</summary>
+    private readonly RoomKind[] _rooms = [.. BanCaRules.Of(version.GameId).Rooms.Where(room => room is RoomKind.Dragon or RoomKind.Frog)];
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -57,7 +58,7 @@ internal sealed partial class BanCaJackpotSeeder(
         }
     }
 
-    /// <summary>Both rooms seeded (true), or the switch closed (false).</summary>
+    /// <summary>Every jackpot room seeded (true), or the switch closed (false).</summary>
     private async Task<bool> SeedAsync(CancellationToken cancellationToken)
     {
         if (await database.BackgroundAsync(ct => switches.ReadAsync(version.GameId, ct), cancellationToken).ConfigureAwait(false) is not { Open: true })
@@ -65,7 +66,7 @@ internal sealed partial class BanCaJackpotSeeder(
             return false;
         }
 
-        foreach (var room in Rooms)
+        foreach (var room in _rooms)
         {
             var held = await database.BackgroundAsync(ct => store.SeedJackpotAsync(version.GameId, room, ct), cancellationToken).ConfigureAwait(false);
             Log.Holds(logger, (short)room, held);

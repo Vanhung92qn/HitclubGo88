@@ -16,6 +16,13 @@ internal interface IBanCaDialect
     short GameId { get; }
 
     /// <summary>
+    /// The version tag a lobby's 1031 must carry (<c>gmId</c>), or null: whatever it carries, or does not, is not read. The generation-B
+    /// bundle sends "1999"; Sunwin's sends none. A 1031 without this tag is told 3000 <c>{code:2}</c> and closed: its bundle is not the
+    /// version this host serves.
+    /// </summary>
+    string? GameTag { get; }
+
+    /// <summary>
     /// Who a lobby socket's token stands for — a live login — or null: the socket is accepted, told 3000 <c>{code:2}</c> and closed. Run
     /// on the host's database door within the admission budget; a token that could not be checked throws (1013: it may be good).
     /// </summary>

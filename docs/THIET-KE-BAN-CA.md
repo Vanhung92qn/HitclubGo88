@@ -734,7 +734,8 @@ RTP phòng vượt 120 %. Nên:
   - Mầm lần đầu: `BanCaSessionStore.SeedJackpotAsync` (`banca:seed:<room>`, nhà cái → hũ, một lần), gọi trong `OpenDeskAsync` trước bàn
     đầu tiên của phòng ⇒ không viên nào góp trước mầm. Từ 2026-11-08 (chủ dự án: icon sảnh hiện 0) mọi game host còn gọi nó cho cả hai
     phòng ngay khi công tắc 400 mở (`BanCaJackpotSeeder`, thử lại sau `SweepEvery` khi lỗi — cùng khoá nên không bao giờ hai lần) ⇒ sảnh
-    cá, phòng và icon sảnh chính thấy hũ từ đầu.
+    cá, phòng và icon sảnh chính thấy hũ từ đầu. Từ bước B4.2: bộ gieo gieo các phòng có hũ trong số phòng của bản host phục vụ
+    (`BanCaRules.Rooms`): 400 phòng 3 và 4, 2400 chỉ phòng 3.
   - Viên đạn có thêm hai kết cục: **4** thắng thưởng boss (`game.banca_award`: ngọc 1–6 trả `rtp × đạn / xác suất`, xu ×3–×5, giai đoạn
     ×140 / ×220; giai đoạn 1 — tiếng gầm — trị giá 0, tiền đi qua cá nó giết, `banca_kill.via = 3`), **5** nổ hũ (`game.banca_pop`: số
     hũ đã trả, mầm nạp lại). Một phát boss không đứng (số ngọc đã có, Rồng đã nổ, Thiềm Thừ đã sang giai đoạn khác) là trượt (1).

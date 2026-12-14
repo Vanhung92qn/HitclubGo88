@@ -45,10 +45,9 @@ internal sealed record BanCaServices(
 }
 
 /// <summary>
-/// The version of Bắn Cá this host's lobbies serve (docs/cong/go88/HOP-DONG-BAN-CA.md §0): its game id, under which a lobby reads the
-/// switch, the ban, the jackpots and the seats, the jackpots are read and seeded and the crowd takes its names. A desk, and a desk's
-/// socket, go by their own row's game id, never by this. Every wire serves Thiềm Thừ (400) until step B4 chooses a lobby's version by
-/// its 1031 (<c>gmId</c> "1999": Hải Thần, 2400).
+/// The version of Bắn Cá this host serves (docs/cong/go88/HOP-DONG-BAN-CA.md §0), its portal's (<see cref="IBanCaDialect.GameId"/>): its
+/// game id, under which the jackpots are read and seeded and the crowd takes its names. A desk, and a desk's socket, go by their own row's
+/// game id, never by this.
 /// </summary>
 internal sealed record BanCaVersion(short GameId);
 
@@ -67,12 +66,13 @@ internal sealed record BanCaOptions(TimeSpan SeatHold, TimeSpan SweepEvery, Time
 }
 
 /// <summary>
-/// The lobby socket of one player (docs/HOP-DONG-BAN-CA.md §3): every 1031 is answered with 1001 then 1007; 1006 picks a seat,
+/// The lobby socket of one player (docs/HOP-DONG-BAN-CA.md §3), of the version its portal's dialect serves: every 1031 is answered with
+/// 1001 then 1007 — one that does not carry the dialect's version tag is told 3000 <c>{code:2}</c> and closed —; 1006 picks a seat,
 /// opens the player's session — the whole main balance into its escrow — and hands the desk's ticket (1006), or refuses with
 /// 1002 and the code the client has words for (§14). Requests are answered one at a time, in order, off the read loop: the
 /// pings never wait behind them.
 /// </summary>
-internal sealed partial class BanCaLobby(BanCaConnection connection, Session player, short gameId, string deskUrl, BanCaServices services, ILogger logger)
+internal sealed partial class BanCaLobby(BanCaConnection connection, Session player, IBanCaDialect dialect, string deskUrl, BanCaServices services, ILogger logger)
     : IBanCaProtocol, IBanCaSocket
 {
     /// <summary>Requests waiting for their turn. The client sends one 1031 per opening and one 1006 per click: 32 is a flood.</summary>
@@ -81,8 +81,11 @@ internal sealed partial class BanCaLobby(BanCaConnection connection, Session pla
     /// <summary>Attempts at a seat another player took between the read and the open (the session's unique seat decides).</summary>
     private const int SeatAttempts = 4;
 
-    /// <summary>The rooms served: the normal one, the dragon's and the frog's (their bosses and jackpots, plan step H).</summary>
-    private static readonly HashSet<RoomKind> OpenRooms = [RoomKind.Normal, RoomKind.Dragon, RoomKind.Frog];
+    /// <summary>
+    /// The rooms served: the version's (<see cref="BanCaRules.Rooms"/>) — Thiềm Thừ's normal one, the dragon's and the frog's; Hải Thần's
+    /// normal one and the dragon's.
+    /// </summary>
+    private readonly IReadOnlyList<RoomKind> _rooms = BanCaRules.Of(dialect.GameId).Rooms;
 
     private readonly Channel<BanCaRequest> _requests = Channel.CreateBounded<BanCaRequest>(
         new BoundedChannelOptions(QueueCapacity) { SingleReader = true, SingleWriter = true, FullMode = BoundedChannelFullMode.Wait });
@@ -92,7 +95,7 @@ internal sealed partial class BanCaLobby(BanCaConnection connection, Session pla
     public long LoginId => player.LoginId;
 
     /// <summary>The version this lobby serves: the switch, the ban, the jackpots and the seats it reads are this game id's.</summary>
-    public short GameId => gameId;
+    public short GameId => dialect.GameId;
 
     public Closing? OnRequest(BanCaRequest request)
     {
@@ -113,6 +116,14 @@ internal sealed partial class BanCaLobby(BanCaConnection connection, Session pla
         {
             await foreach (var request in _requests.Reader.ReadAllAsync(stop))
             {
+                if (request.RequestId == BanCaWire.LobbyOpen && dialect.GameTag is { } tag && request.Text(BanCaWire.GameTagKey) != tag)
+                {
+                    // Another version's bundle, or none: it would read this version's frames wrong. It stops, as for a stale login.
+                    Log.AnotherVersion(logger, player.PlayerId, GameId);
+                    connection.Kick(BanCaWire.KickCodes.Unauthenticated, Closing.NoLogin);
+                    return;
+                }
+
                 JsonObject[] answer;
                 try
                 {
@@ -186,8 +197,8 @@ internal sealed partial class BanCaLobby(BanCaConnection connection, Session pla
     private async Task<JsonObject[]> LoginAsync(CancellationToken cancellationToken)
     {
         var wallet = await WalletAsync(cancellationToken);
-        var rooms = await services.Database.BoundedAsync(ct => services.Store.ReadRoomsAsync(gameId, ct), cancellationToken);
-        var jackpots = await services.Database.BoundedAsync(ct => services.Store.ReadJackpotsAsync(gameId, ct), cancellationToken);
+        var rooms = await services.Database.BoundedAsync(ct => services.Store.ReadRoomsAsync(GameId, ct), cancellationToken);
+        var jackpots = await services.Database.BoundedAsync(ct => services.Store.ReadJackpotsAsync(GameId, ct), cancellationToken);
         var lobbyPlayer = new BanCaLobbyPlayer(player.PlayerId, player.DisplayName, Cc30Rest.AvatarOf(player.PlayerId), wallet);
         return
         [
@@ -204,7 +215,7 @@ internal sealed partial class BanCaLobby(BanCaConnection connection, Session pla
     /// <summary>1005: the app shown again in the lobby (CC/r054/gfLobbyLayer.ts:95-97) — the wallet, read again.</summary>
     private async Task<JsonObject[]> ResumeAsync(CancellationToken cancellationToken)
     {
-        var rooms = await services.Database.BoundedAsync(ct => services.Store.ReadRoomsAsync(gameId, ct), cancellationToken);
+        var rooms = await services.Database.BoundedAsync(ct => services.Store.ReadRoomsAsync(GameId, ct), cancellationToken);
         return [BanCaFrames.LobbyResume(await WalletAsync(cancellationToken), DragonBalls.InfoPage(Rooms.Of(rooms, RoomKind.Dragon)))];
     }
 
@@ -215,23 +226,23 @@ internal sealed partial class BanCaLobby(BanCaConnection connection, Session pla
     /// </summary>
     private async Task<JsonObject[]> EnterAsync(string? kind, CancellationToken cancellationToken)
     {
-        if (!Rooms.TryParse(kind ?? string.Empty, out var room) || !OpenRooms.Contains(room))
+        if (!Rooms.TryParse(kind ?? string.Empty, out var room) || !_rooms.Contains(room))
         {
             return [BanCaFrames.SystemMessage(BanCaWire.Codes.NoSuchRoom)];
         }
 
-        if (await services.Database.BoundedAsync(ct => services.Switches.ReadAsync(gameId, ct), cancellationToken) is not { Open: true })
+        if (await services.Database.BoundedAsync(ct => services.Switches.ReadAsync(GameId, ct), cancellationToken) is not { Open: true })
         {
             return [BanCaFrames.SystemMessage(BanCaWire.Codes.Maintenance)];
         }
 
         // Banned from the game by the admin (gate G6): no session opened, no money bought in; the lobby's maintenance popup.
-        if (services.Banned(player.PlayerId, gameId) is not null)
+        if (services.Banned(player.PlayerId, GameId) is not null)
         {
             return [BanCaFrames.SystemMessage(BanCaWire.Codes.Maintenance)];
         }
 
-        var rules = Rooms.Of(await services.Database.BoundedAsync(ct => services.Store.ReadRoomsAsync(gameId, ct), cancellationToken), room);
+        var rules = Rooms.Of(await services.Database.BoundedAsync(ct => services.Store.ReadRoomsAsync(GameId, ct), cancellationToken), room);
         if (await services.Database.BoundedAsync(ct => services.Store.FindOpenAsync(player.PlayerId, ct), cancellationToken) is { } open)
         {
             var closed = await services.Database.BoundedAsync(ct => services.Store.CloseAsync(open.Id, ct), cancellationToken);
@@ -240,9 +251,9 @@ internal sealed partial class BanCaLobby(BanCaConnection connection, Session pla
 
         for (var attempt = 0; attempt < SeatAttempts; attempt++)
         {
-            if (await services.Database.BoundedAsync(ct => services.Store.FindSeatAsync(gameId, room, ct), cancellationToken) is not { } place)
+            if (await services.Database.BoundedAsync(ct => services.Store.FindSeatAsync(GameId, room, ct), cancellationToken) is not { } place)
             {
-                var desk = await services.Database.BoundedAsync(ct => services.Store.OpenDeskAsync(gameId, room, NewSeed(), services.Options.PreRoll, ct), cancellationToken);
+                var desk = await services.Database.BoundedAsync(ct => services.Store.OpenDeskAsync(GameId, room, NewSeed(), services.Options.PreRoll, ct), cancellationToken);
                 place = (desk.Id, 0);
             }
 
@@ -301,6 +312,9 @@ internal sealed partial class BanCaLobby(BanCaConnection connection, Session pla
 
         [LoggerMessage(Level = LogLevel.Information, Message = "Bắn Cá: session {SessionId}, still open at a new entry, closed and paid back {CashedOut}")]
         public static partial void ClosedOnEntry(ILogger logger, long sessionId, long cashedOut);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Bắn Cá: player {PlayerId}'s lobby opened without the tag of version {GameId}, told 3000 and closed")]
+        public static partial void AnotherVersion(ILogger logger, long playerId, short gameId);
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Bắn Cá lobby request {RequestId} failed for a passing reason, answered 105: {Reason}")]
         public static partial void Transient(ILogger logger, int requestId, string reason);

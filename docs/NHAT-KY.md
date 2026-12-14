@@ -4,6 +4,54 @@ Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ
 Mục mới nhất ở trên cùng.
 
 
+## 2026-12-15 — Bắn Cá đời B, B4.2: 1031 phải mang `gmId` "1999", phòng theo bản, bộ gieo mầm chỉ gieo phòng có hũ của bản (nhánh `wip/b4`)
+
+- **Việc**: bước 2 phần dây của B4 (lead cổng duyệt Q2 15/12). Công tắc 2400 vẫn đóng.
+- **Tệp chính**:
+  - `IBanCaDialect.GameTag`: Sunwin `null`, đời B `"1999"` (F9/T236/gfNetworkParser.js:69, F9/T336/Config1999.js:27).
+  - `BanCaWire.GameTagKey` = `"gmId"`.
+  - `BanCaLobby`: nhận dialect thay cho game id. Phòng lấy từ `BanCaRules.Of(GameId).Rooms`, bỏ tập cố định {1, 3, 4}. 1031 không mang
+    đúng tag của dialect ⇒ 3000 `{code:2}`, đóng (như đăng nhập hỏng; client dừng hẳn).
+  - `BanCaJackpotSeeder`: gieo các phòng có hũ trong số phòng của bản (400: 3, 4; 2400: 3).
+  - `BanCaHosting`: bỏ tham số `BanCaVersion` không còn dùng.
+- **Nghiệp vụ**:
+  - Sunwin không đổi: phòng của Thiềm Thừ vẫn là {1, 3, 4}; `gmId` không được đọc.
+  - Đời B: 1031 thiếu hoặc sai `gmId` bị đá mã 2.
+  - Phòng 4 của 2400 ⇒ 1002 `{code:103}`, không mở phiên, không ký quỹ (HĐ-B §0). Trước bước này nó trả 300 kèm lỗi
+    `No such room`; tiền không đi vì lỗi nổ trước khi đóng phiên cũ.
+  - Bộ gieo mầm của 2400 gieo phòng 3 một lần rồi dừng, hết lặp lỗi phòng 4 tìm thấy ở B4.1.
+- **DB hai cổng** (lead cổng đọc, chỉ đọc, sau lượt deploy cổng 10bc43a7, 15/12 ~22:2xZ): Hitclub và Go88 đều 400 đóng, 2400 đóng,
+  `game.banca_session` 0, `game.banca_desk` 0, `ledger.account` kind 40 không tài khoản nào. Host cổng cũ chưa từng gieo hay mở gì
+  của 400, nên không có gì phải dọn.
+- **Tài liệu**:
+  - HĐ-B §0: thay luật "chọn bản theo `gmId`" bằng "mỗi cổng một bản; đời B đòi `gmId` `"1999"`, Sunwin không đọc". §1.2 sửa theo.
+  - THIET-KE-BAN-CA (mầm hũ): bộ gieo theo phòng của bản.
+  - THUAT-NGU: một dòng.
+- **Bài mới** (`BanCaGatewayTests.Versions.cs`):
+  - 1031 đời B không `gmId` / `""` / `"1993"` ⇒ 3000 `{code:2}`, đóng.
+  - 1031 Sunwin mang `gmId` `"1999"` ⇒ vẫn 1001 rồi 1007.
+  - Phòng 4 của 2400 ⇒ 1002 `{103}`, 0 phiên, 0 bàn, ví không đổi. Phòng 3 ⇒ phiên ở bàn `2400:3`.
+  - Bộ gieo mầm của host đời B kết thúc trong 20 s, với đúng một giao dịch `banca:seed:2400:3` và một tài khoản hũ
+    `2400000000003`, không gì của 400.
+- **Đột biến** (mỗi phép trên cây sạch, build `--no-incremental`; khôi phục bằng ghi tệp mới, md5 khớp):
+
+  | Đột biến | Kết quả |
+  |---|---|
+  | bỏ kiểm `gmId` | ĐỎ: 1001 thay cho 3000 |
+  | kiểm cả khi dialect không có tag | bài Sunwin ĐỎ: 3000 thay cho 1001 |
+  | phòng cố định {1, 3, 4} | ĐỎ: 1002 `{300}` thay cho `{103}`, log `No such room` |
+  | bộ gieo mầm cố định phòng 3 + 4 | ĐỎ: bộ gieo không kết thúc trong 20 s |
+- **Kiểm** (build cả solution `--no-incremental` 0 cảnh báo / 0 lỗi):
+
+  | Bộ | Kết quả |
+  |---|---|
+  | GameHost `*BanCa*` + `*PortalGuardHostTests` | 108/108 |
+  | Architecture | 96/96 |
+  | Games.BanCa | 160 qua / 2 bỏ qua |
+  | Ledger `*BanCa*` + `*Reconcil*` | 422 qua / 1 bỏ qua |
+
+  Tải máy: CPU 11–52 %, RAM trống 6–7,2 GB, 2–3 tiến trình dotnet (lúc lượt cuối).
+
 ## 2026-12-15 — Bắn Cá đời B, B4.1: `IBanCaDialect`, mỗi host phục vụ bản cá của cổng mình; sảnh đời B vào bằng `sg_` (nhánh `wip/b4`)
 
 - **Việc**: bước 1 phần dây của B4 (lead cổng duyệt plan 15/12, phương án A). Công tắc 2400 vẫn đóng.

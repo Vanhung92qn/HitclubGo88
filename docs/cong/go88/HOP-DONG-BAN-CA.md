@@ -32,8 +32,9 @@ Mục lục: 0 Quyết định đã chốt · 1 Kết nối · 2 Sảnh · 3 Bà
 
 - Mã chuẩn **2400** = 2000 + 400 ([`../README.md`](../README.md) §5): bản 1999 khác máy với bản `ThiemThu` (400) ở danh mục, tốc độ,
   đàn, số mức đạn và phòng 4.
-- **Chọn bản theo `gmId` của 1031** (mục 1.2): không có ⇒ 400; `"1999"` ⇒ 2400; giá trị lạ ⇒ đóng socket. Bản được chọn phải đang mở
-  trên stack đó, không thì trả như game đóng.
+- **Mỗi cổng phục vụ MỘT bản** (lead cổng duyệt phương án A của plan B4, 15/12; `IBanCaDialect`): host Go88/Hitclub phục vụ 2400,
+  host Sunwin 400. 1031 trên host đời B phải mang `gmId` `"1999"` (mục 1.2); không có hoặc khác ⇒ `3000 {code:2}` rồi đóng (Q2 của
+  lead). Sunwin không đọc `gmId`. Bản phải đang mở trên stack đó, không thì trả như game đóng (`1002 {code:503}`).
 - Tên bản `HaiThan` lấy theo mini boss "Trấn Hải Thần" (cá trận riêng của bản 1999, mục 4.5), không theo tên phòng.
 - Phòng 1 và 3 mở; **phòng 4 ("Đón Lộc Thần Tiền", Thần Tài vàng 79 / bạc 39) trả `1002 {code:103}`**, không mở phiên, không ký quỹ
   (mục 8.1). Phòng 4 làm sau, plan riêng. Tên ba chế độ: `LANG:25-29` (`txtGameMode`: "Khám Phá Đại Dương.", "Săn Hũ Rồng Thần.",
@@ -60,7 +61,7 @@ Mục lục: 0 Quyết định đã chốt · 1 Kết nối · 2 Sảnh · 3 Bà
 - `lang` mặc định `defaultLanguage` = `"vi"` (`F9/T225/gfLoadingScene.js:109-110`; `G/T231/gfBaseConfig.js:342`).
 
 Sunwin không bao giờ gửi `GameId`: `{PromotionCode, Language}` (Client `cc-common/_restored_scripts/r044/gfMainController.ts:232-243`;
-nhánh `IsNewLogin` `:568-585` cũng không có) — đó là căn cứ của việc chọn bản ở mục 0.
+nhánh `IsNewLogin` `:568-585` cũng không có) — vì thế host Sunwin không đọc `gmId` (mục 0).
 
 ### 1.3 Subprotocol
 Sảnh: `token|5|1|1|1` trên web, như Sunwin: `appConfig` đóng gói có `IS_PRODUCTION: true` (`G/T583/appConfig.js:14`) ⇒ phiên bản lấy

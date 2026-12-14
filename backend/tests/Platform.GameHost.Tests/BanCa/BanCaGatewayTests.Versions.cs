@@ -1,6 +1,10 @@
 using System.Text.Json.Nodes;
 using Games.BanCa;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Platform.GameHost.Games.BanCa;
 using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.BanCa;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Protocol.BanCa;
 
@@ -107,6 +111,88 @@ public sealed partial class BanCaGatewayTests
         await EnterAsync(lobby);
         Assert.Equal($"{BanCaVersions.HaiThanGameId}:{BanCaVersions.HaiThanGameId}", await host.Db.ScalarAsync<string>(
             $"SELECT s.game_id || ':' || d.game_id FROM game.banca_session AS s JOIN game.banca_desk AS d ON d.id = s.desk_id WHERE s.player_id = {player.PlayerId}"));
+    }
+
+    /// <summary>
+    /// A generation-B lobby's 1031 must carry its bundle's version tag, <c>gmId</c> "1999" (docs/cong/go88/HOP-DONG-BAN-CA.md §1.2): none,
+    /// or another, is told 3000 {code:2} and closed — the lead's Q2 of step B4.
+    /// </summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("1993")]
+    [InlineData("")]
+    public async Task A_generation_B_lobby_without_its_version_tag_is_told_3000_code_2(string? tag)
+    {
+        await using var host = await GenerationBHostAsync();
+        var player = await host.SignUpAsync("bancagw44", "hunter44");
+        await using var lobby = await host.ConnectAsync(Lobby(player.Tokens.Signature));
+        var open = new JsonObject { ["promC"] = "", ["lang"] = "vi" };
+        if (tag is not null)
+        {
+            open[BanCaWire.GameTagKey] = tag;
+        }
+
+        await lobby.SendAsync(BanCaWire.LobbyOpen, open);
+
+        Assert.Equal("""{"requestId":3000,"content":{"code":2}}""", Plain(await lobby.ReceiveAsync()));
+        await lobby.ExpectClosedAsync();
+    }
+
+    /// <summary>Sunwin's bundle sends no version tag, and its host reads none: a 1031 that carries one is answered as any.</summary>
+    [Fact]
+    public async Task Sunwins_lobby_reads_no_version_tag()
+    {
+        await using var host = await HostAsync();
+        var player = await host.SignUpAsync("bancagw45", "hunter45");
+        await using var lobby = await host.ConnectAsync(Lobby(player.Tokens.AccessToken));
+        await lobby.SendAsync(BanCaWire.LobbyOpen, new JsonObject { ["promC"] = "", ["lang"] = "en", [BanCaWire.GameTagKey] = "1999" });
+
+        Assert.Equal(BanCaWire.LobbyLogin, (await lobby.ReceiveAsync())["requestId"]!.GetValue<long>());
+        Assert.Equal(BanCaWire.LobbyJackpot, (await lobby.ReceiveAsync())["requestId"]!.GetValue<long>());
+    }
+
+    /// <summary>
+    /// Hải Thần has rooms 1 and 3 (docs/cong/go88/HOP-DONG-BAN-CA.md §0): its room 4 is refused with 1002 {code:103} — no session, nothing
+    /// bought in —, its room 3 opens a session of 2400 at a dragon's desk.
+    /// </summary>
+    [Fact]
+    public async Task A_generation_B_lobby_refuses_room_4_and_serves_room_3()
+    {
+        await using var host = await GenerationBHostAsync();
+        var player = await host.SignUpAsync("bancagw46", "hunter46");
+        await using var lobby = await host.ConnectAsync(Lobby(player.Tokens.Signature));
+
+        await lobby.SendAsync(BanCaWire.LobbyRoomInfo, new JsonObject { ["kind"] = "4" });
+        Assert.Equal("""{"requestId":1002,"content":{"code":103}}""", Plain(await lobby.ReceiveAsync()));
+        Assert.Equal(0L, await host.Db.ScalarAsync<long>("SELECT count(*) FROM game.banca_session"));
+        Assert.Equal(0L, await host.Db.ScalarAsync<long>("SELECT count(*) FROM game.banca_desk"));
+        Assert.Equal(Grant, await host.MainAsync(player.PlayerId));
+
+        await lobby.SendAsync(BanCaWire.LobbyRoomInfo, new JsonObject { ["kind"] = "3" });
+        Assert.Equal(3, (await lobby.ReceiveAsync())["content"]!["kind"]!.GetValue<long>());
+        Assert.Equal($"{BanCaVersions.HaiThanGameId}:{(short)RoomKind.Dragon}", await host.Db.ScalarAsync<string>(
+            $"SELECT d.game_id || ':' || d.room_kind FROM game.banca_session AS s JOIN game.banca_desk AS d ON d.id = s.desk_id WHERE s.player_id = {player.PlayerId}"));
+    }
+
+    /// <summary>
+    /// A generation-B host's seeder seeds Hải Thần's one jackpot room, 3, once, and ends: no room 4 to seed (it has none), and nothing of
+    /// Thiềm Thừ's.
+    /// </summary>
+    [Fact]
+    public async Task A_generation_B_hosts_seeder_seeds_Hai_Thans_dragon_jackpot_and_ends()
+    {
+        await using var host = await GenerationBHostAsync();
+        var seeder = host.Services.GetServices<IHostedService>().OfType<BanCaJackpotSeeder>().Single();
+
+        Assert.Same(seeder.ExecuteTask, await Task.WhenAny(seeder.ExecuteTask!, Task.Delay(Patience, Ct)));
+        await seeder.ExecuteTask!;
+        Assert.Equal(
+            $"banca:seed:{BanCaVersions.HaiThanGameId}:3|{BanCaGame.JackpotOwnerOf(BanCaVersions.HaiThanGameId, RoomKind.Dragon)}",
+            await host.Db.ScalarAsync<string>(
+                """
+                SELECT (SELECT string_agg(idempotency_key, ',') FROM ledger.transaction WHERE idempotency_key LIKE 'banca:seed:%')
+                    || '|' || (SELECT string_agg(owner_id::text, ',') FROM ledger.account WHERE kind = 40)
+                """));
     }
 
     /// <summary>A generation-B portal's host (go88's) on a fresh database; Hải Thần's switch (closed by V590) opened as an operator would.</summary>

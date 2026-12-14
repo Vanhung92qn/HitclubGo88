@@ -100,7 +100,6 @@ internal static partial class BanCaHosting
         BanCaSockets sockets,
         BanCaServices services,
         BanCaDesks desks,
-        BanCaVersion version,
         TimeProvider time,
         ILoggerFactory loggers)
     {
@@ -146,7 +145,7 @@ internal static partial class BanCaHosting
             case { Player: { } player }:
             {
                 var deskUrl = $"wss://{http.Request.Host.ToUriComponent()}{BanCaWire.Path}";
-                var lobby = new BanCaLobby(connection, player, version.GameId, deskUrl, services, loggers.CreateLogger<BanCaLobby>());
+                var lobby = new BanCaLobby(connection, player, dialect, deskUrl, services, loggers.CreateLogger<BanCaLobby>());
                 using var membership = sockets.Join(lobby);
                 await connection.RunAsync(lobby, http.RequestAborted);
                 break;

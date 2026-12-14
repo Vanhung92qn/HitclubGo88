@@ -17,6 +17,12 @@ public static class BanCaWire
     /// <summary>The <c>/cc30/config.json</c> key the fish bundle opens its lobby socket at (F/r002/Config1993.ts:77).</summary>
     public const string ConfigKey = "IPMaster88";
 
+    /// <summary>
+    /// 1031's version tag: the generation-B bundle's <c>GameId</c> under its short key (F9/T236/gfNetworkParser.js:69), "1999"
+    /// (docs/cong/go88/HOP-DONG-BAN-CA.md §1.2). Sunwin's bundle sends none.
+    /// </summary>
+    public const string GameTagKey = "gmId";
+
     // Lobby (CC/r056/gfNetworkEvent.ts; docs §3).
     public const int LobbyLogin = 1001;
     public const int SystemMessage = 1002;
