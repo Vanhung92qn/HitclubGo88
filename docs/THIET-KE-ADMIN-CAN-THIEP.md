@@ -32,11 +32,17 @@ Nền móng can thiệp dùng chung cho 60+ game sau. **Chốt:**
 | Sicbo (407) | lúc **MỞ** (`SicboDriver.cs:605`) | **có** (`SicboNarration.cs:28`) |
 | Xóc Đĩa (14/9) | lúc **MỞ** (`XocDiaDriver.cs:681`) | có vài phòng (`XocDiaTuLinhOptions.cs:41-44`) |
 | Bầu Cua (16/12) | lúc **MỞ** (`BauCuaDriver.cs:658`) | — |
+| Tài Xỉu MD5 (2100; chỉ Hitclub/Go88) | lúc **MỞ** (`TaiXiuMd5RoundStore.cs:353`, cam kết ghi cùng giao dịch mở ván) | **có** (md5 hiện trước khi cược; hợp đồng `cong/go88/HOP-DONG-TAI-XIU-MD5.md` §5) |
 
 Vì **quyết lúc chốt** (sau khi có cược), lever **nhìn được tiền cược** → `auto thua` khả thi. Với game rút-lúc-mở (Sicbo/XĐ/BC), chỉnh lúc chốt nghĩa là **ghi đè kết quả đã rút**; MD5 khoe lúc mở sẽ **không khớp** → chủ dự án chấp nhận. 🔴 Khi làm phải **kiểm client vẫn chạy** (hiện kết quả, quyết toán) khi MD5 lệch, không vỡ UI (verify bước Sicbo/XĐ). Tài Xỉu + Bầu Cua **không có MD5** nên 2 bước đầu né hẳn.
 
 ### 2.2 Tài Xỉu là game cân cửa
 Tài Xỉu cân cửa (`Games.TaiXiu/RoundRules.cs:39-49`): phế `= ⌊matched × bp⌋`, `matched = min(Tài,Xỉu)` — **không phụ thuộc xúc xắc**. Nhà cái luôn ăn đúng phế dù ra gì; kết quả chỉ **chuyển tiền giữa hai bên người chơi**. ⇒ "nhà cái thắng %" vô nghĩa; lever Tài Xỉu là **chọn bên thắng**. Vì thế **`auto thua` ở Tài Xỉu = cho bên NHẸ tiền thắng** (bên nặng — thường là người cược to — thua).
+
+**Tài Xỉu MD5 (2100) KHÔNG cân cửa:** nhà cái trả ⌊cược × 1,98⌋ gồm vốn từ quỹ của game, không phế (chủ chốt 14/12). Hai lever dùng lại
+đúng endpoint của Tài Xỉu (`/api/admin/games/2100/result`, `…/auto-lose`), áp lúc chốt lên xúc xắc rút lúc mở ⇒ md5 lệch `rs`; chủ chấp
+nhận (14/12). Auto thua: bên người chơi thật cược NẶNG hơn thua (`TaiXiuMd5RoundStore.cs:532`); không có người thật thì như Tài Xỉu. Trang:
+"Chỉnh cầu → Tài Xỉu MD5", chỉ ở cổng chạy 2100 (`cong/go88/HOP-DONG-TAI-XIU-MD5.md` §12).
 
 ## 3. Hai lever
 
@@ -85,6 +91,9 @@ Bonus kèm xúc xắc (`Games.Sicbo/RoundDraw.cs:40-53`), phải rơi cửa th�
   - **Điểm mạnh khi KHÔNG có quỹ**: đường tiền sạch, mọi can thiệp tường minh + ghi audit (không vòng phản hồi ngầm quyết định tiền); **tránh đúng ổ lỗi giết hệ cũ** — bảng quỹ không khoá chính (rule 21), đếm cache làm nguồn sự thật (rule 12), đọc quỹ lỗi trả 0 ghi đè (rule 20); ít hạ tầng (`§8`).
   - **Điểm yếu**: không nhắm biên lãi dài hạn **tự động** (auto thua là tất-cả-hoặc-không mỗi ván, không có "giữ ~8%, thỉnh thoảng cho thắng cho tự nhiên").
   - **Khi nào xem lại**: cần kết cấu RTP thống kê dài hạn → quỹ chính là cơ chế "set %" làm bằng vòng phản hồi, làm chung với set-% của slot.
+  - **Quỹ nhà cái của Tài Xỉu MD5 (2100, V581) KHÔNG phải "quỹ" này.** Nó là tài khoản tiền nhà cái giữ để trả cho một game nhà cái ăn
+    (CLAUDE.md §3.1 bảo đảm 5: tiền nhà cái là một tài khoản quỹ có thật trong cùng sổ). Không vòng phản hồi nào đọc nó để quyết kết quả.
+    Tiền vào / ra chỉ qua lệnh admin tường minh (step-up, audit; worker thực hiện). Kết quả vẫn chỉ do set kết quả + auto thua quyết.
 
 ## 9. Kế hoạch từng bước
 Deploy thẳng (lab); chủ dự án test trên `varder4.online`. Verify bằng hiện vật.

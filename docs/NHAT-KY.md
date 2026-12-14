@@ -3,6 +3,23 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Tài Xỉu MD5 bước M4.6: tài liệu quản trị 2100 (nhánh `portal/tx-md5`)
+
+- **Hợp đồng** `docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md` §12 Quản trị (mới):
+  - trang và cách nó chỉ hiện ở cổng chạy 2100; không hiện xúc xắc đã rút;
+  - hai lever qua endpoint chung, md5 lệch, lời chủ 14/12 nguyên văn;
+  - cửa đọc quỹ (`game.house_fund_admin`); endpoint xin lệnh quỹ, bảng mã trả lời; lệnh chờ + audit, worker thực hiện; phần giữ chỗ ở ký
+    quỹ của ván;
+  - cửa sổ đối soát; pha e2e.
+- **`docs/THIET-KE-ADMIN-CAN-THIEP.md`:**
+  - §2.1 thêm dòng 2100: rút lúc mở, có md5.
+  - §2.2 thêm đoạn "2100 KHÔNG cân cửa": nhà cái trả từ quỹ; auto thua = bên người chơi thật cược nặng hơn thua
+    (`TaiXiuMd5RoundStore.cs:532`).
+  - §8 ghi rõ quỹ nhà cái của 2100 KHÔNG phải "quỹ" RTP tự động mà mục đó từ chối xây. Nó là tài khoản tiền nhà cái trong cùng sổ (bảo đảm
+    5); tiền vào / ra chỉ qua lệnh admin tường minh; không vòng phản hồi nào đọc nó để quyết kết quả.
+- **`docs/cong/README.md` §5:** thêm dòng mã chuẩn **2100** (bảng đăng ký thiếu từ V581, cả trên main). Lead chung cấp 14/12. Gid 101 không
+  trùng game nào trong `game.game_switch` (69 công tắc, đếm trên DB e2e đã migrate).
+
 ## 2026-12-15 — Tài Xỉu MD5 bước M4.5 (nợ N1): cửa sổ đối soát cho các bài theo ván của game nhà cái ăn (nhánh `portal/tx-md5`)
 
 - **Vì sao:** nợ N1 từ M1. Lead (Q3 của plan M4): làm trong M4, bước 5, theo khuôn `LedgerReconciler.Crowd`; ghi số đo trước/sau trên DB

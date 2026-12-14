@@ -3,10 +3,11 @@
 Ngày: 2026-12-14 · Trạng thái: ĐÃ SOÁT — lead cổng duyệt hướng ngày 2026-12-14 (bước M2 của làn TX MD5). Khung và người kể: M3a
 (`TaiXiuMd5SimmsJsonWire`, `TaiXiuNarrator`); host 2100, lệnh, `2009`, ba câu từ chối: M3b (`TaiXiuMd5Hosting`, `TaiXiuMd5Commands`,
 `TaiXiuMd5Bets`); REST lịch sử cược và xếp hạng: M3c (`SimmsJsonRest.History`, `SimmsJsonRest.Ranking`); e2e: M3d (`e2e/genb-txmd5-wire.mjs`
-dây Go88 + Hitclub, `e2e/genb-txmd5-flow.mjs` giao diện Hitclub; pha `txmd5-wire`, `txmd5-flow` của `e2e/genb-local.mjs`).
+dây Go88 + Hitclub, `e2e/genb-txmd5-flow.mjs` giao diện Hitclub; pha `txmd5-wire`, `txmd5-flow` của `e2e/genb-local.mjs`). Quản trị: M4
+(mục 12).
 
 Mục lục: 0 Luật và quyết định · 1 Socket, phong bì, định tuyến · 2 Lệnh client gửi · 3 Khung server gửi · 4 Nhịp ván · 5 Chuỗi MD5 ·
-6 Không lộ · 7 Số dư · 8 REST và cấu hình · 9 So với Tài Xỉu 100 đời B · 10 Hitclub khác gì · 11 Câu hỏi mở
+6 Không lộ · 7 Số dư · 8 REST và cấu hình · 9 So với Tài Xỉu 100 đời B · 10 Hitclub khác gì · 11 Câu hỏi mở · 12 Quản trị
 
 **Nguồn:**
 - Go88 `H:\out\go88_moi_PROJECT` (HEAD `e50fabe2a`), gốc `assets/scripts/`.
@@ -436,3 +437,39 @@ Không khác ở dây MD5. `diff` ngày 2026-12-14:
    của M3): M3 không làm; dây MD5 khai `ShowsLobby = false`, cửa sổ MD5 không dừng icon sảnh của TX 100.
 5. **Nút cược khoá 3 s sau khi bị từ chối** (mục 2): ĐÃ ĐO ở M3d — bấm sau 1 s không gửi, sau 3,3 s gửi lại; client tự mở lại ⇒ không
    vá. Khó chịu thì vá client theo §9 của phiếu chung (ghi "người chơi thấy gì khác"), không cần hỏi chủ.
+
+## 12. Quản trị
+
+Bước M4 (plan lead duyệt 2026-12-15). Không phải dây của client: đây là trang và endpoint của host admin cổng, ghi ở đây để mọi thứ của
+2100 nằm một chỗ.
+
+- **Trang** "Chỉnh cầu → Tài Xỉu MD5" (`backend/src/Platform.Admin/web/src/TaiXiuMd5.tsx`). Chỉ hiện ở cổng chạy 2100: menu đọc
+  `GET /api/admin/portal-games` (cơ chế chung, `docs/cong/README.md` §6). Ở cổng khác (Sunwin), endpoint quỹ trả 404 `not_found`.
+- **Không hiện xúc xắc đã rút** của ván đang nhận cược (lead, Q2 của M4). Trang hiện số phiên, tiền hai cửa và md5 người chơi đã thấy;
+  xúc xắc chỉ có khi ván đóng, như Tài Xỉu 100.
+- **Set kết quả**: endpoint chung `POST/DELETE /api/admin/games/2100/result` (V037), áp cho ván đang chạy lúc đóng. Auto thua: trang
+  Auto thua, `POST /api/admin/games/2100/auto-lose` (V045): bên người chơi thật cược nặng hơn thua. Cả hai đổi xúc xắc hiện ra
+  ⇒ **md5 của ván đó không khớp `rs`**. Chủ dự án chấp nhận (14/12, nguyên văn): "Set kết quả ván hiện tại chấp nhận khi chỉnh md5
+  không khớp . và auto cũng thế chấp nhận đánh đổi".
+- **Đọc quỹ**: `GET /api/admin/games/{id}/house-fund` (quyền đọc) → hàm `game.house_fund_admin(gid)` (V582, `SECURITY DEFINER`):
+  `{gameId, fund, round: {sid, status, opensAt, closesAt, md5, reserve} | null, moves: [20 lệnh mới nhất]}`. Không bao giờ có xúc xắc
+  hay `key`.
+- **Xin lệnh quỹ**: `POST /api/admin/games/{id}/house-fund/moves` (Super Admin, step-up luôn luôn), thân
+  `{requestId: uuid, amount: ±xu, note: 1–500 ký tự}`.
+  - Trả lời:
+
+    | Mã | Khi nào |
+    |---|---|
+    | 202 `{id}` | Đã ghi, hoặc gửi lại cùng `requestId` cùng nội dung |
+    | 400 `bad_request` | Thân lỗi hoặc `requestId` rỗng |
+    | 400 `bad_amount` | `amount` = 0 hoặc trị tuyệt đối quá 2^53 − 1 |
+    | 400 `bad_note` | Ghi chú rỗng hoặc dài quá 500 ký tự |
+    | 403 `forbidden` / `csrf` / `step_up_required` | Không phải Super Admin / thiếu CSRF / chưa nhập lại mã TOTP |
+    | 404 `not_found` | Cổng không chạy game này, hoặc game không có quỹ |
+    | 409 `request_conflict` | Cùng `requestId`, khác nội dung |
+  - Admin chỉ ghi một dòng chờ (`status` 0) + audit `game.fund.move.request`, cùng một giao dịch.
+  - Worker (`HouseFundMoveService`) thực hiện: 1 xong (`fund_after`), 2 từ chối (`answer`), 3 kẹt.
+  - Phần giữ chỗ của ván nằm ở **ký quỹ của ván**, không ở quỹ. Lệnh rút chỉ cần số dư quỹ, đọc dưới khoá.
+- **Đối soát**: các bài theo ván của game nhà cái ăn đọc ván đang sống và ván kết thúc trong 2 giờ gần nhất (`HouseFundCheckWindow`,
+  M4 N1). Bài tiền quỹ theo ván đọc thêm mọi ván có bút toán quỹ trong 2 giờ đó.
+- **e2e**: pha `txmd5-admin` của `e2e/genb-local.mjs` (`e2e/txmd5-admin.mjs`).
