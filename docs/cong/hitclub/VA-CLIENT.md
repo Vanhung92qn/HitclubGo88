@@ -69,7 +69,7 @@ Kiểm sau build (bộ kiểm của làn, như Go88):
   - Mọi bundle con trùng từng byte: các vá chỉ chạm script của bundle main.
 
 Trình duyệt (Chrome qua CDP). Máy chủ tĩnh của làn phục vụ `build/web-mobile` với đúng CSP, `nosniff` và Referrer-Policy của
-`deploy/portal/Caddyfile:35`. Profile `/ahit` là bản cục bộ cùng khoá với profile tạm của cổng.
+`deploy/portal/Caddyfile:37`. Profile `/ahit` là bản cục bộ cùng khoá với profile tạm của cổng.
 - 3 lượt ≥ 65 s, hai ở `127.0.0.1` và một ở IP LAN, mỗi lượt một ngữ cảnh trình duyệt mới. Kết quả: scene `Login`, có bốn nút
   (Đăng ký, Đăng nhập, Tải app, Hỗ trợ); 0 vi phạm CSP, 0 lỗi trang, 0 promise bị từ chối, 0 WebSocket.
 - 193/193 tài nguyên cùng origin. Nhật ký máy chủ chỉ thấy host của trang. `app-config.json` và `/ahit` trả 200; `dkm` là chuỗi (vỏ đã nạp).
@@ -125,7 +125,8 @@ vá 12, vá 13, 3 vá Trên Dưới, V14, V15, V17. Vá 11 đã có từ `d647d3
 - Lead cổng xác nhận 13/12: không làn nào còn vá client Hitclub chưa gộp. Kho của đội dịch ngược không có commit mới nào chưa vào nhánh.
 - Không thêm `IPMaster1` vào `app-config.json`: cổng chưa có `/ws/banca`, để Pha 3 (lead cổng chốt 13/12). Vì vậy Bắn Cá vẫn chưa có máy
   chủ để nối.
-- Chưa phát hành. Lead cổng chạy thử khô, rồi phát hành khi chủ đồng ý.
+- **ĐÃ PHÁT HÀNH 14/12 (chủ duyệt trực tiếp ở phiên cổng), bản `a95a3b6ad0850618`**, thay bản `3935469580c53d0f`. Lead cổng chạy
+  thử khô trước (ĐẠT). Kiểm sau phát hành: `docs/NHAT-KY.md`, mục 2026-12-14 "phát hành client Hitclub `a95a3b6ad0850618`".
 
 ### Kết quả build và trình duyệt (bản build `a4589828e`, 2026-12-14)
 
@@ -148,7 +149,7 @@ Build bằng dòng lệnh như bản trước (`platform=web-mobile;debug=false;
     cùng `main.*.js` và `src/settings.*.js`.
   - Engine và mọi bundle khác trùng từng byte.
 
-Trình duyệt dưới CSP cổng: máy chủ tĩnh của làn, CSP như `deploy/portal/Caddyfile:35`, mỗi lượt một ngữ cảnh mới.
+Trình duyệt dưới CSP cổng: máy chủ tĩnh của làn, CSP như `deploy/portal/Caddyfile:37`, mỗi lượt một ngữ cảnh mới.
 - `127.0.0.1` và IP LAN, mỗi lượt:
   - scene `Login` sau 26 s;
   - 0 vi phạm CSP, 0 lỗi trang, 0 promise bị từ chối, 0 WebSocket;
@@ -280,8 +281,8 @@ Trình duyệt dưới CSP cổng: máy chủ tĩnh của làn, CSP như `deploy
 - **C3 — đổi 1.490 asset `_frompack` về tên gốc** (chủ chọn cách (ii) 14/12; làm 14/12). Commit `8d077b1a1` trên `portal/hitclub-m1`:
   2.980 đổi tên thuần (1.490 tệp + `.meta`) và 91 `.meta` thư mục mới, không tệp nào đổi nội dung. Lỗi, cách làm, kết quả: mục "C3" dưới.
   Cách kiểm sau lần build gộp kế: số tệp đổi trong bảng băm nằm trong khoảng ước ở mục C3; e2e B6 không đỏ.
-- Bản build `a4589828e` vẫn đi phát hành nếu chủ duyệt (lead cổng chốt 14/12). C1, C2, C4 và C3 chỉ lộ ra sau đăng nhập, mà
-  production chưa đăng nhập được.
+- Bản build `a4589828e` đã phát hành 14/12 (bản `a95a3b6ad0850618`) mà không chờ các vá này. C1, C2, C4 và C3 chỉ lộ ra sau đăng
+  nhập, mà production chưa đăng nhập được.
 
 ### C3 — đổi asset `_frompack` về tên gốc (chủ chọn cách (ii) 14/12; đã làm, chờ gói)
 
