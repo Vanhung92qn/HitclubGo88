@@ -1,0 +1,22 @@
+using Platform.Infrastructure.Games.Live;
+
+namespace Platform.GameHost.Games.Live.C5;
+
+/// <summary>
+/// The C5 game socket as Sunwin's pages speak it (docs/THIET-KE-LIVE.md §6.2): the URL names the game by the id its lane gives it
+/// (<c>bc_77784</c>…), the token is the page's agent ticket (<see cref="LiveAgentTickets"/>), and a ticket that stands for nobody — or a
+/// login that ended — is told <see cref="C5LiveSocket.TicketEndedFrame"/>.
+/// </summary>
+internal sealed class SunwinC5Dialect(LiveAgentTickets tickets) : IC5Dialect
+{
+    public byte[] NobodyFrame => C5LiveSocket.TicketEndedFrame;
+
+    public byte[] LoginEndedFrame => C5LiveSocket.TicketEndedFrame;
+
+    public string? WireGameIdOf(string urlGameId) => urlGameId;
+
+    public async Task<C5Admission> AdmitAsync(string token, CancellationToken cancellationToken) =>
+        await tickets.ResolveAsync(token, cancellationToken) is { } player
+            ? C5Admission.Admitted(player)
+            : C5Admission.Refused(C5LiveSocket.TicketEndedFrame);
+}

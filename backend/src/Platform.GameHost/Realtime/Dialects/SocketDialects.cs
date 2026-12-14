@@ -24,6 +24,7 @@ using Platform.GameHost.Games.XocDia.LiveSevenGates;
 using Platform.Infrastructure.Games.TaiXiu.Classic;
 using Games.TaiXiu.Classic;
 using Games.TaiXiu.Md5;
+using Platform.GameHost.Games.Live.C5;
 
 namespace Platform.GameHost.Realtime.Dialects;
 
@@ -81,7 +82,7 @@ internal static class SocketDialects
     /// <summary>
     /// Sunwin's: every zone request of the host's games (<see cref="ZoneCommands.ForHost"/>), the paths of house rooms only, each
     /// with its own requests (docs/HOP-DONG-PHONG-NHA.md §4) — never one of the wire's other paths — and the card tables and house
-    /// rooms the host holds.
+    /// rooms the host holds. The C5 live pages' game socket as Sunwin's pages speak it (<see cref="SunwinC5Dialect"/>).
     /// </summary>
     private static IServiceCollection AddSunwin(IServiceCollection services) =>
         services
@@ -89,6 +90,7 @@ internal static class SocketDialects
             .AddSingleton(SunwinSlots)
             .AddSingleton<ILobbyJackpotRows>(NoLobbyJackpotRows.Instance)
             .AddSingleton<ITaiXiuWire>(TaiXiuClassicSunwinWire.Instance)
+            .AddSingleton<IC5Dialect, SunwinC5Dialect>()
             .AddSingleton(provider => ZoneCommands.ForHost(
                 provider.GetRequiredService<BalanceReader>(),
                 provider.GetRequiredService<RealtimeMetrics>(),
@@ -116,7 +118,8 @@ internal static class SocketDialects
     /// lobby's 10000 tells Trên Dưới's and Tài Xỉu's jackpots beside the slots' (step 6).
     /// The Live socket's two games (docs/cong/go88/HOP-DONG-LIVE.md): Tài Xỉu Live's gen-B version with its narrator, chat room and commands
     /// (Live L4b), and Xóc Đĩa Live's (L4c), one narrator and one set of commands each (LiveGenerationBHosting), served HERE and not through
-    /// LiveGameCatalog, whose Dual gateway is Sunwin's alone. The admin's game bans still gate every new command.
+    /// LiveGameCatalog, whose Dual gateway is Sunwin's alone. The admin's game bans still gate every new command. The C5 live tables' game
+    /// socket as the clients' C5 bundles speak it (<see cref="SimmsJsonC5Dialect"/>, docs/cong/THIET-KE-C5-DOI-B.md §5).
     /// </summary>
     private static IServiceCollection AddSimmsJson(IServiceCollection services, IConfiguration configuration) =>
         services
@@ -127,6 +130,7 @@ internal static class SocketDialects
                 new TaiXiuClassicJackpotHistoryStore(provider.GetRequiredService<NpgsqlDataSource>()),
                 JackpotSwitch.Read(provider.GetRequiredService<IConfiguration>(), TaiXiuClassicGame.GameId).On))
             .AddSingleton<ITaiXiuWire>(TaiXiuClassicSimmsJsonWire.Instance)
+            .AddSingleton<IC5Dialect, SimmsJsonC5Dialect>()
             .AddLiveGenerationB<TaiXiuLiveBigSmallGame>()
             .AddLiveGenerationB<XocDiaLiveSevenGatesGame>()
             .AddSingleton(provider => ZoneCommands.ForGenerationB(

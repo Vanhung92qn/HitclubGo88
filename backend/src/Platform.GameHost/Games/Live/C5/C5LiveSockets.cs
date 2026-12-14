@@ -149,7 +149,7 @@ internal sealed partial class C5LiveSockets(TimeProvider time, ILogger<C5LiveSoc
 
 /// <summary>
 /// What reaches the C5 live sockets from the bus: <b>login.ended</b> and <b>player.locked</b> — the sockets of those logins told their
-/// login ended (a game socket: <see cref="C5LiveSocket.TicketEndedFrame"/>), and closed. The bus is fast, never sure (docs/THIET-KE-P4.md §4.4): a socket that missed it keeps its table
+/// login ended (a game socket: its wire's <see cref="IC5Dialect.LoginEndedFrame"/>), and closed. The bus is fast, never sure (docs/THIET-KE-P4.md §4.4): a socket that missed it keeps its table
 /// view, but every bet is decided on the login's state in its ledger transaction (LiveBetRefusal.SessionEnded).
 /// </summary>
 internal sealed class C5LiveBus(C5LiveSockets sockets, IClusterBus bus) : IHostedService, IClusterSubscriber

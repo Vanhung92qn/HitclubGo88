@@ -14,8 +14,8 @@ namespace Platform.GameHost.Games.Live.C5;
 /// The C5 live pages' two sockets in the game host (docs/THIET-KE-LIVE.md §6.2, C3b steps 3–4) — the game's at <see cref="SocketPath"/>,
 /// the chat's at <see cref="ChatPath"/>, both reached through Caddy's <c>/ws/*</c> — their registry, their drain and their bus. Each game lane registers its table as an
 /// <see cref="IC5LiveGame"/>. Requires the realtime services (<see cref="RealtimeEndpoints.AddRealtimeEndpoints"/>: the database door,
-/// the sockets' cap and the drain) and the live money (<see cref="LiveHosting.AddLiveMoney"/>: the tables; its round drivers drain
-/// first).
+/// the sockets' cap and the drain, and the game socket's wire on the host's portal, <see cref="IC5Dialect"/>, registered with the socket
+/// dialect) and the live money (<see cref="LiveHosting.AddLiveMoney"/>: the tables; its round drivers drain first).
 /// </summary>
 internal static partial class C5LiveHosting
 {
@@ -85,16 +85,17 @@ internal static partial class C5LiveHosting
 
     /// <summary>
     /// One C5 game socket. Its parameters are read by name — the families write them in different orders (C5BCLConfig.ts:69-71,
-    /// C5XDLConfig.ts:72-74, C5_RHLDefine.ts:207-209): <c>gameId</c> names the game (none of ours ⇒ 404), <c>token</c> is the page's agent
-    /// ticket (<see cref="LiveAgentTickets"/>), read through the host's database door BEFORE the upgrade (it could not be read ⇒ 503: it
-    /// may be good, and the page opens the same URL again). A ticket that stands for nobody is told so on the socket
-    /// (<see cref="C5LiveSocket.TellTicketEndedAsync"/>) — a 401 before the upgrade is read by no page: Sicbo and Rồng Hổ would open the
-    /// same URL with it again and again (C5SBL_GameController.ts:864-869, C5_RHLViewController.ts:772-778). The host's cap and its drain
-    /// hold as for every socket.
+    /// C5XDLConfig.ts:72-74, C5_RHLDefine.ts:207-209): <c>gameId</c> names the game as the host's wire spells it
+    /// (<see cref="IC5Dialect.WireGameIdOf"/>; none of ours ⇒ 404), <c>token</c> is who the page is on that wire — Sunwin's agent ticket, the
+    /// generation-B lobby's socket signature (<see cref="IC5Dialect.AdmitAsync"/>) —, read through the host's database door BEFORE the
+    /// upgrade (it could not be read ⇒ 503: it may be good, and the page opens the same URL again). A token that stands for nobody is told
+    /// so on the socket, in its wire's frame (<see cref="C5LiveSocket.TellTicketEndedAsync"/>) — a 401 before the upgrade is read by no
+    /// page: Sicbo and Rồng Hổ would open the same URL with it again and again (C5SBL_GameController.ts:864-869,
+    /// C5_RHLViewController.ts:772-778). The host's cap and its drain hold as for every socket.
     /// </summary>
     private static async Task ServeAsync(
         HttpContext http,
-        LiveAgentTickets tickets,
+        IC5Dialect dialect,
         DatabaseGate gate,
         SocketCapacity capacity,
         SocketDrain drain,
@@ -111,7 +112,7 @@ internal static partial class C5LiveHosting
         }
 
         var query = http.Request.Query;
-        if (!games.ByWireGameId.TryGetValue(query["gameId"].ToString(), out var game))
+        if (dialect.WireGameIdOf(query["gameId"].ToString()) is not { } wireGameId || !games.ByWireGameId.TryGetValue(wireGameId, out var game))
         {
             http.Response.StatusCode = StatusCodes.Status404NotFound;
             return;
@@ -124,7 +125,7 @@ internal static partial class C5LiveHosting
             return;
         }
 
-        var (read, player) = await ResolveAsync(http, query["token"].ToString(), tickets, gate, time, loggers);
+        var (read, admission) = await AdmitAsync(http, query["token"].ToString(), dialect, gate, time, loggers);
         if (!read)
         {
             return;
@@ -132,13 +133,13 @@ internal static partial class C5LiveHosting
 
         using var socket = await http.WebSockets.AcceptWebSocketAsync(
             new WebSocketAcceptContext { KeepAliveInterval = RealtimeEndpoints.KeepAlive, KeepAliveTimeout = RealtimeEndpoints.KeepAlive });
-        if (player is null)
+        if (admission.Player is not { } player)
         {
-            await C5LiveSocket.TellTicketEndedAsync(socket, time, http.RequestAborted);
+            await C5LiveSocket.TellTicketEndedAsync(socket, admission.Refusal, time, http.RequestAborted);
             return;
         }
 
-        var page = new C5LiveSocket(socket, player, game, tables, time, loggers.CreateLogger<C5LiveSocket>());
+        var page = new C5LiveSocket(socket, player, game, dialect.LoginEndedFrame, tables, time, loggers.CreateLogger<C5LiveSocket>());
         using var membership = sockets.Join(page);
         await page.RunAsync(http.RequestAborted);
     }
@@ -194,8 +195,36 @@ internal static partial class C5LiveHosting
     }
 
     /// <summary>
-    /// Who <paramref name="ticket"/> stands for, read through the host's database door within the admission budget: null for nobody (an
-    /// empty ticket too). Read false when it could not be read — 503 written: the ticket may be good, and the page opens the same URL again.
+    /// The game socket's admission on the host's wire: who <paramref name="token"/> stands for, read through the host's database door
+    /// within the admission budget — or the frame it is told (an empty token too, read nowhere). Read false when it could not be read —
+    /// 503 written: the token may be good, and the page opens the same URL again.
+    /// </summary>
+    private static async Task<(bool Read, C5Admission Admission)> AdmitAsync(
+        HttpContext http, string token, IC5Dialect dialect, DatabaseGate gate, TimeProvider time, ILoggerFactory loggers)
+    {
+        if (token.Length == 0)
+        {
+            return (true, C5Admission.Refused(dialect.NobodyFrame));
+        }
+
+        using var budget = new CancellationTokenSource(RealtimeEndpoints.AdmissionBudget, time);
+        using var bounded = CancellationTokenSource.CreateLinkedTokenSource(http.RequestAborted, budget.Token);
+        try
+        {
+            return (true, await gate.RunAsync(t => dialect.AdmitAsync(token, t), bounded.Token));
+        }
+        catch (Exception ex) when (!http.RequestAborted.IsCancellationRequested)
+        {
+            Log.AdmissionFailed(loggers.CreateLogger(typeof(C5LiveHosting).FullName!), ex, http.Request.Path.Value);
+            http.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            return (false, C5Admission.Refused(dialect.NobodyFrame));
+        }
+    }
+
+    /// <summary>
+    /// Who the chat's <paramref name="ticket"/> stands for, read through the host's database door within the admission budget: null for
+    /// nobody (an empty ticket too). Read false when it could not be read — 503 written: the ticket may be good, and the page opens the same
+    /// URL again.
     /// </summary>
     private static async Task<(bool Read, Session? Player)> ResolveAsync(
         HttpContext http, string ticket, LiveAgentTickets tickets, DatabaseGate gate, TimeProvider time, ILoggerFactory loggers)

@@ -159,7 +159,7 @@ cổng. Chỗ khác của đời B:
 | D8 | PING chat | bỏ, tự gửi PONG mỗi 30 s | đáp PONG cho mỗi PING (giữ cả nhịp 30 s) |
 | D9 | `roundId` | có ở 320, 322, 324, 328, 435 | thêm ở 321, 323, 327 (§8 câu 6) |
 
-- **A (đề xuất)** — một interface `IC5Dialect` trong `GH/Live/C5/`, chọn MỘT lần trong `AddC5Live` từ `WireDialects.From(configuration)`
+- **A (đề xuất)** — một interface `IC5Dialect` trong `GH/Live/C5/`, chọn MỘT lần trong `SocketDialects` theo cổng (đính chính §9: không phải `AddC5Live`)
   (như `backend/src/Platform.GameHost/Realtime/Dialects/SocketDialects.cs:37-43`): `SunwinC5Dialect` = đúng hành vi hôm nay, `SimmsJsonC5Dialect` = cột "Đời B".
   `C5LiveSocket` mang dialect và id URL đã khớp; ghế gọi qua nó ở ba chỗ: lọc `gameId` (D4), từ chối (`socket.Refused(lý do, khung Sunwin)` —
   Sunwin trả nguyên khung Sunwin, đời B dựng mã của bundle), số dư (`socket.TellsBalance` — Sunwin giữ đúng 3 bàn như hôm nay). Lý do từ chối
@@ -285,3 +285,8 @@ DOI-CHIEU §7.2 câu 2 đề xuất xác thực đời B qua `AuthenticateAccess
 client đưa là chữ ký socket `sg_…` (`SimmsJsonWireModels.cs:41, 47`), cửa đó chỉ nhận `at_…`
 (`backend/src/Platform.Infrastructure/Identity/PostgresIdentityService.cs:668-673`) ⇒ từ chối mọi người chơi. Cửa đúng:
 `AuthenticateSocketAsync` (:691-712), như socket card đời B (`backend/src/Platform.GameHost/Realtime/SocketSession.cs:575`). Áp cho cả C5, Volta và Bắn Cá đời B.
+
+**Chỗ chọn dialect C5 (C1, 15/12):** `SocketDialects.AddSunwin` / `AddSimmsJson` (lớp cổng), đúng như `ITaiXiuWire`; KHÔNG phải `AddC5Live`
+như §5 A và §8.1 câu 2 (1) viết. `PortalNeutralityTests` R2 cấm gọi `WireDialect` / `WireDialects` ngoài lớp cổng
+(`backend/tests/Platform.Architecture.Tests/PortalNeutralityTests.cs:6-20, 98-139`). Ý của điều kiện giữ nguyên: chọn một lần lúc dựng host,
+host thiếu dialect thì không khởi động, ghế không hỏi cổng nào.

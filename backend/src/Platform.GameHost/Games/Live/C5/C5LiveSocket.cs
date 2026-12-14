@@ -46,7 +46,8 @@ internal sealed partial class C5LiveSocket : IC5Socket
     public static readonly TimeSpan Heartbeat = TimeSpan.FromSeconds(1);
 
     /// <summary>
-    /// What a ticket that stands for nobody — or a login that ended — is told: the code of both families with a branch for it. Sicbo
+    /// What a ticket that stands for nobody — or a login that ended — is told on Sunwin's wire (<see cref="SunwinC5Dialect"/>): the code
+    /// of both families with a branch for it. Sicbo
     /// and Baccarat read <c>"Anonymous" == user || 400 == code</c> and ask a new ticket (C5SBL_WebSocketHandler.ts:16-20); Rồng Hổ and
     /// Tài Xỉu JP read <c>ANONYMOUS_NETWORK = 400</c> and <c>user == "Anonymous"</c>, and close the game (C5_RHLDefine.ts:48,
     /// C5_RHLViewController.ts:569, 748). Bầu Cua and the two Xóc Đĩa have no branch: they ask a new ticket at their next reconnect
@@ -56,6 +57,7 @@ internal sealed partial class C5LiveSocket : IC5Socket
 
     private readonly WebSocket _socket;
     private readonly IC5LiveGame _game;
+    private readonly byte[] _loginEndedFrame;
     private readonly LiveTables _tables;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
@@ -70,11 +72,14 @@ internal sealed partial class C5LiveSocket : IC5Socket
     private long _sentAt;
     private int _closing;
 
-    public C5LiveSocket(WebSocket socket, Session session, IC5LiveGame game, LiveTables tables, TimeProvider time, ILogger logger)
+    /// <param name="loginEndedFrame">What the socket is told when its login ends while it is open: its wire's (<see cref="IC5Dialect.LoginEndedFrame"/>).</param>
+    public C5LiveSocket(
+        WebSocket socket, Session session, IC5LiveGame game, byte[] loginEndedFrame, LiveTables tables, TimeProvider time, ILogger logger)
     {
         _socket = socket;
         Session = session;
         _game = game;
+        _loginEndedFrame = loginEndedFrame;
         _tables = tables;
         _time = time;
         _logger = logger;
@@ -95,17 +100,19 @@ internal sealed partial class C5LiveSocket : IC5Socket
     private bool IsClosing => Volatile.Read(ref _closing) != 0;
 
     /// <summary>
-    /// A socket whose ticket stands for nobody, just accepted: told so (<see cref="TicketEndedFrame"/>), then closed with 1008; nothing
-    /// of it is read but its close. Within <see cref="SocketConnection.CloseGrace"/>, or it is cut off.
+    /// A socket whose ticket stands for nobody, just accepted: told so (<paramref name="frame"/>, its wire's: <see cref="TicketEndedFrame"/>
+    /// on Sunwin's), then closed with 1008; nothing of it is read but its close. Within <see cref="SocketConnection.CloseGrace"/>, or it is
+    /// cut off.
     /// </summary>
-    public static async Task TellTicketEndedAsync(WebSocket socket, TimeProvider time, CancellationToken aborted)
+    public static async Task TellTicketEndedAsync(WebSocket socket, byte[] frame, TimeProvider time, CancellationToken aborted)
     {
         ArgumentNullException.ThrowIfNull(socket);
+        ArgumentNullException.ThrowIfNull(frame);
         using var grace = new CancellationTokenSource(SocketConnection.CloseGrace, time);
         using var bounded = CancellationTokenSource.CreateLinkedTokenSource(aborted, grace.Token);
         try
         {
-            await socket.SendAsync(TicketEndedFrame, WebSocketMessageType.Text, endOfMessage: true, bounded.Token);
+            await socket.SendAsync(frame, WebSocketMessageType.Text, endOfMessage: true, bounded.Token);
             await socket.CloseOutputAsync(Closing.LoginEnded.Status, Closing.LoginEnded.Reason, bounded.Token);
             var buffer = new byte[MaxMessageBytes];
             while ((await socket.ReceiveAsync(buffer.AsMemory(), bounded.Token)).MessageType != WebSocketMessageType.Close)
@@ -165,10 +172,10 @@ internal sealed partial class C5LiveSocket : IC5Socket
         Send(Encoding.UTF8.GetBytes(frame.ToJsonString()));
     }
 
-    /// <summary>The socket's login ended (the bus): told <see cref="TicketEndedFrame"/>, then closed with 1008. Any thread.</summary>
+    /// <summary>The socket's login ended (the bus): told its wire's frame (<see cref="IC5Dialect.LoginEndedFrame"/>), then closed with 1008. Any thread.</summary>
     public void LoginEnded()
     {
-        Send(TicketEndedFrame);
+        Send(_loginEndedFrame);
         Close(Closing.LoginEnded);
     }
 
