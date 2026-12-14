@@ -4,6 +4,9 @@
 // components as e2e/genb-flow.mjs drives them (a button pressed by running its prefab clickEvents and emitting its click).
 //   1. the game's switch opened (the worker's game-switch); logged in through the login popup (the captcha's answer read from the test
 //      database); the lobby's balance = the ledger's; the client's phishing warning closed when it shows
+//   1b. the lobby's icon of MD5 (M3e, HOP-DONG-TAI-XIU-MD5.md §3.10): the 10001 the client sends after its minigame LogIn answered with
+//      MD5's row (gid 101, J 0) and a 2011; the lobby bubble's clock (T103/TXMd5MinigameNode lbTime) counts down; the tile vgmn_101's two
+//      labels (LobbyViewController.mapSingleJackPotLobby vgmn_1010, vgmn_1011) show the money TaiXiuMD5Data holds
 //   2. the mini game menu, then its MD5 button: 2000 sent to taixiuKCBPlugin and answered; the window shown; its jackpot frame
 //      (Main/borderTabble/nodeSkeleton/NodeJackpot) off — the prefab's own (§3.8)
 //   3. the fund at 0, a round taking bets: Tài, the 10K chip, "Đặt cược": 2002 sent, refused (c:2001), the window shows the lead's words for
@@ -15,6 +18,8 @@
 //      lobby's label with it (cmd 317)
 //   7. the round's result (2006, or the fresh snapshot gS 3 of a narrator that saw the close late), then its settlement: the ledger =
 //      before − 10,000 + wm, the label with it
+//   7b. Hitclub alone (its soi cầu, configLobby.json soiCauData 101; Go88's lobby has none): a 10000 whose row 101 ends with the round's
+//      total, and the client's LobbySoiCauManager holding it last (LobbySoiCauManager.ts:49-74, 104-118)
 //   8. the phone turned portrait and the mini games with it, as the client's sportsbook does (SbFootballBettingController:111-112:
 //      cc.view.setOrientation(ORIENTATION_PORTRAIT), then CHANGE_ORIENTATION_MINI_GAME_NODE Portrait = 0; nothing else turns them), MD5
 //      opened again: the portrait prefab (MiniG/TaiXiuMD5_portrait), its jackpot frame off too
@@ -135,6 +140,26 @@ function installHelpers() {
         inputing: w.inputingMoney, md5: w.md5 || null, md5Label: w.lbMD5 ? w.lbMD5.string : null,
         jackpot: jackpot ? { active: jackpot.active, inHierarchy: jackpot.activeInHierarchy } : null,
       };
+    },
+    // MD5's lobby bubble (T103/TXMd5MinigameNode.ts:28-29, 344-370), the money it keeps (TaiXiuMD5Data, T606/MiniGameData.ts:39-53) and
+    // the lobby tile's two labels it drives (LobbyViewController.ts:1028-1037, keyed vgmn_101 + index at :578).
+    bubble() {
+      const b = this.all('TXMd5MinigameNode').find((x) => x.isValid);
+      const lobby = this.all('LobbyViewController').find((x) => x.isValid);
+      const label = (k) => { const l = lobby && lobby.mapSingleJackPotLobby && lobby.mapSingleJackPotLobby.get(k); return l ? l.string : null; };
+      let data = this.cls('TaiXiuMD5Data');
+      if (!data && typeof window.__require === 'function') {
+        try { data = window.__require('MiniGameData').TaiXiuMD5Data || null; } catch (e) { data = null; }
+      }
+      return {
+        found: Boolean(b), time: b && b.lbTime ? b.lbTime.string : null, timeShown: Boolean(b && b.lbTime && b.lbTime.node.parent.active),
+        tai: data ? data.taiMoney : null, xiu: data ? data.xiuMoney : null, tile: [label('vgmn_1010'), label('vgmn_1011')],
+      };
+    },
+    // The soi cầu of gid 101 (T589/LobbySoiCauManager.ts:20-24): its icon, its marks (1 Tài, 0 Xỉu), or the totals it keeps for later.
+    road() {
+      const m = this.all('LobbySoiCauManager').find((x) => x.isValid);
+      return m ? { drawn: m.mapUI.has(101), marks: m.mapData.get(101) || null, cached: m.mapCacheData.get(101) || null } : null;
     },
     // The window's own buttons, by their path under it.
     pressInWindow(path) {
@@ -310,6 +335,29 @@ async function main() {
   try {
     // 1, 2.
     await logIn(page);
+
+    // 1b. MD5's lobby icon.
+    const received = (cmd) => (f) => f.socket === '/ws/mini' && f.direction === 'received' && f.cmd === cmd;
+    const md5Row = (f) => f?.body?.Js?.find((r) => r.gid === 101) ?? null;
+    const lobbyRows = await until(() => rec.frames.find((f) => received(10000)(f) && md5Row(f)), 15_000);
+    const iconTold = await until(() => rec.frames.find(received(2011)), 15_000);
+    const ticks = await until(async () => {
+      const a = await ev(page, () => window.__md5.bubble());
+      await page.waitForTimeout(2_200);
+      const b = await ev(page, () => window.__md5.bubble());
+      return a.timeShown && b.timeShown && /^\d\d$/.test(a.time) && /^\d\d$/.test(b.time) && Number(b.time) < Number(a.time) ? [a.time, b.time] : null;
+    }, 60_000);
+    const tile = await until(async () => {
+      const s = await ev(page, () => window.__md5.bubble());
+      return s.tile.every((t) => typeof t === 'string') && s.tile[0].replace(/[^0-9]/g, '') === String(s.tai) && s.tile[1].replace(/[^0-9]/g, '') === String(s.xiu) ? s : null;
+    }, 10_000);
+    await page.screenshot({ path: path.join(cfg.artifacts, `md5-${cfg.portal}-lobby.png`) });
+    const shown = iconTold?.body ?? {};
+    rec.step('the lobby: MD5\'s row (gid 101, J 0) and a 2011 — no md5, no rs, dice only at gS 3 —; the bubble counts down; the tile vgmn_101 shows the money it keeps',
+      md5Row(lobbyRows)?.J === 0 && Boolean(iconTold) && shown.md5 === undefined && shown.rs === undefined && (shown.gS === 3 || shown.d1 === undefined)
+      && Boolean(ticks) && Boolean(tile),
+    { row: md5Row(lobbyRows), icon: shown, ticks, tile: tile ?? await ev(page, () => window.__md5.bubble()) });
+
     await openMd5(page, 'landscape');
 
     // 3. The fund at 0: refused.
@@ -385,6 +433,20 @@ async function main() {
     rec.step('the result (2006 or a snapshot gS 3): MD5(rs) = the md5 shown; settled, the ledger = before − 10,000 + wm, the label with it', Boolean(result)
       && typeof r.rs === 'string' && r.rs.startsWith(`#${round.sid}{${dice.join('-')}}`) && md5Of(r.rs) === announced && r.wm === wm
       && final === before - STAKE + wm && Boolean(settledLabel), { by: r.cmd, dice, wm: r.wm, expected: wm, final, labels: settledLabel });
+
+    // 7b. The road of the Hitclub tile: the round's total last.
+    if (cfg.portal === 'hitclub') {
+      const total = dice.reduce((a, b) => a + b, 0);
+      const pushed = await until(() => rec.frames.slice(from).find((f) => received(10000)(f) && md5Row(f)?.lRs?.at(-1) === total), 15_000);
+      const road = await until(async () => {
+        const r = await ev(page, () => window.__md5.road());
+        return r && ((r.marks && r.marks.at(-1) === (total > 10 ? 1 : 0)) || (r.cached && r.cached.at(-1) === total)) ? r : null;
+      }, 10_000);
+      rec.step('the soi cầu of 101: a 10000 whose row ends with the round\'s total, the client\'s LobbySoiCauManager holding it last', Boolean(pushed) && Boolean(road),
+        { total, row: md5Row(pushed), road: road ?? await ev(page, () => window.__md5.road()) });
+    } else {
+      console.log(`NOTE ${cfg.portal}: no soi cầu in its lobby — 7b is Hitclub's`);
+    }
 
     // 8. Portrait: the phone held upright, then what the sportsbook does (SbOrientationHelper.setCCViewport, then the mini games' event).
     await page.setViewportSize(devices['Pixel 7'].viewport);

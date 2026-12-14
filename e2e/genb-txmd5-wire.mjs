@@ -3,6 +3,9 @@
 // the frames the client sends, in its order, on the site e2e/genb-local.mjs makes (phase txmd5-wire), every one with the site's Origin.
 //   1. logged in as e2e/genb-wire.mjs logs in (profile, captcha, login, session check); both sockets open, LogIn accepted on each
 //   2. the game's switch opened by the worker's game-switch, as the operator opens it; 2000 answered with a snapshot
+//   2b. the lobby's icon (M3e, §3.10): the lobby's 10001 with the window open — its 10000 with MD5's row (gid 101, J 0, b 0, a road of
+//      totals), no 2011 while the window watches the game —; 2001 — a fresh 2011 (gS, rmT, tFB, tFP, bs; the dice only in the result
+//      phase, never the md5 or rs), then the 1015 of the totals —; 2000 again
 //   3. the fund at 0: a bet of 10,000 refused by the error frame c:2001 with the lead's words for it (§3.9), no 2002, the ledger unchanged
 //   4. a move of the fund written waiting, as the admin's page writes one (M4): the worker's pass carries it out (status done, the fund)
 //   5. a bet of 10,000 on Tài in a round taking bets: 2002 with the bet, cmd 317 with the ledger's balances on the card socket
@@ -12,7 +15,8 @@
 //   7. settled: the ledger's balance = before − 10,000 + wm, told by a 317; 2009 of the round: its dice, md5, rs and the bet
 //   8. REST: the history vgmn_101 shows the round (stake, net, dice); the ranking top/vgmn_101/daily/win answers, the player in it when it
 //      won (and is not a test account); top-jp/vgmn_101 is empty
-//   9. 2001 sent, the sockets closed
+//   9. the lobby's 10001 again: MD5's row, J still 0, its road ending with the round's total
+//  10. 2001 sent, the sockets closed
 // Nothing prints a token, a password, a handle or an answer: they live in this process's variables alone.
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -136,6 +140,9 @@ function open(pathname, handle) {
   });
 }
 const cmd = (c) => (f) => Array.isArray(f) && f[0] === 5 && f[1]?.cmd === c;
+const lobbyUpdate = (c) => (f) => cmd(1015)(f) && f[1].d?.cmd === c;
+const md5Row = (f) => f?.[1]?.Js?.find((r) => r.gid === 101) ?? null;
+const sides = (bs) => Array.isArray(bs) && bs.length === 2 && bs[0].eid === 1 && bs[1].eid === 2 && bs.every((b) => Number.isInteger(b.v) && b.v >= 0);
 const refusal = (f) => Array.isArray(f) && f[0] === 5 && f[1]?.cmd === 1 && f[1]?.c === 2001;
 const md5Of = (text) => crypto.createHash('md5').update(text, 'utf8').digest('hex');
 const sideOf = (d) => (d[0] + d[1] + d[2] >= 11 ? 1 : 2);
@@ -187,6 +194,28 @@ async function main() {
       current = { sid: started[1].sid, md5: started[1].md5, closesAt: started.__at + bettingMs };
     }
   }
+
+  // 2b. The lobby's icon: 10001 with the window open, then 2001, then 2000 again (TXN5 = T103/TXMd5MinigameNode.ts:185-306).
+  from = mini.frames.length;
+  mini.send([6, 'MiniGame', 'lobbyPlugin', { cmd: 10001 }]);
+  const rows = await mini.next(cmd(10000), 10_000, from);
+  const lobbyRow = md5Row(rows);
+  await sleep(1_500);
+  const quiet = !mini.frames.slice(from).some(cmd(2011));
+  const lobbyFrom = mini.frames.length;
+  send({ cmd: 2001 });
+  const icon = await mini.next(cmd(2011), 10_000, lobbyFrom);
+  const iconMoney = await mini.next(lobbyUpdate(2007), 10_000, lobbyFrom);
+  const shown = icon?.[1] ?? {};
+  const fields = Object.keys(shown).filter((k) => !['d1', 'd2', 'd3'].includes(k)).join(',');
+  step('10001 with the window open: MD5\'s row (gid 101, J 0, b 0, a road of totals), no 2011; 2001: a fresh 2011 — gS, rmT, tFB, tFP, bs; dice only at gS 3; no md5, no rs — and the 1015 of the totals',
+    lobbyRow?.J === 0 && lobbyRow.b === 0 && lobbyRow.aid === 1 && Array.isArray(lobbyRow.lRs) && lobbyRow.lRs.length <= 10 && lobbyRow.lRs.every((t) => Number.isInteger(t) && t >= 3 && t <= 18)
+    && quiet && fields === 'cmd,gS,rmT,tFB,tFP,bs' && [1, 2, 3].includes(shown.gS) && shown.rmT >= 0 && shown.tFB === bettingMs && Number.isFinite(shown.tFP)
+    && sides(shown.bs) && (shown.gS === 3 || shown.d1 === undefined) && shown.md5 === undefined && shown.rs === undefined && sides(iconMoney?.[1]?.d?.bs),
+  { row: lobbyRow, quiet, icon: shown, money: iconMoney?.[1]?.d ?? null });
+  from = mini.frames.length;
+  send({ cmd: 2000 });
+  step('2000 again: the window\'s snapshot', Boolean(await mini.next(cmd(2000), 10_000, from)));
 
   // 3. The fund at 0: refused, nothing moved.
   const before = gold();
@@ -255,7 +284,17 @@ async function main() {
     && Array.isArray(wins.body?.data) && (wm > 0 && !testAccount ? listed?.game_winlost === wm - STAKE : !listed) && jackpots.http === 200 && jackpots.body?.data?.length === 0,
   { rows: wins.body?.data?.length ?? null, listed: listed ?? null, testAccount, jackpots: jackpots.body?.data?.length ?? null });
 
-  // 9. Out.
+  // 9. The lobby's 10001 again: the round's total last on MD5's road, J still 0 — the fund holds 10,000,000,000.
+  from = mini.frames.length;
+  mini.send([6, 'MiniGame', 'lobbyPlugin', { cmd: 10001 }]);
+  // Its answer, or the pump's next push: a reading is kept for 2 s (SlotBoard.Every).
+  const total = dice[0] + dice[1] + dice[2];
+  const after = md5Row(await mini.next((f) => cmd(10000)(f) && md5Row(f)?.lRs?.at(-1) === total, 10_000, from)
+    ?? mini.frames.slice(from).filter(cmd(10000)).at(-1));
+  step('10001 after the settlement: MD5\'s row, J 0 though its fund is full, its road ending with the round\'s total', after?.J === 0 && fund() > 0
+    && after.lRs?.at(-1) === total, { row: after, total, fund: fund() });
+
+  // 10. Out.
   send({ cmd: 2001 });
   card.socket.close();
   mini.socket.close();
