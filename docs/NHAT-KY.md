@@ -3,6 +3,17 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Cổng Hitclub/Go88, làn Live đời B: bài "seed chết" của L2c chập chờn khi máy quá tải — giữ đồng hồ giả lúc kết nối còn mở
+
+- **Lỗi:** `HitFeedConnectionTests.Connections_the_upstream_ends_in_seconds_say_a_dead_seed…` đỏ 1 / 3 lần lúc máy chạy CPU 100 % (thấy 4 kết
+  nối thay vì 3). Đồng hồ giả chạy 1 giây giả mỗi 50 ms thật: dưới tải, vài trăm ms thật của một kết nối thành hơn 10 giây giả ⇒ feed tính
+  kết nối đó là "sống" (`ShortLivedLimit`), chuỗi bị cắt, cần thêm một kết nối. Mã feed đúng; bài đo sai thứ (cạm bẫy đồng hồ ảo của
+  `CLAUDE.md` §4).
+- **Sửa** (chỉ bài): `AdvanceUntilAsync` nhận điều kiện giữ đồng hồ; pha đếm ba kết nối đầu giữ đồng hồ khi còn kết nối mà feed chưa thấy
+  kết thúc (`upstream.Connections > log.Count("receive failed")`), tối đa 10 s thật.
+- **Kiểm:** 5 / 5 lần xanh lúc máy vẫn quá tải. Chứng minh chốt: cho upstream giả chờ 700 ms thật trước khi đá (giả lập tải) ⇒ có giữ đồng hồ:
+  xanh; bỏ giữ: đỏ. Khôi phục bằng ghi lại tệp (mtime mới), build `--no-incremental`, `Live.Hit` 27/27.
+
 ## 2026-12-14 — Tài Xỉu MD5 bước M3a: người kể Tài Xỉu nói dây MD5 đời B (2000 / 2005 / 2006 / 2007, ván huỷ, khung lỗi `mgs`); chưa cắm lệnh (nhánh `portal/tx-md5`)
 
 - **Việc:** phần đầu của M3, theo plan M3 lead duyệt 14/12 và câu Q2 đã chỉnh. **Một** người kể `TaiXiuNarrator` cho cả 100 và 2100. Nó

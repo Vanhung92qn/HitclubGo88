@@ -145,8 +145,11 @@ public sealed class HitFeedConnectionTests
         {
             await upstream.WaitUntilReadyAsync(1);
 
-            // Three short-lived connections in a row: the seed looks dead — one Warning, and since when is readable.
-            Assert.True(await AdvanceUntilAsync(clock, TimeSpan.FromSeconds(40), () => log.Count("looks dead") == 1),
+            // Three short-lived connections in a row: the seed looks dead — one Warning, and since when is readable. The clock stands
+            // still while a connection the feed has not seen end is open: under load its few real milliseconds would otherwise be over
+            // ten fake seconds (a fake second is 50 real ms), a connection that "lived", and a fourth one before the mark.
+            Assert.True(
+                await AdvanceUntilAsync(clock, TimeSpan.FromSeconds(40), () => log.Count("looks dead") == 1, () => upstream.Connections > log.Count("receive failed")),
                 $"{upstream.Connections} connection(s), lines: {string.Join(" | ", log.Lines.Select(l => l.Line).Take(20))}");
             Assert.Equal(HitFeedClient.DeadSeedStreak, upstream.Connections);
             var deadSince = log.Times("looks dead")[0];
@@ -216,17 +219,29 @@ public sealed class HitFeedConnectionTests
         Assert.False(memory.Alive());
     }
 
-    /// <summary>Advances the feed's clock a second at a time, giving each fake second real time, until done or <paramref name="most"/> has passed.</summary>
-    private static async Task<bool> AdvanceUntilAsync(FakeTimeProvider clock, TimeSpan most, Func<bool> done)
+    /// <summary>
+    /// Advances the feed's clock a second at a time, giving each fake second real time, until done or <paramref name="most"/> has passed;
+    /// while <paramref name="hold"/> says so, the clock stands still (for at most 10 real seconds).
+    /// </summary>
+    private static async Task<bool> AdvanceUntilAsync(FakeTimeProvider clock, TimeSpan most, Func<bool> done, Func<bool>? hold = null)
     {
-        for (var advanced = TimeSpan.Zero; advanced < most; advanced += TimeSpan.FromSeconds(1))
+        var held = 0;
+        for (var advanced = TimeSpan.Zero; advanced < most;)
         {
             if (done())
             {
                 return true;
             }
 
+            if (hold?.Invoke() == true)
+            {
+                Assert.True((held += 10) < 10_000, "the clock was held for 10 real seconds");
+                await Task.Delay(10, Ct);
+                continue;
+            }
+
             clock.Advance(TimeSpan.FromSeconds(1));
+            advanced += TimeSpan.FromSeconds(1);
             await Task.Delay(RealSecond, Ct);
         }
 
