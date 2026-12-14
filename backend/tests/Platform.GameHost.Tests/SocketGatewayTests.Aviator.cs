@@ -133,43 +133,45 @@ public sealed partial class SocketGatewayTests
         await socket.SendAsync(AviatorBet(1, 20_000, 1.05));
         await ReceiveUntilAsync(socket, AviatorSunPhungWire.Bet);
 
-        // What of the round the client goes by, in the order it came, up to the end.
+        // What of the round the client goes by, in the order it came, up to the end. Every frame heard is kept for a failure's message, by its
+        // cmd when it is none of those (a 202 is a table in place of what the zone fell behind on; a 904, the next round's start).
         var told = new List<string>();
+        var heard = new List<string>();
         for (var frames = 0; told.LastOrDefault() != "end"; frames++)
         {
-            Assert.True(frames < 2_000, "No end among 2,000 frames: " + string.Join(' ', told));
+            Assert.True(frames < 2_000, "No end among 2,000 frames: " + string.Join(' ', heard));
             var frame = await socket.ReceiveAsync();
             if (frame.Count > 1 && frame[1] is JsonObject body)
             {
-                switch (body["cmd"]?.GetValue<long>())
+                var cmd = body["cmd"]?.GetValue<long>();
+                var moment = cmd switch
                 {
-                    case AviatorSunPhungWire.StartFlying:
-                        told.Add("take-off");
-                        break;
-                    case AviatorSunPhungWire.Flying:
-                        told.Add(body["bId"]!.GetValue<long>() is 3 or 5 ? "crash" : "sky");
-                        break;
-                    case AviatorSunPhungWire.CashOut:
-                        told.Add("paid");
-                        break;
-                    case AviatorSunPhungWire.EndGame:
-                        told.Add("end");
-                        break;
+                    AviatorSunPhungWire.StartFlying => "take-off",
+                    AviatorSunPhungWire.Flying => body["bId"]!.GetValue<long>() is 3 or 5 ? "crash" : "sky",
+                    AviatorSunPhungWire.CashOut => "paid",
+                    AviatorSunPhungWire.EndGame => "end",
+                    _ => null,
+                };
+                if (moment is not null)
+                {
+                    told.Add(moment);
                 }
+
+                heard.Add(moment ?? cmd?.ToString(CultureInfo.InvariantCulture) ?? "?");
             }
         }
 
         Assert.True(host.Services.GetRequiredKeyedService<IAviatorRoundStore>(AviatorSunPhungGame.GameId) is LateNarration { Late: true });
         var sky = told.Count(moment => moment == "sky");
+        string[] expected = crashRate == 130 ? ["take-off", .. Enumerable.Repeat("sky", sky), "paid", "crash", "end"] : ["take-off", "crash", "end"];
+        Assert.True(crashRate != 130 || sky >= 1, string.Join(' ', heard));
+        Assert.True(expected.SequenceEqual(told), $"Expected: {string.Join(' ', expected)}. Heard: {string.Join(' ', heard)}");
         if (crashRate == 130)
         {
-            Assert.True(sky >= 1, string.Join(' ', told));
-            Assert.Equal(["take-off", .. Enumerable.Repeat("sky", sky), "paid", "crash", "end"], told);
             Assert.Equal(Grant - 20_000 + 21_000, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct));
         }
         else
         {
-            Assert.Equal(["take-off", "crash", "end"], told);
             Assert.Equal(Grant - 20_000, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct));
         }
     }

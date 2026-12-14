@@ -34,6 +34,17 @@ Mục mới nhất ở trên cùng.
         tự động, nên vòng nghe dừng ở 907 đầu tiên sau đó: chỉ còn vài khung cuối ván đang bay. Giờ nó nghe tới hết trọn một ván Sun Phụng
         có 905 tới SAU khi ván Classic đã trả, giữ ngưỡng gid, và đòi có khung tới TRONG lúc ván Classic còn bay.
       - Đột biến W3 (người kể 506 đọc store khoá 2506) đưa lead chạy trên PG: phải ĐỎ ở `AssertNothingOf`, không ở ngưỡng.
+        Lead chạy trên PG (14/12, `2b4c484f`): ĐỎ cả hai mã hoá.
+        - JSON (`json: True`): đỏ ở `AssertNothingOf`, đúng chỗ muốn: khung 902 mang cược 77777 của người kia, `"gid":506`.
+        - MessagePack (`json: False`): đỏ SỚM hơn, ở `ReceiveUntilAsync` (dòng 889): "No frame of cmd 900 among the next 64". Người kể
+          đọc nhầm store nên không kể cược 900 của chính socket. Vẫn đỏ đúng lý do (người kể sai bản), chỉ không tới `AssertNothingOf`;
+          lead coi là đạt.
+    - Bài người kể `Aviator_A_narrator_that_saw_nothing_of_the_flight…` (của bản sửa người kể 7da59320, không riêng 2506): đỏ một lần ở
+      crashRate 130 khi lead chạy trọn 70 bài *viator* dưới tải ("differs at index 4: sky / paid"); chạy lặp riêng thì xanh, trên cả C2 và
+      7da59320. xUnit chỉ in chỗ lệch, nên bài giờ so bằng thông điệp và in MỌI khung đã nghe, theo `cmd` khi không phải khung của ván.
+      - Em đọc lại người kể và watcher: trong một lần nhìn, thứ tự take-off → sky → 1952 → crash cố định; watcher chỉ bỏ hoặc hoãn khung,
+        không đảo. Một đường khớp với chỗ lệch: zone tụt lại, 907 của ván bị thay bằng bàn 202, nên bài nghe sang ván sau (take-off, sky
+        của ván ấy). Lần đỏ tới sẽ cho biết: có `202` hay `904` giữa chừng thì đúng là đường này.
     - `GameSwitchTests` 62 → 63 ở cả hai chỗ đếm; `LiveMigrationTests` thêm `AviatorClassic` vào cuối 6 danh sách.
   - Tài liệu: `docs/README.md` thêm dòng 2506 vào danh mục; `docs/cong/README.md` §5 dòng 2506; `SO-LUAT-NHOM-A.md` §23 ghi bước 3;
     `THIET-KE-AVIATOR.md` §2, §5; `THUAT-NGU.md` một dòng.
