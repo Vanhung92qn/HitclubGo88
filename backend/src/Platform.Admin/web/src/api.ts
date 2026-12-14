@@ -855,6 +855,56 @@ export async function getGameTable(id: number): Promise<Result<GameTable>> {
   return res.ok ? { ok: true, value: (await res.json()) as GameTable } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
+// ---- The games only some portals serve (docs/cong/README.md §6): the canonical ids this portal's hosts serve, from the portal layer's one
+// table. A page of such a game shows only when its id is here; its own endpoints still answer 404 on a portal that does not serve it. ----
+export async function getPortalGames(): Promise<Result<number[]>> {
+  const res = await fetch('/api/admin/portal-games', { headers: { Accept: 'application/json' } })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { games: number[] }).games }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// ---- House funds (V582; Tài Xỉu MD5): a house-banked game's fund, its live round and its moves. status: 0 waiting · 1 done · 2 refused ·
+// 3 stuck. A move is ASKED here and carried out by the worker; its answer comes back on the board (fundAfter when done, answer when
+// refused or stuck). round: the round on the table now, its md5 as the players saw it before the bets and the reserve its escrow holds
+// above the stakes — never its drawn dice. ----
+export interface HouseFundMove {
+  id: number
+  requestId: string
+  amount: number
+  requestedBy: string
+  note: string
+  requestedAt: string
+  status: number
+  fundAfter: number | null
+  answer: string | null
+  doneAt: string | null
+}
+
+export interface HouseFundBoard {
+  gameId: number
+  fund: number
+  round: { sid: number; status: number; opensAt: string; closesAt: string; md5: string; reserve: number } | null
+  moves: HouseFundMove[]
+}
+
+export async function getHouseFund(id: number): Promise<Result<HouseFundBoard>> {
+  const res = await fetch(`/api/admin/games/${id}/house-fund`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as HouseFundBoard } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+/** Asks a move: + fills the fund from the house's capital, − empties it into it. Always a step-up (B6): the dialog asks a code, then the same
+ *  request — its requestId — goes again. The same requestId is the same move; with another amount or note, request_conflict (409). Errors:
+ *  bad_amount, bad_note (400), forbidden (403, not a superadmin), not_found (404, a game this portal does not serve). */
+export async function moveHouseFund(id: number, requestId: string, amount: number, note: string): Promise<Result<{ id: number }>> {
+  const res = await guarded(`/api/admin/games/${id}/house-fund/moves`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ requestId, amount, note }),
+  })
+  return res.ok ? { ok: true, value: (await res.json()) as { id: number } } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
 // Auto thua (auto-lose, standing per game): a page of its own, apart from chỉnh cầu. A 0–100 dial: the % of rounds the
 // server forces onto the least-money result while sign-up is closed (0 off, 100 every round). Set any time; no effect
 // until sign-up is closed.

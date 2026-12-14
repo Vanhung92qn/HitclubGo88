@@ -42,6 +42,7 @@ import StepUpDialog from './StepUp'
 import KenoPage from './Keno'
 import AviatorPage from './Aviator'
 import SunRongPage from './SunRong'
+import TaiXiuMd5Page from './TaiXiuMd5'
 import QilinPage from './Qilin'
 import LoDeClassicPage from './LoDeClassic'
 import LoDeSieuTocPage from './LoDeSieuToc'
@@ -322,11 +323,13 @@ function Login({ onSignedIn }: { onSignedIn: (user: AdminUser) => void }): React
   )
 }
 
-type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'cardoverview' | 'cardtables' | 'cardrounds' | 'cardstats' | 'cardplayers' | 'cardops' | 'carddeal' | 'cardbots' | 'baucua' | 'xocdia' | 'rongho' | 'trenduoi' | 'banca' | 'bancaoverview' | 'bancadesks' | 'bancasessions' | 'bancastats' | 'bancaplayers' | 'sicbo' | 'xidach' | 'pokeraof' | 'chan' | 'coup' | 'baccarat' | 'roulette' | 'xeng' | 'keno' | 'aviator' | 'sunrong' | 'qilin' | 'lode' | 'lodesieutoc' | 'minislot' | 'slotoverview' | 'slotlive' | 'slothistory' | 'slotstats' | 'slotplayers' | 'slotjackpots' | 'slotops' | 'deposits' | 'withdrawals' | 'moneysettings' | 'coins' | 'giftcode' | 'newsmail' | 'banners' | 'reports' | 'bots' | 'telegrambot' | 'maintenance' | 'server' | 'opsalerts' | 'backgroundtasks' | 'maintenanceschedule' | 'audit' | 'settings'
+type View = 'dashboard' | 'players' | 'games' | 'result' | 'taixiumd5' | 'autolose' | 'cardoverview' | 'cardtables' | 'cardrounds' | 'cardstats' | 'cardplayers' | 'cardops' | 'carddeal' | 'cardbots' | 'baucua' | 'xocdia' | 'rongho' | 'trenduoi' | 'banca' | 'bancaoverview' | 'bancadesks' | 'bancasessions' | 'bancastats' | 'bancaplayers' | 'sicbo' | 'xidach' | 'pokeraof' | 'chan' | 'coup' | 'baccarat' | 'roulette' | 'xeng' | 'keno' | 'aviator' | 'sunrong' | 'qilin' | 'lode' | 'lodesieutoc' | 'minislot' | 'slotoverview' | 'slotlive' | 'slothistory' | 'slotstats' | 'slotplayers' | 'slotjackpots' | 'slotops' | 'deposits' | 'withdrawals' | 'moneysettings' | 'coins' | 'giftcode' | 'newsmail' | 'banners' | 'reports' | 'bots' | 'telegrambot' | 'maintenance' | 'server' | 'opsalerts' | 'backgroundtasks' | 'maintenanceschedule' | 'audit' | 'settings'
 
-// The "Chỉnh cầu" collapsible group: one page per game, each with that game's set-result / auto-lose / jackpot controls.
-const CONTROL: ReadonlyArray<{ view: View; label: string; icon: string }> = [
+// The "Chỉnh cầu" collapsible group: one page per game, each with that game's set-result / auto-lose / jackpot controls. portalGame: a game
+// only some portals serve (docs/cong/README.md §6) — its page shows only where /api/admin/portal-games names it.
+const CONTROL: ReadonlyArray<{ view: View; label: string; icon: string; portalGame?: number }> = [
   { view: 'result', label: 'Tài Xỉu', icon: 'dice' },
+  { view: 'taixiumd5', label: 'Tài Xỉu MD5', icon: 'dice', portalGame: 2100 },
   { view: 'baucua', label: 'Bầu Cua', icon: 'bug' },
   { view: 'xocdia', label: 'Xóc Đĩa', icon: 'disc' },
   { view: 'rongho', label: 'Rồng Hổ', icon: 'target' },
@@ -414,6 +417,18 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
   const [ctrlOpen, setCtrlOpen] = useState(false)
   // Where a Slot page sends the history: a player, a game, a play to open.
   const [slotJump, setSlotJump] = useState<SlotJump | null>(null)
+  // The games only this kind of portal serves (docs/cong/README.md §6): their pages show only when named here.
+  const [portalGames, setPortalGames] = useState<readonly number[]>([])
+  useEffect(() => {
+    let live = true
+    api.getPortalGames().then((result) => {
+      if (live && result.ok) setPortalGames(result.value)
+    }).catch(() => undefined)
+    return () => {
+      live = false
+    }
+  }, [])
+  const control = CONTROL.filter((c) => c.portalGame === undefined || portalGames.includes(c.portalGame))
   // The players' money requests awaiting a decision (docs/THIET-KE-NAP-RUT.md §8–§9): the deposit and withdrawal counts on their nav items,
   // red — asked every half minute, and told at once by a money page whenever it reads them (api.AWAITING_EVENT: no request of its own).
   const [awaiting, setAwaiting] = useState({ deposits: 0, withdrawals: 0 })
@@ -520,7 +535,7 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
                     <span style={{ marginLeft: 'auto', opacity: 0.6 }}>{ctrlOpen || CONTROL.some((c) => c.view === view) ? '▾' : '▸'}</span>
                   </button>
                   {ctrlOpen || CONTROL.some((c) => c.view === view)
-                    ? CONTROL.map((c) => (
+                    ? control.map((c) => (
                         <button
                           key={c.view}
                           type="button"
@@ -633,6 +648,8 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
             <Games onExpired={onSignedOut} />
           ) : view === 'result' ? (
             <GameResultPage onExpired={onSignedOut} />
+          ) : view === 'taixiumd5' ? (
+            <TaiXiuMd5Page onExpired={onSignedOut} />
           ) : view === 'autolose' ? (
             <AutoLosePage onExpired={onSignedOut} />
           ) : view === 'cardoverview' ? (

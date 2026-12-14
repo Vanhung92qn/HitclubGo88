@@ -1,0 +1,100 @@
+/* Tài Xỉu MD5's admin page (2100; the gen-B portals alone, docs/cong/README.md §6): Sun Rồng's page version 2 as the model
+   (sunrong.css) — the system's own surfaces in light, dark and One Dark, cards, figures, a live mark, toasts — with the Tài Xỉu board
+   of index.css (.xb, .xside, .xball…) for the round. A real stylesheet (bundled, served from 'self'): the admin CSP has no
+   'unsafe-inline'. Classes all tm-prefixed: the SPA's CSS is global. Motion stops when the machine asks for less. */
+
+.tm {
+  --tm-ease: cubic-bezier(.16, 1, .3, 1);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding-bottom: 2rem;
+}
+
+.tm-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .75rem 1rem; }
+.tm-live { display: inline-flex; align-items: center; gap: .45rem; font-size: .78rem; font-weight: 700; color: var(--success);
+  padding: .35rem .75rem; border-radius: var(--pill); background: rgba(var(--success-rgb), .1); border: 1px solid rgba(var(--success-rgb), .25); }
+.tm-live i { width: .55rem; height: .55rem; border-radius: 50%; background: currentColor; animation: tm-ping 1.8s ease-out infinite; }
+.tm-live.stale { color: var(--danger); background: rgba(var(--danger-rgb), .1); border-color: rgba(var(--danger-rgb), .25); }
+.tm-live.stale i { animation: none; }
+
+.tm-card {
+  position: relative; background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1); padding: clamp(1rem, 3vw, 1.35rem);
+}
+.tm-ptitle { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .6rem 1rem; margin-bottom: .9rem; }
+.tm-ptitle h2 { margin: .15rem 0 0; font-size: 1.08rem; font-weight: 800; letter-spacing: -.01em; }
+.tm-kicker { display: block; font-size: .68rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--text-muted); }
+.tm-dim { color: var(--text-muted); font-size: .82rem; }
+.tm-hint { color: var(--text-muted); font-size: .8rem; line-height: 1.5; margin: .7rem 0 0; }
+.tm-mono { font-family: var(--mono); font-size: .8rem; overflow-wrap: anywhere; }
+
+/* The md5 the players saw before the bets. */
+.tm-md5 { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin: .9rem 0 0; padding: .6rem .75rem; border-radius: var(--radius-sm);
+  background: var(--surface-2); border: 1px dashed var(--border); }
+.tm-md5 b { font-size: .7rem; font-weight: 800; letter-spacing: .08em; color: var(--text-muted); text-transform: uppercase; }
+
+/* Figures. */
+.tm-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: .6rem; }
+.tm-kpis > div { padding: .6rem .75rem; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--border-soft); min-width: 0; }
+.tm-kpis span { display: block; font-size: .7rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .05em; }
+.tm-kpis b { display: block; font-size: 1.12rem; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: .2rem; overflow-wrap: anywhere; }
+.tm-kpis small { display: block; color: var(--text-faint); font-size: .72rem; margin-top: .15rem; }
+
+/* The two columns: the lever and the fund side by side on a wide screen. */
+.tm-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: 1rem; align-items: start; }
+
+/* The waiting set result. */
+.tm-pending { display: flex; align-items: center; gap: .75rem; padding: .65rem .8rem; border-radius: var(--radius-sm);
+  background: rgba(var(--warning-rgb), .1); border: 1px solid rgba(var(--warning-rgb), .3); }
+.tm-pending > div { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.tm-pending span { font-size: .78rem; color: var(--text-muted); }
+.tm-warn { margin: .8rem 0 0; padding: .6rem .75rem; border-radius: var(--radius-sm); font-size: .8rem; line-height: 1.5;
+  background: rgba(var(--warning-rgb), .08); border-left: 3px solid var(--warning); }
+
+/* The fund's move form. */
+.tm-dir { display: inline-flex; padding: .2rem; gap: .2rem; border-radius: var(--pill); background: var(--surface-2); border: 1px solid var(--border-soft); }
+.tm-dir button { border: 0; background: none; padding: .35rem .9rem; border-radius: var(--pill); font-weight: 700; font-size: .82rem; color: var(--text-muted); cursor: pointer; }
+.tm-dir button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow-1); }
+.tm-dir button.on.in { color: var(--success); }
+.tm-dir button.on.out { color: var(--danger); }
+.tm-form { display: flex; flex-direction: column; gap: .7rem; margin-top: .9rem; animation: tm-rise .3s var(--tm-ease) both; }
+.tm-form .row { display: flex; gap: .6rem; flex-wrap: wrap; align-items: flex-end; }
+.tm-form .grow { flex: 1 1 12rem; }
+.tm-confirm { padding: .7rem .8rem; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--border); font-size: .86rem; }
+.tm-confirm .actions { display: flex; gap: .5rem; justify-content: flex-end; margin-top: .6rem; flex-wrap: wrap; }
+.tm-key { color: var(--text-faint); font-size: .7rem; }
+
+/* Tables. */
+.tm-tablewrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--border-soft); border-radius: var(--radius); }
+.tm-table { width: 100%; border-collapse: collapse; font-size: .84rem; }
+.tm-table th { text-align: left; font-size: .68rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--text-muted);
+  padding: .55rem .7rem; background: var(--surface-2); border-bottom: 1px solid var(--border-soft); white-space: nowrap; }
+.tm-table td { padding: .55rem .7rem; border-bottom: 1px solid var(--border-soft); vertical-align: middle; }
+.tm-table tbody tr { animation: tm-rise .35s var(--tm-ease) both; }
+.tm-table tbody tr:hover { background: rgba(var(--accent-rgb), .045); }
+.tm-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tm-table th.num { text-align: right; }
+.tm-empty-row { text-align: center; color: var(--text-muted); padding: 1.4rem .7rem !important; }
+.tm-in { color: var(--success); font-weight: 800; }
+.tm-out { color: var(--danger); font-weight: 800; }
+.tm-answer { font-size: .76rem; color: var(--text-muted); max-width: 26rem; }
+.tm-side { display: inline-block; font-size: .7rem; font-weight: 800; padding: .1rem .45rem; border-radius: var(--pill); }
+.tm-side.tai { color: var(--tai); background: rgba(var(--tai-rgb), .14); }
+.tm-side.xiu { color: var(--danger); background: rgba(var(--danger-rgb), .12); }
+
+/* Toasts. */
+.tm-toasts { position: fixed; right: 1rem; bottom: 1rem; left: 1rem; display: flex; flex-direction: column; align-items: flex-end; gap: .5rem; pointer-events: none; z-index: 70; }
+.tm-toast { max-width: 30rem; padding: .7rem 1rem; border-radius: var(--radius-sm); background: var(--elevated); border: 1px solid var(--border); border-left-width: 4px;
+  font-size: .86rem; box-shadow: var(--shadow-2); animation: tm-rise .35s var(--tm-ease) both; }
+.tm-toast.ok { border-left-color: var(--success); }
+.tm-toast.err { border-left-color: var(--danger); }
+.tm-toast.info { border-left-color: var(--accent); }
+.tm-toast.leaving { opacity: 0; transition: opacity .3s; }
+
+@keyframes tm-ping { 0% { box-shadow: 0 0 0 0 rgba(var(--success-rgb), .6); } 80%, 100% { box-shadow: 0 0 0 .5rem rgba(var(--success-rgb), 0); } }
+@keyframes tm-rise { from { opacity: 0; transform: translateY(.35rem); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .tm-live i, .tm-form, .tm-table tbody tr, .tm-toast { animation: none; }
+}

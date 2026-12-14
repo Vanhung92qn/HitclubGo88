@@ -3,6 +3,52 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Tài Xỉu MD5 bước M4.4: trang admin 2100 và e2e qua trình duyệt (nhánh `portal/tx-md5`)
+
+- **Vì sao:** plan M4, bước 4. Trang theo khuôn Sun Rồng bản 2. Trang chỉ hiện ở cổng chạy 2100 (Q1, P2: đọc `/api/admin/portal-games`).
+  Không hiện xúc xắc đã rút của ván đang chạy (Q2). % auto thua chỉnh ở mục Auto thua, không ở trang game.
+- **Tệp:**
+  - `backend/src/Platform.Admin/web/src/TaiXiuMd5.tsx` + `taixiumd5.css` (lớp `tm-`, dùng lại bảng Tài Xỉu `.xb` / `.xside` / `.xball`
+    của `index.css`).
+  - `api.ts`: `getPortalGames`, `getHouseFund`, `moveHouseFund` (đi qua `guarded` ⇒ hộp step-up chung).
+  - `App.tsx`: mục "Chỉnh cầu → Tài Xỉu MD5" mang `portalGame: 2100`; menu lọc theo portal-games, đọc một lần lúc vào.
+  - `AutoLose.tsx`: dòng 2100 chỉ hiện khi cổng chạy 2100. `Games.tsx`: tên 2100.
+  - `e2e/txmd5-admin.mjs` (mới); `e2e/genb-local.mjs` thêm pha `txmd5-admin`: host admin chạy như cổng, sau một origin https riêng; admin
+    và khoá TOTP tạo riêng cho lượt chạy.
+- **Trang có gì:**
+  - **Ván đang chạy:** số phiên, tiền và số người hai cửa, md5 người chơi thấy trước khi cược. Đang nhận cược thì không có xúc xắc. md5
+    lấy từ bảng quỹ (đọc chậm hơn bảng ván), nên chỉ hiện khi bảng quỹ nói đúng ván đang trên bàn, không bao giờ hiện md5 của ván cũ.
+    Có thêm dải soi cầu.
+  - **Set kết quả:** đặt nhanh Tài / Xỉu, ba ô xúc xắc, huỷ, qua endpoint chung `/api/admin/games/2100/result`. Câu ghi trên trang: "Kết
+    quả đặt áp cho ván đang chạy lúc đóng; md5 của ván đó sẽ không khớp rs (chủ chấp nhận 14/12)".
+  - **Quỹ:** số dư (rút được tối đa chừng này) và phần ván đang giữ (nằm ở ký quỹ của ván, không ở quỹ); nút Nạp / Rút; bảng 20 lệnh gần
+    nhất (Đang chờ / Xong / Từ chối / Kẹt, quỹ sau lệnh hoặc lời từ chối); bảng người chơi thật.
+- **Form lệnh quỹ:**
+  - Mã lệnh (`crypto.randomUUID()`) rút lúc MỞ form, giữ tới khi lệnh được ghi. Xác nhận ngay trong form; step-up qua hộp thoại chung.
+  - Không nhận được trả lời (fetch ném) ⇒ form giữ nguyên, mã giữ nguyên, trang nói "chưa chắc lệnh đã được ghi, bấm Xác nhận lần nữa".
+    Cùng cách `MoneyAdjust.tsx:127-134`. Bản đầu thiếu chỗ này, e2e bắt được: form kẹt "Đang gửi…", lối thoát duy nhất là tải lại trang,
+    mà tải lại thì rút mã mới ⇒ thành hai lệnh.
+  - Sửa số sau khi mất trả lời thì cùng mã khác nội dung ⇒ 409 `request_conflict`; trang bảo đóng form rồi mở lại.
+- **Nhịp đọc:** bảng ván 2 s; quỹ 5 s và đọc ngay khi số phiên đổi. Cộng lại khoảng 44 yêu cầu/phút, dưới trần 60 của host admin. Harness
+  đọc DB bằng psql, không gọi host admin.
+- **e2e** (`E2E_PHASES=txmd5-admin`, Hitclub `d92db989`, DB tạm, ván 20 s cược): **29/29, đối soát sạch.**
+  1. Mở công tắc bằng `worker game-switch`. Đăng nhập bằng mật khẩu + TOTP. "Chỉnh cầu" có "Tài Xỉu MD5".
+  2. Ván đang cược: số phiên, md5 = md5 cam kết, không xúc xắc (`game.round` chưa có xúc xắc); câu md5 lệch có trên trang.
+  3. Nạp 5.000.000 từ trang. Hỏi mã TOTP trước khi ghi gì (0 dòng). Câu trả lời 202 đầu tiên bị cắt trên dây ⇒ lệnh đã ghi, trang báo
+     "không nhận được trả lời", giữ form và mã. Bấm "Xác nhận" lần nữa ⇒ cùng lệnh: 1 dòng, 1 dòng audit. Worker làm xong, quỹ +5.000.000;
+     trang hiện "Xong" và số dư mới.
+  4. Set kết quả ngược cửa ván đã rút. Lệnh chờ đúng xúc xắc, `admin:<tên>`, trang hiện "Đang đặt". Ván đóng áp lệnh (`applied_round_id`).
+     `game.round` mang xúc xắc đã set; md5 lưu = md5 hiện trước cược = MD5 của xúc xắc rút, ≠ MD5 của rs hiện. Soi cầu ghi ván đó với
+     xúc xắc đã set.
+  5. Auto thua 2100: 30 % rồi 0 % từ trang Auto thua (DB `result_control` khớp).
+  6. Trình duyệt đổi trả lời portal-games thành rỗng ⇒ menu không có mục, Auto thua không có dòng 2100.
+  7. Màn 400 px không rộng hơn màn hình; không lỗi trang, không 5xx.
+- **Đột biến W1:** trang rút mã mới mỗi lần gửi (`crypto.randomUUID()` thay `form.requestId`). 4 bước đỏ, đúng cái hại: hai lệnh, hai dòng
+  audit, quỹ 10.000.000 thay vì 5.000.000. Khôi phục; build web lại; chạy xanh 29/29.
+- **Kiểm khác:** `npm ci` theo `package-lock.json` trong worktree (`node_modules` bị gitignore). `npm run build` (`tsc --noEmit` + vite)
+  sạch; cảnh báo chunk > 500 kB có sẵn từ trước. Build solution `-nodeReuse:false` 0 cảnh báo / 0 lỗi.
+- **Cách chạy:** như pha `txmd5-wire` ở mục M3d (dưới), với `E2E_PORTAL=hitclub E2E_PHASES=txmd5-admin`; build web trước.
+
 ## 2026-12-15 — Tài Xỉu MD5 bước M4.3: set kết quả và auto thua cho 2100 qua endpoint thật (nhánh `portal/tx-md5`)
 
 - **Vì sao:** lead, điều kiện 3: bước này đi qua endpoint THẬT, không chèn dòng vào DB. Lời chủ 14/12 ghi nguyên văn cạnh bài: "Set kết quả

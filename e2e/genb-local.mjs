@@ -13,14 +13,16 @@
 //   E2E_CLIENT_ROOT     the portal client's web build (required; read only): H:/clients/go88-m1/build/web-mobile, H:/clients/hitclub/build/web-mobile
 //   E2E_ADMIN_PG        libpq URL of the cluster's admin role (the test cluster's: it creates and drops one database)
 //   E2E_APP_PASSWORD    the runtime role's password on that cluster (the migrator sets it)
-//   E2E_BACKOFFICE_PASSWORD  likewise the admin role's (the migrator sets it; no admin host runs here)
+//   E2E_BACKOFFICE_PASSWORD  likewise the admin role's (the migrator sets it; the admin host runs on it in the txmd5-admin phase)
 //   E2E_ARTIFACTS_DIR   the hosts' logs and the flow's artifacts (required: keep them out of the repo)
 //   E2E_PSQL            psql (default C:/pg-test/pgsql/bin/psql.exe)
 //   E2E_OPENSSL         openssl (default on the PATH): the site's throwaway certificate (the door's site is https behind Sunwin's Caddy)
 //   E2E_PHASES          what to run, comma separated (default closed,open): closed and open are genb-flow.mjs (a browser) with sign-up closed,
 //                       then open; wire is genb-wire.mjs (no browser: the client's requests, in its order, with the site's Origin);
 //                       txmd5-wire is genb-txmd5-wire.mjs (Tài Xỉu MD5's round without a browser), txmd5-flow genb-txmd5-flow.mjs (the
-//                       same through the client's MD5 window, landscape then portrait); with either the hosts run MD5's rounds of 20 s of bets
+//                       same through the client's MD5 window, landscape then portrait); txmd5-admin txmd5-admin.mjs (Tài Xỉu MD5's admin page,
+//                       driven in a browser: the admin host runs too, as the portal, behind an https origin of its own, its SPA from
+//                       backend/src/Platform.Admin/web/dist — npm run build there first); with any of them the hosts run MD5's rounds of 20 s of bets
 //   E2E_UNTIL           captcha: the browser flow stops after its captcha steps (a build that cannot log in yet: Go88's 41bdc9a8)
 //   E2E_SITE_HOST       the site's name (default genb.test), mapped to 127.0.0.1 for the browser (Chrome's --host-resolver-rules) and
 //                       in the certificate; never localhost nor 127.0.0.1: on those the client turns off cfWeb.isEnabled as it reads a
@@ -55,7 +57,10 @@ if (!adminUrl || !appPassword || !backofficePassword || !artifacts || !PROFILE_P
   process.exit(2);
 }
 // Each phase's script (the phases closed and open are the browser's flow, with sign-up closed then open).
-const SCRIPTS = { closed: 'genb-flow.mjs', open: 'genb-flow.mjs', wire: 'genb-wire.mjs', 'txmd5-wire': 'genb-txmd5-wire.mjs', 'txmd5-flow': 'genb-txmd5-flow.mjs' };
+const SCRIPTS = {
+  closed: 'genb-flow.mjs', open: 'genb-flow.mjs', wire: 'genb-wire.mjs', 'txmd5-wire': 'genb-txmd5-wire.mjs', 'txmd5-flow': 'genb-txmd5-flow.mjs',
+  'txmd5-admin': 'txmd5-admin.mjs',
+};
 if (phases.length === 0 || phases.some((p) => !SCRIPTS[p])) {
   console.error(`E2E_PHASES names ${Object.keys(SCRIPTS).join(', ')} (got ${process.env.E2E_PHASES})`);
   process.exit(2);
@@ -79,6 +84,10 @@ const HOST_PORT = 18702;
 // The worker serves its health on a port of its own: on Kestrel's default it dies when something else holds 5000, and with it the outbox
 // relay — no balance would reach a socket (cmd 317) after a transfer.
 const WORKER_PORT = 18703;
+// The admin host and the https origin in front of it (the txmd5-admin phase alone).
+const ADMIN_PORT = 18704;
+const ADMIN_SITE_PORT = 18705;
+const ADMIN = phases.includes('txmd5-admin');
 
 const admin = new URL(adminUrl);
 const adminAt = (database) => {
@@ -325,8 +334,48 @@ const apiEnv = (open) => ({ ...appEnv, ASPNETCORE_URLS: `http://127.0.0.1:${API_
 start('Platform.GameHost', { ...appEnv, ASPNETCORE_URLS: `http://127.0.0.1:${HOST_PORT}`, Identity__RegistrationOpen: 'false', Realtime__SweepSeconds: '2' });
 start('Platform.Worker', { ...appEnv, ASPNETCORE_URLS: `http://127.0.0.1:${WORKER_PORT}`, Identity__RegistrationOpen: 'false' });
 
+// ---- The admin host, as the portal (its games' pages: /api/admin/portal-games): its own role, a TOTP key and an admin made for this run
+// alone, never written anywhere but this process. Sign-up closed: the levers' lab gate.
+const adminUser = 'txmd5admin';
+const adminPassword = crypto.randomBytes(18).toString('base64url');
+let otpauth = '';
+let adminSite = null;
+if (ADMIN) {
+  const webroot = path.join(backend, 'src', 'Platform.Admin', 'web', 'dist');
+  if (!fs.existsSync(path.join(webroot, 'index.html'))) throw new Error(`no admin SPA at ${webroot}: npm run build there first`);
+  const adminEnv = {
+    ...process.env,
+    ...common,
+    ConnectionStrings__Platform: connection('backoffice_app', backofficePassword),
+    Admin__TotpKey: crypto.randomBytes(32).toString('hex'),
+    Identity__RegistrationOpen: 'false',
+    ASPNETCORE_WEBROOT: webroot,
+  };
+  const bootstrapped = spawnSync('dotnet', [dll('Platform.Admin'), '--bootstrap-admin', adminUser, 'TXMD5 Admin'], {
+    input: `${adminPassword}\n`, encoding: 'utf8', cwd: path.dirname(dll('Platform.Admin')), env: adminEnv, maxBuffer: HOST_OUTPUT_LIMIT,
+  });
+  otpauth = (bootstrapped.stdout ?? '').split(/\r?\n/).find((line) => line.startsWith('otpauth://')) ?? '';
+  if (bootstrapped.status !== 0 || !otpauth) throw new Error(`the admin bootstrap failed (${bootstrapped.status}): ${(bootstrapped.stderr ?? '').slice(-800)}`);
+  start('Platform.Admin', { ...adminEnv, ASPNETCORE_URLS: `http://127.0.0.1:${ADMIN_PORT}` });
+  // The admin's own origin, as Caddy gives it one on the VPS: every path to the admin host, told it came over https.
+  adminSite = https.createServer({ key: fs.readFileSync(key), cert: fs.readFileSync(certificate) }, (request, response) => {
+    const proxied = http.request(
+      { host: '127.0.0.1', port: ADMIN_PORT, path: request.url, method: request.method, headers: { ...request.headers, 'x-forwarded-proto': 'https', 'x-forwarded-for': '127.0.0.1' } },
+      (answer) => {
+        response.writeHead(answer.statusCode, answer.headers);
+        answer.pipe(response);
+      });
+    proxied.on('error', () => {
+      response.writeHead(502);
+      response.end();
+    });
+    request.pipe(proxied);
+  });
+  await new Promise((resolve) => adminSite.listen(ADMIN_SITE_PORT, '127.0.0.1', resolve));
+}
+
 let code = 0;
-if (!await ready(HOST_PORT, '/health/live') || !await ready(WORKER_PORT, '/health/live')) {
+if (!await ready(HOST_PORT, '/health/live') || !await ready(WORKER_PORT, '/health/live') || (ADMIN && !await ready(ADMIN_PORT, '/health/live'))) {
   console.error(`FAIL a host did not come up: see ${artifacts}`);
   code = 1;
 }
@@ -361,6 +410,9 @@ for (const phase of code === 0 ? phases : []) {
       E2E_ARTIFACTS_DIR: artifacts,
       E2E_WORKER_DLL: dll('Platform.Worker'),
       E2E_APP_CONNECTION: appConnection,
+      ...(phase === 'txmd5-admin'
+        ? { E2E_ADMIN_URL: `https://127.0.0.1:${ADMIN_SITE_PORT}/`, E2E_ADMIN_USER: adminUser, E2E_ADMIN_PASSWORD: adminPassword, E2E_ADMIN_OTPAUTH: otpauth }
+        : {}),
     },
   });
   const flowCode = await new Promise((resolve) => flow.on('exit', resolve));
@@ -385,5 +437,6 @@ if (process.env.E2E_KEEP === '1') {
 } else {
   stopAll();
   site.close();
+  adminSite?.close();
   process.exit(code);
 }

@@ -27,8 +27,11 @@ const GAMES: Record<number, string> = {
   408: 'Chắn',
   400: 'Bắn Cá',
   2400: 'Bắn Cá Hải Thần',
+  2100: 'Tài Xỉu MD5',
 }
 const SUPPORTED: readonly number[] = [100, 12, 16, 14, 9, 507, 420, 427, 404, 303, 206, 506, 415, 501, 508, 407, 422, 426, 408, 400, 2400]
+// The games only some portals serve (docs/cong/README.md §6): a row only where this portal's hosts serve the game (/api/admin/portal-games).
+const PORTAL_SUPPORTED: readonly number[] = [2100]
 
 // The mini slots keep their auto-lose apart (game.slot_lever, parts of ten thousand; docs/THIET-KE-MINI-SLOT.md §8): a spin is
 // drawn again until it pays nothing, a bot's too. Read from the Mini Slot watch, written by the Mini Slot endpoint.
@@ -38,7 +41,6 @@ const SLOT_IDS: readonly number[] = [199, 202, 204, 205, 218, 219]
 // drawn again until it opens nothing. Read from the family's board, written by its endpoint.
 const CC30: Record<number, string> = { 421: 'Na Tra', 418: 'Ông Đồ', 429: 'Bí Ngô Ma Quái', 411: 'Tứ Thần Thú', 330: 'Lân Sinh Phú Quý', 433: 'Frankenstein', 412: 'Tây Du', 431: 'Santa Hậu Đậu', 432: 'Momotaro', 333: 'Lộc Mã Như Ý' }
 const CC30_IDS: readonly number[] = [421, 418, 429, 411, 330, 433, 412, 431, 432, 333]
-const ROWS: readonly number[] = [...SUPPORTED, ...SLOT_IDS, ...CC30_IDS]
 
 // Today's business day in Vietnam, "yyyy-MM-dd": the watch reads a span of days.
 function vietnamToday(): string {
@@ -54,20 +56,33 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
   const [error, setError] = useState('')
   const [busy, setBusy] = useState<number | null>(null)
   const [reload, setReload] = useState(0)
+  // The portal's own games among PORTAL_SUPPORTED, as /api/admin/portal-games tells them.
+  const [served, setServed] = useState<readonly number[]>([])
+  const rows: readonly number[] = [...SUPPORTED, ...served, ...SLOT_IDS, ...CC30_IDS]
 
   useEffect(() => {
     let alive = true
     setLoading(true)
     setError('')
     const today = vietnamToday()
-    Promise.all([
-      Promise.all(SUPPORTED.map((id) => api.getAutoLose(id).then((r) => [id, r] as const))),
-      api.getSlotWatch(undefined, today, today),
-      Promise.all(CC30_IDS.map((id) => api.getCc30SlotBoard(id, today, today).then((r) => [id, r] as const))),
-    ]).then(([results, slots, cc30]) => {
+    api.getPortalGames().then((portal) => {
+      const own = portal.ok ? PORTAL_SUPPORTED.filter((id) => portal.value.includes(id)) : []
+      return Promise.all([
+        portal,
+        own,
+        Promise.all([...SUPPORTED, ...own].map((id) => api.getAutoLose(id).then((r) => [id, r] as const))),
+        api.getSlotWatch(undefined, today, today),
+        Promise.all(CC30_IDS.map((id) => api.getCc30SlotBoard(id, today, today).then((r) => [id, r] as const))),
+      ] as const)
+    }).then(([portal, own, results, slots, cc30]) => {
       if (!alive) {
         return
       }
+      if (!portal.ok && portal.status === 401) {
+        onExpired()
+        return
+      }
+      setServed(own)
       const next: Record<number, number> = {}
       for (const [id, r] of results) {
         if (r.ok) {
@@ -163,7 +178,7 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
             </tr>
           </thead>
           <tbody>
-            {ROWS.map((id) => {
+            {rows.map((id) => {
               const cur = percent?.[id] ?? 0
               return (
                 <tr key={id}>

@@ -54,6 +54,7 @@ const GAMES: Record<number, string> = {
   422: 'Xì Dách Hoàng Gia',
   426: 'Poker AOF',
   507: 'Rồng Hổ',
+  2100: 'Tài Xỉu MD5 (Hitclub/Go88)',
 }
 const ICON: Record<number, string> = { 9: 'coins', 14: 'coins' }
 
