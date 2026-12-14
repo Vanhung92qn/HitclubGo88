@@ -190,6 +190,10 @@ Mỗi bước: việc → hiện vật kiểm được + phép đột biến ch�
 6. **Hũ ở sảnh `10000`**, bốn game.
    - Hiện vật: e2e. Sau `10001`, mỗi dòng mang gid của client.
    - Đột biến: bỏ `gid` ở một dòng ⇒ đỏ.
+   - **Xong 2026-12-14** (C6, nhánh `portal/mini-genb`; chi tiết ở `../../NHAT-KY.md`): lead duyệt plan, sửa một chỗ — `lRs` chỉ lấy ván
+     đã quyết toán. Phương ngữ khai "các dòng khác" của `10000` qua DI (`ILobbyJackpotRows`): Sunwin không có (khung y byte), đời B có
+     Trên Dưới ba mức và Tài Xỉu `{gid:100, b:0, aid:1, J, lRs}` khi hũ bật và game mở. Đọc cùng lần với hũ slot; đẩy lại khi đổi.
+     Bảng hũ của client ẩn Tài Xỉu khi quỹ < 1e9 (`min` trong cấu hình client) ⇒ đề xuất chủ ở `VA-CLIENT.md` của hai cổng.
 7. **Ba tuyến REST**, cộng FAQ màn dọc.
    - Hiện vật: test tích hợp trên PostgreSQL thật: đúng từng tên ô, số khớp dòng trong database.
    - Đột biến: đổi tên một ô ⇒ đỏ.

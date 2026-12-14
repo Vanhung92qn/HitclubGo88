@@ -11,17 +11,19 @@ namespace Platform.GameHost.Games.Slots;
 /// The jackpots of one reading: every one by game, and for the lobby those of the open games this host's wire serves, each row under
 /// the gid its client names the game by. A game it does not serve is never listed, open or not: a canonical id with no gid in this
 /// client (Kim Cương AnyTwo, 2202, on Sunwin's wire) never reaches it, and on the generation-B wire 2202's rows go out as 202
-/// (docs/cong/go88/THIET-KE-SOCKET-MINI.md §3.1, §4 step 1).
+/// (docs/cong/go88/THIET-KE-SOCKET-MINI.md §3.1, §4 step 1). With them the lobby's other rows the wire tells (<see cref="ILobbyJackpotRows"/>).
 /// </summary>
 internal sealed class SlotBoardState
 {
     private readonly Dictionary<short, SlotJackpotShown[]> _byGame;
 
-    public SlotBoardState(long version, IReadOnlyList<SlotPool> pools, SlotWireTable wires)
+    public SlotBoardState(long version, IReadOnlyList<SlotPool> pools, IReadOnlyList<LobbyJackpotShown> others, SlotWireTable wires)
     {
+        ArgumentNullException.ThrowIfNull(others);
         ArgumentNullException.ThrowIfNull(wires);
         Version = version;
         Pools = pools;
+        Others = others;
         _byGame = pools.GroupBy(pool => pool.GameId).ToDictionary(game => game.Key, game => game.Select(Shown).ToArray());
         Open = [.. pools.Where(pool => pool.Open).SelectMany(pool => wires.Serving(pool.GameId) is { } wire
             ? [new SlotJackpotShown(wire.ClientGameId, pool.Stake, pool.Amount)]
@@ -35,6 +37,15 @@ internal sealed class SlotBoardState
     /// <summary>The lobby's rows (10000): the open games this wire serves, each under its client's gid.</summary>
     public IReadOnlyList<SlotJackpotShown> Open { get; }
 
+    /// <summary>The lobby's rows of other games (10000), after the slots' (<see cref="ILobbyJackpotRows"/>): none on Sunwin's wire.</summary>
+    public IReadOnlyList<LobbyJackpotShown> Others { get; }
+
+    /// <summary>Whether the lobby has a row to be told.</summary>
+    public bool AnyForTheLobby => Open.Count > 0 || Others.Count > 0;
+
+    /// <summary>The lobby's 10000 of this reading.</summary>
+    public System.Text.Json.Nodes.JsonArray LobbyFrame() => SlotFrames.LobbyJackpots(Open, Others);
+
     public IReadOnlyList<SlotJackpotShown> Of(short gameId) => _byGame.GetValueOrDefault(gameId) ?? [];
 
     private static SlotJackpotShown Shown(SlotPool pool) => new(pool.GameId, pool.Stake, pool.Amount);
@@ -45,7 +56,7 @@ internal sealed class SlotBoardState
 /// its lock. The pool is read on a timer, not told by each spin: after a COMMIT nothing may wait or throw (CLAUDE.md §3.3), and
 /// a spin on another host moves the same pools.
 /// </summary>
-internal sealed class SlotBoard(SlotPoolReader reader, SlotWireTable wires, TimeProvider time)
+internal sealed class SlotBoard(SlotPoolReader reader, ILobbyJackpotRows lobbyRows, SlotWireTable wires, TimeProvider time)
 {
     /// <summary>How old a reading a subscription may be answered from, and how often the pump reads while a zone watches.</summary>
     public static readonly TimeSpan Every = TimeSpan.FromSeconds(2);
@@ -99,21 +110,22 @@ internal sealed class SlotBoard(SlotPoolReader reader, SlotWireTable wires, Time
         return await ReadAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Reads the jackpots; if any moved, the zones watching are told to take their turn.</summary>
+    /// <summary>Reads the jackpots, the lobby's other rows after them; if any moved, the zones watching are told to take their turn.</summary>
     public async Task<SlotBoardState> ReadAsync(CancellationToken cancellationToken)
     {
         var pools = await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+        var others = await lobbyRows.ReadAsync(cancellationToken).ConfigureAwait(false);
         SlotJackpotWatch[] toTell = [];
         SlotBoardState state;
         lock (_lock)
         {
             _readAt = time.GetTimestamp();
-            if (_state is { } known && known.Pools.SequenceEqual(pools))
+            if (_state is { } known && known.Pools.SequenceEqual(pools) && known.Others.SequenceEqual(others))
             {
                 return known;
             }
 
-            state = new SlotBoardState((_state?.Version ?? 0) + 1, pools, wires);
+            state = new SlotBoardState((_state?.Version ?? 0) + 1, pools, others, wires);
             _state = state;
             toTell = [.. _watches];
         }
@@ -222,13 +234,13 @@ internal sealed class SlotJackpotWatch : IZoneWatch
 
         if (_lobby)
         {
-            if (state.Version == _toldVersion || state.Open.Count == 0)
+            if (state.Version == _toldVersion || !state.AnyForTheLobby)
             {
                 return new ValueTask<Outgoing[]>([]);
             }
 
             _toldVersion = state.Version;
-            return new ValueTask<Outgoing[]>(Encode(_zones.PushCodec, SlotFrames.LobbyJackpots(state.Open)));
+            return new ValueTask<Outgoing[]>(Encode(_zones.PushCodec, state.LobbyFrame()));
         }
 
         var frames = new List<System.Text.Json.Nodes.JsonArray>();

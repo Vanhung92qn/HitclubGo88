@@ -358,6 +358,8 @@ Thêm `gid` vào khung Trên Dưới không giúp gì, vì MSC không lọc theo
   - `jackPotDefault` chỉ dùng khi game đang ở trạng thái "sắp ra mắt" [AGENT] LVC:521-525.
 - **Nguồn số liệu.** Mức hũ cho icon đã có sẵn: `TrenDuoiHistoryStore.ReadIconPoolsAsync`, ba mức 1000 / 10000 / 100000
   [AGENT] `ClientConfigEndpoints.cs:138`. Đời B chỉ cần đóng gói lại thành khung `10000`.
+- **Đã làm (Pha 3 C6, 2026-12-14).** Khung `10000` của host đời B có ba dòng `{gid:206, b, aid:1, J}` (1K, 10K, 100K) sau các dòng slot,
+  khi game 206 mở. Đẩy lại ở nhịp đọc 2 s của bơm hũ sảnh khi số đổi. Không gửi `ae`, `mpt`.
 
 ## 7. REST
 

@@ -330,7 +330,8 @@ internal sealed class SlotSubscribeCommand(SlotBoard board, SlotSpinStore spins,
 
 /// <summary>
 /// 10001, [6,"MiniGame","lobbyPlugin",{cmd:10001}] after a minigame LogIn (MiniGameNodeController.ts:223-230,839): the lobby's
-/// icons are told the jackpots of the games that are open (10000), now and as they change. None open, no frame.
+/// icons are told the jackpots of the games that are open (10000), now and as they change — the mini slots', and the other rows the
+/// host's wire tells (<see cref="ILobbyJackpotRows"/>). None, no frame.
 /// </summary>
 internal sealed class SlotLobbySubscribeCommand(SlotBoard board, DatabaseWork database) : IZoneCommandHandler
 {
@@ -354,7 +355,7 @@ internal sealed class SlotLobbySubscribeCommand(SlotBoard board, DatabaseWork da
         }
 
         watch.Told(state);
-        return state.Open.Count == 0 ? null : request.Reply(SlotFrames.LobbyJackpots(state.Open));
+        return state.AnyForTheLobby ? request.Reply(state.LobbyFrame()) : null;
     }
 }
 

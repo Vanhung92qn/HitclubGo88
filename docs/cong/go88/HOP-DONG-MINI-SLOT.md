@@ -195,6 +195,8 @@ Khung 10000:
 - `JC` gọi `Js[e].gid.toString()` ⇒ **mỗi dòng phải có `gid`**.
 - `Js` rỗng hay thiếu ⇒ client gọi `onUpdateSlotJackPot(e.JsKt)` (ô `JsKt` chưa đọc).
 - Nhận 10000 cũng bật `isSocketLogined`.
+- Server đời B (Pha 3 C6, 2026-12-14): sau các dòng slot là ba dòng Trên Dưới (`HOP-DONG-TREN-DUOI.md` §6.2) và dòng Tài Xỉu khi hũ bật
+  (`HOP-DONG-TAI-XIU.md` §1). Khung Sunwin chỉ có dòng slot, giữ nguyên từng byte.
 
 ### 3.4 Chữ client tự hiện (không qua server)
 

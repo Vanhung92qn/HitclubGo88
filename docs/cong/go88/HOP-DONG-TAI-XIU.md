@@ -81,7 +81,23 @@ sẽ đóng socket 1007 ngay ở khung ping đầu tiên.
 | 10001 | — | Đặt cờ "đã đăng ký sảnh" | WMH:151 [TỰ ĐỌC] |
 
 Soi cầu trên icon sảnh không lộ kết quả sớm: Tài Xỉu đóng cổng ở `1003` và mở lại ở `1002` hay ảnh chụp gS 2; trong lúc đóng, `lRs` mới
-được giữ lại, mở cổng mới vẽ (TXC:677, 710-722; LSC:49-60, 153-161 [TỰ ĐỌC]). Server gửi `lRs` mới ngay sau kết quả được.
+được giữ lại, mở cổng mới vẽ (TXC:677, 710-722; LSC:49-60, 153-161 [TỰ ĐỌC]). Cổng đó chỉ giữ khi cửa sổ Tài Xỉu đang mở; cửa sổ đóng thì
+icon vẽ ngay khi khung tới.
+
+Dòng 100 của `10000` server gửi (Pha 3 C6, 2026-12-14; lead duyệt):
+- `{gid:100, b:0, aid:1, J, lRs}`, sau các dòng slot và Trên Dưới.
+  - `b` 0: không chỗ đọc nào lọc dòng 100 theo `b`. `mucCuoc` của dòng Tài Xỉu trong bảng hũ là chuỗi rỗng (`T588/JackpotContent.ts:41-44`),
+    `jackpotKeys` của TAIXIU là `[]` (`T588/JackpotConfigManager.ts:86-88`; LVC:1098-1108).
+  - Client giữ một dòng cho mỗi cặp (`b`, `aid`) (MGD:102-133) ⇒ `b` và `aid` cố định để mọi lần gửi ghi đè đúng một dòng.
+- Chỉ có dòng khi **công tắc hũ 100 bật** (`JackpotSwitch`, đọc lúc host khởi động) **và** game 100 mở. Hũ tắt ⇒ không dòng 100 ⇒ icon
+  Hitclub không có soi cầu. Không gửi dòng thiếu `J`: MGD gán `jackPot = undefined`, bảng hũ và icon không kiểm. Soi cầu khi hũ tắt để C8 nếu cần.
+- `J` = số hũ như game đã kể (`TaiXiuJackpotHistoryStore.ReadShownPoolAsync`): ván nổ chưa quyết toán ⇒ tiền nổ, không phải mầm ván đó để lại.
+- `lRs` = tổng xúc xắc của **10 ván ĐÃ quyết toán** gần nhất, cũ → mới. 10 là số ô của `LobbySoiCauGameIcon` trong prefab sảnh Hitclub
+  (`_frompack/NewLobby`, `icons` 10); client lấy các phần tử cuối (`updateData`). 🔴 Không lấy ván mới khoá: xúc xắc đã có nhưng cửa sổ
+  còn lắc ~4 s sau `1003`, mà icon vẽ ngay (lead 14/12; cùng loại lộ C4b đã đóng cho số hũ). Ván quyết toán ~9 s sau khoá.
+- Đẩy lại ở nhịp đọc 2 s của bơm hũ sảnh khi số hoặc `lRs` đổi (cùng nhịp với dòng slot).
+- Go88: sảnh đóng gói không có `soiCauData` (`_frompack/configLobby`) ⇒ không có soi cầu, `lRs` không ai đọc. Hitclub có soi cầu cho
+  `vgmn_100` (`jackpotGameID` 100).
 
 ## 2. Lệnh client gửi: `["6","MiniGame","taixiuPlugin",{…}]`
 

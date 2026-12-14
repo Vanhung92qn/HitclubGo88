@@ -1,3 +1,4 @@
+using Npgsql;
 using Platform.GameHost.Games.Dual;
 using Platform.GameHost.Games.House;
 using Platform.GameHost.Games.Slots;
@@ -11,6 +12,9 @@ using Platform.GameHost.Games.Slots.ThanTai;
 using Platform.GameHost.Games.Slots.ThuyCung;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Games.TrenDuoi;
+using Platform.Infrastructure.Games.Jackpot;
+using Platform.Infrastructure.Games.TaiXiu;
+using Platform.Infrastructure.Games.TrenDuoi;
 using Platform.Infrastructure.Hosting;
 
 namespace Platform.GameHost.Realtime.Dialects;
@@ -50,6 +54,7 @@ internal static class SocketDialects
         services
             .AddSingleton<ISocketDialect>(SunwinSocketDialect.Instance)
             .AddSingleton(SunwinSlots)
+            .AddSingleton<ILobbyJackpotRows>(NoLobbyJackpotRows.Instance)
             .AddSingleton<ITaiXiuWire>(TaiXiuSunwinWire.Instance)
             .AddSingleton(provider => ZoneCommands.ForHost(
                 provider.GetRequiredService<BalanceReader>(),
@@ -73,12 +78,17 @@ internal static class SocketDialects
     /// The generation-B clients' (Hitclub, Go88): the card and minigame sockets with their LogIn, ping, LogOut and kick; of the zone
     /// requests the lobby's balance request (cmd 310, step 2.2), the mini slots under their wires (Pha 3 batch 1, step 1), Tài Xỉu on
     /// its wire (step 4) and Trên Dưới as Sunwin's (step 5) — any other is dropped, as one no game serves —; no house room, no card table:
-    /// their frames on this wire are later steps'. The admin's game bans still gate every new command.
+    /// their frames on this wire are later steps'. The lobby's 10000 tells Trên Dưới's and Tài Xỉu's jackpots beside the slots' (step 6).
+    /// The admin's game bans still gate every new command.
     /// </summary>
     private static IServiceCollection AddSimmsJson(IServiceCollection services) =>
         services
             .AddSingleton<ISocketDialect>(SimmsJsonSocketDialect.Instance)
             .AddSingleton(SimmsJsonSlots)
+            .AddSingleton<ILobbyJackpotRows>(provider => new SimmsJsonLobbyJackpotRows(
+                new TrenDuoiHistoryStore(provider.GetRequiredService<NpgsqlDataSource>()),
+                new TaiXiuJackpotHistoryStore(provider.GetRequiredService<NpgsqlDataSource>()),
+                JackpotSwitch.Read(provider.GetRequiredService<IConfiguration>(), TaiXiuRoundStore.GameId).On))
             .AddSingleton<ITaiXiuWire>(TaiXiuSimmsJsonWire.Instance)
             .AddSingleton(provider => ZoneCommands.ForGenerationB(
                 provider.GetRequiredService<BalanceReader>(),

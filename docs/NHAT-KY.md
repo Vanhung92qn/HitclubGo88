@@ -3,6 +3,46 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Pha 3 đợt 1, C6: hũ ở sảnh đời B — khung `10000` có Trên Dưới và Tài Xỉu (nhánh `portal/mini-genb`)
+
+- **Việc** (bước 6 của `cong/go88/THIET-KE-SOCKET-MINI.md`; lead cổng duyệt plan 14/12, sửa một chỗ: `lRs` chỉ lấy ván ĐÃ quyết toán):
+  - `10000` là đường duy nhất để icon sảnh và bảng hũ của client đời B biết số hũ. Trước C6 khung chỉ có dòng slot mini (`SlotBoard`:
+    `10001` trả ngay, bơm 2 s đẩy lại khi đổi).
+  - Phương ngữ khai "các dòng khác" qua DI (`ILobbyJackpotRows`, như `BalancePushPolicy`). `SlotBoard` đọc chúng cùng lần với hũ slot;
+    một dòng đổi ⇒ phiên bản mới ⇒ đẩy lại cả danh sách (client ghi đè từng dòng theo `b` + `aid`, không xoá dòng).
+    - Sunwin: không có (`NoLobbyJackpotRows`) ⇒ khung `10000` Sunwin giữ nguyên từng byte.
+    - Đời B (`SimmsJsonLobbyJackpotRows`): Trên Dưới ba mức 1K/10K/100K khi game 206 mở (`TrenDuoiHistoryStore.ReadIconPoolsAsync`, cùng
+      nguồn icon Sunwin). Tài Xỉu `{gid:100, b:0, aid:1, J, lRs}` chỉ khi công tắc hũ 100 bật (đọc lúc khởi động) **và** game 100 mở.
+  - Dòng 100 (`TaiXiuJackpotHistoryStore.ReadLobbyRowAsync`, một câu, một ảnh chụp):
+    - `J` = số như game đã kể (biểu thức chung với `ReadShownPoolAsync`, tách thành `ShownAmount`): ván nổ chưa quyết toán ⇒ tiền nổ;
+    - `lRs` = tổng xúc xắc 10 ván **đã quyết toán**, cũ → mới. Ván mới khoá có xúc xắc, nhưng cửa sổ còn lắc ~4 s sau `1003` mà icon vẽ
+      ngay ⇒ lấy ván khoá là lộ kết quả trước khi bát mở (lead; cùng loại C4b đóng cho số hũ). 10 = số ô soi cầu của prefab sảnh Hitclub.
+  - Dòng so bằng giá trị (`LobbyJackpotShown.Equals` so `lRs` từng phần tử): đọc lại cùng số thì không ra phiên bản mới, không đẩy mỗi nhịp.
+  - Quyết định của lead: hũ tắt ⇒ không dòng 100 ⇒ icon Tài Xỉu Hitclub không có soi cầu (dòng thiếu `J` làm client hiện `undefined`); để
+    C8 nếu cần. Ba câu đọc thêm mỗi nhịp 2 s, chỉ host đời B có zone theo dõi: lead chấp nhận.
+  - Đề xuất chủ (chưa làm): bảng hũ của client ẩn Tài Xỉu khi quỹ < `min` 1e9, mầm chủ chốt là 50 triệu ⇒ ghi ở `cong/go88/VA-CLIENT.md`
+    và `cong/hitclub/VA-CLIENT.md`, mục "Đề xuất cho chủ".
+- **Tệp chính:** `Platform.GameHost/Games/Slots/LobbyJackpotRows.cs` (mới), `…/Slots/SlotBoard.cs`, `…/Slots/SlotCommands.cs`,
+  `…/Realtime/Dialects/SocketDialects.cs`, `Platform.Protocol/Slots/SlotFrames.cs`, `Platform.Infrastructure/Games/TaiXiu/TaiXiuJackpotHistoryStore.cs`;
+  bài mới `SocketGatewayTests.GenerationBLobby.cs`; docs: `cong/go88/HOP-DONG-TAI-XIU.md` §1, `HOP-DONG-TREN-DUOI.md` §6.2,
+  `HOP-DONG-MINI-SLOT.md` §3.3, `THIET-KE-SOCKET-MINI.md` §4 bước 6, `VA-CLIENT.md` hai cổng, `THUAT-NGU.md`.
+- **Bài mới** (PG thật, socket thật, JSON đời B):
+  - hũ 100 tắt: sau `10001` đúng từng byte — 199 ba mức, 2202 ra 202 ba mức, 206 ba mức, không dòng 100 (dù game 100 mở, có dòng quỹ); đóng
+    game 206 ⇒ nhịp bơm kế đẩy khung chỉ còn dòng slot;
+  - hũ 100 bật, ván C4b (nổ Tài): sau `10001` dòng 100 ở mầm, `lRs:[]`; ván KHOÁ chưa quyết toán ⇒ khung đẩy có `J` 50.000.400 (như đã
+    kể) và `lRs:[]` (có chốt: ván còn Closed khi sảnh được báo); quyết toán ⇒ `J` 50.000.000, `lRs:[18]`; đọc lại không đổi ⇒ cùng phiên bản.
+- **Kiểm** (PG làn, `dotnet build Platform.slnx --no-incremental` 0 cảnh báo 0 lỗi rồi `dotnet test --no-build`, trên C5 `0c1e378d`):
+  mọi `*generation_b*` 45/45 (gồm 2 bài mới) · bài socket slot Sunwin và slot lớn (`SocketGatewayTests.Slots.cs`, `.BigSlots.cs`; khung
+  `10000` Sunwin so từng byte, KHÔNG sửa kỳ vọng nào) 34/34 · `SlotAdminGridTests` 1/1 · cả namespace `Platform.Ledger.Tests.TaiXiu` 177/177
+  (gồm lịch sử hũ, `ReadShownPoolAsync` sau khi tách biểu thức) · sảnh (`JackpotEndpointContractTests` + `JackpotPopAdminSwitchTests`)
+  20/20 · Architecture 96/96. `python -B tools/doc_refs.py` OK.
+- **Đột biến** (mỗi phép một mình, khôi phục bằng ghi tệp mới; 0 tệp `.orig`, build cả solution sau khôi phục exit 0): **5/5 đỏ**.
+  - Bỏ `gid` ở dòng khác (phép thiết kế đòi) ⇒ bài hũ tắt đỏ ở dòng 206.
+  - `lRs` lấy cả ván khoá (`status IN (2, 3)`; phép lead đòi) ⇒ bài hũ bật đỏ: khung trước quyết toán có `lRs:[18]`.
+  - `J` đọc dòng quỹ thay số như đã kể ⇒ bài hũ bật đỏ: lúc nổ quỹ về mầm nên không có khung nào trước quyết toán (chốt "ván còn Closed").
+  - Bỏ lọc công tắc hũ 100 ⇒ bài hũ tắt đỏ: có thêm dòng 100.
+  - Bỏ `Equals` theo giá trị của `LobbyJackpotShown` ⇒ bài hũ bật đỏ: đọc lại ra phiên bản mới (4 → 5).
+
 ## 2026-12-14 — Lead: gộp và deploy Trên Dưới trên host đời B (Pha 3 đợt 1, C5) lên production
 
 - **Gộp:** ff `f02109f1 → f9f9dd6c` (nhánh `portal/mini-genb`). Cây backend `187004f5`, đúng cây làn đã chạy PG ở `0c1e378d`.

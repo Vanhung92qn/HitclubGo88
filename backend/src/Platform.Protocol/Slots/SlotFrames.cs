@@ -26,6 +26,21 @@ public static class SlotWire
 /// <summary>A jackpot as the wire shows it: <c>{J, aid, b}</c>, and <c>gid</c> to the lobby.</summary>
 public readonly record struct SlotJackpotShown(short GameId, long Stake, long Jackpot);
 
+/// <summary>
+/// A row of the lobby's 10000 that is no mini slot's (docs/cong/go88/THIET-KE-SOCKET-MINI.md §4 step 6): <c>{J, aid, b, gid}</c> as a
+/// slot's row, and <c>lRs</c> when <paramref name="Results"/> is given — Tài Xỉu's dice totals, oldest first, that the lobby's icon draws
+/// (LobbySoiCauManager.ts:49-60 and 102-118 of generation B). Equal when every field is, the totals compared one by one: a reading that
+/// shows the same rows moves nothing.
+/// </summary>
+public readonly record struct LobbyJackpotShown(short GameId, long Stake, long Jackpot, IReadOnlyList<int>? Results = null)
+{
+    public bool Equals(LobbyJackpotShown other) =>
+        GameId == other.GameId && Stake == other.Stake && Jackpot == other.Jackpot
+        && (Results is null ? other.Results is null : other.Results is not null && Results.SequenceEqual(other.Results));
+
+    public override int GetHashCode() => HashCode.Combine(GameId, Stake, Jackpot, Results?.Count);
+}
+
 /// <summary>A line paid as the wire tells it: <c>{lid, iJ}</c>.</summary>
 public readonly record struct SlotLineShown(int Line, bool Jackpot);
 
@@ -79,11 +94,27 @@ public static class SlotFrames
         return Extension(new JsonObject { ["cmd"] = Int(SlotWire.Jackpots), ["gid"] = Int(gameId), ["Js"] = Js(jackpots, withGame: false) });
     }
 
-    /// <summary>10000 (MiniGameNodeController.ts:853-878; TopJackpotPopup.ts:93-125): the lobby's icons, each row naming its gid.</summary>
-    public static JsonArray LobbyJackpots(IReadOnlyList<SlotJackpotShown> jackpots)
+    /// <summary>
+    /// 10000 (MiniGameNodeController.ts:853-878; TopJackpotPopup.ts:93-125): the lobby's icons, each row naming its gid — the mini slots'
+    /// rows, then <paramref name="others"/> (none on Sunwin's wire, whose frame is the slots' alone).
+    /// </summary>
+    public static JsonArray LobbyJackpots(IReadOnlyList<SlotJackpotShown> jackpots, IReadOnlyList<LobbyJackpotShown> others)
     {
         ArgumentNullException.ThrowIfNull(jackpots);
-        return Extension(new JsonObject { ["cmd"] = Int(SlotWire.LobbyJackpots), ["Js"] = Js(jackpots, withGame: true) });
+        ArgumentNullException.ThrowIfNull(others);
+        var js = Js(jackpots, withGame: true);
+        foreach (var other in others)
+        {
+            var row = new JsonObject { ["J"] = Int(other.Jackpot), ["aid"] = Int(SlotWire.Asset), ["b"] = Int(other.Stake), ["gid"] = Int(other.GameId) };
+            if (other.Results is { } results)
+            {
+                row["lRs"] = new JsonArray([.. results.Select(total => (JsonNode)Int(total))]);
+            }
+
+            js.Add(row);
+        }
+
+        return Extension(new JsonObject { ["cmd"] = Int(SlotWire.LobbyJackpots), ["Js"] = js });
     }
 
     /// <summary>1302 of a version without lines (MiniPokerMessageHandler.ts:57-61): <c>iJ</c> at the top. No <c>mgs</c>.</summary>

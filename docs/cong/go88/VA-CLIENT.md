@@ -336,6 +336,17 @@ Các chỗ dưới đây là mã chết, hoặc chỉ chạy khi profile có kho
   - Tĩnh, cả bốn vá: biên dịch TS 0 lỗi (V17 là tệp JS); không CR, không BOM. Trong bốn tệp V14 chỉ còn đúng một host nhà cung cấp:
     URL setting của Sportsbook (cố ý giữ). Cùng vá với Hitclub (`../hitclub/VA-CLIENT.md`, trừ V16). Vào lần build gộp kế.
 
+### Đề xuất cho chủ, chưa làm
+
+- **Bảng hũ ẩn Tài Xỉu khi quỹ dưới 1.000.000.000** (lead cổng 14/12, Pha 3 C6; người chơi thấy ⇒ phải chủ duyệt, `CLAUDE.md` §7).
+  - `assets/_frompack/configJackpotsNode.json` dòng 26, 253, 441, 649: dòng Tài Xỉu (`gameIdJackpot` "100") có `"min": 1000000000`
+    ở cả bốn bảng. `T588/JackpotContent.ts:79-82` ẩn một dòng khi số của nó nhỏ hơn `min`.
+  - Mầm hũ Tài Xỉu chủ chốt 14/12 là 50.000.000 (V577). Vì vậy bảng hũ không hiện Tài Xỉu cho tới khi quỹ đạt 1e9 — với mức góp 1%,
+    gần như không bao giờ. Icon Tài Xỉu ở sảnh vẫn hiện số (khung `10000`, Pha 3 C6).
+  - Cách sửa nếu chủ muốn: hạ `min` của bốn dòng đó (ví dụ về 50.000.000), hoặc bỏ ô `min`. Sửa cấu hình, không sửa mã. Cùng đề xuất
+    với `../hitclub/VA-CLIENT.md`.
+  - Không đổi gì phía server.
+
 ### Còn lại cho Pha 3 — host bên thứ ba trong mã game
 
 Các host này chỉ được gọi khi người chơi mở game đó, hoặc khi profile có khoá của game đó. Chưa vá.

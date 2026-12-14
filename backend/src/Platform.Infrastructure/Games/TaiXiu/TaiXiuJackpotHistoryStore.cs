@@ -17,6 +17,12 @@ public sealed record TaiXiuJackpotPopLine(long Sid, short Gate, long Amount, Dat
 public sealed record TaiXiuJackpotPage(IReadOnlyList<TaiXiuJackpotPopLine> Pops, long TaiPops, long XiuPops);
 
 /// <summary>
+/// Tài Xỉu's row of a lobby: the pool as the game has told it (<see cref="TaiXiuJackpotHistoryStore.ReadShownPoolAsync"/>) and the dice
+/// totals of its newest settled rounds, oldest first.
+/// </summary>
+public sealed record TaiXiuLobbyRow(long Amount, IReadOnlyList<int> Totals);
+
+/// <summary>
 /// Tài Xỉu's jackpot as it may be shown away from its round (docs/THIET-KE-HU.md §13.8): the history of its pops (generation B's 1013) and
 /// the pool the lobby's list shows. Read-only, as the runtime role, each one statement bounded by <see cref="ReadStatement"/> — on the
 /// pattern of Sun Rồng's history store.
@@ -43,13 +49,7 @@ public sealed class TaiXiuJackpotHistoryStore(NpgsqlDataSource dataSource)
     {
         await using var command = dataSource.CreateCommand(
             $"""
-            SELECT coalesce((SELECT p.amount
-                               FROM game.jackpot_pop AS p
-                               JOIN game.round AS r ON r.id = p.round_id AND r.game_id = p.game_id
-                              WHERE p.game_id = j.game_id AND p.status = 2 AND r.status <> {(short)RoundStatus.Settled}
-                              ORDER BY p.id DESC
-                              LIMIT 1),
-                            j.amount)
+            SELECT {ShownAmount}
               FROM game.jackpot_pool AS j
              WHERE j.game_id = $1
             """,
@@ -57,6 +57,41 @@ public sealed class TaiXiuJackpotHistoryStore(NpgsqlDataSource dataSource)
         command.Parameters.Add(Smallint(TaiXiuRoundStore.GameId));
         var amount = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
         return amount is null or DBNull ? null : (long)amount;
+    }
+
+    /// <summary>
+    /// The generation-B lobby's row of Tài Xỉu (its 10000; docs/cong/go88/HOP-DONG-TAI-XIU.md §1): the pool as the game has told it, as
+    /// <see cref="ReadShownPoolAsync"/> reads it, and the dice totals of the newest <paramref name="results"/> SETTLED rounds, oldest
+    /// first. One statement, one snapshot. Null when the game has no pool or is closed by its switch.
+    /// </summary>
+    /// <remarks>
+    /// 🔴 Settled only, never a round merely closed: a closed round has its dice, but the client shakes them for some seconds after its 1003
+    /// and the lobby's icon draws a total as soon as it comes — a closed round's would show the result before the bowl opens
+    /// (RoundDriver.RevealMargin; lead, 2026-12-14). The round is settled after the shake, as the history of its pops waits for.
+    /// </remarks>
+    public async Task<TaiXiuLobbyRow?> ReadLobbyRowAsync(int results, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(results, 1);
+        await using var command = dataSource.CreateCommand(
+            $"""
+            SELECT {ShownAmount},
+                   ARRAY(SELECT settled.total
+                           FROM (SELECT r.sid, (r.die1 + r.die2 + r.die3)::integer AS total
+                                   FROM game.round AS r
+                                  WHERE r.game_id = j.game_id AND r.status = {(short)RoundStatus.Settled}
+                                  ORDER BY r.sid DESC
+                                  LIMIT $2) AS settled
+                          ORDER BY settled.sid)
+              FROM game.jackpot_pool AS j
+             WHERE j.game_id = $1 AND {GameSwitchStore.IsOpen("j.game_id")}
+            """,
+            ReadStatement);
+        command.Parameters.Add(Smallint(TaiXiuRoundStore.GameId));
+        command.Parameters.Add(Integer(results));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
+            ? new TaiXiuLobbyRow(reader.GetInt64(0), reader.GetFieldValue<int[]>(1))
+            : null;
     }
 
     /// <summary>
@@ -137,6 +172,21 @@ public sealed class TaiXiuJackpotHistoryStore(NpgsqlDataSource dataSource)
         return new TaiXiuJackpotPage(
             [.. pops.Select(pop => new TaiXiuJackpotPopLine(pop.Sid, pop.Gate, pop.Amount, pop.At, pop.Matched, winners[pop.Id]))], tai, xiu);
     }
+
+    /// <summary>
+    /// The pool of <c>j</c> (a row of game.jackpot_pool) as the game has told it: until the round of its newest pop is settled, what it
+    /// popped; otherwise the pool.
+    /// </summary>
+    private static readonly string ShownAmount =
+        $"""
+        coalesce((SELECT p.amount
+                    FROM game.jackpot_pop AS p
+                    JOIN game.round AS r ON r.id = p.round_id AND r.game_id = p.game_id
+                   WHERE p.game_id = j.game_id AND p.status = 2 AND r.status <> {(short)RoundStatus.Settled}
+                   ORDER BY p.id DESC
+                   LIMIT 1),
+                 j.amount)
+        """;
 
     private static NpgsqlParameter Smallint(short value) => new() { NpgsqlDbType = NpgsqlDbType.Smallint, Value = value };
 
