@@ -3,6 +3,29 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Live đời B, C5 bước C2: ghế nhận lệnh gọi đúng id bàn của trang (nhánh `portal/live-genb`)
+
+- **Việc**: bước C2 của [`cong/THIET-KE-C5-DOI-B.md`](cong/THIET-KE-C5-DOI-B.md) (lead cổng giao 15/12, theo điều kiện của lead gốc).
+  - Trước C2, 8 ghế so `gameId` của lệnh với id Sunwin của làn (`bc_77784`…). Trang đời B gọi bàn bằng id `lctp_*`, ở URL lẫn MỌI lệnh
+    (`C5XocDiaLiveBigWinBuild.ts:7251-7261, 7268-7271`, cùng nội dung ở 8 bundle) ⇒ mọi lệnh của nó bị bỏ.
+  - Socket giờ giữ `gameId` trang gọi trên URL, đúng từng ký tự (`C5LiveSocket.PageGameId`). Ghế bỏ lệnh gọi id khác (`NamesAnotherGame`),
+    tám chỗ so viết tay thành một.
+- **Sunwin không đổi byte**: URL khớp game theo chữ đúng từng ký tự (`StringComparer.Ordinal`, `C5LiveHosting.cs`) ⇒ trên Sunwin, id trang
+  gọi chính là id của làn, phép so y như cũ. Bộ C5 Sunwin không sửa dòng nào.
+- **Bài mới** (`SocketGatewayTests.C5GenerationBSeats.cs`, PG thật, game thật của làn trên host đời B): cược ở cả 8 bàn bằng id `lctp_*`
+  ⇒ 103 đúng tổng cửa; trên sổ, ván có đúng 1 giao dịch và tiền cược nằm ở ký quỹ Live (AK 73). Một lệnh gọi id Sunwin của cùng bàn,
+  gửi trước, bị bỏ (Roulette: id hai dây trùng nhau, không thử).
+- **Kiểm** (trên main `b1d1b5d0`, đã có C1): `*c5*` / `*C5*` / `*_page_is_told_the_table_bets_*` 114/114 (113 cũ + bài mới), cả trước
+  đột biến lẫn sau khôi phục (build `--no-incremental`, 5 phút 10 giây); bài kiến trúc 96/96; `doc_refs` OK.
+- **Đột biến** (mỗi phép build `--no-incremental` rồi khôi phục bằng `git checkout --`): cả 2 ĐỎ đúng lý do.
+  1. Ghế Bầu Cua giữ phép so với hằng `bc_77784` ⇒ bài mới đỏ: lệnh `bc_77784` được nhận (`{"chicken":20000}`), lệnh `lctp_*` bị bỏ.
+  2. Tắt phép lọc ⇒ bài mới đỏ: lệnh mang id Sunwin được nhận (`{"dragon":20000}`).
+
+  Bẫy: bản đột biến đầu của phép 2 (`gameId is null`) không build được, vì CA1822 đòi hàm thành `static` khi nó thôi đọc `PageGameId`.
+  Bản dùng được vẫn đọc `PageGameId`.
+- **Tải máy**: trước build CPU 48 %, RAM trống 8,8 GB; sau lượt cuối CPU 28 %, RAM trống 2,6 GB (bộ nhớ do việc khác trên máy giữ, chỉ
+  còn 1 tiến trình dotnet). Build `-nodeReuse:false`, mỗi lần một tiến trình test, lọc theo tên phương thức.
+
 ## 2026-12-15 — Tài Xỉu MD5 M3e: icon sảnh đời B theo ván MD5 (`2011` + `1015`) và dòng 101 của `10000` (soi cầu Hitclub)
 
 - **Việc**: nợ M3e của làn TX MD5 (lead duyệt plan 15/12, Q1–Q3 theo đề xuất). Zone đã gửi `10001` của sảnh nay được kể ván MD5 bên
