@@ -4,7 +4,7 @@ Ngày: 2026-12-14 · Trạng thái: HIỆN HÀNH — plan nối Live Tài Xỉu 
 chung, với ván lấy từ nguồn live HITCLUB qua worker Sunwin và relay: phạm vi, ba điều lead chung đòi, các bước gộp được riêng, A/B và
 các chốt, câu hỏi cho chủ dự án, yêu cầu đo. Gốc: [`DOI-CHIEU-NHA-CUNG-CAP.md`](DOI-CHIEU-NHA-CUNG-CAP.md) §6, §7.
 
-Mục lục: 1 Phạm vi · 2 Ba điều lead chung đòi · 3 Bằng chứng mới từ client · 4 Các bước L1–L4 · 5 A/B (lead cổng chốt) ·
+Mục lục: 1 Phạm vi · 2 Ba điều lead chung đòi · 3 Bằng chứng mới từ client · 4 Các bước L1–L5 · 5 A/B (lead cổng chốt) ·
 6 Câu hỏi cho chủ dự án và các chốt · 7 Yêu cầu đo · 8 Rủi ro và việc chưa làm
 
 Viết tắt. Ta: `Live/` = `backend/src/Platform.Infrastructure/Games/Live/` · `Hit/` = `Live/Hit/` · `Sql/` =
@@ -17,7 +17,7 @@ cùng số dòng với bản dịch ngược, DOI-CHIEU §2.1): `G:` = `assets/s
 - Làm: Live Tài Xỉu đời B (ô sảnh 10110, `vgmn_110`) và Live Xóc Đĩa đời B (10109, `vgmn_109`), ván lấy từ bàn dealer của HITCLUB (hôm nay
   là thẻ 1310 / 1311 của live monitor, chỉ trong RAM: `mon/MonitorStore.cs:9-10`).
 - Không làm ở plan này: C5 8 bàn đời B, Volta đời B (plan riêng, sau khi việc này gộp); Bắn Cá; Live nhà (113 / 888 / 889 / 108); video
-  (đợt đầu tắt, §6 câu 2); hũ (đợt đầu không, §6 câu 3).
+  (đợt đầu tắt, §6 câu 2). Hũ theo ảnh luật là bắt buộc nhưng làm ở bước riêng L5 (§6 câu 3).
 - Không đổi đường tiền: lớp tiền Live chung (`game.live_bet_*`, ký quỹ AK 73 / tham chiếu RK 32, tip AK 74 / RK 33; `CLAUDE.md` §2 ngoại
   lệ bản Live) dùng nguyên. Mới là luật (hai `ILiveRules`), danh sách game Live, nguồn ván trong worker Sunwin, và dây client.
 
@@ -61,7 +61,7 @@ cùng số dòng với bản dịch ngược, DOI-CHIEU §2.1): `G:` = `assets/s
 | Số | Mốc EF | Làm gì | Chạy trên |
 |---|---|---|---|
 | V587 | `20261214040000` | Bốn CHECK game của lớp Live thêm hai mã chuẩn (§5.1): `ck_live_round_game`, `ck_live_bet_round_game`, `ck_live_tip_game`, `ck_live_video_token_game` (giữ 316) — khuôn `Sql/V450_live_four_more_games.sql:16-34`; hai dòng `game.lease`; hai dòng `game.game_switch` ĐÓNG. Không backfill | Mọi DB |
-| V588 | `20261214041000` | Giữ chỗ: chỉ dùng nếu chủ chọn hũ trả tiền (§6 câu 3: mở `ck_live_jackpot_pop_game`, `ck_live_guest_close_game`, thêm `game.live_jackpot_start`) | Mọi DB |
+| V588 | `20261214041000` | Dành cho hũ (L5, §6 câu 3 — hũ theo ảnh luật là bắt buộc): mở `ck_live_jackpot_pop_game`, `ck_live_guest_close_game` cho hai mã, cùng commit với luật trả hũ (bài `LiveGameListTests` đòi vậy); bảng / cột cần thêm chốt ở plan L5 sau phép đo §7 đo 8 | Mọi DB |
 
 - Vì sao V587 KHÔNG mở hai CHECK hũ (phiếu ghi "6 CHECK, kể cả jackpot_pop, guest_close"): bài
   `The_jackpot_money_tables_admit_exactly_the_games_whose_rules_pay_a_jackpot` (`backend/tests/Platform.Ledger.Tests/Live/LiveGameListTests.cs:59-82`)
@@ -97,7 +97,7 @@ cùng số dòng với bản dịch ngược, DOI-CHIEU §2.1): `G:` = `assets/s
    đơn vị ms là ~13 giờ; với đơn vị giây vẫn là một cửa sổ cược trên ván đã đóng ở nguồn ⇒ sửa ở L2 phải đóng cả hai (§4 L2c).
 6. Bảng điều khiển monitor tính thanh thời gian từ `timeBet` theo giây (`deploy/live-monitor/index.html:297`): sửa đơn vị cũng sửa thẻ 1310 / 1311.
 
-## 4. Các bước L1–L4 (gộp được riêng)
+## 4. Các bước L1–L5 (gộp được riêng)
 
 Mỗi bước: test trên PostgreSQL thật ở cổng 55464 (`live-pg-test`), build `Platform.slnx --no-incremental`, đếm bài bằng `--list-tests`.
 
@@ -105,9 +105,10 @@ Mỗi bước: test trên PostgreSQL thật ở cổng 55464 (`live-pg-test`), b
 
 Chỉ docs. Verify: `python -B tools/doc_refs.py` OK; `git ls-files --eol`.
 
-### L2 — migration, luật, sửa `time_bet` (không chạm VPS khi gộp)
+### L2 — migration, luật, sửa `time_bet`, chặn hạn cược hỏng (không chạm VPS khi gộp)
 
-Không phụ thuộc phép đo. Lead cổng duyệt 14/12; L2a, L2c, L2d chờ lead chung soát plan; L2b chờ chủ trả lời tỉ lệ (§6 câu 1).
+Không phụ thuộc phép đo. Lead cổng duyệt 14/12; lead chung duyệt 14/12 cho viết mã L2a–L2e trên nhánh, gộp qua lead cổng rồi lead chung.
+Thứ tự gộp: L2d vào Sunwin TRƯỚC mọi thứ ghi ván 2305 / 2306 (§5.2).
 
 - **L2a — V587 + danh sách game.** Tệp: `Sql/V587_live_genb_games.sql`, `.cs`, `.Designer.cs`; `LiveFakeFeed.cs`, `LiveBettingOptions.cs`; các
   test ghi cứng ở §2.3; `docs/cong/README.md` §5 (mã chuẩn, cùng commit); `docs/README.md` danh mục game.
@@ -120,7 +121,8 @@ Không phụ thuộc phép đo. Lead cổng duyệt 14/12; L2a, L2c, L2d chờ l
     và mọi chốt đối soát Live (vd. `LivestreamGameKeepsItsSchedule`): game đóng có ván Dealer mà không ván của ta không được báo lỗi.
 - **L2b — luật `ILiveRules` hai bản**, thư mục họ (`CLAUDE.md` §2): tên bản `Games.TaiXiu/LiveBigSmall` (`TaiXiuLiveBigSmallRules`, 2 cửa) và
   `Games.XocDia/LiveSevenGates` (`XocDiaLiveSevenGatesRules`, 7 cửa) — lead cổng đồng ý 14/12; hai dòng `Live/Money/LiveRulesCatalog.cs`; hai dòng
-  `docs/THUAT-NGU.md` trong cùng commit. Không hũ ở đợt này (§6 câu 3): luật không là `ILiveJackpotRules`.
+  `docs/THUAT-NGU.md` trong cùng commit. Tỉ lệ theo ảnh luật (§6 câu 1), nguồn ghi trong chú thích luật: tên ảnh + đoạn chữ. Hũ không ở L2b
+  (bước riêng L5): luật chưa là `ILiveJackpotRules`.
   - Kết quả: TX `"d1d2d3"` như 305 (`Hit/HitResultParser.cs:24-31`); XĐ `"0".."4"` = số đồng ĐỎ (`Hit/HitResultParser.cs:34-42`) — đúng hay
     ngược chờ §7 đo 1; trước khi đo xong, luật chỉ được dùng với công tắc đóng.
   - Cửa XĐ theo `eid` của client: 0 = 4Đ, 1 = 3Đ1T, 2 = 2Đ2T, 3 = 1Đ3T, 4 = 4T, 5 = Chẵn, 6 = Lẻ (`G:T774/TableCellLSHXocDiaLive.ts:95-111`); TX
@@ -139,6 +141,14 @@ Không phụ thuộc phép đo. Lead cổng duyệt 14/12; L2a, L2c, L2d chờ l
     ván không làm hạn dài ra.
   - Đột biến: ghi ms ⇒ (1) đỏ; trả lại `closeAt = null` ở khung đầu ⇒ (2) và (4) đỏ; bỏ nhánh `gS` ⇒ (3) đỏ.
   - Sunwin không đổi: `SunwinFeedClient` không đụng; chạy lại `FeedSilenceTests`, `SunwinHistoryTests`, `LiveRegistrationTests`.
+- **L2e — lõi tiền Live từ chối cược khi hạn cược hỏng** (ý lead chung 14/12, không chặn các bước khác). `LEAST()` của PostgreSQL bỏ qua
+  NULL (`LiveBetStore.cs:111`): ván có `bet_close_at` null và `time_bet` sai đơn vị (ms ghi vào ô giây, đúng lỗi L2c sửa) là cửa cược mở
+  ~13 giờ. Hỏng thì đóng (`CLAUDE.md` §3.2 ý 16): từ chối cược khi `bet_close_at` null, hoặc khi `time_bet` vượt một trần hợp lý (chốt lúc
+  viết, theo số đo game Sunwin dài nhất), từ chối là "bị từ chối, chưa ghi gì".
+  - Verify (PG thật): cược trên ván `bet_close_at` null bị từ chối, không dòng nào ghi; ván `time_bet` vượt trần bị từ chối; ván Sunwin
+    hiện hành (305 / 306, có `bet_close_at`) vẫn nhận cược.
+  - Đột biến: bỏ chặn ⇒ cược trên ván `bet_close_at` null được nhận ⇒ đỏ.
+  - Đổi kho chung ⇒ chạy lại bộ Live Sunwin: 305 / 306, relay, `LiveGameListTests`, `LiveMigrationTests`, `LiveRelayModeTests`.
 - **L2d — relay lọc theo danh sách game bên nhận (R-A, tách khỏi L3 theo lead cổng 14/12).**
   - Nguồn: hằng `LiveRelaySource` ĐÓNG BĂNG đúng 13 game hôm nay (305, 306, 313, 320, 321, 322, 323, 324, 325, 327, 328, 329, 435), có test ghim;
     chú thích ghi rõ thêm game Live mới về sau KHÔNG sửa hằng này. Bên nhận không khai ⇒ hằng đó. Bên nhận khai ⇒ giao với danh sách game Live
@@ -179,7 +189,7 @@ Không phụ thuộc phép đo. Lead cổng duyệt 14/12; L2a, L2c, L2d chờ l
   Chỗ cắm: §5.4.
 - Lệnh (DOI-CHIEU §6 việc 5): ảnh chụp 15000 / 14000 (`htr`, `bs`, `gS`, `rmT`, `tFB`, `tFP`, `wm` ở pha trả thưởng — Go88 đọc, Hitclub bỏ qua),
   mở ván 15005 / 14005, kết quả 15006 / 14006 (`wm` riêng từng người), tổng cửa 15007 / 14007, trả cược 15002 / 14002, cược lại 15010 / 14010,
-  chat 15008 / 14008, hũ 15011 / 14011 (đợt đầu không hũ: §6 câu 3), vào / ra 15012 / 15013, `ps` 14016, tip 15017, 15019; lỗi `errC` 10005, `c` 3006 / 3007.
+  chat 15008 / 14008, lịch sử hũ 15011 / 14011 và các ô hũ (L5), vào / ra 15012 / 15013, `ps` 14016, tip 15017, 15019; lỗi `errC` 10005, `c` 3006 / 3007.
 - Hồ sơ `configLivestream` (`urlCustomLiveGames`, không `livestreamGames[gid]` vì không video, `timeForBetting…` / `timeNgungCuoc…`, `pheXDLive`
   theo §6 câu 1, `siteKey` riêng); socket mini 10003 / 10004 cho ô sảnh; REST `getSlotsTransactionURL?game_id=vgmn_110|vgmn_109`.
 - Chốt riêng: `wm` chỉ gửi cho chính người đó, không lộ cược / số dư người khác (đột biến gửi `wm` cho cả bàn ⇒ đỏ); cược sau hạn theo đồng hồ
@@ -187,6 +197,16 @@ Không phụ thuộc phép đo. Lead cổng duyệt 14/12; L2a, L2c, L2d chờ l
 - e2e hai cổng bằng `LiveFakeFeed` (chỉ nơi không nguồn, không relay: `Live/LiveFakeFeed.cs:30-52`), qua dây; Go88 qua dây tới khi có build vá 11.
   Bài relay đưa ván gid mới vào DB cổng (L2d (2), L3 (3)).
 - Vá client gom gói (DOI-CHIEU §6 việc 10) gửi làn Client.
+
+### L5 — hũ theo ảnh luật (bước riêng sau L2; công tắc 2305 / 2306 KHÔNG mở trước khi xong)
+
+- Luật trong ảnh (G = H, cùng tệp từng byte): TX "nổ hũ khi 4 hình máy slot trùng" (1111 / 2222 / 3333 về Xỉu, 4444 / 5555 / 6666 về Tài), hũ
+  chia theo tỉ lệ cược; XĐ "đĩa trùng 4 hình slot", rồi chọn ngẫu nhiên 1 trong 7 cửa. Ảnh XĐ: "phần lớn phế được trích vào hũ".
+- Client không nhận hình slot: chỉ có `iJp` (ván nổ), `jpV` (phần của mình), `tJpV` (quỹ) ở 15006 (`G:T099/TXLiveController.ts:1036-1060`) và
+  `tJpV` ở 15000 (`:902`), 15100 / 14100 có tên trong bảng lệnh (`G:T099/TXLiveMessage.ts:22`, `G:T774/XDLiveMessage.ts:24`). Lần nổ phải là lời
+  của nguồn như 305 / 306 (`docs/THIET-KE-LIVE.md` §5.17): bài học "luật làn tự suy ra nổ" đã từng chia hũ sai.
+- Cần trước khi viết plan L5: §7 đo 8 (khung nổ thật của HITCLUB). V588 dùng cho L5.
+- Theo thiết kế hũ Live đã có (`docs/THIET-KE-LIVE.md` §5.14–§5.17): hũ ảo của cổng, nhà cái nạp đúng số phải trả, ván ta huỷ-hoàn thì không trả.
 
 ## 5. A/B — lead cổng chốt 14/12
 
@@ -232,31 +252,34 @@ Không phụ thuộc phép đo. Lead cổng duyệt 14/12; L2a, L2c, L2d chờ l
 Chủ chốt 14/12 (nguyên văn, `H:\giao-viec\hitgo-CHUNG.md` §9): "Và tôi nghĩ không phải bắt buộc gì cũng theo client cái gì nâng cấp được theo
 backend được , theo những gì mình đã có thì nên theo , có thể cho phép sửa client , còn nào client cùi thì mình có thể nâng cấp , đã làm thì
 phải chất lượng , đừng có sợ mà làm khó bản thân ." Lead cổng áp: mặc định theo backend đã có, client kém thì vá client qua làn Client,
-không hỏi chủ từng vá; tỉ lệ / bảng trả thưởng mới vẫn hỏi chủ. Theo đó, chỉ câu 1 còn hỏi chủ; câu 2, 3, 5 lead cổng chốt 14/12; câu 4 (mã
-chuẩn) là việc của lead (§5.1).
+không hỏi chủ từng vá; tỉ lệ / bảng trả thưởng mới vẫn hỏi chủ. Câu 1 chủ trả lời 14/12 (luật theo ảnh client); câu 3 đính chính theo
+câu trả lời đó; câu 2, 5 lead cổng chốt 14/12; câu 4 (mã chuẩn) là việc của lead (§5.1).
 
-1. **Tỉ lệ trả — HỎI CHỦ (lead cổng đã chuyển 14/12; L2b chờ).** Client tự ghi luật (§3 ý 1–2): tỉ lệ đã gồm tiền cược; TX "1 ăn 1.97"; XĐ có
-   phế trên cửa thắng, mặc định hiện "2".
-   - TX — đề xuất của lead cổng: **1,98 gồm vốn (19 800 phần vạn) như Live 305 của ta** ("theo những gì mình đã có"), ảnh luật client sửa sau
-     bằng vá. Cách khác: 1,97 (19 700) theo ảnh luật.
-   - XĐ — đề xuất (a): nhãn là tổng, phế 2 % trên tiền lời: Chẵn / Lẻ 1,98 · 2Đ2T 2,617 · 3Đ1T / 1Đ3T 3,94 · 4Đ / 4T 15,7 (19 800 / 26 170 /
-     39 400 / 157 000 phần vạn; Chẵn / Lẻ trùng 306). Khác: (b) đúng nhãn, không phế (đặt `pheXDLive` = 0): 2 · 2,65 · 4 · 16; (c) bảng 306
-     (1,98 · 3,91 · 15,4) + 2Đ2T 2,65: tiền trả lệch nhãn người chơi thấy.
-   - Bộ ba ở TX: tính theo tổng như ảnh luật (không ngoại lệ) — như 305.
-2. **Video — chốt (a) tắt** (lead cổng 14/12): không `livestreamGames[gid]` trong hồ sơ; ẩn TV bằng vá client qua làn Client. Không hỏi chủ.
+1. **Tỉ lệ trả — CHỦ TRẢ LỜI 14/12** (nguyên văn, `H:\giao-viec\hitgo-CHUNG.md` §9): "Luật thì theo ảnh client go88 , hitclub , còn nếu
+   trong ảnh luật nó không có thì theo ý của bạn , còn nó có bất buộc theo nó không tự sửa". Ảnh luật của hai client giống nhau từng byte
+   (`assets/_atlas/TaiXiuLiveFaq.png`, `assets/_atlas/XDLiveFaq.png`: cùng sha256 ở G và H; đọc lại nguyên chữ 14/12, khung `noiDungTraThuong`).
+   - TX — **1,97 gồm vốn (19 700 phần vạn)**: "Tỷ lệ trả thưởng khi đặt vào Tài, Xỉu là 1 ăn 1.97" và "Tỷ lệ trả thưởng đã bao gồm tiền
+     cược". Bộ ba tính theo tổng (khung `noiDungCachChoi`: "Tài: Tổng điểm 3 viên xúc xắc >= 11", "Xỉu: … <= 10"; ảnh không có ngoại lệ). Ảnh
+     không sửa; đề xuất 1,98 trước đó bỏ.
+   - XĐ — **(a)**: "Tỷ lệ trả thưởng đã bao gồm tiền cược"; "Công ty sẽ thu phế trên cửa thắng và phần lớn phế được trích vào hũ"; bảng: Lẻ
+     (1 trắng 3 đỏ, 3 trắng 1 đỏ) 1:2 · Chẵn (2 đỏ 2 trắng, 4 đỏ, 4 trắng) 1:2 · 4 đỏ 1:16 · 4 trắng 1:16 · 1 trắng 3 đỏ 1:4 · 3 trắng 1 đỏ 1:4 ·
+     2 đỏ 2 trắng 1:2.65. Ảnh KHÔNG nói phế tính trên tổng tiền trả hay trên tiền lời ⇒ lead cổng chốt: **2 % trên tiền lời**, nhãn là tổng:
+     Chẵn / Lẻ 1,98 · 2Đ2T 2,617 · 3Đ1T / 1Đ3T 3,94 · 4Đ / 4T 15,7 (19 800 / 26 170 / 39 400 / 157 000 phần vạn). Nhãn phế: `pheXDLive` = "2".
+   - Tiền: tỉ lệ là số nguyên phần vạn, chia làm tròn xuống, phần lẻ theo `LiveSettlement` (`CLAUDE.md` §3.2 ý 8).
+   - XĐ: luật viết được ngay; chỉ dùng với công tắc đóng tới khi có §7 đo 1 (đỏ / trắng của `d1`).
+2. **Video — chốt (a) tắt** (lead cổng 14/12; không phải luật trong ảnh nên giữ): không `livestreamGames[gid]` trong hồ sơ; ẩn TV bằng vá client qua làn Client. Không hỏi chủ.
    (Đã loại: V-B của 305 / 306 với trang tự host — hình bàn Sunwin không khớp ván HITCLUB; vé HITCLUB khoá tên miền + IP.)
-3. **Hũ — chốt (c) đợt đầu không hũ** (lead cổng 14/12): không gửi số hũ; vá client giấu khung hũ tới khi làm (b). Đích sau là (b): hũ ảo của
-   cổng trả theo luật ảnh, nổ theo lời nổ của HITCLUB, theo thiết kế hũ Live Sunwin đã có (`docs/THIET-KE-LIVE.md` §5.14–§5.17); cần V588 và
-   bắt được khung nổ thật trước. Không hỏi chủ.
+3. **Hũ — (b) bắt buộc** (lead cổng đính chính 14/12 theo lời chủ ở câu 1: ảnh luật CÓ ghi luật hũ ⇒ theo ảnh; bỏ chốt (c) "không hũ + vá
+   giấu khung" trước đó). Hũ ảo của cổng trả theo luật ảnh, lần nổ theo lời của HITCLUB, theo thiết kế hũ Live đã có. Bước riêng L5 (§4), V588,
+   cần §7 đo 8 trước. Công tắc 2305 / 2306 không mở trước khi L5 xong.
 4. **Mã chuẩn — bỏ khỏi câu hỏi chủ**: 2305 / 2306 (§5.1).
-5. **Nguồn sửa / huỷ kết quả sau khi đã chốt — chốt giữ chính sách Live hiện có** (lead cổng 14/12): kết quả đầu là chốt, quyết toán theo nó;
+5. **Nguồn sửa / huỷ kết quả sau khi đã chốt — chốt giữ chính sách Live hiện có** (lead cổng 14/12; không phải luật trong ảnh): kết quả đầu là chốt, quyết toán theo nó;
    bản sửa chỉ ghi `game.live_round_conflict`, không động tiền; huỷ-hoàn tay một ván bằng `live-void`. Không hỏi chủ.
 
 ### 6.1 Vá client phát sinh (gom gửi làn Client khi tới L4; ghi vào gói gửi soát mục "người chơi thấy gì khác")
 
 - Ẩn TV / khung video của hai game (câu 2).
-- Giấu khung và số hũ (câu 3).
-- Nếu chủ chốt TX khác 1,97: sửa dòng "1 ăn 1.97" trong ảnh luật `TaiXiuLiveFaq` (ảnh: vá là thay ảnh, uuid giữ nguyên — `CLAUDE.md` §7).
+- Ảnh luật không sửa (câu 1, câu 3).
 - Các vá DOI-CHIEU §6 việc 10.
 
 ## 7. Yêu cầu đo (gửi lead cổng; làn không SSH, không mở socket upstream)
@@ -269,7 +292,17 @@ chuẩn) là việc của lead (§5.1).
 | 4 | Nguồn có gửi kết quả khác cho ván đã chốt không | `docker logs live-monitor` 7 ngày gần nhất, đếm dòng `HIT feed (game 1310|1311): round … already … but upstream now says` (`Hit/HitFeedClient.cs:453-454`) | Không: chỉ đọc | Biết tần suất bất thường; chính sách đã chốt (§6 câu 5) |
 | 5 | Chủ / mode của `hit-seed.json` và thư mục seed HITCLUB; uid của worker | `stat` tệp và thư mục; `docker exec platform-worker-1 id` | Không | Trước L3 (§5.3) |
 | 6 | Monitor dùng proxy nào cho HITCLUB | `docker inspect live-monitor` (đối số `--proxy`, che mật khẩu) so `Live__ProxyUrl` của worker | Không | Trước L3: worker phải ra cùng IP |
+| 8 | 🔴 Khung nổ hũ thật của HITCLUB (cho L5) | Thân nguyên văn (che token) của 15005 / 15006 / 15100 và 14005 / 14006 / 14100 quanh ít nhất một ván `iJp = true` mỗi game, và một ván bình thường để so: ô nào mang lần nổ, hình slot (nếu nguồn gửi), cửa được chọn ở XĐ, số quỹ trước / sau. Trước hết tìm bản ghi khung HITCLUB đã có (làn HITCLUB, bản ghi monitor); không có thì L3 thêm một bộ ghi chỉ-ghi-tệp ở worker cho ván có `iJp` | Không, nếu từ bản ghi có sẵn hoặc từ socket mà worker đã giữ | Trước plan L5; công tắc không mở trước L5 |
 | 7 | DB Sunwin có vé video gid ngoài 13 game không | `SELECT game_id, count(*) FROM game.live_video_token GROUP BY 1` (chỉ đọc) | Không | Trước gộp L2d: khẳng định hằng 13 game không làm bên nhận cũ mất vé |
+
+Kết quả (lead chung đo 14/12, chỉ đọc):
+- Đo 4: log monitor chỉ giữ ~35 giờ (từ 12/12 20:45Z, quay vòng 50 MB × 5): 72 197 dòng "HIT feed (game 131x)", **0** dòng "already … but
+  upstream now says". Không cần đủ 7 ngày: chính sách đã chốt (§6 câu 5) không đổi theo tần suất, và sau L3 mỗi lần như vậy là một dòng
+  `game.live_round_conflict` giữ mãi.
+- Đo 5: `/opt/live-monitor/seed-hit/hit-seed.json` root:root 644, thư mục 755 ⇒ worker uid 1654 đọc được. Cùng thư mục còn `hit-seed-test.json`
+  (600) ⇒ S-B (thư mục riêng chỉ một tệp) là đúng.
+- Đo 6: worker ra qua `live-gost:1080`; `live-gost` có chặng `-F` trùng proxy của monitor ⇒ cùng IP ra với monitor. L3 không cần thêm proxy.
+- Đo 3a: đang chạy (30 phút), chờ tệp tóm tắt. Đo 1: chờ lead cổng / chủ (việc nhìn hình), không chặn L2.
 
 - `CloseMargin` tạm dùng (lead cổng đồng ý 14/12) trước khi có số đo: 5 s cho cả hai game (client mặc định "ngừng cược 5 s": `G:T606/GameConfigManager.ts:291-294`), lớn
   hơn mặc định 3 s (`Live/Money/LiveMoneyRecords.cs:73`).
