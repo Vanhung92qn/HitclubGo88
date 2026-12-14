@@ -3,6 +3,32 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Lead: gộp và deploy Tài Xỉu MD5 M3b–M3d (2100, vẫn đóng) + Live L4d; hai vá test chập chờn; duyệt hướng C5 đời B
+
+- **Vá test vào main (không deploy):**
+  - `0d091bf8` (từ `3f3b22c6`, làn Bàn game bài): `CardTableSchemaTests` biết loại tài khoản 75 (V581) và game bài 2002 (V572), 2004 (V580),
+    2008 (V579); đỏ trên main từ lúc V581 vào, chỉ ở bộ Ledger đầy đủ. Lead chạy lớp đó 13/13.
+  - `98a5d2d3` (từ `2a3c8267`, làn vòng đời dữ liệu, việc 5): `SocketProtocolTests` GameBans + ChatBans đọc bằng tay sau cú nhảy đồng hồ, trước
+    khi cho lần đọc hỏng; mã `PlayerRestrictions.cs` không đổi (hết ngân sách đọc theo đồng hồ thật = DB chậm thật ⇒ đóng cổng là đúng luật
+    16). Làn: 2 đột biến (vòng nền chậm; chờ làn DB trong ngân sách) bản cũ đỏ / bản vá xanh, 10 lần xanh. Lead chạy 3 lần 2/2.
+- **Gộp:** `portal/txmd5-on-main` (8 commit, `703354a8` → `dd4e5021`) + `portal/live-l4d-on-txmd5` (4 commit, → `1b03c575`), fast-forward từ
+  `98a5d2d3`, đã push. Cây backend `aa4d156d`. Không migration.
+  - Lead soát đường tiền 1 vòng: `TaiXiuBetCommand` của Sunwin (`md5` null) giữ nguyên hành vi, chỉ thêm `AllIn = false`; N2 của MD5 (all-in
+    lấy số dư dưới khoá, cắt theo trần cược rồi theo phần trần ván còn lại; còn dưới mức tối thiểu thì từ chối vì trần ván) là luật thuần;
+    `HouseFundMoveService` (worker) chỉ gọi `HouseFundStore.MoveAsync`, gửi lại cùng khoá, lỗi lạ dừng lượt và ghi một dòng mỗi phút, không
+    nuốt. Trên Sunwin không có lệnh chuyển quỹ nào chờ ⇒ mỗi giây đọc một chỉ mục rỗng.
+  - Kiểm của lead trên `1b03c575` (`-nodeReuse:false`): build `--no-incremental` 0 cảnh báo 0 lỗi; Architecture 96/96; `Games.TaiXiu.Tests`
+    346/346; Ledger `*HouseFund*` 6/6. Lượt PG đầy đủ ở lead cổng (GameHost 74/74, Identity 20/20, Api 12/12, Ledger 55/55; RoundStore MD5 20
+    lần 20/20).
+- **Deploy:** 19:06:01Z → ~19:11Z, exit 0. Năm image `2be6526b` (commit cuối chạm mã chạy). game-probe PASS 69: 100 chạy; 2100 đóng và chưa
+  có host lái (host 2100 chỉ nạp ở cổng); 2305 / 2306 tạm dừng có chủ ý. 0 dòng Error/Critical ở mọi container không phải casino từ 19:06Z.
+  Đối soát đầu SẠCH 19:12:14Z (42.768 tài khoản, 3.034.375 giao dịch, 7.388.484 bút toán).
+- **C5 đời B** (plan `e7c903cd` của làn Live đời B, `docs/cong/THIET-KE-C5-DOI-B.md`): 8 ghế C5 dùng chung với Sunwin gọi qua một `IC5Dialect`
+  chọn một lần lúc dựng host; `SunwinC5Dialect` = hành vi hôm nay. Lead duyệt, không cần chủ: `docs/cong/DOI-CHIEU-NHA-CUNG-CAP.md` §7.2 câu 4
+  chỉ đòi chủ khi thân dùng chung ĐỔI dây Sunwin. Điều kiện: dialect chọn một lần, không rẽ theo tên cổng; bộ C5 Sunwin chạy lại không sửa
+  dòng nào ở cả MessagePack và JSON; bài khẳng định khung Sunwin của 8 bàn trùng từng byte; đột biến (dialect đời B trên host Sunwin; đổi một
+  mã từ chối) phải đỏ; ánh xạ từ chối lặp toàn enum; thấy buộc đổi byte dây Sunwin ⇒ dừng, hỏi chủ.
+
 ## 2026-12-15 — Live đời B L4d: icon sảnh của hai game Live (10003 / 10004) và REST lịch sử `vgmn_110` / `vgmn_109`
 
 - **Việc:** bước L4d của `docs/cong/THIET-KE-LIVE-DOI-B.md` §4, theo `docs/cong/go88/HOP-DONG-LIVE.md` §4 / §5; lead cổng duyệt năm câu 15/12
