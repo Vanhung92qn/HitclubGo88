@@ -78,12 +78,21 @@ Server lấy phần trước dấu `|` đầu tiên như HĐ §2.3. Bàn: vé th
 | `av` | tra `avatarAtlas.getSpriteFrame(av)`, không thấy thì `"Avatar0"` ⇒ phải là **chuỗi** `"Avatar0"`…`"Avatar59"` [SUY: số nguyên như HĐ luôn ra Avatar0] | `F9/T225/gfLobbyLayer.js:177-190`; `SG/_atlas/avarta.plist.meta` |
 | `promf` | popup tặng đạn khuyến mãi — không gửi | `F9/T227/gfPopupPromotion.js:39-63` |
 
+Server (B4.3, Q3 của lead): `av` = `"Avatar" + (n − 1)`, với n = `AvatarUrls.IdFor(playerId, avatarId)` — avatar người chơi đã chọn
+(1..20), không chọn thì mặc định theo id (`|id % 20| + 1`). Đây là cùng chỉ số với `avatar_NN` mà các game khác gửi
+(`backend/src/Platform.Core/Identity/AvatarUrls.cs:30`). n ngoài 1..60 ⇒ `"Avatar0"`
+(`backend/src/Platform.Protocol/BanCa/HaiThan/BanCaHaiThanFrames.cs:23`); qua `IdFor` thì n luôn trong 1..20. Atlas có đúng 60 khung
+`Avatar0`…`Avatar59` [ĐO 15/12: đếm tên khung trong `SG/_atlas/avarta.plist`]. Ghế trong bàn đọc `Avatar` y như sảnh
+(`F9/T221/gfPlayer.js:134-140`) ⇒ cùng công thức ở bước B4.4.
+
 ### 2.2 `1007` (xuống) và `2033` (xuống, trong phòng)
 **Một đối tượng `{am}`**, không phải mảng `[{kind, am}]` của HĐ §3.3: handler ép `KindID = 32` rồi đọc `amount`
 (`F9/T337/MainController1999.js:34-38`; `F9/T336/DataStore1999.js:42-46`); đăng ký cho cả 1007 và 2033 (`F9/T217/gfMainController.js:161,
 170`). Không qua quy đổi tiền tệ (`F9/T337/NetworkParser1999.js:41-44`). Gửi mảng ⇒ `amount` undefined ⇒ giữ giá trị cũ
 (`jackpotValue[e] = i || jackpotValue[e]`, `F9/T336/DataStore1999.js:45`) ⇒ nhãn hũ Rồng không bao giờ chạy.
 `1012` / `2034` `{kind: 79|39, am}` là hũ Thần — chỉ phòng 4, đợt này không gửi.
+Server (B4.3): 1007 = `BanCaHaiThanFrames.LobbyJackpot`, `{am}` của hũ Rồng (mầm 2400 lấy từ dòng `game.banca_jackpot` của bản); 2033
+vẫn là `BanCaFrames.RoomJackpot`, cùng hình ở hai bản.
 
 ### 2.3 `1006` (lên / xuống) và ba nút phòng
 - Lên: `{kind:"1"|"3"|"4"}` chuỗi (`F9/T336/Config1999.js:70-74`; `F9/T225/gfLobbyLayer.js:153-166`).
@@ -239,6 +248,9 @@ chết ⇒ mọi cá bỏ chạy (`:261-282, 438-473`). Bản `HaiThan` có 33�
   Dạng của HĐ (`[tên, 32, tiền]`) ⇒ loại đọc ra là số tiền ⇒ mọi tin bị bỏ.
 - Câu chữ loại 32: "Chúc mừng {tên} nổ hũ thắng {tiền}" (`LANG:15`). typ 7 không bao giờ hiện (`F9/T335/NotifyJackpot1999.js:46-52`).
 
+Server (B4.3): `BanCaHaiThanFrames.JackpotNotice` ⇒ `[tên, tiền, 32]`. Lần nổ của phòng khác phòng 3 không có tin: 2400 chỉ có hũ
+phòng 3, và bundle cũng sẽ bỏ tin đó.
+
 ## 7. REST lịch sử hũ
 
 | Mục | Giá trị |
@@ -283,6 +295,8 @@ Bấm nút phòng 4 ("Đón Lộc Thần Tiền") ⇒ client gửi `1006 {kind:"
 | 2045 | nút đóng băng | server không gửi `iInf` (mục 3.1) ⇒ nút tắt, không bao giờ tới |
 | 2200 | nút săn nhanh, chỉ hiện khi 2002 có `rkProm` | không gửi `rkProm` ⇒ không bao giờ tới (nếu tới mà im lặng: màn chờ 5 s rồi popup "Không thể kết nối tới máy chủ!", `F9/T224/gfQuickHuntBtn.js:31-43`) |
 | 1005 (nội dung nil) | app hiện lại khi đang ở sảnh (`F9/T217/gfMainController.js:560-561`) | như HĐ |
+
+Server (B4.3): 2048 ⇒ `{}` cho đúng socket bàn đã gửi (`IBanCaWire.AutoBot`); host Sunwin không trả gì.
 
 ## 10. Bẫy làm client hỏng (bắt buộc giữ)
 

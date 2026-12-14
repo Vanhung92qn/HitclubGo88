@@ -1,6 +1,7 @@
 using Games.BanCa;
 using Platform.Core.Identity;
 using Platform.GameHost.Games.BanCa;
+using Platform.GameHost.Games.BanCa.ThiemThu;
 
 namespace Platform.GameHost.Realtime.Dialects;
 
@@ -14,6 +15,8 @@ internal sealed class SunwinBanCaDialect(IIdentityService identity) : IBanCaDial
 
     /// <summary>The bundle sends no <c>GameId</c> in its 1031 (CC/r044/gfMainController.ts:232-243): nothing is read.</summary>
     public string? GameTag => null;
+
+    public IBanCaWire Wire { get; } = new BanCaThiemThuWire();
 
     public Task<Session?> AdmitLobbyAsync(string token, CancellationToken cancellationToken) =>
         identity.AuthenticateAccessTokenAsync(token, cancellationToken);

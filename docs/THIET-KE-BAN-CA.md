@@ -329,6 +329,9 @@ Dây (2022 ô 0–4 với `lItm`, `mul` trên 2006, 2007 `mnbi`) là việc củ
 - **Đá:** `2019` (không thao tác) hoặc `3000 {code}` trước khi đóng. Đăng nhập nơi khác ⇒ `3000 {code:1}` cho socket cũ.
 - **Ngân sách lệnh:** 2005 theo `fs`, các lệnh khác như cổng chung (`PlayerBudgets`); vượt thì bỏ khung, không đóng socket.
 - **Mã hoá:** chỉ MessagePack. Client gf không có chế độ JSON ⇒ quy tắc "cả hai mã hoá" của `CLAUDE.md` §4 áp như "mọi khung đi thật bằng MessagePack" (ghi rõ để soát khỏi hỏi).
+- **Khung riêng từng bản** (bước B4.3, `IBanCaWire` = `IBanCaDialect.Wire`): `av` của 1001, `1007`, tin nổ hũ `1008` / `2036`, trả lời
+  `2048`. Thiềm Thừ (`BanCaThiemThuWire`) giữ nguyên byte cũ. Hải Thần (`BanCaHaiThanWire`, khung ở `BanCaHaiThanFrames`) theo
+  `docs/cong/go88/HOP-DONG-BAN-CA.md` §2.1, §2.2, §6, §9. Mọi khung khác là `BanCaFrames`, chung hai bản.
 
 ### 4.1 Đã làm ở bước C (`Platform.GameHost/Games/BanCa`, `Platform.Protocol/BanCa`)
 

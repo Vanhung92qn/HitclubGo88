@@ -1,6 +1,7 @@
 using Games.BanCa;
 using Platform.Core.Identity;
 using Platform.GameHost.Games.BanCa;
+using Platform.GameHost.Games.BanCa.HaiThan;
 
 namespace Platform.GameHost.Realtime.Dialects;
 
@@ -17,6 +18,8 @@ internal sealed class SimmsJsonBanCaDialect(IIdentityService identity) : IBanCaD
 
     /// <summary>The bundle's 1031 <c>gmId</c> (<c>GameId</c>, F9/T236/gfNetworkParser.js:69): "1999" (F9/T336/Config1999.js:27).</summary>
     public string? GameTag => "1999";
+
+    public IBanCaWire Wire { get; } = new BanCaHaiThanWire();
 
     public Task<Session?> AdmitLobbyAsync(string token, CancellationToken cancellationToken) =>
         identity.AuthenticateSocketAsync(token, cancellationToken);

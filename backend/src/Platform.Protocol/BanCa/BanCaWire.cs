@@ -56,6 +56,12 @@ public static class BanCaWire
     /// <summary>2036 <c>{typ, data, env?}</c>: a notice in a room — a jackpot popped (docs §12.3; gfNetworkGameEvent.ts:58).</summary>
     public const int GameNotify = 2036;
 
+    /// <summary>
+    /// 2048 <c>{rk}</c> up: the gen-B bundle opened its auto-fire popup behind a waiting screen with no limit; down <c>{}</c> lets it go
+    /// (docs/cong/go88/HOP-DONG-BAN-CA.md §9; ktek_fish_1999 PopupAutoBotSetting1999.js:396-414). Sunwin's bundle never sends it.
+    /// </summary>
+    public const int GameAutoBot = 2048;
+
     /// <summary>A notice's <c>typ</c> for a jackpot: <c>data = [name, 32|64, amount]</c> (F/r009/NotifyJackpot1993.ts:50-54).</summary>
     public const int JackpotNotice = 1;
 

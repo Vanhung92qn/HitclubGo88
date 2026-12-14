@@ -1,7 +1,5 @@
-using System.Text.Json.Nodes;
 using Games.BanCa;
 using Platform.Infrastructure.Games.BanCa;
-using Platform.Protocol.BanCa;
 
 namespace Platform.GameHost.Games.BanCa;
 
@@ -9,16 +7,7 @@ namespace Platform.GameHost.Games.BanCa;
 /// What a version's jackpots did since the last reading: their amounts (and whether they moved), and the pops any host made. Told to the
 /// sockets of that version only.
 /// </summary>
-internal sealed record BanCaJackpotNews(short GameId, IReadOnlyDictionary<RoomKind, long> Amounts, bool Moved, IReadOnlyList<BanCaPopNotice> Pops)
-{
-    /// <summary>1007's entries (docs/HOP-DONG-BAN-CA.md §3.3): room 1's 0, then rooms 3 and 4 — room 4's 2033 reads its own entry unguarded.</summary>
-    public static IReadOnlyList<(int Kind, long Amount)> LobbyEntries(IReadOnlyDictionary<RoomKind, long> amounts) =>
-        [(1, 0), (3, amounts.GetValueOrDefault(RoomKind.Dragon)), (4, amounts.GetValueOrDefault(RoomKind.Frog))];
-
-    /// <summary>A pop's notice (1008 to a lobby, 2036 to a desk): <c>typ</c> 1 with the boss's kind (docs §12.3).</summary>
-    public static JsonObject Notice(int requestId, BanCaPopNotice pop) =>
-        BanCaFrames.JackpotNotice(requestId, pop.DisplayName, pop.Room == (short)RoomKind.Dragon ? FishKinds.Dragon : FishKinds.GoldenFrog, pop.Amount);
-}
+internal sealed record BanCaJackpotNews(short GameId, IReadOnlyDictionary<RoomKind, long> Amounts, bool Moved, IReadOnlyList<BanCaPopNotice> Pops);
 
 /// <summary>
 /// The two jackpots of rooms 3 and 4 as this host last read them (docs/THIET-KE-BAN-CA.md §10.1), and the pops it has told. Read

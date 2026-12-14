@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Games.BanCa;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Platform.Core.Identity;
 using Platform.GameHost.Games.BanCa;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.BanCa;
@@ -194,6 +195,117 @@ public sealed partial class BanCaGatewayTests
                     || '|' || (SELECT string_agg(owner_id::text, ',') FROM ledger.account WHERE kind = 40)
                 """));
     }
+
+    /// <summary>
+    /// What Hải Thần's bundle reads its own way, told by a generation-B host (step B4.3; docs/cong/go88/HOP-DONG-BAN-CA.md §2.1, §2.2, §6,
+    /// §9): 1001's <c>av</c> "Avatar{n−1}" of the avatar the player chose (20, the most: "Avatar19"), else of its default; 1007 ONE object,
+    /// the dragon's jackpot; 2033 as Thiềm Thừ's; 2048 answered <c>{}</c> to its sender alone; a pop of room 3 told
+    /// <c>[name, amount, 32]</c> to the lobbies (1008) and the desks (2036).
+    /// </summary>
+    [Fact]
+    public async Task A_generation_B_host_tells_the_avatar_the_jackpots_2048_and_a_pop_as_Hai_Than_reads_them()
+    {
+        await using var host = await GenerationBHostAsync();
+        var diver = await host.SignUpAsync("bancagw47", "rongthan47");
+        var mate = await host.SignUpAsync("bancagw48", "rongthan48");
+        var hunter = await host.SignUpAsync("bancagw49", "sanrong49");
+        Assert.True(await host.Services.GetRequiredService<IIdentityService>().SetAvatarAsync(hunter.PlayerId, 20, Ct));
+        var seeder = host.Services.GetServices<IHostedService>().OfType<BanCaJackpotSeeder>().Single();
+        Assert.Same(seeder.ExecuteTask, await Task.WhenAny(seeder.ExecuteTask!, Task.Delay(Patience, Ct)));
+        var seed = await host.Db.ScalarAsync<long>(
+            $"SELECT seed FROM game.banca_jackpot WHERE game_id = {BanCaVersions.HaiThanGameId} AND room_kind = {(short)RoomKind.Dragon}");
+
+        // The diver's lobby: the default avatar of its id; then room 3, and its mate at the same desk.
+        await using var diverLobby = await host.ConnectAsync(Lobby(diver.Tokens.Signature));
+        await diverLobby.SendAsync(BanCaWire.LobbyOpen, HaiThanOpen());
+        Assert.Equal($"Avatar{AvatarUrls.DefaultIdFor(diver.PlayerId) - 1}", (await diverLobby.ReceiveUntilAsync(BanCaWire.LobbyLogin))["content"]!["av"]!.GetValue<string>());
+        await diverLobby.SendAsync(BanCaWire.LobbyRoomInfo, new JsonObject { ["kind"] = "3" });
+        var ticket = (await diverLobby.ReceiveUntilAsync(BanCaWire.LobbyRoomInfo))["content"]!["tok"]!.GetValue<string>();
+        await using var mateLobby = await host.ConnectAsync(Lobby(mate.Tokens.Signature));
+        await mateLobby.SendAsync(BanCaWire.LobbyRoomInfo, new JsonObject { ["kind"] = "3" });
+        var mateTicket = (await mateLobby.ReceiveUntilAsync(BanCaWire.LobbyRoomInfo))["content"]!["tok"]!.GetValue<string>();
+
+        // The hunter's lobby: the avatar it chose; 1007 the dragon's seed (Hải Thần's own), an object.
+        await using var watcher = await host.ConnectAsync(Lobby(hunter.Tokens.Signature));
+        await watcher.SendAsync(BanCaWire.LobbyOpen, HaiThanOpen());
+        Assert.Equal("Avatar19", (await watcher.ReceiveUntilAsync(BanCaWire.LobbyLogin))["content"]!["av"]!.GetValue<string>());
+        Assert.Equal($$$"""{"requestId":1007,"content":{"am":{{{seed}}}}}""", Plain(await watcher.ReceiveAsync()));
+
+        // Both seated in room 3, at one desk: 2033 {am}.
+        await using var desk = await host.ConnectAsync(ticket);
+        await desk.SendAsync(BanCaWire.GameJoinDesk, new JsonObject { ["dId"] = "" });
+        Assert.Equal(3, (await desk.ReceiveUntilAsync(BanCaWire.GameLogin))["content"]!["kind"]!.GetValue<long>());
+        Assert.Equal(seed, (await desk.ReceiveUntilAsync(BanCaWire.GameJackpot))["content"]!["am"]!.GetValue<long>());
+        await using var mateDesk = await host.ConnectAsync(mateTicket);
+        await mateDesk.SendAsync(BanCaWire.GameJoinDesk, new JsonObject { ["dId"] = "" });
+        await mateDesk.ReceiveUntilAsync(BanCaWire.GameLogin);
+        var mateHeard = mateDesk.Listen();
+        Assert.Equal(1L, await host.Db.ScalarAsync<long>("SELECT count(DISTINCT desk_id) FROM game.banca_session"));
+
+        // The auto-fire popup: {} to the diver, before the ping sent after it (the read loop answers both, in order).
+        await desk.SendAsync(BanCaWire.GameAutoBot, new JsonObject { ["rk"] = 3 });
+        await desk.SendAsync(BanCaWire.Ping, new JsonObject());
+        var answered = await UntilPongAsync(desk);
+        Assert.Equal("""{"requestId":2048,"content":{}}""", Plain(Assert.Single(answered, frame => Id(frame) == BanCaWire.GameAutoBot)));
+
+        // The hunter enters room 3 and pops its jackpot — written here as its seat would write it (it is not seated).
+        await watcher.SendAsync(BanCaWire.LobbyRoomInfo, new JsonObject { ["kind"] = "3" });
+        await watcher.ReceiveUntilAsync(BanCaWire.LobbyRoomInfo);
+        var store = host.Services.GetRequiredService<BanCaSessionStore>();
+        var popper = (await store.FindOpenAsync(hunter.PlayerId, Ct))!;
+        Assert.NotNull((await store.WriteAsync(new BanCaBatch(popper.Id, popper.DeskId, 1, [new BanCaShot(1, 1_000)], [], []), Ct)).Written);
+        var popped = await store.WriteAsync(
+            new BanCaBatch(popper.Id, popper.DeskId, 2, [], [new BanCaHit(1, 900, FishKinds.Dragon, 0) { Pop = new BanCaPopAsk(3, BanCaPopCause.DragonBall, null) }], []), Ct);
+        var amount = Assert.Single(popped.Written!.Pops).Amount;
+        Assert.Equal(seed, amount);
+
+        var notice = $$"""{"typ":1,"data":["sanrong49",{{amount}},32]}""";
+        Assert.Equal(notice, Plain((await desk.ReceiveUntilAsync(BanCaWire.GameNotify))["content"]!));
+        Assert.Equal(notice, Plain((await watcher.ReceiveUntilAsync(BanCaWire.LobbyNotify))["content"]!));
+
+        // The mate heard the pop — so it heard what the desk told — and never the diver's 2048.
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        while (!mateHeard.Any(frame => Id(frame) == BanCaWire.GameNotify))
+        {
+            Assert.True(waited.Elapsed < Patience, "the mate never heard the pop");
+            await Task.Delay(50, Ct);
+        }
+
+        Assert.DoesNotContain((long)BanCaWire.GameAutoBot, mateHeard.Select(Id));
+    }
+
+    /// <summary>Sunwin's bundle never sends 2048 (docs/HOP-DONG-BAN-CA.md §15): its host answers none — the ping sent after it comes first.</summary>
+    [Fact]
+    public async Task Sunwins_desk_answers_no_2048()
+    {
+        await using var host = await HostAsync();
+        var player = await host.SignUpAsync("bancagw50", "hunter50");
+        await using var lobby = await host.ConnectAsync(Lobby(player.Tokens.AccessToken));
+        await using var desk = await host.ConnectAsync(await EnterAsync(lobby));
+        await desk.SendAsync(BanCaWire.GameJoinDesk, new JsonObject { ["dId"] = "" });
+        await desk.ReceiveUntilAsync(BanCaWire.GameLogin);
+
+        await desk.SendAsync(BanCaWire.GameAutoBot, new JsonObject { ["rk"] = 1 });
+        await desk.SendAsync(BanCaWire.Ping, new JsonObject());
+
+        Assert.DoesNotContain((long)BanCaWire.GameAutoBot, (await UntilPongAsync(desk)).Select(Id));
+    }
+
+    /// <summary>Every frame up to the answer of a ping sent last, that answer included.</summary>
+    private static async Task<List<JsonObject>> UntilPongAsync(GfClient socket)
+    {
+        var frames = new List<JsonObject>();
+        do
+        {
+            frames.Add(await socket.ReceiveAsync());
+        }
+        while (Id(frames[^1]) != BanCaWire.Ping);
+
+        return frames;
+    }
+
+    /// <summary>The gen-B bundle's 1031 (docs/cong/go88/HOP-DONG-BAN-CA.md §1.2): its version tag "1999".</summary>
+    private static JsonObject HaiThanOpen() => new() { ["promC"] = "", ["lang"] = "vi", [BanCaWire.GameTagKey] = "1999" };
 
     /// <summary>A generation-B portal's host (go88's) on a fresh database; Hải Thần's switch (closed by V590) opened as an operator would.</summary>
     private async Task<BanCaHost> GenerationBHostAsync(bool open = true)

@@ -159,7 +159,7 @@ internal static partial class BanCaHosting
 
             case { Desk: { } session }:
             {
-                var desk = new BanCaDeskSocket(connection, session, desks, services, loggers.CreateLogger<BanCaDeskSocket>());
+                var desk = new BanCaDeskSocket(connection, session, desks, dialect.Wire, services, loggers.CreateLogger<BanCaDeskSocket>());
                 using var membership = sockets.Join(desk);
                 await connection.RunAsync(desk, http.RequestAborted);
                 break;

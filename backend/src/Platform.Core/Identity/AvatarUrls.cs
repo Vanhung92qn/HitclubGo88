@@ -21,8 +21,13 @@ public static class AvatarUrls
     /// A player's avatar url: the one it chose (<paramref name="avatarId"/>, 1..<see cref="Count"/>) when it has one, else the default
     /// derived from its id — so a player with no choice never changes and needs no storage.
     /// </summary>
-    public static string UrlFor(long playerId, short? avatarId = null) =>
-        Of(avatarId is >= 1 and <= Count ? avatarId.Value : DefaultIdFor(playerId));
+    public static string UrlFor(long playerId, short? avatarId = null) => Of(IdFor(playerId, avatarId));
+
+    /// <summary>
+    /// A player's avatar id (1..<see cref="Count"/>): the one it chose when it has one, else the default derived from its id — the index a
+    /// bundle that names its avatars otherwise (the gen-B fish bundle's "AvatarN") turns into its own name.
+    /// </summary>
+    public static int IdFor(long playerId, short? avatarId = null) => avatarId is >= 1 and <= Count ? avatarId.Value : DefaultIdFor(playerId);
 
     /// <summary>The default avatar id of a player (1..<see cref="Count"/>), derived from its id.</summary>
     public static int DefaultIdFor(long playerId) => (int)(Math.Abs(playerId % Count) + 1);

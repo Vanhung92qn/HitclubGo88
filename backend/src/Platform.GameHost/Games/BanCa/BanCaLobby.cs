@@ -4,7 +4,6 @@ using System.Threading.Channels;
 using Games.BanCa;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
-using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.BanCa;
@@ -176,10 +175,10 @@ internal sealed partial class BanCaLobby(BanCaConnection connection, Session pla
         var frames = new List<JsonObject>();
         if (news.Moved)
         {
-            frames.Add(BanCaFrames.LobbyJackpots(BanCaJackpotNews.LobbyEntries(news.Amounts)));
+            frames.Add(dialect.Wire.LobbyJackpots(news.Amounts));
         }
 
-        frames.AddRange(news.Pops.Select(pop => BanCaJackpotNews.Notice(BanCaWire.LobbyNotify, pop)));
+        frames.AddRange(news.Pops.Select(pop => dialect.Wire.JackpotNotice(BanCaWire.LobbyNotify, pop)).OfType<JsonObject>());
         if (frames.Count > 0 && connection.Send([.. frames]) is { } closing)
         {
             _ = connection.CloseAsync(closing);
@@ -199,7 +198,7 @@ internal sealed partial class BanCaLobby(BanCaConnection connection, Session pla
         var wallet = await WalletAsync(cancellationToken);
         var rooms = await services.Database.BoundedAsync(ct => services.Store.ReadRoomsAsync(GameId, ct), cancellationToken);
         var jackpots = await services.Database.BoundedAsync(ct => services.Store.ReadJackpotsAsync(GameId, ct), cancellationToken);
-        var lobbyPlayer = new BanCaLobbyPlayer(player.PlayerId, player.DisplayName, Cc30Rest.AvatarOf(player.PlayerId), wallet);
+        var lobbyPlayer = new BanCaLobbyPlayer(player.PlayerId, player.DisplayName, dialect.Wire.AvatarOf(player.PlayerId, player.AvatarId), wallet);
         return
         [
             BanCaFrames.LobbyLogin(
@@ -208,7 +207,7 @@ internal sealed partial class BanCaLobby(BanCaConnection connection, Session pla
                 // Only the jackpot history's betIDs (docs §13): the levels of the two jackpot rooms.
                 Rooms.Of(rooms, RoomKind.Dragon).Bets,
                 DragonBalls.InfoPage(Rooms.Of(rooms, RoomKind.Dragon))),
-            BanCaFrames.LobbyJackpots(BanCaJackpotNews.LobbyEntries(jackpots)),
+            dialect.Wire.LobbyJackpots(jackpots),
         ];
     }
 

@@ -10,9 +10,11 @@ namespace Platform.GameHost.Games.BanCa;
 /// A desk's socket, admitted by its ticket (docs/HOP-DONG-BAN-CA.md §4): 3001 sits it at its session's desk (2001, 2002), 2008
 /// leaves (the session closes and pays back), 2052 and 2038 hide and show the app — one at a time, in order, off the read loop.
 /// The shots go to its seat ON the read loop: a fire (2005) and a hit (2007) are taken or dropped in memory at once; their money
-/// is the seat's batch (<see cref="BanCaSeat"/>). Bullets of a skill gun (a <c>sid</c>) come with plan steps G and H.
+/// is the seat's batch (<see cref="BanCaSeat"/>). Bullets of a skill gun (a <c>sid</c>) come with plan steps G and H. The frames its
+/// version's bundle reads its own way are its host's dialect's (<paramref name="wire"/>).
 /// </summary>
-internal sealed partial class BanCaDeskSocket(BanCaConnection connection, BanCaSessionRow session, BanCaDesks desks, BanCaServices services, ILogger logger)
+internal sealed partial class BanCaDeskSocket(
+    BanCaConnection connection, BanCaSessionRow session, BanCaDesks desks, IBanCaWire wire, BanCaServices services, ILogger logger)
     : IBanCaProtocol, IBanCaSocket
 {
     /// <summary>Requests waiting for their turn: the client sends one 3001 per opening and a few hide/show; 32 is a flood.</summary>
@@ -91,6 +93,15 @@ internal sealed partial class BanCaDeskSocket(BanCaConnection connection, BanCaS
 
             case BanCaWire.GameJoinDesk or BanCaWire.GameExit or BanCaWire.GameHide or BanCaWire.GameShowAgain:
                 return _requests.Writer.TryWrite(request) ? null : Closing.TooManyRequests;
+
+            case BanCaWire.GameAutoBot:
+                // The gen-B bundle's auto-fire popup waits behind a screen with no limit for this answer, its sender's alone (HĐ-B §9).
+                if (wire.AutoBot() is { } settings)
+                {
+                    Send(settings);
+                }
+
+                return null;
 
             default:
                 // 2800 (the tab closes: nothing to answer), and what the client sends that this server does not serve.
@@ -196,7 +207,7 @@ internal sealed partial class BanCaDeskSocket(BanCaConnection connection, BanCaS
             frames.Add(BanCaFrames.RoomJackpot(amount));
         }
 
-        frames.AddRange(news.Pops.Select(pop => BanCaJackpotNews.Notice(BanCaWire.GameNotify, pop)));
+        frames.AddRange(news.Pops.Select(pop => wire.JackpotNotice(BanCaWire.GameNotify, pop)).OfType<JsonObject>());
         if (frames.Count > 0)
         {
             Send([.. frames]);

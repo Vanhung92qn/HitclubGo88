@@ -3,6 +3,73 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Bắn Cá đời B, B4.3: `IBanCaWire`, khung sảnh / hũ / 2048 riêng từng bản (nhánh `wip/b4`)
+
+- **Việc**: bước 3 phần dây của B4 (lead cổng duyệt Q3, 15/12). Công tắc 2400 vẫn đóng.
+- **Tệp chính**:
+  - `IBanCaWire` (mới) = `IBanCaDialect.Wire`: bốn thứ mà bundle của mỗi bản đọc theo cách riêng — `av` của 1001, 1007, tin nổ hũ
+    (1008 / 2036), trả lời 2048.
+  - `ThiemThu/BanCaThiemThuWire` (Sunwin): gọi đúng các hàm `BanCaFrames` như trước. Hai hình của Thiềm Thừ (`LobbyEntries`,
+    `Notice`) chuyển từ `BanCaJackpotNews` vào đây.
+  - `HaiThan/BanCaHaiThanWire` (đời B), khung ở `Platform.Protocol/BanCa/HaiThan/BanCaHaiThanFrames`:
+    - 1007 `{am}` của hũ Rồng (HĐ-B §2.2);
+    - tin `[tên, tiền, 32]` (§6); lần nổ của phòng khác phòng 3 không có tin;
+    - 2048 ⇒ `{}` (§9);
+    - `av` = `"Avatar" + (n − 1)`, n = `AvatarUrls.IdFor` (§2.1).
+  - `AvatarUrls.IdFor` (mới): chỉ số avatar đã chọn (1..20), không thì mặc định theo id. `UrlFor` dùng nó ⇒ một nguồn cho
+    `avatar_NN` và `AvatarN`.
+  - `BanCaWire.GameAutoBot` = 2048. `BanCaFrames.Frame` / `Int` / `Ints` thành `internal` để khung Hải Thần dùng chung.
+  - `BanCaLobby` (1001, 1007, 1008) và `BanCaDeskSocket` (2036, 2048) đi qua `Wire`. `BanCaHosting` đưa `dialect.Wire` cho socket bàn.
+- **Nghiệp vụ**:
+  - Sunwin không đổi byte nào: bài so byte với `BanCaFrames`, cộng bài socket sẵn có ghim 1007 mảng và tin `[tên, 32, tiền]`.
+    `av` Sunwin vẫn là mặc định theo id, kể cả khi người chơi đã chọn avatar (như trước; đổi là đổi byte Sunwin — báo lead, không sửa).
+  - Đời B: người chơi chọn avatar 20 ⇒ `"Avatar19"`; không chọn ⇒ mặc định theo id. 1007 là một đối tượng. Mầm hũ Rồng 2400 là
+    5 000 000, lấy từ dòng `game.banca_jackpot` của bản (khác 50 000 000 của 400).
+  - 2048 chỉ trả cho socket gửi. Bạn cùng bàn không nhận.
+  - Ghế trong bàn đời B (`av` của 2001 / 2002 / 2003, cả khách ảo) vẫn gửi `avatar_NN`: thuộc khung bàn, làm ở B4.4.
+- **Tài liệu**:
+  - HĐ-B §2.1: công thức `av` kèm nguồn `file:dòng`, và số đo atlas (60 khung `Avatar0`…`Avatar59`).
+  - HĐ-B §2.2, §6, §9: một dòng "Server (B4.3)" mỗi mục.
+  - THIET-KE-BAN-CA §4: khung riêng từng bản.
+  - THUAT-NGU: ba dòng.
+- **Bài mới**:
+  - `BanCaHaiThanFramesTests` (không DB):
+    - khung Hải Thần theo từng bẫy HĐ-B §10 (1007 là map MessagePack, thứ tự tin, 2048 `{}`);
+    - biên avatar: 1 ⇒ `Avatar0`, 60 ⇒ `Avatar59`, 0 / 61 / −1 / `int.MaxValue` / `int.MinValue` ⇒ `Avatar0`;
+    - avatar người chơi: đã chọn 1 / 20, không chọn, chọn ngoài 1..20;
+    - cùng chỉ số với url ở 120 tổ hợp (5 id × 24 lựa chọn);
+    - Thiềm Thừ so byte với `BanCaFrames`.
+  - `BanCaGatewayTests.Versions.cs` (PG, MessagePack đi thật):
+    - host đời B: `av` mặc định và `"Avatar19"`, 1007 `{am}`, 2033, 2048 `{}` trước pong, bạn cùng bàn không nhận 2048, tin nổ hũ
+      `[tên, tiền, 32]` ở 1008 và 2036;
+    - host Sunwin: 2048 không được trả, pong tới trước.
+- **Đột biến** (mỗi phép trên cây sạch; khôi phục bằng ghi tệp mới, md5 khớp):
+
+  | Đột biến | Kết quả |
+  |---|---|
+  | 1007 Hải Thần thành mảng | ĐỎ: bài khung (`[{"kind":3,…}]`) và bài socket |
+  | thông báo Sunwin theo thứ tự Hải Thần | ĐỎ: bài so byte và bài socket Sunwin (`["sanrong01",50000000,32]`) |
+  | 2048 im lặng | ĐỎ: bài khung (null) và bài socket (chỉ có pong) |
+  | dialect Sunwin dùng `BanCaHaiThanWire` | ĐỎ: bài hũ Sunwin (1007 thành `{am}`) và bài 2048 Sunwin (`[2002, 2048, 3999]`) |
+  | avatar bỏ lựa chọn của người chơi | ĐỎ: chọn 1 / 20 ⇒ `Avatar1`; bài socket |
+  | avatar bỏ `− 1` | ĐỎ: 2 ⇒ `Avatar2`, 20 ⇒ `Avatar20`, 60 ⇒ `Avatar60` |
+  | avatar bỏ cận trên 60 | ĐỎ: 61 ⇒ `Avatar60`, `int.MaxValue` ⇒ `Avatar2147483646` |
+  | 2048 gửi cả bàn (`TellAll`) | ĐỎ: bạn cùng bàn nhận `[2002, 2033, 2048, …]` |
+
+  Lần đầu, bài socket đời B chờ 2048 bằng `ReceiveUntilAsync` ⇒ đột biến "2048 im lặng" chỉ đỏ sau 3 phút hết hạn, không nói lý do.
+  Sửa: gửi ping ngay sau 2048 và đọc tới pong (vòng đọc trả hai lệnh theo thứ tự), rồi chạy lại đột biến đó và đột biến `TellAll`.
+- **Kiểm** (build cả solution `--no-incremental` 0 cảnh báo / 0 lỗi):
+
+  | Bộ | Kết quả |
+  |---|---|
+  | GameHost `*BanCa*` + `*PortalGuardHostTests` | 134/134 (108 cũ + 26 mới) |
+  | Architecture | 96/96 |
+  | Games.BanCa | 160 qua / 2 bỏ qua |
+  | Ledger `*BanCa*` + `*Reconcil*` | 422 qua / 1 bỏ qua |
+  | Identity `*Avatar*` | 9/9 |
+
+  Tải máy: lúc chạy đột biến CPU 76 %, RAM trống 1,9 GB, 23 tiến trình dotnet (các làn khác); lúc lượt cuối CPU 9 %, RAM trống 6,6 GB, 3 tiến trình dotnet.
+
 ## 2026-12-15 — Lead: gộp và deploy Live đời B C6a (lịch sử cược đời B của 8 bàn C5, mỗi dòng một cửa của một ván)
 
 - **Gộp** (fast-forward `15a99010` → `b7bd8aab`, nhánh `portal/live-c6a-on-main`, không migration): `cb384d83` docs đề xuất C6 · `330fae3b` mã +

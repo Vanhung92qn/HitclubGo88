@@ -22,6 +22,9 @@ internal interface IBanCaDialect
     /// </summary>
     string? GameTag { get; }
 
+    /// <summary>The frames the version's bundle reads its own way (step B4.3): the lobby's avatar and jackpots, the notices, 2048's answer.</summary>
+    IBanCaWire Wire { get; }
+
     /// <summary>
     /// Who a lobby socket's token stands for — a live login — or null: the socket is accepted, told 3000 <c>{code:2}</c> and closed. Run
     /// on the host's database door within the admission budget; a token that could not be checked throws (1013: it may be good).

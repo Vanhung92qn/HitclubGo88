@@ -816,5 +816,8 @@ Tài liệu viết trước ngày đó ghi "bảng cuối `CLAUDE.md`": nghĩa l
 | nhãn bản mà 1031 của sảnh cá phải mang (`gmId`, khoá rút gọn của `GameId` trong bundle 1999: `"1999"`; Sunwin không gửi, không đọc) — thiếu hoặc khác ⇒ 3000 `{code:2}` / phòng của một bản (400: 1, 3, 4; 2400: 1, 3) | `IBanCaDialect.GameTag` · `BanCaWire.GameTagKey` / `BanCaRules.Rooms` | | | |
 | nơi mở cửa sổ đối soát theo ván: lượt đối soát chạy xong cuối (`failed IS NULL`, kể cả lượt có vi phạm) trừ độ dài cửa sổ, nếu sớm hơn bây giờ; không còn lượt nào ⇒ mọi ván / ghi chú khi cửa sổ lùi quá độ dài của nó | `LedgerReconciler.LastCompletedRun` ⇒ `CrowdWindowOpens` · `HouseFundWindowOpens` / `WindowNoticeSql` | | | |
 | dòng lịch sử C5 đời B = một cửa của một ván của người chơi (trang + số cặp) / phần một cửa nhận lại theo giá luật (null khi các cửa không cộng đúng) / cảnh báo ván lệch, ra một dòng gộp | `LivePlayerRoundReader.ReadGatesAsync` (`LivePlayerGate`, `LivePlayerGates`) / `LiveSettlement.GateReturns` / `C5HistoryWarnings` | | | |
+| khung mà bundle cá của một bản đọc theo cách riêng (avatar sảnh, 1007, tin nổ hũ, trả lời 2048) — mỗi dialect một; Thiềm Thừ giữ byte cũ, Hải Thần theo HĐ-B / khung của Hải Thần | `IBanCaWire` (`BanCaThiemThuWire`, `BanCaHaiThanWire`) · `IBanCaDialect.Wire` / `BanCaHaiThanFrames` | | | |
+| popup tự bắn của bundle cá 1999 (lên `{rk}`; xuống `{}`, thiếu thì màn chờ kẹt mãi) | `BanCaWire.GameAutoBot` (2048) · `IBanCaWire.AutoBot` | | | |
+| chỉ số avatar của người chơi (đã chọn 1..20, không chọn thì mặc định theo id): nguồn chung của `avatar_NN` và `AvatarN` | `AvatarUrls.IdFor` | | | |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.

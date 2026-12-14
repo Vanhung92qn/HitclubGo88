@@ -531,9 +531,10 @@ public static class BanCaFrames
         return list;
     }
 
-    private static JsonObject Frame(int requestId, JsonObject content) => new() { ["requestId"] = Int(requestId), ["content"] = content };
+    /// <summary>A frame <c>{requestId, content}</c>: shared with the frames one version alone reads (<see cref="HaiThan.BanCaHaiThanFrames"/>).</summary>
+    internal static JsonObject Frame(int requestId, JsonObject content) => new() { ["requestId"] = Int(requestId), ["content"] = content };
 
-    private static JsonArray Ints(IReadOnlyList<long> values)
+    internal static JsonArray Ints(IReadOnlyList<long> values)
     {
         var list = new JsonArray();
         foreach (var value in values)
@@ -544,5 +545,5 @@ public static class BanCaFrames
         return list;
     }
 
-    private static JsonValue Int(long value) => JsonValue.Create(value);
+    internal static JsonValue Int(long value) => JsonValue.Create(value);
 }
