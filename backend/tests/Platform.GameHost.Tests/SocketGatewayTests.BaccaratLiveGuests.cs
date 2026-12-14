@@ -70,22 +70,7 @@ public sealed partial class SocketGatewayTests
         // The roster's own first read, made at the host's start when there were no names yet, may land after ours and wipe them (Know replaces
         // the whole set): no guest at the table, and the test would wait in vain. The guests must stand three seconds in a row (known again if
         // wiped) — the way 321's and 323's guest tests wait.
-        var standing = 0;
-        for (var tries = 0; standing < 3; tries++)
-        {
-            Assert.True(tries < 30, "the crowd's names never stood at the table");
-            if (crowd.GuestsAt(DateTimeOffset.UtcNow).Count > 0)
-            {
-                standing++;
-            }
-            else
-            {
-                standing = 0;
-                crowd.Know(names);
-            }
-
-            await Task.Delay(TimeSpan.FromSeconds(1), Ct);
-        }
+        await UntilGuestsStandAsync(() => crowd.GuestsAt(DateTimeOffset.UtcNow).Count > 0, () => crowd.Know(names));
 
         // A page: it sees the guests' chips on our round (nobody of ours has bet), and makes the guests' audience.
         var player = await host.SignUpAsync("bcr021", "bcrshow21");

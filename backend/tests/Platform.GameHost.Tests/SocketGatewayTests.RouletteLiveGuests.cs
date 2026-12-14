@@ -68,22 +68,7 @@ public sealed partial class SocketGatewayTests
         var crowd = host.Services.GetRequiredService<RouletteLiveCrowd>();
         var names = await new RouletteHistoryStore(host.Db.App, RouletteLive).ReadCrowdNamesAsync(Ct);
         Assert.Equal(guests.Keys.Order(), names.Select(name => name.PlayerId).Where(guests.ContainsKey).Order());
-        var standing = 0;
-        for (var tries = 0; standing < 3; tries++)
-        {
-            Assert.True(tries < 30, "the crowd's names never stood at the table");
-            if (crowd.GuestsAt(DateTimeOffset.UtcNow).Count > 0)
-            {
-                standing++;
-            }
-            else
-            {
-                standing = 0;
-                crowd.Know(names);
-            }
-
-            await Task.Delay(TimeSpan.FromSeconds(1), Ct);
-        }
+        await UntilGuestsStandAsync(() => crowd.GuestsAt(DateTimeOffset.UtcNow).Count > 0, () => crowd.Know(names));
 
         // A page: its game socket is shown the guests' chips on our round (they put them down over the betting), its chat socket hears the room.
         var player = await host.SignUpAsync("rlc021", "rlcshow21");

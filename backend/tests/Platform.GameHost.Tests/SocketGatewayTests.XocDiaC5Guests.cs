@@ -66,22 +66,7 @@ public sealed partial class SocketGatewayTests
         Assert.Equal(guests.Keys.Order(), names.Select(name => name.Id).Where(guests.ContainsKey).Order());
         // The roster's own first read, made at the host's start when there were no names yet, may land after ours and wipe them: the
         // round's plan is drawn once, so the guests must stand three seconds in a row before the round opens (read again if wiped).
-        var standing = 0;
-        for (var tries = 0; standing < 3; tries++)
-        {
-            Assert.True(tries < 30, "the crowd's names never stood at the table");
-            if (crowd.GuestsAt(DateTimeOffset.UtcNow).Count > 0)
-            {
-                standing++;
-            }
-            else
-            {
-                standing = 0;
-                crowd.Know(names);
-            }
-
-            await Task.Delay(TimeSpan.FromSeconds(1), Ct);
-        }
+        await UntilGuestsStandAsync(() => crowd.GuestsAt(DateTimeOffset.UtcNow).Count > 0, () => crowd.Know(names));
 
         Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(XocDiaTechplay, open: true, "the tests", "open for the tests", Ct));
         var feed = new LiveFakeFeed(new LiveRoundStore(host.Db.App), TimeProvider.System);

@@ -87,6 +87,34 @@ public sealed partial class SocketGatewayTests
         }
     }
 
+    /// <summary>How long a crowd's guests may take to stand at a table: a quiet machine's few seconds, with room for a loaded one's (its settings and its roster read late).</summary>
+    private static readonly TimeSpan GuestsStandWithin = TimeSpan.FromMinutes(2);
+
+    /// <summary>
+    /// Until a crowd's guests stand at the table (<paramref name="standing"/>) three checks in a row, a second apart — known again
+    /// (<paramref name="knowAgain"/>) whenever none stand: the roster's own first read, made when the host started with no names yet, may
+    /// land after the test's and wipe them. Bounded by the clock (<see cref="GuestsStandWithin"/>), not by a count of checks.
+    /// </summary>
+    private static async Task UntilGuestsStandAsync(Func<bool> standing, Action knowAgain)
+    {
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        for (var inARow = 0; inARow < 3;)
+        {
+            Assert.True(waited.Elapsed < GuestsStandWithin, $"the crowd's names never stood at the table three checks in a row in {GuestsStandWithin}");
+            if (standing())
+            {
+                inARow++;
+            }
+            else
+            {
+                inARow = 0;
+                knowAgain();
+            }
+
+            await Task.Delay(TimeSpan.FromSeconds(1), Ct);
+        }
+    }
+
     private static Task<long> MainBalanceAsync(GameHostOverDatabase host, string username) =>
         host.Db.ScalarAsync<long>(
             $"SELECT a.balance FROM ledger.account AS a JOIN identity.player AS p ON p.id = a.owner_id WHERE a.kind = 1 AND p.username = '{username}'");
