@@ -28,12 +28,7 @@ internal sealed class BanCaWorld
     {
         Db = db;
         Players = new TaiXiuWorld(db);
-        Store = new BanCaSessionStore(
-            db.App,
-            db.Ledger,
-            BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId),
-            TimeProvider.System,
-            NullLogger<BanCaSessionStore>.Instance);
+        Store = StoreOf(db);
     }
 
     public TestDatabase Db { get; }
@@ -42,11 +37,21 @@ internal sealed class BanCaWorld
 
     public BanCaSessionStore Store { get; }
 
+    /// <summary>A second store over the same database, as another host's: its test seams are its own.</summary>
+    public BanCaSessionStore AnotherStore() => StoreOf(Db);
+
     public static async Task<BanCaWorld> CreateAsync(TestDatabase db, CancellationToken cancellationToken)
     {
         Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(BanCaVersions.ThiemThuGameId, open: true, "the tests", "open for the tests", cancellationToken));
         return new BanCaWorld(db);
     }
+
+    private static BanCaSessionStore StoreOf(TestDatabase db) => new(
+        db.App,
+        db.Ledger,
+        BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId),
+        TimeProvider.System,
+        NullLogger<BanCaSessionStore>.Instance);
 
     public Task<BanCaDeskRow> DeskAsync(CancellationToken cancellationToken) => DeskAsync(RoomKind.Normal, cancellationToken);
 

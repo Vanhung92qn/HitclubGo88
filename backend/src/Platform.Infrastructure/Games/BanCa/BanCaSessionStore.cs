@@ -511,6 +511,13 @@ public sealed partial class BanCaSessionStore(
     // ---------------------------------------------------------------------------------------------------------------------
 
     /// <summary>
+    /// TEST-ONLY seam, as <see cref="PostgresLedger.FaultInjector"/>: awaited in <see cref="OpenAsync"/> between its look for an open
+    /// session of the player and its read of the balance, both outside the transaction — the window in which another open of the
+    /// player can commit. Never set in production.
+    /// </summary>
+    internal Func<long, CancellationToken, Task>? AfterTheLookForAnOpenSession { get; set; }
+
+    /// <summary>
     /// Opens a session at a seat: ONE ledger transaction moves the player's WHOLE main balance, read under its lock, into the
     /// session's escrow, with the session's row. Refused, nothing is written and no money moves — the escrow account, which
     /// must exist before the transaction to be locked in it, is left empty (docs/THIET-KE-BAN-CA.md §13 sweeps it).
@@ -529,10 +536,19 @@ public sealed partial class BanCaSessionStore(
             return new BanCaOpen(null, BanCaOpenRefusal.AlreadyOpen);
         }
 
+        if (AfterTheLookForAnOpenSession is { } injected)
+        {
+            await injected(request.PlayerId, cancellationToken).ConfigureAwait(false);
+        }
+
         var main = await MainOfAsync(request.PlayerId, cancellationToken).ConfigureAwait(false);
         if (await ledger.GetBalanceAsync(main, cancellationToken).ConfigureAwait(false) < request.LeastBet)
         {
-            return new BanCaOpen(null, BanCaOpenRefusal.InsufficientFunds);
+            // Another open of the player, committed since the look above, took the balance and wrote its session in ONE commit: a
+            // balance read after that commit, a look after the read sees the session. The player has one, not too little money.
+            return new BanCaOpen(
+                null,
+                await FindOpenAsync(request.PlayerId, cancellationToken).ConfigureAwait(false) is null ? BanCaOpenRefusal.InsufficientFunds : BanCaOpenRefusal.AlreadyOpen);
         }
 
         var id = await NextSessionIdAsync(cancellationToken).ConfigureAwait(false);

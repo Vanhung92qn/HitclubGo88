@@ -3,6 +3,23 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Bắn Cá: lệnh mở thua cuộc đua nhận `AlreadyOpen`, không `InsufficientFunds` (lead cổng giao 14/12)
+
+- **Việc**: `BanCaSessionStoreTests.Ten_opens_at_once_take_the_money_once` đỏ ở lượt PG của lead cổng (V591, `15e5b4a8`): một lệnh
+  thua nhận `InsufficientFunds` thay vì `AlreadyOpen`.
+  - Gốc: `OpenAsync` tìm phiên mở rồi đọc số dư, cả hai TRƯỚC giao dịch, không khoá. Lệnh thắng commit giữa hai lần đọc ⇒ không
+    thấy phiên, số dư đọc ra 0.
+  - Tiền an toàn (không ghi gì), chỉ sai nhãn: client báo "không đủ tiền" cho người đang có phiên mở.
+- **Sửa** (`BanCaSessionStore.OpenAsync`): số dư dưới mức nhỏ nhất ⇒ tìm phiên mở lần nữa; có thì trả `AlreadyOpen`. Đúng vì lệnh
+  thắng ghi phiên và chuyển tiền trong MỘT commit: lần đọc số dư thấy commit đó thì lần tìm sau nó cũng thấy phiên.
+- **Móc test** `AfterTheLookForAnOpenSession`: `internal`, cùng kiểu `CardTableStore.BeforeARefusalIsRemembered`, production không bao
+  giờ đặt. Nó chờ giữa lần tìm phiên và lần đọc số dư. `BanCaWorld.AnotherStore()` dựng kho thứ hai trên cùng DB.
+- **Bài mới** `An_open_that_commits_between_the_look_and_the_balance_read_is_told_as_the_session_already_open`: một lệnh mở khác commit
+  đúng vào khe đó ⇒ `AlreadyOpen`, đúng một phiên, số dư chính 0, sổ cân.
+- **Đột biến**: bỏ lần tìm lại ⇒ bài mới ĐỎ (Expected `AlreadyOpen`, Actual `InsufficientFunds`). Khôi phục bằng ghi tệp mới, build
+  `--no-incremental`.
+- **Lặp**: `Ten_opens…` chạy riêng 30 lượt liên tiếp: 30/30 xanh (mỗi lượt một tệp đầu ra, `total: 1`, `succeeded: 1`).
+
 ## 2026-12-15 — Bắn Cá: bài laser của cổng chọn con mực có ba cá thường quanh nó (bài đỏ ~2 % lượt, có từ trước B3)
 
 - **Việc**: `BanCaGatewayTests.A_squid_grants_a_laser…` đỏ ở lượt cuối của B3 bước 2 (cần 3 cá thường còn trên 4 s, chỉ có 2).

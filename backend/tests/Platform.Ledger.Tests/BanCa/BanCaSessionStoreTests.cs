@@ -221,6 +221,38 @@ public sealed class BanCaSessionStoreTests(PostgresFixture fixture)
         await AssertLedgerHoldsAsync(db);
     }
 
+    /// <summary>
+    /// The race of the ten opens, made to happen: another open of the player commits between this open's look for a session and
+    /// its read of the balance, both outside the transaction. The balance is gone into that session: the answer is AlreadyOpen,
+    /// not InsufficientFunds, and nothing is written.
+    /// </summary>
+    [Fact]
+    public async Task An_open_that_commits_between_the_look_and_the_balance_read_is_told_as_the_session_already_open()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct);
+        var first = await world.DeskAsync(Ct);
+        var second = await world.DeskAsync(Ct);
+        var player = await world.Players.PlayerAsync(Funds, Ct);
+        BanCaOpen? other = null;
+        var slow = world.AnotherStore();
+        slow.AfterTheLookForAnOpenSession = async (playerId, token) =>
+        {
+            Assert.Equal(player.Id, playerId);
+            other = await world.Store.OpenAsync(Request(player, first.Id, 0), token);
+        };
+
+        var late = await slow.OpenAsync(Request(player, second.Id, 0), Ct);
+
+        Assert.Equal((Funds, BanCaOpenRefusal.None), (other!.Session!.BuyIn, other.Refusal));
+        Assert.Null(late.Session);
+        Assert.Equal(BanCaOpenRefusal.AlreadyOpen, late.Refusal);
+        Assert.Equal(0, await world.MainAsync(player, Ct));
+        Assert.Equal(Funds, await world.EscrowAsync(other.Session.SessionId, Ct));
+        Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.banca_session"));
+        await AssertLedgerHoldsAsync(db);
+    }
+
     [Fact]
     public async Task A_seat_holds_one_session()
     {
