@@ -4,17 +4,31 @@ using Platform.Ledger.Tests.Infrastructure;
 namespace Platform.Ledger.Tests.Live;
 
 /// <summary>
-/// V587 (Live đời B, step L2a: docs/cong/THIET-KE-LIVE-DOI-B.md §2.3) on a database that already holds live rows, as production does: a
-/// template the fixture clones holds none, so a migration that only passes there proves nothing (CLAUDE.md §4). Rows of every table
-/// whose CHECK it widens are written at V586's state — the Dealer's rounds in both phases, our rounds in every status, a tip, a video
-/// ticket — and are all there, unchanged, after it; then the two new games are admitted by the four tables, and a gid beside them is not.
+/// V587 and V588 (Live đời B, step L2a: docs/cong/THIET-KE-LIVE-DOI-B.md §2.3) on a database that already holds live rows, as production
+/// does: a template the fixture clones holds none, so a migration that only passes there proves nothing (CLAUDE.md §4). V587 widens the
+/// four live CHECKs NOT VALID (no scan under its lock), V588 validates them in a transaction of its own. Rows of every table whose CHECK
+/// they widen are written before them — the Dealer's rounds in both phases, our rounds in every status, a tip, video tickets with Sunwin's
+/// 316 — and are all there, unchanged, after; the four CHECKs are valid; the two new games are admitted, a gid beside them is not. And
+/// V588 truly reads the rows: one it would refuse, slipped in under V587's NOT VALID check, stops it.
 /// </summary>
 public sealed class LiveGenBGamesMigrationTests(PostgresFixture fixture)
 {
     /// <summary>The newest migration before V587 on main when it was written (V580, Mậu Binh ScaledScoops).</summary>
     private const string BeforeV587 = "20261214002000_MauBinhScaledScoops";
 
+    /// <summary>V587 itself: the CHECKs widened NOT VALID, V588 still to come.</summary>
+    private const string V587 = "20261214040000_LiveGenBGames";
+
     private const string CheckViolation = "23514";
+
+    /// <summary>The four CHECKs, as "name=valid" joined by ',' in the names' order.</summary>
+    private const string Validated =
+        """
+        SELECT string_agg(conname || '=' || convalidated, ',' ORDER BY conname)
+          FROM pg_constraint
+         WHERE connamespace = 'game'::regnamespace
+           AND conname IN ('ck_live_round_game', 'ck_live_bet_round_game', 'ck_live_tip_game', 'ck_live_video_token_game')
+        """;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -81,6 +95,9 @@ public sealed class LiveGenBGamesMigrationTests(PostgresFixture fixture)
             async owner =>
             {
                 Assert.Equal(before, await ScalarAsync<string>(owner, Rows));
+                Assert.Equal(
+                    "ck_live_bet_round_game=true,ck_live_round_game=true,ck_live_tip_game=true,ck_live_video_token_game=true",
+                    await ScalarAsync<string>(owner, Validated));
 
                 // The two new games go into the four tables, as any live game.
                 await ExecuteAsync(
@@ -125,6 +142,53 @@ public sealed class LiveGenBGamesMigrationTests(PostgresFixture fixture)
                     Assert.Equal((CheckViolation, check), (refused.SqlState, refused.ConstraintName));
                 }
             });
+    }
+
+    /// <summary>
+    /// V588's VALIDATE reads every row: between V587 and V588 the NOT VALID checks hold each row written, but not the ones already there,
+    /// so a row of a game no list admits — put there with the check off for a moment, as only such a row could be — stops V588 with the
+    /// check's own violation. The control: at V587 the four checks are seen NOT valid, and a new row of that game is refused even so.
+    /// </summary>
+    [Fact]
+    public async Task V588_reads_the_rows_V587_did_not_and_stops_on_one_its_check_refuses()
+    {
+        var stopped = await Assert.ThrowsAsync<PostgresException>(() => fixture.MigrateThroughAsync(
+            V587,
+            async owner =>
+            {
+                Assert.Equal(
+                    "ck_live_bet_round_game=false,ck_live_round_game=false,ck_live_tip_game=false,ck_live_video_token_game=false",
+                    await ScalarAsync<string>(owner, Validated));
+                await ExecuteAsync(
+                    owner,
+                    """
+                    INSERT INTO identity.player (id, kind, username, display_name, password_hash, invite_code, referral_path)
+                    VALUES (1, 1, 'tipper0001', 'tippershow01', repeat('h', 20), 'tpxyzab2', '1')
+                    """);
+                const string Tip =
+                    "INSERT INTO game.live_tip (id, request_id, game_id, player_id, login_id, amount, dealer_session_id, dealer_name) VALUES ({0}, gen_random_uuid(), {1}, 1, 1, 1000, 1, 'Dealer')";
+                await ExecuteAsync(owner, string.Format(System.Globalization.CultureInfo.InvariantCulture, Tip, 1, 2305));
+                var refused = await Assert.ThrowsAsync<PostgresException>(
+                    () => ExecuteAsync(owner, string.Format(System.Globalization.CultureInfo.InvariantCulture, Tip, 2, 9999)));
+                Assert.Equal((CheckViolation, "ck_live_tip_game"), (refused.SqlState, refused.ConstraintName));
+
+                var definition = await ScalarAsync<string>(
+                    owner, "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'ck_live_tip_game'");
+                await ExecuteAsync(
+                    owner,
+                    $"""
+                    ALTER TABLE game.live_tip DROP CONSTRAINT ck_live_tip_game;
+                    INSERT INTO game.live_tip (id, request_id, game_id, player_id, login_id, amount, dealer_session_id, dealer_name)
+                    VALUES (3, gen_random_uuid(), 9999, 1, 1, 1000, 1, 'Dealer');
+                    ALTER TABLE game.live_tip ADD CONSTRAINT ck_live_tip_game {definition}
+                    """);
+                Assert.Equal(
+                    "ck_live_bet_round_game=false,ck_live_round_game=false,ck_live_tip_game=false,ck_live_video_token_game=false",
+                    await ScalarAsync<string>(owner, Validated));
+            },
+            _ => throw new InvalidOperationException("V588 went through a row its check refuses")));
+
+        Assert.Equal((CheckViolation, "ck_live_tip_game"), (stopped.SqlState, stopped.ConstraintName));
     }
 
     private static async Task ExecuteAsync(NpgsqlDataSource owner, string sql)

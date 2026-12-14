@@ -3,6 +3,42 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Cổng Hitclub/Go88, làn Live đời B: L2a tách V587 (NOT VALID) / V588 (VALIDATE); rebase lên `10657ab2`
+
+- **Vì sao:** lead chung đếm trên Sunwin (14/12 ~08:25Z, chỉ đọc): `live_round` 507 450 dòng, `live_bet_round` 472 003, `live_tip` 212,
+  `live_video_token` 11; hai bảng lớn tăng 24/7, VPS tải 20–31. `ADD CONSTRAINT … CHECK` quét mọi dòng dưới ACCESS EXCLUSIVE ⇒ chặn
+  feed và cược suốt lúc quét. Chốt: tách.
+- **Việc:** V587 thêm bốn CHECK `NOT VALID` (khoá chốc lát, không quét; dòng mới vẫn bị kiểm). V588 (`Sql/V588_live_genb_games_validate.sql`,
+  EF `20261214041000_LiveGenBGamesValidate`) VALIDATE cả bốn trong giao dịch riêng, khoá SHARE UPDATE EXCLUSIVE (ghi vẫn chạy), như V227 / V059.
+  Hũ (L5) cần số migration mới.
+- **Kiểm (PG thật):** `LiveGenBGamesMigrationTests` 2 bài: (1) DB đã có dòng (dừng ở V580) ⇒ sau V587 + V588 dòng không đổi và bốn
+  `convalidated = true`; (2) dừng ở V587: bốn CHECK `convalidated = false`, dòng mới gid 9999 vẫn bị từ chối, rồi lén một dòng 9999 (bỏ CHECK
+  chốc lát, đặt lại đúng định nghĩa NOT VALID) ⇒ V588 dừng với 23514 `ck_live_tip_game`. Ledger 72/72 (Live + GameSwitch + LiveMigration),
+  Live.Relay 52/52, Identity relay 16/16, Architecture 96/96.
+- **Đột biến:** V588 bỏ VALIDATE `ck_live_tip_game` ⇒ cả hai bài đỏ (`ck_live_tip_game=false`; V588 đi qua dòng lạ); V587 bỏ NOT VALID ở
+  `ck_live_tip_game` ⇒ bài (2) đỏ ở phép kiểm đối chứng (`=true` lúc dừng ở V587). Khôi phục, dựng lại `--no-incremental`, xanh.
+- **Rebase lên `10657ab2`** (đợt M4 Mậu Binh, V580 = 2004): `GameSwitchTests` 66 công tắc cả hai chỗ; `LiveMigrationTests` V580 trước V587, V588.
+- **Bài chập chờn có sẵn:** `LiveRelayReceiverEndToEndTests.A_receiver_whose_clock_is_three_seconds_off_…` đo lệch 3,53–4,04 s (khoảng cho phép
+  2,5–3,5 s) khi máy tải nặng. Chạy xen kẽ main `10657ab2` (worktree tạm, build `--no-incremental`) và nhánh, 3 lượt mỗi bên: main đỏ 3/3, nhánh
+  xanh 3/3 ⇒ không do nhánh.
+
+## 2026-12-14 — Cổng Hitclub/Go88, làn Live đời B: L2d (relay chỉ trao game mà bên nhận nhận được)
+
+- **Việc:** bên nhận relay khai danh sách game Live của nó; nguồn chỉ trao dòng của các game đó. Bên nhận không khai (mọi bên nhận viết
+  trước bước này, kể cả server phụ chạy bản chụp riêng) chỉ nhận 13 game của V450, danh sách ĐÓNG BĂNG. Lý do: một dòng mà CHECK bên nhận
+  từ chối làm vòng relay đọc lại mãi cùng lượt ⇒ mọi game Live của bên đó đứng (plan [`cong/THIET-KE-LIVE-DOI-B.md`](cong/THIET-KE-LIVE-DOI-B.md) §5.2).
+- **Tệp:** `Live/Relay/LiveRelayGames.cs` (mới: hằng `Undeclared`, `Declared`, `TryRead`, vé 316); `LiveRelaySource.cs` (lọc `game_id = ANY($1)`
+  ở cả bốn bảng, đọc đầy đủ lẫn đọc thay đổi; vé thêm 316); `Platform.Api/Live/LiveRelayEndpoints.cs` (tham số `games`, hỏng ⇒ 400);
+  `LiveRelayClient.cs` (mỗi lần đọc gửi `games=` danh sách của mình). Hợp đồng relay v1 chỉ THÊM một tham số; nguồn cũ bỏ qua nó.
+- **Kiểm (PG thật):** Ledger `Live.Relay` 52/52 (mới `LiveRelayGamesTests`: hằng ghim, đọc danh sách, địa chỉ bên nhận, và bài PG
+  `A_source_hands_a_receiver_that_names_no_games_no_row_of_a_game_outside_the_thirteen`); Identity `LiveRelayEndpointTests` +
+  `LiveRelayReceiverEndToEndTests` 16/16 (mới: endpoint không khai / khai / 400; bên nhận thật khai và nhận ván 2305 / 2306); GameHost
+  `LiveRelayDepthTests` 1/1.
+- **Đột biến (đỏ rồi khôi phục):** bỏ lọc ván ở nguồn ⇒ bài PG nguồn và bài endpoint đỏ ("305 306 2305 2306"); thêm 2305 vào hằng ⇒ bài hằng
+  ghim và bài PG đỏ; bên nhận không gửi `games` ⇒ bài đầu–cuối đỏ (ván mới không tới trong 20 s) và bài địa chỉ đỏ.
+- **Đánh đổi:** bên nhận đổi danh sách giữa chừng (vd. server phụ nâng lên bản có 2305) không nhận lại lịch sử cũ của game mới mà con trỏ đã
+  đi qua; ván còn đổi (kết quả) thì tới. Chấp nhận: hai cổng khai từ đầu, trước khi nguồn ghi ván 2305 / 2306 (L3).
+
 ## 2026-12-14 — Cổng Hitclub/Go88, làn Live đời B: L2a (V587, hai game Live đời B vào danh sách game Live, đóng)
 
 - **Việc:** Live Tài Xỉu đời B **2305** và Live Xóc Đĩa đời B **2306** (mã chuẩn = 2000 + 305 / 306; lead cổng cấp, lead chung đồng ý,

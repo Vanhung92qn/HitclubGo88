@@ -60,8 +60,8 @@ cùng số dòng với bản dịch ngược, DOI-CHIEU §2.1): `G:` = `assets/s
 
 | Số | Mốc EF | Làm gì | Chạy trên |
 |---|---|---|---|
-| V587 | `20261214040000` | Bốn CHECK game của lớp Live thêm hai mã chuẩn (§5.1): `ck_live_round_game`, `ck_live_bet_round_game`, `ck_live_tip_game`, `ck_live_video_token_game` (giữ 316) — khuôn `Sql/V450_live_four_more_games.sql:16-34`; hai dòng `game.lease`; hai dòng `game.game_switch` ĐÓNG. Không backfill | Mọi DB |
-| V588 | `20261214041000` | Dành cho hũ (L5, §6 câu 3 — hũ theo ảnh luật là bắt buộc): mở `ck_live_jackpot_pop_game`, `ck_live_guest_close_game` cho hai mã, cùng commit với luật trả hũ (bài `LiveGameListTests` đòi vậy); bảng / cột cần thêm chốt ở plan L5 sau phép đo §7 đo 8 | Mọi DB |
+| V587 | `20261214040000` | Bốn CHECK game của lớp Live thêm hai mã chuẩn (§5.1): `ck_live_round_game`, `ck_live_bet_round_game`, `ck_live_tip_game`, `ck_live_video_token_game` (giữ 316) — DROP + ADD … **NOT VALID** (khoá chốc lát, không quét); hai dòng `game.lease`; hai dòng `game.game_switch` ĐÓNG. Không backfill | Mọi DB |
+| V588 | `20261214041000` | VALIDATE bốn CHECK của V587, migration riêng ⇒ giao dịch riêng, khoá SHARE UPDATE EXCLUSIVE (ghi vẫn chạy), như V227 / V059. Lead chung chốt 14/12 sau khi đếm Sunwin: `live_round` 507 450 dòng, `live_bet_round` 472 003, `live_tip` 212, `live_video_token` 11, hai bảng lớn tăng 24/7 | Mọi DB |
 
 - Vì sao V587 KHÔNG mở hai CHECK hũ (phiếu ghi "6 CHECK, kể cả jackpot_pop, guest_close"): bài
   `The_jackpot_money_tables_admit_exactly_the_games_whose_rules_pay_a_jackpot` (`backend/tests/Platform.Ledger.Tests/Live/LiveGameListTests.cs:59-82`)
@@ -205,7 +205,7 @@ Thứ tự gộp: L2d vào Sunwin TRƯỚC mọi thứ ghi ván 2305 / 2306 (§5
 - Client không nhận hình slot: chỉ có `iJp` (ván nổ), `jpV` (phần của mình), `tJpV` (quỹ) ở 15006 (`G:T099/TXLiveController.ts:1036-1060`) và
   `tJpV` ở 15000 (`:902`), 15100 / 14100 có tên trong bảng lệnh (`G:T099/TXLiveMessage.ts:22`, `G:T774/XDLiveMessage.ts:24`). Lần nổ phải là lời
   của nguồn như 305 / 306 (`docs/THIET-KE-LIVE.md` §5.17): bài học "luật làn tự suy ra nổ" đã từng chia hũ sai.
-- Cần trước khi viết plan L5: §7 đo 8 (khung nổ thật của HITCLUB). V588 dùng cho L5.
+- Cần trước khi viết plan L5: §7 đo 8 (khung nổ thật của HITCLUB). Migration của L5 (mở hai CHECK hũ) cần số mới: V588 đã dùng cho VALIDATE (§2.3).
 - Theo thiết kế hũ Live đã có (`docs/THIET-KE-LIVE.md` §5.14–§5.17): hũ ảo của cổng, nhà cái nạp đúng số phải trả, ván ta huỷ-hoàn thì không trả.
 
 ## 5. A/B — lead cổng chốt 14/12
@@ -229,7 +229,7 @@ Thứ tự gộp: L2d vào Sunwin TRƯỚC mọi thứ ghi ván 2305 / 2306 (§5
 - **R-A (đề xuất)**: bên nhận khai danh sách game nó nhận (tham số của `GET /gw/live-relay/v1/changes`, lấy từ `LiveFakeFeed.Games`); không khai
   ⇒ nguồn trả đúng 13 game hôm nay (danh sách đông cứng). Bên nhận cũ không đổi gì. Đổi hợp đồng relay v1 (`docs/THIET-KE-NGUON-LIVE-CHUNG.md`
   §8.3) theo hướng chỉ thêm, kèm test hai chiều.
-- **R-B**: cột danh sách game trên `game.live_relay_consumer` (V588), lead ghi cho từng khoá. Thêm một lần ghi DB Sunwin mỗi khoá.
+- **R-B**: cột danh sách game trên `game.live_relay_consumer` (một migration mới), lead ghi cho từng khoá. Thêm một lần ghi DB Sunwin mỗi khoá.
 - **R-D**: báo server phụ gộp V587 trước khi bật nguồn. Mong manh: hai codebase độc lập.
 
 ### 5.3 Seed HITCLUB cho worker — chốt S-B, thuộc L3 (đụng monitor: chờ lead chung + chủ)
@@ -270,8 +270,8 @@ câu trả lời đó; câu 2, 5 lead cổng chốt 14/12; câu 4 (mã chuẩn) 
 2. **Video — chốt (a) tắt** (lead cổng 14/12; không phải luật trong ảnh nên giữ): không `livestreamGames[gid]` trong hồ sơ; ẩn TV bằng vá client qua làn Client. Không hỏi chủ.
    (Đã loại: V-B của 305 / 306 với trang tự host — hình bàn Sunwin không khớp ván HITCLUB; vé HITCLUB khoá tên miền + IP.)
 3. **Hũ — (b) bắt buộc** (lead cổng đính chính 14/12 theo lời chủ ở câu 1: ảnh luật CÓ ghi luật hũ ⇒ theo ảnh; bỏ chốt (c) "không hũ + vá
-   giấu khung" trước đó). Hũ ảo của cổng trả theo luật ảnh, lần nổ theo lời của HITCLUB, theo thiết kế hũ Live đã có. Bước riêng L5 (§4), V588,
-   cần §7 đo 8 trước. Công tắc 2305 / 2306 không mở trước khi L5 xong.
+   giấu khung" trước đó). Hũ ảo của cổng trả theo luật ảnh, lần nổ theo lời của HITCLUB, theo thiết kế hũ Live đã có. Bước riêng L5 (§4),
+   migration số mới (V588 đã dùng cho VALIDATE), cần §7 đo 8 trước. Công tắc 2305 / 2306 không mở trước khi L5 xong.
 4. **Mã chuẩn — bỏ khỏi câu hỏi chủ**: 2305 / 2306 (§5.1).
 5. **Nguồn sửa / huỷ kết quả sau khi đã chốt — chốt giữ chính sách Live hiện có** (lead cổng 14/12; không phải luật trong ảnh): kết quả đầu là chốt, quyết toán theo nó;
    bản sửa chỉ ghi `game.live_round_conflict`, không động tiền; huỷ-hoàn tay một ván bằng `live-void`. Không hỏi chủ.

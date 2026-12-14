@@ -10,33 +10,36 @@
 --
 -- As V450, the four CHECKs that admit only the live gids widen, once. Not widened: the jackpot share-out tables
 -- (ck_live_jackpot_pop_game, ck_live_guest_close_game) — LiveGameListTests holds them to the games whose rules pay a jackpot, and these
--- two pay none until their jackpot step (L5, V588); nor the upstream-pop history of Sunwin (ck_live_sunwin_pop_game). The relay's
+-- two pay none until their jackpot step (L5, a migration of its own); nor the upstream-pop history of Sunwin (ck_live_sunwin_pop_game). The relay's
 -- Volta tables keep their own two games.
 --
--- No backfill: no row is updated, so no trigger of these tables runs. Each CHECK is dropped and added back in one transaction: a short
--- scan of the table under its lock, which the migrator waits for no longer than its lock timeout before it gives way and tries again
--- (LiveMigration).
+-- No backfill: no row is updated, so no trigger of these tables runs. Each CHECK is dropped and added back NOT VALID, which reads no
+-- row: the lock is held for a moment, not for a scan. On Sunwin live_round and live_bet_round hold about half a million rows each and
+-- grow day and night (the lead counted, 2026-12-14). V588 validates the four in a migration, and so a transaction, of its own, under
+-- SHARE UPDATE EXCLUSIVE (writes go on), as V227 does for V226 and V059 for V050. Meanwhile a NOT VALID CHECK holds every row written:
+-- only the rows already there wait for V588's scan. The migrator waits for each lock no longer than its lock timeout before it gives way
+-- and tries again (LiveMigration).
 
 -- The Dealer's round mirror (V352 → V353 → V450).
 ALTER TABLE game.live_round DROP CONSTRAINT ck_live_round_game;
 ALTER TABLE game.live_round
-    ADD CONSTRAINT ck_live_round_game CHECK (game_id IN (305, 306, 313, 320, 321, 322, 323, 324, 325, 327, 328, 329, 435, 2305, 2306));
+    ADD CONSTRAINT ck_live_round_game CHECK (game_id IN (305, 306, 313, 320, 321, 322, 323, 324, 325, 327, 328, 329, 435, 2305, 2306)) NOT VALID;
 
 -- The video tickets (V351 → V353 → V450): the live games and Sunwin's 316, as before. The two new games show no video (the plan's §6
 -- question 2), but the list is the live games' one list: LiveGameListTests holds the four CHECKs to it.
 ALTER TABLE game.live_video_token DROP CONSTRAINT ck_live_video_token_game;
 ALTER TABLE game.live_video_token
-    ADD CONSTRAINT ck_live_video_token_game CHECK (game_id IN (305, 306, 313, 316, 320, 321, 322, 323, 324, 325, 327, 328, 329, 435, 2305, 2306));
+    ADD CONSTRAINT ck_live_video_token_game CHECK (game_id IN (305, 306, 313, 316, 320, 321, 322, 323, 324, 325, 327, 328, 329, 435, 2305, 2306)) NOT VALID;
 
 -- Our rounds on the Dealer's (V356 → V450): the money layer.
 ALTER TABLE game.live_bet_round DROP CONSTRAINT ck_live_bet_round_game;
 ALTER TABLE game.live_bet_round
-    ADD CONSTRAINT ck_live_bet_round_game CHECK (game_id IN (305, 306, 313, 320, 321, 322, 323, 324, 325, 327, 328, 329, 435, 2305, 2306));
+    ADD CONSTRAINT ck_live_bet_round_game CHECK (game_id IN (305, 306, 313, 320, 321, 322, 323, 324, 325, 327, 328, 329, 435, 2305, 2306)) NOT VALID;
 
 -- The players' tips to the Dealer (V385 → V450).
 ALTER TABLE game.live_tip DROP CONSTRAINT ck_live_tip_game;
 ALTER TABLE game.live_tip
-    ADD CONSTRAINT ck_live_tip_game CHECK (game_id IN (305, 306, 313, 320, 321, 322, 323, 324, 325, 327, 328, 329, 435, 2305, 2306));
+    ADD CONSTRAINT ck_live_tip_game CHECK (game_id IN (305, 306, 313, 320, 321, 322, 323, 324, 325, 327, 328, 329, 435, 2305, 2306)) NOT VALID;
 
 -- The two games' lease rows and their switches, CLOSED, as V450 brought its four: an operator opens each (game-switch <gid> open), and
 -- not before the plan's step L5 (the jackpot of the rules images) is done.
