@@ -607,6 +607,14 @@ public sealed class TaiXiuMd5RoundStore(
     public Task<bool> VoidAsync(TaiXiuLease lease, long roundId, CancellationToken cancellationToken) =>
         PayOutAsync(lease, roundId, settle: false, TimeSpan.Zero, cancellationToken);
 
+    /// <summary>
+    /// Where a test hears why a settlement or a void answered false (the lead's M3b, 2026-12-14: two settlements raced at once both
+    /// answered false, once, under load, and never again on demand — the next time it happens, it says why). Each false names its reason;
+    /// a transition that did not apply adds the round as the refusing statement's transaction then saw it. Null in production: nothing is
+    /// read for it.
+    /// </summary>
+    internal Action<long, string>? Refusals { get; set; }
+
     private async Task<bool> PayOutAsync(TaiXiuLease lease, long roundId, bool settle, TimeSpan after, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(lease);
@@ -617,6 +625,7 @@ public sealed class TaiXiuMd5RoundStore(
         // As the family's: "not yet" from a look that locks nothing; the transition below keeps the condition and decides.
         if (after > TimeSpan.Zero && await _rounds.NotYetDueAsync(roundId, from, after, cancellationToken).ConfigureAwait(false))
         {
+            Refusals?.Invoke(roundId, "not yet due");
             return false;
         }
 
@@ -637,7 +646,19 @@ public sealed class TaiXiuMd5RoundStore(
             _rounds.AddLease(command, lease);
             command.Parameters.Add(Bigint(roundId));
             command.Parameters.Add(Bigint(Milliseconds(after)));
-            return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
+            if (await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1)
+            {
+                return true;
+            }
+
+            if (Refusals is { } told)
+            {
+                await using var state = dataSource.CreateCommand(RefusedTransitionState);
+                var why = await RefusedTransitionAsync(state, lease, roundId, after, cancellationToken).ConfigureAwait(false);
+                told(roundId, $"nobody seen, and the transition did not apply: {why}");
+            }
+
+            return false;
         }
 
         var players = seen.Select(p => p.PlayerId).ToList();
@@ -671,7 +692,14 @@ public sealed class TaiXiuMd5RoundStore(
                             command.Parameters.Add(Bigint(Milliseconds(after)));
                             if (await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false) != 1)
                             {
-                                throw new TransitionRefusedException();
+                                if (Refusals is null)
+                                {
+                                    throw new TransitionRefusedException();
+                                }
+
+                                await using var state = context.CreateCommand(RefusedTransitionState);
+                                throw new TransitionRefusedException(
+                                    await RefusedTransitionAsync(state, lease, roundId, after, ct).ConfigureAwait(false));
                             }
                         }
 
@@ -701,8 +729,41 @@ public sealed class TaiXiuMd5RoundStore(
         }
         catch (Exception refused) when (refused is TransitionRefusedException or LockListOutdatedException)
         {
+            Refusals?.Invoke(roundId, refused.Message);
             return false;
         }
+    }
+
+    /// <summary>
+    /// What a payout's transition asks of the round, condition by condition — read for <see cref="Refusals"/> alone: the same parameters,
+    /// the same lease condition (<see cref="TaiXiuRoundStore.HeldBy"/>).
+    /// </summary>
+    private static readonly string RefusedTransitionState = $"""
+        SELECT r.status, r.closed_at, clock_timestamp(),
+               r.closed_at + $5 * interval '1 millisecond' <= clock_timestamp(),
+               {TaiXiuRoundStore.HeldBy("r", "$1", "$2", "$3")},
+               EXISTS (SELECT 1 FROM game.round_player AS p WHERE p.round_id = r.id)
+          FROM game.round AS r
+         WHERE r.id = $4
+        """;
+
+    private async Task<string> RefusedTransitionAsync(
+        NpgsqlCommand state, TaiXiuLease lease, long roundId, TimeSpan after, CancellationToken cancellationToken)
+    {
+        _rounds.AddLease(state, lease);
+        state.Parameters.Add(Bigint(roundId));
+        state.Parameters.Add(Bigint(Milliseconds(after)));
+        await using var reader = await state.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return "no such round";
+        }
+
+        var closedAt = reader.IsDBNull(1) ? "null" : reader.GetFieldValue<DateTimeOffset>(1).ToString("O", CultureInfo.InvariantCulture);
+        var clock = reader.GetFieldValue<DateTimeOffset>(2).ToString("O", CultureInfo.InvariantCulture);
+        var due = reader.IsDBNull(3) ? "null" : reader.GetBoolean(3) ? "true" : "false";
+        return $"status {(RoundStatus)reader.GetInt16(0)}, closed_at {closedAt}, clock {clock}, due {due}, "
+            + $"lease held {(reader.GetBoolean(4) ? "true" : "false")}, positions {(reader.GetBoolean(5) ? "true" : "false")}";
     }
 
     /// <param name="positions">The round's positions as read inside the transaction, after its transition.</param>
@@ -1082,7 +1143,8 @@ public sealed class TaiXiuMd5RoundStore(
         new() { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Uuid, Value = values.ToArray() };
 
     /// <summary>A transition inside a ledger transaction did not apply: the work rolls everything back.</summary>
-    private sealed class TransitionRefusedException() : Exception("The round transition did not apply.");
+    private sealed class TransitionRefusedException(string? state = null)
+        : Exception(state is null ? "The round transition did not apply." : $"The round transition did not apply: {state}.");
 
     /// <summary>The frozen round names an account its settlement or void did not lock: the work rolls everything back.</summary>
     private sealed class LockListOutdatedException() : Exception("The round changed after its accounts to lock were read.");

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using Games.TaiXiu;
 using Games.TaiXiu.Md5;
@@ -358,13 +359,17 @@ public sealed class TaiXiuMd5RoundStoreTests(PostgresFixture fixture)
         var world = new TaiXiuMd5World(db, new StackedDraws(Fifteen, Fifteen));
         var lease = await world.StartAsync(fund: 10_000_000, Ct);
         var a = await world.Family.PlayerAsync(100_000, Ct);
+        // Both of the race below answered false once, under load (2026-12-14), and never since on demand (365 races, 25 to 80 at once):
+        // until that is explained, a false says why — and switch 2100 opens only once it is (the lead's M3b).
+        var refusals = new ConcurrentQueue<string>();
+        world.Store.Refusals = (round, why) => refusals.Enqueue($"round {round}: {why}");
 
         // Twice at once, then once more.
         var first = await world.OpenAsync(lease, Ct);
         await world.Store.PostBetBatchAsync(TaiXiuMd5World.Batch(first.Id, TaiXiuMd5World.Bet(a, Side.Tai, 10_000)), Ct);
         await world.CloseAsync(lease, first.Id, Ct);
         var raced = await Task.WhenAll(world.Store.SettleAsync(lease, first.Id, Ct), world.Store.SettleAsync(lease, first.Id, Ct));
-        Assert.Contains(true, raced);
+        Assert.True(raced.Contains(true), $"Both settlements of the race answered false: {string.Join(" | ", refusals)}");
         Assert.True(await world.Store.SettleAsync(lease, first.Id, Ct));
         Assert.Equal(100_000 + 9_800, await world.BalanceAsync(a.Main, Ct));
         Assert.Equal(1, await db.ScalarAsync<long>($"SELECT count(*) FROM ledger.transaction WHERE idempotency_key = 'tx:md5-settle:{first.Id}'"));
@@ -381,6 +386,45 @@ public sealed class TaiXiuMd5RoundStoreTests(PostgresFixture fixture)
         Assert.True(await world.Store.SettleAsync(lease, second.Id, Ct));
         Assert.Equal(100_000 + 2 * 9_800, await world.BalanceAsync(a.Main, Ct));
         Assert.Equal(19_800, (await world.Store.ReadPositionAsync(second.Id, a.Id, Ct))!.Payout);
+        await AssertCleanAsync(world);
+    }
+
+    /// <summary>
+    /// What the race above prints if both of it answer false again: the reason of each false, and for a transition that did not apply,
+    /// the round as the refusing transaction saw it — here a lease that is not the holder's, with a bet and without one.
+    /// </summary>
+    [Fact]
+    public async Task A_settlement_that_answers_false_says_why_to_a_test_listening()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = new TaiXiuMd5World(db, new StackedDraws(Fifteen, Fifteen));
+        var lease = await world.StartAsync(fund: 10_000_000, Ct);
+        var stale = lease with { Epoch = lease.Epoch + 1 };
+        var a = await world.Family.PlayerAsync(100_000, Ct);
+        var refusals = new ConcurrentQueue<(long Round, string Why)>();
+        world.Store.Refusals = (round, why) => refusals.Enqueue((round, why));
+
+        var bet = await world.OpenAsync(lease, Ct);
+        await world.Store.PostBetBatchAsync(TaiXiuMd5World.Batch(bet.Id, TaiXiuMd5World.Bet(a, Side.Tai, 10_000)), Ct);
+        await world.CloseAsync(lease, bet.Id, Ct);
+        Assert.False(await world.Store.SettleAsync(lease, bet.Id, TimeSpan.FromHours(1), Ct));
+        Assert.False(await world.Store.SettleAsync(stale, bet.Id, Ct));
+        Assert.True(await world.Store.SettleAsync(lease, bet.Id, Ct));
+
+        var nobody = await world.OpenAsync(lease, Ct);
+        await world.CloseAsync(lease, nobody.Id, Ct);
+        Assert.False(await world.Store.SettleAsync(stale, nobody.Id, Ct));
+        Assert.True(await world.Store.SettleAsync(lease, nobody.Id, Ct));
+
+        var told = refusals.ToArray();
+        Assert.Equal([bet.Id, bet.Id, nobody.Id], told.Select(refusal => refusal.Round));
+        Assert.Equal("not yet due", told[0].Why);
+        Assert.Matches(
+            @"^The round transition did not apply: status Closed, closed_at \S+, clock \S+, due true, lease held false, positions true\.$",
+            told[1].Why);
+        Assert.Matches(
+            @"^nobody seen, and the transition did not apply: status Closed, closed_at \S+, clock \S+, due true, lease held false, positions false$",
+            told[2].Why);
         await AssertCleanAsync(world);
     }
 

@@ -3,6 +3,43 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Tài Xỉu MD5 bước M3b, commit 3: bài quyết toán chập chờn — chưa tái hiện; mỗi lần `SettleAsync` trả `false` giờ nói lý do (nhánh `portal/tx-md5`)
+
+- **Việc:** bước 1–2 cách đào của lead cho bài PG `A_settlement_sent_again_or_twice_at_once_or_after_one_that_failed_pays_once` (đỏ MỘT lần
+  ngày 14/12 13:27Z: hai lệnh quyết toán đua nhau cùng trả `false`, bài chạy 520 ms, khi chạy lớp `TaiXiuMd5RoundStoreTests` +
+  `TaiXiuMd5CompactionTests` ngay sau một build `--no-incremental`).
+- **Tệp:** `TaiXiuMd5RoundStore` (thuộc tính nội bộ `Refusals`, câu đọc trạng thái `RefusedTransitionState`); bài `TaiXiuMd5RoundStoreTests`.
+- **Phân tích mã:** trong `PayOutAsync`, `false` chỉ có ba đường.
+  - "Chưa tới hạn": bài gọi `after = 0` ⇒ không đi đường này.
+  - Câu chuyển trạng thái không áp dụng. Câu này đòi ba điều:
+    - ván `Closed`;
+    - hợp đồng thuê đúng người giữ, đúng epoch, chưa hết hạn (bài thuê 5 phút);
+    - `closed_at <= clock_timestamp()`.
+  - Danh sách khoá lỗi thời: bài có một người chơi ⇒ không xảy ra.
+
+  Lệnh thứ hai đua chờ ở khoá chống trùng của lệnh thứ nhất. Lệnh thứ nhất COMMIT ⇒ lệnh thứ hai đọc "đã ghi" và trả `true`. Vậy
+  `false` kép chỉ xảy ra khi câu chuyển trạng thái của CẢ HAI không áp dụng ⇒ một trong ba điều kiện trên sai lúc quyết toán.
+  - Trigger `round_assert_transition` không bỏ dòng im lặng (chỉ `RAISE`).
+  - `closed_at` và hạn thuê đều lấy đồng hồ DB.
+  - Nghi vấn còn lại: đồng hồ máy ảo Docker bị chỉnh LÙI giữa lúc đóng và lúc quyết toán. Chưa chứng minh.
+- **Chạy để tái hiện** (container của làn, mỗi lúc một tiến trình test), KHÔNG đỏ lần nào:
+  - bài dò tạm: 25 lượt đua cùng lúc, rồi 3 lần × 60 cùng lúc chung ba lớp Tài Xỉu, rồi 2 lần × 80 chung mọi lớp `TaiXiu*` của Ledger.
+    Tổng 365 lượt đua; bài gốc chạy kèm 5 lần;
+  - bộ dò đồng hồ chạy trong container 5 phút (30.317 mẫu `date +%s%N`, cách 5 ms) cùng lúc với tải đó: không thấy bước lùi nào;
+  - sau khi gắn lý do: build `--no-incremental` 0 / 0, rồi hai lớp MD5 ba lần liền: 50/50 mỗi lần.
+- **Thay đổi:**
+  - Kho MD5 có `internal Action<long, string>? Refusals`, null ở production. Mỗi `false` gọi nó kèm lý do:
+    - "not yet due";
+    - câu chuyển trạng thái không áp dụng ⇒ trạng thái ván đọc ngay trong giao dịch bị từ chối: status, `closed_at`, `clock_timestamp()`,
+      "đã tới hạn", "hợp đồng thuê còn giữ", "có vị thế";
+    - danh sách khoá lỗi thời.
+  - Câu đọc thêm chỉ chạy khi móc được gắn: production không đọc gì thêm.
+  - Bài chập chờn gắn móc; lần đỏ sau in lý do vào câu báo lỗi.
+  - Bài mới `A_settlement_that_answers_false_says_why_to_a_test_listening` chứng minh móc đọc đúng dữ liệu: chưa tới hạn, thuê sai epoch
+    có cược, thuê sai epoch không cược.
+- **Đột biến:** đảo hai cột "hợp đồng thuê còn giữ" / "có vị thế" trong câu báo ⇒ bài mới ĐỎ; khôi phục bằng ghi tệp mới.
+- 🔴 **Vẫn CHẶN MỞ CÔNG TẮC 2100** (lead 14/12): chưa có lý do. Đã gửi lead kết quả này và hỏi cách đi tiếp, trước khi sửa gì.
+
 ## 2026-12-14 — Tài Xỉu MD5 bước M3b, commit 2: game 2100 chạy trên host đời B — lệnh 2000 / 2001 / 2002 / 2008 / 2009 / 2010, ba câu từ chối, chi tiết phiên (nhánh `portal/tx-md5`)
 
 - **Việc:** lead cổng duyệt M3b theo plan ngày 14/12:
