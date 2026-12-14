@@ -276,7 +276,7 @@ Client Sunwin 313: `Client/assets/volta_game/_restored_scripts/` (ghi `SW:`).
 | 🔴 Trả lời cược | 2xx có `errorCode` hoặc `status:"BAD_REQUEST"` ⇒ hiện `message`; mọi 2xx khác là THÀNH CÔNG: cộng `stake` cấp gốc vào nhãn, phỉnh bay, âm thanh (VVC:417-433) [ĐỌC] | nhận: `{ticketId, status:"Active", selections:[{stake, winnings}]}`; chưa rõ: `{…, status:"Pending"}`; từ chối: `{}` (VCB:263-282) | Sửa: Go88 coi `{}` là đã nhận, thiếu `stake` cấp gốc ⇒ NaN. Sunwin chỉ xét `ticketId` (SW: `r006/VoltaBetting.ts:122-144`) ⇒ thêm `stake` cấp gốc và cặp `errorCode` + `message` không đổi hành vi Sunwin [SUY] |
 | Người chơi, số dư | đọc `cust_login`, `uid`, `balance`; `balance` phải là CHUỖI (client gọi `balance.indexOf`, VUI:47-52, 93-95); làm mới khi sảnh gửi 310 / 317 (VVC:204-209) và sau mỗi cược, đầu pha cược, sau khi thắng (VVC:367, 422, 501) [ĐỌC] | `balance` là số JSON (VCB:107-116); Sunwin gọi `toString()` (SW: `r004/VoltaHttpManager.ts:202`) | Sửa: `balance` dạng chuỗi, hai client đều đọc được [SUY] |
 | Thống kê | `[0]` dãy `"H"`/`"A"`; `[1]`/`[2]` là % Nhà / Khách; `[3]`/`[4]` số trận thắng (VVC:313-321) [ĐỌC] | `[1]`/`[2]` số trận, `[3]`/`[4]` % (VCB:133); Sunwin không đọc `[1..4]` ([`../HOP-DONG-VOLTA.md`](../HOP-DONG-VOLTA.md):102) | Sửa: đổi thứ tự `[1..4]` |
-| Lịch sử kết quả, lịch sử cược | chung lớp `VoLSCView`: cần `"0"` = tổng số dòng và `"1"` = các dòng, thiếu thì màn chờ không tắt (VLV:42, 59-68, 98); gửi `index`, `size=9`; dòng trận `[1]` = tên giải; dòng vé `[3]` phải là chuỗi (`T763/VoLSCItem.ts:28`), `[4]` chứa `"vs"` [ĐỌC] | kết quả: `Twice({"1":…})`, thiếu `"0"`, `[1]` null (VCB:185-208); cược: JSON thường, thiếu `"0"`, `[3]` null, không đọc `index`/`size` (VCB:219-257) | Sửa. Sunwin nhận cả hai dạng và không đọc ô 1, ô 3 ([`../HOP-DONG-VOLTA.md`](../HOP-DONG-VOLTA.md):105-106) |
+| Lịch sử kết quả, lịch sử cược | chung lớp `VoLSCView`: cần `"0"` = tổng số dòng và `"1"` = các dòng, thiếu thì màn chờ không tắt (VLV:42, 59-68, 98); gửi `index` (số trang, từ 0) và `size`: lịch sử cược 5, lịch sử trận 8 (prefab đè mặc định 9 của VLV:24; [`THIET-KE-VOLTA-DOI-B.md`](THIET-KE-VOLTA-DOI-B.md) §9); dòng trận `[1]` = tên giải; dòng vé `[3]` phải là chuỗi (`T763/VoLSCItem.ts:28`), `[4]` chứa `"vs"` [ĐỌC] | kết quả: `Twice({"1":…})`, thiếu `"0"`, `[1]` null (VCB:185-208); cược: JSON thường, thiếu `"0"`, `[3]` null, không đọc `index`/`size` (VCB:219-257) | Sửa. Sunwin nhận cả hai dạng và không đọc ô 1, ô 3 ([`../HOP-DONG-VOLTA.md`](../HOP-DONG-VOLTA.md):105-106) |
 | 🔴 Video | gọi get-live-link đúng MỘT lần khi ô `1` bật (`subgames/vo/scripts/T764/VoMatchLiveCurrentInfo.ts:27-31`); iframe = `urlVideoJS + "?link=" + h5Link` + `&skip=`, `&sound=on`, và LUÔN `&token=<token sảnh>` (`subgames/vo/scripts/T760/VoLivestreamUtils.ts:38-50`, `token` ở :46) [ĐỌC] | trả `{h5Link, type:4}` (VCB:293); `/volta/player` chuyển 302 sang trang player của nhà cung cấp mang NGUYÊN query (VCR:247-250); trang Sunwin không gửi `token` ([`../HOP-DONG-VOLTA.md`](../HOP-DONG-VOLTA.md):358-360) | Sửa: token sảnh của Go88 sẽ theo 302 sang nhà cung cấp [SUY] ⇒ bỏ `token` khỏi query. Lúc ô `1` bật mà chưa có link thì trận đó không có video |
 | Chat | trên socket MINI: `["6","MiniGame","voltaChatPlugin",{cmd}]` — 1805 đăng ký, 1806 huỷ, 1811 / 1812 gửi `mgs` (VPL:31-82; MCGH:38-43); nhận 1805 `cH[]`, 1811 / 1812 `mgs, fu, c, tst` (`subgames/vo/scripts/T755/VoChatController.ts:402-466`) [ĐỌC; ĐO: không `/ws/sport`] | socket `/ws/sport`, khung `{command}`, phòng `"volta"` của `ILivestreamChat` (`Classic/VoltaClassicHosting.cs:25, 35`) | Làm mới dây (plugin trên socket mini đời B); dùng lại phòng và bot |
 | Vào game | ô sảnh `sb_volta` mở `VoMainScene` (`T589/LobbyConstants.ts:71, 134`); sảnh đóng gói không có ô này [ĐO] ⇒ sảnh do server phát phải liệt kê ([`go88/README.md`](go88/README.md) #71) | Sunwin vào từ sảnh Sunwin | Phần sảnh (Pha 2 / 3) |
@@ -298,7 +298,7 @@ Client Sunwin 313: `Client/assets/volta_game/_restored_scripts/` (ghi `SW:`).
 1. Vá client: `urlSetting` = `/volta/setting?agentId=` cùng origin (VCM:55-61); bỏ nhánh GitHub và khoá localStorage của nó
    (VLS:101-146); bỏ host oauth (VCM:56, 59) → verify: nhật ký mạng của client thật không có `sb21`, `sportb2`, `githubusercontent`; CSP
    sạch.
-2. `voltaConfig` của profile (chỉ thêm khi cổng có game, [`go88/HOP-DONG-DANG-NHAP.md`](go88/HOP-DONG-DANG-NHAP.md):213):
+2. `voltaConfig` của profile (chỉ thêm khi cổng có game, [`go88/HOP-DONG-DANG-NHAP.md`](go88/HOP-DONG-DANG-NHAP.md):255-256):
    `urlWebSocket: "?clientId=@client-id&token=@token-id"`; `urlGetLivestream: "/streaming/get-live-link/@event-id?brand=@brand-id"`.
 3. Xác thực Go88 bằng access token sảnh (header trước, query sau, như VPG:17-21), qua cùng cửa xác thực socket chat đang dùng → verify:
    token lạ ⇒ 401.
@@ -314,7 +314,7 @@ Client Sunwin 313: `Client/assets/volta_game/_restored_scripts/` (ghi `SW:`).
 10. Chat: plugin `voltaChatPlugin` (1805/1806/1811/1812) trên socket mini đời B, nối vào phòng `"volta"`; 1805 trả `cH` ≥ 1 dòng.
 11. Sảnh: ô `sb_volta` (sceneName `VoMainScene`) trong `configLobby.lobbyInfo`; ánh xạ `sb_volta` ↔ 313 ở tầng cổng (kế hoạch mục
     3.2 A); lịch sử chung có `game_your_bet` (`T625/LSCAllItem.ts:161-165`).
-12. Caddy của cổng chuyển `/volta/*` tới gamehost (`/ws/*` đã được chuyển), như ghi chú ở [`../THIET-KE-VOLTA.md`](../THIET-KE-VOLTA.md):510, 621.
+12. Caddy của cổng chuyển `/volta/*` và `/ws/volta` tới gamehost (cổng chỉ chuyển `/ws/card /ws/mini /ws/live`, `deploy/portal/Caddyfile:61`), như ghi chú ở [`../THIET-KE-VOLTA.md`](../THIET-KE-VOLTA.md):510, 621.
 13. e2e trên client thật của cả hai cổng: vào game, cược Nhà / Khách, thấy kết quả và MD5, lịch sử, video, chat; đối soát `Livestream*`
     sạch.
 
@@ -445,6 +445,8 @@ Ba điều chính:
    khi làm phòng 4).
 6. **Token sảnh đời B sống bao lâu, client có làm mới không** (Pha 2): socket Volta dựng URL một lần và nối lại bằng chính URL đó
    (VCM:121-122; `T753/VoWebSocketConnecter.ts:37-39`); Bắn Cá đọc `user_token` một lần lúc vào (`F9/T217/gfMainController.js:128-134`).
+   **Đáp 15/12** ([`THIET-KE-VOLTA-DOI-B.md`](THIET-KE-VOLTA-DOI-B.md) §9): token sảnh đời B là chữ ký `sg_`, sống bằng phiên đăng nhập, không có
+   hạn riêng (`backend/src/Platform.Infrastructure/Identity/PostgresIdentityService.cs:691-712`) ⇒ URL dựng một lần vẫn dùng được tới khi đăng xuất.
 
 ## 8. Ngoài phạm vi
 

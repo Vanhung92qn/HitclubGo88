@@ -1,0 +1,273 @@
+# Thiết kế: Volta đời B (Hitclub, Go88) trên bản 313 `Classic`
+
+Ngày: 2026-12-15 · Trạng thái: ĐỀ XUẤT — chờ lead cổng duyệt (§8). Việc 3 của làn Live đời B (`H:\giao-viec\hitgo-live-doi-b.md`).
+Cho client đời B chơi Volta `sb_volta` trên bản 313 `Classic` đang chạy cho Sunwin: cùng luật, cùng lớp tiền Live chung, trận và kết quả
+lấy qua relay như hôm nay. Gốc: [`DOI-CHIEU-NHA-CUNG-CAP.md`](DOI-CHIEU-NHA-CUNG-CAP.md) §5, §7.2 câu 4. Cùng khuôn với
+[`THIET-KE-C5-DOI-B.md`](THIET-KE-C5-DOI-B.md); xác thực dùng chung kết luận của nó (§9 bên đó).
+
+Mục lục: 1 Phạm vi và ranh giới · 2 Dây lấy từ client (G và H) · 3 Luật · 4 Đường tiền · 5 Chỗ rẽ phương ngữ · 6 Migration ·
+7 Các bước V1–V7 · 8 Câu lead chốt · 9 Đính chính tài liệu
+
+Viết tắt. Client: **G** = Go88 (`H:\out\go88_moi_PROJECT\assets`), **H** = Hitclub (`H:\out\hitclub_PROJECT\assets`). **Mã Volta của client
+giống hệt ở G và H, cùng số dòng.** Đo 15/12: 18 tệp so sau khi thay mọi `T###` bằng cùng một chữ, 0 dòng khác. Thư mục của H = thư mục
+của G cộng 1, trừ `T125` và `T607` (giữ nguyên). Vì vậy số dòng dưới đây ghi một lần, đúng cho cả hai; thư mục ghi theo G. Đường dẫn tính
+từ `assets/scripts/`, riêng `subgames/…` tính từ `assets/`:
+- **VCM** `T768/VoConfigManager.ts` · **RVC** `T607/RMCVoltaConfig.ts` · **VLS** `T765/VoLoginScene.ts` · **VHM** `T753/VoGameHTTPManager.ts`
+- **VWH** `T753/VoWebSocketHandle.ts` · **VVC** `T762/VoVoltaController.ts` · **VUI** `T751/VoUserInfo.ts` · **VLV** `T759/VoLSCView.ts`
+- **VLI** `T763/VoLSCItem.ts` · **VPHM** `T763/VoPopupHistoryMatches.ts` · **VU** `T760/VoUtils.ts` · **VPL** `T125/VoltaPlugin.ts`
+- **VCC** `subgames/vo/scripts/T755/VoChatController.ts`
+
+Mã host của client thì G và H khác dòng; ghi cả hai:
+- **MCGH**: G `T642/MessageCardGameHandler.ts`, H `T643/…`.
+- **MGN**: `T589/MiniGameNode.ts` ở cả hai.
+- **CPM**: G `T641/CommonPrefabsManager.ts`, H `T642/…`.
+- **LVC**: `T589/LobbyViewController.ts` ở cả hai.
+
+Mã của ta: **VO/** = `backend/src/Platform.GameHost/Games/Volta/` · **VCR** `VO/Classic/VoltaClassicRoutes.cs` · **VCB**
+`VO/Classic/VoltaClassicBodies.cs` · **VCF** `VO/Classic/VoltaClassicFrames.cs` · **VPG** `VO/VoltaPages.cs`.
+
+## 1. Phạm vi và ranh giới
+
+- **Làm**:
+  - Volta `sb_volta` cho hai cổng đời B, chạy trên bản 313 `Classic`: REST `/volta/*`, socket trận `/ws/volta`, chat trên socket mini đời
+    B, khối `voltaConfig` trong hồ sơ, đường Caddy của cổng, ô sảnh, vá client (qua làn Client).
+  - `sb_volta` ↔ 313: một–một, không thêm bản.
+- **Không làm**: 325 `Balance` (không client đời B nào có); bản mới; nguồn mới.
+- **Trận và kết quả đã có trên DB của cổng**:
+  - relay mang `volta_match` và `volta_feed` (`backend/src/Platform.Infrastructure/Games/Live/Relay/LiveRelayContract.cs:24-25`);
+  - 313 nằm trong danh sách game relay (`backend/src/Platform.Infrastructure/Games/Live/LiveFakeFeed.cs:28`);
+  - host của cổng đã đăng ký bản 313 (`backend/src/Platform.GameHost/Games/Live/LiveGameCatalog.cs:28`).
+  - Còn thiếu: đường Caddy và dây đời B.
+- **Sunwin không đổi byte nào** (§5). Riêng chỗ bỏ `token` khỏi 302 dùng chung cho mọi cổng, nhưng trang Sunwin không gửi `token` nên
+  `Location` của Sunwin vẫn như cũ (§7 V1).
+- **Ranh giới với C5 và L5**: không chung mã. Có ba tệp cả ba việc cùng chạm, đều thêm ở CUỐI khối:
+  - `ZoneCommands.ForGenerationB`: lệnh chat ở V5;
+  - `SimmsJsonProfile.cs`: `voltaConfig` ở V6;
+  - `deploy/portal/Caddyfile`: V6.
+- **Thứ tự**: làm Volta sau C1–C7 của C5, trừ khi lead chọn khác (§8 câu 7).
+
+## 2. Dây lấy từ client (G và H)
+
+| Mảng | Client | Ta hôm nay (Sunwin) | Đời B cần |
+|---|---|---|---|
+| Id, cách vào | `GAMEID.VOLTA = "sb_volta"` (MCGH G:185 / H:186). Ô sảnh mở `VoMainScene`. Hằng ở `T589/LobbyConstants.ts`: G:71, 134 / H:72, 135 | 313 `Classic` | `sb_volta` ↔ 313 |
+| Setting | `urlSetting` ghi cứng tới `gali.sb21.net` / `gali-stg.sportb2.com` (VCM:55-61). Đọc `domains.expose/betting/socket/urlVideoJS` (thêm `?link=`), `balance.*`, `isUpdateMoneyFromG` (VCM:78) | `/volta/setting` trả `domains` về ta, và `updateBalance` (VCB:75-90) | **Không đổi thân.** `balance.refreshAPI` chỉ được gán, không ai đọc (VCM:37, 78). `isUpdateMoneyFromG` mặc định `true` (VCM:44). Vá client: setting cùng origin (V7) |
+| Ghép URL | `expose` + `voltaConfig` của hồ sơ, ghép đè lên mặc định (RVC:3-21; VCM:108-122) | nhóm REST `/volta` (VCR:37-52) | Trùng đường, trừ hai chỗ. **get-live-link** ra `/volta/volta/streaming/…` ⇒ hồ sơ đè `urlGetLivestream`. **socket** ra `…/ws/volta/ws?…` ⇒ hồ sơ đè `urlWebSocket` (V6) |
+| Xác thực | Chỉ có token sảnh `GamePlayManager.token` = chữ ký `sg_`: header `token` và query `token` (VHM:195-198, 283-289), và `?token=` trên URL socket (RVC:16). Token lạ ở `getUserByToken` ⇒ "Xác thực tài khoản thất bại!" rồi về sảnh (VLS:69-89) | vé agent qua `LiveAgentTickets` (VPG:17-21, 43) | `sg_` ⇒ `AuthenticateSocketAsync`. Lạ ⇒ 401 (V1) |
+| Mã HTTP | **GET**: 500 ⇒ báo lỗi; ≥ 418 (cả 503 và 429) ⇒ popup bảo trì rồi về sảnh; 404–417 ⇒ chữ bảo trì; 400–403 ⇒ báo lỗi (VHM:151-169). **POST**: 2xx có thân ⇒ xử lý; ≥ 500 ⇒ lỗi; 418–499 ⇒ bảo trì; còn lại (kể cả 2xx rỗng) ⇒ báo lỗi bằng `message` (VHM:236-258) | 503 khi không đọc được vé, khi không có tài khoản chính (VPG:26; VCR:66-75); 503 + `{errorCode:418}` cho setting lúc bảo trì (VCR:57-60) | Lỗi tạm ⇒ 500. Bảo trì giữ 503 + 418 (V1) |
+| Người chơi | đọc `cust_login`, `uid`, `balance`. `balance` phải là CHUỖI vì client gọi `indexOf` (VUI:47-52, 93-95) | `balance` là số (VCB:103-116) | `balance` chuỗi (V3) |
+| Socket trận | lên `ping_N` mỗi 5 s, N từ 0; quá 1 nhịp không có pong thì nối lại (VWH:39-41, 103-110); chữ `userbal:…` (VWH:46-48) bị bỏ qua. Xuống `{pong}`, `{t:"current"}`, `{t:"user_bal"}` (VWH:74-95) | `current` mỗi 1 s; chỉ đáp `ping_N` khi N > 0 (VCF:41-45) | Giữ nguyên. Không đáp `ping_0` vẫn ổn: `ping_1` được đáp trong 5 s |
+| Trận trong khung | đọc ô `0 1 2 3 7 8 19 20 24 25 29 30` (VVC:268-310). Thiếu ô `29` ⇒ TypeError (`T762/VoMD5.ts:37, 48`). Kết quả chỉ hiện khi ô `30` khác rỗng và có ô `25` (`T761/VoDataObject.ts:25-27`) | gửi `0 1 2 3 7 8 19 20 24`, có kết quả thì thêm `25 28`; không có `29 30` (VCF:51-75) | Ô `29` luôn có (`""` khi chưa có mã băm). Ô `30` chỉ khi trận đã có kết quả (V2) |
+| Kèo, lệnh cược | tách `[7][16][0]`, thiếu thì 1.98. POST `place-bet` `{displayOdds, selectionId, stake, winnings}` (VVC:408-416). Tự khoá khi còn ≤ 3,1 s hoặc khi trận đã bắt đầu (VVC:126-133) | đọc `selectionId`, `stake`; chỉ nhận trận của ván đang mở (VCR:144-188) | Dùng lại |
+| 🔴 Trả lời cược | có `errorCode`, hoặc `status:"BAD_REQUEST"` ⇒ popup `message`. Mọi 2xx khác là THÀNH CÔNG: cộng `o.stake` cấp gốc vào nhãn (VVC:417-433). Không có cách hỏi lại vé | `{}` khi từ chối; `{…,status:"Pending"}` khi chưa rõ; `{ticketId,status:"Active",selections}` khi nhận (VCB:263-288) | Nhận ⇒ thêm `stake` cấp gốc. Từ chối ⇒ `errorCode` + `message`. Chưa rõ ⇒ `errorCode` + chữ "đang xử lý" (V4) |
+| Thống kê | `[0]` dãy, `[1]/[2]` % Nhà/Khách, `[3]/[4]` số trận thắng (VVC:312-321) | `[1]/[2]` số trận, `[3]/[4]` % (VCB:118-131) | Đổi thứ tự (V3) |
+| Tiền của người chơi trên trận | `[3]/[4]` tiền đặt Nhà/Khách (VVC:96-113) | cùng ô (VCB:170-177) | Dùng lại |
+| Lịch sử trận | `?check-total=true&fromDate=&index=&matchType=&size=&timezoneOffset=` (VPHM:15); `size` = 8 (`resources/VO/prefabs/UI/PopupHistoryMatches.prefab:1327`); cần `"0"` = tổng (VLV:59-98) | `Twice({"1":…})`, không `"0"`, ô `[1]` null (VCB:179-208) | Thêm `"0"`, phân trang theo `index` (số trang, từ 0) × `size`, ô `[1]` = tên giải (V3) |
+| Lịch sử cược | `?check-total=true&index=&size=&status=Active&status=Settled` (VLV:145); `size` = 5 (`resources/VO/prefabs/UI/PopupLSC.prefab:1450`). Đọc ô `0 1 3 4 9 12 13`: `[3]` phải là chuỗi, `[12]` `"Active"` ⇒ "-" (VLI:24-60). `[1]` đi qua `new Date()` theo giờ máy (VU:80-85) | JSON thường, không `"0"`, `[3]` null, chỉ ván đã quyết toán, 50 dòng; `[1]` giờ Việt Nam không ghi múi (VCB:210-257) | `"0"`, phân trang, `[3]` chuỗi, có cả ván đang chơi (`Active`), `[1]` ISO UTC có `Z` (V3) |
+| Video | gọi get-live-link MỘT lần khi ô `1` bật (`subgames/vo/scripts/T764/VoMatchLiveCurrentInfo.ts:27-31`). Iframe = `urlVideoJS?link=<h5Link>&skip=&sound=on&token=<sg_>` (`subgames/vo/scripts/T760/VoLivestreamUtils.ts:38-50`) | 302 sang trang player của nhà cung cấp, mang NGUYÊN query (VCR:247-250) | Bỏ `token` khỏi query (V1). Ô `1`: §8 câu 3 |
+| Chat | trên socket MINI. Lên `["6","MiniGame","voltaChatPlugin",{cmd}]`: 1805 đăng ký, 1806 huỷ, 1811 / 1812 gửi `mgs` (VPL:31-82; enum MCGH G:38-43 / H:38-43). Chuyển cho VPL ở MGN G:896 / H:891; lỗi `cmd:1` ⇒ popup `mgs` (MGN G:943-967 / H:938-962) | socket `/ws/sport`, phòng `"volta"` (`VO/Classic/VoltaClassicHosting.cs:25`) | Lệnh mới trên socket mini đời B (V5) |
+| Chat (xuống) | 1805 `{cH:[{fu, mgs, tst, c, uid}]}`, 1811 / 1812 `{mgs, fu, c, tst}` (VCC:402-416). `c == 0` = người chơi, khác 0 = hệ thống (VCC:449-462). `fu` trùng `cust_login` ⇒ màu "của mình" (VCC:582-584). **Bỏ dòng có `tst` trùng dòng trước** (VCC:440-445) | — | `tst` (ms) tăng ngặt theo từng người nghe |
+| Chat (nối lại) | `OnReconectSuccess` gửi lại 1805 (VPL:31-36), nhưng không ai gọi nó (chỉ định nghĩa) | — | Mất chat sau khi socket mini nối lại ⇒ §8 câu 5 |
+| Luật chơi | `showPopupFAQRemote("volta")` (VPL:71-73); không có khoá ⇒ "Không thể kết nối đến máy chủ. Xin Thử lại!" (CPM G:1973-2008 / H:2121-…) | — | Như C5 câu 10: để trống lúc đầu |
+| Sảnh | ô `sb_volta`: H có sẵn trong sảnh đóng gói (`_frompack/configLobby_3b7c5b6e.json:1016-1031`, spine `icon lobby2` hoạt ảnh `volta`). G KHÔNG có ô, nhưng có spine `Spines/icon lobby 2/icon lobby 2.json` với hoạt ảnh `volta`. Sảnh tra spine theo tên (LVC G:347-349 / H:389-392) | — | V6, qua bộ dựng `lobbyInfo` của C5 C7b |
+| Lịch sử chung | `sb_volta` ⇒ `String(game_your_bet)` (G `T625/LSCAllItem.ts:161-165` / H `T626/…:161-165`) | — | Ngoài phạm vi: cổng chưa phục vụ lịch sử chung của mọi game |
+
+## 3. Luật
+
+- Client không có ảnh luật Volta. LUẬT CHƠI lấy từ server, và hồ sơ chưa phát (bảng trên).
+- Số duy nhất người chơi thấy là kèo 1.98, đọc từ ô `[7][16]` của khung:
+  - ta gửi `"1.98*<trận>h 1.98*<trận>a"` (`backend/src/Games.Volta/Classic/VoltaClassicMarket.cs:15-16`);
+  - ta trả 19 800 phần vạn (`backend/src/Games.Volta/Classic/VoltaClassicRules.cs:19`);
+  - client mặc định cũng là 1.98 (`T761/VoDataObject.ts:16-17`).
+  - ⇒ Trùng. Không hoà (hai cửa Nhà / Khách).
+- Mức cược: phỉnh client 1.000 … 10.000.000; ta nhận 1.000 … 50.000.000 (`backend/src/Games.Volta/VoltaRules.cs:18-19`). Client không bao giờ
+  gửi quá mức của ta.
+- ⇒ **Giữ 313**, không bản riêng cổng (không 2000 + gid; [`README.md`](README.md) §5). Theo luật chủ 14/12: không có ảnh thì lead chốt.
+
+## 4. Đường tiền
+
+**Không có đường mới.** Cược đi qua `desk.BetAsync(313, …)` như Sunwin:
+- `ILiveBetDesk`: `backend/src/Platform.GameHost/Games/Live/Shell/LiveBetDesk.cs:15`.
+- Ký quỹ AK 73, tham chiếu RK 32: `backend/src/Platform.Core/Ledger/LedgerPrimitives.cs:79, 250`.
+
+Đời B chỉ đổi lời TRẢ LỜI, và mọi câu đều đọc sau `COMMIT`:
+- **Nhận** (`Taken` / `AlreadyTaken`): thân Sunwin, thêm `stake` cấp gốc.
+- **Từ chối**: có kiểu, chưa ghi gì. Lý do lấy từ `LiveBetAnswer.Refusal` (`backend/src/Platform.Infrastructure/Games/Live/Money/LiveMoneyRecords.cs:131`).
+  Lời cấm của admin lấy từ `LiveDeskAnswer.Banned` (`LiveBetDesk.cs:129`). Trả `errorCode` + `message`.
+- **Chưa rõ** (`MayBeTaken`): KHÔNG BAO GIỜ trả thành công. Client đời B không hỏi lại được vé, nên trả `errorCode` + chữ báo đang xử lý
+  (`CLAUDE.md` §3.2, quy tắc 10 và 19). Nếu cược thật sự đã vào thì client tự thấy lại:
+  - số dư: 310 của sảnh (VVC:204-209);
+  - tiền trên trận: `statistics/player` đặt lại nhãn khi > 0 (VVC:108-113).
+- **Trang đi mất giữa lúc cược** (`LiveBetCanceledException`): giữ 200 rỗng như hôm nay. POST rỗng thì client đời B chỉ tắt màn chờ.
+
+Không ai mới ghi sổ; không bảng mới. Đột biến ở V4 (§7).
+
+## 5. Chỗ rẽ phương ngữ (đề xuất B, A để so)
+
+Hôm nay bản 313 chạy giống nhau trên mọi host. Chỗ khác của đời B:
+
+| # | Khác | Sunwin hôm nay | Đời B |
+|---|---|---|---|
+| W1 | xác thực REST + socket trận | vé agent (VPG:17-21) | `sg_` ⇒ `AuthenticateSocketAsync`; lạ ⇒ 401 |
+| W2 | lỗi tạm | 503 | 500 (503 đẩy người chơi về sảnh). Setting lúc bảo trì vẫn 503 + 418 |
+| W3 | `balance` | số | chuỗi |
+| W4 | khung `current` | không `29` / `30` | `29` luôn có; `30` chỉ khi đã có kết quả |
+| W5 | thống kê | `[1..4]` = số trận, % | `[1..4]` = %, số trận |
+| W6 | lịch sử trận | `{"1"}`, `[1]` null | `{"0","1"}`, phân trang, `[1]` tên giải |
+| W7 | lịch sử cược | `{"1"}`, đã quyết toán, 50 dòng | `{"0","1"}`, phân trang, có `Active`, `[3]` chuỗi, `[1]` có `Z` |
+| W8 | trả lời cược | `{}` / `Pending` / `Active` | `errorCode` + `message`; nhận thì thêm `stake` |
+| W9 | chat | `/ws/sport` | `voltaChatPlugin` trên socket mini |
+
+- **B (đề xuất)** — `IVoltaClassicWire` trong `VO/Classic/`, đăng ký MỘT lần trong `SocketDialects` theo cổng
+  (`backend/src/Platform.GameHost/Realtime/Dialects/SocketDialects.cs:37-43`), đúng như `ITaiXiuWire` (:65, :103).
+  - `VoltaClassicSunwinWire` gọi đúng `VoltaClassicBodies` / `VoltaClassicFrames` / `LiveAgentTickets` của hôm nay.
+  - `VoltaClassicSimmsJsonWire` theo cột "Đời B".
+  - Đường route (VCR) gọi qua dây; không chỗ nào hỏi "có phải Sunwin".
+  - Dây chưa đăng ký thì host chết lúc khởi động (`GetRequiredService`), không chạy với dây sai.
+  - Được: Sunwin không đổi byte; không cần chủ duyệt đổi dây Sunwin.
+  - Mất: hai bản thân trả lời cho W3, W5–W8 (nhỏ, mỗi bản vài chục dòng).
+- **A** — thân dùng chung, chỉ THÊM ô Sunwin không đọc (DOI-CHIEU §7.2 câu 4).
+  - Được: một bản thân.
+  - Mất: đổi byte dây Sunwin (W3, W5 đổi kiểu và thứ tự, không chỉ thêm). Theo điều kiện lead gốc đặt cho C5, phải có chủ duyệt và chạy
+    e2e Sunwin. Xác thực, mã HTTP và chat vẫn phải tách, nên vẫn có dây.
+  - Không đề xuất.
+- `VoltaMatchShown` (`VO/VoltaMatches.cs:36-46`) thêm `Hash`, `ResultCode`, `VideoLink` từ `VoltaMatchRow`. Dây Sunwin không đọc chúng.
+
+## 6. Migration
+
+**Không cần.** §3 giữ 313. Công tắc 313 đã có trên mọi database, đóng (V450,
+`backend/src/Platform.Infrastructure/Persistence/Sql/V450_live_four_more_games.sql:38-40`). Không bảng mới: lịch sử đọc
+`ILiveBetDesk.ReadPlayerRoundsAsync`, có trả tổng số (`LivePlayerRounds.Count`).
+
+## 7. Các bước V1–V7 (gộp được riêng)
+
+Luật chạy cho mọi bước:
+- Test trên PostgreSQL thật (`live-pg-test`, 55464); build `-nodeReuse:false`; lọc theo tên bài.
+- Bộ Volta Sunwin chạy lại, không sửa dòng nào, ở cả MessagePack lẫn JSON nơi có:
+  - lọc theo tên phương thức: `SocketGatewayTests.Volta*` (không chạy cả lớp);
+  - các lớp nhỏ: `VoltaClassicBodiesTests`, `VoltaClassicFramesTests`, `VoltaChatFramesTests`.
+- Thêm bài byte Sunwin trước/sau cho setting, user, current, statistics, history, groupReporting, place-bet (nhận / từ chối / chưa rõ),
+  302 player.
+- Đột biến chỉ ở chỗ mới. Khôi phục bằng ghi tệp mới rồi build `--no-incremental` (`CLAUDE.md` §4).
+
+**V1 — chỗ rẽ + xác thực + mã HTTP + 302 (W1, W2).** Làm `IVoltaClassicWire` (§5 B), Sunwin như hôm nay. Đời B:
+`AuthenticateSocketAsync` cho header `token`, rồi query `token`, và query của socket; lỗi tạm ⇒ 500. Dùng chung: `/volta/player` bỏ
+`token` khỏi query trước 302.
+- → verify, trên host đời B (cấu hình `SimmsJson`):
+  - `getUserByToken` mang `sg_` thật ⇒ 200;
+  - chữ ký lạ ⇒ 401; đã đăng xuất ⇒ 401; socket `/ws/volta?token=<lạ>` ⇒ 401 trước khi nâng cấp;
+  - DB không tới được ⇒ 500, không 503.
+- → verify, trên host Sunwin: vé agent như cũ, bài byte xanh. 302 có `token` ⇒ `Location` không còn `token`.
+- Đột biến:
+  - (a) đời B nhận vé agent ⇒ đỏ;
+  - (b) đời B trả 503 cho lỗi tạm ⇒ đỏ;
+  - (c) bỏ dòng lọc `token` ⇒ đỏ;
+  - (d) đăng ký dây đời B trên host Sunwin ⇒ bộ Volta Sunwin đỏ.
+
+**V2 — khung `current` (W4, ô `1`).** Ô `29` = mã băm, hoặc `""`. Ô `30` = mã gốc, chỉ khi trận đã có người thắng trong gương ván. Ô `1`
+theo §8 câu 3.
+- → verify:
+  - đời B: trận chưa quyết ⇒ có `29`, không `30`; đã quyết ⇒ `25` và `30`;
+  - Sunwin: không `29` / `30` (bài khẳng định).
+- 🔴 Đột biến: gửi `30` trước kết quả (lộ kết quả sớm) ⇒ đỏ; bỏ `29` ⇒ đỏ.
+
+**V3 — thân REST (W3, W5–W7).** Gồm:
+- `balance` dạng chuỗi;
+- thống kê theo thứ tự đời B;
+- lịch sử trận: `Twice({"0","1"})`, bỏ qua `fromDate` / `timezoneOffset` như Sunwin (≤ 50 trận mới nhất);
+- lịch sử cược: `{"0","1"}`, `skip = index × size` (cắt ở 50), có ván đang chơi (`Active`, `[13]` trống), `[3]` = tên giải;
+- `[1]` ISO UTC có `Z`.
+- → verify, trên PG thật:
+  - 7 ván của người chơi, `size=5` ⇒ trang 0 có 5 dòng, trang 1 có 2 dòng, `"0"` = 7; ván của người khác không hiện;
+  - cược vào trận đang mở ⇒ một dòng `Active`;
+  - `balance` = số dư đọc từ DB, dạng chuỗi.
+- Đột biến: `"0"` đếm cả ván người khác ⇒ đỏ; `balance` thành số ⇒ đỏ.
+
+**V4 — trả lời cược (W8).** Chữ theo loại từ chối của `LiveBetRefusal`, đề xuất ở §8 câu 2.
+- → verify, trên PG thật:
+  - nhận ⇒ `stake` cấp gốc bằng tiền cược, một ký quỹ AK 73 của ván (đếm bút toán RK 32);
+  - không đủ tiền / ngoài giờ / bị cấm ⇒ `errorCode` + chữ, 0 bút toán;
+  - giả `MayBeTaken` ⇒ `errorCode`, KHÔNG có `status:"Active"`.
+- 🔴 Đột biến:
+  - từ chối trả `{}` ⇒ đỏ (client đời B sẽ coi là đã cược);
+  - chưa rõ trả `Pending` không kèm `errorCode` ⇒ đỏ;
+  - bỏ `stake` cấp gốc ⇒ đỏ.
+
+**V5 — chat trên socket mini (W9).** Lệnh `voltaChatPlugin` 1805 / 1806 / 1811 / 1812, thêm ở cuối `ZoneCommands.ForGenerationB`
+(`backend/src/Platform.GameHost/Realtime/ZoneCommands.cs:244-296`), kèm `ZoneChat` của 313 (:99) cho lệnh cấm chat của admin.
+- Dùng lại phòng `"volta"` của `ILivestreamChat` (`backend/src/Platform.GameHost/Games/Live/Chat/LivestreamChat.cs:67-110`): 1805 =
+  `Listen` + `RecentAsync` ⇒ `cH`; 1811 / 1812 = `SayAsync`; 1806 và khi socket đóng = huỷ nghe. Bot nghe được (`IsHeard`).
+- Từ chối ⇒ `[5,{cmd:1,c:<lệnh>,mgs:<chữ>}]`. Luật phòng giữ như Sunwin: số dư ≥ 20.000, ≤ 50 ký tự (`VoltaClassicHosting.cs:35`).
+- `tst` (ms) tăng ngặt theo từng người nghe: trùng thì +1.
+- → verify, trên socket mini đời B thật (JSON):
+  - 1805 ⇒ `cH` có dòng của bot / người khác;
+  - 1811 ⇒ mọi người nghe (kể cả người gửi) nhận đúng một lần, `fu` = `cust_login`;
+  - hai dòng cùng mili giây ⇒ hai `tst` khác nhau;
+  - người bị cấm chat ⇒ `cmd:1`, không ai nhận dòng;
+  - sau 1806 ⇒ không nhận nữa.
+- Đột biến: bỏ `ZoneChat` ⇒ bài cấm đỏ; `tst` lấy thẳng đồng hồ ⇒ bài cùng mili giây đỏ.
+
+**V6 — hồ sơ, Caddy, sảnh.**
+- Hồ sơ đời B thêm `voltaConfig` (thêm khi cổng có game: [`go88/HOP-DONG-DANG-NHAP.md`](go88/HOP-DONG-DANG-NHAP.md):255-256), chỉ hai khoá:
+  - `urlWebSocket: "?clientId=@client-id&token=@token-id"`;
+  - `urlGetLivestream: "/streaming/get-live-link/@event-id?brand=@brand-id"`.
+- Caddy cổng (`deploy/portal/Caddyfile`):
+  - thêm `/ws/volta` vào `@genbSockets` (:61);
+  - thêm khối `handle /volta/*` sang gamehost (như `deploy/caddy/Caddyfile:196-210` của Sunwin);
+  - `DeployConsistencyTests` theo.
+- Ô sảnh `sb_volta` qua bộ dựng `lobbyInfo` của C5 C7b:
+  - H: ô đóng gói nguyên văn;
+  - G: ô mới dùng spine `icon lobby 2` hoạt ảnh `volta`, CHỈ KHI đo được spine đó có trong `spinesLobby` của prefab sảnh G (LVC G:300-306).
+    Không có thì báo lead (không vẽ, không mượn).
+- → verify:
+  - bài hợp đồng hồ sơ (tên khoá từng ký tự; URL ghép ra đúng route: `expose + urlGetLivestream` ⇒
+    `/volta/streaming/get-live-link/{id}`, `socket + urlWebSocket` ⇒ `/ws/volta?…`);
+  - bài Caddy.
+- Đột biến: `urlWebSocket` có `/ws` đầu ⇒ đỏ; bỏ `/ws/volta` khỏi Caddyfile ⇒ đỏ.
+
+**V7 — vá client (làn Client) + mở.**
+- Vá client, nêu trong `CLAUDE.md` §7 là được sửa thẳng:
+  - `urlSetting` = `/volta/setting?agentId=` cùng origin (VCM:55-61);
+  - bỏ nhánh tải từ GitHub và khoá localStorage của nó (VLS:101-146);
+  - bỏ host oauth (VCM:56, 59).
+- Nối lại chat: theo §8 câu 5.
+- Mở công tắc 313 trên cổng: theo §8 câu 6.
+- → verify: build client; nhật ký mạng không có `sb21`, `sportb2`, `githubusercontent`; CSP sạch.
+- Chủ thử trên client thật của hai cổng: vào game, cược Nhà / Khách, thấy kết quả và MD5, lịch sử, video, chat.
+
+## 8. Câu lead chốt
+
+1. **Chỗ rẽ**: B (`IVoltaClassicWire`, Sunwin không đổi byte) hay A (thân chung, đổi dây Sunwin, cần chủ duyệt và e2e Sunwin)? Đề xuất **B**.
+2. **Chữ trả lời cược đời B** (`errorCode` = 1, kèm `message`). Đề xuất:
+   - không đủ tiền ⇒ "Số dư không đủ";
+   - ngoài giờ / ván đã đóng ⇒ "Đã hết thời gian đặt cược";
+   - vượt mức ⇒ "Vượt quá mức cược tối đa";
+   - bị cấm ⇒ lời của admin (`Banned`);
+   - còn lại ⇒ "Đặt cược thất bại!";
+   - chưa rõ ⇒ "Lệnh cược đang được xử lý, vui lòng xem lịch sử cược" (DOI-CHIEU §7.1 câu 7).
+   - Người chơi thấy các chữ này. Theo luật chủ 14/12, lead chốt.
+3. **Ô `1` và video.** Client chỉ hỏi link MỘT lần, lúc ô `1` bật.
+   - (a) Như Sunwin: ô `1` = trận đã bắt đầu. Trận chưa có link lúc đó thì không có video.
+   - (b) Ô `1` = đã bắt đầu VÀ đã có link, nhưng không chờ quá 10 s sau giờ bắt đầu.
+   - Đề xuất (b), sau khi đo trên bản ghi đã có tỉ lệ trận có `video_link` lúc bắt đầu (xin lead số đo, em không đọc DB production).
+   - Video mở ngay từ đầu: cách phát giống Sunwin, chạy trên tên miền của ta, không vé mới. Khác C5 câu 4 (tắt lúc đầu).
+4. **429 của bộ giới hạn theo địa chỉ** (`LiveRoutes.AddressPolicy`) bị client đời B đọc là "bảo trì" (≥ 418) và đá về sảnh.
+   - Nhịp REST của client: thống kê khi đổi trận, số dư sau mỗi cược. Thấp hơn xô token nhiều.
+   - Đề xuất: không đổi bộ giới hạn; ghi rủi ro vào hợp đồng.
+5. **Chat sau khi socket mini nối lại**: client không đăng ký lại (VPL:31-36 không ai gọi).
+   - (a) vá client gọi `OnReconectSuccess` khi socket mini nối lại xong;
+   - (b) để vậy: người chơi thoát vào lại thì có chat.
+   - Đề xuất (a), đi chung đợt vá V7.
+6. **Công tắc 313 trên hai cổng**: giữ đóng tới khi V1–V7 lên main và đã deploy; mở theo luật "game xong thì mở" của cổng. 313 cũng là
+   bản Sunwin đang mở, nhưng công tắc theo từng database nên không đụng Sunwin.
+7. **Thứ tự**: Volta sau C5 C1–C7 (em đề xuất), hay chen sau C4?
+
+## 9. Đính chính tài liệu
+
+Các chỗ dưới đây đã sửa trong [`DOI-CHIEU-NHA-CUNG-CAP.md`](DOI-CHIEU-NHA-CUNG-CAP.md) §5 cùng commit:
+- **Lịch sử Volta không gửi `size=9`.** Số 9 là mặc định của lớp (VLV:24), prefab đè lại: lịch sử cược 5, lịch sử trận 8.
+- **Caddy của cổng KHÔNG chuyển `/ws/*`**, chỉ `/ws/card /ws/mini /ws/live` (`deploy/portal/Caddyfile:61`). `/ws/volta` phải thêm.
+- **Con trỏ "khoá chỉ thêm khi cổng có game" sai dòng.** Là [`go88/HOP-DONG-DANG-NHAP.md`](go88/HOP-DONG-DANG-NHAP.md):255-256, không phải :213.
+- **DOI-CHIEU §7.3 câu 6** (token sảnh sống bao lâu) đã có lời đáp: chữ ký `sg_` sống bằng phiên đăng nhập, không có hạn riêng
+  (`backend/src/Platform.Infrastructure/Identity/PostgresIdentityService.cs:691-712`). Socket Volta dựng URL một lần vẫn dùng được tới khi
+  đăng xuất.
