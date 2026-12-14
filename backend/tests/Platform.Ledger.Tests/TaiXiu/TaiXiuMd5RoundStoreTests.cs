@@ -834,6 +834,50 @@ public sealed class TaiXiuMd5RoundStoreTests(PostgresFixture fixture)
     }
 
     /// <summary>
+    /// The round checks of the house-banked games read the live rounds and those that ended in the window (M4 N1, the lead's plan approval
+    /// 2026-12-15; <see cref="LedgerReconciler.HouseFundCheckWindow"/>): a round that ended before it is not read again — what was
+    /// reported of it while it was recent (the theory above) no longer is — unless the fund moves for it again.
+    /// </summary>
+    [Fact]
+    public async Task A_round_that_ended_before_the_window_is_not_read_again_unless_the_fund_moves_for_it_again()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var (world, _, settled, _) = await MixedAsync(db);
+        await AssertCleanAsync(world);
+        var fundEntriesOfTheRound =
+            $"""
+            account_id = (SELECT account_id FROM game.house_fund)
+              AND transaction_id IN (SELECT id FROM ledger.transaction WHERE reference_kind = {(short)LedgerReferenceKind.GameRound} AND reference_id = {settled})
+            """;
+
+        // Ended three hours ago, and its book and a position rewritten since. Three of these checks would see it while it was recent
+        // (Md5BookIsItsBets, Md5PayoutFollowsItsDice, HouseFundRoundNetsItsOutcome); none reads it now. The position stays reported by
+        // the family's own check, which reads every round: the window narrows what these checks read, not what the run guards.
+        await world.CorruptAsync(
+            $"""
+            UPDATE game.round
+               SET opens_at = opens_at - interval '3 hours', closes_at = closes_at - interval '3 hours',
+                   closed_at = closed_at - interval '3 hours', settled_at = settled_at - interval '3 hours'
+             WHERE id = {settled};
+            UPDATE ledger.entry SET created_at = created_at - interval '3 hours' WHERE {fundEntriesOfTheRound};
+            UPDATE game.taixiu_md5_round SET reserve = reserve + 1 WHERE round_id = {settled};
+            UPDATE game.round_player SET payout = payout + 1 WHERE round_id = {settled} AND payout > 0;
+            """,
+            Ct);
+        Assert.Equivalent(
+            new[] { (ReconciliationCheck.RoundPaidEachPlayerItsOutcome, (long?)settled) },
+            (await world.ReconcileAsync(Ct)).Violations.Select(v => (v.Check, v.Subject)).ToArray(),
+            strict: true);
+
+        // The fund moves for it again (an entry of the fund made now that names it): the fund's net of the round is read again.
+        await world.CorruptAsync($"UPDATE ledger.entry SET created_at = clock_timestamp() WHERE {fundEntriesOfTheRound}", Ct);
+        Assert.Equivalent(
+            new[] { (ReconciliationCheck.RoundPaidEachPlayerItsOutcome, (long?)settled), (ReconciliationCheck.HouseFundRoundNetsItsOutcome, (long?)settled) },
+            (await world.ReconcileAsync(Ct)).Violations.Select(v => (v.Check, v.Subject)).ToArray(),
+            strict: true);
+    }
+
+    /// <summary>
     /// One database with a round of each version: Tài Xỉu (100) settled, MD5 (2100) settled with a result set, and MD5 live with bets on
     /// both sides.
     /// </summary>

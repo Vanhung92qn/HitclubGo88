@@ -19,6 +19,31 @@ public sealed partial class LedgerReconciler
     // as the independent witness of the game, not read from it — a change of the game's number shows here until this one follows.
     private const int Md5WinReturnBasisPoints = 19_800;
 
+    /// <summary>
+    /// How far back the round checks of the house-banked games read the rounds that ended (settled or voided); live ones are read
+    /// whenever they opened. As the crowd's (<see cref="CrowdCheckWindow"/>): what these checks read of a round no longer changes once it
+    /// has ended, so a round read while recent — at every run, every 5 minutes — is checked for good, and a run reads a few hours of
+    /// rounds instead of the 30 days P7b keeps (a round every 65 s: ~40,000). No longer changes: a bet and a position are written only while
+    /// their round is open (V009, for every role), its dice and close time once drawn never (V006), and the ledger is append-only. Not the
+    /// book: the runtime role may still write a commitment's returns and reserve whatever the status (V581) — a rewrite after the end moves
+    /// no money (the escrow is emptied at the end; <see cref="HouseFundRoundNetSql"/> holds what the fund moved) and is reported while the
+    /// round is in the window, not after.
+    /// </summary>
+    internal const string HouseFundCheckWindow = "2 hours";
+
+    // The rounds those checks read: every live round of a house-banked game (uq_round_live: one a game), whenever it opened, and those
+    // that ended in the window (ix_round_ended). Before 2026-12-15 (M4, N1) every round of the game, at every run.
+    private const string HouseBankedRecentRounds = $"""
+        SELECT r.id
+          FROM game.round AS r
+         WHERE r.status IN (1, 2, 5) AND EXISTS (SELECT 1 FROM game.house_fund AS hf WHERE hf.game_id = r.game_id)
+        UNION
+        SELECT r.id
+          FROM game.round AS r
+         WHERE r.status IN (3, 4) AND coalesce(r.settled_at, r.voided_at) >= clock_timestamp() - interval '{HouseFundCheckWindow}'
+           AND EXISTS (SELECT 1 FROM game.house_fund AS hf WHERE hf.game_id = r.game_id)
+        """;
+
     // Live (open, closed, frozen to void): the escrow holds the bets and the reserve the commitment's book says. A round without a
     // commitment is held to its bets alone, and reported by Md5CommitmentSql.
     private static readonly string HouseFundRoundEscrowSql = $$"""
@@ -36,13 +61,15 @@ public sealed partial class LedgerReconciler
          LIMIT $1
         """;
 
-    // The book, every commitment (its round's bets are kept as long as it is): numeric, as the rules' Int128.
+    // The book of each round read (HouseBankedRecentRounds; its bets are kept as long as it is): numeric, as the rules' Int128. A
+    // commitment whose round is no house-banked game's is Md5CommitmentSql's to report.
     private static readonly string Md5BookSql = $$"""
         SELECT c.round_id,
                format('round %s of game %s: its book says Tài returns %s, Xỉu %s and a reserve of %s; its bets call for %s, %s and %s',
                       c.round_id, c.game_id, c.return_tai, c.return_xiu, c.reserve, k.tai, k.xiu, greatest(0, greatest(k.tai, k.xiu) - k.staked)),
                count(*) OVER ()
-          FROM game.taixiu_md5_round AS c
+          FROM ({{HouseBankedRecentRounds}}) AS w
+          JOIN game.taixiu_md5_round AS c ON c.round_id = w.id
          CROSS JOIN LATERAL (SELECT coalesce(sum(div(b.amount::numeric * {{Md5WinReturnBasisPoints}}, {{BasisPoints.Whole}}))
                                                  FILTER (WHERE b.side = {{(byte)Side.Tai}}), 0) AS tai,
                                     coalesce(sum(div(b.amount::numeric * {{Md5WinReturnBasisPoints}}, {{BasisPoints.Whole}}))
@@ -56,14 +83,15 @@ public sealed partial class LedgerReconciler
         """;
 
     // Each position of a round with dice, against those dice: Tài wins a total above 10 (Dice.cs). A position without its outcome fails
-    // here too (IS DISTINCT FROM): the balanced game's RoundOutcomeSql, which would report it, passes these rounds by.
+    // here too (IS DISTINCT FROM): the balanced game's RoundOutcomeSql, which would report it, passes these rounds by. The rounds read:
+    // HouseBankedRecentRounds.
     private static readonly string Md5PayoutSql = $$"""
         SELECT r.id,
                format('round %s of game %s (session %s, dice %s-%s-%s): %s positions do not hold what these dice return, the first is player %s',
                       r.id, r.game_id, r.sid, r.die1, r.die2, r.die3, count(*), min(p.player_id)),
                count(*) OVER ()
-          FROM game.house_fund AS f
-          JOIN game.round AS r ON r.game_id = f.game_id AND r.status IN (2, 3)
+          FROM ({{HouseBankedRecentRounds}}) AS w
+          JOIN game.round AS r ON r.id = w.id AND r.status IN (2, 3)
           JOIN game.round_player AS p ON p.round_id = r.id
          CROSS JOIN LATERAL (SELECT coalesce(sum(div(b.amount::numeric * {{Md5WinReturnBasisPoints}}, {{BasisPoints.Whole}})), 0) AS returned
                                FROM game.bet AS b
@@ -97,14 +125,23 @@ public sealed partial class LedgerReconciler
         """;
 
     // Each round's transactions, by the reference index; the fund's entry in each by uq_entry_transaction_account. Settled: the fund gave
-    // the reserve to the bets and took the stakes and the reserve less the payouts back — net, the stakes less the payouts.
+    // the reserve to the bets and took the stakes and the reserve less the payouts back — net, the stakes less the payouts. The rounds
+    // read: HouseBankedRecentRounds, and every round a fund entry made in the window names — the fund moving again for a round that
+    // ended long ago (a second settlement under another key, say) brings it back, whenever it ended.
     private static readonly string HouseFundRoundNetSql = $$"""
         SELECT r.id,
                format('round %s of game %s (session %s, status %s): its transactions moved the fund by %s, its state calls for %s',
                       r.id, r.game_id, r.sid, r.status, coalesce(x.moved, 0), due.amount),
                count(*) OVER ()
-          FROM game.house_fund AS f
-          JOIN game.round AS r ON r.game_id = f.game_id
+          FROM ({{HouseBankedRecentRounds}}
+                UNION
+                SELECT t.reference_id
+                  FROM game.house_fund AS hf
+                  JOIN ledger.entry AS e ON e.account_id = hf.account_id AND e.created_at >= clock_timestamp() - interval '{{HouseFundCheckWindow}}'
+                  JOIN ledger.transaction AS t ON t.id = e.transaction_id
+                 WHERE t.reference_kind = {{(short)LedgerReferenceKind.GameRound}}) AS w
+          JOIN game.round AS r ON r.id = w.id
+          JOIN game.house_fund AS f ON f.game_id = r.game_id
           LEFT JOIN game.taixiu_md5_round AS c ON c.round_id = r.id
           LEFT JOIN LATERAL (SELECT sum(e.amount) AS moved
                                FROM ledger.transaction AS t
@@ -120,7 +157,9 @@ public sealed partial class LedgerReconciler
          LIMIT $1
         """;
 
-    // The fund's every entry (by uq_entry_account_seq), each move done, each transaction referenced as a move, and the funds themselves.
+    // The fund's entries made in the window (by uq_entry_account_seq: an entry never changes once made, so one read while recent is read
+    // for good — before 2026-12-15, M4 N1, every entry at every run), each move done, each transaction referenced as a move, and the funds
+    // themselves.
     private static readonly string HouseFundMovesSql = $$"""
         SELECT v.subject, v.detail, count(*) OVER ()
           FROM (SELECT f.game_id::bigint AS subject,
@@ -141,7 +180,7 @@ public sealed partial class LedgerReconciler
                               t.id, t.kind, t.idempotency_key, coalesce(t.reference_kind::text, '-'), coalesce(t.reference_id::text, '-'),
                               f.game_id, e.amount)
                   FROM game.house_fund AS f
-                  JOIN ledger.entry AS e ON e.account_id = f.account_id
+                  JOIN ledger.entry AS e ON e.account_id = f.account_id AND e.created_at >= clock_timestamp() - interval '{{HouseFundCheckWindow}}'
                   JOIN ledger.transaction AS t ON t.id = e.transaction_id
                   LEFT JOIN game.round AS r
                          ON t.reference_kind = {{(short)LedgerReferenceKind.GameRound}} AND r.id = t.reference_id

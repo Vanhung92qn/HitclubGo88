@@ -3,6 +3,60 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Tài Xỉu MD5 bước M4.5 (nợ N1): cửa sổ đối soát cho các bài theo ván của game nhà cái ăn (nhánh `portal/tx-md5`)
+
+- **Vì sao:** nợ N1 từ M1. Lead (Q3 của plan M4): làm trong M4, bước 5, theo khuôn `LedgerReconciler.Crowd`; ghi số đo trước/sau trên DB
+  vài nghìn ván. Bốn bài đọc lại MỌI ván 2100 mỗi lượt (5 phút). P7b giữ 30 ngày, một ván 65 s ⇒ ~40.000 ván.
+- **Tệp:** `LedgerReconciler.HouseFund.cs`: hằng `HouseFundCheckWindow` = "2 hours", đoạn SQL chung `HouseBankedRecentRounds`.
+- **Đọc gì:**
+  - Ván đang sống (1, 2, 5) của game có quỹ, bất kể mở lúc nào (`uq_round_live`), cộng ván kết thúc (3, 4) trong 2 giờ (`ix_round_ended`
+    trên `coalesce(settled_at, voided_at)`). Cửa sổ tính theo lúc KẾT THÚC, không theo lúc mở: ván đóng băng lâu rồi huỷ muộn vẫn được
+    đọc ở trạng thái cuối.
+  - `Md5BookSql`, `Md5PayoutSql`: tập ván trên.
+  - `HouseFundRoundNetSql`: tập ván trên + mọi ván mà một bút toán quỹ tạo trong 2 giờ có tham chiếu tới. Quỹ chuyển tiền lại cho một ván
+    cũ (vd. quyết toán lần hai bằng khoá khác) ⇒ ván đó được đọc lại, dù kết thúc lâu rồi.
+  - `HouseFundMovesSql`, nhánh "bút toán quỹ": chỉ bút toán tạo trong 2 giờ (`ledger.entry.created_at`).
+  - KHÔNG đổi: `Md5CommitmentSql` (đo: 1,8 ms ở 3.000 ván, dò chỉ mục từng ván; giữ để bảo đảm "mọi ván có cam kết" trên toàn bộ),
+    `HouseFundRoundEscrowSql` (vốn chỉ đọc ván sống).
+- **Vì sao đọc một lần lúc còn mới là đủ:** thứ các bài này đọc không đổi sau khi ván kết thúc.
+  - Cược và vị thế chỉ ghi được khi ván mở, với mọi vai trò (trigger V009).
+  - Xúc xắc và giờ đóng giữ nguyên khi đã rút (V006).
+  - Sổ cái chỉ thêm, không sửa.
+  - Đánh đổi (như bài đám đông): worker ngừng lâu hơn 2 giờ thì ván kết thúc trong lúc ngừng không được các bài này đọc. Báo động "đối soát
+    im" (`MaintenanceVerdict.ReconcileStale`, 25 phút với mặc định của job) kêu trước đó rất lâu.
+  - **Ngoại lệ ghi rõ trong mã:** sổ cam kết (`return_tai`, `return_xiu`, `reserve`) vai trò runtime vẫn UPDATE được ở mọi trạng thái
+    (V581:146). Sửa sau khi ván kết thúc không chuyển tiền (ký quỹ đã rút hết lúc kết thúc), nhưng chỉ bị báo trong cửa sổ. Muốn chặn hẳn
+    thì cần trigger như V009: chưa làm (ngoài phạm vi N1, báo lead).
+- **Số đo** (`Md5ReconcileProbe`, bài tạm chỉ chạy cục bộ, KHÔNG commit). Cách đo:
+  - 3.000 ván + 1 ván sống qua kho thật; mỗi ván 3 cược, 2 lô (9.002 cược, ~7.450 bút toán quỹ).
+  - Lùi giờ theo nhịp production (65 s một ván) ⇒ 110 ván kết thúc trong 2 giờ.
+  - `VACUUM ANALYZE`. Mỗi câu `EXPLAIN (ANALYZE, BUFFERS)` 6 lần qua vai runtime, bỏ lần đầu, lấy trung vị.
+
+  | Bài | Trước (ms) | Sau (ms) | Khối đọc trước → sau |
+  |---|---|---|---|
+  | `HouseFundRoundNetSql` | 37,0 | 4,3 | 50.950 → 7.060 |
+  | `Md5PayoutSql` | 26,4 | 1,6 | 32.822 → 2.819 |
+  | `HouseFundMovesSql` | 14,6 | 2,7 | 45.372 → 2.369 |
+  | `Md5BookSql` | 7,4 | 1,9 | 11.977 → 3.092 |
+  | `Md5CommitmentSql` (không đổi) | 1,8 | 1,8 | 283 → 283 |
+  | **Bốn bài có cửa sổ, cộng lại** | **85,4** | **10,5** | |
+
+  - Trước: tuyến tính theo số ván ⇒ ~40.000 ván ≈ 1,1 s mỗi lượt. Sau: chỉ theo số ván trong 2 giờ (~110), không theo tổng số ván.
+  - Cả lượt đối soát (trung vị 3 lượt): 357 → 443 ms. Chủ yếu là các bài khác cộng nhiễu máy (lượt đầu 914 ms) ⇒ không dùng để khẳng định.
+  - Tải máy lúc đo: CPU 40 % (trước), 66 % (sau); RAM trống ~6 GB / 32 GB.
+- **Bài mới** `A_round_that_ended_before_the_window_is_not_read_again_unless_the_fund_moves_for_it_again`:
+  - Ván 2100 đã quyết toán, lùi 3 giờ (cả bút toán quỹ), sửa `reserve` và một `payout`. Chỉ `RoundPaidEachPlayerItsOutcome` báo — bài
+    của họ Tài Xỉu, đọc mọi ván, nên vị thế vẫn được canh. Ba bài có cửa sổ im.
+  - Đưa bút toán quỹ của ván đó về "bây giờ" ⇒ `HouseFundRoundNetsItsOutcome` báo thêm.
+  - Ma trận hỏng có sẵn (`The_reconciliation_reports_what_a_bug_upstream_would_leave`) vẫn xanh: ván "settled" vừa kết thúc nằm trong cửa sổ.
+- **Đột biến** (đều đỏ, khôi phục, xanh lại trên build `--no-incremental`):
+  - **N1a** bỏ nhánh ván sống + **N1c** bỏ tập "bút toán quỹ trong cửa sổ" (chạy chung, đỏ ở bài khác nhau): ba ca "live" của ma trận đỏ
+    (`Md5BookIsItsBets` ×2, `HouseFundRoundNetsItsOutcome`); bài mới đỏ ở bước 2 (dòng 874: thiếu `HouseFundRoundNetsItsOutcome`).
+  - **N1b** bỏ giới hạn giờ (`>= '-infinity'`): bài mới đỏ ở bước 1 (dòng 867): `Md5BookIsItsBets`, `Md5PayoutFollowsItsDice`,
+    `HouseFundRoundNetsItsOutcome` đọc lại ván cũ.
+- **Kiểm xanh:** build solution `--no-incremental` 0/0. Ledger 54/54 (`TaiXiuMd5RoundStoreTests`, `TaiXiuMd5CompactionTests`,
+  `HouseFundMoveServiceTests`, `HouseFundAdminSchemaTests`). Admin 6/6 (`HouseFundEndpointTests`, `TaiXiuMd5LeverEndpointTests`).
+
 ## 2026-12-15 — Tài Xỉu MD5 bước M4.4: trang admin 2100 và e2e qua trình duyệt (nhánh `portal/tx-md5`)
 
 - **Vì sao:** plan M4, bước 4. Trang theo khuôn Sun Rồng bản 2. Trang chỉ hiện ở cổng chạy 2100 (Q1, P2: đọc `/api/admin/portal-games`).
