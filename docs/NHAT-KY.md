@@ -3,6 +3,34 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Bài socket Tài Xỉu đời B: lượt đóng bị kể lại khi máy nặng (nhánh `portal/mini-genb`)
+
+- **Việc** (lead cổng giao, chọn cách C'): `A_generation_b_tai_xiu_pop_is_told_in_its_1003…` (C4b) đỏ một lần lúc máy tải ~13:
+  sau `1004` tới `1005` (`gS` 3), không phải `1003`.
+- **Gốc**: không phải lỗi server.
+  - Narrator thấy lượt đóng trễ hơn `RetoldAfter` (700 ms, đo trên đồng hồ DB) thì KỂ LẠI (`TaiXiuNarrator.CloseAsync`) và không dựng
+    `1003` nào cho ván đó.
+  - Zone nhận snapshot: `1004` riêng của người cược trước, rồi `1005` có xúc xắc ở gốc.
+  - Cách vá ban đầu ("chờ `1003`, bỏ qua `1005`") sẽ treo 60 s.
+- **Tệp**: `tests/Platform.GameHost.Tests/SocketGatewayTests.GenerationBTaiXiu.cs`, chỉ test. Hai bài đóng ván, cả bài không hũ, đi
+  cùng một đường: `CloseResultAsync` nhận `1003` hoặc `1005`, ghi ra output của bài "close retold, 1003 unchecked this run" hay "close
+  told live, 1003 checked".
+  - Đường `1003`: khẳng định như cũ.
+  - Đường kể lại (`AssertRetold`):
+    - `1004` của người cược tới trước;
+    - `1005` có `gS` 3, `d1`–`d3` đúng và `tJpV` = quỹ sau nổ;
+    - `317` tới sau `1005`;
+    - `1013` rỗng trước quyết toán và liệt kê lượt nổ sau đó.
+- **Kiểm**: chạy thẳng tệp exe của bài (`-showLiveOutput`) để thấy output của bài xanh.
+  - R0, dò: `RetoldAfter = 0`, mọi lượt đóng bị kể lại ⇒ hai bài XANH qua đường kể lại.
+  - Đột biến, cùng `RetoldAfter = 0`:
+    - R1: snapshot không có `1004` ⇒ ĐỎ.
+    - R3: nhãn quỹ là quỹ TRƯỚC nổ ⇒ ĐỎ: 100000400 thay 50000000.
+    - R2: nhãn quỹ giữ số cũ ⇒ XANH. Đột biến này tương đương: nhãn trước lúc đóng đã ở mức mầm, bằng quỹ sau nổ. Đã thay bằng R3.
+  - Năm lượt sạch trên build `--no-incremental`, CPU 26–76 % vì phiên khác đang chạy: 5/5 xanh, cả hai bài đều đi đường `1003`.
+- **Nợ** (lead ghi, làm sau C8, đề xuất trước khi làm): khi lượt đóng bị kể lại, client đời B mất hoạt cảnh nổ hũ của ván, vì
+  snapshot không mang `iJp`/`jpV`. Xem có nên đưa hai ô này vào snapshot `gS` 3.
+
 ## 2026-12-14 — Lead: gộp và deploy chuỗi So luật A (Aviator 2506 + Mậu Binh M1–M3, V573) và C7 (lịch sử, bảng hũ, xếp hạng đời B); cấp số; duyệt plan
 
 - **Gộp:**

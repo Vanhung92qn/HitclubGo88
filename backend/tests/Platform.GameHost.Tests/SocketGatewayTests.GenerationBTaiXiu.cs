@@ -18,7 +18,8 @@ namespace Platform.GameHost.Tests;
 /// (TRH:54-61) — through a whole round: 1005 with the jackpot label (its seed, the owner's numbers of V577), the bet's 1000, the totals' 1008, 1004 BEFORE 1003
 /// (HDTX §3.3), 1003 with <c>tJpV</c> (TXC:729), and the card socket's 317 of the settlement after the 1003 (measured). 1006 stops the
 /// pushes. The next round's 1002 is the narrator's test on the database (TaiXiuNarrationTests): this host's clock runs ahead once a
-/// round is played out here, and an opening seen late is retold as a snapshot. Sunwin's host still routes no cmd written as a string.
+/// round is played out here, and an opening seen late is retold as a snapshot — as a close is on a loaded machine, which both
+/// close tests take either way (CloseResultAsync). Sunwin's host still routes no cmd written as a string.
 /// </summary>
 public sealed partial class SocketGatewayTests
 {
@@ -79,19 +80,27 @@ public sealed partial class SocketGatewayTests
         await SendTextAsync(peek, TaiXiuText("\"1007\"", $$""" "sid":"{{round.Sid - 1}}","aid":"1" """));
         Assert.Equal($$"""[5,{"cmd":1007,"ended":false,"sid":{{round.Sid}},"bs":[]}]""", await ReceiveTextAsync(peek));
 
-        // The close: 1004 then 1003 (HDTX §3.3), on the database's settlement 9 s later the card socket's 317 — measured.
+        // The close: 1004 then 1003 (HDTX §3.3) — or, the close seen late, 1004 then its retell's 1005 (CloseResultAsync) —, on the
+        // database's settlement 9 s later the card socket's 317 — measured.
         var clock = Stopwatch.StartNew();
         var pushed = ReceiveTextAtAsync(card, clock, TimeSpan.FromSeconds(60));
         var playing = PlayOutAsync(host, round);
         var settlement = await ReceiveTextAsync(mini);
-        var result = await ReceiveTextAtAsync(mini, clock, TimeSpan.FromSeconds(60));
+        var result = await CloseResultAsync(mini, clock);
         var played = await playing;
         var dice = played.Dice!.Value;
         var position = (await new TaiXiuWorld(host.Db).Store.ReadPositionsAsync(round.Id, Ct)).Single(p => p.PlayerId == tai.PlayerId);
         var returned = position.Refund!.Value + position.Payout!.Value;
         Assert.Equal(10_000L, position.Refund!.Value);
         Assert.Equal($$"""[5,{"cmd":1004,"G":0,"GX":{{returned}},"gR":10000,"gB":30000,"gBB":20000}]""", settlement);
-        Assert.Equal($$"""[5,{"cmd":1003,"d1":{{dice.First}},"d2":{{dice.Second}},"d3":{{dice.Third}},"tJpV":50000000,"iJp":false,"jpV":0}]""", result.Frame);
+        if (result.Retold)
+        {
+            AssertRetold(result.Frame, (dice.First, dice.Second, dice.Third), pool: 50_000_000);
+        }
+        else
+        {
+            Assert.Equal($$"""[5,{"cmd":1003,"d1":{{dice.First}},"d2":{{dice.Second}},"d3":{{dice.Third}},"tJpV":50000000,"iJp":false,"jpV":0}]""", result.Frame);
+        }
 
         // The window opened in the result phase (HDTX §3.1): the dice at its root, the player's own bet with what the round returned.
         await SendTextAsync(mini, TaiXiuText(1005));
@@ -105,9 +114,10 @@ public sealed partial class SocketGatewayTests
         var balance = await pushed;
         Assert.Equal(await BalancesPushedAsync(host, tai.PlayerId), balance.Frame);
         TestContext.Current.TestOutputHelper?.WriteLine(
-            $"1003 at {result.At.TotalMilliseconds:F0} ms, the settlement's 317 at {balance.At.TotalMilliseconds:F0} ms after the close was asked");
-        // The settlement is RoundDriver.SettleDelay after the close on the database's clock: its 317 comes after the 1003.
-        Assert.True(balance.At > result.At, $"317 at {balance.At}, 1003 at {result.At}");
+            $"{(result.Retold ? "1005" : "1003")} at {result.At.TotalMilliseconds:F0} ms, the settlement's 317 at {balance.At.TotalMilliseconds:F0} ms after the close was asked");
+        // The settlement is RoundDriver.SettleDelay after the close on the database's clock: its 317 comes after the 1003, or the 1005
+        // told in its place.
+        Assert.True(balance.At > result.At, $"317 at {balance.At}, the close's frame at {result.At}");
 
         // The session, ended, asked with strings: its detail.
         await SendTextAsync(peek, TaiXiuText("\"1007\"", $$""" "sid":"{{round.Sid}}","aid":"1" """));
@@ -136,7 +146,8 @@ public sealed partial class SocketGatewayTests
     /// player 30,000 there against 20,000 on Xỉu — 10,000 back, 20,000 matched a side, 400 into the pool. The 1003 lays 6-6-6 with
     /// <c>iJp</c> true and what popped, the label at the seed. A 1013 before the settlement lists nothing (the round has not ended); the
     /// card socket's 317 come after the 1003 and the last one holds the share; the 1013 after lists the pop, the player's match as the
-    /// 1007 of the session shows it.
+    /// 1007 of the session shows it. A close the narrator saw late is retold, as on a loaded machine: the 1004 then a 1005 in place of
+    /// the 1003 (<see cref="CloseResultAsync"/>), and the rest holds the same.
     /// </summary>
     [Fact]
     public async Task A_generation_b_tai_xiu_pop_is_told_in_its_1003_paid_in_a_317_after_it_and_listed_by_1013_once_its_round_ended()
@@ -167,8 +178,17 @@ public sealed partial class SocketGatewayTests
         var clock = Stopwatch.StartNew();
         var playing = PlayOutAsync(host, round);
         var settlement = (await UntilCommandAsync(mini, 1004))[^1];
-        var result = await ReceiveTextAtAsync(mini, clock, TimeSpan.FromSeconds(60));
-        Assert.Equal("""[5,{"cmd":1003,"d1":6,"d2":6,"d3":6,"tJpV":50000000,"iJp":true,"jpV":50000400}]""", result.Frame);
+        var result = await CloseResultAsync(mini, clock);
+        if (result.Retold)
+        {
+            // Told late: the 1005 shows the dice and the pool the pop left — at its seed —, never the pop (no iJp, no jpV in a snapshot).
+            AssertRetold(result.Frame, (6, 6, 6), pool: 50_000_000);
+        }
+        else
+        {
+            Assert.Equal("""[5,{"cmd":1003,"d1":6,"d2":6,"d3":6,"tJpV":50000000,"iJp":true,"jpV":50000400}]""", result.Frame);
+        }
+
         var position = (await new TaiXiuWorld(host.Db).Store.ReadPositionsAsync(round.Id, Ct)).Single(p => p.PlayerId == tai.PlayerId);
         var returned = position.Refund!.Value + position.Payout!.Value;
         Assert.Equal($$"""[5,{"cmd":1004,"G":0,"GX":{{returned}},"gR":10000,"gB":30000,"gBB":20000}]""", settlement);
@@ -182,7 +202,8 @@ public sealed partial class SocketGatewayTests
 
         var settled = await playing;
         Assert.Equal(RoundStatus.Settled, settled.Status);
-        // HDTX §5: every 317 of the round comes after its 1003 — the pop's transfer, then the settlement —; the last holds both.
+        // HDTX §5: every 317 of the round comes after its 1003 — or the 1005 told in its place —, the pop's transfer, then the
+        // settlement; the last holds both.
         var expected = await BalancesPushedAsync(host, tai.PlayerId);
         var pushes = new List<(string Frame, TimeSpan At)>();
         while (pushes.Count == 0 || pushes[^1].Frame != expected)
@@ -191,7 +212,7 @@ public sealed partial class SocketGatewayTests
             pushes.Add(await ReceiveTextAtAsync(card, clock, TimeSpan.FromSeconds(60)));
         }
 
-        Assert.All(pushes, push => Assert.True(push.At > result.At, $"317 at {push.At}, 1003 at {result.At}"));
+        Assert.All(pushes, push => Assert.True(push.At > result.At, $"317 at {push.At}, the close's frame at {result.At}"));
         Assert.All(pushes, push => Assert.Equal(317, JsonNode.Parse(push.Frame)![1]!["cmd"]!.GetValue<long>()));
         Assert.Equal(
             Gold(afterBet) + returned + 50_000_400,
@@ -216,6 +237,32 @@ public sealed partial class SocketGatewayTests
 
     /// <summary>The <c>gold</c> of a 317 frame.</summary>
     private static long Gold(string frame) => JsonNode.Parse(frame)![1]!["As"]!["gold"]!.GetValue<long>();
+
+    /// <summary>
+    /// The frame after a bettor's 1004 at the close, and when it came on <paramref name="clock"/>: the 1003, the close told as it
+    /// happened — or the 1005 of its retell, the close seen later than <see cref="TaiXiuNarrator.RetoldAfter"/> on the database's
+    /// clock, as on a loaded machine. A retold close is no 1003 at all: the narrator retells it and tells nothing else of it
+    /// (TaiXiuNarrator.CloseAsync), and the snapshot it pushes has the bettor's own 1004 first. The test's output says which.
+    /// </summary>
+    private static async Task<(string Frame, TimeSpan At, bool Retold)> CloseResultAsync(WebSocket mini, Stopwatch clock)
+    {
+        var (frame, at) = await ReceiveTextAtAsync(mini, clock, TimeSpan.FromSeconds(60));
+        var command = JsonNode.Parse(frame)![1]!["cmd"]!.GetValue<long>();
+        Assert.True(command is 1003 or 1005, $"Neither the close's 1003 nor its retell's 1005: {frame}");
+        var retold = command == 1005;
+        TestContext.Current.TestOutputHelper?.WriteLine(retold ? "close retold, 1003 unchecked this run" : "close told live, 1003 checked");
+        return (frame, at, retold);
+    }
+
+    /// <summary>A retell's 1005 at the close (HDTX §3.1): the result phase, the round's dice at its root, the pool's label.</summary>
+    private static void AssertRetold(string frame, (int First, int Second, int Third) dice, long pool)
+    {
+        var snapshot = JsonNode.Parse(frame)![1]!.AsObject();
+        Assert.Equal(1005, snapshot["cmd"]!.GetValue<long>());
+        Assert.Equal(3, snapshot["gS"]!.GetValue<long>());
+        Assert.Equal(dice, (snapshot["d1"]!.GetValue<int>(), snapshot["d2"]!.GetValue<int>(), snapshot["d3"]!.GetValue<int>()));
+        Assert.Equal(pool, snapshot["tJpV"]!.GetValue<long>());
+    }
 
     /// <summary>Sunwin's client writes every cmd as a number: on its host a cmd written as a string is no command — nothing answers it.</summary>
     [Fact]
