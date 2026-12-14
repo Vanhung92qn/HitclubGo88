@@ -3,6 +3,24 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Cổng Hitclub/Go88, làn Live đời B: L2b — luật Tài Xỉu Live 2305 và Xóc Đĩa Live 2306 theo ảnh luật client
+
+- **Việc:** hai bản `ILiveRules` cho hai game Live đời B (`docs/cong/THIET-KE-LIVE-DOI-B.md` §4 L2b), hai dòng `LiveRulesCatalog`. Công tắc
+  V587 vẫn đóng; nguồn chưa ghi ván 2305 / 2306 (L3) ⇒ chưa có ván nào của ta mở, không đổi gì trên production.
+- **Tệp chính:** `Games.TaiXiu/LiveBigSmall/TaiXiuLiveBigSmallRules.cs`; `Games.XocDia/LiveSevenGates/XocDiaLiveSevenGate.cs`,
+  `XocDiaLiveSevenGatesRules.cs`; `Platform.Infrastructure/Games/Live/Money/LiveRulesCatalog.cs`; bài `TaiXiuLiveBigSmallRulesTests`,
+  `XocDiaLiveSevenGatesRulesTests`, `Platform.Ledger.Tests/Live/Money/LiveGenBRulesMoneyTests`.
+- **Nghiệp vụ** (ảnh luật `TaiXiuLiveFaq.png` / `XDLiveFaq.png`, cùng byte ở Hitclub và Go88; chủ 14/12 "có trong ảnh thì bắt buộc theo"):
+  - TX 2305: Tài / Xỉu trả 1,97 gồm vốn, bộ ba theo tổng, không phế, không giữ cả hai cửa (như 305).
+  - XĐ 2306: bảng ảnh gồm vốn 1:2 / 1:2,65 / 1:4 / 1:16. Phế 2 % trên phần lời vào tài khoản phế, trong cùng giao dịch quyết toán (lead cổng
+    chốt cách B 14/12). Cược 1 000 nhận 1 980 / 2 617 / 3 940 / 15 700. Được cược cả Chẵn lẫn Lẻ (như 306). Kết quả = số đỏ như
+    `HitResultParser` lưu.
+  - Cả hai: tối thiểu / bước 1 000 (chip nhỏ nhất của cả hai client), trần 5·10^14 mỗi cửa / ván.
+- **Đánh đổi:** sáu cửa XĐ giữ số của 306 (đối soát, lịch sử, trang admin đọc cùng số), cửa thứ bảy = 7; `eid` 0..6 của client ánh xạ ở tầng
+  dây (L4). Bộ đọc kết quả viết riêng trong mỗi bản, không gọi sang bản Sunwin (`CLAUDE.md` §2).
+- **Cạm bẫy / phát hiện:** khi đọc client cho L2b, bản V2 của controller XĐ và bảng ký hiệu trong ảnh luật cùng nghiêng về "`d1` = số đồng
+  TRẮNG" (chi tiết: thiết kế §7 đo 1). Nếu video xác nhận thì sửa một chỗ ở `HitResultParser`, không sửa luật. Tới lúc đó công tắc 2306 vẫn đóng.
+
 ## 2026-12-14 — Cổng Hitclub/Go88, làn Live đời B: bài "seed chết" của L2c chập chờn khi máy quá tải — giữ đồng hồ giả lúc kết nối còn mở
 
 - **Lỗi:** `HitFeedConnectionTests.Connections_the_upstream_ends_in_seconds_say_a_dead_seed…` đỏ 1 / 3 lần lúc máy chạy CPU 100 % (thấy 4 kết

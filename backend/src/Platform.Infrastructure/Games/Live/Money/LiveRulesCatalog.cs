@@ -33,6 +33,9 @@ public sealed class LiveRulesCatalog : ILiveRulesCatalog
         [313] = new global::Games.Volta.Classic.VoltaClassicRules(),
         [325] = new global::Games.Volta.Balance.VoltaBalanceRules(),
         [435] = new global::Games.Roulette.Live.RouletteLiveRules(),
+        // The gen-B portals' versions (docs/cong/THIET-KE-LIVE-DOI-B.md, step L2b): played on the HITCLUB dealer tables, switches closed (V587).
+        [2305] = new global::Games.TaiXiu.LiveBigSmall.TaiXiuLiveBigSmallRules(),
+        [2306] = new global::Games.XocDia.LiveSevenGates.XocDiaLiveSevenGatesRules(),
     };
 
     public ILiveRules? RulesOf(short gameId) => All.GetValueOrDefault(gameId);

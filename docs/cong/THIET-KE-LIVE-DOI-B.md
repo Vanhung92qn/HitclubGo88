@@ -130,6 +130,22 @@ Thứ tự gộp: L2d vào Sunwin TRƯỚC mọi thứ ghi ván 2305 / 2306 (§5
   - Verify: test thuần mọi kết quả (TX 216 bộ ba, XĐ 5 kết quả) × mọi cửa đúng bảng chủ chốt; tiền nguyên, phần lẻ theo quy tắc chung của
     lớp tiền (`LiveSettlement`); trả tối đa ≤ 2^53 − 1. Quyết toán trên PG thật một ván mỗi game, sổ cân, đối soát sạch.
   - Đột biến: đổi một tỉ lệ ⇒ bài bảng đỏ; đảo đỏ / trắng ở luật XĐ ⇒ bài 3Đ1T / 1Đ3T đỏ.
+  - **Đã làm** (14/12; cách ghi phế lead cổng chốt 14/12, §6 câu 1):
+    - `Games.TaiXiu/LiveBigSmall/TaiXiuLiveBigSmallRules.cs`: 2 cửa theo `Side` của họ (1 Tài, 2 Xỉu = `eid` client), 19 700, bộ ba theo tổng
+      (`Dice.Winner`), `RakeBp` 0, cấm giữ cả hai cửa như 305.
+    - `Games.XocDia/LiveSevenGates/XocDiaLiveSevenGate.cs` + `XocDiaLiveSevenGatesRules.cs`: 7 cửa, sáu cửa giữ số của 306 (Chẵn 1 · Lẻ 2 ·
+      4 Đỏ 3 · 4 Trắng 4 · 3 Đỏ 1 Trắng 5 · 1 Đỏ 3 Trắng 6), 2 Đỏ 2 Trắng = 7; thắng theo `Gates.Wins` của họ (số trắng = 4 − số đỏ); `Returns` =
+      bảng ảnh gồm vốn 20 000 / 26 500 / 40 000 / 160 000, `RakeBp` 200 trên phần lời; không cặp cấm như 306. Tên cửa theo client
+      (`TableCellLSHXocDiaLive.ts:95-111` của cả hai).
+    - Cả hai: tối thiểu và bước 1 000 (chip nhỏ nhất, như nhau ở Hitclub và Go88: TX `T095/TXController.ts:108, 280-282`; XĐ
+      `T775` / `T774 XDLiveController.ts:211`, `T770` / `T769 XDLiveControllerV2.ts:223-224`); trần 5·10^14 mỗi cửa và mỗi ván (16 × trần < 2^53 − 1).
+    - `LiveRulesCatalog`: `[2305]`, `[2306]`. Có luật thì host dựng bộ lái ván cho hai game, nhưng ván của ta chỉ mở khi công tắc mở
+      (`LiveBetStore.OpenNextAsync`: `GameSwitchStore.IsOpen`); công tắc V587 vẫn đóng, nguồn chưa ghi ván 2305 / 2306 (L3).
+    - Bài: `TaiXiuLiveBigSmallRulesTests` 24 (216 bộ ba, bộ ba theo tổng, chuỗi lạ, quyết toán 1 000 → 1 970, giới hạn, 2^53);
+      `XocDiaLiveSevenGatesRulesTests` 29 (5 kết quả × 7 cửa theo bảng ảnh; cược 1 000 nhận 1 980 / 2 617 / 3 940 / 15 700, phế 20 / 33 / 60 / 300;
+      phế trên lời, làm tròn xuống, phần lẻ ở lại với người chơi; 3Đ1T / 1Đ3T và 4Đ / 4T không đảo; 16 × trần); PG thật
+      `LiveGenBRulesMoneyTests` 3 (catalog; một ván TX; ba ván XĐ với dòng phế trên tài khoản phế trong giao dịch quyết toán của từng ván; sổ cân,
+      đối soát 0 vi phạm).
 - **L2c — `time_bet` và hạn cược ở `Hit/HitFeedClient.cs`.**
   - 15005 / 14005: `bet_close_at` = lúc nhận + `rmTSed` (thiếu thì `tFB`); `time_bet` = `tFB / 1000` (giây, `Sql/V352_live_round.sql:23`).
   - 15000 / 14000: đang cược khi `gS == 2 && rmT > 0` (§3 ý 3) ⇒ `bet_close_at` = lúc nhận + `rmT`; ngược lại `bet_close_at` = lúc nhận (đã
@@ -322,6 +338,10 @@ câu trả lời đó; câu 2, 5 lead cổng chốt 14/12; câu 4 (mã chuẩn) 
      (1 trắng 3 đỏ, 3 trắng 1 đỏ) 1:2 · Chẵn (2 đỏ 2 trắng, 4 đỏ, 4 trắng) 1:2 · 4 đỏ 1:16 · 4 trắng 1:16 · 1 trắng 3 đỏ 1:4 · 3 trắng 1 đỏ 1:4 ·
      2 đỏ 2 trắng 1:2.65. Ảnh KHÔNG nói phế tính trên tổng tiền trả hay trên tiền lời ⇒ lead cổng chốt: **2 % trên tiền lời**, nhãn là tổng:
      Chẵn / Lẻ 1,98 · 2Đ2T 2,617 · 3Đ1T / 1Đ3T 3,94 · 4Đ / 4T 15,7 (19 800 / 26 170 / 39 400 / 157 000 phần vạn). Nhãn phế: `pheXDLive` = "2".
+     **Cách ghi — lead cổng chốt 14/12 (cách B):** `Returns` = bảng ảnh gồm vốn (20 000 / 26 500 / 40 000 / 160 000) + `RakeBp` 200 trên phần lời,
+     vào tài khoản phế tường minh (`CLAUDE.md` §3.2 ý 7): ⌊cược × tỉ lệ⌋ rồi phế ⌊lời × 200 / 10 000⌋; phần lẻ của phép phế ở lại với người
+     chơi. Người chơi nhận đúng các nhãn trên với mọi cược bội 1 000. Luật chủ 14/12 "có trong ảnh thì bắt buộc theo" thắng quyết định 12/11
+     "không phế cho Live"; quyết định đó vẫn giữ cho 305 / 306 Sunwin.
    - Tiền: tỉ lệ là số nguyên phần vạn, chia làm tròn xuống, phần lẻ theo `LiveSettlement` (`CLAUDE.md` §3.2 ý 8).
    - XĐ: luật viết được ngay; chỉ dùng với công tắc đóng tới khi có §7 đo 1 (đỏ / trắng của `d1`).
 2. **Video — chốt (a) tắt** (lead cổng 14/12; không phải luật trong ảnh nên giữ): không `livestreamGames[gid]` trong hồ sơ; ẩn TV bằng vá client qua làn Client. Không hỏi chủ.
@@ -343,7 +363,7 @@ câu trả lời đó; câu 2, 5 lead cổng chốt 14/12; câu 4 (mã chuẩn) 
 
 | # | Đo gì | Cách đo | Rủi ro với phiên keeper | Khi nào cần |
 |---|---|---|---|---|
-| 1 | 🔴 `d1` của XĐ HITCLUB là số đồng đỏ hay trắng | Trên dashboard monitor, mở popup video thẻ 1311; với ≥ 5 ván có `d1` lẻ (1 hoặc 3 — chỉ ván lẻ phân biệt được), đếm đồng đỏ trên hình rồi so `d1` của thẻ (`"<d1> đỏ"`). Ghi sid, `d1`, số đỏ thấy | Không mới: popup là đường xem video hằng ngày (auth-verify HTTP trong trình duyệt người xem; keeper cũng verify mỗi 2 phút) | Trước khi mở công tắc XĐ ở bất kỳ đâu; L2b dùng kết quả |
+| 1 | 🔴 `d1` của XĐ HITCLUB là số đồng đỏ hay trắng | Trên dashboard monitor, mở popup video thẻ 1311; với ≥ 5 ván có `d1` khác 2 (0, 1, 3, 4 — chỉ ván 2 không phân biệt được; sửa 14/12, bản trước ghi "chỉ ván lẻ" nhưng 4Đ / 4T cũng đảo), đếm đồng đỏ trên hình rồi so `d1` của thẻ (`"<d1> đỏ"`). Ghi sid, `d1`, số đỏ thấy | Không mới: popup là đường xem video hằng ngày (auth-verify HTTP trong trình duyệt người xem; keeper cũng verify mỗi 2 phút) | Trước khi mở công tắc XĐ ở bất kỳ đâu; L2b dùng kết quả |
 | 2 | Hai socket trên một tài khoản có bị đá / câm không | **Không thử riêng.** Plan không bao giờ để hai bên của ta cùng giữ (§2.2). Đo ở lúc chuyển: 30 phút sau khi bật worker, ván mới mỗi gid trong `game.live_round`, thẻ monitor tươi, `hit-keeper` vẫn `inject 200`, log worker không có chuỗi nối lại | Thử hai socket thật có thể làm token chết ⇒ cần chủ đăng nhập lại có captcha: không đáng | Lúc bật nguồn (sau L3) |
 | 3 | Chu kỳ ván (`tFB`, `rmT`, khoá sớm) | (a) Trước L3: `docker exec live-monitor curl -s 127.0.0.1:8899/api/live/state` mỗi 5 s trong 30 phút, lọc thẻ 1310 / 1311 (sid, `betOpenAt`, `betCloseAt`, `timeBet`, giờ kết quả). (b) Sau bật nguồn, công tắc đóng: `SELECT` chỉ-đọc `game.live_round` 24 giờ (`bet_close_at − bet_open_at`, `result_at − bet_close_at`, khoảng giữa hai ván) | Không: chỉ đọc | (a) cho `CloseMargin` đầu; (b) trước khi mở công tắc |
 | 4 | Nguồn có gửi kết quả khác cho ván đã chốt không | `docker logs live-monitor` 7 ngày gần nhất, đếm dòng `HIT feed (game 1310|1311): round … already … but upstream now says` (`Hit/HitFeedClient.cs:699`) | Không: chỉ đọc | Biết tần suất bất thường; chính sách đã chốt (§6 câu 5) |
@@ -352,6 +372,17 @@ câu trả lời đó; câu 2, 5 lead cổng chốt 14/12; câu 4 (mã chuẩn) 
 | 8 | 🔴 Khung nổ hũ thật của HITCLUB (cho L5) | Thân nguyên văn (che token) của 15005 / 15006 / 15100 và 14005 / 14006 / 14100 quanh ít nhất một ván `iJp = true` mỗi game, và một ván bình thường để so: ô nào mang lần nổ, hình slot (nếu nguồn gửi), cửa được chọn ở XĐ, số quỹ trước / sau. Không có bản ghi sẵn ⇒ bộ ghi khung của monitor (§4 L2c phần 2, cờ `--hit-frames-dir`, lead chung bật khi publish lại monitor) | Không, nếu từ bản ghi có sẵn hoặc từ socket mà worker đã giữ | Trước plan L5; công tắc không mở trước L5 |
 | 9 | Có ván Live nào ghi `bet_close_at` null không (L2e chặn chúng) | `SELECT game_id, count(*) FILTER (WHERE bet_close_at IS NULL), count(*) FILTER (WHERE time_bet > 600), count(*) FROM game.live_round WHERE first_seen_at > now() - interval '7 days' GROUP BY 1 ORDER BY 1` (chỉ đọc) | Không | Trước deploy L2e: 0 dòng null ở game đang cược ⇒ L2e không đổi gì với người chơi |
 | 7 | DB Sunwin có vé video gid ngoài 13 game không | `SELECT game_id, count(*) FROM game.live_video_token GROUP BY 1` (chỉ đọc) | Không | Trước gộp L2d: khẳng định hằng 13 game không làm bên nhận cũ mất vé |
+
+Đo 1 — bằng chứng mới từ client (làn Live đời B, 14/12, đọc khi viết L2b; video vẫn là phép quyết định):
+- Bản V2 của controller XĐ Live (`H:T770` / `G:T769 XDLiveControllerV2.ts:1032-1056`) bỏ chỗ vẽ `d1` đồng `chipDo` mà bản V1 có
+  (`T775` / `T774 XDLiveController.ts:1017-1026`); nó chỉ sáng cửa `listBtnEntry[d1]` (cửa `eid` = số đồng TRẮNG: 0 4 Đỏ … 4 4 Trắng) và lưu
+  cầu `d = 4 − d1` (`:1038`, `:1396`).
+- Nhãn cầu (`:1242`, V1 `:1220`): ván lẻ ghi `1 == d ? "3" : "1"`, ván chẵn ghi `d`. Bảng "KẾT QUẢ / MÔ TẢ / KÝ HIỆU" trong ảnh luật
+  `XDLiveFaq.png` (cùng byte ở G và H) ghi 4 đỏ "4", 4 trắng "0", 2 đỏ 2 trắng "2", 1 trắng 3 đỏ "1", 3 trắng 1 đỏ "3". Cả năm dòng chỉ khớp
+  khi `d1` = số đồng TRẮNG; với `d1` = số đỏ thì sai bốn dòng trên năm.
+- ⇒ Ba nguồn trong client (sáng cửa, cầu, bảng ký hiệu của ảnh) cùng nói "trắng"; chỉ hình vẽ của V1 nói "đỏ". Nếu video xác nhận "trắng":
+  sửa một chỗ ở `Hit/HitResultParser.cs` (lưu `4 − d1`, giữ quy ước "kết quả = số đỏ" của luật 306 / 2306), cùng chữ của thẻ 1311 trên
+  dashboard. Luật L2b không đổi. Tới khi đo xong, công tắc 2306 vẫn đóng.
 
 Kết quả (lead chung đo 14/12, chỉ đọc):
 - Đo 4: log monitor chỉ giữ ~35 giờ (từ 12/12 20:45Z, quay vòng 50 MB × 5): 72 197 dòng "HIT feed (game 131x)", **0** dòng "already … but
