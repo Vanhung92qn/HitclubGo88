@@ -3,6 +3,33 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Lead: gộp và deploy V601 + V602 (Bắn Cá B3b: Trấn Hải Thần và cá may mắn của 2400; vẫn đóng)
+
+- **Gộp:** `portal/banca-b3b-on-main` @ `f00ad31c` (`78e6b5f8` luật thuần, `f00ad31c` bàn + đường tiền + đối soát + V601 + V602),
+  fast-forward từ `c659aad1`, đã push.
+  - Kiểm trước trên prod (chỉ đọc): `ck_banca_award_kind` hiện tại khớp đúng các nhánh kind 1–3 của bản mới, 0 dòng vi phạm biểu thức mới
+    (13 award, 114 kill); `banca_award.boss_fish_id` có sẵn; chưa có `banca_miniboss` / hai chỉ mục; không vai nào DELETE `banca_desk` (khoá
+    ngoại NO ACTION của bảng mới không vướng); trigger duy nhất trên `banca_kill` là `trg_banca_kill_roar` AFTER INSERT.
+  - Lead soát đường tiền: gem = tạo dòng + `UPDATE … stage < 5` có điều kiện, thua đua ⇒ trượt (rule 18); mảnh giáp `UPDATE … stage = from`,
+    thua đua ⇒ không có award; `BossesReleasedLocked` chạy ở cả đường thành công lẫn đường lỗi (`_bossMoves++`), lượt đọc mỗi giây sửa RAM
+    khi đã yên (rule 12); khoá lô chỉ thêm `x{L}` khi có cá may mắn (khoá cũ giữ từng byte); đối soát 400 / 2400 theo bản qua `d.game_id`
+    (`BanCaAlongRows` / `BanCaAlongBounds` / `PlainOfVersion`) — trả lời luôn nit B3 về `BlastableKinds` / `LeaderSchoolBounds`.
+  - Nit để B4 (không chặn): kho chưa từ chối trước một nạn nhân kind 33 trong `Along` / `Beam` của cá khác. Luật thuần đã loại
+    (`Blastable`), đối soát bắt (`via <> 0`); nếu bàn lỗi thì lô gem sau đó ném "caught by its row, but its fish's row was taken" mãi — thêm
+    một vế vào kiểm đầu lô.
+  - Kiểm của lead trên `f00ad31c` (`-nodeReuse:false -m:2`): build `Platform.slnx --no-incremental` 0 cảnh báo 0 lỗi; Architecture 96/96;
+    `Games.BanCa.Tests` 160 + 2 bỏ qua; Ledger `*BanCaMiniBoss*` + `LiveMigrationTests` + `GameSwitchTests` + `*BanCaHaiThan*` 70/70; GameHost
+    `*BanCaHaiThanDesk*` 5/5. Lượt PG rộng của lead cổng: Ledger `*BanCa*` + `*Reconcil*` + `*LiveMigration*` 437/438 (1 benchmark), GameHost
+    `*BanCa*` 97/97.
+- **Deploy** (một lượt riêng, trước khung nén 21:30Z): 21:06Z → 21:11:11Z, exit 0. Migration `20261215092000_BanCaMiniBoss` và
+  `20261215093000_BanCaMiniBossValidate` lúc 21:08:11Z (296 migration). Năm image `f00ad31c`. game-probe PASS 69 (400 mở, 2400 đóng).
+- **Kiểm sau deploy** (chỉ đọc): `ck_banca_award_kind`, `ck_banca_kill_lucky`, `ck_banca_miniboss`, `fk_banca_miniboss_desk` đều đã kiểm
+  (convalidated); `uq_banca_award_piece` (unique, `kind = 4 AND ordinal > 1`) và `ix_banca_kill_lucky` (`lucky > 1`) hợp lệ; trigger
+  `trg_banca_miniboss_guard` bật; quyền `platform_app`: SELECT bảng, INSERT `desk_id` / `boss_fish_id`, UPDATE `stage` / `version`, INSERT
+  `banca_kill.lucky`; 114 kill đều `lucky = 1`; 0 dòng `banca_miniboss`. 0 dòng Error/Critical ở mọi container không phải casino từ 21:06Z.
+  Đối soát SẠCH 21:11:28Z với các bài theo bản mới.
+- **Kế:** lead cổng deploy lại hai cổng; M3e (không migration) rồi M5 (V603) rồi Bàn game bài.
+
 ## 2026-12-15 — Bắn Cá đời B, B3b-2: Trấn Hải Thần và cá may mắn ở bàn, tiền, V601 + V602, đối soát theo bản (nhánh `wip/b3b`)
 
 - **Việc**: nửa sau của B3b (lead cổng duyệt plan 15/12, điều kiện V601/V602 và đối soát). Luật thuần là B3b-1 (01fc0f89). Dây là B4;
