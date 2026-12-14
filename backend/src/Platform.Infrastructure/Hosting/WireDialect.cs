@@ -1,3 +1,4 @@
+using Games.TaiXiu.Md5;
 using Microsoft.Extensions.Configuration;
 using Platform.Core.Cluster;
 
@@ -40,6 +41,19 @@ public static class WireDialects
 
     /// <inheritdoc cref="Of"/>
     public static WireDialect From(IConfiguration configuration) => Of(Portal.From(configuration));
+
+    /// <summary>
+    /// The games only some portals serve that a portal's hosts serve, by the wire its client speaks (<see cref="PortalGames"/>): the
+    /// game host composes these and nothing else of theirs (SocketDialects), the admin pages these alone (portal-games). Sunwin's
+    /// client has none; the generation-B clients' Tài Xỉu MD5 (2100, docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md). A new one is a new id
+    /// here, in the commit that composes it.
+    /// </summary>
+    public static PortalGames GamesOf(WireDialect dialect) => dialect switch
+    {
+        WireDialect.Sunwin => PortalGames.None,
+        WireDialect.SimmsJson => new PortalGames([TaiXiuMd5Game.GameId]),
+        _ => throw new InvalidOperationException($"No portal games are set for the wire {dialect}. Refusing to start."),
+    };
 
     /// <summary>
     /// What a portal's balance publisher tells the lobbies, by the wire its client speaks (<see cref="BalancePushPolicy"/>): the

@@ -17,9 +17,14 @@ namespace Platform.Admin.Tests;
 /// The real admin host (Program.cs) on an in-memory server, connected to a fresh database as backoffice_app like the admin host on the
 /// VPS, its clock the one given — so a test and the host count the same business day, and a test moves it. <paramref name="settings"/>: more
 /// of the host's configuration (a key a page needs). <paramref name="logs"/>: a sink that takes every log line of the host, at every level.
+/// <paramref name="services"/>: the test's own services over the host's (a portal's stamp, for a host of another portal).
 /// </summary>
 internal sealed class AdminOverDatabase(
-    TestDatabase db, TimeProvider time, IReadOnlyDictionary<string, string?>? settings = null, ILoggerProvider? logs = null)
+    TestDatabase db,
+    TimeProvider time,
+    IReadOnlyDictionary<string, string?>? settings = null,
+    ILoggerProvider? logs = null,
+    Action<IServiceCollection>? services = null)
     : WebApplicationFactory<Program>
 {
     // The key that seals the admins' TOTP secrets: 32 bytes as 64 hex chars, a test's (the real one is in the VPS .env alone).
@@ -45,7 +50,11 @@ internal sealed class AdminOverDatabase(
             builder.UseSetting(key, value);
         }
 
-        builder.ConfigureTestServices(services => services.AddSingleton(time));
+        builder.ConfigureTestServices(collection =>
+        {
+            collection.AddSingleton(time);
+            services?.Invoke(collection);
+        });
         if (logs is not null)
         {
             // Every category at every level, whatever the host's configuration filters: a test reads all a sink could write.

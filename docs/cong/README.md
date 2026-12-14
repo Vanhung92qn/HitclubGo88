@@ -93,3 +93,17 @@ Server chỉ biết một bộ mã game: **mã chuẩn** (`game_id` trong databa
 | 2506 | Aviator · bản Classic (đời B: máy bay trơn, không lông vũ) | `Classic` (`Games.Aviator.Classic`, `ClassicRules`; `AviatorVersions`; host chạy trên mọi cổng, V573 đóng; chưa có dây đời B) | Hitclub, Go88: 221 (`T063/GameDefine.ts:40`; không trùng gid Sunwin nào) | lead chốt 2026-12-13 (2000 + 506, gid Sunwin của bản Sun Phụng) |
 | 2305 | Tài Xỉu Live · bản đời B (ván từ nguồn live HITCLUB) | `LiveBigSmall` (`Games.TaiXiu.LiveBigSmall`, `TaiXiuLiveBigSmallRules`: 2 cửa, 1,97 gồm vốn, không phế — bước L2b); V587 đóng; chưa nguồn, chưa dây (`cong/THIET-KE-LIVE-DOI-B.md`) | Hitclub, Go88: 10110, `vgmn_110` | lead cổng 2026-12-14, lead chung đồng ý (2000 + 305, gid Sunwin của Tài Xỉu Live); chờ chủ xác nhận |
 | 2306 | Xóc Đĩa Live · bản đời B (ván từ nguồn live HITCLUB) | `LiveSevenGates` (`Games.XocDia.LiveSevenGates`, `XocDiaLiveSevenGatesRules`: 7 cửa, bảng ảnh gồm vốn + phế 2 % trên lời — bước L2b); V587 đóng; chưa nguồn, chưa dây | Hitclub, Go88: 10109, `vgmn_109` | lead cổng 2026-12-14, lead chung đồng ý (2000 + 306, gid Sunwin của Xóc Đĩa Live); chờ chủ xác nhận |
+
+## 6. Cổng chạy game nào — một bảng cho host và admin
+
+Lead cổng chốt khi duyệt plan M4 của Tài Xỉu MD5 (bước 0). Đây là cơ chế chung cho mọi trang admin của game đời B về sau.
+
+- Game mà host chỉ dựng ở một số cổng (hiện có 2100 Tài Xỉu MD5, ở Hitclub và Go88) nằm trong **một bảng**: `WireDialects.GamesOf`
+  (tệp `WireDialect.cs` của `Platform.Infrastructure/Hosting`), một dòng `PortalGames` cho mỗi dây.
+- Host game dựng game từ bảng đó (`SocketDialects.AddPortalGames`). Admin đọc cùng bảng: `PortalGames` được đăng ký trong
+  `AddPlatformDefaults` cho mọi host, và trả ra ở `GET /api/admin/portal-games`. Không có danh sách thứ hai gõ tay.
+- Web admin chỉ hiện trang của game có trong `/api/admin/portal-games`. Chỉ ẩn trên web thì chưa đủ: endpoint của trang game tự kiểm
+  `PortalGames.Serves(id)` và trả 404 khi cổng không chạy game đó, nên gọi thẳng API cũng bị từ chối đúng.
+- Nghiệp vụ không rẽ nhánh theo tên cổng (§9). Thêm một game chỉ-đời-B: thêm gid vào dòng của dây trong `GamesOf` và một nhánh trong
+  `AddPortalGames`. Gid lạ trong `AddPortalGames` ⇒ host dừng lúc khởi động. Dây chưa có dòng ⇒ host và admin dừng lúc khởi động.
+- Game mà host dựng ở mọi cổng (công tắc đóng ở cổng không dùng, vd. 2004, 2008, 2506) không vào bảng này.

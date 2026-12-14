@@ -76,7 +76,12 @@ public static class PlatformHostingExtensions
 
         // What the ledger's balance publisher tells the lobbies, by the wire the portal's client speaks: a portal of no known wire stops
         // here, as its host would.
-        builder.Services.AddSingleton(WireDialects.BalancePushOf(WireDialects.From(builder.Configuration)));
+        var wire = WireDialects.From(builder.Configuration);
+        builder.Services.AddSingleton(WireDialects.BalancePushOf(wire));
+
+        // The games only some portals serve that this portal's hosts serve: the table the game host composes them from, so the admin
+        // pages exactly what is served (PortalGames).
+        builder.Services.AddSingleton(WireDialects.GamesOf(wire));
 
         // Resolved NOW, not lazily: a host without time zone data must die at startup,
         // not compute a wrong business day at the first daily reset.

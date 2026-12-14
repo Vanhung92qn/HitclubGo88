@@ -3,6 +3,34 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Tài Xỉu MD5 bước M4.0: một bảng "cổng chạy game nào" cho host và admin (`/api/admin/portal-games`) (nhánh `portal/tx-md5`)
+
+- **Vì sao:** plan M4 (trang admin của 2100) được lead cổng duyệt; câu Q1 được trả lời P2, làm thành bước 0 với commit riêng ở đầu gói.
+  Trang admin của game đời B cần biết cổng đang chạy có chạy game đó không. Danh sách ấy phải lấy từ **đúng nguồn** mà host dùng để dựng
+  game, không gõ tay lần hai.
+- **Tệp:**
+  - `PortalGames` (mới, `Platform.Infrastructure/Hosting`);
+  - `WireDialects.GamesOf` trong `WireDialect.cs` (Sunwin ⇒ rỗng; dây JSON đời B ⇒ 2100; dây lạ ⇒ dừng lúc khởi động);
+  - `AddPlatformDefaults` đăng ký `PortalGames` cho mọi host, như `BalancePushOf`;
+  - `SocketDialects.AddSocketDialect` dựng game qua `AddPortalGames`, đọc cùng bảng. `AddSimmsJson` không còn gọi `AddTaiXiuMd5`;
+  - `AdminPortalGameEndpoints` (mới): `GET /api/admin/portal-games`, mức Read, trả `{games:[…]}`;
+  - bài `PortalGameEndpointTests` (Admin, 4 bài) và `Each_portal_serves_its_own_games_and_no_other_portals` (Ledger, `WireDialectTests`);
+  - `AdminOverDatabase` nhận thêm một lối thay dịch vụ, để bài thay `IPortalStampReader` cho cổng Hitclub/Go88.
+- **Nghiệp vụ:** không đổi gì đường tiền hay dây. Host Hitclub/Go88 vẫn dựng 2100, host Sunwin vẫn không. Cơ chế chung được ghi ở
+  `docs/cong/README.md` §6: web chỉ ẩn trang, còn endpoint của game tự trả 404 khi cổng không chạy game (bước 2 dùng nó đầu tiên).
+- **Đột biến G0** (dòng Sunwin trả `[2100]`), đỏ đúng cả ba chỗ:
+  - bài admin `Sunwins_admin_is_told_no_game_of_another_portal`;
+  - `WireDialectTests` cho `sunwin` và cho cấu hình trống;
+  - bài host `A_sunwin_host_has_no_tai_xiu_md5`. Bài này đỏ chứng minh host dựng game từ chính bảng mà admin đọc.
+
+  Khôi phục bằng ghi tệp mới, build `--no-incremental` 0 cảnh báo / 0 lỗi, rồi chạy lại:
+  - Admin `PortalGameEndpointTests` 4/4;
+  - `WireDialectTests` 13/13;
+  - socket MD5 6/6;
+  - Architecture 96/96 (`PortalNeutralityTests`: tên `PortalGames` không phải tên kiểu của lớp cổng nên dùng được ngoài lớp đó).
+- **Đánh đổi:** `PortalGames` là một kiểu riêng chứ không phải `IReadOnlyList<short>` đăng ký trần, để tiêm theo kiểu không lẫn với
+  danh sách khác.
+
 ## 2026-12-15 — Lead: gộp và deploy V600 (Bắn Cá B3: luật riêng của Hải Thần 2400, bảy mức đạn, mầm hũ 5.000.000; vẫn đóng)
 
 - **Gộp:** `portal/banca-b3-on-main` @ `03641001` (4 commit: `45dd63d9` luật từng bản `BanCaRules`, Thiềm Thừ giữ nguyên từng bit; `686e74ed`

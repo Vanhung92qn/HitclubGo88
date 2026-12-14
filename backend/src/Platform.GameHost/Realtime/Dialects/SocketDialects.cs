@@ -23,6 +23,7 @@ using Platform.GameHost.Games.TaiXiu.LiveBigSmall;
 using Platform.GameHost.Games.XocDia.LiveSevenGates;
 using Platform.Infrastructure.Games.TaiXiu.Classic;
 using Games.TaiXiu.Classic;
+using Games.TaiXiu.Md5;
 
 namespace Platform.GameHost.Realtime.Dialects;
 
@@ -34,13 +35,38 @@ namespace Platform.GameHost.Realtime.Dialects;
 /// </summary>
 internal static class SocketDialects
 {
-    public static IServiceCollection AddSocketDialect(this IServiceCollection services, IConfiguration configuration) =>
-        WireDialects.From(configuration) switch
+    public static IServiceCollection AddSocketDialect(this IServiceCollection services, IConfiguration configuration)
+    {
+        var wire = WireDialects.From(configuration);
+        var composed = wire switch
         {
             WireDialect.Sunwin => AddSunwin(services),
             WireDialect.SimmsJson => AddSimmsJson(services, configuration),
-            var wire => throw new InvalidOperationException($"No socket dialect speaks the wire {wire}."),
+            _ => throw new InvalidOperationException($"No socket dialect speaks the wire {wire}."),
         };
+        return AddPortalGames(composed, WireDialects.GamesOf(wire), configuration);
+    }
+
+    /// <summary>
+    /// The games only some portals serve, composed from the portal layer's one table of them (<see cref="WireDialects.GamesOf"/>), the
+    /// table the admin pages them from (portal-games): a game there is hosted, a game not there is not. An id with no composition here
+    /// stops the host (CLAUDE.md rule 16); a dialect whose zone requests need a game the table leaves out stops it too, as its commands
+    /// cannot be built.
+    /// </summary>
+    private static IServiceCollection AddPortalGames(IServiceCollection services, PortalGames games, IConfiguration configuration)
+    {
+        foreach (var game in games.Ids)
+        {
+            services = game switch
+            {
+                TaiXiuMd5Game.GameId => services.AddTaiXiuMd5(configuration),
+                _ => throw new InvalidOperationException(
+                    $"The portal game {game} has no composition in the game host (SocketDialects.AddPortalGames). Refusing to start."),
+            };
+        }
+
+        return services;
+    }
 
     /// <summary>Sunwin's slots: every version its client plays, each under its own gid (docs/HOP-DONG-MINI-SLOT.md, docs/HOP-DONG-SLOT-LON.md).</summary>
     internal static SlotWireTable SunwinSlots { get; } = new(
@@ -84,7 +110,8 @@ internal static class SocketDialects
     /// <summary>
     /// The generation-B clients' (Hitclub, Go88): the card and minigame sockets with their LogIn, ping, LogOut and kick; of the zone
     /// requests the lobby's balance request (cmd 310, step 2.2), the mini slots under their wires (Pha 3 batch 1, step 1), Tài Xỉu on
-    /// its wire (step 4), Trên Dưới as Sunwin's (step 5) and Tài Xỉu MD5 (2100, these clients' alone: <see cref="TaiXiuMd5Hosting"/>) —
+    /// its wire (step 4), Trên Dưới as Sunwin's (step 5) and Tài Xỉu MD5 (2100, these clients' alone: <see cref="TaiXiuMd5Hosting"/>, composed
+    /// with the portal's games, <see cref="AddPortalGames"/>) —
     /// any other is dropped, as one no game serves —; no house room, no card table: their frames on this wire are later steps'. The
     /// lobby's 10000 tells Trên Dưới's and Tài Xỉu's jackpots beside the slots' (step 6).
     /// The Live socket's two games (docs/cong/go88/HOP-DONG-LIVE.md): Tài Xỉu Live's gen-B version with its narrator, chat room and commands
@@ -93,7 +120,6 @@ internal static class SocketDialects
     /// </summary>
     private static IServiceCollection AddSimmsJson(IServiceCollection services, IConfiguration configuration) =>
         services
-            .AddTaiXiuMd5(configuration)
             .AddSingleton<ISocketDialect>(SimmsJsonSocketDialect.Instance)
             .AddSingleton(SimmsJsonSlots)
             .AddSingleton<ILobbyJackpotRows>(provider => new SimmsJsonLobbyJackpotRows(
