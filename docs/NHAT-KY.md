@@ -3,6 +3,31 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Cổng Hitclub + Go88: deploy lại hai cổng sau đợt Sunwin C5; tạo tài khoản của chủ trên hai cổng (2.3, chủ duyệt) (nhánh `portal/hitgo-stack`)
+
+- **Deploy lại hai cổng** từ main sạch `ddd1a290`, sau khi lead đã deploy Sunwin C5 (`f9f9dd6c`, Trên Dưới trên host đời B).
+  - Hitclub 06:30:28–06:32:22 UTC; Go88 06:32:30–06:34:06 UTC. `production.lock` và khoá từng cổng trống trước mỗi lượt.
+  - `tools/service_tags.py`: gamehost `f9f9dd6c`; api, migrator, worker, admin giữ `440cc151`. Image đã có trên VPS (dựng ở lượt Sunwin).
+  - Mỗi cổng: exit 0; "Pending migrations: 0"; vẫn 284 migration; game-probe PASS 62. Chỉ gamehost đổi: Hitclub blue → green, Go88
+    green → blue.
+  - Công tắc trên cổng: chỉ Tài Xỉu 100 mở (probe: "moves"); 199, 202, 206, 2002, 2202 và mọi game bài, nhà cái, Live đóng. Trên Dưới
+    206 đã có dây đời B trên cổng nhưng công tắc đóng; mở công tắc chờ chủ duyệt riêng.
+  - 0 dòng Error/Critical ở api, gamehost, worker, admin của hai cổng từ 06:30Z.
+- **Tài khoản của chủ** — chủ yêu cầu trực tiếp ở phiên cổng (2.3, giới hạn đúng hai tài khoản của chủ; lead gốc đồng ý kế hoạch):
+  - Tên đăng nhập và mật khẩu do chủ chọn; mật khẩu không ghi ở đây. Mỗi cổng một tài khoản: hitclub `admingame` (hiển thị
+    `chuhitclub`), go88 `admingame` (hiển thị `chugo88vn`). Hai cổng là hai database riêng: hai tài khoản riêng dù trùng tên.
+  - Lệnh: `docker exec <cổng>-worker-1 dotnet Platform.Worker.dll create-account <tên> <mật khẩu> <tên hiển thị> 1000000000 --owner-account`
+    (cần `--owner-account` vì cổng đang bật hũ, `JackpotCommands.RefusesAnAccount`). Mật khẩu đi qua stdin của ssh (`read -r`), không nằm
+    trong dòng lệnh ssh, không in ra; create-account chỉ in JSON không mật khẩu.
+  - Kết quả mỗi cổng: `{"ok":true,"playerId":1,…,"grant":1000000000,"ownerAccount":true}`.
+  - Hiện vật trong database mỗi cổng: `identity.player` đúng 1 dòng (kind 1); ví chính (kind 1) 1.000.000.000, hai tài khoản phụ (kind 2,
+    32) 0; tổng `ledger.account.balance` = 0.
+  - Đối soát sau khi tạo: sạch ở cả hai cổng — Hitclub 06:36:47Z, Go88 06:38:47Z: 24 tài khoản, 2 giao dịch, 4 bút toán; outbox 0 đang chờ.
+- **Bẫy:** chủ thử đăng nhập trước khi tài khoản có (phiên cổng đang chờ lead gốc deploy Sunwin xong) ⇒ client báo "tài khoản hoặc mật khẩu
+  không đúng". Cổng chưa có tài khoản nào thì đăng nhập nào cũng ra câu đó.
+- **Client:** Hitclub `a95a3b6ad0850618` đăng nhập được, còn C1/C2/C3 đã biết (vá ở gói kế). Go88 `7c042caa40d36bee` thiếu vá 11
+  (`fb2 is not defined` khi bấm OK đăng nhập) tới bản build Go88 kế.
+
 ## 2026-12-14 — Pha 3 đợt 1, C6: hũ ở sảnh đời B — khung `10000` có Trên Dưới và Tài Xỉu (nhánh `portal/mini-genb`)
 
 - **Việc** (bước 6 của `cong/go88/THIET-KE-SOCKET-MINI.md`; lead cổng duyệt plan 14/12, sửa một chỗ: `lRs` chỉ lấy ván ĐÃ quyết toán):
