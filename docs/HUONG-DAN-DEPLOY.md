@@ -328,7 +328,7 @@ Trang **Hệ thống › Bảo trì** gom các tín hiệu vận hành. Ngưỡn
 | Ổ đĩa (trừ build cache lấy lại được) | > 70 % | > 85 %, hoặc ổ thật > 90 % |
 | Báo cáo máy (`maintenance.sh`) | — | không có báo cáo nào trong 26 giờ |
 | Nén sổ cái | chỉ nén được một phần | nén một phần hai lần thật liền nhau, không có lần nén thật trong 26 giờ, lượt chết giữa chừng, sổ không sạch |
-| Đối soát | — | sổ không khớp, hoặc không có lượt nào trong 15 phút |
+| Đối soát | — | sổ không khớp, hoặc không có lượt nào trong 25 phút |
 | Dọn dữ liệu | có lỗi, hoặc không có lượt trong 26 giờ | — |
 | CSDL | tăng > 500 MB/ngày | — |
 

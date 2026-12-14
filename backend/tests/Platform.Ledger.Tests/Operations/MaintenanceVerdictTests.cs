@@ -1,5 +1,6 @@
 using Platform.Infrastructure.Ledger.Compaction;
 using Platform.Infrastructure.Maintenance;
+using Platform.Infrastructure.Reconciliation;
 using Platform.Infrastructure.Retention;
 
 namespace Platform.Ledger.Tests.Operations;
@@ -7,9 +8,10 @@ namespace Platform.Ledger.Tests.Operations;
 /// <summary>
 /// What the admin's page "Bảo trì" warns of (docs/THIET-KE-VONG-DOI-DU-LIEU.md §7.7, step 15; <see cref="MaintenanceVerdict.OfPage"/>):
 /// each threshold at its edge — the host report at 26 h, a compaction stuck after 1 h or not run for 26 h, the reconciliation dirty,
-/// failed or quiet for 15 minutes, a retention table failed or not passed for 26 h, the database growing past 500 MB a day — the most
-/// urgent first. And the compaction by its attempts (V514, §14): what the newest one that tells of it ended with, done partly twice in a
-/// row, no real one for 26 h, a run not finished that died (no session holds the lock) after 2 minutes.
+/// failed or quiet past what a deploy during the longest run leaves (25 minutes), a retention table failed or not passed for 26 h,
+/// the database growing past 500 MB a day — the most urgent first. And the compaction by its attempts (V514, §14): what the newest one
+/// that tells of it ended with, done partly twice in a row, no real one for 26 h, a run not finished that died (no session holds the
+/// lock) after 2 minutes.
 /// </summary>
 public sealed class MaintenanceVerdictTests
 {
@@ -149,16 +151,32 @@ public sealed class MaintenanceVerdictTests
     }
 
     [Fact]
-    public void A_reconciliation_that_failed_or_is_not_clean_or_is_quiet_for_fifteen_minutes_is_urgent()
+    public void A_reconciliation_that_failed_or_is_not_clean_or_is_quiet_past_its_threshold_is_urgent()
     {
         var failed = Assert.Single(MaintenanceVerdict.OfPage(Calm() with { Reconcile = new MaintenanceReconcile(Now - TimeSpan.FromMinutes(1), false, 0, "timeout") }));
         Assert.Equal((AlertLevel.Urgent, MaintenanceVerdict.ReconcileFailedKind, "timeout"), (failed.Level, failed.Kind, failed.Subject));
         var dirty = Assert.Single(MaintenanceVerdict.OfPage(Calm() with { Reconcile = new MaintenanceReconcile(Now - TimeSpan.FromMinutes(1), false, 3, null) }));
         Assert.Equal((AlertLevel.Urgent, MaintenanceVerdict.ReconcileDirtyKind, 3.0), (dirty.Level, dirty.Kind, dirty.Amount));
-        Assert.Empty(MaintenanceVerdict.OfPage(Calm() with { Reconcile = new MaintenanceReconcile(Now - TimeSpan.FromMinutes(15), true, 0, null) }));
-        var quiet = Assert.Single(MaintenanceVerdict.OfPage(Calm() with { Reconcile = new MaintenanceReconcile(Now - TimeSpan.FromMinutes(15) - TimeSpan.FromSeconds(1), true, 0, null) }));
+        Assert.Empty(MaintenanceVerdict.OfPage(Calm() with { Reconcile = new MaintenanceReconcile(Now - MaintenanceVerdict.ReconcileStale, true, 0, null) }));
+        var quiet = Assert.Single(MaintenanceVerdict.OfPage(Calm() with { Reconcile = new MaintenanceReconcile(Now - MaintenanceVerdict.ReconcileStale - TimeSpan.FromSeconds(1), true, 0, null) }));
         Assert.Equal((AlertLevel.Urgent, MaintenanceVerdict.ReconcileStaleKind), (quiet.Level, quiet.Kind));
         Assert.Equal(MaintenanceVerdict.ReconcileStaleKind, Assert.Single(MaintenanceVerdict.OfPage(Calm() with { Reconcile = null })).Kind);
+    }
+
+    /// <summary>
+    /// A deploy during the longest run is not a quiet reconciliation: the last run kept, the pause after it, a run of 449 s (the longest
+    /// seen, 2026-12-14) the old worker's stop cuts short at its very end, a minute of downtime, the new worker's first-run delay, then a
+    /// whole run of 449 s — and only then a run kept. The job's own defaults. At 15 minutes this was an urgent alert (~23 minutes).
+    /// </summary>
+    [Fact]
+    public void A_deploy_during_the_longest_run_is_not_a_quiet_reconciliation()
+    {
+        var job = new ReconciliationOptions();
+        var longest = TimeSpan.FromSeconds(449);
+        var gap = job.Interval + longest + TimeSpan.FromMinutes(1) + job.FirstRunDelay + longest;
+
+        Assert.Empty(MaintenanceVerdict.OfPage(Calm() with { Reconcile = new MaintenanceReconcile(Now - gap, true, 0, null) }));
+        Assert.Equal(TimeSpan.FromMinutes(25), MaintenanceVerdict.ReconcileStale);
     }
 
     [Fact]

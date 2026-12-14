@@ -1,5 +1,6 @@
 using System.Globalization;
 using Platform.Infrastructure.Ledger.Compaction;
+using Platform.Infrastructure.Reconciliation;
 using Platform.Infrastructure.Retention;
 
 namespace Platform.Infrastructure.Maintenance;
@@ -207,8 +208,24 @@ public static class MaintenanceVerdict
     /// </summary>
     public static readonly TimeSpan CompactionDeadAfter = TimeSpan.FromMinutes(2);
 
-    /// <summary>No reconciliation within this: it runs every 5 minutes, so two have been missed.</summary>
-    public static readonly TimeSpan ReconcileStale = TimeSpan.FromMinutes(15);
+    /// <summary>
+    /// A run of the reconciliation at most, with a deploy's own downtime inside it: the longest seen took 449 s (2026-12-14, before five
+    /// of its checks were rewritten).
+    /// </summary>
+    public static readonly TimeSpan ReconcileRunAtMost = TimeSpan.FromMinutes(9);
+
+    // The job's own defaults (ReconciliationService runs on them in production). Declared before ReconcileStale: static fields are
+    // initialized in the order they are written.
+    private static readonly ReconciliationOptions ReconcileJob = new();
+
+    /// <summary>
+    /// No reconciliation kept within this: the job is not running. The longest gap a running job leaves is a deploy's — the pause after
+    /// the last run kept, a run the old worker's stop cuts short, the new worker's first-run delay, then a whole run
+    /// (<see cref="ReconciliationService"/>) — each run taken at <see cref="ReconcileRunAtMost"/>: 25 minutes with the job's defaults.
+    /// It was 15 ("it runs every 5 minutes, so two have been missed"), which such a deploy crossed once the pause began after a run
+    /// and the first run waited (2026-12-14): an urgent alert that was not.
+    /// </summary>
+    public static readonly TimeSpan ReconcileStale = ReconcileJob.Interval + ReconcileJob.FirstRunDelay + 2 * ReconcileRunAtMost;
 
     /// <summary>No pass of a retention table within this: the 05:15 schedule did not run.</summary>
     public static readonly TimeSpan RetentionStale = TimeSpan.FromHours(26);
@@ -368,8 +385,8 @@ public static class MaintenanceVerdict
     /// <summary>
     /// What the page warns of, the most urgent first: the newest host report missing or older than <see cref="ReportStale"/> (and what its
     /// numbers say: <see cref="OfHost"/>); the compaction as its attempts and its newest run tell (<see cref="OfCompaction"/>); the
-    /// reconciliation failed, not clean, or not run within 15 minutes; a retention table failed or not passed within a day; the database
-    /// growing past 500 MB a day; and of the page "Tác vụ nền" (§20, <see cref="OfOrders"/>): an order waiting past
+    /// reconciliation failed, not clean, or not run within <see cref="ReconcileStale"/>; a retention table failed or not passed within a
+    /// day; the database growing past 500 MB a day; and of the page "Tác vụ nền" (§20, <see cref="OfOrders"/>): an order waiting past
     /// <see cref="OrderWaitingStale"/>, one found lost within <see cref="OrderLostShown"/>, a task paused — whose staleness it then tells instead.
     /// </summary>
     public static IReadOnlyList<MaintenanceAlert> OfPage(MaintenanceFacts facts)

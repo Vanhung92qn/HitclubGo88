@@ -3,6 +3,32 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Ngưỡng "đối soát im" 15 → 25 phút, tính từ mặc định của job
+
+Làn vòng đời dữ liệu, nhánh `ops/reconcile-stale` (cắt từ main `04632246`). Lead gốc nêu lúc soát việc 2 (lỗi nhỏ, không chặn).
+
+- **Vì sao.** `MaintenanceVerdict.ReconcileStale` = 15 phút tính theo `ran_at` (lúc lượt xong), đặt khi job chạy mỗi 5 phút tính từ lúc
+  BẮT ĐẦU. Từ việc 2, khoảng nghỉ tính từ lúc lượt XONG và lượt đầu chờ 2 phút. Lúc chạy đều thì khoảng cách lớn nhất ≈ nghỉ 5 + lượt dài
+  nhất ≈ 12,5 phút: ổn. Nhưng deploy rơi vào cuối một lượt dài để lại: lượt giữ cuối · nghỉ 5 · lượt bị cắt (7,5) · dừng máy (~1) · hoãn 2 ·
+  cả một lượt (7,5) ≈ 23 phút ⇒ cảnh báo Urgent giả. Urgent mở ngay, không cần chuỗi (`OpsAlertPolicy`), nên một deploy như vậy là một
+  tin nhắn đỏ cho chủ.
+- **Làm gì** (cách 1 của lead: tính ngưỡng từ `Interval` + `FirstRunDelay` + biên). `ReconcileStale = Interval + FirstRunDelay +
+  2 × ReconcileRunAtMost`, đọc từ `new ReconciliationOptions()` (mặc định của job, cũng là thứ production chạy: không compose hay
+  appsettings nào ghi đè `Reconciliation:*`). `ReconcileRunAtMost` = 9 phút (lượt dài nhất đo được 449 s, trước khi viết lại năm câu).
+  Ra 25 phút. Trang Bảo trì và lời cảnh báo Telegram đọc số từ `MaintenanceVerdict.Thresholds` / `ReconcileStale` nên tự đổi theo, SPA
+  không sửa.
+- **Đánh đổi.** Job thật sự chết thì chủ biết muộn hơn 10 phút (25 thay vì 15). Đổi `Interval`/`FirstRunDelay` bằng cấu hình thì ngưỡng
+  KHÔNG đổi theo (nó đọc mặc định, không đọc `IOptions`): bỏ qua vì không ai cấu hình hai khoá đó; ghi ở `VAN-HANH.md` §6.
+- **Tệp:** `Maintenance/MaintenanceVerdict.cs` (thứ tự khởi tạo tĩnh: `ReconcileJob` khai báo TRƯỚC `ReconcileStale` và `Thresholds`);
+  test `Operations/MaintenanceVerdictTests.cs` (bài ngưỡng đọc `ReconcileStale` thay số 15 ghi cứng; bài mới
+  `A_deploy_during_the_longest_run_is_not_a_quiet_reconciliation`: khoảng `Interval + 449 s + 1 phút + FirstRunDelay + 449 s` không báo,
+  và ngưỡng = 25 phút); `Platform.Admin.Tests/MaintenanceEndpointTests.cs` (ngưỡng trang 15.0 → 25.0); docs `HUONG-DAN-DEPLOY.md` bảng
+  cảnh báo, `VAN-HANH.md` trang Bảo trì + §6.
+- **Kiểm.** Build cả solution `--no-incremental` 0 cảnh báo / 0 lỗi · `MaintenanceVerdictTests` + `OpsAlertWordsTests` 47/47 ·
+  `MaintenanceEndpointTests` 15/15 (PG của làn) · Architecture 96/96.
+- **Đột biến.** `ReconcileStale = 15 phút` ⇒ ĐỎ `A_deploy_during_the_longest_run_is_not_a_quiet_reconciliation` ở `Assert.Empty` (chính
+  phép kiểm khoảng trống, không phải dòng so 25 phút) · khôi phục bằng ghi tệp mới, build `--no-incremental` ⇒ 47/47.
+
 ## 2026-12-14 — Lead: gộp và deploy việc 2 của làn vòng đời dữ liệu (đối soát nhanh: 5 câu, khoảng nghỉ sau lượt, lượt đầu hoãn 2 phút)
 
 - **Gộp:** `899034fb` → `04632246`, backend trùng từng byte với nhánh. Không migration.

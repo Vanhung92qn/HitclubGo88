@@ -598,8 +598,11 @@ Thiết kế và lý do: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §8 #10–#11. Ch�
     `Index Cond: ((kind = 3) AND (asset = 1))` lặp cho từng ván · `SafeMoves…` và `CardSittingMoves…` không còn `hashed SubPlan` đọc bút
     toán của mọi ví chính / ví bàn · `CardStackMoves…` không còn `Index Scan using transaction_pkey` cho từng bút toán.
   - **Nhịp:** khoảng nghỉ `Reconciliation:Interval` (5 phút) tính từ lúc một lượt XONG; lượt đầu chờ `Reconciliation:FirstRunDelay`
-    (2 phút) sau khi `worker` lên — lượt dò `game-status` của deploy chạy trước nó. Trang Bảo trì đỏ khi không có lượt nào trong 15 phút:
-    một lượt ≤ 5 phút + nghỉ 5 phút vẫn trong ngưỡng.
+    (2 phút) sau khi `worker` lên — lượt dò `game-status` của deploy chạy trước nó.
+  - **Ngưỡng "đối soát im" = 25 phút** (`MaintenanceVerdict.ReconcileStale`), tính từ mặc định của job: nghỉ 5 + hoãn lượt đầu 2 +
+    2 × một lượt (9 phút — lượt dài nhất đo được 449 s, kể cả lúc deploy dừng máy). Khoảng trống dài nhất khi job vẫn chạy là lúc deploy
+    rơi vào cuối một lượt dài: lượt giữ cuối · nghỉ 5 · lượt bị cắt · dừng máy · hoãn 2 · cả một lượt — ~23 phút với lượt 449 s. Ngưỡng
+    cũ 15 phút sẽ báo đỏ giả đúng lúc đó. Đổi `Interval`/`FirstRunDelay` bằng cấu hình thì ngưỡng KHÔNG đổi theo (nó đọc mặc định).
 
 ## 7. Sinh mã trên Windows
 
@@ -2933,7 +2936,7 @@ Thiết kế: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §7.7, §12 bước 14. Lead d
   Ngưỡng do server gửi kèm (`MaintenanceVerdict.Thresholds`): trang không giữ số riêng. Cảnh báo (`MaintenanceVerdict.OfPage`, đỏ = cần
   xử lý ngay, vàng = cần xem):
   - đỏ: không có báo cáo máy, hay báo cáo mới nhất cũ hơn **26 giờ** (cron, worker) · ổ trừ cache > 85 % · ổ thật > 90 % · nén P7b (xem
-    dưới) · đối soát không chạy được, không sạch, hay không có lượt nào trong **15 phút**;
+    dưới) · đối soát không chạy được, không sạch, hay không có lượt nào trong **25 phút** (`MaintenanceVerdict.ReconcileStale`, §6);
   - vàng: ổ trừ cache > 70 % · một nhóm không đo được · lần nén thật gần nhất **xong một phần** vì họ bàn bài dừng · lượt dọn một bảng hỏng,
     hay không có lượt thật nào trong 26 giờ · DB tăng > 500 MB/ngày (báo cáo mới nhất so với báo cáo **gần nhất** cách nó ít nhất 20 giờ —
     khoảng một ngày, để một đêm tăng vọt không bị chia đều cho hai tuần).

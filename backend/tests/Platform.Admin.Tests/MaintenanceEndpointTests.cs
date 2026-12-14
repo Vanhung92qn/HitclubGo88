@@ -125,7 +125,7 @@ public sealed class MaintenanceEndpointTests(PostgresFixture fixture)
 
         Assert.Equal((70.0, 85.0, 90.0), (thresholds.GetProperty("diskWarningPercent").GetDouble(), thresholds.GetProperty("diskUrgentPercent").GetDouble(),
             thresholds.GetProperty("diskRawUrgentPercent").GetDouble()));
-        Assert.Equal((26.0, 15.0, 500_000_000L), (thresholds.GetProperty("reportStaleHours").GetDouble(), thresholds.GetProperty("reconcileStaleMinutes").GetDouble(),
+        Assert.Equal((26.0, 25.0, 500_000_000L), (thresholds.GetProperty("reportStaleHours").GetDouble(), thresholds.GetProperty("reconcileStaleMinutes").GetDouble(),
             thresholds.GetProperty("dbGrowthWarningBytesPerDay").GetInt64()));
         Assert.Equal((1.0, 26.0, 2.0), (thresholds.GetProperty("compactionStuckHours").GetDouble(), thresholds.GetProperty("compactionStaleHours").GetDouble(),
             thresholds.GetProperty("compactionDeadAfterMinutes").GetDouble()));
