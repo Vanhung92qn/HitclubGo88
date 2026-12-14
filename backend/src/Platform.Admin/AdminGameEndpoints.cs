@@ -70,7 +70,7 @@ public static class AdminGameEndpoints
     private const int RongHoGameId = 507;
 
     /// <summary>Aviator's gid, Sun Phung's: its crash lever (on <see cref="SunPhungRules.Curve"/>) and board answer for it alone.</summary>
-    private const int AviatorGameId = 506;
+    private const int AviatorGameId = AviatorVersions.SunPhungGameId;
 
     /// <summary>Sun Rồng's gid: its set result (a colour) and board answer for it alone.</summary>
     private const int SunRongGameId = 501;

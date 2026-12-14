@@ -862,6 +862,128 @@ public sealed partial class SocketGatewayTests
         throw new InvalidOperationException($"No frame of cmd {string.Join(" or ", cmds)}.");
     }
 
+    /// <summary>
+    /// 🔴 The Sunwin wire is Sun Phung's alone (docs/cong/SO-LUAT-NHOM-A.md §23). Classic (2506) open and played beside it on the same host —
+    /// another player's bet of 77,777 in a Classic round, through Classic's own store, paid at its automatic rate — and a Sunwin socket
+    /// watching Aviator until that round is paid and one more of its own ends: every gid it reads is 506, and nothing of the other player,
+    /// their stake or their win reaches it. Its own bet is in a round of game 506.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Aviator_the_sunwin_wire_never_tells_a_classic_round(bool json)
+    {
+        await using var host = await AviatorHostAsync(crashRate: 130, services: registered =>
+        {
+            registered.AddKeyedSingleton(AviatorVersions.ClassicGameId, AviatorOptions.Of(AviatorVersions.ClassicGameId) with { Schedule = QuickAviatorRounds });
+            registered.AddKeyedSingleton<IRandomSource>(AviatorVersions.ClassicGameId, (_, _) => new CrashAt(130));
+        });
+        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(AviatorVersions.ClassicGameId, open: true, "the tests", "open for the tests", Ct));
+        var watcher = await host.SignUpAsync("aviator017", "aviatorwire1");
+        var other = await host.SignUpAsync("aviator018", "aviatorwire2");
+        var session = (await host.Identity.AuthenticateAccessTokenAsync(other.Tokens.AccessToken, Ct))!;
+        await using var socket = await XGameAsync(host, watcher, json);
+        await AviatorJoinAsync(socket);
+        await ReceiveUntilAsync(socket, AviatorSunPhungWire.StartGame);
+        await socket.SendAsync(AviatorBet(1, 10_000, 0));
+        await ReceiveUntilAsync(socket, AviatorSunPhungWire.Bet);
+
+        // The other player's bet, in Classic's betting round, through Classic's own store.
+        var classic = host.Services.GetRequiredKeyedService<IAviatorRoundStore>(AviatorVersions.ClassicGameId);
+        long classicRound = 0;
+        for (var tries = 0; classicRound == 0; tries++)
+        {
+            Assert.True(tries < 1_200, "Classic never took the bet.");
+            if (await classic.ReadBettingRoundAsync(Ct) is { } betting
+                && (await classic.PlaceBetAsync(new AviatorBetRequest(session.PlayerId, session.LoginId, 1, 77_777, 105), betting, Ct)).Refusal is null)
+            {
+                classicRound = betting;
+            }
+            else
+            {
+                await Task.Delay(25, Ct);
+            }
+        }
+
+        var paid = Task.Run(
+            async () =>
+            {
+                while ((await classic.ReadRoundAsync(classicRound, Ct))?.Status != AviatorRoundStatus.Settled)
+                {
+                    await Task.Delay(25, Ct);
+                }
+            },
+            Ct);
+
+        // Everything the socket is told, up to the end of its first round that ends after Classic's is paid.
+        var told = new List<JsonArray>();
+        for (var ended = false; !ended;)
+        {
+            Assert.True(told.Count < 5_000, "No end after Classic's round among 5,000 frames.");
+            var frame = await socket.ReceiveAsync();
+            told.Add(frame);
+            ended = paid.IsCompleted && frame.Count > 1 && frame[1] is JsonObject body && body["cmd"]?.GetValue<long>() == AviatorSunPhungWire.EndGame;
+        }
+
+        await paid;
+        var won = Assert.Single(await classic.ReadRoundBetsAsync(classicRound, Ct));
+        Assert.Equal((AviatorBetStatus.CashedOut, 105, session.PlayerId), (won.Status, won.CashRate, won.PlayerId));
+        var gids = 0;
+        foreach (var frame in told)
+        {
+            gids += AssertNothingOf(frame, session.PlayerId, "aviatorwire2", "aviator018", [77_777, won.Won!.Value], frame.ToJsonString());
+        }
+
+        // A check that looked at nothing proves nothing: a whole round was told, each of its frames naming the game.
+        Assert.True(gids > 10, $"{gids} gids among {told.Count} frames");
+        Assert.Equal(1L, await host.Db.ScalarAsync<long>(
+            $"SELECT count(*) FROM game.aviator_bet b JOIN game.aviator_round r ON r.id = b.round_id WHERE b.player_id = {watcher.PlayerId} AND r.game_id = 506"));
+        Assert.Equal(0L, await host.Db.ScalarAsync<long>(
+            $"SELECT count(*) FROM game.aviator_bet b JOIN game.aviator_round r ON r.id = b.round_id WHERE b.player_id = {watcher.PlayerId} AND r.game_id = 2506"));
+    }
+
+    /// <summary>Every gid in <paramref name="node"/> is 506, and no uid, name or amount is the other player's; returns how many gids it read.</summary>
+    private static int AssertNothingOf(JsonNode? node, long otherId, string otherName, string otherUsername, long[] otherAmounts, string frame)
+    {
+        var gids = 0;
+        switch (node)
+        {
+            case JsonObject body:
+                foreach (var (key, value) in body)
+                {
+                    if (key == "gid")
+                    {
+                        Assert.True(value?.ToJsonString() == "506", "A gid that is not 506: " + frame);
+                        gids++;
+                    }
+
+                    if (key == "uid")
+                    {
+                        Assert.True(value?.ToJsonString().Trim('"') != otherId.ToString(CultureInfo.InvariantCulture), "The other player's uid: " + frame);
+                    }
+
+                    gids += AssertNothingOf(value, otherId, otherName, otherUsername, otherAmounts, frame);
+                }
+
+                break;
+            case JsonArray items:
+                foreach (var item in items)
+                {
+                    gids += AssertNothingOf(item, otherId, otherName, otherUsername, otherAmounts, frame);
+                }
+
+                break;
+            case JsonValue value when value.TryGetValue<string>(out var text):
+                Assert.True(!text.Contains(otherName, StringComparison.Ordinal) && !text.Contains(otherUsername, StringComparison.Ordinal), "The other player's name: " + frame);
+                break;
+            case JsonValue value:
+                Assert.True(!otherAmounts.Any(amount => value.ToJsonString() == amount.ToString(CultureInfo.InvariantCulture)), "The other player's stake or win: " + frame);
+                break;
+        }
+
+        return gids;
+    }
+
     /// <param name="services">More registrations, after the test's own options.</param>
     private async Task<GameHostOverDatabase> AviatorHostAsync(
         int crashRate, IReadOnlyDictionary<string, string>? settings = null, StoreHold? hold = null, Action<IServiceCollection>? services = null)

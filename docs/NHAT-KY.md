@@ -3,6 +3,60 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Aviator 2506 bước C2: bản Classic trên mọi host, ĐÓNG, không hũ (nhánh `portal/rules-a`)
+
+- **Việc:** bước C2 của plan Aviator 2506 (lead cổng duyệt 2026-12-14). Bản Classic (mã chuẩn 2506, máy bay trơn của client đời B) có
+  phần họ trên mọi host và vào database ĐÓNG. Chưa có dây đời B, nên chưa người chơi nào thấy nó.
+- **Tệp chính:**
+  - `Games.Aviator/AviatorVersions.cs`: chỗ DUY NHẤT gid chọn luật. 506 → `SunPhungRules.Version`, 2506 → `ClassicRules.Version`, mã lạ ném
+    lỗi. Host lấy options qua `AviatorOptions.Of(gid)`; `AviatorSunPhungGame.Production` cũng đi qua đó (cùng giá trị cũ).
+  - `Platform.GameHost/Games/Aviator/AviatorHosting.cs` (đổi tên từ `AviatorServiceCollectionExtensions.cs`), theo khuôn `BauCuaHosting`:
+    - `AddAviator` gọi `AddAviatorVersion` cho mỗi gid, rồi `AddAviatorSunPhung` (`SunPhung/AviatorSunPhungHosting.cs`) cho dây Sunwin.
+    - Phần họ của một bản theo khoá gid, không phần nào thiếu khoá: options, nguồn rút, số đo, store, lịch sử, người lái.
+    - Người lái: `AddSingleton<IHostedService>`, không `AddHostedService`. `IDrainParticipant` không có khoá, trỏ về người lái có khoá.
+    - Bản mà luật có hũ PHẢI đăng ký `IAviatorJackpotClose` theo gid (thiếu thì host không khởi động). Sun Phụng đăng ký hũ của nó;
+      Classic đưa null.
+  - Số đo theo khuôn Bầu Cua: `AviatorInstruments` một bộ cho host, `AviatorMetrics(instruments, gameId)` theo khoá, thêm tag `game`.
+    Tên đồng hồ đo không đổi. Người kể và hai lệnh của Sun Phụng nhận số đo khoá 506.
+  - Trang admin (`AdminGameEndpoints.AviatorGameId`) và sảnh hũ (`PublicJackpots.AviatorGameId`) trỏ `AviatorVersions.SunPhungGameId`.
+    Không chỗ nào của admin duyệt `AviatorVersions.All`. `JackpotPopAdmin` và worker giữ 506: tầng hạ tầng không được nhắc tên Sun Phụng
+    (`AviatorVersionSeamTests`).
+  - `Sql/V573_aviator_classic.sql` + `20261214001000_AviatorClassic`: dòng `game.lease` rồi công tắc ĐÓNG, đúng thứ tự và đúng cột của
+    V200:263-269. Không gì khác: không pool hũ, không cài đặt bot, không `card_game`.
+  - Test:
+    - `AviatorVersionsTests` (a);
+    - `AviatorHostingTests` (b): khoá đủ; hai người lái chạy và drain, mỗi người trên store, options, số đo, hũ của bản mình; phần dây
+      Sun Phụng chỉ giữ phần họ của 506; ghim gid dây = `AviatorVersions.SunPhungGameId`;
+    - `AviatorDriverTests` (c) người lái 2506 đóng chỉ giữ lease, (d) ván Classic bay đúng đường cong của nó cạnh ván Sun Phụng;
+    - `AviatorClassicTests` (sổ cái): migration, hai bản trên một DB, lệnh điểm nổ của 506 sống qua một lần cất cánh 2506;
+    - gateway (e) `Aviator_the_sunwin_wire_never_tells_a_classic_round`, cả hai mã hoá;
+    - `GameSwitchTests` 62 → 63 ở cả hai chỗ đếm; `LiveMigrationTests` thêm `AviatorClassic` vào cuối 6 danh sách.
+  - Tài liệu: `docs/README.md` thêm dòng 2506 vào danh mục; `docs/cong/README.md` §5 dòng 2506; `SO-LUAT-NHOM-A.md` §23 ghi bước 3;
+    `THIET-KE-AVIATOR.md` §2, §5; `THUAT-NGU.md` một dòng.
+- **Nghiệp vụ đổi:** Sunwin không đổi gì người chơi thấy. Chuỗi số đo của 506 có thêm tag `game`; tổng không đổi. Mọi host chạy thêm người
+  lái 2506. Khi đóng, nó chỉ ghi `UPDATE` lên dòng lease 2506: không ván, không cược, không bút toán.
+  - game-probe sẽ thấy 63 game, 2506 "tạm dừng có chủ đích" như mọi game đóng.
+- **Đã kiểm (máy làn, không PG):** build `Platform.slnx --no-incremental` 0 cảnh báo. `Games.Aviator.Tests` 123/123. `AviatorHostingTests` 4/4.
+  `AviatorFramesTests` 14/14. `AviatorCrowdTests` 11/11. `AviatorJackpotTableTests` 1/1. `BauCuaHostingTests` 2/2. `BotKnobsChatTests` 11/11.
+  `Platform.Architecture.Tests` 96/96.
+  - Đột biến chạy được ở máy làn, đều ĐỎ rồi khôi phục (ghi tệp mới, build lại `--no-incremental`):
+    - D1: `AddHostedService` cho người lái;
+    - D1b: người tham gia drain có khoá;
+    - W1: người kể Sun Phụng lấy store khoá 2506;
+    - W2: `AddAviatorVersion` đăng ký store dưới khoá 506;
+    - D3: bảng bản cho 2506 luật Sun Phụng (`AviatorVersionsTests`).
+  - PG CHƯA CHẠY. Lead cổng chạy `*viator*`, `GameSwitchTests`, `LiveMigrationTests` và ba bản vá đột biến cần PG:
+    - D2: câu mở ván bỏ `IsOpen`, phải đỏ ở (c);
+    - D3: phải đỏ ở (d) và ở `AviatorClassicTests`;
+    - I1: câu huỷ lệnh cũ bỏ `s.game_id = $1`, phải đỏ ở bài lệnh điểm nổ.
+- **Cạm bẫy và đánh đổi:**
+  - Bản chụp test RoomHost chạy không cần PG, nên bài (b) và các đột biến host chạy ở máy làn. Người lái vẫn khởi động trong đó và lặp
+    lỗi DB như người lái 506 trước đây.
+  - Bài (b) đọc trường riêng của người lái (`_store`, `_options`, `_metrics`, `_jackpot`) bằng phản chiếu, như `BauCuaHostingTests`.
+    Đổi tên trường thì bài báo rõ `MissingFieldException`.
+  - Bài (e) so từng giá trị số trong khung với 77.777 và số thắng, không so chuỗi con: số lớn khác (số dư, mốc giờ) có thể chứa "77777".
+  - Trang admin web (`gameNames.ts`) chưa có tên 2506; trang admin của cổng là việc của lead cổng (Q3).
+
 ## 2026-12-14 — Aviator 2506 bước C1: phần riêng của Sun Phụng mang tên bản, không đổi hành vi (nhánh `portal/rules-a`)
 
 - **Việc:** bước C1 của plan Aviator 2506 (lead cổng duyệt 2026-12-14, Q1 = A). Bản thứ hai Classic (mã chuẩn 2506) tới, nên phần riêng của

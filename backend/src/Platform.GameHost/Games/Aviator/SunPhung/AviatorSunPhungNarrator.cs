@@ -38,7 +38,7 @@ internal sealed partial class AviatorSunPhungNarrator(
     BalanceReader balances,
     RetryJitter jitter,
     TimeProvider time,
-    AviatorMetrics metrics,
+    [FromKeyedServices(AviatorSunPhungGame.GameId)] AviatorMetrics metrics,
     ILogger<AviatorSunPhungNarrator> logger,
     BotChatTails tails,
     IBotKnobs knobs) : BackgroundService, IAsyncDisposable

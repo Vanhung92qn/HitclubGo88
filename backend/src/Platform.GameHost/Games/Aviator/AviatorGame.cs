@@ -7,52 +7,79 @@ namespace Platform.GameHost.Games.Aviator;
 /// What Aviator's rounds are played under: the schedule (copied into each round's row), the house's edge (read when it flies) and the
 /// version's rules (its curve, the rate its client draws; its jackpot).
 /// </summary>
-internal sealed record AviatorOptions(short GameId, RoundSchedule Schedule, int EdgeBp, AviatorVersion Version);
+internal sealed record AviatorOptions(short GameId, RoundSchedule Schedule, int EdgeBp, AviatorVersion Version)
+{
+    /// <summary>A version's options in production: the default schedule and edge, the version's rules as <see cref="AviatorVersions"/> gives them.</summary>
+    public static AviatorOptions Of(short gameId) => new(gameId, RoundSchedule.Default, CrashPoint.DefaultEdgeBp, AviatorVersions.Of(gameId));
+}
 
 /// <summary>
-/// Aviator's numbers as .NET meters, beside Tài Xỉu's under the same meter. Tags are few and bounded, never a player or a round. The
-/// latency of a cash-out, from the frame read off the socket to its COMMIT, is what docs/THIET-KE-AVIATOR.md §8.4 measures.
+/// Aviator's instruments, beside Tài Xỉu's under the same meter, ONE set for the host: every version records through its own
+/// <see cref="AviatorMetrics"/>, which tags each measurement with its game. Created once, so an instrument is never made twice under
+/// one name.
 /// </summary>
-internal sealed class AviatorMetrics : IDisposable
+internal sealed class AviatorInstruments : IDisposable
 {
-    private readonly Meter _meter;
-    private readonly Counter<long> _transitions;
-    private readonly Counter<long> _lease;
-    private readonly Counter<long> _bets;
-    private readonly Counter<long> _cashOuts;
-    private readonly Counter<long> _behind;
-    private readonly Histogram<double> _cashOutLatency;
-
-    public AviatorMetrics(IMeterFactory meters)
+    public AviatorInstruments(IMeterFactory meters)
         : this(meters?.Create(TaiXiu.TaiXiuMetrics.MeterName) ?? throw new ArgumentNullException(nameof(meters)))
     {
     }
 
-    private AviatorMetrics(Meter meter)
+    private AviatorInstruments(Meter meter)
     {
-        _meter = meter;
-        _transitions = meter.CreateCounter<long>("aviator.round.transitions", description: "Aviator round transitions this host's driver made, by kind");
-        _lease = meter.CreateCounter<long>("aviator.lease", description: "Aviator's lease acquired, lost, lapsed, offered, handed over");
-        _bets = meter.CreateCounter<long>("aviator.bets", description: "Aviator bets answered, by outcome");
-        _cashOuts = meter.CreateCounter<long>("aviator.cashouts", description: "Aviator cash-outs answered and automatic ones paid, by outcome");
-        _behind = meter.CreateCounter<long>("aviator.narrator.behind", description: "Aviator zones given a table in place of what was told them, by why");
-        _cashOutLatency = meter.CreateHistogram<double>("aviator.cashout.latency", unit: "ms", description: "A hand's cash-out from the frame read off the socket to the COMMIT");
+        Meter = meter;
+        Transitions = meter.CreateCounter<long>("aviator.round.transitions", description: "Aviator round transitions this host's driver made, by kind and game");
+        Lease = meter.CreateCounter<long>("aviator.lease", description: "Aviator's lease acquired, lost, lapsed, offered, handed over, by game");
+        Bets = meter.CreateCounter<long>("aviator.bets", description: "Aviator bets answered, by outcome and game");
+        CashOuts = meter.CreateCounter<long>("aviator.cashouts", description: "Aviator cash-outs answered and automatic ones paid, by outcome and game");
+        Behind = meter.CreateCounter<long>("aviator.narrator.behind", description: "Aviator zones given a table in place of what was told them, by why and game");
+        CashOutLatency = meter.CreateHistogram<double>("aviator.cashout.latency", unit: "ms", description: "A hand's cash-out from the frame read off the socket to the COMMIT, by game");
     }
 
-    /// <summary>For drivers and narrators built without a host (tests): numbers nobody reads.</summary>
-    public static AviatorMetrics Unread { get; } = new(new Meter(TaiXiu.TaiXiuMetrics.MeterName));
+    public Meter Meter { get; }
 
-    public void Transition(string kind) => _transitions.Add(1, new KeyValuePair<string, object?>("kind", kind));
+    /// <summary>For drivers and narrators built without a host (tests): numbers nobody reads, shared.</summary>
+    public static AviatorInstruments Unread { get; } = new(new Meter(TaiXiu.TaiXiuMetrics.MeterName));
 
-    public void Lease(string what) => _lease.Add(1, new KeyValuePair<string, object?>("what", what));
+    internal Counter<long> Transitions { get; }
 
-    public void Bet(string outcome) => _bets.Add(1, new KeyValuePair<string, object?>("outcome", outcome));
+    internal Counter<long> Lease { get; }
 
-    public void CashOut(string outcome) => _cashOuts.Add(1, new KeyValuePair<string, object?>("outcome", outcome));
+    internal Counter<long> Bets { get; }
 
-    public void Behind(string why) => _behind.Add(1, new KeyValuePair<string, object?>("why", why));
+    internal Counter<long> CashOuts { get; }
 
-    public void CashOutLatency(TimeSpan took) => _cashOutLatency.Record(took.TotalMilliseconds);
+    internal Counter<long> Behind { get; }
 
-    public void Dispose() => _meter.Dispose();
+    internal Histogram<double> CashOutLatency { get; }
+
+    public void Dispose() => Meter.Dispose();
+}
+
+/// <summary>
+/// One Aviator version's numbers as .NET meters, each tagged with its game. Tags are few and bounded — a kind, an outcome, the game —
+/// never a player or a round. The latency of a cash-out, from the frame read off the socket to its COMMIT, is what
+/// docs/THIET-KE-AVIATOR.md §8.4 measures.
+/// </summary>
+internal sealed class AviatorMetrics(AviatorInstruments instruments, short gameId)
+{
+    private readonly KeyValuePair<string, object?> _game = new("game", gameId);
+
+    /// <summary>The game every measurement is tagged with.</summary>
+    public short GameId { get; } = gameId;
+
+    /// <summary>For drivers and narrators built without a host (tests): numbers nobody reads, shared.</summary>
+    public static AviatorMetrics Unread { get; } = new(AviatorInstruments.Unread, 0);
+
+    public void Transition(string kind) => instruments.Transitions.Add(1, new KeyValuePair<string, object?>("kind", kind), _game);
+
+    public void Lease(string what) => instruments.Lease.Add(1, new KeyValuePair<string, object?>("what", what), _game);
+
+    public void Bet(string outcome) => instruments.Bets.Add(1, new KeyValuePair<string, object?>("outcome", outcome), _game);
+
+    public void CashOut(string outcome) => instruments.CashOuts.Add(1, new KeyValuePair<string, object?>("outcome", outcome), _game);
+
+    public void Behind(string why) => instruments.Behind.Add(1, new KeyValuePair<string, object?>("why", why), _game);
+
+    public void CashOutLatency(TimeSpan took) => instruments.CashOutLatency.Record(took.TotalMilliseconds, _game);
 }

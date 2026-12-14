@@ -1,4 +1,5 @@
 using Games.Aviator;
+using Games.Aviator.Classic;
 using Games.Aviator.SunPhung;
 using Platform.GameHost.Games.Aviator;
 using Platform.Infrastructure.Games;
@@ -24,6 +25,9 @@ public sealed class AviatorDriverTests(PostgresFixture fixture)
             rest: TimeSpan.FromMilliseconds(100)),
         CrashPoint.DefaultEdgeBp,
         SunPhungRules.Version);
+
+    /// <summary>Classic (2506) on the same short schedule, its rules as the host's options take them.</summary>
+    private static readonly AviatorOptions ClassicShort = AviatorOptions.Of(AviatorVersions.ClassicGameId) with { Schedule = Short.Schedule };
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -221,6 +225,55 @@ public sealed class AviatorDriverTests(PostgresFixture fixture)
         Assert.Null(await world.Store.ReadLatestRoundAsync(Ct));
     }
 
+    /// <summary>
+    /// 🔴 Classic (2506) as its migration brings it, closed, its driver running on the host: it takes and renews its lease, and that is all
+    /// it writes — the opening is refused in its own statement, so no round, bet or entry.
+    /// </summary>
+    [Fact]
+    public async Task A_closed_classic_driver_holds_its_lease_and_opens_no_round()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await AviatorWorld.CreateAsync(db, Ct, game: AviatorVersions.ClassicGameId, open: false);
+        await using var driver = await StartedAsync(world, "host-a", crashRate: 200, ClassicShort);
+
+        await Task.Delay(1_000, Ct);
+
+        Assert.Equal("host-a", await db.ScalarAsync<string>("SELECT holder_host FROM game.lease WHERE game_id = 2506"));
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.aviator_round WHERE game_id = 2506"));
+        Assert.Null(await world.Store.ReadLatestRoundAsync(Ct));
+    }
+
+    /// <summary>
+    /// 🔴 Both versions driven at once on one database: Classic's round flies on Classic's curve (its options from the one table of versions),
+    /// pays its automatic rate and adds nothing to any jackpot; Sun Phung's flies on its own.
+    /// </summary>
+    [Fact]
+    public async Task A_classic_round_flies_on_its_own_curve_beside_sun_phungs()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var sunPhung = await AviatorWorld.CreateAsync(db, Ct);
+        var classic = await AviatorWorld.CreateAsync(db, Ct, game: AviatorVersions.ClassicGameId);
+        var player = await classic.Players.PlayerAsync(100_000, Ct);
+        await using var sunPhungDriver = await StartedAsync(sunPhung, "host-a", crashRate: 130);
+        await using var classicDriver = await StartedAsync(classic, "host-a", crashRate: 130, ClassicShort);
+
+        var round = await WaitAsync(classic, r => r.Status == AviatorRoundStatus.Open);
+        Assert.Null((await classic.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 10_000, 105), Ct)).Refusal);
+
+        var settled = await WaitAsync(classic, r => r.Id == round.Id && r.Status == AviatorRoundStatus.Settled);
+        Assert.Equal(130, settled.CrashRate);
+        Assert.Equal((int)ClassicRules.Curve.MsOf(130), settled.CrashMs);
+        Assert.Equal(2506, await db.ScalarAsync<short>($"SELECT game_id FROM game.aviator_round WHERE id = {round.Id}"));
+        Assert.Equal(100_000 - 10_000 + 10_500, await classic.BalanceAsync(player.Main, Ct));
+        Assert.Equal(0, await classic.EscrowAsync(round.Id, Ct));
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.jackpot_pop WHERE game_id = 2506"));
+        await classic.AssertBooksBalanceAsync();
+
+        var other = await WaitAsync(sunPhung, r => r.Status == AviatorRoundStatus.Settled);
+        Assert.Equal((int)SunPhungRules.Curve.MsOf(130), other.CrashMs);
+        Assert.NotEqual(other.CrashMs, settled.CrashMs);
+    }
+
     /// <summary>The admin's move, <paramref name="leadMs"/> ahead of the bird on the database's clock; returns the crash it asked for.</summary>
     private static async Task<int> MoveAheadAsync(AviatorWorld world, AviatorRoundRecord flying, long leadMs)
     {
@@ -237,11 +290,11 @@ public sealed class AviatorDriverTests(PostgresFixture fixture)
         await driver.DisposeAsync();
     }
 
-    private static async Task<AviatorDriver> StartedAsync(AviatorWorld world, string host, int crashRate)
+    private static async Task<AviatorDriver> StartedAsync(AviatorWorld world, string host, int crashRate, AviatorOptions? options = null)
     {
         var driver = new AviatorDriver(
             world.Store,
-            Short,
+            options ?? Short,
             new CrashSource(crashRate),
             TimeProvider.System,
             AviatorMetrics.Unread,

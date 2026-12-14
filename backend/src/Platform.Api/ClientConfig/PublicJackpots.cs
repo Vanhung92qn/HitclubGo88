@@ -1,3 +1,4 @@
+using Games.Aviator;
 using Platform.Infrastructure.Games.Aviator;
 using Games.Keno;
 using Platform.Infrastructure.Games.Jackpot;
@@ -18,8 +19,8 @@ public sealed class PublicJackpots(
     IReadOnlyList<short> games, JackpotStore store, SlotPoolReader slots, AviatorHistoryStore aviator, SunRongHistoryStore sunRong, QilinHistoryStore qilin,
     KenoHistoryStore keno, TaiXiuJackpotHistoryStore taiXiu)
 {
-    /// <summary>Aviator's gid: its pool is read as the game told it (<see cref="ReadPoolsAsync"/>).</summary>
-    public const short AviatorGameId = 506;
+    /// <summary>Aviator's gid, Sun Phung's (the one version with a jackpot): its pool is read as the game told it (<see cref="ReadPoolsAsync"/>).</summary>
+    public const short AviatorGameId = AviatorVersions.SunPhungGameId;
 
     /// <summary>Sun Rồng's gid: its pool is read as the game told it (<see cref="ReadPoolsAsync"/>).</summary>
     public const short SunRongGameId = 501;

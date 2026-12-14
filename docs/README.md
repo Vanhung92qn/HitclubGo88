@@ -106,6 +106,7 @@ game có công tắc mà thiếu dòng.
 | Sun Rồng | 501 | [SUN-RONG](HOP-DONG-SUN-RONG.md) | [SUN-RONG](THIET-KE-SUN-RONG.md) | [SUN-RONG](huong-dan-thu/HUONG-DAN-THU-SUN-RONG.md) |
 | Kỳ Lân (Sun Lân) | 508 | [QILIN](HOP-DONG-QILIN.md) | [QILIN](THIET-KE-QILIN.md) | [QILIN](huong-dan-thu/HUONG-DAN-THU-QILIN.md) |
 | Aviator (Sun Phụng) | 506 | [AVIATOR](HOP-DONG-AVIATOR.md) | [AVIATOR](THIET-KE-AVIATOR.md) | |
+| Aviator Classic — bản Hitclub/Go88 (máy bay trơn, không lông vũ, chưa có hũ), **chỉ cho cổng đời B**: client gửi 221; dây đời B chưa làm. Có trên mọi database, đóng; dây Sunwin không phát. | 2506 | [AVIATOR](HOP-DONG-AVIATOR.md) (dây Sunwin) | [AVIATOR](THIET-KE-AVIATOR.md) §2 · [SO-LUAT-NHOM-A §23](cong/SO-LUAT-NHOM-A.md) | |
 | Lô Đề · Lô Đề Nhanh | 302 · 303 | [LO-DE](HOP-DONG-LO-DE.md) | [LO-DE](THIET-KE-LO-DE.md) | |
 
 ### 3.2 Game bài và cờ

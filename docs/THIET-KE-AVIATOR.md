@@ -33,8 +33,8 @@ Năm điều định hình thiết kế, đều rút từ mã client:
 | Luật thuần | `backend/src/Games.Aviator` (mới) | Họ, dùng chung: `RateCurve`, `CrashPoint`, `Payout`, `BetAdmission`, `RoundSchedule`, `RoundRules`, `CrashLevers`, không ghi gid. Bản Sun Phụng (`SunPhung/`, 2026-12-13): `SunPhungRules` (đường cong), `SunPhungFlightScript`, `SunPhungJackpotFlight`. Không I/O, không đồng hồ, RNG tiêm (`IRandomSource`) |
 | Giao thức (bản Sun Phụng) | `Platform.Protocol/Aviator/SunPhung/` | `AviatorSunPhungWire`, `AviatorSunPhungFrames` (qua `DualFrames.Extension(506, …)`), khung vàng |
 | Lưu ván + sổ | `Platform.Infrastructure/Games/Aviator/` | `IAviatorRoundStore`, `AviatorRoundStore`, `AviatorHistoryStore`, `AviatorRecords` |
-| Host, họ | `Platform.GameHost/Games/Aviator/` | `AviatorDriver`, `AviatorOptions`, `AviatorMetrics`, `IAviatorJackpotClose`, `AviatorServiceCollectionExtensions` |
-| Host, bản Sun Phụng | `Platform.GameHost/Games/Aviator/SunPhung/` | `AviatorSunPhungGame` (gid, `PaceOf`), `AviatorSunPhungMessages`, `AviatorSunPhungNarrator`, `AviatorSunPhungWatcher`, `AviatorSunPhungCommands` (`AviatorSunPhungXGame`: `IDualGame`), `AviatorSunPhungJackpot`, đám đông ảo (§14) |
+| Host, họ | `Platform.GameHost/Games/Aviator/` | `AviatorDriver`, `AviatorOptions` (`Of(gid)`), `AviatorInstruments` + `AviatorMetrics` (tag `game`), `IAviatorJackpotClose`, `AviatorHosting` (`AddAviator`, `AddAviatorVersion`) |
+| Host, bản Sun Phụng | `Platform.GameHost/Games/Aviator/SunPhung/` | `AviatorSunPhungGame` (gid, `PaceOf`), `AviatorSunPhungMessages`, `AviatorSunPhungNarrator`, `AviatorSunPhungWatcher`, `AviatorSunPhungCommands` (`AviatorSunPhungXGame`: `IDualGame`), `AviatorSunPhungJackpot`, đám đông ảo (§14), `AviatorSunPhungHosting` |
 | Đối soát | `LedgerReconciler.Aviator.cs` | §6.5 |
 
 Họ và bản (bước 1 tách Sun Phụng, bước 2a nối luật của bản vào store, 2026-12-13):
@@ -51,6 +51,21 @@ Họ và bản (bước 1 tách Sun Phụng, bước 2a nối luật của bản
   - seed bầu trời của một ván do họ rút (`Games.Aviator.RoundSeed.Draw`, cùng thân hàm cũ `DrawSeed`, cùng số lần rút RNG); bản đọc bầu trời từ seed;
   - người lái chỉ thấy hũ của bản qua `IAviatorJackpotClose` (`On`, `ShownToTheClose`). Bản không có hũ đưa null;
   - nhịp của bàn (`AviatorSunPhungPace`: tốc độ, nghỉ, cược, `tfjp`) là của dây Sun Phụng: `AviatorSunPhungGame.PaceOf(options)`.
+- Bản Classic (2026-12-14, mã chuẩn 2506, `docs/cong/SO-LUAT-NHOM-A.md` §23):
+  - `Games.Aviator/AviatorVersions.cs` là chỗ DUY NHẤT gid chọn luật: 506 → `SunPhungRules.Version`, 2506 → `ClassicRules.Version`, mã lạ
+    ném lỗi. Options của host (`AviatorOptions.Of(gid)`) hỏi ở đó.
+  - `AviatorHosting.AddAviator` gọi `AddAviatorVersion` cho mỗi gid của `AviatorVersions.All`, rồi `AddAviatorSunPhung` cho dây Sunwin.
+    Phần họ của một bản đăng ký theo khoá gid, không phần nào thiếu khoá: options, nguồn rút, số đo, store, lịch sử, người lái.
+  - 🔴 Người lái đăng ký là `IHostedService` bằng `AddSingleton`, không `AddHostedService` (hàm đó giữ một dịch vụ cho mỗi kiểu, nên
+    người lái thứ hai không chạy). `IDrainParticipant` KHÔNG có khoá: lúc dừng, host hỏi mọi người tham gia không khoá. Chốt:
+    `AviatorHostingTests` (đột biến D1, D1b đỏ).
+  - Bản mà luật có hũ phải đăng ký `IAviatorJackpotClose` theo gid; thiếu thì host không khởi động. Bản không hũ đưa null.
+  - Mọi host chạy người lái 2506. Công tắc đóng (V573) thì nó chỉ giữ và gia hạn lease, vì câu mở ván hỏi công tắc ngay trong câu đó.
+  - Dây Sunwin chỉ nối 506; chưa có dây đời B. Chốt: `Aviator_the_sunwin_wire_never_tells_a_classic_round` (gateway, hai mã hoá) và
+    `Sun_phungs_wire_holds_only_its_own_games_parts`.
+  - Store lọc theo `GameId` ở mọi câu đọc và ghi của ván: `ReadLatestRound`, `ReadLatestView`, `ReadBettingRound`, `FindNewestBet`, `Open`;
+    lệnh điểm nổ (áp và huỷ lệnh cũ ở `ApplyOrderAsync`), `result_control` (auto thua), `JackpotStore`. Chốt riêng cho lệnh điểm nổ:
+    `AviatorClassicTests.An_order_for_sun_phung_waits_through_a_classic_take_off`.
 
 ## 3. Luật thuần (`Games.Aviator`)
 
@@ -157,7 +172,7 @@ Trigger chỉ khẳng định (không tác dụng phụ): bước trạng thái 
 
 **Sổ cái:** `AccountKind.AviatorRoundEscrow = 61` (mã `aviator_round_escrow`, không âm), `LedgerReferenceKind.AviatorRound = 18`. Dùng lại giao dịch `Bet 20 / Settle 21 / VoidRefund 22`.
 
-**Khác:** `game.lease(506)`, `game.game_switch(506, ĐÓNG)`. V201: nén P7b thêm tham chiếu 18, khuôn V101. Quyền `platform_app` theo cột; `crash_rate` đọc được bởi host, nhưng câu đọc của người kể không chọn cột này khi còn bay (§8.3).
+**Khác:** `game.lease(506)`, `game.game_switch(506, ĐÓNG)`; bản Classic `game.lease(2506)`, `game.game_switch(2506, ĐÓNG)` ở V573 (`20261214001000_AviatorClassic`). V201: nén P7b thêm tham chiếu 18, khuôn V101. Quyền `platform_app` theo cột; `crash_rate` đọc được bởi host, nhưng câu đọc của người kể không chọn cột này khi còn bay (§8.3).
 
 ## 6. Đường tiền (CLAUDE.md §3)
 

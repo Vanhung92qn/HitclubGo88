@@ -1,5 +1,4 @@
 using Games.Aviator;
-using Games.Aviator.SunPhung;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
@@ -12,23 +11,28 @@ using Platform.Ledger.Tests.TaiXiu;
 namespace Platform.Ledger.Tests.Aviator;
 
 /// <summary>
-/// One database with Aviator's store over it, connected as the RUNTIME role like the hosts. Players are real rows; the game's
-/// switch, closed by its migration, is opened. Round times move as the OWNER with the triggers off (<see cref="ShiftAsync"/>) so a
+/// One database with Aviator's store over it, connected as the RUNTIME role like the hosts: Sun Phung's (506) unless a test names another
+/// version, its rules as <see cref="AviatorVersions"/> gives them. Players are real rows; the game's switch, closed by its migration, is
+/// opened unless the test keeps it closed. Round times move as the OWNER with the triggers off (<see cref="ShiftAsync"/>) so a
 /// test need not wait for a phase; everything that decides still reads the database's clock.
 /// </summary>
 internal sealed class AviatorWorld
 {
-    public const short GameId = 506;
+    public const short GameId = AviatorVersions.SunPhungGameId;
 
-    private AviatorWorld(TestDatabase db, IConfiguration? configuration)
+    private AviatorWorld(TestDatabase db, IConfiguration? configuration, short game)
     {
         Db = db;
-        Store = new AviatorRoundStore(db.App, db.Ledger, TimeProvider.System, GameId, SunPhungRules.Version, configuration);
-        History = new AviatorHistoryStore(db.App, GameId);
+        Game = game;
+        Store = new AviatorRoundStore(db.App, db.Ledger, TimeProvider.System, game, AviatorVersions.Of(game), configuration);
+        History = new AviatorHistoryStore(db.App, game);
         Players = new TaiXiuWorld(db);
     }
 
     public TestDatabase Db { get; }
+
+    /// <summary>The version this world plays: <see cref="GameId"/> unless the test named another.</summary>
+    public short Game { get; }
 
     public AviatorRoundStore Store { get; }
 
@@ -42,10 +46,17 @@ internal sealed class AviatorWorld
         .AddInMemoryCollection(new Dictionary<string, string?> { ["Identity:RegistrationOpen"] = "false" })
         .Build();
 
-    public static async Task<AviatorWorld> CreateAsync(TestDatabase db, CancellationToken cancellationToken, IConfiguration? configuration = null)
+    /// <param name="game">The version's canonical id; Sun Phung's by default.</param>
+    /// <param name="open">False: the game's switch stays as its migration left it.</param>
+    public static async Task<AviatorWorld> CreateAsync(
+        TestDatabase db, CancellationToken cancellationToken, IConfiguration? configuration = null, short game = GameId, bool open = true)
     {
-        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(GameId, open: true, "the tests", "open for the tests", cancellationToken));
-        return new AviatorWorld(db, configuration);
+        if (open)
+        {
+            Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(game, open: true, "the tests", "open for the tests", cancellationToken));
+        }
+
+        return new AviatorWorld(db, configuration, game);
     }
 
     public async Task<AviatorLease> LeaseAsync(string host = "host-a", CancellationToken cancellationToken = default) =>
@@ -125,7 +136,7 @@ internal sealed class AviatorWorld
             transaction))
         {
             lease.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = (long)back.TotalMilliseconds });
-            lease.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = GameId });
+            lease.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = Game });
             await lease.ExecuteNonQueryAsync(cancellationToken);
         }
 

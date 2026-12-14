@@ -168,7 +168,7 @@ internal sealed class AviatorSunPhungBetCommand(
     AviatorSunPhungNarrator narrator,
     DatabaseWork database,
     BalanceReader balances,
-    AviatorMetrics metrics) : IZoneCommandHandler, IZoneCommandRefusal
+    [FromKeyedServices(AviatorSunPhungGame.GameId)] AviatorMetrics metrics) : IZoneCommandHandler, IZoneCommandRefusal
 {
     public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
     {
@@ -262,7 +262,7 @@ internal sealed class AviatorSunPhungCashOutCommand(
     DatabaseWork database,
     BalanceReader balances,
     TimeProvider time,
-    AviatorMetrics metrics) : IZoneCommandHandler, IZoneCommandRefusal
+    [FromKeyedServices(AviatorSunPhungGame.GameId)] AviatorMetrics metrics) : IZoneCommandHandler, IZoneCommandRefusal
 {
     public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
     {

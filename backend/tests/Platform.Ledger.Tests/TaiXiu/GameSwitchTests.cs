@@ -65,7 +65,8 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And Lộc Mã Như Ý (333, V420), closed too.
         // And Kim Cương AnyTwo (2202, V571), closed too.
         // And Sâm Lốc with pair straights (2002, V572), closed too.
-        Assert.Equal(62L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        // And Aviator Classic (2506, V573), closed too, with its lease row.
+        Assert.Equal(63L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
         Assert.False((await switches.ReadAsync(404, Ct))!.Open);
         Assert.False((await switches.ReadAsync(2, Ct))!.Open);
         Assert.False((await switches.ReadAsync(4, Ct))!.Open);
@@ -116,6 +117,12 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
             Assert.Equal("migration V450", live.ChangedBy);
             Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.lease WHERE game_id = {game}"));
         }
+
+        // Aviator Classic (V573) comes in closed the same way, with its lease row: its driver runs on every host and only holds the lease.
+        var classic = (await switches.ReadAsync(2506, Ct))!;
+        Assert.False(classic.Open);
+        Assert.Equal("migration V573", classic.ChangedBy);
+        Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.lease WHERE game_id = 2506"));
     }
 
     /// <summary>
@@ -233,7 +240,8 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And Lộc Mã Như Ý's (V420).
         // And Kim Cương AnyTwo's (V571).
         // And Sâm Lốc with pair straights' (V572).
-        Assert.Equal(62L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        // And Aviator Classic's (V573).
+        Assert.Equal(63L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
     }
 
     /// <summary>

@@ -1,5 +1,4 @@
 using Games.Aviator;
-using Games.Aviator.SunPhung;
 using Platform.Protocol.Aviator.SunPhung;
 
 namespace Platform.GameHost.Games.Aviator.SunPhung;
@@ -10,7 +9,8 @@ internal static class AviatorSunPhungGame
     /// <summary>The client's gid (AviatorSunPhungWire.GameId), as the keyed services and the database's rows name it.</summary>
     public const short GameId = (short)AviatorSunPhungWire.GameId;
 
-    public static AviatorOptions Production { get; } = new(GameId, RoundSchedule.Default, CrashPoint.DefaultEdgeBp, SunPhungRules.Version);
+    /// <summary>Its options in production, its rules as <see cref="AviatorVersions"/> gives them.</summary>
+    public static AviatorOptions Production { get; } = AviatorOptions.Of(GameId);
 
     /// <summary>The numbers a table pins the client's own counts to: no jackpot time for a version without a jackpot.</summary>
     public static AviatorSunPhungPace PaceOf(AviatorOptions options)

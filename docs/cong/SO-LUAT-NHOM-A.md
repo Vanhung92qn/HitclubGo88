@@ -1846,10 +1846,21 @@ Bước 1 đã viết 2026-12-13, nhánh `portal/rules-a`: bản ghi vàng giữ
     Bản đời B tạm `Jackpot = null` cho tới khi A20 chốt.
   - Bước 2b (2026-12-13): `Games.Aviator/Classic/ClassicRules.cs`. `Curve` = (0,06; 0), tức `calHeSo` của client
     (T651/AviatorController.ts:645-647), tới trần lúc 76.753 ms; `Version` = đường cong, không hũ. Chưa nối dây.
-- `FlightEvent` / `FlightEventKind` (khung 914 của Sun Phụng) thành `SunPhungFlightEvent` / `SunPhungFlightEventKind`, trong
-  `Games.Aviator.SunPhung`. Đời B không có khái niệm này.
-- `AviatorCrashAdmin.SetAsync` nhận đường cong của game được hỏi; trang admin truyền `SunPhungRules.Curve` cạnh hằng 506 của nó.
-  Hằng này thuộc phần lead nhận ở bước 2.
+- Đã làm ở bước 1 (lead cổng kiểm lại 2026-12-14):
+  - `FlightEvent` / `FlightEventKind` (khung 914 của Sun Phụng) thành `SunPhungFlightEvent` / `SunPhungFlightEventKind`, trong
+    `Games.Aviator.SunPhung`. Đời B không có khái niệm này.
+  - `AviatorCrashAdmin.SetAsync` nhận đường cong của game được hỏi; trang admin truyền `SunPhungRules.Curve` cạnh hằng gid của nó.
+
+Bước 3, đặt 2506 lên host (plan lead cổng duyệt 2026-12-14; nhánh `portal/rules-a`):
+- C1, chỉ đổi tên: phần dây và hiển thị của Sun Phụng ở host mang tên bản, trong `Games/Aviator/SunPhung/` và
+  `Platform.Protocol/Aviator/SunPhung/` (`AviatorSunPhung*`). Tầng họ của host không nhắc kiểu nào của bản: seed bầu trời là
+  `RoundSeed.Draw` của họ, người lái thấy hũ qua `IAviatorJackpotClose`.
+- C2: `Games.Aviator/AviatorVersions.cs` là chỗ DUY NHẤT gid chọn luật (506 → `SunPhungRules.Version`, 2506 → `ClassicRules.Version`,
+  mã lạ ném lỗi). Mọi host đăng ký phần họ của cả hai bản theo khoá gid (`AviatorHosting.AddAviatorVersion`): options, nguồn rút,
+  số đo (tag `game`), store, lịch sử, người lái. Dây Sunwin (`AviatorSunPhungHosting`) chỉ nối 506. V573 đưa 2506 vào ĐÓNG: dòng lease và
+  công tắc, không gì khác. Đóng thì người lái 2506 chỉ giữ lease, không mở ván.
+  - Chưa có: dây đời B của Aviator (zone `MiniGame`, `aviatorPlugin`, lệnh 100000–100016), cần gạt điểm nổ và trang admin cho 2506,
+    hũ đời B (A20). Hằng 506 của trang admin và sảnh hũ trỏ `AviatorVersions.SunPhungGameId`.
 
 ## 24. Lô Đề (gid 1005) — Lô Đề KHỚP, thêm Nuôi số; Siêu Tốc KHÁC: MD5
 

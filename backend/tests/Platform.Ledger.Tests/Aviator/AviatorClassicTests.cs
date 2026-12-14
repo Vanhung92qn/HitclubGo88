@@ -1,0 +1,133 @@
+using System.Text.Json.Nodes;
+using Games.Aviator;
+using Games.Aviator.Classic;
+using Games.Aviator.SunPhung;
+using Npgsql;
+using NpgsqlTypes;
+using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.Aviator;
+using Platform.Ledger.Tests.Infrastructure;
+
+namespace Platform.Ledger.Tests.Aviator;
+
+/// <summary>
+/// Aviator Classic (2506, V573; docs/cong/SO-LUAT-NHOM-A.md §23) beside Sun Phung (506) on one real database: brought in closed with its
+/// lease and nothing else; each version's store plays its own rounds on its own curve, as <see cref="AviatorVersions"/> gives it; and
+/// what the store does for one game never touches the other's rows — not its bets, not the admin's order for its next take-off.
+/// </summary>
+public sealed class AviatorClassicTests(PostgresFixture fixture)
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Classic_is_brought_in_closed_with_its_lease_and_nothing_else()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+
+        var classic = (await new GameSwitchStore(db.App).ReadAsync(AviatorVersions.ClassicGameId, Ct))!;
+        Assert.False(classic.Open);
+        Assert.Equal("migration V573", classic.ChangedBy);
+        Assert.Equal("|0", await db.ScalarAsync<string>("SELECT coalesce(holder_host, '') || '|' || epoch FROM game.lease WHERE game_id = 2506"));
+        // No pool (its rules have no jackpot), no bot settings (no crowd), not a card game.
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.jackpot_pool WHERE game_id = 2506"));
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.bot_game_settings WHERE game_id = 2506"));
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.card_game WHERE game_id = 2506"));
+        // The check sees what it looks for: Sun Phung has each.
+        Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.jackpot_pool WHERE game_id = 506"));
+        Assert.True(await db.ScalarAsync<long>("SELECT count(*) FROM game.bot_game_settings WHERE game_id = 506") > 0);
+
+        // Closed, the opening is refused in its own statement, whoever holds the lease.
+        var world = await AviatorWorld.CreateAsync(db, Ct, game: AviatorVersions.ClassicGameId, open: false);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        Assert.Null(await world.Store.OpenAsync(lease, RoundSchedule.Default, 42, Ct));
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.aviator_round WHERE game_id = 2506"));
+    }
+
+    /// <summary>
+    /// 🔴 Both versions' rounds at once, each from its own store: each reads back only its own, flies on its own curve and pays its own bets;
+    /// Classic adds nothing to any pool. A table that gave 2506 Sun Phung's rules would fly it on the damped curve.
+    /// </summary>
+    [Fact]
+    public async Task Each_version_plays_its_own_rounds_on_its_own_curve()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var sunPhung = await AviatorWorld.CreateAsync(db, Ct);
+        var classic = await AviatorWorld.CreateAsync(db, Ct, game: AviatorVersions.ClassicGameId);
+        var player = await sunPhung.Players.PlayerAsync(100_000, Ct);
+
+        var sunPhungLease = await sunPhung.LeaseAsync(cancellationToken: Ct);
+        var classicLease = await classic.LeaseAsync(cancellationToken: Ct);
+        var sunPhungRound = await sunPhung.OpenAsync(sunPhungLease, Ct);
+        var classicRound = await classic.OpenAsync(classicLease, Ct);
+        Assert.Equal(1, sunPhungRound.Gn);
+        Assert.Equal(1, classicRound.Gn);
+        Assert.Null((await sunPhung.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 10_000, 105), Ct)).Refusal);
+        Assert.Null((await classic.Store.PlaceBetAsync(AviatorWorld.Bet(player, 1, 20_000, 105), Ct)).Refusal);
+        Assert.Equal(sunPhungRound.Id, (await sunPhung.Store.ReadLatestRoundAsync(Ct))!.Id);
+        Assert.Equal(classicRound.Id, (await classic.Store.ReadLatestRoundAsync(Ct))!.Id);
+        Assert.Equal(sunPhungRound.Id, await sunPhung.Store.ReadBettingRoundAsync(Ct));
+        Assert.Equal(classicRound.Id, await classic.Store.ReadBettingRoundAsync(Ct));
+
+        await sunPhung.LiftAsync(sunPhungLease, sunPhungRound.Id, 300, cancellationToken: Ct);
+        await classic.LiftAsync(classicLease, classicRound.Id, 300, cancellationToken: Ct);
+        Assert.Equal((int)SunPhungRules.Curve.MsOf(300), (await sunPhung.Store.ReadRoundAsync(sunPhungRound.Id, Ct))!.CrashMs);
+        Assert.Equal((int)ClassicRules.Curve.MsOf(300), (await classic.Store.ReadRoundAsync(classicRound.Id, Ct))!.CrashMs);
+        Assert.NotEqual(SunPhungRules.Curve.MsOf(300), ClassicRules.Curve.MsOf(300));
+
+        await sunPhung.CrashAsync(sunPhungLease, sunPhungRound.Id, Ct);
+        await classic.CrashAsync(classicLease, classicRound.Id, Ct);
+
+        // Each bet paid at its automatic rate, in its own round; the books balance.
+        Assert.Equal((AviatorBetStatus.CashedOut, 105), Fate(await sunPhung.BetRowAsync(sunPhungRound.Id, player.Id, 1, Ct)));
+        Assert.Equal((AviatorBetStatus.CashedOut, 105), Fate(await classic.BetRowAsync(classicRound.Id, player.Id, 1, Ct)));
+        Assert.Equal(100_000 - 30_000 + 10_500 + 21_000, await classic.BalanceAsync(player.Main, Ct));
+        Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.aviator_bet WHERE round_id = {classicRound.Id}"));
+        await classic.AssertBooksBalanceAsync();
+
+        // Classic has no pool to feed and pops nothing.
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.jackpot_pop WHERE game_id = 2506"));
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.jackpot_pool WHERE game_id = 2506"));
+    }
+
+    /// <summary>
+    /// 🔴 The admin's order for Sun Phung's next take-off is Sun Phung's alone: a Classic round taking off neither flies to it nor cancels it
+    /// as "another round's" (the cancel names the game); Sun Phung's round then flies to it.
+    /// </summary>
+    [Fact]
+    public async Task An_order_for_sun_phung_waits_through_a_classic_take_off()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var sunPhung = await AviatorWorld.CreateAsync(db, Ct, AviatorWorld.SignUpClosed);
+        var classic = await AviatorWorld.CreateAsync(db, Ct, AviatorWorld.SignUpClosed, game: AviatorVersions.ClassicGameId);
+        var sunPhungLease = await sunPhung.LeaseAsync(cancellationToken: Ct);
+        var sunPhungRound = await sunPhung.OpenAsync(sunPhungLease, Ct);
+        var order = await SetAsync(db, 250);
+        Assert.Equal(sunPhungRound.Gn, (long)order["gn"]!);
+
+        var classicLease = await classic.LeaseAsync(cancellationToken: Ct);
+        var classicRound = await classic.OpenAsync(classicLease, Ct);
+        await classic.LiftAsync(classicLease, classicRound.Id, 500, cancellationToken: Ct);
+
+        Assert.Equal(500, (await classic.Store.ReadRoundAsync(classicRound.Id, Ct))!.CrashRate);
+        Assert.Equal("1||", await OrderAsync(db, (long)order["id"]!));
+
+        await sunPhung.LiftAsync(sunPhungLease, sunPhungRound.Id, 500, cancellationToken: Ct);
+        Assert.Equal(250, (await sunPhung.Store.ReadRoundAsync(sunPhungRound.Id, Ct))!.CrashRate);
+        Assert.Equal("2|500|", await OrderAsync(db, (long)order["id"]!));
+    }
+
+    private static (AviatorBetStatus Status, int? Rate) Fate(AviatorBetRow row) => (row.Status, row.CashRate);
+
+    /// <summary>The set function as the admin host calls it for Sun Phung, its time the curve's for the rate.</summary>
+    private static async Task<JsonNode> SetAsync(TestDatabase db, int crashRate)
+    {
+        await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
+        await using var command = backoffice.CreateCommand("SELECT game.admin_set_aviator_crash(506::smallint, $1, $2, 'admin:owner', NULL)::text");
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = crashRate });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = (int)SunPhungRules.Curve.MsOf(crashRate) });
+        return JsonNode.Parse((string)(await command.ExecuteScalarAsync(Ct))!)!;
+    }
+
+    private static Task<string?> OrderAsync(TestDatabase db, long id) => db.ScalarAsync<string?>(
+        $"SELECT status || '|' || coalesce(from_rate::text, '') || '|' || coalesce(reason, '') FROM game.aviator_crash_order WHERE id = {id}");
+}
