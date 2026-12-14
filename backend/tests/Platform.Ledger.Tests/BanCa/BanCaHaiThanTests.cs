@@ -18,8 +18,8 @@ namespace Platform.Ledger.Tests.BanCa;
 
 /// <summary>
 /// Hải Thần (2400) beside Thiềm Thừ (400) on one database (step B2a, V590): a session of each plays to a pop and its close and the books
-/// are clean — each jackpot moved only by its own version's seed and batches; a stray coin on any version's jackpot, and a seed over what
-/// any version's jackpot holds, are named by that jackpot's owner; the database holds a session and a pop to their desk's version and a
+/// are clean — each jackpot moved only by its own version's seed and batches; a stray coin on any version's jackpot or on any account of
+/// a version's range of jackpot owners, and a seed over what any version's jackpot holds, are named by that jackpot's owner; the database holds a session and a pop to their desk's version and a
 /// desk to its own; a popping batch that names a desk of another version writes nothing; and a compaction keeps a pop's version.
 /// </summary>
 public sealed class BanCaHaiThanTests(PostgresFixture fixture)
@@ -99,9 +99,11 @@ public sealed class BanCaHaiThanTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// The lead's condition (for the reconciliation of B2a): the jackpot checks read every version's jackpot from game.banca_jackpot. A
+    /// The lead's condition (for the reconciliation of B2a): the jackpot checks read every version's jackpots, each by its own owner. A
     /// coin moved into each version's room-3 jackpot outside its seed and its batches is named by that jackpot's owner; so is each
-    /// version's jackpot left under a seed raised over it. Seen clean first, with every version's jackpot seeded.
+    /// version's jackpot left under a seed raised over it. And the moves are read from the ledger by each version's whole RANGE of owners
+    /// (the review of V590's first round): a coin on an account of the range that no jackpot row names — Thiềm Thừ's room 1, Hải Thần's
+    /// room 4 — is named too, even under a key shaped like that room's seed. Seen clean first, with every version's jackpot seeded.
     /// </summary>
     [Fact]
     public async Task A_stray_coin_on_any_versions_jackpot_and_a_seed_over_any_versions_jackpot_are_named_by_its_owner()
@@ -126,6 +128,24 @@ public sealed class BanCaHaiThanTests(PostgresFixture fixture)
                 Ct)).Status);
         }
 
+        // Accounts of a version's range with no jackpot row: no seed and no batch makes them, so even a seed's key is named — the
+        // room's own, and the one the seed's key reads as with no jackpot row to read it from (BanCaSessionStore.SeedKeySql of NULLs).
+        (short Game, RoomKind Room, string Key)[] roomless =
+        [
+            (BanCaVersions.ThiemThuGameId, RoomKind.Normal, "banca:seed:1"),
+            (BanCaVersions.HaiThanGameId, RoomKind.Frog, "banca:seed:2400:4"),
+            (BanCaVersions.HaiThanGameId, RoomKind.Normal, "banca:seed::"),
+        ];
+        foreach (var (version, room, key) in roomless)
+        {
+            Assert.Equal(0L, await db.ScalarAsync<long>(string.Create(CultureInfo.InvariantCulture,
+                $"SELECT count(*) FROM game.banca_jackpot WHERE game_id = {version} AND room_kind = {(short)room}")));
+            var account = await db.Ledger.EnsureAccountAsync(AccountKind.JackpotReal, BanCaGame.JackpotOwnerOf(version, room), Ct);
+            Assert.Equal(PostingStatus.Applied, (await db.Ledger.PostAsync(
+                LedgerCommand.Create(IdempotencyKey.From(key), TransactionKind.Transfer, [new Posting(house, -1), new Posting(account, 1)]),
+                Ct)).Status);
+        }
+
         await using (var raise = db.Admin.CreateCommand("UPDATE game.banca_jackpot SET seed = seed * 2 WHERE room_kind = 3"))
         {
             Assert.Equal(BanCaVersions.All.Length, await raise.ExecuteNonQueryAsync(Ct));
@@ -134,8 +154,36 @@ public sealed class BanCaHaiThanTests(PostgresFixture fixture)
         var broken = await Reconciler(db).RunAsync(Ct);
         long[] owners = [.. BanCaVersions.All.Select(version => BanCaGame.JackpotOwnerOf(version, RoomKind.Dragon)).Order()];
         Assert.Equal(2, owners.Length);
-        Assert.Equal(owners, Subjects(broken, ReconciliationCheck.BanCaJackpotMovesOnlyWithItsRoom));
+        Assert.Equal(
+            [400_000_000_001L, 400_000_000_003L, 2_400_000_000_001L, 2_400_000_000_003L, 2_400_000_000_004L],
+            Subjects(broken, ReconciliationCheck.BanCaJackpotMovesOnlyWithItsRoom));
         Assert.Equal(owners, Subjects(broken, ReconciliationCheck.BanCaJackpotHoldsItsSeed));
+    }
+
+    /// <summary>
+    /// Each version's range of jackpot owners — [game × 10^9, (game + 1) × 10^9), the range the reconciliation reads a version's jackpot
+    /// moves by — holds every room's jackpot of that version and meets no other version's range: an account is read as one version's
+    /// at most.
+    /// </summary>
+    [Fact]
+    public void The_versions_ranges_of_jackpot_owners_never_meet_and_hold_each_rooms_jackpot()
+    {
+        Assert.Equal(BanCaVersions.All.Length, BanCaVersions.All.Distinct().Count());
+        foreach (var version in BanCaVersions.All)
+        {
+            var (first, next) = (BanCaGame.JackpotOwnerBaseOf(version), BanCaGame.JackpotOwnerBaseOf((short)(version + 1)));
+            Assert.True(first > 0 && next > first, $"game {version}: [{first}, {next})");
+            foreach (var room in Enum.GetValues<RoomKind>())
+            {
+                Assert.InRange(BanCaGame.JackpotOwnerOf(version, room), first, next - 1);
+            }
+
+            foreach (var other in BanCaVersions.All.Where(other => other != version))
+            {
+                var (otherFirst, otherNext) = (BanCaGame.JackpotOwnerBaseOf(other), BanCaGame.JackpotOwnerBaseOf((short)(other + 1)));
+                Assert.True(next <= otherFirst || otherNext <= first, $"game {version} [{first}, {next}) meets game {other} [{otherFirst}, {otherNext})");
+            }
+        }
     }
 
     /// <summary>

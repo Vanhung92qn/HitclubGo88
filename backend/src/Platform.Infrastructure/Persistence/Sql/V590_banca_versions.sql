@@ -15,7 +15,8 @@
 --     (session (desk_id, game_id) and pop (desk_id, game_id) → desk (id, game_id), which a UNIQUE (id, game_id) makes a key), a pop that
 --     carries out an order is of the order's version and room. A desk never changes its version: trg_banca_desk_guard (V340).
 --   * Version 2400's rows: rooms 1 and 3, room 3's jackpot, its virtual board and the guests' switch — each the SAME as 400's in every
---     column but game_id (and the guests' switch's id, below). No room 4 for 2400: its desks there are refused (desk → room) until room
+--     column a host reads, game_id aside (and the guests' switch's id, below); their marks of who changed them and when are this
+--     migration's, not a copy of an operator's word on 400 (the review of V590). No room 4 for 2400: its desks there are refused (desk → room) until room
 --     4 (Đón Lộc Thần Tiền) has its own design. Its seven bullet levels (the gen-B client's) come with step B3, in a migration of their
 --     own. Its switch, closed, and its row of game.session_game.
 --   * The admin's functions (V346–V349) replaced with 400 PINNED: what the admin page reads and sets stays Thiềm Thừ's. Version 2400 on
@@ -165,12 +166,13 @@ DROP INDEX game.ix_banca_pop_kept_room;
 CREATE INDEX ix_banca_pop_kept_room ON game.banca_pop_kept (game_id, room_kind, pop_id DESC);
 
 -- ---------------------------------------------------------------------------------------------------------------------------------
--- Hải Thần's rows (2400): each a copy of 400's in every column but game_id — the hosts before B2a, reading by room, find the same
--- whichever they read. Its own bullet levels are step B3's.
+-- Hải Thần's rows (2400): each a copy of 400's in every column a host reads (bets, rtp_bp, seed, contribute_bp, enabled, most_per_desk)
+-- — the hosts before B2a, reading by room, find the same whichever they read. Who changed a row and when is not a host's read: on
+-- 2400's rows it is this migration, now (as its switch's row), not the operator who last set 400's. Its own bullet levels are B3's.
 -- ---------------------------------------------------------------------------------------------------------------------------------
 
 INSERT INTO game.banca_room (game_id, room_kind, bets, rtp_bp, updated_at)
-SELECT 2400, r.room_kind, r.bets, r.rtp_bp, r.updated_at
+SELECT 2400, r.room_kind, r.bets, r.rtp_bp, now()
   FROM game.banca_room AS r
  WHERE r.game_id = 400 AND r.room_kind IN (1, 3);
 
@@ -180,12 +182,12 @@ SELECT 2400, j.room_kind, j.seed, j.contribute_bp
  WHERE j.game_id = 400 AND j.room_kind = 3;
 
 INSERT INTO game.banca_virtual_board (game_id, room_kind, enabled, changed_at, changed_by)
-SELECT 2400, v.room_kind, v.enabled, v.changed_at, v.changed_by
+SELECT 2400, v.room_kind, v.enabled, now(), 'migration V590'
   FROM game.banca_virtual_board AS v
  WHERE v.game_id = 400 AND v.room_kind = 3;
 
 INSERT INTO game.banca_bot_settings (game_id, id, enabled, most_per_desk, changed_at, changed_by)
-SELECT 2400, NULL, b.enabled, b.most_per_desk, b.changed_at, b.changed_by
+SELECT 2400, NULL, b.enabled, b.most_per_desk, now(), 'migration V590'
   FROM game.banca_bot_settings AS b
  WHERE b.game_id = 400;
 

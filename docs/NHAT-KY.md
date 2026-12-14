@@ -3,6 +3,60 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Bắn Cá đời B, B2a vá soát vòng 1: đối soát Moves đọc cả dải chủ hũ của từng bản; dòng 2400 ghi dấu của V590 (nhánh `portal/mini-genb`)
+
+- **Vì sao** (lead cổng soát V590, KHÔNG ĐẠT, một lỗi MAJOR): bản B2a cho phép kiểm Moves đi từ `game.banca_jackpot`. Một tài khoản
+  JackpotReal trong dải của một bản mà không dòng hũ nào gọi tên (400 000 000 001 = phòng 1 của 400; 2 400 000 000 004 = phòng 4 của
+  2400) thì không ai kiểm: xu chảy vào đó là lọt. Bản trước B2a (`88d34029`) quét cả dải `[400·10⁹, 401·10⁹)` nên bắt được. Nhánh dựng
+  lại: `0740a4f5` (lead chép `dd6f2ac9` lên main `4bee08eb`) + commit này; B2b đặt lên trên.
+- **Tệp chính**
+  - `LedgerReconciler.BanCa.cs`, Moves:
+    - đi từ `ledger.account` theo dải chủ hũ của từng bản trong `BanCaVersions.All`: `[G·10⁹, (G+1)·10⁹)`, phòng = chủ − G·10⁹;
+    - `LEFT JOIN banca_jackpot`. Có dòng hũ ⇒ hai miễn trừ như cũ (khoá mầm của đúng bản và phòng; lô của phiên ở bàn cùng bản, cùng
+      phòng). Không có dòng hũ ⇒ MỌI bút toán bị báo, không miễn trừ, chữ báo thêm "a room without a jackpot of the game";
+    - dải là `BanCaJackpotOwnerRanges`, sinh từ `BanCaGame.JackpotOwnerBaseOf`.
+    - Seed (`BanCaJackpotSeedSql`) giữ nguyên: nó chỉ so hũ có dòng.
+  - `V590_banca_versions.sql`: dòng 2400 chép mọi cột host đọc (`bets`, `rtp_bp`, `seed`, `contribute_bp`, `enabled`, `most_per_desk`).
+    Dấu "ai đổi, lúc nào" là của migration: `updated_at` / `changed_at` = `now()` (cùng giờ với dòng công tắc 2400), `changed_by` =
+    `'migration V590'` — không chép lời của người vận hành trên 400 (Minor #2). Host cũ không đọc các cột này (`ReadVirtualRoomAsync` đọc
+    `enabled, seed, bets`; guests đọc `enabled, most_per_desk` theo `id = 1`; phòng đọc `room_kind, bets, rtp_bp`) ⇒ cửa sổ deploy không đổi.
+- **Bài**
+  - `BanCaHaiThanTests`:
+    - bài xu lạc thêm ba tài khoản không có dòng hũ:
+      - 400 phòng 1, khoá `banca:seed:1`, và 2400 phòng 4, khoá `banca:seed:2400:4`: khoá có hình mầm, để một miễn trừ tính từ dải
+        cũng bị bắt;
+      - 2400 phòng 1, khoá `banca:seed::`: đây là khoá mà `SeedKeySql` cho ra khi không có dòng hũ (`format()` của NULL là chuỗi
+        rỗng, không phải NULL).
+      Moves phải báo đúng `[400000000001, 400000000003, 2400000000001, 2400000000003, 2400000000004]`;
+    - bài mới: dải chủ hũ của các bản không giao nhau và chứa hũ mọi phòng của bản đó.
+  - `BanCaVersionMigrationTests`:
+    - bản sao 2400 so với 400 trừ cột dấu;
+    - bài dấu: 2/2 phòng, 1/1 bảng ảo, 1/1 guests mang `migration V590` và giờ của công tắc 2400 — cả trên DB đã có lời người vận hành
+      `before V590` trên 400;
+    - Nit #6, thay `NOT LIKE '%400%'`:
+      - tập hàm đọc bảng theo phòng = đúng 13 hàm admin + `ledger.compact_rounds`;
+      - mỗi hàm trong 13 hàm có ít nhất một ghim (danh sách đóng: `game_id = 400`, `VALUES (400, `, `SELECT 400, `, `400000000000 + `);
+      - bỏ hết ghim đi thì không còn `400` nào và không còn phép lọc `game_id` nào khác;
+    - bài mới tự kiểm phép soi ghim: viết lại ba hàm (không ghim; có `400` lạc; lọc thêm `game_id = 2400`) ⇒ phép soi đọc ra đúng từng
+      lỗi.
+  - `BanCaAdminTests`: bảng ảo 2400 phòng 3 nay là `true|migration V590`.
+- **Kiểm** (PG 55453)
+  - build `--no-incremental`: 0 cảnh báo, 0 lỗi;
+  - Ledger `*BanCa*` + `*Reconcil*`: 407/408 (1 bỏ qua: benchmark B1);
+  - lượt cuối (sau đột biến, trên build `--no-incremental`, có bài nén của làn vòng đời) ghi ở mục kế tiếp.
+- **Đột biến** (khôi phục bằng ghi tệp mới; cả bốn đỏ đúng bài, đúng lý do)
+  - M1: Moves đi lại từ `banca_jackpot` (dạng đang soát) ⇒ bài xu lạc đỏ: thiếu cả ba tài khoản không có dòng hũ;
+  - M2: bỏ `j.game_id IS NULL OR` (miễn trừ áp cả khi không có dòng hũ) ⇒ đỏ: thiếu `2400000000001`.
+    - Lượt đầu M2 **XANH**: với khoá thật, mầm tính từ dòng hũ NULL ra `banca:seed::`; bàn luôn có game nên miễn trừ lô không khớp.
+    - Mệnh đề tường minh chỉ khác ở khoá suy biến. Đã thêm ca khoá `banca:seed::` rồi chạy lại: đỏ;
+  - M3: miễn trừ mầm tính từ dải (`SeedKeySql(g.game_id, chủ − đầu dải)`), không từ dòng hũ ⇒ đỏ: thiếu `400000000001` và
+    `2400000000004`;
+  - M4: `JackpotOwnerBaseOf` = mã game × 1 ⇒ bài dải chủ hũ đỏ (hũ phòng 1 của 400 ra ngoài dải `[400, 401)`).
+  - Bài tự kiểm phép soi ghim (Nit #6) chính là đột biến của phép soi: ba hàm viết hỏng, mỗi hàm bị đọc ra đúng lỗi của nó.
+- **Ghi cho plan B4** (Nit #5): `SeedJackpotAsync` và `ReadJackpotsAsync` (gieo mầm, tin hũ, trang hũ) đang coi mọi bản có hũ ở phòng
+  3 và 4. 2400 chưa có phòng 4: B4 phải đọc danh sách phòng có hũ của bản từ `banca_jackpot` (hoặc từ `BanCaVersions`), không lặp cứng
+  3/4.
+
 ## 2026-12-14 — Bắn Cá đời B, B2a: V590 — bảng theo phòng mang mã game, Hải Thần (2400) vào DB đóng (nhánh `portal/mini-genb`)
 
 - **Việc** (lead cổng duyệt B2a với các điều kiện ngày 14/12; lead chung chốt phương án B cho phép so bản trong lô nổ): sáu bảng theo
@@ -16,7 +70,8 @@ Mục mới nhất ở trên cùng.
     - `CHECK game_id IN (400, 2400)` trên phòng, bàn, phiên, guests;
     - phiên → bàn và lần nổ → bàn theo `(desk_id, game_id)` (bàn có `UNIQUE (id, game_id)`); lần nổ → lệnh nổ theo
       `(pop_order, game_id, room_kind)`;
-    - dòng 2400 = bản sao dòng 400 (phòng 1 và 3, hũ phòng 3, bảng ảo phòng 3, guests); phòng 4 chưa có cho 2400;
+    - dòng 2400 = bản sao dòng 400 (phòng 1 và 3, hũ phòng 3, bảng ảo phòng 3, guests); phòng 4 chưa có cho 2400. Sau soát vòng 1: cột
+      dấu "ai đổi, lúc nào" là của migration (mục trên);
     - công tắc 2400 đóng + `session_game`;
     - 13 hàm admin V346–V349 viết lại, ghim `game_id = 400` (trang admin vẫn là của Thiềm Thừ);
     - `ledger.compact_rounds` = bản V581, sửa đúng một chỗ: lần nổ giữ lại mang `game_id`.
@@ -26,7 +81,7 @@ Mục mới nhất ở trên cùng.
     game. `ReadLeversAsync`, lượt đọc mầm, `PopAsync` (lệnh nổ, mầm, ghi `game_id`) và `GrantCannonAsync` lọc theo bản.
   - `BanCaJackpotReader`: lọc `j.game_id`.
   - `LedgerReconciler.BanCa.cs`: Moves và Seed đi từ `banca_jackpot` của MỌI bản (chủ hũ `JackpotOwnerSql(j.game_id, j.room_kind)`, khoá
-    mầm `SeedKeySql`); đối tượng báo = chủ hũ. Bỏ `ThiemThuJackpotOwnerBase`. Cannon nối phòng theo (bản, phòng).
+    mầm `SeedKeySql`); đối tượng báo = chủ hũ. **Sai, lead soát bắt (MAJOR): Moves phải đọc cả dải chủ hũ — vá ở mục trên.** Bỏ `ThiemThuJackpotOwnerBase`. Cannon nối phòng theo (bản, phòng).
   - GameHost: sảnh, bàn, tin hũ, trang lịch sử hũ, lịch sử ảo, guests đọc theo bản của mình.
 - **Nghiệp vụ đổi gì**: với Sunwin không có. Khoá mầm, chủ hũ, giá trị đọc của 400 giữ nguyên. Đối tượng báo của Moves và Seed đổi từ
   "phòng" sang "chủ hũ" (400 000 000 003 thay cho 3). Không chỗ nào khoá cảnh báo hay chống báo trùng theo đối tượng: cảnh báo

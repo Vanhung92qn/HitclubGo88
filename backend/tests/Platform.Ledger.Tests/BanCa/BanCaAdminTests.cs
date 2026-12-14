@@ -136,8 +136,8 @@ public sealed class BanCaAdminTests(PostgresFixture fixture)
         Assert.True((await world.Store.ReadVirtualRoomAsync(BanCaVersions.ThiemThuGameId, RoomKind.Dragon, Ct))!.On);
         Assert.Equal(BanCaAdminResult.Nothing, await admin.SetVirtualAsync((short)RoomKind.Normal, true, actor, "smokeadmin", null, Ct));
         Assert.Equal(2L, await db.ScalarAsync<long>("SELECT count(*) FROM game.banca_virtual_board WHERE game_id = 400"));
-        // Thiềm Thừ's switches only (V590 pins 400): Hải Thần's room 3 keeps what V590 copied.
-        Assert.Equal("true|V347", await db.ScalarAsync<string>("SELECT enabled || '|' || changed_by FROM game.banca_virtual_board WHERE game_id = 2400 AND room_kind = 3"));
+        // Thiềm Thừ's switches only (V590 pins 400): Hải Thần's room 3 keeps what V590 wrote.
+        Assert.Equal("true|migration V590", await db.ScalarAsync<string>("SELECT enabled || '|' || changed_by FROM game.banca_virtual_board WHERE game_id = 2400 AND room_kind = 3"));
 
         board = JsonNode.Parse(await admin.BoardAsync(Ct))!;
         Assert.Equal("admin:smokeadmin", board["virtual"]![0]!["changedBy"]!.GetValue<string>());

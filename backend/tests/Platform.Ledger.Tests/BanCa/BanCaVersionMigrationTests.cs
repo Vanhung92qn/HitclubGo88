@@ -10,9 +10,10 @@ namespace Platform.Ledger.Tests.BanCa;
 /// <summary>
 /// V590 (step B2a) on what it finds and what it leaves: Thiềm Thừ's (400) rows of every state before it — desks open and closed, sessions
 /// open and closed, pops with and without an operator's order, orders pending, taken and cancelled, the operator's return, virtual board
-/// and guests changed — are the same rows after it, now of game 400; each Hải Thần (2400) row is a copy of 400's in every column but
-/// the game (CLAUDE.md §4: a migration tried on an empty template proves nothing). The admin's functions it replaces name 400, keep their
-/// rights, and nothing else reads a room-keyed table but them and the compaction; its ledger.compact_rounds is V581's but for one edit.
+/// and guests changed — are the same rows after it, now of game 400; each Hải Thần (2400) row is a copy of 400's in every column a host
+/// reads, its marks of who changed it and when the migration's (CLAUDE.md §4: a migration tried on an empty template proves nothing).
+/// The admin's functions it replaces each pin 400 and filter by no other version, keep their rights, and nothing else reads a room-keyed
+/// table but them and the compaction; its ledger.compact_rounds is V581's but for one edit.
 /// </summary>
 public sealed class BanCaVersionMigrationTests(PostgresFixture fixture)
 {
@@ -43,6 +44,15 @@ public sealed class BanCaVersionMigrationTests(PostgresFixture fixture)
         "admin_set_banca_rtp", "admin_set_banca_virtual_board", "banca_admin_board", "banca_admin_day", "banca_admin_players",
         "banca_admin_session", "banca_admin_sessions", "banca_admin_stats",
     ];
+
+    /// <summary>
+    /// The forms of V590's pin on 400 in the admin's functions (PostgreSQL's regular expressions): a filter on a game_id column, the
+    /// version of a row an order or a virtual board's write inserts, and 400's jackpot owner (BanCaGame.JackpotOwnerOf).
+    /// </summary>
+    private const string Pin = @"(\w+\.)?game_id = 400\M|VALUES \(400, |SELECT 400, |\m400000000000 \+ ";
+
+    /// <summary>The tables V590 keys by game, as a function's source names them.</summary>
+    private const string RoomKeyed = @"banca_(room|jackpot|virtual_board|bot_settings|pop_order|pop|pop_kept)\M";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -88,10 +98,11 @@ public sealed class BanCaVersionMigrationTests(PostgresFixture fixture)
                             UNION ALL SELECT 'banca_session:' || count(*) || ':' || count(*) FILTER (WHERE game_id <> 400) FROM game.banca_session) AS t
                         """));
 
-                // 2400's rows: copies of 400's as the operator last set them, not of V340's values.
+                // 2400's rows: copies of 400's as the operator last set them, not of V340's values; who changed them, the migration.
                 Assert.Equal(TwinsExpected, await TwinsAsync(db));
+                Assert.Equal(MarksExpected, await MarksAsync(db));
                 Assert.Equal(
-                    "1:9400,3:9500|3:false:before V590|false:2:null",
+                    "1:9400,3:9500|3:false:migration V590|false:2:null",
                     await db.ScalarAsync<string>(
                         """
                         SELECT (SELECT string_agg(room_kind || ':' || rtp_bp, ',' ORDER BY room_kind) FROM game.banca_room WHERE game_id = 2400)
@@ -124,30 +135,56 @@ public sealed class BanCaVersionMigrationTests(PostgresFixture fixture)
                     Assert.Equal("1:9400,3:9500", string.Join(',', (await world.Store.ReadRoomsAsync(gameId, Ct)).Where(room => room.Kind != RoomKind.Frog).Select(room => $"{(short)room.Kind}:{room.RtpBasisPoints}")));
                 }
 
-                // The admin's functions: the same rights; each names 400, and no other function reads a room-keyed table but the compaction.
+                // The admin's functions: the same rights; no other function reads a room-keyed table but them and the compaction; each
+                // of them pins 400, and with its pins taken out names no 400 and filters by no other game.
                 Assert.Equal(rightsBefore, await RightsAsync(db));
                 Assert.Equal(
-                    "ledger.compact_rounds",
+                    string.Join(',', AdminFunctions.Select(name => $"game.{name}").Append("ledger.compact_rounds").Order(StringComparer.Ordinal)),
                     await db.ScalarAsync<string>(
-                        """
-                        SELECT string_agg(n.nspname || '.' || p.proname, ',' ORDER BY 1)
+                        $"""
+                        SELECT string_agg(n.nspname || '.' || p.proname, ',' ORDER BY n.nspname || '.' || p.proname COLLATE "C")
                           FROM pg_proc AS p JOIN pg_namespace AS n ON n.oid = p.pronamespace
-                         WHERE p.prosrc ~ 'banca_(room|jackpot|virtual_board|bot_settings|pop_order|pop|pop_kept)\M' AND p.prosrc NOT LIKE '%400%'
+                         WHERE p.prosrc ~ '{RoomKeyed}'
                         """));
-                Assert.Equal(
-                    string.Join(',', AdminFunctions.Order(StringComparer.Ordinal)),
-                    await db.ScalarAsync<string>(
-                        """
-                        SELECT string_agg(p.proname, ',' ORDER BY p.proname COLLATE "C")
-                          FROM pg_proc AS p JOIN pg_namespace AS n ON n.oid = p.pronamespace
-                         WHERE n.nspname = 'game' AND p.prosrc ~ 'banca_(room|jackpot|virtual_board|bot_settings|pop_order|pop|pop_kept)\M' AND p.prosrc LIKE '%400%'
-                        """));
+                Assert.Equal(PinnedExpected, await PinnedAsync(db));
             });
     }
 
     /// <summary>
-    /// Each Hải Thần row V590 writes is Thiềm Thừ's in every column but the game (and the guests' switch's id, which only 400's keeps for
-    /// the hosts before B2a): rooms 1 and 3, room 3's jackpot, its virtual board, the guests' switch.
+    /// The pin check sees what it must refuse (CLAUDE.md §4): a function with no pin, one that names 400 outside a pin, and one that
+    /// filters by another game beside its pin (2400: no stray 400 in it) are each read as such.
+    /// </summary>
+    [Fact]
+    public async Task The_pin_check_names_a_function_unpinned_a_stray_400_and_a_filter_on_another_game()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        Assert.Equal(PinnedExpected, await PinnedAsync(db));
+
+        await db.ScalarAsync<object>(
+            """
+            CREATE OR REPLACE FUNCTION game.admin_set_banca_rtp(p_room smallint, p_rtp_bp integer) RETURNS integer LANGUAGE sql SECURITY DEFINER
+                SET search_path = pg_catalog, pg_temp
+            AS $$ UPDATE game.banca_room SET rtp_bp = p_rtp_bp WHERE room_kind = p_room RETURNING rtp_bp; $$;
+            CREATE OR REPLACE FUNCTION game.admin_cancel_banca_pop(p_room smallint) RETURNS bigint LANGUAGE sql SECURITY DEFINER
+                SET search_path = pg_catalog, pg_temp
+            AS $$ UPDATE game.banca_pop_order SET status = 3, done_at = clock_timestamp() WHERE game_id = 400 AND room_kind = p_room AND status = 1 AND id > 400 RETURNING id; $$;
+            CREATE OR REPLACE FUNCTION game.admin_banca_bots() RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER
+                SET search_path = pg_catalog, pg_temp
+            AS $$ SELECT jsonb_build_object('enabled', b.enabled) FROM game.banca_bot_settings AS b WHERE b.game_id = 400 OR b.game_id = 2400 LIMIT 1; $$
+            """);
+
+        var broken = PinnedExpected
+            .Replace("game.admin_set_banca_rtp:true:false:false", "game.admin_set_banca_rtp:false:false:false", StringComparison.Ordinal)
+            .Replace("game.admin_cancel_banca_pop:true:false:false", "game.admin_cancel_banca_pop:true:true:false", StringComparison.Ordinal)
+            .Replace("game.admin_banca_bots:true:false:false", "game.admin_banca_bots:true:false:true", StringComparison.Ordinal);
+        Assert.NotEqual(PinnedExpected, broken);
+        Assert.Equal(broken, await PinnedAsync(db));
+    }
+
+    /// <summary>
+    /// Each Hải Thần row V590 writes is Thiềm Thừ's in every column a host reads (not the guests' switch's id, which only 400's keeps for
+    /// the hosts before B2a): rooms 1 and 3, room 3's jackpot, its virtual board, the guests' switch. Who changed it and when: the
+    /// migration, as its game switch's row says (the review of V590).
     /// </summary>
     [Fact]
     public async Task Each_Hai_Than_row_is_Thiem_Thu_s_but_for_the_game()
@@ -155,6 +192,7 @@ public sealed class BanCaVersionMigrationTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
 
         Assert.Equal(TwinsExpected, await TwinsAsync(db));
+        Assert.Equal(MarksExpected, await MarksAsync(db));
         Assert.Equal("1|null", await db.ScalarAsync<string>(
             "SELECT string_agg(coalesce(id::text, 'null'), '|' ORDER BY game_id) FROM game.banca_bot_settings"));
     }
@@ -192,16 +230,43 @@ public sealed class BanCaVersionMigrationTests(PostgresFixture fixture)
 
     // -----------------------------------------------------------------------------------------------------------------------------
 
-    /// <summary>2400's copies of each table, and how many differ from 400's row of the same room.</summary>
+    /// <summary>2400's copies of each table, and how many differ from 400's row of the same room — but for who changed it and when.</summary>
     private const string TwinsExpected = "banca_bot_settings:1:0|banca_jackpot:1:0|banca_room:2:0|banca_virtual_board:1:0";
 
     private static Task<string> TwinsAsync(TestDatabase db) => db.ScalarAsync<string>(
         $"""
         SELECT string_agg(x, '|' ORDER BY x) FROM (
-            {Twins("banca_room", "AND t.room_kind = h.room_kind", "'game_id'")}
+            {Twins("banca_room", "AND t.room_kind = h.room_kind", "ARRAY['game_id', 'updated_at']")}
             UNION ALL {Twins("banca_jackpot", "AND t.room_kind = h.room_kind", "'game_id'")}
-            UNION ALL {Twins("banca_virtual_board", "AND t.room_kind = h.room_kind", "'game_id'")}
-            UNION ALL {Twins("banca_bot_settings", string.Empty, "ARRAY['game_id', 'id']")}) AS twins
+            UNION ALL {Twins("banca_virtual_board", "AND t.room_kind = h.room_kind", "ARRAY['game_id', 'changed_at', 'changed_by']")}
+            UNION ALL {Twins("banca_bot_settings", string.Empty, "ARRAY['game_id', 'id', 'changed_at', 'changed_by']")}) AS twins
+        """);
+
+    /// <summary>2400's rows of each table that say who changed them and when, and how many of them say the migration, at its switch's time.</summary>
+    private const string MarksExpected = "banca_bot_settings:1:1|banca_room:2:2|banca_virtual_board:1:1";
+
+    private static Task<string> MarksAsync(TestDatabase db) => db.ScalarAsync<string>(
+        """
+        SELECT (SELECT 'banca_bot_settings:' || count(*) || ':' || count(*) FILTER (WHERE b.changed_at = s.changed_at AND b.changed_by = 'migration V590')
+                  FROM game.banca_bot_settings AS b WHERE b.game_id = 2400)
+               || '|' || (SELECT 'banca_room:' || count(*) || ':' || count(*) FILTER (WHERE r.updated_at = s.changed_at)
+                  FROM game.banca_room AS r WHERE r.game_id = 2400)
+               || '|' || (SELECT 'banca_virtual_board:' || count(*) || ':' || count(*) FILTER (WHERE v.changed_at = s.changed_at AND v.changed_by = 'migration V590')
+                  FROM game.banca_virtual_board AS v WHERE v.game_id = 2400)
+          FROM game.game_switch AS s
+         WHERE s.game_id = 2400 AND s.changed_by = 'migration V590'
+        """);
+
+    /// <summary>Each admin's function: it pins 400, it names 400 outside a pin, it filters by a game outside a pin.</summary>
+    private static string PinnedExpected => string.Join(',', AdminFunctions.Select(name => $"game.{name}:true:false:false").Order(StringComparer.Ordinal));
+
+    private static Task<string> PinnedAsync(TestDatabase db) => db.ScalarAsync<string>(
+        $"""
+        SELECT string_agg(f.name || ':' || (f.source ~ '{Pin}') || ':' || (f.bare ~ '\m400') || ':' || (f.bare ~* 'game_id\s*(=|<>|!=|IN\M|IS\M)'),
+                          ',' ORDER BY f.name COLLATE "C")
+          FROM (SELECT n.nspname || '.' || p.proname AS name, p.prosrc AS source, regexp_replace(p.prosrc, '{Pin}', '', 'g') AS bare
+                  FROM pg_proc AS p JOIN pg_namespace AS n ON n.oid = p.pronamespace
+                 WHERE n.nspname = 'game' AND p.proname = ANY (ARRAY['{string.Join("','", AdminFunctions)}'])) AS f
         """);
 
     private static string Twins(string table, string sameRoom, string ignored) =>

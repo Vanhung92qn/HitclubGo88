@@ -249,22 +249,27 @@ public sealed partial class LedgerReconciler
          LIMIT $1
         """;
 
-    // A version's room jackpot — each row of game.banca_jackpot, every version's (V590): its account the row's own game id and room
-    // (BanCaGame.JackpotOwnerSql), never a range of owners — moves only by its seed (BanCaSessionStore.SeedKeySql) and the batches of
-    // the sessions at that version's desks of that room: no other transaction moves it a coin. Named by its owner.
+    // A version's room jackpot (owner the version's game id × 10^9 + the room) moves only by its seed (BanCaSessionStore.SeedKeySql) and
+    // the batches of the sessions at that version's desks of that room: no other transaction moves it a coin. Read from the LEDGER, by
+    // each version's whole range of owners — [game × 10^9, (game + 1) × 10^9) for every game of BanCaVersions.All, ranges that never
+    // meet — not from game.banca_jackpot: an account of the range that no row of game.banca_jackpot names (room 1's, a room the version
+    // does not have) is read too, and every entry on it is named, none forgiven — no seed and no batch makes one. Named by its owner.
     private static readonly string BanCaJackpotMovesSql = $$"""
         SELECT a.owner_id,
-               format('Bắn Cá jackpot of game %s room %s (account %s): ledger transaction %s (key %s) moved it %s, and is neither its seed nor a batch of a session in its room',
-                      j.game_id, j.room_kind, a.id, x.id, x.idempotency_key, e.amount),
+               format('Bắn Cá jackpot of game %s room %s (account %s%s): ledger transaction %s (key %s) moved it %s, and is neither its seed nor a batch of a session in its room',
+                      g.game_id, a.owner_id - g.first_owner, a.id, CASE WHEN j.game_id IS NULL THEN ', a room without a jackpot of the game' ELSE '' END,
+                      x.id, x.idempotency_key, e.amount),
                count(*) OVER ()
-          FROM game.banca_jackpot AS j
-          JOIN ledger.account AS a ON a.kind = {{(short)AccountKind.JackpotReal}} AND a.owner_id = {{BanCaGame.JackpotOwnerSql("j.game_id", "j.room_kind")}}
+          FROM (VALUES {{BanCaJackpotOwnerRanges}}) AS g(game_id, first_owner, next_owner)
+          JOIN ledger.account AS a ON a.kind = {{(short)AccountKind.JackpotReal}} AND a.owner_id >= g.first_owner AND a.owner_id < g.next_owner
+          LEFT JOIN game.banca_jackpot AS j ON j.game_id = g.game_id AND j.room_kind = a.owner_id - g.first_owner
           JOIN ledger.entry AS e ON e.account_id = a.id
           JOIN ledger.transaction AS x ON x.id = e.transaction_id
           LEFT JOIN game.banca_session AS s ON x.reference_kind = {{LedgerReferenceKind.BanCaSession}} AND s.id = x.reference_id
           LEFT JOIN game.banca_desk AS d ON d.id = s.desk_id
-         WHERE x.idempotency_key <> {{BanCaSessionStore.SeedKeySql("j.game_id", "j.room_kind")}}
-           AND NOT ((d.game_id, d.room_kind) IS NOT DISTINCT FROM (j.game_id, j.room_kind) AND x.idempotency_key LIKE format('banca:b:%s:%%', s.id))
+         WHERE j.game_id IS NULL
+            OR (x.idempotency_key <> {{BanCaSessionStore.SeedKeySql("j.game_id", "j.room_kind")}}
+                AND NOT ((d.game_id, d.room_kind) IS NOT DISTINCT FROM (j.game_id, j.room_kind) AND x.idempotency_key LIKE format('banca:b:%s:%%', s.id)))
          ORDER BY 1, x.id
          LIMIT $1
         """;
@@ -350,6 +355,10 @@ public sealed partial class LedgerReconciler
 
     // The jackpot of a batch's room: its desk's version's (BanCaGame.JackpotOwnerOf, from the desk's own game id).
     private static string DeskJackpotOwner => BanCaGame.JackpotOwnerSql("d.game_id", "d.room_kind");
+
+    // Each version's range of jackpot owners, as SQL rows (game id, first owner, the next game's first owner): BanCaGame.JackpotOwnerBaseOf.
+    private static string BanCaJackpotOwnerRanges => string.Join(", ", BanCaVersions.All.Select(game =>
+        $"({game}::smallint, {BanCaGame.JackpotOwnerBaseOf(game)}::bigint, {BanCaGame.JackpotOwnerBaseOf((short)(game + 1))}::bigint)"));
 
     private static string BlastableKinds => string.Join(", ", FishKinds.All.Where(kind => SpecialFish.Blastable(kind.Kind)).Select(kind => kind.Kind));
 
