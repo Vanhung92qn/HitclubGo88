@@ -903,12 +903,13 @@ public sealed class TaiXiuMd5RoundStore(
         }
 
         await using (var update = context.CreateCommand(
-            "UPDATE game.taixiu_md5_round SET return_tai = $2, return_xiu = $3, reserve = $4 WHERE round_id = $1"))
+            "UPDATE game.taixiu_md5_round SET return_tai = $2, return_xiu = $3, reserve = $4 WHERE round_id = $1 AND game_id = $5"))
         {
             update.Parameters.Add(Bigint(batch.RoundId));
             update.Parameters.Add(Bigint(admission.Book.ReturnTai));
             update.Parameters.Add(Bigint(admission.Book.ReturnXiu));
             update.Parameters.Add(Bigint(admission.Reserve));
+            update.Parameters.Add(Smallint(gameId));
             if (await update.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
             {
                 throw new InvalidOperationException($"Round {batch.RoundId}: its book was not written.");
