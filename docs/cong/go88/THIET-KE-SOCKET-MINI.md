@@ -184,6 +184,9 @@ Mỗi bước: việc → hiện vật kiểm được + phép đột biến ch�
    - Hiện vật: e2e (bắt đầu, đoán, dừng, hết giờ máy đoán thay). Lệnh lỗi thời sau khi phiên hết ⇒ server trả 1500 không có `ss`,
      như Sunwin. Phần client của câu 1 kiểm trong Preview, cùng gói vá client kế.
    - Đột biến: bỏ `Js` khỏi 1500 ⇒ đỏ (client đời B ném lỗi khi thiếu `Js`).
+   - **Xong 2026-12-14** (C5, nhánh `portal/mini-genb`; chi tiết ở `../../NHAT-KY.md`): host đời B nhận lệnh Trên Dưới của Sunwin
+     (`TrenDuoiCommands.Declared` trong `ZoneCommands.ForGenerationB`) — khung, người kể, watch, sổ cái dùng nguyên; 317 tới socket card
+     sau bắt đầu và sau dừng. Lệnh lỗi thời sau khi phiên hết ⇒ 1500 không `ss`, như Sunwin (câu 1 chọn (c)).
 6. **Hũ ở sảnh `10000`**, bốn game.
    - Hiện vật: e2e. Sau `10001`, mỗi dòng mang gid của client.
    - Đột biến: bỏ `gid` ở một dòng ⇒ đỏ.

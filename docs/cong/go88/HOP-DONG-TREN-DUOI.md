@@ -1,7 +1,8 @@
 # Hợp đồng dây — Trên Dưới đời B (Go88, Hitclub; gid 206)
 
 Ngày: 2026-12-13 · Trạng thái: HIỆN HÀNH — dây Trên Dưới (gid 206) trong client đời B (Go88, Hitclub) và chỗ khác hợp đồng Sunwin;
-mục 10 còn câu hỏi chờ chủ.
+mục 10 còn câu hỏi chờ chủ. Cập nhật 2026-12-14 (Pha 3 đợt 1, C5): host đời B phục vụ 1500–1504 như Sunwin (§8); câu 1 và câu 6 của
+mục 10 đã chốt.
 
 Mục lục: 1 Phong bì và định tuyến · 2 Lệnh client gửi · 3 Khung server gửi · 4 Nhịp và khôi phục · 5 Số dư · 6 Hũ ·
 7 REST · 8 So với Sunwin · 9 Hitclub khác gì · 10 Câu hỏi mở
@@ -59,6 +60,8 @@ So với Sunwin:
 - Client Sunwin gửi type là **số** [AGENT] TDMH:112. Nó chuyển mọi cmd 1500–1599 thẳng cho Trên Dưới [AGENT] MGNC:904.
 - Bộ đọc khung của ta loại một khung có type không phải số [TỰ ĐỌC] `Platform.GameHost/Realtime/SocketConnection.cs:343`;
   `…/FrameValues.cs:8-29`. Vì vậy `"6"` dạng chuỗi bị loại. Phần này **chung với Tài Xỉu đời B**, không riêng Trên Dưới.
+  - Đã làm ở phương ngữ đời B (bước 1.3): host đời B đọc type là số hoặc chuỗi chữ số
+    (`Platform.GameHost/Realtime/Dialects/SimmsJsonSocketDialect.cs` `TryReadHead`); host Sunwin vẫn loại.
 - Thân lệnh đời B gửi toàn số (§2), nên `TrenDuoiBody` đọc được nguyên [AGENT] TDC:273-290.
 
 ## 2. Lệnh client gửi
@@ -263,6 +266,8 @@ Hành vi:
   - Socket nối lại. Client không gửi lại 1500 (§2).
   - Người chơi bấm Trên ⇒ 1502 mang `sid` cũ. Watch của socket mới chưa được báo gì ⇒ `SeenStep` null ⇒ 1500 không `ss` ⇒ kẹt.
   - [AGENT] chuỗi dòng ở trên; [SUY] chưa chạy thật.
+- **Chủ chốt 2026-12-13: (c)** (`THIET-KE-SOCKET-MINI.md` §1 câu 1). Server giữ như Sunwin — e2e đời B ở C5 khẳng định lệnh lỗi
+  thời sau khi phiên hết được trả 1500 không `ss`. Vá client chờ gói tới lần build kế; tới lúc đó ca này vẫn phải đóng rồi mở lại cửa sổ.
 - **Ba cách gỡ** (chọn ở câu hỏi 1, §10):
   - **(a) Server đời B gửi `1503 {crd:0}` làm "lời sửa".**
     - Go88 im lặng 1,5 s rồi về đầu, đồng thời tắt loading [AGENT] CTG:273-279, 286-317.
@@ -414,19 +419,23 @@ Mọi địa chỉ đến từ cấu hình khởi động [AGENT] GCM:754: `bet_
   - `TrenDuoiFrames`: thân khung giống từng ô;
   - phần đọc lệnh `TrenDuoiBody` và ngân sách;
   - người kể và watch: đẩy 1502, 1503, 1504.
-- **Phải viết cho đời B:**
-  1. Đọc type chuỗi `"6"`, chỉ JSON, ping đời B. **Chung với TX** (phương ngữ socket mini).
-  2. Đẩy `317` trên socket card khi số dư đổi. **Chung với TX.**
+- **Phải viết cho đời B** (trạng thái 2026-12-14 ở cuối mỗi mục):
+  1. Đọc type chuỗi `"6"`, chỉ JSON, ping đời B. **Chung với TX** (phương ngữ socket mini). Xong (1.3).
+  2. Đẩy `317` trên socket card khi số dư đổi. **Chung với TX.** Xong (C2); C5 thử bằng e2e Trên Dưới: 317 sau bắt đầu và sau dừng.
   3. Ngữ nghĩa "về đầu" thay cho 1500 không `ss` khi dùng làm lời sửa (§4.2). **Riêng Trên Dưới**: một nhánh nhỏ chọn khung theo cổng,
-     cộng một cờ "lời chào / lời sửa" trên watch. Hoặc bỏ hẳn bước này nếu chọn vá client (c).
+     cộng một cờ "lời chào / lời sửa" trên watch. Hoặc bỏ hẳn bước này nếu chọn vá client (c). **Bỏ**: chủ chọn (c).
   4. Ba REST:
      - `bet_history_url`: lớp chung cho game mini đời B, cộng một bộ đọc Trên Dưới theo phiên;
      - `jackpot_history_url` với `game_id=206`;
      - `dua_top_tx` / `top_user_url` với `gid=vgmn_206`.
-     Ba REST này **mới hẳn**.
-  5. Mục gid 206 trong khung `10000`, chỉ ba mức. Thuộc lớp hũ sảnh đời B.
-  6. Cấu hình khởi động: các URL ở §7 và `popupFAQRemoteConfig.updown`.
-  7. Vá client, tuỳ chọn: gửi 1500 sau khi đăng nhập lại; đặt `mCurrentBet` khi khôi phục; (c) ở §4.2.
+     Ba REST này **mới hẳn**. Bước 7 của thiết kế (C7).
+  5. Mục gid 206 trong khung `10000`, chỉ ba mức. Thuộc lớp hũ sảnh đời B. Bước 6 (C6).
+  6. Cấu hình khởi động: các URL ở §7 và `popupFAQRemoteConfig.updown`. Bước 7 (C7).
+  7. Vá client, tuỳ chọn: gửi 1500 sau khi đăng nhập lại; đặt `mCurrentBet` khi khôi phục; (c) ở §4.2. Cả ba chờ gói tới lần build client
+     kế (`THIET-KE-SOCKET-MINI.md` §3.4).
+  - **Đã nối (C5, 2026-12-14):** host đời B nhận lệnh Trên Dưới của Sunwin (`TrenDuoiCommands.Declared` trong
+    `ZoneCommands.ForGenerationB`); khung, người kể, watch, sổ cái dùng nguyên. Thử: e2e JSON trên socket thật (bắt đầu, đoán, dừng, hết giờ
+    máy đoán thay, lệnh lỗi thời sau khi phiên hết, socket nối lại).
 
 ## 9. Hitclub khác gì
 
@@ -461,7 +470,7 @@ Mọi địa chỉ đến từ cấu hình khởi động [AGENT] GCM:754: `bet_
 
 ## 10. Câu hỏi mở
 
-1. **Cách "về đầu" cho đời B** (§4.2): (a) server gửi `1503 {crd:0}` làm lời sửa, cần cờ "lời chào / lời sửa" trên watch; (b) gửi
+1. **Đã chốt 2026-12-13: (c)** (§4.2). **Cách "về đầu" cho đời B** (§4.2): (a) server gửi `1503 {crd:0}` làm lời sửa, cần cờ "lời chào / lời sửa" trên watch; (b) gửi
    `1501 {mgs}` (thêm popup); (c) vá client để `resInfoGame` gọi `resetAll` khi không có `ss` (server giữ nguyên như Sunwin, nhưng phải
    build lại client Go88 và Hitclub). Đề xuất của người lập: (c), cộng (a) làm lưới an toàn cho tới khi bản client mới phát hành [SUY].
 2. **Vá client:** có gửi 1500 khi socket mini đăng nhập lại không (khuôn Keno)? Có sửa `mCurrentBet` khi khôi phục không (§4.3)?
@@ -473,7 +482,8 @@ Mọi địa chỉ đến từ cấu hình khởi động [AGENT] GCM:754: `bet_
    - ô `result` có cần không (CLC không đọc ô này)?
 4. **Xếp hạng:** `type=turnover` xếp theo tổng cược hay theo `game_winlost`? Có gửi `event` (giao diện "đua top") không? Đề xuất: không.
 5. **Lịch sử nổ hũ:** gửi `content.jackpot` hay `jackpotCredit`? `timestamp` theo đơn vị nào? Nguồn đề xuất: các bước có `iJ` trong kho bước.
-6. **Hũ sảnh:** gid 206 gửi ba mức 1K / 10K / 100K (khớp bảng hũ và Sunwin) hay cả năm mức? Có cần `ae`, `mpt` không?
+6. **Đã chốt 2026-12-13: ba mức** như Sunwin (`THIET-KE-SOCKET-MINI.md` §3.4); `ae`, `mpt` theo lớp hũ sảnh đời B ở bước 6.
+   **Hũ sảnh:** gid 206 gửi ba mức 1K / 10K / 100K (khớp bảng hũ và Sunwin) hay cả năm mức? Có cần `ae`, `mpt` không?
 7. **Đào Vàng (nhóm C):** khi làm game này phải xử va chạm 1500–1504 (§4.4). Cách: vá `MineSweeperController` lọc theo `gid`, hoặc chặn
    bằng cách khác. Server không biết cửa sổ Trên Dưới đã đóng.
 8. **`event` của 1500:** không gửi (client không dùng `url`) — xin chốt.

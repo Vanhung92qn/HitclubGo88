@@ -3,6 +3,33 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Pha 3 đợt 1, C5: Trên Dưới đời B — host đời B nhận lệnh Trên Dưới của Sunwin (nhánh `portal/mini-genb`)
+
+- **Việc** (bước 5 của `cong/go88/THIET-KE-SOCKET-MINI.md`; lead cổng giao, làm sau C4c):
+  - Thân 1500–1504 của client đời B giống Sunwin từng ô (`cong/go88/HOP-DONG-TREN-DUOI.md` §8) ⇒ host đời B nhận đúng bộ lệnh của Sunwin:
+    `ZoneCommands.ForGenerationB` thêm `TrenDuoiCommands.Declared` (tham số mới; `SocketDialects` lấy từ DI). Khung `TrenDuoiFrames`, người
+    kể, watch, kho phiên, sổ cái dùng nguyên — không nhánh theo cổng.
+  - Số dư: `BalancePushPolicy` chỉ ghìm lượt quay slot ⇒ bút toán Trên Dưới (cược lúc bắt đầu, trả lúc dừng) đã đẩy `317` lên socket card
+    từ C2; e2e khẳng định.
+  - Lời sửa khi phiên đã hết: chủ chọn (c) 13/12 ⇒ server giữ như Sunwin (1500 không `ss`); vá client chờ gói tới lần build kế.
+  - Không migration; không khái niệm mới (`THUAT-NGU.md` không đổi).
+- **Tệp chính:** `Platform.GameHost/Realtime/ZoneCommands.cs`, `…/Realtime/Dialects/SocketDialects.cs`; bài mới
+  `SocketGatewayTests.GenerationBTrenDuoi.cs`; docs `cong/go88/HOP-DONG-TREN-DUOI.md` (trạng thái, §1, §4.2, §8, §10),
+  `cong/go88/THIET-KE-SOCKET-MINI.md` §4 bước 5.
+- **Bài mới** (PG thật, socket thật, JSON văn bản, khung viết như client đời B — type `"6"` dạng chuỗi, `cmd` dạng số):
+  - một phiên trọn: 1500 (chỉ `Js`, 5 mức) · 1501 (mọi ô CTG đọc; `sid` của khung) + `317` trên socket card bằng số dư trong DB · 1502 Trên ·
+    1503 `crd` + `317` · rồi 1502 của phiên đã hết ⇒ 1500 không `ss`, số dư không đổi;
+  - hết giờ: máy đoán thay (`auto` ở bước 1), khung 1502 thua đẩy tới socket giữ phiên; socket nối lại (không gửi 1500, như client) bấm
+    Trên ⇒ 1500 không `ss`; socket cũ cũng vậy; phiên dừng ở bước 1, số dư = cấp − cược.
+- **Kiểm** (PG làn, `dotnet build Platform.slnx --no-incremental` 0 cảnh báo 0 lỗi rồi `dotnet test --no-build`, trên `440cc151`):
+  e2e đời B Trên Dưới 2/2 · mọi bài `*generation_b*` 43/43 · socket Trên Dưới Sunwin (`SocketGatewayTests.TrenDuoi.cs`: 4 Fact + 7 Theory = 18 trường hợp) 18/18 · namespace
+  `Platform.GameHost.Tests.TrenDuoi` (bot) 12/12 · Architecture 96/96. `python -B tools/doc_refs.py` OK.
+- **Đột biến** (mỗi phép một mình, khôi phục bằng ghi tệp mới; 0 tệp `.orig`, build cả solution sau khôi phục exit 0): **2/2 đỏ**, cả hai bài.
+  - Bỏ `Js` khỏi 1500 (`TrenDuoiFrames.Info`; phép thiết kế đòi) ⇒ đỏ: khung đầu khác, và 1500 không phiên chỉ còn `["cmd"]`.
+  - Bỏ `.. trenDuoi.Declared` khỏi `ForGenerationB` ⇒ đỏ: lệnh bị bỏ, không có trả lời (hết hạn chờ).
+- **Ghi chú:** chuỗi C4a→C4c rebase lên main `21201126` trước commit này (lead cổng yêu cầu; hash mới 83f921c5, 6addb2b3, 440cc151);
+  C5 là commit riêng trên `440cc151`.
+
 ## 2026-12-14 — Cổng Hitclub + Go88: deploy lại hai cổng sau đợt hũ Tài Xỉu (V577); phát hành client Hitclub `a95a3b6ad0850618` (chủ duyệt) (nhánh `portal/hitgo-stack`)
 
 - **Deploy lại hai cổng** từ main sạch `d916ee76`, sau khi lead đã deploy Sunwin C4a–C4c (V577).

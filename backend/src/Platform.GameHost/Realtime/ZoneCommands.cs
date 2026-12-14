@@ -226,14 +226,18 @@ internal sealed class ZoneCommands
     /// The generation-B clients' (Hitclub, Go88; docs/cong/go88/THIET-KE-SOCKET-MINI.md): the lobby's balance request alone (cmd 310),
     /// with its budget and folding — the tables' requests answer in frames that wire does not speak (docs/cong/go88/HOP-DONG-DANG-NHAP.md
     /// §4.2) —, and the minigame socket's games as their wire tells them: the mini slots, the table of their wires being the dialect's
-    /// (<see cref="SlotWireTable"/>), and Tài Xỉu's requests of that client (<see cref="TaiXiuCommands.DeclaredForGenerationB"/>), its
-    /// frames the dialect's wire (<see cref="ITaiXiuWire"/>). Each other game joins in its own step of Pha 3.
+    /// (<see cref="SlotWireTable"/>), Tài Xỉu's requests of that client (<see cref="TaiXiuCommands.DeclaredForGenerationB"/>), its
+    /// frames the dialect's wire (<see cref="ITaiXiuWire"/>), and Trên Dưới's as Sunwin's (<see cref="TrenDuoiCommands.Declared"/>): its
+    /// client writes and reads every field of 1500-1504 as Sunwin's does (docs/cong/go88/HOP-DONG-TREN-DUOI.md §8). Each other game joins
+    /// in its own step of Pha 3.
     /// </summary>
-    public static ZoneCommands ForGenerationB(BalanceReader balances, RealtimeMetrics metrics, TimeProvider time, SlotCommands slots, TaiXiuCommands taiXiu)
+    public static ZoneCommands ForGenerationB(
+        BalanceReader balances, RealtimeMetrics metrics, TimeProvider time, SlotCommands slots, TaiXiuCommands taiXiu, TrenDuoiCommands trenDuoi)
     {
         ArgumentNullException.ThrowIfNull(slots);
         ArgumentNullException.ThrowIfNull(taiXiu);
-        return new([BalanceRequest(balances, metrics, time), .. slots.Declared, .. taiXiu.DeclaredForGenerationB]);
+        ArgumentNullException.ThrowIfNull(trenDuoi);
+        return new([BalanceRequest(balances, metrics, time), .. slots.Declared, .. taiXiu.DeclaredForGenerationB, .. trenDuoi.Declared]);
     }
 
     /// <summary>
