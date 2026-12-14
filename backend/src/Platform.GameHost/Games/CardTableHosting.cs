@@ -15,7 +15,6 @@ using Platform.GameHost.Realtime;
 using Platform.GameHost.Realtime.Dialects;
 using Platform.GameHost.Tables;
 using Platform.Infrastructure.Games;
-using Platform.Infrastructure.Hosting;
 using Platform.Infrastructure.Identity;
 using Platform.Infrastructure.Ledger;
 using Platform.Infrastructure.Outbox;
@@ -87,10 +86,10 @@ internal static class CardTableHosting
 
         services.AddSingleton(options);
 
-        // The host's wire, as its socket dialect chooses it — read from the same configuration, not from the container (a host
-        // composed without the socket's services would otherwise fail, or worse, be handed another wire): a table's snapshot and
-        // its own frames are drawn for it. Sunwin's host stays Sunwin's: no portal set is Sunwin (Portal.Original).
-        var wire = SocketDialects.TablesOf(WireDialects.From(configuration)).Kind;
+        // The host's wire, from the one choice its socket is made by (the portal layer's CardTablesWire) — read from the
+        // configuration, not from the container: a host composed without the socket's services would otherwise fail, or worse, be
+        // handed another wire. A table's snapshot and its own frames are drawn for it; Sunwin's host stays Sunwin's.
+        var wire = configuration.CardTablesWire();
 
         // Seam 1, over two pools of its own (4 + 2: the design's six connections of the tables, §5.18) and the
         // platform's: a round's money and the slot on one; the tables' own seat book on the other; where a player stands,

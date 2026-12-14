@@ -125,6 +125,14 @@ internal static class SocketDialects
     };
 
     /// <summary>
+    /// The wire a host's card tables are drawn on (TableServices.Wire, and a version's own frames), from the one choice its socket is
+    /// made by (<see cref="AddSocketDialect"/>): the card tables ask the configuration through this, never which portal or dialect it
+    /// is, and a host composed without the socket's services (a test's) still draws its tables for its portal. No portal set is
+    /// Sunwin's (Portal.Original): Sunwin's host stays Sunwin's.
+    /// </summary>
+    public static TableWireKind CardTablesWire(this IConfiguration configuration) => TablesOf(WireDialects.From(configuration)).Kind;
+
+    /// <summary>
     /// Sunwin's: every zone request of the host's games (<see cref="ZoneCommands.ForHost"/>), the paths of house rooms only, each
     /// with its own requests (docs/HOP-DONG-PHONG-NHA.md §4) — never one of the wire's other paths — and the card tables and house
     /// rooms the host holds. The C5 live pages' game socket as Sunwin's pages speak it (<see cref="SunwinC5Dialect"/>).
