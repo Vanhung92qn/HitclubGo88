@@ -3,6 +3,28 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Tài Xỉu MD5 bước M3b, commit 1: lệnh tất tay vượt trần được cắt về trần, không bị từ chối (N2 của lead) (nhánh `portal/tx-md5`)
+
+- **Việc:** lead cổng chốt N2 ngày 14/12 (không có ảnh luật MD5 nên lead chốt; thay C3 "từ chối"). Client gửi `a:true` sau khi tự hạ `b` về
+  số dư (TXM:618-622, 654), nghĩa là "đặt hết những gì đặt được". Từ chối "vượt trần" với người bấm tất tay trái ý đó.
+- **Tệp:** `Games.TaiXiu/Md5/Md5BetAdmission.cs` (luật thuần), chú thích `BetRequest.AllIn`; bài `Md5BetAdmissionTests` (viết lại bài ghim C3,
+  thêm hai bài) và `TaiXiuMd5RoundStoreTests` (hai bài PG); hợp đồng §0, §2, §3.4.
+- **Nghiệp vụ:**
+  - chỉ lệnh `a:true`: số nhận = min(số dư đọc dưới khoá, trần lệnh, trần phiên − đã cược), tính trong `Decide` cùng chỗ cũ;
+  - trần phiên còn dưới mức tối thiểu ⇒ từ chối `AboveRoundCap` (đúng lý do); số dư dưới mức tối thiểu ⇒ `BelowMinimum` như cũ;
+  - quỹ không đủ giữ phần dự phòng của số đã cắt ⇒ `FundExhausted` như cũ;
+  - lệnh không tất tay vượt trần vẫn bị từ chối;
+  - khoá chống trùng của lô vẫn là lệnh như client gửi (`b`, `a`, cửa, ván; `BatchIntent`), không phải số đã cắt: gửi lại cùng lô ⇒ đọc lại
+    đúng số đã nhận lần đầu (bài PG);
+  - `2002` mang `b` = tổng thật đã nhận ở cửa đó ⇒ nhãn client hiện đúng số đã cắt (TXM:1464-1486).
+- **Kiểm:** build `--no-incremental` 0 cảnh báo / 0 lỗi; `Games.TaiXiu.Tests` 322/322; PG `TaiXiuMd5RoundStoreTests` + `TaiXiuMd5CompactionTests`
+  47/48 — bài đỏ là bài đua quyết toán cũ của M1 (`A_settlement_sent_again_or_twice_at_once_or_after_one_that_failed_pays_once`: hai lệnh đua
+  cùng trả `false`) khi chạy chung cả lớp dưới tải; chạy riêng 6/6 xanh. Không liên quan N2 (chỉ đổi luật nhận cược). Đã báo lead; chưa có
+  nguyên nhân.
+- **Đột biến** (mỗi phép một bản build; bài thuần 15 + PG tất tay 3; khôi phục bằng ghi tệp mới, so `cmp` giống hệt):
+  - bỏ cắt (`amount = balance`) ⇒ 3 bài thuần + 2 bài PG đỏ;
+  - bỏ nhánh "trần phiên còn dưới mức tối thiểu" ⇒ 1 bài thuần + 1 bài PG đỏ (ra `BelowMinimum` thay vì `AboveRoundCap`).
+
 ## 2026-12-15 — Lead: gộp và deploy Live đời B L4a–L4c (dây Live đời B 2305 / 2306, vẫn đóng); PC quá tải vì node MSBuild treo
 
 - **Gộp:** nhánh cục bộ `portal/live-l4-on-main` @ `b022c857` (9 commit, `08585352` → `b022c857`; lead cổng chuyển), fast-forward từ

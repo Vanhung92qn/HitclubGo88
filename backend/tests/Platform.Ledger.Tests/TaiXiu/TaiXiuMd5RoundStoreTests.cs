@@ -229,6 +229,62 @@ public sealed class TaiXiuMd5RoundStoreTests(PostgresFixture fixture)
         await AssertCleanAsync(world);
     }
 
+    /// <summary>
+    /// An all-in above the caps is taken AT them (the lead's N2, 2026-12-14): a bet's cap, then what the round's cap leaves, then refused
+    /// for the round cap once less than the minimum is left. Sent again, a batch is read back at what it took — its key is the request
+    /// as the client sent it (b, a, side, round), never the amount it was cut to, which the balance it finds a second time would change.
+    /// </summary>
+    [Fact]
+    public async Task An_all_in_above_the_caps_is_taken_at_them_and_the_same_batch_sent_again_is_read_back_at_what_it_took()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = new TaiXiuMd5World(db, new StackedDraws(Six), new Md5Limits(2_000, 3_000));
+        var lease = await world.StartAsync(fund: 10_000_000, Ct);
+        var a = await world.Family.PlayerAsync(100_000, Ct);
+        var round = await world.OpenAsync(lease, Ct);
+        var first = TaiXiuMd5World.Batch(round.Id, TaiXiuMd5World.AllIn(a, Side.Xiu, claimed: 100_000));
+
+        var cut = await world.Store.PostBetBatchAsync(first, Ct);
+        var fund = await world.FundAsync(Ct);
+        var again = await world.Store.PostBetBatchAsync(first, Ct);
+
+        Assert.Equal(2_000, Assert.Single(cut.Taken).Value.PlayerSideStake);
+        Assert.Equal(2_000, Assert.Single(again.Taken).Value.PlayerSideStake);
+        Assert.Equal(fund, await world.FundAsync(Ct));
+        Assert.Equal(98_000, await world.BalanceAsync(a.Main, Ct));
+
+        var rest = await world.Store.PostBetBatchAsync(TaiXiuMd5World.Batch(round.Id, TaiXiuMd5World.AllIn(a, Side.Xiu, claimed: 98_000)), Ct);
+        var full = await world.Store.PostBetBatchAsync(TaiXiuMd5World.Batch(round.Id, TaiXiuMd5World.AllIn(a, Side.Xiu, claimed: 97_000)), Ct);
+
+        Assert.Equal(3_000, Assert.Single(rest.Taken).Value.PlayerSideStake);
+        Assert.Equal(BetRefusal.AboveRoundCap, Assert.Single(full.Refused).Value);
+        Assert.Equal("1000,2000", await db.ScalarAsync<string>("SELECT string_agg(amount::text, ',' ORDER BY amount) FROM game.bet"));
+        Assert.Equal(97_000, await world.BalanceAsync(a.Main, Ct));
+        await world.CloseAsync(lease, round.Id, Ct);
+        Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
+        // Xỉu wins on a six: ⌊2,000 × 1.98⌋ + ⌊1,000 × 1.98⌋ = 3,960 + 1,980.
+        Assert.Equal(97_000 + 5_940, await world.BalanceAsync(a.Main, Ct));
+        await AssertCleanAsync(world);
+    }
+
+    [Fact]
+    public async Task An_all_in_cut_to_the_caps_is_refused_when_the_fund_cannot_hold_what_its_cut_amount_adds_to_the_reserve()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = new TaiXiuMd5World(db, new StackedDraws(Six), new Md5Limits(2_000, 3_000));
+        // Cut to 2,000 a Tài all-in adds ⌊2,000 × 1.98⌋ − 2,000 = 1,960 to the reserve: one less is not enough.
+        var lease = await world.StartAsync(fund: 1_959, Ct);
+        var a = await world.Family.PlayerAsync(100_000, Ct);
+        var round = await world.OpenAsync(lease, Ct);
+
+        var outcome = await world.Store.PostBetBatchAsync(TaiXiuMd5World.Batch(round.Id, TaiXiuMd5World.AllIn(a, Side.Tai, claimed: 100_000)), Ct);
+
+        Assert.Equal(BetRefusal.FundExhausted, Assert.Single(outcome.Refused).Value);
+        Assert.Equal(100_000, await world.BalanceAsync(a.Main, Ct));
+        Assert.Equal(1_959, await world.FundAsync(Ct));
+        await AssertCleanAsync(world);
+    }
+
     [Fact]
     public async Task The_balanced_store_takes_no_all_in()
     {

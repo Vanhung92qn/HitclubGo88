@@ -3,8 +3,8 @@ using Games.TaiXiu.Md5;
 namespace Games.TaiXiu.Tests.Md5;
 
 /// <summary>
-/// Which bets of a Tài Xỉu MD5 batch are taken (the lead's approval of the plan, 2026-12-14: C2 caps, C3 an all-in above a cap refused,
-/// C4 a minimum, the fund's reserve symmetric), on what the batch's transaction read under its locks.
+/// Which bets of a Tài Xỉu MD5 batch are taken (the lead's approval of the plan, 2026-12-14: C2 caps, C4 a minimum, the fund's reserve
+/// symmetric; an all-in above a cap cut to it, the lead's N2 — C3 had it refused), on what the batch's transaction read under its locks.
 /// </summary>
 public sealed class Md5BetAdmissionTests
 {
@@ -90,19 +90,57 @@ public sealed class Md5BetAdmissionTests
     }
 
     [Fact]
-    public void An_all_in_stakes_the_balance_it_finds_and_is_refused_above_a_cap_never_cut_down()
+    public void An_all_in_stakes_the_balance_it_finds_cut_to_a_bets_cap_never_refused_above_it()
     {
         var balances = new Dictionary<long, long> { [PlayerA] = 7_654_321, [PlayerB] = 600_000_000 };
         var admission = Decide(
-            [AllIn(PlayerA, LoginA, Side.Tai, claimed: 1), AllIn(PlayerB, LoginB, Side.Xiu, claimed: 1)],
+            [AllIn(PlayerA, LoginA, Side.Tai, claimed: 1), AllIn(PlayerB, LoginB, Side.Xiu, claimed: 600_000_000)],
             balances: balances);
 
         var taken = admission.Decisions[0];
         Assert.True(taken.Accepted);
         Assert.Equal(7_654_321, taken.Amount);
-        // 600,000,000 is above a bet's cap: the all-in is refused whole (the lead's C3), not taken at the cap.
-        Assert.Equal(BetRefusal.AboveBetCap, admission.Decisions[1].Refusal);
-        Assert.Equal(0, admission.Decisions[1].Amount);
+        // 600,000,000 is above a bet's cap: the all-in is taken at the cap (the lead's N2, 2026-12-14), not refused.
+        Assert.Null(admission.Decisions[1].Refusal);
+        Assert.Equal(500_000_000, admission.Decisions[1].Amount);
+    }
+
+    [Fact]
+    public void An_all_in_near_the_round_cap_stakes_what_the_cap_leaves_and_one_it_leaves_less_than_the_minimum_is_refused_for_the_cap()
+    {
+        var near = Decide(
+            [AllIn(PlayerA, LoginA, Side.Tai, claimed: 10_000_000_000)],
+            staked: new Dictionary<long, long> { [PlayerA] = 900_000_000 },
+            sides: new Dictionary<long, Side> { [PlayerA] = Side.Tai });
+        var full = Decide(
+            [AllIn(PlayerA, LoginA, Side.Tai, claimed: 10_000_000_000)],
+            staked: new Dictionary<long, long> { [PlayerA] = 999_999_001 },
+            sides: new Dictionary<long, Side> { [PlayerA] = Side.Tai });
+        // In one batch: the first all-in takes a bet's cap, the second what the round's cap leaves, the third finds nothing left.
+        var inBatch = Decide(
+            [AllIn(PlayerA, LoginA, Side.Tai, claimed: 1), AllIn(PlayerA, LoginA, Side.Tai, claimed: 1), AllIn(PlayerA, LoginA, Side.Tai, claimed: 1)],
+            staked: new Dictionary<long, long> { [PlayerA] = 300_000_000 },
+            sides: new Dictionary<long, Side> { [PlayerA] = Side.Tai });
+
+        Assert.Equal(100_000_000, Assert.Single(near.Decisions).Amount);
+        Assert.Null(near.Decisions[0].Refusal);
+        // 999 left under a cap of a billion, the minimum 1,000: the round cap is why it cannot bet, not its balance.
+        Assert.Equal(BetRefusal.AboveRoundCap, Assert.Single(full.Decisions).Refusal);
+        Assert.Equal([500_000_000L, 200_000_000L, 0L], inBatch.Decisions.Select(d => d.Amount));
+        Assert.Equal([null, null, BetRefusal.AboveRoundCap], inBatch.Decisions.Select(d => d.Refusal));
+    }
+
+    [Fact]
+    public void An_all_in_cut_to_the_caps_is_still_refused_when_the_fund_cannot_cover_it_and_a_bet_that_is_not_one_above_a_cap_still_is()
+    {
+        // Cut to 500,000,000 a Tài all-in adds 490,000,000 to the reserve (⌊1.98 × 500,000,000⌋ − 500,000,000): a fund of 489,999,999 cannot.
+        var poorFund = Decide([AllIn(PlayerA, LoginA, Side.Tai, claimed: 1)], fund: 489_999_999);
+        var enough = Decide([AllIn(PlayerA, LoginA, Side.Tai, claimed: 1)], fund: 490_000_000);
+        var notAllIn = Decide([Bet(PlayerA, LoginA, Side.Tai, 500_000_001)]);
+
+        Assert.Equal(BetRefusal.FundExhausted, Assert.Single(poorFund.Decisions).Refusal);
+        Assert.Equal(500_000_000, Assert.Single(enough.Decisions).Amount);
+        Assert.Equal(BetRefusal.AboveBetCap, Assert.Single(notAllIn.Decisions).Refusal);
     }
 
     [Fact]

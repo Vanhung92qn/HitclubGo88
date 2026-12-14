@@ -3,8 +3,8 @@ namespace Games.TaiXiu;
 /// <summary>A bet waiting in a batch, in the order it arrived.</summary>
 /// <param name="AllIn">
 /// The player bet everything (Tài Xỉu MD5's <c>a</c>, TaiXiuMd5Controller.ts:618-622): the stake is the main balance its batch reads
-/// under lock, never <paramref name="Amount"/> — what the client sent, kept for the batch's intent. Only the MD5 store reads it; the
-/// balanced store refuses a batch that carries it.
+/// under lock, cut to the round's caps (Md5BetAdmission), never <paramref name="Amount"/> — what the client sent, kept for the batch's
+/// intent. Only the MD5 store reads it; the balanced store refuses a batch that carries it.
 /// </param>
 public readonly record struct BetRequest(Guid RequestId, long LoginId, long PlayerId, Side Side, long Amount, bool AllIn = false);
 

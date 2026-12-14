@@ -68,9 +68,10 @@ public sealed record Md5Admission(IReadOnlyList<Md5BetDecision> Decisions, Md5Bo
 /// Which bets of a Tài Xỉu MD5 batch are taken — decided inside the batch's ledger transaction, on what it read under its locks: the
 /// round's state, the live logins, each player's side and stake so far, each player's main balance, the round's book and reserve, and
 /// the house fund's balance. Pure. In arrival order, each bet against what the bets before it left; a refused bet claims no side and
-/// spends nothing. In order, a bet is refused when: the round takes no bets; the login is not the bettor's live one; it is below the
-/// round's minimum; the player holds the other side; it is above the bet cap; it takes the player above the round cap; the main balance
-/// cannot pay it; the fund cannot hold what it adds to the reserve (the reserve is the book's <see cref="Md5Book.Exposure"/>, and what
+/// spends nothing. An all-in stakes the main balance cut to the caps (the lead's N2): above them it is never refused. In order, a bet is
+/// refused when: the round takes no bets; the login is not the bettor's live one; an all-in finds the round cap leaving less than the
+/// minimum; it is below the round's minimum; the player holds the other side; it is above the bet cap; it takes the player above the
+/// round cap; the main balance cannot pay it; the fund cannot hold what it adds to the reserve (the reserve is the book's <see cref="Md5Book.Exposure"/>, and what
 /// a batch adds to it comes out of the fund in the same transaction — a release, when a bet lowers it, goes back).
 /// </summary>
 public static class Md5BetAdmission
@@ -146,8 +147,26 @@ public static class Md5BetAdmission
                 left[bet.PlayerId] = balance;
             }
 
-            // An all-in stakes what the main balance holds now, under the lock — whatever the client thought it held.
-            var amount = bet.AllIn ? balance : bet.Amount;
+            var already = stakes.GetValueOrDefault(bet.PlayerId);
+            long amount;
+            if (bet.AllIn)
+            {
+                // An all-in stakes all it can: the main balance it finds now, under the lock — whatever the client thought it held —, cut to
+                // a bet's cap and to what the round's cap leaves the player (the lead's N2, 2026-12-14: the client sends a:true for "all I
+                // can", TXM:618-622). A round cap that leaves less than the minimum refuses it for the round cap, the reason it cannot bet.
+                var room = limits.RoundCap - already;
+                if (room < minimumStake)
+                {
+                    return (0, BetRefusal.AboveRoundCap);
+                }
+
+                amount = Math.Min(balance, Math.Min(limits.BetCap, room));
+            }
+            else
+            {
+                amount = bet.Amount;
+            }
+
             if (amount < minimumStake)
             {
                 return (0, BetRefusal.BelowMinimum);
@@ -163,7 +182,6 @@ public static class Md5BetAdmission
                 return (0, BetRefusal.AboveBetCap);
             }
 
-            var already = stakes.GetValueOrDefault(bet.PlayerId);
             if (amount > limits.RoundCap - already)
             {
                 return (0, BetRefusal.AboveRoundCap);

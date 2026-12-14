@@ -56,7 +56,7 @@ Luật lead chốt 14/12:
 | Hũ | **Không** (`tJpV` 0, `iJp` false). Khung hũ của client đã ẩn sẵn trong prefab (mục 3.8) |
 | Tối thiểu | 1.000 (C4); client tự chặn `gold < 1000` (TXM:649-651 [TỰ ĐỌC]) |
 | Trần | `TaiXiu:Md5:*`: mặc định 500.000.000 mỗi lệnh, 1.000.000.000 mỗi người mỗi ván (C2) |
-| Tất tay (`a`) vượt trần | **Từ chối**, không hạ về trần (C3) |
+| Tất tay (`a`) vượt trần | **Cắt về trần** (lead 14/12, N2; thay C3 "từ chối"): số nhận = min(số dư lúc khoá, trần lệnh, trần phiên − đã cược). Trần phiên còn dưới mức tối thiểu ⇒ từ chối "vượt trần phiên". Lệnh không tất tay vượt trần vẫn bị từ chối (`Md5BetAdmission`) |
 | Quỹ nhà cái | Một tài khoản quỹ của 2100. Cược làm quỹ không còn đủ phần giữ chỗ ⇒ từ chối lúc nhận cược (plan M1 e) |
 | Giờ | 50 s cược + 15 s trả (C5) |
 
@@ -110,7 +110,8 @@ Can thiệp (chủ chốt 14/12, nguyên văn):
 - `sid`: phiên đang hiện.
 - `eid`: 1 Tài, 2 Xỉu, theo nút đang chọn (TXM:614-617).
 - `sqe`: chế độ nặn (`isNan`), chỉ hiển thị ⇒ server bỏ qua.
-- `a`: tất tay, `true` khi `b == gold` (TXM:618-622).
+- `a`: tất tay, `true` khi `b == gold` (TXM:618-622). Server đặt số dư đọc dưới khoá, cắt về trần (mục 0). Khoá chống trùng của lô là
+  lệnh như client gửi (`b`, `a`, `eid`, `sid`), không phải số đã cắt: gửi lại cùng lô ⇒ đọc lại đúng số đã nhận lần đầu.
 
 **Client tự chặn trước khi gửi `2002`** (TXM:589-628, 649-657 [TỰ ĐỌC]):
 - đang chờ trả lời cược ⇒ khoá tối đa 3 s;
@@ -210,7 +211,8 @@ COMMIT; số dư báo bằng `317` sau đó (mục 7). Tiền lệ: `1004` của
 ### 3.4 `2002` — xác nhận cược
 
 `{cmd:2002, bs:[{eid, b}]}`, gửi **sau** COMMIT (TXM:805-811, `updateMyPlayerBetting` TXM:1464-1486 [TỰ ĐỌC]):
-- `b` = tổng cược **của chính người chơi** ở cửa `eid` trong ván này (client đặt nhãn bằng `b`, không cộng dồn);
+- `b` = tổng cược **của chính người chơi** ở cửa `eid` trong ván này (client đặt nhãn bằng `b`, không cộng dồn); một lệnh tất tay bị
+  cắt về trần thì `b` là tổng THẬT đã nhận, nên nhãn hiện đúng số đã cắt (`updateMyPlayerBetting`, TXM:1464-1486);
 - có ít nhất một `b > 0` ⇒ "Đặt cược thành công!";
 - client xoá số đang nhập và nhả cờ chờ trả lời.
 
