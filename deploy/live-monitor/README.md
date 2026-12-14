@@ -157,7 +157,8 @@ feed (1310 / 1311 only; never B52) also writes, per game, `hit-frames-<game>.jso
   (15006 / 14006) and the jackpot event (15100 / 14100), `capture` = `jackpot`; plus the game's first ordinary round, `ordinary`, to compare;
 - at most 5 jackpot rounds a game and 5 MB a file, then that game stops (said once in `docker logs live-monitor`); no rotation;
 - the seed's access token and the feed account's id are masked out of every frame (`***token***`, `***account***`): the frame is parsed,
-  every name and value masked as it reads once its JSON escapes are undone (`\/`, `\u002B`…), and written anew (compact, so `frame` is the
+  every name and value masked as it reads once its JSON escapes are undone (`\/`, `\u002B`…) — the token also URL-encoded, as a URL with
+  `?token=` carries it (`%2F`, `%2B`, `%3D`, either case) —, and written anew (compact, so `frame` is the
   upstream's JSON re-serialized, not its bytes; a number that is the account id becomes the string `"***account***"`). The line is then read
   back: a secret still in it, in any form, is never written and ends that game's recording (a Warning). A connection whose token or account
   id cannot be read writes nothing (a Warning, once a game);

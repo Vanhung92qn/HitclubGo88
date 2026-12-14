@@ -70,6 +70,24 @@ public sealed class HitFrameRecorderTests : IDisposable
         Assert.False(HitFrameRecorder.HoldsSecret(Shared(recorder.PathOf(1310)).TrimEnd('\n'), Token, HitUpstream.AccountId));
     }
 
+    /// <summary>
+    /// The portals' lead, after review of the recorder fix: a frame that carries a URL with <c>?token=</c> holds the token URL-encoded
+    /// (<c>%2F</c>, <c>%2B</c>, <c>%3D</c>); it is masked like the token itself, and the recording goes on.
+    /// </summary>
+    [Fact]
+    public void A_token_a_url_in_the_frame_carries_encoded_is_masked_and_the_frame_written()
+    {
+        var recorder = new HitFrameRecorder(_directory, _clock, new HitHeardLog<HitFrameRecorder>(_clock));
+        const string Frame = """[5,{"cmd":15005,"sid":3,"iJp":true,"u":"https://x/v?token=ab%2Fcd%2Bef%3D%3D&s=1","l":"?token=ab%2fcd%2bef%3d%3d"}]""";
+
+        recorder.Heard(TaiXiu, 15005, 3, isJackpot: true, Frame, new HitFrameSecrets("ab/cd+ef==", HitUpstream.AccountId));
+
+        Assert.Equal(
+            """[5,{"cmd":15005,"sid":3,"iJp":true,"u":"https://x/v?token=***token***&s=1","l":"?token=***token***"}]""",
+            Frames(recorder).Single().Frame);
+        Assert.DoesNotContain("cd%2", Shared(recorder.PathOf(1310)), StringComparison.OrdinalIgnoreCase);
+    }
+
     [Theory]
     [InlineData("""{"frame":"[5,{\"a\":\"ab\\\/cd+ef==\"}]"}""")] // the frame's own escape of '/'
     [InlineData("""{"frame":"[5,{\"a\":\"ab\/cd\\u002Bef==\"}]"}""")] // the frame's own \u escape of '+'
@@ -78,6 +96,8 @@ public sealed class HitFrameRecorderTests : IDisposable
     [InlineData("""{"frame":"[5,{\"u\":\"\\u0038765432\"}]"}""")] // the account id escaped in a string of the frame
     [InlineData("""{"note":"ab\u002Fcd+ef==","frame":"[5]"}""")] // in a string of the line itself
     [InlineData("""{"frame":"[5]","x":"ab/cd+ef=="}""")] // raw
+    [InlineData("""{"frame":"[5,{\"u\":\"https://x/?token=ab%2Fcd%2Bef%3D%3D\"}]"}""")] // URL-encoded, in a URL of the frame
+    [InlineData("""{"frame":"[5]","x":"?token=ab%2fcd%2bef%3d%3d"}""")] // URL-encoded with lower-case hex digits, raw
     public void A_line_holding_a_secret_in_any_form_is_seen_to(string line) =>
         Assert.True(HitFrameRecorder.HoldsSecret(line, "ab/cd+ef==", HitUpstream.AccountId));
 

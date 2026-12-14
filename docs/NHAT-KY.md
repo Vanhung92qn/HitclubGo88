@@ -220,6 +220,9 @@ Mục mới nhất ở trên cùng.
     nằm trong ô `frame` ⇒ 4; không đọc lại trước khi ghi ⇒ 1; lỗi che ném vào feed ⇒ 1; khung hũ không bí danh ⇒ 2; bí danh cả `sid` ⇒ 2;
     che token kiểu cũ (thay chữ thô trước khi parse) ⇒ 1; kiểu cũ và không đọc lại ⇒ 2. Khôi phục: 40 / 40. Bài đầu–cuối chập chờn làm số
     đỏ lần chạy đầu cao hơn; ba đột biến bị ảnh hưởng được chạy lại sau khi sửa bài.
+  - Sau soát lần hai (lead cổng 14/12, làm trước khi bật cờ): token ở dạng mã hoá URL (`Uri.EscapeDataString`: `%2F`, `%2B`, `%3D`, khi
+    khung chứa một URL có `?token=`; token HITCLUB có `/` và `+`) giờ được che như token thường (chữ hex hoa lẫn thường), và lần đọc lại
+    cũng bắt nó ⇒ bản ghi chạy tiếp thay vì dừng game. Bài: 1 Fact che + ghi, 2 dòng theory "phải bắt"; `Live.Hit` 43 / 43.
 
 - **Vì sao:** L5 (hũ Live đời B theo ảnh luật) cần khung nổ thật của HITCLUB (`docs/cong/THIET-KE-LIVE-DOI-B.md` §7 đo 8); không có bản ghi sẵn.
   Lead chung bật bộ ghi khi publish lại monitor sau khi L2c vào main.

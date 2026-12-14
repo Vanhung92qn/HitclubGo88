@@ -148,8 +148,9 @@ public sealed partial class HitFrameRecorder
     }
 
     /// <summary>
-    /// <paramref name="frame"/> parsed and written anew with every <paramref name="token"/> and every whole <paramref name="accountId"/> masked in
-    /// every name and value as it reads unescaped — a number that is the account id becomes the string <see cref="MaskedAccount"/> —, and, with
+    /// <paramref name="frame"/> parsed and written anew with every <paramref name="token"/> (as it reads, and URL-encoded: <see cref="WithoutToken"/>)
+    /// and every whole <paramref name="accountId"/> masked in every name and value as it reads unescaped — a number that is the account id becomes
+    /// the string <see cref="MaskedAccount"/> —, and, with
     /// <paramref name="aliases"/>, every string and every id-named number made an alias. Throws on a frame that is not JSON.
     /// </summary>
     internal static string Masked(string frame, string token, string accountId, FrameAliases? aliases = null)
@@ -199,17 +200,29 @@ public sealed partial class HitFrameRecorder
             }
         }
 
-        string MaskText(string text) => account.Replace(text.Replace(token, MaskedToken, StringComparison.Ordinal), MaskedAccount);
+        string MaskText(string text) => account.Replace(WithoutToken(text, token), MaskedAccount);
     }
 
     /// <summary>
-    /// Whether a line about to be written still holds <paramref name="token"/> or a whole <paramref name="accountId"/> in any form: in its raw
-    /// text, or in any name, string or number of the line or of the frame it carries once their escapes are undone. Throws on a line that is not
-    /// one of the recorder's.
+    /// <paramref name="text"/> with <paramref name="token"/> masked as it reads and URL-encoded (<c>%2F</c>, <c>%2B</c>, <c>%3D</c>, either case of the
+    /// hex digits): a frame that carries a URL with <c>?token=</c> holds it encoded (the portals' lead, after review of the recorder fix).
+    /// </summary>
+    private static string WithoutToken(string text, string token)
+    {
+        var masked = text.Replace(token, MaskedToken, StringComparison.Ordinal);
+        var encoded = Uri.EscapeDataString(token);
+        return encoded == token ? masked : masked.Replace(encoded, MaskedToken, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Whether a line about to be written still holds <paramref name="token"/> (as it reads, or URL-encoded in either case) or a whole
+    /// <paramref name="accountId"/> in any form: in its raw text, or in any name, string or number of the line or of the frame it carries once
+    /// their escapes are undone. Throws on a line that is not one of the recorder's.
     /// </summary>
     internal static bool HoldsSecret(string line, string token, string accountId)
     {
         var account = AccountPattern(accountId);
+        var encoded = Uri.EscapeDataString(token);
         if (Holds(line))
         {
             return true;
@@ -224,7 +237,10 @@ public sealed partial class HitFrameRecorder
         using var frame = JsonDocument.Parse(document.RootElement.GetProperty("frame").GetString()!);
         return Within(frame.RootElement);
 
-        bool Holds(string text) => text.Contains(token, StringComparison.Ordinal) || account.IsMatch(text);
+        bool Holds(string text) =>
+            text.Contains(token, StringComparison.Ordinal)
+            || (encoded != token && text.Contains(encoded, StringComparison.OrdinalIgnoreCase))
+            || account.IsMatch(text);
 
         bool Within(JsonElement element) => element.ValueKind switch
         {
