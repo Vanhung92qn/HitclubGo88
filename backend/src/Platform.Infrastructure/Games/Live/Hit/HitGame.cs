@@ -29,6 +29,10 @@ public sealed record HitGame(
     public int OpenCmd => InitialCmd + 5;   // 15005 / 14005
     public int ResultCmd => InitialCmd + 6; // 15006 / 14006
 
+    /// <summary>The betting-update tick (15007 / 14007, UPDATE_BETTING: T099/TXLiveMessage.ts:9, T775/XDLiveMessage.ts:9): display-only, but
+    /// it carries the maintenance code like the round frames do.</summary>
+    public int UpdateCmd => InitialCmd + 7;
+
     /// <summary>Tài Xỉu Live — a native dealer table on zone MiniGame2. The TX gateway plugin differs per operator: HITCLUB
     /// uses "taixiu_live_gateway_plugin", B52 "taixiu_chanle_live_gateway_plugin" (its TX Live carries Chẵn/Lẻ gates too) —
     /// both settle on the same 15006 with three dice d1 d2 d3, so the result read is identical.</summary>

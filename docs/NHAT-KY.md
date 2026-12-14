@@ -4,6 +4,28 @@ Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ
 Mục mới nhất ở trên cùng.
 
 
+## 2026-12-14 — Cổng Hitclub/Go88, làn Live đời B: L2c — hạn cược nguồn HITCLUB không bao giờ bỏ ngỏ; kết nối có hạn dựng, biết bảo trì, biết seed chết
+
+- **Vì sao:** (1) `Hit/HitFeedClient` ghi `time_bet` bằng ms vào ô giây và để `bet_close_at` null ở khung đầu và lần nối lại giữa ván; `LEAST()` bỏ
+  qua NULL (`LiveBetStore.cs:111`) ⇒ cửa cược ~13 giờ trên ván nguồn đã đóng (`docs/cong/THIET-KE-LIVE-DOI-B.md` §3 ý 5). (2) Lead chung đo trên
+  prod 14/12 (chỉ đọc): 1310 / 1320 nối lại mỗi ~4 s vì token chết (hết khi seed mới được ghi lúc 06:40Z); 1311 / 1321 câm 30 giờ vì tác vụ treo
+  trong `ConnectAsync` không hạn.
+- **Việc** (`Hit/HitFeedClient.cs`, `Hit/HitGame.cs`; Sunwin không đụng): hàm thuần `OpenWindow` (15005 / 14005: hạn = lúc nhận + `rmTSed`, thiếu
+  thì `tFB`) và `StateWindow` (15000 / 14000: hạn = lúc nhận + `rmT` chỉ khi `gS == 2`, ngược lại = lúc nhận); `time_bet` = `tFB / 1000`.
+  `HitFeedMemory` mỗi game: nối lại không kéo dài hạn đã ghi cho phiên đang mở; đếm kết nối hết dưới bảo trì (chốt im lặng ván 120 s gấp đôi,
+  trần 15 phút); đếm kết nối ngắn (< 10 s, ba lần liền ⇒ seed chết: một Warning, thử lại sau 60 s hoặc ngay khi seed đổi, các dòng kết nối
+  xuống Debug; kết nối sống ≥ 10 s ⇒ "the seed is alive"). `HandshakeDeadline` 30 s phủ nối + đăng nhập. Khung game mang `errC` 10005 không
+  phải ván, ghi một lần mỗi kết nối. Dòng đóng / lỗi nhận ghi mã, mô tả, tuổi kết nối, số khung. `SeedDeadSince(gid)` để monitor đọc (chưa nối).
+- **Cạm bẫy:** `LiveRoundStore.OpenAsync` (dùng chung với Sunwin) ghi đè `bet_close_at` khi `phase = 1` ⇒ chặn kéo dài ở bên gửi, không sửa kho.
+  Đồng hồ giả của test chạy nhanh: thời gian bị đo theo giây giả (`HitHeardLog` ghi giờ giả mỗi dòng), không theo giờ thật. Bản monitor đang chạy
+  vẫn kẹt ở 1311 / 1321 tới khi khởi động lại — thay đổi production, chủ quyết.
+- **Kiểm:** `Live.Hit` 21/21 (PG thật cho bốn bài hạn cược: mở bằng 15005 ⇒ `time_bet` 48; 15000 `gS = 2` `rmT` 20 s ⇒ ván của ta đóng ở +17 s,
+  cược +25 s bị từ chối, không ghi gì; `gS = 1` ⇒ không ván nào mở; nối lại không kéo dài hạn); namespace `Live` 102/102; Architecture 96/96;
+  build solution và `tools/live-monitor` 0 / 0.
+- **Đột biến** (10, mỗi cái build `--no-incremental`, khôi phục `git checkout --`): ghi ms 8 đỏ; khung đầu không ghi hạn 3; bỏ nhánh `gS` 4; nối lại
+  kéo dài 2; bỏ hạn dựng kết nối 1; khung `errC` là ván 1; không gấp đôi khi bảo trì 2; không bao giờ "ngắn" 1; seed chết chờ như thường 1; kết nối
+  lúc seed chết log như thường 1. Khôi phục: 21/21 xanh, cây sạch.
+
 ## 2026-12-14 — Live 328 (Baccarat Long Bảo): nhận Đôi Hoàn Hảo hai bên `perfect_pair:2_pairs:200` (làn Live đời B, đường Sunwin, commit riêng)
 
 - **Vì sao:** lead chung thấy ván cược 474883 bị huỷ để hoàn (`void_reason` 3, `unknown_form`): upstream ghi Đôi Hoàn Hảo hai bên. Đúng thiết kế:

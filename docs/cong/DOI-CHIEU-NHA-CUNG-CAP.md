@@ -370,7 +370,7 @@ Ba điều chính:
 1. Worker Sunwin (qua lead + chủ): đăng ký `HitLiveProvider` cho TX / XĐ sau công tắc (`Live/LiveServiceCollectionExtensions.cs:18-54`
    hiện chỉ có C5, Sunwin, Volta); `deploy/live-monitor/hit-keeper.js` đẩy token sang worker; monitor thêm chế độ đọc TX / XĐ HITCLUB
    từ DB. Trước khi làm: đo hai socket trên một tài khoản (§7.3).
-2. Sửa đơn vị và hạn cược ở `Hit/HitFeedClient.cs:330-332, 354`: `time_bet` ghi giây; khung đầu đặt `closeAt` từ `rmT`, chỉ khi `gS`
+2. Sửa đơn vị và hạn cược ở `Hit/HitFeedClient.cs:330-332, 354` (dòng của bản trước L2c; đã sửa, `THIET-KE-LIVE-DOI-B.md` §4 L2c): `time_bet` ghi giây; khung đầu đặt `closeAt` từ `rmT`, chỉ khi `gS`
    đang ở pha cược → verify: test trên PostgreSQL thật; đột biến: ghi ms ⇒ bài hạn cược đỏ (`CLAUDE.md` §3.3).
 3. Migration (mốc theo dải lead cấp): gid chuẩn vào 6 CHECK (`Sql/V450_live_four_more_games.sql:19-34`, thêm jackpot_pop và
    guest_close), `Live/LiveFakeFeed.cs:25`, `LiveBettingOptions.cs:24`; dòng `game.lease`, `game.game_switch` (Sunwin TẮT, cổng BẬT) →

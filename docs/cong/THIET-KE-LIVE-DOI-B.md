@@ -91,7 +91,7 @@ cùng số dòng với bản dịch ngược, DOI-CHIEU §2.1): `G:` = `assets/s
 4. **Nguồn có thể sửa hay huỷ kết quả**: chat của "system" / "admin" chứa "Cập nhật kết quả" hoặc "Huỷ kết quả" làm client đăng ký lại để
    lấy ảnh chụp mới (`G:T099/TXLiveController.ts:994`; `G:T774/XDLiveController.ts:630`) [ĐỌC]. Chính sách lõi đã có: kết quả đầu là chốt,
    kết quả khác về sau chỉ ghi `game.live_round_conflict`, không động tiền (`docs/THIET-KE-LIVE.md` §5.6). Xem §6 câu 5, §7 đo 4.
-5. **Lỗi `time_bet` sâu hơn DOI-CHIEU ghi:** ngoài khung đầu (`closeAt` null, `Hit/HitFeedClient.cs:354`), lần nối lại giữa ván (mỗi 18 phút:
+5. **Lỗi `time_bet` sâu hơn DOI-CHIEU ghi:** ngoài khung đầu (`closeAt` null, `Hit/HitFeedClient.cs:354` của bản trước L2c), lần nối lại giữa ván (mỗi 18 phút:
    `:30`) gửi lại 15000 cho ván đang mở ⇒ `ON CONFLICT … SET bet_close_at = EXCLUDED.bet_close_at` (`Live/LiveRoundStore.cs:207-215`) ghi đè
    hạn đúng bằng null. Và ván thấy lần đầu ở 15000 khi `gS = 1` (đã hết cược) vẫn được coi là còn cược tới `first_seen_at + time_bet`. Với
    đơn vị ms là ~13 giờ; với đơn vị giây vẫn là một cửa sổ cược trên ván đã đóng ở nguồn ⇒ sửa ở L2 phải đóng cả hai (§4 L2c).
@@ -141,6 +141,30 @@ Thứ tự gộp: L2d vào Sunwin TRƯỚC mọi thứ ghi ván 2305 / 2306 (§5
     ván không làm hạn dài ra.
   - Đột biến: ghi ms ⇒ (1) đỏ; trả lại `closeAt = null` ở khung đầu ⇒ (2) và (4) đỏ; bỏ nhánh `gS` ⇒ (3) đỏ.
   - Sunwin không đổi: `SunwinFeedClient` không đụng; chạy lại `FeedSilenceTests`, `SunwinHistoryTests`, `LiveRegistrationTests`.
+  - Nối lại giữa ván không làm hạn dài ra: `HitFeedMemory` của mỗi game nhớ hạn đã ghi cho phiên đang mở; khung đầu của kết nối sau chỉ được
+    ghi hạn bằng hoặc sớm hơn (`LiveRoundStore` vẫn ghi đè khi `phase = 1`, nên chặn ở bên gửi).
+- **L2c — sức khoẻ kết nối HITCLUB** (lead cổng + lead chung 14/12, theo số đo §7 "1310 / 1311"). Cùng commit với phần trên; chỉ `HitFeedClient`.
+  - (a) Hạn dựng kết nối `HandshakeDeadline` 30 s phủ `ConnectAsync` (TCP, TLS, bắt tay WS) và gửi khung đăng nhập; quá hạn ⇒ một dòng Warning
+    "was not set up within 30 s", nối lại theo backoff 3–30 s. Đóng gốc của 1311 / 1321 câm 30 giờ (H2: tác vụ treo trong `ConnectAsync` không hạn).
+  - (b) Bảo trì: khung game (đăng ký, mở, kết quả, cập nhật) mang `errC` 10005 không phải ván (client cũng đọc đúng bốn khung đó:
+    Hitclub `T589/LobbyViewController.ts:1647-1660`); một dòng Warning mỗi kết nối. Kết nối nào kết thúc mà không có ván nào và vẫn đang bảo
+    trì thì chốt im lặng ván của game đó gấp đôi (120 s → 240 s → … tối đa 15 phút, `HitFeedMemory.RoundSilenceLimit`); một ván chảy lại ⇒ về 120 s.
+  - (c) Seed chết: kết nối bị nguồn đóng trong 10 s (`ShortLivedLimit`) ba lần liền (`DeadSeedStreak`) ⇒ coi token đã chết: một dòng Warning
+    mỗi chuỗi ("the seed looks dead"), lần thử sau cách 60 s (`DeadSeedBackoff`) hoặc ngay khi tệp seed đổi; trong lúc chết, các dòng "connected",
+    "history backfilled", "upstream closed", "receive failed" xuống Debug. Một kết nối sống ≥ 10 s ⇒ một dòng "the seed is alive", hết chuỗi.
+  - (d) Dòng đóng ghi mã đóng, mô tả (cắt 120 ký tự), tuổi kết nối và số khung nhận; lỗi nhận ghi tuổi và số khung.
+  - (e) Chỗ cắm cho người đọc (đề xuất, CHƯA nối): `HitFeedClient.SeedDeadSince(gid)` trả lúc seed bắt đầu chết hoặc null. Monitor có thể đưa
+    vào `/api/live/state` (thẻ 1310 / 1311 hiện "seed chết từ …") để chủ biết phải đăng nhập lại; bot báo tin (nếu có sau này) đọc cùng chỗ.
+    Nối vào monitor là thay đổi monitor ⇒ chờ lead chung + chủ.
+  - Verify (upstream giả Kestrel loopback, đồng hồ giả, không PG): (1) TcpListener không bao giờ trả lời ⇒ một dòng quá hạn, nối lại; (2) khung
+    14000 + 14007 mang `errC` ⇒ 0 ván, ≤ một dòng bảo trì mỗi kết nối, lần bỏ đầu ≥ 120 s, lần sau ≥ 240 s; (3) ba kết nối bị đóng ngay sau
+    lịch sử ⇒ một dòng "looks dead", `SeedDeadSince` có giá trị, không thử lại trong 50 s rồi thử một lần; seed mới ⇒ thử trong 8 s; kết nối sống
+    ⇒ "the seed is alive", `SeedDeadSince` null.
+  - Kết quả (14/12): `Live.Hit` 21/21; namespace `Live` 102/102 (gồm `FeedSilenceTests`, `SunwinHistoryTests`, `LiveRegistrationTests`);
+    `Platform.Architecture.Tests` 96/96; build cả solution và `tools/live-monitor` 0 cảnh báo / 0 lỗi.
+  - Đột biến (mỗi lần build `--no-incremental`, khôi phục bằng `git checkout --`): ghi ms ⇒ 8 đỏ; khung đầu không ghi hạn ⇒ 3 đỏ; bỏ nhánh `gS` ⇒
+    4 đỏ; nối lại được kéo dài hạn ⇒ 2 đỏ; bỏ hạn dựng kết nối ⇒ 1 đỏ; khung `errC` coi là ván ⇒ 1 đỏ; không gấp đôi khi bảo trì ⇒ 2 đỏ; không
+    bao giờ "ngắn" ⇒ 1 đỏ; seed chết chờ như thường ⇒ 1 đỏ; kết nối lúc seed chết log như thường ⇒ 1 đỏ. Khôi phục: 21/21 xanh, cây sạch.
 - **L2e — lõi tiền Live từ chối cược khi hạn cược hỏng** (ý lead chung 14/12, không chặn các bước khác). `LEAST()` của PostgreSQL bỏ qua
   NULL (`LiveBetStore.cs:111`): ván có `bet_close_at` null và `time_bet` sai đơn vị (ms ghi vào ô giây, đúng lỗi L2c sửa) là cửa cược mở
   ~13 giờ. Hỏng thì đóng (`CLAUDE.md` §3.2 ý 16): từ chối cược khi `bet_close_at` null, hoặc khi `time_bet` vượt một trần hợp lý (chốt lúc
@@ -289,7 +313,7 @@ câu trả lời đó; câu 2, 5 lead cổng chốt 14/12; câu 4 (mã chuẩn) 
 | 1 | 🔴 `d1` của XĐ HITCLUB là số đồng đỏ hay trắng | Trên dashboard monitor, mở popup video thẻ 1311; với ≥ 5 ván có `d1` lẻ (1 hoặc 3 — chỉ ván lẻ phân biệt được), đếm đồng đỏ trên hình rồi so `d1` của thẻ (`"<d1> đỏ"`). Ghi sid, `d1`, số đỏ thấy | Không mới: popup là đường xem video hằng ngày (auth-verify HTTP trong trình duyệt người xem; keeper cũng verify mỗi 2 phút) | Trước khi mở công tắc XĐ ở bất kỳ đâu; L2b dùng kết quả |
 | 2 | Hai socket trên một tài khoản có bị đá / câm không | **Không thử riêng.** Plan không bao giờ để hai bên của ta cùng giữ (§2.2). Đo ở lúc chuyển: 30 phút sau khi bật worker, ván mới mỗi gid trong `game.live_round`, thẻ monitor tươi, `hit-keeper` vẫn `inject 200`, log worker không có chuỗi nối lại | Thử hai socket thật có thể làm token chết ⇒ cần chủ đăng nhập lại có captcha: không đáng | Lúc bật nguồn (sau L3) |
 | 3 | Chu kỳ ván (`tFB`, `rmT`, khoá sớm) | (a) Trước L3: `docker exec live-monitor curl -s 127.0.0.1:8899/api/live/state` mỗi 5 s trong 30 phút, lọc thẻ 1310 / 1311 (sid, `betOpenAt`, `betCloseAt`, `timeBet`, giờ kết quả). (b) Sau bật nguồn, công tắc đóng: `SELECT` chỉ-đọc `game.live_round` 24 giờ (`bet_close_at − bet_open_at`, `result_at − bet_close_at`, khoảng giữa hai ván) | Không: chỉ đọc | (a) cho `CloseMargin` đầu; (b) trước khi mở công tắc |
-| 4 | Nguồn có gửi kết quả khác cho ván đã chốt không | `docker logs live-monitor` 7 ngày gần nhất, đếm dòng `HIT feed (game 1310|1311): round … already … but upstream now says` (`Hit/HitFeedClient.cs:453-454`) | Không: chỉ đọc | Biết tần suất bất thường; chính sách đã chốt (§6 câu 5) |
+| 4 | Nguồn có gửi kết quả khác cho ván đã chốt không | `docker logs live-monitor` 7 ngày gần nhất, đếm dòng `HIT feed (game 1310|1311): round … already … but upstream now says` (`Hit/HitFeedClient.cs:699`) | Không: chỉ đọc | Biết tần suất bất thường; chính sách đã chốt (§6 câu 5) |
 | 5 | Chủ / mode của `hit-seed.json` và thư mục seed HITCLUB; uid của worker | `stat` tệp và thư mục; `docker exec platform-worker-1 id` | Không | Trước L3 (§5.3) |
 | 6 | Monitor dùng proxy nào cho HITCLUB | `docker inspect live-monitor` (đối số `--proxy`, che mật khẩu) so `Live__ProxyUrl` của worker | Không | Trước L3: worker phải ra cùng IP |
 | 8 | 🔴 Khung nổ hũ thật của HITCLUB (cho L5) | Thân nguyên văn (che token) của 15005 / 15006 / 15100 và 14005 / 14006 / 14100 quanh ít nhất một ván `iJp = true` mỗi game, và một ván bình thường để so: ô nào mang lần nổ, hình slot (nếu nguồn gửi), cửa được chọn ở XĐ, số quỹ trước / sau. Trước hết tìm bản ghi khung HITCLUB đã có (làn HITCLUB, bản ghi monitor); không có thì L3 thêm một bộ ghi chỉ-ghi-tệp ở worker cho ván có `iJp` | Không, nếu từ bản ghi có sẵn hoặc từ socket mà worker đã giữ | Trước plan L5; công tắc không mở trước L5 |
@@ -303,6 +327,10 @@ Kết quả (lead chung đo 14/12, chỉ đọc):
   (600) ⇒ S-B (thư mục riêng chỉ một tệp) là đúng.
 - Đo 6: worker ra qua `live-gost:1080`; `live-gost` có chặng `-F` trùng proxy của monitor ⇒ cùng IP ra với monitor. L3 không cần thêm proxy.
 - Đo 3a: đang chạy (30 phút), chờ tệp tóm tắt. Đo 1: chờ lead cổng / chủ (việc nhìn hình), không chặn L2.
+- 1310 / 1320 nối lại mỗi ~4 s (lead chung đo 14/12, chỉ đọc): token trong seed đã chết; nguồn nhận đăng nhập, gửi lịch sử rồi đóng sau vài
+  giây. Hết lúc 06:40Z khi seed mới được ghi. Giả thuyết keeper đá ta (G1) và nhịp ping (G3) bị bác bằng số đo. L2c (c) nhận ra chuỗi đó.
+- 1311 / 1321 không một dòng log trong 30 giờ: tác vụ kẹt trong `ConnectAsync` không hạn (H2). L2c (a) sửa cho bản sau; bản đang chạy chỉ
+  hết kẹt khi monitor khởi động lại — thay đổi production, chủ quyết, làn không làm.
 
 - `CloseMargin` tạm dùng (lead cổng đồng ý 14/12) trước khi có số đo: 5 s cho cả hai game (client mặc định "ngừng cược 5 s": `G:T606/GameConfigManager.ts:291-294`), lớn
   hơn mặc định 3 s (`Live/Money/LiveMoneyRecords.cs:73`).
@@ -313,5 +341,5 @@ Kết quả (lead chung đo 14/12, chỉ đọc):
 - Cần gạt admin: kết quả là của nguồn, không có "set kết quả"; có huỷ-hoàn ván (`live-void`) như 305 / 306. Auto thua không áp cho Live (không có
   trong `AutoLose.tsx`).
 - Trần phiên HITCLUB (~2 ngày, theo làn HITCLUB) và token chết ⇒ nguồn tắt; ván treo hoàn theo luật lõi (VoidAfter 10 phút).
-- `HitFeedClient` dùng chốt im lặng riêng (50 s khung, 120 s ván: `Hit/HitFeedClient.cs:32-36`), không dùng `GameSilence` giãn dần của §4.7:
+- `HitFeedClient` dùng chốt im lặng riêng (50 s khung, 120 s ván: `Hit/HitFeedClient.cs:51, 63`; ván gấp đôi khi nguồn báo bảo trì, L2c), không dùng `GameSilence` giãn dần của §4.7:
   giữ nguyên ở L3, xem lại sau khi đo chu kỳ.
