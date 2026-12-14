@@ -12,9 +12,13 @@ namespace Games.MauBinh.Tests;
 /// </summary>
 public sealed class ScaledScoopsTests
 {
-    // Thirteen cards with a royal flush and A-2-3-4-5 of one suit: both score 558. Sunwin's rules lay the royal flush in the
-    // middle, which the Go88 client calls "Binh lủng" (§13.1); Go88's lay it in "Chi 1".
+    // Thirteen cards with a royal flush and A-2-3-4-5 of one suit: both 558 to the clients. Sunwin's rules lay the royal flush
+    // in the middle, which the Go88 client calls "Binh lủng" (§13.1); Go88's lay it in "Chi 1", and score the ace-to-five 549
+    // (the help image's lowest straight flush, ScaledScoopsRules.AceLowStraightFlushMark).
     private const string TwoStraightFlushes = "As 2s 3s 4s 5s Ah Kh Qh Jh Th 9d 7c 6d";
+
+    private static readonly int[] AceToFiveRanks = [Card.AceRank, 2, 3, 4, 5];
+    private static readonly int[] OddRanks = [7, 9, 11];
 
     /// <summary>What Go88 pays for each round built by hand, worked out from its rules (§13.3).</summary>
     private static readonly ImmutableDictionary<string, string> Expected = new Dictionary<string, string>
@@ -135,6 +139,164 @@ public sealed class ScaledScoopsTests
         }
 
         Assert.Throws<ArgumentOutOfRangeException>(() => ScaledScoopsRules.Rules.RowMultiplier(0, (RowPosition)3));
+    }
+
+    // ---- The help image's order of straight flushes (lead, 2026-12-14): A-2-3-4-5 of one suit is the lowest ----
+
+    /// <summary>
+    /// "Sảnh bắt đầu từ quân A là sảnh nhỏ nhất" and "Thùng phá sảnh lớn: 10, J, Q, K, A đồng chất" alone on top
+    /// (luatCHoiMauBinh.png): the ace-to-five straight flush loses to every other straight flush, 2-3-4-5-6 up to the royal. Sunwin's
+    /// rules keep its client's order, the ace-to-five above all but the royal (558, RowTests).
+    /// </summary>
+    [Theory]
+    [InlineData(6)]
+    [InlineData(7)]
+    [InlineData(8)]
+    [InlineData(9)]
+    [InlineData(10)]
+    [InlineData(11)]
+    [InlineData(12)]
+    [InlineData(13)]
+    [InlineData(14)]
+    public void The_ace_to_five_straight_flush_loses_to_every_other_straight_flush_under_go88(int top)
+    {
+        var aceToFive = Row("As 2s 3s 4s 5s");
+        var other = Enumerable.Range(top - 4, 5).Select(rank => Card.Of(rank, Suit.Hearts)).ToArray();
+        var go88 = ScaledScoopsRules.Rules;
+
+        Assert.Equal(ScaledScoopsRules.AceLowStraightFlushMark, RowMark.Of(aceToFive, go88));
+        Assert.Equal(RowMark.StraightFlushBand + top, RowMark.Of(other, go88));
+        Assert.Equal(-1, RowContest.Compare(aceToFive, other, go88));
+        Assert.Equal(1, RowContest.Compare(other, aceToFive, go88));
+
+        // Sunwin: unchanged.
+        Assert.Equal(top == Card.AceRank ? -1 : 1, RowContest.Compare(aceToFive, other, FlatScoopsRules.Rules));
+    }
+
+    [Fact]
+    public void The_ace_to_five_straight_flush_ties_itself_and_is_still_a_straight_flush()
+    {
+        var go88 = ScaledScoopsRules.Rules;
+        Assert.Equal(0, RowContest.Compare(Row("As 2s 3s 4s 5s"), Row("5h 4h 3h 2h Ah"), go88));
+        Assert.Equal(549, ScaledScoopsRules.AceLowStraightFlushMark);
+        Assert.Equal(RowKind.StraightFlush, RowMark.KindOf(ScaledScoopsRules.AceLowStraightFlushMark));
+        Assert.Equal(ScaledScoopsRules.BackStraightFlushChi, go88.RowMultiplier(ScaledScoopsRules.AceLowStraightFlushMark, RowPosition.Back));
+        Assert.Equal(ScaledScoopsRules.MiddleStraightFlushChi, go88.RowMultiplier(ScaledScoopsRules.AceLowStraightFlushMark, RowPosition.Middle));
+        // The same five cards as a plain straight were the lowest straight already, at both portals.
+        Assert.Equal(277, RowMark.Of(Row("As 2c 3d 4h 5s"), go88));
+    }
+
+    /// <summary>
+    /// Every row of three and of five cards the deck holds: Go88's score is the client's, but for the four ace-to-five straight
+    /// flushes (558 → 549) — nothing else moves, no full house, four of a kind or plain straight. Sunwin's is the client's, every one.
+    /// </summary>
+    [Fact]
+    public void Every_row_scores_as_the_client_scores_it_but_the_four_ace_to_five_straight_flushes()
+    {
+        var deck = Enumerable.Range(0, Card.DeckSize).Select(code => new Card(code)).ToArray();
+        var moved = new List<string>();
+        var (fives, threes, sunwinMoved) = (0, 0, 0);
+        Span<Card> row = stackalloc Card[5];
+        for (var a = 0; a < deck.Length; a++)
+        {
+            for (var b = a + 1; b < deck.Length; b++)
+            {
+                for (var c = b + 1; c < deck.Length; c++)
+                {
+                    (row[0], row[1], row[2]) = (deck[a], deck[b], deck[c]);
+                    threes++;
+                    Tally(row[..3]);
+                    for (var d = c + 1; d < deck.Length; d++)
+                    {
+                        for (var e = d + 1; e < deck.Length; e++)
+                        {
+                            (row[3], row[4]) = (deck[d], deck[e]);
+                            fives++;
+                            Tally(row);
+                        }
+                    }
+                }
+            }
+        }
+
+        void Tally(ReadOnlySpan<Card> cards)
+        {
+            var client = ClientRules.Mark(cards);
+            var go88 = ScaledScoopsRules.Rules.Mark(cards);
+            if (go88 != client)
+            {
+                moved.Add($"{string.Join(' ', cards.ToArray().OrderBy(card => card.Code))}: {client} -> {go88}");
+            }
+
+            sunwinMoved += FlatScoopsRules.Rules.Mark(cards) != client ? 1 : 0;
+        }
+
+        Assert.Equal((2_598_960, 22_100), (fives, threes));
+        Assert.Equal(0, sunwinMoved);
+        Assert.Equal(
+            [.. Enum.GetValues<Suit>().Select(suit => $"{string.Join(' ', AceToFiveRanks.Select(rank => Card.Of(rank, suit)).OrderBy(card => card.Code))}: 558 -> 549")],
+            moved);
+    }
+
+    /// <summary>
+    /// The row a seat loses by it: a king-high straight flush in "Chi 1" beats an ace-to-five one at Go88 and takes its 10; at
+    /// Sunwin the ace-to-five wins and takes Sunwin's 5. The other rows tie.
+    /// </summary>
+    [Fact]
+    public void A_king_high_straight_flush_takes_the_row_from_an_ace_to_five_one()
+    {
+        SeatPlay[] plays =
+        [
+            Play(0, "9h Th Jh Qh Kh | 6c 6d 8c 8d Ac | Jc 9c 3c"),
+            Play(1, "As 2s 3s 4s 5s | 6h 6s 8h 8s Ad | Jd 9d 3d"),
+        ];
+        Assert.All(plays, play => Assert.False(ScaledScoopsRules.Rules.IsFouled(play.Arrangement)));
+        Assert.All(plays, play => Assert.False(FlatScoopsRules.Rules.IsFouled(play.Arrangement)));
+
+        Assert.Equal(
+            "0: 10 / 0 / 0 | sh 0 sl 0 rp 0 = 10; 1: -10 / 0 / 0 | sh 0 sl 0 rp 0 = -10",
+            HandBuiltRounds.Describe(Settlement.Settle(plays, ScaledScoopsRules.Rules, stake: 1)));
+        Assert.Equal(
+            "0: -5 / 0 / 0 | sh 0 sl 0 rp 0 = -5; 1: 5 / 0 / 0 | sh 0 sl 0 rp 0 = 5",
+            HandBuiltRounds.Describe(Settlement.Settle(plays, FlatScoopsRules.Rules, stake: 1)));
+    }
+
+    /// <summary>
+    /// The server's own layout — what a seat that ran out of time is given — of every hand holding an ace-to-five straight flush and
+    /// another straight flush (every two suits, every top from 6 to K, three odd cards of a third suit): at Go88 never a foul, the
+    /// other straight flush in "Chi 1" and the ace-to-five in the middle. Sunwin's keeps the ace-to-five in "Chi 1".
+    /// </summary>
+    [Fact]
+    public void The_server_lays_out_two_straight_flushes_without_a_foul_the_ace_to_five_in_the_middle()
+    {
+        var hands = 0;
+        foreach (var low in Enum.GetValues<Suit>())
+        {
+            foreach (var high in Enum.GetValues<Suit>().Where(suit => suit != low))
+            {
+                var odd = Enum.GetValues<Suit>().First(suit => suit != low && suit != high);
+                for (var top = 6; top <= 13; top++)
+                {
+                    var aceToFive = AceToFiveRanks.Select(rank => Card.Of(rank, low)).ToArray();
+                    var other = Enumerable.Range(top - 4, 5).Select(rank => Card.Of(rank, high)).ToArray();
+                    var three = OddRanks.Select(rank => Card.Of(rank, odd)).ToArray();
+                    Card[] hand = [.. three, .. aceToFive, .. other];
+
+                    var go88 = AutoArrange.Best(hand, ScaledScoopsRules.Rules);
+                    Assert.False(ScaledScoopsRules.Rules.IsFouled(go88), $"Fouled under Go88: {go88}");
+                    Assert.Equal(Codes(other), Codes(go88.Back));
+                    Assert.Equal(Codes(aceToFive), Codes(go88.Middle));
+
+                    var sunwin = AutoArrange.Best(hand, FlatScoopsRules.Rules);
+                    Assert.Equal(Codes(aceToFive), Codes(sunwin.Back));
+                    hands++;
+                }
+            }
+        }
+
+        Assert.Equal(4 * 3 * 8, hands);
+
+        static int[] Codes(IEnumerable<Card> cards) => [.. cards.Select(card => card.Code).Order()];
     }
 
     [Theory]

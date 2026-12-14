@@ -18,6 +18,13 @@ namespace Games.MauBinh.Tests;
 /// the Mậu Binh the client sees and its "Binh lủng".</item>
 /// </list>
 /// Re-freeze after a client change with the tool's <c>--freeze</c>: the hashes below change with it, on purpose.
+/// <para>
+/// One place the version leaves the client on purpose (lead, 2026-12-14; docs/cong/SO-LUAT-NHOM-A.md §13.1): the help image puts
+/// A-2-3-4-5 of one suit below every other straight flush, the client scores it 558 (<see cref="ScaledScoopsRules.Mark"/>). The
+/// verdicts above are the client's test on the client's scores (<see cref="ScaledScoopsRules.Fouls"/>), and hold; where the image's
+/// order moves one, <see cref="The_image_parts_from_the_unpatched_client_on_sixteen_pairs_of_row_shapes_and_no_more"/> counts it.
+/// Re-frozen from a patched client — after its build ships, not before — that count becomes zero.
+/// </para>
 /// </summary>
 public sealed class Go88ClientOracleTests
 {
@@ -127,6 +134,90 @@ public sealed class Go88ClientOracleTests
         var arrangement = Hand(hand);
         Assert.Equal(go88, ScaledScoopsRules.Rules.IsFouled(arrangement));
         Assert.Equal(sunwin, FlatScoopsRules.Rules.IsFouled(arrangement));
+    }
+
+    /// <summary>
+    /// The two hands where the help image and the unpatched Go88 client part (lead, 2026-12-14). The first is the one that costs a
+    /// player: the client shows no "Binh lủng" over an ace-to-five straight flush in "Chi 1" above a king-high one, and the server
+    /// pays it as fouled. A royal flush still sits above the ace-to-five to all three.
+    /// </summary>
+    [Theory]
+    [InlineData("As 2s 3s 4s 5s | 9h Th Jh Qh Kh | 9d 7c 6d", true, false, false)]
+    [InlineData("9h Th Jh Qh Kh | As 2s 3s 4s 5s | 9d 7c 6d", false, true, true)]
+    [InlineData("Ts Js Qs Ks As | Ah 2h 3h 4h 5h | 9d 7c 6d", false, false, false)]
+    public void Where_the_image_and_the_unpatched_client_part_the_server_follows_the_image(string hand, bool go88, bool unpatchedClient, bool sunwin)
+    {
+        var arrangement = Hand(hand);
+        Assert.Equal(go88, ScaledScoopsRules.Rules.IsFouled(arrangement));
+        Assert.Equal(unpatchedClient, UnpatchedClientFouls(arrangement));
+        Assert.Equal(sunwin, FlatScoopsRules.Rules.IsFouled(arrangement));
+    }
+
+    /// <summary>
+    /// Of every pair of row shapes the frozen verdicts cover, exactly sixteen are judged otherwise under the image's order: an
+    /// ace-to-five straight flush under each of the eight from 6-high to king-high (the client fouls, the server does not), and each
+    /// of those eight under it (the other way). No three-card row moves; one five-card shape does.
+    /// </summary>
+    [Fact]
+    public void The_image_parts_from_the_unpatched_client_on_sixteen_pairs_of_row_shapes_and_no_more()
+    {
+        var rules = ScaledScoopsRules.Rules;
+        var (threes, fives) = (Shapes(3), Shapes(5));
+        Assert.DoesNotContain(threes, shape => rules.Mark(shape.Cards) != shape.Mark);
+        var moved = Assert.Single(fives, shape => rules.Mark(shape.Cards) != shape.Mark);
+        Assert.Equal((558, ScaledScoopsRules.AceLowStraightFlushMark), (moved.Mark, rules.Mark(moved.Cards)));
+
+        var parted = new List<string>();
+        var asked = 0;
+        void Walk(List<Shape> lows, List<Shape> highs)
+        {
+            foreach (var low in lows)
+            {
+                foreach (var high in highs)
+                {
+                    if ((low != moved && high != moved) || ((low.Counts + high.Counts + Threes) & Eights) != 0)
+                    {
+                        continue;
+                    }
+
+                    asked++;
+                    var client = ScaledScoopsRules.Fouls(low.Mark, low.Cards, high.Mark, high.Cards);
+                    var image = ScaledScoopsRules.Fouls(rules.Mark(low.Cards), low.Cards, rules.Mark(high.Cards), high.Cards);
+                    if (client != image)
+                    {
+                        parted.Add($"{(client ? "client" : "image")} fouls {string.Join(' ', low.Cards)} under {string.Join(' ', high.Cards)}");
+                    }
+                }
+            }
+        }
+
+        Walk(threes, fives);
+        Walk(fives, fives);
+
+        string StraightFlush(int top) => string.Join(' ', Enumerable.Range(top - 4, 5).Select(rank => Card.Of(rank, Suit.Spades)));
+        var aceToFive = string.Join(' ', moved.Cards);
+        Assert.Equal([.. AceToFiveSpades.Select(card => card.Code)], moved.Cards.Select(card => card.Code));
+        var expected = Enumerable.Range(6, 8).SelectMany(top => new[]
+        {
+            $"client fouls {aceToFive} under {StraightFlush(top)}",
+            $"image fouls {StraightFlush(top)} under {aceToFive}",
+        });
+        Assert.Equal(expected.Order(StringComparer.Ordinal), parted.Order(StringComparer.Ordinal));
+        // It saw the moved shape against every row it can meet: under and over every five-card shape, under no three.
+        Assert.True(asked > 455 + 7_000, $"Only {asked} pairs asked.");
+    }
+
+    private static readonly Card[] AceToFiveSpades = [.. new[] { 2, 3, 4, 5, Card.AceRank }.Select(rank => Card.Of(rank, Suit.Spades))];
+
+    // The unpatched client's own test on its own scores: what its screen says while the player arranges.
+    private static bool UnpatchedClientFouls(Arrangement arrangement)
+    {
+        var front = arrangement.Front.AsSpan();
+        var middle = arrangement.Middle.AsSpan();
+        var back = arrangement.Back.AsSpan();
+        var middleMark = ClientRules.Mark(middle);
+        return ScaledScoopsRules.Fouls(ClientRules.Mark(front), front, middleMark, middle)
+            || ScaledScoopsRules.Fouls(middleMark, middle, ClientRules.Mark(back), back);
     }
 
     // Each pair of shapes that fits, the lower row first: the Go88 answer into the digest; where the two rows score the same

@@ -37,7 +37,8 @@ public enum RowKind
 /// The client's score of a row ("mark", <c>getMark</c>): <c>band + the deciding rank</c>, rank on the client's scale
 /// (2 … 14, the ace 14). Bands: 0 high card (always exactly 0) · 68 pair · 136 two pair (the higher pair) · 204 triple
 /// · 272 straight (A-2-3-4-5 is 277, 10-J-Q-K-A 286) · 340 flush · 408 full house (the three) · 476 four of a kind ·
-/// 544 straight flush. The labels on the screen come from this number; a higher score always wins a row.
+/// 544 straight flush. The labels on the screen come from this number. A version scores a row by it, or otherwise where its help
+/// image orders rows otherwise (<see cref="IMauBinhRules.Mark"/>); a higher score under the round's version always wins a row.
 /// </summary>
 public static class RowMark
 {
@@ -53,19 +54,32 @@ public static class RowMark
     /// <summary>The client's score of three or five cards.</summary>
     public static int Of(IReadOnlyList<Card> row)
     {
-        ArgumentNullException.ThrowIfNull(row);
-        if (row.Count is not (3 or 5))
-        {
-            throw new ArgumentException($"A row is three or five cards, not {row.Count}.", nameof(row));
-        }
+        Span<Card> cards = stackalloc Card[Size(row)];
+        return ClientRules.Mark(Copy(row, cards));
+    }
 
-        Span<Card> cards = stackalloc Card[row.Count];
+    /// <summary>The score of three or five cards under a version (<see cref="IMauBinhRules.Mark"/>).</summary>
+    public static int Of(IReadOnlyList<Card> row, IMauBinhRules rules)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        Span<Card> cards = stackalloc Card[Size(row)];
+        return rules.Mark(Copy(row, cards));
+    }
+
+    private static int Size(IReadOnlyList<Card> row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return row.Count is 3 or 5 ? row.Count : throw new ArgumentException($"A row is three or five cards, not {row.Count}.", nameof(row));
+    }
+
+    private static Span<Card> Copy(IReadOnlyList<Card> row, Span<Card> cards)
+    {
         for (var i = 0; i < cards.Length; i++)
         {
             cards[i] = row[i];
         }
 
-        return ClientRules.Mark(cards);
+        return cards;
     }
 
     /// <summary>The band a score falls in — the client's own thresholds, each strictly above the band's base.</summary>
@@ -84,9 +98,9 @@ public static class RowMark
 }
 
 /// <summary>
-/// Two players' rows against each other. A higher client score wins, so the arrow never contradicts the label the
-/// client prints over the row. Equal scores break ties the standard way — ranks grouped by how many of each, more first,
-/// then higher first — and are a tie only when that is equal too.
+/// Two players' rows against each other. A higher score under the round's version (<see cref="IMauBinhRules.Mark"/>) wins, so
+/// the arrow never contradicts the label the client prints over the row. Equal scores break ties the standard way — ranks
+/// grouped by how many of each, more first, then higher first — and are a tie only when that is equal too.
 /// <para>
 /// [Server's own choice, docs/THIET-KE-MAU-BINH.md] The client also has comparisons of its own (<see cref="ClientRules"/>),
 /// used live only to say "Binh Lủng" within one hand; between players it never compares anything (it sums the
@@ -96,7 +110,8 @@ public static class RowMark
 public static class RowContest
 {
     /// <summary>Positive: <paramref name="a"/> wins the row; negative: <paramref name="b"/> does; 0: a tie.</summary>
-    public static int Compare(IReadOnlyList<Card> a, IReadOnlyList<Card> b)
+    /// <param name="rules">The round's version: what each row scores.</param>
+    public static int Compare(IReadOnlyList<Card> a, IReadOnlyList<Card> b, IMauBinhRules rules)
     {
         ArgumentNullException.ThrowIfNull(a);
         ArgumentNullException.ThrowIfNull(b);
@@ -105,7 +120,7 @@ public static class RowContest
             throw new ArgumentException("Rows compared must be the same size.", nameof(b));
         }
 
-        var byMark = RowMark.Of(a).CompareTo(RowMark.Of(b));
+        var byMark = RowMark.Of(a, rules).CompareTo(RowMark.Of(b, rules));
         if (byMark != 0)
         {
             return Math.Sign(byMark);

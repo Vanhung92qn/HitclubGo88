@@ -17,10 +17,12 @@ ngay). Tầng họ không ghi cứng gid — gid chỉ có ở bản cắm (`Mau
 Từ 2026-12-14 luật có **hai bản**; phần khác nhau nằm sau `IMauBinhRules`:
 - Sunwin: `FlatScoops/FlatScoopsRules`, luật L1–L4 dưới đây.
 - Go88/Hitclub: `ScaledScoops/ScaledScoopsRules`. Thưởng chi của ảnh luật Go88; sập và lủng tính theo số chi; hàm lủng của client Go88.
+  Điểm chi như client, trừ A-2-3-4-5 đồng chất: thùng phá sảnh nhỏ nhất, theo ảnh ([`cong/SO-LUAT-NHOM-A.md`](cong/SO-LUAT-NHOM-A.md) §13.5).
+- Điểm chi theo bản: `IMauBinhRules.Mark`. So chi giữa hai người, thưởng chi, lủng, tự xếp và bot đều đọc điểm này.
 - Mã chuẩn chọn bản ở một chỗ duy nhất, `MauBinhVariants`: 4 → `FlatScoops`, 2004 → `ScaledScoops`; mã lạ ném lỗi. Bàn (giữ, chia,
   quyết toán, phế), bot và trang xem lại ván của admin đều hỏi ở đó. Mọi host đăng ký cả hai bản; 2004 vào bằng V580, đóng
   ([`cong/SO-LUAT-NHOM-A.md`](cong/SO-LUAT-NHOM-A.md) §13.4).
-  Luật tiền ở `docs/cong/SO-LUAT-NHOM-A.md` §13.3. Chưa cắm host: bước M4.
+  Luật tiền ở `docs/cong/SO-LUAT-NHOM-A.md` §13.3. Cắm host ở bước M4.
 
 ## 2. Luật — chủ dự án chốt ngày 2026-10-27
 
@@ -43,7 +45,7 @@ làng 6 = 26) và hơn lủng (6). Đạt được đúng biên: ba nhà Rồng 
 ### 2.1 Server tự chọn (không có nguồn — ghi rõ để chủ dự án/lead phủ quyết được)
 
 - **So chi giữa hai người = điểm `getMark` của client trước, bằng điểm thì phá hoà kiểu chuẩn** (nhóm hạng theo số lá giảm dần,
-  rồi hạng giảm dần) — `RowContest`. Client không bao giờ so giữa hai người (nó chỉ cộng `gr` server gửi), nên điểm đúng của
+  rồi hạng giảm dần) — `RowContest`. Điểm là của bản (`IMauBinhRules.Mark`): bản Sunwin dùng đúng điểm client. Client không bao giờ so giữa hai người (nó chỉ cộng `gr` server gửi), nên điểm đúng của
   client là đủ để mũi tên không cãi nhãn. Các hàm so của chính client có lỗi gọi K-Q-9 với K-Q-8 Mậu Thầu là **hoà** ⇒ không
   dùng chúng giữa hai người.
 - **Lủng = đúng hàm so của client** (`FlatScoopsRules.IsFouled`, kể cả lỗi hoà ở trên) — vì client tự hiện "Binh Lủng" lúc xếp từ

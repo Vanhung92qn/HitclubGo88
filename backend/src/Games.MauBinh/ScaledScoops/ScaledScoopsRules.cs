@@ -13,8 +13,8 @@ namespace Games.MauBinh.ScaledScoops;
 /// scoop on top; judged by the Go88 client's own test (<see cref="IsFouled"/>), held to the client by
 /// Games.MauBinh.Tests.Go88ClientOracleTests.</item>
 /// </list>
-/// The rows' scores (<see cref="RowMark"/>) and the Mậu Binh (<see cref="Naturals"/>) are the family's: the Go88 client scores
-/// every row and sees every Mậu Binh as the Sunwin client does (§13.1, measured).
+/// A row scores as the Go88 client scores it — as the Sunwin client does (§13.1, measured) — but for ONE row, ordered by the help
+/// image where the client is not (<see cref="AceLowStraightFlushMark"/>). The Mậu Binh (<see cref="Naturals"/>) are the family's.
 /// </summary>
 public sealed class ScaledScoopsRules : IMauBinhRules
 {
@@ -43,6 +43,15 @@ public sealed class ScaledScoopsRules : IMauBinhRules
     /// </summary>
     public const int MaximumChiPerOpponent = 4 * (BackStraightFlushChi + MiddleStraightFlushChi + FrontTripleChi);
 
+    /// <summary>
+    /// A-2-3-4-5 of one suit: the LOWEST straight flush, below 2-3-4-5-6 (550), as the help image orders straights — "Sảnh bắt đầu
+    /// từ quân A là sảnh nhỏ nhất", with "Thùng phá sảnh lớn: 10, J, Q, K, A đồng chất" alone at the top (luatCHoiMauBinh.png, the
+    /// same in Go88 and Hitclub; lead, 2026-12-14). The client scores it 558, its ace read high (<c>checkTPS</c>,
+    /// MauBinhCheckCard.ts:223-230), equal to a royal flush: until its patch ships, its "Binh lủng" can say otherwise on a hand
+    /// that holds this row and another straight flush. Still a straight flush: its bonus is a straight flush's.
+    /// </summary>
+    public const int AceLowStraightFlushMark = RowMark.StraightFlushBand + 5;
+
     private ScaledScoopsRules()
     {
     }
@@ -51,6 +60,29 @@ public sealed class ScaledScoopsRules : IMauBinhRules
     public static ScaledScoopsRules Rules { get; } = new();
 
     int IMauBinhRules.MaximumChiPerOpponent => MaximumChiPerOpponent;
+
+    /// <summary>
+    /// The client's score (<see cref="ClientRules.Mark(ReadOnlySpan{Card})"/>), but A-2-3-4-5 of one suit
+    /// <see cref="AceLowStraightFlushMark"/>: of the two rows the client scores 558, the one that holds a five.
+    /// </summary>
+    public int Mark(ReadOnlySpan<Card> row)
+    {
+        var mark = ClientRules.Mark(row);
+        if (mark != RowMark.StraightFlushBand + Card.AceRank)
+        {
+            return mark;
+        }
+
+        foreach (var card in row)
+        {
+            if (card.Rank == 5)
+            {
+                return AceLowStraightFlushMark;
+            }
+        }
+
+        return mark;
+    }
 
     /// <summary>The table of the help image, by the band of the row's client score.</summary>
     public int RowMultiplier(int mark, RowPosition position) => position switch
@@ -73,10 +105,11 @@ public sealed class ScaledScoopsRules : IMauBinhRules
     };
 
     /// <summary>
-    /// Exactly as the Go88 client decides it while the player arranges (<c>updateTextBinh</c>, MauBinhController.ts:811):
+    /// As the Go88 client decides it while the player arranges (<c>updateTextBinh</c>, MauBinhController.ts:811):
     /// <c>c &gt; l || c &gt; h || c === l &amp;&amp; soSanhMauThau(t, e) || l &gt; h || h === l &amp;&amp; soSanhMauThau(e, i)</c>,
-    /// with <c>c, l, h</c> the scores of the three-card row, the middle and "Chi 1". The client's <c>c &gt; h</c> never decides
-    /// alone: with neither <c>c &gt; l</c> nor <c>l &gt; h</c>, c ≤ l ≤ h.
+    /// with <c>c, l, h</c> the scores of the three-card row, the middle and "Chi 1" — this version's scores (<see cref="Mark"/>):
+    /// the client's test, the image's order. The client's <c>c &gt; h</c> never decides alone: with neither <c>c &gt; l</c> nor
+    /// <c>l &gt; h</c>, c ≤ l ≤ h.
     /// </summary>
     public bool IsFouled(Arrangement arrangement)
     {
@@ -84,8 +117,8 @@ public sealed class ScaledScoopsRules : IMauBinhRules
         var front = arrangement.Front.AsSpan();
         var middle = arrangement.Middle.AsSpan();
         var back = arrangement.Back.AsSpan();
-        var middleMark = ClientRules.Mark(middle);
-        return Fouls(ClientRules.Mark(front), front, middleMark, middle) || Fouls(middleMark, middle, ClientRules.Mark(back), back);
+        var middleMark = Mark(middle);
+        return Fouls(Mark(front), front, middleMark, middle) || Fouls(middleMark, middle, Mark(back), back);
     }
 
     /// <summary>"Sập Hầm": the rows lost to the scooper, once more.</summary>

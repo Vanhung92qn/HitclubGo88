@@ -431,6 +431,32 @@ Chủ chốt 13/12: Hitclub build trước (bản build `a4589828e`, `../hitclub
   - Lỗi, cách làm, chặn cứng, đột biến, số đo cả hai client: mục "C3" của [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md).
   - Cách kiểm sau lần build gộp kế: số tệp đổi trong bảng băm nằm trong khoảng ước (mục C3 của Hitclub); e2e B6 không đỏ.
 
+- **Vá MB1 — Mậu Binh: A-2-3-4-5 đồng chất là thùng phá sảnh NHỎ NHẤT** (lead cổng chốt 14/12 theo ảnh luật; làn So luật nhóm A yêu cầu;
+  **ưu tiên gói build kế**). CHƯA LÀM. Luật và số đo: [`../SO-LUAT-NHOM-A.md`](../SO-LUAT-NHOM-A.md) §13.5. Cùng vá với Hitclub ([`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md)): tệp và dòng giống hệt, trừ Poker `T651`, Xì Tố `T772`.
+  - Server bản 2004 (`ScaledScoopsRules.Mark`) chấm A-2-3-4-5 đồng chất 549, dưới 2-3-4-5-6 đồng chất (550). Client chấm 558:
+    `checkTPS` (`assets/scripts/T071/MauBinhCheckCard.ts:223-230`) trả `544 + e[4].N`, quân A đọc 14.
+  - Sửa: trong `checkTPS`, khi `checkSanh(t) === 277` (sảnh A-2-3-4-5: `:141-143`, `:149-150`) thì trả `549`; còn lại giữ `544 + e[4].N`.
+    Không sửa chỗ nào khác.
+  - Ai đọc `getMark` (dòng của `943b859c0` gốc):
+    - "Binh lủng" lúc xếp: `subgames/maubinh/scripts/T598/MauBinhController.ts:808-813` (`updateTextBinh`), và bản cũ
+      `scripts/T601/MauBinhO.ts:696-705`. Đây là chỗ vá đổi điều người chơi thấy.
+    - Chỉ đọc dải `> 544` (không đổi gì thấy được): nhãn `getTextOfListCard` (`MauBinhCheckCard.ts:251`), `SapXepBaiTheoChi` (`:258`),
+      hiệu ứng so chi (`MauBinhController.ts`, dòng `getMark(m)` ngay trước khối `prefabThungPhaSanh`), Mini Poker
+      (`scripts/T093/MinipokerController.ts:206`), Xì Tố (`subgames/xito/scripts/T771/XiToController.ts:640`).
+    - Gợi ý xếp `scripts/T597/MBAI.ts:82-84`, cảnh thử `subgames/maubinh/scripts/T599/TestCard.ts:144-146`: theo luật mới.
+    - Poker (`subgames/poker/scripts/T650/PokerController.ts:657-661`) chọn 5 lá mạnh nhất trong 6–7 lá theo điểm này: sau vá chọn 2-3-4-5-6 đồng chất thay cho A-2-3-4-5,
+      đúng luật Poker.
+  - **Người chơi thấy gì khác** (chỉ Mậu Binh, chỉ tay có hai thùng phá sảnh, một cây là A-2-3-4-5):
+    - chi 1 = A-2-3-4-5 đồng chất, chi giữa = K-high đồng chất (hay 6-high … Q-high): trước vá KHÔNG hiện "Binh lủng", sau vá HIỆN. Server đã
+      tính lủng ⇒ trước khi bản vá ra, người chơi thua mà không được cảnh báo (ca có hại, lý do ưu tiên);
+    - đảo lại (chi 1 = K-high, chi giữa = A-2-3-4-5): trước vá hiện "Binh lủng", sau vá không. Server tính không lủng.
+  - Cách kiểm (Preview), hai chiều:
+    - xếp K-high đồng chất ở chi đầu (chi 1), A-2-3-4-5 đồng chất ở chi giữa ⇒ KHÔNG báo lủng;
+    - đảo hai chi ⇒ báo "Binh lủng";
+    - thùng phá sảnh lớn 10-J-Q-K-A ở chi 1, A-2-3-4-5 ở chi giữa ⇒ không lủng; đảo lại ⇒ lủng (như trước vá).
+  - Sau khi bản build có vá ra (không trước): đóng băng lại kho `go88-fouls.json` bằng `tools/maubinh-diff/go88-labels.mjs --freeze`
+    (§13.1). Bài "16 cặp dạng" của `Go88ClientOracleTests` đổi thành 0 cặp.
+
 ### Đề xuất cho chủ, chưa làm
 
 - **Bảng hũ ẩn Tài Xỉu khi quỹ dưới 1.000.000.000** (lead cổng 14/12, Pha 3 C6; người chơi thấy ⇒ phải chủ duyệt, `CLAUDE.md` §7).

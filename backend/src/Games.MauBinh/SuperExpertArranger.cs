@@ -43,7 +43,7 @@ public sealed class SuperExpertArranger(IMauBinhRules rules, int candidates = 48
         ArgumentNullException.ThrowIfNull(hand);
         ArgumentNullException.ThrowIfNull(others);
         var auto = AutoArrange.Best(hand, rules);
-        var natural = NaturalSearch.Find(hand, auto);
+        var natural = NaturalSearch.Find(hand, auto, rules);
         var people = others.Where(other => other.IsPerson).Select(other => other.Seat).ToHashSet();
         if (people.Count == 0)
         {
@@ -134,13 +134,13 @@ public sealed class SuperExpertArranger(IMauBinhRules rules, int candidates = 48
         foreach (var mask in ExpertArranger.Fives.Concat(ExpertArranger.Threes))
         {
             var row = ExpertArranger.Pick(hand, mask);
-            marks[mask] = RowMark.Of(row);
+            marks[mask] = RowMark.Of(row, rules);
             rowKeys[mask] = ExpertArranger.Key(row, marks[mask]);
         }
 
         // Only rows the settlement will compare: a Mậu Binh or a fouled hand pays by what it is, whatever this seat lays out.
         var theirs = plays.Where(play => people.Contains(play.Seat) && play.Natural is null && !rules.IsFouled(play.Arrangement))
-            .Select(play => (Back: ExpertArranger.Of(play.Arrangement.Back), Middle: ExpertArranger.Of(play.Arrangement.Middle), Front: ExpertArranger.Of(play.Arrangement.Front)))
+            .Select(play => (Back: ExpertArranger.Of(play.Arrangement.Back, rules), Middle: ExpertArranger.Of(play.Arrangement.Middle, rules), Front: ExpertArranger.Of(play.Arrangement.Front, rules)))
             .ToArray();
         var back = new int[Full + 1];
         var middle = new int[Full + 1];
@@ -188,7 +188,7 @@ public sealed class SuperExpertArranger(IMauBinhRules rules, int candidates = 48
         }
 
         var rows = AutoArrange.Best(other.Cards, rules);
-        var natural = NaturalSearch.Find(other.Cards, rows);
+        var natural = NaturalSearch.Find(other.Cards, rows, rules);
         return natural is { } declared ? new SeatPlay(other.Seat, declared.Rows, declared.Natural) : new SeatPlay(other.Seat, rows, null);
     }
 }

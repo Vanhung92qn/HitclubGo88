@@ -108,6 +108,30 @@ public sealed partial class MauBinhGameTests
         Assert.Equal(Codes("As 2s 3s 4s 5s").Order(), sunwinLaid.Back.Select(card => card.Code).Order());
     }
 
+    /// <summary>
+    /// The help image's order on the clock (lead, 2026-12-14): a seat holding an ace-to-five and a king-high straight flush that runs
+    /// out of time at a 2004 table gets the king-high in "Chi 1" and the ace-to-five in the middle — never the layout the unpatched
+    /// client would call sound and the server pays as fouled. At Sunwin's table the ace-to-five stays in "Chi 1".
+    /// </summary>
+    [Fact]
+    public void The_clock_lays_the_ace_to_five_straight_flush_under_a_king_high_one_at_a_go88_table()
+    {
+        const string hand = "As 2s 3s 4s 5s 9h Th Jh Qh Kh 9d 7c 6d";
+        RoundEnd LaidOut(MauBinhGame game)
+        {
+            var begun = Assert.IsType<RoundStep.Moved>(game.Deal(Request(1_000, 0, 1), new PlannedShuffle(Cards(hand), Cards(Odd))).Begin());
+            return Assert.IsType<RoundStep.Moved>(begun.Next.Elapsed(Assert.IsType<ClockRequest.For>(begun.Clock).Token)).Finished!;
+        }
+
+        var laid = RoundTranscript.Decode(LaidOut(Go88).Record.Bytes.Span, ScaledScoopsRules.Rules)!.Plays.Single(play => play.Seat == 0).Arrangement;
+        Assert.False(ScaledScoopsRules.Rules.IsFouled(laid));
+        Assert.Equal(Codes("9h Th Jh Qh Kh").Order(), laid.Back.Select(card => card.Code).Order());
+        Assert.Equal(Codes("As 2s 3s 4s 5s").Order(), laid.Middle.Select(card => card.Code).Order());
+
+        var sunwinLaid = RoundTranscript.Decode(LaidOut(Game).Record.Bytes.Span, FlatScoopsRules.Rules)!.Plays.Single(play => play.Seat == 0).Arrangement;
+        Assert.Equal(Codes("As 2s 3s 4s 5s").Order(), sunwinLaid.Back.Select(card => card.Code).Order());
+    }
+
     // Both seats done with the rows as written; the result told with each seat's balance at 500,000 plus its net.
     private static (RoundEnd End, string Told) Played(MauBinhGame game, string first, string second)
     {

@@ -3,6 +3,55 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Mậu Binh 2004: A-2-3-4-5 đồng chất là thùng phá sảnh nhỏ nhất, theo ảnh (nhánh `portal/rules-a`)
+
+- **Việc:** lead cổng chốt (b) theo ảnh. Chủ 14/12: luật theo ảnh client Go88 / Hitclub, ảnh có thì bắt buộc. Ảnh
+  `Help/luatCHoiMauBinh.png` ghi "Sảnh bắt đầu từ quân A là sảnh nhỏ nhất" và đặt "Thùng phá sảnh lớn: 10, J, Q, K, A đồng chất" riêng trên
+  cùng. Client (cả hai) chấm A-2-3-4-5 đồng chất 558, bằng thùng phá sảnh lớn và trên K-high (557). Chỉ đổi bản 2004; bản 4 (Sunwin) không
+  đổi dòng luật nào.
+- **Tệp chính:**
+  - `IMauBinhRules.Mark` (mới): điểm chi theo bản. `FlatScoopsRules.Mark` = điểm client. `ScaledScoopsRules.Mark` = điểm client, trừ
+    A-2-3-4-5 đồng chất = `AceLowStraightFlushMark` 549 (544 + 5).
+  - Mọi chỗ đọc điểm chi trong `Games.MauBinh` nhận bản: `RowMark.Of(row, rules)`, `RowContest.Compare(a, b, rules)`,
+    `Settlement` (so chi, thưởng chi, giá lủng), `AutoArrange`, `ExpertArranger`, `SuperExpertArranger`,
+    `NaturalSearch.Find(hand, layout, rules)`, `ScaledScoopsRules.IsFouled` (phép thử client trên điểm theo ảnh).
+  - `MauBinhStrength` (host, xếp hạng tay cho cần gạt chia bài) giữ điểm client: lead duyệt.
+  - Docs: SO-LUAT §13.5 (mới), §13.1, §13.2, §13.4 (phế, mức giữ: "ảnh không ghi ⇒ lead chốt 14/12"); THIET-KE-MAU-BINH §1, §2.1;
+    `docs/cong/go88/VA-CLIENT.md`, `docs/cong/hitclub/VA-CLIENT.md` (vá MB1, chờ gói); THUAT-NGU.
+- **Nghiệp vụ (2004):**
+  - thứ tự thùng phá sảnh: lớn 558 > K-high 557 > … > 2-3-4-5-6 550 > A-2-3-4-5 549;
+  - A-2-3-4-5 đồng chất vẫn là thùng phá sảnh: thưởng 10 (chi 1) / 20 (chi giữa) không đổi;
+  - tự xếp khi hết giờ: tay có A-2-3-4-5 và một thùng phá sảnh khác ⇒ cây kia ở chi 1, A-2-3-4-5 ở chi giữa.
+- 🔴 **Trước khi bản client có vá ra**: client cũ chấm theo điểm cũ. Ca có hại: **chi 1 = A-2-3-4-5 đồng chất, chi giữa = K-high đồng
+  chất** (hay 6-high … Q-high). Client KHÔNG báo "Binh lủng", server xử LỦNG ⇒ người chơi thua 2 × số chi mà không được cảnh báo. Ca ngược
+  lại: client báo lủng, server không. Rất hiếm (hai thùng phá sảnh trong 13 lá). Server quyết theo ảnh. Vá client vào gói build kế, ưu tiên.
+- **Số đo:**
+  - mọi chi 5 lá (2.598.960) và 3 lá (22.100): đúng 4 chi đổi điểm, mỗi chất một A-2-3-4-5, 558 → 549; bản Sunwin 0;
+  - mọi cặp dạng chi của kho `go88-fouls.json`: đúng 16 cặp đổi phán lủng (8 mỗi chiều, đều chi giữa / chi 1); trước / giữa 0;
+  - 633.600 tay của kho (tệp Mậu Binh + hai luồng 300.000): **0 tay** đổi phán quyết (digest không đổi);
+  - bản vàng không đổi: bản ghi vàng Sunwin M1 xanh nguyên; bảng `Expected` của `ScaledScoopsTests` không có ván nào có A-2-3-4-5 đồng chất.
+    Chỉ sửa comment `TwoStraightFlushes` (558 với client, 549 với bản 2004).
+- **Kho oracle**: không đóng băng lại. Các bài so cặp gọi phép thử client trên điểm client nên vẫn xanh. Đóng băng lại SAU khi bản build
+  client có vá ra; khi đó bài "16 cặp" đổi thành 0.
+- **Test** (máy làn, không PostgreSQL):
+  - Games.MauBinh.Tests 219/219 (202 cũ + 17 mới): `ScaledScoopsTests` +13, `Go88ClientOracleTests` +4;
+  - GameHost (MauBinhGame, MauBinhTable, MauBinhVersionsWire, MauBinhBotPlayer, CardBotTable, CardBotSightTable, SteerableGames,
+    TableHost) 136/136, trong đó bài mới: hết giờ ở bàn 2004 đặt K-high ở chi 1;
+  - Admin `CardReplayMauBinhTests` 1/1; build `Platform.slnx` `--no-incremental` 0 cảnh báo.
+- **Đột biến** (mỗi phép khôi phục bằng ghi tệp mới, build lại `--no-incremental`):
+  | Đột biến | Phá gì | Bài đỏ |
+  |---|---|---|
+  | M5MARK | `ScaledScoopsRules.Mark` trả lại 558 (thứ tự cũ) | 15 thuần (9 ca thua mọi TPS, mọi chi, K-high ăn chi 1, tự xếp, 2 ca lệch, 16 cặp) + 1 host (hết giờ) |
+  | M5FLAT | bản Sunwin chấm như 2004 (549) | 14 thuần, trong đó **bản ghi vàng Sunwin M1** + 2 host |
+  | M5AUTO | `AutoArrange` chấm bằng điểm client | tự xếp 96 tay + host (hết giờ) |
+  | M5CONTEST | `RowContest` so bằng điểm client | 9 ca thua mọi TPS (Sunwin vẫn đúng) + K-high ăn chi 1 |
+  | M5FOUL | `ScaledScoopsRules.IsFouled` trên điểm client | 2 ca lệch + tự xếp 96 tay |
+
+  Khôi phục, build `--no-incremental` lại: thuần 219/219, host 25/25, Architecture 96/96.
+- **Không đột biến** (ghi rõ): `NaturalSearch` chọn chi 1 bằng `RowContest` theo bản. Mọi bố cục báo Mậu Binh được trả theo loại Mậu Binh,
+  không so chi; bố cục khởi đầu là `AutoArrange` (đã đột biến). Không dựng được tay nào mà đổi ở đây làm đổi kết quả. Expert / SuperExpert:
+  điểm theo bản chỉ đổi phần ước lượng; mọi bố cục ra vẫn qua `IsFouled` (đã đột biến).
+
 ## 2026-12-14 — Pha 3 đợt 1, C7c: xếp hạng Tài Xỉu đời B (ngày, tuần, tab hũ) (nhánh `portal/mini-genb`)
 
 - **Việc** (bước 7 của `cong/go88/THIET-KE-SOCKET-MINI.md`, phần C7c; lead cổng duyệt plan 14/12): nút xếp hạng của Tài Xỉu trên client đời B.

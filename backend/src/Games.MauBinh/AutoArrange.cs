@@ -6,7 +6,7 @@ namespace Games.MauBinh;
 /// Lays out thirteen cards for a seat that did not say "Xếp xong" in time (owner, 2026-10-27, L6: the server arranges,
 /// and never into a foul — a seat that lags or walks away is not made to pay double for it). Every split of 13 into
 /// 5 + 5 + 3 is tried — C(13,5) × C(8,5) = 72,072 — and the strongest sound one is kept: the highest "Chi 1" score, then
-/// middle, then three-card row; the first found among equals. Each five- and three-card subset is scored once (1,287 +
+/// middle, then three-card row, each scored under the version (<see cref="IMauBinhRules.Mark"/>); the first found among equals. Each five- and three-card subset is scored once (1,287 +
 /// 286), so a split costs two lookups. "Sound" is the version's judgement, its client's own (<see cref="IMauBinhRules.IsFouled"/>),
 /// so the screen never shows "Binh Lủng" for it.
 /// </summary>
@@ -29,12 +29,12 @@ public static class AutoArrange
         var marks = new int[Full + 1];
         foreach (var mask in Fives)
         {
-            marks[mask] = Score(hand, mask);
+            marks[mask] = Score(hand, mask, rules);
         }
 
         foreach (var mask in Threes)
         {
-            marks[mask] = Score(hand, mask);
+            marks[mask] = Score(hand, mask, rules);
         }
 
         Arrangement? best = null;
@@ -80,7 +80,7 @@ public static class AutoArrange
     private static bool Above((int Back, int Middle, int Front) a, (int Back, int Middle, int Front) b) =>
         a.Back != b.Back ? a.Back > b.Back : a.Middle != b.Middle ? a.Middle > b.Middle : a.Front > b.Front;
 
-    private static int Score(IReadOnlyList<Card> hand, int mask)
+    private static int Score(IReadOnlyList<Card> hand, int mask, IMauBinhRules rules)
     {
         Span<Card> row = stackalloc Card[BitOperations.PopCount((uint)mask)];
         var at = 0;
@@ -92,7 +92,7 @@ public static class AutoArrange
             }
         }
 
-        return ClientRules.Mark(row);
+        return rules.Mark(row);
     }
 
     private static IEnumerable<Card> Pick(IReadOnlyList<Card> hand, int mask) =>

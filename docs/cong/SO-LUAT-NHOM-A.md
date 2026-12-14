@@ -1257,16 +1257,16 @@ Nguồn:
 | Điều | Hitclub/Go88: ảnh, nguyên văn (trừ chỗ ghi khác) | Sunwin (L#) | Kết luận |
 |---|---|---|---|
 | Số người, chia chi | "so với 3 người chơi còn lại"; "5 lá bài chi đầu (1,Dưới), 5 lá cho chi giữa (2) và 3 lá còn lại là chi cuối (3,Trên)" | Bàn 4 ghế, chi 5 / 5 / 3 | KHỚP |
-| Thứ tự bộ | Mậu thầu < Đôi < Thú < Xám < Sảnh < Thùng < Cù lũ < Tứ quý < Thùng phá sảnh; "Sảnh bắt đầu từ quân A là sảnh nhỏ nhất, sảnh kết thúc bởi quân A là sảnh lớn nhất" | Như vậy | KHỚP theo chữ |
-| Bộ chấm chi của client | `getMark` và các hàm nó gọi (`MauBinhCheckCard.ts:81-234`). Nhãn trên mỗi chi lúc xếp bài (`MauBinhController.ts:816-818`, chữ của `getTextOfListCard`, `MauBinhCheckCard.ts:250-252`) và hiệu ứng lúc so chi (`MauBinhController.ts:1348-1349`) đọc từ đây | `ClientRules.cs` (chép client Sunwin) | **KHỚP** [ĐO]: 0 chi lệch điểm trên mọi chi 5 lá và 3 lá, nên 0 chi lệch nhãn. Văn bản khác nhau (`checkThung` trả `340 + e[0].N`, `checkTPS` gọi `checkSanh` trên mảng chưa sắp) nhưng không đổi điểm nào. Số đo dưới bảng |
+| Thứ tự bộ | Mậu thầu < Đôi < Thú < Xám < Sảnh < Thùng < Cù lũ < Tứ quý < Thùng phá sảnh < "Thùng phá sảnh lớn: 10, J, Q, K, A đồng chất"; "Sảnh bắt đầu từ quân A là sảnh nhỏ nhất, sảnh kết thúc bởi quân A là sảnh lớn nhất" | Như vậy theo chữ. Nhưng bộ chấm chi (client Sunwin, cũng là client Go88) cho A-2-3-4-5 đồng chất 558, bằng thùng phá sảnh lớn | **KHÁC ở một chi**: A-2-3-4-5 đồng chất. Bản 2004 theo ảnh: thùng phá sảnh nhỏ nhất [lead chốt 14/12] (§13.5). Bản 4 giữ điểm client |
+| Bộ chấm chi của client | `getMark` và các hàm nó gọi (`MauBinhCheckCard.ts:81-234`). Nhãn trên mỗi chi lúc xếp bài (`MauBinhController.ts:816-818`, chữ của `getTextOfListCard`, `MauBinhCheckCard.ts:250-252`) và hiệu ứng lúc so chi (`MauBinhController.ts:1348-1349`) đọc từ đây | `ClientRules.cs` (chép client Sunwin) | **KHỚP** [ĐO]: 0 chi lệch điểm trên mọi chi 5 lá và 3 lá, nên 0 chi lệch nhãn. Văn bản khác nhau (`checkThung` trả `340 + e[0].N`, `checkTPS` gọi `checkSanh` trên mảng chưa sắp) nhưng không đổi điểm nào. Số đo dưới bảng. Bản 2004 chấm khác client đúng 4 chi, theo ảnh (§13.5) |
 | Đơn vị | "Mỗi chi là một lần tiền cược." | 1 chi = 1 cược | KHỚP |
 | **Thưởng chi** | "Xám chi cuối: 6 chi. Cù Lũ chi giữa: 4 chi. Tứ Quý chi đầu: 8 chi. Tứ Quý chi giữa: 16 chi. Thùng Phá Sảnh chi giữa: 20 chi. Thùng Phá Sảnh chi đầu: 10 chi." Bắt gói cũ đo được Cù lũ chi giữa = 4. Client không giữ bảng nào: nó hiện số chi server gửi trong `gr[].sc` (`MauBinhController.ts:1117-1138`) | L1, bảng của client Sunwin: Xám chi 3 = 3, Cù lũ chi 2 = 2, Tứ quý chi 2 = 7, TPS chi 2 = 9, Tứ quý chi 1 = 4, TPS chi 1 = 5 | **KHÁC** |
 | Mậu Binh (ăn trắng) | "6 Đôi: 8 chi. 3 Sảnh: 8 chi. 3 Thùng: 8 chi. 5 Đôi 1 Xám: 10 chi. Đồng Hoa: 30 chi. Sảnh Rồng: 50 chi. Sảnh Rồng Đồng Hoa: 100 chi." Client nhận theo `getMarkMauBinh` (`MauBinhCheckCard.ts:393-482`); như Sunwin, nó không bao giờ tự nhận Sảnh Rồng Đồng Hoa (`:423-425`) | L3: cùng bảng (lấy từ client Go88) | KHỚP theo bảng. Cách nhận cũng KHỚP [ĐO]: 0 tay lệch, số đo dưới bảng |
 | **Sập hầm, sập làng** | "Sập Hầm: Bị phạt thêm 1 lần tổng số chi đã thua cho nhà thắng sập hầm." "Sập Làng: Bị phạt thêm 2 lần tổng số chi đã thua cho nhà thắng sập làng." | L2: cố định +3 và +6 mỗi nhà, cộng dồn. Số đo cũ chỉ có ván không có thưởng chi, nơi "tổng số chi đã thua" = 3 | **KHÁC theo chữ** khi có thưởng chi. Chủ chốt theo ảnh [CHỦ 2026-12-13] (A11) |
 | **Báo "Binh lủng" khi hai chi bằng điểm** | Client so điểm `getMark`; bằng điểm thì so các lá từ cao xuống (`soSanhMauThau`, `MauBinhCheckCard.ts:235-249`), ở `MauBinhController.ts:811` | Server so bằng ba hàm của client Sunwin (`FlatScoopsRules.IsFouled`, `FlatScoopsRules.cs:50-57`) | **KHÁC** [ĐO] ở bốn nhóm, chỉ khi hai chi bằng điểm. Số đo dưới bảng; cách chọn ở §13.2. Bản Go88 theo client Go88: `ScaledScoopsRules.IsFouled` (M3) |
 | **Binh lủng** | "Binh lủng: Mỗi chi thua đền x2." | L4: cố định 6 chi cho mỗi nhà so chi | **KHÁC theo chữ** khi nhà kia có thưởng chi. Chủ chốt nhân đôi kể cả thưởng [CHỦ 2026-12-13] (A12) |
-| Phế | Client không ghi. Bắt gói cũ: 2% trên tiền thắng, 7/7 mẫu [ĐO] | L7: 2% | KHỚP. Bản 2004 lấy 2% theo số đo này, không theo lời chủ (§13.4) |
-| Mức giữ | — | (số ghế − 1) × 100 cược: một nhà mất tối đa 100 chi cho một nhà khác | Theo A11 (chủ chốt theo ảnh): 432 × ở bàn 4, chứng minh lại ở bước 2. Nếu sập nhân theo "tổng số chi đã thua", đường chi tối đa là TPS chi đầu 10 + TPS chi giữa 20 + Xám chi cuối 6 = 36, cộng sập hầm 36 và sập làng 72 = 144 > 100 ⇒ giữ 432 × cược ở bàn 4. Nếu cố định thì 36 + 3 + 6 = 45, vẫn giữ 300 × |
+| Phế | Ảnh và client không ghi. Bắt gói cũ: 2% trên tiền thắng, 7/7 mẫu [ĐO] | L7: 2% | KHỚP. Bản 2004: ảnh không ghi ⇒ lead chốt 14/12: 2% theo số đo này (§13.4) |
+| Mức giữ | Ảnh không ghi | (số ghế − 1) × 100 cược: một nhà mất tối đa 100 chi cho một nhà khác | Bản 2004: ảnh không ghi ⇒ lead chốt 14/12: 144 × cược mỗi nhà khác (§13.4). Theo A11 (chủ chốt theo ảnh): 432 × ở bàn 4, chứng minh lại ở bước 2. Nếu sập nhân theo "tổng số chi đã thua", đường chi tối đa là TPS chi đầu 10 + TPS chi giữa 20 + Xám chi cuối 6 = 36, cộng sập hầm 36 và sập làng 72 = 144 > 100 ⇒ giữ 432 × cược ở bàn 4. Nếu cố định thì 36 + 3 + 6 = 45, vẫn giữ 300 × |
 
 Đo nhãn [ĐO] (2026-12-13), `tools/maubinh-diff/go88-labels.mjs`:
 - **Cách đo.**
@@ -1287,7 +1287,7 @@ Nguồn:
   | 3 / 2 | Đôi / Đôi, cùng đôi, cùng lá lẻ cao nhất, lá lẻ thứ hai của chi giữa nhỏ hơn đôi. Vd. 4-4-5 / 2-3-4-4-5 | 1.430 | không lủng | lủng: Sunwin so lá lẻ thứ hai của chi giữa với lá đôi của chi cuối | không lủng: client đúng |
   | 2 / 1 | Mậu Thầu / Mậu Thầu, hai lá cao nhất như nhau, lá thứ ba hoặc thứ tư khác. Vd. 7-6-5-3-2 / 7-6-4-3-2 | 46.740 | lủng | không lủng: lỗi Sunwin "K-Q-9 bằng K-Q-8" (`ClientRules.CompareFive`) | lủng: client đúng |
   | 2 / 1 | Thú / Thú, cùng đôi trên, khác đôi dưới. Vd. 5-4-4-2-2 / 4-4-3-3-2 | 10.439 mỗi chiều | so lá từ cao xuống, lá lẻ lẫn vào: ví dụ trên báo lủng, đảo hai chi thì không | so đôi dưới rồi lá lẻ | server đúng |
-  | 2 / 1 | Thùng phá sảnh: sảnh rồng cùng chất ở chi giữa, A-2-3-4-5 cùng chất ở chi 1 | 1 | lủng | không lủng: cùng điểm 558 | lủng: client đúng |
+  | 2 / 1 | Thùng phá sảnh: sảnh rồng cùng chất ở chi giữa, A-2-3-4-5 cùng chất ở chi 1 | 1 | lủng | không lủng: cùng điểm 558 | lủng: client đúng. Bản 2004 từ §13.5: hai chi không còn bằng điểm (558 / 549), vẫn lủng |
 
   Tính theo cả tay, số tay client và server báo lủng khác nhau:
   - tệp Mậu Binh: 34 / 33.600 tay;
@@ -1333,7 +1333,8 @@ gửi lead cổng sau khi xong Sâm):
    - bảng thưởng của ảnh; sập và lủng theo A11, A12;
    - chứng minh lại mức giữ.
 
-**Client phải vá gì** [ĐO]: không có gì cho nhãn chi, nhãn Xì Tố hay nút BÁO BINH. Với "Binh lủng" khi hai chi bằng điểm có ba cách.
+**Client phải vá gì** [ĐO]: không có gì cho nhãn chi, nhãn Xì Tố hay nút BÁO BINH. Một vá cho điểm của A-2-3-4-5 đồng chất (§13.5), vì
+server theo ảnh. Với "Binh lủng" khi hai chi bằng điểm có ba cách.
 Lead cổng chọn (a) làm đề xuất của plan Mậu Binh (2026-12-13); chủ duyệt cùng plan. A11, A12 đã có trả lời [CHỦ 2026-12-13]: sập hầm,
 sập làng phạt thêm 1 / 2 lần tổng số chi đã thua, kể cả thưởng chi ("Theo ảnh"); binh lủng nhân đôi đúng số chi mỗi chi thua, kể cả thưởng
 ("Nhân đôi kể cả thưởng"). Plan ghi rõ: nhóm Thú / Thú
@@ -1429,9 +1430,10 @@ sập làng phạt thêm 1 / 2 lần tổng số chi đã thua, kể cả thư�
   kể cả Sunwin. Không có cài đặt bot, không có thiên chia bài, không có tài khoản sổ cái mới.
   - Mở 2004 là việc của chủ, không thuộc M4: `game-switch 2004 open`.
   - Lượt dò game của deploy hỏi mọi game có công tắc: thêm 1 game.
-- **Phế 2%** cho cả hai bản (`Settlement.DefaultRakeBasisPoints` = 200). Nguồn của bản 2004 là số đo: bắt gói Mậu Binh Go88 của hệ cũ,
-  7/7 ván có 2% trên tiền thắng [ĐO] (§13.1). Chủ chưa nói gì về phế bản Go88 ⇒ **báo chủ cùng lúc xin mở 2004**.
-- **Mức giữ ×1,44** (§13.3): 144 × cược mỗi nhà khác, 432 × ở bàn 4 (Sunwin 100 và 300). Báo chủ cùng lúc xin mở 2004.
+- **Phế 2%** cho cả hai bản (`Settlement.DefaultRakeBasisPoints` = 200). Ảnh không ghi ⇒ lead chốt 14/12. Số dựa trên số đo: bắt gói
+  Mậu Binh Go88 của hệ cũ, 7/7 ván có 2% trên tiền thắng [ĐO] (§13.1). Chủ chưa nói gì về phế bản Go88 ⇒ **báo chủ cùng lúc xin mở 2004**.
+- **Mức giữ ×1,44** (§13.3): 144 × cược mỗi nhà khác, 432 × ở bàn 4 (Sunwin 100 và 300). Ảnh không ghi ⇒ lead chốt 14/12. Báo chủ cùng
+  lúc xin mở 2004.
 - **Dây.**
   - Dây Sunwin không bao giờ nói 2004: client Sunwin chỉ biết gid 4, sảnh chỉ trả lời game client hỏi.
   - Dây đời B (client gửi 4, dây ánh xạ 4 ↔ 2004) là việc của làn "Game bài 2 + nhà cái". M4 không chạm dây đời B.
@@ -1448,6 +1450,41 @@ sập làng phạt thêm 1 / 2 lần tổng số chi đã thua, kể cả thư�
   - `TableHostTests`: host có cả 2, 2002, 4, 2004 cho bàn và bot, mỗi mã một lần.
 
   Phần cần PostgreSQL (lead chạy): `GameSwitchTests` (64 công tắc; 2004 đóng, có dòng `card_game`, không lease), `LiveMigrationTests`.
+
+### 13.5 Thùng phá sảnh A-2-3-4-5: nhỏ nhất, theo ảnh [lead chốt 14/12]
+
+- **Nguồn**: ảnh `Help/luatCHoiMauBinh.png`, trùng từng byte ở Go88 và Hitclub: "Sảnh bắt đầu từ quân A là sảnh nhỏ nhất, sảnh kết thúc bởi
+  quân A là sảnh lớn nhất"; "Thùng phá sảnh lớn: 10, J, Q, K, A đồng chất" đứng riêng, trên thùng phá sảnh. Luật chủ 14/12 (qua lead):
+  ảnh có thì bắt buộc theo ảnh.
+- **Client** (hai client cùng một tệp): `checkTPS` (`scripts/T071/MauBinhCheckCard.ts:223-230`) trả `544 + e[4].N`, quân A đọc 14 ⇒
+  A-2-3-4-5 đồng chất được 558, bằng thùng phá sảnh lớn, trên K-high đồng chất (557).
+- **Server, chỉ bản 2004**:
+  - `ScaledScoopsRules.Mark` chấm A-2-3-4-5 đồng chất **549** (`AceLowStraightFlushMark` = 544 + 5), dưới 2-3-4-5-6 đồng chất (550);
+    mọi chi khác như client. Vẫn ở dải thùng phá sảnh ⇒ thưởng 10 / 20 chi không đổi.
+  - Thứ tự 2004: thùng phá sảnh lớn 558 > K-high 557 > … > 2-3-4-5-6 550 > A-2-3-4-5 549.
+  - Điểm theo bản (`IMauBinhRules.Mark`) dùng ở mọi chỗ: so chi giữa hai người (`RowContest`), thưởng chi, lủng
+    (`ScaledScoopsRules.IsFouled`: phép thử của client trên điểm theo ảnh), tự xếp khi hết giờ (`AutoArrange`), bot, chọn chi 1 khi báo
+    Mậu Binh (`NaturalSearch`).
+  - Bản 4 (Sunwin) không đổi dòng luật nào: `FlatScoopsRules.Mark` là điểm client. Bản ghi vàng M1 xanh nguyên.
+  - Không đổi: `MauBinhStrength` của host (chỉ xếp hạng tay cho cần gạt chia bài, không quyết tiền; lead duyệt).
+- **Chỗ server và client chưa vá nói khác nhau** (đến khi bản build có vá ra; số của máy đối chứng):
+  - Trên mọi chi 5 lá và 3 lá: đúng 4 chi đổi điểm (A-2-3-4-5 đồng chất, mỗi chất một), 558 → 549.
+  - Trên mọi cặp dạng chi của kho `go88-fouls.json`: đúng 16 cặp đổi phán lủng, đều ở chi giữa / chi 1. 8 cặp: A-2-3-4-5 đồng chất
+    dưới thùng phá sảnh 6-high … K-high (client: lủng; server: không). 8 cặp: ngược lại (client: không; server: lủng).
+  - 🔴 Ca có hại: **chi 1 = A-2-3-4-5 đồng chất, chi giữa = K-high đồng chất** (hay bất kỳ 6-high … K-high). Client chưa vá KHÔNG báo
+    "Binh lủng", server tính LỦNG ⇒ người chơi thua 2 × số chi mà không được cảnh báo. Rất hiếm: cần hai thùng phá sảnh trong 13 lá.
+  - Tự xếp của server không bao giờ đặt tay đó: hết giờ thì thùng phá sảnh kia ở chi 1, A-2-3-4-5 ở chi giữa.
+  - 633.600 tay của kho (tệp Mậu Binh + hai luồng 300.000): **0 tay** đổi phán quyết (digest không đổi).
+- **Vá client** (làn Client đời B, gói build kế, ưu tiên). Ghi ở `go88/VA-CLIENT.md` và `hitclub/VA-CLIENT.md`, mục "Chờ gói":
+  - `checkTPS`: khi `checkSanh(t) === 277` (sảnh A-2-3-4-5) thì trả 549, còn lại giữ `544 + e[4].N`.
+  - Dải `> 544` không đổi ⇒ nhãn "TPSảnh", hiệu ứng so chi, Mini Poker, Xì Tố không đổi gì thấy được. Poker chọn 5 lá đẹp nhất trong
+    6–7 lá theo điểm này (`PokerController.ts:657-661`): sau vá chọn 2-3-4-5-6 đồng chất thay cho A-2-3-4-5, đúng luật Poker.
+  - Sau khi bản build có vá ra: đóng băng lại kho bằng `go88-labels.mjs --freeze`, rồi bài "16 cặp" đổi thành 0. Không đóng băng trước.
+- **Test**:
+  - `ScaledScoopsTests`: A-2-3-4-5 đồng chất thua mọi thùng phá sảnh khác, hoà chính nó, vẫn là thùng phá sảnh; mọi chi 5 lá / 3 lá chỉ
+    đổi đúng 4 chi; K-high ăn chi 1 của A-2-3-4-5 (2004: 10 chi; Sunwin: A-2-3-4-5 ăn 5); tự xếp 96 tay hai thùng phá sảnh không lủng.
+  - `Go88ClientOracleTests`: hai ca lệch và ca thùng phá sảnh lớn; đúng 16 cặp dạng.
+  - `MauBinhGameTests` (host): hết giờ ở bàn 2004 đặt K-high ở chi 1.
 
 ## 14. Liêng (gid 5) — KHỚP luật bài; ba vòng cược trọn (chủ chốt)
 

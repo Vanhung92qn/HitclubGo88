@@ -39,6 +39,9 @@ public sealed class FlatScoopsRules : IMauBinhRules
 
     int IMauBinhRules.MaximumChiPerOpponent => MaximumChiPerOpponent;
 
+    /// <summary>The Sunwin client's score, every row as it is (<see cref="ClientRules.Mark(ReadOnlySpan{Card})"/>).</summary>
+    public int Mark(ReadOnlySpan<Card> row) => ClientRules.Mark(row);
+
     /// <summary>The client's <c>getSpecialCard</c> (BV:3629-3636); the owner chose the client's table, 2026-10-27 (L1).</summary>
     public int RowMultiplier(int mark, RowPosition position) => ClientRules.Multiplier(mark, (int)position + 1);
 

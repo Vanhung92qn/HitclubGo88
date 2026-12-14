@@ -1,9 +1,9 @@
 namespace Games.MauBinh;
 
 /// <summary>
-/// The rules a round of Mậu Binh is settled under, where the versions differ: what a row wins, what a fouled hand is and what it
-/// pays, and what a scoop takes. Everything else is the family's — the deal, the client's score of a row (<see cref="RowMark"/>),
-/// who wins a row (<see cref="RowContest"/>), the Mậu Binh and their payouts (<see cref="Naturals"/>). A round is started with
+/// The rules a round of Mậu Binh is settled under, where the versions differ: what a row scores (<see cref="Mark"/>), what it
+/// wins, what a fouled hand is and what it pays, and what a scoop takes. Everything else is the family's — the deal, how two rows
+/// of one score are told apart (<see cref="RowContest"/>), the Mậu Binh and their payouts (<see cref="Naturals"/>). A round is started with
 /// them (<see cref="Round.Start"/>), carries them to its end, its record keeps them (<see cref="RoundTranscript"/>), and the
 /// server's own layout and every bot's are made under them — so a round is never laid out by one version's idea of a foul and
 /// paid by another's. The versions are in their folders (FlatScoops/FlatScoopsRules.cs); this level names none.
@@ -11,8 +11,17 @@ namespace Games.MauBinh;
 public interface IMauBinhRules
 {
     /// <summary>
-    /// How many chi a row wins when it wins its row: the winner takes the multiplier of its OWN row, by the row's client score
-    /// (<see cref="RowMark.Of"/>) and its place.
+    /// A row's score under this version: the client's score (<see cref="RowMark.Of(IReadOnlyList{Card})"/>, its bands), except
+    /// where the version's help image orders rows otherwise. Who wins a row (<see cref="RowContest"/>), what it wins
+    /// (<see cref="RowMultiplier"/>), what is sound (<see cref="IsFouled"/>) and every layout the server or a bot makes all read
+    /// this one score, so no two of them ever order rows apart.
+    /// </summary>
+    /// <param name="row">Three or five cards.</param>
+    int Mark(ReadOnlySpan<Card> row);
+
+    /// <summary>
+    /// How many chi a row wins when it wins its row: the winner takes the multiplier of its OWN row, by the row's score under
+    /// this version (<see cref="Mark"/>) and its place.
     /// </summary>
     int RowMultiplier(int mark, RowPosition position);
 

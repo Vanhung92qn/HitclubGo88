@@ -57,12 +57,12 @@ public sealed class RowTests
     [InlineData("Ks Kc 4d", "Kd Kh 3s", 1)]
     public void Two_players_rows_break_ties_the_standard_way(string a, string b, int expected)
     {
-        Assert.Equal(expected, RowContest.Compare(Row(a), Row(b)));
-        Assert.Equal(-expected, RowContest.Compare(Row(b), Row(a)));
+        Assert.Equal(expected, RowContest.Compare(Row(a), Row(b), FlatScoopsRules.Rules));
+        Assert.Equal(-expected, RowContest.Compare(Row(b), Row(a), FlatScoopsRules.Rules));
     }
 
     [Fact]
     public void A_higher_score_always_wins_whatever_the_cards() =>
         // Ace-high flush (353 band) beats a straight to the ace (286) though its cards look lower.
-        Assert.Equal(1, RowContest.Compare(Row("2d 3d 4d 5d 7d"), Row("Ts Jc Qd Kh As")));
+        Assert.Equal(1, RowContest.Compare(Row("2d 3d 4d 5d 7d"), Row("Ts Jc Qd Kh As"), FlatScoopsRules.Rules));
 }

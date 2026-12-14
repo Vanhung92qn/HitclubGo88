@@ -319,11 +319,11 @@ public sealed class Settlement
     // Each row of two compared seats: the winner takes its own row's multiplier (BV:2053-2066).
     private static int RowChi(IMauBinhRules rules, IReadOnlyList<Card> mine, IReadOnlyList<Card> theirs, RowPosition position)
     {
-        var contest = RowContest.Compare(mine, theirs);
+        var contest = RowContest.Compare(mine, theirs, rules);
         return contest switch
         {
-            > 0 => rules.RowMultiplier(RowMark.Of(mine), position),
-            < 0 => -rules.RowMultiplier(RowMark.Of(theirs), position),
+            > 0 => rules.RowMultiplier(RowMark.Of(mine, rules), position),
+            < 0 => -rules.RowMultiplier(RowMark.Of(theirs, rules), position),
             _ => 0,
         };
     }
@@ -333,7 +333,7 @@ public sealed class Settlement
 
     // A compared seat's three multipliers summed: what its rows are worth to the version's price of a foul.
     private static int RowsWorth(IMauBinhRules rules, Arrangement arrangement) =>
-        Enum.GetValues<RowPosition>().Sum(position => rules.RowMultiplier(RowMark.Of(arrangement.Row(position)), position));
+        Enum.GetValues<RowPosition>().Sum(position => rules.RowMultiplier(RowMark.Of(arrangement.Row(position), rules), position));
 
     // "So Binh" between two seats when at least one is not compared: positive, seat a wins.
     private static int ShowdownChi(IMauBinhRules rules, SeatPlay a, SeatStanding sa, SeatPlay b, SeatStanding sb)

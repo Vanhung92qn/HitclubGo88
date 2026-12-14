@@ -59,7 +59,7 @@ public sealed class BaselineArranger(IMauBinhRules rules) : IArranger
     public ArrangedHand Arrange(IReadOnlyList<Card> hand, int players, IRandomSource random)
     {
         var rows = AutoArrange.Best(hand, rules);
-        return NaturalSearch.Find(hand, rows) ?? new ArrangedHand(rows, null);
+        return NaturalSearch.Find(hand, rows, rules) ?? new ArrangedHand(rows, null);
     }
 }
 
@@ -106,11 +106,11 @@ public sealed class ExpertArranger(IMauBinhRules rules, int samples = 24, int ca
         foreach (var mask in Fives.Concat(Threes))
         {
             var row = Pick(hand, mask);
-            marks[mask] = RowMark.Of(row);
+            marks[mask] = RowMark.Of(row, rules);
             rowKeys[mask] = Key(row, marks[mask]);
         }
 
-        var theirs = others.Select(other => (Back: Of(other.Arrangement.Back), Middle: Of(other.Arrangement.Middle), Front: Of(other.Arrangement.Front))).ToArray();
+        var theirs = others.Select(other => (Back: Of(other.Arrangement.Back, rules), Middle: Of(other.Arrangement.Middle, rules), Front: Of(other.Arrangement.Front, rules))).ToArray();
         foreach (var mask in Fives)
         {
             back[mask] = theirs.Sum(other => Count(rules, rowKeys[mask], marks[mask], other.Back, RowPosition.Back));
@@ -199,13 +199,13 @@ public sealed class ExpertArranger(IMauBinhRules rules, int samples = 24, int ca
     internal static int Count(IMauBinhRules rules, long key, int mark, (long Key, int Mark) other, RowPosition position) =>
         key > other.Key ? rules.RowMultiplier(mark, position) : key < other.Key ? -rules.RowMultiplier(other.Mark, position) : 0;
 
-    internal static (long Key, int Mark) Of(ImmutableArray<Card> row)
+    internal static (long Key, int Mark) Of(ImmutableArray<Card> row, IMauBinhRules rules)
     {
-        var mark = RowMark.Of(row);
+        var mark = RowMark.Of(row, rules);
         return (Key(row, mark), mark);
     }
 
-    // RowContest's order as one number: the client's score, then the ranks held more often first, higher first among equals.
+    // RowContest's order as one number: the version's score, then the ranks held more often first, higher first among equals.
     internal static long Key(IReadOnlyList<Card> row, int mark)
     {
         long key = mark;
@@ -245,10 +245,11 @@ public sealed class ExpertArranger(IMauBinhRules rules, int samples = 24, int ca
 public static class NaturalSearch
 {
     /// <param name="rules">The version's rules: a Mậu Binh of the cards alone is declared in the server's layout, made under them.</param>
-    public static ArrangedHand? Find(IReadOnlyList<Card> hand, IMauBinhRules rules) => Find(hand, AutoArrange.Best(hand, rules));
+    public static ArrangedHand? Find(IReadOnlyList<Card> hand, IMauBinhRules rules) => Find(hand, AutoArrange.Best(hand, rules), rules);
 
     /// <param name="layout">A sound layout of the hand already made: what a Mậu Binh of the cards alone is declared in.</param>
-    public static ArrangedHand? Find(IReadOnlyList<Card> hand, Arrangement layout)
+    /// <param name="rules">The version's rules: which of two five-card rows is the stronger, so goes in "Chi 1".</param>
+    public static ArrangedHand? Find(IReadOnlyList<Card> hand, Arrangement layout, IMauBinhRules rules)
     {
         ArgumentNullException.ThrowIfNull(hand);
         ArgumentNullException.ThrowIfNull(layout);
@@ -278,7 +279,7 @@ public static class NaturalSearch
                 }
 
                 // Of the two five-card rows, the stronger is "Chi 1": a sound layout whichever it is.
-                var stronger = RowContest.Compare(five, other) >= 0;
+                var stronger = RowContest.Compare(five, other, rules) >= 0;
                 var candidate = Arrangement.Of([.. stronger ? five : other, .. stronger ? other : five, .. Pick(cards, f)]);
                 if (Naturals.Of(candidate) is { } kind && (best is null || Naturals.Payout(kind) > Naturals.Payout(best.Value)))
                 {
