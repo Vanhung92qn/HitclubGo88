@@ -3,6 +3,39 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Lead: gộp và deploy việc 2 của làn vòng đời dữ liệu (đối soát nhanh: 5 câu, khoảng nghỉ sau lượt, lượt đầu hoãn 2 phút)
+
+- **Gộp:** `899034fb` → `04632246`, backend trùng từng byte với nhánh. Không migration.
+- **Lead soát tương đương** (đường tiền: bộ đối soát):
+  - CardRoundRowsAddUp: hai ràng buộc unique (`uq_account_owner`, `uq_entry_transaction_account`) giữ ≤ 1 dòng mỗi ghế ở cả hai
+    cách viết.
+  - CardSittingMovesItsPlayersOwnChips: HAVING chỉ dùng cột phụ thuộc khoá chính (t, st); `count(e.transaction_id)` và các FILTER
+    giữ đúng ca không có bút toán.
+  - SafeMovesOnlyWithItsOwnMain: LATERAL đếm đúng bằng subquery cũ; LEFT JOIN account với `account_id` NOT NULL + FK là như JOIN.
+  - TransactionHasAtLeastTwoEntries: `count(*)` theo `transaction_id` = `count(e.id)`; coalesce 0 cho giao dịch không bút toán.
+  - CardStackMovesOnlyAtTheTables: "+ 0" chỉ là rào cho planner, có chú thích tại chỗ.
+  - Dịch vụ: chờ Interval sau lượt, cả ở đường lỗi; hủy lúc dừng đi đúng nhánh catch.
+- **Kiểm:** build 0 cảnh báo, Architecture 96, PG 25/25 (ReconciliationService, Safe, CardStack, Timing). Làn đã chạy Ledger 143/143
+  và 8 phép đột biến đều đỏ.
+- **Deploy** 12:56:16Z → 13:02:23Z, 4 ảnh `04632246`, PASS 67, 0 lỗi.
+- **Số thật trên prod:**
+
+  | | Trước (14/12) | Sau |
+  |---|---|---|
+  | Một lượt | 173–449 s (mean ~169 s) | **91 s** (lượt đầu), **61 s** (lượt hai) |
+  | CardRoundRowsAddUp | 51 s mean, đỉnh 112 s | 11,0 s |
+  | CardSittingMovesItsPlayersOwnChips | 17,7 s | 6,1 s |
+  | CardStackMovesOnlyAtTheTables | 15,3 s | 8,1 s |
+  | TransactionHasAtLeastTwoEntries | 12,3 s | 5,2 s |
+  | SafeMovesOnlyWithItsOwnMain | 10,3 s | 18 ms |
+
+  Một phần nhờ hit-keeper hạ 4 khung/giây cùng ngày (VPS từ tải 15–19 xuống ~2–3).
+- **Nhịp:** worker lên 12:59:02Z, lượt đầu bắt đầu ~13:01:02Z (hoãn đúng 2 phút), xong 13:02:33.8Z. Lượt hai bắt đầu ~13:07:33.9Z,
+  đúng 5 phút sau đó. Cả hai sạch: 42.432 / 3.007.739 / 7.323.108.
+- **Lỗi nhỏ, đã chuyển làn:** cảnh báo `reconcile_stale` (15 phút, tính theo `ran_at` = lúc lượt xong).
+  - Lúc chạy đều thì không chạm: khoảng cách tối đa ≈ 5 phút + lượt.
+  - Deploy rơi giữa một lượt dài, cộng 2 phút hoãn, có thể chạm ~17 phút ⇒ cảnh báo giả.
+
 ## 2026-12-14 — Đối soát vượt 300 s: năm câu viết lại (cùng phán quyết), nghỉ sau khi lượt XONG, lượt đầu chờ 2 phút
 
 Làn vòng đời dữ liệu, nhánh `ops/reconcile-speed` (cắt từ main `42e14470`, rebase lên `4d6e3b68`). Lead gốc giao, duyệt tầng 1 + (a) + (b); (c) kiểm tăng dần theo
