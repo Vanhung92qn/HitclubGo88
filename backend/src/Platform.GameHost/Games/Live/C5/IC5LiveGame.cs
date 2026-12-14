@@ -58,8 +58,8 @@ internal interface IC5LiveSeat
 
     /// <summary>
     /// A command of the page: its <c>code</c> and the whole object — <c>{code, tableId, gameId, …}</c> (C5BCLNetWorkHandler.ts:
-    /// 133-175, C5SBL_WebSocketHandler.ts:50-93). Whether its <c>gameId</c> is this game's the seat judges: a family does not always
-    /// send the URL's.
+    /// 133-175, C5SBL_WebSocketHandler.ts:50-93). One whose <c>gameId</c> names another game than the page's URL the seat drops
+    /// (<see cref="C5LiveSocket.NamesAnotherGame"/>): a family does not always send one.
     /// </summary>
     Task HandleAsync(int code, JsonObject command, CancellationToken stop);
 }

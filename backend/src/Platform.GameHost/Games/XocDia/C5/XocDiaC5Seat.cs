@@ -67,7 +67,7 @@ internal sealed class XocDiaC5Seat<TVersion>(C5LiveSocket socket, XocDiaC5Game<T
     public async Task HandleAsync(int code, JsonObject command, CancellationToken stop)
     {
         ArgumentNullException.ThrowIfNull(command);
-        if (command["gameId"] is JsonValue named && named.TryGetValue<string>(out var gameId) && gameId != game.WireGameId)
+        if (socket.NamesAnotherGame(command))
         {
             return;
         }

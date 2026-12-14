@@ -69,7 +69,7 @@ internal sealed class BaccaratLongBaoSeat(C5LiveSocket socket, BaccaratLongBaoGa
         ArgumentNullException.ThrowIfNull(command);
 
         // 200, 201 and 211 carry no gameId (r000/C5_BaccaratLiveLongBaoWebSocketHandler.ts:52-74); one that names another game is not ours.
-        if (command["gameId"] is JsonValue named && named.TryGetValue<string>(out var gameId) && gameId != BaccaratLongBaoWire.GameId)
+        if (socket.NamesAnotherGame(command))
         {
             return;
         }

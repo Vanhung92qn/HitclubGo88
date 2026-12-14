@@ -60,7 +60,7 @@ internal sealed class BauCuaLiveSeat(C5LiveSocket socket, BauCuaLiveGame game) :
     public async Task HandleAsync(int code, JsonObject command, CancellationToken stop)
     {
         ArgumentNullException.ThrowIfNull(command);
-        if (command["gameId"] is JsonValue named && named.TryGetValue<string>(out var gameId) && gameId != BauCuaLiveWire.GameId)
+        if (socket.NamesAnotherGame(command))
         {
             return;
         }

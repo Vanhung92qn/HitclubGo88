@@ -139,7 +139,8 @@ internal static partial class C5LiveHosting
             return;
         }
 
-        var page = new C5LiveSocket(socket, player, game, dialect.LoginEndedFrame, tables, time, loggers.CreateLogger<C5LiveSocket>());
+        var page = new C5LiveSocket(
+            socket, player, game, query["gameId"].ToString(), dialect.LoginEndedFrame, tables, time, loggers.CreateLogger<C5LiveSocket>());
         using var membership = sockets.Join(page);
         await page.RunAsync(http.RequestAborted);
     }

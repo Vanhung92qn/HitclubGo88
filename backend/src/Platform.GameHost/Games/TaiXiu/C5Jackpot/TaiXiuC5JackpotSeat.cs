@@ -65,7 +65,7 @@ internal sealed class TaiXiuC5JackpotSeat(C5LiveSocket socket, TaiXiuC5JackpotGa
     public async Task HandleAsync(int code, JsonObject command, CancellationToken stop)
     {
         ArgumentNullException.ThrowIfNull(command);
-        if (command["gameId"] is JsonValue named && named.TryGetValue<string>(out var gameId) && gameId != TaiXiuC5JackpotWire.GameId)
+        if (socket.NamesAnotherGame(command))
         {
             return;
         }

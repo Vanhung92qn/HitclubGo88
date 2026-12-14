@@ -59,7 +59,7 @@ internal sealed class RouletteLiveSeat(C5LiveSocket socket, RouletteLiveGame gam
     public async Task HandleAsync(int code, JsonObject command, CancellationToken stop)
     {
         ArgumentNullException.ThrowIfNull(command);
-        if (command["gameId"] is JsonValue named && named.TryGetValue<string>(out var gameId) && gameId != RouletteLiveWire.GameId)
+        if (socket.NamesAnotherGame(command))
         {
             return;
         }

@@ -72,13 +72,22 @@ internal sealed partial class C5LiveSocket : IC5Socket
     private long _sentAt;
     private int _closing;
 
+    /// <param name="pageGameId">The <c>gameId</c> the page named in its URL, as it spelled it (<see cref="PageGameId"/>).</param>
     /// <param name="loginEndedFrame">What the socket is told when its login ends while it is open: its wire's (<see cref="IC5Dialect.LoginEndedFrame"/>).</param>
     public C5LiveSocket(
-        WebSocket socket, Session session, IC5LiveGame game, byte[] loginEndedFrame, LiveTables tables, TimeProvider time, ILogger logger)
+        WebSocket socket,
+        Session session,
+        IC5LiveGame game,
+        string pageGameId,
+        byte[] loginEndedFrame,
+        LiveTables tables,
+        TimeProvider time,
+        ILogger logger)
     {
         _socket = socket;
         Session = session;
         _game = game;
+        PageGameId = pageGameId;
         _loginEndedFrame = loginEndedFrame;
         _tables = tables;
         _time = time;
@@ -96,6 +105,14 @@ internal sealed partial class C5LiveSocket : IC5Socket
 
     /// <summary>The game the socket's URL named.</summary>
     public short GameId => _game.GameId;
+
+    /// <summary>
+    /// The <c>gameId</c> the page named in its URL, exactly as it spelled it — what its commands name: on Sunwin's wire the game's own
+    /// (<see cref="IC5LiveGame.WireGameId"/>, the one the URL is matched to, ordinal), on the generation-B clients' their <c>lctp_*</c> id:
+    /// they put one config's <c>gameId</c> in the URL and in every command they send (C5XocDiaLiveBigWinBuild.ts:7251-7261, 7268-7271, the
+    /// same in the eight bundles; docs/cong/THIET-KE-C5-DOI-B.md §2.2).
+    /// </summary>
+    public string PageGameId { get; }
 
     private bool IsClosing => Volatile.Read(ref _closing) != 0;
 
@@ -170,6 +187,16 @@ internal sealed partial class C5LiveSocket : IC5Socket
     {
         ArgumentNullException.ThrowIfNull(frame);
         Send(Encoding.UTF8.GetBytes(frame.ToJsonString()));
+    }
+
+    /// <summary>
+    /// Whether a command of the page names another game than its URL did (<see cref="PageGameId"/>): the seat drops it, as the families
+    /// drop a frame of another game. A command that names none is the page's game.
+    /// </summary>
+    public bool NamesAnotherGame(JsonObject command)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        return command["gameId"] is JsonValue named && named.TryGetValue<string>(out var gameId) && gameId != PageGameId;
     }
 
     /// <summary>The socket's login ended (the bus): told its wire's frame (<see cref="IC5Dialect.LoginEndedFrame"/>), then closed with 1008. Any thread.</summary>
