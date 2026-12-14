@@ -22,7 +22,11 @@
 //                       txmd5-wire is genb-txmd5-wire.mjs (Tài Xỉu MD5's round without a browser), txmd5-flow genb-txmd5-flow.mjs (the
 //                       same through the client's MD5 window, landscape then portrait); txmd5-admin txmd5-admin.mjs (Tài Xỉu MD5's admin page,
 //                       driven in a browser: the admin host runs too, as the portal, behind an https origin of its own, its SPA from
-//                       backend/src/Platform.Admin/web/dist — npm run build there first); with any of them the hosts run MD5's rounds of 20 s of bets
+//                       backend/src/Platform.Admin/web/dist — npm run build there first); with any of them the hosts run MD5's rounds of 20 s of bets;
+//                       cardswire is genb-cards-wire.mjs (no browser: two players at a table of Sâm 2002, card-table step B2), cards is
+//                       genb-flow.mjs's round of Sâm through the page's buttons against a second seat on node's socket — with either the
+//                       game host holds the card tables of slot 1, made to serve by the worker's tables-switch, and 2002's switch is opened
+//                       on this run's own database by the worker's game-switch (the portal's stays as the owner sets it)
 //   E2E_UNTIL           captcha: the browser flow stops after its captcha steps (a build that cannot log in yet: Go88's 41bdc9a8)
 //   E2E_SITE_HOST       the site's name (default genb.test), mapped to 127.0.0.1 for the browser (Chrome's --host-resolver-rules) and
 //                       in the certificate; never localhost nor 127.0.0.1: on those the client turns off cfWeb.isEnabled as it reads a
@@ -56,10 +60,10 @@ if (!adminUrl || !appPassword || !backofficePassword || !artifacts || !PROFILE_P
   console.error('E2E_PORTAL (go88|hitclub), E2E_CLIENT_ROOT, E2E_ADMIN_PG, E2E_APP_PASSWORD, E2E_BACKOFFICE_PASSWORD and E2E_ARTIFACTS_DIR are required');
   process.exit(2);
 }
-// Each phase's script (the phases closed and open are the browser's flow, with sign-up closed then open).
+// Each phase's script (the phases closed and open are the browser's flow, with sign-up closed then open; cards is the browser's flow too).
 const SCRIPTS = {
   closed: 'genb-flow.mjs', open: 'genb-flow.mjs', wire: 'genb-wire.mjs', 'txmd5-wire': 'genb-txmd5-wire.mjs', 'txmd5-flow': 'genb-txmd5-flow.mjs',
-  'txmd5-admin': 'txmd5-admin.mjs',
+  'txmd5-admin': 'txmd5-admin.mjs', cardswire: 'genb-cards-wire.mjs', cards: 'genb-flow.mjs',
 };
 if (phases.length === 0 || phases.some((p) => !SCRIPTS[p])) {
   console.error(`E2E_PHASES names ${Object.keys(SCRIPTS).join(', ')} (got ${process.env.E2E_PHASES})`);
@@ -131,6 +135,9 @@ const appEnv = { ...process.env, ...common, ConnectionStrings__Platform: appConn
 
 const dll = (project) => path.join(backend, 'src', project, 'bin', 'Debug', 'net10.0', `${project}.dll`);
 const children = new Map();
+// The card tables: on for a phase that sits at one (Tables:Slot, as a portal's game host holds them), off otherwise as before them.
+const TABLES = phases.some((p) => p === 'cardswire' || p === 'cards');
+const TABLE_SLOT = '1';
 fs.mkdirSync(artifacts, { recursive: true });
 let stopping = false;
 const stoppedEarly = [];
@@ -152,10 +159,6 @@ async function stop(label) {
   child.kill();
   await exited;
 }
-const stopAll = () => {
-  stopping = true;
-  children.forEach((child) => child.kill());
-};
 
 // ---- The database, stamped with the portal by the migrator (V570).
 sql('postgres', `DROP DATABASE IF EXISTS ${DATABASE} WITH (FORCE)`);
@@ -188,12 +191,25 @@ if (stamped !== portal) {
 // e2e + 9 digits: the only names the worker's e2e-transfer moves coins for (HarnessTransfer).
 const username = `e2e${crypto.randomInt(100000000, 999999999)}`;
 const password = `${crypto.randomBytes(9).toString('base64url').replace(/[^A-Za-z0-9]/g, 'x')}7q`;
-const made = spawnSync('dotnet', [dll('Platform.Worker'), 'create-account', username, password, `Genb${portal}`, '5000000', '--owner-account'], {
+const worker = (...args) => spawnSync('dotnet', [dll('Platform.Worker'), ...args], {
   encoding: 'utf8', maxBuffer: HOST_OUTPUT_LIMIT, cwd: path.dirname(dll('Platform.Worker')), env: appEnv,
 });
+const made = worker('create-account', username, password, `Genb${portal}`, '5000000', '--owner-account');
 if (made.status !== 0) {
   console.error(`FAIL create-account (${made.status}): ${(made.stdout ?? '').slice(-400)} ${(made.stderr ?? '').slice(-800)}`);
   process.exit(1);
+}
+// A table's second seat (cardswire), made alike.
+const username2 = `e2e${crypto.randomInt(100000000, 999999999)}`;
+const password2 = `${crypto.randomBytes(9).toString('base64url').replace(/[^A-Za-z0-9]/g, 'x')}7q`;
+if (TABLES) {
+  const second = worker('create-account', username2, password2, `Genb${portal}2`, '5000000', '--owner-account');
+  // Sâm 2002 comes in closed (V572): opened here on this run's database alone, as an operator opens it.
+  const opened = second.status === 0 ? worker('game-switch', '2002', 'open', '--by', 'e2e', '--note', 'genb-local cardswire') : second;
+  if (opened.status !== 0) {
+    console.error(`FAIL the second player or 2002's switch (${opened.status}): ${(opened.stdout ?? '').slice(-400)} ${(opened.stderr ?? '').slice(-800)}`);
+    process.exit(1);
+  }
 }
 
 // ---- The door (deploy/portal/Caddyfile, its game site :8080), read from the file itself.
@@ -331,7 +347,9 @@ async function ready(port, pathname) {
 // ---- The hosts. The game host sweeps its logins every 2 s (production: 30 s), so a login ended in the database reaches its sockets
 // (code 105) within the flow's wait; nothing else differs from a portal's stack.
 const apiEnv = (open) => ({ ...appEnv, ASPNETCORE_URLS: `http://127.0.0.1:${API_PORT}`, Identity__RegistrationOpen: open ? 'true' : 'false' });
-start('Platform.GameHost', { ...appEnv, ASPNETCORE_URLS: `http://127.0.0.1:${HOST_PORT}`, Identity__RegistrationOpen: 'false', Realtime__SweepSeconds: '2' });
+start('Platform.GameHost', {
+  ...appEnv, ASPNETCORE_URLS: `http://127.0.0.1:${HOST_PORT}`, Identity__RegistrationOpen: 'false', Realtime__SweepSeconds: '2', ...(TABLES ? { Tables__Slot: TABLE_SLOT } : {}),
+});
 start('Platform.Worker', { ...appEnv, ASPNETCORE_URLS: `http://127.0.0.1:${WORKER_PORT}`, Identity__RegistrationOpen: 'false' });
 
 // ---- The admin host, as the portal (its games' pages: /api/admin/portal-games): its own role, a TOTP key and an admin made for this run
@@ -379,6 +397,17 @@ if (!await ready(HOST_PORT, '/health/live') || !await ready(WORKER_PORT, '/healt
   console.error(`FAIL a host did not come up: see ${artifacts}`);
   code = 1;
 }
+// The slot made to serve, as the deploy makes the colour it starts serve (deploy/scripts, tables-switch): until then no pool takes a seat.
+// The host claims its slot as it starts; the switch is refused until it has, so it is asked again for a while.
+if (code === 0 && TABLES) {
+  let switched = null;
+  for (let i = 0; i < 60 && switched?.status !== 0; i++) {
+    if (i > 0) await new Promise((resolve) => setTimeout(resolve, 1_000));
+    switched = worker('tables-switch', '--to', TABLE_SLOT, '--limit', '0', '--by', 'e2e');
+  }
+  console.log(`${switched.status === 0 ? 'ok  ' : 'FAIL'} tables-switch to slot ${TABLE_SLOT}: ${(switched.stdout ?? '').trim().slice(0, 300)}`);
+  if (switched.status !== 0) code = 1;
+}
 for (const phase of code === 0 ? phases : []) {
   const open = phase === 'open';
   await stop('api');
@@ -388,7 +417,10 @@ for (const phase of code === 0 ? phases : []) {
     code = 1;
     break;
   }
-  console.log(phase === 'closed' || phase === 'open' ? `---- ${portal}: the flow with sign-up ${phase}` : `---- ${portal}: ${SCRIPTS[phase]}`);
+  console.log(phase === 'closed' || phase === 'open'
+    ? `---- ${portal}: the flow with sign-up ${phase}`
+    : { cardswire: `---- ${portal}: a round of Sâm at a card table without a browser`, cards: `---- ${portal}: a round of Sâm through the page` }[phase]
+      ?? `---- ${portal}: ${SCRIPTS[phase]}`);
   const flow = spawn('node', [path.join(here, SCRIPTS[phase])], {
     stdio: 'inherit',
     cwd: here,
@@ -407,6 +439,8 @@ for (const phase of code === 0 ? phases : []) {
       E2E_PSQL: psql,
       E2E_USERNAME: username,
       E2E_PASSWORD: password,
+      E2E_USERNAME2: username2,
+      E2E_PASSWORD2: password2,
       E2E_ARTIFACTS_DIR: artifacts,
       E2E_WORKER_DLL: dll('Platform.Worker'),
       E2E_APP_CONNECTION: appConnection,
@@ -419,6 +453,12 @@ for (const phase of code === 0 ? phases : []) {
   if (flowCode !== 0) code = 1;
 }
 
+if (process.env.E2E_KEEP !== '1') {
+  // The hosts go first: their pools keep what they opened (a game host's loops hold some 55 of a test container's 100 connections),
+  // and the reconciliation, a process of its own, then found no slot (53300) once in a while.
+  stopping = true;
+  for (const label of [...children.keys()]) await stop(label);
+}
 if (code === 0 || phases.length > 0) {
   // The books, as the worker's job reads them.
   const reconciled = spawnSync('dotnet', [dll('Platform.Worker'), 'reconcile'], { encoding: 'utf8', maxBuffer: HOST_OUTPUT_LIMIT, cwd: path.dirname(dll('Platform.Worker')), env: appEnv });
@@ -435,7 +475,6 @@ console.log(`${code === 0 ? 'PASS' : 'FAIL'} ${portal}: ${phases.join(' + ')}`);
 if (process.env.E2E_KEEP === '1') {
   console.log(`hosts left running at ${SITE}/ (${SITE_HOST} is 127.0.0.1: map it in the browser, as genb-flow.mjs does)`);
 } else {
-  stopAll();
   site.close();
   adminSite?.close();
   process.exit(code);
