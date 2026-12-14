@@ -173,6 +173,25 @@ Thứ tự gộp: L2d vào Sunwin TRƯỚC mọi thứ ghi ván 2305 / 2306 (§5
     hiện hành (305 / 306, có `bet_close_at`) vẫn nhận cược.
   - Đột biến: bỏ chặn ⇒ cược trên ván `bet_close_at` null được nhận ⇒ đỏ.
   - Đổi kho chung ⇒ chạy lại bộ Live Sunwin: 305 / 306, relay, `LiveGameListTests`, `LiveMigrationTests`, `LiveRelayModeTests`.
+  - **Đã làm** (lead cổng 14/12 cho L2e đi trước bộ ghi khung: L2e chạy trong gamehost Sunwin, vào production ở lượt deploy kế, không chạm
+    monitor). Một điều kiện SQL dùng ở hai chỗ của `Live/Money/LiveBetStore.cs`: CTE `dealer` của `OpenNextAsync` (không tạo ván của ta) và
+    `ReadBettingAsync` (lô cược thấy `false` ⇒ `RoundClosed`, không ghi gì). Điều kiện: `bet_close_at IS NOT NULL AND (time_bet IS NULL OR
+    time_bet <= 600)`.
+  - Trần `MostTimeBetSeconds` = 600 s. Lý do: (1) cửa đo được của mọi nguồn ghi `time_bet`: Sunwin 305 35 s, 306 25–30 s
+    (`docs/HOP-DONG-TAI-XIU-LIVE.md:288`, `docs/HOP-DONG-XOC-DIA-LIVE.md:108-110`; bản bắt cũ của Sunwin: 16 / 16 khung 1955 có
+    `endBettingTime`, `endBettingTime − startBettingTime` 30–35 s, `timeBet` 25–35), C5 30 s (`docs/THIET-KE-ROULETTE-C5.md:131`); HITCLUB
+    chưa có số (§7 đo 3a); Volta không ghi `time_bet`. (2) Bên ghi của ta dài nhất là ván giả: `LiveFakeFeed.MostTime` 10 phút, lệnh
+    `live-fake-round --bet-seconds 1-600` dùng cho e2e cục bộ ⇒ trần thấp hơn sẽ làm hỏng công cụ đó (bài ghim `MostTime ≤ trần`). (3) Cửa
+    ≥ 1 s ghi bằng ms là ≥ 1000 > 600 ⇒ lỗi đơn vị luôn bị chặn. Phương án B (gấp đôi cửa đo dài nhất, ~96 s nếu HITCLUB 48 s) phải hạ
+    `live-fake-round` xuống cùng số và chờ đo 3a; không đổi được gì về an toàn: khi `bet_close_at` có giá trị, `LEAST` không bao giờ dài
+    hơn nó, nên trần chỉ là chốt bắt lỗi đơn vị.
+  - Hành vi đổi với game đang chạy: không, nếu nguồn luôn gửi hạn (đo 9 xác nhận). C5 ghi `bet_close_at` null khi `timer` ≤ 0 — ván đó
+    vốn không mở được (`first_seen_at + 0` đã qua); nối lại giữa pha cược với `timer` 0 sẽ làm phần còn lại của ván của ta từ chối cược
+    (hỏng thì đóng).
+  - Kết quả (14/12, trên 9f07679f): `LiveDealerWindowTests` 15/15 (PG thật: 7 dạng hạn × mở / không mở; lô cược trên ván đã mở bị từ chối
+    khi hạn Dealer bị ghi đè null rồi ms, số dư và giao dịch không đổi, lành lại thì nhận; 305, 306, 313, 321, 2305, 2306 như feed của
+    chúng ghi vẫn mở và nhận cược; ghim ván giả). Đột biến: CTE nhận mọi ván ⇒ 4 đỏ; lô bỏ chặn ⇒ 1; bỏ trần ⇒ 3; trần thành `<` ⇒ 1;
+    `time_bet` null bị chặn ⇒ 2; hạn null được qua ⇒ 2.
 - **L2d — relay lọc theo danh sách game bên nhận (R-A, tách khỏi L3 theo lead cổng 14/12).**
   - Nguồn: hằng `LiveRelaySource` ĐÓNG BĂNG đúng 13 game hôm nay (305, 306, 313, 320, 321, 322, 323, 324, 325, 327, 328, 329, 435), có test ghim;
     chú thích ghi rõ thêm game Live mới về sau KHÔNG sửa hằng này. Bên nhận không khai ⇒ hằng đó. Bên nhận khai ⇒ giao với danh sách game Live
@@ -317,6 +336,7 @@ câu trả lời đó; câu 2, 5 lead cổng chốt 14/12; câu 4 (mã chuẩn) 
 | 5 | Chủ / mode của `hit-seed.json` và thư mục seed HITCLUB; uid của worker | `stat` tệp và thư mục; `docker exec platform-worker-1 id` | Không | Trước L3 (§5.3) |
 | 6 | Monitor dùng proxy nào cho HITCLUB | `docker inspect live-monitor` (đối số `--proxy`, che mật khẩu) so `Live__ProxyUrl` của worker | Không | Trước L3: worker phải ra cùng IP |
 | 8 | 🔴 Khung nổ hũ thật của HITCLUB (cho L5) | Thân nguyên văn (che token) của 15005 / 15006 / 15100 và 14005 / 14006 / 14100 quanh ít nhất một ván `iJp = true` mỗi game, và một ván bình thường để so: ô nào mang lần nổ, hình slot (nếu nguồn gửi), cửa được chọn ở XĐ, số quỹ trước / sau. Trước hết tìm bản ghi khung HITCLUB đã có (làn HITCLUB, bản ghi monitor); không có thì L3 thêm một bộ ghi chỉ-ghi-tệp ở worker cho ván có `iJp` | Không, nếu từ bản ghi có sẵn hoặc từ socket mà worker đã giữ | Trước plan L5; công tắc không mở trước L5 |
+| 9 | Có ván Live nào ghi `bet_close_at` null không (L2e chặn chúng) | `SELECT game_id, count(*) FILTER (WHERE bet_close_at IS NULL), count(*) FILTER (WHERE time_bet > 600), count(*) FROM game.live_round WHERE first_seen_at > now() - interval '7 days' GROUP BY 1 ORDER BY 1` (chỉ đọc) | Không | Trước deploy L2e: 0 dòng null ở game đang cược ⇒ L2e không đổi gì với người chơi |
 | 7 | DB Sunwin có vé video gid ngoài 13 game không | `SELECT game_id, count(*) FROM game.live_video_token GROUP BY 1` (chỉ đọc) | Không | Trước gộp L2d: khẳng định hằng 13 game không làm bên nhận cũ mất vé |
 
 Kết quả (lead chung đo 14/12, chỉ đọc):

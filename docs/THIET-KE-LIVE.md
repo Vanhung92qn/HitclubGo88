@@ -305,12 +305,17 @@ tắc ĐÓNG (`game.game_switch`) chèn ở đây (mẫu `V240_keno.sql:368`, `V
   của họ) lẫn feed thấy ván muộn.
 - Ván mở muộn: còn dưới **cửa sổ tối thiểu** lúc tạo ⇒ không tạo ván của ta (ván chỉ để xem). Ván chỉ có phase 2 (lịch sử bù) không
   bao giờ có ván của ta.
+- **Hạn Dealer hỏng thì đóng** (2026-12-14, `docs/cong/THIET-KE-LIVE-DOI-B.md` §4 L2e): `LEAST` bỏ qua NULL, nên ván có `bet_close_at`
+  null từng được cược tới `first_seen_at + time_bet` dù `time_bet` ghi đơn vị gì (ms ⇒ ~13 giờ). Không tạo ván của ta, và không nhận
+  cược trên ván của ta, khi ván Dealer có `bet_close_at` null hoặc `time_bet` > `LiveBetStore.MostTimeBetSeconds` (600 s: cửa dài nhất
+  một bên ghi của ta ghi được, `LiveFakeFeed.MostTime`; nguồn thật đo được ≤ 35 s; cửa ≥ 1 s ghi bằng ms là ≥ 1000). `time_bet` null
+  (Volta: hạn là giờ đá) vẫn được.
 - **Khoá cấu hình, không ghi cứng (chủ dự án 2026-11-12):** `Live:Betting:CloseMargin` (mặc định 3 s), `Live:Betting:LeastWindow`
   (5 s), `Live:Betting:VoidAfter` (10 phút), đè theo gid ở `Live:Betting:Games:<gid>:*`. Đổi bằng `.env` + tạo lại container, không
   deploy mã. Mỗi ván chép giờ khoá của nó lúc tạo ⇒ hai host khác cấu hình (lúc đổi màu) không làm lệch ván nào. Đọc cấu hình hỏng
   (biên âm, cửa sổ ≤ biên…) ⇒ host chết lúc khởi động (phanh hỏng thì đóng).
 - Lệnh cược được nhận khi, trong giao dịch của lô: ván của ta `status = 1 AND clock_timestamp() < closes_at` (`FOR SHARE`) **và**
-  `live_round.phase = 1` (`FOR SHARE`) ⇒ không bao giờ nhận khi đã có phase 2; bước khoá (`FOR UPDATE`) chờ mọi lô đang giữ khoá chia sẻ.
+  `live_round.phase = 1` với hạn Dealer lành (ý trên) (`FOR SHARE`) ⇒ không bao giờ nhận khi đã có phase 2; bước khoá (`FOR UPDATE`) chờ mọi lô đang giữ khoá chia sẻ.
 - Client: `timeBetCountdown` = giờ khoá upstream − bây giờ (khớp đồng hồ trên video), `stopBetSecond` = biên ⇒ "Ngưng đặt cược" hiện
   đúng lúc ta khoá (TX đọc `stopBetSecond`, mặc định 3: `TaiXiuLiveStreamController.ts:260`).
 

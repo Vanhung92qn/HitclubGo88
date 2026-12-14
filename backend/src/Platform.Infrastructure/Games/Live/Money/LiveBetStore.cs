@@ -83,6 +83,23 @@ public sealed partial class LiveBetStore(NpgsqlDataSource dataSource, PostgresLe
     // ---------------------------------------------------------------------------------------------------------------------
 
     /// <summary>
+    /// The longest betting window, in seconds, a Dealer round may say it has (<c>game.live_round.time_bet</c>) and still be bet on: the
+    /// longest a writer of ours writes — the fake feed, <see cref="LiveFakeFeed.MostTime"/> — while every upstream measured bets for at
+    /// most 35 s (Sunwin 305 / 306: 25–35 s; C5 30 s). A window of one second or more written in milliseconds is 1 000 or more, so the
+    /// unit slip of docs/cong/THIET-KE-LIVE-DOI-B.md §3 item 5 (48 000 for 48 s: a ~13-hour window) is always over it.
+    /// </summary>
+    public const int MostTimeBetSeconds = 600;
+
+    /// <summary>
+    /// Whether the Dealer round <c>l</c> says when its betting closes, soundly (docs/cong/THIET-KE-LIVE-DOI-B.md §4 L2e): its close is
+    /// known and its window, when it gives one, is within <see cref="MostTimeBetSeconds"/>. PostgreSQL's LEAST() passes a NULL over, so
+    /// a round with no close was bet on until its first sighting plus its window, whatever unit that window was written in. A broken
+    /// window fails closed (CLAUDE.md rule 16): no round of ours opens on it, and no bet is taken on ours while it lasts.
+    /// </summary>
+    private static readonly string DealerWindowSound =
+        $"l.bet_close_at IS NOT NULL AND (l.time_bet IS NULL OR l.time_bet <= {MostTimeBetSeconds})";
+
+    /// <summary>
     /// Opens a round of ours on the game's newest Dealer round still taking bets (docs/THIET-KE-LIVE.md §5.3): our close is the
     /// Dealer's close — the earlier of what the upstream announced and what its countdown gives from when the feed first saw it —
     /// less the margin, on the database's clock, fixed now. Not opened when less than the least window of it is left (a round seen
@@ -116,6 +133,8 @@ public sealed partial class LiveBetStore(NpgsqlDataSource dataSource, PostgresLe
                    AND LEAST(l.bet_close_at, l.first_seen_at + l.time_bet * interval '1 second') > clock_timestamp()
                    -- A Dealer round seen locked (a lightning table, live-core-11): no round of ours opens on it.
                    AND l.locked_at IS NULL
+                   -- Nor on one whose close is not known, or whose window is not a window (L2e).
+                   AND {DealerWindowSound}
                  ORDER BY l.session_id DESC
                  LIMIT 1)
             INSERT INTO game.live_bet_round (game_id, session_id, opens_at, closes_at, dealer_closes_at)
@@ -736,14 +755,15 @@ public sealed partial class LiveBetStore(NpgsqlDataSource dataSource, PostgresLe
     /// Our round and the Dealer's, read FOR SHARE — the lock a batch holds, so a close waits for it or it finds the round closed, and
     /// the Dealer's result is not recorded while it runs: whether bets are taken now, on the database's clock. Not once the Dealer's round
     /// has been seen locked (a lightning table, live-core-11: its multipliers are coming) — and a lock is not recorded while a batch holds
-    /// the round either (V451's bet assertion stands behind this).
+    /// the round either (V451's bet assertion stands behind this). Nor while the Dealer's round says no sound close (a writer that
+    /// overwrote it after ours opened: <see cref="DealerWindowSound"/>).
     /// </summary>
     private static async Task<bool> ReadBettingAsync(LedgerTransactionContext context, long roundId, CancellationToken cancellationToken)
     {
         await using var command = context.CreateCommand(
             $"""
             SELECT r.status = {(short)LiveBetRoundStatus.Open} AND clock_timestamp() >= r.opens_at AND clock_timestamp() < r.closes_at
-                   AND l.phase = 1 AND l.locked_at IS NULL
+                   AND l.phase = 1 AND l.locked_at IS NULL AND {DealerWindowSound}
               FROM game.live_bet_round AS r
               JOIN game.live_round AS l ON l.game_id = r.game_id AND l.session_id = r.session_id
              WHERE r.id = $1

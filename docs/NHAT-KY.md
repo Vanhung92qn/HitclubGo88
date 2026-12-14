@@ -3,6 +3,23 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Cổng Hitclub/Go88, làn Live đời B: L2e — lõi tiền Live không cược trên ván Dealer có hạn hỏng
+
+- **Vì sao:** `LEAST()` của PostgreSQL bỏ qua NULL (`Live/Money/LiveBetStore.cs`, CTE `dealer`): ván Dealer có `bet_close_at` null được tính
+  hạn từ `first_seen_at + time_bet` dù `time_bet` ghi đơn vị gì — đúng lỗ ~13 giờ của feed HITCLUB trước L2c. L2c sửa bên ghi (chỉ có hiệu
+  lực khi monitor dựng lại); L2e đóng ở lõi tiền, chạy trong gamehost Sunwin. Lead cổng cho đi trước bộ ghi khung. Hiện production không có
+  lỗ: feed HITCLUB của monitor ghi vào kho trong RAM (`tools/live-monitor/Program.cs:86`, `MonitorStore`), không vào `game.live_round`.
+- **Việc:** `LiveBetStore.MostTimeBetSeconds` = 600 và điều kiện `DealerWindowSound` (`bet_close_at` có giá trị, `time_bet` null hoặc ≤ 600)
+  ở CTE `dealer` của `OpenNextAsync` và ở `ReadBettingAsync` (lô thấy `false` ⇒ `RoundClosed`, không ghi gì). Lý do số 600 và phương án B:
+  `docs/cong/THIET-KE-LIVE-DOI-B.md` §4 L2e; `docs/THIET-KE-LIVE.md` §5.3 thêm một ý.
+- **Cạm bẫy:** kịch bản đột biến khôi phục bằng `git checkout --` ⇒ chạy khi thay đổi CHƯA commit thì đột biến đầu đã xoá luôn thay đổi
+  (bốn đột biến sau "không thấy mẫu", build cuối đỏ). Commit trước rồi mới đột biến. `LivestreamChatTests.A_rooms_history_is_its_newest_lines…`
+  đỏ 1 / 3 lần chạy riêng (thấy dòng 11 thay vì 12), không đụng `LiveBetStore`: chập chờn có từ trước, chưa sửa.
+- **Kiểm:** `LiveDealerWindowTests` 15/15 trên PG thật; `Platform.Ledger.Tests.Live*` 321/321; GameHost `*Live*` 537/538 (một bài chat
+  chập chờn ở trên); Architecture 96/96; build solution 0 / 0.
+- **Đột biến** (6, mỗi cái build `--no-incremental`, khôi phục `git checkout --` trên bản đã commit): CTE nhận mọi ván 4 đỏ; lô bỏ chặn 1;
+  bỏ trần 3; trần thành `<` 1; `time_bet` null bị chặn 2; hạn null được qua 2. Khôi phục: 15/15 xanh, cây sạch.
+
 ## 2026-12-14 — Lead: gộp và deploy chuỗi Live đời B L2a/L2c/L2d + TX MD5 M0/M0b + vá Live 328; publish lại live-monitor
 
 - **Gộp:** ff `ec3a0802 → 9f07679f` (13 commit của lead cổng), rồi nhật ký lead `4f77834a`. Cây `backend` a81a0dda.
