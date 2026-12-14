@@ -67,9 +67,10 @@ public sealed partial class SocketGatewayTests
         await ReceiveC5Async(page, code: 1);
         Assert.Equal(Grant - 120_000, await MainBalanceAsync(host, "rhl001"));
 
-        // A second page sees our players' money on the table, and how many bet; its player bets on Hoà đồng hoa.
+        // A second page sees our players' money on the table, and how many bet; its player bets on Hoà đồng hoa. The table is read again every
+        // 500 ms: one read between the two bets above shows Rồng at 100,000 — the page waits for the read that holds both.
         using var other = await ConnectC5Async(host, $"?gameId=dt_314&token={await TicketOfAsync(host, bob)}&tableId=314");
-        var seen = await ReceiveRongHoAsync(other, frame => Is(frame, 101) && frame["tableBets"]!.AsObject().Count == 2);
+        var seen = await ReceiveRongHoAsync(other, frame => Is(frame, 101) && frame["tableBets"]?["dragon"]?.GetValue<long>() == 110_000);
         Assert.Equal(("""{"dragon":110000,"tie":10000}""", 1), (seen["tableBets"]!.ToJsonString(), seen["players"]!.GetValue<int>()));
         await SendC5Async(other, """{"code":200,"tableId":"314","gameId":"dt_314","bets":[{"type":"suited_tie","amount":10000}]}""");
         Assert.Equal("""{"code":103,"bets":{"suited_tie":10000}}""", (await ReceiveRongHoAsync(other, frame => Is(frame, 103))).ToJsonString());
@@ -156,8 +157,9 @@ public sealed partial class SocketGatewayTests
 
             return Is(frame, 101) && frame["state"]!.GetValue<string>() == "betting";
         });
-        Assert.Equal($"{session}:starting", states[^2]);
+        // The gap's first starting was read above, right after the 104: what comes before the next round's betting is only more of it.
         Assert.Equal($"{refunded}:betting", states[^1]);
+        Assert.All(states[..^1], state => Assert.Equal($"{session}:starting", state));
         await SendC5Async(back, """{"code":200,"tableId":"314","gameId":"dt_314","bets":[{"type":"tiger","amount":10000}]}""");
         Assert.Equal("""{"code":103,"bets":{"tiger":10000}}""", (await ReceiveC5Async(back, code: 103)).ToJsonString());
         await ShiftLiveRoundAsync(host, third, TimeSpan.FromMinutes(2));
