@@ -1,5 +1,4 @@
 using Games.Aviator;
-using Games.Aviator.SunPhung;
 using Platform.Core.Ledger;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Realtime;
@@ -40,7 +39,7 @@ internal sealed partial class AviatorDriver : BackgroundService, IDrainParticipa
     internal static readonly TimeSpan DisposalWait = RoundDriver.DisposalWait;
 
     private readonly IAviatorRoundStore _store;
-    private readonly AviatorJackpot? _jackpot;
+    private readonly IAviatorJackpotClose? _jackpot;
     private readonly IGameSwitches? _switches;
     private readonly AviatorOptions _options;
     private readonly IRandomSource _random;
@@ -77,13 +76,13 @@ internal sealed partial class AviatorDriver : BackgroundService, IDrainParticipa
         TimeProvider time,
         AviatorMetrics metrics,
         ILogger<AviatorDriver> logger,
-        AviatorJackpot jackpot)
+        IAviatorJackpotClose? jackpot)
         : this(store, options, random, time, metrics, logger, Environment.MachineName, LeaseTiming.Production, switches ?? throw new ArgumentNullException(nameof(switches)), jackpot)
     {
     }
 
     /// <param name="switches">Where the game's switch is read, to tell "closed by its switch" from the other refusals; null in tests.</param>
-    /// <param name="jackpot">The game's jackpot: while it runs, a take-off decides its ask over what the virtual table showed; null in tests.</param>
+    /// <param name="jackpot">The version's jackpot: while it runs, a take-off decides its ask over what the virtual table showed; null for a version without one, and in tests.</param>
     internal AviatorDriver(
         IAviatorRoundStore store,
         AviatorOptions options,
@@ -94,7 +93,7 @@ internal sealed partial class AviatorDriver : BackgroundService, IDrainParticipa
         string host,
         LeaseTiming timing,
         IGameSwitches? switches = null,
-        AviatorJackpot? jackpot = null)
+        IAviatorJackpotClose? jackpot = null)
     {
         _store = store;
         _jackpot = jackpot;
@@ -574,7 +573,7 @@ internal sealed partial class AviatorDriver : BackgroundService, IDrainParticipa
     /// <summary>Asks the database for the next round, with its sky's seed. Refused because the game is closed by its switch, the turn comes back every <see cref="PausedPoll"/>.</summary>
     private async Task<TimeSpan> OpenAsync(AviatorLease lease, CancellationToken stop)
     {
-        if (await _store.OpenAsync(lease, _options.Schedule, SunPhungFlightScript.DrawSeed(_random), stop) is not { } opened)
+        if (await _store.OpenAsync(lease, _options.Schedule, RoundSeed.Draw(_random), stop) is not { } opened)
         {
             return await IsPausedAsync(stop) ? PausedPoll : Recheck;
         }

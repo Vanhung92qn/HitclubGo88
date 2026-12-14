@@ -1,19 +1,19 @@
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Bots;
-using Platform.Protocol.Aviator;
+using Platform.Protocol.Aviator.SunPhung;
 
-namespace Platform.GameHost.Games.Aviator;
+namespace Platform.GameHost.Games.Aviator.SunPhung;
 
 /// <summary>A line a guest says now: the client shows it under the name (<c>102 {dn, mgs}</c>).</summary>
-internal readonly record struct AviatorGuestLine(string DisplayName, string Text);
+internal readonly record struct AviatorSunPhungGuestLine(string DisplayName, string Text);
 
 /// <summary>
 /// The guests of Aviator's virtual table talk (docs/THIET-KE-AVIATOR.md §14), Rồng Hổ's way. The table's chat is each host's own, so this runs on every host, driven by its narrator:
 /// it is handed what the frames told every player and asked at each look what is to be said now. Silent while no player watches here. The ceiling
-/// (<see cref="AviatorBotOptions.ChatPerMinute"/>) holds it, however many guests there are. Chat is decoration: nothing here can fail the narrator that drives it.
+/// (<see cref="AviatorSunPhungBotOptions.ChatPerMinute"/>) holds it, however many guests there are. Chat is decoration: nothing here can fail the narrator that drives it.
 /// </summary>
-internal sealed partial class AviatorBotChatter
+internal sealed partial class AviatorSunPhungBotChatter
 {
     /// <summary>Between two idle lines: this, and up to as much again.</summary>
     public static readonly TimeSpan IdleEvery = TimeSpan.FromSeconds(3);
@@ -33,7 +33,7 @@ internal sealed partial class AviatorBotChatter
     private static readonly (TimeSpan Least, TimeSpan Most) CallDelay = (TimeSpan.FromMilliseconds(300), TimeSpan.FromMilliseconds(1_500));
     private static readonly (TimeSpan Least, TimeSpan Most) ReactionDelay = (TimeSpan.FromMilliseconds(800), TimeSpan.FromSeconds(3));
 
-    private readonly AviatorBotOptions _options;
+    private readonly AviatorSunPhungBotOptions _options;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
     private readonly LogThrottle _failures;
@@ -50,13 +50,13 @@ internal sealed partial class AviatorBotChatter
     private long? _filledAt;
     private double _tokens;
 
-    public AviatorBotChatter(AviatorBotOptions options, TimeProvider time, ILogger<AviatorBotChatter> logger, IBotKnobs knobs)
+    public AviatorSunPhungBotChatter(AviatorSunPhungBotOptions options, TimeProvider time, ILogger<AviatorSunPhungBotChatter> logger, IBotKnobs knobs)
         : this(options, time, logger, Random.Shared, knobs)
     {
     }
 
     /// <param name="random">No money depends on it: <see cref="Random"/> is right here.</param>
-    internal AviatorBotChatter(AviatorBotOptions options, TimeProvider time, ILogger logger, Random random, IBotKnobs? knobs = null)
+    internal AviatorSunPhungBotChatter(AviatorSunPhungBotOptions options, TimeProvider time, ILogger logger, Random random, IBotKnobs? knobs = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(time);
@@ -77,47 +77,47 @@ internal sealed partial class AviatorBotChatter
     public bool Enabled => Knobs() is { } knobs ? _options.Enabled && (knobs.ChatOn ?? _options.ChatEnabled) && knobs.Visible : _options.ChatEnabled;
 
     /// <summary>Guests just put these bets down: a few say the rate they mean to leave at, only while the round they bet on is still the one narrated.</summary>
-    public void Placed(long gn, IReadOnlyList<AviatorGuestBet> bets) => Guarded(() =>
+    public void Placed(long gn, IReadOnlyList<AviatorSunPhungGuestBet> bets) => Guarded(() =>
     {
         foreach (var bet in bets)
         {
             if (_random.Next(1_000) < CallChance)
             {
-                Wait(CallDelay, bet.PlayerId, AviatorChatComposer.Call(bet.TargetRate, _random), gn);
+                Wait(CallDelay, bet.PlayerId, AviatorSunPhungChatComposer.Call(bet.TargetRate, _random), gn);
             }
         }
     });
 
     /// <summary>Guests just left in time: a few say so, and a big enough rate may be bragged about with the very numbers the list shows.</summary>
-    public void Cashed(IReadOnlyList<AviatorGuestCashOut> cashOuts) => Guarded(() =>
+    public void Cashed(IReadOnlyList<AviatorSunPhungGuestCashOut> cashOuts) => Guarded(() =>
     {
         foreach (var cash in cashOuts)
         {
             if (cash.Rate >= BragFrom && _random.Next(1_000) < BragChance)
             {
-                Wait(ReactionDelay, cash.PlayerId, AviatorFrames.BragLine(cash.Rate, cash.Won), null);
+                Wait(ReactionDelay, cash.PlayerId, AviatorSunPhungFrames.BragLine(cash.Rate, cash.Won), null);
             }
             else if (_random.Next(1_000) < WonChance)
             {
-                Wait(ReactionDelay, cash.PlayerId, AviatorChatComposer.Won(Slang(cash.PlayerId), _random), null);
+                Wait(ReactionDelay, cash.PlayerId, AviatorSunPhungChatComposer.Won(Slang(cash.PlayerId), _random), null);
             }
         }
     });
 
     /// <summary>The bird is dead: a few of those it took down say so.</summary>
-    public void Finished(IReadOnlyList<AviatorGuestResult> results) => Guarded(() =>
+    public void Finished(IReadOnlyList<AviatorSunPhungGuestResult> results) => Guarded(() =>
     {
         foreach (var result in results)
         {
             if (result.Net < 0 && _random.Next(1_000) < LostChance)
             {
-                Wait(ReactionDelay, result.PlayerId, AviatorChatComposer.Lost(Slang(result.PlayerId), _random), null);
+                Wait(ReactionDelay, result.PlayerId, AviatorSunPhungChatComposer.Lost(Slang(result.PlayerId), _random), null);
             }
         }
     });
 
     /// <summary>A look at round <paramref name="gn"/>: the lines due now, said only by guests still <paramref name="present"/>, within the minute's budget. None when no player watches here, and what waits is dropped.</summary>
-    public IReadOnlyList<AviatorGuestLine> Tick(long gn, IReadOnlyList<AviatorGuest> present, bool anyViewer)
+    public IReadOnlyList<AviatorSunPhungGuestLine> Tick(long gn, IReadOnlyList<AviatorSunPhungGuest> present, bool anyViewer)
     {
         if (!Enabled)
         {
@@ -146,12 +146,12 @@ internal sealed partial class AviatorBotChatter
                     due.Add(idle);
                 }
 
-                var told = new List<AviatorGuestLine>(due.Count);
+                var told = new List<AviatorSunPhungGuestLine>(due.Count);
                 foreach (var line in due)
                 {
                     if ((line.Round is not { } round || round == gn) && present.FirstOrDefault(guest => guest.PlayerId == line.GuestId) is { DisplayName: { } name } && TakeToken(now, knobs))
                     {
-                        told.Add(new AviatorGuestLine(name, line.Text));
+                        told.Add(new AviatorSunPhungGuestLine(name, line.Text));
                     }
                 }
 
@@ -193,7 +193,7 @@ internal sealed partial class AviatorBotChatter
         _waiting.Add(new Line(_time.GetTimestamp() + Ticks(Delay(delay)), guestId, text, round));
 
     // Under _lock: an idle line when its time came, by a guest at the table.
-    private Line? IdleLine(IReadOnlyList<AviatorGuest> present, long now)
+    private Line? IdleLine(IReadOnlyList<AviatorSunPhungGuest> present, long now)
     {
         var due = _nextIdleAt is { } idleAt && now >= idleAt;
         if (_nextIdleAt is null || due)
@@ -207,7 +207,7 @@ internal sealed partial class AviatorBotChatter
         }
 
         var speaker = present[_random.Next(present.Count)].PlayerId;
-        return new Line(now, speaker, AviatorChatComposer.Idle(Slang(speaker), _random), null);
+        return new Line(now, speaker, AviatorSunPhungChatComposer.Idle(Slang(speaker), _random), null);
     }
 
     // Under _lock: ChatPerMinute lines a minute — the bot settings' lines an hour, or the option's — a burst of at most MaxBurst after a
@@ -237,7 +237,7 @@ internal sealed partial class AviatorBotChatter
     // Under _lock.
     private bool Slang(long guestId) => _random.Next(100) < BotPersonas.SlangChance(BotPersonas.Of(guestId));
 
-    private BotGameSettings? Knobs() => _knobs?.Now(AviatorGame.GameId);
+    private BotGameSettings? Knobs() => _knobs?.Now(AviatorSunPhungGame.GameId);
 
     // Under _lock.
     private TimeSpan Delay((TimeSpan Least, TimeSpan Most) range) => range.Least + ((range.Most - range.Least) * _random.NextDouble());

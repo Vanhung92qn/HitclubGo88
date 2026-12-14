@@ -1,6 +1,6 @@
 using Platform.Infrastructure.Games.Crowd;
 
-namespace Platform.GameHost.Games.Aviator;
+namespace Platform.GameHost.Games.Aviator.SunPhung;
 
 /// <summary>
 /// Aviator's virtual table and what goes with it, read once at startup (docs/THIET-KE-AVIATOR.md §14; the owner's Q5). Display-only: the table's guests
@@ -8,7 +8,7 @@ namespace Platform.GameHost.Games.Aviator;
 /// of its own, every one OFF unless set; chat and top only ever while the table is on. Which names are at the table is the bot layer's (CrowdNames over
 /// Crowd:Uses:506, docs/THIET-KE-BOT-CHUNG.md §2.1).
 /// </summary>
-internal sealed class AviatorBotOptions
+internal sealed class AviatorSunPhungBotOptions
 {
     public const string Section = "Aviator:Bots";
     public const string EnabledKey = Section + ":Enabled";
@@ -19,7 +19,7 @@ internal sealed class AviatorBotOptions
     /// <summary>Bot chat lines a minute at the table, every guest together: Rồng Hổ's, the lively pace the owner asked for at a table of this size.</summary>
     public const int DefaultChatPerMinute = 20;
 
-    public AviatorBotOptions(bool enabled, bool chatEnabled, int chatPerMinute, bool virtualTopEnabled)
+    public AviatorSunPhungBotOptions(bool enabled, bool chatEnabled, int chatPerMinute, bool virtualTopEnabled)
     {
         Enabled = enabled;
         ChatEnabled = enabled && chatEnabled;
@@ -39,10 +39,10 @@ internal sealed class AviatorBotOptions
     /// <summary>Whether the day's top shows the racers beside the real winners: off unless set, and only while <see cref="Enabled"/>.</summary>
     public bool VirtualTopEnabled { get; }
 
-    public static AviatorBotOptions FromConfiguration(IConfiguration configuration)
+    public static AviatorSunPhungBotOptions FromConfiguration(IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);
-        return new AviatorBotOptions(
+        return new AviatorSunPhungBotOptions(
             Flag(configuration, EnabledKey),
             Flag(configuration, ChatEnabledKey),
             PerMinute(configuration),

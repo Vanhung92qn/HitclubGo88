@@ -2,19 +2,19 @@ using Games.Aviator;
 using Platform.GameHost.Games.Bots;
 using Platform.Infrastructure.Games.Aviator;
 
-namespace Platform.GameHost.Games.Aviator;
+namespace Platform.GameHost.Games.Aviator.SunPhung;
 
 /// <summary>A bet a guest is shown putting down: never a bet, a row or a ledger entry.</summary>
 /// <param name="PlacedMs">How long after the round opened it is put down.</param>
 /// <param name="TargetRate">The rate it leaves at, whole hundredths, drawn on its own: told only once the bird has flown past it.</param>
-internal readonly record struct AviatorVirtualBet(long PlayerId, int Panel, long Stake, long PlacedMs, int TargetRate);
+internal readonly record struct AviatorSunPhungVirtualBet(long PlayerId, int Panel, long Stake, long PlacedMs, int TargetRate);
 
 /// <summary>
 /// Draws what the guests of a round are shown doing (docs/THIET-KE-AVIATOR.md §14). Pure: the same round and guests give the same bets on every host, from seeds derived from
 /// the round's number (<see cref="Random"/>: no money depends on them). 🔴 It takes no crash point and no flight: a target is a person's plan, so that whether the bird gets
 /// there depends on the flight alone. The numbers are a proposal, not a measure: the game was never measured live (§14 says what to change).
 /// </summary>
-internal static class AviatorVirtualPlan
+internal static class AviatorSunPhungVirtualPlan
 {
     /// <summary>How many of a table's guests bet in a round, per cent.</summary>
     public const int BetChance = 60;
@@ -55,15 +55,15 @@ internal static class AviatorVirtualPlan
     ];
 
     /// <summary>The bets of round <paramref name="gn"/>, in the order they are put down, over a betting time of <paramref name="betting"/>.</summary>
-    public static IReadOnlyList<AviatorVirtualBet> ForRound(long gn, TimeSpan betting, IReadOnlyList<AviatorBot> guests) =>
+    public static IReadOnlyList<AviatorSunPhungVirtualBet> ForRound(long gn, TimeSpan betting, IReadOnlyList<AviatorBot> guests) =>
         ForRound(gn, betting, guests, BetChance);
 
     /// <summary>The round's bets (as the overload without a share), <paramref name="betChance"/> per cent of the guests betting: the bot settings'.</summary>
-    public static IReadOnlyList<AviatorVirtualBet> ForRound(long gn, TimeSpan betting, IReadOnlyList<AviatorBot> guests, int betChance)
+    public static IReadOnlyList<AviatorSunPhungVirtualBet> ForRound(long gn, TimeSpan betting, IReadOnlyList<AviatorBot> guests, int betChance)
     {
         ArgumentNullException.ThrowIfNull(guests);
         var window = betting.TotalMilliseconds * BettingShare;
-        var bets = new List<AviatorVirtualBet>();
+        var bets = new List<AviatorSunPhungVirtualBet>();
         foreach (var guest in guests)
         {
             var random = new Random(Seed(gn, guest.PlayerId));
@@ -91,7 +91,7 @@ internal static class AviatorVirtualPlan
         return Math.Clamp((long)(money / 1_000) * 1_000, LeastMoney, MostMoney);
     }
 
-    private static AviatorVirtualBet Bet(AviatorBot guest, int panel, double window, Random random) => new(
+    private static AviatorSunPhungVirtualBet Bet(AviatorBot guest, int panel, double window, Random random) => new(
         guest.PlayerId,
         panel,
         Pick(Stakes, random),

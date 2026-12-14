@@ -459,7 +459,7 @@ Chip: "Khoá chat mọi game tới …" / "Khoá chat {game} tới …".
   - C5: khung lỗi chỉ hiện chữ của chính client cho hai mã có sẵn (`C5BCLChatController.ts:202-208`, `C5_RHLChatViewController.ts:110-111`).
 - **Lô Đề:** từ đợt B3b không còn im lặng (dưới đây).
 - **Dual:** `ERROR_MESSAGE` hiện ở mọi game Dual đang mở trên cùng socket (`DualFrames.cs:33-35`), như mọi lời từ chối Dual hôm nay. Plan
-  định tránh khung này, nhưng mọi khung lỗi có chữ của sáu game Dual đều là nó (`RongHoFrames.cs:382`, `AviatorFrames.cs:302`…), nên chọn
+  định tránh khung này, nhưng mọi khung lỗi có chữ của sáu game Dual đều là nó (`RongHoFrames.cs:382`, `AviatorSunPhungFrames.cs:302`…), nên chọn
   báo (Q6b) thay vì im lặng.
 - Cổng xét trên ảnh chụp của host: độ trễ ≤ 2 s khi mất sự kiện (như B2). Bot không đi qua sáu chỗ này.
 

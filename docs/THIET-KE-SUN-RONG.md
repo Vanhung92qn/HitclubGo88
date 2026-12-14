@@ -157,7 +157,7 @@ Một giao dịch mỗi lệnh:
    nguyên khi thử lại; intent = (màu, số tiền).
 6. `COMMIT` ⇒ `1952 {bs, m}` (tổng của mình ở màu đó, số dư đọc trong giao dịch).
 
-Kết quả không rõ ⇒ thử lại cùng khoá (khuôn `AviatorRetry`), hết lượt thì "Hệ thống bận, vui lòng thử lại". Cùng khoá khác nội dung ⇒
+Kết quả không rõ ⇒ thử lại cùng khoá (khuôn `AviatorSunPhungRetry`), hết lượt thì "Hệ thống bận, vui lòng thử lại". Cùng khoá khác nội dung ⇒
 sổ cái ném lỗi to.
 
 ### 6.2 Lô `1953` ("Đặt lại", "X2")

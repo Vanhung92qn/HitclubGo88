@@ -6,10 +6,11 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Platform.Core.Time;
 using Platform.GameHost.Games.Aviator;
+using Platform.GameHost.Games.Aviator.SunPhung;
 using Platform.GameHost.Games.Bots;
 using Platform.Infrastructure.Games.Aviator;
 using Platform.Infrastructure.Games.Crowd;
-using Platform.Protocol.Aviator;
+using Platform.Protocol.Aviator.SunPhung;
 
 namespace Platform.GameHost.Tests;
 
@@ -23,15 +24,15 @@ public sealed class AviatorCrowdTests(ITestOutputHelper output)
     private static readonly TimeSpan Betting = TimeSpan.FromSeconds(8);
     private static readonly IReadOnlyList<AviatorBot> Fifty = [.. Enumerable.Range(1, 50).Select(id => new AviatorBot(id, $"guest{id}"))];
 
-    private static AviatorVirtualTable Table(bool enabled = true) =>
-        new(new AviatorCrowd(new AviatorBotOptions(enabled, false, 0, false), CrowdUses.None, Calendar), AviatorGame.Production);
+    private static AviatorSunPhungVirtualTable Table(bool enabled = true) =>
+        new(new AviatorSunPhungCrowd(new AviatorSunPhungBotOptions(enabled, false, 0, false), CrowdUses.None, Calendar), AviatorSunPhungGame.Production);
 
     /// <summary>The same round and names draw the same bets, on any host, in any order of asking.</summary>
     [Fact]
     public void A_round_draws_the_same_bets_on_every_host()
     {
-        Assert.Equal(AviatorVirtualPlan.ForRound(77, Betting, Fifty), AviatorVirtualPlan.ForRound(77, Betting, Fifty));
-        Assert.NotEqual(AviatorVirtualPlan.ForRound(77, Betting, Fifty), AviatorVirtualPlan.ForRound(78, Betting, Fifty));
+        Assert.Equal(AviatorSunPhungVirtualPlan.ForRound(77, Betting, Fifty), AviatorSunPhungVirtualPlan.ForRound(77, Betting, Fifty));
+        Assert.NotEqual(AviatorSunPhungVirtualPlan.ForRound(77, Betting, Fifty), AviatorSunPhungVirtualPlan.ForRound(78, Betting, Fifty));
     }
 
     /// <summary>
@@ -68,7 +69,7 @@ public sealed class AviatorCrowdTests(ITestOutputHelper output)
                 var crashMs = SunPhungRules.Curve.MsOf(crashRate);
 
                 // The driver is as late as it may be: a look just inside the grace, the bird still said to fly.
-                var news = table.Advance(gn, (long)Betting.TotalMilliseconds + crashMs, crashMs + (long)AviatorVirtualTable.TellGrace.TotalMilliseconds - 1);
+                var news = table.Advance(gn, (long)Betting.TotalMilliseconds + crashMs, crashMs + (long)AviatorSunPhungVirtualTable.TellGrace.TotalMilliseconds - 1);
                 Assert.All(news.CashedOut, cash => Assert.True(cash.Rate < crashRate, $"out at {cash.Rate}, crash at {crashRate}"));
                 left += news.CashedOut.Count;
             }
@@ -85,12 +86,12 @@ public sealed class AviatorCrowdTests(ITestOutputHelper output)
         AviatorRoundView Read(AviatorRoundStatus status, DateTimeOffset? flyingAt) => new(
             1, 1, status, flew.AddSeconds(-12), flew.AddSeconds(-4), flew, 1_000, 3_000, 7, flyingAt, null, null, null, null, flew.AddSeconds(30));
 
-        Assert.Equal(30_000, AviatorNarrator.FlownForGuests(Read(AviatorRoundStatus.Closed, flew)));
-        Assert.Null(AviatorNarrator.FlownForGuests(Read(AviatorRoundStatus.Closed, null)));
-        Assert.Null(AviatorNarrator.FlownForGuests(Read(AviatorRoundStatus.Open, null)));
-        Assert.Null(AviatorNarrator.FlownForGuests(Read(AviatorRoundStatus.Settled, flew)));
-        Assert.Null(AviatorNarrator.FlownForGuests(Read(AviatorRoundStatus.Voiding, flew)));
-        Assert.Null(AviatorNarrator.FlownForGuests(Read(AviatorRoundStatus.Voided, flew)));
+        Assert.Equal(30_000, AviatorSunPhungNarrator.FlownForGuests(Read(AviatorRoundStatus.Closed, flew)));
+        Assert.Null(AviatorSunPhungNarrator.FlownForGuests(Read(AviatorRoundStatus.Closed, null)));
+        Assert.Null(AviatorSunPhungNarrator.FlownForGuests(Read(AviatorRoundStatus.Open, null)));
+        Assert.Null(AviatorSunPhungNarrator.FlownForGuests(Read(AviatorRoundStatus.Settled, flew)));
+        Assert.Null(AviatorSunPhungNarrator.FlownForGuests(Read(AviatorRoundStatus.Voiding, flew)));
+        Assert.Null(AviatorSunPhungNarrator.FlownForGuests(Read(AviatorRoundStatus.Voided, flew)));
     }
 
     /// <summary>
@@ -99,9 +100,9 @@ public sealed class AviatorCrowdTests(ITestOutputHelper output)
     [Fact]
     public void The_crowds_code_never_names_a_crash_point()
     {
-        var directory = Path.Combine(RepositoryRoot(), "backend", "src", "Platform.GameHost", "Games", "Aviator");
+        var directory = Path.Combine(RepositoryRoot(), "backend", "src", "Platform.GameHost", "Games", "Aviator", "SunPhung");
         var seen = 0;
-        foreach (var name in new[] { "AviatorVirtualPlan.cs", "AviatorVirtualTable.cs", "AviatorCrowd.cs", "AviatorBotChatter.cs", "AviatorChatComposer.cs", "AviatorVirtualTop.cs" })
+        foreach (var name in new[] { "AviatorSunPhungVirtualPlan.cs", "AviatorSunPhungVirtualTable.cs", "AviatorSunPhungCrowd.cs", "AviatorSunPhungBotChatter.cs", "AviatorSunPhungChatComposer.cs", "AviatorSunPhungVirtualTop.cs" })
         {
             var source = File.ReadAllText(Path.Combine(directory, name));
             Assert.Contains("Aviator", source, StringComparison.Ordinal);
@@ -117,31 +118,31 @@ public sealed class AviatorCrowdTests(ITestOutputHelper output)
     public void A_guests_money_follows_what_the_table_shows()
     {
         var guest = new AviatorBot(5, "guest5");
-        var (gn, bet) = Enumerable.Range(1, 500).Select(n => (Gn: (long)n, Bets: AviatorVirtualPlan.ForRound(n, Betting, [guest])))
+        var (gn, bet) = Enumerable.Range(1, 500).Select(n => (Gn: (long)n, Bets: AviatorSunPhungVirtualPlan.ForRound(n, Betting, [guest])))
             .Where(round => round.Bets.Count == 1)
             .Select(round => (round.Gn, round.Bets[0]))
             .First();
         var table = Table();
         table.Begin(9, gn, Betting, [guest]);
         var money = table.Guests[0].Money;
-        Assert.Equal(AviatorVirtualPlan.InitialMoney(5), money);
+        Assert.Equal(AviatorSunPhungVirtualPlan.InitialMoney(5), money);
 
-        Assert.Same(AviatorGuestNews.None, table.Advance(9, bet.PlacedMs - 1, null));
+        Assert.Same(AviatorSunPhungGuestNews.None, table.Advance(9, bet.PlacedMs - 1, null));
         var placed = table.Advance(9, bet.PlacedMs, null);
         var line = Assert.Single(placed.Lines);
         Assert.Null(line.Rate);
         Assert.Equal(bet.Stake, line.Stake);
         Assert.Equal(money - bet.Stake, table.Guests[0].Money);
-        Assert.Equal(new AviatorTotals(bet.Stake, 0, 1), table.Totals);
+        Assert.Equal(new AviatorSunPhungTotals(bet.Stake, 0, 1), table.Totals);
 
         // Told once, and not before the grace is over.
-        var due = SunPhungRules.Curve.MsOf(bet.TargetRate) + (long)AviatorVirtualTable.TellGrace.TotalMilliseconds;
-        Assert.Same(AviatorGuestNews.None, table.Advance(9, 8_000, due - 1));
+        var due = SunPhungRules.Curve.MsOf(bet.TargetRate) + (long)AviatorSunPhungVirtualTable.TellGrace.TotalMilliseconds;
+        Assert.Same(AviatorSunPhungGuestNews.None, table.Advance(9, 8_000, due - 1));
         var won = Payout.Won(bet.Stake, bet.TargetRate);
-        Assert.Equal(new AviatorGuestCashOut(5, bet.TargetRate, won), Assert.Single(table.Advance(9, 8_000, due).CashedOut));
-        Assert.Same(AviatorGuestNews.None, table.Advance(9, 8_000, due + 1_000));
+        Assert.Equal(new AviatorSunPhungGuestCashOut(5, bet.TargetRate, won), Assert.Single(table.Advance(9, 8_000, due).CashedOut));
+        Assert.Same(AviatorSunPhungGuestNews.None, table.Advance(9, 8_000, due + 1_000));
         Assert.Equal(money - bet.Stake + won, table.Guests[0].Money);
-        Assert.Equal(new AviatorTotals(bet.Stake, won, 1), table.Totals);
+        Assert.Equal(new AviatorSunPhungTotals(bet.Stake, won, 1), table.Totals);
         Assert.Equal(won - bet.Stake, Assert.Single(table.Finish(9)).Net);
         Assert.Empty(table.Finish(9));
 
@@ -150,7 +151,7 @@ public sealed class AviatorCrowdTests(ITestOutputHelper output)
         var before = table.Guests[0].Money;
         table.Advance(10, 8_000, null);
         Assert.Equal(-bet.Stake, Assert.Single(table.Finish(10)).Net);
-        Assert.Same(AviatorGuestNews.None, table.Advance(10, 8_000, due + 10_000));
+        Assert.Same(AviatorSunPhungGuestNews.None, table.Advance(10, 8_000, due + 10_000));
         Assert.Equal(before - bet.Stake, table.Guests[0].Money);
 
         // A refund gives back what had not left, once.
@@ -166,11 +167,11 @@ public sealed class AviatorCrowdTests(ITestOutputHelper output)
     [Fact]
     public void A_guest_comes_with_its_own_money_and_a_table_off_shows_nothing()
     {
-        Assert.All(Fifty, guest => Assert.InRange(AviatorVirtualPlan.InitialMoney(guest.PlayerId), AviatorVirtualPlan.LeastMoney, AviatorVirtualPlan.MostMoney));
+        Assert.All(Fifty, guest => Assert.InRange(AviatorSunPhungVirtualPlan.InitialMoney(guest.PlayerId), AviatorSunPhungVirtualPlan.LeastMoney, AviatorSunPhungVirtualPlan.MostMoney));
 
         var off = Table(enabled: false);
         off.Begin(1, 1, Betting, []);
-        Assert.Same(AviatorGuestNews.None, off.Advance(1, 8_000, 60_000));
+        Assert.Same(AviatorSunPhungGuestNews.None, off.Advance(1, 8_000, 60_000));
         Assert.Equal(0, off.InRoom);
         Assert.Equal(default, off.Totals);
         Assert.Empty(off.Lines(50));
@@ -180,15 +181,15 @@ public sealed class AviatorCrowdTests(ITestOutputHelper output)
     [Fact]
     public void The_top_ranks_real_winners_among_the_racers_by_amount()
     {
-        var ranks = AviatorTopCommand.RanksOf(
+        var ranks = AviatorSunPhungTopCommand.RanksOf(
             [new AviatorWinner(1, "real", 5_000_000)],
             [.. Enumerable.Range(10, 30).Select(id => new AviatorWinner(id, $"racer{id}", id * 1_000_000L))]);
 
-        Assert.Equal(AviatorTopCommand.Count, ranks.Count);
-        Assert.Equal(Enumerable.Range(1, AviatorTopCommand.Count), ranks.Select(rank => rank.Rank));
+        Assert.Equal(AviatorSunPhungTopCommand.Count, ranks.Count);
+        Assert.Equal(Enumerable.Range(1, AviatorSunPhungTopCommand.Count), ranks.Select(rank => rank.Rank));
         Assert.Equal(39_000_000, ranks[0].Money);
 
-        var withReal = AviatorTopCommand.RanksOf([new AviatorWinner(1, "real", 15_500_000)], [new AviatorWinner(2, "a", 20_000_000), new AviatorWinner(3, "b", 10_000_000)]);
+        var withReal = AviatorSunPhungTopCommand.RanksOf([new AviatorWinner(1, "real", 15_500_000)], [new AviatorWinner(2, "a", 20_000_000), new AviatorWinner(3, "b", 10_000_000)]);
         Assert.Equal(["a", "real", "b"], withReal.Select(rank => rank.DisplayName));
         Assert.Equal(15_500_000, withReal[1].Money);
     }
@@ -202,20 +203,20 @@ public sealed class AviatorCrowdTests(ITestOutputHelper output)
         for (var i = 0; i < 20_000; i++)
         {
             var rate = random.Next(BetAdmission.LeastAutoRate, BetAdmission.MostAutoRate + 1);
-            foreach (var line in new[] { AviatorChatComposer.Call(rate, random), AviatorChatComposer.Won(i % 2 == 0, random), AviatorChatComposer.Lost(i % 2 == 0, random), AviatorChatComposer.Idle(i % 2 == 0, random) })
+            foreach (var line in new[] { AviatorSunPhungChatComposer.Call(rate, random), AviatorSunPhungChatComposer.Won(i % 2 == 0, random), AviatorSunPhungChatComposer.Lost(i % 2 == 0, random), AviatorSunPhungChatComposer.Idle(i % 2 == 0, random) })
             {
                 seen++;
-                Assert.True(AviatorFrames.MayBeTyped(line), line);
-                Assert.True(line.Length <= AviatorChatCommand.MaxLength, line);
-                Assert.All(line.Split(' '), word => Assert.True(word.Length <= AviatorChatComposer.MaxWordLength, line));
+                Assert.True(AviatorSunPhungFrames.MayBeTyped(line), line);
+                Assert.True(line.Length <= AviatorSunPhungChatCommand.MaxLength, line);
+                Assert.All(line.Split(' '), word => Assert.True(word.Length <= AviatorSunPhungChatComposer.MaxWordLength, line));
             }
         }
 
         Assert.Equal(80_000, seen);
-        Assert.Equal("x2", AviatorChatComposer.RateWord(200));
-        Assert.Equal("x1.5", AviatorChatComposer.RateWord(150));
-        Assert.Equal("x1.37", AviatorChatComposer.RateWord(137));
-        Assert.Equal("x1.05", AviatorChatComposer.RateWord(105));
+        Assert.Equal("x2", AviatorSunPhungChatComposer.RateWord(200));
+        Assert.Equal("x1.5", AviatorSunPhungChatComposer.RateWord(150));
+        Assert.Equal("x1.37", AviatorSunPhungChatComposer.RateWord(137));
+        Assert.Equal("x1.05", AviatorSunPhungChatComposer.RateWord(105));
     }
 
     /// <summary>The chat: silent with nobody watching, what waits dropped; within the ceiling however many guests; a call never after its round.</summary>
@@ -223,9 +224,9 @@ public sealed class AviatorCrowdTests(ITestOutputHelper output)
     public void The_guests_chat_keeps_within_its_ceiling_and_says_nothing_to_nobody()
     {
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 2, 14, 0, 0, TimeSpan.Zero));
-        var chatter = new AviatorBotChatter(new AviatorBotOptions(true, true, 20, false), clock, NullLogger.Instance, new Random(3));
-        IReadOnlyList<AviatorGuest> present = [.. Fifty.Select(guest => new AviatorGuest(guest.PlayerId, guest.DisplayName, 1_000_000))];
-        IReadOnlyList<AviatorGuestBet> bets = [.. Fifty.Select(guest => new AviatorGuestBet(guest.PlayerId, 200))];
+        var chatter = new AviatorSunPhungBotChatter(new AviatorSunPhungBotOptions(true, true, 20, false), clock, NullLogger.Instance, new Random(3));
+        IReadOnlyList<AviatorSunPhungGuest> present = [.. Fifty.Select(guest => new AviatorSunPhungGuest(guest.PlayerId, guest.DisplayName, 1_000_000))];
+        IReadOnlyList<AviatorSunPhungGuestBet> bets = [.. Fifty.Select(guest => new AviatorSunPhungGuestBet(guest.PlayerId, 200))];
 
         Assert.Empty(chatter.Tick(1, present, anyViewer: false));
         chatter.Placed(1, bets);
@@ -240,8 +241,8 @@ public sealed class AviatorCrowdTests(ITestOutputHelper output)
             if (tenth % 100 == 0)
             {
                 chatter.Placed(1, bets);
-                chatter.Cashed([.. Fifty.Select(guest => new AviatorGuestCashOut(guest.PlayerId, 500, 500_000))]);
-                chatter.Finished([.. Fifty.Select(guest => new AviatorGuestResult(guest.PlayerId, -1_000))]);
+                chatter.Cashed([.. Fifty.Select(guest => new AviatorSunPhungGuestCashOut(guest.PlayerId, 500, 500_000))]);
+                chatter.Finished([.. Fifty.Select(guest => new AviatorSunPhungGuestResult(guest.PlayerId, -1_000))]);
             }
 
             clock.Advance(TimeSpan.FromMilliseconds(100));
@@ -252,7 +253,7 @@ public sealed class AviatorCrowdTests(ITestOutputHelper output)
         Assert.InRange(told, 180, 206);
 
         // A call of a round gone says nothing, nor does a guest gone.
-        var quiet = new AviatorBotChatter(new AviatorBotOptions(true, true, 600, false), clock, NullLogger.Instance, new Random(3));
+        var quiet = new AviatorSunPhungBotChatter(new AviatorSunPhungBotOptions(true, true, 600, false), clock, NullLogger.Instance, new Random(3));
         quiet.Tick(1, present, anyViewer: true);
         for (var i = 0; i < 40; i++)
         {
@@ -261,11 +262,11 @@ public sealed class AviatorCrowdTests(ITestOutputHelper output)
 
         clock.Advance(TimeSpan.FromMilliseconds(1_501));
         Assert.DoesNotContain(quiet.Tick(2, present, anyViewer: true), line => line.Text.Contains('x'));
-        quiet.Finished([.. Fifty.Select(guest => new AviatorGuestResult(guest.PlayerId, -1_000))]);
+        quiet.Finished([.. Fifty.Select(guest => new AviatorSunPhungGuestResult(guest.PlayerId, -1_000))]);
         clock.Advance(TimeSpan.FromSeconds(3));
         Assert.Empty(quiet.Tick(2, [], anyViewer: true));
 
-        var off = new AviatorBotChatter(new AviatorBotOptions(true, false, 20, false), clock, NullLogger.Instance, new Random(3));
+        var off = new AviatorSunPhungBotChatter(new AviatorSunPhungBotOptions(true, false, 20, false), clock, NullLogger.Instance, new Random(3));
         Assert.False(off.Enabled);
         Assert.Empty(off.Tick(1, present, anyViewer: true));
     }
@@ -297,11 +298,11 @@ public sealed class AviatorCrowdTests(ITestOutputHelper output)
 
         // No name in two places: not a guest and a racer of the day.
         var day = Calendar.BusinessDayOf(new DateTimeOffset(2026, 11, 2, 21, 30, 0, Calendar.TimeZone.BaseUtcOffset));
-        var racers = CrowdNames.InUse(identities, AviatorGame.GameId, CrowdUseKind.Racers, Calendar.StartOf(day), uses, Calendar).Select(racer => racer.Id).ToHashSet();
+        var racers = CrowdNames.InUse(identities, AviatorSunPhungGame.GameId, CrowdUseKind.Racers, Calendar.StartOf(day), uses, Calendar).Select(racer => racer.Id).ToHashSet();
         Assert.InRange(racers.Count, 8, 40);
         var at = new DateTimeOffset(2026, 11, 2, 21, 30, 0, Calendar.TimeZone.BaseUtcOffset);
-        var seated = CrowdNames.InUse(identities, AviatorGame.GameId, CrowdUseKind.Seats, at, uses, Calendar).Select(guest => guest.Id).ToHashSet();
-        var standing = CrowdNames.InUse(identities, AviatorGame.GameId, CrowdUseKind.Guests, at, uses, Calendar).Select(guest => guest.Id).ToHashSet();
+        var seated = CrowdNames.InUse(identities, AviatorSunPhungGame.GameId, CrowdUseKind.Seats, at, uses, Calendar).Select(guest => guest.Id).ToHashSet();
+        var standing = CrowdNames.InUse(identities, AviatorSunPhungGame.GameId, CrowdUseKind.Guests, at, uses, Calendar).Select(guest => guest.Id).ToHashSet();
         Assert.Empty(seated.Intersect(standing));
         Assert.Empty(racers.Intersect(seated.Union(standing)));
     }
@@ -317,16 +318,16 @@ public sealed class AviatorCrowdTests(ITestOutputHelper output)
         {
             // About 20 s a round: 8 s of betting, 4 of the rest, the flight between.
             var at = from.AddSeconds(round * 20);
-            var names = CrowdNames.InUse(identities, AviatorGame.GameId, CrowdUseKind.Seats, at, uses, Calendar)
-                .Concat(CrowdNames.InUse(identities, AviatorGame.GameId, CrowdUseKind.Guests, at, uses, Calendar))
+            var names = CrowdNames.InUse(identities, AviatorSunPhungGame.GameId, CrowdUseKind.Seats, at, uses, Calendar)
+                .Concat(CrowdNames.InUse(identities, AviatorSunPhungGame.GameId, CrowdUseKind.Guests, at, uses, Calendar))
                 .Select(identity => new AviatorBot(identity.Id, $"guest{identity.Id}"))
                 .ToList();
             table.Begin(round, round, Betting, names);
             var placed = table.Advance(round, 8_000, null);
 
             // The flight of a mean round: the guests that left by 2.00.
-            var left = table.Advance(round, 8_000, SunPhungRules.Curve.MsOf(200) + (long)AviatorVirtualTable.TellGrace.TotalMilliseconds);
-            var frame = AviatorFrames.TotalsAndBets(table.Totals, table.Lines(200)).ToJsonString();
+            var left = table.Advance(round, 8_000, SunPhungRules.Curve.MsOf(200) + (long)AviatorSunPhungVirtualTable.TellGrace.TotalMilliseconds);
+            var frame = AviatorSunPhungFrames.TotalsAndBets(table.Totals, table.Lines(200)).ToJsonString();
             largestFrame = Math.Max(largestFrame, System.Text.Encoding.UTF8.GetByteCount(frame));
             atTable += names.Count;
             bettors += table.Totals.Bettors;
@@ -376,7 +377,7 @@ public sealed class AviatorCrowdTests(ITestOutputHelper output)
 
         return told;
 
-        void Tell(AviatorGuestNews news) => told.Add(AviatorFrames.TotalsAndBets(table.Totals, news.Lines).ToJsonString());
+        void Tell(AviatorSunPhungGuestNews news) => told.Add(AviatorSunPhungFrames.TotalsAndBets(table.Totals, news.Lines).ToJsonString());
     }
 
     private static string RepositoryRoot()

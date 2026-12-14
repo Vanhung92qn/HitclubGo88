@@ -1,9 +1,9 @@
 using System.Net.WebSockets;
 using Platform.GameHost.Realtime;
-using Platform.Protocol.Aviator;
+using Platform.Protocol.Aviator.SunPhung;
 using static Platform.GameHost.Realtime.SocketConnection;
 
-namespace Platform.GameHost.Games.Aviator;
+namespace Platform.GameHost.Games.Aviator.SunPhung;
 
 /// <summary>
 /// A zone watching Aviator, from its 1950 to its 1951 or the end of its session (<see cref="IZoneWatch"/>; docs/HOP-DONG-DUAL.md §2.5): what the
@@ -12,12 +12,12 @@ namespace Platform.GameHost.Games.Aviator;
 /// behind gets a fresh table (202) in place of what waits, never a close.
 /// </summary>
 /// <remarks>Versions are the narrator's: a table read at version V shows everything told up to V, so what waits up to V is dropped when it is shown, except a frame no table shows (a cash-out's, a refund's), kept and sent after the first table read once it was told: never after an older one.</remarks>
-internal sealed class AviatorWatcher : IZoneWatch
+internal sealed class AviatorSunPhungWatcher : IZoneWatch
 {
     /// <summary>Frames a zone may have waiting; with more it is behind.</summary>
     public const int MaxWaitingFrames = 32;
 
-    private readonly AviatorNarrator _narrator;
+    private readonly AviatorSunPhungNarrator _narrator;
     private readonly IZoneWatches _zone;
     private readonly Lock _gate = new();
     private readonly List<Narration> _waiting = [];
@@ -35,7 +35,7 @@ internal sealed class AviatorWatcher : IZoneWatch
     // 1 while a retry of its table waits out its pause.
     private int _retrying;
 
-    public AviatorWatcher(AviatorNarrator narrator, IZoneWatches zone, long playerId, string displayName)
+    public AviatorSunPhungWatcher(AviatorSunPhungNarrator narrator, IZoneWatches zone, long playerId, string displayName)
     {
         _narrator = narrator;
         _zone = zone;
@@ -44,7 +44,7 @@ internal sealed class AviatorWatcher : IZoneWatch
         Codec = zone.PushCodec;
     }
 
-    public string Plugin => AviatorWire.Plugin;
+    public string Plugin => AviatorSunPhungWire.Plugin;
 
     public long PlayerId { get; }
 

@@ -448,7 +448,7 @@ GCM, LVC, TVC).
 - Client ghi `phoneNumber` từ `ph` ở LVC:2201-2218 (sảnh) và TVC:463-474 (bàn).
 - Mọi khung có `ph` mang **cùng** giá trị: `ServerFrames.UserInfo` (sảnh và trang Live 305/306) và `XocDiaTuLinhFrames.UserInfo`.
 - Giá trị được đọc lại ở mỗi LogIn của socket.
-- Từ V492, `ServerFrames.UserInfo` có thêm ô `em` ngay sau `ph` (§4.5). `XocDiaTuLinhFrames.UserInfo`, `AviatorFrames.UserInfo`,
+- Từ V492, `ServerFrames.UserInfo` có thêm ô `em` ngay sau `ph` (§4.5). `XocDiaTuLinhFrames.UserInfo`, `AviatorSunPhungFrames.UserInfo`,
   `QilinFrames.UserInfo` không có `em`; vá #64 chỉ đọc `em` khi khung có ô đó.
 
 ### 4.2b Khoá get-bid `telegramBot` và vá client #63 (Pha 1f, 2026-11-25)

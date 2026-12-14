@@ -11,7 +11,7 @@ public sealed class JackpotFlightTests
         var source = new Seeded(506);
         for (var flight = 0; flight < 10_000; flight++)
         {
-            var events = SunPhungFlightScript.Of(SunPhungFlightScript.DrawSeed(source), jackpot: true).Events;
+            var events = SunPhungFlightScript.Of(RoundSeed.Draw(source), jackpot: true).Events;
             var feathers = events.Select((e, index) => (e, index)).Where(x => x.e.Kind == SunPhungFlightEventKind.Feather).ToList();
             Assert.Equal(SunPhungFlightScript.JackpotFeathers, feathers.Count);
             Assert.All(feathers, x => Assert.InRange(x.index, 1, SunPhungFlightScript.JackpotMoments));
@@ -47,7 +47,7 @@ public sealed class JackpotFlightTests
         var source = new Seeded(605);
         for (var flight = 0; flight < 10_000; flight++)
         {
-            Assert.Null(SunPhungFlightScript.Of(SunPhungFlightScript.DrawSeed(source)).FifthFeatherMs);
+            Assert.Null(SunPhungFlightScript.Of(RoundSeed.Draw(source)).FifthFeatherMs);
         }
     }
 
@@ -77,7 +77,7 @@ public sealed class JackpotFlightTests
         var source = new Seeded(17);
         for (var flight = 0; flight < 10_000; flight++)
         {
-            var script = SunPhungFlightScript.Of(SunPhungFlightScript.DrawSeed(source), jackpot: true);
+            var script = SunPhungFlightScript.Of(RoundSeed.Draw(source), jackpot: true);
             var fifth = script.FifthFeatherMs!.Value;
             var floor = SunPhungJackpotFlight.CrashFloor(script);
             Assert.True(SunPhungRules.Curve.MsOf(floor) > fifth + SunPhungJackpotFlight.LeadMs, "The crash comes after the fifth feather and its lead.");

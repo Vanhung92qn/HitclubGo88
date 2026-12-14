@@ -6,9 +6,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
 using Platform.GameHost.Games.Aviator;
+using Platform.GameHost.Games.Aviator.SunPhung;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Aviator;
-using Platform.Protocol.Aviator;
+using Platform.Protocol.Aviator.SunPhung;
 
 namespace Platform.GameHost.Tests;
 
@@ -51,16 +52,16 @@ public sealed partial class SocketGatewayTests
         Assert.Equal(player.PlayerId.ToString(System.Globalization.CultureInfo.InvariantCulture), own["uid"]!.GetValue<string>());
         Assert.Equal(Grant, own["As"]!["gold"]!.GetValue<long>());
 
-        var start = await ReceiveUntilAsync(socket, AviatorWire.StartGame);
+        var start = await ReceiveUntilAsync(socket, AviatorSunPhungWire.StartGame);
         var sid = start["sid"]!.GetValue<long>();
 
         await socket.SendAsync(AviatorBet(1, 10_000, 0));
-        var taken = await ReceiveUntilAsync(socket, AviatorWire.Bet);
+        var taken = await ReceiveUntilAsync(socket, AviatorSunPhungWire.Bet);
         Assert.Equal($$"""{"cmd":900,"eid":1,"b":10000,"m":{{Grant - 10_000}},"gid":506}""", taken.ToJsonString());
         await socket.SendAsync(AviatorBet(2, 20_000, 1.05));
-        await ReceiveUntilAsync(socket, AviatorWire.Bet);
+        await ReceiveUntilAsync(socket, AviatorSunPhungWire.Bet);
 
-        var list = await ReceiveUntilAsync(socket, AviatorWire.TotalsAndBets);
+        var list = await ReceiveUntilAsync(socket, AviatorSunPhungWire.TotalsAndBets);
         Assert.Equal(1, list["uC"]!.GetValue<long>());
 
         // The take-off, then the first moment of the sky, which starts the client's rate: at 1.00, nothing passing. And the
@@ -69,7 +70,7 @@ public sealed partial class SocketGatewayTests
         Assert.Equal("""{"cmd":912,"isR":0,"gid":506}""", takeOff.ToJsonString());
         if (late != AviatorLateLook.None)
         {
-            Assert.True(host.Services.GetRequiredKeyedService<IAviatorRoundStore>(AviatorGame.GameId) is LateNarration { Late: true });
+            Assert.True(host.Services.GetRequiredKeyedService<IAviatorRoundStore>(AviatorSunPhungGame.GameId) is LateNarration { Late: true });
         }
 
         Assert.Equal($$"""{"cmd":914,"sid":{{sid}},"cL":2,"aL":2,"bId":0,"aM":1,"aId":0,"gid":506}""", first.ToJsonString());
@@ -78,8 +79,8 @@ public sealed partial class SocketGatewayTests
         Assert.Equal(21_000, auto["wm"]!.GetValue<long>());
         Assert.Equal(Grant - 30_000 + 21_000, auto["m"]!.GetValue<long>());
 
-        await socket.SendAsync(AviatorFrame(new JsonObject { ["cmd"] = AviatorWire.CashOut, ["eid"] = 1 }));
-        var cashed = await ReceiveUntilAsync(socket, AviatorWire.CashOut);
+        await socket.SendAsync(AviatorFrame(new JsonObject { ["cmd"] = AviatorSunPhungWire.CashOut, ["eid"] = 1 }));
+        var cashed = await ReceiveUntilAsync(socket, AviatorSunPhungWire.CashOut);
         var rate = cashed["rs"]!.GetValue<double>();
         Assert.InRange(rate, 1.05, 1.29);
         var won = cashed["wm"]!.GetValue<long>();
@@ -92,16 +93,16 @@ public sealed partial class SocketGatewayTests
         var crash = await ReceiveUntilCrashAsync(socket);
         Assert.Equal(1.3, crash["aM"]!.GetValue<double>());
         Assert.Contains(crash["bId"]!.GetValue<long>(), new long[] { 3, 5 });
-        Assert.Equal("""{"cmd":907,"gid":506}""", (await ReceiveUntilAsync(socket, AviatorWire.EndGame)).ToJsonString());
+        Assert.Equal("""{"cmd":907,"gid":506}""", (await ReceiveUntilAsync(socket, AviatorSunPhungWire.EndGame)).ToJsonString());
 
         // A second cash-out of the panel: not paid twice and not answered, the client would draw a second win.
-        await socket.SendAsync(AviatorFrame(new JsonObject { ["cmd"] = AviatorWire.CashOut, ["eid"] = 1 }));
+        await socket.SendAsync(AviatorFrame(new JsonObject { ["cmd"] = AviatorSunPhungWire.CashOut, ["eid"] = 1 }));
         await socket.SendAsync(AviatorFrame(new JsonObject { ["cmd"] = 1954, ["limit"] = 6, ["skip"] = 0 }));
         JsonObject page;
         while (true)
         {
             page = (await socket.ReceiveAsync()).AsArray()[1]!.AsObject();
-            Assert.NotEqual(AviatorWire.CashOut, page["cmd"]!.GetValue<long>());
+            Assert.NotEqual(AviatorSunPhungWire.CashOut, page["cmd"]!.GetValue<long>());
             if (page["cmd"]!.GetValue<long>() == 1954)
             {
                 break;
@@ -128,9 +129,9 @@ public sealed partial class SocketGatewayTests
         var player = await host.SignUpAsync("aviator016", "aviatorlate1");
         await using var socket = await XGameAsync(host, player, json: false);
         await AviatorJoinAsync(socket);
-        await ReceiveUntilAsync(socket, AviatorWire.StartGame);
+        await ReceiveUntilAsync(socket, AviatorSunPhungWire.StartGame);
         await socket.SendAsync(AviatorBet(1, 20_000, 1.05));
-        await ReceiveUntilAsync(socket, AviatorWire.Bet);
+        await ReceiveUntilAsync(socket, AviatorSunPhungWire.Bet);
 
         // What of the round the client goes by, in the order it came, up to the end.
         var told = new List<string>();
@@ -142,23 +143,23 @@ public sealed partial class SocketGatewayTests
             {
                 switch (body["cmd"]?.GetValue<long>())
                 {
-                    case AviatorWire.StartFlying:
+                    case AviatorSunPhungWire.StartFlying:
                         told.Add("take-off");
                         break;
-                    case AviatorWire.Flying:
+                    case AviatorSunPhungWire.Flying:
                         told.Add(body["bId"]!.GetValue<long>() is 3 or 5 ? "crash" : "sky");
                         break;
-                    case AviatorWire.CashOut:
+                    case AviatorSunPhungWire.CashOut:
                         told.Add("paid");
                         break;
-                    case AviatorWire.EndGame:
+                    case AviatorSunPhungWire.EndGame:
                         told.Add("end");
                         break;
                 }
             }
         }
 
-        Assert.True(host.Services.GetRequiredKeyedService<IAviatorRoundStore>(AviatorGame.GameId) is LateNarration { Late: true });
+        Assert.True(host.Services.GetRequiredKeyedService<IAviatorRoundStore>(AviatorSunPhungGame.GameId) is LateNarration { Late: true });
         var sky = told.Count(moment => moment == "sky");
         if (crashRate == 130)
         {
@@ -180,18 +181,18 @@ public sealed partial class SocketGatewayTests
         var player = await host.SignUpAsync("aviator002", "aviatorshow2");
         await using var socket = await XGameAsync(host, player, json: true);
         await AviatorJoinAsync(socket);
-        await ReceiveUntilAsync(socket, AviatorWire.StartGame);
+        await ReceiveUntilAsync(socket, AviatorSunPhungWire.StartGame);
 
         await socket.SendAsync(AviatorBet(1, 10_000, 0));
-        await ReceiveUntilAsync(socket, AviatorWire.Bet);
+        await ReceiveUntilAsync(socket, AviatorSunPhungWire.Bet);
 
         // On the ground: words, no money.
-        await socket.SendAsync(AviatorFrame(new JsonObject { ["cmd"] = AviatorWire.CashOut, ["eid"] = 1 }));
-        Assert.Equal(AviatorMessages.NotFlying, (await ReceiveUntilAsync(socket, 1))["mgs"]!.GetValue<string>());
+        await socket.SendAsync(AviatorFrame(new JsonObject { ["cmd"] = AviatorSunPhungWire.CashOut, ["eid"] = 1 }));
+        Assert.Equal(AviatorSunPhungMessages.NotFlying, (await ReceiveUntilAsync(socket, 1))["mgs"]!.GetValue<string>());
 
         await ReceiveUntilCrashAsync(socket);
-        await socket.SendAsync(AviatorFrame(new JsonObject { ["cmd"] = AviatorWire.CashOut, ["eid"] = 1 }));
-        Assert.Equal(AviatorMessages.Dead, (await ReceiveUntilAsync(socket, 1))["mgs"]!.GetValue<string>());
+        await socket.SendAsync(AviatorFrame(new JsonObject { ["cmd"] = AviatorSunPhungWire.CashOut, ["eid"] = 1 }));
+        Assert.Equal(AviatorSunPhungMessages.Dead, (await ReceiveUntilAsync(socket, 1))["mgs"]!.GetValue<string>());
         Assert.Equal(Grant - 10_000, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct));
     }
 
@@ -202,9 +203,9 @@ public sealed partial class SocketGatewayTests
         var player = await host.SignUpAsync("aviator003", "aviatorshow3");
         var socket = await XGameAsync(host, player, json: true);
         await AviatorJoinAsync(socket);
-        await ReceiveUntilAsync(socket, AviatorWire.StartGame);
+        await ReceiveUntilAsync(socket, AviatorSunPhungWire.StartGame);
         await socket.SendAsync(AviatorBet(1, 10_000, 1.1));
-        await ReceiveUntilAsync(socket, AviatorWire.Bet);
+        await ReceiveUntilAsync(socket, AviatorSunPhungWire.Bet);
         await socket.DisposeAsync();
 
         var paid = false;
@@ -231,7 +232,7 @@ public sealed partial class SocketGatewayTests
         {
             var frame = (await socket.ReceiveAsync()).AsArray()[1]!.AsObject();
             var text = frame.ToJsonString();
-            if (frame["cmd"]!.GetValue<long>() == AviatorWire.Flying && frame["bId"]!.GetValue<long>() is 3 or 5)
+            if (frame["cmd"]!.GetValue<long>() == AviatorSunPhungWire.Flying && frame["bId"]!.GetValue<long>() is 3 or 5)
             {
                 Assert.Equal(1.37, frame["aM"]!.GetValue<double>());
                 break;
@@ -239,7 +240,7 @@ public sealed partial class SocketGatewayTests
 
             seen++;
             Assert.DoesNotContain("crash", text, StringComparison.OrdinalIgnoreCase);
-            if (frame["cmd"]!.GetValue<long>() == AviatorWire.Flying)
+            if (frame["cmd"]!.GetValue<long>() == AviatorSunPhungWire.Flying)
             {
                 Assert.True(frame["aM"]!.GetValue<double>() < 1.37, text);
             }
@@ -259,10 +260,10 @@ public sealed partial class SocketGatewayTests
         var player = await host.SignUpAsync("aviator005", "aviatorshow5");
         await using var socket = await XGameAsync(host, player, json: true);
         await AviatorJoinAsync(socket);
-        await ReceiveUntilAsync(socket, AviatorWire.StartGame);
+        await ReceiveUntilAsync(socket, AviatorSunPhungWire.StartGame);
         await socket.SendAsync(AviatorBet(2, 5_000, 0));
-        await ReceiveUntilAsync(socket, AviatorWire.Bet);
-        await ReceiveUntilAsync(socket, AviatorWire.Flying);
+        await ReceiveUntilAsync(socket, AviatorSunPhungWire.Bet);
+        await ReceiveUntilAsync(socket, AviatorSunPhungWire.Flying);
 
         await using var again = await XGameAsync(host, player, json: true);
         var table = await AviatorJoinAsync(again);
@@ -283,13 +284,13 @@ public sealed partial class SocketGatewayTests
         await using var otherSocket = await XGameAsync(host, other, json: true);
         await AviatorJoinAsync(ownerSocket);
         await AviatorJoinAsync(otherSocket);
-        await ReceiveUntilAsync(ownerSocket, AviatorWire.StartGame);
+        await ReceiveUntilAsync(ownerSocket, AviatorSunPhungWire.StartGame);
 
         // From the same round on: what came before its start may hold the last round's end.
-        await ReceiveUntilAsync(otherSocket, AviatorWire.StartGame);
+        await ReceiveUntilAsync(otherSocket, AviatorSunPhungWire.StartGame);
         await ownerSocket.SendAsync(AviatorBet(1, 10_000, 1.05));
-        await ReceiveUntilAsync(ownerSocket, AviatorWire.Bet);
-        var paid = await ReceiveUntilAsync(ownerSocket, AviatorWire.CashOut);
+        await ReceiveUntilAsync(ownerSocket, AviatorSunPhungWire.Bet);
+        var paid = await ReceiveUntilAsync(ownerSocket, AviatorSunPhungWire.CashOut);
         Assert.Equal(10_500, paid["wm"]!.GetValue<long>());
 
         // 🔴 900 and 1952 set the gold on whoever reads them, uid unread (AviatorDataManager.ts:147-157).
@@ -298,14 +299,14 @@ public sealed partial class SocketGatewayTests
         {
             var body = (await otherSocket.ReceiveAsync()).AsArray()[1]!.AsObject();
             var cmd = body["cmd"]!.GetValue<long>();
-            Assert.NotEqual(AviatorWire.Bet, cmd);
-            Assert.NotEqual(AviatorWire.CashOut, cmd);
-            if (cmd == AviatorWire.OtherCashOut)
+            Assert.NotEqual(AviatorSunPhungWire.Bet, cmd);
+            Assert.NotEqual(AviatorSunPhungWire.CashOut, cmd);
+            if (cmd == AviatorSunPhungWire.OtherCashOut)
             {
                 Assert.Equal("""{"cmd":1955,"rt":1.05,"wm":10500,"gid":506}""", body.ToJsonString());
                 bubbles++;
             }
-            else if (cmd == AviatorWire.EndGame)
+            else if (cmd == AviatorSunPhungWire.EndGame)
             {
                 break;
             }
@@ -331,14 +332,14 @@ public sealed partial class SocketGatewayTests
                 sockets.Add(socket);
             }
 
-            await ReceiveUntilAsync(sockets[0], AviatorWire.StartGame);
+            await ReceiveUntilAsync(sockets[0], AviatorSunPhungWire.StartGame);
             foreach (var socket in sockets)
             {
                 await socket.SendAsync(AviatorBet(1, 10_000, 0));
-                await ReceiveUntilAsync(socket, AviatorWire.Bet);
+                await ReceiveUntilAsync(socket, AviatorSunPhungWire.Bet);
             }
 
-            await ReceiveUntilAsync(sockets[0], AviatorWire.Flying);
+            await ReceiveUntilAsync(sockets[0], AviatorSunPhungWire.Flying);
             var clock = System.Diagnostics.Stopwatch.StartNew();
 
             // One after another first, a hand at a time, the sky going on: what one player feels.
@@ -346,8 +347,8 @@ public sealed partial class SocketGatewayTests
             foreach (var socket in sockets.Take(15))
             {
                 var at = clock.Elapsed;
-                await socket.SendAsync(AviatorFrame(new JsonObject { ["cmd"] = AviatorWire.CashOut, ["eid"] = 1 }));
-                await ReceiveUntilAsync(socket, AviatorWire.CashOut);
+                await socket.SendAsync(AviatorFrame(new JsonObject { ["cmd"] = AviatorSunPhungWire.CashOut, ["eid"] = 1 }));
+                await ReceiveUntilAsync(socket, AviatorSunPhungWire.CashOut);
                 alone.Add((clock.Elapsed - at).TotalMilliseconds);
             }
 
@@ -355,8 +356,8 @@ public sealed partial class SocketGatewayTests
             var together = await Task.WhenAll(sockets.Skip(15).Select(async socket =>
             {
                 var at = clock.Elapsed;
-                await socket.SendAsync(AviatorFrame(new JsonObject { ["cmd"] = AviatorWire.CashOut, ["eid"] = 1 }));
-                await ReceiveUntilAsync(socket, AviatorWire.CashOut);
+                await socket.SendAsync(AviatorFrame(new JsonObject { ["cmd"] = AviatorSunPhungWire.CashOut, ["eid"] = 1 }));
+                await ReceiveUntilAsync(socket, AviatorSunPhungWire.CashOut);
                 return (clock.Elapsed - at).TotalMilliseconds;
             }));
 
@@ -381,10 +382,10 @@ public sealed partial class SocketGatewayTests
         var player = await host.SignUpAsync("aviator013", "aviatorshow13");
         await using var socket = await XGameAsync(host, player, json: true);
         await AviatorJoinAsync(socket);
-        await ReceiveUntilAsync(socket, AviatorWire.StartGame);
+        await ReceiveUntilAsync(socket, AviatorSunPhungWire.StartGame);
         await socket.SendAsync(AviatorBet(1, 10_000, 0));
-        await ReceiveUntilAsync(socket, AviatorWire.Bet);
-        await ReceiveUntilAsync(socket, AviatorWire.Flying);
+        await ReceiveUntilAsync(socket, AviatorSunPhungWire.Bet);
+        await ReceiveUntilAsync(socket, AviatorSunPhungWire.Flying);
 
         // The round frozen as a driver that lost it would: its next step is the refund.
         await using (var freeze = host.Db.Admin.CreateCommand("UPDATE game.aviator_round SET status = 5 WHERE game_id = 506 AND status = 2"))
@@ -395,7 +396,7 @@ public sealed partial class SocketGatewayTests
         // The table first, its balance read after the refund; then the words no table says, kept through it.
         await ReceiveUntilAsync(socket, 202);
         Assert.Equal(Grant, (await ReceiveUntilAsync(socket, 100))["As"]!["gold"]!.GetValue<long>());
-        Assert.Equal(AviatorMessages.Voided, (await ReceiveUntilAsync(socket, 1))["mgs"]!.GetValue<string>());
+        Assert.Equal(AviatorSunPhungMessages.Voided, (await ReceiveUntilAsync(socket, 1))["mgs"]!.GetValue<string>());
     }
 
     /// <summary>
@@ -410,14 +411,14 @@ public sealed partial class SocketGatewayTests
         var player = await host.SignUpAsync("aviator014", "aviatorshow14");
         await using var socket = await XGameAsync(host, player, json: true);
         await AviatorJoinAsync(socket);
-        await ReceiveUntilAsync(socket, AviatorWire.StartGame);
+        await ReceiveUntilAsync(socket, AviatorSunPhungWire.StartGame);
         await socket.SendAsync(AviatorBet(1, 10_000, 0));
-        await ReceiveUntilAsync(socket, AviatorWire.Bet);
-        await ReceiveUntilAsync(socket, AviatorWire.Flying);
+        await ReceiveUntilAsync(socket, AviatorSunPhungWire.Bet);
+        await ReceiveUntilAsync(socket, AviatorSunPhungWire.Flying);
 
         // Its 1950's table first, as a socket's loop answers it: from then on the zone follows the narration turn by turn.
         var zone = new InlineZone();
-        using var watcher = host.Services.GetRequiredService<AviatorNarrator>().Watch(player.PlayerId, "aviatorshow14", zone);
+        using var watcher = host.Services.GetRequiredService<AviatorSunPhungNarrator>().Watch(player.PlayerId, "aviatorshow14", zone);
         await zone.Turn(() => watcher.AnswerAsync(zone.PushCodec, Ct));
         var since = zone.Frames.Count;
         Assert.Equal(202, InlineZone.Cmd(zone.Frames[0]));
@@ -433,7 +434,7 @@ public sealed partial class SocketGatewayTests
         var told = InlineZone.AssertAfterTable(frames, since, 202, IsVoided);
         Assert.Equal(Grant, told.Single(frame => InlineZone.Cmd(frame) == 100)[1]!["As"]!["gold"]!.GetValue<long>());
 
-        static bool IsVoided(JsonArray frame) => InlineZone.Cmd(frame) == 1 && frame[1]!["mgs"]?.GetValue<string>() == AviatorMessages.Voided;
+        static bool IsVoided(JsonArray frame) => InlineZone.Cmd(frame) == 1 && frame[1]!["mgs"]?.GetValue<string>() == AviatorSunPhungMessages.Voided;
     }
 
     /// <summary>
@@ -450,15 +451,15 @@ public sealed partial class SocketGatewayTests
         var player = await host.SignUpAsync("aviator015", "aviatorshow15");
         await using var socket = await XGameAsync(host, player, json: true);
         await AviatorJoinAsync(socket);
-        await ReceiveUntilAsync(socket, AviatorWire.StartGame);
+        await ReceiveUntilAsync(socket, AviatorSunPhungWire.StartGame);
         await socket.SendAsync(AviatorBet(1, 10_000, 0));
-        await ReceiveUntilAsync(socket, AviatorWire.Bet);
-        await ReceiveUntilAsync(socket, AviatorWire.Flying);
+        await ReceiveUntilAsync(socket, AviatorSunPhungWire.Bet);
+        await ReceiveUntilAsync(socket, AviatorSunPhungWire.Flying);
 
         using var wait = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         wait.CancelAfter(TimeSpan.FromSeconds(30));
         var zone = new InlineZone();
-        using var watcher = host.Services.GetRequiredService<AviatorNarrator>().Watch(player.PlayerId, "aviatorshow15", zone);
+        using var watcher = host.Services.GetRequiredService<AviatorSunPhungNarrator>().Watch(player.PlayerId, "aviatorshow15", zone);
         Task held;
         try
         {
@@ -492,14 +493,14 @@ public sealed partial class SocketGatewayTests
         var told = InlineZone.AssertAfterNextTable(frames, 202, IsVoided);
         Assert.Equal(Grant, told.Single(frame => InlineZone.Cmd(frame) == 100)[1]!["As"]!["gold"]!.GetValue<long>());
 
-        static bool IsVoided(JsonArray frame) => InlineZone.Cmd(frame) == 1 && frame[1]!["mgs"]?.GetValue<string>() == AviatorMessages.Voided;
+        static bool IsVoided(JsonArray frame) => InlineZone.Cmd(frame) == 1 && frame[1]!["mgs"]?.GetValue<string>() == AviatorSunPhungMessages.Voided;
     }
 
     [Fact]
     public async Task A_closed_aviator_is_answered_with_its_maintenance_screen()
     {
         await using var host = await AviatorHostAsync(crashRate: 200);
-        await new GameSwitchStore(host.Db.App).SetAsync(AviatorGame.GameId, open: false, "the tests", "closed", Ct);
+        await new GameSwitchStore(host.Db.App).SetAsync(AviatorSunPhungGame.GameId, open: false, "the tests", "closed", Ct);
         var player = await host.SignUpAsync("aviator006", "aviatorshow6");
         await using var socket = await XGameAsync(host, player, json: true);
 
@@ -534,10 +535,10 @@ public sealed partial class SocketGatewayTests
         await socket.SendAsync(AviatorFrame(new JsonObject { ["cmd"] = 102, ["mgs"] = "len di" }));
         Assert.Equal("""{"cmd":102,"dn":"aviatorshow8","mgs":"len di","gid":506}""", (await ReceiveUntilAsync(socket, 102)).ToJsonString());
 
-        await ReceiveUntilAsync(socket, AviatorWire.StartGame);
+        await ReceiveUntilAsync(socket, AviatorSunPhungWire.StartGame);
         await socket.SendAsync(AviatorBet(1, 10_000, 1.02));
-        await ReceiveUntilAsync(socket, AviatorWire.Bet);
-        await ReceiveUntilAsync(socket, AviatorWire.CashOut);
+        await ReceiveUntilAsync(socket, AviatorSunPhungWire.Bet);
+        await ReceiveUntilAsync(socket, AviatorSunPhungWire.CashOut);
         await socket.SendAsync(AviatorFrame(new JsonObject { ["cmd"] = 103, ["eid"] = 1 }));
 
         var brag = await ReceiveUntilAsync(socket, 102);
@@ -574,14 +575,14 @@ public sealed partial class SocketGatewayTests
         var player = await host.SignUpAsync("aviator010", "aviatorshow10");
         await using var socket = await XGameAsync(host, player, json: true);
         await AviatorJoinAsync(socket);
-        await ReceiveUntilAsync(socket, AviatorWire.StartGame);
+        await ReceiveUntilAsync(socket, AviatorSunPhungWire.StartGame);
 
         await socket.SendAsync(AviatorBet(3, 1_000, 0));
-        Assert.Equal(AviatorMessages.BadData, (await ReceiveUntilAsync(socket, 1))["mgs"]!.GetValue<string>());
+        Assert.Equal(AviatorSunPhungMessages.BadData, (await ReceiveUntilAsync(socket, 1))["mgs"]!.GetValue<string>());
         await socket.SendAsync(AviatorBet(1, 500, 0));
-        Assert.Equal(AviatorMessages.BadStake, (await ReceiveUntilAsync(socket, 1))["mgs"]!.GetValue<string>());
+        Assert.Equal(AviatorSunPhungMessages.BadStake, (await ReceiveUntilAsync(socket, 1))["mgs"]!.GetValue<string>());
         await socket.SendAsync(AviatorBet(1, 1_000, 1.005));
-        Assert.Equal(AviatorMessages.BadData, (await ReceiveUntilAsync(socket, 1))["mgs"]!.GetValue<string>());
+        Assert.Equal(AviatorSunPhungMessages.BadData, (await ReceiveUntilAsync(socket, 1))["mgs"]!.GetValue<string>());
         Assert.Equal(Grant, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct));
     }
 
@@ -622,7 +623,7 @@ public sealed partial class SocketGatewayTests
 
                 switch (body["cmd"]!.GetValue<long>())
                 {
-                    case AviatorWire.StartGame:
+                    case AviatorSunPhungWire.StartGame:
                         started = true;
                         if (!betSent && guestLines > 0)
                         {
@@ -631,7 +632,7 @@ public sealed partial class SocketGatewayTests
                         }
 
                         break;
-                    case AviatorWire.TotalsAndBets:
+                    case AviatorSunPhungWire.TotalsAndBets:
                         foreach (var line in body["r"]!.AsArray())
                         {
                             var uid = line!["uid"]!.GetValue<string>();
@@ -646,20 +647,20 @@ public sealed partial class SocketGatewayTests
                         }
 
                         break;
-                    case AviatorWire.OtherCashOut:
+                    case AviatorSunPhungWire.OtherCashOut:
                         Assert.True(AviatorRateOf(body["rt"]!) <= 1.5, body.ToJsonString());
                         bubbles++;
                         break;
 
                     // 🔴 Frames that set the gold on whoever reads them: this player's own alone.
-                    case AviatorWire.Bet:
+                    case AviatorSunPhungWire.Bet:
                         betsTaken++;
                         Assert.Equal(Grant - 10_000, body["m"]!.GetValue<long>());
                         break;
-                    case AviatorWire.CashOut:
+                    case AviatorSunPhungWire.CashOut:
                         Assert.Fail($"A cash-out told to a player that did not cash out: {body.ToJsonString()}");
                         break;
-                    case AviatorWire.EndGame:
+                    case AviatorSunPhungWire.EndGame:
                         ended = started;
                         break;
                 }
@@ -671,8 +672,8 @@ public sealed partial class SocketGatewayTests
         Assert.Equal(1, betsTaken);
 
         // Who is in the room: the player first, the guests with money of theirs; the count says as many.
-        await socket.SendAsync(AviatorFrame(new JsonObject { ["cmd"] = AviatorWire.Players, ["L"] = 9, ["S"] = 0 }));
-        var room = (await ReceiveFrameAsync(socket, AviatorWire.Players))["ps"]!.AsArray();
+        await socket.SendAsync(AviatorFrame(new JsonObject { ["cmd"] = AviatorSunPhungWire.Players, ["L"] = 9, ["S"] = 0 }));
+        var room = (await ReceiveFrameAsync(socket, AviatorSunPhungWire.Players))["ps"]!.AsArray();
         Assert.Equal(playerUid, room[0]!["uid"]!.GetValue<string>());
         Assert.True(room.Count > 1, room.ToJsonString());
         Assert.All(room.Skip(1), line =>
@@ -694,8 +695,8 @@ public sealed partial class SocketGatewayTests
         Assert.Equal(1, top[0]!["r"]!.GetValue<long>());
 
         // The guests talked: what the next table's history shows.
-        await socket.SendAsync(AviatorFrame(new JsonObject { ["cmd"] = AviatorWire.ChatHistory }));
-        Assert.NotEmpty((await ReceiveFrameAsync(socket, AviatorWire.ChatHistory))["d"]!.AsArray());
+        await socket.SendAsync(AviatorFrame(new JsonObject { ["cmd"] = AviatorSunPhungWire.ChatHistory }));
+        Assert.NotEmpty((await ReceiveFrameAsync(socket, AviatorSunPhungWire.ChatHistory))["d"]!.AsArray());
 
         // 🔴 Not one row, nor one entry, of a guest: its money is the host's memory.
         var crowd = string.Join(',', names);
@@ -731,20 +732,20 @@ public sealed partial class SocketGatewayTests
         await AviatorJoinAsync(socket);
 
         // An order for the round taking bets: 1.25, against the 9.00 drawn.
-        await ReceiveUntilAsync(socket, AviatorWire.StartGame);
+        await ReceiveUntilAsync(socket, AviatorSunPhungWire.StartGame);
         Assert.Equal("ground", await AviatorSetCrashAsync(host, 125));
         await socket.SendAsync(AviatorBet(1, 10_000, 0));
-        await ReceiveUntilAsync(socket, AviatorWire.Bet);
+        await ReceiveUntilAsync(socket, AviatorSunPhungWire.Bet);
         var crash = await ReceiveUntilCrashAsync(socket);
         Assert.Equal(1.25, AviatorRateOf(crash["aM"]!));
         Assert.Equal(Grant - 10_000, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct));
 
         // The next: 9.00 drawn, moved in flight, 3 s ahead of the bird.
-        await ReceiveUntilAsync(socket, AviatorWire.StartGame);
+        await ReceiveUntilAsync(socket, AviatorSunPhungWire.StartGame);
         await socket.SendAsync(AviatorBet(1, 10_000, 0));
-        await ReceiveUntilAsync(socket, AviatorWire.Bet);
-        await ReceiveUntilAsync(socket, AviatorWire.StartFlying);
-        await ReceiveUntilAsync(socket, AviatorWire.Flying);
+        await ReceiveUntilAsync(socket, AviatorSunPhungWire.Bet);
+        await ReceiveUntilAsync(socket, AviatorSunPhungWire.StartFlying);
+        await ReceiveUntilAsync(socket, AviatorSunPhungWire.Flying);
         var flown = await host.Db.ScalarAsync<long>("SELECT floor(extract(epoch FROM clock_timestamp() - flying_at) * 1000)::bigint FROM game.aviator_round ORDER BY gn DESC LIMIT 1");
         var moved = SunPhungRules.Curve.AtMs(flown + 3_000);
         Assert.Equal("flight", await AviatorSetCrashAsync(host, moved));
@@ -773,20 +774,20 @@ public sealed partial class SocketGatewayTests
         var player = await host.SignUpAsync(json ? "aviator011" : "aviator010", "aviatorpops1");
         await using var socket = await XGameAsync(host, player, json);
         await AviatorJoinAsync(socket);
-        Assert.Equal(50_000_000, (await ReceiveFrameAsync(socket, AviatorWire.JackpotMeter))["ba"]!.GetValue<long>());
+        Assert.Equal(50_000_000, (await ReceiveFrameAsync(socket, AviatorSunPhungWire.JackpotMeter))["ba"]!.GetValue<long>());
 
-        await ReceiveUntilAsync(socket, AviatorWire.StartGame);
+        await ReceiveUntilAsync(socket, AviatorSunPhungWire.StartGame);
         await socket.SendAsync(AviatorBet(1, 10_000, 0));
-        await ReceiveUntilAsync(socket, AviatorWire.Bet);
-        Assert.True((await new AviatorJackpotAsker(host.Db.App, AviatorGame.GameId).AskAsync(AviatorGame.GameId, 0, "admin:owner", null, Ct)).Stands);
+        await ReceiveUntilAsync(socket, AviatorSunPhungWire.Bet);
+        Assert.True((await new AviatorJackpotAsker(host.Db.App, AviatorSunPhungGame.GameId).AskAsync(AviatorSunPhungGame.GameId, 0, "admin:owner", null, Ct)).Stands);
 
         // Five feathers, then the crash: past the floor the fifth feather sets, above the 1.20 drawn. The take-off before them all.
         var (tookOff, feathers) = (false, 0);
         JsonObject crash;
         while (true)
         {
-            var moment = await ReceiveFrameAsync(socket, AviatorWire.Flying, AviatorWire.StartFlying);
-            if (moment["cmd"]!.GetValue<long>() == AviatorWire.StartFlying)
+            var moment = await ReceiveFrameAsync(socket, AviatorSunPhungWire.Flying, AviatorSunPhungWire.StartFlying);
+            if (moment["cmd"]!.GetValue<long>() == AviatorSunPhungWire.StartFlying)
             {
                 tookOff = true;
                 continue;
@@ -807,15 +808,15 @@ public sealed partial class SocketGatewayTests
         Assert.True(rate > 120);
         Assert.Equal(rate / 100.0, AviatorRateOf(crash["aM"]!));
 
-        await ReceiveFrameAsync(socket, AviatorWire.EndGame);
-        var popped = await ReceiveFrameAsync(socket, AviatorWire.Jackpot);
+        await ReceiveFrameAsync(socket, AviatorSunPhungWire.EndGame);
+        var popped = await ReceiveFrameAsync(socket, AviatorSunPhungWire.Jackpot);
         var pool = 50_000_000 + (10_000L * 650 / 10_000);
         var uid = player.PlayerId.ToString(CultureInfo.InvariantCulture);
         var balance = await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct);
         Assert.Equal(Grant - 10_000 + Payout.Won(10_000, rate) + pool, balance);
         Assert.Equal($$"""[{"uid":"{{uid}}","jW":{{pool}}}]""", popped["Jws"]!.ToJsonString());
         Assert.Equal($$"""[{"uid":"{{uid}}","m":{{balance}}}]""", popped["ps"]!.ToJsonString());
-        Assert.Equal(50_000_000, (await ReceiveFrameAsync(socket, AviatorWire.JackpotMeter))["ba"]!.GetValue<long>());
+        Assert.Equal(50_000_000, (await ReceiveFrameAsync(socket, AviatorSunPhungWire.JackpotMeter))["ba"]!.GetValue<long>());
 
         await socket.SendAsync(AviatorFrame(new JsonObject { ["cmd"] = 1963, ["limit"] = 5, ["skip"] = 0 }));
         var history = await ReceiveFrameAsync(socket, 1963);
@@ -832,9 +833,9 @@ public sealed partial class SocketGatewayTests
 
     private static readonly IReadOnlyDictionary<string, string> AviatorSmallCrowd = new Dictionary<string, string>
     {
-        [AviatorBotOptions.EnabledKey] = "true",
-        [AviatorBotOptions.ChatEnabledKey] = "true",
-        [AviatorBotOptions.VirtualTopEnabledKey] = "true",
+        [AviatorSunPhungBotOptions.EnabledKey] = "true",
+        [AviatorSunPhungBotOptions.ChatEnabledKey] = "true",
+        [AviatorSunPhungBotOptions.VirtualTopEnabledKey] = "true",
         ["Crowd:Reserve"] = SmallCrowdNames.ToString(CultureInfo.InvariantCulture),
         ["Crowd:Uses:506:Seats:Size"] = "6",
         ["Crowd:Uses:506:Seats:StayMinutes"] = "20",
@@ -868,12 +869,12 @@ public sealed partial class SocketGatewayTests
         var host = await HostAsync(settings: settings, services: registered =>
         {
             // In place of the host's own, under its key (the last registration is the one resolved).
-            registered.AddKeyedSingleton(AviatorGame.GameId, new AviatorOptions(AviatorGame.GameId, QuickAviatorRounds, CrashPoint.DefaultEdgeBp, SunPhungRules.Version));
-            registered.AddKeyedSingleton<IRandomSource>(AviatorGame.GameId, (_, _) => new CrashAt(crashRate));
-            hold?.Wrap<IAviatorRoundStore>(registered, AviatorGame.GameId);
+            registered.AddKeyedSingleton(AviatorSunPhungGame.GameId, new AviatorOptions(AviatorSunPhungGame.GameId, QuickAviatorRounds, CrashPoint.DefaultEdgeBp, SunPhungRules.Version));
+            registered.AddKeyedSingleton<IRandomSource>(AviatorSunPhungGame.GameId, (_, _) => new CrashAt(crashRate));
+            hold?.Wrap<IAviatorRoundStore>(registered, AviatorSunPhungGame.GameId);
             services?.Invoke(registered);
         });
-        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(AviatorGame.GameId, open: true, "the tests", "open for the tests", Ct));
+        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(AviatorSunPhungGame.GameId, open: true, "the tests", "open for the tests", Ct));
         host.Clock.Advance(TimeSpan.FromMinutes(2));
         return host;
     }
@@ -901,7 +902,7 @@ public sealed partial class SocketGatewayTests
     private static JsonArray AviatorFrame(JsonObject body) => Frame(6, "XGame", "SunPhungPlugin", body);
 
     private static JsonArray AviatorBet(int panel, long stake, double rate) =>
-        AviatorFrame(new JsonObject { ["cmd"] = AviatorWire.Bet, ["eid"] = panel, ["v"] = stake, ["mul"] = rate });
+        AviatorFrame(new JsonObject { ["cmd"] = AviatorSunPhungWire.Bet, ["eid"] = panel, ["v"] = stake, ["mul"] = rate });
 
     /// <summary>1950: answered 1950, then the table (202), returned.</summary>
     private static async Task<JsonObject> AviatorJoinAsync(TestSocket socket)
@@ -915,7 +916,7 @@ public sealed partial class SocketGatewayTests
     /// The take-off (912), the first moment of the sky (914) and the automatic rate's payment (1952), each the first of its command, in
     /// the order the client needs: it takes a payment only in the air, which 912 then a 914 put it in (AviatorGamePlay.ts:153-165,
     /// AviatorGamePlayBetDefault.ts:537-538) — however late the narrator looked, it tells the sky it catches up on before the bets it
-    /// reads (AviatorNarrator.StepAsync).
+    /// reads (AviatorSunPhungNarrator.StepAsync).
     /// </summary>
     private static async Task<(JsonObject TakeOff, JsonObject First, JsonObject Auto)> AviatorTakeOffAsync(TestSocket socket)
     {
@@ -932,14 +933,14 @@ public sealed partial class SocketGatewayTests
 
             switch (body["cmd"]?.GetValue<long>())
             {
-                case AviatorWire.StartFlying:
+                case AviatorSunPhungWire.StartFlying:
                     takeOff ??= body;
                     break;
-                case AviatorWire.Flying when first is null:
+                case AviatorSunPhungWire.Flying when first is null:
                     Assert.True(takeOff is not null, "A moment of the sky came before the take-off: " + body.ToJsonString());
                     first = body;
                     break;
-                case AviatorWire.CashOut when auto is null:
+                case AviatorSunPhungWire.CashOut when auto is null:
                     Assert.True(first is not null, $"The payment came before the bird was in the air (take-off {takeOff}): " + body.ToJsonString());
                     auto = body;
                     break;
@@ -984,9 +985,9 @@ public sealed partial class SocketGatewayTests
         public static Action<IServiceCollection>? For(AviatorLateLook mode) =>
             mode == AviatorLateLook.None ? null : services =>
             {
-                var own = services.Last(service => service.ServiceType == typeof(IAviatorRoundStore) && Equals(service.ServiceKey, AviatorGame.GameId));
+                var own = services.Last(service => service.ServiceType == typeof(IAviatorRoundStore) && Equals(service.ServiceKey, AviatorSunPhungGame.GameId));
                 services.AddKeyedSingleton<IAviatorRoundStore>(
-                    AviatorGame.GameId,
+                    AviatorSunPhungGame.GameId,
                     (provider, key) => new LateNarration((IAviatorRoundStore)own.KeyedImplementationFactory!(provider, key), mode));
             };
 
@@ -1034,7 +1035,7 @@ public sealed partial class SocketGatewayTests
 
             // The bets the take-off look read are old enough to be read again, as a late look's are (the narrator reads them every BetsTold, on
             // real time): the payment is told in this look, not the next.
-            await Task.Delay(AviatorNarrator.BetsTold, cancellationToken);
+            await Task.Delay(AviatorSunPhungNarrator.BetsTold, cancellationToken);
             Late = true;
             return await store.ReadLatestViewAsync(cancellationToken);
         }
@@ -1097,7 +1098,7 @@ public sealed partial class SocketGatewayTests
     {
         while (true)
         {
-            var moment = await ReceiveUntilAsync(socket, AviatorWire.Flying);
+            var moment = await ReceiveUntilAsync(socket, AviatorSunPhungWire.Flying);
             if (moment["bId"]!.GetValue<long>() is 3 or 5)
             {
                 return moment;

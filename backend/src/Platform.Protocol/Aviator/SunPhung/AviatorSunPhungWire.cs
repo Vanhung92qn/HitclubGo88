@@ -1,11 +1,11 @@
-namespace Platform.Protocol.Aviator;
+namespace Platform.Protocol.Aviator.SunPhung;
 
 /// <summary>
 /// Where Aviator travels and its command numbers, as the client spells them (docs/HOP-DONG-AVIATOR.md). Its socket says zone
 /// "XGame", which the gateway serves where it serves the Dual zone (DualWire.XGameZone), plugin <see cref="Plugin"/>, JSON
 /// (AviatorNetWorkHandler.ts:73-74, 166). Client sources under Client/assets/aviator/_restored_scripts/.
 /// </summary>
-public static class AviatorWire
+public static class AviatorSunPhungWire
 {
     /// <summary>GameID.AVIATOR (Client/assets/base/_restored_scripts/r000/Define.ts:426).</summary>
     public const long GameId = 506;
@@ -46,7 +46,7 @@ public static class AviatorWire
 }
 
 /// <summary><c>gS</c> of a table (AviatorController.ts:112-117, 187): below 4 the client counts its rest and moves to betting by itself.</summary>
-public enum AviatorTablePhase
+public enum AviatorSunPhungTablePhase
 {
     Rest = 3,
     Betting = 4,
@@ -55,41 +55,41 @@ public enum AviatorTablePhase
 }
 
 /// <summary>One moment of the sky on the wire: <c>cL</c>, <c>aL</c>, <c>bId</c>, <c>aId</c> (AviatorController.ts:205-216).</summary>
-public readonly record struct AviatorMoment(int Lane, int EventLane, int Kind, int Shift);
+public readonly record struct AviatorSunPhungMoment(int Lane, int EventLane, int Kind, int Shift);
 
 /// <summary>
 /// The numbers a table pins the client's own counts to: <c>gsr</c>, <c>tFS</c>, <c>tfb</c> (AviatorController.ts:197-199), and
 /// <c>tfjp</c> (AviatorController.ts:200), how much longer it rests after a round that popped the jackpot — not sent when 0.
 /// </summary>
-public readonly record struct AviatorPace(double Speed, long RestMilliseconds, long BettingMilliseconds, long JackpotRestMilliseconds = 0);
+public readonly record struct AviatorSunPhungPace(double Speed, long RestMilliseconds, long BettingMilliseconds, long JackpotRestMilliseconds = 0);
 
 /// <summary>A share of a pop as frame 908 names it (<c>Jws</c>: <c>uid</c>, <c>jW</c>; AviatorController.ts:253-261).</summary>
-public readonly record struct AviatorJackpotWin(long PlayerId, long Won);
+public readonly record struct AviatorSunPhungJackpotWin(long PlayerId, long Won);
 
 /// <summary>A player's own balance in frame 908 (<c>ps</c>: <c>uid</c>, <c>m</c>; AviatorDataManager.ts:168-181): the client sets it as said.</summary>
-public readonly record struct AviatorOwnGold(long PlayerId, long Gold);
+public readonly record struct AviatorSunPhungOwnGold(long PlayerId, long Gold);
 
 /// <summary>A share in a pop's detail (<c>wns</c>: <c>dn</c>, <c>bA</c>, <c>wm</c>; AviatorJackpotHistoryPanel.ts:159-166).</summary>
-public readonly record struct AviatorJackpotWinnerShown(string DisplayName, long Stake, long Won);
+public readonly record struct AviatorSunPhungJackpotWinnerShown(string DisplayName, long Stake, long Won);
 
 /// <summary>
 /// A pop as the jackpot's history shows it (<c>items</c>, AviatorJackpotHistoryPanel.ts:145-171): <c>jackpotValue</c>, <c>T</c> (the
 /// time, read by <c>new Date(T)</c>: milliseconds), <c>jackpotResult</c> (the round's crash, shown "x" + its digits as they come),
 /// <c>sid</c>, and the shares, the largest first: the client numbers them in the order they come.
 /// </summary>
-public sealed record AviatorJackpotPopShown(DateTimeOffset At, long RoundNumber, long Amount, int CrashRate, IReadOnlyList<AviatorJackpotWinnerShown> Winners);
+public sealed record AviatorSunPhungJackpotPopShown(DateTimeOffset At, long RoundNumber, long Amount, int CrashRate, IReadOnlyList<AviatorSunPhungJackpotWinnerShown> Winners);
 
 /// <summary>A panel's open bet, as a table joined late gives it back (<c>ps</c>, AviatorController.ts:225-233).</summary>
-public readonly record struct AviatorOpenStake(long Panel, long Stake);
+public readonly record struct AviatorSunPhungOpenStake(long Panel, long Stake);
 
 /// <summary>
 /// One line of the table's list of bets (<c>r</c>, AviatorDataManager.ts:193-205): a rate or a win not known yet is told
 /// as −1, shown "---" (AviatorUserBetItemPanel.ts:117-118).
 /// </summary>
-public readonly record struct AviatorBetLine(string Uid, string DisplayName, long Stake, long Panel, int? Rate, long? Won);
+public readonly record struct AviatorSunPhungBetLine(string Uid, string DisplayName, long Stake, long Panel, int? Rate, long? Won);
 
 /// <summary>The money line of a table: totals of the round, and who is in the room (<c>ruc</c> pages the list).</summary>
-public readonly record struct AviatorTotals(long Staked, long Won, long Bettors);
+public readonly record struct AviatorSunPhungTotals(long Staked, long Won, long Bettors);
 
 /// <summary>What frame 202 says. Never holds a crash point of a live round: none reaches this type.</summary>
 /// <param name="Phase"><c>gS</c>.</param>
@@ -104,8 +104,8 @@ public readonly record struct AviatorTotals(long Staked, long Won, long Bettors)
 /// <param name="Totals"><c>tb</c>, <c>twm</c>, <c>uC</c>.</param>
 /// <param name="InRoom"><c>ruc</c>.</param>
 /// <param name="OpenStakes"><c>ps</c>: the reader's own bets still open.</param>
-public sealed record AviatorTable(
-    AviatorTablePhase Phase,
+public sealed record AviatorSunPhungTable(
+    AviatorSunPhungTablePhase Phase,
     long RoundNumber,
     long RemainingMilliseconds,
     double? FlownSeconds,
@@ -113,23 +113,23 @@ public sealed record AviatorTable(
     int Lane,
     int Feathers,
     IReadOnlyList<int> Results,
-    IReadOnlyList<AviatorBetLine> Bets,
-    AviatorTotals Totals,
+    IReadOnlyList<AviatorSunPhungBetLine> Bets,
+    AviatorSunPhungTotals Totals,
     long InRoom,
-    IReadOnlyList<AviatorOpenStake> OpenStakes);
+    IReadOnlyList<AviatorSunPhungOpenStake> OpenStakes);
 
 /// <summary>One line of a player's history (AviatorHistoryBetView.ts:92-115).</summary>
 /// <param name="RoundNumber"><c>sid</c>.</param>
 /// <param name="CrashRate"><c>mul</c>, the round's crash point; null for a round voided before it flew.</param>
 /// <param name="CashRate"><c>aM</c>: the rate cashed at, zero when lost (the client takes the stake from <c>wm</c> then).</param>
 /// <param name="Won"><c>wm</c>: what came back, the stake less for a lost bet.</param>
-public readonly record struct AviatorHistoryLine(long RoundNumber, int? CrashRate, int CashRate, long Won);
+public readonly record struct AviatorSunPhungHistoryLine(long RoundNumber, int? CrashRate, int CashRate, long Won);
 
 /// <summary>One line of the ranking (<c>d</c>, AviatorRankingView.ts:60-69).</summary>
-public readonly record struct AviatorRankLine(int Rank, string DisplayName, long Money);
+public readonly record struct AviatorSunPhungRankLine(int Rank, string DisplayName, long Money);
 
 /// <summary>One line of who is in the room (<c>ps</c>, AviatorUserInRoomView.ts:98-110).</summary>
-public readonly record struct AviatorRoomLine(string DisplayName, string Uid, long Money, string AvatarUrl, int Rank);
+public readonly record struct AviatorSunPhungRoomLine(string DisplayName, string Uid, long Money, string AvatarUrl, int Rank);
 
 /// <summary>One line of the chat as the client reads it (AviatorChatController.ts:82-98).</summary>
-public readonly record struct AviatorChatLine(string DisplayName, string Message);
+public readonly record struct AviatorSunPhungChatLine(string DisplayName, string Message);

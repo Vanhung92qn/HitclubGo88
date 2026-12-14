@@ -22,6 +22,7 @@ Năm điều định hình thiết kế, đều rút từ mã client:
 ## 1. Phạm vi
 
 - **Làm:** bundle `aviator`, gid 506. Một bản ⇒ mã ở tầng họ `Aviator`, không ghi cứng gid trong tầng họ.
+  (2026-12-14: bản thứ hai Classic, mã chuẩn 2506, tới ⇒ phần riêng của Sun Phụng đã tách vào `SunPhung/`, xem §2.)
 - **Làm sau lõi:** đám đông ảo, chat bot, top ảo (bước 8); cần gạt điểm nổ và auto thua (bước 9); hũ (bước 10).
 - **Không làm:** Sun Rồng (501), gộp `main`, deploy, mở công tắc, phát hành client.
 
@@ -30,9 +31,10 @@ Năm điều định hình thiết kế, đều rút từ mã client:
 | Tầng | Chỗ | Nội dung |
 |---|---|---|
 | Luật thuần | `backend/src/Games.Aviator` (mới) | Họ, dùng chung: `RateCurve`, `CrashPoint`, `Payout`, `BetAdmission`, `RoundSchedule`, `RoundRules`, `CrashLevers`, không ghi gid. Bản Sun Phụng (`SunPhung/`, 2026-12-13): `SunPhungRules` (đường cong), `SunPhungFlightScript`, `SunPhungJackpotFlight`. Không I/O, không đồng hồ, RNG tiêm (`IRandomSource`) |
-| Giao thức | `Platform.Protocol/Aviator/` | `AviatorWire`, `AviatorFrames` (qua `DualFrames.Extension(506, …)`), khung vàng |
+| Giao thức (bản Sun Phụng) | `Platform.Protocol/Aviator/SunPhung/` | `AviatorSunPhungWire`, `AviatorSunPhungFrames` (qua `DualFrames.Extension(506, …)`), khung vàng |
 | Lưu ván + sổ | `Platform.Infrastructure/Games/Aviator/` | `IAviatorRoundStore`, `AviatorRoundStore`, `AviatorHistoryStore`, `AviatorRecords` |
-| Host | `Platform.GameHost/Games/Aviator/` | `AviatorDriver`, `AviatorNarrator`, `AviatorWatcher`, `AviatorCommands` (`IDualGame`), `AviatorMetrics`, `AviatorHosting` |
+| Host, họ | `Platform.GameHost/Games/Aviator/` | `AviatorDriver`, `AviatorOptions`, `AviatorMetrics`, `IAviatorJackpotClose`, `AviatorServiceCollectionExtensions` |
+| Host, bản Sun Phụng | `Platform.GameHost/Games/Aviator/SunPhung/` | `AviatorSunPhungGame` (gid, `PaceOf`), `AviatorSunPhungMessages`, `AviatorSunPhungNarrator`, `AviatorSunPhungWatcher`, `AviatorSunPhungCommands` (`AviatorSunPhungXGame`: `IDualGame`), `AviatorSunPhungJackpot`, đám đông ảo (§14) |
 | Đối soát | `LedgerReconciler.Aviator.cs` | §6.5 |
 
 Họ và bản (bước 1 tách Sun Phụng, bước 2a nối luật của bản vào store, 2026-12-13):
@@ -44,6 +46,11 @@ Họ và bản (bước 1 tách Sun Phụng, bước 2a nối luật của bản
 - `Jackpot` null là bản không có hũ: store không nạp hũ, không quyết lệnh, không nổ, không ném lỗi. Ván bay theo cần gạt hoặc điểm rút;
   bàn không gửi `tfjp`.
 - 🔴 `Platform.Infrastructure` không nhắc tên gì của Sun Phụng, kể cả trong `cref`. Chốt: `AviatorVersionSeamTests` (Platform.Architecture.Tests).
+- Host (2026-12-14, chỉ đổi tên, không đổi hành vi): phần dây và hiển thị của Sun Phụng mang tên bản, ở `SunPhung/`. Người lái và options
+  (tầng họ) không nhắc kiểu nào của bản; chỉ tệp đăng ký dịch vụ nối hai tầng:
+  - seed bầu trời của một ván do họ rút (`Games.Aviator.RoundSeed.Draw`, cùng thân hàm cũ `DrawSeed`, cùng số lần rút RNG); bản đọc bầu trời từ seed;
+  - người lái chỉ thấy hũ của bản qua `IAviatorJackpotClose` (`On`, `ShownToTheClose`). Bản không có hũ đưa null;
+  - nhịp của bàn (`AviatorSunPhungPace`: tốc độ, nghỉ, cược, `tfjp`) là của dây Sun Phụng: `AviatorSunPhungGame.PaceOf(options)`.
 
 ## 3. Luật thuần (`Games.Aviator`)
 
@@ -227,7 +234,7 @@ Vì sao đúng:
 
 Khuôn `RongHoDriver`: lease `game.lease(506)`, rào epoch, tự rào 6 s, trao lease khi xả. Mỗi lượt làm một bước đến hạn. Trong bay thêm nhịp 100 ms: `AutoCashOutAsync` trả các lệnh `auto_rate ≤ AtMs(now)`, mỗi lệnh một giao dịch `av:cash:{betId}`, hệ số đúng bằng `auto_rate`. Không có lệnh đến hạn thì chỉ tốn một câu đọc. Tự chốt chạy ở server nên không phụ thuộc socket của người chơi.
 
-### 8.2 Người kể `AviatorNarrator`
+### 8.2 Người kể `AviatorSunPhungNarrator`
 
 Chạy ở **mọi** host, phát cho watch trên host đó (L4 của cổng):
 
@@ -367,11 +374,11 @@ Chỉ để hiển thị: tên kind 3, tiền trong RAM của host. **0 dòng �
 
 | Lớp | Việc |
 |---|---|
-| `AviatorCrowd` | Tên đang ở bàn khi ván mở (`CrowdNames`). Bàn không có ghế: công dụng `Seats` là **khách quen** (số cố định mọi giờ), `Guests` co theo độ đầy |
-| `AviatorVirtualPlan` | Hàm thuần: từ số ván + tên ra các lệnh ảo (ô, tiền, lúc đặt, mục tiêu rút). Mọi host, mọi màu ra giống hệt |
-| `AviatorVirtualTable` | Trí nhớ một ván: tiền khách, dòng danh sách, tổng ảo. Người kể hỏi nó có gì đến hạn |
-| `AviatorBotChatter`, `AviatorChatComposer` | Chat của khách: gọi mục tiêu, phản ứng, câu vu vơ, khoe thắng từ ×3. Mỗi host nói với người chơi của nó |
-| `AviatorVirtualTop` | Vinh danh ảo: 20 tên một ngày, chỉ xuất hiện trong câu trả lời `1960` |
+| `AviatorSunPhungCrowd` | Tên đang ở bàn khi ván mở (`CrowdNames`). Bàn không có ghế: công dụng `Seats` là **khách quen** (số cố định mọi giờ), `Guests` co theo độ đầy |
+| `AviatorSunPhungVirtualPlan` | Hàm thuần: từ số ván + tên ra các lệnh ảo (ô, tiền, lúc đặt, mục tiêu rút). Mọi host, mọi màu ra giống hệt |
+| `AviatorSunPhungVirtualTable` | Trí nhớ một ván: tiền khách, dòng danh sách, tổng ảo. Người kể hỏi nó có gì đến hạn |
+| `AviatorSunPhungBotChatter`, `AviatorSunPhungChatComposer` | Chat của khách: gọi mục tiêu, phản ứng, câu vu vơ, khoe thắng từ ×3. Mỗi host nói với người chơi của nó |
+| `AviatorSunPhungVirtualTop` | Vinh danh ảo: 20 tên một ngày, chỉ xuất hiện trong câu trả lời `1960` |
 
 ### 14.2 🔴 Đám đông không biết điểm nổ
 
@@ -404,7 +411,7 @@ Mô phỏng trên 15.000 tên và mọi dòng `Crowd` của compose, 120 lượt
 | Đỉnh (21:30) | 98 | 58 | 5,6 | 9,8 triệu | 6,7 KB |
 | Đêm (05:00) | 42 | 25 | 2,0 | 4,3 triệu | 4,1 KB |
 
-**Chủ dự án chỉnh được** sau khi xem trên client: các số ở bảng trên nằm trong `AviatorVirtualPlan`, `AviatorVirtualTop` và `deploy/compose.yml`.
+**Chủ dự án chỉnh được** sau khi xem trên client: các số ở bảng trên nằm trong `AviatorSunPhungVirtualPlan`, `AviatorSunPhungVirtualTop` và `deploy/compose.yml`.
 
 ### 14.4 Khi gộp
 

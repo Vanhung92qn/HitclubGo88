@@ -11,7 +11,7 @@ public sealed class FlightScriptTests
         var source = new Seeded(507);
         for (var flight = 0; flight < 10_000; flight++)
         {
-            var events = SunPhungFlightScript.Of(SunPhungFlightScript.DrawSeed(source)).Events;
+            var events = SunPhungFlightScript.Of(RoundSeed.Draw(source)).Events;
             Assert.Equal(new SunPhungFlightEvent(0, SunPhungFlightScript.FirstLane, SunPhungFlightScript.FirstLane, SunPhungFlightEventKind.None, 0), events[0]);
             Assert.True(events.Count(e => e.Kind == SunPhungFlightEventKind.Feather) <= SunPhungFlightScript.MostFeathers);
             var lane = SunPhungFlightScript.FirstLane;

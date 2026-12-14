@@ -3,6 +3,40 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Aviator 2506 bước C1: phần riêng của Sun Phụng mang tên bản, không đổi hành vi (nhánh `portal/rules-a`)
+
+- **Việc:** bước C1 của plan Aviator 2506 (lead cổng duyệt 2026-12-14, Q1 = A). Bản thứ hai Classic (mã chuẩn 2506) tới, nên phần riêng của
+  Sun Phụng (gid 506) phải mang tên bản và vào thư mục con (CLAUDE.md §2, họ game và bản game). Chỉ đổi tên và chuyển thư mục; không đổi
+  logic, không đổi byte của khung nào. Bước C2 mới đặt 2506 lên host.
+- **Tệp chính (mã Sunwin bị chạm, đều chỉ đổi tên):**
+  - `Platform.GameHost/Games/Aviator/` → `SunPhung/`, tên `AviatorSunPhung*`: `BotChatter`, `BotOptions`, `ChatComposer`, `Commands`
+    (12 lệnh và `AviatorSunPhungXGame`), `Crowd`, `Jackpot`, `Narrator`, `VirtualPlan`, `VirtualTable`, `VirtualTop`, `Watcher`.
+    `AviatorSunPhungGame` (gid, `Production`) và `AviatorSunPhungMessages` rời `AviatorGame.cs` sang `SunPhung/AviatorSunPhungGame.cs`.
+  - `Platform.Protocol/Aviator/` → `SunPhung/`: `AviatorSunPhungWire`, `AviatorSunPhungFrames` và các kiểu khung trong đó
+    (`AviatorSunPhungPace`, `AviatorSunPhungTable`, …). Tổng 52 tên kiểu.
+  - Tầng họ còn lại: `AviatorDriver`, `AviatorOptions` và `AviatorMetrics` (trong `AviatorGame.cs`), `AviatorServiceCollectionExtensions`.
+    Ba chỗ tầng họ trước đây nhắc kiểu của Sun Phụng:
+    - `SunPhungFlightScript.DrawSeed` thành `Games.Aviator.RoundSeed.Draw`. Cùng thân hàm, nên cùng số lần rút RNG; cột `script_seed` là của
+      họ (V200).
+    - Người lái nhận `IAviatorJackpotClose` (`On`, `ShownToTheClose`, đúng hai thành viên nó dùng) thay cho `AviatorJackpot`. Tham số public
+      cho phép null, để bản không có hũ đưa null ở C2.
+    - `AviatorOptions.Pace` (kiểu dây `AviatorSunPhungPace`) thành `AviatorSunPhungGame.PaceOf(options)`. Cùng bốn số.
+  - Test: các bài Aviator ở `Platform.GameHost.Tests` và `Games.Aviator.Tests` chỉ đổi tên và `using`. `AviatorCrowdTests` đọc mã nguồn
+    đám đông theo đường dẫn, nay đọc ở `SunPhung/` (vẫn đếm đủ 6 tệp).
+  - Tài liệu: `THIET-KE-AVIATOR.md` §1, §2 (bảng tầng tách "Host, họ" và "Host, bản Sun Phụng"), tên kiểu ở §8.2 và §14;
+    `THUAT-NGU.md` các dòng Aviator theo tên mới, thêm một dòng; tên kiểu ở `HOP-DONG-TAI-KHOAN-SANH.md`, `THIET-KE-CHI-TIET-NGUOI-CHOI.md`,
+    `THIET-KE-SUN-RONG.md`, `THIET-KE-XAC-MINH-SDT.md` (số dòng dẫn không đổi).
+- **Nghiệp vụ đổi:** không. Không migration, không đổi tiền, không đổi khung.
+- **Đã kiểm (máy làn, không PG):** build `Platform.slnx --no-incremental` 0 lỗi 0 cảnh báo. `Games.Aviator.Tests` 119/119 (có
+  `SunPhungGoldenTests`). `AviatorFramesTests` 14/14 (nội dung khung trùng từng byte). `AviatorCrowdTests` 11/11. `AviatorJackpotTableTests` 1/1.
+  `BotKnobsChatTests` 11/11. `Platform.Architecture.Tests` 96/96. Bộ gateway Aviator cần PG: lead cổng chạy một lần ở đỉnh C2.
+- **Cạm bẫy và đánh đổi:**
+  - Đổi tên kiểu thì đổi tên danh mục log (`ILogger<T>`): `…Games.Aviator.AviatorNarrator` thành `…Games.Aviator.SunPhung.AviatorSunPhungNarrator`.
+    Đã grep: không cấu hình, cảnh báo hay bộ lọc nào ghi tên danh mục cũ. Tên đồng hồ đo (`aviator.*`) là chuỗi, không đổi.
+  - Kịch bản đổi tên bỏ qua `Persistence/Migrations/` và `LiveMigrationTests.cs`: lớp migration EF `AviatorJackpot` và hằng cùng tên trùng
+    chữ với kiểu host cũ, nhưng không phải nó.
+  - Một tên đầy đủ (`Platform.Protocol.Aviator.AviatorWire.Brag` ở `SocketProtocolTests.ChatBans.cs`) không qua `using` nên phải sửa tay.
+
 ## 2026-12-14 — Lead: gộp và deploy hũ ở sảnh đời B (Pha 3 đợt 1, C6); gộp công cụ đổi tên `_frompack` (nhánh `portal/client`); đo ổ VPS
 
 - **Gộp:**

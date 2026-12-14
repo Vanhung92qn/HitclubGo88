@@ -107,7 +107,7 @@ toàn `Client/assets` chỉ ra các dòng ở §2.3): `NetworkStandaloneBrigde.t
 |---|---|---|---|
 | `Platform.GameHost/Realtime/ServerFrames.cs:39-58` (`ph` :48), gọi ở `SocketSession.cs:732` (trang Live 305/306) và `:740` (sảnh) | `""` | LVC, TVC | **mang số đã che** của phiên (§8) |
 | `Platform.Protocol/XocDia/TuLinh/XocDiaTuLinhFrames.cs:100-110` (`ph` :108) | `""` | không ai | mang **cùng giá trị** (rẻ: cùng `Session`) — để mọi khung có `ph` nói một điều |
-| `Platform.Protocol/Aviator/AviatorFrames.cs:288` · `Platform.Protocol/Qilin/QilinFrames.cs:23` | không có `ph` | không ai | giữ nguyên (không thêm ô client không đọc) |
+| `Platform.Protocol/Aviator/SunPhung/AviatorSunPhungFrames.cs:288` · `Platform.Protocol/Qilin/QilinFrames.cs:23` | không có `ph` | không ai | giữ nguyên (không thêm ô client không đọc) |
 | `PokerFrames.cs:402`, `XiDachFrames.cs:571` | `ph` là **bài / tay đã xét**, không phải SĐT | — | không đụng |
 
 ### 2.5 Câu chữ client tự hiện

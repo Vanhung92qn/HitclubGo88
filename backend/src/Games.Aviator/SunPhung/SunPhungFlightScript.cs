@@ -65,13 +65,6 @@ public sealed class SunPhungFlightScript
     /// <summary>Every moment of the flight, the first at its start, each at least a second after the one before (a lane change takes 0.8 s).</summary>
     public IReadOnlyList<SunPhungFlightEvent> Events => _events;
 
-    /// <summary>A seed for a new round, from <paramref name="source"/>.</summary>
-    public static long DrawSeed(IRandomSource source)
-    {
-        ArgumentNullException.ThrowIfNull(source);
-        return ((long)source.NextBelow(int.MaxValue) << 31) | (uint)source.NextBelow(int.MaxValue);
-    }
-
     /// <summary>The sky of a round that does not pop the jackpot: four feathers at most.</summary>
     public static SunPhungFlightScript Of(long seed) => Of(seed, jackpot: false);
 

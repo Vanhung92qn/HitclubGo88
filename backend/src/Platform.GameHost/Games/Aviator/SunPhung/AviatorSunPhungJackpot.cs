@@ -2,7 +2,7 @@ using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.Aviator;
 using Platform.Infrastructure.Games.Jackpot;
 
-namespace Platform.GameHost.Games.Aviator;
+namespace Platform.GameHost.Games.Aviator.SunPhung;
 
 /// <summary>
 /// Aviator's jackpot in the host (docs/THIET-KE-HU.md model A, version 2; docs/THIET-KE-AVIATOR.md §17 — LAB ONLY), as Rồng Hổ's: whether
@@ -12,7 +12,7 @@ namespace Platform.GameHost.Games.Aviator;
 /// decides, in the database. What the narrator reads is a display beside the round and never holds it up: each read within
 /// <see cref="ReadBudget"/>, and past it, or failed, the round is told without it, the failure logged at most once a window.
 /// </summary>
-internal sealed partial class AviatorJackpot
+internal sealed partial class AviatorSunPhungJackpot : IAviatorJackpotClose
 {
     /// <summary>The longest the narrator waits for the pool, or for a round's pop: past it the round is told without them.</summary>
     public static readonly TimeSpan ReadBudget = TimeSpan.FromSeconds(1);
@@ -23,21 +23,21 @@ internal sealed partial class AviatorJackpot
     private readonly JackpotStore _store;
     private readonly AviatorHistoryStore _history;
     private readonly DatabaseWork _database;
-    private readonly AviatorVirtualTable _table;
+    private readonly AviatorSunPhungVirtualTable _table;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
     private readonly LogThrottle _unread;
 
-    public AviatorJackpot(
+    public AviatorSunPhungJackpot(
         short gameId,
         bool asked,
         (bool On, string? Off) state,
         JackpotStore store,
         AviatorHistoryStore history,
         DatabaseWork database,
-        AviatorVirtualTable table,
+        AviatorSunPhungVirtualTable table,
         TimeProvider time,
-        ILogger<AviatorJackpot> logger)
+        ILogger<AviatorSunPhungJackpot> logger)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(history);

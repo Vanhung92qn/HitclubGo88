@@ -1,13 +1,13 @@
 using System.Globalization;
 
-namespace Platform.GameHost.Games.Aviator;
+namespace Platform.GameHost.Games.Aviator.SunPhung;
 
 /// <summary>
 /// What a guest of Aviator's table says: the rate it means to leave at, how it did, an idle word. Aviator's chat draws plain text (AviatorChatItemView.ts:268) and has no emotions.
-/// It decides nothing: <see cref="AviatorBotChatter"/> asks for a call only of a target the guest holds, and a call speaks of that target, never of the flight. Every line is one a
+/// It decides nothing: <see cref="AviatorSunPhungBotChatter"/> asks for a call only of a target the guest holds, and a call speaks of that target, never of the flight. Every line is one a
 /// player could type: no word longer than the client's <see cref="MaxWordLength"/> (AviatorChatController.ts:141-144), and never a brag's marks; a brag is the server's own line.
 /// </summary>
-internal static class AviatorChatComposer
+internal static class AviatorSunPhungChatComposer
 {
     /// <summary>The longest word the client's chat box lets through, in UTF-16 units.</summary>
     public const int MaxWordLength = 8;

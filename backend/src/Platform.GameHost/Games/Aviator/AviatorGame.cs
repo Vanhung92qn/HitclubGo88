@@ -1,56 +1,13 @@
 using System.Diagnostics.Metrics;
 using Games.Aviator;
-using Games.Aviator.SunPhung;
-using Platform.Protocol.Aviator;
 
 namespace Platform.GameHost.Games.Aviator;
-
-/// <summary>The game on this host, Sun Phung: its gid and what its rounds are played under (docs/THIET-KE-AVIATOR.md §3, the owner's Q1-Q3).</summary>
-internal static class AviatorGame
-{
-    /// <summary>The client's gid (AviatorWire.GameId), as the keyed services and the database's rows name it.</summary>
-    public const short GameId = (short)AviatorWire.GameId;
-
-    public static AviatorOptions Production { get; } = new(GameId, RoundSchedule.Default, CrashPoint.DefaultEdgeBp, SunPhungRules.Version);
-}
 
 /// <summary>
 /// What Aviator's rounds are played under: the schedule (copied into each round's row), the house's edge (read when it flies) and the
 /// version's rules (its curve, the rate its client draws; its jackpot).
 /// </summary>
-internal sealed record AviatorOptions(short GameId, RoundSchedule Schedule, int EdgeBp, AviatorVersion Version)
-{
-    /// <summary>The numbers a table pins the client's own counts to: no jackpot time for a version without a jackpot.</summary>
-    public AviatorPace Pace => new(
-        Version.Curve.Speed,
-        (long)Schedule.Rest.TotalMilliseconds,
-        (long)Schedule.Betting.TotalMilliseconds,
-        Version.Jackpot is { } jackpot ? (long)jackpot.Rest.TotalMilliseconds : 0);
-}
-
-/// <summary>What a player reads in the floating words (ERROR_MESSAGE): the words the owner approved 2026-11-01 (docs/HOP-DONG-AVIATOR.md §9).</summary>
-internal static class AviatorMessages
-{
-    public const string BettingClosed = "Đã hết thời gian đặt cược";
-
-    public const string NoFunds = "Số dư của bạn không đủ";
-
-    public const string BadStake = "Mức cược không hợp lệ";
-
-    public const string BadData = "Dữ liệu không hợp lệ";
-
-    public const string NotFlying = "Phụng chưa bay";
-
-    public const string Dead = "Phụng đã chết";
-
-    public const string TooFast = "Thao tác quá nhanh, vui lòng thử lại.";
-
-    public const string Busy = "Hệ thống đang bận, vui lòng thử lại.";
-
-    public const string Voided = "Phiên bị huỷ, đã hoàn cược";
-
-    public const string SessionEnded = "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
-}
+internal sealed record AviatorOptions(short GameId, RoundSchedule Schedule, int EdgeBp, AviatorVersion Version);
 
 /// <summary>
 /// Aviator's numbers as .NET meters, beside Tài Xỉu's under the same meter. Tags are few and bounded, never a player or a round. The

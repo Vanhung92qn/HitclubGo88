@@ -3,26 +3,26 @@ using Games.Aviator;
 using Platform.GameHost.Games.Bots;
 using Platform.Infrastructure.Games.Aviator;
 using Platform.Infrastructure.Games.Jackpot;
-using Platform.Protocol.Aviator;
+using Platform.Protocol.Aviator.SunPhung;
 
-namespace Platform.GameHost.Games.Aviator;
+namespace Platform.GameHost.Games.Aviator.SunPhung;
 
 /// <summary>A guest of the virtual table as it is shown: the money it has at the table now.</summary>
-internal readonly record struct AviatorGuest(long PlayerId, string DisplayName, long Money);
+internal readonly record struct AviatorSunPhungGuest(long PlayerId, string DisplayName, long Money);
 
 /// <summary>A guest's bet the bird carried past its target.</summary>
-internal readonly record struct AviatorGuestCashOut(long PlayerId, int Rate, long Won);
+internal readonly record struct AviatorSunPhungGuestCashOut(long PlayerId, int Rate, long Won);
 
 /// <summary>A guest's bet put down: what the chat may call.</summary>
-internal readonly record struct AviatorGuestBet(long PlayerId, int TargetRate);
+internal readonly record struct AviatorSunPhungGuestBet(long PlayerId, int TargetRate);
 
 /// <summary>What a guest's round came to, over what it staked.</summary>
-internal readonly record struct AviatorGuestResult(long PlayerId, long Net);
+internal readonly record struct AviatorSunPhungGuestResult(long PlayerId, long Net);
 
 /// <summary>What the table did since it was last asked: the list's lines that changed, and the guests behind them.</summary>
-internal sealed record AviatorGuestNews(IReadOnlyList<AviatorBetLine> Lines, IReadOnlyList<AviatorGuestBet> Placed, IReadOnlyList<AviatorGuestCashOut> CashedOut)
+internal sealed record AviatorSunPhungGuestNews(IReadOnlyList<AviatorSunPhungBetLine> Lines, IReadOnlyList<AviatorSunPhungGuestBet> Placed, IReadOnlyList<AviatorSunPhungGuestCashOut> CashedOut)
 {
-    public static AviatorGuestNews None { get; } = new([], [], []);
+    public static AviatorSunPhungGuestNews None { get; } = new([], [], []);
 }
 
 /// <summary>
@@ -36,7 +36,7 @@ internal sealed record AviatorGuestNews(IReadOnlyList<AviatorBetLine> Lines, IRe
 /// </remarks>
 /// <param name="options">What the game's rounds are played under: its curve says when the bird passes a guest's target.</param>
 /// <param name="knobs">The game's bot settings in force: the share of guests that bet (docs/THIET-KE-QUAN-LY-BOT.md §3.3); none, the plan's.</param>
-internal sealed class AviatorVirtualTable(AviatorCrowd crowd, [FromKeyedServices(AviatorGame.GameId)] AviatorOptions options, IBotKnobs? knobs = null)
+internal sealed class AviatorSunPhungVirtualTable(AviatorSunPhungCrowd crowd, [FromKeyedServices(AviatorSunPhungGame.GameId)] AviatorOptions options, IBotKnobs? knobs = null)
 {
     /// <summary>
     /// A guest's cash-out is told this long after the bird passed its target: longer than the driver takes to commit a crash, so that the view that says the bird still flies this
@@ -48,9 +48,9 @@ internal sealed class AviatorVirtualTable(AviatorCrowd crowd, [FromKeyedServices
     private readonly Dictionary<long, AviatorBot> _present = [];
     private readonly Dictionary<long, long> _money = [];
     private readonly Dictionary<(long PlayerId, int Panel), Line> _lines = [];
-    private readonly List<AviatorVirtualBet> _waiting = [];
+    private readonly List<AviatorSunPhungVirtualBet> _waiting = [];
     private readonly HashSet<long> _bettors = [];
-    private IReadOnlyList<AviatorVirtualBet> _plan = [];
+    private IReadOnlyList<AviatorSunPhungVirtualBet> _plan = [];
     private int _placed;
     private long _staked;
     private long _won;
@@ -77,7 +77,7 @@ internal sealed class AviatorVirtualTable(AviatorCrowd crowd, [FromKeyedServices
     }
 
     /// <summary>The guests at the table, the richest first: a page of 1106 goes by this order.</summary>
-    public IReadOnlyList<AviatorGuest> Guests
+    public IReadOnlyList<AviatorSunPhungGuest> Guests
     {
         get
         {
@@ -86,7 +86,7 @@ internal sealed class AviatorVirtualTable(AviatorCrowd crowd, [FromKeyedServices
                 return
                 [
                     .. _present.Values
-                        .Select(guest => new AviatorGuest(guest.PlayerId, guest.DisplayName, _money[guest.PlayerId]))
+                        .Select(guest => new AviatorSunPhungGuest(guest.PlayerId, guest.DisplayName, _money[guest.PlayerId]))
                         .OrderByDescending(guest => guest.Money)
                         .ThenBy(guest => guest.PlayerId),
                 ];
@@ -95,19 +95,19 @@ internal sealed class AviatorVirtualTable(AviatorCrowd crowd, [FromKeyedServices
     }
 
     /// <summary>What the guests add to the round's totals so far.</summary>
-    public AviatorTotals Totals
+    public AviatorSunPhungTotals Totals
     {
         get
         {
             lock (_gate)
             {
-                return new AviatorTotals(_staked, _won, _bettors.Count);
+                return new AviatorSunPhungTotals(_staked, _won, _bettors.Count);
             }
         }
     }
 
     /// <summary>The list's <paramref name="count"/> largest lines of the round so far.</summary>
-    public IReadOnlyList<AviatorBetLine> Lines(int count)
+    public IReadOnlyList<AviatorSunPhungBetLine> Lines(int count)
     {
         lock (_gate)
         {
@@ -147,11 +147,11 @@ internal sealed class AviatorVirtualTable(AviatorCrowd crowd, [FromKeyedServices
             {
                 if (_present.TryAdd(guest.PlayerId, guest))
                 {
-                    _money[guest.PlayerId] = AviatorVirtualPlan.InitialMoney(guest.PlayerId);
+                    _money[guest.PlayerId] = AviatorSunPhungVirtualPlan.InitialMoney(guest.PlayerId);
                 }
             }
 
-            _plan = Enabled ? AviatorVirtualPlan.ForRound(gn, betting, guests, knobs?.Now(AviatorGame.GameId)?.BetPercent ?? AviatorVirtualPlan.BetChance) : [];
+            _plan = Enabled ? AviatorSunPhungVirtualPlan.ForRound(gn, betting, guests, knobs?.Now(AviatorSunPhungGame.GameId)?.BetPercent ?? AviatorSunPhungVirtualPlan.BetChance) : [];
         }
     }
 
@@ -159,18 +159,18 @@ internal sealed class AviatorVirtualTable(AviatorCrowd crowd, [FromKeyedServices
     /// What came due by now, once: the bets of a round open for <paramref name="openMs"/>, and, 🔴 only while the database says the bird flies, <paramref name="flownMs"/> of
     /// flight, the cash-outs of what they targeted. A bet its guest cannot afford is left out: the plan does not know the money.
     /// </summary>
-    public AviatorGuestNews Advance(long roundId, long openMs, long? flownMs)
+    public AviatorSunPhungGuestNews Advance(long roundId, long openMs, long? flownMs)
     {
         lock (_gate)
         {
             if (_roundId != roundId || _endedRound == roundId)
             {
-                return AviatorGuestNews.None;
+                return AviatorSunPhungGuestNews.None;
             }
 
             _advancedMs = Math.Max(_advancedMs, openMs);
             var changed = new List<Line>();
-            var placed = new List<AviatorGuestBet>();
+            var placed = new List<AviatorSunPhungGuestBet>();
             for (; _placed < _plan.Count && _plan[_placed].PlacedMs <= openMs; _placed++)
             {
                 var bet = _plan[_placed];
@@ -186,10 +186,10 @@ internal sealed class AviatorVirtualTable(AviatorCrowd crowd, [FromKeyedServices
                 var line = new Line(Uid(bet.PlayerId), _present[bet.PlayerId].DisplayName, bet.Stake, bet.Panel, null, null);
                 _lines[(bet.PlayerId, bet.Panel)] = line;
                 changed.Add(line);
-                placed.Add(new AviatorGuestBet(bet.PlayerId, bet.TargetRate));
+                placed.Add(new AviatorSunPhungGuestBet(bet.PlayerId, bet.TargetRate));
             }
 
-            var cashed = new List<AviatorGuestCashOut>();
+            var cashed = new List<AviatorSunPhungGuestCashOut>();
             if (flownMs is { } flown)
             {
                 foreach (var bet in _waiting.Where(bet => flown >= options.Version.Curve.MsOf(bet.TargetRate) + (long)TellGrace.TotalMilliseconds).OrderBy(bet => bet.TargetRate).ToList())
@@ -201,11 +201,11 @@ internal sealed class AviatorVirtualTable(AviatorCrowd crowd, [FromKeyedServices
                     var line = _lines[(bet.PlayerId, bet.Panel)] with { Rate = bet.TargetRate, Won = won };
                     _lines[(bet.PlayerId, bet.Panel)] = line;
                     changed.Add(line);
-                    cashed.Add(new AviatorGuestCashOut(bet.PlayerId, bet.TargetRate, won));
+                    cashed.Add(new AviatorSunPhungGuestCashOut(bet.PlayerId, bet.TargetRate, won));
                 }
             }
 
-            return changed.Count == 0 ? AviatorGuestNews.None : new AviatorGuestNews([.. changed.Select(line => line.Wire)], placed, cashed);
+            return changed.Count == 0 ? AviatorSunPhungGuestNews.None : new AviatorSunPhungGuestNews([.. changed.Select(line => line.Wire)], placed, cashed);
         }
     }
 
@@ -236,16 +236,16 @@ internal sealed class AviatorVirtualTable(AviatorCrowd crowd, [FromKeyedServices
     }
 
     /// <summary>The round is over: what each guest that bet came to. Once a round; whatever had not left has lost.</summary>
-    public IReadOnlyList<AviatorGuestResult> Finish(long roundId) => FinishWith(roundId, jackpotRate: null).Results;
+    public IReadOnlyList<AviatorSunPhungGuestResult> Finish(long roundId) => FinishWith(roundId, jackpotRate: null).Results;
 
     /// <summary>
     /// The round popped the jackpot and crashed at <paramref name="crashRate"/>: whatever had not left wins there, as the client draws a
     /// player's own (docs/THIET-KE-AVIATOR.md §17, J6) — the list's lines that changed, and what each guest came to. Once a round.
     /// </summary>
-    public (IReadOnlyList<AviatorGuestResult> Results, IReadOnlyList<AviatorBetLine> Lines) FinishPopped(long roundId, int crashRate) =>
+    public (IReadOnlyList<AviatorSunPhungGuestResult> Results, IReadOnlyList<AviatorSunPhungBetLine> Lines) FinishPopped(long roundId, int crashRate) =>
         FinishWith(roundId, crashRate);
 
-    private (IReadOnlyList<AviatorGuestResult> Results, IReadOnlyList<AviatorBetLine> Lines) FinishWith(long roundId, int? jackpotRate)
+    private (IReadOnlyList<AviatorSunPhungGuestResult> Results, IReadOnlyList<AviatorSunPhungBetLine> Lines) FinishWith(long roundId, int? jackpotRate)
     {
         lock (_gate)
         {
@@ -255,7 +255,7 @@ internal sealed class AviatorVirtualTable(AviatorCrowd crowd, [FromKeyedServices
             }
 
             _endedRound = roundId;
-            var changed = new List<AviatorBetLine>();
+            var changed = new List<AviatorSunPhungBetLine>();
             if (jackpotRate is { } rate)
             {
                 foreach (var bet in _waiting)
@@ -270,10 +270,10 @@ internal sealed class AviatorVirtualTable(AviatorCrowd crowd, [FromKeyedServices
             }
 
             _waiting.Clear();
-            IReadOnlyList<AviatorGuestResult> results =
+            IReadOnlyList<AviatorSunPhungGuestResult> results =
             [
                 .. _lines.GroupBy(line => line.Key.PlayerId)
-                    .Select(guest => new AviatorGuestResult(guest.Key, guest.Sum(line => (line.Value.Won ?? 0) - line.Value.Stake))),
+                    .Select(guest => new AviatorSunPhungGuestResult(guest.Key, guest.Sum(line => (line.Value.Won ?? 0) - line.Value.Stake))),
             ];
             return (results, changed);
         }
@@ -303,6 +303,6 @@ internal sealed class AviatorVirtualTable(AviatorCrowd crowd, [FromKeyedServices
 
     private readonly record struct Line(string Uid, string DisplayName, long Stake, int Panel, int? Rate, long? Won)
     {
-        public AviatorBetLine Wire => new(Uid, DisplayName, Stake, Panel, Rate, Won);
+        public AviatorSunPhungBetLine Wire => new(Uid, DisplayName, Stake, Panel, Rate, Won);
     }
 }

@@ -7,6 +7,7 @@ using Microsoft.Extensions.Time.Testing;
 using Platform.Core.Cluster;
 using Platform.Core.Time;
 using Platform.GameHost.Games.Aviator;
+using Platform.GameHost.Games.Aviator.SunPhung;
 using Platform.GameHost.Games.BauCua;
 using Platform.GameHost.Games.BauCua.LocThu;
 using Platform.GameHost.Games.Bots;
@@ -184,7 +185,7 @@ public sealed class BotKnobsChatTests
     [Fact]
     public void Aviator_and_qilin_guests_talk_with_nobody_watching_only_when_the_settings_say_so_and_sun_rong_falls_silent_when_they_say_not()
     {
-        Assert.NotEmpty(AviatorLines(Settings(AviatorGame.GameId) with { TalkUnwatched = true }, anyViewer: false));
+        Assert.NotEmpty(AviatorLines(Settings(AviatorSunPhungGame.GameId) with { TalkUnwatched = true }, anyViewer: false));
         Assert.Empty(AviatorLines(null, anyViewer: false));
         Assert.NotEmpty(QilinLines(Settings(QilinGame.GameId) with { TalkUnwatched = true }, anyViewer: false));
         Assert.Empty(QilinLines(null, anyViewer: false));
@@ -197,9 +198,9 @@ public sealed class BotKnobsChatTests
 
         // Their guests bet by the settings' share: none at 0 %, all of them at 100 %.
         IReadOnlyList<AviatorBot> guests = [.. Enumerable.Range(1, 50).Select(id => new AviatorBot(id, $"guest{id}"))];
-        Assert.Empty(AviatorVirtualPlan.ForRound(7, TimeSpan.FromSeconds(10), guests, 0));
-        Assert.Equal(AviatorVirtualPlan.ForRound(7, TimeSpan.FromSeconds(10), guests), AviatorVirtualPlan.ForRound(7, TimeSpan.FromSeconds(10), guests, AviatorVirtualPlan.BetChance));
-        Assert.Equal(guests.Count, AviatorVirtualPlan.ForRound(7, TimeSpan.FromSeconds(10), guests, 100).Select(bet => bet.PlayerId).Distinct().Count());
+        Assert.Empty(AviatorSunPhungVirtualPlan.ForRound(7, TimeSpan.FromSeconds(10), guests, 0));
+        Assert.Equal(AviatorSunPhungVirtualPlan.ForRound(7, TimeSpan.FromSeconds(10), guests), AviatorSunPhungVirtualPlan.ForRound(7, TimeSpan.FromSeconds(10), guests, AviatorSunPhungVirtualPlan.BetChance));
+        Assert.Equal(guests.Count, AviatorSunPhungVirtualPlan.ForRound(7, TimeSpan.FromSeconds(10), guests, 100).Select(bet => bet.PlayerId).Distinct().Count());
     }
 
     // ---- Lô Đề (302, 303) ----
@@ -375,13 +376,13 @@ public sealed class BotKnobsChatTests
     private static List<string> AviatorLines(BotGameSettings? settings, bool anyViewer)
     {
         var clock = new FakeTimeProvider(Evening);
-        var chatter = new AviatorBotChatter(new AviatorBotOptions(true, true, 20, false), clock, NullLogger.Instance, new EveryChance(), settings is null ? null : new TestKnobs(settings));
-        IReadOnlyList<AviatorGuest> present = [.. Enumerable.Range(1, 20).Select(id => new AviatorGuest(id, $"guest{id}", 1_000_000))];
+        var chatter = new AviatorSunPhungBotChatter(new AviatorSunPhungBotOptions(true, true, 20, false), clock, NullLogger.Instance, new EveryChance(), settings is null ? null : new TestKnobs(settings));
+        IReadOnlyList<AviatorSunPhungGuest> present = [.. Enumerable.Range(1, 20).Select(id => new AviatorSunPhungGuest(id, $"guest{id}", 1_000_000))];
         var said = new List<string>();
         for (var gn = 1L; gn <= 5; gn++)
         {
             said.AddRange(chatter.Tick(gn, present, anyViewer).Select(line => line.Text));
-            chatter.Placed(gn, [.. present.Select(guest => new AviatorGuestBet(guest.PlayerId, 200))]);
+            chatter.Placed(gn, [.. present.Select(guest => new AviatorSunPhungGuestBet(guest.PlayerId, 200))]);
             for (var tick = 0; tick < 40; tick++)
             {
                 clock.Advance(TimeSpan.FromMilliseconds(250));

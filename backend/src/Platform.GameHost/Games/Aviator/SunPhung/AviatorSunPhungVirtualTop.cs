@@ -5,10 +5,10 @@ using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games.Aviator;
 using Platform.Infrastructure.Games.Crowd;
 
-namespace Platform.GameHost.Games.Aviator;
+namespace Platform.GameHost.Games.Aviator.SunPhung;
 
 /// <summary>One racer of a day's virtual top: a crowd name, the total it ends the day with, and how late it gets there.</summary>
-internal sealed record AviatorRacer(long PlayerId, string DisplayName, long Total, double Pace);
+internal sealed record AviatorSunPhungRacer(long PlayerId, string DisplayName, long Total, double Pace);
 
 /// <summary>
 /// The day's top winners the virtual table shows beside the real ones (docs/THIET-KE-AVIATOR.md §14), Rồng Hổ's virtual top with the leader's total of a table whose stakes run higher:
@@ -16,14 +16,14 @@ internal sealed record AviatorRacer(long PlayerId, string DisplayName, long Tota
 /// </summary>
 /// <remarks>
 /// 🔴 The owner's rule, as Sicbo's (d2e0c04): the invented amounts appear ONLY in this game's top answer (1960), never in chat, history, reports or anything persisted. No row is written; a
-/// real player keeps its real amount. Its own switch (<see cref="AviatorBotOptions.VirtualTopEnabled"/>) takes them off the board alone.
+/// real player keeps its real amount. Its own switch (<see cref="AviatorSunPhungBotOptions.VirtualTopEnabled"/>) takes them off the board alone.
 /// </remarks>
 /// <param name="knobs">
 /// The game's bot settings in force (docs/THIET-KE-QUAN-LY-BOT.md §3.3): their switch, and the day's leader range and weighting as they stood
 /// when the business day began; where they say nothing, the options and the constants.
 /// </param>
-internal sealed class AviatorVirtualTop(
-    [FromKeyedServices(AviatorGame.GameId)] AviatorHistoryStore store, DatabaseWork database, CrowdTimeline uses, BusinessCalendar calendar, IBotKnobs knobs)
+internal sealed class AviatorSunPhungVirtualTop(
+    [FromKeyedServices(AviatorSunPhungGame.GameId)] AviatorHistoryStore store, DatabaseWork database, CrowdTimeline uses, BusinessCalendar calendar, IBotKnobs knobs)
 {
     /// <summary>The most racers of a day.</summary>
     public const int Racers = 20;
@@ -55,10 +55,10 @@ internal sealed class AviatorVirtualTop(
     /// Whether the day's top shows the racers now: the virtual table on, the top on — the bot settings' switch, or the option's — and the
     /// game showing its bots.
     /// </summary>
-    public bool Shows(AviatorBotOptions bots)
+    public bool Shows(AviatorSunPhungBotOptions bots)
     {
         ArgumentNullException.ThrowIfNull(bots);
-        return knobs.Now(AviatorGame.GameId) is { } now ? bots.Enabled && (now.TopOn ?? bots.VirtualTopEnabled) && now.Visible : bots.VirtualTopEnabled;
+        return knobs.Now(AviatorSunPhungGame.GameId) is { } now ? bots.Enabled && (now.TopOn ?? bots.VirtualTopEnabled) && now.Visible : bots.VirtualTopEnabled;
     }
 
     /// <summary>
@@ -67,13 +67,13 @@ internal sealed class AviatorVirtualTop(
     /// </summary>
     public async Task<IReadOnlyList<AviatorWinner>> StandingsAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
-        if (knobs.Now(AviatorGame.GameId) is { Visible: false })
+        if (knobs.Now(AviatorSunPhungGame.GameId) is { Visible: false })
         {
             return [];
         }
 
         var day = calendar.BusinessDayOf(now);
-        var onDay = knobs.OnDay(AviatorGame.GameId, day, calendar);
+        var onDay = knobs.OnDay(AviatorSunPhungGame.GameId, day, calendar);
         var (least, most) = (onDay?.LeaderLeast ?? LeastLeaderTotal, onDay?.LeaderMost ?? MostLeaderTotal);
         var racers = Volatile.Read(ref _today) is { } today && today.Day == day && today.Least == least && today.Most == most
             ? today.Racers
@@ -84,7 +84,7 @@ internal sealed class AviatorVirtualTop(
     }
 
     /// <summary>What each racer has won when <paramref name="share"/> of the day's audience has gone by, in whole thousands, best first (ties by id).</summary>
-    public static IReadOnlyList<AviatorWinner> Standings(DateOnly day, IReadOnlyList<AviatorRacer> racers, double share, long minute)
+    public static IReadOnlyList<AviatorWinner> Standings(DateOnly day, IReadOnlyList<AviatorSunPhungRacer> racers, double share, long minute)
     {
         ArgumentNullException.ThrowIfNull(racers);
         var winners = new List<AviatorWinner>(racers.Count);
@@ -129,7 +129,7 @@ internal sealed class AviatorVirtualTop(
         for (var from = dayStart; from < dayEnd; from += Step)
         {
             var to = from + Step < dayEnd ? from + Step : dayEnd;
-            var stretch = (BotAudience.Count(AviatorGame.GameId, from, zone, shown) + BotAudience.Count(AviatorGame.GameId, to, zone, shown)) * (to - from).TotalSeconds;
+            var stretch = (BotAudience.Count(AviatorSunPhungGame.GameId, from, zone, shown) + BotAudience.Count(AviatorSunPhungGame.GameId, to, zone, shown)) * (to - from).TotalSeconds;
             whole += stretch;
             if (now >= to)
             {
@@ -144,20 +144,20 @@ internal sealed class AviatorVirtualTop(
         return whole > 0 ? gone / whole : 0;
     }
 
-    private async Task<IReadOnlyList<AviatorRacer>> RacersAsync(DateOnly day, long least, long most, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<AviatorSunPhungRacer>> RacersAsync(DateOnly day, long least, long most, CancellationToken cancellationToken)
     {
         var crowd = await database.BoundedAsync(store.ReadCrowdIdentitiesAsync, cancellationToken);
         var names = crowd.ToDictionary(name => name.Id, name => name.DisplayName);
         // Racers are drawn per business day: any instant of it gives the day's.
         IReadOnlyList<AviatorBot> drawn =
         [
-            .. CrowdNames.InUse([.. crowd.Select(name => name.Identity)], AviatorGame.GameId, CrowdUseKind.Racers, calendar.StartOf(day), uses, calendar)
+            .. CrowdNames.InUse([.. crowd.Select(name => name.Identity)], AviatorSunPhungGame.GameId, CrowdUseKind.Racers, calendar.StartOf(day), uses, calendar)
                 .Select(identity => new AviatorBot(identity.Id, names[identity.Id])),
         ];
-        IReadOnlyList<AviatorRacer> racers =
+        IReadOnlyList<AviatorSunPhungRacer> racers =
         [
-            .. RaceOf(least, most).RacersOf(day, drawn, bot => bot.PlayerId, uses.OfDay(AviatorGame.GameId, day, calendar)?.Racers ?? 0)
-                .Select(racer => new AviatorRacer(racer.Name.PlayerId, racer.Name.DisplayName, racer.Total, racer.Pace)),
+            .. RaceOf(least, most).RacersOf(day, drawn, bot => bot.PlayerId, uses.OfDay(AviatorSunPhungGame.GameId, day, calendar)?.Racers ?? 0)
+                .Select(racer => new AviatorSunPhungRacer(racer.Name.PlayerId, racer.Name.DisplayName, racer.Total, racer.Pace)),
         ];
         // Two calls at the day's turn may both read: the same names, the same racers.
         Volatile.Write(ref _today, new Today(day, least, most, racers));
@@ -173,5 +173,5 @@ internal sealed class AviatorVirtualTop(
     private static double Uniform(ulong a, ulong b, ulong c) =>
         (BotPresence.Mix(BotPresence.Mix(BotPresence.Mix(a) ^ b) ^ c) >> 11) * (1.0 / (1UL << 53));
 
-    private sealed record Today(DateOnly Day, long Least, long Most, IReadOnlyList<AviatorRacer> Racers);
+    private sealed record Today(DateOnly Day, long Least, long Most, IReadOnlyList<AviatorSunPhungRacer> Racers);
 }
