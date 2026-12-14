@@ -420,10 +420,10 @@ public sealed class TaiXiuMd5RoundStoreTests(PostgresFixture fixture)
         Assert.Equal([bet.Id, bet.Id, nobody.Id], told.Select(refusal => refusal.Round));
         Assert.Equal("not yet due", told[0].Why);
         Assert.Matches(
-            @"^The round transition did not apply: status Closed, closed_at \S+, clock \S+, due true, lease held false, positions true\.$",
+            @"^The round transition did not apply: status Closed, closed_at \S+, clock \S+, host \S+ \(-?\d+ ms from clock\), due true, lease held false, positions true\.$",
             told[1].Why);
         Assert.Matches(
-            @"^nobody seen, and the transition did not apply: status Closed, closed_at \S+, clock \S+, due true, lease held false, positions false$",
+            @"^nobody seen, and the transition did not apply: status Closed, closed_at \S+, clock \S+, host \S+ \(-?\d+ ms from clock\), due true, lease held false, positions false$",
             told[2].Why);
         await AssertCleanAsync(world);
     }

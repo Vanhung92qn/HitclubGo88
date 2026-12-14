@@ -759,10 +759,16 @@ public sealed class TaiXiuMd5RoundStore(
             return "no such round";
         }
 
+        // Every term of the transition is on the database's clock (closed_at, the lease's expiry, the round's times: all stamped with
+        // clock_timestamp()); the host's clock is printed beside it all the same, for the skew a Docker VM keeps from its host (the
+        // lead's M3b, 2026-12-14).
+        var host = time.GetUtcNow();
         var closedAt = reader.IsDBNull(1) ? "null" : reader.GetFieldValue<DateTimeOffset>(1).ToString("O", CultureInfo.InvariantCulture);
-        var clock = reader.GetFieldValue<DateTimeOffset>(2).ToString("O", CultureInfo.InvariantCulture);
+        var clock = reader.GetFieldValue<DateTimeOffset>(2);
         var due = reader.IsDBNull(3) ? "null" : reader.GetBoolean(3) ? "true" : "false";
-        return $"status {(RoundStatus)reader.GetInt16(0)}, closed_at {closedAt}, clock {clock}, due {due}, "
+        var skew = (long)Math.Round((host - clock).TotalMilliseconds);
+        return $"status {(RoundStatus)reader.GetInt16(0)}, closed_at {closedAt}, clock {clock.ToString("O", CultureInfo.InvariantCulture)}, "
+            + $"host {host.ToString("O", CultureInfo.InvariantCulture)} ({skew.ToString(CultureInfo.InvariantCulture)} ms from clock), due {due}, "
             + $"lease held {(reader.GetBoolean(4) ? "true" : "false")}, positions {(reader.GetBoolean(5) ? "true" : "false")}";
     }
 

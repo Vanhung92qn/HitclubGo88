@@ -38,7 +38,27 @@ Mục mới nhất ở trên cùng.
   - Bài mới `A_settlement_that_answers_false_says_why_to_a_test_listening` chứng minh móc đọc đúng dữ liệu: chưa tới hạn, thuê sai epoch
     có cược, thuê sai epoch không cược.
 - **Đột biến:** đảo hai cột "hợp đồng thuê còn giữ" / "có vị thế" trong câu báo ⇒ bài mới ĐỎ; khôi phục bằng ghi tệp mới.
-- 🔴 **Vẫn CHẶN MỞ CÔNG TẮC 2100** (lead 14/12): chưa có lý do. Đã gửi lead kết quả này và hỏi cách đi tiếp, trước khi sửa gì.
+- **Lead chọn (a)** (14/12): giữ chặn công tắc, đi tiếp M3c / M3d. Lead dặn thêm hai việc; đã làm cả hai.
+  1. **Soát nguồn đồng hồ** của từng vế trong câu chuyển trạng thái, đến tận chỗ ghi. Mọi vế là đồng hồ DB:
+     - `closed_at`: `clock_timestamp()` lúc đóng (`TaiXiuMd5RoundStore`, câu `UPDATE game.round … closed_at = clock_timestamp()`);
+     - hạn thuê: `clock.at + thời hạn` lúc thuê và `clock_timestamp() + thời hạn` lúc gia hạn (`TaiXiuRoundStore.TryAcquireLeaseAsync`,
+       `RenewLeaseAsync`);
+     - `opens_at` / `closes_at`: `clock.at` lúc mở (`TaiXiuRoundStore`, câu `INSERT INTO game.round`);
+     - bài chỉ dời mốc bằng phép trừ `interval` trong SQL (`TaiXiuWorld.MakeDueAsync` −1 giờ, `MakePaidAsync`); `after` = 0 qua phần mở
+       rộng `SettleAsync` của `TaiXiuWorld`; bài không truyền mốc nào.
+
+     Đồng hồ máy (`TimeProvider`) chỉ vào `placed_at` của cược (`PostBetBatchAsync`). Không vế nào của câu chuyển trạng thái đọc nó. Vậy
+     độ lệch VM–Windows (1,0–1,3 s, làn Live đo) không thể làm câu này sai. Nó chỉ làm sai được nếu đồng hồ DB bị chỉnh lùi.
+     - Lý do in thêm giờ máy và độ lệch máy − DB lúc từ chối, như lead yêu cầu.
+     - Đo lúc soát: máy − DB khoảng 0–40 ms, sai số khứ hồi `docker exec` khoảng 300 ms.
+  2. **Lệnh cho lượt PG soát của lead** (trong `backend/`, đặt `ConnectionStrings__PlatformTest` và `PLATFORM_REQUIRE_DATABASE=1`; build
+     trước, rồi `--no-build`):
+     - đúng một bài (đã kiểm: 1 bài):
+       `dotnet test --no-build --project tests/Platform.Ledger.Tests/Platform.Ledger.Tests.csproj --filter-method '*.TaiXiuMd5RoundStoreTests.A_settlement_sent_again_or_twice_at_once_or_after_one_that_failed_pays_once'`;
+     - cả lớp (đã kiểm: 46 bài): `… --filter-class '*.TaiXiuMd5RoundStoreTests'`.
+
+     Đừng trộn `--filter-method` với `--filter-class`: hai loại lọc là AND ⇒ 0 bài, exit 5.
+- 🔴 **Vẫn CHẶN MỞ CÔNG TẮC 2100**. Chỉ mở khi lỗi có lời giải thích bằng dữ liệu, hoặc đã sửa và đột biến tái hiện được (lead 14/12).
 
 ## 2026-12-14 — Tài Xỉu MD5 bước M3b, commit 2: game 2100 chạy trên host đời B — lệnh 2000 / 2001 / 2002 / 2008 / 2009 / 2010, ba câu từ chối, chi tiết phiên (nhánh `portal/tx-md5`)
 
