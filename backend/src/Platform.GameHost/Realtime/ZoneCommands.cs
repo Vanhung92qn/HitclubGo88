@@ -12,6 +12,8 @@ using Platform.GameHost.Realtime.Dialects;
 using Platform.Protocol.Slots;
 using Platform.Protocol.Tables;
 using Platform.GameHost.Games.TaiXiu.Classic;
+using Platform.GameHost.Games.TaiXiu.LiveBigSmall;
+using Platform.GameHost.Games.XocDia.LiveSevenGates;
 
 namespace Platform.GameHost.Realtime;
 
@@ -230,15 +232,25 @@ internal sealed class ZoneCommands
     /// §4.2) —, and the minigame socket's games as their wire tells them: the mini slots, the table of their wires being the dialect's
     /// (<see cref="SlotWireTable"/>), Tài Xỉu's requests of that client (<see cref="TaiXiuClassicCommands.DeclaredForGenerationB"/>), its
     /// frames the dialect's wire (<see cref="ITaiXiuWire"/>), and Trên Dưới's as Sunwin's (<see cref="TrenDuoiCommands.Declared"/>): its
-    /// client writes and reads every field of 1500-1504 as Sunwin's does (docs/cong/go88/HOP-DONG-TREN-DUOI.md §8). Each other game joins
-    /// in its own step of Pha 3.
+    /// client writes and reads every field of 1500-1504 as Sunwin's does (docs/cong/go88/HOP-DONG-TREN-DUOI.md §8). The Live socket's
+    /// two games, Tài Xỉu Live's and Xóc Đĩa Live's gen-B versions, where the Dual zone is (<see cref="TaiXiuLiveBigSmallCommands"/>,
+    /// <see cref="XocDiaLiveSevenGatesCommands"/>; docs/cong/go88/HOP-DONG-LIVE.md §1). Each other game joins in its own step of Pha 3.
     /// </summary>
     public static ZoneCommands ForGenerationB(
-        BalanceReader balances, RealtimeMetrics metrics, TimeProvider time, SlotCommands slots, TaiXiuClassicCommands taiXiu, TrenDuoiCommands trenDuoi)
+        BalanceReader balances,
+        RealtimeMetrics metrics,
+        TimeProvider time,
+        SlotCommands slots,
+        TaiXiuClassicCommands taiXiu,
+        TrenDuoiCommands trenDuoi,
+        TaiXiuLiveBigSmallCommands taiXiuLive,
+        XocDiaLiveSevenGatesCommands xocDiaLive)
     {
         ArgumentNullException.ThrowIfNull(slots);
         ArgumentNullException.ThrowIfNull(taiXiu);
         ArgumentNullException.ThrowIfNull(trenDuoi);
+        ArgumentNullException.ThrowIfNull(taiXiuLive);
+        ArgumentNullException.ThrowIfNull(xocDiaLive);
         // The lobby's 10001 is the jackpots' AND Tài Xỉu's lobby icon's on this client (1015, 1016): one command, both served.
         var slotCommands = new List<ZoneCommand>(slots.Declared.Count);
         var followed = 0;
@@ -260,7 +272,11 @@ internal sealed class ZoneCommands
             throw new InvalidOperationException($"The mini slots declare the lobby's 10001 {followed} times: Tài Xỉu's lobby icon follows it once.");
         }
 
-        return new([BalanceRequest(balances, metrics, time), .. slotCommands, .. taiXiu.DeclaredForGenerationB, .. trenDuoi.Declared]);
+        return new(
+        [
+            BalanceRequest(balances, metrics, time), .. slotCommands, .. taiXiu.DeclaredForGenerationB, .. trenDuoi.Declared,
+            .. taiXiuLive.Declared, .. xocDiaLive.Declared,
+        ]);
     }
 
     /// <summary>

@@ -55,10 +55,10 @@ http://:8080 {
 	}
 
 	# The gen B client's sockets (Pha 2.2; HOP-DONG-DANG-NHAP.md §3): the card and the minigame, at the URIs the profile names (server_vg),
-	# to whichever game host colour runs — as Sunwin's /ws/* (deploy/caddy/Caddyfile): the colours' shared alias read from Docker's DNS
-	# each second, an opening refused by a draining colour tried on another for up to 5 s, sockets kept 5 min past a reload, 4 KiB copy
-	# buffers.
-	@genbSockets path /ws/card /ws/mini
+	# and the Live socket (Live L4a; HOP-DONG-LIVE.md §1), at configLivestream's, to whichever game host colour runs — as Sunwin's /ws/*
+	# (deploy/caddy/Caddyfile): the colours' shared alias read from Docker's DNS each second, an opening refused by a draining colour tried
+	# on another for up to 5 s, sockets kept 5 min past a reload, 4 KiB copy buffers.
+	@genbSockets path /ws/card /ws/mini /ws/live
 	handle @genbSockets {
 		reverse_proxy {
 			header_up X-Forwarded-For {client_ip}

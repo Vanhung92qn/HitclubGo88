@@ -15,7 +15,8 @@ namespace Platform.GameHost.Tests;
 /// made, carried as the web client carries it — the handle after <c>jwt</c> in <c>Sec-WebSocket-Protocol</c> (WSC:29-38), the
 /// credential as the LogIn's <c>accessToken</c> (LS:615-620) — then the lobby's frames: cmd 100 and 104 after <c>[1,true]</c>, cmd 317
 /// when the ledger moves the balances, cmd 310's answer, each balance as the ledger's own row holds it; and code 105 for a login past
-/// its time — at its LogIn, and on both sockets, then closed, when the sweep finds it ended while they were open (the lead's S1).
+/// its time — at its LogIn, and on every socket (the Live one since Live L4a), then closed, when the sweep finds it ended while they
+/// were open (the lead's S1).
 /// </summary>
 public sealed partial class SocketGatewayTests
 {
@@ -124,6 +125,7 @@ public sealed partial class SocketGatewayTests
         var player = await host.SignUpAsync(end == "expired" ? "genbcard05" : "genbcard06", "genbshow5");
         using var card = await ConnectJwtAsync(host, player.Tokens.WsToken);
         using var mini = await ConnectJwtAsync(host, player.Tokens.WsToken, "/ws/mini");
+        using var live = await ConnectJwtAsync(host, player.Tokens.WsToken, "/ws/live");
         await SendTextAsync(card, $$"""[1,"Simms","","",{"agentId":"1","accessToken":"{{player.Tokens.Signature}}","reconnect":false}]""");
         Assert.Equal("[1,true]", await ReceiveTextAsync(card));
         Assert.Equal(await UserInfoAsync(host, player.PlayerId, verified: false), await ReceiveTextAsync(card));
@@ -131,6 +133,9 @@ public sealed partial class SocketGatewayTests
         Assert.Equal(await BalancesPushedAsync(host, player.PlayerId), await ReceiveTextAsync(card));
         await SendTextAsync(mini, $$"""[1,"MiniGame","","",{"agentId":"1","accessToken":"{{player.Tokens.Signature}}","reconnect":false}]""");
         Assert.Equal("[1,true]", await ReceiveTextAsync(mini));
+        // The Live socket (Live L4a): tokenExpireCallback is set on it too (WSLiveGamesHandle.ts:105).
+        await SendTextAsync(live, $$"""[1,"MiniGame2","","",{"agentId":"1","accessToken":"{{player.Tokens.Signature}}","reconnect":false}]""");
+        Assert.Equal("[1,true]", await ReceiveTextAsync(live));
         if (end == "expired")
         {
             host.Clock.Advance(LoginPolicy.LoginLifetime + TimeSpan.FromSeconds(1));
@@ -149,7 +154,7 @@ public sealed partial class SocketGatewayTests
         // WHB:428-429 on each socket — the page's onTokenExpired, once whichever it reads first (BS:145-147) —, then the close, the
         // frame sent before it: nothing between, nothing after.
         var words = IdentityMessages.WhyLoginEnded(end == "expired" ? LoginEnd.Expired : LoginEnd.Idle);
-        foreach (var socket in new[] { card, mini })
+        foreach (var socket in new[] { card, mini, live })
         {
             Assert.Equal($"""[1,false,105,null,null,"{words}"]""", Unescape(await ReceiveTextAsync(socket)));
             Assert.Equal((WebSocketCloseStatus.PolicyViolation, "kicked"), await ReceiveCloseFrameAsync(socket));

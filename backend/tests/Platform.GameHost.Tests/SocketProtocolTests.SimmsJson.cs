@@ -272,6 +272,7 @@ public sealed partial class SocketProtocolTests
     [InlineData("hitclub", "/ws/dual")]
     [InlineData(null, "/ws/card")]
     [InlineData(null, "/ws/mini")]
+    [InlineData(null, "/ws/live")]
     public async Task A_path_of_the_other_wire_is_not_served(string? portal, string path)
     {
         await using var host = new FakeHost(portal: portal);

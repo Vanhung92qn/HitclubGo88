@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Net.WebSockets;
 using System.Text.Json.Nodes;
 using Platform.Core.Identity;
+using Platform.Protocol.Live;
 
 namespace Platform.GameHost.Realtime.Dialects;
 
@@ -11,14 +12,16 @@ namespace Platform.GameHost.Realtime.Dialects;
 /// only; the card socket (zone "Simms") and the minigame socket (zone "MiniGame"), each at the full URL the profile gives
 /// (<c>server_vg.card_game.uri</c>, <c>.mini_game.uri</c>, GCM:808-813, opened as given, WHB:191); admitted by the subprotocol
 /// <c>["jwt", token2]</c> (WSC:29-38). Step 1.3: the envelope, the ping, the LogIn and its answers, the LogOut and the kick.
+/// The Live socket (L4a, docs/cong/go88/HOP-DONG-LIVE.md §1): zone <see cref="LiveGenerationBWire.Zone"/> at the URL of the profile's
+/// <c>configLivestream.urlSocketLiveGames</c>, the same subprotocol (WLGH:86-91, WSC:29-38), served where the Dual zone is.
 /// Step 2.2 (HOP-DONG-DANG-NHAP.md §4.1-§4.2): the lobby's frames — USER_INFO cmd 100, without which the client never leaves its
 /// loading screen (LS:651-706), cmd 104's ticker, the balance push cmd 317 and the answer to cmd 310 (BS:287-299, WCH:349-364), the
 /// ledger's own balance — and code 105 for a login past its time. Every game's frames are Pha 3's. Client sources under
 /// H:\out\go88_moi_PROJECT\assets\scripts\: WSC = T020/WebSocketConnecter.ts, WHB = T642/WSHandlerBase.ts, WCH =
 /// T642/WSCardGameHandle.ts, WMH = T642/WSMiniGamesHandle.ts, MGN = T589/MiniGameNode.ts, LS = T592/LoadingScene.ts, GCM =
 /// T606/GameConfigManager.ts, BS = T070/BaseScene.ts, BC = T602/BroadCast.ts, MCH = T642/MessageCardGameHandler.ts, CGR =
-/// T642/CardGameCommonRequest.ts. Hitclub's (H:\out\hitclub_PROJECT) reads these frames the same way, at T643 for T642 and
-/// BaseScene's lines a few lower, its BaseScene without <c>chip</c>.
+/// T642/CardGameCommonRequest.ts, WLGH = T642/WSLiveGamesHandle.ts. Hitclub's (H:\out\hitclub_PROJECT) reads these frames the same
+/// way, at T643 for T642 and BaseScene's lines a few lower, its BaseScene without <c>chip</c>.
 /// </summary>
 internal sealed class SimmsJsonSocketDialect : ISocketDialect
 {
@@ -43,10 +46,16 @@ internal sealed class SimmsJsonSocketDialect : ISocketDialect
     private const long TokenExpiredCode = 105;
 
     /// <summary>
-    /// The card socket and the minigame socket, at the paths the profile of this portal will name (step 2.1): the client takes the
-    /// whole URL from the profile and appends nothing to it (GCM:808-813, WHB:191).
+    /// The card socket, the minigame socket and the Live socket, at the paths the profile of this portal names (step 2.1; L4a): the
+    /// client takes the whole URL from the profile and appends nothing to it (GCM:808-813, WHB:191; WLGH:85-88).
     /// </summary>
-    private static readonly FrozenSet<string> Served = new[] { "card", "mini" }.ToFrozenSet(StringComparer.Ordinal);
+    private static readonly FrozenSet<string> Served = new[] { "card", "mini", "live" }.ToFrozenSet(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The session's zone for a frame that names the Dual zone itself: no zone the session serves. The Dual zone is this wire's only
+    /// under the Live socket's name; its own name would be a way into it that no client of this wire takes.
+    /// </summary>
+    private const string NoZone = "";
 
     private SimmsJsonSocketDialect()
     {
@@ -108,14 +117,19 @@ internal sealed class SimmsJsonSocketDialect : ISocketDialect
     public JsonArray PongTo(JsonArray ping) =>
         new() { Int(PingResponse), Int(0), Int(ping.Count > 3 && FrameValues.TryInteger(ping[3], out var n) ? n : 0) };
 
+    /// <summary>
+    /// The Live socket's zone, <see cref="LiveGenerationBWire.Zone"/>, is served where the Dual zone is (as Sunwin's live pages', whose
+    /// plugins name their games): Tài Xỉu Live's and Xóc Đĩa Live's plugins are found there (HOP-DONG-LIVE.md §1). The Dual zone's own
+    /// name is no zone here (<see cref="NoZone"/>); every other zone is the session's as it is.
+    /// </summary>
     public string ZoneOf(string wireZone, out bool livePage)
     {
-        livePage = false;
-        return wireZone;
+        livePage = wireZone == LiveGenerationBWire.Zone;
+        return livePage ? SocketSession.DualZone : wireZone == SocketSession.DualZone ? NoZone : wireZone;
     }
 
-    /// <summary>The card socket's zone and the minigame socket's (LS:615-620, WCH:252-270).</summary>
-    public bool ServesZone(string zone) => zone is SocketSession.LobbyZone or SocketSession.MiniGameZone;
+    /// <summary>The card socket's zone, the minigame socket's (LS:615-620, WCH:252-270) and the Live socket's (WHB:528-532).</summary>
+    public bool ServesZone(string zone) => zone is SocketSession.LobbyZone or SocketSession.MiniGameZone or SocketSession.DualZone;
 
     /// <summary>[1, zone, "", "", {agentId, accessToken, reconnect}] (LS:615-620): the access token is the credential.</summary>
     public string? CredentialOf(JsonArray logIn) =>
@@ -144,9 +158,10 @@ internal sealed class SimmsJsonSocketDialect : ISocketDialect
     /// <c>tokenExpireCallback</c> is set on all three (BS:89-91). Its <c>onTokenExpired</c> runs once whichever socket hears it first —
     /// the latch <c>isCallExpireCallback</c> (Go88 BS:145-147, Hitclub BS:146-148) — closes every socket, and shows one popup. Both
     /// sockets are told, so the page leaves the same way whichever it reads first.
+    /// The Live socket is told the same 105: <c>tokenExpireCallback</c> is set on it too (WLGH:105).
     /// <para>
     /// Every other end: the card socket is told [2, true, code] — its popup by code, then back to the site (MGN:537-560); the
-    /// minigame socket has no handler for it (WHB:12, only the card socket's is set, MGN:372): logged out silently.
+    /// minigame socket and the Live socket have no handler for it (WHB:12, only the card socket's is set, MGN:372): logged out silently.
     /// </para>
     /// </summary>
     public JsonArray? Kicked(string zone, LoginEnd reason) =>
@@ -164,8 +179,8 @@ internal sealed class SimmsJsonSocketDialect : ISocketDialect
     /// The card socket (zone "Simms"): [1, true], USER_INFO cmd 100 — the loading screen goes on to the lobby only on one without
     /// <c>lr</c> (LS:651-706), and nothing of the client asks for it —, cmd 104, the ticker, then cmd 317 with the very balances of
     /// that cmd 100 (one reading, <see cref="LoggedInView.Balances"/>). No <c>lr</c>: the page would join that room back (BS:319-329),
-    /// and no table of this wire exists before Pha 3; no notice either, notices come with the card tables. The minigame socket:
-    /// [1, true] alone (WCH:252-270).
+    /// and no table of this wire exists before Pha 3; no notice either, notices come with the card tables. The minigame socket and the
+    /// Live socket: [1, true] alone (WCH:252-270; WHB:437-439).
     /// <para>The 317 is ours to send (lead, 14/12): the client keeps ONLY a 317 to replay (WCH:364) — cleared on every loading screen
     /// (LoadingScene.ts:260) — and replays it when a mini slot stops (GPM:1001-1006), its own refused spin among them; a cmd 100 is never
     /// kept. Without one since the LogIn, a refused spin would leave the client's <c>gold</c> short of its stake until the ledger moves

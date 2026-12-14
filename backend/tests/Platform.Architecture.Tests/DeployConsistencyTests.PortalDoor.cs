@@ -61,16 +61,24 @@ public sealed partial class DeployConsistencyTests
     }
 
     [Fact]
-    public void The_portal_door_sends_the_profiles_two_sockets_to_whichever_game_host_colour_runs()
+    public void The_portal_door_sends_the_profiles_three_sockets_to_whichever_game_host_colour_runs()
     {
         var profile = File.ReadAllText(Path.Combine(RepositoryLayout.RepositoryRoot, GenerationBFolder, "SimmsJsonProfile.cs"));
         var dialect = File.ReadAllText(Path.Combine(RepositoryLayout.RepositoryRoot, "backend/src/Platform.GameHost/Realtime/Dialects/SimmsJsonSocketDialect.cs"));
-        // The URIs the profile hands the client (server_vg) are the paths the game host's dialect serves.
+        // The URIs the profile hands the client (server_vg; configLivestream since Live L4a) are the paths the game host's dialect serves.
         var named = Regex.Matches(profile, @"origin\.Wss\(""(/ws/[a-z-]+)""\)").Select(m => m.Groups[1].Value).Order(StringComparer.Ordinal).ToList();
         var spoken = Regex.Matches(Regex.Match(dialect, @"Served = new\[\] \{([^}]*)\}").Groups[1].Value, @"""([a-z-]+)""")
             .Select(m => "/ws/" + m.Groups[1].Value).Order(StringComparer.Ordinal).ToList();
-        Assert.Equal(2, named.Count);
+        Assert.Equal(3, named.Count);
         Assert.Equal(named, spoken);
+
+        // The Live socket's zone the profile names is the one the dialect serves where the Dual zone is: the api does not reference the
+        // wire's project, so the profile writes it as a literal (Live L4a; HOP-DONG-LIVE.md §1.1).
+        var wire = File.ReadAllText(Path.Combine(RepositoryLayout.RepositoryRoot, "backend/src/Platform.Protocol/Live/LiveGenerationBWire.cs"));
+        var liveZone = Regex.Match(wire, @"public const string Zone = ""([A-Za-z0-9]+)"";").Groups[1].Value;
+        Assert.Equal("MiniGame2", liveZone);
+        Assert.Contains($"[\"zoneNameLiveGames\"] = \"{liveZone}\",", profile, StringComparison.Ordinal);
+        Assert.Contains("livePage = wireZone == LiveGenerationBWire.Zone;", dialect, StringComparison.Ordinal);
 
         var door = ReadLines("deploy/portal/Caddyfile");
         var routed = Assert.Single(door, l => l.StartsWith("@genbSockets path ", StringComparison.Ordinal))["@genbSockets path ".Length..]

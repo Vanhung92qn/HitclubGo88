@@ -66,7 +66,7 @@ public sealed class GenerationBRestTests
 
     [Theory]
     [MemberData(nameof(PortalsAndProfiles))]
-    public async Task The_profile_differs_from_the_doors_temporary_one_in_exactly_ten_keys(string portal, string path)
+    public async Task The_profile_differs_from_the_doors_temporary_one_in_exactly_eleven_keys(string portal, string path)
     {
         await using var api = ApiHost.Create(portal: portal);
         using var client = api.CreateClient();
@@ -86,8 +86,8 @@ public sealed class GenerationBRestTests
             .Select(key => $"{key}: {temporary.GetValueOrDefault(key, "(absent)")} -> {served.GetValueOrDefault(key, "(absent)")}")
             .Order(StringComparer.Ordinal);
 
-        // Ten keys: cfWeb's four switches are one of them. bet_history_url since Pha 3 (C7a); jackpot_history_url and dua_top_tx since C7b;
-        // rankingConfig, its urlRanking alone, since C7c.
+        // Eleven keys: cfWeb's four switches are one of them. bet_history_url since Pha 3 (C7a); jackpot_history_url and dua_top_tx since C7b;
+        // rankingConfig, its urlRanking alone, since C7c; configLivestream's four, the Live socket, since Live L4a.
         // popupFAQRemoteConfig stays the empty object the door sent: no remote FAQ is served (C7b).
         Assert.Equal(
             [
@@ -96,6 +96,10 @@ public sealed class GenerationBRestTests
                 "cfWeb.isEnabledForLogin: (absent) -> false",
                 "cfWeb.isEnabledForRegister: (absent) -> false",
                 "cfWeb.isEnabledForVerifyToken: (absent) -> false",
+                "configLivestream.isSubProtocol: (absent) -> true",
+                "configLivestream.urlCustomLiveGames: (absent) -> []",
+                "configLivestream.urlSocketLiveGames: (absent) -> \"wss://lab.example/ws/live\"",
+                "configLivestream.zoneNameLiveGames: (absent) -> \"MiniGame2\"",
                 "configLobby: (absent) -> {}",
                 "dua_top_tx: (absent) -> \"https://lab.example/api/history/top\"",
                 "jackpot_history_url: (absent) -> \"https://lab.example/api/history/jackpots\"",

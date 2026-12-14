@@ -14,7 +14,8 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// refuses a socket with no handle), <c>user.register_url</c> is given (sign-up runs; production keeps it closed), <c>cfWeb</c> is sent
 /// with every switch off and <c>configLobby</c> as an empty object (each below says what the client does without it), and the door's
 /// marker <c>profileSource</c> is gone. Since Pha 3 (C7a) one more: <c>bet_history_url</c>, the mini games' history; and (C7b) two:
-/// <c>jackpot_history_url</c> and <c>dua_top_tx</c>, their jackpot history and ranking; and (C7c) <c>rankingConfig</c>, Tài Xỉu's ranking. Not sent: <c>activePublicLobbyWeb</c> (the owner, 13/12: no public lobby, as the real Hitclub), the
+/// <c>jackpot_history_url</c> and <c>dua_top_tx</c>, their jackpot history and ranking; and (C7c) <c>rankingConfig</c>, Tài Xỉu's ranking;
+/// and (Live L4a) <c>configLivestream</c>, the Live socket. Not sent: <c>activePublicLobbyWeb</c> (the owner, 13/12: no public lobby, as the real Hitclub), the
 /// lobby REST keys nothing serves yet (<c>jackpot_url</c>, <c>top_user_url</c>, <c>inbox</c>, <c>quest</c>, <c>gameStatusConfig</c>)
 /// and every third party's (§1.5's table).
 /// </para>
@@ -91,6 +92,19 @@ internal static class SimmsJsonProfile
             // other reader checks it and falls back to the lobby's JSON packed in the build (LobbyViewController.ts:379-381 in
             // Hitclub, :328-330 in Go88).
             ["configLobby"] = new JsonObject(),
+            // The Live socket (Live L4a, docs/cong/go88/HOP-DONG-LIVE.md §1.1): the client merges this object over its own defaults
+            // (LivestreamConfigManager.ts:30-39, its defaults :3-13 without a URL or a zone) and opens Tài Xỉu Live's and Xóc Đĩa Live's
+            // socket at urlSocketLiveGames, zone zoneNameLiveGames, unless an entry of urlCustomLiveGames names the game
+            // (WSLiveGamesHandle.ts:80-92). Every key named: isSubProtocol true, as both other sockets' (the host refuses a socket with no
+            // handle); urlCustomLiveGames empty, so both games share the one socket. The zone is LiveGenerationBWire.Zone of
+            // Platform.Protocol, which this project does not reference: DeployConsistencyTests holds the two the same.
+            ["configLivestream"] = new JsonObject
+            {
+                ["urlSocketLiveGames"] = origin.Wss("/ws/live"),
+                ["zoneNameLiveGames"] = "MiniGame2",
+                ["isSubProtocol"] = true,
+                ["urlCustomLiveGames"] = new JsonArray(),
+            },
         };
         return JsonSerializer.SerializeToUtf8Bytes(profile);
     }
