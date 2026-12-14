@@ -17,7 +17,8 @@ namespace Platform.Infrastructure.Games.HouseFund;
 /// <item>Unknown, unavailable: the move waits, and the next pass sends it again under the SAME key (CLAUDE.md rule 10); the moves after
 /// it go on.</item>
 /// <item>Anything else stops the pass there (the lead, 14/12): the move and those after it wait for the next pass, under the same keys.
-/// Nothing is swallowed to carry on.</item>
+/// Nothing is swallowed to carry on. Its line is gathered (<see cref="FailureLines"/>): a move that fails every pass writes one line a
+/// minute, not one a second.</item>
 /// </list>
 /// Every database runs it: one with no move waiting (Sunwin's, whose games have no fund) reads an empty index each second and does
 /// nothing.
@@ -25,6 +26,8 @@ namespace Platform.Infrastructure.Games.HouseFund;
 public sealed partial class HouseFundMoveService(HouseFundStore store, ILogger<HouseFundMoveService> logger, TimeProvider time) : BackgroundService
 {
     public static readonly TimeSpan Period = TimeSpan.FromSeconds(1);
+
+    private readonly FailureLines _failures = new(time, logger);
 
     /// <summary>Moves a pass takes at the most: an admin's clicks are few; more wait for the next pass.</summary>
     public const int MostPerPass = 20;
@@ -67,8 +70,8 @@ public sealed partial class HouseFundMoveService(HouseFundStore store, ILogger<H
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
                 {
-                    // The pass stopped: its move and those after it wait, the same keys at the next pass. Said every time.
-                    Log.Failed(logger, ex, Period);
+                    // The pass stopped: its move and those after it wait, the same keys at the next pass.
+                    _failures.Write(ex);
                 }
             }
             while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false));
@@ -79,10 +82,39 @@ public sealed partial class HouseFundMoveService(HouseFundStore store, ILogger<H
         }
     }
 
+    /// <summary>
+    /// The stopped pass's line, gathered as SicboDriver gathers its own (the lead, 14/12): a move that fails the same way at every pass
+    /// would write a line a second, 86,400 a day into the logs the deploy's check counts. The first is written at once, then at most one
+    /// each <see cref="Window"/>, saying how many were held back since the line before. Only the pass loop writes (one at a time).
+    /// </summary>
+    internal sealed class FailureLines(TimeProvider time, ILogger logger)
+    {
+        public static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
+
+        private bool _started;
+        private long _nextAt;
+        private long _heldBack;
+
+        public void Write(Exception exception)
+        {
+            var now = time.GetTimestamp();
+            if (_started && now < _nextAt)
+            {
+                _heldBack++;
+                return;
+            }
+
+            _started = true;
+            _nextAt = now + (long)(Window.TotalSeconds * time.TimestampFrequency);
+            Log.Failed(logger, exception, Period, _heldBack);
+            _heldBack = 0;
+        }
+    }
+
     private static partial class Log
     {
-        [LoggerMessage(Level = LogLevel.Error, Message = "House fund moves: the pass stopped; its move and those after it wait, the next pass in {Period}")]
-        public static partial void Failed(ILogger logger, Exception exception, TimeSpan period);
+        [LoggerMessage(Level = LogLevel.Error, Message = "House fund moves: the pass stopped; its move and those after it wait, the next pass in {Period}; {HeldBack} more since the last line")]
+        public static partial void Failed(ILogger logger, Exception exception, TimeSpan period, long heldBack);
     }
 }
 

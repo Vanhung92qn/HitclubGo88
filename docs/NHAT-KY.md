@@ -3,6 +3,22 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Tài Xỉu MD5 bước M3d, commit 3: dòng lỗi của lượt chuyển quỹ được gộp (nit soát của lead) (nhánh `portal/tx-md5`)
+
+- **Vì sao:** lead cổng soát gói M3b–M3d (job chuyển quỹ ĐẠT) kèm một nit. Một dòng hỏng kéo dài làm mỗi lượt dừng ⇒ một dòng `Error` mỗi
+  giây, 86.400 dòng một ngày vào log, trong khi kiểm sau deploy đếm dòng `Error`.
+- **Tệp:** `HouseFundMoveService` (lớp lồng `FailureLines`); bài thuần `HouseFundMoveFailureLinesTests` (Ledger, đồng hồ giả).
+- **Nghiệp vụ:** không đổi gì đường tiền: lượt vẫn dừng ở dòng lỗi, không nuốt lỗi. Chỉ dòng log đổi, gộp như `SicboDriver` (`LogThrottle`):
+  dòng đầu ghi ngay; sau đó tối đa một dòng mỗi phút, kèm "`{HeldBack}` more since the last line".
+  - Không chuyển `LogThrottle` của GameHost sang Infrastructure: làm vậy phải sửa nhiều tệp GameHost của Sunwin chỉ vì một nit. Chỉ một
+    vòng lặp ghi nên không cần khoá.
+- **Bài:**
+  - 121 lượt hỏng, cách nhau 1 s (0 … 120 s) ⇒ đúng 3 dòng `Error`, cùng exception, giữ lại 0 / 59 / 59;
+  - một lượt hỏng đúng một phút sau dòng trước ⇒ ghi ngay.
+- **Đột biến** G1, bỏ gộp (luôn ghi) ⇒ bài 121 lượt ĐỎ ("Expected: 3, Actual: 121"). Khôi phục bằng ghi tệp mới.
+- **Kiểm:** build `Platform.slnx --no-incremental` 0 / 0; Ledger `HouseFundMoveFailureLinesTests` + `HouseFundMoveServiceTests` 6/6;
+  Architecture 96/96.
+
 ## 2026-12-14 — Tài Xỉu MD5 bước M3d, commit 2: e2e dây Go88 + Hitclub và giao diện Hitclub (nhánh `portal/tx-md5`)
 
 - **Tệp:** `e2e/genb-txmd5-wire.mjs` (không trình duyệt: khung client gửi theo đúng thứ tự, Origin của site); `e2e/genb-txmd5-flow.mjs`
