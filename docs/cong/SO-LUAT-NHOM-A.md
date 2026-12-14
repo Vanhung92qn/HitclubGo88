@@ -2022,7 +2022,7 @@ Nguồn:
   `Help/PopupHelpThanTai.prefab`, bốn trang; bảng trả là atlas `_atlas/slots_thantai_bangthuong.png` (tính từ `assets/`).
 - **Hitclub**: controller giống hệt sau khi chuẩn hoá `T###`; atlas trùng từng byte [ĐO: sha256].
 - **Bản Sunwin**: máy `Games.Slots/ThanTai/ThanTaiMachine.cs`, luật ở [`../THIET-KE-SLOT-LON.md`](../THIET-KE-SLOT-LON.md) §2–§3
-  (RTP 93,577%).
+  (RTP 93,566%, đính chính 14/12: xem dưới mục trọng số).
 
 | Điều | Hitclub/Go88 (atlas) | Sunwin | Kết luận |
 |---|---|---|---|
@@ -2118,8 +2118,9 @@ Soát bằng mô phỏng (máy chạy hũ thật: mầm, góp, nổ về mầm; 
 | Hũ trả (% cược) | 2,266 · — | 4,467 · 4,485 | 7,949 · 7,948 |
 
 Bản đầu của công cụ tính tần suất nổ bằng 25 × một dòng; mô phỏng lệch (1/15.231 so với 1/15.773 ở A) nên đã sửa sang "ít nhất một
-dòng". Cũng cách đếm đó, bảng hôm nay ra 1/75.627 và RTP 93,566%; `ThanTaiRtpTests` của 204 ghim 1/72.631 và 93,577% (25 × một dòng).
-Bài 204 không sửa ở làn này (NHAT-KY 2026-12-14).
+dòng". Cũng cách đếm đó, bảng hôm nay ra 1/75.627 và RTP 93,566%; `ThanTaiRtpTests` của 204 từng ghim 1/72.631 và 93,577% (25 × một
+dòng). Đính chính 14/12, lead cổng chọn sửa: mã trả hũ một lần mỗi lượt (`ThanTaiMachine.cs:163-176`, `SlotSpinStore.cs:339`), nên
+bài 204 giờ tính hũ theo lưới (`PopReckoning`) và ghim 1/75.627, 93,566%. Hành vi Sunwin không đổi.
 
 #### Đề xuất trọng số cho 5 Wild = 8.000 [SUY: tính chính xác theo Q5 — ĐÃ THAY, lead cổng giữ, không chuyển chủ]
 

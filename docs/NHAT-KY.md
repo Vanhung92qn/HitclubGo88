@@ -3,6 +3,30 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Thần Tài 204: đính chính RTP ghim trong bài, hũ nổ một lần mỗi lượt (nhánh `portal/rules-a-2`)
+
+- **Việc:** lead cổng hỏi vì sao số ghim trong `ThanTaiRtpTests` (nổ 1/72.631, RTP 93,577%) lệch số làn này tính (1/75.627, 93,566%).
+  Mã trả hũ MỘT LẦN mỗi lượt:
+  - luật thuần: chỉ dòng 5 Jackpot đầu tiên nổ, dòng thứ hai trở đi trả như 4 Jackpot (`ThanTaiMachine.cs:163-176`);
+  - sổ: hũ trả theo cờ `outcome.Jackpot`, không nhân số dòng (`SlotSpinStore.cs:339`).
+
+  Bài cũ cộng một lần mầm cho MỖI dòng nổ: 1/72.631 là số dòng 5 Jackpot trung bình mỗi lượt, không phải xác suất nổ. Lead cổng chọn
+  sửa phép tính (không để nguyên), làm commit đầu của chuỗi A bản 2204.
+- **Tệp chính:** `backend/tests/Games.Slots.Tests/PopReckoning.cs` (mới, dùng chung cho 204 và 2204),
+  `backend/tests/Games.Slots.Tests/ThanTaiRtpTests.cs`, `docs/THIET-KE-SLOT-LON.md` §3, `docs/THIET-KE-ADMIN-SLOT.md`,
+  `docs/cong/SO-LUAT-NHOM-A.md` §22.
+- **Nghiệp vụ:** không đổi hành vi Sunwin. Chỉ đổi số kỳ vọng trong bài và trong tài liệu.
+- **Cách tính mới:**
+  - Mỗi ô rút độc lập từ bảng của cuộn, nên chỉ cần biết hàng nào của mỗi cuộn là Jackpot: 2³ tập mỗi cuộn, 8⁵ lưới.
+  - Mỗi lưới: đếm dòng đủ 5 Jackpot. Có ít nhất một dòng thì nổ một lần; mỗi dòng thêm trả giá 4 Jackpot.
+  - Bài tự kiểm giả định "một dòng nổ đúng khi đủ 5 ô Jackpot" bằng chính `LinePays.Read` (so `popWays` với p⁵).
+- **Số mới** (ghim lại): tổng 0,9357 (93,566%), dòng 0,7935 (79,352%, phần 4 Jackpot thêm không đổi số thứ tư), hũ 0,0126 (1,264%),
+  nổ 1/75.627 (ghim thêm). Hai bài ThanTaiRtpTests xanh trong 31 s; bài mô phỏng vẫn chỉ so phần không hũ (chính xác 92,205%).
+- **Đột biến:** cho `PopReckoning` đếm theo từng dòng (cách cũ) ⇒ bài ghim đỏ, ra đúng 0,935775 = 93,577% cũ. Khôi phục bằng ghi tệp
+  mới, `cmp` khớp, build `--no-incremental`, xanh lại.
+- **Cạm bẫy:** "tần suất nổ" tính theo dòng nhân số dòng là kỳ vọng số dòng nổ, luôn ≥ xác suất nổ. Hai số chỉ trùng khi hai dòng không
+  bao giờ nổ cùng lượt.
+
 ## 2026-12-14 — Phỏm bước 1b: luật Sunwin thành bản `FlatEats`, không đổi hành vi (nhánh `portal/rules-a-2`)
 
 - **Việc:** tách phần luật khác nhau giữa hai bản Phỏm ra lớp `PhomRuleSet`; luật Sunwin hôm nay thành bản `FlatEats`. Bước 2 (bản

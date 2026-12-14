@@ -6,7 +6,9 @@ namespace Games.Slots.Tests;
 /// <summary>
 /// Thần Tài's return (docs/THIET-KE-SLOT-LON.md §3, Q2: ~93.5% with the jackpot, X2 apart), two ways. Exactly: one line over
 /// every 11⁵ way of its five cells through the real <see cref="LinePays.Read"/> (every cell is drawn from the same table, so
-/// every line reads alike and the 25 lines add up), the scatters and bonus symbols over the fifteen cells, the free spins as a
+/// every line reads alike and the 25 lines add up) — but the pop over the whole grid, as the machine pays it: once a spin, every
+/// further line of five jackpot symbols paid as four (<see cref="PopReckoning"/>) —, the scatters and bonus symbols over the
+/// fifteen cells, the free spins as a
 /// chain (each spin awards f on average, so a paid spin brings f / (1 − f) free ones) and the bonus round from its tables. And by
 /// simulation of the real draws, each paid spin played with the free spins it brings, the jackpot as a pool that every spin
 /// feeds 1% of its bet and a pop empties back to its seed. Set SLOTS_RTP_SPINS for a longer run, SLOTS_RTP_REPORT for a file.
@@ -41,10 +43,13 @@ public sealed class ThanTaiRtpTests
                 exact.Jackpot,
                 1 / exact.PopRate));
 
-        Assert.Equal(0.9358, exact.Total, 4);
+        // Corrected 2026-12-14: the reckoning before counted a pop for every line of five jackpot symbols (0.9358, 0.0128, a pop
+        // 1 in 72,631); the machine pops once a spin.
+        Assert.Equal(0.9357, exact.Total, 4);
         Assert.Equal(0.7935, exact.Lines, 4);
         Assert.Equal(0.0632, exact.Bonus, 4);
-        Assert.Equal(0.0128, exact.Jackpot, 4);
+        Assert.Equal(0.0126, exact.Jackpot, 4);
+        Assert.Equal(75_627, Math.Round(1 / exact.PopRate));
     }
 
     [Fact]
@@ -200,7 +205,15 @@ public sealed class ThanTaiRtpTests
 
             // Each line costs one stake: the expected rate of a line is the lines' share of the return.
             var lines = (double)(rate / (ways * PayRates.Scale));
-            var popRate = LineCount * (double)(popWays / ways);
+
+            // The pop, over the grid: once a spin however many lines of five jackpot symbols it shows, every further one paid as
+            // four (ThanTaiMachine.Evaluate). A line pops exactly when its five cells hold the jackpot symbol itself: the real
+            // read above agrees (popWays). Counted line by line, the pop would be the average NUMBER of such lines (the reckoning
+            // before 2026-12-14), above the chance of one.
+            var jackpotChance = ThanTaiMachine.Reel.Weights.Single(entry => entry.Symbol == ThanTaiMachine.Jackpot).Weight / (double)total;
+            Assert.Equal((double)(popWays / ways), Math.Pow(jackpotChance, 5), 15);
+            var (popRate, furtherLines) = PopReckoning.Of(new ThanTaiMachine().Lines, LineGrid.Rows, [.. Enumerable.Repeat(jackpotChance, 5)]);
+            lines += furtherLines * ThanTaiMachine.Pays.RateOf(ThanTaiMachine.Jackpot, 4) / PayRates.Scale / LineCount;
 
             var scatters = Counts(ThanTaiMachine.Scatter);
             var cats = Counts(ThanTaiMachine.LuckyCat);

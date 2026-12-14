@@ -85,7 +85,7 @@ Hai dạng dữ liệu:
 | Mini Slot | Mini Poker (199) | 5 lá (mã 4 × hạng + chất) | một lượt | **~98,0%** gồm mầm hũ (93,94% không hũ) — `THIET-KE-MINI-SLOT.md:42` |
 | Mini Slot | Kim Cương (202) | 3 × 3 | một lượt | **~93,5%** — `THIET-KE-MINI-SLOT.md:44` |
 | Mini Slot | Dragon Ball (219) | 5 × 3 | một lượt (cuộn 4–5 hệ số) | **~93,5%** — `THIET-KE-MINI-SLOT.md:45` |
-| Slot lớn | Thần Tài (204) | 5 × 3 | lượt, miễn phí, vòng thưởng nhặt vật, X2 | **93,577%** — `THIET-KE-SLOT-LON.md:91` |
+| Slot lớn | Thần Tài (204) | 5 × 3 | lượt, miễn phí, vòng thưởng nhặt vật, X2 | **93,566%** — `THIET-KE-SLOT-LON.md:91` |
 | Slot lớn | Thủy Cung (205) | 5 × 3 | lượt, miễn phí, "Kho báu" | **93,50%** — `ThuyCungRtpTests.cs:27` |
 | Slot lớn | Hải Tặc (217) | 5 × 3 | lượt, chuỗi miễn phí Wild dính ×2, "Tìm Báu Vật", X2 | **93,498%** — `THIET-KE-SLOT-LON.md:624` |
 | Slot lớn | Avenger (218) | 5 × 3 | lượt (phủ cột Wild), miễn phí, sáu viên đá | **93,50%** — `AvengerRtpTests.cs:31` |

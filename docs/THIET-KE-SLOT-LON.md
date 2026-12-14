@@ -80,18 +80,18 @@ từ hệ số và danh sách vật đã lưu, nên gửi lại cùng lệnh ra 
 - Mô phỏng ≥ 20 triệu lượt trả tiền, mỗi lượt kèm cả chuỗi miễn phí nó sinh ra; báo RTP ± 1 độ lệch chuẩn và tần suất nổ hũ, miễn phí, vòng thưởng.
 - Trọng số và bảng giá vật là đề xuất của B1, chỉnh được mà không đổi logic; client không biết chúng.
 
-**Số đo B1 (2026-11-06, `ThanTaiRtpTests`):**
+**Số đo B1 (2026-11-06, `ThanTaiRtpTests`; phần hũ đính chính 2026-12-14):**
 
 | Phần | Tính chính xác | Ghi chú |
 |---|---|---|
 | Dòng | 79,352% | một dòng qua đủ 11⁵ cách bày 5 ô, qua `LinePays.Read` thật |
 | Vòng thưởng | 6,319% | mở 1/252 lượt; trung bình 15,9 × tổng cược một vòng |
-| Chuỗi miễn phí | 6,631% | trúng 1/49 lượt, 0,0709 lượt miễn phí trúng mỗi lượt ⇒ 0,0763 lượt miễn phí mỗi lượt trả tiền |
-| Hũ | 1,275% mỗi lượt | 1% góp + nổ 1/72.631 lượt đủ 25 dòng × mầm 200 tổng cược |
-| **Tổng** | **93,577%** | `(dòng + vòng thưởng + hũ) × (1 + 0,0763)` |
+| Chuỗi miễn phí | 6,630% | trúng 1/49 lượt, 0,0709 lượt miễn phí trúng mỗi lượt ⇒ 0,0763 lượt miễn phí mỗi lượt trả tiền |
+| Hũ | 1,264% mỗi lượt | 1% góp + nổ 1/75.627 lượt × mầm 200 tổng cược. Nổ khi có ít nhất một dòng 5 Jackpot trong 25 dòng; một lượt nổ một lần, dòng 5 Jackpot thứ hai trở đi trả như 4 Jackpot (`ThanTaiMachine.cs:163-176`, `SlotSpinStore.cs:339`). **Đính chính 14/12**: bài cũ tính hũ mỗi dòng (1/72.631 là số dòng 5 Jackpot trung bình mỗi lượt), ra 1,275% và tổng 93,577%; mã chưa bao giờ trả như thế |
+| **Tổng** | **93,566%** | `(dòng + vòng thưởng + hũ) × (1 + 0,0763)` |
 
 Mô phỏng **20 triệu lượt trả tiền**, mỗi lượt kèm chuỗi miễn phí của nó, hũ là một quỹ được mọi lượt góp 1% và về mầm khi nổ: phần không hũ
-**92,103% ± 0,094%** (chính xác 92,205%), hũ 1,353% (280 lần nổ; chính xác 1,372% kể cả lượt miễn phí). Trọng số mỗi cuộn (phần nghìn, năm cuộn như
+**92,103% ± 0,094%** (chính xác 92,205%), hũ 1,353% (280 lần nổ; chính xác 1,360% kể cả lượt miễn phí, trước đính chính 14/12 ghi 1,372%). Trọng số mỗi cuộn (phần nghìn, năm cuộn như
 nhau): Wild 90 · Jackpot 56 · Cóc 45 · Xu 54 · Pháo 63 · A 99 · K 138 · Q 176 · J 217 · Scatter 40 · Bonus 22. Vòng thưởng: 2–8 vật (trọng số
 30 · 25 · 18 · 12 · 8 · 5 · 2), giá ×1 · ×2 · ×3 · ×5 · ×10 tổng cược (trọng số 45 · 30 · 15 · 8 · 2), đèn vỡ là vật 0.
 
