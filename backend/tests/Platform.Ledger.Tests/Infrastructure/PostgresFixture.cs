@@ -34,6 +34,16 @@ public sealed class PostgresFixture : IAsyncLifetime
     /// </summary>
     internal const long ClusterSetupLockKey = 0x504C_4154_464F_524D;
 
+    /// <summary>
+    /// How long a fixture waits for <see cref="ClusterSetupLockKey"/>. The holder may be migrating a database from empty to
+    /// any migration (a migrate-through test, an assembly's template), which takes a minute and more on a loaded machine;
+    /// under Npgsql's default command timeout (30 s) the waiter failed instead: two migrate-through tests run side by side,
+    /// the one that waited went red with "Timeout during reading attempt" in this lock (2026-12-14, Bắn Cá B2b), its own
+    /// test never run. Finite, never 0 (Npgsql's "no timeout"): a lock that is never let go fails a test after this wait,
+    /// named, instead of stalling the run. A constant in whole seconds, no remaining time computed, so it cannot round to 0.
+    /// </summary>
+    internal static readonly TimeSpan ClusterSetupLockWait = TimeSpan.FromMinutes(10);
+
     private readonly SemaphoreSlim _createLock = new(1, 1);
     private string? _adminConnectionString;
     private string? _templateName;
@@ -79,15 +89,34 @@ public sealed class PostgresFixture : IAsyncLifetime
 
     /// <summary>
     /// Holds <see cref="ClusterSetupLockKey"/> until the returned connection is disposed (a session-level advisory lock
-    /// ends with its session), so it is released even when the setup throws.
+    /// ends with its session), so it is released even when the setup throws. Waits for it at most
+    /// <see cref="ClusterSetupLockWait"/>; past that the call fails, saying so.
     /// </summary>
     private static async Task<NpgsqlConnection> LockClusterSetupAsync(string connectionString)
     {
         var connection = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(connectionString) { Pooling = false }.ConnectionString);
-        await connection.OpenAsync();
-        await using var command = new NpgsqlCommand($"SELECT pg_advisory_lock({ClusterSetupLockKey})", connection);
-        await command.ExecuteNonQueryAsync();
-        return connection;
+        try
+        {
+            await connection.OpenAsync();
+            await using var command = new NpgsqlCommand($"SELECT pg_advisory_lock({ClusterSetupLockKey})", connection)
+            {
+                CommandTimeout = (int)ClusterSetupLockWait.TotalSeconds,
+            };
+            await command.ExecuteNonQueryAsync();
+            return connection;
+        }
+        catch (NpgsqlException e) when (e.InnerException is TimeoutException)
+        {
+            await connection.DisposeAsync();
+            throw new TimeoutException(
+                $"Waited {ClusterSetupLockWait} for the cluster setup lock ({ClusterSetupLockKey}): another fixture's setup or migrate-through held it all that time.",
+                e);
+        }
+        catch
+        {
+            await connection.DisposeAsync();
+            throw;
+        }
     }
 
     /// <summary>A fresh, migrated database for one test.</summary>

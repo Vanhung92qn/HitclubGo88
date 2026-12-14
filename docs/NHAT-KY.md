@@ -3,6 +3,28 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Fixture test: chờ khoá cụm tối đa 10 phút thay cho 30 s mặc định của Npgsql (đầu chuỗi B2b Bắn Cá, nhánh `portal/mini-genb`)
+
+- **Vì sao**: `PostgresFixture.LockClusterSetupAsync` chờ `pg_advisory_lock(ClusterSetupLockKey)` với thời hạn lệnh mặc định của Npgsql
+  (30 s).
+  - Bên giữ khoá có thể đang migrate một DB từ rỗng: bài migrate-through, hoặc DB mẫu của một bộ test. Máy nặng thì việc đó mất hơn một
+    phút.
+  - Lượt test B2b (14/12) có hai bài migrate-through chạy song song (`BanCaVersionMigrationTests` và `BanCaAdminVersionsMigrationTests`).
+    Bài phải chờ đỏ ngay trong khoá với "Timeout during reading attempt" (`PostgresFixture.cs:89` lúc đó); thân bài chưa chạy dòng nào.
+  - Fixture này dùng chung cho các bộ Ledger, Admin, GameHost (chép bằng `Compile Include`), nên tách thành commit riêng để đọc riêng.
+- **Sửa**: hằng `ClusterSetupLockWait` = 10 phút, đặt làm `CommandTimeout` của lệnh xin khoá, theo mẫu `DropBound` có sẵn.
+  - Hạn hữu hạn, không bao giờ 0 (0 là "không hạn" của Npgsql): khoá không bao giờ nhả thì bài đỏ sau 10 phút, có tên, thay vì treo CI.
+  - Hằng số giây nguyên, không tính "thời gian còn lại", nên không thể làm tròn về 0 (bẫy `WaitAsync(0)`, CLAUDE.md §4).
+  - Hết hạn ⇒ `TimeoutException` ghi rõ đã chờ bao lâu và khoá nào. Kết nối được đóng ở mọi đường lỗi (trước đây rò khi lệnh ném).
+- **Kiểm**
+  - Thử đường lỗi (đột biến tạm, khôi phục bằng ghi tệp mới):
+    - hạ hạn xuống 5 s, psql giữ khoá 90 s;
+    - một bài có DB đỏ sau ~5 s với "Waited 00:00:05 for the cluster setup lock (5786071451476906573): …".
+  - Lượt xanh cuối, build `--no-incremental` (0 cảnh báo, 0 lỗi): mọi lớp Ledger có bài migrate-through chạy cùng lúc
+    (`BanCaVersionMigrationTests`, `TaiXiuMd5CompactionTests`, `LiveGenBGamesMigrationTests`, `HostCheckTests`, `RoundBypassTests`,
+    `SicboSteeringTests`, `TaiXiuJackpotPoolSchemaTests`) cùng `LedgerBypassTests` (bài khoá cụm): 153/153.
+  - Lúc lượt này bắt đầu, psql của phép thử vẫn còn giữ khoá (build chỉ mất 54 s). Fixture chờ khoá nhả rồi mới chạy.
+
 ## 2026-12-14 — Lead: gộp và deploy V590 (Bắn Cá B2a, Hải Thần 2400 đóng) cùng lô Live đời B và vá `d1`
 
 - **Gộp:** chuỗi `20fb6445` → `a5ce0e46` → `977fcb6a` → `8d92e5cc` (lead cổng gửi), fast-forward từ `d76c57a2`, đã push; cây backend
