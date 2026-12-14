@@ -3,6 +3,44 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Lead: gộp và deploy chuỗi Live đời B L2a/L2c/L2d + TX MD5 M0/M0b + vá Live 328; publish lại live-monitor
+
+- **Gộp:** ff `ec3a0802 → 9f07679f` (13 commit của lead cổng), rồi nhật ký lead `4f77834a`. Cây `backend` a81a0dda.
+- **Soát:**
+  - V587 chỉ dựng lại bốn CHECK danh sách gid Live dạng `NOT VALID` (giữ 316 ở `live_video_token`), thêm `game.lease` và công tắc ĐÓNG
+    cho 2305 / 2306. V588 chỉ `VALIDATE`, ở giao dịch riêng. Migrator chạy bằng `platform_owner` (`statement_timeout` 0) nên lượt quét
+    không bị cắt.
+  - L2d: bên nhận không khai danh sách thì nhận đúng 13 game V450 đóng băng (cộng 316 cho vé video), nên server phụ bản cũ an toàn.
+  - Vá 328: trả `2_pairs` 200 theo luật sẵn có. Bộ đọc so theo tập mục thay vì thứ tự; mục lệch với bài vẫn bị từ chối, ván vẫn hoàn.
+  - M0 / M0b: so mọi chuỗi hằng trong mã Tài Xỉu trước và sau, chỉ khác ở chú thích `cref` / `paramref` và tên lớp; không khoá dây nào đổi.
+  - Lỗ hạn cược HIT mà lead cổng nêu: trên Sunwin, `live_bet_round` 7 ngày không có ván nào `closes_at` NULL, và không game Sunwin nào lấy
+    nguồn 1310 / 1320 (monitor ghi vào `MonitorStore` trong RAM). Lỗ chỉ thành thật ở L3; L2e vào trước L3.
+  - Build 0 cảnh báo, Architecture 96/96, Games.Baccarat 228/228. PG 55433 95/95 (GameSwitch, LiveMigration, HitFeedConnection,
+    HitFeedWindow, LiveRelayGames).
+- **Deploy Sunwin:** 10:24:32Z → 10:40:49Z, exit 0, cả 4 ảnh `81b70366`.
+  - EF mới nhất `20261214041000_LiveGenBGamesValidate`. Bốn CHECK `convalidated = t`, đều chứa 2305, 2306.
+  - Công tắc 2305 / 2306 đóng. Probe PASS 66: "closed and not driven yet … its lease was never taken".
+  - 0 Error/Critical. Lượt dò đầu lại gặp `game-status` hết giờ đọc DB (322 / 327 / 429): lần thứ ba trong ngày.
+  - Đối soát định kỳ sạch 42.290 / 2.995.428 / 7.292.540, outbox 0. Nhưng lượt chạy mất **449 s, vượt chu kỳ 300 s** (sáng nay
+    247–345 s). Chậm nhất: `CardRoundRowsAddUp` 111 s, `CardSittingMovesItsPlayersOwnChips` 46 s, `CardRoundPostsWhatItsRowsSay` 41 s.
+    Lead giao làn vòng đời dữ liệu soát hiệu năng đối soát (chỉ đọc, đề xuất trước khi đổi).
+- **Đo 9 cho L2e** (chỉ đọc, 7 ngày): `time_bet > 600` = 0 ở mọi game.
+  - `bet_close_at` NULL có ở mọi game Live (305: 281/6831 … 435: 104/5132), nhưng toàn bộ ở pha 2 và đã có kết quả (feed chỉ thấy khi
+    đã đóng).
+  - Chỉ 9 ván cược phía ta dính (322 ×7, 323 ×2), đều 0 cược. Vậy L2e không đổi gì người chơi thấy.
+- **Publish lại live-monitor** (chủ duyệt "vá hay khởi động cứ làm"):
+  - Tệp chạy cũ là bản 18/11. Lead publish `backend/tools/live-monitor` từ 9f07679f (tự chứa, tệp đơn, linux-x64), sha256 `8c0c288b…`
+    khớp ở đầu nhận.
+  - Bản cũ giữ ở `/opt/live-monitor/LiveMonitor.pre-l2c-20261214`.
+  - 10:42:33Z `docker restart live-monitor` (giữ đối số) rồi `sxx-collector`. 1310 / 1311 / 1320 / 1321 mỗi game nối một lần và mở ván
+    mới, không cảnh báo; 789, C5, 435 có dòng; `/api/live/state` 200; 0 ngoại lệ; SXX có kết quả.
+  - Bộ ghi iJp (Đo 8) chưa có trong chuỗi này.
+- **Số:** xác nhận mã chuẩn 2005 Liêng ba vòng, 2007 Xì Tố, 2008 Phỏm `RisingEats`, 2400 Bắn Cá đời B `HaiThan` (§5). Cấp dải V590–V599
+  cùng mốc EF 20261215…; lead cổng chia ở bảng làn.
+- **Hai bài đỏ có sẵn trên main**, giao làn vòng đời dữ liệu:
+  - `HostSampleTests…can_do_nothing_else` đỏ thật: V556 cấp SELECT `report.host_sample` cho `platform_app`, mà bài đòi bị từ chối.
+  - `AuditAdminTests` xanh ở PG của lead, đỏ ở container en_US.utf8: thứ tự phụ thuộc collation.
+
 ## 2026-12-14 — Cổng Hitclub + Go88: deploy lại hai cổng cho đợt Sunwin C7c + Mậu Binh A-5; soát L2a, M0 + M0b, L2d, vá Live 328, L2c; luật và dây đã chốt (nhánh `portal/hitgo-stack`)
 
 - **Deploy lại hai cổng** từ main sạch `781060d5` (image api / worker / migrator `c49b8dcd`, gamehost / admin `d4b4422f`), sau lượt deploy
