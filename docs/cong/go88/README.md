@@ -141,7 +141,7 @@ Cột **Vào được**:
 | 49 | Bát Môn | — · vgmn_99 (:174) | eightgates (GBC:26) · EightGate | Có\* | Mới |
 | 50 | Long Tu | — · vgmn_203 (:195) | longtu (GBC:38) · LongTu | Có\* | Mới |
 | 51 | Lô Đề | — · vgld_1005 (:168) | lode (GBC:36) · Lode | Có (CL:708) | LoDe `Classic` (302) |
-| 52 | Lô Đề Siêu Tốc | LODE_ST=1005 (:109) · không có | lodest (GBC:37) · LodeST | Có (CL:880) | LoDe `SieuToc` (303) |
+| 52 | Lô Đề Siêu Tốc | LODE_ST=1005 (:109) · không có | lodest (GBC:37) · LodeST | Có (CL:880) | LoDe, bản MD5 đời B (2303; rút và cam kết lúc mở kỳ, khác máy với `SieuToc` 303) |
 | 53 | Keno | KENO=129873 (:105) · vgkn_1003 (:169) | keno (GBC:31) · Keno | Có (CL:153) | Keno, bản mới (Keno của Sunwin là 415, cc30) |
 | 54 | Number game | NUMBER_GAME=129874 (:106) · vgnb_1002 (:170) | numbergame (GBC:47) · NumberGame | Có (CL:694) | Mới |
 

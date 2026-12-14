@@ -1,6 +1,7 @@
 # Hợp đồng dây — Lô Đề và Lô Đề Siêu Tốc đời B (Go88, Hitclub; lối vào `vgld_1005`, `mn_1005`)
 
-Ngày: 2026-12-14 · Trạng thái: NHÁP — làn Laptop B gửi lead cổng soát (Pha 1). Chưa có mã.
+Ngày: 2026-12-14 · Trạng thái: NHÁP — làn Laptop B gửi lead cổng soát (Pha 1). Chưa có mã. Lead đã chốt câu 1 và câu 3 (mục 15);
+câu 2 chờ chủ.
 
 Mục lục: 0 Phép đo hai cổng · 1 Luật và quyết định · 2 Cấu hình và quy ước chung · 3 Lô Đề: REST · 4 Lô Đề: Nuôi số ·
 5 Siêu Tốc: REST · 6 Siêu Tốc: socket riêng · 7 Siêu Tốc: MD5 và không lộ · 8 Siêu Tốc: Nuôi số · 9 Chat trên socket mini ·
@@ -132,7 +133,8 @@ Mặc định là tên của chủ cũ `["aaaaaaaaas1", "CSKH"]` (GCM:275) ⇒ c
   (`HOP-DONG-DANG-NHAP.md` §2.7). LRH chụp token lúc `init()` (LRH:43-51), trừ lịch sử nối token lúc gọi (LRH:152); SRH cũng vậy
   (SRH:35-43; lịch sử SRH:104). Không đường nào mang header xác thực (mục 2.2).
 - Server xác thực `token` như accessToken của socket: login còn sống thì nhận (signature không có hạn riêng, §2.7 đã dẫn).
-- 🔴 **Token nằm trên URL** ⇒ access log của các đường này không được ghi chuỗi truy vấn (quy tắc bí mật, CLAUDE.md §1) [ĐỊNH NGHĨA].
+- 🔴 **Token nằm trên URL** ⇒ access log của các đường này không được ghi chuỗi truy vấn (quy tắc bí mật, CLAUDE.md §1) [ĐỊNH NGHĨA;
+  lead cổng giữ nguyên 14/12].
 - Socket Siêu Tốc: `token` nằm cuối URL (mục 6.1).
 
 ### 2.4 Tiền và giờ
@@ -140,6 +142,8 @@ Mặc định là tên của chủ cũ `["aaaaaaaaas1", "CSKH"]` (GCM:275) ⇒ c
 - Tiền trong **REST Lô Đề**: `amount`, `amount_one` gửi lên là **chuỗi nghìn xu (K)**, tối đa 2 chữ số lẻ (`toFixed(2)` rồi bỏ số 0
   thừa, LC:1142-1151) ⇒ server đọc chuỗi như **số thập phân chính xác** rồi nhân 1.000 ra xu nguyên. Mọi số tiền server gửi xuống
   (`min_amount`, `max_amount`, lịch sử) là **xu** (LC:723-726, TLL:34-48).
+- 🔴 **Số xu không nguyên ⇒ từ chối ngay ở cửa vào**, không làm tròn (lead cổng chốt 14/12): chuỗi K quá 3 chữ số lẻ ở REST Lô Đề, số
+  xu có phần lẻ ở REST Siêu Tốc. Lời từ chối theo quy ước lỗi của từng đường (mục 2.2); chưa ghi gì.
 - Tiền trong **REST Siêu Tốc**: client tự nhân 1.000 và gửi **số xu** (SRH:80, 86) — có lỗi số thực, mục 11 (L1).
 - Trần client: `maximum = 9e5` K mỗi con (LC:351, SC:397).
 - Giờ: client lấy giờ server qua `TimeService` (TS:10 `serverOffset = 25200`, TS:50-51) rồi quy về **giờ treo tường UTC+7**
@@ -391,7 +395,7 @@ mục 5) [ĐỊNH NGHĨA chuỗi]:
   3691-3727; TKQ:96-99), có nút chép cả chuỗi (SC:3677-3690, 3736-3749).
 - Lúc mở kỳ, server chọn bảng giải theo thứ tự: lệnh admin đặt cho kỳ đó > RNG mật mã; ghi bảng, `key`, `md5` cùng giao dịch mở kỳ.
   Kỳ đã mở thì bảng **không đổi** nữa ⇒ `origin` của 201 luôn băm ra đúng `md5` đã công bố.
-- Admin đặt kết quả cho **kỳ chưa mở** kế tiếp của một dòng; kỳ đã mở thì từ chối. Auto thua kiểu 303 không làm được (mục 15, câu 2).
+- Admin đặt kết quả cho **kỳ chưa mở** kế tiếp của một dòng; kỳ đã mở thì từ chối. Auto thua kiểu 303 không làm được (mục 15, câu 2: chờ chủ).
 - **Không lộ**: trước 201 của kỳ k, không khung, không đường REST nào mang bảng giải, `origin` hay `key` của kỳ k:
   - 100 chỉ có `cr {t, no, md5}`; `lr` chỉ kỳ đã đóng; 200 chỉ `{t, no, md5}`;
   - `results` và `search` chỉ trả kỳ đã đóng; `search` mã kỳ đang mở hay chưa mở ⇒ mảng rỗng;
@@ -458,6 +462,9 @@ socket chat riêng như Sunwin.
 | L8 | `isIgnoreShowResult` so **số thứ tự trong ngày** của kỳ: đóng popup ở kỳ 1440 lúc gần 0 h rồi ở lại ⇒ cả ngày sau không hiện xổ (vẫn có kết quả ở tab) | SC:3671-3676, 3512 | vá client so cả mã kỳ (câu hỏi 7) |
 | L9 | Popup kết quả Siêu Tốc chỉ tải trang 1 | SKQ:116-117 | server trả `last = 1` (mục 5.6) |
 
+Vá client của bảng này vào hàng "Chờ gói" của [`VA-CLIENT.md`](VA-CLIENT.md), đi cùng lần build gộp kế của cổng, không build riêng
+(lead cổng chốt 14/12). L1, L2: server vẫn từ chối số xu không nguyên dù client đã vá (mục 2.4).
+
 ## 12. So với Sunwin ([`../../HOP-DONG-LO-DE.md`](../../HOP-DONG-LO-DE.md))
 
 | Điều | Go88 / Hitclub | Sunwin 302 / 303 |
@@ -497,7 +504,9 @@ Server (sau khi lead duyệt hợp đồng; plan Pha 2 riêng, lead duyệt trư
    hay `key` ở 100 / 200 / `results` / `search` / lịch sử ⇒ test đỏ.
 6. Nuôi số Siêu Tốc mục 8: nhận vé cho kỳ chưa mở (lược đồ: kỳ tương lai hay vé chờ — vướng "một kỳ mở mỗi dòng" của V130).
 7. Chat mục 9: định tuyến `lodeChatPlugin`, `numberGameChatPlugin` trên socket mini (qua lead, làn Phương ngữ).
-8. Bảng game: dòng cho hai lối vào, mã chuẩn theo câu hỏi 1.
+8. Bảng game: Lô Đề 1005 → 302 (`Classic`); Siêu Tốc MD5 → **2303** (lead chung cấp 14/12; `docs/cong/README.md` §5). Migration của làn
+   tạo công tắc 2303 **ĐÓNG**. Mã của bản ở thư mục bản riêng của họ `LoDe` (CLAUDE.md §2); tên bản đề xuất `Md5`, ghi
+   `docs/THUAT-NGU.md` cùng commit mã.
 
 Client (ghi `VA-CLIENT.md` của cổng; vá ở nguồn, build lại):
 - L1 (`Math.round`), L2 (`toFixed(2)`), L3 (đường lỗi Nuôi số đi tiếp), L4 (tính lại tổng), L5 (đăng ký chat Siêu Tốc), L7 (đài thống kê),
@@ -509,16 +518,17 @@ Kiểm đầu–cuối trên client thật (CLAUDE.md §4): mỗi đường REST
 
 ## 15. Câu hỏi cho lead cổng
 
-1. **Mã chuẩn.** Lô Đề 1005 = 302 (`Classic`): cùng luật; Nuôi số chỉ là cách đặt nhiều vé. Siêu Tốc MD5 khác 303 về **máy**: rút lúc mở và
-   có cam kết, set kết quả cho kỳ kế, không auto thua. Đề xuất cấp bản mới `Md5`, mã 2303 (2000 + 303; `docs/cong/README.md` §5),
-   thay cho hàng 52 của bảng game trong `README.md` của cổng Go88 (đang ghi `SieuToc` 303). Phương án B: giữ 303, cờ "rút lúc mở"
-   theo cổng — nghiệp vụ rẽ nhánh theo cổng, trái CLAUDE.md §9 ⇒ không đề xuất.
-2. **Auto thua Siêu Tốc MD5.** Auto thua của 303 chọn bảng xấu nhất theo vé **lúc đóng** (thiết kế §20.4); lúc mở chưa có vé.
+1. **Mã chuẩn — ĐÃ CHỐT** (lead chung cấp 14/12, lead cổng báo): **2303** = Lô Đề Nhanh · bản MD5 đời B, họ của Sunwin 303
+   (`lodesieutoc`), khác máy: rút và cam kết lúc mở kỳ. Lô Đề đời B giữ **302** (`Classic`): cùng luật, Nuôi số chỉ là cách đặt nhiều vé.
+   Commit này ghi 2303 vào bảng §5 của `docs/cong/README.md` và hàng 52 của bảng game trong `README.md` cổng Go88 (trước ghi `SieuToc`
+   303). Còn mở: tên bản trong mã (đề xuất `Md5`), duyệt cùng plan Pha 2.
+2. **Auto thua Siêu Tốc MD5 — CHỜ CHỦ** (lead cổng hỏi chủ, 14/12). Auto thua của 303 chọn bảng xấu nhất theo vé **lúc đóng**
+   (thiết kế §20.4); lúc mở chưa có vé.
    - A (đề xuất): bản MD5 không có auto thua, chỉ set kết quả kỳ kế; `md5` luôn khớp.
    - B: cho lái lúc đóng như Tài Xỉu MD5 (`origin` không khớp `md5`).
    A21 chỉ nói "admin đặt kết quả cho kỳ kế" ⇒ A khớp lời chủ hơn. B là luật mới ⇒ chuyển chủ nếu lead muốn.
-3. **Tiền lẻ (L1, L2).** Đề xuất vá client và server từ chối số xu không nguyên. Phương án B: server làm tròn tới xu khi lệch dưới
-   0,000001 — server tự sửa số tiền, trái tinh thần thiết kế §4.4.
+3. **Tiền lẻ (L1, L2) — ĐÃ CHỐT** (lead cổng 14/12): phương án A. Server từ chối số xu không nguyên ngay ở cửa vào, không làm tròn
+   (mục 2.4); vá client vào hàng "Chờ gói" (mục 11). Phương án B (server làm tròn) bị loại: server tự sửa số tiền, trái thiết kế §4.4.
 4. **Lỗi cả lệnh Nuôi số Lô Đề (L3).** 4xx + `{msg}` kèm vá client (đề xuất), hay 200 với `total_tickets: 0` (client chỉ hiện "Có lỗi xảy
    ra", không cần vá)?
 5. **Chat Siêu Tốc (L5).** Vá client đăng ký 1305 / huỷ 1306 (đề xuất), hay server tự đăng ký phiên mini của người đang nối socket Siêu Tốc?
