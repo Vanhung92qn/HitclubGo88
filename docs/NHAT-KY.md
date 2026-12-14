@@ -165,6 +165,15 @@ Mục mới nhất ở trên cùng.
 - **Cạm bẫy:** nhãn lựa chọn chủ bấm ("mOdd 100") khác lời chủ nói thêm (1.000×). Ghi cả hai, nguyên văn, và lấy số từ lời nói
   thêm khớp mã client. Không viết "lead chốt" cho quyết định của chủ.
 
+## 2026-12-14 — Cổng Hitclub/Go88, làn Live đời B: ba bài hạn cược của L2c chập chờn — đồng hồ VM Docker lệch đồng hồ Windows
+
+- **Lỗi:** `HitFeedWindowTests` đỏ 2 / 3 lần chạy trên máy làm việc (3 bài, "first seen + time_bet is 1.54 s off the close"). Feed đóng dấu
+  `bet_close_at` bằng đồng hồ máy (`TimeProvider.System`), DB đóng dấu `first_seen_at` bằng `now()` của nó; bài cho lệch tối đa 1 s. Đo:
+  `clock_timestamp()` của container PG kẹp giữa hai lần đọc giờ Windows ⇒ VM Docker chậm 1,0–1,3 s. Production một nhân Linux ⇒ không lệch;
+  mã feed đúng.
+- **Sửa** (chỉ bài): `ClockSkewAsync` đo độ lệch trong bài rồi trừ ra ở cả ba phép so; chú thích bài ghi số đo và nguyên nhân.
+- **Kiểm:** `Live.Hit` 46 / 46 ba lần liền.
+
 ## 2026-12-14 — Cổng Hitclub/Go88, làn Live đời B: L2b — luật Tài Xỉu Live 2305 và Xóc Đĩa Live 2306 theo ảnh luật client
 
 - **Việc:** hai bản `ILiveRules` cho hai game Live đời B (`docs/cong/THIET-KE-LIVE-DOI-B.md` §4 L2b), hai dòng `LiveRulesCatalog`. Công tắc

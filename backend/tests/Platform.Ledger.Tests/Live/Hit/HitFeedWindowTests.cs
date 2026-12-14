@@ -89,9 +89,10 @@ public sealed class HitFeedWindowTests(PostgresFixture fixture)
         {
             await WaitAsync(db, $"SELECT count(*) FROM game.live_round WHERE game_id = {Game} AND session_id = 101");
             Assert.Equal(48, await db.ScalarAsync<int>($"SELECT time_bet FROM game.live_round WHERE game_id = {Game} AND session_id = 101"));
+            var skew = await ClockSkewAsync(db);
             var drift = await db.ScalarAsync<double>(
-                $"SELECT abs(extract(epoch FROM first_seen_at + time_bet * interval '1 second' - bet_close_at))::float8 FROM game.live_round WHERE game_id = {Game} AND session_id = 101");
-            Assert.True(drift <= 1, $"first seen + time_bet is {drift} s off the close");
+                $"SELECT extract(epoch FROM first_seen_at + time_bet * interval '1 second' - bet_close_at)::float8 FROM game.live_round WHERE game_id = {Game} AND session_id = 101");
+            Assert.True(Math.Abs(drift - skew) <= 1, $"first seen + time_bet is {drift} s off the close, the clocks {skew} s apart");
         });
     }
 
@@ -116,10 +117,11 @@ public sealed class HitFeedWindowTests(PostgresFixture fixture)
             Assert.NotNull(round);
 
             // Ours closes the margin before what the frame said was left: 20 s from when the feed first saw the round.
+            var skew = await ClockSkewAsync(db);
             var closesIn = await db.ScalarAsync<double>(
                 $"SELECT extract(epoch FROM r.closes_at - l.first_seen_at)::float8 FROM game.live_bet_round r JOIN game.live_round l USING (game_id, session_id) WHERE r.id = {round.Id}");
-            var expected = 20 - Timing.CloseMargin.TotalSeconds;
-            Assert.True(Math.Abs(closesIn - expected) <= 1, $"our round closes {closesIn} s after the round was first seen, not ~{expected} s");
+            var expected = 20 - Timing.CloseMargin.TotalSeconds - skew;
+            Assert.True(Math.Abs(closesIn - expected) <= 1, $"our round closes {closesIn} s after the round was first seen, not ~{expected} s (clocks {skew} s apart)");
 
             // 25 s on, a bet is refused and nothing is written.
             var alice = await world.Players.PlayerAsync(Funds, Ct);
@@ -149,8 +151,10 @@ public sealed class HitFeedWindowTests(PostgresFixture fixture)
         await RunFeedAsync(world, upstream, async () =>
         {
             await WaitAsync(db, $"SELECT count(*) FROM game.live_round WHERE game_id = {Game} AND session_id = 303");
-            Assert.True(await db.ScalarAsync<bool>(
-                $"SELECT bet_close_at IS NOT NULL AND bet_close_at <= first_seen_at + interval '1 second' FROM game.live_round WHERE game_id = {Game} AND session_id = 303"));
+            var skew = await ClockSkewAsync(db);
+            var closedAfter = await db.ScalarAsync<double>(
+                $"SELECT coalesce(extract(epoch FROM bet_close_at - first_seen_at), 'Infinity')::float8 FROM game.live_round WHERE game_id = {Game} AND session_id = 303");
+            Assert.True(closedAfter + skew <= 1, $"betting closes {closedAfter} s after the round was first seen (clocks {skew} s apart; Infinity: no close)");
             Assert.Null(await world.Store.OpenNextAsync(lease, Timing, Ct));
         });
     }
@@ -213,6 +217,20 @@ public sealed class HitFeedWindowTests(PostgresFixture fixture)
                 // The feed ends with its cancellation.
             }
         }
+    }
+
+    /// <summary>
+    /// The database's clock less this machine's, in seconds. The feed stamps a round's close with this machine's clock
+    /// (<see cref="TimeProvider.System"/>, <see cref="RunFeedAsync"/>), the database its first sight with its own (<c>now()</c>): one clock on
+    /// production (one Linux host), but on the Windows workstation the PostgreSQL container's Docker VM ran 1.0–1.3 s behind Windows (measured
+    /// 2026-12-14 with <c>clock_timestamp()</c> between two readings of the machine's clock) — past these tests' 1 s, so they were red 2 runs in 3.
+    /// </summary>
+    private static async Task<double> ClockSkewAsync(TestDatabase db)
+    {
+        var before = TimeProvider.System.GetUtcNow().ToUnixTimeMilliseconds() / 1000.0;
+        var database = await db.ScalarAsync<double>("SELECT extract(epoch FROM clock_timestamp())::float8");
+        var after = TimeProvider.System.GetUtcNow().ToUnixTimeMilliseconds() / 1000.0;
+        return database - ((before + after) / 2);
     }
 
     private static async Task WaitAsync(TestDatabase db, string count)
