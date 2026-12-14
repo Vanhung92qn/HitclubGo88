@@ -280,6 +280,9 @@ Thứ tự gộp: L2d vào Sunwin TRƯỚC mọi thứ ghi ván 2305 / 2306 (§5
     15000 / 14000 khi công tắc đóng ⇒ `errC 10005`. Lệnh Live không khai báo: bỏ qua như mọi lệnh lạ (bản nháp ghi "cmd 1": bỏ, client
     không cần trả). Verify: e2e socket thật (JSON) đăng nhập trên `live`, ping, 15000 / 14000 lúc công tắc đóng ⇒ `errC 10005`. Đột biến:
     bỏ zone khỏi `ServesZone` ⇒ đỏ; công tắc đọc lỗi coi là mở ⇒ đỏ.
+    **Xong 14/12** (nhánh `portal/live-genb`, commit `0798ee62`). Khác plan một chỗ: L4a chưa phục vụ ván nào trên dây này nên ảnh chụp
+    LUÔN là bảo trì, không đọc công tắc ⇒ phép đột biến "công tắc đọc lỗi coi là mở" dời sang L4b (chỗ đầu tiên đọc công tắc). Thêm: chữ
+    `ShakeDisk` (tên zone Dual) gửi thẳng trên dây đời B không vào được zone nào (đăng nhập bị từ chối như trước L4a).
   - L4b — Tài Xỉu Live 2305: 15000 / 15001 / 15002 / 15005 / 15006 / 15007 / 15008 / 15012 / 15013, 15011 rỗng. Verify: e2e bằng
     `LiveFakeFeed` (công tắc mở trong DB test): cược 1 000 Tài ⇒ 15002 `b` 1 000; 15006 `wm` 1 970 chỉ tới người cược (socket thứ hai của
     bàn không thấy `wm`); cược sau hạn theo đồng hồ server ⇒ cmd 1 `c` 3001, không ghi gì; giữ hai cửa ⇒ từ chối; công tắc đóng ⇒ 15002
@@ -433,6 +436,8 @@ Kết quả (lead chung đo 14/12, chỉ đọc):
   Đối chứng `d1` = 2 (1022333, 1022330): 2 đỏ + 2 trắng. Loại 1022339 (hai ván chốt cách ~4 s, khung dính đĩa ván sau). Video khớp vế "sáng cửa
   + cầu `d = 4 − d1`" của controller V1, bác vế vẽ `chipDo`. Sửa: `Hit/HitResultParser.cs` lưu 4 − `d1` (gói "d1 = trắng", bài
   `Live/Hit/HitXocDiaResultTests.cs` dùng đúng bảy ván trên); luật 2306 không đổi; tầng dây L4 gửi lại `d1` = 4 − số đỏ.
+  🔴 1321 (Xóc Đĩa B52) đi qua cùng bộ đọc nên cũng lưu 4 − `d1`, mà **chưa đo**: phải đo riêng (như đo 1, trên video của nó) trước khi bàn
+  nào dùng kết quả 1321 (lead cổng 14/12). Ghi cả ở chú thích `XocDia` của `Hit/HitGame.cs`.
 - 1310 / 1320 nối lại mỗi ~4 s (lead chung đo 14/12, chỉ đọc): token trong seed đã chết; nguồn nhận đăng nhập, gửi lịch sử rồi đóng sau vài
   giây. Hết lúc 06:40Z khi seed mới được ghi. Giả thuyết keeper đá ta (G1) và nhịp ping (G3) bị bác bằng số đo. L2c (c) nhận ra chuỗi đó.
 - 1311 / 1321 không một dòng log trong 30 giờ: tác vụ kẹt trong `ConnectAsync` không hạn (H2). L2c (a) sửa cho bản sau; bản đang chạy chỉ

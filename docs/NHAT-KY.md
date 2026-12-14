@@ -3,6 +3,51 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Live đời B L4a: socket Live của client đời B (`/ws/live`, zone `MiniGame2`), ảnh chụp 15000 / 14000 khi bảo trì
+
+- **Việc:** bước L4a của `docs/cong/THIET-KE-LIVE-DOI-B.md` §4, theo hợp đồng `docs/cong/go88/HOP-DONG-LIVE.md` (bảy câu lead cổng chốt).
+  - Dây: `Platform.Protocol/Live/LiveGenerationBWire.cs` (zone `MiniGame2`, `errC` 10005), `TaiXiu/LiveBigSmall/TaiXiuLiveBigSmallWire.cs`,
+    `XocDia/LiveSevenGates/XocDiaLiveSevenGatesWire.cs` (plugin, cmd ảnh chụp, khung bảo trì).
+  - Host: `SimmsJsonSocketDialect` thêm đường `live`; `ZoneOf` đưa `MiniGame2` về zone Dual, còn chữ `ShakeDisk` thì về "không zone";
+    `ServesZone` thêm zone Dual. Lệnh: `Games/TaiXiu/LiveBigSmall/TaiXiuLiveBigSmallCommands.cs`,
+    `Games/XocDia/LiveSevenGates/XocDiaLiveSevenGatesCommands.cs`, xử lý chung `Games/Live/LiveMaintenanceSnapshot.cs`; đăng ký ở
+    `ZoneCommands.ForGenerationB` và `SocketDialects.AddSimmsJson`.
+  - Hồ sơ: `SimmsJsonProfile` thêm `configLivestream` đủ bốn khoá (`urlSocketLiveGames` = `/ws/live`, `zoneNameLiveGames` = `MiniGame2`,
+    `isSubProtocol` true, `urlCustomLiveGames` rỗng). Cửa cổng: `deploy/portal/Caddyfile` `@genbSockets` thêm `/ws/live`.
+- **Nghiệp vụ:** client đời B mở Tài Xỉu Live / Xóc Đĩa Live nay có socket để nối (trước đây hồ sơ không có URL nào). Hai game chưa được
+  phục vụ trên dây này (ván và cược là L4b / L4c), nên 15000 / 14000 LUÔN trả ảnh chụp bảo trì: đủ hình dạng (`sid` 0, `gS` 1, `htr` /
+  `bs` / `cH` rỗng, `dlN` "", XĐ thêm `tTU` 0) kèm `errC` 10005 ⇒ client hiện popup "… đang bảo trì", OK thì đóng game; ô sảnh đánh dấu
+  bảo trì từ chính khung đó. Mọi lệnh Live khác không khai báo ⇒ bỏ qua, không trả lời, không ghi gì. Không đọc công tắc, không chạm tiền,
+  không migration. Công tắc 2305 / 2306 vẫn ĐÓNG.
+- **Kiểm:** build `Platform.slnx --no-incremental` 0 cảnh báo / 0 lỗi. GameHost `*generation_b*` 49/49. Bài mới
+  `SocketGatewayTests.GenerationBLive.cs` (PG thật):
+  - đăng nhập `MiniGame2` ⇒ `[1,true]`;
+  - ping ⇒ `[6,0,4]`;
+  - 15000 / 14000 ⇒ đúng từng byte khung bảo trì;
+  - trước đăng nhập 15000 bị bỏ;
+  - 15012 / 15002 / 14002 / 14001 bị bỏ: khung kế là ảnh chụp hỏi sau chúng, vì pong đi thẳng trên vòng đọc nên không dùng làm mốc;
+  - đăng nhập `ShakeDisk` ⇒ từ chối "chưa hỗ trợ";
+  - số dư sổ cái không đổi, 0 dòng `game.live_bet`.
+  Bài quét 105 thêm socket Live (105 rồi đóng). Host Sunwin không phục vụ `/ws/live` (404). Api `GenerationBRestTests` 12/12 (11 khoá khác hồ
+  sơ tạm, thêm 4 lá `configLivestream`). Architecture 96/96: `DeployConsistencyTests.PortalDoor` đếm 3 socket, và giữ chữ zone trong hồ sơ
+  bằng `LiveGenerationBWire.Zone` (Api không tham chiếu Protocol).
+- **Đột biến** (sau commit `0798ee62`; khôi phục bằng `git checkout`, build `--no-incremental`):
+  - M1 `ZoneOf` không ánh xạ `MiniGame2`: GameHost 3/10 đỏ (bài Live + 2 hàng quét 105), Architecture 1/22.
+  - M2 `ServesZone` bỏ zone Dual: GameHost 3/10.
+  - M3 để chữ `ShakeDisk` vào zone Dual: GameHost 2/10 (bài cũ "zone không phục vụ" + bài Live).
+  - M4 ảnh chụp TX chỉ còn `{cmd, errC}`: GameHost 1/10 (bài Live).
+  - M5 cửa thiếu `/ws/live`: Architecture 1/22.
+  - M6 hồ sơ ghi `MiniGame3`: Api 8/12 (cả tám hàng), Architecture 1/22.
+  - Khôi phục: 0/10, 0/12, 0/22; cây sạch.
+- **Khác plan:** phép đột biến "công tắc đọc lỗi coi là mở" dời sang L4b, nơi đầu tiên đọc công tắc.
+- **Đo 1, thêm một dòng (lead cổng):** 1321 (B52) đi qua cùng bộ đọc mà chưa đo ⇒ phải đo riêng trước khi bàn nào dùng kết quả của nó. Ghi ở
+  THIET-KE §7 và chú thích `HitGame.XocDia`.
+- **Cạm bẫy:**
+  - Pong của socket trả ngay trên vòng đọc, vượt mọi lệnh đang xếp ở vòng làm việc. "Gửi lệnh lạ rồi ping, thấy pong ⇒ lệnh lạ không trả gì"
+    không chứng minh gì; mốc phải là một lệnh cũng đi qua vòng làm việc.
+  - Hồ sơ thiếu `zoneNameLiveGames` thì zone là `undefined`, và mặc định `MiniGame3` của `GameConfigManager` không được socket đọc ⇒ ghi đủ.
+  - Ảnh chụp `{cmd, errC}` trơ trụi làm client ném lỗi trước khi tới `errC` (`TXLiveController.ts:852`), nên popup bảo trì không bao giờ hiện.
+
 ## 2026-12-14 — Lead: gộp và deploy V591 (Bắn Cá B2b: trang admin Bắn Cá theo từng bản) — lượt riêng sau V590
 
 - **Điều kiện đã đủ:** V590 lên production 15:42Z và lượt đối soát đầu sau đó sạch (15:46:27Z), như lead đã cam kết với làn.

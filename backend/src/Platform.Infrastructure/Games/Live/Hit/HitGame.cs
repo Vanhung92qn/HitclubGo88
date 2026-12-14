@@ -43,7 +43,11 @@ public sealed record HitGame(
     public static HitGame TaiXiu(int gameId, string webOrigin, string plugin = "taixiu_live_gateway_plugin") =>
         new(gameId, "MiniGame2", plugin, 15000, 15012, true, HitResultKind.Dice3, webOrigin);
 
-    /// <summary>Xóc Đĩa Live — a native dealer table on zone MiniGame2 (same gateway + cmd map on every operator).</summary>
+    /// <summary>
+    /// Xóc Đĩa Live — a native dealer table on zone MiniGame2 (same gateway + cmd map on every operator). Its <c>d1</c> counts the WHITE
+    /// coins on HITCLUB's table (1311, measured on its video 2026-12-14). B52's (1321) is read the same way but NOT measured: measure it on
+    /// its own video before any table uses its results (docs/cong/THIET-KE-LIVE-DOI-B.md §7).
+    /// </summary>
     public static HitGame XocDia(int gameId, string webOrigin) =>
         new(gameId, "MiniGame2", "xocdia_live_gateway_plugin", 14000, 14012, false, HitResultKind.XocDiaReds, webOrigin);
 

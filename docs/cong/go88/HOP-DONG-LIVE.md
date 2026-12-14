@@ -1,6 +1,7 @@
 # Hợp đồng dây — Live đời B: Tài Xỉu Live (mã chuẩn 2305, `vgmn_110`) và Xóc Đĩa Live (2306, `vgmn_109`)
 
-Ngày: 2026-12-14 · Trạng thái: 🟢 lead cổng chốt bảy câu mục 0 (14/12); đang viết L4a — plan dây bước L4 của
+Ngày: 2026-12-14 · Trạng thái: 🟢 lead cổng chốt bảy câu mục 0 (14/12); L4a xong 14/12 (`0798ee62`: socket, zone, profile, cửa, ảnh
+chụp bảo trì), kế L4b — plan dây bước L4 của
 [`../THIET-KE-LIVE-DOI-B.md`](../THIET-KE-LIVE-DOI-B.md) §4. Lớp tiền, luật, nguồn ván: thiết kế đó (L2a–L2e, L2b) và
 [`../../THIET-KE-LIVE.md`](../../THIET-KE-LIVE.md).
 
