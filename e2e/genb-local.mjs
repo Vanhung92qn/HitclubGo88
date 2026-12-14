@@ -80,6 +80,26 @@ if (buildInfo.portal !== undefined && buildInfo.portal !== portal) {
   console.error(`the build at ${clientRoot} is ${buildInfo.portal}'s, not ${portal}'s`);
   process.exit(2);
 }
+// The table of sha256 of the files the site serves, hashed as the client lane hashes a build (in web-mobile:
+// find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum -b, then the sha256 of that table) — of the files, not of
+// build-info.json's word: an excuse of genb-flow.mjs that names a table holds on that table alone.
+function tableOf(root) {
+  const files = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const at = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(at);
+      else if (entry.isFile()) files.push(`./${path.relative(root, at).split(path.sep).join('/')}`);
+    }
+  };
+  walk(root);
+  files.sort((a, b) => Buffer.compare(Buffer.from(a, 'utf8'), Buffer.from(b, 'utf8')));
+  const table = crypto.createHash('sha256');
+  for (const file of files) table.update(`${crypto.createHash('sha256').update(fs.readFileSync(path.join(root, file))).digest('hex')} *${file}\n`);
+  return { files: files.length, sha256: table.digest('hex') };
+}
+const clientTable = tableOf(clientRoot);
+console.log(`the client build: commit ${buildInfo.commit ?? 'not recorded'}, ${clientTable.files} files, table ${clientTable.sha256}`);
 
 const DATABASE = `genb_${portal}_e2e`;
 const SITE_PORT = 18700;
@@ -432,6 +452,7 @@ for (const phase of code === 0 ? phases : []) {
       // The browser maps the site's name to the address (genb-flow.mjs); node connects to the address with the site's Origin (genb-wire.mjs).
       E2E_SITE_ADDRESS: SITE_ADDRESS,
       E2E_CLIENT_COMMIT: buildInfo.commit ?? '',
+      E2E_CLIENT_TABLE: clientTable.sha256,
       E2E_PHASE: phase,
       E2E_PORTAL: portal,
       E2E_PROFILE_PATH: PROFILE_PATHS[portal],
