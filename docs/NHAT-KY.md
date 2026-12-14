@@ -43,7 +43,10 @@ Mục mới nhất ở trên cùng.
 - **Kiểm** (PG 55453)
   - build `--no-incremental`: 0 cảnh báo, 0 lỗi;
   - Ledger `*BanCa*` + `*Reconcil*`: 407/408 (1 bỏ qua: benchmark B1);
-  - lượt cuối (sau đột biến, trên build `--no-incremental`, có bài nén của làn vòng đời) ghi ở mục kế tiếp.
+  - lượt cuối, sau đột biến, trên build `--no-incremental` và có bài nén của làn vòng đời (`e736ad56`, cherry-pick thành `fd7441df`):
+    - Ledger `*BanCa*` + `*Reconcil*` + `TaiXiuMd5CompactionTests` + `KeptJackpotPopTests`: 418/419 (1 bỏ qua: benchmark B1);
+    - GameHost `*BanCa*`: 91/91;
+    - Architecture: 96/96.
 - **Đột biến** (khôi phục bằng ghi tệp mới; cả bốn đỏ đúng bài, đúng lý do)
   - M1: Moves đi lại từ `banca_jackpot` (dạng đang soát) ⇒ bài xu lạc đỏ: thiếu cả ba tài khoản không có dòng hũ;
   - M2: bỏ `j.game_id IS NULL OR` (miễn trừ áp cả khi không có dòng hũ) ⇒ đỏ: thiếu `2400000000001`.
