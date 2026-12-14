@@ -3,6 +3,23 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Lead: gộp Live đời B C3 (mã từ chối C5 theo bundle, huỷ ván Sicbo = 418) và deploy cùng Bắn Cá B4.0
+
+- **Gộp:** `portal/live-genb` @ `74e2b789` (3 commit: `485096f2` golden khung từ chối Sunwin ghi TRƯỚC mã, `2af355ba` C3, `74e2b789`
+  nhật ký), fast-forward từ `e8a1fed4`, đã push. Lead soát: `SunwinC5Dialect.Refusal` / `RoundVoided` trả nguyên khung ghế dựng; bảng
+  `SimmsJsonC5Dialect.CodeOf` chỉ ra 400 / 402 / 405 / 406 / 407 / 408 / 409 / 412 / 413 — không mã nào trong 1 / 401 / 403 / 411 / 414 / 415
+  (các mã làm client thôi nối lại), Baccarat 2 không 407; `TellRoundVoided` chỉ ghế Sicbo (`sb_77783`, bundle SicboBigWin) gọi, nên nhánh
+  ném của `RoundVoided` đời B không chạm được.
+- **Kiểm của lead** trên `74e2b789` (cộng B4.0; `-nodeReuse:false -m:2`): build `--no-incremental` 0 cảnh báo 0 lỗi; Architecture 96/96;
+  `C5SunwinRefusalFramesTests` + `C5DialectRefusalTests` 7/7; `*voided*` / `*Voided*` / `*generation_b*` 88/88; Ledger
+  `BanCaMiniBossStoreTests` 7/7 (B4.0).
+  - Bẫy đo: ở Microsoft.Testing.Platform + xunit v3, `--filter-class` và `--filter-method` trong cùng một lệnh gộp theo AND — lượt đầu chạy
+    5 bài (phần giao) thay vì 95. Cờ cùng loại mới là OR; muốn hợp thì chạy hai lệnh và đọc `total:`.
+- **Deploy** (không migration): 22:10:43Z → 22:16:27Z, exit 0. gamehost `2af355ba`; api / admin / worker `4f5c8142` (B4.0 nằm ở
+  Infrastructure). "Pending migrations: 0". game-probe PASS 69.
+- **Kiểm sau deploy:** 0 dòng Error/Critical ở mọi container không phải casino từ 22:09Z. Đối soát SẠCH 22:16:40Z.
+- **Kế:** lead cổng deploy lại hai cổng; C4 (số dư + roundId đời B, hướng A lead cổng duyệt); M5 (V603); Bàn game bài.
+
 ## 2026-12-15 — Live đời B, C5 bước C3: từ chối theo mã của bundle; báo huỷ ván Sicbo (nhánh `portal/live-genb`)
 
 - **Việc**: bước C3 của [`cong/THIET-KE-C5-DOI-B.md`](cong/THIET-KE-C5-DOI-B.md) (lead cổng duyệt bảng mã 15/12, cùng ba câu C3 và cách xử huỷ ván).
