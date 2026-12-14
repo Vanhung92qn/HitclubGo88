@@ -686,13 +686,16 @@ public sealed partial class BanCaSessionStore(
 
         // Trấn Hải Thần (docs §2.8): a hit on it wins a fin, its next piece of armour from the pieces broken (MiniBoss.BreakOrder) —
         // or strikes its gem: its catch, ×150, its guards still alive along. Nothing else of it, and no other fish's award of the kind.
-        if (batch.Hits.Any(hit => hit.Award is { Kind: BanCaAwardKind.BossItem } item
-                ? hit.FishKind != MiniBoss.Kind || !IsBossItem(item)
-                : hit.FishKind == MiniBoss.Kind && hit.Multiplier != 0
-                  && (hit.Multiplier != MiniBoss.GemMultiplier || hit.Cannon || hit.GrantsLaser != 0 || hit.Along.Count > MiniBoss.GuardKinds.Count
-                      || hit.Along.Any(victim => !MiniBoss.GuardKinds.Contains(victim.Kind)))))
+        // Only its gem catches it: no other catch takes it along, no laser's beam.
+        if (batch.Hits.Any(hit => (hit.Award is { Kind: BanCaAwardKind.BossItem } item
+                    ? hit.FishKind != MiniBoss.Kind || !IsBossItem(item)
+                    : hit.FishKind == MiniBoss.Kind && hit.Multiplier != 0
+                      && (hit.Multiplier != MiniBoss.GemMultiplier || hit.Cannon || hit.GrantsLaser != 0 || hit.Along.Count > MiniBoss.GuardKinds.Count
+                          || hit.Along.Any(victim => !MiniBoss.GuardKinds.Contains(victim.Kind))))
+                || (hit.FishKind != MiniBoss.Kind && hit.Along.Any(victim => victim.Kind == MiniBoss.Kind)))
+            || batch.Lasers.Any(laser => laser.Beam.Any(victim => victim.Kind == MiniBoss.Kind)))
         {
-            throw new ArgumentException("A hit on Trấn Hải Thần wins a fin, its next piece or its gem, as its rules price them, and nothing else.", nameof(batch));
+            throw new ArgumentException("A hit on Trấn Hải Thần wins a fin, its next piece or its gem, as its rules price them, and nothing else; only its gem catches it.", nameof(batch));
         }
 
         // The batch's content, once for every attempt and either path (rule 10).

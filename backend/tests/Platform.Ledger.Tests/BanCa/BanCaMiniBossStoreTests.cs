@@ -230,6 +230,51 @@ public sealed class BanCaMiniBossStoreTests(PostgresFixture fixture)
     }
 
     /// <summary>
+    /// Only its gem catches Trấn Hải Thần: a bomb that takes it along and a laser whose beam takes it are refused before anything is
+    /// written — no batch, no kill of it, no award, the bomb's bullet still flying, its row where its shield left it — and the same
+    /// batches with a plain fish in its place are written under the same numbers.
+    /// </summary>
+    [Fact]
+    public async Task No_catch_takes_the_boss_along_and_no_laser_beam_takes_it()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var (game, desk) = await HaiThanDeskAsync(db);
+        var (_, hunter) = await game.OpenAsync(Funds, desk.Id, 0, Ct);
+        await game.WriteAsync(BanCaWorld.Batch(hunter, desk, 1, shots: Shots(1, 3)), Ct);
+        var laser = Assert.Single((await game.WriteAsync(BanCaWorld.Batch(hunter, desk, 2, hits: [
+            Piece(1, 0),
+            new BanCaHit(2, 20, FishKinds.LaserSquid, SpecialFish.SquidMultiplier) { GrantsLaser = SpecialFish.LaserBudget }]), Ct)).Granted);
+        var won = await game.SessionAsync<long>(hunter.SessionId, "won");
+
+        BanCaHit Bomb(Victim along) => new(3, 30, FishKinds.BombFish, SpecialFish.BombMultiplier) { Along = [along] };
+        BanCaBatch Beam(int seq, Victim victim) => BanCaWorld.Batch(hunter, desk, seq) with { Lasers = [new BanCaLaserShot(laser.LaserId, [victim])] };
+        var boss = new Victim(Boss, MiniBoss.Kind, MiniBoss.GemMultiplier);
+        BanCaBatch[] refused = [BanCaWorld.Batch(hunter, desk, 3, hits: [Bomb(boss)]), Beam(3, boss with { Multiplier = SpecialFish.LaserBudget })];
+        foreach (var batch in refused)
+        {
+            await Assert.ThrowsAsync<ArgumentException>(() => game.Store.WriteAsync(batch, Ct));
+        }
+
+        Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.banca_batch WHERE session_id = {hunter.SessionId} AND seq >= 3"));
+        Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.banca_kill WHERE desk_id = {desk.Id} AND fish_id = {Boss}"));
+        Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.banca_award WHERE desk_id = {desk.Id} AND boss_fish_id = {Boss}"));
+        Assert.Equal("flying", await game.BulletAsync(hunter.SessionId, 3));
+        Assert.Equal("1:1", await RowAsync(db, desk.Id, Boss));
+        Assert.Equal(won, await game.SessionAsync<long>(hunter.SessionId, "won"));
+
+        // A plain fish in its place: the same numbers are free, and taken.
+        var bombed = await game.WriteAsync(BanCaWorld.Batch(hunter, desk, 3, hits: [Bomb(new Victim(31, 5, 7))]), Ct);
+        Assert.Equal([31L], bombed.Along.Select(along => along.FishId));
+        await game.WriteAsync(Beam(4, new Victim(32, 5, 7)), Ct);
+        Assert.Equal("20:0:50:1:5000,30:0:30:1:3000,31:1:7:1:700,32:2:7:1:700", await KillsAsync(db, hunter.SessionId));
+        Assert.Equal("1:1", await RowAsync(db, desk.Id, Boss));
+
+        var report = await Reconciler(db).RunAsync(Ct);
+        Assert.DoesNotContain(report.Violations, v => Family.Contains(v.Check));
+        Assert.Empty(CompactionWorld.BooksViolations(report));
+    }
+
+    /// <summary>
     /// The reconciliation's new checks and the per-version along. Silent on a boss played as it is played; then each names what breaks it:
     /// a fin at a desk of Thiềm Thừ and two pieces written out of their order (the desks), a lucky catch at Thiềm Thừ (its session), a
     /// bomb of Thiềm Thừ taking a kind only Hải Thần has (plain in the union of the versions, not in its own) and the boss's catch taking

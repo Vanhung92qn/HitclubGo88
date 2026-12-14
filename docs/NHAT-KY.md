@@ -3,6 +3,35 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Bắn Cá đời B, B4.0: kho từ chối lô cho bom/tia cuốn Trấn Hải Thần theo (nhánh `wip/b4`)
+
+- **Việc**: bước đầu của B4 (lead cổng duyệt plan 15/12; ý nhỏ của lead gốc khi soát B3b). Commit riêng, đi trước phần dây.
+- **Tệp chính**: `BanCaSessionStore.WriteAsync` — phép kiểm đầu lô về Trấn Hải Thần thêm một vế: một con loại 33 (`MiniBoss.Kind`)
+  nằm trong `Along` của cú trúng mà cá bị trúng không phải boss, hoặc trong `Beam` của tia laser ⇒ `ArgumentException`, chưa ghi gì.
+- **Nghiệp vụ**: không đổi. Chỉ ngọc mới hạ được boss (§2.8). Luật thuần vốn không sinh ra lô như vậy: loại 33 có vai `FishRole.MiniBoss`,
+  không phải `Fixed`/`Ranged`, nên `SpecialFish.Blastable` = false và bàn không cho nó vào vụ nổ hay tia. Vế mới là chốt phòng thủ ở kho
+  cho một host viết sai.
+- **Cạm bẫy**: không ràng buộc DB nào chặn kill 33 ghi qua đường đi kèm (via 1) hay tia (via 2). Đột biến bỏ vế thì kho ghi lô đó,
+  không có lỗi nào, nên vế này là cửa duy nhất. Đối soát `BanCaAlongComesWithItsFeature` chỉ bắt được sau khi tiền đã đi.
+- **Bài mới**: `BanCaMiniBossStoreTests.No_catch_takes_the_boss_along_and_no_laser_beam_takes_it` (PG). Bom cuốn boss theo và tia lấy
+  boss đều bị từ chối. Sau đó: 0 lô từ số 3, 0 kill của boss, phần thưởng vẫn 1, viên của bom còn `flying`, dòng boss vẫn `1:1`, `won`
+  không đổi. Cùng hai lô đó với cá thường thay chỗ boss thì ghi được, dùng đúng số lô cũ. Đối soát im, sổ sạch.
+- **Đột biến** (mỗi phép trên cây sạch, build `--no-incremental`):
+  - bỏ vế `Along` ⇒ ĐỎ: "Assert.Throws() Failure: No exception was thrown";
+  - bỏ vế `Beam` ⇒ ĐỎ, cùng thông báo, ở lần lặp thứ hai (tia).
+
+  Khôi phục bằng ghi tệp mới; md5 khớp bản trước đột biến.
+- **Kiểm** (build cả solution `--no-incremental` 0 cảnh báo / 0 lỗi):
+
+  | Bộ | Kết quả |
+  |---|---|
+  | Ledger `*BanCa*` + `*Reconcil*` | 422 qua / 1 bỏ qua (423) |
+  | Games.BanCa | 160 qua / 2 bỏ qua |
+  | GameHost `*BanCa*` | 97/97 |
+  | Architecture | 96/96 |
+
+  Tải máy: CPU 65–100 %, RAM trống 1,3–4,3 GB, 20–23 tiến trình dotnet.
+
 ## 2026-12-15 — Live đời B, C5 bước C2: ghế nhận lệnh gọi đúng id bàn của trang (nhánh `portal/live-genb`)
 
 - **Việc**: bước C2 của [`cong/THIET-KE-C5-DOI-B.md`](cong/THIET-KE-C5-DOI-B.md) (lead cổng giao 15/12, theo điều kiện của lead gốc).
