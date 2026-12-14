@@ -969,6 +969,13 @@ public enum ReconciliationCheck
     /// the move, the account or the game.
     /// </summary>
     HouseFundMovesOnlyWithItsRoundsAndMoves,
+
+    /// <summary>
+    /// What P7b recorded of a house fund (ledger.compaction_account, V581's ledger.compact_rounds) is under the fund's own game: a batch
+    /// takes a fund's entries only with that game's rounds, so a record under another game is a round of it that moved this fund. The
+    /// subject is the batch.
+    /// </summary>
+    HouseFundCompactedUnderItsGame,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>

@@ -209,6 +209,31 @@ public sealed class PostgresFixture : IAsyncLifetime
     }
 
     /// <summary>
+    /// <see cref="MigrateThroughAsync(string, Func{NpgsqlDataSource, Task}, Func{NpgsqlDataSource, Task})"/> with a test's whole database
+    /// at each end — the runtime role's ledger beside the owner — so that <paramref name="before"/> plays through the stores on the schema
+    /// the migrations up to <paramref name="target"/> left, and <paramref name="after"/> on what the rest made of it. The database is
+    /// dropped once, at the end.
+    /// </summary>
+    public Task MigrateThroughWithStoresAsync(string target, Func<TestDatabase, Task> before, Func<TestDatabase, Task> after)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        ArgumentNullException.ThrowIfNull(after);
+        return MigrateThroughAsync(target, owner => WithStoresAsync(owner, before), owner => WithStoresAsync(owner, after));
+    }
+
+    private async Task WithStoresAsync(NpgsqlDataSource owner, Func<TestDatabase, Task> test)
+    {
+        var name = new NpgsqlConnectionStringBuilder(owner.ConnectionString).Database!;
+        await using var db = new TestDatabase(
+            name,
+            _adminConnectionString!,
+            adminConnectionString: WithDatabase(_adminConnectionString!, name, pooling: true),
+            appConnectionString: AsAppRole(WithDatabase(_adminConnectionString!, name, pooling: true)),
+            dropOnDispose: false);
+        await test(db);
+    }
+
+    /// <summary>
     /// A NEW database migrated only up to <paramref name="target"/>, handed to <paramref name="test"/> as its owner with
     /// the rest still to apply — for the tests of the migrator, which apply it their own way, beside sessions of their
     /// own. Dropped at the end. All of it holds the cluster setup lock, as every migration of the fixtures does.

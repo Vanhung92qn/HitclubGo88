@@ -148,16 +148,17 @@ public sealed class LoDeCompactionTests(PostgresFixture fixture)
 
     /// <summary>
     /// V555 redefines ledger.compact_rounds as V509 does but for three edits, the set results': their count among kind 13's rows,
-    /// their draw_id in the delete, and the comment above it. Every migration is read in the order EF applies them; a later definition
-    /// of the function turns this red, and has to carry V509's kept pops and these edits on.
+    /// their draw_id in the delete, and the comment above it. Every migration is read in the order EF applies them. The definition after
+    /// it (V581's) carries these edits on: its own test (TaiXiuMd5CompactionTests) compares it with this one.
     /// </summary>
     [Fact]
     public void The_compaction_function_is_V509_s_but_for_the_set_results()
     {
         var definitions = KeptJackpotPopTests.CompactRoundsDefinitions();
-        var newest = definitions[^1];
-        Assert.True(newest.Id == "20261209100000_CompactionLoDeSetResults", $"{newest.Id} defines ledger.compact_rounds after V555: carry the set results' edits into it, and teach this test.");
-        var before = definitions[^2];
+        var at = definitions.FindIndex(d => d.Id == "20261209100000_CompactionLoDeSetResults");
+        Assert.True(at > 0);
+        var newest = definitions[at];
+        var before = definitions[at - 1];
         Assert.Equal("20261125109000_KeptJackpotPops", before.Id);
 
         var expected = KeptJackpotPopTests.FunctionOf(before.Sql, KeptJackpotPopTests.CompactRoundsDefinition);

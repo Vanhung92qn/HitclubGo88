@@ -15,10 +15,12 @@ public sealed class TestDatabase : IAsyncDisposable
     private readonly string _name;
     private readonly string _serverConnectionString;
     private readonly OutboxWakeUp _wakeUp;
+    private readonly bool _dropOnDispose;
 
-    internal TestDatabase(string name, string serverConnectionString, string adminConnectionString, string appConnectionString)
+    internal TestDatabase(string name, string serverConnectionString, string adminConnectionString, string appConnectionString, bool dropOnDispose = true)
     {
         _name = name;
+        _dropOnDispose = dropOnDispose;
         _serverConnectionString = serverConnectionString;
         AppConnectionString = appConnectionString;
         Admin = NpgsqlDataSource.Create(adminConnectionString);
@@ -57,6 +59,9 @@ public sealed class TestDatabase : IAsyncDisposable
         _wakeUp.Dispose();
         await App.DisposeAsync();
         await Admin.DisposeAsync();
-        await PostgresFixture.DropDatabaseAsync(_serverConnectionString, _name);
+        if (_dropOnDispose)
+        {
+            await PostgresFixture.DropDatabaseAsync(_serverConnectionString, _name);
+        }
     }
 }

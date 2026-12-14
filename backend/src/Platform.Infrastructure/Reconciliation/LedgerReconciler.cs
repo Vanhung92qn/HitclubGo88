@@ -511,6 +511,8 @@ public sealed partial class LedgerReconciler(
                 .ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.HouseFundMovesOnlyWithItsRoundsAndMoves, HouseFundMovesSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.HouseFundCompactedUnderItsGame, HouseFundCompactedSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.GameKeepsItsSchedule, GameScheduleSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.GameKeepsItsSchedule, GameIdleSql, violations, clock, cancellationToken)

@@ -3,6 +3,47 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-14 — Tài Xỉu MD5 bước M1, commit 2/2: P7b nén ván 2100 cùng dòng cam kết (`ledger.compact_rounds` trong V581) (nhánh `portal/tx-md5`)
+
+- **Việc** (điều kiện (k) của lead cổng + lead chung; hàm của làn vòng đời dữ liệu — lead chung gửi MÃ cho làn đó đọc độc lập, gộp khi
+  cả hai ĐẠT): cam kết `game.taixiu_md5_round` có khoá ngoại `round_id` → `game.round`. Hàm nén V555 xoá ván loại 2 mà không biết bảng
+  này ⇒ lô loại 2 nào có ván 2100 cũng chết 23503, kéo theo cả ván Tài Xỉu 100 cùng lô.
+- **Tệp chính:** cuối `V581_taixiu_md5.sql`:
+  - `GRANT SELECT (round_id), DELETE … TO ledger_compactor` — vai nén không đọc được xúc xắc, key, md5 (điều kiện (j));
+  - `CREATE OR REPLACE ledger.compact_rounds` chép từ V555, **đúng một dòng sửa**: `game_rows` loại 2 đếm `game.taixiu_md5_round`; vòng
+    xoá theo `round_id` (nhánh mặc định) xoá nó trước `game.round` (xoá sau bút toán); "đếm = xoá" có sẵn kiểm. Comment đầu hàm: bản mới
+    nhất là V581, ai định nghĩa lại phải chép từ đây, không chép từ V555;
+  - khoá tư vấn của bộ nén (`LedgerCompactor.LockKey`) lấy ở ĐẦU V581 — trước khoá ngoại khoá `game.round`, không thì migration giữ bảng
+    đó trong khi chờ khoá của lượt nén đang xoá ván ⇒ khoá chết.
+  - Đối soát (d)6 `HouseFundCompactedUnderItsGame`: bản ghi nén (`ledger.compaction_account`) của tài khoản quỹ chỉ mang game của chính quỹ.
+- **Lệnh diff thân hàm (chạy lại được, trong `backend/src/Platform.Infrastructure/Persistence/Sql`):**
+  `diff -u <(sed -n '/^CREATE OR REPLACE FUNCTION ledger.compact_rounds/,/^\$\$;$/p' V555_compaction_lode_set_results.sql) <(sed -n '/^CREATE OR REPLACE FUNCTION ledger.compact_rounds/,/^\$\$;$/p' V581_taixiu_md5.sql)`
+  ⇒ đúng một dòng `+` (đếm `game.taixiu_md5_round`).
+- **Bài mới** (`Compaction/TaiXiuMd5CompactionTests.cs`):
+  - một lượt nén, MỘT lô loại 2 gồm ván 100 (quyết toán, huỷ) và ván 2100 (quyết toán sau ba lô cược — quỹ đi −49.000, +20.000, +15.300
+    rồi +29.700 lúc quyết toán; quyết toán trên kết quả set 1-2-3 khác xúc xắc rút 6-6-6; huỷ): 3 dòng cam kết đi cùng ván, ván mới nhất mỗi
+    game ở lại cùng dòng của nó; không số dư, không lifetime nào đổi; quỹ có MỘT bản ghi nén, game 2100, đúng bằng bút toán quỹ của các ván
+    đó; số dư quỹ = phần đã nén + bút toán còn lại; đối soát sạch; sửa bản ghi đó sang game 100 ⇒ (d)6 báo;
+  - trên DB CÓ dữ liệu (`PostgresFixture.MigrateThroughWithStoresAsync`, mới: như `MigrateThroughAsync` nhưng đưa cả kho runtime): migrate
+    tới V580, chơi ván 100, một ván lùi 40 ngày, cuộn ngày + nén bằng định nghĩa V555 (SQL từng bước, vì đối soát của bản này đọc bảng quỹ
+    chưa có); áp V581 ⇒ hàm sống có dòng đếm, chủ / SECURITY DEFINER / search_path / quyền EXECUTE / một chữ ký GIỐNG HỆT trước V581, lô
+    cũ nguyên vẹn; chơi ván 2100, lùi 35 ngày phần sau mốc, bộ nén thật ⇒ một lô 5 ván (2 ván 100 còn lại từ trước V581 + 3 ván 2100), đối
+    soát sạch;
+  - thân hàm V581 = V555 + đúng một dòng (đọc mọi migration theo thứ tự EF); vai `ledger_compactor` chỉ đọc `round_id`.
+- **Bài sửa:** khoá ngoại P7b giữ `house_fund_account_id_fkey` (hàm nén chỉ xoá ký quỹ của lô, không loại ký quỹ nào là 75; hàm bàn bài
+  không xoá tài khoản) và thấy hai khoá mới; định nghĩa V509 đỏ với hai khoá nó thiếu (Lô Đề + cam kết MD5); bài Lô Đề tìm V555 theo id
+  (V581 mới là bản mới nhất); `TestDatabase` có thể không xoá DB khi dispose.
+- **Deploy:** V581 phải chạy NGOÀI khung nén đêm (~21:30Z): nó chờ khoá của lượt nén, dưới lock timeout của migrator — lead chung xếp giờ.
+- **Kiểm:** TaiXiu + Reconciliation + Compaction + Operations 897 bài — 895 xanh (ba bài khoá ngoại P7b đỏ ở commit 1/2 nay xanh); 2 đỏ CÓ SẴN, không do làn: `HostSampleTests` (viết ở V515; V556 `V556_ops_alerts.sql:371` cấp SELECT `report.host_sample` cho `platform_app`, bài chưa theo) và `AuditAdminTests` (thứ tự theo collation; container test của làn là `en_US.utf8`); Architecture 96/96; lần xanh sau đột biến trên `dotnet build Platform.slnx --no-incremental` (0 lỗi 0 cảnh báo): bài nén MD5 + khoá ngoại + Lô Đề + hũ giữ + kho MD5 49/49.
+- **Đột biến** (mỗi phép một bản build; chạy `TaiXiuMd5CompactionTests` + `CompactionForeignKeyTests`):
+  - bỏ dòng đếm cam kết ⇒ 5 đỏ (khoá ngoại ×2, lô hai bản, DB có dữ liệu, diff thân hàm);
+  - đếm 0 mà vẫn xoá (`AND false`) ⇒ vòng "xoá = đếm" ném LDG08: lô hai bản, DB có dữ liệu đỏ (cùng diff);
+  - nén làm lệch tổng (bỏ bản ghi của tài khoản 75) ⇒ kiểm "tổng bằng 0" ném LDG08: hai bài lô đỏ (cùng diff);
+  - đổi chữ ký (`p_reference_kind integer`) ⇒ hàm thứ hai, hàm cũ vẫn chạy: 5 đỏ, có bài quyền + chữ ký;
+  - bỏ `SET search_path` ⇒ bài quyền / chữ ký trước–sau V581 đỏ (cùng diff);
+  - vô hiệu (d)6 ⇒ đỏ đúng bài sửa bản ghi quỹ sang game 100;
+  - `GRANT SELECT` cả bảng cho `ledger_compactor` ⇒ đỏ bài vai nén chỉ đọc `round_id`.
+
 ## 2026-12-14 — Tài Xỉu MD5 bước M1: lõi tiền của bản 2100 (quỹ nhà cái, cam kết md5, nhận cược, quyết toán, đối soát) — commit 1/2 (nhánh `portal/tx-md5`)
 
 - **Việc** (plan làn TX MD5, lead cổng + lead chung duyệt 14/12 kèm điều kiện (g)–(k)): tiền của Tài Xỉu MD5 đời B, mã chuẩn 2100, chạy

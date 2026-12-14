@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Platform.Core.Ledger;
 using Platform.Ledger.Tests.Infrastructure;
 
 namespace Platform.Ledger.Tests.Compaction;
@@ -38,7 +39,8 @@ public sealed class CompactionForeignKeyTests(PostgresFixture fixture)
                  {
                      "lode_result_override_draw_id_fkey", "lode_ticket_draw_id_fkey", "fk_bet_position", "fk_banca_kill_bullet",
                      "entry_transaction_id_fkey", "entry_account_id_fkey", "card_seat_table_id_fkey", "card_buy_in_seat_row_id_fkey",
-                     "card_report_table_id_fkey", "compaction_account_account_id_fkey",
+                     "card_report_table_id_fkey", "compaction_account_account_id_fkey", "taixiu_md5_round_round_id_fkey",
+                     "house_fund_account_id_fkey",
                  })
         {
             Assert.Contains(known, seen);
@@ -49,7 +51,7 @@ public sealed class CompactionForeignKeyTests(PostgresFixture fixture)
 
     /// <summary>
     /// The check reads the functions it is given: V509's ledger.compact_rounds, the definition production ran from 2026-11-25 to V555,
-    /// is red with the one key it forgot and no other.
+    /// is red with the key it forgot (Lô Đề's set results) and the one a later table brought (V581: MD5's commitments), and no other.
     /// </summary>
     [Fact]
     public async Task The_definition_before_V555_is_caught_by_the_key_it_forgot()
@@ -60,8 +62,9 @@ public sealed class CompactionForeignKeyTests(PostgresFixture fixture)
 
         var (_, problems) = Check(functions, await KeysAsync(db));
 
-        var problem = Assert.Single(problems);
-        Assert.StartsWith("lode_result_override_draw_id_fkey: ", problem, StringComparison.Ordinal);
+        Assert.Equal(
+            ["lode_result_override_draw_id_fkey", "taixiu_md5_round_round_id_fkey"],
+            problems.Select(p => p[..p.IndexOf(':', StringComparison.Ordinal)]).Order(StringComparer.Ordinal));
     }
 
     /// <summary>
@@ -99,6 +102,12 @@ public sealed class CompactionForeignKeyTests(PostgresFixture fixture)
     /// <summary>What a batch records of each account (V016) leaves out the batch's own escrows, the only accounts it deletes.</summary>
     private const string EscrowsLeftOut = "AND NOT (a.kind IS NOT DISTINCT FROM escrow_kind AND a.owner_id = ANY (p_round_ids))";
 
+    /// <summary>The only accounts ledger.compact_rounds deletes: the batch's escrows, of its kind's escrow kind.</summary>
+    private const string EscrowsDeleted = "DELETE FROM ledger.account AS a WHERE a.kind = escrow_kind AND a.owner_id = ANY (p_round_ids);";
+
+    /// <summary>The escrow kind of each kind of batch, as ledger.compact_rounds declares it.</summary>
+    private static readonly Regex EscrowKinds = new(@"escrow_kind\s+smallint := CASE p_reference_kind(?<cases>[^;]*?) END;", RegexOptions.CultureInvariant);
+
     /// <summary>
     /// The keys no batch deletes the rows of, by name, with their two tables and what keeps their rows out of every batch: null while it
     /// holds, the reason it no longer does.
@@ -119,6 +128,19 @@ public sealed class CompactionForeignKeyTests(PostgresFixture fixture)
                 : f.CardTables.Contains("DELETE FROM ledger.account", StringComparison.Ordinal)
                     ? "ledger.compact_card_tables deletes accounts, which what it records may name"
                     : null),
+
+        // A house fund (V581) stays: ledger.compact_rounds deletes only the batch's escrows, by kinds none of which is a fund's (75), and
+        // ledger.compact_card_tables deletes no account.
+        ["house_fund_account_id_fkey"] = new("game.house_fund", "ledger.account", f =>
+            !f.Rounds.Contains(EscrowsDeleted, StringComparison.Ordinal) || Regex.Count(f.Rounds, @"DELETE FROM ledger\.account\b") != 1
+                ? "ledger.compact_rounds deletes accounts other than the batch's escrows"
+                : EscrowKinds.Match(f.Rounds) is not { Success: true } kinds
+                    ? "ledger.compact_rounds no longer declares its escrow kinds as this reads them"
+                    : Regex.Matches(kinds.Groups["cases"].Value, @"THEN (\d+)").Any(m => m.Groups[1].Value == ((short)AccountKind.HouseFund).ToString(CultureInfo.InvariantCulture))
+                        ? "an escrow kind of ledger.compact_rounds is a house fund's"
+                        : f.CardTables.Contains("DELETE FROM ledger.account", StringComparison.Ordinal)
+                            ? "ledger.compact_card_tables deletes accounts, a fund among them maybe"
+                            : null),
     };
 
     /// <summary>A batch's game rows in ledger.compact_rounds: one jsonb object per kind of batch, each table with what it counts.</summary>

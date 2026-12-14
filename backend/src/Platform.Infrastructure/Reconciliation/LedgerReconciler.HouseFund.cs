@@ -182,4 +182,17 @@ public sealed partial class LedgerReconciler
          ORDER BY v.subject
          LIMIT $1
         """;
+
+    // What P7b recorded of each fund (V016's ledger.compaction_account: one row a batch, account and game, its primary key).
+    private const string HouseFundCompactedSql = """
+        SELECT c.batch_id,
+               format('compaction batch %s recorded %s entries of game %s''s house fund, account %s (debited %s, credited %s), under game %s',
+                      c.batch_id, c.entries, f.game_id, c.account_id, c.debited, c.credited, c.game_id),
+               count(*) OVER ()
+          FROM ledger.compaction_account AS c
+          JOIN game.house_fund AS f ON f.account_id = c.account_id
+         WHERE c.game_id <> f.game_id
+         ORDER BY c.batch_id, c.account_id
+         LIMIT $1
+        """;
 }
