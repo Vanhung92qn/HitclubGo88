@@ -2156,6 +2156,185 @@ bàn bài nằm ở `game.card_round` — migration thêm bảng đó **phải**
 `RoundReconciliationTests.The_notice_of_a_closed_game_knows_every_table_that_holds_rounds` đỏ ngay khi bảng đó xuất hiện
 mà câu lệnh chưa đổi.)
 
+**Bản đọc công tắc của host: đọc lỗi quá 10 s thì ĐÓNG — PLAN chờ duyệt (2026-12-15, chưa có mã).** Việc chung, chạm GameHost
+dùng chung với Sunwin: lead cổng chuyển lead gốc duyệt. Viết tắt trong mục này: `GH/` = `backend/src/Platform.GameHost/`,
+`INF/` = `backend/src/Platform.Infrastructure/`, `T/` = `backend/tests/Platform.GameHost.Tests/`. Số dòng theo `main` 48d666fa.
+
+*Lệch đang có.* `GameSwitchCache` đọc lỗi thì giữ câu trả lời cuối MÃI (`GH/Tables/GameSwitchCache.cs:60-63`, ghi ở `:12-13`).
+Công tắc đang mở mà DB đọc lỗi lâu thì host vẫn coi là mở: lệch CLAUDE.md quy tắc 16 (phanh hỏng thì đóng). Lead cổng nhận tạm ở
+L4b (`docs/NHAT-KY.md:3156-3157`). Khuôn đúng đã có ở `PlayerRestrictions` (`GH/Realtime/PlayerRestrictions.cs`):
+- `:102`: `StaleAfter` = 10 s;
+- `:128`: từ chối khi `_failing && now − ReadAt > StaleAfter`;
+- `:250-251` / `:256`: đọc được thì bỏ cờ lỗi, đọc lỗi thì đặt cờ;
+- `:86`: chỉ thời gian trôi thì không đóng gì.
+
+*Không đổi.* Phanh tiền thật vẫn là điều kiện SQL `GameSwitchStore.IsOpen`, đọc trong chính giao dịch tiền:
+- mở ván: `INF/Games/Keno/KenoRoundStore.cs:201` và mọi kho ván cùng hình;
+- mở ván Live: `INF/Games/Live/Money/LiveBetStore.cs:146`;
+- giữ ván bàn bài: `INF/Tables/CardTableStore.Money.cs:304`;
+- Blackjack: `INF/Games/Blackjack/BlackjackRoundStore.Play.cs:52`.
+
+Bản đọc của host chỉ là lần từ chối sớm. **Riêng Live đời B, nó là cửa DUY NHẤT của một lần cược** vào ván đã mở
+(`GH/Games/Live/GenerationB/LiveGenerationBCommands.cs:255-258`).
+
+*Thiết kế đề xuất* (một tệp lõi, cộng một dòng ở mỗi người kể):
+- **Mỗi game một bản đọc, thay nguyên khối:** `Read(bool Open, DateTimeOffset At, bool Unconfirmed)` trong
+  `ConcurrentDictionary<int, Read>` (thay `ConcurrentDictionary<int, bool>` ở `:21`).
+  - Đầu mỗi lượt đọc, mọi game đã có bản đọc được đặt `Unconfirmed = true`.
+  - Đọc được thì thay bằng bản mới: `At` = giờ đọc, `Unconfirmed = false`. Đọc lỗi thì giữ nguyên bản cũ, nên cờ vẫn bật.
+  - Vì cờ đặt từ ĐẦU lượt, một lần đọc **treo** cũng tính như đọc lỗi. Game xếp sau một game treo trong cùng lượt cũng vậy.
+    Câu lệnh có hạn 2 s (`INF/Games/GameSwitches.cs:126`, `:139`), nhưng lúc chờ kết nối của bể thì chỉ có hạn của Npgsql.
+  - Lúc bình thường cờ chỉ bật trong vài mili giây của một lượt, khi `At` mới cách ≤ `Period` (2 s). Nó không bao giờ đủ 10 s để đóng gì.
+- **`StaleAfter` = 10 s:** hằng riêng của `GameSwitchCache`. Một bài test ghim nó bằng `PlayerRestrictions.StaleAfter`: cùng giá
+  trị, mà `Tables` không phải tham chiếu `Realtime`.
+- **`IsOpen(g)` = `Open && !(Unconfirmed && now − At > StaleAfter)`.** Đây là CỬA: chưa đọc, đọc thấy đóng, hay **cũ** đều là đóng.
+  Không I/O, không ghi gì, vì vòng của bàn gọi nó. Chỉ thời gian trôi thì không đóng gì, như `PlayerRestrictions`: đồng hồ nhảy
+  giữa hai lượt đọc đều trả lời thì không phải sự cố.
+- **`ReadClosed(g)` (mới, thay `Known`):** "lần đọc cuối nói ĐÓNG". Nó bằng đúng `Known(g) && !IsOpen(g)` của hôm nay trong MỌI
+  tình huống, kể cả khi cũ. Chỉ dùng cho lời báo bảo trì, không bao giờ làm cửa.
+  - **Bỏ `Known`:** nó chỉ có nghĩa khi đi cặp với `IsOpen` cũ. Để lại thì `Known && !IsOpen` âm thầm đổi nghĩa thành "cũ ⇒
+    báo bảo trì". Bỏ đi thì trình biên dịch chỉ ra mọi chỗ còn dùng.
+- **Không làm:** không thêm ngân sách cho lần đọc (cờ từ đầu lượt đã đủ cho phanh); không thêm cấu hình; không đổi điều kiện SQL;
+  không có trạng thái thứ ba "chưa rõ" kèm câu "Hệ thống bận" như `PlayerRestrictions`.
+  - Lý do bỏ trạng thái thứ ba: bản đọc trả `bool`, và mọi chỗ gọi đều phải đổi để nói câu khác. Nên khi cũ, người chơi đọc đúng
+    câu của game đóng (bảng dưới). Muốn câu "bận" thì báo, em làm thành bước riêng.
+
+**1. Ai đọc bản đọc, và mỗi chỗ đổi gì khi bản đọc cũ.** Grep `_gameIsOpen(`, `gameIsOpen(`, `_switch.`, `narrator.IsOpen`,
+`_narrator.IsOpen` và `Open` của `LiveGenerationBNarrator` ra **24 chỗ đọc ra quyết định** (thêm 16 chỗ dựng và nối: 10 người kể,
+mỗi người một `new GameSwitchCache`; `GH/Games/CardTableHosting.cs:150`, `:195`, `:208`, `:267`, `GH/Tables/TableHost.cs:54`, `:204`).
+Hai chỗ trông giống nhưng **không** đọc bản đọc này:
+- `LobbyTables.IsOpen` (`GH/Realtime/LobbyTables.cs:110-114`), gọi ở `GH/Realtime/TableTileCommand.cs:110` và `:273`. Nó đọc
+  `TableServing` với `keepLastOnFailure: false` (`LobbyTables.cs:88`), nên đọc lỗi đã trả `Busy` sẵn: đã đóng khi hỏng, không đổi.
+- `PlayerRestrictions`: có bản đọc riêng, đã đúng.
+
+| Chỗ (tệp:dòng) | Đọc để | Khi bản đọc cũ (sau thay đổi) |
+|---|---|---|
+| `GH/Tables/TableActor.Countdown.cs:41` | bắt đầu đếm ngược | không đếm (như game đóng) |
+| `GH/Tables/TableActor.Countdown.cs:77-80` | hết đếm ngược thì chia | không chia; ghế sẵn sàng nhận `TableWords.GameClosed`. Hôm nay: thử giữ ván, rồi hỏng hoặc bị từ chối trong giao dịch giữ |
+| `GH/Tables/TableActor.cs:459` | nhả đồng hồ đang giữ cho người (phần E) | nhả, đồng hồ chạy như ván hỏi |
+| `GH/Tables/TableActor.Policy.cs:131` | đếm chủ bàn ngồi không | đếm lại từ đầu, không đuổi chủ bàn |
+| `GH/Tables/TableActor.Staging.cs:43` | cấp phép ván cho máy chơi riêng | không cấp |
+| `GH/Tables/TableActor.Staging.cs:67` | máy xin giữ đồng hồ ván dàn | trả `false` |
+| `GH/CardBots/CardBotDirector.cs:332` | xếp bot vào bàn có người | không xếp |
+| `GH/CardBots/CardBotDirector.cs:379` | giữ các bể bàn của bot | không giữ bể nào của game đó trong lượt |
+| `GH/Games/Blackjack/BlackjackGame.cs:104` | vào bàn | từ chối, `TableWords.GameClosed` |
+| `GH/Games/Blackjack/BlackjackGame.cs:177` | cmd 100 đưa trang về bàn cũ | không đưa về |
+| `GH/Games/Blackjack/BlackjackGame.cs:251` | danh sách bàn | danh sách rỗng |
+| `GH/Games/Blackjack/BlackjackGame.cs:284` | lệnh sảnh (tạo bàn…) | `TableWords.GameClosed` |
+| `GH/Games/Live/GenerationB/LiveGenerationBNarrator.cs:203` | khung icon sảnh | khung bảo trì |
+| `GH/Games/Live/GenerationB/LiveGenerationBNarrator.cs:231` | ảnh chụp bàn cho một zone | ảnh chụp bảo trì (`errC` 10005) |
+| `GH/Games/Live/GenerationB/LiveGenerationBNarrator.cs:385` | báo mọi zone khi công tắc đổi | báo "đóng" một lần; đọc lại được thì báo "mở" một lần |
+| `GH/Games/Live/GenerationB/LiveGenerationBCommands.cs:255` | **cửa duy nhất của cược** | từ chối, `LiveGenerationBWire.Maintenance`, không ghi gì |
+| 8 người kể ván, cột dưới | lời báo bảo trì / đóng phòng | **KHÔNG đổi** (dùng `ReadClosed`, xem dưới) |
+
+Tám người kể ván cùng hình `!Known || IsOpen`:
+- `GH/Games/Baccarat/BaccaratNarrator.cs:322`;
+- `GH/Games/BauCua/Classic/BauCuaClassicNarrator.cs:430-431`;
+- `GH/Games/Keno/KenoNarrator.cs:402`;
+- `GH/Games/Roulette/RouletteNarrator.cs:344`;
+- `GH/Games/Sicbo/SicboNarrator.cs:337`;
+- `GH/Games/TaiXiu/TaiXiuNarrator.cs:841`;
+- `GH/Games/Xeng/XengNarrator.cs:393`;
+- `GH/Games/XocDia/Classic/XocDiaClassicNarrator.cs:658`.
+
+Mỗi chỗ đổi thành `!ReadClosed(g)` (hoặc `ReadClosed(g)` ở Bầu Cua), sửa chú thích quanh nó, và giữ nguyên hành vi.
+
+*Người kể: "cũ" khác "chưa biết", em chọn thế này.* Hôm nay ba trạng thái cho ra:
+- chưa đọc lần nào: không báo bảo trì;
+- đọc thấy đóng: báo;
+- đọc lỗi sau khi đã thấy mở: không báo.
+
+Sau thay đổi, **cửa** (`IsOpen`) coi CŨ như ĐÓNG. **Lời báo** (`ReadClosed`) coi CŨ như câu trả lời cuối, tức giữ đúng hôm nay. Lý do:
+- (a) Lời báo không phải phanh. Phanh tiền của 8 game này là SQL lúc mở ván (trên), và DB đọc lỗi thì không ván nào mở được.
+- (b) Lời báo ai cũng thấy, và nó dính lại. Keno gửi `0099` ServerMaintain và client rời phòng. Cờ `_closed` trả `0099` cho mọi
+  lần vào tới khi có ván mới (`GH/Games/Keno/KenoNarrator.cs:248`, `:408`). Nếu tính cả cũ, một lần DB chập 10 s sẽ đẩy mọi người ra
+  khỏi Tài Xỉu, Xóc Đĩa, Bầu Cua, Keno… của Sunwin với câu "bảo trì", mà thật ra không có bảo trì.
+- (c) Sunwin không đổi gì ở 8 game này, kể cả khi có sự cố.
+
+Phương án B (cũ cũng báo bảo trì) vì vậy KHÔNG đề xuất. Không đổi gì ở 8 người kể thì đó chính là B, vì `Known && !IsOpen` thành
+đúng khi cũ. Nên 8 dòng này PHẢI đổi.
+
+**Live đời B thì khác:** `Open` (`LiveGenerationBNarrator.cs:136`) là cửa của cược, nên cũ phải là đóng. Chưa đọc đã là đóng
+(chú thích `:30-34`, bài `T/SocketGatewayTests.GenerationBTaiXiuLive.cs:178`). Đoạn chú thích "a known limit" ở `:32-33` được
+viết lại. Lời báo bảo trì của Live đời B bám theo cửa (`:385`). Trang tự bật hay tắt bảo trì theo khung tổng `closed`, nên đọc lại
+được là trang tự mở lại.
+
+**2. Dấu vết.** Ghi từ vòng đọc, không bao giờ từ `IsOpen`:
+- **Warning một lần** cho mỗi game, mỗi đợt sự cố: `TableLog.SwitchStale(game, seconds, failures)`, nội dung kiểu "chưa đọc được
+  công tắc N s; nó đang mở, nay ĐÓNG trên host này tới khi đọc được lại".
+  - Bắn ở lần đọc lỗi đầu tiên thấy bản đọc mở và cũ quá 10 s. Tập `_staleTold` là của riêng vòng đọc, như `_failures` ở `:24`.
+  - Bản đọc đã nói đóng thì cũ không đổi gì, nên không có Warning.
+- **Information một lần** khi đọc lại được: `TableLog.SwitchReadAgain(game, open)`.
+- `TableLog.SwitchNotRead` theo lũy thừa của 2 (`:67-71`) giữ nguyên.
+- Warning có thể đến muộn hơn lúc cửa đóng: tới một lượt (2 s), hoặc tới lúc lần đọc treo trả về. Cửa thì không chờ Warning.
+- Mỗi người kể có bản đọc riêng (một game), bàn bài dùng chung một bản cho mọi game của host. Nên mỗi đợt sự cố có tối đa một
+  Warning cho mỗi game trên mỗi host.
+
+**3. Bài test.**
+- **G1–G6, không cần PG**, `T/GameSwitchCacheTests.cs`, đồng hồ `FakeTimeProvider` (gói test đã dùng):
+  - **G1** đọc thấy mở, sau đó đọc lỗi mỗi 2 s: tới 9 s `IsOpen` vẫn đúng; tới 11 s thì sai (không cần lần đọc nào nữa).
+    `ReadClosed` sai suốt bài.
+  - **G2** tiếp G1: đọc lại được thì `IsOpen` đúng ngay.
+  - **G3** chỉ thời gian trôi: đọc mở, đồng hồ nhảy 60 s, không có lần đọc nào lỗi, thì vẫn mở.
+  - **G4** đọc treo: lượt đọc chờ một `TaskCompletionSource` không bao giờ xong. Tới 9 s vẫn mở, tới 11 s thì đóng, cả game thứ hai
+    xếp sau trong lượt. Thả lượt đọc ra thì mở lại.
+  - **G5** đọc thấy đóng rồi lỗi 20 s: `IsOpen` sai, `ReadClosed` đúng.
+  - **G6** dấu vết, logger thu dòng: 20 lần đọc lỗi trong 40 s cho đúng 1 Warning; đọc lại được cho 1 Information; đợt sự cố thứ
+    hai cho thêm 1 Warning.
+- **Ghim hằng:** `StaleAfter` = 10 s và bằng `PlayerRestrictions.StaleAfter`.
+- **Sửa hai bài cũ:**
+  - `:56` đổi tên thành "trong 10 s giữ câu trả lời cuối" (bài vẫn chạy bằng đồng hồ thật, một lần lỗi).
+  - `:72` dùng `ReadClosed` thay `Known`.
+- **N1, người kể ván, không cần PG**, trên `T/TaiXiuNarratorHarness.cs`. Kho giả cài thêm `IGameSwitches`, vì giàn đã nhận
+  `store as IGameSwitches` ở `:43`. Có zone đang xem:
+  - đọc mở rồi lỗi quá 11 s, ván kết thúc: KHÔNG có khung bảo trì;
+  - đối chứng dương trong cùng bài: kho nói đóng thì có khung bảo trì. Đây là bằng chứng bài nhìn thấy được lời báo.
+  - Nếu đồng hồ của giàn không lái được bản đọc, em báo trước khi đổi cách làm.
+- **L1, Live đời B, cần PG, chạy riêng một bài**, trong `T/SocketGatewayTests.GenerationBTaiXiuLive.cs`. Một `IGameSwitches` bọc
+  kho thật, gạt được sang "ném lỗi"; đồng hồ thật.
+  - Công tắc mở, ván của ta đang mở. Gạt sang lỗi, chờ tới khi `narrator.Open` sai. Thời gian đo phải ≥ 10 s, chứng minh không
+    đóng ngay.
+  - Trang nhận khung tổng với `closed`; cược bị từ chối với `Maintenance`; `live_bet` đếm 0; số dư nguyên.
+  - Gạt về đọc được: `Open` đúng lại, trang nhận khung tổng mở lại, cược được nhận. Ván mở 1 phút, đủ chỗ cho 12 s chờ.
+  - Bài tốn khoảng 15 s thật.
+
+**4. Đột biến.** Mỗi lần khôi phục ghi tệp mới. Lần chạy xanh sau đó chạy trên build `--no-incremental`.
+
+| # | Đột biến | Bài phải đỏ |
+|---|---|---|
+| M1 | bỏ hạn cũ: `IsOpen` trả câu trả lời cuối | G1, G4, L1 |
+| M2 | lỗi coi là mở: nhánh `catch` ghi bản đọc mới `Open = true`, `At` = bây giờ | G1, G5 |
+| M3 | chỉ thời gian trôi cũng đóng: bỏ điều kiện `Unconfirmed` | G3 |
+| M4 | chỉ đọc lỗi mới đặt cờ, không đặt từ đầu lượt | G4 |
+| M5 | `ReadClosed` tính cả cũ (`!IsOpen` của game đã đọc) | G1 (khẳng định `ReadClosed`), N1 |
+| M6 | Warning mỗi lần đọc lỗi (bỏ `_staleTold`) | G6 |
+
+**5. Sunwin.**
+- **Lúc bình thường** (mọi lượt đọc đều trả lời): `IsOpen` trả đúng lần đọc cuối như hôm nay, vì cờ chỉ bật vài mili giây khi `At`
+  mới cách ≤ 2 s. `ReadClosed` bằng `Known && !IsOpen` cũ ở mọi tình huống. Nên không khung nào đổi, không byte nào đổi trên dây.
+- **Khi DB đọc lỗi quá 10 s**, chỉ đổi những dòng bàn bài và Blackjack ở bảng trên. Hôm nay các lần đó vẫn đi tiếp rồi hỏng ở
+  giao dịch giữ ván trong DB. Sau thay đổi, host từ chối sớm với câu của game đóng. 8 người kể ván của Sunwin không đổi, kể cả lúc
+  sự cố. Live Dual (305, 306…) không đọc bản đọc này.
+- **Hiện vật trong gói soát:**
+  - `service_tags`: chỉ thẻ GameHost đổi, nên host của Sunwin và hai cổng đều được dựng lại.
+  - Các bài cũ quanh công tắc chạy theo bộ lọc: `GameSwitchCacheTests`; bài công tắc của `TableHostTests`; `TaiXiuNarratorTests`;
+    bốn bài `SocketGatewayTests.GenerationBTaiXiuLive`. Không chạy trọn SocketGateway.
+  - Các bài chữ ký vàng của bàn Sunwin có trên `main` lúc làm.
+
+*Các bước khi được duyệt* (một gói):
+1. Viết lõi `GameSwitchCache` và hai dòng `TableLog`.
+   → verify: G1–G6, ghim hằng, hai bài cũ đã sửa; đột biến M1–M4, M6 đỏ.
+2. Đổi 8 người kể sang `ReadClosed` và sửa chú thích.
+   → verify: build cả `Platform.slnx` 0/0; N1; đột biến M5 đỏ.
+3. Live đời B: viết lại chú thích `LiveGenerationBNarrator.cs:30-34`.
+   → verify: L1 chạy riêng; đột biến M1 đỏ ở L1.
+4. Tài liệu:
+   - sửa mục này thành "như đã cài";
+   - `docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md:283-284` ("không giữ câu trả lời cũ như `GameSwitchCache` vẫn làm" hết đúng);
+   - chú thích ở `GH/Realtime/PlayerRestrictions.cs:84`;
+   - ghi `NHAT-KY` (đóng giới hạn L4b ở `:3156`).
+   → verify: `python -B tools/doc_refs.py`, `git ls-files --eol`.
+
 **Lệnh của người vận hành** (`Platform.Worker`, cùng kiểu với `reconcile` đã có). Lệnh nào cũng in điều nó thấy, điều nó đổi, và
 **từ chối** khi điều kiện không đúng; chạy lại không hại. Trang VAN-HANH của P6 viết từ bảng này. Mở / đóng một game **không**
 phải lệnh của khung: đó là `worker game-switch` dùng chung (trên); trước khi mở TLMN, người vận hành xem `tables-list` — phải có
