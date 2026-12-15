@@ -145,6 +145,12 @@ internal readonly record struct ZoneRequest(
 {
     /// <summary>Answers in the frame type the request came in: a JSON-mode client cannot read a binary frame.</summary>
     public Closing? Reply(JsonArray frame) => Connection.Reply(Codec, frame);
+
+    /// <summary>
+    /// Answers with several frames, in their order and whole or not at all: each is encoded before any is queued
+    /// (<see cref="SocketConnection.Encode"/>), so one that cannot be encoded sends none of them.
+    /// </summary>
+    public Closing? Reply(IReadOnlyList<JsonArray> frames) => Connection.Enqueue(SocketConnection.Encode(Codec, [.. frames]));
 }
 
 /// <summary>The zone requests a game host serves. Anything else is ignored (one debug line) in its turn on the work loop.</summary>

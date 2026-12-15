@@ -118,6 +118,12 @@ TTC:1022-1026; Mèo Tài Lộc SCC:1093-1097 [AGENT]).
   - Người chơi mở Thần Tài hay Tây Du Ký: 1300 không được trả lời, và 1302 làm **máy quay mãi** (client không có đồng hồ cho lượt quay:
     TTC:477-528).
   - Lỗi này có từ trước; plan đóng nó ở bước 1.
+- **Sau bước 1** (nhánh `portal/slot-lon-2204`, THIET-KE bước 1):
+  - 204 được trả lời trên máy 2204, mọi khung mang 204;
+  - 1302 / 1307 của 205, 218, 224 được trả `{cmd, gid, mgs:"Game đang tạm dừng để bảo trì. Vui lòng quay lại sau."}`: client của cả ba đọc
+    đúng hình từ chối đó (SFC:347-354, AVG:386-392 [ĐỌC], SCC:568-576 [ĐỌC]) ⇒ máy dừng kèm thông báo, không quay mãi
+    (`SlotWireTable.IsUnwired`);
+  - 1300 của 205 / 218 / 224 vẫn không được trả lời: chưa có dây (mục 4–6).
 - Khi đã có dây, game đóng công tắc vẫn được trả lời đủ:
   - 1300 trả hũ; lượt quay bị từ chối với lời "Game đang tạm dừng để bảo trì. Vui lòng quay lại sau." (SC:20, 249, 275-278);
   - chơi thử cũng bị từ chối như vậy (SC:401).
@@ -187,6 +193,10 @@ Ghi chú:
   - `m` → `moneyExchange` và nhãn thắng.
   - `ex2` truthy ⇒ bật nút X2. Có thêm `gs` truthy ⇒ mở lại màn X2 với `m`.
   - Thiếu hay rỗng ⇒ bỏ qua.
+- **`Js` không được đọc** ở 1300: nhãn hũ và nút mức chỉ chạy khi đã có 1304 (TTC:564, 606-611).
+  - Phía ta chỉ đẩy 1304 khi một hũ **đổi** (`SlotJackpotWatch`), không theo nhịp ⇒ không có gì thì người chơi vừa vào game không đổi được
+    mức, tới khi có người quay.
+  - ⇒ Trả lời 1300 là **hai khung**: 1300 rồi 1304 với hũ hiện tại, cả cụm hoặc không gì (THIET-KE D3, D4).
 - **`fss`**: được đọc dù `lss` có hay không. Client lặp mọi phần tử; phần tử thứ `i` có `fs > 0` ⇒ `freeSpins = fs`, `currentBet = b`,
   `currentLine = ls.length`, nhãn mức = `betTexts[i]` (TTC:391-398).
   - 🔴 Nhãn mức lấy theo **vị trí `i`**, không theo `b`. ⇒ `fss` phải có đủ ba mức theo thứ tự 100, 1.000, 10.000; mức không còn lượt thì
@@ -476,13 +486,13 @@ Như HDMS §6, thêm ba chỗ:
   Dùng nguyên cho 2204 thì ra 2204, và client bỏ khung.
 - 1300 của Sunwin chỉ gửi `fss` cho mức còn lượt (SSS:115; BSF:65-69) ⇒ sai nhãn mức ở đời B.
 - Không có `iJ` cấp ngoài, `bw`, `hFS` (BSF:106-158); không có 1310; 1309 không được trả lời (SC:543-587).
-- `ZoneRequest.Reply` chỉ gửi một khung. Muốn 1310 + 1302 trong một lần trả lời thì cần một lối mới (plan bước 3).
+- `ZoneRequest.Reply` chỉ gửi một khung. Muốn 1300 + 1304 và 1310 + 1302 trong một lần trả lời thì cần một lối mới (D4, làm ở bước 1).
 - REST: mục 3.12.
 
 ### 3.15 Tật của client (server sống được, không vá)
 
-- Nhãn hũ và nút mức chỉ chạy khi đã có 1304 (TTC:564, 611). 1300 không mang hũ ⇒ vừa vào game có thể chưa thấy nhãn hũ, tới lượt bơm 1304
-  kế (phía ta bơm 2 s một lần; HDMS §4).
+- Nhãn hũ và nút mức chỉ chạy khi đã có 1304 (TTC:564, 611); client không đọc `Js` của 1300. Bản trước của tệp này ghi "tới lượt bơm 1304
+  kế" là **sai**: phía ta chỉ đẩy 1304 khi hũ đổi. Server gửi 1304 ngay sau 1300 (mục 3.3).
 - 1302 gửi lại sau 1300 là lượt mới (mục 3.10).
 - Với ≥ 6 Bonus, hai cửa không được chọn hiện bộ số sai (mục 3.6). Cửa được chọn vẫn đúng `rate`.
 - `onClickBack` gửi 1301 mà server không trả lời (SC:33-34). Vô hại.
@@ -692,7 +702,8 @@ Các tệp Thần Tài được so từng dòng sau khi chuẩn hoá `../T###/` 
    - Lối: `ZoneRequest.Reply(IReadOnlyList<JsonArray>)` dùng `SocketConnection.Encode(codec, params JsonArray[])` + `Enqueue`, cả cụm hay
      không gì.
    - Làn Phương ngữ đồng ý seam (15/12), kèm điều kiện: một bài kiểm 1310 tới trước 1302 trên socket thật (plan bước 2).
-5. **Đã chốt** (lead cổng 15/12; THIET-KE mục 5 câu 4): luật của Sunwin. **Ngưỡng `bw`.** Như client Sunwin (TT:531, HDSL §4): `mX ≥ 100 ×` cược dòng và không nổ hũ.
+5. **Đã chốt** (lead cổng 15/12; THIET-KE mục 5 câu 4): luật của Sunwin. **Ngưỡng `bw`.** Như client Sunwin (TT:536 ở client hiện tại;
+   HDSL §4 ghi :531, lệch vì vá client #34 và #60a): `mX ≥ 100 ×` cược dòng và không nổ hũ.
 6. **Đã chốt** (lead cổng 15/12; THIET-KE mục 5 câu 3): tính lại. **`wls` / `jpWL` của REST.** Tính lại từ `symbols` + `paid_lines` bằng hàm đọc dòng thuần của máy, không thêm cột, không cần V609.
    - `jpWL` = dòng nổ của lượt có `jackpot_won > 0`; mỗi lượt nổ tối đa một lần (Q3).
    - Test kiểm: tổng tiền tính lại = `won − bonus_won` trên mọi lượt mẫu.

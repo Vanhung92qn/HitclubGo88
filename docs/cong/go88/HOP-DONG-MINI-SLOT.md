@@ -253,7 +253,8 @@ Khung 10000:
 
 **Cập nhật hũ**
 - Server đẩy 1304; client không hỏi định kỳ.
-- Phía ta: `watch.Follow(gid)` sau 1300 (SC:314), bơm 2 s (`docs/THIET-KE-MINI-SLOT.md` §7). Không có bỏ theo dõi: 1301 bị bỏ qua nên
+- Phía ta: `watch.Follow(gid)` sau 1300 (SC:314); đọc lại hũ 2 s một lần (`docs/THIET-KE-MINI-SLOT.md` §7) nhưng chỉ đẩy 1304 khi số
+  tiền **đổi** so với lần đã gửi (`SlotJackpotWatch`, `SlotBoard.cs:79-83`). Không có bỏ theo dõi: 1301 bị bỏ qua nên
   1304 vẫn tới sau khi đóng cửa sổ. Client vẫn nhận và ghi vào `jackpotInfor`; vô hại [SUY].
 - Hũ ở sảnh: 10000.
 

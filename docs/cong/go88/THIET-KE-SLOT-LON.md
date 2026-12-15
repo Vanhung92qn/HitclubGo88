@@ -1,7 +1,8 @@
 # Thiết kế — Nối Thần Tài 2204 vào host đời B (Go88, Hitclub)
 
 Ngày: 2026-12-15 · Trạng thái: DUYỆT 15/12 — lead cổng duyệt plan (`a56c21b1`); các câu mục 5 đã chốt. Mã viết theo bước 1 → 5, mỗi bước
-một commit; bước 1 gửi thành gói riêng, bước 2–5 là gói thứ hai.
+một commit; bước 1 gửi thành gói riêng, bước 2–5 là gói thứ hai. **Bước 1 xong** (nhánh `portal/slot-lon-2204`; kiểm và đột biến ở
+`docs/NHAT-KY.md`, 15/12).
 
 Mục lục:
 - 1 Mục tiêu, phạm vi, điều kiện trước
@@ -32,7 +33,9 @@ Ngoài phạm vi:
 **Sunwin không đổi byte nào**:
 - bảng dây Sunwin (`SocketDialects.SunwinSlots`) không chạm;
 - `BigSlotFrames` không chạm;
-- các móc mới trên `IBigSlotWire` có thân mặc định, trả đúng hành vi hôm nay.
+- các móc mới trên `IBigSlotWire` có thân mặc định, trả đúng hành vi hôm nay;
+- từ 15/12 Sunwin **đóng băng** (prod ở `f7abb04e`; main chỉ ra Hitclub/Go88). Mã dùng chung với Sunwin chỉ được **thêm**; luật nào của dây
+  Sunwin mà 2204 cần thì **chép** sang dây 2204, không tách hàm chung (lead cổng 15/12). Bước 1 chép luật `lsp` (D2).
 
 Điều kiện trước:
 - Mã dựa trên gói 2204 của làn So luật A, gồm:
@@ -40,8 +43,8 @@ Ngoài phạm vi:
   - V608 (2204 có trên mọi host, đóng);
   - `f5a7b30f` (bảng dòng theo client);
   - `e007a507` (trần X2 = 3).
-- Nền (lead cổng 15/12): gói đó đang ở chuỗi chờ gộp main e08860bc → P4b → gói bot → P4c → Thần Tài T0–T5, nhánh
-  `portal/thantai-on-chain` = `4748470d`. Mã của làn đặt lên `4748470d`; khi chuỗi vào main, lead cổng chép gói lên main.
+- Nền: gói đó đã vào main (Thần Tài T0–T6). Mã của làn đặt lên main `137850cb` (lead cổng 15/12; trước đó đặt tạm lên `4748470d` của
+  `portal/thantai-on-chain`).
 - Không cần số V hay EF mới (mục 5 câu 3); V609 và dải EF `20261215110000`–`115959` đã trả lại lead.
 
 ## 2. Quyết định thiết kế
@@ -58,6 +61,9 @@ Theo mẫu `KimCuongAnyTwoWire`, với các luật PortalNeutralityTests mà là
 
 Hai host đời B dùng chung bảng này ⇒ Go88 và Hitclub cùng lúc (HĐ mục 8). Host Sunwin không thấy 2204.
 
+Cùng bảng nhận danh sách `unwired` = 205, 218, 224: game client đời B mở được mà host chưa có dây. Lệnh quay (1302) và chơi thử (1307) của
+chúng được trả "Game đang tạm dừng…" thay vì im lặng (HĐ mục 2); 1300 của chúng vẫn không được trả lời (`SlotWireTable.IsUnwired`).
+
 **D2 — Khung.** Một lớp Protocol mới `Platform.Protocol/Slots/SimmsJsonBigSlotFrames.cs`, chỉ chứa ô client đời B đọc (HĐ mục 3.3):
 
 | Khung | Hình |
@@ -65,7 +71,7 @@ Hai host đời B dùng chung bảng này ⇒ Go88 và Hitclub cùng lúc (HĐ m
 | 1300 | `{cmd, gid:204, lss:[{m, ex2, gs}]?, fss:[{b, fs, ls}] × 3}` |
 | 1302 / 1307 | `{cmd, gid:204, sbs, wls:[{lid}], mX, fss, iJ, bw, hFS, hMG, MG?, lsp?, sid}` |
 | Từ chối | `{cmd, gid:204, mgs}` |
-| 1304 | `{cmd:1304, gid:204, Js:[{b, J}] × 3}` |
+| 1304 | `{cmd:1304, gid:204, Js:[{J, aid, b}] × 3}` — chính khung của mini slot (`SlotFrames.Jackpots`), client chỉ đọc `b`, `J` |
 | 1306 | `{cmd:1306, gid:204, iid, crd}` |
 | 1309 | `{cmd:1309, gid:204}` |
 | 1310 | `{cmd:1310, gid:204, J}` |
@@ -74,25 +80,30 @@ Cách điền:
 - `fss` của 1300 luôn đủ **ba mức theo thứ tự stake** (lấy từ dòng hũ), mức không còn lượt thì để `fs: 0`.
 - `ls` của `fss` là tiền tố có độ dài bằng số dòng của chuỗi.
 - `MG`: vật 0 (đèn) của máy đổi thành `id: −1` ở cả `items` lẫn `stg` (HĐ 3.6; So luật A đồng ý).
-- `bw` = `mX ≥ 100 ×` cược dòng và không nổ hũ (HĐ 9 câu 5, chờ chốt).
+- `bw` = `mX ≥ 100 ×` cược dòng và không nổ hũ (HĐ 9 câu 5, đã chốt: luật của Sunwin).
 - `hFS` = lượt này trúng thêm lượt miễn phí.
 - `iJ` cấp ngoài = lượt nổ.
-- `lsp` = `{ex2:true, m}` khi được X2, theo cùng luật `Gamble.CanGamble` như Sunwin (SW:122).
+- `lsp` = `{ex2:true, m}` khi được X2, theo cùng luật `Gamble.CanGamble` như Sunwin (SW:122): biểu thức **chép** vào dây 2204
+  (`ThanTaiWildPopsWire.Gambled`), dây Sunwin giữ nguyên.
 - `sid` = id dòng `game.slot_spin`, như MP/KC đời B.
 
-**D3 — Hai móc trên `IBigSlotWire`**, là thành viên mặc định của interface (làn Phương ngữ đề nghị):
+**D3 — Ba móc trên `IBigSlotWire`**, là thành viên mặc định của interface (làn Phương ngữ đề nghị):
 
-| Móc | Mặc định | 2204 |
-|---|---|---|
-| `IReadOnlyList<JsonArray> SpunFrames(SlotSpinTaken spin)` | `[Spun(spin)]` | `[1310, 1302]` ở lượt nổ; `[1302]` ở lượt khác |
-| `JsonArray? Stopped()` | `null` (Sunwin không trả lời 1309) | `{cmd:1309, gid:204}` |
+| Móc | Mặc định | 2204 | Bước |
+|---|---|---|---|
+| `IReadOnlyList<JsonArray> SubscribedFrames(jackpots, freeSpins, gambling)` | `[Subscribed(…)]` | `[1300, 1304]` | 1 |
+| `IReadOnlyList<JsonArray> SpunFrames(SlotSpinTaken spin)` | `[Spun(spin)]` | `[1310, 1302]` ở lượt nổ; `[1302]` ở lượt khác | 2 |
+| `JsonArray? Stopped()` | `null` (Sunwin không trả lời 1309) | `{cmd:1309, gid:204}` | 3 |
 
-`SlotSpinCommand` gọi `SpunFrames` thay `Spun` khi dây là `IBigSlotWire`. `SlotGambleStopCommand` trả `Stopped()` khi khác null.
+- `SubscribedFrames` thêm ở bước 1: client đời B không đọc `Js` của 1300, nút mức chỉ chạy khi đã có 1304 (TTC:564), mà phía ta chỉ đẩy 1304
+  khi hũ đổi (HĐ 3.3) ⇒ 1300 phải đi kèm 1304. `SlotSubscribeCommand` gọi nó thay `Subscribed` khi dây là `IBigSlotWire`.
+- `SlotSpinCommand` gọi `SpunFrames` thay `Spun` khi dây là `IBigSlotWire`. `SlotGambleStopCommand` trả `Stopped()` khi khác null.
+- `SlotTrialSpin` thêm `FreeSpinsWon` (bước 1): `hFS` của 1307 là "lượt này trúng thêm lượt miễn phí", không phải số lượt còn lại.
 
-**D4 — Nhiều khung một trả lời.**
+**D4 — Nhiều khung một trả lời** (làm ở bước 1, vì 1300 + 1304 cần nó trước 1310 + 1302).
 - `ZoneRequest.Reply(IReadOnlyList<JsonArray> frames)` = `Connection.Enqueue(SocketConnection.Encode(Codec, [.. frames]))`.
 - Cả cụm hoặc không gì: `Encode` mã hoá hết rồi mới xếp hàng (`SocketConnection.cs:160-170`).
-- Thứ tự giữ nguyên ⇒ 1310 tới trước 1302.
+- Thứ tự giữ nguyên ⇒ 1300 tới trước 1304, 1310 tới trước 1302.
 
 **D5 — 1309.** Trả `Stopped()` sau lần thử thu, ở mọi nhánh của `SlotGambleStopCommand`; cả `Refuse` (quá ngân sách, bận) cũng trả.
 - Không trả thì màn X2 nằm im (HĐ 3.7).
@@ -140,14 +151,21 @@ Mọi test có DB chạy trên PostgreSQL thật (container của làn, 55461), 
      - (c) không đổi đèn thành `−1`;
      - (d) thêm khoá `mgs` vào khung thành công;
      - (e) đăng ký dây 2204 ở bảng Sunwin.
+   - Thêm khi làm (1300 cần 1304, D3 và D4 kéo về bước 1):
+     - verify: 1300 của 204 được trả lời bằng hai khung, 1300 rồi 1304 với ba dòng hũ; 1302 / 1307 của 205, 218, 224 được trả "Game đang
+       tạm dừng…" và không có dòng `slot_spin` nào;
+     - verify `ZoneRequest.Reply(list)` ở **cả MessagePack lẫn JSON** (`ZoneRequestReplyTests`): hai khung ra đúng thứ tự; hàng gửi chỉ còn
+       chỗ cho một khung ⇒ cả cụm bị từ chối, hàng gửi không nhận khung nào; một khung không mã hoá được (`mX` > 2^53 − 1) ⇒ ném lỗi, hàng
+       gửi rỗng;
+     - đột biến (f) `SubscribedFrames` bỏ 1304; (g) `unwired: []`; (j) `Reply(list)` xếp hàng từng khung; (k) `lsp` có cả ở lượt nổ.
+   - Kết quả: mục 3 bước 1 trong `docs/NHAT-KY.md` (15/12).
 
 2. **Lượt nổ: 1310 rồi 1302** (D3 `SpunFrames`, D4).
    - Verify:
-     - test đơn vị `ZoneRequest.Reply(list)` ở **cả MessagePack lẫn JSON**: hai khung ra đúng thứ tự; một khung không mã hoá được ⇒ không
-       khung nào ra;
+     - `ZoneRequest.Reply(list)` đã có bài ở bước 1;
      - test có DB trên socket thật (JSON): lệnh nổ của admin đặt Jackpot cho lượt kế ⇒ 1310 `J` = `jackpot_won` trong DB, tới **trước**
        1302 có `iJ` truthy; `317` tới sau với số dư bằng DB.
-   - Đột biến: (a) đảo thứ tự ⇒ đỏ; (b) xếp hàng từng khung, khung thứ hai lỗi ⇒ bài "cả cụm" đỏ; (c) bỏ 1310 ⇒ đỏ.
+   - Đột biến: (a) đảo thứ tự ⇒ đỏ; (c) bỏ 1310 ⇒ đỏ. ((b) "xếp hàng từng khung" đã làm ở bước 1, phép (j).)
 
 3. **1309 có trả lời** (D3 `Stopped`, D5).
    - Verify (test có DB):
@@ -191,17 +209,17 @@ Mọi test có DB chạy trên PostgreSQL thật (container của làn, 55461), 
 |---|---|---|
 | `backend/src/Platform.GameHost/Games/Slots/ThanTai/WildPops/ThanTaiWildPopsWire.cs` | mới: dây 2204 | 1–3 |
 | `backend/src/Platform.Protocol/Slots/SimmsJsonBigSlotFrames.cs` | mới: khung đời B | 1–3 |
-| `backend/src/Platform.GameHost/Games/Slots/SlotWires.cs` | `IBigSlotWire`: hai thành viên mặc định | 2, 3 |
-| `backend/src/Platform.GameHost/Games/Slots/SlotCommands.cs` | `SlotSpinCommand` gọi `SpunFrames`; `SlotGambleStopCommand` trả `Stopped()` | 2, 3 |
-| `backend/src/Platform.GameHost/Realtime/ZoneCommands.cs` | `ZoneRequest.Reply(IReadOnlyList<JsonArray>)` (tệp nóng, một khối riêng) | 2 |
-| `backend/src/Platform.GameHost/Realtime/Dialects/SocketDialects.cs` | một dòng trong `SimmsJsonSlots` (tệp nóng) | 1 |
+| `backend/src/Platform.GameHost/Games/Slots/SlotWires.cs` | `IBigSlotWire`: ba thành viên mặc định; `SlotTrialSpin.FreeSpinsWon`; `SlotWireTable` nhận `unwired` | 1–3 |
+| `backend/src/Platform.GameHost/Games/Slots/SlotCommands.cs` | 1300 gọi `SubscribedFrames`; quay / chơi thử gid `unwired` ⇒ "bảo trì"; `SlotSpinCommand` gọi `SpunFrames`; `SlotGambleStopCommand` trả `Stopped()` | 1–3 |
+| `backend/src/Platform.GameHost/Realtime/ZoneCommands.cs` | `ZoneRequest.Reply(IReadOnlyList<JsonArray>)` (tệp nóng, một khối riêng) | 1 |
+| `backend/src/Platform.GameHost/Realtime/Dialects/SocketDialects.cs` | một dòng trong `SimmsJsonSlots` + `unwired: [205, 218, 224]` (tệp nóng) | 1 |
 | `backend/src/Platform.Infrastructure/Games/Slots/SlotHistoryStore.cs` | thêm ô đọc cho lịch sử và lần nổ | 4 |
 | `backend/src/Platform.Api/Dialects/SimmsJson/SimmsJsonRest.History.cs`, `SimmsJsonRest.Boards.cs` | nhánh `vgs_204`, `204` (tệp nóng) | 4 |
-| `backend/tests/Platform.GameHost.Tests/SocketGatewayTests.GenerationBSlots.cs` (+ tệp mới cùng lớp nếu dài) | bài bước 1–3 | 1–3 |
-| `backend/tests/Platform.GameHost.Tests/…` (test `ZoneRequest.Reply`) | bài hai mã hoá | 2 |
+| `backend/tests/Platform.GameHost.Tests/SocketGatewayTests.GenerationBBigSlots.cs` (mới, cùng lớp partial) | bài bước 1–3 | 1–3 |
+| `backend/tests/Platform.GameHost.Tests/ZoneRequestReplyTests.cs` (mới) | bài `ZoneRequest.Reply` hai mã hoá | 1 |
 | `backend/tests/Platform.Api.Tests/…` | bài REST | 4 |
 | `e2e/genb-bigslot-flow.mjs` | mới | 5 |
-| `docs/cong/go88/HOP-DONG-SLOT-LON.md`, tệp này, `docs/NHAT-KY.md`, `docs/THUAT-NGU.md` nếu có khái niệm mới | cập nhật | mỗi bước |
+| `docs/cong/go88/HOP-DONG-SLOT-LON.md`, tệp này, `docs/NHAT-KY.md`, `docs/THUAT-NGU.md` (bước 1: một dòng `IsUnwired` / `SubscribedFrames` / `Reply(list)`) | cập nhật | mỗi bước |
 
 Không chạm: `BigSlotFrames.cs`, các dây Sunwin, migration, Caddy, client.
 
@@ -216,8 +234,9 @@ Không chạm: `BigSlotFrames.cs`, các dây Sunwin, migration, Caddy, client.
    trả lời (bước 3 kiểm cả nhánh này).
 3. **`wls` / `jpWL` tính lại** từ `symbols` + `paid_lines` bằng bảng dòng của chính bản 2204; không lưu, không V609. Đột biến bước 4 (d) giữ.
 4. **Ngưỡng `bw`**: ô chỉ để hiển thị, không đụng tiền. Lead: dây Sunwin của 204 đã có luật thắng lớn thì dùng ĐÚNG luật đó.
-   - **Nhánh đã chọn: luật của Sunwin.** Client Sunwin Thần Tài tự tính "thắng lớn khi `mX ≥ 100 × b` và không nổ hũ" (`TT:531`, HDSL
-     dòng 90); backend dùng cùng ngưỡng ở `TrialSpins.BigWinStakes` = 100. Host đời B gửi `bw` truthy đúng khi điều kiện đó đúng.
+   - **Nhánh đã chọn: luật của Sunwin.** Client Sunwin Thần Tài tự tính "thắng lớn khi `mX ≥ 100 × b` và không nổ hũ"
+     (`slot_thantai` `ASFullScreenGameView.ts:536` ở client hiện tại; HDSL dòng 90 ghi `TT:531`, lệch vì vá client #34 và #60a). Backend
+     dùng cùng ngưỡng ở `TrialDraw.BigWinStakes` = 100. Host đời B gửi `bw` truthy đúng khi điều kiện đó đúng.
 5. **1302 gửi lại**: theo HDMS §10 câu 2, như Mini Slot.
 6. **Thứ tự 1 → 5**, mỗi bước một commit. Gói bước 1 gửi RIÊNG để đóng sớm lỗi "quay mãi" của 204 (HĐ mục 2); bước 2–5 là gói thứ hai.
    Docs này đi cùng gói bước 1.

@@ -1,0 +1,283 @@
+using System.Globalization;
+using System.Net.WebSockets;
+using System.Text.Json.Nodes;
+using Games.Slots;
+using Platform.Core.Ledger;
+using Platform.GameHost.Games.Slots;
+using Platform.Infrastructure.Games;
+using Platform.Protocol.Slots;
+
+namespace Platform.GameHost.Tests;
+
+/// <summary>
+/// The generation-B Thần Tài on the real database (docs/cong/go88/HOP-DONG-SLOT-LON.md §3; THIET-KE-SLOT-LON.md step 1): a host of a
+/// generation-B portal plays the gid 204 its client sends on the WildPops machine, 2204 — the row the store writes says so — and tells
+/// every frame of it under 204, in the shape that client reads: 1300 with a free spins row for every stake and then the jackpots, a spin
+/// with its lines by id and the screens it opens, a bonus round ending on −1, X2's pick. Closed, it is still answered: its spin is told
+/// why not. The games of that client with no wire yet are paused, never left to turn; and Sunwin's host serves no 2204.
+/// </summary>
+public sealed partial class SocketGatewayTests
+{
+    private const short ThanTaiWildPops = SlotMachines.ThanTaiWildPopsGid;
+
+    private const string EveryThanTaiLine = "[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24]";
+
+    private const string ThanTaiTenLinesText = "[0,1,2,3,4,5,6,7,8,9]";
+
+    /// <summary>2204's three pools at their seeds (V608), as 1304 tells them to this client: by stake, no gid on a row.</summary>
+    private const string WildPopsJackpots = """[5,{"cmd":1304,"gid":204,"Js":[{"J":500000,"aid":1,"b":100},{"J":5000000,"aid":1,"b":1000},{"J":50000000,"aid":1,"b":10000}]}]""";
+
+    [Fact]
+    public async Task A_generation_b_than_tai_204_plays_2204_answers_closed_then_open_and_its_1300_comes_with_its_jackpots()
+    {
+        await using var host = await GenerationBHostAsync(settings: LeversOn);
+        var player = await host.SignUpAsync("genbtt01", "genbttshow1");
+        using var mini = await GenerationBMiniAsync(host, player);
+
+        // Closed as V608 brings it: 1300 is answered (ThanTaiController.ts:286), every stake's row with none left, and then the jackpots,
+        // which this client reads from 1304 alone (:411-413) and its stake button waits for (:564).
+        await SendTextAsync(mini, """[6,"MiniGame","slotMachinePlugin",{"cmd":1300,"gid":204}]""");
+        Assert.Equal(
+            """[5,{"cmd":1300,"gid":204,"lss":[],"fss":[{"b":100,"fs":0,"ls":[]},{"b":1000,"fs":0,"ls":[]},{"b":10000,"fs":0,"ls":[]}]}]""",
+            await ReceiveTextAsync(mini));
+        Assert.Equal(WildPopsJackpots, await ReceiveTextAsync(mini));
+
+        // Its spin and its trial are told why not, under 204 (ThanTaiController.ts:416-423); nothing written.
+        await SendTextAsync(mini, WildPopsSpin(100, EveryThanTaiLine));
+        Assert.Equal($$"""[5,{"cmd":1302,"gid":204,"mgs":"{{SlotMessages.Maintenance}}"}]""", Unescape(await GenerationBSlotAnswerAsync(mini)));
+        await Task.Delay(SlotCommands.Spins.Interval, Ct);
+        await SendTextAsync(mini, WildPopsSpin(10_000, EveryThanTaiLine, trial: true));
+        Assert.Equal($$"""[5,{"cmd":1307,"gid":204,"mgs":"{{SlotMessages.Maintenance}}"}]""", Unescape(await GenerationBSlotAnswerAsync(mini)));
+
+        // Bóng Đá, Tây Du Ký and Mèo Tài Lộc have no wire: their spins are told the game is paused, in the refusal each reads
+        // (SFController.ts:347-354, AVGController.ts:386-392, SlotCandyController.ts:568-576), rather than left to turn.
+        foreach (var (command, gid) in new[] { (1302, 205), (1302, 218), (1307, 218), (1302, 224), (1307, 224) })
+        {
+            await Task.Delay(SlotCommands.Spins.Interval, Ct);
+            await SendTextAsync(mini, $$"""[6,"MiniGame","slotMachinePlugin",{"cmd":{{command}},"aid":1,"b":100,"gid":{{gid}},"ls":[0]}]""");
+            Assert.Equal($$"""[5,{"cmd":{{command}},"gid":{{gid}},"mgs":"{{SlotMessages.Maintenance}}"}]""", Unescape(await GenerationBSlotAnswerAsync(mini)));
+        }
+
+        Assert.Equal(0, await host.Db.ScalarAsync<long>("SELECT count(*) FROM game.slot_spin"));
+
+        // Open: five Aces on the middle row are lid 0 of this client's table, 150 line stakes; a big win (≥ 100 line stakes, no pop) that
+        // may be gambled, the row's id told as sid.
+        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(ThanTaiWildPops, open: true, "the tests", "open for the tests", Ct));
+        await Task.Delay(SlotBoard.Every + SlotBoard.Every, Ct);
+        await SlotOrderAsync(host, player.PlayerId, ThanTaiWildPops, ThanTaiAces);
+        await SendTextAsync(mini, WildPopsSpin(100, EveryThanTaiLine));
+        var spun = await GenerationBSlotAnswerAsync(mini);
+        var (id, game, won) = await SpinRowAsync(host, player.PlayerId);
+        Assert.Equal(ThanTaiWildPops, game);
+        Assert.Equal(15_000, won);
+        Assert.Equal(
+            $$"""[5,{"cmd":1302,"gid":204,"sbs":[7,6,8,8,8,5,5,5,5,5,7,6,8,8,8],"wls":[{"lid":0}],"mX":15000,"fss":0,"iJ":false,"bw":true,"hFS":false,"hMG":false,"lsp":{"ex2":true,"m":15000},"sid":{{id.ToString(CultureInfo.InvariantCulture)}}}]""",
+            spun);
+        Assert.Equal(Grant - 2_500 + 15_000, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct));
+
+        // The lobby's icons read 204, never 2204 (MiniGameData.ts:110-135).
+        await SendTextAsync(mini, """[6,"MiniGame","lobbyPlugin",{"cmd":10001}]""");
+        var lobby = await ReceiveLobbyFrameAsync(mini);
+        Assert.DoesNotContain("2204", lobby, StringComparison.Ordinal);
+        var rows = JsonNode.Parse(lobby)![1]!["Js"]!.AsArray().Where(row => row!["gid"]!.GetValue<long>() == 204).ToList();
+        Assert.Equal(3, rows.Count);
+    }
+
+    [Fact]
+    public async Task A_generation_b_than_tai_tells_x2_free_spins_a_bonus_round_ending_on_minus_one_and_a_pop_as_its_client_reads_them()
+    {
+        await using var host = await GenerationBHostAsync(settings: LeversOn);
+        await OpenWildPopsAsync(host);
+        var player = await host.SignUpAsync("genbtt02", "genbttshow2");
+        using var mini = await GenerationBMiniAsync(host, player);
+
+        // X2: a pick answers iid and crd under 204 (X2Controller.ts:85-126); the gamble that plays is reopened by 1300 (ThanTaiController.ts:389).
+        long credit = 0;
+        for (var attempt = 0; attempt < 20 && credit == 0; attempt++)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(1_100), Ct);
+            await SlotOrderAsync(host, player.PlayerId, ThanTaiWildPops, ThanTaiAces);
+            await SendTextAsync(mini, WildPopsSpin(100, EveryThanTaiLine));
+            var win = JsonNode.Parse(await GenerationBSlotAnswerAsync(mini))![1]!;
+            Assert.Equal(15_000, win["mX"]!.GetValue<long>());
+            await SendTextAsync(mini, """[6,"MiniGame","slotMachinePlugin",{"cmd":1306,"aid":1,"gid":204}]""");
+            var pick = JsonNode.Parse(await GenerationBSlotAnswerAsync(mini))![1]!.AsObject();
+            Assert.Equal("cmd,gid,iid,crd", string.Join(',', pick.Select(field => field.Key)));
+            Assert.Equal((1306L, 204L), (pick["cmd"]!.GetValue<long>(), pick["gid"]!.GetValue<long>()));
+            if (pick["iid"]!.GetValue<long>() == 0)
+            {
+                credit = pick["crd"]!.GetValue<long>();
+                Assert.Equal(15_000 * 198 / 100, credit);
+            }
+        }
+
+        Assert.NotEqual(0, credit);
+        Assert.Equal($$"""[{"m":{{credit}},"ex2":true,"gs":true}]""", (await WildPopsSubscribeAsync(mini))["lss"]!.ToJsonString());
+
+        // Three scatters on ten lines: no money, free spins at the stake (hFS plays their screen, fss counts them, ThanTaiController.ts:649, 684-706).
+        await Task.Delay(SlotCommands.Spins.Interval, Ct);
+        await SlotOrderAsync(host, player.PlayerId, ThanTaiWildPops, ThanTaiScatters);
+        await SendTextAsync(mini, WildPopsSpin(100, ThanTaiTenLinesText));
+        var scattered = await GenerationBSlotAnswerAsync(mini);
+        var (scatterId, _, _) = await SpinRowAsync(host, player.PlayerId);
+        Assert.Equal(
+            $$"""[5,{"cmd":1302,"gid":204,"sbs":[7,6,8,9,8,7,6,8,8,8,7,6,9,8,9],"wls":[],"mX":0,"fss":3,"iJ":false,"bw":false,"hFS":true,"hMG":false,"sid":{{scatterId.ToString(CultureInfo.InvariantCulture)}}}]""",
+            scattered);
+
+        // 1300 names each stake by its row's place: the ten lines' free spins on the first row, none on the others (ThanTaiController.ts:391-398).
+        Assert.Equal(
+            """[{"b":100,"fs":3,"ls":[0,1,2,3,4,5,6,7,8,9]},{"b":1000,"fs":0,"ls":[]},{"b":10000,"fs":0,"ls":[]}]""",
+            (await WildPopsSubscribeAsync(mini))["fss"]!.ToJsonString());
+
+        // A free spin opening the bonus round: its items end on −1, never on the machine's lamp 0 (MinigameController.ts:84-85), and the
+        // client's sum of them is the round's money (b2 × the total bet × rate, :106-109, 215-230): ten lines of 100.
+        await Task.Delay(SlotCommands.Spins.Interval, Ct);
+        await SlotOrderAsync(host, player.PlayerId, ThanTaiWildPops, ThanTaiCats);
+        await SendTextAsync(mini, WildPopsSpin(100, EveryThanTaiLine));
+        var bonus = JsonNode.Parse(await GenerationBSlotAnswerAsync(mini))![1]!;
+        Assert.Equal((2L, false, true), (bonus["fss"]!.GetValue<long>(), bonus["hFS"]!.GetValue<bool>(), bonus["hMG"]!.GetValue<bool>()));
+        var round = bonus["MG"]!;
+        var stg = round["stg"]!.AsArray().ToDictionary(item => item!["id"]!.GetValue<long>(), item => item!["b2"]!.GetValue<long>());
+        Assert.Equal("-1,1,2,3,4,5", string.Join(',', stg.Keys.Order()));
+        Assert.Equal(0, stg[-1]);
+        var items = round["items"]!.AsArray().Select(item => item!.GetValue<long>()).ToArray();
+        Assert.Equal(-1, items[^1]);
+        Assert.DoesNotContain(0L, items);
+        Assert.Single(items, item => item == -1);
+        var rate = round["rate"]!.GetValue<long>();
+        Assert.InRange(rate, 1, 3);
+        var m = round["m"]!.GetValue<long>();
+        Assert.Equal(items.Sum(item => stg[item]) * 1_000 * rate, m);
+        Assert.Equal(m, bonus["mX"]!.GetValue<long>());
+        Assert.Equal(m >= 100 * 100, bonus["bw"]!.GetValue<bool>());
+        Assert.Equal(m, bonus["lsp"]!["m"]!.GetValue<long>());
+        Assert.Null(bonus["mgs"]);
+
+        // A pop at another stake: the pop's screen, never the big win's, no X2 (ThanTaiController.ts:429-430, 677-683).
+        await Task.Delay(SlotCommands.Spins.Interval, Ct);
+        await SlotOrderAsync(host, player.PlayerId, ThanTaiWildPops, null);
+        await SendTextAsync(mini, WildPopsSpin(1_000, EveryThanTaiLine));
+        var pop = JsonNode.Parse(await GenerationBSlotAnswerAsync(mini))![1]!.AsObject();
+        var paid = await host.Db.ScalarAsync<long>(
+            $"SELECT won + bonus_won + jackpot_won FROM game.slot_spin WHERE player_id = {player.PlayerId} ORDER BY id DESC LIMIT 1");
+        var pool = await host.Db.ScalarAsync<long>($"SELECT jackpot_won FROM game.slot_spin WHERE player_id = {player.PlayerId} ORDER BY id DESC LIMIT 1");
+        Assert.True(pool >= 5_000_000, $"The pop paid {pool}.");
+        Assert.Equal((true, false, paid), (pop["iJ"]!.GetValue<bool>(), pop["bw"]!.GetValue<bool>(), pop["mX"]!.GetValue<long>()));
+        Assert.NotEmpty(pop["wls"]!.AsArray());
+        Assert.False(pop.ContainsKey("lsp"));
+        Assert.False(pop.ContainsKey("mgs"));
+    }
+
+    [Fact]
+    public async Task A_generation_b_than_tai_trial_answers_as_1307_under_204_with_its_screens_and_moves_nothing()
+    {
+        await using var host = await GenerationBHostAsync(settings: LeversOn);
+        await OpenWildPopsAsync(host);
+        var player = await host.SignUpAsync("genbtt03", "genbttshow3");
+        using var mini = await GenerationBMiniAsync(host, player);
+        await Task.Delay(SlotBoard.Every + SlotBoard.Every, Ct);
+
+        // The trial as ThanTaiController.ts:516-520 sends it: 10K on 25 lines. Every kind of the socket's deck comes within its draws.
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        long held = 0;
+        for (var request = 0; request < 120 && (held > 0 || seen.Count < 4); request++)
+        {
+            await Task.Delay(SlotCommands.Spins.Interval, Ct);
+            await SendTextAsync(mini, WildPopsSpin(10_000, EveryThanTaiLine, trial: true));
+            var trial = JsonNode.Parse(await GenerationBSlotAnswerAsync(mini))![1]!.AsObject();
+            Assert.Equal((1307L, 204L, 15), (trial["cmd"]!.GetValue<long>(), trial["gid"]!.GetValue<long>(), trial["sbs"]!.AsArray().Count));
+            Assert.False(trial.ContainsKey("mgs"), trial.ToJsonString());
+            Assert.False(trial.ContainsKey("lsp"), trial.ToJsonString());
+            Assert.False(trial.ContainsKey("sid"), trial.ToJsonString());
+            var paid = trial["mX"]!.GetValue<long>();
+            var popped = trial["iJ"]!.GetValue<bool>();
+            var awarded = trial["hFS"]!.GetValue<bool>();
+            var left = trial["fss"]!.GetValue<long>();
+            Assert.True(paid > 0, trial.ToJsonString());
+            Assert.Equal(!popped && paid >= TrialDraw.BigWinStakes * 10_000, trial["bw"]!.GetValue<bool>());
+            Assert.Equal(held == 0 && left > 0, awarded);
+            if (trial["MG"] is { } round)
+            {
+                Assert.True(trial["hMG"]!.GetValue<bool>());
+                Assert.Equal(-1, round["items"]!.AsArray()[^1]!.GetValue<long>());
+                seen.Add("bonus");
+            }
+
+            seen.UnionWith(new[] { popped ? "jackpot" : null, awarded ? "free spins" : null, trial["bw"]!.GetValue<bool>() ? "big win" : null }.OfType<string>());
+            held = left;
+        }
+
+        Assert.Equal(["big win", "bonus", "free spins", "jackpot"], seen.Order(StringComparer.Ordinal));
+        Assert.Equal(0, held);
+        Assert.Equal(Grant, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct));
+        Assert.Equal(0, await host.Db.ScalarAsync<long>("SELECT count(*) FROM game.slot_spin"));
+    }
+
+    /// <summary>Sunwin's client has no gid 2204: open, with its pools there, a host of that wire neither answers it nor spins it.</summary>
+    [Fact]
+    public async Task A_sunwin_host_serves_no_2204_even_open()
+    {
+        await using var host = await HostAsync(settings: LeversOn);
+        await OpenThanTaiAsync(host);
+        await OpenWildPopsAsync(host);
+        var player = await host.SignUpAsync("slotsun02", "slotsunshow2");
+        await using var mini = await MiniGameAsync(host, player, json: false);
+
+        await mini.SendAsync(SlotSubscribe(ThanTaiWildPops));
+        await mini.SendAsync(SlotSpin(ThanTaiWildPops, 100, [.. Enumerable.Range(0, 25)]));
+        await mini.SendAsync(SlotSubscribe(ThanTai));
+
+        // One queue, in order: the first answer is Sunwin's own 204, its lines in it, one frame.
+        var first = await mini.ReceiveAsync();
+        Assert.Equal((1300L, 204L), (first[1]!["cmd"]!.GetValue<long>(), first[1]!["gid"]!.GetValue<long>()));
+        Assert.Equal(25, first[1]!["ls"]!.AsArray().Count);
+        Assert.Equal(0L, await host.Db.ScalarAsync<long>("SELECT count(*) FROM game.slot_spin"));
+    }
+
+    private static async Task OpenWildPopsAsync(GameHostOverDatabase host) =>
+        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(ThanTaiWildPops, open: true, "the tests", "open for the tests", Ct));
+
+    /// <summary>A spin of Thần Tài as SlotRequestHandle.ts:34-46 sends it (the trial's under 1307, :67-79): <c>ls</c> a prefix of the lines.</summary>
+    private static string WildPopsSpin(long stake, string lines, bool trial = false) =>
+        $$"""[6,"MiniGame","slotMachinePlugin",{"cmd":{{(trial ? 1307 : 1302)}},"aid":1,"b":{{stake}},"gid":204,"ls":{{lines}}}]""";
+
+    /// <summary>1300, and the body of its answer; the 1304 sent with it, and any the pump pushes, are passed over.</summary>
+    private static async Task<JsonObject> WildPopsSubscribeAsync(WebSocket mini)
+    {
+        await Task.Delay(SlotCommands.Spins.Interval, Ct);
+        await SendTextAsync(mini, """[6,"MiniGame","slotMachinePlugin",{"cmd":1300,"gid":204}]""");
+        var answer = JsonNode.Parse(await GenerationBSlotAnswerAsync(mini))![1]!.AsObject();
+        Assert.Equal(1300, answer["cmd"]!.GetValue<long>());
+        return answer;
+    }
+
+    /// <summary>
+    /// The next frame that is no 1304: a zone following 204 is pushed one whenever a pool moves, before or after any answer (the pump
+    /// reads the pools on its own beat), and 1300 is followed by one.
+    /// </summary>
+    private static async Task<string> GenerationBSlotAnswerAsync(WebSocket socket)
+    {
+        while (true)
+        {
+            var frame = await ReceiveTextAsync(socket);
+            if (JsonNode.Parse(frame)![1]?["cmd"]?.GetValue<long>() != SlotWire.Jackpots)
+            {
+                return frame;
+            }
+        }
+    }
+
+    /// <summary>The lobby's 10000 of slot rows, past any 1304 and any keyed 10000.</summary>
+    private static async Task<string> ReceiveLobbyFrameAsync(WebSocket socket)
+    {
+        while (true)
+        {
+            var frame = await GenerationBSlotAnswerAsync(socket);
+            var body = JsonNode.Parse(frame)![1]!;
+            if (body["cmd"]?.GetValue<long>() == SlotWire.LobbyJackpots && body["Js"] is JsonArray { Count: > 0 })
+            {
+                return frame;
+            }
+        }
+    }
+}

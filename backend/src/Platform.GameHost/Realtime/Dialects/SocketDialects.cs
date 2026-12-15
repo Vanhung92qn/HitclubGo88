@@ -11,6 +11,7 @@ using Platform.GameHost.Games.Slots.KimCuong.AnyTwo;
 using Platform.GameHost.Games.Slots.KimCuong.Classic;
 using Platform.GameHost.Games.Slots.MiniPoker;
 using Platform.GameHost.Games.Slots.ThanTai.Classic;
+using Platform.GameHost.Games.Slots.ThanTai.WildPops;
 using Platform.GameHost.Games.Slots.ThuyCung;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Games.TaiXiu.Md5;
@@ -89,9 +90,17 @@ internal static class SocketDialects
 
     /// <summary>
     /// The generation-B clients' mini slots (docs/cong/go88/HOP-DONG-MINI-SLOT.md): Mini Poker under 199, and Kim Cương AnyTwo — 2202 —
-    /// under the client's 202; each spin tells its id. No big slot: their games on this wire are later phases'.
+    /// under the client's 202; each spin tells its id.
     /// </summary>
-    internal static SlotWireTable SimmsJsonSlots { get; } = new([new MiniPokerSimmsJsonWire(), new KimCuongAnyTwoWire()]);
+    /// <remarks>
+    /// Its big slots (docs/cong/go88/HOP-DONG-SLOT-LON.md): Thần Tài WildPops — 2204 — under the client's 204. Bóng Đá (205), Tây Du Ký
+    /// (218) and Mèo Tài Lộc (224) have no wire yet: their scenes open and spin, and each reads a refusal <c>{cmd, gid, mgs}</c> as Thần
+    /// Tài's does (T679/SFController.ts:347-354, T682/AVGController.ts:386-392, T676/SlotCandyController.ts:568-576 of Go88; Hitclub's the
+    /// same), so a spin of one is told the game is paused.
+    /// </remarks>
+    internal static SlotWireTable SimmsJsonSlots { get; } = new(
+        [new MiniPokerSimmsJsonWire(), new KimCuongAnyTwoWire(), new ThanTaiWildPopsWire()],
+        unwired: [205, 218, 224]);
 
     /// <summary>Sunwin's card games, each under its own id, drawn as they always were (docs/cong/go88/THIET-KE-BAN-CHOI.md §3.2, §3.6).</summary>
     internal static TableWireTable SunwinTables { get; } = new(

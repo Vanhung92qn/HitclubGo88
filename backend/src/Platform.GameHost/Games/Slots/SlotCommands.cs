@@ -95,10 +95,16 @@ internal sealed partial class SlotSpinCommand(SlotWireTable wires, SlotSpinStore
 
     public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
     {
-        if (!FrameValues.TryInteger(request.Body["gid"], out var game) || wires.Of(game) is not { } wire)
+        if (!FrameValues.TryInteger(request.Body["gid"], out var game))
         {
-            // No game named, no frame the client could route: nothing to answer with, and no client of this game sends it.
+            // No game named, no frame the client could route: nothing to answer with.
             return null;
+        }
+
+        if (wires.Of(game) is not { } wire)
+        {
+            // A game of this client with no wire yet is paused, never left to turn; any other, no client of this game sends it.
+            return wires.IsUnwired(game) ? request.Reply(SlotFrames.SpinRefused(game, SlotMessages.Maintenance)) : null;
         }
 
         if (!TryRead(request.Body, out var stake, out var lines))
@@ -118,7 +124,7 @@ internal sealed partial class SlotSpinCommand(SlotWireTable wires, SlotSpinStore
 
     /// <summary>The game's toast: too fast over the budget; busy when the minigame zone is not logged in.</summary>
     public Closing? Refuse(ZoneRequest request, Unserved why) =>
-        FrameValues.TryInteger(request.Body["gid"], out var game) && wires.Of(game) is not null
+        FrameValues.TryInteger(request.Body["gid"], out var game) && (wires.Of(game) is not null || wires.IsUnwired(game))
             ? request.Reply(SlotFrames.SpinRefused(game, why == Unserved.OverBudget ? SlotMessages.TooFast : SlotMessages.Busy))
             : null;
 
@@ -321,7 +327,7 @@ internal sealed class SlotSubscribeCommand(SlotBoard board, SlotSpinStore spins,
 
         watch.Follow(wire.Machine.GameId, state);
         var jackpots = state.Of(wire.Machine.GameId);
-        return request.Reply(wire is IBigSlotWire big ? big.Subscribed(jackpots, freeSpins, gambling) : wire.Subscribed(jackpots));
+        return wire is IBigSlotWire big ? request.Reply(big.SubscribedFrames(jackpots, freeSpins, gambling)) : request.Reply(wire.Subscribed(jackpots));
     }
 
     /// <summary>Dropped: a window keeps what it shows.</summary>
@@ -374,9 +380,15 @@ internal sealed class SlotTrialCommand(SlotWireTable wires, SlotBoard board, Dat
 
     public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
     {
-        if (!FrameValues.TryInteger(request.Body["gid"], out var game) || wires.Of(game) is not IBigSlotWire wire)
+        if (!FrameValues.TryInteger(request.Body["gid"], out var game))
         {
             return null;
+        }
+
+        if (wires.Of(game) is not IBigSlotWire wire)
+        {
+            // As a spin's: a game of this client with no wire yet is paused.
+            return wires.IsUnwired(game) ? request.Reply(BigSlotFrames.Refused(BigSlotWire.Trial, game, SlotMessages.Maintenance)) : null;
         }
 
         var machine = wire.Machine;
@@ -431,7 +443,11 @@ internal sealed class SlotTrialCommand(SlotWireTable wires, SlotBoard board, Dat
                     seat.Free = new SlotTrialFree(stake, lines, outcome.FreeSpins, machine.Chain is null ? ChainState.None : ChainState.Opened(outcome.FreeSpinMultiplier));
                 }
 
-                spin = new SlotTrialSpin(stake, symbols, outcome.Lines, outcome.Won, outcome.Jackpot ? pool.Seed : 0, round, bonusWon) { FreeSpinsLeft = outcome.FreeSpins };
+                spin = new SlotTrialSpin(stake, symbols, outcome.Lines, outcome.Won, outcome.Jackpot ? pool.Seed : 0, round, bonusWon)
+                {
+                    FreeSpinsLeft = outcome.FreeSpins,
+                    FreeSpinsWon = outcome.FreeSpins,
+                };
             }
         }
 
@@ -440,7 +456,7 @@ internal sealed class SlotTrialCommand(SlotWireTable wires, SlotBoard board, Dat
 
     /// <summary>As a spin's: answered, never dropped.</summary>
     public Closing? Refuse(ZoneRequest request, Unserved why) =>
-        FrameValues.TryInteger(request.Body["gid"], out var game) && wires.Of(game) is IBigSlotWire
+        FrameValues.TryInteger(request.Body["gid"], out var game) && (wires.Of(game) is IBigSlotWire || wires.IsUnwired(game))
             ? request.Reply(BigSlotFrames.Refused(BigSlotWire.Trial, game, why == Unserved.OverBudget ? SlotMessages.TooFast : SlotMessages.Busy))
             : null;
 }

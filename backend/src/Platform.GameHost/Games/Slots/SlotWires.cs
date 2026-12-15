@@ -35,6 +35,13 @@ internal interface IBigSlotWire : ISlotWire
 {
     JsonArray Subscribed(IReadOnlyList<SlotJackpotShown> jackpots, IReadOnlyList<SlotFreeSpinsLeft> freeSpins, SlotGamblePlaying? gambling);
 
+    /// <summary>
+    /// 1300's answer, its frames sent together: the subscription alone, unless this version's client reads the jackpots only from 1304
+    /// and needs them told at once (the generation-B Thần Tài, docs/cong/go88/HOP-DONG-SLOT-LON.md §3.3).
+    /// </summary>
+    IReadOnlyList<JsonArray> SubscribedFrames(IReadOnlyList<SlotJackpotShown> jackpots, IReadOnlyList<SlotFreeSpinsLeft> freeSpins, SlotGamblePlaying? gambling) =>
+        [Subscribed(jackpots, freeSpins, gambling)];
+
     JsonArray Trial(SlotTrialSpin spin);
 
     JsonArray Picked(SlotGamblePicked picked);
@@ -50,20 +57,30 @@ internal sealed record SlotTrialSpin(long Stake, IReadOnlyList<short> Symbols, I
 
     /// <summary>The trial's free spins left at its stake once it is spun: 1307's fss.</summary>
     public int FreeSpinsLeft { get; init; }
+
+    /// <summary>The free spins it awarded: none for one of the socket's free spins, which awards none.</summary>
+    public int FreeSpinsWon { get; init; }
 }
 
 /// <summary>
 /// The versions a host's wire serves, each under the gid its client names it by (docs/cong/go88/THIET-KE-SOCKET-MINI.md §3.1): chosen
 /// ONCE, with the host's dialect, which registers it (<c>SocketDialects</c>). A request names the client's gid; the stores, the bans and
 /// the admin know the canonical one (<see cref="ISlotWire.Machine"/>); every frame goes out under the client's
-/// (<see cref="ISlotWire.ClientGameId"/>). A gid it has no wire for is no game of this wire: never served, never listed.
+/// (<see cref="ISlotWire.ClientGameId"/>). A gid it has no wire for is no game of this wire: never served, never listed — except an
+/// unwired one (<see cref="IsUnwired"/>).
 /// </summary>
 internal sealed class SlotWireTable
 {
     private readonly Dictionary<long, ISlotWire> _byClient = [];
     private readonly Dictionary<short, ISlotWire> _byMachine = [];
+    private readonly HashSet<long> _unwired = [];
 
-    public SlotWireTable(IReadOnlyList<ISlotWire> wires)
+    /// <param name="wires">The versions served, each under its client's gid.</param>
+    /// <param name="unwired">
+    /// The gids of games this client opens a scene for and spins, whose wire is not written yet: a spin of one is told the game is paused
+    /// rather than left to turn forever (docs/cong/go88/HOP-DONG-SLOT-LON.md §2). None of them is served.
+    /// </param>
+    public SlotWireTable(IReadOnlyList<ISlotWire> wires, IReadOnlyList<short>? unwired = null)
     {
         ArgumentNullException.ThrowIfNull(wires);
         foreach (var wire in wires)
@@ -79,6 +96,14 @@ internal sealed class SlotWireTable
             }
         }
 
+        foreach (var gid in unwired ?? [])
+        {
+            if (_byClient.ContainsKey(gid) || !_unwired.Add(gid))
+            {
+                throw new ArgumentException($"The client's gid {gid} is unwired twice, or served.", nameof(unwired));
+            }
+        }
+
         All = wires;
     }
 
@@ -87,6 +112,9 @@ internal sealed class SlotWireTable
 
     /// <summary>The wire of the gid a request names; null for a gid this client does not play.</summary>
     public ISlotWire? Of(long clientGameId) => _byClient.GetValueOrDefault(clientGameId);
+
+    /// <summary>Whether the gid a request names is a game of this client with no wire yet: its spin is answered, paused.</summary>
+    public bool IsUnwired(long clientGameId) => _unwired.Contains(clientGameId);
 
     /// <summary>The wire that serves a canonical id; null for a game this wire does not serve (2202 on Sunwin's).</summary>
     public ISlotWire? Serving(short gameId) => _byMachine.GetValueOrDefault(gameId);
