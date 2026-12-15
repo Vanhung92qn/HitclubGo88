@@ -381,6 +381,7 @@ cả 8) ⇒ một khối cho hai cổng. Mỗi khoá đúng 12 ô — những ô
 (không đọc từ mã phục vụ); URL sau khi thay dấu như bundle = đúng socket của ta; video rỗng. `GenerationBRestTests`: `c5Config` là khoá thứ 12.
 GameHost (PG 55464) — mỗi trang của bảng là id của dialect, đúng gid; mỗi phòng là phòng làn đăng ký cho gid đó, `LeastBalance` = 50.001; bảng phủ
 đủ 8 id của dialect. Architecture — `@genbSockets` = ba socket cũ + hai đường `C5Paths`; hồ sơ ghi URL bằng `C5Paths`; GameHost map hai đường đó.
+E2E local (kịch bản của C6b): `/ws/c5-live`, `/ws/c5-chat`, trần và có tham số của bundle ⇒ gamehost; Caddyfile trước C7a ⇒ 404.
 Đột biến: NHAT-KY 15/12 (C7a). Còn lại của C7: C7b ô sảnh (§8.1 câu 5), đồng hồ hũ 324 (§8.1 câu 8). Công tắc 320–435 vẫn đóng.
 
 ## 3. Luật: theo ảnh hay đề xuất

@@ -22,6 +22,11 @@ Mục mới nhất ở trên cùng.
   - m4 Baccarat Long Bảo gid 328 → 324 ⇒ bài GameHost đỏ ("lctp_baccarat_77779 is not game 324"; bài Api không bắt được — cùng mức cược).
 - **Kiểm** (trên 9f9ece89): solution `--no-incremental` 0 cảnh báo / 0 lỗi; Architecture 97/97; Api 14/14 (`GenerationBRestTests` 12 + 2 bài mới);
   GameHost 2/2 (bài mới + bài 8 id C1).
+- **E2E Caddy local** (kịch bản của C6b, thêm 5 lời gọi): `caddy:2`, Caddyfile đã commit (sha256 a873c0e45af83286…), hai upstream giả, chỉ
+  127.0.0.1, `--memory`, xoá container + mạng (0 / 0). `caddy validate` hợp lệ; 50/50 đúng đích — `/ws/c5-live`, `/ws/c5-chat` trần và có tham số
+  của bundle (`?token=…&tableId=…&gameId=lctp_*`, `?access_token=…&room_id=…`) ⇒ gamehost; `/ws/card`, `/ws/live`, `/ws/mini` ⇒ gamehost; 32
+  đường xếp hạng `lctp_*` ⇒ gamehost; REST + hồ sơ ⇒ api. Đột biến e2e: Caddyfile trước C7a (9f9ece89, sha256 28602fdf…) ⇒ đúng 4 lời gọi C5 ra
+  404, phần còn lại không đổi.
 - **Tải máy**: trước build 96 % / 3,2 GB trống (làn khác) ⇒ chờ; build 29–42 % / 6,7 GB; đột biến 20–73 % / 4,0–5,8 GB.
 
 ## 2026-12-15 — Live đời B, C5 bước C6b: xếp hạng đời B của 8 bàn C5 trên GameHost, cửa cổng chuyển `lctp_*` tới (nhánh `portal/live-genb`)
