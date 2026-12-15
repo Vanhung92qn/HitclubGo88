@@ -3,6 +3,43 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Lead: gộp và deploy Live đời B C7a (`c5Config` của 8 bàn C5 trong profile đời B, hai socket C5 ở cửa cổng)
+
+- **Gộp** (fast-forward `9f9ece89` → `a7042ca9`, không migration, không chạm đường tiền / đối soát): `cb9005ca` · `9526de32` · `a7042ca9`.
+  `SimmsJsonProfile` thêm `c5Config` (bảng `C5GenerationBTables`, 8 bàn; `minBet` = `LeastBet`, `maxBet` = `MostPerGate`, `balanceRequiredToChat`
+  = 50.000 — lead cổng duyệt). Caddyfile cổng: `/ws/c5-live` và `/ws/c5-chat` vào `@genbSockets`. Caddyfile Sunwin không đổi.
+- **Kiểm của lead** trên `a7042ca9`: build `--no-incremental` 0/0; Architecture 97/97; `GenerationBC5ConfigTests` + `GenerationBRestTests`
+  14/14; 5 bài `SocketGatewayTests.C5GenerationB` 5/5.
+- **Deploy** (cả 6 service): 01:27:44Z → 01:34:57Z, **exit 1 chỉ vì game-probe FAIL 306**. Các service đã đổi hết: cả 6 ảnh `cb9005ca`;
+  "Pending migrations: 0". 0 dòng Error/Critical ở Sunwin từ 01:27:40Z. Đối soát sạch 01:34:18Z trên worker mới (235 phép, 100 s).
+  - 306: sau khi worker khởi động lại (01:30:38Z), socket nguồn Sunwin của 306 im 189 s ("muted by a newer socket of the token?"), tự nối lại
+    01:36:10Z. Nguồn chỉ có ván mới lúc 01:49:11Z (ván 488481): nguồn Sunwin nghỉ ~18 phút, như 305 nghỉ ~20 phút từ ~01:06Z trước lượt
+    9f9ece89. Không phải lỗi deploy.
+  - Một dòng Error ở `go88-gamehost-blue-1` lúc 01:30:16Z: bộ chạy Lô Đề đọc DB quá giờ (`NpgsqlException` timeout) giữa lúc VPS dựng ảnh
+    Sunwin; tự thử lại.
+- **Công tắc 2100 trên hai cổng**: lead cổng MỞ 2100 (Tài Xỉu MD5) trên Hitclub và Go88 lúc 01:27Z theo lệnh lâu dài của chủ (14/12: game cổng xong
+  thì mở). Quỹ 2100 = 0 ở cả hai cổng ⇒ mọi cược bị từ chối `FundExhausted` cho tới khi chủ tự nạp ở trang admin; không ai ghi vào quỹ. Sunwin:
+  2100 vẫn đóng.
+- **Kế:** lead cổng deploy lại hai cổng ở commit của mục này (gồm 9f9ece89 và C7a); B4.4 Bắn Cá, Bàn game bài `nR` (3001), Live C7 phần còn lại.
+
+## 2026-12-15 — Lead: gộp và deploy vá test đối soát (M5b), Bắn Cá B4.3 và Live đời B C6b (xếp hạng C5 đời B)
+
+- **Main đỏ sau M5b** (làn Bắn Cá bắt được khi chạy `*Reconcil*` cho B4.3): `ReconciliationTimingTests` ghim mọi câu một lượt đối soát đo giờ;
+  M5b thêm `WindowNoticeSql` mà `NotChecks` chưa có. Lead gốc chạy 4 lớp, lead cổng 18 lớp, đều không có lớp này. Vá chỉ test `5752b7a6`.
+  Prod không ảnh hưởng (đối soát thật vẫn sạch). Luật mới của lead: gói chạm `Reconciliation/**` ⇒ chạy trọn Ledger `*Reconcil*`.
+- **Gộp** (fast-forward `e9c186c8` → `9f9ece89`, nhánh `portal/live-c6b-on-b43`, không migration): `5752b7a6` vá test · `ae58548e` Bắn Cá B4.3
+  (`IBanCaWire`: avatar sảnh `av`, 1007, tin nổ hũ, 2048 theo bản; Sunwin = `BanCaThiemThuWire` giữ `Cc30Rest.AvatarOf` và khung hũ cũ ⇒ không
+  đổi byte; `AvatarUrls.IdFor` ở Platform.Core) · `91c60caf` · `9f9ece89` C6b (`/api/history/ranking/top/lctp_*` và `top-jp/lctp_*` trên
+  gamehost; Caddyfile cổng: `@c5Ranking` trước `@genbRest`, e2e Caddy local của làn 32/32; Caddyfile Sunwin không đổi).
+- **Kiểm của lead** trên `9f9ece89`: build `--no-incremental` 0/0; Architecture 97/97 (thêm bài cửa cổng); `ReconciliationTimingTests` 4/4;
+  `*BanCaGatewayTests` + `*BanCaHaiThanFramesTests` 63/63; GameHost `*ranking*` / `*Ranking*` 25/25.
+- **Deploy** (cả 6 service): 01:18:57Z → 01:26:02Z, **exit 1 chỉ vì game-probe FAIL 305**: ván mới nhất của 305 đã quyết toán 1156 s trước, tức
+  nguồn Sunwin ngừng từ ~01:06Z, TRƯỚC lượt deploy (như lần V582). Các service đã đổi hết: gamehost `91c60caf`; api / admin / worker
+  `ae58548e`; `/health/version` = `ae58548e`; "Pending migrations: 0". 305 chạy lại lúc 01:26:19Z (ván 488192); `game-status 305` của
+  worker: lease giữ, công tắc mở. 0 dòng Error/Critical từ 01:18:40Z. Đối soát sạch
+  01:24:56Z trên worker mới (235 phép, 74 s).
+- **Kế:** Live C7a cùng buổi (mục trên); hai cổng deploy lại MỘT lần sau C7a.
+
 ## 2026-12-15 — Live đời B, C5 bước C7a: hồ sơ `c5Config` cho 8 bàn C5, cửa cổng mở hai socket C5 (nhánh `portal/live-genb`)
 
 - **Việc**: theo §7 C7 đã duyệt và thứ tự lead cổng chốt 15/12 (C7 → C5b → C6c). Chi tiết: `docs/cong/THIET-KE-C5-DOI-B.md` §2.10. Tệp chính:
