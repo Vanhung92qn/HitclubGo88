@@ -853,8 +853,11 @@ public sealed class TableHostTests
             await Host.StartAsync(Ct);
             await StagedClock.InRealTimeAsync(() => Host.Serving is not null, () => "The slot's door never opened.");
             await StagedClock.InRealTimeAsync(
-                () => Switches.Throws is not null || (Cache.Known(LowCardPays.Id) && Cache.Known(TakeTurns.Id)), () => "The host never read the games' switches.");
+                () => Switches.Throws is not null || (Answered(LowCardPays.Id) && Answered(TakeTurns.Id)), () => "The host never read the games' switches.");
         }
+
+        // A read of the game's switch has answered: open, or closed (GameSwitchCache.ReadClosed replaced Known).
+        private bool Answered(int gameId) => Cache.IsOpen(gameId) || Cache.ReadClosed(gameId);
 
         /// <summary>A JoinRoom into the pool of the toy game, as a socket's work loop passes it on.</summary>
         public async Task<RoomJoin> JoinAsync(long playerId, bool createNew = false)

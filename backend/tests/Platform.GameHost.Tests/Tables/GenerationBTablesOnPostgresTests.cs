@@ -426,7 +426,7 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
         {
             var switches = Services.GetRequiredService<GameSwitchCache>();
             return AdvanceUntilAsync(
-                () => Task.FromResult(switches.Known(gameId) && switches.IsOpen(gameId) == open),
+                () => Task.FromResult(open ? switches.IsOpen(gameId) : switches.ReadClosed(gameId)),
                 GameSwitchCache.Period * 3,
                 $"The host never read game {gameId}'s switch {(open ? "open" : "closed")}.");
         }
