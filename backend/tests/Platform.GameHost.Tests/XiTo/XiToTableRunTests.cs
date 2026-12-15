@@ -34,7 +34,9 @@ namespace Platform.GameHost.Tests.XiTo;
 /// Sunwin's rounds are a golden record too: the SHA-256 of every frame every socket was told and of every settlement with its
 /// record, pinned before the host took a second version of Xì Tố (Xì Tố step X2), so that Sunwin's tables play on byte for byte.
 /// The rounds at random are played under each version (<see cref="XiToVariants"/>): Sunwin's 7 and Hitclub's and Go88's 2007, which
-/// bets from the third card — its street of the antes is the one an 803 opens with no move (no <c>fP</c>), which Sunwin's never does.
+/// bets from the third card — its street of the antes is the one an 803 opens with no move (no <c>fP</c>), which Sunwin's never does —,
+/// and 2007 again on its portals' wire, the generation-B wire, whose frames it also holds to that wire's shape (docs/cong/go88/HOP-DONG-XI-TO.md
+/// §4-§9): <c>fP</c> of nobody where no move is to tell, the pots from 1, <c>iw</c>, <c>cs</c> on every row of a running round's 202.
 /// </summary>
 public sealed class XiToTableRunTests
 {
@@ -57,9 +59,9 @@ public sealed class XiToTableRunTests
     private const string King = "K♥ 7♣ Q♦ 8♣ 9♥";
     private const string Queen = "Q♠ J♣ 7♥ T♠ A♦";
 
-    private static async Task<TableWorld> WorldAsync(IRandomSource random, int gameId = XiToVariants.CappedFourStreetsGameId)
+    private static async Task<TableWorld> WorldAsync(IRandomSource random, int gameId = XiToVariants.CappedFourStreetsGameId, TableWireKind wire = TableWireKind.Sunwin)
     {
-        var world = await TableWorld.CreateAsync(new XiToGame(gameId), Stake, seats: 5, random: random);
+        var world = await TableWorld.CreateAsync(new XiToGame(gameId, wire), Stake, seats: 5, random: random, wire: wire);
         world.Store.StackGames.Add(gameId);
         return world;
     }
@@ -492,9 +494,9 @@ public sealed class XiToTableRunTests
     /// <param name="Settled">The round was settled: after the moment the changed cards are public, a run's inputs may no longer fit it.</param>
     private sealed record Played(Dictionary<long, List<RecordingWatch>> Sockets, List<Dictionary<(long Player, int Socket), int>> Before, bool Settled);
 
-    private static async Task<Played> PlayAsync(string[] deal, Act[] script)
+    private static async Task<Played> PlayAsync(string[] deal, Act[] script, int gameId = XiToVariants.CappedFourStreetsGameId, TableWireKind wire = TableWireKind.Sunwin)
     {
-        await using var world = await WorldAsync(Dealing(deal));
+        await using var world = await WorldAsync(Dealing(deal), gameId, wire);
         var seats = new Dictionary<long, List<TestSeat>>();
         foreach (var player in Players)
         {
@@ -632,6 +634,107 @@ public sealed class XiToTableRunTests
             || !original.Sockets[other][socket].Bytes.Select(Convert.ToHexString).SequenceEqual(changed.Sockets[other][socket].Bytes.Select(Convert.ToHexString))));
     }
 
+    /// <summary>
+    /// Hitclub's and Go88's round (2007) on their wire: 1001 turns 9♣ up, 1002 K♥, the machine 1003's J♣; the third card opens the betting
+    /// on the 803 of nobody (L-X1); everybody checks the three streets down to the showdown. Pages come back while the cards are chosen
+    /// (1003 before its choice: <c>fc:-1</c>), in each street, the viewer too.
+    /// </summary>
+    private static Act[] GenerationBScript() =>
+    [
+        Say(1001, TableWire.Ready), Say(1002, TableWire.Ready), Say(1003, TableWire.Ready), Wait(Countdown),
+        Say(1001, XiToWire.Reveal, Reveal("9♣")),
+        Back(1001),                                         // chose; nobody is told what
+        Back(1003),                                         // has not chosen: fc -1
+        Back(1004),                                         // the viewer
+        Say(1002, XiToWire.Reveal, Reveal("K♥")),
+        Wait(RevealPhase),                                  // the machine turns 1003's J♣: the 802, and the 803 of the third card
+        Say(1002, XiToWire.Check),                          // street 2: K♥ Q♦ opens
+        Say(1003, XiToWire.Check),
+        Back(1001),
+        Say(1001, XiToWire.Check),
+        Say(1002, XiToWire.Check),                          // street 3: K♥ Q♦ 8♣
+        Back(1004),
+        Back(1001),
+        Say(1003, XiToWire.Check),
+        Say(1001, XiToWire.Check),
+        Back(1002),                                         // street 4: J♣ 7♥ T♠ A♦ opens
+        Say(1003, XiToWire.Check),
+        Say(1001, XiToWire.Check),
+        Say(1002, XiToWire.Check),                          // the showdown, the 804
+        Wait(ResultPhase),
+    ];
+
+    /// <summary>
+    /// NON-INTERFERENCE on the generation-B wire (docs/cong/go88/HOP-DONG-XI-TO.md §12): the round of <see cref="GenerationBScript"/>
+    /// played twice, input for input, with cards a seat (1001) and the viewer (1004) never saw changed — the other seats' hole cards, public
+    /// in the 804; the cards of the last street, the seat's own too, public in the 803 that deals it — and every byte their sockets read,
+    /// in both codecs, is the same until then. Where the cards turn public is counted in streets dealt, not in cards seen: a frame that told
+    /// a card a street early could not move the line it is held to.
+    /// </summary>
+    [Theory]
+    [InlineData(Ace, "K♥ A♥ Q♦ 8♣ 9♥", "K♠ J♣ 7♥ T♠ A♦", 5)]                // 1002's and 1003's hole cards
+    [InlineData("A♠ 9♣ 8♠ T♦ J♠", "K♥ 7♣ Q♦ 8♣ 9♠", "Q♠ J♣ 7♥ T♠ A♥", 4)]  // every seat's fifth card, 1001's own too
+    public async Task On_the_generation_b_wire_the_cards_a_player_never_saw_change_no_byte_it_reads_until_they_are_public(string first, string second, string third, int visible)
+    {
+        var original = await PlayAsync([Ace, King, Queen], GenerationBScript(), XiToVariants.UncappedThreeStreetsGameId, TableWireKind.GenerationB);
+        var changed = await PlayAsync([first, second, third], GenerationBScript(), XiToVariants.UncappedThreeStreetsGameId, TableWireKind.GenerationB);
+        Assert.True(original.Settled && changed.Settled, "The scripted round was not settled.");
+
+        var cut = StreetsDealtFrom(original, visible);
+        Assert.Equal(cut, StreetsDealtFrom(changed, visible));
+        foreach (var player in new long[] { 1001, 1004 })
+        {
+            var compared = 0;
+            for (var socket = 0; socket < original.Sockets[player].Count; socket++)
+            {
+                var told = original.Before[cut].GetValueOrDefault((player, socket));
+                var (a, b) = (original.Sockets[player][socket], changed.Sockets[player][socket]);
+                Assert.True(b.Frames.Count >= told, $"socket {socket} of {player} was told less");
+                for (var index = 0; index < told; index++)
+                {
+                    Assert.True(
+                        a.Bytes[index].AsSpan().SequenceEqual(b.Bytes[index]) && a.JsonBytes[index].AsSpan().SequenceEqual(b.JsonBytes[index]),
+                        $"frame {index} of socket {socket} of {player} changed with cards it never saw:{Environment.NewLine}{Text(a.Frames[index])}{Environment.NewLine}{Text(b.Frames[index])}");
+                    compared++;
+                }
+            }
+
+            // The check saw what it claims: the player's frames up to the line, and pages that came back — the 202s of the wire.
+            Assert.True(compared >= 12, $"{player} was compared on {compared} frames");
+            Assert.True(original.Sockets[player].Count >= 3, $"{player} came back {original.Sockets[player].Count - 1} times");
+        }
+
+        // The runs DID differ, from the line on.
+        Assert.Contains(Players, other => Enumerable.Range(0, original.Sockets[other].Count).Any(socket =>
+            !original.Sockets[other][socket].JsonBytes.Select(Convert.ToHexString).SequenceEqual(changed.Sockets[other][socket].JsonBytes.Select(Convert.ToHexString))));
+    }
+
+    /// <summary>
+    /// The first input after which the cards of <paramref name="visible"/> are public under 2007: 2 to 4 — the 803 that deals that street, the
+    /// (visible − 1)-th 803 with <c>ps</c> of the round; 5 — the 804.
+    /// </summary>
+    private static int StreetsDealtFrom(Played played, int visible)
+    {
+        var streets = 0;
+        for (var input = 0; input < played.Before.Count - 1; input++)
+        {
+            var told = played.Before[input + 1]
+                .SelectMany(socket => played.Sockets[socket.Key.Player][socket.Key.Socket].Frames.Skip(played.Before[input].GetValueOrDefault(socket.Key)).Take(socket.Value - played.Before[input].GetValueOrDefault(socket.Key)))
+                .ToList();
+            if (told.Any(frame => Cmd(frame) == XiToWire.Turn && frame[1]!["ps"] is JsonArray))
+            {
+                streets++;
+            }
+
+            if (visible == 5 ? told.Any(frame => Cmd(frame) == XiToWire.Finish) : streets == visible - 1)
+            {
+                return input;
+            }
+        }
+
+        throw new Xunit.Sdk.XunitException($"The cards of {visible} never turned public in the run.");
+    }
+
     // ---- Rounds at random.
 
     /// <summary>Tables played at random; each plays <see cref="RoundsATable"/> rounds.</summary>
@@ -640,15 +743,16 @@ public sealed class XiToTableRunTests
     private const int RoundsATable = 4;
 
     [Theory]
-    [InlineData(XiToVariants.CappedFourStreetsGameId)]
-    [InlineData(XiToVariants.UncappedThreeStreetsGameId)]
-    public async Task Rounds_at_random_tell_each_socket_only_the_cards_it_may_see_and_pay_what_the_rules_say(int gameId)
+    [InlineData(XiToVariants.CappedFourStreetsGameId, TableWireKind.Sunwin)]
+    [InlineData(XiToVariants.UncappedThreeStreetsGameId, TableWireKind.Sunwin)]
+    [InlineData(XiToVariants.UncappedThreeStreetsGameId, TableWireKind.GenerationB)]
+    public async Task Rounds_at_random_tell_each_socket_only_the_cards_it_may_see_and_pay_what_the_rules_say(int gameId, TableWireKind wire)
     {
         var seen = new Dictionary<string, int>();
         using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         for (var table = 0; table < Tables; table++)
         {
-            await using var run = await RandomTable.OpenAsync(20261028 + table, seen, digest, gameId);
+            await using var run = await RandomTable.OpenAsync(20261028 + table, seen, digest, gameId, wire);
             await run.PlayAsync(RoundsATable);
         }
 
@@ -660,6 +764,7 @@ public sealed class XiToTableRunTests
         [
             "showdown", "alone", "side pot", "all in", "dealt out", "street 4", "machine", "machine reveal", "resume", "resume while choosing",
             "resume after a fold", "viewer joined", "refused", "top-up", .. versions,
+            .. wire == TableWireKind.GenerationB ? ["cs on every row", "empty cs", "empty cs on 200", "fc -1", "won row", "lost row", "pots from 1"] : Array.Empty<string>(),
         ];
         foreach (var what in roads)
         {
@@ -705,27 +810,31 @@ public sealed class XiToTableRunTests
         private readonly Dictionary<string, int> _seen;
         private readonly IncrementalHash _digest;
         private readonly XiToVariant _variant;
+        private readonly TableWireKind _wire;
         private readonly Dictionary<long, TestSeat> _current = [];
         private readonly List<(long Player, TestSeat Seat)> _sockets = [];
         private readonly Dictionary<RecordingWatch, int> _scanned = [];
         private long _total;
         private long _nextPlayer = 2_000;
 
-        private RandomTable(TableWorld world, Random random, Dictionary<string, int> seen, IncrementalHash digest, XiToVariant variant)
+        private RandomTable(TableWorld world, Random random, Dictionary<string, int> seen, IncrementalHash digest, XiToVariant variant, TableWireKind wire)
         {
             _world = world;
             _random = random;
             _seen = seen;
             _digest = digest;
             _variant = variant;
+            _wire = wire;
             _total = world.Store.Total;
         }
 
-        public static async Task<RandomTable> OpenAsync(int seed, Dictionary<string, int> seen, IncrementalHash digest, int gameId)
+        private bool GenerationB => _wire == TableWireKind.GenerationB;
+
+        public static async Task<RandomTable> OpenAsync(int seed, Dictionary<string, int> seen, IncrementalHash digest, int gameId, TableWireKind wire)
         {
             var random = new Random(seed);
-            var world = await WorldAsync(new SeededDraws(seed), gameId);
-            var table = new RandomTable(world, random, seen, digest, XiToVariants.Of(gameId));
+            var world = await WorldAsync(new SeededDraws(seed), gameId, wire);
+            var table = new RandomTable(world, random, seen, digest, XiToVariants.Of(gameId), wire);
             for (var i = 2 + random.Next(world.Places - 1); i > 0; i--)
             {
                 await table.SitAsync();
@@ -1084,14 +1193,19 @@ public sealed class XiToTableRunTests
                         }
 
                         // No move closed the street before it only when it is the first a version bets in after the cards turned:
-                        // Sunwin's never (its 803 always has fP), Hitclub's and Go88's the third card's — and that one always.
+                        // Sunwin's never (its 803 always has fP), Hitclub's and Go88's the third card's — and that one always. The
+                        // generation-B wire says so with fP of nobody, never without fP.
+                        var noMove = GenerationB ? Assert.IsType<JsonObject>(body["fP"])["uid"]!.GetValue<string>() == "" : body["fP"] is null;
                         Assert.True(
-                            (body["fP"] is null) == (dealtStreet == _variant.Rules.FirstBettingStreet && dealtStreet > 1),
-                            $"an 803 deals street {dealtStreet} of game {_variant.GameId} {(body["fP"] is null ? "with no move" : "after a move")}: {text}");
-                        if (body["fP"] is null)
+                            noMove == (dealtStreet == _variant.Rules.FirstBettingStreet && dealtStreet > 1),
+                            $"an 803 deals street {dealtStreet} of game {_variant.GameId} {(noMove ? "with no move" : "after a move")}: {text}");
+                        if (noMove)
                         {
+                            Assert.True(!GenerationB || Text(body["fP"]!) == """{"uid":""}""", $"fP of nobody is that and nothing more: {text}");
                             Saw("opened by no move");
                         }
+
+                        Pots(body["pots"]!);
                     }
                     else
                     {
@@ -1107,9 +1221,48 @@ public sealed class XiToTableRunTests
 
                     break;
                 case TableWire.Snapshot:
+                    var viewing = (long)body["gS"]! == XiToWire.PlayingState;
+                    if (body["pots"] is JsonArray potsSoFar)
+                    {
+                        Pots(potsSoFar);
+                    }
+
                     foreach (var row in body["ps"]!.AsArray().OfType<JsonObject>())
                     {
                         var uid = Uid(row);
+                        if (GenerationB)
+                        {
+                            // No avatar; while a round is viewed every row has cs, an array, empty when it has nothing to draw — and a
+                            // seat dealt in that comes back before its choice names its hole card -1 (L-X6).
+                            Assert.Equal("", (string)row["a"]!);
+                            if (viewing)
+                            {
+                                Assert.IsType<JsonArray>(row["cs"]);
+                                Saw("cs on every row");
+                                if (row["cs"]!.AsArray().Count == 0)
+                                {
+                                    Assert.Null(row["fc"]);
+                                    Saw("empty cs");
+                                    continue;
+                                }
+                            }
+                            else
+                            {
+                                Assert.Null(row["cs"]);
+                            }
+
+                            if (row["fc"] is { } notChosen && (long)notChosen == -1)
+                            {
+                                Assert.NotNull(truth);
+                                Assert.True(uid == receiver && (long?)body["re"] == 1, $"a 202 to {receiver} says {uid} has not chosen");
+                                long[] dealtFirst = [truth.Cards[uid][0], truth.Cards[uid][1]];
+                                Assert.Equal(dealtFirst, Codes(row["cs"]));
+                                Saw("fc -1");
+                                Saw("resume while choosing");
+                                continue;
+                            }
+                        }
+
                         if (row["fc"] is { } hole)
                         {
                             // The receiver's own row as it comes back: its hole card first, named, then its cards face up.
@@ -1148,9 +1301,34 @@ public sealed class XiToTableRunTests
                     break;
                 case XiToWire.Finish:
                     Assert.NotNull(truth);
-                    foreach (var row in body["ps"]!.AsArray().Append(body["fP"]).OfType<JsonObject>())
+                    Pots(body["pots"]!);
+                    if (GenerationB)
+                    {
+                        // fP always; of nobody only when no move ended the round, every seat dealt in then a row of ps.
+                        var last = Assert.IsType<JsonObject>(body["fP"]);
+                        if (last["uid"]!.GetValue<string>() == "")
+                        {
+                            Assert.Equal("""{"uid":""}""", Text(last));
+                            Assert.Equal(truth.Cards.Keys.Order(), body["ps"]!.AsArray().Select(row => Uid(row!)).Order());
+                            Saw("fP of nobody");
+                        }
+                    }
+
+                    foreach (var row in body["ps"]!.AsArray().Append(body["fP"]).OfType<JsonObject>().Where(row => row["uid"]!.GetValue<string>() != ""))
                     {
                         var uid = Uid(row);
+                        if (GenerationB)
+                        {
+                            // Won or lost: its net above 0. No label above 8.
+                            Assert.Equal((long)row["mX"]! > 0, (bool)row["iw"]!);
+                            Assert.True(row["rh"] is null || (long)row["rh"]! <= 8, $"an 804 labels {uid} {row["rh"]}: {text}");
+                            Saw((bool)row["iw"]! ? "won row" : "lost row");
+                        }
+                        else
+                        {
+                            Assert.Null(row["iw"]);
+                        }
+
                         if (row["cs"] is { } cards)
                         {
                             Assert.True(truth.Shown.ContainsKey(uid), $"an 804 shows the hand of {uid}, which was not shown down: {text}");
@@ -1172,10 +1350,28 @@ public sealed class XiToTableRunTests
                 case TableWire.Error:
                     Saw("refused");
                     break;
+                case TableWire.SeatChange when GenerationB && body["p"] is JsonObject joined && joined["cs"] is JsonArray { Count: 0 }:
+                    // 200 carries the seat's row of a 202 (TableFrames.SeatJoined): while a round is viewed, on generation B that row's
+                    // cs is the empty array — no card.
+                    Saw("empty cs on 200");
+                    Assert.DoesNotContain("\"fc\"", text, StringComparison.Ordinal);
+                    Assert.Equal(2, text.Split("\"cs\"").Length);
+                    break;
                 default:
                     Assert.DoesNotContain("\"cs\"", text, StringComparison.Ordinal);
                     Assert.DoesNotContain("\"fc\"", text, StringComparison.Ordinal);
                     break;
+            }
+        }
+
+        // The pots of a frame count from 0 on Sunwin's wire, from 1 on the generation-B wire (its page takes id − 1 for a pot's place).
+        private void Pots(JsonNode pots)
+        {
+            var first = GenerationB ? 1 : 0;
+            Assert.Equal(Enumerable.Range(first, pots.AsArray().Count).Select(id => (long)id), pots.AsArray().Select(pot => (long)pot!["id"]!));
+            if (GenerationB && pots.AsArray().Count > 0)
+            {
+                Saw("pots from 1");
             }
         }
     }

@@ -154,8 +154,14 @@ public sealed class XiToBotPlayerTests
         Assert.True(bot.NearTheEnd);
     }
 
-    [Fact]
-    public void Back_in_a_round_it_chooses_at_once_and_reads_the_table_from_the_snapshot()
+    /// <remarks>
+    /// On both wires: the generation-B wire's 202 names the hole card -1 before the choice, draws an empty <c>cs</c> on every row with no
+    /// card and counts the pots from 1 (docs/cong/go88/HOP-DONG-XI-TO.md §4) — the bot reads the same table from it.
+    /// </remarks>
+    [Theory]
+    [InlineData(TableWireKind.Sunwin)]
+    [InlineData(TableWireKind.GenerationB)]
+    public void Back_in_a_round_it_chooses_at_once_and_reads_the_table_from_the_snapshot(TableWireKind wire)
     {
         var setup = new RoundSetup(
             CappedFourStreetsRules.Rules,
@@ -165,7 +171,7 @@ public sealed class XiToBotPlayerTests
             200);
         ImmutableArray<DealtSeat> seats = [new(0, Me), new(1, Other)];
         var state = Round.Start(setup).State;
-        var table = XiToTables.Of(Stake, TablePhase.Playing, XiToTables.Seat(Me, 0, 1_000_000, BuyIn, dealt: true), XiToTables.Seat(Other, 1, 1_000_000, BuyIn, dealt: true));
+        var table = XiToTables.Of(Stake, TablePhase.Playing, XiToTables.Seat(Me, 0, 1_000_000, BuyIn, dealt: true), XiToTables.Seat(Other, 1, 1_000_000, BuyIn, dealt: true)) with { Wire = wire };
 
         var bot = Bot();
         bot.Read(Wire(new ResumeFrame(Round.ViewOf(state, 0), seats, table, TimeSpan.Zero).ToWire()));
@@ -191,11 +197,13 @@ public sealed class XiToBotPlayerTests
     /// <remarks>
     /// Under each version (<see cref="XiToVariants"/>): Hitclub's and Go88's 2007 turns the cards and deals the third in one step — an
     /// 802 with no tP, then an 803 that opens the betting with no fP — and caps no raise; its bots read that as the rules' state shows it.
+    /// And 2007 on its portals' wire, whose 803 opens the betting with fP of nobody and counts the pots from 1.
     /// </remarks>
     [Theory]
-    [InlineData(XiToVariants.CappedFourStreetsGameId)]
-    [InlineData(XiToVariants.UncappedThreeStreetsGameId)]
-    public void Every_seat_reads_the_round_as_the_rules_state_shows_it_on_every_turn(int gameId)
+    [InlineData(XiToVariants.CappedFourStreetsGameId, TableWireKind.Sunwin)]
+    [InlineData(XiToVariants.UncappedThreeStreetsGameId, TableWireKind.Sunwin)]
+    [InlineData(XiToVariants.UncappedThreeStreetsGameId, TableWireKind.GenerationB)]
+    public void Every_seat_reads_the_round_as_the_rules_state_shows_it_on_every_turn(int gameId, TableWireKind wire)
     {
         var random = new Random(20261102);
         var variant = XiToVariants.Of(gameId);
@@ -209,7 +217,7 @@ public sealed class XiToBotPlayerTests
             var setup = new RoundSetup(variant.Rules, Deal.Shuffle(numbers, new Seeded(random.Next())), chips, Stake, variant.RakeBasisPoints);
             ImmutableArray<DealtSeat> seats = [.. numbers.Select(seat => new DealtSeat(seat, 100 + seat))];
             var bots = numbers.ToDictionary(seat => seat, seat => new XiToBotPlayer(100 + seat, setup.Rules, new Wild(random.Next()), new CryptoShuffleSource(), BuyIn));
-            var table = XiToTables.Of(Stake, TablePhase.Waiting, [.. numbers.Select(seat => XiToTables.Seat(100 + seat, seat, 1_000_000, chips[seat]))]);
+            var table = XiToTables.Of(Stake, TablePhase.Waiting, [.. numbers.Select(seat => XiToTables.Seat(100 + seat, seat, 1_000_000, chips[seat]))]) with { Wire = wire };
             foreach (var bot in bots.Values)
             {
                 bot.Read(Wire(XiToFrames.Snapshot(table, 10 * Stake, 100 * Stake, round: null)));
@@ -218,7 +226,7 @@ public sealed class XiToBotPlayerTests
             var state = Round.Start(setup).State;
             var counted = numbers.ToDictionary(seat => seat, _ => 0);
             var request = new DealRequest(seats, Stake, Memory: null) { Chips = [.. numbers.Select(seat => chips[seat])] };
-            var step = Assert.IsType<RoundStep.Moved>(XiToRound.Dealt(request, setup).Begin());
+            var step = Assert.IsType<RoundStep.Moved>(XiToRound.Dealt(request, setup, wire).Begin());
             Tell(step, bots);
 
             // The cards: each seat chooses, one round in six the clock chooses for the last.

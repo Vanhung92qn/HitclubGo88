@@ -24,7 +24,10 @@ internal static class XiToKit
     public static int[] H(string cards) => [.. cards.Split(' ').Select(C)];
 
     /// <summary>The answers that make <c>Deal.Shuffle</c> deal <paramref name="seats"/>' five cards each — to the seats in ascending order.</summary>
-    public static IRandomSource Dealing(params int[][] seats)
+    public static IRandomSource Dealing(params int[][] seats) => new Draws(DrawsOf(seats));
+
+    /// <summary>The draws <see cref="Dealing"/> answers, in order: one a card dealt.</summary>
+    public static int[] DrawsOf(int[][] seats)
     {
         var deck = XiToRules.Card.Deck.Select(card => card.Code).ToArray();
         var draws = new List<int>();
@@ -38,7 +41,7 @@ internal static class XiToKit
             (deck[i], deck[at]) = (deck[at], deck[i]);
         }
 
-        return new Draws([.. draws]);
+        return [.. draws];
     }
 
     /// <summary>The body of a server frame <c>[5, {…}]</c>.</summary>
@@ -59,6 +62,31 @@ internal static class XiToKit
             Assert.InRange(draw, 0, exclusiveUpperBound - 1);
             return draw;
         }
+    }
+}
+
+/// <summary>The deals of Xì Tố a test plans, one after the other, each drawn as <see cref="XiToKit.Dealing"/> draws it.</summary>
+internal sealed class PlannedXiToDeals : IRandomSource
+{
+    private readonly Queue<int> _draws = new();
+
+    public int Left => _draws.Count;
+
+    /// <summary>The next deal: <paramref name="hands"/>' five cards to the seats dealt in, ascending.</summary>
+    public void Plan(params int[][] hands)
+    {
+        foreach (var draw in XiToKit.DrawsOf(hands))
+        {
+            _draws.Enqueue(draw);
+        }
+    }
+
+    public int NextBelow(int exclusiveUpperBound)
+    {
+        Assert.True(_draws.Count > 0, "The deal drew more than the plan holds.");
+        var draw = _draws.Dequeue();
+        Assert.InRange(draw, 0, exclusiveUpperBound - 1);
+        return draw;
     }
 }
 

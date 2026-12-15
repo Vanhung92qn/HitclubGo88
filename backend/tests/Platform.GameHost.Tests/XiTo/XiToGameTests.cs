@@ -36,7 +36,7 @@ public sealed class XiToGameTests
         XiToTables.Seat(1003, 4, main: 1_000, chips: 300, dealt: true));
 
     private static RoundStep.Moved Begun() =>
-        Assert.IsType<RoundStep.Moved>(new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId).Deal(Request, Dealing(Nothing, Kings, TwoPairs)).Begin());
+        Assert.IsType<RoundStep.Moved>(new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId, TableWireKind.Sunwin).Deal(Request, Dealing(Nothing, Kings, TwoPairs)).Begin());
 
     /// <summary>Every seat chose — 7♣, K♥, Q♠ up — and the first street is open, 1002 (K♥) to act.</summary>
     private static RoundStep.Moved Revealed() =>
@@ -69,7 +69,7 @@ public sealed class XiToGameTests
     [Fact]
     public void Its_tables_are_the_owners_decisions()
     {
-        var game = new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId);
+        var game = new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId, TableWireKind.Sunwin);
         Assert.Equal(7, game.GameId);
         Assert.Equal([5], game.Rules.TableSizes);
         Assert.Equal(15, game.Rules.Stakes.Length);
@@ -272,7 +272,7 @@ public sealed class XiToGameTests
     [Fact]
     public void The_tables_snapshot_draws_chips_and_the_main_balance_with_them_and_a_round_as_it_was_dealt()
     {
-        var game = new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId);
+        var game = new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId, TableWireKind.Sunwin);
         var waiting = new TableSnapshot(
             Stake,
             TablePhase.Waiting,
@@ -311,7 +311,7 @@ public sealed class XiToGameTests
         var random = new Random(20261028);
         for (var round = 0; round < 300; round++)
         {
-            ITableRound current = new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId).Deal(Request, new SeededDraws(round)).Begin() is RoundStep.Moved begun ? begun.Next : throw new Xunit.Sdk.XunitException("no deal");
+            ITableRound current = new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId, TableWireKind.Sunwin).Deal(Request, new SeededDraws(round)).Begin() is RoundStep.Moved begun ? begun.Next : throw new Xunit.Sdk.XunitException("no deal");
             ClockToken? token = new ClockToken(1);
             for (var step = 0; step < 300; step++)
             {
@@ -337,7 +337,7 @@ public sealed class XiToGameTests
     [Fact]
     public void Hitclubs_and_Go88s_version_turns_the_cards_deals_the_third_and_opens_the_betting_on_two_cards_up_with_no_cap()
     {
-        var game = new XiToGame(global::Games.XiTo.XiToVariants.UncappedThreeStreetsGameId);
+        var game = new XiToGame(global::Games.XiTo.XiToVariants.UncappedThreeStreetsGameId, TableWireKind.Sunwin);
         Assert.Equal(2007, game.GameId);
         Assert.Equal((1, 200, new BuyInRules(10, 100)), (game.Rules.RulesVersion, game.Rules.RakeBasisPoints, game.Rules.BuyIn));
         var begun = Assert.IsType<RoundStep.Moved>(game.Deal(Request, Dealing(Nothing, Kings, TwoPairs)).Begin());

@@ -23,7 +23,7 @@ public sealed class XiToVersionsWireTests
     {
         await using var host = await RoomHost.StartAsync(
             tiles: true,
-            games: [new XiToGame(XiToVariants.CappedFourStreetsGameId), new XiToGame(XiToVariants.UncappedThreeStreetsGameId)]);
+            games: [new XiToGame(XiToVariants.CappedFourStreetsGameId, TableWireKind.Sunwin), new XiToGame(XiToVariants.UncappedThreeStreetsGameId, TableWireKind.Sunwin)]);
         host.Bench.Store.StackGames.Add(XiToVariants.CappedFourStreetsGameId);
         host.Bench.Store.StackGames.Add(XiToVariants.UncappedThreeStreetsGameId);
         host.Serving.Games = [new GameSwitch(XiToVariants.CappedFourStreetsGameId, Open: true), new GameSwitch(XiToVariants.UncappedThreeStreetsGameId, Open: true)];

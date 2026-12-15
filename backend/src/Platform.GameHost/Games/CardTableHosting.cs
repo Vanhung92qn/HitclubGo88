@@ -151,7 +151,7 @@ internal static class CardTableHosting
         foreach (var variant in XiToVariants.All)
         {
             // Sunwin's 7, Hitclub's and Go88's 2007 on every host, as Sâm Lốc's versions above (its switch, V120 / V607).
-            services.AddSingleton<ITableGame>(new XiToGame(variant.GameId));
+            services.AddSingleton<ITableGame>(new XiToGame(variant.GameId, wire));
         }
 
         services.AddSingleton(TablePolicy.Default);

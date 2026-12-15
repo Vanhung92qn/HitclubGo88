@@ -23,9 +23,13 @@ namespace Platform.GameHost.Games.XiTo;
 /// the second card; Hitclub's and Go88's under 2007, no cap and betting from the third card. Its rounds, their settlement and its rake
 /// are all of the one version the id names; the table itself — sizes, stakes, buy-in, clocks, the commands it takes — is the same for
 /// both.</para>
+/// <para>Its frames are drawn for the host's wire (<see cref="TableWireKind"/>): Sunwin's as they always were, the generation-B wire's as
+/// its page reads them (docs/cong/go88/HOP-DONG-XI-TO.md). The wire names no version: a host's table of gids decides which version its
+/// pages play.</para>
 /// </remarks>
 /// <param name="gameId">The version's canonical game id; one no version has throws.</param>
-internal sealed class XiToGame(int gameId) : ITableGame, ISteerableDeal
+/// <param name="wire">The wire its tables are told on: the host's, one for all its tables.</param>
+internal sealed class XiToGame(int gameId, TableWireKind wire) : ITableGame, ISteerableDeal
 {
     /// <summary>The named hands of a set hand (docs/THIET-KE-CAN-THIEP-GAME-BAI.md §5): "Thùng phá sảnh", "Tứ quý".</summary>
     public const string StraightFlushHand = "straight_flush";
@@ -100,7 +104,7 @@ internal sealed class XiToGame(int gameId) : ITableGame, ISteerableDeal
         ArgumentNullException.ThrowIfNull(request);
         var deal = (XiToRules.Deal)drawn;
         var chips = request.Seats.Select((dealt, at) => (dealt.Seat, Chips: request.Chips[at])).ToDictionary(seat => seat.Seat, seat => seat.Chips);
-        return XiToRound.Dealt(request, new RoundSetup(_variant.Rules, deal, chips, request.Stake, Rules.RakeBasisPoints));
+        return XiToRound.Dealt(request, new RoundSetup(_variant.Rules, deal, chips, request.Stake, Rules.RakeBasisPoints), wire);
     }
 
     /// <summary>EXACT: two seats' strengths compare as their five cards do at a showdown (<see cref="Hand.Key"/>).</summary>

@@ -20,7 +20,7 @@ public sealed partial class CardBotTableTests
     [Fact]
     public async Task At_a_xito_table_the_bots_book_buy_their_chips_choose_a_card_bet_and_leave_with_them_once_the_round_is_settled()
     {
-        await using var world = await World.StartAsync(new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId), new XiToBotGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId), seats: 5);
+        await using var world = await World.StartAsync(new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId, TableWireKind.Sunwin), new XiToBotGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId), seats: 5);
         var person = await world.JoinAsync(Person);
         var tableId = person.Binding.TableId;
         foreach (var bot in Bots)
@@ -59,7 +59,7 @@ public sealed partial class CardBotTableTests
     [Fact]
     public async Task At_a_xito_table_the_slowest_bot_chooses_its_card_before_the_choices_clock_ends()
     {
-        await using var world = await World.StartAsync(new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId), new XiToBotGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId), seats: 5);
+        await using var world = await World.StartAsync(new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId, TableWireKind.Sunwin), new XiToBotGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId), seats: 5);
         var person = await world.JoinAsync(Person);
         foreach (var bot in Bots)
         {
@@ -83,7 +83,7 @@ public sealed partial class CardBotTableTests
     [Fact]
     public async Task At_a_xito_table_the_slowest_bot_chooses_its_card_in_time_even_with_a_brain_slow_in_real_time()
     {
-        await using var world = await World.StartAsync(new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId), new SlowBrains(new XiToBotGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId), TimeSpan.FromMilliseconds(50)), seats: 5);
+        await using var world = await World.StartAsync(new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId, TableWireKind.Sunwin), new SlowBrains(new XiToBotGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId), TimeSpan.FromMilliseconds(50)), seats: 5);
         var person = await world.JoinAsync(Person);
         foreach (var bot in Bots)
         {
@@ -101,7 +101,7 @@ public sealed partial class CardBotTableTests
     [Fact]
     public async Task At_a_xito_pool_the_bots_keep_their_chips_and_a_staged_round_is_held_at_its_last_street()
     {
-        await using var world = await World.StartAsync(new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId), new XiToBotGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId), seats: 5);
+        await using var world = await World.StartAsync(new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId, TableWireKind.Sunwin), new XiToBotGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId), seats: 5);
         world.FundBots(40);
         var coins = world.Store.Total;
         var director = world.Director(botsPerTable: 3, listPeak: 40, reserve: 40, onlyStake: 100);
@@ -122,7 +122,7 @@ public sealed partial class CardBotTableTests
     public async Task A_bot_of_XiTo_beside_a_person_bets_on_the_truth_never_blind()
     {
         var game = new SeeingXiToBots();
-        await using var world = await World.StartAsync(new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId), game, seats: 5);
+        await using var world = await World.StartAsync(new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId, TableWireKind.Sunwin), game, seats: 5);
         var person = await world.JoinAsync(Person);
         foreach (var bot in Bots)
         {
@@ -144,7 +144,7 @@ public sealed partial class CardBotTableTests
     public async Task Rounds_the_levers_give_away_reach_the_bots_of_XiTo_and_the_person_wins_them()
     {
         var levers = new FixedLevers(Person, percent: 100, winDeals: false);
-        await using var world = await World.StartAsync(new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId), new XiToBotGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId), seats: 5, dealer: new TableDealer(levers, NullLogger.Instance));
+        await using var world = await World.StartAsync(new XiToGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId, TableWireKind.Sunwin), new XiToBotGame(global::Games.XiTo.XiToVariants.CappedFourStreetsGameId), seats: 5, dealer: new TableDealer(levers, NullLogger.Instance));
         var person = await world.JoinAsync(Person);
         world.FundBots(3);
         var client = new XiToBotPlayer(Person, global::Games.XiTo.CappedFourStreets.CappedFourStreetsRules.Rules, new XiToRules.BaselineBrain(), new XiToRules.CryptoShuffleSource(), buyIn: 30_000);

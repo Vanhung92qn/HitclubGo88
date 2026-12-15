@@ -34,6 +34,7 @@ namespace Platform.GameHost.Games.XiTo;
 internal sealed class XiToRound : ITableRound, IWatchedRound, IRecordedRound
 {
     private readonly ImmutableArray<DealtSeat> _seats;
+    private readonly TableWireKind _wire;
     private readonly XiToRoundState _state;
     private readonly XiToRoundTranscript _transcript;
 
@@ -43,9 +44,10 @@ internal sealed class XiToRound : ITableRound, IWatchedRound, IRecordedRound
     // The clock this round asked for last: a step that ends a turn asks for a new one, so a clock of before names no turn of now.
     private readonly long _clock;
 
-    private XiToRound(ImmutableArray<DealtSeat> seats, XiToRoundState state, XiToRoundTranscript transcript, ImmutableArray<RoundEvent> toBegin, long clock)
+    private XiToRound(ImmutableArray<DealtSeat> seats, TableWireKind wire, XiToRoundState state, XiToRoundTranscript transcript, ImmutableArray<RoundEvent> toBegin, long clock)
     {
         _seats = seats;
+        _wire = wire;
         _state = state;
         _transcript = transcript;
         _toBegin = toBegin;
@@ -53,7 +55,8 @@ internal sealed class XiToRound : ITableRound, IWatchedRound, IRecordedRound
     }
 
     /// <summary>The round of a deal: nothing of it is told yet.</summary>
-    public static XiToRound Dealt(DealRequest request, RoundSetup setup)
+    /// <param name="wire">The wire its table is told on (<see cref="TableWireKind"/>): the host's. Only the frames differ.</param>
+    public static XiToRound Dealt(DealRequest request, RoundSetup setup, TableWireKind wire)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(setup);
@@ -63,7 +66,7 @@ internal sealed class XiToRound : ITableRound, IWatchedRound, IRecordedRound
         }
 
         var start = Round.Start(setup);
-        return new XiToRound(request.Seats, start.State, new XiToRoundTranscript(setup), start.Events, clock: 0);
+        return new XiToRound(request.Seats, wire, start.State, new XiToRoundTranscript(setup), start.Events, clock: 0);
     }
 
     public RoundStep Begin() =>
@@ -94,7 +97,7 @@ internal sealed class XiToRound : ITableRound, IWatchedRound, IRecordedRound
             if (chosen.Events is [RevealChosen])
             {
                 // Others still choose: nobody is told anything, and the clock of the choice runs on under its own token.
-                return new RoundStep.Moved(new XiToRound(_seats, chosen.State, transcript, toBegin: [], _clock), [], new ClockRequest.Keep(), MachineMoveFor: null, Finished: null);
+                return new RoundStep.Moved(new XiToRound(_seats, _wire, chosen.State, transcript, toBegin: [], _clock), [], new ClockRequest.Keep(), MachineMoveFor: null, Finished: null);
             }
 
             return Told(chosen.State, chosen.Events, transcript, machineMoves: []);
@@ -168,7 +171,7 @@ internal sealed class XiToRound : ITableRound, IWatchedRound, IRecordedRound
     /// <param name="machineMoves">The seats the machine moved for in this step, the first counted as the step's own.</param>
     private RoundStep.Moved Told(XiToRoundState state, ImmutableArray<RoundEvent> events, XiToRoundTranscript transcript, ImmutableArray<int> machineMoves)
     {
-        var next = new XiToRound(_seats, state, transcript, toBegin: [], _clock + 1);
+        var next = new XiToRound(_seats, _wire, state, transcript, toBegin: [], _clock + 1);
         var tell = ImmutableArray.CreateBuilder<Narration>();
         RoundEnd? end = null;
         var turn = XiToClock.Turn;
@@ -196,7 +199,7 @@ internal sealed class XiToRound : ITableRound, IWatchedRound, IRecordedRound
                     tell.Add(new Narration.Public(new ActedFrame(acted, _seats)));
                     break;
                 case StreetDealt street:
-                    tell.Add(new Narration.Public(new StreetFrame(street, _seats)));
+                    tell.Add(new Narration.Public(new StreetFrame(street, _seats, _wire)));
                     turn = XiToClock.TurnAfterStreet;
                     break;
                 case RoundFinished finished:
@@ -234,7 +237,7 @@ internal sealed class XiToRound : ITableRound, IWatchedRound, IRecordedRound
             XiToClock.ResultPhase,
             new RoundRecord(XiToRoundTranscript.Format, transcript.Encode()),
             Memory: null,
-            new XiToResult(finished, _seats));
+            new XiToResult(finished, _seats, _wire));
     }
 
     private static RoundStep.Refused Refused(MoveRefusal refusal) => new(refusal switch

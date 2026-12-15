@@ -22,8 +22,11 @@ public sealed partial class XiToPlugInTests
     /// <summary>What a frame for ONE seat may be built from beside its seat's view: who sits where, the table's plain snapshot, a time. No card is in any of them.</summary>
     private static readonly string[] BesideAView = ["ImmutableArray<DealtSeat>", "TableSnapshot", "TimeSpan"];
 
-    /// <summary>What a frame for EVERYBODY may hold: who sits where, the settlement's rows, and the rules' own events of the cards turned up, a bet, a street dealt and a round's end.</summary>
-    private static readonly string[] PublicValues = ["ImmutableArray<DealtSeat>", "ImmutableArray<SeatPayout>", "CardsRevealed", "SeatActed", "StreetDealt", "RoundFinished", "PublicView", "TableSnapshot", "TimeSpan"];
+    /// <summary>
+    /// What a frame for EVERYBODY may hold: who sits where, the settlement's rows, the rules' own events of the cards turned up, a bet, a
+    /// street dealt and a round's end, and how the table's wire draws its frames (<c>TableWireKind</c>, docs/cong/go88/HOP-DONG-XI-TO.md).
+    /// </summary>
+    private static readonly string[] PublicValues = ["ImmutableArray<DealtSeat>", "ImmutableArray<SeatPayout>", "CardsRevealed", "SeatActed", "StreetDealt", "RoundFinished", "PublicView", "TableSnapshot", "TimeSpan", "TableWireKind"];
 
     /// <summary>What only the rules make: how a round ended, and everything they say happened in one.</summary>
     private static readonly string[] MadeByTheRules = ["RoundOutcome", "RoundDealt", "RevealChosen", "CardsRevealed", "SeatActed", "StreetDealt", "RoundFinished"];

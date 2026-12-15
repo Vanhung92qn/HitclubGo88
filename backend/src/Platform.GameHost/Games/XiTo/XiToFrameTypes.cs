@@ -129,15 +129,18 @@ internal sealed record ActedFrame(SeatActed Acted, ImmutableArray<DealtSeat> Sea
 }
 
 /// <summary>803 with <c>ps</c>: a street's end — its closing bet, every seat still in with its cards face up, the pots, and who opens the next street.</summary>
-internal sealed record StreetFrame(StreetDealt Street, ImmutableArray<DealtSeat> Seats) : TableFrame
+/// <param name="Wire">The wire the table is told on (<see cref="TableWireKind"/>): the host's.</param>
+internal sealed record StreetFrame(StreetDealt Street, ImmutableArray<DealtSeat> Seats, TableWireKind Wire) : TableFrame
 {
     // A street no move closed — the antes', under Hitclub's and Go88's version, which bets from the third card — is told with no fP
-    // (docs/cong/SO-LUAT-NHOM-A.md §16.1). Sunwin's version closes every street with a move.
+    // on Sunwin's wire (docs/cong/SO-LUAT-NHOM-A.md §16.1), and with fP:{uid:""} on the generation-B wire (docs/cong/go88/HOP-DONG-XI-TO.md
+    // §8). Sunwin's version closes every street with a move.
     public override JsonArray ToWire() => XiToFrames.StreetDealt(
         Street.Closing is { } closing ? XiToWireValues.Move(Seats, closing) : null,
         [.. Street.Seats.Select(seat => new XiToUpCards(XiToWireValues.Player(Seats, seat.Seat), XiToWireValues.Codes(seat.UpCards), seat.Remaining))],
         XiToWireValues.Player(Seats, Street.FirstSeat),
-        [.. Street.Pots.Select(pot => pot.Amount)]);
+        [.. Street.Pots.Select(pot => pot.Amount)],
+        Wire);
 }
 
 /// <summary>
@@ -146,21 +149,23 @@ internal sealed record StreetFrame(StreetDealt Street, ImmutableArray<DealtSeat>
 /// read, never a number worked out here. The hands are those the rules' outcome made public, and no other.
 /// </summary>
 /// <param name="Finished">The rules' own event of a round's end: its pots, its last move, the hands its showdown made public.</param>
-internal sealed record ResultFrame(RoundFinished Finished, ImmutableArray<DealtSeat> Seats, ImmutableArray<SeatPayout> Settled) : TableFrame
+/// <param name="Wire">The wire the table is told on: the host's.</param>
+internal sealed record ResultFrame(RoundFinished Finished, ImmutableArray<DealtSeat> Seats, ImmutableArray<SeatPayout> Settled, TableWireKind Wire) : TableFrame
 {
     public override JsonArray ToWire()
     {
         var outcome = Finished.Outcome;
 
         // The seat of the last move is fP — its move and its result in one row — and no row of ps (the client handles
-        // ps + [fP], AloneXitoMessageManager.ts:184). No fP when nobody could bet.
+        // ps + [fP], AloneXitoMessageManager.ts:184). No fP when nobody could bet — the generation-B wire says {uid:""} there.
         XiToLastMove? last = outcome.LastMove is { } move
             ? new XiToLastMove(XiToWireValues.Status(move.Action), move.StreetBet, Row(move.Seat))
             : null;
         return XiToFrames.Finished(
             last,
             [.. Seats.Where(dealt => dealt.Seat != outcome.LastMove?.Seat).Select(dealt => Row(dealt.Seat))],
-            [.. outcome.Pots.Select(pot => new XiToPot(pot.Amount, XiToWireValues.Player(Seats, pot.Winner)))]);
+            [.. outcome.Pots.Select(pot => new XiToPot(pot.Amount, XiToWireValues.Player(Seats, pot.Winner)))],
+            Wire);
     }
 
     private XiToSeatResult Row(int seat)
@@ -193,9 +198,9 @@ internal sealed record ResultFrame(RoundFinished Finished, ImmutableArray<DealtS
 }
 
 /// <summary>The result of a finished round: its 804, built when the settlement has committed and from what it wrote.</summary>
-internal sealed class XiToResult(RoundFinished finished, ImmutableArray<DealtSeat> seats) : IRoundResult
+internal sealed class XiToResult(RoundFinished finished, ImmutableArray<DealtSeat> seats, TableWireKind wire) : IRoundResult
 {
-    public TableFrame Tell(ImmutableArray<SeatPayout> settled) => new ResultFrame(finished, seats, settled);
+    public TableFrame Tell(ImmutableArray<SeatPayout> settled) => new ResultFrame(finished, seats, settled, wire);
 }
 
 /// <summary>From the rules' values to the wire's: cards as codes, a seat as its player, an action as a <c>pS</c>.</summary>

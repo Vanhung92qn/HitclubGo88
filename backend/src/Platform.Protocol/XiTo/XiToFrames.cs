@@ -22,10 +22,25 @@ namespace Platform.Protocol.XiTo;
 /// plus its chips — each an absolute number, never a difference. An 804 goes once the settlement is committed and says
 /// what it wrote. Every amount is an integer a JavaScript number holds exactly.</para>
 /// <para>Cards go on the wire in the order given: the client lays a seat's cards out in the order it reads them.</para>
+/// <para>THE GENERATION-B WIRE (Hitclub, Go88: <see cref="TableWireKind.GenerationB"/>; docs/cong/go88/HOP-DONG-XI-TO.md §4-§9). Its page
+/// runs every frame without a <c>try</c> and reads unchecked what Sunwin's never needed: an 803's and an 804's <c>fP</c> (XiToController.ts:295-301,
+/// :330-333 at Go88), so where Sunwin leaves <c>fP</c> out — the street of the antes no move closed, a round nobody could bet in — this wire
+/// sends <c>{uid:""}</c>, which names no seat; the length of every row's <c>cs</c> in a 202 of a running round (:1579, :1637), so a row
+/// with no card has <c>cs:[]</c>; and <c>fc</c> of its own row, so a seat dealt in that has not chosen yet resumes with <c>fc:-1</c>, which
+/// opens its choice again (:263-266, :1661-1670). It counts the pots from 1 (<c>id − 1</c> is the pot's place, :902, :947, :972, :1032),
+/// marks each result row won or lost (<c>iw</c>, its net above 0, :1102-1109), has no label for 9 ("TPS Thượng", :1128-1183) and is sent 8
+/// for it — the label only: the hands compare as they always did. A row's <c>a</c> is "", as on the generation-B frames of the table.
+/// <c>re</c> stays 1: the page reads it as truthy (:256). Every other byte is Sunwin's; the overloads without a wire are Sunwin's.</para>
 /// </remarks>
 public static class XiToFrames
 {
     private const long MaxSafeAmount = 9_007_199_254_740_991;
+
+    // fc of the generation-B wire for a seat dealt in that has not chosen its card yet: its page opens the choice again (XiToController.ts:1661-1670 at Go88).
+    private const int NotChosen = -1;
+
+    // rh the generation-B page has a label for at the top: 8 "Thùng Phá Sảnh" — it has none for Sunwin's 9 (XiToController.ts:1128-1183 at Go88; L-X2).
+    private const int GenerationBHighestLabel = 8;
 
     /// <summary>
     /// 801, the deal, to ONE receiver (XMM:148-150; BBG:982-1064): <c>cs</c> its two cards — none for a seat not dealt in,
@@ -114,8 +129,16 @@ public static class XiToFrames
     /// (Hitclub's and Go88's, 2007): then no <c>fP</c>, as an 804 has none when no move ended the round. Sunwin's version closes
     /// every street with a move, so its 803 with <c>ps</c> always has one.
     /// </param>
-    public static JsonArray StreetDealt(XiToMove? closing, IReadOnlyList<XiToUpCards> seats, long firstPlayerId, IReadOnlyList<long> pots)
+    public static JsonArray StreetDealt(XiToMove? closing, IReadOnlyList<XiToUpCards> seats, long firstPlayerId, IReadOnlyList<long> pots) =>
+        StreetDealt(closing, seats, firstPlayerId, pots, TableWireKind.Sunwin);
+
+    /// <summary>
+    /// 803 with <c>ps</c> as <paramref name="wire"/> spells it. On the generation-B wire the pots count from 1, and the street of the antes,
+    /// which no move closed, has <c>fP:{uid:""}</c>: its page applies <c>fP</c> unchecked and finds no seat by "" (docs/cong/go88/HOP-DONG-XI-TO.md §8).
+    /// </summary>
+    public static JsonArray StreetDealt(XiToMove? closing, IReadOnlyList<XiToUpCards> seats, long firstPlayerId, IReadOnlyList<long> pots, TableWireKind wire)
     {
+        var generationB = IsGenerationB(wire);
         ArgumentNullException.ThrowIfNull(seats);
         ArgumentNullException.ThrowIfNull(pots);
         if (seats.Count is < XiToWire.MinimumPlayers or > XiToWire.MaximumPlayers || seats.Select(s => s.PlayerId).Distinct().Count() != seats.Count)
@@ -152,11 +175,15 @@ public static class XiToFrames
         {
             payload["fP"] = MoveOf(closing);
         }
+        else if (generationB)
+        {
+            payload["fP"] = Nobody();
+        }
 
         payload["ps"] = rows;
         payload["tP"] = Player(firstPlayerId);
         payload["mb"] = Int(0);
-        payload["pots"] = Pots(pots, nameof(pots));
+        payload["pots"] = Pots(pots, nameof(pots), FirstPotId(generationB));
         return Extension(payload);
     }
 
@@ -166,8 +193,17 @@ public static class XiToFrames
     /// would be shown twice; no <c>fP</c> when the round ended with no move (nobody could bet). <c>pots</c>: each pot, all
     /// that is in it, and who takes it — the client sends the pot's chips to that seat (XFS:168-226).
     /// </summary>
-    public static JsonArray Finished(XiToLastMove? last, IReadOnlyList<XiToSeatResult> others, IReadOnlyList<XiToPot> pots)
+    public static JsonArray Finished(XiToLastMove? last, IReadOnlyList<XiToSeatResult> others, IReadOnlyList<XiToPot> pots) =>
+        Finished(last, others, pots, TableWireKind.Sunwin);
+
+    /// <summary>
+    /// 804 as <paramref name="wire"/> spells it. On the generation-B wire a round nobody could bet in has <c>fP:{uid:""}</c>, a row of
+    /// nobody the page passes over; every result row says whether its seat won (<c>iw</c>, its net above 0); a hand labelled 9 is sent 8;
+    /// and the pots count from 1 (docs/cong/go88/HOP-DONG-XI-TO.md §9).
+    /// </summary>
+    public static JsonArray Finished(XiToLastMove? last, IReadOnlyList<XiToSeatResult> others, IReadOnlyList<XiToPot> pots, TableWireKind wire)
     {
+        var generationB = IsGenerationB(wire);
         ArgumentNullException.ThrowIfNull(others);
         ArgumentNullException.ThrowIfNull(pots);
         var seen = new HashSet<long>();
@@ -177,8 +213,12 @@ public static class XiToFrames
             ArgumentNullException.ThrowIfNull(last.Result);
             seen.Add(last.Result.PlayerId);
             var row = MoveOf(new XiToMove(last.Result.PlayerId, last.Status, last.StreetBet, last.Result.Chips));
-            Result(row, last.Result);
+            Result(row, last.Result, generationB);
             payload["fP"] = row;
+        }
+        else if (generationB)
+        {
+            payload["fP"] = Nobody();
         }
 
         var rows = new JsonArray();
@@ -191,7 +231,7 @@ public static class XiToFrames
             }
 
             var row = new JsonObject { ["uid"] = TableWire.Uid(other.PlayerId), ["m"] = Int(Amount(other.Chips, minimum: 0, nameof(others))) };
-            Result(row, other);
+            Result(row, other, generationB);
             rows.Add(row);
         }
 
@@ -206,6 +246,7 @@ public static class XiToFrames
         }
 
         var list = new JsonArray();
+        var firstId = FirstPotId(generationB);
         for (var i = 0; i < pots.Count; i++)
         {
             var pot = pots[i];
@@ -216,7 +257,7 @@ public static class XiToFrames
 
             list.Add(new JsonObject
             {
-                ["id"] = Int(i),
+                ["id"] = Int(firstId + i),
                 ["m"] = Int(Amount(pot.Amount, minimum: 1, nameof(pots))),
                 ["uid"] = TableWire.Uid(pot.WinnerId),
             });
@@ -320,10 +361,11 @@ public static class XiToFrames
             }
         }
 
+        var generationB = IsGenerationB(table.Wire);
         var rows = new JsonArray();
         foreach (var player in table.Players)
         {
-            rows.Add(SeatRow(player, inRound.GetValueOrDefault(player.PlayerId), player.PlayerId == resume?.PlayerId ? resume : null));
+            rows.Add(SeatRow(player, inRound.GetValueOrDefault(player.PlayerId), player.PlayerId == resume?.PlayerId ? resume : null, generationB, playing: round is not null));
         }
 
         var extras = new JsonObject
@@ -335,7 +377,7 @@ public static class XiToFrames
         if (round is not null)
         {
             extras["mb"] = Int(Amount(round.MaxBet, minimum: 0, nameof(round)));
-            extras["pots"] = Pots(round.Pots, nameof(round));
+            extras["pots"] = Pots(round.Pots, nameof(round), FirstPotId(generationB));
         }
 
         if (resume is not null)
@@ -349,8 +391,10 @@ public static class XiToFrames
 
     // A row of ps (XMM:92-113; PPV:140-156): m the chips — left after the bets, in a round —, rM the main balance and the
     // chips together, As an OBJECT the page hangs rM on (XMM:109), pi dealt into the round, pS / cb its state in the street,
-    // cs its cards face up — or, in the receiver's own row when it resumes, its own cards and fc its hole card.
-    private static JsonObject SeatRow(TableSeat player, XiToSeatInRound? inRound, XiToResume? own)
+    // cs its cards face up — or, in the receiver's own row when it resumes, its own cards and fc its hole card. On the
+    // generation-B wire a as "", and while a round is played cs on every row — [] with no card — and, on the receiver's own row
+    // before it chose, fc -1 (XiToController.ts:263-266, :1579, :1637 at Go88).
+    private static JsonObject SeatRow(TableSeat player, XiToSeatInRound? inRound, XiToResume? own, bool generationB, bool playing)
     {
         ArgumentNullException.ThrowIfNull(player.DisplayName);
         ArgumentException.ThrowIfNullOrEmpty(player.AvatarUrl);
@@ -361,7 +405,7 @@ public static class XiToFrames
             ["dn"] = player.DisplayName,
             ["m"] = Int(Amount(inRound?.ChipsLeft ?? player.Chips, minimum: 0, nameof(player))),
             ["C"] = player.IsOwner,
-            ["a"] = player.AvatarUrl,
+            ["a"] = generationB ? "" : player.AvatarUrl,
             ["r"] = player.IsReady,
             ["pid"] = Int(0),
             ["As"] = new JsonObject(),
@@ -377,10 +421,18 @@ public static class XiToFrames
             {
                 row["fc"] = Int(hole);
             }
+            else if (generationB)
+            {
+                row["fc"] = Int(NotChosen);
+            }
         }
         else if (inRound is { UpCards.Count: > 0 })
         {
             row["cs"] = Cards(inRound.UpCards, nameof(inRound));
+        }
+        else if (generationB && playing)
+        {
+            row["cs"] = new JsonArray();
         }
 
         return row;
@@ -403,10 +455,16 @@ public static class XiToFrames
         };
     }
 
-    // The rest of a result row (BBG:1100-1189): mX, rM, and — for a hand made public — rh and cs, the hole card first.
-    private static void Result(JsonObject row, XiToSeatResult result)
+    // The rest of a result row (BBG:1100-1189): mX — and on the generation-B wire iw, mX above 0 —, rM, and — for a hand made
+    // public — rh and cs, the hole card first.
+    private static void Result(JsonObject row, XiToSeatResult result, bool generationB)
     {
         row["mX"] = Int(Math.Abs(result.Net) <= MaxSafeAmount ? result.Net : throw new ArgumentOutOfRangeException(nameof(result), result.Net, "mX is an integer a JavaScript number holds."));
+        if (generationB)
+        {
+            row["iw"] = result.Net > 0;
+        }
+
         row["rM"] = Int(Amount(result.RealMoney, minimum: 0, nameof(result)));
         if (result.Shown is { } shown)
         {
@@ -416,7 +474,7 @@ public static class XiToFrames
                 throw new ArgumentException($"A shown hand is {XiToWire.HandSize} cards with a label from 0 to {XiToWire.HighestLabel}.", nameof(result));
             }
 
-            row["rh"] = Int(shown.Label);
+            row["rh"] = Int(generationB && shown.Label == XiToWire.HighestLabel ? GenerationBHighestLabel : shown.Label);
             row["cs"] = Cards(shown.Cards, nameof(result));
         }
     }
@@ -431,16 +489,29 @@ public static class XiToFrames
         return new JsonObject { ["uid"] = TableWire.Uid(revealed.PlayerId), ["cs"] = Int(revealed.Card) };
     }
 
-    private static JsonArray Pots(IReadOnlyList<long> amounts, string name)
+    private static JsonArray Pots(IReadOnlyList<long> amounts, string name, int firstId)
     {
         var list = new JsonArray();
         for (var i = 0; i < amounts.Count; i++)
         {
-            list.Add(new JsonObject { ["id"] = Int(i), ["m"] = Int(Amount(amounts[i], minimum: 1, name)) });
+            list.Add(new JsonObject { ["id"] = Int(firstId + i), ["m"] = Int(Amount(amounts[i], minimum: 1, name)) });
         }
 
         return list;
     }
+
+    // The id of the first pot: Sunwin's page reads the pots by their place, the generation-B page by id − 1.
+    private static int FirstPotId(bool generationB) => generationB ? 1 : 0;
+
+    private static bool IsGenerationB(TableWireKind wire) => wire switch
+    {
+        TableWireKind.Sunwin => false,
+        TableWireKind.GenerationB => true,
+        _ => throw new ArgumentOutOfRangeException(nameof(wire), wire, "A table is told on Sunwin's wire or the generation-B wire."),
+    };
+
+    // fP of the generation-B wire where no move is to tell: a row of nobody, which its page finds no seat for.
+    private static JsonObject Nobody() => new() { ["uid"] = "" };
 
     private static JsonObject Player(long playerId) => new() { ["uid"] = TableWire.Uid(playerId) };
 

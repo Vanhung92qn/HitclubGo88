@@ -382,6 +382,9 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
         /// <summary>The deals of Liêng the test plans: drawn after Poker's, before any other.</summary>
         public Platform.GameHost.Tests.Lieng.PlannedLiengDeals LiengDealing { get; } = new();
 
+        /// <summary>The deals of Xì Tố the test plans: drawn after Liêng's, before any other.</summary>
+        public Platform.GameHost.Tests.XiTo.PlannedXiToDeals XiToDealing { get; } = new();
+
         public RoomLogs Logs { get; } = new();
 
         /// <summary>The LogIn of the card socket (LS:615-620): the access token is the credential.</summary>
@@ -587,18 +590,20 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
         }
 
         /// <summary>
-        /// The host's one source of chance: the Poker deals planned first, then Liêng's, then Tiến Lên's, then Sâm's — a number nobody
-        /// planned throws.
+        /// The host's one source of chance: the Poker deals planned first, then Liêng's, then Xì Tố's, then Tiến Lên's, then Sâm's — a
+        /// number nobody planned throws.
         /// </summary>
         private sealed class PlannedDeals(
             Platform.GameHost.Tests.Poker.PlannedPokerDeals poker,
             Platform.GameHost.Tests.Lieng.PlannedLiengDeals lieng,
+            Platform.GameHost.Tests.XiTo.PlannedXiToDeals xiTo,
             Platform.GameHost.Tests.TienLen.DealingSource tienLen,
             DealingSource sam) : IRandomSource
         {
             public int NextBelow(int exclusiveUpperBound) =>
                 poker.Left > 0 ? poker.NextBelow(exclusiveUpperBound)
                 : lieng.Left > 0 ? lieng.NextBelow(exclusiveUpperBound)
+                : xiTo.Left > 0 ? xiTo.NextBelow(exclusiveUpperBound)
                 : tienLen.Left > 0 ? tienLen.NextBelow(exclusiveUpperBound)
                 : sam.NextBelow(exclusiveUpperBound);
         }
@@ -622,7 +627,7 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
             {
                 services.AddSingleton<TimeProvider>(Clock);
                 services.AddSingleton(RetryJitter.None);
-                services.AddSingleton<IRandomSource>(new PlannedDeals(PokerDealing, LiengDealing, TienLenDealing, Dealing));
+                services.AddSingleton<IRandomSource>(new PlannedDeals(PokerDealing, LiengDealing, XiToDealing, TienLenDealing, Dealing));
 
                 // The switches through the real store, the tables' pass of them watched: the clock waits for it (SwitchesAtRestAsync).
                 services.RemoveAll<IGameSwitches>();

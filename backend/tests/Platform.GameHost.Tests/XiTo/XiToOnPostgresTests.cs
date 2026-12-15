@@ -413,7 +413,7 @@ public sealed class XiToOnPostgresTests(PostgresFixture fixture)
                 Wire = global::Platform.Protocol.Tables.TableWireKind.Sunwin,
                 ChatLine = Platform.GameHost.Games.TaiXiu.TaiXiuChatCommand.Line,
             };
-            Table = new TableActor(new TableIdentity(tableId, new XiToGame(gameId), Stake, 5, cards.Host), services, (_, _) => { });
+            Table = new TableActor(new TableIdentity(tableId, new XiToGame(gameId, TableWireKind.Sunwin), Stake, 5, cards.Host), services, (_, _) => { });
         }
 
         public StagedClock Time { get; } = new(new DateTimeOffset(2026, 10, 28, 9, 0, 0, TimeSpan.Zero));
