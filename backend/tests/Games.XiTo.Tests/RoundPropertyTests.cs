@@ -7,15 +7,20 @@ namespace Games.XiTo.Tests;
 /// kind of move — refused ones too — and choices left to the clock. The client never ends or unblocks a round by itself: a
 /// round that gets stuck is a frozen table with chips inside, and a settlement off by one chip is money made or lost with
 /// no error anywhere. A hole card or a card of a later street in a public event is a hand given away. So every round must
-/// end, every chip must be where the rules say, and every public event must hold only cards already face up.
+/// end, every chip must be where the rules say, and every public event must hold only cards already face up. Each version
+/// plays its own hundred thousand: Sunwin's (7) and Hitclub's and Go88's (2007), whose betting opens on the third card with
+/// no cap on a raise.
 /// </summary>
 public sealed class RoundPropertyTests
 {
     private const int Rounds = 100_000;
 
-    [Fact]
-    public void Every_random_round_ends_tells_no_hidden_card_and_puts_every_chip_where_the_rules_say()
+    [Theory]
+    [InlineData(XiToVariants.CappedFourStreetsGameId)]
+    [InlineData(XiToVariants.UncappedThreeStreetsGameId)]
+    public void Every_random_round_ends_tells_no_hidden_card_and_puts_every_chip_where_the_rules_say(int gameId)
     {
+        var rules = XiToVariants.Of(gameId).Rules;
         var random = new Random(20261028);
         var seen = new Dictionary<string, int>();
         void Saw(string what) => seen[what] = seen.GetValueOrDefault(what) + 1;
@@ -23,8 +28,8 @@ public sealed class RoundPropertyTests
         for (var round = 0; round < Rounds; round++)
         {
             var players = 2 + (round % (Deal.MaximumPlayers - 1));
-            var context = $"round {round}, {players} players";
-            var setup = RandomRounds.Setup(random, players);
+            var context = $"game {gameId}, round {round}, {players} players";
+            var setup = RandomRounds.Setup(random, players, rules);
             var seats = setup.Deal.SeatNumbers.ToArray();
 
             var state = Round.Start(setup).State;
@@ -40,6 +45,11 @@ public sealed class RoundPropertyTests
                 }
 
                 Holds(state, context);
+                if (state.Phase == RoundPhase.Betting && state.Street < rules.FirstBettingStreet)
+                {
+                    Assert.Fail($"{context}: a seat bets in street {state.Street}, before the version's first, {rules.FirstBettingStreet}");
+                }
+
                 MoveResult result;
                 if (state.Phase == RoundPhase.Reveal)
                 {
@@ -74,7 +84,19 @@ public sealed class RoundPropertyTests
                         }
                     }
 
-                    var (move, byMachine) = RandomRounds.Choose(state, turn, Round.RaiseRange(state, turn), random);
+                    var range = Round.RaiseRange(state, turn);
+                    if (range is { } offered)
+                    {
+                        // Up to the version's cap above the call, or to everything anybody could answer when it has none.
+                        var most = rules.MostRaiseStakes is { } cap ? Math.Min(cap * setup.Stake, offered.AllIn) : offered.AllIn;
+                        Assert.Equal(most, offered.Most);
+                        if (offered.Most > XiToVariants.Of(XiToVariants.CappedFourStreetsGameId).Rules.MostRaiseStakes!.Value * setup.Stake)
+                        {
+                            Saw("above twenty stakes");
+                        }
+                    }
+
+                    var (move, byMachine) = RandomRounds.Choose(state, turn, range, random);
                     result = Round.Apply(state, turn, move, byMachine);
                     if (result.Accepted)
                     {
@@ -96,6 +118,7 @@ public sealed class RoundPropertyTests
                 }
 
                 pots = TellsNothingHidden(state, result, pots, context, Saw);
+                OpensWhereTheVersionSays(rules, state, result, context, Saw);
                 state = result.State;
                 SeesNothingHidden(state, seats[random.Next(players)], foldedIn, context, Saw);
             }
@@ -104,10 +127,54 @@ public sealed class RoundPropertyTests
         }
 
         // The run saw every path it claims to check.
-        foreach (var path in new[] { "reveal timeout", "Raise", "Fold", "Check", "Call", "refused", "street 4", "showdown", "left alone", "dealt out", "side pots", "rake", "folded seat seen" })
+        string[] paths = ["reveal timeout", "Raise", "Fold", "Check", "Call", "refused", "street 4", "showdown", "left alone", "dealt out", "side pots", "rake", "folded seat seen"];
+        string[] versionPaths = rules.FirstBettingStreet == 1 ? ["opened on the cards turned"] : ["third card dealt with the turn", "above twenty stakes"];
+        foreach (var path in paths.Concat(versionPaths))
         {
             Assert.True(seen.GetValueOrDefault(path) > 0, $"no round took the path {path}");
         }
+    }
+
+    // The betting opens in the version's first street: on the cards turned, a seat named to bet; or, the third card dealt in
+    // the same step, a street that no move closed, its pots the antes.
+    private static void OpensWhereTheVersionSays(XiToRuleSet rules, XiToRoundState before, MoveResult result, string context, Action<string> saw)
+    {
+        if (result.Events.OfType<CardsRevealed>().SingleOrDefault() is not { } turned)
+        {
+            Assert.All(result.Events.OfType<StreetDealt>(), street => Assert.NotNull(street.Closing));
+            return;
+        }
+
+        var dealt = result.Events.OfType<StreetDealt>().ToArray();
+        if (result.State.IsFinished)
+        {
+            Assert.Null(turned.FirstSeat);
+            Assert.Empty(dealt);
+            return;
+        }
+
+        if (rules.FirstBettingStreet == 1)
+        {
+            Assert.NotNull(turned.FirstSeat);
+            Assert.Empty(dealt);
+            Assert.Equal((RoundPhase.Betting, 1, before.MaxBet), (result.State.Phase, result.State.Street, result.State.MaxBet));
+            saw("opened on the cards turned");
+            return;
+        }
+
+        Assert.Null(turned.FirstSeat);
+        var street = Assert.Single(dealt);
+        if (street.Closing is not null || street.Street != 2 || result.Events[^1] != street)
+        {
+            Assert.Fail($"{context}: the cards turned are followed by street {street.Street}, closed by {street.Closing}");
+        }
+
+        Assert.Equal((RoundPhase.Betting, 2, 0L, (int?)street.FirstSeat), (result.State.Phase, result.State.Street, result.State.MaxBet, result.State.TurnSeat));
+        Assert.All(result.State.Seats, seat => Assert.Equal((0L, false, before.Setup.Stake), (seat.StreetBet, seat.HasActed, seat.Committed)));
+        Assert.Equal(before.Seats.Length * before.Setup.Stake, street.Pots.Sum(pot => pot.Amount));
+        var opener = result.State.Seats.Where(seat => seat.CanBet).MaxBy(seat => new Showing(seat.UpCards(2)).Key);
+        Assert.Equal(opener.Seat, street.FirstSeat);
+        saw("third card dealt with the turn");
     }
 
     // What holds at every moment of a round.
@@ -305,6 +372,6 @@ public sealed class RoundPropertyTests
         Assert.Equal(outcome.Seats, replayed.Seats);
         Assert.Equal(outcome.Pots.Select(p => (p.Amount, p.Winner, p.Rake)), replayed.Pots.Select(p => (p.Amount, p.Winner, p.Rake)));
         var bytes = transcript.Encode();
-        Assert.Equal(bytes, XiToRoundTranscript.Decode(bytes).Encode());
+        Assert.Equal(bytes, XiToRoundTranscript.Decode(bytes, setup.Rules).Encode());
     }
 }

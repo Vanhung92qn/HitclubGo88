@@ -3,6 +3,58 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Xì Tố bước X1: luật thuần của bản Hitclub/Go88 `UncappedThreeStreets` (mã chuẩn 2007, A14) (nhánh `portal/xito-2007`)
+
+- **Việc**: bước 1 của plan Xì Tố 2007, lead cổng duyệt 2026-12-15 ([`cong/SO-LUAT-NHOM-A.md`](cong/SO-LUAT-NHOM-A.md) §16.1). Luật A14
+  [CHỦ 2026-12-13]: không trần tố 20 ×, tố từ lá thứ ba. Phần ảnh không ghi: lead chốt 14/12, theo Sunwin. Chỉ luật thuần: host, trang
+  admin và bot vẫn chỉ có gid 7. 2007 lên host ở X2 (V607, công tắc đóng).
+- **Commit 1, riêng, trước mọi sửa mã**: bản ghi vàng `Games.XiTo.Tests/SunwinGoldenRoundsTests`.
+  - 20.000 ván, hạt 20261215, 2–5 ghế. Mỗi bước, sự kiện, trạng thái, góc nhìn một ghế, góc nhìn công khai và bản chép đều được viết ra
+    rồi băm SHA-256: `e60ef8ccf958c8ed46b1cfe3535f86974fa4958cbb86b1392c19f0554c5007f1`.
+  - Bài đòi đủ mọi đường ván đi: chọn lá, hết giờ chọn, từng vòng 1–4, tố bị trần chặn, tố tất trên trần, không ai cược được, nồi phụ,
+    phế, từng loại từ chối.
+  - Đột biến trên mã cũ: trần 20 → 21 ⇒ băm `9e4019db…`, đỏ.
+- **Mã** (`Games.XiTo`):
+  - `XiToRuleSet` có hai số. `FirstBettingStreet`: vòng mở cược, tính theo số lá ngửa. `MostRaiseStakes`: trần tố theo mức cược; null là
+    không trần.
+  - Hai bản: `CappedFourStreets` (Sunwin 7: 1, 20) và `UncappedThreeStreets` (2007: 2, không trần). `XiToVariants` là chỗ duy nhất chọn
+    luật theo mã chuẩn; phế 2%; mã lạ ném lỗi.
+  - `RoundSetup` mang bản luật. `Round.MostRaiseStakes` bỏ; `Round.Streets` = 4 giữ nguyên, là vòng cuối của cả hai bản.
+  - Bản 2007, lúc mọi ghế đã chọn: `CardsRevealed` không có ghế mở, rồi cùng bước một `StreetDealt` vòng 2. Sự kiện này có `Closing`
+    null, nồi là tiền sàn, ghế mở là ghế có bài hai lá ngửa mạnh nhất. Đây là luồng L-X1 của hợp đồng dây.
+  - `StreetDealt.Closing` thành `LastMove?`. Chỗ dùng duy nhất `XiToFrameTypes.cs:135` thêm `?? throw`: X1 chưa đăng ký 2007, và Sunwin
+    không bao giờ ra null.
+  - Bản chép giữ dạng 1, gọi `Decode(bytes, rules)`.
+  - `SeatMemory` mang bản luật để tính `RaiseRange` của bot. `SuperExpertBrain` giữ hằng 20 riêng (`PersonPaysMostStakes`): đó là lựa
+    chọn của bot, không phải luật.
+- **Kiểm** (build cả solution `--no-incremental`: 0 cảnh báo, 0 lỗi):
+  - Games.XiTo.Tests 73/73; băm vàng không đổi.
+  - `UncappedThreeStreetsTests`, 9 bài:
+    - so đúng chuỗi sự kiện sau lật tẩy, góc nhìn ghế, hết giờ chọn;
+    - dưới hai ghế cược được thì như Sunwin;
+    - tố 21 × b: 2007 nhận, Sunwin từ chối;
+    - cả bàn Xem đi đủ ba vòng;
+    - bản chép chỉ phát lại được bằng luật của nó;
+    - `RaiseRange` của bot theo bản.
+  - `RoundPropertyTests` thành Theory 7/2007, 100.000 ván mỗi bản. Thêm: vòng mở đúng bản; `Closing` null chỉ ở lúc lật tẩy của 2007;
+    `Most` = trần của bản; ghế mở đúng.
+  - GameHost: XiToGameTests 13/13 (thêm bài: khung 803 từ chối một vòng không có nước đóng), XiToTableRunTests 18/18,
+    XiToBotPlayerTests 9/9, CardBotTableTests 50/50, SteerableGamesTests 15/15, TableHostTests 42/42, LiengVersionsWireTests 2/2.
+    Admin CardReplay* 5/5. Architecture 98/98. Chạy trên main `b7e0277d` (đã có Liêng L2); main `22703102` chỉ thêm tệp FAQ của
+    Platform.Api, không chạm các tệp này.
+- **Đột biến** (khôi phục bằng ghi tệp mới, so byte; build lại `--no-incremental`; xanh lại). Cả 7 đỏ:
+  - M1: 2007 cược ở vòng 1 ⇒ 5 bài `UncappedThreeStreetsTests` và Theory 2007 đỏ.
+  - M2: 2007 giữ trần 20 ⇒ 2 bài và Theory 2007 đỏ.
+  - M3: mở vòng đầu không gom tiền sàn ⇒ 2 bài và Theory 2007 đỏ.
+  - M4: mở vòng đầu ở ghế sai (bài một lá) ⇒ 4 bài và Theory 2007 đỏ.
+  - M5: trần Sunwin 21 ⇒ băm vàng đỏ, cộng 3 bài.
+  - M6: `SeatMemory` bỏ qua bản ⇒ bài `RaiseRange` của bot đỏ.
+  - M7: `?? throw` thành `?? default` ⇒ bài khung 803 của XiToGameTests đỏ.
+  - Ở M1–M4, bản ghi vàng Sunwin vẫn xanh.
+- **Cạm bẫy**:
+  - Thẻ mười ở GameHost viết là `T` (`XiToKit.C`), ở Games.XiTo là `10`.
+  - Một bài vòng lặp không kiểm từng nước được nhận thì quay tới khi bản chép đầy 65.535 bước (68 giây dưới M2). Giờ mỗi nước phải được nhận.
+
 ## 2026-12-15 — Lead: gộp và deploy Liêng L2 (2005, có migration V604), rồi Tài Xỉu MD5 M6 phần 1 (ảnh FAQ trên api đời B); duyệt 315 / [3] đọc công tắc
 
 - **Hai cổng ở `48d666fa`** (lead cổng): Hitclub 05:13:59–05:15:59Z, Go88 05:15:59–05:18:14Z, rc 0.

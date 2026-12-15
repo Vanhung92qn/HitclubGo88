@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using Games.XiTo.CappedFourStreets;
 
 namespace Games.XiTo.Tests;
 
@@ -140,7 +141,7 @@ public sealed class SunwinGoldenRoundsTests
                 }
 
                 if (result.Events.OfType<SeatActed>().Any(e => e.Move.Action == SeatAction.AllIn)
-                    || result.Events.OfType<StreetDealt>().Any(e => e.Closing.Action == SeatAction.AllIn)
+                    || result.Events.OfType<StreetDealt>().Any(e => e.Closing?.Action == SeatAction.AllIn)
                     || result.Events.OfType<RoundFinished>().Any(e => e.Outcome.LastMove?.Action == SeatAction.AllIn))
                 {
                     Saw("all in");
@@ -168,7 +169,7 @@ public sealed class SunwinGoldenRoundsTests
             }
 
             var bytes = transcript.Encode();
-            Assert.Equal(bytes, XiToRoundTranscript.Decode(bytes).Encode());
+            Assert.Equal(bytes, XiToRoundTranscript.Decode(bytes, CappedFourStreetsRules.Rules).Encode());
             text.Append("transcript ").Append(Convert.ToHexStringLower(bytes)).Append('\n');
             hash.AppendData(Encoding.UTF8.GetBytes(text.ToString()));
         }
@@ -273,7 +274,7 @@ public sealed class SunwinGoldenRoundsTests
                     break;
 
                 case StreetDealt street:
-                    text.Append(CultureInfo.InvariantCulture, $"street {street.Street} closing {Spell(street.Closing)} first {street.FirstSeat} pots {Pots(street.Pots)}");
+                    text.Append(CultureInfo.InvariantCulture, $"street {street.Street} closing {Spell(street.Closing ?? throw new InvalidOperationException("Sunwin's rules dealt a street that no move closed."))} first {street.FirstSeat} pots {Pots(street.Pots)}");
                     foreach (var seat in street.Seats)
                     {
                         text.Append(CultureInfo.InvariantCulture, $" {seat.Seat}:{Codes(seat.UpCards)}:{seat.Remaining}");

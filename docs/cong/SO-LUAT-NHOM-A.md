@@ -38,7 +38,7 @@ Nhãn của từng khẳng định:
 | 4 | Mậu Binh | **KHÁC** — bảng thưởng chi của Go88 (6 / 4 / 8 / 16 / 10 / 20); sập và lủng tính theo "tổng số chi đã thua"; client báo "Binh lủng" khác server khi hai chi bằng điểm. Bộ chấm chi và cách nhận Mậu Binh của client KHỚP server [ĐO] | — | Bản mới của họ `MauBinh` (§13.2); sập và lủng theo ảnh, chủ chốt 2026-12-13 (A11, A12) |
 | 5 | Liêng | **KHỚP** luật bài: chỉ khác Q-K-A, chủ đã chốt như Sunwin, phải vá client. Số vòng cược: ba vòng trọn, chủ chốt 2026-12-13 (A13). Popup Tố của client chào rộng hơn luật | Máy đo nhãn `tools/lieng-diff/go88-labels.mjs` (§14.1) | Bản ba vòng `ThreeBettingRounds` (2005): luật thuần (L1) và host (L2, V604, công tắc đóng) xong (§14.5); dây đời B: làn Game bài 2; trần tố (§14.3, §14.5); vá client (§7) |
 | 6 | Poker | **KHỚP** (No-Limit Hold'em, mù `b` / `2b`, nhãn `rh` 0–9), cả chiều người chia và mù theo ảnh [ĐO]. Hai chỗ ảnh mơ hồ (P1 "1/10 Tẩy", P2 bàn hai người): lead chốt 14/12 giữ như server | — | Dây: `id` nồi đánh từ 1 (§7). Trần tố: thanh tố tính trên đúng các ghế được chia chưa úp, trùng trần luật; không kẹp, server từ chối như Sunwin (đổi 2026-12-14; §7, §15) |
-| 7 | Xì Tố | **KHÁC**: không có trần tố 20 × như Sunwin; ảnh đọc theo chữ thì chỉ tố từ lá thứ ba (ba vòng). Còn lại khớp, cả nhãn tự chấm của client trên mọi tay 2–5 lá [ĐO] | — | Bản mới của họ `XiTo`: không trần tố, tố từ lá thứ ba, chủ chốt 2026-12-13 (A14, §16) |
+| 7 | Xì Tố | **KHÁC**: không có trần tố 20 × như Sunwin; ảnh đọc theo chữ thì chỉ tố từ lá thứ ba (ba vòng). Còn lại khớp, cả nhãn tự chấm của client trên mọi tay 2–5 lá [ĐO] | — | Bản mới của họ `XiTo`: không trần tố, tố từ lá thứ ba, chủ chốt 2026-12-13 (A14, §16). `UncappedThreeStreets` (2007): luật thuần (X1) xong; host (X2, V607, công tắc đóng) kế (§16.1); dây đời B: làn Game bài 2 |
 | 8 | Phỏm | **KHÁC** bảng tiền: ăn lá thứ hai 2 cược; ù tròn và ù khan (hai ảnh Go88 ghi ngược nhau); thêm Ù gửi; điều kiện đền khác. Luật đánh khớp. Client tự báo ù, không có nút | — | Ảnh buộc (luật chủ 14/12) ⇒ bản `Phom` mới; lead chốt F1–F4 và ù tròn 10 / ù khan 5 ngày 14/12 (§17.1); plan lead cổng duyệt 14/12, kèm định nghĩa vòng cuối và mức giữ (§17.1, §17.2). Bước 3: mã chuẩn 2008 trên mọi host, công tắc 2008 ĐÓNG (V579, §17.2). Khung ăn 853 thiếu `fP.m`, `fP.lm` (§7) |
 | 11 | Tiến Lên Miền Nam | **KHÁC** — đánh tới khi đủ hạng; tiền theo hạng, tính bằng bội số cược (đơn vị nửa cược); cóng bị loại ngay; 4 đôi thông không mở vòng | Bản `Games.TienLen/StakeMultiples/`; thuật toán thứ hai của họ: ván `RoundEnding.AllPlaced`, quyết toán `PlaceSettlement`; mức giữ 16 cược đã chứng minh | Nối dây (§7): ván đánh tiếp sau người về, khung bỏ lượt cho ghế cóng; một câu hỏi (§8) |
 | 9 | Xóc Đĩa | Luật ván **KHỚP** (kết cục, cửa, tỉ lệ 1%). Bản đời B: 7 cửa, không MD5, không hũ, chủ chốt 2026-12-13 (A17) | — | Nối dây bản 7 cửa (§20); nút trợ giúp hỏng (§7) |
@@ -1825,10 +1825,51 @@ Nhãn bài tự chấm của client: mỗi vòng, client chấm các lá của c
 
 Việc phải làm:
 - Chủ chốt cả hai (A14, 2026-12-13): bỏ trần 20 × và tố từ lá thứ ba. Đó là đổi luật: một bản mới của họ `XiTo`. Làm hai bước như
-  Tiến Lên và Sâm; plan gửi lead cổng.
+  Tiến Lên và Sâm; plan lead cổng duyệt 2026-12-15 (§16.1).
 - Trần tố: không kẹp (đổi 2026-12-14, §14.3). Không có trần 20 × nên thanh tố của client không chào quá trần luật [MÃ, đọc 2026-12-14:
   [`go88/HOP-DONG-XI-TO.md`](go88/HOP-DONG-XI-TO.md) §11.1]. Sau một lời từ chối client khoá mọi nút tới lượt sau: vá VXT-1 (§11.3 của
   hợp đồng đó).
+
+### 16.1 Bản `UncappedThreeStreets` (mã chuẩn 2007) [CHỦ 2026-12-13; lead chốt 14/12 (ảnh không ghi); plan duyệt 15/12]
+
+Plan hai bước, lead cổng duyệt 2026-12-15: X1 luật thuần, X2 host (2007 ĐÓNG trên mọi host, V607 + EF `20261215108000`–`108959`).
+Dây đời B (D1–D6) và e2e hai cổng là việc của làn Game bài 2, theo [`go88/HOP-DONG-XI-TO.md`](go88/HOP-DONG-XI-TO.md) §7, §8, §13, §18.
+Luồng sự kiện theo L-X1 của hợp đồng đó (lead duyệt 14/12).
+
+Luật:
+- **(a) Không trần tố 20 ×** [CHỦ 2026-12-13, A14 a]. Tố thêm từ 1 × mức cược tới trần = min(chip mình sau khi theo, chip-sau-khi-theo lớn
+  nhất của ghế khác chưa úp); tố tất đúng bằng trần. Trần của thanh tố client bằng đúng trần này (hợp đồng dây §11.1).
+- **(b) Tố từ lá thứ ba** [CHỦ 2026-12-13, A14 b]:
+  - Lúc mọi ghế đã chọn, hay hết giờ chọn (máy lật lá thấp, X6): lật tẩy, không ai mở cược. Cùng bước, mỗi ghế nhận lá thứ ba ngửa, và
+    vòng cược đầu (vòng 2 theo số lá ngửa) mở ở ghế có hai lá ngửa mạnh nhất trong các ghế cược được (X7).
+  - Tiền sàn: trong pha chọn tẩy là cược của mọi ghế, mức = `b`, như Sunwin. Lúc mở vòng đầu thì gom vào nồi: cược vòng 0, mức 0.
+  - Còn dưới hai ghế cược được sau tiền sàn ⇒ lật tẩy rồi kết ván ngay, chia nốt, như Sunwin.
+  - Ba vòng cược (lá thứ 3, 4, 5); hết vòng 4 thì so bài, như Sunwin.
+- Còn lại theo Sunwin, lead chốt 14/12 (ảnh không ghi): 32 lá, phế 2%, đồng hồ, máy làm hộ.
+
+Mã [MÃ], bước X1 (2026-12-15):
+- `XiToRuleSet` có `FirstBettingStreet` và `MostRaiseStakes`. Hai bản: `CappedFourStreets/CappedFourStreetsRules` (1, 20; Sunwin 7) và
+  `UncappedThreeStreets/UncappedThreeStreetsRules` (2, không trần; 2007).
+- `XiToVariants` là chỗ duy nhất chọn luật theo mã chuẩn; mã lạ ném lỗi.
+- `RoundSetup` mang bản luật, bắt buộc.
+- Lúc lật tẩy, bản 2007 phát `CardsRevealed` (`FirstSeat` null) rồi `StreetDealt`. `StreetDealt` có `Closing` null, `Street` 2, nồi là
+  tiền sàn. `Closing` chỉ null ở đúng chỗ này.
+- Bản chép giữ dạng 1: bản luật lấy theo mã game của ván (`XiToRoundTranscript.Decode(bytes, rules)`).
+- `SeatMemory` mang bản luật. `SuperExpertBrain` giữ hằng 20 của não bot (`PersonPaysMostStakes`), không phải luật.
+- Host, bot và trang admin vẫn chỉ có gid 7. Khung `803` (`XiToFrameTypes.cs`) từ chối một vòng không có nước đóng, tới khi X2 cho dây
+  Sunwin bỏ `fP` (Q3, cách A, lead duyệt 15/12).
+
+Kiểm chứng [ĐO], bước X1:
+- **Bản ghi vàng Sunwin** (`SunwinGoldenRoundsTests`): 20.000 ván, hạt 20261215, băm SHA-256
+  `e60ef8ccf958c8ed46b1cfe3535f86974fa4958cbb86b1392c19f0554c5007f1`. Commit riêng, trước mọi sửa mã; sau X1 vẫn khớp từng byte. Mỗi
+  `StreetDealt` của Sunwin phải có nước đóng, nếu không thì bài ném lỗi.
+- `UncappedThreeStreetsTests`, 9 bài; `RoundPropertyTests`: 100.000 ván ngẫu nhiên mỗi bản.
+- 7 đột biến, cả 7 đỏ (nhật ký 2026-12-15).
+
+Còn lại:
+- X2: host 2007 ĐÓNG, V607; bản ghi vàng của bàn thật Sunwin (`XiToTableRunTests`) đi trước; dây Sunwin bỏ `fP` khi `Closing` null.
+  Dựng trên main sau khi Liêng L2 vào.
+- Dây đời B (D1–D6, `fP:{uid:""}` ở D3), e2e: làn Game bài 2. Vá client VXT-1, VXT-2: làn Client.
 
 ## 17. Phỏm (gid 8) — KHÁC: bảng tiền, Ù gửi, điều kiện đền; theo ảnh, lead chốt 14/12
 

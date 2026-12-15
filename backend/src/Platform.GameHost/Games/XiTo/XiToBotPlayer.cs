@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Games.XiTo;
+using Games.XiTo.CappedFourStreets;
 using Platform.GameHost.CardBots;
 using Platform.Protocol.Tables;
 using Platform.Protocol.XiTo;
@@ -107,7 +108,8 @@ internal sealed class XiToBotPlayer(long playerId, ISeatBrain brain, IShuffleSou
             _maxBet,
             _pots + _seats.Values.Sum(seat => seat.StreetBet),
             [.. _seats.Where(seat => seat.Key != _me).Select(seat => new Opponent(PlayerOf(seat.Key), seat.Value.Remaining, seat.Value.StreetBet, seat.Value.Folded, seat.Value.UpCards, seat.Value.Raises))],
-            mine.Raises);
+            mine.Raises,
+            CappedFourStreetsRules.Rules);
     }
 
     public void Read(JsonArray frame)

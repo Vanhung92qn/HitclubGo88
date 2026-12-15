@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Games.XiTo.CappedFourStreets;
 
 namespace Games.XiTo.Tests;
 
@@ -7,15 +8,16 @@ internal static class RandomRounds
 {
     /// <summary>
     /// A round to deal: seats drawn from 0 to 127, a stake of 1, 100, 1,000 or 50,000, chips from one ante (one seat in four)
-    /// to two hundred, a rake of 0 (one round in four) to 5 %.
+    /// to two hundred, a rake of 0 (one round in four) to 5 %. Under <paramref name="rules"/>, Sunwin's when none is given: the
+    /// version draws nothing, so a seed deals the same rounds under every version.
     /// </summary>
-    public static RoundSetup Setup(Random random, int players)
+    public static RoundSetup Setup(Random random, int players, XiToRuleSet? rules = null)
     {
         var seats = Enumerable.Range(0, XiToRoundTranscript.MaximumSeat + 1).OrderBy(_ => random.Next()).Take(players).ToArray();
         var deal = Deal.Shuffle(seats, new SeededShuffleSource(random.Next()));
         var stake = new[] { 1L, 100L, 1_000L, 50_000L }[random.Next(4)];
         var chips = deal.SeatNumbers.ToImmutableDictionary(seat => seat, _ => random.Next(4) == 0 ? stake : (stake * random.Next(1, 201)) + random.Next((int)Math.Min(stake, 1_000)));
-        return new RoundSetup(deal, chips, stake, random.Next(4) == 0 ? 0 : random.Next(1, 501));
+        return new RoundSetup(rules ?? CappedFourStreetsRules.Rules, deal, chips, stake, random.Next(4) == 0 ? 0 : random.Next(1, 501));
     }
 
     /// <summary>

@@ -90,7 +90,7 @@ public enum RoundPhase : byte
     /// <summary>Dealt, the ante in: each seat chooses which of its two cards to turn face up ("lật bài tẩy"). Nobody bets.</summary>
     Reveal = 1,
 
-    /// <summary>The seats bet in turn, in one of the four streets.</summary>
+    /// <summary>The seats bet in turn, in one of the streets the version bets (<see cref="XiToRuleSet.FirstBettingStreet"/>).</summary>
     Betting = 2,
 
     /// <summary>Over: <see cref="XiToRoundState.Outcome"/> says how.</summary>
@@ -157,19 +157,21 @@ public readonly record struct SeatState(
 }
 
 /// <summary>
-/// What a round is dealt from: the deal, each seat's chips, the stake (the ante, and the step of a raise) and the rake.
-/// Everything here is decided before a card exists. Who bets first is the cards' to say (<see cref="Round"/>).
+/// What a round is dealt from: the rules of its version, the deal, each seat's chips, the stake (the ante, and the step of a
+/// raise) and the rake. Everything here is decided before a card exists. Who bets first is the cards' to say (<see cref="Round"/>).
 /// </summary>
 public sealed class RoundSetup
 {
     /// <summary>The whole of a rate in basis points: 10,000 = 100 %.</summary>
     public const int BasisPointsWhole = 10_000;
 
+    /// <param name="rules">The version the round is played under, to its end (<see cref="XiToVariants"/>).</param>
     /// <param name="chips">Every seat of the deal, and none else, with what it has on the table: at least the stake.</param>
     /// <param name="stake">The table's stake: the ante ("tiền sàn") and the least raise.</param>
     /// <param name="rakeBasisPoints">The rake on what a pot's winner takes from the others, 0 to 10,000.</param>
-    public RoundSetup(Deal deal, IReadOnlyDictionary<int, long> chips, long stake, int rakeBasisPoints)
+    public RoundSetup(XiToRuleSet rules, Deal deal, IReadOnlyDictionary<int, long> chips, long stake, int rakeBasisPoints)
     {
+        ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(deal);
         ArgumentNullException.ThrowIfNull(chips);
         if (stake is < 1 or > MoneyLimits.MaxAbsoluteAmount)
@@ -203,11 +205,15 @@ public sealed class RoundSetup
             builder.Add(seat, amount);
         }
 
+        Rules = rules;
         Deal = deal;
         Chips = builder.ToImmutable();
         Stake = stake;
         RakeBasisPoints = rakeBasisPoints;
     }
+
+    /// <summary>The version the round is played under: where its betting opens, and the cap on a raise.</summary>
+    public XiToRuleSet Rules { get; }
 
     public Deal Deal { get; }
 
@@ -309,7 +315,9 @@ public readonly record struct RevealedCard(int Seat, Card Card, bool ByMachine);
 
 /// <summary>
 /// Every seat chose: the cards are turned face up at once, and the first street's betting opens with
-/// <see cref="FirstSeat"/> (null: nobody can bet — the round ends at once). Public.
+/// <see cref="FirstSeat"/>. Null when nobody bets right after the turn: nobody can bet — the round ends at once —, or the
+/// version bets from the third card (<see cref="XiToRuleSet.FirstBettingStreet"/>) and a <see cref="StreetDealt"/> follows in
+/// the same step. Public.
 /// </summary>
 public sealed record CardsRevealed : RoundEvent
 {
@@ -342,10 +350,15 @@ public readonly record struct SeatUpCards(int Seat, ImmutableArray<Card> UpCards
 /// </summary>
 public sealed record StreetDealt : RoundEvent
 {
-    internal StreetDealt(LastMove closing, int street, ImmutableArray<SeatUpCards> seats, int firstSeat, ImmutableArray<PotSoFar> pots) =>
+    internal StreetDealt(LastMove? closing, int street, ImmutableArray<SeatUpCards> seats, int firstSeat, ImmutableArray<PotSoFar> pots) =>
         (Closing, Street, Seats, FirstSeat, Pots) = (closing, street, seats, firstSeat, pots);
 
-    public LastMove Closing { get; }
+    /// <summary>
+    /// The move that ended the street; null when no move did: the street of the ante, under a version that bets from the third
+    /// card — the cards chosen were turned (<see cref="CardsRevealed"/>) and the next dealt in the same step. Never null under
+    /// a version that bets from the first street.
+    /// </summary>
+    public LastMove? Closing { get; }
 
     /// <summary>The street that opens: 2 to 4.</summary>
     public int Street { get; }
@@ -382,7 +395,8 @@ public sealed record MoveResult(XiToRoundState State, MoveRefusal? Refusal, Immu
 
 /// <summary>
 /// What a seat may raise now, above what calling puts in: anything from <see cref="Least"/> to <see cref="Most"/>, or
-/// exactly <see cref="AllIn"/> — the most anybody could answer, which is never held to the cap of twenty stakes.
+/// exactly <see cref="AllIn"/> — the most anybody could answer, which is never held to a version's cap
+/// (<see cref="XiToRuleSet.MostRaiseStakes"/>). Without a cap <see cref="Most"/> is <see cref="AllIn"/>.
 /// </summary>
 public readonly record struct RaiseRange(long Least, long Most, long AllIn)
 {
@@ -391,17 +405,20 @@ public readonly record struct RaiseRange(long Least, long Most, long AllIn)
 
 /// <summary>
 /// A round of Xì Tố as a pure state machine — the rule sheet (lc_xito.png) and the owner's decisions of 2026-10-28
-/// (docs/THIET-KE-XI-TO.md §3):
+/// (docs/THIET-KE-XI-TO.md §3), where versions differ as the round's rules say (<see cref="RoundSetup.Rules"/>):
 /// <list type="bullet">
 /// <item>every seat puts the stake in ("tiền sàn") and is dealt two cards; each chooses one to turn face up, and they are
 ///   turned at once — the other is its hole card;</item>
-/// <item>four streets of betting, the first after that, then one after each card dealt face up (the third, fourth and
-///   fifth); the ante is the first street's bet. In each, the seat whose cards face up are the best bets first, then the
-///   others in seat order: "Xem" (check) when they have the street's bet, "Theo" (call) up to it, "Tố" (raise) above it
-///   — 1 to 20 stakes above the call, or everything anybody could answer ("Tố tất") —, "Úp" (fold);</item>
+/// <item>a street of betting after each card dealt face up (the third, fourth and fifth), and, in Sunwin's version, one
+///   right after the cards are turned, whose bet is the ante; a version that bets from the third card deals it in the same
+///   step as the turn, the ante going into the pots (<see cref="XiToRuleSet.FirstBettingStreet"/>). In each street, the seat
+///   whose cards face up are the best bets first, then the others in seat order: "Xem" (check) when they have the street's
+///   bet, "Theo" (call) up to it, "Tố" (raise) above it — up to the version's cap above the call
+///   (<see cref="XiToRuleSet.MostRaiseStakes"/>: 20 stakes in Sunwin's), or everything anybody could answer ("Tố tất") —,
+///   "Úp" (fold);</item>
 /// <item>a street ends when every seat still in that can act has acted and has the street's bet, raised again as often
 ///   as the chips allow;</item>
-/// <item>a seat left alone takes everything; after the fourth street — or as soon as fewer than two seats can bet, the
+/// <item>a seat left alone takes everything; after the last street — or as soon as fewer than two seats can bet, the
 ///   cards left being dealt out — the hands are shown and each pot goes to the best hand among the seats that put in up to
 ///   it (<see cref="Settlement"/>).</item>
 /// </list>
@@ -410,10 +427,7 @@ public readonly record struct RaiseRange(long Least, long Most, long AllIn)
 /// </summary>
 public static class Round
 {
-    /// <summary>A raise adds twenty stakes above the call at the most — unless it is everything ("Số tiền tố thêm giới hạn từ 1-20 lần tiền cược của bàn").</summary>
-    public const int MostRaiseStakes = 20;
-
-    /// <summary>The streets of betting of a round.</summary>
+    /// <summary>The last street, by the cards each seat has face up: every version bets it.</summary>
     public const int Streets = 4;
 
     public static RoundStart Start(RoundSetup setup)
@@ -431,7 +445,8 @@ public static class Round
 
     /// <summary>
     /// A seat chooses which of its two first cards to turn face up (the client's <c>805 {cs}</c>). Nobody learns it until
-    /// every seat chose; the last choice turns them all and opens the first street.
+    /// every seat chose; the last choice turns them all and opens the betting: in the first street, or — under a version that
+    /// bets from the third card — in the second, its card dealt in the same step.
     /// </summary>
     public static MoveResult Reveal(XiToRoundState state, int seat, long code, bool byMachine = false)
     {
@@ -479,11 +494,19 @@ public static class Round
             return new MoveResult(finished, Refusal: null, [chosen, new CardsRevealed(turned, null), new RoundFinished(finished.Outcome!)]);
         }
 
-        var first = Opener(seats, street: 1);
-        return new MoveResult(
-            new XiToRoundState(state.Setup, seats, RoundPhase.Betting, state.Street, first, state.MaxBet, outcome: null),
-            Refusal: null,
-            [chosen, new CardsRevealed(turned, first)]);
+        if (state.Setup.Rules.FirstBettingStreet == state.Street)
+        {
+            var first = Opener(seats, state.Street);
+            return new MoveResult(
+                new XiToRoundState(state.Setup, seats, RoundPhase.Betting, state.Street, first, state.MaxBet, outcome: null),
+                Refusal: null,
+                [chosen, new CardsRevealed(turned, first)]);
+        }
+
+        // The version bets from the third card: nobody bets on the cards turned. The next card goes face up at once, the ante
+        // into the pots as a street's bets do, with no move that closed the street.
+        var dealt = NextStreet(state.Setup, seats, state.Street + 1, closing: null);
+        return new MoveResult(dealt.State, Refusal: null, [chosen, new CardsRevealed(turned, null), .. dealt.Events]);
     }
 
     /// <summary>
@@ -680,9 +703,8 @@ public static class Round
         };
     }
 
-    // The street is over. A seat left alone takes everything; after the fourth street, or when fewer than two seats can
-    // bet, the hands are shown — the cards of the streets not played dealt out; otherwise the next card goes face up to
-    // every seat still in and the next street opens with the best cards face up.
+    // The street is over. A seat left alone takes everything; after the last street, or when fewer than two seats can
+    // bet, the hands are shown — the cards of the streets not played dealt out; otherwise the next street is dealt.
     private static MoveResult EndStreet(XiToRoundState state, ImmutableArray<SeatState> seats, long maxBet, LastMove closing)
     {
         if (seats.Count(s => !s.Folded) == 1 || state.Street == Streets || seats.Count(s => s.CanBet) < 2)
@@ -691,7 +713,13 @@ public static class Round
             return new MoveResult(finished, Refusal: null, [new RoundFinished(finished.Outcome!)]);
         }
 
-        var street = state.Street + 1;
+        return NextStreet(state.Setup, seats, state.Street + 1, closing);
+    }
+
+    // The next card goes face up to every seat still in, the bets of the street that ended go into the pots, and the new
+    // street opens with the best cards face up. Two seats at least can bet.
+    private static MoveResult NextStreet(RoundSetup setup, ImmutableArray<SeatState> seats, int street, LastMove? closing)
+    {
         ImmutableArray<SeatState> next =
         [
             .. seats.Select(s => s with
@@ -703,7 +731,7 @@ public static class Round
         ];
         var first = Opener(next, street);
         return new MoveResult(
-            new XiToRoundState(state.Setup, next, RoundPhase.Betting, street, first, maxBet: 0, outcome: null),
+            new XiToRoundState(setup, next, RoundPhase.Betting, street, first, maxBet: 0, outcome: null),
             Refusal: null,
             [
                 new StreetDealt(
@@ -746,8 +774,9 @@ public static class Round
     }
 
     // The client offers what it computes in setBetsListView (AlonePokerRaisePopup.ts:151-164): above the call, up to what
-    // the seat has after it — cut to what the richest other seat still in could answer —, in steps of the stake. The rule
-    // sheet caps a raise at twenty stakes above the call; everything anybody could answer stays allowed ("Tố tất cả").
+    // the seat has after it — cut to what the richest other seat still in could answer —, in steps of the stake. A version
+    // may cap a raise above the call (Sunwin's rule sheet: twenty stakes); everything anybody could answer stays allowed
+    // ("Tố tất cả").
     private static RaiseRange? RaiseRangeOf(XiToRoundState state, SeatState acting)
     {
         long AfterCall(SeatState seat) => seat.Remaining - (state.MaxBet - seat.StreetBet);
@@ -760,7 +789,8 @@ public static class Round
         }
 
         var stake = state.Setup.Stake;
-        return new RaiseRange(Math.Min(stake, allIn), Math.Min(stake * MostRaiseStakes, allIn), allIn);
+        var most = state.Setup.Rules.MostRaiseStakes is { } cap ? Math.Min(stake * cap, allIn) : allIn;
+        return new RaiseRange(Math.Min(stake, allIn), most, allIn);
     }
 
     // A seat must act when it can, and either is below the street's bet — as every other seat is after a raise — or has

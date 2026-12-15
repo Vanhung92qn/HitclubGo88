@@ -58,6 +58,11 @@ public sealed class SuperExpertBrain(int bluffPercent = SuperExpertBrain.Default
     private const long LastFloatStakes = 1;
     private const int LastFloatOneIn = 10;
 
+    // The most stakes a bot reckons a person holding a full house or better goes along with in a street: the bot's own choice,
+    // NOT a rule. Sunwin's cap on a raise (twenty stakes) was its model when it was set, and it stays so in every version — a
+    // version without a cap (XiToRuleSet.MostRaiseStakes null) does not change how the bot reads a person.
+    private const long PersonPaysMostStakes = 20;
+
     /// <summary>Which card a seat turns up, as a player does: the lower most times, keeping the higher hidden, but not every time.</summary>
     public static Card Reveal(Card first, Card second, IShuffleSource random)
     {
@@ -198,7 +203,7 @@ public sealed class SuperExpertBrain(int bluffPercent = SuperExpertBrain.Default
         HandKind.TwoPair => 4,
         HandKind.Triple => 8,
         HandKind.Straight or HandKind.Flush => 12,
-        _ => Round.MostRaiseStakes,
+        _ => PersonPaysMostStakes,
     };
 
     // A number a little above or below, as a person's bets are: three quarters to five quarters of it, one at the least.

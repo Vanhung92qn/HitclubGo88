@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Games.XiTo;
+using Games.XiTo.CappedFourStreets;
 using Platform.GameHost.Games.XiTo;
 using Platform.GameHost.Tables;
 using Platform.GameHost.Tests.Tables;
@@ -843,7 +844,7 @@ public sealed class XiToTableRunTests
         /// </summary>
         private RoundTruth Truth(SettleRequest settle, HoldRequest hold)
         {
-            var record = XiToRoundTranscript.Decode(settle.Record.Span);
+            var record = XiToRoundTranscript.Decode(settle.Record.Span, CappedFourStreetsRules.Rules);
             var state = Round.Start(record.Setup).State;
             var foldedIn = new Dictionary<int, int>();
             foreach (var step in record.Steps)

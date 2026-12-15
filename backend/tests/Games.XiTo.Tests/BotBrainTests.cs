@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Games.XiTo.CappedFourStreets;
 using static Games.XiTo.Tests.TestCards;
 
 namespace Games.XiTo.Tests;
@@ -369,7 +370,7 @@ public sealed class BotBrainTests(ITestOutputHelper output)
     private static XiToRoundState Dealt(int seats, IShuffleSource random, Func<int, ISeatBrain>? brainOf = null)
     {
         var chips = Enumerable.Range(0, seats).ToImmutableDictionary(seat => seat, _ => 50 * Stake);
-        var state = Round.Start(new RoundSetup(Deal.Shuffle([.. Enumerable.Range(0, seats)], random), chips, Stake, 200)).State;
+        var state = Round.Start(new RoundSetup(CappedFourStreetsRules.Rules, Deal.Shuffle([.. Enumerable.Range(0, seats)], random), chips, Stake, 200)).State;
         foreach (var seat in state.Seats)
         {
             var up = brainOf is null ? SuperExpertBrain.Reveal(seat.Cards[0], seat.Cards[1], random) : brainOf(seat.Seat).Reveal(seat.Cards[0], seat.Cards[1], random);
@@ -392,7 +393,8 @@ public sealed class BotBrainTests(ITestOutputHelper output)
             view.MaxBet,
             view.Pots.Sum(pot => pot.Amount) + view.StreetBet + view.Others.Sum(other => other.StreetBet),
             [.. view.Others.Select(other => new Opponent(other.Seat, other.Remaining, other.StreetBet, other.Folded, other.UpCards))],
-            raises[seat]);
+            raises[seat],
+            state.Setup.Rules);
     }
 
     private static Dictionary<long, SeenHand> Truth(XiToRoundState state, int seat, Func<int, bool> isPerson) =>
@@ -404,7 +406,7 @@ public sealed class BotBrainTests(ITestOutputHelper output)
         new(id, remaining, streetBet, Folded: false, upCards);
 
     private static SeatMemory Memory(ImmutableArray<Card> cards, ImmutableArray<Opponent> others, long maxBet = 0, long pot = 2 * Stake, int raises = 0) =>
-        new(cards[0], [.. cards.Skip(1)], 50 * Stake, 0, Stake, maxBet, pot, others, raises);
+        new(cards[0], [.. cards.Skip(1)], 50 * Stake, 0, Stake, maxBet, pot, others, raises, CappedFourStreetsRules.Rules);
 
     private static Dictionary<long, SeenHand> Sees(ImmutableArray<Card> cards) => new() { [7] = new SeenHand(cards, IsPerson: true) };
 }

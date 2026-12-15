@@ -58,7 +58,8 @@ public sealed class XiToRoundTranscript
     ///          a raise: 8 bytes, what it put in above a call · a reveal: 1 byte, the card's code
     /// </code>
     /// A round has ONE spelling: a reading takes nothing else (seats out of order, an unknown kind, bytes left over). A
-    /// change of these bytes is a new format number, never a new meaning of this one.
+    /// change of these bytes is a new format number, never a new meaning of this one. The version's rules are not in the
+    /// bytes: the round's game id names them (<see cref="XiToVariants"/>), and a reading is given them (<see cref="Decode"/>).
     /// </summary>
     public const short Format = 1;
 
@@ -189,9 +190,13 @@ public sealed class XiToRoundTranscript
         return bytes;
     }
 
-    /// <summary>Reads bytes of <see cref="Format"/>; anything that is not exactly one transcript's spelling is refused.</summary>
-    public static XiToRoundTranscript Decode(ReadOnlySpan<byte> bytes)
+    /// <summary>
+    /// Reads bytes of <see cref="Format"/> of a round played under <paramref name="rules"/> — its version's, by the round's
+    /// game id; anything that is not exactly one transcript's spelling is refused.
+    /// </summary>
+    public static XiToRoundTranscript Decode(ReadOnlySpan<byte> bytes, XiToRuleSet rules)
     {
+        ArgumentNullException.ThrowIfNull(rules);
         var at = 0;
         var count = Take(bytes, ref at, 1)[0];
         if (count is < Deal.MinimumPlayers or > Deal.MaximumPlayers)
@@ -225,7 +230,7 @@ public sealed class XiToRoundTranscript
         RoundSetup setup;
         try
         {
-            setup = new RoundSetup(new Deal(seats), chips, stake, rake);
+            setup = new RoundSetup(rules, new Deal(seats), chips, stake, rake);
         }
         catch (ArgumentException invalid)
         {

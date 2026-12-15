@@ -6,6 +6,7 @@ using Platform.GameHost.Tables;
 using Platform.Protocol.Tables;
 using Platform.Protocol.XiTo;
 using XiToRules = Games.XiTo;
+using SunwinXiToRules = Games.XiTo.CappedFourStreets.CappedFourStreetsRules;
 
 namespace Platform.GameHost.Games.XiTo;
 
@@ -95,7 +96,8 @@ internal sealed class XiToGame : ITableGame, ISteerableDeal
         ArgumentNullException.ThrowIfNull(request);
         var deal = (XiToRules.Deal)drawn;
         var chips = request.Seats.Select((dealt, at) => (dealt.Seat, Chips: request.Chips[at])).ToDictionary(seat => seat.Seat, seat => seat.Chips);
-        return XiToRound.Dealt(request, new RoundSetup(deal, chips, request.Stake, Rules.RakeBasisPoints));
+        // Sunwin's version only: Hitclub's and Go88's (2007) is seated with the host's step of it (docs/cong/SO-LUAT-NHOM-A.md §16).
+        return XiToRound.Dealt(request, new RoundSetup(SunwinXiToRules.Rules, deal, chips, request.Stake, Rules.RakeBasisPoints));
     }
 
     /// <summary>EXACT: two seats' strengths compare as their five cards do at a showdown (<see cref="Hand.Key"/>).</summary>

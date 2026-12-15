@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text.Json.Nodes;
 using Games.XiTo;
+using Games.XiTo.CappedFourStreets;
 using Platform.GameHost.CardBots;
 using Platform.GameHost.Games.XiTo;
 using Platform.GameHost.Tables;
@@ -142,6 +143,7 @@ public sealed class XiToBotPlayerTests
     public void Back_in_a_round_it_chooses_at_once_and_reads_the_table_from_the_snapshot()
     {
         var setup = new RoundSetup(
+            CappedFourStreetsRules.Rules,
             new Deal([new SeatCards(0, Hand5("A♠ A♣ 7♠ 8♠ 9♠")), new SeatCards(1, Hand5("K♠ 9♦ 7♣ 8♣ 9♣"))]),
             new Dictionary<int, long> { [0] = BuyIn, [1] = BuyIn },
             Stake,
@@ -181,7 +183,7 @@ public sealed class XiToBotPlayerTests
             var count = random.Next(Deal.MinimumPlayers, Deal.MaximumPlayers + 1);
             var numbers = Enumerable.Range(0, Deal.MaximumPlayers).OrderBy(_ => random.Next()).Take(count).Order().ToArray();
             var chips = numbers.ToDictionary(seat => seat, _ => random.Next(4) == 0 ? Stake * random.Next(1, 4) : Stake * random.Next(4, 101));
-            var setup = new RoundSetup(Deal.Shuffle(numbers, new Seeded(random.Next())), chips, Stake, 200);
+            var setup = new RoundSetup(CappedFourStreetsRules.Rules, Deal.Shuffle(numbers, new Seeded(random.Next())), chips, Stake, 200);
             ImmutableArray<DealtSeat> seats = [.. numbers.Select(seat => new DealtSeat(seat, 100 + seat))];
             var bots = numbers.ToDictionary(seat => seat, seat => new XiToBotPlayer(100 + seat, new Wild(random.Next()), new CryptoShuffleSource(), BuyIn));
             var table = XiToTables.Of(Stake, TablePhase.Waiting, [.. numbers.Select(seat => XiToTables.Seat(100 + seat, seat, 1_000_000, chips[seat]))]);

@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Games.XiTo;
+using Games.XiTo.CappedFourStreets;
 using Platform.GameHost.Games.XiTo;
 using Platform.GameHost.Tables;
 using Platform.Protocol.Tables;
@@ -203,7 +204,7 @@ public sealed class XiToGameTests
 
         // The record plays the round again to the same end.
         Assert.Equal(XiToRoundTranscript.Format, end.Record.Format);
-        var replayed = XiToRoundTranscript.Decode(end.Record.Bytes.Span).Replay().Outcome!;
+        var replayed = XiToRoundTranscript.Decode(end.Record.Bytes.Span, CappedFourStreetsRules.Rules).Replay().Outcome!;
         Assert.Equal(end.Seats.Select(seat => (seat.Seat, seat.Net, seat.RakePaid)), replayed.Seats.Select(seat => (seat.Seat, seat.Net, seat.RakePaid)));
 
         // The settlement wrote each seat's chips after it and the main balance its lock read: m, mX and rM are those. Each
@@ -331,5 +332,21 @@ public sealed class XiToGameTests
                 }
             }
         }
+    }
+
+    [Fact]
+    public void A_street_no_move_closed_is_never_told_on_the_wire_while_only_Sunwins_version_is_seated()
+    {
+        // Hitclub's and Go88's version (2007) deals the third card with the cards turned: its street has no closing move. Only
+        // Sunwin's version is seated yet, which closes every street with a move (its golden record and every table run here
+        // tell each 803 through the frame below); the frame refuses the other rather than tell a move nobody made.
+        var deal = new Deal([new SeatCards(0, [.. H("A♠ 7♣ 7♦ 9♠ T♥").Select(code => new Card(code))]), new SeatCards(1, [.. H("8♦ K♣ 8♣ 9♦ J♥").Select(code => new Card(code))])]);
+        var state = Round.Start(new RoundSetup(global::Games.XiTo.UncappedThreeStreets.UncappedThreeStreetsRules.Rules, deal, new Dictionary<int, long> { [0] = 5_000, [1] = 5_000 }, 100, 200)).State;
+        state = Round.Reveal(state, 0, C("A♠")).State;
+        var street = Assert.IsType<StreetDealt>(Round.Reveal(state, 1, C("8♦")).Events[^1]);
+        Assert.Null(street.Closing);
+
+        var frame = new StreetFrame(street, [new DealtSeat(0, 1001), new DealtSeat(1, 1002)]);
+        Assert.Throws<InvalidOperationException>(frame.ToWire);
     }
 }

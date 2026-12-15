@@ -285,7 +285,7 @@ public static class CardReplays
             return Unread($"Bản chép ván Xì Tố dạng {format} không đọc ở đây (chỉ dạng {XiTo.XiToRoundTranscript.Format}).");
         }
 
-        var transcript = XiTo.XiToRoundTranscript.Decode(record);
+        var transcript = XiTo.XiToRoundTranscript.Decode(record, XiTo.CappedFourStreets.CappedFourStreetsRules.Rules);
         var setup = transcript.Setup;
         var deal = setup.Deal.Seats.Select(s => new ReplaySeat(s.Seat, Codes(s.Cards.Select(c => c.Code)), setup.Chips[s.Seat])).ToList();
         var streets = Streets(transcript.Steps.Length, k => new XiTo.XiToRoundTranscript(setup, transcript.Steps[..k]).Replay().Street);

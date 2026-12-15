@@ -23,7 +23,8 @@ public readonly record struct Opponent(long PlayerId, long Remaining, long Stree
 /// <param name="Pot">Everything put in so far, by every seat, those that folded too.</param>
 /// <param name="Opponents">Every other seat dealt in.</param>
 /// <param name="Raises">How many times this seat has raised in the round.</param>
-public sealed record SeatMemory(Card Hole, ImmutableArray<Card> UpCards, long Remaining, long StreetBet, long Stake, long MaxBet, long Pot, ImmutableArray<Opponent> Opponents, int Raises)
+/// <param name="Rules">The version the table plays: the cap on a raise is its (<see cref="XiToRuleSet.MostRaiseStakes"/>).</param>
+public sealed record SeatMemory(Card Hole, ImmutableArray<Card> UpCards, long Remaining, long StreetBet, long Stake, long MaxBet, long Pot, ImmutableArray<Opponent> Opponents, int Raises, XiToRuleSet Rules)
 {
     /// <summary>The street being played, 1 to 4.</summary>
     public int Street => UpCards.Length;
@@ -33,8 +34,9 @@ public sealed record SeatMemory(Card Hole, ImmutableArray<Card> UpCards, long Re
 
     /// <summary>
     /// The raises the seat may make now, by what everybody can see — the rules' own reckoning (<see cref="Round.RaiseRange"/>):
-    /// above the call, up to what the seat has after it, cut to what the richest other seat still in could answer; 1 to 20
-    /// stakes, or everything anybody could answer. Null when it may raise nothing.
+    /// above the call, up to what the seat has after it, cut to what the richest other seat still in could answer; up to the
+    /// version's cap (<see cref="XiToRuleSet.MostRaiseStakes"/>), or everything anybody could answer. Null when it may raise
+    /// nothing.
     /// </summary>
     public RaiseRange? RaiseRange
     {
@@ -42,7 +44,13 @@ public sealed record SeatMemory(Card Hole, ImmutableArray<Card> UpCards, long Re
         {
             var answerable = Opponents.Where(opponent => !opponent.Folded).Select(opponent => opponent.Remaining - (MaxBet - opponent.StreetBet)).DefaultIfEmpty(0).Max();
             var allIn = Math.Min(Remaining - (MaxBet - StreetBet), answerable);
-            return allIn <= 0 ? null : new RaiseRange(Math.Min(Stake, allIn), Math.Min(Stake * Round.MostRaiseStakes, allIn), allIn);
+            if (allIn <= 0)
+            {
+                return null;
+            }
+
+            var most = Rules.MostRaiseStakes is { } cap ? Math.Min(Stake * cap, allIn) : allIn;
+            return new RaiseRange(Math.Min(Stake, allIn), most, allIn);
         }
     }
 }

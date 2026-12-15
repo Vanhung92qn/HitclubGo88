@@ -1,3 +1,4 @@
+using Games.XiTo.CappedFourStreets;
 using static Games.XiTo.Tests.TestCards;
 
 namespace Games.XiTo.Tests;
@@ -19,7 +20,7 @@ public sealed class RoundTests
     [Fact]
     public void The_deal_takes_the_ante_and_shows_each_seat_its_two_first_cards_only()
     {
-        var start = Round.Start(new RoundSetup(ThreeSeats, ThreeSeats.SeatNumbers.ToDictionary(s => s, _ => Chips), Stake, 0));
+        var start = Round.Start(new RoundSetup(CappedFourStreetsRules.Rules, ThreeSeats, ThreeSeats.SeatNumbers.ToDictionary(s => s, _ => Chips), Stake, 0));
         var state = start.State;
         Assert.Equal(RoundPhase.Reveal, state.Phase);
         Assert.Equal(1, state.Street);

@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Globalization;
+using Games.XiTo.CappedFourStreets;
 
 namespace Games.XiTo.Tests;
 
@@ -61,11 +62,11 @@ internal static class TestCards
     /// <summary>A deal of the given cards (five each, in the order the seat gets them) to seats 0, 1, 2…</summary>
     public static Deal DealOf(params string[] seats) => new(seats.Select((cards, seat) => new SeatCards(seat, Cs(cards))));
 
-    /// <summary>A round dealt from <paramref name="deal"/>, every seat with the same chips unless given.</summary>
-    public static XiToRoundState Started(Deal deal, long stake, long chips, int rakeBasisPoints = 0, IReadOnlyDictionary<int, long>? chipsBySeat = null)
+    /// <summary>A round dealt from <paramref name="deal"/>, every seat with the same chips unless given, under Sunwin's rules unless given.</summary>
+    public static XiToRoundState Started(Deal deal, long stake, long chips, int rakeBasisPoints = 0, IReadOnlyDictionary<int, long>? chipsBySeat = null, XiToRuleSet? rules = null)
     {
         var all = chipsBySeat ?? deal.SeatNumbers.ToImmutableDictionary(seat => seat, _ => chips);
-        return Round.Start(new RoundSetup(deal, all, stake, rakeBasisPoints)).State;
+        return Round.Start(new RoundSetup(rules ?? CappedFourStreetsRules.Rules, deal, all, stake, rakeBasisPoints)).State;
     }
 
     /// <summary>Every seat turns up the card written first in its deal ("the first of its two").</summary>

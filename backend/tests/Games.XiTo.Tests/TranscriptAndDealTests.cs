@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using Games.XiTo.CappedFourStreets;
 using static Games.XiTo.Tests.TestCards;
 
 namespace Games.XiTo.Tests;
@@ -33,7 +34,7 @@ public sealed class XiToRoundTranscriptTests
     [Fact]
     public void A_record_reads_back_to_the_same_bytes_and_plays_the_round_again()
     {
-        var setup = new RoundSetup(TwoSeats, new Dictionary<int, long> { [0] = 5_000, [1] = 2_000 }, 100, 200);
+        var setup = new RoundSetup(CappedFourStreetsRules.Rules, TwoSeats, new Dictionary<int, long> { [0] = 5_000, [1] = 2_000 }, 100, 200);
         var transcript = new XiToRoundTranscript(setup)
             .With(RecordedStep.Revealing(1, C("10♣")))
             .With(RecordedStep.Timeout)
@@ -42,7 +43,7 @@ public sealed class XiToRoundTranscriptTests
 
         var bytes = transcript.Encode();
         Assert.Equal(1 + (2 * 14) + 10 + 2 + (2 + 1) + 2 + (2 + 8) + 2, bytes.Length);
-        Assert.Equal(bytes, XiToRoundTranscript.Decode(bytes).Encode());
+        Assert.Equal(bytes, XiToRoundTranscript.Decode(bytes, CappedFourStreetsRules.Rules).Encode());
 
         // Seat 0 timed out: the lower of A♠ 7♣ went up and A♠ stays its hole. 10♣ beats 7♣: seat 1 opens, all in; seat 0
         // calls and nobody else can bet, so the rest is dealt out.
@@ -56,33 +57,33 @@ public sealed class XiToRoundTranscriptTests
     [Fact]
     public void Anything_but_one_records_spelling_is_refused()
     {
-        var setup = new RoundSetup(TwoSeats, new Dictionary<int, long> { [0] = 5_000, [1] = 5_000 }, 100, 0);
+        var setup = new RoundSetup(CappedFourStreetsRules.Rules, TwoSeats, new Dictionary<int, long> { [0] = 5_000, [1] = 5_000 }, 100, 0);
         var bytes = new XiToRoundTranscript(setup).With(RecordedStep.Revealing(0, C("A♠"))).Encode();
 
-        Assert.Throws<FormatException>(() => XiToRoundTranscript.Decode([.. bytes, 0]));
-        Assert.Throws<FormatException>(() => XiToRoundTranscript.Decode(bytes.AsSpan(0, bytes.Length - 1)));
+        Assert.Throws<FormatException>(() => XiToRoundTranscript.Decode([.. bytes, 0], CappedFourStreetsRules.Rules));
+        Assert.Throws<FormatException>(() => XiToRoundTranscript.Decode(bytes.AsSpan(0, bytes.Length - 1), CappedFourStreetsRules.Rules));
 
         var twoOfClubs = bytes.ToArray();
         twoOfClubs[2] = 5;   // seat 0's first card, coded as a two
-        Assert.Throws<FormatException>(() => XiToRoundTranscript.Decode(twoOfClubs));
+        Assert.Throws<FormatException>(() => XiToRoundTranscript.Decode(twoOfClubs, CappedFourStreetsRules.Rules));
 
         var unknownKind = bytes.ToArray();
         unknownKind[^2] = 9;
-        Assert.Throws<FormatException>(() => XiToRoundTranscript.Decode(unknownKind));
+        Assert.Throws<FormatException>(() => XiToRoundTranscript.Decode(unknownKind, CappedFourStreetsRules.Rules));
 
         var machineReveal = bytes.ToArray();
         machineReveal[^3] |= 0x80;   // a seat's own choice marked as the machine's: the machine only chooses on a timeout
-        Assert.Throws<FormatException>(() => XiToRoundTranscript.Decode(machineReveal));
+        Assert.Throws<FormatException>(() => XiToRoundTranscript.Decode(machineReveal, CappedFourStreetsRules.Rules));
 
         var noSteps = bytes[..^3];
         BinaryPrimitives.WriteUInt16LittleEndian(noSteps.AsSpan(noSteps.Length - 2), 0);
-        Assert.Empty(XiToRoundTranscript.Decode(noSteps).Steps);
+        Assert.Empty(XiToRoundTranscript.Decode(noSteps, CappedFourStreetsRules.Rules).Steps);
     }
 
     [Fact]
     public void A_step_the_rules_refuse_does_not_replay()
     {
-        var setup = new RoundSetup(TwoSeats, new Dictionary<int, long> { [0] = 5_000, [1] = 5_000 }, 100, 0);
+        var setup = new RoundSetup(CappedFourStreetsRules.Rules, TwoSeats, new Dictionary<int, long> { [0] = 5_000, [1] = 5_000 }, 100, 0);
         var transcript = new XiToRoundTranscript(setup, [RecordedStep.Of(0, Move.Check, byMachine: false)]);
         Assert.Throws<FormatException>(() => transcript.Replay());
         Assert.Throws<ArgumentException>(() => new XiToRoundTranscript(setup, [new RecordedStep(StepKind.Reveal, 0, 0, null, false)]));
