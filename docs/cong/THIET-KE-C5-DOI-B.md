@@ -506,6 +506,89 @@ Việc sau (theo dõi):
 - Go88: không còn việc (2 ảnh + 6 ô mặc định có tên giữ nguyên tới khi có ảnh đúng kiểu Go88).
 - Bản client nào đổi tệp sảnh: chép tệp mới vào Api, đổi sha256 ở mã và bài test (luật ở VA-CLIENT).
 
+### 2.12 Đồng hồ hũ sảnh của 324 — `BCR_BIGWIN_JP_GRAND` (plan 15/12, chờ lead cổng duyệt)
+
+Lead cổng đã duyệt hướng (§8.1 câu 8): số lấy từ quỹ 324, phát trong khung 10000, dòng hũ mang số thật (bài học L4d). Mục này là dây và
+cách làm. LVC = `T589/LobbyViewController.ts`, WMH = `WSMiniGamesHandle.ts` (G `T642`, H `T643`). Dòng ghi G / H khi hai client khác dòng.
+
+Dây:
+- **Khoá**: `lctp_baccarat_77778` ↔ `jackpotKeys ["BCR_BIGWIN_JP_GRAND"]`, `indexKey "0"` (`T588/JackpotConfigManager.ts:158-161`, G = H). Không
+  ô C5 nào khác có khoá. `configJackpotsNode_c1fc081d.json` của cả hai client không có dòng `BCR` / `lctp` ⇒ bảng "Nổ hũ" không hiện 324,
+  chỉ ô sảnh hiện.
+- **Khung**: 10000 trên socket mini. WMH:151: `Js` có phần tử ⇒ `addListJackPot(Js)` (Hitclub phát thêm `GetJackpotData`); `Js` rỗng ⇒
+  `onUpdateSlotJackPot(e.JsKt)` = `LVC.updateSlotJackpot(t, false)` (gắn ở LVC:814 G / :804 H). Hàm đó (LVC:1155-1172 G / :1149-1166 H) chạy
+  `t.replace("\\", "")` rồi `JSON.parse(t)` ⇒ **`JsKt` phải là CHUỖI** chứa một đối tượng `{<id ô>: {<khoá>: số}}`. Nếu gửi chung một khung
+  với các dòng `Js` thì `JsKt` không bao giờ được đọc ⇒ phải là khung riêng: `[5, {cmd:10000, Js:[], JsKt:"{\"lctp_baccarat_77778\":{\"BCR_BIGWIN_JP_GRAND\":N}}"}]`.
+- **Đọc số**: `getJackpotSlotData` (LVC:1107 G / :1101 H) lấy `Number(o[key])`; khoá thiếu hoặc 0 ⇒ −1 ⇒ bị `getJackpotListByBetLevel` bỏ
+  (≥ 0) ⇒ nhãn giữ nguyên. `updateJackpotWithGameIdLobby` (LVC:1118 G / :1112 H) cần `mapClickLobby.get(id)` và ô không "sắp ra mắt", rồi chạy
+  số lên (`runAnimationMoneyWithColom`, `T024/GameUtils.ts:280`: lần đầu 1 s, sau đó 6 s; cùng số ⇒ đặt thẳng, không nháy).
+- **Chỗ khác đọc 10000**: `JackpotsNode` → `JackpotContent.onReceiveMessageMiniGame` (`T588/JackpotContent.ts:39-50`) chặn `Js` rỗng;
+  `JackpotsNode.updateSlotJackpot` chỉ đọc khoá đã khai báo. Mọi chỗ khác đọc `.Js` là lệnh 1300 / 1304 / 1500 / 1504 (KimCuong, Minipoker,
+  CaoThap, Plinko, SlotCandy, SF, AVG, ThanTai). `WSLiveGameHandle.ts:94` là socket Live. ⇒ một khung `Js` rỗng không xoá gì.
+- **Ô**: `jackPotType "SingleLarge"` + `jackPot [{x, y}]` ⇒ prefab `JackPotSingleLarge` (`_frompack/JackPotSingleLarge_dc1b3311.prefab`: một
+  `cc.Label` "50,000,000", cỡ chữ 26, neo trái) đặt dưới ô (LVC:529-545 G / :560-574 H). `jackPotDefault` chỉ đọc khi ô "sắp ra mắt"
+  (LVC:568 H), nhưng khi đó đọc mà không kiểm ⇒ ta vẫn gửi `[""]` để không có ô nào thiếu trường này.
+- **Trước khi có số**, nhãn hiện "50,000,000" của prefab (đo e2e). Ô đóng gói chưa được báo số cũng hiện như vậy (ảnh e2e C7b: ô Tài Xỉu,
+  Xóc Đĩa ghi "$ 50,000,000"). Socket mini chỉ đăng ký 10001 sau khi đăng nhập. Hồ sơ đời B không phát `jackpot_url`
+  (`GameConfigManager.ts:894 G / :902 H`) ⇒ đường HTTP không chạy, chỉ còn socket.
+- **Vị trí** (e2e trên hai bản ứng viên `_build/*-1512`: hồ sơ C7b có thêm trường hũ cho ô 324, khung đưa qua đúng `WMH.onExtensionResponse`):
+  - Hitclub: ảnh `icon_tp_baccaratBigWin_big` (276 × 446) có sẵn hộp "$" ở đáy. Toạ độ `[-92, -141]` (bằng ô đóng gói `kts_9985` của
+    Hitclub) đặt "123,456,789" đúng trong hộp.
+  - Go88: ô 324 là ô mặc định (`addIconDefault`), không có hộp "$". Số đứng trần dưới tên ô; ở y −150 thì đè lên viền dưới.
+
+Nguồn số — cùng nghĩa với biểu tượng Live của Sunwin (`LiveJackpotIcons.ReadIconPoolsAsync`, `/api100/gameapi/public/jackpot/all`):
+- số là `game.live_round.jackpot_amount > 0` của ván mới nhất của 324, chỉ khi công tắc 324 mở;
+- không có số ⇒ không có mục. Không bao giờ bịa số 0.
+
+Đây cũng là đồng hồ bàn hiện (`jackpotAmounts`, `BaccaratLiveFrames.cs:101`), và là quỹ mà lần nổ chia ra (324 `ResultAmount`, V434).
+
+Đề xuất mã (không migration, không mốc EF, không dùng số V):
+1. `Platform.Protocol/Slots/SlotFrames`: thêm `LobbyKeyedJackpots(...)` dựng khung `{cmd:10000, Js:[], JsKt:<chuỗi>}`, kèm bản ghi
+   `LobbyKeyedJackpot(TileId, Key, Amount)`. Chuỗi viết bằng `JsonObject`; id ô và khoá là hằng, không có `\`.
+2. `ILobbyJackpotRows` thêm phần "có khoá":
+   - Sunwin `NoLobbyJackpotRows`: không có;
+   - đời B `SimmsJsonLobbyJackpotRows`: một mục 324 đọc như `LiveJackpotIcons` (lọc 324). Id ô lấy từ `C5GenerationBTables` (PageId của 324),
+     khoá là hằng kèm `file:dòng`.
+3. `SlotBoardState.Keyed`:
+   - `ReadAsync` so sánh cả `Keyed` (số đổi ⇒ phiên bản mới ⇒ đẩy);
+   - `AnyForTheLobby` tính cả `Keyed`;
+   - `LobbyFrames()` trả 0–2 khung: khung `Js` trước, khung `JsKt` sau. Zone sảnh (`SlotJackpotWatch`) và câu trả lời 10001 gửi cả hai,
+     theo cách các lệnh khác trả nhiều khung (`request.Connection.Enqueue(SocketConnection.Encode(...))`).
+4. Ô 324 trong `SimmsJsonLobby`, theo từng client (bản ghi `ClientLobby` thêm toạ độ hũ, có thể không có):
+   - Hitclub: `SingleLarge` tại `[-92, -141]`, `jackPotDefault [""]`;
+   - Go88: theo câu Q2.
+5. Dây Sunwin không đổi byte nào: không có mục có khoá thì khung như hôm nay.
+
+Câu cho lead cổng:
+- **Q1. Chưa có số** (công tắc 324 đóng, chưa ván nào ghi hũ, hoặc chưa đăng nhập): nhãn hiện "50,000,000" của prefab.
+  - (a) Chấp nhận. Server không gửi số nó không biết, giống ô đóng gói chưa được báo số. **Em nghiêng (a).**
+  - (b) Gửi `"0"` dạng chuỗi khi không có số (số 0 thì client bỏ qua) ⇒ nhãn hiện "0". Trái luật "không bịa số 0".
+  - Gắn hũ vào ô chỉ khi đã có số thì không làm được: hồ sơ dựng một lần, lúc khởi động.
+- **Q2. Go88**:
+  - (a) Không gắn đồng hồ (ô mặc định không có hộp "$"). **Em nghiêng (a).**
+  - (b) Gắn số trần dưới tên ô, toạ độ đo bằng e2e.
+- **Q3. Mỗi lần trạng thái đổi, gửi lại cả hai khung** (đơn giản; cùng số ⇒ nhãn đứng yên; ô Tài Xỉu đổi `lRs` khoảng mỗi phút ⇒ khung `JsKt`
+  lặp lại). Cách khác: chỉ gửi phần đổi, nhưng cần đếm phiên bản riêng cho từng phần. **Em nghiêng gửi cả hai.**
+
+Verify:
+- **GameHost, PostgreSQL thật, lọc theo tên bài, host đời B**:
+  - 324 mở, có ván ghi `jackpot_amount` ⇒ 10001 trả khung `Js` (Trên Dưới mở), rồi khung `JsKt` đúng từng ký tự;
+  - ván mới có số lớn hơn ⇒ khung được đẩy và mang số mới;
+  - 324 đóng ⇒ không có `JsKt` (cả lúc 10001 lẫn khi đẩy);
+  - chỉ có ván không ghi hũ ⇒ không có mục.
+- **Host Sunwin**: 324 mở, có số ⇒ 10001 trả đúng một khung như hôm nay.
+- **Protocol**: đọc chuỗi theo cách client đọc (bỏ `\` đầu tiên, `JSON.parse`, lấy số theo id ô / khoá).
+- **Api**: ô 324 Hitclub có `SingleLarge [-92, -141]`; ô Go88 theo Q2; các ô khác không đổi.
+- **Đột biến**:
+  - `JsKt` gửi dạng đối tượng thay vì chuỗi ⇒ đỏ;
+  - sai khoá ⇒ đỏ;
+  - bỏ lọc công tắc ⇒ đỏ;
+  - `ReadAsync` không so `Keyed` ⇒ không đẩy ⇒ đỏ;
+  - Sunwin nhận mục có khoá ⇒ đỏ;
+  - ô mất `jackPotType` ⇒ đỏ.
+- **e2e**: bản ứng viên Hitclub với hồ sơ do Api dựng. Khung lấy từ đúng byte bài GameHost in ra, đưa qua `WMH.onExtensionResponse`, rồi chụp
+  ảnh. Đếm vi phạm CSP, lỗi JS và số yêu cầu, so với lượt trước.
+
 ## 3. Luật: theo ảnh hay đề xuất
 
 Luật chủ 14/12 (`H:\giao-viec\hitgo-CHUNG.md` §9): ảnh luật có thì bắt buộc theo, không tự sửa; ảnh không có thì lead chốt.
@@ -612,7 +695,7 @@ prefab như vậy); xếp hạng `top/` và `top-jp/` (ngày, tuần theo lịch
 → verify: PG thật: ván của người chơi hiện, ván người khác không; `created_time_ts` đúng mili giây; tuần từ thứ Hai 00:00 Việt Nam. Đột biến:
 một nhánh trỏ sai gid ⇒ đỏ.
 
-**C7 — hồ sơ `c5Config`, Caddy, sảnh.** (C7a hồ sơ + Caddy: đã làm, §2.10; C7b ô sảnh: đã làm, §2.11.) `c5Config` 8 khoá (`xocdialbw`, `taixiujp`, `bauCua`, `rongHo`, `rouletteBigWin`, `sicboBigWin`,
+**C7 — hồ sơ `c5Config`, Caddy, sảnh.** (C7a hồ sơ + Caddy: đã làm, §2.10; C7b ô sảnh: đã làm, §2.11; đồng hồ hũ sảnh của 324: plan §2.12.) `c5Config` 8 khoá (`xocdialbw`, `taixiujp`, `bauCua`, `rongHo`, `rouletteBigWin`, `sicboBigWin`,
 `baccarat`, `baccarat2`), mỗi khoá đủ ô bundle đọc (`C5Config`, XD:7084-7213: `tableId, wsGame, urlSocketChat, urlLive, urlLivePath,
 urlApiAuthLive, minBet, maxBet, limitSessionIdle, balanceRequiredToChat, remainTimeLockBet, gameId`…), URL trỏ host cổng; Caddy cổng thêm
 `/ws/c5-live /ws/c5-chat` vào `@genbSockets` (`deploy/portal/Caddyfile:61`) + `DeployConsistencyTests`; ô sảnh theo §8 câu 5. → verify: bài hợp
