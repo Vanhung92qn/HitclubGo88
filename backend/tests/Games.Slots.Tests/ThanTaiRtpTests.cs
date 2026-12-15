@@ -1,5 +1,6 @@
 using System.Globalization;
 using Games.Slots.ThanTai;
+using Games.Slots.ThanTai.Classic;
 
 namespace Games.Slots.Tests;
 
@@ -55,7 +56,7 @@ public sealed class ThanTaiRtpTests
     [Fact]
     public void A_simulation_of_the_real_draws_meets_the_exact_return()
     {
-        var machine = new ThanTaiMachine();
+        var machine = new ThanTaiClassicMachine();
         int[] lines = [.. Enumerable.Range(0, LineCount)];
         Assert.Equal(TotalBet, machine.TotalBet(Stake, lines));
         var random = new SeededRandom(20261106);
@@ -163,8 +164,8 @@ public sealed class ThanTaiRtpTests
 
         public static Reckoning Exact()
         {
-            var table = ThanTaiMachine.Reel.Weights;
-            decimal total = ThanTaiMachine.Reel.Total;
+            var table = ThanTaiClassicMachine.Reel.Weights;
+            decimal total = ThanTaiClassicMachine.Reel.Total;
             decimal ways = 0;
             decimal rate = 0;
             decimal popWays = 0;
@@ -186,7 +187,7 @@ public sealed class ThanTaiRtpTests
                                 cells[2] = c;
                                 cells[3] = d;
                                 cells[4] = e;
-                                var read = ThanTaiMachine.Pays.Read(cells);
+                                var read = ThanTaiClassicMachine.Pays.Read(cells);
                                 if (read.Pops)
                                 {
                                     popWays += weight;
@@ -207,25 +208,25 @@ public sealed class ThanTaiRtpTests
             var lines = (double)(rate / (ways * PayRates.Scale));
 
             // The pop, over the grid: once a spin however many lines of five jackpot symbols it shows, every further one paid as
-            // four (ThanTaiMachine.Evaluate). A line pops exactly when its five cells hold the jackpot symbol itself: the real
+            // four (ThanTaiClassicMachine.Evaluate). A line pops exactly when its five cells hold the jackpot symbol itself: the real
             // read above agrees (popWays). Counted line by line, the pop would be the average NUMBER of such lines (the reckoning
             // before 2026-12-14), above the chance of one.
-            var jackpotChance = ThanTaiMachine.Reel.Weights.Single(entry => entry.Symbol == ThanTaiMachine.Jackpot).Weight / (double)total;
+            var jackpotChance = ThanTaiClassicMachine.Reel.Weights.Single(entry => entry.Symbol == ThanTaiGrid.Jackpot).Weight / (double)total;
             Assert.Equal((double)(popWays / ways), Math.Pow(jackpotChance, 5), 15);
-            var (popRate, furtherLines) = PopReckoning.Of(new ThanTaiMachine().Lines, LineGrid.Rows, [.. Enumerable.Repeat(jackpotChance, 5)]);
-            lines += furtherLines * ThanTaiMachine.Pays.RateOf(ThanTaiMachine.Jackpot, 4) / PayRates.Scale / LineCount;
+            var (popRate, furtherLines) = PopReckoning.Of(new ThanTaiClassicMachine().Lines, LineGrid.Rows, [.. Enumerable.Repeat(jackpotChance, 5)]);
+            lines += furtherLines * ThanTaiClassicMachine.Pays.RateOf(ThanTaiGrid.Jackpot, 4) / PayRates.Scale / LineCount;
 
-            var scatters = Counts(ThanTaiMachine.Scatter);
-            var cats = Counts(ThanTaiMachine.LuckyCat);
+            var scatters = Counts(ThanTaiGrid.Scatter);
+            var cats = Counts(ThanTaiGrid.LuckyCat);
             double freeSpins = 0;
             double triggers = 0;
             for (var n = 0; n < scatters.Length; n++)
             {
-                freeSpins += scatters[n] * ThanTaiMachine.FreeSpinsFor(n);
-                triggers += ThanTaiMachine.FreeSpinsFor(n) > 0 ? scatters[n] : 0;
+                freeSpins += scatters[n] * ThanTaiGrid.FreeSpinsFor(n);
+                triggers += ThanTaiGrid.FreeSpinsFor(n) > 0 ? scatters[n] : 0;
             }
 
-            var treasure = ThanTaiMachine.LuckyCatTreasure;
+            var treasure = ThanTaiGrid.LuckyCatTreasure;
             var prizes = Mean(treasure.Prizes, item => treasure.PrizeOf(item)!.Value);
             var length = Mean(treasure.Picks, picks => picks);
             double bonus = 0;
@@ -243,7 +244,7 @@ public sealed class ThanTaiRtpTests
         /// <summary>The chance of each count of a symbol over the fifteen cells, every cell drawn alike.</summary>
         private static double[] Counts(short symbol)
         {
-            var p = ThanTaiMachine.Reel.Weights.Single(entry => entry.Symbol == symbol).Weight / (double)ThanTaiMachine.Reel.Total;
+            var p = ThanTaiClassicMachine.Reel.Weights.Single(entry => entry.Symbol == symbol).Weight / (double)ThanTaiClassicMachine.Reel.Total;
             var counts = new double[16];
             for (var n = 0; n <= 15; n++)
             {

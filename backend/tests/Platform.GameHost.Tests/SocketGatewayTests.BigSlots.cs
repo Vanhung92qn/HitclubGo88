@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
 using Games.Slots;
-using Games.Slots.ThanTai;
+using Games.Slots.ThanTai.Classic;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
@@ -17,7 +17,7 @@ namespace Platform.GameHost.Tests;
 /// </summary>
 public sealed partial class SocketGatewayTests
 {
-    private const short ThanTai = ThanTaiMachine.Gid;
+    private const short ThanTai = ThanTaiClassicMachine.Gid;
 
     private const string ThanTaiSeeds = """{"gid":204,"J":500000,"aid":1,"b":100},{"gid":204,"J":5000000,"aid":1,"b":1000},{"gid":204,"J":50000000,"aid":1,"b":10000}""";
 
@@ -201,7 +201,7 @@ public sealed partial class SocketGatewayTests
         var player = await host.SignUpAsync(json ? "tttrial1j" : "tttrial1m", "tttrialshow1");
         await using var mini = await MiniGameAsync(host, player, json);
 
-        await TrialUntilEveryKindAsync(mini, () => ThanTaiSpin(10_000, ThanTaiLines, trial: true), new ThanTaiMachine(), 10_000);
+        await TrialUntilEveryKindAsync(mini, () => ThanTaiSpin(10_000, ThanTaiLines, trial: true), new ThanTaiClassicMachine(), 10_000);
 
         // Free spins held, then 1300: the trial starts afresh, and the next trial is no spin of them (a fresh award is 3, 6 or 18).
         long held = 0;

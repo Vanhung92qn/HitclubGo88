@@ -3,7 +3,7 @@ namespace Games.Slots.Tests;
 /// <summary>
 /// The jackpot of a line machine that pops at most once a spin, reckoned over the whole grid rather than line by line: the
 /// machine's Evaluate pops on the first line of five jackpot symbols and pays every further such line as four of them
-/// (ThanTaiMachine.Evaluate). Line by line, a spin with two such lines would count two pops, so the chance of "a pop" would be the
+/// (ThanTaiClassicMachine.Evaluate). Line by line, a spin with two such lines would count two pops, so the chance of "a pop" would be the
 /// average NUMBER of such lines, a little above the chance of at least one. Every cell is drawn on its own from its reel's
 /// table, so only which rows of each reel hold the jackpot symbol matters: each reel has 2^rows such sets, each with its chance.
 /// </summary>

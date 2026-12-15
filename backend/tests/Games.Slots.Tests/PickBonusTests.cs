@@ -5,7 +5,7 @@ namespace Games.Slots.Tests;
 /// <summary>The pick bonus and X2 of the big slots (docs/THIET-KE-SLOT-LON.md Q9, Q11), on Thần Tài's tables.</summary>
 public sealed class PickBonusTests
 {
-    private static readonly PickBonus Treasure = ThanTaiMachine.LuckyCatTreasure;
+    private static readonly PickBonus Treasure = ThanTaiGrid.LuckyCatTreasure;
 
     [Fact]
     public void The_multipliers_are_the_three_the_client_offers_for_the_bonus_symbols()
@@ -110,7 +110,7 @@ public sealed class PickBonusTests
         Assert.Equal(1, Gamble.Next(1));
         Assert.Equal(0, Gamble.Next(0));
         Assert.Throws<ArgumentOutOfRangeException>(() => Gamble.Next(-1));
-        Assert.Equal(5, ThanTaiMachine.X2.MostPicks);
+        Assert.Equal(5, ThanTaiGrid.X2.MostPicks);
     }
 
     [Fact]

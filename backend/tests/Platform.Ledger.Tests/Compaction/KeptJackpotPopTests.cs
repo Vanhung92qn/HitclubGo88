@@ -5,7 +5,7 @@ using Games.BanCa;
 using Games.Slots.Cc30;
 using Games.Slots.MiniPoker;
 using Games.Slots.NaTra;
-using Games.Slots.ThanTai;
+using Games.Slots.ThanTai.Classic;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using Npgsql;
@@ -48,7 +48,7 @@ public sealed class KeptJackpotPopTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await CompactionWorld.PlayAsync(db);
         var slots = await SlotWorld.CreateAsync(db, Ct);
-        await slots.OpenAsync(ThanTaiMachine.Gid, Ct);
+        await slots.OpenAsync(ThanTaiClassicMachine.Gid, Ct);
         var player = await slots.Players.PlayerAsync(Funds, Ct);
         var bot = await slots.BotAsync(Funds, Ct);
 
@@ -82,7 +82,7 @@ public sealed class KeptJackpotPopTests(PostgresFixture fixture)
         var clock = new SetClock(TimeProvider.System.GetUtcNow());
         var real = new SlotHistoryStore(db.App);
         var virtualToo = new SlotHistoryStore(db.App, new SlotVirtualBoards(db.App, clock, CompactionWorld.Calendar));
-        short[] games = [MiniPokerMachine.Gid, ThanTaiMachine.Gid];
+        short[] games = [MiniPokerMachine.Gid, ThanTaiClassicMachine.Gid];
         var before = new List<string>();
         foreach (var game in games)
         {
@@ -91,7 +91,7 @@ public sealed class KeptJackpotPopTests(PostgresFixture fixture)
         }
 
         Assert.StartsWith(string.Create(CultureInfo.InvariantCulture, $"{MiniPokerMachine.Gid} 4 | "), before[0], StringComparison.Ordinal);
-        Assert.StartsWith(string.Create(CultureInfo.InvariantCulture, $"{ThanTaiMachine.Gid} 4 | "), before[2], StringComparison.Ordinal);
+        Assert.StartsWith(string.Create(CultureInfo.InvariantCulture, $"{ThanTaiClassicMachine.Gid} 4 | "), before[2], StringComparison.Ordinal);
         Assert.NotEqual(before[2], before[3]);
 
         var summary = await world.Compactor().RunAsync("the tests", dryRun: false, Ct);
@@ -412,15 +412,15 @@ public sealed class KeptJackpotPopTests(PostgresFixture fixture)
             Assert.False((await slots.Store.SpinAsync(order, Ct)).Taken!.Jackpot);
         }
 
-        int[] lines = [.. Enumerable.Range(0, new ThanTaiMachine().Lines.Count)];
+        int[] lines = [.. Enumerable.Range(0, new ThanTaiClassicMachine().Lines.Count)];
         for (var i = 0; i < 2; i++)
         {
             await slots.OrderAsync(player, MiniPokerMachine.Gid, null, Ct);
             Assert.True((await slots.SpinAsync(player, MiniPokerMachine.Gid, 100, SlotWorld.OneLine, Ct)).Taken!.Jackpot);
 
             var popper = await slots.Players.PlayerAsync(Funds, Ct);
-            await slots.OrderAsync(popper, ThanTaiMachine.Gid, null, Ct);
-            Assert.True((await slots.Store.SpinAsync(await slots.SpinOrderAsync(popper, ThanTaiMachine.Gid, 100, lines, Ct), Ct)).Taken!.Jackpot);
+            await slots.OrderAsync(popper, ThanTaiClassicMachine.Gid, null, Ct);
+            Assert.True((await slots.Store.SpinAsync(await slots.SpinOrderAsync(popper, ThanTaiClassicMachine.Gid, 100, lines, Ct), Ct)).Taken!.Jackpot);
         }
     }
 

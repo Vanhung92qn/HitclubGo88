@@ -1,6 +1,6 @@
 using Games.Slots.HaiTac;
 using Games.Slots.MiniPoker;
-using Games.Slots.ThanTai;
+using Games.Slots.ThanTai.Classic;
 
 namespace Games.Slots.Tests;
 
@@ -16,7 +16,7 @@ public sealed class SlotVirtualBoardTests(ITestOutputHelper output)
     /// <summary>Mini Poker's hands that pay 100 stakes at the least.</summary>
     private static readonly string[] MiniPokerBigHands = ["Tứ Quý", "Thùng Phá Sảnh"];
 
-    public static TheoryData<short> Games => [MiniPokerMachine.Gid, 202, 219, ThanTaiMachine.Gid, 205, 218, HaiTacMachine.Gid];
+    public static TheoryData<short> Games => [MiniPokerMachine.Gid, 202, 219, ThanTaiClassicMachine.Gid, 205, 218, HaiTacMachine.Gid];
 
     private static DateTimeOffset DayStart(DateOnly day) => new(day.ToDateTime(TimeOnly.MinValue), TimeSpan.FromHours(7));
 
@@ -81,7 +81,7 @@ public sealed class SlotVirtualBoardTests(ITestOutputHelper output)
     [Fact]
     public void No_names_no_board_and_two_games_are_two_boards()
     {
-        var thanTai = SlotMachines.Of(ThanTaiMachine.Gid)!;
+        var thanTai = SlotMachines.Of(ThanTaiClassicMachine.Gid)!;
         var pool = new VirtualPool(100, 500_000, 0);
         var through = SlotVirtualBoard.Epoch.AddDays(60);
 

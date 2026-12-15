@@ -1,7 +1,7 @@
 using Games.Slots.Avenger;
 using Games.Slots.HaiTac;
 using Games.Slots.MiniPoker;
-using Games.Slots.ThanTai;
+using Games.Slots.ThanTai.Classic;
 using Games.Slots.ThuyCung;
 
 namespace Games.Slots.Tests;
@@ -15,7 +15,7 @@ public sealed class TrialDrawTests(ITestOutputHelper output)
 {
     private const int Bags = 300;
 
-    public static TheoryData<short> BigSlots => [ThanTaiMachine.Gid, ThuyCungMachine.Gid, AvengerMachine.Gid, HaiTacMachine.Gid];
+    public static TheoryData<short> BigSlots => [ThanTaiClassicMachine.Gid, ThuyCungMachine.Gid, AvengerMachine.Gid, HaiTacMachine.Gid];
 
     [Theory]
     [MemberData(nameof(BigSlots))]
@@ -80,7 +80,7 @@ public sealed class TrialDrawTests(ITestOutputHelper output)
     public void A_version_shows_only_the_kinds_it_has()
     {
         TrialKind[] all = [TrialKind.Jackpot, TrialKind.BigWin, TrialKind.Bonus, TrialKind.FreeSpins, TrialKind.Win];
-        foreach (var game in new[] { ThanTaiMachine.Gid, ThuyCungMachine.Gid, AvengerMachine.Gid, HaiTacMachine.Gid })
+        foreach (var game in new[] { ThanTaiClassicMachine.Gid, ThuyCungMachine.Gid, AvengerMachine.Gid, HaiTacMachine.Gid })
         {
             Assert.Equal(all, TrialDeck.KindsOf(SlotMachines.Of(game)!));
         }

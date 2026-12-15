@@ -1,5 +1,6 @@
-using Games.Slots.ThanTai;
-using static Games.Slots.ThanTai.ThanTaiMachine;
+using Games.Slots.ThanTai.Classic;
+using static Games.Slots.ThanTai.Classic.ThanTaiClassicMachine;
+using static Games.Slots.ThanTai.ThanTaiGrid;
 
 namespace Games.Slots.Tests;
 
@@ -8,7 +9,7 @@ public sealed class ThanTaiMachineTests
 {
     private const long Stake = 100;
 
-    private static readonly ThanTaiMachine Machine = new();
+    private static readonly ThanTaiClassicMachine Machine = new();
 
     private static readonly int[] MiddleLine = [0];
 

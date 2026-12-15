@@ -5,7 +5,7 @@ using Games.Slots;
 using Games.Slots.Avenger;
 using Games.Slots.HaiTac;
 using Games.Slots.MiniPoker;
-using Games.Slots.ThanTai;
+using Games.Slots.ThanTai.Classic;
 using Games.Slots.ThuyCung;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
@@ -103,14 +103,14 @@ public sealed class BigSlotEndpointContractTests(PostgresFixture fixture)
         var access = await SignUpAsync(client, "tthist01");
         var world = await WorldAsync(api, "tthist01");
 
-        var aces = await world.SpinAsync(ThanTaiMachine.Gid, 100, AllLines, Aces);
-        var scatters = await world.SpinAsync(ThanTaiMachine.Gid, 100, TenLines, Scatters);
+        var aces = await world.SpinAsync(ThanTaiClassicMachine.Gid, 100, AllLines, Aces);
+        var scatters = await world.SpinAsync(ThanTaiClassicMachine.Gid, 100, TenLines, Scatters);
         // A free spin: it plays the ten lines that won it, whatever is ordered, and its bonus round pays.
-        var free = await world.SpinAsync(ThanTaiMachine.Gid, 100, AllLines, Cats);
+        var free = await world.SpinAsync(ThanTaiClassicMachine.Gid, 100, AllLines, Cats);
         var bonus = await api.Db.ScalarAsync<long>($"SELECT bonus_won FROM game.slot_spin WHERE id = {free} AND free_spin");
         Assert.True(bonus > 0);
 
-        using var page = JsonDocument.Parse(await GetAsync(client, History(ThanTaiMachine.Gid, 0), access));
+        using var page = JsonDocument.Parse(await GetAsync(client, History(ThanTaiClassicMachine.Gid, 0), access));
 
         var data = page.RootElement.GetProperty("data");
         Assert.Equal(3, data.GetProperty("count").GetInt64());
@@ -147,14 +147,14 @@ public sealed class BigSlotEndpointContractTests(PostgresFixture fixture)
         var first = await WorldAsync(api, "ttpops01");
         var second = await WorldAsync(api, "ttpops02");
 
-        await first.SpinAsync(ThanTaiMachine.Gid, 100, AllLines, Aces);
-        var small = await first.SpinAsync(ThanTaiMachine.Gid, 100, AllLines, Pop);
-        var big = await second.SpinAsync(ThanTaiMachine.Gid, 1_000, AllLines, Pop);
+        await first.SpinAsync(ThanTaiClassicMachine.Gid, 100, AllLines, Aces);
+        var small = await first.SpinAsync(ThanTaiClassicMachine.Gid, 100, AllLines, Pop);
+        var big = await second.SpinAsync(ThanTaiClassicMachine.Gid, 1_000, AllLines, Pop);
         await first.SpinAsync(MiniPokerMachine.Gid, 100, [0], PokerPop);
         // The pop's spin also paid lines of two jackpots: the popup tells the pool alone.
         Assert.True(await api.Db.ScalarAsync<long>($"SELECT won FROM game.slot_spin WHERE id = {small}") > 0);
 
-        using var pops = JsonDocument.Parse(await GetAsync(client, Pops(ThanTaiMachine.Gid, 0), access));
+        using var pops = JsonDocument.Parse(await GetAsync(client, Pops(ThanTaiClassicMachine.Gid, 0), access));
 
         var data = pops.RootElement.GetProperty("data");
         Assert.Equal(2, data.GetProperty("count").GetInt64());
@@ -175,7 +175,7 @@ public sealed class BigSlotEndpointContractTests(PostgresFixture fixture)
         Assert.Equal(5_000_250, await api.Db.ScalarAsync<long>($"SELECT jackpot_won FROM game.slot_spin WHERE id = {big}"));
 
         // The client's skip is 6 × (page − 1): past the last page, an empty array and the count still.
-        using var past = JsonDocument.Parse(await GetAsync(client, Pops(ThanTaiMachine.Gid, 6), access));
+        using var past = JsonDocument.Parse(await GetAsync(client, Pops(ThanTaiClassicMachine.Gid, 6), access));
         Assert.Equal(2, past.RootElement.GetProperty("data").GetProperty("count").GetInt64());
         Assert.Equal(JsonValueKind.Array, past.RootElement.GetProperty("data").GetProperty("items").ValueKind);
         Assert.Equal(0, past.RootElement.GetProperty("data").GetProperty("items").GetArrayLength());
@@ -196,7 +196,7 @@ public sealed class BigSlotEndpointContractTests(PostgresFixture fixture)
 
         Assert.Empty(await PublicRowsAsync(client));
 
-        await new GameSwitchStore(api.Db.App).SetAsync(ThanTaiMachine.Gid, open: true, "the tests", null, Ct);
+        await new GameSwitchStore(api.Db.App).SetAsync(ThanTaiClassicMachine.Gid, open: true, "the tests", null, Ct);
 
         Assert.Equal([(204, 100L, 500_000L), (204, 1_000L, 5_000_000L), (204, 10_000L, 50_000_000L)], await PublicRowsAsync(client));
     }
@@ -209,10 +209,10 @@ public sealed class BigSlotEndpointContractTests(PostgresFixture fixture)
         var access = await SignUpAsync(client, "ttprof01");
         var world = await WorldAsync(api, "ttprof01");
 
-        var aces = await world.SpinAsync(ThanTaiMachine.Gid, 100, AllLines, Aces);
+        var aces = await world.SpinAsync(ThanTaiClassicMachine.Gid, 100, AllLines, Aces);
         Assert.Equal(29_700L, await world.GambleOnceAndStopAsync());
-        var scatters = await world.SpinAsync(ThanTaiMachine.Gid, 100, TenLines, Scatters);
-        var free = await world.SpinAsync(ThanTaiMachine.Gid, 100, AllLines, Cats);
+        var scatters = await world.SpinAsync(ThanTaiClassicMachine.Gid, 100, TenLines, Scatters);
+        var free = await world.SpinAsync(ThanTaiClassicMachine.Gid, 100, AllLines, Cats);
         var bonus = await api.Db.ScalarAsync<long>($"SELECT bonus_won FROM game.slot_spin WHERE id = {free}");
 
         using var page = JsonDocument.Parse(await GetAsync(client, "/gw/sa/?command=fetch-user-transaction3&limit=10&skip=0&assetName=gold", access));
@@ -457,7 +457,7 @@ public sealed class BigSlotEndpointContractTests(PostgresFixture fixture)
     private static async Task<SpinWorld> WorldAsync(ApiOverDatabase api, string username)
     {
         var switches = new GameSwitchStore(api.Db.App);
-        foreach (var game in new[] { ThanTaiMachine.Gid, ThuyCungMachine.Gid, AvengerMachine.Gid, HaiTacMachine.Gid, MiniPokerMachine.Gid })
+        foreach (var game in new[] { ThanTaiClassicMachine.Gid, ThuyCungMachine.Gid, AvengerMachine.Gid, HaiTacMachine.Gid, MiniPokerMachine.Gid })
         {
             await switches.SetAsync(game, open: true, "the tests", null, Ct);
         }
@@ -507,9 +507,9 @@ public sealed class BigSlotEndpointContractTests(PostgresFixture fixture)
         /// <summary>One pick of the latest spin's win, won, then a stop: what the stop paid.</summary>
         public async Task<long?> GambleOnceAndStopAsync()
         {
-            var picked = (await _gambles.PickAsync(new SlotGambleOrder(await _gambles.NextGambleIdAsync(Ct), player, login, ThanTaiMachine.Gid), Ct)).Picked!;
+            var picked = (await _gambles.PickAsync(new SlotGambleOrder(await _gambles.NextGambleIdAsync(Ct), player, login, ThanTaiClassicMachine.Gid), Ct)).Picked!;
             Assert.True(picked.Won);
-            return await _gambles.CollectAsync(player, ThanTaiMachine.Gid, SlotGambleCollector.Player, Ct);
+            return await _gambles.CollectAsync(player, ThanTaiClassicMachine.Gid, SlotGambleCollector.Player, Ct);
         }
 
         public async Task<long> SpinAsync(short game, long stake, int[] lines, short[] symbols)

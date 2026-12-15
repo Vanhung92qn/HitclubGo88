@@ -105,7 +105,7 @@ public static class SlotMachines
         new MiniPoker.MiniPokerMachine(),
         new KimCuong.Classic.KimCuongClassicMachine(),
         new DragonBall.DragonBallMachine(),
-        new ThanTai.ThanTaiMachine(),
+        new ThanTai.Classic.ThanTaiClassicMachine(),
         new ThuyCung.ThuyCungMachine(),
         new Avenger.AvengerMachine(),
         new HaiTac.HaiTacMachine(),

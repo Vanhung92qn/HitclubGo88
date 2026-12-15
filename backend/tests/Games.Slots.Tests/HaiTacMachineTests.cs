@@ -1,5 +1,5 @@
 using Games.Slots.HaiTac;
-using Games.Slots.ThanTai;
+using Games.Slots.ThanTai.Classic;
 using static Games.Slots.HaiTac.HaiTacMachine;
 
 namespace Games.Slots.Tests;
@@ -124,7 +124,7 @@ public sealed class HaiTacMachineTests
         Assert.Equal([1, 0, 2, 0, 1], Machine.Lines[22]);
 
         // Thần Tài's table but for two pairs the line picker numbers the other way round (docs/HOP-DONG-SLOT-LON.md §12.4).
-        var thanTai = new ThanTaiMachine().Lines;
+        var thanTai = new ThanTaiClassicMachine().Lines;
         for (var lid = 0; lid < LineCount; lid++)
         {
             var same = lid switch { 3 => 4, 4 => 3, 9 => 10, 10 => 9, _ => lid };
@@ -432,7 +432,7 @@ public sealed class HaiTacMachineTests
         Assert.True(version.HasFreeSpins);
         Assert.Same(Machine, version.Chain);
         Assert.True(version.JackpotBots);
-        Assert.Null(((ISlotMachine)new ThanTaiMachine()).Chain);
+        Assert.Null(((ISlotMachine)new ThanTaiClassicMachine()).Chain);
 
         var grid = Grid(Ten, Eight, Nine, Eight, Ten);
         Assert.Equal("Nổ Hũ", Machine.Describe(grid, jackpot: true));

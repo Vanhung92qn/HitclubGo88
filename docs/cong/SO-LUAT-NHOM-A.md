@@ -2188,7 +2188,7 @@ Nguồn:
 - **Client**: controller ở thư mục mã chính, `T750/ThanTaiController.ts` (bundle `thantai` không có tệp mã nào [ĐO]). Trợ giúp
   `Help/PopupHelpThanTai.prefab`, bốn trang; bảng trả là atlas `_atlas/slots_thantai_bangthuong.png` (tính từ `assets/`).
 - **Hitclub**: controller giống hệt sau khi chuẩn hoá `T###`; atlas trùng từng byte [ĐO: sha256].
-- **Bản Sunwin**: máy `Games.Slots/ThanTai/ThanTaiMachine.cs`, luật ở [`../THIET-KE-SLOT-LON.md`](../THIET-KE-SLOT-LON.md) §2–§3
+- **Bản Sunwin**: máy `Games.Slots/ThanTai/Classic/ThanTaiClassicMachine.cs` trên phần chung của họ `Games.Slots/ThanTai/ThanTaiGrid.cs`, luật ở [`../THIET-KE-SLOT-LON.md`](../THIET-KE-SLOT-LON.md) §2–§3
   (RTP 93,566%, đính chính 14/12: xem dưới mục trọng số).
 
 | Điều | Hitclub/Go88 (atlas) | Sunwin | Kết luận |
@@ -2196,10 +2196,10 @@ Nguồn:
 | J · Q · K · A (3 / 4 / 5 ô) | 2/5/10 · 3/10/25 · 5/25/50 · 10/30/150 | như vậy | KHỚP |
 | Ba ký hiệu cao | Đào 12/45/275 · Bao lì xì 16/60/375 · Thần Tài 20/75/500 | Pháo · Xu · Cóc, cùng số | KHỚP (khác hình) |
 | Jackpot | 2 ×4 · 3 ×25 · 4 ×100 · 5 = hũ; mầm 500K / 5 tr / 50 tr | như vậy (Q3) | KHỚP |
-| **Wild** | 2 / 3 / 4 / 5 Wild = 8 / 50 / 1.000 / **8.000** | 8 / 50 / 1.000 / **5.000** (`ThanTaiMachine.cs:53`; ảnh Sunwin in "2 - 5000", Q4) | **KHÁC** → theo Go88 [CHỦ 2026-12-13, A19] |
+| **Wild** | 2 / 3 / 4 / 5 Wild = 8 / 50 / 1.000 / **8.000** | 8 / 50 / 1.000 / **5.000** (`ThanTaiClassicMachine.cs:25`; ảnh Sunwin in "2 - 5000", Q4) | **KHÁC** → theo Go88 [CHỦ 2026-12-13, A19] |
 | **Wild thay gì** | Ảnh (khung `thantai_bangthuong_2`): "Wild có thể thay thế cho tất cả các biểu tượng (trừ Scatter và Bonus)" ⇒ thay cả Jackpot. Khung `thantai_bangthuong_3`: "Tổ hợp trả thưởng chỉ tính giá trị cao nhất trên một dòng" | Không thay Jackpot (Q5): `LinePays` ném lỗi nếu Wild được thay ký hiệu hũ; ảnh Sunwin cùng chữ | **KHÁC** → bản 2204 theo ảnh [lead chốt 14/12]: Wild thay cả Jackpot; dòng đủ 5 ô Jackpot / Wild nổ hũ; dòng 5 Wild lấy giá cao hơn giữa 8.000 × cược dòng và hũ. Bản Sunwin 204 giữ Q5 |
-| Scatter (bất kỳ ô) | 3 / 4 / 5 ⇒ 3 / 6 / 18 lượt miễn phí | như vậy (`FreeSpinsFor`, `:116-121`) | KHỚP |
-| Bonus (bất kỳ ô) | ≥ 3 ⇒ vòng thưởng "Lì Xì Hải Lộc"; hệ số 1x-2x-3x / 2x-3x-4x / 3x-4x-5x | vòng "Dragon Treasure", cùng hệ số (`:87-92`) | KHỚP (khác tên) |
+| Scatter (bất kỳ ô) | 3 / 4 / 5 ⇒ 3 / 6 / 18 lượt miễn phí | như vậy (`ThanTaiGrid.FreeSpinsFor`, `ThanTaiGrid.cs:63-69`) | KHỚP |
+| Bonus (bất kỳ ô) | ≥ 3 ⇒ vòng thưởng "Lì Xì Hải Lộc"; hệ số 1x-2x-3x / 2x-3x-4x / 3x-4x-5x | vòng "Dragon Treasure", cùng hệ số (`ThanTaiGrid.cs:48-54`) | KHỚP (khác tên) |
 | Dòng · X2 | 25 dòng; X2 1.000 → 1.980 | 25; 1,98 | KHỚP |
 
 Tác động của giải 5 Wild = 8.000 [SUY: tính tay theo trọng số ở THIET-KE-SLOT-LON §3, Wild 90/1.000 mọi cuộn; 5 Wild thắng mọi giải
@@ -2286,7 +2286,7 @@ Soát bằng mô phỏng (máy chạy hũ thật: mầm, góp, nổ về mầm; 
 
 Bản đầu của công cụ tính tần suất nổ bằng 25 × một dòng; mô phỏng lệch (1/15.231 so với 1/15.773 ở A) nên đã sửa sang "ít nhất một
 dòng". Cũng cách đếm đó, bảng hôm nay ra 1/75.627 và RTP 93,566%; `ThanTaiRtpTests` của 204 từng ghim 1/72.631 và 93,577% (25 × một
-dòng). Đính chính 14/12, lead cổng chọn sửa: mã trả hũ một lần mỗi lượt (`ThanTaiMachine.cs:163-176`, `SlotSpinStore.cs:339`), nên
+dòng). Đính chính 14/12, lead cổng chọn sửa: mã trả hũ một lần mỗi lượt (`ThanTaiClassicMachine.cs:86-104`, `SlotSpinStore.cs:339`), nên
 bài 204 giờ tính hũ theo lưới (`PopReckoning`) và ghim 1/75.627, 93,566%. Hành vi Sunwin không đổi.
 
 #### Đề xuất trọng số cho 5 Wild = 8.000 [SUY: tính chính xác theo Q5 — ĐÃ THAY, lead cổng giữ, không chuyển chủ]

@@ -1,6 +1,6 @@
 using Games.Slots;
 using Games.Slots.MiniPoker;
-using Games.Slots.ThanTai;
+using Games.Slots.ThanTai.Classic;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
@@ -22,7 +22,7 @@ namespace Platform.Ledger.Tests.Slots;
 public sealed class SlotGambleStoreTests(PostgresFixture fixture)
 {
     private const long Funds = 10_000_000;
-    private const short Game = ThanTaiMachine.Gid;
+    private const short Game = ThanTaiClassicMachine.Gid;
 
     /// <summary>The win of the forced spin: five Aces on line 1 at stake 100.</summary>
     private const long Win = 15_000;

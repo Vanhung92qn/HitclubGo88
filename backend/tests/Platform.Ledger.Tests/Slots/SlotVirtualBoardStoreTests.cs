@@ -1,5 +1,5 @@
 using Games.Slots;
-using Games.Slots.ThanTai;
+using Games.Slots.ThanTai.Classic;
 using Platform.Core.Time;
 using Platform.Infrastructure.Games.Slots;
 using Platform.Ledger.Tests.Infrastructure;
@@ -23,7 +23,7 @@ public sealed class SlotVirtualBoardStoreTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await SlotWorld.CreateAsync(db, Ct);
-        await world.OpenAsync(ThanTaiMachine.Gid, Ct);
+        await world.OpenAsync(ThanTaiClassicMachine.Gid, Ct);
         Assert.Equal(7L, await db.ScalarAsync<long>("SELECT count(*) FROM game.slot_virtual_board WHERE enabled AND changed_by = 'V350'"));
 
         // The crowd: three names of kind 3.
@@ -39,7 +39,7 @@ public sealed class SlotVirtualBoardStoreTests(PostgresFixture fixture)
         var store = new SlotHistoryStore(db.App, new SlotVirtualBoards(db.App, clock, BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId)));
         var spins = await world.SpinCountAsync();
 
-        var (pops, count) = await store.ReadPopsAsync(ThanTaiMachine.Gid, 6, 0, Ct);
+        var (pops, count) = await store.ReadPopsAsync(ThanTaiClassicMachine.Gid, 6, 0, Ct);
         var days = (clock.Now - new DateTimeOffset(SlotVirtualBoard.Epoch.ToDateTime(TimeOnly.MinValue), TimeSpan.FromHours(7))).TotalDays;
         Assert.InRange(count, days * SlotVirtualBoard.PopsPerDay.Sum() * 0.4, days * SlotVirtualBoard.PopsPerDay.Sum() * 1.8);
         Assert.Equal(6, pops.Count);
@@ -49,37 +49,37 @@ public sealed class SlotVirtualBoardStoreTests(PostgresFixture fixture)
             Assert.True(pop.At <= clock.Now);
             Assert.Contains(pop.DisplayName, crowd);
             Assert.Equal("Nổ Hũ", pop.Description);
-            Assert.Contains(pop.Stake, new ThanTaiMachine().Stakes);
+            Assert.Contains(pop.Stake, new ThanTaiClassicMachine().Stakes);
         });
 
-        var (top, ranked) = await store.ReadTopAsync(ThanTaiMachine.Gid, 6, 0, Ct);
+        var (top, ranked) = await store.ReadTopAsync(ThanTaiClassicMachine.Gid, 6, 0, Ct);
         Assert.InRange(ranked, 6, SlotHistoryStore.RankingDepth);
         Assert.Equal(top.OrderByDescending(spin => spin.Paid), top);
         Assert.Equal(spins, await world.SpinCountAsync());
 
         // A real pop, after every virtual line: the newest of the history.
         var player = await world.Players.PlayerAsync(Funds, Ct);
-        await world.OrderAsync(player, ThanTaiMachine.Gid, null, Ct);
-        int[] lines = [.. Enumerable.Range(0, new ThanTaiMachine().Lines.Count)];
-        var popped = (await world.Store.SpinAsync(await world.SpinOrderAsync(player, ThanTaiMachine.Gid, 100, lines, Ct), Ct)).Taken!;
+        await world.OrderAsync(player, ThanTaiClassicMachine.Gid, null, Ct);
+        int[] lines = [.. Enumerable.Range(0, new ThanTaiClassicMachine().Lines.Count)];
+        var popped = (await world.Store.SpinAsync(await world.SpinOrderAsync(player, ThanTaiClassicMachine.Gid, 100, lines, Ct), Ct)).Taken!;
         Assert.True(popped.Jackpot);
-        var (afterPop, afterCount) = await store.ReadPopsAsync(ThanTaiMachine.Gid, 6, 0, Ct);
+        var (afterPop, afterCount) = await store.ReadPopsAsync(ThanTaiClassicMachine.Gid, 6, 0, Ct);
         Assert.Equal(count + 1, afterCount);
         Assert.Equal((popped.JackpotWon, 100L), (afterPop[0].Paid, afterPop[0].Stake));
         Assert.DoesNotContain(afterPop[0].DisplayName, crowd);
 
         // Off: once the switch is read again, the real spins alone.
-        await using (var off = db.Admin.CreateCommand($"UPDATE game.slot_virtual_board SET enabled = false WHERE game_id = {ThanTaiMachine.Gid}"))
+        await using (var off = db.Admin.CreateCommand($"UPDATE game.slot_virtual_board SET enabled = false WHERE game_id = {ThanTaiClassicMachine.Gid}"))
         {
             Assert.Equal(1, await off.ExecuteNonQueryAsync(Ct));
         }
 
-        Assert.Equal(afterCount, (await store.ReadPopsAsync(ThanTaiMachine.Gid, 6, 0, Ct)).Count);
+        Assert.Equal(afterCount, (await store.ReadPopsAsync(ThanTaiClassicMachine.Gid, 6, 0, Ct)).Count);
         clock.Now += SlotVirtualBoards.SwitchFor + TimeSpan.FromSeconds(1);
-        var (realPops, realCount) = await store.ReadPopsAsync(ThanTaiMachine.Gid, 6, 0, Ct);
+        var (realPops, realCount) = await store.ReadPopsAsync(ThanTaiClassicMachine.Gid, 6, 0, Ct);
         Assert.Equal(1L, realCount);
         Assert.Equal(afterPop[0], Assert.Single(realPops));
-        var (realTop, realRanked) = await store.ReadTopAsync(ThanTaiMachine.Gid, 6, 0, Ct);
+        var (realTop, realRanked) = await store.ReadTopAsync(ThanTaiClassicMachine.Gid, 6, 0, Ct);
         Assert.Equal(1L, realRanked);
         Assert.DoesNotContain(realTop, spin => crowd.Contains(spin.DisplayName));
     }
@@ -93,8 +93,8 @@ public sealed class SlotVirtualBoardStoreTests(PostgresFixture fixture)
         var calendar = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId);
 
         // No crowd in this database: a board on, and nothing to show.
-        Assert.Equal(0L, (await new SlotHistoryStore(db.App, new SlotVirtualBoards(db.App, clock, calendar)).ReadPopsAsync(ThanTaiMachine.Gid, 6, 0, Ct)).Count);
-        Assert.Equal(0L, (await new SlotHistoryStore(db.App).ReadTopAsync(ThanTaiMachine.Gid, 6, 0, Ct)).Count);
+        Assert.Equal(0L, (await new SlotHistoryStore(db.App, new SlotVirtualBoards(db.App, clock, calendar)).ReadPopsAsync(ThanTaiClassicMachine.Gid, 6, 0, Ct)).Count);
+        Assert.Equal(0L, (await new SlotHistoryStore(db.App).ReadTopAsync(ThanTaiClassicMachine.Gid, 6, 0, Ct)).Count);
         Assert.Equal(0L, await world.SpinCountAsync());
     }
 

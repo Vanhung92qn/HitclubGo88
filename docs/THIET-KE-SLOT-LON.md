@@ -87,7 +87,7 @@ từ hệ số và danh sách vật đã lưu, nên gửi lại cùng lệnh ra 
 | Dòng | 79,352% | một dòng qua đủ 11⁵ cách bày 5 ô, qua `LinePays.Read` thật |
 | Vòng thưởng | 6,319% | mở 1/252 lượt; trung bình 15,9 × tổng cược một vòng |
 | Chuỗi miễn phí | 6,630% | trúng 1/49 lượt, 0,0709 lượt miễn phí trúng mỗi lượt ⇒ 0,0763 lượt miễn phí mỗi lượt trả tiền |
-| Hũ | 1,264% mỗi lượt | 1% góp + nổ 1/75.627 lượt × mầm 200 tổng cược. Nổ khi có ít nhất một dòng 5 Jackpot trong 25 dòng; một lượt nổ một lần, dòng 5 Jackpot thứ hai trở đi trả như 4 Jackpot (`ThanTaiMachine.cs:163-176`, `SlotSpinStore.cs:339`). **Đính chính 14/12**: bài cũ tính hũ mỗi dòng (1/72.631 là số dòng 5 Jackpot trung bình mỗi lượt), ra 1,275% và tổng 93,577%; mã chưa bao giờ trả như thế |
+| Hũ | 1,264% mỗi lượt | 1% góp + nổ 1/75.627 lượt × mầm 200 tổng cược. Nổ khi có ít nhất một dòng 5 Jackpot trong 25 dòng; một lượt nổ một lần, dòng 5 Jackpot thứ hai trở đi trả như 4 Jackpot (`ThanTai/Classic/ThanTaiClassicMachine.cs:86-104`, `SlotSpinStore.cs:339`). **Đính chính 14/12**: bài cũ tính hũ mỗi dòng (1/72.631 là số dòng 5 Jackpot trung bình mỗi lượt), ra 1,275% và tổng 93,577%; mã chưa bao giờ trả như thế |
 | **Tổng** | **93,566%** | `(dòng + vòng thưởng + hũ) × (1 + 0,0763)` |
 
 Mô phỏng **20 triệu lượt trả tiền**, mỗi lượt kèm chuỗi miễn phí của nó, hũ là một quỹ được mọi lượt góp 1% và về mầm khi nổ: phần không hũ
@@ -107,7 +107,8 @@ src/Games.Slots/                      luật thuần, họ
   PickBonus                           vòng thưởng nhặt vật: hệ số, vật, tổng
   Gamble                              X2: tỉ lệ thắng, hệ số 198/100, trần
   SpinChooser                         auto thua: lượt "không có gì" = không dòng, không miễn phí, không vòng thưởng, không nổ
-  ThanTai/ThanTaiMachine              ký hiệu, 25 dòng, bảng trả, trọng số, bảng giá vật
+  ThanTai/ThanTaiGrid                 phần chung của họ: ký hiệu, 25 dòng, lượt miễn phí, bảng giá vật, X2, mức cược
+  ThanTai/Classic/ThanTaiClassicMachine  bản 204: bảng trả, trọng số
 src/Platform.Infrastructure/Games/Slots/
   SlotSpinStore                       + quyền miễn phí (đọc dưới khoá, đổi có điều kiện), vòng thưởng; hành vi Mini Slot không đổi
   SlotGambleStore                     X2: lật, thu, đọc phiên dở
@@ -115,7 +116,7 @@ src/Platform.Infrastructure/Games/Slots/
 src/Platform.GameHost/Games/Slots/
   SlotCommands                        + 1306, 1307, 1309
   SlotGambleSweeper                   thu X2 treo, chạy ở mọi host
-  ThanTai/ThanTaiWire                 khung 1300 / 1302 / 1307 / 1304 / 1306 của Thần Tài
+  ThanTai/Classic/ThanTaiClassicWire  khung 1300 / 1302 / 1307 / 1304 / 1306 của Thần Tài
 src/Platform.Protocol/Slots/          tên ô tường minh: crd, fss, fs, hMG, MG, rate, items, stg, b2, m, lsp, lss, ex2, gs, taxes, tax, iid
 ```
 
@@ -583,7 +584,7 @@ Client đã đọc đủ (`HOP-DONG-SLOT-LON.md` §12, 2026-11-07): 5×3, hàng 
   trong cùng `UPDATE … WHERE remaining = …`, về mặc định khi chuỗi hết; `game.slot_spin` ghi hệ số và cột dính sau lượt để đối soát dựng lại chuỗi; trigger
   của dòng quyền canh cả hai cột. Mặc định (0, 1) giữ đúng mọi dòng của ba bản kia. Lượt miễn phí Hải Tặc không đọc cần gạt (HT15). Không ký quỹ mới, không
   `AccountKind` / tham chiếu mới (X2 dùng 62 / 19 sẵn có).
-- **Khung**: `HaiTacWire` như `ThanTaiWire` (X2: `lss`, `taxes`, `lsp`, 1306 / 1309) với 25 dòng; `sbs` đã phủ, đã dính; `crd`, `mX` đã ×2 trong chuỗi ×2.
+- **Khung**: `HaiTacWire` như `ThanTaiClassicWire` (X2: `lss`, `taxes`, `lsp`, 1306 / 1309) với 25 dòng; `sbs` đã phủ, đã dính; `crd`, `mX` đã ×2 trong chuỗi ×2.
   Kiểm socket thật cả MessagePack và JSON.
 - **Migration** (dấu `2026110716xxxx`, lead cấp lại 07/11; V227 thêm khi làm E2: `VALIDATE` phải ở giao dịch riêng): V225 ba hũ 217 (mầm 5.000 ×, góp 1%), công tắc 217 **đóng**; V226 **riêng, ngắn** cho các cột mới của dòng quyền
   và của `slot_spin` — hai bảng sống, Mini Slot, ba bản slot lớn và bot quay ghi cả ngày (lead 2026-11-07): `ADD COLUMN … NOT NULL DEFAULT <hằng số>` (PG 18

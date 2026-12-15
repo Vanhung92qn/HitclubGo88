@@ -1,6 +1,7 @@
 using Games.Slots;
 using Games.Slots.MiniPoker;
 using Games.Slots.ThanTai;
+using Games.Slots.ThanTai.Classic;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Slots;
@@ -20,7 +21,7 @@ namespace Platform.Ledger.Tests.Slots;
 public sealed class BigSlotSpinStoreTests(PostgresFixture fixture)
 {
     private const long Funds = 10_000_000;
-    private const short Game = ThanTaiMachine.Gid;
+    private const short Game = ThanTaiClassicMachine.Gid;
 
     private static readonly int[] EveryLine = [.. Enumerable.Range(0, 25)];
     private static readonly int[] TenLines = [.. Enumerable.Range(0, 10)];
@@ -173,7 +174,7 @@ public sealed class BigSlotSpinStoreTests(PostgresFixture fixture)
         var taken = (await world.SpinAsync(player, Game, 100, EveryLine, Ct)).Taken!;
 
         var round = taken.Bonus!;
-        var treasure = ThanTaiMachine.LuckyCatTreasure;
+        var treasure = ThanTaiGrid.LuckyCatTreasure;
         Assert.True(treasure.Holds(round, 3));
         Assert.Equal(treasure.Pays(round, 100, 25), taken.BonusWon);
         Assert.True(taken.BonusWon >= 2 * 2_500);

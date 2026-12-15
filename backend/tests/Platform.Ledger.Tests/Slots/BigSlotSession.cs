@@ -1,5 +1,5 @@
 using Games.Slots;
-using Games.Slots.ThanTai;
+using Games.Slots.ThanTai.Classic;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Slots;
 using Platform.Ledger.Tests.Infrastructure;
@@ -19,7 +19,7 @@ namespace Platform.Ledger.Tests.Slots;
 /// <param name="Playing">The gamble of the win at stake 1,000, won once and playing.</param>
 internal sealed record BigSlotSession(SlotWorld World, SlotGambleStore Gambles, TestPlayer Player, long Bonus, long Middle, long Collected, long Lost, long Playing)
 {
-    public const short Game = ThanTaiMachine.Gid;
+    public const short Game = ThanTaiClassicMachine.Gid;
 
     private static readonly int[] EveryLine = [.. Enumerable.Range(0, 25)];
     private static readonly int[] TenLines = [.. Enumerable.Range(0, 10)];
