@@ -332,6 +332,10 @@ Bốn đường nối B1–B4 làm **tại chỗ**, chưa dời tệp, để m�
   - host mỗi dòng chỉ đăng ký bản của mình;
   - bản Sunwin lúc này còn mã đời B, bỏ ở bước E.
 - **Thứ tự**: họ ít đụng tiền và không có làn đang sửa thì làm trước. Họ đang có làn làm thì giao chính làn đó, sau khi gói dở đã gộp.
+- **Để lại từ bước B1** (gói `2bf38f37`): `LiveGameCatalog` (13 game Live) còn gọi ở cuối `AddLiveMoney`; phần game trong REST của dòng
+  (`/gw/sa/` slot, Trên Dưới; bảng xếp hạng, lịch sử đời B) chưa tách theo game; `ZoneCommands.ForHost` / `ForGenerationB` nằm ở khung
+  Realtime mà tham chiếu lệnh game (Tài Xỉu, slot, Trên Dưới, Live đời B, MD5, Volta) — dời vào dòng, hoặc thành đường nối "khối nộp
+  tuyến zone"; 7 khối họ bàn bài nằm chung `Games/CardTableModules.cs` (bài `*PlugInTests` cấm thư mục họ nhắc `Platform.Infrastructure`).
 
 → verify mỗi họ:
 - build hai solution;
