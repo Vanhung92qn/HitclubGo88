@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.Json.Nodes;
 using Games.TienLen;
@@ -88,6 +87,76 @@ public sealed partial class CardBotTableTests
         await world.RunAsync(director, person: null, () => !world.Seated(tableId).Any(Bots.Contains), "the bots gone");
         Assert.All(world.Store.Rounds, round => Assert.Equal(CardRoundStatus.Settled, world.Store.StatusOf(round)));
         Assert.Empty(world.Log.Errors);
+    }
+
+    /// <summary>
+    /// The test's clock moves only at rest (<see cref="World.AtRest"/>): a bot whose join waits for its seat's row to be written —
+    /// at its table and asleep on no clock — keeps the world from rest however long it waits; once written, the bot sits down
+    /// and sleeps, and the world is at rest.
+    /// </summary>
+    [Fact]
+    public async Task The_world_is_not_at_rest_while_a_bot_waits_for_its_seat_to_be_written()
+    {
+        await using var world = await World.StartAsync(new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new TienLenBotGame(), seats: 4);
+        var person = await world.JoinAsync(Person);
+        world.FundBots(1);
+        var director = world.Director(botsPerTable: 1, reserve: 1);
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        world.Store.SeatGate = gate;
+
+        // The director plans a bot for the person's table, and seats it a person's pause later: its join waits at the gate.
+        while (director.Seats.Count == 0)
+        {
+            await world.AtRestAsync("a bot planned");
+            await director.TickAsync(Ct);
+            world.Time.Advance(CardBotDirector.Tick);
+        }
+
+        await world.Store.SeatArrived.Task.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+        for (var look = 0; look < 50; look++)
+        {
+            Assert.False(world.AtRest(), "At rest while a bot waits for its seat to be written: the clock would move under its join.");
+            await Task.Delay(2, Ct);
+        }
+
+        world.Store.SeatGate = null;
+        gate.SetResult();
+        await world.AtRestAsync("the bot seated");
+        Assert.Contains(Bots[0], world.Seated(person.Binding.TableId));
+    }
+
+    /// <summary>
+    /// The test's clock moves only at rest (<see cref="World.AtRest"/>): a bot that wakes between the look at the tables and the
+    /// second look at the seats — a frame told, its loop run, asleep again — may have set its table to work by then. The world
+    /// is not at rest, though every table is idle again and every seat sleeps (seen: a table that wrote to a watch a test read).
+    /// </summary>
+    [Fact]
+    public async Task The_world_is_not_at_rest_when_a_bot_woke_between_the_look_at_the_tables_and_the_look_at_the_seats()
+    {
+        await using var world = await World.StartAsync(new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new TienLenBotGame(), seats: 4);
+        var person = await world.JoinAsync(Person);
+        var tableId = person.Binding.TableId;
+        world.FundBots(1);
+        var director = world.Director(botsPerTable: 1, reserve: 1);
+        await world.RunAsync(director, person: null, () => world.Seated(tableId).Contains(Bots[0]), "a bot seated");
+        var guest = await world.JoinTableAsync(Person + 1, tableId);
+        await world.AtRestAsync("the guest seated");
+        var seat = Assert.Single(director.Seats);
+        Assert.True(world.AtRest());
+
+        var before = seat.Asleep;
+        CardBotSeat.Sleep? after = null;
+        var atRest = world.AtRest(afterTables: () =>
+        {
+            // The guest says "ready": the table tells everybody, and the bot wakes, reads it, and goes back to sleep.
+            world.Rooms.Command(guest.Binding, TableWire.Ready, (JsonObject)WireCodec.DecodeMessagePack(WireCodec.EncodeMessagePack(new JsonObject { ["cmd"] = TableWire.Ready }))!);
+            Assert.True(SpinWait.SpinUntil(() => seat.Asleep is { } again && again.Number > before!.Number && seat.QueuedFrames == 0 && world.TablesIdle(), TimeSpan.FromSeconds(15)), "The bot never woke and slept again.");
+            after = seat.Asleep;
+        });
+
+        Assert.Contains(world.Seated(tableId), player => player == Person + 1);
+        Assert.False(atRest, $"At rest though the bot woke from sleep {before?.Number} and slept again ({after?.Number}) between the two looks at the seats.");
+        await world.AtRestAsync("the bot asleep again");
     }
 
     /// <summary>
@@ -1092,8 +1161,6 @@ public sealed partial class CardBotTableTests
         private readonly CancellationTokenSource _stop = new();
         private readonly Meters _meters = new();
         private readonly List<CardBotDirector> _directors = [];
-        private readonly BotClock _bots;
-        private readonly WatchedBots _watched;
         private readonly ITableGame _game;
         private readonly ICardBotGame _botGame;
         private readonly int _seats;
@@ -1103,9 +1170,8 @@ public sealed partial class CardBotTableTests
         private World(ITableGame game, ICardBotGame botGame, int seats, IRandomSource random, TableDealer? dealer, TableWireKind wire)
         {
             Time = new StagedClock(new DateTimeOffset(2026, 10, 28, 9, 0, 0, TimeSpan.Zero));
-            _bots = new BotClock(Time);
             _game = game;
-            _botGame = _watched = new WatchedBots(botGame);
+            _botGame = botGame;
             _seats = seats;
             Store = new FakeTableStore(Time);
             if (game.Rules.BuyIn is not null)
@@ -1245,7 +1311,7 @@ public sealed partial class CardBotTableTests
                 new CardBotPresence([_botGame], BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId).TimeZone, seats => PoolHolds ?? CardBotPresence.MostAt(seats)),
                 () => Directory.TakesSeats,
                 _ => GameOpen,
-                _bots,
+                Time,
                 Log,
                 stagePause ?? TimeSpan.FromMinutes(1));
             _directors.Add(director);
@@ -1263,7 +1329,8 @@ public sealed partial class CardBotTableTests
         public async Task RunAsync(CardBotDirector? director, ((RoomBinding Binding, RecordingWatch Watch) Seat, ICardBotPlayer Player)? person, Func<bool> done, string what)
         {
             var patience = Stopwatch.StartNew();
-            var until = Time.GetUtcNow() + TimeSpan.FromMinutes(10);
+            var from = Time.GetUtcNow();
+            var until = from + TimeSpan.FromMinutes(10);
             var nextLook = Time.GetUtcNow();
             var read = 0;
             await AtRestAsync(what);
@@ -1271,7 +1338,10 @@ public sealed partial class CardBotTableTests
             {
                 if (Time.GetUtcNow() > until || patience.Elapsed > TimeSpan.FromSeconds(60))
                 {
-                    throw new Xunit.Sdk.XunitException($"Never: {what}. Errors: {string.Join(" | ", Log.Errors)}");
+                    var limit = Time.GetUtcNow() > until ? "ten minutes of the clock" : "a minute of real time";
+                    throw new Xunit.Sdk.XunitException(
+                        $"Never: {what} — {limit} gone ({(Time.GetUtcNow() - from).TotalMinutes:N2} min of the clock, {patience.Elapsed.TotalSeconds:N1} s real). "
+                        + $"Errors: {string.Join(" | ", Log.Errors)}. {Restless()}");
                 }
 
                 if (director is not null && Time.GetUtcNow() >= nextLook)
@@ -1303,83 +1373,72 @@ public sealed partial class CardBotTableTests
         }
 
         /// <summary>
-        /// Until the tables and the bots are at rest: every table has been told its deadlines come due and has handled all it was
-        /// sent, and every seat of a director has nothing in its queue and waits for the clock — asleep on a delay not yet due, or
-        /// going round its loop at this instant (WatchedPlayer) — or is gone. Then the clock may move, and what was told may be
+        /// Until the tables and the bots are at rest (<see cref="AtRest"/>). Then the clock may move, and what was told may be
         /// read. A step of a quarter second every 5 ms of real time (as before) ran some fifty times faster than the bots: a seat
         /// the processor came to late read its clock seconds after the frame that woke it, and the slowest bot's think of 12 s
         /// missed the choice's 12.5 s (red on a loaded machine since the test was written). A wait in real time, with patience and
         /// no meaning (StagedClock).
         /// </summary>
-        private Task AtRestAsync(string what) =>
-            StagedClock.InRealTimeAsync(AtRest, () => $"Never at rest, on the way to: {what}. {Restless()}");
+        public Task AtRestAsync(string what) =>
+            StagedClock.InRealTimeAsync(() => AtRest(), () => $"Never at rest, on the way to: {what}. {Restless()}");
 
-        private bool AtRest()
+        /// <summary>
+        /// The tables and the bots are at rest: every seat of a director that is not gone sleeps on the clock (CardBotSeat.Asleep,
+        /// a sleep not yet due) with nothing in its queue; every table has handled all it was sent, and has no deadline come
+        /// due; and the seats still sleep the very sleeps they slept before the tables were looked at. The seats twice, around
+        /// the tables: a seat that woke meanwhile — sent its table a command and went back to sleep — has a later sleep, and its
+        /// table may be at work again (seen: a seat that ran between a look at the tables and a look at the seats, a world "at
+        /// rest" while a table wrote to a watch — a test that read it failed with "Collection was modified"; the clock moved
+        /// under a bot's leave, which ran out of time, and the bot sat on with its seat gone).
+        /// </summary>
+        /// <param name="afterTables">A test's hand between the look at the tables and the second look at the seats.</param>
+        public bool AtRest(Action? afterTables = null)
         {
-            // First: a read of the clock wakes, on this thread, the timers come due (when no other thread is at it), and the tables
-            // are told the deadlines come due — a table told has work to do.
             var now = Time.GetUtcNow();
+            var slept = new List<(CardBotSeat Seat, long Sleep)>();
+            foreach (var seat in LiveSeats())
+            {
+                if (seat.QueuedFrames > 0 || seat.Asleep is not { } sleep || sleep.Until <= now)
+                {
+                    return false;
+                }
+
+                slept.Add((seat, sleep.Number));
+            }
+
+            if (!TablesIdle())
+            {
+                return false;
+            }
+
+            afterTables?.Invoke();
+
+            // A deadline a table set while it was at work, come due now: the table is told, and has work to do.
             if (Clock.FireDue() > 0)
             {
                 return false;
             }
 
-            foreach (var look in Directory.Look())
-            {
-                if (Directory.Find(look.TableId) is { Idle: false })
-                {
-                    return false;
-                }
-            }
-
-            var live = 0;
-            var spinning = 0;
-            foreach (var seat in _directors.SelectMany(director => director.Seats))
-            {
-                if (seat.Gone)
-                {
-                    continue;
-                }
-
-                if (Queued(seat) > 0)
-                {
-                    return false;
-                }
-
-                live++;
-                if (_watched.Spinning(seat.PlayerId, now))
-                {
-                    spinning++;
-                }
-            }
-
-            // A seat at rest sleeps on its delay (CardBotSeat.WaitAsync), or goes round its loop until the clock moves
-            // (WatchedPlayer); a delay come due has not been woken yet.
-            var asleep = _bots.Asleep();
-            return asleep.Count + spinning == live && asleep.All(due => due > now);
+            return slept.All(seen => seen.Seat.QueuedFrames == 0 && seen.Seat.Asleep?.Number == seen.Sleep) && LiveSeats().Count() == slept.Count;
         }
+
+        /// <summary>Every table has handled all it was sent.</summary>
+        public bool TablesIdle() => Directory.Look().All(look => Directory.Find(look.TableId) is not { Idle: false });
+
+        private IEnumerable<CardBotSeat> LiveSeats() => _directors.SelectMany(director => director.Seats).Where(seat => !seat.Gone);
 
         private string Restless()
         {
             var now = Time.GetUtcNow();
             var tables = Directory.Look().Where(look => Directory.Find(look.TableId) is { Idle: false }).Select(look => $"{look.TableId} ({Directory.Find(look.TableId)?.Waiting} waiting)");
-            var seats = _directors.SelectMany(director => director.Seats).Where(seat => !seat.Gone).ToList();
-            var asleep = _bots.Asleep();
-            return $"Tables not idle: [{string.Join(", ", tables)}]; seats live {seats.Count}: [{string.Join(", ", seats.Select(seat => $"{seat.PlayerId} at {seat.TableId}{(seat.Leaving ? " leaving" : "")}, {Queued(seat)} queued{(_watched.Spinning(seat.PlayerId, now) ? ", round its loop" : "")}"))}]; "
-                + $"asleep {asleep.Count}, due in [{string.Join(", ", asleep.Select(due => due - now))}].";
-        }
-
-        // How many frames wait in a seat's queue: its channel's count. The seat shows no such number; the test reads its field, and
-        // fails loudly when the field moves (no queue seen would be a world always at rest).
-        private static readonly System.Reflection.FieldInfo SeatFrames =
-            typeof(CardBotSeat).GetField("_frames", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
-                ?? throw new InvalidOperationException("CardBotSeat has no field _frames: the test's look into a seat's queue must follow it.");
-
-        private static int Queued(CardBotSeat seat)
-        {
-            var channel = SeatFrames.GetValue(seat) ?? throw new InvalidOperationException("A seat without its queue.");
-            var reader = channel.GetType().GetProperty("Reader")!.GetValue(channel)!;
-            return (int)reader.GetType().GetProperty("Count")!.GetValue(reader)!;
+            var seats = LiveSeats().Select(seat => $"{seat.PlayerId} at {seat.TableId}{(seat.Leaving ? " leaving" : "")}, {seat.QueuedFrames} queued, "
+                + (seat.Asleep is { } sleep ? $"sleep {sleep.Number} due in {sleep.Until - now}" : "awake"));
+            var live = LiveSeats().Select(seat => seat.PlayerId).ToHashSet();
+            var gone = Directory.Look().SelectMany(look => look.Glance.Seated.Where(player => !_sessions.ContainsKey(player) && !live.Contains(player)).Select(player => $"{player} at {look.TableId}"));
+            var rounds = Store.Calls.Where(call => call.What == "hold").GroupBy(call => ((HoldRequest)call.Request!).TableId)
+                .Select(table => $"{table.Key}: {table.Count()}, the last {Store.StatusOf(table.Last().RoundId)}");
+            return $"Tables not idle: [{string.Join(", ", tables)}]; seats live: [{string.Join("; ", seats)}]; bots seated with their seat gone: [{string.Join(", ", gone)}]; "
+                + $"rounds by table: [{string.Join("; ", rounds)}]; deadlines pending {Clock.Pending}.";
         }
 
         public async ValueTask DisposeAsync()
@@ -1388,153 +1447,6 @@ public sealed partial class CardBotTableTests
             await _stop.CancelAsync();
             _stop.Dispose();
             _meters.Dispose();
-        }
-    }
-
-    /// <summary>
-    /// The bots' clock: the test's own, that also keeps each delay a bot sleeps on with the instant it is due. A seat sleeps in
-    /// one place (CardBotSeat.WaitAsync: on a frame, or its delay), and a delay's timer carries the delay itself as its state.
-    /// </summary>
-    private sealed class BotClock(StagedClock clock) : TimeProvider
-    {
-        private readonly ConcurrentDictionary<Task, DateTimeOffset> _sleeps = new();
-
-        public override DateTimeOffset GetUtcNow() => clock.GetUtcNow();
-
-        public override long GetTimestamp() => clock.GetTimestamp();
-
-        public override long TimestampFrequency => clock.TimestampFrequency;
-
-        public override TimeZoneInfo LocalTimeZone => clock.LocalTimeZone;
-
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
-        {
-            var timer = clock.CreateTimer(callback, state, dueTime, period);
-
-            // Kept once the timer is set, at the clock it was set at: the test moves the clock only while no seat is between sleeps.
-            if (state is Task sleep)
-            {
-                _sleeps[sleep] = clock.GetUtcNow() + dueTime;
-            }
-
-            return timer;
-        }
-
-        /// <summary>The delays not over — neither come due nor cancelled — each with the instant it is due.</summary>
-        public List<DateTimeOffset> Asleep()
-        {
-            var due = new List<DateTimeOffset>();
-            foreach (var (sleep, at) in _sleeps)
-            {
-                if (sleep.IsCompleted)
-                {
-                    _sleeps.TryRemove(sleep, out _);
-                }
-                else
-                {
-                    due.Add(at);
-                }
-            }
-
-            return due;
-        }
-    }
-
-    /// <summary>
-    /// A world's bots as the test watches them: each player as its game makes it, and whether its seat goes round its loop at
-    /// one instant of the clock.
-    /// </summary>
-    private sealed class WatchedBots(ICardBotGame game) : ICardBotGame
-    {
-        private readonly ConcurrentDictionary<long, WatchedPlayer> _players = new();
-
-        public int GameId => game.GameId;
-
-        public TimeSpan MostThink => game.MostThink;
-
-        public TimeSpan DealAnimation => game.DealAnimation;
-
-        public ICardBotPlayer NewPlayer(long playerId, CardBotSkill skill, long buyIn) =>
-            _players[playerId] = new WatchedPlayer(game.NewPlayer(playerId, skill, buyIn));
-
-        /// <summary>Whether the seat of <paramref name="playerId"/> goes round its loop at <paramref name="now"/>, waiting for the clock.</summary>
-        public bool Spinning(long playerId, DateTimeOffset now) => _players.TryGetValue(playerId, out var player) && player.SpinsAt(now);
-    }
-
-    /// <summary>
-    /// A bot's player, watched. A seat asks its player what it wants once a turn of its loop (CardBotSeat.PlayAsync). Asked again
-    /// and again at one instant of the clock, with nothing read, seen or sent between, the seat waits for the clock to move: its
-    /// move is due less than a millisecond ahead, a delay of less than a millisecond on a TimeProvider is none (Task.Delay counts
-    /// whole milliseconds), and the seat goes round its loop until the clock moves — at rest, for the test, as a seat asleep on
-    /// its delay (seen: a world never at rest for the 15 s of patience, a seat whose move was due 0.56 ms ahead going round its
-    /// loop all along, the pool running some 170,000 work items a second).
-    /// </summary>
-    private sealed class WatchedPlayer(ICardBotPlayer player) : ICardBotPlayer
-    {
-        // Turns of the loop at one instant, with nothing read, seen or sent, that tell a seat waiting for the clock: a seat at work
-        // turns so at most once a frame it drops (one not for its table); a seat waiting for the clock turns without end.
-        private const int SameInstantTurns = 8;
-        private readonly Lock _gate = new();
-        private DateTimeOffset _at;
-        private int _turns;
-
-        public bool InRound => player.InRound;
-
-        public bool NearTheEnd => player.NearTheEnd;
-
-        public int RoundsPlayed => player.RoundsPlayed;
-
-        public void Read(JsonArray frame)
-        {
-            Moved();
-            player.Read(frame);
-        }
-
-        public void ClockRenewed()
-        {
-            Moved();
-            player.ClockRenewed();
-        }
-
-        public void See(CardBotSight sight)
-        {
-            Moved();
-            player.See(sight);
-        }
-
-        public CardBotIntent? Want(DateTimeOffset now)
-        {
-            lock (_gate)
-            {
-                _turns = now == _at ? _turns + 1 : 1;
-                _at = now;
-            }
-
-            return player.Want(now);
-        }
-
-        public void Sent(CardBotIntent intent, DateTimeOffset now)
-        {
-            Moved();
-            player.Sent(intent, now);
-        }
-
-        public string? TakeRefusal() => player.TakeRefusal();
-
-        public bool SpinsAt(DateTimeOffset now)
-        {
-            lock (_gate)
-            {
-                return _at == now && _turns >= SameInstantTurns;
-            }
-        }
-
-        private void Moved()
-        {
-            lock (_gate)
-            {
-                _turns = 0;
-            }
         }
     }
 

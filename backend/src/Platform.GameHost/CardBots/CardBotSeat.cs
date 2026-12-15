@@ -44,6 +44,13 @@ internal sealed class CardBotSeat : IMachineWatch
     private static readonly TimeSpan Recheck = TimeSpan.FromMilliseconds(500);
 
     /// <summary>
+    /// The shortest the seat sleeps. A delay on a <see cref="TimeProvider"/> counts whole milliseconds: one of less is no sleep
+    /// at all, and a seat whose move is due in under a millisecond went round its loop, asking its bot again and again, until
+    /// the clock moved on. It sleeps one millisecond instead, and comes to its move that much late.
+    /// </summary>
+    internal static readonly TimeSpan LeastSleep = TimeSpan.FromMilliseconds(1);
+
+    /// <summary>
     /// The longest a bot holds its staged round for a person: long before the table's own limit (TablePolicy.StagedHold, 30
     /// minutes), so that the bot plays its move itself and the round is not finished by the machine's default moves. With the
     /// pause between two staged rounds (CardBotDirector), a pool's one table is at a round about a third of the time.
@@ -107,6 +114,11 @@ internal sealed class CardBotSeat : IMachineWatch
     // The loop's own: the seat knows it was dealt in; when its page has shown the deal and the bot has looked at its hand.
     private bool _dealtSeen;
     private DateTimeOffset _settledAt;
+
+    // The sleep the loop is in, or null while it is awake (written by the loop, read anywhere); the sleeps it has begun (the loop's own).
+    // Only a test reads them: to move its clock once every seat sleeps on it.
+    private Sleep? _asleep;
+    private long _sleeps;
 
     /// <param name="pool">The game, stake and size of the table the seat is for.</param>
     /// <param name="plannedTable">The table the director meant: counted there until the join has its own; 0 for a new table.</param>
@@ -179,6 +191,12 @@ internal sealed class CardBotSeat : IMachineWatch
 
     /// <summary>The seat's loop has ended: the bot sits nowhere through it any more. Any thread.</summary>
     public bool Gone => Volatile.Read(ref _gone) == 1;
+
+    /// <summary>Frames told to the seat that its loop has not read yet. Any thread.</summary>
+    internal int QueuedFrames => _frames.Reader.Count;
+
+    /// <summary>The sleep the seat's loop is in now, on the host's clock — null while the loop is awake. Only a test reads it. Any thread.</summary>
+    internal Sleep? Asleep => Volatile.Read(ref _asleep);
 
     /// <summary>The table's own number: a live seat is a page that just pinged.</summary>
     public TimeSpan SinceLastPing => Volatile.Read(ref _state) == Live ? TimeSpan.Zero : TimeSpan.MaxValue;
@@ -537,8 +555,10 @@ internal sealed class CardBotSeat : IMachineWatch
 
         using var either = CancellationTokenSource.CreateLinkedTokenSource(stop);
         var frame = _frames.Reader.WaitToReadAsync(either.Token).AsTask();
-        var passed = Task.Delay(wait, _time, either.Token);
+        var passed = SleepAsync(wait, _time, either.Token);
+        Volatile.Write(ref _asleep, new Sleep(++_sleeps, _time.GetUtcNow() + (wait < LeastSleep ? LeastSleep : wait)));
         await Task.WhenAny(frame, passed).ConfigureAwait(false);
+        Volatile.Write(ref _asleep, null);
         await either.CancelAsync().ConfigureAwait(false);
         try
         {
@@ -549,6 +569,13 @@ internal sealed class CardBotSeat : IMachineWatch
             // The one that lost the race, cancelled here; a stop of the host is read by the loop.
         }
     }
+
+    /// <summary>A sleep of the seat's loop: the how-manieth it began, and until when on the host's clock.</summary>
+    internal sealed record Sleep(long Number, DateTimeOffset Until);
+
+    /// <summary>A sleep of <paramref name="wait"/> on <paramref name="time"/>, never shorter than <see cref="LeastSleep"/>.</summary>
+    internal static Task SleepAsync(TimeSpan wait, TimeProvider time, CancellationToken stop) =>
+        Task.Delay(wait < LeastSleep ? LeastSleep : wait, time, stop);
 
     // A command as a socket's work loop hands it to the rooms: decoded from the client's codec (MessagePack, its default) —
     // the same nodes every table reads a client's body from, not the ones a bot built in memory.
