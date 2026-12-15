@@ -3,6 +3,63 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Làn Game bài 2, gói A trên main be7ffac2: bài Poker đọc "đóng" lúc đếm ngược — đồng hồ của bài chỉ bước giữa hai lượt đọc công tắc (chỉ test; nhánh `portal/cards2-pkga-be7f`)
+
+- **Việc**: lead cổng rút gói A khỏi chuỗi gộp vì một bài đỏ cố định trên main mới:
+  `GenerationBTablesOnPostgresTests.Poker_closed_under_a_round_in_play…`, ở `UntilToldAsync(Deal)` TRƯỚC khi đóng công tắc. Trail:
+  `754 [6]×11 1 202 5 5 [6]…`. Gói A xếp lại lên be7ffac2:
+  - 63c4135d mã;
+  - 6f3d40b5 nhật ký, chỉ mục gói A;
+  - 64486a68 bài của lead;
+  - cộng một commit sửa bài.
+- **Gốc**: `GameSwitchCache` (9515288c) đặt "nghi" cho mọi game bàn khi bắt đầu một lượt đọc, tính trên đồng hồ của host, rồi đọc tuần tự
+  từng game từ PG theo giờ thật. Quá `StaleAfter` (10 s) "nghi" thì game đọc mở bị coi là đóng. Trong slice, đồng hồ của host là đồng hồ ảo
+  của bài: mỗi nhịp đẩy 1 s và chỉ chờ bàn yên, nên cả chục nhịp lọt vào một lượt đọc. Đếm ngược hết đúng lúc `IsOpen` = false ⇒
+  `TellTheReady(GameClosed)`, khung `1`. Tái hiện trên bản trước sửa ở CPU 15 %: 1 đỏ / 2 lượt, nên không cần máy quá tải.
+- **Mã sản phẩm KHÔNG đổi**: ở production hai đồng hồ là một. Chốt 10 s giữ nguyên (lead cổng duyệt: chỉ sửa bài).
+- **Sửa** (chỉ test, `GenerationBSlice`):
+  - `PacedSwitches` bọc `IGameSwitches` của slice, vẫn là `GameSwitchStore` thật. Cờ bật từ lần đọc game bàn đầu tới khi game bàn cuối trả
+    lời, theo thứ tự `CardTableHosting` đưa cho cache.
+  - Chỉ đếm một lượt khi cờ đang bật lúc game cuối trả lời. `ServeAsync` khẳng định đã thấy ít nhất một lượt.
+  - `SwitchesAtRestAsync` chờ cờ tắt theo giờ thật. `BeatAsync`, `SettleAsync`, `AdvanceUntilAsync` chờ nó trước khi đẩy đồng hồ.
+
+  Cách sửa phủ mọi bài của lớp, kể cả Poker P2 `A_round_of_poker_bought_into…_as_6`. Bài đó đỏ cùng kiểu: một lần lúc CPU 100 % ở làn,
+  2/4 lượt trên chuỗi của lead cổng.
+- **Kiểm** (PostgreSQL thật, build `--no-incremental`, 0 cảnh báo):
+  - trước sửa (64486a68), bài Booking chạy riêng: 1 đỏ / 2 lượt, ở CPU 15 %.
+  - Có sửa: Booking riêng 5/5 (CPU 10–85 %); Poker P2 riêng 10/10 (CPU 20–88 %).
+  - Lớp `GenerationBTablesOnPostgresTests` đo XEN KẼ với main be7ffac2, mỗi bên ×6, CPU trước từng lượt:
+
+    | Lượt | main be7ffac2 (20 bài) | bản sửa (23 bài) |
+    |---|---|---|
+    | 1 | CPU 68 %: P2 đỏ | CPU 82 %: xanh |
+    | 2 | CPU 36 %: xanh | CPU 88 %: xanh |
+    | 3 | CPU 34 %: P2 đỏ | CPU 68 %: xanh |
+    | 4 | CPU 4 %: P2 đỏ | CPU 100 %: đỏ 1 — `A_sunwin_host_has_no_dem_la…`, 307 "Hệ thống đang bận" (nợ a) |
+    | 5 | CPU 18 %: P2 đỏ | CPU 11 %: xanh |
+    | 6 | CPU 12 %: P2 đỏ | CPU 17 %: xanh |
+
+    Trail P2 trên main: `750 was never told 1 times: … 5 5 754 5 [6]×7`. Main xanh 1/6, bản sửa xanh 5/6; Booking và P2 xanh 6/6 trên bản sửa.
+  - Các bộ bàn (`TableHostTests`, `TableHostOnPostgresTests`, `TableRoomsTests`, `RoomTileTests`, `*TableFramesTests`): 197/197;
+    LoadGenerator bàn 1/1; Architecture 98/98.
+- **Đột biến** (khôi phục bằng ghi tệp mới):
+  - game bàn đầu = -1 ⇒ đỏ "No pass of the tables' switch reads was seen";
+  - game bàn cuối = -1 ⇒ đỏ "The host's read of the tables' switches never ended".
+- 🔴 **Nợ, có trên main** (lead cổng ghi; xin lead gốc miễn luật "5 lượt lớp liền xanh" cho gói chạm đồng hồ test): các chờ đợi khác của host
+  lên database cũng đo trên đồng hồ ảo — `DatabaseWork.DatabaseBudget` (5 s), lượt của mỗi driver. Quan sát được trong lớp:
+  - (b) chính bài Booking, một lượt lớp ở CPU 26 %: `754 [6]×20`, không chia, không từ chối, plan left 10. Cùng mili giây, sáu driver
+    (Tài Xỉu, Aviator, Lô Đề, Lô Đề Nhanh, Qilin, Sun Rồng) ghi "no answer within the database budget".
+  - (a) 307 chơi nhanh trả "Hệ thống đang bận" (không có `ri`, bài đọc `ri` ăn NRE) ở 4 bài trong 3 lượt lớp; mỗi bài chạy riêng đều xanh.
+    Đã thấy từ P2 (lớp 18/20 lúc CPU 100 %).
+  - Đã thử cổng chung "không câu DB nào đang bay" (chỉ test: `ActivityListener` nghe `ActivitySource` "Npgsql", đếm activity có
+    `db.namespace` = database của slice). Cổng tự khoá chết: lớp đỏ 5/5 lượt, P2 xanh 3/10, mọi lần cùng câu "never came to rest: 1
+    command(s) under way". Câu không bao giờ xong mở đầu bằng `WITH clock AS (SELECT clock_timestamp() AS at)` — mẫu câu lease / vòng của
+    nhiều store (Aviator, Baccarat, Bầu Cua, Keno, Lô Đề, `GameSwitches.cs`…). Nhiều khả năng là một câu chờ khoá dòng mà bên giữ khoá lại
+    chờ đồng hồ ảo. Ai gỡ đường lease thì bắt đầu từ đó.
+- **Cạm bẫy**: "bàn đã yên" (`TableActor.Idle`) không nói gì về việc DB của host. Cache công tắc, driver và câu đọc sảnh đều chạy ngoài hộp
+  thư của bàn.
+- **Việc sau**: gửi lead cổng gói A (hash + md5). Rồi XB Xóc Đĩa, rồi Bầu Cua 14.
+
 ## 2026-12-15 — Làn Game bài 2, gói A: game đóng không đặt chỗ, không cho ai mới ngồi — `315` và `[3]` đọc công tắc, hai dây (nhánh `portal/cards2-switch-gate`)
 
 - **Việc**: gói A của lead gốc (duyệt 15/12, điều kiện 1–6), cộng điều kiện của lead cổng: "người đã ngồi giữ hành vi hôm nay". Trước
