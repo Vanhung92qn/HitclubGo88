@@ -217,7 +217,8 @@ internal sealed class LiengBotPlayer(long playerId, LiengRuleSet rules, ISeatBra
         _leastBuyIn = TryInteger(payload["mMBI"], out var least) ? least : _leastBuyIn;
         _mostBuyIn = TryInteger(payload["MMBI"], out var most) ? most : _mostBuyIn;
         var playing = TryInteger(payload["gS"], out var phase) && phase == LiengWire.PlayingState;
-        var resume = playing && TryInteger(payload["re"], out var again) && again == 1;
+        // re is 1 on Sunwin's wire and true on the generation-B wire (TableFrames.ResumeMark).
+        var resume = playing && ((TryInteger(payload["re"], out var again) && again == 1) || IsTrue(payload["re"]));
         var rows = (payload["ps"] as JsonArray ?? []).OfType<JsonObject>().ToList();
         _readyEchoed = false;
         foreach (var row in rows)

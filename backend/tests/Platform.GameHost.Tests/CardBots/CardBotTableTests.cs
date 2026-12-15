@@ -678,7 +678,7 @@ public sealed partial class CardBotTableTests
     [Fact]
     public async Task At_a_lieng_pool_the_bots_that_wait_buy_their_chips_keep_their_places_and_deal_no_round_but_one_staged_for_a_person()
     {
-        await using var world = await World.StartAsync(new LiengGame(global::Games.Lieng.LiengVariants.OneBettingRoundGameId), new LiengBotGame(global::Games.Lieng.LiengVariants.OneBettingRoundGameId), seats: 5);
+        await using var world = await World.StartAsync(new LiengGame(global::Games.Lieng.LiengVariants.OneBettingRoundGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new LiengBotGame(global::Games.Lieng.LiengVariants.OneBettingRoundGameId), seats: 5);
         world.FundBots(40);
         var coins = world.Store.Total;
         var director = world.Director(botsPerTable: 3, listPeak: 40, reserve: 40, onlyStake: 100);
@@ -884,7 +884,7 @@ public sealed partial class CardBotTableTests
     [InlineData(3)]
     public async Task At_a_lieng_table_the_bots_book_the_table_buy_their_chips_bet_and_leave_with_them_once_the_round_is_settled(short skill)
     {
-        await using var world = await World.StartAsync(new LiengGame(global::Games.Lieng.LiengVariants.OneBettingRoundGameId), new LiengBotGame(global::Games.Lieng.LiengVariants.OneBettingRoundGameId), seats: 5);
+        await using var world = await World.StartAsync(new LiengGame(global::Games.Lieng.LiengVariants.OneBettingRoundGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new LiengBotGame(global::Games.Lieng.LiengVariants.OneBettingRoundGameId), seats: 5);
         var person = await world.JoinAsync(Person);
         var tableId = person.Binding.TableId;
         foreach (var bot in Bots)
@@ -1201,7 +1201,7 @@ public sealed partial class CardBotTableTests
     [Fact]
     public async Task At_a_lieng_pool_the_staged_round_counts_down_for_bots_alone_and_is_held_before_the_bettings_last_turn()
     {
-        await using var world = await World.StartAsync(new LiengGame(global::Games.Lieng.LiengVariants.OneBettingRoundGameId), new LiengBotGame(global::Games.Lieng.LiengVariants.OneBettingRoundGameId), seats: 5);
+        await using var world = await World.StartAsync(new LiengGame(global::Games.Lieng.LiengVariants.OneBettingRoundGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new LiengBotGame(global::Games.Lieng.LiengVariants.OneBettingRoundGameId), seats: 5);
         world.FundBots(40);
         var coins = world.Store.Total;
         var director = world.Director(botsPerTable: 3, listPeak: 40, reserve: 40, onlyStake: 100);

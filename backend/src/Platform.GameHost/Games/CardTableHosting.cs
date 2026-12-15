@@ -135,8 +135,9 @@ internal static class CardTableHosting
 
         foreach (var variant in LiengVariants.All)
         {
-            // Sunwin's 5, Hitclub's and Go88's 2005 on every host, as Sâm Lốc's versions above (its switch, V060 / V604).
-            services.AddSingleton<ITableGame>(new LiengGame(variant.GameId));
+            // Sunwin's 5, Hitclub's and Go88's 2005 on every host, as Sâm Lốc's versions above (its switch, V060 / V604). Its frames
+            // are drawn for the host's wire.
+            services.AddSingleton<ITableGame>(new LiengGame(variant.GameId, wire));
         }
 
         foreach (var variant in PhomVariants.All)

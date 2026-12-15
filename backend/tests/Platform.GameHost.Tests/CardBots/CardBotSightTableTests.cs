@@ -87,7 +87,7 @@ public sealed partial class CardBotTableTests
     public async Task A_bot_of_Lieng_beside_a_person_bets_on_the_truth_never_blind()
     {
         var game = new SeeingLiengBots();
-        await using var world = await World.StartAsync(new LiengGame(global::Games.Lieng.LiengVariants.OneBettingRoundGameId), game, seats: 5);
+        await using var world = await World.StartAsync(new LiengGame(global::Games.Lieng.LiengVariants.OneBettingRoundGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), game, seats: 5);
         var person = await world.JoinAsync(Person);
         foreach (var bot in Bots)
         {

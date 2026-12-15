@@ -24,20 +24,21 @@ namespace Platform.GameHost.Games.Lieng;
 /// view's own seat — there is no second place to say whom the cards are for.
 /// </summary>
 /// <param name="Seats">Who sits where: a frame names players, the rules name seats. No card is in it.</param>
-internal sealed record DealFrame(RoundView View, ImmutableArray<DealtSeat> Seats) : SeatFrame
+/// <param name="Wire">The wire the table is told on (<see cref="TableWireKind"/>): the host's.</param>
+internal sealed record DealFrame(RoundView View, ImmutableArray<DealtSeat> Seats, TableWireKind Wire) : SeatFrame
 {
     public override int Seat => View.Seat;
 
-    public override JsonArray ToWire() => LiengFrames.Deal(LiengWireValues.Codes(View.Hand.Cards), LiengWireValues.Players(Seats));
+    public override JsonArray ToWire() => LiengFrames.Deal(LiengWireValues.Codes(View.Hand.Cards), LiengWireValues.Players(Seats), Wire);
 }
 
 /// <summary>
 /// 700 with no card, for every seat that only watches the round (docs/HOP-DONG-LIENG.md §4.3): the page draws three backs
 /// for each player dealt in and takes their antes off itself, and buys nothing (probe L7).
 /// </summary>
-internal sealed record UndealtFrame(ImmutableArray<DealtSeat> Seats) : TableFrame
+internal sealed record UndealtFrame(ImmutableArray<DealtSeat> Seats, TableWireKind Wire) : TableFrame
 {
-    public override JsonArray ToWire() => LiengFrames.Deal([], LiengWireValues.Players(Seats));
+    public override JsonArray ToWire() => LiengFrames.Deal([], LiengWireValues.Players(Seats), Wire);
 }
 
 /// <summary>
@@ -112,6 +113,18 @@ internal sealed record BettingOpenedFrame(BettingOpened Opened, ImmutableArray<D
         LiengFrames.BettingOpened(LiengWireValues.Player(Seats, Opened.TurnSeat ?? throw new InvalidOperationException("The betting opened with nobody to act.")));
 }
 
+/// <summary>
+/// The bare 701 of the generation-B wire, of a round nobody can bet in (docs/cong/go88/HOP-DONG-LIENG.md §9, L-L3): its page turns its
+/// own cards up. The round tells it on that wire alone, right before the round's end.
+/// </summary>
+/// <param name="Opened">The rules' own event of the betting's opening, with nobody to act.</param>
+internal sealed record NobodyBetsFrame(BettingOpened Opened) : TableFrame
+{
+    public override JsonArray ToWire() => Opened.TurnSeat is null
+        ? LiengFrames.NobodyBets()
+        : throw new InvalidOperationException("The betting opened with a seat to act: its 701 names it.");
+}
+
 /// <summary>701 with <c>fP</c>: a bet that does not end the round — a player's, or the machine's for a seat whose time ran out: the same frame.</summary>
 /// <param name="Acted">The rules' own event of the bet: what the seat did, its bet and chips left, who acts next, the table's bet.</param>
 internal sealed record ActedFrame(SeatActed Acted, ImmutableArray<DealtSeat> Seats) : TableFrame
@@ -134,21 +147,41 @@ internal sealed record ShownFrame(CardsShown Shown, ImmutableArray<DealtSeat> Se
 /// read, never a number worked out here. The hands are those the rules' outcome made public, and no other.
 /// </summary>
 /// <param name="Finished">The rules' own event of a round's end: its pots, its last move, the hands its showdown made public.</param>
-internal sealed record ResultFrame(RoundFinished Finished, ImmutableArray<DealtSeat> Seats, ImmutableArray<SeatPayout> Settled) : TableFrame
+/// <param name="Wire">The wire the table is told on: the host's.</param>
+internal sealed record ResultFrame(RoundFinished Finished, ImmutableArray<DealtSeat> Seats, ImmutableArray<SeatPayout> Settled, TableWireKind Wire) : TableFrame
 {
     public override JsonArray ToWire()
     {
         var outcome = Finished.Outcome;
 
         // The seat of the last move is fP — its move and its result in one row — and no row of ps (the client handles
-        // ps + [fP], AloneLiengMessageManager.ts:173). No fP when nobody could bet.
+        // ps + [fP], AloneLiengMessageManager.ts:173). No fP when nobody could bet — but the generation-B page reads fP.uid
+        // unchecked, so there fP is the first seat of lpi (Seats' order), a check with the bet it has: a label hidden as it
+        // is drawn, no chips moved (docs/cong/go88/HOP-DONG-LIENG.md §9, L-L2).
+        var fP = outcome.LastMove?.Seat ?? (Wire == TableWireKind.GenerationB ? Seats[0].Seat : null);
         LiengLastMove? last = outcome.LastMove is { } move
             ? new LiengLastMove(LiengWireValues.Status(move.Action), move.Bet, Row(move.Seat))
-            : null;
+            : fP is { } first
+                ? new LiengLastMove(LiengSeatStatus.Check, BetOf(first), Row(first))
+                : null;
         return LiengFrames.Finished(
             last,
-            [.. Seats.Where(dealt => dealt.Seat != outcome.LastMove?.Seat).Select(dealt => Row(dealt.Seat))],
-            [.. outcome.Pots.Select(pot => new LiengPot(pot.Amount, LiengWireValues.Player(Seats, pot.Winner)))]);
+            [.. Seats.Where(dealt => dealt.Seat != fP).Select(dealt => Row(dealt.Seat))],
+            [.. outcome.Pots.Select(pot => new LiengPot(pot.Amount, LiengWireValues.Player(Seats, pot.Winner)))],
+            Wire);
+    }
+
+    private long BetOf(int seat)
+    {
+        foreach (var result in Finished.Outcome.Seats)
+        {
+            if (result.Seat == seat)
+            {
+                return result.Bet;
+            }
+        }
+
+        throw new InvalidOperationException($"The outcome has no row for seat {seat}.");
     }
 
     private LiengSeatResult Row(int seat)
@@ -181,9 +214,9 @@ internal sealed record ResultFrame(RoundFinished Finished, ImmutableArray<DealtS
 }
 
 /// <summary>The result of a finished round: its 702, built when the settlement has committed and from what it wrote.</summary>
-internal sealed class LiengResult(RoundFinished finished, ImmutableArray<DealtSeat> seats) : IRoundResult
+internal sealed class LiengResult(RoundFinished finished, ImmutableArray<DealtSeat> seats, TableWireKind wire) : IRoundResult
 {
-    public TableFrame Tell(ImmutableArray<SeatPayout> settled) => new ResultFrame(finished, seats, settled);
+    public TableFrame Tell(ImmutableArray<SeatPayout> settled) => new ResultFrame(finished, seats, settled, wire);
 }
 
 /// <summary>From the rules' values to the wire's: cards as codes, a seat as its player, an action as a <c>pS</c>.</summary>

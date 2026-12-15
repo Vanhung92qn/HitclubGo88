@@ -28,7 +28,8 @@ namespace Platform.GameHost.Tests.Lieng;
 /// </list>
 /// Sunwin's rounds are a golden record too: the SHA-256 of every frame every socket was told and of every settlement, pinned
 /// before the host took a second version of Liêng (Liêng step L2), so that Sunwin's tables play on byte for byte. The random run
-/// plays Hitclub's and Go88's version (2005, three betting rounds) the same way, with the same checks.
+/// plays Hitclub's and Go88's version (2005, three betting rounds) the same way, with the same checks — on Sunwin's wire and on
+/// theirs, the generation-B wire, whose frames it also holds to that wire's shape (docs/cong/go88/HOP-DONG-LIENG.md §4-§9).
 /// </summary>
 public sealed class LiengTableRunTests
 {
@@ -43,9 +44,9 @@ public sealed class LiengTableRunTests
     private static readonly TimeSpan Turn = TimeSpan.FromSeconds(21);
     private static readonly TimeSpan ResultPhase = TimeSpan.FromMilliseconds(8_500);
 
-    private static async Task<TableWorld> WorldAsync(IRandomSource random, int seats = 5, int gameId = LiengVariants.OneBettingRoundGameId)
+    private static async Task<TableWorld> WorldAsync(IRandomSource random, int seats = 5, int gameId = LiengVariants.OneBettingRoundGameId, TableWireKind wire = TableWireKind.Sunwin)
     {
-        var world = await TableWorld.CreateAsync(new LiengGame(gameId), Stake, seats, random: random);
+        var world = await TableWorld.CreateAsync(new LiengGame(gameId, wire), Stake, seats, random: random, wire: wire);
         world.Store.StackGames.Add(gameId);
         return world;
     }
@@ -222,27 +223,117 @@ public sealed class LiengTableRunTests
         Assert.Equal(0, world.Meter.Sum("tables.command.faults") + world.Meter.Sum("tables.actor.faults"));
     }
 
+    /// <summary>
+    /// The generation-B page's automatic box sends a check twice when a 701 gives it the turn (docs/cong/go88/HOP-DONG-LIENG.md §10.1): on
+    /// that wire the second copy reads nothing — one 701, no words (R1) —, on Sunwin's it reads "not your turn", as it always did.
+    /// </summary>
+    [Theory]
+    [InlineData(TableWireKind.Sunwin)]
+    [InlineData(TableWireKind.GenerationB)]
+    public async Task A_page_that_sends_its_check_twice_reads_one_701_and_on_sunwins_wire_the_words_of_the_second(TableWireKind wire)
+    {
+        await using var world = await WorldAsync(Dealing([H("7♠ 7♣ 7♥"), H("2♣ 5♥ 9♠")], first: 0), gameId: LiengVariants.ThreeBettingRoundsGameId, wire: wire);
+        var owner = await world.SitAsync(1001);
+        var guest = await world.SitAsync(1002);
+        await BuyAsync(world, owner, 5_000);
+        await BuyAsync(world, guest, 1_000);
+        await world.PastQuietAsync();
+        await world.ReadyAsync(owner);
+        await world.ReadyAsync(guest);
+        await world.AdvanceAsync(Countdown);
+        await world.AdvanceAsync(Squeeze);
+        var told = guest.Watch.Of(LiengWire.Turn).Count;
+
+        await world.SayAsync(owner, LiengWire.Check);
+        await world.SayAsync(owner, LiengWire.Check);
+        Assert.Equal("""{"cmd":701,"fP":{"uid":"1001","pS":3,"cb":100,"m":4900},"tP":{"uid":"1002"},"mb":100}""", Text(Assert.Single(guest.Watch.Of(LiengWire.Turn).Skip(told))));
+        Assert.Equal(wire == TableWireKind.GenerationB ? [] : [LiengWords.NotYourTurn], owner.Errors);
+        Assert.Equal(0, world.Meter.Sum("tables.command.faults") + world.Meter.Sum("tables.actor.faults"));
+    }
+
+    /// <summary>
+    /// NON-INTERFERENCE (docs/cong/go88/HOP-DONG-LIENG.md §12): the same round, the same moves, with the other seats' hands changed — what
+    /// a seat and a watcher read before the 702 shows the hands is the same, byte for byte, on Sunwin's wire (5) and on the generation-B wire
+    /// (2005, its three betting rounds). A card no frame was meant to carry cannot move a single byte — a 700's rows on that wire included.
+    /// </summary>
+    [Theory]
+    [InlineData(TableWireKind.Sunwin)]
+    [InlineData(TableWireKind.GenerationB)]
+    public async Task Another_seats_hand_changes_no_byte_a_seat_or_a_watcher_reads_before_the_hands_are_shown(TableWireKind wire)
+    {
+        var played = await PlayAsync([H("Q♦ K♦ A♦"), H("7♠ 7♣ 7♥"), H("2♣ 5♥ 9♠")], wire);
+        var otherHands = await PlayAsync([H("Q♦ K♦ A♦"), H("3♠ 8♦ J♣"), H("4♥ 4♣ T♠")], wire);
+        foreach (var player in new long[] { 1001, 1004 })
+        {
+            var (before, after) = (played[player], otherHands[player]);
+            var shownAt = before.FindIndex(frame => Cmd(frame) == LiengWire.Finish);
+            Assert.True(shownAt > 6, $"{player} read {before.Count} frames");
+            Assert.Equal(before.Take(shownAt).Select(Text), after.Take(shownAt).Select(Text));
+            Assert.NotEqual(Text(before[shownAt]), Text(after[shownAt]));
+        }
+
+        static async Task<Dictionary<long, List<JsonNode>>> PlayAsync(int[][] hands, TableWireKind wire)
+        {
+            var gameId = wire == TableWireKind.GenerationB ? LiengVariants.ThreeBettingRoundsGameId : LiengVariants.OneBettingRoundGameId;
+            await using var world = await WorldAsync(Dealing(hands, first: 0), gameId: gameId, wire: wire);
+            var seats = new Dictionary<long, TestSeat>();
+            foreach (var player in new long[] { 1001, 1002, 1003, 1004 })
+            {
+                seats[player] = await world.SitAsync(player);
+            }
+
+            foreach (var player in new long[] { 1001, 1002, 1003 })
+            {
+                await BuyAsync(world, seats[player], 5_000);
+            }
+
+            await world.PastQuietAsync();
+            foreach (var player in new long[] { 1001, 1002, 1003 })
+            {
+                await world.ReadyAsync(seats[player]);
+            }
+
+            await world.AdvanceAsync(Countdown);
+            await world.AdvanceAsync(Squeeze);
+
+            // Everybody checks every betting round down — every move the same, whatever the cards.
+            for (var bettingRound = 0; bettingRound < LiengVariants.Of(gameId).Rules.BettingRounds; bettingRound++)
+            {
+                foreach (var player in new long[] { 1001, 1002, 1003 })
+                {
+                    await world.SayAsync(seats[player], LiengWire.Check);
+                }
+            }
+
+            Assert.Single(seats[1004].Watch.Of(LiengWire.Finish));
+            return seats.ToDictionary(seat => seat.Key, seat => seat.Value.Watch.Frames.ToList());
+        }
+    }
+
     /// <summary>Tables played at random; each plays <see cref="RoundsATable"/> rounds.</summary>
     private const int Tables = 120;
 
     private const int RoundsATable = 4;
 
     [Theory]
-    [InlineData(LiengVariants.OneBettingRoundGameId)]
-    [InlineData(LiengVariants.ThreeBettingRoundsGameId)]
-    public async Task Rounds_at_random_tell_each_socket_only_the_cards_it_may_see_and_pay_what_the_rules_say(int gameId)
+    [InlineData(LiengVariants.OneBettingRoundGameId, TableWireKind.Sunwin)]
+    [InlineData(LiengVariants.ThreeBettingRoundsGameId, TableWireKind.Sunwin)]
+    [InlineData(LiengVariants.ThreeBettingRoundsGameId, TableWireKind.GenerationB)]
+    public async Task Rounds_at_random_tell_each_socket_only_the_cards_it_may_see_and_pay_what_the_rules_say(int gameId, TableWireKind wire)
     {
         var seen = new Dictionary<string, int>();
         using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         for (var table = 0; table < Tables; table++)
         {
-            await using var run = await RandomTable.OpenAsync(20261027 + table, seen, digest, gameId);
+            await using var run = await RandomTable.OpenAsync(20261027 + table, seen, digest, gameId, wire);
             await run.PlayAsync(RoundsATable);
         }
 
-        // The run reached what it is meant to reach.
+        // The run reached what it is meant to reach — on the generation-B wire, the rows of its 700s and 202s and the marks of its 702s too.
         Assert.True(seen.GetValueOrDefault("round") >= Tables * 2, $"{seen.GetValueOrDefault("round")} rounds settled");
-        foreach (var what in new[] { "showdown", "alone", "side pot", "machine", "resume", "show", "viewer joined", "refused", "top-up", "face-up checked" })
+        string[] reached = ["showdown", "alone", "side pot", "machine", "resume", "show", "viewer joined", "refused", "top-up", "face-up checked"];
+        string[] generationB = ["deal rows", "empty cs", "empty cs on 200", "won row", "lost row"];
+        foreach (var what in wire == TableWireKind.GenerationB ? [.. reached, .. generationB] : reached)
         {
             Assert.True(seen.GetValueOrDefault(what) > 0, $"no table saw a {what}");
         }
@@ -267,27 +358,31 @@ public sealed class LiengTableRunTests
         private readonly Dictionary<string, int> _seen;
         private readonly IncrementalHash _digest;
         private readonly LiengRuleSet _rules;
+        private readonly TableWireKind _wire;
         private readonly Dictionary<long, TestSeat> _current = [];
         private readonly List<(long Player, TestSeat Seat)> _sockets = [];
         private readonly Dictionary<RecordingWatch, int> _scanned = [];
         private long _total;
         private long _nextPlayer = 2_000;
 
-        private RandomTable(TableWorld world, Random random, Dictionary<string, int> seen, IncrementalHash digest, LiengRuleSet rules)
+        private RandomTable(TableWorld world, Random random, Dictionary<string, int> seen, IncrementalHash digest, LiengRuleSet rules, TableWireKind wire)
         {
             _world = world;
             _random = random;
             _seen = seen;
             _digest = digest;
             _rules = rules;
+            _wire = wire;
             _total = world.Store.Total;
         }
 
-        public static async Task<RandomTable> OpenAsync(int seed, Dictionary<string, int> seen, IncrementalHash digest, int gameId)
+        private bool GenerationB => _wire == TableWireKind.GenerationB;
+
+        public static async Task<RandomTable> OpenAsync(int seed, Dictionary<string, int> seen, IncrementalHash digest, int gameId, TableWireKind wire)
         {
             var random = new Random(seed);
-            var world = await WorldAsync(new SeededRandom(seed), seats: random.Next(2) == 0 ? 5 : 9, gameId);
-            var table = new RandomTable(world, random, seen, digest, LiengVariants.Of(gameId).Rules);
+            var world = await WorldAsync(new SeededRandom(seed), seats: random.Next(2) == 0 ? 5 : 9, gameId, wire);
+            var table = new RandomTable(world, random, seen, digest, LiengVariants.Of(gameId).Rules, wire);
             for (var i = 2 + random.Next(Math.Min(world.Places, 5) - 1); i > 0; i--)
             {
                 await table.SitAsync();
@@ -545,14 +640,45 @@ public sealed class LiengTableRunTests
             {
                 case LiengWire.Deal:
                     Assert.Equal(hands.TryGetValue(receiver, out var own) ? own : [], Cards(body["cs"]));
+                    if (GenerationB)
+                    {
+                        // A row {uid, pi:true} of each seat dealt in, lpi's order, and nothing else: no card, no chips.
+                        Assert.Equal(
+                            body["lpi"]!.AsArray().Select(uid => $$"""{"uid":"{{uid}}","pi":true}"""),
+                            body["ps"]!.AsArray().Select(row => row!.ToJsonString()));
+                        Saw("deal rows");
+                    }
+                    else
+                    {
+                        Assert.Null(body["ps"]);
+                    }
+
+                    break;
+                case LiengWire.Turn when GenerationB && body["fP"] is null && body["tP"] is null:
+                    // The bare 701 of a round nobody bet in: the cmd and nothing else.
+                    Assert.Equal("""{"cmd":701}""", Text(body));
+                    Saw("bare 701");
                     break;
                 case TableWire.Snapshot:
+                    var resumes = GenerationB ? body["re"] is JsonValue resumed && resumed.GetValueKind() == System.Text.Json.JsonValueKind.True : (long?)body["re"] == 1;
                     foreach (var row in body["ps"]!.AsArray())
                     {
                         var uid = long.Parse(row!["uid"]!.GetValue<string>(), System.Globalization.CultureInfo.InvariantCulture);
-                        if (row["cs"] is { } cards)
+                        var cards = row["cs"];
+                        if (GenerationB)
                         {
-                            Assert.True(uid == receiver && (long?)body["re"] == 1, $"a 202 to {receiver} carries the cards of {uid}");
+                            // Every row has cs, an array — empty unless it is the receiver's own resumed hand — and no avatar.
+                            Assert.Equal("", (string)row["a"]!);
+                            if (cards!.AsArray().Count == 0)
+                            {
+                                Saw("empty cs");
+                                cards = null;
+                            }
+                        }
+
+                        if (cards is not null)
+                        {
+                            Assert.True(uid == receiver && resumes, $"a 202 to {receiver} carries the cards of {uid}");
                             Assert.Equal(hands[uid], Cards(cards));
                             Saw("resume");
                         }
@@ -572,9 +698,27 @@ public sealed class LiengTableRunTests
                     Saw("show");
                     break;
                 case LiengWire.Finish:
+                    if (GenerationB)
+                    {
+                        // fP always — its page reads fP.uid unchecked — and a seat in no other row.
+                        var last = Assert.IsType<JsonObject>(body["fP"]);
+                        Assert.DoesNotContain(body["ps"]!.AsArray(), row => (string)row!["uid"]! == (string)last["uid"]!);
+                    }
+
                     foreach (var row in body["ps"]!.AsArray().Append(body["fP"]).OfType<JsonObject>())
                     {
                         var uid = long.Parse(row["uid"]!.GetValue<string>(), System.Globalization.CultureInfo.InvariantCulture);
+                        if (GenerationB)
+                        {
+                            // Won or lost: its net above 0.
+                            Assert.Equal((long)row["mX"]! > 0, (bool)row["iw"]!);
+                            Saw((bool)row["iw"]! ? "won row" : "lost row");
+                        }
+                        else
+                        {
+                            Assert.Null(row["iw"]);
+                        }
+
                         if (row["cs"] is { } cards)
                         {
                             Assert.Contains(uid, shown);
@@ -593,6 +737,13 @@ public sealed class LiengTableRunTests
                     break;
                 case TableWire.Error:
                     Saw("refused");
+                    break;
+                case TableWire.SeatChange when GenerationB && body["p"] is JsonObject joined && joined["cs"] is JsonArray { Count: 0 }:
+                    // 200 carries the seat's row of a 202 (TableFrames.SeatJoined), and on generation B that row's cs is
+                    // the empty array: no card.
+                    Saw("empty cs on 200");
+                    Assert.DoesNotContain("\"fc\"", text, StringComparison.Ordinal);
+                    Assert.Equal(2, text.Split("\"cs\"").Length);
                     break;
                 default:
                     Assert.DoesNotContain("\"cs\"", text, StringComparison.Ordinal);

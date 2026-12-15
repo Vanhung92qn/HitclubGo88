@@ -23,9 +23,13 @@ namespace Platform.GameHost.Games.Lieng;
 /// <para>A version per canonical game id (<see cref="LiengVariants"/>): Sunwin's under 5, one betting round; Hitclub's and Go88's
 /// under 2005, three. Its rounds, their settlement and its rake are all of the one version the id names; the table itself —
 /// sizes, stakes, buy-in, clocks, the commands it takes — is the same for both.</para>
+/// <para>Its frames are drawn for the host's wire (<see cref="TableWireKind"/>): Sunwin's as they always were, the generation-B wire's as
+/// its page reads them (docs/cong/go88/HOP-DONG-LIENG.md) — and on that wire alone a round answers its page's echoes with nothing
+/// (<see cref="LiengRound"/>). The wire names no version: a host's table of gids decides which version its pages play.</para>
 /// </remarks>
 /// <param name="gameId">The version's canonical game id; one no version has throws.</param>
-internal sealed class LiengGame(int gameId) : ITableGame, ISteerableDeal
+/// <param name="wire">The wire its tables are told on: the host's, one for all its tables.</param>
+internal sealed class LiengGame(int gameId, TableWireKind wire) : ITableGame, ISteerableDeal
 {
     /// <summary>The named hands of a set hand (docs/THIET-KE-CAN-THIEP-GAME-BAI.md §5): "Sáp", three of a face; "Liêng", three in a row.</summary>
     public const string TripleHand = "triple";
@@ -116,7 +120,7 @@ internal sealed class LiengGame(int gameId) : ITableGame, ISteerableDeal
         ArgumentNullException.ThrowIfNull(request);
         var (deal, first) = (Drawn)drawn;
         var chips = request.Seats.Select((dealt, at) => (dealt.Seat, Chips: request.Chips[at])).ToDictionary(seat => seat.Seat, seat => seat.Chips);
-        return LiengRound.Dealt(request, new RoundSetup(_variant.Rules, deal, chips, request.Stake, Rules.RakeBasisPoints, first));
+        return LiengRound.Dealt(request, new RoundSetup(_variant.Rules, deal, chips, request.Stake, Rules.RakeBasisPoints, first), wire);
     }
 
     /// <summary>

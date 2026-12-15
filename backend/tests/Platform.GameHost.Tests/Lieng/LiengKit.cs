@@ -26,7 +26,10 @@ internal static class LiengKit
     /// The answers that make <c>Deal.Shuffle</c> deal <paramref name="hands"/> — to the seats in ascending order — and,
     /// when <paramref name="first"/> is given, <c>Deal.ChooseFirstSeat</c> draw the seat at that index of the deal.
     /// </summary>
-    public static IRandomSource Dealing(int[][] hands, int? first = null)
+    public static IRandomSource Dealing(int[][] hands, int? first = null) => new Draws(DrawsOf(hands, first));
+
+    /// <summary>The answers of <see cref="Dealing"/>, in the order the deal draws them.</summary>
+    public static int[] DrawsOf(int[][] hands, int? first = null)
     {
         var deck = Enumerable.Range(0, 52).ToArray();
         var draws = new List<int>();
@@ -44,7 +47,7 @@ internal static class LiengKit
             draws.Add(index);
         }
 
-        return new Draws([.. draws]);
+        return [.. draws];
     }
 
     /// <summary>The body of a server frame <c>[5, {…}]</c>.</summary>
@@ -67,6 +70,31 @@ internal static class LiengKit
             Assert.InRange(draw, 0, exclusiveUpperBound - 1);
             return draw;
         }
+    }
+}
+
+/// <summary>The deals of Liêng a test plans, one after the other, each drawn as <see cref="LiengKit.Dealing"/> draws it.</summary>
+internal sealed class PlannedLiengDeals : IRandomSource
+{
+    private readonly Queue<int> _draws = new();
+
+    public int Left => _draws.Count;
+
+    /// <summary>The next deal: <paramref name="hands"/> to the seats dealt in, ascending; <paramref name="first"/> at a table's first round.</summary>
+    public void Plan(int[][] hands, int? first = null)
+    {
+        foreach (var draw in LiengKit.DrawsOf(hands, first))
+        {
+            _draws.Enqueue(draw);
+        }
+    }
+
+    public int NextBelow(int exclusiveUpperBound)
+    {
+        Assert.True(_draws.Count > 0, "The deal drew more than the plan holds.");
+        var draw = _draws.Dequeue();
+        Assert.InRange(draw, 0, exclusiveUpperBound - 1);
+        return draw;
     }
 }
 

@@ -18,11 +18,17 @@ public sealed partial class LiengPlugInTests
     private const string Frames = "backend/src/Platform.Protocol/Lieng/";
     private const string Round = Game + "LiengRound.cs";
 
-    /// <summary>What a frame for ONE seat may be built from beside its seat's view: who sits where, the table's plain snapshot, a time. No card is in any of them.</summary>
-    private static readonly string[] BesideAView = ["ImmutableArray<DealtSeat>", "TableSnapshot", "TimeSpan"];
+    /// <summary>
+    /// What a frame for ONE seat may be built from beside its seat's view: who sits where, the table's plain snapshot, a time, and how
+    /// the table's wire draws its frames (<c>TableWireKind</c>, docs/cong/go88/HOP-DONG-LIENG.md). No card is in any of them.
+    /// </summary>
+    private static readonly string[] BesideAView = ["ImmutableArray<DealtSeat>", "TableSnapshot", "TimeSpan", "TableWireKind"];
 
-    /// <summary>What a frame for EVERYBODY may hold: who sits where, the settlement's rows, and the rules' own events of the betting's opening, a bet, cards shown and a round's end.</summary>
-    private static readonly string[] PublicValues = ["ImmutableArray<DealtSeat>", "ImmutableArray<SeatPayout>", "BettingOpened", "SeatActed", "CardsShown", "RoundFinished", "PublicView", "TableSnapshot", "TimeSpan"];
+    /// <summary>
+    /// What a frame for EVERYBODY may hold: who sits where, the settlement's rows, the rules' own events of the betting's opening, a
+    /// bet, cards shown and a round's end, and how the table's wire draws its frames.
+    /// </summary>
+    private static readonly string[] PublicValues = ["ImmutableArray<DealtSeat>", "ImmutableArray<SeatPayout>", "BettingOpened", "SeatActed", "CardsShown", "RoundFinished", "PublicView", "TableSnapshot", "TimeSpan", "TableWireKind"];
 
     /// <summary>What only the rules make: how a round ended, and everything they say happened in one.</summary>
     private static readonly string[] MadeByTheRules = ["RoundOutcome", "RoundDealt", "BettingOpened", "SeatActed", "CardsShown", "RoundFinished"];
@@ -109,7 +115,7 @@ public sealed partial class LiengPlugInTests
         }
 
         var tableFrames = FrameRecords().Matches(code).Where(found => found.Groups["base"].Value == "TableFrame").ToList();
-        Assert.Equal(["ActedFrame", "BettingOpenedFrame", "ResultFrame", "ShownFrame", "UndealtFrame", "WatchFrame"], tableFrames.Select(found => found.Groups["name"].Value).Order());
+        Assert.Equal(["ActedFrame", "BettingOpenedFrame", "NobodyBetsFrame", "ResultFrame", "ShownFrame", "UndealtFrame", "WatchFrame"], tableFrames.Select(found => found.Groups["name"].Value).Order());
         Assert.Equal(tableFrames.Count, DerivedFrom("TableFrame").Count(code));
         foreach (var frame in tableFrames)
         {
@@ -138,7 +144,7 @@ public sealed partial class LiengPlugInTests
         Assert.Contains("setup.Deal.Seats.SequenceEqual(request.Seats.Select(dealt => dealt.Seat))", round, StringComparison.Ordinal);
         Assert.Equal(1, SeatsOfTheState().Count(round));
         Assert.Contains("foreach (var dealt in state.Seats)", round, StringComparison.Ordinal);
-        Assert.Contains("new DealFrame(Round.ViewOf(state, dealt.Seat), _seats)", round, StringComparison.Ordinal);
+        Assert.Contains("new DealFrame(Round.ViewOf(state, dealt.Seat), _seats, _wire)", round, StringComparison.Ordinal);
 
         Assert.Equal(AskedOfTheRules, Asked().Matches(round).Select(found => $"{found.Groups["what"].Value}({found.Groups["of"].Value}"));
     }

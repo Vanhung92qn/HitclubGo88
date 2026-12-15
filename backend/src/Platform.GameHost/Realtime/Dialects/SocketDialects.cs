@@ -1,3 +1,4 @@
+using Games.Lieng;
 using Games.SamLoc;
 using Games.TienLen;
 using Npgsql;
@@ -118,8 +119,9 @@ internal static class SocketDialects
     /// <summary>
     /// The generation-B clients' card games (docs/cong/go88/HOP-DONG-BAN-CHOI.md §6): Sâm under the client's 2 is 2002 — never Sunwin's 2;
     /// Tiến Lên Đếm Lá under the client's 1 is 2001 — never Sunwin's 1; Tiến Lên Miền Nam under the client's 11 is 3001; Poker under
-    /// the client's 6 is Sunwin's 6, whose rules its pictures match (docs/cong/go88/HOP-DONG-POKER.md §1). Drawn the generation-B way
-    /// (<see cref="TableWireKind.GenerationB"/>).
+    /// the client's 6 is Sunwin's 6, whose rules its pictures match (docs/cong/go88/HOP-DONG-POKER.md §1); Liêng under the client's 5 is
+    /// 2005 — Sunwin's rules with three full betting rounds (docs/cong/go88/HOP-DONG-LIENG.md §1) —, never Sunwin's 5. Drawn the
+    /// generation-B way (<see cref="TableWireKind.GenerationB"/>).
     /// </summary>
     internal static TableWireTable SimmsJsonTables { get; } = new(
         TableWireKind.GenerationB,
@@ -128,6 +130,7 @@ internal static class SocketDialects
             new(TienLenWire.GameId, TienLenVariants.HeavyBombsGameId),
             new(StakeMultiplesWire.GameId, TienLenVariants.StakeMultiplesGameId),
             new(PokerWire.GameId, PokerWire.GameId),
+            new(LiengWire.GameId, LiengVariants.ThreeBettingRoundsGameId),
         ]);
 
     /// <summary>

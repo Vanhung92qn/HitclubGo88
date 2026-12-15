@@ -201,6 +201,35 @@ public sealed class LiengBotPlayerTests
         Assert.NotNull(opener.Want(Now));
     }
 
+    /// <summary>
+    /// Back in a running round, read from a 202 that resumes it — <c>re</c> as the table's wire spells it: 1 on Sunwin's, true on the
+    /// generation-B wire (TableFrames.ResumeMark) —: its own cards, its turn, and its brain's bet.
+    /// </summary>
+    [Theory]
+    [InlineData(TableWireKind.Sunwin)]
+    [InlineData(TableWireKind.GenerationB)]
+    public void Back_in_a_running_round_it_reads_its_cards_and_its_turn_on_either_wire(TableWireKind wire)
+    {
+        var bot = Bot();
+        var round = new LiengRoundOnTable(
+            3_000,
+            [
+                new LiengSeatInRound(Other, LiengSeatStatus.Raise, 3_000, (2 * BuyIn) - 3_000, []),
+                new LiengSeatInRound(Me, LiengSeatStatus.ToAct, Stake, BuyIn - Stake, []),
+            ]);
+        var table = Table(TablePhase.Playing, BuyIn);
+        table = table with { Players = [table.Players[0], table.Players[1] with { Dealt = true }], Wire = wire };
+        var resume = LiengFrames.ResumeSnapshot(table, 10 * Stake, 100 * Stake, round, new LiengResume(Me, Aces, 15_000));
+        Assert.Equal(wire == TableWireKind.GenerationB ? "true" : "1", resume[1]!["re"]!.ToJsonString());
+        bot.Read(Wire(resume));
+        Assert.True(bot.InRound);
+
+        // A triple of aces raises: above the call, within what both seats can answer.
+        var raise = Assert.IsType<CardBotIntent>(bot.Want(Now));
+        Assert.Equal(LiengWire.Raise, raise.Command);
+        Assert.InRange(raise.Body["b"]!.GetValue<long>(), Stake, BuyIn - 3_000);
+    }
+
     [Fact]
     public void Each_versions_bots_read_the_table_under_its_own_rules()
     {

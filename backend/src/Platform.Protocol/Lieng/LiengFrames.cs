@@ -20,6 +20,14 @@ namespace Platform.Protocol.Lieng;
 /// (docs/HOP-DONG-LIENG.md §9) — each an absolute number, never a difference. A 702 goes once the settlement is committed and
 /// says what it wrote. Every amount is an integer a JavaScript number holds exactly.</para>
 /// <para>Cards go on the wire in the order given: the client shows a hand as it arrives.</para>
+/// <para>THE GENERATION-B WIRE (Hitclub, Go88: <see cref="TableWireKind.GenerationB"/>; docs/cong/go88/HOP-DONG-LIENG.md §4-§9). Its page
+/// reads unchecked what Sunwin's never needed: a 700's <c>ps</c> (LiengController.ts:629 at Go88), a 202 row's <c>cs</c> (:449) and a 702's
+/// <c>fP</c> (:950). So its 700 adds <c>ps</c>, a row <c>{uid, pi:true}</c> for each seat of <c>lpi</c> and nothing that moves chips; every
+/// 202 row without cards has <c>cs:[]</c>, and <c>re</c> is <c>true</c> (<see cref="TableFrames.ResumeMark"/>); every 702 has <c>fP</c> —
+/// a round nobody bet in names the first seat of <c>lpi</c> — and every result row says whether its seat won (<c>iw</c>, its net above
+/// 0). A round nobody bet in is also told a bare 701 (<see cref="NobodyBets"/>), the page's signal to turn its own cards up. A row's
+/// <c>a</c> is "", as on the generation-B frames of the table (its page draws its own avatar). The pots count from 0, as Sunwin's: the
+/// page reads no <c>id</c> (:996). Every other byte is Sunwin's; the overloads without a wire are Sunwin's.</para>
 /// </remarks>
 public static class LiengFrames
 {
@@ -30,8 +38,17 @@ public static class LiengFrames
     /// which then watches —, <c>lpi</c> every player dealt in: the client gives each of them three card backs and takes the
     /// ante off their chips itself. A 700 that finds the client playing makes it reconnect (LMM:151).
     /// </summary>
-    public static JsonArray Deal(IReadOnlyList<int> hand, IReadOnlyList<long> dealtPlayerIds)
+    public static JsonArray Deal(IReadOnlyList<int> hand, IReadOnlyList<long> dealtPlayerIds) =>
+        Deal(hand, dealtPlayerIds, TableWireKind.Sunwin);
+
+    /// <summary>
+    /// 700 as <paramref name="wire"/> spells it: on the generation-B wire <c>ps</c> is a row <c>{uid, pi:true}</c> for each player of
+    /// <c>lpi</c>, in its order — with no <c>cb</c>, so its page still takes the ante off each seat's chips itself, and no <c>pS</c>
+    /// (docs/cong/go88/HOP-DONG-LIENG.md §6). No card is in it.
+    /// </summary>
+    public static JsonArray Deal(IReadOnlyList<int> hand, IReadOnlyList<long> dealtPlayerIds, TableWireKind wire)
     {
+        var generationB = IsGenerationB(wire);
         ArgumentNullException.ThrowIfNull(hand);
         ArgumentNullException.ThrowIfNull(dealtPlayerIds);
         if (hand.Count is not (0 or LiengWire.HandSize))
@@ -39,12 +56,24 @@ public static class LiengFrames
             throw new ArgumentException($"A dealt hand is {LiengWire.HandSize} cards, or none for a seat not dealt in.", nameof(hand));
         }
 
-        return Extension(new JsonObject
+        var payload = new JsonObject
         {
             ["cmd"] = Int(LiengWire.Deal),
             ["cs"] = Cards(hand),
             ["lpi"] = Players(dealtPlayerIds),
-        });
+        };
+        if (generationB)
+        {
+            var rows = new JsonArray();
+            foreach (var playerId in dealtPlayerIds)
+            {
+                rows.Add(new JsonObject { ["uid"] = TableWire.Uid(playerId), ["pi"] = true });
+            }
+
+            payload["ps"] = rows;
+        }
+
+        return Extension(payload);
     }
 
     /// <summary>
@@ -52,6 +81,14 @@ public static class LiengFrames
     /// </summary>
     public static JsonArray BettingOpened(long firstPlayerId) =>
         Extension(new JsonObject { ["cmd"] = Int(LiengWire.Turn), ["tP"] = Player(firstPlayerId) });
+
+    /// <summary>
+    /// 701 with neither <c>fP</c> nor <c>tP</c>, of the GENERATION-B wire only, told right before the 702 of a round nobody could bet in
+    /// (docs/cong/go88/HOP-DONG-LIENG.md §9, L-L3): its page turns its own cards up on a 701 without <c>fP</c> (LiengController.ts:897-900
+    /// at Go88) and starts no bar without <c>tP</c> (:824) — without it the cards stay down through the result. Sunwin's page turns them
+    /// at its 702, and its wire never has this frame.
+    /// </summary>
+    public static JsonArray NobodyBets() => Extension(new JsonObject { ["cmd"] = Int(LiengWire.Turn) });
 
     /// <summary>
     /// 701 with <c>fP</c>: a seat acted and the round goes on (LMM:153-163). <c>fP</c> is the move as the client applies it —
@@ -93,8 +130,22 @@ public static class LiengFrames
     /// be shown twice; no <c>fP</c> when the round ended with no move (nobody could bet). <c>pots</c>: each pot, its amount
     /// and who takes it — the client sends the pot's chips to that seat (LFS:140-198).
     /// </summary>
-    public static JsonArray Finished(LiengLastMove? last, IReadOnlyList<LiengSeatResult> others, IReadOnlyList<LiengPot> pots)
+    public static JsonArray Finished(LiengLastMove? last, IReadOnlyList<LiengSeatResult> others, IReadOnlyList<LiengPot> pots) =>
+        Finished(last, others, pots, TableWireKind.Sunwin);
+
+    /// <summary>
+    /// 702 as <paramref name="wire"/> spells it. On the generation-B wire <c>fP</c> is never left out — its page reads <c>fP.uid</c>
+    /// unchecked (LiengController.ts:950 at Go88), so the game names a seat even when nobody bet (the first of <c>lpi</c>, L-L2) — and
+    /// every result row, <c>fP</c>'s included, says whether its seat won (<c>iw</c>, its net above 0; docs/cong/go88/HOP-DONG-LIENG.md §9).
+    /// </summary>
+    public static JsonArray Finished(LiengLastMove? last, IReadOnlyList<LiengSeatResult> others, IReadOnlyList<LiengPot> pots, TableWireKind wire)
     {
+        var generationB = IsGenerationB(wire);
+        if (generationB && last is null)
+        {
+            throw new ArgumentNullException(nameof(last), "A 702 of the generation-B wire always has fP: its page reads fP.uid unchecked.");
+        }
+
         ArgumentNullException.ThrowIfNull(others);
         ArgumentNullException.ThrowIfNull(pots);
         var seen = new HashSet<long>();
@@ -104,7 +155,7 @@ public static class LiengFrames
             ArgumentNullException.ThrowIfNull(last.Result);
             seen.Add(last.Result.PlayerId);
             var row = MoveOf(new LiengMove(last.Result.PlayerId, last.Status, last.Bet, last.Result.Chips));
-            Result(row, last.Result);
+            Result(row, last.Result, generationB);
             payload["fP"] = row;
         }
 
@@ -118,7 +169,7 @@ public static class LiengFrames
             }
 
             var row = new JsonObject { ["uid"] = TableWire.Uid(other.PlayerId), ["m"] = Int(Amount(other.Chips, minimum: 0, nameof(others))) };
-            Result(row, other);
+            Result(row, other, generationB);
             rows.Add(row);
         }
 
@@ -242,10 +293,11 @@ public static class LiengFrames
             }
         }
 
+        var generationB = IsGenerationB(table.Wire);
         var rows = new JsonArray();
         foreach (var player in table.Players)
         {
-            rows.Add(SeatRow(player, inRound.GetValueOrDefault(player.PlayerId), player.PlayerId == resume?.PlayerId ? resume.Hand : null));
+            rows.Add(SeatRow(player, inRound.GetValueOrDefault(player.PlayerId), player.PlayerId == resume?.PlayerId ? resume.Hand : null, generationB));
         }
 
         var extras = new JsonObject
@@ -263,7 +315,7 @@ public static class LiengFrames
         if (resume is not null)
         {
             extras["rmT"] = Int(resume.TurnMilliseconds);
-            extras["re"] = Int(1);
+            extras["re"] = TableFrames.ResumeMark(table);
         }
 
         return TableFrames.Snapshot(table, round is null ? LiengWire.WaitingState : LiengWire.PlayingState, extras);
@@ -271,8 +323,9 @@ public static class LiengFrames
 
     // A row of ps (LMM:95-116; PPV:140-156): m the chips — left after the bet, in a round —, rM the main balance and the
     // chips together, As an OBJECT the page hangs rM on (LMM:112), pi dealt into the round, pS / cb / fc its state in it,
-    // cs the receiver's own cards when it resumes.
-    private static JsonObject SeatRow(TableSeat player, LiengSeatInRound? inRound, IReadOnlyList<int>? hand)
+    // cs the receiver's own cards when it resumes — and on the generation-B wire cs:[] on every other row, whose page reads
+    // the length of its own row's cs unchecked (LiengController.ts:449 at Go88), and a as "".
+    private static JsonObject SeatRow(TableSeat player, LiengSeatInRound? inRound, IReadOnlyList<int>? hand, bool generationB)
     {
         ArgumentNullException.ThrowIfNull(player.DisplayName);
         ArgumentException.ThrowIfNullOrEmpty(player.AvatarUrl);
@@ -283,7 +336,7 @@ public static class LiengFrames
             ["dn"] = player.DisplayName,
             ["m"] = Int(Amount(inRound?.ChipsLeft ?? player.Chips, minimum: 0, nameof(player))),
             ["C"] = player.IsOwner,
-            ["a"] = player.AvatarUrl,
+            ["a"] = generationB ? "" : player.AvatarUrl,
             ["r"] = player.IsReady,
             ["pid"] = Int(0),
             ["As"] = new JsonObject(),
@@ -300,6 +353,10 @@ public static class LiengFrames
         if (hand is not null)
         {
             row["cs"] = Cards(hand);
+        }
+        else if (generationB)
+        {
+            row["cs"] = new JsonArray();
         }
 
         return row;
@@ -322,10 +379,16 @@ public static class LiengFrames
         };
     }
 
-    // The rest of a result row (BBG:1100-1189): mX, rM, and — for a hand made public — rh and cs.
-    private static void Result(JsonObject row, LiengSeatResult result)
+    // The rest of a result row (BBG:1100-1189): mX — and on the generation-B wire iw, mX above 0 —, rM, and — for a hand made
+    // public — rh and cs.
+    private static void Result(JsonObject row, LiengSeatResult result, bool generationB)
     {
         row["mX"] = Int(Math.Abs(result.Net) <= MaxSafeAmount ? result.Net : throw new ArgumentOutOfRangeException(nameof(result), result.Net, "mX is an integer a JavaScript number holds."));
+        if (generationB)
+        {
+            row["iw"] = result.Net > 0;
+        }
+
         row["rM"] = Int(Amount(result.RealMoney, minimum: 0, nameof(result)));
         if (result.Shown is { } shown)
         {
@@ -339,6 +402,13 @@ public static class LiengFrames
             row["cs"] = Cards(shown.Cards);
         }
     }
+
+    private static bool IsGenerationB(TableWireKind wire) => wire switch
+    {
+        TableWireKind.Sunwin => false,
+        TableWireKind.GenerationB => true,
+        _ => throw new ArgumentOutOfRangeException(nameof(wire), wire, "A table is told on Sunwin's wire or on the generation-B wire."),
+    };
 
     private static JsonObject Player(long playerId) => new() { ["uid"] = TableWire.Uid(playerId) };
 

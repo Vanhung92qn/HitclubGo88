@@ -379,6 +379,9 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
         /// <summary>The deals of Poker the test plans: drawn before any other.</summary>
         public Platform.GameHost.Tests.Poker.PlannedPokerDeals PokerDealing { get; } = new();
 
+        /// <summary>The deals of Liêng the test plans: drawn after Poker's, before any other.</summary>
+        public Platform.GameHost.Tests.Lieng.PlannedLiengDeals LiengDealing { get; } = new();
+
         public RoomLogs Logs { get; } = new();
 
         /// <summary>The LogIn of the card socket (LS:615-620): the access token is the credential.</summary>
@@ -583,11 +586,21 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
             }
         }
 
-        /// <summary>The host's one source of chance: the Poker deals planned first, then Tiến Lên's, then Sâm's — a number nobody planned throws.</summary>
-        private sealed class PlannedDeals(Platform.GameHost.Tests.Poker.PlannedPokerDeals poker, Platform.GameHost.Tests.TienLen.DealingSource tienLen, DealingSource sam) : IRandomSource
+        /// <summary>
+        /// The host's one source of chance: the Poker deals planned first, then Liêng's, then Tiến Lên's, then Sâm's — a number nobody
+        /// planned throws.
+        /// </summary>
+        private sealed class PlannedDeals(
+            Platform.GameHost.Tests.Poker.PlannedPokerDeals poker,
+            Platform.GameHost.Tests.Lieng.PlannedLiengDeals lieng,
+            Platform.GameHost.Tests.TienLen.DealingSource tienLen,
+            DealingSource sam) : IRandomSource
         {
             public int NextBelow(int exclusiveUpperBound) =>
-                poker.Left > 0 ? poker.NextBelow(exclusiveUpperBound) : tienLen.Left > 0 ? tienLen.NextBelow(exclusiveUpperBound) : sam.NextBelow(exclusiveUpperBound);
+                poker.Left > 0 ? poker.NextBelow(exclusiveUpperBound)
+                : lieng.Left > 0 ? lieng.NextBelow(exclusiveUpperBound)
+                : tienLen.Left > 0 ? tienLen.NextBelow(exclusiveUpperBound)
+                : sam.NextBelow(exclusiveUpperBound);
         }
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -609,7 +622,7 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
             {
                 services.AddSingleton<TimeProvider>(Clock);
                 services.AddSingleton(RetryJitter.None);
-                services.AddSingleton<IRandomSource>(new PlannedDeals(PokerDealing, TienLenDealing, Dealing));
+                services.AddSingleton<IRandomSource>(new PlannedDeals(PokerDealing, LiengDealing, TienLenDealing, Dealing));
 
                 // The switches through the real store, the tables' pass of them watched: the clock waits for it (SwitchesAtRestAsync).
                 services.RemoveAll<IGameSwitches>();

@@ -23,7 +23,7 @@ public sealed class LiengVersionsWireTests
     {
         await using var host = await RoomHost.StartAsync(
             tiles: true,
-            games: [new LiengGame(LiengVariants.OneBettingRoundGameId), new LiengGame(LiengVariants.ThreeBettingRoundsGameId)]);
+            games: [new LiengGame(LiengVariants.OneBettingRoundGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new LiengGame(LiengVariants.ThreeBettingRoundsGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin)]);
         host.Bench.Store.StackGames.Add(LiengVariants.OneBettingRoundGameId);
         host.Bench.Store.StackGames.Add(LiengVariants.ThreeBettingRoundsGameId);
         host.Serving.Games = [new GameSwitch(LiengVariants.OneBettingRoundGameId, Open: true), new GameSwitch(LiengVariants.ThreeBettingRoundsGameId, Open: true)];

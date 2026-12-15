@@ -1,5 +1,6 @@
 using System.Net.WebSockets;
 using System.Text.Json.Nodes;
+using Games.Lieng;
 using Platform.Core.Identity;
 using Platform.GameHost.Realtime;
 using Platform.GameHost.Realtime.Dialects;
@@ -18,29 +19,21 @@ namespace Platform.GameHost.Tests.Tables;
 /// seat's own 699 after the join's snapshot — once a sitting, under its first number, with the 699's words when refused — and
 /// nothing a client sends reaches the table as that buy-in.
 /// </summary>
-/// <remarks>
-/// 🔴 TEST-ONLY MAPPING, REPLACED BY 2005 E2E OF THE GAME BÀI 2 LANE. Of the table stack, the generation-B wire serves Poker 6 alone
-/// (<see cref="SocketDialects.SimmsJsonTables"/>), whose own end-to-end test buys through this same join
-/// (GenerationBTablesOnPostgresTests.Poker.cs): these tests put Sunwin's Liêng — 5, a game of the table stack the host registers —
-/// under the gid 5 of that wire, in the test's own table (<see cref="LiengOnGenerationB"/>), never the program's. When Liêng 2005 or
-/// Xì Tố 2006 reach main, their own end-to-end tests buy through this same join (NHAT-KY, B2b).
-/// </remarks>
+/// <remarks>Of the table stack, the generation-B wire serves Poker 6 and Liêng 2005 under the client's 5
+/// (<see cref="SocketDialects.SimmsJsonTables"/>): these tests join Liêng's pool, whose own end-to-end tests buy through this same
+/// join (GenerationBTablesOnPostgresTests.Lieng.cs).</remarks>
 public sealed partial class GenerationBTablesOnPostgresTests
 {
-    /// <summary>The wire's own games and Sunwin's Liêng under gid 5 — test-only mapping, replaced by 2005 e2e of the Game bài 2 lane.</summary>
-    private static readonly TableWireTable LiengOnGenerationB =
-        new(TableWireKind.GenerationB, [.. SocketDialects.SimmsJsonTables.Games, new(LiengWire.GameId, LiengWire.GameId)]);
-
     /// <summary>Every buy-in's transaction (CardTableStore.Stack.cs: <c>tx:card-buyin:{seat row}:{number}</c>).</summary>
     private const string BuyIns = "SELECT count(*) FROM ledger.transaction WHERE idempotency_key LIKE 'tx:card-buyin:%'";
 
-    /// <summary>Test-only mapping, replaced by 2005 e2e of the Game bài 2 lane: a join with chips buys them once, after its 202.</summary>
+    /// <summary>A join with chips buys them once, after its 202.</summary>
     [Fact]
-    public async Task Test_only_mapping_a_join_with_chips_buys_them_after_its_snapshot_under_the_sittings_first_number_and_again_buys_nothing()
+    public async Task A_join_with_chips_buys_them_after_its_snapshot_under_the_sittings_first_number_and_again_buys_nothing()
     {
         await using var db = await fixture.CreateDatabaseAsync();
-        await using var host = new GenerationBSlice(db, slot: 1, wires: LiengOnGenerationB);
-        await host.ServeAsync(LiengWire.GameId);
+        await using var host = new GenerationBSlice(db, slot: 1);
+        await host.ServeAsync(LiengVariants.ThreeBettingRoundsGameId);
         var coins = await CoinsAsync(db);
         var player = await host.SignUpAsync("genbbuy01", "genbbuyshow1");
         var (client, _) = await host.CardAsync(player);
@@ -80,16 +73,16 @@ public sealed partial class GenerationBTablesOnPostgresTests
     }
 
     /// <summary>
-    /// Test-only mapping, replaced by 2005 e2e of the Game bài 2 lane: below the least, above the most, more than the wallet — the
+    /// Below the least, above the most, more than the wallet — the
     /// 699's words, the seat sat with no chips, nothing on the ledger; the number spent, never bought again under another by the
     /// same join; the seat's own 699 buys under the next.
     /// </summary>
     [Fact]
-    public async Task Test_only_mapping_a_join_whose_chips_are_refused_sits_with_none_told_the_699s_words_and_its_own_699_buys_under_the_next_number()
+    public async Task A_join_whose_chips_are_refused_sits_with_none_told_the_699s_words_and_its_own_699_buys_under_the_next_number()
     {
         await using var db = await fixture.CreateDatabaseAsync();
-        await using var host = new GenerationBSlice(db, slot: 1, wires: LiengOnGenerationB);
-        await host.ServeAsync(LiengWire.GameId);
+        await using var host = new GenerationBSlice(db, slot: 1);
+        await host.ServeAsync(LiengVariants.ThreeBettingRoundsGameId);
         var coins = await CoinsAsync(db);
         var players = new[] { await host.SignUpAsync("genbbuy11", "genbbuyshow11"), await host.SignUpAsync("genbbuy12", "genbbuyshow12"), await host.SignUpAsync("genbbuy13", "genbbuyshow13") };
         var clients = new List<RoomClient>();
@@ -136,16 +129,16 @@ public sealed partial class GenerationBTablesOnPostgresTests
     }
 
     /// <summary>
-    /// Test-only mapping, replaced by 2005 e2e of the Game bài 2 lane: an <c>m</c> that is no whole amount above 0 is the 699's own
+    /// An <c>m</c> that is no whole amount above 0 is the 699's own
     /// "busy" — the seat sat, the store never asked, the number NOT spent: a later join of the sitting still buys under 0. A sixth
     /// element that is no object is no buy-in at all.
     /// </summary>
     [Fact]
-    public async Task Test_only_mapping_a_join_whose_chips_are_no_whole_amount_is_told_busy_and_spends_no_number()
+    public async Task A_join_whose_chips_are_no_whole_amount_is_told_busy_and_spends_no_number()
     {
         await using var db = await fixture.CreateDatabaseAsync();
-        await using var host = new GenerationBSlice(db, slot: 1, wires: LiengOnGenerationB);
-        await host.ServeAsync(LiengWire.GameId);
+        await using var host = new GenerationBSlice(db, slot: 1);
+        await host.ServeAsync(LiengVariants.ThreeBettingRoundsGameId);
         var player = await host.SignUpAsync("genbbuy21", "genbbuyshow21");
         var (client, _) = await host.CardAsync(player);
         var (pool, stake) = await LiengTicketAsync(client);
@@ -179,17 +172,17 @@ public sealed partial class GenerationBTablesOnPostgresTests
     }
 
     /// <summary>
-    /// Test-only mapping, replaced by 2005 e2e of the Game bài 2 lane. The lead's condition 1 (B2b): the socket's buy-in at a join
+    /// The lead's condition 1 (B2b): the socket's buy-in at a join
     /// (<see cref="TableCommands.BuyInAtJoin"/>, −699) cannot come from a client. A room frame naming it — a number, or its digits in
     /// a string — is in no game's command table: dropped at the socket, nothing on the ledger, the socket open; the seat's 699 then
     /// buys under the sitting's FIRST number.
     /// </summary>
     [Fact]
-    public async Task Test_only_mapping_a_room_frame_naming_the_sockets_buy_in_at_a_join_never_reaches_the_table()
+    public async Task A_room_frame_naming_the_sockets_buy_in_at_a_join_never_reaches_the_table()
     {
         await using var db = await fixture.CreateDatabaseAsync();
-        await using var host = new GenerationBSlice(db, slot: 1, wires: LiengOnGenerationB);
-        await host.ServeAsync(LiengWire.GameId);
+        await using var host = new GenerationBSlice(db, slot: 1);
+        await host.ServeAsync(LiengVariants.ThreeBettingRoundsGameId);
         var player = await host.SignUpAsync("genbbuy31", "genbbuyshow31");
         var (client, _) = await host.CardAsync(player);
         var (pool, stake) = await LiengTicketAsync(client);

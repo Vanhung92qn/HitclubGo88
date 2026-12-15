@@ -31,6 +31,12 @@ namespace Platform.GameHost.Games.Lieng;
 /// <see cref="Elapsed"/> take no input of a player: the opening of the betting and the machine's move are moves the
 /// rules always take, and the settlement of the outcome they give never takes a seat below zero chips
 /// (Games.Lieng.Tests.RoundPropertyTests).</para>
+/// <para><b>The generation-B wire's echoes</b> (docs/cong/go88/HOP-DONG-LIENG.md §10.1-§10.2, L-L1). Its page, with an automatic box on,
+/// sends one bet twice in a row (705 705, 706 706, 710 710) when a 701 gives it the turn. On that wire alone, two refusals of the
+/// second copy are answered with nothing instead of a popup: "not your turn" to a seat whose own bet was taken since it was last
+/// given the turn (R1, <see cref="_echoSeats"/>), and a call with nothing to call from the seat in turn (R2) — which Sunwin's wire
+/// takes as a check, and which would there spend the turn the betting round after the one the first copy closed opens at that seat.
+/// Every other refusal is told, and on Sunwin's wire every refusal is.</para>
 /// </remarks>
 internal sealed class LiengRound : ITableRound, IWatchedRound, IRecordedRound
 {
@@ -44,17 +50,35 @@ internal sealed class LiengRound : ITableRound, IWatchedRound, IRecordedRound
     // The clock this round asked for last: a step that ends a turn asks for a new one, so a clock of before names no turn of now.
     private readonly long _clock;
 
-    private LiengRound(ImmutableArray<DealtSeat> seats, LiengRoundState state, LiengRoundTranscript transcript, ImmutableArray<RoundEvent> toBegin, long clock)
+    // The wire the table is told on: the host's, one for all its tables.
+    private readonly TableWireKind _wire;
+
+    // R1's mark (docs/cong/go88/HOP-DONG-LIENG.md §10.2): the seats whose own bet — a 704, 705, 706 or 710 the rules took, never the
+    // machine's move — was taken since they were last given the turn, so that a "not your turn" to one of them is the second copy
+    // of that bet. The table's state in memory alone: not in the record, the database or any frame; empty at the deal.
+    private readonly ImmutableHashSet<int> _echoSeats;
+
+    private LiengRound(
+        ImmutableArray<DealtSeat> seats,
+        LiengRoundState state,
+        LiengRoundTranscript transcript,
+        ImmutableArray<RoundEvent> toBegin,
+        long clock,
+        TableWireKind wire,
+        ImmutableHashSet<int> echoSeats)
     {
         _seats = seats;
         _state = state;
         _transcript = transcript;
         _toBegin = toBegin;
         _clock = clock;
+        _wire = wire;
+        _echoSeats = echoSeats;
     }
 
     /// <summary>The round of a deal: nothing of it is told yet.</summary>
-    public static LiengRound Dealt(DealRequest request, RoundSetup setup)
+    /// <param name="wire">The wire the table is told on: the host's (<see cref="TableWireKind"/>).</param>
+    public static LiengRound Dealt(DealRequest request, RoundSetup setup, TableWireKind wire)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(setup);
@@ -64,11 +88,14 @@ internal sealed class LiengRound : ITableRound, IWatchedRound, IRecordedRound
         }
 
         var start = Round.Start(setup);
-        return new LiengRound(request.Seats, start.State, new LiengRoundTranscript(setup), start.Events, clock: 0);
+        return new LiengRound(request.Seats, start.State, new LiengRoundTranscript(setup), start.Events, clock: 0, wire, echoSeats: []);
     }
 
+    // R1 and R2 answer the generation-B page's echoes; Sunwin's wire tells every refusal.
+    private bool DropsEchoes => _wire == TableWireKind.GenerationB;
+
     public RoundStep Begin() =>
-        _toBegin.IsEmpty ? new RoundStep.Unchanged() : Told(_state, _toBegin, _transcript, machineMoveFor: null);
+        _toBegin.IsEmpty ? new RoundStep.Unchanged() : Told(_state, _toBegin, _transcript, machineMoveFor: null, _echoSeats);
 
     public RoundStep Handle(int seat, long command, JsonObject body)
     {
@@ -89,7 +116,7 @@ internal sealed class LiengRound : ITableRound, IWatchedRound, IRecordedRound
             // A card shown changes no bet and no turn: the clock that runs keeps running, under its own token.
             var showing = Assert<CardsShown>(shown.Events);
             return new RoundStep.Moved(
-                new LiengRound(_seats, shown.State, _transcript.With(RecordedStep.Showing(seat, showing.Cards)), toBegin: [], _clock),
+                new LiengRound(_seats, shown.State, _transcript.With(RecordedStep.Showing(seat, showing.Cards)), toBegin: [], _clock, _wire, _echoSeats),
                 [new Narration.Public(new ShownFrame(showing, _seats))],
                 new ClockRequest.Keep(),
                 MachineMoveFor: null,
@@ -109,10 +136,23 @@ internal sealed class LiengRound : ITableRound, IWatchedRound, IRecordedRound
             return new RoundStep.Refused(command == LiengWire.Raise ? LiengWords.BadRaise : LiengWords.BadCommand);
         }
 
+        if (DropsEchoes && made.Kind == MoveKind.Call && _state.TurnSeat == seat && _state.SeatOf(seat).Bet == _state.MaxBet)
+        {
+            // R2: a call with nothing to call is the second copy of a bet that closed a betting round, the next one opening at this
+            // seat — the page never sends one itself (its Call is hidden then). Nothing changes: the turn and its clock stay.
+            return new RoundStep.Unchanged();
+        }
+
         var result = Round.Apply(_state, seat, made);
-        return result.Refusal is { } refusal
-            ? Refused(refusal)
-            : Told(result.State, result.Events, _transcript.With(RecordedStep.Of(seat, made, byMachine: false)), machineMoveFor: null);
+        if (result.Refusal is { } refusal)
+        {
+            // R1: the second copy of a bet already taken — the turn has gone on, or the seat folded. Nothing to tell.
+            return DropsEchoes && refusal == MoveRefusal.NotYourTurn && _echoSeats.Contains(seat)
+                ? new RoundStep.Unchanged()
+                : Refused(refusal);
+        }
+
+        return Told(result.State, result.Events, _transcript.With(RecordedStep.Of(seat, made, byMachine: false)), machineMoveFor: null, _echoSeats.Add(seat));
     }
 
     public RoundStep Elapsed(ClockToken token)
@@ -126,7 +166,7 @@ internal sealed class LiengRound : ITableRound, IWatchedRound, IRecordedRound
         {
             // The squeeze is over: the betting opens — or, when nobody can bet, the hands are shown at once.
             var opened = Round.OpenBetting(_state);
-            return Told(opened.State, opened.Events, _transcript.With(RecordedStep.Opening), machineMoveFor: null);
+            return Told(opened.State, opened.Events, _transcript.With(RecordedStep.Opening), machineMoveFor: null, _echoSeats);
         }
 
         // The machine's move for the seat whose time ran out: told as any move is, and nothing public says a machine made
@@ -139,7 +179,8 @@ internal sealed class LiengRound : ITableRound, IWatchedRound, IRecordedRound
             throw new InvalidOperationException($"The rules refused the move they make for a seat whose time ran out: {refusal}.");
         }
 
-        return Told(result.State, result.Events, _transcript.With(RecordedStep.Of(seat, move, byMachine: true)), machineMoveFor: seat);
+        // The machine's move marks no seat (R1): a late command of the seat it played for is told "not your turn".
+        return Told(result.State, result.Events, _transcript.With(RecordedStep.Of(seat, move, byMachine: true)), machineMoveFor: seat, _echoSeats);
     }
 
     /// <summary>Never while the seat is dealt in: its chips are in the round, it keeps its place to the round's end, and the machine plays its turns.</summary>
@@ -158,11 +199,12 @@ internal sealed class LiengRound : ITableRound, IWatchedRound, IRecordedRound
 
     /// <summary>
     /// The round after a step that ends a turn — the deal, the end of the squeeze, a bet — and what the table tells of it:
-    /// for each thing the rules say happened, exactly the frames the contract writes for it, in the rules' order.
+    /// for each thing the rules say happened, exactly the frames the contract writes for it, in the rules' order. The seat the
+    /// step gives the turn to loses R1's mark (<paramref name="echoSeats"/>): what it sends from now on answers this turn.
     /// </summary>
-    private RoundStep.Moved Told(LiengRoundState state, ImmutableArray<RoundEvent> events, LiengRoundTranscript transcript, int? machineMoveFor)
+    private RoundStep.Moved Told(LiengRoundState state, ImmutableArray<RoundEvent> events, LiengRoundTranscript transcript, int? machineMoveFor, ImmutableHashSet<int> echoSeats)
     {
-        var next = new LiengRound(_seats, state, transcript, toBegin: [], _clock + 1);
+        var next = new LiengRound(_seats, state, transcript, toBegin: [], _clock + 1, _wire, state.TurnSeat is { } given ? echoSeats.Remove(given) : echoSeats);
         var tell = ImmutableArray.CreateBuilder<Narration>();
         RoundEnd? end = null;
         foreach (var happened in events)
@@ -174,13 +216,19 @@ internal sealed class LiengRound : ITableRound, IWatchedRound, IRecordedRound
                     // only watch get the deal with no card — a snapshot would make their pages buy in again (probe L7).
                     foreach (var dealt in state.Seats)
                     {
-                        tell.Add(new Narration.Private(new DealFrame(Round.ViewOf(state, dealt.Seat), _seats)));
+                        tell.Add(new Narration.Private(new DealFrame(Round.ViewOf(state, dealt.Seat), _seats, _wire)));
                     }
 
-                    tell.Add(new Narration.Undealt(new UndealtFrame(_seats)));
+                    tell.Add(new Narration.Undealt(new UndealtFrame(_seats, _wire)));
                     break;
-                case BettingOpened { TurnSeat: null }:
-                    // Nobody can bet: the round ends in this same step, and its 702 shows the hands.
+                case BettingOpened { TurnSeat: null } nobody:
+                    // Nobody can bet: the round ends in this same step, and its 702 shows the hands. The generation-B page turns its
+                    // own cards up only on a 701 without fP: that wire is told a bare one first (L-L3); Sunwin's page needs none.
+                    if (_wire == TableWireKind.GenerationB)
+                    {
+                        tell.Add(new Narration.Public(new NobodyBetsFrame(nobody)));
+                    }
+
                     break;
                 case BettingOpened opened:
                     tell.Add(new Narration.Public(new BettingOpenedFrame(opened, _seats)));
@@ -223,7 +271,7 @@ internal sealed class LiengRound : ITableRound, IWatchedRound, IRecordedRound
             LiengClock.ResultPhase,
             new RoundRecord(LiengRoundTranscript.Format, transcript.Encode()),
             new LiengMemory(outcome.Winner),
-            new LiengResult(finished, _seats));
+            new LiengResult(finished, _seats, _wire));
     }
 
     private static RoundStep.Refused Refused(MoveRefusal refusal) => new(refusal switch
