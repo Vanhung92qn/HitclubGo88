@@ -1153,9 +1153,9 @@ kịch bản như Preview; module đọc bằng `window.__require`.
 
 ### Chờ gói (lần build gộp kế, sau bản build `6c6370ff7`)
 
-Bốn vá, mỗi vá một commit trên nhánh `portal/go88-m1`, sau `6c6370ff7`. Commit sau khi bản build Hitclub `7c84fc633` xong (trong lúc build, hai
-cây client đứng yên), rồi Preview kèm đối chứng (lead cổng duyệt 15/12). Hitclub có cùng bốn vá, cộng C-3 (mục cùng tên của
-[`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md)). Chưa build, chưa phát hành.
+Mỗi vá một commit trên nhánh `portal/go88-m1`, sau `6c6370ff7`. Bốn vá đầu commit sau khi bản build Hitclub `7c84fc633` xong (trong lúc build,
+hai cây client đứng yên), rồi Preview kèm đối chứng (lead cổng duyệt 15/12); B5.3 thêm sau, cùng ngày. Hitclub có cùng các vá, cộng C-3
+(mục cùng tên của [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md)). Chưa build, chưa phát hành.
 
 Cách kiểm chung (Preview 15/12, khoá `editor-build` 05:56–06:28, Go88 rồi Hitclub, lần lượt):
 - "Trước" là bản build chưa vá `6c6370ff7` dưới máy chủ tĩnh của làn (CSP cổng, `127.0.0.1:8094`); "sau" là Preview của editor trên HEAD của
@@ -1247,6 +1247,28 @@ Cách kiểm chung (Preview 15/12, khoá `editor-build` 05:56–06:28, Go88 rồ
   - Preview 15/12, sảnh đã đăng nhập (token giả), 4 khung hũ có dòng 199 và 206, không có 204: trước ⇒ khung 1 và 3 TypeError "reading
     'length'", 0 lần gọi nhãn; sau ⇒ khung 1 và 3 mỗi khung 29 lần gọi nhãn, 0 lỗi. Khung 2 và 4 không làm gì ở cả hai (sảnh chỉ xử lý
     một khung trong hai: `isCountUpdateJackpot % 2`, hành vi gốc). Hitclub cùng số.
+
+- **Vá B5.3 — Bắn Cá (gid 2400) tìm socket ở `/ws/banca` trên host của trang** (làn Phương ngữ, Bắn Cá B5.3; lead cổng giao 15/12). Commit
+  `68860225c` (Hitclub `c67e138c7`, cùng dòng). Tệp `build-templates/web-mobile/app-config.json`: thêm `"IPMaster1": "/ws/banca"`.
+  - Lý do: Bắn Cá đọc host từ ô này (`T217/gfMainController.js:91`, tên khoá `T231/gfBaseConfig.js:25`). Không có ô thì host là `undefined`.
+    V17 (`05420e26a`, đã ở trong bản build từ `b29a73f31`; Hitclub `a4589828e`, cùng byte) đổi đường dẫn thành `ws(s)://<host của trang>/ws/banca`.
+  - Thay luật cũ của làn "không thêm `IPMaster1` vào `app-config.json`". Bước kiểm sau build lần tới đòi `IPMaster1` đúng bằng `/ws/banca`.
+  - **Người chơi thấy gì khác:** chưa gì, vì 2400 còn đóng. Khi cổng mở 2400, Bắn Cá nối được socket của cổng. 2400 chỉ mở khi bản build có vá
+    này được phát hành.
+  - Kiểm: JSON hợp lệ, 10 khoá, LF, không BOM. Đường chạy đã đo ở lượt V17 với đúng dòng này trong `/app-config.json` của trang: socket
+    `ws://127.0.0.1:8094/ws/banca` (mục "Kết quả build và trình duyệt" của bản build `b29a73f31`). Preview không dùng `build-templates`, nên phép
+    đo trên bản build là ở lần build kế.
+
+- **C7b-(c) Go88: không vá, chốt (b) 15/12** (lead cổng; dây ở §2.11 `THIET-KE-C5-DOI-B.md` của làn Live đời B). Ba bàn 324 / 322 / 435 dùng ô
+  mặc định có tên (`addIconDefault`, `T589/LobbyViewController.ts:648`) như các ô thiếu ảnh khác; server rơi về ô đó khi atlas sảnh không có frame.
+  - Không chép ba frame `icon_tp_baccaratBigWin_big`, `icon_tp_sicboBigWin_big`, `icon_tp_rouletteBigWin` từ atlas `game_chung`
+    (`subgames/game_chung/_atlas/Hit_IconGame.plist`, ảnh kiểu Hitclub). Lý do:
+    - ảnh đó khung vàng, 276×446 (sicbo 275×431); ảnh sảnh Go88 khung bạc, 314×453. Sprite của `_frompack/NodeSpriteLarge.prefab` lấy cỡ
+      theo frame (`_sizeMode` mặc định), nên ô hẹp hơn chừng 38 px, lệch hàng lưới sảnh, và khung vàng lẫn vào sảnh Go88;
+    - atlas sảnh `_atlas/gameIcon` (1752×1975) không còn chỗ trống cho 276×446; phải nới ảnh lên 1752×2423, tốn thêm chừng 3 MB bộ nhớ trên
+      điện thoại.
+  - Ảnh so sánh: `H:\clients\_anh-preview\c7b\go88-o-sanh-so-sanh.png` (từ trái: Rồng Hổ của Go88, bốn ảnh kiểu Hitclub, `iconDefault`).
+  - Có ảnh đúng kiểu Go88 (khung bạc 314×453) thì thay sau.
 
 ### Chờ gói (lần build gộp kế, sau bản build `6c6370ff7`) — C8 của làn Live đời B
 

@@ -722,7 +722,7 @@ Trình duyệt dưới CSP cổng như bản Go88, `127.0.0.1:8093`, mỗi lư�
 
 ### Chờ gói (lần build gộp kế, sau bản build `7c84fc633`)
 
-Năm vá, mỗi vá một commit trên nhánh `portal/hitclub-m1`, sau `7c84fc633` (lead cổng duyệt 15/12). Bốn vá chung với Go88: lỗi, vá, dòng
+Mỗi vá một commit trên nhánh `portal/hitclub-m1`, sau `7c84fc633` (lead cổng duyệt 15/12). Các vá chung với Go88: lỗi, vá, dòng
 "Người chơi thấy gì khác", cách kiểm và kết quả Preview ghi ở mục "Chờ gói (lần build gộp kế, sau bản build `6c6370ff7`)" của
 [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md); Hitclub ra cùng số. C-3 chỉ có ở Hitclub. Chưa build, chưa phát hành.
 - "Trước" là bản build chưa vá `7c84fc633` (`127.0.0.1:8093`); "sau" là Preview 15/12 trên HEAD của nhánh, sau Go88 trong cùng khoá
@@ -756,6 +756,8 @@ Năm vá, mỗi vá một commit trên nhánh `portal/hitclub-m1`, sau `7c84fc63
     ăn), `hit-congdong-sau.png` (sau: toast).
 - JP `6121d0047`: `T588/JackpotsNode.ts`, cùng dòng với Go88 (`:88`, chú thích `:85-87`). Preview: khung 1 và 3 mỗi khung 29 lần gọi nhãn,
   0 lỗi; trước: TypeError, 0 lần.
+- B5.3 `c67e138c7`: `build-templates/web-mobile/app-config.json` thêm `"IPMaster1": "/ws/banca"`, cùng byte với Go88 `68860225c`. Lý do, người
+  chơi thấy gì khác và cách kiểm: mục B5.3 của Go88. V17 của Hitclub là `a4589828e` (trong bản build từ `a4589828e`).
 
 ### Chờ gói (lần build gộp kế, sau bản build `7c84fc633`) — C8 của làn Live đời B
 
