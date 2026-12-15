@@ -22,11 +22,13 @@ const RESULTS: ReadonlyArray<{ rt: number; name: string; coins: [number, number,
   { rt: 3, name: '1 Đỏ · 3 Trắng', coins: [1, 1, 1, 0] },
   { rt: 4, name: '4 Trắng', coins: [1, 1, 1, 1] },
 ]
-const GAMES: Record<number, string> = { 14: 'Xóc Đĩa Tứ Linh', 9: 'Xóc Đĩa thường' }
-const GIDS = [14, 9]
+// 2009, the Hitclub/Go88 version of the classic tables (all seven gates, Sấp Đôi among them): its own rooms, set like gid 9's.
+const GAMES: Record<number, string> = { 14: 'Xóc Đĩa Tứ Linh', 9: 'Xóc Đĩa thường', 2009: 'Xóc Đĩa 7 cửa (Hitclub/Go88)' }
+const GIDS = [14, 9, 2009]
 const ROOMS: Record<number, string[]> = {
   14: ['Hoàng Kim Long', 'Hoả Chu Tước', 'Hải Huyền Vũ', 'Phong Bạch Hổ'],
   9: ['Phòng 1', 'Phòng 2', 'Phòng 3', 'Phòng 4', 'Phòng 5', 'Phòng 6'],
+  2009: ['Phòng 1', 'Phòng 2', 'Phòng 3', 'Phòng 4', 'Phòng 5', 'Phòng 6'],
 }
 const JACKPOT_GID = 14
 const JACKPOT_ROOM = 0

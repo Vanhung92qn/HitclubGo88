@@ -11,6 +11,7 @@ const GAMES: Record<number, string> = {
   16: 'Bầu Cua Lộc Thú',
   14: 'Xóc Đĩa Tứ Linh',
   9: 'Xóc Đĩa thường',
+  2009: 'Xóc Đĩa 7 cửa (Hitclub/Go88)',
   507: 'Rồng Hổ',
   420: 'Baccarat Kim Tài',
   427: 'Roulette',
@@ -29,7 +30,7 @@ const GAMES: Record<number, string> = {
   2400: 'Bắn Cá Hải Thần',
   2100: 'Tài Xỉu MD5',
 }
-const SUPPORTED: readonly number[] = [100, 12, 16, 14, 9, 507, 420, 427, 404, 303, 206, 506, 415, 501, 508, 407, 422, 426, 408, 400, 2400]
+const SUPPORTED: readonly number[] = [100, 12, 16, 14, 9, 2009, 507, 420, 427, 404, 303, 206, 506, 415, 501, 508, 407, 422, 426, 408, 400, 2400]
 // The games only some portals serve (docs/cong/README.md §6): a row only where this portal's hosts serve the game (/api/admin/portal-games).
 const PORTAL_SUPPORTED: readonly number[] = [2100]
 
