@@ -3,6 +3,21 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-16 — Nhận việc hai laptop: hợp đồng dây của Laptop B vào main, Xì Dách của Laptop A giữ làm nhánh tham chiếu
+
+- **Việc**: chủ dự án chép thư mục làm việc của hai laptop về máy chính (thư mục bàn giao `nhan\hitgo`, ngoài repo). Hai gói
+  `git bundle` kiểm hợp lệ, nhập thành nhánh cục bộ `ref/laptop-a` (`da10748e`, nền `be7ffac2`) và `ref/laptop-b` (`235fcdfe`, nền
+  `87d6ca40`); không push. Bản sao hai repo laptop sạch, mọi việc nằm trong gói. Hai repo client chép theo không có commit mới; Git báo
+  vài tệp "đã xoá" chỉ vì Windows bỏ dấu cách đầu tên tệp khi chép.
+- **Laptop B → main** (chỉ tài liệu, 9 commit chép nguyên): hợp đồng dây đời B `docs/cong/go88/HOP-DONG-LO-DE.md` (Lô Đề + Siêu Tốc
+  MD5, mã chuẩn 2303), `HOP-DONG-KENO.md`, `HOP-DONG-AVIATOR.md` (mã chuẩn 2506), `HOP-DONG-BAU-CUA-BONUS.md` (bảng ô thưởng RTP 97 % chờ
+  chủ duyệt); dòng bảng ở `docs/cong/README.md`, `docs/cong/go88/README.md`, đính chính `docs/cong/SO-LUAT-NHOM-A.md`. Ba xung đột
+  bảng giải bằng giữ cả hai bên (dòng 2303 đặt cuối bảng mã chuẩn, trước §6). Tổng thay đổi khớp đúng diff của nhánh (+2078/−4).
+  Trạng thái tài liệu giữ như laptop ghi ("nháp, chờ lead soát"): bước C hoặc phiên game sau soát khi làm game.
+- **Laptop A → chỉ tham chiếu**: Xì Dách đời B 7994 — plan thiết kế Xì Dách đời B (tệp chỉ có trên nhánh đó) và bước X0–X1c, X1d dở. Mã đó sửa họ
+  Xì Dách mà Sunwin dùng (Xì Hoàng Gia 422) ⇒ trái luật Sunwin đứng yên; làm lại theo cách chép rồi sửa ở bước C, đọc nhánh này.
+- **Nghiệp vụ đổi**: không (chỉ tài liệu).
+
 ## 2026-12-15 — Tái cấu trúc B1: GameHost, Api, Worker ghép từ khối — mỗi game một dòng trong danh sách (nhánh `restructure/b1`)
 
 - **Việc** (bước B1 của `docs/KE-HOACH-TAI-CAU-TRUC.md`; plan lead gốc duyệt 15/12): ba host dựng từ một danh sách khối, TẠI CHỖ — không
