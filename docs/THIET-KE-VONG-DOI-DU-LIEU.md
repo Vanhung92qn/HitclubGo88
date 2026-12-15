@@ -1037,6 +1037,25 @@ dõi (§13.3).
 - **Sau deploy (lead):** cả kiểm tra ~3 s. Rào còn chạy ⇔ `EXPLAIN` của câu: vế transfers không có `transaction_pkey` dò từng bút toán;
   vế rounds không có `CTE Scan on sitting` và không dò `card_round` theo từng lần ngồi. `pg_stat_statements` (queryid mới: `query LIKE
   '%WITH sitting AS NOT MATERIALIZED%'`) trung bình < 3,5 s; đối soát vẫn sạch.
+- **Rào thứ ba (15/12): bàn ví bàn lọc bằng mảng game, `+ 0`.** Bài kế hoạch vế transfers
+  (`The_check_reads_the_sittings_own_entries_however_many_the_rounds_post_to_the_stacks`) đỏ điều 4 trên main. Nguyên nhân là V607 thêm
+  game ví bàn thứ sáu vào `card_game` (Xì Tố 2007). Bài này ANALYZE `card_game` và không có ván nào, nên vế rounds đi từ `card_game` ×
+  `card_round`: một Materialize chạy mỗi game một lần (6 lần; 26 lần nếu thêm 20 game nữa).
+  - *Kiểm nguyên nhân:* build ở `f6c610fc` (đã có V604, 14 dòng) xanh; ở `b12dc93b` (V607, 15 dòng) đỏ. Trên main, xoá dòng 2007 trong DB
+    của bài ⇒ xanh.
+  - *Sửa:* `t.game_id + 0 = ANY (ARRAY(SELECT game_id FROM game.card_game WHERE money_model = 2))`, hai rào:
+    - mảng tính một lần (InitPlan), nên `card_game` ra khỏi cây nối;
+    - `+ 0` để planner không dùng thống kê `card_table.game_id`. Có thống kê đó, planner ước phần lớn bàn là bàn ví bàn và đọc mọi ván
+      (bài vế rounds: 41.200 ván thay vì 11.200).
+    - Có cả hai rào, ước lượng cố định và nhỏ, như `card_game` chưa ANALYZE trên prod đang cho. Bài vế rounds ra đúng số cũ: dò
+      `card_round` 3.400 lần, đọc 11.186 ván, 137 nghìn buffer.
+    - `MATERIALIZED` (CTE riêng cho game ví bàn) không dùng được: bài vế rounds cấm mọi CTE Scan.
+  - *Bài:* thêm điều 5 vào bài vế transfers: thêm 40 game (nửa là ví bàn), ANALYZE, kế hoạch phải như cũ (mọi Aggregate/Materialize chạy
+    1 lần, buffer không tăng quá 2). Câu mới: 32.446 buffer với 13, 15, 25 hay 55 dòng `card_game`.
+  - *Đột biến:* câu cũ ⇒ điều 4 và 5 đỏ (Materialize 6 lần, rồi 26 lần) · bỏ `+ 0` ⇒ bài vế rounds đỏ điều 3 (41.200 ván) · thay mảng bằng
+    subquery tương quan theo từng bàn ⇒ cũng đỏ điều 3.
+  - *Prod:* `card_game` chưa ANALYZE nên câu cũ không lật kế hoạch trên prod. Câu mới đổi ước lượng của prod sang mức cố định: kiểm sau
+    deploy như mục trên (pg_stat_statements, queryid mới), và `EXPLAIN` không có vế rounds dò `card_round` theo từng lần ngồi.
 
 ### 13.3 Mười tám câu cùng vế "đã trả" — theo dõi
 

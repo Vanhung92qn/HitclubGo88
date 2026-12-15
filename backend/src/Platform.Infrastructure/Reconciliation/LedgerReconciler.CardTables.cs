@@ -229,15 +229,24 @@ public sealed partial class LedgerReconciler
     // 33,570 tables of the table stack, a parallel worker with them — the whole check 2.9 s. The price: the sittings' join runs for
     // each use (some 290,000 buffers). Once card_game is vacuumed (its anti-wraparound vacuum will come), the guess changes; the fence
     // stays right either way: each use planned on its own.
+    //
+    // The tables of the table stack: their game among an array of its games, read ONCE (an InitPlan), the table's game_id "+ 0" — two
+    // fences for the planner too (§13.2). Joined, card_game was a table of the plan, planned by its statistics: when V607 gave it its
+    // sixth game of the table stack (2026-12-15), the plan test's rounds part (card_game analyzed there, no round) started from them —
+    // card_game × card_round, a Materialize run once a game, 26 times with twenty games more. An array plans nothing, however many games
+    // there are or whatever is guessed of them; "+ 0" keeps the planner from card_table.game_id's statistics too, which would take most
+    // tables for the table stack's and read every round of every table (41,200 rounds for 11,200, in the rounds' plan test). With
+    // both, the guess is fixed and small, as production's never analyzed card_game gave it: the rounds from the tables, one probe each.
     internal static readonly string CardSittingPaidBackSql = $$"""
         -- NOT MATERIALIZED is a fence for the planner, not a slip (the comment above): computed once, the sittings were guessed at
         -- 2,944 for 246,075, and the rounds read from every one of them — the whole check 4.2 s on production, 2.9 s inlined.
+        -- "+ 0 = ANY (ARRAY(…))" is a fence too: joined, card_game's rows planned the rounds part, run once for each game of the table stack.
         WITH sitting AS NOT MATERIALIZED (
             SELECT s.id, s.player_id, s.table_id, s.seated_at, s.left_at
               FROM game.card_seat AS s
               JOIN game.card_table AS t ON t.id = s.table_id
-              JOIN game.card_game AS g ON g.game_id = t.game_id AND g.money_model = {{(short)CardMoneyModel.TableStack}}
              WHERE s.left_at IS NOT NULL
+               AND t.game_id + 0 = ANY (ARRAY(SELECT g.game_id FROM game.card_game AS g WHERE g.money_model = {{(short)CardMoneyModel.TableStack}}))
         ), transfers AS (
             SELECT t.reference_id AS id, a.owner_id AS player_id,
                    coalesce(sum(e.amount) FILTER (WHERE t.kind = {{(short)TransactionKind.TableBuyIn}}), 0) AS bought,

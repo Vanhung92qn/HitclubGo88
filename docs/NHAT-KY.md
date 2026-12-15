@@ -3,6 +3,33 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Làn vòng đời dữ liệu: R3 (`CardSittingPaysBackItsChips`) không lập kế hoạch theo số dòng `card_game` nữa (nhánh `ops/card-sitting-plan`)
+
+- **Việc**: lead gốc giao. Bài kế hoạch `CardSittingPaidBackCheckTests.The_check_reads_the_sittings_own_entries_however_many_the_rounds_post_to_the_stacks`
+  đỏ điều 4 trên main (lead cổng đo đỏ 1/1 và 3/3; xanh 350/350 ở `7f0bafc8`).
+- **Nguyên nhân**: V607 (Xì Tố 2007) thêm game ví bàn thứ sáu vào `game.card_game`. Bài ANALYZE `card_game` và không có ván, nên vế rounds
+  của câu đi từ `card_game` × `card_round`: một Materialize chạy mỗi game một lần.
+  - Bisect: build `f6c610fc` (đã có V604) xanh, `b12dc93b` (V607) đỏ. Lead đoán "V604 tại `e6f4be22`", nhưng V604 thật nằm ở `3082988e`;
+    `e6f4be22` chỉ là commit nhật ký, cha nó là `22703102`.
+  - Thí nghiệm trên main: xoá dòng 2007 trong DB của bài ⇒ xanh; thêm 10 hay 40 game ⇒ Materialize chạy 11 hay 26 lần.
+- **Tệp chính**:
+  - `LedgerReconciler.CardTables.cs`: CTE `sitting` lọc bàn bằng `t.game_id + 0 = ANY (ARRAY(SELECT game_id FROM game.card_game WHERE
+    money_model = 2))`, thay cho phép nối `card_game`;
+  - `CardSittingPaidBackCheckTests.cs`: điều 5 — thêm 40 game (nửa ví bàn), ANALYZE, kế hoạch phải như cũ;
+  - `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §13.2: mục "Rào thứ ba".
+- **Nghiệp vụ đổi**: không. Cùng vi phạm, cùng lời (bài tương đương của lớp xanh). Chốt không nới.
+- **Đánh đổi**:
+  - Mảng thì `card_game` ra khỏi cây nối. `+ 0` thì planner không dùng thống kê `card_table.game_id`: bỏ `+ 0`, bài vế rounds đọc mọi ván
+    (41.200 thay vì 11.200) ⇒ đỏ.
+  - Ước lượng giờ cố định, nhỏ, như `card_game` chưa ANALYZE trên prod đang cho. Kế hoạch prod có thể đổi nhẹ: kiểm sau deploy
+    (pg_stat_statements, `EXPLAIN` không dò `card_round` theo từng lần ngồi).
+  - `MATERIALIZED` không dùng được: bài vế rounds cấm CTE Scan.
+- **Kiểm**:
+  - Build Ledger tests `--no-incremental -nodeReuse:false`: 0 cảnh báo, 0 lỗi.
+  - Lớp `CardSittingPaidBackCheckTests` 3/3; Ledger `*Reconcil*` 350/350 (134 s, PG làn 55471).
+  - Đột biến: câu cũ ⇒ điều 4 và 5 đỏ · bỏ `+ 0` ⇒ bài vế rounds đỏ điều 3 · subquery tương quan theo bàn thay mảng ⇒ đỏ điều 3.
+- **Deploy**: chạm `Reconciliation/**` ⇒ deploy Sunwin lượt riêng (lead).
+
 ## 2026-12-15 — Lead: deploy Volta V3 (danh sách REST của 313 trên dây đời B); hai cổng ở 47c795cd, mở Poker 6; giao bài đỏ chốt plan câu đối soát
 
 - **Hai cổng ở `47c795cd`** (lead cổng): Hitclub 08:05:20 → 08:07:09Z, Go88 08:07:09 → 08:09:03Z, exit 0, PASS 73.

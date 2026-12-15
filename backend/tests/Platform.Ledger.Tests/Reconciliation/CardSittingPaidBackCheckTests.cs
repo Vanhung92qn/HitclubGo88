@@ -47,6 +47,9 @@ public sealed class CardSittingPaidBackCheckTests(PostgresFixture fixture)
     /// <summary>A buy-in and a cash-out move a main account and a stack: what the check must read.</summary>
     private const int SittingEntries = 2 * 2 * Sittings;
 
+    /// <summary>Games added to card_game at the end, half of them the table stack's: the check's plan must not change with them.</summary>
+    private const int MoreGames = 40;
+
     /// <summary>Every entry on the stacks at first: the buy-ins', the cash-outs', the rounds'.</summary>
     private const int OnTheStacks = Sittings + Sittings + (RoundTransactions * Players);
 
@@ -137,7 +140,8 @@ public sealed class CardSittingPaidBackCheckTests(PostgresFixture fixture)
     /// carrying the sittings' buy-ins and cash-outs and the rounds' settlements, thousands of other accounts with a few entries each. The
     /// statement before plans as on production — the stacks, every entry on them, a transaction probe each — and reads more with every
     /// entry the rounds post; the check reads the buy-ins' and cash-outs' own entries, the same buffers whatever the rounds post, each
-    /// part of it run once. Without the fence (the entries joined plainly) the check is the statement before: this test turns red.
+    /// part of it run once — and however many games card_game has. Without the fence (the entries joined plainly) the check is the
+    /// statement before: this test turns red; with card_game joined, not read as an array, it is red from the sixth game of the table stack.
     /// </summary>
     [Fact]
     public async Task The_check_reads_the_sittings_own_entries_however_many_the_rounds_post_to_the_stacks()
@@ -152,8 +156,14 @@ public sealed class CardSittingPaidBackCheckTests(PostgresFixture fixture)
         await AnalyzeAsync(db);
         var beforeTenTimes = await ExplainedPlan.OfAsync(db.App, CardSittingPaidBackBeforeTheFence.Sql, [Most()], Ct);
         var nowTenTimes = await ExplainedPlan.OfAsync(db.App, LedgerReconciler.CardSittingPaidBackSql, [Most()], Ct);
+
+        // Forty more games in card_game, half of them the table stack's, analyzed: V604 and V607 each gave it one, and V607's (the sixth of
+        // the table stack) made the rounds part start from them — a Materialize run once a game, until they were read as an array.
+        await AsOwnerAsync(db, $"INSERT INTO game.card_game (game_id, money_model) SELECT 32000 + n, n % 2 + 1 FROM generate_series(1, {MoreGames}) AS n", rows: MoreGames);
+        await AnalyzeAsync(db);
+        var nowMoreGames = await ExplainedPlan.OfAsync(db.App, LedgerReconciler.CardSittingPaidBackSql, [Most()], Ct);
         TestContext.Current.TestOutputHelper?.WriteLine(Words(
-            $"before: {before.Buffers} buffers, {before.RowsRead("entry")} entries read ({before.Scans}); {beforeTenTimes.Buffers} buffers, {beforeTenTimes.RowsRead("entry")} entries read with the rounds ten times over. Now: {now.Buffers} buffers, {now.RowsRead("entry")} entries read ({now.Scans}); {nowTenTimes.Buffers} buffers, {nowTenTimes.RowsRead("entry")} entries read."));
+            $"before: {before.Buffers} buffers, {before.RowsRead("entry")} entries read ({before.Scans}); {beforeTenTimes.Buffers} buffers, {beforeTenTimes.RowsRead("entry")} entries read with the rounds ten times over. Now: {now.Buffers} buffers, {now.RowsRead("entry")} entries read ({now.Scans}); {nowTenTimes.Buffers} buffers, {nowTenTimes.RowsRead("entry")} entries read; {nowMoreGames.Buffers} buffers with {MoreGames} more games."));
 
         // 1. The data leads the statement before as production's did (2026-11-26): the stacks by uq_account_owner, their entries by
         // uq_entry_account_seq, a transaction_pkey probe for each — every entry on the stacks, the rounds' with them. Planned any other
@@ -199,6 +209,12 @@ public sealed class CardSittingPaidBackCheckTests(PostgresFixture fixture)
             broken.Add(Words($"4: an aggregate or a materialized part of the check ran {now.MostLoops("Aggregate", "Materialize")} times, then {nowTenTimes.MostLoops("Aggregate", "Materialize")}"));
         }
 
+        // 5. However many games card_game has: the same plan — each part run once, the same buffers (card_game's one page read by each use).
+        if (nowMoreGames.MostLoops("Aggregate", "Materialize") != 1 || nowMoreGames.Buffers > nowTenTimes.Buffers + 2)
+        {
+            broken.Add(Words($"5: with {MoreGames} more games, an aggregate or a materialized part of the check ran {nowMoreGames.MostLoops("Aggregate", "Materialize")} times, and it touched {nowMoreGames.Buffers} buffers ({nowTenTimes.Buffers} before them)"));
+        }
+
         Assert.Empty(broken);
     }
 
@@ -207,7 +223,8 @@ public sealed class CardSittingPaidBackCheckTests(PostgresFixture fixture)
     /// production — so the sittings' rows are guessed far below what they are. The statement before computes its sittings once (a CTE
     /// named twice) and reads the rounds from every one of them: a probe of card_round by its table for each ended sitting, as production
     /// did. The check inlines them: no CTE is scanned, and the rounds come from the tables of the table stack — card_round probed once a
-    /// table, every round read once. Without NOT MATERIALIZED the check is the statement before: this test turns red.
+    /// table, every round read once. Without NOT MATERIALIZED the check is the statement before: this test turns red; without the "+ 0"
+    /// on the table's game, card_table's statistics take most tables for the table stack's and every round is read: red too.
     /// </summary>
     [Fact]
     public async Task The_check_reads_the_rounds_from_the_tables_not_from_every_sitting()
