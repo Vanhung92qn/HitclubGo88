@@ -254,6 +254,10 @@ internal sealed class ZoneCommands
     /// (<see cref="LobbyTables.GameNamed"/>): the table list (300), quick play (307), a new table's stakes (311) and the new table (308),
     /// and the invitation list (303), as <see cref="GenerationBTableCommands"/> declares them. Null: none of them.
     /// </param>
+    /// <param name="houses">
+    /// With <paramref name="tables"/>, the house games as this wire names them (<see cref="HouseRooms.ForWire"/>): the table list, quick
+    /// play and a new table whose gid names one — Xóc Đĩa's 9, 2009 — are that game's to answer (docs/cong/go88/HOP-DONG-XOC-DIA.md §2).
+    /// </param>
     public static ZoneCommands ForGenerationB(
         BalanceReader balances,
         RealtimeMetrics metrics,
@@ -265,7 +269,8 @@ internal sealed class ZoneCommands
         LiveGenerationBCommands<XocDiaLiveSevenGatesGame> xocDiaLive,
         TaiXiuMd5Commands taiXiuMd5,
         VoltaClassicSimmsJsonChat voltaChat,
-        LobbyTables? tables = null)
+        LobbyTables? tables = null,
+        HouseRooms? houses = null)
     {
         ArgumentNullException.ThrowIfNull(slots);
         ArgumentNullException.ThrowIfNull(taiXiu);
@@ -300,7 +305,7 @@ internal sealed class ZoneCommands
 
         ZoneCommand[] declared =
         [
-            BalanceRequest(balances, metrics, time), .. tables is null ? [] : GenerationBTableCommands(tables),
+            BalanceRequest(balances, metrics, time), .. tables is null ? [] : GenerationBTableCommands(tables, houses),
             .. slotCommands, .. taiXiu.DeclaredForGenerationB, .. trenDuoi.Declared,
             .. taiXiuLive.Declared, .. xocDiaLive.Declared, .. taiXiuMd5.Declared, .. voltaChat.Declared,
             new ZoneCommand(
@@ -322,15 +327,17 @@ internal sealed class ZoneCommands
     /// (<see cref="CreateTableStakesCommand"/>, a request Sunwin's client never sends), 303 always empty, and the booking of a game that
     /// buys in, 315 and 316 — <see cref="BookRoomCommand"/>, <see cref="CancelBookingCommand"/> —, the very lines of Sunwin's
     /// (<see cref="LobbyCommands"/>). Every gid is the client's, read through the wire's table; a ban is read for the canonical game it
-    /// names. No 313 (the client never sends it, §2.3).
+    /// names. No 313 (the client never sends it, §2.3). With <paramref name="houses"/>, 300, 307 and 308 naming a house game's gid of this
+    /// wire go to that game (<see cref="HouseRooms.WireLobbyDispatch"/>), a ban read for its canonical game.
     /// </summary>
-    private static ZoneCommand[] GenerationBTableCommands(LobbyTables tables) =>
+    private static ZoneCommand[] GenerationBTableCommands(LobbyTables tables, HouseRooms? houses) =>
     [
-        new ZoneCommand("Simms", "channelPlugin", 300, QueueClass.Foldable, LobbyQuery, RequiresLogin: true, new TablePoolsCommand(tables)),
-        Tile(TableWire.QuickPlay, tables),
+        new ZoneCommand(
+            "Simms", "channelPlugin", 300, QueueClass.Foldable, LobbyQuery, RequiresLogin: true, GenerationBHouses(300, new TablePoolsCommand(tables), houses)),
+        GenerationBTile(TableWire.QuickPlay, tables, houses),
         new ZoneCommand(
             "Simms", "channelPlugin", TableFrames.GenerationBCreateTable, QueueClass.Foldable, LobbyQuery, RequiresLogin: true, new CreateTableStakesCommand(tables)),
-        Tile(TableWire.CreateTable, tables),
+        GenerationBTile(TableWire.CreateTable, tables, houses),
         new ZoneCommand("Simms", "channelPlugin", 303, QueueClass.Ordered, Budget: null, RequiresLogin: false, new NobodyToInviteCommand()),
         // A game that buys in (Poker 6, Liêng 5, Xì Tố 7) books before it joins, from quick play's ri and from a row of the list alike
         // (BaseScene.ts:393-416, :450; TableCellRoomBinhThuong.ts:59): without these its page waits on a 315 that never comes.
@@ -436,6 +443,28 @@ internal sealed class ZoneCommands
             // A table found to play at (a card table's, a house game's): a banned person is told at once, the overlay down (it has no deadline).
             // The ban is the game's the gid names on the wire (gid 2 is Sâm 2002 on the generation-B wire); a gid of no card game, as it is.
             new ZoneStake(body => ZoneStake.GidOf(body) is { } gid ? tables.GameNamed(gid)?.GameId ?? gid : null, (_, words) => ServerFrames.NoTable(command, words)));
+
+    /// <summary>
+    /// A tile of the generation-B wire (307, 308): <see cref="Tile"/>'s for the card tables; with <paramref name="houses"/>, a gid of
+    /// a house game of the wire goes to that game, and its ban is read for the game's canonical gid (Xóc Đĩa's 9 is 2009 here).
+    /// </summary>
+    private static ZoneCommand GenerationBTile(long command, LobbyTables tables, HouseRooms? houses) => houses is null
+        ? Tile(command, tables)
+        : new ZoneCommand(
+            "Simms",
+            "channelPlugin",
+            command,
+            QueueClass.Ordered,
+            TableTileCommand.Budget,
+            RequiresLogin: true,
+            GenerationBHouses(command, new TableTileCommand(tables, command), houses),
+            new ZoneStake(
+                body => ZoneStake.GidOf(body) is { } gid ? (int?)tables.GameNamed(gid)?.GameId ?? (int?)houses.GameNamed(gid) ?? gid : null,
+                (_, words) => ServerFrames.NoTable(command, words)));
+
+    /// <summary>The generation-B wire's own handler of <paramref name="command"/>, or — with its house games — their dispatch in front of it.</summary>
+    private static IZoneCommandHandler GenerationBHouses(long command, IZoneCommandHandler lobby, HouseRooms? houses) =>
+        houses is { Any: true } ? houses.WireLobbyDispatch(command, lobby) : lobby;
 
     /// <summary>The lobby's own handler of <paramref name="command"/>, or — on a host with house games — the dispatch in front of it.</summary>
     private static IZoneCommandHandler ForHouses(long command, IZoneCommandHandler lobby, HouseRooms? houses, IReadOnlySet<long>? houseGames) =>

@@ -26,6 +26,8 @@ using Platform.GameHost.Games.TaiXiu.Classic;
 using Platform.GameHost.Games.Live.GenerationB;
 using Platform.GameHost.Games.TaiXiu.LiveBigSmall;
 using Platform.GameHost.Games.XocDia.LiveSevenGates;
+using Platform.Protocol.XocDia.SevenGates;
+using Games.XocDia;
 using Platform.Infrastructure.Games.TaiXiu.Classic;
 using Games.TaiXiu.Classic;
 using Games.TaiXiu.Md5;
@@ -143,6 +145,18 @@ internal static class SocketDialects
         ]);
 
     /// <summary>
+    /// The generation-B clients' house games by the gid each client names it (docs/cong/go88/HOP-DONG-XOC-DIA.md §1): Xóc Đĩa under the
+    /// client's 9 is 2009, SevenGates — never Sunwin's 9, whose six gates its tables do not take.
+    /// </summary>
+    internal static IReadOnlyDictionary<long, long> SimmsJsonHouses { get; } = new Dictionary<long, long>
+    {
+        [XocDiaSevenGatesWire.GameId] = XocDiaVariants.SevenGatesGameId,
+    };
+
+    /// <summary>The key of the house games as the generation-B wire reaches them (<see cref="HouseRooms.ForWire"/>).</summary>
+    internal const string SimmsJsonHousesKey = "simms-json";
+
+    /// <summary>
     /// The card tables' wire of a host whose socket speaks <paramref name="dialect"/>: the table <see cref="AddSocketDialect"/> registers
     /// for it. The card tables read it here, from the same choice (<see cref="WireDialects.From"/>), never from the container: a host
     /// composed without the socket's services (a test's) still draws its tables for its portal, and a host's tables and its socket can
@@ -203,7 +217,7 @@ internal static class SocketDialects
     /// requests the lobby's balance request (cmd 310, step 2.2), the mini slots under their wires (Pha 3 batch 1, step 1), Tài Xỉu on
     /// its wire (step 4), Trên Dưới as Sunwin's (step 5) and Tài Xỉu MD5 (2100, these clients' alone: <see cref="TaiXiuMd5Hosting"/>, composed
     /// with the portal's games, <see cref="AddPortalGames"/>) —
-    /// any other is dropped, as one no game serves —; no house room: its frames on this wire are a later step's. The
+    /// any other is dropped, as one no game serves. The
     /// lobby's 10000 tells Trên Dưới's and Tài Xỉu's jackpots beside the slots' (step 6).
     /// The Live socket's two games (docs/cong/go88/HOP-DONG-LIVE.md): Tài Xỉu Live's gen-B version with its narrator, chat room and commands
     /// (Live L4b), and Xóc Đĩa Live's (L4c), one narrator and one set of commands each (LiveGenerationBHosting), served HERE and not through
@@ -213,7 +227,9 @@ internal static class SocketDialects
     /// their Volta bundle speaks it: the lobby's socket signature, a 500 for an answer not given now (<see cref="VoltaClassicSimmsJsonWire"/>,
     /// docs/cong/THIET-KE-VOLTA-DOI-B.md §5), and its chat on the minigame socket (<see cref="VoltaClassicSimmsJsonChat"/>, §7 V5).
     /// <para>On a host that holds card tables (<c>Tables:Slot</c>; docs/cong/go88/THIET-KE-BAN-CHOI.md): the card socket is its
-    /// slot's path, the tables' lobby is served under the wire's gids (<see cref="SimmsJsonTables"/>), and the rooms are reached.</para>
+    /// slot's path, the tables' lobby is served under the wire's gids (<see cref="SimmsJsonTables"/>), and the rooms are reached — the
+    /// card tables' and the house rooms' of the wire's house games (<see cref="SimmsJsonHouses"/>; Xóc Đĩa 2009,
+    /// docs/cong/go88/HOP-DONG-XOC-DIA.md), on that socket: no path of house rooms only, and none on a host without its card socket.</para>
     /// </summary>
     private static IServiceCollection AddSimmsJson(IServiceCollection services, IConfiguration configuration)
     {
@@ -251,7 +267,9 @@ internal static class SocketDialects
                 provider.GetRequiredService<LiveGenerationBCommands<XocDiaLiveSevenGatesGame>>(),
                 provider.GetRequiredService<TaiXiuMd5Commands>(),
                 provider.GetRequiredService<VoltaClassicSimmsJsonChat>(),
-                provider.GetService<LobbyTables>()))
+                provider.GetService<LobbyTables>(),
+                Houses(provider)))
+            .AddKeyedSingleton(SimmsJsonHousesKey, (provider, _) => provider.GetRequiredService<HouseRooms>().ForWire(SimmsJsonHouses, SimmsJsonTables))
             .AddSingleton(HouseSocketPaths.None)
             .AddSingleton(provider => new SocketServices(
                 dialect,
@@ -265,8 +283,11 @@ internal static class SocketDialects
                 provider.GetRequiredService<PlayerBudgets>(),
                 provider.GetRequiredService<BadgeQueue>(),
                 rooms: provider.GetService<RoomServices>(),
-                houses: null,
+                houses: Houses(provider),
                 housePaths: HouseSocketPaths.None,
                 restrictions: provider.GetRequiredService<PlayerRestrictions>()));
+
+        // The house rooms ride the card socket: a host without one reaches none.
+        HouseRooms? Houses(IServiceProvider provider) => cardSlot is null ? null : provider.GetRequiredKeyedService<HouseRooms>(SimmsJsonHousesKey);
     }
 }
