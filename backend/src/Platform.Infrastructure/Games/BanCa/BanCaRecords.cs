@@ -39,7 +39,11 @@ public static class BanCaGame
 public sealed record BanCaDeskRow(long Id, short GameId, RoomKind Room, long Seed, DateTimeOffset WorldStartedAt, DateTimeOffset OpenedAt, DateTimeOffset? ClosedAt);
 
 /// <summary>An open session at a desk as its seat shows it: who, and what its escrow holds by its sums.</summary>
-public sealed record BanCaSeatRow(long SessionId, short Seat, long PlayerId, string DisplayName, long Holds);
+public sealed record BanCaSeatRow(long SessionId, short Seat, long PlayerId, string DisplayName, long Holds)
+{
+    /// <summary>The avatar the player chose (<c>identity.player.avatar_id</c>), or null: the one its id gives.</summary>
+    public short? AvatarId { get; init; }
+}
 
 /// <summary>Why a session did not open: nothing was written, no money moved.</summary>
 public enum BanCaOpenRefusal

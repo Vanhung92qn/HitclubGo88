@@ -2427,7 +2427,7 @@ public sealed partial class BanCaSessionStore(
     {
         await using var command = dataSource.CreateCommand(
             """
-            SELECT s.id, s.seat, s.player_id, p.display_name, s.buy_in + s.top_ups - s.staked + s.won + s.refunded
+            SELECT s.id, s.seat, s.player_id, p.display_name, s.buy_in + s.top_ups - s.staked + s.won + s.refunded, p.avatar_id
               FROM game.banca_session AS s
               JOIN identity.player AS p ON p.id = s.player_id
              WHERE s.desk_id = $1 AND s.status = 1
@@ -2438,7 +2438,10 @@ public sealed partial class BanCaSessionStore(
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
-            seats.Add(new BanCaSeatRow(reader.GetInt64(0), reader.GetInt16(1), reader.GetInt64(2), reader.GetString(3), reader.GetInt64(4)));
+            seats.Add(new BanCaSeatRow(reader.GetInt64(0), reader.GetInt16(1), reader.GetInt64(2), reader.GetString(3), reader.GetInt64(4))
+            {
+                AvatarId = reader.IsDBNull(5) ? null : reader.GetInt16(5),
+            });
         }
 
         return seats;

@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
 using Games.BanCa;
-using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.BanCa;
 using Platform.Protocol.BanCa;
@@ -43,7 +42,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
 
     // The levers (docs §11): the room's rules (its return), the auto-lose dial, the room's pending pop order — as last read.
     private RoomRules _rules = rules;
-    private readonly BanCaGuestTable? _guests = services.Crowd is { } crowd ? new BanCaGuestTable(crowd, new Random()) : null;
+    private readonly BanCaGuestTable? _guests = services.Crowd is { } crowd ? new BanCaGuestTable(crowd, new Random(), services.Wire) : null;
     private int _autoLose;
     private (long OrderId, long PlayerId)? _popOrder;
     private long _leversReadAt;
@@ -85,6 +84,10 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
     /// </summary>
     private readonly Dictionary<long, int> _bossStages = [];
     private readonly Dictionary<long, int> _bossWriting = [];
+
+    // The pieces broken of each boss that are WRITTEN — this host's committed batches, a read of the database —, never one still being
+    // written: what a seat sitting down is shown (lItm). It only grows: a written piece stays broken.
+    private readonly Dictionary<long, int> _bossWritten = [];
     private long _bossMoves;
     private long _bossReadAt;
     private readonly long _worldStart = row.WorldStartedAt.ToUnixTimeMilliseconds();
@@ -884,6 +887,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
                 if (award.Award is { Kind: BanCaAwardKind.BossItem, FromStage: int from })
                 {
                     _bossStages[award.BossFishId] = Math.Max(_bossStages.GetValueOrDefault(award.BossFishId), from + 1);
+                    _bossWritten[award.BossFishId] = Math.Max(_bossWritten.GetValueOrDefault(award.BossFishId), from + 1);
                 }
             }
 
@@ -1069,6 +1073,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
             var settled = reading.Moves >= 0 && reading.Moves == _bossMoves && _bossWriting.Count == 0;
             var held = _bossStages.GetValueOrDefault(reading.BossFishId);
             var read = stage ?? 0;
+            _bossWritten[reading.BossFishId] = Math.Max(_bossWritten.GetValueOrDefault(reading.BossFishId), read);
             if (read > held || (settled && read < held))
             {
                 _bossStages[reading.BossFishId] = read;
@@ -1430,7 +1435,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
             {
                 if (!watch.Hidden)
                 {
-                    var frames = BanCaNarration.Between(_world, _worldStart, watch.ToldUntil, worldNow, _killed, KingPayoutLocked);
+                    var frames = BanCaNarration.Between(_world, _worldStart, watch.ToldUntil, worldNow, _killed, services.Wire, KingPayoutLocked);
                     if (frames.Count > 0)
                     {
                         watch.Socket.Send([.. frames]);
@@ -1522,6 +1527,11 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
             _bossStages.Remove(boss);
         }
 
+        foreach (var boss in _bossWritten.Keys.Where(fishId => fishId < from).ToList())
+        {
+            _bossWritten.Remove(boss);
+        }
+
         _killed.UnionWith(kills);
         foreach (var fishId in kills)
         {
@@ -1608,16 +1618,16 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
         // The dragon's visit followed first: a seat sitting down before the desk's first turn sees its tray (dgbtyp).
         FollowVisitLocked(WorldAt(hostNow));
         FollowFrogLocked(hostNow);
-        var room = BanCaNarration.Room(_world, _worldStart, WorldAt(hostNow), _killed, KingPayoutLocked);
+        var room = BanCaNarration.Room(_world, _worldStart, WorldAt(hostNow), _killed, services.Wire, KingPayoutLocked, fishId => _bossWritten.GetValueOrDefault(fishId));
         if (_rules.Kind == RoomKind.Frog && _frogStage < 4)
         {
             room = room with { Fish = [.. room.Fish, FrogShownLocked() with { FrogState = _frogShown }] };
         }
 
-        return BanCaFrames.Board(
+        return services.Wire.Board(
             hostNow,
             room,
-            [.. _seats.Values.Select(seat => Shown(seat, selfSessionId)), .. _guests?.Guests.Where(guest => !_seats.ContainsKey(guest.Seat)).Select(BanCaGuestTable.Shown) ?? []]);
+            [.. _seats.Values.Select(seat => Shown(seat, selfSessionId)), .. _guests?.Guests.Where(guest => !_seats.ContainsKey(guest.Seat)).Select(_guests.Shown) ?? []]);
     }
 
     /// <summary>
@@ -1631,7 +1641,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
             seat.Seat,
             seat.PlayerId,
             seat.DisplayName,
-            Cc30Rest.AvatarOf(seat.PlayerId),
+            services.Wire.AvatarOf(seat.PlayerId, seat.AvatarId),
             player?.Escrow ?? seat.Holds,
             seat.SessionId == selfSessionId ? 0 : player?.BulletLevel ?? _rules.LeastBet)
         {

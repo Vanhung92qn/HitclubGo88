@@ -4,6 +4,7 @@ using Games.BanCa;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.BanCa;
 using Platform.Protocol.BanCa;
+using Platform.Protocol.BanCa.HaiThan;
 
 namespace Platform.GameHost.Games.BanCa;
 
@@ -614,6 +615,13 @@ internal sealed partial class BanCaSeat
                 }
             }
 
+            // Trấn Hải Thần's fins and pieces the batch WROTE (a piece another seat broke first is not among them: no frame), each its
+            // 2007 with mnbi — before the catches, so a gem of the same batch comes after the pieces it followed.
+            foreach (var award in written.Awards.Where(award => award.Award.Kind == BanCaAwardKind.BossItem))
+            {
+                frames.Add(BanCaHaiThanFrames.MiniBossItem(Seat, award.BossFishId, award.Won, award.Bet, written.Escrow, award.Award.Ordinal));
+            }
+
             var gunLeft = _gun is { Live: true } held ? held.Left : 0;
             foreach (var @catch in caught)
             {
@@ -709,7 +717,8 @@ internal sealed partial class BanCaSeat
     /// <summary>
     /// The frames of a catch, to the whole desk (docs §7.2, §9): the king and a school's leader with the fish they took along as
     /// <c>lf</c> (an array, even empty: FishManager1993.ts:102-108); the squid with the laser it granted (<c>sid</c> 1); the bomb,
-    /// then its blast (2014 <c>sid</c> 5) with the fish it killed; every other fish its 2007 alone.
+    /// then its blast (2014 <c>sid</c> 5) with the fish it killed; Trấn Hải Thần, caught by its gem, with the guards that died with it
+    /// (<c>mnbi</c>, its <c>grw</c> the whole: docs/cong/go88/HOP-DONG-BAN-CA.md §4.5); every other fish its 2007 alone.
     /// </summary>
     private List<JsonObject> CatchFrames(BanCaCatch @catch, BanCaWritten written)
     {
@@ -728,6 +737,8 @@ internal sealed partial class BanCaSeat
                     BanCaFrames.Caught(Seat, @catch.FishId, @catch.Won, @catch.Bet, written.Escrow),
                     BanCaFrames.Skill(Seat, BanCaWire.BombSkill, null, along, along.Sum(victim => victim.Won), @catch.Bet, written.Escrow),
                 ];
+            case FishRole.MiniBoss:
+                return [BanCaHaiThanFrames.MiniBossCaught(Seat, @catch.FishId, @catch.Won + along.Sum(victim => victim.Won), @catch.Bet, written.Escrow, along)];
             default:
                 return [BanCaFrames.Caught(Seat, @catch.FishId, @catch.Won, @catch.Bet, written.Escrow)];
         }

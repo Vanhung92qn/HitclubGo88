@@ -33,10 +33,28 @@ public sealed record BanCaFishShown(long FishId, int Kind, long BuildTick, IRead
 
     /// <summary>The golden frog's state (<c>stt</c> 0..7, GoldenFrog1993.ts:142-213); null for every other fish.</summary>
     public int? FrogState { get; init; }
+
+    /// <summary>
+    /// A lucky fish's times (<c>mul</c> 2..5: its ring of light, gfBaseFish.js:120, 195-202 of the gen-B client); null for every other
+    /// fish. Only Hải Thần's world makes lucky fish.
+    /// </summary>
+    public int? Lucky { get; init; }
+
+    /// <summary>The dragon's path (<c>ip</c> 1..3, gfDragon.js:87 of the gen-B client) where its bundle reads it in place of <see cref="FromLeft"/>; else null.</summary>
+    public int? PathId { get; init; }
 }
 
 /// <summary>A parade under way as 2002 shows it: its kind, its slots in order (a dead one at kind −1), its anchor (<c>pttl</c>).</summary>
-public sealed record BanCaParadeShown(int Kind, IReadOnlyList<(long FishId, int Kind)> Slots, long Anchor);
+public sealed record BanCaParadeShown(int Kind, IReadOnlyList<(long FishId, int Kind)> Slots, long Anchor)
+{
+    /// <summary>
+    /// The items still on a boss of the parade, by its fish id (<c>lItm</c> of its slot: Trấn Hải Thần's, gfMiniBoss33.js:182-185 of the
+    /// gen-B client); none for every other slot. Only Hải Thần's parades carry a boss.
+    /// </summary>
+    public IReadOnlyDictionary<long, IReadOnlyList<int>> Items { get; init; } = NoItems;
+
+    private static readonly IReadOnlyDictionary<long, IReadOnlyList<int>> NoItems = new Dictionary<long, IReadOnlyList<int>>();
+}
 
 /// <summary>2002's <c>rd</c>: the scene, the fish still swimming, and the parade under way if any.</summary>
 public sealed record BanCaRoomShown(int Scene, IReadOnlyList<BanCaFishShown> Fish, BanCaParadeShown? Parade);
@@ -278,7 +296,7 @@ public static class BanCaFrames
         if (room.Parade is { } parade)
         {
             data["pkd"] = Int(parade.Kind);
-            data["lpf"] = Slots(parade.Slots);
+            data["lpf"] = Slots(parade.Slots, parade.Items);
             data["pttl"] = Int(parade.Anchor);
         }
         else
@@ -467,7 +485,7 @@ public static class BanCaFrames
         return player;
     }
 
-    private static JsonArray Killed(IReadOnlyList<(long FishId, long Won)> killed)
+    internal static JsonArray Killed(IReadOnlyList<(long FishId, long Won)> killed)
     {
         var list = new JsonArray();
         foreach (var (fishId, won) in killed)
@@ -514,18 +532,34 @@ public static class BanCaFrames
                 shown["stt"] = Int(state);
             }
 
+            if (one.Lucky is { } lucky)
+            {
+                shown["mul"] = Int(lucky);
+            }
+
+            if (one.PathId is { } path)
+            {
+                shown["ip"] = Int(path);
+            }
+
             list.Add(shown);
         }
 
         return list;
     }
 
-    private static JsonArray Slots(IReadOnlyList<(long FishId, int Kind)> slots)
+    private static JsonArray Slots(IReadOnlyList<(long FishId, int Kind)> slots, IReadOnlyDictionary<long, IReadOnlyList<int>>? items = null)
     {
         var list = new JsonArray();
         foreach (var (fishId, kind) in slots)
         {
-            list.Add(new JsonObject { ["fid"] = Int(fishId), ["fkd"] = Int(kind) });
+            var slot = new JsonObject { ["fid"] = Int(fishId), ["fkd"] = Int(kind) };
+            if (items is not null && items.TryGetValue(fishId, out var left))
+            {
+                slot["lItm"] = Ints([.. left.Select(item => (long)item)]);
+            }
+
+            list.Add(slot);
         }
 
         return list;

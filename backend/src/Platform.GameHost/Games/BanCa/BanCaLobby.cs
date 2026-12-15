@@ -41,6 +41,9 @@ internal sealed record BanCaServices(
 
     /// <summary>The crowd's names the guests take (docs §12), or null: no guest comes.</summary>
     public BanCaCrowd? Crowd { get; init; }
+
+    /// <summary>The frames the host's bundle reads its own way (<see cref="IBanCaDialect.Wire"/>): its desks' 2002, dragon and seats' avatars.</summary>
+    public required IBanCaWire Wire { get; init; }
 }
 
 /// <summary>

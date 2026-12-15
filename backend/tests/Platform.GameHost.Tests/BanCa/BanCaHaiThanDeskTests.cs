@@ -3,6 +3,7 @@ using Games.BanCa.HaiThan;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Platform.GameHost.Games.BanCa;
+using Platform.GameHost.Games.BanCa.HaiThan;
 using Platform.Infrastructure.Games.BanCa;
 
 namespace Platform.GameHost.Tests.BanCa;
@@ -244,7 +245,7 @@ public sealed class BanCaHaiThanDeskTests
     private static BanCaDesk Desk(IRandomSource draws)
     {
         var options = BanCaOptions.FromConfiguration(new ConfigurationBuilder().Build());
-        var services = new BanCaServices(null!, null!, null!, null!, options, TimeProvider.System) { Draws = draws };
+        var services = new BanCaServices(null!, null!, null!, null!, options, TimeProvider.System) { Wire = new BanCaHaiThanWire(), Draws = draws };
         return new BanCaDesk(new BanCaDeskRow(1, BanCaVersions.HaiThanGameId, RoomKind.Normal, Seed, WorldStart, WorldStart, null), Room1, [], services, NullLoggerFactory.Instance, CancellationToken.None);
     }
 

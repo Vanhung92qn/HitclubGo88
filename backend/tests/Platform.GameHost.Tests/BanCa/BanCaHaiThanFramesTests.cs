@@ -14,9 +14,9 @@ using Platform.Protocol.BanCa.HaiThan;
 namespace Platform.GameHost.Tests.BanCa;
 
 /// <summary>
-/// The frames each version's bundle reads its own way (step B4.3): Hải Thần's as ktek_fish_1999 reads them — every trap of
-/// docs/cong/go88/HOP-DONG-BAN-CA.md §10 the lobby, the notices and 2048 can fall into — and Thiềm Thừ's, byte for byte what Sunwin's
-/// bundle was sent before. F9 = subgames/ktek_fish_1999/scripts of the gen-B client.
+/// The frames each version's bundle reads its own way (steps B4.3, B4.4): Hải Thần's as ktek_fish_1999 reads them — every trap of
+/// docs/cong/go88/HOP-DONG-BAN-CA.md §10 the lobby, the notices, 2048, 2002 and the boss's 2007 can fall into — and Thiềm Thừ's, byte for
+/// byte what Sunwin's bundle was sent before. F9 = subgames/ktek_fish_1999/scripts of the gen-B client.
 /// </summary>
 public sealed class BanCaHaiThanFramesTests
 {
@@ -160,6 +160,65 @@ public sealed class BanCaHaiThanFramesTests
         Assert.Equal("avatar_02", ThiemThu.AvatarOf(9_001, 20));
         Assert.Null(ThiemThu.AutoBot());
     }
+
+    /// <summary>
+    /// §4.5: a fin or a piece of Trấn Hải Thần is its 2007 with <c>mnbi {iid}</c>, <c>grw</c> what it paid; its gem the WHOLE pay with
+    /// <c>mnbi {iid: 6, die: true, bf}</c> — <c>die</c> a boolean (F9/T224/gfMiniBoss33.js:454), each guard <c>{fid, grw}</c>. Never
+    /// <c>lItm</c> on a 2007: the client would take it for the catcher's items (G/T224/gfFishManager.js:166-175).
+    /// </summary>
+    [Fact]
+    public void Hai_Thans_boss_frames_carry_its_item_and_its_gem_the_guards_that_died_with_it()
+    {
+        Assert.Equal(BanCaHaiThanFrames.GemItem, (int)MiniBossItem.Gem);
+        Assert.Equal(
+            """{"requestId":2007,"content":{"fid":10001,"staId":2,"grw":120000,"bmul":1000,"wl":99000,"mnbi":{"iid":5}}}""",
+            RoundTrip(BanCaHaiThanFrames.MiniBossItem(2, 10_001, 120_000, 1_000, 99_000, (int)MiniBossItem.Shield)));
+        Assert.Equal(
+            """{"requestId":2007,"content":{"fid":10001,"staId":0,"grw":7000,"bmul":1000,"wl":5,"mnbi":{"iid":1}}}""",
+            RoundTrip(BanCaHaiThanFrames.MiniBossItem(0, 10_001, 7_000, 1_000, 5, (int)MiniBossItem.Fin)));
+        Assert.Equal(
+            """{"requestId":2007,"content":{"fid":10001,"staId":1,"grw":295000,"bmul":1000,"wl":7,"mnbi":{"iid":6,"die":true,"bf":[{"fid":10002,"grw":80000},{"fid":10003,"grw":20000},{"fid":10004,"grw":5000},{"fid":10005,"grw":40000}]}}}""",
+            RoundTrip(BanCaHaiThanFrames.MiniBossCaught(1, 10_001, 295_000, 1_000, 7, [(10_002, 80_000), (10_003, 20_000), (10_004, 5_000), (10_005, 40_000)])));
+        Assert.Equal(
+            """{"requestId":2007,"content":{"fid":10001,"staId":1,"grw":150000,"bmul":1000,"wl":7,"mnbi":{"iid":6,"die":true,"bf":[]}}}""",
+            RoundTrip(BanCaHaiThanFrames.MiniBossCaught(1, 10_001, 150_000, 1_000, 7, [])));
+
+        // die: a MessagePack boolean, not 1.
+        var mnbi = WireCodec.DecodeMessagePack(WireCodec.EncodeMessagePack(BanCaHaiThanFrames.MiniBossCaught(1, 10_001, 150_000, 1_000, 7, [])), 1_000)!["content"]!["mnbi"]!;
+        Assert.Equal(System.Text.Json.JsonValueKind.True, mnbi["die"]!.GetValueKind());
+    }
+
+    /// <summary>
+    /// §4.4: Hải Thần's 2002 carries <c>lpf</c> always — empty without a parade —, a living boss's slot its items (<c>lItm</c>), a lucky
+    /// fish its times (<c>mul</c>) and the dragon its path (<c>ip</c>); Thiềm Thừ's is BanCaFrames' byte for byte, no <c>lpf</c> without a parade.
+    /// </summary>
+    [Fact]
+    public void Hai_Thans_2002_has_lpf_always_and_Thiem_Thus_is_the_bytes_of_before()
+    {
+        var fish = new BanCaFishShown(11, 5, 1_000, [(1.5, 2)]) { Lucky = 3 };
+        var dragon = HaiThan.Dragon(new BanCaFishShown(12, FishKinds.Dragon, 1_000, []), new DragonVisit(12, 0, FromLeft: true, Path: 2));
+        var swimming = new BanCaRoomShown(1, [fish, dragon], null);
+        Assert.Equal(
+            """{"skd":1,"lf":[{"fid":11,"fkd":5,"bt":1000,"pos":[{"x":1.5,"y":2}],"tf":0,"etf":0,"mul":3},{"fid":12,"fkd":32,"bt":1000,"pos":[],"tf":0,"etf":0,"ip":2}],"pkd":-1,"lpf":[]}""",
+            Data(HaiThan.Board(5, swimming, [])));
+
+        var parade = new BanCaRoomShown(2, [], new BanCaParadeShown(0, [(20_001, 33), (20_002, 34), (20_003, -1)], 900)
+        {
+            Items = new Dictionary<long, IReadOnlyList<int>> { [20_001] = [3, 6] },
+        });
+        Assert.Equal(
+            """{"skd":2,"lf":[],"pkd":0,"lpf":[{"fid":20001,"fkd":33,"lItm":[3,6]},{"fid":20002,"fkd":34},{"fid":20003,"fkd":-1}],"pttl":900}""",
+            Data(HaiThan.Board(5, parade, [])));
+
+        // Thiềm Thừ: its dragon from its side; its 2002 BanCaFrames', without lpf when no parade swims.
+        var plain = new BanCaRoomShown(1, [new BanCaFishShown(11, 5, 1_000, []), ThiemThu.Dragon(new BanCaFishShown(12, FishKinds.Dragon, 1_000, []), new DragonVisit(12, 0, FromLeft: true, Path: 2))], null);
+        Assert.Equal(WireCodec.EncodeMessagePack(BanCaFrames.Board(5, plain, [])).ToArray(), WireCodec.EncodeMessagePack(ThiemThu.Board(5, plain, [])).ToArray());
+        Assert.Equal(
+            """{"skd":1,"lf":[{"fid":11,"fkd":5,"bt":1000,"pos":[],"tf":0,"etf":0},{"fid":12,"fkd":32,"bt":1000,"pos":[],"tf":0,"etf":0,"isL":true}],"pkd":-1}""",
+            Data(ThiemThu.Board(5, plain, [])));
+    }
+
+    private static string Data(JsonObject board) => WireCodec.DecodeMessagePack(WireCodec.EncodeMessagePack(board), 1_000)!["content"]!["rd"]!.ToJsonString();
 
     private static Dictionary<RoomKind, long> Amounts(params (RoomKind Room, long Amount)[] amounts) =>
         amounts.ToDictionary(pair => pair.Room, pair => pair.Amount);

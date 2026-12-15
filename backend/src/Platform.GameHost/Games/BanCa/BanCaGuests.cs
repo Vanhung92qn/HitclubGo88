@@ -2,7 +2,6 @@ using System.Text.Json.Nodes;
 using Games.BanCa;
 using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
-using Platform.GameHost.Games.Cc30;
 using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games.BanCa;
 using Platform.Infrastructure.Games.Crowd;
@@ -566,7 +565,7 @@ internal sealed record BanCaGuestTurn(IReadOnlyList<JsonObject> Frames, IReadOnl
 /// bullet. On another host, or after a restart, the guests are gone and what they caught may swim again in a 2002 — accepted. A
 /// real player who sits takes the seat: the guest leaves first. Driven by its desk, under the desk's lock; its draws decide no money.
 /// </summary>
-internal sealed class BanCaGuestTable(BanCaCrowd crowd, Random random)
+internal sealed class BanCaGuestTable(BanCaCrowd crowd, Random random, IBanCaWire wire)
 {
     /// <summary>A guest's money told again this often (2037): the others' screens show it.</summary>
     public const int WalletEveryMs = 5_000;
@@ -614,9 +613,9 @@ internal sealed class BanCaGuestTable(BanCaCrowd crowd, Random random)
         return frames;
     }
 
-    /// <summary>A guest as 2002 and 2003 show it.</summary>
-    public static BanCaSeatShown Shown(BanCaGuest guest) =>
-        new(guest.Seat, guest.Name.Id, guest.Name.DisplayName, Cc30Rest.AvatarOf(guest.Name.Id), guest.Money, guest.Bet);
+    /// <summary>A guest as 2002 and 2003 show it: the avatar its name's id gives, as the host's bundle names it (a guest chose none).</summary>
+    public BanCaSeatShown Shown(BanCaGuest guest) =>
+        new(guest.Seat, guest.Name.Id, guest.Name.DisplayName, wire.AvatarOf(guest.Name.Id, null), guest.Money, guest.Bet);
 
     /// <summary>
     /// One turn: a guest whose stint is over or whose money ran short leaves; with real players here a guest comes when one is due

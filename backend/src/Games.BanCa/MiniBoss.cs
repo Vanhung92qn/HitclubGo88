@@ -97,6 +97,19 @@ public static class MiniBoss
         return broken < BreakOrder.Count ? BreakOrder[broken] : MiniBossItem.Gem;
     }
 
+    /// <summary>
+    /// The items still on the boss with <paramref name="broken"/> pieces broken, in their numbers' order: the four pieces not broken yet,
+    /// then the gem (the 1999 client drops every other of 2..6 when the boss comes, gfMiniBoss33.js:182-185).
+    /// </summary>
+    public static IReadOnlyList<int> ItemsLeft(int broken)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(broken);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(broken, BreakOrder.Count);
+        var gone = BreakOrder.Take(broken).ToHashSet();
+        return [.. new[] { MiniBossItem.Shoulder, MiniBossItem.Hat, MiniBossItem.Trident, MiniBossItem.Shield, MiniBossItem.Gem }
+            .Where(item => !gone.Contains(item)).Select(item => (int)item)];
+    }
+
     /// <summary>What striking the gem is worth: its own and each guard still alive (the version's guard's multiplier).</summary>
     public static int GemWorth(BanCaRules rules, IEnumerable<int> guardsAlive)
     {

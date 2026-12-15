@@ -5,6 +5,7 @@ using Games.BanCa.ThiemThu;
 using Microsoft.Extensions.Configuration;
 using Platform.Core.Time;
 using Platform.GameHost.Games.BanCa;
+using Platform.GameHost.Games.BanCa.ThiemThu;
 using Platform.GameHost.Games.Bots;
 using Platform.Infrastructure.Games.BanCa;
 using Platform.Infrastructure.Games.Crowd;
@@ -31,12 +32,15 @@ public sealed class BanCaGuestTableTests
 
     private static readonly RoomRules Rules = global::Games.BanCa.Rooms.Defaults[0];
 
+    /// <summary>Thiềm Thừ's frames: the guests' avatars as Sunwin's bundle names them.</summary>
+    private static readonly BanCaThiemThuWire Wire = new();
+
     [Fact]
     public void Guests_come_one_at_a_time_as_the_hour_wants_each_name_in_one_place_and_all_leave_when_nobody_is_left()
     {
         var crowd = Crowd(Uses(BanCaVersions.ThiemThuGameId), mostPerDesk: 3);
-        var table = new BanCaGuestTable(crowd, new Random(1));
-        var other = new BanCaGuestTable(crowd, new Random(2));
+        var table = new BanCaGuestTable(crowd, new Random(1), Wire);
+        var other = new BanCaGuestTable(crowd, new Random(2), Wire);
 
         // Seat 0 is a real player's. The first guest sits within 0.8–4 s, the others at least 4 s apart, up to the peak's 3.
         var arrivals = new List<(long At, JsonNode Guest)>();
@@ -86,7 +90,7 @@ public sealed class BanCaGuestTableTests
             seen[room] = [];
             for (var visit = 0; visit < 6; visit++)
             {
-                var table = new BanCaGuestTable(crowd, new Random((int)room * 100 + visit));
+                var table = new BanCaGuestTable(crowd, new Random((int)room * 100 + visit), Wire);
                 for (long hostNow = 0; hostNow <= 90_000; hostNow += 500)
                 {
                     table.Turn(hostNow, hostNow, Peak, peopleHere: true, new HashSet<short> { 0 }, rules, ThiemThu, () => []);
@@ -141,7 +145,7 @@ public sealed class BanCaGuestTableTests
     public void A_guest_plays_in_bursts_at_its_pace_aimed_and_locked_never_more_than_20_in_the_air_and_catches_only_the_plain_fish_it_fired_at()
     {
         var crowd = Crowd(Uses(BanCaVersions.ThiemThuGameId), mostPerDesk: 3);
-        var table = new BanCaGuestTable(crowd, new Random(4));
+        var table = new BanCaGuestTable(crowd, new Random(4), Wire);
         var plain = ThiemThu.Kinds.Where(kind => SpecialFish.Blastable(ThiemThu, kind.Kind)).Select(kind => kind.Kind).Take(4).ToList();
 
         // A sea that never empties: plain fish crossing from left to right (paths the server knows), a bomb fish, a parade's fish
@@ -245,7 +249,7 @@ public sealed class BanCaGuestTableTests
     public void A_real_player_sitting_sends_the_guest_at_that_seat_away_first_and_no_guest_sits_at_a_players_seat()
     {
         var crowd = Crowd(Uses(BanCaVersions.ThiemThuGameId), mostPerDesk: 3);
-        var table = new BanCaGuestTable(crowd, new Random(3));
+        var table = new BanCaGuestTable(crowd, new Random(3), Wire);
         for (long hostNow = 0; hostNow <= 90_000; hostNow += 100)
         {
             table.Turn(hostNow, hostNow, Peak, peopleHere: true, new HashSet<short> { 3 }, Rules, ThiemThu, () => []);
@@ -287,13 +291,13 @@ public sealed class BanCaGuestTableTests
     {
         var elsewhere = Crowd(Uses(420), mostPerDesk: 2);
         Assert.False(elsewhere.Enabled);
-        Assert.Empty(new BanCaGuestTable(elsewhere, new Random(6)).Turn(10_000, 10_000, Peak, peopleHere: true, new HashSet<short>(), Rules, ThiemThu, () => []).Frames);
+        Assert.Empty(new BanCaGuestTable(elsewhere, new Random(6), Wire).Turn(10_000, 10_000, Peak, peopleHere: true, new HashSet<short>(), Rules, ThiemThu, () => []).Frames);
 
         var off = new BanCaCrowd(new BanCaVersion(BanCaVersions.ThiemThuGameId), BanCaBotOptions.Off, Uses(BanCaVersions.ThiemThuGameId), Calendar);
         off.Know(Names(40));
         Assert.False(off.Enabled);
         Assert.Null(off.Take(Peak, RoomKind.Normal, new Random(7)));
-        Assert.Empty(new BanCaGuestTable(off, new Random(7)).Turn(10_000, 10_000, Peak, peopleHere: true, new HashSet<short>(), Rules, ThiemThu, () => []).Frames);
+        Assert.Empty(new BanCaGuestTable(off, new Random(7), Wire).Turn(10_000, 10_000, Peak, peopleHere: true, new HashSet<short>(), Rules, ThiemThu, () => []).Frames);
     }
 
     /// <summary>The admin's switch (V349) within the configuration: fewer a desk sends the extra guests away one a turn; off, every guest.</summary>
@@ -301,7 +305,7 @@ public sealed class BanCaGuestTableTests
     public void The_admins_switch_seats_fewer_guests_or_none_within_the_configuration()
     {
         var crowd = Crowd(Uses(BanCaVersions.ThiemThuGameId), mostPerDesk: 3);
-        var table = new BanCaGuestTable(crowd, new Random(8));
+        var table = new BanCaGuestTable(crowd, new Random(8), Wire);
         long hostNow = 0;
         for (; hostNow <= 90_000; hostNow += 100)
         {

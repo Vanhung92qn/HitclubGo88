@@ -1,13 +1,15 @@
 using System.Text.Json.Nodes;
 using Games.BanCa;
 using Platform.Infrastructure.Games.BanCa;
+using Platform.Protocol.BanCa;
 
 namespace Platform.GameHost.Games.BanCa;
 
 /// <summary>
-/// The frames a version's bundle reads its own way (step B4.3; docs/cong/go88/HOP-DONG-BAN-CA.md §2, §6, §9): the avatar's name, the
-/// lobby's jackpots, a pop's notice and the auto-fire popup's answer. Every other frame is <c>BanCaFrames</c>', the same bytes for every
-/// version. One per host, its dialect's (<see cref="IBanCaDialect.Wire"/>): a portal's client carries one fish bundle.
+/// The frames a version's bundle reads its own way (steps B4.3, B4.4; docs/cong/go88/HOP-DONG-BAN-CA.md §2, §4.4, §5, §6, §9): the avatar's
+/// name, the lobby's jackpots, a pop's notice, the auto-fire popup's answer, the room of 2002 and the dragon's way in. Every other frame is
+/// <c>BanCaFrames</c>', the same bytes for every version — fields only one version's world makes (a lucky fish's times, a boss's items)
+/// are written where that data is. One per host, its dialect's (<see cref="IBanCaDialect.Wire"/>): a portal's client carries one fish bundle.
 /// </summary>
 internal interface IBanCaWire
 {
@@ -25,4 +27,10 @@ internal interface IBanCaWire
 
     /// <summary>The answer to 2048, the auto-fire popup opened, to its sender alone; or null: none.</summary>
     JsonObject? AutoBot();
+
+    /// <summary>2002: the clock, the room and its seats.</summary>
+    JsonObject Board(long serverTime, BanCaRoomShown room, IReadOnlyList<BanCaSeatShown> seats);
+
+    /// <summary>The dragon of <paramref name="visit"/> as the bundle reads its way in: from its side, or along its path.</summary>
+    BanCaFishShown Dragon(BanCaFishShown dragon, DragonVisit visit);
 }

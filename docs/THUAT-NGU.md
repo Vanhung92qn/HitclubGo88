@@ -821,5 +821,7 @@ Tài liệu viết trước ngày đó ghi "bảng cuối `CLAUDE.md`": nghĩa l
 | chỉ số avatar của người chơi (đã chọn 1..20, không chọn thì mặc định theo id): nguồn chung của `avatar_NN` và `AvatarN` | `AvatarUrls.IdFor` | | | |
 | xếp hạng C5 đời B (tab "Tổng thắng" ngày / tuần từ thứ Hai VN, tab hũ rỗng; GameHost phục vụ, cửa cổng chuyển `lctp_*` tới) / người đua của một ngày bất kỳ / id người thật trên dòng xếp hạng | `C5GenerationBRanking` (`WinsRoute`, `JackpotsRoute`) / `C5Ranking.RacersOf` / `C5Racer.PlayerId` | | | |
 | 8 bàn C5 của client đời B (khoá trong `c5Config`, id trang `lctp_*`, số bàn, phòng chat, gid) / số dư client đòi trước khi chat | `C5GenerationBTables` (`C5GenerationBTable`) / `C5GenerationBTables.BalanceToChat` | | | |
+| món còn trên Trấn Hải Thần (`lItm` của ô boss trong 2002, 2..6 trừ món đã vỡ) / số món đã GHI của boss (lô đã COMMIT, DB đọc lại — không tính món đang ghi) | `MiniBoss.ItemsLeft` / `BanCaParadeShown.Items` | | khung 2007 của vảy / món (`mnbi {iid}`) và của ngọc (`mnbi {iid: 6, die, bf}`, `grw` = boss + hộ vệ) | `BanCaHaiThanFrames.MiniBossItem` / `BanCaHaiThanFrames.MiniBossCaught` |
+| hệ số cá may mắn trên dây (`mul`) / đường đi của Rồng trên dây (`ip`, bundle 1999) thay bên bơi (`isL`, bundle 1993) / 2002 theo bản (đời B luôn có `lpf`) | `BanCaFishShown.Lucky` / `BanCaFishShown.PathId` (`IBanCaWire.Dragon`) / `IBanCaWire.Board` (`BanCaHaiThanFrames.Board`) | | avatar đã chọn của người ngồi ghế | `BanCaSeatRow.AvatarId` |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.

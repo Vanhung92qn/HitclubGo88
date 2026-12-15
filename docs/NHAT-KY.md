@@ -3,6 +3,81 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Bắn Cá đời B, B4.4: khung bàn của Hải Thần — boss `mnbi`, `lItm`, cá may mắn `mul`, Rồng `ip`, `lpf` luôn có, avatar ghế (nhánh `wip/b4`)
+
+- **Việc**: bước 4 phần dây của B4 — khung bàn mà bundle 1999 đọc khác bundle 1993 (plan B4.4; lead cổng duyệt Q4 + ĐK 1, 15/12).
+  Công tắc 2400 vẫn đóng.
+- **Tệp chính**:
+  - Khung chung (`BanCaFrames`), ghi theo dữ liệu nên host Sunwin không đổi byte:
+    - `BanCaFishShown.Lucky` ⇒ `mul`;
+    - `BanCaFishShown.PathId` ⇒ `ip`;
+    - `BanCaParadeShown.Items` ⇒ `lItm` của ô trong `lpf`.
+  - `BanCaHaiThanFrames`:
+    - `Board`: `lpf: []` khi không có đàn;
+    - `MiniBossItem`: 2007 `mnbi {iid}`;
+    - `MiniBossCaught`: 2007 `mnbi {iid: 6, die, bf}`;
+    - `GemItem`.
+  - `IBanCaWire` thêm `Board` và `Dragon`: Thiềm Thừ giữ `isL` và không có `lpf` khi không có đàn; Hải Thần dùng `ip` và luôn có `lpf`.
+  - `BanCaServices.Wire` (`required`) lấy từ dialect trong `BanCaHosting`. Bàn dùng nó cho 2002, Rồng, `av` của ghế, và cho khách
+    (`BanCaGuestTable` nhận wire).
+  - `BanCaNarration.Between` / `Room` nhận wire. `Room` nhận thêm số món đã vỡ, để ghi `lItm` cho Trấn Hải Thần còn sống.
+  - `MiniBoss.ItemsLeft(broken)`: các món còn trên boss.
+  - `BanCaDesk._bossWritten`: số món ĐÃ GHI (lô đã COMMIT, DB đọc lại). 2002 dùng số này, không dùng `_bossStages` (vốn tính cả món đang ghi).
+  - `BanCaSeat`: 2007 của vảy / món lấy từ `written.Awards`, đặt trước các con bắt của lô. Ngọc dùng `FishRole.MiniBoss`:
+    `grw` = boss + hộ vệ, `bf` lấy từ `written.Along` của boss.
+  - `BanCaSeatRow.AvatarId`: `ReadSeatsAsync` đọc thêm `p.avatar_id`.
+- **Nghiệp vụ**:
+  - Tiền không đổi: `grw` của ngọc là tổng mà kho đã ghi.
+  - Khung chỉ dựng sau COMMIT, từ cái lô đã ghi. Lô thua đua thì không có award ⇒ không có khung, viên đạn tính là trượt.
+  - Người vào bàn thấy món đã ghi, không thấy món còn đang ghi.
+- **Bài**:
+  - `BanCaHaiThanFramesTests` (khung, thuần):
+    - byte của `MiniBossItem` / `MiniBossCaught`; `die` là boolean MessagePack;
+    - 2002 đời B: `lpf: []`, `lItm`, `mul`, `ip`;
+    - 2002 của Thiềm Thừ bằng đúng byte `BanCaFrames`.
+  - `BanCaNarrationTests` (thuần):
+    - đàn 0 của Hải Thần: `lItm` theo số món đã vỡ, không có `lItm` khi boss đã chết, 2022 không có `lItm`;
+    - cá may mắn trong 2006 và 2002; Rồng có `ip`;
+    - quét 10 phút thế giới Thiềm Thừ: không có `mul` / `ip` / `lItm`, không có `lpf` khi không có đàn.
+  - `MiniBossTests`: `ItemsLeft`.
+  - Socket đời B trên PG thật (MessagePack), bài boss, rút điều khiển bằng `PlannedDraws`:
+    - vảy rồi khiên;
+    - trident **thua đua**: test giữ khoá dòng `game.banca_miniboss` (giao dịch admin chưa commit) cho tới khi lô của ghế chờ ở
+      `UPDATE … WHERE stage = 1`. Trong lúc đó một người vào bàn và thấy `lItm [2,3,4,6]`. Sau commit: đạn 3 tính là trượt, không có award,
+      không có khung;
+    - giáp tay, mũ;
+    - ngọc: `grw` = 295 000 = tổng `banca_kill.won` của phát (boss qua 0, 4 hộ vệ qua 1 với `cause` = boss) = tiền lô ghi vào ký quỹ +
+      tiền đặt của lô (Q4); `bf` khớp dòng kill của từng hộ vệ; hộ vệ không có 2007 riêng;
+    - `av` "Avatar19" của người đã chọn 20.
+  - Socket đời B, bài thứ hai:
+    - phòng 1: cá may mắn có `mul`; bắt được thì `grw` = `banca_kill.won` = mức đạn × hệ số × L; `lpf: []`; `av` "Avatar6";
+    - phòng 3: Rồng có `ip`, không có `isL`.
+- **Kiểm** (cây gói trên main `9f9ece89`, build cả solution `--no-incremental` 0 cảnh báo / 0 lỗi; tải máy lúc build CPU 15 %,
+  RAM trống 6,4 GB, 0 tiến trình dotnet khác):
+
+  | Bộ | Kết quả |
+  |---|---|
+  | GameHost `*BanCa*` + `*PortalGuardHostTests` | 140/140 (134 + 6 mới) |
+  | Architecture | 97/97 |
+  | Games.BanCa | 161 qua / 2 bỏ qua |
+  | Ledger `*BanCa*` + `*Reconcil*` | 427 qua / 1 bỏ qua (bài timing xanh nhờ `5752b7a6`) |
+  | Identity `*Avatar*` | 9/9 |
+- **Đột biến** (mỗi phép trên cây gốc, khôi phục bằng ghi tệp mới, md5 khớp; 21/21 tệp khớp md5 gốc sau loạt):
+
+  | # | Đột biến | Đỏ ở |
+  |---|---|---|
+  | M1 | bỏ `die` | khung (thiếu `die`) + socket boss |
+  | M2 | `bf` thiếu một hộ vệ | socket boss (3 hộ vệ thay vì 4) |
+  | M3 | `lItm` tính theo `_bossStages` (gồm món đang ghi) | socket boss (`[2,3,6]` thay vì `[2,3,4,6]`) |
+  | M4 | `grw` ngọc chỉ tính boss | socket boss (150 000 ≠ 295 000) |
+  | M5 | bỏ `mul` | khung + narration + socket |
+  | M6 | 2002 đời B không có `lpf` | khung + narration + socket |
+  | M7 | lô thua đua vẫn gửi khung | socket boss (`[1,5,4,2]`) |
+  | M8 | Rồng đời B dùng `isL` | narration + socket |
+  | M9 | `av` của ghế bỏ qua avatar đã chọn | hai bài socket ("Avatar1", "Avatar2") |
+  | M10 | `ItemsLeft` lệch một | MiniBoss + narration + socket |
+  | M11 | Sunwin luôn có `lpf` | byte Thiềm Thừ + narration |
+
 ## 2026-12-15 — Lead: gộp và deploy Live đời B C7a (`c5Config` của 8 bàn C5 trong profile đời B, hai socket C5 ở cửa cổng)
 
 - **Gộp** (fast-forward `9f9ece89` → `a7042ca9`, không migration, không chạm đường tiền / đối soát): `cb9005ca` · `9526de32` · `a7042ca9`.

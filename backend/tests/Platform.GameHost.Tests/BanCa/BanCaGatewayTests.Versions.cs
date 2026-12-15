@@ -1,5 +1,7 @@
 using System.Text.Json.Nodes;
 using Games.BanCa;
+using Games.BanCa.HaiThan;
+using Platform.Core.Ledger;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Platform.Core.Identity;
@@ -291,6 +293,231 @@ public sealed partial class BanCaGatewayTests
         Assert.DoesNotContain((long)BanCaWire.GameAutoBot, (await UntilPongAsync(desk)).Select(Id));
     }
 
+    /// <summary>
+    /// Trấn Hải Thần at a generation-B desk (step B4.4; docs/cong/go88/HOP-DONG-BAN-CA.md §4.4, §4.5; the portal lead's Q4), every draw
+    /// planned: a fin and the shield told as 2007 <c>mnbi {iid}</c> once written, <c>grw</c> what each paid. The trident's batch then LOSES
+    /// its race — another writer broke it first, its row locked by this test until the batch waits on it — and is told nothing; a player
+    /// sitting down meanwhile is shown the items WRITTEN (the trident still on); each seat's avatar as Hải Thần reads it. The shoulder,
+    /// the hat, then the gem: <c>grw</c> the boss and its four guards — the sum of the shot's kills, what the batch moved into the escrow —,
+    /// <c>mnbi {iid: 6, die: true, bf}</c> each guard with its pay, and no 2007 of their own.
+    /// </summary>
+    [Fact]
+    public async Task A_generation_B_desk_tells_its_mini_bosss_items_once_written_none_of_a_piece_that_lost_its_race_and_its_gem_whole()
+    {
+        var draws = new PlannedDraws();
+        await using var host = await GenerationBHostAsync(draws: draws);
+        var shooter = await host.SignUpAsync("bancagw53", "haithan53");
+        var joiner = await host.SignUpAsync("bancagw54", "haithan54");
+        Assert.True(await host.Services.GetRequiredService<IIdentityService>().SetAvatarAsync(joiner.PlayerId, 20, Ct));
+
+        // Both sessions opened in room 1 before the race (an opening writes the ledger); the desk's world moved into parade 0.
+        await using var shooterLobby = await host.ConnectAsync(Lobby(shooter.Tokens.Signature));
+        var ticket = await RoomTicketAsync(shooterLobby, "1");
+        await using var joinerLobby = await host.ConnectAsync(Lobby(joiner.Tokens.Signature));
+        var joinerTicket = await RoomTicketAsync(joinerLobby, "1");
+        var (session, parade) = await MoveWorldToMiniBossAsync(host, shooter.PlayerId);
+        Assert.Equal(session.DeskId, (await host.Services.GetRequiredService<BanCaSessionStore>().FindOpenAsync(joiner.PlayerId, Ct))!.DeskId);
+        var boss = parade.Slots.Single(slot => slot.Kind == MiniBoss.Kind).FishId;
+        var guards = parade.Slots.Where(slot => MiniBoss.GuardKinds.Contains(slot.Kind)).Select(slot => slot.FishId).ToHashSet();
+        Assert.Equal(4, guards.Count);
+
+        await using var seat = await host.ConnectAsync(ticket);
+        var heard = seat.Listen();
+        await seat.SendAsync(BanCaWire.GameJoinDesk, new JsonObject { ["dId"] = "" });
+        var board = (await HeardAsync(heard, frame => Id(frame) == BanCaWire.GameBoard))["content"]!;
+        Assert.Equal($$"""{"fid":{{boss}},"fkd":33,"lItm":[2,3,4,5,6]}""", board["rd"]!["lpf"]![0]!.ToJsonString());
+        Assert.Equal("Avatar19", board["lu"]!.AsArray().Single(player => player!["uid"]!.GetValue<long>() == joiner.PlayerId)!["av"]!.GetValue<string>());
+
+        // A fin ×7, then the shield (×120) from no piece broken.
+        var fin = await HitBossAsync(seat, heard, draws, bullet: 1, boss, item: 1, 0, 0, 5);
+        Assert.Equal((7_000L, 1_000L), (fin["grw"]!.GetValue<long>(), fin["bmul"]!.GetValue<long>()));
+        var shield = await HitBossAsync(seat, heard, draws, bullet: 2, boss, item: 5, 50, 0);
+        Assert.Equal(120_000L, shield["grw"]!.GetValue<long>());
+
+        // The race: another writer breaks the trident — this test, its row locked and not yet committed. The shooter's trident is decided
+        // from one piece broken; its batch waits on the row.
+        await using (var other = await host.Db.Admin.OpenConnectionAsync(Ct))
+        await using (var race = await other.BeginTransactionAsync(Ct))
+        {
+            await using (var replica = new Npgsql.NpgsqlCommand("SET LOCAL session_replication_role = replica", other, race))
+            {
+                await replica.ExecuteNonQueryAsync(Ct);
+            }
+
+            await using (var broke = new Npgsql.NpgsqlCommand(
+                $"UPDATE game.banca_miniboss SET stage = 2, version = version + 1 WHERE desk_id = {session.DeskId} AND boss_fish_id = {boss} AND stage = 1", other, race))
+            {
+                Assert.Equal(1, await broke.ExecuteNonQueryAsync(Ct));
+            }
+
+            draws.Plan(50, 0);
+            await seat.SendAsync(BanCaWire.GameFire, Shot(3, 1_000));
+            await seat.SendAsync(BanCaWire.GameCatchFish, HitOn(boss, 3));
+            await host.UntilAsync(
+                "SELECT EXISTS (SELECT 1 FROM pg_locks AS l JOIN pg_stat_activity AS a ON a.pid = l.pid WHERE NOT l.granted AND a.datname = current_database())");
+
+            // A player sitting down meanwhile: the items WRITTEN — the shield gone, the trident still on, not the one being written.
+            await using var mate = await host.ConnectAsync(joinerTicket);
+            var mateHeard = mate.Listen();
+            await mate.SendAsync(BanCaWire.GameJoinDesk, new JsonObject { ["dId"] = "" });
+            var joined = (await HeardAsync(mateHeard, frame => Id(frame) == BanCaWire.GameBoard))["content"]!;
+            Assert.Equal($$"""{"fid":{{boss}},"fkd":33,"lItm":[2,3,4,6]}""", joined["rd"]!["lpf"]![0]!.ToJsonString());
+            Assert.Equal(
+                $"Avatar{AvatarUrls.DefaultIdFor(shooter.PlayerId) - 1}",
+                joined["lu"]!.AsArray().Single(player => player!["uid"]!.GetValue<long>() == shooter.PlayerId)!["av"]!.GetValue<string>());
+
+            await race.CommitAsync(Ct);
+
+            // The shoulder from the two pieces now broken — its frame after whatever the lost batch told: nothing.
+            var shoulder = await HitBossAsync(seat, heard, draws, bullet: 4, boss, item: 2, 50, 0);
+            Assert.Equal(60_000L, shoulder["grw"]!.GetValue<long>());
+            Assert.Equal([1L, 5L, 2L], heard.Where(IsBossFrame).Select(frame => frame["content"]!["mnbi"]!["iid"]!.GetValue<long>()));
+            Assert.Equal(
+                "1|0",
+                await host.Db.ScalarAsync<string>($"SELECT outcome || '|' || (SELECT count(*) FROM game.banca_award WHERE session_id = {session.Id} AND bullet_id = 3) FROM game.banca_bullet WHERE session_id = {session.Id} AND bullet_id = 3"));
+            await HeardAsync(mateHeard, frame => IsBossFrame(frame) && frame["content"]!["mnbi"]!["iid"]!.GetValue<long>() == 2);
+            Assert.DoesNotContain(mateHeard, frame => IsBossFrame(frame) && frame["content"]!["mnbi"]!["iid"]!.GetValue<long>() == 4);
+        }
+
+        var hat = await HitBossAsync(seat, heard, draws, bullet: 5, boss, item: 3, 50, 0);
+        Assert.Equal(30_000L, hat["grw"]!.GetValue<long>());
+        Assert.Equal(
+            "1:1:7000,2:5:120000,4:2:60000,5:3:30000",
+            await host.Db.ScalarAsync<string>($"SELECT string_agg(bullet_id || ':' || ordinal || ':' || won, ',' ORDER BY bullet_id) FROM game.banca_award WHERE session_id = {session.Id}"));
+
+        // The gem (class 7: with four pieces broken, every class from 6 on), its four guards alive.
+        var gem = await HitBossAsync(seat, heard, draws, bullet: 6, boss, item: 6, 7, 0);
+        var told = gem["mnbi"]!;
+        Assert.True(told["die"]!.GetValue<bool>());
+        var bonus = told["bf"]!.AsArray().ToDictionary(guard => guard!["fid"]!.GetValue<long>(), guard => guard!["grw"]!.GetValue<long>());
+        Assert.Equal(guards.Order(), bonus.Keys.Order());
+
+        // Q4: grw == the shot's kills (the boss via 0, its guards via 1 caused by it) == what its batch moved into the escrow.
+        Assert.Equal(
+            $"33:0:0,34:1:{boss},35:1:{boss},36:1:{boss},37:1:{boss}",
+            await host.Db.ScalarAsync<string>($"SELECT string_agg(fish_kind || ':' || via || ':' || coalesce(cause_fish_id, 0), ',' ORDER BY fish_kind) FROM game.banca_kill WHERE session_id = {session.Id} AND bullet_id = 6"));
+        var killed = await host.Db.ScalarAsync<long>($"SELECT sum(won)::bigint FROM game.banca_kill WHERE session_id = {session.Id} AND bullet_id = 6");
+        Assert.Equal((killed, 295_000L), (gem["grw"]!.GetValue<long>(), killed));
+        foreach (var (guard, won) in bonus)
+        {
+            Assert.Equal(await host.Db.ScalarAsync<long>($"SELECT won FROM game.banca_kill WHERE session_id = {session.Id} AND fish_id = {guard}"), won);
+        }
+
+        var seq = await host.Db.ScalarAsync<int>($"SELECT seq FROM game.banca_kill WHERE session_id = {session.Id} AND fish_id = {boss}");
+        var escrow = await host.Db.ScalarAsync<long>(
+            $"""
+            SELECT e.amount
+              FROM ledger.entry AS e
+              JOIN ledger.transaction AS x ON x.id = e.transaction_id
+              JOIN ledger.account AS a ON a.id = e.account_id
+             WHERE x.idempotency_key = 'banca:b:{session.Id}:{seq}' AND a.kind = {(short)AccountKind.BanCaSessionEscrow}
+            """);
+        var staked = await host.Db.ScalarAsync<long>($"SELECT coalesce(sum(bet), 0)::bigint FROM game.banca_bullet WHERE session_id = {session.Id} AND fired_seq = {seq}");
+        Assert.Equal(killed, escrow + staked);
+
+        // The guards died with it: no 2007 of their own, to the shooter or the mate.
+        Assert.DoesNotContain(heard, frame => Id(frame) == BanCaWire.GameCatchFish && guards.Contains(frame["content"]!["fid"]!.GetValue<long>()));
+        Assert.Single(heard, frame => IsBossFrame(frame) && frame["content"]!["mnbi"]!["iid"]!.GetValue<long>() == 6);
+    }
+
+    /// <summary>A 2007 of Trấn Hải Thần: one with <c>mnbi</c>.</summary>
+    private static bool IsBossFrame(JsonObject frame) => Id(frame) == BanCaWire.GameCatchFish && frame["content"]!["mnbi"] is not null;
+
+    /// <summary>One shot at Trấn Hải Thần with the draws planned for its hit: its 2007 that tells <paramref name="item"/>.</summary>
+    private static async Task<JsonNode> HitBossAsync(
+        GfClient seat, System.Collections.Concurrent.ConcurrentQueue<JsonObject> heard, PlannedDraws draws, long bullet, long boss, int item, params int[] plan)
+    {
+        draws.Plan(plan);
+        await seat.SendAsync(BanCaWire.GameFire, Shot(bullet, 1_000));
+        await seat.SendAsync(BanCaWire.GameCatchFish, HitOn(boss, bullet));
+        var frame = (await HeardAsync(heard, frame => IsBossFrame(frame) && frame["content"]!["mnbi"]!["iid"]!.GetValue<long>() == item))["content"]!;
+        Assert.Equal(boss, frame["fid"]!.GetValue<long>());
+        Assert.Null(frame["lItm"]);
+        return frame;
+    }
+
+    /// <summary>A gen-B lobby's 1006 for room <paramref name="kind"/>: its session opened, its desk's ticket.</summary>
+    private static async Task<string> RoomTicketAsync(GfClient lobby, string kind)
+    {
+        await lobby.SendAsync(BanCaWire.LobbyRoomInfo, new JsonObject { ["kind"] = kind });
+        return (await lobby.ReceiveUntilAsync(BanCaWire.LobbyRoomInfo))["content"]!["tok"]!.GetValue<string>();
+    }
+
+    /// <summary>
+    /// The player's desk (Hải Thần's room 1) moved — as the owner, its guard off — so that now is 2 s into its first parade 0's window: its
+    /// Trấn Hải Thần and four guards hittable for a minute more. The desk is opened on the host by the first 3001, which reads the moved row.
+    /// </summary>
+    private static async Task<(BanCaSessionRow Session, ParadeRun Parade)> MoveWorldToMiniBossAsync(BanCaHost host, long playerId)
+    {
+        var store = host.Services.GetRequiredService<BanCaSessionStore>();
+        var session = (await store.FindOpenAsync(playerId, Ct))!;
+        var desk = (await store.ReadDeskAsync(session.DeskId, Ct))!;
+        Assert.Equal((BanCaVersions.HaiThanGameId, RoomKind.Normal), (desk.GameId, desk.Room));
+        var world = BanCaHaiThanRules.Rules.WorldOf(desk.Seed, RoomKind.Normal);
+        var parade = Enumerable.Range(0, 200).Select(world.Phase).Select(phase => phase.Parade).First(parade => parade is { Shape.ParadeKind: 0 })!;
+        Assert.True(parade.UntilMs - parade.FromMs > 60_000);
+        await ReplicaAsync(host, $"UPDATE game.banca_desk SET world_started_at = to_timestamp({Now() - (parade.FromMs + 2_000)} / 1000.0) WHERE id = {desk.Id}");
+        return (session, parade);
+    }
+
+    /// <summary>
+    /// What a generation-B desk shows of its seats and its fish (step B4.4; HĐ-B §2.1, §4.2, §4.4, §5), every catch drawn: in room 1 a
+    /// lucky fish with its times (<c>mul</c>), its catch paying them — <c>grw</c> its kill's row, the bet × its multiplier × its times —,
+    /// <c>lpf</c> empty without a parade, the seat's avatar the one its player chose; in room 3 the dragon along its path (<c>ip</c>, no
+    /// <c>isL</c>).
+    /// </summary>
+    [Fact]
+    public async Task A_generation_B_desk_shows_a_lucky_fish_with_its_times_the_dragons_path_and_the_avatars_as_Hai_Than_reads_them()
+    {
+        await using var host = await GenerationBHostAsync(draws: new ScriptedDraws());
+        var hunter = await host.SignUpAsync("bancagw55", "haithan55");
+        var diver = await host.SignUpAsync("bancagw56", "haithan56");
+        Assert.True(await host.Services.GetRequiredService<IIdentityService>().SetAvatarAsync(hunter.PlayerId, 7, Ct));
+
+        // Room 1, its world moved 2 s into a lucky fish's path (a fixed multiplier: its pay is known).
+        await using var hunterLobby = await host.ConnectAsync(Lobby(hunter.Tokens.Signature));
+        var ticket = await RoomTicketAsync(hunterLobby, "1");
+        var store = host.Services.GetRequiredService<BanCaSessionStore>();
+        var session = (await store.FindOpenAsync(hunter.PlayerId, Ct))!;
+        var world = BanCaHaiThanRules.Rules.WorldOf((await store.ReadDeskAsync(session.DeskId, Ct))!.Seed, RoomKind.Normal);
+        var lucky = Enumerable.Range(0, 60).Select(index => world.Phase(index)).Where(phase => phase.Kind == PhaseKind.Normal).SelectMany(phase => phase.Spawns)
+            .First(spawn => spawn.Lucky > LuckyFish.None && spawn.EndMs - spawn.AtMs > 15_000 && world.Rules.KindOf(spawn.Kind).Role == FishRole.Fixed);
+        await ReplicaAsync(host, $"UPDATE game.banca_desk SET world_started_at = to_timestamp({Now() - (lucky.AtMs + 2_000)} / 1000.0) WHERE id = {session.DeskId}");
+
+        await using var seat = await host.ConnectAsync(ticket);
+        var heard = seat.Listen();
+        await seat.SendAsync(BanCaWire.GameJoinDesk, new JsonObject { ["dId"] = "" });
+        var board = (await HeardAsync(heard, frame => Id(frame) == BanCaWire.GameBoard))["content"]!;
+        Assert.Equal("[]", board["rd"]!["lpf"]!.ToJsonString());
+        Assert.Equal(lucky.Lucky, board["rd"]!["lf"]!.AsArray().Single(fish => fish!["fid"]!.GetValue<long>() == lucky.FishId)!["mul"]!.GetValue<long>());
+        Assert.Equal("Avatar6", board["lu"]!.AsArray().Single(player => player!["uid"]!.GetValue<long>() == hunter.PlayerId)!["av"]!.GetValue<string>());
+
+        await seat.SendAsync(BanCaWire.GameFire, Shot(1, 1_000));
+        await seat.SendAsync(BanCaWire.GameCatchFish, HitOn(lucky.FishId, 1));
+        var caught = (await HeardAsync(heard, frame => Id(frame) == BanCaWire.GameCatchFish && frame["content"]!["fid"]!.GetValue<long>() == lucky.FishId))["content"]!;
+        var multiplier = world.Rules.KindOf(lucky.Kind).MultiplierValues.Single();
+        Assert.Equal(
+            $"{lucky.Lucky}|{1_000L * multiplier * lucky.Lucky}",
+            await host.Db.ScalarAsync<string>($"SELECT lucky || '|' || won FROM game.banca_kill WHERE session_id = {session.Id} AND fish_id = {lucky.FishId}"));
+        Assert.Equal(1_000L * multiplier * lucky.Lucky, caught["grw"]!.GetValue<long>());
+
+        // Room 3: the dragon along its path, never from a side.
+        await using var diverLobby = await host.ConnectAsync(Lobby(diver.Tokens.Signature));
+        var diverTicket = await RoomTicketAsync(diverLobby, "3");
+        var diverSession = (await store.FindOpenAsync(diver.PlayerId, Ct))!;
+        var dragon = BanCaHaiThanRules.Rules.WorldOf((await store.ReadDeskAsync(diverSession.DeskId, Ct))!.Seed, RoomKind.Dragon).Phase(0).Dragon!;
+        await ReplicaAsync(host, $"UPDATE game.banca_desk SET world_started_at = to_timestamp({Now() - (dragon.AtMs + 2_000)} / 1000.0) WHERE id = {diverSession.DeskId}");
+        await using var diverSeat = await host.ConnectAsync(diverTicket);
+        var diverHeard = diverSeat.Listen();
+        await diverSeat.SendAsync(BanCaWire.GameJoinDesk, new JsonObject { ["dId"] = "" });
+        var diverBoard = (await HeardAsync(diverHeard, frame => Id(frame) == BanCaWire.GameBoard))["content"]!;
+        var shown = diverBoard["rd"]!["lf"]!.AsArray().Single(fish => fish!["fid"]!.GetValue<long>() == dragon.FishId)!;
+        Assert.Equal((32L, (long)dragon.Path, false), (shown["fkd"]!.GetValue<long>(), shown["ip"]!.GetValue<long>(), shown.AsObject().ContainsKey("isL")));
+        Assert.Equal(
+            $"Avatar{AvatarUrls.DefaultIdFor(diver.PlayerId) - 1}",
+            diverBoard["lu"]!.AsArray().Single(player => player!["uid"]!.GetValue<long>() == diver.PlayerId)!["av"]!.GetValue<string>());
+    }
+
     /// <summary>Every frame up to the answer of a ping sent last, that answer included.</summary>
     private static async Task<List<JsonObject>> UntilPongAsync(GfClient socket)
     {
@@ -307,10 +534,13 @@ public sealed partial class BanCaGatewayTests
     /// <summary>The gen-B bundle's 1031 (docs/cong/go88/HOP-DONG-BAN-CA.md §1.2): its version tag "1999".</summary>
     private static JsonObject HaiThanOpen() => new() { ["promC"] = "", ["lang"] = "vi", [BanCaWire.GameTagKey] = "1999" };
 
-    /// <summary>A generation-B portal's host (go88's) on a fresh database; Hải Thần's switch (closed by V590) opened as an operator would.</summary>
-    private async Task<BanCaHost> GenerationBHostAsync(bool open = true)
+    /// <summary>
+    /// A generation-B portal's host (go88's) on a fresh database; Hải Thần's switch (closed by V590) opened as an operator would; the
+    /// money's draws scripted when given.
+    /// </summary>
+    private async Task<BanCaHost> GenerationBHostAsync(bool open = true, IRandomSource? draws = null)
     {
-        var host = new BanCaHost(await fixture.CreateDatabaseAsync(), Grant, null, null, null) { PortalName = "go88" };
+        var host = new BanCaHost(await fixture.CreateDatabaseAsync(), Grant, null, null, null) { PortalName = "go88", Draws = draws };
         if (open)
         {
             Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(BanCaVersions.HaiThanGameId, open: true, "the tests", "open for the tests", Ct));

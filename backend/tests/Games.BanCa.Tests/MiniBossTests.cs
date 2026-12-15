@@ -51,6 +51,17 @@ public sealed class MiniBossTests
         Assert.False(SpecialFish.Blastable(HaiThan, FishKinds.MiniBoss));
     }
 
+    /// <summary>The items still on the boss as the pieces break in their order (the shield 5, the trident 4, the shoulder 2, the hat 3): the gem stays.</summary>
+    [Fact]
+    public void The_items_left_lose_each_piece_in_its_order_and_keep_the_gem()
+    {
+        Assert.Equal(
+            [[2, 3, 4, 5, 6], [2, 3, 4, 6], [2, 3, 6], [3, 6], [6]],
+            Enumerable.Range(0, 5).Select(MiniBoss.ItemsLeft));
+        Assert.Throws<ArgumentOutOfRangeException>(() => MiniBoss.ItemsLeft(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => MiniBoss.ItemsLeft(5));
+    }
+
     [Fact]
     public void The_gems_worth_is_its_own_and_each_guard_still_alive()
     {

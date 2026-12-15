@@ -85,6 +85,10 @@ Server (B4.3, Q3 của lead): `av` = `"Avatar" + (n − 1)`, với n = `AvatarUr
 `Avatar0`…`Avatar59` [ĐO 15/12: đếm tên khung trong `SG/_atlas/avarta.plist`]. Ghế trong bàn đọc `Avatar` y như sảnh
 (`F9/T221/gfPlayer.js:134-140`) ⇒ cùng công thức ở bước B4.4.
 
+Server (B4.4): `av` của ghế trong `lu` của 2002 và trong 2003 đi qua cùng `IBanCaWire.AvatarOf`. Avatar đã chọn được đọc cùng ghế:
+`BanCaSeatRow.AvatarId` lấy từ `identity.player.avatar_id` ở `ReadSeatsAsync`. Khách (người chơi ảo của đám đông) không chọn avatar,
+nên `av` của khách lấy theo id tên. Host Sunwin giữ `avatar_NN` theo id như cũ.
+
 ### 2.2 `1007` (xuống) và `2033` (xuống, trong phòng)
 **Một đối tượng `{am}`**, không phải mảng `[{kind, am}]` của HĐ §3.3: handler ép `KindID = 32` rồi đọc `amount`
 (`F9/T337/MainController1999.js:34-38`; `F9/T336/DataStore1999.js:42-46`); đăng ký cho cả 1007 và 2033 (`F9/T217/gfMainController.js:161,
@@ -176,7 +180,10 @@ cấu hình ⇒ client bỏ im lặng (`G/T231/gfNodePoolConfig.js:345-348`; `G/
 
 ### 4.2 `2006` và đời cá
 - Đọc `fid`, `fkd`, `bt`, `pos` (2–4 điểm) và **`mul` / `mulier`** = cá may mắn x2..x5 (mới; `G/T235/gfBaseFish.js:114-141,
-  195-202`) — đợt này không gửi; `etf` đọc ở `G/T224/gfFishManager.js:48`.
+  195-202`); `etf` đọc ở `G/T224/gfFishManager.js:48`.
+- Server (B4.4): cá may mắn mang `mul` = L (2..5) trong 2006 và trong `lf` của 2002 (`BanCaFishShown.Lucky`, theo `Spawn.Lucky`); cá
+  thường không có khoá này. Cá đàn không bao giờ may mắn ⇒ `lpf` không mang `mul`. Bắt cá may mắn: 2007 thường, `grw` = mức đạn × hệ số × L
+  = `banca_kill.won`; vòng hệ số do client tự quay theo `mul` đã nhận lúc cá sinh (`G/T235/gfBaseFish.js:320-338`).
 - **Không trừ `TimeFreeze`**: `_timeLost = max(0, (getTime() − BuildTick)/1000)` (`G/T235/gfBaseFish.js:123`); Sunwin trừ
   (`cc-common/_restored_scripts/r048/gfBaseFish.ts:100`). Server không làm Hàn Băng ⇒ `tf` = 0 ⇒ không lệch.
 - Cá 3–4 điểm: chạy tốc độ thường từ P0 (`_timeSpent` = 0 khi không nối lại, `G/T235/gfMoveByPoint.js:35`), **đường bị cắt** ở
@@ -192,6 +199,14 @@ Client bỏ `FishID` 0 và 320000 khi nhận 2007 (mục 3.4). Server đánh s�
   (`F9/T238/gfSoundController.js:56-68`, nhận `ListParadeFish` ở `G/T224/gfFishManager.js:191-197`) — HĐ không đòi.
 - `pkd` ngoài 0..4 ⇒ `cc.error`, không tạo đàn (`F9/T336/FishGroupMgr1999.js:13-33`).
 - Ô của `lpf`: `{fid, fkd, tf?, mul?, lItm?}`; `fkd` < 0 bị bỏ nhưng chỉ số ô vẫn tăng (`F9/T234/gfFishGroupData.js:57-61`).
+
+Server (B4.4):
+- `BanCaHaiThanFrames.Board` gửi `lpf: []` khi không có đàn. Host Sunwin giữ đúng byte cũ: không có `lpf` khi không có đàn.
+- Ô boss 33 còn sống mang `lItm` = các món còn trên boss. Client thả mọi món trong 2..6 không có trong danh sách
+  (`F9/T224/gfMiniBoss33.js:182-185`); `MiniBoss.ItemsLeft` tính danh sách theo thứ tự vỡ 5, 4, 2, 3 và luôn giữ ngọc 6.
+- Số món vỡ lấy theo món **đã ghi** (lô đã COMMIT ở host này, hoặc DB đọc lại), không tính món còn đang ghi. Lô đang ghi mà thua đua thì
+  món đó vẫn còn trên boss; lô ghi xong thì 2007 của nó tới sau.
+- Ô hộ vệ và ô đã chết không có `lItm`.
 
 ### 4.5 Đàn diễu hành và mini boss
 Server gửi `pkd`, `skd`, `lf` theo thứ tự ô; client tự tính mọi vị trí và thời gian. **Mốc là lúc nhận 2022**, không phải `buildTick`
@@ -215,6 +230,19 @@ Bản `HaiThan` (bước B3, `HaiThan/BanCaHaiThanRules.cs`): đúng số ô c�
 chết ⇒ mọi cá bỏ chạy (`:261-282, 438-473`). Bản `HaiThan` có 33–37 từ B3b: đàn 0 luôn chở boss ở ô 0 và hộ vệ 34, 35, 36, 37 ở ô 1–4
 (luật, RTP: `docs/THIET-KE-BAN-CA.md` §2.8); dây (2022 ô 0–4 với `lItm`, 2007 `mnbi`) ở B4 — tới đó công tắc 2400 đóng.
 
+Server (B4.4) — 2007 của boss, gửi cả bàn, chỉ sau COMMIT và chỉ dựng từ `written.Awards` / `written.Caught` của lô (`BanCaSeat`):
+- **Vảy hoặc món giáp:** `{fid, staId, grw, bmul, wl, mnbi: {iid}}`, `iid` 1 (vảy) hoặc 2..5; `grw` = tiền của phần thưởng
+  (`banca_award.won`). Hàm dựng: `BanCaHaiThanFrames.MiniBossItem`.
+- **Món thua đua:** ghế khác đã phá món đó trước, nên dòng `banca_miniboss` không còn ở số món lúc quyết ⇒ không có award ⇒ **không có
+  khung**. Viên đạn chỉ tính là trượt.
+- **Ngọc:** `{fid, staId, grw, bmul, wl, mnbi: {iid: 6, die: true, bf: [{fid, grw}]}}` (`BanCaHaiThanFrames.MiniBossCaught`).
+  - `grw` = **tổng** tiền boss + mọi hộ vệ chết theo (Q4 của lead): ví client cộng đúng một lần `grw` của 2007
+    (`G/T224/gfFishManager.js:161-165`), còn mỗi ô `bf` "tự sát" không cộng ví (`F9/T224/gfMiniBoss33.js:454-473`).
+  - Hộ vệ không có 2007 riêng.
+  - `die` là boolean.
+- 2007 của boss không bao giờ mang `lItm`: client sẽ hiểu đó là vật phẩm của người bắn (`G/T224/gfFishManager.js:166-175`).
+- Hiệu ứng thắng lớn (`grw ≥ bmul × BIG_WIN_VALUE`, trừ ngọc) do client tự xét (`F9/T224/gfMiniBoss33.js:445`).
+
 **Bom và tia không chạm boss 33** (lead cổng chốt 15/12, Q2 của plan B3b — không coi là lệch ảnh):
 - `Info_TinhNangDacBiet_x28.png` (ngư lôi giết mọi cá trừ Lucky Fish, Laser Crab, Golden/Silver Caishen, Dragon) là luật **chung** cá
   trong pool;
@@ -232,6 +260,7 @@ chết ⇒ mọi cá bỏ chạy (`:261-282, 438-473`). Bản `HaiThan` có 33�
 - Rồng 32 (phòng 3): đọc **`ip`** (PathID 1..3 → hoạt cảnh path1..path3, mặc định 1), không đọc `isL` (`F9/T342/gfDragon.js:14-17, 87`;
   khoá `ip` `F9/T236/gfNetworkParser.js:141`). Sunwin đọc `isL` (`cc-common/_restored_scripts/r043/gfDragon.ts:58-60`). Ba đường dài
   1261 khung / 30 fps ≈ 42 s; client không tự xoá Rồng ⇒ vẫn phải gửi 2043. 2044: nội dung không đọc.
+  Server (B4.4): Rồng đi qua `IBanCaWire.Dragon`. Hải Thần gửi `ip` = `DragonVisit.Path` và không gửi `isL`; Thiềm Thừ giữ `isL` như cũ.
 - Luật hũ Rồng trong ảnh 1999 (`SG/Sprites/Info_HuRong1.png`, `Info_HuRong2.png`): đủ 7 ngọc thì nổ hũ, đạn cao rơi ngọc nhiều — trùng
   HĐ §10.2.
 
@@ -316,8 +345,6 @@ Server (B4.3): 2048 ⇒ `{}` cho đúng socket bàn đã gửi (`IBanCaWire.Auto
 | Thứ | Client khi không có |
 |---|---|
 | Phòng 4 Đón Lộc Thần Tiền (39, 79, 1012/2034, `jpifn`, `dur`, 2042–2044, 2057 của Thần) | mục 8.1 |
-| Dây mini boss 33 "Trấn Hải Thần" và hộ vệ 34–37 (luật B3b-1, bàn + tiền + DB V601/V602 B3b-2; dây B4) | không xuất hiện; popup tự bắn vẫn liệt kê ô của chúng (chọn cũng vô hại) |
-| Dây cá may mắn `mul` x2..x5 (luật B3b-1, tiền `banca_kill.lucky` B3b-2; dây B4) | không vòng hệ số |
 | Đóng băng (`iInf`, 2045–2047), săn nhanh (`rkProm`, 2200), đạn khuyến mãi (`promf`, 2100/2101) | nút tắt / ẩn |
 
 **B3b** (lead cổng chốt 14/12): mini boss, hộ vệ và cá may mắn có luật trong ảnh ⇒ bắt buộc theo ảnh; làm ngay sau B3, trước phòng 4;

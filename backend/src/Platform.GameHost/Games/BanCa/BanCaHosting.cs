@@ -67,6 +67,7 @@ internal static partial class BanCaHosting
                 Banned = (player, game) => provider.GetService<PlayerRestrictions>()?.Refusal(player, game),
                 LeversOn = () => IdentityOptions.RegistrationClosed(configuration),
                 Crowd = provider.GetRequiredService<BanCaCrowd>(),
+                Wire = provider.GetRequiredService<IBanCaDialect>().Wire,
             })
             .AddRateLimiter(limiter => limiter.AddPolicy(
                 AddressPolicy,

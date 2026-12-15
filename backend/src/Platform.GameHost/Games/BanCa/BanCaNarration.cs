@@ -18,12 +18,14 @@ internal static class BanCaNarration
     /// What a socket told the world up to <paramref name="fromMs"/> is told up to <paramref name="toMs"/>, in order: a parade's
     /// start (2022) when it falls in the window, the end of a parade (2028, at the next normal phase's start) and the arrivals of
     /// normal phases (2006, one frame a phase for the window — a tick's arrivals together). A fish caught before it arrived (on
-    /// another host) is not sent.
+    /// another host) is not sent. The dragon comes in as the host's bundle reads it (<paramref name="wire"/>).
     /// </summary>
-    public static IReadOnlyList<JsonObject> Between(FishSchedule world, long worldStart, long fromMs, long toMs, IReadOnlySet<long> killed, Func<long, int>? kingPayout = null)
+    public static IReadOnlyList<JsonObject> Between(
+        FishSchedule world, long worldStart, long fromMs, long toMs, IReadOnlySet<long> killed, IBanCaWire wire, Func<long, int>? kingPayout = null)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(killed);
+        ArgumentNullException.ThrowIfNull(wire);
         var frames = new List<JsonObject>();
         if (toMs <= fromMs)
         {
@@ -62,7 +64,7 @@ internal static class BanCaNarration
 
                     if (fromMs < dragon.AtMs && dragon.AtMs <= toMs && !killed.Contains(dragon.FishId))
                     {
-                        arriving.Add(Shown(dragon, worldStart));
+                        arriving.Add(Shown(dragon, worldStart, wire));
                     }
                 }
 
@@ -84,12 +86,15 @@ internal static class BanCaNarration
     /// <summary>
     /// The room at <paramref name="nowMs"/> as 2002 shows it: the scene; in a normal phase every fish already on its path with at
     /// least <see cref="LeastLeftMs"/> of it left, not caught, with its own BuildTick and path (the client starts it mid-path,
-    /// gfFishManager.ts:106-109); in a parade its kind, its slots — a caught one at −1 — and its anchor (<c>pttl</c>).
+    /// gfFishManager.ts:106-109); in a parade its kind, its slots — a caught one at −1 — and its anchor (<c>pttl</c>), a living Trấn Hải
+    /// Thần with the items still on it by the pieces <paramref name="bossBroken"/> says were broken (none: all of them).
     /// </summary>
-    public static BanCaRoomShown Room(FishSchedule world, long worldStart, long nowMs, IReadOnlySet<long> killed, Func<long, int>? kingPayout = null)
+    public static BanCaRoomShown Room(
+        FishSchedule world, long worldStart, long nowMs, IReadOnlySet<long> killed, IBanCaWire wire, Func<long, int>? kingPayout = null, Func<long, int>? bossBroken = null)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(killed);
+        ArgumentNullException.ThrowIfNull(wire);
         var phase = world.PhaseAt(Math.Max(nowMs, 0));
         if (phase.Parade is { } parade)
         {
@@ -99,7 +104,12 @@ internal static class BanCaNarration
                 new BanCaParadeShown(
                     parade.Shape.ParadeKind,
                     [.. parade.Slots.Select(slot => (slot.FishId, killed.Contains(slot.FishId) ? -1 : slot.Kind))],
-                    worldStart + parade.AnchorMs));
+                    worldStart + parade.AnchorMs)
+                {
+                    Items = parade.Slots
+                        .Where(slot => slot.Kind == MiniBoss.Kind && !killed.Contains(slot.FishId))
+                        .ToDictionary(slot => slot.FishId, slot => MiniBoss.ItemsLeft(Math.Min(bossBroken?.Invoke(slot.FishId) ?? 0, MiniBoss.BreakOrder.Count))),
+                });
         }
 
         var fish = phase.Spawns
@@ -108,15 +118,18 @@ internal static class BanCaNarration
             .ToList();
         if (phase.Dragon is { } dragon && dragon.AtMs <= nowMs && nowMs + LeastLeftMs <= dragon.EndMs && !killed.Contains(dragon.FishId))
         {
-            fish.Add(Shown(dragon, worldStart));
+            fish.Add(Shown(dragon, worldStart, wire));
         }
 
         return new BanCaRoomShown(phase.SceneKind, fish, null);
     }
 
-    /// <summary>The dragon as the wire shows it (docs §10.1): no path — it swims by its own animation, from its side (<c>isL</c>).</summary>
-    private static BanCaFishShown Shown(DragonVisit dragon, long worldStart) =>
-        new(dragon.FishId, FishKinds.Dragon, worldStart + dragon.AtMs, []) { FromLeft = dragon.FromLeft };
+    /// <summary>
+    /// The dragon as the wire shows it (docs §10.1): no path — it swims by its own animation, from its side (<c>isL</c>) or along its
+    /// path (<c>ip</c>) as the bundle reads it.
+    /// </summary>
+    private static BanCaFishShown Shown(DragonVisit dragon, long worldStart, IBanCaWire wire) =>
+        wire.Dragon(new BanCaFishShown(dragon.FishId, FishKinds.Dragon, worldStart + dragon.AtMs, []), dragon);
 
     /// <summary>The first fish id of the phase before the one under way at <paramref name="nowMs"/>: where a desk reads its catches from.</summary>
     public static long RecentFishFrom(FishSchedule world, long nowMs)
@@ -126,10 +139,16 @@ internal static class BanCaNarration
         return ((long)Math.Max(index - 1, 0) * FishSchedule.FishIdsPerPhase) + 1;
     }
 
-    /// <summary>A fish as the wire shows it; the king with its payout and level as the desk has them (<paramref name="kingPayout"/>, else its first).</summary>
+    /// <summary>
+    /// A fish as the wire shows it: a lucky one with its times (<c>mul</c>); the king with its payout and level as the desk has them
+    /// (<paramref name="kingPayout"/>, else its first).
+    /// </summary>
     private static BanCaFishShown Shown(Spawn spawn, long worldStart, Func<long, int>? kingPayout)
     {
-        var shown = new BanCaFishShown(spawn.FishId, spawn.Kind, worldStart + spawn.AtMs, [.. spawn.Path.Points.Select(point => (point.X, point.Y))]);
+        var shown = new BanCaFishShown(spawn.FishId, spawn.Kind, worldStart + spawn.AtMs, [.. spawn.Path.Points.Select(point => (point.X, point.Y))])
+        {
+            Lucky = spawn.Lucky > LuckyFish.None ? spawn.Lucky : null,
+        };
         if (spawn.Kind != FishKinds.KingFish)
         {
             return shown;

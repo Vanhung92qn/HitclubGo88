@@ -199,7 +199,8 @@ bắt buộc theo ảnh luật hoặc mã client 1999 (không sửa); **[LEAD]**
 
 Mã: `Games.BanCa/MiniBoss.cs`, `Games.BanCa/LuckyFish.cs`; danh mục và đàn ở `BanCaHaiThanRules`. Nguồn: **[ẢNH]** = ảnh luật hoặc mã
 client 1999 (đường dẫn dưới `subgames/ktek_fish_1999/` của client go88; Hitclub giống từng byte); **[LEAD]** = lead cổng chốt 15/12.
-Dây (2022 ô 0–4 với `lItm`, `mul` trên 2006, 2007 `mnbi`) là việc của B4; công tắc 2400 đóng tới hết B4.
+Dây làm ở B4.4 (`docs/cong/go88/HOP-DONG-BAN-CA.md` §4.2, §4.4, §4.5): `mul` trên 2006 và 2002, `lItm` của ô boss trong 2002, 2007 `mnbi`.
+Công tắc 2400 đóng tới hết B4.
 
 - **Boss đi đâu** [ẢNH, LEAD Q5]: ảnh `Info_TranHaiThan_1.png` gọi nó là "màn hành quân của Trấn Hải Thần cùng đoàn hộ vệ". Boss không tự
   đi (`gfMiniBoss33.js:146-179`); trình đàn đặt và đẩy nó (`gfFishGroupHelper.js:86-111`). Đàn 0 là đàn duy nhất đủ dài (đoàn 18 đi
@@ -329,9 +330,16 @@ Dây (2022 ô 0–4 với `lItm`, `mul` trên 2006, 2007 `mnbi`) là việc củ
 - **Đá:** `2019` (không thao tác) hoặc `3000 {code}` trước khi đóng. Đăng nhập nơi khác ⇒ `3000 {code:1}` cho socket cũ.
 - **Ngân sách lệnh:** 2005 theo `fs`, các lệnh khác như cổng chung (`PlayerBudgets`); vượt thì bỏ khung, không đóng socket.
 - **Mã hoá:** chỉ MessagePack. Client gf không có chế độ JSON ⇒ quy tắc "cả hai mã hoá" của `CLAUDE.md` §4 áp như "mọi khung đi thật bằng MessagePack" (ghi rõ để soát khỏi hỏi).
-- **Khung riêng từng bản** (bước B4.3, `IBanCaWire` = `IBanCaDialect.Wire`): `av` của 1001, `1007`, tin nổ hũ `1008` / `2036`, trả lời
-  `2048`. Thiềm Thừ (`BanCaThiemThuWire`) giữ nguyên byte cũ. Hải Thần (`BanCaHaiThanWire`, khung ở `BanCaHaiThanFrames`) theo
-  `docs/cong/go88/HOP-DONG-BAN-CA.md` §2.1, §2.2, §6, §9. Mọi khung khác là `BanCaFrames`, chung hai bản.
+- **Khung riêng từng bản** (`IBanCaWire` = `IBanCaDialect.Wire`; bàn lấy nó qua `BanCaServices.Wire`):
+  - B4.3: `av` của 1001, `1007`, tin nổ hũ `1008` / `2036`, trả lời `2048`;
+  - B4.4: `av` của ghế (2002 `lu`, 2003), 2002 (`Board`: đời B luôn có `lpf`), Rồng (`Dragon`: `ip` hay `isL`).
+
+  Thiềm Thừ (`BanCaThiemThuWire`) giữ nguyên byte cũ. Hải Thần (`BanCaHaiThanWire`, khung ở `BanCaHaiThanFrames`) theo
+  `docs/cong/go88/HOP-DONG-BAN-CA.md` §2.1, §2.2, §4.4, §5, §6, §9.
+
+  Trường chỉ thế giới Hải Thần sinh ra thì ghi theo dữ liệu trong `BanCaFrames` chung: `mul` của cá may mắn, `lItm` của ô boss. Thế giới
+  Thiềm Thừ không có dữ liệu đó nên byte không đổi. Khung 2007 `mnbi` của boss (`BanCaHaiThanFrames.MiniBossItem` / `MiniBossCaught`) chỉ
+  dựng từ phần thưởng và con bắt ĐÃ GHI của lô. Mọi khung khác là `BanCaFrames`, chung hai bản.
 
 ### 4.1 Đã làm ở bước C (`Platform.GameHost/Games/BanCa`, `Platform.Protocol/BanCa`)
 

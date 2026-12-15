@@ -42,6 +42,49 @@ public static class BanCaHaiThanFrames
             ["data"] = new JsonArray(JsonValue.Create(name), BanCaFrames.Int(amount), BanCaFrames.Int(banner)),
         });
 
+    /// <summary>The gem's item (<c>iid</c> 6): struck, Trấn Hải Thần dies — never a big win of its own (F9/T224/gfMiniBoss33.js:445).</summary>
+    public const int GemItem = 6;
+
+    /// <summary>
+    /// 2002 (§4.4): Thiềm Thừ's, with <c>lpf</c> ALWAYS — an empty array when no parade is under way: a seat sitting down looks for the
+    /// boss in it (<c>listFishGroup.find</c>, F9/T238/gfSoundController.js:56-68).
+    /// </summary>
+    public static JsonObject Board(long serverTime, BanCaRoomShown room, IReadOnlyList<BanCaSeatShown> seats)
+    {
+        var board = BanCaFrames.Board(serverTime, room, seats);
+        var data = board["content"]!["rd"]!.AsObject();
+        if (!data.ContainsKey("lpf"))
+        {
+            data["lpf"] = new JsonArray();
+        }
+
+        return board;
+    }
+
+    /// <summary>
+    /// 2007 down for a hit on Trấn Hải Thần that won an item without killing it (§4.5): a fin (<c>iid</c> 1) or a piece of its armour
+    /// (2..5) — <c>{fid, staId, grw, bmul, wl, mnbi: {iid}}</c>, <c>grw</c> what the item paid; the boss drops it (F9/T224/gfMiniBoss33.js:298-351,
+    /// 438-459). Never <c>lItm</c>: the client would read it as the catcher's items (G/T224/gfFishManager.js:166-175).
+    /// </summary>
+    public static JsonObject MiniBossItem(short seat, long bossFishId, long won, long bet, long wallet, int item)
+    {
+        var frame = BanCaFrames.Caught(seat, bossFishId, won, bet, wallet);
+        frame["content"]!["mnbi"] = new JsonObject { ["iid"] = BanCaFrames.Int(item) };
+        return frame;
+    }
+
+    /// <summary>
+    /// 2007 down for Trấn Hải Thần caught by its gem (§4.5): <c>grw</c> the WHOLE pay — the boss and every guard that died with it, the
+    /// catcher's gold grows by it alone (G/T224/gfFishManager.js:161-165) —, <c>mnbi {iid: 6, die: true, bf: [{fid, grw}]}</c> those guards:
+    /// each "suicides" on every screen without touching the wallet (F9/T224/gfMiniBoss33.js:454-473). The guards have no 2007 of their own.
+    /// </summary>
+    public static JsonObject MiniBossCaught(short seat, long bossFishId, long won, long bet, long wallet, IReadOnlyList<(long FishId, long Won)> guards)
+    {
+        var frame = BanCaFrames.Caught(seat, bossFishId, won, bet, wallet);
+        frame["content"]!["mnbi"] = new JsonObject { ["iid"] = BanCaFrames.Int(GemItem), ["die"] = true, ["bf"] = BanCaFrames.Killed(guards) };
+        return frame;
+    }
+
     /// <summary>
     /// 2048 down: <c>{}</c>, the auto-fire popup's answer — its fish list and its time take their defaults; without it the popup's waiting
     /// screen never ends (§9; F9/T334/PopupAutoBotSetting1999.js:244-270, 396-414).

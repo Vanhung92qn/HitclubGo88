@@ -4,6 +4,8 @@ using Games.BanCa.ThiemThu;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Platform.GameHost.Games.BanCa;
+using Platform.GameHost.Games.BanCa.HaiThan;
+using Platform.GameHost.Games.BanCa.ThiemThu;
 using Platform.Infrastructure.Games.BanCa;
 
 namespace Platform.GameHost.Tests.BanCa;
@@ -127,7 +129,7 @@ public sealed class BanCaDeskDecisionTests
     private static BanCaDesk Desk(IRandomSource draws)
     {
         var options = BanCaOptions.FromConfiguration(new ConfigurationBuilder().Build());
-        var services = new BanCaServices(null!, null!, null!, null!, options, TimeProvider.System) { Draws = draws };
+        var services = new BanCaServices(null!, null!, null!, null!, options, TimeProvider.System) { Wire = new BanCaThiemThuWire(), Draws = draws };
         return new BanCaDesk(new BanCaDeskRow(1, BanCaVersions.ThiemThuGameId, RoomKind.Normal, Seed, WorldStart, WorldStart, null), global::Games.BanCa.Rooms.Defaults[0], [], services, NullLoggerFactory.Instance, CancellationToken.None);
     }
 
@@ -157,7 +159,7 @@ public sealed class BanCaDeskDecisionTests
     private static BanCaDesk LeverDesk(IRandomSource draws, bool leversOn)
     {
         var options = BanCaOptions.FromConfiguration(new ConfigurationBuilder().Build());
-        var services = new BanCaServices(null!, null!, null!, null!, options, TimeProvider.System) { Draws = draws, LeversOn = () => leversOn };
+        var services = new BanCaServices(null!, null!, null!, null!, options, TimeProvider.System) { Wire = new BanCaThiemThuWire(), Draws = draws, LeversOn = () => leversOn };
         return new BanCaDesk(new BanCaDeskRow(1, BanCaVersions.ThiemThuGameId, RoomKind.Normal, Seed, WorldStart, WorldStart, null), global::Games.BanCa.Rooms.Defaults[0], [], services, NullLoggerFactory.Instance, CancellationToken.None);
     }
 
@@ -385,7 +387,7 @@ public sealed class BanCaDeskDecisionTests
     {
         var draws = new Planned();
         var options = BanCaOptions.FromConfiguration(new ConfigurationBuilder().Build());
-        var services = new BanCaServices(null!, null!, null!, null!, options, TimeProvider.System) { Draws = draws, JackpotOf = (_, _) => 5_000_000 };
+        var services = new BanCaServices(null!, null!, null!, null!, options, TimeProvider.System) { Wire = new BanCaHaiThanWire(), Draws = draws, JackpotOf = (_, _) => 5_000_000 };
         var desk = new BanCaDesk(new BanCaDeskRow(1, BanCaVersions.HaiThanGameId, RoomKind.Dragon, Seed, WorldStart, WorldStart, null), HaiThanRoom3, [], services, NullLoggerFactory.Instance, CancellationToken.None);
         Assert.Same(BanCaHaiThanRules.Rules, desk.Version);
 
@@ -415,7 +417,7 @@ public sealed class BanCaDeskDecisionTests
     private static (BanCaDesk Desk, long At) FrogDesk(IRandomSource draws, long? jackpot)
     {
         var options = BanCaOptions.FromConfiguration(new ConfigurationBuilder().Build());
-        var services = new BanCaServices(null!, null!, null!, null!, options, TimeProvider.System) { Draws = draws, JackpotOf = (_, _) => jackpot };
+        var services = new BanCaServices(null!, null!, null!, null!, options, TimeProvider.System) { Wire = new BanCaThiemThuWire(), Draws = draws, JackpotOf = (_, _) => jackpot };
         var rules = global::Games.BanCa.Rooms.Of(global::Games.BanCa.Rooms.Defaults, RoomKind.Frog);
         var at = WorldStart.ToUnixTimeMilliseconds() + 90_000;
         var desk = new BanCaDesk(new BanCaDeskRow(1, BanCaVersions.ThiemThuGameId, RoomKind.Frog, Seed, WorldStart, DateTimeOffset.FromUnixTimeMilliseconds(at - 60_000), null), rules, [], services, NullLoggerFactory.Instance, CancellationToken.None);
@@ -442,7 +444,7 @@ public sealed class BanCaDeskDecisionTests
     private static (BanCaDesk Desk, DragonVisit Dragon, long At) DragonDesk(IRandomSource draws, long? jackpot, bool leversOn = false)
     {
         var options = BanCaOptions.FromConfiguration(new ConfigurationBuilder().Build());
-        var services = new BanCaServices(null!, null!, null!, null!, options, TimeProvider.System) { Draws = draws, JackpotOf = (_, _) => jackpot, LeversOn = () => leversOn };
+        var services = new BanCaServices(null!, null!, null!, null!, options, TimeProvider.System) { Wire = new BanCaThiemThuWire(), Draws = draws, JackpotOf = (_, _) => jackpot, LeversOn = () => leversOn };
         var rules = global::Games.BanCa.Rooms.Of(global::Games.BanCa.Rooms.Defaults, RoomKind.Dragon);
         var desk = new BanCaDesk(new BanCaDeskRow(1, BanCaVersions.ThiemThuGameId, RoomKind.Dragon, Seed, WorldStart, WorldStart, null), rules, [], services, NullLoggerFactory.Instance, CancellationToken.None);
         var dragon = ThiemThu.WorldOf(Seed, RoomKind.Dragon).Phase(0).Dragon!;

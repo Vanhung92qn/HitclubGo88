@@ -28,4 +28,10 @@ internal sealed class BanCaThiemThuWire : IBanCaWire
 
     /// <summary>The bundle never opens the popup: nothing (docs §15).</summary>
     public JsonObject? AutoBot() => null;
+
+    /// <summary>2002 as it always was: no <c>lpf</c> without a parade (docs §5.3).</summary>
+    public JsonObject Board(long serverTime, BanCaRoomShown room, IReadOnlyList<BanCaSeatShown> seats) => BanCaFrames.Board(serverTime, room, seats);
+
+    /// <summary>From its side (<c>isL</c>: it swims in from the right when true, gfDragon.ts:58-60; docs §10.1).</summary>
+    public BanCaFishShown Dragon(BanCaFishShown dragon, DragonVisit visit) => dragon with { FromLeft = visit.FromLeft };
 }

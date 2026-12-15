@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Games.BanCa;
 using Platform.Core.Identity;
 using Platform.Infrastructure.Games.BanCa;
+using Platform.Protocol.BanCa;
 using Platform.Protocol.BanCa.HaiThan;
 
 namespace Platform.GameHost.Games.BanCa.HaiThan;
@@ -27,4 +28,10 @@ internal sealed class BanCaHaiThanWire : IBanCaWire
 
     /// <summary><c>{}</c>: the popup's waiting screen ends (§9).</summary>
     public JsonObject? AutoBot() => BanCaHaiThanFrames.AutoBot();
+
+    /// <summary>2002 with <c>lpf</c> always, empty without a parade (§4.4).</summary>
+    public JsonObject Board(long serverTime, BanCaRoomShown room, IReadOnlyList<BanCaSeatShown> seats) => BanCaHaiThanFrames.Board(serverTime, room, seats);
+
+    /// <summary>Along its path (<c>ip</c> 1..3, never <c>isL</c>: F9/T342/gfDragon.js:14-17, 87; §5).</summary>
+    public BanCaFishShown Dragon(BanCaFishShown dragon, DragonVisit visit) => dragon with { PathId = visit.Path };
 }
