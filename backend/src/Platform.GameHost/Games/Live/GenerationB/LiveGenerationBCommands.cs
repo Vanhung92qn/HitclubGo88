@@ -16,7 +16,8 @@ namespace Platform.GameHost.Games.Live.GenerationB;
 /// <summary>
 /// One gen-B Live game's commands on the generation-B Live socket — [6, "MiniGame2", plugin, {cmd, …}], served where the Dual zone is
 /// (docs/cong/go88/HOP-DONG-LIVE.md §1-§3, §7): the table (its snapshot), joining and leaving it, a bet, the last round's bets again (where the
-/// page sends it), the chat, the jackpot's history (empty before step L5) and the room's players (where the page asks them). Every one needs
+/// page sends it), the chat, a tip to the dealer, the jackpot's history (empty before step L5) and the room's players (where the page asks
+/// them). Every one needs
 /// the zone logged in. Any other command of the game is undeclared and so ignored, as any request no game serves.
 /// </summary>
 /// <remarks>
@@ -36,6 +37,7 @@ internal sealed class LiveGenerationBCommands<TGame>
         Snapshots = new RequestBudget($"{game.Name} snapshots", 5, TimeSpan.FromSeconds(2));
         Bets = new RequestBudget($"{game.Name} bets", 10, TimeSpan.FromMilliseconds(200), PerPlayer: true);
         Words = new RequestBudget($"{game.Name} words", 3, TimeSpan.FromSeconds(2), PerPlayer: true);
+        Tips = new RequestBudget($"{game.Name} tips", 3, TimeSpan.FromSeconds(2), PerPlayer: true);
         Boards = new RequestBudget($"{game.Name} boards", 5, TimeSpan.FromSeconds(1));
 
         // A person the admin banned from the game is refused before the handler (gate G1), in the page's error (3000, with its words).
@@ -50,6 +52,7 @@ internal sealed class LiveGenerationBCommands<TGame>
             Command(game, wire.BetCommand, QueueClass.Ordered, Bets, new BetCommand(bets), stake),
             // Droppable: nothing waits for a chat line, and one lost under load leaves nothing hanging.
             Command(game, wire.ChatCommand, QueueClass.Droppable, Words, new ChatCommand(game, chat)),
+            Command(game, wire.TipCommand, QueueClass.Ordered, Tips, new TipCommand(game, narrator, desk), stake),
             Command(game, wire.JackpotHistoryCommand, QueueClass.Droppable, Boards, new JackpotHistoryCommand(game)),
         ];
 
@@ -83,6 +86,12 @@ internal sealed class LiveGenerationBCommands<TGame>
 
     /// <summary>Chat lines, per player: the room's own rule (LivestreamChat.LineBudget), so the zone's queue never holds more than the room takes.</summary>
     public RequestBudget Words { get; }
+
+    /// <summary>
+    /// Tips, per PLAYER: each click of a gift is one tip (T640/ItemTipDealer.ts:78-79 → TabTipDealerControler.ts:82-84), the page waits for
+    /// nothing between two; 3 at once, then one every 2 s, as Tài Xỉu Live's on Sunwin.
+    /// </summary>
+    public RequestBudget Tips { get; }
 
     /// <summary>The jackpot's history and the room's players: the pages ask at most every 500 ms (G T099/TXLiveController.ts:1416-1420).</summary>
     public RequestBudget Boards { get; }
@@ -334,6 +343,74 @@ internal sealed class LiveGenerationBCommands<TGame>
 
         private Closing? RedLine(ZoneRequest request, string words) =>
             request.Reply(game.Wire.Chat(new LiveGenerationBChatLine(null, words, null, LiveGenerationBWire.SystemLine)));
+    }
+
+    /// <summary>
+    /// TIP_DEALER <c>{eIds: [{eId, q: 1}], sid, aid, dN, dI}</c> (TXLR:114-127; XDLWS:101-114): one gift of the tab, its price in real coins
+    /// from the player's main account to the house, at the core's desk (live-core-3: one ledger transaction, its tip line in it). The gift is
+    /// the request's alone — one item, a gift the tab shows (<see cref="LiveGenerationBGifts"/>), <c>q</c> 1 —, anything else a request a right
+    /// client cannot send, refused with nothing sent; the dealer is the table's (the core's): the page's <c>sid</c>, <c>dN</c> and <c>dI</c> are
+    /// not read, and a tip is taken whatever the round's phase (the lead of the portals, 2026-12-15).
+    /// </summary>
+    /// <remarks>
+    /// The page reads no answer to it (G T099/TXLiveController.ts:1069-1070; T774/XDLiveController.ts:776-777). Taken: nothing here — the room's
+    /// tip line (<see cref="LiveGenerationBWire.TipLine"/>) tells it to every zone watching, the tipper's too, and the gold comes with the
+    /// lobby's push (cmd 317) once the ledger moved it. Refused: cmd 1, <see cref="LiveGenerationBWire.Refused"/>, with its words. 🔴 A tip
+    /// nobody knows the fate of is answered with nothing — never "refused", never sent again: the balance and the room tell what it was.
+    /// </remarks>
+    private sealed class TipCommand(TGame game, LiveGenerationBNarrator<TGame> narrator, ILiveBetDesk desk) : IZoneCommandHandler, IZoneCommandRefusal
+    {
+        /// <summary>The page's own words for a balance below the gift (T640/TabTipDealerControler.ts:21), when the server finds it so.</summary>
+        internal const string NotEnoughMoney = "Bạn không đủ tiền để tip";
+
+        public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
+        {
+            if (GiftOf(request.Body["eIds"]) is not { } gift)
+            {
+                return null;
+            }
+
+            // The game's switch, read here as on a bet: closed, or never read on this host, nothing sent (the store reads it again in its
+            // transaction).
+            if (!narrator.Open)
+            {
+                return RefuseWith(game, request, LiveGenerationBWire.Refused, game.MaintenanceWords);
+            }
+
+            var answer = await desk.TipAsync(game.GameId, request.Session!, gift.Price, cancellationToken);
+            if (answer.Banned is { } banned)
+            {
+                return RefuseWith(game, request, LiveGenerationBWire.Refused, banned);
+            }
+
+            return answer.Fate switch
+            {
+                LiveTipFate.Refused => answer.Refusal switch
+                {
+                    LiveTipRefusal.InsufficientFunds => RefuseWith(game, request, LiveGenerationBWire.Refused, NotEnoughMoney),
+                    LiveTipRefusal.SessionEnded => RefuseWith(game, request, LiveGenerationBWire.Refused, LiveGenerationBWords.SessionEnded),
+                    LiveTipRefusal.GameClosed => RefuseWith(game, request, LiveGenerationBWire.Refused, game.MaintenanceWords),
+                    // Malformed: an amount no gift has, which the catalog never gives.
+                    _ => null,
+                },
+                LiveTipFate.Busy => RefuseWith(game, request, LiveGenerationBWire.Refused, LiveGenerationBWords.Busy),
+                // Taken: the room's line and the lobby's push tell it. Unknown: nothing, as above.
+                _ => null,
+            };
+        }
+
+        /// <summary>Too fast over the budget; busy when the zone is not logged in.</summary>
+        public Closing? Refuse(ZoneRequest request, Unserved why) =>
+            RefuseWith(game, request, LiveGenerationBWire.Refused, why == Unserved.OverBudget ? LiveGenerationBWords.TooFast : LiveGenerationBWords.Busy);
+
+        /// <summary>The gift of <c>eIds</c>: one item, <c>{eId, q: 1}</c>, a gift of the tab; null for anything else.</summary>
+        internal static LiveGenerationBGift? GiftOf(JsonNode? node) =>
+            node is JsonArray { Count: 1 } items
+            && items[0] is JsonObject item
+            && FrameValues.TryInteger(item["eId"], out var id)
+            && FrameValues.TryInteger(item["q"], out var quantity) && quantity == 1
+                ? LiveGenerationBGifts.ById(id)
+                : null;
     }
 
     /// <summary>FETCH_JACKPOT_HISTORY (TXLR:72-77; XDLWS:67-72): no pop before step L5 — the page says it has none. Always answered.</summary>

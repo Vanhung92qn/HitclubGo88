@@ -250,8 +250,8 @@ internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILives
     }
 
     /// <summary>
-    /// The room's chat: a line it kept, told to every zone watching here, its writer's too — the page shows a line only when it comes back.
-    /// On the chat's pump: never blocks, never throws.
+    /// The room's chat: a line it kept, told to every zone watching here, its writer's too — the page shows a line only when it comes back;
+    /// a tip's, to its tipper too (the tip's only answer). On the chat's pump: never blocks, never throws.
     /// </summary>
     public void Heard(LivestreamChatLine line)
     {
@@ -260,8 +260,13 @@ internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILives
             // The pages drop a line whose stamp is the last one's (G T099/TXLiveController.ts:996-999; T774/XDLiveController.ts:630-635):
             // two lines in one millisecond both go.
             var stamp = Math.Max(line.At.ToUnixTimeMilliseconds(), _stamp + 1);
+            if (LiveGenerationBNarration.ChatLineOf(_game, line, stamp) is not { } shown)
+            {
+                return;
+            }
+
             _stamp = stamp;
-            var encoded = new Encoded([_game.Wire.Chat(LiveGenerationBNarration.ChatLineOf(_game, line, stamp))]);
+            var encoded = new Encoded([_game.Wire.Chat(shown)]);
             foreach (var watcher in _watchers.Keys)
             {
                 watcher.OfferAside(encoded.For(watcher.Codec));

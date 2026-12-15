@@ -49,6 +49,12 @@ public static class TaiXiuLiveBigSmallWire
     public const long LeaveRoom = 15013;
 
     /// <summary>
+    /// TIP_DEALER (TXLM:19): <c>{eIds: [{eId, q: 1}], sid, aid: 1, dN, dI}</c>, one gift of the tab (TXLR:114-127; G T099/TXLiveController.ts:1391-1393).
+    /// The page reads no answer to it (G:1069-1070): a tip shows as the room's tip line (15008, <c>c</c> 999).
+    /// </summary>
+    public const long Tip = 15017;
+
+    /// <summary>
     /// UPDATE_BETTING_TX_LIVE: the game's icon in the lobby, on the MINIGAME socket (G T642/MessageCardGameHandler.ts:287, H T643/…:285), read
     /// by the icon whatever its window (T099/TXLiveMinigameNode.ts:164-187 in both sources).
     /// </summary>
@@ -97,6 +103,8 @@ public sealed class TaiXiuLiveBigSmallFrames : ILiveGenerationBWire
 
     public long? PlayerListCommand => null;
 
+    public long TipCommand => TaiXiuLiveBigSmallWire.Tip;
+
     /// <summary>
     /// 15000 of the game under maintenance: <c>errC</c> 10005 on a snapshot of nothing. Its whole shape, never <c>{cmd, errC}</c>
     /// alone: the client reads <c>bs.length</c>, the history road and the chat history BEFORE it looks at <c>errC</c> (G:842-900,
@@ -124,7 +132,8 @@ public sealed class TaiXiuLiveBigSmallFrames : ILiveGenerationBWire
     /// table's paying phase lasts until the Dealer's next round, which nobody knows, and the page's live view reads it nowhere (its END_GAME
     /// draws no paying countdown: G:668-704) —; <c>d1..d3</c> and <c>wm</c> only on a phase 3 (T095/TXController.ts:824-856: with <c>d1</c> the
     /// road's last is the round shown); <c>mLC</c> the chat's longest line; <c>tJpV</c> 0 before the jackpot (step L5: the page skips a 0,
-    /// G:897); no <c>tDC</c>, so the tip tab is off (the lead's question 4); no room count.
+    /// G:902); <c>tDC</c> the tip tab's gifts (G:899: the tab is on with it, off without — the maintenance snapshot has none); <c>cH</c> the
+    /// room's lines (<see cref="LiveGenerationBFrame.HistoryLine"/>); no room count.
     /// </summary>
     public JsonArray Table(LiveGenerationBTable table)
     {
@@ -154,7 +163,8 @@ public sealed class TaiXiuLiveBigSmallFrames : ILiveGenerationBWire
         }
 
         body["dlN"] = table.DealerName;
-        body["cH"] = new JsonArray([.. table.Chat.Select(line => (JsonNode)new JsonObject { ["fu"] = line.Name ?? "", ["mgs"] = line.Text })]);
+        body["tDC"] = LiveGenerationBGifts.Desk();
+        body["cH"] = new JsonArray([.. table.Chat.Select(line => (JsonNode)HistoryLine(line))]);
         body["mLC"] = Whole(LiveGenerationBWire.MostChatLength);
         body["tJpV"] = Whole(0);
         body["errC"] = Whole(0);

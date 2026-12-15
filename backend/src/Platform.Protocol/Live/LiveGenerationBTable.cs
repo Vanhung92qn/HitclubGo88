@@ -11,8 +11,14 @@ public sealed record LiveGenerationBGate(long Eid, long Own, long Bettors, long 
 /// </summary>
 public sealed record LiveGenerationBResult(IReadOnlyList<int> Faces, long SessionId);
 
-/// <summary>A chat line as the pages read it: its writer (none for a red line), its words, its stamp (<c>tst</c>, none for a red line) and kind (<c>c</c>).</summary>
-public sealed record LiveGenerationBChatLine(string? Name, string Text, long? Stamp, long Kind);
+/// <summary>
+/// A chat line as the pages read it: its writer (none for a red line), its words, its stamp (<c>tst</c>, none for a red line) and kind
+/// (<c>c</c>); a tip's line (<see cref="LiveGenerationBWire.TipLine"/>) its <see cref="Tip"/>, its writer the tipper.
+/// </summary>
+public sealed record LiveGenerationBChatLine(string? Name, string Text, long? Stamp, long Kind, LiveGenerationBTip? Tip = null);
+
+/// <summary>What a tip's line shows: the gift (<c>iId</c>) and the dealer it went to (<c>dlN</c>), the name already fit for the page's rich text.</summary>
+public sealed record LiveGenerationBTip(long GiftId, string DealerName);
 
 /// <summary>A player of the room as the player list shows it (<c>ps</c>): the id the page compares as text, and the name shown.</summary>
 public sealed record LiveGenerationBPlayer(long PlayerId, string Name);
@@ -96,6 +102,9 @@ public interface ILiveGenerationBWire
     /// <summary>GET_LIST_PLAYERS: the room's players; null where the page asks none.</summary>
     long? PlayerListCommand { get; }
 
+    /// <summary>TIP_DEALER <c>{eIds: [{eId, q: 1}], sid, aid, dN, dI}</c>: one gift of the tip tab to the table's dealer. No answer of its own.</summary>
+    long TipCommand { get; }
+
     /// <summary>The snapshot of the game under maintenance: <c>errC</c> 10005 on a table of nothing, in its whole shape.</summary>
     JsonArray Maintenance();
 
@@ -151,10 +160,24 @@ public static class LiveGenerationBFrame
         return new JsonArray(Whole(ExtensionResponse), payload);
     }
 
-    /// <summary>A chat frame of <paramref name="cmd"/>: the writer and stamp only on a player's line, as both games' pages read it.</summary>
+    /// <summary>
+    /// A chat frame of <paramref name="cmd"/>: the writer and stamp only on a player's line, as both games' pages read it; a tip's line as
+    /// <see cref="TipLineOf"/> spells it, with its stamp.
+    /// </summary>
     public static JsonArray ChatLine(long cmd, LiveGenerationBChatLine line)
     {
         ArgumentNullException.ThrowIfNull(line);
+        if (line.Tip is { } tip)
+        {
+            var tipBody = TipLineOf(line.Name ?? "", tip);
+            if (line.Stamp is { } tipStamp)
+            {
+                tipBody["tst"] = Whole(tipStamp);
+            }
+
+            return Of(cmd, tipBody);
+        }
+
         var body = new JsonObject();
         if (line.Name is { } name)
         {
@@ -170,6 +193,37 @@ public static class LiveGenerationBFrame
         body["c"] = Whole(line.Kind);
         return Of(cmd, body);
     }
+
+    /// <summary>
+    /// A line of a snapshot's <c>cH</c>: <c>{fu, mgs}</c> — the histories skip a line without <c>fu</c> and read <c>mgs</c> as text (G
+    /// T101/TXLiveChatController.ts:227, 286; T774/ChatXDLiveController.ts:205) —, a tip's as <see cref="TipLineOf"/> spells it.
+    /// </summary>
+    public static JsonObject HistoryLine(LiveGenerationBChatLine line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        return line.Tip is { } tip
+            ? TipLineOf(line.Name ?? "", tip)
+            : new JsonObject { ["fu"] = line.Name ?? "", ["mgs"] = line.Text };
+    }
+
+    /// <summary>
+    /// A tip's line, <c>c</c> 999, as every page that reads one does (G T099/TXLiveController.ts:1021-1030, T774/XDLiveController.ts:662-671
+    /// live; T101/TXLiveChatController.ts:261-272, T774/ChatXDLiveController.ts:210-222, 241-253 in a history): <c>tU</c> the tipper,
+    /// <c>iId</c> the gift, the dealer both as <c>dlN</c> and as <c>dN</c> — Xóc Đĩa Live's history reads the latter on a line with
+    /// <c>iB</c> (:222) —, drawn "tU đã tip [gift] cho dlN" (T099/ItemChatLive.ts:51-67), no amount. <c>fu</c> the tipper and an empty
+    /// <c>mgs</c> too: the page keeps the frame (<c>rawChatData</c>) and draws its lines again as a history (T097/ChatController.ts:210-224),
+    /// which skips a line without <c>fu</c>.
+    /// </summary>
+    private static JsonObject TipLineOf(string tipper, LiveGenerationBTip tip) => new()
+    {
+        ["fu"] = tipper,
+        ["mgs"] = "",
+        ["c"] = Whole(LiveGenerationBWire.TipLine),
+        ["tU"] = tipper,
+        ["dlN"] = tip.DealerName,
+        ["dN"] = tip.DealerName,
+        ["iId"] = Whole(tip.GiftId),
+    };
 
     /// <summary><c>errC</c>: 10005 while the game's switch is closed, 0 otherwise.</summary>
     public static long ErrorCodeOf(bool closed) => closed ? LiveGenerationBWire.Maintenance : 0;

@@ -52,4 +52,7 @@ public static class LiveGenerationBWire
 
     /// <summary>A chat line's <c>c</c> that is neither a player's (0) nor a tip's (999): the pages write it red, without a name.</summary>
     public const long SystemLine = 1;
+
+    /// <summary>A tip's chat line's <c>c</c> (G T099/TXLiveController.ts:1021; T774/XDLiveController.ts:662): the only way a page shows a tip.</summary>
+    public const long TipLine = 999;
 }

@@ -21,7 +21,7 @@ namespace Platform.GameHost.Tests;
 /// totals (15007) as another page does; after our close a bet is refused with nothing written; the Dealer gives 4-5-6 and the bettor
 /// alone is told its 1 970 (15006 <c>wm</c>), the other page 0; the table after shows the same. The switch closed, a bet is refused
 /// (cmd 1, 10005) with nothing written and every frame says <c>errC</c> 10005; a switch the host cannot read is closed, and one it
-/// cannot read any more closes past its bound and opens once read; and a Sunwin host serves none of it.
+/// cannot read any more closes past its bound and opens once read; and a Sunwin host serves none of it, a tip neither.
 /// </summary>
 public sealed partial class SocketGatewayTests
 {
@@ -268,7 +268,11 @@ public sealed partial class SocketGatewayTests
         // A Sunwin Live page's USER_INFO after [1,true] (SunwinSocketDialect.LoggedIn): then nothing until Sunwin's table, asked after them.
         Assert.Equal(100L, (await page.ReceiveAsync())[1]!["cmd"]!.GetValue<long>());
 
-        foreach (var body in new[] { """{"cmd":15012,"iM":true}""", """{"cmd":15000}""", """{"cmd":15002,"b":1000,"sid":1,"aid":1,"eid":1}""", """{"cmd":15011}""" })
+        foreach (var body in new[]
+        {
+            """{"cmd":15012,"iM":true}""", """{"cmd":15000}""", """{"cmd":15002,"b":1000,"sid":1,"aid":1,"eid":1}""", """{"cmd":15011}""",
+            """{"cmd":15017,"eIds":[{"eId":1,"q":1}],"sid":1,"aid":1,"dN":"FAKE","dI":-2}""",
+        })
         {
             await page.SendAsync(Frame(6, LiveWire.Zone, TaiXiuLiveGenBPlugin, JsonNode.Parse(body)!.AsObject()));
         }
@@ -277,6 +281,7 @@ public sealed partial class SocketGatewayTests
         {
             """{"cmd":14012,"iM":true}""", """{"cmd":14000}""", """{"cmd":14002,"b":1000,"sid":1,"aid":1,"eid":5}""",
             """{"cmd":14010,"b":[{"eid":5,"v":1000}],"sid":1}""", """{"cmd":14016}""", """{"cmd":14011}""",
+            """{"cmd":14017,"eIds":[{"eId":1,"q":1}],"sid":1,"aid":1,"dN":"FAKE","dI":-2}""",
         })
         {
             await page.SendAsync(Frame(6, LiveWire.Zone, XocDiaLiveGenBPlugin, JsonNode.Parse(body)!.AsObject()));
@@ -285,6 +290,7 @@ public sealed partial class SocketGatewayTests
         await page.SendAsync(TaiXiuLiveFrame(new JsonObject { ["cmd"] = 1950 }));
         Assert.Equal(1950L, (await page.ReceiveAsync())[1]!["cmd"]!.GetValue<long>());
         Assert.Equal(0L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.live_bet WHERE player_id = {player.PlayerId}"));
+        Assert.Equal(0L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.live_tip WHERE player_id = {player.PlayerId}"));
     }
 
     /// <summary>The Live socket as the gen-B page opens a game on it: logged in, then 15012 and 15000 (G T099/TXLiveController.ts:313-331); its table.</summary>

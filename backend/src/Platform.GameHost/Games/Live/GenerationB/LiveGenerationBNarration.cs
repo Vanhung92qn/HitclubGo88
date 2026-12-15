@@ -127,7 +127,7 @@ internal static class LiveGenerationBNarration
             Result: result,
             Won: result is not null && round is { Status: LiveBetRoundStatus.Settled } ? standing?.Returned ?? 0 : 0,
             DealerName: dealer?.DealerName ?? "",
-            Chat: [.. chat.Select(line => ChatLineOf(game, line, stamp: null))],
+            Chat: [.. chat.Select(line => ChatLineOf(game, line, stamp: null)).OfType<LiveGenerationBChatLine>()],
             Users: users);
     }
 
@@ -156,13 +156,40 @@ internal static class LiveGenerationBNarration
         return new LiveGenerationBLobby(left > 0 ? left : null, null, Closed: false);
     }
 
-    /// <summary>A line of the room as the pages show it: the writer's name, its words as the game tells them.</summary>
-    public static LiveGenerationBChatLine ChatLineOf(ILiveGenerationBGame game, LivestreamChatLine line, long? stamp)
+    /// <summary>
+    /// A line of the room as the pages show it: the writer's name, its words as the game tells them. A tip's (<see cref="LivestreamChatKind.Tip"/>,
+    /// written with the tip: LiveTipStore) names its gift by its amount — null, not told, for an amount that is no gift's (none is: the tip
+    /// command takes only theirs) — and the dealer the tip kept, <see cref="DealerFallback"/> for none.
+    /// </summary>
+    public static LiveGenerationBChatLine? ChatLineOf(ILiveGenerationBGame game, LivestreamChatLine line, long? stamp)
     {
         ArgumentNullException.ThrowIfNull(game);
         ArgumentNullException.ThrowIfNull(line);
-        return new LiveGenerationBChatLine(line.SenderName, game.ShownChat(line.Text ?? ""), stamp, LiveGenerationBWire.PlayerLine);
+        if (line.Kind != LivestreamChatKind.Tip)
+        {
+            return new LiveGenerationBChatLine(line.SenderName, game.ShownChat(line.Text ?? ""), stamp, LiveGenerationBWire.PlayerLine);
+        }
+
+        return line.TipAmount is { } amount && LiveGenerationBGifts.ByPrice(amount) is { } gift
+            ? new LiveGenerationBChatLine(Unbracketed(line.SenderName), "", stamp, LiveGenerationBWire.TipLine, new LiveGenerationBTip(gift.Id, DealerOf(line.DealerName)))
+            : null;
     }
+
+    /// <summary>What a tip's line calls the dealer when its tip names none (a tip made while the table had no dealer).</summary>
+    public const string DealerFallback = "Dealer";
+
+    /// <summary>
+    /// The dealer's name as a tip's line shows it: inside the page's rich text (T099/ItemChatLive.ts:60), where a bracket would open a tag of
+    /// its own — the name comes from the live source, not from us. Blank: <see cref="DealerFallback"/>.
+    /// </summary>
+    private static string DealerOf(string? dealer)
+    {
+        var shown = Unbracketed(dealer ?? "").Trim();
+        return shown.Length == 0 ? DealerFallback : shown;
+    }
+
+    /// <summary>The name without the brackets the page's rich text reads as a tag's.</summary>
+    private static string Unbracketed(string name) => name.Replace("<", "", StringComparison.Ordinal).Replace(">", "", StringComparison.Ordinal);
 
     private static LiveGenerationBGate GateOf(ILiveGenerationBGame game, short gate, long total, long bettors, long own) =>
         new(game.EidOf(gate), own, own > 0 ? Math.Max(bettors, 1) : bettors, Math.Max(total, own));

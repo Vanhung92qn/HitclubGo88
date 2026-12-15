@@ -54,6 +54,12 @@ public static class XocDiaLiveSevenGatesWire
     /// <summary>GET_LIST_PLAYERS (XDLM:18): the room's players (XDLWS:95-100).</summary>
     public const long PlayerList = 14016;
 
+    /// <summary>
+    /// TIP_DEALER (XDLM:19): <c>{eIds: [{eId, q: 1}], sid, aid: 1, dN, dI}</c>, one gift of the tab (XDLWS:101-114; T774/XDLiveController.ts:392-394).
+    /// The page reads no answer to it (:776-777): a tip shows as the room's tip line (14008, <c>c</c> 999).
+    /// </summary>
+    public const long Tip = 14017;
+
     /// <summary>UPDATE_BATCH_PLAYER_IN_ROOM (XDLM:22): the room's count alone (<c>tTU</c>; T774/XDLiveController.ts:768-771).</summary>
     public const long RoomCount = 606;
 
@@ -122,6 +128,8 @@ public sealed class XocDiaLiveSevenGatesFrames : ILiveGenerationBWire
 
     public long? PlayerListCommand => XocDiaLiveSevenGatesWire.PlayerList;
 
+    public long TipCommand => XocDiaLiveSevenGatesWire.Tip;
+
     /// <summary>
     /// 14000 of the game under maintenance: <c>errC</c> 10005 on a snapshot of nothing, in its whole shape — the page reads <c>htr</c> and
     /// <c>cH</c> before <c>errC</c> (X:677-718). <c>gS</c> 1: no round, nothing drawn behind the popup, whose OK leaves the game (X:1850-1860).
@@ -145,8 +153,9 @@ public sealed class XocDiaLiveSevenGatesFrames : ILiveGenerationBWire
     /// 14000, the table (X:677-721): <c>gS</c> 2 with <c>rmT</c> &gt; 0 counts down the bets, 2 with <c>rmT</c> 0 waits for the result (the page
     /// has no waiting phase of its own: X:678-688), 3 shows <c>d1</c> (X:690-706: no <c>wm</c> read there); <c>bs</c> <c>{eid, v, b}</c>, the
     /// player's own <c>b</c> (X:1872-1889); <c>htr</c> <c>{d1, sid}</c>; <c>cH</c> lines with <c>iB</c> 0, the ones shown (T774/
-    /// ChatXDLiveController.ts:205-237); <c>tTU</c> the room's count, shown less one (X:1847-1849); <c>mLC</c>; <c>tJpV</c> 0 before step L5
-    /// (X:717 skips a 0); no <c>tDC</c>, so the tip tab is off.
+    /// ChatXDLiveController.ts:205-237; a tip's, <see cref="LiveGenerationBFrame.HistoryLine"/>); <c>tDC</c> the tip tab's gifts (X:714: the
+    /// tab is on with it, off without — the maintenance snapshot has none); <c>tTU</c> the room's count, shown less one (X:1847-1849);
+    /// <c>mLC</c>; <c>tJpV</c> 0 before step L5 (X:717 skips a 0).
     /// </summary>
     public JsonArray Table(LiveGenerationBTable table)
     {
@@ -171,7 +180,8 @@ public sealed class XocDiaLiveSevenGatesFrames : ILiveGenerationBWire
 
         body["htr"] = new JsonArray([.. table.History.Select(Road)]);
         body["dlN"] = table.DealerName;
-        body["cH"] = new JsonArray([.. table.Chat.Select(line => (JsonNode)new JsonObject { ["fu"] = line.Name ?? "", ["mgs"] = line.Text, ["iB"] = Whole(0) })]);
+        body["cH"] = new JsonArray([.. table.Chat.Select(line => (JsonNode)HistoryLineOf(line))]);
+        body["tDC"] = LiveGenerationBGifts.Desk();
         body["tTU"] = Whole(table.Users);
         body["mLC"] = Whole(LiveGenerationBWire.MostChatLength);
         body["tJpV"] = Whole(0);
@@ -278,6 +288,14 @@ public sealed class XocDiaLiveSevenGatesFrames : ILiveGenerationBWire
             ["gid"] = Whole(XocDiaLiveSevenGatesWire.LobbyGame),
             ["errC"] = Whole(ErrorCodeOf(lobby.Closed)),
         });
+    }
+
+    /// <summary>A line of <c>cH</c> with <c>iB</c> 0: the history shows only those (T774/ChatXDLiveController.ts:206-207).</summary>
+    private static JsonObject HistoryLineOf(LiveGenerationBChatLine line)
+    {
+        var item = HistoryLine(line);
+        item["iB"] = Whole(0);
+        return item;
     }
 
     private static JsonNode Road(LiveGenerationBResult coins) => new JsonObject { ["d1"] = Whole(coins.Faces[0]), ["sid"] = Whole(coins.SessionId) };
