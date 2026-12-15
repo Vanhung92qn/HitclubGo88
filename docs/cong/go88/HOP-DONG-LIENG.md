@@ -159,6 +159,10 @@ Dòng `ps[i]` (phần chung ở khung chung, GC:405-439):
 [ĐỊNH NGHĨA] Đời B gửi `cs:[]` ở MỌI dòng không mang bài: không mang lá nào, và tầng dây khỏi phải biết dòng nào là người nhận. Dòng của
 người vào lại vẫn mang ba lá của chính nó, chỉ tới socket đó, như Sunwin.
 
+Khung `200` `t:1` (có người ngồi) mang đúng dòng ghế của `202` (`TableFrames.SeatJoined(JsonObject)`, `TableActor.Stack.cs:180-190`) ⇒ ở
+đời B dòng đó cũng có `cs:[]`: không lá nào. Client Liêng đời B không đọc `cs` của `200` [ĐO: `grep "\.cs\b"` trong bundle `lieng` và
+`T605`–`T608` chỉ ra LC:449, :493, :544, :1045, :1102 — `202`, `700`, `709`, `702`].
+
 ## 5. `708` — đếm ngược tới ván
 
 `{T}` ms ⇒ `startBetting(T / 1000)`, chủ bàn có nút Bắt đầu (LC:258-263). Giống Sunwin (15.000 ms).
@@ -306,14 +310,25 @@ Ca d chỉ có với `705` [SUY, theo thứ tự lượt L4]:
     :333), không bao giờ lớn hơn mức bàn ⇒ mỗi `705` client tự gửi (không phải bản trùng) đều có mức bàn > cược mình. Vậy `705` khi đủ trên
     dây đời B chỉ có thể là bản trùng. Lệch trần ở §11.1 chỉ nằm ở danh sách Tố (`currentBet`), không ở nút Theo / Xem.
   - Dây Sunwin giữ "Theo khi đủ là Xem": ô "Theo tất" của client Sunwin tự đếm cược và có thể gửi THEO khi đã đủ (`Round.cs:415-418`).
+  - **Vì sao đời B không hiểu `705` khi đủ thành Xem như Sunwin** (L-L1): trên dây đời B `705` đó chỉ có thể là bản trùng (trên). Hiểu
+    thành Xem tức là bản trùng quyết hộ người chơi ở vòng mới (ca d): lượt mất, đồng hồ của ghế sau chạy. Bỏ im là cách đọc duy nhất
+    không quyết gì thay người chơi; lượt và đồng hồ vẫn của ghế đó, nó tự chọn Xem / Tố / Úp.
 - **Ca còn sót** [SUY]: một ghế khác tố lại, và lượt quay về mình TRƯỚC khi bản thứ hai tới. Hai bản đi liền trong một lần gửi, nên ghế kia
   (người hay bot) phải nhận `701` và trả lời trong khe giữa hai khung. Nếu có, bản thứ hai làm đúng điều ô tự động của client sẽ làm ở
   lượt ấy (Theo hoặc Úp) ⇒ không cần chặn.
 - **Chỗ đặt**: `LiengRound.Handle` (`Platform.GameHost/Games/Lieng/LiengRound.cs:73-116`), trước `Round.Apply`. Đây là tầng game của host:
   không phải tầng bàn (seam đông cứng), không phải `ISocketDialect`. Luật thuần không đổi: R1, R2 chỉ quyết định một lệnh có tới luật hay
   không.
-  - Bật bằng một thuộc tính của dây Liêng đời B, chọn một lần trong `SocketDialects` (như `IPokerWire`, D1 của Poker). Không rẽ nhánh theo
-    tên cổng.
+  - Bật theo dây của bàn: `TableWireKind` chọn một lần trong `SocketDialects.TablesOf` (`SocketDialects.cs:130`), đọc một lần ở
+    `CardTableHosting` (`configuration.CardTablesWire()`, `CardTableHosting.cs:95`) và đưa vào `LiengGame(gameId, wire)` như Poker. Không
+    có kiểu `IPokerWire` nào: Poker cũng chọn bằng `TableWireKind` (lead cổng, Q2 15/12). Không rẽ nhánh theo tên cổng.
+  - **Đã làm (15/12, nhánh `portal/lieng-genb`)**: `LiengRound` giữ `_wire` và `_echoSeats` (tập ghế mang dấu, `ImmutableHashSet<int>`).
+    R2 ở `LiengRound.cs:139`, trước `Round.Apply`; R1 ở :150, chỉ khi luật trả `NotYourTurn`; đặt dấu ở :155 (lệnh của người chơi được
+    nhận); xoá dấu trong `Told` (:205-207) cho `state.TurnSeat`. `Elapsed` (nước máy, mở cược) và `709` chuyển tập đi nguyên.
+  - **Dấu không sống qua gì ngoài ván**: ván mới bắt đầu với tập rỗng (`Dealt`, :81-91). Trang vào lại (`202` có `re:true`) chỉ đọc
+    `ViewOf`, không đổi ván, nên không đổi dấu: lệnh đầu của ghế ở lượt kế vẫn được nhận vì lượt mới đã xoá dấu của nó. Host khởi động
+    lại thì không có ván nào chạy tiếp: lượt quét các epoch cũ huỷ-hoàn mọi ván dở (`TableHost.cs:324-345`), nên không có dấu nào phải
+    khôi phục.
   - Dây Sunwin: R1, R2 tắt, khung giữ nguyên byte. Lead: chưa có bằng chứng client Sunwin gửi đôi.
 - **Chốt kiểm** (Giai đoạn 2; PostgreSQL thật; dây đời B, JSON):
   - hai `705` liền nhau từ một socket sau một lần Tố ⇒ đúng một `701`, không khung `1`, sổ ghi một lần Theo. Đột biến bỏ R1 ⇒ có khung `1`
@@ -403,6 +418,7 @@ Như Sunwin (`../../HOP-DONG-LIENG.md` §8). Ô mới không mang lá:
 | `700.ps` | không lá nào (`uid`, `pi`) | cả bàn |
 | `202.ps[mình].cs` (vào lại) | người nhận | chỉ người nhận |
 | `202.ps[*].cs:[]` | không lá nào | người nhận `202` |
+| `200.p.cs:[]` | không lá nào | cả bàn trừ người ngồi |
 | `709.cs` | lá ghế đó tự lật | cả bàn |
 | `702.*.cs`, `*.rh` | tay lộ lúc kết ván | cả bàn |
 
@@ -515,3 +531,26 @@ mọi số nguyên ≤ 2^53 − 1, số tuyệt đối. Client tự tính đúng
 - e2e client thật hai cổng (Hitclub qua giao diện; Go88 qua dây tới khi có bản build mới, phiếu chung mục 7.5): một ván ba vòng có bật ô
   tự động (không popup "Chưa tới lượt"); một ván không ai đi nước nào (bài mình lật trên màn kết quả, không còn bảng ô tự động; L-L3);
   sau bản build có VL-1: mức trên cùng của danh sách Tố ở vòng 1 và ở `701` mở vòng 2, 3 ⇒ `701`, không popup; đối soát sổ cái sạch.
+
+**Trạng thái (15/12, nhánh `portal/lieng-genb` trên `cb05cd9b`; gói gửi lead cổng)**:
+- H1, H2, D1–D6 đã làm.
+  - Dây chọn bằng `TableWireKind` (§10.2): `LiengGame(gameId, wire)`, `CardTableHosting.cs:95`.
+  - Bảng gid đời B: `SocketDialects.cs:124` (5 ↔ 2005). Host Sunwin không có dòng nào tới 2005 (bài
+    `The_generation_b_wire_names_lieng_2005_by_the_clients_5_and_sunwins_wire_never_reaches_2005`).
+  - Khung: `LiengFrames` (dây Sunwin giữ nguyên byte), `LiengFrameTypes`, R1/R2 ở `LiengRound` (§10.2).
+  - Bot đọc `re` cả hai dạng (`1` và `true`, `LiengBotPlayer.cs:220-221`).
+- Mua chip khi vào bàn (`{m}` của JoinRoom) chạy cho 2005: bài PG `BuyInAtJoin` nay dùng 2005 thật, không còn bảng gid "chỉ cho test".
+- Chốt kiểm đã có:
+  - PG (`GenerationBTablesOnPostgresTests.Lieng.cs`), ba ván qua dây đời B JSON:
+    - (1) ba vòng: R1 (bản trùng của Xem, của Úp), R2 (ca d, khung `701` vàng), tố trên trần và tố −1 bị từ chối không ghi gì, tất tay;
+    - (2) tất tay vào nồi phụ: hai nồi, mỗi dòng `702` khớp sổ;
+    - (3) không ai cược được: `701` trần ngay trước `702`, `fP` là ghế đầu `lpi`.
+  - Ván chỉ Xem cả ba vòng: ở tầng luật (`ThreeBettingRoundsTests.cs:23`); trên PG chưa có bài riêng (bài 1 có vòng 1 chỉ Xem).
+  - Không PG: `LiengGenerationBFramesTests`, `LiengGenerationBTests`, `LiengTableRunTests` (ván ngẫu nhiên cả hai dây, hash vàng Sunwin giữ
+    nguyên), bot đọc ảnh chụp vào lại ở cả hai dây.
+  - Đột biến: xem NHAT-KY 15/12.
+  - e2e không trình duyệt (`e2e/genb-lieng-wire.mjs`, pha `cardswire`, `E2E_CARD_GID=5`), client ứng viên 15/12: Go88 và Hitclub mỗi
+    cổng 22 PASS, đối soát sạch. Ván ba vòng, mọi Xem / Theo gửi đôi như ô tự động, hai lần tố bị từ chối; đột biến tắt R1 ⇒ đỏ đúng bước R1.
+- Còn mở:
+  - e2e qua giao diện (Hitclub; Go88 sau bản build mới): ván có ô tự động, ván không ai đi nước nào (L-L3), VL-1 sau bản build.
+  - Mở 2005 trên cổng: việc của lead cổng.

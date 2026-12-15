@@ -3,6 +3,55 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Bàn game bài: Liêng 2005 trên dây đời B (nhánh `portal/lieng-genb`, mã sản phẩm + test + e2e)
+
+- **Việc** (phiếu làn Bàn game bài; plan lead cổng duyệt 15/12, bước 0–6): nối dây đời B cho Liêng bản ba vòng 2005, theo
+  `docs/cong/go88/HOP-DONG-LIENG.md` (D1–D6, H1–H2, L-L1…L-L5). Gói gửi lead cổng; mở 2005 trên cổng là việc của lead.
+- **Nghiệp vụ đổi** (chỉ dây đời B; dây Sunwin giữ nguyên byte, hash vàng `LiengTableRunTests` không đổi):
+  - gid client 5 ↔ 2005 (`SocketDialects.cs:124`). Host Sunwin không tới được 2005.
+  - Khung: `700.ps` dòng `{uid, pi:true}`; `202` có `a:""`, `cs:[]` ở mọi dòng không mang bài, `re:true`; `702` luôn có `fP` (ca không
+    nước đi: ghế đầu `lpi`, `pS` 3, không lặp trong `ps`), `iw = mX > 0`; `701` trần ngay trước `702` chỉ ở ca không nước đi.
+  - `200` (có người ngồi) mang dòng của `202` nên cũng có `cs:[]`. Client không đọc `cs` của `200` (HĐ §4, [ĐO]).
+  - Bỏ bản trùng của ô tự động (L-L1): R1 bỏ im lời "chưa tới lượt" của ghế mang dấu; R2 bỏ im `705` khi đã đủ mà lượt vẫn của ghế đó.
+    Dấu chỉ trong RAM của ván (`LiengRound._echoSeats`), ván mới bắt đầu rỗng; restart host huỷ-hoàn ván dở nên không có dấu phải giữ.
+  - Mức tố: không kẹp (Q1). Ngoài khoảng ⇒ khung `1` "Mức tố không hợp lệ." chỉ tới ghế đó, không ghi gì, lượt giữ nguyên.
+  - Mua chip khi vào bàn (`{m}` của JoinRoom) chạy cho 2005: bài PG `BuyInAtJoin` thôi dùng bảng gid "chỉ cho test".
+  - Tiền không đổi cách tính: luật, phế 2%, quyết toán bàn chip như Sunwin.
+- **Tệp chính**:
+  - `backend/src/Platform.Protocol/Lieng/LiengFrames.cs`;
+  - `backend/src/Platform.GameHost/Games/Lieng/` (`LiengFrameTypes.cs`, `LiengRound.cs`, `LiengGame.cs`, `LiengBotPlayer.cs`);
+  - `backend/src/Platform.GameHost/Games/CardTableHosting.cs`, `backend/src/Platform.GameHost/Realtime/Dialects/SocketDialects.cs`;
+  - test: `LiengGenerationBFramesTests.cs`, `Lieng/LiengGenerationBTests.cs`, `Tables/GenerationBTablesOnPostgresTests.Lieng.cs` (mới);
+  - e2e: `e2e/genb-lieng-wire.mjs` (mới), `e2e/genb-local.mjs` (`E2E_CARD_GID=5`).
+- **Kiểm**: (khôi phục sau đột biến bằng ghi tệp mới, so byte với bản gốc trong scratchpad; lượt xanh cuối trên build `--no-incremental`)
+  - Lượt xanh cuối: build `--no-incremental` của `Platform.GameHost.Tests` và `Platform.Architecture.Tests` 0 cảnh
+    báo; Arch 98/98; lớp Liêng + bot + `SteerableGamesTests` + `CardBotSightTableTests` (PG bật) 86/86, 0 bỏ qua;
+    `GenerationBTablesOnPostgresTests` 23/23 (cùng `LiengOnPostgresTests` ở lượt trước: 25/25); `CardBotTableTests` 10 lượt: 9 lượt
+    56/56 (lượt 6–10 liền nhau), lượt 5 đỏ một bài Phỏm (Cạm bẫy).
+  - Đột biến không PG (18 phép; mỗi phép chạy 54 bài của `LiengGenerationBFramesTests`, `LiengGenerationBTests`, `LiengTableRunTests`,
+    `LiengFramesTests`, `LiengGameTests`). Số bài đỏ:
+    - khung: bỏ `700.ps` 3; bỏ `cs:[]` 4; `re` 1 thay `true` 3; bỏ `iw` 5; dây Sunwin vẽ như đời B 17 (có hash vàng Sunwin); bỏ `fP`
+      ở ca không nước đi 1; `fP` lặp trong `ps` 11; bỏ `701` trần 1; `700` gửi bài ghế khác 10;
+    - R1/R2: tắt R1 3; dấu không bao giờ xoá 1; nước máy cũng đặt dấu 1; ván mới bắt đầu có dấu 2; R1 nuốt mọi lệnh của ghế mang dấu 1;
+      tắt R2 1; R2 nuốt mọi `705` đúng lượt 3; dây Sunwin cũng bỏ bản trùng 5;
+    - "R1 nuốt mọi lời từ chối của ghế mang dấu": 0 đỏ, là đột biến tương đương (Cạm bẫy).
+  - Đột biến PG (6 phép; mỗi phép 5 bài: ba ván Liêng trên PG, bảng gid đời B trên PG, bảng gid đời B không PG): bỏ dòng 5 ↔ 2005 4 đỏ;
+    5 trỏ về bản Sunwin 4; tắt R1 1; tắt R2 1; bỏ `fP` ở ca không nước đi 1; bỏ `701` trần 1.
+  - e2e `cardswire` gid 5 (client ứng viên 15/12; khoá 18699): Go88 22 PASS, Hitclub 22 PASS; mỗi lượt 9 nước, 8 nước gửi đôi, ba vòng,
+    hai lần tố bị từ chối; đối soát của worker sạch; công tắc 2005 đóng lại như lúc vào. Đột biến tắt R1 trên host ⇒ e2e Go88 đỏ đúng
+    bước R1 (7 khung `1` "Chưa tới lượt của bạn." tới client).
+  - Tải máy: các làn khác giữ CPU 85–100 %; e2e chạy sau cổng chờ CPU trung bình 30 s < 70 % (Go88: 68 % sau 24 lần nhìn, lúc chạy
+    40→90 %; Hitclub: 54 % sau 16 lần, lúc chạy 100→84 %, RAM trống 2,2–5 GB). Lượt cuối 09:45–10:10Z: CPU 43–99 %, RAM trống 3,2–3,4 GB, 8–22
+    tiến trình dotnet.
+- **Cạm bẫy / để ngỏ**:
+  - `Seen` của socket test là cả khung `[5,{…}]`, `Of(cmd)` mới là thân: so khung vàng với `Seen` phải có phong bì.
+  - Đột biến "R1 nuốt mọi lời từ chối" là tương đương: ghế mang dấu không bao giờ là `TurnSeat`, nên lời từ chối nào của nó cũng là
+    `NotYourTurn`. Thay bằng đột biến "nuốt mọi lệnh của ghế mang dấu ở đầu `Handle`" (đỏ).
+  - e2e qua giao diện (Hitclub; Go88 sau bản build mới), ca không nước đi qua giao diện và VL-1 sau bản build: chưa làm, báo lead.
+  - `CardBotTableTests.At_a_phom_table_the_bots_draw_eat_lay_and_throw…(skill: 2)` đỏ 1 lần trong 10 lượt (lúc CPU 99 %): ván kết khi mới
+    có bot 2002 và người 1001 đánh bài (`Assert.Superset` ở `CardBotTableTests.cs:951`). Gói không chạm Phỏm; chạy lại riêng 20/20 xanh.
+    Nghi ván kết sớm (Ù) như thắng trắng của Tiến Lên, chưa xác định: log không có khung của ván. Xem lại trong gói Phỏm.
+
 ## 2026-12-15 — Slot lớn đời B: Thần Tài 204 của Go88/Hitclub chạy trên máy 2204, bước 1 (nhánh `portal/slot-lon-2204`, mã sản phẩm + test)
 
 - **Việc** (plan `docs/cong/go88/THIET-KE-SLOT-LON.md` bước 1, lead cổng duyệt 15/12): dây đời B của Thần Tài.
