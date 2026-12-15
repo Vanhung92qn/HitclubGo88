@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json.Nodes;
 using Games.Lieng;
 using Platform.GameHost.Games.Lieng;
@@ -24,11 +26,16 @@ namespace Platform.GameHost.Tests.Lieng;
 /// here), every coin is where it was (main accounts, stacks and the house together), and the 702 says what the store
 /// wrote — each seat's chips, its net, its main balance with its chips.</item>
 /// </list>
+/// Sunwin's rounds are a golden record too: the SHA-256 of every frame every socket was told and of every settlement, pinned
+/// before the host took a second version of Liêng (Liêng step L2), so that Sunwin's tables play on byte for byte.
 /// </summary>
 public sealed class LiengTableRunTests
 {
     private const long Stake = 100;
     private const long Balance = 1_000_000;
+
+    /// <summary>The SHA-256 of Sunwin's run (gid 5), taken on the host before step L2; any change to what its sockets read shows here.</summary>
+    private const string SunwinRunSha256 = "81b96bb797e941de0f7fc934faf32118878c4d76df0d13d93e67c3704799d5ad";
 
     private static readonly TimeSpan Countdown = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan Squeeze = TimeSpan.FromMilliseconds(10_500);
@@ -168,9 +175,10 @@ public sealed class LiengTableRunTests
     public async Task Rounds_at_random_tell_each_socket_only_the_cards_it_may_see_and_pay_what_the_rules_say()
     {
         var seen = new Dictionary<string, int>();
+        using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         for (var table = 0; table < Tables; table++)
         {
-            await using var run = await RandomTable.OpenAsync(20261027 + table, seen);
+            await using var run = await RandomTable.OpenAsync(20261027 + table, seen, digest);
             await run.PlayAsync(RoundsATable);
         }
 
@@ -180,6 +188,9 @@ public sealed class LiengTableRunTests
         {
             Assert.True(seen.GetValueOrDefault(what) > 0, $"no table saw a {what}");
         }
+
+        var actual = Convert.ToHexStringLower(digest.GetHashAndReset());
+        Assert.True(actual == SunwinRunSha256, $"Sunwin's tables hash to {actual} over {seen.GetValueOrDefault("round")} rounds, frozen {SunwinRunSha256}");
     }
 
     /// <summary>One table of the random run, and its checks.</summary>
@@ -188,25 +199,27 @@ public sealed class LiengTableRunTests
         private readonly TableWorld _world;
         private readonly Random _random;
         private readonly Dictionary<string, int> _seen;
+        private readonly IncrementalHash _digest;
         private readonly Dictionary<long, TestSeat> _current = [];
         private readonly List<(long Player, TestSeat Seat)> _sockets = [];
         private readonly Dictionary<RecordingWatch, int> _scanned = [];
         private long _total;
         private long _nextPlayer = 2_000;
 
-        private RandomTable(TableWorld world, Random random, Dictionary<string, int> seen)
+        private RandomTable(TableWorld world, Random random, Dictionary<string, int> seen, IncrementalHash digest)
         {
             _world = world;
             _random = random;
             _seen = seen;
+            _digest = digest;
             _total = world.Store.Total;
         }
 
-        public static async Task<RandomTable> OpenAsync(int seed, Dictionary<string, int> seen)
+        public static async Task<RandomTable> OpenAsync(int seed, Dictionary<string, int> seen, IncrementalHash digest)
         {
             var random = new Random(seed);
             var world = await WorldAsync(new SeededRandom(seed), seats: random.Next(2) == 0 ? 5 : 9);
-            var table = new RandomTable(world, random, seen);
+            var table = new RandomTable(world, random, seen, digest);
             for (var i = 2 + random.Next(Math.Min(world.Places, 5) - 1); i > 0; i--)
             {
                 await table.SitAsync();
@@ -403,6 +416,8 @@ public sealed class LiengTableRunTests
                 Assert.Equal(outcome.Seats.Select(seat => (seat.Seat, seat.Net, seat.RakePaid)), truth.Settle.Seats.Select(seat => (seat.Seat, seat.Net, seat.Rake)));
                 Assert.Equal((outcome.Collected, outcome.Rake), (truth.Settle.Collected, truth.Settle.Rake));
                 Assert.Equal(_total, _world.Store.Total);
+                _digest.AppendData(Encoding.UTF8.GetBytes(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                    $"round {truth.Settle.RoundId} hold {truth.Hold.Hold} collected {truth.Settle.Collected} rake {truth.Settle.Rake} {string.Join(' ', truth.Settle.Seats.Select(seat => $"{seat.Seat}:{seat.Net}:{seat.Rake}"))}\n")));
                 var playerOf = truth.Hold.Seats.ToDictionary(seat => seat.Seat, seat => seat.PlayerId);
                 foreach (var dealt in record.Setup.Deal.Hands)
                 {
@@ -437,6 +452,7 @@ public sealed class LiengTableRunTests
                 var frames = seat.Watch.Frames;
                 for (var at = _scanned.GetValueOrDefault(seat.Watch); at < frames.Count; at++)
                 {
+                    _digest.AppendData(seat.Watch.JsonBytes[at]);
                     Scan(player, frames[at], hands, turnedUp, shown);
                 }
 
