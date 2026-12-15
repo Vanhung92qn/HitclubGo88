@@ -68,6 +68,8 @@ Mục mới nhất ở trên cùng.
   - Production và hai cổng đều có lượt 5 phút một ⇒ lượt đầu sau deploy M5b đọc ~2 giờ như cũ.
   - Lượt hỏng không dời cửa sổ ⇒ mọi lượt sau cũng đọc rộng như vậy và cũng hỏng, cho tới khi có người xử lý.
   - Lượt hỏng vẫn hiện trên trang Vận hành; không có ván nào bị bỏ qua trong im lặng.
+  - Lead cổng nhận rủi ro này cho gói M5b (15/12), điều kiện: ghi việc sau (đường gỡ cho người vận hành, hoặc đọc bù theo đoạn) ⇒ hợp
+    đồng MD5 §11 mục 6. CHƯA làm.
 - 🔴 2100 vẫn ĐÓNG.
 
 ## 2026-12-15 — Live đời B: bài *Guests* C5 không còn phụ thuộc giờ chạy (nhánh `portal/live-genb`, chỉ sửa test)

@@ -508,6 +508,18 @@ Không khác ở dây MD5. `diff` ngày 2026-12-14:
    xuất: giữ `1015 {2007}` thừa sau `2011`; gửi dòng 101 với `J` 0; không đệm `lRs`.
 5. **Nút cược khoá 3 s sau khi bị từ chối** (mục 2): ĐÃ ĐO ở M3d — bấm sau 1 s không gửi, sau 3,3 s gửi lại; client tự mở lại ⇒ không
    vá. Khó chịu thì vá client theo §9 của phiếu chung (ghi "người chơi thấy gì khác"), không cần hỏi chủ.
+6. **Cửa sổ đối soát quá rộng thì lượt hỏng mãi** (việc sau của M5b; lead cổng nhận rủi ro cho gói M5b ngày 15/12, kèm điều kiện ghi việc
+   này; CHƯA làm). Xem mục 12, phần Đối soát.
+   - Rủi ro: worker tắt nhiều ngày, hoặc bảng lượt rỗng (đọc tới 30 ngày P7b giữ) ⇒ câu kiểm có thể vượt 2 phút
+     (`LedgerReconciler.StatementTimeout`) ⇒ lượt hỏng. Lượt hỏng không dời cửa sổ ⇒ mọi lượt sau cũng hỏng. Không ván nào bị bỏ qua trong
+     im lặng (lượt hỏng hiện trên trang Vận hành), nhưng đối soát định kỳ ngừng kiểm cho tới khi có người gỡ.
+   - Cách gỡ, chọn một:
+     - (a) đường cho người vận hành: lệnh `reconcile` một lần của worker, chạy với thời hạn dài hơn cho riêng lần đó. Lệnh hiện tại
+       (`ReconcileCommand`) KHÔNG ghi `report.reconcile_run` và dùng cùng giới hạn 2 phút ⇒ phải thêm cả hai, nếu không chạy xong vẫn
+       không dời được cửa sổ;
+     - (b) đọc bù theo đoạn: mỗi lượt chỉ đọc một đoạn giới hạn, tính từ lượt chạy xong cuối, rồi ghi tới đâu đã đọc; đoạn sau ở lượt kế.
+   - Hai ghi chú Live cùng hình dạng cửa sổ (`LedgerReconciler.Live.cs`, hai ghi chú cược sau kết quả hoàn và sau khi Dealer khoá) để
+     ngoài M5b theo lead: chúng chỉ đo độ trễ relay, không có tiền.
 
 ## 12. Quản trị
 
