@@ -96,6 +96,12 @@ internal sealed class TableDirectory : ITableStaging, IDisposable
     /// <summary>A game this host serves tables of, or null.</summary>
     public ITableGame? Game(int gameId) => _games.GetValueOrDefault(gameId);
 
+    /// <summary>
+    /// Whether <paramref name="gameId"/>'s switch is open, as the host last read it (<see cref="TableServices.GameIsOpen"/>: its
+    /// <see cref="GameSwitchCache"/>, a second or two old; a game never read is closed): what a booking and a new seat are let in on.
+    /// </summary>
+    public bool GameIsOpen(int gameId) => _services.GameIsOpen(gameId);
+
     public TableActor? Find(long tableId) => _tables.TryGetValue(tableId, out var held) ? held.Table : null;
 
     /// <summary>The players seated or with a place kept at the tables open now, as each table's glance says. Any thread.</summary>

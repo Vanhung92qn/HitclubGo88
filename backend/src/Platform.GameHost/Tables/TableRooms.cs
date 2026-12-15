@@ -18,6 +18,11 @@ namespace Platform.GameHost.Tables;
 /// names a table's own id is accepted or its socket is closed, never refused: its page may be AT the table, where the
 /// answer is not read and a refusal leaves the table blank for good (docs/HOP-DONG-TIEN-LEN.md §3.1). A leave is answered
 /// "left", refused with the one sentence the client knows, or its socket is closed.</para>
+/// <para>A game whose switch is closed (<see cref="TableDirectory.GameIsOpen"/>: the host's read of it, a game never read is closed)
+/// books no place and seats nobody new: a booking — of a pool or of a table — and a join of a pool or of a booked table are refused
+/// with <see cref="TableWords.GameClosed"/> before anything is read, kept or written; no table is opened for them. A seat already
+/// taken is not asked: its join back and the booking of its own table go on as before, and the round it plays is played out
+/// (docs/cong/go88/HOP-DONG-BAN-CHOI.md §2.10).</para>
 /// </remarks>
 /// <param name="slotIsReady">
 /// Whether another table server's slot holds its tables and answers sockets now (held, swept, a fresh heartbeat): what a
@@ -194,6 +199,11 @@ internal sealed class TableRooms(
             return new RoomBooking.Refused(TableWords.Busy);
         }
 
+        if (Closed(game))
+        {
+            return new RoomBooking.Refused(TableWords.GameClosed);
+        }
+
         var player = request.Session.PlayerId;
         var stake = game.Rules.Stakes[number.StakeIndex];
         if (await ReadToSitAsync(player, game, stake, number.Seats, cancellationToken) is { Standing: null, Refusal: var refusal })
@@ -225,6 +235,11 @@ internal sealed class TableRooms(
         {
             // Its own seat: "booked" as it is, and nothing kept — the page's JoinRoom is a join back, its chips what they are.
             return new RoomBooking.Booked(ticket, policy.Booking);
+        }
+
+        if (Closed(game))
+        {
+            return new RoomBooking.Refused(TableWords.GameClosed);
         }
 
         if (await ReadToSitAsync(player, game, table.Stake, table.Places, cancellationToken) is { Standing: null, Refusal: var refusal })
@@ -335,9 +350,9 @@ internal sealed class TableRooms(
     {
         var player = request.Session.PlayerId;
         var table = booking.Table;
-        var (standing, refusal) = directory.Game(table.GameId) is { } game
-            ? await ReadToSitAsync(player, game, table.Stake, table.Places, cancellationToken)
-            : (null, TableWords.TableGone);
+        var (standing, refusal) = directory.Game(table.GameId) is not { } game ? (null, TableWords.TableGone)
+            : Closed(game) ? (null, TableWords.GameClosed)
+            : await ReadToSitAsync(player, game, table.Stake, table.Places, cancellationToken);
         if (standing is null)
         {
             table.TryPost(new Release(player, booking.Reservation.Id));
@@ -385,6 +400,11 @@ internal sealed class TableRooms(
             return new RoomJoin.Refused(TableWords.Busy);
         }
 
+        if (Closed(game))
+        {
+            return new RoomJoin.Refused(TableWords.GameClosed);
+        }
+
         var player = request.Session.PlayerId;
         var stake = game.Rules.Stakes[number.StakeIndex];
         var (standing, refusal) = await ReadToSitAsync(player, game, stake, number.Seats, cancellationToken);
@@ -410,6 +430,13 @@ internal sealed class TableRooms(
 
         return new RoomJoin.Refused(TableWords.Busy);
     }
+
+    /// <summary>
+    /// The game's switch is closed, as this host last read it (<see cref="TableDirectory.GameIsOpen"/>): no new place, no new seat.
+    /// Asked first at every way in that a seat already taken does not use — the booking of a pool or of another's table, the join of a
+    /// pool or of a booked table —, so that a closed game reads, keeps and writes nothing (the root lead's package A, 2026-12-15).
+    /// </summary>
+    private bool Closed(ITableGame game) => !directory.GameIsOpen(game.GameId);
 
     /// <summary>
     /// Where the player stands, read for a join or a booking into a pool — and what refuses it early, on that read (the

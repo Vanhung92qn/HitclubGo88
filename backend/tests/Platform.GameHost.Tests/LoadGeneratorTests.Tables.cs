@@ -86,6 +86,8 @@ public sealed partial class LoadGeneratorTests
             var switched = await store.SwitchServingAsync(1, TimeSpan.FromMinutes(10), "test", Ct);
             Assert.True(switched is ServingSwitch.Switched or ServingSwitch.AlreadyServing, $"The switch to slot 1 answered {switched}.");
             await UntilAsync(() => Task.FromResult(tables.TakesNewSeats), "Slot 1 never served.");
+            // The host's own read of the switch, every 2 s: what a new seat is let in on.
+            await UntilAsync(() => Task.FromResult(Services.GetRequiredService<GameSwitchCache>().IsOpen(TienLenWire.GameId)), "The host never read the switch open.");
         }
 
         /// <summary>Until <paramref name="there"/>: a wait in real time, with patience and no meaning.</summary>

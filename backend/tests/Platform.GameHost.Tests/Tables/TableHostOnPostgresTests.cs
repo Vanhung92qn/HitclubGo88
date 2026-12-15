@@ -88,6 +88,9 @@ public sealed class TableHostOnPostgresTests(PostgresFixture fixture)
         Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(TienLenWire.GameId, open: true, "the operator", null, Ct));
         await SwitchAsync(db, to: 1);
         await host.AdvanceUntilAsync(() => Task.FromResult(host.Services.GetRequiredService<TableHost>().TakesNewSeats), TableHost.BeatEvery * 2, "Slot 1 never served.");
+        // The host's own read of the switch, every 2 s: what a new seat is let in on.
+        await host.AdvanceUntilAsync(
+            () => Task.FromResult(host.Services.GetRequiredService<GameSwitchCache>().IsOpen(TienLenWire.GameId)), GameSwitchCache.Period * 3, "The host never read the switch open.");
         var (first, second) = (await host.SignUpAsync("slice001", "sliceshow1"), await host.SignUpAsync("slice002", "sliceshow2"));
         using var owner = await host.LogInAsync(first, json: false);
         using var guest = await host.LogInAsync(second, json: true);

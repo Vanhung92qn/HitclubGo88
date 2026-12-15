@@ -668,6 +668,65 @@ public sealed class TableHostTests
         Assert.Equal(SlotPathAnswer.HoldLogIn, bench.Host.AnswerFor(Slot));
     }
 
+    // ---- The games' switches at the way in (the root lead's package A, 2026-12-15).
+
+    /// <summary>
+    /// A host whose every read of the games' switches fails from its start has read none of them open: to it every game is closed
+    /// (<see cref="GameSwitchCache"/>: a game never read is closed; a brake that fails, closes). A join of a pool is refused with the
+    /// closed game's words before anything is read, kept or written: no standing read, no table opened, no seat. Once the switch is
+    /// read open the same join seats; once it is read closed again, a booking of that table, a join of the pool and the booking of a
+    /// pool are refused alike — while the player already seated there comes back to its seat and books its own table as before.
+    /// </summary>
+    [Fact]
+    public async Task A_game_whose_switch_the_host_never_read_open_books_and_seats_nobody_new_and_a_seat_already_taken_keeps_its_way_back()
+    {
+        await using var bench = new Bench();
+        bench.Switches.Throws = new TimeoutException("no answer");
+        await bench.OpenAsync();
+        await bench.AdvanceUntilAsync(() => bench.Host.TakesNewSeats, TableHost.BeatEvery * 2);
+        var calls = bench.Store.Calls.Count;
+
+        Assert.Equal(TableWords.GameClosed, Assert.IsType<RoomJoin.Refused>(await bench.JoinAsync(1001)).Words);
+        Assert.DoesNotContain(bench.Store.Calls.Skip(calls), call => call.What is "standing" or "open table" or "seat");
+        Assert.Equal(0, bench.Host.Serving!.Directory.Count);
+
+        // The database answers again: the switch is read open, and the same join seats.
+        bench.Switches.Throws = null;
+        await bench.AdvanceUntilAsync(() => bench.Cache.IsOpen(LowCardPays.Id), GameSwitchCache.Period * 3);
+        var seated = Assert.IsType<RoomJoin.Joined>(await bench.JoinAsync(1001));
+        var tableId = seated.Binding.TableId;
+
+        // While the game is open, 1004 books the table's other place.
+        bench.Store.Fund(1004, 1_000_000);
+        var booked = RoomIdentity.SessionOf(1004);
+        Assert.IsType<RoomBooking.Booked>(await bench.Rooms.BookAsync(new RoomBookRequest(booked, tableId), Ct));
+        await bench.QuietAsync(tableId);
+        Assert.Equal([1004L], bench.Host.Serving!.Directory.Find(tableId)!.Glance.Reserved);
+
+        // The operator closes the game: read closed, it books and seats nobody new — the place booked before it closed is
+        // refused at its JoinRoom and given back.
+        bench.Switches.Open[LowCardPays.Id] = false;
+        await bench.AdvanceUntilAsync(() => !bench.Cache.IsOpen(LowCardPays.Id), GameSwitchCache.Period * 3);
+        calls = bench.Store.Calls.Count;
+        Assert.Equal(TableWords.GameClosed, Assert.IsType<RoomJoin.Refused>(
+            await Task.Run(() => bench.Rooms.JoinAsync(new RoomJoinRequest(booked, tableId, new RecordingWatch(bench.Time)), Ct).AsTask(), Ct)).Words);
+        await bench.QuietAsync(tableId);
+        bench.Store.Fund(1002, 1_000_000);
+        var other = RoomIdentity.SessionOf(1002);
+        Assert.Equal(TableWords.GameClosed, Assert.IsType<RoomBooking.Refused>(await bench.Rooms.BookAsync(new RoomBookRequest(other, tableId), Ct)).Words);
+        Assert.Equal(TableWords.GameClosed, Assert.IsType<RoomJoin.Refused>(await bench.JoinAsync(1002)).Words);
+        Assert.Equal(TableWords.GameClosed, Assert.IsType<RoomJoin.Refused>(await bench.JoinAsync(1003, createNew: true)).Words);
+        Assert.DoesNotContain(bench.Store.Calls.Skip(calls), call => call.What is "standing" or "open table" or "seat");
+        Assert.Equal(1, bench.Host.Serving!.Directory.Count);
+        Assert.Empty(bench.Host.Serving.Directory.Find(tableId)!.Glance.Reserved);
+
+        // The seated player: its booking of its own table is "booked" as it is, its join by the table's id a join back.
+        var own = RoomIdentity.SessionOf(1001);
+        Assert.IsType<RoomBooking.Booked>(await bench.Rooms.BookAsync(new RoomBookRequest(own, tableId), Ct));
+        Assert.Equal(tableId, Assert.IsType<RoomJoin.Joined>(
+            await Task.Run(() => bench.Rooms.JoinAsync(new RoomJoinRequest(own, tableId, new RecordingWatch(bench.Time)), Ct).AsTask(), Ct)).Binding.TableId);
+    }
+
     // ---- The games' switches as the host reads them.
 
     [Fact]
@@ -744,11 +803,10 @@ public sealed class TableHostTests
             Slots = new ScriptedSlots(Store) { Door = () => (Host!.AnswerFor(Slot), Store.Calls.Any(call => call.What == "open table")) };
             var metrics = new TableMetrics(_meters);
             Meter = new MeterRecorder(metrics.Meter);
-            var switches = new ScriptedSwitches();
-            switches.Open[LowCardPays.Id] = true;
-            switches.Open[TakeTurns.Id] = true;
+            Switches.Open[LowCardPays.Id] = true;
+            Switches.Open[TakeTurns.Id] = true;
             ITableGame[] games = [new LowCardPays(), new TakeTurns()];
-            var cache = new GameSwitchCache(switches, games.Select(game => game.GameId), Time, Log);
+            var cache = Cache = new GameSwitchCache(Switches, games.Select(game => game.GameId), Time, Log);
             Writer = new RegistryWriter(Registry, row => Host!.HeldAs(row), RetryJitter.None, Time, TablePolicy.Default, metrics, Log);
             var services = new TableServices(
                 Store, new RoundIdPool(Store, RetryJitter.None, Time, Log), new TableClock(Time), new ScriptedRandom(7, 3, 11, 5), Writer, RetryJitter.None, Time,
@@ -780,11 +838,22 @@ public sealed class TableHostTests
 
         public TableHostRooms Rooms { get; }
 
-        /// <summary>The host starts and its slot is swept: the door is open.</summary>
+        /// <summary>The games' switches as the test sets them: both toy games open, unless it says otherwise before <see cref="OpenAsync"/>.</summary>
+        public ScriptedSwitches Switches { get; } = new();
+
+        /// <summary>The host's own read of the switches, every <see cref="GameSwitchCache.Period"/>: what a booking and a new seat are let in on.</summary>
+        public GameSwitchCache Cache { get; }
+
+        /// <summary>
+        /// The host starts and its slot is swept: the door is open — and the host has read both games' switches once, unless the
+        /// test made every read of them fail.
+        /// </summary>
         public async Task OpenAsync()
         {
             await Host.StartAsync(Ct);
             await StagedClock.InRealTimeAsync(() => Host.Serving is not null, () => "The slot's door never opened.");
+            await StagedClock.InRealTimeAsync(
+                () => Switches.Throws is not null || (Cache.Known(LowCardPays.Id) && Cache.Known(TakeTurns.Id)), () => "The host never read the games' switches.");
         }
 
         /// <summary>A JoinRoom into the pool of the toy game, as a socket's work loop passes it on.</summary>

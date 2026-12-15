@@ -80,6 +80,11 @@ khác, các mục sau nói đủ.
 - **`307` (server, 2026-10-28):** bể của mức **cao nhất** có `mMBI` nằm trong ví, bàn 5 ghế (cỡ đầu tiên — client không gửi `Mu`);
   không mức nào đủ ⇒ `mgs` câu a "Bạn cần tối thiểu X để vào bàn mức cược Y." với mức thấp nhất (`THIET-KE-VI-BAN.md` cuối §13).
 - [ĐỊNH NGHĨA] `315` cho bàn đã đầy / đã đóng / không có: `[5,{cmd:1, mgs}]` (toast — TVC:445).
+- **Game đóng** (công tắc `game.game_switch`, như host đọc gần nhất; thêm 2026-12-15, gói A của lead gốc): `315` vào bể hoặc vào bàn
+  ⇒ `[5,{cmd:1, mgs:"Game đang tạm dừng để bảo trì. Vui lòng quay lại sau."}]` (câu b, `HOP-DONG-TIEN-LEN.md` §12); JoinRoom vào bể hoặc
+  của một chỗ đã đặt ⇒ `[3,false,0,0,` câu b `]`. Không mở bàn, không giữ chỗ, không ghi gì. Người đã ngồi giữ như cũ: ván đang chơi
+  chơi hết, `315` / JoinRoom của chính bàn mình trả như trước. Chung mọi game bàn của Sunwin (`TableRooms`); đời B cùng chỗ chặn
+  (`docs/cong/go88/HOP-DONG-BAN-CHOI.md` §2.10).
 
 ## 3. Vào phòng, rời phòng
 

@@ -249,15 +249,23 @@ không dùng. Khung không có `gid`: ánh xạ `ClientGameIdOf` của `BookRoom
 Không đổi `BookRoomCommand`, `TableRooms` hay khung nào. Bài PostgreSQL ở `GenerationBTablesOnPostgresTests.Booking.cs`:
 - đặt từ `ri` của 307 ⇒ đúng khung 315 ⇒ join `{m: mMBI}` ⇒ 202 `gS` 1 ⇒ 699; 316 trả chỗ;
 - người bị cấm chơi Poker ⇒ `[5,{cmd:1,mgs:"Bạn đang bị tạm ngưng chơi game này."}]`, không giữ chỗ, 0 dòng sổ;
-- công tắc đóng: xem giới hạn bên dưới.
+- công tắc đóng: xem "Game đóng" bên dưới.
 
-🔴 **Giới hạn (lead cổng chốt phương án B cho P2, 15/12).** Game ĐÓNG vẫn đặt chỗ và vẫn mở bàn rỗng qua 315 và qua `[3,…]` vào pool:
-- `BookRoomCommand` và `TableRooms.BookAsync` / `JoinAsync` không đọc công tắc. Hai dây như nhau, vì dùng chung một bộ xử lý.
-- Tiền và ván vẫn bị chặn:
-  - mua chip bị từ chối bằng chữ "Game đang tạm dừng để bảo trì. Vui lòng quay lại sau." (`BuyInRefusal.GameClosed`, `TableActor.Stack.cs:138`);
-  - ván không mở (`HoldRefusal.GameClosed`);
-  - 0 dòng sổ, 0 dòng `card_round` (bài PostgreSQL ở trên).
-- Chặn ở 315 và `[3]` cho cả hai dây là một gói riêng: lead gốc duyệt phương án A ngày 15/12, làm sau P2.
+**Game đóng — chặn ở 315 và `[3]` (gói A, lead gốc duyệt 15/12; cả hai dây, cùng một chỗ).** `TableRooms` hỏi công tắc mà host đọc gần
+nhất (`TableDirectory.GameIsOpen` ⇒ `GameSwitchCache`, cũ một hai giây; game chưa đọc lần nào là ĐÓNG) trước khi đọc, giữ hay ghi bất cứ gì:
+- 315 vào bể hoặc vào một bàn ⇒ `TableFrames.Error(TableWords.GameClosed)` = `[5,{cmd:1,mgs:"Game đang tạm dừng để bảo trì. Vui lòng quay
+  lại sau."}]` (toast ở BS, như mọi lời từ chối 315 ở trên);
+- `[3,…]` vào bể, và `[3,…]` của một chỗ đã đặt trước khi game đóng ⇒ khung từ chối của chính JoinRoom `[3,false,0,0,"Game đang tạm dừng để
+  bảo trì. Vui lòng quay lại sau."]` (`TableFrames.JoinRefused`; đời B hiện popup `t[4]`, §2.8), không phải `cmd 1`. Chỗ đã đặt được trả lại (bài
+  `TableHostTests.A_game_whose_switch_the_host_never_read_open…`).
+- Không mở bàn, không giữ chỗ, không ghi gì: 0 dòng `card_table` / `card_seat` / `card_round`, 0 chỗ giữ, 0 dòng sổ (bài PostgreSQL
+  `A_closed_poker_books_no_place…` đời B và `A_closed_poker_on_sunwins_wire…` Sunwin JSON + MessagePack).
+- **Người đã ngồi giữ hành vi hôm nay**: ván đang chơi chơi hết và quyết toán; 315 của chính bàn mình trả "đã đặt" như cũ; `[3]` của chính
+  bàn mình là "vào lại". Ván sau không mở (`HoldRefusal.GameClosed`, như trước gói A). Bài: `Poker_closed_under_a_round_in_play…`.
+
+Mã: `TableRooms.Closed` (`backend/src/Platform.GameHost/Tables/TableRooms.cs`), gọi ở `BookPoolAsync`, `BookTableAsync` (sau nhánh "ghế của
+chính mình"), `JoinBookedAsync`, `JoinPoolAsync`. `JoinBackAsync` không đổi. Trước gói A (P2, phương án B), game đóng vẫn đặt được chỗ và mở
+bàn rỗng; tiền và ván đã bị chặn từ trước.
 
 ## 3. Trong bàn
 
@@ -401,7 +409,7 @@ game không phục vụ (như `SlotWireTable`, `backend/src/Platform.GameHost/Ga
 | khung 3 | trùng | không |
 | khung 8 | client không gửi (§2.6) | không phục vụ |
 | `[3]` trả lời | trùng | không |
-| 315 đặt phòng, 316 huỷ (5/6/7) | trùng mọi ô; đời B không dùng `tfb` (§2.10) | đăng ký trên dây đời B (đã làm 15/12) |
+| 315 đặt phòng, 316 huỷ (5/6/7) | trùng mọi ô; đời B không dùng `tfb` (§2.10) | đăng ký trên dây đời B (đã làm 15/12); game đóng chặn ở 315 và `[3]`, cả hai dây (gói A, 15/12) |
 | `[4]` trả lời | khác ở "server lấy ghế kèm lời" | `t[2] = 2` theo phương ngữ |
 | 202 `gS` đang chơi | **3 ⇒ 4** | theo phương ngữ |
 | 202 `re` | **`1` ⇒ `true`** | theo phương ngữ |

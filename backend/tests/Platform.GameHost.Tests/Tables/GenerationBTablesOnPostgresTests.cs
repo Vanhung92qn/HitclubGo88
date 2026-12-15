@@ -402,7 +402,8 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
 
         /// <summary>
         /// Opened, the game's switch opened as an operator opens it (2002 unless named) — or left as it came in, closed, when
-        /// <paramref name="open"/> is false — and its slot made to serve.
+        /// <paramref name="open"/> is false — its slot made to serve, and the switch read so by the host itself (its
+        /// <see cref="GameSwitchCache"/>, every 2 s): what a booking and a new seat are let in on.
         /// </summary>
         public async Task ServeAsync(int gameId = SamLocVariants.PairStraightsGameId, bool open = true)
         {
@@ -417,6 +418,17 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
             Assert.True(switched is ServingSwitch.Switched or ServingSwitch.AlreadyServing, $"The switch to slot {slot} answered {switched}.");
             var host = Services.GetRequiredService<TableHost>();
             await AdvanceUntilAsync(() => Task.FromResult(host.TakesNewSeats), TableHost.BeatEvery * 2, $"Slot {slot} never served.");
+            await ReadSwitchAsync(gameId, open);
+        }
+
+        /// <summary>Until the host's own read of <paramref name="gameId"/>'s switch (<see cref="GameSwitchCache"/>, every 2 s) says <paramref name="open"/>.</summary>
+        public Task ReadSwitchAsync(int gameId, bool open)
+        {
+            var switches = Services.GetRequiredService<GameSwitchCache>();
+            return AdvanceUntilAsync(
+                () => Task.FromResult(switches.Known(gameId) && switches.IsOpen(gameId) == open),
+                GameSwitchCache.Period * 3,
+                $"The host never read game {gameId}'s switch {(open ? "open" : "closed")}.");
         }
 
         public async Task<SignedIn> SignUpAsync(string username, string displayName)
