@@ -1,11 +1,15 @@
 using System.Net.WebSockets;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
+using Platform.Core.Identity;
+using Platform.Core.Live;
 using Platform.GameHost.Games.Live.GenerationB;
+using Platform.GameHost.Games.Live.Shell;
 using Platform.GameHost.Games.TaiXiu.LiveBigSmall;
 using Platform.GameHost.Games.XocDia.LiveSevenGates;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Live;
+using Platform.Infrastructure.Games.Live.Money;
 using Platform.Protocol.Live;
 
 namespace Platform.GameHost.Tests;
@@ -154,6 +158,40 @@ public sealed partial class SocketGatewayTests
         Assert.Equal(before, await LedgerBalancesAsync(host, tipper.PlayerId));
     }
 
+    /// <summary>
+    /// A tip nobody knows the fate of (CLAUDE.md §3.2 rule 10: the database lost around its COMMIT, say) is answered with NOTHING — never
+    /// "refused", never sent again: here the desk took it and then could not tell, and the room's line and the ledger tell what it was.
+    /// </summary>
+    [Fact]
+    public async Task A_gen_B_live_tip_nobody_knows_the_fate_of_is_answered_with_nothing()
+    {
+        await using var host = await GenerationBHostAsync(services: services => services
+            .AddSingleton(TimeProvider.System)
+            .AddSingleton<ILiveBetDesk>(provider => new TipsOfUnknownFate(ActivatorUtilities.CreateInstance<LiveBetDesk>(provider))));
+        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(TaiXiuLiveGenB, open: true, "the tests", "open for the tests", Ct));
+        var feed = new LiveFakeFeed(new LiveRoundStore(host.Db.App), TimeProvider.System);
+        var narrator = host.Services.GetRequiredService<LiveGenerationBNarrator<TaiXiuLiveBigSmallGame>>();
+        var session = feed.NextSessionId();
+        await feed.OpenAsync(TaiXiuLiveGenB, session, TimeSpan.FromMinutes(1), Ct);
+        await UntilLiveAsync(() => narrator.Open && narrator.LastTold is { View.Table.Dealer.SessionId: var told } && told == session ? narrator : null);
+
+        var tipper = await host.SignUpAsync("gbtip05", "gbtipshow5");
+        var (page, _) = await JoinTaiXiuLiveGenBAsync(host, tipper);
+        using var tipperPage = page;
+        await SendTextAsync(page, TaiXiuLiveGenBTip("""[{"eId":2,"q":1}]"""));
+        var answered = await GenerationBLiveUntilAsync(page, 15011, TaiXiuLiveGenBFrame("""{"cmd":15011}"""));
+        Assert.DoesNotContain(answered, frame => frame["cmd"]!.GetValue<long>() is 1 or 15017);
+
+        // Taken all the same: the room tells it, the ledger holds it once.
+        if (!answered.Exists(frame => frame["cmd"]!.GetValue<long>() == 15008 && frame["c"]?.GetValue<long>() == LiveGenerationBWire.TipLine))
+        {
+            await UntilGenerationBLiveAsync(page, 15008, frame => frame["c"]?.GetValue<long>() == LiveGenerationBWire.TipLine);
+        }
+
+        Assert.Equal(1L, await TipsOfAsync(host, tipper.PlayerId));
+        Assert.Equal(Grant - 2_000, await MainBalanceAsync(host, "gbtip05"));
+    }
+
     private static string TaiXiuLiveGenBTip(string gifts, string dealer = "FAKE", long dealerId = -2) =>
         TaiXiuLiveGenBFrame($$"""{"cmd":15017,"eIds":{{gifts}},"sid":1,"aid":1,"dN":"{{dealer}}","dI":{{dealerId}}}""");
 
@@ -187,6 +225,42 @@ public sealed partial class SocketGatewayTests
 
         Assert.Fail($"No {cmd} in 200 frames.");
         return null!;
+    }
+
+    /// <summary>The core's desk, whose every tip is asked and then told as of no known fate: what a desk that lost the database at its COMMIT says.</summary>
+    private sealed class TipsOfUnknownFate(ILiveBetDesk desk) : ILiveBetDesk
+    {
+        public LiveTableView? TableOf(short gameId) => desk.TableOf(gameId);
+
+        public Task<LiveTableView> WaitForChangeAsync(short gameId, long sinceVersion, CancellationToken cancellationToken) =>
+            desk.WaitForChangeAsync(gameId, sinceVersion, cancellationToken);
+
+        public Task<LiveDeskAnswer> BetAsync(short gameId, long playerId, long loginId, IReadOnlyList<LiveBetLine> lines, CancellationToken cancellationToken) =>
+            desk.BetAsync(gameId, playerId, loginId, lines, cancellationToken);
+
+        public Task<LiveRequestFate> ReadRequestAsync(short gameId, long playerId, long roundId, Guid requestId, CancellationToken cancellationToken) =>
+            desk.ReadRequestAsync(gameId, playerId, roundId, requestId, cancellationToken);
+
+        public Task<LivePlayerStanding> StandingAsync(long roundId, long playerId, CancellationToken cancellationToken) =>
+            desk.StandingAsync(roundId, playerId, cancellationToken);
+
+        public Task<LivePlayerRounds> ReadPlayerRoundsAsync(short gameId, long playerId, int skip, int limit, bool inPlayToo, CancellationToken cancellationToken) =>
+            desk.ReadPlayerRoundsAsync(gameId, playerId, skip, limit, inPlayToo, cancellationToken);
+
+        public async Task<LiveTipAnswer> TipAsync(short gameId, Session session, long amount, CancellationToken cancellationToken)
+        {
+            await desk.TipAsync(gameId, session, amount, cancellationToken);
+            return LiveTipAnswer.Unknown;
+        }
+
+        public Task<IReadOnlyList<LiveTipper>> ReadTopTippersAsync(short gameId, int count, CancellationToken cancellationToken) =>
+            desk.ReadTopTippersAsync(gameId, count, cancellationToken);
+
+        public Task<LiveRoundBets?> ReadRoundBetsAsync(short gameId, long sessionId, int limit, CancellationToken cancellationToken) =>
+            desk.ReadRoundBetsAsync(gameId, sessionId, limit, cancellationToken);
+
+        public Task<IReadOnlyList<LiveWinner>> ReadTopWinnersAsync(short gameId, int count, CancellationToken cancellationToken) =>
+            desk.ReadTopWinnersAsync(gameId, count, cancellationToken);
     }
 
     /// <summary>The lobby's next 317 that says <paramref name="gold"/>, the ones before it let by — within 50 frames.</summary>
