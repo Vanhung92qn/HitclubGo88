@@ -3,6 +3,59 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Lead: ba lượt deploy Sunwin riêng — Xì Tố X2 (V607), Poker P2 (315/316 đời B), công tắc đọc cũ ⇒ đóng
+
+- **Chuỗi** (fast-forward `340bf443` → `d3bd4987`, lead cổng chồng sẵn):
+  - Xì Tố X2: `f6c610fc` băm vàng bàn Xì Tố Sunwin (commit TRƯỚC mã) · `b12dc93b`.
+  - Poker P2: `3ba8a5b5` · `4f988d47` · `6793994d` · `7a0793e0`.
+  - Công tắc cũ ⇒ đóng: `9ee3b35d` plan · `9515288c` · `d3bd4987`.
+  - Ba lượt deploy vì X2 có migration, còn gói công tắc thì lead đã dặn đi riêng.
+- **Xì Tố X2**:
+  - Mọi host đăng ký 7 và 2007.
+  - V607 (EF `20261215108000`) chỉ chèn hai dòng: công tắc 2007 ĐÓNG và `card_game(2007, 2)`.
+  - Khung 803 của Sunwin giữ đúng thứ tự ô (`fP` ngay sau `cmd`); ở bản 2007, `Closing` null ⇒ không có `fP`.
+  - Đột biến V607 (lead cổng chạy trên PG, sau khi lead gốc đã gộp):
+    - (a) `card_game(2007, 1)` ⇒ `XiToOnPostgres` 1/2 và Ledger 2/36 đỏ;
+    - (b) công tắc mở ⇒ 1/2 và 3/36 đỏ;
+    - khôi phục ⇒ xanh.
+- **Poker P2**: thêm 315 / 316 (đặt chỗ, trả chỗ) vào dây bàn đời B, đúng hai dòng của Sunwin; danh sách lệnh Sunwin không đổi. Kèm e2e Poker 6 qua
+  trang trên hai bản ứng viên.
+  - Giới hạn đã biết: trên đời B, 315 của game ĐÓNG (2005, 2007) vẫn mở được bàn rỗng; tiền đã chặn ở mua chip. Gói phương án A sửa (đã duyệt).
+- **Công tắc đọc cũ ⇒ đóng**:
+  - `GameSwitchCache.IsOpen` đóng khi không lượt đọc nào trả lời quá 10 s (CLAUDE.md §3 quy tắc 16).
+  - `ReadClosed` thay `Known` cho 8 người kể ván: lời báo bảo trì giữ nghĩa cũ.
+  - Live đời B: đọc cũ ⇒ `errC` 10005 và từ chối cược; đọc lại được ⇒ phục vụ.
+  - Lệch plan, lead cổng duyệt: 10 s đo từ đầu lượt đọc chưa trả lời (`DoubtSince`), không từ lần đọc tốt cuối.
+  - Ghi chú của lead: mỗi lượt đọc TUẦN TỰ một câu mỗi game, mà `DoubtSince` đặt từ đầu lượt. Nếu cache gom nhiều game và DB chậm cỡ 10 s / N
+    mỗi câu thì các game cuối bị "cũ" giả. Hiện N nhỏ; gom thêm game thì đọc một câu cho cả lô.
+- **Kiểm của lead**:
+
+  | Bản | Lượt | Kết quả |
+  |---|---|---|
+  | `7a0793e0` | build | 0/0 |
+  | `7a0793e0` | Architecture | 98/98 |
+  | `7a0793e0` | Ledger `*XiToUncappedThreeStreets*` + `LiveMigrationTests` + `GameSwitchTests` (PG) | 52/52 |
+  | `7a0793e0` | GameHost `*XiTo*` + `SteerableGamesTests` + `TableHostTests` + `GenerationBTablesOnPostgresTests` + `TableRoomsTests` | 196/196 |
+  | `7a0793e0` | Admin `*CardReplay*` | 6/6 |
+  | `d3bd4987` | build | 0/0 |
+  | `d3bd4987` | Architecture | 98/98 |
+  | `d3bd4987` | GameHost `GameSwitchCacheTests` + `TaiXiuNarratorTests` + `TableHostTests` | 204/204 |
+  | `d3bd4987` | `*Tai_Xiu_Live*` (PG) | 11/11 |
+
+- **Deploy**:
+  - X2: 07:31:33Z → 07:40:34Z.
+    - Cả 6 dịch vụ `b12dc93b`; V607 áp 07:35:57Z.
+    - DB đọc lại: 2007 đóng (`migration V607`), `card_game` 2007 = 2.
+    - 6 ván Xì Tố 7 kết thúc trên host mới; 0 dòng Error/Critical; đối soát sạch 07:40:02Z.
+    - game-probe FAIL đúng một game, 306: Sunwin ngừng ở nguồn. Feed Xóc Đĩa Live (qua `live-gost`) nối lại 07:39:45Z; ván chạy lại trước 07:54Z.
+      `live-monitor` không bị deploy chạm.
+  - P2: 07:44:10Z → 07:52:07Z. Chỉ gamehost `4f988d47`; `/health/version` = `7a0793e0`; PASS 73; 0 dòng Error/Critical.
+  - Công tắc cũ ⇒ đóng: 07:54:39Z → 08:02:40Z, exit 0. Chỉ gamehost `9515288c`; `/health/version` = `d3bd4987`. "Pending migrations: 0"; PASS 73; 0 dòng Error/Critical từ 07:54:30Z; không dòng nào báo công tắc đọc cũ; đối soát sạch 08:02:34Z (lượt đầu sau khi chuyển host).
+- **Kế:**
+  - Lead cổng deploy hai cổng MỘT lượt ở commit của mục này (mang V2 + X2 + P2 + công tắc cũ ⇒ đóng), rồi mở công tắc 6 (Poker) theo
+    HOP-DONG-POKER §18. 2005 và 2007 vẫn đóng.
+  - Gói đồng hồ bot đang được làn Bàn game bài làm lại.
+
 ## 2026-12-15 — Việc chung: bản đọc công tắc của host đóng khi không lần đọc nào trả lời quá 10 s (nhánh `portal/game-switch-stale`)
 
 - **Việc**: sửa lệch CLAUDE.md quy tắc 16 của `GameSwitchCache`. Trước đây đọc lỗi thì giữ câu trả lời cuối mãi; lead cổng nhận tạm lệch
