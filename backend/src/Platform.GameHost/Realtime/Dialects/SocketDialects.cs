@@ -190,7 +190,7 @@ internal static class SocketDialects
     /// socket as the clients' C5 bundles speak it (<see cref="SimmsJsonC5Dialect"/>, docs/cong/THIET-KE-C5-DOI-B.md §5). Bắn Cá as
     /// their fish bundle plays it: Hải Thần (<see cref="SimmsJsonBanCaDialect"/>, docs/cong/go88/HOP-DONG-BAN-CA.md). Volta 313's page as
     /// their Volta bundle speaks it: the lobby's socket signature, a 500 for an answer not given now (<see cref="VoltaClassicSimmsJsonWire"/>,
-    /// docs/cong/THIET-KE-VOLTA-DOI-B.md §5).
+    /// docs/cong/THIET-KE-VOLTA-DOI-B.md §5), and its chat on the minigame socket (<see cref="VoltaClassicSimmsJsonChat"/>, §7 V5).
     /// <para>On a host that holds card tables (<c>Tables:Slot</c>; docs/cong/go88/THIET-KE-BAN-CHOI.md): the card socket is its
     /// slot's path, the tables' lobby is served under the wire's gids (<see cref="SimmsJsonTables"/>), and the rooms are reached.</para>
     /// </summary>
@@ -216,6 +216,7 @@ internal static class SocketDialects
             .AddSingleton<IC5Dialect, SimmsJsonC5Dialect>()
             .AddSingleton<IBanCaDialect, SimmsJsonBanCaDialect>()
             .AddSingleton<IVoltaClassicWire, VoltaClassicSimmsJsonWire>()
+            .AddSingleton<VoltaClassicSimmsJsonChat>()
             .AddLiveGenerationB<TaiXiuLiveBigSmallGame>()
             .AddLiveGenerationB<XocDiaLiveSevenGatesGame>()
             .AddSingleton(provider => ZoneCommands.ForGenerationB(
@@ -228,6 +229,7 @@ internal static class SocketDialects
                 provider.GetRequiredService<LiveGenerationBCommands<TaiXiuLiveBigSmallGame>>(),
                 provider.GetRequiredService<LiveGenerationBCommands<XocDiaLiveSevenGatesGame>>(),
                 provider.GetRequiredService<TaiXiuMd5Commands>(),
+                provider.GetRequiredService<VoltaClassicSimmsJsonChat>(),
                 provider.GetService<LobbyTables>()))
             .AddSingleton(HouseSocketPaths.None)
             .AddSingleton(provider => new SocketServices(

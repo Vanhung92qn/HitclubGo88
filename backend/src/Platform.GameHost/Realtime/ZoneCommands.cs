@@ -16,6 +16,7 @@ using Platform.GameHost.Games.Live.GenerationB;
 using Platform.GameHost.Games.TaiXiu.LiveBigSmall;
 using Platform.GameHost.Games.XocDia.LiveSevenGates;
 using Platform.GameHost.Games.TaiXiu.Md5;
+using Platform.GameHost.Games.Volta.Classic;
 
 namespace Platform.GameHost.Realtime;
 
@@ -239,7 +240,8 @@ internal sealed class ZoneCommands
     /// docs/cong/go88/HOP-DONG-LIVE.md §1). The lobby's 10001 and 10002 start and stop every icon of the lobby that follows a game
     /// (<see cref="ILobbyFollower"/>), each declared once. Each other game joins in its own step of Pha 3. Tài Xỉu MD5's
     /// (<see cref="TaiXiuMd5Commands.Declared"/>, docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md §2) are a block of their own, on their own plugin:
-    /// these clients' game, no other host's.
+    /// these clients' game, no other host's. Volta 313's chat on its own plugin, "voltaChatPlugin"
+    /// (<see cref="VoltaClassicSimmsJsonChat"/>, docs/cong/THIET-KE-VOLTA-DOI-B.md §7 V5).
     /// </summary>
     /// <param name="tables">
     /// The card tables as the lobby reads them, on a host that holds tables — their games under the wire's gids
@@ -256,6 +258,7 @@ internal sealed class ZoneCommands
         LiveGenerationBCommands<TaiXiuLiveBigSmallGame> taiXiuLive,
         LiveGenerationBCommands<XocDiaLiveSevenGatesGame> xocDiaLive,
         TaiXiuMd5Commands taiXiuMd5,
+        VoltaClassicSimmsJsonChat voltaChat,
         LobbyTables? tables = null)
     {
         ArgumentNullException.ThrowIfNull(slots);
@@ -264,6 +267,7 @@ internal sealed class ZoneCommands
         ArgumentNullException.ThrowIfNull(taiXiuLive);
         ArgumentNullException.ThrowIfNull(xocDiaLive);
         ArgumentNullException.ThrowIfNull(taiXiuMd5);
+        ArgumentNullException.ThrowIfNull(voltaChat);
         // The lobby's 10001 is the jackpots' AND the lobby icons' on this client — Tài Xỉu's (1015, 1016), Tài Xỉu Live's (10003), Xóc Đĩa
         // Live's (10004), Tài Xỉu MD5's (2011 and 1015, HOP-DONG-TAI-XIU-MD5.md §3.10): one command, all served; its 10002 stops the icons
         // (docs/cong/go88/HOP-DONG-LIVE.md §4).
@@ -292,7 +296,7 @@ internal sealed class ZoneCommands
         [
             BalanceRequest(balances, metrics, time), .. tables is null ? [] : GenerationBTableCommands(tables),
             .. slotCommands, .. taiXiu.DeclaredForGenerationB, .. trenDuoi.Declared,
-            .. taiXiuLive.Declared, .. xocDiaLive.Declared, .. taiXiuMd5.Declared,
+            .. taiXiuLive.Declared, .. xocDiaLive.Declared, .. taiXiuMd5.Declared, .. voltaChat.Declared,
             new ZoneCommand(
                 SlotWire.Zone, SlotWire.LobbyPlugin, SlotWire.LobbyUnsubscribe, QueueClass.Ordered, TaiXiuClassicCommands.Unsubscriptions,
                 RequiresLogin: true, new LobbyUnsubscribeCommand(followers)),
