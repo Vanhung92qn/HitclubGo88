@@ -52,11 +52,32 @@ public sealed class ThanTaiWildPopsMachine(short gameId) : ISlotMachine
 
     private static readonly WeightedSymbols[] Reels = [Reel, Reel, Reel, Reel, Reel];
 
+    /// <summary>
+    /// The lines as the Hitclub and Go88 clients number and draw them, copied as they stand: lid k is <c>linesData[k]</c> of
+    /// T075/LinesBgController.ts:10 (Go88; Hitclub's the same, and the history's T750/LSCView_ThanTai.ts:33, LSHView_ThanTai.ts:33). The
+    /// client sends no table and reads none: 1300 carries no <c>ls</c> it draws from. There row 0 is the TOP one
+    /// (T073/DrawLineController.ts:33,38). Sunwin's 25 paths, lids 3 and 4, 9 and 10 swapped.
+    /// </summary>
+    private static readonly int[][] ClientLines =
+    [
+        [1, 1, 1, 1, 1], [0, 0, 0, 0, 0], [2, 2, 2, 2, 2], [2, 1, 0, 1, 2], [0, 1, 2, 1, 0],
+        [1, 0, 0, 0, 1], [1, 2, 2, 2, 1], [0, 0, 1, 2, 2], [2, 2, 1, 0, 0], [1, 2, 1, 0, 1],
+        [1, 0, 1, 2, 1], [0, 1, 1, 1, 0], [2, 1, 1, 1, 2], [0, 1, 0, 1, 0], [2, 1, 2, 1, 2],
+        [1, 1, 0, 1, 1], [1, 1, 2, 1, 1], [0, 0, 2, 0, 0], [2, 2, 0, 2, 2], [0, 2, 2, 2, 0],
+        [2, 0, 0, 0, 2], [1, 0, 2, 0, 1], [1, 2, 0, 2, 1], [0, 2, 0, 2, 0], [2, 0, 2, 0, 2],
+    ];
+
+    /// <summary>
+    /// Each line's row on reels 1 to 5, row 0 the bottom one as the grid's symbols lie (the client lays a reel's first symbol at the
+    /// bottom, T073/ColumnController.ts:93-101): the client's row read from the other end.
+    /// </summary>
+    private static readonly int[][] TheLines = [.. ClientLines.Select(line => line.Select(row => 2 - row).ToArray())];
+
     public short GameId => gameId;
 
     public IReadOnlyList<long> Stakes => ThanTaiGrid.Stakes;
 
-    public IReadOnlyList<IReadOnlyList<int>> Lines => ThanTaiGrid.Lines;
+    public IReadOnlyList<IReadOnlyList<int>> Lines => TheLines;
 
     // Typed as the interface's own: a property of another type would not implement it, and the interface's default (none)
     // would answer instead, silently.
@@ -70,7 +91,7 @@ public sealed class ThanTaiWildPopsMachine(short gameId) : ISlotMachine
 
     public IReadOnlyList<short> Draw(IRandomSource random) => LineGrid.Draw(Reels, random);
 
-    public IReadOnlyList<short> DrawJackpot(IRandomSource random, IReadOnlyList<int> lines) => ThanTaiGrid.DrawJackpot(Reels, random, lines);
+    public IReadOnlyList<short> DrawJackpot(IRandomSource random, IReadOnlyList<int> lines) => ThanTaiGrid.DrawJackpot(Reels, TheLines, random, lines);
 
     public bool Accepts(IReadOnlyList<short> symbols) => LineGrid.Accepts(Reels, symbols);
 
@@ -89,7 +110,7 @@ public sealed class ThanTaiWildPopsMachine(short gameId) : ISlotMachine
         Span<short> cells = stackalloc short[ReelCount];
         for (var at = 0; at < played.Length; at++)
         {
-            Cells(symbols, played[at], cells);
+            Cells(symbols, TheLines[played[at]], cells);
             reads[at] = Pays.Read(cells);
             fiveWilds[at] = !cells.ContainsAnyExcept(Wild);
         }

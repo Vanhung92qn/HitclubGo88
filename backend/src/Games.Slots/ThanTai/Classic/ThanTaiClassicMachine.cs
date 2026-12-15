@@ -53,11 +53,24 @@ public sealed class ThanTaiClassicMachine : ISlotMachine
 
     private static readonly WeightedSymbols[] Reels = [Reel, Reel, Reel, Reel, Reel];
 
+    /// <summary>
+    /// Each line's row on reels 1 to 5, row 0 the bottom one (the prefab's cells sit at y 90, 270, 450), indexed by the
+    /// client's lid: line n is lid n − 1. Read off thantai_bangthuong_3.png; the client takes them from 1300's <c>ls</c>.
+    /// </summary>
+    private static readonly int[][] TheLines =
+    [
+        [1, 1, 1, 1, 1], [2, 2, 2, 2, 2], [0, 0, 0, 0, 0], [2, 1, 0, 1, 2], [0, 1, 2, 1, 0],
+        [1, 2, 2, 2, 1], [1, 0, 0, 0, 1], [2, 2, 1, 0, 0], [0, 0, 1, 2, 2], [1, 2, 1, 0, 1],
+        [1, 0, 1, 2, 1], [2, 1, 1, 1, 2], [0, 1, 1, 1, 0], [2, 1, 2, 1, 2], [0, 1, 0, 1, 0],
+        [1, 1, 2, 1, 1], [1, 1, 0, 1, 1], [2, 2, 0, 2, 2], [0, 0, 2, 0, 0], [2, 0, 0, 0, 2],
+        [0, 2, 2, 2, 0], [1, 2, 0, 2, 1], [1, 0, 2, 0, 1], [2, 0, 2, 0, 2], [0, 2, 0, 2, 0],
+    ];
+
     public short GameId => Gid;
 
     public IReadOnlyList<long> Stakes => ThanTaiGrid.Stakes;
 
-    public IReadOnlyList<IReadOnlyList<int>> Lines => ThanTaiGrid.Lines;
+    public IReadOnlyList<IReadOnlyList<int>> Lines => TheLines;
 
     // Typed as the interface's own: a property of another type would not implement it, and the interface's default (none)
     // would answer instead, silently.
@@ -71,7 +84,7 @@ public sealed class ThanTaiClassicMachine : ISlotMachine
 
     public IReadOnlyList<short> Draw(IRandomSource random) => LineGrid.Draw(Reels, random);
 
-    public IReadOnlyList<short> DrawJackpot(IRandomSource random, IReadOnlyList<int> lines) => ThanTaiGrid.DrawJackpot(Reels, random, lines);
+    public IReadOnlyList<short> DrawJackpot(IRandomSource random, IReadOnlyList<int> lines) => ThanTaiGrid.DrawJackpot(Reels, TheLines, random, lines);
 
     public bool Accepts(IReadOnlyList<short> symbols) => LineGrid.Accepts(Reels, symbols);
 
@@ -85,7 +98,7 @@ public sealed class ThanTaiClassicMachine : ISlotMachine
         Span<short> cells = stackalloc short[ReelCount];
         foreach (var id in lines.Order())
         {
-            Cells(symbols, id, cells);
+            Cells(symbols, TheLines[id], cells);
             var read = Pays.Read(cells);
             if (read.Pops && !popped)
             {

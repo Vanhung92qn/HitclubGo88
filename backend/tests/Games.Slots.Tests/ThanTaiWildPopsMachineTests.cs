@@ -200,7 +200,6 @@ public sealed class ThanTaiWildPopsMachineTests
     {
         ISlotMachine machine = Machine;
         Assert.Equal(Gid, machine.GameId);
-        Assert.Equal(Sunwin.Lines, machine.Lines);
         Assert.Equal(Sunwin.Stakes, machine.Stakes);
         Assert.Same(LuckyCatTreasure, machine.Bonus);
         Assert.Same(X2, machine.Gamble);
@@ -213,6 +212,45 @@ public sealed class ThanTaiWildPopsMachineTests
         Assert.Equal(4, Machine.Evaluate(Sprinkled(LuckyCat, 4), Stake, EveryLine).BonusSymbols);
         Assert.Equal("Nổ Hũ", machine.Describe([], jackpot: true));
         Assert.Equal("Thắng", machine.Describe([], jackpot: false));
+    }
+
+    /// <summary>
+    /// The lines as the Hitclub and Go88 clients number and draw them, copied here on their own from T075/LinesBgController.ts:10, where
+    /// row 0 is the top one (T073/DrawLineController.ts:33,38). Read from the other end they are Sunwin's 25 paths, lids 3 and 4, 9 and 10
+    /// swapped: a line read here is the path the client draws for its lid, and a player's first n lines are the client's first n.
+    /// </summary>
+    [Fact]
+    public void Its_lines_are_numbered_as_its_client_draws_them()
+    {
+        int[][] drawn =
+        [
+            [1, 1, 1, 1, 1], [0, 0, 0, 0, 0], [2, 2, 2, 2, 2], [2, 1, 0, 1, 2], [0, 1, 2, 1, 0],
+            [1, 0, 0, 0, 1], [1, 2, 2, 2, 1], [0, 0, 1, 2, 2], [2, 2, 1, 0, 0], [1, 2, 1, 0, 1],
+            [1, 0, 1, 2, 1], [0, 1, 1, 1, 0], [2, 1, 1, 1, 2], [0, 1, 0, 1, 0], [2, 1, 2, 1, 2],
+            [1, 1, 0, 1, 1], [1, 1, 2, 1, 1], [0, 0, 2, 0, 0], [2, 2, 0, 2, 2], [0, 2, 2, 2, 0],
+            [2, 0, 0, 0, 2], [1, 0, 2, 0, 1], [1, 2, 0, 2, 1], [0, 2, 0, 2, 0], [2, 0, 2, 0, 2],
+        ];
+
+        Assert.Equal(25, Machine.Lines.Count);
+        for (var lid = 0; lid < drawn.Length; lid++)
+        {
+            Assert.Equal(drawn[lid].Select(row => 2 - row), Machine.Lines[lid]);
+            Assert.Equal(Sunwin.Lines[lid switch { 3 => 4, 4 => 3, 9 => 10, 10 => 9, _ => lid }], Machine.Lines[lid]);
+        }
+
+        // Five Wilds along the path the client draws for lid 3, a V from the top row: line 3 here; Sunwin's line 4.
+        var grid = Filler();
+        for (var reel = 0; reel < 5; reel++)
+        {
+            grid[((2 - drawn[3][reel]) * 5) + reel] = Wild;
+        }
+
+        Assert.Equal(new LineWin(3, FiveWilds, Jackpot: false), Machine.Evaluate(grid, Stake, [3]).PoolOrPay);
+        Assert.Equal([new LineWin(4, 5_000 * Stake, Jackpot: false)], Sunwin.Evaluate(grid, Stake, [4]).Lines);
+
+        // A forced pop on lid 10 lays its Jackpots where the client draws lid 10.
+        var laid = Machine.DrawJackpot(new SeededRandom(10), [10]);
+        Assert.All(Enumerable.Range(0, 5), reel => Assert.Equal(Jackpot, laid[((2 - drawn[10][reel]) * 5) + reel]));
     }
 
     [Fact]

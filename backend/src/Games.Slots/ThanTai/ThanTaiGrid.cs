@@ -3,8 +3,8 @@ namespace Games.Slots.ThanTai;
 /// <summary>
 /// What every Thần Tài version shares (Sunwin's client ASPHALT, bundle slot_thantai; the Hitclub and Go88 clients' T750/ThanTaiController.ts,
 /// docs/cong/SO-LUAT-NHOM-A.md §22): five reels of three rows, the symbols' codes, the 25 lines picked by the player and each paid on
-/// the line's stake, the scatters' free spins, Lucky Cat Treasure, X2 and the stakes. A version is its pay table, its reels and how it
-/// reads its lines; no gid here. Rules as approved: docs/THIET-KE-SLOT-LON.md §2–§3.
+/// the line's stake, the scatters' free spins, Lucky Cat Treasure, X2 and the stakes. A version is its pay table, its reels, the order its
+/// client numbers the lines in and how it reads them; no gid here. Rules as approved: docs/THIET-KE-SLOT-LON.md §2–§3.
 /// </summary>
 public static class ThanTaiGrid
 {
@@ -26,19 +26,10 @@ public static class ThanTaiGrid
     public const int ReelCount = 5;
 
     /// <summary>
-    /// Each line's row on reels 1 to 5, row 0 the bottom one (the prefab's cells sit at y 90, 270, 450), indexed by the
-    /// client's lid: line n is lid n − 1. Read off thantai_bangthuong_3.png; the client takes them from 1300's <c>ls</c>.
+    /// The lines a player picks from. Every version has the same 25 paths; each numbers them as its client draws them (its own table of
+    /// each line's row on reels 1 to 5, row 0 the bottom one).
     /// </summary>
-    private static readonly int[][] TheLines =
-    [
-        [1, 1, 1, 1, 1], [2, 2, 2, 2, 2], [0, 0, 0, 0, 0], [2, 1, 0, 1, 2], [0, 1, 2, 1, 0],
-        [1, 2, 2, 2, 1], [1, 0, 0, 0, 1], [2, 2, 1, 0, 0], [0, 0, 1, 2, 2], [1, 2, 1, 0, 1],
-        [1, 0, 1, 2, 1], [2, 1, 1, 1, 2], [0, 1, 1, 1, 0], [2, 1, 2, 1, 2], [0, 1, 0, 1, 0],
-        [1, 1, 2, 1, 1], [1, 1, 0, 1, 1], [2, 2, 0, 2, 2], [0, 0, 2, 0, 0], [2, 0, 0, 0, 2],
-        [0, 2, 2, 2, 0], [1, 2, 0, 2, 1], [1, 0, 2, 0, 1], [2, 0, 2, 0, 2], [0, 2, 0, 2, 0],
-    ];
-
-    public static IReadOnlyList<IReadOnlyList<int>> Lines => TheLines;
+    public const int LineCount = 25;
 
     /// <summary>
     /// Lucky Cat Treasure, then Lucky Money (thantai_bangthuong_4.png): prizes before the broken lamp, as whole multiples of the
@@ -70,15 +61,20 @@ public static class ThanTaiGrid
 
     /// <summary>The line's stake on each line named: ASFullScreenGameView.ts:218-220.</summary>
     public static long? TotalBet(long stake, IReadOnlyList<int> lines) =>
-        Stakes.Contains(stake) && LineGrid.AreLines(lines, TheLines.Length) ? stake * lines.Count : null;
+        Stakes.Contains(stake) && LineGrid.AreLines(lines, LineCount) ? stake * lines.Count : null;
 
-    /// <summary>A draw from these reels with the jackpot symbol along one of <paramref name="lines"/>, picked at random.</summary>
-    public static IReadOnlyList<short> DrawJackpot(IReadOnlyList<WeightedSymbols> reels, IRandomSource random, IReadOnlyList<int> lines)
+    /// <summary>
+    /// A draw from these reels with the jackpot symbol along one of <paramref name="lines"/>, picked at random, each the path the version's
+    /// <paramref name="paths"/> name.
+    /// </summary>
+    public static IReadOnlyList<short> DrawJackpot(
+        IReadOnlyList<WeightedSymbols> reels, IReadOnlyList<IReadOnlyList<int>> paths, IRandomSource random, IReadOnlyList<int> lines)
     {
+        ArgumentNullException.ThrowIfNull(paths);
         ArgumentNullException.ThrowIfNull(random);
         ArgumentNullException.ThrowIfNull(lines);
         var symbols = LineGrid.Draw(reels, random);
-        var line = TheLines[lines[random.NextBelow(lines.Count)]];
+        var line = paths[lines[random.NextBelow(lines.Count)]];
         for (var reel = 0; reel < ReelCount; reel++)
         {
             symbols[line[reel] * ReelCount + reel] = Jackpot;
@@ -87,10 +83,10 @@ public static class ThanTaiGrid
         return symbols;
     }
 
-    /// <summary>The five cells of a line, reel by reel.</summary>
-    public static void Cells(IReadOnlyList<short> symbols, int line, Span<short> cells)
+    /// <summary>The five cells of a line, reel by reel: <paramref name="rows"/> is its row on each reel.</summary>
+    public static void Cells(IReadOnlyList<short> symbols, IReadOnlyList<int> rows, Span<short> cells)
     {
-        var rows = TheLines[line];
+        ArgumentNullException.ThrowIfNull(rows);
         for (var reel = 0; reel < ReelCount; reel++)
         {
             cells[reel] = LineGrid.Cell(symbols, ReelCount, reel, rows[reel]);

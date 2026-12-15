@@ -107,8 +107,8 @@ src/Games.Slots/                      luật thuần, họ
   PickBonus                           vòng thưởng nhặt vật: hệ số, vật, tổng
   Gamble                              X2: tỉ lệ thắng, hệ số 198/100, trần
   SpinChooser                         auto thua: lượt "không có gì" = không dòng, không miễn phí, không vòng thưởng, không nổ
-  ThanTai/ThanTaiGrid                 phần chung của họ: ký hiệu, 25 dòng, lượt miễn phí, bảng giá vật, X2, mức cược
-  ThanTai/Classic/ThanTaiClassicMachine  bản 204: bảng trả, trọng số
+  ThanTai/ThanTaiGrid                 phần chung của họ: ký hiệu, 25 đường, lượt miễn phí, bảng giá vật, X2, mức cược
+  ThanTai/Classic/ThanTaiClassicMachine  bản 204: bảng trả, trọng số, số thứ tự dòng
 src/Platform.Infrastructure/Games/Slots/
   SlotSpinStore                       + quyền miễn phí (đọc dưới khoá, đổi có điều kiện), vòng thưởng; hành vi Mini Slot không đổi
   SlotGambleStore                     X2: lật, thu, đọc phiên dở

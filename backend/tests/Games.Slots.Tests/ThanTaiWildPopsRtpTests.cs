@@ -287,7 +287,7 @@ public sealed class ThanTaiWildPopsRtpTests
         /// </summary>
         private static GridLines Walk(double wild, double jackpot)
         {
-            var paths = ThanTaiGrid.Lines;
+            var paths = new ThanTaiWildPopsMachine(Gid).Lines;
             var runs = new uint[ThanTaiGrid.ReelCount, 27];
             var jackpots = new uint[ThanTaiGrid.ReelCount, 27];
             var chances = new double[27];

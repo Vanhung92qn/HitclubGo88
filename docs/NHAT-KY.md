@@ -3,10 +3,10 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
-## 2026-12-15 — Thần Tài bản Hitclub/Go88 `WildPops` (mã chuẩn 2204): tách họ, máy, quyết toán "hũ hoặc giải" trên mọi host, công tắc đóng (nhánh `portal/thantai-2204`)
+## 2026-12-15 — Thần Tài bản Hitclub/Go88 `WildPops` (mã chuẩn 2204): tách họ, máy, dòng theo client, quyết toán "hũ hoặc giải" trên mọi host, công tắc đóng (nhánh `portal/thantai-2204`)
 
 - **Việc**: plan Thần Tài 2204, lead cổng duyệt 2026-12-15 kèm điều kiện Q1–Q7 ([`cong/SO-LUAT-NHOM-A.md`](cong/SO-LUAT-NHOM-A.md) §22,
-  mục "Mã và phép kiểm bản 2204"). Bốn commit T0–T3. Dây đời B và `HistorySymbols` của 2204: làn Phương ngữ cổng.
+  mục "Mã và phép kiểm bản 2204"). Năm commit T0–T4. Dây đời B và `HistorySymbols` của 2204: làn Phương ngữ cổng.
 - **T0, riêng, trước mọi sửa mã**: `SlotMachinesGoldenTests` băm lượt quay của 8 bản slot (199, 202, 204, 205, 217, 218, 219, 2202).
   - Mỗi bản: 3.000 lượt mỗi mức, hạt cố định; ít dòng hơn chỉ ở bản nhận ít dòng; lệnh nổ mỗi 500 lượt; vòng thưởng; chuỗi miễn phí Hải Tặc.
   - Hai lần chạy cùng băm. Đột biến 5 J của 204 từ 10 lên 11 ⇒ chỉ 204 đỏ.
@@ -26,8 +26,20 @@ Mục mới nhất ở trên cùng.
   - V608 + EF `20261215109000_ThanTaiWildPops`: ba hũ (mầm 5.000 × cược dòng, góp 1%), công tắc ĐÓNG. Chỉ chèn dòng.
   - Admin: `gameNames.ts` có 2204. Trang Auto thua thêm 2202 và 2204, nhãn "(Hitclub/Go88)", 2204 là slot lớn. Chưa lọc theo cổng
     (lead: việc riêng).
+- **T4, số thứ tự dòng theo client của bản** (làn TX MD5 báo 15/12, khi viết hợp đồng dây slot lớn đời B):
+  - Client Hitclub/Go88 ghi cứng bảng 25 dòng (T075/LinesBgController.ts:10; lịch sử T750/LSCView_ThanTai.ts:33, LSHView_ThanTai.ts:33),
+    không đọc `ls` của 1300, hàng 0 là hàng TRÊN (T073/DrawLineController.ts:33,38). Đọc ngược lại: 25 đường của Sunwin, `lid` 3↔4 và
+    9↔10 đổi chỗ — trùng bảng Hải Tặc Sunwin. Em soát lại cả hai client (Go88 `fd806d6ac`, Hitclub `3af144a63`): năm bảng như nhau.
+  - Giữ bảng dòng của 204 thì dòng trúng `lid` 3/4/9/10 vẽ qua sai ô, và người chọn 4 hoặc 10 dòng được tính trên đường khác đường vẽ.
+  - Chọn: bảng dòng là của bản, không hoán vị ở tầng dây. `lid` vào sổ lượt và lịch sử, nên số của client là số của sổ.
+    - `ThanTaiGrid` bỏ bảng dòng, giữ `LineCount`; `Cells` và `DrawJackpot` nhận bảng của bản.
+    - Bảng Sunwin chuyển nguyên vào `ThanTaiClassicMachine`: băm vàng 204 không đổi.
+    - `ThanTaiWildPopsMachine` chép nguyên bảng client (`ClientLines`) và đọc ngược hàng (`2 − hàng`).
+  - RTP không đổi: cùng 25 đường, các ghim của `ThanTaiWildPopsRtpTests` giữ nguyên (đi lưới theo bảng của máy).
+  - Bài mới `Its_lines_are_numbered_as_its_client_draws_them`: bảng chép riêng từ client; dòng 5 Wild theo đường client vẽ cho `lid` 3 là
+    dòng 3 (Sunwin: dòng 4); lệnh nổ `lid` 10 đặt Jackpot đúng đường client vẽ.
 - **Kiểm** (build cả solution `--no-incremental`: 0 cảnh báo, 0 lỗi; `tsc` web admin sạch):
-  - `Games.Slots.Tests` 583/583 (2204 vào mọi bài lặp `SlotMachines.All`: trả số nguyên, auto thua trắng, bot không nổ). Architecture
+  - `Games.Slots.Tests` 584/584 (2204 vào mọi bài lặp `SlotMachines.All`: trả số nguyên, auto thua trắng, bot không nổ). Architecture
     98/98. GameHost `SlotBotPlanTests` 5/5, `SlotWireTableTests` 3/3, `SlotBotDriverTests` 7/7.
 - **PostgreSQL, lead chạy** (ở đây chỉ build):
   - `ThanTaiWildPopsSpinStoreTests` (mới, 3 bài):
@@ -44,6 +56,8 @@ Mục mới nhất ở trên cùng.
 - **Đột biến**:
   - T2, đã chạy, cả 7 đỏ: Wild không thay Jackpot; 5 Wild 5.000; nổ khi bằng; `PoolOrPay` cả khi có dòng nổ; trọng số 90/12; bỏ chặn Q5
     (chỉ bài bảng 2204 đỏ, bài 204 và băm vàng xanh); bỏ chặn của `AgainstPool`.
+  - T4, đã chạy, cả 3 đỏ: chép bảng client không đọc ngược hàng (3 bài); lệnh nổ theo bảng chưa đọc ngược (2 bài); đọc dòng theo bảng chưa
+    đọc ngược (4 bài).
   - T3, cần PostgreSQL, gửi lead dạng bản vá: không gọi `AgainstPool`; gọi cả cho bot; đọc hũ trước khoá; đọc lại không qua `AgainstPool`;
     V608 mở công tắc.
 - **Cạm bẫy**:
