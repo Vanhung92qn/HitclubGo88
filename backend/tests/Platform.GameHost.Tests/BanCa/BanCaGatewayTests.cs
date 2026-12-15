@@ -1099,6 +1099,13 @@ public sealed partial class BanCaGatewayTests(PostgresFixture fixture)
         Assert.Equal(1, page["total"]!.GetValue<long>());
         Assert.Equal(("sanrong01", 1_000L, amount), (page["data"]![0]!["dn"]!.GetValue<string>(), page["data"]![0]!["betAmt"]!.GetValue<long>(), page["data"]![0]!["jpAmt"]!.GetValue<long>()));
         Assert.InRange(page["data"]![0]!["time"]!.GetValue<long>(), Now() - 60_000, Now() + 1_000);
+        // Thiềm Thừ's row as it always was (step B4.5): its four names, no jpType; the generation-B path is not this host's.
+        Assert.Equal(["time", "dn", "betAmt", "jpAmt"], page["data"]![0]!.AsObject().Select(field => field.Key));
+        using (var genB = await http.GetAsync(new Uri("/jackpothistory/fish?type=GRAND-MAJOR-FORTUNE&betIds=1000", UriKind.Relative), Ct))
+        {
+            Assert.Equal(System.Net.HttpStatusCode.NotFound, genB.StatusCode);
+        }
+
         Assert.Equal("""{"total":0,"data":[]}""", await http.GetStringAsync(new Uri("/cc30/jackpothistory/fish/v2?roomType=4", UriKind.Relative), Ct));
         Assert.Equal("""{"total":0,"data":[]}""", await http.GetStringAsync(new Uri("/cc30/jackpothistory/fish/v2?roomType=3&betIDs=5000", UriKind.Relative), Ct));
     }

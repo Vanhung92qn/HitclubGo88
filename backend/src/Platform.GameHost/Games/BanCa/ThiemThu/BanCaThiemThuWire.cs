@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Games.BanCa;
 using Platform.GameHost.Games.Cc30;
@@ -34,4 +35,13 @@ internal sealed class BanCaThiemThuWire : IBanCaWire
 
     /// <summary>From its side (<c>isL</c>: it swims in from the right when true, gfDragon.ts:58-60; docs §10.1).</summary>
     public BanCaFishShown Dragon(BanCaFishShown dragon, DragonVisit visit) => dragon with { FromLeft = visit.FromLeft };
+
+    /// <summary><c>/cc30/jackpothistory/fish/v2</c> (docs §13; F/r010/PopupJackpotHistory1993.ts:71-111).</summary>
+    public string JackpotHistoryPath => Cc30Rest.Prefix + "jackpothistory/fish/v2";
+
+    /// <summary>The room <c>roomType</c> names, 3 or 4, of the levels <c>betIDs</c> names; its rows carry no type (docs §13).</summary>
+    public BanCaJackpotAsk? JackpotAsk(IQueryCollection query) =>
+        int.TryParse(query["roomType"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var room) && room is ((int)RoomKind.Dragon or (int)RoomKind.Frog)
+            ? new BanCaJackpotAsk((RoomKind)room, BanCaRest.Levels(query["betIDs"].ToString()), Type: null)
+            : null;
 }

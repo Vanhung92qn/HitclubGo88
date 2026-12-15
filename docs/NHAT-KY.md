@@ -3,6 +3,51 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Bắn Cá đời B, B4.5: REST lịch sử hũ của Hải Thần — `/jackpothistory/fish`, hũ Rồng, `type` + `betIds`, dòng có `jpType` (nhánh `wip/b4`)
+
+- **Việc**: bước 5 phần dây của B4 — REST lịch sử hũ mà bundle 1999 gọi (plan B4.5; lead cổng chốt Q5 15/12: REST ở B4, đường trong
+  dialect, Caddy ở B5). Công tắc 2400 vẫn đóng.
+- **Tệp chính**:
+  - `IBanCaWire` thêm `JackpotHistoryPath` và `JackpotAsk(query)` ⇒ `BanCaJackpotAsk(Room, Bets, Type)`:
+    - Thiềm Thừ: `/cc30/jackpothistory/fish/v2`, `roomType` 3 / 4, `betIDs`, dòng không có loại (như trước);
+    - Hải Thần: `/jackpothistory/fish`, luôn phòng 3 (hũ duy nhất của 2400, không có `roomType`); `type` thiếu hoặc có `GRAND`;
+      `betIds`; dòng có loại `GrandJackpot` = "GRAND".
+  - `BanCaRest`: đọc yêu cầu qua `services.Wire.JackpotAsk`; `Levels` (tách mức đạn) dùng chung; `JackpotRow.jpType` chỉ ghi khi có
+    (`JsonIgnore WhenWritingNull`) ⇒ byte Sunwin không đổi.
+  - `BanCaHosting.MapBanCa`: map đường của wire của dialect; mỗi host chỉ phục vụ đường của bản mình.
+- **Nghiệp vụ**:
+  - Không tiền, không ghi: chỉ đọc trang hũ và trộn hũ ảo như cũ.
+  - Đường đời B là đường theo trang [SUY] (`API_URL` ""); B5 đo trên cổng và nối Caddy.
+  - ASP.NET so tên tham số không phân biệt hoa thường ⇒ `betIds` / `betIDs` như nhau; mỗi wire vẫn đọc đúng tên bundle của nó viết.
+- **Bài**:
+  - Socket + REST đời B trên PG (`A_generation_B_hosts_jackpot_history_…`):
+    - 2 tên đám đông phòng 3 (kind 3, tạo từ 07/11) ⇒ có hũ ảo; người chơi nổ hũ Rồng thật;
+    - trang 1 như popup gọi: 4 dòng mới trước, `total` > 4, mỗi dòng đúng năm tên `time, dn, betAmt, jpAmt, jpType`, `dn` là chuỗi,
+      `jpType` "GRAND"; dòng đầu là lần nổ thật (tên, mức đạn, tiền, giờ); ba dòng sau là tên đám đông;
+    - mức đạn phòng không có ⇒ trang rỗng; `type` không có GRAND ⇒ trang rỗng; đường Sunwin ⇒ 404.
+  - Bài Sunwin có sẵn (`The_jackpots_are_told_…`) ghim thêm: dòng đúng bốn tên, không `jpType`; đường đời B ⇒ 404.
+- **Đột biến** (mỗi phép trên cây gốc; khôi phục bằng ghi tệp mới; 7/7 tệp khớp md5 gốc sau loạt):
+
+  | # | Đột biến | Đỏ ở |
+  |---|---|---|
+  | N1 | dòng đời B không có loại | bài đời B (thiếu `jpType`) |
+  | N2 | `dn` là số | bài đời B (`Number` thay vì `String`) |
+  | N3 | đời B bỏ qua `type` | bài đời B (`type` không có GRAND vẫn ra 57 dòng) |
+  | N4 | host đời B phục vụ đường Sunwin | bài đời B (404 ở `/jackpothistory/fish`) |
+  | N5 | dòng Sunwin có `jpType` | bài Sunwin (năm tên thay vì bốn) |
+  | N6 | đời B đòi `roomType` như Sunwin | bài đời B (0 dòng thay vì 4) |
+- **Kiểm** (cây gói, nền `22b2e6af` = B4.4 trên `1cead4e9`; cây backend `ddea9a9c` giống hệt cây đã chạy, đặt trước đó trên `850c7812`;
+  build cả solution `--no-incremental` 0 cảnh báo / 0 lỗi, 1 phút 22 giây; tải máy lúc bắt đầu CPU 91 % (làn khác), RAM trống 6,4 GB,
+  4 tiến trình dotnet):
+
+  | Bộ | Kết quả |
+  |---|---|
+  | GameHost `*BanCa*` + `*PortalGuardHostTests` | 141/141 (140 + 1 mới) |
+  | Architecture | 97/97 |
+  | Games.BanCa | 161 qua / 2 bỏ qua |
+  | Ledger `*BanCa*` + `*Reconcil*` | 427 qua / 1 bỏ qua / 0 đỏ (4 bài `ReconciliationTimingTests` xanh) |
+  | Identity `*Avatar*` | 9/9 |
+
 ## 2026-12-15 — Bắn Cá đời B, B4.4: khung bàn của Hải Thần — boss `mnbi`, `lItm`, cá may mắn `mul`, Rồng `ip`, `lpf` luôn có, avatar ghế (nhánh `wip/b4`)
 
 - **Việc**: bước 4 phần dây của B4 — khung bàn mà bundle 1999 đọc khác bundle 1993 (plan B4.4; lead cổng duyệt Q4 + ĐK 1, 15/12).

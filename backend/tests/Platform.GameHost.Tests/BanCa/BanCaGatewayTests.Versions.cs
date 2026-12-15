@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Games.BanCa;
 using Games.BanCa.HaiThan;
@@ -516,6 +517,78 @@ public sealed partial class BanCaGatewayTests
         Assert.Equal(
             $"Avatar{AvatarUrls.DefaultIdFor(diver.PlayerId) - 1}",
             diverBoard["lu"]!.AsArray().Single(player => player!["uid"]!.GetValue<long>() == diver.PlayerId)!["av"]!.GetValue<string>());
+    }
+
+    /// <summary>
+    /// Hải Thần's jackpot history (step B4.5; docs/cong/go88/HOP-DONG-BAN-CA.md §7), asked as the bundle 1999 asks it — at
+    /// <c>/jackpothistory/fish</c>, no Authorization, no room, <c>type</c> and <c>betIds</c>: the dragon's jackpot, its real pop newest and
+    /// the crowd's virtual ones after it, each row the four names and <c>jpType</c> GRAND, <c>dn</c> a string. A level the room does not
+    /// have, or a type without GRAND: an empty page. Sunwin's path is not this host's.
+    /// </summary>
+    [Fact]
+    public async Task A_generation_B_hosts_jackpot_history_is_the_dragons_its_real_pop_and_the_virtual_ones_typed_GRAND()
+    {
+        await using var host = await GenerationBHostAsync();
+        var seeder = host.Services.GetServices<IHostedService>().OfType<BanCaJackpotSeeder>().Single();
+        Assert.Same(seeder.ExecuteTask, await Task.WhenAny(seeder.ExecuteTask!, Task.Delay(Patience, Ct)));
+        var hunter = await host.SignUpAsync("bancagw57", "sanrong57");
+
+        // The crowd: names of room 3, made before the virtual history's first day — the poppers of its pops up to now.
+        var crowd = new Dictionary<long, string>();
+        for (var index = 0; crowd.Count < 2; index++)
+        {
+            Assert.True(index < 40, "no crowd name of room 3");
+            var made = await host.SignUpAsync($"bancagc{index:D2}", $"daithan{index:D2}");
+            if (BanCaCrowd.RoomOf(made.PlayerId) == RoomKind.Dragon)
+            {
+                crowd[made.PlayerId] = $"daithan{index:D2}";
+            }
+        }
+
+        await using (var made = host.Db.Admin.CreateCommand(
+            $"UPDATE identity.player SET kind = 3, created_at = '2026-11-07T00:00:00+07:00' WHERE id IN ({string.Join(',', crowd.Keys)})"))
+        {
+            Assert.Equal(crowd.Count, await made.ExecuteNonQueryAsync(Ct));
+        }
+
+        // The hunter's pop of room 3 — written here as its seat would write it (it is not seated).
+        await using var lobby = await host.ConnectAsync(Lobby(hunter.Tokens.Signature));
+        await RoomTicketAsync(lobby, "3");
+        var store = host.Services.GetRequiredService<BanCaSessionStore>();
+        var popper = (await store.FindOpenAsync(hunter.PlayerId, Ct))!;
+        Assert.NotNull((await store.WriteAsync(new BanCaBatch(popper.Id, popper.DeskId, 1, [new BanCaShot(1, 1_000)], [], []), Ct)).Written);
+        var popped = await store.WriteAsync(
+            new BanCaBatch(popper.Id, popper.DeskId, 2, [], [new BanCaHit(1, 900, FishKinds.Dragon, 0) { Pop = new BanCaPopAsk(3, BanCaPopCause.DragonBall, null) }], []), Ct);
+        var amount = Assert.Single(popped.Written!.Pops).Amount;
+        var levels = await host.Db.ScalarAsync<string>(
+            $"SELECT array_to_string(bets, '-') FROM game.banca_room WHERE game_id = {BanCaVersions.HaiThanGameId} AND room_kind = {(short)RoomKind.Dragon}");
+
+        // Page 1 as the popup asks it: four rows, newest first, more than a page in all.
+        using var http = host.CreateClient();
+        var page = JsonNode.Parse(await http.GetStringAsync(
+            new Uri($"/jackpothistory/fish?serviceId=ktf_1999&from=0&size=4&type=GRAND-MAJOR-FORTUNE&betIds={levels}&c=VND", UriKind.Relative), Ct))!;
+        var rows = page["data"]!.AsArray().Select(row => row!.AsObject()).ToList();
+        Assert.Equal(4, rows.Count);
+        Assert.True(page["total"]!.GetValue<long>() > rows.Count, page.ToJsonString());
+        Assert.All(rows, row =>
+        {
+            Assert.Equal(["time", "dn", "betAmt", "jpAmt", "jpType"], row.Select(field => field.Key));
+            Assert.Equal(JsonValueKind.String, row["dn"]!.GetValueKind());
+            Assert.Equal("GRAND", row["jpType"]!.GetValue<string>());
+        });
+        var times = rows.Select(row => row["time"]!.GetValue<long>()).ToList();
+        Assert.Equal(times.OrderDescending(), times);
+
+        // The real pop first: its popper, its bullet, what it paid, now. Then the crowd's.
+        Assert.Equal(("sanrong57", 1_000L, amount), (rows[0]["dn"]!.GetValue<string>(), rows[0]["betAmt"]!.GetValue<long>(), rows[0]["jpAmt"]!.GetValue<long>()));
+        Assert.InRange(times[0], Now() - 60_000, Now() + 1_000);
+        Assert.All(rows.Skip(1), row => Assert.Contains(row["dn"]!.GetValue<string>(), crowd.Values));
+
+        // A level the room does not have, a type without GRAND: nothing. Sunwin's path is not this host's.
+        Assert.Equal("""{"total":0,"data":[]}""", await http.GetStringAsync(new Uri("/jackpothistory/fish?type=GRAND-MAJOR-FORTUNE&betIds=7", UriKind.Relative), Ct));
+        Assert.Equal("""{"total":0,"data":[]}""", await http.GetStringAsync(new Uri($"/jackpothistory/fish?type=MAJOR-FORTUNE&betIds={levels}", UriKind.Relative), Ct));
+        using var sunwins = await http.GetAsync(new Uri("/cc30/jackpothistory/fish/v2?roomType=3", UriKind.Relative), Ct);
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, sunwins.StatusCode);
     }
 
     /// <summary>Every frame up to the answer of a ping sent last, that answer included.</summary>

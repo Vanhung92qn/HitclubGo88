@@ -332,10 +332,12 @@ Công tắc 2400 đóng tới hết B4.
 - **Mã hoá:** chỉ MessagePack. Client gf không có chế độ JSON ⇒ quy tắc "cả hai mã hoá" của `CLAUDE.md` §4 áp như "mọi khung đi thật bằng MessagePack" (ghi rõ để soát khỏi hỏi).
 - **Khung riêng từng bản** (`IBanCaWire` = `IBanCaDialect.Wire`; bàn lấy nó qua `BanCaServices.Wire`):
   - B4.3: `av` của 1001, `1007`, tin nổ hũ `1008` / `2036`, trả lời `2048`;
-  - B4.4: `av` của ghế (2002 `lu`, 2003), 2002 (`Board`: đời B luôn có `lpf`), Rồng (`Dragon`: `ip` hay `isL`).
+  - B4.4: `av` của ghế (2002 `lu`, 2003), 2002 (`Board`: đời B luôn có `lpf`), Rồng (`Dragon`: `ip` hay `isL`);
+  - B4.5: REST lịch sử hũ (`JackpotHistoryPath`, `JackpotAsk`): Thiềm Thừ `/cc30/jackpothistory/fish/v2` với `roomType` + `betIDs`;
+    Hải Thần `/jackpothistory/fish`, luôn hũ Rồng, `type` + `betIds`, dòng có `jpType` "GRAND".
 
   Thiềm Thừ (`BanCaThiemThuWire`) giữ nguyên byte cũ. Hải Thần (`BanCaHaiThanWire`, khung ở `BanCaHaiThanFrames`) theo
-  `docs/cong/go88/HOP-DONG-BAN-CA.md` §2.1, §2.2, §4.4, §5, §6, §9.
+  `docs/cong/go88/HOP-DONG-BAN-CA.md` §2.1, §2.2, §4.4, §5, §6, §7, §9.
 
   Trường chỉ thế giới Hải Thần sinh ra thì ghi theo dữ liệu trong `BanCaFrames` chung: `mul` của cá may mắn, `lItm` của ô boss. Thế giới
   Thiềm Thừ không có dữ liệu đó nên byte không đổi. Khung 2007 `mnbi` của boss (`BanCaHaiThanFrames.MiniBossItem` / `MiniBossCaught`) chỉ

@@ -7,9 +7,12 @@ using Platform.Protocol.BanCa.HaiThan;
 
 namespace Platform.GameHost.Games.BanCa.HaiThan;
 
-/// <summary>Hải Thần's frames (2400, the gen-B bundle ktek_fish_1999; docs/cong/go88/HOP-DONG-BAN-CA.md §2, §6, §9).</summary>
+/// <summary>Hải Thần's frames (2400, the gen-B bundle ktek_fish_1999; docs/cong/go88/HOP-DONG-BAN-CA.md §2, §6, §7, §9).</summary>
 internal sealed class BanCaHaiThanWire : IBanCaWire
 {
+    /// <summary>The jackpot history's type of the dragon's jackpot: the cell's dragon icon (P/JackpotCellHistory1999_e341dc50.prefab:279-301).</summary>
+    public const string GrandJackpot = "GRAND";
+
     /// <summary>
     /// "Avatar{n−1}" of the player's avatar id n (<see cref="AvatarUrls.IdFor"/>: the one it chose, 1..20, else the default its id gives —
     /// the index of every other game's "avatar_NN"); an id the atlas does not hold, "Avatar0" (§2.1).
@@ -34,4 +37,22 @@ internal sealed class BanCaHaiThanWire : IBanCaWire
 
     /// <summary>Along its path (<c>ip</c> 1..3, never <c>isL</c>: F9/T342/gfDragon.js:14-17, 87; §5).</summary>
     public BanCaFishShown Dragon(BanCaFishShown dragon, DragonVisit visit) => dragon with { PathId = visit.Path };
+
+    /// <summary>
+    /// <c>/jackpothistory/fish</c>: the bundle asks <c>API_URL + "jackpothistory/fish"</c> (F9/T335/PopupJackpotHistory1999.js:25;
+    /// F9/T226/gfJackpotHistory.js:94-124) and the portal's API_URL is "", the page's own root — measured on the portal at step B5 (§7).
+    /// </summary>
+    public string JackpotHistoryPath => "/jackpothistory/fish";
+
+    /// <summary>
+    /// The dragon's jackpot — the version's one, room 3; no <c>roomType</c> is sent — when <c>type</c> names GRAND (the bundle sends
+    /// "GRAND-MAJOR-FORTUNE") or none, of the levels <c>betIds</c> names; its rows typed GRAND (§7).
+    /// </summary>
+    public BanCaJackpotAsk? JackpotAsk(IQueryCollection query)
+    {
+        var types = query["type"].ToString();
+        return types.Length == 0 || types.Split('-').Contains(GrandJackpot, StringComparer.Ordinal)
+            ? new BanCaJackpotAsk(RoomKind.Dragon, BanCaRest.Levels(query["betIds"].ToString()), GrandJackpot)
+            : null;
+    }
 }

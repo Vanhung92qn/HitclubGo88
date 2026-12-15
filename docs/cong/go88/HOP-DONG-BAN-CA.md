@@ -291,6 +291,18 @@ phòng 3, và bundle cũng sẽ bỏ tin đó.
 | Hiển thị | `time` → "DD/MM hh:mm:ss"; `dn` dài hơn 18 ký tự thì lấy 15 ký tự + "...", `dn` không phải chuỗi ⇒ ném lỗi ở `.trim()` (`G/T249/utils.js:728-734`, gọi từ `G/T244/BaseCellHistory.js:31`); `jpType` GRAND (rồng) · MAJOR (bạc) · FORTUNE (vàng) (`P/JackpotCellHistory1999_e341dc50.prefab:279-301`) |
 | Đường | `API_URL` của cổng là "" ([`HOP-DONG-DANG-NHAP.md`](HOP-DONG-DANG-NHAP.md) mục tệp `/app-config.json`) ⇒ URL tương đối theo trang [SUY]; đo đường thật ở bước B5 |
 
+Server (B4.5): đường và cách đọc yêu cầu nằm trong wire của bản (`IBanCaWire.JackpotHistoryPath` / `JackpotAsk`); bước đọc trang và trộn
+lần nổ ảo dùng chung `BanCaRest`. Host đời B phục vụ `/jackpothistory/fish` (đường theo trang [SUY], B5 đo rồi nối Caddy), không phục vụ
+`/cc30/jackpothistory/fish/v2` của Sunwin:
+- không xác thực, không `roomType`: luôn là hũ Rồng phòng 3, hũ duy nhất của 2400;
+- `type` thiếu, hoặc có `GRAND` trong các loại nối bằng "-" ⇒ có trang; không có `GRAND` ⇒ `{"total":0,"data":[]}`;
+- `betIds` lọc mức đạn như `betIDs` của Sunwin (ASP.NET so tên tham số không phân biệt hoa thường);
+- mỗi dòng `{time, dn, betAmt, jpAmt, jpType: "GRAND"}`: `time` epoch ms (`new Date(t)`, `G/T244/BaseCellHistory.js:36-37`), `dn` là
+  chuỗi (`display_name`). Lần nổ ảo của đám đông phòng 3 xen theo giờ như Sunwin;
+- DB không trả lời ⇒ 503 không thân, như Sunwin.
+
+Dòng của Sunwin giữ đúng bốn tên, không có `jpType` (bài ghim).
+
 ## 8. Mã lỗi (`1002` / `2029` / `2500`)
 
 Nội dung = `LANG.MessagesSystem[code]`, không có thì chính con số; thêm `"\n(Lỗi: n)"` trừ các mã 209, 212, 301, 302, 400, 9004

@@ -80,8 +80,9 @@ internal static partial class BanCaHosting
         ArgumentNullException.ThrowIfNull(app);
         app.Map(BanCaWire.Path, ServeAsync).RequireRateLimiting(AddressPolicy);
 
-        // The jackpot history (docs/HOP-DONG-BAN-CA.md §13): no Authorization from the client; one bucket per address, as the sockets'.
-        app.MapGet(BanCaRest.JackpotHistoryPath, BanCaRest.JackpotsAsync).RequireRateLimiting(AddressPolicy);
+        // The jackpot history at the version's path (docs/HOP-DONG-BAN-CA.md §13, HĐ-B §7): no Authorization from the client; one bucket
+        // per address, as the sockets'.
+        app.MapGet(app.Services.GetRequiredService<IBanCaDialect>().Wire.JackpotHistoryPath, BanCaRest.JackpotsAsync).RequireRateLimiting(AddressPolicy);
         return app;
     }
 
