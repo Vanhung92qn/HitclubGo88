@@ -117,9 +117,12 @@ internal sealed class TienLenBotPlayer(long playerId, ISeatBrain brain, IShuffle
                 Moved(payload);
                 break;
             case TienLenWire.Finish:
-                // An instant win is the one 252 with no fP (TienLenFrames.InstantWin).
-                _resultShown = payload["fP"] is null ? TienLenClock.InstantWinResultPhase : TienLenClock.ResultPhase;
-                EndRound(played: true);
+                // An instant win is the one 252 with no fP (TienLenFrames.InstantWin): no 250 before it, and a row for every seat
+                // dealt in, each with its cards — the page deals from its own row (TLFS:783-789). A round the bot played, then,
+                // though it never held a hand: counted, as Sâm counts its own (SamLocBotPlayer).
+                var instantWin = payload["fP"] is null;
+                _resultShown = instantWin ? TienLenClock.InstantWinResultPhase : TienLenClock.ResultPhase;
+                EndRound(played: true, dealtIn: _dealt || (instantWin && Rows(payload).Contains(_me)));
                 break;
             case TableWire.Error:
                 if (_answerAwaited)
@@ -256,7 +259,7 @@ internal sealed class TienLenBotPlayer(long playerId, ISeatBrain brain, IShuffle
         }
         else if (!_playing)
         {
-            EndRound(played: false);
+            EndRound(played: false, dealtIn: false);
         }
         else
         {
@@ -378,11 +381,11 @@ internal sealed class TienLenBotPlayer(long playerId, ISeatBrain brain, IShuffle
         NewTurn();
     }
 
-    private void EndRound(bool played)
+    private void EndRound(bool played, bool dealtIn)
     {
         if (played)
         {
-            if (_dealt)
+            if (dealtIn)
             {
                 RoundsPlayed++;
             }
@@ -531,6 +534,10 @@ internal sealed class TienLenBotPlayer(long playerId, ISeatBrain brain, IShuffle
     }
 
     private static string? Text(JsonNode? node) => node is JsonValue text && text.TryGetValue(out string? value) ? value : null;
+
+    // The players a 252 has a row for.
+    private static IEnumerable<string> Rows(JsonObject payload) =>
+        (payload["ps"] as JsonArray ?? []).OfType<JsonObject>().Select(row => Text(row["uid"])).OfType<string>();
 
     private static bool IsTrue(JsonNode? node) => node?.GetValueKind() == JsonValueKind.True;
 }

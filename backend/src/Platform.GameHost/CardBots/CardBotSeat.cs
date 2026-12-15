@@ -106,10 +106,12 @@ internal sealed class CardBotSeat : IMachineWatch
     private string? _heldMove;
     private DateTimeOffset _heldSince;
 
-    // The loop's own: the round in progress began with nobody but bots here; the rounds of bots alone played so far.
+    // The loop's own: the round in progress began with nobody but bots here; the rounds of bots alone played so far; the bot's
+    // count of rounds played, as the last frame left it.
     private bool _wasInRound;
     private bool _roundAlone;
     private int _alone;
+    private int _playedBefore;
 
     // The loop's own: the seat knows it was dealt in; when its page has shown the deal and the bot has looked at its hand.
     private bool _dealtSeen;
@@ -490,6 +492,7 @@ internal sealed class CardBotSeat : IMachineWatch
     private void CountRound()
     {
         var inRound = _player.InRound;
+        var played = _player.RoundsPlayed;
         if (inRound && !_wasInRound)
         {
             _roundAlone = Alone;
@@ -498,8 +501,14 @@ internal sealed class CardBotSeat : IMachineWatch
         {
             _alone++;
         }
+        else if (!inRound && !_wasInRound && played > _playedBefore && Alone)
+        {
+            // A round begun and ended by one frame — won at the deal: Tiến Lên's 252, Sâm's 701, with no deal before it — among bots alone.
+            _alone += played - _playedBefore;
+        }
 
         _wasInRound = inRound;
+        _playedBefore = played;
     }
 
     // Nobody but bots sits at the table, by its own frames; unknown — not alone — until its first snapshot. (It keeps a bot

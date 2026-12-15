@@ -112,6 +112,31 @@ public sealed class TienLenBotPlayerTests
         Assert.All(Codes(move.Body), code => Assert.Contains(code, Hand[..5]));
     }
 
+    /// <summary>
+    /// A win at the deal: the one 252 with no fP and no 250 before it, a row for every seat dealt in (TienLenFrames.InstantWin;
+    /// the page deals from its own row, TLFS:783-789). A bot it has a row for played the round — without it, a bot at a person's
+    /// table that played one round and should leave sat on — and a bot it has none for, at the table but not dealt in, did not.
+    /// </summary>
+    [Fact]
+    public void A_win_at_the_deal_counts_the_round_for_a_seat_it_has_a_row_for_and_for_no_other()
+    {
+        var dealtIn = Bot();
+        dealtIn.Read(Wire(TienLenFrames.InstantWin(
+        [
+            new TienLenInstantWinRow(Other, 1_039_000, 39_000, [0, 1, 2, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16], InstantWinCode: 1),
+            new TienLenInstantWinRow(Me, 961_000, -39_000, Hand, InstantWinCode: null),
+        ])));
+        Assert.Equal((1, false), (dealtIn.RoundsPlayed, dealtIn.InRound));
+
+        var watching = Bot();
+        watching.Read(Wire(TienLenFrames.InstantWin(
+        [
+            new TienLenInstantWinRow(Other, 1_039_000, 39_000, [0, 1, 2, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16], InstantWinCode: 1),
+            new TienLenInstantWinRow(Other + 1, 961_000, -39_000, Hand, InstantWinCode: null),
+        ])));
+        Assert.Equal((0, false), (watching.RoundsPlayed, watching.InRound));
+    }
+
     [Fact]
     public void The_end_of_a_round_counts_it_and_the_next_ready_waits_out_the_result()
     {

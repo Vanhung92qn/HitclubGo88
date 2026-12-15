@@ -1,6 +1,8 @@
+using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Text.Json.Nodes;
 using Games.TienLen;
+using Microsoft.Extensions.Logging.Abstractions;
 using Platform.Core.Identity;
 using Platform.Core.Time;
 using Platform.GameHost.CardBots;
@@ -160,6 +162,53 @@ public sealed partial class CardBotTableTests
     }
 
     /// <summary>
+    /// A round won at the deal — one 252, no 250 before it — is a round the bots at a person's table played: their one round
+    /// played, they leave the table to the person (red before: the bots never saw a deal, counted no round, and sat on; one
+    /// deal in a hundred or so, "Never: the bots gone").
+    /// </summary>
+    [Fact]
+    public async Task Bots_at_a_persons_table_leave_once_they_played_a_round_won_at_the_deal()
+    {
+        var levers = new WinAtTheDeal(Person);
+        await using var world = await World.StartAsync(new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new TienLenBotGame(), seats: 4, dealer: new TableDealer(levers, NullLogger.Instance));
+        var person = await world.JoinAsync(Person);
+        var tableId = person.Binding.TableId;
+        foreach (var bot in Bots)
+        {
+            world.Store.Fund(bot, 10_000_000);
+        }
+
+        var director = world.Director(botsPerTable: 3);
+        await world.RunAsync(director, person: null, () => world.Seated(tableId).Count(Bots.Contains) == 3 && ReadyFrom(person.Watch).Where(Bots.Contains).Distinct().Count() == 3, "three bots seated and ready");
+        var client = new TienLenBotPlayer(Person, new NoviceBrain(), new CryptoShuffleSource());
+        await world.RunAsync(director, (person, client), () => Commands(person.Watch).Contains(TienLenWire.Finish), "the round's result");
+        Assert.Equal(1, levers.Used);
+        Assert.True(InstantWin(person.Watch), "The round was not won at the deal.");
+
+        await world.RunAsync(director, person: null, () => !world.Seated(tableId).Any(Bots.Contains), "the bots gone");
+        Assert.Empty(world.Log.Errors);
+    }
+
+    /// <summary>
+    /// A round staged for a person (part E) and won at the deal among bots alone is no round played at a person's table: it
+    /// counts for no seat (CardBotSeat.RoundsPlayed), as a round of bots alone that is played out counts for none.
+    /// </summary>
+    [Fact]
+    public async Task A_staged_round_won_at_the_deal_among_bots_alone_counts_for_no_seat()
+    {
+        var levers = new WinAtTheDeal();
+        await using var world = await World.StartAsync(new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new TienLenBotGame(), seats: 4, dealer: new TableDealer(levers, NullLogger.Instance));
+        world.FundBots(40);
+        var director = world.Director(botsPerTable: 3, listPeak: 40, reserve: 40, onlyStake: 100);
+        await world.RunAsync(director, person: null, () => world.Store.Rounds.Any(round => world.Store.StatusOf(round) == CardRoundStatus.Settled), "a staged round settled");
+        Assert.Equal(1, levers.Used);
+
+        Assert.NotEmpty(director.Seats);
+        Assert.All(director.Seats, seat => Assert.Equal(0, seat.RoundsPlayed));
+        Assert.Empty(world.Log.Errors);
+    }
+
+    /// <summary>
     /// A staged round won at the deal spends the table's permit with no bot ever in a round, its window from the director still open
     /// (found on production 2026-11-01: ten refused starts in four hours, one deal in a hundred or so; and a test red now and then).
     /// Bots go by the table's own word: with no permit there they say nothing, and the table refuses them nothing.
@@ -176,6 +225,26 @@ public sealed partial class CardBotTableTests
 
         Assert.Empty(world.Store.Rounds);
         Assert.Empty(world.Log.Errors);
+    }
+
+    /// <summary>
+    /// The admin's set hand, once (docs/THIET-KE-CAN-THIEP-GAME-BAI.md): Tiến Lên's named hand "instant_win" to <paramref name="player"/> —
+    /// or, with none named, to the first seat of the first deal.
+    /// </summary>
+    private sealed class WinAtTheDeal(long? player = null) : IDealLevers
+    {
+        private int _used;
+
+        public int Used => Volatile.Read(ref _used);
+
+        public DealSteer? SteerFor(int gameId, ImmutableArray<DealtSeat> seats) =>
+            Volatile.Read(ref _used) == 0 && !seats.IsEmpty && (player ?? seats[0].PlayerId) is var to && seats.Any(seat => seat.PlayerId == to)
+                ? new DealSteer(0, [.. seats.Select(_ => 0)], new SetHand(1, to, SetHandKind.Named, TienLenGame.InstantWinHand))
+                : null;
+
+        public void Steered(DealSteered steered) => Interlocked.Exchange(ref _used, 1);
+
+        public Task RunAsync(CancellationToken stop) => Task.CompletedTask;
     }
 
     /// <summary>A table's real permit, as the bots would find it after a round won at the deal: gone.</summary>
