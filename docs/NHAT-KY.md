@@ -3,6 +3,28 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-16 — Tái cấu trúc: kế hoạch bước C (chia từng họ game về dòng)
+
+- **Việc** (phiếu `tai-cau-truc-plan-C`, lead gốc duyệt dàn ý và trả lời Q1–Q8 ngày 16/12): `docs/KE-HOACH-BUOC-C.md`, cùng công cụ
+  `tools/game_families.py` (14 bài trong `tools/test_game_families.py`). Không sửa mã sản phẩm, không dời tệp, không chạm VPS. Số đo prod
+  (công tắc ba cổng, loại tham chiếu và loại tài khoản có tiền ở hai cổng) do lead gốc chạy, chỉ đọc.
+- **Bảng 28 họ đọc từ mã**: 19 họ hai dòng (16 có dây đời B; cộng Aviator, MauBinh, Phom, lead chốt chép ngay), 9 họ chỉ Sunwin. Danh sách
+  tạm 13 họ lệch ở RongHo, Sicbo, Baccarat, Roulette (có bản C5 đời B) và Aviator; C0 sửa `sunwin_frozen.py` và kế hoạch tổng §3.2.
+  2.476 tệp dời, 728 ở yên (migration, web admin, e2e).
+- **Phát hiện**: khung ván chung nằm trong thư mục Tài Xỉu (`LeaseTiming`/`RoundDriver`, `TaiXiuChatCommand`, `TaiXiuMetrics`, `BetWriter`):
+  17 họ của cả bốn làn dùng. C0 hạ nó xuống khung, danh sách đo bằng trình biên dịch; đường tiền nên soát đối kháng. Thêm: hôm nay host
+  phục vụ hai cổng đăng ký mọi khối, kể cả cc30/Dual/nhà, nên golden HitclubGo88 phải bớt dòng khi bỏ bản chỉ Sunwin. Phép kiểm thay
+  "golden không đổi" là: golden chỉ bớt dòng truy được về tệp đã xoá, và bảng zone đời B không đổi.
+- **Hướng chốt**:
+  - C0 làm phần mã của D1. Bảng ranh giới C0/D 18 dòng do PC và PD cùng viết, lead duyệt, chép nguyên ở hai kế hoạch.
+  - `Platform.slnx` chỉ chứa platform, kèm bốn điều kiện CI của lead.
+  - Namespace đổi theo tầng; mỗi họ mỗi dòng ba project (luật thuần, `.Hosting`, test luật).
+  - Họ hai dòng đi ba commit: chép, dời, tỉa. Hai commit đầu so byte qua một bảng ánh xạ.
+  - Bốn làn S/B/M/L rời nhau (`game_families.py lanes`). Tổng ước khoảng 4 tuần.
+- **Số đo**: build sạch 72 project `-m:2` mất 96 s, CPU 99% (phiên TC tạo tải giả). Ngưỡng cuối C là 2 lần; vượt thì dựng traversal.
+- **Chờ lead**: Q9 (XocDia Classic 9 và khung nhà), Q10 (LoadGen), Q11 (tỉa bản bàn Sunwin khỏi bản chép), Q12 (`sunwin_frozen.py` ở mỗi
+  lần gộp C).
+
 ## 2026-12-16 — Tái cấu trúc: kế hoạch bước D (migration, image, triển khai theo dòng, cửa ngõ 80/443)
 
 - **Việc** (phiếu `tai-cau-truc-plan-D`, lead gốc duyệt dàn ý 16/12): `docs/KE-HOACH-BUOC-D.md`. Chỉ tài liệu, không sửa mã hay kịch bản,
