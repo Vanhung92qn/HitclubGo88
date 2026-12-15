@@ -130,6 +130,7 @@ public sealed class BanCaHaiThanTests(PostgresFixture fixture)
 
         // Accounts of a version's range with no jackpot row: no seed and no batch makes them, so even a seed's key is named — the
         // room's own, and the one the seed's key reads as with no jackpot row to read it from (BanCaSessionStore.SeedKeySql of NULLs).
+        // Hải Thần's room 4 has the gods' two jackpots (V605), pots 79 and 39: its room's own, pot 0, still has no row.
         (short Game, RoomKind Room, string Key)[] roomless =
         [
             (BanCaVersions.ThiemThuGameId, RoomKind.Normal, "banca:seed:1"),
@@ -139,7 +140,7 @@ public sealed class BanCaHaiThanTests(PostgresFixture fixture)
         foreach (var (version, room, key) in roomless)
         {
             Assert.Equal(0L, await db.ScalarAsync<long>(string.Create(CultureInfo.InvariantCulture,
-                $"SELECT count(*) FROM game.banca_jackpot WHERE game_id = {version} AND room_kind = {(short)room}")));
+                $"SELECT count(*) FROM game.banca_jackpot WHERE game_id = {version} AND room_kind = {(short)room} AND pot_kind = 0")));
             var account = await db.Ledger.EnsureAccountAsync(AccountKind.JackpotReal, BanCaGame.JackpotOwnerOf(version, room), Ct);
             Assert.Equal(PostingStatus.Applied, (await db.Ledger.PostAsync(
                 LedgerCommand.Create(IdempotencyKey.From(key), TransactionKind.Transfer, [new Posting(house, -1), new Posting(account, 1)]),

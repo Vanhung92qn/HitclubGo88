@@ -322,6 +322,12 @@ Server (B4.4) — 2007 của boss, gửi cả bàn, chỉ sau COMMIT và chỉ d
 Server (B4.3): `BanCaHaiThanFrames.JackpotNotice` ⇒ `[tên, tiền, 32]`. Lần nổ của phòng khác phòng 3 không có tin: 2400 chỉ có hũ
 phòng 3, và bundle cũng sẽ bỏ tin đó.
 
+Hũ Thần (bước P4b, V605; thiết kế `docs/THIET-KE-BAN-CA.md` §10.3): DB đã có hai hũ của phòng 4 — Thần Vàng (pot 79, nền 10 000 000, đầy ở
+80 000 000) và Thần Bạc (pot 39, nền 2 000 000, đầy ở 10 000 000), chủ `2400·10^9 + pot·1000 + 4`. Trần của `jpifn` (mục 2.1) có **một
+nguồn**: cột `full_at` của `game.banca_jackpot`. Tin nổ loại 79/39, 1012/2034 và `jpifn` lên dây ở P4c. Hai giới hạn của đối soát trần
+(lead chấp nhận): R4 chỉ là điều kiện cần (hũ từng đầy); lô đi đường không tiền khi đọc hai hũ đầy mà một hũ nổ trước `COMMIT` ⇒ nhà cái
+giữ ≤ K của lô đó.
+
 ## 7. REST lịch sử hũ
 
 | Mục | Giá trị |
@@ -442,7 +448,7 @@ Server (B4.3): 2048 ⇒ `{}` cho đúng socket bàn đã gửi (`IBanCaWire.Auto
 
 | Thứ | Client khi không có |
 |---|---|
-| Phòng 4 Đón Lộc Thần Tiền (39, 79, 1012/2034, `jpifn`, `dur`, 2042–2044, 2057 của Thần) | mục 8.1 |
+| Phòng 4 Đón Lộc Thần Tiền (39, 79, 1012/2034, `jpifn`, `dur`, 2042–2044, 2057 của Thần) — luật P4a, DB và tiền P4b xong; dây P4c | mục 8.1 |
 | Đóng băng (`iInf`, 2045–2047), săn nhanh (`rkProm`, 2200), đạn khuyến mãi (`promf`, 2100/2101) | nút tắt / ẩn |
 
 **B3b** (lead cổng chốt 14/12): mini boss, hộ vệ và cá may mắn có luật trong ảnh ⇒ bắt buộc theo ảnh; làm ngay sau B3, trước phòng 4;

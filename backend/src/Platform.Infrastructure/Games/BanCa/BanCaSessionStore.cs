@@ -81,8 +81,8 @@ public sealed partial class BanCaSessionStore(
         ArgumentOutOfRangeException.ThrowIfLessThan(preRoll, TimeSpan.Zero);
         if (room is RoomKind.Dragon or RoomKind.Frog)
         {
-            // The room's jackpot is seeded before any desk of the room can feed it or pop it.
-            await SeedJackpotAsync(gameId, room, cancellationToken).ConfigureAwait(false);
+            // The room's jackpots — its one, or the gods' two — are seeded before any desk of the room can feed them or pop them.
+            await SeedRoomJackpotsAsync(gameId, room, cancellationToken).ConfigureAwait(false);
         }
 
         await using var command = dataSource.CreateCommand(
@@ -163,7 +163,14 @@ public sealed partial class BanCaSessionStore(
     /// popping batch's own transaction, so it never runs empty again; its desks open only after it (<see cref="OpenDeskAsync"/>), so no
     /// bullet's share comes before its seed.
     /// </summary>
-    public async Task<long> SeedJackpotAsync(short gameId, RoomKind room, CancellationToken cancellationToken)
+    public Task<long> SeedJackpotAsync(short gameId, RoomKind room, CancellationToken cancellationToken) =>
+        SeedJackpotAsync(gameId, room, BanCaPot.Room, cancellationToken);
+
+    /// <summary>
+    /// <see cref="SeedJackpotAsync(short, RoomKind, CancellationToken)"/> of jackpot <paramref name="pot"/> of the room — one of the gods' two
+    /// in Hải Thần's room 4 (V605), its key <see cref="SeedKeyOf(short, RoomKind, BanCaPot)"/>.
+    /// </summary>
+    public async Task<long> SeedJackpotAsync(short gameId, RoomKind room, BanCaPot pot, CancellationToken cancellationToken)
     {
         ThrowIfNoVersion(gameId);
         if (room is not (RoomKind.Dragon or RoomKind.Frog))
@@ -171,35 +178,80 @@ public sealed partial class BanCaSessionStore(
             throw new ArgumentOutOfRangeException(nameof(room), room, "Only rooms 3 and 4 have a jackpot.");
         }
 
-        var owner = BanCaGame.JackpotOwnerOf(gameId, room);
+        var owner = BanCaGame.JackpotOwnerOf(gameId, room, pot);
         if (await ledger.FindBalanceAsync(AccountKind.JackpotReal, owner, cancellationToken).ConfigureAwait(false) is > 0 and var held)
         {
             return held;
         }
 
-        long seed;
-        await using (var settings = dataSource.CreateCommand("SELECT seed FROM game.banca_jackpot WHERE game_id = $1 AND room_kind = $2"))
-        {
-            settings.Parameters.Add(Smallint(gameId));
-            settings.Parameters.Add(Smallint((short)room));
-            seed = await settings.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as long?
-                ?? throw new InvalidOperationException($"Room {room} of game {gameId} has no jackpot row.");
-        }
+        var seed = await ReadSeedAsync(dataSource.CreateCommand, gameId, (short)room, pot, cancellationToken).ConfigureAwait(false);
 
         var house = await ledger.EnsureAccountAsync(AccountKind.HouseCapital, null, cancellationToken).ConfigureAwait(false);
         var pool = await ledger.EnsureAccountAsync(AccountKind.JackpotReal, owner, cancellationToken).ConfigureAwait(false);
         var command = LedgerCommand.Create(
-            IdempotencyKey.From(SeedKeyOf(gameId, room)),
+            IdempotencyKey.From(SeedKeyOf(gameId, room, pot)),
             TransactionKind.Transfer,
             [new Posting(house, -seed), new Posting(pool, seed)]);
         await WithSameKeyAsync(ct => ledger.PostAsync(command, ct), cancellationToken).ConfigureAwait(false);
         return await ledger.FindBalanceAsync(AccountKind.JackpotReal, owner, cancellationToken).ConfigureAwait(false)
-            ?? throw new InvalidOperationException($"Room {room}'s jackpot has no account after its seed.");
+            ?? throw new InvalidOperationException($"Room {room}'s jackpot {(short)pot} has no account after its seed.");
+    }
+
+    /// <summary>
+    /// Every jackpot of version <paramref name="gameId"/>'s <paramref name="room"/> seeded (<see cref="SeedJackpotAsync(short, RoomKind, BanCaPot, CancellationToken)"/>):
+    /// its one, or in a room of the gods its gods' two — what each holds, by pot. A room without a jackpot row is refused.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<BanCaPot, long>> SeedRoomJackpotsAsync(short gameId, RoomKind room, CancellationToken cancellationToken)
+    {
+        var held = new Dictionary<BanCaPot, long>();
+        if (!await IsGodsRoomAsync(gameId, room, cancellationToken).ConfigureAwait(false))
+        {
+            held[BanCaPot.Room] = await SeedJackpotAsync(gameId, room, cancellationToken).ConfigureAwait(false);
+            return held;
+        }
+
+        foreach (var pot in await ReadPotsAsync(gameId, room, cancellationToken).ConfigureAwait(false))
+        {
+            held[pot.Pot] = await SeedJackpotAsync(gameId, room, pot.Pot, cancellationToken).ConfigureAwait(false);
+        }
+
+        return held;
+    }
+
+    /// <summary>
+    /// The jackpots of version <paramref name="gameId"/>'s <paramref name="room"/> as game.banca_jackpot holds them since V605, by pot: its one
+    /// (pot 0), the gods' two in Hải Thần's room 4, none in a room without a jackpot. Written by migrations only.
+    /// </summary>
+    public async Task<IReadOnlyList<BanCaPotRow>> ReadPotsAsync(short gameId, RoomKind room, CancellationToken cancellationToken)
+    {
+        ThrowIfNoVersion(gameId);
+        await using var command = dataSource.CreateCommand(
+            "SELECT pot_kind, seed, full_at FROM game.banca_jackpot WHERE game_id = $1 AND room_kind = $2 ORDER BY pot_kind");
+        command.Parameters.Add(Smallint(gameId));
+        command.Parameters.Add(Smallint((short)room));
+        var pots = new List<BanCaPotRow>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            pots.Add(new BanCaPotRow((BanCaPot)reader.GetInt16(0), reader.GetInt64(1), reader.IsDBNull(2) ? null : reader.GetInt64(2)));
+        }
+
+        return pots;
+    }
+
+    /// <summary>Whether version <paramref name="gameId"/>'s <paramref name="room"/> is a room of the gods (<see cref="BanCaGame.GodsRoomSql"/>).</summary>
+    public async Task<bool> IsGodsRoomAsync(short gameId, RoomKind room, CancellationToken cancellationToken)
+    {
+        ThrowIfNoVersion(gameId);
+        await using var command = dataSource.CreateCommand($"SELECT {BanCaGame.GodsRoomSql("$1", "$2")}");
+        command.Parameters.Add(Smallint(gameId));
+        command.Parameters.Add(Smallint((short)room));
+        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is true;
     }
 
     /// <summary>
     /// What each of version <paramref name="gameId"/>'s room jackpots holds now (rooms 3 and 4; 0 for one never seeded): the lobby's
-    /// 1007, a room's 2033.
+    /// 1007, a room's 2033. A room's one jackpot (pot 0): Hải Thần's room 4 has none, its gods' two are read as jackpots of their pots.
     /// </summary>
     public async Task<IReadOnlyDictionary<RoomKind, long>> ReadJackpotsAsync(short gameId, CancellationToken cancellationToken)
     {
@@ -247,30 +299,53 @@ public sealed partial class BanCaSessionStore(
 
     /// <summary>
     /// What a desk of version <paramref name="gameId"/>'s <paramref name="room"/> decides its hits by now (docs §11): the room's rules,
-    /// the version's auto-lose dial, the pending pop order.
+    /// the version's auto-lose dial, the pending pop order — in a room of the gods its jackpots' (<see cref="BanCaLevers.GodOrders"/>).
     /// </summary>
     public async Task<BanCaLevers> ReadLeversAsync(short gameId, RoomKind room, CancellationToken cancellationToken)
     {
         ThrowIfNoVersion(gameId);
         await using var command = dataSource.CreateCommand(
-            """
-            SELECT r.bets, r.rtp_bp, coalesce((SELECT c.auto_lose_percent FROM game.result_control AS c WHERE c.game_id = $2), 0)::int, o.id, o.player_id
+            $"""
+            SELECT r.bets, r.rtp_bp, coalesce((SELECT c.auto_lose_percent FROM game.result_control AS c WHERE c.game_id = $2), 0)::int, o.id, o.player_id,
+                   {BanCaGame.GodsRoomSql("r.game_id", "r.room_kind")}
               FROM game.banca_room AS r
               LEFT JOIN game.banca_pop_order AS o ON o.game_id = r.game_id AND o.room_kind = r.room_kind AND o.status = 1
              WHERE r.game_id = $2 AND r.room_kind = $1
             """);
         command.Parameters.Add(Smallint((short)room));
         command.Parameters.Add(Smallint(gameId));
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        RoomRules rules;
+        int autoLose;
+        await using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
         {
-            throw new InvalidOperationException($"No room {room}.");
+            if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                throw new InvalidOperationException($"No room {room}.");
+            }
+
+            rules = new RoomRules(room, reader.GetFieldValue<long[]>(0), reader.GetInt32(1));
+            autoLose = reader.GetInt32(2);
+            if (!reader.GetBoolean(5))
+            {
+                // A room's one jackpot: one pending order at most (uq_banca_pop_order_pending), one row.
+                return new BanCaLevers(rules, autoLose, reader.IsDBNull(3) ? null : (reader.GetInt64(3), reader.GetInt64(4)));
+            }
         }
 
-        return new BanCaLevers(
-            new RoomRules(room, reader.GetFieldValue<long[]>(0), reader.GetInt32(1)),
-            reader.GetInt32(2),
-            reader.IsDBNull(3) ? null : (reader.GetInt64(3), reader.GetInt64(4)));
+        // A room of the gods: a pending order a jackpot at most (V605: of its game, room and pot), each by its pot.
+        var godOrders = new Dictionary<BanCaPot, (long OrderId, long PlayerId)>();
+        await using (var orders = dataSource.CreateCommand("SELECT o.pot_kind, o.id, o.player_id FROM game.banca_pop_order AS o WHERE o.game_id = $1 AND o.room_kind = $2 AND o.status = 1"))
+        {
+            orders.Parameters.Add(Smallint(gameId));
+            orders.Parameters.Add(Smallint((short)room));
+            await using var reader = await orders.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                godOrders[(BanCaPot)reader.GetInt16(0)] = (reader.GetInt64(1), reader.GetInt64(2));
+            }
+        }
+
+        return new BanCaLevers(rules, autoLose, null) { GodOrders = godOrders };
     }
 
     /// <summary>What a desk's dragon visit holds now (docs §10.1): every session's balls of it and its pop — a desk reads them each second.</summary>
@@ -443,8 +518,8 @@ public sealed partial class BanCaSessionStore(
     {
         ThrowIfNoVersion(gameId);
         await using var command = dataSource.CreateCommand(
-            """
-            SELECT v.enabled, j.seed, r.bets
+            $"""
+            SELECT v.enabled, j.seed, r.bets, {BanCaGame.GodsRoomSql("v.game_id", "v.room_kind")}
               FROM game.banca_virtual_board AS v
               JOIN game.banca_jackpot AS j ON j.game_id = v.game_id AND j.room_kind = v.room_kind
               JOIN game.banca_room AS r ON r.game_id = v.game_id AND r.room_kind = v.room_kind
@@ -452,6 +527,32 @@ public sealed partial class BanCaSessionStore(
             """);
         command.Parameters.Add(Smallint((short)room));
         command.Parameters.Add(Smallint(gameId));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return null;
+        }
+
+        return reader.GetBoolean(3)
+            ? throw new InvalidOperationException($"Room {room} of game {gameId} is a room of the gods: its boards are its jackpots', each read by its pot.")
+            : new BanCaVirtualRoom(reader.GetBoolean(0), reader.GetInt64(1), reader.GetFieldValue<long[]>(2));
+    }
+
+    /// <summary><see cref="ReadVirtualRoomAsync(short, RoomKind, CancellationToken)"/> of jackpot <paramref name="pot"/> of the room (V605: a board a jackpot).</summary>
+    public async Task<BanCaVirtualRoom?> ReadVirtualRoomAsync(short gameId, RoomKind room, BanCaPot pot, CancellationToken cancellationToken)
+    {
+        ThrowIfNoVersion(gameId);
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT v.enabled, j.seed, r.bets
+              FROM game.banca_virtual_board AS v
+              JOIN game.banca_jackpot AS j ON j.game_id = v.game_id AND j.room_kind = v.room_kind AND j.pot_kind = v.pot_kind
+              JOIN game.banca_room AS r ON r.game_id = v.game_id AND r.room_kind = v.room_kind
+             WHERE v.game_id = $2 AND v.room_kind = $1 AND v.pot_kind = $3
+            """);
+        command.Parameters.Add(Smallint((short)room));
+        command.Parameters.Add(Smallint(gameId));
+        command.Parameters.Add(Smallint((short)pot));
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
             ? new BanCaVirtualRoom(reader.GetBoolean(0), reader.GetInt64(1), reader.GetFieldValue<long[]>(2))
@@ -698,6 +799,15 @@ public sealed partial class BanCaSessionStore(
             throw new ArgumentException("A hit on Trấn Hải Thần wins a fin, its next piece or its gem, as its rules price them, and nothing else; only its gem catches it.", nameof(batch));
         }
 
+        // The gods of Hải Thần's room 4 (docs §2.9): only in a room of the gods, where no other boss is — a hit on one is never a catch: the
+        // golden god's drops one of its items, as its rules price them, or pops Hũ Vàng; the silver god's pops Hũ Bạc; or it misses. Nothing
+        // along, no laser, no free bullet, never lucky; no catch takes a god along and no laser's beam touches one (the portal lead's Q8).
+        if (batch.Hits.Any(hit => !GodHitStands(batch.Gods, hit))
+            || (batch.Gods && (batch.Hits.Any(hit => hit.Along.Any(victim => IsGod(victim.Kind))) || batch.Lasers.Any(laser => laser.Beam.Any(victim => IsGod(victim.Kind))))))
+        {
+            throw new ArgumentException("A god is hit only in a room of the gods, never caught: an item of the golden god's as its rules price it, its own jackpot, or nothing; nothing else is.", nameof(batch));
+        }
+
         // The batch's content, once for every attempt and either path (rule 10).
         var intent = batch.Intent();
         var intentHash = HashOf(intent);
@@ -733,6 +843,11 @@ public sealed partial class BanCaSessionStore(
 
     private async Task<BanCaWrite> WriteThroughLedgerAsync(BanCaBatch batch, string intent, byte[] intentHash, CancellationToken cancellationToken)
     {
+        if (batch.Gods)
+        {
+            return await WriteGodsAsync(batch, intent, intentHash, cancellationToken).ConfigureAwait(false);
+        }
+
         if (batch.Pops)
         {
             return await WritePoppingAsync(batch, intent, intentHash, cancellationToken).ConfigureAwait(false);
@@ -818,7 +933,8 @@ public sealed partial class BanCaSessionStore(
                         async (context, balances, inner) =>
                         {
                             written = null;
-                            var applied = await ApplyAsync(context.CreateCommand, batch, intentHash, balances[pool], time.GetUtcNow(), inner).ConfigureAwait(false);
+                            var held = new Dictionary<BanCaPot, long> { [BanCaPot.Room] = balances[pool] };
+                            var applied = await ApplyAsync(context.CreateCommand, batch, intentHash, held, time.GetUtcNow(), inner).ConfigureAwait(false);
                             if (applied.Room != room)
                             {
                                 throw new InvalidOperationException($"Session {batch.SessionId} plays room {applied.Room}, not {room}.");
@@ -848,6 +964,92 @@ public sealed partial class BanCaSessionStore(
         }
     }
 
+    /// <summary>
+    /// A batch at a desk of a room of the gods (docs/THIET-KE-BAN-CA.md §2.9; the portal lead's D1 and D2 of 2026-12-15): written with the
+    /// escrow, the house and BOTH gods' jackpots locked (ascending, rule 11) — every batch of the room's that moves money, as each bullet it
+    /// resolves owes each jackpot its share. Each jackpot takes of that share as much as it has room for below where it is full, read
+    /// under its lock (<see cref="BossJackpots.CappedContribution"/>; after its pop: above its seed); the rest stays the house's. A pop pays
+    /// what its jackpot holds under the lock and its seed refills it, as in rooms 3 and 4. The house's row is held for every such batch.
+    /// </summary>
+    private async Task<BanCaWrite> WriteGodsAsync(BanCaBatch batch, string intent, byte[] intentHash, CancellationToken cancellationToken)
+    {
+        // The desk's version, room and jackpots, read HERE, outside the transaction that locks them: right because a desk never changes its
+        // game id or room (trg_banca_desk_guard) and game.banca_jackpot is written by migrations only — and ApplyAsync, under the session's
+        // lock, refuses a batch whose session does not sit at that desk.
+        var (gameId, room, pots) = await ReadDeskPotsAsync(batch.DeskId, cancellationToken).ConfigureAwait(false);
+        if (pots.Count == 0)
+        {
+            throw new InvalidOperationException($"Desk {batch.DeskId} is in room {room} of game {gameId}, which is no room of the gods.");
+        }
+
+        var escrow = await ledger.EnsureAccountAsync(AccountKind.BanCaSessionEscrow, batch.SessionId, cancellationToken).ConfigureAwait(false);
+        var house = await ledger.EnsureAccountAsync(AccountKind.HouseCapital, null, cancellationToken).ConfigureAwait(false);
+        var accounts = new Dictionary<BanCaPot, AccountId>();
+        foreach (var pot in pots)
+        {
+            accounts[pot.Pot] = await ledger.EnsureAccountAsync(AccountKind.JackpotReal, BanCaGame.JackpotOwnerOf(gameId, (RoomKind)room, pot.Pot), cancellationToken).ConfigureAwait(false);
+        }
+
+        BanCaWritten? written = null;
+        try
+        {
+            var posted = await WithSameKeyAsync(
+                    ct => ledger.PostWithinLockedAsync(
+                        IdempotencyKey.From(batch.Key),
+                        TransactionKind.Settle,
+                        new LedgerReference(LedgerReferenceKind.BanCaSession, batch.SessionId),
+                        intent,
+                        [escrow, house, .. accounts.Values],
+                        async (context, balances, inner) =>
+                        {
+                            written = null;
+                            var held = accounts.ToDictionary(account => account.Key, account => balances[account.Value]);
+                            var applied = await ApplyAsync(context.CreateCommand, batch, intentHash, held, time.GetUtcNow(), inner).ConfigureAwait(false);
+                            if (applied.GameId != gameId || applied.Room != room)
+                            {
+                                throw new InvalidOperationException($"Session {batch.SessionId} plays room {applied.Room} of game {applied.GameId}, not room {room} of game {gameId}.");
+                            }
+
+                            var postings = new List<Posting> { new(escrow, applied.Net) };
+                            long jackpots = 0;
+                            foreach (var pot in pots)
+                            {
+                                var popped = applied.Pops.Where(pop => pop.Pot == pot.Pot).ToList();
+                                var after = held[pot.Pot] - popped.Sum(pop => pop.Amount) + popped.Sum(pop => pop.Reseed);
+                                var share = BossJackpots.CappedContribution(applied.Contribution, after, pot.FullAt!.Value);
+                                var net = share - popped.Sum(pop => pop.Amount) + popped.Sum(pop => pop.Reseed);
+                                postings.Add(new Posting(accounts[pot.Pot], net));
+                                jackpots += net;
+                            }
+
+                            if (applied.Pops.Count == 0 && postings.All(posting => posting.Amount == 0))
+                            {
+                                // Nothing moves: no escrow's net, and both jackpots full (or nothing resolved) — the ordinary path writes it.
+                                throw new NothingMovedException();
+                            }
+
+                            postings.Add(new Posting(house, -applied.Net - jackpots));
+                            written = applied;
+                            return postings;
+                        },
+                        ct),
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            if (posted.Status == PostingStatus.AlreadyApplied)
+            {
+                return new BanCaWrite(await ReadWrittenAsync(batch, cancellationToken).ConfigureAwait(false), BanCaWriteFailure.None);
+            }
+
+            return new BanCaWrite(written ?? throw new InvalidOperationException("A batch applied without its result."), BanCaWriteFailure.None);
+        }
+        catch (IdempotencyConflictException ex)
+        {
+            LogConflict(logger, batch.SessionId, batch.Seq, ex.AppliedTransactionId);
+            return new BanCaWrite(null, BanCaWriteFailure.Stale);
+        }
+    }
+
     private async Task<BanCaWrite> WriteWithoutMoneyAsync(BanCaBatch batch, byte[] intentHash, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
@@ -855,7 +1057,9 @@ public sealed partial class BanCaSessionStore(
 
         // ApplyAsync locks the session's row first: what its sums say the escrow holds stands for the whole transaction.
         var applied = await ApplyAsync(sql => new NpgsqlCommand(sql, connection, transaction), batch, intentHash, null, time.GetUtcNow(), cancellationToken).ConfigureAwait(false);
-        if (MovesMoney(applied))
+        if (batch.Gods
+                ? applied.Net != 0 || applied.Pops.Count > 0 || (applied.Contribution != 0 && await AnyGodJackpotBelowFullAsync(connection, transaction, applied, cancellationToken).ConfigureAwait(false))
+                : MovesMoney(applied))
         {
             throw new MoneyMovedException();
         }
@@ -868,10 +1072,13 @@ public sealed partial class BanCaSessionStore(
     /// The batch's writes, by whichever transaction carries it: the session's row is locked first, and what its sums say the
     /// escrow holds is what the batch's fires may spend.
     /// </summary>
-    /// <param name="poolBalance">What the room's jackpot holds, read under its lock: given when the batch pops it, null otherwise.</param>
+    /// <param name="jackpots">
+    /// What the room's jackpots hold, read under their locks, by pot: the room's one when the batch pops it, the gods' two for every batch
+    /// of a room of the gods through the ledger; null otherwise — nothing pops.
+    /// </param>
     /// <param name="now">The application's clock, for whether the session's login lives (LoginStateSql: never the database's).</param>
     private static async Task<BanCaWritten> ApplyAsync(
-        Func<string, NpgsqlCommand> commandOf, BanCaBatch batch, byte[] intentHash, long? poolBalance, DateTimeOffset now, CancellationToken cancellationToken)
+        Func<string, NpgsqlCommand> commandOf, BanCaBatch batch, byte[] intentHash, Dictionary<BanCaPot, long>? jackpots, DateTimeOffset now, CancellationToken cancellationToken)
     {
         // 1. The session, locked: this very batch written before (by either path) is read back; otherwise the session must be
         //    open — its close may have written a last batch under this number — at the batch before this one, at its desk.
@@ -881,9 +1088,9 @@ public sealed partial class BanCaSessionStore(
         short room;
         short gameId;
         await using (var session = commandOf(
-            """
+            $"""
             SELECT s.status, s.batch_seq, s.desk_id, b.intent_hash, s.buy_in + s.top_ups - s.staked + s.won + s.refunded, s.player_id, d.room_kind,
-                   s.login_id, d.game_id
+                   s.login_id, d.game_id, {BanCaGame.GodsRoomSql("d.game_id", "d.room_kind")}
               FROM game.banca_session AS s
               JOIN game.banca_desk AS d ON d.id = s.desk_id
               LEFT JOIN game.banca_batch AS b ON b.session_id = s.id AND b.seq = $2
@@ -924,6 +1131,11 @@ public sealed partial class BanCaSessionStore(
             room = reader.GetInt16(6);
             loginId = reader.GetInt64(7);
             gameId = reader.GetInt16(8);
+            if (reader.GetBoolean(9) != batch.Gods)
+            {
+                // The seat's word against its desk's room: the batch would feed the wrong jackpots, or none.
+                throw new InvalidOperationException($"Session {batch.SessionId} sits in room {room} of game {gameId}, which is {(reader.GetBoolean(9) ? "" : "not ")}a room of the gods; its batch {batch.Seq} says otherwise.");
+            }
         }
 
         // 1b. The session's login, live — every game's money transaction asks it; a session's batches asked it only at its opening
@@ -1111,8 +1323,8 @@ public sealed partial class BanCaSessionStore(
                         }
                     }
                 }
-                else if (hit.Pop is { } pop && poolBalance is { } held
-                         && await PopAsync(commandOf, batch, gameId, hit, pop, flying, held - pops.Sum(done => done.Amount), cancellationToken).ConfigureAwait(false) is { } popped)
+                else if (hit.Pop is { } pop && jackpots is not null && jackpots.TryGetValue(BanCaGame.PotOf(pop.Cause), out var holds)
+                         && await PopAsync(commandOf, batch, gameId, hit, pop, flying, holds - pops.Where(done => done.Pot == BanCaGame.PotOf(pop.Cause)).Sum(done => done.Amount), cancellationToken).ConfigureAwait(false) is { } popped)
                 {
                     pops.Add(popped);
                     outcome = 5;
@@ -1340,6 +1552,46 @@ public sealed partial class BanCaSessionStore(
 
     private static bool IsRoar(BanCaAward? award) => award is { Kind: BanCaAwardKind.FrogStage, Ordinal: 1 };
 
+    private static bool IsGod(int fishKind) => fishKind is FishKinds.GoldenGod or FishKinds.SilverGod;
+
+    /// <summary>
+    /// A hit as the gods allow it (docs §2.9). In a room of the gods (<paramref name="gods"/>): no dragon's or frog's award or pop there; a
+    /// hit on a god only misses, drops an item of the golden god's (<see cref="BanCaAwardKind.GodItem"/>: its ItemID 1–7 at its multiplier,
+    /// nothing else of the award) or pops its own jackpot, never caught, nothing with it. Elsewhere: neither an item nor a god's pop.
+    /// </summary>
+    private static bool GodHitStands(bool gods, BanCaHit hit)
+    {
+        var godly = hit.Award is { Kind: BanCaAwardKind.GodItem } || hit.Pop is { Cause: BanCaPopCause.GoldenGod or BanCaPopCause.SilverGod };
+        if (!gods)
+        {
+            return !godly;
+        }
+
+        if (hit.Award is { Kind: BanCaAwardKind.Ball or BanCaAwardKind.Coin or BanCaAwardKind.FrogStage } || hit.Pop is { Cause: BanCaPopCause.DragonBall or BanCaPopCause.FrogStage or BanCaPopCause.FrogCritical })
+        {
+            return false;
+        }
+
+        if (!IsGod(hit.FishKind))
+        {
+            return !godly;
+        }
+
+        if (hit.Multiplier != 0 || hit.Along.Count > 0 || hit.GrantsLaser != 0 || hit.Cannon || hit.Lucky != LuckyFish.None)
+        {
+            return false;
+        }
+
+        return (hit.Award, hit.Pop) switch
+        {
+            (null, null) => true,
+            ({ Kind: BanCaAwardKind.GodItem } item, null) => hit.FishKind == FishKinds.GoldenGod && item.ChanceBasisPoints is null && item.RtpBasisPoints is null
+                                                              && item.FromStage is null && item.Ordinal is >= 1 and <= 7 && item.Multiplier == GoldenGod.MultiplierOf(item.Ordinal),
+            (null, { FromStage: null } pop) => pop.Cause == (hit.FishKind == FishKinds.GoldenGod ? BanCaPopCause.GoldenGod : BanCaPopCause.SilverGod),
+            _ => false,
+        };
+    }
+
     /// <summary>A fish's times (1: not lucky; 2–5) and the multiplier they are in: a miss is never lucky.</summary>
     private static bool LuckyIn(int lucky, int multiplier) =>
         lucky == LuckyFish.None || (lucky is >= LuckyFish.Least and <= LuckyFish.Most && multiplier > 0 && multiplier % lucky == 0);
@@ -1469,8 +1721,9 @@ public sealed partial class BanCaSessionStore(
 
     /// <summary>
     /// A jackpot a hit pops, if it stands: the dragon once a visit; the frog only from the stage the pop was decided at (rule 18),
-    /// then popped until it re-arms. It pays what the jackpot holds — read under its lock — and the room's seed refills it. Of
-    /// version <paramref name="gameId"/>: the session's desk's, read under the session's lock.
+    /// then popped until it re-arms; a god once a visit at a desk (uq_banca_pop_god, V605: another seat's pop of it came first, or
+    /// none). It pays what the jackpot holds — read under its lock — and the jackpot's seed refills it. Of version
+    /// <paramref name="gameId"/>: the session's desk's, read under the session's lock; of the pot its cause names (<see cref="BanCaGame.PotOf"/>).
     /// </summary>
     private static async Task<BanCaPopped?> PopAsync(
         Func<string, NpgsqlCommand> commandOf, BanCaBatch batch, short gameId, BanCaHit hit, BanCaPopAsk pop, long bet, long holds, CancellationToken cancellationToken)
@@ -1480,36 +1733,43 @@ public sealed partial class BanCaSessionStore(
             return null;
         }
 
+        var pot = BanCaGame.PotOf(pop.Cause);
         if (pop.OrderId is { } order)
         {
-            // The admin's order: still pending, of this room, for this session's player — locked before anything moves (docs §11).
+            // The admin's order: still pending, of this room's jackpot, for this session's player — locked before anything moves (docs §11).
+            // A god's: of its pot too (V605); the room's one jackpot's names no pot — it is the room's only one.
             await using var pending = commandOf(
-                """
-                SELECT 1 FROM game.banca_pop_order AS o
-                 WHERE o.id = $1 AND o.status = 1 AND o.game_id = $4 AND o.room_kind = $2
-                   AND o.player_id = (SELECT s.player_id FROM game.banca_session AS s WHERE s.id = $3)
-                   FOR UPDATE OF o
-                """);
+                pot == BanCaPot.Room
+                    ? """
+                      SELECT 1 FROM game.banca_pop_order AS o
+                       WHERE o.id = $1 AND o.status = 1 AND o.game_id = $4 AND o.room_kind = $2
+                         AND o.player_id = (SELECT s.player_id FROM game.banca_session AS s WHERE s.id = $3)
+                         FOR UPDATE OF o
+                      """
+                    : """
+                      SELECT 1 FROM game.banca_pop_order AS o
+                       WHERE o.id = $1 AND o.status = 1 AND o.game_id = $4 AND o.room_kind = $2 AND o.pot_kind = $5
+                         AND o.player_id = (SELECT s.player_id FROM game.banca_session AS s WHERE s.id = $3)
+                         FOR UPDATE OF o
+                      """);
             pending.Parameters.Add(Bigint(order));
             pending.Parameters.Add(Smallint(pop.Room));
             pending.Parameters.Add(Bigint(batch.SessionId));
             pending.Parameters.Add(Smallint(gameId));
+            if (pot != BanCaPot.Room)
+            {
+                pending.Parameters.Add(Smallint((short)pot));
+            }
             if (await pending.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is null)
             {
                 return null;
             }
         }
 
-        long seed;
-        await using (var settings = commandOf("SELECT seed FROM game.banca_jackpot WHERE game_id = $1 AND room_kind = $2"))
-        {
-            settings.Parameters.Add(Smallint(gameId));
-            settings.Parameters.Add(Smallint(pop.Room));
-            seed = await settings.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as long?
-                ?? throw new InvalidOperationException($"Room {pop.Room} of game {gameId} has no jackpot.");
-        }
+        var seed = await ReadSeedAsync(commandOf, gameId, pop.Room, pot, cancellationToken).ConfigureAwait(false);
 
-        if (pop.Cause != BanCaPopCause.DragonBall)
+        var frog = pop.Cause is BanCaPopCause.FrogStage or BanCaPopCause.FrogCritical;
+        if (frog)
         {
             if (BanCaGame.FrogLifeOf(hit.FishId) is not { } life)
             {
@@ -1528,13 +1788,21 @@ public sealed partial class BanCaSessionStore(
             }
         }
 
+        // A god's pop is one a visit at a desk by its own index (cause 4, 5); the dragon's by its own (cause 1). The frog's arbiter is its row.
         await using var insert = commandOf(
-            """
-            INSERT INTO game.banca_pop (game_id, room_kind, desk_id, session_id, bullet_id, bet, seq, boss_fish_id, cause, amount, reseed, pop_order)
-            VALUES ($12, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-            ON CONFLICT (desk_id, boss_fish_id) WHERE cause = 1 DO NOTHING
-            RETURNING id
-            """);
+            pot == BanCaPot.Room
+                ? """
+                  INSERT INTO game.banca_pop (game_id, room_kind, desk_id, session_id, bullet_id, bet, seq, boss_fish_id, cause, amount, reseed, pop_order)
+                  VALUES ($12, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+                  ON CONFLICT (desk_id, boss_fish_id) WHERE cause = 1 DO NOTHING
+                  RETURNING id
+                  """
+                : """
+                  INSERT INTO game.banca_pop (game_id, room_kind, desk_id, session_id, bullet_id, bet, seq, boss_fish_id, cause, amount, reseed, pop_order, pot_kind)
+                  VALUES ($12, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $13)
+                  ON CONFLICT (desk_id, boss_fish_id) WHERE cause IN (4, 5) DO NOTHING
+                  RETURNING id
+                  """);
         insert.Parameters.Add(Smallint(pop.Room));
         insert.Parameters.Add(Bigint(batch.DeskId));
         insert.Parameters.Add(Bigint(batch.SessionId));
@@ -1547,6 +1815,11 @@ public sealed partial class BanCaSessionStore(
         insert.Parameters.Add(Bigint(seed));
         insert.Parameters.Add(NullableBigint(pop.OrderId));
         insert.Parameters.Add(Smallint(gameId));
+        if (pot != BanCaPot.Room)
+        {
+            insert.Parameters.Add(Smallint((short)pot));
+        }
+
         if (await insert.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not long popId)
         {
             return null;
@@ -1564,8 +1837,42 @@ public sealed partial class BanCaSessionStore(
         }
 
         // The frog's pop grants its winner the frog gun (none while the session holds a live one).
-        var gun = pop.Cause == BanCaPopCause.DragonBall ? null : await GrantCannonAsync(commandOf, batch, popId, cancellationToken).ConfigureAwait(false);
+        var gun = frog ? await GrantCannonAsync(commandOf, batch, popId, cancellationToken).ConfigureAwait(false) : null;
         return new BanCaPopped(hit.BulletId, hit.FishId, pop.Room, pop.Cause, bet, holds, seed) { Cannon = gun };
+    }
+
+    /// <summary>
+    /// The seed of jackpot <paramref name="pot"/> of a version's room (game.banca_jackpot). The room's one jackpot is read by its room alone, as
+    /// before V605 — and refused in a room of the gods, whose two rows would give the first one's silently (plan §4.5): a god's by its pot.
+    /// </summary>
+    private static async Task<long> ReadSeedAsync(Func<string, NpgsqlCommand> commandOf, short gameId, short room, BanCaPot pot, CancellationToken cancellationToken)
+    {
+        await using var settings = commandOf(
+            pot == BanCaPot.Room
+                ? "SELECT seed FROM game.banca_jackpot WHERE game_id = $1 AND room_kind = $2"
+                : "SELECT seed FROM game.banca_jackpot WHERE game_id = $1 AND room_kind = $2 AND pot_kind = $3");
+        settings.Parameters.Add(Smallint(gameId));
+        settings.Parameters.Add(Smallint(room));
+        if (pot != BanCaPot.Room)
+        {
+            settings.Parameters.Add(Smallint((short)pot));
+        }
+
+        var seeds = new List<long>();
+        await using (var reader = await settings.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+        {
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                seeds.Add(reader.GetInt64(0));
+            }
+        }
+
+        return seeds.Count switch
+        {
+            1 => seeds[0],
+            0 => throw new InvalidOperationException($"Room {room} of game {gameId} has no jackpot row of pot {(short)pot}."),
+            _ => throw new InvalidOperationException($"Room {room} of game {gameId} is a room of the gods: its jackpots are read by their pots."),
+        };
     }
 
     /// <summary>
@@ -2515,19 +2822,31 @@ public sealed partial class BanCaSessionStore(
     /// <summary>
     /// The ledger key of a version's room jackpot seed. Thiềm Thừ's rooms keep the key they were seeded under in production,
     /// <c>banca:seed:&lt;room&gt;</c>; another version's names its game id too, <c>banca:seed:&lt;game&gt;:&lt;room&gt;</c> — room 3 of two
-    /// versions under one key would be one seed for two jackpots. Its twin in SQL: <see cref="SeedKeySql"/>.
+    /// versions under one key would be one seed for two jackpots. A god's jackpot (V605) names its pot after them,
+    /// <c>banca:seed:&lt;game&gt;:&lt;room&gt;:&lt;pot&gt;</c>; a room's one jackpot names none, its key unchanged. Its twin in SQL: <see cref="SeedKeySql(string, string, string)"/>.
     /// </summary>
-    internal static string SeedKeyOf(short gameId, RoomKind room)
+    internal static string SeedKeyOf(short gameId, RoomKind room) => SeedKeyOf(gameId, room, BanCaPot.Room);
+
+    /// <summary><see cref="SeedKeyOf(short, RoomKind)"/> of jackpot <paramref name="pot"/> of the room.</summary>
+    internal static string SeedKeyOf(short gameId, RoomKind room, BanCaPot pot)
     {
         ThrowIfNoVersion(gameId);
-        return gameId == BanCaVersions.ThiemThuGameId
+        var key = gameId == BanCaVersions.ThiemThuGameId
             ? string.Create(CultureInfo.InvariantCulture, $"banca:seed:{(short)room}")
             : string.Create(CultureInfo.InvariantCulture, $"banca:seed:{gameId}:{(short)room}");
+        return pot == BanCaPot.Room ? key : string.Create(CultureInfo.InvariantCulture, $"{key}:{(short)pot}");
     }
 
-    /// <summary><see cref="SeedKeyOf"/> in SQL, of a game id and a room column of the same row (a jackpot's): what the reconciliation reads.</summary>
+    /// <summary><see cref="SeedKeyOf(short, RoomKind)"/> in SQL, of a game id and a room column of the same row (a jackpot's): what the reconciliation reads.</summary>
     internal static string SeedKeySql(string gameId, string room) =>
         $"(CASE WHEN {gameId} = {BanCaVersions.ThiemThuGameId} THEN format('banca:seed:%s', {room}) ELSE format('banca:seed:%s:%s', {gameId}, {room}) END)";
+
+    /// <summary>
+    /// <see cref="SeedKeyOf(short, RoomKind, BanCaPot)"/> in SQL, of a game id, a room and a pot column of the same row (a jackpot's): for pot 0
+    /// the key of <see cref="SeedKeySql(string, string)"/>.
+    /// </summary>
+    internal static string SeedKeySql(string gameId, string room, string pot) =>
+        $"(CASE WHEN {pot} = 0 THEN {SeedKeySql(gameId, room)} ELSE format('%s:%s', {SeedKeySql(gameId, room)}, {pot}) END)";
 
     /// <summary>A version the family knows (<see cref="BanCaVersions.All"/>), or the call stops here: no game id is assumed.</summary>
     private static void ThrowIfNoVersion(short gameId)
@@ -2545,6 +2864,57 @@ public sealed partial class BanCaSessionStore(
         command.Parameters.Add(Bigint(deskId));
         return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as short?
             ?? throw new InvalidOperationException($"No desk {deskId}.");
+    }
+
+    /// <summary>
+    /// A desk's version and room, and its room's jackpots that are full somewhere (the gods', <see cref="BanCaPotRow.FullAt"/>) — none in a
+    /// room that is no room of the gods. Both written once and never changed (trg_banca_desk_guard; game.banca_jackpot by migrations only).
+    /// </summary>
+    private async Task<(short GameId, short Room, IReadOnlyList<BanCaPotRow> Pots)> ReadDeskPotsAsync(long deskId, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT d.game_id, d.room_kind, j.pot_kind, j.seed, j.full_at
+              FROM game.banca_desk AS d
+              LEFT JOIN game.banca_jackpot AS j ON j.game_id = d.game_id AND j.room_kind = d.room_kind AND j.full_at IS NOT NULL
+             WHERE d.id = $1
+             ORDER BY j.pot_kind
+            """);
+        command.Parameters.Add(Bigint(deskId));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        (short GameId, short Room)? desk = null;
+        var pots = new List<BanCaPotRow>();
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            desk = (reader.GetInt16(0), reader.GetInt16(1));
+            if (!reader.IsDBNull(2))
+            {
+                pots.Add(new BanCaPotRow((BanCaPot)reader.GetInt16(2), reader.GetInt64(3), reader.GetInt64(4)));
+            }
+        }
+
+        return desk is { } found ? (found.GameId, found.Room, pots) : throw new InvalidOperationException($"No desk {deskId}.");
+    }
+
+    /// <summary>
+    /// Whether a jackpot of the gods of the batch's room holds less than where it is full, read without a lock in the ordinary path's
+    /// transaction: a batch that would put its bullets' share into one is the ledger's. One that fills between this read and the COMMIT
+    /// leaves the house that batch's share (at most a batch's; the portal lead's D2 of 2026-12-15, docs/THIET-KE-BAN-CA.md §10).
+    /// </summary>
+    private static async Task<bool> AnyGodJackpotBelowFullAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, BanCaWritten applied, CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand(
+            $"""
+            SELECT EXISTS (SELECT 1
+                             FROM game.banca_jackpot AS j
+                             LEFT JOIN ledger.account AS a ON a.kind = {(short)AccountKind.JackpotReal} AND a.owner_id = {BanCaGame.JackpotOwnerSql("j.game_id", "j.room_kind", "j.pot_kind")}
+                            WHERE j.game_id = $1 AND j.room_kind = $2 AND j.full_at IS NOT NULL AND coalesce(a.balance, 0) < j.full_at)
+            """,
+            connection,
+            transaction);
+        command.Parameters.Add(Smallint(applied.GameId));
+        command.Parameters.Add(Smallint(applied.Room));
+        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is true;
     }
 
     private static BanCaDeskRow ReadDesk(NpgsqlDataReader reader) => new(

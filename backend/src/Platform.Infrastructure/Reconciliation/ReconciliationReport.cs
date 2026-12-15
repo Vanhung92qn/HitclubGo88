@@ -755,7 +755,10 @@ public enum ReconciliationCheck
     /// <summary>A Bắn Cá session's escrow holds what its sums say while it is open (buy-in and top-ups, less the bullets charged, plus the catches and refunds), nothing once it is closed (docs/THIET-KE-BAN-CA.md §13).</summary>
     BanCaEscrowHoldsWhatTheSessionSays,
 
-    /// <summary>Each Bắn Cá batch moved what its row says in its own transaction - escrow against house, no other account - and one whose money nets to nothing has none.</summary>
+    /// <summary>
+    /// Each Bắn Cá batch moved what its row says in its own transaction - escrow against house, no other account - and one whose money nets to nothing has none;
+    /// in a room of the gods each of its jackpots took of its bullets' share no more than that, and less only when full (V605).
+    /// </summary>
     BanCaBatchMovedAsItSays,
 
     /// <summary>A Bắn Cá session moved its player's main account by its buy-in and top-ups out and what its close paid back in.</summary>
@@ -776,13 +779,13 @@ public enum ReconciliationCheck
     /// <summary>What a Bắn Cá catch took along came with a special fish that takes fish along, of the kinds it takes and no more than its rule allows.</summary>
     BanCaAlongComesWithItsFeature,
 
-    /// <summary>A Bắn Cá pop is of its desk's room and paid what its room's jackpot held before its batch; the dragon's came with the six balls of its visit (docs/THIET-KE-BAN-CA.md §10.1).</summary>
+    /// <summary>A Bắn Cá pop is of its desk's room and paid what its jackpot held before its batch — its room's one, or its god's (V605); the dragon's came with the six balls of its visit (docs/THIET-KE-BAN-CA.md §10.1).</summary>
     BanCaPopPaidWhatItsJackpotHeld,
 
     /// <summary>A Bắn Cá room's jackpot moves only by its seed and the batches of the sessions at its room's desks.</summary>
     BanCaJackpotMovesOnlyWithItsRoom,
 
-    /// <summary>A Bắn Cá room's jackpot, once written, holds its seed at the least.</summary>
+    /// <summary>A Bắn Cá room's jackpot, once written, holds its seed at the least; a god's never went above where it is full (V605).</summary>
     BanCaJackpotHoldsItsSeed,
 
     /// <summary>The Bắn Cá golden frog's roar killed plain fish only, worth at most its budget.</summary>
@@ -799,6 +802,9 @@ public enum ReconciliationCheck
 
     /// <summary>A Bắn Cá lucky fish only of a version and room whose world draws them, a plain fish of it, caught by a bullet or a laser's beam - never taken along (docs/THIET-KE-BAN-CA.md §2.8).</summary>
     BanCaLuckyFishOfItsVersion,
+
+    /// <summary>A Bắn Cá item of the golden god only at a desk of a room of the gods, Hải Thần's room 4 (docs/THIET-KE-BAN-CA.md §2.9, V605).</summary>
+    BanCaGodItemOfItsRoom,
 
     // The live games' ONE money layer (docs/THIET-KE-LIVE.md §5.9; "Livestream", for "LiveRound" already says "a round not ended").
 

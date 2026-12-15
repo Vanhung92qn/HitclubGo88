@@ -7,7 +7,7 @@ namespace Platform.GameHost.Games.BanCa;
 
 /// <summary>
 /// Every host, once its version's switch is open (<see cref="BanCaVersion"/>; Thiềm Thừ, 400, on Sunwin): Hũ Rồng (room 3) and Hũ Thiềm
-/// Thừ (room 4) — those of the version's rooms: Hải Thần (2400) has no room 4 — seeded from the house, so the lobbies show them before
+/// Thừ (room 4) — those of the version's rooms, each jackpot of each (Hải Thần's room 4, once its rules have it: Hũ Vàng and Hũ Bạc) — seeded from the house, so the lobbies show them before
 /// anyone opens a desk of the room (owner 2026-11-08: the lobby's icon read 0). The seed's key (<see cref="BanCaSessionStore.SeedKeyOf"/>) makes it once, whichever host or desk asks first (<see cref="BanCaSessionStore.SeedJackpotAsync"/>; a desk's opening still seeds
 /// its room first). Until the switch is open, or after a failure, the next look is <see cref="BanCaOptions.SweepEvery"/> later; once
 /// all are seeded, the service ends.
@@ -68,8 +68,12 @@ internal sealed partial class BanCaJackpotSeeder(
 
         foreach (var room in _rooms)
         {
-            var held = await database.BackgroundAsync(ct => store.SeedJackpotAsync(version.GameId, room, ct), cancellationToken).ConfigureAwait(false);
-            Log.Holds(logger, (short)room, held);
+            // Every jackpot of the room: its one, or the gods' two (V605).
+            var held = await database.BackgroundAsync(ct => store.SeedRoomJackpotsAsync(version.GameId, room, ct), cancellationToken).ConfigureAwait(false);
+            foreach (var (pot, amount) in held)
+            {
+                Log.Holds(logger, (short)room, (short)pot, amount);
+            }
         }
 
         return true;
@@ -77,8 +81,8 @@ internal sealed partial class BanCaJackpotSeeder(
 
     private static partial class Log
     {
-        [LoggerMessage(Level = LogLevel.Information, Message = "Bắn Cá: room {Room}'s jackpot is seeded and holds {Held}")]
-        public static partial void Holds(ILogger logger, short room, long held);
+        [LoggerMessage(Level = LogLevel.Information, Message = "Bắn Cá: room {Room}'s jackpot {Pot} is seeded and holds {Held}")]
+        public static partial void Holds(ILogger logger, short room, short pot, long held);
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Bắn Cá: seeding the jackpots failed ({Kind}: {Reason}); the next look tries again with the same key")]
         public static partial void SeedFailed(ILogger logger, string kind, string reason);

@@ -8,19 +8,45 @@ namespace Platform.Infrastructure.Games.BanCa;
 public static class BanCaGame
 {
     /// <summary>
-    /// The owners of a version's room jackpots (JackpotReal) start here: its game id × 1 000 000 000, plus the room (3, 4) — as Trên
-    /// Dưới's owners are 206 000 000 000 plus a stake. Thiềm Thừ's (400) are 400 000 000 003 and 400 000 000 004.
+    /// The owners of a version's room jackpots (JackpotReal) start here: its game id × 1 000 000 000, plus the pot × 1 000 (<see cref="BanCaPot"/>:
+    /// 0 for a room's one jackpot), plus the room (3, 4) — as Trên Dưới's owners are 206 000 000 000 plus a stake. Thiềm Thừ's (400) are
+    /// 400 000 000 003 and 400 000 000 004; Hải Thần's gods' (2400, room 4) 2 400 000 079 004 and 2 400 000 039 004.
     /// </summary>
     public static long JackpotOwnerBaseOf(short gameId) => gameId * 1_000_000_000L;
 
-    /// <summary>The owner of the jackpot of a version's room.</summary>
-    public static long JackpotOwnerOf(short gameId, RoomKind room) => JackpotOwnerBaseOf(gameId) + (short)room;
+    /// <summary>The owner of the jackpot of a version's room: its one jackpot (<see cref="BanCaPot.Room"/>).</summary>
+    public static long JackpotOwnerOf(short gameId, RoomKind room) => JackpotOwnerOf(gameId, room, BanCaPot.Room);
+
+    /// <summary>The owner of jackpot <paramref name="pot"/> of a version's room.</summary>
+    public static long JackpotOwnerOf(short gameId, RoomKind room, BanCaPot pot) => JackpotOwnerBaseOf(gameId) + (short)pot * 1_000L + (short)room;
 
     /// <summary>
-    /// <see cref="JackpotOwnerOf"/> in SQL, of a game id and a room column of the same row (a desk's, a pop's desk's): widened to
+    /// <see cref="JackpotOwnerOf(short, RoomKind)"/> in SQL, of a game id and a room column of the same row (a desk's, a pop's desk's): widened to
     /// bigint BEFORE the product — a smallint times 1 000 000 000 is an integer, and 400 of them overflow it.
     /// </summary>
     public static string JackpotOwnerSql(string gameId, string room) => $"({gameId}::bigint * 1000000000 + {room})";
+
+    /// <summary>
+    /// <see cref="JackpotOwnerOf(short, RoomKind, BanCaPot)"/> in SQL, of a game id, a room and a pot column of the same row (a jackpot's, a
+    /// pop's): for pot 0 the value of <see cref="JackpotOwnerSql(string, string)"/>.
+    /// </summary>
+    public static string JackpotOwnerSql(string gameId, string room, string pot) => $"({gameId}::bigint * 1000000000 + {pot} * 1000 + {room})";
+
+    /// <summary>
+    /// Whether the room of game <paramref name="gameId"/> and room <paramref name="room"/> (SQL of the same row) is a room of the gods: it has
+    /// more than one jackpot — only Hải Thần's room 4 has, the gods' two (V605's ck_banca_jackpot_pot). It names none of V605's columns: the
+    /// store's paths of a room's one jackpot ask it and run on the schema of every migration since V590 (the migration tests' stores do).
+    /// </summary>
+    public static string GodsRoomSql(string gameId, string room) =>
+        $"((SELECT count(*) FROM game.banca_jackpot AS g WHERE g.game_id = {gameId} AND g.room_kind = {room}) > 1)";
+
+    /// <summary>The jackpot a pop of <paramref name="cause"/> pays: a god's its own (79, 39), the dragon's and the frog's their room's one.</summary>
+    public static BanCaPot PotOf(BanCaPopCause cause) => cause switch
+    {
+        BanCaPopCause.GoldenGod => BanCaPot.Golden,
+        BanCaPopCause.SilverGod => BanCaPot.Silver,
+        _ => BanCaPot.Room,
+    };
 
     /// <summary>
     /// The golden frog's fish ids (room 4): this plus its life at the desk (1 the first, +1 at each re-arm) — far beyond the world's
@@ -34,6 +60,27 @@ public static class BanCaGame
     /// <summary>The life of the frog whose fish id is <paramref name="fishId"/>, or null: no frog's.</summary>
     public static int? FrogLifeOf(long fishId) => fishId > FrogFishBase && fishId - FrogFishBase <= int.MaxValue ? (int)(fishId - FrogFishBase) : null;
 }
+
+/// <summary>
+/// Which of a room's jackpots (game.banca_jackpot.pot_kind, V605): a room's one jackpot (0: rooms 3 and 4 of Thiềm Thừ, room 3 of Hải Thần),
+/// or one of the two of Hải Thần's room 4, "Đón Lộc Thần Tiền" — its gods' kinds (docs/THIET-KE-BAN-CA.md §2.9).
+/// </summary>
+public enum BanCaPot : short
+{
+    Room = 0,
+
+    /// <summary>Hũ Bạc, the silver god's (39).</summary>
+    Silver = 39,
+
+    /// <summary>Hũ Vàng, the golden god's (79).</summary>
+    Golden = 79,
+}
+
+/// <summary>
+/// A room's jackpot as game.banca_jackpot holds it: which, its seed, and where it is full — a ceiling for the gods' (the portal lead's Q5 of
+/// 2026-12-15: a batch puts in at most what fills it, the rest stays the house's), none for a room's one jackpot.
+/// </summary>
+public sealed record BanCaPotRow(BanCaPot Pot, long Seed, long? FullAt);
 
 /// <summary>A desk as its row holds it: its version (game id) and room, and the seed and start of its fish world.</summary>
 public sealed record BanCaDeskRow(long Id, short GameId, RoomKind Room, long Seed, DateTimeOffset WorldStartedAt, DateTimeOffset OpenedAt, DateTimeOffset? ClosedAt);
@@ -142,7 +189,8 @@ public sealed record BanCaHit(long BulletId, long FishId, int FishKind, int Mult
 
 /// <summary>
 /// What a bullet won from a boss: a dragon ball (1), a yin-yang coin (2), a frog's stage (3), a piece of Trấn Hải Thần (4: its ordinal
-/// the client's ItemID, Games.BanCa.MiniBossItem — a fin, or a piece of armour broken) — game.banca_award.
+/// the client's ItemID, Games.BanCa.MiniBossItem — a fin, or a piece of armour broken), an item of the golden god (5: its ordinal the
+/// client's ItemID 1–7, Games.BanCa.GoldenGod.Items; the house pays it, the jackpot does not move) — game.banca_award.
 /// </summary>
 public enum BanCaAwardKind : short
 {
@@ -150,6 +198,7 @@ public enum BanCaAwardKind : short
     Coin = 2,
     FrogStage = 3,
     BossItem = 4,
+    GodItem = 5,
 }
 
 /// <summary>
@@ -171,12 +220,17 @@ public sealed record BanCaAward(BanCaAwardKind Kind, int Ordinal, int? ChanceBas
     };
 }
 
-/// <summary>Why a jackpot popped: the dragon's seventh ball (1), the frog's last stage (2), a critical shot on the frog (3).</summary>
+/// <summary>
+/// Why a jackpot popped: the dragon's seventh ball (1), the frog's last stage (2), a critical shot on the frog (3), a hit on the golden god
+/// (4: Hũ Vàng) or on the silver god (5: Hũ Bạc) — <see cref="BanCaGame.PotOf"/>.
+/// </summary>
 public enum BanCaPopCause : short
 {
     DragonBall = 1,
     FrogStage = 2,
     FrogCritical = 3,
+    GoldenGod = 4,
+    SilverGod = 5,
 }
 
 /// <summary>A pop a hit asks for: its room's jackpot, why, and the frog's stage it was decided at (none for the dragon).</summary>
@@ -190,7 +244,14 @@ public sealed record BanCaPopAsk(short Room, BanCaPopCause Cause, int? FromStage
 /// What a desk's hits are decided by as the database says now (docs §11): its room's rules — the return the admin set — the auto-lose
 /// dial (game 400), and the room's pending pop order (the player it is for).
 /// </summary>
-public sealed record BanCaLevers(RoomRules Rules, int AutoLosePercent, (long OrderId, long PlayerId)? PopOrder);
+public sealed record BanCaLevers(RoomRules Rules, int AutoLosePercent, (long OrderId, long PlayerId)? PopOrder)
+{
+    /// <summary>
+    /// The pending pop orders of the gods' jackpots (Hải Thần's room 4, V605: one a pot at most), by pot; <see cref="PopOrder"/> is the
+    /// order of the room's one jackpot, which that room has not.
+    /// </summary>
+    public IReadOnlyDictionary<BanCaPot, (long OrderId, long PlayerId)> GodOrders { get; init; } = new Dictionary<BanCaPot, (long OrderId, long PlayerId)>();
+}
 
 /// <summary>An award a batch paid, to the bullet that won it.</summary>
 public sealed record BanCaAwarded(long BulletId, long BossFishId, BanCaAward Award, long Bet, long Won);
@@ -230,6 +291,9 @@ public sealed record BanCaPopped(long BulletId, long BossFishId, short Room, Ban
 {
     /// <summary>The frog gun the frog's pop granted, as granted — or null: the dragon's pop, or the session held a live gun.</summary>
     public BanCaCannon? Cannon { get; init; }
+
+    /// <summary>The jackpot it popped: a god's own, or its room's one.</summary>
+    public BanCaPot Pot => BanCaGame.PotOf(Cause);
 }
 
 /// <summary>
@@ -259,6 +323,13 @@ public sealed record BanCaBatch(long SessionId, long DeskId, int Seq, IReadOnlyL
 
     /// <summary>The frog gun's free bullets the batch fires, in the order the client fired them: charged nothing.</summary>
     public IReadOnlyList<long> CannonShots { get; init; } = [];
+
+    /// <summary>
+    /// The batch's desk is in a room of the gods (Hải Thần's room 4, Games.BanCa.WorldPlan.Boss: the portal lead's D1 of 2026-12-15): its two
+    /// jackpots are locked with the escrow and the house for every batch that moves money, as each of its bullets feeds both. The desk's,
+    /// not the batch's: not in <see cref="Intent"/>; the store refuses a batch that says otherwise than its desk's room.
+    /// </summary>
+    public bool Gods { get; init; }
 
     /// <summary>The batch's key: one per session and number.</summary>
     public string Key => string.Create(CultureInfo.InvariantCulture, $"banca:b:{SessionId}:{Seq}");
@@ -417,7 +488,10 @@ public sealed record BanCaWritten(
     /// <summary>The jackpots it popped (<see cref="Won"/> counts what they paid).</summary>
     public IReadOnlyList<BanCaPopped> Pops { get; init; } = [];
 
-    /// <summary>What its resolved bullets put into the room's jackpot (rooms 3 and 4: 1% of each, rounded down).</summary>
+    /// <summary>
+    /// What its resolved bullets put into the room's jackpot (rooms 3 and 4: 1% of each, rounded down) — in a room of the gods what they owe
+    /// each of its two jackpots, of which each takes as much as it has room for below where it is full (<see cref="BanCaPotRow.FullAt"/>).
+    /// </summary>
     public long Contribution { get; init; }
 
     /// <summary>The room of its session's desk: whose jackpot its contribution and its pops are.</summary>

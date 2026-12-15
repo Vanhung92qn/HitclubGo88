@@ -273,9 +273,10 @@ public sealed class BanCaAdminTests(PostgresFixture fixture)
         Assert.Equal(new BanCaBotSettings(false, 1), await world.Store.ReadBotSettingsAsync(HaiThan, Ct));
         Assert.Equal(new BanCaBotSettings(true, 3), await world.Store.ReadBotSettingsAsync(ThiemThu, Ct));
 
-        // A room Hải Thần does not have, and a room without a jackpot: refused by name; nothing written, nothing audited.
+        // A room Hải Thần does not have, and a room without a jackpot of its own — the normal room, and Hải Thần's room 4 whose two jackpots
+        // are the gods' (V605: pots 79 and 39, no pot 0, the one the page's levers name): refused by name; nothing written, nothing audited.
         var audited = await db.ScalarAsync<long>("SELECT count(*) FROM audit.event WHERE action LIKE 'banca.%'");
-        Assert.Equal(BanCaAdminResult.NoRoom, await admin.SetRtpAsync(HaiThan, (short)RoomKind.Frog, 9_000, actor, null, Ct));
+        Assert.Equal(BanCaAdminResult.NoRoom, await admin.SetRtpAsync(HaiThan, 2, 9_000, actor, null, Ct));
         Assert.Equal(BanCaAdminResult.NoRoom, await admin.OrderPopAsync(HaiThan, (short)RoomKind.Frog, haiThanPlayer.Id, null, actor, "smokeadmin", null, Ct));
         Assert.Equal(BanCaAdminResult.NoRoom, await admin.CancelPopAsync(HaiThan, (short)RoomKind.Frog, actor, null, Ct));
         Assert.Equal(BanCaAdminResult.NoRoom, await admin.SetVirtualAsync(HaiThan, (short)RoomKind.Frog, true, actor, "smokeadmin", null, Ct));
@@ -284,9 +285,9 @@ public sealed class BanCaAdminTests(PostgresFixture fixture)
         Assert.Equal(audited, await db.ScalarAsync<long>("SELECT count(*) FROM audit.event WHERE action LIKE 'banca.%'"));
         Assert.Equal("0|0|0", await db.ScalarAsync<string>(
             """
-            SELECT (SELECT count(*) FROM game.banca_room WHERE game_id = 2400 AND room_kind = 4)
+            SELECT (SELECT count(*) FROM game.banca_room WHERE room_kind = 2)
                    || '|' || (SELECT count(*) FROM game.banca_pop_order WHERE room_kind IN (1, 4))
-                   || '|' || (SELECT count(*) FROM game.banca_virtual_board WHERE game_id = 2400 AND room_kind = 4)
+                   || '|' || (SELECT count(*) FROM game.banca_virtual_board WHERE game_id = 2400 AND room_kind = 4 AND pot_kind = 0)
             """));
         Assert.Equal(
             "banca.bots.set:game:2400|banca.pop.cancel:game:2400:room:3|banca.pop.order:game:2400:room:3|banca.pop.order:game:400:room:3|banca.rtp.set:game:2400:room:3|banca.rtp.set:game:400:room:3|banca.virtual.set:game:2400:room:3",
@@ -295,7 +296,7 @@ public sealed class BanCaAdminTests(PostgresFixture fixture)
         // The board: each version's rooms, desks, orders, day, levers — and its jackpot from its own account.
         var haiThanBoard = JsonNode.Parse(await admin.BoardAsync(HaiThan, Ct))!;
         var thiemThuBoard = JsonNode.Parse(await admin.BoardAsync(ThiemThu, Ct))!;
-        Assert.Equal([1L, 3L], haiThanBoard["rooms"]!.AsArray().Select(room => room!["room"]!.GetValue<long>()));
+        Assert.Equal([1L, 3L, 4L], haiThanBoard["rooms"]!.AsArray().Select(room => room!["room"]!.GetValue<long>()));
         Assert.Equal([1L, 3L, 4L], thiemThuBoard["rooms"]!.AsArray().Select(room => room!["room"]!.GetValue<long>()));
         Assert.Equal((9_100L, 9_300L), (haiThanBoard["rooms"]![1]!["rtpBp"]!.GetValue<long>(), thiemThuBoard["rooms"]![1]!["rtpBp"]!.GetValue<long>()));
         var haiThanJackpot = await world.Db.Ledger.FindBalanceAsync(AccountKind.JackpotReal, BanCaGame.JackpotOwnerOf(HaiThan, RoomKind.Dragon), Ct);
@@ -309,8 +310,12 @@ public sealed class BanCaAdminTests(PostgresFixture fixture)
         Assert.Equal((1, 1L), (thiemThuBoard["orders"]!.AsArray().Count, thiemThuBoard["orders"]![0]!["status"]!.GetValue<long>()));
         Assert.Equal((2_000L, 1_000L), (haiThanBoard["today"]![0]!["staked"]!.GetValue<long>(), thiemThuBoard["today"]![0]!["staked"]!.GetValue<long>()));
         Assert.Equal(
-            [(3L, false)],
-            haiThanBoard["virtual"]!.AsArray().Select(room => (room!["room"]!.GetValue<long>(), room["enabled"]!.GetValue<bool>())));
+            [(3L, 0L, false), (4L, 39L, false), (4L, 79L, false)],
+            haiThanBoard["virtual"]!.AsArray().Select(room => (room!["room"]!.GetValue<long>(), room["pot"]!.GetValue<long>(), room["enabled"]!.GetValue<bool>())));
+        Assert.Null(haiThanBoard["rooms"]![2]!["seed"]);
+        Assert.Equal(
+            [(39L, 2_000_000L, 10_000_000L), (79L, 10_000_000L, 80_000_000L)],
+            haiThanBoard["rooms"]![2]!["pots"]!.AsArray().Select(pot => (pot!["pot"]!.GetValue<long>(), pot["seed"]!.GetValue<long>(), pot["fullAt"]!.GetValue<long>())));
         Assert.Equal((false, 1L, true, 3L), (
             haiThanBoard["bots"]!["enabled"]!.GetValue<bool>(), haiThanBoard["bots"]!["mostPerDesk"]!.GetValue<long>(),
             thiemThuBoard["bots"]!["enabled"]!.GetValue<bool>(), thiemThuBoard["bots"]!["mostPerDesk"]!.GetValue<long>()));
@@ -327,8 +332,10 @@ public sealed class BanCaAdminTests(PostgresFixture fixture)
             Assert.Equal(player.Id, JsonNode.Parse(await admin.PlayersAsync(gameId, today, today, null, 0, 25, Ct))!["items"]!.AsArray().Single()!["id"]!.GetValue<long>());
         }
 
-        Assert.Equal([1L, 3L], JsonNode.Parse(await admin.DayAsync(HaiThan, Ct))!["rooms"]!.AsArray().Select(room => room!["room"]!.GetValue<long>()));
-        Assert.Equal([3L], JsonNode.Parse(await admin.DayAsync(HaiThan, Ct))!["jackpots"]!.AsArray().Select(room => room!["room"]!.GetValue<long>()));
+        Assert.Equal([1L, 3L, 4L], JsonNode.Parse(await admin.DayAsync(HaiThan, Ct))!["rooms"]!.AsArray().Select(room => room!["room"]!.GetValue<long>()));
+        Assert.Equal(
+            [(3L, 0L), (4L, 39L), (4L, 79L)],
+            JsonNode.Parse(await admin.DayAsync(HaiThan, Ct))!["jackpots"]!.AsArray().Select(room => (room!["room"]!.GetValue<long>(), room["pot"]!.GetValue<long>())));
         Assert.Null(await admin.SessionAsync(HaiThan, thiemThuSession.SessionId, Ct));
         Assert.Null(await admin.SessionAsync(ThiemThu, haiThanSession.SessionId, Ct));
         await AssertLedgerHoldsAsync(db);

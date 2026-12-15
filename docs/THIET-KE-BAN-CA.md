@@ -303,7 +303,8 @@ Công tắc 2400 đóng tới hết B4.
 
 Mã luật (bước P4a): `Games.BanCa/Gods.cs` (`Gods`, `GoldenGod`, `SilverGod`, `GodHit`), `FishSchedule` (`RoomBoss`, `GodVisit`),
 `BossJackpots.CappedContribution`. Nguồn: **[ẢNH]** = ảnh luật `1999_info_huvang.png` / `1999_info_hubac.png` hoặc mã client 1999 (dưới
-`subgames/ktek_fish_1999/` của client go88); **[LEAD]** = lead cổng chốt 15/12 (Q1–Q12). Dây, bàn, tiền, quản trị: các bước P4b–P4e.
+`subgames/ktek_fish_1999/` của client go88); **[LEAD]** = lead cổng chốt 15/12 (Q1–Q12). Dây, bàn, tiền, quản trị: các bước P4b–P4e;
+tiền và DB (P4b): §10.3.
 
 - **Thế giới** [ẢNH, LEAD]: phòng 4 là thế giới phòng 1 (cá may mắn 3 %, Trấn Hải Thần ở đàn 0), không có Rồng. Mỗi pha thường có một
   Thần, đến lúc 60 s (cảnh báo 2044 lúc 56 s), **Thần Vàng hoặc Thần Bạc 50/50** (Q6). Mỗi lần Thần đến rút ở dòng ngẫu nhiên riêng
@@ -852,6 +853,58 @@ RTP phòng vượt 120 %. Nên:
 - **H4 REST lịch sử hũ** `GET /cc30/jackpothistory/fish/v2` (`BanCaRest`, nối trong `MapBanCa`): client không gửi xác thực ⇒ không đòi,
   giới hạn theo địa chỉ như socket; lần nổ của phòng `roomType` (3/4), lọc mức đạn `betIDs` (gạch nối; không có ⇒ mọi mức), mới nhất
   trước, `{data:[{time (ms), dn, betAmt, jpAmt}], total}`; phòng khác ⇒ trang rỗng; DB không trả lời ⇒ 503 không thân.
+
+### 10.3 Hũ của Thần — tiền và DB (2400 phòng 4; bước P4b, V605–V606; lead cổng duyệt 15/12: Q1, Q5, Q8, Q9, Q12, D1–D3)
+
+Luật ở §2.9. Bước này chỉ là nửa DB và tiền: công tắc 2400 vẫn đóng, `BanCaRules` của 2400 chưa có phòng 4 (P4c mới đăng ký), sảnh vẫn
+trả 1002 {code:103}.
+
+- **Lược đồ (V605)**:
+  - `game.banca_jackpot` có `pot_kind` (0 = hũ duy nhất của phòng, mọi dòng cũ; 79 = Thần Vàng; 39 = Thần Bạc) và `full_at` (trần; NULL
+    với pot 0). Khoá (game_id, room_kind, pot_kind). `ck_banca_jackpot_pot`: pot 0 không trần và không phải 2400 phòng 4; 79/39 chỉ ở
+    2400 phòng 4, `seed < full_at ≤ 2^53 − 1`.
+  - `pot_kind` DEFAULT 0 trên `banca_virtual_board`, `banca_pop_order`, `banca_pop`; khoá và khoá ngoại ba cột (bốn với lệnh của lần
+    nổ). Một lệnh chờ mỗi hũ (`uq_banca_pop_order_pending`).
+  - Nguyên nhân nổ 4 (Thần Vàng, pot 79) và 5 (Thần Bạc, pot 39) — `ck_banca_pop_cause` buộc cặp nguyên nhân/pot; một lượt Thần nổ một lần
+    mỗi bàn (`uq_banca_pop_god`).
+  - Thưởng loại 5 = món của Thần Vàng (ItemID 1–7, hệ số ×2 ×4 ×10 ×20 ×40 ×60 ×100, `won = viên × hệ số`); CHECK thêm NOT VALID, V606
+    VALIDATE và dựng `ix_banca_award_god_item` CONCURRENTLY.
+  - Dòng của 2400 phòng 4: phòng (7 mức như phòng 3, r 96 %), hai hũ (Vàng nền 10 000 000 đầy 80 000 000; Bạc nền 2 000 000 đầy
+    10 000 000; mỗi hũ 1 %), hai bảng ảo (tắt). V605 tự dừng nếu đã có bàn 2400 phòng 4 hoặc tài khoản hũ Thần đã có bút toán.
+  - Hàm admin giữ chữ ký V591 (tác động pot 0), thêm bản có `p_pot`; hàm đọc trả thêm `pot`, `fullAt`, mảng `pots`. Giữ chữ ký cũ ⇒
+    **không có cửa sổ 500 của trang admin** khi deploy (khác V591).
+- **Chủ hũ**: `game × 10^9 + pot × 1 000 + phòng` (`BanCaGame.JackpotOwnerOf`): Vàng 2 400 000 079 004, Bạc 2 400 000 039 004; chủ cũ (pot 0)
+  không đổi. Khoá mầm `banca:seed:2400:4:79` / `:39` (pot 0 giữ khoá cũ). Bàn phòng 4 mở ⇒ gieo cả hai hũ (`SeedRoomJackpotsAsync`).
+- **Lô của phòng Thần (D1)**: lô mang cờ `BanCaBatch.Gods` (ghế đặt theo `WorldPlan.Boss`, bước P4c; không nằm trong intent). Store đối
+  chiếu cờ với phòng của bàn dưới khoá phiên (`GodsRoomSql`: phòng có hơn một hũ) — lệch ⇒ từ chối, không ghi gì. Lô có tiền đi
+  `PostWithinLockedAsync` khoá trước [ký quỹ, nhà cái, hũ 39, hũ 79] theo id tăng dần. ⇒ **dòng `house_capital` bị giữ trong mọi lô có
+  tiền của phòng 4** (đánh đổi đã duyệt: hai hũ phải đọc dưới khoá cho trần; nhà cái là đối ứng).
+- **Trần (Q5)**: K = Σ⌊viên/100⌋ của các viên lô đã xử, nợ **mỗi** hũ. Với mỗi hũ: `sau = giữ − nổ + mầm`, hũ nhận
+  `min(K, full_at − sau)` (0 nếu đầy), phần còn lại ở nhà cái. Hũ đầy và không gì khác đổi ⇒ lô không có giao dịch (đường không tiền:
+  `AnyGodJackpotBelowFullAsync`, đọc không khoá).
+- **Món (Q1)**: nhà cái trả, hũ không đổi ngoài phần góp. **Nổ**: trả đúng số hũ giữ dưới khoá, mầm nạp lại trong cùng giao dịch, một người
+  thắng (Q9); lần nổ thứ hai của cùng lượt Thần là trượt. Lệnh admin chỉ thực hiện được bởi lần nổ của đúng pot.
+- **Kiểm ở store** (`GodHitStands`): Thần chỉ trúng ở lô `Gods`, không bao giờ bị bắt (hệ số 0, không kéo theo, không tia, không đạn súng
+  cóc, không may mắn); Thần Vàng chỉ rơi món đúng bảng hoặc nổ Hũ Vàng, Thần Bạc chỉ nổ Hũ Bạc; lô `Gods` không có ngọc / xu / giai đoạn
+  ếch / nguyên nhân 1–3; ngoài phòng Thần không có món loại 5 hay nguyên nhân 4/5; tia và cá kéo theo không chạm Thần (Q8).
+- **Đường pot 0 không đọc cột nào của V605**: mọi câu của hũ duy nhất giữ nguyên văn (test migration cũ chạy store hiện tại trên lược đồ
+  trước V605). Phòng Thần nhận ra bằng số dòng hũ (`GodsRoomSql`); đọc hũ duy nhất ở phòng Thần ⇒ ném lỗi, không lặng lẽ lấy dòng đầu.
+- **Đối soát (D2, D3)**:
+  - `BanCaBatchSql`: phòng pot 0 giữ biểu thức cũ; phòng có trần thêm nhánh mỗi pot — c = bút toán hũ của lô + đã trả − mầm nạp:
+    **R2** 0 ≤ c ≤ K; **R3** c < K mà có bút toán ⇒ `balance_after = full_at`; **R4** c < K không bút toán ⇒ hũ từng đầy (có bút toán
+    `balance_after = full_at`, hoặc bút toán đã bị nén). **R1** (`BanCaJackpotSeedSql`): mọi bút toán còn giữ của hũ có trần
+    `balance_after ≤ full_at`. Không thêm cột bộ đếm.
+  - `BanCaPopSql`, `BanCaJackpotMovesSql`, `BanCaJackpotSeedSql` đọc hũ theo pot; kiểm mới `BanCaGodItemOfItsRoom` (món loại 5 chỉ ở bàn
+    phòng có trần).
+  - D3 (d): bốn câu đổi, chạy trên cùng dữ liệu (400 phòng 3/4 + 2400 phòng 3, có dòng vi phạm) trước và sau V605 ⇒ trùng từng dòng
+    (`BanCaGodsMigrationTests`).
+  - **Giới hạn đã biết** (lead chấp nhận): (1) R4 chỉ là điều kiện cần — "hũ từng đầy lúc nào đó", không chứng minh nó đầy đúng lúc lô
+    ghi. (2) Cửa sổ của đường không tiền: lô đọc hai hũ đầy (không khoá) rồi ghi không giao dịch; nếu một hũ nổ giữa lần đọc và `COMMIT`,
+    nhà cái giữ ≤ K của một lô mà lẽ ra hũ nhận (tiền không mất: nó chưa từng rời nhà cái; R4 vẫn im vì hũ đã từng đầy).
+- **Nén**: `banca_pop_kept` giữ `cause` (4/5) — pot suy được từ nguyên nhân, không cần cột; món loại 5 bị xoá cùng phiên. Test nén phòng
+  Thần: sổ sạch, lần nổ giữ đúng nguyên nhân.
+- **Để bước sau**: lịch sử hũ và tin nổ (`ReadPopPageAsync`, `ReadPopsAfterAsync`, REST, 1008/2036 loại 79/39) — P4c; nổ ảo và trang
+  admin theo pot (`VirtualPops`, `BanCaAdmin`) — P4d. `ReadJackpotsAsync` vẫn chỉ đọc pot 0 (hai hũ Thần có `ReadPotsAsync` + chủ riêng).
 
 ## 11. Can thiệp (đợt I; chính sách: `TINH-NANG-CHO-PHEP.md`, không hỏi lại)
 

@@ -16,7 +16,8 @@ public sealed class BanCaJackpotReader(NpgsqlDataSource dataSource)
     private static readonly TimeSpan QuickStatement = TimeSpan.FromSeconds(3);
 
     /// <summary>
-    /// Version <paramref name="gameId"/>'s larger jackpot while its switch is open, null while it is closed. A room's pool not seeded
+    /// Version <paramref name="gameId"/>'s largest jackpot while its switch is open, null while it is closed — of every jackpot of its rooms,
+    /// the gods' two of Hải Thần's room 4 among them (BanCaGame.JackpotOwnerOf: owner by game, pot and room). A room's pool not seeded
     /// yet shows its seed, as Trên Dưới's and the cc30 slots' icons do: every host seeds both pools as soon as the switch is open, and a
     /// room's first desk seeds its pool before any shot can feed or pop it (<see cref="BanCaSessionStore.SeedJackpotAsync"/>).
     /// </summary>
@@ -26,7 +27,7 @@ public sealed class BanCaJackpotReader(NpgsqlDataSource dataSource)
             """
             SELECT max(coalesce(nullif(a.balance, 0), j.seed))
               FROM game.banca_jackpot AS j
-              LEFT JOIN ledger.account AS a ON a.kind = $1 AND a.owner_id = $2 + j.room_kind
+              LEFT JOIN ledger.account AS a ON a.kind = $1 AND a.owner_id = $2 + j.pot_kind * 1000 + j.room_kind
              WHERE j.game_id = $3 AND EXISTS (SELECT 1 FROM game.game_switch AS sw WHERE sw.game_id = $3 AND sw.open)
             """,
             QuickStatement);

@@ -3,6 +3,74 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Bắn Cá đời B, P4b: tiền và DB của phòng 4 "Đón Lộc Thần Tiền" — hai hũ Thần, trần, đối soát R1–R4 (nhánh `wip/p4`)
+
+- **Việc** (bước 2/5 của P4; lead cổng duyệt plan 15/12 và ba câu D1–D3 của P4b): nửa DB và tiền của phòng 4 bản 2400. Công tắc 2400
+  vẫn đóng; `BanCaRules` của 2400 chưa có phòng 4 (P4c), sảnh vẫn trả 1002 {code:103}. Thiết kế: `THIET-KE-BAN-CA.md` §10.3.
+- **Tệp**:
+  - `Persistence/Sql/V605_banca_gods.sql` + EF `20261215106000_BanCaGods`: `pot_kind` (DEFAULT 0) và `full_at` trên `banca_jackpot`;
+    `pot_kind` trên bảng ảo, lệnh nổ, lần nổ; khoá và khoá ngoại ba cột; nguyên nhân 4/5 theo pot; `uq_banca_pop_god`; thưởng loại 5
+    NOT VALID; dòng của 2400 phòng 4; hàm admin giữ chữ ký V591 (pot 0) + bản có `p_pot`; hàm đọc thêm pot / trần.
+  - `V606_banca_gods_validate.sql` + EF `20261215107000_BanCaGodsValidate` (ngoài giao dịch): VALIDATE CHECK loại 5,
+    `ix_banca_award_god_item` CONCURRENTLY.
+  - `BanCaRecords.cs`: `BanCaPot`, `BanCaPotRow`, chủ hũ có pot, `GodsRoomSql`, `PotOf`, `BanCaBatch.Gods`, `BanCaLevers.GodOrders`,
+    `GodItem`, nguyên nhân 4/5.
+  - `BanCaSessionStore.cs`: `WriteGodsAsync` (D1), trần trong lô, kiểm `GodHitStands`, gieo hai hũ, `ReadPotsAsync`,
+    `IsGodsRoomAsync`, lệnh theo pot, đường không tiền có hũ đầy.
+  - `BanCaJackpotReader.cs` (icon sảnh: chủ có pot), `BanCaJackpotSeeder.cs` (gieo mọi hũ của phòng).
+  - `LedgerReconciler.BanCa.cs` (R1–R4, ba câu đọc theo pot, kiểm mới `BanCaGodItemOfItsRoom`), `ReconciliationReport.cs`,
+    `LedgerReconciler.cs`.
+  - Test: `BanCaGodsTests` (12 bài), `BanCaGodsMigrationTests` (2 bài), sửa 3 bài cũ, `LiveMigrationTests` thêm hai mốc.
+  - Docs: `THIET-KE-BAN-CA.md` §10.3 (+ một dòng ở §2.9), HĐ-B §6 và §11, THUAT-NGU một dòng.
+- **Nghiệp vụ**:
+  - Chủ hũ `game·10^9 + pot·1000 + phòng`: Vàng 2 400 000 079 004, Bạc 2 400 000 039 004; chủ và khoá mầm của pot 0 không đổi.
+  - Lô phòng 4 khoá [ký quỹ, nhà cái, hũ 39, hũ 79] tăng dần ⇒ dòng `house_capital` bị giữ trong mọi lô có tiền của phòng 4 (D1).
+  - Mỗi hũ nhận `min(K, full_at − số dư sau nổ/mầm)` của K = Σ⌊viên/100⌋; dư ở nhà cái; hũ đầy không bút toán; hai hũ đầy và không gì
+    khác ⇒ lô không giao dịch. Món: nhà cái trả. Nổ: trả số hũ giữ dưới khoá, mầm nạp lại, một lần mỗi lượt Thần mỗi bàn.
+- **Đường pot 0 không đọc cột của V605**: các bài migration cũ (V590–V603) chạy store hiện tại trên lược đồ cũ, nên mọi câu của hũ
+  duy nhất giữ nguyên văn. Phòng Thần nhận ra bằng số dòng hũ (`GodsRoomSql`). Đọc hũ duy nhất ở phòng Thần ⇒ ném lỗi.
+- **Không có cửa sổ 500 của trang admin**: V605 giữ chữ ký V591 (pot 0), chỉ thêm bản có `p_pot`.
+- **Sửa ba bài cũ** (chúng ghi "2400 chưa có phòng 4 trong DB", V605 đổi điều đó):
+  - `BanCaHaiThanTests`: tiền điều kiện thêm `pot_kind = 0`; kỳ vọng đối soát không đổi.
+  - `BanCaVersionTests`: viết lại thành "phòng 4 có dòng và hai hũ Thần, chưa có luật".
+  - `BanCaAdminTests`: SetRtp phòng 2 (phòng không bản nào có); lệnh và bảng ảo phòng 4 vẫn NoRoom (không có pot 0); bảng, ngày, ảo
+    thêm phòng 4 và hai pot.
+- **Kiểm** (build cả solution `--no-incremental`: 0 cảnh báo, 0 lỗi; các lượt dưới là lượt xanh sau đột biến):
+
+  | Nền main | Lượt | Kết quả |
+  |---|---|---|
+  | 27eab2b3 | Ledger: `BanCa.*`, mọi `*Reconcil*` (cả `ReconciliationTimingTests`), `LiveMigrationTests`, `TaiXiuMd5*` | 519/519 (9 phút) |
+  | 27eab2b3 | Architecture | 98/98 |
+  | 27eab2b3 | `Games.BanCa` `WorldGoldenTests` (thế giới 400) | 1/1 |
+  | aaffebc0 (Xì Tố X1, không chạm tệp backend nào của P4b) | `BanCaGodsTests`, `BanCaGodsMigrationTests`, `LiveMigrationTests` | 30/30 |
+  | aaffebc0 | Architecture | 98/98 |
+  | aaffebc0 | GameHost `BanCa.*` | 139/140: `Fires_and_hits_through_the_socket_settle_bullet_by_bullet` đỏ vì cuộc đua 1007 (có trên main, vá riêng ở mục trên) |
+
+  - D3 (d): bốn câu đối soát đổi, chạy trước và sau V605 trên cùng dữ liệu (400 phòng 3/4, 2400 phòng 3), cho trùng từng dòng.
+    Số vi phạm gieo sẵn mà chúng thấy: 2 / 1 / 3 / 1, nên phép so có nhìn thấy dữ liệu.
+  - 400 không đổi: P4b không chạm `Games.BanCa` hay dây Sunwin; câu đối soát của 400 thuộc D3 (d) ở trên.
+- **Đột biến**: mười phép, mỗi phép một lượt `BanCaGodsTests` + `BanCaGodsMigrationTests` (14 bài), đều ĐỎ, khôi phục bằng ghi tệp mới
+  từ bản sao trong scratchpad (md5 khớp bản gốc):
+
+  | Phép | Đổi | Bài đỏ |
+  |---|---|---|
+  | M4 | CHECK hệ số món `BETWEEN 2 AND 100` (bỏ danh sách 7 hệ số) | 1: bài ràng buộc DB (hệ số 3 lọt qua) |
+  | M5 | số hũ giữ = mầm (bỏ phần góp) | 5 |
+  | M6 | phần của hũ Bạc vào hũ Vàng | 8 |
+  | M7 | `uq_banca_pop_god` không UNIQUE | 8, có bài migration |
+  | M8 | pot·0 trong chủ hũ | 9 |
+  | M9 | `banca_pop_order.pot_kind DEFAULT 79` | CHỈ bài migration (23503 `fk_banca_pop_order_jackpot` trên dòng đã gieo); 13 bài trên template rỗng xanh ⇒ chứng minh phải gieo dòng |
+  | M15 | bỏ trần | 1: bài trần, `BanCaJackpotHoldsItsSeed` (R1) |
+  | M16a | phần góp − 1 | 8; bài trần: `BanCaBatchMovedAsItSays` nhánh R3 (bút toán không dừng ở `full_at`) |
+  | M16b | phần góp = 0 | 8; bài trần: chính kho chặn (đường không tiền thấy lô có tiền ⇒ "kept changing hands"); bài nén: lô 2 (món, không nổ, không bút toán hũ) nhánh R4 "no entry", lô 3–4 nhánh R3 |
+  | M17 | `BanCaPopSql` dùng chủ pot 0 | 1: bài "hai hũ ⇒ đúng hũ" |
+- **Đánh đổi**:
+  - R4 chỉ là điều kiện cần ("hũ từng đầy"); cửa sổ của đường không tiền (hũ nổ giữa lần đọc không khoá và `COMMIT`) để nhà cái giữ
+    ≤ K của một lô. Lead chấp nhận (D2).
+  - `was_full` đếm bút toán của mỗi hũ Thần mỗi lượt đối soát (CTE MATERIALIZED, hai hũ): O(số bút toán của hũ).
+  - `banca_pop_kept` không thêm cột pot: pot suy từ nguyên nhân 4/5.
+  - Để P4c / P4d: lịch sử hũ, tin nổ, REST theo pot; nổ ảo và trang admin theo pot. `ReadJackpotsAsync` chỉ pot 0.
+
 ## 2026-12-15 — Live đời B, Volta V4: trả lời cược 313 trên dây đời B — từ chối và chưa rõ có `errorCode` + chữ của trang, nhận có `stake` cấp gốc (nhánh `portal/live-genb`)
 
 - **Việc**: bước V4 của `docs/cong/THIET-KE-VOLTA-DOI-B.md` §7, trên V3 `e08860bc` (lead cổng chép V3 lên main `47c795cd`, chưa gộp).
