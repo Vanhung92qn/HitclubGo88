@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Platform.Core.Ledger;
 using Platform.Core.Live;
 using Platform.GameHost.Games.Live.Shell;
+using Platform.GameHost.Games.Volta;
 using Platform.GameHost.Games.Volta.Classic;
 using Platform.Infrastructure.Games.Live;
 using Platform.Infrastructure.Games.Live.Money;
@@ -92,6 +93,11 @@ public sealed partial class SocketGatewayTests
         var answer = await desk.BetAsync(Volta, player.PlayerId, await LoginOfAsync(host, player.PlayerId), [new LiveBetLine(away, 20_000)], Ct);
         Assert.Equal(LiveBetFate.Taken, answer.Placement.Answer?.Fate);
         var playing = answer.RoundId!.Value;
+
+        // The list names a match as the board read it, on the board's own beat: once it has read this one (a loaded machine reads it after
+        // the desk's round opened).
+        var board = host.Server.Services.GetRequiredService<VoltaBoard>();
+        await EventuallyAsync(() => board.ReadOf(Volta).Matches.Any(match => match.EventId == Playing), seconds: 30);
 
         using var http = host.Server.CreateClient();
         http.DefaultRequestHeaders.Add("token", player.Tokens.Signature);
