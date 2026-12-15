@@ -149,6 +149,9 @@ public sealed partial class XiDachRoundStore(
     /// its owner. A seat the player keeps at another table ends first, unless its money stands in that table's live round: then the
     /// answer is <see cref="XiDachRefusal.Elsewhere"/> and <paramref name="elsewhere"/> names that table. Sitting where it sits already
     /// is done. <paramref name="wallet"/> is the balance the host read: no money moves here, every bet checks the wallet again under lock.
+    /// A player has one live seat in the whole family (<c>uq_xidach_seat_player</c>, V260; docs/cong/THIET-KE-XI-DACH-DOI-B.md §8.7) but this
+    /// store sees only its version's seats: a seat at another version's table — or one a concurrent sit wrote first — is
+    /// <see cref="XiDachRefusal.Elsewhere"/> with no table named, and everything this transaction wrote rolls back with it.
     /// </summary>
     public async Task<(XiDachAnswer Answer, long? Elsewhere)> SitAsync(long tableId, long playerId, long wallet, CancellationToken cancellationToken)
     {
@@ -162,7 +165,14 @@ public sealed partial class XiDachRoundStore(
         {
             return (refused.Answer, null);
         }
+        catch (PostgresException taken) when (taken is { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: OneSeatInTheFamily })
+        {
+            return (XiDachAnswer.Refused(XiDachRefusal.Elsewhere), null);
+        }
     }
+
+    /// <summary>One live seat a player in the whole family (V260): the only unique violation a sit is answered for.</summary>
+    private const string OneSeatInTheFamily = "uq_xidach_seat_player";
 
     private Task<(XiDachAnswer Answer, long? Elsewhere)> SitUnderLocksAsync(long tableId, long playerId, long wallet, long? kept, CancellationToken cancellationToken) =>
         PlainAsync<(XiDachAnswer, long?)>(
@@ -329,15 +339,35 @@ public sealed partial class XiDachRoundStore(
             },
             cancellationToken);
 
-    /// <summary>The player's "chống non" setting (<c>client-setting-auto-draw-card-request</c>): kept across tables; its table is told.</summary>
-    public Task<XiDachAnswer> SetAutoDrawAsync(long playerId, bool enabled, int score, CancellationToken cancellationToken)
+    /// <summary>
+    /// The player's "chống non" setting for this version (<c>client-setting-auto-draw-card-request</c>; a row per player and version, V720):
+    /// kept across tables; its table is told. A score outside 16 to the version's highest is refused, and nothing is written.
+    /// </summary>
+    public async Task<XiDachAnswer> SetAutoDrawAsync(long playerId, bool enabled, int score, CancellationToken cancellationToken)
     {
         if (score < AutoDraw.LeastTarget || score > Variant.AutoDrawMost)
         {
-            return Task.FromResult(XiDachAnswer.Refused(XiDachRefusal.BadRequest));
+            return XiDachAnswer.Refused(XiDachRefusal.BadRequest);
         }
 
-        return PlainAsync(
+        try
+        {
+            return await WriteAutoDrawAsync(playerId, enabled, score, cancellationToken).ConfigureAwait(false);
+        }
+        catch (PostgresException first) when (first is { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: OneSettingAPlayer })
+        {
+            // Only while V720's window key stands (V721 drops it with this catch): it is not the upsert's arbiter, so two first writes of
+            // one player at once may meet on it instead. The other committed: written again, the upsert finds its row and updates it —
+            // the same values, so once more is harmless. A row of another version (none can exist while 2422 is closed) fails again.
+            return await WriteAutoDrawAsync(playerId, enabled, score, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>V720's key on the player alone, kept for the deploy's window: the hosts of the code before V720 upsert on it.</summary>
+    private const string OneSettingAPlayer = "uq_xidach_setting_player";
+
+    private Task<XiDachAnswer> WriteAutoDrawAsync(long playerId, bool enabled, int score, CancellationToken cancellationToken) =>
+        PlainAsync(
             async (sql, token) =>
             {
                 var table = await ReadSeatTableAsync(sql, playerId, token).ConfigureAwait(false);
@@ -348,11 +378,13 @@ public sealed partial class XiDachRoundStore(
 
                 await using (var write = sql(
                     """
-                    INSERT INTO game.xidach_setting (player_id, auto_draw, auto_draw_score, updated_at) VALUES ($1, $2, $3, clock_timestamp())
-                    ON CONFLICT (player_id) DO UPDATE SET auto_draw = EXCLUDED.auto_draw, auto_draw_score = EXCLUDED.auto_draw_score, updated_at = EXCLUDED.updated_at
+                    INSERT INTO game.xidach_setting (player_id, game_id, auto_draw, auto_draw_score, updated_at) VALUES ($1, $2, $3, $4, clock_timestamp())
+                    ON CONFLICT (player_id, game_id)
+                    DO UPDATE SET auto_draw = EXCLUDED.auto_draw, auto_draw_score = EXCLUDED.auto_draw_score, updated_at = EXCLUDED.updated_at
                     """))
                 {
                     write.Parameters.Add(Bigint(playerId));
+                    write.Parameters.Add(Smallint(GameId));
                     write.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = enabled });
                     write.Parameters.Add(Smallint((short)score));
                     await write.ExecuteNonQueryAsync(token).ConfigureAwait(false);
@@ -366,15 +398,18 @@ public sealed partial class XiDachRoundStore(
                 return XiDachAnswer.Done;
             },
             cancellationToken);
-    }
 
-    /// <summary>The player's "chống non" setting: off at 16 when it never set one (the client's <c>adc</c> "", PlayerViewPublic3966.ts:1624-1645).</summary>
+    /// <summary>
+    /// The player's "chống non" setting for this version: off at 16 when it never set one (the client's <c>adc</c> "",
+    /// PlayerViewPublic3966.ts:1624-1645).
+    /// </summary>
     public Task<(bool Enabled, int Score)> ReadAutoDrawAsync(long playerId, CancellationToken cancellationToken) =>
         PlainAsync<(bool, int)>(
             async (sql, token) =>
             {
-                await using var read = sql("SELECT auto_draw, auto_draw_score FROM game.xidach_setting WHERE player_id = $1");
+                await using var read = sql("SELECT auto_draw, auto_draw_score FROM game.xidach_setting WHERE player_id = $1 AND game_id = $2");
                 read.Parameters.Add(Bigint(playerId));
+                read.Parameters.Add(Smallint(GameId));
                 await using var reader = await read.ExecuteReaderAsync(token).ConfigureAwait(false);
                 return await reader.ReadAsync(token).ConfigureAwait(false) ? (reader.GetBoolean(0), reader.GetInt16(1)) : (false, AutoDraw.LeastTarget);
             },
@@ -676,17 +711,33 @@ public sealed partial class XiDachRoundStore(
         }
     }
 
-    private static async Task<long?> ReadSeatTableAsync(Sql sql, long playerId, CancellationToken cancellationToken)
+    /// <summary>
+    /// The table of this version where the player sits, if it sits at one. A seat at another version's table is not this store's: it is
+    /// never read, kept alive or ended here (docs/cong/THIET-KE-XI-DACH-DOI-B.md §8.7).
+    /// </summary>
+    private async Task<long?> ReadSeatTableAsync(Sql sql, long playerId, CancellationToken cancellationToken)
     {
-        await using var read = sql("SELECT table_id FROM game.xidach_seat WHERE player_id = $1 AND left_at IS NULL");
+        await using var read = sql(
+            """
+            SELECT s.table_id FROM game.xidach_seat AS s JOIN game.xidach_table AS t ON t.id = s.table_id
+             WHERE s.player_id = $1 AND s.left_at IS NULL AND t.game_id = $2
+            """);
         read.Parameters.Add(Bigint(playerId));
+        read.Parameters.Add(Smallint(GameId));
         return await read.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as long?;
     }
 
-    private static async Task TouchAsync(Sql sql, IReadOnlyCollection<long> players, CancellationToken cancellationToken)
+    /// <summary>The players' seats at this version's tables: still there.</summary>
+    private async Task TouchAsync(Sql sql, IReadOnlyCollection<long> players, CancellationToken cancellationToken)
     {
-        await using var command = sql("UPDATE game.xidach_seat SET last_seen_at = clock_timestamp() WHERE player_id = ANY ($1) AND left_at IS NULL");
+        await using var command = sql(
+            """
+            UPDATE game.xidach_seat AS s SET last_seen_at = clock_timestamp()
+              FROM game.xidach_table AS t
+             WHERE t.id = s.table_id AND t.game_id = $2 AND s.player_id = ANY ($1) AND s.left_at IS NULL
+            """);
         command.Parameters.Add(Bigints(players));
+        command.Parameters.Add(Smallint(GameId));
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 

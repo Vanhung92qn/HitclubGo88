@@ -88,7 +88,7 @@ public sealed class DealerPlanTests
         Assert.Equal(18, XiDachVariants.HoangGia.AutoDrawMost);
         Assert.Throws<ArgumentOutOfRangeException>(() => AutoDraw.Draws(H("KB", "6B"), 19, XiDachVariants.HoangGia.AutoDrawMost, Next("2R")));
 
-        // The highest a version may name is 16 to 21 — the database's CHECK on every version's setting (V593).
+        // The highest a version may name is 16 to 21 — the database's CHECK on every version's setting (V720).
         Assert.Equal(H("2R", "3R"), AutoDraw.Draws(H("KB", "6B"), 21, AutoDraw.CeilingTarget, Next("2R", "3R")));
         Assert.Throws<ArgumentOutOfRangeException>(() => AutoDraw.Draws(H("KB", "6B"), 16, AutoDraw.CeilingTarget + 1, Next()));
         Assert.Throws<ArgumentOutOfRangeException>(() => AutoDraw.Draws(H("KB", "6B"), 16, AutoDraw.LeastTarget - 1, Next()));

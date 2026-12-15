@@ -1513,14 +1513,21 @@ public sealed partial class XiDachRoundStore
         return await ReadLongsAsync(read, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>The players' "chống non" settings — with <paramref name="asOf"/>, only as they stood then: a setting changed later is not read.</summary>
-    private static async Task<Dictionary<long, (bool Enabled, int Score)>> ReadSettingsAsync(
+    /// <summary>
+    /// The players' "chống non" settings for this version — with <paramref name="asOf"/>, only as they stood then: a setting changed later
+    /// is not read. Another version's setting never plays here (V720).
+    /// </summary>
+    private async Task<Dictionary<long, (bool Enabled, int Score)>> ReadSettingsAsync(
         Sql sql, IEnumerable<long> players, DateTimeOffset? asOf, CancellationToken cancellationToken)
     {
         await using var read = sql(
-            "SELECT player_id, auto_draw, auto_draw_score FROM game.xidach_setting WHERE player_id = ANY ($1) AND ($2::timestamptz IS NULL OR updated_at <= $2)");
+            """
+            SELECT player_id, auto_draw, auto_draw_score FROM game.xidach_setting
+             WHERE player_id = ANY ($1) AND game_id = $3 AND ($2::timestamptz IS NULL OR updated_at <= $2)
+            """);
         read.Parameters.Add(Bigints(players.Distinct()));
         read.Parameters.Add(AtOrNull(asOf));
+        read.Parameters.Add(Smallint(GameId));
         var settings = new Dictionary<long, (bool, int)>();
         await using var reader = await read.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))

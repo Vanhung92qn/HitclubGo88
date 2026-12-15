@@ -424,6 +424,40 @@ public sealed class XiDachGatewayTests(PostgresFixture fixture)
         return JsonNode.Parse(await answer.Content.ReadAsStringAsync(Ct))!;
     }
 
+    /// <summary>
+    /// T6 (docs/cong/THIET-KE-XI-DACH-DOI-B.md §4): a "chống non" setting the store refuses — above 422's highest, 18 — is answered with the
+    /// setting as STORED, and the table goes on telling the stored one. Before X1 the answer echoed what was asked and the watch's copy took
+    /// it while the database kept the old one (CLAUDE.md rule 12). Sunwin's client always sends 16 (docs/HOP-DONG-XI-HOANG-GIA.md §4): its
+    /// player sees no change.
+    /// </summary>
+    [Fact]
+    public async Task A_chong_non_setting_the_store_refuses_is_answered_and_shown_as_the_stored_one()
+    {
+        await using var host = await HostAsync();
+        var player = await host.SignUpAsync("xidach09", "xidachshow9");
+        var token = player.Tokens.AccessToken;
+        await using var client = await host.ConnectAsync(token);
+        await client.RequestAsync("client-join-game-request", Request(token, "j-1", new JsonObject { ["env"] = 1, ["lang"] = "vi" }));
+        var lobby = await client.NextAsync(m => m.Event == "client-join-game-result", Ct);
+        var tableId = lobby.Data["3966"]!["tl"]!.GetValue<string>().Split(',')[1].Split(':')[0];
+        await client.RequestAsync("client-join-table-with-id-request", Request(token, "t-1", new JsonObject { ["tableId"] = tableId, ["lang"] = "vi" }));
+        Assert.Equal("jtr", (await client.NextAsync(m => m.Event is "jtr" or "ep", Ct)).Event);
+
+        await client.RequestAsync("client-setting-auto-draw-card-request", Request(token, "a-1", new JsonObject { ["enable"] = true, ["maxScore"] = 17 }));
+        var set = await client.NextAsync(m => m.Event == "ust", Ct);
+        Assert.Equal(("1:17", "a-1"), (set.Data["adc"]!.GetValue<string>(), set.Data["cId"]!.GetValue<string>()));
+
+        await client.RequestAsync("client-setting-auto-draw-card-request", Request(token, "a-2", new JsonObject { ["enable"] = false, ["maxScore"] = 19 }));
+        var refused = await client.NextAsync(m => m.Event == "ust", Ct);
+        Assert.Equal(("1:17", "a-2"), (refused.Data["adc"]!.GetValue<string>(), refused.Data["cId"]!.GetValue<string>()));
+        Assert.Equal(1L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.xidach_setting WHERE player_id = {player.PlayerId} AND game_id = {GameId} AND auto_draw AND auto_draw_score = 17"));
+        Assert.Equal(1L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.xidach_setting WHERE player_id = {player.PlayerId}"));
+
+        // The table's next state tells the stored setting, not the refused one.
+        var state = await client.NextAsync(m => m.Event == "state-updated" && m.Data["adc"] is not null, Ct);
+        Assert.Equal("1:17", state.Data["adc"]!.GetValue<string>());
+    }
+
     private static JsonObject Request(string token, string commandId, JsonObject? data = null)
     {
         var request = data ?? new JsonObject();

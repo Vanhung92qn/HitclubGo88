@@ -132,7 +132,7 @@ public static class AutoDraw
 {
     public const int LeastTarget = 16;
 
-    /// <summary>No version's target goes higher: the database holds every version's setting under it (V593's CHECK).</summary>
+    /// <summary>No version's target goes higher: the database holds every version's setting under it (V720's CHECK).</summary>
     public const int CeilingTarget = 21;
 
     /// <summary>

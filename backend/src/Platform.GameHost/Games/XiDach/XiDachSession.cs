@@ -421,12 +421,19 @@ internal sealed partial class XiDachSession : ICc30Seat
         await AnswerAsync(watch, XiDachWire.StateUpdated, commandId, stop);
     }
 
-    /// <summary><c>client-setting-auto-draw-card-request</c> {enable, maxScore} ⇒ <c>ust</c>, which the client only matches by its id.</summary>
+    /// <summary>
+    /// <c>client-setting-auto-draw-card-request</c> {enable, maxScore} ⇒ <c>ust</c>, which the client only matches by its id. It tells the
+    /// setting as STORED: one the store refused (a score outside 16 to the version's highest) is never told, nor kept in the watch's copy
+    /// (CLAUDE.md rule 12) — the player's setting stands as it was (docs/cong/THIET-KE-XI-DACH-DOI-B.md §4, T6).
+    /// </summary>
     private async Task SetAutoDrawAsync(JsonObject data, string? commandId, CancellationToken stop)
     {
-        var enabled = data["enable"] is JsonValue on && on.TryGetValue<bool>(out var flag) && flag;
-        var score = Number(data, "maxScore") is { } asked ? (int)asked : AutoDraw.LeastTarget;
-        await _services.Database.BoundedAsync(token => _services.Store.SetAutoDrawAsync(PlayerId, enabled, score, token), stop);
+        var asked = data["enable"] is JsonValue on && on.TryGetValue<bool>(out var flag) && flag;
+        var askedScore = Number(data, "maxScore") is { } number ? (int)number : AutoDraw.LeastTarget;
+        var written = await _services.Database.BoundedAsync(token => _services.Store.SetAutoDrawAsync(PlayerId, asked, askedScore, token), stop);
+        var (enabled, score) = written.IsDone
+            ? (asked, askedScore)
+            : await _services.Database.BoundedAsync(token => _services.Store.ReadAutoDrawAsync(PlayerId, token), stop);
         if (CurrentWatch() is { } watch)
         {
             watch.Viewer = watch.Viewer with { AutoDraw = enabled, AutoDrawScore = score };

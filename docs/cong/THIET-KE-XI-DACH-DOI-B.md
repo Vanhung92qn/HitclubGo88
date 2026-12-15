@@ -145,7 +145,7 @@ trên cửa; đánh biên là `{type 2, betAmount, externalId}`; hạn chờ pha
 | `Games.XiDach/DealerPlan.cs:132-134`, `:141-144` | `AutoDraw.MostTarget = 18`; ngoài 16..18 thì ném lỗi | Mốc tối đa là tham số của bản (`XiDachVariant.AutoDrawMost`: 18 / 21). `XiDachVariants.Of(gid)` là chỗ duy nhất gid chọn luật (khuôn `Games.MauBinh/MauBinhVariants.cs:12-53`) |
 | `Games.XiDach/XiDachClock.cs:12-120` | Lớp tĩnh; mọi thời lượng lấy từ hoạt cảnh của client 3966 | Thời lượng thành tham số của bản (`XiDachTimings`). `HoangGia` giữ đúng từng giá trị; `AutoDrawTo21` theo W15 |
 | `XDS/XiDachRoundStore.cs:327-331` | Store từ chối ngoài 16..`MostTarget` | Theo mốc của bản |
-| `Sql/V260_xihoanggia.sql:122-129` | `xidach_setting(player_id PK, …)`, không có `game_id`, `CHECK 16..18` | V593: thêm `game_id`, khoá chính `(player_id, game_id)`, `CHECK 16..21`; mốc của từng bản kiểm ở C# (§8.6) |
+| `Sql/V260_xihoanggia.sql:122-129` | `xidach_setting(player_id PK, …)`, không có `game_id`, `CHECK 16..18` | V720: thêm `game_id`, khoá chính `(player_id, game_id)`, `CHECK 16..21`; mốc của từng bản kiểm ở C# (§8.6) |
 | `Sql/V260_xihoanggia.sql:98` · `XDS/XiDachRoundStore.cs:675`, `:682` | Một ghế sống mỗi người **trong cả họ**; đọc và chạm ghế theo `player_id`, không lọc gid | Giữ ràng buộc cả họ; mọi chỗ đọc ghế lọc theo gid qua bàn (§8.7) |
 | `XD/XiDachSession.cs:25`, `XD/XiDachNarrator.cs:382` | `XiDachHosting.GameId` | Chuyển vào `XD/HoangGia/`, lấy gid của bản |
 | `XD/XiDachGuests.cs:27-58`, `XD/XiDachVirtualTop.cs:74-181`, `XD/XiDachBotChatter.cs:70`, `XD/XiDachBotOptions.cs:14-17` | gid và mục cấu hình `XiDach:Bots:*` của một bản | Theo bản (khuôn `botsSection` của BauCua). Bản mới: bot TẮT (§11) |
@@ -213,12 +213,12 @@ chạy lại chúng với tham số gid (theory hai bản), không chép bài.
     `Platform.Protocol/Cc30` ra 0 dòng. ⇒ "cả hai mã hoá" của `hitgo-CHUNG` §7.4 ở đây là một.
 - **X1 (tách) có chạm đường quyết toán Sunwin không:** có, ở **dây nối**, không ở logic.
   - Chạm: đăng ký store và người lái 422 (khoá theo gid); mốc chống non và thời lượng lấy từ `XiDachVariants`; bảng `xidach_setting`
-    (V593).
+    (V720).
   - Không đổi: SQL quyết toán, khoá chống trùng, thứ tự khoá, kế hoạch nhà cái.
   - ⇒ Đề xuất **gộp và deploy X1 riêng** (Sunwin), trước X2. Kiểm sau deploy:
     - một ván 422 quyết toán;
     - đối soát sạch;
-    - `adc` của người cũ giữ nguyên (backfill V593);
+    - `adc` của người cũ giữ nguyên (backfill V720);
     - `count(*)` của `xidach_setting` trước và sau bằng nhau.
 
 ## 7. Các bước X0–X6 (mỗi bước gộp được riêng)
@@ -226,8 +226,8 @@ chạy lại chúng với tham số gid (theory hai bản), không chép bài.
 | Bước | Việc | Verify bằng hiện vật + đột biến | Tệp, module chạm | Seam / Sunwin |
 |---|---|---|---|---|
 | **X0** | Bài vàng 422 (§6). Chỉ thêm test và docs | Bài vàng xanh trên `origin/main`; 5 đột biến đỏ | `tests/Games.XiDach.Tests`, `tests/Platform.GameHost.Tests/XiDach` | không đổi mã |
-| **X1** | Tách họ / bản (khuôn gần nhất: Bắn Cá B1, `00d96fc1`, gid thành giá trị qua store, đối soát, host): đổi tên, chuyển `XD/HoangGia/`; `XiDachVariants`, `XiDachTimings`, đăng ký khoá theo gid; admin nhận gid; sửa T6; **V593** | Bài vàng X0 xanh **không sửa một byte**. Bộ XiDach PG (Ledger, GameHost, Identity, Compaction) xanh. V593 thử bằng `PostgresFixture.MigrateThroughAsync` với dòng `xidach_setting` đã seed (bẫy V554), đếm dòng trước/sau. Đột biến: backfill sai gid ⇒ đỏ | `Games.XiDach`, `XD`, `XDS` (sửa nhỏ), `Platform.Protocol/XiDach`, Admin, web admin, `Sql/V593_*`, migration EF | Sunwin: chạm dây nối của quyết toán (§6) ⇒ deploy riêng |
-| **X2** | Bản `AutoDrawTo21` ở tầng luật và tiền: mục `XiDachVariants`; **V594** (công tắc 2422 ĐÓNG, lease, bàn chung theo §8.5, chặn T1) | PG: theory hai bản cho M1–M8; T1, T3, T5 có đột biến; đối soát và P7b ván 2422; `GameSwitchTests` 67 → 68 ở **hai** chỗ (`:73`, `:273`) | `Games.XiDach`, `XDS`, `Sql/V594_*`, `tests/Platform.Ledger.Tests/TaiXiu/GameSwitchTests.cs` | Sunwin: chỉ chạy lại bộ 422 |
+| **X1** | Tách họ / bản (khuôn gần nhất: Bắn Cá B1, `00d96fc1`, gid thành giá trị qua store, đối soát, host): đổi tên, chuyển `XD/HoangGia/`; `XiDachVariants`, `XiDachTimings`, đăng ký khoá theo gid; admin nhận gid; sửa T6; **V720** | Bài vàng X0 xanh **không sửa một byte**. Bộ XiDach PG (Ledger, GameHost, Identity, Compaction) xanh. V720 thử bằng `PostgresFixture.MigrateThroughAsync` với dòng `xidach_setting` đã seed (bẫy V554), đếm dòng trước/sau. Đột biến: backfill sai gid ⇒ đỏ | `Games.XiDach`, `XD`, `XDS` (sửa nhỏ), `Platform.Protocol/XiDach`, Admin, web admin, `Sql/V720_*`, migration EF | Sunwin: chạm dây nối của quyết toán (§6) ⇒ deploy riêng |
+| **X2** | Bản `AutoDrawTo21` ở tầng luật và tiền: mục `XiDachVariants`; **V721** (công tắc 2422 ĐÓNG, lease, bàn chung theo §8.5, chặn T1) | PG: theory hai bản cho M1–M8; T1, T3, T5 có đột biến; đối soát và P7b ván 2422; `GameSwitchTests` 67 → 68 ở **hai** chỗ (`:73`, `:273`) | `Games.XiDach`, `XDS`, `Sql/V721_*`, `tests/Platform.Ledger.Tests/TaiXiu/GameSwitchTests.cs` | Sunwin: chỉ chạy lại bộ 422 |
 | **X3** | Cửa cc30 cho đời B: seam token theo phương ngữ (`Cc30Hosting.cs:129`, `Cc30Rest.cs:150`, `:184`, gia hạn ở `Cc30Tokens.cs`); cửa cổng mở `/socket.io/*` và `/cc30/*` | Bài: chữ ký `sg_` qua được cửa đời B; access token Sunwin vẫn qua cửa đời A; chữ ký `sg_` bị từ chối ở cửa đời A. Đột biến: chọn cửa sai phương ngữ ⇒ đỏ. `DeployConsistencyTests.PortalDoor` ghim đường mới | `Games/Cc30` (3 chỗ), `Realtime/Dialects/SocketDialects.cs`, `deploy/portal/Caddyfile`, `DeployConsistencyTests.PortalDoor.cs` | Sunwin: chạy lại bài cổng của mọi game cc30 (Sicbo, Kim Tài, Roulette, Keno, Xèng, Xì Hoàng Gia, slot cc30) |
 | **X4** | Dây Ktek của 2422: viết hợp đồng dây (tệp mới ở `cong/go88/`) TRƯỚC, rồi mới viết `ICc30Game "7994"`: sảnh, vào/rời bàn, khung bàn và người chơi, `state-update`, `error-pushed`, REST lịch sử và top | Mỗi lệnh và mỗi khung client dùng có một bài đi thật qua socket. Bài "không lộ": đổi lá úp ⇒ mọi khung trước mốc lật giống từng byte; gửi mã / `score` / `winLose` / Cái Đôi sớm ⇒ đỏ; cắt 14 ô (W10) có đột biến | `XD/AutoDrawTo21/`, `Platform.Protocol/XiDach/AutoDrawTo21/`, hợp đồng dây mới ở `docs/cong/go88/` | không chạm 422 |
 | **X5** | Vá client §2.6 (làn Client, cả hai repo); e2e | Cả hai cổng qua dây trước (khuôn `genb-wire.mjs`); qua giao diện khi có build mang vá §2.6 và sảnh có ô game: bản Hitclub `a4589828` còn lỗi C2, sảnh không có ô game; bản Go88 trong gói laptop đóng dở, 0/12306 tệp khớp bảng băm của nó; lead cổng xác nhận 14/12 và sẽ gửi lại. Đối soát sổ cái sạch sau e2e | `e2e/` (khuôn `genb-local.mjs`, `genb-wire.mjs`) | — |
@@ -307,9 +307,9 @@ Không có:
 
 | V | EF | Bước | Việc |
 |---|---|---|---|
-| V593 | `20261215020000` | X1 | `xidach_setting`: thêm `game_id` (backfill 422), khoá chính `(player_id, game_id)`, `CHECK 16..21`, cấp lại `INSERT` theo cột (V260:560-561 cấp theo cột) |
-| V594 | `20261215030000` | X2 | `game.game_switch` 2422 ĐÓNG, `game.lease` 2422, bàn chung 2422, chỉ mục chặn T1 |
-| V595–V596 | `20261215040000`, `20261215045000` | dự phòng | |
+| V720 | `20261220100000` (lead cấp lại) | X1 | `xidach_setting`: thêm `game_id` (backfill 422 bằng `DEFAULT`), khoá chính `(player_id, game_id)`, `CHECK 16..21`, cấp lại `INSERT` theo cột (V260:560-561 cấp theo cột). Giữ tạm cho cửa sổ deploy (lead duyệt 15/12): `DEFAULT 422` và `uq_xidach_setting_player` `UNIQUE (player_id)` |
+| V721 | trong `20261215113000`–`20261215113959` (lead cấp lại) | X2 | `game.game_switch` 2422 ĐÓNG, `game.lease` 2422, bàn chung 2422, chỉ mục chặn T1; bỏ `DEFAULT 422` và `uq_xidach_setting_player` của V720, cùng lần ghi lại của store (`XiDachRoundStore.SetAutoDrawAsync`). 🔴 Chỉ deploy khi MỌI host đã chạy mã X1: host trước X1 ghi `ON CONFLICT (player_id)`, sẽ chết 42P10. Tới khi V721 lên, 2422 phải ĐÓNG |
+| V595–V596 | (mốc cũ `20261215040000`, `20261215045000` đã thấp hơn main: xin lead cấp lại khi dùng) | dự phòng | |
 
 Lúc gửi gộp, so mốc với mốc mới nhất trên `origin/main`; nhỏ hơn hay bằng thì xin lead cổng mốc mới trong dải (`hitgo-CHUNG` §5).
 
