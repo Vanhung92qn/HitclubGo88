@@ -3,6 +3,66 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Lead: gộp và deploy Poker 6 đời B (P1), rồi chuỗi Bắn Cá P4a → Live C5b + C6c → C8 → khoá e2e; bài Xì Tố đỏ là theo tải
+
+- **Gộp docs** `423c0530` (e2e Miền Nam 3001 chạy lại, làn Bàn game bài): fast-forward, không deploy.
+- **Poker 6 P1** (fast-forward `423c0530` → `84afc6b8`, nhánh `portal/poker-p1-on-423c`, không migration): `9ddbc569` mã · `b891fddd` · `84afc6b8` docs.
+  - Lead soát:
+    - Sunwin giữ các overload cũ của `PokerFrames` (`TableWireKind.Sunwin`), avatar, cờ đã chia.
+    - Đời B thêm `iw`, pot đếm từ 1, `tP` / `fP {uid:""}`, `cmc []` trong ảnh chụp.
+    - `SimmsJsonTables` thêm 6↔6; `PokerGame(wire)` đăng ký ở `CardTableHosting`; bot dùng `TurnOf`.
+  - Kiểm của lead (bản dựng `--no-incremental`):
+
+    | Lượt | Kết quả |
+    |---|---|
+    | build | 0/0 |
+    | Architecture | 98/98 |
+    | GameHost `*Poker*` / `*poker*` | 90/90 |
+    | `GenerationBTablesOnPostgresTests` + `GenerationBTableFramesTests` (PG) | 30/30 |
+
+  - **Deploy**: 04:31:34Z → 04:37:22Z, exit 0. gamehost `9ddbc569`; `/health/version` = `84afc6b8`. game-probe PASS 71; 0 dòng Error/Critical từ 04:31Z;
+    đối soát sạch 04:41:58Z. Công tắc 6 vẫn đóng trên hai cổng.
+- **Bài đỏ `CardBotTableTests.At_a_xito_table_the_slowest_bot_chooses_its_card_before_the_choices_clock_ends`**: KHÔNG phải hồi quy.
+  - Lead tái hiện đỏ 2/2 trên `2a2a2d9c` (`MachineTurns = 1` ở ghế 3).
+  - Bisect (worktree riêng, mỗi bước build + chạy 2 lần) dừng ngay bước kiểm mốc tốt: bài đỏ cả ở chính commit sinh ra nó, `2f635838` (05/11),
+    lần này ở ghế 1.
+  - Gốc: `World.RunAsync` bước đồng hồ ảo 250 ms mỗi 5 ms thật (~50 lần). Bài chừa 0,5 s ảo (nghĩ 12 s trong cửa 12,5 s), tức ≈ 2 bước
+    ≈ 10 ms thật. Máy tải ~90 % CPU ⇒ vòng của bot trễ vài chục ms là lỡ cửa. Đúng bẫy CLAUDE.md §4 "đồng hồ ảo nhanh hơn ~50 lần".
+  - Không chặn gộp / deploy. Làm cứng bài (chờ các vòng bot chạy xong trước khi `Advance`, hoặc nới biên) là việc test thuần, chưa giao.
+- **Chuỗi thứ hai** (fast-forward `84afc6b8` → `82b8067d`, lead cổng chồng sẵn, không migration, không Sql):
+  - `840baf56` Bắn Cá P4a: luật thuần Thần Vàng / Thần Bạc; phòng 4 của 2400 CHƯA đăng ký. Lead soát:
+    - 7 món cộng 100 % ngân sách ⇒ món trả đúng ngân sách;
+    - `ItemDraw` = 6·10^8 vừa `int`; tổng các vạch ≤ 1,09·10^8 < `ItemDraw` ⇒ luôn còn vạch "không món";
+    - xác suất nổ hũ chia cho phần "không món" ⇒ nổ trả đúng phần của nó;
+    - dòng ngẫu nhiên của thần (−2^34 − i) không chồng dòng cá may (−2^32 − i);
+    - Thiềm Thừ phòng 4 = `Core with { Boss = Frog }`, cùng hành vi như trước.
+  - `e2480746` · `d22d19ac` C5b (chat đời B: `memberId`, `minBalance`, lỗi theo loại) và `d1a8ae2e` · `64870297` · `24f074f3` C6c (dòng Tip
+    trong lịch sử C5 đời B). Lead soát:
+    - `PlayerId` đọc bằng `GetInt64` an toàn: `game.live_chat.player_id` NOT NULL (V386), lời bot không lưu;
+    - Sunwin vẫn `C5ChatExtras.None`, khung chat không đổi;
+    - mốc của cặp = `max(first_bet_at) OVER (ORDER BY round_id)` ⇒ giữ thứ tự `round_id DESC` của C6a;
+    - `platform_app` có SELECT `game.live_tip` (V385).
+  - `36e99171` · `5dbd7708` C8 (chỉ docs: ba vá client CHỜ GÓI) và `82b8067d` khoá e2e `127.0.0.1:18699` (chỉ `e2e/genb-local.mjs`; có `import net`).
+  - Kiểm của lead:
+
+    | Lượt | Kết quả |
+    |---|---|
+    | P4a (`840baf56`): build | 0/0 |
+    | P4a: Architecture | 98/98 |
+    | P4a: Games.BanCa | 175 + 2 bỏ qua |
+    | P4a: GameHost `*BanCa*` | 140/140 (bài 1006/1007 mà lead cổng thấy chập chờn: xanh lượt này) |
+    | Chuỗi (`24f074f3`): build | 0/0 |
+    | Chuỗi: Architecture | 98/98 |
+    | Chuỗi: Identity `GenBBetHistoryTests` (PG) | 13/13 |
+    | Chuỗi: GameHost `C5ChatExtrasTests` | 13/13 |
+    | Chuỗi: GameHost `*C5*` / `*c5_*` | 142/142 |
+
+  - **Deploy**: 05:02Z → 05:10:49Z, exit 0. Cả 6 dịch vụ `64870297` (Games.BanCa được tham chiếu rộng); `/health/version` = `82b8067d`. "Pending migrations: 0"; game-probe PASS 71; 0 dòng Error/Critical từ 05:01Z; đối soát sạch 05:11:11Z.
+- **Kế:**
+  - Lead cổng deploy lại hai cổng MỘT lần, ở commit của mục này (Poker P1 lên Sunwin không kéo một lượt deploy cổng riêng).
+  - Các làn chạy `genb-local` dùng bản có khoá từ main.
+  - Nhánh `portal/client` (4 commit docs) gộp sau: giữ cả hai mục "Chờ gói" ở cuối hai tệp VA-CLIENT.
+
 ## 2026-12-15 — e2e: khoá cổng cho `e2e/genb-local.mjs`, mỗi máy một lượt một lúc (nhánh `portal/e2e-port-lock`)
 
 - **Việc**: lead cổng giao, gói nhỏ chỉ e2e + docs. Lý do: ba làn đụng nhau trên 18700–18705 (cạm bẫy của mục e2e Miền Nam 3001 bên dưới).
