@@ -3,6 +3,40 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Bàn game bài: bài test bot Xì Tố "chậm nhất" làm cứng — đồng hồ của test chỉ bước khi bàn và bot đã nghỉ (nhánh `portal/xito-bot-clock-test`, chỉ test)
+
+- **Việc**: `CardBotTableTests.At_a_xito_table_the_slowest_bot_chooses_its_card_before_the_choices_clock_ends` đỏ khi máy tải, từ commit
+  sinh ra nó (2f635838, lead gốc bisect). Gốc: `World.RunAsync` bước đồng hồ ảo 250 ms mỗi 5 ms thật (~50 lần nhanh hơn bot), bài chỉ
+  chừa 0,5 s ảo (nghĩ 12 s trong cửa 12,5 s). Đúng bẫy CLAUDE.md §4 "đồng hồ ảo nhanh hơn ~50 lần". Mã sản phẩm không đổi.
+- **Tệp**: `backend/tests/Platform.GameHost.Tests/CardBots/CardBotTableTests.cs` (World), `CardBotXiToTableTests.cs` (bài mới + `SlowBrains`).
+- **Cách làm**: `RunAsync` chỉ bước đồng hồ khi "nghỉ" (`AtRest`), kiểm trước khi bước và sau khi bước (trước khi `done()` đọc):
+  - mọi bàn đã được báo hạn đến giờ (`Clock.FireDue()` gọi ngay trên luồng test, ở mỗi lần nhìn) và rảnh. World không chạy vòng
+    `TableClock.RunAsync` riêng nữa: vòng ấy ngủ trên cùng đồng hồ test, đua với lần báo của test, và báo hạn cho bàn ngay sau khi
+    test đã thấy mọi bàn rảnh;
+  - mọi ghế bot còn sống không còn khung trong hàng đợi, và hoặc đang ngủ trên một delay chưa tới hạn (`BotClock`: đồng hồ của
+    director ghi từng delay kèm mốc hạn), hoặc đang quay vòng tại đúng mốc này (`WatchedPlayer`: `Want` bị hỏi ≥ 8 lần ở cùng một
+    mốc mà không đọc, thấy hay gửi gì).
+- **Cạm bẫy**:
+  - **`Task.Delay(TimeSpan, TimeProvider)` tính theo mili giây nguyên.** Nước đi tới hạn sau dưới 1 ms thì delay = `Task.CompletedTask`,
+    và ghế (`CardBotSeat.WaitAsync`) quay vòng tới khi đồng hồ nhích. Với đồng hồ ảo đứng chờ "nghỉ", đó là khoá sống: thấy một nước
+    còn 0,56 ms, ghế quay suốt 15 s kiên nhẫn, bể luồng chạy ~170.000 việc/giây. Trên main (bước 5 ms thật) đồng hồ luôn nhích nên
+    không lộ. Ở production (đồng hồ thật) ghế quay tối đa < 1 ms: tốn CPU chút ít, không sai. Báo lead kèm gói; không sửa vì gói chỉ test.
+  - Chẩn đoán sai hai lần trước khi tìm ra: (1) tưởng bể luồng bị vòng `Task.Yield` của test bỏ đói (lùi về `Task.Delay(1)` vẫn đỏ);
+    (2) bản dump chụp đúng lúc ghế "được thả" (thật ra ghế đang quay vòng). Đầu dò thật: mỗi giây đẩy một việc vào bể và ghi
+    `ThreadPool.CompletedWorkItemCount` — việc chạy ngay, đếm tăng ~170.000/s ⇒ không phải bể đói mà là ghế quay.
+  - `FakeTimeProvider` (10.10.0) gọi callback hẹn giờ trên luồng nào giữ cổng `_wakeWaitersGate`, có thể là luồng của ghế đang tạo
+    delay hay đọc giờ, không riêng luồng gọi `Advance`. Hàng đợi khung của ghế đọc bằng reflection (`CardBotSeat._frames`); test kêu
+    to nếu trường đổi tên.
+- **Kiểm** (build `--no-incremental`; khôi phục sau đột biến bằng ghi tệp mới):
+  - Xanh: lớp `CardBotTableTests` 51/51 ba lượt trên bản cuối (CPU đầu lượt 82–100 %), mỗi lượt 41–62 s (trước: vài phút, đỏ 5–8 bài
+    mỗi lượt khi mới làm cứng một nửa).
+  - Bài mới (bot Xì Tố chậm nhất, não tốn 50 ms thật mỗi khung) xanh.
+  - Đột biến M1 (bỏ chờ: `RunAsync` về 5 ms thật mỗi bước) ⇒ bài não chậm ĐỎ 3/3 lượt (`MachineTurns` = 1: máy đánh hộ một lượt);
+    bài gốc vẫn xanh.
+  - Đột biến M2 (không nhận ra ghế quay vòng: `SameInstantTurns = int.MaxValue`) ⇒ 9/51 ĐỎ "Never at rest".
+- **Cùng hình dạng**: Sâm báo sâm, Phỏm lượt nhiều bước, Phỏm lượt giữ cho người, Poker nghĩ lâu nhất — đều đi qua `World.RunAsync`,
+  được làm cứng cùng lần này.
+
 ## 2026-12-15 — Bắn Cá P4b: bài admin nhận RTP phòng 4 của 2400 (lead cổng chốt A; chỉ test + chú thích)
 
 - **Việc**: lượt PG của lead cổng trên gói P4b đỏ một bài thật: `Platform.Admin.Tests`
