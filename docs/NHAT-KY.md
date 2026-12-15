@@ -3,6 +3,61 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Làn Game bài 2, Pha 2 bước P1: Poker 6 trên dây đời B (nhánh `portal/cards2-poker`)
+
+- **Việc**: bàn Poker của client đời B (Go88, Hitclub) dưới gid 6 = `PokerGame` của Sunwin, mã chuẩn 6, luật và tiền nguyên vẹn; dây theo
+  [`HOP-DONG-POKER`](cong/go88/HOP-DONG-POKER.md) D1–D6. Không migration, không công tắc mới: công tắc 6 vẫn ĐÓNG trên hai cổng, lead cổng
+  mở sau khi gói lên cổng và e2e (P2) đạt.
+- **Tệp chính**: `Platform.Protocol/Poker/PokerFrames.cs` (mỗi khung thêm quá tải theo `TableWireKind`; quá tải Sunwin gọi nó với
+  `Sunwin`), `Games/Poker/{PokerGame,PokerRound,PokerFrameTypes,PokerBotPlayer}.cs`, `Games/CardTableHosting.cs`,
+  `Realtime/Dialects/SocketDialects.cs` (`SimmsJsonTables` thêm 6 ↔ 6).
+- **Dây đời B khác Sunwin**: `pots[].id` từ 1; `tP` / `fP` luôn là object, `{uid:""}` khi không có ai (`750` không ai đi đầu; `753` chạy
+  bài: `tP`, từ vòng thứ hai cả `fP`; `752` sau chạy bài: `fP`); `iw = mX > 0` trên mọi dòng `752`; `202` ở `gS` 4 không ván: `cmc:[]`,
+  mọi `pi:false`; dòng ghế `a:""`. `re` giữ `1` (client đọc truthy, PKC:182, :190). Khung Sunwin giữ nguyên byte (`PokerFramesTests` xanh).
+  Bot Poker đọc cả hai dây: `tP {uid:""}` là không ai tới lượt.
+- **Sửa hợp đồng** (đo khi nối): bản nháp §4 kể pha kết quả sau `752` là `202` `gS` 4 không ván — sai. Ở pha chờ và pha kết quả bàn gửi
+  `202` của bàn chờ, `gS` 1 (`TableActor.Seats.cs:398-401`). Khung `gS` 4 không ván chỉ ra khi bàn đang giữ một ván chưa kể hoặc đang ghi
+  quyết toán. D1 viết lại theo cách main làm cho Sâm / Tiến Lên (dây tiêm vào game; không `IPokerWire`).
+- **Kiểm**:
+  - PostgreSQL thật, host Hitclub, socket `/ws/card` JSON (`GenerationBTablesOnPostgresTests.Poker.cs`):
+    - vào bàn: `307` gid 6 ⇒ mức 200.000; ba ghế mua chip lúc vào (10 tr / 9 tr / 8 tr); `754` T 15000; `750` đúng bản vàng;
+    - giữa ván: tố, theo ⇒ flop; người xem vào giữa ván (`202` không `re`, không `cs`, nồi từ 1); tố 7.200.001 vượt trần ⇒ đúng một khung
+      lỗi "Mức tố không hợp lệ." chỉ ở socket đó, số dòng `ledger.transaction` / `ledger.entry` không đổi, lượt giữ; tố 7.200.000 ⇒ tất tay;
+      ghế B rớt socket, `lr` đưa về, resume `re` 1 chỉ có `cs` của mình;
+    - chạy bài: `753` `tP {uid:""}`, rồi `fP` + `tP` `{uid:""}`, `752` `fP {uid:""}`; nồi 1 = 24 tr (C), nồi 2 = 2 tr (B); phế 320.000 +
+      20.000; mX −9 tr / −7,02 tr / +15,68 tr, `iw`; `m` / `rM` từng dòng = DB;
+    - kết thúc: soi không lộ mọi khung trước `752` của năm socket; người vào ở pha kết quả nhận `gS` 1; tổng xu không đổi, sổ cân.
+  - Bản vàng `PokerGenerationBFramesTests` (7 bài, so với Sunwin). Thành Theory hai dây: chạy ngẫu nhiên, bất-can-thiệp, bot theo dõi cả
+    bàn, bàn bot Poker. Bài bot mới cho `{uid:""}`; `GenerationBTableFramesTests` 6 ↔ 6.
+  - Lượt xanh cuối trên bản build `--no-incremental` sau khi rebase lên main 2a2a2d9c: Architecture 98/98; GameHost 147/148 (10 lớp Poker,
+    đời B, bot bàn, hai lớp PostgreSQL). Bài đỏ duy nhất là
+    `CardBotTableTests.At_a_xito_table_the_slowest_bot_chooses_its_card_before_the_choices_clock_ends` (`MachineTurns = 1`): đỏ y hệt trên
+    main 2a2a2d9c (worktree tạm, hai lần), không phải của gói này.
+- **Đột biến** (mỗi phép đỏ rồi khôi phục bằng ghi tệp mới):
+  - `pots` từ 0 ⇒ 4 bản vàng + chạy ngẫu nhiên đời B;
+  - bỏ `tP` chỗ giữ ở `753` chạy bài ⇒ bản vàng + chạy ngẫu nhiên đời B; bỏ `fP` chỗ giữ ở `752` ⇒ cùng hai bài;
+  - bỏ `cmc` ở `202` không ván ⇒ bản vàng; bỏ `iw` ⇒ 2 bản vàng + chạy ngẫu nhiên đời B;
+  - `cs` của người resume trên mọi dòng ⇒ chạy ngẫu nhiên hai dây ("a 202 to 2004 carries the cards of 2001") + PostgreSQL;
+  - `RoundView.Hole` của mọi ghế = lá ghế 0 ⇒ chạy ngẫu nhiên hai dây + PostgreSQL (`750` của B mang lá của A);
+  - bỏ 6 ↔ 6 ⇒ `GenerationBTableFramesTests` + PostgreSQL;
+  - luật nhận tố `Most + 1` ⇒ PostgreSQL (bàn trả "Hệ thống đang bận", không phải lời từ chối);
+  - bot giữ người cầm lượt cũ khi gặp `{uid:""}` ⇒ bài bot mới + Theory đời B.
+  - Chỉ bỏ ánh xạ `""` → null là đột biến TƯƠNG ĐƯƠNG: `""` khác uid của bot nên bot vẫn không đi.
+- **Cạm bẫy**:
+  - Đồng hồ ảo nhảy qua đếm ngược 15 s một lần ⇒ mọi ghế bị coi là không còn ai (`AliveWithin` 12 s, chỉ ping tính) ⇒ bàn bỏ ván im lặng
+    (`NobodyReady`, không gửi lời nào). Bài PostgreSQL đi từng giây, mỗi socket ping `["7","Simms","1",n]` như trang.
+  - Vào bàn bằng id bàn mà không đặt chỗ ⇒ socket đóng 1012 "join unserved"; người xem vào qua pool.
+  - xUnit v3: `--filter-class` cùng `--filter-method` là AND ⇒ 0 bài, exit 8. Lượt đột biến đầu báo "đỏ" giả bốn phép; chỉ exit 2 có bài
+    đỏ mới là đỏ.
+  - `Want` của bot: lần hỏi đầu của một vòng chỉ đặt mốc `_shownAt`, nên hỏi một lần luôn null — đột biến giữ lượt cũ sống sót lần đầu;
+    bài giờ hỏi hai lần.
+  - Đột biến "`750` của mọi ghế dựng từ view ghế 0" làm sai địa chỉ (ghế 0 nhận cả ba), không phải lộ lá; thay bằng đột biến `RoundView.Hole`
+    (giữ địa chỉ, đổi lá).
+- **Tải máy** lúc chạy: CPU 45–100 %, RAM trống 3,9–6,3 GB / 31,8, 0–21 tiến trình dotnet/MSBuild (làn khác). Bài thời gian Phỏm nhiều
+  bước và bot bị bỏ lại đỏ một lần khi chạy cả lớp lúc CPU 100 %, chạy riêng thì xanh, lượt cuối xanh.
+- **Việc sau**: P2 — e2e hai cổng trên bản ứng viên (Go88 6c6370ff7, Hitclub 7c84fc633), một lượt ngắn trên bản đã phát hành kèm kết luận
+  một dòng, và kiểm chỉnh bài admin qua dây đời B; P3 — kết quả e2e vào hợp đồng §18.
+
 ## 2026-12-15 — Bàn game bài đời B: chạy lại e2e Miền Nam 3001 sau khi `nR` trên mọi 251 lên Sunwin và hai cổng (nhánh `portal/card-table-e2e-live`)
 
 - **Việc**: phần "Còn lại" của mục e2e hai cổng (bên dưới), lead cổng giao. Gói (A) LIVE: Sunwin 02:40Z (gamehost `62a1a45c`), Hitclub + Go88
