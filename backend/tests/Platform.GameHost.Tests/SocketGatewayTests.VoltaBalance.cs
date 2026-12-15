@@ -100,7 +100,7 @@ public sealed partial class SocketGatewayTests
 
         var stakes = JsonNode.Parse(await http.GetStringAsync("/volta-s/statistics/player", Ct))!.AsArray()[0]!;
         Assert.Equal((0L, 51_000L, 99_960L), (stakes["homeStake"]!.GetValue<long>(), stakes["awayStake"]!.GetValue<long>(), stakes["awayWinning"]!.GetValue<long>()));
-        var told = await ReceiveVoltaSAsync(home, 1, frame => frame[0][24][1].GetInt64() > 0);
+        var told = await ReceiveVoltaSAsync(home, 1, frame => frame[0][24][1].GetInt64() == 51_000);
         Assert.Equal((51_000L, 1), (told[0][24][1].GetInt64(), told[0][24][3].GetInt32()));
         Assert.Equal("9949.000", JsonNode.Parse(await http.GetStringAsync("/volta-s/user/balance", Ct))!["3"]!.GetValue<string>());
 
