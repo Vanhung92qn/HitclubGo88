@@ -179,7 +179,8 @@ public sealed partial class BanCaGatewayTests
     }
 
     /// <summary>
-    /// A generation-B host's seeder seeds Hải Thần's one jackpot room, 3, once, and ends: no room 4 to seed (it has none), and nothing of
+    /// A generation-B host's seeder seeds Hải Thần's one jackpot room, 3, once, and ends: no room 4 to seed (not in its rules until step P4c,
+    /// though V605 put the room and its gods' two jackpots in the database), and nothing of
     /// Thiềm Thừ's.
     /// </summary>
     [Fact]

@@ -974,8 +974,9 @@ Từ V591 mục admin Bắn Cá phục vụ cả Thiềm Thừ (400) lẫn Hải
 
 - **Hàm**: V591 xoá 13 hàm của V346–V349 (V590 ghim 400) rồi tạo lại với `p_game smallint` là tham số ĐẦU. Giữ nguyên chủ, `SECURITY
   DEFINER`, `search_path`; `REVOKE ALL … FROM PUBLIC`, chỉ `backoffice_app` được gọi. Mỗi hàm chỉ chạm dòng của bản đó.
-- **Phòng bản không có**: cần gạt trên phòng mà bản không có (Hải Thần chưa có phòng 4; phòng 1 không có hũ) bị từ chối có tên —
-  `ERRCODE no_data_found`, `CONSTRAINT banca_room_of_game`. Đường đi tiếp:
+- **Phòng bản không có**: cần gạt trên phòng mà bản không có (phòng 1 không có hũ) bị từ chối có tên —
+  `ERRCODE no_data_found`, `CONSTRAINT banca_room_of_game`. Từ V605 Hải Thần có phòng 4: RTP của phòng đặt được như mọi phòng; lệnh
+  nổ và bảng ảo theo chữ ký V591 (pot 0) ở đó vẫn bị từ chối như trên, vì hai hũ của phòng là của các Thần (§10.3). Đường đi tiếp:
   - `BanCaAdmin` đổi thành `BanCaAdminResult.NoRoom`;
   - endpoint trả `404 no_room`;
   - trang hiện "Phòng này không có ở bản {tên}.".

@@ -3,6 +3,28 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Bắn Cá P4b: bài admin nhận RTP phòng 4 của 2400 (lead cổng chốt A; chỉ test + chú thích)
+
+- **Việc**: lượt PG của lead cổng trên gói P4b đỏ một bài thật: `Platform.Admin.Tests`
+  `BanCaEndpointTests.A_versions_lever_moves_its_own_room_and_a_room_it_lacks_answers_404_no_room` — "POST
+  /api/admin/ban-ca/rtp?game=2400: 200 {"ok":true}, 404 no_room expected". V605 thêm dòng `game.banca_room` (2400, 4), nên cần RTP
+  giờ tìm thấy phòng 4 và ghi. Lượt kiểm P4b của làn không chạy `Platform.Admin.Tests` nên không thấy.
+- **Quyết định** (lead cổng chốt A): RTP phòng 4 của 2400 được nhận từ V605. RTP là của phòng, không của hũ; bảng admin đã hiện
+  phòng 4.
+- **Tệp**:
+  - `BanCaEndpointTests.cs`: RTP (2400, 4) ⇒ 200 và bảng hiện `rtpBp` của phòng 4. Lệnh nổ, huỷ lệnh, bảng ảo theo chữ ký pot 0 ở
+    phòng 4 ⇒ vẫn 404 `no_room`. Audit `banca.rtp.set:game:2400:room:3|banca.rtp.set:game:2400:room:4`. 0 lệnh nổ; bảng ảo phòng 4
+    đúng hai dòng của các Thần như V605 để lại (tắt). Đổi tên bài: `…_and_a_rooms_jackpot_it_lacks_answers_404_no_room`.
+  - Câu đếm cũ (`banca_virtual_board` của (2400, 4) = 0) cũng sai từ V605 (hai bảng của các Thần), chỉ chưa chạy tới vì đỏ trước.
+  - Chú thích (không đổi mã): `AdminBanCaEndpoints.cs`, `BanCaAdmin.cs` (`NoRoom`), bài seeder ở `BanCaGatewayTests.Versions.cs`;
+    `THIET-KE-BAN-CA.md` §11.3.
+- **Quét**: `git grep` "room 4" / "no_room" / "2400" trong `backend/tests` ngoài Ledger. Chỉ bài này khẳng định "2400 không có phòng 4"
+  bằng mã. `AdminDaysEndpointTests` chỉ kiểm mã trạng thái. Các bài GameHost (sảnh 1002 {code:103}, seeder chỉ gieo phòng 3) vẫn đúng
+  tới P4c, vì luật 2400 chưa có phòng 4.
+- **Kiểm**: build `Platform.Admin.Tests` `--no-incremental` 0 cảnh báo, 0 lỗi; `Platform.Admin.Tests` `*BanCa*` 2/2;
+  `AdminDaysEndpointTests` 3/3; build `Platform.GameHost.Tests` 0/0.
+- **Để P4d**: trang admin của 2400 đặt RTP phòng 4 được, nhưng lệnh nổ và bảng ảo theo pot của các Thần là việc của P4d.
+
 ## 2026-12-15 — Bắn Cá: lối vào sảnh của bài socket chờ đúng câu trả lời 1006, không đọc khung kế tiếp (chỉ test)
 
 - **Việc**: lượt GameHost `BanCa.*` khi soát P4b (máy CPU 100 %) đỏ 1/140. Bài đỏ là

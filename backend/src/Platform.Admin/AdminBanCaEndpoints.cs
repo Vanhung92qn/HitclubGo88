@@ -23,7 +23,8 @@ namespace Platform.Admin;
 /// <para>
 /// Every route is of ONE version, named by the query's <c>game</c> (400 Thiềm Thừ, 2400 Hải Thần; V591): REQUIRED — absent or not a
 /// version of Bắn Cá is 400 <c>bad_request</c>, never a default, so that a page or a call that forgot it cannot move Sunwin's levers
-/// unseen. A lever on a room the version does not have (Hải Thần's room 4) is 404 <c>no_room</c>, never a quiet "nothing".
+/// unseen. A lever on a room the version does not have — or, for an order and the virtual pops, on a room's one jackpot (pot 0) it does
+/// not have: Hải Thần's room 4, whose two are its gods' (V605) — is 404 <c>no_room</c>, never a quiet "nothing".
 /// </para>
 /// </summary>
 public static class AdminBanCaEndpoints

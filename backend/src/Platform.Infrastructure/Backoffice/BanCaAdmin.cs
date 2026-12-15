@@ -20,7 +20,10 @@ public enum BanCaAdminResult
     /// <summary>Nothing to do: a pop order pending already, none pending to cancel, a guests' count out of 0–3.</summary>
     Nothing,
 
-    /// <summary>The version has no such room (Hải Thần has no room 4 yet) — or no jackpot there, for an order or the virtual pops (V591).</summary>
+    /// <summary>
+    /// The version has no such room — or no room's one jackpot (pot 0) there, for an order or the virtual pops (V591): Hải Thần's room 4 has
+    /// its gods' two instead (V605).
+    /// </summary>
     NoRoom,
 }
 

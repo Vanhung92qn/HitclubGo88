@@ -9,8 +9,8 @@ namespace Platform.Admin.Tests;
 /// Bắn Cá's admin page names its version (V591, step B2b), over HTTP through the real admin host and database: every route — the board,
 /// the section's reads, every lever and the cancel — answers 400 when the query's <c>game</c> is absent, empty, unreadable or not a
 /// version of Bắn Cá, and writes nothing (never a default to Thiềm Thừ, whose levers a forgetful call would move unseen). A version's
-/// lever moves its own room alone; a lever on a room the version does not have (Hải Thần's room 4) answers 404 <c>no_room</c> — never
-/// a 409 "nothing", which still means there was nothing to do.
+/// lever moves its own room alone; a lever on a room's one jackpot (pot 0) the version does not have (Hải Thần's room 4, whose two
+/// jackpots are its gods', V605) answers 404 <c>no_room</c> — never a 409 "nothing", which still means there was nothing to do.
 /// </summary>
 public sealed class BanCaEndpointTests(PostgresFixture fixture)
 {
@@ -78,7 +78,7 @@ public sealed class BanCaEndpointTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task A_versions_lever_moves_its_own_room_and_a_room_it_lacks_answers_404_no_room()
+    public async Task A_versions_lever_moves_its_own_room_and_a_rooms_jackpot_it_lacks_answers_404_no_room()
     {
         var db = await fixture.CreateDatabaseAsync();
         await using var admin = new AdminOverDatabase(db, TimeProvider.System, Settings);
@@ -92,11 +92,19 @@ public sealed class BanCaEndpointTests(PostgresFixture fixture)
         Assert.Equal(9_100L, (long)JsonNode.Parse(await client.GetStringAsync(WithGame(Board, "2400"), Ct))!["rooms"]![1]!["rtpBp"]!);
         Assert.Equal(9_600L, (long)JsonNode.Parse(await client.GetStringAsync(WithGame(Board, "400"), Ct))!["rooms"]![1]!["rtpBp"]!);
 
-        // Hải Thần has no room 4: every lever there is refused by name, nothing written.
+        // Hải Thần's room 4 is a room (V605): its return is the room's, set as any other's.
+        using (var set = await SendAsync(client, admin.Csrf, HttpMethod.Post, "/api/admin/ban-ca/rtp?game=2400", new { room = 4, rtpBp = 9_200 }))
+        {
+            Assert.Equal(HttpStatusCode.OK, set.StatusCode);
+        }
+
+        var room4 = JsonNode.Parse(await client.GetStringAsync(WithGame(Board, "2400"), Ct))!["rooms"]![2]!;
+        Assert.Equal((4L, 9_200L), (room4["room"]!.GetValue<long>(), room4["rtpBp"]!.GetValue<long>()));
+
+        // But it has no room's one jackpot (pot 0) — its two are its gods' —: every lever of pot 0 there is refused by name, nothing written.
         var wrong = new List<string>();
         foreach (var (method, path, body) in new (HttpMethod, string, object?)[]
         {
-            (HttpMethod.Post, "/api/admin/ban-ca/rtp?game=2400", new { room = 4, rtpBp = 9_100 }),
             (HttpMethod.Post, "/api/admin/ban-ca/pop?game=2400", new { room = 4, playerId = 1 }),
             (HttpMethod.Delete, "/api/admin/ban-ca/pop?room=4&game=2400", null),
             (HttpMethod.Post, "/api/admin/ban-ca/virtual?game=2400", new { room = 4, enabled = false }),
@@ -113,10 +121,16 @@ public sealed class BanCaEndpointTests(PostgresFixture fixture)
         }
 
         Assert.True(wrong.Count == 0, string.Join(Environment.NewLine, wrong));
-        Assert.Equal("banca.rtp.set:game:2400:room:3", await db.ScalarAsync<string>(
+        Assert.Equal("banca.rtp.set:game:2400:room:3|banca.rtp.set:game:2400:room:4", await db.ScalarAsync<string>(
             "SELECT string_agg(action || ':' || target, '|' ORDER BY id) FROM audit.event WHERE action LIKE 'banca.%'"));
-        Assert.Equal(0L, await db.ScalarAsync<long>(
-            "SELECT (SELECT count(*) FROM game.banca_pop_order) + (SELECT count(*) FROM game.banca_virtual_board WHERE game_id = 2400 AND room_kind = 4)"));
+
+        // No order, and room 4's boards are its gods' two as V605 left them, off: none of pot 0.
+        Assert.Equal("0|39:false:migration V605,79:false:migration V605", await db.ScalarAsync<string>(
+            """
+            SELECT (SELECT count(*) FROM game.banca_pop_order) || '|'
+                   || (SELECT string_agg(pot_kind || ':' || enabled || ':' || changed_by, ',' ORDER BY pot_kind)
+                         FROM game.banca_virtual_board WHERE game_id = 2400 AND room_kind = 4)
+            """));
     }
 
     private static string WithGame(string path, string? game) =>
