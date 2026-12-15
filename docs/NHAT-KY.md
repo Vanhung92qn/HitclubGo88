@@ -3,6 +3,43 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Live đời B, C6c: dòng Tip trong lịch sử C5 đời B, trộn với các cửa theo thời gian (nhánh `portal/live-genb`)
+
+- **Việc**: plan C6c ở `docs/cong/THIET-KE-C5-DOI-B.md` §2.9. Lead cổng duyệt A cả bốn câu: không migration, 435 vẫn ra dòng, mọi tip còn
+  trong bảng, dealer rỗng không bịa. Tệp chính:
+  - `LivePlayerRoundReader.cs`: `ReadGatesAsync` → `ReadHistoryAsync`; thêm `LivePlayerHistoryRow`, `LivePlayerTip`, `LivePlayerHistory`.
+  - `SimmsJsonRest.C5History.cs`: `TipRow`.
+  - `GenBBetHistoryTests.C5.cs`: một bài mới.
+- **Nghiệp vụ**:
+  - Tip của người chơi cho dealer của bàn C5 là một dòng của lịch sử bàn đó: `"Tip"`, `Tip <tiền> to <dealer>`, `id` và
+    `current_result.number` = số ván Dealer, `game_winlost` = −tiền, không cược.
+  - `total` = số cặp + số tip.
+  - Ô Roulette không có nhánh Tip, in chữ thô, không lỗi.
+- **Đánh đổi / bẫy**:
+  - Bản đầu xếp cặp theo `first_bet_at` trần, và bài Sicbo C6a đỏ: `LiveWorld.ShiftAsync` dời giờ ván hoàn về trước 13 phút, ván hoàn nhảy
+    xuống dưới ván đã quyết toán.
+  - Cách sửa: mốc của cặp = `max(first_bet_at) OVER (ORDER BY round_id)`. Ở production mốc này bằng giờ cược đầu của chính ván (ván nối
+    tiếp nhau). Nó không bao giờ ngược thứ tự ván, nên bài C6a không sửa dòng nào. Đột biến m7 giữ điều này.
+  - Giờ cược và giờ tip cùng là `now()` của DB, cùng đồng hồ.
+  - Byte đúng của dòng được khẳng định bằng đủ tên ô + kiểu + giá trị, không so chuỗi thô: Api thoát `"` trong `current_result` thành
+    `\u0022`.
+- **EXPLAIN** (DB nháp trong `live-pg-test`, migrate bằng `Platform.Migrator`, 200 000 tip ở 15 gid / 1 000 người, `ANALYZE`, rồi xoá DB):
+  - người 5 ở gid 321 có 67 tip;
+  - câu đếm tip: `Bitmap Index Scan on ix_live_tip_game_time` 13 334 dòng của gid → lọc theo người bỏ 13 267 → 67; 6,1 ms;
+  - câu trang (`EXECUTE page(5, 321, 0, 20)`): cùng chỉ mục cho nhánh tip; nhánh cặp dùng `ix_live_bet_player_player`; `Limit` 20 dòng; 6,0 ms.
+
+  Chi phí lớn lên theo số tip của gid. Lúc nào cần thì thêm chỉ mục `(player_id, game_id, tipped_at DESC)` (Q1 B).
+- **Đột biến**: 7 phép, đều đỏ (bảng ở §2.9).
+- **Kiểm** (dựng cả solution `--no-incremental`, 0 cảnh báo, 0 lỗi):
+
+  | Lượt | Kết quả |
+  |---|---|
+  | `GenBBetHistoryTests` (cả lớp, gồm 3 bài C6a không sửa dòng nào và bài mới) | 13/13 |
+  | Architecture | 98/98 |
+
+  `tools/service_tags.py`: cả 6 image `eb586e67` (Infrastructure đổi).
+- **Tải máy**: trước đột biến CPU 47 % / RAM trống 6,7 GB.
+
 ## 2026-12-15 — Live đời B, C5b: chat C5 đời B gửi `memberId`, mức chặn chat của phòng và lỗi theo loại (nhánh `portal/live-genb`)
 
 - **Việc**: lead cổng chốt phạm vi C5b: (a) `memberId`, (c) `minBalance`, (d) BACK_ERROR theo loại. Chỉ phía đời B, qua dialect; Sunwin giữ

@@ -272,7 +272,7 @@ từ quá dài ⇒ `MESSAGE_LENGTH_EXCEEDED`, lệnh cấm thật trong `identit
 liền ⇒ `RATE_LIMIT_EXCEEDED`). Bài Sunwin có sẵn (`C5ChatSocketTests`,
 `A_c5_ticket_that_stands_for_nobody_is_told_400_anonymous_and_closed_and_a_game_not_served_is_404`) không sửa dòng nào.
 
-### 2.9 Lịch sử và xếp hạng đời B — C6 (lead cổng chốt 6 câu 15/12; C6a lịch sử, C6b xếp hạng đã làm)
+### 2.9 Lịch sử và xếp hạng đời B — C6 (lead cổng chốt 6 câu 15/12; C6a lịch sử, C6b xếp hạng, C6c tip đã làm)
 
 **Ô lịch sử đọc gì** (T066, cùng nội dung G và H; LSCAll `T625/LSCAllItem.ts:83, 184-191, 448-482` gọi cùng các hàm `buildDetailC5*` theo
 `game_id`):
@@ -317,7 +317,7 @@ cổng trong repo; bài e2e qua Caddy hoặc nói rõ vì sao không. Q5: tuần
 `RacersOf(ngày)` thứ Hai → hôm nay; 10 dòng; bài dùng đồng hồ của test, không ghim ngày. Q6: `top-jp` rỗng ở cả 8 + bài.
 
 **Đã làm — C6a lịch sử (15/12).** `GET /api/history/bets/?game_id=lctp_*` (`API/Dialects/SimmsJson/SimmsJsonRest.C5History.cs`):
-- Một dòng = một cửa của một ván của người giữ phiên (`LivePlayerRoundReader.ReadGatesAsync`: cặp (ván, cửa) từ `game.live_bet` của CHÍNH người
+- Một dòng = một cửa của một ván của người giữ phiên (`LivePlayerRoundReader.ReadHistoryAsync`, tên cũ `ReadGatesAsync` tới C6c: cặp (ván, cửa) từ `game.live_bet` của CHÍNH người
   đó, ván mới trước, cửa theo số; `total` = số cặp; gồm ván đang chơi). Tiền dòng: `game_stake` = cược cửa đó, `game_winlost` = phần cửa đó nhận
   lại (giá của luật, `LiveSettlement.GateReturns` — chuyển từ 7 bản sao trong ghế GameHost vào Core, ghế gọi lại nó) trừ cược.
 - Ván lệch (các cửa không cộng đúng `returned`, hoặc kết quả không đọc được): MỘT dòng ở cửa nhỏ nhất của ván, `Cược: <mọi cửa>`, cược + net của
@@ -375,7 +375,7 @@ E2E local (`caddy:2` — tag của dịch vụ caddy ở `deploy/compose.yml`, `
 2 kỳ) ⇒ gamehost; `vgmn_*` (3), `/api/history/bets`, `/api/history/jackpots`, `/api/user/verify`, `/api/pay/safe-load`, `/ahit`, `/8go88`,
 `/health/version` ⇒ api; `/ws/live`, `/ws/mini` ⇒ gamehost. Đột biến e2e: khối dời xuống sau `@genbRest` ⇒ 32/32 sang api; bỏ khối ⇒ 32/32 sang api.
 
-**C6c — dòng Tip trong lịch sử (plan 15/12, chờ lead cổng).** Q2 của C6 để tip sang bước này: tip của người chơi ở bàn C5 trộn vào cùng
+**C6c — dòng Tip trong lịch sử (plan 15/12, lead cổng duyệt; đã làm).** Q2 của C6 để tip sang bước này: tip của người chơi ở bàn C5 trộn vào cùng
 trang `GET /api/history/bets/?game_id=lctp_*` theo thời gian.
 
 Ô đọc gì. T066 G = H từng dòng. Bảng dưới dẫn dòng ở G:
@@ -435,6 +435,57 @@ trang `GET /api/history/bets/?game_id=lctp_*` theo thời gian.
 - `game_winlost` dương ⇒ đỏ;
 - tip xếp cuối trang thay vì theo giờ ⇒ đỏ;
 - `number` = id tip thay số ván ⇒ đỏ.
+
+**Lead cổng chốt 15/12:** A cả bốn câu.
+- Q1: không migration. Ghi EXPLAIN (bằng chứng dùng chỉ mục) vào NHAT-KY; bảng lớn thì mới làm B.
+- Q2: 435 vẫn ra dòng tip. Ô 435 không có nhánh Tip, in chữ thô, không lỗi.
+- Q3: hiện mọi tip còn trong bảng, không bịa mốc cắt.
+- Q4: dealer rỗng, không bịa tên.
+
+Điều kiện:
+1. Sunwin và `prefix=lc` không đổi byte; các bài C6a có sẵn không sửa dòng nào.
+2. Bài PG: tip xen giữa các ván của cùng người, cùng gid; tip của người khác và của gid khác không hiện; phân trang qua ranh giới ván/tip
+   (trang 1 và 2 không trùng, không sót); `total` đúng.
+3. Câu đọc có hạn giờ như các câu C6a.
+4. 6 đột biến như plan.
+5. Gói C6c đi sau C5b.
+
+**Đã làm — C6c (15/12).**
+- `LivePlayerRoundReader.ReadGatesAsync` đổi thành `ReadHistoryAsync`, trả `LivePlayerHistory` gồm các `LivePlayerHistoryRow`: `LivePlayerGate`
+  (như C6a) hoặc `LivePlayerTip`. Một batch, hạn giờ `LiveBetStore.QuickStatement` như C6a:
+  - câu đếm = số cặp + số tip của người đó ở gid đó;
+  - câu trang phân trang trên hợp hai loại, xếp `at DESC, kind, ref DESC, gate`.
+- **Mốc `at` của một cặp KHÔNG phải `first_bet_at` của chính nó** mà là `max(first_bet_at) OVER (ORDER BY round_id)`, tức lần cược đầu muộn
+  nhất của các ván của người đó tới ván này. Lý do:
+  - Ván của một game nối tiếp nhau, nên ở production hai giá trị bằng nhau.
+  - Bài C6a dời giờ của ván hoàn về trước 13 phút (`LiveWorld.ShiftAsync`). Xếp theo `first_bet_at` trần thì ván hoàn nhảy xuống dưới ván đã
+    quyết toán, và bài Sicbo C6a đỏ (đã gặp khi viết; đột biến m7 dưới đây).
+  - Mốc chạy tối đa không bao giờ ngược thứ tự ván, nên các cặp giữ đúng thứ tự `round_id DESC` của C6a, và tip rơi vào giữa theo giờ.
+  - Giờ cược và giờ tip đều lấy `now()` của DB (cột mặc định), cùng một đồng hồ.
+- Tìm tip qua `ix_live_tip_game_time` rồi lọc theo người (Q1 A; EXPLAIN ở NHAT-KY). Dòng nối tip của trang có thêm điều kiện `t.player_id = $1`.
+- Api (`SimmsJsonRest.TipRow`) dựng dòng như đề xuất 1. `id` 0 khi không có ván, `current_result` `{}`, tên dealer rỗng (Q4).
+- Sunwin không gọi bộ đọc này; `prefix=lc` không đổi.
+
+→ verify:
+- `A_c5_tip_is_a_row_of_its_table_merged_by_time_with_the_rounds_its_own_player_s_only_and_paged_across_both` (PG 55464). Ở 321: ván 7001
+  quyết toán (Chẵn thua, Lẻ thắng), tip 10 000 cho "Dealer A", ván 7002 đang chơi, rồi tip 1 000 không có ván / dealer.
+  - Trang: `total` 5, thứ tự (tip không dealer, cửa ván 7002, tip "Dealer A", Chẵn, Lẻ của ván 7001), từng ô đúng tên, đủ, kiểu, giá trị.
+  - Ba trang `size=2` ghép lại đúng trang trên, mỗi dòng một lần.
+  - Người kia chỉ thấy tip và cửa của mình.
+  - Tip của cùng người ở 323 và 435 chỉ ra ở trang của hai bàn đó, đúng từng ô.
+- Ba bài C6a + bài xếp hạng Api không sửa dòng nào, xanh. Cả lớp `GenBBetHistoryTests` 13/13.
+
+Đột biến (7, đều đỏ, đều khôi phục):
+
+| Phép | Bài đỏ, thông điệp |
+|---|---|
+| m1 tip không lọc người | bài tip: trang thành lỗi (`data` ⇒ `message`), vì tip của người kia lọt vào trang và dòng nối tip bỏ nó |
+| m2 tip không lọc gid | bài tip: `total` 7 ≠ 5 |
+| m3 `total` không đếm tip | bài tip: 3 ≠ 5 |
+| m4 `game_winlost` dương | bài tip: 1000 ≠ −1000 |
+| m5 tip xếp sau mọi cặp trong câu trang | bài tip: trang `size=2` ghép lại khác trang đầy |
+| m6 `number` = id tip | bài tip: `{"number":1}` ≠ `{"number":7001}` |
+| m7 mốc cặp = `first_bet_at` trần | bài Sicbo C6a có sẵn: ván hoàn đổi chỗ với ván đã quyết toán |
 
 ### 2.10 Hồ sơ `c5Config` đời B — đã làm (C7a, 15/12)
 
