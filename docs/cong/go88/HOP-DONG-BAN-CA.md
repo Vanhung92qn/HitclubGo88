@@ -44,6 +44,10 @@ Mục lục: 0 Quyết định đã chốt · 1 Kết nối · 2 Sảnh · 3 Bà
   trong `SG/Sprites/` (`Info_HeSoCa`, `Info_KyNang`, `Info_TinhNangDacBiet_x28`, `Info_HuRong1/2`, `Info_TranHaiThan_1/2`,
   `1999_info_huvang`, `1999_info_hubac`): không ảnh nào in mức đạn.
 - Mini boss + hộ vệ và cá may mắn: luật có trong ảnh ⇒ bắt buộc (chủ chốt 14/12), làm ở bước B3b sau B3, trước phòng 4 (mục 11).
+- 🔴 **Điều kiện mở 2400 trên một cổng** (lead cổng 15/12): bản client phát hành của cổng đó có vá D-CAM (mục 3.3) và `IPMaster1`
+  (mục 1.1), và `e2e/genb-local.mjs` pha `fish` với `E2E_FISH_RELEASED=1` PASS trên đúng bản đó (mục 7.1). Cờ này làm hai việc:
+  - không phủ `/app-config.json`; D-IPM đỏ nếu bản phát hành không ghi `"IPMaster1": "/ws/banca"`;
+  - không gán camera cho bộ nghe; D-CAM đỏ nếu bản build không tự có camera.
 
 ## 1. Kết nối
 
@@ -166,6 +170,8 @@ Như HĐ §6.1. `fty` ∈ {0, 1, 2, 3, 5} (bảng `FIRE_TYPE_MAPPING`, `F9/T224/
   `Camera.main` sớm như 2.1.3. Server không làm gì được.
 - e2e B5.2 làm thay bản vá đó trên trang: gán `cc.Camera.main` cho bộ nghe chưa có camera (`fishCameraGive` trong `e2e/genb-flow.mjs`),
   rồi mới chạm, để đo đường server. Bước bắn ghi rõ "client defect D-CAM".
+- Với `E2E_FISH_RELEASED=1`, trang không gán gì. Bước "D-CAM" đòi mọi bộ nghe đã có camera như bản build để lại (điều kiện mở 2400,
+  mục 0).
 
 ### 3.4 `2007` trúng (lên / xuống)
 - Lên: `{fid, mult, bid, fty, sid?}` (`F9/T217/gfMainController.js:670-674`; `F9/T236/gfNetworkParser.js:938-949`):
@@ -354,6 +360,10 @@ mọi tệp đọc thẳng từ cây mã, không chép.
     cho tới khi bản phát hành mang khoá đó.
 - **Relay**: hai Caddy mang tên `gamehost` / `api` (alias trong mạng `genb-fish-net`), chuyển nguyên Host tới host .NET chạy trên máy
   qua `host.docker.internal`. Container `genb-fish-*` bị xoá khi xong; đếm lại còn 0 container và 0 mạng.
+- **Bản phát hành** (`E2E_FISH_RELEASED=1`, mục 0): bỏ cả hai thứ chạy thay.
+  - `/app-config.json` phục vụ nguyên như bản phát hành. Dòng "D-IPM" đỏ nếu không có `"IPMaster1": "/ws/banca"`; trang vẫn chạy tiếp để
+    thấy người chơi gặp gì.
+  - Không gán camera. Bước "D-CAM" đỏ nếu bộ nghe không có camera.
 
 Lệnh (biến mật khẩu của cụm test không ghi ở đây):
 ```

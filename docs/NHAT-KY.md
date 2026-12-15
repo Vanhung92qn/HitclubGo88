@@ -3,6 +3,31 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Bắn Cá đời B, B5.2b: cờ `E2E_FISH_RELEASED` — điều kiện mở 2400 thành một phép kiểm đỏ/xanh (nhánh `wip/b52`)
+
+- **Việc** (lead cổng duyệt 15/12): mở 2400 trên một cổng khi bản client phát hành có vá D-CAM và `IPMaster1`, VÀ pha `fish` chạy với
+  `E2E_FISH_RELEASED=1` PASS trên đúng bản đó (HĐ-B §0). Cờ bỏ cả hai thứ e2e B5.2 làm thay bản vá.
+- **Tệp**:
+  - `e2e/genb-local.mjs`: với cờ, `/app-config.json` phục vụ nguyên như bản phát hành. Dòng "D-IPM" đỏ nếu không có
+    `"IPMaster1": "/ws/banca"`; trang vẫn chạy tiếp để thấy người chơi gặp gì.
+  - `e2e/genb-flow.mjs`: với cờ, không gọi `fishCameraGive`. Bước "D-CAM" đòi mọi bộ nghe chạm đã có camera như bản build để lại.
+  - `HOP-DONG-BAN-CA.md`: §0 điều kiện mở 2400; §3.3 và §7.1 tả cờ.
+  - Không cờ thì mọi thứ như B5.2.
+- **Đột biến và đối chứng** (bản ứng viên Hitclub `7c84fc633`, Go88 `6c6370ff7`):
+
+  | # | Lượt | Kết quả |
+  |---|---|---|
+  | A | Go88, có cờ | "D-IPM" ĐỎ (bản phát hành không có `IPMaster1`). Bước ô cá ĐỎ: bundle kẹt ở cảnh tải `ktf1999Loading`, không mở socket sảnh |
+  | B | Hitclub, có cờ, khung test đột biến (vẫn phủ `IPMaster1` dù có cờ) | "D-IPM" ĐỎ và "D-CAM" ĐỎ (bộ nghe `camera: null`, Main Camera có). Khôi phục bằng ghi tệp mới, md5 `6b24552e…` khớp |
+  | C | Hitclub, không cờ | PASS như B5.2; đối soát sạch |
+  | D | Go88, không cờ | PASS như B5.2 (LD1 được miễn như `a912cf40`); đối soát sạch |
+
+  Mọi lượt: container và mạng còn lại 0 / 0; 2400 đóng lại như lúc vào.
+- **Đánh đổi**: lượt A dừng ở ô cá nên không tới được D-CAM. Muốn thấy D-CAM đỏ thì phải đột biến khung test (lượt B), không chép bản
+  build 1,1 GB.
+- **Cạm bẫy**: cổng của `genb-local.mjs` (18700–18706) là hằng số, nên cả máy chỉ chạy được một lượt mỗi lúc. Lượt B5.2 của làn này làm
+  hai lượt E4b của làn Bàn game bài chết khi khởi động (`EADDRINUSE 18700`). Hai làn chạy lần lượt, báo nhau trước khi chạy.
+
 ## 2026-12-15 — Liêng bước L1: luật thuần bản ba vòng cược `ThreeBettingRounds` (mã chuẩn 2005) (nhánh `portal/lieng-2005`)
 
 - **Việc:** bước L1 của plan Liêng 2005, lead cổng duyệt 2026-12-15 (SO-LUAT-NHOM-A §14.5). Chủ chốt ba vòng trọn (A13, 13/12). Phần

@@ -39,7 +39,8 @@
 //                     request as the bundle builds it, answered 200 with the dragon's rows (none on a new database: the popup's "no
 //                     jackpot"); room 1 — 1006's url, as the game host wrote it from the Host the two tiers handed on, must be the site's
 //                     own wss origin, and the desk opens there (2001); shots tapped on the screen (the touch listener given its camera:
-//                     client defect D-CAM), 2005 sent, the session of 2400 holding them as bullets staked
+//                     client defect D-CAM), 2005 sent, the session of 2400 holding them as bullets staked. With E2E_FISH_RELEASED=1 the
+//                     listener is given nothing: the step D-CAM demands the build gave it its camera
 // Every phase demands: no CSP violation (the page's securitypolicyviolation and the browser's own issues, CDP), no uncaught error, no request
 // to another origin, no HTTP 5xx, every REST answer HTTP 200 (the client reads no body otherwise, §2.7). The first three excuse only the
 // known defects of the one build KNOWN_DEFECTS names, by their exact signature, each only when it comes whole.
@@ -1667,6 +1668,8 @@ async function tienLenCardsPhase(browser, rec, shots) {
 }
 
 // ------------------------------------------------------------------------------------------------ the phase fish
+// The build judged as released (genb-local.mjs, E2E_FISH_RELEASED=1): the page stands in for no patch the release must carry.
+const FISH_RELEASED = env.E2E_FISH_RELEASED === '1';
 const fishAfter = (rec, mark, test, timeoutMs = 30_000) => until(() => rec.fish.find((f, i) => i >= mark && test(f)), timeoutMs);
 const fishCount = (rec, mark, test) => rec.fish.filter((f, i) => i >= mark && test(f)).length;
 
@@ -1757,9 +1760,13 @@ async function fishPhase(browser, rec, shots) {
     await page.waitForTimeout(1_000);
   }
   // The listener's camera as the build leaves it, then given where it has none (D-CAM): the taps below then reach the server as they
-  // will once the client is patched.
+  // will once the client is patched. A build judged as released (E2E_FISH_RELEASED=1) is given nothing: D-CAM is red unless it has one.
   const camera = await page.evaluate(() => window.__genb.fishCamera());
-  const cameraGiven = await page.evaluate(() => window.__genb.fishCameraGive());
+  if (FISH_RELEASED) {
+    rec.step('D-CAM: the desk\'s touch listener has a camera, as the build gives it (the page gives none)',
+      camera.listeners.length > 0 && camera.listeners.every((l) => l.active && l.camera !== null), { camera });
+  }
+  const cameraGiven = FISH_RELEASED ? 0 : await page.evaluate(() => window.__genb.fishCameraGive());
   const fromShots = rec.fish.length;
   const view = page.viewportSize();
   for (let i = 0; i < 25; i++) {

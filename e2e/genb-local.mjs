@@ -36,6 +36,9 @@
 //                       (genb-caddy-front.mjs) — with the release's /app-config.json given IPMaster1 "/ws/banca" there when it has none;
 //                       2400's switch is opened on this run's own database by the worker's game-switch, and closed again once the phases
 //                       are over
+//   E2E_FISH_RELEASED   1: the phase fish judges the build as released, the condition to open 2400 on a portal (HOP-DONG-BAN-CA.md §0):
+//                       its /app-config.json served as it is, never given IPMaster1, and D-IPM red unless it names IPMaster1 "/ws/banca";
+//                       genb-flow.mjs gives the desk's touch listener no camera, and D-CAM is red unless the build gave it one (§3.3)
 //   E2E_CARD_GID        the client's gid of the card game the phases cardswire, cards, cardsplaces and cards4 play (default 2): 2 Sâm
 //                       (2002), 1 Tiến Lên Đếm Lá (2001), 11 Tiến Lên Miền Nam (3001). Its switch is the one opened on this run's database;
 //                       with 1 or 11 cardswire is genb-tienlen-wire.mjs. cardsplaces and cards4 are 11's alone
@@ -154,6 +157,10 @@ const FISH_SITE_PORT = 18706;
 // Its origin: Sunwin's site <portal>.<PLATFORM_SITE_HOST>, the edge run with PLATFORM_SITE_HOST=test (genb-caddy-front.mjs). The api builds
 // the profile from it (Platform:PublicOrigin), as a portal's api from its own domain.
 const FISH_ORIGIN = `https://${portal}.test:${FISH_SITE_PORT}`;
+// The build judged as released (E2E_FISH_RELEASED=1): nothing of the run stands in for what the release must carry.
+const FISH_RELEASED = process.env.E2E_FISH_RELEASED === '1';
+// What the portal's release must name for the fish's lobby (HOP-DONG-BAN-CA.md §1.1; the client lane's B5.3).
+const FISH_IP_MASTER = '/ws/banca';
 
 const admin = new URL(adminUrl);
 const adminAt = (database) => {
@@ -524,11 +531,17 @@ for (const phase of code === 0 ? phases : []) {
     }[phase]
       ?? `---- ${portal}: ${SCRIPTS[phase]}`);
   // The fish phase's site: the two Caddy tiers in Docker, the release's /app-config.json given IPMaster1 when it has none (the client
-  // lane's B5.3 writes it into the release; until then the run's own file stands in for it, there alone).
+  // lane's B5.3 writes it into the release; until then the run's own file stands in for it, there alone) — never with E2E_FISH_RELEASED,
+  // where a release without it is D-IPM, red, and the flow still runs to show what a player then sees.
   let front = null;
   if (phase === 'fish') {
     const released = JSON.parse(fs.readFileSync(path.join(clientRoot, 'app-config.json'), 'utf8'));
-    const appConfig = released.IPMaster1 === undefined ? { ...released, IPMaster1: '/ws/banca' } : null;
+    if (FISH_RELEASED) {
+      const named = released.IPMaster1 === FISH_IP_MASTER;
+      console.log(`${named ? 'ok  ' : 'FAIL'} D-IPM: the release's /app-config.json names IPMaster1 "${FISH_IP_MASTER}" — it has ${JSON.stringify(released.IPMaster1 ?? null)}`);
+      if (!named) code = 1;
+    }
+    const appConfig = !FISH_RELEASED && released.IPMaster1 === undefined ? { ...released, IPMaster1: FISH_IP_MASTER } : null;
     try {
       front = await startFront({ portal, port: FISH_SITE_PORT, clientRoot, appConfig, apiPort: API_PORT, hostPort: HOST_PORT, artifacts });
       if (front.origin !== FISH_ORIGIN) throw new Error(`the front serves ${front.origin}, the api names ${FISH_ORIGIN}`);
