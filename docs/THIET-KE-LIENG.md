@@ -78,6 +78,9 @@ khung không bao giờ hỏi game ví bàn; `ParametersOf` = `{"previousWinner":
 bàn: `UndealtFrame`, `BettingOpenedFrame`, `ActedFrame`, `ShownFrame`, `ResultFrame` — chỉ dựng từ sự kiện của luật), `LiengClock`,
 `LiengWords`, `LiengMemory`. `Platform.Protocol/Lieng/LiengFrames.Snapshot` / `ResumeSnapshot` dựng `202`. Đăng ký: một dòng ở
 `CardTableHosting`. Migration **V060** (`20261027020000_Lieng`): `game_switch(5)` **đóng**, `card_game(5, money_model 2)`.
+Từ bước L2 (2026-12-15) `LiengGame` và `LiengBotGame` nhận mã chuẩn của bản: mọi host đăng ký cả 5 và 2005 (bản ba vòng của
+Hitclub/Go88, V604 đóng, `card_game(2005, money_model 2)`); luật, phế, cách bot đọc vòng cược và phát lại admin theo `LiengVariants`
+([`cong/SO-LUAT-NHOM-A.md`](cong/SO-LUAT-NHOM-A.md) §14.5).
 
 **Quyết định khi cắm** (trong khuôn hợp đồng, không vẽ thêm):
 

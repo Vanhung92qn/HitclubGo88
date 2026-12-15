@@ -22,8 +22,9 @@ namespace Platform.GameHost.Games.Lieng;
 /// queue dropped — it decides as a seat that sees its own hand (<paramref name="brain"/>).
 /// </para>
 /// </summary>
+/// <param name="rules">The rules of the bot's version: how many betting rounds a round has, so that it knows which is the last.</param>
 /// <param name="buyIn">The chips it buys when it sits down, and again when it runs short.</param>
-internal sealed class LiengBotPlayer(long playerId, ISeatBrain brain, IShuffleSource random, long buyIn, SuperExpertBrain? sees = null) : ICardBotPlayer
+internal sealed class LiengBotPlayer(long playerId, LiengRuleSet rules, ISeatBrain brain, IShuffleSource random, long buyIn, SuperExpertBrain? sees = null) : ICardBotPlayer
 {
     // pS of a move (LiengSeatStatus): 1 a fold.
     private const long Folded = (long)LiengSeatStatus.Fold;
@@ -57,8 +58,12 @@ internal sealed class LiengBotPlayer(long playerId, ISeatBrain brain, IShuffleSo
     private string? _turn;
     private int _raises;
 
-    // The seats that have bet, called, checked or folded in the round, as its 701 told: not known after a resume.
+    // The seats that have bet, called, checked or folded in the betting round, as its 701 told: not known after a resume.
     private readonly HashSet<string> _acted = new(StringComparer.Ordinal);
+
+    // The betting round the 701s are of, from 1: null when the seat cannot know it — back in a round of more than one betting round,
+    // whose snapshot does not tell it.
+    private int? _bettingRound;
 
     // The whole truth of the round, the last the table showed.
     private CardBotSight? _sight;
@@ -72,10 +77,16 @@ internal sealed class LiengBotPlayer(long playerId, ISeatBrain brain, IShuffleSo
     public bool InRound => _playing && _dealt;
 
     /// <summary>
-    /// It is this seat's turn and every other seat still in the round has acted once at least: the turn may be the betting's
-    /// last (docs/THIET-KE-BOT-GAME-BAI.md §4.7, part E) — once every seat has acted, the betting may close with no turn left.
+    /// It is this seat's turn in the round's last betting round and every other seat still in the round has acted once at least in
+    /// it: the turn may be the betting's last (docs/THIET-KE-BOT-GAME-BAI.md §4.7, part E) — once every seat has acted, the betting
+    /// may close with no turn left. In an earlier betting round it closes into the next one, never into the end.
     /// </summary>
-    public bool NearTheEnd => InRound && _turn == _me && _acted.Count > 0 && _seats.Where(seat => seat.Key != _me && !seat.Value.Folded).All(seat => _acted.Contains(seat.Key));
+    public bool NearTheEnd =>
+        InRound && _bettingRound == rules.BettingRounds && _turn == _me && _acted.Count > 0
+        && _seats.Where(seat => seat.Key != _me && !seat.Value.Folded).All(seat => _acted.Contains(seat.Key));
+
+    /// <summary>The rules of the bot's version.</summary>
+    internal LiengRuleSet Rules => rules;
 
     public int RoundsPlayed { get; private set; }
 
@@ -246,6 +257,7 @@ internal sealed class LiengBotPlayer(long playerId, ISeatBrain brain, IShuffleSo
             }
 
             _maxBet = TryInteger(payload["mb"], out var maxBet) ? maxBet : _stake;
+            _bettingRound = rules.BettingRounds == 1 ? 1 : null;
             NewTurn();
         }
         else if (!playing)
@@ -282,6 +294,7 @@ internal sealed class LiengBotPlayer(long playerId, ISeatBrain brain, IShuffleSo
         _turn = null;
         _raises = 0;
         _acted.Clear();
+        _bettingRound = 1;
         NewTurn();
     }
 
@@ -308,6 +321,16 @@ internal sealed class LiengBotPlayer(long playerId, ISeatBrain brain, IShuffleSo
         }
 
         _turn = payload["tP"] is JsonObject next ? Text(next["uid"]) : null;
+
+        // A seat that acted in this betting round and has the table's bet is in turn again only once the next one opened: the move
+        // that closes a betting round is told by ONE 701 that names the next one's opener (Games.Lieng, T6). Every seat acts afresh.
+        if (_bettingRound is { } bettingRound && bettingRound < rules.BettingRounds
+            && _turn is { } turn && _acted.Contains(turn) && _seats.TryGetValue(turn, out var turning) && turning.Bet == _maxBet)
+        {
+            _acted.Clear();
+            _bettingRound = bettingRound + 1;
+        }
+
         _answerAwaited = false;
         NewTurn();
     }

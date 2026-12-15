@@ -102,8 +102,9 @@ public sealed class TableHostTests
     }
 
     /// <summary>
-    /// Every host seats every version of a card game and its bots — Sunwin's Sâm Lốc (2), Mậu Binh (4) and Phỏm (8), Hitclub's and
-    /// Go88's (2002, 2004, 2008) — each id once: a lobby answers only the game a client asks for, and a version no portal opens stays closed.
+    /// Every host seats every version of a card game and its bots — Sunwin's Sâm Lốc (2), Mậu Binh (4), Liêng (5) and Phỏm (8), Hitclub's
+    /// and Go88's (2002, 2004, 2005, 2008) — each id once: a lobby answers only the game a client asks for, and a version no portal opens
+    /// stays closed.
     /// Tiến Lên's three (Sunwin's 1, Đếm Lá 2001, Miền Nam 3001) are each on it too, with bots at Sunwin's 1 alone.
     /// </summary>
     [Fact]
@@ -121,7 +122,7 @@ public sealed class TableHostTests
         var bots = provider.GetServices<Platform.GameHost.CardBots.ICardBotGame>().Select(game => game.GameId).ToList();
         Assert.Equal(games.Count, games.Distinct().Count());
         Assert.Equal(bots.Count, bots.Distinct().Count());
-        int[] versions = [2, 2002, 4, 2004, 8, 2008];
+        int[] versions = [2, 2002, 4, 2004, 5, 2005, 8, 2008];
         Assert.All(versions, id => Assert.Contains(id, games));
         Assert.All(versions, id => Assert.Contains(id, bots));
         int[] tienLen = [1, 2001, 3001];

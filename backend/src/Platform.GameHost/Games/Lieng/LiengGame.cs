@@ -13,15 +13,19 @@ namespace Platform.GameHost.Games.Lieng;
 /// <summary>
 /// Liêng as the card tables host it (docs/THIET-KE-LIENG.md §4; contract: docs/HOP-DONG-LIENG.md): what the game states of
 /// its tables, the deal, and the table's snapshot. Everything of a round in progress is <see cref="LiengRound"/>; every
-/// rule is <c>Games.Lieng</c>'s. One instance serves every table: it holds nothing.
+/// rule is <c>Games.Lieng</c>'s. One instance serves every table of its version: it holds nothing but the version.
 /// </summary>
 /// <remarks>
 /// A game of the TABLE STACK (docs/THIET-KE-VI-BAN.md): a seat buys its chips (699, the frame's), keeps them across rounds
 /// and is dealt in with what it has. It knows no socket, no ledger and no database: the frame moves the money, owns the
 /// clocks, the readiness and the countdown (204 / 5 / 708 / 698) and tells the frames; this class and its round only say
 /// WHAT is dealt, told, asked and paid.
+/// <para>A version per canonical game id (<see cref="LiengVariants"/>): Sunwin's under 5, one betting round; Hitclub's and Go88's
+/// under 2005, three. Its rounds, their settlement and its rake are all of the one version the id names; the table itself —
+/// sizes, stakes, buy-in, clocks, the commands it takes — is the same for both.</para>
 /// </remarks>
-internal sealed class LiengGame : ITableGame, ISteerableDeal
+/// <param name="gameId">The version's canonical game id; one no version has throws.</param>
+internal sealed class LiengGame(int gameId) : ITableGame, ISteerableDeal
 {
     /// <summary>The named hands of a set hand (docs/THIET-KE-CAN-THIEP-GAME-BAI.md §5): "Sáp", three of a face; "Liêng", three in a row.</summary>
     public const string TripleHand = "triple";
@@ -41,9 +45,6 @@ internal sealed class LiengGame : ITableGame, ISteerableDeal
     /// </summary>
     public const int RulesVersion = 1;
 
-    /// <summary>M3: 2 % of what the winner of each pot takes from the others (docs/THIET-KE-LIENG.md §3).</summary>
-    public const int RakeBasisPoints = 200;
-
     /// <summary>M1: tables of five and of nine seats; a round is dealt to two or more.</summary>
     private static readonly int[] TableSizes = [5, 9];
 
@@ -54,7 +55,10 @@ internal sealed class LiengGame : ITableGame, ISteerableDeal
     /// <summary>M2: a sitting buys ten stakes at least (<c>mMBI</c>) and holds a hundred at the most (<c>MMBI</c>).</summary>
     internal static BuyInRules BuyIn { get; } = new(LeastStakes: 10, MostStakes: 100);
 
-    public int GameId => LiengWire.GameId;
+    // The version's rules. A round carries them (RoundSetup.Rules) and is settled by them.
+    private readonly LiengVariant _variant = LiengVariants.Of(gameId);
+
+    public int GameId => _variant.GameId;
 
     public TableRules Rules { get; } = new(
         [.. TableSizes],
@@ -62,7 +66,7 @@ internal sealed class LiengGame : ITableGame, ISteerableDeal
         LiengRules.Deal.MinimumPlayers,
         new StartPolicy.ReadyThenCountdown(LiengWire.BettingCountdown, LiengClock.Countdown),
         RulesVersion,
-        RakeBasisPoints,
+        LiengVariants.Of(gameId).RakeBasisPoints,
         LiengClock.ResultDisplay,
         TableListing.EveryTable,
         BuyIn);
@@ -112,7 +116,7 @@ internal sealed class LiengGame : ITableGame, ISteerableDeal
         ArgumentNullException.ThrowIfNull(request);
         var (deal, first) = (Drawn)drawn;
         var chips = request.Seats.Select((dealt, at) => (dealt.Seat, Chips: request.Chips[at])).ToDictionary(seat => seat.Seat, seat => seat.Chips);
-        return LiengRound.Dealt(request, new RoundSetup(LiengVariants.Of(GameId).Rules, deal, chips, request.Stake, Rules.RakeBasisPoints, first));
+        return LiengRound.Dealt(request, new RoundSetup(_variant.Rules, deal, chips, request.Stake, Rules.RakeBasisPoints, first));
     }
 
     /// <summary>

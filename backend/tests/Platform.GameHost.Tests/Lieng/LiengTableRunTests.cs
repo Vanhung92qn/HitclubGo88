@@ -27,7 +27,8 @@ namespace Platform.GameHost.Tests.Lieng;
 /// wrote — each seat's chips, its net, its main balance with its chips.</item>
 /// </list>
 /// Sunwin's rounds are a golden record too: the SHA-256 of every frame every socket was told and of every settlement, pinned
-/// before the host took a second version of Liêng (Liêng step L2), so that Sunwin's tables play on byte for byte.
+/// before the host took a second version of Liêng (Liêng step L2), so that Sunwin's tables play on byte for byte. The random run
+/// plays Hitclub's and Go88's version (2005, three betting rounds) the same way, with the same checks.
 /// </summary>
 public sealed class LiengTableRunTests
 {
@@ -42,10 +43,10 @@ public sealed class LiengTableRunTests
     private static readonly TimeSpan Turn = TimeSpan.FromSeconds(21);
     private static readonly TimeSpan ResultPhase = TimeSpan.FromMilliseconds(8_500);
 
-    private static async Task<TableWorld> WorldAsync(IRandomSource random, int seats = 5)
+    private static async Task<TableWorld> WorldAsync(IRandomSource random, int seats = 5, int gameId = LiengVariants.OneBettingRoundGameId)
     {
-        var world = await TableWorld.CreateAsync(new LiengGame(), Stake, seats, random: random);
-        world.Store.StackGames.Add(LiengWire.GameId);
+        var world = await TableWorld.CreateAsync(new LiengGame(gameId), Stake, seats, random: random);
+        world.Store.StackGames.Add(gameId);
         return world;
     }
 
@@ -166,19 +167,76 @@ public sealed class LiengTableRunTests
         Assert.Equal(0, world.Meter.Sum("tables.command.faults") + world.Meter.Sum("tables.actor.faults"));
     }
 
+    [Fact]
+    public async Task A_round_of_2005_is_bet_through_three_betting_rounds_each_closing_move_naming_the_next_opener()
+    {
+        int[] triple = H("7♠ 7♣ 7♥");
+        int[] six = H("2♣ 5♥ 9♠");
+        await using var world = await WorldAsync(Dealing([triple, six], first: 0), gameId: LiengVariants.ThreeBettingRoundsGameId);
+        var owner = await world.SitAsync(1001);
+        var guest = await world.SitAsync(1002);
+        var viewer = await world.SitAsync(1003);
+        var total = world.Store.Total;
+        await BuyAsync(world, owner, 5_000);
+        await BuyAsync(world, guest, 1_000);
+        await world.PastQuietAsync();
+        await world.ReadyAsync(owner);
+        await world.ReadyAsync(guest);
+        await world.AdvanceAsync(Countdown);
+        await world.AdvanceAsync(Squeeze);
+        Assert.Equal("""{"cmd":701,"tP":{"uid":"1001"}}""", Text(viewer.Watch.Of(LiengWire.Turn)[^1]));
+
+        // Betting round 1: two checks. The second closes it, and its 701 hands the turn to the seat that opens the next (T6) —
+        // the first bettor again — where Sunwin's one betting round would have ended (A_round_is_bought_into…).
+        await world.SayAsync(owner, LiengWire.Check);
+        Assert.Equal("""{"cmd":701,"fP":{"uid":"1001","pS":3,"cb":100,"m":4900},"tP":{"uid":"1002"},"mb":100}""", Text(viewer.Watch.Of(LiengWire.Turn)[^1]));
+        await world.SayAsync(guest, LiengWire.Check);
+        Assert.Equal("""{"cmd":701,"fP":{"uid":"1002","pS":3,"cb":100,"m":900},"tP":{"uid":"1001"},"mb":100}""", Text(viewer.Watch.Of(LiengWire.Turn)[^1]));
+        Assert.Empty(viewer.Watch.Of(LiengWire.Finish));
+
+        // Betting round 2: the first bettor's time runs out — the machine checks for it, as it would in any betting round (T5) —, then a
+        // check closes it into the third.
+        await world.AdvanceAsync(Turn);
+        Assert.Equal("""{"cmd":701,"fP":{"uid":"1001","pS":3,"cb":100,"m":4900},"tP":{"uid":"1002"},"mb":100}""", Text(viewer.Watch.Of(LiengWire.Turn)[^1]));
+        await world.SayAsync(guest, LiengWire.Check);
+        Assert.Equal("""{"cmd":701,"fP":{"uid":"1002","pS":3,"cb":100,"m":900},"tP":{"uid":"1001"},"mb":100}""", Text(viewer.Watch.Of(LiengWire.Turn)[^1]));
+        Assert.Empty(viewer.Watch.Of(LiengWire.Finish));
+
+        // Betting round 3: two checks, and the hands are shown: one pot of 200, 1001's (Sáp), 2 % of the 100 it took from 1002.
+        await world.SayAsync(owner, LiengWire.Check);
+        await world.SayAsync(guest, LiengWire.Check);
+        Assert.Equal(6, viewer.Watch.Of(LiengWire.Turn).Count);
+        var finish = Assert.Single(viewer.Watch.Of(LiengWire.Finish));
+        Assert.Equal("""[{"id":0,"m":200,"uid":"1001"}]""", finish["pots"]!.ToJsonString());
+        Assert.Equal((5_098L, 900L, 2L), (world.Store.StackOf(1001), world.Store.StackOf(1002), world.Store.HouseRake));
+        Assert.Equal(total, world.Store.Total);
+
+        // What the table handed the store is the record of a round of 2005, three betting rounds long — and no round of Sunwin's.
+        var settle = (SettleRequest)world.Store.Calls.Last(call => call.What == "settle").Request!;
+        var record = LiengRoundTranscript.Decode(settle.Record.Span, LiengVariants.Of(LiengVariants.ThreeBettingRoundsGameId).Rules);
+        Assert.Equal(3, record.Replay().BettingRound);
+        Assert.Contains(
+            "RoundFinished",
+            Assert.Throws<FormatException>(() => LiengRoundTranscript.Decode(settle.Record.Span, LiengVariants.Of(LiengVariants.OneBettingRoundGameId).Rules).Replay()).Message,
+            StringComparison.Ordinal);
+        Assert.Equal(0, world.Meter.Sum("tables.command.faults") + world.Meter.Sum("tables.actor.faults"));
+    }
+
     /// <summary>Tables played at random; each plays <see cref="RoundsATable"/> rounds.</summary>
     private const int Tables = 120;
 
     private const int RoundsATable = 4;
 
-    [Fact]
-    public async Task Rounds_at_random_tell_each_socket_only_the_cards_it_may_see_and_pay_what_the_rules_say()
+    [Theory]
+    [InlineData(LiengVariants.OneBettingRoundGameId)]
+    [InlineData(LiengVariants.ThreeBettingRoundsGameId)]
+    public async Task Rounds_at_random_tell_each_socket_only_the_cards_it_may_see_and_pay_what_the_rules_say(int gameId)
     {
         var seen = new Dictionary<string, int>();
         using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         for (var table = 0; table < Tables; table++)
         {
-            await using var run = await RandomTable.OpenAsync(20261027 + table, seen, digest);
+            await using var run = await RandomTable.OpenAsync(20261027 + table, seen, digest, gameId);
             await run.PlayAsync(RoundsATable);
         }
 
@@ -189,6 +247,14 @@ public sealed class LiengTableRunTests
             Assert.True(seen.GetValueOrDefault(what) > 0, $"no table saw a {what}");
         }
 
+        // Rounds that went past their first betting round: every one of 2005's that nobody ended early, none of Sunwin's.
+        if (gameId == LiengVariants.ThreeBettingRoundsGameId)
+        {
+            Assert.True(seen.GetValueOrDefault("betting round 2") > 0 && seen.GetValueOrDefault("betting round 3") > 0, $"{seen.GetValueOrDefault("betting round 2")} rounds reached a second betting round, {seen.GetValueOrDefault("betting round 3")} a third");
+            return;
+        }
+
+        Assert.DoesNotContain(seen.Keys, what => what.StartsWith("betting round", StringComparison.Ordinal));
         var actual = Convert.ToHexStringLower(digest.GetHashAndReset());
         Assert.True(actual == SunwinRunSha256, $"Sunwin's tables hash to {actual} over {seen.GetValueOrDefault("round")} rounds, frozen {SunwinRunSha256}");
     }
@@ -200,26 +266,28 @@ public sealed class LiengTableRunTests
         private readonly Random _random;
         private readonly Dictionary<string, int> _seen;
         private readonly IncrementalHash _digest;
+        private readonly LiengRuleSet _rules;
         private readonly Dictionary<long, TestSeat> _current = [];
         private readonly List<(long Player, TestSeat Seat)> _sockets = [];
         private readonly Dictionary<RecordingWatch, int> _scanned = [];
         private long _total;
         private long _nextPlayer = 2_000;
 
-        private RandomTable(TableWorld world, Random random, Dictionary<string, int> seen, IncrementalHash digest)
+        private RandomTable(TableWorld world, Random random, Dictionary<string, int> seen, IncrementalHash digest, LiengRuleSet rules)
         {
             _world = world;
             _random = random;
             _seen = seen;
             _digest = digest;
+            _rules = rules;
             _total = world.Store.Total;
         }
 
-        public static async Task<RandomTable> OpenAsync(int seed, Dictionary<string, int> seen, IncrementalHash digest)
+        public static async Task<RandomTable> OpenAsync(int seed, Dictionary<string, int> seen, IncrementalHash digest, int gameId)
         {
             var random = new Random(seed);
-            var world = await WorldAsync(new SeededRandom(seed), seats: random.Next(2) == 0 ? 5 : 9);
-            var table = new RandomTable(world, random, seen, digest);
+            var world = await WorldAsync(new SeededRandom(seed), seats: random.Next(2) == 0 ? 5 : 9, gameId);
+            var table = new RandomTable(world, random, seen, digest, LiengVariants.Of(gameId).Rules);
             for (var i = 2 + random.Next(Math.Min(world.Places, 5) - 1); i > 0; i--)
             {
                 await table.SitAsync();
@@ -410,8 +478,13 @@ public sealed class LiengTableRunTests
             if (round is { } truth)
             {
                 // The table handed the store the rules' outcome of its own record.
-                var record = LiengRoundTranscript.Decode(truth.Settle.Record.Span, LiengVariants.Of(LiengVariants.OneBettingRoundGameId).Rules);
+                var record = LiengRoundTranscript.Decode(truth.Settle.Record.Span, _rules);
                 replayed = record.Replay();
+                for (var bettingRound = 2; bettingRound <= replayed.BettingRound; bettingRound++)
+                {
+                    Saw($"betting round {bettingRound}");
+                }
+
                 var outcome = replayed.Outcome!;
                 Assert.Equal(outcome.Seats.Select(seat => (seat.Seat, seat.Net, seat.RakePaid)), truth.Settle.Seats.Select(seat => (seat.Seat, seat.Net, seat.Rake)));
                 Assert.Equal((outcome.Collected, outcome.Rake), (truth.Settle.Collected, truth.Settle.Rake));

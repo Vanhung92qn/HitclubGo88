@@ -36,7 +36,7 @@ Nhãn của từng khẳng định:
 | 1 | Tiến Lên Đếm Lá | **KHÁC** — đếm lá như Sunwin, nhưng hàng phạt nặng (14 / 14 / 18), 11 loại ăn trắng cho mọi ván, chặt chồng dồn cho người chặt cuối | Bản `Games.TienLen/HeavyBombs/`; mức giữ 112 lá đã chứng minh | Nối dây (§7): mức giữ và quyết toán cùng một luật của bàn |
 | 2 | Sâm Lốc | **KHÁC** — có đôi thông; đôi 2 không bị chặt; không có hai tứ quý; heo và tứ quý còn trên tay tính khác | Bước 1: luật Sunwin tách thành bản `Games.SamLoc/FoursOnly/`, luật đi theo ván (§12.4) | Bước 2: bản `PairStraights` (§12.6), mã chuẩn 2002, nối host ở 2d (§12.7); công tắc 2002 ĐÓNG; còn nợ Pha 3: ánh xạ gid 2 ↔ 2002 (§7) |
 | 4 | Mậu Binh | **KHÁC** — bảng thưởng chi của Go88 (6 / 4 / 8 / 16 / 10 / 20); sập và lủng tính theo "tổng số chi đã thua"; client báo "Binh lủng" khác server khi hai chi bằng điểm. Bộ chấm chi và cách nhận Mậu Binh của client KHỚP server [ĐO] | — | Bản mới của họ `MauBinh` (§13.2); sập và lủng theo ảnh, chủ chốt 2026-12-13 (A11, A12) |
-| 5 | Liêng | **KHỚP** luật bài: chỉ khác Q-K-A, chủ đã chốt như Sunwin, phải vá client. Số vòng cược: ba vòng trọn, chủ chốt 2026-12-13 (A13). Popup Tố của client chào rộng hơn luật | Máy đo nhãn `tools/lieng-diff/go88-labels.mjs` (§14.1) | Bản ba vòng `ThreeBettingRounds` (2005): luật thuần xong (L1, §14.5), host L2; trần tố (§14.3, §14.5); vá client (§7) |
+| 5 | Liêng | **KHỚP** luật bài: chỉ khác Q-K-A, chủ đã chốt như Sunwin, phải vá client. Số vòng cược: ba vòng trọn, chủ chốt 2026-12-13 (A13). Popup Tố của client chào rộng hơn luật | Máy đo nhãn `tools/lieng-diff/go88-labels.mjs` (§14.1) | Bản ba vòng `ThreeBettingRounds` (2005): luật thuần (L1) và host (L2, V604, công tắc đóng) xong (§14.5); dây đời B: làn Game bài 2; trần tố (§14.3, §14.5); vá client (§7) |
 | 6 | Poker | **KHỚP** (No-Limit Hold'em, mù `b` / `2b`, nhãn `rh` 0–9), cả chiều người chia và mù theo ảnh [ĐO]. Hai chỗ ảnh mơ hồ (P1 "1/10 Tẩy", P2 bàn hai người): lead chốt 14/12 giữ như server | — | Dây: `id` nồi đánh từ 1 (§7). Trần tố: thanh tố tính trên đúng các ghế được chia chưa úp, trùng trần luật; không kẹp, server từ chối như Sunwin (đổi 2026-12-14; §7, §15) |
 | 7 | Xì Tố | **KHÁC**: không có trần tố 20 × như Sunwin; ảnh đọc theo chữ thì chỉ tố từ lá thứ ba (ba vòng). Còn lại khớp, cả nhãn tự chấm của client trên mọi tay 2–5 lá [ĐO] | — | Bản mới của họ `XiTo`: không trần tố, tố từ lá thứ ba, chủ chốt 2026-12-13 (A14, §16) |
 | 8 | Phỏm | **KHÁC** bảng tiền: ăn lá thứ hai 2 cược; ù tròn và ù khan (hai ảnh Go88 ghi ngược nhau); thêm Ù gửi; điều kiện đền khác. Luật đánh khớp. Client tự báo ù, không có nút | — | Ảnh buộc (luật chủ 14/12) ⇒ bản `Phom` mới; lead chốt F1–F4 và ù tròn 10 / ù khan 5 ngày 14/12 (§17.1); plan lead cổng duyệt 14/12, kèm định nghĩa vòng cuối và mức giữ (§17.1, §17.2). Bước 3: mã chuẩn 2008 trên mọi host, công tắc 2008 ĐÓNG (V579, §17.2). Khung ăn 853 thiếu `fP.m`, `fP.lm` (§7) |
@@ -1602,8 +1602,8 @@ Nguồn:
 **Chủ chốt cách 2, "Ba vòng trọn"** (A13, 2026-12-13): như hệ cũ và đúng chữ ảnh. Phần dưới giữ lại các cách đã trình.
 
 Soát theo ảnh 2026-12-14: ảnh ghi "Có tối đa 3 vòng cược", chủ đã chọn cách đọc (A13). Luật thuần đã có bản ba vòng
-`ThreeBettingRounds` (bước L1, 2026-12-15; §14.5). Bàn chơi bản đó (mã chuẩn 2005) khi host có 2005 (bước L2) và dây đời B nối 5 ↔ 2005;
-tới lúc đó bàn Liêng của cổng vẫn chơi một vòng như Sunwin, lệch với ảnh.
+`ThreeBettingRounds` (bước L1, 2026-12-15; §14.5), và host có bàn của bản đó, mã chuẩn 2005, công tắc đóng (bước L2, 2026-12-15). Bàn
+của cổng chơi bản đó khi dây đời B nối 5 ↔ 2005 (làn Game bài 2); tới lúc đó bàn Liêng của cổng vẫn chơi một vòng như Sunwin, lệch với ảnh.
 
 - Ảnh Go88: "Sau đó người chơi bắt đầu cược. Có tối đa 3 vòng cược." Ảnh Sunwin không nói số vòng. Sunwin L3: **một vòng**, tố lại
   không giới hạn (chip tự chặn); hết cược khi mọi ghế còn cược được đã hành động và bằng mức bàn (`Round.cs:620-637`).
@@ -1710,7 +1710,17 @@ Mã [MÃ], bước L1 (2026-12-15):
 - `LiengVariants` là chỗ duy nhất chọn luật theo mã chuẩn; phế 2% cả hai bản; mã lạ ném lỗi.
 - `RoundSetup` mang bản luật, bắt buộc. `LiengRoundState.BettingRound` và `SeatActed.BettingRound` mới.
 - Bản chép ván giữ dạng 1: bản luật không ghi trong byte, lấy theo mã game của ván (`LiengRoundTranscript.Decode(bytes, rules)`).
-- Host và trang admin vẫn chỉ có gid 5 (`LiengVariants.Of(5)`). 2005 lên host ở L2.
+- Ở L1, host và trang admin vẫn chỉ có gid 5 (`LiengVariants.Of(5)`).
+
+Mã [MÃ], bước L2 (2026-12-15):
+- `LiengGame(gameId)` và `LiengBotGame(gameId)` theo bản: luật lấy từ `LiengVariants`; mọi host đăng ký cả 5 và 2005 (`CardTableHosting`),
+  như Sâm Lốc, Mậu Binh, Phỏm. Bàn (cỡ, mức cược, mua chip, đồng hồ, lệnh) giống nhau ở hai bản.
+- Bot đọc bàn theo luật bản của nó: biết vòng cược nào là vòng cuối. Một `701` trao lượt cho ghế đã hành động và đã bằng mức bàn
+  nghĩa là vòng mới đã mở (T6). "Gần hết ván" (giữ ván dàn sẵn cho người, §4.7 phần E thiết kế bot) chỉ ở vòng cuối. Bot vào lại giữa
+  ván bản ba vòng không biết đang ở vòng nào ⇒ không bao giờ coi là gần hết (biết ít hơn, không bao giờ biết nhiều hơn).
+- Trang admin phát lại ván theo bản của mã game (`CardReplays`, `LiengVariants.Find`).
+- V604 + EF `20261215105000_LiengThreeBettingRounds`: công tắc 2005 ĐÓNG và dòng `game.card_game` với mô hình tiền 2 (chồng chip bàn),
+  như V060 của Sunwin. Chỉ thêm hai dòng, không sửa dòng nào, không cần backfill. Dây Sunwin không có 2005.
 
 Kiểm chứng [ĐO], bước L1:
 - **Bản ghi vàng Sunwin** (`SunwinGoldenRoundsTests`): 20.000 ván, hạt 20261215, băm SHA-256
@@ -1734,8 +1744,17 @@ Kiểm chứng [ĐO], bước L1:
   - Bản Sunwin không bao giờ có vòng 2.
 - 8 đột biến, cả 8 đỏ (nhật ký 2026-12-15).
 
+Kiểm chứng [ĐO], bước L2:
+- **Bản ghi vàng bàn thật Sunwin** (`LiengTableRunTests`, commit riêng trước mọi sửa host): 120 bàn ngẫu nhiên, 429 ván, băm SHA-256
+  của mọi khung mọi socket nhận và mọi lần quyết toán: `81b96bb797e941de0f7fc934faf32118878c4d76df0d13d93e67c3704799d5ad`. Sau L2 vẫn khớp.
+- Chạy bàn ngẫu nhiên giờ chạy cả hai bản, cùng các phép kiểm lá ẩn và tiền. Bản 2005 phải có ván tới vòng 2 và vòng 3; bản 5 không bao giờ có.
+- Một ván 2005 ở bàn thật, khung từng nước: nước đóng vòng là một `701` có `tP` là ghế mở vòng sau; máy làm hộ ở vòng 2; quyết toán.
+- Dây Sunwin không bao giờ nói 2005, cả hai mã hoá, kể cả khi cả hai bản đều mở (`LiengVersionsWireTests`).
+- Bot theo bản; phát lại admin theo bản; mọi host có 5 và 2005 đúng một lần.
+- PG (lead chạy): một ván 2005 bốn ghế qua ba vòng, có tất tay và hai nồi phụ, sổ cân; V604 trên DB đã có bàn, chỗ ngồi, lần mua
+  chip và ván Liêng Sunwin ở mọi trạng thái; `GameSwitchTests` 72 dòng; `LiveMigrationTests`.
+
 Còn lại:
-- L2: host 2005 ĐÓNG, V604 + EF `20261215105000`–`105959`; bản ghi vàng của bàn thật Sunwin đi trước.
 - Dây đời B, R1 / R2, e2e: làn Game bài 2.
 - Vá nhãn Q-K-A của client (§7).
 - Mức tố: không kẹp (đổi 2026-12-14, ghi chú đầu §14.3); vá client VL-1 ([`go88/HOP-DONG-LIENG.md`](go88/HOP-DONG-LIENG.md) §11).

@@ -1,13 +1,19 @@
 using Games.Lieng;
 using Platform.GameHost.CardBots;
-using Platform.Protocol.Lieng;
 
 namespace Platform.GameHost.Games.Lieng;
 
-/// <summary>Liêng's bots (docs/THIET-KE-BOT-GAME-BAI.md §5.4): a player per bot, with the brain of its skill and the chips it buys.</summary>
-internal sealed class LiengBotGame : ICardBotGame
+/// <summary>
+/// Liêng's bots (docs/THIET-KE-BOT-GAME-BAI.md §5.4): a player per bot, with the brain of its skill and the chips it buys — and the
+/// player's own reading of the table under the rules of the version's id (<see cref="LiengVariants"/>): how many betting rounds a
+/// round has.
+/// </summary>
+/// <param name="gameId">The version's canonical game id; one no version has throws.</param>
+internal sealed class LiengBotGame(int gameId) : ICardBotGame
 {
-    public int GameId => LiengWire.GameId;
+    private readonly LiengVariant _variant = LiengVariants.Of(gameId);
+
+    public int GameId => _variant.GameId;
 
     /// <summary>The client's turn bar is 20 s and the table's turn a margin longer: a bot never thinks past 12 s.</summary>
     public TimeSpan MostThink { get; } = TimeSpan.FromSeconds(12);
@@ -22,6 +28,7 @@ internal sealed class LiengBotGame : ICardBotGame
     public ICardBotPlayer NewPlayer(long playerId, CardBotSkill skill, long buyIn) =>
         new LiengBotPlayer(
             playerId,
+            _variant.Rules,
             skill switch
             {
                 CardBotSkill.Novice => new NoviceBrain(),

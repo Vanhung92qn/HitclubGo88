@@ -1,5 +1,7 @@
 using System.Text.Json.Nodes;
 using Games.Lieng;
+using Games.Lieng.OneBettingRound;
+using Games.Lieng.ThreeBettingRounds;
 using Platform.GameHost.CardBots;
 using Platform.GameHost.Games.Lieng;
 using Platform.Protocol.Lieng;
@@ -98,7 +100,7 @@ public sealed class LiengBotPlayerTests
     {
         // The other seat checks: no raise.
         var quiet = new RecordingBrain();
-        var bot = new LiengBotPlayer(Me, quiet, new CryptoShuffleSource(), BuyIn);
+        var bot = new LiengBotPlayer(Me, OneBettingRoundRules.Rules, quiet, new CryptoShuffleSource(), BuyIn);
         bot.Read(Wire(Snapshot(myChips: BuyIn)));
         bot.Read(Wire(LiengFrames.Deal(Nothing, [Other, Me])));
         bot.Read(Wire(LiengFrames.BettingOpened(Other)));
@@ -108,7 +110,7 @@ public sealed class LiengBotPlayerTests
 
         // It raises the table's bet, this seat calls, it raises again: two raises — the call between them none.
         var reading = new RecordingBrain();
-        bot = new LiengBotPlayer(Me, reading, new CryptoShuffleSource(), BuyIn);
+        bot = new LiengBotPlayer(Me, OneBettingRoundRules.Rules, reading, new CryptoShuffleSource(), BuyIn);
         bot.Read(Wire(Snapshot(myChips: BuyIn)));
         bot.Read(Wire(LiengFrames.Deal(Nothing, [Other, Me])));
         bot.Read(Wire(LiengFrames.BettingOpened(Other)));
@@ -163,7 +165,52 @@ public sealed class LiengBotPlayerTests
         Assert.Equal((false, (CardBotIntent?)null), (bot.InRound, bot.Want(Now)));
     }
 
-    private static LiengBotPlayer Bot() => new(Me, new BaselineBrain(), new CryptoShuffleSource(), BuyIn);
+    [Fact]
+    public void Under_three_betting_rounds_its_turn_is_near_the_end_only_in_the_last_and_a_closer_that_opens_the_next_is_read()
+    {
+        var bot = Bot(ThreeBettingRoundsRules.Rules);
+        bot.Read(Wire(Snapshot(myChips: BuyIn)));
+        bot.Read(Wire(LiengFrames.Deal(Nothing, [Other, Me])));
+        bot.Read(Wire(LiengFrames.BettingOpened(Other)));
+
+        // The first two betting rounds: every seat has acted when this seat's turn comes, and its move closes the betting round into
+        // the next, never into the end. The 701 of its check names the next round's opener, the other seat, which acted already.
+        for (var bettingRound = 1; bettingRound <= 2; bettingRound++)
+        {
+            bot.Read(Wire(LiengFrames.Acted(new LiengMove(Other, LiengSeatStatus.Check, Stake, BuyIn - Stake), Me, maxBet: Stake)));
+            Assert.False(bot.NearTheEnd, $"betting round {bettingRound}");
+            bot.Read(Wire(LiengFrames.Acted(new LiengMove(Me, LiengSeatStatus.Check, Stake, BuyIn - Stake), Other, maxBet: Stake)));
+            Assert.False(bot.NearTheEnd);
+        }
+
+        // The third: as Sunwin's one.
+        bot.Read(Wire(LiengFrames.Acted(new LiengMove(Other, LiengSeatStatus.Check, Stake, BuyIn - Stake), Me, maxBet: Stake)));
+        Assert.True(bot.NearTheEnd);
+
+        // This seat opens every betting round, the other raises, this one calls: the call closes the first and opens the second for this
+        // same seat (T6, case d) — its turn there is not near the end; the other seat's check brings it nearer, not to it.
+        var opener = Bot(ThreeBettingRoundsRules.Rules);
+        opener.Read(Wire(Snapshot(myChips: BuyIn)));
+        opener.Read(Wire(LiengFrames.Deal(Nothing, [Other, Me])));
+        opener.Read(Wire(LiengFrames.BettingOpened(Me)));
+        opener.Read(Wire(LiengFrames.Acted(new LiengMove(Me, LiengSeatStatus.Check, Stake, BuyIn - Stake), Other, maxBet: Stake)));
+        opener.Read(Wire(LiengFrames.Acted(new LiengMove(Other, LiengSeatStatus.Raise, 2 * Stake, BuyIn - (2 * Stake)), Me, maxBet: 2 * Stake)));
+        Assert.False(opener.NearTheEnd);
+        opener.Read(Wire(LiengFrames.Acted(new LiengMove(Me, LiengSeatStatus.Call, 2 * Stake, BuyIn - (2 * Stake)), Me, maxBet: 2 * Stake)));
+        Assert.False(opener.NearTheEnd);
+        Assert.NotNull(opener.Want(Now));
+    }
+
+    [Fact]
+    public void Each_versions_bots_read_the_table_under_its_own_rules()
+    {
+        Assert.Same(OneBettingRoundRules.Rules, ((LiengBotPlayer)new LiengBotGame(LiengVariants.OneBettingRoundGameId).NewPlayer(Me, CardBotSkill.Expert, BuyIn)).Rules);
+        Assert.Same(ThreeBettingRoundsRules.Rules, ((LiengBotPlayer)new LiengBotGame(LiengVariants.ThreeBettingRoundsGameId).NewPlayer(Me, CardBotSkill.Expert, BuyIn)).Rules);
+        Assert.Equal(LiengVariants.ThreeBettingRoundsGameId, new LiengBotGame(LiengVariants.ThreeBettingRoundsGameId).GameId);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new LiengBotGame(1005));
+    }
+
+    private static LiengBotPlayer Bot(LiengRuleSet? rules = null) => new(Me, rules ?? OneBettingRoundRules.Rules, new BaselineBrain(), new CryptoShuffleSource(), BuyIn);
 
     /// <summary>A brain that calls (or checks) and keeps every memory it was asked with.</summary>
     private sealed class RecordingBrain : ISeatBrain

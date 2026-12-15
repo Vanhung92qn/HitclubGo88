@@ -64,7 +64,6 @@ public static class CardReplays
         {
             return gameId switch
             {
-                5 => OfLieng(Lieng.LiengVariants.Of(gameId).Rules, format, record),
                 6 => OfPoker(format, record),
                 7 => OfXiTo(format, record),
 
@@ -79,6 +78,9 @@ public static class CardReplays
 
                 // Each version of Phỏm (Sunwin's 8, Hitclub's and Go88's 2008) played again under its own rules.
                 _ when Phom.PhomVariants.Find(gameId) is { } phom => OfPhom(phom.Rules, format, record),
+
+                // Each version of Liêng (Sunwin's 5, Hitclub's and Go88's 2005) played again under its own rules.
+                _ when Lieng.LiengVariants.Find(gameId) is { } lieng => OfLieng(lieng.Rules, format, record),
                 _ => null,
             };
         }

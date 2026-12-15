@@ -28,7 +28,7 @@ public sealed class LiengGameTests
     private static readonly DealRequest Request = new DealRequest([new(0, 1001), new(2, 1002), new(4, 1003)], Stake, Memory: null) { Chips = [1_000, 500, 300] };
 
     private static RoundStep.Moved Begun(DealRequest? request = null, int first = 1) =>
-        Assert.IsType<RoundStep.Moved>(new LiengGame().Deal(request ?? Request, Dealing([Ace, Triple, Six], first)).Begin());
+        Assert.IsType<RoundStep.Moved>(new LiengGame(global::Games.Lieng.LiengVariants.OneBettingRoundGameId).Deal(request ?? Request, Dealing([Ace, Triple, Six], first)).Begin());
 
     /// <summary>The squeeze is over: the betting is open, 1002 to act.</summary>
     private static RoundStep.Moved Opened()
@@ -60,7 +60,7 @@ public sealed class LiengGameTests
     [Fact]
     public void Its_tables_are_the_owners_and_the_leads_decisions()
     {
-        var game = new LiengGame();
+        var game = new LiengGame(global::Games.Lieng.LiengVariants.OneBettingRoundGameId);
         var rules = game.Rules;
 
         Assert.Equal(5, game.GameId);
@@ -79,7 +79,7 @@ public sealed class LiengGameTests
     [Fact]
     public void A_round_remembers_who_won_the_last_one_and_bets_first_after_that_seat()
     {
-        var game = new LiengGame();
+        var game = new LiengGame(global::Games.Lieng.LiengVariants.OneBettingRoundGameId);
         Assert.Equal("""{"previousWinner":null}""", game.ParametersOf(Request));
         Assert.Equal("""{"previousWinner":2}""", game.ParametersOf(Request with { Memory = new LiengMemory(2) }));
         Assert.Throws<ArgumentException>(() => game.ParametersOf(Request with { Memory = "a round was dealt here" }));
@@ -95,7 +95,7 @@ public sealed class LiengGameTests
 
         static RoundStep.Moved Opening(LiengMemory memory)
         {
-            var begun = Assert.IsType<RoundStep.Moved>(new LiengGame().Deal(Request with { Memory = memory }, Dealing([Ace, Triple, Six])).Begin());
+            var begun = Assert.IsType<RoundStep.Moved>(new LiengGame(global::Games.Lieng.LiengVariants.OneBettingRoundGameId).Deal(Request with { Memory = memory }, Dealing([Ace, Triple, Six])).Begin());
             return Assert.IsType<RoundStep.Moved>(begun.Next.Elapsed(Token(begun)));
         }
     }
@@ -250,7 +250,7 @@ public sealed class LiengGameTests
     public void When_nobody_can_bet_after_the_antes_the_hands_are_shown_at_the_end_of_the_squeeze()
     {
         var request = new DealRequest([new(1, 2001), new(3, 2002)], Stake, Memory: null) { Chips = [100, 100] };
-        var begun = Assert.IsType<RoundStep.Moved>(new LiengGame().Deal(request, Dealing([Ace, Six], first: 0)).Begin());
+        var begun = Assert.IsType<RoundStep.Moved>(new LiengGame(global::Games.Lieng.LiengVariants.OneBettingRoundGameId).Deal(request, Dealing([Ace, Six], first: 0)).Begin());
         var ended = Assert.IsType<RoundStep.Moved>(begun.Next.Elapsed(Token(begun)));
 
         // No 701 and no fP: the 702 alone, the two hands in it.
@@ -317,7 +317,7 @@ public sealed class LiengGameTests
     [Fact]
     public void The_tables_snapshot_draws_chips_and_the_main_balance_with_them_and_a_round_as_it_was_dealt()
     {
-        var game = new LiengGame();
+        var game = new LiengGame(global::Games.Lieng.LiengVariants.OneBettingRoundGameId);
 
         // Waiting: m the chips, rM the main balance and the chips, gS 1, the countdown's rmT, the buy-in's bounds.
         var waiting = new TableSnapshot(
@@ -358,7 +358,7 @@ public sealed class LiengGameTests
         var random = new Random(20261027);
         for (var round = 0; round < 300; round++)
         {
-            ITableRound current = new LiengGame().Deal(Request, new SeededRandom(round)).Begin() is RoundStep.Moved begun ? begun.Next : throw new Xunit.Sdk.XunitException("no deal");
+            ITableRound current = new LiengGame(global::Games.Lieng.LiengVariants.OneBettingRoundGameId).Deal(Request, new SeededRandom(round)).Begin() is RoundStep.Moved begun ? begun.Next : throw new Xunit.Sdk.XunitException("no deal");
             ClockToken? token = new ClockToken(1);
             for (var step = 0; step < 200; step++)
             {

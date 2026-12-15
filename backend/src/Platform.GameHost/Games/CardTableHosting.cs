@@ -21,6 +21,7 @@ using Platform.Infrastructure.Ledger;
 using Platform.Infrastructure.Outbox;
 using Platform.Infrastructure.Persistence;
 using Platform.Infrastructure.Tables;
+using LiengVariants = Games.Lieng.LiengVariants;
 using MauBinhVariants = Games.MauBinh.MauBinhVariants;
 using PhomVariants = Games.Phom.PhomVariants;
 
@@ -131,7 +132,12 @@ internal static class CardTableHosting
             services.AddSingleton<ITableGame>(new MauBinhGame(variant.GameId));
         }
 
-        services.AddSingleton<ITableGame, LiengGame>();
+        foreach (var variant in LiengVariants.All)
+        {
+            // Sunwin's 5, Hitclub's and Go88's 2005 on every host, as Sâm Lốc's versions above (its switch, V060 / V604).
+            services.AddSingleton<ITableGame>(new LiengGame(variant.GameId));
+        }
+
         foreach (var variant in PhomVariants.All)
         {
             // Sunwin's 8, Hitclub's and Go88's 2008 on every host, as Sâm Lốc's versions above (its switch, V070 / V579).
@@ -244,7 +250,11 @@ internal static class CardTableHosting
             services.AddSingleton<ICardBotGame>(new MauBinhBotGame(variant.GameId));
         }
 
-        services.AddSingleton<ICardBotGame, LiengBotGame>();
+        foreach (var variant in LiengVariants.All)
+        {
+            services.AddSingleton<ICardBotGame>(new LiengBotGame(variant.GameId));
+        }
+
         foreach (var variant in PhomVariants.All)
         {
             services.AddSingleton<ICardBotGame>(new PhomBotGame(variant.GameId));

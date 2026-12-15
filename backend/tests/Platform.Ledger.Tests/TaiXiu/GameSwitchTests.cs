@@ -73,7 +73,8 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And Bắn Cá Hải Thần (2400, V590), closed too.
         // And Tiến Lên HeavyBombs (2001, V583), closed too.
         // And Tiến Lên StakeMultiples (3001, V584), closed too.
-        Assert.Equal(71L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        // And Liêng ThreeBettingRounds (2005, V604), closed too.
+        Assert.Equal(72L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
         Assert.False((await switches.ReadAsync(404, Ct))!.Open);
         Assert.False((await switches.ReadAsync(2, Ct))!.Open);
         Assert.False((await switches.ReadAsync(4, Ct))!.Open);
@@ -158,6 +159,14 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         Assert.Equal("migration V584", stakeMultiples.ChangedBy);
         Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.card_game WHERE game_id = 3001"));
         Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.lease WHERE game_id = 3001"));
+
+        // Liêng ThreeBettingRounds (V604), three betting rounds for the gen-B portals, comes in closed the same way: its row of
+        // game.card_game under the table stack (money model 2) as Sunwin's Liêng's, no lease.
+        var threeBettingRounds = (await switches.ReadAsync(2005, Ct))!;
+        Assert.False(threeBettingRounds.Open);
+        Assert.Equal("migration V604", threeBettingRounds.ChangedBy);
+        Assert.Equal(2L, await db.ScalarAsync<long>("SELECT money_model::bigint FROM game.card_game WHERE game_id = 2005"));
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.lease WHERE game_id = 2005"));
 
         // The gen-B portals' Live Tài Xỉu and Live Xóc Đĩa (V587) come in closed the same way, each with its lease row.
         foreach (short game in new short[] { 2305, 2306 })

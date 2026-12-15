@@ -3,6 +3,69 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Liêng bước L2: bàn bản ba vòng cược `ThreeBettingRounds` (mã chuẩn 2005) trên mọi host, công tắc đóng (nhánh `portal/lieng-2005-l2`)
+
+- **Việc:** bước L2 của plan Liêng 2005 (lead cổng duyệt 15/12; SO-LUAT-NHOM-A §14.5). Chỉ có ghế 2005 trên host. Dây đời B (5 ↔ 2005),
+  lệnh trùng R1/R2 và e2e hai cổng là việc của làn Game bài 2.
+- **Commit 1, đi trước mọi sửa host:** bản ghi vàng bàn thật Sunwin trong `LiengTableRunTests`.
+  - Lấy băm SHA-256 của mọi khung JSON mà mọi socket nhận (cả người xem), cộng một dòng quyết toán mỗi ván. Chạy 120 bàn × 4 ván = 429 ván
+    đã quyết toán.
+  - Kết quả `81b96bb797e941de0f7fc934faf32118878c4d76df0d13d93e67c3704799d5ad`. Chạy 4 lần đều ra cùng số, có lần chạy riêng, có lần chạy
+    cạnh các lớp Liêng khác.
+  - Đột biến: `rmT` của khung 202 trở lại hụt 1 ms ⇒ bài chạy ngẫu nhiên đỏ chỉ vì băm.
+- **Commit 2, mã:**
+  - `LiengGame(gameId)`, `LiengBotGame(gameId)`: luật và phế lấy từ `LiengVariants`. Hằng `LiengGame.RakeBasisPoints` bỏ, phế lấy từ
+    `LiengVariants.RakeBasisPoints`.
+  - `CardTableHosting`: mọi host đăng ký 5 và 2005, cả bàn lẫn bot, giống Sâm Lốc, Mậu Binh, Phỏm.
+  - `LiengBotPlayer` nhận bản luật. Nhận biết vòng mới: `701` trao lượt cho ghế đã hành động và đã bằng mức bàn (T6). Nếu đã ở vòng cuối
+    thì bỏ qua.
+  - `NearTheEnd` chỉ đúng ở vòng cuối. Bot vào lại giữa ván ba vòng không biết đang ở vòng nào, nên không bao giờ coi là gần hết. Với
+    Sunwin vẫn như cũ: luôn ở vòng 1.
+  - `CardReplays`: phát lại theo `LiengVariants.Find(gameId)`.
+  - V604 `V604_lieng_three_betting_rounds.sql` + EF `20261215105000_LiengThreeBettingRounds`: công tắc 2005 ĐÓNG,
+    `card_game(2005, money_model 2)`.
+    - Chỉ thêm hai dòng, không sửa dòng nào, không cần backfill.
+    - Mốc EF lớn hơn max của main lúc gửi (20261215101000).
+  - Tài liệu: `docs/cong/README.md` §5 thêm dòng 2005 (và ví dụ ở §6); `docs/README.md` thêm một dòng; `THIET-KE-LIENG` §4;
+    SO-LUAT-NHOM-A §14.2 và §14.5 (mã L2, kiểm chứng L2, còn lại).
+- **Nghiệp vụ đổi gì:**
+  - Sunwin không đổi: bản ghi vàng bàn thật vẫn khớp từng byte sau khi đổi host.
+  - Mọi database có 2005, đóng. Dây Sunwin không bao giờ nói 2005.
+  - Bàn 2005 chơi ba vòng. Nước đóng vòng là một `701` có `tP` là ghế mở vòng sau, `mb` giữ nguyên.
+- **Test (không PG):**
+  - Build cả `Platform.slnx` `--no-incremental -nodeReuse:false`: 0 cảnh báo, 0 lỗi. `Platform.Architecture.Tests` 98/98.
+  - GameHost `--filter-method "*Lieng*"`: 51 bài, 49 xanh, 2 bỏ qua (PG). Các bài mới:
+    - bài chạy ngẫu nhiên thành theory 5 / 2005, băm chỉ ghim cho 5; 2005 phải có ván tới vòng 2 và vòng 3, 5 không bao giờ có;
+    - `A_round_of_2005_is_bet_through_three_betting_rounds_each_closing_move_naming_the_next_opener`: khung `701` từng nước, máy làm hộ
+      ở vòng 2, quyết toán; bản chép ván không chơi lại được bằng luật Sunwin;
+    - `LiengVersionsWireTests`: client Sunwin không bao giờ nghe 2005, cả msgpack lẫn JSON, kể cả khi hai bản cùng mở;
+    - `LiengBotPlayerTests`: gần hết ván chỉ ở vòng 3; ghế đóng vòng cũng là ghế mở vòng sau; bot theo bản.
+  - `TableHostTests` 42 (mọi host có 5 và 2005, mỗi mã một lần). `SteerableGamesTests` 15. `CardBotTableTests` 49.
+  - Admin `CardReplay*` 5, có `CardReplayLiengTests` mới.
+- **PG, lead chạy:**
+  - `Platform.GameHost.Tests`: `LiengOnPostgresTests` cả lớp (2 bài, có bài mới
+    `A_round_of_2005_bet_through_three_betting_rounds_into_two_side_pots_settles_between_the_stacks`: bốn ghế 10/20/40/40 mức cược,
+    ba nồi, sổ cân, bản chép ván phát lại ra vòng 3).
+  - `Platform.Ledger.Tests`:
+    - `LiengThreeBettingRoundsMigrationTests` (mới, `MigrateThroughWithStoresAsync`): trước V604 có Liêng Sunwin mở, bàn, chỗ ngồi, lần
+      mua chip, ván ở cả ba trạng thái. Sau V604 mọi dòng còn nguyên; 2005 đóng; mua chip bị từ chối khi đóng, mở rồi thì mua và chia được.
+    - `GameSwitchTests` (72 dòng) và `LiveMigrationTests`.
+- **Đột biến** (khôi phục bằng ghi tệp mới, so byte với bản sao; build lại `--no-incremental` thì xanh lại):
+  - N1 2005 chia bằng luật một vòng ⇒ 2 đỏ (theory 2005, ván kịch bản).
+  - N2 Sunwin chia bằng luật ba vòng ⇒ 2 đỏ (theory 5, `A_round_is_bought_into…`).
+  - N3 host chỉ đăng ký 5 ⇒ `TableHostTests` đỏ.
+  - N4 bot 2005 dùng luật một vòng ⇒ đỏ.
+  - N5 bot không nhận ra vòng mới ⇒ đỏ.
+  - N6 bot "gần hết" ở mọi vòng ⇒ đỏ.
+  - N7 phát lại 2005 bằng luật một vòng ⇒ `CardReplayLiengTests` đỏ.
+  - Đột biến phần PG (V604 bỏ công tắc, hoặc mô hình tiền 1) chưa chạy vì máy này không chạy PG; đề nghị lead chạy.
+- **Cạm bẫy và đánh đổi:**
+  - N2: bài theory gid 5 đỏ ở phép "không bao giờ tới vòng 2", nằm trước phép so băm. Băm vẫn là chốt cho mọi thay đổi khung khác (đột
+    biến `rmT` ở commit 1).
+  - Bàn 2005 nay dùng khung dây Sunwin. Cách 2005 vẽ trên dây đời B là việc của làn Game bài 2. Công tắc đóng nên không ai thấy.
+  - Bot không có số vòng trong khung (dây Sunwin không mang). Bot suy ra vòng từ `701`, không đọc trạng thái bàn đầy đủ (quy tắc 17).
+  - Máy tải nặng: mỗi lúc chỉ chạy một dự án test, không chạy PG.
+
 ## 2026-12-15 — Lead: gộp và deploy Poker 6 đời B (P1), rồi chuỗi Bắn Cá P4a → Live C5b + C6c → C8 → khoá e2e; bài Xì Tố đỏ là theo tải
 
 - **Gộp docs** `423c0530` (e2e Miền Nam 3001 chạy lại, làn Bàn game bài): fast-forward, không deploy.

@@ -87,7 +87,7 @@ public sealed partial class CardBotTableTests
     public async Task A_bot_of_Lieng_beside_a_person_bets_on_the_truth_never_blind()
     {
         var game = new SeeingLiengBots();
-        await using var world = await World.StartAsync(new LiengGame(), game, seats: 5);
+        await using var world = await World.StartAsync(new LiengGame(global::Games.Lieng.LiengVariants.OneBettingRoundGameId), game, seats: 5);
         var person = await world.JoinAsync(Person);
         foreach (var bot in Bots)
         {
@@ -95,7 +95,7 @@ public sealed partial class CardBotTableTests
         }
 
         var coins = world.Store.Total;
-        var client = new LiengBotPlayer(Person, new LiengRules.NoviceBrain(), new LiengRules.CryptoShuffleSource(), buyIn: 3_000);
+        var client = new LiengBotPlayer(Person, global::Games.Lieng.OneBettingRound.OneBettingRoundRules.Rules, new LiengRules.NoviceBrain(), new LiengRules.CryptoShuffleSource(), buyIn: 3_000);
         await world.RunAsync(world.Director(botsPerTable: 3, 3), (person, client), () => Commands(person.Watch).Contains(LiengWire.Finish), "the round's result");
 
         Assert.Contains(MovesIn(person.Watch, LiengWire.Turn), move => Bots.Contains(move.Player));
@@ -359,7 +359,7 @@ public sealed partial class CardBotTableTests
         public TimeSpan DealAnimation => TimeSpan.FromMilliseconds(2_500);
 
         public ICardBotPlayer NewPlayer(long playerId, CardBotSkill skill, long buyIn) =>
-            new LiengBotPlayer(playerId, new CountingBrain(this), new LiengRules.CryptoShuffleSource(), buyIn, new LiengRules.SuperExpertBrain());
+            new LiengBotPlayer(playerId, global::Games.Lieng.OneBettingRound.OneBettingRoundRules.Rules, new CountingBrain(this), new LiengRules.CryptoShuffleSource(), buyIn, new LiengRules.SuperExpertBrain());
 
         private sealed class CountingBrain(SeeingLiengBots game) : LiengRules.ISeatBrain
         {
