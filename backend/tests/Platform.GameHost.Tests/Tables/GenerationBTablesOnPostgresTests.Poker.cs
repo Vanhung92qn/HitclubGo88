@@ -277,6 +277,7 @@ public sealed partial class GenerationBTablesOnPostgresTests
     /// </summary>
     private static async Task BeatAsync(GenerationBSlice host, long tableId, RoomClient[] everybody)
     {
+        await host.SwitchesAtRestAsync();
         host.Clock.Advance(TimeSpan.FromSeconds(1));
         foreach (var socket in everybody)
         {

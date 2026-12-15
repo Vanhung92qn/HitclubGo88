@@ -419,6 +419,9 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
             var host = Services.GetRequiredService<TableHost>();
             await AdvanceUntilAsync(() => Task.FromResult(host.TakesNewSeats), TableHost.BeatEvery * 2, $"Slot {slot} never served.");
             await ReadSwitchAsync(gameId, open);
+
+            // The clock's pacing sees the tables' passes: the switch just read was read in one (SwitchesAtRestAsync).
+            Assert.True(((PacedSwitches)Services.GetRequiredService<IGameSwitches>()).Passes > 0, "No pass of the tables' switch reads was seen: the clock's pacing would wait on nothing.");
         }
 
         /// <summary>Until the host's own read of <paramref name="gameId"/>'s switch (<see cref="GameSwitchCache"/>, every 2 s) says <paramref name="open"/>.</summary>
@@ -478,6 +481,7 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
             var step = TimeSpan.FromMilliseconds(250);
             for (var moved = TimeSpan.Zero; !await there() && moved < limit; moved += step)
             {
+                await SwitchesAtRestAsync();
                 Clock.Advance(step);
                 await Task.Delay(10, Ct);
             }
@@ -505,12 +509,27 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
         public void PastQuiet() => Clock.Advance(TablePolicy.Default.SnapshotQuiet + TimeSpan.FromMilliseconds(2));
 
         /// <summary>
+        /// Until the tables' read of the switches is over (<see cref="PacedSwitches"/>): then the clock may move on.
+        /// <see cref="GameSwitchCache"/> dates a read's doubt on the host's clock, this test's, and takes a game read open for closed
+        /// once no read has answered for <see cref="GameSwitchCache.StaleAfter"/> of it (CLAUDE.md rule 16). A read waits on the
+        /// database in real time while the test moves its clock a second a beat: a few beats behind a slow read, and a game the
+        /// operator never closed reads closed when a countdown runs out. Moved between passes, the clock ages no read the database
+        /// has not kept waiting.
+        /// </summary>
+        public Task SwitchesAtRestAsync()
+        {
+            var switches = (PacedSwitches)Services.GetRequiredService<IGameSwitches>();
+            return StagedClock.InRealTimeAsync(() => !switches.Reading, () => "The host's read of the tables' switches never ended.");
+        }
+
+        /// <summary>
         /// Everything sent has had its effect: the sockets' work loops and the table have come to rest. Each flush is a frame of
         /// the socket's budget (<see cref="SocketConnection.FrameBurst"/>), which refills on the host's clock — the test's, which
         /// stands still: the clock moves on by what each flush spends, or a round of flushes closes the socket for too many frames.
         /// </summary>
         public async Task SettleAsync(long tableId, params RoomClient[] clients)
         {
+            await SwitchesAtRestAsync();
             foreach (var client in clients)
             {
                 Clock.Advance(SocketConnection.FrameInterval);
@@ -527,6 +546,42 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
         }
 
         protected override FakeTimeProvider StoppingClock => Clock;
+
+        /// <summary>
+        /// The switches as the host reads them, the real store's, and whether the tables' pass of them is under way: from the read of
+        /// the first table game until the last one's has answered — <see cref="GameSwitchCache"/> reads them one after the other, in the
+        /// order the host lists its games (CardTableHosting). Reads of other games (a narrator's, of its own) leave it be.
+        /// </summary>
+        private sealed class PacedSwitches(IGameSwitches store, int first, int last) : IGameSwitches
+        {
+            private int _reading;
+            private int _passes;
+
+            public bool Reading => Volatile.Read(ref _reading) != 0;
+
+            /// <summary>Passes seen from their first game to their last: a watch that saw none would let the clock move on anything.</summary>
+            public int Passes => Volatile.Read(ref _passes);
+
+            public async Task<GameSwitchRow?> ReadAsync(short gameId, CancellationToken cancellationToken)
+            {
+                if (gameId == first)
+                {
+                    Volatile.Write(ref _reading, 1);
+                }
+
+                try
+                {
+                    return await store.ReadAsync(gameId, cancellationToken);
+                }
+                finally
+                {
+                    if (gameId == last && Interlocked.Exchange(ref _reading, 0) == 1)
+                    {
+                        Interlocked.Increment(ref _passes);
+                    }
+                }
+            }
+        }
 
         /// <summary>The host's one source of chance: the Poker deals planned first, then Tiến Lên's, then Sâm's — a number nobody planned throws.</summary>
         private sealed class PlannedDeals(Platform.GameHost.Tests.Poker.PlannedPokerDeals poker, Platform.GameHost.Tests.TienLen.DealingSource tienLen, DealingSource sam) : IRandomSource
@@ -555,6 +610,14 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
                 services.AddSingleton<TimeProvider>(Clock);
                 services.AddSingleton(RetryJitter.None);
                 services.AddSingleton<IRandomSource>(new PlannedDeals(PokerDealing, TienLenDealing, Dealing));
+
+                // The switches through the real store, the tables' pass of them watched: the clock waits for it (SwitchesAtRestAsync).
+                services.RemoveAll<IGameSwitches>();
+                services.AddSingleton<IGameSwitches>(provider =>
+                {
+                    var games = provider.GetServices<ITableGame>().Select(game => game.GameId).ToArray();
+                    return new PacedSwitches(ActivatorUtilities.CreateInstance<GameSwitchStore>(provider), games[0], games[^1]);
+                });
                 if (portal is not null)
                 {
                     services.AddSingleton<IPortalStampReader>(new NamedPortalStamp(portal));
