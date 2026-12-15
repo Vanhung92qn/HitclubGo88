@@ -351,6 +351,8 @@ Sunwin chỉ cần build xanh; không deploy.
 1. Mỗi dòng có host riêng (GameHost, Api, Worker, Admin, Migrator) và image riêng. Compose cổng dùng image HitclubGo88; compose Sunwin dùng
    image Sunwin.
 2. Mỗi dòng một phương ngữ. Bỏ việc chọn phương ngữ theo cấu hình. `PortalNeutralityTests` thành bài ranh giới dòng.
+   - Giới hạn tần suất của Api (`ApiFrameModule`, `UseRateLimiter`) hôm nay chỉ có `IdEndpointGuardTests` giữ, trên dây Sunwin; dây đời B
+     được phủ nhờ khối này đứng ở phần chung của danh sách. Khi host Api tách theo dòng, host đời B cần bài giữ riêng.
 3. `tools/vps.sh`: Sunwin deploy từ tag chủ chọn; hai cổng deploy từ main.
 4. Caddy cửa ngõ riêng (mục 2.6). Trước khi đổi: đo lại ai đang giữ 80/443 trên VPS chung.
    - Chứng chỉ của `hitclub.`, `adminhitclub.`, `go88.`, `admingo88.` hiện nằm trong `caddy_data` của stack Sunwin: chép sang cửa ngõ,
