@@ -206,7 +206,7 @@ public sealed class PokerOnPostgresTests(PostgresFixture fixture)
                 Wire = global::Platform.Protocol.Tables.TableWireKind.Sunwin,
                 ChatLine = Platform.GameHost.Games.TaiXiu.TaiXiuChatCommand.Line,
             };
-            Table = new TableActor(new TableIdentity(tableId, new PokerGame(), Stake, 5, cards.Host), services, (_, _) => { });
+            Table = new TableActor(new TableIdentity(tableId, new PokerGame(TableWireKind.Sunwin), Stake, 5, cards.Host), services, (_, _) => { });
         }
 
         public StagedClock Time { get; } = new(new DateTimeOffset(2026, 10, 29, 9, 0, 0, TimeSpan.Zero));

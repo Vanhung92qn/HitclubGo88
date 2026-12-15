@@ -37,9 +37,9 @@ public sealed class PokerTableRunTests
     private static readonly TimeSpan Turn = TimeSpan.FromSeconds(26);
     private static readonly TimeSpan ResultPhase = TimeSpan.FromMilliseconds(8_500);
 
-    private static async Task<TableWorld> WorldAsync(IRandomSource random, int seats = 5)
+    private static async Task<TableWorld> WorldAsync(IRandomSource random, int seats = 5, TableWireKind wire = TableWireKind.Sunwin)
     {
-        var world = await TableWorld.CreateAsync(new PokerGame(), Stake, seats, random: random);
+        var world = await TableWorld.CreateAsync(new PokerGame(wire), Stake, seats, random: random, wire: wire);
         world.Store.StackGames.Add(PokerWire.GameId);
         return world;
     }
@@ -188,17 +188,20 @@ public sealed class PokerTableRunTests
 
     /// <summary>
     /// NON-INTERFERENCE: the same round, the same moves, with other hidden cards — what a socket reads up to the moment a
-    /// changed card is turned is the same, byte for byte. A card no frame was meant to carry cannot move a single byte.
+    /// changed card is turned is the same, byte for byte. A card no frame was meant to carry cannot move a single byte. On
+    /// Sunwin's wire and on the generation-B wire (docs/cong/go88/HOP-DONG-POKER.md §12).
     /// </summary>
-    [Fact]
-    public async Task Another_seats_hole_and_a_board_card_not_yet_turned_change_no_byte_a_socket_reads_before_it_is_turned()
+    [Theory]
+    [InlineData(TableWireKind.Sunwin)]
+    [InlineData(TableWireKind.GenerationB)]
+    public async Task Another_seats_hole_and_a_board_card_not_yet_turned_change_no_byte_a_socket_reads_before_it_is_turned(TableWireKind wire)
     {
         var holes = new[] { H("A♠ A♥"), H("K♠ K♥"), H("7♣ 2♦") };
         var board = H("A♦ K♦ 7♥ 3♣ 9♠");
 
         // Seat 0's view and a watcher's: the others' holes changed, the turn and the river changed — the flop kept.
-        var played = await PlayAsync(holes, board);
-        var otherCards = await PlayAsync([holes[0], H("Q♣ J♣"), H("5♦ 4♦")], [.. board[..3], .. H("2♠ 8♥")]);
+        var played = await PlayAsync(holes, board, wire);
+        var otherCards = await PlayAsync([holes[0], H("Q♣ J♣"), H("5♦ 4♦")], [.. board[..3], .. H("2♠ 8♥")], wire);
         foreach (var player in new long[] { 1001, 1004 })
         {
             var (before, after) = (played[player], otherCards[player]);
@@ -209,16 +212,16 @@ public sealed class PokerTableRunTests
         }
 
         // 1002's view: only the river changed — the same up to the river, its own cards the same.
-        var riverChanged = await PlayAsync(holes, [.. board[..4], 8]);
+        var riverChanged = await PlayAsync(holes, [.. board[..4], 8], wire);
         var own = played[1002];
         var riverAt = own.FindIndex(frame => Cmd(frame) == PokerWire.NewStreet && Cards(Body(frame)["cmc"]).Length == 5);
         Assert.True(riverAt > 10);
         Assert.Equal(own.Take(riverAt).Select(Text), riverChanged[1002].Take(riverAt).Select(Text));
         Assert.NotEqual(Text(own[riverAt]), Text(riverChanged[1002][riverAt]));
 
-        static async Task<Dictionary<long, List<JsonNode>>> PlayAsync(int[][] holes, int[] board)
+        static async Task<Dictionary<long, List<JsonNode>>> PlayAsync(int[][] holes, int[] board, TableWireKind wire)
         {
-            await using var world = await WorldAsync(Dealing(holes, board, button: 0));
+            await using var world = await WorldAsync(Dealing(holes, board, button: 0), wire: wire);
             var seats = new Dictionary<long, TestSeat>();
             foreach (var player in new long[] { 1001, 1002, 1003, 1004 })
             {
@@ -259,19 +262,28 @@ public sealed class PokerTableRunTests
 
     private const int RoundsATable = 4;
 
-    [Fact]
-    public async Task Rounds_at_random_tell_each_socket_only_the_cards_it_may_see_and_pay_what_the_rules_say()
+    /// <summary>
+    /// On Sunwin's wire and on the generation-B wire, whose frames the scan also holds to that wire's own shape (docs/cong/go88/HOP-DONG-POKER.md
+    /// §4-§9): pots counted from 1, a <c>tP</c> / <c>fP</c> of nobody (<c>{uid:""}</c>) wherever Sunwin's leaves one out, <c>iw</c> on every
+    /// result row, a board array on every 202 of a running round, no avatar, and a seat's own row dealt in only with its cards.
+    /// </summary>
+    [Theory]
+    [InlineData(TableWireKind.Sunwin)]
+    [InlineData(TableWireKind.GenerationB)]
+    public async Task Rounds_at_random_tell_each_socket_only_the_cards_it_may_see_and_pay_what_the_rules_say(TableWireKind wire)
     {
         var seen = new Dictionary<string, int>();
         for (var table = 0; table < Tables; table++)
         {
-            await using var run = await RandomTable.OpenAsync(20261029 + table, seen);
+            await using var run = await RandomTable.OpenAsync(20261029 + table, seen, wire);
             await run.PlayAsync(RoundsATable);
         }
 
         // The run reached what it is meant to reach.
         Assert.True(seen.GetValueOrDefault("round") >= Tables * 2, $"{seen.GetValueOrDefault("round")} rounds settled");
-        foreach (var what in new[] { "showdown", "alone", "side pot", "split", "run-out", "river", "machine", "resume", "viewer joined", "refused", "top-up", "watcher's board" })
+        string[] reached = ["showdown", "alone", "side pot", "split", "run-out", "river", "machine", "resume", "viewer joined", "refused", "top-up", "watcher's board"];
+        string[] generationB = ["street of nobody", "result of nobody"];
+        foreach (var what in wire == TableWireKind.GenerationB ? [.. reached, .. generationB] : reached)
         {
             Assert.True(seen.GetValueOrDefault(what) > 0, $"no table saw a {what}");
         }
@@ -283,25 +295,27 @@ public sealed class PokerTableRunTests
         private readonly TableWorld _world;
         private readonly Random _random;
         private readonly Dictionary<string, int> _seen;
+        private readonly TableWireKind _wire;
         private readonly Dictionary<long, TestSeat> _current = [];
         private readonly List<(long Player, TestSeat Seat)> _sockets = [];
         private readonly Dictionary<RecordingWatch, int> _scanned = [];
         private long _total;
         private long _nextPlayer = 2_000;
 
-        private RandomTable(TableWorld world, Random random, Dictionary<string, int> seen)
+        private RandomTable(TableWorld world, Random random, Dictionary<string, int> seen, TableWireKind wire)
         {
             _world = world;
             _random = random;
             _seen = seen;
+            _wire = wire;
             _total = world.Store.Total;
         }
 
-        public static async Task<RandomTable> OpenAsync(int seed, Dictionary<string, int> seen)
+        public static async Task<RandomTable> OpenAsync(int seed, Dictionary<string, int> seen, TableWireKind wire)
         {
             var random = new Random(seed);
-            var world = await WorldAsync(new SeededDraws(seed), seats: random.Next(2) == 0 ? 5 : 9);
-            var table = new RandomTable(world, random, seen);
+            var world = await WorldAsync(new SeededDraws(seed), seats: random.Next(2) == 0 ? 5 : 9, wire);
+            var table = new RandomTable(world, random, seen, wire);
             for (var i = 2 + random.Next(Math.Min(world.Places, 6) - 1); i > 0; i--)
             {
                 await table.SitAsync();
@@ -456,7 +470,7 @@ public sealed class PokerTableRunTests
                 var turn = _current.Values
                     .SelectMany(seat => seat.Watch.Frames.Where(frame => Cmd(frame) is PokerWire.Turn or PokerWire.NewStreet or PokerWire.Deal).TakeLast(1))
                     .LastOrDefault() is { } last ? Body(last)["tP"]?["uid"]?.GetValue<string>() : null;
-                if (turn is not null && _random.Next(10) < 8 && _current.ContainsKey(long.Parse(turn, CultureInfo.InvariantCulture)))
+                if (turn is { Length: > 0 } && _random.Next(10) < 8 && _current.ContainsKey(long.Parse(turn, CultureInfo.InvariantCulture)))
                 {
                     player = long.Parse(turn, CultureInfo.InvariantCulture);
                 }
@@ -543,6 +557,7 @@ public sealed class PokerTableRunTests
             }
 
             var text = Text(frame);
+            WireShape(receiver, body);
             switch (Cmd(frame))
             {
                 case PokerWire.Deal:
@@ -571,7 +586,7 @@ public sealed class PokerTableRunTests
                     return turned;
                 case PokerWire.NewStreet:
                     Assert.Null(body["cs"]);
-                    if (body["tP"] is null)
+                    if (Nobody(body["tP"]))
                     {
                         Saw("run-out");
                     }
@@ -579,7 +594,7 @@ public sealed class PokerTableRunTests
                     return Turned(Cards(body["cmc"]), truth, turned, atLeast: true);
                 case PokerWire.Finish:
                     var finalBoard = Cards(body["cmc"]);
-                    foreach (var row in body["ps"]!.AsArray().Append(body["fP"]).OfType<JsonObject>())
+                    foreach (var row in body["ps"]!.AsArray().Append(body["fP"]).OfType<JsonObject>().Where(row => !Nobody(row)))
                     {
                         var uid = Uid(row);
                         if (row["cs"] is { } cards)
@@ -611,6 +626,84 @@ public sealed class PokerTableRunTests
                     Assert.DoesNotContain("\"cmc\"", text, StringComparison.Ordinal);
                     Assert.DoesNotContain("\"ph\"", text, StringComparison.Ordinal);
                     return turned;
+            }
+        }
+
+        /// <summary>A <c>tP</c> or <c>fP</c> that names no seat: left out on Sunwin's wire, <c>{uid:""}</c> on the generation-B wire.</summary>
+        private static bool Nobody(JsonNode? player) => player is null || (player is JsonObject named && named["uid"]?.GetValue<string>() == "");
+
+        /// <summary>
+        /// The frame as its wire spells it (docs/cong/go88/HOP-DONG-POKER.md §4-§9). Both wires: the pots by place, from 0 on Sunwin's and
+        /// from 1 on the generation-B wire. The generation-B wire only: <c>tP</c> on every 750, <c>tP</c> and <c>fP</c> on every 753,
+        /// <c>fP</c> on every 752 — <c>{uid:""}</c> where nobody is named, and Sunwin's leaves them out —; <c>iw</c> on every result row,
+        /// its net above 0; on every 202 rows with no avatar, a board array while a round runs, and the receiver's own row dealt in only
+        /// with its cards. Sunwin's wire has none of <c>iw</c>, <c>{uid:""}</c>.
+        /// </summary>
+        private void WireShape(long receiver, JsonObject body)
+        {
+            var generationB = _wire == TableWireKind.GenerationB;
+            if (body["pots"] is JsonArray pots)
+            {
+                Assert.Equal(Enumerable.Range(generationB ? 1 : 0, pots.Count).Select(id => (long)id), pots.Select(pot => (long)pot!["id"]!));
+            }
+
+            var text = Text(body);
+            if (!generationB)
+            {
+                Assert.DoesNotContain("\"iw\"", text, StringComparison.Ordinal);
+                Assert.DoesNotContain("\"uid\":\"\"", text, StringComparison.Ordinal);
+                return;
+            }
+
+            switch ((long?)body["cmd"])
+            {
+                case PokerWire.Deal:
+                    Assert.IsType<JsonObject>(body["tP"]);
+                    break;
+                case PokerWire.NewStreet:
+                    Assert.IsType<JsonObject>(body["tP"]);
+                    Assert.IsType<JsonObject>(body["fP"]);
+                    if (Nobody(body["fP"]))
+                    {
+                        Assert.True(Nobody(body["tP"]), "a 753 with no move names somebody to act");
+                        Saw("street of nobody");
+                    }
+
+                    break;
+                case PokerWire.Finish:
+                    Assert.IsType<JsonObject>(body["fP"]);
+                    if (Nobody(body["fP"]))
+                    {
+                        Saw("result of nobody");
+                    }
+
+                    foreach (var row in body["ps"]!.AsArray().Append(body["fP"]).OfType<JsonObject>().Where(row => !Nobody(row)))
+                    {
+                        Assert.Equal((long)row["mX"]! > 0, (bool)row["iw"]!);
+                    }
+
+                    break;
+                case TableWire.Snapshot:
+                    var playing = (long)body["gS"]! == PokerWire.PlayingState;
+                    Assert.True(!playing || body["cmc"] is JsonArray, "a 202 of a running round with no board array");
+                    foreach (var row in body["ps"]!.AsArray().OfType<JsonObject>())
+                    {
+                        Assert.Equal("", (string)row["a"]!);
+                        if (Uid(row) == receiver && (bool)row["pi"]!)
+                        {
+                            Assert.IsType<JsonArray>(row["cs"]);
+                        }
+                    }
+
+                    if (playing && body["re"] is null && body["D"] is null)
+                    {
+                        // A 202 that tells no round: nobody dealt in, no board.
+                        Assert.All(body["ps"]!.AsArray(), row => Assert.False((bool)row!["pi"]!));
+                        Assert.Empty(body["cmc"]!.AsArray());
+                        Saw("plain 202 of a round");
+                    }
+
+                    break;
             }
         }
 

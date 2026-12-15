@@ -73,7 +73,7 @@ public sealed class SteerableGamesTests
     [Fact]
     public void Poker_strengths_compare_exactly_as_the_final_hands_do_at_a_showdown()
     {
-        var game = new PokerGame();
+        var game = new PokerGame(global::Platform.Protocol.Tables.TableWireKind.Sunwin);
         var request = new DealRequest([new(0, 1), new(1, 2), new(3, 3), new(4, 4), new(6, 5), new(8, 6)], 1_000, Memory: null) { Chips = [50_000, 50_000, 50_000, 50_000, 50_000, 50_000] };
         var compared = 0;
         for (var seed = 1; seed <= 400; seed++)
@@ -151,7 +151,7 @@ public sealed class SteerableGamesTests
     [Fact]
     public void The_admin_page_offers_exactly_the_named_hands_each_game_knows()
     {
-        ITableGame[] games = [new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new SamLocGame(global::Games.SamLoc.SamLocVariants.FoursOnlyGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new MauBinhGame(global::Games.MauBinh.MauBinhVariants.FlatScoopsGameId), new LiengGame(), new PokerGame(), new XiToGame(), new PhomGame(global::Games.Phom.PhomVariants.FlatEatsGameId)];
+        ITableGame[] games = [new TienLenGame(global::Games.TienLen.TienLenVariants.LightBombsGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new SamLocGame(global::Games.SamLoc.SamLocVariants.FoursOnlyGameId, global::Platform.Protocol.Tables.TableWireKind.Sunwin), new MauBinhGame(global::Games.MauBinh.MauBinhVariants.FlatScoopsGameId), new LiengGame(), new PokerGame(global::Platform.Protocol.Tables.TableWireKind.Sunwin), new XiToGame(), new PhomGame(global::Games.Phom.PhomVariants.FlatEatsGameId)];
 
         Assert.Equal(games.Select(game => (short)game.GameId).Order(), CardDealAdmin.NamedHands.Keys.Order());
         foreach (var game in games)
@@ -168,8 +168,8 @@ public sealed class SteerableGamesTests
         "MauBinh" => (new MauBinhGame(global::Games.MauBinh.MauBinhVariants.FlatScoopsGameId), new DealRequest([new(0, 1), new(1, 2), new(2, 3), new(3, 4)], 1_000, Memory: null)),
         "Lieng" => (new LiengGame(), new DealRequest([new(0, 1), new(2, 2), new(4, 3)], 1_000, Memory: null) { Chips = [10_000, 10_000, 10_000] }),
         "Phom" => (new PhomGame(global::Games.Phom.PhomVariants.FlatEatsGameId), new DealRequest([new(0, 1), new(1, 2), new(2, 3), new(3, 4)], 1_000, Memory: null)),
-        "Poker" => (new PokerGame(), new DealRequest([new(0, 1), new(2, 2), new(4, 3)], 1_000, Memory: null) { Chips = [40_000, 2_000, 200_000] }),
-        "PokerAfter" => (new PokerGame(), new DealRequest([new(1, 1), new(5, 2)], 1_000, new PokerMemory(5)) { Chips = [40_000, 40_000] }),
+        "Poker" => (new PokerGame(global::Platform.Protocol.Tables.TableWireKind.Sunwin), new DealRequest([new(0, 1), new(2, 2), new(4, 3)], 1_000, Memory: null) { Chips = [40_000, 2_000, 200_000] }),
+        "PokerAfter" => (new PokerGame(global::Platform.Protocol.Tables.TableWireKind.Sunwin), new DealRequest([new(1, 1), new(5, 2)], 1_000, new PokerMemory(5)) { Chips = [40_000, 40_000] }),
         "XiTo" => (new XiToGame(), new DealRequest([new(0, 1), new(2, 2), new(4, 3)], 1_000, Memory: null) { Chips = [10_000, 2_000, 50_000] }),
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, "No such game."),
     };

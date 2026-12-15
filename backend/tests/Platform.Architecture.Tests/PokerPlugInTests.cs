@@ -19,11 +19,17 @@ public sealed partial class PokerPlugInTests
     private const string Frames = "backend/src/Platform.Protocol/Poker/";
     private const string Round = Game + "PokerRound.cs";
 
-    /// <summary>What a frame for ONE seat may be built from beside its seat's view: who sits where, the table's plain snapshot, a time. No card is in any of them.</summary>
-    private static readonly string[] BesideAView = ["ImmutableArray<DealtSeat>", "TableSnapshot", "TimeSpan"];
+    /// <summary>
+    /// What a frame for ONE seat may be built from beside its seat's view: who sits where, the table's plain snapshot, a time, and how
+    /// the table's wire draws its frames (<c>TableWireKind</c>, docs/cong/go88/HOP-DONG-POKER.md §0). No card is in any of them.
+    /// </summary>
+    private static readonly string[] BesideAView = ["ImmutableArray<DealtSeat>", "TableSnapshot", "TimeSpan", "TableWireKind"];
 
-    /// <summary>What a frame for EVERYBODY may hold: who sits where, the settlement's rows, the seat numbers of a deal, and the rules' own events of a move, a street and a round's end.</summary>
-    private static readonly string[] PublicValues = ["ImmutableArray<DealtSeat>", "ImmutableArray<SeatPayout>", "DealMarks", "SeatActed", "StreetDealt", "RoundFinished", "PublicView", "TableSnapshot", "TimeSpan"];
+    /// <summary>
+    /// What a frame for EVERYBODY may hold: who sits where, the settlement's rows, the seat numbers of a deal, the rules' own events of a
+    /// move, a street and a round's end, and how the table's wire draws its frames.
+    /// </summary>
+    private static readonly string[] PublicValues = ["ImmutableArray<DealtSeat>", "ImmutableArray<SeatPayout>", "DealMarks", "SeatActed", "StreetDealt", "RoundFinished", "PublicView", "TableSnapshot", "TimeSpan", "TableWireKind"];
 
     /// <summary>What only the rules make: how a round ended, and everything they say happened in one.</summary>
     private static readonly string[] MadeByTheRules = ["RoundOutcome", "RoundDealt", "SeatActed", "StreetDealt", "RoundFinished"];
@@ -152,7 +158,7 @@ public sealed partial class PokerPlugInTests
         Assert.Contains("setup.Deal.Seats.SequenceEqual(request.Seats.Select(dealt => dealt.Seat))", round, StringComparison.Ordinal);
         Assert.Equal(1, SeatsOfTheState().Count(round));
         Assert.Contains("foreach (var dealt in state.Seats)", round, StringComparison.Ordinal);
-        Assert.Contains("new DealFrame(Round.ViewOf(state, dealt.Seat), _seats)", round, StringComparison.Ordinal);
+        Assert.Contains("new DealFrame(Round.ViewOf(state, dealt.Seat), _seats, _wire)", round, StringComparison.Ordinal);
         Assert.Contains("new DealMarks(deal.Button, deal.SmallBlindSeat, deal.BigBlindSeat, deal.TurnSeat)", round, StringComparison.Ordinal);
 
         Assert.Equal(AskedOfTheRules, Asked().Matches(round).Select(found => $"{found.Groups["what"].Value}({found.Groups["of"].Value}"));

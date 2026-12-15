@@ -130,6 +130,56 @@ public sealed class PokerBotPlayerTests
         Assert.NotNull(bot.Want(Now + PokerClock.OneCard));
     }
 
+    /// <summary>
+    /// The generation-B wire names nobody to act with <c>{uid:""}</c> (docs/cong/go88/HOP-DONG-POKER.md §6, §8, §9): a turn of nobody ends
+    /// the turn of before — the bot's own call that closed the street and put the board running out is not its turn again —, a move of
+    /// nobody changes no seat, a result row of nobody is passed over, and nothing of it throws.
+    /// </summary>
+    [Fact]
+    public void On_the_generation_b_wire_a_turn_of_nobody_is_nobodys_and_the_bot_wants_nothing_while_the_board_runs_out()
+    {
+        const TableWireKind GenerationB = TableWireKind.GenerationB;
+        var bot = Bot();
+        bot.Read(Wire(PokerFrames.Snapshot(Table(TablePhase.Waiting, BuyIn) with { Wire = GenerationB }, 40 * Stake, 200 * Stake)));
+        bot.Read(Wire(PokerFrames.Deal(Trash, [Other, Me], Other, Other, Me, firstPlayerId: null, GenerationB)));
+        Assert.Contains("\"tP\":{\"uid\":\"\"}", Wire(PokerFrames.Deal(Trash, [Other, Me], Other, Other, Me, firstPlayerId: null, GenerationB)).ToJsonString(), StringComparison.Ordinal);
+        Assert.True(bot.InRound);
+        WantsNothing(bot, Now.AddMinutes(1));
+
+        // Its turn: it calls the other's all in, which closes the street — the flop is turned, and nobody is to act.
+        bot.Read(Wire(PokerFrames.Acted(new PokerMove(Other, PokerSeatStatus.AllIn, BuyIn, 0), Me, maxBet: BuyIn)));
+        var call = Assert.IsType<CardBotIntent>(bot.Want(Now));
+        bot.Sent(call, Now);
+        bot.Read(Wire(PokerFrames.Street(new PokerMove(Me, PokerSeatStatus.Call, BuyIn, 0), nextPlayerId: null, Flop, [2 * BuyIn], GenerationB)));
+        WantsNothing(bot, Now.AddMinutes(1));
+
+        // The turn and the river: no move, nobody to act.
+        bot.Read(Wire(PokerFrames.Street(closing: null, nextPlayerId: null, [.. Flop, 20], [2 * BuyIn], GenerationB)));
+        WantsNothing(bot, Now.AddMinutes(2));
+        bot.Read(Wire(PokerFrames.Street(closing: null, nextPlayerId: null, [.. Flop, 20, 21], [2 * BuyIn], GenerationB)));
+        WantsNothing(bot, Now.AddMinutes(3));
+        Assert.True(bot.InRound);
+
+        // The showdown after the run-out: fP names nobody; the rows say the chips.
+        bot.Read(Wire(PokerFrames.Finished(
+            last: null,
+            [new PokerSeatResult(Other, 0, 1_000_000, -BuyIn, new PokerShownHand(0, [1, 46], [1, 46, 8, 13, 30])), new PokerSeatResult(Me, 2 * BuyIn - 260, 1_000_000 + 2 * BuyIn - 260, BuyIn - 260, new PokerShownHand(1, Trash, [24, 6, 8, 13, 30]))],
+            [.. Flop, 20, 21],
+            [new PokerPot(2 * BuyIn, [Me])],
+            GenerationB)));
+        Assert.Equal((1, false), (bot.RoundsPlayed, bot.InRound));
+    }
+
+    /// <summary>
+    /// Nothing wanted at <paramref name="at"/>, nor once the street's cards have been turned on the page: a turn's first ask only starts the
+    /// wait for them (<c>Want</c>'s <c>_shownAt</c>), so one ask alone would read nothing from a bot that thinks it holds the turn.
+    /// </summary>
+    private static void WantsNothing(PokerBotPlayer bot, DateTimeOffset at)
+    {
+        Assert.Null(bot.Want(at));
+        Assert.Null(bot.Want(at + PokerClock.Flop));
+    }
+
     [Fact]
     public void Its_turn_is_near_the_end_only_on_the_river_once_every_other_seat_that_can_bet_has_moved_on_it()
     {
@@ -208,11 +258,14 @@ public sealed class PokerBotPlayerTests
 
     /// <summary>
     /// Whole rounds of the real game at tables of two to nine, short stacks and all-ins among them, every seat a bot told exactly what the
-    /// table tells that seat: at each decision its memory is what the rules' state says, and how every other seat has bet what a count
-    /// of the moves says. The rounds must have reached every street, all-ins and side pots, or they prove little.
+    /// table tells that seat — on Sunwin's wire and on the generation-B wire, whose run-outs name nobody to act (<c>{uid:""}</c>): at each
+    /// decision its memory is what the rules' state says, and how every other seat has bet what a count of the moves says; while the board
+    /// runs out no seat wants to move. The rounds must have reached every street, all-ins and side pots, or they prove little.
     /// </summary>
-    [Fact]
-    public void Every_seat_follows_the_whole_table_from_its_frames_as_the_rules_state_shows_it()
+    [Theory]
+    [InlineData(TableWireKind.Sunwin)]
+    [InlineData(TableWireKind.GenerationB)]
+    public void Every_seat_follows_the_whole_table_from_its_frames_as_the_rules_state_shows_it(TableWireKind wire)
     {
         var random = new Random(20261102);
         var (decisions, rivers, runOuts, sidePots, raises) = (0, 0, 0, 0, 0);
@@ -228,12 +281,12 @@ public sealed class PokerBotPlayerTests
             var bots = seats.ToDictionary(seat => seat, seat => new PokerBotPlayer(100 + seat, brains[seat], new CryptoShuffleSource(), BuyIn));
             foreach (var bot in bots.Values)
             {
-                bot.Read(Wire(PokerFrames.Snapshot(WaitingTable(seats, chips), 40 * Stake, 200 * Stake)));
+                bot.Read(Wire(PokerFrames.Snapshot(WaitingTable(seats, chips) with { Wire = wire }, 40 * Stake, 200 * Stake)));
             }
 
             var request = new DealRequest([.. seats.Select(seat => new DealtSeat(seat, 100 + seat))], Stake, Memory: null);
             var state = Round.Start(setup).State;
-            var step = Assert.IsType<RoundStep.Moved>(PokerRound.Dealt(request, setup).Begin());
+            var step = Assert.IsType<RoundStep.Moved>(PokerRound.Dealt(request, setup, wire).Begin());
             Tell(step, bots);
             var counted = new Counted(count);
             var now = Now;
@@ -241,6 +294,8 @@ public sealed class PokerBotPlayerTests
             {
                 if (state.Phase == RoundPhase.RunOut)
                 {
+                    // Nobody can bet: nobody is told to act, and no seat — not the one whose move closed the street — wants to.
+                    Assert.All(bots.Values, bot => WantsNothing(bot, now.AddSeconds(30)));
                     runOuts++;
                     state = Round.RunOut(state).State;
                     step = Assert.IsType<RoundStep.Moved>(step.Next.Elapsed(Assert.IsType<ClockRequest.For>(step.Clock).Token));

@@ -15,7 +15,8 @@ namespace Platform.GameHost.Games.Poker;
 /// own hole, who was dealt in and the blinds (750); every move, with the street's bet (751); a new street, the board and the pots (753); the
 /// round's end and each seat's chips after it (752); a refusal (1). It buys its chips when it has fewer than a big blind — below that a seat
 /// is not dealt — says "ready" when it is invited and has chips, and on its turn bets what its brain says, once, after the page has
-/// shown the cards a street turned.
+/// shown the cards a street turned. It reads both wires (docs/cong/go88/HOP-DONG-POKER.md): the generation-B pots counted from 1 sum as
+/// Sunwin's, a <c>tP</c> or <c>fP</c> of <c>{uid:""}</c> names nobody, and <c>iw</c> is not read.
 /// <para>
 /// Its bets come from the super-expert, on the whole truth its table shows it (<see cref="See"/>; docs/THIET-KE-BOT-GAME-BAI.md §4.9): every
 /// hole, and whether the round is one to give away. Without a truth that fits what its frames say — one the seat's queue dropped — it
@@ -291,7 +292,7 @@ internal sealed class PokerBotPlayer(long playerId, ISeatBrain brain, IShuffleSo
             _seats[uid] = new SeatInRound(chips - blind, blind, Folded: false);
         }
 
-        _turn = payload["tP"] is JsonObject first ? Text(first["uid"]) : null;
+        _turn = TurnOf(payload);
         NewTurn(TimeSpan.Zero);
     }
 
@@ -330,7 +331,7 @@ internal sealed class PokerBotPlayer(long playerId, ISeatBrain brain, IShuffleSo
             _maxBet = maxBet;
         }
 
-        _turn = payload["tP"] is JsonObject next ? Text(next["uid"]) : null;
+        _turn = TurnOf(payload);
         _answerAwaited = false;
         NewTurn(TimeSpan.Zero);
     }
@@ -348,7 +349,7 @@ internal sealed class PokerBotPlayer(long playerId, ISeatBrain brain, IShuffleSo
             _seats[uid] = _seats[uid] with { StreetBet = 0, Acted = false };
         }
 
-        _turn = payload["tP"] is JsonObject next ? Text(next["uid"]) : null;
+        _turn = TurnOf(payload);
         _answerAwaited = false;
         NewTurn(_board.Length - before >= PokerWire.FlopSize ? PokerClock.Flop : PokerClock.OneCard);
     }
@@ -451,6 +452,11 @@ internal sealed class PokerBotPlayer(long playerId, ISeatBrain brain, IShuffleSo
     }
 
     private static CardBotIntent Intent(string key, long command, JsonObject body, CardBotEffort effort) => new(key, command, body, CardBotPace.Move, effort);
+
+    // Who holds the turn a 750, 751 or 753 gives: nobody when tP is not told (Sunwin's wire) or names nobody — the generation-B
+    // wire's {uid:""} while the board runs out (docs/cong/go88/HOP-DONG-POKER.md §6, §8). Either way the turn of before is over.
+    private static string? TurnOf(JsonObject payload) =>
+        payload["tP"] is JsonObject turn && Text(turn["uid"]) is { Length: > 0 } uid ? uid : null;
 
     private static long PotsIn(JsonObject payload) =>
         (payload["pots"] as JsonArray ?? []).OfType<JsonObject>().Sum(pot => TryInteger(pot["m"], out var amount) ? amount : 0);

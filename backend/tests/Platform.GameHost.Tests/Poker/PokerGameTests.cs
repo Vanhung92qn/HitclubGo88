@@ -28,7 +28,7 @@ public sealed class PokerGameTests
     private static readonly DealRequest Request = new DealRequest([new(0, 1001), new(2, 1002), new(4, 1003)], Stake, Memory: null) { Chips = [10_000, 5_000, 3_000] };
 
     private static RoundStep.Moved Begun(DealRequest? request = null) =>
-        Assert.IsType<RoundStep.Moved>(new PokerGame().Deal(request ?? Request, Dealing([Aces, Kings, Sevens], Board, button: 0)).Begin());
+        Assert.IsType<RoundStep.Moved>(new PokerGame(TableWireKind.Sunwin).Deal(request ?? Request, Dealing([Aces, Kings, Sevens], Board, button: 0)).Begin());
 
     private static ClockToken Token(RoundStep.Moved step) => Assert.IsType<ClockRequest.For>(step.Clock).Token;
 
@@ -57,7 +57,7 @@ public sealed class PokerGameTests
     [Fact]
     public void Its_tables_are_the_owners_decisions()
     {
-        var game = new PokerGame();
+        var game = new PokerGame(TableWireKind.Sunwin);
         var rules = game.Rules;
 
         Assert.Equal(6, game.GameId);
@@ -76,7 +76,7 @@ public sealed class PokerGameTests
     [Fact]
     public void The_button_passes_to_the_next_seat_dealt_in_and_the_blinds_follow_it()
     {
-        var game = new PokerGame();
+        var game = new PokerGame(TableWireKind.Sunwin);
         Assert.Equal("""{"previousButton":null}""", game.ParametersOf(Request));
         Assert.Equal("""{"previousButton":0}""", game.ParametersOf(Request with { Memory = new PokerMemory(0) }));
         Assert.Throws<ArgumentException>(() => game.ParametersOf(Request with { Memory = "a round was dealt here" }));
@@ -100,7 +100,7 @@ public sealed class PokerGameTests
             Told(headsUp.Tell[^1]));
 
         static RoundStep.Moved Deal(PokerMemory memory) =>
-            Assert.IsType<RoundStep.Moved>(new PokerGame().Deal(Request with { Memory = memory }, Dealing([Aces, Kings, Sevens], Board)).Begin());
+            Assert.IsType<RoundStep.Moved>(new PokerGame(TableWireKind.Sunwin).Deal(Request with { Memory = memory }, Dealing([Aces, Kings, Sevens], Board)).Begin());
     }
 
     [Fact]
@@ -242,7 +242,7 @@ public sealed class PokerGameTests
         // Heads-up: 2001 (1,000 chips) has the button and the small blind; 2002 (600) the big blind, which puts all in.
         var request = new DealRequest([new(1, 2001), new(3, 2002)], Stake, Memory: null) { Chips = [1_000, 600] };
         var board = H("2♣ 7♦ 9♠ J♥ 4♣");
-        var begun = Assert.IsType<RoundStep.Moved>(new PokerGame().Deal(request, Dealing([Aces, Kings], board, button: 0)).Begin());
+        var begun = Assert.IsType<RoundStep.Moved>(new PokerGame(TableWireKind.Sunwin).Deal(request, Dealing([Aces, Kings], board, button: 0)).Begin());
         Assert.Equal(
             """seat 1: [5,{"cmd":750,"cs":[0,3],"lpi":["2001","2002"],"tP":{"uid":"2001"},"D":"2001","sb":{"uid":"2001"},"bb":{"uid":"2002"}}]""",
             Told(begun.Tell[0]));
@@ -323,7 +323,7 @@ public sealed class PokerGameTests
     public void A_seat_that_comes_back_while_the_board_runs_out_has_no_bar_to_run()
     {
         var request = new DealRequest([new(1, 2001), new(3, 2002)], Stake, Memory: null) { Chips = [1_000, 600] };
-        var begun = Assert.IsType<RoundStep.Moved>(new PokerGame().Deal(request, Dealing([Aces, Kings], H("2♣ 7♦ 9♠ J♥ 4♣"), button: 0)).Begin());
+        var begun = Assert.IsType<RoundStep.Moved>(new PokerGame(TableWireKind.Sunwin).Deal(request, Dealing([Aces, Kings], H("2♣ 7♦ 9♠ J♥ 4♣"), button: 0)).Begin());
         var flop = Move(Move(Move(begun, 1, PokerWire.Call), 3, PokerWire.Raise, Raise(400)), 1, PokerWire.Call);
         var table = PokerTables.Of(
             Stake,
@@ -341,7 +341,7 @@ public sealed class PokerGameTests
     [Fact]
     public void The_tables_snapshot_draws_chips_and_the_main_balance_with_them_and_a_round_with_nothing_of_it()
     {
-        var game = new PokerGame();
+        var game = new PokerGame(TableWireKind.Sunwin);
 
         // Waiting: m the chips, rM the main balance and the chips, gS 1, the countdown's rmT, the buy-in's bounds.
         var waiting = new TableSnapshot(
@@ -381,7 +381,7 @@ public sealed class PokerGameTests
     [Fact]
     public void A_set_hand_reads_the_final_hand_with_the_whole_board_as_the_showdown_compares_it()
     {
-        var game = new PokerGame();
+        var game = new PokerGame(TableWireKind.Sunwin);
         var drawn = game.Draw(Request, Dealing([Aces, Kings, Sevens], Board, button: 0));
 
         // Three aces over three kings over a pair: the strengths order as the showdown does.
@@ -419,7 +419,7 @@ public sealed class PokerGameTests
         var finished = 0;
         for (var round = 0; round < 300; round++)
         {
-            ITableRound current = new PokerGame().Deal(Request, new SeededDraws(round)).Begin() is RoundStep.Moved begun ? begun.Next : throw new Xunit.Sdk.XunitException("no deal");
+            ITableRound current = new PokerGame(TableWireKind.Sunwin).Deal(Request, new SeededDraws(round)).Begin() is RoundStep.Moved begun ? begun.Next : throw new Xunit.Sdk.XunitException("no deal");
             ClockToken? token = new ClockToken(1);
             for (var step = 0; step < 300; step++)
             {

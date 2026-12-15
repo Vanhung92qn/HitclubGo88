@@ -138,7 +138,8 @@ internal static class CardTableHosting
             services.AddSingleton<ITableGame>(new PhomGame(variant.GameId));
         }
 
-        services.AddSingleton<ITableGame, PokerGame>();
+        // Sunwin's 6, and Hitclub's and Go88's 6 (the same rules: docs/cong/SO-LUAT-NHOM-A.md §15), its frames drawn for the host's wire.
+        services.AddSingleton<ITableGame>(new PokerGame(wire));
         services.AddSingleton<ITableGame, XiToGame>();
         services.AddSingleton(TablePolicy.Default);
         services.AddSingleton<TableMetrics>();

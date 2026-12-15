@@ -27,7 +27,10 @@ internal static class PokerKit
     /// <paramref name="board"/>, and, when <paramref name="button"/> is given, <c>Deal.ChooseButton</c> put the button on
     /// the seat at that index of the deal (a table's first round).
     /// </summary>
-    public static IRandomSource Dealing(int[][] holes, int[] board, int? button = null)
+    public static IRandomSource Dealing(int[][] holes, int[] board, int? button = null) => new Draws(DrawsOf(holes, board, button));
+
+    /// <summary>The answers <see cref="Dealing"/> scripts, in order.</summary>
+    public static int[] DrawsOf(int[][] holes, int[] board, int? button = null)
     {
         var deck = Enumerable.Range(0, 52).ToArray();
         var draws = new List<int>();
@@ -45,7 +48,7 @@ internal static class PokerKit
             draws.Add(index);
         }
 
-        return new Draws([.. draws]);
+        return [.. draws];
     }
 
     /// <summary>The body of a server frame <c>[5, {…}]</c>.</summary>
@@ -68,6 +71,33 @@ internal static class PokerKit
             Assert.InRange(draw, 0, exclusiveUpperBound - 1);
             return draw;
         }
+    }
+}
+
+/// <summary>
+/// The deals of Poker a test plans for a whole host (<see cref="PokerKit.DrawsOf"/>): each answer exactly the one scripted, within
+/// its bound; <see cref="Left"/> says whether a planned deal is still to be drawn.
+/// </summary>
+internal sealed class PlannedPokerDeals : IRandomSource
+{
+    private readonly Queue<int> _draws = new();
+
+    public int Left => _draws.Count;
+
+    public void Plan(int[][] holes, int[] board, int? button = null)
+    {
+        foreach (var draw in PokerKit.DrawsOf(holes, board, button))
+        {
+            _draws.Enqueue(draw);
+        }
+    }
+
+    public int NextBelow(int exclusiveUpperBound)
+    {
+        Assert.True(_draws.Count > 0, "The deal drew more than the plan holds.");
+        var draw = _draws.Dequeue();
+        Assert.InRange(draw, 0, exclusiveUpperBound - 1);
+        return draw;
     }
 }
 

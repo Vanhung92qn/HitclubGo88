@@ -648,12 +648,14 @@ public sealed partial class CardBotTableTests
     }
 
     /// <param name="skill">2 the baseline · 3 the expert, reading every seat's bets from the real frames (the fallback of the brain that sees).</param>
+    /// <param name="wire">The host's wire: the bots read the frames of either (docs/cong/go88/HOP-DONG-POKER.md).</param>
     [Theory]
-    [InlineData(2)]
-    [InlineData(3)]
-    public async Task At_a_poker_table_the_bots_book_the_table_buy_their_chips_bet_and_leave_with_them_once_the_round_is_settled(short skill)
+    [InlineData(2, TableWireKind.Sunwin)]
+    [InlineData(3, TableWireKind.Sunwin)]
+    [InlineData(3, TableWireKind.GenerationB)]
+    public async Task At_a_poker_table_the_bots_book_the_table_buy_their_chips_bet_and_leave_with_them_once_the_round_is_settled(short skill, TableWireKind wire)
     {
-        await using var world = await World.StartAsync(new PokerGame(), new PokerBotGame(), seats: 5);
+        await using var world = await World.StartAsync(new PokerGame(wire), new PokerBotGame(), seats: 5, wire: wire);
         var person = await world.JoinAsync(Person);
         var tableId = person.Binding.TableId;
         foreach (var bot in Bots)
@@ -694,7 +696,7 @@ public sealed partial class CardBotTableTests
     [Fact]
     public async Task A_poker_bot_at_the_longest_it_may_think_still_moves_before_the_tables_clock()
     {
-        await using var world = await World.StartAsync(new PokerGame(), new PokerBotGame(), seats: 5);
+        await using var world = await World.StartAsync(new PokerGame(TableWireKind.Sunwin), new PokerBotGame(), seats: 5);
         var person = await world.JoinAsync(Person);
         foreach (var bot in Bots)
         {
@@ -722,7 +724,7 @@ public sealed partial class CardBotTableTests
     [Fact]
     public async Task At_a_poker_pool_the_bots_buy_their_chips_and_hold_a_staged_round_on_the_river()
     {
-        await using var world = await World.StartAsync(new PokerGame(), new PokerBotGame(), seats: 5);
+        await using var world = await World.StartAsync(new PokerGame(TableWireKind.Sunwin), new PokerBotGame(), seats: 5);
         world.FundBots(40);
         var coins = world.Store.Total;
         var director = world.Director(botsPerTable: 3, listPeak: 40, reserve: 40, onlyStake: 100);
@@ -1095,7 +1097,7 @@ public sealed partial class CardBotTableTests
         private readonly Dictionary<long, Session> _sessions = [];
         private long _lastLogin = 100;
 
-        private World(ITableGame game, ICardBotGame botGame, int seats, IRandomSource random, TableDealer? dealer)
+        private World(ITableGame game, ICardBotGame botGame, int seats, IRandomSource random, TableDealer? dealer, TableWireKind wire)
         {
             Time = new StagedClock(new DateTimeOffset(2026, 10, 28, 9, 0, 0, TimeSpan.Zero));
             _game = game;
@@ -1114,7 +1116,7 @@ public sealed partial class CardBotTableTests
             var metrics = new TableMetrics(_meters);
             var services = new TableServices(Store, Ids, Clock, random, writes, RetryJitter.None, Time, TablePolicy.Default, metrics, Log)
             {
-                Wire = global::Platform.Protocol.Tables.TableWireKind.Sunwin,
+                Wire = wire,
                 ChatLine = TaiXiuChatCommand.Line,
                 GameIsOpen = _ => GameOpen,
                 Dealer = dealer ?? TableDealer.Plain,
@@ -1144,9 +1146,10 @@ public sealed partial class CardBotTableTests
 
         /// <param name="random">The tables' source: the deals', and the rooms' draw between a held table and one that waits.</param>
         /// <param name="dealer">The tables' dealer, when a test has levers on the deal.</param>
-        public static async Task<World> StartAsync(ITableGame game, ICardBotGame botGame, int seats, IRandomSource? random = null, TableDealer? dealer = null)
+        /// <param name="wire">The host's wire: Sunwin's unless a test names the generation-B wire (and gives a game drawn for it).</param>
+        public static async Task<World> StartAsync(ITableGame game, ICardBotGame botGame, int seats, IRandomSource? random = null, TableDealer? dealer = null, TableWireKind wire = TableWireKind.Sunwin)
         {
-            var world = new World(game, botGame, seats, random ?? new CryptoRandomSource(), dealer);
+            var world = new World(game, botGame, seats, random ?? new CryptoRandomSource(), dealer, wire);
             await StagedClock.InRealTimeAsync(() => world.Ids.Left >= RoundIdPool.Block, () => "The pool of round ids was never filled.");
             return world;
         }

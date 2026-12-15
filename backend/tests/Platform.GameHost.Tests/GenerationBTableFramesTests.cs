@@ -3,6 +3,7 @@ using Games.SamLoc;
 using Games.TienLen;
 using Platform.GameHost.Realtime;
 using Platform.GameHost.Realtime.Dialects;
+using Platform.Protocol.Poker;
 using Platform.Protocol.SamLoc;
 using Platform.Protocol.Tables;
 using Platform.Protocol.TienLen;
@@ -179,6 +180,18 @@ public sealed class GenerationBTableFramesTests
         Assert.Null(sunwin.ClientOf(TienLenVariants.HeavyBombsGameId));
         Assert.Null(sunwin.ClientOf(TienLenVariants.StakeMultiplesGameId));
         Assert.Null(sunwin.CanonicalOf(StakeMultiplesWire.GameId));
+    }
+
+    [Fact]
+    public void The_generation_b_wire_names_poker_6_by_the_clients_6_whose_rules_are_sunwins()
+    {
+        // Poker's pictures and Sunwin's rules match (docs/cong/SO-LUAT-NHOM-A.md §15): the client's 6 (GAME.POKER, MessageCardGameHandler.ts:86
+        // at Go88) is the canonical 6 both ways — the same game as Sunwin's 6, on its own wire.
+        var genB = SocketDialects.SimmsJsonTables;
+        Assert.Equal(PokerWire.GameId, genB.CanonicalOf(6));
+        Assert.Equal(6, genB.ClientOf(PokerWire.GameId));
+        Assert.Equal(6, PokerWire.GameId);
+        Assert.Equal(PokerWire.GameId, SocketDialects.SunwinTables.CanonicalOf(6));
     }
 
     [Fact]

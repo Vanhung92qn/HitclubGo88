@@ -23,6 +23,13 @@ namespace Platform.Protocol.Poker;
 /// never a difference. A 752 goes once the settlement is committed and says what it wrote. Every amount is an integer a
 /// JavaScript number holds exactly.</para>
 /// <para>Cards go on the wire in the order given: the client shows a hole and the board as they arrive.</para>
+/// <para>THE GENERATION-B WIRE (Hitclub, Go88: <see cref="TableWireKind.GenerationB"/>; docs/cong/go88/HOP-DONG-POKER.md §0, §4-§9). Its page
+/// runs every frame without a <c>try</c> and reads <c>tP.uid</c>, <c>fP.pS</c> unchecked (PokerController.ts:299, :329-335, :345 at Go88), so
+/// where Sunwin leaves out <c>tP</c> or <c>fP</c> — nobody to act at a 750, a street the board runs out on, a round that ran out to its
+/// end — this wire sends <c>{uid:""}</c>, which names no seat. It counts the pots from 1 (<c>id − 1</c> is the pot's place, :906, :951,
+/// :1038), marks each result row won or lost (<c>iw</c>, :1117-1124), and draws a 202 of a running round with a board array and, on the
+/// receiver's own row, cards wherever <c>pi</c> is set (:180-181, :273): a 202 that cannot tell the round draws nobody dealt in and no
+/// board. <c>re</c> stays 1: the page reads it as truthy (:190). Every other byte is Sunwin's; the overloads without a wire are Sunwin's.</para>
 /// </remarks>
 public static class PokerFrames
 {
@@ -35,8 +42,16 @@ public static class PokerFrames
     /// itself (PFS:2086-2093) —, <c>tP</c> the first to act, given its turn when the deal's animation is over; none when
     /// nobody can act. A 750 that finds the client playing makes it refresh (PMM:157).
     /// </summary>
-    public static JsonArray Deal(IReadOnlyList<int> hole, IReadOnlyList<long> dealtPlayerIds, long dealerId, long smallBlindId, long bigBlindId, long? firstPlayerId)
+    public static JsonArray Deal(IReadOnlyList<int> hole, IReadOnlyList<long> dealtPlayerIds, long dealerId, long smallBlindId, long bigBlindId, long? firstPlayerId) =>
+        Deal(hole, dealtPlayerIds, dealerId, smallBlindId, bigBlindId, firstPlayerId, TableWireKind.Sunwin);
+
+    /// <summary>
+    /// 750 as <paramref name="wire"/> spells it: on the generation-B wire nobody to act is <c>tP:{uid:""}</c> — its page gives the turn
+    /// to <c>tP.uid</c> once the deal is drawn and finds no seat by "" (docs/cong/go88/HOP-DONG-POKER.md §6).
+    /// </summary>
+    public static JsonArray Deal(IReadOnlyList<int> hole, IReadOnlyList<long> dealtPlayerIds, long dealerId, long smallBlindId, long bigBlindId, long? firstPlayerId, TableWireKind wire)
     {
+        var generationB = IsGenerationB(wire);
         ArgumentNullException.ThrowIfNull(hole);
         ArgumentNullException.ThrowIfNull(dealtPlayerIds);
         if (hole.Count is not (0 or PokerWire.HoleSize))
@@ -60,6 +75,10 @@ public static class PokerFrames
         if (firstPlayerId is { } firstId)
         {
             payload["tP"] = Player(firstId);
+        }
+        else if (generationB)
+        {
+            payload["tP"] = Nobody();
         }
 
         payload["D"] = TableWire.Uid(dealerId);
@@ -97,8 +116,17 @@ public static class PokerFrames
     /// bets into <c>pots</c> (what each holds now; a new <c>id</c> is a new pot). <c>tP</c> acts once the last new card has
     /// turned; none while the board runs out — the client then gives nobody a turn (probe P8).
     /// </summary>
-    public static JsonArray Street(PokerMove? closing, long? nextPlayerId, IReadOnlyList<int> board, IReadOnlyList<long> pots)
+    public static JsonArray Street(PokerMove? closing, long? nextPlayerId, IReadOnlyList<int> board, IReadOnlyList<long> pots) =>
+        Street(closing, nextPlayerId, board, pots, TableWireKind.Sunwin);
+
+    /// <summary>
+    /// 753 as <paramref name="wire"/> spells it. On the generation-B wire the pots count from 1, and a street the board runs out on
+    /// names nobody: <c>tP:{uid:""}</c> — the first, which the closing move turned, with that move as <c>fP</c>; every one after it
+    /// <c>fP:{uid:""}</c> as well (docs/cong/go88/HOP-DONG-POKER.md §8).
+    /// </summary>
+    public static JsonArray Street(PokerMove? closing, long? nextPlayerId, IReadOnlyList<int> board, IReadOnlyList<long> pots, TableWireKind wire)
     {
+        var generationB = IsGenerationB(wire);
         ArgumentNullException.ThrowIfNull(board);
         ArgumentNullException.ThrowIfNull(pots);
         if (board.Count is < PokerWire.FlopSize or > PokerWire.BoardSize)
@@ -111,14 +139,22 @@ public static class PokerFrames
         {
             payload["fP"] = MoveOf(closing);
         }
+        else if (generationB)
+        {
+            payload["fP"] = Nobody();
+        }
 
         if (nextPlayerId is { } next)
         {
             payload["tP"] = Player(next);
         }
+        else if (generationB)
+        {
+            payload["tP"] = Nobody();
+        }
 
         payload["cmc"] = Cards(board);
-        payload["pots"] = Pots(pots, minimumCount: 1, nameof(pots));
+        payload["pots"] = Pots(pots, minimumCount: 1, nameof(pots), FirstPotId(generationB));
         payload["mb"] = Int(0);
         return Extension(payload);
     }
@@ -130,8 +166,17 @@ public static class PokerFrames
     /// turned — all five at a showdown (the client draws what it lacks). <c>pots</c>: each pot, its amount and who takes it
     /// (<c>wns</c>, several when they split it) — the client sends a share of its chips to each.
     /// </summary>
-    public static JsonArray Finished(PokerLastMove? last, IReadOnlyList<PokerSeatResult> others, IReadOnlyList<int> board, IReadOnlyList<PokerPot> pots)
+    public static JsonArray Finished(PokerLastMove? last, IReadOnlyList<PokerSeatResult> others, IReadOnlyList<int> board, IReadOnlyList<PokerPot> pots) =>
+        Finished(last, others, board, pots, TableWireKind.Sunwin);
+
+    /// <summary>
+    /// 752 as <paramref name="wire"/> spells it. On the generation-B wire every result row says whether its seat won (<c>iw</c>, its net
+    /// above 0 — the page's sound of its own row, the same test as its win animation), the pots count from 1, and a round the board ran
+    /// out to its end has <c>fP:{uid:""}</c>, a row of nobody the page passes over (docs/cong/go88/HOP-DONG-POKER.md §9).
+    /// </summary>
+    public static JsonArray Finished(PokerLastMove? last, IReadOnlyList<PokerSeatResult> others, IReadOnlyList<int> board, IReadOnlyList<PokerPot> pots, TableWireKind wire)
     {
+        var generationB = IsGenerationB(wire);
         ArgumentNullException.ThrowIfNull(others);
         ArgumentNullException.ThrowIfNull(board);
         ArgumentNullException.ThrowIfNull(pots);
@@ -147,8 +192,12 @@ public static class PokerFrames
             ArgumentNullException.ThrowIfNull(last.Result);
             seen.Add(last.Result.PlayerId);
             var row = MoveOf(new PokerMove(last.Result.PlayerId, last.Status, last.StreetBet, last.Result.Chips));
-            Result(row, last.Result, board);
+            Result(row, last.Result, board, generationB);
             payload["fP"] = row;
+        }
+        else if (generationB)
+        {
+            payload["fP"] = Nobody();
         }
 
         var rows = new JsonArray();
@@ -161,7 +210,7 @@ public static class PokerFrames
             }
 
             var row = new JsonObject { ["uid"] = TableWire.Uid(other.PlayerId), ["m"] = Int(Amount(other.Chips, minimum: 0, nameof(others))) };
-            Result(row, other, board);
+            Result(row, other, board, generationB);
             rows.Add(row);
         }
 
@@ -176,6 +225,7 @@ public static class PokerFrames
         }
 
         var list = new JsonArray();
+        var firstId = FirstPotId(generationB);
         for (var i = 0; i < pots.Count; i++)
         {
             var pot = pots[i];
@@ -194,7 +244,7 @@ public static class PokerFrames
 
             list.Add(new JsonObject
             {
-                ["id"] = Int(i),
+                ["id"] = Int(firstId + i),
                 ["m"] = Int(Amount(pot.Amount, minimum: 1, nameof(pots))),
                 ["wns"] = winners,
             });
@@ -213,25 +263,37 @@ public static class PokerFrames
     /// drawn as it was dealt (<c>pi</c>, its chips of the deal, no bet), with no board, no marks and no pots — the 751s, 753s
     /// and the 752 that follow bring the page up to date (probe P7).
     /// </summary>
+    /// <remarks>
+    /// On the generation-B wire (<see cref="TableSnapshot.Wire"/>; docs/cong/go88/HOP-DONG-POKER.md §4) the page of a running round reads
+    /// <c>cmc.length</c>, and the cards of its own row wherever <c>pi</c> is set, unchecked (PokerController.ts:180-181 → :599, :273): this
+    /// frame, which tells no round, draws a board of none and nobody dealt in — the page watches, and its next 754 / 750 seats it.
+    /// </remarks>
     /// <param name="leastBuyIn"><c>mMBI</c>: the least a sitting with no chips buys. Above 0.</param>
     /// <param name="mostBuyIn"><c>MMBI</c>: the most a sitting holds after a buy-in. At least <paramref name="leastBuyIn"/>.</param>
     public static JsonArray Snapshot(TableSnapshot table, long leastBuyIn, long mostBuyIn)
     {
         ArgumentNullException.ThrowIfNull(table);
+        var generationB = IsGenerationB(table.Wire);
         BuyInBounds(leastBuyIn, mostBuyIn);
         var playing = table.Phase != TablePhase.Waiting;
         var rows = new JsonArray();
         foreach (var player in table.Players)
         {
-            rows.Add(SeatRow(player, playing && player.Dealt, inRound: null, hole: null));
+            rows.Add(SeatRow(player, playing && player.Dealt && !generationB, inRound: null, hole: null, generationB));
         }
 
-        return TableFrames.Snapshot(table, playing ? PokerWire.PlayingState : PokerWire.WaitingState, new JsonObject
+        var extras = new JsonObject
         {
             ["mMBI"] = Int(leastBuyIn),
             ["MMBI"] = Int(mostBuyIn),
             ["ps"] = rows,
-        });
+        };
+        if (playing && generationB)
+        {
+            extras["cmc"] = new JsonArray();
+        }
+
+        return TableFrames.Snapshot(table, playing ? PokerWire.PlayingState : PokerWire.WaitingState, extras);
     }
 
     /// <summary>
@@ -265,6 +327,7 @@ public static class PokerFrames
         ArgumentNullException.ThrowIfNull(round.Seats);
         ArgumentNullException.ThrowIfNull(round.Board);
         ArgumentNullException.ThrowIfNull(round.Pots);
+        var generationB = IsGenerationB(table.Wire);
         BuyInBounds(leastBuyIn, mostBuyIn);
         if (table.Phase == TablePhase.Waiting)
         {
@@ -307,7 +370,7 @@ public static class PokerFrames
         var rows = new JsonArray();
         foreach (var player in table.Players)
         {
-            rows.Add(SeatRow(player, player.Dealt, inRound.GetValueOrDefault(player.PlayerId), player.PlayerId == resume?.PlayerId ? resume.Hole : null));
+            rows.Add(SeatRow(player, player.Dealt, inRound.GetValueOrDefault(player.PlayerId), player.PlayerId == resume?.PlayerId ? resume.Hole : null, generationB));
         }
 
         var extras = new JsonObject
@@ -320,7 +383,7 @@ public static class PokerFrames
             ["sb"] = TableWire.Uid(round.SmallBlindId),
             ["bb"] = TableWire.Uid(round.BigBlindId),
             ["mb"] = Int(Amount(round.MaxBet, minimum: 0, nameof(round))),
-            ["pots"] = Pots(round.Pots, minimumCount: 0, nameof(round)),
+            ["pots"] = Pots(round.Pots, minimumCount: 0, nameof(round), FirstPotId(generationB)),
             ["rmT"] = Int(turnMilliseconds),
         };
         if (resume is not null)
@@ -333,8 +396,9 @@ public static class PokerFrames
 
     // A row of ps (PMM:96-117; PPV:140-156): m the chips — left after the round's bets, in a resume —, rM the main balance
     // and the chips together, As an OBJECT the page hangs rM on (PMM:114), pi dealt into the round, pS / cb its state and its
-    // bet of the street, cs the receiver's own cards when it resumes.
-    private static JsonObject SeatRow(TableSeat player, bool dealt, PokerSeatInRound? inRound, IReadOnlyList<int>? hole)
+    // bet of the street, cs the receiver's own cards when it resumes. On the generation-B wire the avatar is "", as on every row
+    // of its tables (TableFrames: its page draws one of its own for a name without "Avatar", PlayerView.ts:194-214).
+    private static JsonObject SeatRow(TableSeat player, bool dealt, PokerSeatInRound? inRound, IReadOnlyList<int>? hole, bool generationB)
     {
         ArgumentNullException.ThrowIfNull(player.DisplayName);
         ArgumentException.ThrowIfNullOrEmpty(player.AvatarUrl);
@@ -345,7 +409,7 @@ public static class PokerFrames
             ["dn"] = player.DisplayName,
             ["m"] = Int(Amount(inRound?.ChipsLeft ?? player.Chips, minimum: 0, nameof(player))),
             ["C"] = player.IsOwner,
-            ["a"] = player.AvatarUrl,
+            ["a"] = generationB ? "" : player.AvatarUrl,
             ["r"] = player.IsReady,
             ["pid"] = Int(0),
             ["As"] = new JsonObject(),
@@ -379,10 +443,16 @@ public static class PokerFrames
         };
     }
 
-    // The rest of a result row (BBG:1100-1189): mX, rM, and — for a hand the showdown made public — rh, cs and ph.
-    private static void Result(JsonObject row, PokerSeatResult result, IReadOnlyList<int> board)
+    // The rest of a result row (BBG:1100-1189): mX — and on the generation-B wire iw, mX above 0 —, rM, and — for a hand the
+    // showdown made public — rh, cs and ph.
+    private static void Result(JsonObject row, PokerSeatResult result, IReadOnlyList<int> board, bool generationB)
     {
         row["mX"] = Int(Math.Abs(result.Net) <= MaxSafeAmount ? result.Net : throw new ArgumentOutOfRangeException(nameof(result), result.Net, "mX is an integer a JavaScript number holds."));
+        if (generationB)
+        {
+            row["iw"] = result.Net > 0;
+        }
+
         row["rM"] = Int(Amount(result.RealMoney, minimum: 0, nameof(result)));
         if (result.Shown is { } shown)
         {
@@ -411,8 +481,8 @@ public static class PokerFrames
         }
     }
 
-    // pots of a 753 or a 202: [{id, m}], the main pot 0, every amount above 0.
-    private static JsonArray Pots(IReadOnlyList<long> amounts, int minimumCount, string name)
+    // pots of a 753 or a 202: [{id, m}], the main pot firstId (0 on Sunwin's wire, 1 on the generation-B wire), every amount above 0.
+    private static JsonArray Pots(IReadOnlyList<long> amounts, int minimumCount, string name, int firstId)
     {
         if (amounts.Count < minimumCount || amounts.Count > PokerWire.MaximumPlayers)
         {
@@ -422,13 +492,26 @@ public static class PokerFrames
         var list = new JsonArray();
         for (var i = 0; i < amounts.Count; i++)
         {
-            list.Add(new JsonObject { ["id"] = Int(i), ["m"] = Int(Amount(amounts[i], minimum: 1, name)) });
+            list.Add(new JsonObject { ["id"] = Int(firstId + i), ["m"] = Int(Amount(amounts[i], minimum: 1, name)) });
         }
 
         return list;
     }
 
+    // The id of the main pot: the generation-B page takes id − 1 for the pot's place (PokerController.ts:906, :951, :1038).
+    private static int FirstPotId(bool generationB) => generationB ? 1 : 0;
+
+    private static bool IsGenerationB(TableWireKind wire) => wire switch
+    {
+        TableWireKind.Sunwin => false,
+        TableWireKind.GenerationB => true,
+        _ => throw new ArgumentOutOfRangeException(nameof(wire), wire, "A table is told on Sunwin's wire or on the generation-B wire."),
+    };
+
     private static JsonObject Player(long playerId) => new() { ["uid"] = TableWire.Uid(playerId) };
+
+    // tP or fP of the generation-B wire where nobody is named: its page reads uid unchecked and finds no seat by "".
+    private static JsonObject Nobody() => new() { ["uid"] = "" };
 
     private static JsonArray Players(IReadOnlyList<long> playerIds)
     {

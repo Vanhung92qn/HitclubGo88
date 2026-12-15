@@ -20,8 +20,11 @@ namespace Platform.GameHost.Games.Poker;
 /// rounds and is dealt in with what it has — two stakes of them at least, the big blind (seam 2 revision 5). It knows no
 /// socket, no ledger and no database: the frame moves the money, owns the clocks, the readiness and the countdown (204 / 5 /
 /// 754 / 698) and tells the frames; this class and its round only say WHAT is dealt, told, asked and paid.
+/// <para>Hitclub's and Go88's tables are this game too, under the same id 6 (the rules match Sunwin's: docs/cong/SO-LUAT-NHOM-A.md §15):
+/// only their frames differ, drawn for the host's wire (docs/cong/go88/HOP-DONG-POKER.md).</para>
 /// </remarks>
-internal sealed class PokerGame : ITableGame, ISteerableDeal
+/// <param name="wire">The wire its tables are told on (<see cref="TableWireKind"/>): the host's, one for all its tables.</param>
+internal sealed class PokerGame(TableWireKind wire) : ITableGame, ISteerableDeal
 {
     /// <summary>The named hands of a set hand (docs/THIET-KE-CAN-THIEP-GAME-BAI.md §5): four of a face, a straight flush — the seat's final hand with the whole board.</summary>
     public const string FourOfAKindHand = "four_of_a_kind";
@@ -105,7 +108,7 @@ internal sealed class PokerGame : ITableGame, ISteerableDeal
         ArgumentNullException.ThrowIfNull(request);
         var (deal, button) = (Drawn)drawn;
         var chips = request.Seats.Select((dealt, at) => (dealt.Seat, Chips: request.Chips[at])).ToDictionary(seat => seat.Seat, seat => seat.Chips);
-        return PokerRound.Dealt(request, new RoundSetup(deal, chips, request.Stake, Rules.RakeBasisPoints, button));
+        return PokerRound.Dealt(request, new RoundSetup(deal, chips, request.Stake, Rules.RakeBasisPoints, button), wire);
     }
 
     /// <summary>

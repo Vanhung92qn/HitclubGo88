@@ -26,7 +26,8 @@ namespace Platform.GameHost.Games.Poker;
 /// first. The recipient is the view's own seat — there is no second place to say whom the cards are for.
 /// </summary>
 /// <param name="Seats">Who sits where: a frame names players, the rules name seats. No card is in it.</param>
-internal sealed record DealFrame(RoundView View, ImmutableArray<DealtSeat> Seats) : SeatFrame
+/// <param name="Wire">The wire the table is told on (<see cref="TableWireKind"/>): the host's.</param>
+internal sealed record DealFrame(RoundView View, ImmutableArray<DealtSeat> Seats, TableWireKind Wire) : SeatFrame
 {
     public override int Seat => View.Seat;
 
@@ -36,7 +37,8 @@ internal sealed record DealFrame(RoundView View, ImmutableArray<DealtSeat> Seats
         PokerWireValues.Player(Seats, View.Button),
         PokerWireValues.Player(Seats, View.SmallBlindSeat),
         PokerWireValues.Player(Seats, View.BigBlindSeat),
-        View.TurnSeat is { } first ? PokerWireValues.Player(Seats, first) : null);
+        View.TurnSeat is { } first ? PokerWireValues.Player(Seats, first) : null,
+        Wire);
 }
 
 /// <summary>The seats of a deal that every page may know: the dealer's button, the blinds, the first to act (null: nobody). No card.</summary>
@@ -46,7 +48,7 @@ internal sealed record DealMarks(int Button, int SmallBlindSeat, int BigBlindSea
 /// 750 with no card, for every seat that only watches the round (docs/HOP-DONG-POKER.md §4.3): the page draws two backs for
 /// each player dealt in, marks the dealer and the blinds, takes the blinds off itself, and buys nothing (probe P3).
 /// </summary>
-internal sealed record UndealtFrame(ImmutableArray<DealtSeat> Seats, DealMarks Marks) : TableFrame
+internal sealed record UndealtFrame(ImmutableArray<DealtSeat> Seats, DealMarks Marks, TableWireKind Wire) : TableFrame
 {
     public override JsonArray ToWire() => PokerFrames.Deal(
         [],
@@ -54,7 +56,8 @@ internal sealed record UndealtFrame(ImmutableArray<DealtSeat> Seats, DealMarks M
         PokerWireValues.Player(Seats, Marks.Button),
         PokerWireValues.Player(Seats, Marks.SmallBlindSeat),
         PokerWireValues.Player(Seats, Marks.BigBlindSeat),
-        Marks.FirstSeat is { } first ? PokerWireValues.Player(Seats, first) : null);
+        Marks.FirstSeat is { } first ? PokerWireValues.Player(Seats, first) : null,
+        Wire);
 }
 
 /// <summary>
@@ -146,13 +149,14 @@ internal sealed record ActedFrame(SeatActed Acted, ImmutableArray<DealtSeat> Sea
 /// the pots, and who acts first on it (nobody while the board runs out). The board is the rules' own event's: the cards its
 /// street turned, and no card of a street to come.
 /// </summary>
-internal sealed record StreetFrame(StreetDealt Dealt, ImmutableArray<DealtSeat> Seats) : TableFrame
+internal sealed record StreetFrame(StreetDealt Dealt, ImmutableArray<DealtSeat> Seats, TableWireKind Wire) : TableFrame
 {
     public override JsonArray ToWire() => PokerFrames.Street(
         Dealt.Closing is { } closing ? PokerWireValues.Move(Seats, closing) : null,
         Dealt.TurnSeat is { } first ? PokerWireValues.Player(Seats, first) : null,
         PokerWireValues.Codes(Dealt.Board),
-        [.. Dealt.Pots]);
+        [.. Dealt.Pots],
+        Wire);
 }
 
 /// <summary>
@@ -161,7 +165,7 @@ internal sealed record StreetFrame(StreetDealt Dealt, ImmutableArray<DealtSeat> 
 /// read, never a number worked out here. The hands are those the rules' outcome made public, and no other.
 /// </summary>
 /// <param name="Finished">The rules' own event of a round's end: its pots and their winners, its last move, the board turned, the hands its showdown made public.</param>
-internal sealed record ResultFrame(RoundFinished Finished, ImmutableArray<DealtSeat> Seats, ImmutableArray<SeatPayout> Settled) : TableFrame
+internal sealed record ResultFrame(RoundFinished Finished, ImmutableArray<DealtSeat> Seats, ImmutableArray<SeatPayout> Settled, TableWireKind Wire) : TableFrame
 {
     public override JsonArray ToWire()
     {
@@ -176,7 +180,8 @@ internal sealed record ResultFrame(RoundFinished Finished, ImmutableArray<DealtS
             last,
             [.. Seats.Where(dealt => dealt.Seat != outcome.LastMove?.Seat).Select(dealt => Row(dealt.Seat))],
             PokerWireValues.Codes(outcome.Board),
-            [.. outcome.Pots.Select(pot => new PokerPot(pot.Amount, [.. pot.Winners.Select(winner => PokerWireValues.Player(Seats, winner))]))]);
+            [.. outcome.Pots.Select(pot => new PokerPot(pot.Amount, [.. pot.Winners.Select(winner => PokerWireValues.Player(Seats, winner))]))],
+            Wire);
     }
 
     private PokerSeatResult Row(int seat)
@@ -208,10 +213,10 @@ internal sealed record ResultFrame(RoundFinished Finished, ImmutableArray<DealtS
     }
 }
 
-/// <summary>The result of a finished round: its 752, built when the settlement has committed and from what it wrote.</summary>
-internal sealed class PokerResult(RoundFinished finished, ImmutableArray<DealtSeat> seats) : IRoundResult
+/// <summary>The result of a finished round: its 752, built when the settlement has committed and from what it wrote, for the table's wire.</summary>
+internal sealed class PokerResult(RoundFinished finished, ImmutableArray<DealtSeat> seats, TableWireKind wire) : IRoundResult
 {
-    public TableFrame Tell(ImmutableArray<SeatPayout> settled) => new ResultFrame(finished, seats, settled);
+    public TableFrame Tell(ImmutableArray<SeatPayout> settled) => new ResultFrame(finished, seats, settled, wire);
 }
 
 /// <summary>From the rules' values to the wire's: cards as codes, a seat as its player, an action as a <c>pS</c>.</summary>

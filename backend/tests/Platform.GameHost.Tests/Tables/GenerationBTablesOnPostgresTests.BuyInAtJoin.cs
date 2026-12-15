@@ -19,10 +19,11 @@ namespace Platform.GameHost.Tests.Tables;
 /// nothing a client sends reaches the table as that buy-in.
 /// </summary>
 /// <remarks>
-/// 🔴 TEST-ONLY MAPPING, REPLACED BY 2005 E2E OF THE GAME BÀI 2 LANE. The generation-B wire serves no game of the table stack yet
-/// (<see cref="SocketDialects.SimmsJsonTables"/>: Sâm 2002 alone): these tests put Sunwin's Liêng — 5, a game of the table stack the
-/// host registers — under the gid 5 of that wire, in the test's own table (<see cref="LiengOnGenerationB"/>), never the program's.
-/// When Liêng 2005, Xì Tố 2006 or Poker 2007 reach main, their own end-to-end tests buy through this same join (NHAT-KY, B2b).
+/// 🔴 TEST-ONLY MAPPING, REPLACED BY 2005 E2E OF THE GAME BÀI 2 LANE. Of the table stack, the generation-B wire serves Poker 6 alone
+/// (<see cref="SocketDialects.SimmsJsonTables"/>), whose own end-to-end test buys through this same join
+/// (GenerationBTablesOnPostgresTests.Poker.cs): these tests put Sunwin's Liêng — 5, a game of the table stack the host registers —
+/// under the gid 5 of that wire, in the test's own table (<see cref="LiengOnGenerationB"/>), never the program's. When Liêng 2005 or
+/// Xì Tố 2006 reach main, their own end-to-end tests buy through this same join (NHAT-KY, B2b).
 /// </remarks>
 public sealed partial class GenerationBTablesOnPostgresTests
 {

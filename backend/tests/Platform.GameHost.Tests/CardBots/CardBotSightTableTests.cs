@@ -146,7 +146,7 @@ public sealed partial class CardBotTableTests
     public async Task A_bot_of_Poker_beside_a_person_bets_on_the_truth_never_blind()
     {
         var game = new SeeingPokerBots();
-        await using var world = await World.StartAsync(new PokerGame(), game, seats: 5);
+        await using var world = await World.StartAsync(new PokerGame(global::Platform.Protocol.Tables.TableWireKind.Sunwin), game, seats: 5);
         var person = await world.JoinAsync(Person);
         foreach (var bot in Bots)
         {
@@ -217,7 +217,7 @@ public sealed partial class CardBotTableTests
     public async Task Poker_rounds_the_levers_give_away_reach_the_bots_and_the_person_wins_them()
     {
         var levers = new FixedLevers(Person, percent: 100, winDeals: false);
-        await using var world = await World.StartAsync(new PokerGame(), new PokerBotGame(), seats: 5, dealer: new TableDealer(levers, NullLogger.Instance));
+        await using var world = await World.StartAsync(new PokerGame(global::Platform.Protocol.Tables.TableWireKind.Sunwin), new PokerBotGame(), seats: 5, dealer: new TableDealer(levers, NullLogger.Instance));
         var person = await world.JoinAsync(Person);
         world.FundBots(3);
         var client = new PokerBotPlayer(Person, new PokerRules.BaselineBrain(), new PokerRules.CryptoShuffleSource(), buyIn: 13_000);
@@ -235,7 +235,7 @@ public sealed partial class CardBotTableTests
     public async Task Poker_rounds_not_given_deal_the_strongest_hand_of_the_table_to_a_bot()
     {
         var levers = new FixedLevers(Person, percent: 0, winDeals: true);
-        await using var world = await World.StartAsync(new PokerGame(), new PokerBotGame(), seats: 5, dealer: new TableDealer(levers, NullLogger.Instance));
+        await using var world = await World.StartAsync(new PokerGame(global::Platform.Protocol.Tables.TableWireKind.Sunwin), new PokerBotGame(), seats: 5, dealer: new TableDealer(levers, NullLogger.Instance));
         var person = await world.JoinAsync(Person);
         world.FundBots(3);
         var client = new PokerBotPlayer(Person, new PokerRules.BaselineBrain(), new PokerRules.CryptoShuffleSource(), buyIn: 13_000);

@@ -37,23 +37,28 @@ internal sealed class PokerRound : ITableRound, IWatchedRound, IRecordedRound
     private readonly PokerRoundState _state;
     private readonly PokerRoundTranscript _transcript;
 
+    // The wire the table is told on: the host's, one for every round of it.
+    private readonly TableWireKind _wire;
+
     // What the deal made happen, for Begin to tell once. Empty in every round after it.
     private readonly ImmutableArray<RoundEvent> _toBegin;
 
     // The clock this round asked for last: a step that ends a turn asks for a new one, so a clock of before names no turn of now.
     private readonly long _clock;
 
-    private PokerRound(ImmutableArray<DealtSeat> seats, PokerRoundState state, PokerRoundTranscript transcript, ImmutableArray<RoundEvent> toBegin, long clock)
+    private PokerRound(ImmutableArray<DealtSeat> seats, PokerRoundState state, PokerRoundTranscript transcript, ImmutableArray<RoundEvent> toBegin, long clock, TableWireKind wire)
     {
         _seats = seats;
         _state = state;
         _transcript = transcript;
         _toBegin = toBegin;
         _clock = clock;
+        _wire = wire;
     }
 
     /// <summary>The round of a deal: nothing of it is told yet.</summary>
-    public static PokerRound Dealt(DealRequest request, RoundSetup setup)
+    /// <param name="wire">The wire the table is told on: the host's (<see cref="TableWireKind"/>).</param>
+    public static PokerRound Dealt(DealRequest request, RoundSetup setup, TableWireKind wire)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(setup);
@@ -63,7 +68,7 @@ internal sealed class PokerRound : ITableRound, IWatchedRound, IRecordedRound
         }
 
         var start = Round.Start(setup);
-        return new PokerRound(request.Seats, start.State, new PokerRoundTranscript(setup), start.Events, clock: 0);
+        return new PokerRound(request.Seats, start.State, new PokerRoundTranscript(setup), start.Events, clock: 0, wire);
     }
 
     public RoundStep Begin() =>
@@ -143,7 +148,7 @@ internal sealed class PokerRound : ITableRound, IWatchedRound, IRecordedRound
     /// </summary>
     private RoundStep.Moved Told(PokerRoundState state, ImmutableArray<RoundEvent> events, PokerRoundTranscript transcript, int? machineMoveFor)
     {
-        var next = new PokerRound(_seats, state, transcript, toBegin: [], _clock + 1);
+        var next = new PokerRound(_seats, state, transcript, toBegin: [], _clock + 1, _wire);
         var tell = ImmutableArray.CreateBuilder<Narration>();
         RoundEnd? end = null;
 
@@ -159,17 +164,17 @@ internal sealed class PokerRound : ITableRound, IWatchedRound, IRecordedRound
                     // and of the deal's event only its seat numbers: the event holds every hole.
                     foreach (var dealt in state.Seats)
                     {
-                        tell.Add(new Narration.Private(new DealFrame(Round.ViewOf(state, dealt.Seat), _seats)));
+                        tell.Add(new Narration.Private(new DealFrame(Round.ViewOf(state, dealt.Seat), _seats, _wire)));
                     }
 
-                    tell.Add(new Narration.Undealt(new UndealtFrame(_seats, new DealMarks(deal.Button, deal.SmallBlindSeat, deal.BigBlindSeat, deal.TurnSeat))));
+                    tell.Add(new Narration.Undealt(new UndealtFrame(_seats, new DealMarks(deal.Button, deal.SmallBlindSeat, deal.BigBlindSeat, deal.TurnSeat), _wire)));
                     animation = PokerClock.DealAnimation(_seats.Length);
                     break;
                 case SeatActed acted:
                     tell.Add(new Narration.Public(new ActedFrame(acted, _seats)));
                     break;
                 case StreetDealt street:
-                    tell.Add(new Narration.Public(new StreetFrame(street, _seats)));
+                    tell.Add(new Narration.Public(new StreetFrame(street, _seats, _wire)));
                     animation = PokerClock.StreetAnimation(street.Street);
                     break;
                 case RoundFinished finished:
@@ -207,7 +212,7 @@ internal sealed class PokerRound : ITableRound, IWatchedRound, IRecordedRound
             PokerClock.ResultPhase,
             new RoundRecord(PokerRoundTranscript.Format, transcript.Encode()),
             new PokerMemory(_state.Setup.Button),
-            new PokerResult(finished, _seats));
+            new PokerResult(finished, _seats, _wire));
     }
 
     private static RoundStep.Refused Refused(MoveRefusal refusal) => new(refusal switch
