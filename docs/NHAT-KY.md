@@ -3,6 +3,20 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Bắn Cá: lối vào sảnh của bài socket chờ đúng câu trả lời 1006, không đọc khung kế tiếp (chỉ test)
+
+- **Việc**: lượt GameHost `BanCa.*` khi soát P4b (máy CPU 100 %) đỏ 1/140. Bài đỏ là
+  `BanCaGatewayTests.Fires_and_hits_through_the_socket_settle_bullet_by_bullet`, lỗi "The node must be of type 'JsonObject'" ở
+  `EnterAsync` của người xem thứ hai. Chạy riêng bài này: 1 đỏ, 1 xanh.
+- **Gốc**: `EnterAsync` gửi 1006 rồi đọc khung kế tiếp mà không xét loại. Lần đọc đầu của bộ bơm hũ (`BanCaJackpots.ReadAsync`) đẩy 1007
+  tới mọi sảnh (chưa đọc lần nào ⇒ coi là "đã đổi"), và `content` của 1007 bản 400 là mảng (`BanCaThiemThuWire.LobbyJackpots`).
+  Dưới tải, lần đọc đó có thể rơi đúng vào khe giữa lúc hỏi và lúc trả lời. Có sẵn trên main: người xem thứ hai (c4786549) mở thêm một
+  sảnh đúng lúc bộ bơm đang chạy. Không do P4b: P4b không đổi bộ bơm, dây 400 hay câu đọc hũ pot 0.
+- **Vá** (`BanCaGatewayTests.cs`, chỉ test): `EnterAsync` chờ `ReceiveUntilAsync(LobbyRoomInfo)`, như các bài đời B đã làm. Mọi chỗ gọi
+  (15) đều chờ `tok` của 1006; chỉ những lần trước kia ném lỗi là đổi.
+- **Kiểm**: build project test GameHost 0 cảnh báo, 0 lỗi; `BanCaGatewayTests` 42/42; riêng bài bắn qua socket 3/3 xanh, cùng tải máy.
+  Không đột biến: đây là bản vá một cuộc đua của test, không phải chốt kiểm mới.
+
 ## 2026-12-15 — Bắn Cá đời B, P4b: tiền và DB của phòng 4 "Đón Lộc Thần Tiền" — hai hũ Thần, trần, đối soát R1–R4 (nhánh `wip/p4`)
 
 - **Việc** (bước 2/5 của P4; lead cổng duyệt plan 15/12 và ba câu D1–D3 của P4b): nửa DB và tiền của phòng 4 bản 2400. Công tắc 2400

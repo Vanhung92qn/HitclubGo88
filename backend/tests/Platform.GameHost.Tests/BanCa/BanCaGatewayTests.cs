@@ -1130,11 +1130,14 @@ public sealed partial class BanCaGatewayTests(PostgresFixture fixture)
         await command.ExecuteNonQueryAsync(Ct);
     }
 
-    /// <summary>1006 for room 1 on a lobby socket: the ticket of the new session.</summary>
+    /// <summary>
+    /// 1006 for room 1 on a lobby socket: the ticket of the new session. The answer, not the next frame: the jackpots' pump tells every
+    /// lobby 1007 on its first reading (whose content is an array for Thiềm Thừ), which may land between the ask and the answer.
+    /// </summary>
     private static async Task<string> EnterAsync(GfClient lobby)
     {
         await lobby.SendAsync(BanCaWire.LobbyRoomInfo, new JsonObject { ["kind"] = "1" });
-        return (await lobby.ReceiveAsync())["content"]!["tok"]!.GetValue<string>();
+        return (await lobby.ReceiveUntilAsync(BanCaWire.LobbyRoomInfo))["content"]!["tok"]!.GetValue<string>();
     }
 
     /// <summary>The lobby's subprotocol as the client builds it: encodeURIComponent(token + "|5|1|1|1") (CC/r044/gfMainController.ts:95).</summary>
