@@ -671,7 +671,7 @@ public sealed class TableHostTests
     // ---- The games' switches as the host reads them.
 
     [Fact]
-    public async Task A_games_switch_is_closed_until_it_was_read_open_and_a_read_that_fails_changes_nothing()
+    public async Task A_games_switch_is_closed_until_it_was_read_open_and_a_read_that_fails_changes_nothing_within_its_bound()
     {
         var switches = new ScriptedSwitches();
         var log = new RecordingLogger();
@@ -683,7 +683,8 @@ public sealed class TableHostTests
         await cache.ReadAsync(Ct);
         Assert.Equal((true, false), (cache.IsOpen(LowCardPays.Id), cache.IsOpen(TakeTurns.Id)));
 
-        // The database is away for three reads: what the host knew stands, and it says so at the first and the second.
+        // The database is away for three reads, within GameSwitchCache.StaleAfter: what the host knew stands, and it says so at the
+        // first and the second (past the bound, the game closes: GameSwitchCacheTests).
         switches.Throws = new TimeoutException("no answer");
         for (var read = 0; read < 3; read++)
         {

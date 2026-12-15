@@ -6,6 +6,7 @@ using Platform.Core.Identity;
 using Platform.GameHost.Games.Live.GenerationB;
 using Platform.GameHost.Games.Live.Shell;
 using Platform.GameHost.Games.TaiXiu.LiveBigSmall;
+using Platform.GameHost.Tables;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Live;
 using Platform.Infrastructure.Games.Live.Money;
@@ -19,8 +20,8 @@ namespace Platform.GameHost.Tests;
 /// round (15005); the page bets 1 000 on Tài (15002 <c>b</c> 1 000), is refused Xỉu beside it and a chip of the last round, and sees the
 /// totals (15007) as another page does; after our close a bet is refused with nothing written; the Dealer gives 4-5-6 and the bettor
 /// alone is told its 1 970 (15006 <c>wm</c>), the other page 0; the table after shows the same. The switch closed, a bet is refused
-/// (cmd 1, 10005) with nothing written and every frame says <c>errC</c> 10005; a switch the host cannot read is closed; and a Sunwin host
-/// serves none of it.
+/// (cmd 1, 10005) with nothing written and every frame says <c>errC</c> 10005; a switch the host cannot read is closed, and one it
+/// cannot read any more closes past its bound and opens once read; and a Sunwin host serves none of it.
 /// </summary>
 public sealed partial class SocketGatewayTests
 {
@@ -200,6 +201,58 @@ public sealed partial class SocketGatewayTests
     }
 
     /// <summary>
+    /// The switch read open, then reads that fail: the last answer stands for <see cref="GameSwitchCache.StaleAfter"/>, then the game is
+    /// closed on this host — every page told the maintenance, a bet refused with nothing written (CLAUDE.md rule 16: the switch is the
+    /// only gate of a bet on a round already open) — and the first read that answers opens it again, a bet taken.
+    /// </summary>
+    [Fact]
+    public async Task Tai_Xiu_Live_gen_B_whose_switch_reads_fail_past_their_bound_says_maintenance_refuses_a_bet_and_serves_again_once_read()
+    {
+        var reads = new SwitchesThatFail();
+        await using var host = await GenerationBHostAsync(services: services => services
+            .AddSingleton(TimeProvider.System)
+            .AddSingleton<IGameSwitches>(reads));
+        var switches = new GameSwitchStore(host.Db.App);
+        reads.Store = switches;
+        Assert.NotNull(await switches.SetAsync(TaiXiuLiveGenB, open: true, "the tests", "open for the tests", Ct));
+        var feed = new LiveFakeFeed(new LiveRoundStore(host.Db.App), TimeProvider.System);
+        var desk = host.Services.GetRequiredService<ILiveBetDesk>();
+        var narrator = host.Services.GetRequiredService<LiveGenerationBNarrator<TaiXiuLiveBigSmallGame>>();
+        await UntilLiveAsync(() => narrator.Open ? narrator : null);
+
+        var session = feed.NextSessionId();
+        await feed.OpenAsync(TaiXiuLiveGenB, session, TimeSpan.FromMinutes(1), Ct);
+        await UntilLiveAsync(() => desk.TableOf(TaiXiuLiveGenB)?.Table.Round is { Status: LiveBetRoundStatus.Open } open && open.SessionId == session ? open : null);
+
+        var player = await host.SignUpAsync("gbtxl06", "gbtxlshow6");
+        var before = await LedgerBalancesAsync(host, player.PlayerId);
+        var (page, table) = await JoinTaiXiuLiveGenBAsync(host, player);
+        using var socket = page;
+        Assert.Equal((session, 2L, 0L), (table["sid"]!.GetValue<long>(), table["gS"]!.GetValue<long>(), table["errC"]!.GetValue<long>()));
+
+        // The switch cannot be read any more (it is still open in the database): not closed at once — after the bound.
+        var failing = Stopwatch.StartNew();
+        reads.Failing = true;
+        await UntilLiveAsync(() => narrator.Open ? null : narrator);
+        Assert.True(failing.Elapsed >= GameSwitchCache.StaleAfter - TimeSpan.FromSeconds(1), $"closed after {failing.Elapsed}");
+        await UntilGenerationBLiveAsync(page, 15007, frame => frame["errC"]!.GetValue<long>() == LiveGenerationBWire.Maintenance);
+
+        // Ours still takes bets, the core would take this one: the switch nobody could read refuses it, nothing sent.
+        await SendTextAsync(page, TaiXiuLiveGenBBet(1_000, session, eid: 1));
+        AssertRefusedGenB(await UntilGenerationBLiveAsync(page, 1), LiveGenerationBWire.Maintenance, TaiXiuLiveMaintenanceWords);
+        Assert.Equal(0L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.live_bet WHERE player_id = {player.PlayerId}"));
+        Assert.Equal(before, await LedgerBalancesAsync(host, player.PlayerId));
+
+        // Read again: the next frame ends the maintenance, and a bet is taken.
+        reads.Failing = false;
+        await UntilGenerationBLiveAsync(page, 15007, frame => frame["errC"]!.GetValue<long>() == 0);
+        Assert.True(narrator.Open);
+        await SendTextAsync(page, TaiXiuLiveGenBBet(1_000, session, eid: 1));
+        Assert.Equal("""[{"eid":1,"b":1000,"v":1000,"bc":1}]""", (await UntilGenerationBLiveAsync(page, 15002))["bs"]!.ToJsonString());
+        Assert.Equal(1L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.live_bet WHERE player_id = {player.PlayerId}"));
+    }
+
+    /// <summary>
     /// The gen-B versions are no Dual games (ILiveGenerationBGame): a Sunwin host, their switches open, answers none of their commands on
     /// the Sunwin Live socket and writes nothing — the first answer is Sunwin's own table, asked after them.
     /// </summary>
@@ -282,5 +335,21 @@ public sealed partial class SocketGatewayTests
     {
         public Task<GameSwitchRow?> ReadAsync(short gameId, CancellationToken cancellationToken) =>
             Task.FromException<GameSwitchRow?>(new TimeoutException("The switches cannot be read."));
+    }
+
+    /// <summary>The switches as the database holds them — until a test says they cannot be read; before the store is given, none can.</summary>
+    private sealed class SwitchesThatFail : IGameSwitches
+    {
+        private volatile GameSwitchStore? _store;
+        private volatile bool _failing;
+
+        public GameSwitchStore? Store { get => _store; set => _store = value; }
+
+        public bool Failing { get => _failing; set => _failing = value; }
+
+        public Task<GameSwitchRow?> ReadAsync(short gameId, CancellationToken cancellationToken) =>
+            !Failing && Store is { } store
+                ? store.ReadAsync(gameId, cancellationToken)
+                : Task.FromException<GameSwitchRow?>(new TimeoutException("The switches cannot be read."));
     }
 }

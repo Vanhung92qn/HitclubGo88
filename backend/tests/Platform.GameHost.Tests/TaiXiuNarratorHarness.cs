@@ -34,13 +34,13 @@ internal sealed class NarratorHarness : IAsyncDisposable
 
     private NarratorHarness(
         ITaiXiuRoundStore store, ITaiXiuChat chat, TimeProvider clock, TaiXiuMetrics metrics, TimeProvider pumpClock, ITaiXiuWire wire,
-        ITaiXiuMd5Commitments? commitments)
+        ITaiXiuMd5Commitments? commitments, IGameSwitches? switches)
     {
         var database = new DatabaseWork(new NoLedger(), TimeProvider.System, _gate);
         _view = new TaiXiuRoundView(store, database, clock, NullLogger<TaiXiuRoundView>.Instance);
         Pump = new WakePump(pumpClock);
         Narrator = new TaiXiuNarrator(
-            TaiXiuClassicGame.GameId, _view, store, store as IGameSwitches ?? new OpenGameSwitches(), chat, wire, database, RetryJitter.None, Pump, clock, metrics,
+            TaiXiuClassicGame.GameId, _view, store, switches ?? store as IGameSwitches ?? new OpenGameSwitches(), chat, wire, database, RetryJitter.None, Pump, clock, metrics,
             NullLogger<TaiXiuNarrator>.Instance, commitments);
     }
 
@@ -59,9 +59,10 @@ internal sealed class NarratorHarness : IAsyncDisposable
     /// <param name="pumpClock">The clock the wake pump paces by: real time when not given; a test's, to move its ticks by hand.</param>
     /// <param name="wire">The frames the narrator writes: Sunwin's when not given.</param>
     /// <param name="commitments">Where the rounds' commitments are read, for a wire that shows them (MD5's): none when not given.</param>
+    /// <param name="switches">Where the game's switch is read: open for good when not given.</param>
     public static async Task<NarratorHarness> StartedAsync(
         ITaiXiuRoundStore store, TimeProvider clock, ITaiXiuChat? chat = null, TaiXiuMetrics? metrics = null, TimeProvider? pumpClock = null, ITaiXiuWire? wire = null,
-        ITaiXiuMd5Commitments? commitments = null)
+        ITaiXiuMd5Commitments? commitments = null, IGameSwitches? switches = null)
     {
         if (store is ScriptedRounds scripted)
         {
@@ -76,7 +77,7 @@ internal sealed class NarratorHarness : IAsyncDisposable
 
         var harness = new NarratorHarness(
             store, chat ?? new ScriptedChat { Clock = clock }, clock, metrics ?? TaiXiuMetrics.Unread, pumpClock ?? TimeProvider.System, wire ?? TaiXiuClassicSunwinWire.Instance,
-            commitments);
+            commitments, switches);
         await harness._view.StartAsync(Ct);
         await harness.Narrator.StartAsync(Ct);
         return harness;

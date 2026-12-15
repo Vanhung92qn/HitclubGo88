@@ -428,7 +428,7 @@ internal sealed partial class BauCuaClassicNarrator(
         // the game is open, so a host that just started never closes a live room on a stale snapshot; a failed read keeps
         // the last answer.
         if (_moment is Moment.Finished or Moment.Refunded && _closingToldFor != round.Id && !_watchers.IsEmpty
-            && _switch.Known(BauCuaClassicOptions.GameId) && !_switch.IsOpen(BauCuaClassicOptions.GameId))
+            && _switch.ReadClosed(BauCuaClassicOptions.GameId))
         {
             _closingToldFor = round.Id;
             // kept: a socket that fell behind takes a room, which carries nothing of the close — the notice must survive it.

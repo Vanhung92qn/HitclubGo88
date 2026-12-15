@@ -81,7 +81,7 @@ internal interface IGameBanBook
 /// </summary>
 /// <remarks>
 /// Read whole every <see cref="Period"/>, at once on player.restricted and on every (re)connection of the bus, on the database gate's
-/// background lane. Unlike the game switches' cache, a read that fails does NOT leave the last answer standing for ever: once reads FAIL
+/// background lane. As the game switches' cache does, a read that fails does NOT leave the last answer standing for ever: once reads FAIL
 /// and the last that answered is older than <see cref="StaleAfter"/>, every gate refuses (closed — CLAUDE.md rule 16), with the busy
 /// words; and before the first answer. Time alone closes nothing: a clock that jumps while the database answers (a test's) is no
 /// outage. A ban's until is compared with this host's clock between two reads.

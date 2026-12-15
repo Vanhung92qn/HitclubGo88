@@ -332,9 +332,9 @@ internal sealed partial class SicboNarrator(
         }
 
         // The switch is read synchronously from the cache (refreshed OFF this loop). Until the cache has read once
-        // (Known), the game is taken as open — a host that just started never pushes 0099 on a stale settled round; a
+        // (ReadClosed), the game is taken as open — a host that just started never pushes 0099 on a stale settled round; a
         // failed read keeps the last answer. Only once the cache knows the game is closed are the seated sockets told.
-        if (!_switch.Known(SicboRoundStore.GameId) || _switch.IsOpen(SicboRoundStore.GameId))
+        if (!_switch.ReadClosed(SicboRoundStore.GameId))
         {
             return;
         }

@@ -27,11 +27,11 @@ namespace Platform.GameHost.Games.Live.GenerationB;
 /// <c>IDualGame</c> (<see cref="ILiveGenerationBGame"/>: the lead of the portals' decision, 2026-12-14).
 /// </para>
 /// <para>
-/// The game's switch, as this host last read it (<see cref="GameSwitchCache"/>, every 2 s): closed — or never read — the frames say
-/// <c>errC</c> 10005 and the table is the maintenance snapshot; a bet is refused at its command (the only gate of the switch on a bet: the
-/// core's batch does not read it, its round driver only opens no new round). A read that fails after an open one keeps the last answer, as
-/// every table of the host does (a known limit, the common work after L4c). Each change of it is told to every zone with the totals, the
-/// frame the page ends or starts its maintenance on.
+/// The game's switch, as this host last read it (<see cref="GameSwitchCache"/>, every 2 s): closed — never read, or unread for more than
+/// <see cref="GameSwitchCache.StaleAfter"/> — the frames say <c>errC</c> 10005 and the table is the maintenance snapshot; a bet is refused at
+/// its command (the only gate of the switch on a bet: the core's batch does not read it, its round driver only opens no new round). Each
+/// change of it is told to every zone with the totals, the frame the page ends or starts its maintenance on — a read that answers again
+/// ends the maintenance an outage began.
 /// </para>
 /// <para>
 /// What a snapshot shows is what was TOLD (<see cref="Told"/>: a version and the table it told, swapped whole): a moment told at version V
@@ -132,7 +132,7 @@ internal sealed class LiveGenerationBNarrator<TGame> : BackgroundService, ILives
 
     public string Plugin => _game.Wire.Plugin;
 
-    /// <summary>Whether the game's switch is open as this host last read it: never read, it is closed.</summary>
+    /// <summary>Whether the game's switch is open as this host last read it: never read, or unread too long, it is closed.</summary>
     public bool Open => _switch.IsOpen(_game.GameId);
 
     /// <summary>The table as last told, or null before the first telling.</summary>

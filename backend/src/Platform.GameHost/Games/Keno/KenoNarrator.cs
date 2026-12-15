@@ -399,7 +399,7 @@ internal sealed partial class KenoNarrator(
             return;
         }
 
-        if (!_switch.Known(options.GameId) || _switch.IsOpen(options.GameId))
+        if (!_switch.ReadClosed(options.GameId))
         {
             return;
         }

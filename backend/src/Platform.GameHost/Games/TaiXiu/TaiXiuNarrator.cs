@@ -836,9 +836,9 @@ internal sealed partial class TaiXiuNarrator(
         }
 
         // The switch is read synchronously from the cache (refreshed OFF this loop). Until the cache has read once
-        // (Known), the game is taken as open — never tell maintenance on a stale snapshot right after the host started;
+        // (ReadClosed), the game is taken as open — never tell maintenance on a stale snapshot right after the host started;
         // a failed read keeps the last answer. Only once the cache knows the game is closed is the window told.
-        if (!watched || !_switch.Known(gameId) || _switch.IsOpen(gameId))
+        if (!watched || !_switch.ReadClosed(gameId))
         {
             return;
         }

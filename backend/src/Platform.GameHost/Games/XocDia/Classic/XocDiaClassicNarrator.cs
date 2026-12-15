@@ -655,7 +655,7 @@ internal sealed partial class XocDiaClassicNarrator : BackgroundService, IAsyncD
             : round.Status == XocDiaRoundStatus.Voided && table.VoidTold == round.Id;
         if (resultShown && table.ClosingToldFor != round.Id && clock > round.Times.Ends + IdleAfter && Watched(table))
         {
-            var open = !_switch.Known(XocDiaClassicOptions.GameId) || _switch.IsOpen(XocDiaClassicOptions.GameId);
+            var open = !_switch.ReadClosed(XocDiaClassicOptions.GameId);
             if (!open)
             {
                 table.ClosingToldFor = round.Id;

@@ -107,8 +107,14 @@ internal static partial class TableLog
     [LoggerMessage(Level = LogLevel.Warning, Message = "Table-server slot {Slot}, epoch {Epoch}: not released - a round of it is still playing (left in doubt by a table). The slot stays held; its next start sweeps the round.")]
     public static partial void SlotNotReleased(ILogger logger, int slot, long epoch);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The switch of game {GameId} could not be read ({Failures} time(s) in a row): {Fault}. What the host knew of it stands; no money is decided on it.")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The switch of game {GameId} could not be read ({Failures} time(s) in a row): {Fault}. What the host knew of it stands for 10 s; then a game read open is closed on this host until a read answers.")]
     public static partial void SwitchNotRead(ILogger logger, int gameId, int failures, string fault);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The switch of game {GameId} has not been read for {Seconds} s ({Failures} failed read(s) in a row): it was open, and is CLOSED on this host until a read answers.")]
+    public static partial void SwitchStale(ILogger logger, int gameId, long seconds, int failures);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The switch of game {GameId} is read again (open: {Open}); this host serves it as read.")]
+    public static partial void SwitchReadAgain(ILogger logger, int gameId, bool open);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Table {TableId}, round {RoundId}: dealt by the admin's lever ({Goal}), one of {Candidates} deal(s) drawn; goal met: {Reached}.")]
     public static partial void DealSteered(ILogger logger, long tableId, long roundId, string goal, int candidates, bool reached);
