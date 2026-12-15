@@ -1,0 +1,67 @@
+## services: by service type and key; in a service, the order of registration
+Microsoft.EntityFrameworkCore.DbContextOptions<Platform.Infrastructure.Persistence.PlatformDbContext> #0: Scoped factory Microsoft.Extensions.DependencyInjection.EntityFrameworkServiceCollectionExtensions -> Microsoft.EntityFrameworkCore.DbContextOptions<Platform.Infrastructure.Persistence.PlatformDbContext>
+Microsoft.EntityFrameworkCore.Infrastructure.IDbContextOptionsConfiguration<Platform.Infrastructure.Persistence.PlatformDbContext> #0: Scoped factory Microsoft.Extensions.DependencyInjection.EntityFrameworkServiceCollectionExtensions -> System.Object
+Microsoft.Extensions.Options.IConfigureOptions<Microsoft.AspNetCore.RateLimiting.RateLimiterOptions> #0: Singleton instance Microsoft.Extensions.Options.ConfigureNamedOptions<Microsoft.AspNetCore.RateLimiting.RateLimiterOptions> configured by Platform.Api.Dialects.SimmsJson.SimmsJsonRest
+Microsoft.Extensions.Options.IConfigureOptions<Microsoft.Extensions.Logging.Console.JsonConsoleFormatterOptions> #0: Singleton instance Microsoft.Extensions.Options.ConfigureNamedOptions<Microsoft.Extensions.Logging.Console.JsonConsoleFormatterOptions> configured by Platform.Infrastructure.Hosting.PlatformHostingExtensions
+Npgsql.NpgsqlDataSource #0: Singleton factory Platform.Infrastructure.Persistence.DatabaseServiceCollectionExtensions -> Npgsql.NpgsqlDataSource
+Platform.Api.Dialects.SimmsJson.C5HistoryWarnings #0: Singleton type Platform.Api.Dialects.SimmsJson.C5HistoryWarnings
+Platform.Api.Dialects.SimmsJson.SimmsJsonSite #0: Singleton instance Platform.Api.Dialects.SimmsJson.SimmsJsonSite
+Platform.Api.Identity.SignupLimiter #0: Singleton type Platform.Api.Identity.SignupLimiter
+Platform.Api.Live.LiveRelayGate #0: Singleton type Platform.Api.Live.LiveRelayGate
+Platform.Api.Live.LiveRelayTimings #0: Singleton instance Platform.Api.Live.LiveRelayTimings
+Platform.Core.Cluster.BalancePushPolicy #0: Singleton instance Platform.Core.Cluster.BalancePushPolicy
+Platform.Core.Cluster.IClusterBus #0: Singleton factory Platform.Infrastructure.Cluster.ClusterServiceCollectionExtensions -> Platform.Core.Cluster.IClusterBus
+Platform.Core.Identity.ICaptchaRandom #0: Singleton type Platform.Core.Identity.SecureCaptchaRandom
+Platform.Core.Identity.ICaptchaStore #0: Singleton type Platform.Infrastructure.Identity.CaptchaStore
+Platform.Core.Identity.IDisplayNameSource #0: Singleton type Platform.Core.Identity.RandomDisplayNames
+Platform.Core.Identity.IIdentityService #0: Singleton type Platform.Infrastructure.Identity.PostgresIdentityService
+Platform.Core.Ledger.ILedger #0: Singleton factory Platform.Infrastructure.Ledger.LedgerServiceCollectionExtensions -> Platform.Core.Ledger.ILedger
+Platform.Core.Ledger.ILedgerAccounts #0: Singleton factory Platform.Infrastructure.Ledger.LedgerServiceCollectionExtensions -> Platform.Core.Ledger.ILedgerAccounts
+Platform.Core.Time.BusinessCalendar #0: Singleton instance Platform.Core.Time.BusinessCalendar
+Platform.Infrastructure.Cluster.PostgresClusterBus #0: Singleton type Platform.Infrastructure.Cluster.PostgresClusterBus
+Platform.Infrastructure.Games.Jackpot.JackpotStore #0: Singleton type Platform.Infrastructure.Games.Jackpot.JackpotStore
+Platform.Infrastructure.Games.Live.Money.LivePlayerRoundReader #0: Singleton type Platform.Infrastructure.Games.Live.Money.LivePlayerRoundReader
+Platform.Infrastructure.Games.Live.Relay.LiveRelayConsumers #0: Singleton type Platform.Infrastructure.Games.Live.Relay.LiveRelayConsumers
+Platform.Infrastructure.Games.Live.Relay.LiveRelaySource #0: Singleton type Platform.Infrastructure.Games.Live.Relay.LiveRelaySource
+Platform.Infrastructure.Games.Slots.SlotHistoryStore #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.Slots.SlotHistoryStore
+Platform.Infrastructure.Games.TaiXiu.ITaiXiuRanking #0: Singleton type Platform.Infrastructure.Games.TaiXiu.TaiXiuRankingStore
+Platform.Infrastructure.Games.TaiXiu.ITaiXiuRanking [key 2100] #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.TaiXiu.ITaiXiuRanking
+Platform.Infrastructure.Games.TaiXiu.TaiXiuBetHistoryStore #0: Singleton type Platform.Infrastructure.Games.TaiXiu.TaiXiuBetHistoryStore
+Platform.Infrastructure.Games.TrenDuoi.TrenDuoiHistoryStore #0: Singleton type Platform.Infrastructure.Games.TrenDuoi.TrenDuoiHistoryStore
+Platform.Infrastructure.Hosting.IPortalStampReader #0: Singleton type Platform.Infrastructure.Hosting.DatabasePortalStampReader
+Platform.Infrastructure.Hosting.Portal #0: Singleton instance Platform.Infrastructure.Hosting.Portal
+Platform.Infrastructure.Hosting.PortalGames #0: Singleton instance Platform.Infrastructure.Hosting.PortalGames
+Platform.Infrastructure.Hosting.PortalGuard #0: Singleton type Platform.Infrastructure.Hosting.PortalGuard
+Platform.Infrastructure.Identity.IdentityOptions #0: Singleton instance Platform.Infrastructure.Identity.IdentityOptions
+Platform.Infrastructure.Identity.PasswordHashing #0: Singleton type Platform.Infrastructure.Identity.PasswordHashing
+Platform.Infrastructure.Identity.SignInThrottle #0: Singleton type Platform.Infrastructure.Identity.SignInThrottle
+Platform.Infrastructure.Ledger.PostgresLedger #0: Singleton type Platform.Infrastructure.Ledger.PostgresLedger
+Platform.Infrastructure.Outbox.OutboxWakeUp #0: Singleton type Platform.Infrastructure.Outbox.OutboxWakeUp
+Platform.Infrastructure.Persistence.PlatformDbContext #0: Scoped type Platform.Infrastructure.Persistence.PlatformDbContext
+## hosted services: the order of registration, the order they start
+#0: factory Platform.Infrastructure.Hosting.PlatformHostingExtensions -> Platform.Infrastructure.Hosting.PortalGuard
+#1: factory Platform.Infrastructure.Ledger.LedgerServiceCollectionExtensions -> Platform.Infrastructure.Outbox.OutboxWakeUp
+#2: factory Platform.Infrastructure.Cluster.ClusterServiceCollectionExtensions -> Platform.Infrastructure.Cluster.PostgresClusterBus
+#3: type Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckPublisherHostedService
+#4: type Microsoft.AspNetCore.Hosting.GenericWebHostService
+## endpoints: sorted
+* /health/live order 0 rate - handler Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckMiddleware.InvokeAsync
+* /health/ready order 0 rate - handler Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckMiddleware.InvokeAsync
+GET /8go88 order 0 rate - handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
+GET /8go88demo order 0 rate - handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
+GET /ahit order 0 rate - handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
+GET /ahitdemo order 0 rate - handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
+GET /api/history/bets order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
+GET /api/history/jackpots order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
+GET /api/history/ranking/top-jp/{gid}/{period} order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
+GET /api/history/ranking/top/{gid}/{period}/win order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
+GET /api/user/verify order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
+GET /faq/{name} order 0 rate - handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
+GET /gw/live-relay/v1/changes order 0 rate - handler Platform.Api.Live.LiveRelayEndpoints.lambda
+GET /health/version order 0 rate - handler Platform.Infrastructure.Hosting.PlatformHostingExtensions.lambda
+POST /api/history/top order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
+POST /api/pay/safe-load order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
+POST /api/user/auth order 0 rate genb-captcha handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
+POST /api/user/login order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
+POST /api/user/logout order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
+POST /api/user/register order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda

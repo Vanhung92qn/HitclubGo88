@@ -1,0 +1,1053 @@
+## services: by service type and key; in a service, the order of registration
+Games.Aviator.IRandomSource [key 2506] #0: Singleton factory Platform.GameHost.Games.Aviator.AviatorHosting -> Games.Aviator.IRandomSource
+Games.Aviator.IRandomSource [key 506] #0: Singleton factory Platform.GameHost.Games.Aviator.AviatorHosting -> Games.Aviator.IRandomSource
+Games.Baccarat.IRandomSource #0: Singleton type Games.Baccarat.CryptoRandomSource
+Games.BanCa.IRandomSource #0: Singleton type Games.BanCa.CryptoRandomSource
+Games.BauCua.IRandomSource #0: Singleton type Games.BauCua.CryptoRandomSource
+Games.Blackjack.IRandomSource #0: Singleton type Games.Blackjack.CryptoRandomSource
+Games.Chan.IRandomSource #0: Singleton type Games.Chan.CryptoRandomSource
+Games.Qilin.IRandomSource [key 508] #0: Singleton factory Platform.GameHost.Games.Qilin.QilinServiceCollectionExtensions -> Games.Qilin.IRandomSource
+Games.RongHo.IRandomSource #0: Singleton type Games.RongHo.CryptoRandomSource
+Games.Sicbo.IRandomSource #0: Singleton type Games.Sicbo.CryptoRandomSource
+Games.SunRong.IRandomSource [key 501] #0: Singleton factory Platform.GameHost.Games.SunRong.SunRongServiceCollectionExtensions -> Games.SunRong.IRandomSource
+Games.TaiXiu.IDieSource #0: Singleton type Games.TaiXiu.CryptoDieSource
+Games.TrenDuoi.IRandomSource #0: Singleton type Games.TrenDuoi.CryptoRandomSource
+Games.XiDach.IRandomSource #0: Singleton type Games.XiDach.CryptoRandomSource
+Games.XocDia.IRandomSource #0: Singleton type Games.XocDia.CryptoRandomSource
+Microsoft.EntityFrameworkCore.DbContextOptions<Platform.Infrastructure.Persistence.PlatformDbContext> #0: Scoped factory Microsoft.Extensions.DependencyInjection.EntityFrameworkServiceCollectionExtensions -> Microsoft.EntityFrameworkCore.DbContextOptions<Platform.Infrastructure.Persistence.PlatformDbContext>
+Microsoft.EntityFrameworkCore.Infrastructure.IDbContextOptionsConfiguration<Platform.Infrastructure.Persistence.PlatformDbContext> #0: Scoped factory Microsoft.Extensions.DependencyInjection.EntityFrameworkServiceCollectionExtensions -> System.Object
+Microsoft.Extensions.Options.IConfigureOptions<Microsoft.AspNetCore.RateLimiting.RateLimiterOptions> #0: Singleton instance Microsoft.Extensions.Options.ConfigureNamedOptions<Microsoft.AspNetCore.RateLimiting.RateLimiterOptions> configured by Platform.GameHost.Realtime.RealtimeEndpoints
+Microsoft.Extensions.Options.IConfigureOptions<Microsoft.AspNetCore.RateLimiting.RateLimiterOptions> #1: Singleton instance Microsoft.Extensions.Options.ConfigureNamedOptions<Microsoft.AspNetCore.RateLimiting.RateLimiterOptions> configured by Platform.GameHost.Games.Live.LiveRoutes
+Microsoft.Extensions.Options.IConfigureOptions<Microsoft.AspNetCore.RateLimiting.RateLimiterOptions> #2: Singleton instance Microsoft.Extensions.Options.ConfigureNamedOptions<Microsoft.AspNetCore.RateLimiting.RateLimiterOptions> configured by Platform.GameHost.Games.Cc30.Cc30Hosting
+Microsoft.Extensions.Options.IConfigureOptions<Microsoft.AspNetCore.RateLimiting.RateLimiterOptions> #3: Singleton instance Microsoft.Extensions.Options.ConfigureNamedOptions<Microsoft.AspNetCore.RateLimiting.RateLimiterOptions> configured by Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocHosting
+Microsoft.Extensions.Options.IConfigureOptions<Microsoft.AspNetCore.RateLimiting.RateLimiterOptions> #4: Singleton instance Microsoft.Extensions.Options.ConfigureNamedOptions<Microsoft.AspNetCore.RateLimiting.RateLimiterOptions> configured by Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting
+Microsoft.Extensions.Options.IConfigureOptions<Microsoft.AspNetCore.RateLimiting.RateLimiterOptions> #5: Singleton instance Microsoft.Extensions.Options.ConfigureNamedOptions<Microsoft.AspNetCore.RateLimiting.RateLimiterOptions> configured by Platform.GameHost.Games.BanCa.BanCaHosting
+Microsoft.Extensions.Options.IConfigureOptions<Microsoft.Extensions.Hosting.HostOptions> #0: Singleton instance Microsoft.Extensions.Options.ConfigureNamedOptions<Microsoft.Extensions.Hosting.HostOptions> configured by Platform.GameHost.Realtime.RealtimeEndpoints
+Microsoft.Extensions.Options.IConfigureOptions<Microsoft.Extensions.Logging.Console.JsonConsoleFormatterOptions> #0: Singleton instance Microsoft.Extensions.Options.ConfigureNamedOptions<Microsoft.Extensions.Logging.Console.JsonConsoleFormatterOptions> configured by Platform.Infrastructure.Hosting.PlatformHostingExtensions
+Npgsql.NpgsqlDataSource #0: Singleton factory Platform.Infrastructure.Persistence.DatabaseServiceCollectionExtensions -> Npgsql.NpgsqlDataSource
+Npgsql.NpgsqlDataSource [key slot-bots-lock] #0: Singleton factory Platform.GameHost.Games.Slots.SlotServiceCollectionExtensions -> Npgsql.NpgsqlDataSource
+Npgsql.NpgsqlDataSource [key trenduoi-bots-lock] #0: Singleton factory Platform.GameHost.Games.TrenDuoi.TrenDuoiHosting -> Npgsql.NpgsqlDataSource
+Platform.Core.Cluster.BalancePushPolicy #0: Singleton instance Platform.Core.Cluster.BalancePushPolicy
+Platform.Core.Cluster.IClusterBus #0: Singleton factory Platform.Infrastructure.Cluster.ClusterServiceCollectionExtensions -> Platform.Core.Cluster.IClusterBus
+Platform.Core.Identity.IIdentityService #0: Singleton type Platform.Infrastructure.Identity.PostgresIdentityService
+Platform.Core.Ledger.ILedger #0: Singleton factory Platform.Infrastructure.Ledger.LedgerServiceCollectionExtensions -> Platform.Core.Ledger.ILedger
+Platform.Core.Ledger.ILedgerAccounts #0: Singleton factory Platform.Infrastructure.Ledger.LedgerServiceCollectionExtensions -> Platform.Core.Ledger.ILedgerAccounts
+Platform.Core.Time.BusinessCalendar #0: Singleton instance Platform.Core.Time.BusinessCalendar
+Platform.GameHost.Games.Aviator.AviatorDriver [key 2506] #0: Singleton factory Platform.GameHost.Games.Aviator.AviatorHosting -> Platform.GameHost.Games.Aviator.AviatorDriver
+Platform.GameHost.Games.Aviator.AviatorDriver [key 506] #0: Singleton factory Platform.GameHost.Games.Aviator.AviatorHosting -> Platform.GameHost.Games.Aviator.AviatorDriver
+Platform.GameHost.Games.Aviator.AviatorInstruments #0: Singleton type Platform.GameHost.Games.Aviator.AviatorInstruments
+Platform.GameHost.Games.Aviator.AviatorMetrics [key 2506] #0: Singleton factory Platform.GameHost.Games.Aviator.AviatorHosting -> Platform.GameHost.Games.Aviator.AviatorMetrics
+Platform.GameHost.Games.Aviator.AviatorMetrics [key 506] #0: Singleton factory Platform.GameHost.Games.Aviator.AviatorHosting -> Platform.GameHost.Games.Aviator.AviatorMetrics
+Platform.GameHost.Games.Aviator.AviatorOptions [key 2506] #0: Singleton instance Platform.GameHost.Games.Aviator.AviatorOptions game 2506
+Platform.GameHost.Games.Aviator.AviatorOptions [key 506] #0: Singleton instance Platform.GameHost.Games.Aviator.AviatorOptions game 506
+Platform.GameHost.Games.Aviator.IAviatorJackpotClose [key 506] #0: Singleton factory Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungHosting -> Platform.GameHost.Games.Aviator.IAviatorJackpotClose
+Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungAutoCashOutCommand #0: Singleton type Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungAutoCashOutCommand
+Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungBetCommand #0: Singleton type Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungBetCommand
+Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungBotChatter #0: Singleton type Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungBotChatter
+Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungBotOptions #0: Singleton instance Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungBotOptions
+Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungBragCommand #0: Singleton type Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungBragCommand
+Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungCashOutCommand #0: Singleton type Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungCashOutCommand
+Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungChatCommand #0: Singleton type Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungChatCommand
+Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungChatHistoryCommand #0: Singleton type Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungChatHistoryCommand
+Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungCrowd #0: Singleton type Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungCrowd
+Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungHistoryCommand #0: Singleton type Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungHistoryCommand
+Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungJackpot #0: Singleton factory Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungHosting -> Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungJackpot
+Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungJackpotHistoryCommand #0: Singleton type Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungJackpotHistoryCommand
+Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungNarrator #0: Singleton type Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungNarrator
+Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungPlayersCommand #0: Singleton type Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungPlayersCommand
+Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungSubscribeCommand #0: Singleton type Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungSubscribeCommand
+Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungTopCommand #0: Singleton type Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungTopCommand
+Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungUnsubscribeCommand #0: Singleton type Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungUnsubscribeCommand
+Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungVirtualTable #0: Singleton type Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungVirtualTable
+Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungVirtualTop #0: Singleton type Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungVirtualTop
+Platform.GameHost.Games.Baccarat.BaccaratBetWriter #0: Singleton type Platform.GameHost.Games.Baccarat.BaccaratBetWriter
+Platform.GameHost.Games.Baccarat.BaccaratBotChatter #0: Singleton type Platform.GameHost.Games.Baccarat.BaccaratBotChatter
+Platform.GameHost.Games.Baccarat.BaccaratBotOptions #0: Singleton instance Platform.GameHost.Games.Baccarat.BaccaratBotOptions
+Platform.GameHost.Games.Baccarat.BaccaratCrowd #0: Singleton type Platform.GameHost.Games.Baccarat.BaccaratCrowd
+Platform.GameHost.Games.Baccarat.BaccaratDriver #0: Singleton type Platform.GameHost.Games.Baccarat.BaccaratDriver
+Platform.GameHost.Games.Baccarat.BaccaratMetrics #0: Singleton type Platform.GameHost.Games.Baccarat.BaccaratMetrics
+Platform.GameHost.Games.Baccarat.BaccaratNarrator #0: Singleton type Platform.GameHost.Games.Baccarat.BaccaratNarrator
+Platform.GameHost.Games.Baccarat.BaccaratOptions #0: Singleton instance Platform.GameHost.Games.Baccarat.BaccaratOptions game 420
+Platform.GameHost.Games.Baccarat.BaccaratRoom #0: Singleton factory Platform.GameHost.Games.Baccarat.BaccaratHosting -> Platform.GameHost.Games.Baccarat.BaccaratRoom
+Platform.GameHost.Games.Baccarat.BaccaratServices #0: Singleton factory Platform.GameHost.Games.Baccarat.BaccaratHosting -> Platform.GameHost.Games.Baccarat.BaccaratServices
+Platform.GameHost.Games.Baccarat.BaccaratVirtualTable #0: Singleton type Platform.GameHost.Games.Baccarat.BaccaratVirtualTable
+Platform.GameHost.Games.Baccarat.BaccaratVirtualTop #0: Singleton type Platform.GameHost.Games.Baccarat.BaccaratVirtualTop
+Platform.GameHost.Games.Baccarat.Live.BaccaratLiveBotOptions #0: Singleton factory Platform.GameHost.Games.Baccarat.Live.BaccaratLiveHosting -> Platform.GameHost.Games.Baccarat.Live.BaccaratLiveBotOptions
+Platform.GameHost.Games.Baccarat.Live.BaccaratLiveCrowd #0: Singleton type Platform.GameHost.Games.Baccarat.Live.BaccaratLiveCrowd
+Platform.GameHost.Games.Baccarat.Live.BaccaratLiveVirtualTable #0: Singleton type Platform.GameHost.Games.Baccarat.Live.BaccaratLiveVirtualTable
+Platform.GameHost.Games.Baccarat.Live.BaccaratLiveVirtualTop #0: Singleton type Platform.GameHost.Games.Baccarat.Live.BaccaratLiveVirtualTop
+Platform.GameHost.Games.Baccarat.LongBao.BaccaratLongBaoBotOptions #0: Singleton factory Platform.GameHost.Games.Baccarat.LongBao.BaccaratLongBaoHosting -> Platform.GameHost.Games.Baccarat.LongBao.BaccaratLongBaoBotOptions
+Platform.GameHost.Games.Baccarat.LongBao.BaccaratLongBaoCrowd #0: Singleton type Platform.GameHost.Games.Baccarat.LongBao.BaccaratLongBaoCrowd
+Platform.GameHost.Games.Baccarat.LongBao.BaccaratLongBaoVirtualTable #0: Singleton type Platform.GameHost.Games.Baccarat.LongBao.BaccaratLongBaoVirtualTable
+Platform.GameHost.Games.Baccarat.LongBao.BaccaratLongBaoVirtualTop #0: Singleton type Platform.GameHost.Games.Baccarat.LongBao.BaccaratLongBaoVirtualTop
+Platform.GameHost.Games.BanCa.BanCaBotOptions #0: Singleton instance Platform.GameHost.Games.BanCa.BanCaBotOptions
+Platform.GameHost.Games.BanCa.BanCaCrowd #0: Singleton type Platform.GameHost.Games.BanCa.BanCaCrowd
+Platform.GameHost.Games.BanCa.BanCaDesks #0: Singleton type Platform.GameHost.Games.BanCa.BanCaDesks
+Platform.GameHost.Games.BanCa.BanCaJackpots #0: Singleton type Platform.GameHost.Games.BanCa.BanCaJackpots
+Platform.GameHost.Games.BanCa.BanCaOptions #0: Singleton instance Platform.GameHost.Games.BanCa.BanCaOptions
+Platform.GameHost.Games.BanCa.BanCaServices #0: Singleton factory Platform.GameHost.Games.BanCa.BanCaHosting -> Platform.GameHost.Games.BanCa.BanCaServices
+Platform.GameHost.Games.BanCa.BanCaSockets #0: Singleton type Platform.GameHost.Games.BanCa.BanCaSockets
+Platform.GameHost.Games.BanCa.BanCaVersion #0: Singleton factory Platform.GameHost.Games.BanCa.BanCaHosting -> Platform.GameHost.Games.BanCa.BanCaVersion
+Platform.GameHost.Games.BanCa.BanCaVirtualHistory #0: Singleton type Platform.GameHost.Games.BanCa.BanCaVirtualHistory
+Platform.GameHost.Games.BanCa.IBanCaDialect #0: Singleton type Platform.GameHost.Realtime.Dialects.SunwinBanCaDialect
+Platform.GameHost.Games.BauCua.BauCuaBetWriter [key 12] #0: Singleton factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Platform.GameHost.Games.BauCua.BauCuaBetWriter
+Platform.GameHost.Games.BauCua.BauCuaBetWriter [key 16] #0: Singleton factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Platform.GameHost.Games.BauCua.BauCuaBetWriter
+Platform.GameHost.Games.BauCua.BauCuaBotChatter [key 12] #0: Singleton factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Platform.GameHost.Games.BauCua.BauCuaBotChatter
+Platform.GameHost.Games.BauCua.BauCuaBotChatter [key 16] #0: Singleton factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Platform.GameHost.Games.BauCua.BauCuaBotChatter
+Platform.GameHost.Games.BauCua.BauCuaBotOptions [key 12] #0: Singleton instance Platform.GameHost.Games.BauCua.BauCuaBotOptions
+Platform.GameHost.Games.BauCua.BauCuaBotOptions [key 16] #0: Singleton instance Platform.GameHost.Games.BauCua.BauCuaBotOptions
+Platform.GameHost.Games.BauCua.BauCuaCrowd [key 12] #0: Singleton factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Platform.GameHost.Games.BauCua.BauCuaCrowd
+Platform.GameHost.Games.BauCua.BauCuaCrowd [key 16] #0: Singleton factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Platform.GameHost.Games.BauCua.BauCuaCrowd
+Platform.GameHost.Games.BauCua.BauCuaDriver [key 12] #0: Singleton factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Platform.GameHost.Games.BauCua.BauCuaDriver
+Platform.GameHost.Games.BauCua.BauCuaDriver [key 16] #0: Singleton factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Platform.GameHost.Games.BauCua.BauCuaDriver
+Platform.GameHost.Games.BauCua.BauCuaInstruments #0: Singleton type Platform.GameHost.Games.BauCua.BauCuaInstruments
+Platform.GameHost.Games.BauCua.BauCuaJackpot [key 12] #0: Singleton factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Platform.GameHost.Games.BauCua.BauCuaJackpot
+Platform.GameHost.Games.BauCua.BauCuaJackpot [key 16] #0: Singleton factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Platform.GameHost.Games.BauCua.BauCuaJackpot
+Platform.GameHost.Games.BauCua.BauCuaMetrics [key 12] #0: Singleton factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Platform.GameHost.Games.BauCua.BauCuaMetrics
+Platform.GameHost.Games.BauCua.BauCuaMetrics [key 16] #0: Singleton factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Platform.GameHost.Games.BauCua.BauCuaMetrics
+Platform.GameHost.Games.BauCua.BauCuaOptions [key 12] #0: Singleton instance Platform.GameHost.Games.BauCua.BauCuaOptions game 12
+Platform.GameHost.Games.BauCua.BauCuaOptions [key 16] #0: Singleton instance Platform.GameHost.Games.BauCua.BauCuaOptions game 16
+Platform.GameHost.Games.BauCua.BauCuaRoundView [key 12] #0: Singleton factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Platform.GameHost.Games.BauCua.BauCuaRoundView
+Platform.GameHost.Games.BauCua.BauCuaRoundView [key 16] #0: Singleton factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Platform.GameHost.Games.BauCua.BauCuaRoundView
+Platform.GameHost.Games.BauCua.BauCuaVirtualTable [key 12] #0: Singleton factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Platform.GameHost.Games.BauCua.BauCuaVirtualTable
+Platform.GameHost.Games.BauCua.BauCuaVirtualTable [key 16] #0: Singleton factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Platform.GameHost.Games.BauCua.BauCuaVirtualTable
+Platform.GameHost.Games.BauCua.Classic.BauCuaClassicBetCommand #0: Singleton type Platform.GameHost.Games.BauCua.Classic.BauCuaClassicBetCommand
+Platform.GameHost.Games.BauCua.Classic.BauCuaClassicChatCommand #0: Singleton type Platform.GameHost.Games.BauCua.Classic.BauCuaClassicChatCommand
+Platform.GameHost.Games.BauCua.Classic.BauCuaClassicNarrator #0: Singleton type Platform.GameHost.Games.BauCua.Classic.BauCuaClassicNarrator
+Platform.GameHost.Games.BauCua.Live.BauCuaLiveBotOptions #0: Singleton factory Platform.GameHost.Games.BauCua.Live.BauCuaLiveHosting -> Platform.GameHost.Games.BauCua.Live.BauCuaLiveBotOptions
+Platform.GameHost.Games.BauCua.Live.BauCuaLiveCrowd #0: Singleton type Platform.GameHost.Games.BauCua.Live.BauCuaLiveCrowd
+Platform.GameHost.Games.BauCua.Live.BauCuaLiveVirtualTable #0: Singleton type Platform.GameHost.Games.BauCua.Live.BauCuaLiveVirtualTable
+Platform.GameHost.Games.BauCua.Live.BauCuaLiveVirtualTop #0: Singleton type Platform.GameHost.Games.BauCua.Live.BauCuaLiveVirtualTop
+Platform.GameHost.Games.BauCua.LocThu.BauCuaLocThuBetCommand #0: Singleton type Platform.GameHost.Games.BauCua.LocThu.BauCuaLocThuBetCommand
+Platform.GameHost.Games.BauCua.LocThu.BauCuaLocThuBetHistoryCommand #0: Singleton type Platform.GameHost.Games.BauCua.LocThu.BauCuaLocThuBetHistoryCommand
+Platform.GameHost.Games.BauCua.LocThu.BauCuaLocThuBetMultiCommand #0: Singleton type Platform.GameHost.Games.BauCua.LocThu.BauCuaLocThuBetMultiCommand
+Platform.GameHost.Games.BauCua.LocThu.BauCuaLocThuChatCommand #0: Singleton type Platform.GameHost.Games.BauCua.LocThu.BauCuaLocThuChatCommand
+Platform.GameHost.Games.BauCua.LocThu.BauCuaLocThuJackpotHistoryCommand #0: Singleton type Platform.GameHost.Games.BauCua.LocThu.BauCuaLocThuJackpotHistoryCommand
+Platform.GameHost.Games.BauCua.LocThu.BauCuaLocThuNarrator #0: Singleton type Platform.GameHost.Games.BauCua.LocThu.BauCuaLocThuNarrator
+Platform.GameHost.Games.BauCua.LocThu.BauCuaLocThuSubscribeCommand #0: Singleton type Platform.GameHost.Games.BauCua.LocThu.BauCuaLocThuSubscribeCommand
+Platform.GameHost.Games.BauCua.LocThu.BauCuaLocThuTop #0: Singleton type Platform.GameHost.Games.BauCua.LocThu.BauCuaLocThuTop
+Platform.GameHost.Games.BauCua.LocThu.BauCuaLocThuTopCommand #0: Singleton type Platform.GameHost.Games.BauCua.LocThu.BauCuaLocThuTopCommand
+Platform.GameHost.Games.BauCua.LocThu.BauCuaLocThuUnsubscribeCommand #0: Singleton type Platform.GameHost.Games.BauCua.LocThu.BauCuaLocThuUnsubscribeCommand
+Platform.GameHost.Games.BauCua.LocThu.BauCuaLocThuVirtualTop #0: Singleton type Platform.GameHost.Games.BauCua.LocThu.BauCuaLocThuVirtualTop
+Platform.GameHost.Games.Blackjack.BlackjackDriver #0: Singleton type Platform.GameHost.Games.Blackjack.BlackjackDriver
+Platform.GameHost.Games.Blackjack.BlackjackNarrator #0: Singleton type Platform.GameHost.Games.Blackjack.BlackjackNarrator
+Platform.GameHost.Games.Bots.BotBetBudget #0: Singleton type Platform.GameHost.Games.Bots.BotBetBudget
+Platform.GameHost.Games.Bots.BotChatTails #0: Singleton type Platform.GameHost.Games.Bots.BotChatTails
+Platform.GameHost.Games.Bots.BotFund #0: Singleton type Platform.GameHost.Games.Bots.BotFund
+Platform.GameHost.Games.Bots.BotSettingsCache #0: Singleton type Platform.GameHost.Games.Bots.BotSettingsCache
+Platform.GameHost.Games.Bots.IBotKnobs #0: Singleton factory Platform.GameHost.Games.Bots.BotSettingsHosting -> Platform.GameHost.Games.Bots.IBotKnobs
+Platform.GameHost.Games.Cc30.Cc30Clock #0: Singleton type Platform.GameHost.Games.Cc30.Cc30Clock
+Platform.GameHost.Games.Cc30.Cc30Games #0: Singleton factory Platform.GameHost.Games.Cc30.Cc30Hosting -> Platform.GameHost.Games.Cc30.Cc30Games
+Platform.GameHost.Games.Cc30.Cc30RestServices #0: Singleton factory Platform.GameHost.Games.Cc30.Cc30Rest -> Platform.GameHost.Games.Cc30.Cc30RestServices
+Platform.GameHost.Games.Cc30.Cc30Services #0: Singleton factory Platform.GameHost.Games.Cc30.Cc30Hosting -> Platform.GameHost.Games.Cc30.Cc30Services
+Platform.GameHost.Games.Cc30.Cc30SharedRoutes #0: Singleton type Platform.GameHost.Games.Cc30.Cc30SharedRoutes
+Platform.GameHost.Games.Cc30.Cc30Sockets #0: Singleton type Platform.GameHost.Games.Cc30.Cc30Sockets
+Platform.GameHost.Games.Cc30.ICc30Game #0: Singleton type Platform.GameHost.Games.Sicbo.SicboGame
+Platform.GameHost.Games.Cc30.ICc30Game #1: Singleton type Platform.GameHost.Games.Baccarat.BaccaratGame
+Platform.GameHost.Games.Cc30.ICc30Game #2: Singleton type Platform.GameHost.Games.Roulette.RouletteGame
+Platform.GameHost.Games.Cc30.ICc30Game #3: Singleton type Platform.GameHost.Games.Xeng.XengGame
+Platform.GameHost.Games.Cc30.ICc30Game #4: Singleton type Platform.GameHost.Games.Keno.KenoGame
+Platform.GameHost.Games.Cc30.ICc30Game #5: Singleton type Platform.GameHost.Games.XiDach.XiDachGame
+Platform.GameHost.Games.Cc30.ICc30Game #6: Singleton type Platform.GameHost.Games.CoUp.CoUpGame
+Platform.GameHost.Games.Cc30.ICc30Game #7: Singleton factory Platform.GameHost.Games.Slots.Cc30.Cc30SlotHosting -> Platform.GameHost.Games.Cc30.ICc30Game
+Platform.GameHost.Games.Cc30.ICc30Game #8: Singleton factory Platform.GameHost.Games.Slots.Cc30.Cc30SlotHosting -> Platform.GameHost.Games.Cc30.ICc30Game
+Platform.GameHost.Games.Cc30.ICc30Game #9: Singleton factory Platform.GameHost.Games.Slots.Cc30.Cc30SlotHosting -> Platform.GameHost.Games.Cc30.ICc30Game
+Platform.GameHost.Games.Cc30.ICc30Game #10: Singleton factory Platform.GameHost.Games.Slots.Cc30.Cc30SlotHosting -> Platform.GameHost.Games.Cc30.ICc30Game
+Platform.GameHost.Games.Cc30.ICc30Game #11: Singleton factory Platform.GameHost.Games.Slots.Cc30.Cc30SlotHosting -> Platform.GameHost.Games.Cc30.ICc30Game
+Platform.GameHost.Games.Cc30.ICc30Game #12: Singleton factory Platform.GameHost.Games.Slots.Cc30.Cc30SlotHosting -> Platform.GameHost.Games.Cc30.ICc30Game
+Platform.GameHost.Games.Cc30.ICc30Game #13: Singleton factory Platform.GameHost.Games.Slots.Cc30.Cc30SlotHosting -> Platform.GameHost.Games.Cc30.ICc30Game
+Platform.GameHost.Games.Cc30.ICc30Game #14: Singleton factory Platform.GameHost.Games.Slots.Cc30.Cc30SlotHosting -> Platform.GameHost.Games.Cc30.ICc30Game
+Platform.GameHost.Games.Cc30.ICc30Game #15: Singleton factory Platform.GameHost.Games.Slots.Cc30.Cc30SlotHosting -> Platform.GameHost.Games.Cc30.ICc30Game
+Platform.GameHost.Games.Cc30.ICc30Game #16: Singleton factory Platform.GameHost.Games.Slots.Cc30.Cc30SlotHosting -> Platform.GameHost.Games.Cc30.ICc30Game
+Platform.GameHost.Games.Cc30.ICc30Game #17: Singleton type Platform.GameHost.Games.Poker.Aof.PokerAofGame
+Platform.GameHost.Games.Cc30.ICc30Game #18: Singleton type Platform.GameHost.Games.Chan.ChanGame
+Platform.GameHost.Games.Cc30.ICc30History #0: Singleton type Platform.GameHost.Games.Sicbo.SicboHistory
+Platform.GameHost.Games.Cc30.ICc30History #1: Singleton type Platform.GameHost.Games.Baccarat.BaccaratHistory
+Platform.GameHost.Games.Cc30.ICc30History #2: Singleton type Platform.GameHost.Games.Roulette.RouletteHistory
+Platform.GameHost.Games.Cc30.ICc30History #3: Singleton type Platform.GameHost.Games.Xeng.XengHistory
+Platform.GameHost.Games.Cc30.ICc30History #4: Singleton type Platform.GameHost.Games.Keno.KenoHistory
+Platform.GameHost.Games.Cc30.ICc30History #5: Singleton type Platform.GameHost.Games.XiDach.XiDachHistory
+Platform.GameHost.Games.Chan.ChanBots #0: Singleton factory Platform.GameHost.Games.Chan.ChanHosting -> Platform.GameHost.Games.Chan.ChanBots
+Platform.GameHost.Games.Chan.ChanDriver #0: Singleton type Platform.GameHost.Games.Chan.ChanDriver
+Platform.GameHost.Games.Chan.ChanNarrator #0: Singleton type Platform.GameHost.Games.Chan.ChanNarrator
+Platform.GameHost.Games.Chan.ChanServices #0: Singleton factory Platform.GameHost.Games.Chan.ChanHosting -> Platform.GameHost.Games.Chan.ChanServices
+Platform.GameHost.Games.CoUp.CoUpDriver #0: Singleton type Platform.GameHost.Games.CoUp.CoUpDriver
+Platform.GameHost.Games.CoUp.CoUpNarrator #0: Singleton type Platform.GameHost.Games.CoUp.CoUpNarrator
+Platform.GameHost.Games.CoUp.CoUpServices #0: Singleton factory Platform.GameHost.Games.CoUp.CoUpHosting -> Platform.GameHost.Games.CoUp.CoUpServices
+Platform.GameHost.Games.Dual.DualGateway #0: Singleton type Platform.GameHost.Games.Dual.DualGateway
+Platform.GameHost.Games.Dual.IDualGame #0: Singleton type Platform.GameHost.Games.XocDia.Live.XocDiaLiveGame
+Platform.GameHost.Games.Dual.IDualGame #1: Singleton type Platform.GameHost.Games.TaiXiu.Live.TaiXiuLiveGame
+Platform.GameHost.Games.Dual.IDualGame #2: Singleton type Platform.GameHost.Games.BauCua.LocThu.BauCuaLocThuDualGame
+Platform.GameHost.Games.Dual.IDualGame #3: Singleton type Platform.GameHost.Games.XocDia.TuLinh.XocDiaTuLinhDualGame
+Platform.GameHost.Games.Dual.IDualGame #4: Singleton type Platform.GameHost.Games.RongHo.RongHoDualGame
+Platform.GameHost.Games.Dual.IDualGame #5: Singleton type Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungXGame
+Platform.GameHost.Games.Dual.IDualGame #6: Singleton type Platform.GameHost.Games.SunRong.SunRongXGame
+Platform.GameHost.Games.Dual.IDualGame #7: Singleton type Platform.GameHost.Games.Qilin.QilinDualGame
+Platform.GameHost.Games.House.HousePath #0: Singleton instance Platform.GameHost.Games.House.HousePath
+Platform.GameHost.Games.House.HouseRooms #0: Singleton type Platform.GameHost.Games.House.HouseRooms
+Platform.GameHost.Games.House.IHouseRoomGame #0: Singleton type Platform.GameHost.Games.BauCua.Classic.BauCuaClassicGame
+Platform.GameHost.Games.House.IHouseRoomGame #1: Singleton factory Platform.GameHost.Games.XocDia.Classic.XocDiaClassicHosting -> Platform.GameHost.Games.House.IHouseRoomGame
+Platform.GameHost.Games.House.IHouseRoomGame #2: Singleton type Platform.GameHost.Games.Blackjack.BlackjackGame
+Platform.GameHost.Games.Keno.KenoBetWriter #0: Singleton type Platform.GameHost.Games.Keno.KenoBetWriter
+Platform.GameHost.Games.Keno.KenoBotChatter #0: Singleton type Platform.GameHost.Games.Keno.KenoBotChatter
+Platform.GameHost.Games.Keno.KenoBotOptions #0: Singleton instance Platform.GameHost.Games.Keno.KenoBotOptions
+Platform.GameHost.Games.Keno.KenoCrowd #0: Singleton type Platform.GameHost.Games.Keno.KenoCrowd
+Platform.GameHost.Games.Keno.KenoDriver #0: Singleton type Platform.GameHost.Games.Keno.KenoDriver
+Platform.GameHost.Games.Keno.KenoJackpot #0: Singleton factory Platform.GameHost.Games.Keno.KenoHosting -> Platform.GameHost.Games.Keno.KenoJackpot
+Platform.GameHost.Games.Keno.KenoMetrics #0: Singleton type Platform.GameHost.Games.Keno.KenoMetrics
+Platform.GameHost.Games.Keno.KenoNarrator #0: Singleton type Platform.GameHost.Games.Keno.KenoNarrator
+Platform.GameHost.Games.Keno.KenoOptions #0: Singleton instance Platform.GameHost.Games.Keno.KenoOptions game 415
+Platform.GameHost.Games.Keno.KenoRoom #0: Singleton factory Platform.GameHost.Games.Keno.KenoHosting -> Platform.GameHost.Games.Keno.KenoRoom
+Platform.GameHost.Games.Keno.KenoServices #0: Singleton factory Platform.GameHost.Games.Keno.KenoHosting -> Platform.GameHost.Games.Keno.KenoServices
+Platform.GameHost.Games.Keno.KenoVirtualTable #0: Singleton type Platform.GameHost.Games.Keno.KenoVirtualTable
+Platform.GameHost.Games.Keno.KenoVirtualTop #0: Singleton type Platform.GameHost.Games.Keno.KenoVirtualTop
+Platform.GameHost.Games.Live.C5.C5LiveGames #0: Singleton factory Platform.GameHost.Games.Live.C5.C5LiveHosting -> Platform.GameHost.Games.Live.C5.C5LiveGames
+Platform.GameHost.Games.Live.C5.C5LiveSockets #0: Singleton type Platform.GameHost.Games.Live.C5.C5LiveSockets
+Platform.GameHost.Games.Live.C5.IC5Dialect #0: Singleton type Platform.GameHost.Games.Live.C5.SunwinC5Dialect
+Platform.GameHost.Games.Live.C5.IC5LiveGame #0: Singleton type Platform.GameHost.Games.RongHo.Live.RongHoLiveGame
+Platform.GameHost.Games.Live.C5.IC5LiveGame #1: Singleton type Platform.GameHost.Games.BauCua.Live.BauCuaLiveGame
+Platform.GameHost.Games.Live.C5.IC5LiveGame #2: Singleton type Platform.GameHost.Games.XocDia.C5.XocDiaC5Game<Platform.GameHost.Games.XocDia.C5Live.XocDiaC5Live>
+Platform.GameHost.Games.Live.C5.IC5LiveGame #3: Singleton type Platform.GameHost.Games.Sicbo.Live.SicboLiveGame
+Platform.GameHost.Games.Live.C5.IC5LiveGame #4: Singleton type Platform.GameHost.Games.Baccarat.Live.BaccaratLiveGame
+Platform.GameHost.Games.Live.C5.IC5LiveGame #5: Singleton type Platform.GameHost.Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotGame
+Platform.GameHost.Games.Live.C5.IC5LiveGame #6: Singleton type Platform.GameHost.Games.Baccarat.LongBao.BaccaratLongBaoGame
+Platform.GameHost.Games.Live.C5.IC5LiveGame #7: Singleton type Platform.GameHost.Games.XocDia.C5.XocDiaC5Game<Platform.GameHost.Games.XocDia.C5Jackpot.XocDiaC5Jackpot>
+Platform.GameHost.Games.Live.C5.IC5LiveGame #8: Singleton type Platform.GameHost.Games.Roulette.Live.RouletteLiveGame
+Platform.GameHost.Games.Live.C5.IC5VirtualRacers #0: Singleton factory Platform.GameHost.Games.RongHo.Live.RongHoLiveHosting -> Platform.GameHost.Games.Live.C5.IC5VirtualRacers
+Platform.GameHost.Games.Live.C5.IC5VirtualRacers #1: Singleton factory Platform.GameHost.Games.BauCua.Live.BauCuaLiveHosting -> Platform.GameHost.Games.Live.C5.IC5VirtualRacers
+Platform.GameHost.Games.Live.C5.IC5VirtualRacers #2: Singleton factory Platform.GameHost.Games.XocDia.C5.XocDiaC5Hosting -> Platform.GameHost.Games.Live.C5.IC5VirtualRacers
+Platform.GameHost.Games.Live.C5.IC5VirtualRacers #3: Singleton factory Platform.GameHost.Games.Sicbo.Live.SicboLiveHosting -> Platform.GameHost.Games.Live.C5.IC5VirtualRacers
+Platform.GameHost.Games.Live.C5.IC5VirtualRacers #4: Singleton factory Platform.GameHost.Games.Baccarat.Live.BaccaratLiveHosting -> Platform.GameHost.Games.Live.C5.IC5VirtualRacers
+Platform.GameHost.Games.Live.C5.IC5VirtualRacers #5: Singleton factory Platform.GameHost.Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotHosting -> Platform.GameHost.Games.Live.C5.IC5VirtualRacers
+Platform.GameHost.Games.Live.C5.IC5VirtualRacers #6: Singleton factory Platform.GameHost.Games.Baccarat.LongBao.BaccaratLongBaoHosting -> Platform.GameHost.Games.Live.C5.IC5VirtualRacers
+Platform.GameHost.Games.Live.C5.IC5VirtualRacers #7: Singleton factory Platform.GameHost.Games.XocDia.C5.XocDiaC5Hosting -> Platform.GameHost.Games.Live.C5.IC5VirtualRacers
+Platform.GameHost.Games.Live.C5.IC5VirtualRacers #8: Singleton factory Platform.GameHost.Games.Roulette.Live.RouletteLiveHosting -> Platform.GameHost.Games.Live.C5.IC5VirtualRacers
+Platform.GameHost.Games.Live.Chat.ILiveChatClock #0: Singleton type Platform.GameHost.Games.Live.Chat.LiveChatClock
+Platform.GameHost.Games.Live.Chat.ILivestreamChat #0: Singleton factory Platform.GameHost.Games.Live.LiveHosting -> Platform.GameHost.Games.Live.Chat.ILivestreamChat
+Platform.GameHost.Games.Live.Chat.LivestreamChat #0: Singleton type Platform.GameHost.Games.Live.Chat.LivestreamChat
+Platform.GameHost.Games.Live.Chat.LivestreamChatRoom #0: Singleton instance Platform.GameHost.Games.Live.Chat.LivestreamChatRoom game 320
+Platform.GameHost.Games.Live.Chat.LivestreamChatRoom #1: Singleton instance Platform.GameHost.Games.Live.Chat.LivestreamChatRoom game 323
+Platform.GameHost.Games.Live.Chat.LivestreamChatRoom #2: Singleton instance Platform.GameHost.Games.Live.Chat.LivestreamChatRoom game 306
+Platform.GameHost.Games.Live.Chat.LivestreamChatRoom #3: Singleton instance Platform.GameHost.Games.Live.Chat.LivestreamChatRoom game 305
+Platform.GameHost.Games.Live.Chat.LivestreamChatRoom #4: Singleton instance Platform.GameHost.Games.Live.Chat.LivestreamChatRoom game 321
+Platform.GameHost.Games.Live.Chat.LivestreamChatRoom #5: Singleton instance Platform.GameHost.Games.Live.Chat.LivestreamChatRoom game 322
+Platform.GameHost.Games.Live.Chat.LivestreamChatRoom #6: Singleton instance Platform.GameHost.Games.Live.Chat.LivestreamChatRoom game 324
+Platform.GameHost.Games.Live.Chat.LivestreamChatRoom #7: Singleton instance Platform.GameHost.Games.Live.Chat.LivestreamChatRoom game 327
+Platform.GameHost.Games.Live.Chat.LivestreamChatRoom #8: Singleton instance Platform.GameHost.Games.Live.Chat.LivestreamChatRoom game 328
+Platform.GameHost.Games.Live.Chat.LivestreamChatRoom #9: Singleton instance Platform.GameHost.Games.Live.Chat.LivestreamChatRoom game 329
+Platform.GameHost.Games.Live.Chat.LivestreamChatRoom #10: Singleton instance Platform.GameHost.Games.Live.Chat.LivestreamChatRoom game 313
+Platform.GameHost.Games.Live.Chat.LivestreamChatRoom #11: Singleton instance Platform.GameHost.Games.Live.Chat.LivestreamChatRoom game 325
+Platform.GameHost.Games.Live.Chat.LivestreamChatRoom #12: Singleton instance Platform.GameHost.Games.Live.Chat.LivestreamChatRoom game 435
+Platform.GameHost.Games.Live.ILiveRoutes #0: Singleton type Platform.GameHost.Games.Volta.VoltaChatRoutes
+Platform.GameHost.Games.Live.ILiveRoutes #1: Singleton type Platform.GameHost.Games.Volta.Classic.VoltaClassicRoutes
+Platform.GameHost.Games.Live.ILiveRoutes #2: Singleton type Platform.GameHost.Games.Volta.Balance.VoltaBalanceRoutes
+Platform.GameHost.Games.Live.LiveBetWriter #0: Singleton type Platform.GameHost.Games.Live.LiveBetWriter
+Platform.GameHost.Games.Live.LiveBettingOptions #0: Singleton instance Platform.GameHost.Games.Live.LiveBettingOptions
+Platform.GameHost.Games.Live.LiveRoundDrivers #0: Singleton type Platform.GameHost.Games.Live.LiveRoundDrivers
+Platform.GameHost.Games.Live.Shell.ILiveBetDesk #0: Singleton type Platform.GameHost.Games.Live.Shell.LiveBetDesk
+Platform.GameHost.Games.Live.Shell.LiveTables #0: Singleton type Platform.GameHost.Games.Live.Shell.LiveTables
+Platform.GameHost.Games.LoDe.Classic.ILoDeLiveFeeds #0: Singleton type Platform.GameHost.Games.LoDe.Classic.LoDeLiveFeeds
+Platform.GameHost.Games.LoDe.Classic.ILoDeSheetSources #0: Singleton type Platform.GameHost.Games.LoDe.Classic.LoDeSheetSources
+Platform.GameHost.Games.LoDe.Classic.LoDeClassicBotChatter #0: Singleton factory Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting -> Platform.GameHost.Games.LoDe.Classic.LoDeClassicBotChatter
+Platform.GameHost.Games.LoDe.Classic.LoDeClassicBotOptions #0: Singleton instance Platform.GameHost.Games.LoDe.Classic.LoDeClassicBotOptions
+Platform.GameHost.Games.LoDe.Classic.LoDeClassicDriver #0: Singleton factory Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting -> Platform.GameHost.Games.LoDe.Classic.LoDeClassicDriver
+Platform.GameHost.Games.LoDe.Classic.LoDeClassicOptions #0: Singleton instance Platform.GameHost.Games.LoDe.Classic.LoDeClassicOptions
+Platform.GameHost.Games.LoDe.Classic.LoDeClassicVirtualTop #0: Singleton factory Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting -> Platform.GameHost.Games.LoDe.Classic.LoDeClassicVirtualTop
+Platform.GameHost.Games.LoDe.Classic.LoDeLiveDrawing #0: Singleton type Platform.GameHost.Games.LoDe.Classic.LoDeLiveDrawing
+Platform.GameHost.Games.LoDe.LoDeChatRoom [key 302] #0: Singleton factory Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting -> Platform.GameHost.Games.LoDe.LoDeChatRoom
+Platform.GameHost.Games.LoDe.LoDeChatRoom [key 303] #0: Singleton factory Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocHosting -> Platform.GameHost.Games.LoDe.LoDeChatRoom
+Platform.GameHost.Games.LoDe.LoDeVirtualTop [key 303] #0: Singleton factory Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocHosting -> Platform.GameHost.Games.LoDe.LoDeVirtualTop
+Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocBotChatter #0: Singleton factory Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocHosting -> Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocBotChatter
+Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocBotOptions #0: Singleton instance Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocBotOptions
+Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocDriver #0: Singleton factory Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocHosting -> Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocDriver
+Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocOptions #0: Singleton instance Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocOptions
+Platform.GameHost.Games.Poker.Aof.PokerAofBots #0: Singleton factory Platform.GameHost.Games.Poker.Aof.PokerAofHosting -> Platform.GameHost.Games.Poker.Aof.PokerAofBots
+Platform.GameHost.Games.Poker.Aof.PokerAofDriver #0: Singleton factory Platform.GameHost.Games.Poker.Aof.PokerAofHosting -> Platform.GameHost.Games.Poker.Aof.PokerAofDriver
+Platform.GameHost.Games.Poker.Aof.PokerAofNarrator #0: Singleton type Platform.GameHost.Games.Poker.Aof.PokerAofNarrator
+Platform.GameHost.Games.Poker.Aof.PokerAofServices #0: Singleton factory Platform.GameHost.Games.Poker.Aof.PokerAofHosting -> Platform.GameHost.Games.Poker.Aof.PokerAofServices
+Platform.GameHost.Games.Qilin.QilinBetCommand #0: Singleton type Platform.GameHost.Games.Qilin.QilinBetCommand
+Platform.GameHost.Games.Qilin.QilinBotChatter #0: Singleton type Platform.GameHost.Games.Qilin.QilinBotChatter
+Platform.GameHost.Games.Qilin.QilinBotOptions #0: Singleton instance Platform.GameHost.Games.Qilin.QilinBotOptions
+Platform.GameHost.Games.Qilin.QilinChatCommand #0: Singleton type Platform.GameHost.Games.Qilin.QilinChatCommand
+Platform.GameHost.Games.Qilin.QilinChatHistoryCommand #0: Singleton type Platform.GameHost.Games.Qilin.QilinChatHistoryCommand
+Platform.GameHost.Games.Qilin.QilinCrowd #0: Singleton type Platform.GameHost.Games.Qilin.QilinCrowd
+Platform.GameHost.Games.Qilin.QilinDriver #0: Singleton factory Platform.GameHost.Games.Qilin.QilinServiceCollectionExtensions -> Platform.GameHost.Games.Qilin.QilinDriver
+Platform.GameHost.Games.Qilin.QilinHistoryCommand #0: Singleton type Platform.GameHost.Games.Qilin.QilinHistoryCommand
+Platform.GameHost.Games.Qilin.QilinJackpot #0: Singleton factory Platform.GameHost.Games.Qilin.QilinServiceCollectionExtensions -> Platform.GameHost.Games.Qilin.QilinJackpot
+Platform.GameHost.Games.Qilin.QilinJackpotHistoryCommand #0: Singleton type Platform.GameHost.Games.Qilin.QilinJackpotHistoryCommand
+Platform.GameHost.Games.Qilin.QilinMetrics #0: Singleton type Platform.GameHost.Games.Qilin.QilinMetrics
+Platform.GameHost.Games.Qilin.QilinNarrator #0: Singleton type Platform.GameHost.Games.Qilin.QilinNarrator
+Platform.GameHost.Games.Qilin.QilinOptions [key 508] #0: Singleton instance Platform.GameHost.Games.Qilin.QilinOptions game 508
+Platform.GameHost.Games.Qilin.QilinPlayersCommand #0: Singleton type Platform.GameHost.Games.Qilin.QilinPlayersCommand
+Platform.GameHost.Games.Qilin.QilinSubscribeCommand #0: Singleton type Platform.GameHost.Games.Qilin.QilinSubscribeCommand
+Platform.GameHost.Games.Qilin.QilinTopCommand #0: Singleton type Platform.GameHost.Games.Qilin.QilinTopCommand
+Platform.GameHost.Games.Qilin.QilinUnsubscribeCommand #0: Singleton type Platform.GameHost.Games.Qilin.QilinUnsubscribeCommand
+Platform.GameHost.Games.Qilin.QilinVirtualTable #0: Singleton type Platform.GameHost.Games.Qilin.QilinVirtualTable
+Platform.GameHost.Games.Qilin.QilinVirtualTop #0: Singleton type Platform.GameHost.Games.Qilin.QilinVirtualTop
+Platform.GameHost.Games.RongHo.Live.RongHoLiveBotOptions #0: Singleton factory Platform.GameHost.Games.RongHo.Live.RongHoLiveHosting -> Platform.GameHost.Games.RongHo.Live.RongHoLiveBotOptions
+Platform.GameHost.Games.RongHo.Live.RongHoLiveCrowd #0: Singleton type Platform.GameHost.Games.RongHo.Live.RongHoLiveCrowd
+Platform.GameHost.Games.RongHo.Live.RongHoLiveVirtualTable #0: Singleton type Platform.GameHost.Games.RongHo.Live.RongHoLiveVirtualTable
+Platform.GameHost.Games.RongHo.Live.RongHoLiveVirtualTop #0: Singleton type Platform.GameHost.Games.RongHo.Live.RongHoLiveVirtualTop
+Platform.GameHost.Games.RongHo.RongHoBetCommand #0: Singleton type Platform.GameHost.Games.RongHo.RongHoBetCommand
+Platform.GameHost.Games.RongHo.RongHoBetHistoryCommand #0: Singleton type Platform.GameHost.Games.RongHo.RongHoBetHistoryCommand
+Platform.GameHost.Games.RongHo.RongHoBetMultiCommand #0: Singleton type Platform.GameHost.Games.RongHo.RongHoBetMultiCommand
+Platform.GameHost.Games.RongHo.RongHoBetWriter [key 507] #0: Singleton factory Platform.GameHost.Games.RongHo.RongHoHosting -> Platform.GameHost.Games.RongHo.RongHoBetWriter
+Platform.GameHost.Games.RongHo.RongHoBotChatter [key 507] #0: Singleton factory Platform.GameHost.Games.RongHo.RongHoHosting -> Platform.GameHost.Games.RongHo.RongHoBotChatter
+Platform.GameHost.Games.RongHo.RongHoBotOptions [key 507] #0: Singleton instance Platform.GameHost.Games.RongHo.RongHoBotOptions
+Platform.GameHost.Games.RongHo.RongHoChatCommand #0: Singleton type Platform.GameHost.Games.RongHo.RongHoChatCommand
+Platform.GameHost.Games.RongHo.RongHoChatHistoryCommand #0: Singleton type Platform.GameHost.Games.RongHo.RongHoChatHistoryCommand
+Platform.GameHost.Games.RongHo.RongHoCrowd [key 507] #0: Singleton factory Platform.GameHost.Games.RongHo.RongHoHosting -> Platform.GameHost.Games.RongHo.RongHoCrowd
+Platform.GameHost.Games.RongHo.RongHoDriver [key 507] #0: Singleton factory Platform.GameHost.Games.RongHo.RongHoHosting -> Platform.GameHost.Games.RongHo.RongHoDriver
+Platform.GameHost.Games.RongHo.RongHoInstruments #0: Singleton type Platform.GameHost.Games.RongHo.RongHoInstruments
+Platform.GameHost.Games.RongHo.RongHoJackpot [key 507] #0: Singleton factory Platform.GameHost.Games.RongHo.RongHoHosting -> Platform.GameHost.Games.RongHo.RongHoJackpot
+Platform.GameHost.Games.RongHo.RongHoJackpotHistoryCommand #0: Singleton type Platform.GameHost.Games.RongHo.RongHoJackpotHistoryCommand
+Platform.GameHost.Games.RongHo.RongHoMetrics [key 507] #0: Singleton factory Platform.GameHost.Games.RongHo.RongHoHosting -> Platform.GameHost.Games.RongHo.RongHoMetrics
+Platform.GameHost.Games.RongHo.RongHoNarrator #0: Singleton type Platform.GameHost.Games.RongHo.RongHoNarrator
+Platform.GameHost.Games.RongHo.RongHoOptions [key 507] #0: Singleton instance Platform.GameHost.Games.RongHo.RongHoOptions game 507
+Platform.GameHost.Games.RongHo.RongHoRoundView [key 507] #0: Singleton factory Platform.GameHost.Games.RongHo.RongHoHosting -> Platform.GameHost.Games.RongHo.RongHoRoundView
+Platform.GameHost.Games.RongHo.RongHoSubscribeCommand #0: Singleton type Platform.GameHost.Games.RongHo.RongHoSubscribeCommand
+Platform.GameHost.Games.RongHo.RongHoTop #0: Singleton type Platform.GameHost.Games.RongHo.RongHoTop
+Platform.GameHost.Games.RongHo.RongHoTopCommand #0: Singleton type Platform.GameHost.Games.RongHo.RongHoTopCommand
+Platform.GameHost.Games.RongHo.RongHoUnsubscribeCommand #0: Singleton type Platform.GameHost.Games.RongHo.RongHoUnsubscribeCommand
+Platform.GameHost.Games.RongHo.RongHoVirtualTable [key 507] #0: Singleton factory Platform.GameHost.Games.RongHo.RongHoHosting -> Platform.GameHost.Games.RongHo.RongHoVirtualTable
+Platform.GameHost.Games.RongHo.RongHoVirtualTop #0: Singleton type Platform.GameHost.Games.RongHo.RongHoVirtualTop
+Platform.GameHost.Games.Roulette.Live.RouletteLiveBotOptions #0: Singleton factory Platform.GameHost.Games.Roulette.Live.RouletteLiveHosting -> Platform.GameHost.Games.Roulette.Live.RouletteLiveBotOptions
+Platform.GameHost.Games.Roulette.Live.RouletteLiveCrowd #0: Singleton type Platform.GameHost.Games.Roulette.Live.RouletteLiveCrowd
+Platform.GameHost.Games.Roulette.Live.RouletteLiveVirtualTable #0: Singleton type Platform.GameHost.Games.Roulette.Live.RouletteLiveVirtualTable
+Platform.GameHost.Games.Roulette.Live.RouletteLiveVirtualTop #0: Singleton type Platform.GameHost.Games.Roulette.Live.RouletteLiveVirtualTop
+Platform.GameHost.Games.Roulette.RouletteBetWriter #0: Singleton type Platform.GameHost.Games.Roulette.RouletteBetWriter
+Platform.GameHost.Games.Roulette.RouletteBotChatter #0: Singleton type Platform.GameHost.Games.Roulette.RouletteBotChatter
+Platform.GameHost.Games.Roulette.RouletteBotOptions #0: Singleton instance Platform.GameHost.Games.Roulette.RouletteBotOptions
+Platform.GameHost.Games.Roulette.RouletteCrowd #0: Singleton type Platform.GameHost.Games.Roulette.RouletteCrowd
+Platform.GameHost.Games.Roulette.RouletteDriver #0: Singleton type Platform.GameHost.Games.Roulette.RouletteDriver
+Platform.GameHost.Games.Roulette.RouletteJackpot #0: Singleton factory Platform.GameHost.Games.Roulette.RouletteHosting -> Platform.GameHost.Games.Roulette.RouletteJackpot
+Platform.GameHost.Games.Roulette.RouletteMetrics #0: Singleton type Platform.GameHost.Games.Roulette.RouletteMetrics
+Platform.GameHost.Games.Roulette.RouletteNarrator #0: Singleton type Platform.GameHost.Games.Roulette.RouletteNarrator
+Platform.GameHost.Games.Roulette.RouletteOptions #0: Singleton instance Platform.GameHost.Games.Roulette.RouletteOptions game 427
+Platform.GameHost.Games.Roulette.RouletteRoom #0: Singleton factory Platform.GameHost.Games.Roulette.RouletteHosting -> Platform.GameHost.Games.Roulette.RouletteRoom
+Platform.GameHost.Games.Roulette.RouletteServices #0: Singleton factory Platform.GameHost.Games.Roulette.RouletteHosting -> Platform.GameHost.Games.Roulette.RouletteServices
+Platform.GameHost.Games.Roulette.RouletteVirtualTable #0: Singleton type Platform.GameHost.Games.Roulette.RouletteVirtualTable
+Platform.GameHost.Games.Roulette.RouletteVirtualTop #0: Singleton type Platform.GameHost.Games.Roulette.RouletteVirtualTop
+Platform.GameHost.Games.Sicbo.Live.SicboLiveBotOptions #0: Singleton factory Platform.GameHost.Games.Sicbo.Live.SicboLiveHosting -> Platform.GameHost.Games.Sicbo.Live.SicboLiveBotOptions
+Platform.GameHost.Games.Sicbo.Live.SicboLiveCrowd #0: Singleton type Platform.GameHost.Games.Sicbo.Live.SicboLiveCrowd
+Platform.GameHost.Games.Sicbo.Live.SicboLiveVirtualTable #0: Singleton type Platform.GameHost.Games.Sicbo.Live.SicboLiveVirtualTable
+Platform.GameHost.Games.Sicbo.Live.SicboLiveVirtualTop #0: Singleton type Platform.GameHost.Games.Sicbo.Live.SicboLiveVirtualTop
+Platform.GameHost.Games.Sicbo.SicboBetWriter #0: Singleton type Platform.GameHost.Games.Sicbo.SicboBetWriter
+Platform.GameHost.Games.Sicbo.SicboBotChatter #0: Singleton type Platform.GameHost.Games.Sicbo.SicboBotChatter
+Platform.GameHost.Games.Sicbo.SicboBotDirector #0: Singleton type Platform.GameHost.Games.Sicbo.SicboBotDirector
+Platform.GameHost.Games.Sicbo.SicboBotOptions #0: Singleton instance Platform.GameHost.Games.Sicbo.SicboBotOptions
+Platform.GameHost.Games.Sicbo.SicboCrowd #0: Singleton type Platform.GameHost.Games.Sicbo.SicboCrowd
+Platform.GameHost.Games.Sicbo.SicboDriver #0: Singleton type Platform.GameHost.Games.Sicbo.SicboDriver
+Platform.GameHost.Games.Sicbo.SicboMetrics #0: Singleton type Platform.GameHost.Games.Sicbo.SicboMetrics
+Platform.GameHost.Games.Sicbo.SicboNarrator #0: Singleton type Platform.GameHost.Games.Sicbo.SicboNarrator
+Platform.GameHost.Games.Sicbo.SicboOptions #0: Singleton instance Platform.GameHost.Games.Sicbo.SicboOptions
+Platform.GameHost.Games.Sicbo.SicboRoom #0: Singleton factory Platform.GameHost.Games.Sicbo.SicboHosting -> Platform.GameHost.Games.Sicbo.SicboRoom
+Platform.GameHost.Games.Sicbo.SicboServices #0: Singleton factory Platform.GameHost.Games.Sicbo.SicboHosting -> Platform.GameHost.Games.Sicbo.SicboServices
+Platform.GameHost.Games.Sicbo.SicboVirtualTable #0: Singleton type Platform.GameHost.Games.Sicbo.SicboVirtualTable
+Platform.GameHost.Games.Sicbo.SicboVirtualTop #0: Singleton type Platform.GameHost.Games.Sicbo.SicboVirtualTop
+Platform.GameHost.Games.Slots.Bots.SlotBotDriver #0: Singleton factory Platform.GameHost.Games.Slots.SlotServiceCollectionExtensions -> Platform.GameHost.Games.Slots.Bots.SlotBotDriver
+Platform.GameHost.Games.Slots.Cc30.Cc30SlotServices #0: Singleton factory Platform.GameHost.Games.Slots.Cc30.Cc30SlotHosting -> Platform.GameHost.Games.Slots.Cc30.Cc30SlotServices
+Platform.GameHost.Games.Slots.Cc30.Cc30SlotTrialRandom #0: Singleton instance Platform.GameHost.Games.Slots.Cc30.Cc30SlotTrialRandom
+Platform.GameHost.Games.Slots.ILobbyJackpotRows #0: Singleton instance Platform.GameHost.Games.Slots.NoLobbyJackpotRows
+Platform.GameHost.Games.Slots.SlotBoard #0: Singleton type Platform.GameHost.Games.Slots.SlotBoard
+Platform.GameHost.Games.Slots.SlotCommands #0: Singleton type Platform.GameHost.Games.Slots.SlotCommands
+Platform.GameHost.Games.Slots.SlotGambleCommand #0: Singleton type Platform.GameHost.Games.Slots.SlotGambleCommand
+Platform.GameHost.Games.Slots.SlotGambleStopCommand #0: Singleton type Platform.GameHost.Games.Slots.SlotGambleStopCommand
+Platform.GameHost.Games.Slots.SlotLobbySubscribeCommand #0: Singleton type Platform.GameHost.Games.Slots.SlotLobbySubscribeCommand
+Platform.GameHost.Games.Slots.SlotSpinCommand #0: Singleton type Platform.GameHost.Games.Slots.SlotSpinCommand
+Platform.GameHost.Games.Slots.SlotSubscribeCommand #0: Singleton type Platform.GameHost.Games.Slots.SlotSubscribeCommand
+Platform.GameHost.Games.Slots.SlotTrialCommand #0: Singleton type Platform.GameHost.Games.Slots.SlotTrialCommand
+Platform.GameHost.Games.Slots.SlotTrialSessions #0: Singleton type Platform.GameHost.Games.Slots.SlotTrialSessions
+Platform.GameHost.Games.Slots.SlotWireTable #0: Singleton instance Platform.GameHost.Games.Slots.SlotWireTable
+Platform.GameHost.Games.SunRong.SunRongBetCommand #0: Singleton type Platform.GameHost.Games.SunRong.SunRongBetCommand
+Platform.GameHost.Games.SunRong.SunRongBotChatter #0: Singleton type Platform.GameHost.Games.SunRong.SunRongBotChatter
+Platform.GameHost.Games.SunRong.SunRongBotOptions #0: Singleton instance Platform.GameHost.Games.SunRong.SunRongBotOptions
+Platform.GameHost.Games.SunRong.SunRongChatCommand #0: Singleton type Platform.GameHost.Games.SunRong.SunRongChatCommand
+Platform.GameHost.Games.SunRong.SunRongChatHistoryCommand #0: Singleton type Platform.GameHost.Games.SunRong.SunRongChatHistoryCommand
+Platform.GameHost.Games.SunRong.SunRongCrowd #0: Singleton type Platform.GameHost.Games.SunRong.SunRongCrowd
+Platform.GameHost.Games.SunRong.SunRongDriver #0: Singleton factory Platform.GameHost.Games.SunRong.SunRongServiceCollectionExtensions -> Platform.GameHost.Games.SunRong.SunRongDriver
+Platform.GameHost.Games.SunRong.SunRongHistoryCommand #0: Singleton type Platform.GameHost.Games.SunRong.SunRongHistoryCommand
+Platform.GameHost.Games.SunRong.SunRongJackpot #0: Singleton factory Platform.GameHost.Games.SunRong.SunRongServiceCollectionExtensions -> Platform.GameHost.Games.SunRong.SunRongJackpot
+Platform.GameHost.Games.SunRong.SunRongJackpotHistoryCommand #0: Singleton type Platform.GameHost.Games.SunRong.SunRongJackpotHistoryCommand
+Platform.GameHost.Games.SunRong.SunRongMetrics #0: Singleton type Platform.GameHost.Games.SunRong.SunRongMetrics
+Platform.GameHost.Games.SunRong.SunRongNarrator #0: Singleton type Platform.GameHost.Games.SunRong.SunRongNarrator
+Platform.GameHost.Games.SunRong.SunRongOptions [key 501] #0: Singleton instance Platform.GameHost.Games.SunRong.SunRongOptions game 501
+Platform.GameHost.Games.SunRong.SunRongPlayersCommand #0: Singleton type Platform.GameHost.Games.SunRong.SunRongPlayersCommand
+Platform.GameHost.Games.SunRong.SunRongSubscribeCommand #0: Singleton type Platform.GameHost.Games.SunRong.SunRongSubscribeCommand
+Platform.GameHost.Games.SunRong.SunRongTopCommand #0: Singleton type Platform.GameHost.Games.SunRong.SunRongTopCommand
+Platform.GameHost.Games.SunRong.SunRongUnsubscribeCommand #0: Singleton type Platform.GameHost.Games.SunRong.SunRongUnsubscribeCommand
+Platform.GameHost.Games.SunRong.SunRongVirtualTable #0: Singleton type Platform.GameHost.Games.SunRong.SunRongVirtualTable
+Platform.GameHost.Games.SunRong.SunRongVirtualTop #0: Singleton type Platform.GameHost.Games.SunRong.SunRongVirtualTop
+Platform.GameHost.Games.TaiXiu.BetWriter #0: Singleton factory Platform.GameHost.Games.TaiXiu.TaiXiuServiceCollectionExtensions -> Platform.GameHost.Games.TaiXiu.BetWriter
+Platform.GameHost.Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotBotOptions #0: Singleton factory Platform.GameHost.Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotHosting -> Platform.GameHost.Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotBotOptions
+Platform.GameHost.Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotCrowd #0: Singleton type Platform.GameHost.Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotCrowd
+Platform.GameHost.Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotVirtualTable #0: Singleton type Platform.GameHost.Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotVirtualTable
+Platform.GameHost.Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotVirtualTop #0: Singleton type Platform.GameHost.Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotVirtualTop
+Platform.GameHost.Games.TaiXiu.Classic.TaiXiuClassicBetHistoryCommand #0: Singleton type Platform.GameHost.Games.TaiXiu.Classic.TaiXiuClassicBetHistoryCommand
+Platform.GameHost.Games.TaiXiu.Classic.TaiXiuClassicBotDirector #0: Singleton type Platform.GameHost.Games.TaiXiu.Classic.TaiXiuClassicBotDirector
+Platform.GameHost.Games.TaiXiu.Classic.TaiXiuClassicCommands #0: Singleton type Platform.GameHost.Games.TaiXiu.Classic.TaiXiuClassicCommands
+Platform.GameHost.Games.TaiXiu.Classic.TaiXiuClassicCrowdChatter #0: Singleton type Platform.GameHost.Games.TaiXiu.Classic.TaiXiuClassicCrowdChatter
+Platform.GameHost.Games.TaiXiu.Classic.TaiXiuClassicCrowdDirector #0: Singleton type Platform.GameHost.Games.TaiXiu.Classic.TaiXiuClassicCrowdDirector
+Platform.GameHost.Games.TaiXiu.Classic.TaiXiuClassicJackpotHistoryCommand #0: Singleton type Platform.GameHost.Games.TaiXiu.Classic.TaiXiuClassicJackpotHistoryCommand
+Platform.GameHost.Games.TaiXiu.ITaiXiuWire #0: Singleton instance Platform.GameHost.Games.TaiXiu.Classic.TaiXiuClassicSunwinWire
+Platform.GameHost.Games.TaiXiu.Live.TaiXiuLiveBotChatter #0: Singleton type Platform.GameHost.Games.TaiXiu.Live.TaiXiuLiveBotChatter
+Platform.GameHost.Games.TaiXiu.Live.TaiXiuLiveBotOptions #0: Singleton factory Platform.GameHost.Games.TaiXiu.Live.TaiXiuLiveHosting -> Platform.GameHost.Games.TaiXiu.Live.TaiXiuLiveBotOptions
+Platform.GameHost.Games.TaiXiu.Live.TaiXiuLiveCrowd #0: Singleton type Platform.GameHost.Games.TaiXiu.Live.TaiXiuLiveCrowd
+Platform.GameHost.Games.TaiXiu.Live.TaiXiuLiveNarrator #0: Singleton type Platform.GameHost.Games.TaiXiu.Live.TaiXiuLiveNarrator
+Platform.GameHost.Games.TaiXiu.Live.TaiXiuLiveVirtualTable #0: Singleton type Platform.GameHost.Games.TaiXiu.Live.TaiXiuLiveVirtualTable
+Platform.GameHost.Games.TaiXiu.Live.TaiXiuLiveVirtualTop #0: Singleton type Platform.GameHost.Games.TaiXiu.Live.TaiXiuLiveVirtualTop
+Platform.GameHost.Games.TaiXiu.RoundDriver #0: Singleton factory Platform.GameHost.Games.TaiXiu.TaiXiuServiceCollectionExtensions -> Platform.GameHost.Games.TaiXiu.RoundDriver
+Platform.GameHost.Games.TaiXiu.TaiXiuBetCommand #0: Singleton type Platform.GameHost.Games.TaiXiu.TaiXiuBetCommand
+Platform.GameHost.Games.TaiXiu.TaiXiuBotChatter #0: Singleton type Platform.GameHost.Games.TaiXiu.TaiXiuBotChatter
+Platform.GameHost.Games.TaiXiu.TaiXiuBotOptions #0: Singleton instance Platform.GameHost.Games.TaiXiu.TaiXiuBotOptions
+Platform.GameHost.Games.TaiXiu.TaiXiuChatCommand #0: Singleton type Platform.GameHost.Games.TaiXiu.TaiXiuChatCommand
+Platform.GameHost.Games.TaiXiu.TaiXiuMetrics #0: Singleton type Platform.GameHost.Games.TaiXiu.TaiXiuMetrics
+Platform.GameHost.Games.TaiXiu.TaiXiuNarrator #0: Singleton factory Platform.GameHost.Games.TaiXiu.TaiXiuServiceCollectionExtensions -> Platform.GameHost.Games.TaiXiu.TaiXiuNarrator
+Platform.GameHost.Games.TaiXiu.TaiXiuOptions #0: Singleton instance Platform.GameHost.Games.TaiXiu.TaiXiuOptions game 100
+Platform.GameHost.Games.TaiXiu.TaiXiuPositionReader #0: Singleton type Platform.GameHost.Games.TaiXiu.TaiXiuPositionReader
+Platform.GameHost.Games.TaiXiu.TaiXiuRoundView #0: Singleton type Platform.GameHost.Games.TaiXiu.TaiXiuRoundView
+Platform.GameHost.Games.TaiXiu.TaiXiuSessionDetailCommand #0: Singleton type Platform.GameHost.Games.TaiXiu.TaiXiuSessionDetailCommand
+Platform.GameHost.Games.TaiXiu.TaiXiuSubscribeCommand #0: Singleton type Platform.GameHost.Games.TaiXiu.TaiXiuSubscribeCommand
+Platform.GameHost.Games.TaiXiu.TaiXiuUnsubscribeCommand #0: Singleton type Platform.GameHost.Games.TaiXiu.TaiXiuUnsubscribeCommand
+Platform.GameHost.Games.TaiXiu.WakePump #0: Singleton type Platform.GameHost.Games.TaiXiu.WakePump
+Platform.GameHost.Games.TrenDuoi.Bots.TrenDuoiBotDriver #0: Singleton factory Platform.GameHost.Games.TrenDuoi.TrenDuoiHosting -> Platform.GameHost.Games.TrenDuoi.Bots.TrenDuoiBotDriver
+Platform.GameHost.Games.TrenDuoi.TrenDuoiCommands #0: Singleton type Platform.GameHost.Games.TrenDuoi.TrenDuoiCommands
+Platform.GameHost.Games.TrenDuoi.TrenDuoiNarrator #0: Singleton type Platform.GameHost.Games.TrenDuoi.TrenDuoiNarrator
+Platform.GameHost.Games.TrenDuoi.TrenDuoiTimings #0: Singleton instance Platform.GameHost.Games.TrenDuoi.TrenDuoiTimings
+Platform.GameHost.Games.Volta.Classic.IVoltaClassicWire #0: Singleton type Platform.GameHost.Games.Volta.Classic.VoltaClassicSunwinWire
+Platform.GameHost.Games.Volta.VoltaBoard #0: Singleton type Platform.GameHost.Games.Volta.VoltaBoard
+Platform.GameHost.Games.Volta.VoltaBoardGame #0: Singleton instance Platform.GameHost.Games.Volta.VoltaBoardGame game 313
+Platform.GameHost.Games.Volta.VoltaBoardGame #1: Singleton instance Platform.GameHost.Games.Volta.VoltaBoardGame game 325
+Platform.GameHost.Games.Volta.VoltaBotOptions #0: Singleton factory Platform.GameHost.Games.Volta.Classic.VoltaClassicHosting -> Platform.GameHost.Games.Volta.VoltaBotOptions
+Platform.GameHost.Games.Volta.VoltaBotOptions #1: Singleton factory Platform.GameHost.Games.Volta.Balance.VoltaBalanceHosting -> Platform.GameHost.Games.Volta.VoltaBotOptions
+Platform.GameHost.Games.Volta.VoltaChatRoom #0: Singleton instance Platform.GameHost.Games.Volta.VoltaChatRoom game 313
+Platform.GameHost.Games.Volta.VoltaChatRoom #1: Singleton instance Platform.GameHost.Games.Volta.VoltaChatRoom game 325
+Platform.GameHost.Games.Volta.VoltaCrowd #0: Singleton type Platform.GameHost.Games.Volta.VoltaCrowd
+Platform.GameHost.Games.Volta.VoltaVirtualTable #0: Singleton type Platform.GameHost.Games.Volta.VoltaVirtualTable
+Platform.GameHost.Games.Volta.VoltaVirtualTop #0: Singleton type Platform.GameHost.Games.Volta.VoltaVirtualTop
+Platform.GameHost.Games.Xeng.XengBetWriter #0: Singleton type Platform.GameHost.Games.Xeng.XengBetWriter
+Platform.GameHost.Games.Xeng.XengBotChatter #0: Singleton type Platform.GameHost.Games.Xeng.XengBotChatter
+Platform.GameHost.Games.Xeng.XengBotOptions #0: Singleton instance Platform.GameHost.Games.Xeng.XengBotOptions
+Platform.GameHost.Games.Xeng.XengCrowd #0: Singleton type Platform.GameHost.Games.Xeng.XengCrowd
+Platform.GameHost.Games.Xeng.XengDriver #0: Singleton type Platform.GameHost.Games.Xeng.XengDriver
+Platform.GameHost.Games.Xeng.XengMetrics #0: Singleton type Platform.GameHost.Games.Xeng.XengMetrics
+Platform.GameHost.Games.Xeng.XengNarrator #0: Singleton type Platform.GameHost.Games.Xeng.XengNarrator
+Platform.GameHost.Games.Xeng.XengOptions #0: Singleton instance Platform.GameHost.Games.Xeng.XengOptions game 404
+Platform.GameHost.Games.Xeng.XengRoom #0: Singleton factory Platform.GameHost.Games.Xeng.XengHosting -> Platform.GameHost.Games.Xeng.XengRoom
+Platform.GameHost.Games.Xeng.XengServices #0: Singleton factory Platform.GameHost.Games.Xeng.XengHosting -> Platform.GameHost.Games.Xeng.XengServices
+Platform.GameHost.Games.Xeng.XengVirtualTable #0: Singleton type Platform.GameHost.Games.Xeng.XengVirtualTable
+Platform.GameHost.Games.Xeng.XengVirtualTop #0: Singleton type Platform.GameHost.Games.Xeng.XengVirtualTop
+Platform.GameHost.Games.XiDach.XiDachBotChatter #0: Singleton type Platform.GameHost.Games.XiDach.XiDachBotChatter
+Platform.GameHost.Games.XiDach.XiDachBotOptions #0: Singleton factory Platform.GameHost.Games.XiDach.XiDachHosting -> Platform.GameHost.Games.XiDach.XiDachBotOptions
+Platform.GameHost.Games.XiDach.XiDachDriver #0: Singleton type Platform.GameHost.Games.XiDach.XiDachDriver
+Platform.GameHost.Games.XiDach.XiDachGuests #0: Singleton type Platform.GameHost.Games.XiDach.XiDachGuests
+Platform.GameHost.Games.XiDach.XiDachNarrator #0: Singleton type Platform.GameHost.Games.XiDach.XiDachNarrator
+Platform.GameHost.Games.XiDach.XiDachServices #0: Singleton factory Platform.GameHost.Games.XiDach.XiDachHosting -> Platform.GameHost.Games.XiDach.XiDachServices
+Platform.GameHost.Games.XiDach.XiDachVirtualTop #0: Singleton type Platform.GameHost.Games.XiDach.XiDachVirtualTop
+Platform.GameHost.Games.XocDia.C5.XocDiaC5BotOptions<Platform.GameHost.Games.XocDia.C5Jackpot.XocDiaC5Jackpot> #0: Singleton factory Platform.GameHost.Games.XocDia.C5.XocDiaC5Hosting -> Platform.GameHost.Games.XocDia.C5.XocDiaC5BotOptions<Platform.GameHost.Games.XocDia.C5Jackpot.XocDiaC5Jackpot>
+Platform.GameHost.Games.XocDia.C5.XocDiaC5BotOptions<Platform.GameHost.Games.XocDia.C5Live.XocDiaC5Live> #0: Singleton factory Platform.GameHost.Games.XocDia.C5.XocDiaC5Hosting -> Platform.GameHost.Games.XocDia.C5.XocDiaC5BotOptions<Platform.GameHost.Games.XocDia.C5Live.XocDiaC5Live>
+Platform.GameHost.Games.XocDia.C5.XocDiaC5Crowd<Platform.GameHost.Games.XocDia.C5Jackpot.XocDiaC5Jackpot> #0: Singleton type Platform.GameHost.Games.XocDia.C5.XocDiaC5Crowd<Platform.GameHost.Games.XocDia.C5Jackpot.XocDiaC5Jackpot>
+Platform.GameHost.Games.XocDia.C5.XocDiaC5Crowd<Platform.GameHost.Games.XocDia.C5Live.XocDiaC5Live> #0: Singleton type Platform.GameHost.Games.XocDia.C5.XocDiaC5Crowd<Platform.GameHost.Games.XocDia.C5Live.XocDiaC5Live>
+Platform.GameHost.Games.XocDia.C5.XocDiaC5VirtualTable<Platform.GameHost.Games.XocDia.C5Jackpot.XocDiaC5Jackpot> #0: Singleton type Platform.GameHost.Games.XocDia.C5.XocDiaC5VirtualTable<Platform.GameHost.Games.XocDia.C5Jackpot.XocDiaC5Jackpot>
+Platform.GameHost.Games.XocDia.C5.XocDiaC5VirtualTable<Platform.GameHost.Games.XocDia.C5Live.XocDiaC5Live> #0: Singleton type Platform.GameHost.Games.XocDia.C5.XocDiaC5VirtualTable<Platform.GameHost.Games.XocDia.C5Live.XocDiaC5Live>
+Platform.GameHost.Games.XocDia.C5.XocDiaC5VirtualTop<Platform.GameHost.Games.XocDia.C5Jackpot.XocDiaC5Jackpot> #0: Singleton type Platform.GameHost.Games.XocDia.C5.XocDiaC5VirtualTop<Platform.GameHost.Games.XocDia.C5Jackpot.XocDiaC5Jackpot>
+Platform.GameHost.Games.XocDia.C5.XocDiaC5VirtualTop<Platform.GameHost.Games.XocDia.C5Live.XocDiaC5Live> #0: Singleton type Platform.GameHost.Games.XocDia.C5.XocDiaC5VirtualTop<Platform.GameHost.Games.XocDia.C5Live.XocDiaC5Live>
+Platform.GameHost.Games.XocDia.Classic.XocDiaClassicBotChatter [key 9] #0: Singleton factory Platform.GameHost.Games.XocDia.Classic.XocDiaClassicHosting -> Platform.GameHost.Games.XocDia.Classic.XocDiaClassicBotChatter
+Platform.GameHost.Games.XocDia.Classic.XocDiaClassicDriver [key 9] #0: Singleton factory Platform.GameHost.Games.XocDia.Classic.XocDiaClassicHosting -> Platform.GameHost.Games.XocDia.Classic.XocDiaClassicDriver
+Platform.GameHost.Games.XocDia.Classic.XocDiaClassicGame [key 9] #0: Singleton factory Platform.GameHost.Games.XocDia.Classic.XocDiaClassicHosting -> Platform.GameHost.Games.XocDia.Classic.XocDiaClassicGame
+Platform.GameHost.Games.XocDia.Classic.XocDiaClassicNarrator [key 9] #0: Singleton factory Platform.GameHost.Games.XocDia.Classic.XocDiaClassicHosting -> Platform.GameHost.Games.XocDia.Classic.XocDiaClassicNarrator
+Platform.GameHost.Games.XocDia.Classic.XocDiaClassicOptions [key 9] #0: Singleton instance Platform.GameHost.Games.XocDia.Classic.XocDiaClassicOptions game 9
+Platform.GameHost.Games.XocDia.Classic.XocDiaClassicVirtualTable [key 9] #0: Singleton factory Platform.GameHost.Games.XocDia.Classic.XocDiaClassicHosting -> Platform.GameHost.Games.XocDia.Classic.XocDiaClassicVirtualTable
+Platform.GameHost.Games.XocDia.Live.XocDiaLiveBetCommand #0: Singleton type Platform.GameHost.Games.XocDia.Live.XocDiaLiveBetCommand
+Platform.GameHost.Games.XocDia.Live.XocDiaLiveBotChatter #0: Singleton type Platform.GameHost.Games.XocDia.Live.XocDiaLiveBotChatter
+Platform.GameHost.Games.XocDia.Live.XocDiaLiveBotOptions #0: Singleton factory Platform.GameHost.Games.XocDia.Live.XocDiaLiveHosting -> Platform.GameHost.Games.XocDia.Live.XocDiaLiveBotOptions
+Platform.GameHost.Games.XocDia.Live.XocDiaLiveChatCommand #0: Singleton type Platform.GameHost.Games.XocDia.Live.XocDiaLiveChatCommand
+Platform.GameHost.Games.XocDia.Live.XocDiaLiveChatHistoryCommand #0: Singleton type Platform.GameHost.Games.XocDia.Live.XocDiaLiveChatHistoryCommand
+Platform.GameHost.Games.XocDia.Live.XocDiaLiveCrowd #0: Singleton type Platform.GameHost.Games.XocDia.Live.XocDiaLiveCrowd
+Platform.GameHost.Games.XocDia.Live.XocDiaLiveHistoryCommand #0: Singleton type Platform.GameHost.Games.XocDia.Live.XocDiaLiveHistoryCommand
+Platform.GameHost.Games.XocDia.Live.XocDiaLiveJackpotHistoryCommand #0: Singleton type Platform.GameHost.Games.XocDia.Live.XocDiaLiveJackpotHistoryCommand
+Platform.GameHost.Games.XocDia.Live.XocDiaLiveNarrator #0: Singleton type Platform.GameHost.Games.XocDia.Live.XocDiaLiveNarrator
+Platform.GameHost.Games.XocDia.Live.XocDiaLiveSubscribeCommand #0: Singleton type Platform.GameHost.Games.XocDia.Live.XocDiaLiveSubscribeCommand
+Platform.GameHost.Games.XocDia.Live.XocDiaLiveTipCommand #0: Singleton type Platform.GameHost.Games.XocDia.Live.XocDiaLiveTipCommand
+Platform.GameHost.Games.XocDia.Live.XocDiaLiveTopCommand #0: Singleton type Platform.GameHost.Games.XocDia.Live.XocDiaLiveTopCommand
+Platform.GameHost.Games.XocDia.Live.XocDiaLiveUnsubscribeCommand #0: Singleton type Platform.GameHost.Games.XocDia.Live.XocDiaLiveUnsubscribeCommand
+Platform.GameHost.Games.XocDia.Live.XocDiaLiveVirtualTable #0: Singleton type Platform.GameHost.Games.XocDia.Live.XocDiaLiveVirtualTable
+Platform.GameHost.Games.XocDia.Live.XocDiaLiveVirtualTop #0: Singleton type Platform.GameHost.Games.XocDia.Live.XocDiaLiveVirtualTop
+Platform.GameHost.Games.XocDia.TuLinh.XocDiaTuLinhBotChatter #0: Singleton factory Platform.GameHost.Games.XocDia.TuLinh.XocDiaTuLinhHosting -> Platform.GameHost.Games.XocDia.TuLinh.XocDiaTuLinhBotChatter
+Platform.GameHost.Games.XocDia.TuLinh.XocDiaTuLinhDriver #0: Singleton type Platform.GameHost.Games.XocDia.TuLinh.XocDiaTuLinhDriver
+Platform.GameHost.Games.XocDia.TuLinh.XocDiaTuLinhJackpot #0: Singleton factory Platform.GameHost.Games.XocDia.TuLinh.XocDiaTuLinhHosting -> Platform.GameHost.Games.XocDia.TuLinh.XocDiaTuLinhJackpot
+Platform.GameHost.Games.XocDia.TuLinh.XocDiaTuLinhNarrator #0: Singleton type Platform.GameHost.Games.XocDia.TuLinh.XocDiaTuLinhNarrator
+Platform.GameHost.Games.XocDia.TuLinh.XocDiaTuLinhOptions #0: Singleton instance Platform.GameHost.Games.XocDia.TuLinh.XocDiaTuLinhOptions
+Platform.GameHost.Games.XocDia.TuLinh.XocDiaTuLinhVirtualTable #0: Singleton factory Platform.GameHost.Games.XocDia.TuLinh.XocDiaTuLinhHosting -> Platform.GameHost.Games.XocDia.TuLinh.XocDiaTuLinhVirtualTable
+Platform.GameHost.Games.XocDia.TuLinh.XocDiaTuLinhVirtualTop #0: Singleton factory Platform.GameHost.Games.XocDia.TuLinh.XocDiaTuLinhHosting -> Platform.GameHost.Games.XocDia.TuLinh.XocDiaTuLinhVirtualTop
+Platform.GameHost.Games.XocDia.XocDiaBetWriter [key 14] #0: Singleton factory Platform.GameHost.Games.XocDia.XocDiaHosting -> Platform.GameHost.Games.XocDia.XocDiaBetWriter
+Platform.GameHost.Games.XocDia.XocDiaBetWriter [key 9] #0: Singleton factory Platform.GameHost.Games.XocDia.XocDiaHosting -> Platform.GameHost.Games.XocDia.XocDiaBetWriter
+Platform.GameHost.Games.XocDia.XocDiaMetrics #0: Singleton type Platform.GameHost.Games.XocDia.XocDiaMetrics
+Platform.GameHost.Realtime.AdmissionLog #0: Singleton type Platform.GameHost.Realtime.AdmissionLog
+Platform.GameHost.Realtime.BadgeQueue #0: Singleton type Platform.GameHost.Realtime.BadgeQueue
+Platform.GameHost.Realtime.BalanceReader #0: Singleton type Platform.GameHost.Realtime.BalanceReader
+Platform.GameHost.Realtime.DatabaseGate #0: Singleton type Platform.GameHost.Realtime.DatabaseGate
+Platform.GameHost.Realtime.DatabaseWork #0: Singleton type Platform.GameHost.Realtime.DatabaseWork
+Platform.GameHost.Realtime.Dialects.ISocketDialect #0: Singleton instance Platform.GameHost.Realtime.Dialects.SunwinSocketDialect
+Platform.GameHost.Realtime.HouseSocketPaths #0: Singleton factory Platform.GameHost.Realtime.Dialects.SocketDialects -> Platform.GameHost.Realtime.HouseSocketPaths
+Platform.GameHost.Realtime.IDrainParticipant #0: Singleton factory Platform.GameHost.Games.TaiXiu.TaiXiuServiceCollectionExtensions -> Platform.GameHost.Realtime.IDrainParticipant
+Platform.GameHost.Realtime.IDrainParticipant #1: Singleton factory Platform.GameHost.Games.Sicbo.SicboHosting -> Platform.GameHost.Realtime.IDrainParticipant
+Platform.GameHost.Realtime.IDrainParticipant #2: Singleton factory Platform.GameHost.Games.Baccarat.BaccaratHosting -> Platform.GameHost.Realtime.IDrainParticipant
+Platform.GameHost.Realtime.IDrainParticipant #3: Singleton factory Platform.GameHost.Games.Roulette.RouletteHosting -> Platform.GameHost.Realtime.IDrainParticipant
+Platform.GameHost.Realtime.IDrainParticipant #4: Singleton factory Platform.GameHost.Games.Xeng.XengHosting -> Platform.GameHost.Realtime.IDrainParticipant
+Platform.GameHost.Realtime.IDrainParticipant #5: Singleton factory Platform.GameHost.Games.Keno.KenoHosting -> Platform.GameHost.Realtime.IDrainParticipant
+Platform.GameHost.Realtime.IDrainParticipant #6: Singleton factory Platform.GameHost.Games.XiDach.XiDachHosting -> Platform.GameHost.Realtime.IDrainParticipant
+Platform.GameHost.Realtime.IDrainParticipant #7: Singleton factory Platform.GameHost.Games.CoUp.CoUpHosting -> Platform.GameHost.Realtime.IDrainParticipant
+Platform.GameHost.Realtime.IDrainParticipant #8: Singleton factory Platform.GameHost.Games.Poker.Aof.PokerAofHosting -> Platform.GameHost.Realtime.IDrainParticipant
+Platform.GameHost.Realtime.IDrainParticipant #9: Singleton factory Platform.GameHost.Games.Chan.ChanHosting -> Platform.GameHost.Realtime.IDrainParticipant
+Platform.GameHost.Realtime.IDrainParticipant #10: Singleton factory Platform.GameHost.Games.Live.LiveHosting -> Platform.GameHost.Realtime.IDrainParticipant
+Platform.GameHost.Realtime.IDrainParticipant #11: Singleton factory Platform.GameHost.Games.Live.C5.C5LiveHosting -> Platform.GameHost.Realtime.IDrainParticipant
+Platform.GameHost.Realtime.IDrainParticipant #12: Singleton factory Platform.GameHost.Games.Cc30.Cc30Hosting -> Platform.GameHost.Realtime.IDrainParticipant
+Platform.GameHost.Realtime.IDrainParticipant #13: Singleton factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Platform.GameHost.Realtime.IDrainParticipant
+Platform.GameHost.Realtime.IDrainParticipant #14: Singleton factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Platform.GameHost.Realtime.IDrainParticipant
+Platform.GameHost.Realtime.IDrainParticipant #15: Singleton factory Platform.GameHost.Games.XocDia.TuLinh.XocDiaTuLinhHosting -> Platform.GameHost.Realtime.IDrainParticipant
+Platform.GameHost.Realtime.IDrainParticipant #16: Singleton factory Platform.GameHost.Games.XocDia.Classic.XocDiaClassicHosting -> Platform.GameHost.Realtime.IDrainParticipant
+Platform.GameHost.Realtime.IDrainParticipant #17: Singleton factory Platform.GameHost.Games.RongHo.RongHoHosting -> Platform.GameHost.Realtime.IDrainParticipant
+Platform.GameHost.Realtime.IDrainParticipant #18: Singleton factory Platform.GameHost.Games.Aviator.AviatorHosting -> Platform.GameHost.Realtime.IDrainParticipant
+Platform.GameHost.Realtime.IDrainParticipant #19: Singleton factory Platform.GameHost.Games.Aviator.AviatorHosting -> Platform.GameHost.Realtime.IDrainParticipant
+Platform.GameHost.Realtime.IDrainParticipant #20: Singleton factory Platform.GameHost.Games.SunRong.SunRongServiceCollectionExtensions -> Platform.GameHost.Realtime.IDrainParticipant
+Platform.GameHost.Realtime.IDrainParticipant #21: Singleton factory Platform.GameHost.Games.Qilin.QilinServiceCollectionExtensions -> Platform.GameHost.Realtime.IDrainParticipant
+Platform.GameHost.Realtime.IDrainParticipant #22: Singleton factory Platform.GameHost.Games.Blackjack.BlackjackHosting -> Platform.GameHost.Realtime.IDrainParticipant
+Platform.GameHost.Realtime.IDrainParticipant #23: Singleton factory Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocHosting -> Platform.GameHost.Realtime.IDrainParticipant
+Platform.GameHost.Realtime.IDrainParticipant #24: Singleton factory Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocHosting -> Platform.GameHost.Realtime.IDrainParticipant
+Platform.GameHost.Realtime.IDrainParticipant #25: Singleton factory Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting -> Platform.GameHost.Realtime.IDrainParticipant
+Platform.GameHost.Realtime.IDrainParticipant #26: Singleton factory Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting -> Platform.GameHost.Realtime.IDrainParticipant
+Platform.GameHost.Realtime.IDrainParticipant #27: Singleton factory Platform.GameHost.Games.BanCa.BanCaHosting -> Platform.GameHost.Realtime.IDrainParticipant
+Platform.GameHost.Realtime.IDrainParticipant #28: Singleton factory Platform.GameHost.Games.BanCa.BanCaHosting -> Platform.GameHost.Realtime.IDrainParticipant
+Platform.GameHost.Realtime.IGameBanBook #0: Singleton factory Platform.GameHost.Games.Cc30.Cc30Hosting -> Platform.GameHost.Realtime.IGameBanBook
+Platform.GameHost.Realtime.IGameBanBook #1: Singleton factory Platform.GameHost.Games.BanCa.BanCaHosting -> Platform.GameHost.Realtime.IGameBanBook
+Platform.GameHost.Realtime.ISweptSocketBook #0: Singleton factory Platform.GameHost.Games.Live.C5.C5LiveHosting -> Platform.GameHost.Realtime.ISweptSocketBook
+Platform.GameHost.Realtime.ISweptSocketBook #1: Singleton factory Platform.GameHost.Games.Cc30.Cc30Hosting -> Platform.GameHost.Realtime.ISweptSocketBook
+Platform.GameHost.Realtime.ISweptSocketBook #2: Singleton factory Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocHosting -> Platform.GameHost.Realtime.ISweptSocketBook
+Platform.GameHost.Realtime.ISweptSocketBook #3: Singleton factory Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting -> Platform.GameHost.Realtime.ISweptSocketBook
+Platform.GameHost.Realtime.ISweptSocketBook #4: Singleton factory Platform.GameHost.Games.BanCa.BanCaHosting -> Platform.GameHost.Realtime.ISweptSocketBook
+Platform.GameHost.Realtime.LobbyDirectory #0: Singleton type Platform.GameHost.Realtime.LobbyDirectory
+Platform.GameHost.Realtime.LobbyPush #0: Singleton type Platform.GameHost.Realtime.LobbyPush
+Platform.GameHost.Realtime.LobbyTickerPump #0: Singleton type Platform.GameHost.Realtime.LobbyTickerPump
+Platform.GameHost.Realtime.LoginSweep #0: Singleton type Platform.GameHost.Realtime.LoginSweep
+Platform.GameHost.Realtime.PlayerBudgets #0: Singleton type Platform.GameHost.Realtime.PlayerBudgets
+Platform.GameHost.Realtime.PlayerRestrictions #0: Singleton type Platform.GameHost.Realtime.PlayerRestrictions
+Platform.GameHost.Realtime.RealtimeMetrics #0: Singleton type Platform.GameHost.Realtime.RealtimeMetrics
+Platform.GameHost.Realtime.RealtimeOptions #0: Singleton instance Platform.GameHost.Realtime.RealtimeOptions
+Platform.GameHost.Realtime.RetryJitter #0: Singleton factory Platform.GameHost.Realtime.RealtimeEndpoints -> Platform.GameHost.Realtime.RetryJitter
+Platform.GameHost.Realtime.SocketCapacity #0: Singleton type Platform.GameHost.Realtime.SocketCapacity
+Platform.GameHost.Realtime.SocketDrain #0: Singleton type Platform.GameHost.Realtime.SocketDrain
+Platform.GameHost.Realtime.SocketRegistry #0: Singleton type Platform.GameHost.Realtime.SocketRegistry
+Platform.GameHost.Realtime.SocketServices #0: Singleton type Platform.GameHost.Realtime.SocketServices
+Platform.GameHost.Realtime.TableWireTable #0: Singleton instance Platform.GameHost.Realtime.TableWireTable
+Platform.GameHost.Realtime.TickerBoard #0: Singleton type Platform.GameHost.Realtime.TickerBoard
+Platform.GameHost.Realtime.ZoneCommands #0: Singleton factory Platform.GameHost.Realtime.Dialects.SocketDialects -> Platform.GameHost.Realtime.ZoneCommands
+Platform.Infrastructure.Bots.IBotSettingsStore #0: Singleton type Platform.Infrastructure.Bots.BotSettingsStore
+Platform.Infrastructure.Bots.IChatTailStore #0: Singleton type Platform.Infrastructure.Bots.ChatTailStore
+Platform.Infrastructure.Cluster.PostgresClusterBus #0: Singleton type Platform.Infrastructure.Cluster.PostgresClusterBus
+Platform.Infrastructure.Games.Aviator.AviatorHistoryStore [key 2506] #0: Singleton factory Platform.GameHost.Games.Aviator.AviatorHosting -> Platform.Infrastructure.Games.Aviator.AviatorHistoryStore
+Platform.Infrastructure.Games.Aviator.AviatorHistoryStore [key 506] #0: Singleton factory Platform.GameHost.Games.Aviator.AviatorHosting -> Platform.Infrastructure.Games.Aviator.AviatorHistoryStore
+Platform.Infrastructure.Games.Aviator.IAviatorRoundStore [key 2506] #0: Singleton factory Platform.GameHost.Games.Aviator.AviatorHosting -> Platform.Infrastructure.Games.Aviator.IAviatorRoundStore
+Platform.Infrastructure.Games.Aviator.IAviatorRoundStore [key 506] #0: Singleton factory Platform.GameHost.Games.Aviator.AviatorHosting -> Platform.Infrastructure.Games.Aviator.IAviatorRoundStore
+Platform.Infrastructure.Games.Baccarat.BaccaratHistoryStore #0: Singleton factory Platform.GameHost.Games.Baccarat.BaccaratHosting -> Platform.Infrastructure.Games.Baccarat.BaccaratHistoryStore
+Platform.Infrastructure.Games.Baccarat.IBaccaratRoundStore #0: Singleton factory Platform.GameHost.Games.Baccarat.BaccaratHosting -> Platform.Infrastructure.Games.Baccarat.IBaccaratRoundStore
+Platform.Infrastructure.Games.BanCa.BanCaSessionStore #0: Singleton type Platform.Infrastructure.Games.BanCa.BanCaSessionStore
+Platform.Infrastructure.Games.BauCua.BauCuaHistoryStore [key 12] #0: Singleton factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Platform.Infrastructure.Games.BauCua.BauCuaHistoryStore
+Platform.Infrastructure.Games.BauCua.BauCuaHistoryStore [key 16] #0: Singleton factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Platform.Infrastructure.Games.BauCua.BauCuaHistoryStore
+Platform.Infrastructure.Games.BauCua.IBauCuaRoundStore [key 12] #0: Singleton factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Platform.Infrastructure.Games.BauCua.IBauCuaRoundStore
+Platform.Infrastructure.Games.BauCua.IBauCuaRoundStore [key 16] #0: Singleton factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Platform.Infrastructure.Games.BauCua.IBauCuaRoundStore
+Platform.Infrastructure.Games.Blackjack.BlackjackRoundStore #0: Singleton factory Platform.GameHost.Games.Blackjack.BlackjackHosting -> Platform.Infrastructure.Games.Blackjack.BlackjackRoundStore
+Platform.Infrastructure.Games.Chan.ChanRoundStore #0: Singleton factory Platform.GameHost.Games.Chan.ChanHosting -> Platform.Infrastructure.Games.Chan.ChanRoundStore
+Platform.Infrastructure.Games.CoUp.CoUpStore #0: Singleton factory Platform.GameHost.Games.CoUp.CoUpHosting -> Platform.Infrastructure.Games.CoUp.CoUpStore
+Platform.Infrastructure.Games.Crowd.CrowdSettingsStore #0: Singleton factory Platform.GameHost.Games.TaiXiu.TaiXiuServiceCollectionExtensions -> Platform.Infrastructure.Games.Crowd.CrowdSettingsStore
+Platform.Infrastructure.Games.Crowd.CrowdTimeline #0: Singleton factory Platform.GameHost.Games.Bots.BotSettingsHosting -> Platform.Infrastructure.Games.Crowd.CrowdTimeline
+Platform.Infrastructure.Games.IGameSwitches #0: Singleton type Platform.Infrastructure.Games.GameSwitchStore
+Platform.Infrastructure.Games.Jackpot.JackpotStore #0: Singleton factory Platform.GameHost.Games.Roulette.RouletteHosting -> Platform.Infrastructure.Games.Jackpot.JackpotStore
+Platform.Infrastructure.Games.Keno.IKenoRoundStore #0: Singleton factory Platform.GameHost.Games.Keno.KenoHosting -> Platform.Infrastructure.Games.Keno.IKenoRoundStore
+Platform.Infrastructure.Games.Keno.KenoHistoryStore #0: Singleton factory Platform.GameHost.Games.Keno.KenoHosting -> Platform.Infrastructure.Games.Keno.KenoHistoryStore
+Platform.Infrastructure.Games.Live.Chat.LivestreamChatStore #0: Singleton type Platform.Infrastructure.Games.Live.Chat.LivestreamChatStore
+Platform.Infrastructure.Games.Live.LiveAgentTickets #0: Singleton type Platform.Infrastructure.Games.Live.LiveAgentTickets
+Platform.Infrastructure.Games.Live.Money.ILiveRulesCatalog #0: Singleton type Platform.Infrastructure.Games.Live.Money.LiveRulesCatalog
+Platform.Infrastructure.Games.Live.Money.ILiveShownStakes #0: Singleton factory Platform.GameHost.Games.XocDia.Live.XocDiaLiveHosting -> Platform.Infrastructure.Games.Live.Money.ILiveShownStakes
+Platform.Infrastructure.Games.Live.Money.ILiveShownStakes #1: Singleton factory Platform.GameHost.Games.TaiXiu.Live.TaiXiuLiveHosting -> Platform.Infrastructure.Games.Live.Money.ILiveShownStakes
+Platform.Infrastructure.Games.Live.Money.ILiveShownStakes #2: Singleton factory Platform.GameHost.Games.Baccarat.Live.BaccaratLiveHosting -> Platform.Infrastructure.Games.Live.Money.ILiveShownStakes
+Platform.Infrastructure.Games.Live.Money.ILiveShownStakes #3: Singleton factory Platform.GameHost.Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotHosting -> Platform.Infrastructure.Games.Live.Money.ILiveShownStakes
+Platform.Infrastructure.Games.Live.Money.ILiveShownStakes #4: Singleton factory Platform.GameHost.Games.XocDia.C5.XocDiaC5Hosting -> Platform.Infrastructure.Games.Live.Money.ILiveShownStakes
+Platform.Infrastructure.Games.Live.Money.ILiveTipStore #0: Singleton factory Platform.GameHost.Games.Live.LiveHosting -> Platform.Infrastructure.Games.Live.Money.ILiveTipStore
+Platform.Infrastructure.Games.Live.Money.LiveBetStore #0: Singleton factory Platform.GameHost.Games.Live.LiveHosting -> Platform.Infrastructure.Games.Live.Money.LiveBetStore
+Platform.Infrastructure.Games.Live.Money.LiveJackpotStore #0: Singleton factory Platform.GameHost.Games.Live.LiveHosting -> Platform.Infrastructure.Games.Live.Money.LiveJackpotStore
+Platform.Infrastructure.Games.Live.Money.LiveTipStore #0: Singleton factory Platform.GameHost.Games.Live.LiveHosting -> Platform.Infrastructure.Games.Live.Money.LiveTipStore
+Platform.Infrastructure.Games.LoDe.LoDeClassicStore #0: Singleton type Platform.Infrastructure.Games.LoDe.LoDeClassicStore
+Platform.Infrastructure.Games.LoDe.LoDeDrawStore #0: Singleton type Platform.Infrastructure.Games.LoDe.LoDeDrawStore
+Platform.Infrastructure.Games.LoDe.LoDeHistoryStore #0: Singleton type Platform.Infrastructure.Games.LoDe.LoDeHistoryStore
+Platform.Infrastructure.Games.Poker.PokerTableStore #0: Singleton factory Platform.GameHost.Games.Poker.Aof.PokerAofHosting -> Platform.Infrastructure.Games.Poker.PokerTableStore
+Platform.Infrastructure.Games.Qilin.IQilinRoundStore [key 508] #0: Singleton factory Platform.GameHost.Games.Qilin.QilinServiceCollectionExtensions -> Platform.Infrastructure.Games.Qilin.IQilinRoundStore
+Platform.Infrastructure.Games.Qilin.QilinHistoryStore [key 508] #0: Singleton factory Platform.GameHost.Games.Qilin.QilinServiceCollectionExtensions -> Platform.Infrastructure.Games.Qilin.QilinHistoryStore
+Platform.Infrastructure.Games.RongHo.IRongHoRoundStore [key 507] #0: Singleton factory Platform.GameHost.Games.RongHo.RongHoHosting -> Platform.Infrastructure.Games.RongHo.IRongHoRoundStore
+Platform.Infrastructure.Games.RongHo.RongHoHistoryStore [key 507] #0: Singleton factory Platform.GameHost.Games.RongHo.RongHoHosting -> Platform.Infrastructure.Games.RongHo.RongHoHistoryStore
+Platform.Infrastructure.Games.Roulette.IRouletteRoundStore #0: Singleton factory Platform.GameHost.Games.Roulette.RouletteHosting -> Platform.Infrastructure.Games.Roulette.IRouletteRoundStore
+Platform.Infrastructure.Games.Roulette.RouletteHistoryStore #0: Singleton factory Platform.GameHost.Games.Roulette.RouletteHosting -> Platform.Infrastructure.Games.Roulette.RouletteHistoryStore
+Platform.Infrastructure.Games.Sicbo.ISicboRoundStore #0: Singleton factory Platform.GameHost.Games.Sicbo.SicboHosting -> Platform.Infrastructure.Games.Sicbo.ISicboRoundStore
+Platform.Infrastructure.Games.Sicbo.SicboHistoryStore #0: Singleton type Platform.Infrastructure.Games.Sicbo.SicboHistoryStore
+Platform.Infrastructure.Games.Slots.Cc30.Cc30SlotHistoryStore #0: Singleton factory Platform.GameHost.Games.Slots.Cc30.Cc30SlotHosting -> Platform.Infrastructure.Games.Slots.Cc30.Cc30SlotHistoryStore
+Platform.Infrastructure.Games.Slots.Cc30.Cc30SlotPoolReader #0: Singleton factory Platform.GameHost.Games.Slots.Cc30.Cc30SlotHosting -> Platform.Infrastructure.Games.Slots.Cc30.Cc30SlotPoolReader
+Platform.Infrastructure.Games.Slots.Cc30.Cc30SlotSessionStore #0: Singleton factory Platform.GameHost.Games.Slots.Cc30.Cc30SlotHosting -> Platform.Infrastructure.Games.Slots.Cc30.Cc30SlotSessionStore
+Platform.Infrastructure.Games.Slots.SlotGambleStore #0: Singleton factory Platform.GameHost.Games.Slots.SlotServiceCollectionExtensions -> Platform.Infrastructure.Games.Slots.SlotGambleStore
+Platform.Infrastructure.Games.Slots.SlotPoolReader #0: Singleton factory Platform.GameHost.Games.Slots.SlotServiceCollectionExtensions -> Platform.Infrastructure.Games.Slots.SlotPoolReader
+Platform.Infrastructure.Games.Slots.SlotSpinStore #0: Singleton factory Platform.GameHost.Games.Slots.SlotServiceCollectionExtensions -> Platform.Infrastructure.Games.Slots.SlotSpinStore
+Platform.Infrastructure.Games.SunRong.ISunRongRoundStore [key 501] #0: Singleton factory Platform.GameHost.Games.SunRong.SunRongServiceCollectionExtensions -> Platform.Infrastructure.Games.SunRong.ISunRongRoundStore
+Platform.Infrastructure.Games.SunRong.SunRongHistoryStore [key 501] #0: Singleton factory Platform.GameHost.Games.SunRong.SunRongServiceCollectionExtensions -> Platform.Infrastructure.Games.SunRong.SunRongHistoryStore
+Platform.Infrastructure.Games.TaiXiu.Classic.TaiXiuClassicCrowdStore #0: Singleton factory Platform.GameHost.Games.TaiXiu.TaiXiuServiceCollectionExtensions -> Platform.Infrastructure.Games.TaiXiu.Classic.TaiXiuClassicCrowdStore
+Platform.Infrastructure.Games.TaiXiu.ITaiXiuChat #0: Singleton factory Platform.GameHost.Games.TaiXiu.TaiXiuServiceCollectionExtensions -> Platform.Infrastructure.Games.TaiXiu.ITaiXiuChat
+Platform.Infrastructure.Games.TaiXiu.ITaiXiuRoundStore #0: Singleton factory Platform.GameHost.Games.TaiXiu.TaiXiuServiceCollectionExtensions -> Platform.Infrastructure.Games.TaiXiu.ITaiXiuRoundStore
+Platform.Infrastructure.Games.TaiXiu.Live.TaiXiuLiveCrowdStore #0: Singleton type Platform.Infrastructure.Games.TaiXiu.Live.TaiXiuLiveCrowdStore
+Platform.Infrastructure.Games.TrenDuoi.ITrenDuoiCardLever #0: Singleton factory Platform.GameHost.Games.TrenDuoi.TrenDuoiHosting -> Platform.Infrastructure.Games.TrenDuoi.ITrenDuoiCardLever
+Platform.Infrastructure.Games.TrenDuoi.TrenDuoiOptions #0: Singleton instance Platform.Infrastructure.Games.TrenDuoi.TrenDuoiOptions
+Platform.Infrastructure.Games.TrenDuoi.TrenDuoiSessionStore #0: Singleton type Platform.Infrastructure.Games.TrenDuoi.TrenDuoiSessionStore
+Platform.Infrastructure.Games.Volta.VoltaMatchStore #0: Singleton type Platform.Infrastructure.Games.Volta.VoltaMatchStore
+Platform.Infrastructure.Games.Xeng.IXengRoundStore #0: Singleton factory Platform.GameHost.Games.Xeng.XengHosting -> Platform.Infrastructure.Games.Xeng.IXengRoundStore
+Platform.Infrastructure.Games.Xeng.XengHistoryStore #0: Singleton factory Platform.GameHost.Games.Xeng.XengHosting -> Platform.Infrastructure.Games.Xeng.XengHistoryStore
+Platform.Infrastructure.Games.XiDach.XiDachRoundStore #0: Singleton factory Platform.GameHost.Games.XiDach.XiDachHosting -> Platform.Infrastructure.Games.XiDach.XiDachRoundStore
+Platform.Infrastructure.Games.XocDia.IXocDiaChat [key 14] #0: Singleton factory Platform.GameHost.Games.XocDia.XocDiaHosting -> Platform.Infrastructure.Games.XocDia.IXocDiaChat
+Platform.Infrastructure.Games.XocDia.IXocDiaChat [key 9] #0: Singleton factory Platform.GameHost.Games.XocDia.XocDiaHosting -> Platform.Infrastructure.Games.XocDia.IXocDiaChat
+Platform.Infrastructure.Games.XocDia.IXocDiaRoundStore [key 14] #0: Singleton factory Platform.GameHost.Games.XocDia.XocDiaHosting -> Platform.Infrastructure.Games.XocDia.IXocDiaRoundStore
+Platform.Infrastructure.Games.XocDia.IXocDiaRoundStore [key 9] #0: Singleton factory Platform.GameHost.Games.XocDia.XocDiaHosting -> Platform.Infrastructure.Games.XocDia.IXocDiaRoundStore
+Platform.Infrastructure.Hosting.IPortalStampReader #0: Singleton type Platform.Infrastructure.Hosting.DatabasePortalStampReader
+Platform.Infrastructure.Hosting.Portal #0: Singleton instance Platform.Infrastructure.Hosting.Portal
+Platform.Infrastructure.Hosting.PortalGames #0: Singleton instance Platform.Infrastructure.Hosting.PortalGames
+Platform.Infrastructure.Hosting.PortalGuard #0: Singleton type Platform.Infrastructure.Hosting.PortalGuard
+Platform.Infrastructure.Identity.IPlayerRestrictionStore #0: Singleton type Platform.Infrastructure.Identity.PlayerRestrictionStore
+Platform.Infrastructure.Identity.IdentityOptions #0: Singleton instance Platform.Infrastructure.Identity.IdentityOptions
+Platform.Infrastructure.Identity.PasswordHashing #0: Singleton type Platform.Infrastructure.Identity.PasswordHashing
+Platform.Infrastructure.Identity.SignInThrottle #0: Singleton type Platform.Infrastructure.Identity.SignInThrottle
+Platform.Infrastructure.Ledger.PostgresLedger #0: Singleton type Platform.Infrastructure.Ledger.PostgresLedger
+Platform.Infrastructure.Lobby.ILobbyBadges #0: Singleton type Platform.Infrastructure.Lobby.LobbyBadges
+Platform.Infrastructure.Lobby.LobbyTickerOptions #0: Singleton instance Platform.Infrastructure.Lobby.LobbyTickerOptions
+Platform.Infrastructure.Lobby.LobbyTickerStore #0: Singleton type Platform.Infrastructure.Lobby.LobbyTickerStore
+Platform.Infrastructure.Outbox.OutboxWakeUp #0: Singleton type Platform.Infrastructure.Outbox.OutboxWakeUp
+Platform.Infrastructure.Persistence.PlatformDbContext #0: Scoped type Platform.Infrastructure.Persistence.PlatformDbContext
+## hosted services: the order of registration, the order they start
+#0: factory Platform.Infrastructure.Hosting.PlatformHostingExtensions -> Platform.Infrastructure.Hosting.PortalGuard
+#1: factory Platform.Infrastructure.Ledger.LedgerServiceCollectionExtensions -> Platform.Infrastructure.Outbox.OutboxWakeUp
+#2: factory Platform.Infrastructure.Cluster.ClusterServiceCollectionExtensions -> Platform.Infrastructure.Cluster.PostgresClusterBus
+#3: type Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckPublisherHostedService
+#4: factory Platform.GameHost.Games.Bots.BotSettingsHosting -> Platform.GameHost.Games.Bots.BotSettingsCache
+#5: factory Platform.GameHost.Games.Bots.BotChatTailsHosting -> Platform.GameHost.Games.Bots.BotChatTails
+#6: factory Platform.GameHost.Realtime.RealtimeEndpoints -> Platform.GameHost.Realtime.BalanceReader
+#7: factory Platform.GameHost.Realtime.RealtimeEndpoints -> Platform.GameHost.Realtime.LobbyTickerPump
+#8: factory Platform.GameHost.Realtime.RealtimeEndpoints -> Platform.GameHost.Realtime.SocketDrain
+#9: type Platform.GameHost.Realtime.RealtimeMetricsLog
+#10: factory Platform.GameHost.Games.TaiXiu.TaiXiuServiceCollectionExtensions -> Platform.GameHost.Games.TaiXiu.TaiXiuRoundView
+#11: factory Platform.GameHost.Games.TaiXiu.TaiXiuServiceCollectionExtensions -> Platform.GameHost.Games.TaiXiu.TaiXiuPositionReader
+#12: factory Platform.GameHost.Games.TaiXiu.TaiXiuServiceCollectionExtensions -> Platform.GameHost.Games.TaiXiu.BetWriter
+#13: factory Platform.GameHost.Games.TaiXiu.TaiXiuServiceCollectionExtensions -> Platform.GameHost.Games.TaiXiu.RoundDriver
+#14: factory Platform.GameHost.Games.TaiXiu.TaiXiuServiceCollectionExtensions -> Platform.GameHost.Games.TaiXiu.TaiXiuNarrator
+#15: factory Platform.GameHost.Games.TaiXiu.TaiXiuServiceCollectionExtensions -> Platform.GameHost.Games.TaiXiu.Classic.TaiXiuClassicBotDirector
+#16: factory Platform.GameHost.Games.TaiXiu.TaiXiuServiceCollectionExtensions -> Platform.GameHost.Games.TaiXiu.Classic.TaiXiuClassicCrowdDirector
+#17: type Platform.GameHost.Games.Slots.SlotGambleSweeper
+#18: type Platform.GameHost.Games.Slots.SlotJackpotPump
+#19: factory Platform.GameHost.Games.Slots.SlotServiceCollectionExtensions -> Platform.GameHost.Games.Slots.Bots.SlotBotDriver
+#20: factory Platform.GameHost.Realtime.RealtimeEndpoints -> Platform.GameHost.Realtime.LoginSweep
+#21: factory Platform.GameHost.Realtime.RealtimeEndpoints -> Platform.GameHost.Realtime.PlayerRestrictions
+#22: factory Platform.GameHost.Realtime.RealtimeEndpoints -> Platform.GameHost.Realtime.LobbyPush
+#23: factory Platform.GameHost.Games.Sicbo.SicboHosting -> Platform.GameHost.Games.Sicbo.SicboDriver
+#24: factory Platform.GameHost.Games.Sicbo.SicboHosting -> Platform.GameHost.Games.Sicbo.SicboBetWriter
+#25: factory Platform.GameHost.Games.Sicbo.SicboHosting -> Platform.GameHost.Games.Sicbo.SicboNarrator
+#26: factory Platform.GameHost.Games.Sicbo.SicboBotHosting -> Platform.GameHost.Games.Sicbo.SicboBotDirector
+#27: factory Platform.GameHost.Games.Baccarat.BaccaratHosting -> Platform.GameHost.Games.Baccarat.BaccaratDriver
+#28: factory Platform.GameHost.Games.Baccarat.BaccaratHosting -> Platform.GameHost.Games.Baccarat.BaccaratBetWriter
+#29: factory Platform.GameHost.Games.Baccarat.BaccaratHosting -> Platform.GameHost.Games.Baccarat.BaccaratNarrator
+#30: factory Platform.GameHost.Games.Roulette.RouletteHosting -> Platform.GameHost.Games.Roulette.RouletteDriver
+#31: factory Platform.GameHost.Games.Roulette.RouletteHosting -> Platform.GameHost.Games.Roulette.RouletteBetWriter
+#32: factory Platform.GameHost.Games.Roulette.RouletteHosting -> Platform.GameHost.Games.Roulette.RouletteNarrator
+#33: factory Platform.GameHost.Games.Xeng.XengHosting -> Platform.GameHost.Games.Xeng.XengDriver
+#34: factory Platform.GameHost.Games.Xeng.XengHosting -> Platform.GameHost.Games.Xeng.XengBetWriter
+#35: factory Platform.GameHost.Games.Xeng.XengHosting -> Platform.GameHost.Games.Xeng.XengNarrator
+#36: factory Platform.GameHost.Games.Keno.KenoHosting -> Platform.GameHost.Games.Keno.KenoDriver
+#37: factory Platform.GameHost.Games.Keno.KenoHosting -> Platform.GameHost.Games.Keno.KenoBetWriter
+#38: factory Platform.GameHost.Games.Keno.KenoHosting -> Platform.GameHost.Games.Keno.KenoNarrator
+#39: factory Platform.GameHost.Games.XiDach.XiDachHosting -> Platform.GameHost.Games.XiDach.XiDachNarrator
+#40: factory Platform.GameHost.Games.XiDach.XiDachHosting -> Platform.GameHost.Games.XiDach.XiDachDriver
+#41: factory Platform.GameHost.Games.CoUp.CoUpHosting -> Platform.GameHost.Games.CoUp.CoUpNarrator
+#42: factory Platform.GameHost.Games.CoUp.CoUpHosting -> Platform.GameHost.Games.CoUp.CoUpDriver
+#43: type Platform.GameHost.Games.CoUp.CoUpBotDirector
+#44: type Platform.GameHost.Games.Slots.Cc30.Cc30SlotJackpotPump
+#45: factory Platform.GameHost.Games.Poker.Aof.PokerAofHosting -> Platform.GameHost.Games.Poker.Aof.PokerAofNarrator
+#46: factory Platform.GameHost.Games.Poker.Aof.PokerAofHosting -> Platform.GameHost.Games.Poker.Aof.PokerAofDriver
+#47: factory Platform.GameHost.Games.Chan.ChanHosting -> Platform.GameHost.Games.Chan.ChanNarrator
+#48: factory Platform.GameHost.Games.Chan.ChanHosting -> Platform.GameHost.Games.Chan.ChanDriver
+#49: factory Platform.GameHost.Games.Live.LiveHosting -> Platform.GameHost.Games.Live.LiveBetWriter
+#50: factory Platform.GameHost.Games.Live.LiveHosting -> Platform.GameHost.Games.Live.LiveRoundDrivers
+#51: factory Platform.GameHost.Games.Live.LiveHosting -> Platform.GameHost.Games.Live.Shell.LiveTables
+#52: factory Platform.GameHost.Games.Live.LiveHosting -> Platform.GameHost.Games.Live.Chat.LivestreamChat
+#53: type Platform.GameHost.Games.RongHo.Live.RongHoLiveCrowdRoster
+#54: type Platform.GameHost.Games.RongHo.Live.RongHoLiveBotChatter
+#55: type Platform.GameHost.Games.BauCua.Live.BauCuaLiveCrowdRoster
+#56: type Platform.GameHost.Games.BauCua.Live.BauCuaLiveBotChatter
+#57: type Platform.GameHost.Games.XocDia.Live.XocDiaLiveCrowdRoster
+#58: factory Platform.GameHost.Games.XocDia.Live.XocDiaLiveHosting -> Platform.GameHost.Games.XocDia.Live.XocDiaLiveNarrator
+#59: factory Platform.GameHost.Games.TaiXiu.Live.TaiXiuLiveHosting -> Platform.GameHost.Games.TaiXiu.Live.TaiXiuLiveNarrator
+#60: type Platform.GameHost.Games.XocDia.C5.XocDiaC5CrowdRoster<Platform.GameHost.Games.XocDia.C5Live.XocDiaC5Live>
+#61: type Platform.GameHost.Games.XocDia.C5.XocDiaC5BotChatter<Platform.GameHost.Games.XocDia.C5Live.XocDiaC5Live>
+#62: type Platform.GameHost.Games.Sicbo.Live.SicboLiveCrowdRoster
+#63: type Platform.GameHost.Games.Sicbo.Live.SicboLiveBotChatter
+#64: type Platform.GameHost.Games.Baccarat.Live.BaccaratLiveGuestFollower
+#65: type Platform.GameHost.Games.Baccarat.Live.BaccaratLiveCrowdRoster
+#66: type Platform.GameHost.Games.Baccarat.Live.BaccaratLiveBotChatter
+#67: type Platform.GameHost.Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotGuestFollower
+#68: type Platform.GameHost.Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotCrowdRoster
+#69: type Platform.GameHost.Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotBotChatter
+#70: type Platform.GameHost.Games.Baccarat.LongBao.BaccaratLongBaoCrowdRoster
+#71: type Platform.GameHost.Games.Baccarat.LongBao.BaccaratLongBaoBotChatter
+#72: type Platform.GameHost.Games.XocDia.C5.XocDiaC5CrowdRoster<Platform.GameHost.Games.XocDia.C5Jackpot.XocDiaC5Jackpot>
+#73: type Platform.GameHost.Games.XocDia.C5.XocDiaC5BotChatter<Platform.GameHost.Games.XocDia.C5Jackpot.XocDiaC5Jackpot>
+#74: type Platform.GameHost.Games.XocDia.C5.XocDiaC5GuestFollower<Platform.GameHost.Games.XocDia.C5Jackpot.XocDiaC5Jackpot>
+#75: factory Platform.GameHost.Games.Volta.Classic.VoltaClassicHosting -> Platform.GameHost.Games.Volta.VoltaBoard
+#76: type Platform.GameHost.Games.Volta.VoltaCrowdRoster
+#77: type Platform.GameHost.Games.Volta.VoltaBotChatter
+#78: type Platform.GameHost.Games.Roulette.Live.RouletteLiveCrowdRoster
+#79: type Platform.GameHost.Games.Roulette.Live.RouletteLiveBotChatter
+#80: type Platform.GameHost.Games.Live.C5.C5LiveBus
+#81: type Platform.GameHost.Games.Cc30.Cc30Bus
+#82: factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Microsoft.Extensions.Hosting.IHostedService
+#83: factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Microsoft.Extensions.Hosting.IHostedService
+#84: factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Microsoft.Extensions.Hosting.IHostedService
+#85: factory Platform.GameHost.Games.BauCua.LocThu.BauCuaLocThuServiceCollectionExtensions -> Platform.GameHost.Games.BauCua.LocThu.BauCuaLocThuNarrator
+#86: factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Microsoft.Extensions.Hosting.IHostedService
+#87: factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Microsoft.Extensions.Hosting.IHostedService
+#88: factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Microsoft.Extensions.Hosting.IHostedService
+#89: factory Platform.GameHost.Games.BauCua.Classic.BauCuaClassicServiceCollectionExtensions -> Platform.GameHost.Games.BauCua.Classic.BauCuaClassicNarrator
+#90: factory Platform.GameHost.Games.XocDia.TuLinh.XocDiaTuLinhHosting -> Platform.GameHost.Games.XocDia.TuLinh.XocDiaTuLinhDriver
+#91: factory Platform.GameHost.Games.XocDia.XocDiaHosting -> Microsoft.Extensions.Hosting.IHostedService
+#92: factory Platform.GameHost.Games.XocDia.TuLinh.XocDiaTuLinhHosting -> Platform.GameHost.Games.XocDia.TuLinh.XocDiaTuLinhNarrator
+#93: factory Platform.GameHost.Games.XocDia.Classic.XocDiaClassicHosting -> Microsoft.Extensions.Hosting.IHostedService
+#94: factory Platform.GameHost.Games.XocDia.XocDiaHosting -> Microsoft.Extensions.Hosting.IHostedService
+#95: factory Platform.GameHost.Games.XocDia.Classic.XocDiaClassicHosting -> Microsoft.Extensions.Hosting.IHostedService
+#96: factory Platform.GameHost.Games.RongHo.RongHoHosting -> Microsoft.Extensions.Hosting.IHostedService
+#97: factory Platform.GameHost.Games.RongHo.RongHoHosting -> Microsoft.Extensions.Hosting.IHostedService
+#98: factory Platform.GameHost.Games.RongHo.RongHoHosting -> Microsoft.Extensions.Hosting.IHostedService
+#99: factory Platform.GameHost.Games.RongHo.RongHoServiceCollectionExtensions -> Platform.GameHost.Games.RongHo.RongHoNarrator
+#100: factory Platform.GameHost.Games.Aviator.AviatorHosting -> Microsoft.Extensions.Hosting.IHostedService
+#101: factory Platform.GameHost.Games.Aviator.AviatorHosting -> Microsoft.Extensions.Hosting.IHostedService
+#102: factory Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungHosting -> Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungNarrator
+#103: factory Platform.GameHost.Games.SunRong.SunRongServiceCollectionExtensions -> Platform.GameHost.Games.SunRong.SunRongDriver
+#104: factory Platform.GameHost.Games.SunRong.SunRongServiceCollectionExtensions -> Platform.GameHost.Games.SunRong.SunRongNarrator
+#105: factory Platform.GameHost.Games.Qilin.QilinServiceCollectionExtensions -> Platform.GameHost.Games.Qilin.QilinDriver
+#106: factory Platform.GameHost.Games.Qilin.QilinServiceCollectionExtensions -> Platform.GameHost.Games.Qilin.QilinNarrator
+#107: factory Platform.GameHost.Games.Blackjack.BlackjackHosting -> Platform.GameHost.Games.Blackjack.BlackjackDriver
+#108: factory Platform.GameHost.Games.Blackjack.BlackjackHosting -> Platform.GameHost.Games.Blackjack.BlackjackNarrator
+#109: type Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocBotChatterLoop
+#110: factory Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocHosting -> Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocDriver
+#111: factory Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocHosting -> Microsoft.Extensions.Hosting.IHostedService
+#112: factory Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting -> Platform.GameHost.Games.LoDe.Classic.LoDeClassicDriver
+#113: factory Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting -> Platform.GameHost.Games.LoDe.Classic.LoDeLiveDrawing
+#114: factory Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting -> Microsoft.Extensions.Hosting.IHostedService
+#115: type Platform.GameHost.Games.LoDe.Classic.LoDeClassicBotChatterLoop
+#116: factory Platform.GameHost.Games.TrenDuoi.TrenDuoiHosting -> Platform.GameHost.Games.TrenDuoi.TrenDuoiNarrator
+#117: type Platform.GameHost.Games.TrenDuoi.TrenDuoiSweeper
+#118: factory Platform.GameHost.Games.TrenDuoi.TrenDuoiHosting -> Platform.GameHost.Games.TrenDuoi.Bots.TrenDuoiBotDriver
+#119: factory Platform.GameHost.Games.BanCa.BanCaHosting -> Platform.GameHost.Games.BanCa.BanCaDesks
+#120: type Platform.GameHost.Games.BanCa.BanCaBus
+#121: type Platform.GameHost.Games.BanCa.BanCaSweeper
+#122: type Platform.GameHost.Games.BanCa.BanCaJackpotSeeder
+#123: type Platform.GameHost.Games.BanCa.BanCaJackpotPump
+#124: type Platform.GameHost.Games.BanCa.BanCaCrowdRoster
+#125: type Microsoft.AspNetCore.Hosting.GenericWebHostService
+## endpoints: sorted
+* /health/live order 0 rate - handler Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckMiddleware.InvokeAsync
+* /health/ready order 0 rate - handler Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckMiddleware.InvokeAsync
+* /lode/live order 0 rate lode-address handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting.ServeLiveAsync
+* /lode/ws order 0 rate lode-address handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting.ServeChatAsync
+* /lodesieutoc/ws order 0 rate lodesieutoc-address handler Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocHosting.ServeChatAsync
+* /socket.io/ order 0 rate cc30-address handler Platform.GameHost.Games.Cc30.Cc30Hosting.ServeAsync
+* /ws/banca order 0 rate banca-address handler Platform.GameHost.Games.BanCa.BanCaHosting.ServeAsync
+* /ws/c5-chat order 0 rate c5-live-address handler Platform.GameHost.Games.Live.C5.C5LiveHosting.ServeChatAsync
+* /ws/c5-live order 0 rate c5-live-address handler Platform.GameHost.Games.Live.C5.C5LiveHosting.ServeAsync
+* /ws/sport order 0 rate c5-live-address handler Platform.GameHost.Games.Volta.VoltaChatRoutes.ServeAsync
+* /ws/volta order 0 rate c5-live-address handler Platform.GameHost.Games.Volta.Classic.VoltaClassicRoutes.ServeSocketAsync
+* /ws/volta-s order 0 rate c5-live-address handler Platform.GameHost.Games.Volta.Balance.VoltaBalanceRoutes.ServeHomeAsync
+* /ws/volta-s-bet order 0 rate c5-live-address handler Platform.GameHost.Games.Volta.Balance.VoltaBalanceRoutes.ServeBetAsync
+* /ws/{endpoint} order 0 rate realtime-address handler Platform.GameHost.Realtime.RealtimeEndpoints.ServeAsync
+GET /api/history/ranking/top-jp/{page}/{period} order 0 rate c5-live-address handler Platform.GameHost.Games.Live.C5.C5GenerationBRanking.ServeJackpotsAsync
+GET /api/history/ranking/top/{page}/{period}/win order 0 rate c5-live-address handler Platform.GameHost.Games.Live.C5.C5GenerationBRanking.ServeWinsAsync
+GET /api100/gameapi/public/ranking order 0 rate c5-live-address handler Platform.GameHost.Games.Live.C5.C5Ranking.ServeAsync
+GET /cc30/action/3959/getTopWinnersInfo order 0 rate - handler Platform.GameHost.Games.Roulette.RouletteRest.lambda
+GET /cc30/action/3966/getTopWinnersInfo order 0 rate - handler Platform.GameHost.Games.XiDach.XiDachRest.lambda
+GET /cc30/action/3971/getTopWinnersInfo order 0 rate - handler Platform.GameHost.Games.Baccarat.BaccaratRest.lambda
+GET /cc30/action/3979/getTopWinnersInfo order 0 rate - handler Platform.GameHost.Games.Sicbo.SicboRest.lambda
+GET /cc30/action/3985/getTopWinnersInfo order 0 rate - handler Platform.GameHost.Games.Xeng.XengRest.lambda
+GET /cc30/action/3995/getTopWinnersInfo order 0 rate - handler Platform.GameHost.Games.Keno.KenoRest.lambda
+GET /cc30/config.json order 0 rate - handler Platform.GameHost.Games.Cc30.Cc30Rest.ConfigAsync
+GET /cc30/history/getHistoryUserSpinDetails order 0 rate - handler Platform.GameHost.Games.Slots.Cc30.Cc30SlotRest.lambda
+GET /cc30/history/getHistoryUserSpinSummary order 0 rate - handler Platform.GameHost.Games.Slots.Cc30.Cc30SlotRest.lambda
+GET /cc30/history/getHistoryUserSpins order 0 rate - handler Platform.GameHost.Games.Slots.Cc30.Cc30SlotRest.lambda
+GET /cc30/history/getLastResult order 0 rate - handler Platform.GameHost.Games.Cc30.Cc30Rest.lambda
+GET /cc30/history/getPokerHandSummary order 0 rate - handler Platform.GameHost.Games.Poker.Aof.PokerAofRest.lambda
+GET /cc30/history/getStatisticBaccarat order 0 rate - handler Platform.GameHost.Games.Baccarat.BaccaratRest.lambda
+GET /cc30/history/getStatisticHistoryFull order 0 rate - handler Platform.GameHost.Games.Cc30.Cc30Rest.lambda
+GET /cc30/history/getUserHistory order 0 rate - handler Platform.GameHost.Games.Cc30.Cc30Rest.lambda
+GET /cc30/history/getUserHistoryChan order 0 rate - handler Platform.GameHost.Games.Chan.ChanRest.lambda
+GET /cc30/history/getUserHistoryChess order 0 rate - handler Platform.GameHost.Games.CoUp.CoUpRest.lambda
+GET /cc30/history/getUserHistoryChessDetails order 0 rate - handler Platform.GameHost.Games.CoUp.CoUpRest.lambda
+GET /cc30/jackpothistory/fish/v2 order 0 rate banca-address handler Platform.GameHost.Games.BanCa.BanCaRest.JackpotsAsync
+GET /cc30/jackpothistory/rng order 0 rate - handler Platform.GameHost.Games.Cc30.Cc30Rest.lambda
+GET /cc30/jackpothistory/slot order 0 rate - handler Platform.GameHost.Games.Slots.Cc30.Cc30SlotRest.lambda
+GET /health/version order 0 rate - handler Platform.Infrastructure.Hosting.PlatformHostingExtensions.lambda
+GET /lode/categories/{region} order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
+GET /lode/cities order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
+GET /lode/config order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.ConfigAsync
+GET /lode/history order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
+GET /lode/lastdate order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
+GET /lode/live-schedule order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
+GET /lode/results order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
+GET /lode/startdate order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
+GET /lode/user order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
+GET /lode/winner-list order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
+GET /lodesieutoc/analytics/{gid} order 0 rate - handler Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocRest.lambda
+GET /lodesieutoc/categories order 0 rate - handler Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocRest.lambda
+GET /lodesieutoc/config order 0 rate - handler Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocRest.ConfigAsync
+GET /lodesieutoc/game-list order 0 rate - handler Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocRest.lambda
+GET /lodesieutoc/history/{gid} order 0 rate - handler Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocRest.lambda
+GET /lodesieutoc/results/{gid} order 0 rate - handler Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocRest.lambda
+GET /lodesieutoc/time-left/{gid} order 0 rate - handler Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocRest.lambda
+GET /lodesieutoc/user order 0 rate - handler Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocRest.lambda
+GET /lodesieutoc/winner-list order 0 rate - handler Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocRest.lambda
+GET /volta-s/agents/{agent}/settings order 0 rate c5-live-address handler Platform.GameHost.Games.Volta.Balance.VoltaBalanceRoutes.Settings
+GET /volta-s/events order 0 rate c5-live-address handler Platform.GameHost.Games.Volta.Balance.VoltaBalanceRoutes.Events
+GET /volta-s/jackpot order 0 rate c5-live-address handler Platform.GameHost.Games.Volta.Balance.VoltaBalanceRoutes.Jackpot
+GET /volta-s/jackpot/history order 0 rate c5-live-address handler Platform.GameHost.Games.Volta.Balance.VoltaBalanceRoutes.lambda
+GET /volta-s/jackpot/history/{jackpot}/player order 0 rate c5-live-address handler Platform.GameHost.Games.Volta.Balance.VoltaBalanceRoutes.lambda
+GET /volta-s/player order 0 rate c5-live-address handler Platform.GameHost.Games.Volta.Balance.VoltaBalanceRoutes.Player
+GET /volta-s/ranking order 0 rate c5-live-address handler Platform.GameHost.Games.Volta.Balance.VoltaBalanceRoutes.RankingAsync
+GET /volta-s/statistics order 0 rate c5-live-address handler Platform.GameHost.Games.Volta.Balance.VoltaBalanceRoutes.Statistics
+GET /volta-s/statistics/player order 0 rate c5-live-address handler Platform.GameHost.Games.Volta.Balance.VoltaBalanceRoutes.PlayerStatisticsAsync
+GET /volta-s/user order 0 rate c5-live-address handler Platform.GameHost.Games.Volta.Balance.VoltaBalanceRoutes.UserAsync
+GET /volta-s/user/balance order 0 rate c5-live-address handler Platform.GameHost.Games.Volta.Balance.VoltaBalanceRoutes.UserAsync
+GET /volta-s/user/bet-history order 0 rate c5-live-address handler Platform.GameHost.Games.Volta.Balance.VoltaBalanceRoutes.BetHistoryAsync
+GET /volta/bet/getStatusByTicketId order 0 rate c5-live-address handler Platform.GameHost.Games.Volta.Classic.VoltaClassicRoutes.TicketStatusAsync
+GET /volta/player order 0 rate c5-live-address handler Platform.GameHost.Games.Volta.Classic.VoltaClassicRoutes.Player
+GET /volta/ranking order 0 rate c5-live-address handler Platform.GameHost.Games.Volta.Classic.VoltaClassicRoutes.RankingAsync
+GET /volta/sbconfig order 0 rate c5-live-address handler Platform.GameHost.Games.Volta.Classic.VoltaClassicRoutes.lambda
+GET /volta/setting order 0 rate c5-live-address handler Platform.GameHost.Games.Volta.Classic.VoltaClassicRoutes.Setting
+GET /volta/streaming/get-live-link/{eventId} order 0 rate c5-live-address handler Platform.GameHost.Games.Volta.Classic.VoltaClassicRoutes.LiveLink
+GET /volta/user/getBalanceUser order 0 rate c5-live-address handler Platform.GameHost.Games.Volta.Classic.VoltaClassicRoutes.UserAsync
+GET /volta/user/getUserByToken order 0 rate c5-live-address handler Platform.GameHost.Games.Volta.Classic.VoltaClassicRoutes.UserAsync
+GET /volta/volta order 0 rate c5-live-address handler Platform.GameHost.Games.Volta.Classic.VoltaClassicRoutes.Matches
+GET /volta/volta/bet/groupReporting order 0 rate c5-live-address handler Platform.GameHost.Games.Volta.Classic.VoltaClassicRoutes.BetReportingAsync
+GET /volta/volta/history order 0 rate c5-live-address handler Platform.GameHost.Games.Volta.Classic.VoltaClassicRoutes.History
+GET /volta/volta/statistics order 0 rate c5-live-address handler Platform.GameHost.Games.Volta.Classic.VoltaClassicRoutes.Statistics
+GET /volta/volta/statistics/player order 0 rate c5-live-address handler Platform.GameHost.Games.Volta.Classic.VoltaClassicRoutes.PlayerStatisticsAsync
+GET /volta/volta/statistics/{league}/{eventId} order 0 rate c5-live-address handler Platform.GameHost.Games.Volta.Classic.VoltaClassicRoutes.MatchStatistics
+POST /cc30/action/3959/getTablePlayers order 0 rate - handler Platform.GameHost.Games.Roulette.RouletteRest.lambda
+POST /cc30/action/3971/getTablePlayers order 0 rate - handler Platform.GameHost.Games.Baccarat.BaccaratRest.lambda
+POST /cc30/action/3979/getTablePlayers order 0 rate - handler Platform.GameHost.Games.Sicbo.SicboRest.lambda
+POST /cc30/action/3985/getTablePlayers order 0 rate - handler Platform.GameHost.Games.Xeng.XengRest.lambda
+POST /cc30/action/3995/getSaveNumbers order 0 rate - handler Platform.GameHost.Games.Keno.KenoRest.lambda
+POST /cc30/action/3995/getTablePlayers order 0 rate - handler Platform.GameHost.Games.Keno.KenoRest.lambda
+POST /cc30/auth/token/login order 0 rate - handler Platform.GameHost.Games.Cc30.Cc30Rest.lambda
+POST /lode/order order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
+POST /lodesieutoc/order/{gid} order 0 rate - handler Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocRest.lambda
+POST /volta-s/volta-balance-bet order 0 rate c5-live-address handler Platform.GameHost.Games.Volta.Balance.VoltaBalanceRoutes.PlaceBetAsync
+POST /volta/volta/place-bet order 0 rate c5-live-address handler Platform.GameHost.Games.Volta.Classic.VoltaClassicRoutes.PlaceBetAsync
+## zone requests: the host's table, in its order
+zone Simms/channelPlugin/310 queue Foldable budget cmd 310:10/00:00:01 login True handler Platform.GameHost.Realtime.RefreshMoneyCommand stake - chat -
+zone Simms/channelPlugin/300 queue Foldable budget lobby query:10/00:00:01 login True handler Platform.GameHost.Games.House.HouseRooms.HouseLobbyDispatch stake - chat -
+zone Simms/channelPlugin/307 queue Foldable budget lobby query:10/00:00:01 login True handler Platform.GameHost.Games.House.HouseRooms.HouseLobbyDispatch stake - chat -
+zone Simms/channelPlugin/308 queue Foldable budget lobby query:10/00:00:01 login True handler Platform.GameHost.Games.House.HouseRooms.HouseLobbyDispatch stake - chat -
+zone Simms/channelPlugin/313 queue Foldable budget lobby query:10/00:00:01 login True handler Platform.GameHost.Realtime.NoTableYetCommand stake - chat -
+zone MiniGame/taixiuPlugin/1000 queue Ordered budget taixiu bets:10/00:00:00.5000000 login True handler Platform.GameHost.Games.TaiXiu.TaiXiuBetCommand stake yes chat -
+zone MiniGame/taixiuPlugin/1005 queue Foldable budget taixiu subscriptions:3/00:00:02 login True handler Platform.GameHost.Games.TaiXiu.TaiXiuSubscribeCommand stake - chat -
+zone MiniGame/taixiuPlugin/1007 queue Ordered budget taixiu queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.TaiXiu.TaiXiuSessionDetailCommand stake - chat -
+zone MiniGame/taixiuPlugin/1009 queue Ordered budget taixiu queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.TaiXiu.Classic.TaiXiuClassicBetHistoryCommand stake - chat -
+zone MiniGame/taixiuPlugin/1011 queue Droppable budget taixiu chat:2/00:00:03/player login True handler Platform.GameHost.Games.TaiXiu.TaiXiuChatCommand stake - chat yes
+zone ShakeDisk/ShakeDiskLivestreamPlugin/1950 queue Ordered budget xocdia-live subscriptions:3/00:00:02 login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/ShakeDiskLivestreamPlugin/1951 queue Ordered budget - login True handler Platform.GameHost.Games.Dual.DualGateway.Guarded stake - chat -
+zone ShakeDisk/ShakeDiskLivestreamPlugin/1952 queue Ordered budget xocdia-live bets:10/00:00:00.1000000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/ShakeDiskLivestreamPlugin/1953 queue Ordered budget xocdia-live bets:10/00:00:00.1000000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/ShakeDiskLivestreamPlugin/1954 queue Ordered budget xocdia-live queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/ShakeDiskLivestreamPlugin/1960 queue Ordered budget xocdia-live queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/ShakeDiskLivestreamPlugin/1963 queue Ordered budget xocdia-live queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/ShakeDiskLivestreamPlugin/1959 queue Ordered budget xocdia-live queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/ShakeDiskLivestreamPlugin/1958 queue Droppable budget - login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/ShakeDiskLivestreamPlugin/1961 queue Ordered budget xocdia-live tips:3/00:00:01/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/TaiXiuLivestreamPlugin/1950 queue Ordered budget taixiu-live subscriptions:3/00:00:02 login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/TaiXiuLivestreamPlugin/1951 queue Ordered budget - login True handler Platform.GameHost.Games.Dual.DualGateway.Guarded stake - chat -
+zone ShakeDisk/TaiXiuLivestreamPlugin/1952 queue Ordered budget taixiu-live bets:10/00:00:00.2000000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/TaiXiuLivestreamPlugin/1953 queue Ordered budget taixiu-live bets:10/00:00:00.2000000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/TaiXiuLivestreamPlugin/1954 queue Ordered budget taixiu-live queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/TaiXiuLivestreamPlugin/1965 queue Ordered budget taixiu-live queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/TaiXiuLivestreamPlugin/1960 queue Ordered budget taixiu-live boards:5/00:00:01 login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/TaiXiuLivestreamPlugin/1963 queue Ordered budget taixiu-live boards:5/00:00:01 login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/TaiXiuLivestreamPlugin/1961 queue Ordered budget taixiu-live tips:3/00:00:02/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/TaiXiuLivestreamPlugin/1958 queue Droppable budget taixiu-live words:3/00:00:02/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/TaiXiuLivestreamPlugin/1959 queue Droppable budget taixiu-live boards:5/00:00:01 login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/BauCuaPlugin/1950 queue Ordered budget baucua subscriptions:3/00:00:02 login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/BauCuaPlugin/1951 queue Ordered budget - login True handler Platform.GameHost.Games.Dual.DualGateway.Guarded stake - chat -
+zone ShakeDisk/BauCuaPlugin/900 queue Ordered budget baucua bets:10/00:00:00.2000000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake yes chat -
+zone ShakeDisk/BauCuaPlugin/1953 queue Ordered budget baucua bets:10/00:00:00.2000000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake yes chat -
+zone ShakeDisk/BauCuaPlugin/1954 queue Ordered budget baucua queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/BauCuaPlugin/1960 queue Ordered budget baucua ranks:5/00:00:01 login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/BauCuaPlugin/1963 queue Ordered budget baucua queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/BauCuaPlugin/102 queue Droppable budget baucua chat:3/00:00:02/player login True handler Platform.GameHost.Games.Dual.DualGateway.Guarded stake - chat yes
+zone ShakeDisk/ShakeDiskPlugin/1950 queue Ordered budget xocdia rooms:6/00:00:00.5000000 login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/SD_HoangKimLongPlugin/1950 queue Ordered budget xocdia rooms:6/00:00:00.5000000 login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/SD_HoangKimLongPlugin/1951 queue Ordered budget - login True handler Platform.GameHost.Games.Dual.DualGateway.Guarded stake - chat -
+zone ShakeDisk/SD_HoangKimLongPlugin/900 queue Ordered budget xocdia bets:20/00:00:00.1000000 login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake yes chat -
+zone ShakeDisk/SD_HoangKimLongPlugin/1953 queue Ordered budget xocdia bets:20/00:00:00.1000000 login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake yes chat -
+zone ShakeDisk/SD_HoangKimLongPlugin/1954 queue Ordered budget xocdia queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/SD_HoangKimLongPlugin/1960 queue Ordered budget xocdia queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/SD_HoangKimLongPlugin/1106 queue Ordered budget xocdia queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/SD_HoangKimLongPlugin/1963 queue Ordered budget xocdia queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/SD_HoangKimLongPlugin/303 queue Ordered budget xocdia queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/SD_HoangKimLongPlugin/102 queue Droppable budget xocdia chat:2/00:00:03/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat yes
+zone ShakeDisk/SD_HoaChuTuocPlugin/1950 queue Ordered budget xocdia rooms:6/00:00:00.5000000 login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/SD_HoaChuTuocPlugin/1951 queue Ordered budget - login True handler Platform.GameHost.Games.Dual.DualGateway.Guarded stake - chat -
+zone ShakeDisk/SD_HoaChuTuocPlugin/900 queue Ordered budget xocdia bets:20/00:00:00.1000000 login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake yes chat -
+zone ShakeDisk/SD_HoaChuTuocPlugin/1953 queue Ordered budget xocdia bets:20/00:00:00.1000000 login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake yes chat -
+zone ShakeDisk/SD_HoaChuTuocPlugin/1954 queue Ordered budget xocdia queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/SD_HoaChuTuocPlugin/1960 queue Ordered budget xocdia queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/SD_HoaChuTuocPlugin/1106 queue Ordered budget xocdia queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/SD_HoaChuTuocPlugin/1963 queue Ordered budget xocdia queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/SD_HoaChuTuocPlugin/303 queue Ordered budget xocdia queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/SD_HoaChuTuocPlugin/102 queue Droppable budget xocdia chat:2/00:00:03/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat yes
+zone ShakeDisk/SD_HaiHuyenVuPlugin/1950 queue Ordered budget xocdia rooms:6/00:00:00.5000000 login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/SD_HaiHuyenVuPlugin/1951 queue Ordered budget - login True handler Platform.GameHost.Games.Dual.DualGateway.Guarded stake - chat -
+zone ShakeDisk/SD_HaiHuyenVuPlugin/900 queue Ordered budget xocdia bets:20/00:00:00.1000000 login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake yes chat -
+zone ShakeDisk/SD_HaiHuyenVuPlugin/1953 queue Ordered budget xocdia bets:20/00:00:00.1000000 login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake yes chat -
+zone ShakeDisk/SD_HaiHuyenVuPlugin/1954 queue Ordered budget xocdia queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/SD_HaiHuyenVuPlugin/1960 queue Ordered budget xocdia queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/SD_HaiHuyenVuPlugin/1106 queue Ordered budget xocdia queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/SD_HaiHuyenVuPlugin/1963 queue Ordered budget xocdia queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/SD_HaiHuyenVuPlugin/303 queue Ordered budget xocdia queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/SD_HaiHuyenVuPlugin/102 queue Droppable budget xocdia chat:2/00:00:03/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat yes
+zone ShakeDisk/SD_PhongBachHoPlugin/1950 queue Ordered budget xocdia rooms:6/00:00:00.5000000 login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/SD_PhongBachHoPlugin/1951 queue Ordered budget - login True handler Platform.GameHost.Games.Dual.DualGateway.Guarded stake - chat -
+zone ShakeDisk/SD_PhongBachHoPlugin/900 queue Ordered budget xocdia bets:20/00:00:00.1000000 login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake yes chat -
+zone ShakeDisk/SD_PhongBachHoPlugin/1953 queue Ordered budget xocdia bets:20/00:00:00.1000000 login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake yes chat -
+zone ShakeDisk/SD_PhongBachHoPlugin/1954 queue Ordered budget xocdia queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/SD_PhongBachHoPlugin/1960 queue Ordered budget xocdia queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/SD_PhongBachHoPlugin/1106 queue Ordered budget xocdia queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/SD_PhongBachHoPlugin/1963 queue Ordered budget xocdia queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/SD_PhongBachHoPlugin/303 queue Ordered budget xocdia queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/SD_PhongBachHoPlugin/102 queue Droppable budget xocdia chat:2/00:00:03/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat yes
+zone ShakeDisk/DragonTigerPlugin/1950 queue Ordered budget rongho subscriptions:3/00:00:02 login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/DragonTigerPlugin/1951 queue Ordered budget - login True handler Platform.GameHost.Games.Dual.DualGateway.Guarded stake - chat -
+zone ShakeDisk/DragonTigerPlugin/900 queue Ordered budget rongho bets:10/00:00:00.2000000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake yes chat -
+zone ShakeDisk/DragonTigerPlugin/1953 queue Ordered budget rongho bets:10/00:00:00.2000000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake yes chat -
+zone ShakeDisk/DragonTigerPlugin/1954 queue Ordered budget rongho queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/DragonTigerPlugin/1960 queue Ordered budget rongho ranks:5/00:00:01 login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/DragonTigerPlugin/1963 queue Ordered budget rongho queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/DragonTigerPlugin/1969 queue Ordered budget rongho queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/DragonTigerPlugin/102 queue Droppable budget rongho chat:3/00:00:02/player login True handler Platform.GameHost.Games.Dual.DualGateway.Guarded stake - chat yes
+zone ShakeDisk/SunPhungPlugin/1950 queue Ordered budget aviator subscriptions:3/00:00:02 login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/SunPhungPlugin/1951 queue Ordered budget - login True handler Platform.GameHost.Games.Dual.DualGateway.Guarded stake - chat -
+zone ShakeDisk/SunPhungPlugin/900 queue Ordered budget aviator bets:10/00:00:00.2000000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake yes chat -
+zone ShakeDisk/SunPhungPlugin/1952 queue Ordered budget aviator cash-outs:20/00:00:00.1000000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/SunPhungPlugin/1953 queue Ordered budget aviator cash-outs:20/00:00:00.1000000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/SunPhungPlugin/1954 queue Ordered budget aviator queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/SunPhungPlugin/1960 queue Ordered budget aviator queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/SunPhungPlugin/1963 queue Ordered budget aviator queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/SunPhungPlugin/1969 queue Ordered budget aviator queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/SunPhungPlugin/1106 queue Ordered budget aviator queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/SunPhungPlugin/102 queue Droppable budget aviator chat:3/00:00:02/player login True handler Platform.GameHost.Games.Dual.DualGateway.Guarded stake - chat yes
+zone ShakeDisk/SunPhungPlugin/103 queue Droppable budget aviator chat:3/00:00:02/player login True handler Platform.GameHost.Games.Dual.DualGateway.Guarded stake - chat yes
+zone ShakeDisk/DragonWheelPlugin/1950 queue Ordered budget sunrong subscriptions:3/00:00:02 login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/DragonWheelPlugin/1951 queue Ordered budget - login True handler Platform.GameHost.Games.Dual.DualGateway.Guarded stake - chat -
+zone ShakeDisk/DragonWheelPlugin/1952 queue Ordered budget sunrong bets:10/00:00:00.1000000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake yes chat -
+zone ShakeDisk/DragonWheelPlugin/1953 queue Ordered budget sunrong bets:10/00:00:00.1000000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake yes chat -
+zone ShakeDisk/DragonWheelPlugin/1954 queue Ordered budget sunrong queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/DragonWheelPlugin/1960 queue Ordered budget sunrong queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/DragonWheelPlugin/1963 queue Ordered budget sunrong queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/DragonWheelPlugin/1959 queue Ordered budget sunrong queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/DragonWheelPlugin/1968 queue Ordered budget sunrong queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/DragonWheelPlugin/1958 queue Droppable budget sunrong chat:3/00:00:02/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat yes
+zone ShakeDisk/QilinPlugin/1950 queue Ordered budget qilin subscriptions:3/00:00:02 login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/QilinPlugin/1951 queue Ordered budget - login True handler Platform.GameHost.Games.Dual.DualGateway.Guarded stake - chat -
+zone ShakeDisk/QilinPlugin/900 queue Ordered budget qilin bets:10/00:00:00.2000000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake yes chat -
+zone ShakeDisk/QilinPlugin/1953 queue Ordered budget qilin bets:10/00:00:00.2000000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake yes chat -
+zone ShakeDisk/QilinPlugin/1954 queue Ordered budget qilin queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/QilinPlugin/1960 queue Ordered budget qilin queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/QilinPlugin/1963 queue Ordered budget qilin queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/QilinPlugin/1969 queue Ordered budget qilin queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/QilinPlugin/1106 queue Ordered budget qilin queries:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat -
+zone ShakeDisk/QilinPlugin/102 queue Droppable budget qilin chat:3/00:00:02/player login True handler Platform.GameHost.Games.Dual.DualGateway.GuardedRefusal stake - chat yes
+zone MiniGame/slotMachinePlugin/1302 queue Ordered budget slot spins:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Slots.SlotSpinCommand stake yes chat -
+zone MiniGame/slotMachinePlugin/1300 queue Ordered budget slot subscriptions:10/00:00:01 login True handler Platform.GameHost.Games.Slots.SlotSubscribeCommand stake - chat -
+zone MiniGame/lobbyPlugin/10001 queue Foldable budget slot subscriptions:10/00:00:01 login True handler Platform.GameHost.Games.Slots.SlotLobbySubscribeCommand stake - chat -
+zone MiniGame/slotMachinePlugin/1307 queue Ordered budget slot spins:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Slots.SlotTrialCommand stake yes chat -
+zone MiniGame/slotMachinePlugin/1306 queue Ordered budget slot gambles:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Slots.SlotGambleCommand stake - chat -
+zone MiniGame/slotMachinePlugin/1309 queue Ordered budget slot gambles:5/00:00:00.2500000/player login True handler Platform.GameHost.Games.Slots.SlotGambleStopCommand stake - chat -
+zone MiniGame/updownPlugin/1500 queue Foldable budget trenduoi info:5/00:00:02 login True handler Platform.GameHost.Games.TrenDuoi.TrenDuoiInfoCommand stake - chat -
+zone MiniGame/updownPlugin/1501 queue Ordered budget trenduoi moves:10/00:00:00.2500000/player login True handler Platform.GameHost.Games.TrenDuoi.TrenDuoiStartCommand stake yes chat -
+zone MiniGame/updownPlugin/1502 queue Ordered budget trenduoi moves:10/00:00:00.2500000/player login True handler Platform.GameHost.Games.TrenDuoi.TrenDuoiGuessCommand stake - chat -
+zone MiniGame/updownPlugin/1503 queue Ordered budget trenduoi moves:10/00:00:00.2500000/player login True handler Platform.GameHost.Games.TrenDuoi.TrenDuoiStopCommand stake - chat -
+## house paths: the house rooms' paths, each with its table
+path /ws/bc games 12 server 1012 served
+  zone Simms/channelPlugin/310 queue Foldable budget cmd 310:10/00:00:01 login True handler Platform.GameHost.Realtime.RefreshMoneyCommand stake - chat -
+  zone Simms/channelPlugin/300 queue Foldable budget lobby query:10/00:00:01 login True handler Platform.GameHost.Games.House.HouseRooms.HouseLobbyDispatch stake - chat -
+  zone Simms/channelPlugin/307 queue Foldable budget lobby query:10/00:00:01 login True handler Platform.GameHost.Games.House.HouseRooms.HouseLobbyDispatch stake - chat -
+  zone Simms/channelPlugin/308 queue Foldable budget lobby query:10/00:00:01 login True handler Platform.GameHost.Games.House.HouseRooms.HouseLobbyDispatch stake - chat -
+  zone Simms/channelPlugin/313 queue Foldable budget lobby query:10/00:00:01 login True handler Platform.GameHost.Realtime.NoTableYetCommand stake - chat -
+## registries: what the host resolves, in order
+ICc30Game #0: Platform.GameHost.Games.Sicbo.SicboGame game 407 service 3979
+ICc30Game #1: Platform.GameHost.Games.Baccarat.BaccaratGame game 420 service 3971
+ICc30Game #2: Platform.GameHost.Games.Roulette.RouletteGame game 427 service 3959
+ICc30Game #3: Platform.GameHost.Games.Xeng.XengGame game 404 service 3985
+ICc30Game #4: Platform.GameHost.Games.Keno.KenoGame game 415 service 3995
+ICc30Game #5: Platform.GameHost.Games.XiDach.XiDachGame game 422 service 3966
+ICc30Game #6: Platform.GameHost.Games.CoUp.CoUpGame game 402 service 7993
+ICc30Game #7: Platform.GameHost.Games.Slots.Cc30.Cc30SlotGame game 421 service 9929
+ICc30Game #8: Platform.GameHost.Games.Slots.Cc30.Cc30SlotGame game 418 service 9932
+ICc30Game #9: Platform.GameHost.Games.Slots.Cc30.Cc30SlotGame game 429 service 9801
+ICc30Game #10: Platform.GameHost.Games.Slots.Cc30.Cc30SlotGame game 411 service 9966
+ICc30Game #11: Platform.GameHost.Games.Slots.Cc30.Cc30SlotGame game 330 service 9738
+ICc30Game #12: Platform.GameHost.Games.Slots.Cc30.Cc30SlotGame game 433 service 9765
+ICc30Game #13: Platform.GameHost.Games.Slots.Cc30.Cc30SlotGame game 412 service 9956
+ICc30Game #14: Platform.GameHost.Games.Slots.Cc30.Cc30SlotGame game 431 service 9780
+ICc30Game #15: Platform.GameHost.Games.Slots.Cc30.Cc30SlotGame game 432 service 9812
+ICc30Game #16: Platform.GameHost.Games.Slots.Cc30.Cc30SlotGame game 333 service 9756
+ICc30Game #17: Platform.GameHost.Games.Poker.Aof.PokerAofGame game 426 service 7985
+ICc30Game #18: Platform.GameHost.Games.Chan.ChanGame game 408 service 7992
+IDualGame #0: Platform.GameHost.Games.XocDia.Live.XocDiaLiveGame game 306 plugins ShakeDiskLivestreamPlugin commands 10
+IDualGame #1: Platform.GameHost.Games.TaiXiu.Live.TaiXiuLiveGame game 305 plugins TaiXiuLivestreamPlugin commands 11
+IDualGame #2: Platform.GameHost.Games.BauCua.LocThu.BauCuaLocThuDualGame game 16 plugins BauCuaPlugin commands 8
+IDualGame #3: Platform.GameHost.Games.XocDia.TuLinh.XocDiaTuLinhDualGame game 14 plugins ShakeDiskPlugin,SD_HoangKimLongPlugin,SD_HoaChuTuocPlugin,SD_HaiHuyenVuPlugin,SD_PhongBachHoPlugin commands 41
+IDualGame #4: Platform.GameHost.Games.RongHo.RongHoDualGame game 507 plugins DragonTigerPlugin commands 9
+IDualGame #5: Platform.GameHost.Games.Aviator.SunPhung.AviatorSunPhungXGame game 506 plugins SunPhungPlugin commands 12
+IDualGame #6: Platform.GameHost.Games.SunRong.SunRongXGame game 501 plugins DragonWheelPlugin commands 10
+IDualGame #7: Platform.GameHost.Games.Qilin.QilinDualGame game 508 plugins QilinPlugin commands 10
+IHouseRoomGame #0: Platform.GameHost.Games.BauCua.Classic.BauCuaClassicGame game 12
+IHouseRoomGame #1: Platform.GameHost.Games.XocDia.Classic.XocDiaClassicGame game 9
+IHouseRoomGame #2: Platform.GameHost.Games.Blackjack.BlackjackGame game 13
+ILiveRoutes #0: Platform.GameHost.Games.Volta.VoltaChatRoutes
+ILiveRoutes #1: Platform.GameHost.Games.Volta.Classic.VoltaClassicRoutes
+ILiveRoutes #2: Platform.GameHost.Games.Volta.Balance.VoltaBalanceRoutes
+IDrainParticipant #0: Platform.GameHost.Games.TaiXiu.RoundDriver
+IDrainParticipant #1: Platform.GameHost.Games.Sicbo.SicboDriver
+IDrainParticipant #2: Platform.GameHost.Games.Baccarat.BaccaratDriver
+IDrainParticipant #3: Platform.GameHost.Games.Roulette.RouletteDriver
+IDrainParticipant #4: Platform.GameHost.Games.Xeng.XengDriver
+IDrainParticipant #5: Platform.GameHost.Games.Keno.KenoDriver
+IDrainParticipant #6: Platform.GameHost.Games.XiDach.XiDachDriver
+IDrainParticipant #7: Platform.GameHost.Games.CoUp.CoUpDriver
+IDrainParticipant #8: Platform.GameHost.Games.Poker.Aof.PokerAofDriver
+IDrainParticipant #9: Platform.GameHost.Games.Chan.ChanDriver
+IDrainParticipant #10: Platform.GameHost.Games.Live.LiveRoundDrivers
+IDrainParticipant #11: Platform.GameHost.Games.Live.C5.C5LiveSockets
+IDrainParticipant #12: Platform.GameHost.Games.Cc30.Cc30Sockets
+IDrainParticipant #13: Platform.GameHost.Games.BauCua.BauCuaDriver
+IDrainParticipant #14: Platform.GameHost.Games.BauCua.BauCuaDriver
+IDrainParticipant #15: Platform.GameHost.Games.XocDia.TuLinh.XocDiaTuLinhDriver
+IDrainParticipant #16: Platform.GameHost.Games.XocDia.Classic.XocDiaClassicDriver
+IDrainParticipant #17: Platform.GameHost.Games.RongHo.RongHoDriver
+IDrainParticipant #18: Platform.GameHost.Games.Aviator.AviatorDriver
+IDrainParticipant #19: Platform.GameHost.Games.Aviator.AviatorDriver
+IDrainParticipant #20: Platform.GameHost.Games.SunRong.SunRongDriver
+IDrainParticipant #21: Platform.GameHost.Games.Qilin.QilinDriver
+IDrainParticipant #22: Platform.GameHost.Games.Blackjack.BlackjackDriver
+IDrainParticipant #23: Platform.GameHost.Games.LoDe.SieuToc.LoDeSieuTocDriver
+IDrainParticipant #24: Platform.GameHost.Games.LoDe.LoDeChatRoom game 303
+IDrainParticipant #25: Platform.GameHost.Games.LoDe.Classic.LoDeClassicDriver
+IDrainParticipant #26: Platform.GameHost.Games.LoDe.LoDeChatRoom game 302
+IDrainParticipant #27: Platform.GameHost.Games.BanCa.BanCaDesks
+IDrainParticipant #28: Platform.GameHost.Games.BanCa.BanCaSockets

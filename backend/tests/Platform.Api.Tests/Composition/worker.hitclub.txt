@@ -1,0 +1,142 @@
+## services: by service type and key; in a service, the order of registration
+Microsoft.EntityFrameworkCore.DbContextOptions<Platform.Infrastructure.Persistence.PlatformDbContext> #0: Scoped factory Microsoft.Extensions.DependencyInjection.EntityFrameworkServiceCollectionExtensions -> Microsoft.EntityFrameworkCore.DbContextOptions<Platform.Infrastructure.Persistence.PlatformDbContext>
+Microsoft.EntityFrameworkCore.Infrastructure.IDbContextOptionsConfiguration<Platform.Infrastructure.Persistence.PlatformDbContext> #0: Scoped factory Microsoft.Extensions.DependencyInjection.EntityFrameworkServiceCollectionExtensions -> System.Object
+Microsoft.Extensions.Options.IConfigureOptions<Microsoft.Extensions.Logging.Console.JsonConsoleFormatterOptions> #0: Singleton instance Microsoft.Extensions.Options.ConfigureNamedOptions<Microsoft.Extensions.Logging.Console.JsonConsoleFormatterOptions> configured by Platform.Infrastructure.Hosting.PlatformHostingExtensions
+Microsoft.Extensions.Options.IConfigureOptions<Platform.Infrastructure.Ledger.Compaction.CompactionOptions> #0: Singleton instance Microsoft.Extensions.Options.NamedConfigureFromConfigurationOptions<Platform.Infrastructure.Ledger.Compaction.CompactionOptions>
+Microsoft.Extensions.Options.IConfigureOptions<Platform.Infrastructure.Maintenance.HostSampleOptions> #0: Singleton instance Microsoft.Extensions.Options.NamedConfigureFromConfigurationOptions<Platform.Infrastructure.Maintenance.HostSampleOptions>
+Microsoft.Extensions.Options.IConfigureOptions<Platform.Infrastructure.Outbox.OutboxPruneOptions> #0: Singleton instance Microsoft.Extensions.Options.NamedConfigureFromConfigurationOptions<Platform.Infrastructure.Outbox.OutboxPruneOptions>
+Microsoft.Extensions.Options.IConfigureOptions<Platform.Infrastructure.Outbox.OutboxRelayOptions> #0: Singleton instance Microsoft.Extensions.Options.NamedConfigureFromConfigurationOptions<Platform.Infrastructure.Outbox.OutboxRelayOptions>
+Microsoft.Extensions.Options.IConfigureOptions<Platform.Infrastructure.Reconciliation.ReconciliationOptions> #0: Singleton instance Microsoft.Extensions.Options.NamedConfigureFromConfigurationOptions<Platform.Infrastructure.Reconciliation.ReconciliationOptions>
+Microsoft.Extensions.Options.IConfigureOptions<Platform.Infrastructure.Retention.RetentionOptions> #0: Singleton instance Microsoft.Extensions.Options.NamedConfigureFromConfigurationOptions<Platform.Infrastructure.Retention.RetentionOptions>
+Microsoft.Extensions.Options.IOptions<Platform.Infrastructure.Games.Live.LiveOptions> #0: Singleton instance Microsoft.Extensions.Options.OptionsWrapper<Platform.Infrastructure.Games.Live.LiveOptions>
+Microsoft.Extensions.Options.IOptionsChangeTokenSource<Platform.Infrastructure.Ledger.Compaction.CompactionOptions> #0: Singleton instance Microsoft.Extensions.Options.ConfigurationChangeTokenSource<Platform.Infrastructure.Ledger.Compaction.CompactionOptions>
+Microsoft.Extensions.Options.IOptionsChangeTokenSource<Platform.Infrastructure.Maintenance.HostSampleOptions> #0: Singleton instance Microsoft.Extensions.Options.ConfigurationChangeTokenSource<Platform.Infrastructure.Maintenance.HostSampleOptions>
+Microsoft.Extensions.Options.IOptionsChangeTokenSource<Platform.Infrastructure.Outbox.OutboxPruneOptions> #0: Singleton instance Microsoft.Extensions.Options.ConfigurationChangeTokenSource<Platform.Infrastructure.Outbox.OutboxPruneOptions>
+Microsoft.Extensions.Options.IOptionsChangeTokenSource<Platform.Infrastructure.Outbox.OutboxRelayOptions> #0: Singleton instance Microsoft.Extensions.Options.ConfigurationChangeTokenSource<Platform.Infrastructure.Outbox.OutboxRelayOptions>
+Microsoft.Extensions.Options.IOptionsChangeTokenSource<Platform.Infrastructure.Reconciliation.ReconciliationOptions> #0: Singleton instance Microsoft.Extensions.Options.ConfigurationChangeTokenSource<Platform.Infrastructure.Reconciliation.ReconciliationOptions>
+Microsoft.Extensions.Options.IOptionsChangeTokenSource<Platform.Infrastructure.Retention.RetentionOptions> #0: Singleton instance Microsoft.Extensions.Options.ConfigurationChangeTokenSource<Platform.Infrastructure.Retention.RetentionOptions>
+Npgsql.NpgsqlDataSource #0: Singleton factory Platform.Infrastructure.Persistence.DatabaseServiceCollectionExtensions -> Npgsql.NpgsqlDataSource
+Npgsql.NpgsqlDataSource [key ops-alert-lock] #0: Singleton factory Platform.Infrastructure.Maintenance.OpsAlertServiceCollectionExtensions -> Npgsql.NpgsqlDataSource
+Npgsql.NpgsqlDataSource [key reconciliation] #0: Singleton factory Platform.Infrastructure.Reconciliation.ReconciliationServiceCollectionExtensions -> Npgsql.NpgsqlDataSource
+Npgsql.NpgsqlDataSource [key telegram-bot-lock] #0: Singleton factory Platform.Infrastructure.Identity.TelegramServiceCollectionExtensions -> Npgsql.NpgsqlDataSource
+Platform.Core.Cluster.BalancePushPolicy #0: Singleton instance Platform.Core.Cluster.BalancePushPolicy
+Platform.Core.Cluster.IClusterBus #0: Singleton factory Platform.Infrastructure.Cluster.ClusterServiceCollectionExtensions -> Platform.Core.Cluster.IClusterBus
+Platform.Core.Ledger.ILedger #0: Singleton factory Platform.Infrastructure.Ledger.LedgerServiceCollectionExtensions -> Platform.Core.Ledger.ILedger
+Platform.Core.Ledger.ILedgerAccounts #0: Singleton factory Platform.Infrastructure.Ledger.LedgerServiceCollectionExtensions -> Platform.Core.Ledger.ILedgerAccounts
+Platform.Core.Time.BusinessCalendar #0: Singleton instance Platform.Core.Time.BusinessCalendar
+Platform.Infrastructure.Cluster.PostgresClusterBus #0: Singleton type Platform.Infrastructure.Cluster.PostgresClusterBus
+Platform.Infrastructure.Games.HouseFund.HouseFundStore #0: Singleton type Platform.Infrastructure.Games.HouseFund.HouseFundStore
+Platform.Infrastructure.Games.Live.Chat.LivestreamChatStore #0: Singleton type Platform.Infrastructure.Games.Live.Chat.LivestreamChatStore
+Platform.Infrastructure.Games.Live.LiveAgentTickets #0: Singleton type Platform.Infrastructure.Games.Live.LiveAgentTickets
+Platform.Infrastructure.Games.Slots.SlotVirtualBoards #0: Singleton type Platform.Infrastructure.Games.Slots.SlotVirtualBoards
+Platform.Infrastructure.Games.TaiXiu.ITaiXiuRanking #0: Singleton type Platform.Infrastructure.Games.TaiXiu.TaiXiuRankingStore
+Platform.Infrastructure.Hosting.IPortalStampReader #0: Singleton type Platform.Infrastructure.Hosting.DatabasePortalStampReader
+Platform.Infrastructure.Hosting.Portal #0: Singleton instance Platform.Infrastructure.Hosting.Portal
+Platform.Infrastructure.Hosting.PortalGames #0: Singleton instance Platform.Infrastructure.Hosting.PortalGames
+Platform.Infrastructure.Hosting.PortalGuard #0: Singleton type Platform.Infrastructure.Hosting.PortalGuard
+Platform.Infrastructure.Identity.PhoneStore #0: Singleton type Platform.Infrastructure.Identity.PhoneStore
+Platform.Infrastructure.Identity.PlayerLockExpiry #0: Singleton type Platform.Infrastructure.Identity.PlayerLockExpiry
+Platform.Infrastructure.Identity.TelegramBotApi #0: Singleton type Platform.Infrastructure.Identity.TelegramBotApi
+Platform.Infrastructure.Identity.TelegramBotGate #0: Singleton type Platform.Infrastructure.Identity.TelegramBotGate
+Platform.Infrastructure.Identity.TelegramBotStore #0: Singleton type Platform.Infrastructure.Identity.TelegramBotStore
+Platform.Infrastructure.Identity.TelegramOptions #0: Singleton instance Platform.Infrastructure.Identity.TelegramOptions
+Platform.Infrastructure.Identity.TelegramPlayerBot #0: Singleton factory Platform.Infrastructure.Identity.TelegramServiceCollectionExtensions -> Platform.Infrastructure.Identity.TelegramPlayerBot
+Platform.Infrastructure.Identity.TelegramTokenSealer #0: Singleton type Platform.Infrastructure.Identity.TelegramTokenSealer
+Platform.Infrastructure.Ledger.Compaction.LedgerCompactor #0: Singleton type Platform.Infrastructure.Ledger.Compaction.LedgerCompactor
+Platform.Infrastructure.Ledger.Compaction.StatisticsSupplementAtStart #0: Singleton type Platform.Infrastructure.Ledger.Compaction.StatisticsSupplementAtStart
+Platform.Infrastructure.Ledger.PostgresLedger #0: Singleton type Platform.Infrastructure.Ledger.PostgresLedger
+Platform.Infrastructure.Lobby.GameHistory #0: Singleton type Platform.Infrastructure.Lobby.GameHistory
+Platform.Infrastructure.Lobby.LobbyAutoMailOptions #0: Singleton instance Platform.Infrastructure.Lobby.LobbyAutoMailOptions
+Platform.Infrastructure.Lobby.LobbyAutoMailStore #0: Singleton type Platform.Infrastructure.Lobby.LobbyAutoMailStore
+Platform.Infrastructure.Lobby.LobbyAutoNewsStore #0: Singleton type Platform.Infrastructure.Lobby.LobbyAutoNewsStore
+Platform.Infrastructure.Lobby.LobbyGoldenBoardStore #0: Singleton type Platform.Infrastructure.Lobby.LobbyGoldenBoardStore
+Platform.Infrastructure.Lobby.LobbyMoneyMailStore #0: Singleton type Platform.Infrastructure.Lobby.LobbyMoneyMailStore
+Platform.Infrastructure.Lobby.LobbyNews #0: Singleton type Platform.Infrastructure.Lobby.LobbyNews
+Platform.Infrastructure.Lobby.LobbyPostingStore #0: Singleton type Platform.Infrastructure.Lobby.LobbyPostingStore
+Platform.Infrastructure.Maintenance.BackgroundTaskStore #0: Singleton type Platform.Infrastructure.Maintenance.BackgroundTaskStore
+Platform.Infrastructure.Maintenance.HostSampleStore #0: Singleton type Platform.Infrastructure.Maintenance.HostSampleStore
+Platform.Infrastructure.Maintenance.MaintenanceWindowService #0: Singleton type Platform.Infrastructure.Maintenance.MaintenanceWindowService
+Platform.Infrastructure.Maintenance.MaintenanceWindowStore #0: Singleton type Platform.Infrastructure.Maintenance.MaintenanceWindowStore
+Platform.Infrastructure.Maintenance.OpsAlertStore #0: Singleton type Platform.Infrastructure.Maintenance.OpsAlertStore
+Platform.Infrastructure.Maintenance.OpsBotStore #0: Singleton type Platform.Infrastructure.Maintenance.OpsBotStore
+Platform.Infrastructure.Maintenance.OpsHeartbeat #0: Singleton factory Platform.Infrastructure.Maintenance.OpsAlertServiceCollectionExtensions -> Platform.Infrastructure.Maintenance.OpsHeartbeat
+Platform.Infrastructure.Maintenance.OpsSecrets #0: Singleton type Platform.Infrastructure.Maintenance.OpsSecrets
+Platform.Infrastructure.MoneyAdjustments.MoneyAdjustmentStore #0: Singleton type Platform.Infrastructure.MoneyAdjustments.MoneyAdjustmentStore
+Platform.Infrastructure.Outbox.IOutboxHandler #0: Singleton type Platform.Infrastructure.Outbox.LedgerBalancePublisher
+Platform.Infrastructure.Outbox.OutboxMonitor #0: Singleton type Platform.Infrastructure.Outbox.OutboxMonitor
+Platform.Infrastructure.Outbox.OutboxPruner #0: Singleton type Platform.Infrastructure.Outbox.OutboxPruner
+Platform.Infrastructure.Outbox.OutboxRelay #0: Singleton type Platform.Infrastructure.Outbox.OutboxRelay
+Platform.Infrastructure.Outbox.OutboxWakeUp #0: Singleton type Platform.Infrastructure.Outbox.OutboxWakeUp
+Platform.Infrastructure.Persistence.PlatformDbContext #0: Scoped type Platform.Infrastructure.Persistence.PlatformDbContext
+Platform.Infrastructure.Reconciliation.LedgerReconciler #0: Singleton factory Platform.Infrastructure.Reconciliation.ReconciliationServiceCollectionExtensions -> Platform.Infrastructure.Reconciliation.LedgerReconciler
+Platform.Infrastructure.Reconciliation.ReconcileRunStore #0: Singleton type Platform.Infrastructure.Reconciliation.ReconcileRunStore
+Platform.Infrastructure.Retention.DataRetention #0: Singleton type Platform.Infrastructure.Retention.DataRetention
+Platform.Infrastructure.Tables.CardTableStore #0: Singleton type Platform.Infrastructure.Tables.CardTableStore
+Platform.Infrastructure.Tables.ISeatRegistry #0: Singleton factory Platform.Infrastructure.Tables.TableStoreServiceCollectionExtensions -> Platform.Infrastructure.Tables.ISeatRegistry
+Platform.Infrastructure.Tables.ITableMoney #0: Singleton factory Platform.Infrastructure.Tables.TableStoreServiceCollectionExtensions -> Platform.Infrastructure.Tables.ITableMoney
+Platform.Infrastructure.Tables.ITableSlots #0: Singleton factory Platform.Infrastructure.Tables.TableStoreServiceCollectionExtensions -> Platform.Infrastructure.Tables.ITableSlots
+## hosted services: the order of registration, the order they start
+#0: factory Platform.Infrastructure.Hosting.PlatformHostingExtensions -> Platform.Infrastructure.Hosting.PortalGuard
+#1: factory Platform.Infrastructure.Ledger.LedgerServiceCollectionExtensions -> Platform.Infrastructure.Outbox.OutboxWakeUp
+#2: factory Platform.Infrastructure.Cluster.ClusterServiceCollectionExtensions -> Platform.Infrastructure.Cluster.PostgresClusterBus
+#3: type Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckPublisherHostedService
+#4: factory Platform.Infrastructure.Outbox.OutboxServiceCollectionExtensions -> Platform.Infrastructure.Outbox.OutboxRelay
+#5: type Platform.Infrastructure.Outbox.OutboxPruneService
+#6: type Platform.Infrastructure.Reconciliation.ReconciliationService
+#7: type Platform.Infrastructure.Ledger.Compaction.CompactionService
+#8: type Platform.Infrastructure.Retention.RetentionService
+#9: type Platform.Infrastructure.Maintenance.BackgroundOrderService
+#10: type Platform.Infrastructure.Maintenance.HostSampleService
+#11: type Platform.Infrastructure.Tables.DoubtResolverService
+#12: type Platform.Infrastructure.Tables.CardVoidOrderService
+#13: type Platform.Infrastructure.MoneyAdjustments.MoneyAdjustmentService
+#14: type Platform.Infrastructure.Games.HouseFund.HouseFundMoveService
+#15: type Platform.Infrastructure.Lobby.LobbyPostingService
+#16: type Platform.Infrastructure.Lobby.LobbyNewsScheduleService
+#17: type Platform.Infrastructure.Lobby.LobbyAutoNewsService
+#18: type Platform.Infrastructure.Lobby.LobbyMoneyMailService
+#19: type Platform.Infrastructure.Lobby.LobbyAutoMailService
+#20: type Platform.Infrastructure.Identity.IdentityHousekeeping
+#21: factory Platform.Infrastructure.Identity.PlayerLockExpiryServiceCollectionExtensions -> Platform.Infrastructure.Identity.PlayerLockExpiry
+#22: factory Platform.Infrastructure.Maintenance.MaintenanceWindowServiceCollectionExtensions -> Platform.Infrastructure.Maintenance.MaintenanceWindowService
+#23: factory Platform.Infrastructure.Identity.TelegramServiceCollectionExtensions -> Platform.Infrastructure.Identity.TelegramPlayerBotService
+#24: factory Platform.Infrastructure.Maintenance.OpsAlertServiceCollectionExtensions -> Platform.Infrastructure.Maintenance.OpsAlertService
+#25: type Platform.Infrastructure.Identity.BotLoginKeeper
+#26: type Platform.Infrastructure.Games.Live.LiveAgentTicketSweep
+#27: type Platform.Infrastructure.Games.Live.Chat.LivestreamChatSweep
+#28: type Platform.Infrastructure.Games.Slots.SlotDayBuilder
+#29: type Microsoft.AspNetCore.Hosting.GenericWebHostService
+## endpoints: sorted
+* /health/live order 0 rate - handler Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckMiddleware.InvokeAsync
+* /health/ready order 0 rate - handler Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckMiddleware.InvokeAsync
+GET /health/version order 0 rate - handler Platform.Infrastructure.Hosting.PlatformHostingExtensions.lambda
+## commands: what the worker says it has
+bot-report
+chan-void
+create-account
+create-bots
+create-crowd
+create-crowd-pools
+crowd-settings
+data-retention
+e2e-mark-test-account
+e2e-transfer
+game-status
+game-switch
+host-report
+jackpot-pop
+jackpot-status
+ledger-compact
+live-fake-round
+live-relay-key
+live-void
+lobby-mail
+lobby-news
+outbox-prune
+reconcile
+reconcile-catch-up
+rename-bots
+tables-collect-rake
+tables-list
+tables-switch
+tables-void

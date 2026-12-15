@@ -1,0 +1,91 @@
+## services: by service type and key; in a service, the order of registration
+Microsoft.EntityFrameworkCore.DbContextOptions<Platform.Infrastructure.Persistence.PlatformDbContext> #0: Scoped factory Microsoft.Extensions.DependencyInjection.EntityFrameworkServiceCollectionExtensions -> Microsoft.EntityFrameworkCore.DbContextOptions<Platform.Infrastructure.Persistence.PlatformDbContext>
+Microsoft.EntityFrameworkCore.Infrastructure.IDbContextOptionsConfiguration<Platform.Infrastructure.Persistence.PlatformDbContext> #0: Scoped factory Microsoft.Extensions.DependencyInjection.EntityFrameworkServiceCollectionExtensions -> System.Object
+Microsoft.Extensions.Options.IConfigureOptions<Microsoft.AspNetCore.RateLimiting.RateLimiterOptions> #0: Singleton instance Microsoft.Extensions.Options.ConfigureNamedOptions<Microsoft.AspNetCore.RateLimiting.RateLimiterOptions> configured by Platform.Api.Identity.IdentityEndpoints
+Microsoft.Extensions.Options.IConfigureOptions<Microsoft.Extensions.Logging.Console.JsonConsoleFormatterOptions> #0: Singleton instance Microsoft.Extensions.Options.ConfigureNamedOptions<Microsoft.Extensions.Logging.Console.JsonConsoleFormatterOptions> configured by Platform.Infrastructure.Hosting.PlatformHostingExtensions
+Npgsql.NpgsqlDataSource #0: Singleton factory Platform.Infrastructure.Persistence.DatabaseServiceCollectionExtensions -> Npgsql.NpgsqlDataSource
+Platform.Api.ClientConfig.BootReplies #0: Singleton instance Platform.Api.ClientConfig.BootReplies
+Platform.Api.ClientConfig.GetBidSupportLinks #0: Singleton type Platform.Api.ClientConfig.GetBidSupportLinks
+Platform.Api.ClientConfig.GetBidTelegramBot #0: Singleton type Platform.Api.ClientConfig.GetBidTelegramBot
+Platform.Api.ClientConfig.PublicJackpots #0: Singleton factory Platform.Api.ClientConfig.ClientConfigEndpoints -> Platform.Api.ClientConfig.PublicJackpots
+Platform.Api.Identity.SignupLimiter #0: Singleton type Platform.Api.Identity.SignupLimiter
+Platform.Api.Live.LiveRelayGate #0: Singleton type Platform.Api.Live.LiveRelayGate
+Platform.Api.Live.LiveRelayTimings #0: Singleton instance Platform.Api.Live.LiveRelayTimings
+Platform.Api.Lobby.IBannerImageCache #0: Singleton type Platform.Api.Lobby.BannerImageCache
+Platform.Api.Lobby.LobbyEndpoints.LobbyBanners #0: Singleton factory Platform.Api.Lobby.LobbyEndpoints -> Platform.Api.Lobby.LobbyEndpoints.LobbyBanners
+Platform.Api.Lobby.MiniGameRanking #0: Singleton type Platform.Api.Lobby.MiniGameRanking
+Platform.Api.Paygate.PaygateEndpoints.MoveLimiter #0: Singleton type Platform.Api.Paygate.PaygateEndpoints.MoveLimiter
+Platform.Api.Paygate.PhoneCommands #0: Singleton type Platform.Api.Paygate.PhoneCommands
+Platform.Core.Cluster.BalancePushPolicy #0: Singleton instance Platform.Core.Cluster.BalancePushPolicy
+Platform.Core.Cluster.IClusterBus #0: Singleton factory Platform.Infrastructure.Cluster.ClusterServiceCollectionExtensions -> Platform.Core.Cluster.IClusterBus
+Platform.Core.Identity.IIdentityService #0: Singleton type Platform.Infrastructure.Identity.PostgresIdentityService
+Platform.Core.Ledger.ILedger #0: Singleton factory Platform.Infrastructure.Ledger.LedgerServiceCollectionExtensions -> Platform.Core.Ledger.ILedger
+Platform.Core.Ledger.ILedgerAccounts #0: Singleton factory Platform.Infrastructure.Ledger.LedgerServiceCollectionExtensions -> Platform.Core.Ledger.ILedgerAccounts
+Platform.Core.Time.BusinessCalendar #0: Singleton instance Platform.Core.Time.BusinessCalendar
+Platform.Infrastructure.Cluster.PostgresClusterBus #0: Singleton type Platform.Infrastructure.Cluster.PostgresClusterBus
+Platform.Infrastructure.Games.BanCa.BanCaJackpotReader #0: Singleton factory Platform.Api.ClientConfig.ClientConfigEndpoints -> Platform.Infrastructure.Games.BanCa.BanCaJackpotReader
+Platform.Infrastructure.Games.Live.LiveAgentTickets #0: Singleton type Platform.Infrastructure.Games.Live.LiveAgentTickets
+Platform.Infrastructure.Games.Live.LiveTokenVault #0: Singleton type Platform.Infrastructure.Games.Live.LiveTokenVault
+Platform.Infrastructure.Games.Live.Money.LiveJackpotIcons #0: Singleton factory Platform.Api.ClientConfig.ClientConfigEndpoints -> Platform.Infrastructure.Games.Live.Money.LiveJackpotIcons
+Platform.Infrastructure.Games.Live.Relay.LiveRelayConsumers #0: Singleton type Platform.Infrastructure.Games.Live.Relay.LiveRelayConsumers
+Platform.Infrastructure.Games.Live.Relay.LiveRelaySource #0: Singleton type Platform.Infrastructure.Games.Live.Relay.LiveRelaySource
+Platform.Infrastructure.Games.Live.Shell.IC5BundleCatalog #0: Singleton type Platform.Infrastructure.Games.Live.Shell.C5BundleCatalog
+Platform.Infrastructure.Games.Slots.Cc30.Cc30SlotPoolReader #0: Singleton factory Platform.Api.ClientConfig.ClientConfigEndpoints -> Platform.Infrastructure.Games.Slots.Cc30.Cc30SlotPoolReader
+Platform.Infrastructure.Games.Slots.SlotHistoryStore #0: Singleton type Platform.Infrastructure.Games.Slots.SlotHistoryStore
+Platform.Infrastructure.Games.Slots.SlotVirtualBoards #0: Singleton type Platform.Infrastructure.Games.Slots.SlotVirtualBoards
+Platform.Infrastructure.Games.TaiXiu.ITaiXiuRanking #0: Singleton type Platform.Infrastructure.Games.TaiXiu.TaiXiuRankingStore
+Platform.Infrastructure.Games.TrenDuoi.TrenDuoiHistoryStore #0: Singleton type Platform.Infrastructure.Games.TrenDuoi.TrenDuoiHistoryStore
+Platform.Infrastructure.Games.Volta.VoltaMatchStore #0: Singleton factory Platform.Api.ClientConfig.ClientConfigEndpoints -> Platform.Infrastructure.Games.Volta.VoltaMatchStore
+Platform.Infrastructure.Giftcodes.GiftcodeStore #0: Singleton type Platform.Infrastructure.Giftcodes.GiftcodeStore
+Platform.Infrastructure.Hosting.IPortalStampReader #0: Singleton type Platform.Infrastructure.Hosting.DatabasePortalStampReader
+Platform.Infrastructure.Hosting.Portal #0: Singleton instance Platform.Infrastructure.Hosting.Portal
+Platform.Infrastructure.Hosting.PortalGames #0: Singleton instance Platform.Infrastructure.Hosting.PortalGames
+Platform.Infrastructure.Hosting.PortalGuard #0: Singleton type Platform.Infrastructure.Hosting.PortalGuard
+Platform.Infrastructure.Identity.IdentityOptions #0: Singleton instance Platform.Infrastructure.Identity.IdentityOptions
+Platform.Infrastructure.Identity.PasswordHashing #0: Singleton type Platform.Infrastructure.Identity.PasswordHashing
+Platform.Infrastructure.Identity.PhoneStore #0: Singleton type Platform.Infrastructure.Identity.PhoneStore
+Platform.Infrastructure.Identity.SignInThrottle #0: Singleton type Platform.Infrastructure.Identity.SignInThrottle
+Platform.Infrastructure.Identity.TelegramBotApi #0: Singleton type Platform.Infrastructure.Identity.TelegramBotApi
+Platform.Infrastructure.Identity.TelegramBotGate #0: Singleton type Platform.Infrastructure.Identity.TelegramBotGate
+Platform.Infrastructure.Identity.TelegramBotStore #0: Singleton type Platform.Infrastructure.Identity.TelegramBotStore
+Platform.Infrastructure.Identity.TelegramOptions #0: Singleton instance Platform.Infrastructure.Identity.TelegramOptions
+Platform.Infrastructure.Identity.TelegramTokenSealer #0: Singleton type Platform.Infrastructure.Identity.TelegramTokenSealer
+Platform.Infrastructure.Ledger.PostgresLedger #0: Singleton type Platform.Infrastructure.Ledger.PostgresLedger
+Platform.Infrastructure.Lobby.GameHistory #0: Singleton type Platform.Infrastructure.Lobby.GameHistory
+Platform.Infrastructure.Lobby.LobbyBannerStore #0: Singleton type Platform.Infrastructure.Lobby.LobbyBannerStore
+Platform.Infrastructure.Lobby.LobbyMailbox #0: Singleton type Platform.Infrastructure.Lobby.LobbyMailbox
+Platform.Infrastructure.Lobby.LobbyNews #0: Singleton type Platform.Infrastructure.Lobby.LobbyNews
+Platform.Infrastructure.Lobby.PlayerSafe #0: Singleton type Platform.Infrastructure.Lobby.PlayerSafe
+Platform.Infrastructure.MoneyAdjustments.MoneyRequestStore #0: Singleton type Platform.Infrastructure.MoneyAdjustments.MoneyRequestStore
+Platform.Infrastructure.Outbox.OutboxWakeUp #0: Singleton type Platform.Infrastructure.Outbox.OutboxWakeUp
+Platform.Infrastructure.Persistence.PlatformDbContext #0: Scoped type Platform.Infrastructure.Persistence.PlatformDbContext
+## hosted services: the order of registration, the order they start
+#0: factory Platform.Infrastructure.Hosting.PlatformHostingExtensions -> Platform.Infrastructure.Hosting.PortalGuard
+#1: factory Platform.Infrastructure.Ledger.LedgerServiceCollectionExtensions -> Platform.Infrastructure.Outbox.OutboxWakeUp
+#2: factory Platform.Infrastructure.Cluster.ClusterServiceCollectionExtensions -> Platform.Infrastructure.Cluster.PostgresClusterBus
+#3: type Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckPublisherHostedService
+#4: type Microsoft.AspNetCore.Hosting.GenericWebHostService
+## endpoints: sorted
+* /health/live order 0 rate - handler Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckMiddleware.InvokeAsync
+* /health/ready order 0 rate - handler Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckMiddleware.InvokeAsync
+GET /api100/gameapi/public/banner/{file} order 0 rate - handler Platform.Api.Lobby.LobbyEndpoints.lambda
+GET /api100/gameapi/public/history/cleanup order 0 rate - handler Platform.Api.Lobby.LobbyEndpoints.lambda
+GET /api100/gameapi/public/history/config order 0 rate - handler Platform.Api.Lobby.LobbyEndpoints.lambda
+GET /api100/gameapi/public/jackpot/all order 0 rate - handler Platform.Api.ClientConfig.ClientConfigEndpoints.lambda
+GET /api100/gameapi/public/user/refresh-money order 0 rate - handler Platform.Api.Live.LiveEndpoints.lambda
+GET /api100/gameapi/public/user/vip order 0 rate - handler Platform.Api.Lobby.LobbyEndpoints.lambda
+GET /gw/acs order 0 rate - handler Platform.Api.ClientConfig.ClientConfigEndpoints.lambda
+GET /gw/distributor order 0 rate - handler Platform.Api.ClientConfig.ClientConfigEndpoints.lambda
+GET /gw/live-relay/v1/changes order 0 rate - handler Platform.Api.Live.LiveRelayEndpoints.lambda
+GET /gw/live/c5/config/{bundle} order 0 rate - handler Platform.Api.Live.LiveEndpoints.lambda
+GET /gw/live/sport order 0 rate - handler Platform.Api.Live.LiveEndpoints.lambda
+GET /gw/paygate/ order 0 rate - handler Platform.Api.Paygate.PaygateEndpoints.lambda
+GET /gw/sa/ order 0 rate - handler Platform.Api.Lobby.LobbyEndpoints.lambda
+GET /health/version order 0 rate - handler Platform.Infrastructure.Hosting.PlatformHostingExtensions.lambda
+GET /id order 0 rate identity-address handler Platform.Api.Identity.IdentityEndpoints.lambda
+GET /rs/static/sun_default_banner/{file} order 0 rate - handler Platform.Api.Lobby.LobbyEndpoints.lambda
+POST /api100/gameapi/public/history/config order 0 rate - handler Platform.Api.Lobby.LobbyEndpoints.lambda
+POST /api100/gameapi/public/livestream/auth-stream order 0 rate - handler Platform.Api.Live.LiveEndpoints.lambda
+POST /gw/live/c5/stream-token order 0 rate - handler Platform.Api.Live.LiveEndpoints.lambda
+POST /gw/paygate/ order 0 rate - handler Platform.Api.Paygate.PaygateEndpoints.lambda
+POST /id order 0 rate identity-address handler Platform.Api.Identity.IdentityEndpoints.lambda

@@ -4,4 +4,10 @@
     <ProjectReference Include="..\Platform.Infrastructure\Platform.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The worker's composition, held to its golden files beside the API's (Platform.Api.Tests, Composition/WorkerCompositionTests):
+         its Program, a top-level program, is internal. -->
+    <InternalsVisibleTo Include="Platform.Api.Tests" />
+  </ItemGroup>
+
 </Project>

@@ -101,6 +101,8 @@
     <!-- Lộc Mã Như Ý's tutorial as the client holds it (cc30-gallop-of-prosperity-9756/data/tutorial/9756_Data_Tutorial_VND.json), byte for
          byte: the one session the old server played (Slots/LocMaNhuYFramesTests). -->
     <None Update="Slots/TutorialData9756VND.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The golden files of the host's composition (Composition/GameHostCompositionTests), recorded from the host before its blocks. -->
+    <None Update="Composition\*.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

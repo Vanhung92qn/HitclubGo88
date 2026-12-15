@@ -20,6 +20,16 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Platform.Api\Platform.Api.csproj" />
+    <!-- The worker's composition is held to its golden files here, beside the API's (Composition/WorkerCompositionTests): the worker has
+         no test project of its own, and both hosts are read the same way. Aliased: both hosts' Program is named Program. -->
+    <ProjectReference Include="..\..\src\Platform.Worker\Platform.Worker.csproj" Aliases="worker" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- How a host's composition is read and held to its golden file: the game host's tests' (Composition/HostComposition.cs). -->
+    <Compile Include="..\Platform.GameHost.Tests\Composition\HostComposition.cs" Link="Composition\HostComposition.cs" />
+    <!-- The golden files of the API's and the worker's composition, recorded from the hosts before their blocks. -->
+    <None Update="Composition\*.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
