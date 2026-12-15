@@ -149,8 +149,8 @@ internal sealed partial class VoltaClassicRoutes : ILiveRoutes
     /// <summary>
     /// <c>/volta/place-bet</c> <c>{displayOdds, selectionId, stake, winnings}</c> (r006/VoltaBetting.ts:112-117). The selection names the match
     /// and the gate; a bet on any match but the one our open round is on is refused before the desk. The page's odds and winnings are not
-    /// read: the money pays the version's rate. The answer is the desk's, after its COMMIT: taken ⇒ a ticket and "Active"; refused or not
-    /// sent ⇒ no ticket ("Đặt cược thất bại!"); its fate unknown ⇒ a ticket the page asks about, never "Declined".
+    /// read: the money pays the version's rate. The answer is the desk's, after its COMMIT (<see cref="VoltaClassicBet.Of"/>), in the wire's
+    /// body (<see cref="IVoltaClassicWire.Bet"/>; W8): taken, refused and why, or its fate unknown — never told as taken.
     /// </summary>
     private static async Task<IResult> PlaceBetAsync(
         HttpContext http, ILiveBetDesk desk, IVoltaClassicWire wire, DatabaseGate gate, TimeProvider time, ILoggerFactory loggers)
@@ -162,12 +162,12 @@ internal sealed partial class VoltaClassicRoutes : ILiveRoutes
 
         if (await ReadBetAsync(http) is not var (eventId, side, stake))
         {
-            return Json(VoltaClassicBodies.BetRefused());
+            return Json(wire.Bet(VoltaClassicBet.Refused));
         }
 
         if (desk.TableOf(Game)?.Table.Round is not { Status: LiveBetRoundStatus.Open } round || round.SessionId != eventId)
         {
-            return Json(VoltaClassicBodies.BetRefused());
+            return Json(wire.Bet(VoltaClassicBet.Closed));
         }
 
         LiveDeskAnswer answer;
@@ -181,20 +181,7 @@ internal sealed partial class VoltaClassicRoutes : ILiveRoutes
             return Results.Empty;
         }
 
-        if (answer.RoundId is not { } roundId || answer.NoRound)
-        {
-            return Json(VoltaClassicBodies.BetRefused());
-        }
-
-        var ticket = VoltaClassicTickets.Of(roundId, answer.RequestId);
-        if (answer.Placement.MayBeTaken)
-        {
-            return Json(VoltaClassicBodies.BetPending(ticket, stake));
-        }
-
-        return answer.Placement.Answer?.Fate is LiveBetFate.Taken or LiveBetFate.AlreadyTaken
-            ? Json(VoltaClassicBodies.BetTaken(ticket, stake))
-            : Json(VoltaClassicBodies.BetRefused());
+        return Json(wire.Bet(VoltaClassicBet.Of(answer, stake)));
     }
 
     /// <summary>

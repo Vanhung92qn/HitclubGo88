@@ -29,8 +29,8 @@ internal readonly record struct VoltaClassicPage(int Index, int Size)
 }
 
 /// <summary>
-/// The bodies of the 313 page's REST calls as the generation-B page reads them (docs/cong/THIET-KE-VOLTA-DOI-B.md §2, §5 W3, W5–W7; the bundle is
-/// the same line for line on Go88 and Hitclub), where they differ from Sunwin's (<see cref="VoltaClassicBodies"/>). The page's HTTP door parses
+/// The bodies of the 313 page's REST calls as the generation-B page reads them (docs/cong/THIET-KE-VOLTA-DOI-B.md §2, §5 W3, W5–W8; the bundle is
+/// the same line for line on Go88 and Hitclub, whose folders are numbered one on from Go88's named here), where they differ from Sunwin's (<see cref="VoltaClassicBodies"/>). The page's HTTP door parses
 /// every answer once (T753/VoGameHTTPManager.ts:136-145) and the statistics and both histories parse it again (T762/VoVoltaController.ts:314;
 /// T759/VoLSCView.ts:59): their body is a JSON string holding the JSON (<see cref="VoltaClassicBodies.Twice"/>). Pure.
 /// </summary>
@@ -154,4 +154,53 @@ internal static class VoltaClassicSimmsJsonBodies
         row[3] = VoltaClassicFrames.LeagueName;
         return row;
     }
+
+    /// <summary>
+    /// The page's own words for a bet out of time: the bubble it shows when it sees the match too near itself (the label of its node
+    /// <c>bubbleNoMoreBet</c>, VoMainScene.fire:13979, wired as <c>bubbleNoTimeBet</c> at :10652, shown at T762/VoVoltaController.ts:128, 132).
+    /// </summary>
+    public const string BetClosedWords = "Hết giờ đặt cược";
+
+    /// <summary>The page's own words for a balance that does not cover the bet, when it sees it itself (T762/VoVoltaController.ts:136, 139).</summary>
+    public const string NotEnoughMoneyWords = "Tài khoản không đủ để đặt cược";
+
+    /// <summary>
+    /// The words of the page's language file for a stake over the most (<c>STAKE_TOO_LARGE</c>, Localization.csv:36, the column the page reads:
+    /// its skin <c>Skin0</c> = -1, T768/VoConfigManager.ts:15, T760/VoSkinSprite.ts:7, plus 3, T767/VoLocalizationManager.ts:47).
+    /// </summary>
+    public const string OverTheMostWords = "Số tiền cược phải nhỏ hơn mức cược tối đa!";
+
+    /// <summary>Any other refusal (docs/cong/THIET-KE-VOLTA-DOI-B.md §8.1 question 2): the page has no words of its own for one.</summary>
+    public const string BetFailedWords = "Đặt cược thất bại!";
+
+    /// <summary>A bet whose fate is unknown (§8.1 question 2, as DOI-CHIEU §7.1 question 7): the bet history will tell it.</summary>
+    public const string BetUnknownWords = "Lệnh cược đang được xử lý, vui lòng xem lịch sử cược";
+
+    /// <summary>
+    /// The answer to <c>/volta/place-bet</c> (W8; T762/VoVoltaController.ts:417-433): an <c>errorCode</c> — or a <c>status</c> "BAD_REQUEST" —
+    /// is a popup of its <c>message</c>; ANY other body is a bet taken, whose top-level <c>stake</c> the page adds to its label of the gate. So a
+    /// bet taken is the ticket with its <c>stake</c> on top; every other — refused, or its fate unknown — an <c>errorCode</c> 1 and its words.
+    /// There is no ticket to ask about: an unknown bet's fate is told by the balance and the bet history.
+    /// </summary>
+    public static JsonObject Bet(VoltaClassicBet bet)
+    {
+        if (bet.Fate is VoltaClassicBetFate.Taken)
+        {
+            var taken = VoltaClassicBodies.BetTaken(bet.Ticket!, bet.Stake);
+            taken["stake"] = bet.Stake;
+            return taken;
+        }
+
+        return new JsonObject { ["errorCode"] = 1, ["message"] = WordsOf(bet) };
+    }
+
+    private static string WordsOf(VoltaClassicBet bet) => bet.Fate switch
+    {
+        VoltaClassicBetFate.Unknown => BetUnknownWords,
+        VoltaClassicBetFate.Closed => BetClosedWords,
+        VoltaClassicBetFate.Funds => NotEnoughMoneyWords,
+        VoltaClassicBetFate.OverLimit => OverTheMostWords,
+        VoltaClassicBetFate.Banned => bet.Banned ?? BetFailedWords,
+        _ => BetFailedWords,
+    };
 }

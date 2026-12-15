@@ -9,7 +9,7 @@ namespace Platform.GameHost.Games.Volta.Classic;
 
 /// <summary>
 /// The 313 page's wire on this host's portal (docs/cong/THIET-KE-VOLTA-DOI-B.md §5 B): who the page's token stands for, the status of an
-/// answer the host cannot give now, the match as the page reads it, and the REST bodies the two pages read apart (W3, W5–W7). Registered ONCE, with the host's socket dialect (<c>SocketDialects</c>, the portal layer): a host without
+/// answer the host cannot give now, the match as the page reads it, and the REST bodies the two pages read apart (W3, W5–W8). Registered ONCE, with the host's socket dialect (<c>SocketDialects</c>, the portal layer): a host without
 /// one does not start (<see cref="VoltaClassicRoutes.Map"/> asks for it), and no route asks which it is.
 /// </summary>
 internal interface IVoltaClassicWire
@@ -49,4 +49,10 @@ internal interface IVoltaClassicWire
     Task<string> BetReportingAsync(
         ILiveBetDesk desk, long playerId, VoltaClassicPage page, IReadOnlyList<VoltaMatchRow> matches, BusinessCalendar calendar,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The answer to <c>/volta/place-bet</c> (W8), told once the money's COMMIT answered: what the page shows of a bet taken, refused, or whose
+    /// fate is unknown — the last never told as taken. Pure.
+    /// </summary>
+    JsonObject Bet(VoltaClassicBet bet);
 }

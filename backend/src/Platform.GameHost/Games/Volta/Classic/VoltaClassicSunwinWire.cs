@@ -40,4 +40,12 @@ internal sealed class VoltaClassicSunwinWire(LiveAgentTickets tickets) : IVoltaC
             VoltaClassicRules.Id, playerId, 0, VoltaClassicBodies.MostTickets, inPlayToo: false, cancellationToken).ConfigureAwait(false);
         return VoltaClassicBodies.BetReporting(rounds.Rounds, calendar).ToJsonString();
     }
+
+    /// <summary>A ticket "Active" when taken, "Pending" when unknown; a refusal, whatever its reason, a body without a ticket.</summary>
+    public JsonObject Bet(VoltaClassicBet bet) => bet.Fate switch
+    {
+        VoltaClassicBetFate.Taken => VoltaClassicBodies.BetTaken(bet.Ticket!, bet.Stake),
+        VoltaClassicBetFate.Unknown => VoltaClassicBodies.BetPending(bet.Ticket!, bet.Stake),
+        _ => VoltaClassicBodies.BetRefused(),
+    };
 }

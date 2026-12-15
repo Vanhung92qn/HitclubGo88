@@ -52,4 +52,6 @@ internal sealed class VoltaClassicSimmsJsonWire(IIdentityService identity) : IVo
             VoltaClassicRules.Id, playerId, 0, LiveBetStore.MostPlayerRoundsPerPage, inPlayToo: true, cancellationToken).ConfigureAwait(false);
         return VoltaClassicSimmsJsonBodies.BetReporting(rounds.Rounds, matches, page);
     }
+
+    public JsonObject Bet(VoltaClassicBet bet) => VoltaClassicSimmsJsonBodies.Bet(bet);
 }
