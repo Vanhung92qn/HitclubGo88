@@ -59,7 +59,7 @@ Mã của ta: **VO/** = `backend/src/Platform.GameHost/Games/Volta/` · **VCR** 
 | Socket trận | lên `ping_N` mỗi 5 s, N từ 0; quá 1 nhịp không có pong thì nối lại (VWH:39-41, 103-110); chữ `userbal:…` (VWH:46-48) bị bỏ qua. Xuống `{pong}`, `{t:"current"}`, `{t:"user_bal"}` (VWH:74-95) | `current` mỗi 1 s; chỉ đáp `ping_N` khi N > 0 (VCF:41-45) | Giữ nguyên. Không đáp `ping_0` vẫn ổn: `ping_1` được đáp trong 5 s |
 | Trận trong khung | đọc ô `0 1 2 3 7 8 19 20 24 25 29 30` (VVC:268-310). Thiếu ô `29` ⇒ TypeError (`T762/VoMD5.ts:37, 48`). Kết quả chỉ hiện khi ô `30` khác rỗng và có ô `25` (`T761/VoDataObject.ts:25-27`) | gửi `0 1 2 3 7 8 19 20 24`, có kết quả thì thêm `25 28`; không có `29 30` (VCF:51-75) | Ô `29` luôn có (`""` khi chưa có mã băm). Ô `30` chỉ khi trận đã có kết quả (V2) |
 | Kèo, lệnh cược | tách `[7][16][0]`, thiếu thì 1.98. POST `place-bet` `{displayOdds, selectionId, stake, winnings}` (VVC:408-416). Tự khoá khi còn ≤ 3,1 s hoặc khi trận đã bắt đầu (VVC:126-133) | đọc `selectionId`, `stake`; chỉ nhận trận của ván đang mở (VCR:144-188) | Dùng lại |
-| 🔴 Trả lời cược | có `errorCode`, hoặc `status:"BAD_REQUEST"` ⇒ popup `message`. Mọi 2xx khác là THÀNH CÔNG: cộng `o.stake` cấp gốc vào nhãn (VVC:417-433). Không có cách hỏi lại vé | `{}` khi từ chối; `{…,status:"Pending"}` khi chưa rõ; `{ticketId,status:"Active",selections}` khi nhận (VCB:263-288) | Nhận ⇒ thêm `stake` cấp gốc. Từ chối ⇒ `errorCode` + `message`. Chưa rõ ⇒ `errorCode` + chữ "đang xử lý" (V4) |
+| 🔴 Trả lời cược | có `errorCode`, hoặc `status:"BAD_REQUEST"` ⇒ popup `message`. Mọi 2xx khác là THÀNH CÔNG: cộng `o.stake` cấp gốc vào nhãn (VVC:417-433). Không có cách hỏi lại vé | `{}` khi từ chối; `{…,status:"Pending"}` khi chưa rõ; `{ticketId,status:"Active",selections}` khi nhận (VCB:263-288) | Nhận ⇒ thêm `stake` cấp gốc. Từ chối ⇒ `errorCode` 1 + chữ của trang khi trang có, chữ lead chốt khi không (bảng ở §7 V4). Chưa rõ ⇒ `errorCode` + chữ "đang xử lý" (V4) |
 | Thống kê | `[0]` dãy, `[1]/[2]` % Nhà/Khách, `[3]/[4]` số trận thắng (VVC:312-321) | `[1]/[2]` số trận, `[3]/[4]` % (VCB:118-131) | Đổi thứ tự (V3) |
 | Tiền của người chơi trên trận | `[3]/[4]` tiền đặt Nhà/Khách (VVC:96-113) | cùng ô (VCB:170-177) | Dùng lại |
 | Lịch sử trận | `?check-total=true&fromDate=&index=&matchType=&size=&timezoneOffset=` (VPHM:15); `size` = 8 (`resources/VO/prefabs/UI/PopupHistoryMatches.prefab:1327`); cần `"0"` = tổng (VLV:59-98) | `Twice({"1":…})`, không `"0"`, ô `[1]` null (VCB:179-208) | Thêm `"0"`, phân trang theo `index` (số trang, từ 0) × `size`, ô `[1]` = tên giải (V3) |
@@ -300,7 +300,7 @@ theo §8 câu 3.
     | n9 | lịch sử cược JSON thường, không `Twice` | đơn vị và e2e: phần tử là Object, không phải String |
     | n10 | dây Sunwin trả người chơi kiểu đời B | đơn vị Sunwin (mong Number); bài byte Sunwin đỏ ở dòng 157 |
     | n11 | dây đời B đọc ván không gồm ván đang chơi | e2e 6 ≠ 7 (mất dòng `Active`) |
-  - Ứng viên vá client (V7, chờ lead): số dư dưới 1 000 không có dấu chấm ⇒ trang vẫn giữ chuỗi ⇒ hoạt ảnh số dư nối chuỗi khi số dư CŨ là
+  - Vá client (V7, lead cổng DUYỆT 15/12, làm trong V7): số dư dưới 1 000 không có dấu chấm ⇒ trang vẫn giữ chuỗi ⇒ hoạt ảnh số dư nối chuỗi khi số dư CŨ là
     chuỗi. Vá một dòng ở VUI:47-52 và 93-95: đọc `Number(String(t.balance).replace(/\./g, ""))`. Người chơi dưới 1 000 xu không cược được
     (tối thiểu 1 000), nên chỉ nhãn số dư bị ảnh hưởng.
 
@@ -313,6 +313,62 @@ theo §8 câu 3.
   - từ chối trả `{}` ⇒ đỏ (client đời B sẽ coi là đã cược);
   - chưa rõ trả `Pending` không kèm `errorCode` ⇒ đỏ;
   - bỏ `stake` cấp gốc ⇒ đỏ.
+- **Xong 15/12** (nhánh `portal/live-genb`, `77e58c34`, trên V3 `e08860bc` mà lead cổng chép lên main `47c795cd`, chưa gộp):
+  - Mã:
+    - `VoltaClassicBet` (mới, `Games/Volta/Classic/VoltaClassicBet.cs`) đọc trả lời của desk thành MỘT số phận: nhận (cả "đã nhận"), chưa
+      rõ (`MayBeTaken`), hết giờ, không đủ số dư, vượt mức, bị cấm (kèm lời admin), từ chối khác. Mọi giá trị của `LiveBetRefusal` đều có
+      chỗ; ván đóng trước khi lô được áp (từ chối không tên) = hết giờ; host bận (không có trả lời) = từ chối khác.
+    - `IVoltaClassicWire.Bet`. Dây Sunwin trả đúng thân cũ: `Active` / `Pending` / `{}` (bài byte V1 xanh, không sửa dòng nào). Dây đời B:
+      nhận ⇒ thân Sunwin + `stake` cấp gốc; mọi số phận khác ⇒ `{"errorCode":1,"message":…}`, không `status`, không `ticketId`.
+    - Đường route: thân lệnh đọc không được ⇒ từ chối khác; không có ván mở, hoặc ván mở là của trận khác ⇒ hết giờ; còn lại theo desk.
+  - Chữ (§8.1 câu 2: client có chữ riêng cho trường hợp nào thì dùng chữ đó). Bundle Go88 `6c6370ff7` = Hitclub `7c84fc633`, cùng dòng;
+    thư mục Hitclub đánh số hơn Go88 một (VVC Go88 `T762`, Hitclub `T763`):
+
+    | Số phận | Chữ | Nguồn |
+    |---|---|---|
+    | hết giờ | "Hết giờ đặt cược" | nhãn của nút `bubbleNoMoreBet` (`VoMainScene.fire:13979`), gắn làm `bubbleNoTimeBet` (:10652, VVC:46); trang tự hiện khi trận đang đá hoặc còn ≤ `timeLimitBet` giây (VVC:126-133) |
+    | không đủ số dư | "Tài khoản không đủ để đặt cược" | popup trang tự hiện khi số dư < 1.000 hoặc < phỉnh (VVC:136, 139) |
+    | vượt mức | "Số tiền cược phải nhỏ hơn mức cược tối đa!" | `STAKE_TOO_LARGE` của tệp ngôn ngữ (`Localization.csv:36`), cột trang đọc: skin `Skin0` = −1 (VCM:15; `T760/VoSkinSprite.ts:7`) + 3 = cột 2 (`T767/VoLocalizationManager.ts:47`) |
+    | bị cấm | lời của admin (`IdentityMessages.GameBanned` / `GameBannedUntil`) | lead chốt (§8 câu 2) |
+    | từ chối khác (cược cửa kia của cùng trận, lệnh hỏng, host bận) | "Đặt cược thất bại!" | lead chốt; trang không có chữ riêng |
+    | chưa rõ | "Lệnh cược đang được xử lý, vui lòng xem lịch sử cược" | lead chốt (DOI-CHIEU §7.1 câu 7) |
+
+    - Khác 3 câu đề xuất ở §8 câu 2 ("Số dư không đủ", "Đã hết thời gian đặt cược", "Vượt quá mức cược tối đa"): theo luật §8.1 câu 2, dùng
+      chữ của trang.
+    - Tệp ngôn ngữ còn `PLAYER_STATUS_IS_BLOCKED` (:44): không dùng, vì lead chốt lời admin (nói được hạn cấm). Còn `BetCountedWait` (:19,
+      "Cược đang được tính, vui lòng chờ"): sportsbook dùng cho "đang tính cược, chờ rồi gửi tiếp" (`T682/SbPopupCalculatorBet.ts:773`),
+      không phải "chưa rõ số phận", nên không dùng.
+    - Trang chỉ đọc `message`, không tra mã lỗi trong tệp ngôn ngữ (VVC:419-420). Ngoài `GAME_MAINTAIN` (VHM:96), trang Volta không đọc
+      khoá nào của tệp đó.
+  - Bài:
+    - `Volta/VoltaClassicBetTests` (đơn vị): mọi trả lời desk ⇒ số phận, cả 10 `LiveBetRefusal` (thêm giá trị mới ở lõi mà quên ở đây ⇒ đỏ);
+      thân đời B đọc như trang đọc (`errorCode` rỗng theo `T754/VoStringUtil.ts:137-139`): nhận ⇒ `stake` là SỐ; 6 số phận khác ⇒ đúng
+      `errorCode`, `message`; thân Sunwin như cũ.
+    - `SocketGatewayTests.VoltaGenerationBBets.cs` (host hitclub, PG):
+      - nhận 50.000 ⇒ `stake` cấp gốc 50.000, `status` "Active", vé của ván; tiền: đúng 1 giao dịch RK 32 của ván, ký quỹ AK 73 của ván giữ
+        50.000, số dư người chơi giảm 50.000;
+      - sáu lệnh: trận khác ⇒ hết giờ; 20 triệu ⇒ không đủ số dư; 50 triệu ⇒ vượt mức; cửa Nhà sau cửa Khách ⇒ từ chối khác; tiền 0 ⇒ từ chối
+        khác; desk giả "chưa rõ" (tiền 7.777) ⇒ chữ "đang xử lý". Mỗi lệnh: trang KHÔNG coi là đã cược, đúng `errorCode` 1 + chữ, không `status`;
+      - người bị admin cấm 313 (`identity.player_restriction` `what = 2`) ⇒ `errorCode` + `GameBanned`;
+      - sau tất cả: giao dịch, bút toán, ký quỹ của ván, số dư hai người không đổi.
+  - Đột biến (mỗi phép dựng `--no-incremental`, khôi phục bằng ghi lại bản sao):
+
+    | # | Đột biến | Bài đỏ, thông điệp |
+    |---|---|---|
+    | m1 | đời B: từ chối trả `{}` (chưa rõ giữ `errorCode`) | đơn vị và e2e: trang coi là đã cược (hết giờ; lệnh trận khác) |
+    | m2 | đời B: chưa rõ trả `Pending` của Sunwin, không `errorCode` | đơn vị và e2e: trang coi là đã cược (lệnh 7.777) |
+    | m3 | đời B: chưa rõ trả `{}` | đơn vị và e2e: trang coi là đã cược (lệnh 7.777) |
+    | m4 | đời B: bỏ `stake` cấp gốc | đơn vị và e2e: không có khoá `stake` |
+    | m5 | dây Sunwin trả "nhận" kiểu đời B | đơn vị Sunwin (thừa `"stake"`); bài byte Sunwin đỏ dòng 22 |
+    | m6 | dây Sunwin trả từ chối kiểu đời B | đơn vị Sunwin (`{}` ≠ `{"errorCode":1,…}`); bài byte Sunwin đỏ dòng 23 |
+    | m7 | không đủ số dư đọc thành "từ chối khác" | đơn vị `Funds` ≠ `Refused`; e2e chữ "Đặt cược thất bại!" ≠ chữ của trang |
+    | m8 | bỏ nhánh bị cấm | đơn vị `Banned` ≠ `Closed`; e2e "Hết giờ đặt cược" ≠ lời admin |
+    | m9 | route: trận không có ván mở ⇒ "từ chối khác" | e2e "Đặt cược thất bại!" ≠ "Hết giờ đặt cược" |
+    | m10 | bỏ nhánh chưa rõ (đọc thành "từ chối khác") | đơn vị `Unknown` ≠ `Refused`; e2e "Đặt cược thất bại!" ≠ chữ "đang xử lý" |
+
+  - Ứng viên vá client (V7, chờ lead): khi bị từ chối, trang trả về trước `hideLoading()` (VVC:419-421; nhánh thành công tắt ở :433). Lớp
+    "đang tải" (zIndex `TOP + 1e4`, `T641/CommonPrefabsManager.ts:215`) nằm TRÊN popup chữ (`TOP + 1e3`, :358, :398) và chỉ tự tắt sau 20 s
+    (:228-231). Lỗi này có sẵn trong client gốc. Vá một dòng: gọi `CommonPrefabsManager.getInstance().hideLoading()` trước popup ở VVC:419-420.
 
 **V5 — chat trên socket mini (W9).** Lệnh `voltaChatPlugin` 1805 / 1806 / 1811 / 1812, thêm ở cuối `ZoneCommands.ForGenerationB`
 (`backend/src/Platform.GameHost/Realtime/ZoneCommands.cs:244-296`), kèm `ZoneChat` của 313 (:99) cho lệnh cấm chat của admin.
@@ -395,6 +451,7 @@ theo §8 câu 3.
 2. **Chữ trả lời cược**: đúng 6 câu ở §8 câu 2, `errorCode` = 1 + `message`.
    - Chưa rõ (`MayBeTaken`) KHÔNG BAO GIỜ là thành công. Đột biến V4: trả `{}` cho `MayBeTaken` ⇒ bài đỏ.
    - Client đời B đã có chuỗi riêng cho trường hợp nào (tệp ngôn ngữ, prefab) thì dùng nguyên chuỗi đó, dẫn `file:dòng` trong hợp đồng.
+   - Đã làm ở V4: hết giờ, không đủ số dư, vượt mức dùng chữ của trang; bảng chữ kèm `file:dòng` ở §7 V4.
 3. **Ô `1`: (b).** Bật khi trận đã bắt đầu VÀ đã có link, chờ tối đa 10 s sau giờ bắt đầu; quá 10 s chưa có link thì bật không link (như Sunwin).
    - Số đo của lead trên DB Hitclub (trận về qua relay), 313:
      - 2.734 trận từ 12/12 13:37Z, 99,9 % có `video_link`; mọi trận đã kết thúc (2.711) đều có link;

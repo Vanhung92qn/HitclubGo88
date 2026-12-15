@@ -3,6 +3,38 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Live đời B, Volta V4: trả lời cược 313 trên dây đời B — từ chối và chưa rõ có `errorCode` + chữ của trang, nhận có `stake` cấp gốc (nhánh `portal/live-genb`)
+
+- **Việc**: bước V4 của `docs/cong/THIET-KE-VOLTA-DOI-B.md` §7, trên V3 `e08860bc` (lead cổng chép V3 lên main `47c795cd`, chưa gộp).
+  Commit: `77e58c34` mã + bài · commit docs. Tệp chính:
+  - `Games/Volta/Classic/VoltaClassicBet.cs` (mới): `VoltaClassicBet.Of` đọc trả lời của desk thành một số phận;
+  - `IVoltaClassicWire.Bet`; hai dây; `VoltaClassicSimmsJsonBodies.Bet` + 5 hằng chữ; `VoltaClassicRoutes.PlaceBetAsync` gọi qua dây.
+- **Nghiệp vụ** (chỉ đời B; Sunwin giữ nguyên byte):
+  - trang đời B coi MỌI thân 2xx không có `errorCode` (hay `status` "BAD_REQUEST") là đã cược, rồi cộng `stake` cấp gốc vào nhãn cửa
+    (VVC:417-433). Thân Sunwin (`{}` khi từ chối, `Pending` khi chưa rõ) sẽ bị đọc thành "đã cược" ⇒ đời B: nhận = vé + `stake`; mọi số
+    phận khác = `errorCode` 1 + chữ, không `status`;
+  - chữ: dùng chữ của trang cho 3 ca trang có (hết giờ: bong bóng `VoMainScene.fire:13979`; không đủ số dư: VVC:136; vượt mức:
+    `Localization.csv:36` `STAKE_TOO_LARGE`), chữ lead chốt cho 3 ca còn lại (bị cấm = lời admin; khác = "Đặt cược thất bại!"; chưa rõ =
+    "Lệnh cược đang được xử lý, vui lòng xem lịch sử cược"). Bảng ở §7 V4;
+  - cược cửa kia của cùng trận (Nhà/Khách loại nhau) ⇒ "Đặt cược thất bại!": trang không có chữ riêng, lead không chốt chữ riêng.
+- **Cạm bẫy**:
+  - Bài e2e đầu tiên đỏ vì ván không mở: `OpenNextAsync` không mở ván khi công tắc đóng (313 đóng trên DB test). Bài V3 qua được vì
+    `LiveWorld.CreateAsync` tự mở công tắc ⇒ bài V4 mở công tắc như bài byte Sunwin.
+  - `Localization.csv` của trang Volta là bản chép của sportsbook: khoá `BetCountedWait` nghe giống "chưa rõ" nhưng sportsbook dùng cho "đang
+    tính cược" (`T682/SbPopupCalculatorBet.ts:773`) ⇒ không dùng.
+  - Lời nhắn commit không chép chữ tiếng Việt (bỏ dấu thì phạm luật tên); chỉ dẫn nguồn.
+- **Đột biến**: mười phép, đều đỏ đúng chỗ (bảng ở §7 V4): đời B từ chối `{}` (m1), chưa rõ `Pending` không
+  `errorCode` (m2) / `{}` (m3) — trang coi là đã cược; bỏ `stake` cấp gốc (m4); dây Sunwin trả "nhận" / từ chối kiểu đời B (m5 / m6, bài
+  byte Sunwin đỏ dòng 22 / 23); không đủ số dư (m7), bị cấm (m8), chưa rõ (m10) đọc sai số phận; route trả "từ chối khác" cho trận không
+  có ván mở (m9).
+- **Kiểm**: trên nền mới (`e08860bc` + V4): dựng cả solution `--no-incremental`, 0 cảnh báo, 0 lỗi; GameHost
+  `--filter-method '*olta*'` 113/113; Architecture 98/98. Đột biến chạy trên `39ef4d3f` (nền cũ `340bf443` + V3 cũ); mã Volta của hai nền
+  giống hệt, V4 chép sang không xung đột. `tools/service_tags.py`: chỉ GAMEHOST đổi (`77e58c34`). Không migration; không đụng tệp seam đông
+  cứng.
+- **Ứng viên vá client** (V7, chờ lead): từ chối ⇒ trang trả về trước `hideLoading()` (VVC:419-421) ⇒ lớp "đang tải" nằm trên popup chữ tới
+  20 s. Vá một dòng: `hideLoading()` trước popup. Lỗi có sẵn ở client gốc.
+- **Tải máy**: trước đột biến CPU 53–97 % (các làn khác) / RAM trống 4,9–7,7 GB; sau lượt xanh CPU 76 % / 8,3 GB.
+
 ## 2026-12-15 — Lead: deploy R3 (câu đối soát lần ngồi không lập kế hoạch theo số dòng `card_game`), đo plan trên production trước
 
 - **Gộp**: fast-forward `d54f7ec8` → `f7abb04e`. Đây là bản lead cổng chép từ `2c4d2ae4` của làn vòng đời dữ liệu, đặt trên `d54f7ec8`: diff mã giống hệt,
