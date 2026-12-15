@@ -1,6 +1,8 @@
 using System.Reflection;
 using Games.Sicbo;
 using Microsoft.Extensions.Options;
+using Npgsql;
+using NpgsqlTypes;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Outbox;
 using Platform.Infrastructure.Reconciliation;
@@ -91,6 +93,32 @@ public sealed class ReconciliationClaimsTests(PostgresFixture fixture)
             [(ReconciliationCheck.ReferenceKindHasItsChecks, (long?)99), (ReconciliationCheck.AccountKindHasItsChecks, (long?)99)],
             unknown.Violations.Select(v => (v.Check, v.Subject)));
         Assert.Contains("(claims_unknown)", unknown.Violations[1].Detail, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The scan of the reference kinds ends on a NULL (no kind above the last): it is no kind, and is not reported even when nothing is
+    /// claimed — a host's run always claims the ledger's own Player, so no run reaches this case; the statement read directly does.
+    /// </summary>
+    [Fact]
+    public async Task The_end_of_the_scan_of_reference_kinds_is_no_kind_even_when_nothing_is_claimed()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await PlaySicboAsync(db);
+
+        await using var command = db.App.CreateCommand(LedgerReconciler.ReferenceKindClaimSql);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = LedgerReconciler.MaxListedPerCheck });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint, Value = Array.Empty<short>() });
+        var kinds = new List<long?>();
+        await using (var reader = await command.ExecuteReaderAsync(Ct))
+        {
+            while (await reader.ReadAsync(Ct))
+            {
+                kinds.Add(await reader.IsDBNullAsync(0, Ct) ? null : reader.GetInt64(0));
+            }
+        }
+
+        Assert.Contains((long?)LedgerReferenceKind.SicboRound, kinds);
+        Assert.DoesNotContain(null, kinds);
     }
 
     /// <summary>One number the owner reads (or writes and returns).</summary>

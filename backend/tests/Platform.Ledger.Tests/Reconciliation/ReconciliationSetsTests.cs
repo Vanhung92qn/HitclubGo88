@@ -58,6 +58,7 @@ public sealed class ReconciliationSetsTests
         { "two notices of one label", "two notices are labelled NoticeSql" },
         { "a notice labelled as a check", "notice TestMine is labelled as a check is named" },
         { "a notice labelled as the counts", "notice counts is labelled as the run's counts" },
+        { "a check named as the counts", "check counts of set A is named as the run's counts" },
     };
 
     [Theory]
@@ -73,6 +74,7 @@ public sealed class ReconciliationSetsTests
             "a set without a check" => [new Set("A")],
             "a set named with a space" => [new Set("A B", Mine)],
             "a check without a name" => [new Set("A", default(ReconciliationCheck))],
+            "a check named as the counts" => [new Set("A", new ReconciliationCheck("counts"))],
             _ => [new Set("A", Mine)],
         };
         IReconciliationNoticeSet[] notices = broken switch

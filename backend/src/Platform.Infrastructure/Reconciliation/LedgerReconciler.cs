@@ -58,7 +58,7 @@ public sealed partial class LedgerReconciler(
     // ix_transaction_reference (reference_kind, reference_id) WHERE reference_kind IS NOT NULL a kind, some forty a run, however many
     // millions of transactions sit under them. The last step finds none: its NULL is not a kind, and is not reported even when nothing
     // is claimed (NULL <> ALL of an empty array is true). $2: the kinds claimed.
-    private const string ReferenceKindClaimSql = """
+    internal const string ReferenceKindClaimSql = """
         WITH RECURSIVE kinds (kind) AS (
             SELECT min(t.reference_kind) FROM ledger.transaction AS t
             UNION ALL

@@ -47,7 +47,8 @@ public sealed class BanCaGodsTests(PostgresFixture fixture)
     private static readonly long SilverOwner = BanCaGame.JackpotOwnerOf(BanCaVersions.HaiThanGameId, RoomKind.Frog, BanCaPot.Silver);
 
     private static readonly ReconciliationCheck[] Family =
-        [.. new BanCaReconciliation().Checks.Select(step => step.Check).Distinct()];
+        [.. ReconciliationSets.Of(ReconciliationCatalog.CheckSets(), ReconciliationCatalog.NoticeSets()).Checks
+            .Where(check => check.Name.StartsWith("BanCa", StringComparison.Ordinal))];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

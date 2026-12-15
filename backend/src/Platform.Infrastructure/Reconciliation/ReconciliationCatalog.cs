@@ -129,6 +129,7 @@ internal sealed class ReconciliationSets
                 Require(step is not null, $"check set {set.Name} has a null step");
                 var check = step.Check;
                 Require(check.Name is not null, $"check set {set.Name} has a check without a name");
+                Require(check.Name != LedgerReconciler.CountsLabel, $"check {check.Name} of set {set.Name} is named as the run's counts: each has its own line in the run's timing");
                 if (owners.TryGetValue(check.Name, out var owner))
                 {
                     Require(owner.Check == check, $"two checks are named {check.Name}: one operational, one not");

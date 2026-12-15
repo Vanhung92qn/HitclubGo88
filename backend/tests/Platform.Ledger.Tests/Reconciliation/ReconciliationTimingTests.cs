@@ -103,6 +103,62 @@ public sealed partial class ReconciliationTimingTests(PostgresFixture fixture)
     }
 
     /// <summary>
+    /// A block's sets reach the reconciler through the container (step C: each block registers its own): one set registered after the
+    /// catalog is in its checks, last, and the run reads it and a notice set registered so. A reconciler handed no sets falls back to the
+    /// catalog — the test above cannot tell that from one handed the container's; this one can.
+    /// </summary>
+    [Fact]
+    public async Task A_set_a_block_registers_runs_after_the_catalog_s()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Platform"] = db.AppConnectionString })
+            .Build();
+        var log = new RecordingLogger<LedgerReconciler>();
+        await using var services = new ServiceCollection()
+            .AddSingleton(TimeProvider.System)
+            .AddSingleton<ILogger<LedgerReconciler>>(log)
+            .AddPlatformDatabase(configuration)
+            .AddLedgerReconciliation(configuration)
+            .AddReconciliationCheckSet<ProbeCheckSet>()
+            .AddReconciliationNoticeSet<ProbeNoticeSet>()
+            .BuildServiceProvider();
+        var reconciler = services.GetRequiredService<LedgerReconciler>();
+        var catalog = ReconciliationSets.Of(ReconciliationCatalog.CheckSets(), ReconciliationCatalog.NoticeSets());
+
+        Assert.Equal(catalog.Checks.Append(ProbeCheckSet.Probe), reconciler.Checks);
+
+        var report = await reconciler.RunAsync(Ct);
+
+        Assert.True(report.IsClean);
+        var timed = log.Records.Select(r => CheckLine().Match(r.Message)).Where(m => m.Success).Select(m => m.Groups["check"].Value).ToList();
+        Assert.Contains(ProbeCheckSet.Probe.Name, timed);
+        Assert.Contains(ProbeNoticeSet.Label, timed);
+    }
+
+    private sealed class ProbeCheckSet : IReconciliationCheckSet
+    {
+        public static readonly ReconciliationCheck Probe = new("ProbeOfABlock");
+
+        public string Name => "ProbeOfABlock";
+
+        public ReconciliationClaims Claims => ReconciliationClaims.None;
+
+        public IReadOnlyList<ReconciliationStep> Checks { get; } =
+            [new SqlCheck(Probe, "SELECT NULL::bigint, NULL::text, 0::bigint WHERE false LIMIT $1")];
+    }
+
+    private sealed class ProbeNoticeSet : IReconciliationNoticeSet
+    {
+        public const string Label = "ProbeNoticeOfABlock";
+
+        public string Name => "ProbeNoticeOfABlock";
+
+        public IReadOnlyList<ReconciliationNoticeStep> Notices { get; } =
+            [new SqlNotice(Label, "SELECT NULL::bigint, NULL::text WHERE false LIMIT $1")];
+    }
+
+    /// <summary>
     /// The operator's catch-up (step M5c, the worker's reconcile-catch-up): its reconciler's own pool and transaction allow its limit, an
     /// hour and forty minutes — and the periodic runs keep their two minutes (the test above, on AddLedgerReconciliation).
     /// </summary>
