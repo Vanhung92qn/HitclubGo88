@@ -3,6 +3,77 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Bàn game bài đời B: e2e hai cổng cho 2001 / 3001 trên bản client ứng viên; 3001 gửi `nR` trên mọi 251 (nhánh `portal/card-table-e2e`)
+
+- **Việc**: plan e2e E1–E5 cộng E4b (lead cổng duyệt 15/12) cho Tiến Lên Đếm Lá 2001 (gid 1) và Miền Nam 3001 (gid 11), điều kiện để mở
+  công tắc trên cổng. Chạy cục bộ bằng `e2e/genb-local.mjs` (site riêng, PG test của làn), mỗi lượt một cổng, chờ CPU trung bình 30 s dưới
+  70 % trước mỗi lượt. Công tắc chỉ mở trên DB của lượt chạy; đầu lượt kiểm "chỉ game đã chọn mở" trong 2001 / 2002 / 3001; cuối lượt đóng
+  lại, mọi lượt ra f→f. Mỗi lượt có đối soát của worker; mọi lượt đều sạch.
+- **Tệp**:
+  - `e2e/genb-local.mjs`: `E2E_CARD_GID` 1 | 2 | 11; pha `cardsplaces` (E3), `cards4` (E4b) dựng bốn người chơi;
+  - `e2e/genb-tienlen.mjs`: phần chung (mã lá, chọn nước);
+  - `e2e/genb-tienlen-wire.mjs`: E2;
+  - `e2e/genb-cards-places.mjs`: E3;
+  - `e2e/genb-flow.mjs`: E4 (`tienLenCardsPhase`) và E4b (`tienLenFourPhase`);
+  - `e2e/genb-socket.mjs`: ghế node ping 5 s.
+- **Bản client đã chạy** (vai: ứng viên; băm bảng = sha256 của bảng sha256 mọi tệp, `tableOf` của `genb-local.mjs`):
+  - Go88 `6c6370ff7`: 12 308 tệp, bảng `cab7c1177d72e13667e86792be807c147ff132b0dfe90cd9de70a218c4bc289e`;
+  - Hitclub `7c84fc633`: 12 325 tệp, bảng `d5e7a35cb51b5634a9fb35181d7d32335bd773c4aba46bb0a5edba01492f9c77`.
+- **Kết quả trên server trước (A)** (build `--no-incremental` của `fc4a91bd`, 14–15/12):
+
+  | Lượt | Go88 | Hitclub |
+  |---|---|---|
+  | E2 gid 1, qua dây | ĐẠT: 3 ván, ghế chủ thắng 2 thua 1, 85 nước, cắt socket rồi vào lại | ĐẠT: 2 ván, thắng 1 thua 1, 57 nước |
+  | E2 gid 11, qua dây | ĐẠT: 7 ván, 187 nước, 32 `nR` | ĐẠT: 4 ván, 110 nước, 22 `nR` |
+  | E3, bàn bốn qua dây, 20 ván | ĐẠT: 1 038 nước, 18 chặt, 27 người về khi người khác còn đánh, 9 cóng, 147 lượt tự do (64 sau người về) | ĐẠT: 986 nước, 22 chặt, 22 người về, 16 cóng, 123 lượt tự do (39 sau người về) |
+  | E4 gid 1, qua trang | ĐẠT: 1 ván + tải lại giữa ván, 3 lượt tự do tới trang hiện đúng, không `nR` | ĐỎ do lỗi của bài (dưới); chạy lại trên build (A): ĐẠT, 1 ván + tải lại, 1 lượt tự do tới trang hiện đúng |
+  | E4 gid 11, qua trang | ĐẠT: "TIẾN LÊN MIỀN NAM", "200K"; 3 lượt tự do có `nR` hiện đúng | ĐẠT: 4 ván, 4 lượt tự do có `nR` hiện đúng |
+  | E4b, bàn bốn trang tạo | ĐẠT: 3 ván; (a) 1, (b) 1, (c) 3; D buộc đánh 0 ván | ĐẠT: 4 ván; (a) 1, (b) 1, (c) 2; D buộc đánh 2 ván |
+
+  - E4b: 308 thật `{"cmd":308,"aid":1,"gid":11,"b":100,"Mu":4,"iJ":true,"inc":false,"pwd":""}` (popup: chạm "4 Người" và "−" tới mức thấp
+    nhất, có ảnh); trang rời bằng nút back + "Thoát" ⇒ `[4,"Simms",1]`; bàn đóng (status 2); số bàn 3001 đang mở trước và sau đều 0.
+  - Không ván ăn trắng nào ở E4 gid 1 ⇒ lỗi đã biết "ăn trắng hiện CÓNG / THỐI" (vá client Go88 `471c9ebbd` / Hitclub `c49550542`, không
+    có trong ứng viên) không gặp.
+- **Phát hiện ⇒ (A)**: vá V1 trong hai bản ứng viên chỉ thôi đoán vòng mới ở 251 CÓ `nR`. 251 không có `nR` thì client vẫn đoán như bản chưa
+  vá (TLMN đã vá: 627, 661-680, 689, 706). Server B5 chỉ gửi `nR: true` ⇒ mọi 251 khác vẫn đi nhánh đoán cũ. Lead cổng chọn (A): mọi 251 của
+  3001 mang `nR`, `true` khi ghế ở `tP` được đánh tự do, `false` ở các 251 còn lại; client ứng viên giữ nguyên, không build lại.
+  - Mã: `StakeMultiplesFrames.FreeTrick` → `MarkTrick(move, freeTrick)`; `PlayedFrame` / `PassedFrame` nhận `bool? FreeTrick`; `TienLenRound.Told`
+    cho `null` khi `RoundEnding` không phải `AllPlaced` ⇒ khung 2001 và Sunwin không đổi byte (golden của chúng không đổi dòng nào, vẫn xanh).
+  - Bài: golden `nR` true / false (đánh và bỏ lượt); ván bàn bốn qua host và bài PG Miền Nam: `nR` có mặt ở mọi 251, `true` đúng 6 chỗ.
+    `TienLenPlugInTests` (Architecture) đỏ lần đầu vì danh sách kiểu của khung công khai chỉ có `bool` ⇒ đổi thành `bool?`.
+  - Quét cùng hình dạng (lead hỏi): trong hai bundle ứng viên chỉ `tlmnremake` đọc `.nR` (6 chỗ, không chỗ nào dạng `["nR"]`), mọi chỗ cùng
+    dạng `void 0!==t.nR ? … : <đoán cũ>`. TLDL không đọc `nR`; 2001 hết ván khi người đầu tiên về nên không có ca "người về rồi đoán".
+  - `HOP-DONG-BAN-CHOI.md` §9.3, `THIET-KE-BAN-CHOI.md` B5 và V1 sửa theo.
+- **Kiểm (A)** trên main `a7042ca9` + gói, build `--no-incremental`: golden StakeMultiples + TienLen 2001 / Sunwin 42/42; namespace
+  `TienLen` 84/84; PG `GenerationBTablesOnPostgresTests` 16/16; Architecture 97/97. e2e trên bản ứng viên: E2 gid 11 Go88 ĐẠT (2 ván, ghế chủ thắng 1 thua 1, 52 nước, 9 `nR`: lượt xanh sau đột biến); E4 gid 1
+  Hitclub ĐẠT (sau khi sửa bài); Sâm gid 2 trên Hitclub (E1: pha Sâm cũ vẫn xanh) qua dây ĐẠT, qua trang ĐẠT (20 PASS).
+- **Đột biến** (khôi phục bằng ghi tệp mới; lượt xanh cuối ở trên chạy trên build `--no-incremental`):
+  1. (A') bỏ `nR: false`, chỉ gửi khi `true` ⇒ hai golden mới đỏ; PG Miền Nam đỏ (18/24 khung thiếu `nR`); E2 gid 11 Go88 đỏ ở 251 đầu tiên.
+  2. Đổi chéo gid 1 ⇄ 11 trong `SimmsJsonTables` ⇒ `GenerationBTableFramesTests` đỏ; E2 gid 11 Go88 đỏ ngay ở 311 (mức theo giữ 112× của 2001).
+  3. Bỏ mọi `nR` ⇒ hai golden đỏ; E4 gid 11 Go88 đỏ ở bước của TRANG: client ứng viên quay về đoán cũ, không hiện "Bỏ lượt" khi trang phải
+     bỏ (67 lần bấm không ăn), server tự bỏ lượt hộ ghế trang (17 nước trên dây, 16 lần bấm). Bài trình duyệt thấy chỗ phụ thuộc V1.
+- **Cạm bẫy**:
+  - ghế node không ping thì bàn coi là đã đi, bỏ "sẵn sàng" của nó ⇒ `cardSocket` ping mỗi 5 s như client (`["7","Simms","1",n]`);
+  - vào bàn bằng số bàn phải đặt chỗ bằng 315 trước; ghế node vào qua dòng 300 (rid của pool). Danh sách 300 có đệm 2 s: ghế node hỏi lại
+    tối đa 8 lần, mỗi lần cách 1,5 s;
+  - 53300 "too many clients" khi CPU 96 %: do môi trường, chạy lại một lần thì đạt;
+  - trang bấm lá khi bộ bài còn đang chia (trước `callbackCardSetReady`) ⇒ lá không nhấc, bấm Đánh không đi, server tự bỏ lượt hộ. Chỉ tính
+    "đã đi" khi lần bấm ăn, rồi đếm nước của ghế trang trên dây = số lần bấm ăn;
+  - danh sách phòng hiện trong scene của game khi bộ điều khiển bàn còn tắt ⇒ kiểm theo tên scene;
+  - nút Đánh ẩn khi không có lá chặn được (`danhBai`) ⇒ ca "trang chặn nước cuối của người về" chỉ đòi Bỏ lượt hiện, bài còn trên bàn,
+    không vòng mới;
+  - popup tạo bàn: đặt cuộn tức thì không vẽ lại nhãn mức; SCROLL_ENDED tự cuộn lại nên `isAutoScrolling` gần như luôn `true` ⇒ chạm
+    thật nút "−", chỉ đòi chỉ số mức 0;
+  - bộ ghi khung che giá trị khoá bí mật thành "…" ⇒ giữ nguyên chuỗi rỗng để thấy `pwd:""`;
+  - E4 Đếm Lá dừng sau 1 ván đã tải lại mà không đòi có lượt tự do ⇒ Hitclub đỏ (khách chặn hết). Nay dừng khi có ≥ 1 (Miền Nam ≥ 3)
+    lượt tự do hiện đúng, tối đa 4 ván;
+  - LD1 tha trên ứng viên Go88 bằng một dòng riêng theo băm bảng;
+  - Sâm `cardswire` + `cards` ghép trong MỘT lượt ⇒ pha qua trang đỏ ở "ghế node vào cùng bàn" (trang được xếp bàn 2, ghế node không vào
+    bàn đó); chạy riêng từng pha thì đạt. Mọi lượt khác đã chạy riêng.
+- **Còn lại**: sau khi lead deploy gói (A) lên Sunwin và hai cổng, chạy lại E2 gid 11, E4 gid 11 và E4b ở hai cổng (lead cổng giao). 2001 /
+  3001 vẫn ĐÓNG tới khi chủ phát hành bản ứng viên của cổng. Làn Client: VA của V1 ghi "server cổng nay luôn gửi `nR` ở 3001" (không phải
+  vá client).
+
 ## 2026-12-15 — Live đời B, C5 bước C7b: sảnh mỗi client đời B do server phát, thêm ô 8 bàn C5 (nhánh `portal/live-genb`)
 
 - **Việc**: plan C7b (68fad169, `docs/cong/THIET-KE-C5-DOI-B.md` §2.11) lead cổng duyệt kèm 4 điều kiện; làn Phương ngữ xác nhận không va. Tệp chính:

@@ -361,7 +361,9 @@ từ chối vào bàn (client đã chặn ví < `mMBI` ở 315, BS:393-416). Đi
     ăn trắng tứ quý heo. Net đúng bảng giá, tiền không sinh không mất, `m` khớp DB.
   - Mức vào bàn: 311 dừng ở 50 000 với quà đăng ký 10 000 000 (112×); 100× sẽ cho 100 000.
 - 5 đột biến, đều đỏ (chi tiết ở `NHAT-KY.md`).
-- Chưa làm: e2e hai cổng (chờ chủ duyệt phát hành bản client Hitclub `d92db989`).
+- e2e hai cổng (15/12, trên bản client ứng viên Go88 `6c6370ff7` và Hitclub `7c84fc633`; số đếm, băm bảng, cạm bẫy: mục e2e của Bàn game bài
+  trong `NHAT-KY.md`): E2 qua dây (`e2e/genb-tienlen-wire.mjs`) và E4 qua trang (`e2e/genb-flow.mjs`, pha `cards`) với gid 1 ĐẠT ở hai cổng.
+  Công tắc 2001 vẫn ĐÓNG; mở trên mỗi cổng cùng lúc chủ phát hành bản ứng viên của cổng đó.
 
 **B5 đã làm (15/12; bốn điểm thiết kế lead cổng duyệt 15/12):**
 - V584: 3001 vào mọi database, đóng, rồi dòng `game.card_game`. Mốc EF `20261215101000`. `GameSwitchTests` đếm 71 ở cả hai chỗ,
@@ -387,7 +389,10 @@ từ chối vào bàn (client đã chặn ví < `mMBI` ở 315, BS:393-416). Đi
     không mất, `m` của 252 khớp DB;
   - `StakeMultiplesTests` (luật): `LastPlay` ở bốn trường hợp.
 - Đột biến: xem `NHAT-KY.md`.
-- Chưa làm: e2e hai cổng (chờ chủ duyệt phát hành bản client `d92db989` và vá V1 của làn Client).
+- e2e hai cổng (15/12, cùng hai bản ứng viên, có vá V1): E2 qua dây (gid 11), E3 bàn bốn qua dây (`e2e/genb-cards-places.mjs`, 20 ván), E4
+  qua trang và E4b bàn bốn trang tự tạo (pha `cards4`: người về, ghế cóng) ĐẠT ở hai cổng. E4b thấy vá V1 chỉ thôi đoán ở 251 có `nR` ⇒
+  server gửi `nR` trên mọi 251 của 3001 (lựa chọn (A) của lead cổng). Sau khi (A) lên Sunwin và hai cổng: chạy lại E2 gid 11, E4 gid 11 và
+  E4b ở hai cổng. Công tắc 3001 vẫn ĐÓNG; mở cùng lúc chủ phát hành bản ứng viên của cổng.
 
 **Vá client** (lead đồng ý V1–V3 14/12; V4 chỉ khi e2e thấy; làn Client làm; không hỏi chủ từng vá; ghi "người chơi thấy gì khác" trong gói gửi soát):
 
