@@ -3,6 +3,27 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-15 — Live đời B, C5 bước C7a: hồ sơ `c5Config` cho 8 bàn C5, cửa cổng mở hai socket C5 (nhánh `portal/live-genb`)
+
+- **Việc**: theo §7 C7 đã duyệt và thứ tự lead cổng chốt 15/12 (C7 → C5b → C6c). Chi tiết: `docs/cong/THIET-KE-C5-DOI-B.md` §2.10. Tệp chính:
+  `SimmsJsonProfile.cs` (khối `c5Config` ở CUỐI hồ sơ), `C5GenerationBTables.cs` (mới, Infrastructure `Games/Live/Shell`: 8 bàn — khoá, trang, số
+  bàn, phòng chat, gid), `deploy/portal/Caddyfile` (`@genbSockets` thêm `/ws/c5-live /ws/c5-chat`).
+- **Nghiệp vụ**: không đổi luật. 12 ô mỗi bàn đúng những ô `C5Config` của bundle nhận; `minBet` / `maxBet` lấy từ `LiveRulesCatalog` (10.000 /
+  500M); `balanceRequiredToChat` 50.000 (phòng ta đòi trên 50.000); video rỗng (đợt đầu tắt). Công tắc 320–435 vẫn đóng.
+- **Đánh đổi / bẫy**: phòng chat là hằng của làn trong GameHost, Api không tham chiếu được ⇒ bảng 8 bàn đặt ở Infrastructure (như `C5Paths`), một
+  bài GameHost giữ nó khớp phòng đã đăng ký + id của dialect. Bài Api viết TAY giá trị từ client (không đọc từ bảng) ⇒ bảng sai thì đỏ. Bài so
+  hồ sơ cũ (`GenerationBRestTests`) tách `c5Config.*` ra (96 lá) — khoá thứ 12, nội dung ở bài riêng; đổi tên bài "eleven" → "twelve". Bài socket
+  của Architecture đổi tên "three" → "five": ba socket đọc từ `origin.Wss("…")` như cũ, hai socket C5 đọc từ `C5Paths` (hồ sơ dùng hằng, không chữ).
+  `System.Text.Json` thoát `&` thành `\u0026` trong hồ sơ — `JSON.parse` của client đọc ra đúng `&`; bài đọc qua `JsonDocument`.
+- **Đột biến** (`c2_mut.sh`, `--no-incremental`, khôi phục bằng ghi lại từ bản sao scratchpad): 4 phép, đều đỏ:
+  - m1 `wsGame` → `wsgame` ⇒ bài Api đỏ cả hai cổng ("Collections differ at index 2").
+  - m2 Caddyfile bỏ `/ws/c5-chat` ⇒ bài Architecture đỏ.
+  - m3 phòng Bầu Cua `bau_cua_77784` → `baucua_77784` ⇒ bài GameHost đỏ (phòng không đăng ký).
+  - m4 Baccarat Long Bảo gid 328 → 324 ⇒ bài GameHost đỏ ("lctp_baccarat_77779 is not game 324"; bài Api không bắt được — cùng mức cược).
+- **Kiểm** (trên 9f9ece89): solution `--no-incremental` 0 cảnh báo / 0 lỗi; Architecture 97/97; Api 14/14 (`GenerationBRestTests` 12 + 2 bài mới);
+  GameHost 2/2 (bài mới + bài 8 id C1).
+- **Tải máy**: trước build 96 % / 3,2 GB trống (làn khác) ⇒ chờ; build 29–42 % / 6,7 GB; đột biến 20–73 % / 4,0–5,8 GB.
+
 ## 2026-12-15 — Live đời B, C5 bước C6b: xếp hạng đời B của 8 bàn C5 trên GameHost, cửa cổng chuyển `lctp_*` tới (nhánh `portal/live-genb`)
 
 - **Việc**: theo Q4–Q6 lead cổng chốt 15/12. Chi tiết: `docs/cong/THIET-KE-C5-DOI-B.md` §2.9 "Đã làm — C6b". Tệp chính:

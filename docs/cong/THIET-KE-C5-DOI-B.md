@@ -350,6 +350,39 @@ E2E local (`caddy:2` — tag của dịch vụ caddy ở `deploy/compose.yml`, `
 2 kỳ) ⇒ gamehost; `vgmn_*` (3), `/api/history/bets`, `/api/history/jackpots`, `/api/user/verify`, `/api/pay/safe-load`, `/ahit`, `/8go88`,
 `/health/version` ⇒ api; `/ws/live`, `/ws/mini` ⇒ gamehost. Đột biến e2e: khối dời xuống sau `@genbRest` ⇒ 32/32 sang api; bỏ khối ⇒ 32/32 sang api.
 
+### 2.10 Hồ sơ `c5Config` đời B — đã làm (C7a, 15/12)
+
+Hồ sơ của Api (`SimmsJsonProfile.cs`, thêm ở CUỐI khối) phát `c5Config`: 8 khoá, theo thứ tự cấu hình của chính client (C5_CONFIGS,
+XD:15-133): `baccarat`, `bauCua`, `rongHo`, `baccarat2`, `sicboBigWin`, `xocdialbw`, `rouletteBigWin`, `taixiujp`. Client THAY HẲN FALLBACK
+(GCM:1302-1307 G, :1322-1327 H; `tableSet`) ⇒ thiếu một khoá là bàn đó chạy demo (XD:10305-10335). 8 bundle của G và H trùng từng byte (md5
+cả 8) ⇒ một khối cho hai cổng. Mỗi khoá đúng 12 ô — những ô `C5Config` nhận (XD:7100-7138, cùng lớp ở 8 bundle):
+
+| Ô | Giá trị | Vì sao |
+|---|---|---|
+| `gameId` | id trang `lctp_*` | scene đặt `gameID` bằng ô này (AD:177-196); socket nối `&gameId=` (XD:7251-7261) |
+| `tableId` | số bàn, số JSON (77779… 314) | như C5_CONFIGS; socket ta không đọc `tableId` (`C5LiveHosting`: chỉ `gameId`, `token`) |
+| `wsGame` | `wss://<cổng>/ws/c5-live?token={{token}}&tableId={{tableId}}` | bundle thay hai dấu rồi nối `&gameId=<lctp_*>` (XD:7251-7261) |
+| `urlSocketChat` | `wss://<cổng>/ws/c5-chat?access_token={{token}}&room_id=<phòng>` | phòng ghi trọn = hằng của làn (`bau_cua_77784`…); bundle chỉ thay dấu (XD:1667-1671) |
+| `urlLive`, `urlLivePath`, `urlApiAuthLive` | `""` | video tắt đợt đầu (§8.1 câu 4); rỗng ⇒ `getLiveUrl` trả "" (XD:7162-7165), `loadUrl("")` không làm gì (BC:7842-7843) |
+| `minBet` | 10.000 = `LeastBet` của luật | chip nhỏ nhất của cả 8 bundle là 10.000 (`CHIP_VALUES`, XD:1545-1575); BC / RH / SBW không gửi cược dưới mức (BC:10299) |
+| `maxBet` | 500.000.000 = `MostPerGate` | không bundle nào dùng |
+| `limitSessionIdle` | 5 | mặc định của bundle (XD:7097); không bundle nào dùng |
+| `balanceRequiredToChat` | 50.000 | phòng ta đòi "trên 50.000" (`LeastBalance` 50.001); client chặn `gold < X` và báo "phải trên X" (XD:1823-1825) |
+| `remainTimeLockBet` | 1 | mặc định của bundle (XD:7098); BC / RH / SBW nói "stop" ở max(4, X) giây (BC:9218-9220) |
+
+- Không gửi: `delayShowScore`, `liveScoreEdge`, `liveZoom`, `liveShiftY`, `liveMiniGameCorner`, `urlWsTip`, `cmdChatTip`, `effectTip`,
+  `groupId`, `streamName`, `zoneName` — đều cho video, thêm khi làm video (b); `totalTimeBet` — BC / RH / SBW giữ mặc định 20 / 20 / 30 giây
+  (BC:8849, RH:9917, SBW:10583), đúng cấu hình của nguồn (RH 20, SBW 30, BC không ghi); `faqKey` — LUẬT CHƠI rỗng đợt đầu (§8.1 câu 10);
+  `jackpotHistoryTimeOffset` — BAC2 không đọc.
+- Bảng 8 bàn (khoá, trang, số bàn, phòng chat, gid): `backend/src/Platform.Infrastructure/Games/Live/Shell/C5GenerationBTables.cs` — chỗ Api và
+  GameHost cùng thấy, như `C5Paths`. Mức cược đọc từ `LiveRulesCatalog`, không chép số. URL socket dựng bằng `C5Paths`, hằng mà GameHost map.
+- Cửa cổng: `@genbSockets` thêm `/ws/c5-live /ws/c5-chat` → màu gamehost đang chạy, như ba socket kia.
+→ verify: Api (không DB) — `GenerationBC5ConfigTests`, hai cổng: 8 khoá đúng thứ tự, từng ký tự; mỗi khoá đúng 12 ô; giá trị viết tay từ client
+(không đọc từ mã phục vụ); URL sau khi thay dấu như bundle = đúng socket của ta; video rỗng. `GenerationBRestTests`: `c5Config` là khoá thứ 12.
+GameHost (PG 55464) — mỗi trang của bảng là id của dialect, đúng gid; mỗi phòng là phòng làn đăng ký cho gid đó, `LeastBalance` = 50.001; bảng phủ
+đủ 8 id của dialect. Architecture — `@genbSockets` = ba socket cũ + hai đường `C5Paths`; hồ sơ ghi URL bằng `C5Paths`; GameHost map hai đường đó.
+Đột biến: NHAT-KY 15/12 (C7a). Còn lại của C7: C7b ô sảnh (§8.1 câu 5), đồng hồ hũ 324 (§8.1 câu 8). Công tắc 320–435 vẫn đóng.
+
 ## 3. Luật: theo ảnh hay đề xuất
 
 Luật chủ 14/12 (`H:\giao-viec\hitgo-CHUNG.md` §9): ảnh luật có thì bắt buộc theo, không tự sửa; ảnh không có thì lead chốt.
@@ -456,7 +489,7 @@ prefab như vậy); xếp hạng `top/` và `top-jp/` (ngày, tuần theo lịch
 → verify: PG thật: ván của người chơi hiện, ván người khác không; `created_time_ts` đúng mili giây; tuần từ thứ Hai 00:00 Việt Nam. Đột biến:
 một nhánh trỏ sai gid ⇒ đỏ.
 
-**C7 — hồ sơ `c5Config`, Caddy, sảnh.** `c5Config` 8 khoá (`xocdialbw`, `taixiujp`, `bauCua`, `rongHo`, `rouletteBigWin`, `sicboBigWin`,
+**C7 — hồ sơ `c5Config`, Caddy, sảnh.** (C7a hồ sơ + Caddy: đã làm, §2.10; C7b ô sảnh còn lại.) `c5Config` 8 khoá (`xocdialbw`, `taixiujp`, `bauCua`, `rongHo`, `rouletteBigWin`, `sicboBigWin`,
 `baccarat`, `baccarat2`), mỗi khoá đủ ô bundle đọc (`C5Config`, XD:7084-7213: `tableId, wsGame, urlSocketChat, urlLive, urlLivePath,
 urlApiAuthLive, minBet, maxBet, limitSessionIdle, balanceRequiredToChat, remainTimeLockBet, gameId`…), URL trỏ host cổng; Caddy cổng thêm
 `/ws/c5-live /ws/c5-chat` vào `@genbSockets` (`deploy/portal/Caddyfile:61`) + `DeployConsistencyTests`; ô sảnh theo §8 câu 5. → verify: bài hợp
