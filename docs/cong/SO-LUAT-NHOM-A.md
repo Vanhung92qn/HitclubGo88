@@ -2092,7 +2092,9 @@ Nguồn:
   và hàm chấm ở `scripts/T010/BauCuaBonusData.ts`, `scripts/T010/BauCuaBonusUtils.ts`. Đi socket mini (`WSMiniGamesHandle`), lệnh
   23000–23026 (`BauCuaBonusMessage.ts`).
 - **Hitclub**: 31 tệp của bundle và hai tệp `T010` giống hệt sau khi chuẩn hoá `T###` [ĐO].
-- **Không có văn bản luật nào**: không ảnh `Help`, không popup hướng dẫn. Tệp dịch `Localization_BauCuaBonus_*.csv` chỉ có lời nhắc
+- **Không có văn bản luật nào**: không ảnh `Help`, client không mang chữ luật. Có một nút FAQ tải nội dung từ xa theo khoá
+  `bauCuaBonus` của `popupFAQRemoteConfig` (`subgames/baucuabonus/scripts/T016/BauCuaBonusMainMenu.ts:16-19`; đính chính 15/12,
+  [`go88/HOP-DONG-BAU-CUA-BONUS.md`](go88/HOP-DONG-BAU-CUA-BONUS.md) mục 1). Tệp dịch `Localization_BauCuaBonus_*.csv` chỉ có lời nhắc
   pha ván ("Mời đặt cược", "Ngừng nhận cược", "Cùng xem Bonus nhé", "Mở bát!"). Dòng "Copy chuỗi SHA256" trong tệp đó không có mã
   nào dùng [ĐO: chỉ Dynasty Wheel, Hắc Hồng, Russian Roulette dùng khoá này].
 - Hệ cũ và Sunwin không có game này.
@@ -2131,6 +2133,8 @@ Việc phải làm (giao làn mới trên Laptop B của chủ; làn này không
   - Bảng trả nhận ô thưởng của ván.
   - Test vét cạn 216 kết cục × bảng ô thưởng: RTP tính đúng tới phân số, ghim bằng test. Mức giữ tính từ `pm` lớn nhất.
 - Lead cổng cấp gid chuẩn cho bản này (như Kim Cương 2202), cùng loại tham chiếu và ký quỹ nếu cần.
+- Hợp đồng dây và bảng ô thưởng đề xuất (RTP 97/100, chờ chủ duyệt): [`go88/HOP-DONG-BAU-CUA-BONUS.md`](go88/HOP-DONG-BAU-CUA-BONUS.md)
+  mục 2 (làn Laptop B, 15/12).
 
 ## 20. Xóc Đĩa (gid 9) — luật ván KHỚP; 7 cửa, không MD5, không hũ (chủ chốt)
 
